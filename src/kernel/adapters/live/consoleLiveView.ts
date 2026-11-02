@@ -1,7 +1,49 @@
 import type { Writable } from 'node:stream';
 import type { ToolInputDelta } from '../../../contracts/ports/model/model.ts';
 import type { ToolInputSink } from '../../../contracts/ports/tool/toolInputSink.ts';
-import { TuiRenderer } from '../../../compat/apps/tui/tuiRenderer.ts';
+
+/**
+ * 清行转义序列（擦除整行并回车）。
+ *
+ * 原先借用 `compat/apps/tui/tuiRenderer.ts`（终端渲染属应用层）；内核只需要这两个
+ * 纯 ANSI 片段，故就地内联，避免把 TUI 组件带进内核（见 `docs/BOUNDARY.md`）。
+ */
+const CLEAR_LINE = '\x1b[2K\r';
+/** 工具参数预览的最大显示列数（CJK 计 2 宽）。 */
+const PROGRESS_MAX_COLUMNS = 64;
+
+/**
+ * 按终端宽度截断（近似：CJK 计 2 宽）。
+ * @param input 原始文本。
+ * @param width 最大显示宽度（列数）。
+ * @returns 截断后的文本（超宽时以「…」结尾）。
+ */
+const truncateToWidth = (input: string, width: number): string => {
+  if (width <= 0) return '';
+  let columns = 0;
+  let out = '';
+  for (const ch of input) {
+    const w = ch.charCodeAt(0) > 0x2e80 ? 2 : 1;
+    if (columns + w > width) {
+      out += '…';
+      break;
+    }
+    out += ch;
+    columns += w;
+  }
+  return out;
+};
+
+/**
+ * 渲染工具参数渐进行（#B3）。
+ * @param name 工具名。
+ * @param json 参数 JSON 增量文本。
+ * @returns ANSI 着色的一行（带清行前缀由调用方拼接）。
+ */
+const renderToolInputProgress = (name: string, json: string): string => {
+  const preview = truncateToWidth(json, PROGRESS_MAX_COLUMNS);
+  return `\x1b[36m\x1b[1m⚙\x1b[0m \x1b[36m调用 ${name}\x1b[0m \x1b[2m参数: ${preview}\x1b[0m`;
+};
 
 /**
  * @beta
@@ -39,8 +81,7 @@ export class ConsoleLiveView implements ToolInputSink {
     prev.name = delta.name ?? prev.name;
     prev.acc += delta.partialJson;
     this.states.set(key, prev);
-    const line = TuiRenderer.renderToolInputProgress({ name: prev.name, json: prev.acc });
-    this.out.write(`${TuiRenderer.clearLine()}${line}`);
+    this.out.write(`${CLEAR_LINE}${renderToolInputProgress(prev.name, prev.acc)}`);
   }
 
   /**

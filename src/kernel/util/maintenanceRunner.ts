@@ -32,7 +32,7 @@ import { OmniHome } from './omniHome.ts';
 import { SessionGc, type SessionGcOptions, type SessionGcReport } from './sessionGc.ts';
 import { TmpSweep, type TmpSweepReport } from './tmpSweep.ts';
 import { SessionArchiveLayout } from './sessionArchiveLayout.ts';
-import { ServeInstance, type ServeInstanceRecord } from '../../compat/apps/cli/serveInstance.ts';
+import { ServeInstance, type ServeInstanceRecord } from './serveInstance.ts';
 import { SessionStorageLocation } from './sessionStorageLocation.ts';
 import { runtimeLimits, type MaintenanceLimits } from './runtimeLimits.ts';
 

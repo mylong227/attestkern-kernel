@@ -1,10 +1,10 @@
-import { ServiceKey } from '../../../kernel/core/serviceKey.ts';
-import type { ApprovalPort } from '../../../contracts/ports/runtime/approval.ts';
-import type { EventPort } from '../../../contracts/ports/runtime/eventPort.ts';
-import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
-import type { ModelPort } from '../../../contracts/ports/model/model.ts';
-import type { ToolPort } from '../../../contracts/ports/tool/tool.ts';
-import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
+import { ServiceKey } from '../core/serviceKey.ts';
+import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
+import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
+import type { ModelPort } from '../../contracts/ports/model/model.ts';
+import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
+import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
 
 /**
  * 端口服务键（容器内标准键）——**独立模块以打断组合根 ↔ 子代理的真值环**。

@@ -26,8 +26,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
-import { jsonRpc, type RpcMessage, type RpcRequest } from '../../compat/apps/server/core/jsonRpc.ts';
-import { ServerAuthGuard } from '../../compat/apps/server/transport/serverAuthGuard.ts';
+import { jsonRpc, type RpcMessage, type RpcRequest } from '../../kernel/rpc/jsonRpc.ts';
+import { ServerAuthGuard } from '../../kernel/security/serverAuthGuard.ts';
 import { log } from '../../kernel/util/logger.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpServer, type McpServerOptions } from './mcpServer.ts';

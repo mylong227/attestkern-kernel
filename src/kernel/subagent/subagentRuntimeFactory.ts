@@ -6,7 +6,7 @@ import type { ModelPort } from '../../contracts/ports/model/model.ts';
 
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
 import { Container } from '../core/container.ts';
-import { ServiceKeys } from '../../compat/apps/composition/serviceKeys.ts';
+import { ServiceKeys } from '../composition/serviceKeys.ts';
 import { ToolGate } from '../core/toolGate.ts';
 import { ToolResourceGate } from '../core/toolResourceGate.ts';
 

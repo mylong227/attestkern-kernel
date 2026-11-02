@@ -1,5 +1,5 @@
-import { jsonRpc, type RpcMessage, type RpcResponse } from '../../compat/apps/server/core/jsonRpc.ts';
-import type { Transport } from '../../compat/apps/server/transport/lineTransport.ts';
+import { jsonRpc, type RpcMessage, type RpcResponse } from '../../kernel/rpc/jsonRpc.ts';
+import type { Transport } from '../../kernel/transport/lineTransport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpContentBlocks } from './mcpContentBlocks.ts';
 import type {

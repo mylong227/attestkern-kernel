@@ -6,7 +6,7 @@ import {
   type RpcNotification,
   type RpcRequest,
   type RpcResponse,
-} from '../../compat/apps/server/core/jsonRpc.ts';
+} from '../../kernel/rpc/jsonRpc.ts';
 import { log } from '../../kernel/util/logger.ts';
 import { McpCachePolicy } from './mcpCachePolicy.ts';
 import { McpError } from './mcpError.ts';

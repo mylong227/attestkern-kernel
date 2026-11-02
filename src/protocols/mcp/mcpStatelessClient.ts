@@ -3,8 +3,8 @@ import {
   type RpcMessage,
   type RpcNotification,
   type RpcResponse,
-} from '../../compat/apps/server/core/jsonRpc.ts';
-import type { Transport } from '../../compat/apps/server/transport/lineTransport.ts';
+} from '../../kernel/rpc/jsonRpc.ts';
+import type { Transport } from '../../kernel/transport/lineTransport.ts';
 import { PendingRequests } from '../../kernel/util/concurrency/pendingRequests.ts';
 import { Logger } from '../../kernel/util/logger.ts';
 import { McpProtocol } from './mcpProtocol.ts';

@@ -1,6 +1,6 @@
-import { jsonRpc, type RpcMessage, type RpcResponse } from '../../compat/apps/server/core/jsonRpc.ts';
-import type { SdkSocket } from './webSocketSdkSocket.ts';
-import { PendingRequests } from '../../kernel/util/concurrency/pendingRequests.ts';
+import { jsonRpc, type RpcMessage, type RpcResponse } from '../rpc/jsonRpc.ts';
+import type { SdkSocket } from '../../contracts/sdk/webSocketSdkSocket.ts';
+import { PendingRequests } from '../util/concurrency/pendingRequests.ts';
 
 /** SDK 客户端选项。 */
 export interface SdkClientOptions {

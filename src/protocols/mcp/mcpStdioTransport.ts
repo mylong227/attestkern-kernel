@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { LineTransport, type Transport } from '../../compat/apps/server/transport/lineTransport.ts';
+import { LineTransport, type Transport } from '../../kernel/transport/lineTransport.ts';
 import { ProcessTreeKiller } from '../../kernel/adapters/tool/shell/processTreeKiller.ts';
 import { log } from '../../kernel/util/logger.ts';
 

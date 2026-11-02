@@ -9,8 +9,8 @@
  * 无第三方依赖（仅 node:http / node:fetch）。鉴权由 A2aServer + AgentIdentityPort 负责。
  */
 import http from 'node:http';
-import type { RpcMessage } from '../../compat/apps/server/core/jsonRpc.ts';
-import { jsonRpc } from '../../compat/apps/server/core/jsonRpc.ts';
+import type { RpcMessage } from '../../kernel/rpc/jsonRpc.ts';
+import { jsonRpc } from '../../kernel/rpc/jsonRpc.ts';
 import type { A2aTransport } from './a2aProtocol.ts';
 import { A2A_MESSAGE_STREAM, A2A_TASKS_RESUBSCRIBE, A2A_TASKS_SUBSCRIBE } from './a2aProtocol.ts';
 import { SsrfGuard } from '../../kernel/security/ssrfGuard.ts';

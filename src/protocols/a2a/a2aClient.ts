@@ -7,8 +7,8 @@
  *
  * 无第三方依赖（仅 server/jsonRpc + a2aProtocol）。
  */
-import type { RpcMessage } from '../../compat/apps/server/core/jsonRpc.ts';
-import { jsonRpc } from '../../compat/apps/server/core/jsonRpc.ts';
+import type { RpcMessage } from '../../kernel/rpc/jsonRpc.ts';
+import { jsonRpc } from '../../kernel/rpc/jsonRpc.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
 import type {
   A2aCapability,

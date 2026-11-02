@@ -1,5 +1,5 @@
-import type { RpcMessage } from '../../compat/apps/server/core/jsonRpc.ts';
-import { jsonRpc } from '../../compat/apps/server/core/jsonRpc.ts';
+import type { RpcMessage } from '../../kernel/rpc/jsonRpc.ts';
+import { jsonRpc } from '../../kernel/rpc/jsonRpc.ts';
 import { API_VERSION } from '../../version.ts';
 import { PendingRequests } from '../../kernel/util/concurrency/pendingRequests.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';

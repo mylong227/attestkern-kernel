@@ -9,8 +9,8 @@
  * 协议语义在 `A2aV1Methods`（任务状态机 / 流事件 / push 配置）；本类只负责
  * JSON-RPC 收发、验签与错误码映射——认证边界因此只有一处实现。
  */
-import type { RpcMessage } from '../../compat/apps/server/core/jsonRpc.ts';
-import { jsonRpc } from '../../compat/apps/server/core/jsonRpc.ts';
+import type { RpcMessage } from '../../kernel/rpc/jsonRpc.ts';
+import { jsonRpc } from '../../kernel/rpc/jsonRpc.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
 import type {
   A2aAgentCard,

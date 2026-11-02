@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline';
-import type { RpcMessage } from '../../compat/apps/server/core/jsonRpc.ts';
-import { jsonRpc } from '../../compat/apps/server/core/jsonRpc.ts';
+import type { RpcMessage } from '../../kernel/rpc/jsonRpc.ts';
+import { jsonRpc } from '../../kernel/rpc/jsonRpc.ts';
 
 /** ACP 传输端口：JSON-RPC 消息的双向收发（stdio / 内存测试替身）。 */
 export interface AcpTransport {

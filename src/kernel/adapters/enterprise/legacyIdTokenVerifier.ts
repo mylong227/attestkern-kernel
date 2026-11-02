@@ -19,7 +19,7 @@
  * @maturity L1 — 与 jose 实现对同一输入的差分结论（含三类已知边界）判据钉死
  * @maturityEvidence tests/unit/joseIdTokenVerifier.test.ts
  */
-import { OidcClient } from '../../../compat/apps/enterprise/oidcClient.ts';
+import { OidcClient } from '../../security/oidcClient.ts';
 import type {
   IdTokenVerification,
   IdTokenVerificationRequest,

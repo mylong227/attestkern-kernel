@@ -1,13 +1,13 @@
-import type { RpcRequest } from '../../../../contracts/ports/server/rpcRequest.ts';
-import type { RpcResponse } from '../../../../contracts/ports/server/rpcResponse.ts';
-import type { RpcNotification } from '../../../../contracts/ports/server/rpcNotification.ts';
-import type { RpcMessage } from '../../../../contracts/ports/server/rpcMessage.ts';
+import type { RpcRequest } from '../../contracts/ports/server/rpcRequest.ts';
+import type { RpcResponse } from '../../contracts/ports/server/rpcResponse.ts';
+import type { RpcNotification } from '../../contracts/ports/server/rpcNotification.ts';
+import type { RpcMessage } from '../../contracts/ports/server/rpcMessage.ts';
 
-export type { RpcRequest } from '../../../../contracts/ports/server/rpcRequest.ts';
-export type { RpcResponse } from '../../../../contracts/ports/server/rpcResponse.ts';
-export type { RpcNotification } from '../../../../contracts/ports/server/rpcNotification.ts';
-export type { RpcError } from '../../../../contracts/ports/server/rpcError.ts';
-export type { RpcMessage } from '../../../../contracts/ports/server/rpcMessage.ts';
+export type { RpcRequest } from '../../contracts/ports/server/rpcRequest.ts';
+export type { RpcResponse } from '../../contracts/ports/server/rpcResponse.ts';
+export type { RpcNotification } from '../../contracts/ports/server/rpcNotification.ts';
+export type { RpcError } from '../../contracts/ports/server/rpcError.ts';
+export type { RpcMessage } from '../../contracts/ports/server/rpcMessage.ts';
 
 /**
  * JSON-RPC 协议工具。

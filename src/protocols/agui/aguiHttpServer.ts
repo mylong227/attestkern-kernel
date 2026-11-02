@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { Id } from '../../kernel/util/id.ts';
-import { ServerAuthGuard } from '../../compat/apps/server/transport/serverAuthGuard.ts';
+import { ServerAuthGuard } from '../../kernel/security/serverAuthGuard.ts';
 import { AgUiEventStream } from './aguiEventStream.ts';
 import type {
   AgUiAgentRunner,

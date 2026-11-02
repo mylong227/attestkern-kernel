@@ -19,7 +19,7 @@
 import { createInterface } from 'node:readline';
 import { McpServer, type McpServerOptions } from '../../../protocols/mcp/mcpServer.ts';
 import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
-import { LineTransport } from '../../../compat/apps/server/transport/lineTransport.ts';
+import { LineTransport } from '../../transport/lineTransport.ts';
 import type { ToolContext, ToolPort } from '../../../contracts/ports/tool/tool.ts';
 import type { McpInputRequiredPort } from '../../../contracts/ports/mcp/mcpInputRequiredPort.ts';
 import { GatedToolPort, type ToolGateLike } from './gatedToolPort.ts';
