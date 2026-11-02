@@ -1,0 +1,107 @@
+/**
+ * 契约测试：压缩不变量（BOUNDARY「契约测试扩容」③）。
+ *
+ * 对 `ContextCompactor` 直接断言三条「无论实现怎么改都不能破」的契约：
+ *  A. **确定性无损收缩**：只动空白——每条可收缩消息去掉全部空白字符后与原文一致
+ *     （不删字符级事实），且幂等（收缩两次逐字节相同，prompt 前缀缓存不被破坏）；
+ *  B. **工具轮配对**：折叠后每个 `role:'tool'` 消息前面必有携带其 `toolCallId` 的
+ *     assistant 消息，且每条 `toolCall` 都有响应（OpenAI 兼容端点 400 的两条硬约束）；
+ *  C. **钉住前导 system**：前导 system 消息原样保留在头部（常驻指令不折进摘要）。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import { MockModel } from '../../src/index.ts';
+import type { ModelMessage } from '../../src/index.ts';
+import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
+
+/** 去掉全部空白字符（「不删字符级事实」的判据基线）。 */
+const stripWs = (s: string): string => s.replace(/\s+/g, '');
+
+/** 构造第 i 轮：user → assistant(tool_call) → tool(result) → assistant(结论)。 */
+function round(i: number, messy: boolean): readonly ModelMessage[] {
+  const pad = messy ? '   \t' : '';
+  const blanks = messy ? '\n\n\n\n' : '\n\n';
+  return [
+    {
+      role: 'user',
+      content: `任务 ${String(i)}：读取文件并汇总。${pad}${blanks}以上。`,
+    },
+    {
+      role: 'assistant',
+      content: `第 ${String(i)} 轮调用工具。`,
+      toolCalls: [{ id: `call_${String(i)}`, name: 'read_file', arguments: { path: `f${String(i)}.ts` } }],
+    },
+    {
+      role: 'tool',
+      toolCallId: `call_${String(i)}`,
+      content: messy ? `{\n    "line": ${String(i)},\n    "text": "内容 ${String(i)}"\n}` : `line ${String(i)}`,
+    },
+    { role: 'assistant', content: `第 ${String(i)} 轮结论。${pad}` },
+  ];
+}
+
+const transcript = (rounds: number, messy: boolean): readonly ModelMessage[] => [
+  { role: 'system', content: '常驻指令：保持谨慎，引用证据。' },
+  ...Array.from({ length: rounds }, (_, i) => round(i + 1, messy)).flat(),
+];
+
+test('无损收缩：只动空白且幂等', async () => {
+  const compactor = new ContextCompactor(new MockModel(), {
+    maxTokens: 100_000,
+    keepRecent: 6,
+    deterministicShrink: true,
+  });
+  const messages = transcript(8, true);
+  const first = await compactor.compact(messages, undefined, undefined, false);
+
+  assert.equal(first.compacted, false, '预算充足时不应折叠历史');
+  assert.ok(first.shrink !== undefined, '开启收缩时应有度量');
+  assert.ok(first.shrink.savedBytes >= 0);
+  assert.equal(first.messages.length, messages.length, '未折叠时不得增删消息');
+
+  for (let i = 0; i < messages.length; i++) {
+    const before = messages[i];
+    const after = first.messages[i];
+    assert.ok(before !== undefined && after !== undefined, `消息 ${String(i)} 缺失`);
+    assert.equal(after.role, before.role, `消息 ${String(i)} 角色漂移`);
+    assert.equal(
+      stripWs(after.content),
+      stripWs(before.content),
+      `消息 ${String(i)} 丢失非空白字符`,
+    );
+  }
+
+  // 幂等：对收缩产物再收缩一次，逐字节相同（单调 ⇒ 前缀缓存稳定）。
+  const second = await compactor.compact(first.messages, undefined, undefined, false);
+  assert.deepEqual(second.messages, first.messages);
+});
+
+test('折叠保持工具轮配对并钉住前导 system', async () => {
+  const compactor = new ContextCompactor(new MockModel(), {
+    maxTokens: 10_000,
+    keepRecent: 2,
+    deterministicShrink: true,
+  });
+  const result = await compactor.compact(transcript(12, false), undefined, undefined, true);
+
+  assert.equal(result.compacted, true, 'force 折叠必须生效');
+  const out = result.messages;
+
+  // C：前导 system 原样钉在头部。
+  assert.equal(out[0]?.role, 'system');
+  assert.equal(out[0]?.content, '常驻指令：保持谨慎，引用证据。');
+
+  // B：tool 消息必有前序 assistant 携带对应 toolCallId；toolCall 全部有响应。
+  const pending = new Set<string>();
+  for (const message of out) {
+    if (message.role === 'assistant' && message.toolCalls !== undefined) {
+      for (const call of message.toolCalls) pending.add(call.id);
+    }
+    if (message.role === 'tool') {
+      const id = message.toolCallId;
+      assert.ok(id !== undefined && pending.delete(id), `孤儿 tool 消息：${String(id)}`);
+    }
+  }
+  assert.equal(pending.size, 0, '存在没有响应的 tool_calls');
+});

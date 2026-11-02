@@ -9,7 +9,7 @@ import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefi
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolParametersSchema } from '../../../contracts/ports/tool/tool/toolParametersSchema.ts';
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
-import type { ToolHandler } from '../../adapters/tool/toolHandler.ts';
+import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
 import { join } from 'node:path';
 import { PluginWorkerSupervisor } from './pluginWorkerSupervisor.ts';
 import { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';

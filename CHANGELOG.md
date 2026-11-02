@@ -39,6 +39,15 @@
 - **适配器归属裁决**（授权自主裁决）：`adapters/laya`（厂商绑定，待移出）、`adapters/user` /
   `adapters/monitoring` / `adapters/live`（端口默认实现，保留）四组共 18 文件标 `@beta`，
   处置理由与迁移路径记入 `docs/BOUNDARY.md`；组内符号不进公开面（api:check 把守）。
+- **契约测试扩容**（22 → 25 文件 / 135 → 140 用例）：
+  - 事件顺序：`session_meta` 首条、`seq` 严格递增、`tool_result` 永不先于 `tool_call`、
+    数量守恒、最终答案在最后结果之后、端口所见 = 存储落盘；
+  - 会话落盘回放：JsonlStorage 跨实例（重启模拟）往返一致、`replay` 不改写历史、
+    `resume` 历史严格前缀 + `seq` 延续；
+  - 压缩不变量：确定性无损收缩只动空白且幂等、折叠后工具轮配对（无孤儿 tool / 无悬空
+    toolCall）、前导 system 原样钉住。
+- 清理最后一个再导出别名：`kernel/adapters/tool/toolHandler.ts` 删除，5 个引用方直连
+  contracts（`ToolHandler` 单一引入路径）。
 - **支撑面收窄**：`a2aTaskExecutor` 生产默认（子代理工厂 / Agent 主循环 / FilteredToolPort）
   挪到组合根 `kernel/composition/a2aBridge.ts`，经 `buildSubagent` / `runTask` / `filterTools`
   注入缝装配（**alpha 破坏性**：三项构造选项改必填，缺省即装配期报错）；
@@ -53,4 +62,5 @@
 
 ### Known issues
 
-- 待裁决：`adapters/laya`、`adapters/user`、`adapters/monitoring`、`adapters/live` 的归属。
+- `npm publish` 未执行（无发布凭据）；包已可 `npm pack`（0.1.0-alpha.0，不承诺兼容）。
+- `adapters/laya` 长期应迁回应用仓库（已标 `@beta`，迁移路径见 BOUNDARY 裁决表）。

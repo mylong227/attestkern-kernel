@@ -13,7 +13,7 @@ OmniHarness 是它的第一个消费者。
 | `src/compat` 清零 | ✅ 目录已删除 | `Test-Path src/compat` → False |
 | 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
-| 测试 | ✅ 22 文件 / 135 用例全绿 | `npm test` |
+| 测试 | ✅ 25 文件 / 140 用例全绿 | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
 | 公开面 ≤60 | ✅ 59 / 60 | `npm run api:check` |
@@ -122,10 +122,7 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 
 ## 下一步（下一版）
 
-1. **待裁决适配器归属**：`adapters/laya`（第三方 venv）、`adapters/user`、
-   `adapters/monitoring`、`adapters/live` 按原方案移出内核或标 `@beta`。
-2. **契约测试扩容**：22 文件是起点，下一步补「事件顺序 / 会话落盘回放 / 压缩不变量」。
-3. **发布 alpha**：`npm pack` 已通；发布 `@omniharness/kernel@0.1.0-alpha.0` 后观察外部安装。
+1. **发布 alpha**：`npm pack` 已通；发布 `@omniharness/kernel@0.1.0-alpha.0` 后观察外部安装。
 
 ## 与 OmniHarness 的关系
 

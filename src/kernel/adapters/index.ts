@@ -22,7 +22,7 @@ export { WebSearchTool } from './tool/web/webSearchTool.ts';
 export type { WebSearchToolOptions } from './tool/web/webSearchTool.ts';
 export { PatchApplier } from './tool/fs/patchApplier.ts';
 export { RegistryToolPort } from './tool/registryToolPort.ts';
-export type { ToolHandler } from './tool/toolHandler.ts';
+export type { ToolHandler } from '../../contracts/ports/tool/toolHandler.ts';
 export { MemoryStorage } from './storage/memoryStorage.ts';
 export { JsonlStorage } from './storage/jsonlStorage.ts';
 export { SqliteStorage } from './storage/sqliteStorage.ts';

@@ -6,7 +6,7 @@ import type {
   ToolDefinition,
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
-import type { ToolHandler } from '../toolHandler.ts';
+import type { ToolHandler } from '../../../../contracts/ports/tool/toolHandler.ts';
 
 /**
  * RollbackTool —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。

@@ -5,7 +5,7 @@ import type {
   ToolPort,
   ToolResult,
 } from '../../../contracts/ports/tool/tool.ts';
-import type { ToolHandler } from './toolHandler.ts';
+import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
 import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
 
 /** 已注册工具：定义 + 处理函数。 */

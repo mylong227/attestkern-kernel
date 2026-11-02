@@ -7,7 +7,7 @@ import type {
   ToolDefinition,
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
-import type { ToolHandler } from '../toolHandler.ts';
+import type { ToolHandler } from '../../../../contracts/ports/tool/toolHandler.ts';
 import { rollbackDefinition, RollbackTool } from './rollbackTool.ts';
 
 /**
