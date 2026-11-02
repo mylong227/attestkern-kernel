@@ -7,7 +7,8 @@ import type { ToolInputSink } from '../../../contracts/ports/tool/toolInputSink.
  *
  * createRuntime 默认以此作为 `runtime.live`，内置 ConsoleLiveView（TTY 实时刷新）；
  * serve 模式下再由 CLI 注入 WebLiveView（广播给 Web UI），实现「同一份增量、多端呈现」。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 export class CompositeLiveView implements ToolInputSink {
   /** 组合视图在 live 通道内的标识名。 */
   public readonly name = 'composite-live-view';

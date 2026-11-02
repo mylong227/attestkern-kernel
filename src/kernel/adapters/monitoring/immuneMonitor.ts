@@ -1,7 +1,8 @@
 /**
  * @maturity L0 — 框架在；未与 prompt injection 对抗集（AgentDojo/InjecAgent）接通
  * @maturityEvidence tests/unit/immuneMonitor.test.ts
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 import type {
   ImmuneMonitorPort,
   AnomalyAlert,

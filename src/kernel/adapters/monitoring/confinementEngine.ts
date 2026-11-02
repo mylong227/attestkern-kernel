@@ -6,7 +6,8 @@
  * 比扁平 ACL 权限列表更强，结构上杜绝越权（结构性 fail-closed）。
  *
  * @maturity L0 — 命名级；「色荷」只是多维配对校验的隐喻，无 SU(3) 群结构，无禁闭能标/势能证明
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 
 import type {
   ConfinementPort,

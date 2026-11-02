@@ -15,7 +15,8 @@
  *
  * 技术细节：pipe 句柄在运行时具备 `ref` / `unref`，但 TS 的 `Readable` 类型没有声明它们，
  * 故这里用结构化视图（`RefableHandle`）而不是 `any`。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 export class LayaProcessLiveness {
   /**
    * 设置子进程（及其 stdout）的引用状态。

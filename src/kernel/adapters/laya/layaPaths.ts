@@ -17,7 +17,8 @@
  * | 权重   | `decisionEngine.modelDir`   | `LAYA_MODEL_DIR`  | `third-party/laya-model`                      | 空（走在线 Router） |
  *
  * 项目内路径只在**真的存在**时才被采用（不存在即回落兜底，不指向缺失路径硬失败）。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 

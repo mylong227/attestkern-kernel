@@ -19,7 +19,8 @@
  *    ⇒ 超时形同虚设：在线 Router 路径网络卡住、或 Python 挂死时 `decide` **永不返回**，
  *    与「fail-open 不阻断主流程」的契约直接冲突。现在用 `execFile`（原生支持 `timeout`）并显式
  *    `killSignal: 'SIGKILL'`，确保到点真的杀掉。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { unlinkSync, writeFileSync } from 'node:fs';

@@ -9,7 +9,8 @@
  *
  * @maturity L0 — 命名级；未定义序参量，无自发破缺动力学
  * @maturityEvidence tests/unit/symmetryBreaking.test.ts
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 
 import type {
   SymmetryBreakingPort,

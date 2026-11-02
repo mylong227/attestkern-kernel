@@ -24,7 +24,8 @@
  * @maturity L2 — 本地 `laya` 后端（torch 2.14 CPU + 421M 权重）端到端真跑验证：冷启动加载 12.7s、
  *   热路径单次约 0.4s（noul/choice/score 三原语均有真实数值，见看板「Laya 接线修复」一节）。
  * @maturityEvidence tests/unit/decisionEngine.test.ts, tests/unit/layaWiring.test.ts, tests/unit/layaWarmWorker.test.ts, tests/unit/layaPaths.test.ts, tests/unit/selfVerifyVerdictProbe.test.ts, tests/integration/layaBackend.test.ts
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 import { log } from '../../util/logger.ts';
 import type {
   DecisionEngine,

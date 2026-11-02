@@ -18,7 +18,8 @@
  *
  * 本类**不抛错**：spawn 失败、请求超时、进程中途退出一律转成 `{ available:false, note }`
  * （决策引擎是质量信号，不是安全边界）；`pending.failAll` 保证进程死亡时在途请求不被永久挂起。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { PendingRequests } from '../../util/concurrency/pendingRequests.ts';

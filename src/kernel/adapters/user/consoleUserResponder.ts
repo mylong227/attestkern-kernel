@@ -5,7 +5,8 @@ import type { AskAnswer, AskQuestion, UserResponder } from '../../../contracts/p
  * 交互式控制台回答器：通过 stdin/stdout 向真人提问。
  *
  * 仅在 TTY 环境（或由调用方显式注入）时有意义；无人值守场景请用 DefaultUserResponder。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 export class ConsoleUserResponder implements UserResponder {
   /**
    * 回答器标识：固定为 'console'，用于在多回答器环境区分本交互式控制台实现。

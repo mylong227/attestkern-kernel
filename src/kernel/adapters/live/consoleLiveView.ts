@@ -7,7 +7,8 @@ import type { ToolInputSink } from '../../../contracts/ports/tool/toolInputSink.
  *
  * 原先借用 `compat/apps/tui/tuiRenderer.ts`（终端渲染属应用层）；内核只需要这两个
  * 纯 ANSI 片段，故就地内联，避免把 TUI 组件带进内核（见 `docs/BOUNDARY.md`）。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 const CLEAR_LINE = '\x1b[2K\r';
 /** 工具参数预览的最大显示列数（CJK 计 2 宽）。 */
 const PROGRESS_MAX_COLUMNS = 64;

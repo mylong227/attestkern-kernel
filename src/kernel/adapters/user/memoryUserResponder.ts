@@ -1,6 +1,7 @@
 import type { AskAnswer, AskQuestion, UserResponder } from '../../../contracts/ports/runtime/userResponder.ts';
 
-/** 测试/依赖注入用：按问题 id 预置答案，缺失则回空选择。 */
+/** 测试/依赖注入用：按问题 id 预置答案，缺失则回空选择。  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 export class MemoryUserResponder implements UserResponder {
   /**
    * 回答器标识：固定为 'memory'，用于区分测试/依赖注入用的预置答案实现。

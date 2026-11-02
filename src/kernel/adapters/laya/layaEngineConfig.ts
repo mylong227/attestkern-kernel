@@ -10,7 +10,8 @@
  *
  * 顺带把「预算」的口径集中到一处，避免同一件事在文档、解析、使用时各写一份：
  * 热路径预算 = `min(requestTimeoutMs, timeoutMs)`（`timeoutMs` 是用户可配的单次决策上限）。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LayaPaths } from './layaPaths.ts';

@@ -14,7 +14,8 @@
  * 得到 `Promise resolution is still pending but the event loop has already resolved`
  * （2026-10-07 实测：unref 后该用例被 runner 判为 cancelled）。「不拖住父进程」的存活性管理
  * 只适用于**空闲**的热进程句柄。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 export class LayaReadyWaiters {
   /** 在途等待者（就绪 / 回收 / 退出时整体兑现）。 */
   private readonly waiters: Array<(ready: boolean) => void> = [];

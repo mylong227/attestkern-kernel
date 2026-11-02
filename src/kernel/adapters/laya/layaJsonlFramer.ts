@@ -10,7 +10,8 @@
  *
  * 分帧为什么必须自己写：子进程的 stdout 会被任意切分（一个 JSON 帧可能横跨两个 chunk），
  * 直接 `JSON.parse(chunk)` 在真实负载下必然偶发失败，而这类失败的表现是「随机丢一次决策」。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 export class LayaJsonlFramer {
   /** 尚未凑齐整行的残留字节。 */
   private buffer = '';

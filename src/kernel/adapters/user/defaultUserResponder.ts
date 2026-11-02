@@ -6,7 +6,8 @@ import type { AskAnswer, AskQuestion, UserResponder } from '../../../contracts/p
  * 当前运行环境非 TTY 或无人值守时，无法真的向人提问。返回空选择 + 说明，
  * 让模型感知"未拿到真实回答"并自行分支，而不是让循环挂死。
  * 需要真实交互的前端应注入 {@link ConsoleUserResponder} 或自定义实现。
- */
+  * @beta 归属裁决（2026-11-03）：本组适配器保留内核、按 @beta 暴露；分组处置与迁移路径见 docs/BOUNDARY.md「适配器归属裁决」。
+*/
 export class DefaultUserResponder implements UserResponder {
   /**
    * 回答器标识：固定为 'default'，用于区分无人值守/非交互式的默认实现。
