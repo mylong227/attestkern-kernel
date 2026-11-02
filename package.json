@@ -1,0 +1,16 @@
+{
+  "name": "@omniharness/kernel",
+  "version": "0.1.0-alpha.0",
+  "private": true,
+  "description": "OmniKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
+  "type": "module",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=22.14.0"
+  },
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
+}
