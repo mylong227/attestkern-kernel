@@ -1,34 +1,93 @@
-# 边界与分工（第一版，2026-11-02）
+# 边界与分工（2026-11-02，收口版）
 
 ## 这个项目是什么
 
 从 OmniHarness 切出的**独立内核**：`contracts`（契约）+ `kernel`（执行内核）+ `protocols`（协议）。
+一句话定位：**可嵌入的 agent 内核：可审计、fail-closed、模型中立。**
 OmniHarness 是它的第一个消费者。
+
+## 当前状态（可复现判据）
+
+| 判据 | 状态 | 怎么验 |
+| ---- | ---- | ------ |
+| `src/compat` 清零 | ✅ 目录已删除 | `Test-Path src/compat` → False |
+| 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
+| 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
+| 测试 | ✅ 22 文件 / 135 用例全绿 | `npm test` |
+| 公开面 ≤60 | ✅ 58 / 60 | `npm run api:check` |
+| headless 可跑 | ✅ 只用公开入口 | `node examples/headless.mjs` |
+| `npm pack` 冒烟 | ✅ 空目录安装并跑通 | 见 §5 |
+
+> 这张表就是「切成功」的五条机检（原方案 §8）：删掉应用层后，内核仍能独立安装、启动、跑测试。
 
 ## 目录
 
 | 目录 | 行数（约） | 说明 |
 | ---- | ---------- | ---- |
-| `src/contracts` | 11.3K | ports / schema / errors / sdk —— **零实现**，只放类型与端口 |
-| `src/kernel` | 113K | 主循环、上下文、工具、门禁、审计、存储、编排、适配器 |
+| `src/contracts` | 11.3K | ports / schema / errors / sdk —— 类型与端口为主 |
+| `src/kernel` | 113K | 主循环、上下文、工具、门禁、审计、存储、编排、组合根 |
 | `src/protocols` | 15.7K | ACP / MCP / A2A / AG-UI |
-| `src/compat/apps` | 10 文件 | **过渡物**：从应用层借来的共享件，目标是清零（见下） |
+| `tests/` | — | 从应用仓库筛出的纯内核用例（无 CLI / Web 夹具） |
+| `scripts/` | — | `build.mjs`（tsc + 资产复制）、`apiSurface.mjs`（公开面门禁） |
+| `defaults/` | — | 随包发布的策略 / 厂商 / 限制数据 |
+| `examples/` | — | 20 行 headless 示例 |
 
-## `compat/` 的 10 个文件（唯一的技术债）
+## `compat/` 清零记录
 
-| 文件 | 为什么在这 | 归宿 |
-| ---- | ---------- | ---- |
-| `apps/server/core/jsonRpc.ts` | JSON-RPC 编解码被四个协议共用 | 下沉为 `kernel/rpc/` |
-| `apps/server/transport/lineTransport.ts` | 行传输 | 下沉为 `kernel/transport/` |
-| `apps/server/transport/wsFrameCodec.ts` / `wsConnection.ts` | WebSocket 编解码/连接 | 同上 |
-| `apps/server/transport/serverAuthGuard.ts` | 绑定安全守卫（回环/令牌） | 下沉为 `kernel/security/` |
-| `apps/server/services/safeFs.ts` | 安全文件读写 | 下沉为 `kernel/util/` |
-| `apps/cli/serveInstance.ts` | pid/实例记录 | 下沉为 `kernel/util/` |
-| `apps/composition/serviceKeys.ts` | DI 服务键 | 下沉为 `kernel/composition/` |
-| `apps/enterprise/oidcClient.ts` | OIDC 发现（被 ACP/企业鉴权共用） | 归 `kernel/security/` 或留给应用 |
-| `apps/tui/tuiRenderer.ts` | ⚠️ 终端渲染，**不应**在内核里 | **下一版删除/下沉为可选包** |
+原 10 个「从应用层借来的共享件」全部下沉或删除，`src/compat` 已不存在：
 
-**硬判据**：`src/compat` 的文件数只降不升；清零后删掉整个 `compat/`。
+| 原文件 | 去向 |
+| ------ | ---- |
+| `apps/server/core/jsonRpc.ts` | `kernel/rpc/jsonRpc.ts` |
+| `apps/server/transport/lineTransport.ts` | `kernel/transport/lineTransport.ts` |
+| `apps/server/transport/wsFrameCodec.ts` / `wsConnection.ts` | `kernel/transport/` |
+| `apps/server/transport/serverAuthGuard.ts` | `kernel/security/serverAuthGuard.ts` |
+| `apps/server/services/safeFs.ts` | `kernel/util/safeFs.ts` |
+| `apps/cli/serveInstance.ts` | `kernel/util/serveInstance.ts` |
+| `apps/composition/serviceKeys.ts` | `kernel/composition/serviceKeys.ts` |
+| `apps/enterprise/oidcClient.ts` | `kernel/security/oidcClient.ts` |
+| `apps/tui/tuiRenderer.ts` | **删除**：内核只需要两个纯 ANSI 片段，已内联进 `ConsoleLiveView`（终端渲染留在应用层） |
+
+另外两处切分时漏掉的「应用形状」也一并收口：
+
+- `contracts/sdk/sdkClient.ts` → `kernel/sdk/sdkClient.ts`（契约层不放实现）；
+- `apps/composition/runtime.ts` → `kernel/composition/runtime.ts`：**内核自己的组合根**。
+  没有它，`Agent` 只有端口没有装配，`import { Agent }` 无法独立构造——这是「内核独立存在」缺口。
+
+## 依赖规则
+
+```
+apps ──▶ kernel ──▶ contracts
+  │         │
+  └────────▶└──────▶ protocols（可选反向：protocols ──▶ kernel 的公开入口）
+```
+
+1. **禁止回指**：`contracts` 不得 import `kernel`/`apps`；`kernel` 不得 import `apps`。
+2. **禁止穿透**：应用不得 import `kernel/内部路径`，只能 `@omniharness/kernel`。
+3. **契约纯净**：`contracts` 内不得出现 `fs` / `http` / `child_process` 等实现符号。
+4. **协议隔离**：`protocols` 不得 import `apps`；`kernel` 不得 import `protocols`。
+
+当前状态：`kernel → apps` 已清零；`contracts → kernel/protocols` 仍有 **7 条 `import type`**
+（`RuntimeLimitsConfig`、`Spectrum`、A2A 类型）——类型反向依赖不产生运行时环，但仍是下一版要清的债（见下）。
+
+## 公开面（58 / 60）
+
+`src/index.ts` 是唯一稳定入口，只 re-export 两个桶：
+
+- `src/contracts/index.ts`：29 个端口 / 类型 / 错误（零实现）；
+- `src/kernel/index.ts`：27 个组合根、主循环、默认适配器。
+
+`npm run api:check` 用 TypeScript AST 统计 `export *` 展开后的真实符号数，超 60 即红。
+新增导出的纪律：先写「谁会用」，再决定放顶层还是子路径。
+
+## 下一步（下一版）
+
+1. **清契约反向依赖**：把 `RuntimeLimitsConfig`、`Spectrum`、A2A 类型下沉到 `contracts`，
+   让规则 1 变成 0（当前 7 条）。
+2. **待裁决适配器归属**：`adapters/laya`（第三方 venv）、`adapters/user`、
+   `adapters/monitoring`、`adapters/live` 按原方案移出内核或标 `@beta`。
+3. **契约测试扩容**：22 文件是起点，下一步补「事件顺序 / 会话落盘回放 / 压缩不变量」。
+4. **发布 alpha**：`npm pack` 已通；发布 `@omniharness/kernel@0.1.0-alpha.0` 后观察外部安装。
 
 ## 与 OmniHarness 的关系
 
@@ -39,28 +98,19 @@ OmniHarness (应用)  ──依赖──▶  OmniKernel (本项目)
 ```
 
 - 应用可以随便改，内核不感知；
-- 内核的公开面只从 `src/index.ts` 出（当前 5 个导出，目标 ≤60）；
-- 两边的版本各自独立：内核发 `@omniharness/kernel`，应用钉版本。
+- 内核公开面只从 `src/index.ts` 出；
+- 两边版本各自独立：内核发 `@omniharness/kernel`，应用钉版本；
+- **交汇点**：内核每发一个 alpha，应用升一次依赖并跑一次全量回归；应用需要改内核内部时，先在内核开 issue。
 
-## 现在能做什么 / 不能做什么
+## 复现
 
-**能**：`npm run typecheck` 通过；`npm run build` 产出 `dist/`；`import { Agent } from './dist/index.js'` 可用。
+```bash
+npm ci
+npm run typecheck
+npm test
+npm run build
+npm run api:check
+npm pack
+```
 
-**不能（下一版补）**：
-1. 没有测试（应用仓库里有 700+ 用例，需要按内核边界筛一遍搬过来）；
-2. 没有独立 `npm install`（当前 `node_modules` 是指向应用仓库的 junction，见 `.gitignore` 说明）；
-3. `src/index.ts` 只导出 5 个符号，公开面远未梳理；
-4. `compat/` 10 个文件仍是应用形状。
-
-## 建议的分工
-
-| 人 | 范围 | 第一批任务（按顺序） |
-| -- | ---- | -------------------- |
-| **A（内核）** | `contracts` / `kernel` / `protocols` | ① `compat/` 10 文件下沉，删 `compat/`；② 从应用仓库搬 20 个纯内核用例；③ `index.ts` 公开面梳理到 ≤60；④ `npm pack` 冒烟 |
-| **B（应用）** | OmniHarness 的 `apps/` + `web/` | ① 应用只经 `kernel/index.ts` 依赖（arch 门禁加规则）；② 审计出证（audit/attestation）做成第一个独立工具；③ Web/CLI 继续 |
-
-**交汇点**：内核每发一个 alpha，应用升一次依赖并跑一次全量回归；任何"应用需要改内核内部"的需求，先在内核开 issue，不直接改。
-
-## 复现切分
-
-切分脚本在应用仓库 `tools/extractKernel.mjs`（一次性）。重切：删掉本目录后重跑即可。
+切分脚本在应用仓库 `tools/extractKernel.mjs`（一次性）；重切后仍需重跑本文件的「compat 清零」与「测试筛选」两步。
