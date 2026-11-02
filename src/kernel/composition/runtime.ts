@@ -39,7 +39,7 @@ import {
   WsA2aTransport,
   WsA2aServerTransport,
 } from '../../protocols/a2a/index.ts';
-import type { A2aTransport, A2aAgentCard } from '../../protocols/a2a/a2aProtocol.ts';
+import type { A2aTransport, A2aAgentCard } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { ServiceKeys } from './serviceKeys.ts';
 import { SsrfPolicy } from '../security/ssrfPolicy.ts';
 import { log } from '../util/logger.ts';

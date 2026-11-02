@@ -5,19 +5,19 @@ import type {
   A2aPushNotificationConfig,
   A2aStreamResponse,
   A2aTask,
-} from './a2aProtocol.ts';
+} from '../../contracts/ports/a2a/a2aProtocol.ts';
 import {
   A2A_ERROR_INVALID,
   A2A_ERROR_TASK_NOT_CANCELABLE,
   A2A_ERROR_UNSUPPORTED_OPERATION,
-} from './a2aProtocol.ts';
+} from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2aAuthFlow } from './a2aAuthFlow.ts';
 import { A2aParams } from './a2aParams.ts';
 import { A2aProtocolError } from './a2aProtocolError.ts';
 import { A2aTaskStore } from './a2aTaskStore.ts';
 import { A2aTaskPager } from './a2aTaskPager.ts';
 import type { A2aPushNotifications } from './a2aPushNotifications.ts';
-import type { TaskHandler } from './a2aTaskHandler.ts';
+import type { TaskHandler } from '../../contracts/ports/a2a/a2aTaskHandler.ts';
 
 /** 流式响应的回写器（由 A2aServer 绑定到具体 JSON-RPC id / 传输）。 */
 export type A2aStreamResponder = (payload: unknown) => void;

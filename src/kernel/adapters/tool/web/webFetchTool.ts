@@ -25,7 +25,8 @@ import type {
 import { HtmlToText } from '../../../util/htmlToText.ts';
 import { PdfTextExtractor } from '../../../util/pdfTextExtractor.ts';
 import { EgressPolicy } from '../../../security/egressPolicy.ts';
-import { runtimeLimits, type ToolsLimits } from '../../../util/runtimeLimits.ts';
+import { runtimeLimits } from '../../../util/runtimeLimits.ts';
+import type { ToolsLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 
 /** web_fetch 用到的限额子集（配置段 limits.tools 的投影）。 */
 type WebFetchLimits = Pick<ToolsLimits, 'webFetchTimeoutMs' | 'webFetchMaxBytes'>;

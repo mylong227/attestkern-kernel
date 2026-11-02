@@ -127,8 +127,5 @@ export class EigenSpectrum {
   }
 }
 
-/** 一条归一化频谱（契约唯一声明见 `src/contracts/ports/util/spectrum.ts`；此处为原路径再导出，调用点零改动）。 */
-export type { Spectrum } from '../../contracts/ports/util/spectrum.ts';
-
 // ---- 门面兼容：保留原导出名，委托默认实例 ----
 const eigenSpectrumEngine = new EigenSpectrum();

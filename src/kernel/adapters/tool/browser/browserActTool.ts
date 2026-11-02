@@ -14,7 +14,8 @@ import type {
 import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession.ts';
 import { BrowserSession } from '../../browser/browserSession.ts';
 import { log } from '../../../util/logger.ts';
-import { runtimeLimits, type BrowserLimits } from '../../../util/runtimeLimits.ts';
+import { runtimeLimits } from '../../../util/runtimeLimits.ts';
+import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 
 /** 缺省空闲关闭毫秒数（`defaults/limits.json` 的 `browser.idleCloseMs`）。 */
 const DEFAULT_IDLE_CLOSE_MS = runtimeLimits.defaults().browser.idleCloseMs;

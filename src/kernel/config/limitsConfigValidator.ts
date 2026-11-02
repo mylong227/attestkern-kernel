@@ -22,7 +22,8 @@
  * 本模块因此无需 import `configError.ts` 的值，从根上避免循环依赖。
  */
 
-import { RuntimeLimits, type RuntimeLimitsConfig } from '../util/runtimeLimits.ts';
+import { RuntimeLimits } from '../util/runtimeLimits.ts';
+import type { RuntimeLimitsConfig } from '../../contracts/ports/config/runtimeLimits.ts';
 
 /** `limits` 段校验器（无状态，可并发复用）。 */
 export class LimitsConfigValidator {

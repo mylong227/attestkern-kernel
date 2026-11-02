@@ -11,13 +11,14 @@
 import http from 'node:http';
 import type { RpcMessage } from '../../kernel/rpc/jsonRpc.ts';
 import { jsonRpc } from '../../kernel/rpc/jsonRpc.ts';
-import type { A2aTransport } from './a2aProtocol.ts';
-import { A2A_MESSAGE_STREAM, A2A_TASKS_RESUBSCRIBE, A2A_TASKS_SUBSCRIBE } from './a2aProtocol.ts';
+import type { A2aTransport } from '../../contracts/ports/a2a/a2aProtocol.ts';
+import { A2A_MESSAGE_STREAM, A2A_TASKS_RESUBSCRIBE, A2A_TASKS_SUBSCRIBE } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { SsrfGuard } from '../../kernel/security/ssrfGuard.ts';
 import type { SsrfOptions } from '../../kernel/security/ssrfGuard.ts';
 import { log } from '../../kernel/util/logger.ts';
 import { LimitEnv } from '../../kernel/util/limitEnv.ts';
-import { runtimeLimits, type A2aLimits } from '../../kernel/util/runtimeLimits.ts';
+import { runtimeLimits } from '../../kernel/util/runtimeLimits.ts';
+import type { A2aLimits } from '../../contracts/ports/config/runtimeLimits.ts';
 
 /** 客户端 HTTP 传输：向对端端点发请求，响应经 onMessage 回传。 */
 export class HttpA2aTransport implements A2aTransport {

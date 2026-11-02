@@ -29,8 +29,9 @@ import type { BudgetDegradeSignal } from '../model/budgetDegrade.ts';
 import type { CompletionGateFactory } from '../runtime/completionGate.ts';
 import type { ReviewPort } from '../tool/review.ts';
 import type { SparkControllerPort } from '../spark/sparkControllerPort.ts';
-import type { A2aServer, A2aClient } from '../../../protocols/a2a/index.ts';
 import type { A2aTransport } from '../a2a/a2aTransport.ts';
+import type { A2aServerPort } from '../a2a/a2aServerPort.ts';
+import type { A2aClientPort } from '../a2a/a2aClientPort.ts';
 
 /**
  * OmniHarness 运行时契约（端口注入版）。
@@ -121,10 +122,10 @@ export interface OmniHarnessRuntime {
   /** (U6) A2A 互操作：启用时本端起 A2aServer（监听）并构造 A2aClient，server 任务处理器跑子 agent 完成对等委托。缺省 undefined，零破坏；监听失败时由组合根置回 undefined（消费方可见 a2a 未就绪）。 */
   a2a?:
     | {
-        /** A2A 服务端（监听对等委托）。 */
-        readonly server: A2aServer;
-        /** A2A 客户端（发起对等委托）。 */
-        readonly client: A2aClient;
+        /** A2A 服务端端口（监听对等委托）。 */
+        readonly server: A2aServerPort;
+        /** A2A 客户端端口（发起对等委托）。 */
+        readonly client: A2aClientPort;
         /** A2A 传输（http / ws 实现同一 `A2aTransport` 端口）。 */
         readonly transport: A2aTransport;
       }

@@ -21,8 +21,8 @@
  * @maturityEvidence tests/unit/a2aPagination.test.ts
  */
 import crypto from 'node:crypto';
-import type { A2aTask } from './a2aProtocol.ts';
-import { A2A_ERROR_INVALID } from './a2aProtocol.ts';
+import type { A2aTask } from '../../contracts/ports/a2a/a2aProtocol.ts';
+import { A2A_ERROR_INVALID } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2aProtocolError } from './a2aProtocolError.ts';
 import { runtimeLimits } from '../../kernel/util/runtimeLimits.ts';
 

@@ -16,7 +16,8 @@ import type {
   EtchConduction,
   EtchBranch,
 } from '../../../contracts/ports/memory/insightEtching.ts';
-import { EigenSpectrum, type Spectrum } from '../../util/eigenspectrum.ts';
+import { EigenSpectrum } from '../../util/eigenspectrum.ts';
+import type { Spectrum } from '../../../contracts/ports/util/spectrum.ts';
 
 export interface InsightEtchingOptions {
   /** 共振阈值（conduct 命中下限，默认 0.4）。 */

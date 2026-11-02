@@ -11,7 +11,7 @@
  * 规范：https://a2a-protocol.org/v1.0.0/specification
  */
 
-export type { A2aTransport } from '../../contracts/ports/a2a/a2aTransport.ts';
+export type { A2aTransport } from './a2aTransport.ts';
 
 /** 能力声明方法名（私有面）。 */
 export const A2A_CAPABILITIES_DECLARE = 'capabilities.declare';

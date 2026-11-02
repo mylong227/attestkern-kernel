@@ -17,7 +17,7 @@ import type {
   A2aCapabilityDeclaration,
   A2aTransport,
   DelegateRequest,
-} from './a2aProtocol.ts';
+} from '../../contracts/ports/a2a/a2aProtocol.ts';
 import {
   A2A_AGENT_GET_AUTHENTICATED_CARD,
   A2A_AGENT_GET_CARD,
@@ -41,17 +41,18 @@ import {
   A2A_TASKS_LIST,
   A2A_TASKS_RESUBSCRIBE,
   A2A_TASKS_SUBSCRIBE,
-} from './a2aProtocol.ts';
+} from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2aProtocolError } from './a2aProtocolError.ts';
 import { A2aTaskStore } from './a2aTaskStore.ts';
 import type { A2aTaskPager } from './a2aTaskPager.ts';
 import { A2aPushNotifications } from './a2aPushNotifications.ts';
 import { A2aV1Methods } from './a2aV1Methods.ts';
 import type { A2aAgentCardSigner } from './a2aAgentCardSigner.ts';
-import type { TaskHandler } from './a2aTaskHandler.ts';
-import type { A2aLimits } from '../../kernel/util/runtimeLimits.ts';
+import type { TaskHandler } from '../../contracts/ports/a2a/a2aTaskHandler.ts';
+import type { A2aLimits } from '../../contracts/ports/config/runtimeLimits.ts';
+import type { A2aServerPort } from '../../contracts/ports/a2a/a2aServerPort.ts';
 
-export type { TaskHandler } from './a2aTaskHandler.ts';
+export type { TaskHandler } from '../../contracts/ports/a2a/a2aTaskHandler.ts';
 
 /** A2aServer 可选依赖（构造期一次性装配；也可用对应 setter 后置注入）。 */
 export interface A2aServerOptions {
@@ -113,7 +114,7 @@ const STREAMING_METHODS: ReadonlySet<string> = new Set<string>([
 /**
  * A2A 服务端。
  */
-export class A2aServer {
+export class A2aServer implements A2aServerPort {
   /** 注入的任务委托处理器（未配置时 v1/私有面都 fail-closed 报错）。 */
   private handler: TaskHandler | undefined;
   /** 已登记的对端能力声明表（agentId → 声明）。 */

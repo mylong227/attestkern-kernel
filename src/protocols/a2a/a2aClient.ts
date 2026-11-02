@@ -16,10 +16,11 @@ import type {
   A2aTransport,
   DelegateRequest,
   DelegateResult,
-} from './a2aProtocol.ts';
-import { A2A_CAPABILITIES_DECLARE, A2A_TASK_DELEGATE } from './a2aProtocol.ts';
+} from '../../contracts/ports/a2a/a2aProtocol.ts';
+import { A2A_CAPABILITIES_DECLARE, A2A_TASK_DELEGATE } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { PendingRequests } from '../../kernel/util/concurrency/pendingRequests.ts';
 import { runtimeLimits } from '../../kernel/util/runtimeLimits.ts';
+import type { A2aClientPort } from '../../contracts/ports/a2a/a2aClientPort.ts';
 
 /** 客户端选项。 */
 export interface A2aClientOptions {
@@ -35,7 +36,7 @@ export interface A2aClientOptions {
 /**
  * A2A 客户端：连接一个对端 agent（server）。
  */
-export class A2aClient {
+export class A2aClient implements A2aClientPort {
   /** 下一个 JSON-RPC 请求 id（自增）。 */
   private nextId = 1;
   /** 挂起请求表：JSON-RPC id → 收尾通道（响应到达或超时时移出，见 util/pendingRequests）。 */

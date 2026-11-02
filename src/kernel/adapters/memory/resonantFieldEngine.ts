@@ -25,7 +25,8 @@ import type {
 import type { ResonantHit, ResonantMemoryPort } from '../../../contracts/ports/memory/resonantMemory.ts';
 import type { CosmicWebPort, WebConsolidationReport } from '../../../contracts/ports/memory/cosmicWeb.ts';
 import type { ResonantFieldOptions, ResonantFieldPort } from '../../../contracts/ports/memory/resonantField.ts';
-import { EigenSpectrum, type Spectrum } from '../../util/eigenspectrum.ts';
+import { EigenSpectrum } from '../../util/eigenspectrum.ts';
+import type { Spectrum } from '../../../contracts/ports/util/spectrum.ts';
 import { TimeDecay, type ScoredFact } from './timeDecay.ts';
 import { ResonantFieldMath } from './resonantFieldMath.ts';
 import { MemoryValueSlot } from './memoryValueSlot.ts';

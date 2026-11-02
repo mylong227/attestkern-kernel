@@ -10,7 +10,7 @@
  * 所有方法对非法输入**不抛错**（归一到空对象 / undefined）；需要报 `-32602` 的地方由调用方
  * 显式判定——「归一」与「拒绝」是两层，不允许在这里静默吞掉。
  */
-import { A2A_ERROR_INVALID } from './a2aProtocol.ts';
+import { A2A_ERROR_INVALID } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2aProtocolError } from './a2aProtocolError.ts';
 
 /** A2A 参数读取器。 */

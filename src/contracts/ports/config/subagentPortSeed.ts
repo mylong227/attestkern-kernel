@@ -10,7 +10,7 @@
 import type { MediaStack } from '../media/mediaStack.ts';
 import type { SubagentPortsShape } from '../subagent/subagentPortsShape.ts';
 import type { SubagentOptions } from '../subagent/subagentOptions.ts';
-import type { RuntimeLimitsConfig } from '../../../kernel/util/runtimeLimits.ts';
+import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 
 /** 子智能体端口种子（缺 tools，待注册表构造完成后回填）。 */
 export type SubagentPortSeed = Omit<SubagentPortsShape, 'tools'> & {

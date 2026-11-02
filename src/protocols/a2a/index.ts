@@ -25,7 +25,7 @@ export type {
   A2aTransport,
   DelegateRequest,
   DelegateResult,
-} from './a2aProtocol.ts';
+} from '../../contracts/ports/a2a/a2aProtocol.ts';
 export {
   A2A_AGENT_GET_AUTHENTICATED_CARD,
   A2A_AGENT_GET_CARD,
@@ -51,7 +51,7 @@ export {
   A2A_TASKS_LIST,
   A2A_TASKS_RESUBSCRIBE,
   A2A_TASKS_SUBSCRIBE,
-} from './a2aProtocol.ts';
+} from '../../contracts/ports/a2a/a2aProtocol.ts';
 export { A2aProtocolError } from './a2aProtocolError.ts';
 export {
   A2aAgentCardSigner,

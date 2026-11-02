@@ -28,6 +28,10 @@
   - `serviceKeys` → `kernel/composition/`
 - `contracts/sdk/sdkClient.ts` → `kernel/sdk/`（契约层不放实现）。
 - `TuiRenderer` 删除：内核只保留 `ConsoleLiveView` 需要的两个纯 ANSI 片段。
+- **契约反向依赖清零**（依赖规则 1 归零）：限制类型族（`RuntimeLimitsConfig` 等 10 个接口）
+  与 `Spectrum` 下沉 `contracts/ports/`；A2A 协议数据（`a2aProtocol` + `TaskHandler`）移入
+  `contracts/ports/a2a/`，新增 `A2aServerPort` / `A2aClientPort` 端口，
+  `OmniHarnessRuntime.a2a` 只认端口（实现类在 protocols 侧 `implements`）。公开面 58 → 59。
 
 ### Removed
 
@@ -35,6 +39,6 @@
 
 ### Known issues
 
-- `contracts` 仍有 7 条指向 `kernel` / `protocols` 的 `import type`（类型反向依赖，
-  不产生运行时环），下一版下沉到 `contracts`。
+- `protocols` 有 30 个文件仍 import `kernel` 内部工具（`rpc/jsonRpc` / `logger` /
+  `runtimeLimits` 单例）——方向合法但未走公开入口，下一版收口。
 - `adapters/laya`、`adapters/user`、`adapters/monitoring`、`adapters/live` 的归属仍待裁决。

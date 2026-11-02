@@ -15,7 +15,8 @@
  */
 import type { Skill } from '../../skill/skill.ts';
 import type { SkillPort } from '../../../contracts/ports/runtime/skill.ts';
-import { EigenSpectrum, type Spectrum } from '../../util/eigenspectrum.ts';
+import { EigenSpectrum } from '../../util/eigenspectrum.ts';
+import type { Spectrum } from '../../../contracts/ports/util/spectrum.ts';
 import type { AuditSinkLike } from '../../../contracts/ports/runtime/supervisor.ts';
 import type {
   CRISPRSkillEditorPort,

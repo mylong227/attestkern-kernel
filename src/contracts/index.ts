@@ -36,4 +36,5 @@ export type {
 export { BudgetExceededError, ModelCallError } from './ports/model/model.ts';
 export type { OmniHarnessConfig } from './ports/config/omniHarnessConfig.ts';
 export type { ResolvedConfig } from './ports/config/resolvedConfig.ts';
+export type { RuntimeLimitsConfig } from './ports/config/runtimeLimits.ts';
 export type { OmniHarnessRuntime } from './ports/composition/omniHarnessRuntime.ts';

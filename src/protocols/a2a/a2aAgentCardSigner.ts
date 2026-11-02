@@ -29,7 +29,7 @@ import { readFileSync } from 'node:fs';
 import { compactVerify, CompactSign, type CompactJWSHeaderParameters, type JWK } from 'jose';
 import { Canonical } from '../../kernel/context/canonical.ts';
 import { log } from '../../kernel/util/logger.ts';
-import type { A2aAgentCard, A2aAgentCardSignature } from './a2aProtocol.ts';
+import type { A2aAgentCard, A2aAgentCardSignature } from '../../contracts/ports/a2a/a2aProtocol.ts';
 
 /** 本实现接受的 JWS 算法（白名单；只认 Ed25519）。 */
 const ALLOWED_ALGORITHMS: readonly string[] = ['EdDSA'];

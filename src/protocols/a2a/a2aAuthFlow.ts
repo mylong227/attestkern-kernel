@@ -8,7 +8,7 @@
  * - 判据（tests/unit/a2aAuthRequired.test.ts）可以直接对着这一个类断言。
  */
 import { log } from '../../kernel/util/logger.ts';
-import type { A2aAuthChallenge, A2aMessage, A2aTask } from './a2aProtocol.ts';
+import type { A2aAuthChallenge, A2aMessage, A2aTask } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import type { A2aTaskStore } from './a2aTaskStore.ts';
 
 /**

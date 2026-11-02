@@ -14,7 +14,8 @@ OmniHarness 是它的第一个消费者。
 | 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
 | 测试 | ✅ 22 文件 / 135 用例全绿 | `npm test` |
-| 公开面 ≤60 | ✅ 58 / 60 | `npm run api:check` |
+| 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
+| 公开面 ≤60 | ✅ 59 / 60 | `npm run api:check` |
 | headless 可跑 | ✅ 只用公开入口 | `node examples/headless.mjs` |
 | `npm pack` 冒烟 | ✅ 空目录安装并跑通 | 见 §5 |
 
@@ -65,16 +66,27 @@ apps ──▶ kernel ──▶ contracts
 1. **禁止回指**：`contracts` 不得 import `kernel`/`apps`；`kernel` 不得 import `apps`。
 2. **禁止穿透**：应用不得 import `kernel/内部路径`，只能 `@omniharness/kernel`。
 3. **契约纯净**：`contracts` 内不得出现 `fs` / `http` / `child_process` 等实现符号。
-4. **协议隔离**：`protocols` 不得 import `apps`；`kernel` 不得 import `protocols`。
+4. **协议隔离**：`protocols` 不得 import `apps`；`kernel` 不得 import `protocols`
+   （唯一例外：组合根 `kernel/composition` —— 装配层天然要构造协议实现类，实现类只在此出现）。
 
-当前状态：`kernel → apps` 已清零；`contracts → kernel/protocols` 仍有 **7 条 `import type`**
-（`RuntimeLimitsConfig`、`Spectrum`、A2A 类型）——类型反向依赖不产生运行时环，但仍是下一版要清的债（见下）。
+当前状态（2026-11-03）：`kernel → apps` 与 `contracts → kernel/protocols` 均**已清零**（规则 1 归零）。下沉方式：
 
-## 公开面（58 / 60）
+- **limits**：类型族（`RuntimeLimitsConfig` 等 10 个接口）住 `contracts/ports/config/runtimeLimits.ts`，
+  解析器与 fail-closed 语义（`RuntimeLimits.resolve`）留内核；
+- **Spectrum**：契约唯一声明本就在 `contracts/ports/util/spectrum.ts`，3 个 memory 端口改直引，
+  删除 `eigenspectrum.ts` 的再导出别名（单一引入路径）；
+- **A2A**：`a2aProtocol.ts`（纯类型 + 方法名/错误码常量）与 `TaskHandler` 移入 `contracts/ports/a2a/`，
+  新增 `A2aServerPort` / `A2aClientPort` 端口——`OmniHarnessRuntime.a2a` 只认端口，
+  实现类（`A2aServer` / `A2aClient`）在 protocols 侧 `implements`。
+
+遗留债（下一版）：`protocols` 有 **30 个文件**仍 import `kernel` 内部工具（`rpc/jsonRpc` /
+`logger` / `runtimeLimits` 单例等）——方向允许（protocols ▶ kernel），但走的不是公开入口，属穿透。
+
+## 公开面（59 / 60）
 
 `src/index.ts` 是唯一稳定入口，只 re-export 两个桶：
 
-- `src/contracts/index.ts`：29 个端口 / 类型 / 错误（零实现）；
+- `src/contracts/index.ts`：30 个端口 / 类型 / 错误（零实现，新增 `RuntimeLimitsConfig`）；
 - `src/kernel/index.ts`：27 个组合根、主循环、默认适配器。
 
 `npm run api:check` 用 TypeScript AST 统计 `export *` 展开后的真实符号数，超 60 即红。
@@ -82,8 +94,8 @@ apps ──▶ kernel ──▶ contracts
 
 ## 下一步（下一版）
 
-1. **清契约反向依赖**：把 `RuntimeLimitsConfig`、`Spectrum`、A2A 类型下沉到 `contracts`，
-   让规则 1 变成 0（当前 7 条）。
+1. **协议层穿透收口**：`protocols` 的 30 个文件改从公开入口取 `kernel` 工具（或把
+   `jsonRpc` / `logger` 等进一步下沉 contracts）。
 2. **待裁决适配器归属**：`adapters/laya`（第三方 venv）、`adapters/user`、
    `adapters/monitoring`、`adapters/live` 按原方案移出内核或标 `@beta`。
 3. **契约测试扩容**：22 文件是起点，下一步补「事件顺序 / 会话落盘回放 / 压缩不变量」。

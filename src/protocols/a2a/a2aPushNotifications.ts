@@ -4,8 +4,8 @@ import { log } from '../../kernel/util/logger.ts';
 import { runtimeLimits } from '../../kernel/util/runtimeLimits.ts';
 import { SsrfGuard } from '../../kernel/security/ssrfGuard.ts';
 import type { SsrfOptions } from '../../kernel/security/ssrfGuard.ts';
-import type { A2aPushNotificationConfig, A2aStreamResponse } from './a2aProtocol.ts';
-import { A2A_ERROR_TASK_NOT_FOUND } from './a2aProtocol.ts';
+import type { A2aPushNotificationConfig, A2aStreamResponse } from '../../contracts/ports/a2a/a2aProtocol.ts';
+import { A2A_ERROR_TASK_NOT_FOUND } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2aProtocolError } from './a2aProtocolError.ts';
 import type { A2aTaskEvent } from './a2aTaskStore.ts';
 

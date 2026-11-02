@@ -29,7 +29,7 @@ import type { RegimeSignals } from '../genesis/regimeSignals.ts';
 import type { Skill } from '../skill/skill.ts';
 import type { LspServerConfig } from '../tool/lsp.ts';
 import type { ModelRouterConfig } from './modelRouterConfig.ts';
-import type { RuntimeLimitsConfig } from '../../../kernel/util/runtimeLimits.ts';
+import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 
 /** OmniHarness运行时配置：端口注入即插即用，核心无第三方依赖具体实现。 */
 /**

@@ -7,7 +7,7 @@ import { MUTATING_TOOLS } from '../../kernel/core/toolGate.ts';
 import { Agent } from '../../kernel/core/agent.ts';
 import { subagentRuntimeFactory } from '../../kernel/subagent/subagentRuntimeFactory.ts';
 import { SubagentPorts } from '../../kernel/subagent/subagentPorts.ts';
-import type { DelegateRequest, DelegateResult } from './a2aProtocol.ts';
+import type { DelegateRequest, DelegateResult } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import type { TaskHandler } from './a2aServer.ts';
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';

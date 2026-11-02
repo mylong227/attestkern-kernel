@@ -34,7 +34,8 @@ import { TmpSweep, type TmpSweepReport } from './tmpSweep.ts';
 import { SessionArchiveLayout } from './sessionArchiveLayout.ts';
 import { ServeInstance, type ServeInstanceRecord } from './serveInstance.ts';
 import { SessionStorageLocation } from './sessionStorageLocation.ts';
-import { runtimeLimits, type MaintenanceLimits } from './runtimeLimits.ts';
+import { runtimeLimits } from './runtimeLimits.ts';
+import type { MaintenanceLimits } from '../../contracts/ports/config/runtimeLimits.ts';
 
 /** 一天的毫秒数（数据里按"天"表达保留年龄，运行时按毫秒计算）。 */
 const DAY_MS = 24 * 60 * 60 * 1000;

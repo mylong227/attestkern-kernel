@@ -1,6 +1,6 @@
 import type { WebConsolidationReport } from './webConsolidationReport.ts';
 import type { MemoryFact } from '../longTermMemory.ts';
-import type { Spectrum } from '../../../../kernel/util/eigenspectrum.ts';
+import type { Spectrum } from '../../util/spectrum.ts';
 
 /**
  * 宇宙网记忆端口（Cosmic-Web Memory，I-P1-2）。S+ 发明层。

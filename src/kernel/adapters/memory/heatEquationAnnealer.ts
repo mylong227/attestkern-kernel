@@ -4,7 +4,8 @@
  */
 import type { LongTermMemoryPort } from '../../../contracts/ports/memory/longTermMemory.ts';
 import type { MemoryAnnealer, AnnealStepReport } from '../../../contracts/ports/memory/memoryAnnealing.ts';
-import { EigenSpectrum, type Spectrum } from '../../util/eigenspectrum.ts';
+import { EigenSpectrum } from '../../util/eigenspectrum.ts';
+import type { Spectrum } from '../../../contracts/ports/util/spectrum.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
 
 /** 单条长期记忆事实（`LongTermMemoryPort.all()` 的元素形态）。 */

@@ -9,7 +9,7 @@ import type { ProviderPresetConfig } from './providerPresetConfig.ts';
 import type { ModelRouterConfig } from './modelRouterConfig.ts';
 import type { CapabilityConfig } from './capabilityConfig.ts';
 import type { DecisionEngineConfig } from './decisionEngineConfig.ts';
-import type { RuntimeLimitsConfig } from '../../../kernel/util/runtimeLimits.ts';
+import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 
 /**
  * 配置文件内容（omniharness.json，端口选择）。

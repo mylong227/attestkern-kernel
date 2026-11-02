@@ -34,7 +34,8 @@ import type { ScreenshotRequest, ScreenshotResult } from '../../browser/browserS
 import { BrowserSession } from '../../browser/browserSession.ts';
 import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession.ts';
 import { log } from '../../../util/logger.ts';
-import { runtimeLimits, type BrowserLimits } from '../../../util/runtimeLimits.ts';
+import { runtimeLimits } from '../../../util/runtimeLimits.ts';
+import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 import { BrowserAvailability } from '../../browser/browserAvailability.ts';
 import type {
   BrowserAvailabilityInput,

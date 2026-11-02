@@ -1,4 +1,4 @@
-import type { Spectrum } from '../../../../kernel/util/eigenspectrum.ts';
+import type { Spectrum } from '../../util/spectrum.ts';
 import type { ResonantHit } from './resonantHit.ts';
 
 /**

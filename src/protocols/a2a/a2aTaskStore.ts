@@ -4,8 +4,8 @@ import type {
   A2aTask,
   A2aTaskState,
   A2aTaskStatus,
-} from './a2aProtocol.ts';
-import { A2A_ERROR_TASK_NOT_FOUND } from './a2aProtocol.ts';
+} from '../../contracts/ports/a2a/a2aProtocol.ts';
+import { A2A_ERROR_TASK_NOT_FOUND } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2aProtocolError } from './a2aProtocolError.ts';
 import { LimitEnv } from '../../kernel/util/limitEnv.ts';
 import { log } from '../../kernel/util/logger.ts';
