@@ -15,14 +15,10 @@ import http from 'node:http';
 import { randomBytes } from 'node:crypto';
 import type { Duplex } from 'node:stream';
 import type { IncomingMessage } from 'node:http';
-import type { RpcMessage } from '../../kernel/rpc/jsonRpc.ts';
-import { jsonRpc } from '../../kernel/rpc/jsonRpc.ts';
-import { WsConnection } from '../../kernel/transport/wsConnection.ts';
+import { jsonRpc, WsConnection, SsrfGuard, log } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage, SsrfOptions } from '../../kernel/protocolsSupport.ts';
 import type { A2aTransport } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2A_MESSAGE_STREAM, A2A_TASKS_RESUBSCRIBE, A2A_TASKS_SUBSCRIBE } from '../../contracts/ports/a2a/a2aProtocol.ts';
-import { SsrfGuard } from '../../kernel/security/ssrfGuard.ts';
-import type { SsrfOptions } from '../../kernel/security/ssrfGuard.ts';
-import { log } from '../../kernel/util/logger.ts';
 
 /** 服务端监听路径（与 HTTP 的 `/a2a` 区分，避免与 appServer 的 `/ws` 冲突）。 */
 export const A2A_WS_PATH = '/a2a-ws';

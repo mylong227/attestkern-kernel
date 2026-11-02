@@ -9,15 +9,10 @@
  * 无第三方依赖（仅 node:http / node:fetch）。鉴权由 A2aServer + AgentIdentityPort 负责。
  */
 import http from 'node:http';
-import type { RpcMessage } from '../../kernel/rpc/jsonRpc.ts';
-import { jsonRpc } from '../../kernel/rpc/jsonRpc.ts';
+import { jsonRpc, SsrfGuard, log, LimitEnv, runtimeLimits } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage, SsrfOptions } from '../../kernel/protocolsSupport.ts';
 import type { A2aTransport } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2A_MESSAGE_STREAM, A2A_TASKS_RESUBSCRIBE, A2A_TASKS_SUBSCRIBE } from '../../contracts/ports/a2a/a2aProtocol.ts';
-import { SsrfGuard } from '../../kernel/security/ssrfGuard.ts';
-import type { SsrfOptions } from '../../kernel/security/ssrfGuard.ts';
-import { log } from '../../kernel/util/logger.ts';
-import { LimitEnv } from '../../kernel/util/limitEnv.ts';
-import { runtimeLimits } from '../../kernel/util/runtimeLimits.ts';
 import type { A2aLimits } from '../../contracts/ports/config/runtimeLimits.ts';
 
 /** 客户端 HTTP 传输：向对端端点发请求，响应经 onMessage 回传。 */

@@ -13,7 +13,7 @@ import type { McpProtectedResourceMetadata, McpAuthConfig } from '../../contract
 import { McpOAuthTokenClient, type OAuthAccessToken } from './mcpOAuthTokenClient.ts';
 import { McpAuthTokenStore } from './mcpAuthTokenStore.ts';
 import { McpSecretGuard } from './mcpSecretGuard.ts';
-import { log } from '../../kernel/util/logger.ts';
+import { log } from '../../kernel/protocolsSupport.ts';
 
 /** 认证头缺失时抛出的可行动错误前缀。 */
 export const MCP_AUTH_UNAVAILABLE = 'MCP_AUTH_UNAVAILABLE';

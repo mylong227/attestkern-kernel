@@ -24,7 +24,7 @@ import crypto from 'node:crypto';
 import type { A2aTask } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2A_ERROR_INVALID } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2aProtocolError } from './a2aProtocolError.ts';
-import { runtimeLimits } from '../../kernel/util/runtimeLimits.ts';
+import { runtimeLimits } from '../../kernel/protocolsSupport.ts';
 
 /** 页大小上限（规范 §3.1.4：1..100）。协议常量，不随部署变化——故不进 `limits`。 */
 const MAX_PAGE_SIZE = 100;

@@ -13,7 +13,8 @@
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
 import type { SubscriptionChannel } from '../../contracts/ports/server/subscriptionChannel.ts';
 import type { McpSubscriptionFilter } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import { jsonRpc, type RpcNotification } from '../../kernel/rpc/jsonRpc.ts';
+import { jsonRpc } from '../../kernel/protocolsSupport.ts';
+import type { RpcNotification } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 
 /** 服务端可发布的订阅事件（与过滤器字段一一对应）。 */

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { log } from '../../kernel/util/logger.ts';
+import { log } from '../../kernel/protocolsSupport.ts';
 import type { McpToolDescriptor } from './mcpProtocol.ts';
 
 /** 一次完整性检查结果。 */

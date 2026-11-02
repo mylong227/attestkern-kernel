@@ -34,6 +34,7 @@
     "test:watch": "vitest",
     "smoke": "npm run build && node examples/headless.mjs",
     "api:check": "node scripts/apiSurface.mjs --check",
+    "boundary:check": "node scripts/boundaryCheck.mjs",
     "prepack": "npm run build"
   },
   "dependencies": {

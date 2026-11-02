@@ -7,9 +7,7 @@ import type {
 } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2A_ERROR_TASK_NOT_FOUND } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2aProtocolError } from './a2aProtocolError.ts';
-import { LimitEnv } from '../../kernel/util/limitEnv.ts';
-import { log } from '../../kernel/util/logger.ts';
-import { runtimeLimits } from '../../kernel/util/runtimeLimits.ts';
+import { LimitEnv, log, runtimeLimits } from '../../kernel/protocolsSupport.ts';
 
 /** 任务表上限选项（2026-10-30 数据化：配置段 > env > 数据默认值）。 */
 export interface A2aTaskStoreOptions {

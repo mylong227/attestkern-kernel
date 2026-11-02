@@ -15,6 +15,7 @@ OmniHarness 是它的第一个消费者。
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
 | 测试 | ✅ 22 文件 / 135 用例全绿 | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
+| 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
 | 公开面 ≤60 | ✅ 59 / 60 | `npm run api:check` |
 | headless 可跑 | ✅ 只用公开入口 | `node examples/headless.mjs` |
 | `npm pack` 冒烟 | ✅ 空目录安装并跑通 | 见 §5 |
@@ -67,7 +68,10 @@ apps ──▶ kernel ──▶ contracts
 2. **禁止穿透**：应用不得 import `kernel/内部路径`，只能 `@omniharness/kernel`。
 3. **契约纯净**：`contracts` 内不得出现 `fs` / `http` / `child_process` 等实现符号。
 4. **协议隔离**：`protocols` 不得 import `apps`；`kernel` 不得 import `protocols`
-   （唯一例外：组合根 `kernel/composition` —— 装配层天然要构造协议实现类，实现类只在此出现）。
+   （已声明例外仅两处：组合根 `kernel/composition` —— 装配层天然要构造协议实现类；
+   `kernel/adapters/mcp` → `protocols/mcp` —— SDK 桥适配器）；`protocols` 取用内核能力
+   **只经** `kernel/protocolsSupport.ts`（唯一支撑面，纯 re-export）。
+   四条规则全部由 `npm run boundary:check` 机检把守（fail-closed）。
 
 当前状态（2026-11-03）：`kernel → apps` 与 `contracts → kernel/protocols` 均**已清零**（规则 1 归零）。下沉方式：
 
@@ -79,8 +83,11 @@ apps ──▶ kernel ──▶ contracts
   新增 `A2aServerPort` / `A2aClientPort` 端口——`OmniHarnessRuntime.a2a` 只认端口，
   实现类（`A2aServer` / `A2aClient`）在 protocols 侧 `implements`。
 
-遗留债（下一版）：`protocols` 有 **30 个文件**仍 import `kernel` 内部工具（`rpc/jsonRpc` /
-`logger` / `runtimeLimits` 单例等）——方向允许（protocols ▶ kernel），但走的不是公开入口，属穿透。
+穿透已收口（2026-11-03）：`protocols` 的 76 条散点 kernel import 收敛为唯一支撑面
+`kernel/protocolsSupport.ts`（30 个文件改走该边；纯 re-export、零逻辑，只导出实际消费的
+27 个符号 = 20 值 + 7 类型；`npm run boundary:check` 把守）。支撑面收窄方向：
+`a2aTaskExecutor` 可经既有 `buildSubagent` / `runTask` 注入缝把生产默认挪到组合根侧，
+归零协议层对 `core` / `subagent` 的感知。
 
 ## 公开面（59 / 60）
 
@@ -94,8 +101,10 @@ apps ──▶ kernel ──▶ contracts
 
 ## 下一步（下一版）
 
-1. **协议层穿透收口**：`protocols` 的 30 个文件改从公开入口取 `kernel` 工具（或把
-   `jsonRpc` / `logger` 等进一步下沉 contracts）。
+1. **支撑面收窄**：`kernel/protocolsSupport.ts` 里 `Agent` / `subagentRuntimeFactory` /
+   `SubagentPorts` / `FilteredToolPort` / `MUTATING_TOOLS` 仅被 `a2aTaskExecutor` 消费，
+   可经其既有 `buildSubagent` / `runTask` 注入缝把生产默认挪到组合根侧；
+   `mcpGateway` 的 `RegistryToolPort` 类型可升格为 contracts 注册表端口。
 2. **待裁决适配器归属**：`adapters/laya`（第三方 venv）、`adapters/user`、
    `adapters/monitoring`、`adapters/live` 按原方案移出内核或标 `@beta`。
 3. **契约测试扩容**：22 文件是起点，下一步补「事件顺序 / 会话落盘回放 / 压缩不变量」。
@@ -122,6 +131,7 @@ npm run typecheck
 npm test
 npm run build
 npm run api:check
+npm run boundary:check
 npm pack
 ```
 

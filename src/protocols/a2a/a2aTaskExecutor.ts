@@ -1,12 +1,7 @@
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
 
-import { ConcurrencyLimiter } from '../../kernel/util/concurrency/concurrencyLimiter.ts';
-import { FilteredToolPort } from '../../kernel/core/filteredToolPort.ts';
-import { MUTATING_TOOLS } from '../../kernel/core/toolGate.ts';
-import { Agent } from '../../kernel/core/agent.ts';
-import { subagentRuntimeFactory } from '../../kernel/subagent/subagentRuntimeFactory.ts';
-import { SubagentPorts } from '../../kernel/subagent/subagentPorts.ts';
+import { ConcurrencyLimiter, FilteredToolPort, MUTATING_TOOLS, Agent, subagentRuntimeFactory, SubagentPorts } from '../../kernel/protocolsSupport.ts';
 import type { DelegateRequest, DelegateResult } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import type { TaskHandler } from './a2aServer.ts';
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';

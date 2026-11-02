@@ -7,8 +7,8 @@
  *
  * 无第三方依赖（仅 server/jsonRpc + a2aProtocol）。
  */
-import type { RpcMessage } from '../../kernel/rpc/jsonRpc.ts';
-import { jsonRpc } from '../../kernel/rpc/jsonRpc.ts';
+import { jsonRpc, PendingRequests, runtimeLimits } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage } from '../../kernel/protocolsSupport.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
 import type {
   A2aCapability,
@@ -18,8 +18,6 @@ import type {
   DelegateResult,
 } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { A2A_CAPABILITIES_DECLARE, A2A_TASK_DELEGATE } from '../../contracts/ports/a2a/a2aProtocol.ts';
-import { PendingRequests } from '../../kernel/util/concurrency/pendingRequests.ts';
-import { runtimeLimits } from '../../kernel/util/runtimeLimits.ts';
 import type { A2aClientPort } from '../../contracts/ports/a2a/a2aClientPort.ts';
 
 /** 客户端选项。 */

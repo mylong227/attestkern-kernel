@@ -4,7 +4,7 @@ import { McpProtocolNegotiator, type McpProtocolChoice } from './mcpProtocolNego
 import { mcpStdioTransport, type McpStdioServerOptions } from './mcpStdioTransport.ts';
 import type { McpConnectionHandle, McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
-import { log } from '../../kernel/util/logger.ts';
+import { log } from '../../kernel/protocolsSupport.ts';
 
 /**
  * @beta

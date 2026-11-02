@@ -1,5 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import { Id } from '../../kernel/util/id.ts';
+import { Id } from '../../kernel/protocolsSupport.ts';
 import type { AcpAuthentication } from './acpAuthentication.ts';
 import { ACP_ERROR_INVALID_PARAMS } from './acpProtocol.ts';
 import type { AcpSessionUpdate } from './acpProtocol.ts';

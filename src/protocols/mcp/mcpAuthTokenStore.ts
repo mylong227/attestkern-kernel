@@ -7,7 +7,7 @@
  */
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { OmniHome } from '../../kernel/util/omniHome.ts';
+import { OmniHome } from '../../kernel/protocolsSupport.ts';
 
 /** 一条持久化令牌。 */
 export interface McpStoredToken {

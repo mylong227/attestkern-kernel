@@ -1,5 +1,6 @@
 import type { ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
-import type { RegistryToolPort } from '../../kernel/adapters/tool/registryToolPort.ts';
+import { log } from '../../kernel/protocolsSupport.ts';
+import type { RegistryToolPort } from '../../kernel/protocolsSupport.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 import type { McpConnectorPort, McpConnectionHandle } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import { mcpConnector } from './mcpConnector.ts';
@@ -7,7 +8,6 @@ import { mcpToolMapper } from './mcpToolMapper.ts';
 import { McpToolIntegrity } from './mcpToolIntegrity.ts';
 import type { McpCallToolResult, McpToolDescriptor } from './mcpProtocol.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
-import { log } from '../../kernel/util/logger.ts';
 
 export type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 

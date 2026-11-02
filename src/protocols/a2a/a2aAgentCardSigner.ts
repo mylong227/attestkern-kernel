@@ -27,8 +27,7 @@
 import crypto, { type JsonWebKey, type KeyObject } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { compactVerify, CompactSign, type CompactJWSHeaderParameters, type JWK } from 'jose';
-import { Canonical } from '../../kernel/context/canonical.ts';
-import { log } from '../../kernel/util/logger.ts';
+import { Canonical, log } from '../../kernel/protocolsSupport.ts';
 import type { A2aAgentCard, A2aAgentCardSignature } from '../../contracts/ports/a2a/a2aProtocol.ts';
 
 /** 本实现接受的 JWS 算法（白名单；只认 Ed25519）。 */

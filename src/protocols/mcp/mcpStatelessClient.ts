@@ -1,12 +1,5 @@
-import {
-  jsonRpc,
-  type RpcMessage,
-  type RpcNotification,
-  type RpcResponse,
-} from '../../kernel/rpc/jsonRpc.ts';
-import type { Transport } from '../../kernel/transport/lineTransport.ts';
-import { PendingRequests } from '../../kernel/util/concurrency/pendingRequests.ts';
-import { Logger } from '../../kernel/util/logger.ts';
+import { jsonRpc, PendingRequests, Logger } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage, RpcNotification, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpTraceContext, type McpTraceCarrier } from './mcpTraceContext.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';

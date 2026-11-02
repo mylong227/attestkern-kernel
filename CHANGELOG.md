@@ -32,6 +32,10 @@
   与 `Spectrum` 下沉 `contracts/ports/`；A2A 协议数据（`a2aProtocol` + `TaskHandler`）移入
   `contracts/ports/a2a/`，新增 `A2aServerPort` / `A2aClientPort` 端口，
   `OmniHarnessRuntime.a2a` 只认端口（实现类在 protocols 侧 `implements`）。公开面 58 → 59。
+- **协议穿透收口**：`protocols` → `kernel` 的 76 条散点 import 收敛为唯一支撑面
+  `kernel/protocolsSupport.ts`（30 个文件改走该边，纯 re-export 零逻辑，只导出实际消费符号）；
+  新增 `npm run boundary:check` 分层边界机检（fail-closed，四条规则），
+  首跑即抓出 `kernel/adapters/mcp` → `protocols/mcp` 的 5 处存量穿透并声明为窄例外。
 
 ### Removed
 
@@ -39,6 +43,7 @@
 
 ### Known issues
 
-- `protocols` 有 30 个文件仍 import `kernel` 内部工具（`rpc/jsonRpc` / `logger` /
-  `runtimeLimits` 单例）——方向合法但未走公开入口，下一版收口。
+- `kernel/protocolsSupport.ts` 仍含 5 个仅供 `a2aTaskExecutor` 消费的 `core`/`subagent`
+  符号（`Agent` / `subagentRuntimeFactory` / `SubagentPorts` / `FilteredToolPort` /
+  `MUTATING_TOOLS`），下一版经既有注入缝收窄到组合根侧。
 - `adapters/laya`、`adapters/user`、`adapters/monitoring`、`adapters/live` 的归属仍待裁决。

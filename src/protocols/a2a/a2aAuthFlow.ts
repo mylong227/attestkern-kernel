@@ -7,7 +7,7 @@
  * - `A2aV1Methods` 不再因为认证判据变胖而越过体量门禁；
  * - 判据（tests/unit/a2aAuthRequired.test.ts）可以直接对着这一个类断言。
  */
-import { log } from '../../kernel/util/logger.ts';
+import { log } from '../../kernel/protocolsSupport.ts';
 import type { A2aAuthChallenge, A2aMessage, A2aTask } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import type { A2aTaskStore } from './a2aTaskStore.ts';
 

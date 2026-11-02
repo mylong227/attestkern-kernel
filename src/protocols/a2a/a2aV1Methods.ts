@@ -1,5 +1,4 @@
-import { Id } from '../../kernel/util/id.ts';
-import { log } from '../../kernel/util/logger.ts';
+import { Id, log } from '../../kernel/protocolsSupport.ts';
 import type {
   A2aArtifact,
   A2aPushNotificationConfig,

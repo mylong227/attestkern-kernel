@@ -8,8 +8,8 @@
  */
 import type { IncomingMessage, Server } from 'node:http';
 import type { RpcRequest } from '../../contracts/ports/server/rpcRequest.ts';
-import type { RpcMessage } from '../../kernel/rpc/jsonRpc.ts';
-import { ServerAuthGuard } from '../../kernel/security/serverAuthGuard.ts';
+import { ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 
 /** 默认 MCP 端点路径。 */

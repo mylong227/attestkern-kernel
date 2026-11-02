@@ -11,7 +11,7 @@
 import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
 import type { McpCapabilities, McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
-import { Id } from '../../kernel/util/id.ts';
+import { Id } from '../../kernel/protocolsSupport.ts';
 import { McpCachePolicy } from './mcpCachePolicy.ts';
 import { McpError } from './mcpError.ts';
 import { McpInputRequiredService } from './mcpInputRequiredService.ts';

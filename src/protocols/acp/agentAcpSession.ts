@@ -1,4 +1,4 @@
-import type { Agent } from '../../kernel/core/agent.ts';
+import type { Agent } from '../../kernel/protocolsSupport.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
