@@ -36,6 +36,13 @@
   `kernel/protocolsSupport.ts`（30 个文件改走该边，纯 re-export 零逻辑，只导出实际消费符号）；
   新增 `npm run boundary:check` 分层边界机检（fail-closed，四条规则），
   首跑即抓出 `kernel/adapters/mcp` → `protocols/mcp` 的 5 处存量穿透并声明为窄例外。
+- **支撑面收窄**：`a2aTaskExecutor` 生产默认（子代理工厂 / Agent 主循环 / FilteredToolPort）
+  挪到组合根 `kernel/composition/a2aBridge.ts`，经 `buildSubagent` / `runTask` / `filterTools`
+  注入缝装配（**alpha 破坏性**：三项构造选项改必填，缺省即装配期报错）；
+  fail-closed 工具收窄**策略**留在协议层、**机制**注入。`AgentPort` 扩展 `eventsOf` /
+  `cancelCurrentRun` / 可选 `sessionId`（协议桥只认端口）；新增 contracts `ToolRegistryPort`
+  （MCP 网关不再感知 `RegistryToolPort` 具体类）。支撑面 27 → 21 符号（全基础设施），
+  协议层对 `core` / `subagent` 的感知归零。
 
 ### Removed
 
@@ -43,7 +50,4 @@
 
 ### Known issues
 
-- `kernel/protocolsSupport.ts` 仍含 5 个仅供 `a2aTaskExecutor` 消费的 `core`/`subagent`
-  符号（`Agent` / `subagentRuntimeFactory` / `SubagentPorts` / `FilteredToolPort` /
-  `MUTATING_TOOLS`），下一版经既有注入缝收窄到组合根侧。
-- `adapters/laya`、`adapters/user`、`adapters/monitoring`、`adapters/live` 的归属仍待裁决。
+- 待裁决：`adapters/laya`、`adapters/user`、`adapters/monitoring`、`adapters/live` 的归属。

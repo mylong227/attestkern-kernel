@@ -84,10 +84,14 @@ apps ──▶ kernel ──▶ contracts
   实现类（`A2aServer` / `A2aClient`）在 protocols 侧 `implements`。
 
 穿透已收口（2026-11-03）：`protocols` 的 76 条散点 kernel import 收敛为唯一支撑面
-`kernel/protocolsSupport.ts`（30 个文件改走该边；纯 re-export、零逻辑，只导出实际消费的
-27 个符号 = 20 值 + 7 类型；`npm run boundary:check` 把守）。支撑面收窄方向：
-`a2aTaskExecutor` 可经既有 `buildSubagent` / `runTask` 注入缝把生产默认挪到组合根侧，
-归零协议层对 `core` / `subagent` 的感知。
+`kernel/protocolsSupport.ts`（30 个文件改走该边；纯 re-export、零逻辑；`npm run boundary:check` 把守）。
+支撑面已收窄（同日）：协议桥符号（`Agent` / `subagentRuntimeFactory` / `SubagentPorts` /
+`FilteredToolPort` / `MUTATING_TOOLS` / `RegistryToolPort`）移出支撑面——生产默认挪到
+`kernel/composition/a2aBridge.ts`（经 a2aTaskExecutor 的 `buildSubagent` / `runTask` /
+`filterTools` 注入缝装配，**fail-closed 工具收窄策略留在协议层**、机制注入），协议层改认
+contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `sessionId`；
+新增 `ToolRegistryPort`）。现支撑面 **21 个符号 = 15 值 + 6 类型**，全部为基础设施，
+协议层对 `core` / `subagent` 的感知归零。
 
 ## 公开面（59 / 60）
 
@@ -101,14 +105,10 @@ apps ──▶ kernel ──▶ contracts
 
 ## 下一步（下一版）
 
-1. **支撑面收窄**：`kernel/protocolsSupport.ts` 里 `Agent` / `subagentRuntimeFactory` /
-   `SubagentPorts` / `FilteredToolPort` / `MUTATING_TOOLS` 仅被 `a2aTaskExecutor` 消费，
-   可经其既有 `buildSubagent` / `runTask` 注入缝把生产默认挪到组合根侧；
-   `mcpGateway` 的 `RegistryToolPort` 类型可升格为 contracts 注册表端口。
-2. **待裁决适配器归属**：`adapters/laya`（第三方 venv）、`adapters/user`、
+1. **待裁决适配器归属**：`adapters/laya`（第三方 venv）、`adapters/user`、
    `adapters/monitoring`、`adapters/live` 按原方案移出内核或标 `@beta`。
-3. **契约测试扩容**：22 文件是起点，下一步补「事件顺序 / 会话落盘回放 / 压缩不变量」。
-4. **发布 alpha**：`npm pack` 已通；发布 `@omniharness/kernel@0.1.0-alpha.0` 后观察外部安装。
+2. **契约测试扩容**：22 文件是起点，下一步补「事件顺序 / 会话落盘回放 / 压缩不变量」。
+3. **发布 alpha**：`npm pack` 已通；发布 `@omniharness/kernel@0.1.0-alpha.0` 后观察外部安装。
 
 ## 与 OmniHarness 的关系
 

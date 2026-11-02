@@ -1,6 +1,6 @@
 import type { ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { log } from '../../kernel/protocolsSupport.ts';
-import type { RegistryToolPort } from '../../kernel/protocolsSupport.ts';
+import type { ToolRegistryPort } from '../../contracts/ports/tool/toolRegistryPort.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 import type { McpConnectorPort, McpConnectionHandle } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import { mcpConnector } from './mcpConnector.ts';
@@ -26,7 +26,8 @@ export interface McpBridgeResult {
  * MCP 网关选项。
  */
 export interface McpGatewayOptions {
-  readonly registry: RegistryToolPort;
+  /** 本端工具注册表（把对端工具登记进工具面；端口见 contracts `ToolRegistryPort`）。 */
+  readonly registry: ToolRegistryPort;
   readonly context: ToolContext;
   readonly servers: readonly McpServerConfig[];
   readonly timeoutMs?: number;

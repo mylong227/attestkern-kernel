@@ -1,4 +1,4 @@
-import type { Agent } from '../../kernel/protocolsSupport.ts';
+import type { AgentPort } from '../../contracts/ports/runtime/agent.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
@@ -76,11 +76,11 @@ export class AgentAcpSession implements AcpSessionRuntime {
   private started = false;
 
   /**
-   * @param agent 已装配的 Agent 运行时。
+   * @param agent 已装配的 Agent 端口实现（组合根/CLI 装配真实 Agent，测试注入替身）。
    * @param sessionId ACP 会话 id（同时作为 Agent 会话 id）。
    */
   public constructor(
-    private readonly agent: Agent,
+    private readonly agent: AgentPort,
     public readonly sessionId: string,
   ) {}
 

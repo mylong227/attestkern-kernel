@@ -6,6 +6,7 @@ import type {
   ToolResult,
 } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolHandler } from './toolHandler.ts';
+import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
 
 /** 已注册工具：定义 + 处理函数。 */
 interface RegisteredTool {
@@ -14,7 +15,7 @@ interface RegisteredTool {
 }
 
 /** 工具聚合适配器：把多个工具定义+处理器组装成一个 ToolPort（可注册/替换/扩展）。 */
-export class RegistryToolPort implements ToolPort {
+export class RegistryToolPort implements ToolPort, ToolRegistryPort {
   /**
    * 端口标识：本聚合适配器在审批/日志中的名称（固定为 'registry'）。
    * 仅用于后端区分与可观测，**不参与工具匹配逻辑** ⇒ 不走 `TOOL_NAMES`（那是工具名，不是端口名）。

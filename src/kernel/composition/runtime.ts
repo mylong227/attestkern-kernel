@@ -25,6 +25,7 @@ import type { PromotionLedgerPort, SkillRestorePlan } from '../../contracts/port
 import { join } from 'node:path';
 import { A2aTaskExecutor } from '../../protocols/a2a/a2aTaskExecutor.ts';
 import { A2aDelegateTool } from '../../protocols/a2a/a2aDelegateTool.ts';
+import { a2aBuildSubagent, a2aFilterTools, a2aRunTask } from './a2aBridge.ts';
 import { RegistryToolPort } from '../adapters/tool/registryToolPort.ts';
 import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletionGateFactory.ts';
 import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
@@ -409,7 +410,11 @@ export class Runtime {
     }
     // 委托执行器：并发闸门 + 受限工具子集（剔除 MUTATING_TOOLS，若委托声明 tools 授权则取交集），
     // 复用既有子代理隔离运行时，避免对等方突发委托拖垮进程或越权调用写类工具。
-    const executor = new A2aTaskExecutor(runtime);
+    const executor = new A2aTaskExecutor(runtime, {
+      buildSubagent: a2aBuildSubagent,
+      runTask: a2aRunTask,
+      filterTools: a2aFilterTools,
+    });
     server.setTaskHandler(executor);
     Runtime.listenA2aOrFail(serverTransport, a2aPort, runtime);
     // 委托工具面（2026-10-05 收口）：此前只有「服务端收委托」半边——client 装配进 runtime.a2a
