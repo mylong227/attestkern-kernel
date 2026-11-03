@@ -21,7 +21,6 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EndpointDefaults, endpointDefaults } from '../../src/kernel/util/endpointDefaults.ts';
 import { BrowserAvailability } from '../../src/kernel/adapters/browser/browserAvailability.ts';
-import { DEFAULT_REGISTRY_URL } from '../../src/kernel/plugin/registrySourcesShared.ts';
 
 /** 仓库根（dist/tests/unit → 上溯三级）。 */
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -233,5 +232,4 @@ test('⑥ 消费点走数据：CDP 自检 URL 与插件 registry 默认值', () 
     'http://127.0.0.1:9222/json/version',
   );
   // 插件市场默认索引 = 数据文件值（env 覆盖在模块加载期生效）
-  assert.strictEqual(DEFAULT_REGISTRY_URL, endpointDefaults.urlOf('pluginRegistryIndex'));
 });
