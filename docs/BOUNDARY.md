@@ -13,7 +13,7 @@ OmniHarness 是它的第一个消费者。
 | `src/compat` 清零 | ✅ 目录已删除 | `Test-Path src/compat` → False |
 | 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
-| 测试 | ✅ 25 文件 / 140 用例全绿 | `npm test` |
+| 测试 | ✅ 29 文件 / 170 用例全绿（含契约 32 例） | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
 | 公开面 ≤60 | ✅ 59 / 60 | `npm run api:check` |
@@ -97,21 +97,21 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 新增 `ToolRegistryPort`）。现支撑面 **21 个符号 = 15 值 + 6 类型**，全部为基础设施，
 协议层对 `core` / `subagent` 的感知归零。
 
-## 适配器归属裁决（2026-11-03，授权自主裁决）
+## 适配器归属裁决（2026-11-03，授权自主裁决；同日执行 laya 迁出）
 
-四组「应用形状」适配器按**保留内核 + 标 `@beta`** 收口（原方案两选一：移出内核需要先在
-应用仓库落地端口装配，当前不可执行；标 `@beta` 立即可执行且机检可查——
-`rg -l "@beta 归属裁决" src/kernel/adapters/laya src/kernel/adapters/user src/kernel/adapters/monitoring src/kernel/adapters/live`
-共 18 文件）：
+四组「应用形状」适配器按**保留内核 + 标 `@beta`** 收口。**`adapters/laya` 已于 2026-11-03 执行迁出**
+（应用仓库保留同名实现；内核改由配置项 `decisionEnginePort` 注入，`mode` 非 off 却未注入即启动报错）：
+其余三组标注不变，`rg -l "@beta 归属裁决" src/kernel/adapters/user src/kernel/adapters/monitoring src/kernel/adapters/live`
+共 9 文件（`m3-adapters-beta-marked` 机检）：
 
 | 组 | 规模 | 裁决 | 理由与迁移路径 |
 | -- | ---- | ---- | -------------- |
-| `adapters/laya` | 9 文件 / 约 1.1K 行 | **@beta，待移出** | 第三方 venv 绑定（厂商集成），不属于内核长期面；决策引擎已走 `DecisionEngineConfig` 配置面，应用需要时把实现迁回应用仓库 |
+| `adapters/laya` | ~~9 文件 / 约 1.1K 行~~ | **✅ 已迁出（2026-11-03）** | 第三方 venv 绑定（厂商集成），不属于内核长期面。实现已回到应用仓库；内核只保留 `DecisionEngineConfig` + `decisionEnginePort` 注入缝，不内置厂商实现 |
 | `adapters/user` | 3 文件 | **@beta，保留** | `UserResponder` 端口的默认实现（console / default / memory），与 MockModel 同类的零依赖默认件 |
 | `adapters/monitoring` | 3 文件 | **@beta，保留观察** | 实验算子（`@maturity L0`），被 config / spark 内部装配；未上公开面，等对抗集验证后再定去留 |
 | `adapters/live` | 3 文件 | **@beta，保留** | `ToolInputSink` 端口的默认实现（console / composite / web），零依赖 |
 
-纪律：这四组目录的符号**不得**进入 `src/index.ts` 公开面（`npm run api:check` 把守）；
+纪律：这三组目录的符号**不得**进入 `src/index.ts` 公开面（`npm run api:check` 把守）；
 组内任何导出变更按破坏性变更对待（alpha 本不承诺兼容，`@beta` 额外标注「实现可能整体迁移」）。
 
 ## 公开面（59 / 60）

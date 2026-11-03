@@ -18,6 +18,7 @@ import type { ToolInputSink } from '../tool/toolInputSink.ts';
 import type { EvolutionController } from '../runtime/evolution.ts';
 import type { SelfVerifyConfig } from './selfVerifyConfig.ts';
 import type { DecisionEngineConfig } from './decisionEngineConfig.ts';
+import type { DecisionEngine } from '../decision/decisionEngine.ts';
 import type { EnforcementMode } from '../security/enforcementMode.ts';
 import type { TrustTier } from '../security/trustTier.ts';
 import type { MediaAnalysisConfig } from '../media/mediaAnalysisConfig.ts';
@@ -246,6 +247,12 @@ export interface OmniHarnessConfig {
   readonly selfVerify?: SelfVerifyConfig | undefined;
   /** （Laya 战略线）决策引擎：用本地 System-1 推理替代 LLM 长推理做高频结构化判断。默认 off（零行为）。 */
   readonly decisionEngine?: DecisionEngineConfig | undefined;
+  /**
+   * 决策引擎实现（可选注入）。**内核不再内置厂商绑定实现**：`adapters/laya` 已于 2026-11-03
+   * 迁回应用仓库。`decisionEngine.mode` 非 `off` 时必须注入本字段，否则 `ConfigFactory.build`
+   * 直接报错——宁可启动失败，也不静默丢弃「你配置了引擎」这件事。
+   */
+  readonly decisionEnginePort?: DecisionEngine | undefined;
   /** 燧-4 涡环包（S+ 发明层）：启用后工具大输出外溢封成拓扑环包（fail-closed 抗污染、不随内容膨胀）。缺省关，零破坏。 */
   readonly vortexRing?: { enabled: boolean } | undefined;
   /** 燧内核 autoRun（复用 I-P1-4 进化闭环的 autoRun 钩子）：任务完成后跑一轮 燧-3/燧-4 调谐/冲刷/(D) 退火。缺省关，零破坏。 */

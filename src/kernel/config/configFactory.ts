@@ -28,7 +28,6 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SelfVerifyPolicy } from '../adapters/tool/verify/selfVerifyPolicy.ts';
-import { DecisionEngineResolver } from './decisionEngineResolver.ts';
 import { FileDecisionTraceAdapter } from '../adapters/decision/fileDecisionTraceAdapter.ts';
 import { CorePortsAssembler } from './corePortsAssembler.ts';
 import type { CorePorts } from './corePortsAssembler.ts';
@@ -390,7 +389,14 @@ export class ConfigFactory {
             },
           ];
     // 决策引擎：off/缺省零行为；shadow 仅观测、enforce 回灌 noul 预判（质量信号，全程 fail-open）。
-    const decisionEngine = new DecisionEngineResolver().resolve(partial);
+    // 实现由调用方经 `decisionEnginePort` 注入（内核不再内置厂商绑定实现，`adapters/laya` 已迁出）。
+    const decisionEngine = partial.decisionEnginePort;
+    if (decisionEngine === undefined && partial.decisionEngine !== undefined && partial.decisionEngine.mode !== 'off') {
+      throw new Error(
+        'decisionEngine.mode 非 off，但未注入 decisionEnginePort：内核不内置决策引擎实现，' +
+          '请注入实现（例如应用仓库里的 LayaDecisionEngine），或把 mode 设为 off。',
+      );
+    }
     const decisionMode = partial.decisionEngine?.mode;
     const verdictMode =
       decisionEngine !== undefined && (decisionMode === 'enforce' || decisionMode === 'shadow')
