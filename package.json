@@ -1,12 +1,13 @@
 {
   "name": "@omniharness/kernel",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.2",
   "private": false,
   "description": "OmniKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
   "type": "module",
   "license": "Apache-2.0",
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "tag": "alpha"
   },
   "engines": {
     "node": ">=22.14.0"

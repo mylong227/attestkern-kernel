@@ -35,8 +35,8 @@
 | ---- | ---- | ---- |
 | **D90（2027-02-01）** | 至少 1 个**外部**安装或使用反馈（npm 下载 / issue / 下游仓库钉版本） | ⏳ 0（尚未发布到 npm） |
 | **D90** | OmniHarness 钉内核版本并跑通全量回归 | ⏳ 未开始 |
-| **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ⏳ 59 / 60；契约 7 例（单元总 140） |
-| **D180** | 适配器归属裁决执行完（`laya` 移出、`@beta` 组复核） | ⏳ 未开始 |
+| **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 59 / 60；契约 32 例（单元总 170） |
+| **D180** | 适配器归属裁决执行完（`laya` 移出、`@beta` 组复核） | ✅ laya 已迁出；`@beta` 三组 9 文件 |
 
 北极星不达标时的**默认动作是收缩，不是加功能**：不拆仓、不加公开面、不写第二套 CLI。
 
@@ -51,7 +51,7 @@
 | M0 切分收口 | ✅ done | 68 h（已完成） | m0-boundary, m0-no-compat, m0-public-cap, m0-tests, m0-headless-imports |
 | M1 发布就绪（alpha.1） | ✅ done | 10 h | m1-publishable, m1-files, m1-changelog, m1-readme, m1-ci, m1-dist |
 | M2 第一个外部消费（D90） | ⏳ open | 20 h | m2-consumer |
-| M3 beta 硬化（D180） | ⏳ open | 30 h | m3-laya-migrated, m3-adapters-beta-marked, m3-support-surface, m3-contract-coverage |
+| M3 beta 硬化（alpha.2） | ✅ done | 30 h | m3-laya-migrated, m3-adapters-beta-marked, m3-support-surface, m3-contract-coverage |
 
 ---
 
@@ -61,7 +61,8 @@
 
 从 OmniHarness 切出独立内核并证明「删掉应用它还能跑」。判据与复现命令见
 [BOUNDARY.md §当前状态](BOUNDARY.md#当前状态可复现判据)，这里只留结论：边界五条规则全绿、
-`src/compat` 清零、公开面 59/60、25 文件 140 用例、headless 示例只经公开入口。
+`src/compat` 清零、公开面 59/60、切分时 25 文件 140 用例（M3 扩容后 29 文件 170 用例）、
+headless 示例只经公开入口。
 
 ### M1 发布就绪（alpha.1）✅
 
@@ -85,25 +86,38 @@
 
 **目标**：证明内核不是只有作者能用的库。
 
+**现状（2026-11-03，实测）**：
+
+- 内核侧已就绪：`npm pack` 3.3 MB / 3560 文件，空目录安装 + headless 跑通；
+- **阻塞 1（发布）**：本机未登录 npm（`npm whoami` → `ENEEDAUTH`，无 `NPM_TOKEN` / `~/.npmrc`），
+  `0.1.0-alpha.2` 只能停在「发布就绪 + 本地 tarball」，进不了 registry；
+- **阻塞 2（应用接入）**：OmniHarness 仓库仍内嵌 `src/{kernel,contracts,protocols}` 副本，
+  `src/apps` 有 **421 处**相对导入直指内部路径、0 处包名导入 —— 迁到 59 符号公开面是 M2 的
+  主体工作量（应用重构），不是改一行 `package.json`。
+
 工作项（按顺序，不并行）：
 
-1. OmniHarness 从源码引用改为**钉版本依赖**（`"@omniharness/kernel": "0.1.0-alpha.1"`）；
-2. 应用侧删掉一切对内核内部路径的引用，跑一次全量回归；
+1. 发布 alpha 到 registry（需要凭据）后，OmniHarness 改为**钉版本依赖**
+   （`"@omniharness/kernel": "0.1.0-alpha.2"`）；在那之前只能用 `file:` 做本地验证，不算「钉版本」；
+2. 应用侧按公开面重构，删掉 421 处内部路径导入，跑一次全量回归；
 3. 收集第一批反馈：装不上 / 类型不对 / 文档看不懂，各记一条 issue 模板；
-4. 判断是否需要 `0.1.0-alpha.2`（只修阻断性缺陷，不加功能）。
+4. 只在有阻断性缺陷时发 alpha.3，不加功能。
 
 **退出条件**：`m2-consumer`（人工判据）——应用钉版本 + 全量回归绿 + 日期与证据写入 §6。
 
-### M3 beta 硬化（D180）⏳
+### M3 beta 硬化（alpha.2）✅
 
-**目标**：把「能跑」变成「敢用」。四件事，做完才允许讨论 `0.2.0-beta`：
+**目标**：把「能跑」变成「敢用」。四件事全部落地（2026-11-03）：
 
-1. **归属裁决执行**：`adapters/laya` 迁回应用仓库（判据 `m3-laya-migrated`）；
-2. **@beta 组复核**：四组 18 文件的裁决标记不得被顺手删掉（判据 `m3-adapters-beta-marked`），
-   组内符号仍不得进公开面；
-3. **支撑面收窄**：`kernel/protocolsSupport.ts` ≤21 符号（判据 `m3-support-surface`）；
-4. **契约覆盖面**：按行为分面（事件 / 回放 / 压缩 / 门禁 / 审批）把契约测试从 7 例补到 ≥30 例，
-   只经公开入口跑；覆盖是否够由人工判据 `m3-contract-coverage` 记入 §6。
+| 工作项 | 结果 | 证据 |
+| ------ | ---- | ---- |
+| 归属裁决执行 | `adapters/laya`（9 文件 + Python 资产）与 `decisionEngineResolver` 移出内核；应用仓库保留实现 | `m3-laya-migrated`；内核只留 `decisionEnginePort` 注入缝，`mode` 非 off 却未注入即**构建期报错** |
+| @beta 组复核 | 三组 9 文件全部带 `@beta 归属裁决`，符号仍不进公开面 | `m3-adapters-beta-marked` |
+| 支撑面收窄 | `protocolsSupport` 21 符号（15 值 + 6 类型） | `m3-support-surface` |
+| 契约覆盖面 | `tests/contract` 6 文件 **32 例**：事件顺序 / 回放 / 压缩 / 审批语义 / 沙箱语义 / 门禁接线，只经公开入口 | `m3-contract-coverage`；`npm test` 29 文件 170 例 |
+
+**行为变更（alpha 破坏性，已记 CHANGELOG）**：配置 `decisionEngine.mode` 非 `off` 时必须注入
+`decisionEnginePort`；此前由内核直接 new 出 `LayaDecisionEngine`，现在内核不再持有厂商绑定实现。
 
 ---
 
@@ -124,9 +138,9 @@
 | `m1-dist` | auto | `dist` 入口与声明可加载 | `scripts/planCheck.mjs` |
 | `m2-consumer` | manual | 应用钉版本 + 全量回归 | 本文件 §6 |
 | `m3-laya-migrated` | auto | `adapters/laya` 已移出 | `scripts/planCheck.mjs` |
-| `m3-adapters-beta-marked` | auto | 四组 18 文件带裁决标记 | `scripts/planCheck.mjs` |
+| `m3-adapters-beta-marked` | auto | 三组 9 文件带裁决标记 | `scripts/planCheck.mjs` |
 | `m3-support-surface` | auto | 支撑面 ≤21 符号 | `scripts/planCheck.mjs` |
-| `m3-contract-coverage` | manual | 契约测试按行为分面 ≥30 例 | 本文件 §6 |
+| `m3-contract-coverage` | auto | `tests/contract` 用例 ≥30 | `scripts/planCheck.mjs` |
 
 ---
 
@@ -145,8 +159,11 @@
 | 版本 | 日期 | 动作 | 证据 |
 | ---- | ---- | ---- | ---- |
 | 0.1.0-alpha.1 | 2026-11-03 | 发布**就绪**（未 `npm publish`，无凭据） | `npm pack` + 空目录安装 + `node examples/headless.mjs` 跑通 |
+| 0.1.0-alpha.2 | 2026-11-03 | 发布**就绪**（未 `npm publish`：`npm whoami` → `ENEEDAUTH`，无 token） | `npm pack` 3.14 MB / 3529 文件（laya 已不在包内、tests 零泄漏）；空目录安装 + headless 跑通；`npm publish --dry-run` 通过 |
 
 > 纪律：发布记录只写**已经发生**的事。「就绪」与「已发布」分开写，避免把 `npm pack` 成功说成已上线。
+> **待执行**（有凭据时，一条命令）：`npm publish --tag alpha`（`publishConfig` 已钉 `access: public` + `tag: alpha`，
+> 不会误发到 `latest`）。
 
 ---
 

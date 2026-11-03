@@ -93,7 +93,8 @@ npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **25 文件 / 140 用例**，锁三条契约面：事件顺序、会话落盘回放、压缩不变量；
+`npm test` 当前 **29 文件 / 170 用例**，锁六条契约面：事件顺序、会话落盘回放、压缩不变量、
+审批语义、沙箱语义、门禁接线（`tests/contract/` 共 32 例，只经公开入口）；
 `boundary:check` 守五条规则——契约零反向依赖且纯净、protocols 单一支撑面、
 组合根 / MCP 桥已声明例外、src 零 apps 引用。
 

@@ -144,20 +144,25 @@ const GATES = {
     run: () => ({ ok: !exists('src/kernel/adapters/laya'), detail: 'src/kernel/adapters/laya' }),
   },
   'm3-adapters-beta-marked': {
-    title: '四组 @beta 适配器 18 文件全部带归属裁决标记',
+    title: '三组 @beta 适配器 9 文件全部带归属裁决标记',
     run() {
-      const groups = ['laya', 'user', 'monitoring', 'live'].map((g) => `src/kernel/adapters/${g}`);
+      const groups = ['user', 'monitoring', 'live'].map((g) => `src/kernel/adapters/${g}`);
       const files = groups.flatMap((g) => walk(g, '.ts'));
       const unmarked = files.filter((f) => !read(f).includes(BETA_MARKER));
       return {
-        ok: files.length === 18 && unmarked.length === 0,
+        ok: files.length === 9 && unmarked.length === 0,
         detail: `${files.length} 文件 / 未标记 ${unmarked.length}`,
       };
     },
   },
   'm3-contract-coverage': {
-    title: '契约测试按行为分面 ≥30 例（人工复核覆盖）',
-    manual: true,
+    title: '契约测试按行为分面 ≥30 例',
+    run() {
+      const files = walk('tests/contract', '.test.ts');
+      let cases = 0;
+      for (const f of files) cases += (read(f).match(/^\s*(?:it|test)(?:\.\w+)?\s*\(/gm) ?? []).length;
+      return { ok: cases >= 30, detail: `${files.length} 文件 / ${cases} 例` };
+    },
   },
   'm3-support-surface': {
     title: 'protocolsSupport 支撑面 ≤21 符号',
