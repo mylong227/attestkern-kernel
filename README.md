@@ -66,7 +66,7 @@ console.log(result.finalText);
 | `tests/` | 纯内核测试（无 CLI / Web 夹具），`npm test` |
 | `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁）、`boundaryCheck.mjs`（分层边界机检） |
 | `defaults/` | 随包发布的策略 / 厂商 / 限制数据（改数据不改代码） |
-| `examples/` | headless 示例 |
+| `examples/` | headless / audit-pack / workbench 示例 |
 
 ## 公开 API
 
@@ -106,6 +106,28 @@ npm pack               # 打包冒烟
 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 要求 Node.js ≥ 22.14（用到 `node:sqlite`）。
+
+## 工作台 UI 接入
+
+内置一套**完整的桥接层**（`@omniharness/kernel/workbench`），任何 Web UI 只做呈现：
+
+```ts
+import { WorkbenchServer } from '@omniharness/kernel/workbench';
+
+const wb = WorkbenchServer.create({ storage, http: { host: '127.0.0.1', port: 0 } });
+ConfigFactory.build({ storage, events: wb.hub, userResponder: wb.hub, ... });
+await wb.listen();
+```
+
+| 端点 | 作用 |
+| ---- | ---- |
+| `GET /api/sessions/:id/events` | **SSE 直播**（历史回放 + 实时推送；`Last-Event-ID`=seq 断线续传） |
+| `GET /api/sessions/:id/state` | 一次投影快照：消息流 / 工具结果（配对工具名与 ok）/ 待办 / 计划 / 用量 / 挂起提问 |
+| `POST /api/sessions/:id/answers` | 回答 `ask_user` 挂起提问（`WorkbenchHub` 把 `UserResponder.ask` 的 await 桥到 HTTP） |
+| `POST /api/audit/verify` | 审计包离线复核（M5 语义：`ok`=链结构、`compliant`=合规档） |
+
+鉴权：Bearer / `?token=` / cookie（缺省回落 `OMNI_SERVE_TOKEN`）；非回环绑定必须配令牌。
+端到端演示（含 SSE 帧、提问闭环、投影、审计）：`node examples/workbench.mjs`。
 
 ## 与 OmniHarness 的关系
 
