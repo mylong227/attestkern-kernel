@@ -13,7 +13,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { join, relative } from 'node:path';
+import { isAbsolute, join, relative } from 'node:path';
 import { MAX_PUBLIC_SYMBOLS, ROOT, computePublicSymbols } from './publicSurface.mjs';
 
 const ROADMAP = 'docs/ROADMAP.md';
@@ -183,14 +183,34 @@ const GATES = {
   },
 };
 
-/** 解析「人工复核记录」：日期 | 判据 id | 证据。 */
-function manualRecords(text) {
+/**
+ * 解析「人工复核记录」：日期 | 判据 id | 证据。
+ *
+ * 加固（2026-11-04，盘点绕过 #4）：只认 `## 6. 人工复核记录` 标题**之后**的 3 列日期行——
+ * 旧实现对全文任意位置的日期行照单全收，决策日志表里随手写一行「日期 | m2-consumer | ok」
+ * 即通过；且判据 id 必须存在于 GATES，写错 id 不能蒙混（违规进 violations）。
+ * @param {string} text ROADMAP 全文。
+ * @param {Set<string>} validIds 合法判据 id 集合（GATES 键）。
+ * @returns {{rows: Map<string, {date: string, evidence: string}>, errors: string[]}} rows=判据 id→记录；errors=非法行（未知 id）明细。
+ */
+function manualRecords(text, validIds) {
   const rows = new Map();
-  for (const line of text.split('\n')) {
+  const errors = [];
+  const marker = '## 6. 人工复核记录';
+  const at = text.indexOf(marker);
+  const scope = at >= 0 ? text.slice(at) : '';
+  for (const line of scope.split('\n')) {
     const m = /^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([\w-]+)\s*\|\s*(.+?)\s*\|/.exec(line);
-    if (m) rows.set(m[2], { date: m[1], evidence: m[3] });
+    if (!m) continue;
+    if (!validIds.has(m[2])) {
+      errors.push(
+        `人工复核记录引用了不存在的判据 id「${m[2]}」（${m[1]}）——判据名写错不算复核`,
+      );
+      continue;
+    }
+    rows.set(m[2], { date: m[1], evidence: m[3] });
   }
-  return rows;
+  return { rows, errors };
 }
 
 /** 解析「状态账」表格：| 里程碑 | 状态 | 预算 | 判据 |。 */
@@ -220,15 +240,19 @@ function main() {
     console.error(`plan:check 失败 —— 缺少 ${ROADMAP}（规划的唯一事实源）。`);
     process.exit(1);
   }
-  const text = read(ROADMAP);
+  // 判据面参数化（2026-11-04）：第二参数可指向临时 ROADMAP（变异判据用），缺省本仓。
+  const roadmapPath = process.argv[2] ?? ROADMAP;
+  // 绝对路径直读（read() 以 ROOT 为基，供判据用）；参数化判据可传 tmp 绝对路径。
+  const text = isAbsolute(roadmapPath) ? readFileSync(roadmapPath, 'utf8') : read(roadmapPath);
   const milestones = parseLedger(text);
-  const records = manualRecords(text);
+  const violations = [];
+  const { rows: records, errors: recordErrors } = manualRecords(text, new Set(Object.keys(GATES)));
+  for (const e of recordErrors) violations.push(e);
   if (milestones.length === 0) {
     console.error('plan:check 失败 —— 未解析到状态账（表头/行格式见 ROADMAP §3）。');
     process.exit(1);
   }
 
-  const violations = [];
   const used = new Set();
   console.log(`规划闭环对账：${ROADMAP} ↔ 代码事实\n`);
 

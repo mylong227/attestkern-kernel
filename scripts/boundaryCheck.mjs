@@ -1,13 +1,15 @@
 /**
  * 分层边界机检（fail-closed）：任何违规即退出码 1。
  *
- * 五条机检规则（与 `docs/BOUNDARY.md`「依赖规则」同源）：
+ * 六条机检规则（与 `docs/BOUNDARY.md`「依赖规则」同源）：
  * 1. **禁止回指**：`contracts` 不得 import `kernel` / `protocols`；
  * 2. **单一支撑面**：`protocols` 取用 `kernel` 只经 `kernel/protocolsSupport.ts`；
  * 3. **协议隔离**：`kernel` 不得 import `protocols`，已声明例外仅两处：
  *    `kernel/composition/`（组合根装配层）与 `kernel/adapters/mcp/` → `protocols/mcp/`（MCP 桥适配器）；
  * 4. **不依赖应用层**：`src` 内不得出现 `apps/` 引用；
- * 5. **契约纯净**：`contracts` 只许相对路径导入——零 `node:` 内置、零第三方包（零实现）。
+ * 5. **契约纯净**：`contracts` 只许相对路径导入——零第三方包（零实现）；
+ * 6. **契约零内建**：`contracts` 零 `node:` 内置引用（含 import/export/dynamic import，
+ *    单引号与双引号都算——2026-11-04 加固，盘点绕过 #1/#2）。
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -31,8 +33,14 @@ for (const f of walk('src')) {
   const inContracts = file.startsWith('src/contracts/');
   const inProtocols = file.startsWith('src/protocols/');
   const inKernel = file.startsWith('src/kernel/');
-  for (const m of text.matchAll(/from '([^']+)'/g)) {
-    const spec = m[1];
+  // 双语引号（2026-11-04 加固）：`from 'x'` 与 `from "x"` 都算——旧正则只认单引号，
+  // 双引号 import（无强制格式化时完全合法）是盘点查实的绕过 #1。
+  for (const m of text.matchAll(/\bfrom\s+(['"])([^'"]+)\1/g)) {
+    const spec = m[2];
+    if (inContracts && /node:/.test(spec)) {
+      violations.push(`${file}: contracts 引用 node: 内建 -> '${spec}'（规则 6）`);
+      continue;
+    }
     if (inContracts && !spec.startsWith('.')) {
       violations.push(`${file}: contracts 出现实现符号导入 -> '${spec}'（规则 5 契约纯净：只许相对路径）`);
       continue;
@@ -42,7 +50,10 @@ for (const f of walk('src')) {
     if (inContracts && /\/(kernel|protocols)\//.test(target)) {
       violations.push(`${file}: contracts 反向依赖 -> '${spec}'（规则 1）`);
     }
-    if (inProtocols && /\/kernel\//.test(target) && !target.includes('kernel/protocolsSupport')) {
+    // 精确路径匹配（2026-11-04 加固）：旧实现用 includes('kernel/protocolsSupport') 子串匹配，
+    // 造一个 protocolsSupportBarrel.ts 之类的目录名即可整目录放行（盘点绕过 #2）。
+    const supportOk = target.endsWith('/kernel/protocolsSupport.ts');
+    if (inProtocols && /\/kernel\//.test(target) && !supportOk) {
       violations.push(`${file}: protocols 穿透 kernel 内部路径 -> '${spec}'（规则 2，只经 protocolsSupport）`);
     }
     if (inKernel && /\/protocols\//.test(target)) {
@@ -57,6 +68,14 @@ for (const f of walk('src')) {
     }
     if (target.includes('/apps/')) {
       violations.push(`${file}: src 内引用 apps/ -> '${spec}'`);
+    }
+  }
+  // 动态 import() 同样受规则 6 约束（双语引号）。
+  if (inContracts) {
+    for (const m of text.matchAll(/\bimport\(\s*(['"])([^'"]+)\1\s*\)/g)) {
+      if (/node:/.test(m[2])) {
+        violations.push(`${file}: contracts 动态引用 node: 内建 -> '${m[2]}'（规则 6）`);
+      }
     }
   }
 }
