@@ -646,7 +646,6 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'limits',
   'providerPresets',
   'evolutionRlvr',
-  'a2a',
   'skills',
   'media',
   'capability',

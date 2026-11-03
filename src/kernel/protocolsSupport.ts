@@ -16,9 +16,9 @@
  * - 应用层不得使用本文件（`src/index.ts` 才是应用唯一入口）。
  *
  * 协议桥符号（`Agent` / `subagentRuntimeFactory` / `SubagentPorts` / `FilteredToolPort` /
- * `MUTATING_TOOLS` / `RegistryToolPort`）已于 2026-11-03 移出：生产默认挪到
- * `kernel/composition/a2aBridge.ts`（经 a2aTaskExecutor 的注入缝装配），
- * 协议层改认 contracts 端口（`AgentPort` / `ToolRegistryPort`）。
+ * `MUTATING_TOOLS` / `RegistryToolPort`）已于 2026-11-03 移出：协议层改认 contracts 端口
+ * （`AgentPort` / `ToolRegistryPort`）。A2A 桥（`a2aBridge.ts`）随 A2A 协议树一并删除（2026-11-04，
+ * 盘点 §9：贴 v1.0 标签的 v0.3 线格式，删除待按 v1.0 重基）。
  */
 
 // ---- JSON-RPC（类型权威在 contracts/ports/server/，此处一并出值） ----

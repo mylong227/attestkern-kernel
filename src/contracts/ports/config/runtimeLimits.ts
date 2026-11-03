@@ -33,31 +33,6 @@ export interface PreviewLimits {
   readonly maxConnections: number;
 }
 
-/** A2A 互操作限制（`limits.a2a`）。 */
-export interface A2aLimits {
-  /** 委托/能力声明的挂起超时（毫秒）。 */
-  readonly clientTimeoutMs: number;
-  /** push notification 的 webhook 投递超时（毫秒）。 */
-  readonly webhookTimeoutMs: number;
-  /** `tasks/list` 缺省页大小（条；协议上限 100 是常量、不在此表）。 */
-  readonly pageSize: number;
-  /** 游标有效期（毫秒）。 */
-  readonly pageTokenTtlMs: number;
-  /** 单任务 push 通知配置条数上限。 */
-  readonly maxPushConfigsPerTask: number;
-  /** push 配置桶（按任务）总数上限。 */
-  readonly maxPushTasks: number;
-  /** A2A 任务记录上限。 */
-  readonly maxTasks: number;
-  /** 单任务产出（artifact）上限。 */
-  readonly maxArtifactsPerTask: number;
-  /** 出站 `send` 的空闲超时（毫秒）。 */
-  readonly transportSendTimeoutMs: number;
-  /** 入站读超时（毫秒）。 */
-  readonly transportReadTimeoutMs: number;
-  /** 入站请求体字节上限。 */
-  readonly transportMaxBodyBytes: number;
-}
 
 /** 工具族缺省限额（`limits.tools`）。 */
 export interface ToolsLimits {
@@ -123,7 +98,6 @@ export interface BrowserLimits {
 export interface RuntimeLimitsConfig {
   readonly http?: Partial<HttpLimits> | undefined;
   readonly preview?: Partial<PreviewLimits> | undefined;
-  readonly a2a?: Partial<A2aLimits> | undefined;
   readonly tools?: Partial<ToolsLimits> | undefined;
   readonly media?: Partial<MediaLimits> | undefined;
   readonly browser?: Partial<BrowserLimits> | undefined;
@@ -135,7 +109,6 @@ export interface RuntimeLimitsConfig {
 export interface ResolvedRuntimeLimits {
   readonly http: HttpLimits;
   readonly preview: PreviewLimits;
-  readonly a2a: A2aLimits;
   readonly tools: ToolsLimits;
   readonly media: MediaLimits;
   readonly browser: BrowserLimits;

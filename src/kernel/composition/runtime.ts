@@ -1,4 +1,3 @@
-import { SsrfGuard, type SsrfOptions } from '../security/ssrfGuard.ts';
 
 import { NativeBackend } from '../native/nativeBackend.ts';
 import { WorkflowMemoryStore } from '../adapters/memory/workflowMemoryStore.ts';
@@ -23,28 +22,10 @@ import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistr
 import type { Skill, MoireOptions } from '../skill/skill.ts';
 import type { PromotionLedgerPort, SkillRestorePlan } from '../../contracts/ports/runtime/evolution.ts';
 import { join } from 'node:path';
-import { A2aTaskExecutor } from '../../protocols/a2a/a2aTaskExecutor.ts';
-import { A2aDelegateTool } from '../../protocols/a2a/a2aDelegateTool.ts';
-import { a2aBuildSubagent, a2aFilterTools, a2aRunTask } from './a2aBridge.ts';
-import { RegistryToolPort } from '../adapters/tool/registryToolPort.ts';
 import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletionGateFactory.ts';
 import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
-import {
-  A2aAgentCardSigner,
-  A2aPushNotifications,
-  A2aServer,
-  A2aClient,
-  A2aTaskPager,
-  HttpA2aTransport,
-  HttpA2aServerTransport,
-  WsA2aTransport,
-  WsA2aServerTransport,
-} from '../../protocols/a2a/index.ts';
-import type { A2aTransport, A2aAgentCard } from '../../contracts/ports/a2a/a2aProtocol.ts';
 import { ServiceKeys } from './serviceKeys.ts';
-import { SsrfPolicy } from '../security/ssrfPolicy.ts';
 import { log } from '../util/logger.ts';
-import { runtimeLimits } from '../util/runtimeLimits.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -135,7 +116,6 @@ export class Runtime {
       // 默认 advisory；`OMNI_REVIEW_BLOCK=1` 阻断；`OMNI_REVIEW=off|0` 关闭；
       ...Runtime.reviewerField(config),
     } as OmniHarnessRuntime;
-    Runtime.attachA2a(runtime, config);
     return runtime;
   }
 
@@ -338,177 +318,8 @@ export class Runtime {
     }
   }
 
-  /**
-   * U6 A2A 互操作接线：启用时实例化 server（监听）+ client，server 任务处理器跑子 agent 完成对等委托。
-   * 能力胶囊 = Ed25519 签名即身份（fail-closed 验签），复用 config.identity + 子 agent 隔离运行时。
-   * 抽成独立方法：`createRuntime` 已贴近 AST 体量门禁基线（不得再长）。
-   * @param runtime 已装配的运行时（就地为 `a2a` 字段赋值）。
-   * @param config 已解析配置（读取 `a2a` / `identity`）。
-   * @returns 无返回值。
-   */
-  private static attachA2a(runtime: OmniHarnessRuntime, config: ResolvedConfig): void {
-    if (config.a2a?.enabled !== true) {
-      return;
-    }
-    // 2026-10-21：无身份 ⇒ 验签恒 true（任何人都能委托）。默认 fail-closed 不启动；
-    // 确需无身份的本机/受控环境，显式 OMNI_A2A_INSECURE=1 放行（并自行承担网络暴露风险）。
-    if (config.identity === undefined && process.env.OMNI_A2A_INSECURE !== '1') {
-      log.warn('a2a.disabled.identity_missing', {
-        hint:
-          'A2A 已配置 enabled 但未配置 Agent 身份：拒绝启动（无身份=免验签）。' +
-          '请配置 identity，或显式设 OMNI_A2A_INSECURE=1（不推荐）。',
-      });
-      return;
-    }
-    const a2aPort = config.a2a.port ?? 8790;
-    // 传输形态：http（默认，POST /a2a）或 ws（RFC6455，/a2a-ws）。二者实现同一 A2aTransport 端口，
-    // 协议与门禁完全共用；缺省 http 保持原行为（零破坏）。
-    const wsMode = config.a2a.transport === 'ws';
-    // 运维限制（2026-10-30 数据化）：A2A 的调用/投递超时、分页大小与游标 TTL 走 `limits.a2a`
-    // （defaults/limits.json 出厂值；配置 > env > 数据）。未配置时与迁移前逐字一致。
-    const a2aLimits = runtimeLimits.resolve(config.limits).a2a;
-    const serverTransport = wsMode
-      ? new WsA2aServerTransport()
-      : new HttpA2aServerTransport(config.limits?.a2a);
-    const server = new A2aServer(serverTransport, config.identity, {
-      // 原始配置段（未配置的键由叶子类回落到 env / 数据默认值）。
-      limits: config.limits?.a2a,
-      pager: new A2aTaskPager({
-        defaultPageSize: a2aLimits.pageSize,
-        ttlMs: a2aLimits.pageTokenTtlMs,
-      }),
-      push: new A2aPushNotifications({
-        timeoutMs: a2aLimits.webhookTimeoutMs,
-        maxConfigsPerTask: config.limits?.a2a?.maxPushConfigsPerTask,
-        maxTaskBuckets: config.limits?.a2a?.maxPushTasks,
-      }),
-    });
-    const peer =
-      config.a2a.peerEndpoint ??
-      (wsMode ? `ws://localhost:${a2aPort}/a2a-ws` : `http://localhost:${a2aPort}/a2a`);
-    const client = new A2aClient(makeA2aTransport(peer, wsMode, config), config.identity, {
-      timeoutMs: a2aLimits.clientTimeoutMs,
-    });
-    // A2A v1.0 AgentCard：JSON-RPC `agent/getCard` 与 HTTP `/.well-known/agent-card.json` 同源。
-    // URL 必须是**本服务端**端点，不是 `peerEndpoint`（后者是出站委托目标；误用会把调用方导到上游）。
-    const card = Runtime.a2aCard(config, wsMode, a2aPort);
-    server.setAgentCard(card);
-    // AgentCard JWS（规范 §8.4）：只在显式配置了 Ed25519 私钥时签名（`OMNI_A2A_SIGN_CARD=1` 仅表达意图）。
-    // 无 key 时不签名，绝不伪造 `signatures`；well-known 走同一取卡方法，保证两份卡一致。
-    const cardSigner = A2aAgentCardSigner.fromEnv();
-    if (cardSigner !== undefined) {
-      server.setAgentCardSigner(cardSigner);
-    } else if (A2aAgentCardSigner.signingRequested()) {
-      log.warn('a2a.card.sign.skipped', {
-        hint:
-          'OMNI_A2A_SIGN_CARD 已开启但未配置私钥（OMNI_A2A_CARD_KEY_JWK 或 OMNI_A2A_CARD_KEY_FILE）：' +
-          'AgentCard 将以未签名形式发布（不伪造签名）。',
-      });
-    }
-    if (serverTransport instanceof HttpA2aServerTransport) {
-      serverTransport.setAgentCardProvider(() => server.getAgentCard());
-    }
-    // 委托执行器：并发闸门 + 受限工具子集（剔除 MUTATING_TOOLS，若委托声明 tools 授权则取交集），
-    // 复用既有子代理隔离运行时，避免对等方突发委托拖垮进程或越权调用写类工具。
-    const executor = new A2aTaskExecutor(runtime, {
-      buildSubagent: a2aBuildSubagent,
-      runTask: a2aRunTask,
-      filterTools: a2aFilterTools,
-    });
-    server.setTaskHandler(executor);
-    Runtime.listenA2aOrFail(serverTransport, a2aPort, runtime);
-    // 委托工具面（2026-10-05 收口）：此前只有「服务端收委托」半边——client 装配进 runtime.a2a
-    // 后在生产路径上零调用点，本 agent 没有任何工具能**发起**委托。就地注册 a2a_delegate：
-    // 仅当工具端口是本仓 RegistryToolPort（支持注册）时挂上；自定义 ToolPort 的嵌入方可经
-    // runtime.a2a.client 自行装配。未挂上不影响 server 照常收委托。
-    if (config.tools instanceof RegistryToolPort) {
-      const delegateTool = new A2aDelegateTool(client);
-      config.tools.register(delegateTool.definition, (call, ctx) => delegateTool.handle(call, ctx));
-    }
-    runtime.a2a = { server, client, transport: serverTransport };
-  }
 
-  /**
-   * 起 A2A 监听（2026-10-27 审计收口）：监听失败必须可观测——此前 `void listen(port)` 把
-   * EADDRINUSE 变成浮动 rejection：a2a 从未监听而 runtime.a2a 已装配，委托全部打到死端口
-   * 静默失效。拒绝时打 error 并把 runtime.a2a 摘回 undefined（消费方可见 a2a 未就绪）。
-   * @param serverTransport A2A 服务端传输。
-   * @param a2aPort 期望端口。
-   * @param runtime 已装配的运行时（失败时摘除其 a2a 字段）。
-   * @returns 无返回值。
-   */
-  private static listenA2aOrFail(
-    serverTransport: { listen(port: number): Promise<unknown> },
-    a2aPort: number,
-    runtime: OmniHarnessRuntime,
-  ): void {
-    void serverTransport.listen(a2aPort).catch((error: unknown) => {
-      log.error('a2a.listen.failed', {
-        port: a2aPort,
-        error: error instanceof Error ? error.message : String(error),
-      });
-      runtime.a2a = undefined;
-    });
-  }
 
-  /**
-   * 构造 A2A v1.0 AgentCard（服务端端点、能力、认证与技能）。
-   * @param config 已解析配置。
-   * @param wsMode 是否 WebSocket 传输。
-   * @param port 监听端口。
-   * @returns AgentCard。
-   */
-  private static a2aCard(config: ResolvedConfig, wsMode: boolean, port: number): A2aAgentCard {
-    const localA2aUrl = wsMode
-      ? `ws://127.0.0.1:${String(port)}/a2a-ws`
-      : `http://127.0.0.1:${String(port)}/a2a`;
-    return {
-      name: 'omniharness',
-      description: 'OmniHarness 本地编码代理（A2A v1.0 互操作面）',
-      version: '0.2.0',
-      url: localA2aUrl,
-      protocolVersion: '1.0',
-      capabilities: {
-        // HTTP 传输支持 SSE 流式（message/stream / tasks/subscribe），两种传输都声明 streaming。
-        streaming: true,
-        pushNotifications: true,
-        extendedAgentCard: config.identity !== undefined,
-      },
-      supportedInterfaces: [
-        {
-          url: localA2aUrl,
-          protocolBinding: wsMode ? 'WEBSOCKET' : 'JSONRPC',
-          protocolVersion: '1.0',
-        },
-      ],
-      defaultInputModes: ['text/plain'],
-      defaultOutputModes: ['text/plain'],
-      // 认证状态可见性：配置了身份即声明断言头方案；标准客户端据此决定是否附带凭据。
-      ...(config.identity !== undefined
-        ? {
-            securitySchemes: {
-              agentAssertion: {
-                type: 'apiKey',
-                in: 'header',
-                name: 'Authorization',
-                description:
-                  'AgentAssertion <Ed25519 envelope>（AgentIdentityPort.authorizationHeader）',
-              },
-            },
-            security: [{ agentAssertion: [] }],
-          }
-        : {}),
-      ...(config.skills !== undefined && config.skills.length > 0
-        ? {
-            skills: config.skills.map((skill) => ({
-              id: skill.name,
-              name: skill.name,
-              description: skill.description,
-            })),
-          }
-        : {}),
-    };
-  }
 }
 
 // 保持既有公共 API：`ServiceKeys` 定义已下沉到 `./serviceKeys.js`（为打断组合根↔子代理的真值环），
@@ -520,20 +331,3 @@ export type { OmniHarnessRuntime };
 
 /** OmniHarness运行时：装配全部端口 + 注册进容器（供自定义扩展查询）。 */
 
-/**
- * 构造 A2A 客户端传输（http / ws 实现同一 `A2aTransport` 端口），并注入 SSRF 选项：
- * 默认档（含 `allowPrivate`，兼容本地端点）+ 配置化策略表（配置文件 → CLI → 此处）。
- * 抽成模块级而非内联：两分支需同一份选项，且 `createRuntime` 已贴近 AST 体量门禁基线（不得再长）。
- * @param peer 对端端点（显式配置或由 `wsMode` 推出的本地回环地址）
- * @param wsMode 是否走 WebSocket（false ⇒ HTTP `POST /a2a`）
- * @param config 已解析配置（读取 `ssrfPolicy`）
- * @returns A2A 客户端传输实现
- */
-const makeA2aTransport = (peer: string, wsMode: boolean, config: ResolvedConfig): A2aTransport => {
-  const ssrf: SsrfOptions = SsrfGuard.ssrfOptionsFor(
-    SsrfPolicy.resolveSsrfPolicy(config.ssrfPolicy),
-  );
-  return wsMode
-    ? new WsA2aTransport(peer, ssrf)
-    : new HttpA2aTransport(peer, ssrf, config.limits?.a2a);
-};

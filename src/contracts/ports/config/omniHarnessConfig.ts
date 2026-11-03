@@ -281,18 +281,6 @@ export interface OmniHarnessConfig {
         readonly bekensteinCap?: number | undefined;
       }
     | undefined;
-  /** (U6) A2A 互操作：启用后运行时起 A2aServer（监听端口）并构造 A2aClient，server 任务处理器跑子 agent 完成对等委托（能力胶囊 Ed25519 签名即身份，fail-closed 验签）。缺省关，零破坏。 */
-  readonly a2a?:
-    | {
-        readonly enabled?: boolean | undefined;
-        /** 服务端监听端口（默认 8790，避开 appServer 8787）。 */
-        readonly port?: number | undefined;
-        /** 本端 client 默认对端端点（委托目标，缺省按 transport 派生：http://…/a2a 或 ws://…/a2a-ws）。 */
-        readonly peerEndpoint?: string | undefined;
-        /** 传输形态（默认 http）：http = POST /a2a，ws = RFC6455 长连接 /a2a-ws。 */
-        readonly transport?: 'http' | 'ws' | undefined;
-      }
-    | undefined;
   /** (E, I-P1-3) QEC 记忆编码器：启用后对长期记忆跑二维奇偶症状编码 + 全量校验，单点 corrupt 自动定位纠正（fail-closed 不静默接受多点损坏）。缺省关，零破坏。 */
   readonly qec?:
     | {

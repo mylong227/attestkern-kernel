@@ -230,7 +230,6 @@ export class ConfigFactory {
       // (U6 A2A) 此前该字段只在 `OmniHarnessConfig` 上声明、未被装配字面量透传，导致 `runtime` 的
       // `if (config.a2a?.enabled === true)` 恒不可达 ⇒ A2A 生产路径整体不可用（U6 回环实测脚本直接
       // import a2a 模块、绕过了装配层，故长期未暴露）。
-      a2a: partial.a2a,
       // （Laya 战略线）决策引擎：2026-10 实测的原始缺陷之一就是「引擎恒不构造且无告警」。
       // 注意：构造点在 `resolveTools(partial, …)`（读 partial），而**消费点读 ResolvedConfig**——
       // 两处都要有，缺一个就会出现「装配了但读不到配置」的半接线形态。

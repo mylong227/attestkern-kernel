@@ -8,7 +8,6 @@ import {
   type LimitSection,
 } from './runtimeLimitsSchema.ts';
 import type {
-  A2aLimits,
   BrowserLimits,
   HttpLimits,
   LspLimits,
@@ -83,7 +82,6 @@ export class RuntimeLimits {
     return {
       http: this.resolveHttp(config?.http, env),
       preview: this.resolvePreview(config?.preview, env),
-      a2a: this.resolveA2a(config?.a2a, env),
       tools: this.resolveTools(config?.tools, env),
       media: this.resolveMedia(config?.media, env),
       browser: this.resolveBrowser(config?.browser, env),
@@ -100,7 +98,6 @@ export class RuntimeLimits {
     return {
       http: this.resolveHttp(undefined, {}),
       preview: this.resolvePreview(undefined, {}),
-      a2a: this.resolveA2a(undefined, {}),
       tools: this.resolveTools(undefined, {}),
       media: this.resolveMedia(undefined, {}),
       browser: this.resolveBrowser(undefined, {}),
@@ -193,55 +190,6 @@ export class RuntimeLimits {
     };
   }
 
-  /**
-   * 解析 a2a 段。
-   * @param overrides 配置文件覆盖值。
-   * @param env 环境变量表。
-   * @returns 完整 a2a 限制。
-   */
-  private resolveA2a(
-    overrides: Partial<A2aLimits> | undefined,
-    env: Readonly<Record<string, string | undefined>>,
-  ): A2aLimits {
-    return {
-      clientTimeoutMs: this.value('a2a', 'clientTimeoutMs', overrides?.clientTimeoutMs, env),
-      webhookTimeoutMs: this.value('a2a', 'webhookTimeoutMs', overrides?.webhookTimeoutMs, env),
-      pageSize: this.value('a2a', 'pageSize', overrides?.pageSize, env),
-      pageTokenTtlMs: this.value('a2a', 'pageTokenTtlMs', overrides?.pageTokenTtlMs, env),
-      maxPushConfigsPerTask: this.value(
-        'a2a',
-        'maxPushConfigsPerTask',
-        overrides?.maxPushConfigsPerTask,
-        env,
-      ),
-      maxPushTasks: this.value('a2a', 'maxPushTasks', overrides?.maxPushTasks, env),
-      maxTasks: this.value('a2a', 'maxTasks', overrides?.maxTasks, env),
-      transportSendTimeoutMs: this.value(
-        'a2a',
-        'transportSendTimeoutMs',
-        overrides?.transportSendTimeoutMs,
-        env,
-      ),
-      transportReadTimeoutMs: this.value(
-        'a2a',
-        'transportReadTimeoutMs',
-        overrides?.transportReadTimeoutMs,
-        env,
-      ),
-      transportMaxBodyBytes: this.value(
-        'a2a',
-        'transportMaxBodyBytes',
-        overrides?.transportMaxBodyBytes,
-        env,
-      ),
-      maxArtifactsPerTask: this.value(
-        'a2a',
-        'maxArtifactsPerTask',
-        overrides?.maxArtifactsPerTask,
-        env,
-      ),
-    };
-  }
 
   /**
    * 解析 tools 段。

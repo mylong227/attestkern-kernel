@@ -95,7 +95,6 @@ const AUTHORITY_SUMMARIES: Readonly<Record<string, (value: unknown) => string>> 
   rbac: () => '角色门禁（可改变权限矩阵）',
   pluginProfile: (value) => String(value),
   capability: () => '能力协议段（可注册/提升资产）',
-  a2a: () => 'A2A 服务端段（可开启外部监听）',
   skills: (value) => `${Array.isArray(value) ? String(value.length) : '?'} 个内联技能`,
   modelRouter: () => '模型路由（可改变端点/凭据去向）',
   decisionEngine: () => '本地决策引擎段（可改变路由/行为）',
