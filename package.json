@@ -1,6 +1,6 @@
 {
   "name": "@omniharness/kernel",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.4",
   "private": false,
   "description": "OmniKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
   "type": "module",
@@ -19,7 +19,9 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./*.js": "./dist/*.js",
+    "./*": "./dist/*.js"
   },
   "files": [
     "dist",
