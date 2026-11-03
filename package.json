@@ -34,7 +34,8 @@
     "CHANGELOG.md",
     "LICENSE",
     "NOTICE",
-    "README.md"
+    "README.md",
+    "docs/RECEIPTS.md"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
