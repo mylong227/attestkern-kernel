@@ -19,6 +19,15 @@ import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts'
 import type { StepRunnerDeps } from './stepTypes.ts';
 
 /**
+ * 暂存记录动作（m6-replay-deterministic）：闭包 + 类别标记。
+ * kind 供成功回滚的墓碑过滤（tool_call/tool_result 丢弃，只落 rollback）。
+ */
+interface StagedRecord {
+  readonly kind: 'toolCall' | 'toolResult' | 'rollback';
+  readonly run: () => void;
+}
+
+/**
  * 单步「工具执行」协作者（从 `StepRunner` 按职责缝抽出，P6.3 上帝类收口）。
  *
  * 职责单一：把模型本步发出的工具调用，按
@@ -65,6 +74,41 @@ export class StepToolExecutor {
   private provenance: ProvenanceTracker | undefined;
   /** 来源追踪模式（off/shadow/enforce；shadow 只记录不拦）。 */
   private provenanceMode: EnforcementMode = 'off';
+  /**
+   * 批级事件暂存（m6-replay-deterministic）：按 callId 收集本批的记录动作，
+   * 批结束由 {@link run} 按**模型调用序** flush。动作以标记闭包表示（kind 供
+   * 成功回滚的墓碑过滤），`run()` 的 finally 会清空，绝不跨批泄漏。
+   */
+  private readonly staged = new Map<string, StagedRecord[]>();
+
+  /** 暂存一条记录动作（同一调用的动作保持发生序）。 */
+  private stage(callId: string, record: StagedRecord): void {
+    const list = this.staged.get(callId);
+    if (list === undefined) {
+      this.staged.set(callId, [record]);
+    } else {
+      list.push(record);
+    }
+  }
+
+  /**
+   * 按模型调用序 flush 单个调用的全部暂存动作。
+   * 成功回滚例外：截断已发生，`tool_call` 前驱不存在——只落墓碑（kind='rollback'），
+   * 其余动作丢弃（与 {@link recordRollbackTombstone} 的契约一致）。
+   * @param call 模型发出的调用（flush 键）。
+   * @param ok 该调用的最终结果（成功回滚判定用）。
+   * @returns 无返回值。
+   */
+  private flushStaged(call: ToolCall, ok: boolean): void {
+    const actions = this.staged.get(call.id);
+    if (actions === undefined) return;
+    this.staged.delete(call.id);
+    const tombstoneOnly = call.name === TOOL_NAMES.rollback && ok;
+    for (const action of actions) {
+      if (tombstoneOnly && action.kind !== 'rollback') continue;
+      action.run();
+    }
+  }
 
   /**
    * @param deps 单步依赖契约（此处消费门禁相关字段：gate / approvals / sandbox / escalation /
@@ -114,10 +158,23 @@ export class StepToolExecutor {
     this.provenance = EnforcementModeResolver.observes(this.provenanceMode)
       ? ProvenanceTracker.fromEvents(this.deps.recorder.allEvents())
       : undefined;
-    await this.scheduler.run(calls, async (call) => {
-      const ok = await this.runToolCall(call, toolContext);
-      return { callId: call.id, ok };
-    });
+    try {
+      const results = await this.scheduler.run(calls, async (call) => {
+        const ok = await this.runToolCall(call, toolContext);
+        return { callId: call.id, ok };
+      });
+      // 事件按模型调用序落盘（m6-replay-deterministic，2026-11-03 盘点 MAJOR 修复）：
+      // 并行批内各调用的事件此前在完成瞬间落盘，物理顺序=完成序——同一步重放不可
+      // 字节复现，审计面无法复核「模型给出的调用序」。现改为：执行中的全部记录动作
+      // 先暂存（stage），批结束（调度器已按 model-order 收齐结果）后按该序 flush；
+      // 同一调用的动作保持发生序。完成序降级为日志字段，不再决定事件物理顺序。
+      for (const scheduled of results) {
+        this.flushStaged(scheduled.call, scheduled.result.ok);
+      }
+    } finally {
+      // 异常安全：任何出口都不得把暂存动作泄漏到下一批（泄漏=事件重复落盘）。
+      this.staged.clear();
+    }
   }
 
   /**
@@ -158,8 +215,15 @@ export class StepToolExecutor {
     const reason =
       'SEC-03 来源追踪：该写类工具参数包含外部不可信工具输出片段，已拒绝（OMNI_PROVENANCE_GUARD=enforce）。';
     log.warn('tool.provenance.blocked', { tool: call.name, callId: call.id });
-    this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature);
-    this.deps.recorder.toolResult(call.id, false, undefined, reason);
+    this.stage(call.id, {
+      kind: 'toolCall',
+      run: () =>
+        this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
+    });
+    this.stage(call.id, {
+      kind: 'toolResult',
+      run: () => this.deps.recorder.toolResult(call.id, false, undefined, reason),
+    });
     return true;
   }
 
@@ -186,8 +250,15 @@ export class StepToolExecutor {
     if (call.parseError !== undefined) {
       const reason = `工具参数解析失败，已拒绝执行：${call.parseError}。请重新发起该工具调用并给出合法 JSON 参数。`;
       log.warn('tool.parse_error', { tool: call.name, callId: call.id });
-      this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature);
-      this.deps.recorder.toolResult(call.id, false, undefined, reason);
+      this.stage(call.id, {
+        kind: 'toolCall',
+        run: () =>
+          this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
+      });
+      this.stage(call.id, {
+        kind: 'toolResult',
+        run: () => this.deps.recorder.toolResult(call.id, false, undefined, reason),
+      });
       return false;
     }
     // SEC-03：不可信来源片段进入写类工具参数 ⇒ enforce 时 fail-closed（shadow 只记录）。
@@ -199,12 +270,23 @@ export class StepToolExecutor {
       log.warn('tool.denied', { tool: call.name, callId: call.id, error: denied.error });
       // 先记录 toolCall 事件：被拒工具若只留 tool_result（无对应 tool_call），ContextAssembler
       // 会产出 tool_call_id 悬空的 tool 消息，发给模型时触发 HTTP 400。补 toolCall 使配对合法。
-      this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature);
-      this.deps.recorder.toolResult(denied.callId, false, undefined, denied.error);
+      this.stage(call.id, {
+        kind: 'toolCall',
+        run: () =>
+          this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
+      });
+      this.stage(denied.callId, {
+        kind: 'toolResult',
+        run: () => this.deps.recorder.toolResult(denied.callId, false, undefined, denied.error),
+      });
       return false;
     }
     log.info('tool.call', { tool: call.name, callId: call.id });
-    this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature);
+    this.stage(call.id, {
+      kind: 'toolCall',
+      run: () =>
+        this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
+    });
     // 工具级资源域闸（2026-10-28，BLOCKERS §5）：门禁**之后**取锁（等审批绝不持锁）、
     // pre 钩子**之前**——钩子语义是"执行前拦截/审计"，应在互斥窗口内。取锁失败（会话取消）
     // 走与门禁拒绝相同的配对兜底：补 tool_result，绝不留孤儿 tool_call。
@@ -257,7 +339,10 @@ export class StepToolExecutor {
         const message = error instanceof Error ? error.message : String(error);
         const text = `工具执行异常: ${message}`;
         log.warn('tool.call.failed', { tool: call.name, callId: call.id, error: message });
-        this.deps.recorder.toolResult(call.id, false, undefined, text);
+        this.stage(call.id, {
+          kind: 'toolResult',
+          run: () => this.deps.recorder.toolResult(call.id, false, undefined, text),
+        });
         if (!SupervisorHealthSignal.isPolicyDenial(text)) {
           this.deps.supervisor?.report(call.name, 'failure', text);
         }
@@ -288,7 +373,10 @@ export class StepToolExecutor {
           ? `资源域等待被取消（${call.name}）：${error.message}`
           : `资源域获取失败（${call.name}）：${error instanceof Error ? error.message : String(error)}`;
       log.warn('tool.resource.acquire_failed', { tool: call.name, callId: call.id, error: reason });
-      this.deps.recorder.toolResult(call.id, false, undefined, reason);
+      this.stage(call.id, {
+        kind: 'toolResult',
+        run: () => this.deps.recorder.toolResult(call.id, false, undefined, reason),
+      });
       return false;
     }
   }
@@ -451,7 +539,10 @@ export class StepToolExecutor {
    */
   private recordRollbackTombstone(call: ToolCall, result: ToolResult, sessionId: string): void {
     const note = result.output ?? result.error ?? `已回滚（调用 ${call.id}）`;
-    this.deps.recorder.rollback(call.id, result.ok, note);
+    this.stage(call.id, {
+      kind: 'rollback',
+      run: () => this.deps.recorder.rollback(call.id, result.ok, note),
+    });
     log.info('tool.rollback.tombstone', { tool: call.name, callId: call.id, sessionId });
     this.deps.supervisor?.report(call.name, result.ok ? 'success' : 'failure', note);
   }
@@ -497,13 +588,17 @@ export class StepToolExecutor {
         });
       }
     }
-    this.deps.recorder.toolResult(
-      annotated.callId,
-      annotated.ok,
-      annotated.output,
-      annotated.error,
-      files,
-    );
+    this.stage(annotated.callId, {
+      kind: 'toolResult',
+      run: () =>
+        this.deps.recorder.toolResult(
+          annotated.callId,
+          annotated.ok,
+          annotated.output,
+          annotated.error,
+          files,
+        ),
+    });
     // I-P0-3：工具执行成败上报监督内核（native + JS 全路径共用此处，覆盖完整）。
     // 策略拒绝（审批/沙箱/监督内核）不算工具健康失败：否则一次拒绝会推进 safe，
     // safe 又拒绝后续危险工具，形成自锁（实测长任务 3 小时循环）。
