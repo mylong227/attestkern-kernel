@@ -1,0 +1,123 @@
+/**
+ * 回执链实现（M5 立信核心）。
+ *
+ * 单 issuer 线性链：`payloadHash = SHA256(utf8(JCS(payload)))`，每条
+ * `previousReceiptHash` = 追加时刻链尾的 payloadHash，创世 = 64 个 '0'。
+ * 并发 append 由互斥队列序列化（`m5-chain-linear`：100 并发零分叉）。
+ *
+ * 诚实纪律：signer 未注入 ⇒ `signature: null`（不编造）；anchorPort 未注入
+ * 或取锚失败 ⇒ `anchors: []`（如实），复核判 `anchored:false`。
+ */
+import { createHash, randomUUID } from 'node:crypto';
+import type { ActionReceipt, ReceiptAnchor, ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
+import type {
+  AnchorPort,
+} from '../../contracts/ports/receipts/anchorPort.ts';
+import type {
+  ReceiptAppendRequest,
+  ReceiptChainPort,
+} from '../../contracts/ports/receipts/receiptChainPort.ts';
+import type { ReceiptAction, ReceiptPayload } from '../../contracts/ports/receipts/receiptPayload.ts';
+import { jcs } from './jcs.ts';
+
+/** 回执签发方端口：覆盖 payload 字节，产出签名块（无信任根的部署不注入本端口）。 */
+export interface ReceiptSigner {
+  /** 密钥标识。 */
+  readonly kid: string;
+  /** 签名算法标识。 */
+  readonly alg: 'EdDSA' | 'ES256';
+  /** 对 payload 规范化字节签名。 */
+  sign(payloadBytes: Uint8Array): Promise<Uint8Array>;
+}
+
+/** 全零创世哈希（对齐 draft-marques-asqav-compliance-receipts 的创世定义）。 */
+export const GENESIS_HASH = '0'.repeat(64);
+
+/** 计算回执载荷哈希（全链的链接字节）。 */
+export function payloadHashOf(payload: ReceiptPayload): string {
+  return createHash('sha256').update(Buffer.from(jcs(payload), 'utf8')).digest('hex');
+}
+
+/** 回执链选项。 */
+export interface ReceiptChainOptions {
+  /** 链身份（issuerId；必须非空——单 issuer 线性链的身份）。 */
+  readonly issuerId: string;
+  /** 签名端口（可选；缺省回执如实未签名）。 */
+  readonly signer?: ReceiptSigner | undefined;
+  /** 锚定端口（可选；缺省回执如实无锚）。 */
+  readonly anchor?: AnchorPort | undefined;
+  /** 时钟（可注入，测试用）；缺省系统时钟。 */
+  readonly now?: (() => string) | undefined;
+}
+
+export class ReceiptChain implements ReceiptChainPort {
+  private readonly receipts: ActionReceipt[] = [];
+  private readonly tailHashes: string[] = [];
+  private readonly queue: Promise<unknown> = Promise.resolve();
+
+  public constructor(private readonly options: ReceiptChainOptions) {
+    if (options.issuerId.trim() === '') {
+      throw new Error('ReceiptChain 需要非空 issuerId（单 issuer 线性链的身份）');
+    }
+  }
+
+  /** {@inheritdoc ReceiptChainPort.append} */
+  public append(request: ReceiptAppendRequest): Promise<ActionReceipt> {
+    // 互斥序列化：链式 promise 保证并发 append 的前驱哈希取值与落链原子（m5-chain-linear）。
+    const run = this.queue.then(() => this.appendSync(request));
+    this.queue.then(
+      () => undefined,
+      () => undefined, // appendSync 不抛；兜底保证队列不断
+    );
+    return run;
+  }
+
+  /** {@inheritdoc ReceiptChainPort.length} */
+  public length(): number {
+    return this.receipts.length;
+  }
+
+  /** {@inheritdoc ReceiptChainPort.export} */
+  public export(): readonly ActionReceipt[] {
+    return [...this.receipts];
+  }
+
+  /** 当前链尾 payloadHash（创世时为全零）。 */
+  public tailHash(): string {
+    return this.tailHashes[this.tailHashes.length - 1] ?? GENESIS_HASH;
+  }
+
+  private async appendSync(request: ReceiptAppendRequest): Promise<ActionReceipt> {
+    const seq = this.receipts.length + 1;
+    const action: ReceiptAction = request.action;
+    const payload: ReceiptPayload = {
+      receiptId: randomUUID(),
+      issuerId: this.options.issuerId,
+      sessionId: request.sessionId,
+      seq,
+      timestamp: (this.options.now ?? (() => new Date().toISOString()))(),
+      previousReceiptHash: this.tailHash(),
+      action,
+    };
+    let signature: ReceiptSignature | null = null;
+    const signer = this.options.signer;
+    if (signer !== undefined) {
+      const value = await signer.sign(Buffer.from(jcs(payload), 'utf8'));
+      signature = {
+        alg: signer.alg,
+        kid: signer.kid,
+        value: Buffer.from(value).toString('base64url'),
+      };
+    }
+    let anchors: readonly ReceiptAnchor[] = [];
+    const anchorPort = this.options.anchor;
+    if (anchorPort !== undefined) {
+      // 锚定失败（无网/拒答）不抛错：空数组如实落账（m5-anchor-honest）。
+      anchors = await anchorPort.anchor(payloadHashOf(payload));
+    }
+    const receipt: ActionReceipt = { payload, signature, anchors };
+    this.receipts.push(receipt);
+    this.tailHashes.push(payloadHashOf(payload));
+    return receipt;
+  }
+}

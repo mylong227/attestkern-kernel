@@ -1,5 +1,6 @@
 {
   "symbols": [
+    "ActionReceipt",
     "Agent",
     "AgentFactory",
     "AgentPort",
@@ -11,6 +12,8 @@
     "ApprovalDecision",
     "ApprovalPort",
     "ApprovalRequest",
+    "AuditPack",
+    "AuditPackVerdict",
     "AutoApproval",
     "BudgetExceededError",
     "BuiltinDefaults",
@@ -19,6 +22,7 @@
     "ErrorCode",
     "EscalationPort",
     "EventPort",
+    "JoseReceiptSigner",
     "JsonlStorage",
     "KvPort",
     "MemoryStorage",
@@ -38,6 +42,8 @@
     "PassthroughSandbox",
     "PolicySandbox",
     "PolicySandboxOptions",
+    "ReceiptChain",
+    "ReceiptPayload",
     "ResolvedConfig",
     "RuleApproval",
     "RuleApprovalOptions",
@@ -52,6 +58,7 @@
     "ToolDefinition",
     "ToolInputSink",
     "ToolPort",
-    "ToolResult"
+    "ToolResult",
+    "verifyAuditPack"
   ]
 }

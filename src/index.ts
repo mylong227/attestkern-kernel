@@ -13,3 +13,11 @@ export type { ApiVersion } from './version.ts';
 
 export * from './contracts/index.ts';
 export * from './kernel/index.ts';
+
+// M5 立信（回执链）：顶层只放最小运行时核心 + 核心类型（59/60 内）；完整面经 @omniharness/kernel/receipts。
+export { ReceiptChain } from './kernel/receipts/receiptChain.ts';
+export { verifyAuditPack } from './kernel/receipts/auditPack.ts';
+export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner.ts';
+export type { ActionReceipt } from './contracts/ports/receipts/actionReceipt.ts';
+export type { ReceiptPayload } from './contracts/ports/receipts/receiptPayload.ts';
+export type { AuditPack, AuditPackVerdict } from './contracts/ports/receipts/auditPack.ts';

@@ -1,0 +1,165 @@
+/**
+ * 契约测试：审计包复核的篡改检测（m5-tamper-detect）+ 诚实签名语义 + 复核零出网。
+ *
+ * 变异判据四连（PLAN §6.3）：四类篡改**必须**被检出——去掉复核逻辑任一条，
+ * 对应断言变红（自证）。
+ */
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { test } from 'vitest';
+
+import { JoseReceiptSigner, ReceiptChain, verifyAuditPack } from '../../src/index.ts';
+import { jcs, payloadHashOf } from '../../src/receipts.ts';
+import type { ActionReceipt, AuditPack } from '../../src/index.ts';
+
+const action = (n: number) => ({
+  kind: 'tool_call' as const,
+  toolName: 'probe',
+  argsDigest: `d-${String(n)}`,
+  ok: true,
+});
+
+async function signedPack(count = 4): Promise<AuditPack> {
+  const signer = await JoseReceiptSigner.create({ kid: 'k1' });
+  const chain = new ReceiptChain({ issuerId: 'issuer-T', signer });
+  for (let i = 0; i < count; i++) await chain.append({ sessionId: 's', action: action(i) });
+  return { issuerId: 'issuer-T', exportedAt: '2026-11-04T00:00:00Z', receipts: chain.export() };
+}
+
+/** 手造 n 条链（无签发器依赖，专供删头/重排变异）。 */
+function makeChain(labels: readonly string[]): ActionReceipt[] {
+  let prev = '0'.repeat(64);
+  return labels.map((label, i) => {
+    const payload = {
+      receiptId: `id-${label}`,
+      issuerId: 'issuer-T',
+      sessionId: 's',
+      seq: i + 1,
+      timestamp: `2026-11-04T00:00:0${String(i)}Z`,
+      previousReceiptHash: prev,
+      action: { kind: 'tool_call', toolName: 'probe', argsDigest: label, ok: true } as const,
+    };
+    prev = createHash('sha256').update(Buffer.from(jcs(payload), 'utf8')).digest('hex');
+    return { payload, signature: null, anchors: [] };
+  });
+}
+
+test('m5-tamper-detect ①：改 payload 字段 ⇒ 后继 CHAIN_BREAK（payload 变了哈希没跟上）', async () => {
+  const pack = await signedPack();
+  const tampered: AuditPack = {
+    ...pack,
+    receipts: pack.receipts.map((receipt, i) =>
+      i === 1
+        ? {
+            ...receipt,
+            payload: {
+              ...receipt.payload,
+              action: { kind: 'tool_call', toolName: 'probe', argsDigest: 'FORGED', ok: true },
+            },
+          }
+        : receipt,
+    ),
+  };
+  const verdict = verifyAuditPack(tampered);
+  assert.equal(verdict.ok, false, 'payload 篡改必须被抓');
+  assert.ok(verdict.problems.some((p) => p.code === 'CHAIN_BREAK'), JSON.stringify(verdict.problems));
+});
+
+test('m5-tamper-detect ②：删首条 ⇒ SEQ_GAP + CHAIN_BREAK（防删头攻击）', () => {
+  const missingFirst: AuditPack = {
+    issuerId: 'issuer-T',
+    exportedAt: 'x',
+    receipts: makeChain(['a', 'b', 'c']).slice(1),
+  };
+  const verdict = verifyAuditPack(missingFirst);
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.some((p) => p.code === 'CHAIN_BREAK'), '首条 previous ≠ 创世必须红');
+  assert.ok(verdict.problems.some((p) => p.code === 'SEQ_GAP'), 'seq 从 2 开始必须红');
+});
+
+test('m5-tamper-detect ③：换锚点（令牌不内嵌载荷哈希）⇒ ANCHOR_MISMATCH + 不合规', async () => {
+  const pack = await signedPack();
+  const tampered: AuditPack = {
+    ...pack,
+    receipts: pack.receipts.map((receipt, i) =>
+      i === 0
+        ? {
+            ...receipt,
+            anchors: [
+              {
+                kind: 'rfc3161' as const,
+                anchoredAt: '2026-11-04T00:00:00Z',
+                token: Buffer.from('forged token without any digest').toString('base64'),
+              },
+            ],
+          }
+        : receipt,
+    ),
+  };
+  const verdict = verifyAuditPack(tampered);
+  // 分层语义：换锚不破坏链结构（ok=true），但它是**合规档问题**——problems 必须点名、
+  // compliant 必须为 false（缺锚/错锚的包是真包，但不合规）。
+  assert.ok(
+    verdict.problems.some((p) => p.code === 'ANCHOR_MISMATCH'),
+    '换锚必须被复核器点名：' + JSON.stringify(verdict.problems),
+  );
+  assert.equal(verdict.compliant, false, '换锚绝不能判合规');
+});
+
+test('m5-tamper-detect ④：重排两条 ⇒ SEQ_GAP（顺序即事实）', async () => {
+  const pack = await signedPack();
+  const reordered: AuditPack = {
+    ...pack,
+    receipts: [pack.receipts[1]!, pack.receipts[0]!, ...pack.receipts.slice(2)],
+  };
+  const verdict = verifyAuditPack(reordered);
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.some((p) => p.code === 'SEQ_GAP'), JSON.stringify(verdict.problems.slice(0, 3)));
+});
+
+test('诚实签名语义：无信任根 ⇒ signatureChecked:false + UNPROVEN_ORIGIN（不静默）', async () => {
+  const pack = await signedPack();
+  const noTrust = verifyAuditPack(pack);
+  assert.equal(noTrust.signatureChecked, false, '没查绝不说成查过');
+  assert.ok(noTrust.problems.some((p) => p.code === 'UNPROVEN_ORIGIN'));
+});
+
+test('有信任根 + 锚定 ⇒ 全链验签通过且 compliant（合规档全绿的正例）', async () => {
+  // 签发器现场生成密钥并导出公钥（kid→SPKI 作信任根），链挂假 TSA 锚（令牌内嵌载荷哈希——形态合法）。
+  const signer = await JoseReceiptSigner.create({ kid: 'k-fix' });
+  const spki = signer.publicSpki();
+  const chain = new ReceiptChain({ issuerId: 'issuer-K', signer });
+  for (let i = 0; i < 3; i++) await chain.append({ sessionId: 's', action: action(i) });
+  const receipts = chain.export().map((receipt) => ({
+    ...receipt,
+    anchors: [
+      {
+        kind: 'rfc3161' as const,
+        anchoredAt: '2026-11-04T00:00:00Z',
+        token: Buffer.concat([
+          Buffer.from('fake-tsa-response|'),
+          Buffer.from(payloadHashOf(receipt.payload), 'hex'),
+        ]).toString('base64'),
+      },
+    ],
+  }));
+  const verdict = verifyAuditPack(
+    { issuerId: 'issuer-K', exportedAt: 'x', receipts },
+    { 'k-fix': spki },
+  );
+  assert.equal(verdict.signatureChecked, true, '给了信任根就必须真的查');
+  assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
+  assert.equal(verdict.compliant, true, '链完整 + 全锚定 + 全验签 = 合规档全绿');
+});
+
+test('m5-no-network-in-verify：复核器与独立 CLI 的 import 白名单（零出网）', () => {
+  const verifier = readFileSync('src/kernel/receipts/auditPack.ts', 'utf8');
+  assert.ok(
+    !/from\s+['"][^'"]*(http|https|net|tls|dns)/.test(verifier),
+    '复核器不得 import 网络设施',
+  );
+  const cli = readFileSync('scripts/verifyReceipts.mjs', 'utf8').replace(/^\s*\*.*$/gm, '');
+  assert.ok(!/\bfetch\b/.test(cli), '独立复核 CLI 代码不得出现 fetch（注释里的禁令说明不算）');
+  assert.ok(!/import\s[^;]*(http|net|tls)/.test(cli), '独立复核 CLI 零出网');
+});
