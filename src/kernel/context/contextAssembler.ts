@@ -218,6 +218,21 @@ export class ContextAssembler {
         });
         this.collectAttachments(event);
         break;
+      case 'rollback': {
+        // 回滚墓碑投影（2026-11-03，盘点 BLOCKER 修复）：成功回滚把事件流截断到快照，
+        // 本轮 assistant(tool_calls)/tool_call 前驱已不存在——若无墓碑，模型会完全不知
+        // 发生过回滚而重发同样的请求（状态已回退，模型却以为还在原地）。以 user 消息回灌
+        // 一句系统说明（与 turn_diff 同一投影策略），让模型基于回滚后的真实状态重新决策。
+        // 失败回滚走普通 tool_result 配对，不经本分支。
+        const payload = event.payload as { note?: string };
+        const note =
+          typeof payload.note === 'string' && payload.note.length > 0
+            ? payload.note
+            : '会话已回滚到检查点';
+        this.flushPendingAssistant(messages);
+        messages.push({ role: 'user', content: `[系统] ${note}` });
+        break;
+      }
       case 'turn_diff': {
         // 模型**必须看到自己改了什么**（2026-09-26 审计 A7）：`turn_diff` 原先只广播给 UI，
         // 投影时被 default 分支丢弃 ⇒ 模型无法复核本回合的实际改动，只能凭记忆断言「已改好」。

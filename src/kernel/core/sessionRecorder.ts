@@ -146,6 +146,22 @@ export class SessionRecorder {
   }
 
   /**
+   * 记录检查点回滚墓碑（2026-11-03，盘点 BLOCKER 修复：rollback 不擦自己的历史）。
+   *
+   * `CheckpointManager.rollback` 把事件流截断到快照后，本轮 `assistant(tool_calls)`
+   * 前驱已不存在——成功路径**不得**再落 tool_result（悬空 tool 消息会让下一轮
+   * 请求被厂商 400），改由本方法在截断后的链尾追加一条自包含的 `rollback` 事件。
+   * 失败路径（无检查点等）没有发生截断，走普通 tool_call/tool_result 配对。
+   * @param callId 发起回滚的工具调用 ID。
+   * @param ok 回滚是否成功。
+   * @param note 投影给模型/审计的一句话说明。
+   * @returns 落盘并广播后的 rollback 事件。
+   */
+  public rollback(callId: string, ok: boolean, note: string): SessionEvent {
+    return this.record(eventFactory.rollback(this.sid, callId, ok, note));
+  }
+
+  /**
    * 记录回合级变更（#M5）：本回合 unified diff，供 UI/审计查看改了什么。
    * @param diff 本回合累积的 unified diff 文本。
    * @returns 落盘并广播后的 turn_diff 事件。

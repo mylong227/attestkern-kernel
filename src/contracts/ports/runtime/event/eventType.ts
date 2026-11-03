@@ -13,5 +13,12 @@ export type EventType =
   | 'turn_diff'
   /** 模型调用用量（#S29 / live 跑分成本计量）：payload 为 { usage }。 */
   | 'model'
+  /**
+   * 检查点回滚墓碑（2026-11-03，盘点 BLOCKER 修复）：payload 为
+   * { callId, label, eventCount, ok, note }。回滚允许把事件流**截断**到快照
+   * （这是「时间旅行」的语义），但「发生过回滚」必须以本事件追加在新链尾——
+   * 审计流没有看不见的步骤。不参与 tool_call/tool_result 配对。
+   */
+  | 'rollback'
   /** 会话元数据（仅新会话首条）：payload 为 { workspace }，供按项目收纳/检索会话。不进模型上下文。 */
   | 'session_meta';

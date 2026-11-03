@@ -235,7 +235,16 @@ export class StepToolExecutor {
       // 若 post 钩子抛错走下方 catch，模型会看到「工具执行异常」并以过时假设重试，
       // supervisor 也会收到一条假失败信号推动误降级 —— 类头注释「post 失败不影响已成功
       // 的结果」说的就是这个顺序。
-      await this.recordToolResult(call.name, result, context.sessionId);
+      if (call.name === TOOL_NAMES.rollback && result.ok) {
+        // 回滚墓碑（2026-11-03，盘点 BLOCKER 修复）：成功回滚已把事件流截断到快照，
+        // 本轮 `assistant(tool_calls)` 前驱随截断消失——此时再落 tool_result 会投影出
+        // 悬空 tool 消息，下一轮请求被厂商 400。改落一条自包含的 `rollback` 墓碑事件
+        // （sessionRecorder.rollback），投影层把它翻成 user 说明，审计流没有看不见的步骤。
+        // 失败路径（无检查点等）没有发生截断，走下方普通配对，模型照常看到失败原因。
+        this.recordRollbackTombstone(call, result, context.sessionId);
+      } else {
+        await this.recordToolResult(call.name, result, context.sessionId);
+      }
       recorded = true;
       await this.runPostHookSafely(hookContext, call, result);
       // U4：写类工具成功执行后主动失效 repo-map 缓存（消除 30s TTL 陈旧窗口）。
@@ -412,6 +421,9 @@ export class StepToolExecutor {
   ): Promise<boolean | undefined> {
     const native = this.deps.native;
     if (native === undefined || call.name === TOOL_NAMES.shell) return undefined;
+    // 回滚走会话侧 CheckpointManager（截断语义），native FFI 不接管——被接管的话
+    // native 路径会在截断后的日志上落悬空 tool_result（2026-11-03 盘点 BLOCKER 修复）。
+    if (call.name === TOOL_NAMES.rollback) return undefined;
     if (native.supports?.(call.name) === false) return undefined;
     let nativeResult: ToolResult | undefined;
     try {
@@ -425,6 +437,23 @@ export class StepToolExecutor {
     await this.runPostHookSafely(hookContext, call, nativeResult);
     this.maybeInvalidateRepoMap(call, nativeResult);
     return nativeResult.ok;
+  }
+
+  /**
+   * 落回滚墓碑事件（成功回滚专用，见 runToolCall 内的调用点）。
+   *
+   * 监督上报照常（回滚成功不是失败信号）；外溢/注入护栏不适用——墓碑不是模型可见的
+   * tool 结果，投影层把 note 翻成 user 说明。
+   * @param call 发起回滚的工具调用。
+   * @param result 回滚工具的成功结果（note 取其 output，含目标检查点与事件数）。
+   * @param sessionId 会话 ID（保留参数与 recordToolResult 对齐，供日志与未来分流）。
+   * @returns 无返回值。
+   */
+  private recordRollbackTombstone(call: ToolCall, result: ToolResult, sessionId: string): void {
+    const note = result.output ?? result.error ?? `已回滚（调用 ${call.id}）`;
+    this.deps.recorder.rollback(call.id, result.ok, note);
+    log.info('tool.rollback.tombstone', { tool: call.name, callId: call.id, sessionId });
+    this.deps.supervisor?.report(call.name, result.ok ? 'success' : 'failure', note);
   }
 
   /**

@@ -155,6 +155,24 @@ export class EventFactory implements EventFactoryPort {
   }
 
   /**
+   * 构造一条检查点回滚墓碑事件（2026-11-03，盘点 BLOCKER 修复）。
+   *
+   * 为什么不是 tool_result：`rollback` 执行成功意味着事件流已被截断到快照——
+   * 本轮的 `assistant(tool_calls)` 前驱随之消失；若再落 tool_result 就会投影出
+   * 悬空 tool 消息（厂商端点 HTTP 400）。墓碑是一条**自包含**的审计事件：
+   * 「在 callId 上发生过一次回滚」不依赖任何前驱即可复核，
+   * 也保证审计流没有看不见的步骤。
+   * @param sessionId 事件归属的会话 ID。
+   * @param callId 发起回滚的工具调用 ID。
+   * @param ok 回滚是否成功。
+   * @param note 投影给模型/审计的一句话说明（含目标检查点与事件数）。
+   * @returns 结构完整的 rollback 事件。
+   */
+  public rollback(sessionId: string, callId: string, ok: boolean, note: string): SessionEvent {
+    return this.base(sessionId, 'rollback', { callId, ok, note });
+  }
+
+  /**
    * 构造一条待办快照事件（`todo_write` 触发，UI 折叠用）。
    * @param sessionId 事件归属的会话 ID。
    * @param todos 当前全量待办列表（content + status）。
