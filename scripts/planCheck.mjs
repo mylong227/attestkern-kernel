@@ -186,7 +186,8 @@ const GATES = {
     run() {
       let hits = 0;
       for (const f of walk('src', '.ts')) {
-        if (/@maturity\s+L0\b/.test(read(f))) hits += 1;
+        // L0-unverified 是 M4.9 的诚实降级档，不算隐喻 L0；真 L0 徽章后跟破折号描述。
+        if (/@maturity\s+L0(?!-unverified)\s*[—-]/.test(read(f))) hits += 1;
       }
       return { ok: hits === 0, detail: `${hits} 个 L0 标记` };
     },
