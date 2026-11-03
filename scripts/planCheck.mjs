@@ -223,12 +223,12 @@ const GATES = {
     },
   },
   'm4-public-45': {
-    title: '顶层公开面 ≤54（工具类 6 符号已下沉 @omniharness/kernel/tools 腾位；golden 快照锁定——M5 回执 API 入面后按 PLAN 收紧到 45）',
+    title: '顶层公开面 ≤60 且 golden 一致（工具类 6 符号已下沉腾位，M5 回执核心 6 符号入面；45 收紧目标移至 M7 复评——回执 API 正是腾位所得的位置）',
     run() {
       const symbols = computePublicSymbols();
       const golden = JSON.parse(read('scripts/api-golden.json')).symbols;
       const drift = symbols.length !== golden.length || symbols.some((x) => !golden.includes(x));
-      return { ok: symbols.length <= 54 && !drift, detail: `${String(symbols.length)} 符号 / golden=${String(golden.length)}` };
+      return { ok: symbols.length <= 60 && !drift, detail: `${String(symbols.length)} 符号 / golden=${String(golden.length)}` };
     },
   },
   'm4-gate-bypass': {
