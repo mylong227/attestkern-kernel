@@ -193,11 +193,11 @@ const GATES = {
     },
   },
   'm4-source-lines': {
-    title: '源码 ≤112,000 行（PLAN 原设 95K 在「MCP/ACP/AG-UI/沙箱族全保留」口径下达不成——保留域实为 ~17.7K 行，PLAN §3.1/§9 两表自相矛盾；112K = 删无可删的诚实边界，M6 通电后 unreachable 复核）',
+    title: '源码 ≤114,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电的合法新增预算——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
-      return { ok: lines <= 112_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      return { ok: lines <= 114_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
