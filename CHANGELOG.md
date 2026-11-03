@@ -1,5 +1,71 @@
 # Changelog
 
+## 0.1.0-alpha.5 — 2026-11-04
+
+> 执行 [PLAN-2026-11.md](docs/PLAN-2026-11.md)：M4 切片 → M5 立信 → M6 通电。
+> 依据 [AUDIT-2026-11.md](docs/AUDIT-2026-11.md) 的盘点事实。完整归档：git tag `attic/2026-11-03`。
+
+### Added（M5 立信）
+
+- **RFC 8785 JCS 规范化**（零依赖，7 条附录向量逐字节一致；NaN/Infinity fail-closed 抛错）。
+- **动作级签名回执链**：`{payload, signature, anchors}` 三键信封、`SHA256(utf8(JCS(payload)))`
+  链式哈希、单 issuer 单线性链、并发追加互斥序列化（100 并发零分叉）。
+- **锚定**：jose Ed25519 签名（裸 payload 字节）+ RFC 3161 TSA 客户端（手写最小 DER TSQ，
+  可注入 fetch）；无 TSA/无网如实 `anchors: []`，绝不为凑数伪造锚。
+- **离线独立复核器**：`verifyAuditPack`（kernel）+ `scripts/verifyReceipts.mjs`（**独立实现**
+  JCS/SHA-256，不 import 内核——第三方可离线复核的可行性证明）。零出网；`ok`（链结构）与
+  `compliant`（合规档）分层；篡改四类（改 payload / 删首条 / 换锚 / 重排）全部可检出且失败码可读。
+- `docs/RECEIPTS.md`：与 IETF draft-marques-asqav-compliance-receipts 逐字段映射 + 未实现项清单
+  （保留期 / witness quorum / counterparty binding / CMS 完整验证）。
+
+### Added（M6 通电）
+
+- **provenanceIssuer 提公开面**（`@omniharness/kernel/governance`）：出证/复核经公开入口可用；
+  `examples/audit-pack.mjs` 端到端演示（产出 → 复核 → 篡改检出 → 出处证书）。
+- **MCP HTTP 服务端通电**（`@omniharness/kernel/mcp`）：`McpHttpAssembly` 经组合根装配
+  2026-07-28 无状态服务端；外部 MCP 调用与本地同过审批/沙箱门禁；端到端用例真实起服断言。
+
+### Changed（行为，均有负例测试）
+
+- **缺省审批 = 缺省拒绝**：未注入 `approvals` 落 `DenyApproval`（旧缺省 `AutoApproval` 全放行）。
+- **缺省沙箱 = 探测 OS 级隔离**：Landlock / Windows 原生写隔离可用即用之；探测不到落回
+  `PolicySandbox` 并**显式告警**（黑名单不是隔离）；`OMNI_SANDBOX_STRICT=1` 时探测失败即拒绝启动。
+- **并行工具事件按模型调用序落盘**（此前完成序——重放不可字节复现）。
+- **压缩确定性重建**：LLM 摘要路径整体移除；产物 = 任务目标（user 原文摘录）+ 历史经过 +
+  确定性工具台账 + 交接便签——同输入逐字节同输出、零模型调用、不可降级；user 请求不再可能被压丢。
+- `rollback` 不再擦自己的历史：截断后落自包含 `rollback` 墓碑事件（旧实现留悬空 tool_result → 厂商 400）。
+- **"无损收缩"名副其实**：`collapseBlankLines`（删行尾空白/压空行）从收缩管线移除——它会在模型
+  看到之前改写补丁上下文；`compress()` 里降为显式 opt-in。
+- MCP capability 诚实：删除指向从未实现的 `resources/subscribe` 处理器的声明（2026-07-28 订阅走
+  `subscriptions/listen`）。
+
+### Removed（M4 切片；完整归档 `attic/2026-11-03`）
+
+- `protocols/a2a` 整树（贴 v1.0 标签的 v0.3 线格式）、隐喻算子栈（共振场/QEC/免疫/信念/退火/
+  CRISPR/固化/刻蚀/元素/对称破缺/禁闭/涡环 + 燧编排 + Genesis 桥）、`kernel/plugin`、
+  `kernel/media`、`kernel/asset`、`kernel/eval` 长任务目录、`context/rankVeto`、80+ 零引用孤儿。
+- 依赖：`openid-client`（零 import）、`croner`（唯一消费者已删）；`sharp`/`unpdf`/`@huggingface/transformers`
+  随媒体栈移除；`yaml` 升为直接依赖。
+- 配置键：`resonantField`/`memoryAnnealing`/`qec`/`immuneMonitoring`/`belief`/`skillEditing`/
+  `capabilityCrystallization`/`insightEtching`/`elementComposer`/`symmetryBreaking`/`confinement`/
+  `vortexRing`/`genesis`/`sparkAutoRun`/`a2a`/`media`。
+
+### Changed（门禁与证据层）
+
+- 证据层修复：上游判据回迁 40 件（414→436 用例）；12 件降级 `L0-unverified`（注明恢复路径）；
+  新门禁 `maturity:check`（L1+ 必带证据，机检）。
+- 门禁加固（四个绕过各配**变异判据**）：双语引号 import、protocolsSupport 精确匹配、
+  `export * as` 展开计数、人工复核记录限定 §6 且 id 必须存在；`contracts` 零 `node:` 内建（规则 6）。
+- **API golden 快照**：公开符号增删/改名必须显式 `--update-golden`；顶层 60/60。
+- 工具类导出下沉 `@omniharness/kernel/tools`；新增子路径 `receipts`/`sandbox`/`governance`/`mcp`。
+- `tests/` 纳入 typecheck（`tsconfig.test.json`，修出 21 处潜伏类型错误）。
+
+### BREAKING
+
+- 公开面 60 符号重排（工具类/receipts 类型面移子路径）；顶层新增回执核心 6 符号。
+- 上述配置键与子路径 `dist/protocols/a2a`/`dist/kernel/{spark,genesis,media,plugin,asset,eval}` 消失。
+- 缺省审批/沙箱语义见上；依赖缺省放行或黑名单口径的调用方需显式注入。
+
 ## 0.1.0-alpha.4 — 2026-11-03
 
 ### Added
