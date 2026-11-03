@@ -53,7 +53,8 @@ interface ScenarioResult {
 
 /** 跑一次「模型先调 shell、再给最终答案」的回合，返回执行次数与工具结果事件。 */
 async function runScenario(spec: {
-  readonly approvals: ApprovalPort;
+  /** 缺省（undefined）时走装配缺省——`m6-approval-default-deny` 断言那是「拒绝」。 */
+  readonly approvals?: ApprovalPort | undefined;
   readonly sandbox: (workspaceRoot: string) => SandboxPort;
   readonly command: string;
 }): Promise<ScenarioResult> {
@@ -101,6 +102,18 @@ async function runScenario(spec: {
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
 }
+
+test('缺省审批 = 缺省拒绝：不注入 approvals ⇒ 变更类工具被拒（m6-approval-default-deny）', async () => {
+  const outcome = await runScenario({
+    // 注意：这里**不传** approvals——盘点（AUDIT §7.1）证实旧缺省是 AutoApproval 全放行，
+    // 本用例钉死新缺省：未显式注入审批端口时，一切变更类工具必须被拒绝。
+    sandbox: () => new PassthroughSandbox(),
+    command: 'echo hi',
+  });
+  assert.equal(outcome.executed, 0, '未注入审批端口 ⇒ 必须缺省拒绝（fail-closed），而非全放行');
+  assert.equal(outcome.toolResults.length, 1);
+  assert.equal(outcome.toolResults[0]?.ok, false);
+});
 
 test('审批拒绝 ⇒ 工具一次都不执行', async () => {
   const outcome = await runScenario({

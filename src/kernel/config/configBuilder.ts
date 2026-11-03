@@ -22,7 +22,7 @@ import type { EscalationPort } from '../../contracts/ports/runtime/escalation.ts
 import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
 import { join } from 'node:path';
 import type { SpillPort } from '../../contracts/ports/memory/spill.ts';
-import { AutoApproval } from '../adapters/approval/autoApproval.ts';
+import { DenyApproval } from '../adapters/approval/denyApproval.ts';
 import { CachedApproval } from '../adapters/approval/cachedApproval.ts';
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker.ts';
 import { TurnDiffHooks } from '../adapters/diff/turnDiffHooks.ts';
@@ -58,12 +58,17 @@ export class ConfigBuilder {
    * 装配审批端口（#M4）：未开启缓存时原样返回；开启则包一层 `CachedApproval`。
    * 策略指纹取「审批后端名 | 沙箱后端名」——任一侧策略变化即整体失效，
    * 避免沿用旧裁决（例如把 sandbox 从 policy 换成 restricted 后仍按旧结论放行）。
+   *
+   * **缺省拒绝（fail-closed，2026-11-03 盘点 BLOCKER 修复）**：未注入 `approvals` 时落到
+   * `DenyApproval`（全拒绝），不再落到 `AutoApproval`（全放行）——审批端口从未被拒绝过的
+   * 执行记录没有审计价值。需要自动放行必须显式注入 `AutoApproval`。
+   * BREAKING（0.1.0-alpha.5）：依赖缺省放行的调用方必须改为显式注入。
    * @param partial 用户配置（approvals / approvalCache）
    * @param sandbox 沙箱端口（policy 档位裁决依赖）
    * @returns 审批端口（可含缓存包装层）
    */
   public buildApprovals(partial: OmniHarnessConfig, sandbox: SandboxPort): ApprovalPort {
-    const inner = partial.approvals ?? new AutoApproval();
+    const inner = partial.approvals ?? new DenyApproval();
     if (partial.approvalCache !== true) {
       return inner;
     }
