@@ -35,7 +35,11 @@ type McpRequestHandler = (
  */
 const capabilitiesOf = (options: McpServerOptions): McpCapabilities => ({
   tools: { listChanged: true },
-  ...(options.resources !== undefined ? { resources: { subscribe: true, listChanged: true } } : {}),
+  // 2026-11-04（盘点 [MAJOR] capability 谎报修正，m6-mcp-capability-honest）：
+  // `resources.subscribe` 是 2025-11-25 版的字段，本仓从未实现 resources/subscribe 处理器；
+  // 2026-07-28 版的订阅走 subscriptions/listen（mcpHttpServer 已实现，独立于 resources capability）。
+  // 声明旧字段 = 指向不存在的处理器（客户端会来订阅然后 404）——删。
+  ...(options.resources !== undefined ? { resources: { listChanged: true } } : {}),
   ...(options.prompts !== undefined ? { prompts: { listChanged: true } } : {}),
   extensions: { ...(options.extensions ?? {}) },
 });

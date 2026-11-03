@@ -24,7 +24,8 @@
     "./*": "./dist/*.js",
     "./tools": "./dist/tools.js",
     "./receipts": "./dist/receipts.js",
-    "./sandbox": "./dist/sandbox.js"
+    "./sandbox": "./dist/sandbox.js",
+    "./governance": "./dist/governance.js"
   },
   "files": [
     "dist",

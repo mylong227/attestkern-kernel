@@ -18,6 +18,7 @@ export * from './kernel/index.ts';
 export { ReceiptChain } from './kernel/receipts/receiptChain.ts';
 export { verifyAuditPack } from './kernel/receipts/auditPack.ts';
 export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner.ts';
+export { McpHttpAssembly } from './kernel/adapters/mcp/mcpHttpAssembly.ts';
 export type { ActionReceipt } from './contracts/ports/receipts/actionReceipt.ts';
 export type { ReceiptPayload } from './contracts/ports/receipts/receiptPayload.ts';
 export type { AuditPack, AuditPackVerdict } from './contracts/ports/receipts/auditPack.ts';
