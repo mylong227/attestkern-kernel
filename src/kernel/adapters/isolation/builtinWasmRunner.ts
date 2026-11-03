@@ -27,8 +27,7 @@
  * 2. **内存硬上限**：worker `resourceLimits.maxOldGenerationSizeMb`（缺省 64 MiB）；
  * 3. **worker 崩溃（OOM 等）也按 `trap` 拒**，不把"进程死了"当成功。
  *
- * @maturity L1 — 正例 / 越界 trap / 超预算 timeout 且真中止 / 无预算拒 / 全 import 拒 / 空字节拒 判据钉死
- * @maturityEvidence tests/unit/builtinWasmRunner.test.ts
+ * @maturity L0-unverified — 判据文件无法在本仓运行（测试依赖已删除的 isolationLadderFactory（孤儿清扫 1328fd2））；恢复路径：按本仓结构改写上游 tests/unit/builtinWasmRunner.test.ts 后再升级 L1
  */
 import { Worker } from 'node:worker_threads';
 import { WorkerEntryUrl } from '../../util/concurrency/workerEntryUrl.ts';

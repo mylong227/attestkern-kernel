@@ -213,6 +213,14 @@ const GATES = {
       };
     },
   },
+  'm4-maturity-evidence': {
+    title: 'maturity:check 全绿——每条 @maturityEvidence 存在且被收集，L1+ 必带证据（M4.9 处置：40 上游判据回迁、12 诚实降级）',
+    run() {
+      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'maturityCheck.mjs')], { encoding: 'utf8' });
+      if (r.status !== 0) throw new Error((r.stderr || '').split('\n')[0]);
+      return { ok: true, detail: (r.stdout || '').split('\n')[0] };
+    },
+  },
   'm4-gate-bypass': {
     title: '四个门禁绕过已堵且各配变异判据（gateMutation 4 例经 verify 执行）',
     run() {

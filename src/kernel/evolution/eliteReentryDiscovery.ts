@@ -9,8 +9,7 @@
  * 确定性：重入队列 FIFO（排入序即吐出序）；每轮吐出 ≤ `maxReentryPerCycle`，
  * 队列长度硬上限防无界膨胀（超限丢弃**最新**者——旧复核优先）。
  *
- * @maturity L1 — 重入通道接线真实（判据钉死）；重入复核的增益未验证
- * @maturityEvidence tests/unit/evolutionKernel.test.ts
+ * @maturity L0-unverified — 判据文件无法在本仓运行（上游测试 import 已删除的隐喻件与 apps/composition）；恢复路径：按本仓结构改写上游 tests/unit/evolutionKernel.test.ts 后再升级 L1
  */
 import type { Candidate, DiscoveryEngine } from '../../contracts/ports/runtime/evolution.ts';
 

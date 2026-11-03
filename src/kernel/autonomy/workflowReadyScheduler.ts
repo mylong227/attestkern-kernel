@@ -4,8 +4,7 @@
  * 每轮：裁决依赖已终态的步骤 → 按底位级填满并发槽 → 等任意一个完成 → 重算。
  * 写安全由调用方保证：只有 `WorkflowLayerPolicy.mayWrite` 全为 false 时才使用本调度器。
  *
- * @maturity L2 — 真实就绪队列/完成即重算；未做加权耗时与抢占
- * @maturityEvidence tests/unit/workflowReadyScheduling.test.ts
+ * @maturity L0-unverified — 判据文件无法在本仓运行（测试依赖已删除的 subagentPorts）；恢复路径：按本仓结构改写上游 tests/unit/workflowReadyScheduling.test.ts 后再升级 L1
  */
 import { WorkflowGuard } from './workflowGuard.ts';
 import { WorkflowPriority } from './workflowPriority.ts';

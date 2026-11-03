@@ -38,9 +38,8 @@
  * `plan = null` 时逐字复现历史组装（`['# Repo Map (relevant files)', outline, '# Relevant Symbols',
  * ...sigLines].join('\n')`），保证零行为变更。`DEGRADE_PLAN` 供软预算降档用：只保留 Top-1 完整大纲。
  *
- * @maturity L2 — 构造性不变量（同文件集合）由 `evals/military-verdict.mjs` 33/33 实测，
  *   且历史组装路径逐字冻结；但「下游完成率不退化」未验证，故不主张 L3
- * @maturityEvidence tests/unit/repoMapPayload.test.ts
+ * @maturity L0-unverified — 判据文件无法在本仓运行（上游测试用 .js 扩展相对导入，本仓为 .ts）；恢复路径：按本仓结构改写上游 tests/unit/repoMapPayload.test.ts 后再升级 L1
  */
 
 import { RepoMap, type SymbolNode } from './repoMap.ts';

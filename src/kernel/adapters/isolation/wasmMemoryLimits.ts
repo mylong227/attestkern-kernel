@@ -15,8 +15,7 @@
  * - `flags & 0x01 === 0` ⇒ **无上限声明**（可无限 `grow`）⇒ 调用方必须按"不可信"处理；
  * - 页大小固定 64 KiB（规范常量）。
  *
- * @maturity L1 — 无内存段 / 有上限 / 无上限 / 多内存 / 畸形截断 五类解析判据钉死
- * @maturityEvidence tests/unit/wasmResourceLimits.test.ts
+ * @maturity L0-unverified — 判据文件无法在本仓运行（测试依赖上游 helpers/requireEnv）；恢复路径：按本仓结构改写上游 tests/unit/wasmResourceLimits.test.ts 后再升级 L1
  */
 
 /** 线性内存页大小（wasm 规范常量）。 */

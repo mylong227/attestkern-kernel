@@ -14,7 +14,8 @@
  * 见 dependency-allowlist.json）；既有手写 `src/protocols/mcp/*` 保留为旧版并行兼容路径。
  *
  * @maturity L1 — 协议协商与工具往返由官方 SDK 双端实测；Streamable HTTP 部署形态待跨机验证
- * @maturityEvidence tests/unit/mcpSdkAdapter.test.ts, tests/unit/mcpServeWiring.test.ts
+ * @maturityEvidence tests/unit/mcpSdkAdapter.test.ts
+ * @maturityEvidence tests/unit/mcpServeWiring.test.ts
  */
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';

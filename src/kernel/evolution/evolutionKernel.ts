@@ -20,8 +20,7 @@
  *   已放行的裁决补齐「快照 → 晋升 → 档案退役」的治理尾巴。
  * - **fail-closed**：任何一环异常只告警（`evolution.kernel.cycle.failed`），绝不连累主任务。
  *
- * @maturity L1 — 七环编排接线真实（判据钉死）；增益未经两关统计，默认关
- * @maturityEvidence tests/unit/evolutionKernel.test.ts
+ * @maturity L0-unverified — 判据文件无法在本仓运行（上游测试 import 已删除的隐喻件与 apps/composition）；恢复路径：按本仓结构改写上游 tests/unit/evolutionKernel.test.ts 后再升级 L1
  */
 import type {
   Candidate,

@@ -8,8 +8,7 @@
  *
  * 铁律：异常不影响主任务（try/catch fail-closed）；无预算则静默退出；晋升回调由调用方注入。
  *
- * @maturity L1 — 进化闭环在；适应度地形（NK）假设未验证
- * @maturityEvidence tests/unit/evolutionIntegration.test.ts
+ * @maturity L0-unverified — 判据文件无法在本仓运行（测试 import 已删除的 scriptedModel 与 apps/composition）；恢复路径：按本仓结构改写上游 tests/unit/evolutionIntegration.test.ts 后再升级 L1
  */
 import type {
   Candidate,
