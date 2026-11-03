@@ -48,12 +48,6 @@ export interface ToolsLimits {
   readonly shellQueueTotal: number;
 }
 
-/** 媒体抽帧限额（`limits.media`）。 */
-export interface MediaLimits {
-  /** ffmpeg/ffprobe 并发进程上限（超出排队，FIFO 补位）。 */
-  readonly processConcurrency: number;
-}
-
 /** 维护巡检与保留策略（`limits.maintenance`）。 */
 export interface MaintenanceLimits {
   /** 会话保留：永远保留最新的 N 组（配置段最低 1）。 */
@@ -99,7 +93,6 @@ export interface RuntimeLimitsConfig {
   readonly http?: Partial<HttpLimits> | undefined;
   readonly preview?: Partial<PreviewLimits> | undefined;
   readonly tools?: Partial<ToolsLimits> | undefined;
-  readonly media?: Partial<MediaLimits> | undefined;
   readonly browser?: Partial<BrowserLimits> | undefined;
   readonly lsp?: Partial<LspLimits> | undefined;
   readonly maintenance?: Partial<MaintenanceLimits> | undefined;
@@ -110,7 +103,6 @@ export interface ResolvedRuntimeLimits {
   readonly http: HttpLimits;
   readonly preview: PreviewLimits;
   readonly tools: ToolsLimits;
-  readonly media: MediaLimits;
   readonly browser: BrowserLimits;
   readonly lsp: LspLimits;
   readonly maintenance: MaintenanceLimits;

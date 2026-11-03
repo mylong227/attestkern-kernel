@@ -21,7 +21,6 @@ import type { DecisionEngineConfig } from './decisionEngineConfig.ts';
 import type { DecisionEngine } from '../decision/decisionEngine.ts';
 import type { EnforcementMode } from '../security/enforcementMode.ts';
 import type { TrustTier } from '../security/trustTier.ts';
-import type { MediaAnalysisConfig } from '../media/mediaAnalysisConfig.ts';
 import type { CapabilityConfig } from './capabilityConfig.ts';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicyConfig.ts';
 import type { RbacConfig } from './rbacConfig.ts';
@@ -260,7 +259,6 @@ export interface OmniHarnessConfig {
    */
   readonly allowWorkspaceSkills?: boolean | undefined;
   /**
-   * 媒体抽帧配置（`view_media` 工具）：帧数 / 尺寸 / 字节预算、采样阈值，以及
    * `ffmpeg`/`ffprobe` 的显式路径。全字段可选，缺省见 `MediaConfigResolver` 的默认值
    * （配置 > 环境变量 > 内置默认，且数值一律收敛到安全区间）。
    *
@@ -268,7 +266,6 @@ export interface OmniHarnessConfig {
    * 十几个扁平旗标 —— 但字段仍逐个声明（不是 `Record<string, unknown>`），
    * 未知子键会被 `ConfigError` 拒绝，避免「写错了却不生效」。
    */
-  readonly media?: MediaAnalysisConfig | undefined;
   /**
    * 统一资产协议（Wave B · ADR-0009）：启用后装配 L1 资产层——类型注册表（Skill / WorkflowTemplate）
    * + 绞杀者注册表（内部持既有 `SkillRegistry`，注入路径逐位不变）+ 通用评估器。

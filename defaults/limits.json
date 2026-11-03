@@ -72,12 +72,6 @@
       "notes": "全部会话 shell 排队总上限。"
     }
   },
-  "media": {
-    "processConcurrency": {
-      "value": 4,
-      "notes": "媒体抽帧（ffmpeg/ffprobe）并发进程上限：裸 spawn 无上限，多 agent 并发抽视频会拉满 CPU。env 仍由 LimitEnv 宽松解释。"
-    }
-  },
   "browser": {
     "actionTimeoutMs": {
       "value": 10000,

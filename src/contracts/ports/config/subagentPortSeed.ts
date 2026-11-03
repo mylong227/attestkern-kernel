@@ -7,7 +7,6 @@
  * `configFactory → {configBuilder, configToolRegistry, corePortsAssembler}` 与 `corePortsAssembler → configBuilder`。
  */
 
-import type { MediaStack } from '../media/mediaStack.ts';
 import type { SubagentPortsShape } from '../subagent/subagentPortsShape.ts';
 import type { SubagentOptions } from '../subagent/subagentOptions.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
@@ -26,13 +25,4 @@ export type SubagentPortSeed = Omit<SubagentPortsShape, 'tools'> & {
    * 缺省 undefined ⇒ 消费者取 `defaults/limits.json` 的出厂值。
    */
   readonly limits?: RuntimeLimitsConfig | undefined;
-  /**
-   * 已装配的媒体抽帧栈（动画 GIF / 视频的逐帧判读）。
-   *
-   * 为什么放在种子里而不是让工具自己 new：`view_media` 同一份栈要同时喂给主会话工具集与
-   * 子代工具集（`defaultTools` 两个调用路径共用本种子）——各自装配会得到**两个独立的
-   * ffmpeg 定位缓存**（多跑一遍 `-version`）与两套可能漂移的预算口径。
-   * 种子本就是「装配工具集所需的一切」的收口（`spill` / `events` / `workspaceRoot` 同理）。
-   */
-  readonly media: MediaStack;
 };

@@ -30,9 +30,6 @@ import { WebFetchTool } from '../adapters/tool/web/webFetchTool.ts';
 import { WebSearchProviders } from '../adapters/tool/web/webSearchProviders.ts';
 import { BrowserActTool } from '../adapters/tool/browser/browserActTool.ts';
 import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
-import { ViewImageTool } from '../adapters/tool/media/viewImageTool.ts';
-import { SharpImageResizer } from '../adapters/media/sharpImageResizer.ts';
-import { ViewMediaTool } from '../adapters/tool/media/viewMediaTool.ts';
 import { BrowserScreenshotTool } from '../adapters/tool/browser/browserScreenshotTool.ts';
 import { RegistryToolPort } from '../adapters/tool/registryToolPort.ts';
 import { ShellTool } from '../adapters/tool/shell/shellTool.ts';
@@ -162,24 +159,9 @@ export class ConfigToolRegistry {
     // 避免每个工具各自读环境变量（env 只应在一处解释）。
     const fetcher = new WebFetchTool({ limits: runtimeLimits.resolve(seed.limits).tools });
     const searchTool = WebSearchProviders.fromEnv();
-    const imageResizer = new SharpImageResizer();
-    const viewer = new ViewImageTool(seed.workspaceRoot, imageResizer);
-    // 逐帧读媒体（动画 GIF / 视频）：与 view_image 分职——后者把整份文件当**一张静态图**，
-    // 对动画/视频等于只看首帧。此处复用装配层（`MediaStackAssembler`）装好的**同一份**媒体栈
-    // （同一份定位缓存与预算口径，与子智能体工具集共享，不各自 new 一遍）。
-    const mediaViewer = new ViewMediaTool({
-      workspaceRoot: seed.workspaceRoot,
-      extractor: seed.media.extractor,
-      options: seed.media.options,
-    });
     // 浏览器限额（2026-10-30 数据化）：`limits.browser` 在配置层解析一次，两个浏览器工具共用。
     const browserLimits = runtimeLimits.resolve(seed.limits).browser;
-    const screenshotTool = new BrowserScreenshotTool(
-      seed.workspaceRoot,
-      undefined,
-      imageResizer,
-      browserLimits,
-    );
+    const screenshotTool = new BrowserScreenshotTool(seed.workspaceRoot, undefined, undefined, browserLimits);
     const browserActTool = new BrowserActTool({ limits: browserLimits });
     const jobTool = new ShellJobTool(jobs);
     const coder = new CodeExecutorTool({
@@ -206,8 +188,6 @@ export class ConfigToolRegistry {
     if (searchTool !== undefined) {
       registry.register(searchTool.definition, (call, ctx) => searchTool.handle(call, ctx));
     }
-    registry.register(viewer.definition, (call, ctx) => viewer.handle(call, ctx));
-    registry.register(mediaViewer.definition, (call, ctx) => mediaViewer.handle(call, ctx));
     registry.register(screenshotTool.definition, (call, ctx) => screenshotTool.handle(call, ctx));
     registry.register(browserActTool.definition, (call, ctx) => browserActTool.handle(call, ctx));
     registry.register(jobTool.definition, (call, ctx) => jobTool.handle(call, ctx));

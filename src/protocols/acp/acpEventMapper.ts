@@ -337,8 +337,6 @@ export class AcpEventMapper {
       case TOOL_NAMES.listDir:
       case TOOL_NAMES.glob:
       case TOOL_NAMES.grep:
-      case TOOL_NAMES.viewImage:
-      case TOOL_NAMES.viewMedia:
       case TOOL_NAMES.recall:
       case TOOL_NAMES.memorySearch:
       case TOOL_NAMES.planRead:

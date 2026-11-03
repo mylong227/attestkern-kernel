@@ -2,7 +2,6 @@ import type { ModelAdapterId } from '../model/modelAdapterId.ts';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicyConfig.ts';
 import type { RbacConfig } from './rbacConfig.ts';
 import type { SkillEntry } from '../skill/skillEntry.ts';
-import type { MediaAnalysisConfig } from '../media/mediaAnalysisConfig.ts';
 import type { FileMcpServer } from './fileMcpServer.ts';
 import type { PermissionConfig } from './permissionConfig.ts';
 import type { ProviderPresetConfig } from './providerPresetConfig.ts';
@@ -177,14 +176,12 @@ export interface FileConfig {
   readonly skills?: readonly SkillEntry[];
   readonly workspace?: string;
   /**
-   * 媒体抽帧配置（`view_media` 工具）：帧数 / 尺寸 / 字节预算、采样阈值，
    * 以及 `ffmpeg` / `ffprobe` 的显式路径。
    *
    * 与 `OmniHarnessConfig.media` 共用同一份结构（`MediaAnalysisConfig`）；
    * 逐字段校验见 `MediaConfigValidator`（未知 key / 类型不符一律拒绝启动），
    * 数值越界则由 `MediaConfigResolver` 收敛并在工具输出回显生效值。
    */
-  readonly media?: MediaAnalysisConfig;
   /**
    * 统一资产协议段（Wave B · ADR-0009）：启用后装配 L1 资产层（类型注册表 + 绞杀者注册表 + 评估器），
    * 技能与工作流模板成为同一协议下的资产。缺省关，零行为变更。

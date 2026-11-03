@@ -42,7 +42,6 @@ import type { TodoPort } from '../../contracts/ports/runtime/todo.ts';
 import { ConsoleUserResponder } from '../adapters/user/consoleUserResponder.ts';
 import { DefaultUserResponder } from '../adapters/user/defaultUserResponder.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
-import { MediaStackAssembler } from './mediaStackAssembler.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
 
 /** Spill 默认目录（#74：超大工具输出外溢，避免撑爆上下文）。 */
@@ -285,13 +284,6 @@ export class ConfigBuilder {
       // `--plan` 只读语义会在 subagent / run_workflow / run_goal 三条委派路径上被绕过。
       plan,
       planMode,
-      // 媒体抽帧栈（`view_media`）：在此把配置段收敛成一份已装配产物，随种子交给工具装配层。
-      // 放在种子里的理由见 `SubagentPortSeed.media` 的注释（主/子工具集共用同一份定位缓存）。
-      media: MediaStackAssembler.assemble(
-        partial.media,
-        process.env,
-        partial.limits?.media?.processConcurrency,
-      ),
       // 子代系统提示（2026-10-06 第六十一轮真实模型跑测）：只给**运行环境段**。
       // 子代原先 fragments 缺省 ⇒ `systemPrompt` 实测 0 token，于是按 POSIX 假设在 cmd.exe 上试错，
       // 并把「不是内部或外部命令」误判成「隔离 shell 不可用」回传主代理（主代理照抄进最终答复）。

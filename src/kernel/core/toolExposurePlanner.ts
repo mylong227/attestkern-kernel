@@ -304,8 +304,6 @@ export class ToolExposurePlanner {
       tools: [
         TOOL_NAMES.browserScreenshot,
         TOOL_NAMES.browserAct,
-        TOOL_NAMES.viewImage,
-        TOOL_NAMES.viewMedia,
       ],
     },
     {

@@ -221,7 +221,6 @@ export class ConfigFactory {
    */
   private static passthroughSections(partial: OmniHarnessConfig): Partial<OmniHarnessConfig> {
     return {
-      media: partial.media,
       // (F3 RBAC-lite) 角色门禁：显式透传（漏了即「配置写了却没人读」——本片判据抓到的就是它）。
       rbac: partial.rbac,
       // (U6 A2A) 此前该字段只在 `OmniHarnessConfig` 上声明、未被装配字面量透传，导致 `runtime` 的

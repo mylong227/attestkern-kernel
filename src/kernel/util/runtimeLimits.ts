@@ -12,7 +12,6 @@ import type {
   HttpLimits,
   LspLimits,
   MaintenanceLimits,
-  MediaLimits,
   PreviewLimits,
   ResolvedRuntimeLimits,
   RuntimeLimitsConfig,
@@ -83,7 +82,6 @@ export class RuntimeLimits {
       http: this.resolveHttp(config?.http, env),
       preview: this.resolvePreview(config?.preview, env),
       tools: this.resolveTools(config?.tools, env),
-      media: this.resolveMedia(config?.media, env),
       browser: this.resolveBrowser(config?.browser, env),
       lsp: this.resolveLsp(config?.lsp, env),
       maintenance: this.resolveMaintenance(config?.maintenance, env),
@@ -99,7 +97,6 @@ export class RuntimeLimits {
       http: this.resolveHttp(undefined, {}),
       preview: this.resolvePreview(undefined, {}),
       tools: this.resolveTools(undefined, {}),
-      media: this.resolveMedia(undefined, {}),
       browser: this.resolveBrowser(undefined, {}),
       lsp: this.resolveLsp(undefined, {}),
       maintenance: this.resolveMaintenance(undefined, {}),
@@ -220,28 +217,6 @@ export class RuntimeLimits {
     };
   }
 
-  /**
-   * 解析 media 段（ffmpeg 并发上限）。
-   *
-   * **env 语义**：`OMNI_MEDIA_PROCESS_CONCURRENCY` 仍由调用点的 `LimitEnv` 宽松解释
-   * （写错回落默认），所以本段数据里的 `env` 字段只作**文档性声明**；配置段是严格层。
-   * @param overrides 配置文件覆盖值。
-   * @param env 环境变量表（本段不直接读 env，保留参数与其它段同形）。
-   * @returns 完整 media 限额。
-   */
-  private resolveMedia(
-    overrides: Partial<MediaLimits> | undefined,
-    env: Readonly<Record<string, string | undefined>>,
-  ): MediaLimits {
-    return {
-      processConcurrency: this.value(
-        'media',
-        'processConcurrency',
-        overrides?.processConcurrency,
-        env,
-      ),
-    };
-  }
 
   /**
    * 解析 browser 段。

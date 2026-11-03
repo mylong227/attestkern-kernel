@@ -14,7 +14,6 @@ import { join } from 'node:path';
 import { permissionConfigValidator } from './permissionConfigValidator.ts';
 import { ssrfPolicyValidator } from './ssrfPolicyValidator.ts';
 import { providerPresetValidator } from './providerPresetValidator.ts';
-import { mediaConfigValidator } from './mediaConfigValidator.ts';
 import { limitsConfigValidator } from './limitsConfigValidator.ts';
 import { CapabilityConfigValidator } from './capabilityConfigValidator.ts';
 import { RbacConfigValidator } from './rbacConfigValidator.ts';
@@ -647,7 +646,6 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'providerPresets',
   'evolutionRlvr',
   'skills',
-  'media',
   'capability',
   // decisionEngine 段（Laya 战略线）：本地 System-1 类型化决策。此前该 key **不在白名单**，
   // 也没有 `FileConfig` 字段 ⇒ 写进 omniharness.json 会被「未知配置项」直接拒绝（无用户面入口），
@@ -772,12 +770,6 @@ const FIELD_VALIDATORS: ReadonlyArray<(cfg: FileConfig) => void> = [
   // limits 段（2026-10-30 数据化）：与解析器同源校验；未知段/键、非整数、越界一律拒绝启动。
   (cfg: FileConfig): void => {
     const message = limitsConfigValidator.validate(cfg);
-    if (message !== undefined) throw new ConfigError(message);
-  },
-  // media 段（媒体抽帧）：`view_media` 的预算与二进制路径。只拦「写错了」
-  // （未知 key / 类型不符 / 枚举越界）；数值范围由 `MediaConfigResolver` 收敛并回显。
-  (cfg: FileConfig): void => {
-    const message = mediaConfigValidator.validate(cfg);
     if (message !== undefined) throw new ConfigError(message);
   },
   // capability 段（Wave B · ADR-0009 统一资产协议）：只拦「写错了」——未知子键 / 类型不符 /
