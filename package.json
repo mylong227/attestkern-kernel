@@ -35,6 +35,7 @@
     "smoke": "npm run build && node examples/headless.mjs",
     "api:check": "node scripts/apiSurface.mjs --check",
     "boundary:check": "node scripts/boundaryCheck.mjs",
+    "verify": "npm run typecheck && npm run boundary:check && npm test && npm run build && npm run api:check",
     "prepack": "npm run build"
   },
   "dependencies": {

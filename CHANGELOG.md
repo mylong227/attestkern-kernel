@@ -39,6 +39,10 @@
 - **适配器归属裁决**（授权自主裁决）：`adapters/laya`（厂商绑定，待移出）、`adapters/user` /
   `adapters/monitoring` / `adapters/live`（端口默认实现，保留）四组共 18 文件标 `@beta`，
   处置理由与迁移路径记入 `docs/BOUNDARY.md`；组内符号不进公开面（api:check 把守）。
+- **机检收口**：`boundary:check` 升至五条规则（新增规则 5「契约纯净」——contracts 只许相对
+  路径导入，零 `node:` 内置、零第三方包）；新增 **`npm run verify`** 一键机检入口
+  （typecheck + boundary:check + test + build + api:check）；README / BOUNDARY 同步终态
+  （公开面 59/60、25 文件 140 用例、机检入口与裁决记录）。
 - **契约测试扩容**（22 → 25 文件 / 135 → 140 用例）：
   - 事件顺序：`session_meta` 首条、`seq` 严格递增、`tool_result` 永不先于 `tool_call`、
     数量守恒、最终答案在最后结果之后、端口所见 = 存储落盘；

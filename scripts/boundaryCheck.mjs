@@ -1,12 +1,13 @@
 /**
  * 分层边界机检（fail-closed）：任何违规即退出码 1。
  *
- * 四条机检规则（与 `docs/BOUNDARY.md`「依赖规则」同源）：
+ * 五条机检规则（与 `docs/BOUNDARY.md`「依赖规则」同源）：
  * 1. **禁止回指**：`contracts` 不得 import `kernel` / `protocols`；
  * 2. **单一支撑面**：`protocols` 取用 `kernel` 只经 `kernel/protocolsSupport.ts`；
  * 3. **协议隔离**：`kernel` 不得 import `protocols`，已声明例外仅两处：
  *    `kernel/composition/`（组合根装配层）与 `kernel/adapters/mcp/` → `protocols/mcp/`（MCP 桥适配器）；
- * 4. **不依赖应用层**：`src` 内不得出现 `apps/` 引用。
+ * 4. **不依赖应用层**：`src` 内不得出现 `apps/` 引用；
+ * 5. **契约纯净**：`contracts` 只许相对路径导入——零 `node:` 内置、零第三方包（零实现）。
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -27,13 +28,17 @@ const violations = [];
 for (const f of walk('src')) {
   const file = f.split('\\').join('/');
   const text = stripComments(readFileSync(f, 'utf8'));
+  const inContracts = file.startsWith('src/contracts/');
+  const inProtocols = file.startsWith('src/protocols/');
+  const inKernel = file.startsWith('src/kernel/');
   for (const m of text.matchAll(/from '([^']+)'/g)) {
     const spec = m[1];
-    if (!spec.startsWith('.')) continue; // 裸包名 / node: 内置不在边界之内
+    if (inContracts && !spec.startsWith('.')) {
+      violations.push(`${file}: contracts 出现实现符号导入 -> '${spec}'（规则 5 契约纯净：只许相对路径）`);
+      continue;
+    }
+    if (!spec.startsWith('.')) continue; // 裸包名 / node: 内置不在其余边界之内
     const target = join(dirname(f), spec).split('\\').join('/');
-    const inContracts = file.startsWith('src/contracts/');
-    const inProtocols = file.startsWith('src/protocols/');
-    const inKernel = file.startsWith('src/kernel/');
     if (inContracts && /\/(kernel|protocols)\//.test(target)) {
       violations.push(`${file}: contracts 反向依赖 -> '${spec}'（规则 1）`);
     }
@@ -62,5 +67,5 @@ if (violations.length > 0) {
   process.exit(1);
 }
 console.log(
-  'boundary:check OK —— contracts 零反向依赖 / protocols 单一支撑面 / 组合根例外已声明 / src 零 apps 引用',
+  'boundary:check OK —— contracts 零反向依赖且纯净 / protocols 单一支撑面 / 组合根例外已声明 / src 零 apps 引用',
 );

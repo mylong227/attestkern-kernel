@@ -51,17 +51,17 @@ console.log(result.finalText);
 
 | 路径 | 内容 |
 | ---- | ---- |
-| `src/contracts` | 端口 / 类型 / 错误 / schema —— **零实现**，公开 29 个符号 |
+| `src/contracts` | 端口 / 类型 / 错误 / schema —— **零实现**，公开 30 个符号 |
 | `src/kernel` | 主循环、上下文、工具、门禁、审计、存储、编排、组合根 |
-| `src/protocols` | ACP / MCP / A2A / AG-UI |
+| `src/protocols` | ACP / MCP / A2A / AG-UI（取用内核能力只经 `kernel/protocolsSupport.ts` 单一支撑面） |
 | `tests/` | 纯内核测试（无 CLI / Web 夹具），`npm test` |
-| `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁） |
+| `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁）、`boundaryCheck.mjs`（分层边界机检） |
 | `defaults/` | 随包发布的策略 / 厂商 / 限制数据（改数据不改代码） |
 | `examples/` | headless 示例 |
 
 ## 公开 API
 
-唯一稳定入口是 `@omniharness/kernel`（`src/index.ts`），当前 **58 / 60** 个符号：
+唯一稳定入口是 `@omniharness/kernel`（`src/index.ts`），当前 **59 / 60** 个符号：
 
 - **组合根**：`Runtime`、`ConfigFactory`、`AgentFactory`、`OmniHarnessConfig`、`ResolvedConfig`、`OmniHarnessRuntime`
 - **主循环**：`Agent`、`AgentResult`、`AgentPort`
@@ -76,13 +76,15 @@ console.log(result.finalText);
 ## 开发
 
 ```bash
-npm ci            # 独立安装（不再依赖应用仓库的 node_modules）
-npm run typecheck # tsc --noEmit
-npm test          # 22 文件 / 135 用例
-npm run build     # tsc + 复制运行时资产到 dist/
-npm run api:check # 公开面 ≤60
-npm pack           # 打包冒烟
+npm ci                 # 独立安装（不再依赖应用仓库的 node_modules）
+npm run verify         # 一键机检：typecheck + boundary:check + test + build + api:check
+npm run boundary:check # 分层边界机检（可单独跑，fail-closed）
+npm pack               # 打包冒烟
 ```
+
+`npm test` 当前 **25 文件 / 140 用例**，锁三条契约面：事件顺序、会话落盘回放、压缩不变量；
+`boundary:check` 守五条规则——契约零反向依赖且纯净、protocols 单一支撑面、
+组合根 / MCP 桥已声明例外、src 零 apps 引用。
 
 要求 Node.js ≥ 22.14（用到 `node:sqlite`）。
 

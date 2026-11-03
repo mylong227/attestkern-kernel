@@ -20,7 +20,8 @@ OmniHarness 是它的第一个消费者。
 | headless 可跑 | ✅ 只用公开入口 | `node examples/headless.mjs` |
 | `npm pack` 冒烟 | ✅ 空目录安装并跑通 | 见 §5 |
 
-> 这张表就是「切成功」的五条机检（原方案 §8）：删掉应用层后，内核仍能独立安装、启动、跑测试。
+> 这张表就是「切成功」的机检（原方案 §8）：删掉应用层后，内核仍能独立安装、启动、跑测试。
+> **一键复现：`npm run verify`**（typecheck + boundary:check + test + build + api:check）。
 
 ## 目录
 
@@ -66,7 +67,8 @@ apps ──▶ kernel ──▶ contracts
 
 1. **禁止回指**：`contracts` 不得 import `kernel`/`apps`；`kernel` 不得 import `apps`。
 2. **禁止穿透**：应用不得 import `kernel/内部路径`，只能 `@omniharness/kernel`。
-3. **契约纯净**：`contracts` 内不得出现 `fs` / `http` / `child_process` 等实现符号。
+3. **契约纯净**：`contracts` 内不得出现 `fs` / `http` / `child_process` 等实现符号
+   （机检：只许相对路径导入，`boundary:check` 规则 5 把守）。
 4. **协议隔离**：`protocols` 不得 import `apps`；`kernel` 不得 import `protocols`
    （已声明例外仅两处：组合根 `kernel/composition` —— 装配层天然要构造协议实现类；
    `kernel/adapters/mcp` → `protocols/mcp` —— SDK 桥适配器）；`protocols` 取用内核能力
@@ -141,11 +143,7 @@ OmniHarness (应用)  ──依赖──▶  OmniKernel (本项目)
 
 ```bash
 npm ci
-npm run typecheck
-npm test
-npm run build
-npm run api:check
-npm run boundary:check
+npm run verify   # typecheck + boundary:check（五条边界规则）+ test + build + api:check
 npm pack
 ```
 
