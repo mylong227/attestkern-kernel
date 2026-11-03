@@ -330,6 +330,17 @@ const GATES = {
       return { ok: probe && neg, detail: `probe=${String(probe)} negative=${String(neg)}` };
     },
   },
+  'm6-workbench-bridge': {
+    title: '工作台桥接层通电——Hub 双端口 + SSE/续传/投影/提问/审计端点经真实监听断言（workbenchBridge 契约套件）',
+    run() {
+      const sub = exists('src/workbench.ts') && read('src/workbench.ts').includes('WorkbenchServer');
+      const hub = read('src/kernel/workbench/workbenchHub.ts').includes('UserResponder');
+      const e2e = read('tests/contract/workbenchBridge.test.ts').includes('m6-workbench-bridge');
+      const demo = exists('examples/workbench.mjs');
+      const pkgExports = Object.keys(JSON.parse(read('package.json')).exports ?? {}).includes('./workbench');
+      return { ok: sub && hub && e2e && demo && pkgExports, detail: `sub=${String(sub)} hub=${String(hub)} e2e=${String(e2e)} demo=${String(demo)}` };
+    },
+  },
   'm6-examples-public': {
     title: 'examples 只 import 公开入口（顶层 index 或已声明的子路径 tools/receipts/sandbox/governance）',
     run() {

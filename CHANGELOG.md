@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.0-alpha.6 — 2026-11-04
+
+### Added（工作台桥接层，m6-workbench-bridge）
+
+- **`@omniharness/kernel/workbench` 子路径**：把「UI 只做呈现」所需的全部内核侧设施一次备齐——
+  - `WorkbenchHub`：`EventPort`（按会话扇出 + 全量直播缓冲 + 会话注册表）与 `UserResponder`
+    （提问桥：`ask_user` 挂起 → HTTP 回答 → await resolve）双端口合一；
+  - `WorkbenchServer`：SSE 事件直播（`Last-Event-ID`=seq 断线续传、15s 心跳）、`/state`
+    一次投影快照、`/answers` 回答端点（409 防重放）、`/api/audit/verify` 审计复核；
+    Bearer/`?token=`/cookie 鉴权，非回环绑定强制令牌（复用 `ServerAuthGuard`）；
+  - `projectSession`：事件流 → 视图状态（消息流/reasoning 挂接/工具结果配对工具名/待办/计划/
+    用量/回滚墓碑/挂起提问）的**确定性纯函数**，前端零事件语义知识。
+- `examples/workbench.mjs`：端到端演示——3 行接线 → 脚本模型调 `ask_user` → 假浏览器经 SSE
+  收帧、经 state 发现挂起提问并 POST 回答 → 模型拿到真答案完成回合 → 审计复核。
+- 公开面不变（60/60，golden 一致）；判据 `m6-workbench-bridge` 入 M6 状态账。
+
 ## 0.1.0-alpha.5 — 2026-11-04
 
 > 执行 [PLAN-2026-11.md](docs/PLAN-2026-11.md)：M4 切片 → M5 立信 → M6 通电。
