@@ -21,7 +21,8 @@
     },
     "./package.json": "./package.json",
     "./*.js": "./dist/*.js",
-    "./*": "./dist/*.js"
+    "./*": "./dist/*.js",
+    "./tools": "./dist/tools.js"
   },
   "files": [
     "dist",

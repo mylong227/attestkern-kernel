@@ -29,9 +29,3 @@ export { PassthroughSandbox } from './adapters/sandbox/passthroughSandbox.ts';
 export { PolicySandbox } from './adapters/sandbox/policySandbox.ts';
 export type { PolicySandboxOptions } from './adapters/sandbox/policySandbox.ts';
 
-export { ShellTool } from './adapters/tool/shell/shellTool.ts';
-export { ReadFileTool } from './adapters/tool/fs/readFileTool.ts';
-export { WriteFileTool } from './adapters/tool/fs/writeFileTool.ts';
-export { EditFileTool } from './adapters/tool/fs/editFileTool.ts';
-export { GlobTool } from './adapters/tool/fs/globTool.ts';
-export { GrepTool } from './adapters/tool/fs/grepTool.ts';
