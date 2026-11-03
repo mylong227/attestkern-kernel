@@ -1,5 +1,10 @@
 /**
- * 契约测试：压缩不变量（BOUNDARY「契约测试扩容」③）。
+ * 单元测试：压缩不变量（原 tests/contract，2026-11-03 移位）。
+ *
+ * 移位原因：本文件直接 import 非公开符号 `ContextCompactor`（盘点 A3 指出
+ * 「契约 32 例只经公开入口」对它不成立）。压缩的**端到端**契约（确定性、user 保真）
+ * 由 tests/contract/compactionDeterminism.test.ts 经公开入口覆盖；本文件保留为
+ * 实现层单元测试（单元位 import 内部实现是正当实践）。
  *
  * 对 `ContextCompactor` 直接断言三条「无论实现怎么改都不能破」的契约：
  *  A. **确定性无损收缩**：只动空白——每条可收缩消息去掉全部空白字符后与原文一致
@@ -11,7 +16,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { MockModel } from '../../src/index.ts';
 import type { ModelMessage } from '../../src/index.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
 
@@ -47,7 +51,7 @@ const transcript = (rounds: number, messy: boolean): readonly ModelMessage[] => 
 ];
 
 test('无损收缩：只动空白且幂等', async () => {
-  const compactor = new ContextCompactor(new MockModel(), {
+  const compactor = new ContextCompactor({
     maxTokens: 100_000,
     keepRecent: 6,
     deterministicShrink: true,
@@ -78,7 +82,7 @@ test('无损收缩：只动空白且幂等', async () => {
 });
 
 test('折叠保持工具轮配对并钉住前导 system', async () => {
-  const compactor = new ContextCompactor(new MockModel(), {
+  const compactor = new ContextCompactor({
     maxTokens: 10_000,
     keepRecent: 2,
     deterministicShrink: true,

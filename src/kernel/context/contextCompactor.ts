@@ -1,4 +1,4 @@
-import type { ModelMessage, ModelPort } from '../../contracts/ports/model/model.ts';
+import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
 import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts';
@@ -8,7 +8,7 @@ import { DeterministicCompressor } from './deterministicCompressor.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import { log } from '../util/logger.ts';
 import { CompactionComposer } from './compactionComposer.ts';
-import { CompactionSummarizer } from './compactionSummarizer.ts';
+import { CompactionReconstructor } from './compactionReconstructor.ts';
 import { CompactionStateAudit } from './compactionStateAudit.ts';
 import type { CompactionStateAuditResult } from './compactionStateAudit.ts';
 import { CompactionTriggerSignals } from './compactionTriggerSignals.ts';
@@ -38,7 +38,6 @@ export interface RequestOverhead {
 export interface CompactionOptions {
   readonly maxTokens: number;
   readonly keepRecent: number;
-  readonly remoteSummarizer?: (history: string) => Promise<string>;
   /**
    * 模型上下文窗口（token，V2）：提供时压缩阈值 = floor(window × 0.8)，
    * 优先于 maxTokens。
@@ -143,8 +142,6 @@ export class ContextCompactor {
   private readonly estimator = new TokenEstimator();
   /** 确定性无损收缩器（无状态，可安全复用）。 */
   private readonly shrinker = new DeterministicCompressor();
-  /** 摘要生成（全量/增量，F6 种子逻辑在其内部）。 */
-  private readonly summarizer: CompactionSummarizer;
   /** 收缩开关：默认开（选项缺省 undefined 视为开）。 */
   private readonly shrinkEnabled: boolean;
   /**
@@ -156,12 +153,8 @@ export class ContextCompactor {
    */
   private readonly toolTokenCache = new WeakMap<ToolDefinition, number>();
 
-  public constructor(
-    private readonly model: ModelPort | undefined,
-    private readonly options: CompactionOptions,
-  ) {
+  public constructor(private readonly options: CompactionOptions) {
     this.shrinkEnabled = options.deterministicShrink !== false;
-    this.summarizer = new CompactionSummarizer(this.model, options.remoteSummarizer);
   }
 
   /**
@@ -482,43 +475,46 @@ export class ContextCompactor {
 
   /**
    * 对折叠段生成摘要并落状态（F6 增量种子 / 台账 / U2-1 状态审计 / 游标）。
+   *
+   * **2026-11-03 确定性重建（盘点 BLOCKER 修复）**：摘要不再由模型生成——
+   * `CompactionReconstructor` 从折叠段机械摘录「任务目标（user 原文）+ 历史经过」，
+   * 工具台账（`CompactionToolLedger`）与交接便签（scratchpad）继续追加。全链路纯函数：
+   * 同输入逐字节同输出、零模型调用、**不可能降级**——旧路径里「无模型/模型失败 ⇒ 占位
+   * 摘要 + 不写游标」的降级面整体消灭（一次 429 让长会话永久失忆的那类故障不存在了）。
    * @param messages 全部消息（增量种子判定要用游标覆盖前缀）。
    * @param state 上一步写回的压缩游标（可缺省）。
    * @param head 被折叠的消息段。
    * @param headEnd 折叠边界（写进游标）。
    * @param budget 可用消息预算（台账加不加由它定）。
-   * @returns 摘要、降级标记、状态审计与写回游标。
+   * @returns 摘要、降级标记（恒 false，保留字段以兼容调用方）、状态审计与写回游标。
    */
-  private async summarizeFolded(
+  private summarizeFolded(
     messages: readonly ModelMessage[],
     state: CompactionState | undefined,
     head: readonly ModelMessage[],
     headEnd: number,
     budget: number,
-  ): Promise<FoldedSummary> {
-    // F6（2026-10-25）：游标覆盖的前缀仍完整时，用「已有摘要 + 新增段」做增量摘要，
-    // 而不是把整段 head 再喂一遍。前缀漂移/游标无效时退回全量摘要（正确性优先）。
+  ): FoldedSummary {
+    // F6：游标覆盖的前缀仍完整时，用「已有摘要 + 新增段」做增量重建，而不是把整段
+    // head 再摘录一遍。前缀漂移/游标无效时退回全量重建（正确性优先）。
     const { seed, fresh } = this.resolveSummarySeed(messages, state, head, headEnd);
-    // 模型摘要 + **确定性工具台账**：摘要由模型生成，可能漏掉「已经读过哪些文件、跑过哪些命令」；
-    // 台账由折叠段的事件直接生成，是「不依赖摘要质量」的进度基线（长会话防重复探索）。
-    // 预算过小时不加台账：宁可少一行确定性信息，也不能把最近的工具轮挤出 tail。
-    const rawSummary = await this.summarizer.summarize(fresh, seed);
-    // T3.4 交接便签并进摘要（在台账/预算之前，让预算口径把便签算进去）：这是便签的
-    // 自动消费点——模型经工具写入，压缩时自动读回，工作记忆跨压缩存活。
+    // 确定性重建 + 交接便签（T3.4 消费点）：便签并入预算口径，工作记忆跨压缩存活。
+    const rawSummary = CompactionReconstructor.rebuild(fresh, seed);
     const handoff = this.options.scratchpad?.latest();
     const withHandoff =
       handoff !== undefined && handoff.text.trim() !== ''
         ? rawSummary + '\n\n【交接便签】' + handoff.text
         : rawSummary;
-    // 占位摘要只能用于本次请求，**不能写进游标**——否则后续每步复用占位，长会话永久失忆。
-    const degraded = CompactionSummarizer.isUnusable(rawSummary);
+    // 确定性产物恒可用（非空、非占位）——`degraded` 保留字段恒 false；游标恒写。
     const summary = CompactionToolLedger.append(withHandoff, head, budget);
     // U2-1 状态审计（shadow）：摘要写游标前，确定性核对关键工作状态是否还在（只留痕，不改产物）。
-    const stateAudit = degraded ? undefined : CompactionStateAudit.auditAndLog(summary, head);
-    const newState: CompactionState | undefined = degraded
-      ? undefined
-      : { compactedUpTo: headEnd, headHash: ContextCompactor.headFingerprint(head), summary };
-    return { summary, degraded, stateAudit, newState };
+    const stateAudit = CompactionStateAudit.auditAndLog(summary, head);
+    const newState: CompactionState = {
+      compactedUpTo: headEnd,
+      headHash: ContextCompactor.headFingerprint(head),
+      summary,
+    };
+    return { summary, degraded: false, stateAudit, newState };
   }
 
   /**
@@ -549,7 +545,6 @@ export class ContextCompactor {
     const final = composed.messages;
     log.info('compaction.done', {
       keepRecent: final.length - 1,
-      hadModel: this.model !== undefined,
       summaryLen: folded.summary.length,
       shrunkBytes: tail.report?.savedBytes ?? 0,
       extraDroppedMessages: composed.dropped,
@@ -595,7 +590,6 @@ export class ContextCompactor {
     const bounded = CompactionComposer.dropOldest(all.messages, budget, this.estimator);
     log.info('compaction.done', {
       keepRecent: bounded.messages.length,
-      hadModel: this.model !== undefined,
       droppedMessages: bounded.dropped,
       summaryLen: 0,
       headWithoutConversation: head.length > 0,

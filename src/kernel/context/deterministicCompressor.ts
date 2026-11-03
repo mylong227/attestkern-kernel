@@ -43,6 +43,13 @@ export interface CompressOptions {
   readonly minifyJson?: boolean;
   /** 是否去除完全重复的分片。默认 true。 */
   readonly dedupe?: boolean;
+  /**
+   * 是否折叠空行与行尾空白（**默认 false，2026-11-03 盘点修复**）。
+   * 该变换**有语义风险**：补丁上下文 / YAML 正文里的行尾空格与空行数是内容，
+   * 在模型看到之前改写它们会让 patch 应用失配。需要极限省字节时显式开启，
+   * 且开启方自担内容保真责任。
+   */
+  readonly collapseBlank?: boolean;
 }
 
 /** 单阶段节省统计。 */
@@ -198,7 +205,11 @@ export class DeterministicCompressor {
     }
     const cached = DeterministicCompressor.cached(this.shrinkCache, text);
     if (cached !== undefined) return cached;
-    const shrunk = this.minifyJsonBlock(this.collapseBlankLines(text));
+    // 2026-11-03（盘点 BLOCKER 修复）：原先还会 `collapseBlankLines`——删行尾空白并把
+    // 3+ 空行压成 2。那**不是无损**：补丁上下文/YAML 正文里的行尾空格与空行数是内容，
+    // 在模型看到之前改写它们会让 patch 应用失配、diff 校验漂移。收缩现在只做有护栏的
+    // JSON 紧凑化（字面量逐一核对，见 minifyJsonBlock），其余逐字节原样。
+    const shrunk = this.minifyJsonBlock(text);
     // 未变化的文本也缓存：长会话里绝大多数消息在相邻两步之间不变，命中即 O(1)。
     DeterministicCompressor.remember(this.shrinkCache, text, shrunk);
     return shrunk;
@@ -299,6 +310,8 @@ export class DeterministicCompressor {
     const foldAfter = options.foldAfter ?? 8;
     const doMinify = options.minifyJson ?? true;
     const doDedupe = options.dedupe ?? true;
+    // 盘点修复：空白折叠默认**关**——对补丁/YAML 是改语义的操作（见 CompressOptions.collapseBlank）。
+    const doCollapse = options.collapseBlank ?? false;
 
     const originalBytes = this.totalBytes(segments);
     const stages: CompressStageMetric[] = [];
@@ -311,10 +324,12 @@ export class DeterministicCompressor {
       current = next;
     };
 
-    stage(
-      'collapse-blank',
-      current.map((segment) => ({ ...segment, text: this.collapseBlankLines(segment.text) })),
-    );
+    if (doCollapse) {
+      stage(
+        'collapse-blank',
+        current.map((segment) => ({ ...segment, text: this.collapseBlankLines(segment.text) })),
+      );
+    }
 
     if (doMinify) {
       stage(

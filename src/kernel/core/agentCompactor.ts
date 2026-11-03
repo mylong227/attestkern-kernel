@@ -31,7 +31,7 @@ export class AgentCompactor {
     runtime: OmniHarnessRuntime,
     calibration: TokenEstimatorCalibrator,
   ): ContextCompactor {
-    const compactor = new ContextCompactor(runtime.model, {
+    const compactor = new ContextCompactor({
       maxTokens: runtime.config.compactionMaxTokens ?? DEFAULT_MAX_TOKENS,
       keepRecent: runtime.config.compactionKeepRecent ?? DEFAULT_KEEP_RECENT,
       // P2（打磨）：确定性无损收缩显式透传（配置缺省即 true），杜绝「声明未接线」死旋钮。
