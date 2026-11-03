@@ -16,13 +16,13 @@ import type { ToolPort } from '../../src/index.ts';
 import {
   AutoApproval,
   ConfigFactory,
-  McpHttpAssembly,
   MemoryStorage,
   MockModel,
   PassthroughSandbox,
   Runtime,
   SilentEventPort,
 } from '../../src/index.ts';
+import { McpHttpAssembly } from '../../src/mcp.ts';
 
 test('m6-mcp-server-wired：装配器起真实 HTTP 端点，initialize + tools/list 端到端', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-mcp-'));

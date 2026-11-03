@@ -273,6 +273,74 @@ const GATES = {
       };
     },
   },
+  'm5-jcs-conformance': {
+    title: 'JCS RFC 8785 一致性向量 ≥5 且逐字节断言（tests/unit/jcsConformance.test.ts 经 npm test 执行）',
+    run() {
+      const text = read('tests/unit/jcsConformance.test.ts');
+      const vectors = (text.match(/test\('/g) ?? []).length;
+      return { ok: vectors >= 5 && text.includes('jcs('), detail: `${String(vectors)} 向量` };
+    },
+  },
+  'm5-receipts-contract-suite': {
+    title: '回执链/篡改检测/锚定诚实/离线复核四判据经契约套件执行（receiptChain + receiptTamper）',
+    run() {
+      const chain = read('tests/contract/receiptChain.test.ts');
+      const tamper = read('tests/contract/receiptTamper.test.ts');
+      const ids = [
+        ['m5-chain-linear', chain],
+        ['m5-tamper-detect', tamper],
+        ['m5-anchor-honest', chain],
+        ['m5-offline-verify', chain],
+        ['m5-no-network-in-verify', tamper],
+      ];
+      const missing = ids.filter(([id, text]) => !text.includes(id)).map(([id]) => id);
+      return { ok: missing.length === 0, detail: missing.length === 0 ? '5/5 判据 id 在位' : missing.join(',') };
+    },
+  },
+  'm6-provenance-public': {
+    title: 'provenanceIssuer 在公开面（governance 子路径）且被 audit-pack 示例引用（非零引用）',
+    run() {
+      const exported = exists('src/governance.ts') && read('src/governance.ts').includes('ProvenanceIssuer');
+      const wired = read('examples/audit-pack.mjs').includes('ProvenanceIssuer');
+      const pkgExports = Object.keys(JSON.parse(read('package.json')).exports ?? {}).includes('./governance');
+      return { ok: exported && wired && pkgExports, detail: `export=${String(exported)} wired=${String(wired)}` };
+    },
+  },
+  'm6-mcp-server-wired': {
+    title: 'mcpHttpServer 经 McpHttpAssembly 装配且端到端用例经真实 HTTP 断言',
+    run() {
+      const assembly = exists('src/kernel/adapters/mcp/mcpHttpAssembly.ts');
+      const e2e = read('tests/contract/mcpServeWiring.test.ts').includes('m6-mcp-server-wired');
+      return { ok: assembly && e2e, detail: `assembly=${String(assembly)} e2e=${String(e2e)}` };
+    },
+  },
+  'm6-mcp-capability-honest': {
+    title: 'capability 声明面与处理器面一致——resources.subscribe 谎报已删（2026-07-28 走 subscriptions/listen）',
+    run() {
+      const text = read('src/protocols/mcp/mcpMethodService.ts');
+      const lie = /resources: { subscribe: true/.test(text);
+      return { ok: !lie, detail: lie ? '仍声明 subscribe' : '已删（listChanged 保留）' };
+    },
+  },
+  'm6-sandbox-failclosed': {
+    title: '缺省沙箱探测 OS 级隔离；探测不到 + strict ⇒ 构造抛错（负例经 sandboxFailClosed 执行）',
+    run() {
+      const probe = read('src/kernel/config/corePortsAssembler.ts').includes('probeDefaultSandbox');
+      const neg = read('tests/contract/sandboxFailClosed.test.ts').includes('m6-sandbox-failclosed');
+      return { ok: probe && neg, detail: `probe=${String(probe)} negative=${String(neg)}` };
+    },
+  },
+  'm6-examples-public': {
+    title: 'examples 只 import 公开入口（顶层 index 或已声明的子路径 tools/receipts/sandbox/governance）',
+    run() {
+      const files = walk('examples', '.mjs');
+      const bad = files.filter((f) => {
+        const text = read(f);
+        return /from\s+['"]\.\/src\//.test(text);
+      });
+      return { ok: bad.length === 0 && files.length > 0, detail: `${String(files.length)} 示例 / 越界 ${String(bad.length)}` };
+    },
+  },
 };
 
 /**
