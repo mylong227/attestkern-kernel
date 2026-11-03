@@ -1,0 +1,287 @@
+/**
+ * 规划闭环门禁：把 `docs/ROADMAP.md` 的「状态账」与代码事实逐条对账。
+ *
+ * 它管的是**账实一致**，不是代码风格：
+ *   - ✅ done  ⇒ 该里程碑的判据必须**全部**通过（不许提前记完成）；
+ *   - ⏳ open  ⇒ 判据必须**至少有一条不过**（做完不记账同样算红）。
+ *
+ * 判据分两类：
+ *   - auto：本脚本实现，读仓库事实（文件 / 数字 / 边界机检）；
+ *   - manual：人工复核，必须在 ROADMAP「人工复核记录」里留下 `日期 | 判据 id | 证据` 行。
+ *
+ * 用法：`npm run plan:check`（`npm run verify` 已包含；需在 build 之后跑，m1-dist 依赖 dist）。
+ */
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { join, relative } from 'node:path';
+import { MAX_PUBLIC_SYMBOLS, ROOT, computePublicSymbols } from './publicSurface.mjs';
+
+const ROADMAP = 'docs/ROADMAP.md';
+const BETA_MARKER = '@beta 归属裁决';
+
+const read = (p) => readFileSync(join(ROOT, p), 'utf8');
+const exists = (p) => existsSync(join(ROOT, p));
+
+/** 递归收集文件（按扩展名过滤）。 */
+function walk(dir, ext) {
+  const abs = join(ROOT, dir);
+  if (!existsSync(abs)) return [];
+  const out = [];
+  for (const entry of readdirSync(abs, { withFileTypes: true })) {
+    const child = join(abs, entry.name);
+    if (entry.isDirectory()) out.push(...walk(relative(ROOT, child), ext));
+    else if (entry.isFile() && entry.name.endsWith(ext)) out.push(relative(ROOT, child).split('\\').join('/'));
+  }
+  return out;
+}
+
+const pkg = JSON.parse(read('package.json'));
+
+/** 判据表。`run` 返回 true 即通过；抛错视为失败（fail-closed）。 */
+const GATES = {
+  'm0-boundary': {
+    title: 'boundary:check 五条规则全绿',
+    run() {
+      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'boundaryCheck.mjs')], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      });
+      return { ok: r.status === 0, detail: (r.stderr || r.stdout || '').trim().split('\n').at(-1) ?? '' };
+    },
+  },
+  'm0-no-compat': {
+    title: 'src/compat 不存在',
+    run: () => ({ ok: !exists('src/compat'), detail: 'src/compat' }),
+  },
+  'm0-public-cap': {
+    title: `公开面 ≤ ${MAX_PUBLIC_SYMBOLS}`,
+    run() {
+      const n = computePublicSymbols().length;
+      return { ok: n <= MAX_PUBLIC_SYMBOLS, detail: `${n}/${MAX_PUBLIC_SYMBOLS}` };
+    },
+  },
+  'm0-tests': {
+    title: '纯内核测试 ≥20 文件 / ≥100 用例',
+    run() {
+      const files = walk('tests', '.test.ts');
+      let cases = 0;
+      for (const f of files) {
+        const text = read(f);
+        cases += (text.match(/^\s*(?:it|test)(?:\.\w+)?\s*\(/gm) ?? []).length;
+      }
+      return { ok: files.length >= 20 && cases >= 100, detail: `${files.length} 文件 / ${cases} 用例` };
+    },
+  },
+  'm0-headless-imports': {
+    title: 'headless 示例只经公开入口',
+    run() {
+      const text = read('examples/headless.mjs');
+      const specs = [...text.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+      const bad = specs.filter((s) => !s.startsWith('node:') && s !== '@omniharness/kernel');
+      return { ok: bad.length === 0, detail: bad.length === 0 ? `${specs.length} 条导入全部合法` : bad.join(', ') };
+    },
+  },
+
+  'm1-publishable': {
+    title: '可发布（非 private + public access + engines）',
+    run() {
+      const problems = [];
+      if (pkg.private === true) problems.push('private: true');
+      if (pkg.publishConfig?.access !== 'public') problems.push('publishConfig.access != public');
+      if (pkg.engines?.node === undefined) problems.push('缺 engines.node');
+      return { ok: problems.length === 0, detail: problems.length === 0 ? `${pkg.name}@${pkg.version}` : problems.join('; ') };
+    },
+  },
+  'm1-files': {
+    title: 'package.json files[] 每项存在',
+    run() {
+      const missing = (pkg.files ?? []).filter((f) => !exists(f));
+      return { ok: missing.length === 0, detail: missing.length === 0 ? `${(pkg.files ?? []).length} 项` : missing.join(', ') };
+    },
+  },
+  'm1-changelog': {
+    title: 'CHANGELOG 顶条版本 = package.json 版本',
+    run() {
+      const m = /^##\s+(\S+)/m.exec(read('CHANGELOG.md'));
+      const v = m?.[1];
+      return { ok: v === pkg.version, detail: `${v ?? '(无)'} vs ${pkg.version}` };
+    },
+  },
+  'm1-readme': {
+    title: 'README 有四不变量 + 快速开始 + 指向路线图',
+    run() {
+      const text = read('README.md');
+      const need = ['可审计', 'fail-closed', '模型中立', '可嵌入', 'npm ci', 'docs/ROADMAP.md'];
+      const missing = need.filter((k) => !text.includes(k));
+      return { ok: missing.length === 0, detail: missing.length === 0 ? '6 项齐' : `缺 ${missing.join(' / ')}` };
+    },
+  },
+  'm1-ci': {
+    title: 'CI 工作流存在且跑 npm run verify',
+    run() {
+      if (!exists('.github/workflows')) return { ok: false, detail: '无 .github/workflows' };
+      const files = walk('.github/workflows', '.yml').concat(walk('.github/workflows', '.yaml'));
+      const hit = files.filter((f) => read(f).includes('npm run verify'));
+      return { ok: hit.length > 0, detail: hit.length > 0 ? hit.join(', ') : `${files.length} 个工作流均未跑 verify` };
+    },
+  },
+  'm1-dist': {
+    title: '构建产物可加载（dist 入口与声明）',
+    run() {
+      const need = ['dist/index.js', 'dist/index.d.ts', 'dist/kernel/index.js'];
+      const missing = need.filter((f) => !exists(f));
+      return { ok: missing.length === 0, detail: missing.length === 0 ? 'dist 完整' : `缺 ${missing.join(', ')}（先 build）` };
+    },
+  },
+
+  'm2-consumer': {
+    title: 'OmniHarness 钉版本依赖内核并通过全量回归',
+    manual: true,
+  },
+
+  'm3-laya-migrated': {
+    title: 'adapters/laya 已移出内核',
+    run: () => ({ ok: !exists('src/kernel/adapters/laya'), detail: 'src/kernel/adapters/laya' }),
+  },
+  'm3-adapters-beta-marked': {
+    title: '四组 @beta 适配器 18 文件全部带归属裁决标记',
+    run() {
+      const groups = ['laya', 'user', 'monitoring', 'live'].map((g) => `src/kernel/adapters/${g}`);
+      const files = groups.flatMap((g) => walk(g, '.ts'));
+      const unmarked = files.filter((f) => !read(f).includes(BETA_MARKER));
+      return {
+        ok: files.length === 18 && unmarked.length === 0,
+        detail: `${files.length} 文件 / 未标记 ${unmarked.length}`,
+      };
+    },
+  },
+  'm3-contract-coverage': {
+    title: '契约测试按行为分面 ≥30 例（人工复核覆盖）',
+    manual: true,
+  },
+  'm3-support-surface': {
+    title: 'protocolsSupport 支撑面 ≤21 符号',
+    run() {
+      const text = read('src/kernel/protocolsSupport.ts');
+      const names = new Set();
+      for (const block of text.matchAll(/export\s+(?:type\s+)?\{([\s\S]*?)\}/g)) {
+        for (const raw of block[1].split(',')) {
+          const name = raw.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]?.trim();
+          if (name) names.add(name);
+        }
+      }
+      for (const m of text.matchAll(/export\s+(?:declare\s+)?(?:const|class|function|interface|type|enum)\s+(\w+)/g)) {
+        names.add(m[1]);
+      }
+      return { ok: names.size <= 21, detail: `${names.size} 符号` };
+    },
+  },
+};
+
+/** 解析「人工复核记录」：日期 | 判据 id | 证据。 */
+function manualRecords(text) {
+  const rows = new Map();
+  for (const line of text.split('\n')) {
+    const m = /^\|\s*(\d{4}-\d{2}-\d{2})\s*\|\s*([\w-]+)\s*\|\s*(.+?)\s*\|/.exec(line);
+    if (m) rows.set(m[2], { date: m[1], evidence: m[3] });
+  }
+  return rows;
+}
+
+/** 解析「状态账」表格：| 里程碑 | 状态 | 预算 | 判据 |。 */
+function parseLedger(text) {
+  const milestones = [];
+  for (const line of text.split('\n')) {
+    if (!/^\|\s*M\d+\b/.test(line)) continue;
+    const cells = line.split('|').slice(1, -1).map((c) => c.trim());
+    if (cells.length < 4) throw new Error(`状态账行格式不对：${line}`);
+    const id = /^M\d+/.exec(cells[0])[0];
+    const status = cells[1].startsWith('✅') ? 'done' : cells[1].startsWith('⏳') ? 'open' : null;
+    if (status === null) throw new Error(`${id} 状态只允许 ✅ done / ⏳ open，读到「${cells[1]}」`);
+    milestones.push({
+      id,
+      title: cells[0].slice(id.length).trim(),
+      status,
+      budget: cells[2],
+      gates: cells[3].split(',').map((g) => g.trim()).filter(Boolean),
+    });
+  }
+  return milestones;
+}
+
+function main() {
+  const verbose = process.argv.includes('--verbose');
+  if (!exists(ROADMAP)) {
+    console.error(`plan:check 失败 —— 缺少 ${ROADMAP}（规划的唯一事实源）。`);
+    process.exit(1);
+  }
+  const text = read(ROADMAP);
+  const milestones = parseLedger(text);
+  const records = manualRecords(text);
+  if (milestones.length === 0) {
+    console.error('plan:check 失败 —— 未解析到状态账（表头/行格式见 ROADMAP §3）。');
+    process.exit(1);
+  }
+
+  const violations = [];
+  const used = new Set();
+  console.log(`规划闭环对账：${ROADMAP} ↔ 代码事实\n`);
+
+  for (const ms of milestones) {
+    if (ms.gates.length === 0) violations.push(`${ms.id}：没有判据（每个里程碑至少一条）`);
+    const results = [];
+    for (const id of ms.gates) {
+      used.add(id);
+      const gate = GATES[id];
+      if (gate === undefined) {
+        violations.push(`${ms.id}：未知判据 id「${id}」`);
+        results.push({ id, ok: false, detail: '未实现' });
+        continue;
+      }
+      let result;
+      try {
+        if (gate.manual) {
+          const rec = records.get(id);
+          result = rec === undefined
+            ? { ok: false, detail: '人工判据未记录（缺「人工复核记录」行）' }
+            : { ok: true, detail: `${rec.date} ${rec.evidence}` };
+        } else {
+          result = gate.run();
+        }
+      } catch (err) {
+        result = { ok: false, detail: `判据执行失败：${String(err).split('\n')[0]}` };
+      }
+      results.push({ id, ...result });
+    }
+
+    const passed = results.filter((r) => r.ok).length;
+    const done = ms.status === 'done';
+    const label = `${ms.id} ${ms.title}`;
+    console.log(`[${done ? '✅' : '⏳'}] ${label}  ${passed}/${results.length} 判据`);
+    for (const r of results) {
+      if (!r.ok) console.log(`      ✗ ${r.id} — ${GATES[r.id]?.title ?? ''}：${r.detail}`);
+      else if (verbose) console.log(`      ✓ ${r.id} — ${r.detail}`);
+    }
+
+    if (done && passed !== results.length) {
+      violations.push(`${ms.id} 标 done，但有 ${results.length - passed} 条判据未过：${results.filter((r) => !r.ok).map((r) => r.id).join(', ')}`);
+    }
+    if (!done && passed === results.length) {
+      violations.push(`${ms.id} 判据已全过却仍标 open —— 做完没记账（请翻 ✅ 并写证据）`);
+    }
+  }
+
+  for (const id of Object.keys(GATES)) {
+    if (!used.has(id)) violations.push(`判据「${id}」没有任何里程碑引用（孤儿判据）`);
+  }
+
+  if (violations.length > 0) {
+    console.error(`\nplan:check 失败 —— ${violations.length} 处账实不符：`);
+    for (const v of violations) console.error(`  - ${v}`);
+    process.exit(1);
+  }
+  const total = milestones.reduce((n, m) => n + m.gates.length, 0);
+  console.log(`\nplan:check OK —— ${milestones.length} 个里程碑 / ${total} 条判据，账实一致。`);
+}
+
+main();

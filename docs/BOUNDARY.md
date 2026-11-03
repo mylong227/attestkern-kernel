@@ -19,9 +19,11 @@ OmniHarness 是它的第一个消费者。
 | 公开面 ≤60 | ✅ 59 / 60 | `npm run api:check` |
 | headless 可跑 | ✅ 只用公开入口 | `node examples/headless.mjs` |
 | `npm pack` 冒烟 | ✅ 空目录安装并跑通 | 见 §5 |
+| 规划闭环 | ✅ 状态账与代码事实一致 | `npm run plan:check` |
 
 > 这张表就是「切成功」的机检（原方案 §8）：删掉应用层后，内核仍能独立安装、启动、跑测试。
-> **一键复现：`npm run verify`**（typecheck + boundary:check + test + build + api:check）。
+> **一键复现：`npm run verify`**（typecheck + boundary:check + test + build + api:check + plan:check）。
+> 本表只记**边界事实**；「下一版做什么、凭什么算做完」见 [ROADMAP.md](ROADMAP.md)（唯一规划源）。
 
 ## 目录
 
@@ -124,7 +126,9 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 
 ## 下一步（下一版）
 
-1. **发布 alpha**：`npm pack` 已通；发布 `@omniharness/kernel@0.1.0-alpha.0` 后观察外部安装。
+规划与验收判据已迁到 [ROADMAP.md](ROADMAP.md)：M1 发布就绪已完成（`0.1.0-alpha.1` 可 `npm pack`
+并在空目录安装），M2 是「第一个外部消费」（应用钉版本 + 全量回归），M3 是 beta 硬化。
+本文件不再维护计划，只维护边界事实——避免同一件事写两遍。
 
 ## 与 OmniHarness 的关系
 
@@ -143,7 +147,7 @@ OmniHarness (应用)  ──依赖──▶  OmniKernel (本项目)
 
 ```bash
 npm ci
-npm run verify   # typecheck + boundary:check（五条边界规则）+ test + build + api:check
+npm run verify   # typecheck + boundary:check（五条边界规则）+ test + build + api:check + plan:check
 npm pack
 ```
 

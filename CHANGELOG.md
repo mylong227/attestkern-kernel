@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.0-alpha.1 — 2026-11-03
+
+**规划闭环 + 发布就绪**。公开 API 面不变（59 / 60）。
+
+### Added
+
+- **唯一规划源** `docs/ROADMAP.md`：里程碑 M0–M3、判据表（auto / manual）、人工复核记录、
+  发布记录、决策日志；「下一版做什么」不再散落在 BOUNDARY 的一句话里。
+- **规划对账门禁** `scripts/planCheck.mjs` + `npm run plan:check`（已并入 `npm run verify`）：
+  状态账与代码事实**双向**对账——标 ✅ 必须判据全过，标 ⏳ 必须至少一条不过
+  （既防提前记账，也防做完不记账）。
+- **公开面计数单一实现** `scripts/publicSurface.mjs`：`apiSurface.mjs` 与 `planCheck.mjs` 共用，
+  避免两处数字漂移。
+- **CI** `.github/workflows/verify.yml`：`ubuntu-latest` + `windows-latest` 双平台跑
+  `npm ci → npm run verify → node examples/headless.mjs`。
+- **发布元数据**：`private: false`、`publishConfig.access: public`、`files[]` 收入
+  `docs/ROADMAP.md`。
+
+### Changed
+
+- `docs/BOUNDARY.md` 的「下一步」移交 ROADMAP；本文件只保留**已经发生**的变更，
+  发布记录只写「就绪」与「已发布」中真正发生的那一个。
+- README 增加规划入口与 `npm run plan:check` 说明。
+
+### Known issues
+
+- **未执行 `npm publish`**（无发布凭据）：`0.1.0-alpha.1` 处于「发布就绪」，
+  `npm pack` + 空目录安装 + headless 已跑通，见 ROADMAP §7。
+
 ## 0.1.0-alpha.0 — 2026-11-02
 
 首次以「独立内核」形态收口。**不承诺兼容**（alpha）。

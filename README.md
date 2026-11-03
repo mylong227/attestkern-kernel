@@ -15,6 +15,15 @@ CLI / Web / Desktop 留在 OmniHarness——**应用是内核的第一个消费�
 | **模型中立** | 只认 `ModelPort`；OpenAI 兼容 / Anthropic / llama.cpp / 自写适配器同权 |
 | **可嵌入** | 无 CLI 依赖；组合根 `Runtime` + 主循环 `Agent` 即可在任意 Node 进程里跑 |
 
+## 安装
+
+```bash
+npm i @omniharness/kernel
+```
+
+要求 Node.js ≥ 22.14。下面的示例只 `import '@omniharness/kernel'`；在仓库内开发则先
+`npm ci && npm run build` 再跑。
+
 ## 快速开始
 
 ```bash
@@ -71,20 +80,26 @@ console.log(result.finalText);
 - **工具**：`ShellTool`、`ReadFileTool`、`WriteFileTool`、`EditFileTool`、`GlobTool`、`GrepTool`
 
 内部路径不承诺兼容；新增顶层导出必须先回答「谁会用」，并由 `npm run api:check` 守住 ≤60。
-完整边界与下一个版本的计划见 [docs/BOUNDARY.md](docs/BOUNDARY.md)。
+边界事实见 [docs/BOUNDARY.md](docs/BOUNDARY.md)；**下一版做什么、凭什么算做完**见
+[docs/ROADMAP.md](docs/ROADMAP.md)（唯一规划源，`npm run plan:check` 对账）。
 
 ## 开发
 
 ```bash
 npm ci                 # 独立安装（不再依赖应用仓库的 node_modules）
-npm run verify         # 一键机检：typecheck + boundary:check + test + build + api:check
+npm run verify         # 一键机检：typecheck + boundary:check + test + build + api:check + plan:check
 npm run boundary:check # 分层边界机检（可单独跑，fail-closed）
+npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
 npm pack               # 打包冒烟
 ```
 
 `npm test` 当前 **25 文件 / 140 用例**，锁三条契约面：事件顺序、会话落盘回放、压缩不变量；
 `boundary:check` 守五条规则——契约零反向依赖且纯净、protocols 单一支撑面、
 组合根 / MCP 桥已声明例外、src 零 apps 引用。
+
+规划闭环的规则只有一条：**文档里的 ✅ 必须由判据证明，判据过了也不许不记账**。
+`plan:check` 双向对账，因此「改状态」永远等于「跑一次命令」。里程碑、判据与决策日志见
+[docs/ROADMAP.md](docs/ROADMAP.md)。
 
 要求 Node.js ≥ 22.14（用到 `node:sqlite`）。
 

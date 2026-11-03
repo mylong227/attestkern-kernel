@@ -1,10 +1,13 @@
 {
   "name": "@omniharness/kernel",
-  "version": "0.1.0-alpha.0",
-  "private": true,
+  "version": "0.1.0-alpha.1",
+  "private": false,
   "description": "OmniKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
   "type": "module",
   "license": "Apache-2.0",
+  "publishConfig": {
+    "access": "public"
+  },
   "engines": {
     "node": ">=22.14.0"
   },
@@ -21,6 +24,7 @@
     "dist",
     "defaults",
     "docs/BOUNDARY.md",
+    "docs/ROADMAP.md",
     "examples",
     "CHANGELOG.md",
     "LICENSE",
@@ -35,7 +39,8 @@
     "smoke": "npm run build && node examples/headless.mjs",
     "api:check": "node scripts/apiSurface.mjs --check",
     "boundary:check": "node scripts/boundaryCheck.mjs",
-    "verify": "npm run typecheck && npm run boundary:check && npm test && npm run build && npm run api:check",
+    "plan:check": "node scripts/planCheck.mjs",
+    "verify": "npm run typecheck && npm run boundary:check && npm test && npm run build && npm run api:check && npm run plan:check",
     "prepack": "npm run build"
   },
   "dependencies": {

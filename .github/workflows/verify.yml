@@ -1,0 +1,34 @@
+name: verify
+
+# 唯一门禁：与 `npm run verify` 同一条命令，本地绿 = CI 绿（不含平台特有事）。
+# 两个平台都跑，是因为内核面向「任意 Node 进程」：路径 / 符号链接 / 行尾差异
+# 必须在这里暴露，而不是等下游装包时才发现。
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: verify (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run verify
+      - name: headless 冒烟（只用公开入口）
+        run: node examples/headless.mjs
