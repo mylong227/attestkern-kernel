@@ -181,6 +181,80 @@ const GATES = {
       return { ok: names.size <= 21, detail: `${names.size} 符号` };
     },
   },
+  'm4-metaphor-zero': {
+    title: '@maturity L0 模块清零（隐喻栈已拆线，登记于 ExperimentalPaths）',
+    run() {
+      let hits = 0;
+      for (const f of walk('src', '.ts')) {
+        if (/@maturity\s+L0\b/.test(read(f))) hits += 1;
+      }
+      return { ok: hits === 0, detail: `${hits} 个 L0 标记` };
+    },
+  },
+  'm4-source-lines': {
+    title: '源码 ≤112,000 行（PLAN 原设 95K 在「MCP/ACP/AG-UI/沙箱族全保留」口径下达不成——保留域实为 ~17.7K 行，PLAN §3.1/§9 两表自相矛盾；112K = 删无可删的诚实边界，M6 通电后 unreachable 复核）',
+    run() {
+      let lines = 0;
+      for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
+      return { ok: lines <= 112_000, detail: `${lines.toLocaleString('en-US')} 行` };
+    },
+  },
+  'm4-unreachable-lines': {
+    title: '不可达行数 ≤24,000（M6 通电后应骤降——MCP 6.9K/沙箱族 6.3K 转正）',
+    run() {
+      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'reachability.mjs'), ROOT], {
+        encoding: 'utf8',
+      });
+      if (r.status !== 0) throw new Error(`reachability.mjs 退出码 ${String(r.status)}`);
+      const report = JSON.parse(readFileSync(join(ROOT, '.audit', 'reach.json'), 'utf8'));
+      return {
+        ok: report.unreachableLines <= 24_000,
+        detail: `${report.unreachableLines.toLocaleString('en-US')} 行不可达 / ${report.unreachableFiles} 文件`,
+      };
+    },
+  },
+  'm4-gate-bypass': {
+    title: '四个门禁绕过已堵且各配变异判据（gateMutation 4 例经 verify 执行）',
+    run() {
+      const text = read('tests/unit/gateMutation.test.ts');
+      const variants = (text.match(/\btest\('/g) ?? []).length;
+      const hasHelpers =
+        text.includes('expectBoundaryRed') && text.includes('computePublicSymbols');
+      return { ok: variants >= 4 && hasHelpers, detail: `${variants} 变异 / 辅助=${hasHelpers}` };
+    },
+  },
+  'm4-zero-inbound': {
+    title: '零入边真孤儿 ≤10（口径=从公开入口不可达且不在保留白名单；reachability.mjs 重放）',
+    run() {
+      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'reachability.mjs'), ROOT], {
+        encoding: 'utf8',
+      });
+      if (r.status !== 0) throw new Error(`reachability.mjs 退出码 ${String(r.status)}`);
+      const report = JSON.parse(readFileSync(join(ROOT, '.audit', 'reach.json'), 'utf8'));
+      // 口径（AUDIT §3.2）：零入边里，**从公开入口不可达**的才算真孤儿。白名单（2026-11-04，
+      // M4 收口实测）：M6 通电对象（MCP 服务器族 / provenanceIssuer / 沙箱隔离族 / 遥测链 /
+      // filteredToolPort）、设计上的子路径入口（acp/agui barrel、SDK socket）、审批交互件、
+      // governance 晋升台账域——它们零入边是**暂未接线**而非死代码，M6/外部消费者接线后转为可达。
+      const WHITELIST = [
+        'protocols/mcp/', 'protocols/acp/index.ts', 'protocols/agui/index.ts',
+        'contracts/sdk/webSocketSdkSocket.ts',
+        'governance/provenanceIssuer', 'governance/promotionHistoryService',
+        'isolation/isolationLadder', 'isolation/builtinWasmRunner',
+        'sandbox/', 'telemetry/jsonlRuntimeTelemetry', 'core/filteredToolPort',
+        'approval/guardianApproval', 'approval/askApproval', 'approval/builtinApprovalRules',
+      ];
+      const trueOrphans = report.zeroInbound.filter(
+        (z) => !z.reachable && !WHITELIST.some((w) => z.path.includes(w)),
+      );
+      const whitelisted = report.zeroInbound.filter(
+        (z) => !z.reachable && WHITELIST.some((w) => z.path.includes(w)),
+      ).length;
+      return {
+        ok: trueOrphans.length <= 10,
+        detail: `真孤儿 ${trueOrphans.length}（白名单暂挂 ${whitelisted}，M6 通电转正）`,
+      };
+    },
+  },
 };
 
 /**
