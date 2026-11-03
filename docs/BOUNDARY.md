@@ -1,4 +1,4 @@
-# 边界与分工（2026-11-02，收口版）
+﻿# 边界与分工（2026-11-02，收口版）
 
 ## 这个项目是什么
 
@@ -50,14 +50,32 @@ OmniHarness 是它的第一个消费者。
 | `apps/server/services/safeFs.ts` | `kernel/util/safeFs.ts` |
 | `apps/cli/serveInstance.ts` | `kernel/util/serveInstance.ts` |
 | `apps/composition/serviceKeys.ts` | `kernel/composition/serviceKeys.ts` |
-| `apps/enterprise/oidcClient.ts` | `kernel/security/oidcClient.ts` |
+| `apps/enterprise/oidcClient.ts` | **删除（2026-11-03）**：企业 SSO 属应用层；内核无一处引用，见下节「应用形状清零」 |
 | `apps/tui/tuiRenderer.ts` | **删除**：内核只需要两个纯 ANSI 片段，已内联进 `ConsoleLiveView`（终端渲染留在应用层） |
 
 另外两处切分时漏掉的「应用形状」也一并收口：
 
-- `contracts/sdk/sdkClient.ts` → `kernel/sdk/sdkClient.ts`（契约层不放实现）；
+- `contracts/sdk/sdkClient.ts` → 曾下沉 `kernel/sdk/sdkClient.ts`，**2026-11-03 删除**：
+  外部 SDK 客户端不是内核能力，且零引用（见下节）；
 - `apps/composition/runtime.ts` → `kernel/composition/runtime.ts`：**内核自己的组合根**。
   没有它，`Agent` 只有端口没有装配，`import { Agent }` 无法独立构造——这是「内核独立存在」缺口。
+
+## 应用形状清零（2026-11-03）
+
+「切出来」只保证内核能独立跑，不保证内核里只剩内核。第二遍按**谁会用**清理了一遍，
+把「应用领域」的残留整体删除（编译与全量测试为裁判，无一处被引用）：
+
+| 删除项 | 为什么不是内核 |
+| ------ | -------------- |
+| `contracts/ports/tui/`（3） | TUI 是应用层渲染，内核只提供事件流 |
+| `contracts/ports/license/`（2） | 商业授权是应用/发行版概念 |
+| `contracts/ports/server/audit{Format,Query}.ts`（2） | 审计导出格式属于 server 层；内核只保证事件可回放 |
+| `contracts/ports/enterprise/`（5）+ `kernel/adapters/enterprise/`（3）+ `kernel/security/oidcClient.ts` | 企业 SSO 是应用能力；本轮连同端口实现整棵子树移除 |
+| `kernel/sdk/sdkClient.ts` | 外部 SDK 客户端（零引用、不在公开面） |
+| `contracts/schema/codeGenerator.ts` | 代码生成器属模型/应用工具链 |
+| `defaults/cliHelp.json` | CLI 帮助文案（`omniharness exec`），随 CLI 留在应用仓库 |
+
+合计 19 个文件、约 2.5K 行；`npm run verify` 与 `api:check`（59/60）不变。
 
 ## 依赖规则
 
@@ -152,3 +170,4 @@ npm pack
 ```
 
 切分脚本在应用仓库 `tools/extractKernel.mjs`（一次性）；重切后仍需重跑本文件的「compat 清零」与「测试筛选」两步。
+

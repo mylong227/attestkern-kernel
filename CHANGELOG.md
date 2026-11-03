@@ -1,4 +1,26 @@
-# Changelog
+﻿# Changelog
+
+## 0.1.0-alpha.3 — 2026-11-03
+
+**应用形状清零**（第二遍收口：把「不属于内核」的残留整棵子树删掉）。公开 API 不变（59 / 60）。
+
+### Removed
+
+- `contracts/ports/tui/`、`contracts/ports/license/`、`contracts/ports/server/audit{Format,Query}.ts`、
+  `contracts/ports/enterprise/`、`kernel/adapters/enterprise/`、`kernel/security/oidcClient.ts`、
+  `kernel/sdk/sdkClient.ts`、`contracts/schema/codeGenerator.ts`、`defaults/cliHelp.json`。
+  合计 **19 文件 / 约 2.5K 行**，逐项确认零引用（`tsc` + 29 文件 170 用例为裁判）。
+- 以上均不在公开面，`api:check` 仍为 59 / 60。
+
+### Changed
+
+- `docs/BOUNDARY.md` 新增「应用形状清零」节；`compat/` 表里 `oidcClient` / `sdkClient`
+  的去向从「下沉内核」改为「删除」（下沉只保证能跑，不保证只剩内核）。
+
+### Known issues
+
+- **未执行 `npm publish`**（无发布凭据）：`npm pack` + 空目录安装 + headless 已跑通；
+  正式发布需先 `npm login` 或提供 `NPM_TOKEN`。
 
 ## 0.1.0-alpha.2 — 2026-11-03
 
@@ -123,3 +145,4 @@
 
 - `npm publish` 未执行（无发布凭据）；包已可 `npm pack`（0.1.0-alpha.0，不承诺兼容）。
 - `adapters/laya` 长期应迁回应用仓库（已标 `@beta`，迁移路径见 BOUNDARY 裁决表）。
+
