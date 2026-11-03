@@ -1,0 +1,227 @@
+/**
+ * 会话状态投影（m6-workbench-bridge 的「现呈」核心）。
+ *
+ * `SessionEvent[] → WorkbenchState`：**纯函数、确定性**——UI 渲染所需的全部视图状态
+ * （消息流、工具结果、待办、计划、用量、回滚说明、挂起提问）一次投影到位，
+ * 前端零事件语义知识。同输入两次投影逐字节相同（同 M5 判据纪律）。
+ *
+ * 投影口径（与 `contextAssembler` 的模型面互补，这是**人看**的面）：
+ *  - `user` / `assistant` / `system` → 消息（reasoning 挂到紧随的 assistant）；
+ *  - `tool_call` 只登记 callId→工具名；`tool_result` 出结果时合成 tool 消息（带 ok / 文件名）；
+ *  - `question` → 提示性 notice（live 的 pendingAsk 由 hub 提供，事件流里不推断）；
+ *  - `todo` / `plan` / `model`(用量) / `turn_diff` / `rollback` → 各自的聚合字段；
+ *  - 压缩游标（`OMNI_COMPACTION_V1` 前缀的 system）是内部记账，投影剔除——与模型面同一处理。
+ */
+import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { PendingAsk } from './workbenchHub.ts';
+
+/** 投影后的单条消息（kind 区分对话消息 / 工具结果 / 系统提示）。 */
+export interface WorkbenchMessage {
+  readonly seq: number | undefined;
+  readonly kind: 'message' | 'tool' | 'notice';
+  /** kind='message' 时的角色。 */
+  readonly role?: 'user' | 'assistant' | 'system';
+  /** kind='tool' 的字段。 */
+  readonly toolName?: string;
+  readonly callId?: string;
+  readonly ok?: boolean;
+  readonly files?: readonly string[];
+  /** kind='notice' 的说明文本。 */
+  readonly text?: string;
+  readonly content: string;
+  readonly reasoning?: string;
+  readonly timestamp: string;
+}
+
+/** 投影后的会话状态（UI 的一次 render 输入）。 */
+export interface WorkbenchState {
+  readonly sessionId: string;
+  readonly startedAt?: string | undefined;
+  readonly lastSeq?: number | undefined;
+  readonly messages: readonly WorkbenchMessage[];
+  readonly todos: readonly { content: string; status: string }[];
+  readonly plan: unknown;
+  /** 模型用量事件的原始 payload（{usage, modelName?…}），聚合口径由 UI 决定。 */
+  readonly usage: readonly unknown[];
+  readonly turnDiffs: readonly string[];
+  readonly pendingAsk?: PendingAsk | undefined;
+}
+
+/** 压缩游标前缀（内部记账，与人无关——见 contextAssembler 投影层同一剔除）。 */
+const COMPACTION_MARKER = 'OMNI_COMPACTION_V1';
+
+/** 事件 seq（旧存档可能无 seq）。 */
+function seqOf(event: SessionEvent): number | undefined {
+  return event.seq;
+}
+
+/** contentOf：payload.content（事件工厂的统一形状）。 */
+function contentOf(event: SessionEvent): string {
+  const payload = event.payload as { content?: unknown };
+  return typeof payload.content === 'string' ? payload.content : '';
+}
+
+/**
+ * 把会话事件流投影为 UI 状态。
+ * @param events 会话事件（按事件序；storage.load 或 hub.eventsOf 皆可）。
+ * @param pendingAsk live 挂起提问（hub.pendingAsk(sessionId)；无则 undefined）。
+ * @returns 确定性的视图状态。
+ */
+export function projectSession(
+  events: readonly SessionEvent[],
+  pendingAsk?: PendingAsk | undefined,
+): WorkbenchState {
+  const messages: WorkbenchMessage[] = [];
+  const toolNames = new Map<string, string>();
+  let todos: WorkbenchState['todos'] = [];
+  let plan: unknown = null;
+  const usage: unknown[] = [];
+  const turnDiffs: string[] = [];
+  let startedAt: string | undefined;
+  let lastSeq: number | undefined;
+  let pendingReasoning: string | undefined;
+
+  const pushMessage = (message: WorkbenchMessage): void => {
+    messages.push(message);
+  };
+
+  for (const event of events) {
+    if (startedAt === undefined) startedAt = event.timestamp;
+    const seq = seqOf(event);
+    if (seq !== undefined) lastSeq = seq;
+    switch (event.type) {
+      case 'user':
+        pushMessage({ seq, kind: 'message', role: 'user', content: contentOf(event), timestamp: event.timestamp });
+        break;
+      case 'assistant': {
+        const reasoning = pendingReasoning;
+        pendingReasoning = undefined;
+        pushMessage({
+          seq,
+          kind: 'message',
+          role: 'assistant',
+          content: contentOf(event),
+          ...(reasoning !== undefined ? { reasoning } : {}),
+          timestamp: event.timestamp,
+        });
+        break;
+      }
+      case 'reasoning':
+        // 思考文本挂在紧随的 assistant 上（与模型面投影同策略；没有下一条就随该轮 assistant 丢失——
+        // UI 需要逐条 reasoning 时消费原始事件流）。
+        pendingReasoning = contentOf(event);
+        break;
+      case 'system': {
+        const content = contentOf(event);
+        if (content.startsWith(COMPACTION_MARKER)) break; // 内部记账不进人面
+        pushMessage({ seq, kind: 'message', role: 'system', content, timestamp: event.timestamp });
+        break;
+      }
+      case 'tool_call': {
+        const payload = event.payload as { callId?: string; name?: string };
+        if (typeof payload.callId === 'string' && typeof payload.name === 'string') {
+          toolNames.set(payload.callId, payload.name);
+        }
+        break;
+      }
+      case 'tool_result': {
+        const payload = event.payload as {
+          callId?: string;
+          ok?: boolean;
+          output?: string;
+          error?: string;
+          files?: readonly { name?: string }[];
+        };
+        const callId = typeof payload.callId === 'string' ? payload.callId : undefined;
+        const files = Array.isArray(payload.files)
+          ? payload.files.map((f) => (typeof f?.name === 'string' ? f.name : '')).filter((n) => n !== '')
+          : undefined;
+        pushMessage({
+          seq,
+          kind: 'tool',
+          ...(callId !== undefined ? { callId } : {}),
+          toolName: callId !== undefined ? toolNames.get(callId) ?? callId : '(未知工具)',
+          ok: payload.ok === true,
+          content: typeof payload.output === 'string' ? payload.output : '',
+          ...(typeof payload.error === 'string' ? { text: payload.error } : {}),
+          ...(files !== undefined && files.length > 0 ? { files } : {}),
+          timestamp: event.timestamp,
+        });
+        break;
+      }
+      case 'question': {
+        // 提问的 live 状态由 hub 权威提供；事件流里只留痕迹（答案经 ask_user 的 tool_result 可见）。
+        pushMessage({
+          seq,
+          kind: 'notice',
+          text: '[模型提问] 详见挂起提问或后续工具结果',
+          content: JSON.stringify((event.payload as { questions?: unknown }).questions ?? null),
+          timestamp: event.timestamp,
+        });
+        break;
+      }
+      case 'todo': {
+        const payload = event.payload as { todos?: { content: string; status: string }[] };
+        if (Array.isArray(payload.todos)) todos = payload.todos;
+        break;
+      }
+      case 'plan':
+        plan = event.payload;
+        break;
+      case 'model':
+        usage.push(event.payload);
+        break;
+      case 'turn_diff': {
+        const payload = event.payload as { diff?: unknown };
+        if (typeof payload.diff === 'string') turnDiffs.push(payload.diff);
+        break;
+      }
+      case 'rollback': {
+        const payload = event.payload as { note?: unknown; ok?: unknown };
+        pushMessage({
+          seq,
+          kind: 'notice',
+          text: typeof payload.note === 'string' ? payload.note : '会话已回滚',
+          content: payload.ok === false ? '回滚失败' : '回滚成功',
+          timestamp: event.timestamp,
+        });
+        break;
+      }
+      default:
+        // session_meta 等元事件不进人面。
+        break;
+    }
+  }
+
+  return {
+    sessionId: events[0]?.sessionId ?? '',
+    ...(startedAt !== undefined ? { startedAt } : {}),
+    ...(lastSeq !== undefined ? { lastSeq } : {}),
+    messages,
+    todos,
+    plan,
+    usage,
+    turnDiffs,
+    ...(pendingAsk !== undefined ? { pendingAsk } : {}),
+  };
+}
+
+/**
+ * 合并历史（storage）与实时（hub 缓冲）事件流，按 event.id 去重、保持事件序。
+ * @param history storage.load 的历史事件。
+ * @param live hub 缓冲的实时事件。
+ * @returns 去重后的合并流（history 在前、live 补后）。
+ */
+export function mergeEvents(
+  history: readonly SessionEvent[],
+  live: readonly SessionEvent[],
+): readonly SessionEvent[] {
+  const seen = new Set<string>();
+  const out: SessionEvent[] = [];
+  for (const event of [...history, ...live]) {
+    if (seen.has(event.id)) continue;
+    seen.add(event.id);
+    out.push(event);
+  }
+  return out;
+}
