@@ -38,9 +38,6 @@ export type {
   EscalationRequest,
 } from './runtime/escalation.ts';
 export type { SpillHandle, SpillPort } from './memory/spill.ts';
-export type { VortexRing, VortexRingPort } from './intelligence/vortexRing.ts';
-export type { ResonantHit, ResonantMemoryPort } from './memory/resonantMemory.ts';
-export type { ResonantFieldPort, ResonantFieldOptions } from './memory/resonantField.ts';
 export type { LongTermMemoryPort, MemoryFact } from './memory/longTermMemory.ts';
 export type { SkillPort, MoireOptions } from './runtime/skill.ts';
 export type {

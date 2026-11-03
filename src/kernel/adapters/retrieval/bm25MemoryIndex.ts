@@ -2,7 +2,7 @@ import type {
   RetrievalDoc,
   RetrievalHit,
   RetrievalPort,
-} from '../../../contracts/ports/intelligence/retrieval.ts';
+} from '../../../contracts/ports/retrieval.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
 
 /**

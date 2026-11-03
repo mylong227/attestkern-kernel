@@ -33,7 +33,6 @@ import { CorePortsAssembler } from './corePortsAssembler.ts';
 import type { CorePorts } from './corePortsAssembler.ts';
 import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';
-import { SparkAssembler } from './sparkAssembler.ts';
 import { CapabilityStackAssembler } from './capabilityStackAssembler.ts';
 import { CapabilityMetadataTool } from '../adapters/tool/capability/capabilityMetadataTool.ts';
 import type { ToolCall, ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
@@ -85,14 +84,13 @@ export class ConfigFactory {
       core.ports.spiller,
       core.ports.escalation,
       core.ports.elevatedSandbox,
-      memory.stack.longTermMemory,
+      memory.longTermMemory,
       costBudget,
       core.ports.plan,
       core.ports.planMode,
       core.ports.todo,
       core.ports.userResponder,
     );
-    const spark = SparkAssembler.assembleSpark(partial, { vortex: core.vortex, memory, skills });
     const toolStack = ConfigFactory.buildToolStack(
       partial,
       seed,
@@ -136,9 +134,8 @@ export class ConfigFactory {
       goalMaxIterations,
       lsp,
       identity,
-      spark,
       ...core.ports,
-      ...memory.stack,
+      ...memory,
       ...skills,
       // (Wave B · ADR-0009) 资产协议切片：显式透传（理由同 `a2a` / `evolutionRlvr`——漏透传即「声明未接线」）。
       capabilityStack: toolStack.capabilityStack,
@@ -329,8 +326,8 @@ export class ConfigFactory {
       partial,
       seed,
       core.ports,
-      memory.stack.longTermMemory,
-      memory.stack.scratchpad,
+      memory.longTermMemory,
+      memory.scratchpad,
       costBudget,
       lsp,
       identity,

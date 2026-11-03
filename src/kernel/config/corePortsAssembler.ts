@@ -8,11 +8,6 @@ import { MemoryPlan } from '../adapters/plan/memoryPlan.ts';
 import { ToolResultSpiller } from '../context/toolResultSpiller.ts';
 import { TurnDiffTracker } from '../core/turnDiffTracker.ts';
 import { ToolDiscovery } from '../search/toolDiscovery.ts';
-import {
-  VortexRingPacket,
-  VortexRingSpillAdapter,
-  DEFAULT_SPILL_MAX_RINGS,
-} from '../adapters/spill/vortexRingSpillAdapter.ts';
 
 import { ConfigBuilder } from './configBuilder.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
@@ -44,16 +39,7 @@ export class CorePortsAssembler {
     // 确需零隔离的调用方仍可显式传入 `new PassthroughSandbox()`。
     const sandbox = partial.sandbox ?? new PolicySandbox({ workspaceRoot: partial.workspaceRoot });
     const approvals = ConfigBuilder.buildApprovals(partial, sandbox);
-    let spill = ConfigBuilder.buildSpill(partial);
-    // 燧-4 涡环包（S+）：启用时把外溢端口封成拓扑环包；必须在 spiller 构造前封好，
-    // 使主循环全部"超大输出外溢"自动走拓扑孤子传输（fail-closed 抗污染、不随内容膨胀）。
-    let vortex: VortexRingSpillAdapter | undefined;
-    if (partial.vortexRing?.enabled === true) {
-      vortex = new VortexRingSpillAdapter(new VortexRingPacket(spill), {
-        maxRings: partial.spillMaxRings ?? DEFAULT_SPILL_MAX_RINGS,
-      });
-      spill = vortex;
-    }
+    const spill = ConfigBuilder.buildSpill(partial);
     const spiller = new ToolResultSpiller(spill, {
       maxInlineBytes: partial.spillMaxInlineBytes ?? DEFAULT_SPILL_MAX_INLINE_BYTES,
       previewBytes: partial.spillPreviewBytes ?? DEFAULT_SPILL_PREVIEW_BYTES,
@@ -100,7 +86,6 @@ export class CorePortsAssembler {
             ? undefined
             : ConfigBuilder.buildHooks(turnDiffTracker, partial.workspaceRoot),
       },
-      vortex,
     };
   }
 }
@@ -117,6 +102,4 @@ const DEFAULT_READ_FILE_PREVIEW_BYTES = 8 * 1024;
 export interface CorePortsAssembly {
   /** 并入 `ResolvedConfig` 的端口切片。 */
   readonly ports: CorePorts;
-  /** 燧-4 涡环包外溢适配器（`vortexRing.enabled` 时非空，供 SparkController 冲刷持环）。 */
-  readonly vortex: VortexRingSpillAdapter | undefined;
 }

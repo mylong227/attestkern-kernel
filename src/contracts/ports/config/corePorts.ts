@@ -2,7 +2,7 @@ import type { ApprovalPort } from '../runtime/approval.ts';
 import type { EventPort } from '../runtime/eventPort.ts';
 import type { SandboxPort } from '../runtime/sandbox.ts';
 import type { SpillPort } from '../memory/spill.ts';
-import type { RetrievalPort } from '../intelligence/retrieval.ts';
+import type { RetrievalPort } from '../retrieval.ts';
 import type { EscalationPort } from '../runtime/escalation.ts';
 import type { TodoPort } from '../runtime/todo.ts';
 import type { PlanPort } from '../runtime/plan.ts';

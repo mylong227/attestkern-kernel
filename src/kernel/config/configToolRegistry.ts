@@ -1,4 +1,4 @@
-import type { RetrievalPort } from '../../contracts/ports/intelligence/retrieval.ts';
+import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import { CostBudget } from '../adapters/model/costBudget.ts';
 import { SpillReadTool } from '../adapters/tool/meta/spillReadTool.ts';
 import { SketchWriteTool } from '../adapters/tool/meta/sketchWriteTool.ts';

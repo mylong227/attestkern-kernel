@@ -32,15 +32,12 @@ import type {
   PromotionVerdict,
   SkillRestorePlan,
 } from '../../contracts/ports/runtime/evolution.ts';
-import type { CapabilityCrystallizerPort } from '../../contracts/ports/intelligence/capability.ts';
 import type { Skill } from '../skill/skill.ts';
 import { SignalIngestor } from './signalIngestor.ts';
 import { SuccessPatternDistiller } from './successPatternDistiller.ts';
 import type { SignalRouteOutcome } from './signalIngestor.ts';
 import { ArchiveCurator } from './archiveCurator.ts';
 import type { ArchiveUpdateOutcome } from './archiveCurator.ts';
-import type { DormantExecutorActivation } from './dormantExecutorActivation.ts';
-import type { ExecutorActivationReport } from './dormantExecutorActivation.ts';
 import type { EliteReentryDiscovery } from './eliteReentryDiscovery.ts';
 import { log } from '../util/logger.ts';
 
@@ -75,7 +72,6 @@ export interface EvolutionKernelReport {
   /** 降级口径（如信号源缺失 / 档案缺失——装配缺件时如实申报，不静默）。 */
   readonly degraded: readonly string[];
   /** ring ⑥ 执行体转正明细（CRISPR 改进 + 越阈结晶；未装配执行体时为 undefined）。 */
-  readonly executors?: ExecutorActivationReport | undefined;
 }
 
 /** 进化内核选项。 */
@@ -89,7 +85,6 @@ export interface EvolutionKernelOptions {
   /** 精英重入发现引擎（ring ② 的候选流注入面；缺省 = 无重入通道）。 */
   readonly reentry?: EliteReentryDiscovery | undefined;
   /** 相变固化器端口（成功组合密度去向；缺省 = 只统计不观测）。 */
-  readonly crystallizer?: CapabilityCrystallizerPort | undefined;
   /** 真实晋升回调（ring ⑥；组合根注入，通常 = registry.replace + 观测行）。 */
   readonly onPromote?: ((candidate: Candidate) => void) | undefined;
   /**
@@ -115,7 +110,6 @@ export interface EvolutionKernelOptions {
    * ring ⑥ 执行体转正（休眠执行体：CRISPR 定点改进 + 相变固化越阈冻结）：
    * 组合根注入；缺省 = 两条转正路径不跑（如实申报进 `degraded`）。
    */
-  readonly executors?: DormantExecutorActivation | undefined;
 }
 
 /**
@@ -156,13 +150,11 @@ export class EvolutionKernel implements EvolutionController {
   /** 还原计划执行口。 */
   private readonly applyRestore?: ((plan: SkillRestorePlan) => void) | undefined;
   /** 执行体转正（ring ⑥；缺省 = 两条转正路径不跑）。 */
-  private readonly executors?: DormantExecutorActivation | undefined;
   /** 装配缺件降级申报（构造时定死；缺什么如实申报什么）。 */
   private readonly degradedBaseline: readonly string[];
   /** 本轮晋升前落下的快照 seq（无晋升 / 台账缺失为 undefined；体检报告数据源）。 */
   private lastSnapshotSeq: number | undefined;
   /** 本轮执行体转正明细（未装配执行体为 undefined；体检报告数据源）。 */
-  private lastExecutors: ExecutorActivationReport | undefined;
   /** 最近一轮体检报告。 */
   private lastReport: EvolutionKernelReport | undefined;
 
@@ -174,7 +166,6 @@ export class EvolutionKernel implements EvolutionController {
     this.autoRun = opts.inner.autoRun;
     this.signals = opts.signals;
     this.ingestor = new SignalIngestor({
-      crystallizer: opts.crystallizer,
       failureThreshold: opts.failureThreshold,
       maxFailureRecords: opts.maxFailureRecords,
       // (E1+ 双源) 成功半边进模板蒸馏器：内核装配即启用（缺省只是少一路候选，不影响其它环）。
@@ -193,13 +184,11 @@ export class EvolutionKernel implements EvolutionController {
     this.ledger = opts.ledger;
     this.skillsProvider = opts.skillsProvider;
     this.applyRestore = opts.applyRestore;
-    this.executors = opts.executors;
     const degraded: string[] = [];
     if (opts.signals === undefined) degraded.push('signal-source:missing');
     if (opts.archive === undefined) degraded.push('candidate-archive:missing');
     if (opts.reentry === undefined) degraded.push('elite-reentry:missing');
     if (opts.ledger === undefined) degraded.push('promotion-ledger:missing');
-    degraded.push(...(opts.executors?.degraded() ?? ['executors:missing']));
     this.degradedBaseline = degraded;
   }
 
@@ -244,7 +233,6 @@ export class EvolutionKernel implements EvolutionController {
       const archived = this.curator.update(verdicts);
       // ring ⑥ 尾：执行体转正（CRISPR 针对既有技能的定点改进 + 相变固化越阈冻结）。
       // 放在晋升/档案之后：改进与冻结都作用于「本轮已定稿的技能表」，不回冲本轮裁决。
-      this.lastExecutors = this.executors?.activate(this.ingestor.proposals());
       const report = this.summarize(
         signals.length,
         routed,
@@ -363,7 +351,6 @@ export class EvolutionKernel implements EvolutionController {
       revived: archived.revived,
       reentryPending,
       degraded: this.degradedBaseline,
-      executors: this.lastExecutors,
     };
   }
 

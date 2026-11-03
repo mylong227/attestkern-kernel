@@ -7,7 +7,7 @@ import type { EventPort } from '../runtime/eventPort.ts';
 import type { UserResponder } from '../runtime/userResponder.ts';
 import type { TodoPort } from '../runtime/todo.ts';
 import type { PlanPort } from '../runtime/plan.ts';
-import type { RetrievalPort } from '../intelligence/retrieval.ts';
+import type { RetrievalPort } from '../retrieval.ts';
 import type { EscalationPort } from '../runtime/escalation.ts';
 import type { TurnDiffTrackerPort } from '../runtime/turnDiffTracker.ts';
 import type { ToolHookRunnerPort } from '../tool/toolHookRunnerPort.ts';
@@ -26,18 +26,7 @@ import type { AgentIdentityPort } from '../runtime/agentIdentity.ts';
 import type { ToolInputSink } from '../tool/toolInputSink.ts';
 import type { EmbeddingPort } from '../model/embedding.ts';
 import type { EvolutionController } from '../runtime/evolution.ts';
-import type { SparkControllerPort } from '../spark/sparkControllerPort.ts';
-import type { MemoryAnnealer } from '../memory/memoryAnnealing.ts';
-import type { CosmicWebPort } from '../memory/cosmicWeb.ts';
-import type { QECEncoderPort } from '../intelligence/qec/qecEncoderPort.ts';
-import type { ImmuneMonitorPort } from '../intelligence/immune/immuneMonitorPort.ts';
-import type { MetacognitionPort } from '../intelligence/metacognition/metacognitionPort.ts';
 import type { CRISPRSkillEditorPort } from '../runtime/skillEdit/crisprSkillEditorPort.ts';
-import type { CapabilityCrystallizerPort } from '../intelligence/capability/capabilityCrystallizerPort.ts';
-import type { InsightEtchingPort } from '../memory/insightEtching/insightEtchingPort.ts';
-import type { ElementComposerPort } from '../intelligence/elementComposer/elementComposerPort.ts';
-import type { SymmetryBreakingPort } from '../intelligence/symmetryBreaking/symmetryBreakingPort.ts';
-import type { ConfinementPort } from '../runtime/confinement/confinementPort.ts';
 import type { CapabilityStack } from './capabilityStack.ts';
 import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
 
@@ -119,34 +108,10 @@ export interface ResolvedConfig extends OmniHarnessConfig {
   readonly embedding?: EmbeddingPort | undefined;
   /** 进化闭环控制器（P1，可选）：注入后 Agent 任务完成后可在 fail-closed 门禁下跑发现→评估→晋升；缺省不启用，零破坏。 */
   readonly evolution?: EvolutionController | undefined;
-  /** 燧内核控制器（S+，可选）：任一燧能力启用时构造，Agent 任务完成后可在 fail-closed 下跑 燧-3/燧-4 调谐/冲刷/(D) 退火/(E) 宇宙网/QEC/免疫；缺省不启用，零破坏。 */
-  readonly spark?: SparkControllerPort | undefined;
-  /** (D) 热方程记忆退火器（memoryAnnealing.enabled 时构造并注入 spark）；缺省 undefined，零破坏。 */
-  readonly annealer?: MemoryAnnealer | undefined;
-  /** (E, I-P1-2) 宇宙网记忆端口（U1 默认开时即 ResonantField 单一状态源，实现 CosmicWebPort，注入 spark）；缺省 undefined，零破坏。 */
-  readonly web?: CosmicWebPort | undefined;
-  /** (E, I-P1-3) QEC 记忆编码器（qec.enabled 时构造并注入 spark）；缺省 undefined，零破坏。 */
-  readonly qecEncoder?: QECEncoderPort | undefined;
-  /** (E, I-P1-5) 免疫异常监控器（immuneMonitoring.enabled 时构造并注入 spark）；缺省 undefined，零破坏。 */
-  readonly immune?: ImmuneMonitorPort | undefined;
-  /** (P2, I-P2-2) 自然梯度信念引擎（belief 启用且 algorithm 含 natural-gradient 时构造并注入 spark）；缺省 undefined，零破坏。 */
-  readonly naturalGradient?: MetacognitionPort | undefined;
-  /** (P2, I-P2-3) 粒子滤波信念引擎（belief 启用且 algorithm 含 particle-filter 时构造并注入 spark）；缺省 undefined，零破坏。 */
-  readonly particleFilter?: MetacognitionPort | undefined;
-  /** (P2, I-P2-4/5) 受种技能注册表：CRISPR 编辑面 / 相变固化组合解析面；同时可注入 Agent 增强技能匹配。 */
+  /** (P2, I-P2-4/5) 受种技能注册表；同时可注入 Agent 增强技能匹配。 */
   readonly skillRegistry: SkillRegistryPort;
-  /** (P2, I-P2-4) CRISPR 精确技能编辑器（skillEditing.enabled 时构造并注入 spark）；缺省 undefined，零破坏。 */
+  /** (P2, I-P2-4) CRISPR 精确技能编辑器（对外 SPI：可注入第三方实现）；缺省 undefined。 */
   readonly crispr?: CRISPRSkillEditorPort | undefined;
-  /** (P2, I-P2-5) 相变固化器（capabilityCrystallization.enabled 时构造并注入 spark）；缺省 undefined，零破坏。 */
-  readonly crystallizer?: CapabilityCrystallizerPort | undefined;
-  /** (P3, I-P3-1) 刻蚀记忆引擎（insightEtching.enabled 时构造并注入 spark）；缺省 undefined，零破坏。 */
-  readonly etching?: InsightEtchingPort | undefined;
-  /** (P3, I-P3-2) 元素组合基元引擎（elementComposer.enabled 时构造并注入 spark）；缺省 undefined，零破坏。 */
-  readonly elementComposerEngine?: ElementComposerPort | undefined;
-  /** (P3, I-P3-3) 对称破缺引擎（symmetryBreaking.enabled 时构造并注入 spark）；缺省 undefined，零破坏。 */
-  readonly symmetry?: SymmetryBreakingPort | undefined;
-  /** (P3, I-P3-4) 禁闭色荷引擎（confinement.enabled 时构造并注入 spark）；缺省 undefined，零破坏。 */
-  readonly confinementEngine?: ConfinementPort | undefined;
   /**
    * （Wave B · ADR-0009）统一资产协议切片：`capability.enabled === true` 时由
    * `CapabilityStackAssembler` 装配（类型注册表 + 绞杀者注册表 + 通用评估器）。

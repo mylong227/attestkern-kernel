@@ -14,7 +14,6 @@
  * @maturityEvidence tests/unit/signalIngestor.test.ts
  */
 import type { EvolutionSignal } from '../../contracts/ports/runtime/evolution.ts';
-import type { CapabilityCrystallizerPort } from '../../contracts/ports/intelligence/capability.ts';
 import { FailurePatternMiner } from './failurePatternMiner.ts';
 import type { FailureRecord, ImprovementProposal } from './failurePatternMiner.ts';
 import { SuccessPatternDistiller } from './successPatternDistiller.ts';
@@ -33,7 +32,6 @@ export interface SignalRouteOutcome {
 /** 信号路由器选项。 */
 export interface SignalIngestorOptions {
   /** 相变固化器端口（success 组合密度去向；缺省 = 只统计不观测）。 */
-  readonly crystallizer?: CapabilityCrystallizerPort | undefined;
   /** 失败提案升格阈值（默认 3，透传失败模式挖掘器）。 */
   readonly failureThreshold?: number | undefined;
   /** 失败记录累积上限（默认 512；超出淘汰最旧者，有界缓冲）。 */
@@ -45,7 +43,6 @@ export interface SignalIngestorOptions {
 /** 信号路由器：failure → 挖掘器 / success → 固化器 + 模板蒸馏器。 */
 export class SignalIngestor {
   /** 相变固化器端口。 */
-  private readonly crystallizer?: CapabilityCrystallizerPort | undefined;
   /** 成功侧蒸馏器（E1+）。 */
   private readonly distiller?: SuccessPatternDistiller | undefined;
   /** 失败模式挖掘器（生产失败信号的防再犯提案来源）。 */
@@ -59,7 +56,6 @@ export class SignalIngestor {
    * @param opts 固化器 / 蒸馏器 / 提案阈值 / 失败记录上限（缺省各取保守默认）
    */
   public constructor(opts: SignalIngestorOptions = {}) {
-    this.crystallizer = opts.crystallizer;
     this.distiller = opts.distiller;
     this.miner = new FailurePatternMiner(opts.failureThreshold ?? 3);
     this.maxFailureRecords = Math.max(1, Math.floor(opts.maxFailureRecords ?? 512));
@@ -81,7 +77,6 @@ export class SignalIngestor {
         continue;
       }
       if (signal.kind === 'success' && signal.success !== undefined) {
-        this.crystallizer?.observe(signal.success.combination);
         successes++;
         if (this.distiller?.observe(signal) === true) distilled++;
       }

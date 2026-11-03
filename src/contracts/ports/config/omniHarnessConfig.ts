@@ -10,7 +10,7 @@ import type { WorkerRegistryPort } from '../worker/workerRegistryPort.ts';
 import type { UserResponder } from '../runtime/userResponder.ts';
 import type { TodoPort } from '../runtime/todo.ts';
 import type { PlanPort } from '../runtime/plan.ts';
-import type { RetrievalPort } from '../intelligence/retrieval.ts';
+import type { RetrievalPort } from '../retrieval.ts';
 import type { EscalationPort } from '../runtime/escalation.ts';
 import type { AgentIdentityConfig } from '../runtime/agentIdentity.ts';
 import type { LongTermMemoryPort } from '../memory/longTermMemory.ts';
@@ -26,7 +26,6 @@ import type { CapabilityConfig } from './capabilityConfig.ts';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicyConfig.ts';
 import type { RbacConfig } from './rbacConfig.ts';
 import type { RuntimeTelemetryPort } from '../runtime/runtimeTelemetry.ts';
-import type { RegimeSignals } from '../genesis/regimeSignals.ts';
 import type { Skill } from '../skill/skill.ts';
 import type { LspServerConfig } from '../tool/lsp.ts';
 import type { ModelRouterConfig } from './modelRouterConfig.ts';
@@ -253,64 +252,6 @@ export interface OmniHarnessConfig {
    * 直接报错——宁可启动失败，也不静默丢弃「你配置了引擎」这件事。
    */
   readonly decisionEnginePort?: DecisionEngine | undefined;
-  /** 燧-4 涡环包（S+ 发明层）：启用后工具大输出外溢封成拓扑环包（fail-closed 抗污染、不随内容膨胀）。缺省关，零破坏。 */
-  readonly vortexRing?: { enabled: boolean } | undefined;
-  /** 燧内核 autoRun（复用 I-P1-4 进化闭环的 autoRun 钩子）：任务完成后跑一轮 燧-3/燧-4 调谐/冲刷/(D) 退火。缺省关，零破坏。 */
-  readonly sparkAutoRun?: boolean | undefined;
-  /** (D) 热方程记忆重加权 / 退火调度（S+ 知识基础算子）：启用后对长期记忆跑频率域共振耦合的热方程扩散 + 温度退火，使共振簇共识、孤立事实自然遗忘。缺省关，零破坏。 */
-  readonly memoryAnnealing?:
-    | {
-        readonly enabled?: boolean | undefined;
-        readonly coupling?: number | undefined;
-        readonly initialTemperature?: number | undefined;
-        readonly coolingRate?: number | undefined;
-        readonly decay?: number | undefined;
-        readonly resonanceThreshold?: number | undefined;
-        readonly maxFacts?: number | undefined;
-      }
-    | undefined;
-  /**
-   * (U1) 共振场统一基板：长期记忆走单一 ResonantField 引擎（合并 燧-3 共振寻址 + 宇宙网，
-   * 消除双重频谱索引）。**默认开启**；显式 `enabled: false` 才关（关闭 = 裸长期记忆，无共振/宇宙网能力）。
-   * 原分别启用的 `resonance` / `memoryWeb` 配置块已随 0.3.0 移除（与 U1 同算法重复，见弃用公告）。
-   */
-  readonly resonantField?:
-    | {
-        readonly enabled?: boolean | undefined;
-        readonly adhesionThreshold?: number | undefined;
-        readonly bekensteinCap?: number | undefined;
-      }
-    | undefined;
-  /** (E, I-P1-3) QEC 记忆编码器：启用后对长期记忆跑二维奇偶症状编码 + 全量校验，单点 corrupt 自动定位纠正（fail-closed 不静默接受多点损坏）。缺省关，零破坏。 */
-  readonly qec?:
-    | {
-        readonly enabled?: boolean | undefined;
-        readonly cols?: number | undefined;
-      }
-    | undefined;
-  /** (E, I-P1-5) 免疫异常监控：启用后训练自体检测器，对记忆健康度等"自体"行为向量周期采样，偏离即告警/隔离（fail-closed，不擅自改写）。缺省关，零破坏。 */
-  readonly immuneMonitoring?:
-    | {
-        readonly enabled?: boolean | undefined;
-        readonly threshold?: number | undefined;
-      }
-    | undefined;
-  /** (P2, I-P2-2/3) 信念支柱：启用后构造自然梯度信念 / 粒子滤波信念引擎，任务末经 SparkController 对"自体"行为向量做可审计 KL 分解更新（信息几何）。缺省关，零破坏。 */
-  readonly belief?:
-    | {
-        readonly enabled?: boolean | undefined;
-        /** 启用算法：自然梯度 / 粒子滤波 / 二者（默认 both）。 */
-        readonly algorithm?: 'natural-gradient' | 'particle-filter' | 'both' | undefined;
-        /** 信念维度（默认 3）。 */
-        readonly dim?: number | undefined;
-        /** 初始方差（默认 1）。 */
-        readonly initialVariance?: number | undefined;
-        /** 粒子滤波粒子数（默认 200）。 */
-        readonly particles?: number | undefined;
-        /** 观测噪声（correct 似然尺度，默认 1）。 */
-        readonly observationNoise?: number | undefined;
-      }
-    | undefined;
   /** 初始技能池（可选）：受种进内置 SkillRegistry，供 CRISPR 编辑与相变固化复用。缺省空池。 */
   readonly skills?: readonly Skill[] | undefined;
   /**
@@ -354,72 +295,6 @@ export interface OmniHarnessConfig {
    * 消费方：`Runtime.createRuntime` 构造 `RbacPolicy` 并交给 `ToolGate` 作为**第三道门**。
    */
   readonly rbac?: RbacConfig | undefined;
-  /** (P2, I-P2-4) CRISPR 精确技能编辑：启用后构造 CRISPRSkillEditor（接 SkillPort），对技能做定点 patch + 差异测试回滚（fail-closed）。缺省关，零破坏。 */
-  readonly skillEditing?:
-    | {
-        readonly enabled?: boolean | undefined;
-        /** 语义寻址共振阈值（默认 0.5）。 */
-        readonly addressThreshold?: number | undefined;
-        /** 能力场维度（默认 257）。 */
-        readonly bins?: number | undefined;
-      }
-    | undefined;
-  /** (P2, I-P2-5) 相变固化：启用后构造 CapabilityCrystallizer，对常用技能组合按经验密度越阈冻结为原生能力（加法式、fail-closed）。缺省关，零破坏。 */
-  readonly capabilityCrystallization?:
-    | {
-        readonly enabled?: boolean | undefined;
-        /** 临界阈值（默认 3）。 */
-        readonly densityThreshold?: number | undefined;
-        /** 观测指数衰减（默认 1 = 简单累计）。 */
-        readonly decay?: number | undefined;
-        /** 莫尔组合能力场边长（默认 32）。 */
-        readonly fieldSize?: number | undefined;
-        /** 越阈后密度归零（默认 true）。 */
-        readonly resetOnCrystallize?: boolean | undefined;
-      }
-    | undefined;
-  /** (P3, I-P3-1) 刻蚀记忆：启用后构造 InsightEtchingEngine，顿悟事件在记忆介质上刻出分形分支树、后续沿刻痕低阻导通。缺省关，零破坏。 */
-  readonly insightEtching?:
-    | {
-        readonly enabled?: boolean | undefined;
-        /** 共振阈值（conduct 命中下限，默认 0.4）。 */
-        readonly resonanceThreshold?: number | undefined;
-      }
-    | undefined;
-  /** (P3, I-P3-2) 元素组合基元：启用后构造 ElementComposer（有限基元周期表），组合合法 = 价互补。缺省关，零破坏。 */
-  readonly elementComposer?:
-    | {
-        readonly enabled?: boolean | undefined;
-      }
-    | undefined;
-  /** (P3, I-P3-3) 对称破缺算子：启用后构造 SymmetryBreakingEngine，以经验密度为序参量 ρ 观测能力相变。缺省关，零破坏。 */
-  readonly symmetryBreaking?:
-    | {
-        readonly enabled?: boolean | undefined;
-        /** 破缺阈值（ρ 越此值即破缺，默认 0.6）。 */
-        readonly threshold?: number | undefined;
-      }
-    | undefined;
-  /** (P3, I-P3-4) 禁闭色荷端口：启用后构造 ConfinementEngine，裸能力结构性拒配、仅颜色单态可暴露。缺省关，零破坏。 */
-  readonly confinement?:
-    | {
-        readonly enabled?: boolean | undefined;
-        /** 群阶（默认 3，对应 SU(3) 三色）。 */
-        readonly groupOrder?: number | undefined;
-      }
-    | undefined;
   /** (P4, I-P4-3) 长期运行遥测端口：配置后 SparkController 每轮 cycle 落盘一条 production 观测，供后续参数收紧回填。缺省不采集，零破坏。 */
   readonly runtimeTelemetry?: RuntimeTelemetryPort | undefined;
-  /**
-   * Genesis 自适应编排（研究 #18/#19 落地）：启用后 SparkController 的发射顺序由
-   * `planHarnessRegime(regime)` 按工况纯函数决定，且每笔成本进入守恒账本。
-   * 缺省关，零回归；桥异常时自动回落既有 legacy 发射路径（fail-closed）。
-   */
-  readonly genesis?:
-    | {
-        readonly enabled?: boolean | undefined;
-        /** 工况信号（熵/模态数/成本压力/成功率）；缺省低熵基线。 */
-        readonly signals?: RegimeSignals | undefined;
-      }
-    | undefined;
 }

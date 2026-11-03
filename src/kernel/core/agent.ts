@@ -2,8 +2,6 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 
 import type { EvolutionController, PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
-import type { SparkCycleReport } from '../spark/sparkController.ts';
-import type { SparkControllerPort } from '../../contracts/ports/spark/sparkControllerPort.ts';
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import { SessionRecorder } from './sessionRecorder.ts';
 import { RunManifestBuilder } from './runManifestBuilder.ts';
@@ -517,9 +515,6 @@ export class Agent implements AgentPort {
       // P1 进化闭环（可选、零破坏）：任务完成后若注入了 evolution 且 autoRun 开启，
       // 在 fail-closed 门禁下跑一轮 发现→评估→晋升。异常不影响主任务（fail-closed）。
       await this.runEvolutionIfEnabled(sessionId);
-      // 燧内核（S+，可选、零破坏）：任务完成后若注入了 spark 且 autoRun 开启，
-      // 跑一轮 燧-3/燧-4 调谐/冲刷（复用 I-P1-4 的 autoRun 钩子范式）。异常不影响主任务。
-      await this.runSparkIfEnabled(sessionId);
       // 仅当收尾阶段（evolution/spark）又产生了新事件时才回写，避免长会话重复全量落盘。
       if (eventLog.size() !== persistedAt) {
         await this.persist(sessionId, eventLog.all());
@@ -742,40 +737,6 @@ export class Agent implements AgentPort {
     }
   }
 
-  /**
-   * 任务完成后可选跑一轮燧内核调谐/冲刷（autoRun 开启时）。异常被吞，绝不连累主任务。
-   * @param sessionId 触发本轮燧周期的会话 ID，仅用于结构化日志关联。
-   
-   * @returns 无返回值。
-   */
-  private async runSparkIfEnabled(sessionId: string): Promise<void> {
-    const spark: SparkControllerPort | undefined = this.runtime.spark;
-    if (spark === undefined || !spark.autoRun) {
-      return;
-    }
-    try {
-      const report: SparkCycleReport = await spark.cycle();
-      log.info('spark.cycle', {
-        sessionId,
-        ran: report.ran,
-        resonance: report.resonance,
-        vortex: report.vortex,
-        anneal: report.anneal,
-        web: report.web,
-        qec: report.qec,
-        immune: report.immune,
-        belief: report.belief,
-        crispr: report.crispr,
-        crystallizer: report.crystallizer,
-        etching: report.etching,
-        elementComposer: report.elementComposer,
-        symmetry: report.symmetry,
-        confinement: report.confinement,
-      });
-    } catch (err) {
-      log.warn('spark.cycle.failed', { sessionId, error: String(err) });
-    }
-  }
 }
 
 /**

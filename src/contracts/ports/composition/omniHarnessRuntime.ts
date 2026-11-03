@@ -13,12 +13,11 @@ import type { SupervisorPort } from '../runtime/supervisor.ts';
 import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts';
 import type { AttachmentSpillPort } from '../context/attachmentSpillPort.ts';
 import type { ToolDiscoveryPort } from '../tool/toolDiscoveryPort.ts';
-import type { RetrievalPort } from '../intelligence/retrieval.ts';
+import type { RetrievalPort } from '../retrieval.ts';
 import type { TurnDiffTrackerPort } from '../runtime/turnDiffTracker.ts';
 import type { WorkflowMemoryPort } from '../memory/workflowMemory.ts';
 import type { ToolHookRunnerPort } from '../tool/toolHookRunnerPort.ts';
 import type { LongTermMemoryPort } from '../memory/longTermMemory.ts';
-import type { CosmicWebPort } from '../memory/cosmicWeb.ts';
 import type { MemoryExtractorPort } from '../memory/memoryExtractor.ts';
 import type { ContainerPort } from '../runtime/containerPort.ts';
 import type { NativeToolRunner } from '../native/nativeToolRunner.ts';
@@ -28,7 +27,6 @@ import type { EvolutionController } from '../runtime/evolution.ts';
 import type { BudgetDegradeSignal } from '../model/budgetDegrade.ts';
 import type { CompletionGateFactory } from '../runtime/completionGate.ts';
 import type { ReviewPort } from '../tool/review.ts';
-import type { SparkControllerPort } from '../spark/sparkControllerPort.ts';
 
 /**
  * OmniHarness 运行时契约（端口注入版）。
@@ -36,7 +34,7 @@ import type { SparkControllerPort } from '../spark/sparkControllerPort.ts';
  * 原 `composition/runtime.ts` 中的 `OmniHarnessRuntime` 接口在 `--queue` 解耦收尾时外迁到
  * `ports/composition`，以便 `ports` 层不再隐式耦合 `core`/`adapters` 的具体实现类型。字段类型
  * 已统一为端口契约（`ToolGatePort` / `ContainerPort` / `TurnDiffTrackerPort` / `ToolHookRunnerPort` 等），
- * 仅保留 `context` / `search` / `native` / `spark` / `a2a` 等非禁域类型。
+ * 仅保留 `context` / `search` / `native` 等非禁域类型。
  */
 export interface OmniHarnessRuntime {
   /** 已解析配置（端口注入版）。 */
@@ -80,8 +78,6 @@ export interface OmniHarnessRuntime {
   readonly hooks?: ToolHookRunnerPort | undefined;
   /** 长期记忆端口（#S28）：跨会话持久 fact 存储，recall 工具与回合末蒸馏共用。 */
   readonly longTermMemory: LongTermMemoryPort;
-  /** 宇宙网记忆引擎（U1 默认开时为 ResonantFieldEngine 单一状态源，实现 CosmicWebPort）：供 runtime 直接驱动 consolidate。 */
-  readonly web?: CosmicWebPort | undefined;
   /** 长期记忆蒸馏器（#S28，可选）：模型存在且未关自动沉淀时非空，回合末由 TurnRunner 调用。 */
   readonly memoryExtractor?: MemoryExtractorPort | undefined;
   /** Workflow Memory（P4，可选）：成功回合自动沉淀、下一回合按任务召回注入。 */
@@ -115,5 +111,4 @@ export interface OmniHarnessRuntime {
   /** 独立审查端口（VER-06，可选）：`OMNI_REVIEW_BLOCK=1` 时由组合根注入。 */
   readonly reviewer?: ReviewPort | undefined;
   /** 燧内核控制器（S+，可选）：任一燧能力启用时构造，Agent 任务末跑 燧-3/燧-4 调谐/冲刷；缺省 undefined，零破坏。 */
-  readonly spark?: SparkControllerPort | undefined;
 }

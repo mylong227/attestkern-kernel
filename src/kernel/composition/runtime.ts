@@ -15,7 +15,6 @@ import { EvolutionSignalCollector } from '../evolution/evolutionSignalCollector.
 import { BucketedCandidateArchive } from '../evolution/bucketedCandidateArchive.ts';
 import { EliteReentryDiscovery } from '../evolution/eliteReentryDiscovery.ts';
 import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.ts';
-import { DormantExecutorActivation } from '../evolution/dormantExecutorActivation.ts';
 import { TwistDiscoveryEngine } from '../evolution/twistDiscoveryEngine.ts';
 import { MoireComposer } from '../skill/moireComposer.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
@@ -92,7 +91,6 @@ export class Runtime {
       turnDiff: config.turnDiffTracker,
       hooks: config.hooks,
       longTermMemory: config.longTermMemory,
-      web: config.web,
       memoryExtractor: config.memoryExtractor,
       // P4：自动 workflow memory（仅自验证开启时启用；成功轨迹沉淀 + 下一回合召回）。
       workflowMemory:
@@ -107,7 +105,6 @@ export class Runtime {
       // （懒加载，首次 embed 才下载模型），结果经 config.embedding 注入。缺省 undefined → 纯 BM25，零破坏、零开销。
       embedding: config.embedding,
       evolution: evolutionController,
-      spark: config.spark,
       // P5 自动降档：预算计量桥成的只读端口，透传给 StepRunnerDeps（core 消费点）。
       budgetDegrade: config.budgetDegrade,
       // A1 回合完成闸门：组合根注入实现（core 只认端口 `CompletionGateFactory`），口径见其模块头。
@@ -214,7 +211,7 @@ export class Runtime {
    * - 固化器复用 `config.crystallizer`（`capabilityCrystallization.enabled` 时构造），
    *   与燧内核共用同一实例——「编辑—固化—观测」面对同一份技能状态。
    *
-   * @param config 已解析配置（读 `evolutionRlvr` / `skillRegistry` / `runtimeTelemetry` / `crystallizer`）
+   * @param config 已解析配置（读 `evolutionRlvr` / `skillRegistry` / `runtimeTelemetry`）
    * @returns Kernel 进化控制器（调用方已保证 skillRegistry 非空）
    */
   private static assembleKernelEvolution(config: ResolvedConfig): EvolutionController {
@@ -269,22 +266,12 @@ export class Runtime {
         invariant: '断链/不可用台账视同缺失：无快照不晋升（fail-closed）',
       });
     }
-    // ring ⑥ 执行体转正：CRISPR 定点改进（针对既有技能）+ 固化器越阈冻结（加法式）。
-    // 固化器与信号路由器**共用同一实例**：密度由 ring ① 的 `observe()` 累积，本处只负责越阈冻结；
-    // 差异测试的尺子与门禁默认基准同源（`RlvrController.defaultGateScore`），保证「非回退」可比。
-    const executors = new DormantExecutorActivation({
-      score: RlvrController.defaultGateScore(),
-      crispr: config.crispr,
-      crystallizer: config.crystallizer,
-    });
     return new EvolutionKernel({
       inner: bundle.controller,
       signals: new EvolutionSignalCollector({ telemetry: config.runtimeTelemetry }),
       archive,
       reentry,
-      crystallizer: config.crystallizer,
       ledger,
-      executors,
       skillsProvider: () => registry.list(),
       applyRestore: (plan) => Runtime.applySkillRestore(registry, plan),
       onPromote: (candidate) => {

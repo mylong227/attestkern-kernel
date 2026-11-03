@@ -25,6 +25,31 @@ export class ExperimentalPaths {
   /** 逐条实验档路径的现状与边界。 */
   public static readonly PATHS: readonly ExperimentalPath[] = [
     {
+      id: 'metaphor-stack',
+      label: '隐喻算子栈（共振场/宇宙网/QEC/免疫/信念/退火/CRISPR/固化/刻蚀/元素/对称破缺/禁闭/涡环 + 燧编排 + Genesis 桥）',
+      status: 'deleted',
+      knob: '（已删除：resonantField / memoryAnnealing / qec / immuneMonitoring / belief / skillEditing / capabilityCrystallization / insightEtching / elementComposer / symmetryBreaking / confinement / vortexRing / genesis 全部配置段与装配；spark / web / crystallizer 等注入面随 SparkController 一并移除）',
+      defaultOn: false,
+      evidence:
+        '作者自评 L0（命名级、非量子、无动力学）+ spark 以常量探针伪造能力涌现（盘点 §4.5）+ resonantField 对照实测 hitRate@5 50% vs base 100%（折负 0/40，作者已默认关）+ qec.repair 会把人为单字符编辑 XOR 回旧值（开启即数据损坏）',
+      deletedFiles: [
+        'src/kernel/spark/', 'src/kernel/genesis/', 'src/contracts/ports/spark/', 'src/contracts/ports/genesis/',
+        'src/contracts/ports/intelligence/（retrieval.ts 除外，迁至 src/contracts/ports/retrieval.ts）',
+        'src/kernel/adapters/memory/{insightEtchingEngine,qecEncoder,resonantFieldEngine,resonantFieldMath,heatEquationAnnealer}.ts',
+        'src/kernel/adapters/monitoring/{immuneMonitor,confinementEngine,symmetryBreakingEngine}.ts',
+        'src/kernel/adapters/skill/{crisprSkillEditor,capabilityCrystallizer,elementComposer}.ts',
+        'src/kernel/adapters/spill/{vortexRingPacket,vortexRingSpillAdapter}.ts',
+        'src/kernel/adapters/belief/{naturalGradientBelief,particleFilterBelief}.ts',
+        'src/kernel/util/beliefMath.ts', 'src/kernel/evolution/dormantExecutorActivation.ts',
+        'src/kernel/config/sparkAssembler.ts',
+        'src/contracts/ports/memory/{cosmicWeb,resonantMemory,resonantField,insightEtching,memoryAnnealing}*',
+        'src/contracts/ports/runtime/confinement*',
+      ],
+      boundaryFiles: [],
+      entryPoints: [],
+      deletedInRound: 'M4 切片（2026-11-04，AUDIT-2026-11 §4.5 / PLAN §9）',
+    },
+    {
       id: 'lsa',
       label: 'LSA 潜语义召回（符号×词项 TF-IDF 截断 SVD 第三路）',
       status: 'deleted',

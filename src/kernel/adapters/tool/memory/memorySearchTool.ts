@@ -5,7 +5,7 @@ import type {
   ToolDefinition,
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
-import type { RetrievalPort } from '../../../../contracts/ports/intelligence/retrieval.ts';
+import type { RetrievalPort } from '../../../../contracts/ports/retrieval.ts';
 
 /** memory_search 默认返回片段数上限。 */
 const DEFAULT_LIMIT = 5;

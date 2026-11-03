@@ -144,13 +144,13 @@ const GATES = {
     run: () => ({ ok: !exists('src/kernel/adapters/laya'), detail: 'src/kernel/adapters/laya' }),
   },
   'm3-adapters-beta-marked': {
-    title: '三组 @beta 适配器 9 文件全部带归属裁决标记',
+    title: '三组 @beta 适配器目录全部文件带归属裁决标记（数量随删除合法变化）',
     run() {
       const groups = ['user', 'monitoring', 'live'].map((g) => `src/kernel/adapters/${g}`);
       const files = groups.flatMap((g) => walk(g, '.ts'));
       const unmarked = files.filter((f) => !read(f).includes(BETA_MARKER));
       return {
-        ok: files.length === 9 && unmarked.length === 0,
+        ok: files.length > 0 && unmarked.length === 0,
         detail: `${files.length} 文件 / 未标记 ${unmarked.length}`,
       };
     },

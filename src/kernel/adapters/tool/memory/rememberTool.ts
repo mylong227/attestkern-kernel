@@ -89,7 +89,7 @@ export class RememberTool {
       };
     }
     // 值冲突（同槽位、不同取值）：先让旧值失效，再写新值。引擎侧也会做同一件事；
-    // 这里覆盖 `resonantField.enabled:false` 的裸存储路径，保证两条装配都把更正落下去。
+    // 更正写入走裸存储（共振场包装层已随隐喻栈删除，2026-11-04），两条装配都把更正落下去。
     const nowIso = new Date().toISOString();
     for (const entry of existing) {
       if (entry.expiresAt !== undefined) continue;

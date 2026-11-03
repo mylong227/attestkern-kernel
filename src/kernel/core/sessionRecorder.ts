@@ -5,7 +5,7 @@ import type {
   RetrievalDoc,
   RetrievalPort,
   RetrievalRole,
-} from '../../contracts/ports/intelligence/retrieval.ts';
+} from '../../contracts/ports/retrieval.ts';
 import type {
   ImageContent,
   FileAttachment,
