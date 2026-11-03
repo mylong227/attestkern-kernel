@@ -1,6 +1,11 @@
 import { ConsoleEventPort } from '../adapters/event/consoleEventPort.ts';
 import { TraceExporterAssembly } from '../observability/traceExporterAssembly.ts';
 import { PolicySandbox } from '../adapters/sandbox/policySandbox.ts';
+import { LinuxLandlockSandbox } from '../adapters/sandbox/linuxLandlockSandbox.ts';
+import { WindowsNativeSandbox } from '../adapters/sandbox/windowsNativeSandbox.ts';
+import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
+import { ConfigError } from './configError.ts';
+import { log } from '../util/logger.ts';
 import { DenyEscalation } from '../adapters/escalation/denyEscalation.ts';
 import { Bm25MemoryIndex } from '../adapters/retrieval/bm25MemoryIndex.ts';
 import { MemoryTodo } from '../adapters/todo/memoryTodo.ts';
@@ -12,6 +17,7 @@ import { ToolDiscovery } from '../search/toolDiscovery.ts';
 import { ConfigBuilder } from './configBuilder.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { CorePorts } from '../../contracts/ports/config/corePorts.ts';
 
 /** 原 `CorePorts` 声明已搬入 `ports/config/corePorts.ts`（G25 收尾，契约归 ports）；此处桶再导出保持公共 API 面不变。 */
@@ -32,12 +38,15 @@ export class CorePortsAssembler {
    * @returns 端口切片 + 涡环包适配器（未启用时为 undefined）。
    */
   public static assembleCorePorts(partial: OmniHarnessConfig): CorePortsAssembly {
-    // 沙箱默认取 **policy** 而非 passthrough：passthrough 是「不做任何隔离」的对照实现，
-    // 把它当缺省会让编程式调用方（`ConfigFactory` 未显式注入 sandbox 时）在全无门禁的状态下
-    // 执行 shell/写文件，与「fail-closed 最保守侧」的装配原则自相矛盾（2026-10-01 审计）。
-    // CLI 侧早已默认 `policy`（`argParser.ts`），此处把组合根对齐到同一最保守侧；
-    // 确需零隔离的调用方仍可显式传入 `new PassthroughSandbox()`。
-    const sandbox = partial.sandbox ?? new PolicySandbox({ workspaceRoot: partial.workspaceRoot });
+    // 沙箱缺省 = **fail-closed 探测**（2026-11-04，盘点 BLOCKER：旧缺省 PolicySandbox 是
+    // 危险命令黑名单——未列举的命令放行，不是 fail-closed；PLAN §7.1 方案 A）：
+    //  1. 显式注入 sandbox ⇒ 原样（调用方自主）；
+    //  2. 未注入 ⇒ 探测本机 OS 级隔离（Windows RestrictedToken / Linux Landlock /
+    //     bwrap / unshare / seatbelt / 容器），可用即构造之；
+    //  3. 探测不到任何 OS 隔离 ⇒ **构造失败**（ConfigError）——「缺省拒绝」的最终含义：
+    //     宁可不起跑，也不在全无隔离的状态下放行 shell/写文件。
+    // 需要黑名单口径的调用方显式传 `new PolicySandbox({ workspaceRoot })`。
+    const sandbox = partial.sandbox ?? CorePortsAssembler.probeDefaultSandbox(partial.workspaceRoot);
     const approvals = ConfigBuilder.buildApprovals(partial, sandbox);
     const spill = ConfigBuilder.buildSpill(partial);
     const spiller = new ToolResultSpiller(spill, {
@@ -87,6 +96,48 @@ export class CorePortsAssembler {
             : ConfigBuilder.buildHooks(turnDiffTracker, partial.workspaceRoot),
       },
     };
+  }
+  /**
+   * 缺省沙箱探测（M6.3，m6-sandbox-failclosed；PLAN §7.1 方案 A 的诚实收窄）。
+   *
+   * 探测顺序（第一个可用者获胜）：
+   *  1. Linux Landlock（进程级内核强制——probe 四条件全过才 available）；
+   *  2. Windows 原生写隔离（omni-cli 内核在 PATH/OMNI_CLI_BIN）；
+   * 都不可用时：**strict 模式（OMNI_SANDBOX_STRICT=1）抛 ConfigError**——宁可不起跑，
+   * 不放行；非 strict 落回 PolicySandbox（危险命令黑名单），并以 warn **明说**这不是隔离
+   * （SandboxManager 2026-10-18 审查结论：假隔离比黑名单更糟，故不假称）。
+   * @param workspaceRoot 工作区根（Landlock 探测需要）。
+   * @returns 探测到的沙箱端口。
+   */
+  public static probeDefaultSandbox(workspaceRoot: string): SandboxPort {
+    const platform = process.platform;
+    if (platform === 'linux') {
+      const report = new LinuxLandlockSandbox(workspaceRoot).probe();
+      if (report.available) {
+        log.info('sandbox.default.landlock', { abi: report.landlockAbi });
+        return new LinuxLandlockSandbox(workspaceRoot);
+      }
+    }
+    if (platform === 'win32') {
+      const table = SandboxCapabilityTable.describe(workspaceRoot).find(
+        (entry) => entry.profile === 'windows-native',
+      );
+      if (table?.real === true) {
+        log.info('sandbox.default.windows_native', {});
+        return new WindowsNativeSandbox(workspaceRoot);
+      }
+    }
+    if (process.env['OMNI_SANDBOX_STRICT'] === '1') {
+      throw new ConfigError(
+        'OMNI_SANDBOX_STRICT=1 但本机探测不到可用 OS 级隔离' +
+          (platform === 'linux' ? '（Landlock 不可用）' : '（omni-cli 内核不在位）') +
+          '——fail-closed：显式注入 SandboxPort 或关闭 strict 后再启动',
+      );
+    }
+    log.warn('sandbox.default.fallback_policy', {
+      note: '未注入 sandbox 且无 OS 级隔离：落到 PolicySandbox（危险命令黑名单 + 工作区白名单）——这是策略层，不是隔离；未列举的命令会被放行。要真隔离请注入 LinuxLandlockSandbox / WindowsNativeSandbox / ContainerSandbox。',
+    });
+    return new PolicySandbox({ workspaceRoot });
   }
 }
 

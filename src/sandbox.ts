@@ -1,0 +1,27 @@
+/**
+ * 沙箱子路径（`@omniharness/kernel/sandbox`，M6.3 通电——盘点 §7.1）。
+ *
+ * 为什么提升：OS 级隔离实现（内核写隔离 / Landlock / 容器 / unshare 等）此前
+ * **不可达**（公开面只有 passthrough/policy），嵌入者拿不到；盘点判它们「能用、
+ * 但不可发现、不可承诺、不可测试」。本子路径使它们可被直接构造与探测。
+ *
+ * 承诺边界（如实，不越声称）：
+ *  - `WindowsNativeSandbox`：写隔离由内核在 OS 层强制（工作区可写、越界写被拒），
+ *    不依赖 shell 包装；需要 omni-cli 内核二进制。
+ *  - `LinuxLandlockSandbox`：进程级内核强制；probe() 四条件全过才可用。
+ *  - `LinuxBwrapSandbox` / `LinuxUnshareSandbox` / `ContainerSandbox` 等命令包装类：
+ *    裁决可用，但 **shell 执行包装未接线**（SandboxManager 2026-10-18 审查）——
+ *    选择它们不等于命令真的跑在隔离里；能力表（`SandboxCapabilityTable`）逐条如实描述。
+ *  - `PolicySandbox`：危险命令黑名单 + 工作区白名单——**策略层，不是隔离**。
+ */
+export { SandboxCapabilityTable } from './kernel/adapters/sandbox/sandboxCapabilityTable.ts';
+export { WindowsNativeSandbox } from './kernel/adapters/sandbox/windowsNativeSandbox.ts';
+export { LinuxLandlockSandbox } from './kernel/adapters/sandbox/linuxLandlockSandbox.ts';
+export { LinuxBwrapSandbox } from './kernel/adapters/sandbox/linuxBwrapSandbox.ts';
+export { LinuxUnshareSandbox } from './kernel/adapters/sandbox/linuxUnshareSandbox.ts';
+export { WslBwrapSandbox } from './kernel/adapters/sandbox/wslBwrapSandbox.ts';
+export { ContainerSandbox } from './kernel/adapters/sandbox/containerSandbox.ts';
+export { RestrictedSandbox } from './kernel/adapters/sandbox/restrictedSandbox.ts';
+export { SandboxManager } from './kernel/adapters/sandbox/sandboxManager.ts';
+export { NetworkEgressGuard } from './kernel/adapters/sandbox/networkEgressGuard.ts';
+export { MacOsSeatbeltSandbox } from './kernel/adapters/sandbox/macosSeatbeltSandbox.ts';

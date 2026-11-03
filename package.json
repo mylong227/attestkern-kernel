@@ -23,7 +23,8 @@
     "./*.js": "./dist/*.js",
     "./*": "./dist/*.js",
     "./tools": "./dist/tools.js",
-    "./receipts": "./dist/receipts.js"
+    "./receipts": "./dist/receipts.js",
+    "./sandbox": "./dist/sandbox.js"
   },
   "files": [
     "dist",
