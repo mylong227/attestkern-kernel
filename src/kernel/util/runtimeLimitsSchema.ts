@@ -21,7 +21,7 @@ export interface LimitBound {
 
 /** 限制段名（数据文件顶层键 / 配置段键）。 */
 export type LimitSection =
-  'http' | 'preview' | 'a2a' | 'tools' | 'media' | 'browser' | 'lsp' | 'maintenance';
+  'http' | 'preview' | 'tools' | 'media' | 'browser' | 'lsp' | 'maintenance';
 
 /** 结构定义：段 → 键 → 合法区间。 */
 export const LIMIT_SCHEMA: Readonly<Record<LimitSection, Readonly<Record<string, LimitBound>>>> =
@@ -38,19 +38,6 @@ export const LIMIT_SCHEMA: Readonly<Record<LimitSection, Readonly<Record<string,
       headersTimeoutMs: { min: 1, max: 86_400_000 },
       requestTimeoutMs: { min: 1, max: 86_400_000 },
       maxConnections: { min: 1, max: 100_000 },
-    }),
-    a2a: Object.freeze({
-      clientTimeoutMs: { min: 1, max: 86_400_000 },
-      webhookTimeoutMs: { min: 1, max: 600_000 },
-      pageSize: { min: 1, max: 100 },
-      pageTokenTtlMs: { min: 1, max: 2_592_000_000 },
-      maxPushConfigsPerTask: { min: 1, max: 100_000 },
-      maxPushTasks: { min: 1, max: 1_000_000 },
-      maxTasks: { min: 1, max: 1_000_000 },
-      maxArtifactsPerTask: { min: 1, max: 100_000 },
-      transportSendTimeoutMs: { min: 1, max: 600_000 },
-      transportReadTimeoutMs: { min: 1, max: 600_000 },
-      transportMaxBodyBytes: { min: 1_024, max: 67_108_864 },
     }),
     tools: Object.freeze({
       webFetchTimeoutMs: { min: 1, max: 300_000 },
@@ -92,7 +79,6 @@ export const LIMIT_ENTRY_KEYS: ReadonlySet<string> = new Set(['value', 'env', 'n
 export const LIMIT_SECTIONS: readonly LimitSection[] = [
   'http',
   'preview',
-  'a2a',
   'tools',
   'media',
   'browser',
