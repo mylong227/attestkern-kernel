@@ -37,7 +37,7 @@ import {
 process.env.OMNI_REPO_MAP = '0';
 
 /** 模型收到的每轮主循环投影（generate 的 messages 快照），供投影层断言。 */
-let observedRequests: readonly ModelMessage[][] = [];
+let observedRequests: readonly (readonly ModelMessage[])[] = [];
 
 /** 跑一次「检查点 → 制造活动 → 回滚 → 收敛」的会话，返回会话事件与模型看到的全部投影。 */
 async function runRollbackScenario(): Promise<{
@@ -134,7 +134,7 @@ test('投影层：回滚后模型下一轮无悬空 tool 消息，且回滚说�
   const final = observedRequests[observedRequests.length - 1] ?? [];
   for (let i = 0; i < final.length; i++) {
     const message = final[i];
-    if (message.role !== 'tool') continue;
+    if (message === undefined || message.role !== 'tool') continue;
     const predecessor = final[i - 1];
     assert.ok(
       predecessor !== undefined &&

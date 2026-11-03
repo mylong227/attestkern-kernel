@@ -54,7 +54,7 @@ test('PolicySandbox 对普通命令放行', async () => {
 
 test('PolicySandbox 拒绝工作区外路径', async () => {
   await withSandbox(async (sandbox) => {
-    const decision = await sandbox.check({ kind: 'path', target: OUTSIDE });
+    const decision = await sandbox.check({ kind: 'file_read', target: OUTSIDE });
     assert.equal(decision.allowed, false);
     assert.equal(decision.category, 'path');
   });
@@ -62,7 +62,7 @@ test('PolicySandbox 拒绝工作区外路径', async () => {
 
 test('PolicySandbox 放行工作区内路径', async () => {
   await withSandbox(async (sandbox, workspaceRoot) => {
-    const decision = await sandbox.check({ kind: 'path', target: join(workspaceRoot, 'src', 'a.ts') });
+    const decision = await sandbox.check({ kind: 'file_read', target: join(workspaceRoot, 'src', 'a.ts') });
     assert.equal(decision.allowed, true);
   });
 });
@@ -90,5 +90,5 @@ test('PolicySandbox 在命令空白被归一化后仍能命中', async () => {
 test('PassthroughSandbox 全部放行（对照组）', async () => {
   const sandbox = new PassthroughSandbox();
   assert.equal((await sandbox.check({ kind: 'command', target: 'rm -rf /' })).allowed, true);
-  assert.equal((await sandbox.check({ kind: 'path', target: OUTSIDE })).allowed, true);
+  assert.equal((await sandbox.check({ kind: 'file_read', target: OUTSIDE })).allowed, true);
 });

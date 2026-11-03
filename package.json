@@ -43,8 +43,9 @@
     "api:check": "node scripts/apiSurface.mjs --check",
     "boundary:check": "node scripts/boundaryCheck.mjs",
     "plan:check": "node scripts/planCheck.mjs",
-    "verify": "npm run typecheck && npm run boundary:check && npm test && npm run build && npm run api:check && npm run plan:check",
-    "prepack": "npm run build"
+    "verify": "npm run typecheck && npm run typecheck:tests && npm run boundary:check && npm test && npm run build && npm run api:check && npm run plan:check",
+    "prepack": "npm run build",
+    "typecheck:tests": "tsc -p tsconfig.test.json --noEmit"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.0",

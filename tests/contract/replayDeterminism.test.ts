@@ -82,7 +82,7 @@ async function runOnce(delays: readonly [number, number, number]): Promise<strin
       tools,
     });
     const result = await new Agent(Runtime.createRuntime(config)).runTask('重放确定性演练');
-    const events: SessionEvent[] = await storage.load(result.sessionId);
+    const events: readonly SessionEvent[] = await storage.load(result.sessionId);
     // 事件流的确定性投影：类型 + callId 序列（id/timestamp 是非确定元数据）。
     return events.map(
       (event) =>

@@ -40,12 +40,11 @@ const filler = (tag: string): string =>
 
 interface RunOutcome {
   /** 每轮主循环投影（带工具 spec 的请求才算主循环）的稳定序列化。 */
-  /** 辅助（无工具）请求的 role 列表：修复前压缩摘要以 role:'compactor' 出现在这里。 */
   readonly projections: string[];
   /** 模型收到的请求总数（含不带工具的辅助调用）。 */
   readonly totalModelCalls: number;
-  /** 辅助（不带工具）调用数：修复前压缩摘要会出现在这里。 */
-  readonly auxiliaryCalls: number;
+  /** 辅助（无工具）请求的 role 列表：修复前压缩摘要以 role:compactor 出现在这里。 */
+  readonly auxiliaryRoles: string[];
 }
 
 /**
