@@ -25,6 +25,8 @@ export interface WorkbenchMessage {
   readonly toolName?: string;
   readonly callId?: string;
   readonly ok?: boolean;
+  /** true = 工具已发起、结果未回（UI 呈现「运行中」）；结果到达后为 undefined。 */
+  readonly pending?: boolean;
   readonly files?: readonly string[];
   /** kind='notice' 的说明文本。 */
   readonly text?: string;
@@ -73,6 +75,7 @@ export function projectSession(
 ): WorkbenchState {
   const messages: WorkbenchMessage[] = [];
   const toolNames = new Map<string, string>();
+  const pendingCalls = new Map<string, { seq: number | undefined; name: string; timestamp: string }>();
   let todos: WorkbenchState['todos'] = [];
   let plan: unknown = null;
   const usage: unknown[] = [];
@@ -121,6 +124,7 @@ export function projectSession(
         const payload = event.payload as { callId?: string; name?: string };
         if (typeof payload.callId === 'string' && typeof payload.name === 'string') {
           toolNames.set(payload.callId, payload.name);
+          pendingCalls.set(payload.callId, { seq, name: payload.name, timestamp: event.timestamp });
         }
         break;
       }
@@ -133,6 +137,7 @@ export function projectSession(
           files?: readonly { name?: string }[];
         };
         const callId = typeof payload.callId === 'string' ? payload.callId : undefined;
+        if (callId !== undefined) pendingCalls.delete(callId);
         const files = Array.isArray(payload.files)
           ? payload.files.map((f) => (typeof f?.name === 'string' ? f.name : '')).filter((n) => n !== '')
           : undefined;
@@ -191,6 +196,20 @@ export function projectSession(
         // session_meta 等元事件不进人面。
         break;
     }
+  }
+
+  // 仍在 pending 的工具调用（已发起、结果未回）：live 呈现「运行中」——真实 UI 必需，
+  // 否则长任务期间消息流看起来像卡死。追加在尾部（它们就是最新发生的事）。
+  for (const [callId, call] of pendingCalls) {
+    pushMessage({
+      seq: call.seq,
+      kind: 'tool',
+      callId,
+      toolName: call.name,
+      pending: true,
+      content: '',
+      timestamp: call.timestamp,
+    });
   }
 
   return {

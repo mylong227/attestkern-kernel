@@ -132,3 +132,35 @@ describe('WorkbenchHub', () => {
     assert.deepEqual(await second, [{ id: 'b', selected: [] }]);
   });
 });
+
+describe('projectSession（进行中工具）', () => {
+  test('pending：已发起未回结果的工具调用呈现为「运行中」，结果到达后消失', () => {
+    const base = [
+      ev('user', { content: '跑长任务' }, 1),
+      ev('tool_call', { callId: 'p1', name: 'shell', args: { command: 'sleep 30' } }, 2),
+    ];
+    const running = projectSession(base);
+    const pending = running.messages.find((m) => m.kind === 'tool');
+    assert.equal(pending?.pending, true, '无结果的调用必须呈现 pending');
+    assert.equal(pending?.toolName, 'shell');
+    assert.equal(pending?.ok, undefined);
+
+    const done = projectSession([...base, ev('tool_result', { callId: 'p1', ok: true, output: '完成' }, 3)]);
+    const finished = done.messages.find((m) => m.kind === 'tool');
+    assert.equal(finished?.pending, undefined, '结果到达后 pending 消失');
+    assert.equal(finished?.ok, true);
+  });
+
+  test('pending 仍确定性：同输入两次投影一致（含 pending 尾巴）', () => {
+    const events = [
+      ev('user', { content: 'x' }, 1),
+      ev('tool_call', { callId: 'a', name: 'grep' }, 2),
+      ev('tool_result', { callId: 'a', ok: true }, 3),
+      ev('tool_call', { callId: 'b', name: 'read_file' }, 4),
+    ];
+    assert.equal(
+      JSON.stringify(projectSession(events)),
+      JSON.stringify(projectSession(events)),
+    );
+  });
+});
