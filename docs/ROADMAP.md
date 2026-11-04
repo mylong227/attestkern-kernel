@@ -50,7 +50,7 @@
 | ------ | ---- | ---- | ---- |
 | M0 切分收口 | ✅ done | 68 h（已完成） | m0-boundary, m0-no-compat, m0-public-cap, m0-tests, m0-headless-imports |
 | M1 发布就绪（alpha.1） | ✅ done | 10 h | m1-publishable, m1-files, m1-changelog, m1-readme, m1-ci, m1-dist |
-| M2 第一个外部消费（D90） | ⏳ open | 20 h | m2-consumer |
+| M2 第一个外部消费（D90） | ✅ done | 20 h | m2-consumer |
 | M3 beta 硬化（alpha.2） | ✅ done | 30 h | m3-laya-migrated, m3-adapters-beta-marked, m3-support-surface, m3-contract-coverage |
 | M5 立信（回执链） | ✅ done | 40 h | m5-jcs-conformance, m5-receipts-contract-suite, m6-provenance-public |
 | M6 通电与沙箱收口 | ✅ done | 30 h | m6-mcp-server-wired, m6-mcp-capability-honest, m6-sandbox-failclosed, m6-examples-public, m6-workbench-bridge |
@@ -158,6 +158,7 @@ headless 示例只经公开入口。
 | 2026-11-04 | m5-receipts-contract-suite | 869c647（JCS）+ 4ae8f1c（链/锚/复核器，变异判据四连全红自证）+ 6572c5d（RECEIPTS.md）|
 | 2026-11-04 | m6-mcp-server-wired | cffe5e0（McpHttpAssembly 端到端 + capability 谎报修正 + provenance/governance 通电）+ 8684bbe（沙箱 fail-closed）|
 | 2026-11-04 | m6-workbench-bridge | e8c1457（Hub+投影）+ 123da76（SSE/续传/审计端点）+ c09548f（端到端示例：提问桥真机闭环）|
+| 2026-11-05 | m2-consumer | OmniHarness-app（D:deepseekomniharness-app，f3b36e1）钉 file:vendor/omniharness-kernel-0.1.0-alpha.6.tgz（内核 tag v0.1.0-alpha.6 = f362434）；app verify 全链绿（typecheck×3 + kernel:check 6/6 + web:test + build + smoke + desktop 25/25）；Runtime 收敛为内核薄扩展，被删能力 app 自有化（kernel-compat 122 文件）|
 
 ---
 
