@@ -128,7 +128,14 @@ const GATES = {
   'm1-dist': {
     title: '构建产物可加载（dist 入口与声明）',
     run() {
-      const need = ['dist/index.js', 'dist/index.d.ts', 'dist/kernel/index.js'];
+      const need = [
+        'dist/index.js',
+        'dist/index.d.ts',
+        'dist/kernel/index.js',
+        // 浏览器安全子路径：入口与声明必须随包产出（运行时纯度由 view:check 复核）。
+        'dist/workbench-view.js',
+        'dist/workbench-view.d.ts',
+      ];
       const missing = need.filter((f) => !exists(f));
       return { ok: missing.length === 0, detail: missing.length === 0 ? 'dist 完整' : `缺 ${missing.join(', ')}（先 build）` };
     },

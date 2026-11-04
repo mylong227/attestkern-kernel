@@ -57,15 +57,23 @@ const result = await new Agent(Runtime.createRuntime(config))
 // result.finalText / result.sessionId
 ```
 
-`Agent.runTask` 签名：
+`Agent.runTask` 签名（第 4 参只影响**新会话的命名**，不加载历史）：
 
 ```ts
-runTask(prompt: string, images?: readonly ImageContent[], files?: readonly FileAttachment[],
-        sessionId?: string): Promise<AgentResult>
+runTask(
+  prompt: string,
+  images?: readonly ImageContent[],
+  files?: readonly FileAttachment[],
+  sessionId?: string,          // 仅命名新会话（宿主预绑定 id）；不会 hydrate 旧事件
+): Promise<AgentResult>
 ```
 
-- 传 `sessionId` 即**续跑既有会话**（自动加载历史事件）；
-- `result.sessionId` 用于后续 `storage.load(sessionId)` 与工作台端点。
+- **续跑既有会话**用 `agent.resume(sessionId, prompt, images?, files?)`——它先
+  `storage.load(sessionId)` 再继续；**分叉**用 `agent.fork(sourceSessionId, prompt, …)`（新 id，不改源会话）。
+- ⚠️ 不要把**已存在的 sessionId** 交给 `runTask`：它按新会话建空事件日志，回合结束会以新流覆盖
+  该 id 的存档——看起来像「续跑」，实际是丢历史。要续跑就走 `resume`。
+- `result.sessionId` 用于后续 `storage.load(sessionId)` 与工作台端点；`result.finalText` / `steps` /
+  `events` / `truncated` / `aborted` 均在 `AgentResult` 上如实返回（`truncated=true` 不等于任务完成）。
 
 ---
 
@@ -74,14 +82,19 @@ runTask(prompt: string, images?: readonly ImageContent[], files?: readonly FileA
 ### 2.1 三行接线（宿主进程）
 
 ```ts
+import { readdir } from 'node:fs/promises';
 import { WorkbenchServer } from '@omniharness/kernel/workbench';
 
 const wb = WorkbenchServer.create({
   storage,                                    // StoragePort（历史回放事实源）
   http: { host: '127.0.0.1', port: 0,         // port 0 = 内核分配；token 缺省回落 OMNI_SERVE_TOKEN
           token: 'dev-token' },               // 非回环绑定必须配令牌（fail-closed）
-  corsOrigin: 'loopback',                     // 默认值；可收紧为精确 origin（'*' 自担风险）
-  discoverSessions: async () => scanDisk(),   // 可选：历史会话侧边栏数据源
+  corsOrigin: 'loopback',                     // 默认值；精确 origin/'*' 也只对回环页面实际生效
+  // 可选：历史会话侧边栏数据源（这里以 JSONL 会话目录为例；宿主可换成自己的索引）
+  discoverSessions: async () =>
+    (await readdir('/path/to/sessions'))
+      .filter((file) => file.endsWith('.jsonl'))
+      .map((file) => file.slice(0, -'.jsonl'.length)),
 });
 const config = ConfigFactory.build({
   /* …同 §1… */
@@ -91,11 +104,18 @@ const config = ConfigFactory.build({
 await wb.listen();         // → { host, port, url }
 ```
 
+> CORS 的边界（别被选项名误导）：`corsOrigin` 只决定**回显哪些响应头**；鉴权守卫
+> `ServerAuthGuard` 仍然只接受**回环 Origin**（localhost / 127.0.0.1 / [::1]）。因此
+> `corsOrigin: '*'` 也不会让 `https://app.example.com` 直接调用 `/api/*`（实际请求 401）；
+> 远程部署请走同源反向代理，或把 UI 与内核放在同一回环源下。
+
 ### 2.2 HTTP API 参考
 
 鉴权（`/api/*` 全部要求；`/health` 免）：`Authorization: Bearer <token>`（fetch/WS）·
 `?token=<token>`（**EventSource 用这个**——它无法设头）· cookie `omni_serve_token`。
 CORS：默认回环 origin 回显（跨端口 UI 开箱即用）；`OPTIONS` 预检免鉴权。请求体上限 1 MiB。
+注意：带 `Origin` 的请求仍要过 `ServerAuthGuard` 的**回环 Origin** 检查——非回环页面即使拿到
+令牌也会 401（见 §2.1 的 CORS 边界）。
 
 | 方法 + 路径 | 作用 | 成功 | 错误 |
 | ----------- | ---- | ---- | ---- |
@@ -105,7 +125,7 @@ CORS：默认回环 origin 回显（跨端口 UI 开箱即用）；`OPTIONS` 预
 | `GET /api/sessions/:id/state` | 一次投影快照（`WorkbenchState`） | 200 | 401 / 500 |
 | `GET /api/sessions/:id` | 同 state（「点开一个会话」） | 200 | 401 |
 | `POST /api/sessions/:id/answers` | 回答挂起提问 | 200 `{ok:true}` | 400 坏 body · **409 无挂起提问（防重放）** · 413 |
-| `POST /api/audit/verify` | 审计包离线复核 | 200 `AuditPackVerdict` | 400 · 413 |
+| `POST /api/audit/verify` | 审计包离线复核 | 200 `AuditPackVerdict` | 400 · 413 · 500（复核器自身异常） |
 | 任意未知路径 | — | — | 404；路径命中但方法不对 → 405 |
 
 #### SSE 协议细节
@@ -137,73 +157,137 @@ curl -X POST -H 'Authorization: Bearer dev-token' -H 'content-type: application/
 
 ### 2.3 浏览器用例 A：`useWorkbenchSession`（React Hook，完整实现）
 
-数据面两路并用：**首载** `GET /state` 拿全量投影 → **增量** SSE 逐帧累积原始事件 →
-在浏览器本地用 `projectSession`（`@omniharness/kernel/workbench-view`，纯函数、零 node:）
-重投影——与服务器同一实现同一口径，前端零事件语义知识。
+数据面两路并用：**首屏** `GET /state` 拿全量投影 → **SSE 从头回放**原始事件并累积 →
+一旦回放追上快照的 `lastSeq`，改用浏览器本地 `projectSession`（`@omniharness/kernel/workbench-view`，
+纯函数、零 node:）重投影——与服务器同一实现同一口径，前端零事件语义知识。
+
+> **不能**用 `?from=<lastSeq>` 起流：服务端只发送 `seq > from` 的事件，本地事件缓冲里没有历史，
+> 第一帧到达后 `projectSession` 会把历史消息全部"投影掉"（UI 看起来像消息突然消失）。
+> 要本地重投影就必须让 SSE 从流首回放；`?from=`/`Last-Event-ID` 是给"只要增量、不重投影"的
+> 客户端（或断线续传）用的。
 
 ```tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { projectSession, type WorkbenchState } from '@omniharness/kernel/workbench-view';
+import {
+  mergeEvents, projectSession,
+  type AskAnswer, type PendingAsk, type WorkbenchState,
+} from '@omniharness/kernel/workbench-view';
 import type { SessionEvent } from '@omniharness/kernel';
+
+const EVENT_TYPES = [
+  'user', 'assistant', 'reasoning', 'tool_call', 'tool_result', 'system',
+  'todo', 'plan', 'question', 'turn_diff', 'model', 'rollback', 'session_meta',
+] as const;
 
 export function useWorkbenchSession(baseUrl: string, token: string, sessionId: string): {
   state: WorkbenchState | undefined;
   connected: boolean;
-  answer: (answers: { id: string; selected: string[] }[]) => Promise<void>;
+  answer: (answers: readonly AskAnswer[]) => Promise<void>;
 } {
   const [state, setState] = useState<WorkbenchState>();
   const [connected, setConnected] = useState(false);
-  const eventsRef = useRef<SessionEvent[]>([]);
+  const eventsRef = useRef<readonly SessionEvent[]>([]);
+  const pendingAskRef = useRef<PendingAsk | undefined>(undefined);
+  const snapshotSeqRef = useRef<number | undefined>(undefined);
+  const snapshotEmptyRef = useRef(false);
+  const disposedRef = useRef(false);
+
+  const reproject = useCallback(() => {
+    setState(projectSession(eventsRef.current, pendingAskRef.current));
+  }, []);
 
   useEffect(() => {
     let es: EventSource | undefined;
-    let cancelled = false;
+    disposedRef.current = false;
+    eventsRef.current = [];
+    const q = encodeURIComponent;
+    const stateUrl = `${baseUrl}/api/sessions/${q(sessionId)}/state`;
 
-    (async () => {
-      // ① 首载：一次全量快照（含挂起提问）
-      const init = await fetch(
-        `${baseUrl}/api/sessions/${sessionId}/state?token=${encodeURIComponent(token)}`,
-      );
-      const initState = (await init.json()) as WorkbenchState & { messages: never[] };
-      // WorkbenchState 不回传原始事件 → 事件缓冲从空开始，SSE 只补「之后」的：
-      // 用 /state 的 lastSeq 作为 ?from 续传起点。
-      eventsRef.current = [];
-      setState(initState);
-
-      // ② 增量：EventSource（?token= 鉴权；?from= 首连续传）
-      const from = initState.lastSeq !== undefined ? `&from=${String(initState.lastSeq)}` : '';
-      es = new EventSource(
-        `${baseUrl}/api/sessions/${sessionId}/events?token=${encodeURIComponent(token)}${from}`,
-      );
-      es.onopen = () => setConnected(true);
-      es.onerror = () => setConnected(false); // 浏览器自动重连（自动带 Last-Event-ID）
-      for (const type of ['user','assistant','reasoning','tool_call','tool_result','system',
-                          'todo','plan','question','turn_diff','model','rollback']) {
-        es.addEventListener(type, (ev) => {
-          const event = JSON.parse((ev as MessageEvent).data) as SessionEvent;
-          eventsRef.current = [...eventsRef.current, event];
-          setState(projectSession(eventsRef.current));   // 本地重投影（与服务器同口径）
-        });
+    // 旧存档（无 seq）无法判定"回放追上"，退回 /state 快照；只对这类会话多花请求。
+    let refreshing = false;
+    const refreshSnapshot = async (): Promise<void> => {
+      if (refreshing) return;
+      refreshing = true;
+      try {
+        const res = await fetch(stateUrl, { headers: { authorization: `Bearer ${token}` } });
+        const snapshot = (await res.json()) as WorkbenchState;
+        if (disposedRef.current) return;
+        pendingAskRef.current = snapshot.pendingAsk;
+        setState(snapshot);
+      } finally {
+        refreshing = false;
       }
+    };
+
+    void (async () => {
+      // ① 首屏快照：立即有内容，并拿到 lastSeq / 已存在的挂起提问。
+      const res = await fetch(stateUrl, { headers: { authorization: `Bearer ${token}` } });
+      const snapshot = (await res.json()) as WorkbenchState;
+      if (disposedRef.current) return;
+      pendingAskRef.current = snapshot.pendingAsk;
+      snapshotSeqRef.current = snapshot.lastSeq;
+      snapshotEmptyRef.current = snapshot.messages.length === 0;
+      setState(snapshot);
+
+      // ② 全量回放：不传 from（历史 + 直播）；?token= 是 EventSource 唯一能带凭据的方式。
+      es = new EventSource(`${baseUrl}/api/sessions/${q(sessionId)}/events?token=${q(token)}`);
+      es.onopen = () => setConnected(true);
+      es.onerror = () => setConnected(false); // 浏览器自动重连，Last-Event-ID 会自动带上
+
+      const onEvent = (raw: Event): void => {
+        const event = JSON.parse((raw as MessageEvent<string>).data) as SessionEvent;
+        eventsRef.current = mergeEvents(eventsRef.current, [event]);
+        const highWater = snapshotSeqRef.current;
+        // 只信**实时**提问事件：回放里的历史 question 早已被回答，不能重新弹窗。
+        // 当前格式：seq > 快照高水位才是实时；无 seq 旧格式：只有空会话可直接信任
+        //（有历史的旧会话由 refreshSnapshot 从 /state 取权威 pendingAsk）。
+        const liveQuestion =
+          highWater === undefined
+            ? snapshotEmptyRef.current
+            : event.seq !== undefined && event.seq > highWater;
+        if (event.type === 'question' && liveQuestion) {
+          const questions = (event.payload as { questions?: PendingAsk['questions'] }).questions;
+          if (Array.isArray(questions)) {
+            pendingAskRef.current = { sessionId, questions, askedAt: event.timestamp };
+          }
+        }
+        if (highWater === undefined) {
+          if (!snapshotEmptyRef.current) {
+            void refreshSnapshot(); // 旧格式：快照仍是权威
+            return;
+          }
+        } else {
+          const lastSeq = eventsRef.current[eventsRef.current.length - 1]?.seq;
+          if (lastSeq === undefined || lastSeq < highWater) return; // 回放尚未追上快照
+        }
+        reproject(); // 追上后：本地投影（与服务器 /state 同一实现）
+      };
+      for (const type of EVENT_TYPES) es.addEventListener(type, onEvent);
     })().catch(() => setConnected(false));
 
     return () => {
-      cancelled = true;
+      disposedRef.current = true;
       es?.close();
-      void cancelled;
     };
-  }, [baseUrl, token, sessionId]);
+  }, [baseUrl, token, sessionId, reproject]);
 
   const answer = useCallback(
-    async (answers: { id: string; selected: string[] }[]) => {
-      await fetch(`${baseUrl}/api/sessions/${sessionId}/answers`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
-        body: JSON.stringify({ answers }),
-      });
-      // pendingAsk 清空由下一次 SSE/state 反映；无需本地改
+    async (answers: readonly AskAnswer[]) => {
+      const response = await fetch(
+        `${baseUrl}/api/sessions/${encodeURIComponent(sessionId)}/answers`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+          body: JSON.stringify({ answers }),
+        },
+      );
+      if (!response.ok) throw new Error(`回答失败：HTTP ${String(response.status)}`);
+      // /answers 已 resolve 内核里的 await；下一次 question 事件会重新置位。
+      pendingAskRef.current = undefined;
+      setState((prev) => (prev === undefined ? prev : { ...prev, pendingAsk: undefined }));
+      if (eventsRef.current.length > 0) reproject();
     },
-    [baseUrl, token, sessionId],
+    [baseUrl, token, sessionId, reproject],
   );
 
   return { state, connected, answer };
@@ -213,6 +297,15 @@ export function useWorkbenchSession(baseUrl: string, token: string, sessionId: s
 渲染层直接吃 `WorkbenchState`（见 §2.5 类型表）——`messages` 按 `kind` 分支：
 `message`（role 上色 + `reasoning` 折叠）、`tool`（`pending:true` → 转圈；`ok:false` → 红条 + `text`；
 `files` → 附件 chip）、`notice`（回滚/提问提示）。
+
+不限于 React——任何前端（Vue/Svelte/vanilla）都是同构用法：
+
+```ts
+import { mergeEvents, projectSession } from '@omniharness/kernel/workbench-view';
+
+// history: storage 回放 / 本地已收事件；live: hub 缓冲或 SSE 增量
+const view = projectSession(mergeEvents(history, live), pendingAsk);
+```
 
 ### 2.4 浏览器用例 B：提问弹窗 / 侧边栏 / 审计页
 
@@ -224,11 +317,26 @@ export function useWorkbenchSession(baseUrl: string, token: string, sessionId: s
     {state.pendingAsk.questions.map((q) => (
       <fieldset key={q.id}>
         <legend>{q.header ?? q.question}</legend>
-        {q.options?.map((o) => (
-          <button key={o.label} onClick={() => answer([{ id: q.id, selected: [o.label] }])}>
-            {o.label}
-          </button>
-        ))}
+        {q.multiSelect ? <p>（可多选）</p> : null}
+        {q.options === undefined ? (
+          // 开放题：AskAnswer 的 custom 字段承载自由输入
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const text = String(new FormData(e.currentTarget).get('answer') ?? '');
+              void answer([{ id: q.id, selected: [], custom: text }]);
+            }}
+          >
+            <input name="answer" />
+            <button type="submit">提交</button>
+          </form>
+        ) : (
+          q.options.map((o) => (
+            <button key={o.label} onClick={() => answer([{ id: q.id, selected: [o.label] }])}>
+              {o.label}
+            </button>
+          ))
+        )}
       </fieldset>
     ))}
   </dialog>
@@ -237,6 +345,7 @@ export function useWorkbenchSession(baseUrl: string, token: string, sessionId: s
 
 语义：`POST /answers` resolve 内核里模型 `ask_user` 的 `await`（桥是同步语义：模型**停在原地等**，
 不是轮询）；回答错位/重复 → 409；同一会话新提问会把旧 pending 以空回答放行（不静默吞）。
+`AskAnswer = {id, selected: string[], custom?}`——`id` 必须回显问题 id，`custom` 用于自由输入。
 
 **侧边栏**——`GET /api/sessions`：
 
@@ -254,11 +363,14 @@ const verdict = await (await fetch(`${base}/api/audit/verify`, {
   headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
   body: JSON.stringify({ pack, trustStore }),   // trustStore: { "<kid>": "<SPKI PEM>" }，可选
 })).json();
-// verdict.ok         链结构完整（seq 连续 / 前驱哈希 / 规范形态 / 验签）
-// verdict.compliant  合规档 = ok 且全部锚定且签名全部被检查且有效
-// verdict.problems   [{code:'CHAIN_BREAK'|'SEQ_GAP'|'NOT_CANONICAL'|'SIGNATURE_INVALID'
-//                     |'UNPROVEN_ORIGIN'|'NOT_ANCHORED'|'ANCHOR_MISMATCH', seq, detail}]
-// verdict.verdicts   逐条：{seq, receiptId, chainOk, signatureChecked, signatureValid, anchored, unproven[]}
+// verdict.ok              结构完整（seq 连续 / 前驱哈希 / JCS 规范形态 / 验签无失败）
+// verdict.receiptCount    包内回执数
+// verdict.compliant       合规档 = 无任何问题 + 全链 + 全部锚定 + 签名全部被检查且有效
+// verdict.signatureChecked 包级：是否每条都真的验了签（无信任根恒 false）
+// verdict.problems        [{code:'CHAIN_BREAK'|'SEQ_GAP'|'NOT_CANONICAL'|'SIGNATURE_INVALID'
+//                          |'UNPROVEN_ORIGIN'|'NOT_ANCHORED'|'ANCHOR_MISMATCH', seq, detail}]
+//                          （'PAYLOAD_HASH_MISMATCH' 是契约保留码，当前实现不产出）
+// verdict.verdicts        逐条：{seq, receiptId, chainOk, signatureChecked, signatureValid, anchored, unproven[]}
 ```
 
 诚实语义（UI 文案据此）：`signatureChecked:false` = **没查**（无信任根），不是「未签名」；
@@ -267,27 +379,59 @@ const verdict = await (await fetch(`${base}/api/audit/verify`, {
 ### 2.5 类型参考（`WorkbenchState` 全字段）
 
 ```ts
+// 两个纯函数（浏览器安全子路径的完整入口）
+function projectSession(
+  events: readonly SessionEvent[],
+  pendingAsk?: PendingAsk | undefined,   // live 挂起提问；不传 = 不显示提问态
+): WorkbenchState;
+function mergeEvents(
+  history: readonly SessionEvent[],      // 按事件序
+  live: readonly SessionEvent[],         // 按事件序
+): readonly SessionEvent[];              // 按 id 去重，history 在前
+
 interface WorkbenchState {
-  sessionId: string;
-  startedAt?: string;                  // 首事件时间戳
-  lastSeq?: number;                    // 高水位（续传起点）
-  messages: WorkbenchMessage[];        // 按事件序
-  todos: { content: string; status: string }[];   // 最新 todo 快照
-  plan: unknown;                       // 最新 plan 事件 payload
-  usage: unknown[];                    // model 事件原始 payload（聚合口径由 UI 定）
-  turnDiffs: string[];                 // 本仓回合级 unified diff
-  pendingAsk?: PendingAsk;             // {sessionId, questions: AskQuestion[], askedAt}
+  readonly sessionId: string;            // 无事件时为 ''（未知会话的空投影）
+  readonly startedAt?: string | undefined;   // 首事件时间戳
+  readonly lastSeq?: number | undefined;     // 高水位（续传起点；旧存档无 seq 时缺省）
+  readonly messages: readonly WorkbenchMessage[];  // 按事件序
+  readonly todos: readonly { content: string; status: string }[];  // 最新 todo 快照
+  readonly plan: unknown;                // 最新 plan 事件 payload（缺省 null）
+  readonly usage: readonly unknown[];    // model 事件原始 payload（汇总口径由 UI 定）
+  readonly turnDiffs: readonly string[]; // 本回合 unified diff
+  readonly pendingAsk?: PendingAsk | undefined;
 }
 interface WorkbenchMessage {
-  seq?: number; kind: 'message' | 'tool' | 'notice';
-  role?: 'user' | 'assistant' | 'system';          // kind=message
-  toolName?: string; callId?: string;              // kind=tool
-  ok?: boolean; pending?: boolean;                 // kind=tool：pending=运行中
-  files?: readonly string[];                       // 附件文件名
-  text?: string;                                   // kind=notice / 工具 error
-  content: string;
-  reasoning?: string;                              // assistant 的思考文本
-  timestamp: string;
+  readonly seq: number | undefined;      // 旧存档事件无 seq
+  readonly kind: 'message' | 'tool' | 'notice';
+  readonly role?: 'user' | 'assistant' | 'system';   // kind=message
+  readonly toolName?: string;            // kind=tool（由 tool_call 配对）
+  readonly callId?: string;
+  readonly ok?: boolean;
+  readonly pending?: boolean;            // kind=tool：true=已发起、结果未回
+  readonly files?: readonly string[];    // tool_result.files[].name
+  readonly text?: string;                // kind=notice / 工具 error
+  readonly content: string;              // 消息正文 / 工具 output
+  readonly reasoning?: string;           // 紧邻 assistant 的 reasoning 事件
+  readonly timestamp: string;
+}
+
+interface PendingAsk {
+  readonly sessionId: string;
+  readonly questions: readonly AskQuestion[];
+  readonly askedAt: string;              // ISO 8601
+}
+interface AskQuestion {
+  readonly id: string;                   // 答案按此 id 回显
+  readonly question: string;
+  readonly header?: string;
+  readonly options?: readonly AskOption[];   // 缺省 = 开放题
+  readonly multiSelect?: boolean;            // 缺省 false
+}
+interface AskOption { readonly label: string; readonly description?: string; }
+interface AskAnswer {
+  readonly id: string;
+  readonly selected: readonly string[];  // 选中的 option.label
+  readonly custom?: string;              // 自由输入
 }
 ```
 
@@ -296,37 +440,47 @@ interface WorkbenchMessage {
 ```ts
 import { WorkbenchHub } from '@omniharness/kernel/workbench';
 
-const hub = new WorkbenchHub();
+const hub = new WorkbenchHub();                 // 可传 { bufferLimit?: number; now?: () => string }
 const unsubscribe = hub.subscribe(sessionId, (event) => {
   if (event.type === 'tool_result') console.log('工具结果到达', event.seq);
 });
 // hub 既是 EventPort 也是 UserResponder：
 const answers = await hub.ask([{ id: 'q1', question: '继续？' }], { sessionId });
-hub.answer(sessionId, [{ id: 'q1', selected: ['是'] }]);   // 程序代答（测试/自动化）
+const accepted: boolean = hub.answer(sessionId, [{ id: 'q1', selected: ['是'] }]); // false = 无挂起提问
+console.log(hub.pendingAsk(sessionId));   // PendingAsk | undefined（UI「等待输入」）
+console.log(hub.eventsOf(sessionId));     // 内存直播缓冲（可能不含进程启动前的历史）
+console.log(hub.sessionInfos());          // 会话注册表：[{sessionId,eventCount,lastSeq?,startedAt}]
 unsubscribe();
+// 同一会话再次 ask 会把旧 pending 以空回答放行（log.warn 'workbench.ask.superseded'）——
+// 模型侧是串行等待，正常不会发生；发生了也如实放行，不静默吞。
 ```
 
 ---
 
 ## 3. 事件类型参考（`SessionEvent`）
 
-会话事件是**模型所见事实源**（append-only JSONL，`seq` 单调）；工作台 SSE 的每一帧就是一条完整事件。
+会话事件是**模型所见事实源**（append-only JSONL，`seq` 单调）；工作台 SSE 的每条 `event:` 帧
+就是一条完整 `SessionEvent`（`retry:` 与心跳注释帧不是事件）。
 
 | `type` | payload 形状 | UI 呈现建议 |
 | ------ | ------------ | ----------- |
-| `user` | `{content}` | 用户消息气泡 |
-| `assistant` | `{content, toolCalls?}` | 助手气泡（`toolCalls` 可渲染工具意图 chips） |
-| `reasoning` | `{content}` | 折叠「思考过程」（投影时挂到紧随的 assistant） |
-| `tool_call` | `{callId, name, args, thoughtSignature?}` | 副本自留（`args` 可能含敏感值，展示自行取舍） |
+| `user` | `{content, images?, files?, synthetic?}` | 用户消息气泡；`synthetic:true` = 内核注入的提示（不要当用户原话） |
+| `assistant` | `{content, reasoning?, reasoningSignature?}` | 助手气泡；工具调用是**独立的 `tool_call` 事件**，不在 assistant payload 里 |
+| `reasoning` | `{content}` | 折叠「思考过程」（`projectSession` 挂到紧随的 assistant；无后继时该条丢弃） |
+| `tool_call` | `{callId, name, args, thoughtSignature?}` | 工具意图 chip（`args` 可能含敏感值，展示自行取舍） |
 | `tool_result` | `{callId, ok, output?, error?, files?}` | 工具卡片（成功/失败/附件；`files[].name`） |
 | `system` | `{content}` | 系统提示条（`OMNI_COMPACTION_V1` 前缀 = 内部记账，`projectSession` 已剔除） |
-| `question` | `{questions}` | 「模型在提问」痕迹（live 状态看 `pendingAsk`） |
+| `question` | `{questions: AskQuestion[]}` | 「模型在提问」痕迹；live 提问态以 `pendingAsk`/`/state` 为准 |
 | `todo` | `{todos:[{content,status}]}` | 待办清单整幅刷新 |
-| `plan` | 计划对象 | 计划面板整幅刷新 |
+| `plan` | 计划对象本身（整段 payload） | 计划面板整幅刷新 |
 | `turn_diff` | `{diff}` | 「本回合改了什么」diff 视图 |
-| `model` | `{usage, modelName?}` | token/成本计量 |
+| `model` | `{usage, model?, context?}` | token/成本计量（`model` 是模型名，不是 `modelName`） |
 | `rollback` | `{callId, ok, note}` | 回滚墓碑提示（M6：回滚不再抹掉自己的痕迹） |
-| `session_meta` | `{workspace}` | 会话元信息（不进模型上下文） |
+| `session_meta` | `{workspace, model?, manifest?}` | 会话元信息（不进模型上下文；仅新会话首条） |
+
+事件信封（所有类型共用）：`{id, type, sessionId, timestamp, seq?, payload}`——`seq` 由
+`SessionRecorder` 单调编号，旧存档可能没有；SSE 的 `id:` 就是它。`payload` 为 `unknown`，
+上表是各 `type` 的**实际**形状（以 `src/kernel/core/eventFactory.ts` 为准）。
 
 ---
 
@@ -336,35 +490,45 @@ unsubscribe();
 
 | 字段 | 类型 | 缺省语义（fail-closed 口径） |
 | ---- | ---- | -------------------------- |
-| `workspaceRoot` | `string` | 必填；工具工作区/沙箱白名单根 |
-| `model` | `ModelPort` | 必填（或 `modelRouter`）；见 §4.2 |
-| `storage` | `StoragePort` | 事件持久化（`MemoryStorage` / `JsonlStorage`） |
-| `events` | `EventPort` | 事件广播（`SilentEventPort` / `ConsoleEventPort` / `WorkbenchHub` / OTLP 包装） |
+| `workspaceRoot` | `string` | **必填**；工具工作区/沙箱白名单根 |
+| `model` | `ModelPort` | **类型必填**；运行时若给 `modelRouter` 则由路由替换（见 §4.2） |
+| `storage` | `StoragePort` | **必填**；事件持久化（`MemoryStorage` / `JsonlStorage` / 自实现） |
+| `events` | `EventPort` | 缺省 `ConsoleEventPort`；工作台接 `wb.hub`，也可包 OTLP |
 | `approvals` | `ApprovalPort` | **不注入 = `DenyApproval` 全拒绝**（0.1.0-alpha.5 起的 BLOCKER 修复）；放行须显式 `AutoApproval` |
 | `sandbox` | `SandboxPort` | **不注入 = 探测 OS 级隔离**（Landlock / Windows 原生写隔离）；探测不到落 `PolicySandbox`（黑名单）+ 显式告警；`OMNI_SANDBOX_STRICT=1` 时探测失败即拒绝启动 |
-| `tools` | `ToolPort` | 不注入 = 内置注册表（shell/read/write/edit/glob/grep/grep/web/子代理/ask_user/checkpoint/rollback…）；**注入即整体替换**（默认注册表不再可用） |
+| `tools` | `ToolPort` | 不注入 = 内置工具注册表（shell / 文件读写编辑 / 搜索 / 网页 / 待办 / 计划 / 提问 / 子代理 / 检查点 / 回滚等）；**注入即整体替换**（默认注册表不再可用） |
+| `extraTools` | `readonly ExtraTool[]` | **只在未注入 `tools` 时**追加到内置注册表；一旦注入 `tools`，`extraTools` 被忽略（要保留内置 + 加工具，请用默认注册表 + `extraTools`） |
 | `userResponder` | `UserResponder` | `ask_user` 的回答端（TTY 用 Console，否则 Default；工作台注入 `wb.hub`） |
-| `maxSteps` | `number` | 单任务步数上限（0 = 不限，慎重） |
+| `maxSteps` | `number` | 单任务步数上限（`0` = 不限，慎重）；类型必填，`ConfigFactory` 侧缺省落 0 |
 | `compactionMaxTokens` / `compactionKeepRecent` | `number` | 压缩阈值 / 保留最近消息数（压缩是**确定性重建**，零模型调用） |
-| `plan` / `planMode` | `PlanPort` / `boolean` | 计划态只读门禁 |
-| `todo` | `TodoPort` | 待办状态源 |
+| `plan` / `planMode` | `PlanPort` / `boolean` | 计划态只读门禁（`planMode:true` 时未批准计划前写类工具被拦） |
+| `todo` | `TodoPort` | 待办状态源（不注入用内存实现） |
+| `modelRouter` | `ModelRouterConfig` | 按策略在多个模型间路由；给了它则替换 `model`（见 §4.2） |
 
 ### 4.2 自定义 `ModelPort`（接任意厂商）
 
 ```ts
 import type { ModelPort, ModelRequest, ModelOutput } from '@omniharness/kernel';
 
+// 你的厂商适配（示例留声明，换成本地实现即可）
+declare function myHttpCall(request: ModelRequest): Promise<ModelOutput>;
+
 const myModel: ModelPort = {
   name: 'my-model',
   async generate(request: ModelRequest): Promise<ModelOutput> {
-    // request.messages: ModelMessage[]（role/content/toolCalls/toolCallId）
-    // request.tools: ModelToolSpec[]（工具 schema；模型要调工具就返回 toolCalls）
-    // 返回 {text} 或 {toolCalls:[{id,name,arguments}]}——主循环自动续跑
-    const reply = await myHttpCall(request);
-    return reply;
+    // request.messages: ModelMessage[]（role/content/toolCalls/toolCallId/reasoningContent…）
+    // request.tools: ModelToolSpec[]（name/description/parameters；要调工具就返回 toolCalls）
+    // 可选透传：request.role / temperature / maxOutputTokens / responseFormat / reasoningEffort / signal
+    // 返回 {text} 或 {toolCalls:[{id,name,arguments}]}（可并存）；主循环自动续跑
+    return myHttpCall(request);
   },
+  // stream? 可选：不实现则内核直接等 generate 的完整输出
 };
 ```
+
+`ModelPort` 必填 `name` + `generate`；`stream?` 可选。`ModelOutput` 可带 `text` / `toolCalls` /
+`reasoning` / `reasoningSignature` / `usage` / `finishReason`（`usage` 缺失就不计量，绝不臆造；
+`finishReason='length'` 会被当成截断而不是完成）。
 
 要点：`assistant` 消息的 `toolCalls` 与 `tool` 消息的 `toolCallId` 必须按 OpenAI 多轮格式配对
 （内核保证投影合法，见 §3）；采样/上限经 `request.temperature` / `maxOutputTokens` / `role` 透传。
@@ -372,21 +536,27 @@ const myModel: ModelPort = {
 ### 4.3 自定义 `ToolPort`
 
 ```ts
-import type { ToolPort, ToolCall, ToolResult } from '@omniharness/kernel';
+import type { ToolContext, ToolPort, ToolCall, ToolResult } from '@omniharness/kernel';
 
 const myTools: ToolPort = {
   name: 'my-tools',
   list: () => [{ name: 'deploy', description: '…',
                  parameters: { type: 'object', properties: { env: { type: 'string' } }, required: ['env'] } }],
-  execute: async (call: ToolCall): Promise<ToolResult> => {
-    try { return { callId: call.id, ok: true, output: JSON.stringify(await deploy(call.arguments)) }; }
-    catch (e) { return { callId: call.id, ok: false, error: String(e) }; }  // 失败也要回结果（配对不变量）
+  execute: async (call: ToolCall, context: ToolContext): Promise<ToolResult> => {
+    try {
+      const output = await deploy(call.arguments, context.workspaceRoot);
+      return { callId: call.id, ok: true, output: JSON.stringify(output) };
+    } catch (e) {
+      // 失败也要回结果（配对不变量：每个 tool_call 必须有 tool_result）
+      return { callId: call.id, ok: false, error: String(e) };
+    }
   },
 };
 // ConfigFactory.build({ tools: myTools, ... })
 ```
 
-门禁自动生效：审批（`gate`）→ 沙箱 → pre/post 钩子 → 执行 → 结果记录（按模型调用序落盘）。
+`ToolContext` 提供 `sessionId` / `workspaceRoot` / 可选 `signal`（取消下传）。门禁自动生效：
+审批（`gate`）→ 沙箱 → pre/post 钩子 → 执行 → 结果记录（按模型调用序落盘）。
 
 ### 4.4 缺省语义速查（fail-closed 的真实含义）
 
@@ -405,7 +575,13 @@ const myTools: ToolPort = {
 ### 5.1 签发回执链
 
 ```ts
+import { createHash } from 'node:crypto';
 import { ReceiptChain, JoseReceiptSigner, Rfc3161Anchor } from '@omniharness/kernel/receipts';
+
+const sha256 = (text: string): string =>
+  createHash('sha256').update(text, 'utf8').digest('hex');
+const sessionId = 'sess-1';
+const argsJson = JSON.stringify({ path: 'a.txt', content: '…' });
 
 const signer = await JoseReceiptSigner.create({ kid: 'k1' });      // 或注入 privateKey
 const trustStore = { k1: signer.publicSpki() };                     // 交给复核方（kid → SPKI PEM）
@@ -433,18 +609,34 @@ const verdict = verifyAuditPack(pack, trustStore);
 // （独立实现的 JCS/SHA-256——「第三方能否复核」的可行性证明）
 ```
 
-检出保证（变异判据自证）：改 payload → `CHAIN_BREAK`；删首条 → `SEQ_GAP+CHAIN_BREAK`；
-换锚 → `ANCHOR_MISMATCH`（令牌必须内嵌本回执哈希）；重排 → `SEQ_GAP`；
-无信任根 → `UNPROVEN_ORIGIN` 且 `signatureChecked:false`（**没查不说成查过**）。
+检出保证（变异判据自证）：改**非末条** payload → 后继 `CHAIN_BREAK`；删首条 → `SEQ_GAP+CHAIN_BREAK`；
+换锚 → `ANCHOR_MISMATCH`（令牌必须内嵌本回执哈希）；重排 → `SEQ_GAP`。
+边界要如实说：单条包（或末条）的 payload 被改时没有后继可断，结构仍自洽——有信任根时靠
+`SIGNATURE_INVALID`、有锚时靠 `ANCHOR_MISMATCH` 检出；**既没信任根也没锚就是真的看不见**，
+`signatureChecked:false`，不能把「没查」读成「没问题」。
+无信任根且有签名 → `UNPROVEN_ORIGIN` + `signatureChecked:false`；`signature:null` 则不在
+`problems` 里伪造来源问题（`unproven[]` 会写 `signature:null`）。
 字段映射与未实现项：[RECEIPTS.md](RECEIPTS.md)。
 
 ### 5.3 出处出证（`@omniharness/kernel/governance`）
 
 ```ts
 import { ProvenanceIssuer } from '@omniharness/kernel/governance';
-const cert = new ProvenanceIssuer(ledger).build({ packName, issuedAt, assets });
-const check = ProvenanceIssuer.verify(cert, { trustedPublicKeys });  // 收证方独立复核，不访问签发方
-// check.signatureChecked === false（无信任根时）——诚实纪律与回执链同源
+
+// ledger 由宿主提供（实现 PromotionLedgerPort：snapshotBefore/append/rollback/verify/list）
+const cert = new ProvenanceIssuer(ledger).build({
+  packName: 'my-pack',
+  issuedAt: '2026-11-04T00:00:00.000Z',
+  assets: [{ name: 'my-skill' }],   // 可选 failureSignature: 'twist:a+b'
+  // identity 可选：{ publicKeySsh: () => string; sign: (payload: string) => string }
+});
+
+const check = ProvenanceIssuer.verify(cert, { trustedPublicKeys: [] }); // 收证方独立复核，不访问签发方
+// 本例未注入 identity ⇒ 证书未签名（check.signatureChecked=false）；
+// 若注入了 identity 但 trustedPublicKeys 为空 ⇒ 有签名但**没查**，同样 false——
+// 两种情况都不能读成“验证通过”。
+// 证伪点：改任一证据条目 → hash-mismatch / chain-link-broken；删首条 → anchor-mismatch；
+// chain.verified=false 的证书直接不合格（ok:false），不会因为“内容是历史事实”而放行。
 ```
 
 ---
@@ -455,7 +647,7 @@ const check = ProvenanceIssuer.verify(cert, { trustedPublicKeys });  // 收证�
 | ------ | -------- | -------- |
 | `sandbox` | `SandboxCapabilityTable.describe(root)`（本机探测表）；`LinuxLandlockSandbox` / `WindowsNativeSandbox` / `ContainerSandbox` / `RestrictedSandbox`… | `tests/unit/isolationLadder.test.ts`、能力表逐条 `real/basis/actionable` |
 | `governance` | `ProvenanceIssuer` | `examples/audit-pack.mjs` |
-| `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http})`——外部 MCP 调用与本地同过审批/沙箱门禁 | `tests/contract/mcpServeWiring.test.ts` |
+| `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http})`——外部 MCP 调用与本地同过审批/沙箱门禁；`McpServeRunner` 为 stdio serve 入口 | `tests/contract/mcpServeWiring.test.ts` |
 | `tools` | `ShellTool` / `ReadFileTool` / `WriteFileTool` / `EditFileTool` / `GlobTool` / `GrepTool` | `tests/unit/workspaceFileCoordinator.test.ts` |
 
 ---
@@ -467,12 +659,12 @@ const check = ProvenanceIssuer.verify(cert, { trustedPublicKeys });  // 收证�
 | 200 | 成功 |
 | 204 | 预检通过 |
 | 400 | body 非法 JSON / 形状不对 |
-| 401 | `/api/*` 缺/错令牌（Bearer / `?token=` / cookie 三选一） |
+| 401 | `/api/*` 缺/错令牌（Bearer / `?token=` / cookie 三选一）；或 `Origin` 不在回环白名单 |
 | 404 | 未知路径 |
 | 405 | 路径命中但方法不对 |
 | 409 | 回答了一个不存在的挂起提问（防重放） |
-| 413 | body > 1 MiB |
-| 500 | 未预期错误（detail 为 message；500 级会写 warn 日志） |
+| 413 | body > 1 MiB（1,048,576 字节） |
+| 500 | 未预期错误（响应 `{error}`；5xx 会写 warn 日志） |
 
 启动期错误（fail-closed，直接抛）：非回环绑定无令牌（`ServerAuthGuard.assertBindSafe`）；
 strict 沙箱探测失败；`ReceiptChain` 空 issuerId。
@@ -485,5 +677,8 @@ strict 沙箱探测失败；`ReceiptChain` 空 issuerId。
   必须显式 `--update-golden` 并记 CHANGELOG；
 - **子路径不承诺兼容**（`workbench`/`receipts`/`sandbox`/`governance`/`mcp`/`tools`/`workbench-view`
   及 `dist/*` 直取）；依赖内部路径的调用方请在 M2 迁移桥口径下自担；
+- `workbench-view` 的“浏览器安全”有**双重机检**：`tests/unit/workbenchViewPurity.test.ts` 检查源码
+  运行时 re-export 图，`npm run view:check` 检查 build 后的 `dist/workbench-view.js` 图（零 `node:`、
+  零服务端模块）并真实加载调用；`npm run verify` 两者都跑；
 - 行为级破坏性变更（如缺省审批/沙箱语义）在 [CHANGELOG.md](../CHANGELOG.md) 的 BREAKING 小节逐条列出；
 - 成熟度元数据机检：`maturity:check`（L1+ 必带证据；无法验证的主张降级 `L0-unverified` 并注明恢复路径）。

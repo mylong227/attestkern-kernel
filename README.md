@@ -62,22 +62,24 @@ console.log(result.finalText);
 | ---- | ---- |
 | `src/contracts` | 端口 / 类型 / 错误 / schema —— **零实现**，公开 30 个符号 |
 | `src/kernel` | 主循环、上下文、工具、门禁、审计、存储、编排、组合根 |
-| `src/protocols` | ACP / MCP / A2A / AG-UI（取用内核能力只经 `kernel/protocolsSupport.ts` 单一支撑面） |
+| `src/protocols` | ACP / MCP / AG-UI（取用内核能力只经 `kernel/protocolsSupport.ts` 单一支撑面） |
 | `tests/` | 纯内核测试（无 CLI / Web 夹具），`npm test` |
-| `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁）、`boundaryCheck.mjs`（分层边界机检） |
+| `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁）、`boundaryCheck.mjs`（分层边界机检）、`workbenchViewCheck.mjs`（浏览器安全子路径产物门禁） |
 | `defaults/` | 随包发布的策略 / 厂商 / 限制数据（改数据不改代码） |
 | `examples/` | headless / audit-pack / workbench 示例 |
 
 ## 公开 API
 
-唯一稳定入口是 `@omniharness/kernel`（`src/index.ts`），当前 **59 / 60** 个符号：
+唯一稳定入口是 `@omniharness/kernel`（`src/index.ts`），当前 **60 / 60** 个符号：
 
 - **组合根**：`Runtime`、`ConfigFactory`、`AgentFactory`、`OmniHarnessConfig`、`ResolvedConfig`、`OmniHarnessRuntime`
 - **主循环**：`Agent`、`AgentResult`、`AgentPort`
 - **端口**：`ModelPort` / `ToolPort` / `StoragePort` / `EventPort` / `ApprovalPort` / `SandboxPort` / `EscalationPort` 等
 - **默认适配器**：`MockModel`、`OpenAiCompatibleModel`、`AnthropicModel`、`MemoryStorage`、`JsonlStorage`、
   `SilentEventPort`、`AutoApproval`、`DenyApproval`、`RuleApproval`、`PassthroughSandbox`、`PolicySandbox`
-- **工具**：`ShellTool`、`ReadFileTool`、`WriteFileTool`、`EditFileTool`、`GlobTool`、`GrepTool`
+- **回执/审计（顶层核心）**：`ReceiptChain`、`verifyAuditPack`、`JoseReceiptSigner`
+- **子路径**：`payloadHashOf` / `GENESIS_HASH` / `jcs` 等完整面经 `@omniharness/kernel/receipts`；
+  6 个内置演示工具经 `@omniharness/kernel/tools`；浏览器投影经 `@omniharness/kernel/workbench-view`
 
 内部路径不承诺兼容；新增顶层导出必须先回答「谁会用」，并由 `npm run api:check` 守住 ≤60。
 边界事实见 [docs/BOUNDARY.md](docs/BOUNDARY.md)；**下一版做什么、凭什么算做完**见
@@ -87,13 +89,13 @@ console.log(result.finalText);
 
 ```bash
 npm ci                 # 独立安装（不再依赖应用仓库的 node_modules）
-npm run verify         # 一键机检：typecheck + boundary:check + test + build + api:check + plan:check
+npm run verify         # 一键机检：typecheck×2 + boundary + maturity + test + build + api + view + plan
 npm run boundary:check # 分层边界机检（可单独跑，fail-closed）
 npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **74 文件 / 436 用例**（含 40 个自上游回迁的判据文件），锁契约面：事件顺序、
+`npm test` 当前 **77 文件 / 458 用例**（含 40 个自上游回迁的判据文件），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。
@@ -111,6 +113,9 @@ npm pack               # 打包冒烟
 
 > **完整 API 文档（含全部对接用例）**：[docs/API.md](docs/API.md)——工作台桥 / 内核嵌入 /
 > 自定义模型与工具 / 回执审计 / 事件类型参考 / 错误码总表。
+>
+> 浏览器端本地重投影用 `@omniharness/kernel/workbench-view`（`projectSession` / `mergeEvents`，
+> 零 `node:`、可直接打包；与服务器 `/state` 同一实现），服务端桥用上面的 `workbench` 子路径。
 
 内置一套**完整的桥接层**（`@omniharness/kernel/workbench`），任何 Web UI 只做呈现：
 

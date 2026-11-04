@@ -11,3 +11,8 @@
 export { projectSession, mergeEvents } from './kernel/workbench/projectSession.ts';
 export type { WorkbenchMessage, WorkbenchState } from './kernel/workbench/projectSession.ts';
 export type { PendingAsk } from './kernel/workbench/workbenchHub.ts';
+// 提问/回答的视图契约随子路径一起导出：浏览器侧渲染弹窗只需要这些类型，不必为了一个
+// 类型去依赖 workbench 服务器入口。
+export type { AskAnswer } from './contracts/ports/runtime/userResponder/askAnswer.ts';
+export type { AskOption } from './contracts/ports/runtime/userResponder/askOption.ts';
+export type { AskQuestion } from './contracts/ports/runtime/userResponder/askQuestion.ts';
