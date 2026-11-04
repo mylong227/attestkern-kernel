@@ -1,251 +1,153 @@
-# Changelog
+# OmniKernel
 
-## 0.1.0-alpha.6 — 2026-11-04
+> **可嵌入的 agent 内核：可审计、fail-closed、模型中立。**
 
-### Polished（工作台桥接层上线加固，同日第二遍打磨）
+OmniKernel 是从 [OmniHarness](https://github.com/mylong227/OmniHarness) 切出的独立内核项目。
+它只做三件事：**跑 agent 主循环、管住工具与审批、把每一步落成可回放的事件**。
+CLI / Web / Desktop 留在 OmniHarness——**应用是内核的第一个消费者，不是内核的上游**。
 
-- `close()` 在有活跃 SSE 时**挂死**（node:http 的 close 等连接）→ 追踪并优雅结束全部活跃流；
-- 跨端口浏览器 UI 需要 CORS → 回环回显默认（同 MCP 端口径）+ `corsOrigin` 收紧 + OPTIONS 预检免鉴权；
-- EventSource 无法设头 → `?from=<seq>` 首连接续传 + `retry: 3000` 重连提示（`?token=` 鉴权口径写进 README）；
-- 请求体无上限（DoS 面）→ 1 MiB 上限 413（drain 后回包，非 destroy）；坏 JSON 400 不落 500；路径命中方法不对 405；
-- 长任务期间投影像卡死 → 进行中工具调用呈现 `pending: true`（结果到达自动消失，仍逐字节确定）；
-- 历史会话侧边栏 → `discoverSessions` 钩子并入 `GET /api/sessions`（fail-soft 不 fail-silent）。
+## 四个不变量
 
-### Added（工作台桥接层，m6-workbench-bridge）
+| 不变量 | 含义 |
+| ------ | ---- |
+| **可审计** | 会话事件追加式落盘、可按 `seq` 回放；动作级**签名回执链**（JCS 规范化 + 单 issuer 线性链 + RFC 3161 锚定 + 独立复核器，见 `docs/RECEIPTS.md`）与哈希链化遥测/晋升台账可复核；模型与工具之间没有"看不见的步骤" |
+| **fail-closed** | 审批/升级/完成闸门缺省拒绝；沙箱缺省探测 OS 级隔离，探测不到 + strict 即启动失败；读不到安全数据就启动失败，不静默放行 |
+| **模型中立** | 只认 `ModelPort`；OpenAI 兼容 / Anthropic / llama.cpp / 自写适配器同权 |
+| **可嵌入** | 无 CLI 依赖；组合根 `Runtime` + 主循环 `Agent` 即可在任意 Node 进程里跑 |
 
-- **`@omniharness/kernel/workbench` 子路径**：把「UI 只做呈现」所需的全部内核侧设施一次备齐——
-  - `WorkbenchHub`：`EventPort`（按会话扇出 + 全量直播缓冲 + 会话注册表）与 `UserResponder`
-    （提问桥：`ask_user` 挂起 → HTTP 回答 → await resolve）双端口合一；
-  - `WorkbenchServer`：SSE 事件直播（`Last-Event-ID`=seq 断线续传、15s 心跳）、`/state`
-    一次投影快照、`/answers` 回答端点（409 防重放）、`/api/audit/verify` 审计复核；
-    Bearer/`?token=`/cookie 鉴权，非回环绑定强制令牌（复用 `ServerAuthGuard`）；
-  - `projectSession`：事件流 → 视图状态（消息流/reasoning 挂接/工具结果配对工具名/待办/计划/
-    用量/回滚墓碑/挂起提问）的**确定性纯函数**，前端零事件语义知识。
-- `examples/workbench.mjs`：端到端演示——3 行接线 → 脚本模型调 `ask_user` → 假浏览器经 SSE
-  收帧、经 state 发现挂起提问并 POST 回答 → 模型拿到真答案完成回合 → 审计复核。
-- 公开面不变（60/60，golden 一致）；判据 `m6-workbench-bridge` 入 M6 状态账。
+## 安装
 
-## 0.1.0-alpha.5 — 2026-11-04
+```bash
+npm i @omniharness/kernel
+```
 
-> 执行 [PLAN-2026-11.md](docs/PLAN-2026-11.md)：M4 切片 → M5 立信 → M6 通电。
-> 依据 [AUDIT-2026-11.md](docs/AUDIT-2026-11.md) 的盘点事实。完整归档：git tag `attic/2026-11-03`。
+要求 Node.js ≥ 22.14。下面的示例只 `import '@omniharness/kernel'`；在仓库内开发则先
+`npm ci && npm run build` 再跑。
 
-### Added（M5 立信）
+## 快速开始
 
-- **RFC 8785 JCS 规范化**（零依赖，7 条附录向量逐字节一致；NaN/Infinity fail-closed 抛错）。
-- **动作级签名回执链**：`{payload, signature, anchors}` 三键信封、`SHA256(utf8(JCS(payload)))`
-  链式哈希、单 issuer 单线性链、并发追加互斥序列化（100 并发零分叉）。
-- **锚定**：jose Ed25519 签名（裸 payload 字节）+ RFC 3161 TSA 客户端（手写最小 DER TSQ，
-  可注入 fetch）；无 TSA/无网如实 `anchors: []`，绝不为凑数伪造锚。
-- **离线独立复核器**：`verifyAuditPack`（kernel）+ `scripts/verifyReceipts.mjs`（**独立实现**
-  JCS/SHA-256，不 import 内核——第三方可离线复核的可行性证明）。零出网；`ok`（链结构）与
-  `compliant`（合规档）分层；篡改四类（改 payload / 删首条 / 换锚 / 重排）全部可检出且失败码可读。
-- `docs/RECEIPTS.md`：与 IETF draft-marques-asqav-compliance-receipts 逐字段映射 + 未实现项清单
-  （保留期 / witness quorum / counterparty binding / CMS 完整验证）。
+```bash
+npm ci
+npm run build
+node examples/headless.mjs
+```
 
-### Added（M6 通电）
+`examples/headless.mjs` 全文（20 行，只用公开入口）：
 
-- **provenanceIssuer 提公开面**（`@omniharness/kernel/governance`）：出证/复核经公开入口可用；
-  `examples/audit-pack.mjs` 端到端演示（产出 → 复核 → 篡改检出 → 出处证书）。
-- **MCP HTTP 服务端通电**（`@omniharness/kernel/mcp`）：`McpHttpAssembly` 经组合根装配
-  2026-07-28 无状态服务端；外部 MCP 调用与本地同过审批/沙箱门禁；端到端用例真实起服断言。
+```js
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  Agent, AutoApproval, ConfigFactory, MemoryStorage,
+  MockModel, PassthroughSandbox, Runtime, SilentEventPort,
+} from '@omniharness/kernel';
 
-### Changed（行为，均有负例测试）
+const workspaceRoot = await mkdtemp(join(tmpdir(), 'omni-kernel-'));
+const config = ConfigFactory.build({
+  workspaceRoot, maxSteps: 4,
+  model: new MockModel(), // 换成一个真实 ModelPort 即可接任意厂商
+  storage: new MemoryStorage(), events: new SilentEventPort(),
+  approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+});
+const result = await new Agent(Runtime.createRuntime(config)).runTask('用一句话介绍自己');
+console.log(result.finalText);
+```
 
-- **缺省审批 = 缺省拒绝**：未注入 `approvals` 落 `DenyApproval`（旧缺省 `AutoApproval` 全放行）。
-- **缺省沙箱 = 探测 OS 级隔离**：Landlock / Windows 原生写隔离可用即用之；探测不到落回
-  `PolicySandbox` 并**显式告警**（黑名单不是隔离）；`OMNI_SANDBOX_STRICT=1` 时探测失败即拒绝启动。
-- **并行工具事件按模型调用序落盘**（此前完成序——重放不可字节复现）。
-- **压缩确定性重建**：LLM 摘要路径整体移除；产物 = 任务目标（user 原文摘录）+ 历史经过 +
-  确定性工具台账 + 交接便签——同输入逐字节同输出、零模型调用、不可降级；user 请求不再可能被压丢。
-- `rollback` 不再擦自己的历史：截断后落自包含 `rollback` 墓碑事件（旧实现留悬空 tool_result → 厂商 400）。
-- **"无损收缩"名副其实**：`collapseBlankLines`（删行尾空白/压空行）从收缩管线移除——它会在模型
-  看到之前改写补丁上下文；`compress()` 里降为显式 opt-in。
-- MCP capability 诚实：删除指向从未实现的 `resources/subscribe` 处理器的声明（2026-07-28 订阅走
-  `subscriptions/listen`）。
+从源码跑时把 import 换成 `../dist/index.js`；发布后用包名即可。
 
-### Removed（M4 切片；完整归档 `attic/2026-11-03`）
+## 目录
 
-- `protocols/a2a` 整树（贴 v1.0 标签的 v0.3 线格式）、隐喻算子栈（共振场/QEC/免疫/信念/退火/
-  CRISPR/固化/刻蚀/元素/对称破缺/禁闭/涡环 + 燧编排 + Genesis 桥）、`kernel/plugin`、
-  `kernel/media`、`kernel/asset`、`kernel/eval` 长任务目录、`context/rankVeto`、80+ 零引用孤儿。
-- 依赖：`openid-client`（零 import）、`croner`（唯一消费者已删）；`sharp`/`unpdf`/`@huggingface/transformers`
-  随媒体栈移除；`yaml` 升为直接依赖。
-- 配置键：`resonantField`/`memoryAnnealing`/`qec`/`immuneMonitoring`/`belief`/`skillEditing`/
-  `capabilityCrystallization`/`insightEtching`/`elementComposer`/`symmetryBreaking`/`confinement`/
-  `vortexRing`/`genesis`/`sparkAutoRun`/`a2a`/`media`。
+| 路径 | 内容 |
+| ---- | ---- |
+| `src/contracts` | 端口 / 类型 / 错误 / schema —— **零实现**，公开 30 个符号 |
+| `src/kernel` | 主循环、上下文、工具、门禁、审计、存储、编排、组合根 |
+| `src/protocols` | ACP / MCP / A2A / AG-UI（取用内核能力只经 `kernel/protocolsSupport.ts` 单一支撑面） |
+| `tests/` | 纯内核测试（无 CLI / Web 夹具），`npm test` |
+| `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁）、`boundaryCheck.mjs`（分层边界机检） |
+| `defaults/` | 随包发布的策略 / 厂商 / 限制数据（改数据不改代码） |
+| `examples/` | headless / audit-pack / workbench 示例 |
 
-### Changed（门禁与证据层）
+## 公开 API
 
-- 证据层修复：上游判据回迁 40 件（414→436 用例）；12 件降级 `L0-unverified`（注明恢复路径）；
-  新门禁 `maturity:check`（L1+ 必带证据，机检）。
-- 门禁加固（四个绕过各配**变异判据**）：双语引号 import、protocolsSupport 精确匹配、
-  `export * as` 展开计数、人工复核记录限定 §6 且 id 必须存在；`contracts` 零 `node:` 内建（规则 6）。
-- **API golden 快照**：公开符号增删/改名必须显式 `--update-golden`；顶层 60/60。
-- 工具类导出下沉 `@omniharness/kernel/tools`；新增子路径 `receipts`/`sandbox`/`governance`/`mcp`。
-- `tests/` 纳入 typecheck（`tsconfig.test.json`，修出 21 处潜伏类型错误）。
+唯一稳定入口是 `@omniharness/kernel`（`src/index.ts`），当前 **59 / 60** 个符号：
 
-### BREAKING
+- **组合根**：`Runtime`、`ConfigFactory`、`AgentFactory`、`OmniHarnessConfig`、`ResolvedConfig`、`OmniHarnessRuntime`
+- **主循环**：`Agent`、`AgentResult`、`AgentPort`
+- **端口**：`ModelPort` / `ToolPort` / `StoragePort` / `EventPort` / `ApprovalPort` / `SandboxPort` / `EscalationPort` 等
+- **默认适配器**：`MockModel`、`OpenAiCompatibleModel`、`AnthropicModel`、`MemoryStorage`、`JsonlStorage`、
+  `SilentEventPort`、`AutoApproval`、`DenyApproval`、`RuleApproval`、`PassthroughSandbox`、`PolicySandbox`
+- **工具**：`ShellTool`、`ReadFileTool`、`WriteFileTool`、`EditFileTool`、`GlobTool`、`GrepTool`
 
-- 公开面 60 符号重排（工具类/receipts 类型面移子路径）；顶层新增回执核心 6 符号。
-- 上述配置键与子路径 `dist/protocols/a2a`/`dist/kernel/{spark,genesis,media,plugin,asset,eval}` 消失。
-- 缺省审批/沙箱语义见上；依赖缺省放行或黑名单口径的调用方需显式注入。
+内部路径不承诺兼容；新增顶层导出必须先回答「谁会用」，并由 `npm run api:check` 守住 ≤60。
+边界事实见 [docs/BOUNDARY.md](docs/BOUNDARY.md)；**下一版做什么、凭什么算做完**见
+[docs/ROADMAP.md](docs/ROADMAP.md)（唯一规划源，`npm run plan:check` 对账）。
 
-## 0.1.0-alpha.4 — 2026-11-03
+## 开发
 
-### Added
+```bash
+npm ci                 # 独立安装（不再依赖应用仓库的 node_modules）
+npm run verify         # 一键机检：typecheck + boundary:check + test + build + api:check + plan:check
+npm run boundary:check # 分层边界机检（可单独跑，fail-closed）
+npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
+npm pack               # 打包冒烟
+```
 
-- **子路径导出（迁移桥）**：`exports` 增加 `"./*.js"` / `"./*"` → `dist/*`，让第一个消费者
-  OmniHarness 在**公开面迁移期**按内部模块路径接入（应用仓库已删掉 143,883 行重复内核副本）。
-  **不是兼容承诺**：顶层仍是唯一稳定面（59 / 60）；子路径随迁移完成即删除，见 BOUNDARY「迁移桥」。
+`npm test` 当前 **74 文件 / 436 用例**（含 40 个自上游回迁的判据文件），锁契约面：事件顺序、
+会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
+门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
+且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。
 
-### Changed
+`@maturity` 成熟度元数据由 `maturity:check` 机检：每条 `@maturityEvidence` 必须指向真实存在的
+判据文件；L1+ 主张必须带证据；无法在本仓验证的主张降级 `L0-unverified` 并注明恢复路径。
 
-- 无公开面变化；版本 `0.1.0-alpha.4`。
+规划闭环的规则只有一条：**文档里的 ✅ 必须由判据证明，判据过了也不许不记账**。
+`plan:check` 双向对账，因此「改状态」永远等于「跑一次命令」。里程碑、判据与决策日志见
+[docs/ROADMAP.md](docs/ROADMAP.md)。
 
-## 0.1.0-alpha.3 — 2026-11-03
+要求 Node.js ≥ 22.14（用到 `node:sqlite`）。
 
-**应用形状清零**（第二遍收口：把「不属于内核」的残留整棵子树删掉）。公开 API 不变（59 / 60）。
+## 工作台 UI 接入
 
-### Removed
+> **完整 API 文档（含全部对接用例）**：[docs/API.md](docs/API.md)——工作台桥 / 内核嵌入 /
+> 自定义模型与工具 / 回执审计 / 事件类型参考 / 错误码总表。
 
-- `contracts/ports/tui/`、`contracts/ports/license/`、`contracts/ports/server/audit{Format,Query}.ts`、
-  `contracts/ports/enterprise/`、`kernel/adapters/enterprise/`、`kernel/security/oidcClient.ts`、
-  `kernel/sdk/sdkClient.ts`、`contracts/schema/codeGenerator.ts`、`defaults/cliHelp.json`。
-  合计 **19 文件 / 约 2.5K 行**，逐项确认零引用（`tsc` + 29 文件 170 用例为裁判）。
-- 以上均不在公开面，`api:check` 仍为 59 / 60。
+内置一套**完整的桥接层**（`@omniharness/kernel/workbench`），任何 Web UI 只做呈现：
 
-### Changed
+```ts
+import { WorkbenchServer } from '@omniharness/kernel/workbench';
 
-- `docs/BOUNDARY.md` 新增「应用形状清零」节；`compat/` 表里 `oidcClient` / `sdkClient`
-  的去向从「下沉内核」改为「删除」（下沉只保证能跑，不保证只剩内核）。
+const wb = WorkbenchServer.create({ storage, http: { host: '127.0.0.1', port: 0 } });
+ConfigFactory.build({ storage, events: wb.hub, userResponder: wb.hub, ... });
+await wb.listen();
+```
 
-### Known issues
+| 端点 | 作用 |
+| ---- | ---- |
+| `GET /api/sessions/:id/events` | **SSE 直播**（历史回放 + 实时推送；`Last-Event-ID`=seq 断线续传） |
+| `GET /api/sessions/:id/state` | 一次投影快照：消息流 / 工具结果（配对工具名与 ok）/ 待办 / 计划 / 用量 / 挂起提问 |
+| `POST /api/sessions/:id/answers` | 回答 `ask_user` 挂起提问（`WorkbenchHub` 把 `UserResponder.ask` 的 await 桥到 HTTP） |
+| `POST /api/audit/verify` | 审计包离线复核（M5 语义：`ok`=链结构、`compliant`=合规档） |
 
-- **未执行 `npm publish`**（无发布凭据）：`npm pack` + 空目录安装 + headless 已跑通；
-  正式发布需先 `npm login` 或提供 `NPM_TOKEN`。
+鉴权：Bearer / `?token=` / cookie（缺省回落 `OMNI_SERVE_TOKEN`）；非回环绑定必须配令牌。
+**EventSource 无法设请求头**——浏览器 SSE 用 `new EventSource('/api/sessions/:id/events?token=…')`；
+断线重连浏览器自动带 `Last-Event-ID`，**首次连接**的续传起点用 `?from=<seq>`。
+CORS 默认回环回显（跨端口 UI 开箱即用），可用 `corsOrigin` 收紧；历史会话侧边栏用
+`discoverSessions` 钩子并入 `GET /api/sessions`。
+端到端演示（含 SSE 帧、提问闭环、投影、审计）：`node examples/workbench.mjs`。
 
-## 0.1.0-alpha.2 — 2026-11-03
+## 与 OmniHarness 的关系
 
-**beta 硬化（M3）落地**。公开 API 面不变（59 / 60），但 `decisionEngine` 有 alpha 破坏性变更。
+```
+OmniHarness (应用)  ──依赖──▶  OmniKernel (本项目)
+        │                          │
+        └── CLI / Web / Desktop    └── contracts + kernel + protocols
+```
 
-### Added
+- 依赖方向只有 **app → kernel → contracts**；内核不知道 CLI / HTTP / React 的存在。
+- 内核独立 semver；应用钉版本，每发一个 alpha 跑一次全量回归。
+- 应用需要改内核内部时，先在内核开 issue，不直接改。
 
-- **契约测试扩容**：新增 `tests/contract/` —— 审批语义 13 例、沙箱语义 8 例、门禁接线 6 例；
-  原三份契约用例（事件顺序 / 回放 / 压缩）同目录归位。共 **6 文件 32 例，只经公开入口**。
-- `tests/unit/decisionEngineInjection.test.ts`（3 例）：钉住「配置了引擎却没实现 ⇒ 构建报错」。
+## License
 
-### Changed
-
-- **`adapters/laya` 移出内核**（9 文件 + `decisionEngineResolver` + Python 资产）：第三方 venv
-  绑定不属于通用内核面，实现回到应用仓库。内核保留 `DecisionEngineConfig` 并新增注入缝
-  `decisionEnginePort`；`mode` 非 `off` 却未注入实现时 `ConfigFactory.build` **直接报错**
-  （此前会静默 new 出 Laya 实现）。
-- `@beta` 组从四组 18 文件收敛为**三组 9 文件**（`user` / `monitoring` / `live`），
-  裁决标记与「不进公开面」纪律不变。
-- **测试总数 25 文件 / 140 例 → 29 文件 / 170 例**；`plan:check` 的 `m3-contract-coverage`
-  由人工判据改为机检（`tests/contract` ≥30 例），`m3-adapters-beta-marked` 口径 18 → 9。
-
-### Known issues
-
-- **未执行 `npm publish`**（无发布凭据）：`npm pack` + 空目录安装 + headless 已跑通；
-  正式发布需先 `npm login` 或提供 `NPM_TOKEN`。
-
-## 0.1.0-alpha.1 — 2026-11-03
-
-**规划闭环 + 发布就绪**。公开 API 面不变（59 / 60）。
-
-### Added
-
-- **唯一规划源** `docs/ROADMAP.md`：里程碑 M0–M3、判据表（auto / manual）、人工复核记录、
-  发布记录、决策日志；「下一版做什么」不再散落在 BOUNDARY 的一句话里。
-- **规划对账门禁** `scripts/planCheck.mjs` + `npm run plan:check`（已并入 `npm run verify`）：
-  状态账与代码事实**双向**对账——标 ✅ 必须判据全过，标 ⏳ 必须至少一条不过
-  （既防提前记账，也防做完不记账）。
-- **公开面计数单一实现** `scripts/publicSurface.mjs`：`apiSurface.mjs` 与 `planCheck.mjs` 共用，
-  避免两处数字漂移。
-- **CI** `.github/workflows/verify.yml`：`ubuntu-latest` + `windows-latest` 双平台跑
-  `npm ci → npm run verify → node examples/headless.mjs`。
-- **发布元数据**：`private: false`、`publishConfig.access: public`、`files[]` 收入
-  `docs/ROADMAP.md`。
-
-### Changed
-
-- `docs/BOUNDARY.md` 的「下一步」移交 ROADMAP；本文件只保留**已经发生**的变更，
-  发布记录只写「就绪」与「已发布」中真正发生的那一个。
-- README 增加规划入口与 `npm run plan:check` 说明。
-
-### Known issues
-
-- **未执行 `npm publish`**（无发布凭据）：`0.1.0-alpha.1` 处于「发布就绪」，
-  `npm pack` + 空目录安装 + headless 已跑通，见 ROADMAP §7。
-
-## 0.1.0-alpha.0 — 2026-11-02
-
-首次以「独立内核」形态收口。**不承诺兼容**（alpha）。
-
-### Added
-
-- **独立组合根** `kernel/composition/runtime.ts`：`Runtime.createRuntime(config)` 可在任意 Node
-  进程里装配 `Agent`，不再依赖应用层 `apps/composition`。
-- **公开入口** `src/index.ts`：58 / 60 个符号（`npm run api:check` 机检），
-  覆盖组合根、主循环、端口与默认适配器。
-- **契约测试** `tests/`：22 文件 / 135 用例，只依赖 `src/` 与 Node 内置；
-  含一次「只经公开入口」的 headless 回合。
-- **20 行 headless 示例** `examples/headless.mjs` 与 `npm run smoke`。
-- **构建资产复制** `scripts/build.mjs`：`dangerous-commands.json`、worker mjs、laya py
-  随 `dist` 发布（此前 `tsc` 不搬运，运行期 ENOENT）。
-- **独立安装** `package-lock.json`；`node_modules` 不再是应用仓库的 junction。
-- **`npm pack` 冒烟**：空目录安装 tarball 后可直接跑通 headless。
-
-### Changed
-
-- `src/compat/` 10 个「从应用借来的共享件」全部下沉：
-  - `jsonRpc` → `kernel/rpc/`
-  - 行传输 / WebSocket 编解码 → `kernel/transport/`
-  - `serverAuthGuard`、`oidcClient` → `kernel/security/`
-  - `safeFs`、`serveInstance` → `kernel/util/`
-  - `serviceKeys` → `kernel/composition/`
-- `contracts/sdk/sdkClient.ts` → `kernel/sdk/`（契约层不放实现）。
-- `TuiRenderer` 删除：内核只保留 `ConsoleLiveView` 需要的两个纯 ANSI 片段。
-- **契约反向依赖清零**（依赖规则 1 归零）：限制类型族（`RuntimeLimitsConfig` 等 10 个接口）
-  与 `Spectrum` 下沉 `contracts/ports/`；A2A 协议数据（`a2aProtocol` + `TaskHandler`）移入
-  `contracts/ports/a2a/`，新增 `A2aServerPort` / `A2aClientPort` 端口，
-  `OmniHarnessRuntime.a2a` 只认端口（实现类在 protocols 侧 `implements`）。公开面 58 → 59。
-- **协议穿透收口**：`protocols` → `kernel` 的 76 条散点 import 收敛为唯一支撑面
-  `kernel/protocolsSupport.ts`（30 个文件改走该边，纯 re-export 零逻辑，只导出实际消费符号）；
-  新增 `npm run boundary:check` 分层边界机检（fail-closed，四条规则），
-  首跑即抓出 `kernel/adapters/mcp` → `protocols/mcp` 的 5 处存量穿透并声明为窄例外。
-- **适配器归属裁决**（授权自主裁决）：`adapters/laya`（厂商绑定，待移出）、`adapters/user` /
-  `adapters/monitoring` / `adapters/live`（端口默认实现，保留）四组共 18 文件标 `@beta`，
-  处置理由与迁移路径记入 `docs/BOUNDARY.md`；组内符号不进公开面（api:check 把守）。
-- **机检收口**：`boundary:check` 升至五条规则（新增规则 5「契约纯净」——contracts 只许相对
-  路径导入，零 `node:` 内置、零第三方包）；新增 **`npm run verify`** 一键机检入口
-  （typecheck + boundary:check + test + build + api:check）；README / BOUNDARY 同步终态
-  （公开面 59/60、25 文件 140 用例、机检入口与裁决记录）。
-- **契约测试扩容**（22 → 25 文件 / 135 → 140 用例）：
-  - 事件顺序：`session_meta` 首条、`seq` 严格递增、`tool_result` 永不先于 `tool_call`、
-    数量守恒、最终答案在最后结果之后、端口所见 = 存储落盘；
-  - 会话落盘回放：JsonlStorage 跨实例（重启模拟）往返一致、`replay` 不改写历史、
-    `resume` 历史严格前缀 + `seq` 延续；
-  - 压缩不变量：确定性无损收缩只动空白且幂等、折叠后工具轮配对（无孤儿 tool / 无悬空
-    toolCall）、前导 system 原样钉住。
-- 清理最后一个再导出别名：`kernel/adapters/tool/toolHandler.ts` 删除，5 个引用方直连
-  contracts（`ToolHandler` 单一引入路径）。
-- **支撑面收窄**：`a2aTaskExecutor` 生产默认（子代理工厂 / Agent 主循环 / FilteredToolPort）
-  挪到组合根 `kernel/composition/a2aBridge.ts`，经 `buildSubagent` / `runTask` / `filterTools`
-  注入缝装配（**alpha 破坏性**：三项构造选项改必填，缺省即装配期报错）；
-  fail-closed 工具收窄**策略**留在协议层、**机制**注入。`AgentPort` 扩展 `eventsOf` /
-  `cancelCurrentRun` / 可选 `sessionId`（协议桥只认端口）；新增 contracts `ToolRegistryPort`
-  （MCP 网关不再感知 `RegistryToolPort` 具体类）。支撑面 27 → 21 符号（全基础设施），
-  协议层对 `core` / `subagent` 的感知归零。
-
-### Removed
-
-- `src/compat/` 目录整体删除；`src` 内零 `apps/` import。
-
-### Known issues
-
-- `npm publish` 未执行（无发布凭据）；包已可 `npm pack`（0.1.0-alpha.0，不承诺兼容）。
-- `adapters/laya` 长期应迁回应用仓库（已标 `@beta`，迁移路径见 BOUNDARY 裁决表）。
-
+Apache-2.0。见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。

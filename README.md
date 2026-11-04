@@ -109,6 +109,9 @@ npm pack               # 打包冒烟
 
 ## 工作台 UI 接入
 
+> **完整 API 文档（含全部对接用例）**：[docs/API.md](docs/API.md)——工作台桥 / 内核嵌入 /
+> 自定义模型与工具 / 回执审计 / 事件类型参考 / 错误码总表。
+
 内置一套**完整的桥接层**（`@omniharness/kernel/workbench`），任何 Web UI 只做呈现：
 
 ```ts

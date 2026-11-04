@@ -27,7 +27,8 @@
     "./sandbox": "./dist/sandbox.js",
     "./governance": "./dist/governance.js",
     "./mcp": "./dist/mcp.js",
-    "./workbench": "./dist/workbench.js"
+    "./workbench": "./dist/workbench.js",
+    "./workbench-view": "./dist/workbench-view.js"
   },
   "files": [
     "dist",
@@ -39,7 +40,8 @@
     "LICENSE",
     "NOTICE",
     "README.md",
-    "docs/RECEIPTS.md"
+    "docs/RECEIPTS.md",
+    "docs/API.md"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
