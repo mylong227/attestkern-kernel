@@ -127,6 +127,10 @@ await wb.listen();
 | `POST /api/audit/verify` | 审计包离线复核（M5 语义：`ok`=链结构、`compliant`=合规档） |
 
 鉴权：Bearer / `?token=` / cookie（缺省回落 `OMNI_SERVE_TOKEN`）；非回环绑定必须配令牌。
+**EventSource 无法设请求头**——浏览器 SSE 用 `new EventSource('/api/sessions/:id/events?token=…')`；
+断线重连浏览器自动带 `Last-Event-ID`，**首次连接**的续传起点用 `?from=<seq>`。
+CORS 默认回环回显（跨端口 UI 开箱即用），可用 `corsOrigin` 收紧；历史会话侧边栏用
+`discoverSessions` 钩子并入 `GET /api/sessions`。
 端到端演示（含 SSE 帧、提问闭环、投影、审计）：`node examples/workbench.mjs`。
 
 ## 与 OmniHarness 的关系

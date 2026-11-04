@@ -308,3 +308,47 @@ test('加固：请求体 1 MiB 上限 413；坏 JSON 400；路径命中方法不
     await server.close();
   }
 });
+
+test('会话发现：discoverSessions 钩子并入手侧边栏数据（live ∪ 历史，去重）；钩子失败 fail-soft', async () => {
+  const storage = new MemoryStorage();
+  const hub = new WorkbenchHub();
+  const server = WorkbenchServer.create({
+    storage,
+    hub,
+    http: { host: '127.0.0.1', port: 0 },
+    discoverSessions: async () => ['sess-b', 'past-1', 'past-2'],
+  });
+  const address = await server.listen();
+  try {
+    hub.emit(userEvent(1, 'a', 'sess-b')); // live 与 discovered 重叠 → 只出现一次
+    const response = await fetch(`http://127.0.0.1:${String(address.port)}/api/sessions`);
+    const body = (await response.json()) as {
+      sessions: { sessionId: string; source: string; eventCount?: number }[];
+    };
+    assert.deepEqual(
+      body.sessions.map((s) => [s.sessionId, s.source]),
+      [
+        ['sess-b', 'live'],
+        ['past-1', 'discovered'],
+        ['past-2', 'discovered'],
+      ],
+    );
+  } finally {
+    await server.close();
+  }
+  const failing = WorkbenchServer.create({
+    storage,
+    http: { host: '127.0.0.1', port: 0 },
+    discoverSessions: async () => {
+      throw new Error('扫描目录权限没了');
+    },
+  });
+  const address2 = await failing.listen();
+  try {
+    const response = await fetch(`http://127.0.0.1:${String(address2.port)}/api/sessions`);
+    const body = (await response.json()) as { sessions: unknown[] };
+    assert.ok(Array.isArray(body.sessions), '发现钩子失败不得拖垮会话列表（fail-soft）');
+  } finally {
+    await failing.close();
+  }
+});
