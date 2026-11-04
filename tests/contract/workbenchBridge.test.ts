@@ -225,3 +225,86 @@ test('会话列表：注册表按首见顺序返回 hub 所见会话', async () 
     await server.close();
   }
 });
+
+test('加固：活跃 SSE 不挂死 close()——优雅结束长连接', async () => {
+  const storage = new MemoryStorage();
+  const server = WorkbenchServer.create({ storage, http: { host: '127.0.0.1', port: 0 } });
+  const address = await server.listen();
+  // 打开 SSE 并**保持**（不 cancel——模拟真实 UI 常驻连接）
+  const kept = await fetch(`http://127.0.0.1:${String(address.port)}/api/sessions/s1/events`, {
+    headers: { accept: 'text/event-stream' },
+  });
+  assert.equal(kept.status, 200);
+  void kept.body;
+  const outcome = await Promise.race([
+    server.close().then(() => 'closed'),
+    new Promise((r) => setTimeout(() => r('hung'), 2_000)),
+  ]);
+  assert.equal(outcome, 'closed', '活跃 SSE 必须被优雅结束——close 挂死 = 上线必修');
+});
+
+test('加固：CORS——回环 origin 回显、预检 204 免鉴权、非回环 origin 不给头', async () => {
+  const storage = new MemoryStorage();
+  const server = WorkbenchServer.create({ storage, http: { host: '127.0.0.1', port: 0 } });
+  const address = await server.listen();
+  try {
+    const base = `http://127.0.0.1:${String(address.port)}`;
+    // 预检：浏览器不带凭据——必须免鉴权放行并回 CORS 方法/头
+    const preflight = await fetch(`${base}/api/sessions/s1/answers`, {
+      method: 'OPTIONS',
+      headers: { origin: 'http://localhost:5173', 'access-control-request-method': 'POST' },
+    });
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+    assert.ok((preflight.headers.get('access-control-allow-methods') ?? '').includes('POST'));
+    // 实际请求：CORS 头回显
+    const withOrigin = await fetch(`${base}/health`, { headers: { origin: 'http://localhost:5173' } });
+    assert.equal(withOrigin.headers.get('access-control-allow-origin'), 'http://localhost:5173');
+    // 非回环 origin：不给 CORS 头（guard 也会拒）
+    const evil = await fetch(`${base}/health`, { headers: { origin: 'http://evil.example' } });
+    assert.equal(evil.headers.get('access-control-allow-origin'), null);
+  } finally {
+    await server.close();
+  }
+});
+
+test('加固：?from= 首连接续传（EventSource 首连无法设 Last-Event-ID 头）', async () => {
+  const storage = new MemoryStorage();
+  await storage.save('s1', [userEvent(1, '一'), userEvent(2, '二'), userEvent(3, '三')]);
+  const server = WorkbenchServer.create({ storage, http: { host: '127.0.0.1', port: 0 } });
+  const address = await server.listen();
+  try {
+    const { events } = await readFrames(
+      `http://127.0.0.1:${String(address.port)}/api/sessions/s1/events?from=2`,
+      1,
+    );
+    assert.deepEqual(events.map((e) => e.seq), [3], '?from=2 只发 seq>2');
+  } finally {
+    await server.close();
+  }
+});
+
+test('加固：请求体 1 MiB 上限 413；坏 JSON 400；路径命中方法不对 405', async () => {
+  const storage = new MemoryStorage();
+  const server = WorkbenchServer.create({ storage, http: { host: '127.0.0.1', port: 0 } });
+  const address = await server.listen();
+  try {
+    const base = `http://127.0.0.1:${String(address.port)}`;
+    const huge = await fetch(`${base}/api/audit/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ pad: 'x'.repeat(1_048_576 + 1) }),
+    });
+    assert.equal(huge.status, 413);
+    const bad = await fetch(`${base}/api/audit/verify`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{not-json',
+    });
+    assert.equal(bad.status, 400);
+    const wrongMethod = await fetch(`${base}/api/sessions/s1/state`, { method: 'POST' });
+    assert.equal(wrongMethod.status, 405);
+  } finally {
+    await server.close();
+  }
+});
