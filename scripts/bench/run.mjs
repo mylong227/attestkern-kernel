@@ -204,10 +204,16 @@ function probeEventLogAll() {
   let copied = 0;
   for (let i = 0; i < iterations; i++) copied += log.all().length;
   const ms = performance.now() - t0;
+  // P0 后的内部读路径：失效即重建快照（稳态命中 = O(1) 引用返回）。
+  for (let i = 0; i < 20; i++) log.snapshot();
+  const t1 = performance.now();
+  for (let i = 0; i < iterations; i++) log.snapshot();
+  const msSnapshot = performance.now() - t1;
   return {
     eventCount,
     iterations,
     msPerCall: +(ms / iterations).toFixed(4),
+    snapshotMsPerCall: +(msSnapshot / iterations).toFixed(5),
     eventsCopiedPerSec: Math.round((copied / ms) * 1000),
   };
 }

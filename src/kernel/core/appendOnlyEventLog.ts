@@ -7,6 +7,9 @@ export class AppendOnlyEventLog {
   /** 会话事件的唯一事实存储（内存态），仅经 append/hydrate 追加。 */
   private readonly events: SessionEvent[] = [];
 
+  /** 失效即重建的冻结快照（M8-P0）：读路径 O(1) 返回引用，消每步 O(n) 浅拷贝。 */
+  private snapshotCache: readonly SessionEvent[] | undefined;
+
   /**
    * 追加一条事件并返回。
    * @param event 要追加的会话事件。
@@ -14,6 +17,7 @@ export class AppendOnlyEventLog {
    */
   public append(event: SessionEvent): SessionEvent {
     this.events.push(event);
+    this.snapshotCache = undefined;
     return event;
   }
 
@@ -93,6 +97,7 @@ export class AppendOnlyEventLog {
    */
   public hydrate(events: readonly SessionEvent[]): void {
     this.events.push(...events);
+    this.snapshotCache = undefined;
   }
 
   /**
@@ -125,6 +130,7 @@ export class AppendOnlyEventLog {
     const removed = this.events.length - size;
     if (removed > 0) {
       this.events.length = size;
+      this.snapshotCache = undefined;
     }
     return removed;
   }
@@ -153,6 +159,28 @@ export class AppendOnlyEventLog {
    */
   public all(): SessionEvent[] {
     return [...this.events];
+  }
+
+  /**
+   * 全部事件（内部读路径共享快照，M8-P0）。
+   *
+   * 与 {@link AppendOnlyEventLog.all} 的差别：`all()` 每次浅拷贝（公开契约：外部改动不影响
+   * 内部状态）；本方法返回**失效即重建**的冻结共享数组——append/hydrate/rewindTo 时失效，
+   * 下次读取懒重建一次。读多写少的每步管线（buildMessages / collectToolResults / 落盘
+   * flush / 溯源守卫）每步 5+ 次全量读取，旧实现每次 O(n) 拷贝（6000 事件实测 14.6µs/次，
+   * 随会话长度线性放大），现在 O(1) 拿引用，每步至多付一次重建拷贝。
+   *
+   * 冻结（fail-closed）：误改写立即 TypeError，不会静默污染事实源；消费方全部只读
+   * （M8 调研盘点：迭代 / slice / length，无原地改写）。需要可变更副本请用 `all()`。
+   * @returns 冻结的事件数组（内容与 `all()` 逐位一致）。
+   */
+  public snapshot(): readonly SessionEvent[] {
+    let cached = this.snapshotCache;
+    if (cached === undefined) {
+      cached = Object.freeze([...this.events]);
+      this.snapshotCache = cached;
+    }
+    return cached;
   }
 
   /**

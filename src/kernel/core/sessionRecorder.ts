@@ -236,9 +236,13 @@ export class SessionRecorder {
   /**
    * 全部事件（上下文投影用）。
    * @returns 事件日志当前全量快照（按追加顺序）。
+   *
+   * M8-P0：读路径走事件日志的失效即重建共享快照——每步 5+ 次全量读取不再各付一次
+   * O(n) 浅拷贝。消费方全部只读（迭代 / slice / length）；返回值冻结，误改写立即抛错
+   * （fail-closed），需要可变更副本的调用点用 `log.all()`。
    */
   public allEvents(): readonly SessionEvent[] {
-    return this.log.all();
+    return this.log.snapshot();
   }
 
   /**
@@ -246,7 +250,8 @@ export class SessionRecorder {
    * @returns 从 `markTurnStart()` 起的事件切片。
    */
   public eventsSinceTurnStart(): readonly SessionEvent[] {
-    return this.log.all().slice(this.turnStartIndex);
+    // 快照（零拷贝读）上做切片，切片结果是全新可变数组——语义与旧实现逐位一致。
+    return this.log.snapshot().slice(this.turnStartIndex);
   }
 
   /**
