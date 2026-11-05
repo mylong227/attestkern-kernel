@@ -88,6 +88,10 @@ const E2E_STEPS = 150;
 const ARG_CHARS = 600;
 /** 每步工具结果文本量（字符）：工具结果是事件流的大头。 */
 const RESULT_CHARS = 1024;
+/** 内存探针会话步数（比 perStep 长：转录体积越大，滞留比的相对噪声越小）。 */
+const RETENTION_STEPS = 400;
+/** 内存探针重复次数（取中位数：单次 GC/堆分段噪声在 1MB 尺度可达 ±30%）。 */
+const RETENTION_RUNS = 3;
 
 /** 脚本化模型：前 K-1 步各返回一次 `bench_echo` 工具调用（入参逐次变化，避开 LoopGuard 重复判），第 K 步返回最终文本。 */
 function scriptedModel(steps, rng) {
@@ -135,11 +139,11 @@ const benchEchoTool = {
 };
 
 /** e2e 会话配置：小窗口（8192）逼出压缩路径——指纹/游标/投影复用只在长会话+压缩下高频运转。 */
-function e2eConfig(events) {
+function e2eConfig(events, steps = E2E_STEPS) {
   return ConfigFactory.build({
     workspaceRoot: repoRoot,
-    maxSteps: E2E_STEPS + 10,
-    model: scriptedModel(E2E_STEPS, makeRng(42)),
+    maxSteps: steps + 10,
+    model: scriptedModel(steps, makeRng(42)),
     storage: new MemoryStorage(),
     events,
     approvals: new AutoApproval(),
@@ -310,8 +314,15 @@ async function probeE2ePerStep() {
 // ---------------------------------------------------------------------------
 
 async function probeE2eRetention() {
-  global.gc();
-  const baselineHeapMb = +(process.memoryUsage().heapUsed / 1048576).toFixed(2);
+  /** 稳定的「真活跃堆」读数：连续 GC 三次取最小（首趟 GC 常漏收未失活对象）。 */
+  const stableHeapMb = () => {
+    let min = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < 3; i++) {
+      global.gc();
+      min = Math.min(min, process.memoryUsage().heapUsed);
+    }
+    return +(min / 1048576).toFixed(2);
+  };
   const samples = [];
   let count = 0;
   let transcriptBytes = 0;
@@ -322,32 +333,50 @@ async function probeE2eRetention() {
       // 转录体积：端口看到的事件与事件日志所存是同一批对象，累计 JSON 尺寸即转录总量
       // （retention 探针不计时，这里的序列化成本不影响其他探针的数字）。
       transcriptBytes += JSON.stringify(event).length;
-      if (count % 100 === 0) {
-        global.gc();
-        samples.push({ events: count, heapMb: +(process.memoryUsage().heapUsed / 1048576).toFixed(2) });
-      }
+      if (count % 200 === 0) samples.push({ events: count, heapMb: stableHeapMb() });
     },
   };
   process.env.OMNI_CONTEXT_WINDOW = '8192';
-  let result;
+  const runs = [];
   try {
-    const config = e2eConfig(samplingPort);
-    const agent = new Agent(Runtime.createRuntime(config));
-    result = await agent.runTask('基准任务：反复调用回声工具，最后给一句总结');
+    for (let run = 0; run < RETENTION_RUNS + 1; run++) {
+      count = 0;
+      transcriptBytes = 0;
+      samples.length = 0;
+      global.gc();
+      const baselineHeapMb = stableHeapMb();
+      const config = e2eConfig(samplingPort, RETENTION_STEPS);
+      const agent = new Agent(Runtime.createRuntime(config));
+      const result = await agent.runTask('基准任务：反复调用回声工具，最后给一句总结');
+      const finalHeapMb = stableHeapMb();
+      const transcriptMb = +(transcriptBytes / 1048576).toFixed(2);
+      const lastSample = samples.at(-1);
+      const record = {
+        baselineHeapMb,
+        samples: [...samples],
+        transcriptMb,
+        // **会话中段滞留比**：最后一个采样点（会话进行中）相对基线的增量 / 转录体积——
+        // 这才是「转录多副本」的度量；任务结束后会话对象被正常释放，事后量就量不到了。
+        midSessionGrowthMb: lastSample === undefined ? null : +(lastSample.heapMb - baselineHeapMb).toFixed(2),
+        midSessionRatio:
+          lastSample === undefined || transcriptBytes === 0
+            ? null
+            : +((lastSample.heapMb - baselineHeapMb) / transcriptMb).toFixed(3),
+        // 任务后残留（卫生指标）：会话结束 GC 后应趋近 0（session 对象被正常释放）。
+        postTaskResidueMb: +(finalHeapMb - baselineHeapMb).toFixed(2),
+        steps: result.steps ?? null,
+      };
+      // 首跑弃用：CorpusIndexCache（模块级单例）在首跑中建全仓索引（本仓 ~2MB），
+      // 会把缓存基础设施的体量错记进单会话滞留；与 perStep 探针的冷热分离同理。
+      if (run > 0) runs.push(record);
+    }
   } finally {
     delete process.env.OMNI_CONTEXT_WINDOW;
   }
-  global.gc();
-  const finalHeapMb = +(process.memoryUsage().heapUsed / 1048576).toFixed(2);
-  return {
-    baselineHeapMb,
-    samples,
-    finalHeapMb,
-    retainedGrowthMb: +(finalHeapMb - baselineHeapMb).toFixed(2),
-    transcriptMb: +(transcriptBytes / 1048576).toFixed(2),
-    retainedOverTranscript: +(finalHeapMb - baselineHeapMb) / (transcriptBytes / 1048576),
-    steps: result.steps ?? null,
-  };
+  // 中位数：按会话中段滞留比排序取中位，抗单次运行漂移。
+  const byRatio = [...runs].sort((a, b) => (a.midSessionRatio ?? 0) - (b.midSessionRatio ?? 0));
+  const median = byRatio[Math.floor(byRatio.length / 2)];
+  return { median, runs };
 }
 
 // ---------------------------------------------------------------------------

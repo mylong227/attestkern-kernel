@@ -373,7 +373,7 @@ const GATES = {
     run() {
       if (!exists('docs/RESEARCH-2026-11.md')) return { ok: false, detail: '缺 docs/RESEARCH-2026-11.md' };
       const text = read('docs/RESEARCH-2026-11.md');
-      const need = ['## 2. 基线', 'retainedOverTranscript', '## 5. 前后对照'];
+      const need = ['## 2. 基线', 'midSessionRatio', '## 5. 前后对照'];
       const missing = need.filter((k) => !text.includes(k));
       return { ok: missing.length === 0, detail: missing.length === 0 ? '底稿齐' : `缺 ${missing.join(' / ')}` };
     },

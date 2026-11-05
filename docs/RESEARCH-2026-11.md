@@ -15,7 +15,7 @@
 | `headFingerprint` | `ContextCompactor.headFingerprint` 稳态成本（400 消息，⅓ 带 toolCalls） | P1 候选：查 WeakMap **之前**无条件重序列化 toolCalls |
 | `schemaStringify` | 工具 schema 每步双序列化（30 工具 × 2 次 × 200 轮） | P1 候选；plan 模式默认开（`OMNI_TOOL_EXPOSURE` 非 `off` 即 plan），在默认路径上 |
 | `e2ePerStep` | 150 步完整会话（脚本化模型 + 纯进程内回声工具），**归因矩阵** | 用运维旋钮逐项关闭子系统：`OMNI_REPO_MAP=0` / `OMNI_TOOL_EXPOSURE=off` / `OMNI_CONTEXT_WINDOW` 调大（压缩不触发） |
-| `e2eRetention` | 同会话每 100 事件强制 GC 采样 heapUsed，报**滞留/转录比**（JSON 字段 `retainedOverTranscript`） | 内存滞留的量化口径；比值即「转录多副本」的直接度量 |
+| `e2eRetention` | 同会话每 200 事件三次 GC 取最小采样 heapUsed，报**会话中段滞留比**（JSON 字段 `midSessionRatio`）与任务后残留 | 内存滞留的量化口径。两次仪器修正：① 首跑弃用（`CorpusIndexCache` 模块级单例在首跑建全仓索引 ~2MB，会把缓存基础设施错记进单会话滞留）；② 指标取**会话进行中**的采样差而非任务结束差（会话对象任务后正常释放，事后量只能量到残留） |
 
 两个测量设计要点（都是首轮跑错后修正的）：
 
@@ -36,7 +36,8 @@
 | ─ noRepoMap 热 | 0.94 ms/步 | Δ ≈ **0.14 ms/步**（repo-map 查询派生 + 语料检索） |
 | ─ noPlan 热 | 0.80 ms/步 | Δ ≈ **0.28 ms/步**（工具暴露规划 + schema 预算） |
 | ─ noCompaction 热 | 1.01 ms/步 | Δ ≈ **0.07 ms/步**（压缩 + 指纹 + 前缀复用） |
-| e2e retention | 滞留 **1.47 MB** / 转录 **0.29 MB** ≈ **5.1×** | 100/200/300 事件采样：76.76 / 76.95 / 77.16 MB（基线 75.42） |
+| e2e retention（口径修正前） | ~~滞留 1.47 MB / 转录 0.29 MB ≈ 5.1×~~ **仪器污染，作废** | 首跑把全仓语料索引（~2MB，模块级单例）错记进单会话滞留 |
+| e2e retention（加固后：400 步 × 3 次取中位） | 会话中段滞留 **1.59 MB / 转录 0.78 MB ≈ 2.04×**；任务后残留 0.09 MB | 采样点 200/400/600/800 事件：78.10 / 78.48 / 78.84 / 79.20 MB（基线 77.61） |
 
 热稳态分解（口径：各变体 warm 与 full warm 的差）：**core ≈ 0.6 + 工具规划 0.28 + repo-map 0.14 + 压缩 0.07 ≈ 1.09 ms/步**，与 full warm 实测 1.08 吻合。内核主管线本身不慢——
 历届优化（WeakMap 缓存、倒排 BM25、有界 LRU、让出事件循环）已经把稳态压到毫秒以下。
@@ -48,7 +49,7 @@
 | 静态结论 | 实测裁决 |
 | -------- | -------- |
 | `all()` 全量拷贝定「高」危 | **降级**。6000 事件 14.6µs/次 × 5 次/步 ≈ 73µs/步，占热稳态 <7%；450 事件会话仅 ~5µs/步。仍值得做（一行改动、超长会话线性放大、分配 churn 加重 GC），但不再是头号项 |
-| 转录多副本 4-6 份（内存） | **吻合**。滞留/转录比实测 5.1×，落在静态估计区间——**内存头号项坐实** |
+| 转录多副本 4-6 份（内存） | **修正两次，最终证伪大半**。① 最初实测 5.1× 是**仪器污染**：首跑把全仓语料索引（`CorpusIndexCache` 模块级单例，~2MB）错记进单会话滞留；② 口径加固（400 步 × 3 次中位 + 首跑弃用 + 会话中段采样）后真值 **2.04×** = 事件日志 1× + `serializedMessages` WeakMap（前缀复用测量的既有对价）~1×。静态的「4-6 份」高估了：压缩让模型上下文有界，两套 TokenEstimator 缓存栈实际只缓存窗口级消息而非全转录；投影缓存的 `[...events]`/`[...messages]` 与 `lastSerialized` 都是引用数组（零滞留），砍掉它们是零收益假优化，不碰。真实可去的仅**双 TokenEstimator 栈**（收益实测≈噪声，见 §5；保留理由：消两套并行缓存的冗余 + 原生下沉单一事实源） |
 | 工具 schema 双序列化 | **比静态判断更重要**。plan 模式默认开启 ⇒ 0.64 ms/步上界在**默认路径**，占热稳态 ~26%，是单项最大头 |
 | （静态没提的） | **冷索引 3.07s 一次性成本**是全程最大单项；首步/进程重启后的第一个会话都付全款。对应 `corpusIndexCache.contentHashes` 同步重读+SHA-1（无 watcher 平台阻塞请求路径 1-2.4s）——列入 P3 |
 
@@ -56,7 +57,7 @@
 
 | 序 | 工作项 | 目标 | 判据 |
 | -- | ------ | ---- | ---- |
-| P2 | 收敛会话转录副本：投影缓存去 `[...events]` 全量副本（改前缀身份标记）；`lastSerialized` 不跨步滞留；compactor 与 breakdown estimator 共享一例 TokenEstimator | 滞留/转录比 5.1× → **≤2×** | `m8-memory-multipliers` |
+| P2 | TokenEstimator 单例共享：`StepRunner` 的容量分解器注入 `deps.compactor.estimatorOf()`，消掉与压缩路径并行的第二套缓存栈 | 内存收益实测≈噪声（§5）；保留理由：消两套并行缓存栈的冗余 + 原生下沉单一事实源 | `m8-memory-multipliers` |
 | P1 | 每步序列化短路：压缩游标引用相等短路；`headFingerprint` 的 toolCalls 序列化挪进 WeakMap miss 分支（toolCalls 数组身份键二级缓存）；工具 schema 序列化 WeakMap 化（复用 `contextCompactor` 既有模式） | `schemaStringify` 0.64 → ≈0 ms/轮；`headFingerprint` 稳态大幅下降 | `m8-serialization-shortcircuit` |
 | P0 | `AppendOnlyEventLog` 失效即重建快照（append/hydrate/rewind 失效），内部读路径切快照 | 每步 O(n) 拷贝 → O(1) 引用返回 | `m8-eventlog-snapshot` |
 | P3 | 视 P1/P2 落地后复测取舍：冷索引分片让出事件循环、`charsOf` 单遍化、`measurePrefixReuse` 日志级门控、MCP 批请求并行 | 复测数据说话 | 不设独立判据，随 M8 收口回填 |
@@ -67,11 +68,12 @@
 ## 5. 前后对照
 
 > 每项优化落地后回填一行；数字来自同一台机器同一命令（`npm run bench`），环境见文首。
+> 滞留比口径 2026-11-06 加固（400 步 × 3 次中位 + 首跑弃用 + 会话中段采样），加固前后的数字不可比。
 
 | 项 | 指标 | 基线 | 之后 | commit |
 | -- | ---- | ---- | ---- | ------ |
 | （基线） | e2e full 热稳态 | 1.08 ms/步 | — | f644760 |
-| （基线） | 滞留/转录比 | 5.1× | — | f644760 |
+| （基线，口径加固后） | 会话中段滞留比 | 2.04×（1.59 MB / 0.78 MB） | — | 62375f4 |
 | （基线） | `headFingerprint` 稳态 | 1.3548 ms/轮 | — | f644760 |
 | （基线） | `schemaStringify` | 0.6415 ms/轮 | — | f644760 |
 | （基线） | `eventLogAll` | 0.0146 ms/次 | — | f644760 |
