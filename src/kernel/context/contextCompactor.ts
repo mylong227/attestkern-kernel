@@ -726,11 +726,35 @@ export class ContextCompactor {
     }
   >();
 
+  /**
+   * toolCalls 数组 → 序列化键（按**数组对象身份**缓存，M8-P1）。
+   *
+   * 为什么需要：headFingerprint 每步对整个压缩前缀重指纹，旧实现在 WeakMap 查找**之前**
+   * 无条件 `JSON.stringify(m.toolCalls)`——前缀内每条 assistant 工具消息每步都重序列化
+   * （400 消息实测 1.35ms/轮，见 RESEARCH-2026-11）。前缀里的消息对象跨步稳定（投影缓存
+   * 复用同批对象），其 toolCalls 数组同样稳定，以数组身份做二级缓存后命中路径零序列化。
+   *
+   * 语义边界（诚实记录）：同一数组对象**原地改参**不再触发重算——内核路径不存在此形态
+   * （事件只追加、投影为消息新建数组、回卷后全量重建），探测它的代价正是本缓存要消掉的
+   * 每步全前缀重序列化；替换数组引用仍会被外层指纹比对检出。
+   */
+  private static readonly toolCallKeyCache = new WeakMap<object, string>();
+
+  /** 取 toolCalls 的序列化键（undefined ⇒ 空串；命中身份缓存则零序列化）。 */
+  private static toolCallsKeyOf(toolCalls: readonly unknown[] | undefined): string {
+    if (toolCalls === undefined) return '';
+    const cached = ContextCompactor.toolCallKeyCache.get(toolCalls);
+    if (cached !== undefined) return cached;
+    const key = JSON.stringify(toolCalls);
+    ContextCompactor.toolCallKeyCache.set(toolCalls, key);
+    return key;
+  }
+
   /** djb2 前缀指纹（无第三方依赖、稳定、跨进程一致——JSON.stringify 顺序由消息构造方保证）。 */
   public static headFingerprint(messages: readonly ModelMessage[]): string {
     let h = 5381;
     for (const m of messages) {
-      const toolCallsKey = m.toolCalls === undefined ? '' : JSON.stringify(m.toolCalls);
+      const toolCallsKey = ContextCompactor.toolCallsKeyOf(m.toolCalls);
       const cached = ContextCompactor.fingerprintSegments.get(m);
       let segment = cached;
       if (

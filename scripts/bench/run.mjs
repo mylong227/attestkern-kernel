@@ -42,6 +42,7 @@ if (typeof global.gc !== 'function') {
 const { AppendOnlyEventLog } = await importDist('kernel/core/appendOnlyEventLog.js');
 const { eventFactory } = await importDist('kernel/core/eventFactory.js');
 const { ContextCompactor } = await importDist('kernel/context/contextCompactor.js');
+const { ToolExposurePlanner } = await importDist('kernel/core/toolExposurePlanner.js');
 const {
   Agent,
   AutoApproval,
@@ -267,14 +268,14 @@ function probeSchemaStringify() {
       required: ['field_0', 'field_1'],
     },
   }));
-  const schemaOf = (tool) => JSON.stringify(tool.parameters ?? {});
-  for (let i = 0; i < 10; i++) for (const tool of tools) schemaOf(tool);
+  // 测真实路径：内核的两处调用点（toolTexts 语料构建 + schema 预算兜底）都经
+  // ToolExposurePlanner.schemaTextOf（参数对象身份缓存，M8-P1）。
+  for (let i = 0; i < 10; i++) for (const tool of tools) ToolExposurePlanner.schemaTextOf(tool.parameters);
   const rounds = 200;
   const t0 = performance.now();
   for (let i = 0; i < rounds; i++) {
-    // 每步两处序列化（toolTexts 构建 + schema 预算兜底）——修复后应命中 WeakMap 缓存。
-    for (const tool of tools) schemaOf(tool);
-    for (const tool of tools) schemaOf(tool);
+    for (const tool of tools) ToolExposurePlanner.schemaTextOf(tool.parameters);
+    for (const tool of tools) ToolExposurePlanner.schemaTextOf(tool.parameters);
   }
   const ms = performance.now() - t0;
   return { toolCount: tools.length, rounds, msPerRound: +(ms / rounds).toFixed(4) };

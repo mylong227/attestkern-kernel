@@ -58,8 +58,7 @@
 | 序 | 工作项 | 目标 | 判据 |
 | -- | ------ | ---- | ---- |
 | P2 | TokenEstimator 单例共享：`StepRunner` 的容量分解器注入 `deps.compactor.estimatorOf()`，消掉与压缩路径并行的第二套缓存栈 | 内存收益实测≈噪声（§5）；保留理由：消两套并行缓存栈的冗余 + 原生下沉单一事实源 | `m8-memory-multipliers` |
-| P1 | 每步序列化短路：压缩游标引用相等短路；`headFingerprint` 的 toolCalls 序列化挪进 WeakMap miss 分支（toolCalls 数组身份键二级缓存）；工具 schema 序列化 WeakMap 化（复用 `contextCompactor` 既有模式） | `schemaStringify` 0.64 → ≈0 ms/轮；`headFingerprint` 稳态大幅下降 | `m8-serialization-shortcircuit` |
-| P0 | `AppendOnlyEventLog` 失效即重建快照（append/hydrate/rewind 失效），内部读路径切快照 | 每步 O(n) 拷贝 → O(1) 引用返回 | `m8-eventlog-snapshot` |
+| P1 | 每步序列化短路：压缩游标引用相等短路；`headFingerprint` 的 toolCalls 序列化挪进 WeakMap miss 分支（toolCalls 数组身份键二级缓存）；工具 schema 序列化 WeakMap 化（复用 `contextCompactor` 既有模式） | `schemaStringify` 0.64 → ≈0 ms/轮；`headFingerprint` 稳态大幅下降 | `m8-serialization-shortcircuit` || P0 | `AppendOnlyEventLog` 失效即重建快照（append/hydrate/rewind 失效），内部读路径切快照 | 每步 O(n) 拷贝 → O(1) 引用返回 | `m8-eventlog-snapshot` |
 | P3 | 视 P1/P2 落地后复测取舍：冷索引分片让出事件循环、`charsOf` 单遍化、`measurePrefixReuse` 日志级门控、MCP 批请求并行 | 复测数据说话 | 不设独立判据，随 M8 收口回填 |
 
 **明确不做**（本仓「不做」纪律）：不改 `LoopGuard` 检测语义；不动 evolution 层（PLAN-2026-11 §9 已裁为研究课题）；
@@ -77,4 +76,7 @@
 | （基线） | `headFingerprint` 稳态 | 1.3548 ms/轮 | — | f644760 |
 | （基线） | `schemaStringify` | 0.6415 ms/轮 | — | f644760 |
 | （基线） | `eventLogAll` | 0.0146 ms/次 | — | f644760 |
-| P2 TokenEstimator 单例共享 | 会话中段滞留比 | 2.04× | 2.01×（≈噪声；保留理由：消双缓存栈冗余 + 原生下沉单一事实源，原生口径不再分叉） | （本项 commit） |
+| P2 TokenEstimator 单例共享 | 会话中段滞留比 | 2.04× | 2.01×（≈噪声；保留理由：消双缓存栈冗余 + 原生下沉单一事实源，原生口径不再分叉） | 436c9f0 |
+| P1 序列化短路（指纹） | `headFingerprint` 稳态 | 1.3548 ms/轮 | **0.0952 ms/轮（14.2×）** | （本项 commit） |
+| P1 序列化短路（schema） | `schemaStringify`（真实路径 `schemaTextOf`） | 0.6415 ms/轮（旧探针为裸 stringify 上界代理，同日改为测真实路径） | **0.0047 ms/轮（137×）** | （本项 commit） |
+| P1+P2 累计 | e2e full 热稳态 | 1.08 ms/步 | **0.74 ms/步（−31%）** | — |

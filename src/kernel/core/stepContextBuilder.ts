@@ -141,12 +141,17 @@ export class StepContextBuilder {
         // 已含 4 份摘要副本 + 3 行内部游标标记，白烧 prompt token 并稀释注意力。
         // 恢复只认**最后一条**标记（见 {@link restoreCompactionState}），少写不影响崩溃恢复。
         this.compactionState = result.state;
-        if (
-          previous === undefined ||
-          ContextCompactor.encodeCompactionState(previous) !==
-            ContextCompactor.encodeCompactionState(result.state)
-        ) {
-          this.deps.recorder.system(ContextCompactor.encodeCompactionState(result.state));
+        if (result.state !== previous) {
+          // 引用相等短路（M8-P1）：快路径复用同一 state 对象时编码必相等，旧实现仍双侧
+          // `encodeCompactionState`（游标正文即全文摘要）——每步白序列化两份。变化路径才付
+          // 编码成本，且写回复用同一份编码（不再第三次编码）。
+          const encoded = ContextCompactor.encodeCompactionState(result.state);
+          if (
+            previous === undefined ||
+            encoded !== ContextCompactor.encodeCompactionState(previous)
+          ) {
+            this.deps.recorder.system(encoded);
+          }
         }
       } else if (result.compacted && previous === undefined) {
         // 无游标路径（head 为空的退化压缩）：维持旧行为的提示文本（仅首次，避免每步重复）。
@@ -428,7 +433,7 @@ export class StepContextBuilder {
     const toolTexts = new Map(
       direct.map((tool) => [
         tool.name,
-        `${tool.description ?? ''} ${JSON.stringify(tool.parameters ?? {})}`,
+        `${tool.description ?? ''} ${ToolExposurePlanner.schemaTextOf(tool.parameters)}`,
       ]),
     );
     const plan = ToolExposurePlanner.plan({

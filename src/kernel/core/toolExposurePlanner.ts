@@ -514,7 +514,7 @@ export class ToolExposurePlanner {
     let used = 0;
     for (const tool of tools) {
       const record = tool as T & { description?: string; parameters?: unknown };
-      const text = `${tool.name} ${record.description ?? ''} ${JSON.stringify(record.parameters ?? {})}`;
+      const text = `${tool.name} ${record.description ?? ''} ${ToolExposurePlanner.schemaTextOf(record.parameters)}`;
       const cost = Math.ceil(text.length / 4);
       if (!always.has(tool.name) && visible.length > 0 && used + cost > budgetTokens) {
         deferred.push(tool);
@@ -528,6 +528,28 @@ export class ToolExposurePlanner {
 
   /** BM25 检索缺省保留名额。 */
   private static readonly DEFAULT_RETRIEVAL_TOP_K = 8;
+
+  /**
+   * 工具参数 schema → JSON 文本（按**参数对象身份**缓存，M8-P1）。
+   *
+   * 为什么：工具定义在会话内静态，但 schema 文本每步被序列化两处（toolTexts 语料构建 +
+   * {@link ToolExposurePlanner.boundBySchemaBudget} 预算兜底），30 工具实测 0.64ms/步
+   * （RESEARCH-2026-11）。WeakMap 与 `toolTokenCache` 同模式：注册表热卸载后条目随定义对象回收。
+   * 非对象输入不缓存（罕见且便宜）；undefined → `'{}'`、null → `'null'`，与
+   * `JSON.stringify(parameters ?? {})` 逐位一致。
+   */
+  private static readonly schemaTexts = new WeakMap<object, string>();
+
+  /** 取参数 schema 的 JSON 文本（命中身份缓存则零序列化）。 */
+  public static schemaTextOf(parameters: unknown): string {
+    if (parameters === undefined) return '{}';
+    if (parameters === null || typeof parameters !== 'object') return JSON.stringify(parameters);
+    const cached = ToolExposurePlanner.schemaTexts.get(parameters);
+    if (cached !== undefined) return cached;
+    const text = JSON.stringify(parameters);
+    ToolExposurePlanner.schemaTexts.set(parameters, text);
+    return text;
+  }
 
   /**
    * 名字升序（**确定性**；不依赖 `localeCompare`，避免随 ICU/区域设置变化）。

@@ -396,13 +396,13 @@ const GATES = {
     },
   },
   'm8-serialization-shortcircuit': {
-    title: '每步序列化短路：游标短路行为测试同行 + 指纹 toolCalls 身份键缓存（toolCallKeyCache）+ schema 序列化缓存（schemaTextCache）',
+    title: '每步序列化短路：游标短路行为测试同行 + 指纹 toolCalls 身份键缓存（toolCallKeyCache）+ schema 序列化缓存（schemaTextOf）',
     run() {
       const builder = read('src/kernel/core/stepContextBuilder.ts');
       const compactor = read('src/kernel/context/contextCompactor.ts');
       const test = read('tests/unit/perfShortCircuits.test.ts');
       const testId = test.includes('m8-serialization-shortcircuit');
-      const schemaCache = builder.includes('schemaTextCache');
+      const schemaCache = builder.includes('schemaTextOf');
       const toolCallKeyCache = compactor.includes('toolCallKeyCache');
       const ok = testId && schemaCache && toolCallKeyCache;
       return {
