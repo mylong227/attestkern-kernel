@@ -359,6 +359,64 @@ const GATES = {
       return { ok: bad.length === 0 && files.length > 0, detail: `${String(files.length)} 示例 / 越界 ${String(bad.length)}` };
     },
   },
+
+  'm8-bench-harness': {
+    title: 'bench harness 在位（scripts/bench/run.mjs + npm run bench 带 --expose-gc）',
+    run: () => {
+      const benchScript = typeof pkg.scripts?.bench === 'string' ? pkg.scripts.bench : '';
+      const ok = exists('scripts/bench/run.mjs') && benchScript.includes('--expose-gc');
+      return { ok, detail: ok ? 'harness + npm run bench' : `run.mjs=${String(exists('scripts/bench/run.mjs'))} bench="${benchScript}"` };
+    },
+  },
+  'm8-research-doc': {
+    title: '调研底稿在位：基线数字 + retention 口径 + 前后对照表（docs/RESEARCH-2026-11.md）',
+    run() {
+      if (!exists('docs/RESEARCH-2026-11.md')) return { ok: false, detail: '缺 docs/RESEARCH-2026-11.md' };
+      const text = read('docs/RESEARCH-2026-11.md');
+      const need = ['## 2. 基线', 'retainedOverTranscript', '## 5. 前后对照'];
+      const missing = need.filter((k) => !text.includes(k));
+      return { ok: missing.length === 0, detail: missing.length === 0 ? '底稿齐' : `缺 ${missing.join(' / ')}` };
+    },
+  },
+  'm8-memory-multipliers': {
+    title: '转录副本收敛：投影缓存不再滞留全量事件副本（前缀身份标记 lastEventRef）+ TokenEstimator 单例共享',
+    run() {
+      const assembler = read('src/kernel/context/contextAssembler.ts');
+      const breakdown = read('src/kernel/context/contextBreakdownEstimator.ts');
+      const noEventsCopy = !assembler.includes('events: [...events]');
+      const prefixMark = assembler.includes('lastEventRef');
+      const estimatorShared = !/new TokenEstimator\(\)/.test(breakdown);
+      const ok = noEventsCopy && prefixMark && estimatorShared;
+      return {
+        ok,
+        detail: `eventsCopy=${String(!noEventsCopy)} prefixMark=${String(prefixMark)} estimatorShared=${String(estimatorShared)}`,
+      };
+    },
+  },
+  'm8-serialization-shortcircuit': {
+    title: '每步序列化短路：游标短路行为测试同行 + 指纹 toolCalls 身份键缓存（toolCallKeyCache）+ schema 序列化缓存（schemaTextCache）',
+    run() {
+      const builder = read('src/kernel/core/stepContextBuilder.ts');
+      const compactor = read('src/kernel/context/contextCompactor.ts');
+      const test = read('tests/unit/perfShortCircuits.test.ts');
+      const testId = test.includes('m8-serialization-shortcircuit');
+      const schemaCache = builder.includes('schemaTextCache');
+      const toolCallKeyCache = compactor.includes('toolCallKeyCache');
+      const ok = testId && schemaCache && toolCallKeyCache;
+      return {
+        ok,
+        detail: `test=${String(testId)} schemaCache=${String(schemaCache)} toolCallKeyCache=${String(toolCallKeyCache)}`,
+      };
+    },
+  },
+  'm8-eventlog-snapshot': {
+    title: '事件日志读路径走失效即重建快照（appendOnlyEventLog snapshotCache）',
+    run() {
+      const log = read('src/kernel/core/appendOnlyEventLog.ts');
+      const ok = log.includes('snapshotCache');
+      return { ok, detail: `snapshotCache=${String(ok)}` };
+    },
+  },
 };
 
 /**
