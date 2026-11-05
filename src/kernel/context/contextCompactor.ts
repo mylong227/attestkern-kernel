@@ -231,6 +231,19 @@ export class ContextCompactor {
   }
 
   /**
+   * 内部估算器的只读访问器（供 `StepRunner` 的容量分解器共享同一实例）。
+   *
+   * 为什么暴露：`ContextBreakdownEstimator` 缺省自建一套 `TokenEstimator`，与本类的内部
+   * 实例构成**两套并行缓存栈**——同一批消息的记账文本与计数被各缓存一份（per-message
+   * WeakMap + 512-LRU ×2），长会话白滞留约一份转录体积（RESEARCH-2026-11 实测滞留/转录比
+   * 5.1× 的主要可去项）。注入同一实例后两栈合一，原生下沉也只有一个事实源。
+   * @returns 本类内部使用的 TokenEstimator（原生下沉经 {@link ContextCompactor.setNativeEstimator}）。
+   */
+  public estimatorOf(): TokenEstimator {
+    return this.estimator;
+  }
+
+  /**
    * 生效压缩阈值：给了 contextWindowTokens 则 0.8×window 优先。
    *
    * 若注入了校准器且样本 ≥5，按 `factor = actual/estimated` 修正该**自动档**阈值：

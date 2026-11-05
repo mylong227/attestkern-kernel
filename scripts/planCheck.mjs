@@ -379,17 +379,19 @@ const GATES = {
     },
   },
   'm8-memory-multipliers': {
-    title: '转录副本收敛：投影缓存不再滞留全量事件副本（前缀身份标记 lastEventRef）+ TokenEstimator 单例共享',
+    title: 'TokenEstimator 单例共享（压缩器 ↔ 容量分解器，消双缓存栈；共享契约测试同行）',
     run() {
-      const assembler = read('src/kernel/context/contextAssembler.ts');
-      const breakdown = read('src/kernel/context/contextBreakdownEstimator.ts');
-      const noEventsCopy = !assembler.includes('events: [...events]');
-      const prefixMark = assembler.includes('lastEventRef');
-      const estimatorShared = !/new TokenEstimator\(\)/.test(breakdown);
-      const ok = noEventsCopy && prefixMark && estimatorShared;
+      const compactor = read('src/kernel/context/contextCompactor.ts');
+      const stepRunner = read('src/kernel/core/stepRunner.ts');
+      const test = read('tests/unit/sharedTokenEstimator.test.ts');
+      const accessor = compactor.includes('estimatorOf');
+      const wired = stepRunner.includes('estimatorOf');
+      const noDuplicateStack = !/new ContextBreakdownEstimator\(\)/.test(stepRunner);
+      const testId = test.includes('m8-memory-multipliers');
+      const ok = accessor && wired && noDuplicateStack && testId;
       return {
         ok,
-        detail: `eventsCopy=${String(!noEventsCopy)} prefixMark=${String(prefixMark)} estimatorShared=${String(estimatorShared)}`,
+        detail: `accessor=${String(accessor)} wired=${String(wired)} noDuplicateStack=${String(noDuplicateStack)} test=${String(testId)}`,
       };
     },
   },

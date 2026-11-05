@@ -9,6 +9,7 @@ import type {
 import { ModelFinishReasons } from '../util/modelFinishReasons.ts';
 import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
 import { ContextBreakdownEstimator } from '../context/contextBreakdownEstimator.ts';
+import { TokenEstimator } from '../context/tokenEstimator.ts';
 import { StepContextBuilder } from './stepContextBuilder.ts';
 import { StepToolExecutor } from './stepToolExecutor.ts';
 import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
@@ -35,7 +36,7 @@ export class StepRunner {
   private readonly contextBuilder: StepContextBuilder;
   private readonly toolExecutor: StepToolExecutor;
   /** 上下文容量分解器：在发请求的同一位置对「实际送出的消息 + 工具」取实测快照。 */
-  private readonly breakdown = new ContextBreakdownEstimator();
+  private readonly breakdown: ContextBreakdownEstimator;
   /** 本步模型发出的工具调用（V2 失控检测观测用；text/empty 步为空数组）。 */
   private lastToolCalls: readonly ToolCall[] = [];
   /** 本步工具结果（LoopGuard 的 `redundant-result` 检测用；无工具步为空数组）。 */
@@ -107,6 +108,11 @@ export class StepRunner {
   public constructor(private readonly deps: StepRunnerDeps) {
     this.contextBuilder = new StepContextBuilder(deps);
     this.toolExecutor = new StepToolExecutor(deps);
+    // 与压缩器共享同一 TokenEstimator：容量分解器与压缩路径的两套并行缓存栈合一
+    // （M8-P2，见 ContextCompactor.estimatorOf 说明）；无压缩器的退路保持原行为。
+    this.breakdown = new ContextBreakdownEstimator(
+      deps.compactor !== undefined ? deps.compactor.estimatorOf() : new TokenEstimator(),
+    );
     this.lastModelName = deps.model.name;
   }
 
