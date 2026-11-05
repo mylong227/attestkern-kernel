@@ -57,6 +57,11 @@
 | M4 切片收口（盘点并账） | ✅ done | 20 h | m4-metaphor-zero, m4-zero-inbound, m4-source-lines, m4-unreachable-lines, m4-gate-bypass, m4-maturity-evidence, m4-public-45 |
 | M8 效率与内存收口（调研底稿 [RESEARCH-2026-11.md](RESEARCH-2026-11.md)） | ✅ done | 16 h | m8-bench-harness, m8-research-doc, m8-memory-multipliers, m8-serialization-shortcircuit, m8-eventlog-snapshot |
 
+> M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
+> 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
+> 管线（热稳态本就 ~1 ms）而在冷索引（3.1s 一次性）与稳态重复序列化（指纹 14.2×、
+> schema 137×）。P3 五项按「实测过关才做」全部不做，理由记录在调研底稿 §4。
+
 ---
 
 ## 4. 里程碑
