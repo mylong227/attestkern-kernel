@@ -49,6 +49,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "npm run build && node examples/headless.mjs",
+    "bench": "npm run build && node --expose-gc scripts/bench/run.mjs",
     "api:check": "node scripts/apiSurface.mjs --check",
     "boundary:check": "node scripts/boundaryCheck.mjs",
     "plan:check": "node scripts/planCheck.mjs",
