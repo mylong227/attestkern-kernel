@@ -958,6 +958,7 @@ const GATES = {
       let checked = 0;
       let missing = 0;
       for (const [key, value] of Object.entries(exportsMap)) {
+        if (key.includes('*')) continue;
         const target = typeof value === 'string' ? value : value?.default;
         if (typeof target !== 'string' || !target.startsWith('./dist/')) continue;
         checked += 1;
