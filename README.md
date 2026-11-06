@@ -49,7 +49,8 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 
 工作台地址在 `kernel.capabilities().workbench.url`；回执包经 `kernel.receipts.pack()`
 导出、`verifyAuditPack` 离线复核；MCP 客户端在 `config.mcpServers` 非空时自动连接，
-`mcpServe: true` 则把本内核作为 MCP 服务端发布（外部客户端与本地同一道审批/沙箱门禁）。
+`mcpServe: true` 则把本内核作为 MCP 服务端发布（外部客户端与本地同一道审批/沙箱门禁）；
+`telemetry: true` 自动落长期运行哈希链（`kernel.telemetry.verify()` 可复核）。
 每一项都可关（`workbench: false` / `receipts: false`），其余内核配置经 `config` 透传。
 完整选项、能力对照表与手动接线方式见 [docs/API.md](docs/API.md) §1；
 `OmniKernel` 等完整类型经 `@omniharness/kernel/embed` 导入。
@@ -105,7 +106,7 @@ npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **94 文件 / 519 用例**（含 41 个自上游回迁的判据文件），锁契约面：事件顺序、
+`npm test` 当前 **98 文件 / 536 用例**（含 41 个自上游回迁的判据文件），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。

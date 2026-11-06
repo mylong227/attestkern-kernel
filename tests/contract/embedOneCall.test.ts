@@ -8,7 +8,7 @@
  *  3. 逃生口仍在：`runtime` 暴露全部端口，`config` 可透传任意内核配置；
  *  4. `close()` 幂等并真的释放资源（MCP 反注册、工作台关端口）。
  *
- * 只经公开入口（`src/embed.ts`）与公开顶层的端口类型导入。
+ * 只经公开入口（顶层 `src/index.ts`；句柄类型经 `src/embed.ts`）与公开端口类型导入。
  */
 import assert from 'node:assert/strict';
 import { mkdtemp } from 'node:fs/promises';
@@ -22,6 +22,9 @@ import {
   MockModel,
   PassthroughSandbox,
   verifyAuditPack,
+  type EventPort,
+  type ModelPort,
+  type SessionEvent,
 } from '../../src/index.ts';
 import { createOmniKernel, type OmniKernel } from '../../src/embed.ts';
 import type {
@@ -218,3 +221,176 @@ test('m11-embed-mcp：配置 mcpServers 即连接并注册远端工具，close �
     'close 必须反注册远端工具',
   );
 });
+
+test('m11-embed-events-fanout：显式 events 与工作台 hub 都收到同一份事件', async () => {
+  const seen: SessionEvent[] = [];
+  const collector: EventPort = {
+    name: 'test-collector',
+    emit: (event) => {
+      seen.push(event);
+    },
+  };
+  const kernel = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: true,
+    receipts: false,
+    config: { events: collector, maxSteps: 4 },
+  });
+  try {
+    const result = await kernel.runTask('执行一条命令');
+    assert.ok(seen.some((event) => event.type === 'tool_call'), '显式 EventPort 应收到 tool_call');
+    assert.ok(seen.some((event) => event.type === 'assistant'), '显式 EventPort 应收到 assistant');
+    // 工作台 hub 同时收到同一份事件（state 能投影出工具结果）。
+    const base = `http://${kernel.workbench?.host ?? '127.0.0.1'}:${String(kernel.workbench?.port ?? 0)}`;
+    const state = await getJson(`${base}/api/sessions/${result.sessionId}/state`);
+    const messages = state['messages'] as readonly { kind: string; toolName?: string }[];
+    assert.ok(messages.some((message) => message.kind === 'tool' && message.toolName === 'shell'));
+  } finally {
+    await kernel.close();
+  }
+});
+
+test('m11-embed-receipts-off：未签名回执如实 signature:null，signSummary 拒绝签发', async () => {
+  const kernel = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: false,
+    receipts: { sign: false, issuerId: 'unsigned-demo' },
+  });
+  try {
+    await kernel.runTask('执行一条命令');
+    await kernel.receipts?.flush();
+    const handle = kernel.receipts;
+    assert.ok(handle !== undefined);
+    assert.equal(handle.signed, false);
+    assert.equal(handle.anchored, false);
+    assert.equal(handle.chain.length(), 1);
+    assert.ok(handle.pack().receipts.every((receipt) => receipt.signature === null));
+    assert.deepEqual(handle.trustStore(), {});
+    await assert.rejects(handle.signSummary(), /signer/);
+  } finally {
+    await kernel.close();
+  }
+
+  // sign:false 与 signer 同时给是配置矛盾：fail-closed，不静默取舍。
+  const fakeSigner = {
+    kid: 'k',
+    alg: 'EdDSA' as const,
+    sign: async (bytes: Uint8Array) => bytes,
+  };
+  await assert.rejects(
+    createOmniKernel({
+      workspaceRoot: await workspace(),
+      model: new MockModel(),
+      storage: new MemoryStorage(),
+      workbench: false,
+      receipts: { sign: false, signer: fakeSigner },
+    }),
+    /互斥/,
+  );
+});
+
+test('m11-embed-config-passthrough：config 透传真的生效（planMode / turnDiff / skills）', async () => {
+  const textModel: ModelPort = {
+    name: 'noop',
+    generate: async () => ({ text: 'ok' }),
+  };
+  const kernel = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: textModel,
+    storage: new MemoryStorage(),
+    workbench: false,
+    receipts: false,
+    config: {
+      planMode: true,
+      turnDiff: false,
+      skills: [{ name: 'demo-skill', description: '演示', instructions: '只做演示' }],
+    },
+  });
+  try {
+    assert.equal(kernel.capabilities().planMode, true);
+    assert.equal(kernel.runtime.turnDiff, undefined);
+    assert.ok(
+      kernel.config.skillRegistry.list().some((skill) => skill.name === 'demo-skill'),
+      '注入的技能应进入运行时注册表',
+    );
+  } finally {
+    await kernel.close();
+  }
+});
+
+test('m11-embed-mcp-serve-failclosed：非回环绑定无令牌直接拒绝', async () => {
+  await assert.rejects(
+    createOmniKernel({
+      workspaceRoot: await workspace(),
+      model: new MockModel(),
+      storage: new MemoryStorage(),
+      workbench: false,
+      receipts: false,
+      mcpServe: { host: '0.0.0.0' },
+    }),
+  );
+});
+
+test('m11-embed-telemetry：telemetry:true 自动落盘哈希链，record/verify 可用', async () => {
+  const kernel = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    workbench: false,
+    receipts: false,
+    telemetry: true,
+  });
+  try {
+    const handle = kernel.telemetry;
+    assert.ok(handle !== undefined, 'telemetry:true 应构造遥测端口');
+    const seq = handle.record({
+      id: 't1',
+      kind: 'selfcheck',
+      operator: 'suite',
+      configSnapshot: {},
+      metrics: { latencyMs: 1 },
+      verdict: 'pass',
+      provenance: 'production',
+    });
+    assert.equal(seq, 1);
+    const report = handle.verify();
+    assert.equal(report.ok, true);
+    assert.equal(report.count, 1);
+    assert.equal(kernel.capabilities().telemetry, true);
+  } finally {
+    await kernel.close();
+  }
+
+  // 显式 false 必须压过 config.runtimeTelemetry（「关」不能被子配置重新打开）。
+  const fakeTelemetry = {
+    name: 'fake-telemetry',
+    record: () => undefined,
+    read: () => [],
+    verify: () => ({ ok: true, count: 0 }),
+  };
+  const off = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    workbench: false,
+    receipts: false,
+    telemetry: false,
+    config: { runtimeTelemetry: fakeTelemetry },
+  });
+  try {
+    assert.equal(off.capabilities().telemetry, false);
+    assert.equal(off.telemetry, undefined);
+  } finally {
+    await off.close();
+  }
+});
+
+

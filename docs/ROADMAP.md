@@ -35,7 +35,7 @@
 | ---- | ---- | ---- |
 | **D90（2027-02-01）** | 至少 1 个**外部**安装或使用反馈（npm 下载 / issue / 下游仓库钉版本） | ⏳ 0（尚未发布到 npm） |
 | **D90** | OmniHarness 钉内核版本并跑通全量回归 | ⏳ 未开始 |
-| **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 60 / 60；契约 97 例（单元总 519） |
+| **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 60 / 60；契约 102 例（单元总 536） |
 | **D180** | 适配器归属裁决执行完（`laya` 移出、`@beta` 组复核） | ✅ laya 已迁出；`@beta` 三组 9 文件 |
 
 北极星不达标时的**默认动作是收缩，不是加功能**：不拆仓、不加公开面、不写第二套 CLI。
@@ -58,8 +58,9 @@
 | M8 效率与内存收口（调研底稿 [RESEARCH-2026-11.md](RESEARCH-2026-11.md)） | ✅ done | 16 h | m8-bench-harness, m8-research-doc, m8-memory-multipliers, m8-serialization-shortcircuit, m8-eventlog-snapshot |
 | M9 硬化收口（接线审计 [WIRING.md](WIRING.md) + 毛边 + 压力） | ✅ done | 14 h | m9-wiring-audit, m9-polish, m9-stress |
 | M10 缺口补完（取消 / 尾摘要 / mcpServers） | ✅ done | 8 h | m10-cancel-propagation, m10-signed-summary, m10-mcp-servers-wired |
-| M11 一次接入收口（`./embed`） | ✅ done | 6 h | m11-embed-entry, m11-embed-evidence |
+| M11 一次接入收口（`./embed`） | ✅ done | 6 h | m11-embed-entry, m11-embed-evidence, m11-embed-minimal |
 | M12 架构图谱与数学不变量 | ✅ done | 10 h | m12-arch-graph, m12-math-invariants |
+| M13 数学覆盖二期（调度/估算/覆盖率/回执并发） | ✅ done | 6 h | m13-math-expansion |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -104,10 +105,10 @@
 
 | 工作项 | 结果 |
 | ------ | ---- |
-| 一次接入入口 | 顶层新增 `createOmniKernel`（腾出 `AgentFactory` 的第 60 位；后者下沉为内部件），并保留 `@omniharness/kernel/embed` 作为完整选项/句柄类型面：主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE + MCP 客户端 + MCP 服务端（可选）+ 回执链一次装配；`examples/embed.mjs` 只留 6 行核心；公开面仍 60/60 |
+| 一次接入入口 | 顶层新增 `createOmniKernel`（腾出 `AgentFactory` 的第 60 位；后者下沉为内部件），并保留 `@omniharness/kernel/embed` 作为完整选项/句柄类型面：主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE + MCP 客户端 + MCP 服务端（可选）+ 遥测（可选）+ 回执链一次装配；`examples/embed.mjs` 只留 6 行核心；公开面仍 60/60 |
 | 能力可核对 | `kernel.capabilities()` 实时列出工具数 / 工作台地址 / 回执条数 / MCP 工具 / 审批 / 沙箱 / embedding / evolution / native / telemetry；「全部能力」不再靠读代码猜 |
 | 生命周期与安全默认 | `close()` 幂等（取消回合 → 关 MCP → 落回执 → 冲刷事件 → 关工作台）；模型缺省 `MockModel` 且不读本机凭据，审批/沙箱保持 fail-closed，工作台回环绑定，MCP 未配置零连接 |
-| 判据 | `tests/contract/embedOneCall.test.ts`：工具回合 + 工作台投影 + 审计包真实验签 + MCP 连接/反注册 + `close()` 幂等；文档 [API.md §1](API.md) / README 快速开始 / [WIRING.md](WIRING.md) 声明对照 |
+| 判据 | `tests/contract/embedOneCall.test.ts`（7 例）：工具回合 + 工作台投影 + 审计包真实验签 + MCP 客户端/服务端 + 事件扇出 + 未签名语义 + config 透传 + fail-closed；`m11-embed-minimal` 机检示例 ≤60 行且只经顶层；文档 [API.md §1](API.md) / README 快速开始 / [WIRING.md](WIRING.md) 声明对照 |
 
 > M11 复盘：M9 接线审计把「声明未接线」变成了红灯，但**宿主侧的重复接线**不在它的口径里——
 > 应用仓库仍要用 17 个生成域文件把内核内部路径收敛起来。`createOmniKernel` 的取舍是：**把组合根
@@ -130,6 +131,22 @@
 > 但 `contracts → 根入口` 有 4 条回指（错误目录/版本常量住在根实现里）——已迁到契约层。
 > 数学侧的最大收获不是多测了几个函数，而是**把「哪些只是工程近似」写进了文档**：
 > 背包有精确最优对拍，UCB1 只钉骨架不声称 regret 界，公平调度不声称偏差界。
+
+### M13 数学覆盖二期 ✅
+
+**目标**：把属性测试从「算法样例」扩到**并发/调度/计量/估算**四类容易被直觉骗过的面。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 新增属性套件 | `fairScheduler`（等权服务量差额 ≤2、并发 ≤ limit、排队取消）、`tokenEstimator`（单调/可加/开销/缓存不变性）、`rewardCoverage`（计数自洽/差分可加/异常归口）、`receiptsConcurrency`（异步 signer 任意 N 并发线性 + 摘要=链尾） |
+| 规模 | 属性测试 5 → **9 文件 / 20 → 32 属性**，全部固定 seed、失败可复现 |
+| 文档 | [MATH.md](MATH.md) 覆盖矩阵新增 4 行；SFQ 从「示例级判据」升级为属性判据；诚实边界不变（仍不声称 regret/偏差界证明） |
+| 判据 | `m13-math-expansion`（≥8 文件 / ≥28 属性 + 4 个新套件均在矩阵中） |
+
+> M13 复盘：这四类算法的共同点是「单点用例很容易全绿，但性质在边界上会破」——
+> 调度器在 40 个任务下是否真的不让某会话饿死、Token 估算在混合中英文时是否单调、
+> 覆盖率在 0 样本时是否除零、回执链在异步签名下是否还线性。属性测试把它们变成
+> 「任意 N + 固定 seed」的断言，同时不引入第三方向量库。
 
 ---
 
@@ -232,9 +249,11 @@ headless 示例只经公开入口。
 | `m10-signed-summary` | auto | 链尾摘要签发 + 复核器验签/比对（尾篡改可检出） | `ReceiptChain.signSummary` + `tests/contract/receiptSummary.test.ts` |
 | `m10-mcp-servers-wired` | auto | `config.mcpServers` 透传并真正连接/注册（auth 生效） | `mcpServersBridge` + `tests/contract/mcpServersWiring.test.ts` |
 | `m11-embed-entry` | auto | 顶层 `createOmniKernel` + `./embed` 类型面 + 示例/README 使用 + 公开面仍 ≤60 | `scripts/planCheck.mjs` |
-| `m11-embed-evidence` | auto | 一次接入的证据：工具回合 / 工作台投影 / 审计包验签 / MCP 连接与反注册 / close 幂等由同一契约测试钉住 | `tests/contract/embedOneCall.test.ts` |
+| `m11-embed-evidence` | auto | 一次接入的证据：工具回合 / 工作台投影 / 审计包验签 / MCP 双向 / 事件扇出 / 未签名语义 / config 透传由同一契约测试钉住 | `tests/contract/embedOneCall.test.ts` |
+| `m11-embed-minimal` | auto | 最小接入可机检：示例只经顶层、非注释代码 ≤60 行、只调一次 `createOmniKernel` | `scripts/planCheck.mjs` |
 | `m12-arch-graph` | auto | 运行时依赖无环 + 跨层边合法 + [ARCHITECTURE.md](ARCHITECTURE.md) 快照一致 | `scripts/archCheck.mjs` |
 | `m12-math-invariants` | auto | 属性测试 ≥4 文件 / ≥12 属性 + 覆盖矩阵与诚实边界在案 | `tests/property/` + [MATH.md](MATH.md) |
+| `m13-math-expansion` | auto | 属性测试 ≥8 文件 / ≥28 属性，调度/估算/覆盖率/回执并发四套件在矩阵中 | `tests/property/` + [MATH.md](MATH.md) |
 
 ---
 

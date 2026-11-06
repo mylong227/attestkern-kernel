@@ -75,6 +75,8 @@ import { WorkbenchHub } from '../workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../workbench/workbenchServer.ts';
 import { McpServersBridge, startMcpServers } from '../adapters/mcp/mcpServersBridge.ts';
 import { McpHttpAssembly } from '../adapters/mcp/mcpHttpAssembly.ts';
+import { JsonlRuntimeTelemetry } from '../adapters/telemetry/jsonlRuntimeTelemetry.ts';
+import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
 import { log } from '../util/logger.ts';
 
 /** 工作台选项（缺省回环 + 内核分配端口）。 */
@@ -133,6 +135,14 @@ export interface OmniKernelMcpServeOptions {
   readonly readTimeoutMs?: number | undefined;
 }
 
+/** 长期运行遥测选项（`true` = 缺省落 `<workspace>/.omniharness/telemetry`）。 */
+export interface OmniKernelTelemetryOptions {
+  /** 落盘目录（文件固定名 `runtime-telemetry.log`）。 */
+  readonly dir?: string | undefined;
+  /** 直接指定文件路径（优先于 `dir`）。 */
+  readonly path?: string | undefined;
+}
+
 /**
  * `createOmniKernel` 入参。
  *
@@ -162,6 +172,8 @@ export interface OmniKernelInput {
   readonly mcp?: OmniKernelMcpOptions | undefined;
   /** MCP **服务端**发布：`true` 或缺省选项对象即回环启动；缺省（undefined/false）不发布。 */
   readonly mcpServe?: boolean | OmniKernelMcpServeOptions | undefined;
+  /** 长期运行遥测：`true` 落缺省目录，或给目录/文件/端口；缺省沿用 `config.runtimeTelemetry`。 */
+  readonly telemetry?: boolean | OmniKernelTelemetryOptions | RuntimeTelemetryPort | undefined;
   /** 回执：`false` 关闭；缺省（undefined/true）自动签工具回执。 */
   readonly receipts?: boolean | OmniKernelReceiptOptions | undefined;
 }
@@ -269,6 +281,8 @@ export class OmniKernel {
   public readonly mcpServe: OmniKernelMcpServeHandle | undefined;
   /** 回执句柄（`receipts: false` 时 undefined）。 */
   public readonly receipts: OmniKernelReceiptsHandle | undefined;
+  /** 长期运行遥测端口（`telemetry` 未启用时 undefined）。 */
+  public readonly telemetry: RuntimeTelemetryPort | undefined;
 
   /** 本句柄最终生效的事件端口（已含工作台扇出与回执观察）。 */
   private readonly events: EventPort;
@@ -287,6 +301,7 @@ export class OmniKernel {
     readonly mcp?: OmniKernelMcpHandle | undefined;
     readonly mcpServe?: OmniKernelMcpServeHandle | undefined;
     readonly receipts?: OmniKernelReceiptsHandle | undefined;
+    readonly telemetry?: RuntimeTelemetryPort | undefined;
   }) {
     this.workspaceRoot = parts.workspaceRoot;
     this.config = parts.config;
@@ -299,6 +314,7 @@ export class OmniKernel {
     this.mcp = parts.mcp;
     this.mcpServe = parts.mcpServe;
     this.receipts = parts.receipts;
+    this.telemetry = parts.telemetry;
   }
 
   /** 执行一次新任务（委托 `Agent.runTask`）。 */
@@ -455,6 +471,10 @@ export async function createOmniKernel(input: OmniKernelInput = {}): Promise<Omn
 
   const userResponder: UserResponder | undefined = configPart.userResponder ?? hub;
   const mcpServers = input.mcpServers ?? configPart.mcpServers;
+  const telemetry =
+    input.telemetry === false
+      ? undefined
+      : (resolveTelemetry(input.telemetry, workspaceRoot) ?? configPart.runtimeTelemetry);
 
   const config = ConfigFactory.build({
     ...configPart,
@@ -467,6 +487,8 @@ export async function createOmniKernel(input: OmniKernelInput = {}): Promise<Omn
     ...(mcpServers === undefined ? {} : { mcpServers }),
     ...(input.approvals === undefined ? {} : { approvals: input.approvals }),
     ...(input.sandbox === undefined ? {} : { sandbox: input.sandbox }),
+    // 显式 undefined 也要写回：`telemetry:false` 必须能压过 `config.runtimeTelemetry`。
+    runtimeTelemetry: telemetry,
   });
   const runtime = Runtime.createRuntime(config);
   const agent = new Agent(runtime);
@@ -573,6 +595,7 @@ export async function createOmniKernel(input: OmniKernelInput = {}): Promise<Omn
     ...(mcp === undefined ? {} : { mcp }),
     ...(mcpServe === undefined ? {} : { mcpServe }),
     ...(receipts === undefined ? {} : { receipts: receipts.handle }),
+    ...(telemetry === undefined ? {} : { telemetry }),
   });
 }
 
@@ -580,6 +603,42 @@ export async function createOmniKernel(input: OmniKernelInput = {}): Promise<Omn
 interface ReceiptsBundle {
   readonly handle: OmniKernelReceiptsHandle;
   readonly recorder: ActionReceiptRecorder;
+}
+
+/**
+ * 解析遥测开关：`true` = 缺省目录；`{dir|path}` = 落盘选项；端口 = 原样；缺省/`false` = 不启用。
+ * @param input 入参。
+ * @param workspaceRoot 工作区根（缺省目录用）。
+ * @returns 遥测端口；不启用时为 undefined。
+ */
+function resolveTelemetry(
+  input: OmniKernelInput['telemetry'],
+  workspaceRoot: string,
+): RuntimeTelemetryPort | undefined {
+  if (input === undefined || input === false) return undefined;
+  if (isTelemetryPort(input)) return input;
+  if (input === true) {
+    return new JsonlRuntimeTelemetry({ dir: join(workspaceRoot, '.omniharness', 'telemetry') });
+  }
+  return new JsonlRuntimeTelemetry({
+    ...(input.dir === undefined ? {} : { dir: input.dir }),
+    ...(input.path === undefined ? {} : { path: input.path }),
+  });
+}
+
+/**
+ * 判断是否为遥测端口（结构判据：record/read/verify 齐全）。
+ * @param value 任意值。
+ * @returns 是端口时为 true。
+ */
+function isTelemetryPort(value: unknown): value is RuntimeTelemetryPort {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Partial<RuntimeTelemetryPort>;
+  return (
+    typeof candidate.record === 'function' &&
+    typeof candidate.read === 'function' &&
+    typeof candidate.verify === 'function'
+  );
 }
 
 /**

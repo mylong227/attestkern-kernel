@@ -2,6 +2,17 @@
 
 ## 0.1.0-alpha.6 — 2026-11-04
 
+### Added（数学覆盖二期：调度 / 估算 / 覆盖率 / 回执并发，M13，2026-11-06）
+
+- 属性测试从 5 文件 / 20 属性扩到 **9 文件 / 32 属性**（零第三方依赖、固定 seed、失败按
+  `seed+trial` 复现）：
+  - `fairScheduler`：等权会话服务量差额 ≤2、并发 ≤ limit、统计自洽、排队取消不占调度；
+  - `tokenEstimator`：追加字符单调不减、消息列表 = 逐条之和、消息开销恒定、缓存不改变结果；
+  - `rewardCoverage`：samples/verified/coverage 自洽、轮次差分可加、探针异常归不可验证；
+  - `receiptsConcurrency`：异步 signer 下任意 N 并发 seq 连续/前驱成链，任意时刻摘要 = 链尾。
+- [docs/MATH.md](docs/MATH.md) 覆盖矩阵同步（新增 4 行）；SFQ 从「示例级判据」升级为属性判据，
+  仍不声称 regret/偏差界的证明。
+
 ### Added（架构图谱 + 数学不变量，M12，2026-11-06）
 
 - **架构机检**：`npm run arch:check`（`scripts/archCheck.mjs`）——运行时依赖图 Tarjan SCC
@@ -24,9 +35,9 @@
 - **`createOmniKernel(options)`**（顶层第 60 个符号；完整选项/句柄类型经
   `@omniharness/kernel/embed`）：把「宿主真正用起来」所需的胶水收进内核一次——主循环、内置
   工具/记忆/技能/计划/检索、工作台 HTTP/SSE、MCP 客户端（`config.mcpServers`）、MCP 服务端
-  发布（`mcpServe`，缺省关）、回执链（每次工具调用自动入链 + Ed25519 签名）一次装配；
-  宿主只留 6 行（`examples/embed.mjs`）。此前这些接线要每个宿主各写一遍（应用仓库的生成式
-  对接面 + 122 文件 `kernel-compat` 的成因）。
+  发布（`mcpServe`，缺省关）、长期运行遥测（`telemetry`，缺省关）、回执链（每次工具调用
+  自动入链 + Ed25519 签名）一次装配；宿主只留 6 行（`examples/embed.mjs`）。此前这些接线
+  要每个宿主各写一遍（应用仓库的生成式对接面 + 122 文件 `kernel-compat` 的成因）。
 - **BREAKING（顶层符号位交换）**：`AgentFactory` 移出顶层（下沉为内部件；`new Agent(runtime)`
   等价，且它从未被公开文档外的消费者使用），第 60 位让给 `createOmniKernel`；需要按运行时
   造 Agent 的调用方改用 `Agent` 构造器。`scripts/api-golden.json` 同批更新。
@@ -37,8 +48,9 @@
 - **生命周期收口**：`close()` 幂等，按「取消在跑回合 → 关 MCP → 落回执 → 冲刷事件 → 关工作台」
   顺序释放；`config` 透传任意 `OmniHarnessConfig` 字段，新增内核能力不需要同步改接入接口。
 - 判据：`tests/contract/embedOneCall.test.ts`（工具回合 + 工作台投影 + 审计包真实验签 +
-  MCP 客户端连接/反注册 + MCP 服务端健康与关端口）；示例 `examples/embed.mjs`；
-  文档 `docs/API.md` §1 / README 快速开始。
+  MCP 客户端连接/反注册 + MCP 服务端健康与关端口 + 事件扇出 + 未签名语义 + config 透传 +
+  非回环无令牌 fail-closed）；`m11-embed-minimal` 机检示例只经顶层、≤60 行、只调一次
+  `createOmniKernel`；示例 `examples/embed.mjs`；文档 `docs/API.md` §1 / README 快速开始。
 
 ### Hardened（M10 缺口补完：取消传播 / 尾摘要签发 / mcpServers 装配，2026-11-06）
 

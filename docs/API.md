@@ -73,8 +73,10 @@ try {
 | 主循环 + 内置工具/记忆/技能/计划/待办/检索 | 走 `ConfigFactory` 的完整内置装配（35 个左右工具，随配置变化） | `kernel.agent` / `kernel.runtime` | `config` 透传；`config.tools` 可整体替换工具面 |
 | 会话持久化 | `JsonlStorage(<workspace>/.omniharness/sessions)`，可按 `seq` 回放 | `kernel.storage` | `storage` 传 `MemoryStorage` / 自定义 `StoragePort` |
 | 工作台（SSE / state / answers / audit） | 回环 `127.0.0.1:0` 启动，`close()` 关闭 | `kernel.workbench.server` / `.hub` / `.url` | `workbench: false` 或 `{host,port,token,corsOrigin,discoverSessions}` |
-| 回执链 | 每次工具调用自动入链；缺省现场生成 Ed25519 并签名 | `kernel.receipts.pack()` / `.signSummary()` / `.trustStore()` | `receipts: false`；`sign:false` 如实未签名；可注入 `signer` / `anchor` || MCP 客户端 | 仅当 `mcpServers` 非空时连接（stdio / HTTP+SSE + auth），`close()` 反注册 | `kernel.mcp.tools` | `mcpServers` + `mcp.connector/timeoutMs/allowedServers` |
+| 回执链 | 每次工具调用自动入链；缺省现场生成 Ed25519 并签名 | `kernel.receipts.pack()` / `.signSummary()` / `.trustStore()` | `receipts: false`；`sign:false` 如实未签名；可注入 `signer` / `anchor` |
+| MCP 客户端 | 仅当 `mcpServers` 非空时连接（stdio / HTTP+SSE + auth），`close()` 反注册 | `kernel.mcp.tools` | `mcpServers` + `mcp.connector/timeoutMs/allowedServers` |
 | MCP **服务端**发布 | 缺省关闭；`mcpServe: true` 时回环启动 `/mcp`（与本地同一道审批/沙箱门禁） | `kernel.mcpServe.url` | `mcpServe: false`（缺省）/ `{host,port,path,token,corsOrigin}` |
+| 长期运行遥测（哈希链） | 缺省不构造；`telemetry: true` 落 `<workspace>/.omniharness/telemetry` | `kernel.telemetry.record/read/verify` | `telemetry: false` / `{dir,path}` / 注入 `RuntimeTelemetryPort` |
 | 审批 / 沙箱 | 仍是内核安全默认：`DenyApproval` + OS 隔离探测（fail-closed） | `kernel.runtime.approvals` / `.sandbox` | `approvals` / `sandbox` 显式注入 |
 | 能力清单 | 每次调用实时取数，不缓存过期状态 | `kernel.capabilities()` | — |
 
@@ -88,6 +90,18 @@ try {
 > `signature:null`，`signSummary()` 会拒绝签发（不产出「看起来像承诺」的对象）。
 > 自动回执覆盖**内核主循环的工具调用**；外部 MCP 客户端经 `mcpServe` 调进来的调用
 > 与本地同过审批/沙箱门禁，但不在这条自动回执链上（需要时由宿主在 MCP 侧另行签发）。
+
+MCP 服务端最小用法：
+
+```ts
+const kernel = await createOmniKernel({
+  workspaceRoot, model,
+  mcpServe: { token: 'secret' }, // 非回环绑定必须给令牌
+});
+console.log(kernel.mcpServe?.url); // http://127.0.0.1:<port>/mcp
+// GET 同一 URL 是健康/能力自述；POST 是 2026-07-28 无状态 JSON-RPC。
+// 外部调用与本地同一道 gate（审批/沙箱/计划态/RBAC），不因来自网络而豁免。
+```
 
 ### 1.3 输入选项（全部可选）
 
@@ -104,6 +118,7 @@ try {
 | `mcpServers` | `readonly McpServerConfig[]` | 缺省读 `config.mcpServers` |
 | `mcp` | `{connector?, timeoutMs?, allowedServers?}` | MCP 客户端覆盖（测试可注入假连接器） |
 | `mcpServe` | `boolean \| {host, port, path, token, corsOrigin, bodyLimitBytes, readTimeoutMs}` | MCP **服务端**发布；缺省关（外部客户端调本内核时开） |
+| `telemetry` | `boolean \| {dir?, path?} \| RuntimeTelemetryPort` | 长期运行遥测；`true` 自动落盘哈希链，缺省沿用 `config.runtimeTelemetry` |
 | `receipts` | `boolean \| {issuerId?, signer?, sign?, anchor?, toolCalls?}` | `false` 关闭；缺省自动签工具回执 |
 
 **优先级**：顶层便利字段 > `config` 同名字段 > 本文件缺省值。`config` 里给 `events` /
@@ -129,6 +144,7 @@ interface OmniKernel {
     signSummary(): Promise<SignedReceiptSummary>;
     trustStore(): Readonly<Record<string, string>>;
   };
+  telemetry?: RuntimeTelemetryPort;   // record/read/verify；未启用为 undefined
   runTask(prompt, images?, files?, sessionId?): Promise<AgentResult>;
   resume(sessionId, prompt, images?, files?): Promise<AgentResult>;
   fork(sourceSessionId, prompt, images?, files?): Promise<AgentResult>;
@@ -183,6 +199,18 @@ runTask(
   该 id 的存档——看起来像「续跑」，实际是丢历史。要续跑就走 `resume`。
 - `result.sessionId` 用于后续 `storage.load(sessionId)` 与工作台端点；`result.finalText` / `steps` /
   `events` / `truncated` / `aborted` 均在 `AgentResult` 上如实返回（`truncated=true` 不等于任务完成）。
+
+### 1.6 接入成本（可机检）
+
+| 接入方式 | 宿主代码 | 判据 |
+| -------- | -------- | ---- |
+| 一次接入（推荐） | **6 行核心**：选 `workspaceRoot` + `model`，`createOmniKernel` → `runTask` → `capabilities` → `close` | `m11-embed-minimal`：`examples/embed.mjs` 只经顶层、非注释代码 ≤60 行、只调一次 `createOmniKernel` |
+| 手动接线 | 约 25 行 `ConfigFactory` + 3 行工作台 + 4 行 MCP + 回执签发/导出各若干行；每多一种能力就多一段胶水 | `examples/headless.mjs` 保留为对照 |
+
+`tests/contract/embedOneCall.test.ts`（8 例）把「一次接入 = 全部能力」逐项钉住：工具回合、
+工作台投影、审计包真实验签、MCP 客户端连接/反注册、MCP 服务端发布、显式事件扇出、
+未签名回执语义、`config` 透传、非回环无令牌 fail-closed、遥测哈希链落盘。新增能力时
+**先加进 `./embed` 的装配与这份判据**，而不是让消费者再写一层。
 
 ---
 

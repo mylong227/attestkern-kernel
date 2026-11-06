@@ -543,7 +543,7 @@ const GATES = {
   },
   'm11-embed-evidence': {
     title:
-      '一次接入证据：工具回合 / 工作台投影 / 审计包验签 / MCP 连接与反注册 / close 幂等由同一契约测试钉住',
+      '一次接入证据：工具回合 / 工作台投影 / 审计包验签 / MCP 双向 / 事件扇出 / 未签名语义 / config 透传由同一契约测试钉住',
     run() {
       const test = read('tests/contract/embedOneCall.test.ts');
       const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
@@ -551,6 +551,11 @@ const GATES = {
         test.includes('m11-embed-one-call') &&
         test.includes('m11-embed-mcp') &&
         test.includes('m11-embed-mcp-serve') &&
+        test.includes('m11-embed-events-fanout') &&
+        test.includes('m11-embed-receipts-off') &&
+        test.includes('m11-embed-config-passthrough') &&
+        test.includes('m11-embed-mcp-serve-failclosed') &&
+        test.includes('m11-embed-telemetry') &&
         test.includes('verifyAuditPack') &&
         test.includes('api/sessions') &&
         test.includes('capabilities()') &&
@@ -558,10 +563,37 @@ const GATES = {
         embed.includes('ActionReceiptRecorder') &&
         embed.includes('startMcpServers') &&
         embed.includes('McpHttpAssembly') &&
+        embed.includes('JsonlRuntimeTelemetry') &&
         embed.includes('WorkbenchServer.create');
       return {
         ok,
-        detail: `oneCall=${String(test.includes('m11-embed-one-call'))} mcp=${String(test.includes('m11-embed-mcp'))} audit=${String(test.includes('verifyAuditPack'))} recorder=${String(embed.includes('ActionReceiptRecorder'))}`,
+        detail: `oneCall=${String(test.includes('m11-embed-one-call'))} mcp=${String(test.includes('m11-embed-mcp'))} fanout=${String(test.includes('m11-embed-events-fanout'))} unsigned=${String(test.includes('m11-embed-receipts-off'))} recorder=${String(embed.includes('ActionReceiptRecorder'))}`,
+      };
+    },
+  },
+  'm11-embed-minimal': {
+    title: '最小接入可机检：examples/embed.mjs 只经顶层、非注释代码 ≤60 行、只调一次 createOmniKernel',
+    run() {
+      const text = read('examples/embed.mjs');
+      const lines = text
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(
+          (line) =>
+            line !== '' &&
+            !line.startsWith('//') &&
+            !line.startsWith('*') &&
+            !line.startsWith('/*') &&
+            !line.startsWith('*/'),
+        );
+      const specs = [...text.matchAll(/from\s+['"]([^'"]+)['"]/g)].map((match) => match[1]);
+      const topLevelOnly = specs.every(
+        (spec) => spec.startsWith('node:') || spec === '@omniharness/kernel',
+      );
+      const calls = (text.match(/createOmniKernel\s*\(/g) ?? []).length;
+      return {
+        ok: lines.length <= 60 && topLevelOnly && calls === 1,
+        detail: `${String(lines.length)} 行 / 顶层导入=${String(topLevelOnly)} / createOmniKernel=${String(calls)}`,
       };
     },
   },
@@ -601,6 +633,28 @@ const GATES = {
       return {
         ok,
         detail: `${files.length} 文件 / ${cases} 属性 / harness=${String(harness)} / math.md=${String(doc !== '')}`,
+      };
+    },
+  },
+  'm13-math-expansion': {
+    title:
+      '数学覆盖二期：属性测试 ≥8 文件 / ≥28 属性，覆盖调度/估算/覆盖率/回执并发，MATH 矩阵同步',
+    run() {
+      const files = walk('tests/property', '.test.ts');
+      let cases = 0;
+      for (const file of files) cases += (read(file).match(/^\s*test\s*\(/gm) ?? []).length;
+      const doc = exists('docs/MATH.md') ? read('docs/MATH.md') : '';
+      const need = [
+        'fairScheduler.property.test.ts',
+        'tokenEstimator.property.test.ts',
+        'rewardCoverage.property.test.ts',
+        'receiptsConcurrency.property.test.ts',
+      ];
+      const covered = need.filter((name) => doc.includes(name)).length;
+      const ok = files.length >= 8 && cases >= 28 && covered === need.length;
+      return {
+        ok,
+        detail: `${files.length} 文件 / ${cases} 属性 / 矩阵覆盖 ${covered}/${need.length}`,
       };
     },
   },

@@ -24,6 +24,7 @@ export type {
   OmniKernelMcpServeOptions,
   OmniKernelReceiptOptions,
   OmniKernelReceiptsHandle,
+  OmniKernelTelemetryOptions,
   OmniKernelWorkbenchHandle,
   OmniKernelWorkbenchOptions,
 } from './kernel/bootstrap/createOmniKernel.ts';
