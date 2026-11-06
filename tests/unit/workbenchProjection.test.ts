@@ -2,7 +2,7 @@
  * 单元测试：工作台枢纽与状态投影（m6-workbench-bridge 的内核面）。
  *
  * 锁三条性质：
- *  - `projectSession` 纯函数确定性：同输入两次投影逐字节相同；
+ *  - `SessionProjector.project` 纯函数确定性：同输入两次投影逐字节相同；
  *  - 投影口径：工具结果按 callId 配对工具名、reasoning 挂 assistant、压缩游标剔除、
  *    rollback 墓碑成 notice、todo/plan/turn_diff/usage 聚合；
  *  - `WorkbenchHub` 双端口语义：emit 扇出 + 缓冲 + 注册表；ask 挂起 → answer resolve，
@@ -11,7 +11,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import { projectSession, mergeEvents } from '../../src/kernel/workbench/projectSession.ts';
+import { SessionProjector } from '../../src/kernel/workbench/projectSession.ts';
 import { WorkbenchHub } from '../../src/kernel/workbench/workbenchHub.ts';
 import type { SessionEvent } from '../../src/index.ts';
 
@@ -30,7 +30,7 @@ const ev = (
   payload,
 });
 
-describe('projectSession', () => {
+describe('SessionProjector.project', () => {
   test('确定性：同输入两次投影逐字节相同', () => {
     const events = [
       ev('user', { content: '把配置改成 YAML' }, 1),
@@ -40,13 +40,13 @@ describe('projectSession', () => {
       ev('tool_result', { callId: 'c1', ok: true, output: '文件内容' }, 5),
     ];
     assert.equal(
-      JSON.stringify(projectSession(events)),
-      JSON.stringify(projectSession(events)),
+      JSON.stringify(SessionProjector.project(events)),
+      JSON.stringify(SessionProjector.project(events)),
     );
   });
 
   test('口径：reasoning 挂 assistant；tool_result 按 callId 配对工具名与 ok；文件取名字', () => {
-    const state = projectSession([
+    const state = SessionProjector.project([
       ev('reasoning', { content: '想想' }, 1),
       ev('assistant', { content: '动手' }, 2),
       ev('tool_call', { callId: 'c9', name: 'write_file' }, 3),
@@ -62,7 +62,7 @@ describe('projectSession', () => {
   });
 
   test('口径：压缩游标剔除；todo/plan/turn_diff/usage 聚合；rollback 成 notice', () => {
-    const state = projectSession([
+    const state = SessionProjector.project([
       ev('system', { content: 'OMNI_COMPACTION_V1 upTo=3 hash=abc' }, 1),
       ev('system', { content: '环境说明' }, 2),
       ev('todo', { todos: [{ content: 'x', status: 'pending' }] }, 3),
@@ -83,7 +83,7 @@ describe('projectSession', () => {
   test('合并：mergeEvents 按 id 去重，history 在前 live 补后', () => {
     const history = [ev('user', { content: 'a' }, 1)];
     const live = [history[0]!, ev('assistant', { content: 'b' }, 2)];
-    const merged = mergeEvents(history, live);
+    const merged = SessionProjector.mergeEvents(history, live);
     assert.equal(merged.length, 2);
     assert.equal(merged[0]?.type, 'user');
     assert.equal(merged[1]?.type, 'assistant');
@@ -133,19 +133,19 @@ describe('WorkbenchHub', () => {
   });
 });
 
-describe('projectSession（进行中工具）', () => {
+describe('SessionProjector.project（进行中工具）', () => {
   test('pending：已发起未回结果的工具调用呈现为「运行中」，结果到达后消失', () => {
     const base = [
       ev('user', { content: '跑长任务' }, 1),
       ev('tool_call', { callId: 'p1', name: 'shell', args: { command: 'sleep 30' } }, 2),
     ];
-    const running = projectSession(base);
+    const running = SessionProjector.project(base);
     const pending = running.messages.find((m) => m.kind === 'tool');
     assert.equal(pending?.pending, true, '无结果的调用必须呈现 pending');
     assert.equal(pending?.toolName, 'shell');
     assert.equal(pending?.ok, undefined);
 
-    const done = projectSession([...base, ev('tool_result', { callId: 'p1', ok: true, output: '完成' }, 3)]);
+    const done = SessionProjector.project([...base, ev('tool_result', { callId: 'p1', ok: true, output: '完成' }, 3)]);
     const finished = done.messages.find((m) => m.kind === 'tool');
     assert.equal(finished?.pending, undefined, '结果到达后 pending 消失');
     assert.equal(finished?.ok, true);
@@ -159,8 +159,8 @@ describe('projectSession（进行中工具）', () => {
       ev('tool_call', { callId: 'b', name: 'read_file' }, 4),
     ];
     assert.equal(
-      JSON.stringify(projectSession(events)),
-      JSON.stringify(projectSession(events)),
+      JSON.stringify(SessionProjector.project(events)),
+      JSON.stringify(SessionProjector.project(events)),
     );
   });
 });

@@ -29,7 +29,7 @@ import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工
 | 顶层 | 所有宿主 | 内核主循环、组合根、`OmniKernel.create()`、回执核心、审批/沙箱基线件 |
 | `embed` | **宿主（类型面）** | `OmniKernel` / 选项 / 句柄类型（`OmniKernel.create()` 的完整类型面；函数本身在顶层） |
 | `workbench` | **宿主进程** | 工作台 HTTP 服务器 + 事件/提问双端口 Hub |
-| `workbench-view` | **浏览器** | `projectSession`/`mergeEvents` 纯投影（零 `node:`，可直接打包） |
+| `workbench-view` | **浏览器** | `SessionProjector.project`/`SessionProjector.mergeEvents` 纯投影（零 `node:`，可直接打包） |
 | `receipts` | 宿主 / 复核方 | 回执链完整 API（签发、锚定、规范化） |
 | `sandbox` | 宿主 | OS 级隔离后端 + 本机能力探测 |
 | `governance` | 宿主 / 审计 | 技能包出处出证与独立复核 |
@@ -426,7 +426,7 @@ data: {"id":"…","type":"tool_result",…}   ← 完整 SessionEvent JSON
 
 - 续传起点：自动重连带 `Last-Event-ID` 头；**首次连接**用 `?from=<seq>`（EventSource 首连无法设头）；
 - 无 `seq` 的旧存档事件：仅在没有续传起点时发送；
-- 数据源 = `mergeEvents(storage.load(id), hub直播缓冲)`——进程启动前的历史与直播流同序合并、按 `event.id` 去重。
+- 数据源 = `SessionProjector.mergeEvents(storage.load(id), hub直播缓冲)`——进程启动前的历史与直播流同序合并、按 `event.id` 去重。
 
 #### curl 速查
 
@@ -442,18 +442,18 @@ curl -X POST -H 'Authorization: Bearer dev-token' -H 'content-type: application/
 ### 2.3 浏览器用例 A：`useWorkbenchSession`（React Hook，完整实现）
 
 数据面两路并用：**首屏** `GET /state` 拿全量投影 → **SSE 从头回放**原始事件并累积 →
-一旦回放追上快照的 `lastSeq`，改用浏览器本地 `projectSession`（`@omniharness/kernel/workbench-view`，
+一旦回放追上快照的 `lastSeq`，改用浏览器本地 `SessionProjector.project`（`@omniharness/kernel/workbench-view`，
 纯函数、零 node:）重投影——与服务器同一实现同一口径，前端零事件语义知识。
 
 > **不能**用 `?from=<lastSeq>` 起流：服务端只发送 `seq > from` 的事件，本地事件缓冲里没有历史，
-> 第一帧到达后 `projectSession` 会把历史消息全部"投影掉"（UI 看起来像消息突然消失）。
+> 第一帧到达后 `SessionProjector.project` 会把历史消息全部"投影掉"（UI 看起来像消息突然消失）。
 > 要本地重投影就必须让 SSE 从流首回放；`?from=`/`Last-Event-ID` 是给"只要增量、不重投影"的
 > 客户端（或断线续传）用的。
 
 ```tsx
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  mergeEvents, projectSession,
+  SessionProjector,
   type AskAnswer, type PendingAsk, type WorkbenchState,
 } from '@omniharness/kernel/workbench-view';
 import type { SessionEvent } from '@omniharness/kernel';
@@ -477,7 +477,7 @@ export function useWorkbenchSession(baseUrl: string, token: string, sessionId: s
   const disposedRef = useRef(false);
 
   const reproject = useCallback(() => {
-    setState(projectSession(eventsRef.current, pendingAskRef.current));
+    setState(SessionProjector.project(eventsRef.current, pendingAskRef.current));
   }, []);
 
   useEffect(() => {
@@ -520,7 +520,7 @@ export function useWorkbenchSession(baseUrl: string, token: string, sessionId: s
 
       const onEvent = (raw: Event): void => {
         const event = JSON.parse((raw as MessageEvent<string>).data) as SessionEvent;
-        eventsRef.current = mergeEvents(eventsRef.current, [event]);
+        eventsRef.current = SessionProjector.mergeEvents(eventsRef.current, [event]);
         const highWater = snapshotSeqRef.current;
         // 只信**实时**提问事件：回放里的历史 question 早已被回答，不能重新弹窗。
         // 当前格式：seq > 快照高水位才是实时；无 seq 旧格式：只有空会话可直接信任
@@ -585,10 +585,10 @@ export function useWorkbenchSession(baseUrl: string, token: string, sessionId: s
 不限于 React——任何前端（Vue/Svelte/vanilla）都是同构用法：
 
 ```ts
-import { mergeEvents, projectSession } from '@omniharness/kernel/workbench-view';
+import { SessionProjector } from '@omniharness/kernel/workbench-view';
 
 // history: storage 回放 / 本地已收事件；live: hub 缓冲或 SSE 增量
-const view = projectSession(mergeEvents(history, live), pendingAsk);
+const view = SessionProjector.project(SessionProjector.mergeEvents(history, live), pendingAsk);
 ```
 
 ### 2.4 浏览器用例 B：提问弹窗 / 侧边栏 / 审计页
@@ -664,11 +664,11 @@ const verdict = await (await fetch(`${base}/api/audit/verify`, {
 
 ```ts
 // 两个纯函数（浏览器安全子路径的完整入口）
-function projectSession(
+function project(
   events: readonly SessionEvent[],
   pendingAsk?: PendingAsk | undefined,   // live 挂起提问；不传 = 不显示提问态
 ): WorkbenchState;
-function mergeEvents(
+function SessionProjector.mergeEvents(
   history: readonly SessionEvent[],      // 按事件序
   live: readonly SessionEvent[],         // 按事件序
 ): readonly SessionEvent[];              // 按 id 去重，history 在前
@@ -750,10 +750,10 @@ unsubscribe();
 | ------ | ------------ | ----------- |
 | `user` | `{content, images?, files?, synthetic?}` | 用户消息气泡；`synthetic:true` = 内核注入的提示（不要当用户原话） |
 | `assistant` | `{content, reasoning?, reasoningSignature?}` | 助手气泡；工具调用是**独立的 `tool_call` 事件**，不在 assistant payload 里 |
-| `reasoning` | `{content}` | 折叠「思考过程」（`projectSession` 挂到紧随的 assistant；无后继时该条丢弃） |
+| `reasoning` | `{content}` | 折叠「思考过程」（`SessionProjector.project` 挂到紧随的 assistant；无后继时该条丢弃） |
 | `tool_call` | `{callId, name, args, thoughtSignature?}` | 工具意图 chip（`args` 可能含敏感值，展示自行取舍） |
 | `tool_result` | `{callId, ok, output?, error?, files?}` | 工具卡片（成功/失败/附件；`files[].name`） |
-| `system` | `{content}` | 系统提示条（`OMNI_COMPACTION_V1` 前缀 = 内部记账，`projectSession` 已剔除） |
+| `system` | `{content}` | 系统提示条（`OMNI_COMPACTION_V1` 前缀 = 内部记账，`SessionProjector.project` 已剔除） |
 | `question` | `{questions: AskQuestion[]}` | 「模型在提问」痕迹；live 提问态以 `pendingAsk`/`/state` 为准 |
 | `todo` | `{todos:[{content,status}]}` | 待办清单整幅刷新 |
 | `plan` | 计划对象本身（整段 payload） | 计划面板整幅刷新 |

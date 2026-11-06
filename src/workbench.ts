@@ -6,7 +6,7 @@
  *    提问回答端点 + 审计包复核端点（Bearer 鉴权、非回环绑定强制令牌）；
  *  - `WorkbenchHub`：`EventPort` + `UserResponder` 双端口——注入 `ConfigFactory` 的
  *    `events` 与 `userResponder` 即完成内核侧接线；
- *  - `projectSession` / `WorkbenchState`：事件流 → 视图状态的确定性投影（前端零事件语义知识）。
+ *  - `SessionProjector` / `WorkbenchState`：事件流 → 视图状态的确定性投影（前端零事件语义知识）。
  *
  * 最小接线（宿主进程三行）：
  * ```ts
@@ -27,5 +27,5 @@ export type {
   SessionInfo,
   SessionListener,
 } from './kernel/workbench/workbenchHub.ts';
-export { projectSession, mergeEvents } from './kernel/workbench/projectSession.ts';
+export { SessionProjector } from './kernel/workbench/projectSession.ts';
 export type { WorkbenchMessage, WorkbenchState } from './kernel/workbench/projectSession.ts';

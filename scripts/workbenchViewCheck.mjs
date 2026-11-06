@@ -8,7 +8,7 @@
  *
  *   1. 图里没有 `node:` 内建（浏览器打包器会直接失败）；
  *   2. 图里没有 `workbenchHub` / `workbenchServer`（服务端设施留在宿主进程）；
- *   3. 入口可被 Node 真实加载，`projectSession` / `mergeEvents` 是可调用函数；
+ *   3. 入口可被 Node 真实加载，`SessionProjector.project` / `mergeEvents` 是可调用方法；
  *   4. 同输入两次投影逐字节一致（确定性承诺的最小冒烟）。
  *
  * 用法：`node scripts/workbenchViewCheck.mjs`（`npm run verify` 在 build 之后调用）。
@@ -69,8 +69,8 @@ try {
   problems.push(`dist/workbench-view.js 无法加载：${error instanceof Error ? error.message : String(error)}`);
 }
 if (module !== undefined) {
-  if (typeof module.projectSession !== 'function' || typeof module.mergeEvents !== 'function') {
-    problems.push('dist/workbench-view.js 未导出 projectSession / mergeEvents');
+  if (typeof module.SessionProjector.project !== 'function' || typeof module.SessionProjector.mergeEvents !== 'function') {
+    problems.push('dist/workbench-view.js 未导出 SessionProjector');
   } else {
     const events = [
       {
@@ -82,10 +82,10 @@ if (module !== undefined) {
         payload: { content: 'browser-safe' },
       },
     ];
-    const first = JSON.stringify(module.projectSession(events));
-    const second = JSON.stringify(module.projectSession(events));
-    if (first !== second) problems.push('projectSession 同输入两次投影不一致');
-    if (module.mergeEvents(events, events).length !== 1) problems.push('mergeEvents 未按 id 去重');
+    const first = JSON.stringify(module.SessionProjector.project(events));
+    const second = JSON.stringify(module.SessionProjector.project(events));
+    if (first !== second) problems.push('SessionProjector.project 同输入两次投影不一致');
+    if (module.SessionProjector.mergeEvents(events, events).length !== 1) problems.push('mergeEvents 未按 id 去重');
   }
 }
 

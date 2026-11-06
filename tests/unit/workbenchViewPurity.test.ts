@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { test } from 'vitest';
 
-import { mergeEvents, projectSession } from '../../src/workbench-view.ts';
+import { SessionProjector } from '../../src/workbench-view.ts';
 import type { SessionEvent } from '../../src/index.ts';
 
 /** 运行时 import/export 边（`import type` / `export type` 被 erasable-syntax 擦除，不算边）。 */
@@ -59,7 +59,7 @@ test('workbench-view 在 Node 侧功能完好（同构口径）：投影 + 合�
   const events: SessionEvent[] = [
     { id: 'i1', type: 'user', sessionId: 's', timestamp: 't1', seq: 1, payload: { content: 'a' } },
   ];
-  const state = projectSession(events);
+  const state = SessionProjector.project(events);
   assert.equal(state.messages[0]?.content, 'a');
-  assert.equal(mergeEvents(events, events).length, 1, '按 id 去重');
+  assert.equal(SessionProjector.mergeEvents(events, events).length, 1, '按 id 去重');
 });

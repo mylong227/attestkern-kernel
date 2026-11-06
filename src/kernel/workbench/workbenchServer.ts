@@ -28,7 +28,8 @@ import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askA
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { WorkbenchHub } from './workbenchHub.ts';
-import { mergeEvents, projectSession } from './projectSession.ts';
+import { SessionProjector } from './projectSession.ts';
+import { Shape } from '../util/shapeGuard.ts';
 import { log } from '../util/logger.ts';
 
 /** 服务器选项。 */
@@ -252,7 +253,7 @@ export class WorkbenchServer {
         const sub = sessionMatch[3];
         if (sub === undefined && request.method === 'GET') {
           const events = await this.sessionEvents(sessionId);
-          this.json(response, 200, projectSession(events, this.hub.pendingAsk(sessionId)));
+          this.json(response, 200, SessionProjector.project(events, this.hub.pendingAsk(sessionId)));
           return;
         }
         if (sub === 'events' && request.method === 'GET') {
@@ -261,16 +262,16 @@ export class WorkbenchServer {
         }
         if (sub === 'state' && request.method === 'GET') {
           const events = await this.sessionEvents(sessionId);
-          this.json(response, 200, projectSession(events, this.hub.pendingAsk(sessionId)));
+          this.json(response, 200, SessionProjector.project(events, this.hub.pendingAsk(sessionId)));
           return;
         }
         if (sub === 'answers' && request.method === 'POST') {
-          const body = await readJson(request);
-          if (!isRecord(body) || !Array.isArray(body['answers'])) {
+          const body = await WorkbenchServer.readJson(request);
+          if (!Shape.isObject(body) || !Array.isArray(body['answers'])) {
             throw new HttpError(400, 'body 必须是 {answers: AskAnswer[]}');
           }
           const answers = body['answers'];
-          if (!answers.every(isAskAnswer)) {
+          if (!answers.every((answer) => WorkbenchServer.isAskAnswer(answer))) {
             throw new HttpError(400, 'answers 的每一项必须是 {id, selected[], custom?}');
           }
           const pending = this.hub.pendingAsk(sessionId);
@@ -299,13 +300,13 @@ export class WorkbenchServer {
         throw new HttpError(405, `${String(request.method)} 不适用于 ${path}`);
       }
       if (request.method === 'POST' && path === '/api/audit/verify') {
-        const body = await readJson(request);
-        if (!isRecord(body) || !isAuditPack(body['pack'])) {
+        const body = await WorkbenchServer.readJson(request);
+        if (!Shape.isObject(body) || !WorkbenchServer.isAuditPack(body['pack'])) {
           throw new HttpError(400, 'body 必须是 {pack, trustStore?}（pack.receipts 必须是数组）');
         }
         const verdict: AuditPackVerdict = AuditPacks.verify(
           body['pack'],
-          isRecord(body['trustStore']) ? (body['trustStore'] as Record<string, string>) : undefined,
+          Shape.isObject(body['trustStore']) ? (body['trustStore'] as Record<string, string>) : undefined,
         );
         this.json(response, 200, verdict);
         return;
@@ -361,7 +362,7 @@ export class WorkbenchServer {
       });
     }
     const live = this.hub.eventsOf(sessionId);
-    return live.length > 0 ? mergeEvents(history, live) : history;
+    return live.length > 0 ? SessionProjector.mergeEvents(history, live) : history;
   }
 
   /**
@@ -450,52 +451,47 @@ export class WorkbenchServer {
     response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
     response.end(JSON.stringify(body));
   }
-}
 
-/** 读 JSON body（1 MiB 上限——超限 413；坏 JSON 400）。 */
-const readJson = async (request: IncomingMessage): Promise<unknown> => {
-  const chunks: Buffer[] = [];
-  let total = 0;
-  for await (const chunk of request) {
-    const buf = chunk as Buffer;
-    total += buf.length;
-    if (total > BODY_LIMIT_BYTES) {
-      // drain 余下数据再回 413：destroy 会连响应一起带走，客户端只见 socket error。
-      request.resume();
-      throw new HttpError(413, `请求体超过 ${String(BODY_LIMIT_BYTES)} 字节上限`);
+  /** 读 JSON body（1 MiB 上限——超限 413；坏 JSON 400）。 */
+  private static async readJson(request: IncomingMessage): Promise<unknown> {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of request) {
+      const buf = chunk as Buffer;
+      total += buf.length;
+      if (total > BODY_LIMIT_BYTES) {
+        // drain 余下数据再回 413：destroy 会连响应一起带走，客户端只见 socket error。
+        request.resume();
+        throw new HttpError(413, `请求体超过 ${String(BODY_LIMIT_BYTES)} 字节上限`);
+      }
+      chunks.push(buf);
     }
-    chunks.push(buf);
+    const text = Buffer.concat(chunks).toString('utf8');
+    if (text.trim() === '') return {};
+    try {
+      return JSON.parse(text) as unknown;
+    } catch {
+      throw new HttpError(400, 'body 不是合法 JSON');
+    }
   }
-  const text = Buffer.concat(chunks).toString('utf8');
-  if (text.trim() === '') return {};
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw new HttpError(400, 'body 不是合法 JSON');
+
+  /** 形状校验：与 `AskAnswer` 契约一致（id 非空、selected 为字符串数组、custom 可选字符串）。 */
+
+  /** 形状校验：与 `AskAnswer` 契约一致（id 非空、selected 为字符串数组、custom 可选字符串）。 */
+  private static readonly askAnswerShape = Shape.objectOf({
+    id: Shape.matching(/^.+$/u),
+    selected: Shape.arrayOf(Shape.isString),
+    custom: Shape.optional(Shape.isString),
+  });
+
+  /** 形状校验：审计包至少要有一个 receipts 数组（否则复核器无法给出有意义的结论）。 */
+  private static readonly auditPackShape = Shape.objectOf({ receipts: Shape.isArray });
+
+  private static isAskAnswer(value: unknown): value is AskAnswer {
+    return WorkbenchServer.askAnswerShape(value);
   }
-}
 
-/** 非数组、非 null 的对象（JSON body 校验的公共前置）。 */
-const isRecord = (value: unknown): value is Record<string, unknown> => {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-/** 形状校验：与 `AskAnswer` 契约一致（id 非空、selected 为字符串数组、custom 可选字符串）。 */
-const isAskAnswer = (value: unknown): value is AskAnswer => {
-  if (!isRecord(value)) return false;
-  const id = value['id'];
-  const selected = value['selected'];
-  const custom = value['custom'];
-  return (
-    typeof id === 'string' &&
-    id !== '' &&
-    Array.isArray(selected) &&
-    selected.every((entry) => typeof entry === 'string') &&
-    (custom === undefined || typeof custom === 'string')
-  );
-}
-
-/** 形状校验：审计包至少要有一个 receipts 数组（否则复核器无法给出有意义的结论）。 */
-const isAuditPack = (value: unknown): value is AuditPack => {
-  return isRecord(value) && Array.isArray(value['receipts']);
+  private static isAuditPack(value: unknown): value is AuditPack {
+    return WorkbenchServer.auditPackShape(value);
+  }
 }
