@@ -531,7 +531,12 @@ test('m11-embed-receipts-persist-tamper：存档被改后拒绝启动（fail-clo
     payload?: { action?: { ok?: boolean } };
   };
   if (receipt.signature !== null && receipt.signature?.value !== undefined) {
-    receipt.signature.value = `${receipt.signature.value.slice(0, -2)}AA`;
+    // 篡改必须**确定性生效**：Ed25519 的 S 分量已模 L ⇒ 签名末字节高 4 bit 恒为 0 ⇒
+    // base64url 尾两字符以 ~1/16 概率恰为 'AA'——改尾字符会退化成空转（存档原样通过，
+    // 判据假警报，2026-11-06 实测 7/120）。改首字符无此退化：首字符是完整 6 bit。
+    receipt.signature.value = receipt.signature.value.startsWith('A')
+      ? `B${receipt.signature.value.slice(1)}`
+      : `A${receipt.signature.value.slice(1)}`;
   } else if (receipt.payload?.action !== undefined) {
     receipt.payload.action.ok = !(receipt.payload.action.ok ?? true);
   }
