@@ -641,7 +641,7 @@ test('m11-embed-full-audit-bundle：单文件审计包（事件+证书+回执）
     const result = await kernel.runTask('执行一条命令');
     await kernel.receipts?.flush();
     const exported = await kernel.exportAuditBundle([result.sessionId]);
-    const signed = JSON.parse(await readFile(exported.bundlePath, 'utf8')) as SignedAuditBundle;
+    const signed = JSON.parse(await readFile(exported.bundlePath as string, 'utf8')) as SignedAuditBundle;
     const trust = JSON.parse(await readFile(exported.trustPath, 'utf8')) as Record<string, string>;
     const verdict = AuditBundles.verify(signed, { trustStore: trust });
     assert.equal(verdict.ok, true, `单文件审计包应复核通过：${JSON.stringify(verdict.problems)}`);
@@ -678,7 +678,7 @@ test('m11-embed-full-audit-bundle-multi：多会话共享 issuer 链时证书绑
     const second = await kernel.runTask('再执行一条命令');
     await kernel.receipts?.flush();
     const exported = await kernel.exportAuditBundle([first.sessionId, second.sessionId]);
-    const signed = JSON.parse(await readFile(exported.bundlePath, 'utf8')) as SignedAuditBundle;
+    const signed = JSON.parse(await readFile(exported.bundlePath as string, 'utf8')) as SignedAuditBundle;
     const trust = JSON.parse(await readFile(exported.trustPath, 'utf8')) as Record<string, string>;
     assert.equal(signed.bundle.sessions.length, 2);
     assert.ok((signed.bundle.receipts?.length ?? 0) >= 1, '全局链应随包导出');
@@ -770,3 +770,45 @@ test('m11-embed-audit-bundle：导出 pack/trust/summary 三件套并可离线�
 
 
 
+
+test('m20-embed-audit-delivery：exportAuditBundle 交付模式（gzip+口令+分片）落盘且 CLI 零出网复核', async () => {
+  const kernel = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: false,
+    receipts: { issuerId: 'delivery-embed-demo' },
+  });
+  try {
+    const result = await kernel.runTask('执行一条命令');
+    await kernel.receipts?.flush();
+    const dir = await workspace();
+    const exported = await kernel.exportAuditBundle([result.sessionId], dir, {
+      gzip: true,
+      passphrase: 'embed-passphrase',
+      shardBytes: 512,
+    });
+    assert.ok(exported.manifestPath !== undefined, '交付模式应写 manifest.json');
+    assert.ok(exported.bundlePath === undefined, '交付模式不再写裸 bundle.json');
+    assert.ok((exported.partPaths?.length ?? 0) > 1, '小分片应切出多片');
+    assert.equal(exported.delivery?.encrypted, true);
+    assert.ok((exported.partPaths ?? []).every((p) => p.startsWith(exported.directory)));
+
+    const { execFileSync } = await import('node:child_process');
+    const out = execFileSync(
+      process.execPath,
+      [
+        'scripts/verifyBundle.mjs',
+        exported.manifestPath as string,
+        exported.trustPath,
+        '--passphrase=embed-passphrase',
+      ],
+      { encoding: 'utf8' },
+    );
+    assert.match(out, /复核通过/);
+  } finally {
+    await kernel.close();
+  }
+});

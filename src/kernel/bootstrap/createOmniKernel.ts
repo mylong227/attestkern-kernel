@@ -78,6 +78,7 @@ import { ReceiptChain, type ReceiptSigner } from '../receipts/receiptChain.ts';
 import { AuditPacks } from '../receipts/auditPack.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate.ts';
 import { AuditBundles } from '../receipts/auditBundle.ts';
+import { AuditDeliveries, type AuditDeliveryOptions } from '../receipts/auditDelivery.ts';
 import { DisclosurePacks } from '../receipts/disclosurePack.ts';
 import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
 import {
@@ -149,7 +150,17 @@ export interface OmniKernelReceiptBundle {
 /** 单文件审计包导出结果（M16：事件 + 证书 + 回执 + 整包签名）。 */
 export interface OmniKernelAuditBundle {
   readonly directory: string;
-  readonly bundlePath: string;
+  /** 裸包路径（M20 交付编码未启用时写入；交付模式省略）。 */
+  readonly bundlePath?: string;
+  /** M20 交付模式：交付清单与分片路径。 */
+  readonly manifestPath?: string;
+  readonly partPaths?: readonly string[];
+  /** M20 交付模式：实际使用的编码形态。 */
+  readonly delivery?: {
+    readonly gzip: boolean;
+    readonly encrypted: boolean;
+    readonly shards: number;
+  };
   readonly trustPath: string;
   /** 审计包摘要（JCS SHA-256；可放公告/锚定）。 */
   readonly digestPath: string;
@@ -498,12 +509,16 @@ export class OmniKernel {
    * 本方法交付「事件完整性 + 回执 + 证书」的完整运行证明（大，适合归档取证）。
    * @param sessionIds 要打包的会话 id（至少一个；每个会话必须有事件）。
    * @param directory 目标目录（缺省 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>.bundle`）。
-   * @returns 生成的文件路径 + 已签名包 + 摘要。
+   * @param delivery 交付编码选项（M20，可选）：提供即写「manifest + 分片」而非裸
+   *   bundle.json——gzip 压缩 / 口令加密（scrypt+AES-256-GCM）/ 分片；复核仍用同一条
+   *   CLI（`verifyBundle.mjs manifest.json trust.json --passphrase=…`，零出网）。
+   * @returns 生成的文件路径 + 已签名包 + 摘要（交付模式下 bundlePath 省略、manifestPath/partPaths 出现）。
    * @throws Error 未启用签名器 / 无会话 / 会话无事件 / 落盘失败。
    */
   public async exportAuditBundle(
     sessionIds: readonly string[],
     directory?: string,
+    delivery?: AuditDeliveryOptions,
   ): Promise<OmniKernelAuditBundle> {
     const signer = this.certificateSigner;
     const receipts = this.receipts;
@@ -544,10 +559,45 @@ export class OmniKernel {
           )
         : resolve(directory);
     await mkdir(target, { recursive: true });
-    const bundlePath = join(target, 'bundle.json');
     const trustPath = join(target, 'trust.json');
     const digestPath = join(target, 'digest.txt');
     const digest = AuditBundles.digest(bundle);
+    // M20：交付编码模式——提供 delivery 选项时写「manifest + 分片」（gzip/加密/分片），
+    // 不再写裸 bundle.json；复核走同一条 CLI（verifyBundle.mjs 识别 manifest）。
+    if (delivery !== undefined) {
+      const artifact = AuditDeliveries.encode(signed as unknown as Record<string, unknown>, delivery);
+      const manifestPath = join(target, 'manifest.json');
+      await writeFile(manifestPath, `${JSON.stringify(artifact.manifest, null, 2)}\n`, {
+        encoding: 'utf8',
+        mode: 0o600,
+      });
+      const partPaths: string[] = [];
+      for (const part of artifact.parts) {
+        const partPath = join(target, part.name);
+        await writeFile(partPath, part.bytes, { mode: 0o600 });
+        partPaths.push(partPath);
+      }
+      await writeFile(trustPath, `${JSON.stringify(receipts.trustStore(), null, 2)}\n`, {
+        encoding: 'utf8',
+        mode: 0o600,
+      });
+      await writeFile(digestPath, `${digest}\n`, { encoding: 'utf8', mode: 0o600 });
+      return {
+        directory: target,
+        manifestPath,
+        partPaths,
+        delivery: {
+          gzip: artifact.manifest.encoding.gzip,
+          encrypted: artifact.manifest.encoding.encrypted,
+          shards: artifact.manifest.parts.length,
+        },
+        trustPath,
+        digestPath,
+        digest,
+        signed,
+      };
+    }
+    const bundlePath = join(target, 'bundle.json');
     await writeFile(bundlePath, `${JSON.stringify(signed, null, 2)}\n`, {
       encoding: 'utf8',
       mode: 0o600,
