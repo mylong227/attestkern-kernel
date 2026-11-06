@@ -518,8 +518,9 @@ const GATES = {
     },
   },
   'm11-embed-entry': {
-    title: '一次接入入口：./embed 导出 createOmniKernel + 示例/README 使用 + 顶层公开面仍 ≤60',
+    title: '一次接入入口：顶层 createOmniKernel + ./embed 完整类型 + 示例/README 使用 + 公开面仍 ≤60',
     run() {
+      const index = read('src/index.ts');
       const entry = read('src/embed.ts');
       const example = read('examples/embed.mjs');
       const readme = read('README.md');
@@ -528,15 +529,15 @@ const GATES = {
       const symbols = computePublicSymbols().length;
       const ok =
         pkgExport &&
+        index.includes('createOmniKernel') &&
         entry.includes('createOmniKernel') &&
-        example.includes('@omniharness/kernel/embed') &&
         example.includes('createOmniKernel') &&
         readme.includes('createOmniKernel') &&
         api.includes('createOmniKernel') &&
         symbols <= MAX_PUBLIC_SYMBOLS;
       return {
         ok,
-        detail: `export=${String(pkgExport)} entry=${String(entry.includes('createOmniKernel'))} example=${String(example.includes('createOmniKernel'))} readme=${String(readme.includes('createOmniKernel'))} symbols=${symbols}/${MAX_PUBLIC_SYMBOLS}`,
+        detail: `export=${String(pkgExport)} index=${String(index.includes('createOmniKernel'))} entry=${String(entry.includes('createOmniKernel'))} example=${String(example.includes('createOmniKernel'))} readme=${String(readme.includes('createOmniKernel'))} symbols=${symbols}/${MAX_PUBLIC_SYMBOLS}`,
       };
     },
   },
@@ -549,16 +550,57 @@ const GATES = {
       const ok =
         test.includes('m11-embed-one-call') &&
         test.includes('m11-embed-mcp') &&
+        test.includes('m11-embed-mcp-serve') &&
         test.includes('verifyAuditPack') &&
         test.includes('api/sessions') &&
         test.includes('capabilities()') &&
         test.includes('close()') &&
         embed.includes('ActionReceiptRecorder') &&
         embed.includes('startMcpServers') &&
+        embed.includes('McpHttpAssembly') &&
         embed.includes('WorkbenchServer.create');
       return {
         ok,
         detail: `oneCall=${String(test.includes('m11-embed-one-call'))} mcp=${String(test.includes('m11-embed-mcp'))} audit=${String(test.includes('verifyAuditPack'))} recorder=${String(embed.includes('ActionReceiptRecorder'))}`,
+      };
+    },
+  },
+  'm12-arch-graph': {
+    title: '架构机检：运行时图无环 + 跨层边合法 + ARCHITECTURE 快照一致（arch:check 并入 verify）',
+    run() {
+      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'archCheck.mjs'), ROOT], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      });
+      if (r.status !== 0) throw new Error((r.stderr || r.stdout || '').split('\n')[0]);
+      const doc = read('docs/ARCHITECTURE.md');
+      const verify = typeof pkg.scripts?.verify === 'string' ? pkg.scripts.verify : '';
+      const ok =
+        doc.includes('<!-- arch:report:start -->') &&
+        doc.includes('<!-- arch:report:end -->') &&
+        verify.includes('npm run arch:check') &&
+        exists('scripts/archCheck.mjs');
+      return { ok, detail: (r.stdout || '').trim().split('\n').at(-1) ?? '' };
+    },
+  },
+  'm12-math-invariants': {
+    title:
+      '数学不变量：tests/property ≥4 文件 / ≥12 属性，docs/MATH.md 覆盖矩阵在位（确定性 seed 可复现）',
+    run() {
+      const files = walk('tests/property', '.test.ts');
+      let cases = 0;
+      for (const file of files) cases += (read(file).match(/^\s*test\s*\(/gm) ?? []).length;
+      const harness = exists('tests/property/harness.ts');
+      const doc = exists('docs/MATH.md') ? read('docs/MATH.md') : '';
+      const ok =
+        files.length >= 4 &&
+        cases >= 12 &&
+        harness &&
+        doc.includes('## 2. 覆盖矩阵') &&
+        doc.includes('## 5. 怎么加一条属性');
+      return {
+        ok,
+        detail: `${files.length} 文件 / ${cases} 属性 / harness=${String(harness)} / math.md=${String(doc !== '')}`,
       };
     },
   },

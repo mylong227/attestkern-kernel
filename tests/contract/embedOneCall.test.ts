@@ -161,6 +161,32 @@ test('m11-embed-one-call：一次调用装配主循环 + 工作台 + 回执，�
   }
 });
 
+test('m11-embed-mcp-serve：mcpServe 发布服务端（GET 健康）且 close 关端口', async () => {
+  const kernel = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: false,
+    receipts: false,
+    mcpServe: true,
+  });
+  const url = kernel.mcpServe?.url;
+  assert.ok(url !== undefined, 'mcpServe:true 应发布服务端');
+  try {
+    assert.equal(kernel.capabilities().mcpServe?.url, url);
+    const response = await fetch(url);
+    assert.equal(response.status, 200);
+    const health = (await response.json()) as { status?: string; transport?: string };
+    assert.equal(health.status, 'ok');
+    assert.equal(health.transport, 'streamable-http');
+  } finally {
+    await kernel.close();
+  }
+  await assert.rejects(fetch(url), 'close 应关闭 MCP 服务端端口');
+});
+
 test('m11-embed-mcp：配置 mcpServers 即连接并注册远端工具，close 反注册', async () => {
   const received: McpServerConfig[] = [];
   const servers: McpServerConfig[] = [

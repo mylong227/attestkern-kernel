@@ -2,12 +2,34 @@
 
 ## 0.1.0-alpha.6 — 2026-11-04
 
-### Added（一次接入全部能力：`@omniharness/kernel/embed`，2026-11-06）
+### Added（架构图谱 + 数学不变量，M12，2026-11-06）
 
-- **`createOmniKernel(options)`**：把「宿主真正用起来」所需的胶水收进内核一次——主循环、内置
-  工具/记忆/技能/计划/检索、工作台 HTTP/SSE、MCP 客户端（`config.mcpServers`）、回执链
-  （每次工具调用自动入链 + Ed25519 签名）一次装配；宿主只留 6 行（`examples/embed.mjs`）。
-  此前这些接线要每个宿主各写一遍（应用仓库的生成式对接面 + 122 文件 `kernel-compat` 的成因）。
+- **架构机检**：`npm run arch:check`（`scripts/archCheck.mjs`）——运行时依赖图 Tarjan SCC
+  无环（`import type` 不计）、跨层边规则（contracts 叶子 / protocols 单一支撑面 /
+  kernel→protocols 仅 `adapters/mcp` 与 `composition`）、[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+  依赖快照与代码一致（`npm run arch:update` 重新生成）；已并入 `npm run verify`。
+- **契约层收口**：`OmniError`/`ErrorCode` 与 `API_VERSION` 迁到 `contracts/`，根
+  `src/omniError.ts` / `src/version.ts` 保留兼容再导出——消除 `contracts → 根入口`
+  回指（运行时边），依赖图上的契约层成为真正叶子。
+- **数学不变量**：新增零依赖确定性属性测试骨架 `tests/property/harness.ts`（mulberry32 +
+  固定 seed + 失败定位到 seed/trial）；5 文件 / 20 属性覆盖 JCS（幂等/键序/良构/数字）、
+  0/1 背包（与暴力枚举最优值对拍/可行性/确定性）、UCB1（冷启动/夹取/确定性/记账）、
+  BM25（批量等价/词频单调/增量替换/排序）、哈希链与事件日志（确定性/前缀/水合/越界）。
+- **诚实边界**：[docs/MATH.md](docs/MATH.md) 给出覆盖矩阵与三层口径（形式证明 / 属性测试 /
+  示例判据），明确「属性测试不是证明」，并列出未覆盖项（形式化验证、regret 界、浮点误差界等）。
+- 判据：ROADMAP `m12-arch-graph` / `m12-math-invariants`。
+
+### Added（一次接入全部能力：顶层 `createOmniKernel`，2026-11-06）
+
+- **`createOmniKernel(options)`**（顶层第 60 个符号；完整选项/句柄类型经
+  `@omniharness/kernel/embed`）：把「宿主真正用起来」所需的胶水收进内核一次——主循环、内置
+  工具/记忆/技能/计划/检索、工作台 HTTP/SSE、MCP 客户端（`config.mcpServers`）、MCP 服务端
+  发布（`mcpServe`，缺省关）、回执链（每次工具调用自动入链 + Ed25519 签名）一次装配；
+  宿主只留 6 行（`examples/embed.mjs`）。此前这些接线要每个宿主各写一遍（应用仓库的生成式
+  对接面 + 122 文件 `kernel-compat` 的成因）。
+- **BREAKING（顶层符号位交换）**：`AgentFactory` 移出顶层（下沉为内部件；`new Agent(runtime)`
+  等价，且它从未被公开文档外的消费者使用），第 60 位让给 `createOmniKernel`；需要按运行时
+  造 Agent 的调用方改用 `Agent` 构造器。`scripts/api-golden.json` 同批更新。
 - **可核对的「全部能力」外形**：`kernel.capabilities()` 实时回答工具数 / 工作台地址 / 回执
   条数 / MCP 工具 / 审批 / 沙箱 / embedding / evolution / native / telemetry，不靠读代码猜。
 - **安全默认不放宽**：模型缺省 `MockModel`（零凭据演示，且**不**读本机凭据）；审批缺省仍是
@@ -15,7 +37,8 @@
 - **生命周期收口**：`close()` 幂等，按「取消在跑回合 → 关 MCP → 落回执 → 冲刷事件 → 关工作台」
   顺序释放；`config` 透传任意 `OmniHarnessConfig` 字段，新增内核能力不需要同步改接入接口。
 - 判据：`tests/contract/embedOneCall.test.ts`（工具回合 + 工作台投影 + 审计包真实验签 +
-  MCP 连接/反注册）；示例 `examples/embed.mjs`；文档 `docs/API.md` §1 / README 快速开始。
+  MCP 客户端连接/反注册 + MCP 服务端健康与关端口）；示例 `examples/embed.mjs`；
+  文档 `docs/API.md` §1 / README 快速开始。
 
 ### Hardened（M10 缺口补完：取消传播 / 尾摘要签发 / mcpServers 装配，2026-11-06）
 

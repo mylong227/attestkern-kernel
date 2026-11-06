@@ -1,17 +1,16 @@
 /**
- * 嵌入子路径（`@omniharness/kernel/embed`）—— **一次调用接入全部宿主侧能力**。
+ * 嵌入子路径（`@omniharness/kernel/embed`）—— **一次接入的类型面**。
  *
- * 为什么单独成子路径：顶层公开面被 golden 锁在 60 符号（见 `src/index.ts`），而本入口
- * 是「组合根之上的组合根」：它把工作台、MCP 客户端、回执签发这些**可选且重**的能力
- * 一次装配好，不挤占稳定顶层。能力语义与默认值见
- * `src/kernel/bootstrap/createOmniKernel.ts` 的模块头。
+ * `createOmniKernel` 本身在顶层（`@omniharness/kernel`，第 60 个公开符号）；本子路径导出
+ * 同一实现的完整选项/句柄类型与 `OmniKernel` 类，供宿主在 TypeScript 里显式标注。
  *
  * ```ts
- * import { createOmniKernel } from '@omniharness/kernel/embed';
+ * import { createOmniKernel } from '@omniharness/kernel';
+ * import type { OmniKernelInput } from '@omniharness/kernel/embed';
  *
- * const kernel = await createOmniKernel({ workspaceRoot: process.cwd(), model });
+ * const input: OmniKernelInput = { workspaceRoot: process.cwd(), model };
+ * const kernel = await createOmniKernel(input);
  * const result = await kernel.runTask('把端口改成 8787');
- * console.log(result.finalText, kernel.capabilities());
  * await kernel.close();
  * ```
  */
@@ -21,6 +20,8 @@ export type {
   OmniKernelInput,
   OmniKernelMcpHandle,
   OmniKernelMcpOptions,
+  OmniKernelMcpServeHandle,
+  OmniKernelMcpServeOptions,
   OmniKernelReceiptOptions,
   OmniKernelReceiptsHandle,
   OmniKernelWorkbenchHandle,

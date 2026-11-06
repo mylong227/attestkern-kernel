@@ -1,4 +1,4 @@
-import { OmniError, ErrorCode } from '../../omniError.ts';
+import { OmniError, ErrorCode } from '../../contracts/errors/omniError.ts';
 import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
 
 /**

@@ -13,8 +13,8 @@
 ## 0. 包结构：一个顶层 + 八个能力子路径
 
 ```ts
-import { ... } from '@omniharness/kernel';               // 顶层：稳定面（60 符号，golden 锁定）
-import { createOmniKernel } from '@omniharness/kernel/embed'; // 一次接入全部宿主侧能力（推荐起点）
+import { createOmniKernel } from '@omniharness/kernel';  // 顶层：稳定面（60 符号，golden 锁定）
+import type { OmniKernelInput } from '@omniharness/kernel/embed'; // 完整选项/句柄类型（同一实现的类型面）
 import { ... } from '@omniharness/kernel/workbench';     // 工作台服务器（宿主进程，依赖 node:http）
 import { ... } from '@omniharness/kernel/workbench-view'; // 纯投影（浏览器安全，零 node:）
 import { ... } from '@omniharness/kernel/receipts';      // 回执链完整面（含 jcs / TrustStore / payloadHashOf）
@@ -26,8 +26,8 @@ import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工
 
 | 子路径 | 给谁用 | 一句话 |
 | ------ | ------ | ------ |
-| 顶层 | 所有宿主 | 内核主循环、组合根、回执核心、审批/沙箱基线件 |
-| `embed` | **宿主（推荐起点）** | `createOmniKernel()` 一次装配主循环 + 工作台 + 回执 + MCP 客户端 |
+| 顶层 | 所有宿主 | 内核主循环、组合根、`createOmniKernel`、回执核心、审批/沙箱基线件 |
+| `embed` | **宿主（类型面）** | `OmniKernel` / 选项 / 句柄类型（与顶层同一实现） |
 | `workbench` | **宿主进程** | 工作台 HTTP 服务器 + 事件/提问双端口 Hub |
 | `workbench-view` | **浏览器** | `projectSession`/`mergeEvents` 纯投影（零 `node:`，可直接打包） |
 | `receipts` | 宿主 / 复核方 | 回执链完整 API（签发、锚定、规范化） |
@@ -38,13 +38,12 @@ import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工
 
 ---
 
-## 1. 最小接入：一次调用拿到全部能力（`@omniharness/kernel/embed`）
+## 1. 最小接入：一次调用拿到全部能力（顶层 `createOmniKernel`）
 
 ### 1.1 六行跑通（推荐）
 
 ```ts
-import { createOmniKernel } from '@omniharness/kernel/embed';
-import { OpenAiCompatibleModel } from '@omniharness/kernel';
+import { createOmniKernel, OpenAiCompatibleModel } from '@omniharness/kernel';
 
 const kernel = await createOmniKernel({
   workspaceRoot: process.cwd(),
@@ -75,18 +74,20 @@ try {
 | 会话持久化 | `JsonlStorage(<workspace>/.omniharness/sessions)`，可按 `seq` 回放 | `kernel.storage` | `storage` 传 `MemoryStorage` / 自定义 `StoragePort` |
 | 工作台（SSE / state / answers / audit） | 回环 `127.0.0.1:0` 启动，`close()` 关闭 | `kernel.workbench.server` / `.hub` / `.url` | `workbench: false` 或 `{host,port,token,corsOrigin,discoverSessions}` |
 | 回执链 | 每次工具调用自动入链；缺省现场生成 Ed25519 并签名 | `kernel.receipts.pack()` / `.signSummary()` / `.trustStore()` | `receipts: false`；`sign:false` 如实未签名；可注入 `signer` / `anchor` || MCP 客户端 | 仅当 `mcpServers` 非空时连接（stdio / HTTP+SSE + auth），`close()` 反注册 | `kernel.mcp.tools` | `mcpServers` + `mcp.connector/timeoutMs/allowedServers` |
+| MCP **服务端**发布 | 缺省关闭；`mcpServe: true` 时回环启动 `/mcp`（与本地同一道审批/沙箱门禁） | `kernel.mcpServe.url` | `mcpServe: false`（缺省）/ `{host,port,path,token,corsOrigin}` |
 | 审批 / 沙箱 | 仍是内核安全默认：`DenyApproval` + OS 隔离探测（fail-closed） | `kernel.runtime.approvals` / `.sandbox` | `approvals` / `sandbox` 显式注入 |
 | 能力清单 | 每次调用实时取数，不缓存过期状态 | `kernel.capabilities()` | — |
 
-> **为什么不自动做的三件事**（如实）：① MCP **服务端**发布（让外部客户端调本内核）是部署模式，
-> 仍用 `@omniharness/kernel/mcp` 的 `McpHttpAssembly.create(runtime).listen()`；
-> ② 交互式 OAuth 授权码回环需宿主显式跑（`mcpAuthFlow` 是可用实现，内核不在启动时开回调）；
-> ③ 进程退出不会替你 `close()`——宿主应在 `finally` / 信号处理里调用（幂等）。
+> **不替宿主做的两件事**（如实）：① 交互式 OAuth 授权码回环需宿主显式跑
+> （`mcpAuthFlow` 是可用实现，内核不在启动时开回调）；② 进程退出不会替你 `close()`——
+> 宿主应在 `finally` / 信号处理里调用（幂等）。
 >
 > **回执密钥的诚实边界**：缺省签名器是**本次进程内现场生成**的 Ed25519 密钥，
 > `trustStore()` 给出的公钥只对这条链有效——跨进程/重启要对账，请注入持久私钥
 > （`receipts.signer`）或改用 `ReceiptChain` 自行管理签发身份。`sign:false` 时回执如实
 > `signature:null`，`signSummary()` 会拒绝签发（不产出「看起来像承诺」的对象）。
+> 自动回执覆盖**内核主循环的工具调用**；外部 MCP 客户端经 `mcpServe` 调进来的调用
+> 与本地同过审批/沙箱门禁，但不在这条自动回执链上（需要时由宿主在 MCP 侧另行签发）。
 
 ### 1.3 输入选项（全部可选）
 
@@ -102,6 +103,7 @@ try {
 | `workbench` | `boolean \| {host, port, token, corsOrigin, discoverSessions}` | `false` 关闭；缺省回环启动 |
 | `mcpServers` | `readonly McpServerConfig[]` | 缺省读 `config.mcpServers` |
 | `mcp` | `{connector?, timeoutMs?, allowedServers?}` | MCP 客户端覆盖（测试可注入假连接器） |
+| `mcpServe` | `boolean \| {host, port, path, token, corsOrigin, bodyLimitBytes, readTimeoutMs}` | MCP **服务端**发布；缺省关（外部客户端调本内核时开） |
 | `receipts` | `boolean \| {issuerId?, signer?, sign?, anchor?, toolCalls?}` | `false` 关闭；缺省自动签工具回执 |
 
 **优先级**：顶层便利字段 > `config` 同名字段 > 本文件缺省值。`config` 里给 `events` /
@@ -119,6 +121,7 @@ interface OmniKernel {
   storage: StoragePort;
   workbench?: { server; hub; host; port; url; token };
   mcp?: { bridge; tools: readonly string[] };
+  mcpServe?: { server; host; port; url };
   receipts?: {
     chain; issuerId; signed; anchored;
     flush(): Promise<void>;
@@ -136,7 +139,7 @@ interface OmniKernel {
 ```
 
 `capabilities()` 的外形：`{ workspaceRoot, model, storage, tools, skills, longTermMemory, planMode,
-approvals, sandbox, workbench?, mcp?, receipts?, embedding, evolution, native, telemetry }`。
+approvals, sandbox, workbench?, mcp?, mcpServe?, receipts?, embedding, evolution, native, telemetry }`。
 它回答的是「这台内核此刻**真的**有哪些能力」，而不是「配置里写了什么」。
 
 ### 1.5 手动接线（完全控制端口）
@@ -789,7 +792,7 @@ const view = new PromotionHistoryService(ledger, (entry) => HashChainPromotionLe
 
 | 子路径 | 关键 API | 用例位置 |
 | ------ | -------- | -------- |
-| `embed` | `createOmniKernel(options)`——主循环 / 工作台 / 回执 / MCP 客户端一次装配；`kernel.capabilities()` 能力清单；`close()` 幂等收尾 | `examples/embed.mjs`、`tests/contract/embedOneCall.test.ts` |
+| `embed` | `OmniKernel` / `OmniKernelInput` / 各句柄类型（顶层 `createOmniKernel` 的类型面）——主循环 / 工作台 / 回执 / MCP 客户端一次装配；`kernel.capabilities()` 能力清单；`close()` 幂等收尾 | `examples/embed.mjs`、`tests/contract/embedOneCall.test.ts` |
 | `sandbox` | `SandboxCapabilityTable.describe(root)`（本机探测表）；`LinuxLandlockSandbox` / `WindowsNativeSandbox` / `ContainerSandbox` / `RestrictedSandbox`…；`IsolationLadder` + `BuiltinWasmRunner`（四档信任-隔离阶梯） | `tests/unit/isolationLadder.test.ts`、`tests/contract/sandboxSubpathWiring.test.ts`、能力表逐条 `real/basis/actionable` |
 | `governance` | `ProvenanceIssuer`；`JsonlRuntimeTelemetry`；`PromotionHistoryService` + `HashChainPromotionLedger` | `examples/audit-pack.mjs`、`tests/contract/governanceWiring.test.ts` |
 | `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http, inputRequired?})`——外部 MCP 调用与本地同过审批/沙箱门禁；`inputRequired` 注入 `McpCompositeInputHandler([McpAskUserInputHandler, McpApprovalInputHandler])` 后启用 MRTR 往返（缺省不产生 `input_required`）；`startMcpServers(runtime)` 按 `config.mcpServers` 连接远端 MCP 服务器并把工具注册进工具面（`auth` 生效，`close()` 反注册）；`McpServeRunner` 为 stdio serve 入口 | `tests/contract/mcpServeWiring.test.ts`、`mcpMrtrWiring.test.ts`、`mcpServersWiring.test.ts` |

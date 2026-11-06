@@ -26,12 +26,13 @@
 两套数字并列，**不混用**：
 
 - `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,398 行，保留给 `m4-unreachable-lines` 对照；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：5,017 行，`wiring:check` 的预算 ≤ 12,000 行。
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：5,026 行，`wiring:check` 的预算 ≤ 12,000 行。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
-5,017 行）。M11 新增 `./embed` 入口后可达面 94,092 → **109,274 行**，不可达文件/行数不变
-（`embed` 是组合根，不引入新的死代码）。
+5,017 行）。M11 顶层新增 `createOmniKernel` 后可达面 **109,380 行**（顶层从此可达工作台/
+MCP/回执整棵）；`embed` 只承载类型面，不引入新的死代码（少量变化来自同期错误目录重排，
+零入边已逐条落账）。
 
 **已知测量局限（如实）**：
 
@@ -49,13 +50,13 @@
 
 | 入口 | 可达行 | 结论 |
 | ---- | ------ | ---- |
-| `.` | 94,092 | ✅ |
-| `./embed` | 100,704 | ✅（组合根：主循环 + 工作台 + 回执 + MCP 客户端） |
-| `./tools` | 9,014 | ✅ |
+| `.` | 104,333 | ✅ |
+| `./embed` | 103,942 | ✅（类型面：同一 `createOmniKernel` 的选项/句柄声明） |
+| `./tools` | 9,015 | ✅ |
 | `./receipts` | 1,209 | ✅ |
-| `./sandbox` | 5,051 | ✅ |
+| `./sandbox` | 5,052 | ✅ |
 | `./governance` | 2,382 | ✅ |
-| `./mcp` | 17,441 | ✅ |
+| `./mcp` | 17,442 | ✅ |
 | `./workbench` | 2,470 | ✅ |
 | `./workbench-view` | 792 | ✅ |
 
@@ -73,6 +74,7 @@
 | `src/protocols/mcp/mcpAuthFlow.ts` | 210 | **内部保留（交互式 OAuth 回环流程）** | 配置里的 `auth` 已由 `McpAuthProvider` 消费成 Authorization 头（M10）；浏览器授权码流仍需宿主显式跑 `mcp auth`，内核不自动开回调 |
 | `src/protocols/acp/index.ts` | 88 | **内部保留（无显式子路径）** | ACP 协议桶；`package.json` 未声明 `./protocols/acp`，只有通配通道。BOUNDARY「迁移桥」删除时一并裁决 |
 | `src/protocols/agui/index.ts` | 47 | **内部保留（无显式子路径）** | 同上（AG-UI 协议桶） |
+| `src/omniError.ts` | 9 | **内部保留（兼容再导出）** | 实现已迁 `src/contracts/errors/omniError.ts`；应用经通配通道 `@omniharness/kernel/omniError.js` 取 `OmniError`/`ErrorCode`（首个消费者在其 kernel 对接面），故不能删。顶层仍从契约层导出同一实现 |
 
 其余零入边都是**公开入口本身**（`src/index.ts`、`src/embed.ts`、`src/tools.ts`、`src/receipts.ts`、
 `src/sandbox.ts`、`src/governance.ts`、`src/mcp.ts`、`src/workbench.ts`、
@@ -131,7 +133,7 @@
 | 取消可协作（`AgentPort.cancelCurrentRun` 语义） | `StepToolExecutor.raceAbort` / `WorkbenchHub.cancelPending` | 主循环 + `workbench` 子路径 | `tests/contract/cancellationPropagation.test.ts` |
 | 回执尾条可复核（`verifyAuditPack` 第三参） | `ReceiptChain.signSummary()` | `receipts` 子路径 | `tests/contract/receiptSummary.test.ts` |
 | MCP 客户端服务器（`config.mcpServers`） | `McpServersBridge` / `startMcpServers` | `mcp` 子路径 | `tests/contract/mcpServersWiring.test.ts`、`tests/unit/mcpAuthProvider.test.ts` |
-| 一次接入全部宿主侧能力（README 快速开始 / API §1） | `createOmniKernel` | `embed` 子路径（自动装配工作台 / MCP 客户端 / 回执） | `tests/contract/embedOneCall.test.ts` |
+| 一次接入全部宿主侧能力（README 快速开始 / API §1） | `createOmniKernel` | 顶层 + `embed` 类型面（自动装配工作台 / MCP 客户端 / 可选 MCP 服务端 / 回执） | `tests/contract/embedOneCall.test.ts` |
 | 浏览器安全投影（README「workbench-view」） | `projectSession` / `mergeEvents` | `workbench-view` 子路径 | `tests/unit/workbenchViewPurity.test.ts`、`view:check` |
 | 内置工具面（README「tools」） | `ShellTool` / 文件工具等 | `tools` 子路径 | `tests/unit/workspaceFileCoordinator.test.ts` |
 

@@ -4,7 +4,7 @@
  * 纪律：这里只导出**类型 / 端口 / 错误**，不导出任何实现（`contracts` 零实现）。
  * 公开面由 `src/index.ts` 统一收口，应用不应直接从这里之外的内部路径导入。
  */
-export { OmniError, ErrorCode } from '../omniError.ts';
+export { OmniError, ErrorCode } from './errors/omniError.ts';
 
 export type { AgentPort, AgentResult } from './ports/runtime/agent.ts';
 export type {

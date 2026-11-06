@@ -35,7 +35,7 @@
 | ---- | ---- | ---- |
 | **D90（2027-02-01）** | 至少 1 个**外部**安装或使用反馈（npm 下载 / issue / 下游仓库钉版本） | ⏳ 0（尚未发布到 npm） |
 | **D90** | OmniHarness 钉内核版本并跑通全量回归 | ⏳ 未开始 |
-| **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 59 / 60；契约 32 例（单元总 170） |
+| **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 60 / 60；契约 97 例（单元总 519） |
 | **D180** | 适配器归属裁决执行完（`laya` 移出、`@beta` 组复核） | ✅ laya 已迁出；`@beta` 三组 9 文件 |
 
 北极星不达标时的**默认动作是收缩，不是加功能**：不拆仓、不加公开面、不写第二套 CLI。
@@ -59,6 +59,7 @@
 | M9 硬化收口（接线审计 [WIRING.md](WIRING.md) + 毛边 + 压力） | ✅ done | 14 h | m9-wiring-audit, m9-polish, m9-stress |
 | M10 缺口补完（取消 / 尾摘要 / mcpServers） | ✅ done | 8 h | m10-cancel-propagation, m10-signed-summary, m10-mcp-servers-wired |
 | M11 一次接入收口（`./embed`） | ✅ done | 6 h | m11-embed-entry, m11-embed-evidence |
+| M12 架构图谱与数学不变量 | ✅ done | 10 h | m12-arch-graph, m12-math-invariants |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -103,15 +104,32 @@
 
 | 工作项 | 结果 |
 | ------ | ---- |
-| 一次接入入口 | 新增 `@omniharness/kernel/embed`（`createOmniKernel`）：主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE + MCP 客户端 + 回执链一次装配；`examples/embed.mjs` 只留 6 行核心；顶层公开面仍 60/60（入口走子路径，不挤占稳定面） |
+| 一次接入入口 | 顶层新增 `createOmniKernel`（腾出 `AgentFactory` 的第 60 位；后者下沉为内部件），并保留 `@omniharness/kernel/embed` 作为完整选项/句柄类型面：主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE + MCP 客户端 + MCP 服务端（可选）+ 回执链一次装配；`examples/embed.mjs` 只留 6 行核心；公开面仍 60/60 |
 | 能力可核对 | `kernel.capabilities()` 实时列出工具数 / 工作台地址 / 回执条数 / MCP 工具 / 审批 / 沙箱 / embedding / evolution / native / telemetry；「全部能力」不再靠读代码猜 |
 | 生命周期与安全默认 | `close()` 幂等（取消回合 → 关 MCP → 落回执 → 冲刷事件 → 关工作台）；模型缺省 `MockModel` 且不读本机凭据，审批/沙箱保持 fail-closed，工作台回环绑定，MCP 未配置零连接 |
 | 判据 | `tests/contract/embedOneCall.test.ts`：工具回合 + 工作台投影 + 审计包真实验签 + MCP 连接/反注册 + `close()` 幂等；文档 [API.md §1](API.md) / README 快速开始 / [WIRING.md](WIRING.md) 声明对照 |
 
 > M11 复盘：M9 接线审计把「声明未接线」变成了红灯，但**宿主侧的重复接线**不在它的口径里——
-> 应用仓库仍要用 17 个生成域文件把内核内部路径收敛起来。`./embed` 的取舍是：**把组合根之上的
-> 组合根留在内核**（一个子路径、一份测试），而不是继续让每个消费者各写一层；顶层稳定面不因此
-> 膨胀，`api:check` 仍 60/60，`wiring:check` 入口数 8 → 9。
+> 应用仓库仍要用 17 个生成域文件把内核内部路径收敛起来。`createOmniKernel` 的取舍是：**把组合根
+> 之上的组合根留在内核**（顶层一个符号 + 一份测试），而不是继续让每个消费者各写一层；顶层稳定面
+> 以「移出 `AgentFactory`」腾位，`api:check` 仍 60/60，`wiring:check` 入口数 8 → 9。
+
+### M12 架构图谱与数学不变量 ✅
+
+**目标**：让「架构」和「数学」也从口头承诺变成可执行判据。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 架构机检 | 新增 `npm run arch:check`（`scripts/archCheck.mjs`）：运行时依赖图 Tarjan SCC 无环、跨层边规则（contracts 叶子 / protocols 单一支撑面 / kernel→protocols 仅声明例外）、[ARCHITECTURE.md](ARCHITECTURE.md) 依赖快照与代码一致；`arch:update` 重新生成快照 |
+| 契约层收口 | `OmniError`/`ErrorCode` 与 `API_VERSION` 从根实现迁到 `contracts/`（根文件保留兼容再导出），消除 `contracts → 根入口` 回指；kernel→根入口的同类边归零（只余版本兼容路径） |
+| 数学覆盖 | 新增确定性属性测试骨架 `tests/property/harness.ts`（mulberry32 + 固定 seed + seed/trial 失败定位）；5 文件 / 20 属性覆盖 JCS、0/1 背包、UCB1、BM25、哈希链、事件日志；[MATH.md](MATH.md) 记录覆盖矩阵、诚实边界（属性测试 ≠ 证明）与未覆盖项 |
+| 判据 | `m12-arch-graph`（archCheck 全绿 + 快照一致 + 并入 verify）、`m12-math-invariants`（≥4 文件 / ≥12 属性 + 覆盖矩阵在位） |
+
+> M12 复盘：运行时依赖图此前**没有任何机检**——`boundary:check` 只看文本 import 规则，
+> 类型依赖与真实回指混在一起。加入「只算运行时边」的图分析后发现：运行时环为 0，
+> 但 `contracts → 根入口` 有 4 条回指（错误目录/版本常量住在根实现里）——已迁到契约层。
+> 数学侧的最大收获不是多测了几个函数，而是**把「哪些只是工程近似」写进了文档**：
+> 背包有精确最优对拍，UCB1 只钉骨架不声称 regret 界，公平调度不声称偏差界。
 
 ---
 
@@ -213,8 +231,10 @@ headless 示例只经公开入口。
 | `m10-cancel-propagation` | auto | 工具执行/ask_user 等待与取消竞速，Hub 清理挂起提问 | `StepToolExecutor` / `WorkbenchHub` + `tests/contract/cancellationPropagation.test.ts` |
 | `m10-signed-summary` | auto | 链尾摘要签发 + 复核器验签/比对（尾篡改可检出） | `ReceiptChain.signSummary` + `tests/contract/receiptSummary.test.ts` |
 | `m10-mcp-servers-wired` | auto | `config.mcpServers` 透传并真正连接/注册（auth 生效） | `mcpServersBridge` + `tests/contract/mcpServersWiring.test.ts` |
-| `m11-embed-entry` | auto | `./embed` 入口导出 `createOmniKernel` + 示例/README 用它 + 顶层公开面仍 ≤60 | `scripts/planCheck.mjs` |
+| `m11-embed-entry` | auto | 顶层 `createOmniKernel` + `./embed` 类型面 + 示例/README 使用 + 公开面仍 ≤60 | `scripts/planCheck.mjs` |
 | `m11-embed-evidence` | auto | 一次接入的证据：工具回合 / 工作台投影 / 审计包验签 / MCP 连接与反注册 / close 幂等由同一契约测试钉住 | `tests/contract/embedOneCall.test.ts` |
+| `m12-arch-graph` | auto | 运行时依赖无环 + 跨层边合法 + [ARCHITECTURE.md](ARCHITECTURE.md) 快照一致 | `scripts/archCheck.mjs` |
+| `m12-math-invariants` | auto | 属性测试 ≥4 文件 / ≥12 属性 + 覆盖矩阵与诚实边界在案 | `tests/property/` + [MATH.md](MATH.md) |
 
 ---
 
@@ -281,8 +301,8 @@ headless 示例只经公开入口。
 | 2026-11-03 | 契约覆盖由人工判据改为机检（`tests/contract` ≥30 例） | 人工判据容易写成愿望；用例数可数、可回归 |
 | 2026-11-03 | **应用形状清零**：TUI / license / server-audit / enterprise / SDK / codegen / CLI 帮助整棵删除 | 「切出来」只保证能跑，不保证只剩内核；零引用 + 编译与全量测试是唯一裁判 |
 | 2026-11-03 | 应用迁移**先行**：先删重复副本、用子路径桥接，测试分流随后 | 公开面只有 59 符号，一次性收敛到顶层不可行；先拿到「单一源码」再逐步收窄，桥有删除条件 |
+| 2026-11-06 | `m4-source-lines` 预算 114K → 115K | M11 `./embed` 组合根新增约 0.9K 行；交换条件是宿主侧不再各写一层接线，顶层公开面仍 60/60。与 M5/M6 时「+2K 合法新增预算」同一处置，不冻结后续工作 |
 | 2026-11-02 | 先同仓独立包，不拆双仓 | 10 h/周下双仓必然漂移（切分方案 §4） |
-| 2026-11-06 | `m4-source-lines` 预算 114K → 115K | M11 `./embed` 组合根新增 771 行；交换条件是宿主侧不再各写一层接线，顶层公开面仍 60/60。与 M5/M6 时「+2K 合法新增预算」同一处置，不冻结后续工作 |
 
 ---
 

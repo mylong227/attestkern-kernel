@@ -15,8 +15,8 @@ import {
   MemoryStorage,
   MockModel,
   PassthroughSandbox,
+  createOmniKernel,
 } from '@omniharness/kernel';
-import { createOmniKernel } from '@omniharness/kernel/embed';
 
 const kernel = await createOmniKernel({
   workspaceRoot: await mkdtemp(join(tmpdir(), 'omni-embed-example-')),

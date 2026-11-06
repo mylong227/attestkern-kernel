@@ -36,7 +36,7 @@ node examples/embed.mjs
 （主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE + 回执链 + MCP 客户端；未配置的能力零开销）：
 
 ```js
-import { createOmniKernel } from '@omniharness/kernel/embed';
+import { createOmniKernel } from '@omniharness/kernel';
 
 const kernel = await createOmniKernel({
   workspaceRoot: process.cwd(),
@@ -48,9 +48,11 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 ```
 
 工作台地址在 `kernel.capabilities().workbench.url`；回执包经 `kernel.receipts.pack()`
-导出、`verifyAuditPack` 离线复核；MCP 客户端在 `config.mcpServers` 非空时自动连接。
+导出、`verifyAuditPack` 离线复核；MCP 客户端在 `config.mcpServers` 非空时自动连接，
+`mcpServe: true` 则把本内核作为 MCP 服务端发布（外部客户端与本地同一道审批/沙箱门禁）。
 每一项都可关（`workbench: false` / `receipts: false`），其余内核配置经 `config` 透传。
-完整选项、能力对照表与手动接线方式见 [docs/API.md](docs/API.md) §1。
+完整选项、能力对照表与手动接线方式见 [docs/API.md](docs/API.md) §1；
+`OmniKernel` 等完整类型经 `@omniharness/kernel/embed` 导入。
 
 `examples/headless.mjs` 保留为**手动接线**对照（20 行，显式挑六个端口）。
 从源码跑时把 import 换成 `../dist/index.js`；发布后用包名即可。
@@ -63,7 +65,7 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 | `src/kernel` | 主循环、上下文、工具、门禁、审计、存储、编排、组合根、一次接入 |
 | `src/protocols` | ACP / MCP / AG-UI（取用内核能力只经 `kernel/protocolsSupport.ts` 单一支撑面） |
 | `tests/` | 纯内核测试（无 CLI / Web 夹具），`npm test`；压力套件 `tests/stress` 经 `npm run stress` |
-| `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁）、`boundaryCheck.mjs`（分层边界机检）、`wiringCheck.mjs`（接线审计：公开入口/零入边/文档落账）、`workbenchViewCheck.mjs`（浏览器安全子路径产物门禁） |
+| `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁）、`boundaryCheck.mjs`（分层边界机检）、`archCheck.mjs`（架构图谱：运行时无环/跨层边/快照）、`wiringCheck.mjs`（接线审计：公开入口/零入边/文档落账）、`workbenchViewCheck.mjs`（浏览器安全子路径产物门禁） |
 | `defaults/` | 随包发布的策略 / 厂商 / 限制数据（改数据不改代码） |
 | `examples/` | embed（一次接入）/ headless（手动接线）/ workbench / audit-pack 示例 |
 
@@ -71,20 +73,23 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 
 唯一稳定入口是 `@omniharness/kernel`（`src/index.ts`），当前 **60 / 60** 个符号：
 
-- **组合根**：`Runtime`、`ConfigFactory`、`AgentFactory`、`OmniHarnessConfig`、`ResolvedConfig`、`OmniHarnessRuntime`
+- **组合根**：**`createOmniKernel`（一次接入全部宿主侧能力）**、`Runtime`、`ConfigFactory`、`OmniHarnessConfig`、`ResolvedConfig`、`OmniHarnessRuntime`
 - **主循环**：`Agent`、`AgentResult`、`AgentPort`
 - **端口**：`ModelPort` / `ToolPort` / `StoragePort` / `EventPort` / `ApprovalPort` / `SandboxPort` / `EscalationPort` 等
 - **默认适配器**：`MockModel`、`OpenAiCompatibleModel`、`AnthropicModel`、`MemoryStorage`、`JsonlStorage`、
   `SilentEventPort`、`AutoApproval`、`DenyApproval`、`RuleApproval`、`PassthroughSandbox`、`PolicySandbox`
 - **回执/审计（顶层核心）**：`ReceiptChain`、`verifyAuditPack`、`JoseReceiptSigner`
-- **子路径**：**一次接入全部能力经 `@omniharness/kernel/embed`**（`createOmniKernel`）；
+- **子路径**：`OmniKernel` / 选项 / 句柄类型经 `@omniharness/kernel/embed`；
   `payloadHashOf` / `GENESIS_HASH` / `jcs` 等完整面经 `@omniharness/kernel/receipts`；
   6 个内置演示工具经 `@omniharness/kernel/tools`；浏览器投影经 `@omniharness/kernel/workbench-view`
 
-内部路径不承诺兼容；新增顶层导出必须先回答「谁会用」，并由 `npm run api:check` 守住 ≤60；
-需要「一次装好全部能力」时**加到 `./embed`**，而不是扩顶层。
+内部路径不承诺兼容；新增顶层导出必须先回答「谁会用」，并由 `npm run api:check` 守住 ≤60。
+M11 把顶层第 60 位给了 `createOmniKernel`（`AgentFactory` 下沉为内部件，经 `Runtime`/`Agent`
+直接构造），更细的选项/句柄类型走 `@omniharness/kernel/embed`。
 边界事实见 [docs/BOUNDARY.md](docs/BOUNDARY.md)；**下一版做什么、凭什么算做完**见
-[docs/ROADMAP.md](docs/ROADMAP.md)（唯一规划源，`npm run plan:check` 对账）。
+[docs/ROADMAP.md](docs/ROADMAP.md)（唯一规划源，`npm run plan:check` 对账）；
+**代码怎么分层、依赖往哪走**见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；
+**算法不变量与覆盖边界**见 [docs/MATH.md](docs/MATH.md)。
 
 ## 开发
 
@@ -93,12 +98,14 @@ npm ci                 # 独立安装（不再依赖应用仓库的 node_modules
 npm run verify         # 一键机检：typecheck×2 + boundary + maturity + wiring + test + stress + build + api + view + plan
 npm run boundary:check # 分层边界机检（可单独跑，fail-closed）
 npm run wiring:check   # 接线审计：全部显式公开入口为根、零入边逐条落账（[docs/WIRING.md](docs/WIRING.md)）
+npm run arch:check     # 架构图谱：运行时依赖无环 + 跨层边合法 + [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 快照
+npm run arch:update    # 重新生成架构快照（改依赖后运行）
 npm run stress         # 压力套件（tests/stress，独立配置，不拖慢 npm test）
 npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **89 文件 / 498 用例**（含 41 个自上游回迁的判据文件），锁契约面：事件顺序、
+`npm test` 当前 **94 文件 / 519 用例**（含 41 个自上游回迁的判据文件），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。

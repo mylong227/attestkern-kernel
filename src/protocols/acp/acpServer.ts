@@ -1,6 +1,6 @@
 import { jsonRpc, PendingRequests } from '../../kernel/protocolsSupport.ts';
 import type { RpcMessage } from '../../kernel/protocolsSupport.ts';
-import { API_VERSION } from '../../version.ts';
+import { API_VERSION } from '../../contracts/version.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { ApprovalPort, ApprovalDecision } from '../../contracts/ports/runtime/approval.ts';
 import type { ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';

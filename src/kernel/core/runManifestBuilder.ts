@@ -5,7 +5,7 @@
  * 清单会随会话日志落盘并可能被 OTLP 导出，原文进遥测等于把用户输入带到观测后端。
  */
 import { createHash } from 'node:crypto';
-import { API_VERSION } from '../../version.ts';
+import { API_VERSION } from '../../contracts/version.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 
 /** 构建输入。 */

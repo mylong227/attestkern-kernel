@@ -9,14 +9,15 @@
  *   1. 选模型 / 存储 / 审批 / 沙箱四个必填端口（缺一个就启动不了）；
  *   2. 建 `WorkbenchHub`、建 `WorkbenchServer`、listen、把 hub 同时注入 events 与 userResponder；
  *   3. 读 `config.mcpServers` 并调 `startMcpServers`，收尾时反注册；
- *   4. 给每次工具调用签一条回执（`ReceiptChain`）并组装审计包；
- *   5. 记住哪些能力真的开了（否则「全部能力」只能靠读代码猜）。
+ *   4. 需要对外发布时，还要从 `runtime` 抽出工具面与门禁构造 MCP 服务端；
+ *   5. 给每次工具调用签一条回执（`ReceiptChain`）并组装审计包；
+ *   6. 记住哪些能力真的开了（否则「全部能力」只能靠读代码猜）。
  *
  * 这些胶水代码此前每个宿主都要各写一遍（应用仓库的 `kernel-compat/` 与 17 个域文件
  * 就是这么长出来的）。本文件把它们收进内核**一次**，宿主只留：
  *
  * ```ts
- * import { createOmniKernel } from '@omniharness/kernel/embed';
+ * import { createOmniKernel } from '@omniharness/kernel';
  *
  * const kernel = await createOmniKernel({ workspaceRoot: process.cwd(), model });
  * const result = await kernel.runTask('把端口改成 8787');
@@ -33,8 +34,9 @@
  * - **审批 / 沙箱缺省仍是 fail-closed**（`DenyApproval` + OS 隔离探测）：本文件不放宽内核安全默认。
  * - **工作台缺省开**：回环 `127.0.0.1:0`，`close()` 会关掉；`workbench: false` 可关。
  * - **回执缺省开**：每次工具调用自动入链并签名（现场生成 Ed25519 密钥，公钥经
- * `receipts.trustStore()` 交给复核方）；`receipts: false` 可关。
+ * `receipts.trustStore()` 交给复核方；跨进程对账需注入持久 `signer`）；`receipts: false` 可关。
  * - **MCP 客户端**：仅当 `mcpServers` 非空时连接，未配置 = 零连接零开销。
+ * - **MCP 服务端**：缺省关；`mcpServe: true` 才回环发布 `/mcp`（外部客户端与本地过同一道门禁）。
  *
  * 任何高级配置仍可经 `config` 透传（内存 / 技能 / 预算 / 计划态 / RBAC / selfVerify /
  * 遥测 / modelRouter …），本文件不复制 `OmniHarnessConfig` 的字段表。
@@ -72,6 +74,7 @@ import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
 import { WorkbenchHub } from '../workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../workbench/workbenchServer.ts';
 import { McpServersBridge, startMcpServers } from '../adapters/mcp/mcpServersBridge.ts';
+import { McpHttpAssembly } from '../adapters/mcp/mcpHttpAssembly.ts';
 import { log } from '../util/logger.ts';
 
 /** 工作台选项（缺省回环 + 内核分配端口）。 */
@@ -112,6 +115,24 @@ export interface OmniKernelMcpOptions {
   readonly allowedServers?: readonly string[] | undefined;
 }
 
+/** MCP **服务端**发布选项（让外部 MCP 客户端调本内核；缺省关闭）。 */
+export interface OmniKernelMcpServeOptions {
+  /** 绑定地址（缺省 `127.0.0.1`；非回环绑定必须给 token，fail-closed）。 */
+  readonly host?: string | undefined;
+  /** 端口（缺省 0 = 内核分配）。 */
+  readonly port?: number | undefined;
+  /** 端点路径（缺省 `/mcp`；必须以 `/` 开头）。 */
+  readonly path?: string | undefined;
+  /** Bearer 令牌（非空时所有请求都要求；非回环绑定必须非空）。 */
+  readonly token?: string | undefined;
+  /** CORS origin（缺省仅回环回显）。 */
+  readonly corsOrigin?: string | undefined;
+  /** 请求体上限（字节，缺省 1 MiB）。 */
+  readonly bodyLimitBytes?: number | undefined;
+  /** 读请求体超时（毫秒，缺省 10 s）。 */
+  readonly readTimeoutMs?: number | undefined;
+}
+
 /**
  * `createOmniKernel` 入参。
  *
@@ -139,6 +160,8 @@ export interface OmniKernelInput {
   readonly mcpServers?: readonly McpServerConfig[] | undefined;
   /** MCP 客户端选项。 */
   readonly mcp?: OmniKernelMcpOptions | undefined;
+  /** MCP **服务端**发布：`true` 或缺省选项对象即回环启动；缺省（undefined/false）不发布。 */
+  readonly mcpServe?: boolean | OmniKernelMcpServeOptions | undefined;
   /** 回执：`false` 关闭；缺省（undefined/true）自动签工具回执。 */
   readonly receipts?: boolean | OmniKernelReceiptOptions | undefined;
 }
@@ -180,6 +203,16 @@ export interface OmniKernelMcpHandle {
   readonly tools: readonly string[];
 }
 
+/** MCP 服务端发布句柄（外部客户端调本内核）。 */
+export interface OmniKernelMcpServeHandle {
+  /** 协议层服务器（`/health` 与 JSON-RPC 端点）。 */
+  readonly server: ReturnType<typeof McpHttpAssembly.create>;
+  readonly host: string;
+  readonly port: number;
+  /** 外部客户端应连接的 JSON-RPC 端点（含 path）。 */
+  readonly url: string;
+}
+
 /** 能力清单（「全部能力」的可核对外形；计数随运行实时变化）。 */
 export interface OmniKernelCapabilities {
   readonly workspaceRoot: string;
@@ -195,6 +228,7 @@ export interface OmniKernelCapabilities {
     | { readonly host: string; readonly port: number; readonly url: string }
     | undefined;
   readonly mcp: { readonly tools: readonly string[] } | undefined;
+  readonly mcpServe: { readonly url: string } | undefined;
   readonly receipts:
     | {
         readonly issuerId: string;
@@ -210,7 +244,7 @@ export interface OmniKernelCapabilities {
 }
 
 /**
- * 一个已经装配完成的内核句柄：主循环 + 全部端口 + 可选的工作台 / MCP / 回执。
+ * 一个已经装配完成的内核句柄：主循环 + 全部端口 + 可选的工作台 / MCP 客户端 / MCP 服务端 / 回执。
  *
  * 句柄上的 `runtime` 是逃生口：任何没被本类代理的能力都仍可按内核契约直接使用。
  */
@@ -231,6 +265,8 @@ export class OmniKernel {
   public readonly workbench: OmniKernelWorkbenchHandle | undefined;
   /** MCP 客户端句柄（未配置 mcpServers 时 undefined）。 */
   public readonly mcp: OmniKernelMcpHandle | undefined;
+  /** MCP 服务端发布句柄（未开启 mcpServe 时 undefined）。 */
+  public readonly mcpServe: OmniKernelMcpServeHandle | undefined;
   /** 回执句柄（`receipts: false` 时 undefined）。 */
   public readonly receipts: OmniKernelReceiptsHandle | undefined;
 
@@ -249,6 +285,7 @@ export class OmniKernel {
     readonly events: EventPort;
     readonly workbench?: OmniKernelWorkbenchHandle | undefined;
     readonly mcp?: OmniKernelMcpHandle | undefined;
+    readonly mcpServe?: OmniKernelMcpServeHandle | undefined;
     readonly receipts?: OmniKernelReceiptsHandle | undefined;
   }) {
     this.workspaceRoot = parts.workspaceRoot;
@@ -260,6 +297,7 @@ export class OmniKernel {
     this.events = parts.events;
     this.workbench = parts.workbench;
     this.mcp = parts.mcp;
+    this.mcpServe = parts.mcpServe;
     this.receipts = parts.receipts;
   }
 
@@ -318,6 +356,7 @@ export class OmniKernel {
           ? undefined
           : { host: workbench.host, port: workbench.port, url: workbench.url },
       mcp: mcp === undefined ? undefined : { tools: mcp.tools },
+      mcpServe: this.mcpServe === undefined ? undefined : { url: this.mcpServe.url },
       receipts:
         receipts === undefined
           ? undefined
@@ -355,6 +394,11 @@ export class OmniKernel {
       this.mcp?.bridge.close();
     } catch (error) {
       log.warn('embed.close.mcp_failed', { error: messageOf(error) });
+    }
+    try {
+      await this.mcpServe?.server.close();
+    } catch (error) {
+      log.warn('embed.close.mcp_serve_failed', { error: messageOf(error) });
     }
     try {
       await this.receipts?.flush();
@@ -479,6 +523,44 @@ export async function createOmniKernel(input: OmniKernelInput = {}): Promise<Omn
     throw error;
   }
 
+  // ---- MCP 服务端发布（缺省关；开启后外部客户端可调本内核，与本地同一道门禁） ----
+  let mcpServe: OmniKernelMcpServeHandle | undefined;
+  const mcpServeInput = input.mcpServe;
+  if (mcpServeInput === true || typeof mcpServeInput === 'object') {
+    const options: OmniKernelMcpServeOptions =
+      typeof mcpServeInput === 'object' ? mcpServeInput : {};
+    const path = options.path ?? '/mcp';
+    const server = McpHttpAssembly.create(runtime, {
+      workspaceRoot,
+      http: {
+        host: options.host ?? '127.0.0.1',
+        port: options.port ?? 0,
+        path,
+        ...(options.token === undefined ? {} : { token: options.token }),
+        ...(options.corsOrigin === undefined ? {} : { corsOrigin: options.corsOrigin }),
+        ...(options.bodyLimitBytes === undefined
+          ? {}
+          : { bodyLimitBytes: options.bodyLimitBytes }),
+        ...(options.readTimeoutMs === undefined
+          ? {}
+          : { readTimeoutMs: options.readTimeoutMs }),
+      },
+    });
+    try {
+      const address = await server.listen();
+      mcpServe = {
+        server,
+        host: address.host,
+        port: address.port,
+        url: `http://${address.host}:${String(address.port)}${path}`,
+      };
+    } catch (error) {
+      mcp?.bridge.close();
+      await workbench?.server.close().catch(() => undefined);
+      throw error;
+    }
+  }
+
   return new OmniKernel({
     workspaceRoot,
     config,
@@ -489,6 +571,7 @@ export async function createOmniKernel(input: OmniKernelInput = {}): Promise<Omn
     events: observedEvents,
     ...(workbench === undefined ? {} : { workbench }),
     ...(mcp === undefined ? {} : { mcp }),
+    ...(mcpServe === undefined ? {} : { mcpServe }),
     ...(receipts === undefined ? {} : { receipts: receipts.handle }),
   });
 }

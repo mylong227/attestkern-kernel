@@ -2,7 +2,6 @@
   "symbols": [
     "ActionReceipt",
     "Agent",
-    "AgentFactory",
     "AgentPort",
     "AgentResult",
     "AnthropicModel",
@@ -18,6 +17,7 @@
     "BudgetExceededError",
     "BuiltinDefaults",
     "ConfigFactory",
+    "createOmniKernel",
     "DenyApproval",
     "ErrorCode",
     "EscalationPort",

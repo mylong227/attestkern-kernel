@@ -7,7 +7,6 @@
 export { Agent } from './core/agent.ts';
 export { Runtime } from './composition/runtime.ts';
 export { ConfigFactory } from './config/configFactory.ts';
-export { AgentFactory } from './config/agentFactory.ts';
 export { OmniHome } from './util/omniHome.ts';
 export { BuiltinDefaults } from './util/builtinDefaults.ts';
 

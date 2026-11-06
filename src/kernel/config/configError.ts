@@ -8,7 +8,7 @@
 import type { FileConfig } from './configFile.ts';
 import type { SkillEntry } from '../skill/skill.ts';
 import { MODEL_ADAPTER_IDS } from '../../contracts/ports/model/modelAdapterId.ts';
-import { OmniError, ErrorCode } from '../../omniError.ts';
+import { OmniError, ErrorCode } from '../../contracts/errors/omniError.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { permissionConfigValidator } from './permissionConfigValidator.ts';
