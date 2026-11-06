@@ -3,6 +3,7 @@ import type { CompletionGate, VerificationState } from '../../contracts/ports/ru
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
 import type { ReviewPort } from '../../contracts/ports/tool/review.ts';
 import { BudgetExceededError } from '../../contracts/ports/model/model.ts';
+import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
 import type { StepRunner, StepOutcome } from './stepRunner.ts';
 import type { SessionRecorder } from './sessionRecorder.ts';
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker.ts';
@@ -96,6 +97,14 @@ const todoNudgeText = (gates: readonly string[], others: readonly string[]): str
 /** 回合执行器：0..n 步，直到模型输出文本（任务完成）；`maxSteps > 0` 时才额外受步数上限约束。 */
 export class TurnRunner {
   private readonly loopGuard: LoopGuard | undefined;
+  /**
+   * 步级重试预算（M19-b）：`ModelCallError.retryable === true` 且已耗尽模型层重试时，
+   * 在步级再给整个 step 一次数机会（重建上下文 + 重新调用）。每回合上限 2 次——
+   * 模型层退避重试仍是第一道防线，这里只兜「退避耗尽后仍在抖」的尾部的尾部；
+   * 超限即走既有的回合失败落账路径（fail-closed 不变）。
+   */
+  private static readonly MAX_STEP_RETRIES = 2;
+  private stepRetries = 0;
 
   public constructor(
     private readonly stepRunner: StepRunner,
@@ -272,6 +281,25 @@ export class TurnRunner {
         log.warn('turn.budget_exceeded', { steps, usageTokens });
         this.recorder.system('【预算熔断】模型调用成本已达硬预算上限，本回合停止步进。');
         return { outcome: 'empty', budgetExceeded: true };
+      }
+      // M19-b：可重试的模型错误（429/5xx/网络抖动，模型层退避已耗尽）不再杀死整个回合——
+      // 步级限额重试（重建上下文 + 重新调用）；超限走既有回合失败落账（fail-closed 不变）。
+      if (
+        this.stepRetries < TurnRunner.MAX_STEP_RETRIES &&
+        err instanceof ModelCallError &&
+        err.retryable
+      ) {
+        this.stepRetries += 1;
+        log.warn('turn.step_retry', {
+          steps,
+          attempt: this.stepRetries,
+          status: err.status,
+        });
+        this.recorder.system(
+          `【模型瞬时错误】${err.message}——模型层退避重试已耗尽，正在重试本步` +
+            `（${String(this.stepRetries)}/${String(TurnRunner.MAX_STEP_RETRIES)}）。`,
+        );
+        return this.stepOnce(context, steps, usageTokens);
       }
       throw err;
     }

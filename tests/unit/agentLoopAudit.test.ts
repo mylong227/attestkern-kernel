@@ -26,6 +26,7 @@ import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { ToolHookRunner } from '../../src/kernel/core/toolHookRunner.ts';
+import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelPort, ModelOutput, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval.ts';
 import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox.ts';
@@ -39,8 +40,13 @@ process.env.OMNI_REPO_MAP = '0';
 /** 审计专用空工作区（避免 AGENTS.md / repo-map 等外部输入干扰控制流断言）。 */
 const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-audit-'));
 
-/** 构造 Agent（内存存储，模型可注入）。 */
-function buildAgent(storage: StoragePort, model: ModelPort, maxSteps = 4): Agent {
+/** 构造 Agent（内存存储，模型可注入；`configExtra` 透传任意 OmniHarnessConfig 字段）。 */
+const buildAgent = (
+  storage: StoragePort,
+  model: ModelPort,
+  maxSteps = 4,
+  configExtra: Record<string, unknown> = {},
+): Agent => {
   const config = ConfigFactory.build({
     workspaceRoot: WS_ROOT,
     maxSteps,
@@ -49,6 +55,7 @@ function buildAgent(storage: StoragePort, model: ModelPort, maxSteps = 4): Agent
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
     events: new SilentEventPort(),
+    ...configExtra,
   });
   return new Agent(Runtime.createRuntime(config));
 }
@@ -63,7 +70,7 @@ const toolsStub: ToolPort = {
   execute: async (c) => ({ callId: c.id, ok: true, output: 'ok' }),
 };
 
-function recorderFor(sid: string): SessionRecorder {
+const recorderFor = (sid: string): SessionRecorder => {
   return new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), sid);
 }
 
@@ -274,3 +281,73 @@ test('F. 用户主动中止回合时，转录里不得出现【回合失败】�
     '用户中止不是回合失败，不得写【回合失败】（客户端已有「已中止」收口）',
   );
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// G. M19-b：可重试的模型瞬时错误（429 等，模型层退避已耗尽）不再杀死整个回合——
+//    步级限额重试后由下一次成功收敛；超限（>2 次）仍走既有回合失败落账。
+//    本用例关掉模型层重试（modelRetry:false），直接驱动步级重试路径。
+// ─────────────────────────────────────────────────────────────────────────────
+test('G. 可重试模型错误不杀死回合：步级重试后收敛，且转录留【模型瞬时错误】痕迹', async () => {
+  const storage = new MemoryStorage();
+  let calls = 0;
+  const flaky: ModelPort = {
+    name: 'flaky',
+    generate: async (): Promise<ModelOutput> => {
+      calls += 1;
+      if (calls <= 2) {
+        throw new ModelCallError('rate limited', { status: 429, retryable: true });
+      }
+      return { text: '恢复完成' };
+    },
+  };
+  const agent = buildAgent(storage, flaky, 4, { modelRetry: false });
+
+  const result = await agent.runTask('瞬时抖动任务');
+
+  assert.strictEqual(result.finalText, '恢复完成', '步级重试后应成功并正常收尾');
+  assert.ok(calls >= 3, '至少两次 429 + 一次成功（回合末尾的完成闸门自检可能再加一次）');
+  const events = await storage.load(result.sessionId);
+  const retryNotes = events
+    .filter((e) => e.type === 'system')
+    .map((e) => String((e.payload as { content?: string } | undefined)?.content ?? ''))
+    .filter((t) => t.includes('【模型瞬时错误】'));
+  assert.ok(retryNotes.length >= 1, '步级重试应在转录里留痕（可观测）');
+  assert.strictEqual(
+    notesOf(events, '【回合失败】').length,
+    0,
+    '可重试错误被步级恢复，不得写【回合失败】',
+  );
+});
+
+test('G2. 步级重试超限（连续 3 次 429）仍按回合失败收口（fail-closed 不变）', async () => {
+  const storage = new MemoryStorage();
+  const first = await buildAgent(storage, new MockModel()).runTask('先跑通一轮拿到会话');
+
+  const always: ModelPort = {
+    name: 'always-429',
+    generate: async (): Promise<ModelOutput> => {
+      throw new ModelCallError('rate limited', { status: 429, retryable: true });
+    },
+  };
+  let threw = false;
+  try {
+    await buildAgent(storage, always, 4, { modelRetry: false }).resume(first.sessionId, '持续限流任务');
+  } catch {
+    threw = true;
+  }
+  assert.ok(threw, '重试预算耗尽后应向上抛出');
+  const events = await storage.load(first.sessionId);
+  const failed = notesOf(events, '【回合失败】');
+  assert.strictEqual(failed.length, 1, '超限后恰走一次【回合失败】落账（fail-closed 不变）');
+});
+
+/** 从事件流提取含指定标记的 system 文本。 */
+function notesOf(
+  events: readonly { readonly type: string; readonly payload?: unknown }[],
+  marker: string,
+): string[] {
+  return events
+    .filter((e) => e.type === 'system')
+    .map((e) => String((e.payload as { content?: string } | undefined)?.content ?? ''))
+    .filter((t) => t.includes(marker));
+}
