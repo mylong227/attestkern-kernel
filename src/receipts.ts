@@ -102,4 +102,13 @@ export type {
 } from './contracts/ports/receipts/disclosurePack.ts';
 export { EnvelopeSignature } from './kernel/receipts/envelopeSignature.ts';
 export type { SignedAuditBundle } from './contracts/ports/receipts/auditBundle.ts';
+export { AuditDeliveries } from './kernel/receipts/auditDelivery.ts';
+export type {
+  AuditDeliveryArtifact,
+  AuditDeliveryDecodeOptions,
+  AuditDeliveryManifest,
+  AuditDeliveryOptions,
+  AuditDeliveryPart,
+  AuditDeliveryPayload,
+} from './kernel/receipts/auditDelivery.ts';
 export { Shape } from './kernel/util/shapeGuard.ts';
