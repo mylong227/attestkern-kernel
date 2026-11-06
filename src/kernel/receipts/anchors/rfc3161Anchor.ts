@@ -26,7 +26,7 @@ export interface Rfc3161AnchorOptions {
 // ---- 最小 DER 编码（只覆盖 TSQ 需要的形态） ----
 
 /** DER 长度头。 */
-function derLength(len: number): Buffer {
+const derLength = (len: number): Buffer => {
   if (len < 0x80) return Buffer.from([len]);
   const bytes: number[] = [];
   let v = len;
@@ -38,7 +38,7 @@ function derLength(len: number): Buffer {
 }
 
 /** DER TLV。 */
-function tlv(tag: number, content: Buffer): Buffer {
+const tlv = (tag: number, content: Buffer): Buffer => {
   return Buffer.concat([Buffer.from([tag]), derLength(content.length), content]);
 }
 
@@ -46,7 +46,7 @@ function tlv(tag: number, content: Buffer): Buffer {
 const SHA256_OID = Buffer.from([0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01]);
 
 /** 构造最小 TimeStampReq（certReq=true）。 */
-export function timeStampRequest(payloadHashHex: string): Buffer {
+export const timeStampRequest = (payloadHashHex: string): Buffer => {
   const hash = Buffer.from(payloadHashHex, 'hex');
   const algoId = tlv(0x30, SHA256_OID); // SEQUENCE { OID }（无参数）
   const imprint = tlv(0x30, Buffer.concat([algoId, tlv(0x04, hash)]));

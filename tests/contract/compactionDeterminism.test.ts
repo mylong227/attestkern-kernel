@@ -51,7 +51,7 @@ interface RunOutcome {
  * 跑一次「长内容 + 工具 + 收敛」的会话：显式 `compactionMaxTokens: 2000` 钉死预算，
  * 确保压缩在会话中期真实触发（不是 mock 出来的压缩调用）。
  */
-async function runOnce(): Promise<RunOutcome> {
+const runOnce = async (): Promise<RunOutcome> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-compaction-'));
   const storage = new MemoryStorage();
   const projections: string[] = [];

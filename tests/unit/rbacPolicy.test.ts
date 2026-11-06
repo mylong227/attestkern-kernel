@@ -22,7 +22,7 @@ import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
  * @param name 工具名
  * @returns 工具调用
  */
-function callOf(name: string): ToolCall {
+const callOf = (name: string): ToolCall => {
   return { id: 'c1', name, arguments: {} } as ToolCall;
 }
 

@@ -27,7 +27,7 @@ const fakeCompactor = {
 } as unknown as ContextCompactor;
 
 /** 最小可用装配：真实事件日志 + 记录器（workspaceRoot 不给 ⇒ 无指令/repo-map 副作用）。 */
-function makeBuilder(events: readonly SessionEvent[]): { builder: StepContextBuilder; log: AppendOnlyEventLog } {
+const makeBuilder = (events: readonly SessionEvent[]): { builder: StepContextBuilder; log: AppendOnlyEventLog } => {
   const log = new AppendOnlyEventLog();
   log.hydrate(events);
   const recorder = new SessionRecorder(log, new SilentEventPort(), 'sess');

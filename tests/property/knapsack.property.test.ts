@@ -10,7 +10,7 @@ import { test } from 'vitest';
 import { BudgetedKnapsack } from '../../src/kernel/util/budgetedKnapsack.ts';
 import { property, type Random } from './harness.ts';
 
-function bruteForce(items: readonly { weight: number; value: number }[], capacity: number): number {
+const bruteForce = (items: readonly { weight: number; value: number }[], capacity: number): number => {
   let best = 0;
   const total = 1 << items.length;
   for (let mask = 0; mask < total; mask += 1) {
@@ -27,7 +27,7 @@ function bruteForce(items: readonly { weight: number; value: number }[], capacit
   return best;
 }
 
-function randomItems(random: Random): { id: string; weight: number; value: number }[] {
+const randomItems = (random: Random): { id: string; weight: number; value: number }[] => {
   const count = random.int(0, 10);
   return Array.from({ length: count }, (_, index) => ({
     id: `i${String(index)}`,

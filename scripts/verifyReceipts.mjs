@@ -22,7 +22,7 @@ import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto
 
 const ESCAPES = { '"': '\\"', '\\': '\\\\', '\b': '\\b', '\f': '\\f', '\n': '\\n', '\r': '\\r', '\t': '\\t' };
 
-function str(value) {
+const str = (value) => {
   let out = '"';
   for (const ch of value) {
     const esc = ESCAPES[ch];
@@ -34,12 +34,12 @@ function str(value) {
   return `${out}"`;
 }
 
-function num(value) {
+const num = (value) => {
   if (Number.isNaN(value) || !Number.isFinite(value)) throw new Error(`非法数字 ${String(value)}`);
   return JSON.stringify(value);
 }
 
-function ser(value) {
+const ser = (value) => {
   if (value === null) return 'null';
   switch (typeof value) {
     case 'boolean': return value ? 'true' : 'false';

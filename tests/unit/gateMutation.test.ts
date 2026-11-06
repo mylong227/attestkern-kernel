@@ -20,12 +20,12 @@ import { computePublicSymbols } from '../../scripts/publicSurface.mjs';
 const REPO = process.cwd();
 
 /** 建一个临时项目目录（含 src 结构），返回根路径。 */
-function sandbox(): string {
+const sandbox = (): string => {
   return mkdtempSync(join(tmpdir(), 'omni-gate-mutation-'));
 }
 
 /** 在沙箱里跑 boundary:check（fail-closed 断言：必须 exit 1 且命中关键词）。 */
-function expectBoundaryRed(root: string, keyword: string): void {
+const expectBoundaryRed = (root: string, keyword: string): void => {
   let code = 0;
   let stderr = '';
   try {

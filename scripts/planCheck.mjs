@@ -23,7 +23,7 @@ const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 const exists = (p) => existsSync(join(ROOT, p));
 
 /** 递归收集文件（按扩展名过滤）。 */
-function walk(dir, ext) {
+const walk = (dir, ext) => {
   const abs = join(ROOT, dir);
   if (!existsSync(abs)) return [];
   const out = [];
@@ -879,7 +879,7 @@ const GATES = {
  * @param {Set<string>} validIds 合法判据 id 集合（GATES 键）。
  * @returns {{rows: Map<string, {date: string, evidence: string}>, errors: string[]}} rows=判据 id→记录；errors=非法行（未知 id）明细。
  */
-function manualRecords(text, validIds) {
+const manualRecords = (text, validIds) => {
   const rows = new Map();
   const errors = [];
   const marker = '## 6. 人工复核记录';
@@ -900,7 +900,7 @@ function manualRecords(text, validIds) {
 }
 
 /** 解析「状态账」表格：| 里程碑 | 状态 | 预算 | 判据 |。 */
-function parseLedger(text) {
+const parseLedger = (text) => {
   const milestones = [];
   for (const line of text.split('\n')) {
     if (!/^\|\s*M\d+\b/.test(line)) continue;
@@ -920,7 +920,7 @@ function parseLedger(text) {
   return milestones;
 }
 
-function main() {
+const main = () => {
   const verbose = process.argv.includes('--verbose');
   if (!exists(ROADMAP)) {
     console.error(`plan:check 失败 —— 缺少 ${ROADMAP}（规划的唯一事实源）。`);

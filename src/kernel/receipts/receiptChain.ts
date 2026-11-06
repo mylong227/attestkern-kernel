@@ -38,7 +38,7 @@ export interface ReceiptSigner {
 export const GENESIS_HASH = '0'.repeat(64);
 
 /** 计算回执载荷哈希（全链的链接字节）。 */
-export function payloadHashOf(payload: ReceiptPayload): string {
+export const payloadHashOf = (payload: ReceiptPayload): string => {
   return createHash('sha256').update(Buffer.from(jcs(payload), 'utf8')).digest('hex');
 }
 

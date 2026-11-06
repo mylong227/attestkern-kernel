@@ -13,7 +13,7 @@ import type { CapabilityRecord } from '../../src/contracts/ports/capability.ts';
 import { BuiltinWasmRunner, IsolationLadder } from '../../src/sandbox.ts';
 
 /** 造一条声明 in-process 档的资产记录。 */
-function assetAtInProcess(): CapabilityRecord {
+const assetAtInProcess = (): CapabilityRecord => {
   return {
     asset: { name: 'wiring-probe' },
     schemaKind: 'skill',

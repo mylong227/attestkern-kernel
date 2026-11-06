@@ -17,12 +17,12 @@ import type { SessionEvent } from '../../src/index.ts';
 const RUNTIME_EDGE = /(?:^|\n)\s*(?:export|import)\s+(?!type\b)[^;]*?\sfrom\s+['"](\.[^'"]+)['"]/g;
 
 /** 去掉块注释与行注释：只检查真正会执行的代码（注释里写 `fetch` 不算 I/O）。 */
-function stripComments(text: string): string {
+const stripComments = (text: string): string => {
   return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
 
 /** 从入口出发，递归收集**运行时** re-export/import 图（相对路径解析到 .ts）。 */
-function runtimeGraph(entry: string): readonly string[] {
+const runtimeGraph = (entry: string): readonly string[] => {
   const visited = new Set<string>();
   const walk = (file: string): void => {
     if (visited.has(file)) return;

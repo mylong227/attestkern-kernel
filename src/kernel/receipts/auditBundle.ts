@@ -27,12 +27,8 @@ import {
 } from './executionCertificate.ts';
 import { verifyExecutionGraph } from './executionGraph.ts';
 import { payloadHashOf, type ReceiptSigner } from './receiptChain.ts';
-import {
-  jcsEnvelopeDigest,
-  signJcsEnvelope,
-  verifyJcsEnvelopeSignature,
-} from './envelopeSignature.ts';
-import { arrayOf, isObject, isString, literal, objectOf } from '../util/shapeGuard.ts';
+import { EnvelopeSignature } from './envelopeSignature.ts';
+import { Shape } from '../util/shapeGuard.ts';
 
 /** 单个会话输入（构建包用）。 */
 export interface AuditBundleRun {
@@ -59,7 +55,7 @@ export type { SignedAuditBundle } from '../../contracts/ports/receipts/auditBund
  * @param options runs/graph/时间。
  * @returns 未签名审计包。
  */
-export function buildAuditBundle(options: BuildAuditBundleOptions): AuditBundle {
+export const buildAuditBundle = (options: BuildAuditBundleOptions): AuditBundle => {
   const sessions: AuditBundleSession[] = options.runs.map((run) => {
     const receipt = receiptBindingOf(run.receipts);
     const certificate =
@@ -89,7 +85,7 @@ export function buildAuditBundle(options: BuildAuditBundleOptions): AuditBundle 
     ...(options.graph !== undefined ? { graph: options.graph } : {}),
     ...(options.receipts !== undefined ? { receipts: options.receipts } : {}),
   };
-}
+};
 
 /**
  * 给审计包签名（对 `JCS(bundle)` 裸字节）。
@@ -97,17 +93,15 @@ export function buildAuditBundle(options: BuildAuditBundleOptions): AuditBundle 
  * @param signer 签名器。
  * @returns 已签名审计包。
  */
-export async function signAuditBundle(
+export const signAuditBundle = async (
   bundle: AuditBundle,
   signer: ReceiptSigner,
-): Promise<SignedAuditBundle> {
-  return { bundle, signature: await signJcsEnvelope(bundle, signer) };
-}
+): Promise<SignedAuditBundle> => {
+  return { bundle, signature: await EnvelopeSignature.sign(bundle, signer) };
+};
 
 /** 审计包内容摘要（hex；供外部锚定/公告）。 */
-export function auditBundleDigest(bundle: AuditBundle): string {
-  return jcsEnvelopeDigest(bundle);
-}
+export const auditBundleDigest = (bundle: AuditBundle): string => EnvelopeSignature.digest(bundle);
 
 /** 复核选项。 */
 export interface VerifyAuditBundleOptions {
@@ -120,10 +114,10 @@ export interface VerifyAuditBundleOptions {
  * @param options 信任根。
  * @returns 复核结论。
  */
-export function verifyAuditBundle(
+export const verifyAuditBundle = (
   signed: SignedAuditBundle | AuditBundle,
   options: VerifyAuditBundleOptions = {},
-): AuditBundleVerdict {
+): AuditBundleVerdict => {
   const bundle = 'bundle' in signed ? signed.bundle : signed;
   const problems: AuditBundleProblem[] = [];
   if (!isBundleShape(bundle)) {
@@ -136,139 +130,182 @@ export function verifyAuditBundle(
       continue;
     }
     seen.add(session.sessionId);
-    if (session.events.some((event) => event.sessionId !== session.sessionId)) {
-      problems.push({
-        code: 'SESSION_MISMATCH',
-        detail: `会话 ${session.sessionId} 的事件流含其它会话事件`,
-      });
-    }
-    const certificateVerdict = verifyExecutionCertificate(session.events, session.certificate);
-    if (!certificateVerdict.ok) {
-      problems.push({
-        code: 'CERTIFICATE_INVALID',
-        detail: `会话 ${session.sessionId} 证书复核失败：${certificateVerdict.problems
-          .map((problem) => problem.code)
-          .join(',')}`,
-      });
-    }
-    if (session.receipts !== undefined) {
-      const binding = receiptBindingOf(session.receipts);
-      if (binding === undefined || session.certificate.receipt === undefined) {
-        problems.push({
-          code: 'RECEIPT_BINDING_MISMATCH',
-          detail: `会话 ${session.sessionId} 带回执但证书未绑定链尾`,
-        });
-      } else if (
-        binding.issuerId !== session.certificate.receipt.issuerId ||
-        binding.receiptCount !== session.certificate.receipt.receiptCount ||
-        binding.tailHash !== session.certificate.receipt.tailHash
-      ) {
-        problems.push({
-          code: 'RECEIPT_BINDING_MISMATCH',
-          detail: `会话 ${session.sessionId} 的回执链尾与证书绑定不一致`,
-        });
-      }
-      const pack: AuditPack = {
-        issuerId: binding?.issuerId ?? session.certificate.receipt?.issuerId ?? 'unknown',
-        exportedAt: bundle.exportedAt,
-        receipts: session.receipts,
-      };
-      const receiptVerdict = verifyAuditPack(
-        pack,
-        options.trustStore,
-        binding !== undefined ? binding : undefined,
-      );
-      if (!receiptVerdict.ok) {
-        problems.push({
-          code: 'RECEIPTS_INVALID',
-          detail: `会话 ${session.sessionId} 回执链复核失败：${receiptVerdict.problems
-            .map((problem) => problem.code)
-            .join(',')}`,
-        });
-      }
-    }
-    // 包级全局链：证书绑定的是「签发时的链尾前缀」，按 count 取链中回执比对。
-    const bound = session.certificate.receipt;
-    if (bound !== undefined && bundle.receipts !== undefined) {
-      const chain = bundle.receipts;
-      if (bound.receiptCount < 0 || bound.receiptCount > chain.length) {
-        problems.push({
-          code: 'RECEIPT_BINDING_MISMATCH',
-          detail: `会话 ${session.sessionId} 的证书绑定条数 ${String(bound.receiptCount)} 超出全局链长度 ${String(chain.length)}`,
-        });
-      } else if (bound.receiptCount === 0) {
-        if (chain.length !== 0) {
-          problems.push({
-            code: 'RECEIPT_BINDING_MISMATCH',
-            detail: `会话 ${session.sessionId} 的证书绑定空链，但全局链有 ${String(chain.length)} 条`,
-          });
-        }
-      } else {
-        const atCount = chain[bound.receiptCount - 1]!;
-        if (
-          atCount.payload.issuerId !== bound.issuerId ||
-          payloadHashOf(atCount.payload) !== bound.tailHash
-        ) {
-          problems.push({
-            code: 'RECEIPT_BINDING_MISMATCH',
-            detail: `会话 ${session.sessionId} 的证书链尾前缀与全局链第 ${String(bound.receiptCount)} 条不一致`,
-          });
-        }
-      }
-    }
+    verifySession(session, bundle, options, problems);
   }
-
-  if (bundle.receipts !== undefined && bundle.receipts.length > 0) {
-    const issuerId = bundle.receipts[0]!.payload.issuerId;
-    const receiptVerdict = verifyAuditPack(
-      { issuerId, exportedAt: bundle.exportedAt, receipts: bundle.receipts },
-      options.trustStore,
-    );
-    if (!receiptVerdict.ok) {
-      problems.push({
-        code: 'RECEIPTS_INVALID',
-        detail: `全局回执链复核失败：${receiptVerdict.problems
-          .map((problem) => problem.code)
-          .join(',')}`,
-      });
-    }
-  }
-
-  if (bundle.graph !== undefined) {
-    const graphSessions = new Set(bundle.graph.nodes.map((node) => node.sessionId));
-    const missing = [...graphSessions].filter((sessionId) => !seen.has(sessionId));
-    if (missing.length > 0) {
-      problems.push({
-        code: 'GRAPH_INVALID',
-        detail: `执行图引用了审计包中不存在的会话：${missing.join(', ')}`,
-      });
-    }
-    const graphVerdict = verifyExecutionGraph(
-      bundle.graph,
-      bundle.sessions.map((session) => ({ events: session.events })),
-      options.trustStore !== undefined ? { trustStore: options.trustStore } : {},
-    );
-    if (!graphVerdict.ok) {
-      problems.push({
-        code: 'GRAPH_INVALID',
-        detail: `执行图复核失败：${graphVerdict.problems.map((problem) => problem.code).join(',')}`,
-      });
-    }
-  }
-
+  verifyGlobalReceipts(bundle, options.trustStore, problems);
+  verifyGraph(bundle, seen, options.trustStore, problems);
   if ('signature' in signed) {
-    const verdict = verifyJcsEnvelopeSignature(bundle, signed.signature, options.trustStore);
+    const verdict = EnvelopeSignature.verify(bundle, signed.signature, options.trustStore);
     if (!verdict.ok) {
       problems.push({ code: verdict.code, detail: `审计包${verdict.detail}` });
     }
   }
   return { ok: problems.length === 0, problems };
-}
+};
+
+/** 单会话复核：事件↔证书 + 会话内回执链 + 全局链前缀绑定。 */
+const verifySession = (
+  session: AuditBundleSession,
+  bundle: AuditBundle,
+  options: VerifyAuditBundleOptions,
+  problems: AuditBundleProblem[],
+): void => {
+  if (session.events.some((event) => event.sessionId !== session.sessionId)) {
+    problems.push({
+      code: 'SESSION_MISMATCH',
+      detail: `会话 ${session.sessionId} 的事件流含其它会话事件`,
+    });
+  }
+  const certificateVerdict = verifyExecutionCertificate(session.events, session.certificate);
+  if (!certificateVerdict.ok) {
+    problems.push({
+      code: 'CERTIFICATE_INVALID',
+      detail: `会话 ${session.sessionId} 证书复核失败：${certificateVerdict.problems
+        .map((problem) => problem.code)
+        .join(',')}`,
+    });
+  }
+  if (session.receipts !== undefined) {
+    verifySessionReceipts(session.receipts, session, bundle.exportedAt, options.trustStore, problems);
+  }
+  // 包级全局链：证书绑定的是「签发时的链尾前缀」，按 count 取链中回执比对。
+  verifyGlobalBinding(session, bundle.receipts, problems);
+};
+
+/** 会话内回执链：绑定一致性 + 包级复核（含验签）。 */
+const verifySessionReceipts = (
+  receipts: readonly ActionReceipt[],
+  session: AuditBundleSession,
+  exportedAt: string,
+  trustStore: TrustStore | undefined,
+  problems: AuditBundleProblem[],
+): void => {
+  const binding = receiptBindingOf(receipts);
+  if (binding === undefined || session.certificate.receipt === undefined) {
+    problems.push({
+      code: 'RECEIPT_BINDING_MISMATCH',
+      detail: `会话 ${session.sessionId} 带回执但证书未绑定链尾`,
+    });
+  } else if (
+    binding.issuerId !== session.certificate.receipt.issuerId ||
+    binding.receiptCount !== session.certificate.receipt.receiptCount ||
+    binding.tailHash !== session.certificate.receipt.tailHash
+  ) {
+    problems.push({
+      code: 'RECEIPT_BINDING_MISMATCH',
+      detail: `会话 ${session.sessionId} 的回执链尾与证书绑定不一致`,
+    });
+  }
+  const pack: AuditPack = {
+    issuerId: binding?.issuerId ?? session.certificate.receipt?.issuerId ?? 'unknown',
+    exportedAt,
+    receipts,
+  };
+  const receiptVerdict = verifyAuditPack(
+    pack,
+    trustStore,
+    binding !== undefined ? binding : undefined,
+  );
+  if (!receiptVerdict.ok) {
+    problems.push({
+      code: 'RECEIPTS_INVALID',
+      detail: `会话 ${session.sessionId} 回执链复核失败：${receiptVerdict.problems
+        .map((problem) => problem.code)
+        .join(',')}`,
+    });
+  }
+};
+
+/** 全局链绑定：证书的「签发时链尾前缀」在全局链中的位置比对。 */
+const verifyGlobalBinding = (
+  session: AuditBundleSession,
+  globalReceipts: readonly ActionReceipt[] | undefined,
+  problems: AuditBundleProblem[],
+): void => {
+  const bound = session.certificate.receipt;
+  if (bound === undefined || globalReceipts === undefined) return;
+  const chain = globalReceipts;
+  if (bound.receiptCount < 0 || bound.receiptCount > chain.length) {
+    problems.push({
+      code: 'RECEIPT_BINDING_MISMATCH',
+      detail: `会话 ${session.sessionId} 的证书绑定条数 ${String(bound.receiptCount)} 超出全局链长度 ${String(chain.length)}`,
+    });
+  } else if (bound.receiptCount === 0) {
+    if (chain.length !== 0) {
+      problems.push({
+        code: 'RECEIPT_BINDING_MISMATCH',
+        detail: `会话 ${session.sessionId} 的证书绑定空链，但全局链有 ${String(chain.length)} 条`,
+      });
+    }
+  } else {
+    const atCount = chain[bound.receiptCount - 1]!;
+    if (
+      atCount.payload.issuerId !== bound.issuerId ||
+      payloadHashOf(atCount.payload) !== bound.tailHash
+    ) {
+      problems.push({
+        code: 'RECEIPT_BINDING_MISMATCH',
+        detail: `会话 ${session.sessionId} 的证书链尾前缀与全局链第 ${String(bound.receiptCount)} 条不一致`,
+      });
+    }
+  }
+};
+
+/** 包级全局回执链复核（含验签）。 */
+const verifyGlobalReceipts = (
+  bundle: AuditBundle,
+  trustStore: TrustStore | undefined,
+  problems: AuditBundleProblem[],
+): void => {
+  if (bundle.receipts === undefined || bundle.receipts.length === 0) return;
+  const issuerId = bundle.receipts[0]!.payload.issuerId;
+  const receiptVerdict = verifyAuditPack(
+    { issuerId, exportedAt: bundle.exportedAt, receipts: bundle.receipts },
+    trustStore,
+  );
+  if (!receiptVerdict.ok) {
+    problems.push({
+      code: 'RECEIPTS_INVALID',
+      detail: `全局回执链复核失败：${receiptVerdict.problems
+        .map((problem) => problem.code)
+        .join(',')}`,
+    });
+  }
+};
+
+/** 执行图复核：节点会话必须在包内 + 图结构/签名。 */
+const verifyGraph = (
+  bundle: AuditBundle,
+  seen: ReadonlySet<string>,
+  trustStore: TrustStore | undefined,
+  problems: AuditBundleProblem[],
+): void => {
+  if (bundle.graph === undefined) return;
+  const graphSessions = new Set(bundle.graph.nodes.map((node) => node.sessionId));
+  const missing = [...graphSessions].filter((sessionId) => !seen.has(sessionId));
+  if (missing.length > 0) {
+    problems.push({
+      code: 'GRAPH_INVALID',
+      detail: `执行图引用了审计包中不存在的会话：${missing.join(', ')}`,
+    });
+  }
+  const graphVerdict = verifyExecutionGraph(
+    bundle.graph,
+    bundle.sessions.map((session) => ({ events: session.events })),
+    trustStore !== undefined ? { trustStore } : {},
+  );
+  if (!graphVerdict.ok) {
+    problems.push({
+      code: 'GRAPH_INVALID',
+      detail: `执行图复核失败：${graphVerdict.problems.map((problem) => problem.code).join(',')}`,
+    });
+  }
+};
 
 /** 从回执链推导证书绑定。 */
-function receiptBindingOf(
+const receiptBindingOf = (
   receipts: readonly ActionReceipt[] | undefined,
-): { issuerId: string; receiptCount: number; tailHash: string } | undefined {
+): { issuerId: string; receiptCount: number; tailHash: string } | undefined => {
   if (receipts === undefined || receipts.length === 0) return undefined;
   const first = receipts[0]!;
   const last = receipts.at(-1)!;
@@ -277,22 +314,20 @@ function receiptBindingOf(
     receiptCount: receipts.length,
     tailHash: payloadHashOf(last.payload),
   };
-}
+};
 
 /** 审计包形状（schema 即类型表；结构与判定的对齐由 M16 契约判据钉死）。 */
-const bundleShape = objectOf({
-  version: literal(1),
-  exportedAt: isString,
-  sessions: arrayOf(
-    objectOf({
-      sessionId: isString,
-      events: arrayOf(isObject),
-      certificate: isObject,
+const bundleShape = Shape.objectOf({
+  version: Shape.literal(1),
+  exportedAt: Shape.isString,
+  sessions: Shape.arrayOf(
+    Shape.objectOf({
+      sessionId: Shape.isString,
+      events: Shape.arrayOf(Shape.isObject),
+      certificate: Shape.isObject,
     }),
   ),
 });
 
 /** 形状守卫。 */
-function isBundleShape(value: unknown): value is AuditBundle {
-  return bundleShape(value);
-}
+const isBundleShape = (value: unknown): value is AuditBundle => bundleShape(value);

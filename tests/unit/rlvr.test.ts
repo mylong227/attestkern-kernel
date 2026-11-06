@@ -10,7 +10,7 @@ import {
   type RlvrSampler,
 } from '../../src/kernel/evolution/rlvrLoop.ts';
 
-function stubCandidate(source: string, meta: Record<string, unknown> = {}): Candidate {
+const stubCandidate = (source: string, meta: Record<string, unknown> = {}): Candidate => {
   const skill = { name: `s-${source}`, description: 'stub' } as unknown as Skill;
   return { skill, source, meta };
 }

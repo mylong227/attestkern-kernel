@@ -10,7 +10,7 @@ import { FairSessionScheduler } from '../../src/kernel/util/concurrency/fairSess
 import { LockError } from '../../src/kernel/util/concurrency/lockError.ts';
 
 /** 可手动兑现的闸门。 */
-function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+const deferred = (): { readonly promise: Promise<void>; readonly resolve: () => void } => {
   let resolve!: () => void;
   const promise = new Promise<void>((done) => {
     resolve = done;

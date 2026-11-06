@@ -7,7 +7,7 @@ import { WorkflowPriority } from '../../src/kernel/autonomy/workflowPriority.ts'
 import type { WorkflowStep } from '../../src/kernel/autonomy/workflowTypes.ts';
 
 /** 造步骤。 */
-function step(id: string, dependsOn?: string[]): WorkflowStep {
+const step = (id: string, dependsOn?: string[]): WorkflowStep => {
   return { id, prompt: id, ...(dependsOn !== undefined ? { dependsOn } : {}) };
 }
 

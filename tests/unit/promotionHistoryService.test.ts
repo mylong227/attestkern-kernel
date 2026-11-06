@@ -33,7 +33,7 @@ import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
  * @param name 技能名
  * @returns 技能
  */
-function skillOf(name: string): Skill {
+const skillOf = (name: string): Skill => {
   return { name, description: `${name} 描述`, instructions: `${name} 步骤` };
 }
 
@@ -41,10 +41,10 @@ function skillOf(name: string): Skill {
  * 造一份带快照与晋升的真实台账。
  * @returns 台账与服务
  */
-function makeLedger(): {
+const makeLedger = (): {
   readonly ledger: HashChainPromotionLedger;
   readonly service: PromotionHistoryService;
-} {
+} => {
   const dir = mkdtempSync(join(tmpdir(), 'omni-gov-'));
   const ledger = new HashChainPromotionLedger({
     dir,
@@ -66,10 +66,10 @@ function makeLedger(): {
  * @param mutate 篡改函数
  * @returns 端口
  */
-function tampered(
+const tampered = (
   ledger: HashChainPromotionLedger,
   mutate: (entries: readonly PromotionLedgerEntry[]) => readonly PromotionLedgerEntry[],
-): PromotionLedgerPort {
+): PromotionLedgerPort => {
   return {
     snapshotBefore: (skills) => ledger.snapshotBefore(skills),
     append: (record) => ledger.append(record),

@@ -41,7 +41,7 @@ const byPath = new Set(files);
 const lineCount = new Map(files.map((file) => [file, readFileSync(file, 'utf8').split('\n').length]));
 
 /** 去掉注释与 `import type` / `export type`（类型依赖不进入运行时图）。 */
-function runtimeSource(text) {
+const runtimeSource = (text) => {
   return text
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .replace(/^\s*\/\/.*$/gm, '')
@@ -73,7 +73,7 @@ for (const file of files) {
 }
 
 /** 层归属。 */
-function layerOf(file) {
+const layerOf = (file) => {
   const rel = relative(ROOT, file).replace(/\\/g, '/');
   if (rel.startsWith('src/contracts/')) return 'contracts';
   if (rel.startsWith('src/protocols/')) return 'protocols';
@@ -82,7 +82,7 @@ function layerOf(file) {
 }
 
 /** 跨层边是否合法（返回违规原因或 undefined）。 */
-function violationOf(from, to) {
+const violationOf = (from, to) => {
   const fromLayer = layerOf(from);
   const toLayer = layerOf(to);
   if (fromLayer === 'entry' || fromLayer === toLayer) return undefined;
@@ -110,7 +110,7 @@ const onStack = new Set();
 const indices = new Map();
 const lows = new Map();
 const cycles = [];
-function strongConnect(node) {
+const strongConnect = (node) => {
   indices.set(node, index);
   lows.set(node, index);
   index += 1;

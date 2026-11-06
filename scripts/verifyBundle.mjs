@@ -22,7 +22,7 @@ if (bundlePath === undefined) {
   process.exit(2);
 }
 
-function readJson(path) {
+const readJson = (path) => {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch (error) {

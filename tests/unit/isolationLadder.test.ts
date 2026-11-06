@@ -29,7 +29,7 @@ import type { IsolationLevel } from '../../src/contracts/ports/capability.ts';
  * @param isolation 声明的隔离档
  * @returns CapabilityRecord
  */
-function assetAt(isolation: IsolationLevel): CapabilityRecord {
+const assetAt = (isolation: IsolationLevel): CapabilityRecord => {
   return {
     asset: { name: 'probe' },
     schemaKind: 'skill',

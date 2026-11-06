@@ -18,7 +18,7 @@ import {
 
 const COUNT = Math.max(1, Number(process.argv[2] ?? 10_000));
 
-function eventOf(seq) {
+const eventOf = (seq) => {
   const sizes = [80, 600, 1024];
   const size = sizes[seq % sizes.length];
   return {
@@ -31,7 +31,7 @@ function eventOf(seq) {
   };
 }
 
-function median(values) {
+const median = (values) => {
   const sorted = [...values].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
 }

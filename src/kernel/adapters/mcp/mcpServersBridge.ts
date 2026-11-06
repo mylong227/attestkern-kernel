@@ -105,10 +105,10 @@ export class McpServersBridge {
  * @returns 桥句柄；未配置服务器时为 undefined。
  * @throws Error `runtime.tools` 未实现动态注册面（无法把远端工具接进工具面）。
  */
-export async function startMcpServers(
+export const startMcpServers = async (
   runtime: OmniHarnessRuntime,
   options: McpServersBridgeOptions = {},
-): Promise<McpServersBridge | undefined> {
+): Promise<McpServersBridge | undefined> => {
   const servers = runtime.config.mcpServers;
   if (servers === undefined || servers.length === 0) return undefined;
   const registry = runtime.tools as Partial<ToolRegistryPort>;

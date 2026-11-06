@@ -27,7 +27,7 @@ import type { EvolutionController, PromotionVerdict } from '../../src/contracts/
  * @param id 候选 id
  * @returns 候选形状对象
  */
-function candidateOf(source: string, id = 's0'): { id: string; meta: { source: string } } {
+const candidateOf = (source: string, id = 's0'): { id: string; meta: { source: string } } => {
   return { id, meta: { source } };
 }
 
@@ -36,7 +36,7 @@ function candidateOf(source: string, id = 's0'): { id: string; meta: { source: s
  * @param candidate 候选
  * @returns 判据明细
  */
-function verdictBySource(candidate: unknown): RewardVerdict {
+const verdictBySource = (candidate: unknown): RewardVerdict => {
   const source = (candidate as { meta?: { source?: string } }).meta?.source ?? '';
   return source.startsWith('twist')
     ? { reward: 0, verifiable: false, reason: 'unverifiable:no-command' }
@@ -48,7 +48,7 @@ function verdictBySource(candidate: unknown): RewardVerdict {
  * @param name 技能名
  * @returns 晋升裁决
  */
-function promotedVerdict(name: string): PromotionVerdict {
+const promotedVerdict = (name: string): PromotionVerdict => {
   return {
     candidate: {
       skill: { name, description: name, instructions: `${name} 步骤` },
@@ -67,7 +67,7 @@ function promotedVerdict(name: string): PromotionVerdict {
  * @param verdicts 桩裁决流
  * @returns 桩控制器
  */
-function stubInner(verdicts: readonly PromotionVerdict[]): EvolutionController {
+const stubInner = (verdicts: readonly PromotionVerdict[]): EvolutionController => {
   return {
     autoRun: false,
     evaluate: (candidate) =>

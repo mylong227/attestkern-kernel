@@ -44,19 +44,19 @@ import type { McpClientPort } from '../../src/contracts/ports/mcp/mcpClientPort.
 import type { McpServerConfig } from '../../src/contracts/ports/mcp/mcpServerConfig.ts';
 
 /** 临时工作区（不污染仓库）。 */
-async function workspace(): Promise<string> {
+const workspace = async (): Promise<string> => {
   return mkdtemp(join(tmpdir(), 'omni-embed-'));
 }
 
 /** 读一个 HTTP JSON 路由。 */
-async function getJson(url: string): Promise<Record<string, unknown>> {
+const getJson = async (url: string): Promise<Record<string, unknown>> => {
   const response = await fetch(url);
   assert.equal(response.status, 200, `GET ${url} 应为 200`);
   return (await response.json()) as Record<string, unknown>;
 }
 
 /** 假远端客户端：只提供网关需要的工具面。 */
-function fakeClient(): McpClientPort {
+const fakeClient = (): McpClientPort => {
   return {
     initialize: async () => ({
       protocolVersion: '2026-07-28',
@@ -90,7 +90,7 @@ function fakeClient(): McpClientPort {
 }
 
 /** 记录收到配置的假连接器。 */
-function fakeConnector(received: McpServerConfig[]): McpConnectorPort {
+const fakeConnector = (received: McpServerConfig[]): McpConnectorPort => {
   return {
     connect: async (server): Promise<McpConnectionHandle> => {
       received.push(server);

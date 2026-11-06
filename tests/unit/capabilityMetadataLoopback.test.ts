@@ -78,7 +78,7 @@ class SingleToolPort implements ToolPort {
  * 建一套「已装了几条资产」的资产协议切片。
  * @returns 切片
  */
-function stackWithAssets(): CapabilityStack {
+const stackWithAssets = (): CapabilityStack => {
   const stack = CapabilityStackAssembler.assemble({
     skillRegistry: new SkillRegistry(),
     config: { enabled: true },
@@ -104,7 +104,7 @@ function stackWithAssets(): CapabilityStack {
  * @param result SDK 的 callTool 返回值
  * @returns 文本
  */
-function firstText(result: unknown): string {
+const firstText = (result: unknown): string => {
   const content =
     (result as { content?: readonly { type?: string; text?: string }[] }).content ?? [];
   const text = content.find((c) => c.type === 'text')?.text;

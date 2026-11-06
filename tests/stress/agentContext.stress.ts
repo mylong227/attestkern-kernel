@@ -23,7 +23,7 @@ import {
 } from '../../src/index.ts';
 
 /** 每步返回一个工具调用、第 `steps+1` 次返回文本的脚本模型。 */
-function scriptedModel(steps: number, parallelCalls = 1): ModelPort {
+const scriptedModel = (steps: number, parallelCalls = 1): ModelPort => {
   let calls = 0;
   return {
     name: 'scripted',
@@ -44,7 +44,7 @@ function scriptedModel(steps: number, parallelCalls = 1): ModelPort {
 }
 
 /** 只记录调用的工具面（并行/串行不影响结果）。 */
-function nopTools(delayMs = 0): ToolPort {
+const nopTools = (delayMs = 0): ToolPort => {
   return {
     name: 'nop-tools',
     list: () => [
@@ -62,7 +62,7 @@ function nopTools(delayMs = 0): ToolPort {
 }
 
 /** 造一个最小可跑运行时。 */
-function runtimeOf(workspaceRoot: string, model: ModelPort, tools: ToolPort, maxSteps: number) {
+const runtimeOf = (workspaceRoot: string, model: ModelPort, tools: ToolPort, maxSteps: number) => {
   const config = ConfigFactory.build({
     workspaceRoot,
     maxSteps,

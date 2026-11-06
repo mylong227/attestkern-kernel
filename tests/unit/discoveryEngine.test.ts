@@ -9,7 +9,7 @@ import { MoireComposer } from '../../src/kernel/skill/moireComposer.ts';
 import { TwistDiscoveryEngine } from '../../src/kernel/evolution/twistDiscoveryEngine.ts';
 import type { Candidate } from '../../src/contracts/ports/runtime/evolution.ts';
 
-function baseSkill(name: string, topic: string): Skill {
+const baseSkill = (name: string, topic: string): Skill => {
   return {
     name,
     description: `${topic} 相关能力`,

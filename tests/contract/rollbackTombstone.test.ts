@@ -40,9 +40,9 @@ process.env.OMNI_REPO_MAP = '0';
 let observedRequests: readonly (readonly ModelMessage[])[] = [];
 
 /** 跑一次「检查点 → 制造活动 → 回滚 → 收敛」的会话，返回会话事件与模型看到的全部投影。 */
-async function runRollbackScenario(): Promise<{
+const runRollbackScenario = async (): Promise<{
   readonly events: readonly SessionEvent[];
-}> {
+}> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-rollback-'));
   const storage = new MemoryStorage();
   let step = 0;

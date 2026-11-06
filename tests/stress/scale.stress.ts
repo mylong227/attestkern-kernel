@@ -15,7 +15,7 @@ import { payloadHashOf } from '../../src/receipts.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 
 /** 造一条确定性的会话事件。 */
-function eventOf(seq: number, sessionId = 'stress'): SessionEvent {
+const eventOf = (seq: number, sessionId = 'stress'): SessionEvent => {
   return {
     id: `ev-${String(seq)}`,
     type: seq % 2 === 0 ? 'assistant' : 'user',

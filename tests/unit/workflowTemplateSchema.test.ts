@@ -22,7 +22,7 @@ import {
  * @param name 模板名
  * @returns WorkflowTemplate
  */
-function templateOf(name: string): WorkflowTemplate {
+const templateOf = (name: string): WorkflowTemplate => {
   return {
     name,
     description: `${name} 模板`,
@@ -40,7 +40,7 @@ function templateOf(name: string): WorkflowTemplate {
  * @param asset 待校验资产
  * @returns 失败原因
  */
-function reasonOf(schema: WorkflowTemplateSchema, asset: unknown): string {
+const reasonOf = (schema: WorkflowTemplateSchema, asset: unknown): string => {
   const verdict = schema.validate(asset);
   assert.strictEqual(verdict.ok, false, `本应被拒：${JSON.stringify(asset)}`);
   return verdict.ok ? '' : verdict.reason;

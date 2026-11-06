@@ -34,7 +34,7 @@ import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
  * @param rbac rbac 段
  * @returns 构建结果
  */
-function buildWith(rbac: unknown): ReturnType<typeof ConfigFactory.build> {
+const buildWith = (rbac: unknown): ReturnType<typeof ConfigFactory.build> => {
   const dir = mkdtempSync(join(tmpdir(), 'omni-rbac-'));
   const path = join(dir, 'omniharness.json');
   writeFileSync(path, JSON.stringify({ rbac }), 'utf8');

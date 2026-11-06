@@ -16,7 +16,7 @@ import { test } from 'vitest';
 import { PassthroughSandbox, PolicySandbox } from '../../src/index.ts';
 
 /** 每个用例独立工作区，避免依赖进程 cwd。 */
-function withSandbox(run: (sandbox: PolicySandbox, workspaceRoot: string) => Promise<void>): Promise<void> {
+const withSandbox = (run: (sandbox: PolicySandbox, workspaceRoot: string) => Promise<void>): Promise<void> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-sandbox-'));
   try {
     return run(new PolicySandbox({ workspaceRoot }), workspaceRoot);

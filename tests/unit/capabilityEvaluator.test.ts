@@ -25,7 +25,7 @@ import type { CapabilityRecord, CapabilitySchema } from '../../src/contracts/por
  * @param schemaKind 类型键
  * @returns CapabilityRecord
  */
-function recordOf(asset: unknown, schemaKind: string): CapabilityRecord {
+const recordOf = (asset: unknown, schemaKind: string): CapabilityRecord => {
   return {
     asset,
     schemaKind,
@@ -46,10 +46,10 @@ function recordOf(asset: unknown, schemaKind: string): CapabilityRecord {
  * @param score 度量函数
  * @returns CapabilitySchema
  */
-function stubSchema(
+const stubSchema = (
   kind: string,
   score: (asset: unknown) => number | Promise<number>,
-): CapabilitySchema {
+): CapabilitySchema => {
   return {
     kind,
     version: 1,

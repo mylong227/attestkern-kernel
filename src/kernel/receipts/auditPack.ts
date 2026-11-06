@@ -26,25 +26,51 @@ import type {
 } from '../../contracts/ports/receipts/receiptSummary.ts';
 import { jcs } from './jcs.ts';
 import { GENESIS_HASH, payloadHashOf } from './receiptChain.ts';
-import {
-  arrayOf,
-  isInteger,
-  isObject,
-  isString,
-  literal,
-  nullable,
-  objectOf,
-} from '../util/shapeGuard.ts';
+import { Shape } from '../util/shapeGuard.ts';
 
 /** 信任根：kid → 公钥材料（SPKI PEM 或 KeyObject）。复核方自带，签发方无权指定。 */
 export type TrustStore = Readonly<Record<string, string | Uint8Array>>;
 
+/** 回执签名形态（kid 指向复核方信任根；value 为 base64url）。 */
+const receiptSignatureShape = Shape.objectOf({
+  alg: Shape.literal('EdDSA', 'ES256'),
+  kid: Shape.isString,
+  value: Shape.isString,
+});
+
+/** 锚定令牌形态（离线校验只核内嵌 payloadHash，见 verifyOne）。 */
+const receiptAnchorShape = Shape.objectOf({
+  kind: Shape.literal('rfc3161', 'ots'),
+  anchoredAt: Shape.isString,
+  token: Shape.isString,
+});
+
+/** 回执信封形状（schema 即类型表；payload 其余字段由类型与 verifyOne 的语义复核承担）。 */
+const receiptShape = Shape.objectOf({
+  payload: Shape.objectOf({
+    seq: Shape.isInteger,
+    previousReceiptHash: Shape.isString,
+    receiptId: Shape.isString,
+  }),
+  signature: Shape.nullable(receiptSignatureShape),
+  anchors: Shape.arrayOf(receiptAnchorShape),
+});
+
+/**
+ * 回执信封的形状守卫（fail-closed：形状非法 ⇒ MALFORMED_PACK，不抛裸异常）。
+ *
+ * 复核器是公开 API、且工作台 `/api/audit/verify` 直接喂外部 JSON——`pack.receipts.length`
+ * 或 `receipt.payload.seq` 的裸解引用会把客户端错误变成 500。形状检查只做**结构**，
+ * 语义仍由 verifyOne 判定。
+ */
+const isReceiptShape = (value: unknown): value is ActionReceipt => receiptShape(value);
+
 /** 重算 payload 的 JCS 字节并比哈希；同时检查信封内 payload 是规范形态。 */
-function recomputeHash(receipt: ActionReceipt): boolean {
+const recomputeHash = (receipt: ActionReceipt): boolean => {
   // 规范形态检查：重放 JCS→parse→JCS 必须不动（幂等 ⇒ 包内 payload 没有被非规范改写）。
   const round: unknown = JSON.parse(jcs(receipt.payload)) as unknown;
   return jcs(round) === jcs(receipt.payload);
-}
+};
 
 /**
  * 复核一条回执（链内上下文由 verifyAuditPack 提供）。
@@ -54,12 +80,12 @@ function recomputeHash(receipt: ActionReceipt): boolean {
  * @param trustStore 可选信任根。
  * @returns 该条的 verdict + 追加问题。
  */
-function verifyOne(
+const verifyOne = (
   receipt: ActionReceipt,
   previousHash: string,
   expectedSeq: number,
   trustStore: TrustStore | undefined,
-): { verdict: ReceiptVerdict; problems: ReceiptProblem[] } {
+): { verdict: ReceiptVerdict; problems: ReceiptProblem[] } => {
   const problems: ReceiptProblem[] = [];
   const seq = receipt.payload.seq;
   const push = (code: ReceiptProblemCode, detail: string): void => {
@@ -147,46 +173,10 @@ function verifyOne(
     unproven,
   };
   return { verdict, problems };
-}
-
-/** 回执签名形态（kid 指向复核方信任根；value 为 base64url）。 */
-const receiptSignatureShape = objectOf({
-  alg: literal('EdDSA', 'ES256'),
-  kid: isString,
-  value: isString,
-});
-
-/** 锚定令牌形态（离线校验只核内嵌 payloadHash，见 verifyOne）。 */
-const receiptAnchorShape = objectOf({
-  kind: literal('rfc3161', 'ots'),
-  anchoredAt: isString,
-  token: isString,
-});
-
-/** 回执信封形状（schema 即类型表；payload 的其余字段由类型与 verifyOne 的语义复核承担）。 */
-const receiptShape = objectOf({
-  payload: objectOf({
-    seq: isInteger,
-    previousReceiptHash: isString,
-    receiptId: isString,
-  }),
-  signature: nullable(receiptSignatureShape),
-  anchors: arrayOf(receiptAnchorShape),
-});
-
-/**
- * 回执信封的形状守卫（fail-closed：形状非法 ⇒ MALFORMED_PACK，不抛裸异常）。
- *
- * 复核器是公开 API、且工作台 `/api/audit/verify` 直接喂外部 JSON——`pack.receipts.length`
- * 或 `receipt.payload.seq` 的裸解引用会把客户端错误变成 500。形状检查只做**结构**，
- * 语义仍由 {@link verifyOne} 判定。
- */
-function isReceiptShape(value: unknown): value is ActionReceipt {
-  return receiptShape(value);
-}
+};
 
 /** 包级形状非法时的统一结论（ok/compliant 双 false，问题码可机读）。 */
-function malformed(detail: string): AuditPackVerdict {
+const malformed = (detail: string): AuditPackVerdict => {
   return {
     ok: false,
     receiptCount: 0,
@@ -195,7 +185,7 @@ function malformed(detail: string): AuditPackVerdict {
     problems: [{ code: 'MALFORMED_PACK', seq: 0, detail }],
     verdicts: [],
   };
-}
+};
 
 /**
  * 校验已签名摘要（对 `JCS(summary)` 的 Ed25519/ES256 签名）。
@@ -204,11 +194,11 @@ function malformed(detail: string): AuditPackVerdict {
  * @param problems 问题收集器。
  * @returns 无返回值。
  */
-function verifySummarySignature(
+const verifySummarySignature = (
   signed: SignedReceiptSummary,
   trustStore: TrustStore | undefined,
   problems: ReceiptProblem[],
-): void {
+): void => {
   const signature = signed.signature;
   const keyMaterial = trustStore?.[signature.kid];
   if (keyMaterial === undefined) {
@@ -243,7 +233,7 @@ function verifySummarySignature(
       detail: `摘要验签异常：${error instanceof Error ? error.message : String(error)}`,
     });
   }
-}
+};
 
 /**
  * 离线复核一个审计包（零出网）。
@@ -252,13 +242,13 @@ function verifySummarySignature(
  * @param expected 可选带外承诺：`{receiptCount, tailHash}` 或签发方产出的 `SignedReceiptSummary`。
  * @returns 整包结论（`compliant` = 链完整 + 全部锚定 + 签名全部被检查且有效）。
  */
-export function verifyAuditPack(
+export const verifyAuditPack = (
   pack: AuditPack,
   trustStore?: TrustStore,
   expected?: AuditPackExpectation | SignedReceiptSummary,
-): AuditPackVerdict {
+): AuditPackVerdict => {
   // 公开 API 的运行时兜底：TS 调用方受类型保护，JS/HTTP 调用方不受——形状非法必须 fail-closed。
-  if (!isObject(pack) || !Array.isArray(pack.receipts)) {
+  if (!Shape.isObject(pack) || !Array.isArray(pack.receipts)) {
     return malformed('审计包必须是 {receipts: ActionReceipt[]}（收到 null/非数组）');
   }
   const expectation: AuditPackExpectation | undefined =
@@ -331,4 +321,4 @@ export function verifyAuditPack(
     problems,
     verdicts,
   };
-}
+};

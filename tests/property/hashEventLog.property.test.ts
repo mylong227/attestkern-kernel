@@ -12,7 +12,7 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 import { property } from './harness.ts';
 
-function eventOf(seq: number): SessionEvent {
+const eventOf = (seq: number): SessionEvent => {
   return {
     id: `e${String(seq)}`,
     type: seq % 2 === 0 ? 'assistant' : 'user',

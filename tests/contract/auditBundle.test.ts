@@ -19,7 +19,7 @@ import {
   verifyAuditBundle,
 } from '../../src/receipts.ts';
 
-function eventOf(sessionId: string, seq: number, payload: Record<string, unknown> = {}): SessionEvent {
+const eventOf = (sessionId: string, seq: number, payload: Record<string, unknown> = {}): SessionEvent => {
   return {
     id: `${sessionId}-e${String(seq)}`,
     type: 'system',
@@ -30,7 +30,7 @@ function eventOf(sessionId: string, seq: number, payload: Record<string, unknown
   };
 }
 
-async function chainFor(sessionId: string, count: number, signer: JoseReceiptSigner) {
+const chainFor = async (sessionId: string, count: number, signer: JoseReceiptSigner) => {
   const chain = new ReceiptChain({ issuerId: `${sessionId}-issuer`, signer });
   for (let index = 0; index < count; index += 1) {
     await chain.append({
@@ -42,10 +42,10 @@ async function chainFor(sessionId: string, count: number, signer: JoseReceiptSig
 }
 
 /** 用全局链前缀构造证书（测试辅助）。 */
-function buildExecutionCertificateFor(
+const buildExecutionCertificateFor = (
   events: readonly SessionEvent[],
   receipts: readonly import('../../src/receipts.ts').ActionReceipt[],
-) {
+) => {
   const last = receipts.at(-1)!;
   return buildExecutionCertificate({
     events,

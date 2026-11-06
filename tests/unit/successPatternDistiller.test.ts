@@ -31,11 +31,11 @@ import type { EvolutionSignal } from '../../src/contracts/ports/runtime/evolutio
  * @param provenance 数据来源
  * @returns 进化信号
  */
-function successSignal(
+const successSignal = (
   combination: readonly string[],
   evidence = 'combo ok',
   provenance: 'production' | 'seed-bootstrap' | 'synthetic-lab' = 'production',
-): EvolutionSignal {
+): EvolutionSignal => {
   return {
     kind: 'success',
     key: [...combination].sort().join('|'),
@@ -51,7 +51,7 @@ function successSignal(
  * @param index 序号（用于唯一化消息）
  * @returns 进化信号
  */
-function failureSignal(signature: string, index: number): EvolutionSignal {
+const failureSignal = (signature: string, index: number): EvolutionSignal => {
   return {
     kind: 'failure',
     key: `telemetry:verify:${signature}`,
@@ -67,7 +67,7 @@ function failureSignal(signature: string, index: number): EvolutionSignal {
  * @param n 条数
  * @returns 信号数组
  */
-function failures(signature: string, n: number): readonly EvolutionSignal[] {
+const failures = (signature: string, n: number): readonly EvolutionSignal[] => {
   return Array.from({ length: n }, (_, i) => failureSignal(signature, i));
 }
 
@@ -77,7 +77,7 @@ function failures(signature: string, n: number): readonly EvolutionSignal[] {
  * @param n 条数
  * @returns 信号数组
  */
-function successes(combination: readonly string[], n: number): readonly EvolutionSignal[] {
+const successes = (combination: readonly string[], n: number): readonly EvolutionSignal[] => {
   return Array.from({ length: n }, (_, i) => successSignal(combination, `combo ok #${String(i)}`));
 }
 

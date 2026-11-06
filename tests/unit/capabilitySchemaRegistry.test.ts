@@ -20,7 +20,7 @@ import type { CapabilitySchema } from '../../src/contracts/ports/capability.ts';
  * @param kind 类型键
  * @returns CapabilitySchema（校验恒过、基准恒 0）
  */
-function stubSchema(kind: string): CapabilitySchema {
+const stubSchema = (kind: string): CapabilitySchema => {
   return {
     kind,
     version: 1,

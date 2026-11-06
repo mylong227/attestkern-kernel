@@ -36,7 +36,7 @@ const STRANGER = new Ed25519AgentIdentity({ agentRuntimeId: 'stranger' });
  * @param name 技能名
  * @returns 技能
  */
-function skillOf(name: string): Skill {
+const skillOf = (name: string): Skill => {
   return { name, description: `${name} 描述`, instructions: `${name} 步骤` };
 }
 
@@ -44,7 +44,7 @@ function skillOf(name: string): Skill {
  * 造一份真实台账（快照 + 两次晋升）。
  * @returns 台账
  */
-function makeLedger(): HashChainPromotionLedger {
+const makeLedger = (): HashChainPromotionLedger => {
   const ledger = new HashChainPromotionLedger({
     dir: mkdtempSync(join(tmpdir(), 'h3-')),
     now: () => '2026-10-04T00:00:00.000Z',

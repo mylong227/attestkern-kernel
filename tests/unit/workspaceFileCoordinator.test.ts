@@ -25,7 +25,7 @@ import type { ToolContext } from '../../src/contracts/ports/tool/tool.ts';
 const ctxOf = (root: string, sessionId = 's1'): ToolContext => ({ sessionId, workspaceRoot: root });
 
 /** 等到条件成立（有界轮询；避免用固定 sleep 赌时序）。 */
-async function until(condition: () => boolean, timeoutMs = 2_000): Promise<void> {
+const until = async (condition: () => boolean, timeoutMs = 2_000): Promise<void> => {
   const deadline = Date.now() + timeoutMs;
   while (!condition()) {
     if (Date.now() > deadline) throw new Error('等待条件超时');
@@ -34,7 +34,7 @@ async function until(condition: () => boolean, timeoutMs = 2_000): Promise<void>
 }
 
 /** 在临时工作区内执行并在收尾时清掉协调器缓存。 */
-async function withTemp<T>(fn: (dir: string) => Promise<T>): Promise<T> {
+const withTemp = async <T>(fn: (dir: string) => Promise<T>): Promise<T> => {
   const dir = await mkdtemp(join(tmpdir(), 'omni-coord-'));
   try {
     return await fn(dir);
@@ -45,7 +45,7 @@ async function withTemp<T>(fn: (dir: string) => Promise<T>): Promise<T> {
 }
 
 /** 可手动兑现的闸门。 */
-function deferred(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+const deferred = (): { readonly promise: Promise<void>; readonly resolve: () => void } => {
   let resolve!: () => void;
   const promise = new Promise<void>((done) => {
     resolve = done;

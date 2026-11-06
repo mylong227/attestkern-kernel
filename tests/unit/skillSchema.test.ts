@@ -22,7 +22,7 @@ import type { Skill } from '../../src/kernel/skill/skill.ts';
  * @param name 技能名
  * @returns Skill
  */
-function skillOf(name: string): Skill {
+const skillOf = (name: string): Skill => {
   return { name, description: `${name} 描述`, instructions: `${name} 步骤。`, tags: [name] };
 }
 

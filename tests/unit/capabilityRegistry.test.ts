@@ -37,7 +37,7 @@ interface SelectionSurface {
  * 造测试技能池（覆盖 BM25 命中强度差异：名字命中 / 标签命中 / 无关）。
  * @returns 技能列表
  */
-function pool(): readonly Skill[] {
+const pool = (): readonly Skill[] => {
   return [
     {
       name: 'sql-review',
@@ -88,7 +88,7 @@ const PROMPTS: readonly string[] = [
  * @param surface 选择面实现
  * @returns 轨迹（每条提示的四个观察面）
  */
-function trace(surface: SelectionSurface): unknown {
+const trace = (surface: SelectionSurface): unknown => {
   const sparsifier = new SkillSparsifier(SPARSE);
   return PROMPTS.map((prompt) => {
     const ranked = surface.rankForPrompt(prompt);
@@ -113,7 +113,7 @@ function trace(surface: SelectionSurface): unknown {
  * 建一对「同一个技能池」的注册表：既有实现 vs 新协议注册表。
  * @returns 两个选择面
  */
-function pair(): { readonly legacy: SkillRegistry; readonly capability: CapabilityRegistry } {
+const pair = (): { readonly legacy: SkillRegistry; readonly capability: CapabilityRegistry } => {
   const legacy = new SkillRegistry();
   for (const skill of pool()) legacy.register(skill);
   const schemas = new CapabilitySchemaRegistry();

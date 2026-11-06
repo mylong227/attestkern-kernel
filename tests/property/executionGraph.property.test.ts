@@ -15,12 +15,12 @@ import {
 } from '../../src/receipts.ts';
 import { property } from './harness.ts';
 
-function eventOf(
+const eventOf = (
   sessionId: string,
   seq: number,
   payload: Record<string, unknown>,
   type: SessionEvent['type'] = 'system',
-): SessionEvent {
+): SessionEvent => {
   return {
     id: `${sessionId}-e${String(seq)}`,
     type,

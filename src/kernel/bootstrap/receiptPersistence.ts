@@ -45,11 +45,11 @@ const DEFAULT_DIR = join('.omniharness', 'receipts');
  * @param issuerId 链身份（缺省文件名）。
  * @returns 回执与密钥路径（绝对路径）。
  */
-export function resolveReceiptPaths(
+export const resolveReceiptPaths = (
   option: true | string | ReceiptPersistOptions,
   workspaceRoot: string,
   issuerId: string,
-): ReceiptPaths {
+): ReceiptPaths => {
   let receiptsPath: string | undefined;
   let object: ReceiptPersistOptions = {};
   if (option === true) {
@@ -81,7 +81,7 @@ export function resolveReceiptPaths(
  * @returns 回执数组（链序）。
  * @throws Error 文件存在但任一行非法 JSON / 非对象时抛出（带行号）。
  */
-export function loadReceipts(path: string): readonly ActionReceipt[] {
+export const loadReceipts = (path: string): readonly ActionReceipt[] => {
   let text: string;
   try {
     text = readFileSync(path, 'utf8');
@@ -116,7 +116,7 @@ export function loadReceipts(path: string): readonly ActionReceipt[] {
  * @returns KeyObject；文件不存在时 undefined（首次启动）。
  * @throws Error 文件存在但无法解析时抛出。
  */
-export function readReceiptKey(path: string): KeyObject | undefined {
+export const readReceiptKey = (path: string): KeyObject | undefined => {
   let pem: string;
   try {
     pem = readFileSync(path, 'utf8');
@@ -137,7 +137,7 @@ export function readReceiptKey(path: string): KeyObject | undefined {
  * @returns 私钥 KeyObject。
  * @throws Error 目录/写入失败，或并发赢家写出的文件不可读时抛出。
  */
-export function createReceiptKey(path: string): KeyObject {
+export const createReceiptKey = (path: string): KeyObject => {
   const { privateKey } = generateKeyPairSync('ed25519');
   const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
   mkdirSync(dirname(path), { recursive: true });
@@ -203,7 +203,7 @@ export class ReceiptAppender {
  * @param issuerId 链身份。
  * @returns 文件名片段。
  */
-function safeName(issuerId: string): string {
+const safeName = (issuerId: string): string => {
   const cleaned = issuerId.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/u, '');
   return cleaned === '' ? 'default' : cleaned;
 }
@@ -213,7 +213,7 @@ function safeName(issuerId: string): string {
  * @param error 捕获异常。
  * @returns 是否 ENOENT。
  */
-function isNotFound(error: unknown): boolean {
+const isNotFound = (error: unknown): boolean => {
   return (error as { code?: unknown } | null)?.code === 'ENOENT';
 }
 
@@ -222,6 +222,6 @@ function isNotFound(error: unknown): boolean {
  * @param error 任意异常。
  * @returns 文本。
  */
-function messageOf(error: unknown): string {
+const messageOf = (error: unknown): string => {
   return error instanceof Error ? error.message : String(error);
 }

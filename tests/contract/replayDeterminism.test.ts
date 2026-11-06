@@ -35,7 +35,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
  * 跑一次会话：模型一步发出三个并行读类调用，完成延迟由 `delays` 控制
  * （三次运行的延迟不同 ⇒ 完成序不同），返回事件流的确定投影。
  */
-async function runOnce(delays: readonly [number, number, number]): Promise<string[]> {
+const runOnce = async (delays: readonly [number, number, number]): Promise<string[]> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-replay-'));
   const storage = new MemoryStorage();
   const toolNames = ['probe_a', 'probe_b', 'probe_c'];

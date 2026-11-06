@@ -49,7 +49,7 @@ const HEADERS = {
 };
 
 /** 记录实际执行次数的工具面：MRTR 命中时它**不该**被调用。 */
-function probeTools(): { tools: ToolPort; executions: () => number } {
+const probeTools = (): { tools: ToolPort; executions: () => number } => {
   let executed = 0;
   const tools: ToolPort = {
     name: 'mrtr-probe',
@@ -68,11 +68,11 @@ function probeTools(): { tools: ToolPort; executions: () => number } {
   return { tools, executions: () => executed };
 }
 
-async function post(
+const post = async (
   port: number,
   id: number,
   params: Record<string, unknown>,
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, unknown>> => {
   const response = await fetch(`http://127.0.0.1:${String(port)}/mcp`, {
     method: 'POST',
     headers: HEADERS,

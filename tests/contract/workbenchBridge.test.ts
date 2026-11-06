@@ -22,11 +22,11 @@ import {
 } from '../../src/workbench.ts';
 
 /** 逐帧读取 SSE（简化驱动：按帧数等待）。 */
-async function readFrames(
+const readFrames = async (
   url: string,
   frames: number,
   headers: Record<string, string> = {},
-): Promise<{ events: readonly SessionEvent[]; reader: ReadableStreamDefaultReader<Uint8Array> }> {
+): Promise<{ events: readonly SessionEvent[]; reader: ReadableStreamDefaultReader<Uint8Array> }> => {
   const response = await fetch(url, { headers: { accept: 'text/event-stream', ...headers } });
   assert.equal(response.status, 200);
   const reader = (response.body as ReadableStream<Uint8Array>).getReader();

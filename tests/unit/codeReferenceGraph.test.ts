@@ -29,7 +29,7 @@ const fileText = new Map([
   ['c.ts', 'const config = 1;'],
 ]);
 
-function makeCorpus(): IndexedCorpus {
+const makeCorpus = (): IndexedCorpus => {
   // getGraphSignal 仅读取 symbols / fileText，其余字段用最小占位即可。
   return {
     root: 'fake',

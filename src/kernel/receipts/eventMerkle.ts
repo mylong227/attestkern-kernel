@@ -22,7 +22,7 @@ import { jcs } from './jcs.ts';
 export const EMPTY_EVENT_ROOT = createHash('sha256').update(Buffer.from([0])).digest('hex');
 
 /** 规范化事件的哈希输入（只取协议字段，未知字段不参与——避免序列化层噪声影响根）。 */
-function canonicalEvent(event: SessionEvent): string {
+const canonicalEvent = (event: SessionEvent): string => {
   return jcs({
     id: event.id,
     type: event.type,
@@ -34,7 +34,7 @@ function canonicalEvent(event: SessionEvent): string {
 }
 
 /** 叶子哈希（hex）。 */
-export function eventLeafHash(event: SessionEvent): string {
+export const eventLeafHash = (event: SessionEvent): string => {
   return createHash('sha256')
     .update(Buffer.from([0]))
     .update(Buffer.from(canonicalEvent(event), 'utf8'))
@@ -42,7 +42,7 @@ export function eventLeafHash(event: SessionEvent): string {
 }
 
 /** 内部节点哈希（hex）。 */
-function nodeHash(leftHex: string, rightHex: string): string {
+const nodeHash = (leftHex: string, rightHex: string): string => {
   return createHash('sha256')
     .update(Buffer.from([1]))
     .update(Buffer.from(leftHex, 'hex'))
@@ -51,7 +51,7 @@ function nodeHash(leftHex: string, rightHex: string): string {
 }
 
 /** 由叶子哈希计算根（奇数上提）。 */
-export function merkleRootOf(leaves: readonly string[]): string {
+export const merkleRootOf = (leaves: readonly string[]): string => {
   if (leaves.length === 0) return EMPTY_EVENT_ROOT;
   let level = [...leaves];
   while (level.length > 1) {
@@ -68,13 +68,12 @@ export function merkleRootOf(leaves: readonly string[]): string {
 }
 
 /** 计算事件流的根与叶子。 */
-export function buildEventMerkle(events: readonly SessionEvent[]): {
-  readonly root: string;
-  readonly leaves: readonly string[];
-} {
+export const buildEventMerkle = (
+  events: readonly SessionEvent[],
+): { readonly root: string; readonly leaves: readonly string[] } => {
   const leaves = events.map((event) => eventLeafHash(event));
   return { root: merkleRootOf(leaves), leaves };
-}
+};
 
 /**
  * 生成单条事件的包含证明。
@@ -82,10 +81,10 @@ export function buildEventMerkle(events: readonly SessionEvent[]): {
  * @param index 事件下标（0 起）。
  * @returns 包含证明；下标越界抛 RangeError。
  */
-export function proveEventInclusion(
+export const proveEventInclusion = (
   events: readonly SessionEvent[],
   index: number,
-): MerkleInclusionProof {
+): MerkleInclusionProof => {
   if (!Number.isInteger(index) || index < 0 || index >= events.length) {
     throw new RangeError(`事件下标越界：${String(index)}（共 ${String(events.length)} 条）`);
   }
@@ -99,7 +98,7 @@ export function proveEventInclusion(
  * @param index 叶子下标。
  * @returns 包含证明。
  */
-export function proveLeafInclusion(leaves: readonly string[], index: number): MerkleInclusionProof {
+export const proveLeafInclusion = (leaves: readonly string[], index: number): MerkleInclusionProof => {
   if (!Number.isInteger(index) || index < 0 || index >= leaves.length) {
     throw new RangeError(`叶子下标越界：${String(index)}（共 ${String(leaves.length)} 条）`);
   }
@@ -127,7 +126,7 @@ export function proveLeafInclusion(leaves: readonly string[], index: number): Me
  * @param proof 包含证明。
  * @returns 根与证明一致时为 true。
  */
-export function verifyInclusion(leafHash: string, proof: MerkleInclusionProof): boolean {
+export const verifyInclusion = (leafHash: string, proof: MerkleInclusionProof): boolean => {
   if (!Number.isInteger(proof.index) || proof.index < 0 || proof.index >= proof.eventCount) {
     return false;
   }

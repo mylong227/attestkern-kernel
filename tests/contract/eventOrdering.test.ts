@@ -45,7 +45,7 @@ interface RunOutcome {
 }
 
 /** 跑一次 headless 任务并收回事件流（公开入口装配，MockModel 两步收敛）。 */
-async function runOnce(task: string): Promise<RunOutcome> {
+const runOnce = async (task: string): Promise<RunOutcome> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-order-'));
   const events = new RecordingEventPort();
   const storage = new MemoryStorage();

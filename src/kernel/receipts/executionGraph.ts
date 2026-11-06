@@ -13,10 +13,7 @@
  * @maturity L1 — 结构/锚定/签名判据钉死；未实现跨图因果（图与图之间的引用）
  * @maturityEvidence tests/contract/executionGraph.test.ts
  */
-import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
-
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type {
   ExecutionGraph,
   ExecutionGraphEdge,
@@ -28,7 +25,8 @@ import type {
 import type { TrustStore } from './auditPack.ts';
 import { eventLeafHash } from './eventMerkle.ts';
 import { buildExecutionCertificate, verifyExecutionCertificate } from './executionCertificate.ts';
-import { arrayOf, isObject, isString, literal, objectOf } from '../util/shapeGuard.ts';
+import { EnvelopeSignature } from './envelopeSignature.ts';
+import { Shape } from '../util/shapeGuard.ts';
 import { jcs } from './jcs.ts';
 import type { ReceiptSigner } from './receiptChain.ts';
 
@@ -53,7 +51,7 @@ export interface BuildExecutionGraphOptions {
  * @param options runs/edges/时间。
  * @returns 未签名图。
  */
-export function buildExecutionGraph(options: BuildExecutionGraphOptions): ExecutionGraph {
+export const buildExecutionGraph = (options: BuildExecutionGraphOptions): ExecutionGraph => {
   const nodes: ExecutionGraphNode[] = options.runs.map((run) => {
     const certificate = buildExecutionCertificate({
       events: run.events,
@@ -69,7 +67,7 @@ export function buildExecutionGraph(options: BuildExecutionGraphOptions): Execut
     edges: options.edges.map((edge) => ({ ...edge })),
     issuedAt: options.issuedAt ?? new Date().toISOString(),
   };
-}
+};
 
 /**
  * 签名执行图（对 `JCS(graph)` 裸字节）。
@@ -77,25 +75,28 @@ export function buildExecutionGraph(options: BuildExecutionGraphOptions): Execut
  * @param signer 签名器。
  * @returns 已签名图。
  */
-export async function signExecutionGraph(
+export const signExecutionGraph = async (
   graph: ExecutionGraph,
   signer: ReceiptSigner,
-): Promise<SignedExecutionGraph> {
-  const value = await signer.sign(Buffer.from(jcs(graph), 'utf8'));
-  return {
-    graph,
-    signature: {
-      alg: signer.alg,
-      kid: signer.kid,
-      value: Buffer.from(value).toString('base64url'),
-    },
-  };
-}
+): Promise<SignedExecutionGraph> => {
+  return { graph, signature: await EnvelopeSignature.sign(graph, signer) };
+};
 
 /** 复核选项。 */
 export interface VerifyExecutionGraphOptions {
   readonly trustStore?: TrustStore | undefined;
 }
+
+/** 图形状（schema 即类型表；边/节点的语义复核在 verifyExecutionGraph）。 */
+const graphShape = Shape.objectOf({
+  version: Shape.literal(1),
+  nodes: Shape.arrayOf(Shape.objectOf({ sessionId: Shape.isString, certificate: Shape.isObject })),
+  edges: Shape.arrayOf(Shape.isObject),
+  issuedAt: Shape.isString,
+});
+
+/** 图形状守卫。 */
+const isGraphShape = (value: unknown): value is ExecutionGraph => graphShape(value);
 
 /**
  * 离线复核执行图。
@@ -104,11 +105,11 @@ export interface VerifyExecutionGraphOptions {
  * @param options 信任根。
  * @returns 复核结论。
  */
-export function verifyExecutionGraph(
+export const verifyExecutionGraph = (
   signed: SignedExecutionGraph | ExecutionGraph,
   runs: readonly { readonly events: readonly SessionEvent[] }[],
   options: VerifyExecutionGraphOptions = {},
-): ExecutionGraphVerdict {
+): ExecutionGraphVerdict => {
   const graph = 'graph' in signed ? signed.graph : signed;
   const problems: ExecutionGraphProblem[] = [];
   if (!isGraphShape(graph)) {
@@ -217,56 +218,10 @@ export function verifyExecutionGraph(
   }
 
   if ('signature' in signed) {
-    verifyGraphSignature(graph, signed.signature, options.trustStore, problems);
+    const verdict = EnvelopeSignature.verify(graph, signed.signature, options.trustStore);
+    if (!verdict.ok) {
+      problems.push({ code: verdict.code, detail: `图${verdict.detail}` });
+    }
   }
   return { ok: problems.length === 0, problems };
-}
-
-/** 图形状（schema 即类型表；边/节点的语义复核在 verifyExecutionGraph）。 */
-const graphShape = objectOf({
-  version: literal(1),
-  nodes: arrayOf(objectOf({ sessionId: isString, certificate: isObject })),
-  edges: arrayOf(isObject),
-  issuedAt: isString,
-});
-
-/** 图形状守卫。 */
-function isGraphShape(value: unknown): value is ExecutionGraph {
-  return graphShape(value);
-}
-
-/** 图签名校验（缺信任根 ⇒ 如实标未证明）。 */
-function verifyGraphSignature(
-  graph: ExecutionGraph,
-  signature: ReceiptSignature,
-  trustStore: TrustStore | undefined,
-  problems: ExecutionGraphProblem[],
-): void {
-  const keyMaterial = trustStore?.[signature.kid];
-  if (keyMaterial === undefined) {
-    problems.push({
-      code: 'UNPROVEN_ORIGIN',
-      detail: `图签名存在但信任根没有 kid=${signature.kid} 的公钥——来源未证明`,
-    });
-    return;
-  }
-  try {
-    const key = createPublicKey(
-      typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
-    );
-    const valid = cryptoVerify(
-      null,
-      Buffer.from(jcs(graph), 'utf8'),
-      key,
-      Buffer.from(signature.value, 'base64url'),
-    );
-    if (!valid) {
-      problems.push({ code: 'SIGNATURE_INVALID', detail: '图签名验证失败（图被改或签名不匹配）' });
-    }
-  } catch (error) {
-    problems.push({
-      code: 'SIGNATURE_INVALID',
-      detail: `图验签异常：${error instanceof Error ? error.message : String(error)}`,
-    });
-  }
-}
+};

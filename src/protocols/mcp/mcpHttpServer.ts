@@ -52,7 +52,7 @@ import {
 } from './mcpHttpSupport.ts';
 
 /** `corsOrigin` → 鉴权守卫的 Origin 白名单（loopback 哨兵 = 仅回环，旧行为）。 */
-function originAllowlistOf(corsOrigin: string): readonly string[] {
+const originAllowlistOf = (corsOrigin: string): readonly string[] => {
   if (corsOrigin === CORS_ORIGIN_LOOPBACK_ECHO) return [];
   return [corsOrigin]; // 精确 origin，或 '*'（显式自担风险）
 }

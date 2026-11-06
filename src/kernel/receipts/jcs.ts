@@ -41,7 +41,7 @@ const ESCAPES: Record<string, string> = {
 };
 
 /** 序列化字符串（JCS 转义口径）。 */
-function serializeString(value: string): string {
+const serializeString = (value: string): string => {
   let out = '"';
   for (const ch of value) {
     const esc = ESCAPES[ch];
@@ -67,7 +67,7 @@ function serializeString(value: string): string {
 }
 
 /** 序列化数字（ECMAScript Number::toString；非法值 fail-closed）。 */
-function serializeNumber(value: number): string {
+const serializeNumber = (value: number): string => {
   if (Number.isNaN(value) || !Number.isFinite(value)) {
     throw new JcsError(`数字 ${String(value)} 不是合法 JSON（NaN/Infinity），拒绝静默改写`);
   }
@@ -75,7 +75,7 @@ function serializeNumber(value: number): string {
 }
 
 /** 递归序列化。 */
-function serialize(value: unknown): string {
+const serialize = (value: unknown): string => {
   if (value === null) return 'null';
   switch (typeof value) {
     case 'boolean':
@@ -117,6 +117,6 @@ function serialize(value: unknown): string {
  * @returns 规范化字符串（调用方以 UTF-8 编码取字节）。
  * @throws JcsError 输入含非法 JSON 值（NaN / Infinity / 函数 / Symbol 顶层字段）。
  */
-export function jcs(value: unknown): string {
+export const jcs = (value: unknown): string => {
   return serialize(value);
 }

@@ -133,10 +133,10 @@ interface Selection {
  * 等 `onSelect` 上报模式（带超时守卫，避免测试挂死）。
  * @returns 上报 Promise 与 onSelect 回调
  */
-function selection(): {
+const selection = (): {
   promise: Promise<Selection>;
   onSelect: (result: { mode: string; detail: string }) => void;
-} {
+} => {
   let report: ((value: Selection) => void) | undefined;
   const promise = new Promise<Selection>((resolve, reject) => {
     report = resolve;

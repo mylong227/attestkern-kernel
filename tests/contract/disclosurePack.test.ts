@@ -20,7 +20,7 @@ import {
   type DisclosurePack,
 } from '../../src/receipts.ts';
 
-function eventOf(sessionId: string, seq: number, payload: Record<string, unknown> = {}): SessionEvent {
+const eventOf = (sessionId: string, seq: number, payload: Record<string, unknown> = {}): SessionEvent => {
   return {
     id: `${sessionId}-e${String(seq)}`,
     type: 'system',
@@ -32,10 +32,10 @@ function eventOf(sessionId: string, seq: number, payload: Record<string, unknown
 }
 
 /** 用全局链当前前缀构造证书（与 m16-bundle-global-chain 同一构造法）。 */
-function buildExecutionCertificateFor(
+const buildExecutionCertificateFor = (
   events: readonly SessionEvent[],
   receipts: readonly ActionReceipt[],
-) {
+) => {
   const last = receipts.at(-1)!;
   return buildExecutionCertificate({
     events,
@@ -49,7 +49,7 @@ function buildExecutionCertificateFor(
 }
 
 /** 两会话 + 全局链交错追加：证书 A 绑定前缀 2，证书 B 绑定前缀 4。 */
-async function twoSessionFixture(signer: JoseReceiptSigner) {
+const twoSessionFixture = async (signer: JoseReceiptSigner) => {
   const chain = new ReceiptChain({ issuerId: 'disclose-issuer', signer });
   const eventsA = [eventOf('a', 1), eventOf('a', 2), eventOf('a', 3)];
   const eventsB = [eventOf('b', 1), eventOf('b', 2)];
@@ -128,7 +128,7 @@ type DeepMutable<T> = T extends readonly (infer U)[]
     ? { -readonly [K in keyof T]: DeepMutable<T[K]> }
     : T;
 
-function clonePack(pack: DisclosurePack): DeepMutable<DisclosurePack> {
+const clonePack = (pack: DisclosurePack): DeepMutable<DisclosurePack> => {
   return JSON.parse(JSON.stringify(pack)) as DeepMutable<DisclosurePack>;
 }
 

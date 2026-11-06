@@ -20,7 +20,7 @@ const action = (n: number) => ({
   ok: true,
 });
 
-async function signedPack(count = 4): Promise<AuditPack> {
+const signedPack = async (count = 4): Promise<AuditPack> => {
   const signer = await JoseReceiptSigner.create({ kid: 'k1' });
   const chain = new ReceiptChain({ issuerId: 'issuer-T', signer });
   for (let i = 0; i < count; i++) await chain.append({ sessionId: 's', action: action(i) });
@@ -28,7 +28,7 @@ async function signedPack(count = 4): Promise<AuditPack> {
 }
 
 /** 手造 n 条链（无签发器依赖，专供删头/重排变异）。 */
-function makeChain(labels: readonly string[]): ActionReceipt[] {
+const makeChain = (labels: readonly string[]): ActionReceipt[] => {
   let prev = '0'.repeat(64);
   return labels.map((label, i) => {
     const payload = {

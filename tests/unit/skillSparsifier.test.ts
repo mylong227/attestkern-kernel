@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { SkillSparsifier } from '../../src/kernel/skill/skillSparsifier.ts';
 import type { Skill } from '../../src/kernel/skill/skill.ts';
 
-function skill(name: string, tags?: readonly string[]): Skill {
+const skill = (name: string, tags?: readonly string[]): Skill => {
   return {
     name,
     instructions: `instructions-of-${name}`,

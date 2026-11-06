@@ -36,7 +36,7 @@ const model: ModelPort = {
 };
 
 /** 假远端客户端：只提供网关需要的工具面。 */
-function fakeClient(): McpClientPort {
+const fakeClient = (): McpClientPort => {
   return {
     initialize: async () => ({
       protocolVersion: '2026-07-28',
@@ -70,7 +70,7 @@ function fakeClient(): McpClientPort {
 }
 
 /** 记录收到的服务器配置的假连接器。 */
-function fakeConnector(received: McpServerConfig[]): McpConnectorPort {
+const fakeConnector = (received: McpServerConfig[]): McpConnectorPort => {
   return {
     connect: async (server): Promise<McpConnectionHandle> => {
       received.push(server);

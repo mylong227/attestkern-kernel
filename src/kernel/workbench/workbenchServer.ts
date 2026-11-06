@@ -453,7 +453,7 @@ export class WorkbenchServer {
 }
 
 /** 读 JSON body（1 MiB 上限——超限 413；坏 JSON 400）。 */
-async function readJson(request: IncomingMessage): Promise<unknown> {
+const readJson = async (request: IncomingMessage): Promise<unknown> => {
   const chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of request) {
@@ -476,12 +476,12 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
 }
 
 /** 非数组、非 null 的对象（JSON body 校验的公共前置）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
+const isRecord = (value: unknown): value is Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** 形状校验：与 `AskAnswer` 契约一致（id 非空、selected 为字符串数组、custom 可选字符串）。 */
-function isAskAnswer(value: unknown): value is AskAnswer {
+const isAskAnswer = (value: unknown): value is AskAnswer => {
   if (!isRecord(value)) return false;
   const id = value['id'];
   const selected = value['selected'];
@@ -496,6 +496,6 @@ function isAskAnswer(value: unknown): value is AskAnswer {
 }
 
 /** 形状校验：审计包至少要有一个 receipts 数组（否则复核器无法给出有意义的结论）。 */
-function isAuditPack(value: unknown): value is AuditPack {
+const isAuditPack = (value: unknown): value is AuditPack => {
   return isRecord(value) && Array.isArray(value['receipts']);
 }

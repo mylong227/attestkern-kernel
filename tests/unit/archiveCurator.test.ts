@@ -24,7 +24,7 @@ import type { PromotionVerdict } from '../../src/contracts/ports/runtime/evoluti
  * @param score 得分
  * @returns 未晋升裁决
  */
-function rejectedVerdict(name: string, source: string, score: number): PromotionVerdict {
+const rejectedVerdict = (name: string, source: string, score: number): PromotionVerdict => {
   return {
     candidate: { skill: { name, description: name, instructions: `${name} 步骤` }, source },
     promoted: false,

@@ -19,12 +19,12 @@ import {
   type ExecutionGraph,
 } from '../../src/receipts.ts';
 
-function eventOf(
+const eventOf = (
   sessionId: string,
   seq: number,
   payload: Record<string, unknown>,
   type: SessionEvent['type'] = 'system',
-): SessionEvent {
+): SessionEvent => {
   return {
     id: `${sessionId}-e${String(seq)}`,
     type,
@@ -36,13 +36,13 @@ function eventOf(
 }
 
 /** 父会话：一条委派事件（tool_result 携带子会话 id）。 */
-function parentEvents(childIds: readonly string[]): SessionEvent[] {
+const parentEvents = (childIds: readonly string[]): SessionEvent[] => {
   return childIds.map((childId, index) =>
     eventOf('root', index + 1, { childSessionId: childId, output: 'spawned' }, 'tool_result'),
   );
 }
 
-function childEvents(sessionId: string, count = 3): SessionEvent[] {
+const childEvents = (sessionId: string, count = 3): SessionEvent[] => {
   return Array.from({ length: count }, (_, index) =>
     eventOf(sessionId, index + 1, { content: `${sessionId}-${String(index)}` }),
   );

@@ -9,7 +9,7 @@ import { property, type Random } from './harness.ts';
 
 const VOCAB = ['alpha', 'beta', 'gamma', 'delta', 'epsilon'];
 
-function randomDocs(random: Random, count: number): string[][] {
+const randomDocs = (random: Random, count: number): string[][] => {
   return Array.from({ length: count }, () =>
     Array.from({ length: random.int(1, 8) }, () => random.pick(VOCAB)),
   );

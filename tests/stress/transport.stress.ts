@@ -11,7 +11,7 @@ import { WorkbenchServer } from '../../src/workbench.ts';
 
 const deadline = 15_000;
 
-function eventOf(seq: number, sessionId = 's'): SessionEvent {
+const eventOf = (seq: number, sessionId = 's'): SessionEvent => {
   return {
     id: `ev-${String(seq)}`,
     type: seq % 2 === 0 ? 'assistant' : 'user',
@@ -23,11 +23,11 @@ function eventOf(seq: number, sessionId = 's'): SessionEvent {
 }
 
 /** 读取 SSE 直到收到 `want` 个 id 帧或超时。 */
-async function readFrames(
+const readFrames = async (
   url: string,
   want: number,
   timeoutMs: number,
-): Promise<{ seqs: number[]; text: string }> {
+): Promise<{ seqs: number[]; text: string }> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {

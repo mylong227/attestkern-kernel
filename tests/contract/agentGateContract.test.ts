@@ -52,12 +52,12 @@ interface ScenarioResult {
 }
 
 /** 跑一次「模型先调 shell、再给最终答案」的回合，返回执行次数与工具结果事件。 */
-async function runScenario(spec: {
+const runScenario = async (spec: {
   /** 缺省（undefined）时走装配缺省——`m6-approval-default-deny` 断言那是「拒绝」。 */
   readonly approvals?: ApprovalPort | undefined;
   readonly sandbox: (workspaceRoot: string) => SandboxPort;
   readonly command: string;
-}): Promise<ScenarioResult> {
+}): Promise<ScenarioResult> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-gate-'));
   let executed = 0;
   const tools: ToolPort = {

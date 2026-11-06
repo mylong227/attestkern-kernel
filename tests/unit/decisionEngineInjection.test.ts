@@ -33,7 +33,7 @@ const stubEngine: DecisionEngine = {
 };
 
 /** 造一份最小可构建配置（不触碰磁盘上的真实工程）。 */
-function buildWith(extra: Partial<OmniHarnessConfig>): void {
+const buildWith = (extra: Partial<OmniHarnessConfig>): void => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-decision-'));
   try {
     // base 含全部必填字段；extra 故意可覆盖同名字段（TS2783 的本意用法——组合后断言）。

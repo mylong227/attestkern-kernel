@@ -4,12 +4,12 @@ import type { IncomingMessage } from 'node:http';
 import { ServerAuthGuard } from '../../src/kernel/security/serverAuthGuard.ts';
 
 /** 构造最小请求桩：只提供 verify 需要的 url 与可选 authorization / origin 头。 */
-function req(
+const req = (
   url: string,
   authorization?: string,
   origin?: string,
   cookie?: string,
-): IncomingMessage {
+): IncomingMessage => {
   const headers: Record<string, string> = {};
   if (authorization !== undefined) headers['authorization'] = authorization;
   if (origin !== undefined) headers['origin'] = origin;

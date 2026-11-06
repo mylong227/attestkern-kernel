@@ -13,12 +13,12 @@ const skill: Skill = { name: 's', description: 'd', instructions: 'do it' };
 const candidate: Candidate = { skill, source: 'twist:a+b' };
 
 /** 恒晋升门禁（基准满分、增益 0）。 */
-function alwaysPromoteGate(): FailClosedEvolutionGate {
+const alwaysPromoteGate = (): FailClosedEvolutionGate => {
   return new FailClosedEvolutionGate({ benchmark: () => 1, minGain: 0 });
 }
 
 /** 构造一个固定 3 样本的 RLVR 循环，奖励由外部控制。 */
-function makeLoop(reward: (c: CodeCandidate) => number | Promise<number>): RlvrLoop {
+const makeLoop = (reward: (c: CodeCandidate) => number | Promise<number>): RlvrLoop => {
   const sampler = {
     sample(_p: string, i: number): CodeCandidate | undefined {
       if (i >= 3) return undefined;

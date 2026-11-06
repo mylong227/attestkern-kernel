@@ -23,7 +23,7 @@ import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
 const stripWs = (s: string): string => s.replace(/\s+/g, '');
 
 /** 构造第 i 轮：user → assistant(tool_call) → tool(result) → assistant(结论)。 */
-function round(i: number, messy: boolean): readonly ModelMessage[] {
+const round = (i: number, messy: boolean): readonly ModelMessage[] => {
   const pad = messy ? '   \t' : '';
   const blanks = messy ? '\n\n\n\n' : '\n\n';
   return [

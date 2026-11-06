@@ -36,7 +36,7 @@ export interface Random {
 }
 
 /** 构造确定性随机源。 */
-export function rng(seed: number): Random {
+export const rng = (seed: number): Random => {
   let state = seed >>> 0;
   const next = (): number => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -96,12 +96,12 @@ export function rng(seed: number): Random {
  * @param trials 试次（正整数）。
  * @param run 单次断言（抛错即失败）。
  */
-export function property(
+export const property = (
   name: string,
   seed: number,
   trials: number,
   run: (random: Random, trial: number) => void,
-): void {
+): void => {
   if (!Number.isInteger(trials) || trials < 1) throw new Error('property: trials 必须是正整数');
   for (let trial = 0; trial < trials; trial += 1) {
     const random = rng((seed + trial * 0x9e3779b1) >>> 0);

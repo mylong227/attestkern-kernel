@@ -19,7 +19,7 @@ import {
 } from '../../src/receipts.ts';
 import { property } from './harness.ts';
 
-function eventOf(seq: number, content: string): SessionEvent {
+const eventOf = (seq: number, content: string): SessionEvent => {
   return {
     id: `e${String(seq)}`,
     type: seq % 2 === 0 ? 'assistant' : 'user',
@@ -30,7 +30,7 @@ function eventOf(seq: number, content: string): SessionEvent {
   };
 }
 
-function eventsOf(random: { int(min: number, max: number): number }): SessionEvent[] {
+const eventsOf = (random: { int(min: number, max: number): number }): SessionEvent[] => {
   const count = random.int(0, 24);
   return Array.from({ length: count }, (_, index) => eventOf(index + 1, `m-${String(index)}`));
 }

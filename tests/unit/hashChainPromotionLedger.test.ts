@@ -27,13 +27,13 @@ const FIXED_NOW = (): string => '2026-10-04T00:00:00.000Z';
  * @param name 技能名
  * @returns Skill
  */
-function skillOf(name: string): Skill {
+const skillOf = (name: string): Skill => {
   return { name, description: `${name} 描述`, instructions: `${name} 步骤`, tags: [name] };
 }
 
 /** 新建临时目录（afterAll 统一清理）。 */
 const dirs: string[] = [];
-function workspace(): string {
+const workspace = (): string => {
   const dir = mkdtempSync(join(tmpdir(), 'omni-ledger-'));
   dirs.push(dir);
   return dir;

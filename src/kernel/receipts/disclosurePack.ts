@@ -26,14 +26,10 @@ import type { ExecutionCertificate } from '../../contracts/ports/receipts/execut
 import type { TrustStore } from './auditPack.ts';
 import { verifyAuditPack } from './auditPack.ts';
 import { buildExecutionCertificate, isCertificateShape } from './executionCertificate.ts';
-import {
-  jcsEnvelopeDigest,
-  signJcsEnvelope,
-  verifyJcsEnvelopeSignature,
-} from './envelopeSignature.ts';
+import { EnvelopeSignature } from './envelopeSignature.ts';
 import { eventLeafHash, proveLeafInclusion, verifyInclusion } from './eventMerkle.ts';
 import { payloadHashOf, type ReceiptSigner } from './receiptChain.ts';
-import { arrayOf, isObject, isString, literal, objectOf } from '../util/shapeGuard.ts';
+import { Shape } from '../util/shapeGuard.ts';
 
 /** 单个会话输入：全量事件流（证明源，**不**整体出包）+ 披露下标。 */
 export interface DisclosurePackRun {
@@ -64,7 +60,7 @@ export interface VerifyDisclosurePackOptions {
  * @returns 未签名披露包（`receipts` 只含必需前缀；无绑定时整项省略）。
  * @throws RangeError 披露下标越界；Error 下标重复 / 事件流跨会话 / 证书绑定超出链长。
  */
-export function buildDisclosurePack(options: BuildDisclosurePackOptions): DisclosurePack {
+export const buildDisclosurePack = (options: BuildDisclosurePackOptions): DisclosurePack => {
   const sessions = options.runs.map((run) => {
     const receipt =
       options.receipts === undefined || options.receipts.length === 0
@@ -132,7 +128,7 @@ export function buildDisclosurePack(options: BuildDisclosurePackOptions): Disclo
     sessions,
     ...(receipts !== undefined ? { receipts } : {}),
   };
-}
+};
 
 /**
  * 给披露包签名（对 `JCS(pack)` 裸字节）。
@@ -140,17 +136,16 @@ export function buildDisclosurePack(options: BuildDisclosurePackOptions): Disclo
  * @param signer 签名器。
  * @returns 已签名披露包。
  */
-export async function signDisclosurePack(
+export const signDisclosurePack = async (
   pack: DisclosurePack,
   signer: ReceiptSigner,
-): Promise<SignedDisclosurePack> {
-  return { pack, signature: await signJcsEnvelope(pack, signer) };
-}
+): Promise<SignedDisclosurePack> => {
+  return { pack, signature: await EnvelopeSignature.sign(pack, signer) };
+};
 
 /** 披露包内容摘要（hex；供公告/外部锚定）。 */
-export function disclosurePackDigest(pack: DisclosurePack): string {
-  return jcsEnvelopeDigest(pack);
-}
+export const disclosurePackDigest = (pack: DisclosurePack): string =>
+  EnvelopeSignature.digest(pack);
 
 /**
  * 离线复核披露包（零出网）：证书自洽 → 包含证明 → 回执前缀 → 绑定 → 整包签名。
@@ -158,10 +153,10 @@ export function disclosurePackDigest(pack: DisclosurePack): string {
  * @param options 信任根。
  * @returns 复核结论。
  */
-export function verifyDisclosurePack(
+export const verifyDisclosurePack = (
   signed: SignedDisclosurePack | DisclosurePack,
   options: VerifyDisclosurePackOptions = {},
-): DisclosurePackVerdict {
+): DisclosurePackVerdict => {
   const pack = 'pack' in signed ? signed.pack : signed;
   if (!isPackShape(pack)) {
     return { ok: false, problems: [{ code: 'MALFORMED_PACK', detail: '披露包形状非法' }] };
@@ -178,19 +173,16 @@ export function verifyDisclosurePack(
   }
   verifyReceiptPrefix(pack, options.trustStore, problems);
   if ('signature' in signed) {
-    const verdict = verifyJcsEnvelopeSignature(pack, signed.signature, options.trustStore);
+    const verdict = EnvelopeSignature.verify(pack, signed.signature, options.trustStore);
     if (!verdict.ok) {
       problems.push({ code: verdict.code, detail: `披露包${verdict.detail}` });
     }
   }
   return { ok: problems.length === 0, problems };
-}
+};
 
 /** 单会话复核：证书自洽 + 每条披露事件的包含证明。 */
-function verifySession(
-  session: DisclosurePackSession,
-  problems: DisclosurePackProblem[],
-): void {
+const verifySession = (session: DisclosurePackSession, problems: DisclosurePackProblem[]): void => {
   const certificate = session.certificate;
   // 字段形状统一走 M14 证书守卫；跨会话（证书属于别的会话）单独判——两者根因不同。
   if (!isCertificateShape(certificate)) {
@@ -242,14 +234,14 @@ function verifySession(
       });
     }
   }
-}
+};
 
 /** 回执前缀复核：链自身 + 每个证书绑定在前缀上的位置比对。 */
-function verifyReceiptPrefix(
+const verifyReceiptPrefix = (
   pack: DisclosurePack,
   trustStore: TrustStore | undefined,
   problems: DisclosurePackProblem[],
-): void {
+): void => {
   const bindings = pack.sessions
     .map((session) => session.certificate.receipt)
     .filter((receipt) => receipt !== undefined);
@@ -305,23 +297,21 @@ function verifyReceiptPrefix(
       });
     }
   }
-}
+};
 
 /** 披露包形状（schema 即类型表；结构与判定的对齐由 M18 契约判据钉死）。 */
-const packShape = objectOf({
-  kind: literal('disclosure-pack'),
-  version: literal(1),
-  exportedAt: isString,
-  sessions: arrayOf(
-    objectOf({
-      sessionId: isString,
-      certificate: isObject,
-      disclosed: arrayOf(objectOf({ event: isObject, proof: isObject })),
+const packShape = Shape.objectOf({
+  kind: Shape.literal('disclosure-pack'),
+  version: Shape.literal(1),
+  exportedAt: Shape.isString,
+  sessions: Shape.arrayOf(
+    Shape.objectOf({
+      sessionId: Shape.isString,
+      certificate: Shape.isObject,
+      disclosed: Shape.arrayOf(Shape.objectOf({ event: Shape.isObject, proof: Shape.isObject })),
     }),
   ),
 });
 
 /** 形状守卫（fail-closed：语义检查只做结构，不裸解引用外部 JSON）。 */
-function isPackShape(value: unknown): value is DisclosurePack {
-  return packShape(value);
-}
+const isPackShape = (value: unknown): value is DisclosurePack => packShape(value);

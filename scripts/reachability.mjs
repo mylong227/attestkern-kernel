@@ -83,7 +83,7 @@ for (const [specifier, value] of Object.entries(pkg.exports ?? {})) {
 }
 
 /** 求从一组根可达的闭包。 */
-function reach(rootFiles) {
+const reach = (rootFiles) => {
   const seen = new Set(rootFiles);
   const stack = [...seen];
   while (stack.length) {

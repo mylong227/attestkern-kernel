@@ -23,7 +23,7 @@ import { performance } from 'node:perf_hooks';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** fail-closed：dist 缺失时给出可执行的修正动作，而不是深栈 SyntaxError。 */
-async function importDist(relPath) {
+const importDist = async (relPath) => {
   const url = new URL(`file:///${repoRoot.replace(/\\/g, '/')}/dist/${relPath}`);
   try {
     return await import(url.href);
@@ -58,7 +58,7 @@ const {
 // ---------------------------------------------------------------------------
 
 /** 固定种子的确定性字节流生成器（16 字节/次，字母表 a-z0-9）。 */
-function makeRng(seed) {
+const makeRng = (seed) => {
   let s = seed >>> 0;
   return () => {
     s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
@@ -67,7 +67,7 @@ function makeRng(seed) {
 }
 
 /** 生成约 `chars` 个字符的确定性伪随机文本（词状，非乱码，避免被当噪声裁剪）。 */
-function fill(chars, rng) {
+const fill = (chars, rng) => {
   const words = [];
   let n = 0;
   while (n < chars) {
@@ -95,7 +95,7 @@ const RETENTION_STEPS = 400;
 const RETENTION_RUNS = 3;
 
 /** 脚本化模型：前 K-1 步各返回一次 `bench_echo` 工具调用（入参逐次变化，避开 LoopGuard 重复判），第 K 步返回最终文本。 */
-function scriptedModel(steps, rng) {
+const scriptedModel = (steps, rng) => {
   let call = 0;
   return {
     name: 'bench-scripted',
@@ -140,7 +140,7 @@ const benchEchoTool = {
 };
 
 /** e2e 会话配置：小窗口（8192）逼出压缩路径——指纹/游标/投影复用只在长会话+压缩下高频运转。 */
-function e2eConfig(events, steps = E2E_STEPS) {
+const e2eConfig = (events, steps = E2E_STEPS) => {
   return ConfigFactory.build({
     workspaceRoot: repoRoot,
     maxSteps: steps + 10,
@@ -162,7 +162,7 @@ function e2eConfig(events, steps = E2E_STEPS) {
  * @param overrides env 覆盖（键值为 null 时删除该变量）。
  * @returns 总耗时与步数。
  */
-async function runE2eSession(overrides) {
+const runE2eSession = async (overrides) => {
   const saved = new Map();
   for (const [key, value] of Object.entries(overrides)) {
     saved.set(key, process.env[key]);
@@ -188,7 +188,7 @@ async function runE2eSession(overrides) {
 // 探针 1（micro）：AppendOnlyEventLog.all() 全量浅拷贝 —— P0 的隔离量化。
 // ---------------------------------------------------------------------------
 
-function probeEventLogAll() {
+const probeEventLogAll = () => {
   const log = new AppendOnlyEventLog();
   const rng = makeRng(7);
   for (let i = 0; i < 2000; i++) {
@@ -222,7 +222,7 @@ function probeEventLogAll() {
 // 探针 2（micro）：headFingerprint 稳态成本 —— P1-2（查缓存前的 toolCalls 重序列化）。
 // ---------------------------------------------------------------------------
 
-function probeHeadFingerprint() {
+const probeHeadFingerprint = () => {
   const rng = makeRng(11);
   const messages = [];
   for (let i = 0; i < 400; i++) {
@@ -255,7 +255,7 @@ function probeHeadFingerprint() {
 // 探针 3（micro）：工具 schema 每步双序列化 —— P1-3（exposeByRelevance + boundBySchemaBudget）。
 // ---------------------------------------------------------------------------
 
-function probeSchemaStringify() {
+const probeSchemaStringify = () => {
   const rng = makeRng(13);
   // 30 个工具 × 嵌套 schema（40 个属性 + 一层对象嵌套）：MCP/插件接入后可见集的典型规模。
   const tools = Array.from({ length: 30 }, (_, i) => ({
@@ -292,7 +292,7 @@ function probeSchemaStringify() {
 // （SilentEventPort，零观测噪声，不掺 GC；逐项关闭重子系统看耗时差）。
 // ---------------------------------------------------------------------------
 
-async function probeE2ePerStep() {
+const probeE2ePerStep = async () => {
   const variants = {
     // 全开基线：小窗口让压缩在会话中段启动。
     full: { OMNI_CONTEXT_WINDOW: '8192' },
@@ -320,7 +320,7 @@ async function probeE2ePerStep() {
 // 记录「转录多副本」（serializedMessages / 投影缓存 / lastSerialized 等）的滞留增长。
 // ---------------------------------------------------------------------------
 
-async function probeE2eRetention() {
+const probeE2eRetention = async () => {
   /** 稳定的「真活跃堆」读数：连续 GC 三次取最小（首趟 GC 常漏收未失活对象）。 */
   const stableHeapMb = () => {
     let min = Number.POSITIVE_INFINITY;
@@ -390,7 +390,7 @@ async function probeE2eRetention() {
 // 运行器：跑全部探针 → 表格 + JSON（--out 落盘）。
 // ---------------------------------------------------------------------------
 
-function parseOut(argv) {
+const parseOut = (argv) => {
   const i = argv.indexOf('--out');
   return i >= 0 && argv[i + 1] ? resolve(process.cwd(), argv[i + 1]) : undefined;
 }

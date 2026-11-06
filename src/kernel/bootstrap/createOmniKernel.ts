@@ -753,7 +753,7 @@ export class OmniKernel {
  * @param input 见 {@link OmniKernelInput}。
  * @returns 已就绪的内核句柄（工作台已 listen、MCP 已连接、回执链已建）。
  */
-export async function createOmniKernel(input: OmniKernelInput = {}): Promise<OmniKernel> {
+export const createOmniKernel = async (input: OmniKernelInput = {}): Promise<OmniKernel> => {
   const configPart = input.config ?? {};
   const workspaceRoot = resolve(input.workspaceRoot ?? configPart.workspaceRoot ?? process.cwd());
   const storage =
@@ -933,10 +933,10 @@ interface ReceiptsBundle {
  * @param workspaceRoot 工作区根（缺省目录用）。
  * @returns 遥测端口；不启用时为 undefined。
  */
-function resolveTelemetry(
+const resolveTelemetry = (
   input: OmniKernelInput['telemetry'],
   workspaceRoot: string,
-): RuntimeTelemetryPort | undefined {
+): RuntimeTelemetryPort | undefined => {
   if (input === undefined || input === false) return undefined;
   if (isTelemetryPort(input)) return input;
   if (input === true) {
@@ -957,7 +957,7 @@ function resolveTelemetry(
  * @param value 任意值。
  * @returns 是端口时为 true。
  */
-function isTelemetryPort(value: unknown): value is RuntimeTelemetryPort {
+const isTelemetryPort = (value: unknown): value is RuntimeTelemetryPort => {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Partial<RuntimeTelemetryPort>;
   return (
@@ -972,9 +972,9 @@ function isTelemetryPort(value: unknown): value is RuntimeTelemetryPort {
  * @param input 入参。
  * @returns 选项；关闭时为 undefined。
  */
-function resolveReceiptOptions(
+const resolveReceiptOptions = (
   input: OmniKernelInput['receipts'],
-): OmniKernelReceiptOptions | undefined {
+): OmniKernelReceiptOptions | undefined => {
   if (input === false) return undefined;
   if (input === undefined || input === true) return {};
   return input;
@@ -985,10 +985,10 @@ function resolveReceiptOptions(
  * @param options 回执选项。
  * @returns 句柄 + 观察者。
  */
-async function buildReceipts(
+const buildReceipts = async (
   options: OmniKernelReceiptOptions,
   workspaceRoot: string,
-): Promise<ReceiptsBundle> {
+): Promise<ReceiptsBundle> => {
   if (options.sign === false && options.signer !== undefined) {
     throw new Error(
       'createOmniKernel: receipts.sign=false 与 receipts.signer 互斥——要么不签名（signature:null），' +
@@ -1113,12 +1113,12 @@ async function buildReceipts(
  * @param issuerId 链身份（仅用于同目录推导）。
  * @returns 绝对目录；关闭时为 undefined。
  */
-function resolveCertificatesDir(
+const resolveCertificatesDir = (
   option: OmniKernelReceiptOptions['certificates'],
   persist: OmniKernelReceiptOptions['persist'],
   workspaceRoot: string,
   issuerId: string,
-): string | undefined {
+): string | undefined => {
   if (option === undefined || option === false) return undefined;
   if (typeof option === 'string' && option.trim() !== '') return resolve(option);
   if (persist !== undefined && persist !== false) {
@@ -1136,13 +1136,13 @@ function resolveCertificatesDir(
  * @param issuerId 链身份。
  * @returns 签名器；不签名时为 undefined。
  */
-async function resolveReceiptSigner(
+const resolveReceiptSigner = async (
   options: OmniKernelReceiptOptions,
   sign: boolean,
   paths: ReturnType<typeof resolveReceiptPaths> | undefined,
   hasSignedHistory: boolean,
   issuerId: string,
-): Promise<ReceiptSigner | undefined> {
+): Promise<ReceiptSigner | undefined> => {
   if (!sign) return undefined;
   if (options.signer !== undefined) return options.signer;
   const kid = `${issuerId}-ed25519`;
@@ -1167,7 +1167,7 @@ async function resolveReceiptSigner(
  * @param signer 签名器。
  * @returns `{ [kid]: SPKI PEM }` 或空表。
  */
-function trustStoreOf(signer: ReceiptSigner | undefined): Readonly<Record<string, string>> {
+const trustStoreOf = (signer: ReceiptSigner | undefined): Readonly<Record<string, string>> => {
   return signer instanceof JoseReceiptSigner ? { [signer.kid]: signer.publicSpki() } : {};
 }
 
@@ -1176,7 +1176,7 @@ function trustStoreOf(signer: ReceiptSigner | undefined): Readonly<Record<string
  * @param value 会话 id。
  * @returns 文件名片段。
  */
-function safeFilePart(value: string): string {
+const safeFilePart = (value: string): string => {
   const cleaned = value.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/u, '');
   return cleaned === '' ? 'session' : cleaned;
 }
@@ -1185,7 +1185,7 @@ function safeFilePart(value: string): string {
  * 缺省模型：显式说明这是演示适配器（不静默假装能连真实厂商）。
  * @returns MockModel。
  */
-function defaultModel(): ModelPort {
+const defaultModel = (): ModelPort => {
   log.warn('embed.model.default_mock', {
     note: '未注入 model：使用 MockModel（零凭据演示）。真实接入请传 ModelPort（如 OpenAiCompatibleModel / AnthropicModel）。',
   });
@@ -1200,7 +1200,7 @@ function defaultModel(): ModelPort {
  * @param storage 当前存储端口。
  * @returns 会话 id 列表（排序稳定）。
  */
-async function discoverStoredSessions(storage: StoragePort): Promise<readonly string[]> {
+const discoverStoredSessions = async (storage: StoragePort): Promise<readonly string[]> => {
   const location = (storage as { location?: unknown }).location;
   if (typeof location !== 'string' || location === '') return [];
   try {
@@ -1220,7 +1220,7 @@ async function discoverStoredSessions(storage: StoragePort): Promise<readonly st
  * @param hub 工作台 hub（未启用工作台时为 undefined）。
  * @returns 事件端口。
  */
-function buildFanout(explicit: EventPort | undefined, hub: WorkbenchHub | undefined): EventPort {
+const buildFanout = (explicit: EventPort | undefined, hub: WorkbenchHub | undefined): EventPort => {
   if (hub === undefined) {
     return explicit ?? new SilentEventPort();
   }
@@ -1396,7 +1396,7 @@ class TeeEventPort implements EventPort {
  * @param value 任意 payload。
  * @returns 记录；非对象时为空对象。
  */
-function asRecord(value: unknown): Record<string, unknown> {
+const asRecord = (value: unknown): Record<string, unknown> => {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : {};
@@ -1407,7 +1407,7 @@ function asRecord(value: unknown): Record<string, unknown> {
  * @param value 任意值。
  * @returns 字符串或 undefined。
  */
-function stringOf(value: unknown): string | undefined {
+const stringOf = (value: unknown): string | undefined => {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
@@ -1416,7 +1416,7 @@ function stringOf(value: unknown): string | undefined {
  * @param value 工具参数。
  * @returns hex 摘要。
  */
-function digestOf(value: unknown): string {
+const digestOf = (value: unknown): string => {
   let text: string;
   try {
     text = JSON.stringify(value ?? null);
@@ -1431,6 +1431,6 @@ function digestOf(value: unknown): string {
  * @param error 任意异常。
  * @returns 消息文本。
  */
-function messageOf(error: unknown): string {
+const messageOf = (error: unknown): string => {
   return error instanceof Error ? error.message : String(error);
 }

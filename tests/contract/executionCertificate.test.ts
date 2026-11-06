@@ -24,7 +24,7 @@ import {
 } from '../../src/receipts.ts';
 import { payloadHashOf } from '../../src/receipts.ts';
 
-function eventOf(seq: number, content: string, sessionId = 'sess-cert'): SessionEvent {
+const eventOf = (seq: number, content: string, sessionId = 'sess-cert'): SessionEvent => {
   return {
     id: `e${String(seq)}`,
     type: seq % 2 === 0 ? 'assistant' : 'user',
@@ -35,7 +35,7 @@ function eventOf(seq: number, content: string, sessionId = 'sess-cert'): Session
   };
 }
 
-function eventsOf(count: number, sessionId = 'sess-cert'): SessionEvent[] {
+const eventsOf = (count: number, sessionId = 'sess-cert'): SessionEvent[] => {
   return Array.from({ length: count }, (_, index) =>
     eventOf(index + 1, `msg-${String(index + 1)}`, sessionId),
   );

@@ -18,7 +18,7 @@ export const MAX_PUBLIC_SYMBOLS = 60;
  * @param {string} [root=ROOT] 项目根（变异判据用临时项目调用；缺省本仓）。
  * @returns {string[]} 排序后的公开符号名（命名空间导出已展开为成员名）。
  */
-export function computePublicSymbols(root = ROOT) {
+export const computePublicSymbols = (root = ROOT) => {
   const configPath = join(root, 'tsconfig.json');
   const configFile = ts.readConfigFile(configPath, ts.sys.readFile);
   if (configFile.error !== undefined) {

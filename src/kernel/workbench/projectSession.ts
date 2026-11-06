@@ -53,12 +53,12 @@ export interface WorkbenchState {
 const COMPACTION_MARKER = 'OMNI_COMPACTION_V1';
 
 /** 事件 seq（旧存档可能无 seq）。 */
-function seqOf(event: SessionEvent): number | undefined {
+const seqOf = (event: SessionEvent): number | undefined => {
   return event.seq;
 }
 
 /** contentOf：payload.content（事件工厂的统一形状）。 */
-function contentOf(event: SessionEvent): string {
+const contentOf = (event: SessionEvent): string => {
   const payload = event.payload as { content?: unknown };
   return typeof payload.content === 'string' ? payload.content : '';
 }
@@ -69,10 +69,10 @@ function contentOf(event: SessionEvent): string {
  * @param pendingAsk live 挂起提问（hub.pendingAsk(sessionId)；无则 undefined）。
  * @returns 确定性的视图状态。
  */
-export function projectSession(
+export const projectSession = (
   events: readonly SessionEvent[],
   pendingAsk?: PendingAsk | undefined,
-): WorkbenchState {
+): WorkbenchState => {
   const messages: WorkbenchMessage[] = [];
   const toolNames = new Map<string, string>();
   const pendingCalls = new Map<string, { seq: number | undefined; name: string; timestamp: string }>();
@@ -231,10 +231,10 @@ export function projectSession(
  * @param live hub 缓冲的实时事件。
  * @returns 去重后的合并流（history 在前、live 补后）。
  */
-export function mergeEvents(
+export const mergeEvents = (
   history: readonly SessionEvent[],
   live: readonly SessionEvent[],
-): readonly SessionEvent[] {
+): readonly SessionEvent[] => {
   const seen = new Set<string>();
   const out: SessionEvent[] = [];
   for (const event of [...history, ...live]) {

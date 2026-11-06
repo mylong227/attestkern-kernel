@@ -75,7 +75,7 @@ class FakeSocket extends Duplex {
  * @param bytes 原始字节
  * @returns 派发完成后 resolve
  */
-async function feed(socket: FakeSocket, bytes: Buffer): Promise<void> {
+const feed = async (socket: FakeSocket, bytes: Buffer): Promise<void> => {
   socket.inbound(bytes);
   await new Promise<void>((resolve) => setImmediate(resolve));
 }
@@ -89,10 +89,10 @@ async function feed(socket: FakeSocket, bytes: Buffer): Promise<void> {
  * @param opts FIN 与 opcode
  * @returns 帧字节
  */
-function clientFrame(
+const clientFrame = (
   payload: Buffer,
   opts: { readonly fin?: boolean; readonly opcode?: number } = {},
-): Buffer {
+): Buffer => {
   const fin = opts.fin !== false;
   const opcode = opts.opcode ?? 0x1;
   const mask = randomBytes(4);
@@ -118,11 +118,11 @@ function clientFrame(
  * 造一个服务端角色连接 + 假 socket。
  * @returns 连接、socket 与收到的消息
  */
-function serverConnection(): {
+const serverConnection = (): {
   readonly connection: WsConnection;
   readonly socket: FakeSocket;
   readonly messages: string[];
-} {
+} => {
   const socket = new FakeSocket();
   const connection = new WsConnection(socket, undefined, 'server');
   const messages: string[] = [];

@@ -62,7 +62,7 @@ test('m6-sandbox-failclosed：无 OS 隔离 + strict ⇒ ConfigFactory.build 抛
 });
 
 /** 与 corePortsAssembler 相同口径的「本机是否真有 OS 隔离」探测。 */
-function probeAvailable(): boolean {
+const probeAvailable = (): boolean => {
   const table = SandboxCapabilityTable.describe(process.cwd());
   const landlock = table.find((entry) => entry.profile === 'landlock');
   const native = table.find((entry) => entry.profile === 'windows-native');

@@ -26,7 +26,7 @@ import {
 import { WorkbenchHub } from '../../src/workbench.ts';
 
 /** 轮询直到条件成立（带 deadline，避免固定 sleep 的 flake）。 */
-async function until(condition: () => boolean, timeoutMs = 3_000): Promise<void> {
+const until = async (condition: () => boolean, timeoutMs = 3_000): Promise<void> => {
   const deadline = Date.now() + timeoutMs;
   while (!condition()) {
     if (Date.now() > deadline) throw new Error('until: 条件未在 deadline 内成立');
@@ -34,12 +34,12 @@ async function until(condition: () => boolean, timeoutMs = 3_000): Promise<void>
   }
 }
 
-function runtimeOf(
+const runtimeOf = (
   workspaceRoot: string,
   model: ModelPort,
   tools: ToolPort | undefined,
   extra: { userResponder?: WorkbenchHub } = {},
-) {
+) => {
   const config = ConfigFactory.build({
     workspaceRoot,
     maxSteps: 4,

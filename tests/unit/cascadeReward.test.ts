@@ -41,7 +41,7 @@ const VERIFY_COMMAND = `"${process.execPath}" --check %CODE_FILE%`;
  * @param id 候选 id
  * @returns CodeCandidate
  */
-function codeOf(code: string, id = 's0'): CodeCandidate {
+const codeOf = (code: string, id = 's0'): CodeCandidate => {
   return { id, code };
 }
 
@@ -49,10 +49,10 @@ function codeOf(code: string, id = 's0'): CodeCandidate {
  * 造内层判据 + spawn 计数器（断言短路的唯一可信证据）。
  * @returns 计数器、调用记录与判据函数
  */
-function countingInner(): {
+const countingInner = (): {
   readonly calls: readonly CodeCandidate[];
   readonly inner: (candidate: CodeCandidate) => Promise<RewardVerdict>;
-} {
+} => {
   const calls: CodeCandidate[] = [];
   return {
     calls,

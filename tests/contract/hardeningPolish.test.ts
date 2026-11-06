@@ -56,14 +56,18 @@ const delay = (ms: number): Promise<void> =>
   });
 
 let eventSeq = 0;
-function eventOf(type: 'user' | 'assistant', content: string, sessionId = 's'): {
+const eventOf = (
+  type: 'user' | 'assistant',
+  content: string,
+  sessionId = 's',
+): {
   id: string;
   type: 'user' | 'assistant';
   sessionId: string;
   timestamp: string;
   seq: number;
   payload: { content: string };
-} {
+} => {
   eventSeq += 1;
   return {
     id: `ev-${String(eventSeq)}`,
@@ -75,7 +79,7 @@ function eventOf(type: 'user' | 'assistant', content: string, sessionId = 's'): 
   };
 }
 
-function probeTools(): ToolPort {
+const probeTools = (): ToolPort => {
   return {
     name: 'polish-probe',
     list: () => [
@@ -90,7 +94,7 @@ function probeTools(): ToolPort {
 }
 
 /** 取一个空闲端口（先监听再关闭；测试内单次使用，无并发冲突）。 */
-async function freePort(): Promise<number> {
+const freePort = async (): Promise<number> => {
   return new Promise((resolve, reject) => {
     const probe = createNetServer();
     probe.once('error', reject);
@@ -102,7 +106,7 @@ async function freePort(): Promise<number> {
 }
 
 /** 发一段原始 HTTP 文本并读到连接关闭（用于非法 request-target）。 */
-function rawHttp(port: number, text: string): Promise<string> {
+const rawHttp = (port: number, text: string): Promise<string> => {
   return new Promise((resolve, reject) => {
     const socket = netConnect({ host: '127.0.0.1', port }, () => socket.write(text));
     let data = '';

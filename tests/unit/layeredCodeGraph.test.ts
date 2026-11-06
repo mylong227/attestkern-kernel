@@ -16,7 +16,7 @@ import { LayeredCodeGraph } from '../../src/kernel/context/layeredCodeGraph.ts';
 import type { SymbolNode } from '../../src/kernel/context/repoMap/repoMap.ts';
 
 /** 构造符号节点的测试夹具。 */
-function sym(file: string, line: number, name: string, signature: string): SymbolNode {
+const sym = (file: string, line: number, name: string, signature: string): SymbolNode => {
   return { file, line, kind: 'function', name, signature };
 }
 

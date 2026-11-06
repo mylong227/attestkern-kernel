@@ -17,7 +17,7 @@ import {
 } from '../../src/receipts.ts';
 import { property } from './harness.ts';
 
-function eventOf(sessionId: string, seq: number, content: string): SessionEvent {
+const eventOf = (sessionId: string, seq: number, content: string): SessionEvent => {
   return {
     id: `${sessionId}-e${String(seq)}`,
     type: 'system',
