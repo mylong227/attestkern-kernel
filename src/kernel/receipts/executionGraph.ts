@@ -28,6 +28,7 @@ import type {
 import type { TrustStore } from './auditPack.ts';
 import { eventLeafHash } from './eventMerkle.ts';
 import { buildExecutionCertificate, verifyExecutionCertificate } from './executionCertificate.ts';
+import { arrayOf, isObject, isString, literal, objectOf } from '../util/shapeGuard.ts';
 import { jcs } from './jcs.ts';
 import type { ReceiptSigner } from './receiptChain.ts';
 
@@ -221,25 +222,17 @@ export function verifyExecutionGraph(
   return { ok: problems.length === 0, problems };
 }
 
+/** 图形状（schema 即类型表；边/节点的语义复核在 verifyExecutionGraph）。 */
+const graphShape = objectOf({
+  version: literal(1),
+  nodes: arrayOf(objectOf({ sessionId: isString, certificate: isObject })),
+  edges: arrayOf(isObject),
+  issuedAt: isString,
+});
+
 /** 图形状守卫。 */
 function isGraphShape(value: unknown): value is ExecutionGraph {
-  if (typeof value !== 'object' || value === null) return false;
-  const record = value as Record<string, unknown>;
-  return (
-    record['version'] === 1 &&
-    Array.isArray(record['nodes']) &&
-    Array.isArray(record['edges']) &&
-    typeof record['issuedAt'] === 'string' &&
-    record['nodes'].every((node: unknown) => {
-      if (typeof node !== 'object' || node === null) return false;
-      const item = node as Record<string, unknown>;
-      return (
-        typeof item['sessionId'] === 'string' &&
-        typeof item['certificate'] === 'object' &&
-        item['certificate'] !== null
-      );
-    })
-  );
+  return graphShape(value);
 }
 
 /** 图签名校验（缺信任根 ⇒ 如实标未证明）。 */

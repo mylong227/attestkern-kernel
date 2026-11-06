@@ -32,6 +32,7 @@ import {
   signJcsEnvelope,
   verifyJcsEnvelopeSignature,
 } from './envelopeSignature.ts';
+import { arrayOf, isObject, isString, literal, objectOf } from '../util/shapeGuard.ts';
 
 /** 单个会话输入（构建包用）。 */
 export interface AuditBundleRun {
@@ -278,23 +279,20 @@ function receiptBindingOf(
   };
 }
 
+/** 审计包形状（schema 即类型表；结构与判定的对齐由 M16 契约判据钉死）。 */
+const bundleShape = objectOf({
+  version: literal(1),
+  exportedAt: isString,
+  sessions: arrayOf(
+    objectOf({
+      sessionId: isString,
+      events: arrayOf(isObject),
+      certificate: isObject,
+    }),
+  ),
+});
+
 /** 形状守卫。 */
 function isBundleShape(value: unknown): value is AuditBundle {
-  if (typeof value !== 'object' || value === null) return false;
-  const record = value as Record<string, unknown>;
-  return (
-    record['version'] === 1 &&
-    typeof record['exportedAt'] === 'string' &&
-    Array.isArray(record['sessions']) &&
-    record['sessions'].every((session: unknown) => {
-      if (typeof session !== 'object' || session === null) return false;
-      const item = session as Record<string, unknown>;
-      return (
-        typeof item['sessionId'] === 'string' &&
-        Array.isArray(item['events']) &&
-        typeof item['certificate'] === 'object' &&
-        item['certificate'] !== null
-      );
-    })
-  );
+  return bundleShape(value);
 }

@@ -25,7 +25,7 @@ import type {
 import type { ExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
 import type { TrustStore } from './auditPack.ts';
 import { verifyAuditPack } from './auditPack.ts';
-import { buildExecutionCertificate } from './executionCertificate.ts';
+import { buildExecutionCertificate, isCertificateShape } from './executionCertificate.ts';
 import {
   jcsEnvelopeDigest,
   signJcsEnvelope,
@@ -33,6 +33,7 @@ import {
 } from './envelopeSignature.ts';
 import { eventLeafHash, proveLeafInclusion, verifyInclusion } from './eventMerkle.ts';
 import { payloadHashOf, type ReceiptSigner } from './receiptChain.ts';
+import { arrayOf, isObject, isString, literal, objectOf } from '../util/shapeGuard.ts';
 
 /** 单个会话输入：全量事件流（证明源，**不**整体出包）+ 披露下标。 */
 export interface DisclosurePackRun {
@@ -191,22 +192,18 @@ function verifySession(
   problems: DisclosurePackProblem[],
 ): void {
   const certificate = session.certificate;
-  // 形状守卫只保证了「对象存在」；字段语义在这里逐项核（外部 JSON 不受 TS 类型保护）。
-  const certOk =
-    typeof certificate === 'object' &&
-    certificate !== null &&
-    certificate.version === 1 &&
-    certificate.sessionId === session.sessionId &&
-    Number.isInteger(certificate.eventCount) &&
-    certificate.eventCount >= 0 &&
-    /^[0-9a-f]{64}$/u.test(certificate.eventRoot ?? '');
-  if (!certOk) {
+  // 字段形状统一走 M14 证书守卫；跨会话（证书属于别的会话）单独判——两者根因不同。
+  if (!isCertificateShape(certificate)) {
     problems.push({
-      code:
-        typeof certificate === 'object' && certificate !== null && typeof certificate.sessionId === 'string'
-          ? 'SESSION_MISMATCH'
-          : 'CERTIFICATE_INVALID',
-      detail: `会话 ${session.sessionId} 的证书缺失、跨会话或字段非法`,
+      code: 'CERTIFICATE_INVALID',
+      detail: `会话 ${session.sessionId} 的证书缺失或字段非法`,
+    });
+    return;
+  }
+  if (certificate.sessionId !== session.sessionId) {
+    problems.push({
+      code: 'SESSION_MISMATCH',
+      detail: `会话 ${session.sessionId} 挂的是 ${certificate.sessionId} 的证书`,
     });
     return;
   }
@@ -310,33 +307,21 @@ function verifyReceiptPrefix(
   }
 }
 
+/** 披露包形状（schema 即类型表；结构与判定的对齐由 M18 契约判据钉死）。 */
+const packShape = objectOf({
+  kind: literal('disclosure-pack'),
+  version: literal(1),
+  exportedAt: isString,
+  sessions: arrayOf(
+    objectOf({
+      sessionId: isString,
+      certificate: isObject,
+      disclosed: arrayOf(objectOf({ event: isObject, proof: isObject })),
+    }),
+  ),
+});
+
 /** 形状守卫（fail-closed：语义检查只做结构，不裸解引用外部 JSON）。 */
 function isPackShape(value: unknown): value is DisclosurePack {
-  if (typeof value !== 'object' || value === null) return false;
-  const record = value as Record<string, unknown>;
-  return (
-    record['kind'] === 'disclosure-pack' &&
-    record['version'] === 1 &&
-    typeof record['exportedAt'] === 'string' &&
-    Array.isArray(record['sessions']) &&
-    record['sessions'].every((session: unknown) => {
-      if (typeof session !== 'object' || session === null) return false;
-      const item = session as Record<string, unknown>;
-      return (
-        typeof item['sessionId'] === 'string' &&
-        typeof item['certificate'] === 'object' &&
-        item['certificate'] !== null &&
-        Array.isArray(item['disclosed']) &&
-        item['disclosed'].every(
-          (entry: unknown) =>
-            typeof entry === 'object' &&
-            entry !== null &&
-            typeof (entry as Record<string, unknown>)['event'] === 'object' &&
-            (entry as Record<string, unknown>)['event'] !== null &&
-            typeof (entry as Record<string, unknown>)['proof'] === 'object' &&
-            (entry as Record<string, unknown>)['proof'] !== null,
-        )
-      );
-    })
-  );
+  return packShape(value);
 }

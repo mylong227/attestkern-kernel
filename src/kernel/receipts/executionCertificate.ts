@@ -43,6 +43,7 @@ import type { TrustStore } from './auditPack.ts';
 import { buildEventMerkle, eventLeafHash, verifyInclusion } from './eventMerkle.ts';
 import { jcs } from './jcs.ts';
 import type { ReceiptSigner } from './receiptChain.ts';
+import { isNonNegativeInt, isString, literal, matching, objectOf } from '../util/shapeGuard.ts';
 
 /** 构造选项。 */
 export interface BuildExecutionCertificateOptions {
@@ -216,20 +217,18 @@ export function verifyEventInclusion(
   return verifyInclusion(leaf, proof);
 }
 
+/** 证书形状（schema 即类型表；披露包复核复用同一份，避免字段语义两处手写漂移）。 */
+const certificateShape = objectOf({
+  version: literal(1),
+  sessionId: isString,
+  eventCount: isNonNegativeInt,
+  eventRoot: matching(/^[0-9a-f]{64}$/u),
+  issuedAt: isString,
+});
+
 /** 证书形状守卫。 */
-function isCertificateShape(value: unknown): value is ExecutionCertificate {
-  if (typeof value !== 'object' || value === null) return false;
-  const record = value as Record<string, unknown>;
-  return (
-    record['version'] === 1 &&
-    typeof record['sessionId'] === 'string' &&
-    typeof record['eventCount'] === 'number' &&
-    Number.isInteger(record['eventCount']) &&
-    record['eventCount'] >= 0 &&
-    typeof record['eventRoot'] === 'string' &&
-    /^[0-9a-f]{64}$/u.test(record['eventRoot']) &&
-    typeof record['issuedAt'] === 'string'
-  );
+export function isCertificateShape(value: unknown): value is ExecutionCertificate {
+  return certificateShape(value);
 }
 
 /** 验签（缺信任根 ⇒ 如实标未证明，不谎报已查）。 */

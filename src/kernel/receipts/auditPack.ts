@@ -26,6 +26,15 @@ import type {
 } from '../../contracts/ports/receipts/receiptSummary.ts';
 import { jcs } from './jcs.ts';
 import { GENESIS_HASH, payloadHashOf } from './receiptChain.ts';
+import {
+  arrayOf,
+  isInteger,
+  isObject,
+  isString,
+  literal,
+  nullable,
+  objectOf,
+} from '../util/shapeGuard.ts';
 
 /** 信任根：kid → 公钥材料（SPKI PEM 或 KeyObject）。复核方自带，签发方无权指定。 */
 export type TrustStore = Readonly<Record<string, string | Uint8Array>>;
@@ -140,10 +149,30 @@ function verifyOne(
   return { verdict, problems };
 }
 
-/** JSON 对象（非 null、非数组）。 */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+/** 回执签名形态（kid 指向复核方信任根；value 为 base64url）。 */
+const receiptSignatureShape = objectOf({
+  alg: literal('EdDSA', 'ES256'),
+  kid: isString,
+  value: isString,
+});
+
+/** 锚定令牌形态（离线校验只核内嵌 payloadHash，见 verifyOne）。 */
+const receiptAnchorShape = objectOf({
+  kind: literal('rfc3161', 'ots'),
+  anchoredAt: isString,
+  token: isString,
+});
+
+/** 回执信封形状（schema 即类型表；payload 的其余字段由类型与 verifyOne 的语义复核承担）。 */
+const receiptShape = objectOf({
+  payload: objectOf({
+    seq: isInteger,
+    previousReceiptHash: isString,
+    receiptId: isString,
+  }),
+  signature: nullable(receiptSignatureShape),
+  anchors: arrayOf(receiptAnchorShape),
+});
 
 /**
  * 回执信封的形状守卫（fail-closed：形状非法 ⇒ MALFORMED_PACK，不抛裸异常）。
@@ -151,36 +180,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * 复核器是公开 API、且工作台 `/api/audit/verify` 直接喂外部 JSON——`pack.receipts.length`
  * 或 `receipt.payload.seq` 的裸解引用会把客户端错误变成 500。形状检查只做**结构**，
  * 语义仍由 {@link verifyOne} 判定。
- * @param value 未知值。
- * @returns 是 ActionReceipt 形状时为 true。
  */
 function isReceiptShape(value: unknown): value is ActionReceipt {
-  if (!isRecord(value)) return false;
-  const payload = value['payload'];
-  if (!isRecord(payload)) return false;
-  if (typeof payload['seq'] !== 'number' || !Number.isInteger(payload['seq'])) return false;
-  if (typeof payload['previousReceiptHash'] !== 'string') return false;
-  if (typeof payload['receiptId'] !== 'string') return false;
-  const signature = value['signature'];
-  if (signature !== null) {
-    if (!isRecord(signature)) return false;
-    if (signature['alg'] !== 'EdDSA' && signature['alg'] !== 'ES256') return false;
-    if (typeof signature['kid'] !== 'string' || typeof signature['value'] !== 'string') return false;
-  }
-  const anchors = value['anchors'];
-  if (
-    !Array.isArray(anchors) ||
-    !anchors.every(
-      (anchor) =>
-        isRecord(anchor) &&
-        (anchor['kind'] === 'rfc3161' || anchor['kind'] === 'ots') &&
-        typeof anchor['anchoredAt'] === 'string' &&
-        typeof anchor['token'] === 'string',
-    )
-  ) {
-    return false;
-  }
-  return true;
+  return receiptShape(value);
 }
 
 /** 包级形状非法时的统一结论（ok/compliant 双 false，问题码可机读）。 */
@@ -256,7 +258,7 @@ export function verifyAuditPack(
   expected?: AuditPackExpectation | SignedReceiptSummary,
 ): AuditPackVerdict {
   // 公开 API 的运行时兜底：TS 调用方受类型保护，JS/HTTP 调用方不受——形状非法必须 fail-closed。
-  if (!isRecord(pack) || !Array.isArray(pack.receipts)) {
+  if (!isObject(pack) || !Array.isArray(pack.receipts)) {
     return malformed('审计包必须是 {receipts: ActionReceipt[]}（收到 null/非数组）');
   }
   const expectation: AuditPackExpectation | undefined =
