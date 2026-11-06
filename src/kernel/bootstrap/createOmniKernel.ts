@@ -75,21 +75,10 @@ import { MockModel } from '../adapters/model/mockModel.ts';
 import { JsonlStorage } from '../adapters/storage/jsonlStorage.ts';
 import { SilentEventPort } from '../adapters/event/silentEventPort.ts';
 import { ReceiptChain, type ReceiptSigner } from '../receipts/receiptChain.ts';
-import { verifyAuditPack } from '../receipts/auditPack.ts';
-import {
-  buildExecutionCertificate,
-  signExecutionCertificate,
-} from '../receipts/executionCertificate.ts';
-import {
-  auditBundleDigest,
-  buildAuditBundle,
-  signAuditBundle,
-} from '../receipts/auditBundle.ts';
-import {
-  buildDisclosurePack,
-  disclosurePackDigest,
-  signDisclosurePack,
-} from '../receipts/disclosurePack.ts';
+import { AuditPacks } from '../receipts/auditPack.ts';
+import { ExecutionCertificates } from '../receipts/executionCertificate.ts';
+import { AuditBundles } from '../receipts/auditBundle.ts';
+import { DisclosurePacks } from '../receipts/disclosurePack.ts';
 import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
 import {
   ReceiptAppender,
@@ -493,13 +482,13 @@ export class OmniKernel {
             receiptCount: this.receipts.chain.length(),
             tailHash: this.receipts.chain.tailHash(),
           };
-    const certificate = buildExecutionCertificate({
+    const certificate = ExecutionCertificates.build({
       events,
       sessionId,
       ...(receiptBinding === undefined ? {} : { receipt: receiptBinding }),
       tools: this.runtime.tools.list(),
     });
-    return signExecutionCertificate(certificate, signer);
+    return ExecutionCertificates.sign(certificate, signer);
   }
 
   /**
@@ -538,12 +527,12 @@ export class OmniKernel {
       const signedCertificate = await this.certificate(sessionId);
       runs.push({ events, certificate: signedCertificate.certificate });
     }
-    const bundle = buildAuditBundle({
+    const bundle = AuditBundles.build({
       runs,
       receipts: allReceipts,
       exportedAt: new Date().toISOString(),
     });
-    const signed = await signAuditBundle(bundle, signer);
+    const signed = await AuditBundles.sign(bundle, signer);
     const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
     const target =
       directory === undefined
@@ -558,7 +547,7 @@ export class OmniKernel {
     const bundlePath = join(target, 'bundle.json');
     const trustPath = join(target, 'trust.json');
     const digestPath = join(target, 'digest.txt');
-    const digest = auditBundleDigest(bundle);
+    const digest = AuditBundles.digest(bundle);
     await writeFile(bundlePath, `${JSON.stringify(signed, null, 2)}\n`, {
       encoding: 'utf8',
       mode: 0o600,
@@ -612,12 +601,12 @@ export class OmniKernel {
         certificate: signedCertificate.certificate,
       });
     }
-    const pack = buildDisclosurePack({
+    const pack = DisclosurePacks.build({
       runs,
       receipts: receipts.chain.export(),
       exportedAt: new Date().toISOString(),
     });
-    const signed = await signDisclosurePack(pack, signer);
+    const signed = await DisclosurePacks.sign(pack, signer);
     const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
     const target =
       directory === undefined
@@ -632,7 +621,7 @@ export class OmniKernel {
     const packPath = join(target, 'disclosure.json');
     const trustPath = join(target, 'trust.json');
     const digestPath = join(target, 'digest.txt');
-    const digest = disclosurePackDigest(pack);
+    const digest = DisclosurePacks.digest(pack);
     await writeFile(packPath, `${JSON.stringify(signed, null, 2)}\n`, {
       encoding: 'utf8',
       mode: 0o600,
@@ -1025,7 +1014,7 @@ const buildReceipts = async (
   const trustStore = trustStoreOf(signer);
   // 有信任根时对**既有链**做一次离线复核：签名被改/前驱断裂在这里就红，而不是等到导出后。
   if (previous.length > 0 && Object.keys(trustStore).length > 0) {
-    const verdict = verifyAuditPack(
+    const verdict = AuditPacks.verify(
       { issuerId, exportedAt: new Date().toISOString(), receipts: previous },
       trustStore,
     );

@@ -9,13 +9,8 @@ import { test } from 'vitest';
 
 import type { SessionEvent } from '../../src/index.ts';
 import {
-  buildEventMerkle,
-  buildExecutionCertificate,
-  eventLeafHash,
-  proveEventInclusion,
-  verifyEventInclusion,
-  verifyExecutionCertificate,
-  verifyInclusion,
+  EventMerkle,
+  ExecutionCertificates,
 } from '../../src/receipts.ts';
 import { property } from './harness.ts';
 
@@ -38,14 +33,14 @@ const eventsOf = (random: { int(min: number, max: number): number }): SessionEve
 test('math.merkle.deterministic：同事件流同根，单点改动必变', () => {
   property('Merkle 确定性', 0x8e01, 100, (random) => {
     const events = eventsOf(random);
-    const first = buildEventMerkle(events).root;
-    assert.equal(buildEventMerkle([...events]).root, first);
+    const first = EventMerkle.build(events).root;
+    assert.equal(EventMerkle.build([...events]).root, first);
     if (events.length === 0) return;
     const index = random.int(0, events.length - 1);
     const tampered = events.map((event, at) =>
       at === index ? { ...event, payload: { content: `${String(at)}-evil` } } : event,
     );
-    assert.notEqual(buildEventMerkle(tampered).root, first);
+    assert.notEqual(EventMerkle.build(tampered).root, first);
   });
 });
 
@@ -56,7 +51,7 @@ test('math.merkle.order：事件顺序是根的一部分', () => {
     const index = random.int(0, events.length - 2);
     const swapped = [...events];
     [swapped[index], swapped[index + 1]] = [swapped[index + 1]!, swapped[index]!];
-    assert.notEqual(buildEventMerkle(swapped).root, buildEventMerkle(events).root);
+    assert.notEqual(EventMerkle.build(swapped).root, EventMerkle.build(events).root);
   });
 });
 
@@ -65,8 +60,8 @@ test('math.merkle.inclusion：每条事件都有可验证的包含证明', () =>
     const events = eventsOf(random);
     if (events.length === 0) return;
     for (let index = 0; index < events.length; index += 1) {
-      const proof = proveEventInclusion(events, index);
-      assert.equal(verifyInclusion(eventLeafHash(events[index]!), proof), true);
+      const proof = EventMerkle.proveEvent(events, index);
+      assert.equal(EventMerkle.verifyInclusion(EventMerkle.leafHash(events[index]!), proof), true);
     }
   });
 });
@@ -74,18 +69,18 @@ test('math.merkle.inclusion：每条事件都有可验证的包含证明', () =>
 test('math.certificate.verify：随机事件流证书可通过，篡改任一事件被拒', () => {
   property('执行证书复核', 0x8e04, 80, (random) => {
     const events = eventsOf(random);
-    const certificate = buildExecutionCertificate({
+    const certificate = ExecutionCertificates.build({
       events,
       sessionId: events.length === 0 ? 'prop-cert' : undefined,
       issuedAt: '2026-11-06T00:00:00.000Z',
     });
-    assert.equal(verifyExecutionCertificate(events, certificate).ok, true);
+    assert.equal(ExecutionCertificates.verify(events, certificate).ok, true);
     if (events.length === 0) return;
     const index = random.int(0, events.length - 1);
     const tampered = events.map((event, at) =>
       at === index ? { ...event, timestamp: '2030-01-01T00:00:00.000Z' } : event,
     );
-    assert.equal(verifyExecutionCertificate(tampered, certificate).ok, false);
+    assert.equal(ExecutionCertificates.verify(tampered, certificate).ok, false);
   });
 });
 
@@ -93,12 +88,12 @@ test('math.certificate.inclusion-bind：包含证明不能跨证书复用', () =
   property('证书包含绑定', 0x8e05, 60, (random) => {
     const events = eventsOf(random);
     if (events.length < 2) return;
-    const certificate = buildExecutionCertificate({
+    const certificate = ExecutionCertificates.build({
       events,
       issuedAt: '2026-11-06T00:00:00.000Z',
     });
-    const proof = proveEventInclusion(events, 0);
+    const proof = EventMerkle.proveEvent(events, 0);
     const foreign = eventOf(999, 'foreign');
-    assert.equal(verifyEventInclusion(certificate, foreign, proof), false);
+    assert.equal(ExecutionCertificates.verifyEventInclusion(certificate, foreign, proof), false);
   });
 });

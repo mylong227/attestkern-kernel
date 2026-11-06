@@ -11,8 +11,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { JoseReceiptSigner, ReceiptChain, verifyAuditPack } from '../../src/index.ts';
-import { payloadHashOf, type AuditPack } from '../../src/receipts.ts';
+import { AuditPacks, JoseReceiptSigner, ReceiptChain } from '../../src/index.ts';
+import { type AuditPack } from '../../src/receipts.ts';
 
 test('m10-signed-summary：签名摘要令尾篡改/尾截断可检出', async () => {
   const signer = await JoseReceiptSigner.create({ kid: 'kid-summary' });
@@ -36,9 +36,9 @@ test('m10-signed-summary：签名摘要令尾篡改/尾截断可检出', async (
   };
   const signed = await chain.signSummary();
   assert.equal(signed.summary.receiptCount, 3);
-  assert.equal(signed.summary.tailHash, payloadHashOf(receipts.at(-1)!.payload));
+  assert.equal(signed.summary.tailHash, ReceiptChain.hashOf(receipts.at(-1)!.payload));
 
-  const ok = verifyAuditPack(pack, trustStore, signed);
+  const ok = AuditPacks.verify(pack, trustStore, signed);
   assert.equal(ok.ok, true, `未改动时应通过：${JSON.stringify(ok.problems)}`);
   assert.ok(!ok.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
 
@@ -51,12 +51,12 @@ test('m10-signed-summary：签名摘要令尾篡改/尾截断可检出', async (
         : receipt,
     ),
   };
-  const tailVerdict = verifyAuditPack(tamperedTail, trustStore, signed);
+  const tailVerdict = AuditPacks.verify(tamperedTail, trustStore, signed);
   assert.equal(tailVerdict.ok, false);
   assert.ok(tailVerdict.problems.some((problem) => problem.code === 'EXPECTED_MISMATCH'));
 
   // 删尾条：条数与尾哈希同时不符。
-  const truncated = verifyAuditPack(
+  const truncated = AuditPacks.verify(
     { ...pack, receipts: receipts.slice(0, -1) },
     trustStore,
     signed,
@@ -69,12 +69,12 @@ test('m10-signed-summary：签名摘要令尾篡改/尾截断可检出', async (
     summary: { ...signed.summary, receiptCount: 4 },
     signature: signed.signature,
   };
-  const forgedVerdict = verifyAuditPack(pack, trustStore, forged);
+  const forgedVerdict = AuditPacks.verify(pack, trustStore, forged);
   assert.equal(forgedVerdict.ok, false);
   assert.ok(forgedVerdict.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
 
   // 无信任根：签名只能如实标「未查」，不能当作通过。
-  const unproven = verifyAuditPack(pack, undefined, signed);
+  const unproven = AuditPacks.verify(pack, undefined, signed);
   assert.ok(unproven.problems.some((problem) => problem.code === 'UNPROVEN_ORIGIN'));
 });
 

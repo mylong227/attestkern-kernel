@@ -14,7 +14,7 @@
       └─ 有 TSA：RFC 3161 令牌（内嵌 payloadHash）→ ReceiptAnchor
 
 离线复核（零出网，两种实现互为对照）：
-  kernel/  verifyAuditPack(pack, trustStore)      ← 与签发共享 JCS 实现
+  kernel/  AuditPacks.verify(pack, trustStore)      ← 与签发共享 JCS 实现
   scripts/ verifyReceipts.mjs <pack> [trust.json] ← 独立实现（不 import 内核）
 两份实现均核对：seq 连续、前驱链接、payload 规范形态（JCS 幂等）、
 签名（仅当提供 trustStore——没查如实报 signatureChecked:false）、
@@ -32,7 +32,7 @@
 
 - 重启后 `ReceiptChain` 以 `previous` 接管既有回执：同 issuer、seq 连续、前驱相接、receiptId 唯一，
   任一不满足即启动失败（`adopt` fail-closed）；
-- 有信任根时启动即对既有链跑一次 `verifyAuditPack`，签名被改/断链在启动期就红；
+- 有信任根时启动即对既有链跑一次 `AuditPacks.verify`，签名被改/断链在启动期就红；
 - 有签名历史但密钥文件丢失 ⇒ 拒绝新建密钥冒充原签发身份；已签名链上 `sign:false` ⇒ 拒绝；
 - `.gitignore` 建议排除 `.omniharness/`；密钥不要进仓库（本仓已加）。
 - 边界：持久化只解决「跨重启续写」，**不承诺保留期/异地副本**（retention 仍属使用方，见 §3）；
@@ -51,7 +51,7 @@
 
 - `eventRoot` = 事件流 Merkle 根（叶子/内部域分离、奇数上提）；
 - `receipt` = 签发时刻的回执链尾绑定 `{issuerId, receiptCount, tailHash}`；
-- 复核：`verifyExecutionCertificate(events, signed, { trustStore, receipt? })`；
+- 复核：`ExecutionCertificates.verify(events, signed, { trustStore, receipt? })`；
 - 证书只证明完整性/顺序/归属，不证明内容为真；无 witness 时不能防整体重写。
 
 ### 1.3 审计三件套导出
@@ -64,7 +64,7 @@
 <dir>/summary.json   SignedReceiptSummary（有签名器才产出）
 ```
 
-第三方复核：`verifyAuditPack(pack, trust, summary)` 或独立实现
+第三方复核：`AuditPacks.verify(pack, trust, summary)` 或独立实现
 `node scripts/verifyReceipts.mjs pack.json trust.json`。缺省目录
 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>`；有 `summary` 时尾条被改/删会由
 `EXPECTED_MISMATCH` 检出。
@@ -73,7 +73,7 @@
 
 `kernel.exportAuditBundle([sessionId])` 写 `bundle.json` + `trust.json` + `digest.txt`：
 包内是「事件流 + 执行证书 + 回执链（+ 可选执行图）」并整包签名；复核用
-`verifyAuditBundle(signed, { trustStore })` 或 `scripts/verifyBundle.mjs`。
+`AuditBundles.verify(signed, { trustStore })` 或 `scripts/verifyBundle.mjs`。
 与三件套的分工：三件套轻、动作级；单文件包大、归档取证级，一次报告证书/回执/图/签名问题码。
 
 ### 1.5 选择性披露包（M18：最小披露仍可验）
@@ -83,7 +83,7 @@
 
 - 每条披露事件附 M14 包含证明，锚回证书 Merkle 根；**未选事件不出包**；
 - 回执链只带「第 1 条到最大绑定条数」的必需前缀（单 issuer 单链：中间回执不可跳过）；
-- 复核 `verifyDisclosurePack(signed, { trustStore })`；CLI 同一条命令，按包内 `kind`
+- 复核 `DisclosurePacks.verify(signed, { trustStore })`；CLI 同一条命令，按包内 `kind`
   自动识别审计包/披露包；
 - 诚实边界：不证明未披露事件存在/不存在；前缀含未披露会话的动作回执（单链固有泄露面）；
   证书绑定回执而包内无前缀 ⇒ `RECEIPT_BINDING_MISMATCH`（比审计包更严一档）。
@@ -94,7 +94,7 @@
 | ------------------------ | ---------------------------------------- | ---------- |
 | 规范化 RFC 8785 JCS | `kernel/receipts/jcs.ts`（UTF-16 码元序键 + ES6 数字） | 字节级一致；两份实现（kernel 与 CLI）互验 |
 | 单 issuer 单线性链 | `ReceiptPayload.issuerId` + `previousReceiptHash` | 创世全零对齐；并发追加互斥序列化（m5-chain-linear） |
-| 链哈希 `SHA256(JCS(payload))` | `payloadHashOf`（`kernel/receipts/receiptChain.ts`） | 一致 |
+| 链哈希 `SHA256(JCS(payload))` | `ReceiptChain.hashOf`（`kernel/receipts/receiptChain.ts`） | 一致 |
 | 信封 `{payload, signature, anchors}` | `ActionReceipt`（三键同形） | 一致 |
 | 签名算法（EdDSA）+ `kid` | `ReceiptSignature { alg:'EdDSA', kid, value }` | value = 对**裸 payload 字节**的 Ed25519（非 JWS signing input——首版口径错误被 m5-tamper-detect 抓出并修正） |
 | 信任根按 `kid` 查公钥 | 复核方 `TrustStore`（kid → SPKI PEM） | 签发方无权指定复核方信任根 |
@@ -135,7 +135,7 @@
 | 工具面 | `toolSurfaceDigest`（可选） | 证明本次暴露的工具集 |
 | 签发方 | `signature`（对 `JCS(cert)`） | 凭信任根离线验签 |
 
-- 单条事件可生成**包含证明**（`proveEventInclusion` / `verifyEventInclusion`），
+- 单条事件可生成**包含证明**（`EventMerkle.proveEvent` / `ExecutionCertificates.verifyEventInclusion`），
   无需交出整份日志即可证明归属；
 - 安全边界：能证明完整性与顺序，**不能**证明内容本身为真；无外部 witness 时，
   签发方仍可整体重写一份自洽的新历史（见 RESEARCH-2026-11B §3）。

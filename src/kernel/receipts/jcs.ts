@@ -29,94 +29,98 @@ export class JcsError extends Error {
   }
 }
 
-/** 控制字符与必转义字符的转义表（与 JSON.stringify 语义一致）。 */
-const ESCAPES: Record<string, string> = {
-  '"': '\\"',
-  '\\': '\\\\',
-  '\b': '\\b',
-  '\f': '\\f',
-  '\n': '\\n',
-  '\r': '\\r',
-  '\t': '\\t',
-};
+/** RFC 8785 JCS 规范化（纯静态领域类：规范化口径全仓唯一实现）。 */
+export class Jcs {
+  private constructor() {}
 
-/** 序列化字符串（JCS 转义口径）。 */
-const serializeString = (value: string): string => {
-  let out = '"';
-  for (const ch of value) {
-    const esc = ESCAPES[ch];
-    if (esc !== undefined) {
-      out += esc;
-      continue;
-    }
-    const code = ch.codePointAt(0) ?? 0;
-    if (code < 0x20) {
-      out += `\\u${code.toString(16).padStart(4, '0')}`;
-      continue;
-    }
-    // 孤立代理项（lone surrogate）：for...of 按码点迭代，合法代理对已合成 > 0xFFFF 的码点；
-    // 因此落在 D800–DFFF 的码点一定是孤立项。裸写会产出非法 UTF-8（Node 编码器替换为
-    // U+FFFD，哈希与合规实现不一致）。JSON.stringify 自 ES2019 起同样转义为 \uXXXX。
-    if (code >= 0xd800 && code <= 0xdfff) {
-      out += `\\u${code.toString(16).padStart(4, '0')}`;
-      continue;
-    }
-    out += ch;
-  }
-  return `${out}"`;
-}
+  private static readonly ESCAPES: Record<string, string> = {
+    '"': '\\"',
+    '\\': '\\\\',
+    '\b': '\\b',
+    '\f': '\\f',
+    '\n': '\\n',
+    '\r': '\\r',
+    '\t': '\\t',
+  };
 
-/** 序列化数字（ECMAScript Number::toString；非法值 fail-closed）。 */
-const serializeNumber = (value: number): string => {
-  if (Number.isNaN(value) || !Number.isFinite(value)) {
-    throw new JcsError(`数字 ${String(value)} 不是合法 JSON（NaN/Infinity），拒绝静默改写`);
-  }
-  return JSON.stringify(value);
-}
-
-/** 递归序列化。 */
-const serialize = (value: unknown): string => {
-  if (value === null) return 'null';
-  switch (typeof value) {
-    case 'boolean':
-      return value ? 'true' : 'false';
-    case 'string':
-      return serializeString(value);
-    case 'number':
-      return serializeNumber(value);
-    case 'object': {
-      if (Array.isArray(value)) {
-        return `[${value.map((v) => serialize(v)).join(',')}]`;
+  /** 序列化字符串（JCS 转义口径）。 */
+  private static serializeString(value: string): string {
+    let out = '"';
+    for (const ch of value) {
+      const esc = Jcs.ESCAPES[ch];
+      if (esc !== undefined) {
+        out += esc;
+        continue;
       }
-      // 只接受纯 JSON 对象：Date/Map/类实例会被 JSON 语义静默变成 `{}`，
-      // 那等于让哈希覆盖一个空对象（JCS-1，2026-11-06）。RFC 8785 的输入域是 I-JSON。
-      const proto = Object.getPrototypeOf(value) as object | null;
-      if (proto !== null && proto !== Object.prototype) {
-        throw new JcsError(
-          `对象原型 ${proto.constructor?.name ?? 'unknown'} 不是纯 JSON 对象（Date/Map/类实例须先显式转成 plain object）`,
-        );
+      const code = ch.codePointAt(0) ?? 0;
+      if (code < 0x20) {
+        out += `\\u${code.toString(16).padStart(4, '0')}`;
+        continue;
       }
-      const record = value as Record<string, unknown>;
-      const keys = Object.keys(record).sort();
-      const parts: string[] = [];
-      for (const key of keys) {
-        const item = record[key];
-        if (item === undefined) continue; // JSON 值域：undefined 字段跳过
-        parts.push(`${serializeString(key)}:${serialize(item)}`);
+      // 孤立代理项（lone surrogate）：for...of 按码点迭代，合法代理对已合成 > 0xFFFF 的码点；
+      // 因此落在 D800–DFFF 的码点一定是孤立项。裸写会产出非法 UTF-8（Node 编码器替换为
+      // U+FFFD，哈希与合规实现不一致）。JSON.stringify 自 ES2019 起同样转义为 \uXXXX。
+      if (code >= 0xd800 && code <= 0xdfff) {
+        out += `\\u${code.toString(16).padStart(4, '0')}`;
+        continue;
       }
-      return `{${parts.join(',')}}`;
+      out += ch;
     }
-    default:
-      throw new JcsError(`类型 ${typeof value} 不是合法 JSON 值`);
+    return `${out}"`;
   }
-}
 
-/**
- * RFC 8785 JCS 规范化：任意 JSON 值 → 规范化字节（UTF-8）。
- * @param value 待规范化的 JSON 值。
- * @returns 规范化字符串（调用方以 UTF-8 编码取字节）。
- * @throws JcsError 输入含非法 JSON 值（NaN / Infinity / 函数 / Symbol 顶层字段）。
- */
-export const jcs = (value: unknown): string => {
-  return serialize(value);
+  /** 序列化数字（ECMAScript Number::toString；非法值 fail-closed）。 */
+  private static serializeNumber(value: number): string {
+    if (Number.isNaN(value) || !Number.isFinite(value)) {
+      throw new JcsError(`数字 ${String(value)} 不是合法 JSON（NaN/Infinity），拒绝静默改写`);
+    }
+    return JSON.stringify(value);
+  }
+
+  /** 递归序列化。 */
+  private static serializeValue(value: unknown): string {
+    if (value === null) return 'null';
+    switch (typeof value) {
+      case 'boolean':
+        return value ? 'true' : 'false';
+      case 'string':
+        return Jcs.serializeString(value);
+      case 'number':
+        return Jcs.serializeNumber(value);
+      case 'object': {
+        if (Array.isArray(value)) {
+          return `[${value.map((v) => Jcs.serializeValue(v)).join(',')}]`;
+        }
+        // 只接受纯 JSON 对象：Date/Map/类实例会被 JSON 语义静默变成 `{}`，
+        // 那等于让哈希覆盖一个空对象（JCS-1，2026-11-06）。RFC 8785 的输入域是 I-JSON。
+        const proto = Object.getPrototypeOf(value) as object | null;
+        if (proto !== null && proto !== Object.prototype) {
+          throw new JcsError(
+            `对象原型 ${proto.constructor?.name ?? 'unknown'} 不是纯 JSON 对象（Date/Map/类实例须先显式转成 plain object）`,
+          );
+        }
+        const record = value as Record<string, unknown>;
+        const keys = Object.keys(record).sort();
+        const parts: string[] = [];
+        for (const key of keys) {
+          const item = record[key];
+          if (item === undefined) continue; // JSON 值域：undefined 字段跳过
+          parts.push(`${Jcs.serializeString(key)}:${Jcs.serializeValue(item)}`);
+        }
+        return `{${parts.join(',')}}`;
+      }
+      default:
+        throw new JcsError(`类型 ${typeof value} 不是合法 JSON 值`);
+    }
+  }
+
+  /**
+   * RFC 8785 JCS 规范化：任意 JSON 值 → 规范化字节（UTF-8）。
+   * @param value 待规范化的 JSON 值。
+   * @returns 规范化字符串（调用方以 UTF-8 编码取字节）。
+   * @throws JcsError 输入含非法 JSON 值（NaN / Infinity / 函数 / Symbol 顶层字段）。
+   */
+  public static serialize(value: unknown): string {
+    return Jcs.serializeValue(value);
+  }
 }

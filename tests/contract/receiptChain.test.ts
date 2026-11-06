@@ -10,8 +10,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ReceiptChain, verifyAuditPack } from '../../src/index.ts';
-import { payloadHashOf } from '../../src/receipts.ts';
+import { AuditPacks, ReceiptChain } from '../../src/index.ts';
+
 import type { AuditPack } from '../../src/index.ts';
 
 const action = (n: number) => ({
@@ -35,7 +35,7 @@ test('m5-chain-linear：100 次并发 append 产出单一线性链（零分叉�
   exported.forEach((receipt, i) => {
     assert.equal(receipt.payload.seq, i + 1, `第 ${String(i)} 条 seq 必须连续`);
     assert.equal(receipt.payload.previousReceiptHash, prev, '前驱哈希必须等于链尾');
-    prev = payloadHashOf(receipt.payload);
+    prev = ReceiptChain.hashOf(receipt.payload);
   });
   // 并发提交的 100 个请求每一条都在链上（不丢不重）。
   const digests = new Set(exported.map((r) => (r.payload.action.kind === 'tool_call' ? r.payload.action.argsDigest : '')));
@@ -62,7 +62,7 @@ test('m5-anchor-honest：无锚定 ⇒ anchored:false 且复核 compliant:false�
     exportedAt: '2026-11-04T00:00:00Z',
     receipts: chain.export(),
   };
-  const verdict = verifyAuditPack(pack);
+  const verdict = AuditPacks.verify(pack);
   assert.equal(verdict.receiptCount, 1);
   assert.equal(verdict.verdicts[0]?.anchored, false, '无锚必须如实 anchored:false');
   assert.equal(verdict.compliant, false, '无锚绝不能判合规');
@@ -79,7 +79,7 @@ test('m5-offline-verify：合法包在纯本地复核 ok:true（复核器零出�
     exportedAt: '2026-11-04T00:00:00Z',
     receipts: chain.export(),
   };
-  const verdict = verifyAuditPack(pack);
+  const verdict = AuditPacks.verify(pack);
   assert.equal(verdict.ok, true, `合法包应复核通过：${JSON.stringify(verdict.problems)}`);
   assert.equal(verdict.receiptCount, 5);
 });

@@ -10,8 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { JsonlStorage, ReceiptChain, verifyAuditPack, type SessionEvent } from '../../src/index.ts';
-import { payloadHashOf } from '../../src/receipts.ts';
+import { AuditPacks, JsonlStorage, ReceiptChain, type SessionEvent } from '../../src/index.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 
 /** 造一条确定性的会话事件。 */
@@ -106,17 +105,17 @@ test('stress.receipts：300 顺序 + 50 并发追加零分叉，带外摘要可�
   for (let index = 1; index < receipts.length; index += 1) {
     assert.equal(
       receipts[index]?.payload.previousReceiptHash,
-      payloadHashOf(receipts[index - 1]!.payload),
+      ReceiptChain.hashOf(receipts[index - 1]!.payload),
       `第 ${String(index)} 条前驱必须接上一条`,
     );
   }
   const pack = { issuerId: 'stress-issuer', exportedAt: '2026-11-06T00:00:00.000Z', receipts };
-  assert.equal(verifyAuditPack(pack).ok, true);
-  const expected = { receiptCount: receipts.length, tailHash: payloadHashOf(receipts.at(-1)!.payload) };
-  assert.equal(verifyAuditPack(pack, undefined, expected).ok, true);
+  assert.equal(AuditPacks.verify(pack).ok, true);
+  const expected = { receiptCount: receipts.length, tailHash: ReceiptChain.hashOf(receipts.at(-1)!.payload) };
+  assert.equal(AuditPacks.verify(pack, undefined, expected).ok, true);
   // 尾截断：无摘要时链自洽，有摘要必须红（这是 verifyAuditPack 第三参的存在理由）。
   const truncated = { ...pack, receipts: receipts.slice(0, -1) };
-  const withExpected = verifyAuditPack(truncated, undefined, expected);
+  const withExpected = AuditPacks.verify(truncated, undefined, expected);
   assert.equal(withExpected.ok, false);
   assert.ok(withExpected.problems.some((problem) => problem.code === 'EXPECTED_MISMATCH'));
 });

@@ -12,17 +12,9 @@ import { test } from 'vitest';
 
 import { JoseReceiptSigner, ReceiptChain, type SessionEvent } from '../../src/index.ts';
 import {
-  EMPTY_EVENT_ROOT,
-  buildEventMerkle,
-  buildExecutionCertificate,
-  eventLeafHash,
-  proveEventInclusion,
-  signExecutionCertificate,
-  verifyEventInclusion,
-  verifyExecutionCertificate,
-  verifyInclusion,
+  EventMerkle,
+  ExecutionCertificates,
 } from '../../src/receipts.ts';
-import { payloadHashOf } from '../../src/receipts.ts';
 
 const eventOf = (seq: number, content: string, sessionId = 'sess-cert'): SessionEvent => {
   return {
@@ -43,30 +35,30 @@ const eventsOf = (count: number, sessionId = 'sess-cert'): SessionEvent[] => {
 
 test('m14-certificate-root：内容/顺序/条数任一变化都改变根并被检出', () => {
   const events = eventsOf(5);
-  const certificate = buildExecutionCertificate({
+  const certificate = ExecutionCertificates.build({
     events,
     issuedAt: '2026-11-06T00:00:00.000Z',
   });
-  assert.equal(verifyExecutionCertificate(events, certificate).ok, true);
+  assert.equal(ExecutionCertificates.verify(events, certificate).ok, true);
 
   const tampered = events.map((event, index) =>
     index === 2 ? { ...event, payload: { content: 'evil' } } : event,
   );
-  const tamperVerdict = verifyExecutionCertificate(tampered, certificate);
+  const tamperVerdict = ExecutionCertificates.verify(tampered, certificate);
   assert.equal(tamperVerdict.ok, false);
   assert.ok(tamperVerdict.problems.some((problem) => problem.code === 'EVENT_ROOT_MISMATCH'));
 
   const reordered = [events[0]!, events[2]!, events[1]!, ...events.slice(3)];
-  assert.equal(verifyExecutionCertificate(reordered, certificate).ok, false);
+  assert.equal(ExecutionCertificates.verify(reordered, certificate).ok, false);
 
   const truncated = events.slice(0, -1);
-  const truncVerdict = verifyExecutionCertificate(truncated, certificate);
+  const truncVerdict = ExecutionCertificates.verify(truncated, certificate);
   assert.equal(truncVerdict.ok, false);
   assert.ok(truncVerdict.problems.some((problem) => problem.code === 'EVENT_COUNT_MISMATCH'));
 
   const wrongSession = events.map((event) => ({ ...event, sessionId: 'other' }));
   assert.ok(
-    verifyExecutionCertificate(wrongSession, certificate).problems.some(
+    ExecutionCertificates.verify(wrongSession, certificate).problems.some(
       (problem) => problem.code === 'SESSION_MISMATCH',
     ),
   );
@@ -76,14 +68,14 @@ test('m14-certificate-signature：签名可离线验，篡改证书必红，无�
   const signer = await JoseReceiptSigner.create({ kid: 'cert-kid' });
   const trustStore = { 'cert-kid': signer.publicSpki() };
   const events = eventsOf(6);
-  const certificate = buildExecutionCertificate({
+  const certificate = ExecutionCertificates.build({
     events,
     issuedAt: '2026-11-06T00:00:00.000Z',
   });
-  const signed = await signExecutionCertificate(certificate, signer);
-  assert.equal(verifyExecutionCertificate(events, signed, { trustStore }).ok, true);
+  const signed = await ExecutionCertificates.sign(certificate, signer);
+  assert.equal(ExecutionCertificates.verify(events, signed, { trustStore }).ok, true);
   assert.ok(
-    verifyExecutionCertificate(events, signed).problems.some(
+    ExecutionCertificates.verify(events, signed).problems.some(
       (problem) => problem.code === 'UNPROVEN_ORIGIN',
     ),
     '无信任根不得当作通过',
@@ -93,7 +85,7 @@ test('m14-certificate-signature：签名可离线验，篡改证书必红，无�
     certificate: { ...certificate, eventCount: certificate.eventCount + 1 },
     signature: signed.signature,
   };
-  const forgedVerdict = verifyExecutionCertificate(events, forged, { trustStore });
+  const forgedVerdict = ExecutionCertificates.verify(events, forged, { trustStore });
   assert.equal(forgedVerdict.ok, false);
   assert.ok(forgedVerdict.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
 });
@@ -112,20 +104,20 @@ test('m14-certificate-receipt-binding：证书与回执链尾必须同源', asyn
   const binding = {
     issuerId: 'issuer-cert',
     receiptCount: chain.export().length,
-    tailHash: payloadHashOf(chain.export().at(-1)!.payload),
+    tailHash: ReceiptChain.hashOf(chain.export().at(-1)!.payload),
   };
-  const certificate = buildExecutionCertificate({
+  const certificate = ExecutionCertificates.build({
     events,
     receipt: binding,
     issuedAt: '2026-11-06T00:00:00.000Z',
   });
-  const signed = await signExecutionCertificate(certificate, signer);
+  const signed = await ExecutionCertificates.sign(certificate, signer);
   assert.equal(
-    verifyExecutionCertificate(events, signed, { trustStore, receipt: binding }).ok,
+    ExecutionCertificates.verify(events, signed, { trustStore, receipt: binding }).ok,
     true,
     '信任根 + 期望回执绑定一致时应通过',
   );
-  const mismatched = verifyExecutionCertificate(events, signed, {
+  const mismatched = ExecutionCertificates.verify(events, signed, {
     trustStore,
     receipt: { ...binding, tailHash: '0'.repeat(64) },
   });
@@ -135,28 +127,28 @@ test('m14-certificate-receipt-binding：证书与回执链尾必须同源', asyn
 
 test('m14-certificate-inclusion：单条事件包含证明（无需整份日志）', () => {
   const events = eventsOf(7);
-  const certificate = buildExecutionCertificate({
+  const certificate = ExecutionCertificates.build({
     events,
     issuedAt: '2026-11-06T00:00:00.000Z',
   });
   for (let index = 0; index < events.length; index += 1) {
-    const proof = proveEventInclusion(events, index);
-    assert.equal(verifyInclusion(eventLeafHash(events[index]!), proof), true);
-    assert.equal(verifyEventInclusion(certificate, events[index]!, proof), true);
+    const proof = EventMerkle.proveEvent(events, index);
+    assert.equal(EventMerkle.verifyInclusion(EventMerkle.leafHash(events[index]!), proof), true);
+    assert.equal(ExecutionCertificates.verifyEventInclusion(certificate, events[index]!, proof), true);
   }
   const foreign = eventOf(99, 'foreign');
-  const proof = proveEventInclusion(events, 0);
-  assert.equal(verifyEventInclusion(certificate, foreign, proof), false);
+  const proof = EventMerkle.proveEvent(events, 0);
+  assert.equal(ExecutionCertificates.verifyEventInclusion(certificate, foreign, proof), false);
 });
 
 test('m14-certificate-empty：空流有固定根且必须显式 sessionId', () => {
-  assert.equal(buildEventMerkle([]).root, EMPTY_EVENT_ROOT);
-  assert.throws(() => buildExecutionCertificate({ events: [] }), /必须显式给 sessionId/);
-  const certificate = buildExecutionCertificate({
+  assert.equal(EventMerkle.build([]).root, EventMerkle.EMPTY_ROOT);
+  assert.throws(() => ExecutionCertificates.build({ events: [] }), /必须显式给 sessionId/);
+  const certificate = ExecutionCertificates.build({
     events: [],
     sessionId: 'empty',
     issuedAt: '2026-11-06T00:00:00.000Z',
   });
   assert.equal(certificate.eventCount, 0);
-  assert.equal(verifyExecutionCertificate([], certificate).ok, true);
+  assert.equal(ExecutionCertificates.verify([], certificate).ok, true);
 });

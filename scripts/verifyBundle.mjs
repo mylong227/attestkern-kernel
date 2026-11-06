@@ -5,8 +5,8 @@
  * 用法：
  *   node scripts/verifyBundle.mjs <bundle.json|disclosure.json> [trust.json]
  *
- * - `bundle.json`：`buildAuditBundle()` 导出的 JSON（或 `{bundle, signature}` 已签名形态）；
- * - `disclosure.json`：`buildDisclosurePack()` 导出的披露包（按 `kind: 'disclosure-pack'` 自动识别）；
+ * - `bundle.json`：`AuditBundles.build()` 导出的 JSON（或 `{bundle, signature}` 已签名形态）；
+ * - `disclosure.json`：`DisclosurePacks.build()` 导出的披露包（按 `kind: 'disclosure-pack'` 自动识别）；
  * - `trust.json`：可选 `{ "<kid>": "<SPKI PEM>" }` 信任根。
  *
  * 退出码：0 = 所有层通过；1 = 复核失败（逐条打印问题码）；2 = 输入不可读/非法 JSON。
@@ -14,7 +14,7 @@
  */
 import { readFileSync } from 'node:fs';
 
-import { verifyAuditBundle, verifyDisclosurePack } from '../dist/receipts.js';
+import { AuditBundles, DisclosurePacks } from '../dist/receipts.js';
 
 const [bundlePath, trustPath] = process.argv.slice(2);
 if (bundlePath === undefined) {
@@ -40,8 +40,8 @@ const inner =
 const isDisclosure =
   typeof inner === 'object' && inner !== null && inner['kind'] === 'disclosure-pack';
 const verdict = isDisclosure
-  ? verifyDisclosurePack(parsed, options)
-  : verifyAuditBundle(parsed, options);
+  ? DisclosurePacks.verify(parsed, options)
+  : AuditBundles.verify(parsed, options);
 
 if (verdict.ok) {
   console.log(

@@ -33,15 +33,14 @@ import {
   ReceiptChain,
   Runtime,
   SilentEventPort,
-  verifyAuditPack,
+  AuditPacks,
   type StoragePort,
   type ToolCall,
   type ToolPort,
   type ToolResult,
 } from '../../src/index.ts';
 import {
-  jcs,
-  payloadHashOf,
+  Jcs,
   JcsError,
   type AuditPack,
   type AuditPackExpectation,
@@ -153,7 +152,7 @@ test('m9-polish-receipt-chain-concurrency：异步 signer 下 8 并发 append �
     [1, 2, 3, 4, 5, 6, 7, 8],
     '并发 append 的 seq 必须唯一且连续',
   );
-  const verdict = verifyAuditPack({
+  const verdict = AuditPacks.verify({
     issuerId: 'issuer-polish',
     exportedAt: '2026-11-06T00:00:00.000Z',
     receipts,
@@ -310,7 +309,7 @@ test('m9-polish-workbench-bad-input-400：畸形会话 id / null body / 畸形�
 
 test('m9-polish-verify-audit-pack-failclosd：公开复核器对畸形包 fail-closed（不抛裸异常）', () => {
   for (const bad of [null, {}, { receipts: 'no' }, { receipts: [null] }]) {
-    const verdict = verifyAuditPack(bad as unknown as AuditPack);
+    const verdict = AuditPacks.verify(bad as unknown as AuditPack);
     assert.equal(verdict.ok, false);
     assert.equal(verdict.compliant, false);
     assert.ok(
@@ -344,10 +343,10 @@ test('m9-polish-memory-append-empty-bucket：桶缺失时 append(fromCount=0) �
 });
 
 test('m9-polish-jcs-wellformed：孤立代理项按 JSON.stringify 转义，非纯对象 fail-closed', () => {
-  assert.equal(jcs('\ud800'), '"\\ud800"', '孤立代理项必须转义（否则 UTF-8 编码成替换字符）');
-  assert.equal(jcs('😀'), '"😀"', '合法代理对保持原样');
-  assert.throws(() => jcs(new Date()), JcsError, 'Date 不是纯 JSON 对象，必须拒绝而非静默 {}');
-  assert.throws(() => jcs(new Map()), JcsError);
+  assert.equal(Jcs.serialize('\ud800'), '"\\ud800"', '孤立代理项必须转义（否则 UTF-8 编码成替换字符）');
+  assert.equal(Jcs.serialize('😀'), '"😀"', '合法代理对保持原样');
+  assert.throws(() => Jcs.serialize(new Date()), JcsError, 'Date 不是纯 JSON 对象，必须拒绝而非静默 {}');
+  assert.throws(() => Jcs.serialize(new Map()), JcsError);
 });
 
 test('m9-polish-mcp-preflight-and-cors：预检免鉴权；显式 corsOrigin 对带令牌请求生效', async () => {
@@ -460,9 +459,9 @@ test('m9-polish-audit-tail-binding：带外摘要（条数+尾哈希）可检出
   assert.ok(last !== undefined);
   const expected: AuditPackExpectation = {
     receiptCount: 3,
-    tailHash: payloadHashOf(last.payload),
+    tailHash: ReceiptChain.hashOf(last.payload),
   };
-  assert.equal(verifyAuditPack(pack, undefined, expected).ok, true, '未改动时可信摘要应通过');
+  assert.equal(AuditPacks.verify(pack, undefined, expected).ok, true, '未改动时可信摘要应通过');
 
   const tamperedTail: AuditPack = {
     ...pack,
@@ -472,11 +471,11 @@ test('m9-polish-audit-tail-binding：带外摘要（条数+尾哈希）可检出
       { ...last, payload: { ...last.payload, sessionId: 'evil' } },
     ],
   };
-  const tampered = verifyAuditPack(tamperedTail, undefined, expected);
+  const tampered = AuditPacks.verify(tamperedTail, undefined, expected);
   assert.equal(tampered.ok, false, '尾条被改必须被可信摘要检出（无摘要时链自洽是已知局限）');
   assert.ok(tampered.problems.some((problem) => problem.code === 'EXPECTED_MISMATCH'));
 
-  const truncated = verifyAuditPack({ ...pack, receipts: receipts.slice(0, 2) }, undefined, expected);
+  const truncated = AuditPacks.verify({ ...pack, receipts: receipts.slice(0, 2) }, undefined, expected);
   assert.equal(truncated.ok, false, '删尾条必须被条数/尾哈希检出');
   assert.ok(truncated.problems.some((problem) => problem.code === 'EXPECTED_MISMATCH'));
 });

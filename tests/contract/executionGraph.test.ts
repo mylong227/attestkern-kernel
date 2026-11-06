@@ -12,10 +12,8 @@ import { test } from 'vitest';
 
 import { JoseReceiptSigner, type SessionEvent } from '../../src/index.ts';
 import {
-  buildExecutionGraph,
-  eventLeafHash,
-  signExecutionGraph,
-  verifyExecutionGraph,
+  EventMerkle,
+  ExecutionGraphs,
   type ExecutionGraph,
 } from '../../src/receipts.ts';
 
@@ -57,11 +55,11 @@ test('m15-graph-tree：单根 + 两个子运行的谱系可复核', () => {
   ];
   const delegation = root.filter((event) => event.type === 'tool_result');
   const edges = [
-    { parentSessionId: 'root', childSessionId: 'c1', delegationEventHash: eventLeafHash(delegation[0]!) },
-    { parentSessionId: 'root', childSessionId: 'c2', delegationEventHash: eventLeafHash(delegation[1]!) },
+    { parentSessionId: 'root', childSessionId: 'c1', delegationEventHash: EventMerkle.leafHash(delegation[0]!) },
+    { parentSessionId: 'root', childSessionId: 'c2', delegationEventHash: EventMerkle.leafHash(delegation[1]!) },
   ];
-  const graph = buildExecutionGraph({ runs, edges, issuedAt: '2026-11-06T00:00:00.000Z' });
-  const verdict = verifyExecutionGraph(graph, runs);
+  const graph = ExecutionGraphs.build({ runs, edges, issuedAt: '2026-11-06T00:00:00.000Z' });
+  const verdict = ExecutionGraphs.verify(graph, runs);
   assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
 });
 
@@ -71,28 +69,28 @@ test('m15-graph-tamper：子事件被改 / 委派哈希错位 / 缺事件流都�
   const edge = {
     parentSessionId: 'root',
     childSessionId: 'c1',
-    delegationEventHash: eventLeafHash(root[0]!),
+    delegationEventHash: EventMerkle.leafHash(root[0]!),
   };
-  const graph = buildExecutionGraph({ runs, edges: [edge], issuedAt: '2026-11-06T00:00:00.000Z' });
+  const graph = ExecutionGraphs.build({ runs, edges: [edge], issuedAt: '2026-11-06T00:00:00.000Z' });
 
   const tamperedChild = childEvents('c1').map((event, index) =>
     index === 1 ? { ...event, payload: { content: 'evil' } } : event,
   );
-  const tamperedVerdict = verifyExecutionGraph(graph, [
+  const tamperedVerdict = ExecutionGraphs.verify(graph, [
     { events: root },
     { events: tamperedChild },
   ]);
   assert.equal(tamperedVerdict.ok, false);
   assert.ok(tamperedVerdict.problems.some((problem) => problem.code === 'NODE_CERTIFICATE_INVALID'));
 
-  const badEdge = verifyExecutionGraph(
+  const badEdge = ExecutionGraphs.verify(
     { ...graph, edges: [{ ...edge, delegationEventHash: '0'.repeat(64) }] },
     runs,
   );
   assert.equal(badEdge.ok, false);
   assert.ok(badEdge.problems.some((problem) => problem.code === 'DELEGATION_MISMATCH'));
 
-  const missingRun = verifyExecutionGraph(graph, [{ events: root }]);
+  const missingRun = ExecutionGraphs.verify(graph, [{ events: root }]);
   assert.equal(missingRun.ok, false);
   assert.ok(missingRun.problems.some((problem) => problem.code === 'NODE_CERTIFICATE_INVALID'));
 });
@@ -103,7 +101,7 @@ test('m15-graph-structure：多父/环/多根被拒', () => {
     { events: [eventOf('b', 1, { content: 'b' })] },
     { events: [eventOf('c', 1, { content: 'c' })] },
   ];
-  const base = buildExecutionGraph({
+  const base = ExecutionGraphs.build({
     runs,
     edges: [],
     issuedAt: '2026-11-06T00:00:00.000Z',
@@ -116,7 +114,7 @@ test('m15-graph-structure：多父/环/多根被拒', () => {
       { parentSessionId: 'b', childSessionId: 'c' },
     ],
   };
-  const multi = verifyExecutionGraph(twoParents, runs);
+  const multi = ExecutionGraphs.verify(twoParents, runs);
   assert.ok(multi.problems.some((problem) => problem.code === 'MULTIPLE_PARENTS'));
 
   const cycle: ExecutionGraph = {
@@ -127,11 +125,11 @@ test('m15-graph-structure：多父/环/多根被拒', () => {
       { parentSessionId: 'a', childSessionId: 'c' },
     ],
   };
-  const cyclic = verifyExecutionGraph(cycle, runs);
+  const cyclic = ExecutionGraphs.verify(cycle, runs);
   assert.ok(cyclic.problems.some((problem) => problem.code === 'CYCLE'));
   assert.ok(cyclic.problems.some((problem) => problem.code === 'NO_ROOT'));
 
-  const multiRoot = verifyExecutionGraph(base, runs);
+  const multiRoot = ExecutionGraphs.verify(base, runs);
   assert.ok(multiRoot.problems.some((problem) => problem.code === 'NO_ROOT'));
 });
 
@@ -140,21 +138,21 @@ test('m15-graph-signature：图签名可离线验，事后加节点被拒，无�
   const trustStore = { 'graph-kid': signer.publicSpki() };
   const root = parentEvents(['c1']);
   const runs = [{ events: root }, { events: childEvents('c1') }];
-  const graph = buildExecutionGraph({
+  const graph = ExecutionGraphs.build({
     runs,
     edges: [
       {
         parentSessionId: 'root',
         childSessionId: 'c1',
-        delegationEventHash: eventLeafHash(root[0]!),
+        delegationEventHash: EventMerkle.leafHash(root[0]!),
       },
     ],
     issuedAt: '2026-11-06T00:00:00.000Z',
   });
-  const signed = await signExecutionGraph(graph, signer);
-  assert.equal(verifyExecutionGraph(signed, runs, { trustStore }).ok, true);
+  const signed = await ExecutionGraphs.sign(graph, signer);
+  assert.equal(ExecutionGraphs.verify(signed, runs, { trustStore }).ok, true);
   assert.ok(
-    verifyExecutionGraph(signed, runs).problems.some(
+    ExecutionGraphs.verify(signed, runs).problems.some(
       (problem) => problem.code === 'UNPROVEN_ORIGIN',
     ),
   );
@@ -172,7 +170,7 @@ test('m15-graph-signature：图签名可离线验，事后加节点被拒，无�
     },
     signature: signed.signature,
   };
-  const forgedVerdict = verifyExecutionGraph(forged, runs, { trustStore });
+  const forgedVerdict = ExecutionGraphs.verify(forged, runs, { trustStore });
   assert.equal(forgedVerdict.ok, false);
   assert.ok(forgedVerdict.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
 });

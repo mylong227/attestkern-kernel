@@ -1,17 +1,18 @@
 /**
  * 回执 API 子路径（`@omniharness/kernel/receipts`，M5 立信）。
  *
- * 分层口径：顶层公开面（≤60）只放**运行时核心**（ReceiptChain / verifyAuditPack /
- * JoseReceiptSigner / Rfc3161Anchor / payloadHashOf / GENESIS_HASH）与三个核心类型；
- * 完整类型面、jcs 规范化与锚定细节从本子路径取用——与 `./tools`、协议子路径同一纪律：
- * 子路径不承诺兼容。
+ * 分层口径：顶层公开面（≤60）只放**运行时核心**（ReceiptChain / AuditPacks /
+ * JoseReceiptSigner / Rfc3161Anchor）与核心类型；完整类型面、jcs 规范化、
+ * 审计链领域类（EventMerkle / ExecutionCertificates / ExecutionGraphs /
+ * AuditBundles / DisclosurePacks / EnvelopeSignature）与锚定细节从本子路径取用
+ * ——与 `./tools`、协议子路径同一纪律：子路径不承诺兼容。
  */
-export { ReceiptChain, payloadHashOf, GENESIS_HASH } from './kernel/receipts/receiptChain.ts';
+export { ReceiptChain } from './kernel/receipts/receiptChain.ts';
 export type { ReceiptSigner } from './kernel/receipts/receiptChain.ts';
-export { jcs, JcsError } from './kernel/receipts/jcs.ts';
+export { Jcs, JcsError } from './kernel/receipts/jcs.ts';
 export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner.ts';
-export { Rfc3161Anchor, timeStampRequest } from './kernel/receipts/anchors/rfc3161Anchor.ts';
-export { verifyAuditPack } from './kernel/receipts/auditPack.ts';
+export { Rfc3161Anchor } from './kernel/receipts/anchors/rfc3161Anchor.ts';
+export { AuditPacks } from './kernel/receipts/auditPack.ts';
 export type { TrustStore } from './kernel/receipts/auditPack.ts';
 export type {
   ActionReceipt,
@@ -39,21 +40,9 @@ export type {
   ReceiptChainSummary,
   SignedReceiptSummary,
 } from './contracts/ports/receipts/receiptSummary.ts';
+export { EventMerkle } from './kernel/receipts/eventMerkle.ts';
 export {
-  EMPTY_EVENT_ROOT,
-  buildEventMerkle,
-  eventLeafHash,
-  merkleRootOf,
-  proveEventInclusion,
-  proveLeafInclusion,
-  verifyInclusion,
-} from './kernel/receipts/eventMerkle.ts';
-export {
-  buildExecutionCertificate,
-  signExecutionCertificate,
-  toolSurfaceDigestOf,
-  verifyEventInclusion,
-  verifyExecutionCertificate,
+  ExecutionCertificates,
 } from './kernel/receipts/executionCertificate.ts';
 export type {
   BuildExecutionCertificateOptions,
@@ -68,11 +57,7 @@ export type {
   MerkleInclusionProof,
   SignedExecutionCertificate,
 } from './contracts/ports/receipts/executionCertificate.ts';
-export {
-  buildExecutionGraph,
-  signExecutionGraph,
-  verifyExecutionGraph,
-} from './kernel/receipts/executionGraph.ts';
+export { ExecutionGraphs } from './kernel/receipts/executionGraph.ts';
 export type {
   BuildExecutionGraphOptions,
   ExecutionGraphRun,
@@ -87,16 +72,10 @@ export type {
   ExecutionGraphVerdict,
   SignedExecutionGraph,
 } from './contracts/ports/receipts/executionGraph.ts';
-export {
-  auditBundleDigest,
-  buildAuditBundle,
-  signAuditBundle,
-  verifyAuditBundle,
-} from './kernel/receipts/auditBundle.ts';
+export { AuditBundles } from './kernel/receipts/auditBundle.ts';
 export type {
   AuditBundleRun,
   BuildAuditBundleOptions,
-  SignedAuditBundle,
   VerifyAuditBundleOptions,
 } from './kernel/receipts/auditBundle.ts';
 export type {
@@ -106,12 +85,7 @@ export type {
   AuditBundleSession,
   AuditBundleVerdict,
 } from './contracts/ports/receipts/auditBundle.ts';
-export {
-  buildDisclosurePack,
-  disclosurePackDigest,
-  signDisclosurePack,
-  verifyDisclosurePack,
-} from './kernel/receipts/disclosurePack.ts';
+export { DisclosurePacks } from './kernel/receipts/disclosurePack.ts';
 export type {
   BuildDisclosurePackOptions,
   DisclosurePackRun,
@@ -126,3 +100,6 @@ export type {
   DisclosurePackVerdict,
   SignedDisclosurePack,
 } from './contracts/ports/receipts/disclosurePack.ts';
+export { EnvelopeSignature } from './kernel/receipts/envelopeSignature.ts';
+export type { SignedAuditBundle } from './contracts/ports/receipts/auditBundle.ts';
+export { Shape } from './kernel/util/shapeGuard.ts';

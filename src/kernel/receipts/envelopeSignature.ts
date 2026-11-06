@@ -10,7 +10,7 @@ import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto
 
 import type { ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type { TrustStore } from './auditPack.ts';
-import { jcs } from './jcs.ts';
+import { Jcs } from './jcs.ts';
 import type { ReceiptSigner } from './receiptChain.ts';
 
 /** 信封验签结论（结构化，不直接绑某一问题码类型）。 */
@@ -20,9 +20,10 @@ export type EnvelopeSignatureVerdict =
 
 /** JCS 信封签名约定（纯静态：同一份 sign/verify/digest 语义服务全部审计交付物）。 */
 export class EnvelopeSignature {
+  private constructor() {}
   /** 对 `JCS(value)` 裸字节签名（与回执/证书/图同一签名约定）。 */
   public static async sign(value: unknown, signer: ReceiptSigner): Promise<ReceiptSignature> {
-    const signature = await signer.sign(Buffer.from(jcs(value), 'utf8'));
+    const signature = await signer.sign(Buffer.from(Jcs.serialize(value), 'utf8'));
     return {
       alg: signer.alg,
       kid: signer.kid,
@@ -53,7 +54,7 @@ export class EnvelopeSignature {
       );
       const valid = cryptoVerify(
         null,
-        Buffer.from(jcs(value), 'utf8'),
+        Buffer.from(Jcs.serialize(value), 'utf8'),
         key,
         Buffer.from(signature.value, 'base64url'),
       );
@@ -72,6 +73,6 @@ export class EnvelopeSignature {
 
   /** 信封内容摘要（JCS SHA-256，hex；供公告/外部锚定）。 */
   public static digest(value: unknown): string {
-    return createHash('sha256').update(Buffer.from(jcs(value), 'utf8')).digest('hex');
+    return createHash('sha256').update(Buffer.from(Jcs.serialize(value), 'utf8')).digest('hex');
   }
 }

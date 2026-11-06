@@ -9,13 +9,9 @@ import { test } from 'vitest';
 
 import { JoseReceiptSigner, ReceiptChain, type SessionEvent } from '../../src/index.ts';
 import {
-  buildDisclosurePack,
-  buildExecutionCertificate,
-  disclosurePackDigest,
-  eventLeafHash,
-  payloadHashOf,
-  signDisclosurePack,
-  verifyDisclosurePack,
+  DisclosurePacks,
+  ExecutionCertificates,
+  EventMerkle,
   type ActionReceipt,
   type DisclosurePack,
 } from '../../src/receipts.ts';
@@ -32,17 +28,17 @@ const eventOf = (sessionId: string, seq: number, payload: Record<string, unknown
 }
 
 /** 用全局链当前前缀构造证书（与 m16-bundle-global-chain 同一构造法）。 */
-const buildExecutionCertificateFor = (
+const buildCertificateFor = (
   events: readonly SessionEvent[],
   receipts: readonly ActionReceipt[],
 ) => {
   const last = receipts.at(-1)!;
-  return buildExecutionCertificate({
+  return ExecutionCertificates.build({
     events,
     receipt: {
       issuerId: last.payload.issuerId,
       receiptCount: receipts.length,
-      tailHash: payloadHashOf(last.payload),
+      tailHash: ReceiptChain.hashOf(last.payload),
     },
     issuedAt: '2026-11-06T00:00:00.000Z',
   });
@@ -55,10 +51,10 @@ const twoSessionFixture = async (signer: JoseReceiptSigner) => {
   const eventsB = [eventOf('b', 1), eventOf('b', 2)];
   await chain.append({ sessionId: 'a', action: { kind: 'checkpoint', label: 'a1', eventCount: 1 } });
   await chain.append({ sessionId: 'a', action: { kind: 'checkpoint', label: 'a2', eventCount: 2 } });
-  const certA = buildExecutionCertificateFor(eventsA, chain.export());
+  const certA = buildCertificateFor(eventsA, chain.export());
   await chain.append({ sessionId: 'b', action: { kind: 'checkpoint', label: 'b1', eventCount: 3 } });
   await chain.append({ sessionId: 'b', action: { kind: 'checkpoint', label: 'b2', eventCount: 4 } });
-  const certB = buildExecutionCertificateFor(eventsB, chain.export());
+  const certB = buildCertificateFor(eventsB, chain.export());
   return { chain, eventsA, eventsB, certA, certB };
 }
 
@@ -66,7 +62,7 @@ test('m18-disclosure-roundtrip：子集事件 + 证明 + 前缀 + 签名一次�
   const signer = await JoseReceiptSigner.create({ kid: 'disclose-kid' });
   const trustStore = { 'disclose-kid': signer.publicSpki() };
   const { chain, eventsA, eventsB, certA, certB } = await twoSessionFixture(signer);
-  const pack = buildDisclosurePack({
+  const pack = DisclosurePacks.build({
     runs: [
       { events: eventsA, indices: [0, 2], certificate: certA },
       { events: eventsB, indices: [1], certificate: certB },
@@ -74,13 +70,13 @@ test('m18-disclosure-roundtrip：子集事件 + 证明 + 前缀 + 签名一次�
     receipts: chain.export(),
     exportedAt: '2026-11-06T00:00:00.000Z',
   });
-  const signed = await signDisclosurePack(pack, signer);
-  const verdict = verifyDisclosurePack(signed, { trustStore });
+  const signed = await DisclosurePacks.sign(pack, signer);
+  const verdict = DisclosurePacks.verify(signed, { trustStore });
   assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
 
   // 摘要确定性（同输入同摘要，64 hex）。
-  assert.equal(disclosurePackDigest(pack), disclosurePackDigest(pack));
-  assert.equal(disclosurePackDigest(pack).length, 64);
+  assert.equal(DisclosurePacks.digest(pack), DisclosurePacks.digest(pack));
+  assert.equal(DisclosurePacks.digest(pack).length, 64);
 
   // 披露事件按升序排列，且证明锚定证书根（verifyDisclosurePack 已核；这里钉形状）。
   assert.deepEqual(
@@ -93,7 +89,7 @@ test('m18-disclosure-minimal：未选事件与超出绑定的回执不出包', a
   const signer = await JoseReceiptSigner.create({ kid: 'minimal-kid' });
   const { chain, eventsA, eventsB, certA, certB } = await twoSessionFixture(signer);
   const fullReceipts = chain.export();
-  const pack = buildDisclosurePack({
+  const pack = DisclosurePacks.build({
     runs: [
       { events: eventsA, indices: [1], certificate: certA },
       { events: eventsB, indices: [0], certificate: certB },
@@ -107,7 +103,7 @@ test('m18-disclosure-minimal：未选事件与超出绑定的回执不出包', a
   assert.deepEqual(eventIds.sort(), ['a-e2', 'b-e1']);
   // 回执前缀裁剪到包内证书的最大绑定条数：只带 certA（绑定 2）时前缀 2 条，全链 5 条也不多带。
   await chain.append({ sessionId: 'a', action: { kind: 'checkpoint', label: 'a3', eventCount: 5 } });
-  const trimmed = buildDisclosurePack({
+  const trimmed = DisclosurePacks.build({
     runs: [{ events: eventsA, indices: [0], certificate: certA }],
     receipts: chain.export(),
     exportedAt: '2026-11-06T00:00:00.000Z',
@@ -143,8 +139,8 @@ test('m18-disclosure-tamper：改事件/换事件/改证明/改证书/跨会话�
     receipts: chain.export(),
     exportedAt: '2026-11-06T00:00:00.000Z',
   };
-  const pack = buildDisclosurePack(base);
-  assert.equal(verifyDisclosurePack(pack).ok, true);
+  const pack = DisclosurePacks.build(base);
+  assert.equal(DisclosurePacks.verify(pack).ok, true);
 
   const clone = clonePack;
 
@@ -155,7 +151,7 @@ test('m18-disclosure-tamper：改事件/换事件/改证明/改证书/跨会话�
     ...entry,
     event: { ...entry.event, payload: { content: 'evil' } },
   };
-  const contentVerdict = verifyDisclosurePack(contentTampered);
+  const contentVerdict = DisclosurePacks.verify(contentTampered);
   assert.equal(contentVerdict.ok, false);
   assert.ok(contentVerdict.problems.some((problem) => problem.code === 'PROOF_INVALID'));
 
@@ -163,7 +159,7 @@ test('m18-disclosure-tamper：改事件/换事件/改证明/改证书/跨会话�
   const swapped = clone(pack);
   const first = swapped.sessions[0]!.disclosed[0]!;
   swapped.sessions[0]!.disclosed[0] = { ...first, event: eventsA[1]! };
-  const swappedVerdict = verifyDisclosurePack(swapped);
+  const swappedVerdict = DisclosurePacks.verify(swapped);
   assert.equal(swappedVerdict.ok, false);
   assert.ok(swappedVerdict.problems.some((problem) => problem.code === 'PROOF_INVALID'));
 
@@ -174,7 +170,7 @@ test('m18-disclosure-tamper：改事件/换事件/改证明/改证书/跨会话�
     event: pack.sessions[0]!.disclosed[0]!.event,
     proof: { ...proof, siblings: proof.siblings.map(() => '0'.repeat(64)) },
   };
-  const siblingsVerdict = verifyDisclosurePack(siblingsTampered);
+  const siblingsVerdict = DisclosurePacks.verify(siblingsTampered);
   assert.equal(siblingsVerdict.ok, false);
   assert.ok(siblingsVerdict.problems.some((problem) => problem.code === 'PROOF_INVALID'));
 
@@ -184,7 +180,7 @@ test('m18-disclosure-tamper：改事件/换事件/改证明/改证书/跨会话�
     ...rootTampered.sessions[0]!.certificate,
     eventRoot: '0'.repeat(64),
   };
-  const rootVerdict = verifyDisclosurePack(rootTampered);
+  const rootVerdict = DisclosurePacks.verify(rootTampered);
   assert.equal(rootVerdict.ok, false);
   assert.ok(rootVerdict.problems.some((problem) => problem.code === 'PROOF_INVALID'));
 
@@ -194,14 +190,14 @@ test('m18-disclosure-tamper：改事件/换事件/改证明/改证书/跨会话�
     ...injected.sessions[1]!.disclosed[0]!,
     event: eventsA[0]!,
   };
-  const injectedVerdict = verifyDisclosurePack(injected);
+  const injectedVerdict = DisclosurePacks.verify(injected);
   assert.equal(injectedVerdict.ok, false);
   assert.ok(injectedVerdict.problems.some((problem) => problem.code === 'SESSION_MISMATCH'));
 
   // 6) 下标越界（≥ eventCount）→ PROOF_INVALID。
   const outOfRange = clone(pack);
   outOfRange.sessions[0]!.disclosed[0]!.proof.index = certA.eventCount;
-  const rangeVerdict = verifyDisclosurePack(outOfRange);
+  const rangeVerdict = DisclosurePacks.verify(outOfRange);
   assert.equal(rangeVerdict.ok, false);
   assert.ok(rangeVerdict.problems.some((problem) => problem.code === 'PROOF_INVALID'));
 
@@ -211,7 +207,7 @@ test('m18-disclosure-tamper：改事件/换事件/改证明/改证书/跨会话�
     duplicated.sessions[0]!.disclosed[0]!,
     duplicated.sessions[0]!.disclosed[0]!,
   ];
-  const dupVerdict = verifyDisclosurePack(duplicated);
+  const dupVerdict = DisclosurePacks.verify(duplicated);
   assert.equal(dupVerdict.ok, false);
   assert.ok(dupVerdict.problems.some((problem) => problem.code === 'PROOF_INVALID'));
 });
@@ -228,12 +224,12 @@ test('m18-disclosure-receipts：前缀裁剪过短/篡改/整项删除与无绑�
     receipts: chain.export(),
     exportedAt: '2026-11-06T00:00:00.000Z',
   };
-  const pack = buildDisclosurePack(base);
-  assert.equal(verifyDisclosurePack(pack, { trustStore }).ok, true);
+  const pack = DisclosurePacks.build(base);
+  assert.equal(DisclosurePacks.verify(pack, { trustStore }).ok, true);
 
   // 1) 前缀裁到 2 条（证书 B 绑定 4）→ 绑定超出前缀。
   const overTrimmed = { ...pack, receipts: pack.receipts?.slice(0, 2) };
-  const trimVerdict = verifyDisclosurePack(overTrimmed, { trustStore });
+  const trimVerdict = DisclosurePacks.verify(overTrimmed, { trustStore });
   assert.equal(trimVerdict.ok, false);
   assert.ok(trimVerdict.problems.some((problem) => problem.code === 'RECEIPT_BINDING_MISMATCH'));
 
@@ -241,7 +237,7 @@ test('m18-disclosure-receipts：前缀裁剪过短/篡改/整项删除与无绑�
   const tamperedChain = pack.receipts!.map((receipt, index) =>
     index === 1 ? { ...receipt, payload: { ...receipt.payload, sessionId: 'evil' } } : receipt,
   );
-  const chainVerdict = verifyDisclosurePack({ ...pack, receipts: tamperedChain }, { trustStore });
+  const chainVerdict = DisclosurePacks.verify({ ...pack, receipts: tamperedChain }, { trustStore });
   assert.equal(chainVerdict.ok, false);
   assert.ok(
     chainVerdict.problems.some(
@@ -251,17 +247,17 @@ test('m18-disclosure-receipts：前缀裁剪过短/篡改/整项删除与无绑�
 
   // 3) 整项删除前缀（证书有绑定）→ 绑定不可核对。
   const noPrefix = { ...pack, receipts: undefined };
-  const missingVerdict = verifyDisclosurePack(noPrefix, { trustStore });
+  const missingVerdict = DisclosurePacks.verify(noPrefix, { trustStore });
   assert.equal(missingVerdict.ok, false);
   assert.ok(missingVerdict.problems.some((problem) => problem.code === 'RECEIPT_BINDING_MISMATCH'));
 
   // 4) 证书无绑定 + 提供全链 → 回执整项省略（最小披露），复核通过。
-  const unbound = buildDisclosurePack({
+  const unbound = DisclosurePacks.build({
     runs: [
       {
         events: eventsA,
         indices: [0],
-        certificate: buildExecutionCertificate({
+        certificate: ExecutionCertificates.build({
           events: eventsA,
           issuedAt: '2026-11-06T00:00:00.000Z',
         }),
@@ -271,12 +267,12 @@ test('m18-disclosure-receipts：前缀裁剪过短/篡改/整项删除与无绑�
     exportedAt: '2026-11-06T00:00:00.000Z',
   });
   assert.equal(unbound.receipts, undefined);
-  assert.equal(verifyDisclosurePack(unbound, { trustStore }).ok, true);
+  assert.equal(DisclosurePacks.verify(unbound, { trustStore }).ok, true);
 
   // 5) 绑定超出提供链长 → 构建期即拒（悬空承诺不成立）。
   assert.throws(
     () =>
-      buildDisclosurePack({
+      DisclosurePacks.build({
         runs: [{ events: eventsA, indices: [0], certificate: certB }],
         receipts: chain.export().slice(0, 2),
       }),
@@ -288,14 +284,14 @@ test('m18-disclosure-signature：整包签名语义与审计包一致', async ()
   const signer = await JoseReceiptSigner.create({ kid: 'sign-kid' });
   const trustStore = { 'sign-kid': signer.publicSpki() };
   const events = [eventOf('s', 1), eventOf('s', 2), eventOf('s', 3)];
-  const pack = buildDisclosurePack({
+  const pack = DisclosurePacks.build({
     runs: [{ events, indices: [1] }],
     exportedAt: '2026-11-06T00:00:00.000Z',
   });
-  const signed = await signDisclosurePack(pack, signer);
-  assert.equal(verifyDisclosurePack(signed, { trustStore }).ok, true);
+  const signed = await DisclosurePacks.sign(pack, signer);
+  assert.equal(DisclosurePacks.verify(signed, { trustStore }).ok, true);
   assert.ok(
-    verifyDisclosurePack(signed).problems.some((problem) => problem.code === 'UNPROVEN_ORIGIN'),
+    DisclosurePacks.verify(signed).problems.some((problem) => problem.code === 'UNPROVEN_ORIGIN'),
   );
 
   // 事后加会话保持原签名 → 签名失效。
@@ -313,35 +309,35 @@ test('m18-disclosure-signature：整包签名语义与审计包一致', async ()
     },
     signature: signed.signature,
   };
-  const verdict = verifyDisclosurePack(forged, { trustStore });
+  const verdict = DisclosurePacks.verify(forged, { trustStore });
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
 
   // 未签名包：完整性可验（不含来源声明）。
-  assert.equal(verifyDisclosurePack(pack, { trustStore }).ok, true);
+  assert.equal(DisclosurePacks.verify(pack, { trustStore }).ok, true);
 
   // 构建期：重复下标与越界下标即抛。
   assert.throws(
-    () => buildDisclosurePack({ runs: [{ events, indices: [1, 1] }] }),
+    () => DisclosurePacks.build({ runs: [{ events, indices: [1, 1] }] }),
     /重复/u,
   );
   assert.throws(
-    () => buildDisclosurePack({ runs: [{ events, indices: [3] }] }),
+    () => DisclosurePacks.build({ runs: [{ events, indices: [3] }] }),
     /越界/u,
   );
 });
 
 test('m18-disclosure-anchors：披露事件叶子与全流叶子一致（证明源不变式）', async () => {
   const events = [eventOf('s', 1), eventOf('s', 2), eventOf('s', 3), eventOf('s', 4)];
-  const pack = buildDisclosurePack({
+  const pack = DisclosurePacks.build({
     runs: [{ events, indices: [2] }],
     exportedAt: '2026-11-06T00:00:00.000Z',
   });
   const disclosed = pack.sessions[0]!.disclosed[0]!;
-  // 证明的叶子 == eventLeafHash(事件)（收证方用同一函数重算，无需信任披露方）。
+  // 证明的叶子 == EventMerkle.leafHash(事件)（收证方用同一函数重算，无需信任披露方）。
   assert.equal(
     disclosed.proof.root,
     pack.sessions[0]!.certificate.eventRoot,
   );
-  assert.equal(eventLeafHash(disclosed.event), eventLeafHash(events[2]!));
+  assert.equal(EventMerkle.leafHash(disclosed.event), EventMerkle.leafHash(events[2]!));
 });

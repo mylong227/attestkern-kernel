@@ -13,7 +13,7 @@
  * test('idempotent', () => {
  *   property('jcs 幂等', 0x5eed, 200, (random) => {
  *     const value = random.json(3);
- *     assert.equal(jcs(JSON.parse(jcs(value))), jcs(value));
+ *     assert.equal(Jcs.serialize(JSON.parse(Jcs.serialize(value))), Jcs.serialize(value));
  *   });
  * });
  * ```

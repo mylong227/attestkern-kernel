@@ -22,7 +22,8 @@ import type {
   ReceiptChainSummary,
   SignedReceiptSummary,
 } from '../../contracts/ports/receipts/receiptSummary.ts';
-import { jcs } from './jcs.ts';
+import { Jcs } from './jcs.ts';
+import { EnvelopeSignature } from './envelopeSignature.ts';
 
 /** 回执签发方端口：覆盖 payload 字节，产出签名块（无信任根的部署不注入本端口）。 */
 export interface ReceiptSigner {
@@ -34,32 +35,16 @@ export interface ReceiptSigner {
   sign(payloadBytes: Uint8Array): Promise<Uint8Array>;
 }
 
-/** 全零创世哈希（对齐 draft-marques-asqav-compliance-receipts 的创世定义）。 */
-export const GENESIS_HASH = '0'.repeat(64);
-
-/** 计算回执载荷哈希（全链的链接字节）。 */
-export const payloadHashOf = (payload: ReceiptPayload): string => {
-  return createHash('sha256').update(Buffer.from(jcs(payload), 'utf8')).digest('hex');
-}
-
-/** 回执链选项。 */
-export interface ReceiptChainOptions {
-  /** 链身份（issuerId；必须非空——单 issuer 线性链的身份）。 */
-  readonly issuerId: string;
-  /** 签名端口（可选；缺省回执如实未签名）。 */
-  readonly signer?: ReceiptSigner | undefined;
-  /** 锚定端口（可选；缺省回执如实无锚）。 */
-  readonly anchor?: AnchorPort | undefined;
-  /** 时钟（可注入，测试用）；缺省系统时钟。 */
-  readonly now?: (() => string) | undefined;
-  /**
-   * 接管既有回执（跨重启续链）：必须满足同 issuer、seq 从 1 连续、前驱哈希逐条相接。
-   * 不满足即抛错（fail-closed）——审计链不接受「看起来能接上」的猜测。
-   */
-  readonly previous?: readonly ActionReceipt[] | undefined;
-}
-
+/** 回执链（实例 = 一条 issuer 线性链；静态 = 全链共享的哈希约定）。 */
 export class ReceiptChain implements ReceiptChainPort {
+  /** 全零创世哈希（对齐 draft-marques-asqav-compliance-receipts 的创世定义）。 */
+  public static readonly GENESIS: string = '0'.repeat(64);
+
+  /** 计算回执载荷哈希（全链的链接字节；收证方用同一函数重算）。 */
+  public static hashOf(payload: ReceiptPayload): string {
+    return createHash('sha256').update(Buffer.from(Jcs.serialize(payload), 'utf8')).digest('hex');
+  }
+
   private readonly receipts: ActionReceipt[] = [];
   private readonly tailHashes: string[] = [];
   /**
@@ -90,7 +75,7 @@ export class ReceiptChain implements ReceiptChainPort {
    */
   private adopt(receipts: readonly ActionReceipt[]): void {
     const seen = new Set<string>();
-    let previousHash = GENESIS_HASH;
+    let previousHash = ReceiptChain.GENESIS;
     for (const [index, receipt] of receipts.entries()) {
       const payload = receipt.payload;
       const expectedSeq = index + 1;
@@ -116,7 +101,7 @@ export class ReceiptChain implements ReceiptChainPort {
         );
       }
       seen.add(payload.receiptId);
-      previousHash = payloadHashOf(payload);
+      previousHash = ReceiptChain.hashOf(payload);
       this.receipts.push(structuredClone(receipt));
       this.tailHashes.push(previousHash);
     }
@@ -146,7 +131,7 @@ export class ReceiptChain implements ReceiptChainPort {
 
   /** 当前链尾 payloadHash（创世时为全零）。 */
   public tailHash(): string {
-    return this.tailHashes[this.tailHashes.length - 1] ?? GENESIS_HASH;
+    return this.tailHashes[this.tailHashes.length - 1] ?? ReceiptChain.GENESIS;
   }
 
   /**
@@ -167,7 +152,7 @@ export class ReceiptChain implements ReceiptChainPort {
   /**
    * 签发链尾摘要（用与回执相同的 signer 对 `JCS(summary)` 签名）。
    *
-   * 用途：把「应有几条 + 尾哈希」变成带外可信承诺，令 `verifyAuditPack` 能检出
+   * 用途：把「应有几条 + 尾哈希」变成带外可信承诺，令复核器能检出
    * 尾条被改/被删（线性链自身无法检出这一类）。未注入 signer 时 fail-closed——
    * 不返回一个没有签名、却看起来像承诺的对象。
    * @returns 已签名的摘要。
@@ -182,15 +167,7 @@ export class ReceiptChain implements ReceiptChainPort {
       );
     }
     const summary = this.summary();
-    const value = await signer.sign(Buffer.from(jcs(summary), 'utf8'));
-    return {
-      summary,
-      signature: {
-        alg: signer.alg,
-        kid: signer.kid,
-        value: Buffer.from(value).toString('base64url'),
-      },
-    };
+    return { summary, signature: await EnvelopeSignature.sign(summary, signer) };
   }
 
   private async appendSync(request: ReceiptAppendRequest): Promise<ActionReceipt> {
@@ -208,22 +185,34 @@ export class ReceiptChain implements ReceiptChainPort {
     let signature: ReceiptSignature | null = null;
     const signer = this.options.signer;
     if (signer !== undefined) {
-      const value = await signer.sign(Buffer.from(jcs(payload), 'utf8'));
-      signature = {
-        alg: signer.alg,
-        kid: signer.kid,
-        value: Buffer.from(value).toString('base64url'),
-      };
+      signature = await EnvelopeSignature.sign(payload, signer);
     }
     let anchors: readonly ReceiptAnchor[] = [];
     const anchorPort = this.options.anchor;
     if (anchorPort !== undefined) {
       // 锚定失败（无网/拒答）不抛错：空数组如实落账（m5-anchor-honest）。
-      anchors = await anchorPort.anchor(payloadHashOf(payload));
+      anchors = await anchorPort.anchor(ReceiptChain.hashOf(payload));
     }
     const receipt: ActionReceipt = { payload, signature, anchors };
     this.receipts.push(receipt);
-    this.tailHashes.push(payloadHashOf(payload));
+    this.tailHashes.push(ReceiptChain.hashOf(payload));
     return receipt;
   }
+}
+
+/** 回执链选项。 */
+export interface ReceiptChainOptions {
+  /** 链身份（issuerId；必须非空——单 issuer 线性链的身份）。 */
+  readonly issuerId: string;
+  /** 签名端口（可选；缺省回执如实未签名）。 */
+  readonly signer?: ReceiptSigner | undefined;
+  /** 锚定端口（可选；缺省回执如实无锚）。 */
+  readonly anchor?: AnchorPort | undefined;
+  /** 时钟（可注入，测试用）；缺省系统时钟。 */
+  readonly now?: (() => string) | undefined;
+  /**
+   * 接管既有回执（跨重启续链）：必须满足同 issuer、seq 从 1 连续、前驱哈希逐条相接。
+   * 不满足即抛错（fail-closed）——审计链不接受「看起来能接上」的猜测。
+   */
+  readonly previous?: readonly ActionReceipt[] | undefined;
 }

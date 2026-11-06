@@ -9,11 +9,9 @@ import { test } from 'vitest';
 
 import { ReceiptChain, type SessionEvent } from '../../src/index.ts';
 import {
-  buildDisclosurePack,
-  buildExecutionCertificate,
-  eventLeafHash,
-  payloadHashOf,
-  verifyDisclosurePack,
+  DisclosurePacks,
+  EventMerkle,
+  ExecutionCertificates,
 } from '../../src/receipts.ts';
 import { property } from './harness.ts';
 
@@ -40,11 +38,11 @@ test('math.disclosure.subset：随机子集 roundtrip，篡改任一披露事件
     for (let need = subsetSize; need > 0 && pool.length > 0; need -= 1) {
       indices.push(...pool.splice(random.int(0, pool.length - 1), 1));
     }
-    const pack = buildDisclosurePack({
+    const pack = DisclosurePacks.build({
       runs: [{ events, indices }],
       exportedAt: '2026-11-06T00:00:00.000Z',
     });
-    const verdict = verifyDisclosurePack(pack);
+    const verdict = DisclosurePacks.verify(pack);
     assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
 
     // 最小性：披露条数 == 选取条数，且按升序。
@@ -56,7 +54,7 @@ test('math.disclosure.subset：随机子集 roundtrip，篡改任一披露事件
     );
     // 每条披露事件的叶子与全流叶子一致（证明源不变式）。
     for (const entry of disclosed) {
-      assert.equal(eventLeafHash(entry.event), eventLeafHash(events[entry.proof.index]!));
+      assert.equal(EventMerkle.leafHash(entry.event), EventMerkle.leafHash(events[entry.proof.index]!));
     }
 
     // 篡改任一披露事件 → PROOF_INVALID。
@@ -72,7 +70,7 @@ test('math.disclosure.subset：随机子集 roundtrip，篡改任一披露事件
         ),
       })),
     };
-    const tamperVerdict = verifyDisclosurePack(tampered);
+    const tamperVerdict = DisclosurePacks.verify(tampered);
     assert.equal(tamperVerdict.ok, false);
     assert.ok(tamperVerdict.problems.some((problem) => problem.code === 'PROOF_INVALID'));
   });
@@ -95,29 +93,29 @@ test('math.disclosure.prefix：绑定决定前缀，裁剪过短必红', async (
   property('披露包回执前缀', 0x18e7, 40, (random) => {
     const boundCount = random.int(1, MAX);
     const tail = full[boundCount - 1]!;
-    const certificate = buildExecutionCertificate({
+    const certificate = ExecutionCertificates.build({
       events,
       receipt: {
         issuerId: 'prop-issuer',
         receiptCount: boundCount,
-        tailHash: payloadHashOf(tail.payload),
+        tailHash: ReceiptChain.hashOf(tail.payload),
       },
       issuedAt: '2026-11-06T00:00:00.000Z',
     });
-    const pack = buildDisclosurePack({
+    const pack = DisclosurePacks.build({
       runs: [{ events, indices: [0], certificate }],
       receipts: full,
       exportedAt: '2026-11-06T00:00:00.000Z',
     });
     // 前缀恰好裁到绑定条数（最小且充分）。
     assert.equal(pack.receipts?.length, boundCount);
-    const verdict = verifyDisclosurePack(pack);
+    const verdict = DisclosurePacks.verify(pack);
     assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
 
     // 裁剪过短 → 绑定超出前缀，必红。
     if (boundCount > 1) {
       const overTrimmed = { ...pack, receipts: pack.receipts?.slice(0, boundCount - 1) };
-      const trimmed = verifyDisclosurePack(overTrimmed);
+      const trimmed = DisclosurePacks.verify(overTrimmed);
       assert.equal(trimmed.ok, false);
       assert.ok(trimmed.problems.some((problem) => problem.code === 'RECEIPT_BINDING_MISMATCH'));
     }

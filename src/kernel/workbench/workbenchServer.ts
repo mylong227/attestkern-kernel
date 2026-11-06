@@ -22,7 +22,7 @@
  */
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { ServerAuthGuard } from '../security/serverAuthGuard.ts';
-import { verifyAuditPack } from '../receipts/auditPack.ts';
+import { AuditPacks } from '../receipts/auditPack.ts';
 import type { AuditPack, AuditPackVerdict } from '../../contracts/ports/receipts/auditPack.ts';
 import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
@@ -303,7 +303,7 @@ export class WorkbenchServer {
         if (!isRecord(body) || !isAuditPack(body['pack'])) {
           throw new HttpError(400, 'body 必须是 {pack, trustStore?}（pack.receipts 必须是数组）');
         }
-        const verdict: AuditPackVerdict = verifyAuditPack(
+        const verdict: AuditPackVerdict = AuditPacks.verify(
           body['pack'],
           isRecord(body['trustStore']) ? (body['trustStore'] as Record<string, string>) : undefined,
         );

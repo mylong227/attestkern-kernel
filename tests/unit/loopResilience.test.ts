@@ -177,7 +177,7 @@ test('retryingModel：可重试错误退避后成功；不可重试错误一次�
       return { text: 'ok' };
     },
   };
-  const retrying = new RetryingModel(flaky, { maxAttempts: 5, baseDelayMs: 1, maxDelayMs: 2 }, noopDelay);
+  const retrying = new RetryingModel(flaky, { maxAttempts: 5, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, noopDelay);
   const out = await retrying.generate({ messages: [] } as unknown as ModelRequest);
   assert.equal(out.text, 'ok');
   assert.equal(attempts, 3);
@@ -188,7 +188,7 @@ test('retryingModel：可重试错误退避后成功；不可重试错误一次�
       throw new ModelCallError('bad request', { status: 400, retryable: false });
     },
   };
-  const noRetry = new RetryingModel(fatal, { maxAttempts: 5, baseDelayMs: 1, maxDelayMs: 2 }, noopDelay);
+  const noRetry = new RetryingModel(fatal, { maxAttempts: 5, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, noopDelay);
   await assert.rejects(
     noRetry.generate({ messages: [] } as unknown as ModelRequest),
     /bad request/,
@@ -203,7 +203,7 @@ test('retryingModel：尝试耗尽上抛最后一个错误；退避等待期间�
       throw new ModelCallError('still 429', { status: 429, retryable: true });
     },
   };
-  const exhausted = new RetryingModel(always, { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2 }, noopDelay);
+  const exhausted = new RetryingModel(always, { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, noopDelay);
   await assert.rejects(
     exhausted.generate({ messages: [] } as unknown as ModelRequest),
     /still 429/,
@@ -220,7 +220,7 @@ test('retryingModel：尝试耗尽上抛最后一个错误；退避等待期间�
   // 旧实现退避等待不可取消，会睡满整个退避窗口（审计 D10）。
   const abortable = new RetryingModel(
     flaky,
-    { maxAttempts: 3, baseDelayMs: 60_000, maxDelayMs: 60_000 },
+    { maxAttempts: 3, baseDelayMs: 60_000, maxDelayMs: 60_000, jitter: 0 },
     () => new Promise<never>((_, reject) => setTimeout(() => reject(new CancelledError('user')), 20)),
   );
   await assert.rejects(

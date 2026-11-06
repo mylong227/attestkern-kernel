@@ -98,7 +98,7 @@ MCP/回执/遥测整棵）；`embed` 只承载类型面，不引入新的死代�
 | ---- | ---- | ---- |
 | `src/kernel/core/stepToolExecutor.ts` | **取消竞速** | 工具执行与 `ToolContext.signal` 竞速；取消即抛 `CancelledError`，不再等工具自然结束 |
 | `src/kernel/workbench/workbenchHub.ts` | **挂起提问可取消** | `cancelPending(sessionId)` 清理 pending 并 reject；`ask_user` 取消时调用 |
-| `src/kernel/receipts/receiptChain.ts` | **摘要签发侧** | `summary()` / `signSummary()`：对 `JCS(summary)` 签名，供 `verifyAuditPack` 第三参使用 |
+| `src/kernel/receipts/receiptChain.ts` | **摘要签发侧** | `summary()` / `signSummary()`：对 `JCS(summary)` 签名，供 `AuditPacks.verify` 第三参使用 |
 | `src/kernel/adapters/mcp/mcpServersBridge.ts` | **mcpServers 装配** | `startMcpServers(runtime)` 连接 `config.mcpServers` 并注册工具；缺省 SDK 连接器消费 auth |
 | `src/protocols/mcp/mcpGateway.ts` | **已接线** | 经 `startMcpServers` 可达（此前零入边） |
 | `src/kernel/adapters/mcp/sdkMcpConnector.ts` | **已接线** | 经 `McpServersBridge` 缺省连接器可达 |
@@ -120,7 +120,7 @@ MCP/回执/遥测整棵）；`embed` 只承载类型面，不引入新的死代�
 | 声明（来源） | 实现 | 接线路径 | 判据 |
 | ------------ | ---- | -------- | ---- |
 | 会话事件追加式落盘、按 seq 回放（README「可审计」） | `JsonlStorage` / `SessionRecorder` | 顶层 `Runtime` + `Agent` | `tests/contract/sessionReplay.test.ts` |
-| 动作级签名回执链 + 离线复核（README「可审计」） | `ReceiptChain` / `verifyAuditPack` | 顶层 + `receipts` 子路径 | `tests/contract/receiptChain.test.ts`、`receiptTamper.test.ts` |
+| 动作级签名回执链 + 离线复核（README「可审计」） | `ReceiptChain` / `AuditPacks.verify` | 顶层 + `receipts` 子路径 | `tests/contract/receiptChain.test.ts`、`receiptTamper.test.ts` |
 | 哈希链化遥测可复核（README「可审计」） | `JsonlRuntimeTelemetry` | `governance` 子路径 | `tests/contract/governanceWiring.test.ts` |
 | 晋升台账可复核（README「可审计」） | `HashChainPromotionLedger` + `PromotionHistoryService` | `governance` 子路径 | 同上 + `tests/unit/promotionHistoryService.test.ts` |
 | 出处出证（README / RECEIPTS） | `ProvenanceIssuer` | `governance` 子路径 | `tests/unit/provenanceCertificate.test.ts` |
@@ -131,7 +131,7 @@ MCP/回执/遥测整棵）；`embed` 只承载类型面，不引入新的死代�
 | MCP MRTR `input_required`（CHANGELOG / API） | 三个 live handler + `inputRequired` 注入口 | `mcp` 子路径（**需宿主注入**，缺省关闭） | `tests/contract/mcpMrtrWiring.test.ts` |
 | 工作台 SSE / 状态投影 / 提问桥（README「工作台」） | `WorkbenchServer` / `WorkbenchHub` / `projectSession` | `workbench` 子路径 | `tests/contract/workbenchBridge.test.ts` |
 | 取消可协作（`AgentPort.cancelCurrentRun` 语义） | `StepToolExecutor.raceAbort` / `WorkbenchHub.cancelPending` | 主循环 + `workbench` 子路径 | `tests/contract/cancellationPropagation.test.ts` |
-| 回执尾条可复核（`verifyAuditPack` 第三参） | `ReceiptChain.signSummary()` | `receipts` 子路径 | `tests/contract/receiptSummary.test.ts` |
+| 回执尾条可复核（`AuditPacks.verify` 第三参） | `ReceiptChain.signSummary()` | `receipts` 子路径 | `tests/contract/receiptSummary.test.ts` |
 | MCP 客户端服务器（`config.mcpServers`） | `McpServersBridge` / `startMcpServers` | `mcp` 子路径 | `tests/contract/mcpServersWiring.test.ts`、`tests/unit/mcpAuthProvider.test.ts` |
 | 一次接入全部宿主侧能力（README 快速开始 / API §1） | `createOmniKernel` | 顶层 + `embed` 类型面（自动装配工作台 / MCP 客户端 / 可选 MCP 服务端 / 回执） | `tests/contract/embedOneCall.test.ts` |
 | 浏览器安全投影（README「workbench-view」） | `projectSession` / `mergeEvents` | `workbench-view` 子路径 | `tests/unit/workbenchViewPurity.test.ts`、`view:check` |
@@ -159,7 +159,7 @@ npm run plan:check                # m9-wiring-audit 判据（含本文件小节�
 ## 6. 待办（未在 M9/M10 内）
 
 1. 通配导出 `./*`：M2 迁移桥删除时一并收窄，ACP/AGUI 两个桶届时按「删除 / 提升为显式入口」裁决；
-2. 摘要分发通道：`signSummary()` 已能签发、`verifyAuditPack` 已能验签并检出尾篡改；
+2. 摘要分发通道：`signSummary()` 已能签发、`AuditPacks.verify` 已能验签并检出尾篡改；
    还缺「随审计包一起怎么发布/交换这份摘要」的产品决定（文件、公告、锚定绑定三选一）；
 3. 行数口径（每文件 +1）与测试导入者不计入零入边：属于工具口径问题，改动会同时影响
    `m4-source-lines` 的标定，留到下一次测量层重构；

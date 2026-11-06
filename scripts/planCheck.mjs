@@ -492,7 +492,7 @@ const GATES = {
         test.includes('m10-signed-summary');
       return {
         ok,
-        detail: `signSummary=${String(chain.includes('signSummary'))} verifySig=${String(verify.includes('verifySummarySignature'))} test=${String(test.includes('m10-signed-summary'))}`,
+        detail: `signSummary=${String(chain.includes('signSummary'))} verifySig=${String(verify.includes('signSummary'))} test=${String(test.includes('m10-signed-summary'))}`,
       };
     },
   },
@@ -557,7 +557,7 @@ const GATES = {
         test.includes('m11-embed-mcp-serve-failclosed') &&
         test.includes('m11-embed-telemetry') &&
         test.includes('m11-embed-workbench-restart') &&
-        test.includes('verifyAuditPack') &&
+        test.includes('AuditPacks.verify') &&
         test.includes('api/sessions') &&
         test.includes('capabilities()') &&
         test.includes('close()') &&
@@ -616,7 +616,7 @@ const GATES = {
         persist.includes('createReceiptKey') &&
         persist.includes('ReceiptAppender') &&
         embed.includes('resolveReceiptPaths') &&
-        embed.includes('verifyAuditPack') &&
+        embed.includes('AuditPacks.verify') &&
         receiptsDoc.includes('签发侧持久化');
       return {
         ok,
@@ -632,14 +632,14 @@ const GATES = {
       const api = read('docs/API.md');
       const ok =
         test.includes('m11-embed-execution-certificate') &&
-        test.includes('verifyExecutionCertificate') &&
-        embed.includes('buildExecutionCertificate') &&
-        embed.includes('signExecutionCertificate') &&
+        test.includes('ExecutionCertificates.verify') &&
+        embed.includes('ExecutionCertificates.build') &&
+        embed.includes('ExecutionCertificates.sign') &&
         embed.includes('issueCertificate') &&
         api.includes('运行级执行证书');
       return {
         ok,
-        detail: `test=${String(test.includes('m11-embed-execution-certificate'))} build=${String(embed.includes('buildExecutionCertificate'))} issue=${String(embed.includes('issueCertificate'))}`,
+        detail: `test=${String(test.includes('m11-embed-execution-certificate'))} build=${String(embed.includes('ExecutionCertificates.build'))} issue=${String(embed.includes('issueCertificate'))}`,
       };
     },
   },
@@ -671,15 +671,15 @@ const GATES = {
       const api = read('docs/API.md');
       const ok =
         test.includes('m11-embed-full-audit-bundle') &&
-        test.includes('verifyAuditBundle') &&
-        embed.includes('buildAuditBundle') &&
-        embed.includes('signAuditBundle') &&
-        embed.includes('auditBundleDigest') &&
+        test.includes('AuditBundles.verify') &&
+        embed.includes('AuditBundles.build') &&
+        embed.includes('AuditBundles.sign') &&
+        embed.includes('AuditBundles.digest') &&
         embed.includes('exportAuditBundle') &&
         api.includes('单文件审计包');
       return {
         ok,
-        detail: `test=${String(test.includes('m11-embed-full-audit-bundle'))} export=${String(embed.includes('exportAuditBundle'))} verify=${String(test.includes('verifyAuditBundle'))}`,
+        detail: `test=${String(test.includes('m11-embed-full-audit-bundle'))} export=${String(embed.includes('exportAuditBundle'))} verify=${String(test.includes('AuditBundles.verify'))}`,
       };
     },
   },
@@ -748,7 +748,7 @@ const GATES = {
     title:
       '执行证书：事件 Merkle/包含证明/回执绑定/签名复核 + 研究底稿与 receipts 导出（判据同行）',
     run() {
-      const receipts = read('src/receipts.ts');
+      const receipts = read('src/kernel/receipts/executionCertificate.ts');
       const contractTest = read('tests/contract/executionCertificate.test.ts');
       const propertyTest = exists('tests/property/merkleCertificate.property.test.ts')
         ? read('tests/property/merkleCertificate.property.test.ts')
@@ -756,9 +756,9 @@ const GATES = {
       const research = exists('docs/RESEARCH-2026-11B.md') ? read('docs/RESEARCH-2026-11B.md') : '';
       const math = exists('docs/MATH.md') ? read('docs/MATH.md') : '';
       const ok =
-        receipts.includes('buildExecutionCertificate') &&
-        receipts.includes('verifyExecutionCertificate') &&
-        receipts.includes('proveEventInclusion') &&
+        receipts.includes('ExecutionCertificates') &&
+        receipts.includes('EventMerkle') &&
+        receipts.includes('EventMerkle') &&
         contractTest.includes('m14-certificate-root') &&
         contractTest.includes('m14-certificate-signature') &&
         contractTest.includes('m14-certificate-inclusion') &&
@@ -768,14 +768,14 @@ const GATES = {
         math.includes('executionCertificate.ts');
       return {
         ok,
-        detail: `exports=${String(receipts.includes('buildExecutionCertificate'))} contract=${String(contractTest.includes('m14-certificate-root'))} property=${String(propertyTest !== '')} research=${String(research !== '')}`,
+        detail: `exports=${String(receipts.includes('ExecutionCertificates'))} contract=${String(contractTest.includes('m14-certificate-root'))} property=${String(propertyTest !== '')} research=${String(research !== '')}`,
       };
     },
   },
   'm15-execution-graph': {
     title: '执行图谱系：节点证书/委派锚定/单根无环/图签名（契约+属性判据同行）',
     run() {
-      const receipts = read('src/receipts.ts');
+      const receipts = read('src/kernel/receipts/executionGraph.ts');
       const contractTest = read('tests/contract/executionGraph.test.ts');
       const propertyTest = exists('tests/property/executionGraph.property.test.ts')
         ? read('tests/property/executionGraph.property.test.ts')
@@ -783,8 +783,8 @@ const GATES = {
       const research = exists('docs/RESEARCH-2026-11B.md') ? read('docs/RESEARCH-2026-11B.md') : '';
       const math = exists('docs/MATH.md') ? read('docs/MATH.md') : '';
       const ok =
-        receipts.includes('buildExecutionGraph') &&
-        receipts.includes('verifyExecutionGraph') &&
+        receipts.includes('ExecutionGraphs') &&
+        receipts.includes('EventMerkle') &&
         contractTest.includes('m15-graph-tree') &&
         contractTest.includes('m15-graph-tamper') &&
         contractTest.includes('m15-graph-structure') &&
@@ -794,21 +794,21 @@ const GATES = {
         math.includes('executionGraph.ts');
       return {
         ok,
-        detail: `exports=${String(receipts.includes('buildExecutionGraph'))} contract=${String(contractTest.includes('m15-graph-tree'))} property=${String(propertyTest !== '')}`,
+        detail: `exports=${String(receipts.includes('ExecutionGraphs'))} contract=${String(contractTest.includes('m15-graph-tree'))} property=${String(propertyTest !== '')}`,
       };
     },
   },
   'm16-audit-bundle': {
     title: '审计包：事件证书/回执链/执行图/整包签名一次复核 + 离线 CLI（契约判据同行）',
     run() {
-      const receipts = read('src/receipts.ts');
+      const receipts = read('src/kernel/receipts/auditBundle.ts');
       const contractTest = read('tests/contract/auditBundle.test.ts');
       const cli = exists('scripts/verifyBundle.mjs');
       const research = exists('docs/RESEARCH-2026-11B.md') ? read('docs/RESEARCH-2026-11B.md') : '';
       const ok =
-        receipts.includes('buildAuditBundle') &&
-        receipts.includes('verifyAuditBundle') &&
-        receipts.includes('auditBundleDigest') &&
+        receipts.includes('public static build') &&
+        receipts.includes('public static verify') &&
+        receipts.includes('public static digest') &&
         contractTest.includes('m16-bundle-roundtrip') &&
         contractTest.includes('m16-bundle-tamper') &&
         contractTest.includes('m16-bundle-graph') &&
@@ -817,7 +817,7 @@ const GATES = {
         research.includes('## 9. 交付形态');
       return {
         ok,
-        detail: `exports=${String(receipts.includes('buildAuditBundle'))} contract=${String(contractTest.includes('m16-bundle-roundtrip'))} cli=${String(cli)}`,
+        detail: `exports=${String(receipts.includes('public static build'))} contract=${String(contractTest.includes('m16-bundle-roundtrip'))} cli=${String(cli)}`,
       };
     },
   },
@@ -833,7 +833,7 @@ const GATES = {
         kernel.includes('digest.txt') &&
         embedTest.includes('m11-embed-full-audit-bundle') &&
         embedTest.includes('m11-embed-full-audit-bundle-multi') &&
-        embedTest.includes('verifyAuditBundle');
+        embedTest.includes('AuditBundles.verify');
       return {
         ok,
         detail: `export=${String(kernel.includes('exportAuditBundle('))} single=${String(embedTest.includes('m11-embed-full-audit-bundle'))} multi=${String(embedTest.includes('m11-embed-full-audit-bundle-multi'))}`,
@@ -841,17 +841,17 @@ const GATES = {
     },
   },
   'm18-selective-disclosure': {
-    title: '选择性披露：buildDisclosurePack/verifyDisclosurePack 最小披露仍可验 + 内核导出 + CLI',
+    title: '选择性披露：DisclosurePacks.build/verify 最小披露仍可验 + 内核导出 + CLI',
     run() {
-      const receipts = read('src/receipts.ts');
+      const receipts = read('src/kernel/receipts/disclosurePack.ts');
       const kernel = read('src/kernel/bootstrap/createOmniKernel.ts');
       const contractTest = read('tests/contract/disclosurePack.test.ts');
       const embedTest = read('tests/contract/embedOneCall.test.ts');
       const cli = read('scripts/verifyBundle.mjs');
       const math = exists('docs/MATH.md') ? read('docs/MATH.md') : '';
       const ok =
-        receipts.includes('buildDisclosurePack') &&
-        receipts.includes('verifyDisclosurePack') &&
+        receipts.includes('public static build') &&
+        receipts.includes('public static verify') &&
         kernel.includes('exportDisclosurePack(') &&
         contractTest.includes('m18-disclosure-roundtrip') &&
         contractTest.includes('m18-disclosure-minimal') &&
@@ -863,7 +863,7 @@ const GATES = {
         math.includes('disclosurePack.ts');
       return {
         ok,
-        detail: `exports=${String(receipts.includes('buildDisclosurePack'))} kernel=${String(kernel.includes('exportDisclosurePack('))} contract=${String(contractTest.includes('m18-disclosure-roundtrip'))} embed=${String(embedTest.includes('m11-embed-disclosure-pack'))} cli=${String(cli.includes('disclosure-pack'))} math=${String(math.includes('disclosurePack.ts'))}`,
+        detail: `exports=${String(receipts.includes('public static build'))} kernel=${String(kernel.includes('exportDisclosurePack('))} contract=${String(contractTest.includes('m18-disclosure-roundtrip'))} embed=${String(embedTest.includes('m11-embed-disclosure-pack'))} cli=${String(cli.includes('disclosure-pack'))} math=${String(math.includes('disclosurePack.ts'))}`,
       };
     },
   },
@@ -1047,3 +1047,5 @@ const main = () => {
   const total = milestones.reduce((n, m) => n + m.gates.length, 0);
   console.log(`\nplan:check OK —— ${milestones.length} 个里程碑 / ${total} 条判据，账实一致。`);
 }
+
+main();

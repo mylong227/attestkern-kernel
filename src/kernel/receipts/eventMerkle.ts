@@ -16,135 +16,138 @@ import { createHash } from 'node:crypto';
 
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { MerkleInclusionProof } from '../../contracts/ports/receipts/executionCertificate.ts';
-import { jcs } from './jcs.ts';
+import { Jcs } from './jcs.ts';
 
-/** 空事件流的固定根。 */
-export const EMPTY_EVENT_ROOT = createHash('sha256').update(Buffer.from([0])).digest('hex');
+/** 事件 Merkle 树（纯静态领域类：建树/证明/验证的全仓唯一实现）。 */
+export class EventMerkle {
+  private constructor() {}
 
-/** 规范化事件的哈希输入（只取协议字段，未知字段不参与——避免序列化层噪声影响根）。 */
-const canonicalEvent = (event: SessionEvent): string => {
-  return jcs({
-    id: event.id,
-    type: event.type,
-    sessionId: event.sessionId,
-    timestamp: event.timestamp,
-    ...(event.seq !== undefined ? { seq: event.seq } : {}),
-    payload: event.payload,
-  });
-}
+  /** 空事件流的固定根。 */
+  public static readonly EMPTY_ROOT: string = createHash('sha256').update(Buffer.from([0])).digest('hex');
 
-/** 叶子哈希（hex）。 */
-export const eventLeafHash = (event: SessionEvent): string => {
-  return createHash('sha256')
-    .update(Buffer.from([0]))
-    .update(Buffer.from(canonicalEvent(event), 'utf8'))
-    .digest('hex');
-}
+  /** 规范化事件的哈希输入（只取协议字段，未知字段不参与——避免序列化层噪声影响根）。 */
+  private static canonicalEvent(event: SessionEvent): string {
+    return Jcs.serialize({
+      id: event.id,
+      type: event.type,
+      sessionId: event.sessionId,
+      timestamp: event.timestamp,
+      ...(event.seq !== undefined ? { seq: event.seq } : {}),
+      payload: event.payload,
+    });
+  }
 
-/** 内部节点哈希（hex）。 */
-const nodeHash = (leftHex: string, rightHex: string): string => {
-  return createHash('sha256')
-    .update(Buffer.from([1]))
-    .update(Buffer.from(leftHex, 'hex'))
-    .update(Buffer.from(rightHex, 'hex'))
-    .digest('hex');
-}
+  /** 叶子哈希（hex）。 */
+  public static leafHash(event: SessionEvent): string {
+    return createHash('sha256')
+      .update(Buffer.from([0]))
+      .update(Buffer.from(EventMerkle.canonicalEvent(event), 'utf8'))
+      .digest('hex');
+  }
 
-/** 由叶子哈希计算根（奇数上提）。 */
-export const merkleRootOf = (leaves: readonly string[]): string => {
-  if (leaves.length === 0) return EMPTY_EVENT_ROOT;
-  let level = [...leaves];
-  while (level.length > 1) {
-    const next: string[] = [];
-    for (let index = 0; index < level.length; index += 2) {
-      const left = level[index]!;
-      const right = level[index + 1];
-      // 奇数节点直接上提（不复制末项）。
-      next.push(right === undefined ? left : nodeHash(left, right));
+  /** 内部节点哈希（hex）。 */
+  private static nodeHash(leftHex: string, rightHex: string): string {
+    return createHash('sha256')
+      .update(Buffer.from([1]))
+      .update(Buffer.from(leftHex, 'hex'))
+      .update(Buffer.from(rightHex, 'hex'))
+      .digest('hex');
+  }
+
+  /** 由叶子哈希计算根（奇数上提）。 */
+  public static rootOf(leaves: readonly string[]): string {
+    if (leaves.length === 0) return EventMerkle.EMPTY_ROOT;
+    let level = [...leaves];
+    while (level.length > 1) {
+      const next: string[] = [];
+      for (let index = 0; index < level.length; index += 2) {
+        const left = level[index]!;
+        const right = level[index + 1];
+        // 奇数节点直接上提（不复制末项）。
+        next.push(right === undefined ? left : EventMerkle.nodeHash(left, right));
+      }
+      level = next;
     }
-    level = next;
+    return level[0]!;
   }
-  return level[0]!;
-}
 
-/** 计算事件流的根与叶子。 */
-export const buildEventMerkle = (
-  events: readonly SessionEvent[],
-): { readonly root: string; readonly leaves: readonly string[] } => {
-  const leaves = events.map((event) => eventLeafHash(event));
-  return { root: merkleRootOf(leaves), leaves };
-};
-
-/**
- * 生成单条事件的包含证明。
- * @param events 完整事件流。
- * @param index 事件下标（0 起）。
- * @returns 包含证明；下标越界抛 RangeError。
- */
-export const proveEventInclusion = (
-  events: readonly SessionEvent[],
-  index: number,
-): MerkleInclusionProof => {
-  if (!Number.isInteger(index) || index < 0 || index >= events.length) {
-    throw new RangeError(`事件下标越界：${String(index)}（共 ${String(events.length)} 条）`);
+  /** 计算事件流的根与叶子。 */
+  public static build(events: readonly SessionEvent[]): {
+    readonly root: string;
+    readonly leaves: readonly string[];
+  } {
+    const leaves = events.map((event) => EventMerkle.leafHash(event));
+    return { root: EventMerkle.rootOf(leaves), leaves };
   }
-  const leaves = events.map((event) => eventLeafHash(event));
-  return proveLeafInclusion(leaves, index);
-}
 
-/**
- * 由叶子数组生成包含证明（供证书/测试复用）。
- * @param leaves 叶子哈希。
- * @param index 叶子下标。
- * @returns 包含证明。
- */
-export const proveLeafInclusion = (leaves: readonly string[], index: number): MerkleInclusionProof => {
-  if (!Number.isInteger(index) || index < 0 || index >= leaves.length) {
-    throw new RangeError(`叶子下标越界：${String(index)}（共 ${String(leaves.length)} 条）`);
-  }
-  const siblings: string[] = [];
-  let level = [...leaves];
-  let cursor = index;
-  while (level.length > 1) {
-    const sibling = cursor % 2 === 0 ? level[cursor + 1] : level[cursor - 1];
-    if (sibling !== undefined) siblings.push(sibling);
-    const next: string[] = [];
-    for (let at = 0; at < level.length; at += 2) {
-      const left = level[at]!;
-      const right = level[at + 1];
-      next.push(right === undefined ? left : nodeHash(left, right));
+  /**
+   * 生成单条事件的包含证明。
+   * @param events 完整事件流。
+   * @param index 事件下标（0 起）。
+   * @returns 包含证明；下标越界抛 RangeError。
+   */
+  public static proveEvent(events: readonly SessionEvent[], index: number): MerkleInclusionProof {
+    if (!Number.isInteger(index) || index < 0 || index >= events.length) {
+      throw new RangeError(`事件下标越界：${String(index)}（共 ${String(events.length)} 条）`);
     }
-    level = next;
-    cursor = Math.floor(cursor / 2);
+    const leaves = events.map((event) => EventMerkle.leafHash(event));
+    return EventMerkle.proveLeaf(leaves, index);
   }
-  return { index, eventCount: leaves.length, siblings, root: level[0] ?? EMPTY_EVENT_ROOT };
-}
 
-/**
- * 校验包含证明：从叶子哈希按兄弟列表重算根。
- * @param leafHash 叶子哈希（hex）。
- * @param proof 包含证明。
- * @returns 根与证明一致时为 true。
- */
-export const verifyInclusion = (leafHash: string, proof: MerkleInclusionProof): boolean => {
-  if (!Number.isInteger(proof.index) || proof.index < 0 || proof.index >= proof.eventCount) {
-    return false;
-  }
-  if (proof.eventCount === 0) return false;
-  let hash = leafHash;
-  let index = proof.index;
-  let count = proof.eventCount;
-  let siblingAt = 0;
-  while (count > 1) {
-    const hasSibling = index % 2 === 1 || index + 1 < count;
-    if (hasSibling) {
-      const sibling = proof.siblings[siblingAt];
-      if (sibling === undefined || !/^[0-9a-f]{64}$/u.test(sibling)) return false;
-      siblingAt += 1;
-      hash = index % 2 === 0 ? nodeHash(hash, sibling) : nodeHash(sibling, hash);
+  /**
+   * 由叶子数组生成包含证明（供证书/测试复用）。
+   * @param leaves 叶子哈希。
+   * @param index 叶子下标。
+   * @returns 包含证明。
+   */
+  public static proveLeaf(leaves: readonly string[], index: number): MerkleInclusionProof {
+    if (!Number.isInteger(index) || index < 0 || index >= leaves.length) {
+      throw new RangeError(`叶子下标越界：${String(index)}（共 ${String(leaves.length)} 条）`);
     }
-    index = Math.floor(index / 2);
-    count = Math.ceil(count / 2);
+    const siblings: string[] = [];
+    let level = [...leaves];
+    let cursor = index;
+    while (level.length > 1) {
+      const sibling = cursor % 2 === 0 ? level[cursor + 1] : level[cursor - 1];
+      if (sibling !== undefined) siblings.push(sibling);
+      const next: string[] = [];
+      for (let at = 0; at < level.length; at += 2) {
+        const left = level[at]!;
+        const right = level[at + 1];
+        next.push(right === undefined ? left : EventMerkle.nodeHash(left, right));
+      }
+      level = next;
+      cursor = Math.floor(cursor / 2);
+    }
+    return { index, eventCount: leaves.length, siblings, root: level[0] ?? EventMerkle.EMPTY_ROOT };
   }
-  return siblingAt === proof.siblings.length && hash === proof.root;
+
+  /**
+   * 校验包含证明：从叶子哈希按兄弟列表重算根。
+   * @param leafHash 叶子哈希（hex）。
+   * @param proof 包含证明。
+   * @returns 根与证明一致时为 true。
+   */
+  public static verifyInclusion(leafHash: string, proof: MerkleInclusionProof): boolean {
+    if (!Number.isInteger(proof.index) || proof.index < 0 || proof.index >= proof.eventCount) {
+      return false;
+    }
+    if (proof.eventCount === 0) return false;
+    let hash = leafHash;
+    let index = proof.index;
+    let count = proof.eventCount;
+    let siblingAt = 0;
+    while (count > 1) {
+      const hasSibling = index % 2 === 1 || index + 1 < count;
+      if (hasSibling) {
+        const sibling = proof.siblings[siblingAt];
+        if (sibling === undefined || !/^[0-9a-f]{64}$/u.test(sibling)) return false;
+        siblingAt += 1;
+        hash = index % 2 === 0 ? EventMerkle.nodeHash(hash, sibling) : EventMerkle.nodeHash(sibling, hash);
+      }
+      index = Math.floor(index / 2);
+      count = Math.ceil(count / 2);
+    }
+    return siblingAt === proof.siblings.length && hash === proof.root;
+  }
 }

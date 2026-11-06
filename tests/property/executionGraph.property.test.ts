@@ -9,9 +9,8 @@ import { test } from 'vitest';
 
 import type { SessionEvent } from '../../src/index.ts';
 import {
-  buildExecutionGraph,
-  eventLeafHash,
-  verifyExecutionGraph,
+  EventMerkle,
+  ExecutionGraphs,
 } from '../../src/receipts.ts';
 import { property } from './harness.ts';
 
@@ -48,18 +47,18 @@ test('math.graph.tree：随机树可复核，删边/加环/改事件必红', () 
     const edges = children.map((child, index) => ({
       parentSessionId: 'root',
       childSessionId: child,
-      delegationEventHash: eventLeafHash(parent[index + 1]!),
+      delegationEventHash: EventMerkle.leafHash(parent[index + 1]!),
     }));
-    const graph = buildExecutionGraph({ runs, edges, issuedAt: '2026-11-06T00:00:00.000Z' });
-    assert.equal(verifyExecutionGraph(graph, runs).ok, true);
+    const graph = ExecutionGraphs.build({ runs, edges, issuedAt: '2026-11-06T00:00:00.000Z' });
+    assert.equal(ExecutionGraphs.verify(graph, runs).ok, true);
 
     // 删一条边：子节点变根 ⇒ 多根。
-    const missing = verifyExecutionGraph({ ...graph, edges: edges.slice(1) }, runs);
+    const missing = ExecutionGraphs.verify({ ...graph, edges: edges.slice(1) }, runs);
     assert.equal(missing.ok, false);
     assert.ok(missing.problems.some((problem) => problem.code === 'NO_ROOT'));
 
     // 加环：root → c0 已有，再 c0 → root。
-    const cyclic = verifyExecutionGraph(
+    const cyclic = ExecutionGraphs.verify(
       {
         ...graph,
         edges: [...edges, { parentSessionId: children[0]!, childSessionId: 'root' }],
@@ -74,6 +73,6 @@ test('math.graph.tree：随机树可复核，删边/加环/改事件必红', () 
         ? { events: [{ ...run.events[0]!, payload: { content: 'evil' } }] }
         : run,
     );
-    assert.equal(verifyExecutionGraph(graph, tamperedRuns).ok, false);
+    assert.equal(ExecutionGraphs.verify(graph, tamperedRuns).ok, false);
   });
 });

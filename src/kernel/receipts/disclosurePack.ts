@@ -24,11 +24,11 @@ import type {
 } from '../../contracts/ports/receipts/disclosurePack.ts';
 import type { ExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
 import type { TrustStore } from './auditPack.ts';
-import { verifyAuditPack } from './auditPack.ts';
-import { buildExecutionCertificate, isCertificateShape } from './executionCertificate.ts';
+import { AuditPacks } from './auditPack.ts';
+import { ExecutionCertificates } from './executionCertificate.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
-import { eventLeafHash, proveLeafInclusion, verifyInclusion } from './eventMerkle.ts';
-import { payloadHashOf, type ReceiptSigner } from './receiptChain.ts';
+import { EventMerkle } from './eventMerkle.ts';
+import { ReceiptChain, type ReceiptSigner } from './receiptChain.ts';
 import { Shape } from '../util/shapeGuard.ts';
 
 /** 单个会话输入：全量事件流（证明源，**不**整体出包）+ 披露下标。 */
@@ -54,264 +54,269 @@ export interface VerifyDisclosurePackOptions {
   readonly trustStore?: TrustStore | undefined;
 }
 
-/**
- * 构建选择性披露包。
- * @param options runs/全局回执链/时间。
- * @returns 未签名披露包（`receipts` 只含必需前缀；无绑定时整项省略）。
- * @throws RangeError 披露下标越界；Error 下标重复 / 事件流跨会话 / 证书绑定超出链长。
- */
-export const buildDisclosurePack = (options: BuildDisclosurePackOptions): DisclosurePack => {
-  const sessions = options.runs.map((run) => {
-    const receipt =
-      options.receipts === undefined || options.receipts.length === 0
-        ? undefined
-        : (() => {
-            const last = options.receipts.at(-1)!;
-            return {
-              issuerId: last.payload.issuerId,
-              receiptCount: options.receipts.length,
-              tailHash: payloadHashOf(last.payload),
-            };
-          })();
-    const certificate =
-      run.certificate ??
-      buildExecutionCertificate({
-        events: run.events,
-        ...(receipt !== undefined ? { receipt } : {}),
-        ...(options.exportedAt !== undefined ? { issuedAt: options.exportedAt } : {}),
-      });
-    if (new Set(run.events.map((event) => event.sessionId)).size > 1) {
-      throw new Error(`会话 ${certificate.sessionId} 的事件流跨会话——披露包按单会话构建`);
-    }
-    const seen = new Set<number>();
-    for (const index of run.indices) {
-      if (!Number.isInteger(index) || index < 0 || index >= run.events.length) {
-        throw new RangeError(
-          `披露下标越界：${String(index)}（会话 ${certificate.sessionId} 共 ${String(run.events.length)} 条事件）`,
-        );
-      }
-      if (seen.has(index)) {
-        throw new Error(`披露下标重复：${String(index)}（会话 ${certificate.sessionId}）`);
-      }
-      seen.add(index);
-    }
-    const leaves = run.events.map((event) => eventLeafHash(event));
-    const disclosed: DisclosedEvent[] = [...run.indices]
-      .sort((a, b) => a - b)
-      .map((index) => ({
-        event: run.events[index]!,
-        proof: proveLeafInclusion(leaves, index),
-      }));
-    return {
-      sessionId: certificate.sessionId,
-      certificate,
-      disclosed,
-    };
+/** 选择性披露包领域类（纯静态：最小披露构建与离线复核的唯一实现）。 */
+export class DisclosurePacks {
+  private constructor() {}
+
+  /** 披露包形状（schema 即类型表；结构与判定的对齐由 M18 契约判据钉死）。 */
+  private static readonly packShape = Shape.objectOf({
+    kind: Shape.literal('disclosure-pack'),
+    version: Shape.literal(1),
+    exportedAt: Shape.isString,
+    sessions: Shape.arrayOf(
+      Shape.objectOf({
+        sessionId: Shape.isString,
+        certificate: Shape.isObject,
+        disclosed: Shape.arrayOf(Shape.objectOf({ event: Shape.isObject, proof: Shape.isObject })),
+      }),
+    ),
   });
 
-  // 回执链裁剪到「最大绑定条数」——单链语义下这是可复核的最小披露。
-  const maxBound = Math.max(0, ...sessions.map((s) => s.certificate.receipt?.receiptCount ?? 0));
-  let receipts: readonly ActionReceipt[] | undefined;
-  if (maxBound > 0) {
-    if (options.receipts === undefined || options.receipts.length < maxBound) {
-      throw new Error(
-        `证书绑定到全局链第 ${String(maxBound)} 条，但提供的回执链只有 ` +
-          `${String(options.receipts?.length ?? 0)} 条——绑定成了不可核对的悬空承诺`,
-      );
-    }
-    receipts = options.receipts.slice(0, maxBound);
+  /** 形状守卫（fail-closed：语义检查只做结构，不裸解引用外部 JSON）。 */
+  private static isPackShape(value: unknown): value is DisclosurePack {
+    return DisclosurePacks.packShape(value);
   }
-  return {
-    kind: 'disclosure-pack',
-    version: 1,
-    exportedAt: options.exportedAt ?? new Date().toISOString(),
-    sessions,
-    ...(receipts !== undefined ? { receipts } : {}),
-  };
-};
 
-/**
- * 给披露包签名（对 `JCS(pack)` 裸字节）。
- * @param pack 披露包。
- * @param signer 签名器。
- * @returns 已签名披露包。
- */
-export const signDisclosurePack = async (
-  pack: DisclosurePack,
-  signer: ReceiptSigner,
-): Promise<SignedDisclosurePack> => {
-  return { pack, signature: await EnvelopeSignature.sign(pack, signer) };
-};
-
-/** 披露包内容摘要（hex；供公告/外部锚定）。 */
-export const disclosurePackDigest = (pack: DisclosurePack): string =>
-  EnvelopeSignature.digest(pack);
-
-/**
- * 离线复核披露包（零出网）：证书自洽 → 包含证明 → 回执前缀 → 绑定 → 整包签名。
- * @param signed 已签名包（或未签名包）。
- * @param options 信任根。
- * @returns 复核结论。
- */
-export const verifyDisclosurePack = (
-  signed: SignedDisclosurePack | DisclosurePack,
-  options: VerifyDisclosurePackOptions = {},
-): DisclosurePackVerdict => {
-  const pack = 'pack' in signed ? signed.pack : signed;
-  if (!isPackShape(pack)) {
-    return { ok: false, problems: [{ code: 'MALFORMED_PACK', detail: '披露包形状非法' }] };
-  }
-  const problems: DisclosurePackProblem[] = [];
-  const seen = new Set<string>();
-  for (const session of pack.sessions) {
-    if (seen.has(session.sessionId)) {
-      problems.push({ code: 'DUPLICATE_SESSION', detail: `重复会话：${session.sessionId}` });
-      continue;
-    }
-    seen.add(session.sessionId);
-    verifySession(session, problems);
-  }
-  verifyReceiptPrefix(pack, options.trustStore, problems);
-  if ('signature' in signed) {
-    const verdict = EnvelopeSignature.verify(pack, signed.signature, options.trustStore);
-    if (!verdict.ok) {
-      problems.push({ code: verdict.code, detail: `披露包${verdict.detail}` });
-    }
-  }
-  return { ok: problems.length === 0, problems };
-};
-
-/** 单会话复核：证书自洽 + 每条披露事件的包含证明。 */
-const verifySession = (session: DisclosurePackSession, problems: DisclosurePackProblem[]): void => {
-  const certificate = session.certificate;
-  // 字段形状统一走 M14 证书守卫；跨会话（证书属于别的会话）单独判——两者根因不同。
-  if (!isCertificateShape(certificate)) {
-    problems.push({
-      code: 'CERTIFICATE_INVALID',
-      detail: `会话 ${session.sessionId} 的证书缺失或字段非法`,
+  /**
+   * 构建选择性披露包。
+   * @param options runs/全局回执链/时间。
+   * @returns 未签名披露包（`receipts` 只含必需前缀；无绑定时整项省略）。
+   * @throws RangeError 披露下标越界；Error 下标重复 / 事件流跨会话 / 证书绑定超出链长。
+   */
+  public static build(options: BuildDisclosurePackOptions): DisclosurePack {
+    const sessions = options.runs.map((run) => {
+      const receipt =
+        options.receipts === undefined || options.receipts.length === 0
+          ? undefined
+          : (() => {
+              const last = options.receipts.at(-1)!;
+              return {
+                issuerId: last.payload.issuerId,
+                receiptCount: options.receipts.length,
+                tailHash: ReceiptChain.hashOf(last.payload),
+              };
+            })();
+      const certificate =
+        run.certificate ??
+        ExecutionCertificates.build({
+          events: run.events,
+          ...(receipt !== undefined ? { receipt } : {}),
+          ...(options.exportedAt !== undefined ? { issuedAt: options.exportedAt } : {}),
+        });
+      if (new Set(run.events.map((event) => event.sessionId)).size > 1) {
+        throw new Error(`会话 ${certificate.sessionId} 的事件流跨会话——披露包按单会话构建`);
+      }
+      const seen = new Set<number>();
+      for (const index of run.indices) {
+        if (!Number.isInteger(index) || index < 0 || index >= run.events.length) {
+          throw new RangeError(
+            `披露下标越界：${String(index)}（会话 ${certificate.sessionId} 共 ${String(run.events.length)} 条事件）`,
+          );
+        }
+        if (seen.has(index)) {
+          throw new Error(`披露下标重复：${String(index)}（会话 ${certificate.sessionId}）`);
+        }
+        seen.add(index);
+      }
+      const leaves = run.events.map((event) => EventMerkle.leafHash(event));
+      const disclosed: DisclosedEvent[] = [...run.indices]
+        .sort((a, b) => a - b)
+        .map((index) => ({
+          event: run.events[index]!,
+          proof: EventMerkle.proveLeaf(leaves, index),
+        }));
+      return {
+        sessionId: certificate.sessionId,
+        certificate,
+        disclosed,
+      };
     });
-    return;
+
+    // 回执链裁剪到「最大绑定条数」——单链语义下这是可复核的最小披露。
+    const maxBound = Math.max(0, ...sessions.map((s) => s.certificate.receipt?.receiptCount ?? 0));
+    let receipts: readonly ActionReceipt[] | undefined;
+    if (maxBound > 0) {
+      if (options.receipts === undefined || options.receipts.length < maxBound) {
+        throw new Error(
+          `证书绑定到全局链第 ${String(maxBound)} 条，但提供的回执链只有 ` +
+            `${String(options.receipts?.length ?? 0)} 条——绑定成了不可核对的悬空承诺`,
+        );
+      }
+      receipts = options.receipts.slice(0, maxBound);
+    }
+    return {
+      kind: 'disclosure-pack',
+      version: 1,
+      exportedAt: options.exportedAt ?? new Date().toISOString(),
+      sessions,
+      ...(receipts !== undefined ? { receipts } : {}),
+    };
   }
-  if (certificate.sessionId !== session.sessionId) {
-    problems.push({
-      code: 'SESSION_MISMATCH',
-      detail: `会话 ${session.sessionId} 挂的是 ${certificate.sessionId} 的证书`,
-    });
-    return;
+
+  /**
+   * 给披露包签名（对 `JCS(pack)` 裸字节）。
+   * @param pack 披露包。
+   * @param signer 签名器。
+   * @returns 已签名披露包。
+   */
+  public static async sign(pack: DisclosurePack, signer: ReceiptSigner): Promise<SignedDisclosurePack> {
+    return { pack, signature: await EnvelopeSignature.sign(pack, signer) };
   }
-  const disclosedIndex = new Set<number>();
-  for (const item of session.disclosed) {
-    const index = item.proof?.index;
-    if (
-      !Number.isInteger(index) ||
-      index < 0 ||
-      index >= certificate.eventCount ||
-      disclosedIndex.has(index)
-    ) {
+
+  /** 披露包内容摘要（hex；供公告/外部锚定）。 */
+  public static digest(pack: DisclosurePack): string {
+    return EnvelopeSignature.digest(pack);
+  }
+
+  /**
+   * 离线复核披露包（零出网）：证书自洽 → 包含证明 → 回执前缀 → 绑定 → 整包签名。
+   * @param signed 已签名包（或未签名包）。
+   * @param options 信任根。
+   * @returns 复核结论。
+   */
+  public static verify(
+    signed: SignedDisclosurePack | DisclosurePack,
+    options: VerifyDisclosurePackOptions = {},
+  ): DisclosurePackVerdict {
+    const pack = 'pack' in signed ? signed.pack : signed;
+    if (!DisclosurePacks.isPackShape(pack)) {
+      return { ok: false, problems: [{ code: 'MALFORMED_PACK', detail: '披露包形状非法' }] };
+    }
+    const problems: DisclosurePackProblem[] = [];
+    const seen = new Set<string>();
+    for (const session of pack.sessions) {
+      if (seen.has(session.sessionId)) {
+        problems.push({ code: 'DUPLICATE_SESSION', detail: `重复会话：${session.sessionId}` });
+        continue;
+      }
+      seen.add(session.sessionId);
+      DisclosurePacks.verifySession(session, problems);
+    }
+    DisclosurePacks.verifyReceiptPrefix(pack, options.trustStore, problems);
+    if ('signature' in signed) {
+      const verdict = EnvelopeSignature.verify(pack, signed.signature, options.trustStore);
+      if (!verdict.ok) {
+        problems.push({ code: verdict.code, detail: `披露包${verdict.detail}` });
+      }
+    }
+    return { ok: problems.length === 0, problems };
+  }
+
+  /** 单会话复核：证书自洽 + 每条披露事件的包含证明。 */
+  private static verifySession(session: DisclosurePackSession, problems: DisclosurePackProblem[]): void {
+    const certificate = session.certificate;
+    // 字段形状统一走 M14 证书守卫；跨会话（证书属于别的会话）单独判——两者根因不同。
+    if (!ExecutionCertificates.isShape(certificate)) {
       problems.push({
-        code: 'PROOF_INVALID',
-        detail: `会话 ${session.sessionId} 披露下标非法或重复：${String(index)}（证书承诺 ${String(certificate.eventCount)} 条）`,
+        code: 'CERTIFICATE_INVALID',
+        detail: `会话 ${session.sessionId} 的证书缺失或字段非法`,
       });
-      continue;
+      return;
     }
-    disclosedIndex.add(index);
-    if (item.event?.sessionId !== session.sessionId) {
+    if (certificate.sessionId !== session.sessionId) {
       problems.push({
         code: 'SESSION_MISMATCH',
-        detail: `会话 ${session.sessionId} 披露了其它会话的事件（下标 ${String(index)}）`,
+        detail: `会话 ${session.sessionId} 挂的是 ${certificate.sessionId} 的证书`,
       });
-      continue;
+      return;
     }
-    const leaf = eventLeafHash(item.event);
-    if (
-      !verifyInclusion(leaf, item.proof) ||
-      item.proof.root !== certificate.eventRoot ||
-      item.proof.eventCount !== certificate.eventCount
-    ) {
-      problems.push({
-        code: 'PROOF_INVALID',
-        detail: `会话 ${session.sessionId} 下标 ${String(index)} 的包含证明不能锚定到证书根`,
-      });
-    }
-  }
-};
-
-/** 回执前缀复核：链自身 + 每个证书绑定在前缀上的位置比对。 */
-const verifyReceiptPrefix = (
-  pack: DisclosurePack,
-  trustStore: TrustStore | undefined,
-  problems: DisclosurePackProblem[],
-): void => {
-  const bindings = pack.sessions
-    .map((session) => session.certificate.receipt)
-    .filter((receipt) => receipt !== undefined);
-  if (bindings.length === 0) return;
-  if (pack.receipts === undefined) {
-    problems.push({
-      code: 'RECEIPT_BINDING_MISMATCH',
-      detail: `${String(bindings.length)} 个证书绑定回执链，但包内无回执链前缀——绑定不可核对`,
-    });
-    return;
-  }
-  const chain = pack.receipts;
-  if (chain.length > 0) {
-    const issuerId = chain[0]!.payload.issuerId;
-    const verdict = verifyAuditPack(
-      { issuerId, exportedAt: pack.exportedAt, receipts: chain },
-      trustStore,
-    );
-    if (!verdict.ok) {
-      problems.push({
-        code: 'RECEIPTS_INVALID',
-        detail: `回执链前缀复核失败：${verdict.problems.map((problem) => problem.code).join(',')}`,
-      });
-    }
-  }
-  for (const session of pack.sessions) {
-    const bound = session.certificate.receipt;
-    if (bound === undefined) continue;
-    if (bound.receiptCount < 0 || bound.receiptCount > chain.length) {
-      problems.push({
-        code: 'RECEIPT_BINDING_MISMATCH',
-        detail: `会话 ${session.sessionId} 的证书绑定条数 ${String(bound.receiptCount)} 超出前缀长度 ${String(chain.length)}`,
-      });
-      continue;
-    }
-    if (bound.receiptCount === 0) {
-      if (chain.length !== 0) {
+    const disclosedIndex = new Set<number>();
+    for (const item of session.disclosed) {
+      const index = item.proof?.index;
+      if (
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= certificate.eventCount ||
+        disclosedIndex.has(index)
+      ) {
         problems.push({
-          code: 'RECEIPT_BINDING_MISMATCH',
-          detail: `会话 ${session.sessionId} 的证书绑定空链，但前缀有 ${String(chain.length)} 条`,
+          code: 'PROOF_INVALID',
+          detail: `会话 ${session.sessionId} 披露下标非法或重复：${String(index)}（证书承诺 ${String(certificate.eventCount)} 条）`,
+        });
+        continue;
+      }
+      disclosedIndex.add(index);
+      if (item.event?.sessionId !== session.sessionId) {
+        problems.push({
+          code: 'SESSION_MISMATCH',
+          detail: `会话 ${session.sessionId} 披露了其它会话的事件（下标 ${String(index)}）`,
+        });
+        continue;
+      }
+      const leaf = EventMerkle.leafHash(item.event);
+      if (
+        !EventMerkle.verifyInclusion(leaf, item.proof) ||
+        item.proof.root !== certificate.eventRoot ||
+        item.proof.eventCount !== certificate.eventCount
+      ) {
+        problems.push({
+          code: 'PROOF_INVALID',
+          detail: `会话 ${session.sessionId} 下标 ${String(index)} 的包含证明不能锚定到证书根`,
         });
       }
-      continue;
-    }
-    const atCount = chain[bound.receiptCount - 1]!;
-    if (
-      atCount.payload.issuerId !== bound.issuerId ||
-      payloadHashOf(atCount.payload) !== bound.tailHash
-    ) {
-      problems.push({
-        code: 'RECEIPT_BINDING_MISMATCH',
-        detail: `会话 ${session.sessionId} 的证书链尾前缀与前缀第 ${String(bound.receiptCount)} 条不一致`,
-      });
     }
   }
-};
 
-/** 披露包形状（schema 即类型表；结构与判定的对齐由 M18 契约判据钉死）。 */
-const packShape = Shape.objectOf({
-  kind: Shape.literal('disclosure-pack'),
-  version: Shape.literal(1),
-  exportedAt: Shape.isString,
-  sessions: Shape.arrayOf(
-    Shape.objectOf({
-      sessionId: Shape.isString,
-      certificate: Shape.isObject,
-      disclosed: Shape.arrayOf(Shape.objectOf({ event: Shape.isObject, proof: Shape.isObject })),
-    }),
-  ),
-});
-
-/** 形状守卫（fail-closed：语义检查只做结构，不裸解引用外部 JSON）。 */
-const isPackShape = (value: unknown): value is DisclosurePack => packShape(value);
+  /** 回执前缀复核：链自身 + 每个证书绑定在前缀上的位置比对。 */
+  private static verifyReceiptPrefix(
+    pack: DisclosurePack,
+    trustStore: TrustStore | undefined,
+    problems: DisclosurePackProblem[],
+  ): void {
+    const bindings = pack.sessions
+      .map((session) => session.certificate.receipt)
+      .filter((receipt) => receipt !== undefined);
+    if (bindings.length === 0) return;
+    if (pack.receipts === undefined) {
+      problems.push({
+        code: 'RECEIPT_BINDING_MISMATCH',
+        detail: `${String(bindings.length)} 个证书绑定回执链，但包内无回执链前缀——绑定不可核对`,
+      });
+      return;
+    }
+    const chain = pack.receipts;
+    if (chain.length > 0) {
+      const issuerId = chain[0]!.payload.issuerId;
+      const verdict = AuditPacks.verify(
+        { issuerId, exportedAt: pack.exportedAt, receipts: chain },
+        trustStore,
+      );
+      if (!verdict.ok) {
+        problems.push({
+          code: 'RECEIPTS_INVALID',
+          detail: `回执链前缀复核失败：${verdict.problems.map((problem) => problem.code).join(',')}`,
+        });
+      }
+    }
+    for (const session of pack.sessions) {
+      const bound = session.certificate.receipt;
+      if (bound === undefined) continue;
+      if (bound.receiptCount < 0 || bound.receiptCount > chain.length) {
+        problems.push({
+          code: 'RECEIPT_BINDING_MISMATCH',
+          detail: `会话 ${session.sessionId} 的证书绑定条数 ${String(bound.receiptCount)} 超出前缀长度 ${String(chain.length)}`,
+        });
+        continue;
+      }
+      if (bound.receiptCount === 0) {
+        if (chain.length !== 0) {
+          problems.push({
+            code: 'RECEIPT_BINDING_MISMATCH',
+            detail: `会话 ${session.sessionId} 的证书绑定空链，但前缀有 ${String(chain.length)} 条`,
+          });
+        }
+        continue;
+      }
+      const atCount = chain[bound.receiptCount - 1]!;
+      if (
+        atCount.payload.issuerId !== bound.issuerId ||
+        ReceiptChain.hashOf(atCount.payload) !== bound.tailHash
+      ) {
+        problems.push({
+          code: 'RECEIPT_BINDING_MISMATCH',
+          detail: `会话 ${session.sessionId} 的证书链尾前缀与前缀第 ${String(bound.receiptCount)} 条不一致`,
+        });
+      }
+    }
+  }
+}

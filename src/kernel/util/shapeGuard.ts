@@ -35,6 +35,7 @@ type Infer<C> = C extends (value: unknown) => value is infer T ? T : never;
 
 /** 声明式形状组合子（纯静态：无状态、零依赖、可组合）。 */
 export class Shape {
+  private constructor() {}
   /** 字符串。 */
   public static isString(value: unknown): value is string {
     return typeof value === 'string';

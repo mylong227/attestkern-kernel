@@ -9,14 +9,10 @@ import { test } from 'vitest';
 
 import { JoseReceiptSigner, ReceiptChain, type SessionEvent } from '../../src/index.ts';
 import {
-  auditBundleDigest,
-  buildAuditBundle,
-  buildExecutionCertificate,
-  buildExecutionGraph,
-  eventLeafHash,
-  payloadHashOf,
-  signAuditBundle,
-  verifyAuditBundle,
+  AuditBundles,
+  ExecutionCertificates,
+  ExecutionGraphs,
+  EventMerkle,
 } from '../../src/receipts.ts';
 
 const eventOf = (sessionId: string, seq: number, payload: Record<string, unknown> = {}): SessionEvent => {
@@ -42,17 +38,17 @@ const chainFor = async (sessionId: string, count: number, signer: JoseReceiptSig
 }
 
 /** 用全局链前缀构造证书（测试辅助）。 */
-const buildExecutionCertificateFor = (
+const buildCertificateFor = (
   events: readonly SessionEvent[],
   receipts: readonly import('../../src/receipts.ts').ActionReceipt[],
 ) => {
   const last = receipts.at(-1)!;
-  return buildExecutionCertificate({
+  return ExecutionCertificates.build({
     events,
     receipt: {
       issuerId: last.payload.issuerId,
       receiptCount: receipts.length,
-      tailHash: payloadHashOf(last.payload),
+      tailHash: ReceiptChain.hashOf(last.payload),
     },
     issuedAt: '2026-11-06T00:00:00.000Z',
   });
@@ -65,18 +61,18 @@ test('m16-bundle-roundtrip：事件 + 回执 + 图 + 签名一次复核通过', 
   const childEvents = [eventOf('child', 1), eventOf('child', 2)];
   const rootChain = await chainFor('root', 2, signer);
   const childChain = await chainFor('child', 2, signer);
-  const graph = buildExecutionGraph({
+  const graph = ExecutionGraphs.build({
     runs: [{ events: rootEvents }, { events: childEvents }],
     edges: [
       {
         parentSessionId: 'root',
         childSessionId: 'child',
-        delegationEventHash: eventLeafHash(rootEvents[1]!),
+        delegationEventHash: EventMerkle.leafHash(rootEvents[1]!),
       },
     ],
     issuedAt: '2026-11-06T00:00:00.000Z',
   });
-  const bundle = buildAuditBundle({
+  const bundle = AuditBundles.build({
     runs: [
       { events: rootEvents, receipts: rootChain.export() },
       { events: childEvents, receipts: childChain.export() },
@@ -84,19 +80,19 @@ test('m16-bundle-roundtrip：事件 + 回执 + 图 + 签名一次复核通过', 
     graph,
     exportedAt: '2026-11-06T00:00:00.000Z',
   });
-  const signed = await signAuditBundle(bundle, signer);
-  const verdict = verifyAuditBundle(signed, { trustStore });
+  const signed = await AuditBundles.sign(bundle, signer);
+  const verdict = AuditBundles.verify(signed, { trustStore });
   assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
-  assert.equal(auditBundleDigest(bundle), auditBundleDigest(bundle));
-  assert.equal(auditBundleDigest(bundle).length, 64);
+  assert.equal(AuditBundles.digest(bundle), AuditBundles.digest(bundle));
+  assert.equal(AuditBundles.digest(bundle).length, 64);
 });
 
 test('m16-bundle-tamper：改事件 / 改回执 / 重复会话分别被拒', async () => {
   const signer = await JoseReceiptSigner.create({ kid: 'k' });
   const events = [eventOf('s', 1), eventOf('s', 2)];
   const chain = await chainFor('s', 2, signer);
-  const bundle = buildAuditBundle({ runs: [{ events, receipts: chain.export() }] });
-  assert.equal(verifyAuditBundle(bundle).ok, true);
+  const bundle = AuditBundles.build({ runs: [{ events, receipts: chain.export() }] });
+  assert.equal(AuditBundles.verify(bundle).ok, true);
 
   const tamperedEvents = bundle.sessions.map((session) => ({
     ...session,
@@ -104,7 +100,7 @@ test('m16-bundle-tamper：改事件 / 改回执 / 重复会话分别被拒', asy
       index === 0 ? { ...event, payload: { content: 'evil' } } : event,
     ),
   }));
-  const eventVerdict = verifyAuditBundle({ ...bundle, sessions: tamperedEvents });
+  const eventVerdict = AuditBundles.verify({ ...bundle, sessions: tamperedEvents });
   assert.equal(eventVerdict.ok, false);
   assert.ok(eventVerdict.problems.some((problem) => problem.code === 'CERTIFICATE_INVALID'));
 
@@ -116,13 +112,13 @@ test('m16-bundle-tamper：改事件 / 改回执 / 重复会话分别被拒', asy
         : receipt,
     ),
   }));
-  const receiptVerdict = verifyAuditBundle({ ...bundle, sessions: receiptForged });
+  const receiptVerdict = AuditBundles.verify({ ...bundle, sessions: receiptForged });
   assert.equal(receiptVerdict.ok, false);
   assert.ok(receiptVerdict.problems.some((problem) => problem.code === 'RECEIPTS_INVALID'));
 
   const duplicated = { ...bundle, sessions: [bundle.sessions[0]!, bundle.sessions[0]!] };
   assert.ok(
-    verifyAuditBundle(duplicated).problems.some(
+    AuditBundles.verify(duplicated).problems.some(
       (problem) => problem.code === 'DUPLICATE_SESSION',
     ),
   );
@@ -131,33 +127,33 @@ test('m16-bundle-tamper：改事件 / 改回执 / 重复会话分别被拒', asy
 test('m16-bundle-graph：图节点缺失 / 委派哈希错位被拒', async () => {
   const events = [eventOf('root', 1), eventOf('root', 2, { childSessionId: 'child' })];
   const childEvents = [eventOf('child', 1)];
-  const graph = buildExecutionGraph({
+  const graph = ExecutionGraphs.build({
     runs: [{ events }, { events: childEvents }],
     edges: [
       {
         parentSessionId: 'root',
         childSessionId: 'child',
-        delegationEventHash: eventLeafHash(events[1]!),
+        delegationEventHash: EventMerkle.leafHash(events[1]!),
       },
     ],
     issuedAt: '2026-11-06T00:00:00.000Z',
   });
-  const bundle = buildAuditBundle({
+  const bundle = AuditBundles.build({
     runs: [{ events }, { events: childEvents }],
     graph,
     exportedAt: '2026-11-06T00:00:00.000Z',
   });
-  assert.equal(verifyAuditBundle(bundle).ok, true);
+  assert.equal(AuditBundles.verify(bundle).ok, true);
 
   const badEdge = {
     ...graph,
     edges: [{ ...graph.edges[0]!, delegationEventHash: '0'.repeat(64) }],
   };
-  const verdict = verifyAuditBundle({ ...bundle, graph: badEdge });
+  const verdict = AuditBundles.verify({ ...bundle, graph: badEdge });
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.some((problem) => problem.code === 'GRAPH_INVALID'));
 
-  const missingSession = verifyAuditBundle({
+  const missingSession = AuditBundles.verify({
     ...bundle,
     sessions: [bundle.sessions[0]!],
   });
@@ -173,11 +169,11 @@ test('m16-bundle-global-chain：证书绑定的是全局链的签发时前缀', 
   const eventsB = [eventOf('b', 1)];
   await chain.append({ sessionId: 'a', action: { kind: 'checkpoint', label: 'a', eventCount: 1 } });
   await chain.append({ sessionId: 'a', action: { kind: 'checkpoint', label: 'a2', eventCount: 2 } });
-  const certA = buildExecutionCertificateFor(eventsA, chain.export());
+  const certA = buildCertificateFor(eventsA, chain.export());
   await chain.append({ sessionId: 'b', action: { kind: 'checkpoint', label: 'b', eventCount: 3 } });
   await chain.append({ sessionId: 'b', action: { kind: 'checkpoint', label: 'b2', eventCount: 4 } });
-  const certB = buildExecutionCertificateFor(eventsB, chain.export());
-  const bundle = buildAuditBundle({
+  const certB = buildCertificateFor(eventsB, chain.export());
+  const bundle = AuditBundles.build({
     runs: [
       { events: eventsA, certificate: certA },
       { events: eventsB, certificate: certB },
@@ -185,14 +181,14 @@ test('m16-bundle-global-chain：证书绑定的是全局链的签发时前缀', 
     receipts: chain.export(),
     exportedAt: '2026-11-06T00:00:00.000Z',
   });
-  const verdict = verifyAuditBundle(bundle, { trustStore });
+  const verdict = AuditBundles.verify(bundle, { trustStore });
   assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
 
   // 改全局链中第一条：前缀尾哈希必不匹配 + 链断。
   const tampered = chain.export().map((receipt, index) =>
     index === 0 ? { ...receipt, payload: { ...receipt.payload, sessionId: 'evil' } } : receipt,
   );
-  const bad = verifyAuditBundle({ ...bundle, receipts: tampered }, { trustStore });
+  const bad = AuditBundles.verify({ ...bundle, receipts: tampered }, { trustStore });
   assert.equal(bad.ok, false);
   assert.ok(
     bad.problems.some(
@@ -206,11 +202,11 @@ test('m16-bundle-signature：整包签名可离线验，事后加会话被拒，
   const signer = await JoseReceiptSigner.create({ kid: 'bundle-sign' });
   const trustStore = { 'bundle-sign': signer.publicSpki() };
   const events = [eventOf('s', 1)];
-  const bundle = buildAuditBundle({ runs: [{ events }], exportedAt: '2026-11-06T00:00:00.000Z' });
-  const signed = await signAuditBundle(bundle, signer);
-  assert.equal(verifyAuditBundle(signed, { trustStore }).ok, true);
+  const bundle = AuditBundles.build({ runs: [{ events }], exportedAt: '2026-11-06T00:00:00.000Z' });
+  const signed = await AuditBundles.sign(bundle, signer);
+  assert.equal(AuditBundles.verify(signed, { trustStore }).ok, true);
   assert.ok(
-    verifyAuditBundle(signed).problems.some((problem) => problem.code === 'UNPROVEN_ORIGIN'),
+    AuditBundles.verify(signed).problems.some((problem) => problem.code === 'UNPROVEN_ORIGIN'),
   );
 
   const forged = {
@@ -227,7 +223,7 @@ test('m16-bundle-signature：整包签名可离线验，事后加会话被拒，
     },
     signature: signed.signature,
   };
-  const verdict = verifyAuditBundle(forged, { trustStore });
+  const verdict = AuditBundles.verify(forged, { trustStore });
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
 });

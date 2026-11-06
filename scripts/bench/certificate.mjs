@@ -42,7 +42,7 @@ const merkleTimes = [];
 let root = '';
 for (let run = 0; run < 5; run += 1) {
   const started = performance.now();
-  const built = buildEventMerkle(events);
+  const built = EventMerkle.build(events);
   merkleTimes.push(performance.now() - started);
   root = built.root;
 }
@@ -50,26 +50,26 @@ for (let run = 0; run < 5; run += 1) {
 const certTimes = [];
 for (let run = 0; run < 5; run += 1) {
   const started = performance.now();
-  buildExecutionCertificate({ events, issuedAt: '2026-11-06T00:00:00.000Z' });
+  ExecutionCertificates.build({ events, issuedAt: '2026-11-06T00:00:00.000Z' });
   certTimes.push(performance.now() - started);
 }
-const certificate = buildExecutionCertificate({
+const certificate = ExecutionCertificates.build({
   events,
   issuedAt: '2026-11-06T00:00:00.000Z',
 });
 
 const proofTimes = [];
 const verifyTimes = [];
-const { leaves } = buildEventMerkle(events);
+const { leaves } = EventMerkle.build(events);
 for (let run = 0; run < 100; run += 1) {
   const index = (run * 97) % events.length;
   const started = performance.now();
-  const proof = proveLeafInclusion(leaves, index);
+  const proof = EventMerkle.proveLeaf(leaves, index);
   proofTimes.push(performance.now() - started);
   const verifyStarted = performance.now();
   const ok =
-    verifyInclusion(eventLeafHash(events[index]), proof) &&
-    verifyEventInclusion(certificate, events[index], proof);
+    EventMerkle.verifyInclusion(EventMerkle.leafHash(events[index]), proof) &&
+    ExecutionCertificates.verifyEventInclusion(certificate, events[index], proof);
   verifyTimes.push(performance.now() - verifyStarted);
   if (!ok) throw new Error(`包含证明失败：index=${index}`);
 }
@@ -83,15 +83,15 @@ const tamperChecks = [
 ];
 const detected = [];
 for (const [name, mutate] of tamperChecks) {
-  const verdict = verifyExecutionCertificate(mutate(events), certificate);
+  const verdict = ExecutionCertificates.verify(mutate(events), certificate);
   detected.push([name, verdict.ok === false, verdict.problems.map((problem) => problem.code).join(',')]);
 }
-const boundCertificate = buildExecutionCertificate({
+const boundCertificate = ExecutionCertificates.build({
   events,
   issuedAt: '2026-11-06T00:00:00.000Z',
   receipt: { issuerId: 'bench', receiptCount: COUNT, tailHash: '0'.repeat(64) },
 });
-const receiptMismatch = verifyExecutionCertificate(events, boundCertificate, {
+const receiptMismatch = ExecutionCertificates.verify(events, boundCertificate, {
   receipt: { issuerId: 'bench', receiptCount: COUNT, tailHash: '1'.repeat(64) },
 });
 

@@ -9,8 +9,8 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { test } from 'vitest';
 
-import { JoseReceiptSigner, ReceiptChain, verifyAuditPack } from '../../src/index.ts';
-import { jcs, payloadHashOf } from '../../src/receipts.ts';
+import { AuditPacks, JoseReceiptSigner, ReceiptChain } from '../../src/index.ts';
+import { Jcs } from '../../src/receipts.ts';
 import type { ActionReceipt, AuditPack } from '../../src/index.ts';
 
 const action = (n: number) => ({
@@ -40,7 +40,7 @@ const makeChain = (labels: readonly string[]): ActionReceipt[] => {
       previousReceiptHash: prev,
       action: { kind: 'tool_call', toolName: 'probe', argsDigest: label, ok: true } as const,
     };
-    prev = createHash('sha256').update(Buffer.from(jcs(payload), 'utf8')).digest('hex');
+    prev = createHash('sha256').update(Buffer.from(Jcs.serialize(payload), 'utf8')).digest('hex');
     return { payload, signature: null, anchors: [] };
   });
 }
@@ -61,7 +61,7 @@ test('m5-tamper-detect ①：改 payload 字段 ⇒ 后继 CHAIN_BREAK（payload
         : receipt,
     ),
   };
-  const verdict = verifyAuditPack(tampered);
+  const verdict = AuditPacks.verify(tampered);
   assert.equal(verdict.ok, false, 'payload 篡改必须被抓');
   assert.ok(verdict.problems.some((p) => p.code === 'CHAIN_BREAK'), JSON.stringify(verdict.problems));
 });
@@ -72,7 +72,7 @@ test('m5-tamper-detect ②：删首条 ⇒ SEQ_GAP + CHAIN_BREAK（防删头攻�
     exportedAt: 'x',
     receipts: makeChain(['a', 'b', 'c']).slice(1),
   };
-  const verdict = verifyAuditPack(missingFirst);
+  const verdict = AuditPacks.verify(missingFirst);
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.some((p) => p.code === 'CHAIN_BREAK'), '首条 previous ≠ 创世必须红');
   assert.ok(verdict.problems.some((p) => p.code === 'SEQ_GAP'), 'seq 从 2 开始必须红');
@@ -97,7 +97,7 @@ test('m5-tamper-detect ③：换锚点（令牌不内嵌载荷哈希）⇒ ANCHO
         : receipt,
     ),
   };
-  const verdict = verifyAuditPack(tampered);
+  const verdict = AuditPacks.verify(tampered);
   // 分层语义：换锚不破坏链结构（ok=true），但它是**合规档问题**——problems 必须点名、
   // compliant 必须为 false（缺锚/错锚的包是真包，但不合规）。
   assert.ok(
@@ -113,14 +113,14 @@ test('m5-tamper-detect ④：重排两条 ⇒ SEQ_GAP（顺序即事实）', asy
     ...pack,
     receipts: [pack.receipts[1]!, pack.receipts[0]!, ...pack.receipts.slice(2)],
   };
-  const verdict = verifyAuditPack(reordered);
+  const verdict = AuditPacks.verify(reordered);
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.some((p) => p.code === 'SEQ_GAP'), JSON.stringify(verdict.problems.slice(0, 3)));
 });
 
 test('诚实签名语义：无信任根 ⇒ signatureChecked:false + UNPROVEN_ORIGIN（不静默）', async () => {
   const pack = await signedPack();
-  const noTrust = verifyAuditPack(pack);
+  const noTrust = AuditPacks.verify(pack);
   assert.equal(noTrust.signatureChecked, false, '没查绝不说成查过');
   assert.ok(noTrust.problems.some((p) => p.code === 'UNPROVEN_ORIGIN'));
 });
@@ -139,12 +139,12 @@ test('有信任根 + 锚定 ⇒ 全链验签通过且 compliant（合规档全�
         anchoredAt: '2026-11-04T00:00:00Z',
         token: Buffer.concat([
           Buffer.from('fake-tsa-response|'),
-          Buffer.from(payloadHashOf(receipt.payload), 'hex'),
+          Buffer.from(ReceiptChain.hashOf(receipt.payload), 'hex'),
         ]).toString('base64'),
       },
     ],
   }));
-  const verdict = verifyAuditPack(
+  const verdict = AuditPacks.verify(
     { issuerId: 'issuer-K', exportedAt: 'x', receipts },
     { 'k-fix': spki },
   );

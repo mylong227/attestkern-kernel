@@ -21,7 +21,7 @@ export { createOmniKernel } from './kernel/bootstrap/createOmniKernel.ts';
 // M5 立信（回执链）：顶层只放最小运行时核心 + 核心类型（含 M11 `createOmniKernel` 共 60/60）；
 // 完整面经 @omniharness/kernel/receipts。
 export { ReceiptChain } from './kernel/receipts/receiptChain.ts';
-export { verifyAuditPack } from './kernel/receipts/auditPack.ts';
+export { AuditPacks } from './kernel/receipts/auditPack.ts';
 export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner.ts';
 export type { ActionReceipt } from './contracts/ports/receipts/actionReceipt.ts';
 export type { ReceiptPayload } from './contracts/ports/receipts/receiptPayload.ts';

@@ -7,8 +7,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ReceiptChain, verifyAuditPack } from '../../src/index.ts';
-import { payloadHashOf } from '../../src/receipts.ts';
+import { AuditPacks, ReceiptChain } from '../../src/index.ts';
+
 
 test('math.receipts.linear：随机并发下 seq 连续且前驱成链', async () => {
   const trials = 15;
@@ -45,10 +45,10 @@ test('math.receipts.linear：随机并发下 seq 连续且前驱成链', async (
     for (let index = 1; index < receipts.length; index += 1) {
       assert.equal(
         receipts[index]?.payload.previousReceiptHash,
-        payloadHashOf(receipts[index - 1]!.payload),
+        ReceiptChain.hashOf(receipts[index - 1]!.payload),
       );
     }
-    const verdict = verifyAuditPack({
+    const verdict = AuditPacks.verify({
       issuerId: 'prop-issuer',
       exportedAt: '2026-11-06T00:00:00.000Z',
       receipts,
@@ -70,7 +70,7 @@ test('math.receipts.summary：任意时刻摘要与链尾一致', async () => {
       assert.equal(snapshot.issuerId, 'summary-issuer');
       assert.equal(snapshot.receiptCount, step + 1);
       assert.equal(snapshot.tailHash, chain.tailHash());
-      assert.equal(snapshot.tailHash, payloadHashOf(chain.export().at(-1)!.payload));
+      assert.equal(snapshot.tailHash, ReceiptChain.hashOf(chain.export().at(-1)!.payload));
     }
   }
 });

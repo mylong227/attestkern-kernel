@@ -17,11 +17,11 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import {
+  AuditPacks,
   AutoApproval,
   MemoryStorage,
   MockModel,
   PassthroughSandbox,
-  verifyAuditPack,
   type AuditPack,
   type EventPort,
   type ModelPort,
@@ -29,9 +29,9 @@ import {
 } from '../../src/index.ts';
 import { createOmniKernel, type OmniKernel } from '../../src/embed.ts';
 import {
-  verifyAuditBundle,
-  verifyDisclosurePack,
-  verifyExecutionCertificate,
+  AuditBundles,
+  DisclosurePacks,
+  ExecutionCertificates,
   type SignedAuditBundle,
   type SignedDisclosurePack,
   type SignedExecutionCertificate,
@@ -153,7 +153,7 @@ test('m11-embed-one-call：一次调用装配主循环 + 工作台 + 回执，�
     assert.ok(pack !== undefined);
     assert.equal(pack?.receipts.length, receiptCount);
     assert.ok(pack?.receipts.every((receipt) => receipt.payload.action.kind === 'tool_call'));
-    const verdict = verifyAuditPack(pack, kernel.receipts?.trustStore() ?? {});
+    const verdict = AuditPacks.verify(pack, kernel.receipts?.trustStore() ?? {});
     assert.equal(verdict.ok, true, `审计包应复核通过：${JSON.stringify(verdict.problems)}`);
     assert.equal(verdict.signatureChecked, true);
     assert.equal(verdict.receiptCount, receiptCount);
@@ -494,7 +494,7 @@ test('m11-embed-receipts-persist：回执跨重启续链，密钥与信任根不
     assert.ok((second.receipts?.chain.length() ?? 0) > count, '续链后条数应继续增长');
     const pack = second.receipts?.pack();
     assert.ok(pack !== undefined);
-    const verdict = verifyAuditPack(pack, second.receipts?.trustStore() ?? {});
+    const verdict = AuditPacks.verify(pack, second.receipts?.trustStore() ?? {});
     assert.equal(verdict.ok, true, `续链后的审计包应复核通过：${JSON.stringify(verdict.problems)}`);
     assert.equal(verdict.signatureChecked, true);
   } finally {
@@ -602,7 +602,7 @@ test('m11-embed-execution-certificate：运行级证书自动落盘并可离线�
     const events = await kernel.agent.eventsOf(result.sessionId);
     const trustStore = kernel.receipts?.trustStore() ?? {};
     const binding = kernel.receipts?.chain.summary();
-    const verdict = verifyExecutionCertificate(events, signed, {
+    const verdict = ExecutionCertificates.verify(events, signed, {
       trustStore,
       ...(binding === undefined ? {} : { receipt: binding }),
     });
@@ -612,14 +612,14 @@ test('m11-embed-execution-certificate：运行级证书自动落盘并可离线�
     const tampered = events.map((event, index) =>
       index === 0 ? { ...event, payload: { tampered: true } } : event,
     );
-    const bad = verifyExecutionCertificate(tampered, signed, { trustStore });
+    const bad = ExecutionCertificates.verify(tampered, signed, { trustStore });
     assert.equal(bad.ok, false);
     assert.ok(bad.problems.some((problem) => problem.code === 'EVENT_ROOT_MISMATCH'));
 
     // 显式签发路径与自动落盘同一实现。
     const explicit = await kernel.certificate(result.sessionId);
     assert.equal(
-      verifyExecutionCertificate(events, explicit, { trustStore, ...(binding === undefined ? {} : { receipt: binding }) }).ok,
+      ExecutionCertificates.verify(events, explicit, { trustStore, ...(binding === undefined ? {} : { receipt: binding }) }).ok,
       true,
     );
   } finally {
@@ -643,7 +643,7 @@ test('m11-embed-full-audit-bundle：单文件审计包（事件+证书+回执）
     const exported = await kernel.exportAuditBundle([result.sessionId]);
     const signed = JSON.parse(await readFile(exported.bundlePath, 'utf8')) as SignedAuditBundle;
     const trust = JSON.parse(await readFile(exported.trustPath, 'utf8')) as Record<string, string>;
-    const verdict = verifyAuditBundle(signed, { trustStore: trust });
+    const verdict = AuditBundles.verify(signed, { trustStore: trust });
     assert.equal(verdict.ok, true, `单文件审计包应复核通过：${JSON.stringify(verdict.problems)}`);
     assert.equal(signed.bundle.sessions.length, 1);
     assert.equal(signed.bundle.sessions[0]?.sessionId, result.sessionId);
@@ -657,7 +657,7 @@ test('m11-embed-full-audit-bundle：单文件审计包（事件+证书+回执）
       ...(session.events[0] as object),
       payload: { tampered: true },
     };
-    assert.equal(verifyAuditBundle(tampered, { trustStore: trust }).ok, false);
+    assert.equal(AuditBundles.verify(tampered, { trustStore: trust }).ok, false);
   } finally {
     await kernel.close();
   }
@@ -682,7 +682,7 @@ test('m11-embed-full-audit-bundle-multi：多会话共享 issuer 链时证书绑
     const trust = JSON.parse(await readFile(exported.trustPath, 'utf8')) as Record<string, string>;
     assert.equal(signed.bundle.sessions.length, 2);
     assert.ok((signed.bundle.receipts?.length ?? 0) >= 1, '全局链应随包导出');
-    const verdict = verifyAuditBundle(signed, { trustStore: trust });
+    const verdict = AuditBundles.verify(signed, { trustStore: trust });
     assert.equal(verdict.ok, true, `多会话审计包应复核通过：${JSON.stringify(verdict.problems)}`);
   } finally {
     await kernel.close();
@@ -722,7 +722,7 @@ test('m11-embed-disclosure-pack：只披露子集事件仍可离线复核，未�
     assert.ok(session.certificate.eventCount === events.length);
 
     // 第三方离线复核：子集事件 + 包含证明 + 回执前缀 + 整包签名。
-    const verdict = verifyDisclosurePack(signed, { trustStore: trust });
+    const verdict = DisclosurePacks.verify(signed, { trustStore: trust });
     assert.equal(verdict.ok, true, `披露包应复核通过：${JSON.stringify(verdict.problems)}`);
     assert.equal(exported.digest.length, 64);
 
@@ -734,7 +734,7 @@ test('m11-embed-disclosure-pack：只披露子集事件仍可离线复核，未�
       ...(tamperedSession.disclosed[0] as object),
       event: { ...(tamperedSession.disclosed[0]!.event as object), payload: { tampered: true } },
     };
-    assert.equal(verifyDisclosurePack(tampered, { trustStore: trust }).ok, false);
+    assert.equal(DisclosurePacks.verify(tampered, { trustStore: trust }).ok, false);
   } finally {
     await kernel.close();
   }
@@ -759,7 +759,7 @@ test('m11-embed-audit-bundle：导出 pack/trust/summary 三件套并可离线�
     const trust = JSON.parse(await readFile(bundle.trustPath, 'utf8')) as Record<string, string>;
     assert.ok(bundle.summaryPath !== undefined);
     const summary = JSON.parse(await readFile(bundle.summaryPath, 'utf8'));
-    const verdict = verifyAuditPack(pack, trust, summary);
+    const verdict = AuditPacks.verify(pack, trust, summary);
     assert.equal(verdict.ok, true, `三件套应复核通过：${JSON.stringify(verdict.problems)}`);
     assert.equal(verdict.signatureChecked, true);
     assert.equal(verdict.receiptCount, kernel.receipts?.chain.length());

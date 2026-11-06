@@ -12,6 +12,7 @@
     "ApprovalPort",
     "ApprovalRequest",
     "AuditPack",
+    "AuditPacks",
     "AuditPackVerdict",
     "AutoApproval",
     "BudgetExceededError",
@@ -58,7 +59,6 @@
     "ToolDefinition",
     "ToolInputSink",
     "ToolPort",
-    "ToolResult",
-    "verifyAuditPack"
+    "ToolResult"
   ]
 }

@@ -23,40 +23,41 @@ export interface Rfc3161AnchorOptions {
   readonly timeoutMs?: number | undefined;
 }
 
-// ---- 最小 DER 编码（只覆盖 TSQ 需要的形态） ----
-
-/** DER 长度头。 */
-const derLength = (len: number): Buffer => {
-  if (len < 0x80) return Buffer.from([len]);
-  const bytes: number[] = [];
-  let v = len;
-  while (v > 0) {
-    bytes.unshift(v & 0xff);
-    v >>= 8;
-  }
-  return Buffer.from([0x80 | bytes.length, ...bytes]);
-}
-
-/** DER TLV。 */
-const tlv = (tag: number, content: Buffer): Buffer => {
-  return Buffer.concat([Buffer.from([tag]), derLength(content.length), content]);
-}
-
-/** DER OID（sha256 = 2.16.840.1.101.3.4.2.1）。 */
-const SHA256_OID = Buffer.from([0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01]);
-
-/** 构造最小 TimeStampReq（certReq=true）。 */
-export const timeStampRequest = (payloadHashHex: string): Buffer => {
-  const hash = Buffer.from(payloadHashHex, 'hex');
-  const algoId = tlv(0x30, SHA256_OID); // SEQUENCE { OID }（无参数）
-  const imprint = tlv(0x30, Buffer.concat([algoId, tlv(0x04, hash)]));
-  const version = tlv(0x02, Buffer.from([0x01])); // INTEGER 1
-  const certReq = tlv(0x01, Buffer.from([0xff])); // BOOLEAN TRUE
-  const nonce = tlv(0x02, Buffer.from(randomBytes(8)));
-  return tlv(0x30, Buffer.concat([version, imprint, nonce, certReq]));
-}
-
+/** RFC 3161 TSA 锚定器（实例 = 绑定一个 TSA 端点；静态 = 最小 DER/TSQ 编码）。 */
 export class Rfc3161Anchor implements AnchorPort {
+  // ---- 最小 DER 编码（只覆盖 TSQ 需要的形态） ----
+
+  /** DER OID（sha256 = 2.16.840.1.101.3.4.2.1）。 */
+  private static readonly SHA256_OID = Buffer.from([0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01]);
+
+  /** DER 长度头。 */
+  private static derLength(len: number): Buffer {
+    if (len < 0x80) return Buffer.from([len]);
+    const bytes: number[] = [];
+    let v = len;
+    while (v > 0) {
+      bytes.unshift(v & 0xff);
+      v >>= 8;
+    }
+    return Buffer.from([0x80 | bytes.length, ...bytes]);
+  }
+
+  /** DER TLV。 */
+  private static tlv(tag: number, content: Buffer): Buffer {
+    return Buffer.concat([Buffer.from([tag]), Rfc3161Anchor.derLength(content.length), content]);
+  }
+
+  /** 构造最小 TimeStampReq（certReq=true）。 */
+  public static timeStampRequest(payloadHashHex: string): Buffer {
+    const hash = Buffer.from(payloadHashHex, 'hex');
+    const algoId = Rfc3161Anchor.tlv(0x30, Rfc3161Anchor.SHA256_OID); // SEQUENCE { OID }（无参数）
+    const imprint = Rfc3161Anchor.tlv(0x30, Buffer.concat([algoId, Rfc3161Anchor.tlv(0x04, hash)]));
+    const version = Rfc3161Anchor.tlv(0x02, Buffer.from([0x01])); // INTEGER 1
+    const certReq = Rfc3161Anchor.tlv(0x01, Buffer.from([0xff])); // BOOLEAN TRUE
+    const nonce = Rfc3161Anchor.tlv(0x02, Buffer.from(randomBytes(8)));
+    return Rfc3161Anchor.tlv(0x30, Buffer.concat([version, imprint, nonce, certReq]));
+  }
+
   private readonly fetchImpl: typeof fetch;
 
   public constructor(private readonly options: Rfc3161AnchorOptions) {
@@ -73,7 +74,7 @@ export class Rfc3161Anchor implements AnchorPort {
       const response = await this.fetchImpl(url, {
         method: 'POST',
         headers: { 'content-type': 'application/timestamp-query' },
-        body: new Uint8Array(timeStampRequest(payloadHash)),
+        body: new Uint8Array(Rfc3161Anchor.timeStampRequest(payloadHash)),
         signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000),
       });
       if (!response.ok) {

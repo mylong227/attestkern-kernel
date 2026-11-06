@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'vitest';
 
-import { jcs, JcsError } from '../../src/kernel/receipts/jcs.ts';
+import { Jcs, JcsError } from '../../src/kernel/receipts/jcs.ts';
 
 describe('JCS RFC 8785 conformance', () => {
   test('向量 1（附录 B）：数字 / 字符串 / 字面量混合对象逐字节一致', () => {
@@ -18,7 +18,7 @@ describe('JCS RFC 8785 conformance', () => {
       literals: [null, true, false],
     };
     assert.equal(
-      jcs(input),
+      Jcs.serialize(input),
       '{"literals":[null,true,false],"numbers":[333333333.3333333,1e+30,4.5,0.002,1e-27],' +
         '"string":"€$\\u000f\\nA\'B\\"\\\\\\\\\\"/"}',
     );
@@ -36,7 +36,7 @@ describe('JCS RFC 8785 conformance', () => {
       'ö': 'Latin Small Letter O With Diaeresis',
       emoji: 'Non-BMP Unicode',
     };
-    const out = jcs(input);
+    const out = Jcs.serialize(input);
     const indexOfKey = (key: string): number => out.indexOf(`"${key}":`);
     const order = ['\r', '1', 'emoji', '\u0080', 'ö', '€', 'דּ'].map(indexOfKey);
     for (let i = 1; i < order.length; i++) {
@@ -48,11 +48,11 @@ describe('JCS RFC 8785 conformance', () => {
   });
 
   test('向量 3：字符串转义（引号 / 反斜杠 / 控制字符 / 保留缩写）', () => {
-    assert.equal(jcs({ s: '"\\/\b\f\n\r\t"' }), '{"s":"\\"\\\\/\\b\\f\\n\\r\\t\\""}');
+    assert.equal(Jcs.serialize({ s: '"\\/\b\f\n\r\t"' }), '{"s":"\\"\\\\/\\b\\f\\n\\r\\t\\""}');
   });
 
   test('向量 4：-0 归一为 0（ECMAScript Number::toString）', () => {
-    assert.equal(jcs({ z: -0 }), '{"z":0}');
+    assert.equal(Jcs.serialize({ z: -0 }), '{"z":0}');
   });
 
   test('向量 5：嵌套结构保持数组序、对象键排序、深度组合', () => {
@@ -60,22 +60,22 @@ describe('JCS RFC 8785 conformance', () => {
       outer: { z: 1, a: [2, { y: true, b: null }] },
       'k': [1, 2, 3],
     };
-    assert.equal(jcs(input), '{"k":[1,2,3],"outer":{"a":[2,{"b":null,"y":true}],"z":1}}');
+    assert.equal(Jcs.serialize(input), '{"k":[1,2,3],"outer":{"a":[2,{"b":null,"y":true}],"z":1}}');
   });
 
   test('向量 6（解析等价类）：语义相同的两个 JSON 产生同一字节', () => {
     // 复核场景：签发方与收证方从不同 JSON 文本解析出同构对象 → JCS 字节必须一致。
     const a: unknown = JSON.parse('{"b":2,"a":1}');
     const b: unknown = JSON.parse('{"a":1,"b":2}');
-    assert.equal(jcs(a), jcs(b));
+    assert.equal(Jcs.serialize(a), Jcs.serialize(b));
   });
 
   test('fail-closed：NaN / Infinity / 顶层 undefined / 函数 抛 JcsError', () => {
-    assert.throws(() => jcs({ x: Number.NaN }), JcsError);
-    assert.throws(() => jcs({ x: Number.POSITIVE_INFINITY }), JcsError);
-    assert.throws(() => jcs(undefined), JcsError);
-    assert.throws(() => jcs({ f: () => 1 }), JcsError);
+    assert.throws(() => Jcs.serialize({ x: Number.NaN }), JcsError);
+    assert.throws(() => Jcs.serialize({ x: Number.POSITIVE_INFINITY }), JcsError);
+    assert.throws(() => Jcs.serialize(undefined), JcsError);
+    assert.throws(() => Jcs.serialize({ f: () => 1 }), JcsError);
     // 对象字段里的 undefined 按 JSON 值域跳过（与 JSON.stringify 一致）
-    assert.equal(jcs({ a: undefined, b: 1 }), '{"b":1}');
+    assert.equal(Jcs.serialize({ a: undefined, b: 1 }), '{"b":1}');
   });
 });

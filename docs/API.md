@@ -17,7 +17,7 @@ import { createOmniKernel } from '@omniharness/kernel';  // 顶层：稳定面�
 import type { OmniKernelInput } from '@omniharness/kernel/embed'; // 完整选项/句柄类型（同一实现的类型面）
 import { ... } from '@omniharness/kernel/workbench';     // 工作台服务器（宿主进程，依赖 node:http）
 import { ... } from '@omniharness/kernel/workbench-view'; // 纯投影（浏览器安全，零 node:）
-import { ... } from '@omniharness/kernel/receipts';      // 回执链完整面（含 jcs / TrustStore / payloadHashOf）
+import { ... } from '@omniharness/kernel/receipts';      // 回执链完整面（含 jcs / TrustStore / ReceiptChain.hashOf）
 import { ... } from '@omniharness/kernel/sandbox';       // OS 级沙箱族 + 能力探测表
 import { ... } from '@omniharness/kernel/governance';    // 出处出证（ProvenanceIssuer）
 import { ... } from '@omniharness/kernel/mcp';           // MCP 服务端装配（HTTP + stdio runner）
@@ -232,7 +232,7 @@ await kernel.receipts?.flush();
 // 存档：<workspace>/.omniharness/receipts/my-audit-chain.jsonl（一行一条，append-only）
 // 私钥：<workspace>/.omniharness/receipts/my-audit-chain.jsonl.key.pem（0600，勿提交）
 const pack = kernel.receipts?.pack();
-verifyAuditPack(pack, kernel.receipts?.trustStore()); // 本进程即可离线复核
+AuditPacks.verify(pack, kernel.receipts?.trustStore()); // 本进程即可离线复核
 await kernel.close();
 
 // 下一个进程（同工作区、同 issuerId、同 persist 路径）：
@@ -262,9 +262,9 @@ const result = await kernel.runTask('改代码并跑测试');
 const signed = await kernel.certificate(result.sessionId);
 
 // 收证方离线复核（事件流 + 证书 + 信任根）：
-import { verifyExecutionCertificate } from '@omniharness/kernel/receipts';
+import { ExecutionCertificates.verify } from '@omniharness/kernel/receipts';
 const events = await kernel.agent.eventsOf(result.sessionId);
-const verdict = verifyExecutionCertificate(events, signed, {
+const verdict = ExecutionCertificates.verify(events, signed, {
   trustStore: kernel.receipts?.trustStore(),
   // 可选：把签发时刻的链尾摘要钉进来（防「事件流与回执链不是同一次运行」）
   receipt: kernel.receipts?.chain.summary(),
@@ -283,7 +283,7 @@ const bundle = await kernel.receipts?.exportBundle(); // 可选显式目录
 // <directory>/trust.json    { kid: SPKI PEM }（自签场景）
 // <directory>/summary.json  链尾摘要签名（未签名链不产出此文件）
 // 第三方零出网复核（两种实现互为对照）：
-//   verifyAuditPack(pack, trust, summary)
+//   AuditPacks.verify(pack, trust, summary)
 //   node scripts/verifyReceipts.mjs pack.json trust.json
 ```
 
@@ -298,9 +298,9 @@ const bundle = await kernel.receipts?.exportBundle(); // 可选显式目录
 const exported = await kernel.exportAuditBundle([result.sessionId]);
 // <dir>/bundle.json   已签名 AuditBundle（事件 + 证书 + 回执 [+ 执行图]）
 // <dir>/trust.json    { kid: SPKI PEM }
-// <dir>/digest.txt    auditBundleDigest(bundle)（可公告/锚定）
+// <dir>/digest.txt    AuditBundles.digest(bundle)（可公告/锚定）
 
-verifyAuditBundle(exported.signed, { trustStore: kernel.receipts?.trustStore() });
+AuditBundles.verify(exported.signed, { trustStore: kernel.receipts?.trustStore() });
 // 或零出网 CLI：node scripts/verifyBundle.mjs bundle.json trust.json
 ```
 
@@ -320,7 +320,7 @@ const exported = await kernel.exportDisclosurePack([
 // <dir>/disclosure.json  已签名 DisclosurePack（子集事件 + 各自包含证明 + 必需回执前缀）
 // <dir>/trust.json / digest.txt（JCS SHA-256，可公告/锚定）
 
-verifyDisclosurePack(exported.signed, { trustStore: kernel.receipts?.trustStore() });
+DisclosurePacks.verify(exported.signed, { trustStore: kernel.receipts?.trustStore() });
 // 或零出网 CLI（按 kind 自动识别审计包/披露包）：
 //   node scripts/verifyBundle.mjs disclosure.json trust.json
 ```
@@ -862,13 +862,13 @@ const summary = await chain.signSummary();   // { summary: {issuerId, receiptCou
 ### 5.2 离线复核（第三方，零出网）
 
 ```ts
-import { verifyAuditPack, payloadHashOf } from '@omniharness/kernel/receipts';
-const verdict = verifyAuditPack(pack, trustStore);
+import { AuditPacks.verify, ReceiptChain.hashOf } from '@omniharness/kernel/receipts';
+const verdict = AuditPacks.verify(pack, trustStore);
 
 // 尾条绑定（可选第三参）：把「应有几条 + 尾哈希」从带外可信通道钉进来。
 // 线性链里尾条没有后继来绑定它，只验链会被「改尾条 / 删尾条」骗过（ok:true）。
 const signed = await chain.signSummary();
-const pinned = verifyAuditPack(pack, trustStore, signed);
+const pinned = AuditPacks.verify(pack, trustStore, signed);
 // pinned.ok === false 且 problems 含 EXPECTED_MISMATCH ⇒ 条数/尾哈希与签发方摘要不符；
 // 含 SIGNATURE_INVALID ⇒ 摘要本身被改或签名不匹配；无信任根 ⇒ UNPROVEN_ORIGIN（没查≠通过）。
 // 或完全不信任本仓代码：node scripts/verifyReceipts.mjs pack.json trust.json
@@ -938,11 +938,11 @@ const view = new PromotionHistoryService(ledger, (entry) => HashChainPromotionLe
 
 ```ts
 import {
-  buildExecutionCertificate, signExecutionCertificate, verifyExecutionCertificate,
-  proveEventInclusion, verifyEventInclusion,
+  ExecutionCertificates.build, ExecutionCertificates.sign, ExecutionCertificates.verify,
+  EventMerkle.proveEvent, ExecutionCertificates.verifyEventInclusion,
 } from '@omniharness/kernel/receipts';
 
-const cert = buildExecutionCertificate({
+const cert = ExecutionCertificates.build({
   events,                                   // SessionEvent[]（同一会话）
   receipt: {                                // 可选：与回执链尾绑定
     issuerId: chain.summary().issuerId,
@@ -951,9 +951,9 @@ const cert = buildExecutionCertificate({
   },
   tools: runtime.tools.list(),              // 可选：绑定工具面
 });
-const signed = await signExecutionCertificate(cert, signer);
+const signed = await ExecutionCertificates.sign(cert, signer);
 
-const verdict = verifyExecutionCertificate(events, signed, {
+const verdict = ExecutionCertificates.verify(events, signed, {
   trustStore,                               // 无信任根 ⇒ UNPROVEN_ORIGIN（没查≠通过）
   receipt: { issuerId, receiptCount, tailHash },
 });
@@ -961,8 +961,8 @@ const verdict = verifyExecutionCertificate(events, signed, {
 // 证书被改 ⇒ SIGNATURE_INVALID；事件流与回执链不同源 ⇒ RECEIPT_BINDING_MISMATCH。
 
 // 单条事件溯源（不必交出整份日志）
-const proof = proveEventInclusion(events, 42);
-verifyEventInclusion(cert, events[42], proof); // true
+const proof = EventMerkle.proveEvent(events, 42);
+ExecutionCertificates.verifyEventInclusion(cert, events[42], proof); // true
 ```
 
 开销（10k 事件实测）：建树/证书约 0.8–0.9 s（一次性，宿主显式导出时付），单条验证 ~0.5 ms。
@@ -973,18 +973,18 @@ verifyEventInclusion(cert, events[42], proof); // true
 把多次运行（父会话 + 子代理/工作流）组织成一张**可验证的树**：节点是执行证书，边是父事件流里真实存在的委派事件。
 
 ```ts
-import { buildExecutionGraph, signExecutionGraph, verifyExecutionGraph } from '@omniharness/kernel/receipts';
+import { ExecutionGraphs.build, ExecutionGraphs.sign, ExecutionGraphs.verify } from '@omniharness/kernel/receipts';
 
-const graph = buildExecutionGraph({
+const graph = ExecutionGraphs.build({
   runs: [{ events: parentEvents }, { events: childEvents }],
   edges: [{
     parentSessionId: 'root',
     childSessionId: 'child',
-    delegationEventHash: eventLeafHash(delegationEvent), // 锚定到父事件
+    delegationEventHash: EventMerkle.leafHash(delegationEvent), // 锚定到父事件
   }],
 });
-const signedGraph = await signExecutionGraph(graph, signer);
-const verdict = verifyExecutionGraph(signedGraph, [
+const signedGraph = await ExecutionGraphs.sign(graph, signer);
+const verdict = ExecutionGraphs.verify(signedGraph, [
   { events: parentEvents }, { events: childEvents },
 ], { trustStore });
 // 结构要求：单根、无环、每个子节点恰一个父；委派哈希未命中 ⇒ DELEGATION_MISMATCH。
@@ -995,9 +995,9 @@ const verdict = verifyExecutionGraph(signedGraph, [
 把「事件流 + 执行证书 + 回执链 + 执行图」打成一个可交付的 JSON，第三方一次复核：
 
 ```ts
-import { buildAuditBundle, signAuditBundle, verifyAuditBundle, auditBundleDigest } from '@omniharness/kernel/receipts';
+import { AuditBundles.build, AuditBundles.sign, AuditBundles.verify, AuditBundles.digest } from '@omniharness/kernel/receipts';
 
-const bundle = buildAuditBundle({
+const bundle = AuditBundles.build({
   runs: [
     { events: rootEvents, receipts: rootChain.export() },
     { events: childEvents, receipts: childChain.export() },
@@ -1005,9 +1005,9 @@ const bundle = buildAuditBundle({
   graph,                                  // 可选：M15 执行图
   exportedAt: '2026-11-06T00:00:00.000Z',
 });
-const signed = await signAuditBundle(bundle, signer);   // 可选：整包签名
-const verdict = verifyAuditBundle(signed, { trustStore }); // 事件证书/回执链/图/签名一次跑完
-auditBundleDigest(bundle);                                // 供外部公告/锚定
+const signed = await AuditBundles.sign(bundle, signer);   // 可选：整包签名
+const verdict = AuditBundles.verify(signed, { trustStore }); // 事件证书/回执链/图/签名一次跑完
+AuditBundles.digest(bundle);                                // 供外部公告/锚定
 
 // 命令行离线复核（零出网）
 // node scripts/verifyBundle.mjs bundle.json trust.json
@@ -1019,11 +1019,11 @@ auditBundleDigest(bundle);                                // 供外部公告/锚
 
 ```ts
 import {
-  buildDisclosurePack, signDisclosurePack, verifyDisclosurePack,
-  disclosurePackDigest,
+  DisclosurePacks.build, DisclosurePacks.sign, DisclosurePacks.verify,
+  DisclosurePacks.digest,
 } from '@omniharness/kernel/receipts';
 
-const pack = buildDisclosurePack({
+const pack = DisclosurePacks.build({
   runs: [
     // events 是全量流（只做证明源，不整体出包）；indices 指要披露的下标（0 起）。
     { events: sessionEvents, indices: [0, 4], certificate }, // 证书缺省按流重建
@@ -1031,9 +1031,9 @@ const pack = buildDisclosurePack({
   receipts: issuerChain.export(),     // 全局链；按证书绑定裁剪为必需前缀
   exportedAt: '2026-11-06T00:00:00.000Z',
 });
-const signed = await signDisclosurePack(pack, signer);
-const verdict = verifyDisclosurePack(signed, { trustStore });
-disclosurePackDigest(pack);           // 供外部公告/锚定
+const signed = await DisclosurePacks.sign(pack, signer);
+const verdict = DisclosurePacks.verify(signed, { trustStore });
+DisclosurePacks.digest(pack);           // 供外部公告/锚定
 ```
 
 复核层序：形状 → 证书自洽 → 逐条包含证明（叶子重算 + 根/条数比对）→ 回执前缀链 →
