@@ -1,10 +1,21 @@
 # OmniKernel
 
-> **可嵌入的 agent 内核：可审计、fail-closed、模型中立。**
+> **可嵌入的 agent 中枢：模型是大脑，内核是中枢神经系统，应用只是壳。**
+> 可审计、fail-closed、模型中立。
 
 OmniKernel 是从 [OmniHarness](https://github.com/mylong227/OmniHarness) 切出的独立内核项目。
-它只做三件事：**跑 agent 主循环、管住工具与审批、把每一步落成可回放的事件**。
-CLI / Web / Desktop 留在 OmniHarness——**应用是内核的第一个消费者，不是内核的上游**。
+中枢只做三件事：
+
+1. **让大脑看得准（所见即所得）**——上下文组装 / repo 地图 / 语义检索 / 技能 / 长期记忆，
+   把「所见」准确组装给模型，而不是让它裸猜；
+2. **让大脑动得了手（每步可审计）**——跑 agent 主循环、管住工具与审批，把每一步落成可回放的事件；
+3. **让想错的拦得住（可验证而非口说）**——证据台账 / 完成闸门 fail-closed / 签名回执链 /
+   RLVR 可验证奖励晋升台账；内核不承诺「生成时正确」，承诺「可验证、可拦截、可晋升」。
+
+大脑由 `ModelPort` 可插拔（OpenAI 兼容 / Anthropic / llama.cpp / 自写适配器同权）；
+CLI / Web / Desktop 是壳，留在 OmniHarness——**应用是内核的第一个消费者，不是内核的上游**。
+谁负责什么、通没通电、还有哪些域待从原项目迁入：见
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) §7「组织架构图谱」（目录 = 内容域，层级 = 组织）。
 
 ## 四个不变量
 
@@ -94,6 +105,7 @@ M11 把顶层第 60 位给了 `createOmniKernel`（`AgentFactory` 下沉为内�
 边界事实见 [docs/BOUNDARY.md](docs/BOUNDARY.md)；**下一版做什么、凭什么算做完**见
 [docs/ROADMAP.md](docs/ROADMAP.md)（唯一规划源，`npm run plan:check` 对账）；
 **代码怎么分层、依赖往哪走**见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；
+**每个目录属于哪个职能组、负责什么、通没通电**见同文件 §7「组织架构图谱」；
 **算法不变量与覆盖边界**见 [docs/MATH.md](docs/MATH.md)。
 
 ## 开发
