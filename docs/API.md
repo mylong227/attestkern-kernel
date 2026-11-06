@@ -27,7 +27,7 @@ import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工
 | 子路径 | 给谁用 | 一句话 |
 | ------ | ------ | ------ |
 | 顶层 | 所有宿主 | 内核主循环、组合根、`createOmniKernel`、回执核心、审批/沙箱基线件 |
-| `embed` | **宿主（类型面）** | `OmniKernel` / 选项 / 句柄类型（与顶层同一实现） |
+| `embed` | **宿主（类型面）** | `OmniKernel` / 选项 / 句柄类型（`createOmniKernel` 的完整类型面；函数本身在顶层） |
 | `workbench` | **宿主进程** | 工作台 HTTP 服务器 + 事件/提问双端口 Hub |
 | `workbench-view` | **浏览器** | `projectSession`/`mergeEvents` 纯投影（零 `node:`，可直接打包） |
 | `receipts` | 宿主 / 复核方 | 回执链完整 API（签发、锚定、规范化） |
@@ -72,8 +72,8 @@ try {
 | ---- | -------- | ---- | ----------- |
 | 主循环 + 内置工具/记忆/技能/计划/待办/检索 | 走 `ConfigFactory` 的完整内置装配（35 个左右工具，随配置变化） | `kernel.agent` / `kernel.runtime` | `config` 透传；`config.tools` 可整体替换工具面 |
 | 会话持久化 | `JsonlStorage(<workspace>/.omniharness/sessions)`，可按 `seq` 回放 | `kernel.storage` | `storage` 传 `MemoryStorage` / 自定义 `StoragePort` |
-| 工作台（SSE / state / answers / audit） | 回环 `127.0.0.1:0` 启动，`close()` 关闭 | `kernel.workbench.server` / `.hub` / `.url` | `workbench: false` 或 `{host,port,token,corsOrigin,discoverSessions}` |
-| 回执链 | 每次工具调用自动入链；缺省现场生成 Ed25519 并签名 | `kernel.receipts.pack()` / `.signSummary()` / `.trustStore()` | `receipts: false`；`sign:false` 如实未签名；可注入 `signer` / `anchor` |
+| 工作台（SSE / state / answers / audit） | 回环 `127.0.0.1:0` 启动，`close()` 关闭；文件型存储自动扫描历史会话（重启后侧边栏仍在） | `kernel.workbench.server` / `.hub` / `.url` | `workbench: false` 或 `{host,port,token,corsOrigin,discoverSessions}` |
+| 回执链 | 每次工具调用自动入链；缺省现场生成 Ed25519 并签名；`persist:true` 时跨重启续链 | `kernel.receipts.pack()` / `.signSummary()` / `.trustStore()` | `receipts: false`；`sign:false` 如实未签名；可注入 `signer` / `anchor` |
 | MCP 客户端 | 仅当 `mcpServers` 非空时连接（stdio / HTTP+SSE + auth），`close()` 反注册 | `kernel.mcp.tools` | `mcpServers` + `mcp.connector/timeoutMs/allowedServers` |
 | MCP **服务端**发布 | 缺省关闭；`mcpServe: true` 时回环启动 `/mcp`（与本地同一道审批/沙箱门禁） | `kernel.mcpServe.url` | `mcpServe: false`（缺省）/ `{host,port,path,token,corsOrigin}` |
 | 长期运行遥测（哈希链） | 缺省不构造；`telemetry: true` 落 `<workspace>/.omniharness/telemetry` | `kernel.telemetry.record/read/verify` | `telemetry: false` / `{dir,path}` / 注入 `RuntimeTelemetryPort` |
@@ -119,7 +119,7 @@ console.log(kernel.mcpServe?.url); // http://127.0.0.1:<port>/mcp
 | `mcp` | `{connector?, timeoutMs?, allowedServers?}` | MCP 客户端覆盖（测试可注入假连接器） |
 | `mcpServe` | `boolean \| {host, port, path, token, corsOrigin, bodyLimitBytes, readTimeoutMs}` | MCP **服务端**发布；缺省关（外部客户端调本内核时开） |
 | `telemetry` | `boolean \| {dir?, path?} \| RuntimeTelemetryPort` | 长期运行遥测；`true` 自动落盘哈希链，缺省沿用 `config.runtimeTelemetry` |
-| `receipts` | `boolean \| {issuerId?, signer?, sign?, anchor?, toolCalls?}` | `false` 关闭；缺省自动签工具回执 |
+| `receipts` | `boolean \| {issuerId?, signer?, sign?, anchor?, toolCalls?, persist?}` | `false` 关闭；缺省自动签工具回执；`persist:true` 落盘并跨重启续链 |
 
 **优先级**：顶层便利字段 > `config` 同名字段 > 本文件缺省值。`config` 里给 `events` /
 `userResponder` 时，工作台仍会收到事件（事件端口扇出），但提问桥以显式 `userResponder` 为准。
@@ -138,7 +138,8 @@ interface OmniKernel {
   mcp?: { bridge; tools: readonly string[] };
   mcpServe?: { server; host; port; url };
   receipts?: {
-    chain; issuerId; signed; anchored;
+    chain; issuerId; signed; anchored; persisted;
+    receiptsPath?; keyPath?;
     flush(): Promise<void>;
     pack(): AuditPack;
     signSummary(): Promise<SignedReceiptSummary>;
@@ -155,7 +156,8 @@ interface OmniKernel {
 ```
 
 `capabilities()` 的外形：`{ workspaceRoot, model, storage, tools, skills, longTermMemory, planMode,
-approvals, sandbox, workbench?, mcp?, mcpServe?, receipts?, embedding, evolution, native, telemetry }`。
+approvals, sandbox, workbench?, mcp?, mcpServe?, receipts?, embedding, evolution, native, telemetry }`；
+`receipts` 内含 `{issuerId, signed, anchored, persisted, count}`。
 它回答的是「这台内核此刻**真的**有哪些能力」，而不是「配置里写了什么」。
 
 ### 1.5 手动接线（完全控制端口）
@@ -207,10 +209,38 @@ runTask(
 | 一次接入（推荐） | **6 行核心**：选 `workspaceRoot` + `model`，`createOmniKernel` → `runTask` → `capabilities` → `close` | `m11-embed-minimal`：`examples/embed.mjs` 只经顶层、非注释代码 ≤60 行、只调一次 `createOmniKernel` |
 | 手动接线 | 约 25 行 `ConfigFactory` + 3 行工作台 + 4 行 MCP + 回执签发/导出各若干行；每多一种能力就多一段胶水 | `examples/headless.mjs` 保留为对照 |
 
-`tests/contract/embedOneCall.test.ts`（8 例）把「一次接入 = 全部能力」逐项钉住：工具回合、
-工作台投影、审计包真实验签、MCP 客户端连接/反注册、MCP 服务端发布、显式事件扇出、
-未签名回执语义、`config` 透传、非回环无令牌 fail-closed、遥测哈希链落盘。新增能力时
-**先加进 `./embed` 的装配与这份判据**，而不是让消费者再写一层。
+`tests/contract/embedOneCall.test.ts`（12 例）把「一次接入 = 全部能力」逐项钉住：工具回合、
+工作台投影/重启后发现历史会话、审计包真实验签、MCP 客户端连接/反注册、MCP 服务端发布、
+显式事件扇出、未签名回执语义、`config` 透传、非回环无令牌 fail-closed、遥测哈希链落盘、
+回执跨重启续链/篡改拒绝/丢钥拒绝。新增能力时**先加进 `./embed` 的装配与这份判据**，
+而不是让消费者再写一层。
+
+### 1.7 审计闭环：回执跨重启续链
+
+```ts
+const kernel = await createOmniKernel({
+  workspaceRoot,
+  model,
+  receipts: { persist: true, issuerId: 'my-audit-chain' },
+});
+
+await kernel.runTask('改代码并跑测试');
+await kernel.receipts?.flush();
+// 存档：<workspace>/.omniharness/receipts/my-audit-chain.jsonl（一行一条，append-only）
+// 私钥：<workspace>/.omniharness/receipts/my-audit-chain.jsonl.key.pem（0600，勿提交）
+const pack = kernel.receipts?.pack();
+verifyAuditPack(pack, kernel.receipts?.trustStore()); // 本进程即可离线复核
+await kernel.close();
+
+// 下一个进程（同工作区、同 issuerId、同 persist 路径）：
+const resumed = await createOmniKernel({ workspaceRoot, model, receipts: { persist: true, issuerId: 'my-audit-chain' } });
+resumed.receipts?.chain.length(); // = 上一进程条数；后续 append 从链尾继续，不分叉
+```
+
+fail-closed 语义（均已判据化）：存档坏行 / seq 断档 / 前驱不接 / 签名被改 ⇒ 启动失败；
+**有签名历史但密钥文件丢失** ⇒ 拒绝新建密钥冒充原签发身份；已签名链上 `sign:false` ⇒ 拒绝。
+并发边界：同一 `issuerId` 的存档是**单写者**语义（未实现跨进程锁）；多个内核进程同时写同一链
+会分叉——需要并行时给每个进程不同 `issuerId`，或在宿主侧串行化。
 
 ---
 
@@ -813,6 +843,42 @@ ledger.append({ name: 'skill-b', source: 'twist:a' });
 const view = new PromotionHistoryService(ledger, (entry) => HashChainPromotionLedger.hashOf(entry)).view();
 // view.rows[].verified：该行自算哈希 + prev 接链；view.rollbackTargets：可回滚快照锚点
 ```
+
+### 5.5 执行证书（proof-carrying execution，`@omniharness/kernel/receipts`）
+
+把「一次运行的事件流」变成离线可复核的证明：Merkle 根绑定内容/顺序/条数，可选绑定回执链尾，签名后可凭信任根验签；单条事件可生成包含证明。
+
+```ts
+import {
+  buildExecutionCertificate, signExecutionCertificate, verifyExecutionCertificate,
+  proveEventInclusion, verifyEventInclusion,
+} from '@omniharness/kernel/receipts';
+
+const cert = buildExecutionCertificate({
+  events,                                   // SessionEvent[]（同一会话）
+  receipt: {                                // 可选：与回执链尾绑定
+    issuerId: chain.summary().issuerId,
+    receiptCount: chain.summary().receiptCount,
+    tailHash: chain.summary().tailHash,
+  },
+  tools: runtime.tools.list(),              // 可选：绑定工具面
+});
+const signed = await signExecutionCertificate(cert, signer);
+
+const verdict = verifyExecutionCertificate(events, signed, {
+  trustStore,                               // 无信任根 ⇒ UNPROVEN_ORIGIN（没查≠通过）
+  receipt: { issuerId, receiptCount, tailHash },
+});
+// 篡改/删改/换序 ⇒ EVENT_ROOT_MISMATCH / EVENT_COUNT_MISMATCH；
+// 证书被改 ⇒ SIGNATURE_INVALID；事件流与回执链不同源 ⇒ RECEIPT_BINDING_MISMATCH。
+
+// 单条事件溯源（不必交出整份日志）
+const proof = proveEventInclusion(events, 42);
+verifyEventInclusion(cert, events[42], proof); // true
+```
+
+开销（10k 事件实测）：建树/证书约 0.8–0.9 s（一次性，宿主显式导出时付），单条验证 ~0.5 ms。
+研究底稿：[RESEARCH-2026-11B.md](RESEARCH-2026-11B.md)。
 
 ---
 

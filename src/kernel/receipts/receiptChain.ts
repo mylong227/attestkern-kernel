@@ -52,6 +52,11 @@ export interface ReceiptChainOptions {
   readonly anchor?: AnchorPort | undefined;
   /** 时钟（可注入，测试用）；缺省系统时钟。 */
   readonly now?: (() => string) | undefined;
+  /**
+   * 接管既有回执（跨重启续链）：必须满足同 issuer、seq 从 1 连续、前驱哈希逐条相接。
+   * 不满足即抛错（fail-closed）——审计链不接受「看起来能接上」的猜测。
+   */
+  readonly previous?: readonly ActionReceipt[] | undefined;
 }
 
 export class ReceiptChain implements ReceiptChainPort {
@@ -67,6 +72,53 @@ export class ReceiptChain implements ReceiptChainPort {
   public constructor(private readonly options: ReceiptChainOptions) {
     if (options.issuerId.trim() === '') {
       throw new Error('ReceiptChain 需要非空 issuerId（单 issuer 线性链的身份）');
+    }
+    if (options.previous !== undefined && options.previous.length > 0) {
+      this.adopt(options.previous);
+    }
+  }
+
+  /**
+   * 接管既有链并逐条校验（同 issuer / seq 连续 / 前驱 hash 相接 / receiptId 唯一）。
+   *
+   * 为什么在校验上 fail-closed：续链接管意味着「承认这些历史是本 issuer 的过去」。
+   * 若前驱断链或 seq 有洞，后续 append 会在一条已经不可复核的链上继续写，
+   * 比拒绝启动更糟——审计链宁可不写，也不做「看起来连续」的修补。
+   * @param receipts 既有回执（按链序）。
+   * @returns 无返回值。
+   * @throws Error issuer/seq/前驱/重复 id 任一不满足时抛出（带具体 seq）。
+   */
+  private adopt(receipts: readonly ActionReceipt[]): void {
+    const seen = new Set<string>();
+    let previousHash = GENESIS_HASH;
+    for (const [index, receipt] of receipts.entries()) {
+      const payload = receipt.payload;
+      const expectedSeq = index + 1;
+      if (payload.issuerId !== this.options.issuerId) {
+        throw new Error(
+          `ReceiptChain 续链失败 @seq ${String(payload.seq)}：issuerId "${payload.issuerId}" ` +
+            `≠ 当前链 "${this.options.issuerId}"（单 issuer 单链，不混链）`,
+        );
+      }
+      if (payload.seq !== expectedSeq) {
+        throw new Error(
+          `ReceiptChain 续链失败：第 ${String(expectedSeq)} 条回执 seq=${String(payload.seq)}（必须从 1 连续）`,
+        );
+      }
+      if (payload.previousReceiptHash !== previousHash) {
+        throw new Error(
+          `ReceiptChain 续链失败 @seq ${String(payload.seq)}：previousReceiptHash 与上一条 payloadHash 不相接`,
+        );
+      }
+      if (seen.has(payload.receiptId)) {
+        throw new Error(
+          `ReceiptChain 续链失败 @seq ${String(payload.seq)}：receiptId 重复（${payload.receiptId}）`,
+        );
+      }
+      seen.add(payload.receiptId);
+      previousHash = payloadHashOf(payload);
+      this.receipts.push(structuredClone(receipt));
+      this.tailHashes.push(previousHash);
     }
   }
 

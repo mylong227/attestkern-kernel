@@ -21,6 +21,24 @@
 锚定（非空且令牌内嵌本回执哈希）。
 ```
 
+### 1.1 签发侧持久化（M11 闭环）
+
+`createOmniKernel({ receipts: { persist: true, issuerId } })` 把链落到：
+
+```text
+<workspace>/.omniharness/receipts/<issuerId>.jsonl          # 一行一条 ActionReceipt（append-only）
+<workspace>/.omniharness/receipts/<issuerId>.jsonl.key.pem  # PKCS#8 PEM，0600（私钥，勿提交）
+```
+
+- 重启后 `ReceiptChain` 以 `previous` 接管既有回执：同 issuer、seq 连续、前驱相接、receiptId 唯一，
+  任一不满足即启动失败（`adopt` fail-closed）；
+- 有信任根时启动即对既有链跑一次 `verifyAuditPack`，签名被改/断链在启动期就红；
+- 有签名历史但密钥文件丢失 ⇒ 拒绝新建密钥冒充原签发身份；已签名链上 `sign:false` ⇒ 拒绝；
+- `.gitignore` 建议排除 `.omniharness/`；密钥不要进仓库（本仓已加）。
+- 边界：持久化只解决「跨重启续写」，**不承诺保留期/异地副本**（retention 仍属使用方，见 §3）；
+  同一 `issuerId` 是**单写者**语义（无跨进程锁）：多进程同时写同一链会分叉，需要并行时用不同
+  `issuerId` 或在宿主侧串行化。
+
 ## 2. 逐字段映射
 
 | 草案概念（ACTA-RECEIPTS） | 本实现（`src/contracts/ports/receipts/`） | 一致性说明 |
@@ -55,3 +73,22 @@
   重算、unproven 申报、signatureChecked）由本实现**逐条继承**；M6 将把它接上回执链并提公开面。
 - **遥测与晋升台账**：`HashChain`（NUL 分隔链）与 `HashChainPromotionLedger` 是本实现的
   前身；格式不同（无 JCS），不复用。
+
+## 5. 执行证书（运行级证明，M14）
+
+回执链覆盖「动作」，不覆盖模型消息/系统事件，也不绑定事件顺序与条数。执行证书补上这一层：
+
+| 绑定 | 字段 | 作用 |
+| ---- | ---- | ---- |
+| 事件内容+顺序+条数 | `eventRoot`（Merkle，叶子/内部域分离、奇数上提） | 改/删/换序必变 |
+| 会话 | `sessionId` | 防止跨会话拼接 |
+| 回执链尾 | `receipt {issuerId, receiptCount, tailHash}` | 事件流与动作链互相咬合 |
+| 工具面 | `toolSurfaceDigest`（可选） | 证明本次暴露的工具集 |
+| 签发方 | `signature`（对 `JCS(cert)`） | 凭信任根离线验签 |
+
+- 单条事件可生成**包含证明**（`proveEventInclusion` / `verifyEventInclusion`），
+  无需交出整份日志即可证明归属；
+- 安全边界：能证明完整性与顺序，**不能**证明内容本身为真；无外部 witness 时，
+  签发方仍可整体重写一份自洽的新历史（见 RESEARCH-2026-11B §3）。
+- 开销：10k 事件建树/证书约 0.8–0.9 s，单条验证 ~0.5 ms；宿主在导出审计包时显式调用，
+  不进入每步热路径。

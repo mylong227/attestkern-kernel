@@ -39,3 +39,32 @@ export type {
   ReceiptChainSummary,
   SignedReceiptSummary,
 } from './contracts/ports/receipts/receiptSummary.ts';
+export {
+  EMPTY_EVENT_ROOT,
+  buildEventMerkle,
+  eventLeafHash,
+  merkleRootOf,
+  proveEventInclusion,
+  proveLeafInclusion,
+  verifyInclusion,
+} from './kernel/receipts/eventMerkle.ts';
+export {
+  buildExecutionCertificate,
+  signExecutionCertificate,
+  toolSurfaceDigestOf,
+  verifyEventInclusion,
+  verifyExecutionCertificate,
+} from './kernel/receipts/executionCertificate.ts';
+export type {
+  BuildExecutionCertificateOptions,
+  VerifyExecutionCertificateOptions,
+} from './kernel/receipts/executionCertificate.ts';
+export type {
+  ExecutionCertificate,
+  ExecutionCertificateProblem,
+  ExecutionCertificateProblemCode,
+  ExecutionCertificateReceiptBinding,
+  ExecutionCertificateVerdict,
+  MerkleInclusionProof,
+  SignedExecutionCertificate,
+} from './contracts/ports/receipts/executionCertificate.ts';

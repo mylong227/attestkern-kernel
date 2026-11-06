@@ -2,6 +2,21 @@
 
 ## 0.1.0-alpha.6 — 2026-11-04
 
+### Added（执行证书：运行级可复核，M14，2026-11-06）
+
+- **事件 Merkle 树**（`@omniharness/kernel/receipts`）：JCS 规范化叶子 + 域分离哈希 +
+  奇数上提（不做末项复制，避免 `eventCount` 歧义）；`proveEventInclusion` /
+  `verifyInclusion` 支持**单事件溯源**（无需交出整份日志）。
+- **执行证书** `buildExecutionCertificate` / `signExecutionCertificate` /
+  `verifyExecutionCertificate`：绑定 `{sessionId, eventCount, eventRoot}`，可选绑定
+  回执链尾 `{issuerId, receiptCount, tailHash}` 与工具面摘要；签名对 `JCS(cert)`，
+  收证方凭信任根离线验签。篡改/删改/换序/跨会话/换回执尾分别返回可读问题码。
+- **研究底稿** [docs/RESEARCH-2026-11B.md](docs/RESEARCH-2026-11B.md)：问题、构造、
+  安全论证、10k 事件实测（建树/证书约 0.8–0.9 s，单条验证 ~0.5 ms）、明确未做
+  （witness 网络 / 公共透明日志 / 零知识选择性披露）。
+- 判据：`tests/contract/executionCertificate.test.ts`（5 例）+ 属性
+  `tests/property/merkleCertificate.property.test.ts`（5 属性）；ROADMAP `m14-execution-certificate`。
+
 ### Added（数学覆盖二期：调度 / 估算 / 覆盖率 / 回执并发，M13，2026-11-06）
 
 - 属性测试从 5 文件 / 20 属性扩到 **9 文件 / 32 属性**（零第三方依赖、固定 seed、失败按
@@ -36,8 +51,9 @@
   `@omniharness/kernel/embed`）：把「宿主真正用起来」所需的胶水收进内核一次——主循环、内置
   工具/记忆/技能/计划/检索、工作台 HTTP/SSE、MCP 客户端（`config.mcpServers`）、MCP 服务端
   发布（`mcpServe`，缺省关）、长期运行遥测（`telemetry`，缺省关）、回执链（每次工具调用
-  自动入链 + Ed25519 签名）一次装配；宿主只留 6 行（`examples/embed.mjs`）。此前这些接线
-  要每个宿主各写一遍（应用仓库的生成式对接面 + 122 文件 `kernel-compat` 的成因）。
+  自动入链 + Ed25519 签名）一次装配；文件型存储还会自动扫描历史会话（工作台重启后侧边栏
+  仍在）；宿主只留 6 行（`examples/embed.mjs`）。此前这些接线要每个宿主各写一遍
+  （应用仓库的生成式对接面 + 122 文件 `kernel-compat` 的成因）。
 - **BREAKING（顶层符号位交换）**：`AgentFactory` 移出顶层（下沉为内部件；`new Agent(runtime)`
   等价，且它从未被公开文档外的消费者使用），第 60 位让给 `createOmniKernel`；需要按运行时
   造 Agent 的调用方改用 `Agent` 构造器。`scripts/api-golden.json` 同批更新。
@@ -47,6 +63,11 @@
   `DenyApproval`、沙箱仍是 OS 隔离探测；工作台回环 `127.0.0.1:0`；MCP 未配置零连接。
 - **生命周期收口**：`close()` 幂等，按「取消在跑回合 → 关 MCP → 落回执 → 冲刷事件 → 关工作台」
   顺序释放；`config` 透传任意 `OmniHarnessConfig` 字段，新增内核能力不需要同步改接入接口。
+- **审计闭环（回执跨重启）**：`receipts.persist` 把回执链落到 `<workspace>/.omniharness/receipts/
+  <issuerId>.jsonl`（append-only）并持久化 Ed25519 私钥（0600）；重启时 `ReceiptChain.adopt`
+  逐条校验同 issuer / seq 连续 / 前驱相接后**续写不分叉**，启动即用 `verifyAuditPack` 复核既有链。
+  坏行 / 断链 / 签名被改 / 有签名历史但密钥丢失 / 已签名链上 `sign:false` 一律 fail-closed。
+  判据：`tests/contract/embedOneCall.test.ts` 的 `m11-embed-receipts-persist*`。
 - 判据：`tests/contract/embedOneCall.test.ts`（工具回合 + 工作台投影 + 审计包真实验签 +
   MCP 客户端连接/反注册 + MCP 服务端健康与关端口 + 事件扇出 + 未签名语义 + config 透传 +
   非回环无令牌 fail-closed）；`m11-embed-minimal` 机检示例只经顶层、≤60 行、只调一次

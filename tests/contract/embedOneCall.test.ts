@@ -11,7 +11,7 @@
  * 只经公开入口（顶层 `src/index.ts`；句柄类型经 `src/embed.ts`）与公开端口类型导入。
  */
 import assert from 'node:assert/strict';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readFile, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -392,5 +392,162 @@ test('m11-embed-telemetry：telemetry:true 自动落盘哈希链，record/verify
     await off.close();
   }
 });
+
+test('m11-embed-workbench-restart：文件型存储的会话在重启后仍出现在侧边栏', async () => {
+  const workspaceRoot = await workspace();
+  const baseInput = {
+    workspaceRoot,
+    model: new MockModel(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    receipts: false,
+  };
+  const first = await createOmniKernel({ ...baseInput, workbench: false });
+  let sessionId = '';
+  try {
+    sessionId = (await first.runTask('执行一条命令')).sessionId;
+  } finally {
+    await first.close();
+  }
+
+  // 第二个进程（同工作区）用缺省 JsonlStorage + 缺省工作台：历史会话应由目录扫描发现。
+  const second = await createOmniKernel(baseInput);
+  try {
+    const base = `http://${second.workbench?.host ?? '127.0.0.1'}:${String(second.workbench?.port ?? 0)}`;
+    const sessions = await getJson(`${base}/api/sessions`);
+    const rows = sessions['sessions'] as readonly { sessionId: string; source: string }[];
+    assert.ok(
+      rows.some((row) => row.sessionId === sessionId && row.source === 'discovered'),
+      `重启后应发现历史会话（实际 ${JSON.stringify(rows)}）`,
+    );
+  } finally {
+    await second.close();
+  }
+});
+
+test('m11-embed-receipts-persist：回执跨重启续链，密钥与信任根不变', async () => {
+  const workspaceRoot = await workspace();
+  const input = {
+    workspaceRoot,
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: false,
+    receipts: { persist: true, issuerId: 'persist-demo' },
+  } as const;
+
+  const first = await createOmniKernel(input);
+  let count = 0;
+  let trust: Readonly<Record<string, string>> = {};
+  let receiptsPath: string | undefined;
+  try {
+    await first.runTask('执行一条命令并落回执');
+    await first.receipts?.flush();
+    count = first.receipts?.chain.length() ?? 0;
+    trust = first.receipts?.trustStore() ?? {};
+    receiptsPath = first.receipts?.receiptsPath;
+    assert.ok(count >= 1);
+    assert.ok(receiptsPath !== undefined);
+    assert.equal(first.receipts?.persisted, true);
+    assert.ok(first.receipts?.keyPath !== undefined);
+    const lines = (await readFile(receiptsPath, 'utf8'))
+      .split('\n')
+      .filter((line) => line.trim() !== '');
+    assert.equal(lines.length, count, '存档行数必须等于链长');
+    assert.equal(first.capabilities().receipts?.persisted, true);
+  } finally {
+    await first.close();
+  }
+
+  const second = await createOmniKernel({
+    ...input,
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+  });
+  try {
+    assert.equal(second.receipts?.chain.length(), count, '重启后必须接管既有链');
+    assert.deepEqual(second.receipts?.trustStore(), trust, '同一密钥文件应得到同一信任根');
+    await second.runTask('重启后继续执行一条命令');
+    await second.receipts?.flush();
+    assert.ok((second.receipts?.chain.length() ?? 0) > count, '续链后条数应继续增长');
+    const pack = second.receipts?.pack();
+    assert.ok(pack !== undefined);
+    const verdict = verifyAuditPack(pack, second.receipts?.trustStore() ?? {});
+    assert.equal(verdict.ok, true, `续链后的审计包应复核通过：${JSON.stringify(verdict.problems)}`);
+    assert.equal(verdict.signatureChecked, true);
+  } finally {
+    await second.close();
+  }
+});
+
+test('m11-embed-receipts-persist-tamper：存档被改后拒绝启动（fail-closed）', async () => {
+  const workspaceRoot = await workspace();
+  const input = {
+    workspaceRoot,
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: false,
+    receipts: { persist: true, issuerId: 'tamper-demo' },
+  } as const;
+
+  const first = await createOmniKernel(input);
+  let receiptsPath: string | undefined;
+  try {
+    await first.runTask('执行一条命令');
+    await first.receipts?.flush();
+    receiptsPath = first.receipts?.receiptsPath;
+    assert.ok(receiptsPath !== undefined);
+  } finally {
+    await first.close();
+  }
+
+  const lines = (await readFile(receiptsPath, 'utf8')).split('\n');
+  const firstLine = lines[0];
+  assert.ok(firstLine !== undefined);
+  const receipt = JSON.parse(firstLine) as {
+    signature?: { value?: string } | null;
+    payload?: { action?: { ok?: boolean } };
+  };
+  if (receipt.signature !== null && receipt.signature?.value !== undefined) {
+    receipt.signature.value = `${receipt.signature.value.slice(0, -2)}AA`;
+  } else if (receipt.payload?.action !== undefined) {
+    receipt.payload.action.ok = !(receipt.payload.action.ok ?? true);
+  }
+  lines[0] = JSON.stringify(receipt);
+  await writeFile(receiptsPath, `${lines.join('\n')}\n`, 'utf8');
+
+  await assert.rejects(createOmniKernel(input), /复核失败|续链失败|签名/);
+});
+
+test('m11-embed-receipts-persist-keyloss：有签名历史但密钥丢失拒绝启动', async () => {
+  const workspaceRoot = await workspace();
+  const input = {
+    workspaceRoot,
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: false,
+    receipts: { persist: true, issuerId: 'keyloss-demo' },
+  } as const;
+
+  const first = await createOmniKernel(input);
+  let keyPath: string | undefined;
+  try {
+    await first.runTask('执行一条命令');
+    await first.receipts?.flush();
+    keyPath = first.receipts?.keyPath;
+    assert.ok(keyPath !== undefined);
+  } finally {
+    await first.close();
+  }
+  await unlink(keyPath);
+
+  await assert.rejects(createOmniKernel(input), /密钥缺失|拒绝新建密钥/);
+});
+
 
 

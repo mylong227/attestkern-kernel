@@ -1,0 +1,227 @@
+/**
+ * 回执持久化（M11 闭环）：把「自动回执」从进程内内存升级为**可跨重启续写的审计链**。
+ *
+ * ## 文件布局
+ *
+ * - 回执存档：`<dir>/<issuerId>.jsonl`，一行一条 `ActionReceipt`（append-only）；
+ * - 签名密钥：`<dir>/<issuerId>.jsonl.key.pem`（PKCS#8 PEM，0600；**私钥，勿提交仓库**）。
+ *
+ * ## 诚实边界
+ *
+ * - 续链的合法性由 `ReceiptChain.adopt` 逐条校验（同 issuer / seq 连续 / 前驱相接）；
+ *   损坏的存档直接抛错，不跳过、不截断、不「尽力修复」。
+ * - 有签名的历史回执但密钥文件丢失 ⇒ 抛错（不生成新钥覆盖旧身份，也不静默改 issuer）。
+ * - 本模块只负责**写**；复核仍用 `verifyAuditPack` / `scripts/verifyReceipts.mjs`。
+ */
+import { appendFile, mkdir } from 'node:fs/promises';
+import { createPrivateKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
+
+/** 持久化选项（`receipts.persist` 的对象形态）。 */
+export interface ReceiptPersistOptions {
+  /** 存档目录（回执 JSONL 与密钥同目录；缺省 `<workspace>/.omniharness/receipts`）。 */
+  readonly dir?: string | undefined;
+  /** 直接指定回执 JSONL 路径（优先于 `dir`）。 */
+  readonly path?: string | undefined;
+  /** 直接指定签名私钥路径（缺省 `<回执文件>.key.pem`）。 */
+  readonly keyPath?: string | undefined;
+}
+
+/** 解析后的文件路径。 */
+export interface ReceiptPaths {
+  readonly receiptsPath: string;
+  readonly keyPath: string;
+}
+
+/** 缺省目录（相对 workspaceRoot）。 */
+const DEFAULT_DIR = join('.omniharness', 'receipts');
+
+/**
+ * 解析 `receipts.persist` 为具体路径。
+ * @param option `true` / 目录或 `.jsonl` 路径 / 对象选项。
+ * @param workspaceRoot 工作区根（缺省目录的基）。
+ * @param issuerId 链身份（缺省文件名）。
+ * @returns 回执与密钥路径（绝对路径）。
+ */
+export function resolveReceiptPaths(
+  option: true | string | ReceiptPersistOptions,
+  workspaceRoot: string,
+  issuerId: string,
+): ReceiptPaths {
+  let receiptsPath: string | undefined;
+  let object: ReceiptPersistOptions = {};
+  if (option === true) {
+    receiptsPath = undefined;
+  } else if (typeof option === 'string') {
+    const resolved = resolve(option);
+    receiptsPath = resolved.endsWith('.jsonl') ? resolved : undefined;
+    object = resolved.endsWith('.jsonl') ? {} : { dir: resolved };
+  } else {
+    object = option;
+    receiptsPath = option.path === undefined ? undefined : resolve(option.path);
+  }
+  const directory =
+    object.dir === undefined
+      ? receiptsPath === undefined
+        ? join(workspaceRoot, DEFAULT_DIR)
+        : undefined
+      : resolve(object.dir);
+  const file = receiptsPath ?? join(directory ?? join(workspaceRoot, DEFAULT_DIR), `${safeName(issuerId)}.jsonl`);
+  return {
+    receiptsPath: file,
+    keyPath: object.keyPath === undefined ? `${file}.key.pem` : resolve(object.keyPath),
+  };
+}
+
+/**
+ * 读取既有回执存档（逐行 JSON；坏行 fail-closed）。
+ * @param path JSONL 路径；不存在返回空数组（首次启动）。
+ * @returns 回执数组（链序）。
+ * @throws Error 文件存在但任一行非法 JSON / 非对象时抛出（带行号）。
+ */
+export function loadReceipts(path: string): readonly ActionReceipt[] {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (error) {
+    if (isNotFound(error)) return [];
+    throw new Error(`读取回执存档失败: ${path}（${messageOf(error)}）`);
+  }
+  const out: ActionReceipt[] = [];
+  for (const [index, raw] of text.split('\n').entries()) {
+    const line = raw.trim();
+    if (line === '') continue;
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(line);
+    } catch (error) {
+      throw new Error(
+        `回执存档损坏: ${path} 第 ${String(index + 1)} 行不是合法 JSON（${messageOf(error)}）——` +
+          '审计链拒绝跳过坏行',
+      );
+    }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      throw new Error(`回执存档损坏: ${path} 第 ${String(index + 1)} 行不是回执对象`);
+    }
+    out.push(parsed as ActionReceipt);
+  }
+  return out;
+}
+
+/**
+ * 读取既有签名私钥。
+ * @param path PEM 路径。
+ * @returns KeyObject；文件不存在时 undefined（首次启动）。
+ * @throws Error 文件存在但无法解析时抛出。
+ */
+export function readReceiptKey(path: string): KeyObject | undefined {
+  let pem: string;
+  try {
+    pem = readFileSync(path, 'utf8');
+  } catch (error) {
+    if (isNotFound(error)) return undefined;
+    throw new Error(`读取回执签名密钥失败: ${path}（${messageOf(error)}）`);
+  }
+  try {
+    return createPrivateKey(pem);
+  } catch (error) {
+    throw new Error(`回执签名密钥不可解析: ${path}（${messageOf(error)}）`);
+  }
+}
+
+/**
+ * 创建并落盘签名私钥（0600；并发首启用 `wx` 保证只有一个赢家，另一个读回）。
+ * @param path PKCS#8 PEM 路径。
+ * @returns 私钥 KeyObject。
+ * @throws Error 目录/写入失败，或并发赢家写出的文件不可读时抛出。
+ */
+export function createReceiptKey(path: string): KeyObject {
+  const { privateKey } = generateKeyPairSync('ed25519');
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  mkdirSync(dirname(path), { recursive: true });
+  try {
+    writeFileSync(path, pem, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 'EEXIST') {
+      const existing = readReceiptKey(path);
+      if (existing === undefined) throw error;
+      return existing;
+    }
+    throw new Error(`写入回执签名密钥失败: ${path}（${messageOf(error)}）`);
+  }
+  try {
+    chmodSync(path, 0o600);
+  } catch {
+    // Windows 上 chmod 语义有限：写失败不阻断（mode 已在创建时给 0600）。
+  }
+  return privateKey;
+}
+
+/**
+ * 回执追加器：串行 append 到 JSONL，确保链序与文件行序一致。
+ *
+ * 写失败只 reject 当前 append（由调用方告警），队列本身继续——不让一次磁盘抖动
+ * 把后续可恢复的写入全部毒死；但缺失行会让下次启动 `adopt`/复核红灯（不静默）。
+ */
+export class ReceiptAppender {
+  private tail: Promise<void> = Promise.resolve();
+  private directoryReady = false;
+
+  public constructor(private readonly path: string) {}
+
+  /**
+   * 追加一条回执（一行 JSON）。
+   * @param receipt 已签发的回执。
+   * @returns 写入完成；IO 失败时 reject。
+   */
+  public append(receipt: ActionReceipt): Promise<void> {
+    const line = `${JSON.stringify(receipt)}\n`;
+    const run = this.tail.then(async () => {
+      if (!this.directoryReady) {
+        await mkdir(dirname(this.path), { recursive: true });
+        this.directoryReady = true;
+      }
+      await appendFile(this.path, line, { encoding: 'utf8', mode: 0o600 });
+    });
+    this.tail = run.catch(() => undefined);
+    return run;
+  }
+
+  /**
+   * 等待已排队的写入完成。
+   * @returns 队列清空；单个写入失败已在 append 的 reject 中体现。
+   */
+  public flush(): Promise<void> {
+    return this.tail;
+  }
+}
+
+/**
+ * issuerId → 安全文件名（去掉路径分隔符/空白；空则 `default`）。
+ * @param issuerId 链身份。
+ * @returns 文件名片段。
+ */
+function safeName(issuerId: string): string {
+  const cleaned = issuerId.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/u, '');
+  return cleaned === '' ? 'default' : cleaned;
+}
+
+/**
+ * ENOENT 判定（只认文件缺失，不把权限错误当首次启动）。
+ * @param error 捕获异常。
+ * @returns 是否 ENOENT。
+ */
+function isNotFound(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'ENOENT';
+}
+
+/**
+ * 异常消息。
+ * @param error 任意异常。
+ * @returns 文本。
+ */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

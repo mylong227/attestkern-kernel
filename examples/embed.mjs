@@ -24,6 +24,7 @@ const kernel = await createOmniKernel({
   storage: new MemoryStorage(),
   approvals: new AutoApproval(), // 演示放行；生产用 RuleApproval / 缺省 DenyApproval
   sandbox: new PassthroughSandbox(), // 演示零隔离；生产用缺省 OS 探测
+  receipts: { persist: true }, // 回执链落盘：重启后仍可续写/复核
   maxSteps: 4,
 });
 
@@ -42,6 +43,7 @@ try {
   }
   await kernel.receipts?.flush();
   console.log(`[audit] 回执链长 ${kernel.receipts?.chain.length() ?? 0}，可导出审计包`);
+  console.log(`[audit] 存档 ${kernel.receipts?.receiptsPath ?? '(内存)'}`);
   console.log(`[done] ${result.finalText}`);
 } finally {
   await kernel.close();

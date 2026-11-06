@@ -27,4 +27,5 @@ export type {
   OmniKernelTelemetryOptions,
   OmniKernelWorkbenchHandle,
   OmniKernelWorkbenchOptions,
+  ReceiptPersistOptions,
 } from './kernel/bootstrap/createOmniKernel.ts';

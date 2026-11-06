@@ -35,7 +35,7 @@
 | ---- | ---- | ---- |
 | **D90（2027-02-01）** | 至少 1 个**外部**安装或使用反馈（npm 下载 / issue / 下游仓库钉版本） | ⏳ 0（尚未发布到 npm） |
 | **D90** | OmniHarness 钉内核版本并跑通全量回归 | ⏳ 未开始 |
-| **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 60 / 60；契约 102 例（单元总 536） |
+| **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 60 / 60；契约 111 例（单元总 550） |
 | **D180** | 适配器归属裁决执行完（`laya` 移出、`@beta` 组复核） | ✅ laya 已迁出；`@beta` 三组 9 文件 |
 
 北极星不达标时的**默认动作是收缩，不是加功能**：不拆仓、不加公开面、不写第二套 CLI。
@@ -58,9 +58,10 @@
 | M8 效率与内存收口（调研底稿 [RESEARCH-2026-11.md](RESEARCH-2026-11.md)） | ✅ done | 16 h | m8-bench-harness, m8-research-doc, m8-memory-multipliers, m8-serialization-shortcircuit, m8-eventlog-snapshot |
 | M9 硬化收口（接线审计 [WIRING.md](WIRING.md) + 毛边 + 压力） | ✅ done | 14 h | m9-wiring-audit, m9-polish, m9-stress |
 | M10 缺口补完（取消 / 尾摘要 / mcpServers） | ✅ done | 8 h | m10-cancel-propagation, m10-signed-summary, m10-mcp-servers-wired |
-| M11 一次接入收口（`./embed`） | ✅ done | 6 h | m11-embed-entry, m11-embed-evidence, m11-embed-minimal |
+| M11 一次接入收口（`./embed`） | ✅ done | 8 h | m11-embed-entry, m11-embed-evidence, m11-embed-minimal, m11-embed-receipts-persist |
 | M12 架构图谱与数学不变量 | ✅ done | 10 h | m12-arch-graph, m12-math-invariants |
 | M13 数学覆盖二期（调度/估算/覆盖率/回执并发） | ✅ done | 6 h | m13-math-expansion |
+| M14 执行证书（运行级可复核） | ✅ done | 12 h | m14-execution-certificate |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -105,10 +106,11 @@
 
 | 工作项 | 结果 |
 | ------ | ---- |
-| 一次接入入口 | 顶层新增 `createOmniKernel`（腾出 `AgentFactory` 的第 60 位；后者下沉为内部件），并保留 `@omniharness/kernel/embed` 作为完整选项/句柄类型面：主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE + MCP 客户端 + MCP 服务端（可选）+ 遥测（可选）+ 回执链一次装配；`examples/embed.mjs` 只留 6 行核心；公开面仍 60/60 |
+| 一次接入入口 | 顶层新增 `createOmniKernel`（腾出 `AgentFactory` 的第 60 位；后者下沉为内部件），并保留 `@omniharness/kernel/embed` 作为完整选项/句柄类型面：主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE（含历史会话发现）+ MCP 客户端 + MCP 服务端（可选）+ 遥测（可选）+ 回执链一次装配；`examples/embed.mjs` 只留 6 行核心；公开面仍 60/60 |
 | 能力可核对 | `kernel.capabilities()` 实时列出工具数 / 工作台地址 / 回执条数 / MCP 工具 / 审批 / 沙箱 / embedding / evolution / native / telemetry；「全部能力」不再靠读代码猜 |
 | 生命周期与安全默认 | `close()` 幂等（取消回合 → 关 MCP → 落回执 → 冲刷事件 → 关工作台）；模型缺省 `MockModel` 且不读本机凭据，审批/沙箱保持 fail-closed，工作台回环绑定，MCP 未配置零连接 |
-| 判据 | `tests/contract/embedOneCall.test.ts`（7 例）：工具回合 + 工作台投影 + 审计包真实验签 + MCP 客户端/服务端 + 事件扇出 + 未签名语义 + config 透传 + fail-closed；`m11-embed-minimal` 机检示例 ≤60 行且只经顶层；文档 [API.md §1](API.md) / README 快速开始 / [WIRING.md](WIRING.md) 声明对照 |
+| 审计闭环 | `receipts.persist` 落 append-only JSONL + 0600 私钥；重启 `ReceiptChain.adopt` 逐条校验后续写，启动即复核既有链；坏链/丢钥/降级签名一律 fail-closed（[RECEIPTS.md](RECEIPTS.md) §1.1） |
+| 判据 | `tests/contract/embedOneCall.test.ts`（12 例）：工具回合 + 工作台投影 + 审计包真实验签 + MCP 客户端/服务端 + 事件扇出 + 未签名语义 + config 透传 + fail-closed + 回执续链/篡改/丢钥；`m11-embed-minimal` 机检示例 ≤60 行且只经顶层；文档 [API.md §1](API.md) / README 快速开始 / [WIRING.md](WIRING.md) 声明对照 |
 
 > M11 复盘：M9 接线审计把「声明未接线」变成了红灯，但**宿主侧的重复接线**不在它的口径里——
 > 应用仓库仍要用 17 个生成域文件把内核内部路径收敛起来。`createOmniKernel` 的取舍是：**把组合根
@@ -147,6 +149,23 @@
 > 调度器在 40 个任务下是否真的不让某会话饿死、Token 估算在混合中英文时是否单调、
 > 覆盖率在 0 样本时是否除零、回执链在异步签名下是否还线性。属性测试把它们变成
 > 「任意 N + 固定 seed」的断言，同时不引入第三方向量库。
+
+### M14 执行证书（运行级可复核）✅
+
+**研究目标**：把「可审计」从动作级回执推进到**运行级离线证明**，形成难替代的护城河。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 事件 Merkle | `eventMerkle.ts`：叶子/内部域分离、奇数上提（不做末项复制）、JCS 规范化；空流固定根；包含证明 |
+| 执行证书 | `executionCertificate.ts`：`{sessionId, eventCount, eventRoot, receipt?, toolSurfaceDigest?, issuedAt}`；签名/复核；单事件包含证明 |
+| 安全边界 | 证明完整性/顺序/条数 + 与回执链尾互相咬合；**不**证明内容为真、无外部 witness 时不能防整体重写（如实记录） |
+| 实测 | 10k 事件建树/证书约 0.8–0.9 s（一次性、宿主显式导出时付），单条验证 ~0.5 ms；篡改矩阵 5/5 + 回执尾绑定检出；底稿 [RESEARCH-2026-11B.md](RESEARCH-2026-11B.md) |
+| 判据 | `m14-execution-certificate`：契约/属性判据 + receipts 子路径导出 + 研究底稿与 MATH 矩阵 |
+
+> M14 复盘：回执链解决「动作是否被签发」，但回答不了「事件流是否完整、顺序是否签发时、
+> 某事件是否属于这次运行」。Merkle 化把这三个问题变成可复核的密码学承诺；把回执链尾
+> 绑进证书，使攻击者不能只伪造一边。最大的取舍是**不做** witness 网络/公共透明日志：
+> 那需要外部运维与信任根，超出内核边界，已列为后续研究问题。
 
 ---
 
@@ -251,9 +270,11 @@ headless 示例只经公开入口。
 | `m11-embed-entry` | auto | 顶层 `createOmniKernel` + `./embed` 类型面 + 示例/README 使用 + 公开面仍 ≤60 | `scripts/planCheck.mjs` |
 | `m11-embed-evidence` | auto | 一次接入的证据：工具回合 / 工作台投影 / 审计包验签 / MCP 双向 / 事件扇出 / 未签名语义 / config 透传由同一契约测试钉住 | `tests/contract/embedOneCall.test.ts` |
 | `m11-embed-minimal` | auto | 最小接入可机检：示例只经顶层、非注释代码 ≤60 行、只调一次 `createOmniKernel` | `scripts/planCheck.mjs` |
+| `m11-embed-receipts-persist` | auto | 回执闭环：持久化跨重启续链 / 密钥复用 / 存档篡改与丢钥 fail-closed（两条判据同行） | `tests/contract/embedOneCall.test.ts` |
 | `m12-arch-graph` | auto | 运行时依赖无环 + 跨层边合法 + [ARCHITECTURE.md](ARCHITECTURE.md) 快照一致 | `scripts/archCheck.mjs` |
 | `m12-math-invariants` | auto | 属性测试 ≥4 文件 / ≥12 属性 + 覆盖矩阵与诚实边界在案 | `tests/property/` + [MATH.md](MATH.md) |
 | `m13-math-expansion` | auto | 属性测试 ≥8 文件 / ≥28 属性，调度/估算/覆盖率/回执并发四套件在矩阵中 | `tests/property/` + [MATH.md](MATH.md) |
+| `m14-execution-certificate` | auto | 执行证书：Merkle 完整性/包含证明/回执绑定/签名复核 + 研究底稿 | `src/kernel/receipts/executionCertificate.ts` + `tests/contract/executionCertificate.test.ts` |
 
 ---
 
@@ -321,6 +342,7 @@ headless 示例只经公开入口。
 | 2026-11-03 | **应用形状清零**：TUI / license / server-audit / enterprise / SDK / codegen / CLI 帮助整棵删除 | 「切出来」只保证能跑，不保证只剩内核；零引用 + 编译与全量测试是唯一裁判 |
 | 2026-11-03 | 应用迁移**先行**：先删重复副本、用子路径桥接，测试分流随后 | 公开面只有 59 符号，一次性收敛到顶层不可行；先拿到「单一源码」再逐步收窄，桥有删除条件 |
 | 2026-11-06 | `m4-source-lines` 预算 114K → 115K | M11 `./embed` 组合根新增约 0.9K 行；交换条件是宿主侧不再各写一层接线，顶层公开面仍 60/60。与 M5/M6 时「+2K 合法新增预算」同一处置，不冻结后续工作 |
+| 2026-11-06 | `m4-source-lines` 预算 115K → 117K | M11 回执持久化（append-only 存档 + 密钥管理 + 续链校验）与同期执行证书接线新增约 2K 行；两者都是「审计闭环」的必要实现，不以删功能换数字 |
 | 2026-11-02 | 先同仓独立包，不拆双仓 | 10 h/周下双仓必然漂移（切分方案 §4） |
 
 ---

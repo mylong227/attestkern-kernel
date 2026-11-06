@@ -201,11 +201,11 @@ const GATES = {
   },
   'm4-source-lines': {
     title:
-      '源码 ≤115,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入组合根的合法新增预算——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
+      '源码 ≤117,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线的合法新增预算——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
-      return { ok: lines <= 115_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      return { ok: lines <= 117_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -556,6 +556,7 @@ const GATES = {
         test.includes('m11-embed-config-passthrough') &&
         test.includes('m11-embed-mcp-serve-failclosed') &&
         test.includes('m11-embed-telemetry') &&
+        test.includes('m11-embed-workbench-restart') &&
         test.includes('verifyAuditPack') &&
         test.includes('api/sessions') &&
         test.includes('capabilities()') &&
@@ -594,6 +595,32 @@ const GATES = {
       return {
         ok: lines.length <= 60 && topLevelOnly && calls === 1,
         detail: `${String(lines.length)} 行 / 顶层导入=${String(topLevelOnly)} / createOmniKernel=${String(calls)}`,
+      };
+    },
+  },
+  'm11-embed-receipts-persist': {
+    title: '回执闭环：persist 跨重启续链 + 密钥复用 + 存档篡改/丢钥 fail-closed（判据同行）',
+    run() {
+      const test = read('tests/contract/embedOneCall.test.ts');
+      const chain = read('src/kernel/receipts/receiptChain.ts');
+      const persist = read('src/kernel/bootstrap/receiptPersistence.ts');
+      const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const receiptsDoc = read('docs/RECEIPTS.md');
+      const ok =
+        test.includes('m11-embed-receipts-persist') &&
+        test.includes('m11-embed-receipts-persist-tamper') &&
+        test.includes('m11-embed-receipts-persist-keyloss') &&
+        chain.includes('adopt(') &&
+        chain.includes('previous') &&
+        persist.includes('loadReceipts') &&
+        persist.includes('createReceiptKey') &&
+        persist.includes('ReceiptAppender') &&
+        embed.includes('resolveReceiptPaths') &&
+        embed.includes('verifyAuditPack') &&
+        receiptsDoc.includes('签发侧持久化');
+      return {
+        ok,
+        detail: `persist=${String(test.includes('m11-embed-receipts-persist'))} tamper=${String(test.includes('m11-embed-receipts-persist-tamper'))} adopt=${String(chain.includes('adopt('))} key=${String(persist.includes('createReceiptKey'))}`,
       };
     },
   },
@@ -655,6 +682,34 @@ const GATES = {
       return {
         ok,
         detail: `${files.length} 文件 / ${cases} 属性 / 矩阵覆盖 ${covered}/${need.length}`,
+      };
+    },
+  },
+  'm14-execution-certificate': {
+    title:
+      '执行证书：事件 Merkle/包含证明/回执绑定/签名复核 + 研究底稿与 receipts 导出（判据同行）',
+    run() {
+      const receipts = read('src/receipts.ts');
+      const contractTest = read('tests/contract/executionCertificate.test.ts');
+      const propertyTest = exists('tests/property/merkleCertificate.property.test.ts')
+        ? read('tests/property/merkleCertificate.property.test.ts')
+        : '';
+      const research = exists('docs/RESEARCH-2026-11B.md') ? read('docs/RESEARCH-2026-11B.md') : '';
+      const math = exists('docs/MATH.md') ? read('docs/MATH.md') : '';
+      const ok =
+        receipts.includes('buildExecutionCertificate') &&
+        receipts.includes('verifyExecutionCertificate') &&
+        receipts.includes('proveEventInclusion') &&
+        contractTest.includes('m14-certificate-root') &&
+        contractTest.includes('m14-certificate-signature') &&
+        contractTest.includes('m14-certificate-inclusion') &&
+        propertyTest.includes('math.merkle') &&
+        research.includes('## 2. 构造') &&
+        research.includes('## 3. 安全论证') &&
+        math.includes('executionCertificate.ts');
+      return {
+        ok,
+        detail: `exports=${String(receipts.includes('buildExecutionCertificate'))} contract=${String(contractTest.includes('m14-certificate-root'))} property=${String(propertyTest !== '')} research=${String(research !== '')}`,
       };
     },
   },

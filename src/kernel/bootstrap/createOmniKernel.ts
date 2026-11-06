@@ -42,6 +42,7 @@
  * 遥测 / modelRouter …），本文件不复制 `OmniHarnessConfig` 的字段表。
  */
 import { createHash } from 'node:crypto';
+import { readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
@@ -57,6 +58,7 @@ import type { UserResponder } from '../../contracts/ports/runtime/userResponder.
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 import type { McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { AuditPack } from '../../contracts/ports/receipts/auditPack.ts';
+import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type { AnchorPort } from '../../contracts/ports/receipts/anchorPort.ts';
 import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary.ts';
 import type { ReceiptAppendRequest } from '../../contracts/ports/receipts/receiptChainPort.ts';
@@ -70,7 +72,16 @@ import { MockModel } from '../adapters/model/mockModel.ts';
 import { JsonlStorage } from '../adapters/storage/jsonlStorage.ts';
 import { SilentEventPort } from '../adapters/event/silentEventPort.ts';
 import { ReceiptChain, type ReceiptSigner } from '../receipts/receiptChain.ts';
+import { verifyAuditPack } from '../receipts/auditPack.ts';
 import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
+import {
+  ReceiptAppender,
+  createReceiptKey,
+  loadReceipts,
+  readReceiptKey,
+  resolveReceiptPaths,
+  type ReceiptPersistOptions,
+} from './receiptPersistence.ts';
 import { WorkbenchHub } from '../workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../workbench/workbenchServer.ts';
 import { McpServersBridge, startMcpServers } from '../adapters/mcp/mcpServersBridge.ts';
@@ -105,7 +116,14 @@ export interface OmniKernelReceiptOptions {
   readonly anchor?: AnchorPort | undefined;
   /** 是否自动为每次工具调用记一条回执（缺省 true）。 */
   readonly toolCalls?: boolean | undefined;
+  /**
+   * 跨重启持久化：`true` 落 `<workspace>/.omniharness/receipts`；也可给目录 / `.jsonl` 路径 /
+   * `{dir,path,keyPath}`。缺省 false（纯内存，行为与上一版一致）。
+   */
+  readonly persist?: boolean | string | ReceiptPersistOptions | undefined;
 }
+
+export type { ReceiptPersistOptions } from './receiptPersistence.ts';
 
 /** MCP 客户端选项。 */
 export interface OmniKernelMcpOptions {
@@ -198,6 +216,12 @@ export interface OmniKernelReceiptsHandle {
   readonly signed: boolean;
   /** 是否注入了锚定器（false = `anchors: []`）。 */
   readonly anchored: boolean;
+  /** 是否跨重启持久化（false = 纯内存）。 */
+  readonly persisted: boolean;
+  /** 回执存档路径（`persist` 开启时）。 */
+  readonly receiptsPath?: string | undefined;
+  /** 签名私钥路径（`persist` 且签名时；**私钥勿提交**）。 */
+  readonly keyPath?: string | undefined;
   /** 等待自动回执队列落链（`close()` 会调用；宿主也可在导出前主动调）。 */
   flush(): Promise<void>;
   /** 当前链的审计包（`{issuerId, exportedAt, receipts}`）。 */
@@ -246,6 +270,7 @@ export interface OmniKernelCapabilities {
         readonly issuerId: string;
         readonly signed: boolean;
         readonly anchored: boolean;
+        readonly persisted: boolean;
         readonly count: number;
       }
     | undefined;
@@ -380,6 +405,7 @@ export class OmniKernel {
               issuerId: receipts.issuerId,
               signed: receipts.signed,
               anchored: receipts.anchored,
+              persisted: receipts.persisted,
               count: receipts.chain.length(),
             },
       embedding: this.runtime.embedding !== undefined,
@@ -453,7 +479,8 @@ export async function createOmniKernel(input: OmniKernelInput = {}): Promise<Omn
 
   // ---- 回执链（先建：事件观察者要挂它） ----
   const receiptOptions = resolveReceiptOptions(input.receipts);
-  const receipts = receiptOptions === undefined ? undefined : await buildReceipts(receiptOptions);
+  const receipts =
+    receiptOptions === undefined ? undefined : await buildReceipts(receiptOptions, workspaceRoot);
 
   // ---- 工作台 hub（先建：配置的 events / userResponder 要指向它） ----
   const workbenchEnabled = input.workbench !== false;
@@ -508,7 +535,7 @@ export async function createOmniKernel(input: OmniKernelInput = {}): Promise<Omn
         ? {}
         : { corsOrigin: workbenchOptions.corsOrigin }),
       ...(workbenchOptions.discoverSessions === undefined
-        ? {}
+        ? { discoverSessions: () => discoverStoredSessions(storage) }
         : { discoverSessions: workbenchOptions.discoverSessions }),
     });
     try {
@@ -621,6 +648,10 @@ function resolveTelemetry(
     return new JsonlRuntimeTelemetry({ dir: join(workspaceRoot, '.omniharness', 'telemetry') });
   }
   return new JsonlRuntimeTelemetry({
+    // 空对象也落到缺省目录：`telemetry: {}` 不应变成「开了但什么都不写」。
+    ...(input.dir === undefined && input.path === undefined
+      ? { dir: join(workspaceRoot, '.omniharness', 'telemetry') }
+      : {}),
     ...(input.dir === undefined ? {} : { dir: input.dir }),
     ...(input.path === undefined ? {} : { path: input.path }),
   });
@@ -659,7 +690,10 @@ function resolveReceiptOptions(
  * @param options 回执选项。
  * @returns 句柄 + 观察者。
  */
-async function buildReceipts(options: OmniKernelReceiptOptions): Promise<ReceiptsBundle> {
+async function buildReceipts(
+  options: OmniKernelReceiptOptions,
+  workspaceRoot: string,
+): Promise<ReceiptsBundle> {
   if (options.sign === false && options.signer !== undefined) {
     throw new Error(
       'createOmniKernel: receipts.sign=false 与 receipts.signer 互斥——要么不签名（signature:null），' +
@@ -668,30 +702,110 @@ async function buildReceipts(options: OmniKernelReceiptOptions): Promise<Receipt
   }
   const issuerId = options.issuerId ?? 'omnikernel';
   const sign = options.sign !== false;
-  const signer =
-    options.signer ?? (sign ? await JoseReceiptSigner.create({ kid: `${issuerId}-ed25519` }) : undefined);
+  const paths =
+    options.persist === undefined || options.persist === false
+      ? undefined
+      : resolveReceiptPaths(options.persist, workspaceRoot, issuerId);
+  const previous = paths === undefined ? [] : loadReceipts(paths.receiptsPath);
+  const hasSignedHistory = previous.some((receipt) => receipt.signature !== null);
+  if (!sign && hasSignedHistory) {
+    throw new Error(
+      `回执存档含签名回执（${paths?.receiptsPath ?? '(内存)'}），但本次 receipts.sign=false：` +
+        '拒绝在已签名链上追加未签名回执（审计语义会静默降级）。',
+    );
+  }
+  const signer = await resolveReceiptSigner(options, sign, paths, hasSignedHistory, issuerId);
   const chain = new ReceiptChain({
     issuerId,
     ...(signer === undefined ? {} : { signer }),
     ...(options.anchor === undefined ? {} : { anchor: options.anchor }),
+    ...(previous.length === 0 ? {} : { previous }),
   });
-  const recorder = new ActionReceiptRecorder(chain, options.toolCalls !== false);
+  const trustStore = trustStoreOf(signer);
+  // 有信任根时对**既有链**做一次离线复核：签名被改/前驱断裂在这里就红，而不是等到导出后。
+  if (previous.length > 0 && Object.keys(trustStore).length > 0) {
+    const verdict = verifyAuditPack(
+      { issuerId, exportedAt: new Date().toISOString(), receipts: previous },
+      trustStore,
+    );
+    if (!verdict.ok) {
+      throw new Error(
+        `回执存档复核失败（${paths?.receiptsPath ?? '(内存)'}）：` +
+          verdict.problems.map((problem) => `${problem.code}@${String(problem.seq)}`).join(' / '),
+      );
+    }
+  }
+  const appender = paths === undefined ? undefined : new ReceiptAppender(paths.receiptsPath);
+  const recorder = new ActionReceiptRecorder(
+    chain,
+    options.toolCalls !== false,
+    appender === undefined ? undefined : (receipt) => appender.append(receipt),
+  );
   const handle: OmniKernelReceiptsHandle = {
     chain,
     issuerId,
     signed: signer !== undefined,
     anchored: options.anchor !== undefined,
-    flush: () => recorder.flush(),
+    persisted: appender !== undefined,
+    ...(paths === undefined ? {} : { receiptsPath: paths.receiptsPath }),
+    ...(paths === undefined || signer === undefined ? {} : { keyPath: paths.keyPath }),
+    flush: async () => {
+      await recorder.flush();
+      await appender?.flush();
+    },
     pack: () => ({
       issuerId,
       exportedAt: new Date().toISOString(),
       receipts: chain.export(),
     }),
     signSummary: () => chain.signSummary(),
-    trustStore: () =>
-      signer instanceof JoseReceiptSigner ? { [signer.kid]: signer.publicSpki() } : {},
+    trustStore: () => trustStoreOf(signer),
   };
   return { handle, recorder };
+}
+
+/**
+ * 解析签名器：显式注入 > 持久化密钥 > 现场生成；**有签名历史且密钥缺失时拒绝新建密钥**。
+ * @param options 回执选项。
+ * @param sign 是否签名。
+ * @param paths 持久化路径（未持久化时 undefined）。
+ * @param hasSignedHistory 既有存档是否含签名回执。
+ * @param issuerId 链身份。
+ * @returns 签名器；不签名时为 undefined。
+ */
+async function resolveReceiptSigner(
+  options: OmniKernelReceiptOptions,
+  sign: boolean,
+  paths: ReturnType<typeof resolveReceiptPaths> | undefined,
+  hasSignedHistory: boolean,
+  issuerId: string,
+): Promise<ReceiptSigner | undefined> {
+  if (!sign) return undefined;
+  if (options.signer !== undefined) return options.signer;
+  const kid = `${issuerId}-ed25519`;
+  if (paths !== undefined) {
+    const existing = readReceiptKey(paths.keyPath);
+    if (existing !== undefined) {
+      return JoseReceiptSigner.create({ kid, privateKey: existing });
+    }
+    if (hasSignedHistory) {
+      throw new Error(
+        `回执存档含签名回执，但签名密钥缺失: ${paths.keyPath}——` +
+          '拒绝新建密钥冒充原签发身份（请恢复密钥，或显式注入原 signer）',
+      );
+    }
+    return JoseReceiptSigner.create({ kid, privateKey: createReceiptKey(paths.keyPath) });
+  }
+  return JoseReceiptSigner.create({ kid });
+}
+
+/**
+ * 自签场景的信任根（自定义 signer 无公开公钥导出面，返回空表——如实不冒充已验签）。
+ * @param signer 签名器。
+ * @returns `{ [kid]: SPKI PEM }` 或空表。
+ */
+function trustStoreOf(signer: ReceiptSigner | undefined): Readonly<Record<string, string>> {
+  return signer instanceof JoseReceiptSigner ? { [signer.kid]: signer.publicSpki() } : {};
 }
 
 /**
@@ -703,6 +817,28 @@ function defaultModel(): ModelPort {
     note: '未注入 model：使用 MockModel（零凭据演示）。真实接入请传 ModelPort（如 OpenAiCompatibleModel / AnthropicModel）。',
   });
   return new MockModel();
+}
+
+/**
+ * 缺省历史会话发现：文件型存储直接扫目录，让工作台在**重启后**仍能看到过去会话。
+ *
+ * 非文件型存储（MemoryStorage / 自定义）没有 `location`，返回空列表——不伪造历史。
+ * 失败（权限/目录不存在）同样返回空：侧边栏是增强，不是启动条件。
+ * @param storage 当前存储端口。
+ * @returns 会话 id 列表（排序稳定）。
+ */
+async function discoverStoredSessions(storage: StoragePort): Promise<readonly string[]> {
+  const location = (storage as { location?: unknown }).location;
+  if (typeof location !== 'string' || location === '') return [];
+  try {
+    const names = await readdir(location);
+    return names
+      .filter((name) => name.endsWith('.jsonl'))
+      .map((name) => name.slice(0, -'.jsonl'.length))
+      .sort();
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -732,12 +868,15 @@ class ActionReceiptRecorder {
   private readonly pending = new Map<string, { readonly toolName: string; readonly argsDigest: string }>();
   /** 串行追加队列（回执链要求全序；失败只告警，绝不打断回合）。 */
   private tail: Promise<void> = Promise.resolve();
+  /** 首个追加/落盘失败（`flush()` 据此如实 reject，避免「内存有、盘上没有」静默）。 */
+  private failure: Error | undefined;
   /** 待配对上限：异常情况下（只落 tool_call 不落 result）不让 map 无界增长。 */
   private static readonly MAX_PENDING = 2_000;
 
   public constructor(
     private readonly chain: ReceiptChain,
     private readonly toolCalls: boolean,
+    private readonly persist?: ((receipt: ActionReceipt) => Promise<void>) | undefined,
   ) {}
 
   /**
@@ -773,10 +912,11 @@ class ActionReceiptRecorder {
 
   /**
    * 等待队列落链。
-   * @returns 队列清空（失败已在入队时吞掉并告警）。
+   * @returns 队列清空；期间任一追加/落盘失败时 reject（首个失败，调用方可告警/阻断导出）。
    */
-  public flush(): Promise<void> {
-    return this.tail;
+  public async flush(): Promise<void> {
+    await this.tail;
+    if (this.failure !== undefined) throw this.failure;
   }
 
   /**
@@ -806,8 +946,12 @@ class ActionReceiptRecorder {
   private enqueue(request: ReceiptAppendRequest): void {
     this.tail = this.tail.then(async () => {
       try {
-        await this.chain.append(request);
+        const receipt = await this.chain.append(request);
+        if (this.persist !== undefined) {
+          await this.persist(receipt);
+        }
       } catch (error) {
+        this.failure ??= error instanceof Error ? error : new Error(String(error));
         log.warn('embed.receipts.append_failed', {
           toolName: request.action.kind === 'tool_call' ? request.action.toolName : request.action.kind,
           error: messageOf(error),

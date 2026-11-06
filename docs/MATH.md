@@ -13,7 +13,7 @@
 | 层级 | 含义 | 本仓现状 |
 | ---- | ---- | -------- |
 | **L3 形式证明** | 机器检查的定理（Coq/TLA+/Lean） | ❌ 未做（单人 10h/周预算下不现实） |
-| **L2 属性测试** | 对任意（带种子）输入断言代数性质 | ✅ `tests/property/`（9 文件 / 32 属性 / 固定 seed） |
+| **L2 属性测试** | 对任意（带种子）输入断言代数性质 | ✅ `tests/property/`（10 文件 / 37 属性 / 固定 seed） |
 | **L1 示例判据** | 具体用例 + 边界 | ✅ 各 `tests/unit` / `tests/contract` |
 
 **诚实边界**：
@@ -40,6 +40,7 @@
 | TokenEstimator | `src/kernel/context/tokenEstimator.ts` | 追加字符单调不减；消息列表 = 逐条之和；消息开销恒定；缓存不改变结果 | `tests/property/tokenEstimator.property.test.ts` | O(len)，长文本 LRU |
 | 覆盖率计量（RLVR） | `src/kernel/evolution/rewardCoverageMeter.ts` | samples/verified/coverage 自洽；轮次差分可加；探针异常归不可验证 | `tests/property/rewardCoverage.property.test.ts` | O(n) 统计 |
 | 回执链并发 | `src/kernel/receipts/receiptChain.ts` | 异步 signer 下任意 N 并发 seq 连续、前驱成链；任意时刻摘要 = 链尾 | `tests/property/receiptsConcurrency.property.test.ts` | O(n) 串联 |
+| 事件 Merkle / 执行证书 | `src/kernel/receipts/eventMerkle.ts` / `executionCertificate.ts` | 根对内容+顺序+条数敏感；每条事件包含证明可验；跨证书不可复用；篡改/删/换序/跨会话全部检出 | `tests/property/merkleCertificate.property.test.ts` | 建树 O(n)，证明 O(n)，验证 O(log n) |
 
 > 还有一批**契约级**确定性判据（不属于属性测试但同属数学性质）：
 > 压缩同输入同字节（`tests/contract/compactionDeterminism.test.ts`）、
