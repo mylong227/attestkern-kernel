@@ -143,7 +143,7 @@ export interface OmniHarnessConfig {
   readonly approvalCacheMaxEntries?: number | undefined;
   /** 智能模型路由（#B4，可选）：配置后以 ModelRouter 替换默认 model 适配器，按策略在 entries 间路由（fail-closed）。 */
   readonly modelRouter?: ModelRouterConfig | undefined;
-  /** 模型调用重试（#M6，默认关）：开启后对 429/5xx/网络抖动按指数退避自动重试。 */
+  /** 模型调用重试（#M6 + M19，**默认开**）：对 429/5xx/网络抖动按指数退避自动重试；显式 `false` 关闭。 */
   readonly modelRetry?: boolean | undefined;
   /** 模型重试最大次数（#M6，默认 3，含首次）。 */
   readonly modelRetryMaxAttempts?: number | undefined;

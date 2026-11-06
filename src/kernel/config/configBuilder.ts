@@ -100,7 +100,9 @@ export class ConfigBuilder {
     } else {
       inner = partial.model;
     }
-    if (partial.modelRetry === true) {
+    // M19-a：重试与熔断**默认开**（2026-11-07 修文档-行为矛盾——注释/文档一直写「默认开」，
+    // 代码却是 opt-in，裸 429/超时会直接杀死整个 runTask）。显式 `false` 才关闭。
+    if (partial.modelRetry !== false) {
       inner = new RetryingModel(inner, {
         maxAttempts: partial.modelRetryMaxAttempts ?? DEFAULT_RETRY_POLICY.maxAttempts,
         baseDelayMs: partial.modelRetryBaseDelayMs ?? DEFAULT_RETRY_POLICY.baseDelayMs,
@@ -108,7 +110,7 @@ export class ConfigBuilder {
         jitter: DEFAULT_RETRY_POLICY.jitter,
       });
     }
-    if (partial.modelCircuitBreaker === true) {
+    if (partial.modelCircuitBreaker !== false) {
       inner = new CircuitBreakingModel(
         inner,
         new CircuitBreaker('model', {
