@@ -249,17 +249,17 @@ const GATES = {
     },
   },
   'm4-zero-inbound': {
-    title: '零入边真孤儿 ≤10（口径=从公开入口不可达且不在保留白名单；reachability.mjs 重放）',
+    title: '零入边真孤儿 ≤10（口径=src 内零导入者 且 从全部公开入口不可达、不在保留白名单；reachability.mjs 重放）',
     run() {
       const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'reachability.mjs'), ROOT], {
         encoding: 'utf8',
       });
       if (r.status !== 0) throw new Error(`reachability.mjs 退出码 ${String(r.status)}`);
       const report = JSON.parse(readFileSync(join(ROOT, '.audit', 'reach.json'), 'utf8'));
-      // 口径（AUDIT §3.2）：零入边里，**从公开入口不可达**的才算真孤儿。白名单（2026-11-04，
-      // M4 收口实测）：M6 通电对象（MCP 服务器族 / provenanceIssuer / 沙箱隔离族 / 遥测链 /
-      // filteredToolPort）、设计上的子路径入口（acp/agui barrel、SDK socket）、审批交互件、
-      // governance 晋升台账域——它们零入边是**暂未接线**而非死代码，M6/外部消费者接线后转为可达。
+      // 口径（AUDIT §3.2 + M9 接线审计）：零入边里，**从全部显式公开入口不可达**的才算真孤儿。
+      // 2026-11-06 修正：旧实现用 `zeroInbound[].reachable`（只从 src/index.ts 起算），把 7 个
+      // 子路径入口整棵判死；现改用 reachableFromEntries。白名单保留给「宿主侧/通配通道」模块，
+      // 逐条处置见 docs/WIRING.md（wiring:check 强制落账）。
       const WHITELIST = [
         'protocols/mcp/', 'protocols/acp/index.ts', 'protocols/agui/index.ts',
         'contracts/sdk/webSocketSdkSocket.ts',
@@ -269,14 +269,14 @@ const GATES = {
         'approval/guardianApproval', 'approval/askApproval', 'approval/builtinApprovalRules',
       ];
       const trueOrphans = report.zeroInbound.filter(
-        (z) => !z.reachable && !WHITELIST.some((w) => z.path.includes(w)),
+        (z) => !z.reachableFromEntries && !WHITELIST.some((w) => z.path.includes(w)),
       );
       const whitelisted = report.zeroInbound.filter(
-        (z) => !z.reachable && WHITELIST.some((w) => z.path.includes(w)),
+        (z) => !z.reachableFromEntries && WHITELIST.some((w) => z.path.includes(w)),
       ).length;
       return {
         ok: trueOrphans.length <= 10,
-        detail: `真孤儿 ${trueOrphans.length}（白名单暂挂 ${whitelisted}，M6 通电转正）`,
+        detail: `真孤儿 ${trueOrphans.length}（白名单/宿主侧 ${whitelisted}；全部处置见 docs/WIRING.md）`,
       };
     },
   },
@@ -417,6 +417,45 @@ const GATES = {
       const log = read('src/kernel/core/appendOnlyEventLog.ts');
       const ok = log.includes('snapshotCache');
       return { ok, detail: `snapshotCache=${String(ok)}` };
+    },
+  },
+
+  'm9-wiring-audit': {
+    title: '接线审计全绿——8 个公开入口为根、不可达行 ≤12,000、零入边逐条落账（docs/WIRING.md）',
+    run() {
+      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'wiringCheck.mjs'), ROOT], {
+        cwd: ROOT,
+        encoding: 'utf8',
+      });
+      if (r.status !== 0) throw new Error((r.stderr || r.stdout || '').split('\n')[0]);
+      return { ok: true, detail: (r.stdout || '').trim().split('\n').at(-1) ?? '' };
+    },
+  },
+  'm9-polish': {
+    title: '毛边打磨 ≥12 条，每条有回归判据（tests/contract/hardeningPolish.test.ts 的 m9-polish-* id）',
+    run() {
+      const text = read('tests/contract/hardeningPolish.test.ts');
+      const ids = new Set(text.match(/m9-polish-[a-z0-9-]+/g) ?? []);
+      return { ok: ids.size >= 12, detail: `${ids.size} 个判据 id` };
+    },
+  },
+  'm9-stress': {
+    title: '压力套件在位并经 npm run stress 执行（tests/stress ≥3 文件 / ≥8 用例；verify 显式调用）',
+    run() {
+      const files = walk('tests/stress', '.stress.ts');
+      let cases = 0;
+      for (const f of files) cases += (read(f).match(/^\s*test\s*\(/gm) ?? []).length;
+      const script = typeof pkg.scripts?.stress === 'string' ? pkg.scripts.stress : '';
+      const verify = typeof pkg.scripts?.verify === 'string' ? pkg.scripts.verify : '';
+      const ok =
+        files.length >= 3 &&
+        cases >= 8 &&
+        script.includes('vitest.stress.config.ts') &&
+        verify.includes('npm run stress');
+      return {
+        ok,
+        detail: `${files.length} 文件 / ${cases} 用例 / script=${String(script !== '')} / inVerify=${String(verify.includes('npm run stress'))}`,
+      };
     },
   },
 };

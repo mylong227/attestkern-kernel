@@ -56,11 +56,30 @@
 | M6 通电与沙箱收口 | ✅ done | 30 h | m6-mcp-server-wired, m6-mcp-capability-honest, m6-sandbox-failclosed, m6-examples-public, m6-workbench-bridge |
 | M4 切片收口（盘点并账） | ✅ done | 20 h | m4-metaphor-zero, m4-zero-inbound, m4-source-lines, m4-unreachable-lines, m4-gate-bypass, m4-maturity-evidence, m4-public-45 |
 | M8 效率与内存收口（调研底稿 [RESEARCH-2026-11.md](RESEARCH-2026-11.md)） | ✅ done | 16 h | m8-bench-harness, m8-research-doc, m8-memory-multipliers, m8-serialization-shortcircuit, m8-eventlog-snapshot |
+| M9 硬化收口（接线审计 [WIRING.md](WIRING.md) + 毛边 + 压力） | ✅ done | 14 h | m9-wiring-audit, m9-polish, m9-stress |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
 > 管线（热稳态本就 ~1 ms）而在冷索引（3.1s 一次性）与稳态重复序列化（指纹 14.2×、
 > schema 137×）。P3 五项按「实测过关才做」全部不做，理由记录在调研底稿 §4。
+
+### M9 硬化收口 ✅
+
+**目标**：把「文档说已通电」与「代码里真的接上」之间的差距变成可执行的红灯。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 接线审计 | 可达性根从单入口修正为 8 个公开入口（旧口径 19,858 → 正确口径 8,303 行不可达）；`npm run wiring:check` 机检入口完整 / 预算 / 零入边落账 / 文档不悬空；处置表见 [WIRING.md](WIRING.md) |
+| 声明未接线修复 | 遥测链 + 晋升台账（README「可审计」的两条声明）接进 `governance`；隔离阶梯 + 内置 wasm 执行器接进 `sandbox`；MRTR 三个 handler 接进 `mcp` 并给 `McpHttpAssemblyOptions.inputRequired` 注入口（缺省关闭，显式接线） |
+| 毛边打磨 | 16 条回归判据：回执链异步 signer 分叉、工作台非法 request-target 崩进程、配置端口被忽略、SSE 回放重复投递与无背压、错位回答、500→400、close 幂等、MemoryStorage 空桶 append、JCS 孤立代理项、MCP 预检/显式 CORS、fallback 门禁丢失、装配器绕过 runtime.gate、深嵌套参数打崩回合、sessionId 冲突/超长、尾篡改带外绑定 |
+| 压力测试 | `tests/stress` 三文件 9 用例（20k 事件 / 40 会话 / 350 回执 / 20 并发 SSE / 100 投影 / 1 MiB 边界 / 200 步会话 / 10 MiB 载荷），`npm run stress` 并入 `verify` |
+| 盘点清账 | 12 个零引用、零判据、注释指向已删模块的文件删除（见 WIRING §3「M9 删除」）；`m4-zero-inbound` 改用全部入口口径 |
+
+> M9 复盘：旧审计工具本身是最大的「声明未接线」——只从 `src/index.ts` 起算，7 个公开
+> 子路径入口整棵被判成死代码，于是数字长期显示「MCP/沙箱/工作台不可达」，与事实相反。
+> 修正测量口径后，真正的缺口只剩 5 个宿主侧/通配模块（全部在 WIRING 落账）。压力测试
+> 另外证明了「同步路径 100 并发零分叉」是**假绿**：注入异步 signer 后 8 个并发 append
+> 全部拿到同一 seq——现有判据恰好只测了同步路径。
 
 ---
 
@@ -156,6 +175,9 @@ headless 示例只经公开入口。
 | `m8-memory-multipliers` | auto | TokenEstimator 单例共享（压缩器 ↔ 容量分解器） | `scripts/planCheck.mjs` |
 | `m8-serialization-shortcircuit` | auto | 游标/指纹/schema 三处每步序列化短路（行为测试同行） | `scripts/planCheck.mjs` |
 | `m8-eventlog-snapshot` | auto | 事件日志读路径走失效即重建快照 | `scripts/planCheck.mjs` |
+| `m9-wiring-audit` | auto | 8 个公开入口为根、可达预算、零入边逐条落账（[WIRING.md](WIRING.md)） | `scripts/wiringCheck.mjs` |
+| `m9-polish` | auto | 毛边判据 ≥12 条，每条有回归用例 | `tests/contract/hardeningPolish.test.ts` |
+| `m9-stress` | auto | 压力套件在位（≥3 文件 / ≥8 用例）且 `npm run stress` 并入 verify | `tests/stress/` + `vitest.stress.config.ts` |
 
 ---
 

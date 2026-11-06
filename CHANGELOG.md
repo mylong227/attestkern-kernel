@@ -2,6 +2,41 @@
 
 ## 0.1.0-alpha.6 — 2026-11-04
 
+### Hardened（M9 硬化收口：接线审计 / 毛边 / 压力，2026-11-06）
+
+- **接线审计有了机检**（`npm run wiring:check`，并入 verify 与 `plan:check`）：可达性图从
+  「只从 `src/index.ts` 起算」改为**全部 8 个公开入口为根**——旧口径把 7 个子路径入口整棵判成
+  死代码（127 文件 / 19,858 行），修正后为 42 文件 / 8,303 行；每个「src 内零入边且入口不可达」
+  的模块必须在 [docs/WIRING.md](docs/WIRING.md) 逐条落账（接线/入口/内部保留/删除），
+  文档引用的源码路径必须真实存在。
+- **声明未接线修复**：README「哈希链化遥测 / 晋升台账可复核」的实现（`JsonlRuntimeTelemetry`、
+  `PromotionHistoryService`、`HashChainPromotionLedger`）接进 `governance` 子路径；隔离阶梯
+  `IsolationLadder` + 内置 wasm 执行器接进 `sandbox`；MRTR 三个 handler 接进 `mcp`，
+  `McpHttpAssemblyOptions.inputRequired` 提供注入口（缺省关闭，显式接线才产生 `input_required`）。
+- **毛边打磨（16 条回归判据）**：
+  - 回执链 `append` 在异步 signer/anchor 下**并发分叉**（8 个并发全部拿到 seq 1）——队列队尾
+    现在真正前移；此前 100 并发「零分叉」判据只测了同步路径，是假绿；
+  - 工作台：非法 request-target 不再让进程因未处理拒绝退出（400）；`http.port` 真正生效
+    （旧实现硬编码 `listen(0)`）；SSE 回放期重复投递去重 + **8 MiB 背压上限**（慢/挂起客户端
+    不再无限占内存，超限断开由 EventSource 带 `Last-Event-ID` 续传）；`/answers` 校验回答 id
+    与挂起问题精确匹配（错位/过期/重复 409，非法形状 400）；`decodeURIComponent`/null body/
+    畸形审计包统一 400；`close()` 幂等；
+  - `verifyAuditPack` 对畸形包 fail-closed（`MALFORMED_PACK`，不再抛裸 TypeError），并新增可选
+    第三参 `{receiptCount, tailHash}`：线性链自身无法检出尾条被改/被删（没有后继绑定它），
+    带外可信摘要给出时以 `EXPECTED_MISMATCH` 检出；
+  - `MemoryStorage.append` 桶缺失时不再静默丢事件；`JCS` 孤立代理项按 `JSON.stringify` 转义
+    （不再产出非法 UTF-8），非纯 JSON 对象（Date/Map/类实例）fail-closed；
+  - MCP：CORS 预检免鉴权（浏览器 Bearer 客户端不再在预检阶段 401）、显式 `corsOrigin` 真正
+    通过 Origin 防线；`McpServeRunner` 回退路径不再丢掉调用方的 `gate`（stdio 工具不再无审批）；
+    `McpHttpAssembly` 使用 `runtime.gate`（计划态 / supervisor / RBAC 不再被外部调用绕过）；
+  - 1,800+ 层嵌套工具参数不再让 `LoopGuard` 抛 RangeError 打崩整轮（深度上限 + 兜底）；
+  - `sessionId` 空串与字面量 `_` 不再共用同一个存档文件，超长 id 报可行动错误。
+- **压力/全面测试**：`tests/stress` 三文件 9 用例（20k 事件日志、40 会话 JSONL、350 回执链、
+  20 并发 SSE、100 状态投影、1 MiB 请求体边界、200 步会话、8 并行工具、10 MiB 载荷），
+  `npm run stress` 并入 `npm run verify`（独立 `vitest.stress.config.ts`，不拖慢 `npm test`）。
+- **清账**：12 个零引用、零判据、注释指向已删模块（plugin / SDK / A2A / 应用层）的文件删除；
+  `m4-zero-inbound` 改用「全部入口」口径。公开面不变（60/60）。
+
 ### Polished（M8 效率与内存收口：先测量后优化，2026-11-06）
 
 - **仓内基准 harness**（`npm run bench`）：五探针 + 归因矩阵 + 冷热分离 + 内存滞留中位数采样，

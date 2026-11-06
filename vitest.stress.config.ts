@@ -1,0 +1,18 @@
+import { defineConfig } from 'vitest/config';
+
+/**
+ * 压力测试配置（M9）：只跑 tests/stress 下的 .stress.ts，不进默认 `npm test`。
+ *
+ * 为什么单独一套：压力用例的阈值是「数量级护栏」而不是精确断言，运行时间比单元/契约
+ * 套件长（默认套件 39s 已接近 verify 的舒适区）。`npm run verify` 会显式跑 `npm run stress`，
+ * 所以它们仍是门禁的一部分；只是用独立配置把它们与快速反馈循环分开。
+ */
+export default defineConfig({
+  test: {
+    include: ['tests/stress/**/*.stress.ts'],
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
+    pool: 'forks',
+    reporters: ['default'],
+  },
+});

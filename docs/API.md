@@ -603,8 +603,16 @@ const pack = { issuerId: 'my-issuer', exportedAt: new Date().toISOString(), rece
 ### 5.2 离线复核（第三方，零出网）
 
 ```ts
-import { verifyAuditPack } from '@omniharness/kernel/receipts';
+import { verifyAuditPack, payloadHashOf } from '@omniharness/kernel/receipts';
 const verdict = verifyAuditPack(pack, trustStore);
+
+// 尾条绑定（可选第三参）：把「应有几条 + 尾哈希」从带外可信通道钉进来。
+// 线性链里尾条没有后继来绑定它，只验链会被「改尾条 / 删尾条」骗过（ok:true）。
+const pinned = verifyAuditPack(pack, trustStore, {
+  receiptCount: pack.receipts.length,
+  tailHash: payloadHashOf(pack.receipts.at(-1)!.payload),
+});
+// pinned.ok === false 且 problems 含 EXPECTED_MISMATCH ⇒ 条数或尾哈希与可信摘要不符。
 // 或完全不信任本仓代码：node scripts/verifyReceipts.mjs pack.json trust.json
 // （独立实现的 JCS/SHA-256——「第三方能否复核」的可行性证明）
 ```
@@ -612,8 +620,9 @@ const verdict = verifyAuditPack(pack, trustStore);
 检出保证（变异判据自证）：改**非末条** payload → 后继 `CHAIN_BREAK`；删首条 → `SEQ_GAP+CHAIN_BREAK`；
 换锚 → `ANCHOR_MISMATCH`（令牌必须内嵌本回执哈希）；重排 → `SEQ_GAP`。
 边界要如实说：单条包（或末条）的 payload 被改时没有后继可断，结构仍自洽——有信任根时靠
-`SIGNATURE_INVALID`、有锚时靠 `ANCHOR_MISMATCH` 检出；**既没信任根也没锚就是真的看不见**，
-`signatureChecked:false`，不能把「没查」读成「没问题」。
+`SIGNATURE_INVALID`、有锚时靠 `ANCHOR_MISMATCH`、**或给出第三参可信摘要**时靠
+`EXPECTED_MISMATCH` 检出；三者都没有就是真的看不见，`signatureChecked:false`，不能把
+「没查」读成「没问题」。
 无信任根且有签名 → `UNPROVEN_ORIGIN` + `signatureChecked:false`；`signature:null` 则不在
 `problems` 里伪造来源问题（`unproven[]` 会写 `signature:null`）。
 字段映射与未实现项：[RECEIPTS.md](RECEIPTS.md)。
@@ -639,15 +648,41 @@ const check = ProvenanceIssuer.verify(cert, { trustedPublicKeys: [] }); // 收�
 // chain.verified=false 的证书直接不合格（ok:false），不会因为“内容是历史事实”而放行。
 ```
 
+### 5.4 遥测链与晋升台账（同为 `@omniharness/kernel/governance`）
+
+README 的「哈希链化遥测 / 晋升台账可复核」在 M9 接通公开路径：
+
+```ts
+import {
+  JsonlRuntimeTelemetry, PromotionHistoryService, HashChainPromotionLedger,
+} from '@omniharness/kernel/governance';
+
+// 运行遥测：append-only JSONL + SHA256(prev ‖ canonical)，构造时从文件末尾续链。
+const telemetry = new JsonlRuntimeTelemetry({ dir: '/var/lib/omni/telemetry' });
+telemetry.record({
+  id: 'obs-1', kind: 'selfcheck', operator: 'suite',
+  configSnapshot: { maxSteps: 20 }, metrics: { latencyMs: 3 },
+  verdict: 'pass', provenance: 'production',
+});
+telemetry.verify();          // { ok: true, count: 1 }；改任一行 ⇒ ok:false + brokenAt
+
+// 晋升台账 + 治理台数据面：逐行独立重算（不抄台账自己的整链结论）。
+const ledger = new HashChainPromotionLedger({ dir: '/var/lib/omni/ledger' });
+ledger.snapshotBefore([{ name: 'skill-a', description: '…', instructions: '…' }]);
+ledger.append({ name: 'skill-b', source: 'twist:a' });
+const view = new PromotionHistoryService(ledger, (entry) => HashChainPromotionLedger.hashOf(entry)).view();
+// view.rows[].verified：该行自算哈希 + prev 接链；view.rollbackTargets：可回滚快照锚点
+```
+
 ---
 
 ## 6. 其他子路径速览
 
 | 子路径 | 关键 API | 用例位置 |
 | ------ | -------- | -------- |
-| `sandbox` | `SandboxCapabilityTable.describe(root)`（本机探测表）；`LinuxLandlockSandbox` / `WindowsNativeSandbox` / `ContainerSandbox` / `RestrictedSandbox`… | `tests/unit/isolationLadder.test.ts`、能力表逐条 `real/basis/actionable` |
-| `governance` | `ProvenanceIssuer` | `examples/audit-pack.mjs` |
-| `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http})`——外部 MCP 调用与本地同过审批/沙箱门禁；`McpServeRunner` 为 stdio serve 入口 | `tests/contract/mcpServeWiring.test.ts` |
+| `sandbox` | `SandboxCapabilityTable.describe(root)`（本机探测表）；`LinuxLandlockSandbox` / `WindowsNativeSandbox` / `ContainerSandbox` / `RestrictedSandbox`…；`IsolationLadder` + `BuiltinWasmRunner`（四档信任-隔离阶梯） | `tests/unit/isolationLadder.test.ts`、`tests/contract/sandboxSubpathWiring.test.ts`、能力表逐条 `real/basis/actionable` |
+| `governance` | `ProvenanceIssuer`；`JsonlRuntimeTelemetry`；`PromotionHistoryService` + `HashChainPromotionLedger` | `examples/audit-pack.mjs`、`tests/contract/governanceWiring.test.ts` |
+| `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http, inputRequired?})`——外部 MCP 调用与本地同过审批/沙箱门禁；`inputRequired` 注入 `McpCompositeInputHandler([McpAskUserInputHandler, McpApprovalInputHandler])` 后启用 MRTR 往返（缺省不产生 `input_required`）；`McpServeRunner` 为 stdio serve 入口 | `tests/contract/mcpServeWiring.test.ts`、`mcpMrtrWiring.test.ts` |
 | `tools` | `ShellTool` / `ReadFileTool` / `WriteFileTool` / `EditFileTool` / `GlobTool` / `GrepTool` | `tests/unit/workspaceFileCoordinator.test.ts` |
 
 ---
