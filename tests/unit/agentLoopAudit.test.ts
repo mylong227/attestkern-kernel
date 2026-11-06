@@ -378,3 +378,43 @@ test('H. M19-c：主模型过载（529）自动切换备用模型（LR-04 死代
   const events = await storage.load(result.sessionId);
   assert.ok(notesOf(events, '【模型过载】').length >= 1, '降级必须在转录留痕（可观测）');
 });
+
+test('I. M19-d：工具连续失败 3 次后，下一步上下文注入【工具异常】诊断提示', async () => {
+  const storage = new MemoryStorage();
+  let modelCalls = 0;
+  const systemTails: string[] = [];
+  const failingTool: ToolPort = {
+    name: 'failing',
+    list: () => [
+      { name: 'boom_tool', description: 'always fails', parameters: { type: 'object', properties: {} } },
+    ],
+    execute: async (c) => ({ callId: c.id, ok: false, error: 'disk on fire' }),
+  };
+  const scripted: ModelPort = {
+    name: 'scripted',
+    generate: async (req): Promise<ModelOutput> => {
+      modelCalls += 1;
+      systemTails.push(
+        req.messages
+          .filter((m) => m.role === 'system')
+          .map((m) => String(m.content))
+          .join('\n'),
+      );
+      if (modelCalls <= 3) {
+        return { toolCalls: [{ id: `c${String(modelCalls)}`, name: 'boom_tool', arguments: {} }] };
+      }
+      return { text: 'done' };
+    },
+  };
+  // 注：boom_tool 不在 RETRYABLE_TOOLS 白名单，失败一次即落结果，不重试。
+  const agent = buildAgent(storage, scripted, 8, { tools: failingTool });
+
+  const result = await agent.runTask('毒工具任务');
+
+  assert.strictEqual(result.finalText, 'done');
+  assert.ok(modelCalls >= 4, '三次失败调用 + 一次收尾');
+  const poisonCall = systemTails.find((t) => t.includes('【工具异常】'));
+  assert.ok(poisonCall !== undefined, '第 4 步上下文应含毒工具提示（回合末尾自检调用的空尾段不算）');
+  assert.ok(poisonCall.includes('boom_tool'), '提示必须点名失败工具');
+  assert.ok(poisonCall.includes('disk on fire'), '提示必须带最近错误摘要');
+});

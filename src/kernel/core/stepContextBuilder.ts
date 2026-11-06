@@ -96,6 +96,7 @@ export class StepContextBuilder {
   public async buildMessages(
     overhead?: RequestOverhead,
     forceCompaction = false,
+    notices: readonly string[] = [],
   ): Promise<readonly ModelMessage[]> {
     const events = this.deps.recorder.allEvents();
     // 常驻指令（静态）放头部，构成稳定前缀缓存锚点；读取失败 fail-closed（返回空）。
@@ -166,7 +167,7 @@ export class StepContextBuilder {
     }
     // 动态段合并为**一条** system 尾消息：repo-map 与延迟工具清单若各占一条，会让
     // “上一条请求的尾部”有两个可变元素，前缀复用判据/真实缓存都多断一次。
-    this.appendDynamicTail(messages, repoMap, overhead?.tools !== undefined);
+    this.appendDynamicTail(messages, repoMap, overhead?.tools !== undefined, notices);
     this.measurePrefixReuse(messages);
     return messages;
   }
@@ -213,9 +214,12 @@ export class StepContextBuilder {
     messages: ModelMessage[],
     repoMap: string | null,
     hasTools: boolean,
+    notices: readonly string[] = [],
   ): void {
     const tail: string[] = [];
     if (repoMap !== null) tail.push(repoMap);
+    // M19-d：毒工具诊断提示（上一贴士步骤积累的连败信号）并入同一尾消息，不再多断一次前缀。
+    for (const notice of notices) tail.push(notice);
     if (this.lastDeferredTools.length > 0 && hasTools) {
       const shown = this.lastDeferredTools.slice(0, 20).join(', ');
       const more =

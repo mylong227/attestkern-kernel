@@ -237,7 +237,12 @@ export class StepRunner {
     // 消息共用同一 token 预算），否则压缩判据看不到 schema 占用，长会话会越过真实窗口才压缩。
     // 两件事互不依赖（工具集只读注册表/发现寄存器，不读事件），调序无行为差异。
     const tools = this.contextBuilder.effectiveTools();
-    let messages = await this.contextBuilder.buildMessages({ tools });
+    // M19-d：毒工具诊断提示（此前步骤的连败信号）注入下一步上下文动态尾段。
+    let messages = await this.contextBuilder.buildMessages(
+      { tools },
+      false,
+      this.toolExecutor.poisonToolNotices(),
+    );
     this.lastContext = this.snapshotOf(messages, tools);
     let output = await this.invokeWithRecovery(messages, tools);
     // CTX-02（2026-10-21）：首次请求的 usage 与 `lastContext` 同源，喂给校准器。

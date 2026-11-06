@@ -76,6 +76,14 @@ export class StepToolExecutor {
   /** 来源追踪模式（off/shadow/enforce；shadow 只记录不拦）。 */
   private provenanceMode: EnforcementMode = 'off';
   /**
+   * 毒工具阈值（M19-d）：同一工具**连续**执行失败达到该值，下一步的上下文动态尾段
+   * 注入结构化诊断提示——把「坏工具」从自由文本失败升级为模型可据此改道的信号，
+   * 避免模型在坏工具上原样重试烧光步预算。门禁拒绝/参数解析失败不计入（那是策略与
+   * 模型参数问题，不是工具故障）；任一次成功即清零。
+   */
+  private static readonly POISON_THRESHOLD = 3;
+  private readonly poisonStreak = new Map<string, { count: number; lastError: string }>();
+  /**
    * 批级事件暂存（m6-replay-deterministic）：按 callId 收集本批的记录动作，
    * 批结束由 {@link run} 按**模型调用序** flush。动作以标记闭包表示（kind 供
    * 成功回滚的墓碑过滤），`run()` 的 finally 会清空，绝不跨批泄漏。
@@ -328,6 +336,8 @@ export class StepToolExecutor {
       } else {
         await this.recordToolResult(call.name, result, context.sessionId);
       }
+      // M19-d：毒工具计数——只统计真实执行结果（成功清零 / 失败累加）。
+      this.noteToolOutcome(call.name, result.ok, result.error);
       recorded = true;
       await this.runPostHookSafely(hookContext, call, result);
       // U4：写类工具成功执行后主动失效 repo-map 缓存（消除 30s TTL 陈旧窗口）。
@@ -350,12 +360,49 @@ export class StepToolExecutor {
         if (!SupervisorHealthSignal.isPolicyDenial(text)) {
           this.deps.supervisor?.report(call.name, 'failure', text);
         }
+        // M19-d：兜底配对的链路异常同样计入毒工具连败。
+        this.noteToolOutcome(call.name, false, text);
       }
       return false;
     } finally {
       // 资源域锁在一切出口（成功/失败/异常）都必须释放；释放幂等，绝不跨工具泄漏持锁窗口。
       acquired();
     }
+  }
+
+  /**
+   * 毒工具连败记账（M19-d）：成功清零、失败累加并记最近错误摘要。
+   * @param toolName 工具名。
+   * @param ok 本结果是否成功。
+   * @param errorText 失败原因（自由文本，取前 160 字符作摘要）。
+   * @returns 无返回值。
+   */
+  private noteToolOutcome(toolName: string, ok: boolean, errorText: string | undefined): void {
+    if (ok) {
+      this.poisonStreak.delete(toolName);
+      return;
+    }
+    const entry = this.poisonStreak.get(toolName) ?? { count: 0, lastError: '' };
+    entry.count += 1;
+    entry.lastError = (errorText ?? '未知错误').slice(0, 160);
+    this.poisonStreak.set(toolName, entry);
+  }
+
+  /**
+   * 毒工具诊断提示（M19-d）：下一步上下文动态尾段的注入素材。
+   * @returns 达到连败阈值的工具提示列表（按工具名排序，输出确定）。
+   */
+  public poisonToolNotices(): string[] {
+    const notices: string[] = [];
+    for (const [tool, { count, lastError }] of this.poisonStreak) {
+      if (count >= StepToolExecutor.POISON_THRESHOLD) {
+        notices.push(
+          `【工具异常】${tool} 已连续失败 ${String(count)} 次（最近错误：${lastError}）。` +
+            '请先诊断根因：检查参数是否越界/资源是否存在、换用其它工具，或向用户说明障碍——不要原样重试。',
+        );
+      }
+    }
+    return notices.sort();
   }
 
   /**
