@@ -88,7 +88,7 @@ test('m20-delivery-roundtrip：gzip+加密+分片的交付物解码后复核通�
     artifact.manifest,
     artifact.parts,
     { passphrase: 'correct horse battery staple' },
-  ) as SignedAuditBundle;
+  ) as unknown as SignedAuditBundle;
   const verdict = AuditBundles.verify(restored, { trustStore });
   assert.equal(verdict.ok, true, `解码后复核必须通过：${JSON.stringify(verdict.problems)}`);
   // 摘要口径：包体摘要（锚定）不受交付编码影响。
