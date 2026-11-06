@@ -1,6 +1,27 @@
 # Changelog
 
-## 0.1.0-alpha.6 — 2026-11-04
+## 0.1.0-alpha.7 — 2026-11-07
+
+> 自 v0.1.0-alpha.6 tag（f362434）以来的全部工作：M8 效率收口 → M9 硬化 → M10 缺口补完 →
+> M11 一次接入 → M12–M17 审计闭环 → M18 选择性披露。含 BREAKING：顶层 `AgentFactory`
+> 符号位让给 `createOmniKernel`（M11）。判据与复盘见 [ROADMAP.md](docs/ROADMAP.md)。
+
+### Fixed（测试仪器：tamper 判据去随机化，2026-11-07）
+
+- `m11-embed-receipts-persist-tamper` 原以「改签名尾两字符为 AA」制造篡改，但 Ed25519 的
+  S 分量已模 L ⇒ 签名末字节高 4 bit 恒为 0 ⇒ base64url 尾两字符以 ~1/16 概率恰为 'AA'，
+  篡改退化为空转（存档原样通过复核，fail-closed 判据假警报、verify 间歇红）。改为改首
+  字符（完整 6 bit，必然改变解码字节）；内核检出能力经探测实证无损（113/113 真篡改
+  全部被拒）。
+
+### Changed（形状守卫收敛为声明式 schema，2026-11-07）
+
+- 新增内部件 `src/kernel/util/shapeGuard.ts`：极小组合子集（`objectOf` / `arrayOf` /
+  `literal` / `matching` / `optional` / `nullable` / 叶子判定），校验策略表达为**数据**；
+- 审计链五处手写形状守卫（auditPack 回执信封 / auditBundle / disclosurePack /
+  executionCertificate / executionGraph）全部迁移为 schema 声明——检查语义全仓一个
+  执行点，读 schema 如读类型；行为不变（判定语义由既有契约判据钉死），组合子直接
+  用例见 `tests/unit/shapeGuard.test.ts`。
 
 ### Added（选择性披露：最小披露仍可验，M18，2026-11-07）
 
@@ -201,6 +222,11 @@
   诚实记录——「4-6 份转录副本」被加固后的仪器证伪大半（真值 2.04×；首版 5.1× 是首跑
   混入语料索引的仪器污染）；冷索引 3.1s 一次性成本是全程最大单项，P3 五项按
   「实测过关才做」全部不做（理由逐条在案）。公开面不变（60/60），判据 `m8-*` 五条入账。
+
+## 0.1.0-alpha.6 — 2026-11-04
+
+> v0.1.0-alpha.6 tag（f362434）交付内容：M0–M6 + M4 + 对接参考文档。2026-11-05 起被应用
+> vendored 钉版；2026-11-06 之后的增量（M8–M18）记入上方 alpha.7。
 
 ### Polished（工作台桥接层上线加固，同日第二遍打磨）
 
