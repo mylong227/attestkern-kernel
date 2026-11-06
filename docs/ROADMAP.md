@@ -66,6 +66,7 @@
 | M16 审计包（单文件离线交付） | ✅ done | 6 h | m16-audit-bundle |
 | M17 审计包运行时闭环（`kernel.exportAuditBundle`） | ✅ done | 6 h | m17-runtime-audit-bundle |
 | M18 选择性披露（最小披露仍可验） | ✅ done | 8 h | m18-selective-disclosure |
+| M19 核心循环韧性（任务解决能力一大步） | ✅ done | 10 h | m19-loop-resilience |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -241,6 +242,26 @@
 > 复核器比审计包更严一处：证书绑定回执而包内无前缀 ⇒ `RECEIPT_BINDING_MISMATCH`
 > （审计包对该状态沉默，披露包把它当篡改检出）。
 
+### M19 核心循环韧性（任务解决能力一大步）✅
+
+**研究目标**：主循环是任务解决能力的本体。调研（agentLoopAudit + 全量代码走读）发现六处
+「安全关键逻辑零专属测试 / 文档-行为矛盾 / 死代码」——本里程碑把它们逐个变成可执行判据。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 重试/熔断默认开（M19-a） | `modelRetry`/`modelCircuitBreaker` 判定 `===true` → `!==false`——修「注释/文档宣称默认开、代码 opt-in」矛盾：此前裸 429/超时直接杀死整个 runTask，与宣称的韧性相反；配置文档同步「默认开，显式 false 关」 |
+| 步级可重试恢复（M19-b） | `stepOnce` 接住 `ModelCallError.retryable`（模型层退避已耗尽）——回合内限额重试 2 次（重建上下文重新调用），转录留【模型瞬时错误】；超限仍走【回合失败】fail-closed 不变 |
+| 过载降级装配（M19-c） | `fallbackModel` 此前被声明（stepTypes）、被消费（stepRunner LR-04）、唯独无人赋值——纯死代码。现 config 字段 → ConfigFactory 透传 → buildTurnRunner 注入，529/503 即切备用模型并留痕 |
+| 毒工具反馈（M19-d） | supervisor 早就统计失败率但循环从不消费。现 StepToolExecutor 记每工具连败（成功清零；门禁拒绝/解析失败不计——那是策略/参数问题非工具故障），达阈值 3 在下一步上下文动态尾段注入【工具异常】点名提示 + 错误摘要 + 改道建议（与 repo-map 合并同一条 system，不多断前缀缓存） |
+| 工具看门狗（M19-e） | 挂死且无视取消信号的工具此前冻结整回合（LoopGuard 只在步间采样）。现单次 JS 工具执行与墙钟竞速（缺省 600s，`toolCallTimeoutMs` 可调/0 关），超时补可读失败结果（中文文案避开只读重试的英文瞬态判据）；取消竞速保持内层即时穿透 |
+| 测试债收口（M19-f） | 新增 `tests/unit/loopResilience.test.ts`（9 例）：LoopGuard 四检测器（先劝后熔/健康复位/失败不参与冗余/软硬两段）、ToolScheduler（读批真并发 + model-order + 写屏障）、RetryingModel（退避成功/不可重试即抛/耗尽上抛/退避期取消穿透/分类表）；agentLoopAudit 扩 G/G2/H/I/J 五例 |
+| 判据 | `m19-loop-resilience`：六项事实（默认开判定、步级重试常量与留痕、降级三点接线、毒工具阈值与注入、看门狗竞速、回归网在位）全部机检 |
+
+> M19 复盘：六个缺陷的共同形态是「韧性能力被**宣称**了但没有**接通**」——文档说默认开
+> 代码却 opt-in、字段被声明被消费却无人赋值、supervisor 有统计循环却不读。修法全部是
+> 接线而非新造：每项 ≤60 行实现 + 对应判据。最有价值的一课是 M19-f：安全关键件
+> （失控检测/调度屏障/重试分类）此前零定向断言，「被别的用例路过」不等于「被钉住」。
+
 ---
 
 ## 4. 里程碑
@@ -363,6 +384,7 @@ headless 示例只经公开入口。
 | `m16-audit-bundle` | auto | 审计包：事件证书/回执链/执行图/整包签名一次复核 + CLI | `src/kernel/receipts/auditBundle.ts` + `tests/contract/auditBundle.test.ts` |
 | `m17-runtime-audit-bundle` | auto | 运行时闭环：`kernel.exportAuditBundle` 产出 bundle/trust/digest，第三方 CLI 可复核 | `src/kernel/bootstrap/createOmniKernel.ts` + `tests/contract/embedOneCall.test.ts` |
 | `m18-selective-disclosure` | auto | 选择性披露：子集事件 + 包含证明 + 必需前缀可离线复核，未选事件不出包 | `src/kernel/receipts/disclosurePack.ts` + `tests/contract/disclosurePack.test.ts` |
+| `m19-loop-resilience` | auto | 核心循环韧性：重试/熔断默认开 + 步级恢复 + 过载降级装配 + 毒工具反馈 + 工具看门狗 + LoopGuard/Scheduler/RetryingModel 回归网 | `src/kernel/core/turnRunner.ts` + `src/kernel/core/stepToolExecutor.ts` + `tests/unit/agentLoopAudit.test.ts` + `tests/unit/loopResilience.test.ts` |
 
 ---
 

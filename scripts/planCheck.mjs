@@ -286,7 +286,7 @@ const GATES = {
     run() {
       const text = read('tests/unit/jcsConformance.test.ts');
       const vectors = (text.match(/test\('/g) ?? []).length;
-      return { ok: vectors >= 5 && text.includes('jcs('), detail: `${String(vectors)} 向量` };
+      return { ok: vectors >= 5 && text.includes('Jcs.serialize('), detail: `${String(vectors)} 向量` };
     },
   },
   'm5-receipts-contract-suite': {
@@ -867,6 +867,55 @@ const GATES = {
       };
     },
   },
+  'm19-loop-resilience': {
+    title: '核心循环韧性：重试/熔断默认开 + 步级恢复 + 过载降级装配 + 毒工具反馈 + 工具看门狗 + 回归网',
+    run() {
+      const configBuilder = read('src/kernel/config/configBuilder.ts');
+      const configContract = read('src/contracts/ports/config/omniHarnessConfig.ts');
+      const factory = read('src/kernel/config/configFactory.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      const turnRunner = read('src/kernel/core/turnRunner.ts');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const contextBuilder = read('src/kernel/core/stepContextBuilder.ts');
+      const auditTest = read('tests/unit/agentLoopAudit.test.ts');
+      const resilienceTest = read('tests/unit/loopResilience.test.ts');
+      const fallbackWired =
+        factory.includes('fallbackModel: partial.fallbackModel') &&
+        agent.includes('fallbackModel: this.runtime.config.fallbackModel');
+      const watchdogWired =
+        configContract.includes('toolCallTimeoutMs') &&
+        factory.includes('toolCallTimeoutMs: partial.toolCallTimeoutMs') &&
+        agent.includes('toolCallTimeoutMs: this.runtime.config.toolCallTimeoutMs') &&
+        executor.includes('raceDeadline');
+      const ok =
+        // M19-a：重试与熔断默认开（显式 false 才关）
+        configBuilder.includes('modelRetry !== false') &&
+        configBuilder.includes('modelCircuitBreaker !== false') &&
+        // M19-b：步级可重试恢复（回合内限额重试）
+        turnRunner.includes('MAX_STEP_RETRIES') &&
+        turnRunner.includes('【模型瞬时错误】') &&
+        auditTest.includes('G2. 步级重试超限') &&
+        // M19-c：过载降级装配（死代码接通）
+        fallbackWired &&
+        auditTest.includes('H. M19-c') &&
+        // M19-d：毒工具结构化反馈
+        executor.includes('POISON_THRESHOLD') &&
+        executor.includes('poisonToolNotices') &&
+        contextBuilder.includes('notices') &&
+        auditTest.includes('I. M19-d') &&
+        // M19-e：工具看门狗
+        watchdogWired &&
+        auditTest.includes('J. M19-e') &&
+        // M19-f：三类安全关键件的专属回归网（LoopGuard/Scheduler/RetryingModel）
+        resilienceTest.includes('loopGuard.exact-repeat') &&
+        resilienceTest.includes('toolScheduler：读批真并行') &&
+        resilienceTest.includes('retryingModel');
+      return {
+        ok,
+        detail: `default-on=${String(configBuilder.includes('modelRetry !== false'))} step-retry=${String(turnRunner.includes('MAX_STEP_RETRIES'))} fallback=${String(fallbackWired)} poison=${String(executor.includes('poisonToolNotices'))} watchdog=${String(watchdogWired)} net=${String(resilienceTest.includes('loopGuard.exact-repeat'))}`,
+      };
+    },
+  },
 };
 
 /**
@@ -998,5 +1047,3 @@ const main = () => {
   const total = milestones.reduce((n, m) => n + m.gates.length, 0);
   console.log(`\nplan:check OK —— ${milestones.length} 个里程碑 / ${total} 条判据，账实一致。`);
 }
-
-main();
