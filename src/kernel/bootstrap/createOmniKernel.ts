@@ -61,6 +61,7 @@ import type { AuditPack } from '../../contracts/ports/receipts/auditPack.ts';
 import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
 import type { SignedAuditBundle } from '../receipts/auditBundle.ts';
+import type { SignedDisclosurePack } from '../../contracts/ports/receipts/disclosurePack.ts';
 import type { AnchorPort } from '../../contracts/ports/receipts/anchorPort.ts';
 import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary.ts';
 import type { ReceiptAppendRequest } from '../../contracts/ports/receipts/receiptChainPort.ts';
@@ -84,6 +85,11 @@ import {
   buildAuditBundle,
   signAuditBundle,
 } from '../receipts/auditBundle.ts';
+import {
+  buildDisclosurePack,
+  disclosurePackDigest,
+  signDisclosurePack,
+} from '../receipts/disclosurePack.ts';
 import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
 import {
   ReceiptAppender,
@@ -161,6 +167,24 @@ export interface OmniKernelAuditBundle {
   readonly digest: string;
   /** 已签名包（`verifyAuditBundle(signed, {trustStore})` 可直接复核）。 */
   readonly signed: SignedAuditBundle;
+}
+
+/** 披露选择：只交某会话的哪些事件（下标 0 起）。 */
+export interface OmniKernelDisclosureSelection {
+  readonly sessionId: string;
+  readonly indices: readonly number[];
+}
+
+/** 选择性披露包导出结果（M18：子集事件 + 包含证明 + 必需回执前缀）。 */
+export interface OmniKernelDisclosurePack {
+  readonly directory: string;
+  readonly packPath: string;
+  readonly trustPath: string;
+  /** 披露包摘要（JCS SHA-256；可放公告/锚定）。 */
+  readonly digestPath: string;
+  readonly digest: string;
+  /** 已签名包（`verifyDisclosurePack(signed, {trustStore})` 可直接复核）。 */
+  readonly signed: SignedDisclosurePack;
 }
 
 /** MCP 客户端选项。 */
@@ -545,6 +569,80 @@ export class OmniKernel {
     });
     await writeFile(digestPath, `${digest}\n`, { encoding: 'utf8', mode: 0o600 });
     return { directory: target, bundlePath, trustPath, digestPath, digest, signed };
+  }
+
+  /**
+   * 导出**选择性披露包**（M18）：只交子集事件仍可离线复核的最小披露交付物。
+   *
+   * 与 `exportAuditBundle()` 的分工：后者交付全量事件流（归档取证）；本方法只为
+   * 选中事件附包含证明（M14），未选事件不出包；回执链裁剪到证书绑定的必需前缀。
+   * 证书仍绑定导出时的全局链尾（与 `certificate()` 同实现）。
+   * @param selections 每会话的披露选择（indices 为事件下标，0 起）。
+   * @param directory 目标目录（缺省 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>.disclosure`）。
+   * @returns 生成的文件路径 + 已签名包 + 摘要。
+   * @throws Error 未启用签名器 / 无选择 / 会话无事件 / 披露下标越界或重复。
+   */
+  public async exportDisclosurePack(
+    selections: readonly OmniKernelDisclosureSelection[],
+    directory?: string,
+  ): Promise<OmniKernelDisclosurePack> {
+    const signer = this.certificateSigner;
+    const receipts = this.receipts;
+    if (signer === undefined || receipts === undefined) {
+      throw new Error(
+        'createOmniKernel: 披露包需要回执签名器（receipts 开启且未设 sign:false）',
+      );
+    }
+    if (selections.length === 0) {
+      throw new Error('createOmniKernel: exportDisclosurePack 需要至少一个会话的披露选择');
+    }
+    const runs = [];
+    for (const selection of selections) {
+      const events = await this.agent.eventsOf(selection.sessionId);
+      if (events.length === 0) {
+        throw new Error(
+          `createOmniKernel: 会话 ${selection.sessionId} 没有事件，无法披露`,
+        );
+      }
+      // 证书绑定导出时的全局链尾（issuer 单链跨会话共享）；下标指全量流中的位置。
+      const signedCertificate = await this.certificate(selection.sessionId);
+      runs.push({
+        events,
+        indices: selection.indices,
+        certificate: signedCertificate.certificate,
+      });
+    }
+    const pack = buildDisclosurePack({
+      runs,
+      receipts: receipts.chain.export(),
+      exportedAt: new Date().toISOString(),
+    });
+    const signed = await signDisclosurePack(pack, signer);
+    const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
+    const target =
+      directory === undefined
+        ? join(
+            this.workspaceRoot,
+            '.omniharness',
+            'audit-bundles',
+            `${safeFilePart(receipts.issuerId)}-${stamp}.disclosure`,
+          )
+        : resolve(directory);
+    await mkdir(target, { recursive: true });
+    const packPath = join(target, 'disclosure.json');
+    const trustPath = join(target, 'trust.json');
+    const digestPath = join(target, 'digest.txt');
+    const digest = disclosurePackDigest(pack);
+    await writeFile(packPath, `${JSON.stringify(signed, null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    await writeFile(trustPath, `${JSON.stringify(receipts.trustStore(), null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    await writeFile(digestPath, `${digest}\n`, { encoding: 'utf8', mode: 0o600 });
+    return { directory: target, packPath, trustPath, digestPath, digest, signed };
   }
 
   /**

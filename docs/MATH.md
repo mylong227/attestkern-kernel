@@ -42,6 +42,7 @@
 | 回执链并发 | `src/kernel/receipts/receiptChain.ts` | 异步 signer 下任意 N 并发 seq 连续、前驱成链；任意时刻摘要 = 链尾 | `tests/property/receiptsConcurrency.property.test.ts` | O(n) 串联 |
 | 事件 Merkle / 执行证书 | `src/kernel/receipts/eventMerkle.ts` / `executionCertificate.ts` | 根对内容+顺序+条数敏感；每条事件包含证明可验；跨证书不可复用；篡改/删/换序/跨会话全部检出 | `tests/property/merkleCertificate.property.test.ts` | 建树 O(n)，证明 O(n)，验证 O(log n) |
 | 执行图谱系 | `src/kernel/receipts/executionGraph.ts` | 节点证书自洽；委派边锚定父事件；单根/无环/单父；图签名 | `tests/property/executionGraph.property.test.ts` | O(n+e) |
+| 选择性披露包 | `src/kernel/receipts/disclosurePack.ts` | 随机子集 roundtrip 必过且按升序最小披露；任一披露事件篡改必红；前缀恰裁到最大绑定条数（最小且充分），裁剪过短必红 | `tests/property/disclosurePack.property.test.ts` | 构建 O(n)，验证 O(k·log n) |
 
 > 还有一批**契约级**确定性判据（不属于属性测试但同属数学性质）：
 > 压缩同输入同字节（`tests/contract/compactionDeterminism.test.ts`）、

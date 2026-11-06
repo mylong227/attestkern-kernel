@@ -7,10 +7,8 @@
  * @maturity L1 — 逐层复核与篡改检出由契约判据钉死；未实现压缩/加密/分片传输
  * @maturityEvidence tests/contract/auditBundle.test.ts
  */
-import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
-
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { ActionReceipt, ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
+import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type {
   AuditBundle,
   AuditBundleProblem,
@@ -28,8 +26,12 @@ import {
   verifyExecutionCertificate,
 } from './executionCertificate.ts';
 import { verifyExecutionGraph } from './executionGraph.ts';
-import { jcs } from './jcs.ts';
 import { payloadHashOf, type ReceiptSigner } from './receiptChain.ts';
+import {
+  jcsEnvelopeDigest,
+  signJcsEnvelope,
+  verifyJcsEnvelopeSignature,
+} from './envelopeSignature.ts';
 
 /** 单个会话输入（构建包用）。 */
 export interface AuditBundleRun {
@@ -98,20 +100,12 @@ export async function signAuditBundle(
   bundle: AuditBundle,
   signer: ReceiptSigner,
 ): Promise<SignedAuditBundle> {
-  const value = await signer.sign(Buffer.from(jcs(bundle), 'utf8'));
-  return {
-    bundle,
-    signature: {
-      alg: signer.alg,
-      kid: signer.kid,
-      value: Buffer.from(value).toString('base64url'),
-    },
-  };
+  return { bundle, signature: await signJcsEnvelope(bundle, signer) };
 }
 
 /** 审计包内容摘要（hex；供外部锚定/公告）。 */
 export function auditBundleDigest(bundle: AuditBundle): string {
-  return createHash('sha256').update(Buffer.from(jcs(bundle), 'utf8')).digest('hex');
+  return jcsEnvelopeDigest(bundle);
 }
 
 /** 复核选项。 */
@@ -262,7 +256,10 @@ export function verifyAuditBundle(
   }
 
   if ('signature' in signed) {
-    verifyBundleSignature(bundle, signed.signature, options.trustStore, problems);
+    const verdict = verifyJcsEnvelopeSignature(bundle, signed.signature, options.trustStore);
+    if (!verdict.ok) {
+      problems.push({ code: verdict.code, detail: `审计包${verdict.detail}` });
+    }
   }
   return { ok: problems.length === 0, problems };
 }
@@ -300,40 +297,4 @@ function isBundleShape(value: unknown): value is AuditBundle {
       );
     })
   );
-}
-
-/** 整包签名校验。 */
-function verifyBundleSignature(
-  bundle: AuditBundle,
-  signature: ReceiptSignature,
-  trustStore: TrustStore | undefined,
-  problems: AuditBundleProblem[],
-): void {
-  const keyMaterial = trustStore?.[signature.kid];
-  if (keyMaterial === undefined) {
-    problems.push({
-      code: 'UNPROVEN_ORIGIN',
-      detail: `审计包签名存在但信任根没有 kid=${signature.kid} 的公钥——来源未证明`,
-    });
-    return;
-  }
-  try {
-    const key = createPublicKey(
-      typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
-    );
-    const valid = cryptoVerify(
-      null,
-      Buffer.from(jcs(bundle), 'utf8'),
-      key,
-      Buffer.from(signature.value, 'base64url'),
-    );
-    if (!valid) {
-      problems.push({ code: 'SIGNATURE_INVALID', detail: '审计包签名验证失败' });
-    }
-  } catch (error) {
-    problems.push({
-      code: 'SIGNATURE_INVALID',
-      detail: `审计包验签异常：${error instanceof Error ? error.message : String(error)}`,
-    });
-  }
 }

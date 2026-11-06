@@ -76,6 +76,18 @@
 `verifyAuditBundle(signed, { trustStore })` 或 `scripts/verifyBundle.mjs`。
 与三件套的分工：三件套轻、动作级；单文件包大、归档取证级，一次报告证书/回执/图/签名问题码。
 
+### 1.5 选择性披露包（M18：最小披露仍可验）
+
+事件流含无关敏感载荷、只想交出能证明事实的子集时，`kernel.exportDisclosurePack(
+[{sessionId, indices}], dir?)` 写 `disclosure.json` + `trust.json` + `digest.txt`：
+
+- 每条披露事件附 M14 包含证明，锚回证书 Merkle 根；**未选事件不出包**；
+- 回执链只带「第 1 条到最大绑定条数」的必需前缀（单 issuer 单链：中间回执不可跳过）；
+- 复核 `verifyDisclosurePack(signed, { trustStore })`；CLI 同一条命令，按包内 `kind`
+  自动识别审计包/披露包；
+- 诚实边界：不证明未披露事件存在/不存在；前缀含未披露会话的动作回执（单链固有泄露面）；
+  证书绑定回执而包内无前缀 ⇒ `RECEIPT_BINDING_MISMATCH`（比审计包更严一档）。
+
 ## 2. 逐字段映射
 
 | 草案概念（ACTA-RECEIPTS） | 本实现（`src/contracts/ports/receipts/`） | 一致性说明 |

@@ -2,6 +2,20 @@
 
 ## 0.1.0-alpha.6 — 2026-11-04
 
+### Added（选择性披露：最小披露仍可验，M18，2026-11-07）
+
+- **`buildDisclosurePack` / `signDisclosurePack` / `verifyDisclosurePack` /
+  `disclosurePackDigest`**（`@omniharness/kernel/receipts`）：只交子集事件仍可离线
+  复核的最小披露交付物——每条披露事件附 M14 包含证明锚回证书 Merkle 根，未选事件
+  不出包，回执链裁剪到证书绑定的必需前缀（第 1 条到最大绑定条数）。
+- **`kernel.exportDisclosurePack([{sessionId, indices}], directory?)`**：一次接入路径
+  同步开放，落盘 `disclosure.json + trust.json + digest.txt`；CLI
+  `scripts/verifyBundle.mjs` 按包内 `kind` 自动识别审计包/披露包。
+- 判据：`tests/contract/disclosurePack.test.ts`（6 例：roundtrip / 最小化 / 篡改矩阵
+  7 项 / 回执前缀 / 签名语义 / 叶子不变式）+ embed 内核级 1 例 +
+  `tests/property/disclosurePack.property.test.ts`（2 条属性）；ROADMAP
+  `m18-selective-disclosure`。
+
 ### Added（审计包运行时闭环，M17，2026-11-06）
 
 - **`kernel.exportAuditBundle(sessionIds, directory?)`**：逐会话取事件、签发执行证书

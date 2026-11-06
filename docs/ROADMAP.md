@@ -65,6 +65,7 @@
 | M15 执行图谱系（多智能体可验证） | ✅ done | 8 h | m15-execution-graph |
 | M16 审计包（单文件离线交付） | ✅ done | 6 h | m16-audit-bundle |
 | M17 审计包运行时闭环（`kernel.exportAuditBundle`） | ✅ done | 6 h | m17-runtime-audit-bundle |
+| M18 选择性披露（最小披露仍可验） | ✅ done | 8 h | m18-selective-disclosure |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -221,6 +222,25 @@
 > `previousReceiptHash` 断裂、证书链尾对不上；改成包级全局链 + 前缀校验后，
 > 多会话共享一个 issuer 的语义才自洽。验证也补了「多会话同链」用例，防止回归。
 
+### M18 选择性披露（最小披露仍可验）✅
+
+**目标**：审计包交付全量事件流——收证方拿到全部内容，披露方失去最小化披露能力。
+把 M14 的 Merkle 包含证明从证书内部升格为**交付语义**：只交子集事件（每条附证明）
+仍可离线复核，未选事件不出包。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 披露包契约 | `DisclosurePack`：会话 = 证书 + `disclosed[]`（事件 + 包含证明）；包级回执链**必需前缀**（第 1 条到最大绑定条数）；`kind: 'disclosure-pack'` 供 CLI 判别 |
+| 构建 | `buildDisclosurePack({runs, receipts})`：全量流只做证明源不出包；下标升序去重；回执按绑定裁剪（绑定超出链长即抛）；无绑定时回执整项省略 |
+| 复核 | `verifyDisclosurePack`：形状 → 证书自洽 → 逐条包含证明（叶子重算 + 根/条数比对）→ 前缀链 → 绑定比对 → 整包签名；绑定存在而前缀缺失即红（悬空承诺） |
+| 内核导出 | `kernel.exportDisclosurePack([{sessionId, indices}], directory?)` 产出 `disclosure.json + trust.json + digest.txt`；CLI `verifyBundle.mjs` 按 `kind` 自动识别审计包/披露包 |
+| 判据 | `m18-selective-disclosure`：契约 6 例（roundtrip/最小化/篡改矩阵 7 项/回执前缀/签名/叶子不变式）+ embed 内核级 1 例 + 属性 2 条 |
+
+> 诚实边界：包含证明不证明「未披露事件存在/不存在」——收证方只知道证书承诺了
+> `eventCount` 条、可验其中 K 条；回执链前缀含未披露会话的动作回执（单链固有泄露面）。
+> 复核器比审计包更严一处：证书绑定回执而包内无前缀 ⇒ `RECEIPT_BINDING_MISMATCH`
+> （审计包对该状态沉默，披露包把它当篡改检出）。
+
 ---
 
 ## 4. 里程碑
@@ -342,6 +362,7 @@ headless 示例只经公开入口。
 | `m15-execution-graph` | auto | 执行图谱系：节点证书/委派锚定/单根无环/图签名 | `src/kernel/receipts/executionGraph.ts` + `tests/contract/executionGraph.test.ts` |
 | `m16-audit-bundle` | auto | 审计包：事件证书/回执链/执行图/整包签名一次复核 + CLI | `src/kernel/receipts/auditBundle.ts` + `tests/contract/auditBundle.test.ts` |
 | `m17-runtime-audit-bundle` | auto | 运行时闭环：`kernel.exportAuditBundle` 产出 bundle/trust/digest，第三方 CLI 可复核 | `src/kernel/bootstrap/createOmniKernel.ts` + `tests/contract/embedOneCall.test.ts` |
+| `m18-selective-disclosure` | auto | 选择性披露：子集事件 + 包含证明 + 必需前缀可离线复核，未选事件不出包 | `src/kernel/receipts/disclosurePack.ts` + `tests/contract/disclosurePack.test.ts` |
 
 ---
 
@@ -410,6 +431,7 @@ headless 示例只经公开入口。
 | 2026-11-03 | 应用迁移**先行**：先删重复副本、用子路径桥接，测试分流随后 | 公开面只有 59 符号，一次性收敛到顶层不可行；先拿到「单一源码」再逐步收窄，桥有删除条件 |
 | 2026-11-06 | `m4-source-lines` 预算 114K → 115K | M11 `./embed` 组合根新增约 0.9K 行；交换条件是宿主侧不再各写一层接线，顶层公开面仍 60/60。与 M5/M6 时「+2K 合法新增预算」同一处置，不冻结后续工作 |
 | 2026-11-06 | `m4-source-lines` 预算 115K → 117K | M11 回执持久化（append-only 存档 + 密钥管理 + 续链校验）与同期执行证书接线新增约 2K 行；两者都是「审计闭环」的必要实现，不以删功能换数字 |
+| 2026-11-07 | `m4-source-lines` 预算 117K → 118K | M18 选择性披露（契约 + envelope 签名抽取 + 构建复核器）新增约 0.6K 行；「最小披露仍可验」是审计闭环的必要能力，处置与 M11 两次调整一致 |
 | 2026-11-02 | 先同仓独立包，不拆双仓 | 10 h/周下双仓必然漂移（切分方案 §4） |
 
 ---

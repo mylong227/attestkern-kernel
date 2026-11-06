@@ -106,3 +106,23 @@ export type {
   AuditBundleSession,
   AuditBundleVerdict,
 } from './contracts/ports/receipts/auditBundle.ts';
+export {
+  buildDisclosurePack,
+  disclosurePackDigest,
+  signDisclosurePack,
+  verifyDisclosurePack,
+} from './kernel/receipts/disclosurePack.ts';
+export type {
+  BuildDisclosurePackOptions,
+  DisclosurePackRun,
+  VerifyDisclosurePackOptions,
+} from './kernel/receipts/disclosurePack.ts';
+export type {
+  DisclosedEvent,
+  DisclosurePack,
+  DisclosurePackProblem,
+  DisclosurePackProblemCode,
+  DisclosurePackSession,
+  DisclosurePackVerdict,
+  SignedDisclosurePack,
+} from './contracts/ports/receipts/disclosurePack.ts';

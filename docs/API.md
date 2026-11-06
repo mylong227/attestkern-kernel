@@ -308,6 +308,28 @@ verifyAuditBundle(exported.signed, { trustStore: kernel.receipts?.trustStore() }
 「证书 / 回执链 / 执行图 / 整包签名」全部问题码。改任意事件、改回执、换证书、伪造签名
 都会使 `ok:false`。
 
+### 1.11 选择性披露包（M18：最小披露仍可验）
+
+事件流里有与本次争议无关的敏感载荷、只想交出「能证明事实的那部分」时：
+
+```ts
+const events = await kernel.agent.eventsOf(result.sessionId);
+const exported = await kernel.exportDisclosurePack([
+  { sessionId: result.sessionId, indices: [0, events.length - 1] }, // 只披露首尾两条
+]);
+// <dir>/disclosure.json  已签名 DisclosurePack（子集事件 + 各自包含证明 + 必需回执前缀）
+// <dir>/trust.json / digest.txt（JCS SHA-256，可公告/锚定）
+
+verifyDisclosurePack(exported.signed, { trustStore: kernel.receipts?.trustStore() });
+// 或零出网 CLI（按 kind 自动识别审计包/披露包）：
+//   node scripts/verifyBundle.mjs disclosure.json trust.json
+```
+
+- 每条披露事件经 M14 包含证明锚回证书 Merkle 根——完整性/顺序/条数承诺不因最小披露松动；
+- 未选事件**不出包**；回执链只带「第 1 条到最大绑定条数」的必需前缀；
+- 诚实边界：不证明未披露事件存在/不存在；回执前缀含未披露会话的动作回执（单链固有泄露面）；
+- 与 §1.10 的分工：审计包交全量（归档取证），披露包交子集（最小披露）。
+
 ---
 
 ## 2. 工作台桥（`@omniharness/kernel/workbench`）
@@ -991,7 +1013,35 @@ auditBundleDigest(bundle);                                // 供外部公告/锚
 // node scripts/verifyBundle.mjs bundle.json trust.json
 ```
 
-### 5.8 运行时导出审计包（一次接入闭环）
+### 5.8 选择性披露包（最小披露仍可验，`@omniharness/kernel/receipts`）
+
+只交子集事件仍可离线复核——M14 的包含证明从证书内部升格为交付语义：
+
+```ts
+import {
+  buildDisclosurePack, signDisclosurePack, verifyDisclosurePack,
+  disclosurePackDigest,
+} from '@omniharness/kernel/receipts';
+
+const pack = buildDisclosurePack({
+  runs: [
+    // events 是全量流（只做证明源，不整体出包）；indices 指要披露的下标（0 起）。
+    { events: sessionEvents, indices: [0, 4], certificate }, // 证书缺省按流重建
+  ],
+  receipts: issuerChain.export(),     // 全局链；按证书绑定裁剪为必需前缀
+  exportedAt: '2026-11-06T00:00:00.000Z',
+});
+const signed = await signDisclosurePack(pack, signer);
+const verdict = verifyDisclosurePack(signed, { trustStore });
+disclosurePackDigest(pack);           // 供外部公告/锚定
+```
+
+复核层序：形状 → 证书自洽 → 逐条包含证明（叶子重算 + 根/条数比对）→ 回执前缀链 →
+绑定比对 → 整包签名。问题码：`PROOF_INVALID` / `RECEIPT_BINDING_MISMATCH` /
+`RECEIPTS_INVALID` / `SIGNATURE_INVALID` / `UNPROVEN_ORIGIN` 等。绑定存在而包内无
+前缀 ⇒ 红（悬空承诺不成立）。
+
+### 5.9 运行时导出审计包（一次接入闭环）
 
 `createOmniKernel` 的宿主不需要手工拼 events/certificates/receipts：
 

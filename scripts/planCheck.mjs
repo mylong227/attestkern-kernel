@@ -201,11 +201,11 @@ const GATES = {
   },
   'm4-source-lines': {
     title:
-      '源码 ≤117,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线的合法新增预算——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
+      '源码 ≤118,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露的合法新增预算——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
-      return { ok: lines <= 117_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      return { ok: lines <= 118_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -837,6 +837,33 @@ const GATES = {
       return {
         ok,
         detail: `export=${String(kernel.includes('exportAuditBundle('))} single=${String(embedTest.includes('m11-embed-full-audit-bundle'))} multi=${String(embedTest.includes('m11-embed-full-audit-bundle-multi'))}`,
+      };
+    },
+  },
+  'm18-selective-disclosure': {
+    title: '选择性披露：buildDisclosurePack/verifyDisclosurePack 最小披露仍可验 + 内核导出 + CLI',
+    run() {
+      const receipts = read('src/receipts.ts');
+      const kernel = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const contractTest = read('tests/contract/disclosurePack.test.ts');
+      const embedTest = read('tests/contract/embedOneCall.test.ts');
+      const cli = read('scripts/verifyBundle.mjs');
+      const math = exists('docs/MATH.md') ? read('docs/MATH.md') : '';
+      const ok =
+        receipts.includes('buildDisclosurePack') &&
+        receipts.includes('verifyDisclosurePack') &&
+        kernel.includes('exportDisclosurePack(') &&
+        contractTest.includes('m18-disclosure-roundtrip') &&
+        contractTest.includes('m18-disclosure-minimal') &&
+        contractTest.includes('m18-disclosure-tamper') &&
+        contractTest.includes('m18-disclosure-receipts') &&
+        contractTest.includes('m18-disclosure-signature') &&
+        embedTest.includes('m11-embed-disclosure-pack') &&
+        cli.includes('disclosure-pack') &&
+        math.includes('disclosurePack.ts');
+      return {
+        ok,
+        detail: `exports=${String(receipts.includes('buildDisclosurePack'))} kernel=${String(kernel.includes('exportDisclosurePack('))} contract=${String(contractTest.includes('m18-disclosure-roundtrip'))} embed=${String(embedTest.includes('m11-embed-disclosure-pack'))} cli=${String(cli.includes('disclosure-pack'))} math=${String(math.includes('disclosurePack.ts'))}`,
       };
     },
   },

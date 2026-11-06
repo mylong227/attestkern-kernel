@@ -18,6 +18,8 @@ export { OmniKernel, createOmniKernel } from './kernel/bootstrap/createOmniKerne
 export type {
   OmniKernelCapabilities,
   OmniKernelAuditBundle,
+  OmniKernelDisclosurePack,
+  OmniKernelDisclosureSelection,
   OmniKernelInput,
   OmniKernelMcpHandle,
   OmniKernelMcpOptions,

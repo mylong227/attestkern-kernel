@@ -30,8 +30,10 @@ import {
 import { createOmniKernel, type OmniKernel } from '../../src/embed.ts';
 import {
   verifyAuditBundle,
+  verifyDisclosurePack,
   verifyExecutionCertificate,
   type SignedAuditBundle,
+  type SignedDisclosurePack,
   type SignedExecutionCertificate,
 } from '../../src/receipts.ts';
 import type {
@@ -682,6 +684,57 @@ test('m11-embed-full-audit-bundle-multi：多会话共享 issuer 链时证书绑
     assert.ok((signed.bundle.receipts?.length ?? 0) >= 1, '全局链应随包导出');
     const verdict = verifyAuditBundle(signed, { trustStore: trust });
     assert.equal(verdict.ok, true, `多会话审计包应复核通过：${JSON.stringify(verdict.problems)}`);
+  } finally {
+    await kernel.close();
+  }
+});
+
+test('m11-embed-disclosure-pack：只披露子集事件仍可离线复核，未选事件不出包', async () => {
+  const kernel = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: false,
+    receipts: { issuerId: 'disclosure-demo' },
+  });
+  try {
+    const result = await kernel.runTask('执行一条命令');
+    await kernel.receipts?.flush();
+    const events = await kernel.agent.eventsOf(result.sessionId);
+    assert.ok(events.length >= 2, '披露用例需要至少两条事件');
+    const keep = [0, events.length - 1];
+    const exported = await kernel.exportDisclosurePack([
+      { sessionId: result.sessionId, indices: keep },
+    ]);
+    const signed = JSON.parse(await readFile(exported.packPath, 'utf8')) as SignedDisclosurePack;
+    const trust = JSON.parse(await readFile(exported.trustPath, 'utf8')) as Record<string, string>;
+
+    // 最小披露：只有选中的事件出包（首尾各一条），中间事件不存在于交付物。
+    const session = signed.pack.sessions[0];
+    assert.ok(session !== undefined);
+    assert.equal(signed.pack.sessions.length, 1);
+    assert.deepEqual(
+      session.disclosed.map((entry) => entry.event.id),
+      keep.map((index) => events[index]!.id),
+    );
+    assert.ok(session.certificate.eventCount === events.length);
+
+    // 第三方离线复核：子集事件 + 包含证明 + 回执前缀 + 整包签名。
+    const verdict = verifyDisclosurePack(signed, { trustStore: trust });
+    assert.equal(verdict.ok, true, `披露包应复核通过：${JSON.stringify(verdict.problems)}`);
+    assert.equal(exported.digest.length, 64);
+
+    // 改任一披露事件 ⇒ 包含证明失效（完整性承诺不因最小披露而松动）。
+    const tampered = JSON.parse(JSON.stringify(signed)) as SignedDisclosurePack;
+    const tamperedSession = tampered.pack.sessions[0];
+    assert.ok(tamperedSession !== undefined);
+    (tamperedSession.disclosed as unknown[])[0] = {
+      ...(tamperedSession.disclosed[0] as object),
+      event: { ...(tamperedSession.disclosed[0]!.event as object), payload: { tampered: true } },
+    };
+    assert.equal(verifyDisclosurePack(tampered, { trustStore: trust }).ok, false);
   } finally {
     await kernel.close();
   }
