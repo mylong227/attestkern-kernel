@@ -2,7 +2,7 @@
  * 一行接入全部能力（`@omniharness/kernel/embed`）。
  *
  * 对照 `headless.mjs`（手动挑六个端口）：这里只给工作区与模型，工作台、回执链、
- * MCP 客户端（未配置则零连接）全部由 `createOmniKernel` 一次装配。
+ * MCP 客户端（未配置则零连接）全部由 `OmniKernel.create` 一次装配。
  *
  * 运行（仓库内先 `npm run build`）：`node examples/embed.mjs`
  * 安装后（`npm i @omniharness/kernel`）：同样一条命令。
@@ -15,10 +15,10 @@ import {
   MemoryStorage,
   MockModel,
   PassthroughSandbox,
-  createOmniKernel,
+  OmniKernel,
 } from '@omniharness/kernel';
 
-const kernel = await createOmniKernel({
+const kernel = await OmniKernel.create({
   workspaceRoot: await mkdtemp(join(tmpdir(), 'omni-embed-example-')),
   model: new MockModel(), // 换成真实 ModelPort（OpenAiCompatibleModel / AnthropicModel / 自实现）
   storage: new MemoryStorage(),

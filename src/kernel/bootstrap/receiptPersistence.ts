@@ -11,7 +11,7 @@
  * - 续链的合法性由 `ReceiptChain.adopt` 逐条校验（同 issuer / seq 连续 / 前驱相接）；
  *   损坏的存档直接抛错，不跳过、不截断、不「尽力修复」。
  * - 有签名的历史回执但密钥文件丢失 ⇒ 抛错（不生成新钥覆盖旧身份，也不静默改 issuer）。
- * - 本模块只负责**写**；复核仍用 `verifyAuditPack` / `scripts/verifyReceipts.mjs`。
+ * - 本模块只负责**写**；复核仍用 `AuditPacks.verify` / `scripts/verifyReceipts.mjs`。
  */
 import { appendFile, mkdir } from 'node:fs/promises';
 import { createPrivateKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
@@ -38,18 +38,15 @@ export interface ReceiptPaths {
 /** 缺省目录（相对 workspaceRoot）。 */
 const DEFAULT_DIR = join('.omniharness', 'receipts');
 
-/**
- * 解析 `receipts.persist` 为具体路径。
- * @param option `true` / 目录或 `.jsonl` 路径 / 对象选项。
- * @param workspaceRoot 工作区根（缺省目录的基）。
- * @param issuerId 链身份（缺省文件名）。
- * @returns 回执与密钥路径（绝对路径）。
- */
-export const resolveReceiptPaths = (
+export class ReceiptStore {
+  private constructor() {}
+
+  /** 解析 `receipts.persist` 为具体路径。 */
+  public static paths(
   option: true | string | ReceiptPersistOptions,
   workspaceRoot: string,
   issuerId: string,
-): ReceiptPaths => {
+): ReceiptPaths {
   let receiptsPath: string | undefined;
   let object: ReceiptPersistOptions = {};
   if (option === true) {
@@ -68,12 +65,12 @@ export const resolveReceiptPaths = (
         ? join(workspaceRoot, DEFAULT_DIR)
         : undefined
       : resolve(object.dir);
-  const file = receiptsPath ?? join(directory ?? join(workspaceRoot, DEFAULT_DIR), `${safeName(issuerId)}.jsonl`);
+  const file = receiptsPath ?? join(directory ?? join(workspaceRoot, DEFAULT_DIR), `${ReceiptStore.safeName(issuerId)}.jsonl`);
   return {
     receiptsPath: file,
     keyPath: object.keyPath === undefined ? `${file}.key.pem` : resolve(object.keyPath),
   };
-}
+  }
 
 /**
  * 读取既有回执存档（逐行 JSON；坏行 fail-closed）。
@@ -81,13 +78,14 @@ export const resolveReceiptPaths = (
  * @returns 回执数组（链序）。
  * @throws Error 文件存在但任一行非法 JSON / 非对象时抛出（带行号）。
  */
-export const loadReceipts = (path: string): readonly ActionReceipt[] => {
+  /** 读取既有回执存档（逐行 JSON；坏行 fail-closed）。 */
+  public static load(path: string): readonly ActionReceipt[] {
   let text: string;
   try {
     text = readFileSync(path, 'utf8');
   } catch (error) {
-    if (isNotFound(error)) return [];
-    throw new Error(`读取回执存档失败: ${path}（${messageOf(error)}）`);
+    if (ReceiptStore.isNotFound(error)) return [];
+    throw new Error(`读取回执存档失败: ${path}（${ReceiptStore.messageOf(error)}）`);
   }
   const out: ActionReceipt[] = [];
   for (const [index, raw] of text.split('\n').entries()) {
@@ -98,7 +96,7 @@ export const loadReceipts = (path: string): readonly ActionReceipt[] => {
       parsed = JSON.parse(line);
     } catch (error) {
       throw new Error(
-        `回执存档损坏: ${path} 第 ${String(index + 1)} 行不是合法 JSON（${messageOf(error)}）——` +
+        `回执存档损坏: ${path} 第 ${String(index + 1)} 行不是合法 JSON（${ReceiptStore.messageOf(error)}）——` +
           '审计链拒绝跳过坏行',
       );
     }
@@ -108,7 +106,7 @@ export const loadReceipts = (path: string): readonly ActionReceipt[] => {
     out.push(parsed as ActionReceipt);
   }
   return out;
-}
+  }
 
 /**
  * 读取既有签名私钥。
@@ -116,20 +114,21 @@ export const loadReceipts = (path: string): readonly ActionReceipt[] => {
  * @returns KeyObject；文件不存在时 undefined（首次启动）。
  * @throws Error 文件存在但无法解析时抛出。
  */
-export const readReceiptKey = (path: string): KeyObject | undefined => {
+  /** 读取既有签名私钥。 */
+  public static readKey(path: string): KeyObject | undefined {
   let pem: string;
   try {
     pem = readFileSync(path, 'utf8');
   } catch (error) {
-    if (isNotFound(error)) return undefined;
-    throw new Error(`读取回执签名密钥失败: ${path}（${messageOf(error)}）`);
+    if (ReceiptStore.isNotFound(error)) return undefined;
+    throw new Error(`读取回执签名密钥失败: ${path}（${ReceiptStore.messageOf(error)}）`);
   }
   try {
     return createPrivateKey(pem);
   } catch (error) {
-    throw new Error(`回执签名密钥不可解析: ${path}（${messageOf(error)}）`);
+    throw new Error(`回执签名密钥不可解析: ${path}（${ReceiptStore.messageOf(error)}）`);
   }
-}
+  }
 
 /**
  * 创建并落盘签名私钥（0600；并发首启用 `wx` 保证只有一个赢家，另一个读回）。
@@ -137,7 +136,8 @@ export const readReceiptKey = (path: string): KeyObject | undefined => {
  * @returns 私钥 KeyObject。
  * @throws Error 目录/写入失败，或并发赢家写出的文件不可读时抛出。
  */
-export const createReceiptKey = (path: string): KeyObject => {
+  /** 创建并落盘签名私钥（0600；并发首启用 `wx` 保证只有一个赢家，另一个读回）。 */
+  public static createKey(path: string): KeyObject {
   const { privateKey } = generateKeyPairSync('ed25519');
   const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
   mkdirSync(dirname(path), { recursive: true });
@@ -145,11 +145,11 @@ export const createReceiptKey = (path: string): KeyObject => {
     writeFileSync(path, pem, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
   } catch (error) {
     if ((error as { code?: unknown }).code === 'EEXIST') {
-      const existing = readReceiptKey(path);
+      const existing = ReceiptStore.readKey(path);
       if (existing === undefined) throw error;
       return existing;
     }
-    throw new Error(`写入回执签名密钥失败: ${path}（${messageOf(error)}）`);
+    throw new Error(`写入回执签名密钥失败: ${path}（${ReceiptStore.messageOf(error)}）`);
   }
   try {
     chmodSync(path, 0o600);
@@ -157,6 +157,35 @@ export const createReceiptKey = (path: string): KeyObject => {
     // Windows 上 chmod 语义有限：写失败不阻断（mode 已在创建时给 0600）。
   }
   return privateKey;
+  }
+
+/**
+ * issuerId → 安全文件名（去掉路径分隔符/空白；空则 `default`）。
+ * @param issuerId 链身份。
+ * @returns 文件名片段。
+ */
+    private static safeName(issuerId: string): string {
+  const cleaned = issuerId.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/u, '');
+  return cleaned === '' ? 'default' : cleaned;
+  }
+
+/**
+ * ENOENT 判定（只认文件缺失，不把权限错误当首次启动）。
+ * @param error 捕获异常。
+ * @returns 是否 ENOENT。
+ */
+    private static isNotFound(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'ENOENT';
+  }
+
+/**
+ * 异常消息。
+ * @param error 任意异常。
+ * @returns 文本。
+ */
+    private static messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+  }
 }
 
 /**
@@ -198,30 +227,3 @@ export class ReceiptAppender {
   }
 }
 
-/**
- * issuerId → 安全文件名（去掉路径分隔符/空白；空则 `default`）。
- * @param issuerId 链身份。
- * @returns 文件名片段。
- */
-const safeName = (issuerId: string): string => {
-  const cleaned = issuerId.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/u, '');
-  return cleaned === '' ? 'default' : cleaned;
-}
-
-/**
- * ENOENT 判定（只认文件缺失，不把权限错误当首次启动）。
- * @param error 捕获异常。
- * @returns 是否 ENOENT。
- */
-const isNotFound = (error: unknown): boolean => {
-  return (error as { code?: unknown } | null)?.code === 'ENOENT';
-}
-
-/**
- * 异常消息。
- * @param error 任意异常。
- * @returns 文本。
- */
-const messageOf = (error: unknown): string => {
-  return error instanceof Error ? error.message : String(error);
-}

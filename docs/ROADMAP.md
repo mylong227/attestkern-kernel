@@ -68,6 +68,7 @@
 | M18 选择性披露（最小披露仍可验） | ✅ done | 8 h | m18-selective-disclosure |
 | M19 核心循环韧性（任务解决能力一大步） | ✅ done | 10 h | m19-loop-resilience |
 | M20 审计交付编码（压缩 / 口令加密 / 分片） | ✅ done | 8 h | m20-audit-delivery |
+| M21 迁移桥显式化（通配 → 承诺闭包，底稿 [RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)） | ⏳ open | 8 h | m21-explicit-exports, m21-generator-source |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -112,7 +113,7 @@
 
 | 工作项 | 结果 |
 | ------ | ---- |
-| 一次接入入口 | 顶层新增 `createOmniKernel`（腾出 `AgentFactory` 的第 60 位；后者下沉为内部件），并保留 `@omniharness/kernel/embed` 作为完整选项/句柄类型面：主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE（含历史会话发现）+ MCP 客户端 + MCP 服务端（可选）+ 遥测（可选）+ 回执链一次装配；`examples/embed.mjs` 只留 6 行核心；公开面仍 60/60 |
+| 一次接入入口 | 顶层新增 `OmniKernel.create()`（腾出 `AgentFactory` 的第 60 位；后者下沉为内部件），并保留 `@omniharness/kernel/embed` 作为完整选项/句柄类型面：主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE（含历史会话发现）+ MCP 客户端 + MCP 服务端（可选）+ 遥测（可选）+ 回执链一次装配；`examples/embed.mjs` 只留 6 行核心；公开面仍 60/60 |
 | 能力可核对 | `kernel.capabilities()` 实时列出工具数 / 工作台地址 / 回执条数 / MCP 工具 / 审批 / 沙箱 / embedding / evolution / native / telemetry；「全部能力」不再靠读代码猜 |
 | 生命周期与安全默认 | `close()` 幂等（取消回合 → 关 MCP → 落回执 → 冲刷事件 → 关工作台）；模型缺省 `MockModel` 且不读本机凭据，审批/沙箱保持 fail-closed，工作台回环绑定，MCP 未配置零连接 |
 | 审计闭环 | `receipts.persist` 落 append-only JSONL + 0600 私钥；重启 `ReceiptChain.adopt` 逐条校验后续写，启动即复核既有链；坏链/丢钥/降级签名一律 fail-closed（[RECEIPTS.md](RECEIPTS.md) §1.1） |
@@ -122,7 +123,7 @@
 | 判据 | `tests/contract/embedOneCall.test.ts`（12 例）：工具回合 + 工作台投影 + 审计包真实验签 + MCP 客户端/服务端 + 事件扇出 + 未签名语义 + config 透传 + fail-closed + 回执续链/篡改/丢钥；`m11-embed-minimal` 机检示例 ≤60 行且只经顶层；文档 [API.md §1](API.md) / README 快速开始 / [WIRING.md](WIRING.md) 声明对照 |
 
 > M11 复盘：M9 接线审计把「声明未接线」变成了红灯，但**宿主侧的重复接线**不在它的口径里——
-> 应用仓库仍要用 17 个生成域文件把内核内部路径收敛起来。`createOmniKernel` 的取舍是：**把组合根
+> 应用仓库仍要用 17 个生成域文件把内核内部路径收敛起来。`OmniKernel.create()` 的取舍是：**把组合根
 > 之上的组合根留在内核**（顶层一个符号 + 一份测试），而不是继续让每个消费者各写一层；顶层稳定面
 > 以「移出 `AgentFactory`」腾位，`api:check` 仍 60/60，`wiring:check` 入口数 8 → 9。
 
@@ -389,9 +390,9 @@ headless 示例只经公开入口。
 | `m10-cancel-propagation` | auto | 工具执行/ask_user 等待与取消竞速，Hub 清理挂起提问 | `StepToolExecutor` / `WorkbenchHub` + `tests/contract/cancellationPropagation.test.ts` |
 | `m10-signed-summary` | auto | 链尾摘要签发 + 复核器验签/比对（尾篡改可检出） | `ReceiptChain.signSummary` + `tests/contract/receiptSummary.test.ts` |
 | `m10-mcp-servers-wired` | auto | `config.mcpServers` 透传并真正连接/注册（auth 生效） | `mcpServersBridge` + `tests/contract/mcpServersWiring.test.ts` |
-| `m11-embed-entry` | auto | 顶层 `createOmniKernel` + `./embed` 类型面 + 示例/README 使用 + 公开面仍 ≤60 | `scripts/planCheck.mjs` |
+| `m11-embed-entry` | auto | 顶层 `OmniKernel.create()` + `./embed` 类型面 + 示例/README 使用 + 公开面仍 ≤60 | `scripts/planCheck.mjs` |
 | `m11-embed-evidence` | auto | 一次接入的证据：工具回合 / 工作台投影 / 审计包验签 / MCP 双向 / 事件扇出 / 未签名语义 / config 透传由同一契约测试钉住 | `tests/contract/embedOneCall.test.ts` |
-| `m11-embed-minimal` | auto | 最小接入可机检：示例只经顶层、非注释代码 ≤60 行、只调一次 `createOmniKernel` | `scripts/planCheck.mjs` |
+| `m11-embed-minimal` | auto | 最小接入可机检：示例只经顶层、非注释代码 ≤60 行、只调一次 `OmniKernel.create()` | `scripts/planCheck.mjs` |
 | `m11-embed-receipts-persist` | auto | 回执闭环：持久化跨重启续链 / 密钥复用 / 存档篡改与丢钥 fail-closed（两条判据同行） | `tests/contract/embedOneCall.test.ts` |
 | `m11-embed-execution-certificate` | auto | 运行级执行证书接入：自动落盘 / 显式签发 / 离线复核 / 事件篡改检出（判据同行） | `tests/contract/embedOneCall.test.ts` |
 | `m11-embed-audit-bundle` | auto | 审计分发：pack + trust + summary 三件套导出并离线复核（尾条改/删可检出） | `tests/contract/embedOneCall.test.ts` |
@@ -406,6 +407,8 @@ headless 示例只经公开入口。
 | `m18-selective-disclosure` | auto | 选择性披露：子集事件 + 包含证明 + 必需前缀可离线复核，未选事件不出包 | `src/kernel/receipts/disclosurePack.ts` + `tests/contract/disclosurePack.test.ts` |
 | `m19-loop-resilience` | auto | 核心循环韧性：重试/熔断默认开 + 步级恢复 + 过载降级装配 + 毒工具反馈 + 工具看门狗 + LoopGuard/Scheduler/RetryingModel 回归网 | `src/kernel/core/turnRunner.ts` + `src/kernel/core/stepToolExecutor.ts` + `tests/unit/agentLoopAudit.test.ts` + `tests/unit/loopResilience.test.ts` |
 | `m20-audit-delivery` | auto | 审计交付编码：gzip / scrypt+AES-256-GCM 口令加密 / 分片 manifest + 运行时与 CLI 接通 + 传输级篡改与口令错误 fail-closed | `src/kernel/receipts/auditDelivery.ts` + `tests/contract/auditDelivery.test.ts` + `scripts/verifyBundle.mjs` |
+| `m21-explicit-exports` | auto | 迁移桥显式化：`exports` 无 `"./*"` 通配、每条深路径导出指向存在的 dist 文件 | `package.json` + `scripts/planCheck.mjs` |
+| `m21-generator-source` | manual | 域生成器（app 侧）解析源对齐内核承诺清单：exports 清单第一优先 + 回退黄标 + 17 域文件再生成一致 | 本文件 §6 |
 
 ---
 

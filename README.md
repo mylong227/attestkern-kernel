@@ -43,13 +43,13 @@ npm run build
 node examples/embed.mjs
 ```
 
-`examples/embed.mjs` 的核心只有 6 行——**一次 `createOmniKernel()` 就拿到全部宿主侧能力**
+`examples/embed.mjs` 的核心只有 6 行——**一次 `OmniKernel.create()` 就拿到全部宿主侧能力**
 （主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE + 回执链 + MCP 客户端；未配置的能力零开销）：
 
 ```js
-import { createOmniKernel } from '@omniharness/kernel';
+import { OmniKernel } from '@omniharness/kernel';
 
-const kernel = await createOmniKernel({
+const kernel = await OmniKernel.create({
   workspaceRoot: process.cwd(),
   model, // 任意 ModelPort；缺省 MockModel 可零凭据先跑通
 });
@@ -89,7 +89,7 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 
 唯一稳定入口是 `@omniharness/kernel`（`src/index.ts`），当前 **60 / 60** 个符号：
 
-- **组合根**：**`createOmniKernel`（一次接入全部宿主侧能力）**、`Runtime`、`ConfigFactory`、`OmniHarnessConfig`、`ResolvedConfig`、`OmniHarnessRuntime`
+- **组合根**：**`OmniKernel.create()`（一次接入全部宿主侧能力）**、`Runtime`、`ConfigFactory`、`OmniHarnessConfig`、`ResolvedConfig`、`OmniHarnessRuntime`
 - **主循环**：`Agent`、`AgentResult`、`AgentPort`
 - **端口**：`ModelPort` / `ToolPort` / `StoragePort` / `EventPort` / `ApprovalPort` / `SandboxPort` / `EscalationPort` 等
 - **默认适配器**：`MockModel`、`OpenAiCompatibleModel`、`AnthropicModel`、`MemoryStorage`、`JsonlStorage`、
@@ -100,7 +100,7 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
   6 个内置演示工具经 `@omniharness/kernel/tools`；浏览器投影经 `@omniharness/kernel/workbench-view`
 
 内部路径不承诺兼容；新增顶层导出必须先回答「谁会用」，并由 `npm run api:check` 守住 ≤60。
-M11 把顶层第 60 位给了 `createOmniKernel`（`AgentFactory` 下沉为内部件，经 `Runtime`/`Agent`
+M11 把顶层第 60 位给了 `OmniKernel.create()`（`AgentFactory` 下沉为内部件，经 `Runtime`/`Agent`
 直接构造），更细的选项/句柄类型走 `@omniharness/kernel/embed`。
 边界事实见 [docs/BOUNDARY.md](docs/BOUNDARY.md)；**下一版做什么、凭什么算做完**见
 [docs/ROADMAP.md](docs/ROADMAP.md)（唯一规划源，`npm run plan:check` 对账）；
@@ -145,7 +145,7 @@ npm pack               # 打包冒烟
 > 零 `node:`、可直接打包；与服务器 `/state` 同一实现），服务端桥用上面的 `workbench` 子路径。
 
 内置一套**完整的桥接层**（`@omniharness/kernel/workbench`），任何 Web UI 只做呈现。
-最短路径是上面的 `createOmniKernel()`——工作台已随内核启动，地址在
+最短路径是上面的 `OmniKernel.create()`——工作台已随内核启动，地址在
 `kernel.capabilities().workbench.url`；需要自己控制端口/令牌/历史侧边栏时才手动接线：
 
 ```ts

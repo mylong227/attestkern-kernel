@@ -13,7 +13,7 @@
 ## 0. 包结构：一个顶层 + 八个能力子路径
 
 ```ts
-import { createOmniKernel } from '@omniharness/kernel';  // 顶层：稳定面（60 符号，golden 锁定）
+import { OmniKernel } from '@omniharness/kernel';  // 顶层：稳定面（60 符号，golden 锁定）
 import type { OmniKernelInput } from '@omniharness/kernel/embed'; // 完整选项/句柄类型（同一实现的类型面）
 import { ... } from '@omniharness/kernel/workbench';     // 工作台服务器（宿主进程，依赖 node:http）
 import { ... } from '@omniharness/kernel/workbench-view'; // 纯投影（浏览器安全，零 node:）
@@ -26,8 +26,8 @@ import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工
 
 | 子路径 | 给谁用 | 一句话 |
 | ------ | ------ | ------ |
-| 顶层 | 所有宿主 | 内核主循环、组合根、`createOmniKernel`、回执核心、审批/沙箱基线件 |
-| `embed` | **宿主（类型面）** | `OmniKernel` / 选项 / 句柄类型（`createOmniKernel` 的完整类型面；函数本身在顶层） |
+| 顶层 | 所有宿主 | 内核主循环、组合根、`OmniKernel.create()`、回执核心、审批/沙箱基线件 |
+| `embed` | **宿主（类型面）** | `OmniKernel` / 选项 / 句柄类型（`OmniKernel.create()` 的完整类型面；函数本身在顶层） |
 | `workbench` | **宿主进程** | 工作台 HTTP 服务器 + 事件/提问双端口 Hub |
 | `workbench-view` | **浏览器** | `projectSession`/`mergeEvents` 纯投影（零 `node:`，可直接打包） |
 | `receipts` | 宿主 / 复核方 | 回执链完整 API（签发、锚定、规范化） |
@@ -38,14 +38,14 @@ import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工
 
 ---
 
-## 1. 最小接入：一次调用拿到全部能力（顶层 `createOmniKernel`）
+## 1. 最小接入：一次调用拿到全部能力（顶层 `OmniKernel.create()`）
 
 ### 1.1 六行跑通（推荐）
 
 ```ts
 import { createOmniKernel, OpenAiCompatibleModel } from '@omniharness/kernel';
 
-const kernel = await createOmniKernel({
+const kernel = await OmniKernel.create({
   workspaceRoot: process.cwd(),
   model: new OpenAiCompatibleModel({
     baseUrl: 'https://api.deepseek.com',
@@ -95,7 +95,7 @@ try {
 MCP 服务端最小用法：
 
 ```ts
-const kernel = await createOmniKernel({
+const kernel = await OmniKernel.create({
   workspaceRoot, model,
   mcpServe: { token: 'secret' }, // 非回环绑定必须给令牌
 });
@@ -209,7 +209,7 @@ runTask(
 
 | 接入方式 | 宿主代码 | 判据 |
 | -------- | -------- | ---- |
-| 一次接入（推荐） | **6 行核心**：选 `workspaceRoot` + `model`，`createOmniKernel` → `runTask` → `capabilities` → `close` | `m11-embed-minimal`：`examples/embed.mjs` 只经顶层、非注释代码 ≤60 行、只调一次 `createOmniKernel` |
+| 一次接入（推荐） | **6 行核心**：选 `workspaceRoot` + `model`，`OmniKernel.create()` → `runTask` → `capabilities` → `close` | `m11-embed-minimal`：`examples/embed.mjs` 只经顶层、非注释代码 ≤60 行、只调一次 `OmniKernel.create()` |
 | 手动接线 | 约 25 行 `ConfigFactory` + 3 行工作台 + 4 行 MCP + 回执签发/导出各若干行；每多一种能力就多一段胶水 | `examples/headless.mjs` 保留为对照 |
 
 `tests/contract/embedOneCall.test.ts`（16 例）把「一次接入 = 全部能力」逐项钉住：工具回合、
@@ -221,7 +221,7 @@ runTask(
 ### 1.7 审计闭环：回执跨重启续链
 
 ```ts
-const kernel = await createOmniKernel({
+const kernel = await OmniKernel.create({
   workspaceRoot,
   model,
   receipts: { persist: true, issuerId: 'my-audit-chain' },
@@ -236,7 +236,7 @@ AuditPacks.verify(pack, kernel.receipts?.trustStore()); // 本进程即可离线
 await kernel.close();
 
 // 下一个进程（同工作区、同 issuerId、同 persist 路径）：
-const resumed = await createOmniKernel({ workspaceRoot, model, receipts: { persist: true, issuerId: 'my-audit-chain' } });
+const resumed = await OmniKernel.create({ workspaceRoot, model, receipts: { persist: true, issuerId: 'my-audit-chain' } });
 resumed.receipts?.chain.length(); // = 上一进程条数；后续 append 从链尾继续，不分叉
 ```
 
@@ -250,7 +250,7 @@ fail-closed 语义（均已判据化）：存档坏行 / seq 断档 / 前驱不�
 回执证明「每个动作被签发」；执行证书证明「这整段事件流完整、顺序未被换、且与回执链尾是同一次运行」。
 
 ```ts
-const kernel = await createOmniKernel({
+const kernel = await OmniKernel.create({
   workspaceRoot, model,
   receipts: { persist: true, certificates: true, issuerId: 'my-audit-chain' },
 });
@@ -1072,7 +1072,7 @@ DisclosurePacks.digest(pack);           // 供外部公告/锚定
 
 ### 5.9 运行时导出审计包（一次接入闭环）
 
-`createOmniKernel` 的宿主不需要手工拼 events/certificates/receipts：
+`OmniKernel.create()` 的宿主不需要手工拼 events/certificates/receipts：
 
 ```ts
 const exported = await kernel.exportAuditBundle([result.sessionId]);
@@ -1091,7 +1091,7 @@ const exported = await kernel.exportAuditBundle([result.sessionId]);
 
 | 子路径 | 关键 API | 用例位置 |
 | ------ | -------- | -------- |
-| `embed` | `OmniKernel` / `OmniKernelInput` / 各句柄类型（顶层 `createOmniKernel` 的类型面）——主循环 / 工作台 / 回执 / MCP 客户端一次装配；`kernel.capabilities()` 能力清单；`close()` 幂等收尾 | `examples/embed.mjs`、`tests/contract/embedOneCall.test.ts` |
+| `embed` | `OmniKernel` / `OmniKernelInput` / 各句柄类型（顶层 `OmniKernel.create()` 的类型面）——主循环 / 工作台 / 回执 / MCP 客户端一次装配；`kernel.capabilities()` 能力清单；`close()` 幂等收尾 | `examples/embed.mjs`、`tests/contract/embedOneCall.test.ts` |
 | `sandbox` | `SandboxCapabilityTable.describe(root)`（本机探测表）；`LinuxLandlockSandbox` / `WindowsNativeSandbox` / `ContainerSandbox` / `RestrictedSandbox`…；`IsolationLadder` + `BuiltinWasmRunner`（四档信任-隔离阶梯） | `tests/unit/isolationLadder.test.ts`、`tests/contract/sandboxSubpathWiring.test.ts`、能力表逐条 `real/basis/actionable` |
 | `governance` | `ProvenanceIssuer`；`JsonlRuntimeTelemetry`；`PromotionHistoryService` + `HashChainPromotionLedger` | `examples/audit-pack.mjs`、`tests/contract/governanceWiring.test.ts` |
 | `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http, inputRequired?})`——外部 MCP 调用与本地同过审批/沙箱门禁；`inputRequired` 注入 `McpCompositeInputHandler([McpAskUserInputHandler, McpApprovalInputHandler])` 后启用 MRTR 往返（缺省不产生 `input_required`）；`startMcpServers(runtime)` 按 `config.mcpServers` 连接远端 MCP 服务器并把工具注册进工具面（`auth` 生效，`close()` 反注册）；`McpServeRunner` 为 stdio serve 入口 | `tests/contract/mcpServeWiring.test.ts`、`mcpMrtrWiring.test.ts`、`mcpServersWiring.test.ts` |

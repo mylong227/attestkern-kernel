@@ -81,14 +81,7 @@ import { AuditBundles } from '../receipts/auditBundle.ts';
 import { AuditDeliveries, type AuditDeliveryOptions } from '../receipts/auditDelivery.ts';
 import { DisclosurePacks } from '../receipts/disclosurePack.ts';
 import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
-import {
-  ReceiptAppender,
-  createReceiptKey,
-  loadReceipts,
-  readReceiptKey,
-  resolveReceiptPaths,
-  type ReceiptPersistOptions,
-} from './receiptPersistence.ts';
+import { ReceiptAppender, ReceiptStore, type ReceiptPersistOptions } from './receiptPersistence.ts';
 import { WorkbenchHub } from '../workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../workbench/workbenchServer.ts';
 import { McpServersBridge, startMcpServers } from '../adapters/mcp/mcpServersBridge.ts';
@@ -555,7 +548,7 @@ export class OmniKernel {
             this.workspaceRoot,
             '.omniharness',
             'audit-bundles',
-            `${safeFilePart(receipts.issuerId)}-${stamp}.bundle`,
+            `${OmniKernel.safeFilePart(receipts.issuerId)}-${stamp}.bundle`,
           )
         : resolve(directory);
     await mkdir(target, { recursive: true });
@@ -664,7 +657,7 @@ export class OmniKernel {
             this.workspaceRoot,
             '.omniharness',
             'audit-bundles',
-            `${safeFilePart(receipts.issuerId)}-${stamp}.disclosure`,
+            `${OmniKernel.safeFilePart(receipts.issuerId)}-${stamp}.disclosure`,
           )
         : resolve(directory);
     await mkdir(target, { recursive: true });
@@ -694,7 +687,7 @@ export class OmniKernel {
     const signed = await this.certificate(sessionId);
     await mkdir(this.certificatesDir, { recursive: true });
     await writeFile(
-      join(this.certificatesDir, `${safeFilePart(sessionId)}.json`),
+      join(this.certificatesDir, `${OmniKernel.safeFilePart(sessionId)}.json`),
       `${JSON.stringify(signed, null, 2)}\n`,
       { encoding: 'utf8', mode: 0o600 },
     );
@@ -759,30 +752,29 @@ export class OmniKernel {
     try {
       this.mcp?.bridge.close();
     } catch (error) {
-      log.warn('embed.close.mcp_failed', { error: messageOf(error) });
+      log.warn('embed.close.mcp_failed', { error: OmniKernel.messageOf(error) });
     }
     try {
       await this.mcpServe?.server.close();
     } catch (error) {
-      log.warn('embed.close.mcp_serve_failed', { error: messageOf(error) });
+      log.warn('embed.close.mcp_serve_failed', { error: OmniKernel.messageOf(error) });
     }
     try {
       await this.receipts?.flush();
     } catch (error) {
-      log.warn('embed.close.receipts_failed', { error: messageOf(error) });
+      log.warn('embed.close.receipts_failed', { error: OmniKernel.messageOf(error) });
     }
     try {
       await this.events.flush?.();
     } catch (error) {
-      log.warn('embed.close.events_failed', { error: messageOf(error) });
+      log.warn('embed.close.events_failed', { error: OmniKernel.messageOf(error) });
     }
     try {
       await this.workbench?.server.close();
     } catch (error) {
-      log.warn('embed.close.workbench_failed', { error: messageOf(error) });
+      log.warn('embed.close.workbench_failed', { error: OmniKernel.messageOf(error) });
     }
   }
-}
 
 /**
  * 一次调用装配内核的全部宿主侧能力。
@@ -792,19 +784,19 @@ export class OmniKernel {
  * @param input 见 {@link OmniKernelInput}。
  * @returns 已就绪的内核句柄（工作台已 listen、MCP 已连接、回执链已建）。
  */
-export const createOmniKernel = async (input: OmniKernelInput = {}): Promise<OmniKernel> => {
+  public static async create(input: OmniKernelInput = {}): Promise<OmniKernel> {
   const configPart = input.config ?? {};
   const workspaceRoot = resolve(input.workspaceRoot ?? configPart.workspaceRoot ?? process.cwd());
   const storage =
     input.storage ??
     configPart.storage ??
     new JsonlStorage(join(workspaceRoot, '.omniharness', 'sessions'));
-  const model = input.model ?? configPart.model ?? defaultModel();
+  const model = input.model ?? configPart.model ?? OmniKernel.defaultModel();
 
   // ---- 回执链（先建：事件观察者要挂它） ----
-  const receiptOptions = resolveReceiptOptions(input.receipts);
+  const receiptOptions = OmniKernel.resolveReceiptOptions(input.receipts);
   const receipts =
-    receiptOptions === undefined ? undefined : await buildReceipts(receiptOptions, workspaceRoot);
+    receiptOptions === undefined ? undefined : await OmniKernel.buildReceipts(receiptOptions, workspaceRoot);
 
   // ---- 工作台 hub（先建：配置的 events / userResponder 要指向它） ----
   const workbenchEnabled = input.workbench !== false;
@@ -814,7 +806,7 @@ export const createOmniKernel = async (input: OmniKernelInput = {}): Promise<Omn
 
   // 事件出口：显式 events + hub 双写；回执观察者包最外层（只观察，不改变任何消费者语义）。
   const baseEvents = configPart.events;
-  const fanout = buildFanout(baseEvents, hub);
+  const fanout = OmniKernel.buildFanout(baseEvents, hub);
   const observedEvents =
     receipts === undefined
       ? fanout
@@ -825,7 +817,7 @@ export const createOmniKernel = async (input: OmniKernelInput = {}): Promise<Omn
   const telemetry =
     input.telemetry === false
       ? undefined
-      : (resolveTelemetry(input.telemetry, workspaceRoot) ?? configPart.runtimeTelemetry);
+      : (OmniKernel.resolveTelemetry(input.telemetry, workspaceRoot) ?? configPart.runtimeTelemetry);
 
   const config = ConfigFactory.build({
     ...configPart,
@@ -859,7 +851,7 @@ export const createOmniKernel = async (input: OmniKernelInput = {}): Promise<Omn
         ? {}
         : { corsOrigin: workbenchOptions.corsOrigin }),
       ...(workbenchOptions.discoverSessions === undefined
-        ? { discoverSessions: () => discoverStoredSessions(storage) }
+        ? { discoverSessions: () => OmniKernel.discoverStoredSessions(storage) }
         : { discoverSessions: workbenchOptions.discoverSessions }),
     });
     try {
@@ -956,15 +948,7 @@ export const createOmniKernel = async (input: OmniKernelInput = {}): Promise<Omn
         }),
     ...(telemetry === undefined ? {} : { telemetry }),
   });
-}
-
-/** 回执装配结果：对外句柄 + 内部观察者。 */
-interface ReceiptsBundle {
-  readonly handle: OmniKernelReceiptsHandle;
-  readonly recorder: ActionReceiptRecorder;
-  readonly signer: ReceiptSigner | undefined;
-  readonly certificatesDir: string | undefined;
-}
+  }
 
 /**
  * 解析遥测开关：`true` = 缺省目录；`{dir|path}` = 落盘选项；端口 = 原样；缺省/`false` = 不启用。
@@ -972,12 +956,12 @@ interface ReceiptsBundle {
  * @param workspaceRoot 工作区根（缺省目录用）。
  * @returns 遥测端口；不启用时为 undefined。
  */
-const resolveTelemetry = (
+  private static resolveTelemetry(
   input: OmniKernelInput['telemetry'],
   workspaceRoot: string,
-): RuntimeTelemetryPort | undefined => {
+): RuntimeTelemetryPort | undefined {
   if (input === undefined || input === false) return undefined;
-  if (isTelemetryPort(input)) return input;
+  if (OmniKernel.isTelemetryPort(input)) return input;
   if (input === true) {
     return new JsonlRuntimeTelemetry({ dir: join(workspaceRoot, '.omniharness', 'telemetry') });
   }
@@ -989,14 +973,14 @@ const resolveTelemetry = (
     ...(input.dir === undefined ? {} : { dir: input.dir }),
     ...(input.path === undefined ? {} : { path: input.path }),
   });
-}
+  }
 
 /**
  * 判断是否为遥测端口（结构判据：record/read/verify 齐全）。
  * @param value 任意值。
  * @returns 是端口时为 true。
  */
-const isTelemetryPort = (value: unknown): value is RuntimeTelemetryPort => {
+  private static isTelemetryPort(value: unknown): value is RuntimeTelemetryPort {
   if (typeof value !== 'object' || value === null) return false;
   const candidate = value as Partial<RuntimeTelemetryPort>;
   return (
@@ -1004,30 +988,30 @@ const isTelemetryPort = (value: unknown): value is RuntimeTelemetryPort => {
     typeof candidate.read === 'function' &&
     typeof candidate.verify === 'function'
   );
-}
+  }
 
 /**
  * 解析回执开关：`false` 关闭；`true`/缺省 = 全默认（签名 + 自动工具回执）。
  * @param input 入参。
  * @returns 选项；关闭时为 undefined。
  */
-const resolveReceiptOptions = (
+  private static resolveReceiptOptions(
   input: OmniKernelInput['receipts'],
-): OmniKernelReceiptOptions | undefined => {
+): OmniKernelReceiptOptions | undefined {
   if (input === false) return undefined;
   if (input === undefined || input === true) return {};
   return input;
-}
+  }
 
 /**
  * 构造回执链与句柄。
  * @param options 回执选项。
  * @returns 句柄 + 观察者。
  */
-const buildReceipts = async (
+  private static async buildReceipts(
   options: OmniKernelReceiptOptions,
   workspaceRoot: string,
-): Promise<ReceiptsBundle> => {
+): Promise<ReceiptsBundle> {
   if (options.sign === false && options.signer !== undefined) {
     throw new Error(
       'createOmniKernel: receipts.sign=false 与 receipts.signer 互斥——要么不签名（signature:null），' +
@@ -1045,8 +1029,8 @@ const buildReceipts = async (
   const paths =
     options.persist === undefined || options.persist === false
       ? undefined
-      : resolveReceiptPaths(options.persist, workspaceRoot, issuerId);
-  const previous = paths === undefined ? [] : loadReceipts(paths.receiptsPath);
+      : ReceiptStore.paths(options.persist, workspaceRoot, issuerId);
+  const previous = paths === undefined ? [] : ReceiptStore.load(paths.receiptsPath);
   const hasSignedHistory = previous.some((receipt) => receipt.signature !== null);
   if (!sign && hasSignedHistory) {
     throw new Error(
@@ -1054,14 +1038,14 @@ const buildReceipts = async (
         '拒绝在已签名链上追加未签名回执（审计语义会静默降级）。',
     );
   }
-  const signer = await resolveReceiptSigner(options, sign, paths, hasSignedHistory, issuerId);
+  const signer = await OmniKernel.resolveReceiptSigner(options, sign, paths, hasSignedHistory, issuerId);
   const chain = new ReceiptChain({
     issuerId,
     ...(signer === undefined ? {} : { signer }),
     ...(options.anchor === undefined ? {} : { anchor: options.anchor }),
     ...(previous.length === 0 ? {} : { previous }),
   });
-  const trustStore = trustStoreOf(signer);
+  const trustStore = OmniKernel.trustStoreOf(signer);
   // 有信任根时对**既有链**做一次离线复核：签名被改/前驱断裂在这里就红，而不是等到导出后。
   if (previous.length > 0 && Object.keys(trustStore).length > 0) {
     const verdict = AuditPacks.verify(
@@ -1076,7 +1060,7 @@ const buildReceipts = async (
     }
   }
   const appender = paths === undefined ? undefined : new ReceiptAppender(paths.receiptsPath);
-  const certificatesDir = resolveCertificatesDir(
+  const certificatesDir = OmniKernel.resolveCertificatesDir(
     options.certificates,
     options.persist,
     workspaceRoot,
@@ -1096,7 +1080,7 @@ const buildReceipts = async (
     const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
     const target =
       directory === undefined
-        ? join(workspaceRoot, '.omniharness', 'audit-bundles', `${safeFilePart(issuerId)}-${stamp}`)
+        ? join(workspaceRoot, '.omniharness', 'audit-bundles', `${OmniKernel.safeFilePart(issuerId)}-${stamp}`)
         : resolve(directory);
     await mkdir(target, { recursive: true });
     const pack = packOf();
@@ -1106,7 +1090,7 @@ const buildReceipts = async (
       encoding: 'utf8',
       mode: 0o600,
     });
-    await writeFile(trustPath, `${JSON.stringify(trustStoreOf(signer), null, 2)}\n`, {
+    await writeFile(trustPath, `${JSON.stringify(OmniKernel.trustStoreOf(signer), null, 2)}\n`, {
       encoding: 'utf8',
       mode: 0o600,
     });
@@ -1137,11 +1121,11 @@ const buildReceipts = async (
     },
     pack: packOf,
     signSummary: () => chain.signSummary(),
-    trustStore: () => trustStoreOf(signer),
+    trustStore: () => OmniKernel.trustStoreOf(signer),
     exportBundle,
   };
   return { handle, recorder, signer, certificatesDir };
-}
+  }
 
 /**
  * 解析执行证书目录：`false/undefined` 关闭；`true` 用「回执存档旁 certificates/」或
@@ -1152,19 +1136,19 @@ const buildReceipts = async (
  * @param issuerId 链身份（仅用于同目录推导）。
  * @returns 绝对目录；关闭时为 undefined。
  */
-const resolveCertificatesDir = (
+  private static resolveCertificatesDir(
   option: OmniKernelReceiptOptions['certificates'],
   persist: OmniKernelReceiptOptions['persist'],
   workspaceRoot: string,
   issuerId: string,
-): string | undefined => {
+): string | undefined {
   if (option === undefined || option === false) return undefined;
   if (typeof option === 'string' && option.trim() !== '') return resolve(option);
   if (persist !== undefined && persist !== false) {
-    return join(dirname(resolveReceiptPaths(persist, workspaceRoot, issuerId).receiptsPath), 'certificates');
+    return join(dirname(ReceiptStore.paths(persist, workspaceRoot, issuerId).receiptsPath), 'certificates');
   }
   return join(workspaceRoot, '.omniharness', 'certificates');
-}
+  }
 
 /**
  * 解析签名器：显式注入 > 持久化密钥 > 现场生成；**有签名历史且密钥缺失时拒绝新建密钥**。
@@ -1175,18 +1159,18 @@ const resolveCertificatesDir = (
  * @param issuerId 链身份。
  * @returns 签名器；不签名时为 undefined。
  */
-const resolveReceiptSigner = async (
+  private static async resolveReceiptSigner(
   options: OmniKernelReceiptOptions,
   sign: boolean,
-  paths: ReturnType<typeof resolveReceiptPaths> | undefined,
+  paths: ReturnType<typeof ReceiptStore.paths> | undefined,
   hasSignedHistory: boolean,
   issuerId: string,
-): Promise<ReceiptSigner | undefined> => {
+): Promise<ReceiptSigner | undefined> {
   if (!sign) return undefined;
   if (options.signer !== undefined) return options.signer;
   const kid = `${issuerId}-ed25519`;
   if (paths !== undefined) {
-    const existing = readReceiptKey(paths.keyPath);
+    const existing = ReceiptStore.readKey(paths.keyPath);
     if (existing !== undefined) {
       return JoseReceiptSigner.create({ kid, privateKey: existing });
     }
@@ -1196,40 +1180,40 @@ const resolveReceiptSigner = async (
           '拒绝新建密钥冒充原签发身份（请恢复密钥，或显式注入原 signer）',
       );
     }
-    return JoseReceiptSigner.create({ kid, privateKey: createReceiptKey(paths.keyPath) });
+    return JoseReceiptSigner.create({ kid, privateKey: ReceiptStore.createKey(paths.keyPath) });
   }
   return JoseReceiptSigner.create({ kid });
-}
+  }
 
 /**
  * 自签场景的信任根（自定义 signer 无公开公钥导出面，返回空表——如实不冒充已验签）。
  * @param signer 签名器。
  * @returns `{ [kid]: SPKI PEM }` 或空表。
  */
-const trustStoreOf = (signer: ReceiptSigner | undefined): Readonly<Record<string, string>> => {
+  private static trustStoreOf(signer: ReceiptSigner | undefined): Readonly<Record<string, string>> {
   return signer instanceof JoseReceiptSigner ? { [signer.kid]: signer.publicSpki() } : {};
-}
+  }
 
 /**
  * 会话 id → 安全文件名片段（防路径分隔符/空白注入；空则 `session`）。
  * @param value 会话 id。
  * @returns 文件名片段。
  */
-const safeFilePart = (value: string): string => {
+  private static safeFilePart(value: string): string {
   const cleaned = value.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/u, '');
   return cleaned === '' ? 'session' : cleaned;
-}
+  }
 
 /**
  * 缺省模型：显式说明这是演示适配器（不静默假装能连真实厂商）。
  * @returns MockModel。
  */
-const defaultModel = (): ModelPort => {
+  private static defaultModel(): ModelPort {
   log.warn('embed.model.default_mock', {
     note: '未注入 model：使用 MockModel（零凭据演示）。真实接入请传 ModelPort（如 OpenAiCompatibleModel / AnthropicModel）。',
   });
   return new MockModel();
-}
+  }
 
 /**
  * 缺省历史会话发现：文件型存储直接扫目录，让工作台在**重启后**仍能看到过去会话。
@@ -1239,7 +1223,7 @@ const defaultModel = (): ModelPort => {
  * @param storage 当前存储端口。
  * @returns 会话 id 列表（排序稳定）。
  */
-const discoverStoredSessions = async (storage: StoragePort): Promise<readonly string[]> => {
+  private static async discoverStoredSessions(storage: StoragePort): Promise<readonly string[]> {
   const location = (storage as { location?: unknown }).location;
   if (typeof location !== 'string' || location === '') return [];
   try {
@@ -1251,7 +1235,7 @@ const discoverStoredSessions = async (storage: StoragePort): Promise<readonly st
   } catch {
     return [];
   }
-}
+  }
 
 /**
  * 事件扇出：显式端口与工作台 hub 都收到同一条事件。
@@ -1259,7 +1243,7 @@ const discoverStoredSessions = async (storage: StoragePort): Promise<readonly st
  * @param hub 工作台 hub（未启用工作台时为 undefined）。
  * @returns 事件端口。
  */
-const buildFanout = (explicit: EventPort | undefined, hub: WorkbenchHub | undefined): EventPort => {
+  private static buildFanout(explicit: EventPort | undefined, hub: WorkbenchHub | undefined): EventPort {
   if (hub === undefined) {
     return explicit ?? new SilentEventPort();
   }
@@ -1267,7 +1251,63 @@ const buildFanout = (explicit: EventPort | undefined, hub: WorkbenchHub | undefi
     return hub;
   }
   return new TeeEventPort([explicit, hub]);
+  }
+
+
+
+/**
+ * 事件 payload 收窄为普通对象（未知类型保持只读访问）。
+ * @param value 任意 payload。
+ * @returns 记录；非对象时为空对象。
+ */
+  public static asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+  }
+
+/**
+ * 取非空字符串。
+ * @param value 任意值。
+ * @returns 字符串或 undefined。
+ */
+  public static stringOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+  }
+
+/**
+ * 参数摘要：SHA-256(JSON)，与 receipts 文档的 `argsDigest` 口径一致。
+ * @param value 工具参数。
+ * @returns hex 摘要。
+ */
+  public static digestOf(value: unknown): string {
+  let text: string;
+  try {
+    text = JSON.stringify(value ?? null);
+  } catch {
+    text = String(value);
+  }
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+  }
+
+/**
+ * 异常消息（日志用）。
+ * @param error 任意异常。
+ * @returns 消息文本。
+ */
+  public static messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+  }
 }
+
+/** 回执装配结果：对外句柄 + 内部观察者。 */
+interface ReceiptsBundle {
+  readonly handle: OmniKernelReceiptsHandle;
+  readonly recorder: ActionReceiptRecorder;
+  readonly signer: ReceiptSigner | undefined;
+  readonly certificatesDir: string | undefined;
+}
+
 
 /**
  * 回执观察者：`tool_call` 记参数摘要，`tool_result` 落对应的签名回执。
@@ -1303,8 +1343,8 @@ class ActionReceiptRecorder {
       return;
     }
     if (event.type !== 'tool_result') return;
-    const payload = asRecord(event.payload);
-    const callId = stringOf(payload['callId']);
+    const payload = OmniKernel.asRecord(event.payload);
+    const callId = OmniKernel.stringOf(payload['callId']);
     if (callId === undefined) return;
     const key = `${event.sessionId}\u0000${callId}`;
     const call = this.pending.get(key);
@@ -1337,16 +1377,16 @@ class ActionReceiptRecorder {
    * @returns 无返回值。
    */
   private rememberCall(event: SessionEvent): void {
-    const payload = asRecord(event.payload);
-    const callId = stringOf(payload['callId']);
-    const toolName = stringOf(payload['name']);
+    const payload = OmniKernel.asRecord(event.payload);
+    const callId = OmniKernel.stringOf(payload['callId']);
+    const toolName = OmniKernel.stringOf(payload['name']);
     if (callId === undefined || toolName === undefined) return;
     if (this.pending.size >= ActionReceiptRecorder.MAX_PENDING) {
       this.pending.clear();
     }
     this.pending.set(`${event.sessionId}\u0000${callId}`, {
       toolName,
-      argsDigest: digestOf(payload['args']),
+      argsDigest: OmniKernel.digestOf(payload['args']),
     });
   }
 
@@ -1366,7 +1406,7 @@ class ActionReceiptRecorder {
         this.failure ??= error instanceof Error ? error : new Error(String(error));
         log.warn('embed.receipts.append_failed', {
           toolName: request.action.kind === 'tool_call' ? request.action.toolName : request.action.kind,
-          error: messageOf(error),
+          error: OmniKernel.messageOf(error),
         });
       }
     });
@@ -1390,7 +1430,7 @@ class ReceiptObservingEventPort implements EventPort {
     try {
       this.recorder.observe(event);
     } catch (error) {
-      log.warn('embed.receipts.observe_failed', { error: messageOf(error) });
+      log.warn('embed.receipts.observe_failed', { error: OmniKernel.messageOf(error) });
     }
     this.inner.emit(event);
   }
@@ -1414,7 +1454,7 @@ class TeeEventPort implements EventPort {
       try {
         port.emit(event);
       } catch (error) {
-        log.warn('embed.events.emit_failed', { port: port.name, error: messageOf(error) });
+        log.warn('embed.events.emit_failed', { port: port.name, error: OmniKernel.messageOf(error) });
       }
     }
   }
@@ -1424,52 +1464,9 @@ class TeeEventPort implements EventPort {
       try {
         await port.flush?.();
       } catch (error) {
-        log.warn('embed.events.flush_failed', { port: port.name, error: messageOf(error) });
+        log.warn('embed.events.flush_failed', { port: port.name, error: OmniKernel.messageOf(error) });
       }
     }
   }
 }
 
-/**
- * 事件 payload 收窄为普通对象（未知类型保持只读访问）。
- * @param value 任意 payload。
- * @returns 记录；非对象时为空对象。
- */
-const asRecord = (value: unknown): Record<string, unknown> => {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {};
-}
-
-/**
- * 取非空字符串。
- * @param value 任意值。
- * @returns 字符串或 undefined。
- */
-const stringOf = (value: unknown): string | undefined => {
-  return typeof value === 'string' && value !== '' ? value : undefined;
-}
-
-/**
- * 参数摘要：SHA-256(JSON)，与 receipts 文档的 `argsDigest` 口径一致。
- * @param value 工具参数。
- * @returns hex 摘要。
- */
-const digestOf = (value: unknown): string => {
-  let text: string;
-  try {
-    text = JSON.stringify(value ?? null);
-  } catch {
-    text = String(value);
-  }
-  return createHash('sha256').update(text, 'utf8').digest('hex');
-}
-
-/**
- * 异常消息（日志用）。
- * @param error 任意异常。
- * @returns 消息文本。
- */
-const messageOf = (error: unknown): string => {
-  return error instanceof Error ? error.message : String(error);
-}

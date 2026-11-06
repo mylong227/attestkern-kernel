@@ -16,7 +16,7 @@ export * from './kernel/index.ts';
 
 // M11 一次接入（2026-11-06）：宿主只 import 一个符号就能装配全部宿主侧能力。
 // 类型与更细的句柄经 `@omniharness/kernel/embed` 导出（顶层为省出符号位只放函数）。
-export { createOmniKernel } from './kernel/bootstrap/createOmniKernel.ts';
+export { OmniKernel } from './kernel/bootstrap/createOmniKernel.ts';
 
 // M5 立信（回执链）：顶层只放最小运行时核心 + 核心类型（含 M11 `createOmniKernel` 共 60/60）；
 // 完整面经 @omniharness/kernel/receipts。

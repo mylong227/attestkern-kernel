@@ -518,7 +518,7 @@ const GATES = {
     },
   },
   'm11-embed-entry': {
-    title: '一次接入入口：顶层 createOmniKernel + ./embed 完整类型 + 示例/README 使用 + 公开面仍 ≤60',
+    title: '一次接入入口：顶层 OmniKernel.create + ./embed 完整类型 + 示例/README 使用 + 公开面仍 ≤60',
     run() {
       const index = read('src/index.ts');
       const entry = read('src/embed.ts');
@@ -529,15 +529,15 @@ const GATES = {
       const symbols = computePublicSymbols().length;
       const ok =
         pkgExport &&
-        index.includes('createOmniKernel') &&
-        entry.includes('createOmniKernel') &&
-        example.includes('createOmniKernel') &&
-        readme.includes('createOmniKernel') &&
-        api.includes('createOmniKernel') &&
+        index.includes('export { OmniKernel }') &&
+        entry.includes('OmniKernel.create') &&
+        example.includes('OmniKernel.create') &&
+        readme.includes('OmniKernel.create') &&
+        api.includes('OmniKernel.create') &&
         symbols <= MAX_PUBLIC_SYMBOLS;
       return {
         ok,
-        detail: `export=${String(pkgExport)} index=${String(index.includes('createOmniKernel'))} entry=${String(entry.includes('createOmniKernel'))} example=${String(example.includes('createOmniKernel'))} readme=${String(readme.includes('createOmniKernel'))} symbols=${symbols}/${MAX_PUBLIC_SYMBOLS}`,
+        detail: `export=${String(pkgExport)} index=${String(index.includes('export { OmniKernel }'))} entry=${String(entry.includes('OmniKernel.create'))} example=${String(example.includes('OmniKernel.create'))} readme=${String(readme.includes('OmniKernel.create'))} symbols=${symbols}/${MAX_PUBLIC_SYMBOLS}`,
       };
     },
   },
@@ -573,7 +573,7 @@ const GATES = {
     },
   },
   'm11-embed-minimal': {
-    title: '最小接入可机检：examples/embed.mjs 只经顶层、非注释代码 ≤60 行、只调一次 createOmniKernel',
+    title: '最小接入可机检：examples/embed.mjs 只经顶层、非注释代码 ≤60 行、只调一次 OmniKernel.create',
     run() {
       const text = read('examples/embed.mjs');
       const lines = text
@@ -591,10 +591,10 @@ const GATES = {
       const topLevelOnly = specs.every(
         (spec) => spec.startsWith('node:') || spec === '@omniharness/kernel',
       );
-      const calls = (text.match(/createOmniKernel\s*\(/g) ?? []).length;
+      const calls = (text.match(/OmniKernel\.create\s*\(/g) ?? []).length;
       return {
         ok: lines.length <= 60 && topLevelOnly && calls === 1,
-        detail: `${String(lines.length)} 行 / 顶层导入=${String(topLevelOnly)} / createOmniKernel=${String(calls)}`,
+        detail: `${String(lines.length)} 行 / 顶层导入=${String(topLevelOnly)} / create=${String(calls)}`,
       };
     },
   },
@@ -612,15 +612,15 @@ const GATES = {
         test.includes('m11-embed-receipts-persist-keyloss') &&
         chain.includes('adopt(') &&
         chain.includes('previous') &&
-        persist.includes('loadReceipts') &&
-        persist.includes('createReceiptKey') &&
+        persist.includes('public static load') &&
+        persist.includes('public static createKey') &&
         persist.includes('ReceiptAppender') &&
-        embed.includes('resolveReceiptPaths') &&
+        embed.includes('ReceiptStore.paths') &&
         embed.includes('AuditPacks.verify') &&
         receiptsDoc.includes('签发侧持久化');
       return {
         ok,
-        detail: `persist=${String(test.includes('m11-embed-receipts-persist'))} tamper=${String(test.includes('m11-embed-receipts-persist-tamper'))} adopt=${String(chain.includes('adopt('))} key=${String(persist.includes('createReceiptKey'))}`,
+        detail: `persist=${String(test.includes('m11-embed-receipts-persist'))} tamper=${String(test.includes('m11-embed-receipts-persist-tamper'))} adopt=${String(chain.includes('adopt('))} key=${String(persist.includes('public static createKey'))}`,
       };
     },
   },
@@ -948,6 +948,30 @@ const GATES = {
         detail: `encode=${String(delivery.includes('gzipSync'))} kdf=${String(delivery.includes('scryptSync'))} runtime=${String(kernel.includes("'manifest.json'"))} cli=${String(cli.includes('audit-delivery'))} contract=${String(contractTest.includes('m20-delivery-roundtrip'))} embed=${String(embedTest.includes('m20-embed-audit-delivery'))}`,
       };
     },
+  },
+  'm21-explicit-exports': {
+    title: '迁移桥显式化：exports 无通配、每条深路径导出指向存在的 dist 文件',
+    run() {
+      const pkg = JSON.parse(read('package.json'));
+      const exportsMap = pkg.exports ?? {};
+      const hasWildcard = Object.keys(exportsMap).some((key) => key.includes('*') && key !== './package.json');
+      let checked = 0;
+      let missing = 0;
+      for (const [key, value] of Object.entries(exportsMap)) {
+        const target = typeof value === 'string' ? value : value?.default;
+        if (typeof target !== 'string' || !target.startsWith('./dist/')) continue;
+        checked += 1;
+        if (!exists(target.slice(2))) missing += 1;
+      }
+      return {
+        ok: !hasWildcard && checked > 0 && missing === 0,
+        detail: `wildcard=${String(hasWildcard)} entries=${String(checked)} missing=${String(missing)}`,
+      };
+    },
+  },
+  'm21-generator-source': {
+    title: '域生成器解析源对齐内核承诺清单（app 侧：解析优先 exports 清单 + 回退黄标 + 生成物一致）',
+    manual: true,
   },
 };
 
