@@ -145,4 +145,8 @@ npm run plan:check                # m9-wiring-audit 判据（含本文件小节�
 3. 尾条绑定：`verifyAuditPack(pack, trustStore?, expected?)` 已支持带外 `{receiptCount, tailHash}`，
    但签发侧尚未产出可信摘要——后续里程碑补「随包清单 / 锚定摘要」；
 4. 行数口径（每文件 +1）与测试导入者不计入零入边：属于工具口径问题，改动会同时影响
-   `m4-source-lines` 的标定，留到下一次测量层重构。
+   `m4-source-lines` 的标定，留到下一次测量层重构；
+5. **取消传播**：`cancelCurrentRun` 的信号已下传工具上下文（`StepToolExecutor.withCancelSignal`），
+   但执行器/提问桥没有与取消竞速——工具执行中或 `ask_user` 等待中按停止仍会跑完当前工具
+   （压测：1.2s 工具在 150ms 取消后仍于 1,220ms 返回 `aborted:false`）。修复方向是
+   `CancellationToken.race` 接到工具批与 `WorkbenchHub` 的 pending ask；本轮只记录不改语义。
