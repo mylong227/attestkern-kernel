@@ -200,11 +200,12 @@ const GATES = {
     },
   },
   'm4-source-lines': {
-    title: '源码 ≤114,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电的合法新增预算——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
+    title:
+      '源码 ≤115,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入组合根的合法新增预算——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
-      return { ok: lines <= 114_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      return { ok: lines <= 115_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -421,7 +422,7 @@ const GATES = {
   },
 
   'm9-wiring-audit': {
-    title: '接线审计全绿——8 个公开入口为根、不可达行 ≤12,000、零入边逐条落账（docs/WIRING.md）',
+    title: '接线审计全绿——全部显式公开入口为根、不可达行 ≤12,000、零入边逐条落账（docs/WIRING.md）',
     run() {
       const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'wiringCheck.mjs'), ROOT], {
         cwd: ROOT,
@@ -513,6 +514,51 @@ const GATES = {
       return {
         ok,
         detail: `config=${String(config.includes('mcpServers'))} passthrough=${String(factory.includes('mcpServers: partial.mcpServers'))} bridge=${String(bridge.includes('startMcpServers'))} test=${String(test.includes('m10-mcp-servers-wiring'))}`,
+      };
+    },
+  },
+  'm11-embed-entry': {
+    title: '一次接入入口：./embed 导出 createOmniKernel + 示例/README 使用 + 顶层公开面仍 ≤60',
+    run() {
+      const entry = read('src/embed.ts');
+      const example = read('examples/embed.mjs');
+      const readme = read('README.md');
+      const api = read('docs/API.md');
+      const pkgExport = Object.keys(pkg.exports ?? {}).includes('./embed');
+      const symbols = computePublicSymbols().length;
+      const ok =
+        pkgExport &&
+        entry.includes('createOmniKernel') &&
+        example.includes('@omniharness/kernel/embed') &&
+        example.includes('createOmniKernel') &&
+        readme.includes('createOmniKernel') &&
+        api.includes('createOmniKernel') &&
+        symbols <= MAX_PUBLIC_SYMBOLS;
+      return {
+        ok,
+        detail: `export=${String(pkgExport)} entry=${String(entry.includes('createOmniKernel'))} example=${String(example.includes('createOmniKernel'))} readme=${String(readme.includes('createOmniKernel'))} symbols=${symbols}/${MAX_PUBLIC_SYMBOLS}`,
+      };
+    },
+  },
+  'm11-embed-evidence': {
+    title:
+      '一次接入证据：工具回合 / 工作台投影 / 审计包验签 / MCP 连接与反注册 / close 幂等由同一契约测试钉住',
+    run() {
+      const test = read('tests/contract/embedOneCall.test.ts');
+      const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const ok =
+        test.includes('m11-embed-one-call') &&
+        test.includes('m11-embed-mcp') &&
+        test.includes('verifyAuditPack') &&
+        test.includes('api/sessions') &&
+        test.includes('capabilities()') &&
+        test.includes('close()') &&
+        embed.includes('ActionReceiptRecorder') &&
+        embed.includes('startMcpServers') &&
+        embed.includes('WorkbenchServer.create');
+      return {
+        ok,
+        detail: `oneCall=${String(test.includes('m11-embed-one-call'))} mcp=${String(test.includes('m11-embed-mcp'))} audit=${String(test.includes('verifyAuditPack'))} recorder=${String(embed.includes('ActionReceiptRecorder'))}`,
       };
     },
   },

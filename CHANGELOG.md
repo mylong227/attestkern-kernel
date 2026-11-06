@@ -2,6 +2,21 @@
 
 ## 0.1.0-alpha.6 — 2026-11-04
 
+### Added（一次接入全部能力：`@omniharness/kernel/embed`，2026-11-06）
+
+- **`createOmniKernel(options)`**：把「宿主真正用起来」所需的胶水收进内核一次——主循环、内置
+  工具/记忆/技能/计划/检索、工作台 HTTP/SSE、MCP 客户端（`config.mcpServers`）、回执链
+  （每次工具调用自动入链 + Ed25519 签名）一次装配；宿主只留 6 行（`examples/embed.mjs`）。
+  此前这些接线要每个宿主各写一遍（应用仓库的生成式对接面 + 122 文件 `kernel-compat` 的成因）。
+- **可核对的「全部能力」外形**：`kernel.capabilities()` 实时回答工具数 / 工作台地址 / 回执
+  条数 / MCP 工具 / 审批 / 沙箱 / embedding / evolution / native / telemetry，不靠读代码猜。
+- **安全默认不放宽**：模型缺省 `MockModel`（零凭据演示，且**不**读本机凭据）；审批缺省仍是
+  `DenyApproval`、沙箱仍是 OS 隔离探测；工作台回环 `127.0.0.1:0`；MCP 未配置零连接。
+- **生命周期收口**：`close()` 幂等，按「取消在跑回合 → 关 MCP → 落回执 → 冲刷事件 → 关工作台」
+  顺序释放；`config` 透传任意 `OmniHarnessConfig` 字段，新增内核能力不需要同步改接入接口。
+- 判据：`tests/contract/embedOneCall.test.ts`（工具回合 + 工作台投影 + 审计包真实验签 +
+  MCP 连接/反注册）；示例 `examples/embed.mjs`；文档 `docs/API.md` §1 / README 快速开始。
+
 ### Hardened（M10 缺口补完：取消传播 / 尾摘要签发 / mcpServers 装配，2026-11-06）
 
 - **取消传播真正生效**：工具执行器与 `ToolContext.signal` 竞速（`StepToolExecutor.raceAbort`），

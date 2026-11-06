@@ -29,31 +29,30 @@ npm i @omniharness/kernel
 ```bash
 npm ci
 npm run build
-node examples/headless.mjs
+node examples/embed.mjs
 ```
 
-`examples/headless.mjs` 全文（20 行，只用公开入口）：
+`examples/embed.mjs` 的核心只有 6 行——**一次 `createOmniKernel()` 就拿到全部宿主侧能力**
+（主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE + 回执链 + MCP 客户端；未配置的能力零开销）：
 
 ```js
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import {
-  Agent, AutoApproval, ConfigFactory, MemoryStorage,
-  MockModel, PassthroughSandbox, Runtime, SilentEventPort,
-} from '@omniharness/kernel';
+import { createOmniKernel } from '@omniharness/kernel/embed';
 
-const workspaceRoot = await mkdtemp(join(tmpdir(), 'omni-kernel-'));
-const config = ConfigFactory.build({
-  workspaceRoot, maxSteps: 4,
-  model: new MockModel(), // 换成一个真实 ModelPort 即可接任意厂商
-  storage: new MemoryStorage(), events: new SilentEventPort(),
-  approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+const kernel = await createOmniKernel({
+  workspaceRoot: process.cwd(),
+  model, // 任意 ModelPort；缺省 MockModel 可零凭据先跑通
 });
-const result = await new Agent(Runtime.createRuntime(config)).runTask('用一句话介绍自己');
-console.log(result.finalText);
+const result = await kernel.runTask('把端口改成 8787');
+console.log(result.finalText, kernel.capabilities()); // 哪些能力已通电，一眼可见
+await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 → 关工作台
 ```
 
+工作台地址在 `kernel.capabilities().workbench.url`；回执包经 `kernel.receipts.pack()`
+导出、`verifyAuditPack` 离线复核；MCP 客户端在 `config.mcpServers` 非空时自动连接。
+每一项都可关（`workbench: false` / `receipts: false`），其余内核配置经 `config` 透传。
+完整选项、能力对照表与手动接线方式见 [docs/API.md](docs/API.md) §1。
+
+`examples/headless.mjs` 保留为**手动接线**对照（20 行，显式挑六个端口）。
 从源码跑时把 import 换成 `../dist/index.js`；发布后用包名即可。
 
 ## 目录
@@ -61,12 +60,12 @@ console.log(result.finalText);
 | 路径 | 内容 |
 | ---- | ---- |
 | `src/contracts` | 端口 / 类型 / 错误 / schema —— **零实现**，公开 30 个符号 |
-| `src/kernel` | 主循环、上下文、工具、门禁、审计、存储、编排、组合根 |
+| `src/kernel` | 主循环、上下文、工具、门禁、审计、存储、编排、组合根、一次接入 |
 | `src/protocols` | ACP / MCP / AG-UI（取用内核能力只经 `kernel/protocolsSupport.ts` 单一支撑面） |
 | `tests/` | 纯内核测试（无 CLI / Web 夹具），`npm test`；压力套件 `tests/stress` 经 `npm run stress` |
 | `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁）、`boundaryCheck.mjs`（分层边界机检）、`wiringCheck.mjs`（接线审计：公开入口/零入边/文档落账）、`workbenchViewCheck.mjs`（浏览器安全子路径产物门禁） |
 | `defaults/` | 随包发布的策略 / 厂商 / 限制数据（改数据不改代码） |
-| `examples/` | headless / audit-pack / workbench 示例 |
+| `examples/` | embed（一次接入）/ headless（手动接线）/ workbench / audit-pack 示例 |
 
 ## 公开 API
 
@@ -78,10 +77,12 @@ console.log(result.finalText);
 - **默认适配器**：`MockModel`、`OpenAiCompatibleModel`、`AnthropicModel`、`MemoryStorage`、`JsonlStorage`、
   `SilentEventPort`、`AutoApproval`、`DenyApproval`、`RuleApproval`、`PassthroughSandbox`、`PolicySandbox`
 - **回执/审计（顶层核心）**：`ReceiptChain`、`verifyAuditPack`、`JoseReceiptSigner`
-- **子路径**：`payloadHashOf` / `GENESIS_HASH` / `jcs` 等完整面经 `@omniharness/kernel/receipts`；
+- **子路径**：**一次接入全部能力经 `@omniharness/kernel/embed`**（`createOmniKernel`）；
+  `payloadHashOf` / `GENESIS_HASH` / `jcs` 等完整面经 `@omniharness/kernel/receipts`；
   6 个内置演示工具经 `@omniharness/kernel/tools`；浏览器投影经 `@omniharness/kernel/workbench-view`
 
-内部路径不承诺兼容；新增顶层导出必须先回答「谁会用」，并由 `npm run api:check` 守住 ≤60。
+内部路径不承诺兼容；新增顶层导出必须先回答「谁会用」，并由 `npm run api:check` 守住 ≤60；
+需要「一次装好全部能力」时**加到 `./embed`**，而不是扩顶层。
 边界事实见 [docs/BOUNDARY.md](docs/BOUNDARY.md)；**下一版做什么、凭什么算做完**见
 [docs/ROADMAP.md](docs/ROADMAP.md)（唯一规划源，`npm run plan:check` 对账）。
 
@@ -91,13 +92,13 @@ console.log(result.finalText);
 npm ci                 # 独立安装（不再依赖应用仓库的 node_modules）
 npm run verify         # 一键机检：typecheck×2 + boundary + maturity + wiring + test + stress + build + api + view + plan
 npm run boundary:check # 分层边界机检（可单独跑，fail-closed）
-npm run wiring:check   # 接线审计：8 个公开入口为根、零入边逐条落账（[docs/WIRING.md](docs/WIRING.md)）
+npm run wiring:check   # 接线审计：全部显式公开入口为根、零入边逐条落账（[docs/WIRING.md](docs/WIRING.md)）
 npm run stress         # 压力套件（tests/stress，独立配置，不拖慢 npm test）
 npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **88 文件 / 496 用例**（含 41 个自上游回迁的判据文件），锁契约面：事件顺序、
+`npm test` 当前 **89 文件 / 498 用例**（含 41 个自上游回迁的判据文件），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。
@@ -119,7 +120,9 @@ npm pack               # 打包冒烟
 > 浏览器端本地重投影用 `@omniharness/kernel/workbench-view`（`projectSession` / `mergeEvents`，
 > 零 `node:`、可直接打包；与服务器 `/state` 同一实现），服务端桥用上面的 `workbench` 子路径。
 
-内置一套**完整的桥接层**（`@omniharness/kernel/workbench`），任何 Web UI 只做呈现：
+内置一套**完整的桥接层**（`@omniharness/kernel/workbench`），任何 Web UI 只做呈现。
+最短路径是上面的 `createOmniKernel()`——工作台已随内核启动，地址在
+`kernel.capabilities().workbench.url`；需要自己控制端口/令牌/历史侧边栏时才手动接线：
 
 ```ts
 import { WorkbenchServer } from '@omniharness/kernel/workbench';

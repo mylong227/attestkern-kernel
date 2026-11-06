@@ -9,11 +9,12 @@
 ## 1. 口径（这个审计到底怎么算）
 
 模块图由 `scripts/reachability.mjs` 从 `src/**/*.ts` 的静态 `import` / `export ... from` /
-字面量 `import()` 构建；**根 = `package.json` exports 的全部显式键**（8 个）：
+字面量 `import()` 构建；**根 = `package.json` exports 的全部显式键**（9 个）：
 
 | specifier | 源文件 |
 | --------- | ------ |
 | `.` | `src/index.ts` |
+| `./embed` | `src/embed.ts` |
 | `./tools` | `src/tools.ts` |
 | `./receipts` | `src/receipts.ts` |
 | `./sandbox` | `src/sandbox.ts` |
@@ -25,11 +26,12 @@
 两套数字并列，**不混用**：
 
 - `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,398 行，保留给 `m4-unreachable-lines` 对照；
-- `unreachableFromEntriesLines`（正确口径，8 入口）：5,017 行，`wiring:check` 的预算 ≤ 12,000 行。
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：5,017 行，`wiring:check` 的预算 ≤ 12,000 行。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
-5,017 行）。
+5,017 行）。M11 新增 `./embed` 入口后可达面 94,092 → **109,274 行**，不可达文件/行数不变
+（`embed` 是组合根，不引入新的死代码）。
 
 **已知测量局限（如实）**：
 
@@ -48,6 +50,7 @@
 | 入口 | 可达行 | 结论 |
 | ---- | ------ | ---- |
 | `.` | 94,092 | ✅ |
+| `./embed` | 100,704 | ✅（组合根：主循环 + 工作台 + 回执 + MCP 客户端） |
 | `./tools` | 9,014 | ✅ |
 | `./receipts` | 1,209 | ✅ |
 | `./sandbox` | 5,051 | ✅ |
@@ -62,7 +65,7 @@
 
 ## 3. 零入边处置
 
-> 判定 = `src` 内零导入者 **且** 从 8 个公开入口不可达。每条必须在这里给出去向；
+> 判定 = `src` 内零导入者 **且** 从全部显式公开入口（9 个）不可达。每条必须在这里给出去向；
 > `wiring:check` 逐条核对（文档引用的路径必须真实存在，防旧账悬空）。
 
 | 路径 | 行数 | 处置 | 依据 |
@@ -71,7 +74,7 @@
 | `src/protocols/acp/index.ts` | 88 | **内部保留（无显式子路径）** | ACP 协议桶；`package.json` 未声明 `./protocols/acp`，只有通配通道。BOUNDARY「迁移桥」删除时一并裁决 |
 | `src/protocols/agui/index.ts` | 47 | **内部保留（无显式子路径）** | 同上（AG-UI 协议桶） |
 
-其余零入边都是**公开入口本身**（`src/index.ts`、`src/tools.ts`、`src/receipts.ts`、
+其余零入边都是**公开入口本身**（`src/index.ts`、`src/embed.ts`、`src/tools.ts`、`src/receipts.ts`、
 `src/sandbox.ts`、`src/governance.ts`、`src/mcp.ts`、`src/workbench.ts`、
 `src/workbench-view.ts`）——入口没有导入者是正常形态，不是孤儿。
 
@@ -128,6 +131,7 @@
 | 取消可协作（`AgentPort.cancelCurrentRun` 语义） | `StepToolExecutor.raceAbort` / `WorkbenchHub.cancelPending` | 主循环 + `workbench` 子路径 | `tests/contract/cancellationPropagation.test.ts` |
 | 回执尾条可复核（`verifyAuditPack` 第三参） | `ReceiptChain.signSummary()` | `receipts` 子路径 | `tests/contract/receiptSummary.test.ts` |
 | MCP 客户端服务器（`config.mcpServers`） | `McpServersBridge` / `startMcpServers` | `mcp` 子路径 | `tests/contract/mcpServersWiring.test.ts`、`tests/unit/mcpAuthProvider.test.ts` |
+| 一次接入全部宿主侧能力（README 快速开始 / API §1） | `createOmniKernel` | `embed` 子路径（自动装配工作台 / MCP 客户端 / 回执） | `tests/contract/embedOneCall.test.ts` |
 | 浏览器安全投影（README「workbench-view」） | `projectSession` / `mergeEvents` | `workbench-view` 子路径 | `tests/unit/workbenchViewPurity.test.ts`、`view:check` |
 | 内置工具面（README「tools」） | `ShellTool` / 文件工具等 | `tools` 子路径 | `tests/unit/workspaceFileCoordinator.test.ts` |
 

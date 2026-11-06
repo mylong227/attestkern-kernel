@@ -3,16 +3,18 @@
 > **对象**：把 OmniKernel 嵌进宿主进程、为它造工作台 UI、或对它的执行做审计复核的开发者。
 > **口径**：所有签名与行为以本仓源码与测试为准（每条 API 都有对应判据）；子路径不承诺兼容
 > （见 [BOUNDARY.md](BOUNDARY.md)），顶层 60 符号被 golden 快照锁定（改公开面必须 `--update-golden` + CHANGELOG）。
-> 端到端可运行示例：[examples/headless.mjs](../examples/headless.mjs)（嵌入）、
+> 端到端可运行示例：[examples/embed.mjs](../examples/embed.mjs)（一次接入全部能力）、
+> [examples/headless.mjs](../examples/headless.mjs)（手动接线）、
 > [examples/workbench.mjs](../examples/workbench.mjs)（工作台全流程）、
 > [examples/audit-pack.mjs](../examples/audit-pack.mjs)（回执/审计）。
 
 ---
 
-## 0. 包结构：一个顶层 + 七个子路径
+## 0. 包结构：一个顶层 + 八个能力子路径
 
 ```ts
 import { ... } from '@omniharness/kernel';               // 顶层：稳定面（60 符号，golden 锁定）
+import { createOmniKernel } from '@omniharness/kernel/embed'; // 一次接入全部宿主侧能力（推荐起点）
 import { ... } from '@omniharness/kernel/workbench';     // 工作台服务器（宿主进程，依赖 node:http）
 import { ... } from '@omniharness/kernel/workbench-view'; // 纯投影（浏览器安全，零 node:）
 import { ... } from '@omniharness/kernel/receipts';      // 回执链完整面（含 jcs / TrustStore / payloadHashOf）
@@ -25,6 +27,7 @@ import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工
 | 子路径 | 给谁用 | 一句话 |
 | ------ | ------ | ------ |
 | 顶层 | 所有宿主 | 内核主循环、组合根、回执核心、审批/沙箱基线件 |
+| `embed` | **宿主（推荐起点）** | `createOmniKernel()` 一次装配主循环 + 工作台 + 回执 + MCP 客户端 |
 | `workbench` | **宿主进程** | 工作台 HTTP 服务器 + 事件/提问双端口 Hub |
 | `workbench-view` | **浏览器** | `projectSession`/`mergeEvents` 纯投影（零 `node:`，可直接打包） |
 | `receipts` | 宿主 / 复核方 | 回执链完整 API（签发、锚定、规范化） |
@@ -35,7 +38,110 @@ import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工
 
 ---
 
-## 1. 快速开始：最小 headless 接入
+## 1. 最小接入：一次调用拿到全部能力（`@omniharness/kernel/embed`）
+
+### 1.1 六行跑通（推荐）
+
+```ts
+import { createOmniKernel } from '@omniharness/kernel/embed';
+import { OpenAiCompatibleModel } from '@omniharness/kernel';
+
+const kernel = await createOmniKernel({
+  workspaceRoot: process.cwd(),
+  model: new OpenAiCompatibleModel({
+    baseUrl: 'https://api.deepseek.com',
+    apiKey: process.env.DEEPSEEK_API_KEY ?? '',
+    model: 'deepseek-v4-flash',
+  }),
+  maxSteps: 12,
+});
+try {
+  const result = await kernel.runTask('把 src/config.ts 的端口改成 8787');
+  console.log(result.finalText);
+  console.log(kernel.capabilities()); // 哪些能力真的开了：工具数 / 工作台地址 / 回执数 / MCP 工具…
+} finally {
+  await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 → 关工作台
+}
+```
+
+把 `model` 换成任意 `ModelPort` 即接任意厂商；缺省不传则是 `MockModel`（零凭据演示，
+会打一条 `embed.model.default_mock` warn，**不会**静默读取本机凭据）。
+
+### 1.2 缺省装配了什么
+
+| 能力 | 缺省行为 | 句柄 | 关闭 / 覆盖 |
+| ---- | -------- | ---- | ----------- |
+| 主循环 + 内置工具/记忆/技能/计划/待办/检索 | 走 `ConfigFactory` 的完整内置装配（35 个左右工具，随配置变化） | `kernel.agent` / `kernel.runtime` | `config` 透传；`config.tools` 可整体替换工具面 |
+| 会话持久化 | `JsonlStorage(<workspace>/.omniharness/sessions)`，可按 `seq` 回放 | `kernel.storage` | `storage` 传 `MemoryStorage` / 自定义 `StoragePort` |
+| 工作台（SSE / state / answers / audit） | 回环 `127.0.0.1:0` 启动，`close()` 关闭 | `kernel.workbench.server` / `.hub` / `.url` | `workbench: false` 或 `{host,port,token,corsOrigin,discoverSessions}` |
+| 回执链 | 每次工具调用自动入链；缺省现场生成 Ed25519 并签名 | `kernel.receipts.pack()` / `.signSummary()` / `.trustStore()` | `receipts: false`；`sign:false` 如实未签名；可注入 `signer` / `anchor` || MCP 客户端 | 仅当 `mcpServers` 非空时连接（stdio / HTTP+SSE + auth），`close()` 反注册 | `kernel.mcp.tools` | `mcpServers` + `mcp.connector/timeoutMs/allowedServers` |
+| 审批 / 沙箱 | 仍是内核安全默认：`DenyApproval` + OS 隔离探测（fail-closed） | `kernel.runtime.approvals` / `.sandbox` | `approvals` / `sandbox` 显式注入 |
+| 能力清单 | 每次调用实时取数，不缓存过期状态 | `kernel.capabilities()` | — |
+
+> **为什么不自动做的三件事**（如实）：① MCP **服务端**发布（让外部客户端调本内核）是部署模式，
+> 仍用 `@omniharness/kernel/mcp` 的 `McpHttpAssembly.create(runtime).listen()`；
+> ② 交互式 OAuth 授权码回环需宿主显式跑（`mcpAuthFlow` 是可用实现，内核不在启动时开回调）；
+> ③ 进程退出不会替你 `close()`——宿主应在 `finally` / 信号处理里调用（幂等）。
+>
+> **回执密钥的诚实边界**：缺省签名器是**本次进程内现场生成**的 Ed25519 密钥，
+> `trustStore()` 给出的公钥只对这条链有效——跨进程/重启要对账，请注入持久私钥
+> （`receipts.signer`）或改用 `ReceiptChain` 自行管理签发身份。`sign:false` 时回执如实
+> `signature:null`，`signSummary()` 会拒绝签发（不产出「看起来像承诺」的对象）。
+
+### 1.3 输入选项（全部可选）
+
+| 字段 | 类型 | 说明 |
+| ---- | ---- | ---- |
+| `workspaceRoot` | `string` | 工具工作区 / 沙箱白名单根，缺省 `process.cwd()` |
+| `model` | `ModelPort` | 缺省 `MockModel`（零凭据演示） |
+| `storage` | `StoragePort` | 缺省 `JsonlStorage`（落 `<workspace>/.omniharness/sessions`） |
+| `approvals` | `ApprovalPort` | 缺省 `DenyApproval`（fail-closed） |
+| `sandbox` | `SandboxPort` | 缺省探测 OS 级隔离（探测不到落 `PolicySandbox` + warn） |
+| `maxSteps` | `number` | 缺省 `0`（不限） |
+| `config` | `Partial<OmniHarnessConfig>` | **任意内核配置透传**：内存 / 技能 / 预算 / 计划态 / RBAC / selfVerify / 遥测 / modelRouter / longTermMemory / skill 池…；新增内核能力不需要改本接口 |
+| `workbench` | `boolean \| {host, port, token, corsOrigin, discoverSessions}` | `false` 关闭；缺省回环启动 |
+| `mcpServers` | `readonly McpServerConfig[]` | 缺省读 `config.mcpServers` |
+| `mcp` | `{connector?, timeoutMs?, allowedServers?}` | MCP 客户端覆盖（测试可注入假连接器） |
+| `receipts` | `boolean \| {issuerId?, signer?, sign?, anchor?, toolCalls?}` | `false` 关闭；缺省自动签工具回执 |
+
+**优先级**：顶层便利字段 > `config` 同名字段 > 本文件缺省值。`config` 里给 `events` /
+`userResponder` 时，工作台仍会收到事件（事件端口扇出），但提问桥以显式 `userResponder` 为准。
+
+### 1.4 句柄
+
+```ts
+interface OmniKernel {
+  workspaceRoot: string;
+  config: ResolvedConfig;          // 已解析配置（全部端口）
+  runtime: OmniHarnessRuntime;     // 逃生口：任何没被代理的能力都按内核契约直接用
+  agent: Agent;                    // runTask / resume / fork / replay / eventsOf / cancelCurrentRun
+  model: ModelPort;
+  storage: StoragePort;
+  workbench?: { server; hub; host; port; url; token };
+  mcp?: { bridge; tools: readonly string[] };
+  receipts?: {
+    chain; issuerId; signed; anchored;
+    flush(): Promise<void>;
+    pack(): AuditPack;
+    signSummary(): Promise<SignedReceiptSummary>;
+    trustStore(): Readonly<Record<string, string>>;
+  };
+  runTask(prompt, images?, files?, sessionId?): Promise<AgentResult>;
+  resume(sessionId, prompt, images?, files?): Promise<AgentResult>;
+  fork(sourceSessionId, prompt, images?, files?): Promise<AgentResult>;
+  cancel(reason?, sessionId?): void;
+  capabilities(): OmniKernelCapabilities;
+  close(): Promise<void>;          // 幂等
+}
+```
+
+`capabilities()` 的外形：`{ workspaceRoot, model, storage, tools, skills, longTermMemory, planMode,
+approvals, sandbox, workbench?, mcp?, receipts?, embedding, evolution, native, telemetry }`。
+它回答的是「这台内核此刻**真的**有哪些能力」，而不是「配置里写了什么」。
+
+### 1.5 手动接线（完全控制端口）
+
+需要自己挑每一个端口时，走顶层 `ConfigFactory` + `Runtime` + `Agent`（`examples/headless.mjs` 全文）：
 
 ```ts
 import {
@@ -683,6 +789,7 @@ const view = new PromotionHistoryService(ledger, (entry) => HashChainPromotionLe
 
 | 子路径 | 关键 API | 用例位置 |
 | ------ | -------- | -------- |
+| `embed` | `createOmniKernel(options)`——主循环 / 工作台 / 回执 / MCP 客户端一次装配；`kernel.capabilities()` 能力清单；`close()` 幂等收尾 | `examples/embed.mjs`、`tests/contract/embedOneCall.test.ts` |
 | `sandbox` | `SandboxCapabilityTable.describe(root)`（本机探测表）；`LinuxLandlockSandbox` / `WindowsNativeSandbox` / `ContainerSandbox` / `RestrictedSandbox`…；`IsolationLadder` + `BuiltinWasmRunner`（四档信任-隔离阶梯） | `tests/unit/isolationLadder.test.ts`、`tests/contract/sandboxSubpathWiring.test.ts`、能力表逐条 `real/basis/actionable` |
 | `governance` | `ProvenanceIssuer`；`JsonlRuntimeTelemetry`；`PromotionHistoryService` + `HashChainPromotionLedger` | `examples/audit-pack.mjs`、`tests/contract/governanceWiring.test.ts` |
 | `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http, inputRequired?})`——外部 MCP 调用与本地同过审批/沙箱门禁；`inputRequired` 注入 `McpCompositeInputHandler([McpAskUserInputHandler, McpApprovalInputHandler])` 后启用 MRTR 往返（缺省不产生 `input_required`）；`startMcpServers(runtime)` 按 `config.mcpServers` 连接远端 MCP 服务器并把工具注册进工具面（`auth` 生效，`close()` 反注册）；`McpServeRunner` 为 stdio serve 入口 | `tests/contract/mcpServeWiring.test.ts`、`mcpMrtrWiring.test.ts`、`mcpServersWiring.test.ts` |
@@ -713,7 +820,7 @@ strict 沙箱探测失败；`ReceiptChain` 空 issuerId。
 
 - **顶层 60 符号**由 `scripts/api-golden.json` 锁定：任何增删/改名都会让 `npm run verify` 变红，
   必须显式 `--update-golden` 并记 CHANGELOG；
-- **子路径不承诺兼容**（`workbench`/`receipts`/`sandbox`/`governance`/`mcp`/`tools`/`workbench-view`
+- **子路径不承诺兼容**（`embed`/`workbench`/`receipts`/`sandbox`/`governance`/`mcp`/`tools`/`workbench-view`
   及 `dist/*` 直取）；依赖内部路径的调用方请在 M2 迁移桥口径下自担；
 - `workbench-view` 的“浏览器安全”有**双重机检**：`tests/unit/workbenchViewPurity.test.ts` 检查源码
   运行时 re-export 图，`npm run view:check` 检查 build 后的 `dist/workbench-view.js` 图（零 `node:`、

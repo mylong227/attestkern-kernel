@@ -1,0 +1,777 @@
+/**
+ * `createOmniKernel` —— 一次调用把内核的**全部宿主侧能力**装配好。
+ *
+ * ## 为什么需要这个文件
+ *
+ * `ConfigFactory.build` 是内核的组合根，但它只解决「端口 → ResolvedConfig」这一段。
+ * 一个宿主要把内核**真正用起来**，还要自己完成这些事：
+ *
+ *   1. 选模型 / 存储 / 审批 / 沙箱四个必填端口（缺一个就启动不了）；
+ *   2. 建 `WorkbenchHub`、建 `WorkbenchServer`、listen、把 hub 同时注入 events 与 userResponder；
+ *   3. 读 `config.mcpServers` 并调 `startMcpServers`，收尾时反注册；
+ *   4. 给每次工具调用签一条回执（`ReceiptChain`）并组装审计包；
+ *   5. 记住哪些能力真的开了（否则「全部能力」只能靠读代码猜）。
+ *
+ * 这些胶水代码此前每个宿主都要各写一遍（应用仓库的 `kernel-compat/` 与 17 个域文件
+ * 就是这么长出来的）。本文件把它们收进内核**一次**，宿主只留：
+ *
+ * ```ts
+ * import { createOmniKernel } from '@omniharness/kernel/embed';
+ *
+ * const kernel = await createOmniKernel({ workspaceRoot: process.cwd(), model });
+ * const result = await kernel.runTask('把端口改成 8787');
+ * console.log(kernel.capabilities()); // 哪些能力已通电，一眼可见
+ * await kernel.close();
+ * ```
+ *
+ * ## 默认值的取舍
+ *
+ * - **模型缺省 `MockModel`**：与 `examples/headless.mjs` 同一口径——零凭据可跑；
+ * 真实宿主必须显式注入 `ModelPort`（不静默用本机凭据，避免「开发机配置击穿安全默认」）。
+ * - **存储缺省 `JsonlStorage`**：落在 `<workspace>/.omniharness/sessions`，会话可回放；
+ * 进程内演示可显式给 `MemoryStorage`。
+ * - **审批 / 沙箱缺省仍是 fail-closed**（`DenyApproval` + OS 隔离探测）：本文件不放宽内核安全默认。
+ * - **工作台缺省开**：回环 `127.0.0.1:0`，`close()` 会关掉；`workbench: false` 可关。
+ * - **回执缺省开**：每次工具调用自动入链并签名（现场生成 Ed25519 密钥，公钥经
+ * `receipts.trustStore()` 交给复核方）；`receipts: false` 可关。
+ * - **MCP 客户端**：仅当 `mcpServers` 非空时连接，未配置 = 零连接零开销。
+ *
+ * 任何高级配置仍可经 `config` 透传（内存 / 技能 / 预算 / 计划态 / RBAC / selfVerify /
+ * 遥测 / modelRouter …），本文件不复制 `OmniHarnessConfig` 的字段表。
+ */
+import { createHash } from 'node:crypto';
+import { join, resolve } from 'node:path';
+
+import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
+import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { ModelPort } from '../../contracts/ports/model/model.ts';
+import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
+import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
+import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
+import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
+import type { McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
+import type { AuditPack } from '../../contracts/ports/receipts/auditPack.ts';
+import type { AnchorPort } from '../../contracts/ports/receipts/anchorPort.ts';
+import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary.ts';
+import type { ReceiptAppendRequest } from '../../contracts/ports/receipts/receiptChainPort.ts';
+
+import { ConfigFactory } from '../config/configFactory.ts';
+import { Runtime } from '../composition/runtime.ts';
+import { Agent } from '../core/agent.ts';
+import type { AgentResult } from '../../contracts/ports/runtime/agent.ts';
+import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
+import { MockModel } from '../adapters/model/mockModel.ts';
+import { JsonlStorage } from '../adapters/storage/jsonlStorage.ts';
+import { SilentEventPort } from '../adapters/event/silentEventPort.ts';
+import { ReceiptChain, type ReceiptSigner } from '../receipts/receiptChain.ts';
+import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
+import { WorkbenchHub } from '../workbench/workbenchHub.ts';
+import { WorkbenchServer } from '../workbench/workbenchServer.ts';
+import { McpServersBridge, startMcpServers } from '../adapters/mcp/mcpServersBridge.ts';
+import { log } from '../util/logger.ts';
+
+/** 工作台选项（缺省回环 + 内核分配端口）。 */
+export interface OmniKernelWorkbenchOptions {
+  /** 绑定地址（缺省 `127.0.0.1`；非回环绑定必须给 token，fail-closed）。 */
+  readonly host?: string | undefined;
+  /** 端口（缺省 0 = 内核分配）。 */
+  readonly port?: number | undefined;
+  /** 鉴权令牌（缺省回落 `OMNI_SERVE_TOKEN`；回环绑定可空）。 */
+  readonly token?: string | undefined;
+  /** CORS 策略（缺省 `'loopback'`；`'*'` 自担风险）。 */
+  readonly corsOrigin?: string | undefined;
+  /** 历史会话侧边栏数据源（可选）。 */
+  readonly discoverSessions?: (() => Promise<readonly string[]>) | undefined;
+}
+
+/** 回执选项。 */
+export interface OmniKernelReceiptOptions {
+  /** 链身份（缺省 `omnikernel`；单 issuer 单链）。 */
+  readonly issuerId?: string | undefined;
+  /** 自定义签名器（缺省现场生成 Ed25519；与 `sign: false` 互斥）。 */
+  readonly signer?: ReceiptSigner | undefined;
+  /** 是否签名（缺省 true；`false` 时回执如实 `signature: null`，不可 `signSummary`）。 */
+  readonly sign?: boolean | undefined;
+  /** RFC 3161 锚定端口（缺省不锚定，回执 `anchors: []`）。 */
+  readonly anchor?: AnchorPort | undefined;
+  /** 是否自动为每次工具调用记一条回执（缺省 true）。 */
+  readonly toolCalls?: boolean | undefined;
+}
+
+/** MCP 客户端选项。 */
+export interface OmniKernelMcpOptions {
+  /** 连接器覆盖（测试/自定义传输）；缺省 SDK 连接器（stdio / Streamable HTTP+SSE + auth）。 */
+  readonly connector?: McpConnectorPort | undefined;
+  /** 每服务器连接/请求超时（毫秒）。 */
+  readonly timeoutMs?: number | undefined;
+  /** 允许的服务器白名单（fail-closed；缺省读环境变量/全允许）。 */
+  readonly allowedServers?: readonly string[] | undefined;
+}
+
+/**
+ * `createOmniKernel` 入参。
+ *
+ * 顶层字段是高频旋钮；其余全部经 `config`（`Partial<OmniHarnessConfig>`）透传——
+ * 这样新增内核能力时**不需要同步改本接口**，也就不会出现「字段声明了但装配没接」。
+ */
+export interface OmniKernelInput {
+  /** 工作区根（缺省 `process.cwd()`；工具工作区 + 沙箱白名单根）。 */
+  readonly workspaceRoot?: string | undefined;
+  /** 模型端口（缺省 `MockModel`；真实宿主必须显式给）。 */
+  readonly model?: ModelPort | undefined;
+  /** 存储端口（缺省 `JsonlStorage`，落在 `<workspace>/.omniharness/sessions`）。 */
+  readonly storage?: StoragePort | undefined;
+  /** 审批端口（缺省 `DenyApproval`，fail-closed）。 */
+  readonly approvals?: ApprovalPort | undefined;
+  /** 沙箱端口（缺省探测 OS 级隔离，探测不到落 PolicySandbox + warn）。 */
+  readonly sandbox?: SandboxPort | undefined;
+  /** 单任务步数上限（缺省 0 = 不限）。 */
+  readonly maxSteps?: number | undefined;
+  /** 任意内核配置透传（内存 / 技能 / 预算 / 计划态 / RBAC / selfVerify / 遥测 / modelRouter…）。 */
+  readonly config?: Partial<OmniHarnessConfig> | undefined;
+  /** 工作台：`false` 关闭；缺省（undefined/true）回环启动。 */
+  readonly workbench?: boolean | OmniKernelWorkbenchOptions | undefined;
+  /** MCP 客户端服务器清单（缺省读 `config.mcpServers`）。 */
+  readonly mcpServers?: readonly McpServerConfig[] | undefined;
+  /** MCP 客户端选项。 */
+  readonly mcp?: OmniKernelMcpOptions | undefined;
+  /** 回执：`false` 关闭；缺省（undefined/true）自动签工具回执。 */
+  readonly receipts?: boolean | OmniKernelReceiptOptions | undefined;
+}
+
+/** 工作台句柄（UI 只做呈现所需的一切）。 */
+export interface OmniKernelWorkbenchHandle {
+  readonly server: WorkbenchServer;
+  readonly hub: WorkbenchHub;
+  readonly host: string;
+  readonly port: number;
+  /** `/health` 地址。 */
+  readonly url: string;
+  /** 浏览器 UI 入口（带 token；未配 token 时等于 `url`）。 */
+  readonly token: string | undefined;
+}
+
+/** 回执句柄。 */
+export interface OmniKernelReceiptsHandle {
+  readonly chain: ReceiptChain;
+  readonly issuerId: string;
+  /** 是否注入了签名器（false = 回执如实未签名）。 */
+  readonly signed: boolean;
+  /** 是否注入了锚定器（false = `anchors: []`）。 */
+  readonly anchored: boolean;
+  /** 等待自动回执队列落链（`close()` 会调用；宿主也可在导出前主动调）。 */
+  flush(): Promise<void>;
+  /** 当前链的审计包（`{issuerId, exportedAt, receipts}`）。 */
+  pack(): AuditPack;
+  /** 链尾可信摘要（需签名器；未签名链会抛可行动错误）。 */
+  signSummary(): Promise<SignedReceiptSummary>;
+  /** 自签场景的信任根（`{ [kid]: SPKI PEM }`）；自定义签名器返回空表。 */
+  trustStore(): Readonly<Record<string, string>>;
+}
+
+/** MCP 客户端句柄。 */
+export interface OmniKernelMcpHandle {
+  readonly bridge: McpServersBridge;
+  /** 已注册进工具面的远端工具名。 */
+  readonly tools: readonly string[];
+}
+
+/** 能力清单（「全部能力」的可核对外形；计数随运行实时变化）。 */
+export interface OmniKernelCapabilities {
+  readonly workspaceRoot: string;
+  readonly model: string;
+  readonly storage: string;
+  readonly tools: number;
+  readonly skills: number;
+  readonly longTermMemory: boolean;
+  readonly planMode: boolean;
+  readonly approvals: string;
+  readonly sandbox: string;
+  readonly workbench:
+    | { readonly host: string; readonly port: number; readonly url: string }
+    | undefined;
+  readonly mcp: { readonly tools: readonly string[] } | undefined;
+  readonly receipts:
+    | {
+        readonly issuerId: string;
+        readonly signed: boolean;
+        readonly anchored: boolean;
+        readonly count: number;
+      }
+    | undefined;
+  readonly embedding: boolean;
+  readonly evolution: boolean;
+  readonly native: boolean;
+  readonly telemetry: boolean;
+}
+
+/**
+ * 一个已经装配完成的内核句柄：主循环 + 全部端口 + 可选的工作台 / MCP / 回执。
+ *
+ * 句柄上的 `runtime` 是逃生口：任何没被本类代理的能力都仍可按内核契约直接使用。
+ */
+export class OmniKernel {
+  /** 工作区根（工具 / 沙箱 / 存储的根）。 */
+  public readonly workspaceRoot: string;
+  /** 已解析配置（全部端口已装配）。 */
+  public readonly config: ResolvedConfig;
+  /** 运行时组合根（端口逃生口）。 */
+  public readonly runtime: OmniHarnessRuntime;
+  /** 主循环（本类代理了 runTask/resume/fork/cancel）。 */
+  public readonly agent: Agent;
+  /** 实际生效的模型端口。 */
+  public readonly model: ModelPort;
+  /** 实际生效的存储端口。 */
+  public readonly storage: StoragePort;
+  /** 工作台句柄（`workbench: false` 时 undefined）。 */
+  public readonly workbench: OmniKernelWorkbenchHandle | undefined;
+  /** MCP 客户端句柄（未配置 mcpServers 时 undefined）。 */
+  public readonly mcp: OmniKernelMcpHandle | undefined;
+  /** 回执句柄（`receipts: false` 时 undefined）。 */
+  public readonly receipts: OmniKernelReceiptsHandle | undefined;
+
+  /** 本句柄最终生效的事件端口（已含工作台扇出与回执观察）。 */
+  private readonly events: EventPort;
+  /** close 的幂等缓存。 */
+  private closed: Promise<void> | undefined;
+
+  public constructor(parts: {
+    readonly workspaceRoot: string;
+    readonly config: ResolvedConfig;
+    readonly runtime: OmniHarnessRuntime;
+    readonly agent: Agent;
+    readonly model: ModelPort;
+    readonly storage: StoragePort;
+    readonly events: EventPort;
+    readonly workbench?: OmniKernelWorkbenchHandle | undefined;
+    readonly mcp?: OmniKernelMcpHandle | undefined;
+    readonly receipts?: OmniKernelReceiptsHandle | undefined;
+  }) {
+    this.workspaceRoot = parts.workspaceRoot;
+    this.config = parts.config;
+    this.runtime = parts.runtime;
+    this.agent = parts.agent;
+    this.model = parts.model;
+    this.storage = parts.storage;
+    this.events = parts.events;
+    this.workbench = parts.workbench;
+    this.mcp = parts.mcp;
+    this.receipts = parts.receipts;
+  }
+
+  /** 执行一次新任务（委托 `Agent.runTask`）。 */
+  public runTask(
+    prompt: string,
+    images?: readonly ImageContent[],
+    files?: readonly FileAttachment[],
+    sessionId?: string,
+  ): Promise<AgentResult> {
+    return this.agent.runTask(prompt, images, files, sessionId);
+  }
+
+  /** 续跑既有会话（委托 `Agent.resume`）。 */
+  public resume(
+    sessionId: string,
+    prompt: string,
+    images?: readonly ImageContent[],
+    files?: readonly FileAttachment[],
+  ): Promise<AgentResult> {
+    return this.agent.resume(sessionId, prompt, images, files);
+  }
+
+  /** 分叉会话（委托 `Agent.fork`）。 */
+  public fork(
+    sourceSessionId: string,
+    prompt: string,
+    images?: readonly ImageContent[],
+    files?: readonly FileAttachment[],
+  ): Promise<AgentResult> {
+    return this.agent.fork(sourceSessionId, prompt, images, files);
+  }
+
+  /** 取消在跑回合（缺省全部会话）。 */
+  public cancel(reason: 'user' | 'timeout' | 'shutdown' = 'user', sessionId?: string): void {
+    this.agent.cancelCurrentRun(reason, sessionId);
+  }
+
+  /** 当前能力清单（每次调用重新取数，不缓存过期状态）。 */
+  public capabilities(): OmniKernelCapabilities {
+    const workbench = this.workbench;
+    const mcp = this.mcp;
+    const receipts = this.receipts;
+    return {
+      workspaceRoot: this.workspaceRoot,
+      model: this.model.name,
+      storage: this.storage.name,
+      tools: this.runtime.tools.list().length,
+      skills: this.config.skillRegistry.list().length,
+      longTermMemory: this.runtime.longTermMemory !== undefined,
+      planMode: this.config.planMode,
+      approvals: this.runtime.approvals.name,
+      sandbox: this.runtime.sandbox.name,
+      workbench:
+        workbench === undefined
+          ? undefined
+          : { host: workbench.host, port: workbench.port, url: workbench.url },
+      mcp: mcp === undefined ? undefined : { tools: mcp.tools },
+      receipts:
+        receipts === undefined
+          ? undefined
+          : {
+              issuerId: receipts.issuerId,
+              signed: receipts.signed,
+              anchored: receipts.anchored,
+              count: receipts.chain.length(),
+            },
+      embedding: this.runtime.embedding !== undefined,
+      evolution: this.runtime.evolution !== undefined,
+      native: this.runtime.native !== undefined,
+      telemetry: this.config.runtimeTelemetry !== undefined,
+    };
+  }
+
+  /**
+   * 收尾（幂等）：取消在跑回合 → 关 MCP 连接 → 落完回执 → 冲刷事件 → 关工作台。
+   *
+   * 顺序理由：先断外部输入（取消），再断远端工具（MCP），最后才关事件出口——
+   * 反过来的话，取消/工具结果会落在已经关闭的 SSE 上。
+   */
+  public close(): Promise<void> {
+    this.closed ??= this.closeOnce();
+    return this.closed;
+  }
+
+  /**
+   * close 的实际动作（只执行一次）。
+   * @returns 全部资源释放完成。
+   */
+  private async closeOnce(): Promise<void> {
+    this.agent.cancelCurrentRun('shutdown');
+    try {
+      this.mcp?.bridge.close();
+    } catch (error) {
+      log.warn('embed.close.mcp_failed', { error: messageOf(error) });
+    }
+    try {
+      await this.receipts?.flush();
+    } catch (error) {
+      log.warn('embed.close.receipts_failed', { error: messageOf(error) });
+    }
+    try {
+      await this.events.flush?.();
+    } catch (error) {
+      log.warn('embed.close.events_failed', { error: messageOf(error) });
+    }
+    try {
+      await this.workbench?.server.close();
+    } catch (error) {
+      log.warn('embed.close.workbench_failed', { error: messageOf(error) });
+    }
+  }
+}
+
+/**
+ * 一次调用装配内核的全部宿主侧能力。
+ *
+ * 失败语义（fail-closed）：任一环节失败都**清理已建资源后原样抛错**，不返回半装配句柄。
+ *
+ * @param input 见 {@link OmniKernelInput}。
+ * @returns 已就绪的内核句柄（工作台已 listen、MCP 已连接、回执链已建）。
+ */
+export async function createOmniKernel(input: OmniKernelInput = {}): Promise<OmniKernel> {
+  const configPart = input.config ?? {};
+  const workspaceRoot = resolve(input.workspaceRoot ?? configPart.workspaceRoot ?? process.cwd());
+  const storage =
+    input.storage ??
+    configPart.storage ??
+    new JsonlStorage(join(workspaceRoot, '.omniharness', 'sessions'));
+  const model = input.model ?? configPart.model ?? defaultModel();
+
+  // ---- 回执链（先建：事件观察者要挂它） ----
+  const receiptOptions = resolveReceiptOptions(input.receipts);
+  const receipts = receiptOptions === undefined ? undefined : await buildReceipts(receiptOptions);
+
+  // ---- 工作台 hub（先建：配置的 events / userResponder 要指向它） ----
+  const workbenchEnabled = input.workbench !== false;
+  const workbenchOptions: OmniKernelWorkbenchOptions =
+    typeof input.workbench === 'object' ? input.workbench : {};
+  const hub = workbenchEnabled ? new WorkbenchHub() : undefined;
+
+  // 事件出口：显式 events + hub 双写；回执观察者包最外层（只观察，不改变任何消费者语义）。
+  const baseEvents = configPart.events;
+  const fanout = buildFanout(baseEvents, hub);
+  const observedEvents =
+    receipts === undefined
+      ? fanout
+      : new ReceiptObservingEventPort(fanout, receipts.recorder);
+
+  const userResponder: UserResponder | undefined = configPart.userResponder ?? hub;
+  const mcpServers = input.mcpServers ?? configPart.mcpServers;
+
+  const config = ConfigFactory.build({
+    ...configPart,
+    workspaceRoot,
+    maxSteps: input.maxSteps ?? configPart.maxSteps ?? 0,
+    model,
+    storage,
+    events: observedEvents,
+    ...(userResponder === undefined ? {} : { userResponder }),
+    ...(mcpServers === undefined ? {} : { mcpServers }),
+    ...(input.approvals === undefined ? {} : { approvals: input.approvals }),
+    ...(input.sandbox === undefined ? {} : { sandbox: input.sandbox }),
+  });
+  const runtime = Runtime.createRuntime(config);
+  const agent = new Agent(runtime);
+
+  // ---- 工作台服务器（listen 失败即整体失败：不返回「看起来有 UI」的半成品） ----
+  let workbench: OmniKernelWorkbenchHandle | undefined;
+  if (workbenchEnabled && hub !== undefined) {
+    const server = WorkbenchServer.create({
+      storage,
+      hub,
+      http: {
+        host: workbenchOptions.host ?? '127.0.0.1',
+        port: workbenchOptions.port ?? 0,
+        ...(workbenchOptions.token === undefined ? {} : { token: workbenchOptions.token }),
+      },
+      ...(workbenchOptions.corsOrigin === undefined
+        ? {}
+        : { corsOrigin: workbenchOptions.corsOrigin }),
+      ...(workbenchOptions.discoverSessions === undefined
+        ? {}
+        : { discoverSessions: workbenchOptions.discoverSessions }),
+    });
+    try {
+      const address = await server.listen();
+      workbench = {
+        server,
+        hub,
+        host: address.host,
+        port: address.port,
+        url: address.url,
+        token: workbenchOptions.token,
+      };
+    } catch (error) {
+      await server.close().catch(() => undefined);
+      throw error;
+    }
+  }
+
+  // ---- MCP 客户端（未配置 = 零连接；失败即清理工作台后抛错） ----
+  let mcp: OmniKernelMcpHandle | undefined;
+  try {
+    const bridge = await startMcpServers(runtime, {
+      ...(input.mcp?.connector === undefined ? {} : { connector: input.mcp.connector }),
+      ...(input.mcp?.timeoutMs === undefined ? {} : { timeoutMs: input.mcp.timeoutMs }),
+      ...(input.mcp?.allowedServers === undefined
+        ? {}
+        : { allowedServers: input.mcp.allowedServers }),
+    });
+    if (bridge !== undefined) {
+      mcp = { bridge, tools: bridge.tools() };
+    }
+  } catch (error) {
+    await workbench?.server.close().catch(() => undefined);
+    throw error;
+  }
+
+  return new OmniKernel({
+    workspaceRoot,
+    config,
+    runtime,
+    agent,
+    model,
+    storage,
+    events: observedEvents,
+    ...(workbench === undefined ? {} : { workbench }),
+    ...(mcp === undefined ? {} : { mcp }),
+    ...(receipts === undefined ? {} : { receipts: receipts.handle }),
+  });
+}
+
+/** 回执装配结果：对外句柄 + 内部观察者。 */
+interface ReceiptsBundle {
+  readonly handle: OmniKernelReceiptsHandle;
+  readonly recorder: ActionReceiptRecorder;
+}
+
+/**
+ * 解析回执开关：`false` 关闭；`true`/缺省 = 全默认（签名 + 自动工具回执）。
+ * @param input 入参。
+ * @returns 选项；关闭时为 undefined。
+ */
+function resolveReceiptOptions(
+  input: OmniKernelInput['receipts'],
+): OmniKernelReceiptOptions | undefined {
+  if (input === false) return undefined;
+  if (input === undefined || input === true) return {};
+  return input;
+}
+
+/**
+ * 构造回执链与句柄。
+ * @param options 回执选项。
+ * @returns 句柄 + 观察者。
+ */
+async function buildReceipts(options: OmniKernelReceiptOptions): Promise<ReceiptsBundle> {
+  if (options.sign === false && options.signer !== undefined) {
+    throw new Error(
+      'createOmniKernel: receipts.sign=false 与 receipts.signer 互斥——要么不签名（signature:null），' +
+        '要么注入签名器；两条同时给会让「回执到底签没签」取决于实现顺序，不做静默取舍。',
+    );
+  }
+  const issuerId = options.issuerId ?? 'omnikernel';
+  const sign = options.sign !== false;
+  const signer =
+    options.signer ?? (sign ? await JoseReceiptSigner.create({ kid: `${issuerId}-ed25519` }) : undefined);
+  const chain = new ReceiptChain({
+    issuerId,
+    ...(signer === undefined ? {} : { signer }),
+    ...(options.anchor === undefined ? {} : { anchor: options.anchor }),
+  });
+  const recorder = new ActionReceiptRecorder(chain, options.toolCalls !== false);
+  const handle: OmniKernelReceiptsHandle = {
+    chain,
+    issuerId,
+    signed: signer !== undefined,
+    anchored: options.anchor !== undefined,
+    flush: () => recorder.flush(),
+    pack: () => ({
+      issuerId,
+      exportedAt: new Date().toISOString(),
+      receipts: chain.export(),
+    }),
+    signSummary: () => chain.signSummary(),
+    trustStore: () =>
+      signer instanceof JoseReceiptSigner ? { [signer.kid]: signer.publicSpki() } : {},
+  };
+  return { handle, recorder };
+}
+
+/**
+ * 缺省模型：显式说明这是演示适配器（不静默假装能连真实厂商）。
+ * @returns MockModel。
+ */
+function defaultModel(): ModelPort {
+  log.warn('embed.model.default_mock', {
+    note: '未注入 model：使用 MockModel（零凭据演示）。真实接入请传 ModelPort（如 OpenAiCompatibleModel / AnthropicModel）。',
+  });
+  return new MockModel();
+}
+
+/**
+ * 事件扇出：显式端口与工作台 hub 都收到同一条事件。
+ * @param explicit 调用方注入的事件端口。
+ * @param hub 工作台 hub（未启用工作台时为 undefined）。
+ * @returns 事件端口。
+ */
+function buildFanout(explicit: EventPort | undefined, hub: WorkbenchHub | undefined): EventPort {
+  if (hub === undefined) {
+    return explicit ?? new SilentEventPort();
+  }
+  if (explicit === undefined || explicit === hub) {
+    return hub;
+  }
+  return new TeeEventPort([explicit, hub]);
+}
+
+/**
+ * 回执观察者：`tool_call` 记参数摘要，`tool_result` 落对应的签名回执。
+ *
+ * 为什么用事件流而不是改主循环：事件是**已经过门禁与执行**的事实源（被拒的工具也有配对
+ * 事件），观察者不需要知道门禁/沙箱/并行的任何细节；主循环因此零改动、零分支。
+ */
+class ActionReceiptRecorder {
+  /** callId（含会话前缀）→ 该调用的工具名与参数摘要。 */
+  private readonly pending = new Map<string, { readonly toolName: string; readonly argsDigest: string }>();
+  /** 串行追加队列（回执链要求全序；失败只告警，绝不打断回合）。 */
+  private tail: Promise<void> = Promise.resolve();
+  /** 待配对上限：异常情况下（只落 tool_call 不落 result）不让 map 无界增长。 */
+  private static readonly MAX_PENDING = 2_000;
+
+  public constructor(
+    private readonly chain: ReceiptChain,
+    private readonly toolCalls: boolean,
+  ) {}
+
+  /**
+   * 观察一条会话事件。
+   * @param event 事件（来自 SessionRecorder 的同步广播）。
+   * @returns 无返回值。
+   */
+  public observe(event: SessionEvent): void {
+    if (!this.toolCalls) return;
+    if (event.type === 'tool_call') {
+      this.rememberCall(event);
+      return;
+    }
+    if (event.type !== 'tool_result') return;
+    const payload = asRecord(event.payload);
+    const callId = stringOf(payload['callId']);
+    if (callId === undefined) return;
+    const key = `${event.sessionId}\u0000${callId}`;
+    const call = this.pending.get(key);
+    if (call === undefined) return;
+    this.pending.delete(key);
+    const ok = payload['ok'] === true;
+    this.enqueue({
+      sessionId: event.sessionId,
+      action: {
+        kind: 'tool_call',
+        toolName: call.toolName,
+        argsDigest: call.argsDigest,
+        ok,
+      },
+    });
+  }
+
+  /**
+   * 等待队列落链。
+   * @returns 队列清空（失败已在入队时吞掉并告警）。
+   */
+  public flush(): Promise<void> {
+    return this.tail;
+  }
+
+  /**
+   * 记下工具调用的参数摘要。
+   * @param event `tool_call` 事件。
+   * @returns 无返回值。
+   */
+  private rememberCall(event: SessionEvent): void {
+    const payload = asRecord(event.payload);
+    const callId = stringOf(payload['callId']);
+    const toolName = stringOf(payload['name']);
+    if (callId === undefined || toolName === undefined) return;
+    if (this.pending.size >= ActionReceiptRecorder.MAX_PENDING) {
+      this.pending.clear();
+    }
+    this.pending.set(`${event.sessionId}\u0000${callId}`, {
+      toolName,
+      argsDigest: digestOf(payload['args']),
+    });
+  }
+
+  /**
+   * 串行追加一条回执；失败只告警（审计面不阻断执行面）。
+   * @param request 追加请求。
+   * @returns 无返回值。
+   */
+  private enqueue(request: ReceiptAppendRequest): void {
+    this.tail = this.tail.then(async () => {
+      try {
+        await this.chain.append(request);
+      } catch (error) {
+        log.warn('embed.receipts.append_failed', {
+          toolName: request.action.kind === 'tool_call' ? request.action.toolName : request.action.kind,
+          error: messageOf(error),
+        });
+      }
+    });
+  }
+}
+
+/**
+ * 事件端口装饰器：先观察、再转发（观察者异常不影响主流程）。
+ */
+class ReceiptObservingEventPort implements EventPort {
+  public readonly name: string;
+
+  public constructor(
+    private readonly inner: EventPort,
+    private readonly recorder: ActionReceiptRecorder,
+  ) {
+    this.name = `receipts:${inner.name}`;
+  }
+
+  public emit(event: SessionEvent): void {
+    try {
+      this.recorder.observe(event);
+    } catch (error) {
+      log.warn('embed.receipts.observe_failed', { error: messageOf(error) });
+    }
+    this.inner.emit(event);
+  }
+
+  public async flush(): Promise<void> {
+    await this.recorder.flush();
+    await this.inner.flush?.();
+  }
+}
+
+/**
+ * 事件端口扇出：按注册顺序转发，单个端口异常不影响其余端口。
+ */
+class TeeEventPort implements EventPort {
+  public readonly name = 'tee';
+
+  public constructor(private readonly ports: readonly EventPort[]) {}
+
+  public emit(event: SessionEvent): void {
+    for (const port of this.ports) {
+      try {
+        port.emit(event);
+      } catch (error) {
+        log.warn('embed.events.emit_failed', { port: port.name, error: messageOf(error) });
+      }
+    }
+  }
+
+  public async flush(): Promise<void> {
+    for (const port of this.ports) {
+      try {
+        await port.flush?.();
+      } catch (error) {
+        log.warn('embed.events.flush_failed', { port: port.name, error: messageOf(error) });
+      }
+    }
+  }
+}
+
+/**
+ * 事件 payload 收窄为普通对象（未知类型保持只读访问）。
+ * @param value 任意 payload。
+ * @returns 记录；非对象时为空对象。
+ */
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+/**
+ * 取非空字符串。
+ * @param value 任意值。
+ * @returns 字符串或 undefined。
+ */
+function stringOf(value: unknown): string | undefined {
+  return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/**
+ * 参数摘要：SHA-256(JSON)，与 receipts 文档的 `argsDigest` 口径一致。
+ * @param value 工具参数。
+ * @returns hex 摘要。
+ */
+function digestOf(value: unknown): string {
+  let text: string;
+  try {
+    text = JSON.stringify(value ?? null);
+  } catch {
+    text = String(value);
+  }
+  return createHash('sha256').update(text, 'utf8').digest('hex');
+}
+
+/**
+ * 异常消息（日志用）。
+ * @param error 任意异常。
+ * @returns 消息文本。
+ */
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

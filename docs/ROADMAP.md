@@ -58,6 +58,7 @@
 | M8 效率与内存收口（调研底稿 [RESEARCH-2026-11.md](RESEARCH-2026-11.md)） | ✅ done | 16 h | m8-bench-harness, m8-research-doc, m8-memory-multipliers, m8-serialization-shortcircuit, m8-eventlog-snapshot |
 | M9 硬化收口（接线审计 [WIRING.md](WIRING.md) + 毛边 + 压力） | ✅ done | 14 h | m9-wiring-audit, m9-polish, m9-stress |
 | M10 缺口补完（取消 / 尾摘要 / mcpServers） | ✅ done | 8 h | m10-cancel-propagation, m10-signed-summary, m10-mcp-servers-wired |
+| M11 一次接入收口（`./embed`） | ✅ done | 6 h | m11-embed-entry, m11-embed-evidence |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -95,6 +96,22 @@
 > M10 复盘：三项缺口的共同形态都是「信号/配置到了，消费者没到」——取消信号已下传却没人竞速、
 > 摘要参数已支持却没人签发、`mcpServers` 已校验却没人读取。补完后，WIRING §6 只剩「通配桥收窄 /
 > 行数口径」两项测量层待办，以及「摘要分发通道」这一产品决策。
+
+### M11 一次接入收口 ✅
+
+**目标**：把「宿主为了用上内核全部能力而必须自己写的那一层」收进内核，宿主只剩一次调用。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 一次接入入口 | 新增 `@omniharness/kernel/embed`（`createOmniKernel`）：主循环 + 内置工具/记忆/技能 + 工作台 HTTP/SSE + MCP 客户端 + 回执链一次装配；`examples/embed.mjs` 只留 6 行核心；顶层公开面仍 60/60（入口走子路径，不挤占稳定面） |
+| 能力可核对 | `kernel.capabilities()` 实时列出工具数 / 工作台地址 / 回执条数 / MCP 工具 / 审批 / 沙箱 / embedding / evolution / native / telemetry；「全部能力」不再靠读代码猜 |
+| 生命周期与安全默认 | `close()` 幂等（取消回合 → 关 MCP → 落回执 → 冲刷事件 → 关工作台）；模型缺省 `MockModel` 且不读本机凭据，审批/沙箱保持 fail-closed，工作台回环绑定，MCP 未配置零连接 |
+| 判据 | `tests/contract/embedOneCall.test.ts`：工具回合 + 工作台投影 + 审计包真实验签 + MCP 连接/反注册 + `close()` 幂等；文档 [API.md §1](API.md) / README 快速开始 / [WIRING.md](WIRING.md) 声明对照 |
+
+> M11 复盘：M9 接线审计把「声明未接线」变成了红灯，但**宿主侧的重复接线**不在它的口径里——
+> 应用仓库仍要用 17 个生成域文件把内核内部路径收敛起来。`./embed` 的取舍是：**把组合根之上的
+> 组合根留在内核**（一个子路径、一份测试），而不是继续让每个消费者各写一层；顶层稳定面不因此
+> 膨胀，`api:check` 仍 60/60，`wiring:check` 入口数 8 → 9。
 
 ---
 
@@ -196,6 +213,8 @@ headless 示例只经公开入口。
 | `m10-cancel-propagation` | auto | 工具执行/ask_user 等待与取消竞速，Hub 清理挂起提问 | `StepToolExecutor` / `WorkbenchHub` + `tests/contract/cancellationPropagation.test.ts` |
 | `m10-signed-summary` | auto | 链尾摘要签发 + 复核器验签/比对（尾篡改可检出） | `ReceiptChain.signSummary` + `tests/contract/receiptSummary.test.ts` |
 | `m10-mcp-servers-wired` | auto | `config.mcpServers` 透传并真正连接/注册（auth 生效） | `mcpServersBridge` + `tests/contract/mcpServersWiring.test.ts` |
+| `m11-embed-entry` | auto | `./embed` 入口导出 `createOmniKernel` + 示例/README 用它 + 顶层公开面仍 ≤60 | `scripts/planCheck.mjs` |
+| `m11-embed-evidence` | auto | 一次接入的证据：工具回合 / 工作台投影 / 审计包验签 / MCP 连接与反注册 / close 幂等由同一契约测试钉住 | `tests/contract/embedOneCall.test.ts` |
 
 ---
 
@@ -263,6 +282,7 @@ headless 示例只经公开入口。
 | 2026-11-03 | **应用形状清零**：TUI / license / server-audit / enterprise / SDK / codegen / CLI 帮助整棵删除 | 「切出来」只保证能跑，不保证只剩内核；零引用 + 编译与全量测试是唯一裁判 |
 | 2026-11-03 | 应用迁移**先行**：先删重复副本、用子路径桥接，测试分流随后 | 公开面只有 59 符号，一次性收敛到顶层不可行；先拿到「单一源码」再逐步收窄，桥有删除条件 |
 | 2026-11-02 | 先同仓独立包，不拆双仓 | 10 h/周下双仓必然漂移（切分方案 §4） |
+| 2026-11-06 | `m4-source-lines` 预算 114K → 115K | M11 `./embed` 组合根新增 771 行；交换条件是宿主侧不再各写一层接线，顶层公开面仍 60/60。与 M5/M6 时「+2K 合法新增预算」同一处置，不冻结后续工作 |
 
 ---
 

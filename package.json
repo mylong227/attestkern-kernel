@@ -22,6 +22,7 @@
     "./package.json": "./package.json",
     "./*.js": "./dist/*.js",
     "./*": "./dist/*.js",
+    "./embed": "./dist/embed.js",
     "./tools": "./dist/tools.js",
     "./receipts": "./dist/receipts.js",
     "./sandbox": "./dist/sandbox.js",

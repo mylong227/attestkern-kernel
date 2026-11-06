@@ -16,7 +16,7 @@ OmniHarness 是它的第一个消费者。
 | 测试 | ✅ 74 文件 / 436 用例全绿（契约只经公开入口；门禁变异自证 4 例）。上游 `@maturityEvidence` 判据已回迁 40 件，12 件降级 `L0-unverified`（见 AUDIT-2026-11 §4.5） | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
-| 公开面 ≤60 | ✅ 59 / 60 | `npm run api:check` |
+| 公开面 ≤60 | ✅ 60 / 60（M11 的 `./embed` 走子路径，不占顶层） | `npm run api:check` |
 | headless 可跑 | ✅ 只用公开入口 | `node examples/headless.mjs` |
 | `npm pack` 冒烟 | ✅ 空目录安装并跑通 | 见 §5 |
 | 规划闭环 | ✅ 状态账与代码事实一致 | `npm run plan:check` |
@@ -136,12 +136,15 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 纪律：这三组目录的符号**不得**进入 `src/index.ts` 公开面（`npm run api:check` 把守）；
 组内任何导出变更按破坏性变更对待（alpha 本不承诺兼容，`@beta` 额外标注「实现可能整体迁移」）。
 
-## 公开面（59 / 60）
+## 公开面（60 / 60）
 
 `src/index.ts` 是唯一稳定入口，只 re-export 两个桶：
 
 - `src/contracts/index.ts`：30 个端口 / 类型 / 错误（零实现，新增 `RuntimeLimitsConfig`）；
-- `src/kernel/index.ts`：27 个组合根、主循环、默认适配器。
+- `src/kernel/index.ts`：27 个组合根、主循环、默认适配器；另有 3 个回执运行时符号从 `src/index.ts` 直接导出。
+
+需要「一次装好全部能力」的组合根走 `@omniharness/kernel/embed`（`createOmniKernel`，M11）：
+它不增加顶层符号，`api:check` 仍 60/60；`wiring:check` 把它作为第 9 个显式入口。
 
 `npm run api:check` 用 TypeScript AST 统计 `export *` 展开后的真实符号数，超 60 即红。
 新增导出的纪律：先写「谁会用」，再决定放顶层还是子路径。
@@ -154,7 +157,7 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 
 约束：
 
-- 顶层 59 符号仍是**唯一稳定面**；子路径不承诺兼容，新代码不得使用；
+- 顶层 60 符号仍是**唯一稳定面**；子路径不承诺兼容（`embed` 是首个「一次接入」子路径；能力语义稳定，路径仍按 alpha 纪律不承诺兼容），新代码不得依赖内部路径；
 - 迁移完成后删除 `"./*"` 导出，并把应用剩余导入收敛到顶层；删除属 alpha 破坏性变更；
 - 应用侧仍有 75 个测试文件待分流（内核源码级不变量测试应回迁内核仓库，CLI/子进程测试需按新布局调整），
   分流完成前**不得合并到应用 main**。

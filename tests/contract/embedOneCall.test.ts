@@ -1,0 +1,194 @@
+/**
+ * 契约测试：一次调用接入全部宿主侧能力（`@omniharness/kernel/embed`）。
+ *
+ * 这个文件锁的是「最少代码 = 全部能力」这个承诺，而不是某个实现细节：
+ *  1. **一个 import + 一次 createOmniKernel** 就能拿到主循环、工作台、回执、MCP 客户端；
+ *  2. 每一项能力都真的通电：跑一个工具回合并从工作台 HTTP 面读到投影；
+ *     每次工具调用自动入回执链，审计包可离线复核（签名被真实验证）；
+ *  3. 逃生口仍在：`runtime` 暴露全部端口，`config` 可透传任意内核配置；
+ *  4. `close()` 幂等并真的释放资源（MCP 反注册、工作台关端口）。
+ *
+ * 只经公开入口（`src/embed.ts`）与公开顶层的端口类型导入。
+ */
+import assert from 'node:assert/strict';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'vitest';
+
+import {
+  AutoApproval,
+  MemoryStorage,
+  MockModel,
+  PassthroughSandbox,
+  verifyAuditPack,
+} from '../../src/index.ts';
+import { createOmniKernel, type OmniKernel } from '../../src/embed.ts';
+import type {
+  McpConnectorPort,
+  McpConnectionHandle,
+} from '../../src/contracts/ports/mcp/mcpConnectorPort.ts';
+import type { McpClientPort } from '../../src/contracts/ports/mcp/mcpClientPort.ts';
+import type { McpServerConfig } from '../../src/contracts/ports/mcp/mcpServerConfig.ts';
+
+/** 临时工作区（不污染仓库）。 */
+async function workspace(): Promise<string> {
+  return mkdtemp(join(tmpdir(), 'omni-embed-'));
+}
+
+/** 读一个 HTTP JSON 路由。 */
+async function getJson(url: string): Promise<Record<string, unknown>> {
+  const response = await fetch(url);
+  assert.equal(response.status, 200, `GET ${url} 应为 200`);
+  return (await response.json()) as Record<string, unknown>;
+}
+
+/** 假远端客户端：只提供网关需要的工具面。 */
+function fakeClient(): McpClientPort {
+  return {
+    initialize: async () => ({
+      protocolVersion: '2026-07-28',
+      capabilities: { tools: {} },
+      serverInfo: { name: 'fake-server', version: '0' },
+    }),
+    listTools: async () => [
+      {
+        name: 'echo',
+        description: '回显',
+        inputSchema: {
+          type: 'object',
+          properties: { message: { type: 'string' } },
+          required: ['message'],
+        },
+      },
+    ],
+    callTool: async (_name, args) => ({
+      content: [{ type: 'text', text: String(args['message'] ?? '') }],
+      isError: false,
+    }),
+    listResources: async () => [],
+    readResource: async () => {
+      throw new Error('not used');
+    },
+    listPrompts: async () => [],
+    getPrompt: async () => '',
+    ping: async () => true,
+    close: () => undefined,
+  };
+}
+
+/** 记录收到配置的假连接器。 */
+function fakeConnector(received: McpServerConfig[]): McpConnectorPort {
+  return {
+    connect: async (server): Promise<McpConnectionHandle> => {
+      received.push(server);
+      return {
+        client: fakeClient(),
+        info: {
+          protocolVersion: '2026-07-28',
+          capabilities: { tools: {} },
+          serverInfo: { name: 'fake-server', version: '0' },
+        },
+        close: () => undefined,
+      };
+    },
+  };
+}
+
+test('m11-embed-one-call：一次调用装配主循环 + 工作台 + 回执，能力清单可核对', async () => {
+  const kernel: OmniKernel = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    maxSteps: 4,
+  });
+  try {
+    const before = kernel.capabilities();
+    assert.equal(before.model, 'mock');
+    assert.equal(before.storage, 'memory');
+    assert.ok(before.tools >= 10, `内置工具面应已注册（实际 ${String(before.tools)}）`);
+    assert.equal(before.approvals, 'auto');
+    assert.equal(before.sandbox, 'passthrough');
+    assert.equal(before.planMode, false);
+    assert.ok(before.workbench !== undefined, '缺省应启动工作台');
+    assert.ok(before.receipts !== undefined, '缺省应启用回执');
+    assert.equal(before.receipts?.signed, true);
+
+    const result = await kernel.runTask('执行一条命令并汇报');
+    assert.ok(result.sessionId.length > 0);
+    assert.ok((result.finalText ?? '').length > 0);
+
+    // 工作台：同一条会话的投影与列表都可用（UI 只做呈现）。
+    const base = `http://${before.workbench?.host ?? '127.0.0.1'}:${String(before.workbench?.port ?? 0)}`;
+    const state = await getJson(`${base}/api/sessions/${result.sessionId}/state`);
+    const messages = state['messages'] as readonly { kind: string; toolName?: string }[];
+    assert.ok(messages.some((message) => message.kind === 'tool' && message.toolName === 'shell'));
+    const sessions = await getJson(`${base}/api/sessions`);
+    assert.ok(
+      (sessions['sessions'] as readonly { sessionId: string }[]).some(
+        (session) => session.sessionId === result.sessionId,
+      ),
+    );
+
+    // 回执：每次工具调用自动入链，审计包可被第三方离线复核。
+    await kernel.receipts?.flush();
+    const after = kernel.capabilities();
+    const receiptCount = after.receipts?.count ?? 0;
+    assert.ok(receiptCount >= 1, '工具调用应至少产生一条回执');
+    const pack = kernel.receipts?.pack();
+    assert.ok(pack !== undefined);
+    assert.equal(pack?.receipts.length, receiptCount);
+    assert.ok(pack?.receipts.every((receipt) => receipt.payload.action.kind === 'tool_call'));
+    const verdict = verifyAuditPack(pack, kernel.receipts?.trustStore() ?? {});
+    assert.equal(verdict.ok, true, `审计包应复核通过：${JSON.stringify(verdict.problems)}`);
+    assert.equal(verdict.signatureChecked, true);
+    assert.equal(verdict.receiptCount, receiptCount);
+
+    // 工作台审计端点与包里的是同一份复核语义。
+    const audit = await (
+      await fetch(`${base}/api/audit/verify`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pack, trustStore: kernel.receipts?.trustStore() }),
+      })
+    ).json();
+    assert.equal((audit as { ok?: boolean }).ok, true);
+  } finally {
+    await kernel.close();
+    await kernel.close(); // 幂等
+  }
+});
+
+test('m11-embed-mcp：配置 mcpServers 即连接并注册远端工具，close 反注册', async () => {
+  const received: McpServerConfig[] = [];
+  const servers: McpServerConfig[] = [
+    { name: 'demo', url: 'https://127.0.0.1:9/mcp', auth: { type: 'bearer', token: 'secret' } },
+  ];
+  const kernel = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: false,
+    receipts: false,
+    mcpServers: servers,
+    mcp: { connector: fakeConnector(received) },
+  });
+  try {
+    assert.deepEqual(received, servers, 'auth 配置必须原样到达连接器');
+    assert.deepEqual(kernel.mcp?.tools, ['demo__echo']);
+    assert.ok(kernel.runtime.tools.list().some((definition) => definition.name === 'demo__echo'));
+    assert.deepEqual(kernel.capabilities().mcp?.tools, ['demo__echo']);
+    assert.equal(kernel.capabilities().workbench, undefined);
+    assert.equal(kernel.capabilities().receipts, undefined);
+  } finally {
+    await kernel.close();
+  }
+  assert.ok(
+    !kernel.runtime.tools.list().some((definition) => definition.name === 'demo__echo'),
+    'close 必须反注册远端工具',
+  );
+});
