@@ -60,6 +60,7 @@ import type { McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPor
 import type { AuditPack } from '../../contracts/ports/receipts/auditPack.ts';
 import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
+import type { SignedAuditBundle } from '../receipts/auditBundle.ts';
 import type { AnchorPort } from '../../contracts/ports/receipts/anchorPort.ts';
 import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary.ts';
 import type { ReceiptAppendRequest } from '../../contracts/ports/receipts/receiptChainPort.ts';
@@ -78,6 +79,11 @@ import {
   buildExecutionCertificate,
   signExecutionCertificate,
 } from '../receipts/executionCertificate.ts';
+import {
+  auditBundleDigest,
+  buildAuditBundle,
+  signAuditBundle,
+} from '../receipts/auditBundle.ts';
 import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
 import {
   ReceiptAppender,
@@ -143,6 +149,18 @@ export interface OmniKernelReceiptBundle {
   readonly trustPath: string;
   /** 未签名链没有摘要文件（不伪造「可信摘要」）。 */
   readonly summaryPath?: string | undefined;
+}
+
+/** 单文件审计包导出结果（M16：事件 + 证书 + 回执 + 整包签名）。 */
+export interface OmniKernelAuditBundle {
+  readonly directory: string;
+  readonly bundlePath: string;
+  readonly trustPath: string;
+  /** 审计包摘要（JCS SHA-256；可放公告/锚定）。 */
+  readonly digestPath: string;
+  readonly digest: string;
+  /** 已签名包（`verifyAuditBundle(signed, {trustStore})` 可直接复核）。 */
+  readonly signed: SignedAuditBundle;
 }
 
 /** MCP 客户端选项。 */
@@ -458,6 +476,75 @@ export class OmniKernel {
       tools: this.runtime.tools.list(),
     });
     return signExecutionCertificate(certificate, signer);
+  }
+
+  /**
+   * 导出**单文件审计包**（M16）：事件流 + 执行证书 + 回执链 + 整包签名，一次交付。
+   *
+   * 与 `receipts.exportBundle()` 的分工：后者只交付回执链三件套（轻、适合动作级复核）；
+   * 本方法交付「事件完整性 + 回执 + 证书」的完整运行证明（大，适合归档取证）。
+   * @param sessionIds 要打包的会话 id（至少一个；每个会话必须有事件）。
+   * @param directory 目标目录（缺省 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>.bundle`）。
+   * @returns 生成的文件路径 + 已签名包 + 摘要。
+   * @throws Error 未启用签名器 / 无会话 / 会话无事件 / 落盘失败。
+   */
+  public async exportAuditBundle(
+    sessionIds: readonly string[],
+    directory?: string,
+  ): Promise<OmniKernelAuditBundle> {
+    const signer = this.certificateSigner;
+    const receipts = this.receipts;
+    if (signer === undefined || receipts === undefined) {
+      throw new Error(
+        'createOmniKernel: 审计包需要回执签名器（receipts 开启且未设 sign:false）',
+      );
+    }
+    if (sessionIds.length === 0) {
+      throw new Error('createOmniKernel: exportAuditBundle 需要至少一个 sessionId');
+    }
+    const allReceipts = receipts.chain.export();
+    const runs = [];
+    for (const sessionId of sessionIds) {
+      const events = await this.agent.eventsOf(sessionId);
+      if (events.length === 0) {
+        throw new Error(`createOmniKernel: 会话 ${sessionId} 没有事件，无法打包`);
+      }
+      // 证书绑定的是**全局链当前尾**（issuer 单链跨会话共享）；不要按会话过滤回执——
+      // 过滤会破坏 previousReceiptHash 连续性，也会让「链尾前缀」对不上。
+      const signedCertificate = await this.certificate(sessionId);
+      runs.push({ events, certificate: signedCertificate.certificate });
+    }
+    const bundle = buildAuditBundle({
+      runs,
+      receipts: allReceipts,
+      exportedAt: new Date().toISOString(),
+    });
+    const signed = await signAuditBundle(bundle, signer);
+    const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
+    const target =
+      directory === undefined
+        ? join(
+            this.workspaceRoot,
+            '.omniharness',
+            'audit-bundles',
+            `${safeFilePart(receipts.issuerId)}-${stamp}.bundle`,
+          )
+        : resolve(directory);
+    await mkdir(target, { recursive: true });
+    const bundlePath = join(target, 'bundle.json');
+    const trustPath = join(target, 'trust.json');
+    const digestPath = join(target, 'digest.txt');
+    const digest = auditBundleDigest(bundle);
+    await writeFile(bundlePath, `${JSON.stringify(signed, null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    await writeFile(trustPath, `${JSON.stringify(receipts.trustStore(), null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    await writeFile(digestPath, `${digest}\n`, { encoding: 'utf8', mode: 0o600 });
+    return { directory: target, bundlePath, trustPath, digestPath, digest, signed };
   }
 
   /**

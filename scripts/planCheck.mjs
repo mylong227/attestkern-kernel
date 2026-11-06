@@ -663,6 +663,26 @@ const GATES = {
       };
     },
   },
+  'm11-embed-full-audit-bundle': {
+    title: '单文件审计包：事件 + 证书 + 回执 + 整包签名可离线复核，事件篡改检出',
+    run() {
+      const test = read('tests/contract/embedOneCall.test.ts');
+      const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const api = read('docs/API.md');
+      const ok =
+        test.includes('m11-embed-full-audit-bundle') &&
+        test.includes('verifyAuditBundle') &&
+        embed.includes('buildAuditBundle') &&
+        embed.includes('signAuditBundle') &&
+        embed.includes('auditBundleDigest') &&
+        embed.includes('exportAuditBundle') &&
+        api.includes('单文件审计包');
+      return {
+        ok,
+        detail: `test=${String(test.includes('m11-embed-full-audit-bundle'))} export=${String(embed.includes('exportAuditBundle'))} verify=${String(test.includes('verifyAuditBundle'))}`,
+      };
+    },
+  },
   'm12-arch-graph': {
     title: '架构机检：运行时图无环 + 跨层边合法 + ARCHITECTURE 快照一致（arch:check 并入 verify）',
     run() {
@@ -798,6 +818,25 @@ const GATES = {
       return {
         ok,
         detail: `exports=${String(receipts.includes('buildAuditBundle'))} contract=${String(contractTest.includes('m16-bundle-roundtrip'))} cli=${String(cli)}`,
+      };
+    },
+  },
+  'm17-runtime-audit-bundle': {
+    title: '运行时审计包闭环：exportAuditBundle 产出 bundle/trust/digest + 多会话同链复核',
+    run() {
+      const kernel = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const embedTest = read('tests/contract/embedOneCall.test.ts');
+      const ok =
+        kernel.includes('exportAuditBundle(') &&
+        kernel.includes('bundle.json') &&
+        kernel.includes('trust.json') &&
+        kernel.includes('digest.txt') &&
+        embedTest.includes('m11-embed-full-audit-bundle') &&
+        embedTest.includes('m11-embed-full-audit-bundle-multi') &&
+        embedTest.includes('verifyAuditBundle');
+      return {
+        ok,
+        detail: `export=${String(kernel.includes('exportAuditBundle('))} single=${String(embedTest.includes('m11-embed-full-audit-bundle'))} multi=${String(embedTest.includes('m11-embed-full-audit-bundle-multi'))}`,
       };
     },
   },

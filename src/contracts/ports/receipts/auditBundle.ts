@@ -14,7 +14,7 @@
  * 任何「证明」——内容真实性仍由回执/锚定承担。
  */
 import type { SessionEvent } from '../runtime/event.ts';
-import type { ActionReceipt } from './actionReceipt.ts';
+import type { ActionReceipt, ReceiptSignature } from './actionReceipt.ts';
 import type { ExecutionCertificate } from './executionCertificate.ts';
 import type { ExecutionGraph } from './executionGraph.ts';
 
@@ -39,6 +39,15 @@ export interface AuditBundle {
   readonly sessions: readonly AuditBundleSession[];
   /** 可选：多运行谱系（节点必须与 sessions 一一对应）。 */
   readonly graph?: ExecutionGraph | undefined;
+  /**
+   * 可选：**issuer 全局回执链**（一行一条 ActionReceipt，按 seq 排序）。
+   *
+   * 为什么放在包级而不是会话级：内核的回执链是「单 issuer 单线性链」，跨会话共享；
+   * 把它硬拆进 sessions 会破坏 `previousReceiptHash` 的连续性。证书里的
+   * `{receiptCount, tailHash}` 因而表示**签发该证书时的链尾前缀**——复核时在全局链里
+   * 按 count 取对应回执，比对尾哈希即可。
+   */
+  readonly receipts?: readonly ActionReceipt[] | undefined;
 }
 
 /** 审计包复核问题码。 */
@@ -63,4 +72,10 @@ export interface AuditBundleProblem {
 export interface AuditBundleVerdict {
   readonly ok: boolean;
   readonly problems: readonly AuditBundleProblem[];
+}
+
+/** 已签名审计包。 */
+export interface SignedAuditBundle {
+  readonly bundle: AuditBundle;
+  readonly signature: ReceiptSignature;
 }

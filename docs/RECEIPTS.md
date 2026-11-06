@@ -69,6 +69,13 @@
 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>`；有 `summary` 时尾条被改/删会由
 `EXPECTED_MISMATCH` 检出。
 
+### 1.4 单文件审计包（M16）
+
+`kernel.exportAuditBundle([sessionId])` 写 `bundle.json` + `trust.json` + `digest.txt`：
+包内是「事件流 + 执行证书 + 回执链（+ 可选执行图）」并整包签名；复核用
+`verifyAuditBundle(signed, { trustStore })` 或 `scripts/verifyBundle.mjs`。
+与三件套的分工：三件套轻、动作级；单文件包大、归档取证级，一次报告证书/回执/图/签名问题码。
+
 ## 2. 逐字段映射
 
 | 草案概念（ACTA-RECEIPTS） | 本实现（`src/contracts/ports/receipts/`） | 一致性说明 |

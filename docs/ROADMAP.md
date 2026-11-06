@@ -35,7 +35,7 @@
 | ---- | ---- | ---- |
 | **D90（2027-02-01）** | 至少 1 个**外部**安装或使用反馈（npm 下载 / issue / 下游仓库钉版本） | ⏳ 0（尚未发布到 npm） |
 | **D90** | OmniHarness 钉内核版本并跑通全量回归 | ⏳ 未开始 |
-| **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 60 / 60；契约 121 例（单元总 561） |
+| **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 60 / 60；契约 124 例（单元总 564） |
 | **D180** | 适配器归属裁决执行完（`laya` 移出、`@beta` 组复核） | ✅ laya 已迁出；`@beta` 三组 9 文件 |
 
 北极星不达标时的**默认动作是收缩，不是加功能**：不拆仓、不加公开面、不写第二套 CLI。
@@ -58,12 +58,13 @@
 | M8 效率与内存收口（调研底稿 [RESEARCH-2026-11.md](RESEARCH-2026-11.md)） | ✅ done | 16 h | m8-bench-harness, m8-research-doc, m8-memory-multipliers, m8-serialization-shortcircuit, m8-eventlog-snapshot |
 | M9 硬化收口（接线审计 [WIRING.md](WIRING.md) + 毛边 + 压力） | ✅ done | 14 h | m9-wiring-audit, m9-polish, m9-stress |
 | M10 缺口补完（取消 / 尾摘要 / mcpServers） | ✅ done | 8 h | m10-cancel-propagation, m10-signed-summary, m10-mcp-servers-wired |
-| M11 一次接入收口（`./embed`） | ✅ done | 8 h | m11-embed-entry, m11-embed-evidence, m11-embed-minimal, m11-embed-receipts-persist, m11-embed-execution-certificate, m11-embed-audit-bundle |
+| M11 一次接入收口（`./embed`） | ✅ done | 10 h | m11-embed-entry, m11-embed-evidence, m11-embed-minimal, m11-embed-receipts-persist, m11-embed-execution-certificate, m11-embed-audit-bundle, m11-embed-full-audit-bundle |
 | M12 架构图谱与数学不变量 | ✅ done | 10 h | m12-arch-graph, m12-math-invariants |
 | M13 数学覆盖二期（调度/估算/覆盖率/回执并发） | ✅ done | 6 h | m13-math-expansion |
 | M14 执行证书（运行级可复核） | ✅ done | 12 h | m14-execution-certificate |
 | M15 执行图谱系（多智能体可验证） | ✅ done | 8 h | m15-execution-graph |
 | M16 审计包（单文件离线交付） | ✅ done | 6 h | m16-audit-bundle |
+| M17 审计包运行时闭环（`kernel.exportAuditBundle`） | ✅ done | 6 h | m17-runtime-audit-bundle |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -114,6 +115,7 @@
 | 审计闭环 | `receipts.persist` 落 append-only JSONL + 0600 私钥；重启 `ReceiptChain.adopt` 逐条校验后续写，启动即复核既有链；坏链/丢钥/降级签名一律 fail-closed（[RECEIPTS.md](RECEIPTS.md) §1.1） |
 | 运行级证书接入 | `receipts.certificates` 每次回合自动签发执行证书（M14 资产）并落盘；显式 `kernel.certificate(sessionId)` 同实现；篡改/链尾不符由 `verifyExecutionCertificate` 检出（[API.md §1.8](API.md)） |
 | 审计分发 | `receipts.exportBundle(dir?)` 一次导出 `pack.json` + `trust.json` + `summary.json`，第三方可零出网复核；尾条改/删由 `summary` 检出（[API.md §1.9](API.md)） |
+| 单文件运行证明 | `kernel.exportAuditBundle([sessionId])` 交付 `bundle.json`（事件 + 证书 + 回执 + 整包签名）+ trust + digest；`verifyAuditBundle` 一次复核全部层（[API.md §1.10](API.md)） |
 | 判据 | `tests/contract/embedOneCall.test.ts`（12 例）：工具回合 + 工作台投影 + 审计包真实验签 + MCP 客户端/服务端 + 事件扇出 + 未签名语义 + config 透传 + fail-closed + 回执续链/篡改/丢钥；`m11-embed-minimal` 机检示例 ≤60 行且只经顶层；文档 [API.md §1](API.md) / README 快速开始 / [WIRING.md](WIRING.md) 声明对照 |
 
 > M11 复盘：M9 接线审计把「声明未接线」变成了红灯，但**宿主侧的重复接线**不在它的口径里——
@@ -202,6 +204,22 @@
 > M16 复盘：证书/图再强，收证方不会拼装就没有价值。审计包把「先验哪一层、缺哪份事件流」
 > 这类装配知识收进内核；交付边界也写清了——大包适合归档取证，不适合每步传输，
 > 压缩/加密/分片留作后续。
+
+### M17 审计包运行时闭环（`kernel.exportAuditBundle`）✅
+
+**目标**：宿主不再手工拼 events/certificates/receipts——一次 `exportAuditBundle([sessionId])`
+产出 `bundle.json + trust.json + digest.txt`，第三方用一条 CLI 离线复核。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 运行时导出 | `kernel.exportAuditBundle(sessionIds, directory?)`：逐会话取事件 + 签执行证书（绑定全局回执链当前尾）+ 打包 + 整包签名 + 落盘 |
+| 链作用域修正 | 回执链是 **issuer 单链跨会话共享**：证书绑定的是「签发时链尾前缀」；复核按 count 在全局链里比对尾哈希，**不再按会话过滤回执**（过滤会破坏 `previousReceiptHash` 连续性） |
+| 产物 | `bundle.json`（已签名审计包）、`trust.json`（kid → SPKI）、`digest.txt`（JCS SHA-256） |
+| 判据 | `m17-runtime-audit-bundle`：embed 契约（单会话 + 多会话同 issuer 链）+ `verifyAuditBundle` 复核 + CLI |
+
+> M17 复盘：M16 的包级 `receipts` 设计在这里救了一次——最初按会话过滤回执会让
+> `previousReceiptHash` 断裂、证书链尾对不上；改成包级全局链 + 前缀校验后，
+> 多会话共享一个 issuer 的语义才自洽。验证也补了「多会话同链」用例，防止回归。
 
 ---
 
@@ -309,12 +327,14 @@ headless 示例只经公开入口。
 | `m11-embed-receipts-persist` | auto | 回执闭环：持久化跨重启续链 / 密钥复用 / 存档篡改与丢钥 fail-closed（两条判据同行） | `tests/contract/embedOneCall.test.ts` |
 | `m11-embed-execution-certificate` | auto | 运行级执行证书接入：自动落盘 / 显式签发 / 离线复核 / 事件篡改检出（判据同行） | `tests/contract/embedOneCall.test.ts` |
 | `m11-embed-audit-bundle` | auto | 审计分发：pack + trust + summary 三件套导出并离线复核（尾条改/删可检出） | `tests/contract/embedOneCall.test.ts` |
+| `m11-embed-full-audit-bundle` | auto | 单文件审计包：事件 + 证书 + 回执 + 整包签名，`verifyAuditBundle` 复核/篡改检出 | `tests/contract/embedOneCall.test.ts` |
 | `m12-arch-graph` | auto | 运行时依赖无环 + 跨层边合法 + [ARCHITECTURE.md](ARCHITECTURE.md) 快照一致 | `scripts/archCheck.mjs` |
 | `m12-math-invariants` | auto | 属性测试 ≥4 文件 / ≥12 属性 + 覆盖矩阵与诚实边界在案 | `tests/property/` + [MATH.md](MATH.md) |
 | `m13-math-expansion` | auto | 属性测试 ≥8 文件 / ≥28 属性，调度/估算/覆盖率/回执并发四套件在矩阵中 | `tests/property/` + [MATH.md](MATH.md) |
 | `m14-execution-certificate` | auto | 执行证书：Merkle 完整性/包含证明/回执绑定/签名复核 + 研究底稿 | `src/kernel/receipts/executionCertificate.ts` + `tests/contract/executionCertificate.test.ts` |
 | `m15-execution-graph` | auto | 执行图谱系：节点证书/委派锚定/单根无环/图签名 | `src/kernel/receipts/executionGraph.ts` + `tests/contract/executionGraph.test.ts` |
 | `m16-audit-bundle` | auto | 审计包：事件证书/回执链/执行图/整包签名一次复核 + CLI | `src/kernel/receipts/auditBundle.ts` + `tests/contract/auditBundle.test.ts` |
+| `m17-runtime-audit-bundle` | auto | 运行时闭环：`kernel.exportAuditBundle` 产出 bundle/trust/digest，第三方 CLI 可复核 | `src/kernel/bootstrap/createOmniKernel.ts` + `tests/contract/embedOneCall.test.ts` |
 
 ---
 

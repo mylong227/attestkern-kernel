@@ -212,10 +212,10 @@ runTask(
 | 一次接入（推荐） | **6 行核心**：选 `workspaceRoot` + `model`，`createOmniKernel` → `runTask` → `capabilities` → `close` | `m11-embed-minimal`：`examples/embed.mjs` 只经顶层、非注释代码 ≤60 行、只调一次 `createOmniKernel` |
 | 手动接线 | 约 25 行 `ConfigFactory` + 3 行工作台 + 4 行 MCP + 回执签发/导出各若干行；每多一种能力就多一段胶水 | `examples/headless.mjs` 保留为对照 |
 
-`tests/contract/embedOneCall.test.ts`（14 例）把「一次接入 = 全部能力」逐项钉住：工具回合、
+`tests/contract/embedOneCall.test.ts`（16 例）把「一次接入 = 全部能力」逐项钉住：工具回合、
 工作台投影/重启后发现历史会话、审计包真实验签、MCP 客户端连接/反注册、MCP 服务端发布、
 显式事件扇出、未签名回执语义、`config` 透传、非回环无令牌 fail-closed、遥测哈希链落盘、
-回执跨重启续链/篡改拒绝/丢钥拒绝、运行级执行证书签发与复核、审计三件套导出。
+回执跨重启续链/篡改拒绝/丢钥拒绝、运行级执行证书签发与复核、审计三件套导出、单文件审计包。
 新增能力时**先加进 `./embed` 的装配与这份判据**，而不是让消费者再写一层。
 
 ### 1.7 审计闭环：回执跨重启续链
@@ -289,6 +289,24 @@ const bundle = await kernel.receipts?.exportBundle(); // 可选显式目录
 
 缺省目录是 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>`；`summary.json` 让收证方
 能检出**尾条被改/被删**（线性链自身对尾条没有后继绑定）。
+
+### 1.10 单文件审计包（M16：完整运行证明）
+
+需要把「事件流 + 执行证书 + 回执链 + 整包签名」一次性交给收证方时：
+
+```ts
+const exported = await kernel.exportAuditBundle([result.sessionId]);
+// <dir>/bundle.json   已签名 AuditBundle（事件 + 证书 + 回执 [+ 执行图]）
+// <dir>/trust.json    { kid: SPKI PEM }
+// <dir>/digest.txt    auditBundleDigest(bundle)（可公告/锚定）
+
+verifyAuditBundle(exported.signed, { trustStore: kernel.receipts?.trustStore() });
+// 或零出网 CLI：node scripts/verifyBundle.mjs bundle.json trust.json
+```
+
+与 §1.9 的分工：三件套轻、适合动作级复核；单文件审计包大、适合归档取证，一次报告
+「证书 / 回执链 / 执行图 / 整包签名」全部问题码。改任意事件、改回执、换证书、伪造签名
+都会使 `ok:false`。
 
 ---
 
@@ -972,6 +990,21 @@ auditBundleDigest(bundle);                                // 供外部公告/锚
 // 命令行离线复核（零出网）
 // node scripts/verifyBundle.mjs bundle.json trust.json
 ```
+
+### 5.8 运行时导出审计包（一次接入闭环）
+
+`createOmniKernel` 的宿主不需要手工拼 events/certificates/receipts：
+
+```ts
+const exported = await kernel.exportAuditBundle([result.sessionId]);
+// exported.directory / bundlePath / trustPath / digestPath / digest / signed
+// 产物：bundle.json（已签名审计包）、trust.json、digest.txt（JCS SHA-256）
+```
+
+- 证书绑定的是**全局回执链当前尾**（issuer 单链跨会话共享）；复核按证书里的 `receiptCount`
+  在全局链里取第 count 条比对 `tailHash`，不按会话过滤回执。
+- 多会话一起导出时，每个会话的证书各自锚定签发时的链尾前缀，全部由同一份全局链复核。
+- 第三方：`node scripts/verifyBundle.mjs <directory>/bundle.json <directory>/trust.json`。
 
 ---
 

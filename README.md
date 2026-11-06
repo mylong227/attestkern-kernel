@@ -51,7 +51,8 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 导出、`verifyAuditPack` 离线复核；`receipts: { persist: true }` 会把链与私钥落盘并在
 重启后续写（坏链/丢钥 fail-closed），`certificates: true` 还会在每回合后自动签发运行级
 执行证书（事件 Merkle 根 + 回执链尾），`kernel.receipts.exportBundle()` 一次导出
-`pack.json` + `trust.json` + `summary.json` 供第三方离线复核；MCP 客户端在 `config.mcpServers`
+`pack.json` + `trust.json` + `summary.json` 供第三方离线复核，`kernel.exportAuditBundle([id])`
+则交付含事件 + 证书 + 回执 + 整包签名的单文件审计包；MCP 客户端在 `config.mcpServers`
 非空时自动连接，`mcpServe: true` 则把本内核作为 MCP 服务端发布（外部客户端与本地同一道
 审批/沙箱门禁）；`telemetry: true` 自动落长期运行哈希链（`kernel.telemetry.verify()` 可复核）。
 每一项都可关（`workbench: false` / `receipts: false`），其余内核配置经 `config` 透传。
@@ -109,7 +110,7 @@ npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **103 文件 / 561 用例**（含 41 个自上游回迁的判据文件），锁契约面：事件顺序、
+`npm test` 当前 **103 文件 / 564 用例**（含 41 个自上游回迁的判据文件），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。

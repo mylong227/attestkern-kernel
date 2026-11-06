@@ -11,8 +11,10 @@ import { JoseReceiptSigner, ReceiptChain, type SessionEvent } from '../../src/in
 import {
   auditBundleDigest,
   buildAuditBundle,
+  buildExecutionCertificate,
   buildExecutionGraph,
   eventLeafHash,
+  payloadHashOf,
   signAuditBundle,
   verifyAuditBundle,
 } from '../../src/receipts.ts';
@@ -37,6 +39,23 @@ async function chainFor(sessionId: string, count: number, signer: JoseReceiptSig
     });
   }
   return chain;
+}
+
+/** 用全局链前缀构造证书（测试辅助）。 */
+function buildExecutionCertificateFor(
+  events: readonly SessionEvent[],
+  receipts: readonly import('../../src/receipts.ts').ActionReceipt[],
+) {
+  const last = receipts.at(-1)!;
+  return buildExecutionCertificate({
+    events,
+    receipt: {
+      issuerId: last.payload.issuerId,
+      receiptCount: receipts.length,
+      tailHash: payloadHashOf(last.payload),
+    },
+    issuedAt: '2026-11-06T00:00:00.000Z',
+  });
 }
 
 test('m16-bundle-roundtrip：事件 + 回执 + 图 + 签名一次复核通过', async () => {
@@ -144,6 +163,43 @@ test('m16-bundle-graph：图节点缺失 / 委派哈希错位被拒', async () =
   });
   assert.equal(missingSession.ok, false);
   assert.ok(missingSession.problems.some((problem) => problem.code === 'GRAPH_INVALID'));
+});
+
+test('m16-bundle-global-chain：证书绑定的是全局链的签发时前缀', async () => {
+  const signer = await JoseReceiptSigner.create({ kid: 'global-kid' });
+  const trustStore = { 'global-kid': signer.publicSpki() };
+  const chain = new ReceiptChain({ issuerId: 'global-issuer', signer });
+  const eventsA = [eventOf('a', 1)];
+  const eventsB = [eventOf('b', 1)];
+  await chain.append({ sessionId: 'a', action: { kind: 'checkpoint', label: 'a', eventCount: 1 } });
+  await chain.append({ sessionId: 'a', action: { kind: 'checkpoint', label: 'a2', eventCount: 2 } });
+  const certA = buildExecutionCertificateFor(eventsA, chain.export());
+  await chain.append({ sessionId: 'b', action: { kind: 'checkpoint', label: 'b', eventCount: 3 } });
+  await chain.append({ sessionId: 'b', action: { kind: 'checkpoint', label: 'b2', eventCount: 4 } });
+  const certB = buildExecutionCertificateFor(eventsB, chain.export());
+  const bundle = buildAuditBundle({
+    runs: [
+      { events: eventsA, certificate: certA },
+      { events: eventsB, certificate: certB },
+    ],
+    receipts: chain.export(),
+    exportedAt: '2026-11-06T00:00:00.000Z',
+  });
+  const verdict = verifyAuditBundle(bundle, { trustStore });
+  assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
+
+  // 改全局链中第一条：前缀尾哈希必不匹配 + 链断。
+  const tampered = chain.export().map((receipt, index) =>
+    index === 0 ? { ...receipt, payload: { ...receipt.payload, sessionId: 'evil' } } : receipt,
+  );
+  const bad = verifyAuditBundle({ ...bundle, receipts: tampered }, { trustStore });
+  assert.equal(bad.ok, false);
+  assert.ok(
+    bad.problems.some(
+      (problem) =>
+        problem.code === 'RECEIPTS_INVALID' || problem.code === 'RECEIPT_BINDING_MISMATCH',
+    ),
+  );
 });
 
 test('m16-bundle-signature：整包签名可离线验，事后加会话被拒，无信任根如实标未证明', async () => {

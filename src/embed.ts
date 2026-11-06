@@ -17,6 +17,7 @@
 export { OmniKernel, createOmniKernel } from './kernel/bootstrap/createOmniKernel.ts';
 export type {
   OmniKernelCapabilities,
+  OmniKernelAuditBundle,
   OmniKernelInput,
   OmniKernelMcpHandle,
   OmniKernelMcpOptions,

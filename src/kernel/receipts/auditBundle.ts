@@ -16,6 +16,7 @@ import type {
   AuditBundleProblem,
   AuditBundleSession,
   AuditBundleVerdict,
+  SignedAuditBundle,
 } from '../../contracts/ports/receipts/auditBundle.ts';
 import type { ExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
 import type { ExecutionGraph } from '../../contracts/ports/receipts/executionGraph.ts';
@@ -42,14 +43,13 @@ export interface AuditBundleRun {
 export interface BuildAuditBundleOptions {
   readonly runs: readonly AuditBundleRun[];
   readonly graph?: ExecutionGraph | undefined;
+  /** issuer 全局回执链（跨会话共享；证书绑定按前缀在链中核对）。 */
+  readonly receipts?: readonly ActionReceipt[] | undefined;
   readonly exportedAt?: string | undefined;
 }
 
 /** 已签名审计包。 */
-export interface SignedAuditBundle {
-  readonly bundle: AuditBundle;
-  readonly signature: ReceiptSignature;
-}
+export type { SignedAuditBundle } from '../../contracts/ports/receipts/auditBundle.ts';
 
 /**
  * 构建审计包。
@@ -84,6 +84,7 @@ export function buildAuditBundle(options: BuildAuditBundleOptions): AuditBundle 
     exportedAt: options.exportedAt ?? new Date().toISOString(),
     sessions,
     ...(options.graph !== undefined ? { graph: options.graph } : {}),
+    ...(options.receipts !== undefined ? { receipts: options.receipts } : {}),
   };
 }
 
@@ -190,6 +191,51 @@ export function verifyAuditBundle(
             .join(',')}`,
         });
       }
+    }
+    // 包级全局链：证书绑定的是「签发时的链尾前缀」，按 count 取链中回执比对。
+    const bound = session.certificate.receipt;
+    if (bound !== undefined && bundle.receipts !== undefined) {
+      const chain = bundle.receipts;
+      if (bound.receiptCount < 0 || bound.receiptCount > chain.length) {
+        problems.push({
+          code: 'RECEIPT_BINDING_MISMATCH',
+          detail: `会话 ${session.sessionId} 的证书绑定条数 ${String(bound.receiptCount)} 超出全局链长度 ${String(chain.length)}`,
+        });
+      } else if (bound.receiptCount === 0) {
+        if (chain.length !== 0) {
+          problems.push({
+            code: 'RECEIPT_BINDING_MISMATCH',
+            detail: `会话 ${session.sessionId} 的证书绑定空链，但全局链有 ${String(chain.length)} 条`,
+          });
+        }
+      } else {
+        const atCount = chain[bound.receiptCount - 1]!;
+        if (
+          atCount.payload.issuerId !== bound.issuerId ||
+          payloadHashOf(atCount.payload) !== bound.tailHash
+        ) {
+          problems.push({
+            code: 'RECEIPT_BINDING_MISMATCH',
+            detail: `会话 ${session.sessionId} 的证书链尾前缀与全局链第 ${String(bound.receiptCount)} 条不一致`,
+          });
+        }
+      }
+    }
+  }
+
+  if (bundle.receipts !== undefined && bundle.receipts.length > 0) {
+    const issuerId = bundle.receipts[0]!.payload.issuerId;
+    const receiptVerdict = verifyAuditPack(
+      { issuerId, exportedAt: bundle.exportedAt, receipts: bundle.receipts },
+      options.trustStore,
+    );
+    if (!receiptVerdict.ok) {
+      problems.push({
+        code: 'RECEIPTS_INVALID',
+        detail: `全局回执链复核失败：${receiptVerdict.problems
+          .map((problem) => problem.code)
+          .join(',')}`,
+      });
     }
   }
 

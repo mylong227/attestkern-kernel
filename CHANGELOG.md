@@ -2,6 +2,17 @@
 
 ## 0.1.0-alpha.6 — 2026-11-04
 
+### Added（审计包运行时闭环，M17，2026-11-06）
+
+- **`kernel.exportAuditBundle(sessionIds, directory?)`**：逐会话取事件、签发执行证书
+  （绑定全局回执链当前尾）、打包、整包签名，落盘 `bundle.json + trust.json + digest.txt`；
+  返回 `{directory,bundlePath,trustPath,digestPath,digest,signed}`。
+- **链作用域修正**：回执链是 issuer 单链跨会话共享；证书绑定「签发时链尾前缀」，
+  复核在全局链按 `receiptCount` 取第 count 条比对 `tailHash`，不再按会话过滤回执
+  （过滤会破坏 `previousReceiptHash` 连续性）。
+- 判据：embed 契约单会话 + 多会话同 issuer 链两例；`verifyAuditBundle` 复核通过；
+  `m17-runtime-audit-bundle`。
+
 ### Added（审计包：单文件离线交付，M16，2026-11-06）
 
 - **`buildAuditBundle` / `verifyAuditBundle` / `signAuditBundle` / `auditBundleDigest`**
@@ -98,6 +109,10 @@
   `trust.json` +（有签名时）`summary.json`，第三方可直接用 `verifyAuditPack(pack, trust, summary)`
   或独立实现 `scripts/verifyReceipts.mjs` 离线复核；尾条被改/删由摘要的 `EXPECTED_MISMATCH` 检出。
   判据 `m11-embed-audit-bundle`。
+- **单文件审计包接入（M16）**：`kernel.exportAuditBundle([sessionId])` 一次写出
+  `bundle.json`（事件 + 执行证书 + 回执链，整包签名）+ `trust.json` + `digest.txt`；
+  收证方用 `verifyAuditBundle(signed, {trustStore})` 或 `scripts/verifyBundle.mjs` 零出网复核；
+  改事件/改回执/换证书/伪造签名全部 `ok:false`。判据 `m11-embed-full-audit-bundle`。
 - 判据：`tests/contract/embedOneCall.test.ts`（工具回合 + 工作台投影 + 审计包真实验签 +
   MCP 客户端连接/反注册 + MCP 服务端健康与关端口 + 事件扇出 + 未签名语义 + config 透传 +
   非回环无令牌 fail-closed）；`m11-embed-minimal` 机检示例只经顶层、≤60 行、只调一次
