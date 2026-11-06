@@ -25,6 +25,7 @@ import type { CapabilityConfig } from './capabilityConfig.ts';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicyConfig.ts';
 import type { RbacConfig } from './rbacConfig.ts';
 import type { RuntimeTelemetryPort } from '../runtime/runtimeTelemetry.ts';
+import type { McpServerConfig } from '../mcp/mcpServerConfig.ts';
 import type { Skill } from '../skill/skill.ts';
 import type { LspServerConfig } from '../tool/lsp.ts';
 import type { ModelRouterConfig } from './modelRouterConfig.ts';
@@ -56,6 +57,12 @@ export interface OmniHarnessConfig {
   readonly sandbox?: SandboxPort | undefined;
   readonly events?: EventPort | undefined;
   readonly tools?: ToolPort | undefined;
+  /**
+   * MCP 客户端服务器（可选）：`startMcpServers(runtime)` 读取本字段，经 SDK 连接器
+   * （stdio / Streamable HTTP+SSE，含 auth 头）连接并把远端工具注册进工具面。
+   * 未配置 = 零连接、零开销。
+   */
+  readonly mcpServers?: readonly McpServerConfig[] | undefined;
   readonly extraTools?: readonly ExtraTool[] | undefined;
   readonly compactionMaxTokens?: number | undefined;
   readonly compactionKeepRecent?: number | undefined;
