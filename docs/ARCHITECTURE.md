@@ -157,3 +157,89 @@ Agent.runTask(prompt)
 | `src/kernel/receipts` | JCS、回执链、离线复核、锚定 |
 | `src/protocols` | MCP / ACP / AG-UI 协议实现 |
 | `src/*.ts` | 公开子路径入口（index / embed / tools / receipts / sandbox / governance / mcp / workbench / workbench-view） |
+
+---
+
+## 7. 组织架构图谱（目录 = 内容域，层级 = 组织）
+
+> **定位一句话：模型是大脑，内核是中枢神经系统，应用只是壳。**
+> 大脑（`ModelPort`，可插拔）负责想；中枢负责把「所见」准确组装给大脑、把「所动」管成
+> 可审计事件、把「想错的」拦在完成闸门外；壳（CLI / Web / Desktop，不在本仓）只做呈现。
+> 任何人拿本内核做套壳 UI 或魔改发行版，能力面都收在顶层 60 符号与子路径里。
+> 「通电」指 `createOmniKernel` / 组合根的装配事实（运行时查 `kernel.capabilities()`）；
+> 成熟度 L0/L1/L2 由 `maturity:check` 机检。
+
+### 7.1 三层组织
+
+```text
+壳（应用层，OmniHarness 仓）  CLI / Web / Desktop —— 只做呈现与交互
+ │ 只依赖 @omniharness/kernel
+ ▼
+中枢（本仓 kernel，五组职能）
+ ├─ 认知支撑组 —— 让大脑看得准（所见即所得）
+ ├─ 执行组     —— 让大脑动得了手（每步可审计）
+ ├─ 自省组     —— 让过程可验证、可晋升
+ ├─ 接入组     —— 让外部世界接得上（装配与协议）
+ └─ 安全组     —— 让危险进不来（fail-closed）
+ ▼
+大脑（模型）                  ModelPort：OpenAI 兼容 / Anthropic / llama.cpp / 自写，同权可插拔
+```
+
+### 7.2 职能组与岗位
+
+| 组 | 目录 | 组内位置 | 职责 | 通电 | 成熟度 |
+| -- | ---- | -------- | ---- | ---- | ------ |
+| 认知支撑 | `kernel/context` | 组长 | 上下文组装 / 压缩 / 检索 / repo-map / 语义索引缓存 + 混合排序 | repoMap 默认开（`OMNI_REPO_MAP=0` 关）；压缩默认开；语义召回 env `OMNI_SEMANTIC_RECALL=1` 开（缺省纯 BM25） | L1/L2（repoMap 1 项 L0） |
+| 认知支撑 | `kernel/search` | 组员 | BM25 索引 + `tool_search` 工具动态发现（不让大脑一次看全部工具） | 默认开 | L1 |
+| 认知支撑 | `kernel/skill` | 组员 | 技能注册 / SKILL.md 自动发现 / 稀疏化注入 | 默认开 | L1 |
+| 认知支撑 | `kernel/capability` | 组员 | 能力评估与 schema 注册（`capability_metadata` 工具） | 门控 `capability.enabled`（缺省关） | L1 |
+| 执行 | `kernel/core` | 组长 | Agent 主循环 / StepRunner / 工具执行 / 循环护栏 / 复杂度分类与规划触发 / 证据台账 / 完成闸门 | 默认开（规划提示注入 `OMNI_PLANNING_GUARD=0` 可关） | L1/L2 |
+| 执行 | `kernel/autonomy` | 组员 | `run_goal` 目标循环 / `run_workflow` DAG 编排 / workflow 守护与隔离 | 默认开（三工具恒注册） | L1 |
+| 执行 | `kernel/subagent` | 组员 | 子代理编排 / 运行器 / 工具子集 / 工作树隔离 | 默认开（`subagent` 工具恒注册） | L1 |
+| 执行 | `kernel/worker` | 组员 | Worker 注册表与 `delegate` 委派 | 门控 config `workers`（缺省不注册） | 薄区 |
+| 执行 | `kernel/native` | 组员 | NativeBackend（.node 原生加速） | 门控 config `native` | — |
+| 执行 | `kernel/adapters` | 跨组 | 模型 / 存储 / 审批 / 沙箱 / 工具默认适配器 + **记忆**（长期记忆 / 时序事实图 / 间隔重复 / 时间衰减 / AES-GCM） | 记忆默认开（remember/recall 恒注册，`memoryConsolidate:false` 关巩固） | L1 |
+| 自省 | `kernel/receipts` | 组长 | JCS 规范化 / 回执链 / Merkle 证书 / 审计包 / 选择性披露 | 默认开（`receipts:false` 可关） | L1/L2 |
+| 自省 | `kernel/evolution` | 组员 | RLVR 自进化环：可验证奖励 / 失败模式挖掘 / 成功模式蒸馏 / 晋升台账 | 门控 `evolutionRlvr.enabled`（缺省关） | L0/L1 |
+| 自省 | `kernel/supervisor` | 组员 | 监督内核与健康信号（危险工具清单） | 默认开 | L1 |
+| 自省 | `kernel/governance` | 组员 | 晋升历史 / 出处签发 | 经 `src/governance.ts` 公开出出口；evolution kernel 路径装配 | L1 |
+| 自省 | `kernel/observability` | 组员 | OTLP trace / 长期运行哈希链遥测 | env `OTEL_EXPORTER_OTLP_ENDPOINT` / 选项 `telemetry` 门控 | 薄区 |
+| 接入 | `kernel/composition` | 组长 | Runtime 组合根与跨端口装配 | 组合根本体 | — |
+| 接入 | `kernel/config` | 组员 | ConfigFactory / 各 stack assembler / 工具注册表 | 装配必经 | — |
+| 接入 | `kernel/bootstrap` | 组员 | `createOmniKernel` 一次接入 | 组合根之上的组合根 | L1 |
+| 接入 | `src/protocols` | 组员 | MCP / ACP / AG-UI 协议实现与桥 | MCP 客户端 `config.mcpServers` 非空自动连；`mcpServe:true` 作服务端 | L1 |
+| 接入 | `kernel/transport` | 组员 | Line / WS 帧传输 | 仅 protocolsSupport 与 mcpServe(stdio) 消费，**无组合根默认件** | 薄区 |
+| 接入 | `kernel/rpc` | 组员 | JSON-RPC | 组合根内消费 | 薄区 |
+| 接入 | `kernel/workbench` | 组员 | 工作台 HTTP / SSE 桥（UI 只做呈现） | 默认开（`workbench:false` 可关） | L1 |
+| 安全 | `kernel/security` | 组长 | SSRF 守卫 / 服务端鉴权 / RBAC / 注入快照聚合 | 默认在位 | L1/L2 |
+| 基础 | `kernel/util` | 跨组 | logger / arrayAt / runtimeLimits / workspaceGuard 等基础件 | 全组共用 | L1 |
+
+> 薄区诚实披露：`worker` / `observability` / `rpc` / `transport` 目前无专门测试文件，
+> 靠组合根契约测试间接覆盖——扩这几个域时先补判据。
+
+### 7.3 认知概念 ↔ 实现落点
+
+外部常问「核心内容里为什么没有 X」——逐条对账：
+
+| 概念 | 落点 | 状态 |
+| ---- | ---- | ---- |
+| 需求 / 任务拆分 | workflow 工具族（`run_workflow` / `run_plan`）+ todo 端口 + subagent 编排 | 已通电 |
+| 逻辑拆分 / 规划触发 | `core/planning/taskComplexityClassifier`（复杂任务强制首步 `todo_write` 2–6 条）+ `longHorizonCoordinator` | 已通电 |
+| 执行 | `core/loop` + StepRunner + StepToolExecutor（审批/沙箱/计划态门禁贯穿） | 已通电（内核本体） |
+| 记忆 | `adapters/memory`（长期记忆 / 事实图 / 间隔重复 / 时间衰减 / 加密）+ context 压缩 | 已通电；检索质量判据 `longMemEval` 待迁（§8） |
+| 语义准确度 | 内核立场：不承诺「生成时正确」，承诺「**可验证**」——`evidenceLedger` + `preCompletionChecklist` + 回执链；量化口径 `eval/` 待迁（§8）；过程奖励 `evolution/logisticProcessReward` 已在位（门控） | 部分通电 |
+| subAgent | `kernel/subagent` 全套（编排 / 运行器 / 工具子集 / 工作树隔离） | 已通电 |
+| 自定义能力拓展 | plugin 体系待迁（§8）；短期经 `ToolPort` / `ExtraTool` / MCP 注入 | 待迁 |
+
+### 7.4 迁移对照表（原项目 OmniHarness master ↔ 本仓）
+
+切仓时五域未随迁，按「谁会用」+ fail-closed 纪律逐域裁决（机检证据：
+`src/kernel/context/experimentalPaths.ts`）：
+
+| 域 | 原项目 master 形态 | 本仓现状 | 裁决 |
+| -- | ------------------ | -------- | ---- |
+| `kernel/plugin` | 34 文件 / 4,815 行：manifest 校验 / 权限门禁（fail-closed）/ 注册表与安装 / node:vm 沙箱 / 技能包 A–C 分级（packGrader + 静态扫描）/ worker 进程隔离 / HMAC 打包；**唯一被 apps 直接消费的域**（cli + server 共 12 文件） | 缺失（config 仅遗留 `pluginProfile` 字段） | **迁，最高优先**：有真实消费者、自带权限模型与内核纪律同构，即「自定义能力拓展」的本体 |
+| `kernel/eval` | 4 文件 / 1,242 行：`abMetrics`（A/B 口径 pass@k）/ `longMemEval`（LongMemEval-S 本地复核 recall@k·MRR，直连 LongTermMemoryPort）/ `longTaskCatalog`（20 fixture 机械验收）/ `tracePatchPlanner`（失败→补丁提案）；纯逻辑零 apps 消费，执行入口 `tools/eval` 在上游 | 缺失 | **迁**：这是「语义准确度」的机检口径与记忆的检索判据；`longMemEval` 须与 `adapters/memory` 连体迁移，执行入口需补 |
+| `kernel/media` | 20 文件 / 2,615 行：零依赖 GIF/PNG 解码编码 / ffprobe·ffmpeg 解析 / 帧采样，`viewMedia` 工具的地基 | 缺失（config `media` 仅透传） | **迁**：恢复 `viewMedia` 工具能力；消费方全在内核内部（adapters/media + mediaStackAssembler） |
+| `kernel/spark` | 3 文件 / 604 行隐喻算子编排（九引擎周期调度） | 已删除（2026-11-04 在案） | **不迁**：作者自评 L0（命名级）、常量探针伪造能力涌现、resonantField 对照实测折负 0/40 |
+| `kernel/genesis` | 10 文件 / 1,280 行隐喻数学（能耗幺半群 / 守恒账本 / 自适应元控制器 / 多模态桥） | 已删除（同案） | **不迁**：同上；`modalityPort` / `multimodalBridge` 若 media 迁移需要多模态对齐，可单独重评 |
