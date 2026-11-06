@@ -239,7 +239,7 @@ export class ConfigFactory {
       // `defaults/limits.json` 出厂值 ⇒ 零配置行为与迁移前逐字一致。
       limits: partial.limits,
       // MCP 客户端服务器（M10）：原字段只在 FileConfig 上被校验、内核无消费者。
-      // 现在透传到 ResolvedConfig，由 `startMcpServers(runtime)` 连接并注册工具。
+      // 现在透传到 ResolvedConfig，由 `McpServersBridge.startFromRuntime(runtime)` 连接并注册工具。
       mcpServers: partial.mcpServers,
     };
   }

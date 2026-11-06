@@ -8,7 +8,7 @@
  *
  *   1. 选模型 / 存储 / 审批 / 沙箱四个必填端口（缺一个就启动不了）；
  *   2. 建 `WorkbenchHub`、建 `WorkbenchServer`、listen、把 hub 同时注入 events 与 userResponder；
- *   3. 读 `config.mcpServers` 并调 `startMcpServers`，收尾时反注册；
+ *   3. 读 `config.mcpServers` 并调 `McpServersBridge.start`，收尾时反注册；
  *   4. 需要对外发布时，还要从 `runtime` 抽出工具面与门禁构造 MCP 服务端；
  *   5. 给每次工具调用签一条回执（`ReceiptChain`）并组装审计包；
  *   6. 记住哪些能力真的开了（否则「全部能力」只能靠读代码猜）。
@@ -84,7 +84,7 @@ import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
 import { ReceiptAppender, ReceiptStore, type ReceiptPersistOptions } from './receiptPersistence.ts';
 import { WorkbenchHub } from '../workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../workbench/workbenchServer.ts';
-import { McpServersBridge, startMcpServers } from '../adapters/mcp/mcpServersBridge.ts';
+import { McpServersBridge } from '../adapters/mcp/mcpServersBridge.ts';
 import { McpHttpAssembly } from '../adapters/mcp/mcpHttpAssembly.ts';
 import { JsonlRuntimeTelemetry } from '../adapters/telemetry/jsonlRuntimeTelemetry.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
@@ -873,7 +873,7 @@ export class OmniKernel {
   // ---- MCP 客户端（未配置 = 零连接；失败即清理工作台后抛错） ----
   let mcp: OmniKernelMcpHandle | undefined;
   try {
-    const bridge = await startMcpServers(runtime, {
+    const bridge = await McpServersBridge.startFromRuntime(runtime, {
       ...(input.mcp?.connector === undefined ? {} : { connector: input.mcp.connector }),
       ...(input.mcp?.timeoutMs === undefined ? {} : { timeoutMs: input.mcp.timeoutMs }),
       ...(input.mcp?.allowedServers === undefined

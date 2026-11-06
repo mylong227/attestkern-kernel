@@ -66,7 +66,7 @@ export interface OmniHarnessConfig {
   readonly events?: EventPort | undefined;
   readonly tools?: ToolPort | undefined;
   /**
-   * MCP 客户端服务器（可选）：`startMcpServers(runtime)` 读取本字段，经 SDK 连接器
+   * MCP 客户端服务器（可选）：`McpServersBridge.startFromRuntime(runtime)` 读取本字段，经 SDK 连接器
    * （stdio / Streamable HTTP+SSE，含 auth 头）连接并把远端工具注册进工具面。
    * 未配置 = 零连接、零开销。
    */

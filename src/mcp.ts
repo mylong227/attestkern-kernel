@@ -11,7 +11,7 @@
  *  - 三个 handler（`ask_user` / 审批 / 组合器）经本子路径导出，宿主可自行装配；
  *  - 端到端判据见 `tests/contract/mcpMrtrWiring.test.ts`（真实 HTTP 往返）。
  *
- * M10 起另有**客户端方向**的装配面：`startMcpServers(runtime)` 读 `config.mcpServers`，
+ * M10 起另有**客户端方向**的装配面：`McpServersBridge.startFromRuntime(runtime)` 读 `config.mcpServers`，
  * 用 SDK 连接器（stdio / 远端 + auth）连接并把远端工具注册进运行时工具面。
  */
 export { McpHttpAssembly } from './kernel/adapters/mcp/mcpHttpAssembly.ts';
@@ -32,7 +32,7 @@ export type {
   McpInputRequiredDecision,
   McpInputRequiredPort,
 } from './contracts/ports/mcp/mcpInputRequiredPort.ts';
-export { McpServersBridge, startMcpServers } from './kernel/adapters/mcp/mcpServersBridge.ts';
+export { McpServersBridge } from './kernel/adapters/mcp/mcpServersBridge.ts';
 export type {
   McpServersBridgeOptions,
   McpServersBridgeReport,

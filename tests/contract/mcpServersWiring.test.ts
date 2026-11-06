@@ -4,7 +4,7 @@
  * 旧状态：`FileConfig.mcpServers` 只被校验，内核没有消费者；`auth` 只校验不生效
  * （WIRING §6 缺口）。本文件钉死：
  *  1. `ConfigFactory.build` 把 `mcpServers` 透传到 `ResolvedConfig`；
- *  2. `startMcpServers(runtime)` 逐台连接、把远端工具注册进工具面（`demo__echo`），
+ *  2. `McpServersBridge.startFromRuntime(runtime)` 逐台连接、把远端工具注册进工具面（`demo__echo`），
  *     `close()` 反注册；
  *  3. 服务器配置（含 `auth`）原样到达连接器——由缺省 SDK 连接器消费成 Authorization 头。
  */
@@ -20,7 +20,7 @@ import {
   SilentEventPort,
   type ModelPort,
 } from '../../src/index.ts';
-import { startMcpServers, type McpServerConfig } from '../../src/mcp.ts';
+import { McpServersBridge, type McpServerConfig } from '../../src/mcp.ts';
 import type {
   McpConnectionHandle,
   McpConnectorPort,
@@ -109,7 +109,7 @@ test('m10-mcp-servers-wiring：config.mcpServers 透传 + 连接 + 工具注册/
 
   const runtime = Runtime.createRuntime(config);
   const received: McpServerConfig[] = [];
-  const bridge = await startMcpServers(runtime, { connector: fakeConnector(received) });
+  const bridge = await McpServersBridge.startFromRuntime(runtime, { connector: fakeConnector(received) });
   assert.ok(bridge !== undefined);
   assert.equal(received.length, 1);
   assert.deepEqual(received[0], servers[0], 'auth 配置必须原样到达连接器');
@@ -139,7 +139,7 @@ test('m10-mcp-servers-empty：未配置服务器时零构造、零连接', async
   });
   const runtime = Runtime.createRuntime(config);
   let connects = 0;
-  const bridge = await startMcpServers(runtime, {
+  const bridge = await McpServersBridge.startFromRuntime(runtime, {
     connector: {
       connect: async () => {
         connects += 1;

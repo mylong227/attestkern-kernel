@@ -497,7 +497,7 @@ const GATES = {
     },
   },
   'm10-mcp-servers-wired': {
-    title: 'config.mcpServers 真正装配：配置透传 + startMcpServers 连接/注册/auth（判据同行）',
+    title: 'config.mcpServers 真正装配：配置透传 + McpServersBridge.start 连接/注册/auth（判据同行）',
     run() {
       const config = read('src/contracts/ports/config/omniHarnessConfig.ts');
       const factory = read('src/kernel/config/configFactory.ts');
@@ -507,13 +507,13 @@ const GATES = {
       const ok =
         config.includes('mcpServers') &&
         factory.includes('mcpServers: partial.mcpServers') &&
-        bridge.includes('startMcpServers') &&
+        bridge.includes('McpServersBridge.start') &&
         bridge.includes('SdkMcpConnector') &&
         test.includes('m10-mcp-servers-wiring') &&
         authTest.includes('m10-mcp-auth-bearer');
       return {
         ok,
-        detail: `config=${String(config.includes('mcpServers'))} passthrough=${String(factory.includes('mcpServers: partial.mcpServers'))} bridge=${String(bridge.includes('startMcpServers'))} test=${String(test.includes('m10-mcp-servers-wiring'))}`,
+        detail: `config=${String(config.includes('mcpServers'))} passthrough=${String(factory.includes('mcpServers: partial.mcpServers'))} bridge=${String(bridge.includes('McpServersBridge.start'))} test=${String(test.includes('m10-mcp-servers-wiring'))}`,
       };
     },
   },
@@ -562,7 +562,7 @@ const GATES = {
         test.includes('capabilities()') &&
         test.includes('close()') &&
         embed.includes('ActionReceiptRecorder') &&
-        embed.includes('startMcpServers') &&
+        embed.includes('McpServersBridge.start') &&
         embed.includes('McpHttpAssembly') &&
         embed.includes('JsonlRuntimeTelemetry') &&
         embed.includes('WorkbenchServer.create');

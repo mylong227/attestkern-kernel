@@ -99,8 +99,8 @@ MCP/回执/遥测整棵）；`embed` 只承载类型面，不引入新的死代�
 | `src/kernel/core/stepToolExecutor.ts` | **取消竞速** | 工具执行与 `ToolContext.signal` 竞速；取消即抛 `CancelledError`，不再等工具自然结束 |
 | `src/kernel/workbench/workbenchHub.ts` | **挂起提问可取消** | `cancelPending(sessionId)` 清理 pending 并 reject；`ask_user` 取消时调用 |
 | `src/kernel/receipts/receiptChain.ts` | **摘要签发侧** | `summary()` / `signSummary()`：对 `JCS(summary)` 签名，供 `AuditPacks.verify` 第三参使用 |
-| `src/kernel/adapters/mcp/mcpServersBridge.ts` | **mcpServers 装配** | `startMcpServers(runtime)` 连接 `config.mcpServers` 并注册工具；缺省 SDK 连接器消费 auth |
-| `src/protocols/mcp/mcpGateway.ts` | **已接线** | 经 `startMcpServers` 可达（此前零入边） |
+| `src/kernel/adapters/mcp/mcpServersBridge.ts` | **mcpServers 装配** | `McpServersBridge.startFromRuntime(runtime)` 连接 `config.mcpServers` 并注册工具；缺省 SDK 连接器消费 auth |
+| `src/protocols/mcp/mcpGateway.ts` | **已接线** | 经 `McpServersBridge.startFromRuntime` 可达（此前零入边） |
 | `src/kernel/adapters/mcp/sdkMcpConnector.ts` | **已接线** | 经 `McpServersBridge` 缺省连接器可达 |
 
 ### M9 删除（零引用、零判据、注释指向已删模块）

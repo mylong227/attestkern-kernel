@@ -14,7 +14,7 @@
  * 用法（宿主启动时一次）：
  * ```ts
  * const runtime = Runtime.createRuntime(ConfigFactory.build({ ..., mcpServers }));
- * const bridge = await startMcpServers(runtime); // 无 mcpServers 时返回 undefined
+ * const bridge = await McpServersBridge.startFromRuntime(runtime); // 无 mcpServers 时返回 undefined
  * // ... 运行 agent ...
  * bridge?.close();
  * ```
@@ -94,8 +94,6 @@ export class McpServersBridge {
   public close(): void {
     this.gateway.close();
   }
-}
-
 /**
  * 从运行时装配 MCP 服务器桥（消费 `runtime.config.mcpServers`）。
  *
@@ -105,16 +103,16 @@ export class McpServersBridge {
  * @returns 桥句柄；未配置服务器时为 undefined。
  * @throws Error `runtime.tools` 未实现动态注册面（无法把远端工具接进工具面）。
  */
-export const startMcpServers = async (
+  public static async startFromRuntime(
   runtime: OmniHarnessRuntime,
   options: McpServersBridgeOptions = {},
-): Promise<McpServersBridge | undefined> => {
+): Promise<McpServersBridge | undefined> {
   const servers = runtime.config.mcpServers;
   if (servers === undefined || servers.length === 0) return undefined;
   const registry = runtime.tools as Partial<ToolRegistryPort>;
   if (typeof registry.register !== 'function' || typeof registry.unregister !== 'function') {
     throw new Error(
-      'startMcpServers 需要 runtime.tools 实现 ToolRegistryPort（register/unregister）；' +
+      'McpServersBridge.startFromRuntime 需要 runtime.tools 实现 ToolRegistryPort（register/unregister）；' +
         '请使用 ConfigFactory 的默认工具面，或把 MCP 服务器接到自己的注册表',
     );
   }
@@ -128,4 +126,5 @@ export const startMcpServers = async (
     ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
     ...(options.allowedServers !== undefined ? { allowedServers: options.allowedServers } : {}),
   });
+}
 }
