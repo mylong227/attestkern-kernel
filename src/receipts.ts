@@ -68,3 +68,22 @@ export type {
   MerkleInclusionProof,
   SignedExecutionCertificate,
 } from './contracts/ports/receipts/executionCertificate.ts';
+export {
+  buildExecutionGraph,
+  signExecutionGraph,
+  verifyExecutionGraph,
+} from './kernel/receipts/executionGraph.ts';
+export type {
+  BuildExecutionGraphOptions,
+  ExecutionGraphRun,
+  VerifyExecutionGraphOptions,
+} from './kernel/receipts/executionGraph.ts';
+export type {
+  ExecutionGraph,
+  ExecutionGraphEdge,
+  ExecutionGraphNode,
+  ExecutionGraphProblem,
+  ExecutionGraphProblemCode,
+  ExecutionGraphVerdict,
+  SignedExecutionGraph,
+} from './contracts/ports/receipts/executionGraph.ts';

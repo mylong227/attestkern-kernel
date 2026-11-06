@@ -39,6 +39,21 @@
   同一 `issuerId` 是**单写者**语义（无跨进程锁）：多进程同时写同一链会分叉，需要并行时用不同
   `issuerId` 或在宿主侧串行化。
 
+### 1.2 运行级执行证书（M14 接入）
+
+`createOmniKernel({ receipts: { certificates: true } })` 在每次 `runTask/resume/fork` 结束后
+自动签发并落盘 `<证书目录>/<sessionId>.json`：
+
+```text
+{ certificate: { version, sessionId, eventCount, eventRoot, receipt?, toolSurfaceDigest?, issuedAt },
+  signature: { alg, kid, value } }
+```
+
+- `eventRoot` = 事件流 Merkle 根（叶子/内部域分离、奇数上提）；
+- `receipt` = 签发时刻的回执链尾绑定 `{issuerId, receiptCount, tailHash}`；
+- 复核：`verifyExecutionCertificate(events, signed, { trustStore, receipt? })`；
+- 证书只证明完整性/顺序/归属，不证明内容为真；无 witness 时不能防整体重写。
+
 ## 2. 逐字段映射
 
 | 草案概念（ACTA-RECEIPTS） | 本实现（`src/contracts/ports/receipts/`） | 一致性说明 |

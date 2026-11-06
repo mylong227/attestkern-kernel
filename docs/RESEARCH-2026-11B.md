@@ -134,3 +134,30 @@ npx vitest run tests/contract/executionCertificate.test.ts tests/property/merkle
    Merkle 承诺 + 零知识/范围证明；
 3. **跨运行链接**：多次运行之间的因果链（run graph）如何绑定；
 4. **形式化**：对 `root` 的碰撞抵抗与包含证明可靠性做 TLA+/Coq 级别证明（当前仅论证）。
+
+---
+
+## 8. 延伸：执行图谱系（M15，已实现）
+
+单次运行证书解决「这一份事件流是否完整」。多智能体场景还需要回答「这次运行是不是
+另一次运行委派出来的」——否则子代理历史可以被挪到任意父会话名下，或凭空多出一个子运行。
+
+构造：
+
+```text
+graph = { nodes: [{ sessionId, certificate }], edges: [{ parent, child, delegationEventHash? }] }
+signature = Sign(JCS(graph))
+```
+
+复核（离线）：
+
+1. 逐节点用事件流重算证书（完整/顺序/条数/回执绑定）；
+2. 每条边的 `delegationEventHash` 必须命中父事件流中的真实事件，且该事件 payload 提到子会话；
+3. 结构必须是**单根树**：无环（Kahn）、每个子节点恰一个父、恰好一个根；
+4. 图签名凭信任根验签；无信任根如实标 `UNPROVEN_ORIGIN`。
+
+诚实边界：边由宿主显式声明（内核不猜 payload 形状）；不给 `delegationEventHash` 时，
+边只能靠图签名保证完整性，不能锚定到具体事件；无 witness 时签发方仍可重写整张图。
+
+实现：[executionGraph.ts](../src/kernel/receipts/executionGraph.ts)；判据
+`tests/contract/executionGraph.test.ts` + `tests/property/executionGraph.property.test.ts`。

@@ -624,6 +624,25 @@ const GATES = {
       };
     },
   },
+  'm11-embed-execution-certificate': {
+    title: '运行级执行证书接入：自动落盘 / 显式签发 / 离线复核 / 事件篡改检出（判据同行）',
+    run() {
+      const test = read('tests/contract/embedOneCall.test.ts');
+      const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const api = read('docs/API.md');
+      const ok =
+        test.includes('m11-embed-execution-certificate') &&
+        test.includes('verifyExecutionCertificate') &&
+        embed.includes('buildExecutionCertificate') &&
+        embed.includes('signExecutionCertificate') &&
+        embed.includes('issueCertificate') &&
+        api.includes('运行级执行证书');
+      return {
+        ok,
+        detail: `test=${String(test.includes('m11-embed-execution-certificate'))} build=${String(embed.includes('buildExecutionCertificate'))} issue=${String(embed.includes('issueCertificate'))}`,
+      };
+    },
+  },
   'm12-arch-graph': {
     title: '架构机检：运行时图无环 + 跨层边合法 + ARCHITECTURE 快照一致（arch:check 并入 verify）',
     run() {
@@ -710,6 +729,32 @@ const GATES = {
       return {
         ok,
         detail: `exports=${String(receipts.includes('buildExecutionCertificate'))} contract=${String(contractTest.includes('m14-certificate-root'))} property=${String(propertyTest !== '')} research=${String(research !== '')}`,
+      };
+    },
+  },
+  'm15-execution-graph': {
+    title: '执行图谱系：节点证书/委派锚定/单根无环/图签名（契约+属性判据同行）',
+    run() {
+      const receipts = read('src/receipts.ts');
+      const contractTest = read('tests/contract/executionGraph.test.ts');
+      const propertyTest = exists('tests/property/executionGraph.property.test.ts')
+        ? read('tests/property/executionGraph.property.test.ts')
+        : '';
+      const research = exists('docs/RESEARCH-2026-11B.md') ? read('docs/RESEARCH-2026-11B.md') : '';
+      const math = exists('docs/MATH.md') ? read('docs/MATH.md') : '';
+      const ok =
+        receipts.includes('buildExecutionGraph') &&
+        receipts.includes('verifyExecutionGraph') &&
+        contractTest.includes('m15-graph-tree') &&
+        contractTest.includes('m15-graph-tamper') &&
+        contractTest.includes('m15-graph-structure') &&
+        contractTest.includes('m15-graph-signature') &&
+        propertyTest.includes('math.graph') &&
+        research.includes('## 8. 延伸') &&
+        math.includes('executionGraph.ts');
+      return {
+        ok,
+        detail: `exports=${String(receipts.includes('buildExecutionGraph'))} contract=${String(contractTest.includes('m15-graph-tree'))} property=${String(propertyTest !== '')}`,
       };
     },
   },

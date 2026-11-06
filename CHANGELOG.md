@@ -2,6 +2,17 @@
 
 ## 0.1.0-alpha.6 — 2026-11-04
 
+### Added（执行图谱系：多智能体可验证，M15，2026-11-06）
+
+- **`ExecutionGraph`**（`@omniharness/kernel/receipts`）：节点 = 每次运行的执行证书，
+  边 = 父会话在哪个事件里委派了子会话（可锚定 `delegationEventHash`）；整图签名。
+- 离线复核 `verifyExecutionGraph`：逐节点重算证书、逐边锚定父事件（哈希 + 子会话 id）、
+  结构单根/无环/单父（Kahn）、图签名（无信任根如实标 `UNPROVEN_ORIGIN`）。
+  多父 / 环 / 多根 / 委派哈希错位分别返回可读问题码。
+- 判据：`tests/contract/executionGraph.test.ts`（4 例）+ 属性
+  `tests/property/executionGraph.property.test.ts`（随机树/删边/加环/改事件）；
+  研究底稿 [RESEARCH-2026-11B.md](docs/RESEARCH-2026-11B.md) §8；ROADMAP `m15-execution-graph`。
+
 ### Added（执行证书：运行级可复核，M14，2026-11-06）
 
 - **事件 Merkle 树**（`@omniharness/kernel/receipts`）：JCS 规范化叶子 + 域分离哈希 +
@@ -68,6 +79,10 @@
   逐条校验同 issuer / seq 连续 / 前驱相接后**续写不分叉**，启动即用 `verifyAuditPack` 复核既有链。
   坏行 / 断链 / 签名被改 / 有签名历史但密钥丢失 / 已签名链上 `sign:false` 一律 fail-closed。
   判据：`tests/contract/embedOneCall.test.ts` 的 `m11-embed-receipts-persist*`。
+- **运行级执行证书接入**：`receipts.certificates` 在每个 `runTask/resume/fork` 结束后自动签发并
+  落盘 `{certificate, signature}`（事件 Merkle 根 + 回执链尾 + 工具面摘要）；也可显式
+  `kernel.certificate(sessionId)`。收证方用 `verifyExecutionCertificate(events, signed, {trustStore, receipt})`
+  离线复核；改事件/删事件/换顺序/链尾不符均可检出。判据 `m11-embed-execution-certificate`。
 - 判据：`tests/contract/embedOneCall.test.ts`（工具回合 + 工作台投影 + 审计包真实验签 +
   MCP 客户端连接/反注册 + MCP 服务端健康与关端口 + 事件扇出 + 未签名语义 + config 透传 +
   非回环无令牌 fail-closed）；`m11-embed-minimal` 机检示例只经顶层、≤60 行、只调一次

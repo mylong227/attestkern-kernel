@@ -74,6 +74,7 @@ try {
 | 会话持久化 | `JsonlStorage(<workspace>/.omniharness/sessions)`，可按 `seq` 回放 | `kernel.storage` | `storage` 传 `MemoryStorage` / 自定义 `StoragePort` |
 | 工作台（SSE / state / answers / audit） | 回环 `127.0.0.1:0` 启动，`close()` 关闭；文件型存储自动扫描历史会话（重启后侧边栏仍在） | `kernel.workbench.server` / `.hub` / `.url` | `workbench: false` 或 `{host,port,token,corsOrigin,discoverSessions}` |
 | 回执链 | 每次工具调用自动入链；缺省现场生成 Ed25519 并签名；`persist:true` 时跨重启续链 | `kernel.receipts.pack()` / `.signSummary()` / `.trustStore()` | `receipts: false`；`sign:false` 如实未签名；可注入 `signer` / `anchor` |
+| 运行级执行证书（M14） | `certificates:true` 时每次 `runTask/resume/fork` 结束自动签发并落盘；也可显式 `kernel.certificate(sessionId)` | 证书文件 / `kernel.certificate()` | `certificates:false`（缺省）/ 目录路径 |
 | MCP 客户端 | 仅当 `mcpServers` 非空时连接（stdio / HTTP+SSE + auth），`close()` 反注册 | `kernel.mcp.tools` | `mcpServers` + `mcp.connector/timeoutMs/allowedServers` |
 | MCP **服务端**发布 | 缺省关闭；`mcpServe: true` 时回环启动 `/mcp`（与本地同一道审批/沙箱门禁） | `kernel.mcpServe.url` | `mcpServe: false`（缺省）/ `{host,port,path,token,corsOrigin}` |
 | 长期运行遥测（哈希链） | 缺省不构造；`telemetry: true` 落 `<workspace>/.omniharness/telemetry` | `kernel.telemetry.record/read/verify` | `telemetry: false` / `{dir,path}` / 注入 `RuntimeTelemetryPort` |
@@ -119,7 +120,7 @@ console.log(kernel.mcpServe?.url); // http://127.0.0.1:<port>/mcp
 | `mcp` | `{connector?, timeoutMs?, allowedServers?}` | MCP 客户端覆盖（测试可注入假连接器） |
 | `mcpServe` | `boolean \| {host, port, path, token, corsOrigin, bodyLimitBytes, readTimeoutMs}` | MCP **服务端**发布；缺省关（外部客户端调本内核时开） |
 | `telemetry` | `boolean \| {dir?, path?} \| RuntimeTelemetryPort` | 长期运行遥测；`true` 自动落盘哈希链，缺省沿用 `config.runtimeTelemetry` |
-| `receipts` | `boolean \| {issuerId?, signer?, sign?, anchor?, toolCalls?, persist?}` | `false` 关闭；缺省自动签工具回执；`persist:true` 落盘并跨重启续链 |
+| `receipts` | `boolean \| {issuerId?, signer?, sign?, anchor?, toolCalls?, persist?, certificates?}` | `false` 关闭；缺省自动签工具回执；`persist:true` 落盘续链；`certificates:true` 自动签运行证书 |
 
 **优先级**：顶层便利字段 > `config` 同名字段 > 本文件缺省值。`config` 里给 `events` /
 `userResponder` 时，工作台仍会收到事件（事件端口扇出），但提问桥以显式 `userResponder` 为准。
@@ -138,13 +139,15 @@ interface OmniKernel {
   mcp?: { bridge; tools: readonly string[] };
   mcpServe?: { server; host; port; url };
   receipts?: {
-    chain; issuerId; signed; anchored; persisted;
-    receiptsPath?; keyPath?;
+    chain; issuerId; signed; anchored; persisted; certificates;
+    receiptsPath?; certificatesPath?; keyPath?;
     flush(): Promise<void>;
     pack(): AuditPack;
     signSummary(): Promise<SignedReceiptSummary>;
     trustStore(): Readonly<Record<string, string>>;
   };
+  certificatesDir?: string;        // certificates:true 时的落盘目录
+  certificate(sessionId): Promise<SignedExecutionCertificate>;
   telemetry?: RuntimeTelemetryPort;   // record/read/verify；未启用为 undefined
   runTask(prompt, images?, files?, sessionId?): Promise<AgentResult>;
   resume(sessionId, prompt, images?, files?): Promise<AgentResult>;
@@ -157,7 +160,7 @@ interface OmniKernel {
 
 `capabilities()` 的外形：`{ workspaceRoot, model, storage, tools, skills, longTermMemory, planMode,
 approvals, sandbox, workbench?, mcp?, mcpServe?, receipts?, embedding, evolution, native, telemetry }`；
-`receipts` 内含 `{issuerId, signed, anchored, persisted, count}`。
+`receipts` 内含 `{issuerId, signed, anchored, persisted, certificates, count}`。
 它回答的是「这台内核此刻**真的**有哪些能力」，而不是「配置里写了什么」。
 
 ### 1.5 手动接线（完全控制端口）
@@ -209,11 +212,11 @@ runTask(
 | 一次接入（推荐） | **6 行核心**：选 `workspaceRoot` + `model`，`createOmniKernel` → `runTask` → `capabilities` → `close` | `m11-embed-minimal`：`examples/embed.mjs` 只经顶层、非注释代码 ≤60 行、只调一次 `createOmniKernel` |
 | 手动接线 | 约 25 行 `ConfigFactory` + 3 行工作台 + 4 行 MCP + 回执签发/导出各若干行；每多一种能力就多一段胶水 | `examples/headless.mjs` 保留为对照 |
 
-`tests/contract/embedOneCall.test.ts`（12 例）把「一次接入 = 全部能力」逐项钉住：工具回合、
+`tests/contract/embedOneCall.test.ts`（13 例）把「一次接入 = 全部能力」逐项钉住：工具回合、
 工作台投影/重启后发现历史会话、审计包真实验签、MCP 客户端连接/反注册、MCP 服务端发布、
 显式事件扇出、未签名回执语义、`config` 透传、非回环无令牌 fail-closed、遥测哈希链落盘、
-回执跨重启续链/篡改拒绝/丢钥拒绝。新增能力时**先加进 `./embed` 的装配与这份判据**，
-而不是让消费者再写一层。
+回执跨重启续链/篡改拒绝/丢钥拒绝、运行级执行证书签发与复核。新增能力时**先加进 `./embed`
+的装配与这份判据**，而不是让消费者再写一层。
 
 ### 1.7 审计闭环：回执跨重启续链
 
@@ -241,6 +244,36 @@ fail-closed 语义（均已判据化）：存档坏行 / seq 断档 / 前驱不�
 **有签名历史但密钥文件丢失** ⇒ 拒绝新建密钥冒充原签发身份；已签名链上 `sign:false` ⇒ 拒绝。
 并发边界：同一 `issuerId` 的存档是**单写者**语义（未实现跨进程锁）；多个内核进程同时写同一链
 会分叉——需要并行时给每个进程不同 `issuerId`，或在宿主侧串行化。
+
+### 1.8 运行级执行证书（M14）
+
+回执证明「每个动作被签发」；执行证书证明「这整段事件流完整、顺序未被换、且与回执链尾是同一次运行」。
+
+```ts
+const kernel = await createOmniKernel({
+  workspaceRoot, model,
+  receipts: { persist: true, certificates: true, issuerId: 'my-audit-chain' },
+});
+const result = await kernel.runTask('改代码并跑测试');
+// 自动落盘：<证书目录>/<sessionId>.json
+// 证书目录缺省在回执存档旁 certificates/；也可显式给路径。
+
+// 显式签发（不依赖 certificates:true）：
+const signed = await kernel.certificate(result.sessionId);
+
+// 收证方离线复核（事件流 + 证书 + 信任根）：
+import { verifyExecutionCertificate } from '@omniharness/kernel/receipts';
+const events = await kernel.agent.eventsOf(result.sessionId);
+const verdict = verifyExecutionCertificate(events, signed, {
+  trustStore: kernel.receipts?.trustStore(),
+  // 可选：把签发时刻的链尾摘要钉进来（防「事件流与回执链不是同一次运行」）
+  receipt: kernel.receipts?.chain.summary(),
+});
+// verdict.ok / problems[]（EVENT_ROOT_MISMATCH / RECEIPT_BINDING_MISMATCH / SIGNATURE_INVALID…）
+```
+
+边界（与 M14 一致）：证明完整性/顺序/条数与回执尾绑定，**不**证明事件内容为真；无外部
+witness 时不能防签发方整体重写一份自洽历史。
 
 ---
 
@@ -879,6 +912,28 @@ verifyEventInclusion(cert, events[42], proof); // true
 
 开销（10k 事件实测）：建树/证书约 0.8–0.9 s（一次性，宿主显式导出时付），单条验证 ~0.5 ms。
 研究底稿：[RESEARCH-2026-11B.md](RESEARCH-2026-11B.md)。
+
+### 5.6 执行图谱系（多运行 / 子代理，`@omniharness/kernel/receipts`）
+
+把多次运行（父会话 + 子代理/工作流）组织成一张**可验证的树**：节点是执行证书，边是父事件流里真实存在的委派事件。
+
+```ts
+import { buildExecutionGraph, signExecutionGraph, verifyExecutionGraph } from '@omniharness/kernel/receipts';
+
+const graph = buildExecutionGraph({
+  runs: [{ events: parentEvents }, { events: childEvents }],
+  edges: [{
+    parentSessionId: 'root',
+    childSessionId: 'child',
+    delegationEventHash: eventLeafHash(delegationEvent), // 锚定到父事件
+  }],
+});
+const signedGraph = await signExecutionGraph(graph, signer);
+const verdict = verifyExecutionGraph(signedGraph, [
+  { events: parentEvents }, { events: childEvents },
+], { trustStore });
+// 结构要求：单根、无环、每个子节点恰一个父；委派哈希未命中 ⇒ DELEGATION_MISMATCH。
+```
 
 ---
 

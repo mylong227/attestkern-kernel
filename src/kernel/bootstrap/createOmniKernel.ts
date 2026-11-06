@@ -42,8 +42,8 @@
  * 遥测 / modelRouter …），本文件不复制 `OmniHarnessConfig` 的字段表。
  */
 import { createHash } from 'node:crypto';
-import { readdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { readdir, mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
@@ -59,6 +59,7 @@ import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.
 import type { McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { AuditPack } from '../../contracts/ports/receipts/auditPack.ts';
 import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
+import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
 import type { AnchorPort } from '../../contracts/ports/receipts/anchorPort.ts';
 import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary.ts';
 import type { ReceiptAppendRequest } from '../../contracts/ports/receipts/receiptChainPort.ts';
@@ -73,6 +74,10 @@ import { JsonlStorage } from '../adapters/storage/jsonlStorage.ts';
 import { SilentEventPort } from '../adapters/event/silentEventPort.ts';
 import { ReceiptChain, type ReceiptSigner } from '../receipts/receiptChain.ts';
 import { verifyAuditPack } from '../receipts/auditPack.ts';
+import {
+  buildExecutionCertificate,
+  signExecutionCertificate,
+} from '../receipts/executionCertificate.ts';
 import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
 import {
   ReceiptAppender,
@@ -121,6 +126,12 @@ export interface OmniKernelReceiptOptions {
    * `{dir,path,keyPath}`。缺省 false（纯内存，行为与上一版一致）。
    */
   readonly persist?: boolean | string | ReceiptPersistOptions | undefined;
+  /**
+   * 运行级执行证书（M14）：`true` 时每个 `runTask/resume/fork` 结束自动签发并落盘
+   * （目录缺省在回执存档旁 `certificates/`）；也可给目录路径。缺省 false。
+   * 需要签名器（`sign:false` 时无法签发，显式调用 `kernel.certificate()` 会抛错）。
+   */
+  readonly certificates?: boolean | string | undefined;
 }
 
 export type { ReceiptPersistOptions } from './receiptPersistence.ts';
@@ -218,8 +229,12 @@ export interface OmniKernelReceiptsHandle {
   readonly anchored: boolean;
   /** 是否跨重启持久化（false = 纯内存）。 */
   readonly persisted: boolean;
+  /** 是否自动签发运行级执行证书。 */
+  readonly certificates: boolean;
   /** 回执存档路径（`persist` 开启时）。 */
   readonly receiptsPath?: string | undefined;
+  /** 执行证书目录（`certificates` 开启时）。 */
+  readonly certificatesPath?: string | undefined;
   /** 签名私钥路径（`persist` 且签名时；**私钥勿提交**）。 */
   readonly keyPath?: string | undefined;
   /** 等待自动回执队列落链（`close()` 会调用；宿主也可在导出前主动调）。 */
@@ -271,6 +286,7 @@ export interface OmniKernelCapabilities {
         readonly signed: boolean;
         readonly anchored: boolean;
         readonly persisted: boolean;
+        readonly certificates: boolean;
         readonly count: number;
       }
     | undefined;
@@ -306,8 +322,12 @@ export class OmniKernel {
   public readonly mcpServe: OmniKernelMcpServeHandle | undefined;
   /** 回执句柄（`receipts: false` 时 undefined）。 */
   public readonly receipts: OmniKernelReceiptsHandle | undefined;
+  /** 执行证书目录（`receipts.certificates` 开启时；显式 `certificate()` 不受此限）。 */
+  public readonly certificatesDir: string | undefined;
   /** 长期运行遥测端口（`telemetry` 未启用时 undefined）。 */
   public readonly telemetry: RuntimeTelemetryPort | undefined;
+  /** 执行证书签名器（与回执共用；无签名器时不能签发证书）。 */
+  private readonly certificateSigner: ReceiptSigner | undefined;
 
   /** 本句柄最终生效的事件端口（已含工作台扇出与回执观察）。 */
   private readonly events: EventPort;
@@ -326,6 +346,8 @@ export class OmniKernel {
     readonly mcp?: OmniKernelMcpHandle | undefined;
     readonly mcpServe?: OmniKernelMcpServeHandle | undefined;
     readonly receipts?: OmniKernelReceiptsHandle | undefined;
+    readonly certificatesDir?: string | undefined;
+    readonly certificateSigner?: ReceiptSigner | undefined;
     readonly telemetry?: RuntimeTelemetryPort | undefined;
   }) {
     this.workspaceRoot = parts.workspaceRoot;
@@ -339,42 +361,104 @@ export class OmniKernel {
     this.mcp = parts.mcp;
     this.mcpServe = parts.mcpServe;
     this.receipts = parts.receipts;
+    this.certificatesDir = parts.certificatesDir;
+    this.certificateSigner = parts.certificateSigner;
     this.telemetry = parts.telemetry;
   }
 
-  /** 执行一次新任务（委托 `Agent.runTask`）。 */
-  public runTask(
+  /** 执行一次新任务（委托 `Agent.runTask`；开启证书时自动签发）。 */
+  public async runTask(
     prompt: string,
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
     sessionId?: string,
   ): Promise<AgentResult> {
-    return this.agent.runTask(prompt, images, files, sessionId);
+    const result = await this.agent.runTask(prompt, images, files, sessionId);
+    await this.issueCertificate(result.sessionId);
+    return result;
   }
 
-  /** 续跑既有会话（委托 `Agent.resume`）。 */
-  public resume(
+  /** 续跑既有会话（委托 `Agent.resume`；开启证书时自动签发）。 */
+  public async resume(
     sessionId: string,
     prompt: string,
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
-    return this.agent.resume(sessionId, prompt, images, files);
+    const result = await this.agent.resume(sessionId, prompt, images, files);
+    await this.issueCertificate(result.sessionId);
+    return result;
   }
 
-  /** 分叉会话（委托 `Agent.fork`）。 */
-  public fork(
+  /** 分叉会话（委托 `Agent.fork`；开启证书时自动签发）。 */
+  public async fork(
     sourceSessionId: string,
     prompt: string,
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
-    return this.agent.fork(sourceSessionId, prompt, images, files);
+    const result = await this.agent.fork(sourceSessionId, prompt, images, files);
+    await this.issueCertificate(result.sessionId);
+    return result;
   }
 
   /** 取消在跑回合（缺省全部会话）。 */
   public cancel(reason: 'user' | 'timeout' | 'shutdown' = 'user', sessionId?: string): void {
     this.agent.cancelCurrentRun(reason, sessionId);
+  }
+
+  /**
+   * 为某个会话签发**运行级执行证书**（事件 Merkle 根 + 回执链尾绑定 + 工具面摘要）。
+   *
+   * 与回执链的分工：回执证明「每个动作被签发」，证书证明「这整段事件流完整、顺序未被换、
+   * 且与回执链尾是同一次运行」。收证方拿事件流 + 证书 + `trustStore()` 离线复核。
+   * @param sessionId 会话 id（必须已有事件）。
+   * @returns 已签名证书（可直接 JSON 序列化交给复核方）。
+   * @throws Error 未启用回执签名器 / 会话无事件。
+   */
+  public async certificate(sessionId: string): Promise<SignedExecutionCertificate> {
+    const signer = this.certificateSigner;
+    if (signer === undefined) {
+      throw new Error(
+        'createOmniKernel: 执行证书需要回执签名器（receipts 开启且未设 sign:false）——' +
+          '未签名证书无法证明来源，故不产出',
+      );
+    }
+    const events = await this.agent.eventsOf(sessionId);
+    if (events.length === 0) {
+      throw new Error(`createOmniKernel: 会话 ${sessionId} 没有事件，无法签发执行证书`);
+    }
+    const receiptBinding =
+      this.receipts === undefined
+        ? undefined
+        : {
+            issuerId: this.receipts.issuerId,
+            receiptCount: this.receipts.chain.length(),
+            tailHash: this.receipts.chain.tailHash(),
+          };
+    const certificate = buildExecutionCertificate({
+      events,
+      sessionId,
+      ...(receiptBinding === undefined ? {} : { receipt: receiptBinding }),
+      tools: this.runtime.tools.list(),
+    });
+    return signExecutionCertificate(certificate, signer);
+  }
+
+  /**
+   * 自动签发并落盘执行证书（仅 `receipts.certificates` 开启时）。
+   * @param sessionId 会话 id。
+   * @returns 无返回值；落盘失败会抛错（审计模式不静默丢证书）。
+   */
+  private async issueCertificate(sessionId: string): Promise<void> {
+    if (this.certificatesDir === undefined) return;
+    const signed = await this.certificate(sessionId);
+    await mkdir(this.certificatesDir, { recursive: true });
+    await writeFile(
+      join(this.certificatesDir, `${safeFilePart(sessionId)}.json`),
+      `${JSON.stringify(signed, null, 2)}\n`,
+      { encoding: 'utf8', mode: 0o600 },
+    );
   }
 
   /** 当前能力清单（每次调用重新取数，不缓存过期状态）。 */
@@ -406,6 +490,7 @@ export class OmniKernel {
               signed: receipts.signed,
               anchored: receipts.anchored,
               persisted: receipts.persisted,
+              certificates: receipts.certificates,
               count: receipts.chain.length(),
             },
       embedding: this.runtime.embedding !== undefined,
@@ -621,7 +706,15 @@ export async function createOmniKernel(input: OmniKernelInput = {}): Promise<Omn
     ...(workbench === undefined ? {} : { workbench }),
     ...(mcp === undefined ? {} : { mcp }),
     ...(mcpServe === undefined ? {} : { mcpServe }),
-    ...(receipts === undefined ? {} : { receipts: receipts.handle }),
+    ...(receipts === undefined
+      ? {}
+      : {
+          receipts: receipts.handle,
+          ...(receipts.certificatesDir === undefined
+            ? {}
+            : { certificatesDir: receipts.certificatesDir }),
+          ...(receipts.signer === undefined ? {} : { certificateSigner: receipts.signer }),
+        }),
     ...(telemetry === undefined ? {} : { telemetry }),
   });
 }
@@ -630,6 +723,8 @@ export async function createOmniKernel(input: OmniKernelInput = {}): Promise<Omn
 interface ReceiptsBundle {
   readonly handle: OmniKernelReceiptsHandle;
   readonly recorder: ActionReceiptRecorder;
+  readonly signer: ReceiptSigner | undefined;
+  readonly certificatesDir: string | undefined;
 }
 
 /**
@@ -702,6 +797,12 @@ async function buildReceipts(
   }
   const issuerId = options.issuerId ?? 'omnikernel';
   const sign = options.sign !== false;
+  if (!sign && options.certificates !== undefined && options.certificates !== false) {
+    throw new Error(
+      'createOmniKernel: receipts.certificates 与 receipts.sign=false 互斥——' +
+        '未签名证书无法证明来源，不产出「看起来像证明」的文件。',
+    );
+  }
   const paths =
     options.persist === undefined || options.persist === false
       ? undefined
@@ -736,6 +837,12 @@ async function buildReceipts(
     }
   }
   const appender = paths === undefined ? undefined : new ReceiptAppender(paths.receiptsPath);
+  const certificatesDir = resolveCertificatesDir(
+    options.certificates,
+    options.persist,
+    workspaceRoot,
+    issuerId,
+  );
   const recorder = new ActionReceiptRecorder(
     chain,
     options.toolCalls !== false,
@@ -747,7 +854,9 @@ async function buildReceipts(
     signed: signer !== undefined,
     anchored: options.anchor !== undefined,
     persisted: appender !== undefined,
+    certificates: certificatesDir !== undefined,
     ...(paths === undefined ? {} : { receiptsPath: paths.receiptsPath }),
+    ...(certificatesDir === undefined ? {} : { certificatesPath: certificatesDir }),
     ...(paths === undefined || signer === undefined ? {} : { keyPath: paths.keyPath }),
     flush: async () => {
       await recorder.flush();
@@ -761,7 +870,30 @@ async function buildReceipts(
     signSummary: () => chain.signSummary(),
     trustStore: () => trustStoreOf(signer),
   };
-  return { handle, recorder };
+  return { handle, recorder, signer, certificatesDir };
+}
+
+/**
+ * 解析执行证书目录：`false/undefined` 关闭；`true` 用「回执存档旁 certificates/」或
+ * `<workspace>/.omniharness/certificates`；字符串视为显式目录。
+ * @param option `receipts.certificates`。
+ * @param persist 回执持久化选项。
+ * @param workspaceRoot 工作区根。
+ * @param issuerId 链身份（仅用于同目录推导）。
+ * @returns 绝对目录；关闭时为 undefined。
+ */
+function resolveCertificatesDir(
+  option: OmniKernelReceiptOptions['certificates'],
+  persist: OmniKernelReceiptOptions['persist'],
+  workspaceRoot: string,
+  issuerId: string,
+): string | undefined {
+  if (option === undefined || option === false) return undefined;
+  if (typeof option === 'string' && option.trim() !== '') return resolve(option);
+  if (persist !== undefined && persist !== false) {
+    return join(dirname(resolveReceiptPaths(persist, workspaceRoot, issuerId).receiptsPath), 'certificates');
+  }
+  return join(workspaceRoot, '.omniharness', 'certificates');
 }
 
 /**
@@ -806,6 +938,16 @@ async function resolveReceiptSigner(
  */
 function trustStoreOf(signer: ReceiptSigner | undefined): Readonly<Record<string, string>> {
   return signer instanceof JoseReceiptSigner ? { [signer.kid]: signer.publicSpki() } : {};
+}
+
+/**
+ * 会话 id → 安全文件名片段（防路径分隔符/空白注入；空则 `session`）。
+ * @param value 会话 id。
+ * @returns 文件名片段。
+ */
+function safeFilePart(value: string): string {
+  const cleaned = value.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/u, '');
+  return cleaned === '' ? 'session' : cleaned;
 }
 
 /**

@@ -27,6 +27,10 @@ import {
   type SessionEvent,
 } from '../../src/index.ts';
 import { createOmniKernel, type OmniKernel } from '../../src/embed.ts';
+import {
+  verifyExecutionCertificate,
+  type SignedExecutionCertificate,
+} from '../../src/receipts.ts';
 import type {
   McpConnectorPort,
   McpConnectionHandle,
@@ -295,6 +299,18 @@ test('m11-embed-receipts-off：未签名回执如实 signature:null，signSummar
     }),
     /互斥/,
   );
+
+  // 未签名证书不能冒充证明：sign:false + certificates 直接拒绝。
+  await assert.rejects(
+    createOmniKernel({
+      workspaceRoot: await workspace(),
+      model: new MockModel(),
+      storage: new MemoryStorage(),
+      workbench: false,
+      receipts: { sign: false, certificates: true },
+    }),
+    /互斥/,
+  );
 });
 
 test('m11-embed-config-passthrough：config 透传真的生效（planMode / turnDiff / skills）', async () => {
@@ -547,6 +563,58 @@ test('m11-embed-receipts-persist-keyloss：有签名历史但密钥丢失拒绝�
   await unlink(keyPath);
 
   await assert.rejects(createOmniKernel(input), /密钥缺失|拒绝新建密钥/);
+});
+
+test('m11-embed-execution-certificate：运行级证书自动落盘并可离线复核', async () => {
+  const workspaceRoot = await workspace();
+  const kernel = await createOmniKernel({
+    workspaceRoot,
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: false,
+    receipts: { persist: true, certificates: true, issuerId: 'cert-demo' },
+  });
+  try {
+    const result = await kernel.runTask('执行一条命令并签发运行证书');
+    await kernel.receipts?.flush();
+    assert.equal(kernel.capabilities().receipts?.certificates, true);
+    const directory = kernel.certificatesDir;
+    assert.ok(directory !== undefined);
+    const signed = JSON.parse(
+      await readFile(join(directory, `${result.sessionId}.json`), 'utf8'),
+    ) as SignedExecutionCertificate;
+    assert.equal(signed.certificate.sessionId, result.sessionId);
+    assert.ok(signed.certificate.eventCount > 0);
+    assert.equal(signed.certificate.receipt?.issuerId, 'cert-demo');
+
+    const events = await kernel.agent.eventsOf(result.sessionId);
+    const trustStore = kernel.receipts?.trustStore() ?? {};
+    const binding = kernel.receipts?.chain.summary();
+    const verdict = verifyExecutionCertificate(events, signed, {
+      trustStore,
+      ...(binding === undefined ? {} : { receipt: binding }),
+    });
+    assert.equal(verdict.ok, true, `执行证书应复核通过：${JSON.stringify(verdict.problems)}`);
+
+    // 改任意一条事件 ⇒ Merkle 根不符（事件流完整/顺序证明生效）。
+    const tampered = events.map((event, index) =>
+      index === 0 ? { ...event, payload: { tampered: true } } : event,
+    );
+    const bad = verifyExecutionCertificate(tampered, signed, { trustStore });
+    assert.equal(bad.ok, false);
+    assert.ok(bad.problems.some((problem) => problem.code === 'EVENT_ROOT_MISMATCH'));
+
+    // 显式签发路径与自动落盘同一实现。
+    const explicit = await kernel.certificate(result.sessionId);
+    assert.equal(
+      verifyExecutionCertificate(events, explicit, { trustStore, ...(binding === undefined ? {} : { receipt: binding }) }).ok,
+      true,
+    );
+  } finally {
+    await kernel.close();
+  }
 });
 
 
