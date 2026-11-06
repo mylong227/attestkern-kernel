@@ -458,6 +458,64 @@ const GATES = {
       };
     },
   },
+
+  'm10-cancel-propagation': {
+    title: '工具/ask_user 取消传播：执行器与取消竞速 + Hub 清理挂起提问（两条判据同行）',
+    run() {
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const scheduler = read('src/kernel/core/loop/toolScheduler.ts');
+      const hub = read('src/kernel/workbench/workbenchHub.ts');
+      const test = read('tests/contract/cancellationPropagation.test.ts');
+      const ok =
+        executor.includes('raceAbort') &&
+        scheduler.includes('isCancellation') &&
+        hub.includes('cancelPending') &&
+        test.includes('m10-cancel-tool') &&
+        test.includes('m10-cancel-ask_user');
+      return {
+        ok,
+        detail: `raceAbort=${String(executor.includes('raceAbort'))} cancelPending=${String(hub.includes('cancelPending'))} tests=${String(test.includes('m10-cancel-tool'))}`,
+      };
+    },
+  },
+  'm10-signed-summary': {
+    title: '回执尾条可信摘要签发侧：ReceiptChain.signSummary + 复核器验签/比对（判据同行）',
+    run() {
+      const chain = read('src/kernel/receipts/receiptChain.ts');
+      const verify = read('src/kernel/receipts/auditPack.ts');
+      const test = read('tests/contract/receiptSummary.test.ts');
+      const ok =
+        chain.includes('signSummary') &&
+        verify.includes('verifySummarySignature') &&
+        verify.includes('SignedReceiptSummary') &&
+        test.includes('m10-signed-summary');
+      return {
+        ok,
+        detail: `signSummary=${String(chain.includes('signSummary'))} verifySig=${String(verify.includes('verifySummarySignature'))} test=${String(test.includes('m10-signed-summary'))}`,
+      };
+    },
+  },
+  'm10-mcp-servers-wired': {
+    title: 'config.mcpServers 真正装配：配置透传 + startMcpServers 连接/注册/auth（判据同行）',
+    run() {
+      const config = read('src/contracts/ports/config/omniHarnessConfig.ts');
+      const factory = read('src/kernel/config/configFactory.ts');
+      const bridge = read('src/kernel/adapters/mcp/mcpServersBridge.ts');
+      const test = read('tests/contract/mcpServersWiring.test.ts');
+      const authTest = read('tests/unit/mcpAuthProvider.test.ts');
+      const ok =
+        config.includes('mcpServers') &&
+        factory.includes('mcpServers: partial.mcpServers') &&
+        bridge.includes('startMcpServers') &&
+        bridge.includes('SdkMcpConnector') &&
+        test.includes('m10-mcp-servers-wiring') &&
+        authTest.includes('m10-mcp-auth-bearer');
+      return {
+        ok,
+        detail: `config=${String(config.includes('mcpServers'))} passthrough=${String(factory.includes('mcpServers: partial.mcpServers'))} bridge=${String(bridge.includes('startMcpServers'))} test=${String(test.includes('m10-mcp-servers-wiring'))}`,
+      };
+    },
+  },
 };
 
 /**

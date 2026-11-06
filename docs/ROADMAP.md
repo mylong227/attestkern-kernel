@@ -57,6 +57,7 @@
 | M4 切片收口（盘点并账） | ✅ done | 20 h | m4-metaphor-zero, m4-zero-inbound, m4-source-lines, m4-unreachable-lines, m4-gate-bypass, m4-maturity-evidence, m4-public-45 |
 | M8 效率与内存收口（调研底稿 [RESEARCH-2026-11.md](RESEARCH-2026-11.md)） | ✅ done | 16 h | m8-bench-harness, m8-research-doc, m8-memory-multipliers, m8-serialization-shortcircuit, m8-eventlog-snapshot |
 | M9 硬化收口（接线审计 [WIRING.md](WIRING.md) + 毛边 + 压力） | ✅ done | 14 h | m9-wiring-audit, m9-polish, m9-stress |
+| M10 缺口补完（取消 / 尾摘要 / mcpServers） | ✅ done | 8 h | m10-cancel-propagation, m10-signed-summary, m10-mcp-servers-wired |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -80,6 +81,20 @@
 > 修正测量口径后，真正的缺口只剩 5 个宿主侧/通配模块（全部在 WIRING 落账）。压力测试
 > 另外证明了「同步路径 100 并发零分叉」是**假绿**：注入异步 signer 后 8 个并发 append
 > 全部拿到同一 seq——现有判据恰好只测了同步路径。
+
+### M10 缺口补完 ✅
+
+**目标**：把 M9 明确记录、未在本轮修的三项缺口补成可执行判据。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 取消传播 | `StepToolExecutor` 与工具执行竞速（取消即抛 `CancelledError`，不再等 60s 工具跑完）；`ToolScheduler` 不再把取消吞成 failed ToolResult；`ask_user` 等待期取消会清理 `WorkbenchHub` 挂起提问并释放会话锁；取消原因 `timeout/custom` 原样透传 |
+| 尾条可信摘要签发 | `ReceiptChain.summary()` 产出 `{issuerId, receiptCount, tailHash}`，`signSummary()` 用回执同一 signer 对 `JCS(summary)` 签名；`verifyAuditPack(pack, trustStore, signedSummary)` 验签并比对条数/尾哈希——尾条被改/被删由 `EXPECTED_MISMATCH` 检出，改摘要由 `SIGNATURE_INVALID` 检出；无 signer 时拒绝签发 |
+| `config.mcpServers` 装配 | 字段进入 `OmniHarnessConfig`/`ResolvedConfig` 并由 `ConfigFactory` 透传；新增 `startMcpServers(runtime)`（`mcp` 子路径）用 `SdkMcpConnector`（stdio/远端 + auth）逐台连接，经 `McpGateway` 把远端工具注册进工具面，`close()` 反注册；`auth` 的 bearer/oauth 令牌由 `McpAuthProvider` 真正变成 `Authorization` 头 |
+
+> M10 复盘：三项缺口的共同形态都是「信号/配置到了，消费者没到」——取消信号已下传却没人竞速、
+> 摘要参数已支持却没人签发、`mcpServers` 已校验却没人读取。补完后，WIRING §6 只剩「通配桥收窄 /
+> 行数口径」两项测量层待办，以及「摘要分发通道」这一产品决策。
 
 ---
 
@@ -178,6 +193,9 @@ headless 示例只经公开入口。
 | `m9-wiring-audit` | auto | 8 个公开入口为根、可达预算、零入边逐条落账（[WIRING.md](WIRING.md)） | `scripts/wiringCheck.mjs` |
 | `m9-polish` | auto | 毛边判据 ≥12 条，每条有回归用例 | `tests/contract/hardeningPolish.test.ts` |
 | `m9-stress` | auto | 压力套件在位（≥3 文件 / ≥8 用例）且 `npm run stress` 并入 verify | `tests/stress/` + `vitest.stress.config.ts` |
+| `m10-cancel-propagation` | auto | 工具执行/ask_user 等待与取消竞速，Hub 清理挂起提问 | `StepToolExecutor` / `WorkbenchHub` + `tests/contract/cancellationPropagation.test.ts` |
+| `m10-signed-summary` | auto | 链尾摘要签发 + 复核器验签/比对（尾篡改可检出） | `ReceiptChain.signSummary` + `tests/contract/receiptSummary.test.ts` |
+| `m10-mcp-servers-wired` | auto | `config.mcpServers` 透传并真正连接/注册（auth 生效） | `mcpServersBridge` + `tests/contract/mcpServersWiring.test.ts` |
 
 ---
 

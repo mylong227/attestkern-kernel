@@ -24,12 +24,12 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,266 行，保留给 `m4-unreachable-lines` 对照；
-- `unreachableFromEntriesLines`（正确口径，8 入口）：8,303 行，`wiring:check` 的预算 ≤ 12,000 行。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,398 行，保留给 `m4-unreachable-lines` 对照；
+- `unreachableFromEntriesLines`（正确口径，8 入口）：5,017 行，`wiring:check` 的预算 ≤ 12,000 行。
 
-旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（127 文件 / 19,858 行），
-于是「MCP 服务端已通电」「沙箱实现可构造」在数字上永远显示为孤儿。M9 修正了根集合；
-差额（62 文件 / 8,718 行）不是代码变了，而是**测量口径**变了。
+旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
+19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
+5,017 行）。
 
 **已知测量局限（如实）**：
 
@@ -47,14 +47,14 @@
 
 | 入口 | 可达行 | 结论 |
 | ---- | ------ | ---- |
-| `.` | 93,733 | ✅ |
+| `.` | 94,092 | ✅ |
 | `./tools` | 9,014 | ✅ |
-| `./receipts` | 1,057 | ✅ |
+| `./receipts` | 1,209 | ✅ |
 | `./sandbox` | 5,051 | ✅ |
 | `./governance` | 2,382 | ✅ |
-| `./mcp` | 13,916 | ✅ |
-| `./workbench` | 2,223 | ✅ |
-| `./workbench-view` | 693 | ✅ |
+| `./mcp` | 17,441 | ✅ |
+| `./workbench` | 2,470 | ✅ |
+| `./workbench-view` | 792 | ✅ |
 
 入口目标缺失、未解析 specifier、未落账的零入边，任一出现 `wiring:check` 即红。
 
@@ -67,9 +67,7 @@
 
 | 路径 | 行数 | 处置 | 依据 |
 | ---- | ---- | ---- | ---- |
-| `src/protocols/mcp/mcpGateway.ts` | 412 | **内部保留（宿主侧 MCP 客户端栈）** | 内核不消费 `mcpServers` 配置；客户端连接由宿主装配。经 `./*` 通配可取，不承诺兼容 |
-| `src/kernel/adapters/mcp/sdkMcpConnector.ts` | 222 | **内部保留（SDK 连接器）** | 同上；与 `mcpGateway` 同一条宿主侧装配链 |
-| `src/protocols/mcp/mcpAuthFlow.ts` | 210 | **内部保留（OAuth 回环流程）** | `mcpServers[].auth` 目前只被配置校验读取，内核无消费者；见 §6 待办 |
+| `src/protocols/mcp/mcpAuthFlow.ts` | 210 | **内部保留（交互式 OAuth 回环流程）** | 配置里的 `auth` 已由 `McpAuthProvider` 消费成 Authorization 头（M10）；浏览器授权码流仍需宿主显式跑 `mcp auth`，内核不自动开回调 |
 | `src/protocols/acp/index.ts` | 88 | **内部保留（无显式子路径）** | ACP 协议桶；`package.json` 未声明 `./protocols/acp`，只有通配通道。BOUNDARY「迁移桥」删除时一并裁决 |
 | `src/protocols/agui/index.ts` | 47 | **内部保留（无显式子路径）** | 同上（AG-UI 协议桶） |
 
@@ -88,6 +86,17 @@
 | `src/protocols/mcp/mcpAskUserInputHandler.ts` | **已接线** | `McpHttpAssemblyOptions.inputRequired` + `mcp` 子路径导出 |
 | `src/protocols/mcp/mcpApprovalInputHandler.ts` | **已接线** | 同上 |
 | `src/protocols/mcp/mcpCompositeInputHandler.ts` | **已接线** | 同上 |
+
+### M10 结转（已处置）
+
+| 路径 | 处置 | 说明 |
+| ---- | ---- | ---- |
+| `src/kernel/core/stepToolExecutor.ts` | **取消竞速** | 工具执行与 `ToolContext.signal` 竞速；取消即抛 `CancelledError`，不再等工具自然结束 |
+| `src/kernel/workbench/workbenchHub.ts` | **挂起提问可取消** | `cancelPending(sessionId)` 清理 pending 并 reject；`ask_user` 取消时调用 |
+| `src/kernel/receipts/receiptChain.ts` | **摘要签发侧** | `summary()` / `signSummary()`：对 `JCS(summary)` 签名，供 `verifyAuditPack` 第三参使用 |
+| `src/kernel/adapters/mcp/mcpServersBridge.ts` | **mcpServers 装配** | `startMcpServers(runtime)` 连接 `config.mcpServers` 并注册工具；缺省 SDK 连接器消费 auth |
+| `src/protocols/mcp/mcpGateway.ts` | **已接线** | 经 `startMcpServers` 可达（此前零入边） |
+| `src/kernel/adapters/mcp/sdkMcpConnector.ts` | **已接线** | 经 `McpServersBridge` 缺省连接器可达 |
 
 ### M9 删除（零引用、零判据、注释指向已删模块）
 
@@ -116,6 +125,9 @@
 | MCP 2026-07-28 服务端（README / API「mcp」） | `McpHttpAssembly` | `mcp` 子路径 | `tests/contract/mcpServeWiring.test.ts` |
 | MCP MRTR `input_required`（CHANGELOG / API） | 三个 live handler + `inputRequired` 注入口 | `mcp` 子路径（**需宿主注入**，缺省关闭） | `tests/contract/mcpMrtrWiring.test.ts` |
 | 工作台 SSE / 状态投影 / 提问桥（README「工作台」） | `WorkbenchServer` / `WorkbenchHub` / `projectSession` | `workbench` 子路径 | `tests/contract/workbenchBridge.test.ts` |
+| 取消可协作（`AgentPort.cancelCurrentRun` 语义） | `StepToolExecutor.raceAbort` / `WorkbenchHub.cancelPending` | 主循环 + `workbench` 子路径 | `tests/contract/cancellationPropagation.test.ts` |
+| 回执尾条可复核（`verifyAuditPack` 第三参） | `ReceiptChain.signSummary()` | `receipts` 子路径 | `tests/contract/receiptSummary.test.ts` |
+| MCP 客户端服务器（`config.mcpServers`） | `McpServersBridge` / `startMcpServers` | `mcp` 子路径 | `tests/contract/mcpServersWiring.test.ts`、`tests/unit/mcpAuthProvider.test.ts` |
 | 浏览器安全投影（README「workbench-view」） | `projectSession` / `mergeEvents` | `workbench-view` 子路径 | `tests/unit/workbenchViewPurity.test.ts`、`view:check` |
 | 内置工具面（README「tools」） | `ShellTool` / 文件工具等 | `tools` 子路径 | `tests/unit/workspaceFileCoordinator.test.ts` |
 
@@ -138,15 +150,12 @@ npm run plan:check                # m9-wiring-audit 判据（含本文件小节�
 
 ---
 
-## 6. 待办（明确不在 M9 内）
+## 6. 待办（未在 M9/M10 内）
 
-1. `config.mcpServers`：接进 Runtime 或删除（决定后再动 `mcpAuthFlow`）；
-2. 通配导出 `./*`：M2 迁移桥删除时一并收窄，ACP/AGUI 两个桶届时按「删除 / 提升为显式入口」裁决；
-3. 尾条绑定：`verifyAuditPack(pack, trustStore?, expected?)` 已支持带外 `{receiptCount, tailHash}`，
-   但签发侧尚未产出可信摘要——后续里程碑补「随包清单 / 锚定摘要」；
-4. 行数口径（每文件 +1）与测试导入者不计入零入边：属于工具口径问题，改动会同时影响
+1. 通配导出 `./*`：M2 迁移桥删除时一并收窄，ACP/AGUI 两个桶届时按「删除 / 提升为显式入口」裁决；
+2. 摘要分发通道：`signSummary()` 已能签发、`verifyAuditPack` 已能验签并检出尾篡改；
+   还缺「随审计包一起怎么发布/交换这份摘要」的产品决定（文件、公告、锚定绑定三选一）；
+3. 行数口径（每文件 +1）与测试导入者不计入零入边：属于工具口径问题，改动会同时影响
    `m4-source-lines` 的标定，留到下一次测量层重构；
-5. **取消传播**：`cancelCurrentRun` 的信号已下传工具上下文（`StepToolExecutor.withCancelSignal`），
-   但执行器/提问桥没有与取消竞速——工具执行中或 `ask_user` 等待中按停止仍会跑完当前工具
-   （压测：1.2s 工具在 150ms 取消后仍于 1,220ms 返回 `aborted:false`）。修复方向是
-   `CancellationToken.race` 接到工具批与 `WorkbenchHub` 的 pending ask；本轮只记录不改语义。
+4. 交互式 OAuth：`auth` 的 bearer/oauth 令牌已被消费；浏览器授权码回环仍由宿主显式
+   跑 `mcp auth`（`mcpAuthFlow` 是可用实现，内核不在启动时自动开回调）。

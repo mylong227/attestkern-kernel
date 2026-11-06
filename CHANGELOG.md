@@ -2,6 +2,24 @@
 
 ## 0.1.0-alpha.6 — 2026-11-04
 
+### Hardened（M10 缺口补完：取消传播 / 尾摘要签发 / mcpServers 装配，2026-11-06）
+
+- **取消传播真正生效**：工具执行器与 `ToolContext.signal` 竞速（`StepToolExecutor.raceAbort`），
+  用户停止不再等 60s 工具自然结束；`ToolScheduler` 穿透 `CancelledError`（不再吞成 failed
+  ToolResult）；`ask_user` 等待期取消会清理 `WorkbenchHub` 挂起提问并释放会话锁；取消原因
+  （`user`/`timeout`/`custom`）原样透传，不再折叠。
+- **回执尾条可信摘要（签发侧）**：`ReceiptChain.summary()` 产出 `{issuerId, receiptCount, tailHash}`，
+  `signSummary()` 用回执同一 signer 对 `JCS(summary)` 签名；`verifyAuditPack(pack, trustStore,
+  signedSummary)` 验签并比对条数与尾哈希——尾条被改/被删由 `EXPECTED_MISMATCH` 检出，改摘要
+  由 `SIGNATURE_INVALID` 检出；无 signer 时拒绝签发（不产出「看起来像承诺」的对象）。
+- **`config.mcpServers` 真正装配**：字段进入 `OmniHarnessConfig`/`ResolvedConfig` 并由
+  `ConfigFactory` 透传；新增 `startMcpServers(runtime)`（`@omniharness/kernel/mcp`），缺省用
+  `SdkMcpConnector`（stdio / Streamable HTTP+SSE）逐台连接，经 `McpGateway` 把远端工具注册进
+  工具面，`close()` 反注册；`auth` 的 bearer/oauth 令牌由 `McpAuthProvider` 真正变成
+  `Authorization` 头（缺失即 fail-closed，不发匿名请求）。MCP 客户端栈因此从零入边转为可达。
+- 判据：`tests/contract/cancellationPropagation.test.ts`、`receiptSummary.test.ts`、
+  `mcpServersWiring.test.ts`、`tests/unit/mcpAuthProvider.test.ts`；ROADMAP M10 三条判据。
+
 ### Hardened（M9 硬化收口：接线审计 / 毛边 / 压力，2026-11-06）
 
 - **接线审计有了机检**（`npm run wiring:check`，并入 verify 与 `plan:check`）：可达性图从

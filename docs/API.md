@@ -595,6 +595,10 @@ await chain.append({ sessionId, action:
   { kind: 'tool_call', toolName: 'write_file', argsDigest: sha256(argsJson), ok: true } });
 // payloadHash = SHA256(utf8(JCS(payload)))；previousReceiptHash 链式；创世 = 64 个 '0'
 const pack = { issuerId: 'my-issuer', exportedAt: new Date().toISOString(), receipts: chain.export() };
+
+// 尾条可信摘要（M10）：线性链自身无法检出尾条被改/被删（尾条没有后继绑定）。
+// signSummary 用同一 signer 对 JCS(summary) 签名；随审计包一起发布给收证方。
+const summary = await chain.signSummary();   // { summary: {issuerId, receiptCount, tailHash}, signature }
 ```
 
 `ReceiptAction` 三形态：`tool_call{toolName,argsDigest,ok}` / `model_call{model,promptDigest,ok}` /
@@ -608,11 +612,10 @@ const verdict = verifyAuditPack(pack, trustStore);
 
 // 尾条绑定（可选第三参）：把「应有几条 + 尾哈希」从带外可信通道钉进来。
 // 线性链里尾条没有后继来绑定它，只验链会被「改尾条 / 删尾条」骗过（ok:true）。
-const pinned = verifyAuditPack(pack, trustStore, {
-  receiptCount: pack.receipts.length,
-  tailHash: payloadHashOf(pack.receipts.at(-1)!.payload),
-});
-// pinned.ok === false 且 problems 含 EXPECTED_MISMATCH ⇒ 条数或尾哈希与可信摘要不符。
+const signed = await chain.signSummary();
+const pinned = verifyAuditPack(pack, trustStore, signed);
+// pinned.ok === false 且 problems 含 EXPECTED_MISMATCH ⇒ 条数/尾哈希与签发方摘要不符；
+// 含 SIGNATURE_INVALID ⇒ 摘要本身被改或签名不匹配；无信任根 ⇒ UNPROVEN_ORIGIN（没查≠通过）。
 // 或完全不信任本仓代码：node scripts/verifyReceipts.mjs pack.json trust.json
 // （独立实现的 JCS/SHA-256——「第三方能否复核」的可行性证明）
 ```
@@ -682,7 +685,7 @@ const view = new PromotionHistoryService(ledger, (entry) => HashChainPromotionLe
 | ------ | -------- | -------- |
 | `sandbox` | `SandboxCapabilityTable.describe(root)`（本机探测表）；`LinuxLandlockSandbox` / `WindowsNativeSandbox` / `ContainerSandbox` / `RestrictedSandbox`…；`IsolationLadder` + `BuiltinWasmRunner`（四档信任-隔离阶梯） | `tests/unit/isolationLadder.test.ts`、`tests/contract/sandboxSubpathWiring.test.ts`、能力表逐条 `real/basis/actionable` |
 | `governance` | `ProvenanceIssuer`；`JsonlRuntimeTelemetry`；`PromotionHistoryService` + `HashChainPromotionLedger` | `examples/audit-pack.mjs`、`tests/contract/governanceWiring.test.ts` |
-| `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http, inputRequired?})`——外部 MCP 调用与本地同过审批/沙箱门禁；`inputRequired` 注入 `McpCompositeInputHandler([McpAskUserInputHandler, McpApprovalInputHandler])` 后启用 MRTR 往返（缺省不产生 `input_required`）；`McpServeRunner` 为 stdio serve 入口 | `tests/contract/mcpServeWiring.test.ts`、`mcpMrtrWiring.test.ts` |
+| `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http, inputRequired?})`——外部 MCP 调用与本地同过审批/沙箱门禁；`inputRequired` 注入 `McpCompositeInputHandler([McpAskUserInputHandler, McpApprovalInputHandler])` 后启用 MRTR 往返（缺省不产生 `input_required`）；`startMcpServers(runtime)` 按 `config.mcpServers` 连接远端 MCP 服务器并把工具注册进工具面（`auth` 生效，`close()` 反注册）；`McpServeRunner` 为 stdio serve 入口 | `tests/contract/mcpServeWiring.test.ts`、`mcpMrtrWiring.test.ts`、`mcpServersWiring.test.ts` |
 | `tools` | `ShellTool` / `ReadFileTool` / `WriteFileTool` / `EditFileTool` / `GlobTool` / `GrepTool` | `tests/unit/workspaceFileCoordinator.test.ts` |
 
 ---
