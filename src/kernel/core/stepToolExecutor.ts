@@ -5,6 +5,7 @@ import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolRes
 import { ToolResourceGate } from './toolResourceGate.ts';
 import { LockError } from '../util/concurrency/lockError.ts';
 import { ToolScheduler } from './loop/toolScheduler.ts';
+import { CancelledError } from './loop/cancelledError.ts';
 import { SandboxDenial } from '../security/sandboxDenial.ts';
 import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
 import {
@@ -333,6 +334,9 @@ export class StepToolExecutor {
       this.maybeInvalidateRepoMap(call, result);
       return result.ok;
     } catch (error) {
+      // 取消不是工具失败：不得补录 failed tool_result（那会把「用户停止」伪装成「工具出错」，
+      // 且回合会继续下一轮）。直接穿透给 TurnRunner/Agent 走取消收尾。
+      if (StepToolExecutor.isCancellation(error)) throw error;
       if (!recorded) {
         // 兜底配对：链路异常（pre 钩子抛错 / 工具端口抛错 / 外溢落盘失败等）必须让模型
         // 看到一条失败结果，绝不留孤儿 tool_call（否则下一步请求 HTTP 400）。
@@ -368,6 +372,14 @@ export class StepToolExecutor {
     try {
       return await this.resourceGate.acquire(call.name, context.sessionId, context.signal);
     } catch (error) {
+      // 取消（信号已 abort / LockError('aborted')）不是资源域失败：不得补录 tool_result。
+      if (StepToolExecutor.isCancellation(error) || context.signal?.aborted === true) {
+        throw new CancelledError(
+          context.signal !== undefined
+            ? CancelledError.reasonOf(context.signal)
+            : 'user',
+        );
+      }
       const reason =
         error instanceof LockError
           ? `资源域等待被取消（${call.name}）：${error.message}`
@@ -461,8 +473,12 @@ export class StepToolExecutor {
     let lastError: unknown;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
-        return await this.deps.tools.execute(call, context);
+        return await StepToolExecutor.raceAbort(
+          this.deps.tools.execute(call, context),
+          context.signal,
+        );
       } catch (error) {
+        if (StepToolExecutor.isCancellation(error)) throw error;
         lastError = error;
         if (attempt >= attempts || !StepToolExecutor.isTransient(error)) {
           throw error;
@@ -471,6 +487,52 @@ export class StepToolExecutor {
       }
     }
     throw lastError;
+  }
+
+  /**
+   * 工具执行与取消信号竞速：先到者胜。
+   *
+   * 工具处理器是外部代码（可能跑 60s 的 shell/网络），此前执行器只把 signal **下传**、
+   * 自己却一直 await 工具完成——用户按停止后要等工具自然结束，回合还会以 `aborted:false`
+   * 收尾（2026-11-06 压测复现）。竞速让取消立即穿透；底层工具若忽略 signal 仍会在后台跑完，
+   * 但主循环已按取消收尾（工具侧协作取消仍由 signal 驱动）。
+   * @param promise 工具执行 promise。
+   * @param signal 会话取消信号（可能 undefined）。
+   * @returns 工具结果；取消先到时抛 CancelledError。
+   */
+  private static async raceAbort<T>(
+    promise: Promise<T>,
+    signal: AbortSignal | undefined,
+  ): Promise<T> {
+    if (signal === undefined) return promise;
+    if (signal.aborted) {
+      void promise.catch(() => undefined);
+      throw new CancelledError(CancelledError.reasonOf(signal));
+    }
+    return new Promise<T>((resolve, reject) => {
+      const onAbort = (): void => {
+        reject(new CancelledError(CancelledError.reasonOf(signal)));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+      promise.then(
+        (value) => {
+          signal.removeEventListener('abort', onAbort);
+          resolve(value);
+        },
+        (error: unknown) => {
+          signal.removeEventListener('abort', onAbort);
+          reject(error);
+        },
+      );
+    });
+  }
+
+  /** 是否取消异常（本仓 CancelledError 或同形跨包错误）。 */
+  private static isCancellation(error: unknown): boolean {
+    return (
+      error instanceof CancelledError ||
+      (error as { name?: unknown } | null)?.name === 'CancelledError'
+    );
   }
 
   /**

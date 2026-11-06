@@ -16,6 +16,7 @@
 import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { MUTATING_TOOLS } from '../toolGate.ts';
+import { CancelledError } from './cancelledError.ts';
 
 /** 工具调用执行器（StepRunner.runToolCall 的抽象，保持签名稳定）。 */
 export type ToolExecutor = (call: ToolCall) => Promise<ToolResult>;
@@ -141,7 +142,16 @@ export class ToolScheduler {
         })(),
       );
     }
-    await Promise.all(workers);
+    // allSettled 而非 all：一个取消不应留下未处理的 worker 拒绝；全部排空后再抛第一个取消。
+    const settled = await Promise.allSettled(workers);
+    for (const entry of settled) {
+      if (entry.status === 'rejected') {
+        if (ToolScheduler.isCancellation(entry.reason)) throw entry.reason;
+        // 非取消异常已由 safeExecute 转成 failed ToolResult；走到这里说明是调度器自身缺陷，
+        // 仍如实抛出，不静默吞掉。
+        throw entry.reason;
+      }
+    }
   }
 
   /**
@@ -183,7 +193,15 @@ export class ToolScheduler {
     try {
       return await execute(call);
     } catch (err) {
+      // 取消不是「工具失败」：必须穿透调度器，让 TurnRunner/Agent 走取消收尾
+      // （否则工具批会把取消记录成一条失败结果，回合继续跑）。
+      if (ToolScheduler.isCancellation(err)) throw err;
       return ToolScheduler.failedResult(call, err);
     }
+  }
+
+  /** 是否取消异常（本仓 CancelledError 或同形跨包错误）。 */
+  private static isCancellation(error: unknown): boolean {
+    return error instanceof CancelledError || (error as { name?: unknown } | null)?.name === 'CancelledError';
   }
 }

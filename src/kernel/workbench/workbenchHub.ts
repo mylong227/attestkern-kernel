@@ -24,6 +24,7 @@ import type { AskQuestion } from '../../contracts/ports/runtime/userResponder/as
 import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import { CancelledError } from '../core/loop/cancelledError.ts';
 import { log } from '../util/logger.ts';
 
 /** 挂起中的提问（UI 呈现「等待用户输入」状态的依据）。 */
@@ -58,6 +59,7 @@ interface PendingInternal {
   readonly questions: readonly AskQuestion[];
   readonly askedAt: string;
   resolve: (answers: readonly AskAnswer[]) => void;
+  reject: (error: Error) => void;
 }
 
 export class WorkbenchHub implements EventPort, UserResponder {
@@ -140,7 +142,7 @@ export class WorkbenchHub implements EventPort, UserResponder {
       log.warn('workbench.ask.superseded', { sessionId });
       previous.resolve([]);
     }
-    return new Promise<readonly AskAnswer[]>((resolve) => {
+    return new Promise<readonly AskAnswer[]>((resolve, reject) => {
       this.pendingBySession.set(sessionId, {
         questions,
         askedAt: this.now(),
@@ -148,8 +150,27 @@ export class WorkbenchHub implements EventPort, UserResponder {
           this.pendingBySession.delete(sessionId);
           resolve(answers);
         },
+        reject: (error) => {
+          this.pendingBySession.delete(sessionId);
+          reject(error);
+        },
       });
     });
+  }
+
+  /**
+   * 取消某会话的挂起提问（用户停止回合时由 `ask_user` 工具/宿主调用）。
+   *
+   * 为什么需要：取消令牌只让 `ask()` 的等待方不再等待，挂起项仍留在 `pendingBySession`，
+   * UI 会一直显示「等待输入」，且下一次同会话提问会触发「旧 pending 被覆盖」。
+   * @param sessionId 会话 id。
+   * @returns 确有挂起提问被取消时为 true。
+   */
+  public cancelPending(sessionId: string): boolean {
+    const pending = this.pendingBySession.get(sessionId);
+    if (pending === undefined) return false;
+    pending.reject(new CancelledError('user'));
+    return true;
   }
 
   /**

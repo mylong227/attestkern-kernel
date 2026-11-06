@@ -16,6 +16,37 @@ export class CancelledError extends Error {
   }
 
   /**
+   * 从 `AbortSignal.reason` 还原结构化取消原因。
+   *
+   * 工具执行器只拿得到 `AbortSignal`（ToolContext.signal），而取消令牌的真实原因在
+   * `CancellationToken` 上；`toAbortSignal()` 已把结构化原因透传，这里负责认全五类
+   * 字符串原因与 `{ custom }`，未知形状兜底 `'user'`（不谎报父级联）。
+   * @param signal 已取消或未取消的信号。
+   * @returns 结构化取消原因。
+   */
+  public static reasonOf(signal: AbortSignal): CancelReason {
+    const reason: unknown = signal.reason;
+    if (
+      reason === 'user' ||
+      reason === 'timeout' ||
+      reason === 'loop-guard' ||
+      reason === 'shutdown' ||
+      reason === 'parent'
+    ) {
+      return reason;
+    }
+    if (
+      typeof reason === 'object' &&
+      reason !== null &&
+      'custom' in reason &&
+      typeof (reason as { custom?: unknown }).custom === 'string'
+    ) {
+      return { custom: (reason as { custom: string }).custom };
+    }
+    return 'user';
+  }
+
+  /**
    * describeReason — module-level helper moved into CancelledError.
    * @param {CancelReason} reason - reason
    * @returns {string} - result
