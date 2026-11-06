@@ -233,7 +233,9 @@ Agent.runTask(prompt)
 
 ### 7.4 迁移对照表（原项目 OmniHarness master ↔ 本仓）
 
-切仓时五域未随迁，按「谁会用」+ fail-closed 纪律逐域裁决（机检证据：
+五域随早期切仓进入过本仓，M4 孤儿清理时按「内核内部零消费」归档（tag `attic/2026-11-03`；
+当时 `plugin` 的消费者全在应用侧，已随 M2 自有化到应用的 `src/host/kernel-compat/`）。
+按本定位（中枢 = 完整能力集，§7.1）重裁如下（机检证据：
 `src/kernel/context/experimentalPaths.ts`）：
 
 | 域 | 原项目 master 形态 | 本仓现状 | 裁决 |
