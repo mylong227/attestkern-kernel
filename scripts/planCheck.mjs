@@ -916,6 +916,39 @@ const GATES = {
       };
     },
   },
+  'm20-audit-delivery': {
+    title: '审计交付编码：gzip 压缩 + 口令加密（scrypt/AES-256-GCM）+ 分片 manifest + 运行时/CLI 接通',
+    run() {
+      const delivery = read('src/kernel/receipts/auditDelivery.ts');
+      const barrel = read('src/receipts.ts');
+      const kernel = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const cli = read('scripts/verifyBundle.mjs');
+      const contractTest = read('tests/contract/auditDelivery.test.ts');
+      const embedTest = read('tests/contract/embedOneCall.test.ts');
+      const ok =
+        delivery.includes('gzipSync') &&
+        delivery.includes('scryptSync') &&
+        delivery.includes('aes-256-gcm') &&
+        delivery.includes("kind: 'audit-delivery'") &&
+        delivery.includes('AUDIT_DELIVERY_PART_MISMATCH') &&
+        delivery.includes('AUDIT_DELIVERY_AUTH_FAILED') &&
+        barrel.includes('AuditDeliveries') &&
+        kernel.includes('delivery?: AuditDeliveryOptions') &&
+        kernel.includes("'manifest.json'") &&
+        cli.includes('audit-delivery') &&
+        cli.includes('--passphrase=') &&
+        contractTest.includes('m20-delivery-roundtrip') &&
+        contractTest.includes('m20-delivery-tamper') &&
+        contractTest.includes('m20-delivery-auth') &&
+        contractTest.includes('m20-delivery-compression') &&
+        contractTest.includes('m20-delivery-cli') &&
+        embedTest.includes('m20-embed-audit-delivery');
+      return {
+        ok,
+        detail: `encode=${String(delivery.includes('gzipSync'))} kdf=${String(delivery.includes('scryptSync'))} runtime=${String(kernel.includes("'manifest.json'"))} cli=${String(cli.includes('audit-delivery'))} contract=${String(contractTest.includes('m20-delivery-roundtrip'))} embed=${String(embedTest.includes('m20-embed-audit-delivery'))}`,
+      };
+    },
+  },
 };
 
 /**

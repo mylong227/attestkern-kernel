@@ -88,6 +88,26 @@
 - 诚实边界：不证明未披露事件存在/不存在；前缀含未披露会话的动作回执（单链固有泄露面）；
   证书绑定回执而包内无前缀 ⇒ `RECEIPT_BINDING_MISMATCH`（比审计包更严一档）。
 
+### 1.6 交付编码（M20：压缩 / 口令加密 / 分片）
+
+交付物经不可信信道或归档时，§1.4/§1.5 的单文件 JSON 可再包一层**传输编码**
+（`AuditDeliveries.encode/decode`，或 `kernel.exportAuditBundle(..., delivery)` 直出）：
+
+```text
+JCS(交付对象) → gzip（缺省开）→ [口令加密: scrypt(N=2^15,r=8,p=1) + AES-256-GCM]
+             → 按 shardBytes 分片 → manifest.json(kind=audit-delivery) + part-*.bin
+```
+
+- 复核：`node scripts/verifyBundle.mjs manifest.json trust.json [--passphrase=口令]`——
+  CLI 按清单回同目录取分片、逐片 sha256、解密（GCM 认证失败即 `AUDIT_DELIVERY_AUTH_FAILED`）、
+  解压、内容摘要比对，然后走与 §1.4/§1.5 完全相同的复核路径；
+- 分层口径：**编码不复核**——解码只证明「字节在传输中没被改、口令正确」；包完整性 /
+  顺序 / 来源仍由 §1.4/§1.5 的证书与签名承担；
+- 两个摘要口径：`digest.txt`（包体 JCS，对外锚定，编码不影响）与 manifest
+  `contentDigest`（交付对象含签名信封的传输级完整性锚）分开使用，不要混比；
+- 诚实边界：加密护机密性；口令强度是交付方责任；scrypt 参数随 manifest 明文记录
+  （非机密），复核方零出网可解。
+
 ## 2. 逐字段映射
 
 | 草案概念（ACTA-RECEIPTS） | 本实现（`src/contracts/ports/receipts/`） | 一致性说明 |

@@ -330,6 +330,35 @@ DisclosurePacks.verify(exported.signed, { trustStore: kernel.receipts?.trustStor
 - 诚实边界：不证明未披露事件存在/不存在；回执前缀含未披露会话的动作回执（单链固有泄露面）；
 - 与 §1.10 的分工：审计包交全量（归档取证），披露包交子集（最小披露）。
 
+### 1.12 交付编码（M20：压缩 / 口令加密 / 分片）
+
+审计包与披露包都是单文件 JSON；大运行动辄数十 MB，且事件流可能含敏感载荷。
+`exportAuditBundle` 与 `exportDisclosurePack` 都接受可选的交付编码选项（M20 起审计包
+先行，披露包同机制）：
+
+```ts
+const exported = await kernel.exportAuditBundle([result.sessionId], dir, {
+  gzip: true,                 // 缺省开——JSON 事件流典型压缩 ~90%
+  passphrase: '本周口令',      // 提供即 scrypt(N=2^15,r=8,p=1) + AES-256-GCM 认证加密
+  shardBytes: 8 * 1024 * 1024, // 分片上限——每片独立 sha256，单片损坏可定位
+});
+// <dir>/manifest.json  { kind:'audit-delivery', contentDigest, encoding, parts[] }
+// <dir>/part-00001.bin…（分片内容；交付模式不再写裸 bundle.json）
+// <dir>/trust.json / digest.txt（信任根公开、锚定摘要口径不变）
+
+// 零出网复核（口令经带外交付）：
+//   node scripts/verifyBundle.mjs manifest.json trust.json --passphrase=本周口令
+```
+
+- 分层口径：**编码不复核**——解码只做传输完整性（分片摘要 / 字节数 / 内容摘要 / GCM
+  认证，问题码 `AUDIT_DELIVERY_*`）；语义复核仍交给 `AuditBundles.verify` 等同一条路径；
+- 两个摘要口径分开写：`digest.txt` = 包体 JCS 摘要（对外锚定，编码不影响）；
+  manifest `contentDigest` = 交付对象（含签名信封）的传输级完整性锚；
+- 诚实边界：加密护**机密性**，完整性与来源仍由签名 + 信任根承担；口令强度是宿主责任；
+  scrypt 参数随 manifest 记录，复核方零出网可解；
+- 程序化 API：`AuditDeliveries.encode/decode`（`@omniharness/kernel/receipts`）可对任意
+  已签名审计包/披露包独立编码、解码（解码不改复核语义）。
+
 ---
 
 ## 2. 工作台桥（`@omniharness/kernel/workbench`）

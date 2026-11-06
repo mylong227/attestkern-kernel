@@ -2,6 +2,22 @@
 
 ## 0.1.0-alpha.8 — 未发布
 
+### Added（审计交付编码：压缩 / 口令加密 / 分片，M20，2026-11-07）
+
+- **`AuditDeliveries.encode/decode`**（`@omniharness/kernel/receipts`）：JCS → gzip
+  （缺省开，重复性事件流实测 >50% 收缩）→ 口令加密（scrypt N=2^15/r=8/p=1 +
+  AES-256-GCM 认证加密）→ 分片（每片独立 sha256）→ `manifest.json +
+  part-*.bin`——审计包/披露包从此可经不可信信道与归档场景交付。
+- **分层口径**：编码不复核——解码只做传输完整性（分片摘要/字节数/内容摘要/GCM 认证，
+  问题码 `AUDIT_DELIVERY_*`），语义复核仍走 `AuditBundles/DisclosurePacks.verify` 同一
+  路径；`digest.txt` 对外锚定口径不受编码影响。
+- **运行时/CLI 接通**：`kernel.exportAuditBundle(..., delivery?)` 直出交付编码；CLI
+  `verifyBundle.mjs manifest.json trust.json --passphrase=…` 零出网复核（+gzip 魔数
+  透明解压）；文档 API §1.12 / RECEIPTS §1.6。
+- 诚实边界：加密护机密性，完整性与来源仍由签名 + 信任根承担，口令强度是宿主责任。
+- 判据：`m20-audit-delivery`；契约 6 例 + embed 1 例；ROADMAP M20（含 scrypt maxmem
+  踩坑记录）；迁移桥收窄单独立项决定入决策日志。
+
 ### Added（核心循环韧性：任务解决能力一大步，M19，2026-11-07）
 
 - **模型重试与熔断默认开**：`modelRetry`/`modelCircuitBreaker` 修「文档宣称默认开、
