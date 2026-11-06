@@ -151,7 +151,12 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 `npm run api:check` 用 TypeScript AST 统计 `export *` 展开后的真实符号数，超 60 即红。
 新增导出的纪律：先写「谁会用」，再决定放顶层还是子路径。
 
-## 迁移桥（2026-11-03，临时；随 M2 完成删除）
+## 迁移桥（2026-11-03，临时；待应用深路径导入收敛后删除）
+
+> 状态（2026-11-06）：M2 已以 vendored tgz 钉版路径收口（ROADMAP §6），但应用仍存在
+> `@omniharness/kernel/kernel/*`、`@omniharness/kernel/protocols/*` 等深路径导入——
+> 删除条件未满足，`"./*"` 通配桥仍在。删除是独立的 alpha 破坏性变更，随应用剩余导入
+> 收敛到顶层一起做。
 
 `package.json#exports` 额外允许 `@omniharness/kernel/<内部路径>.js`（alpha.4 起）。背景：第一个消费者
 正在从「内嵌内核副本」迁到包依赖——应用仓库分支 `migration/kernel-package` 已完成 6,529 处导入重写、

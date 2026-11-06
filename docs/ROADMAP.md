@@ -34,7 +34,7 @@
 | 时点 | 判据 | 当前 |
 | ---- | ---- | ---- |
 | **D90（2027-02-01）** | 至少 1 个**外部**安装或使用反馈（npm 下载 / issue / 下游仓库钉版本） | ⏳ 0（尚未发布到 npm） |
-| **D90** | OmniHarness 钉内核版本并跑通全量回归 | ⏳ 未开始 |
+| **D90** | OmniHarness 钉内核版本并跑通全量回归 | ✅ vendored tgz 钉版 alpha.6 + 全量回归绿（2026-11-05，§6 m2-consumer） |
 | **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 60 / 60；契约 124 例（单元总 564） |
 | **D180** | 适配器归属裁决执行完（`laya` 移出、`@beta` 组复核） | ✅ laya 已迁出；`@beta` 三组 9 文件 |
 
@@ -250,11 +250,18 @@ headless 示例只经公开入口。
 > `m1-ci` 只证明**工作流存在且调用同一条命令**，不伪装成「CI 已经绿」。双平台首跑结论在
 > 首次推送后回填 §6，作为人工复核而不是 auto 判据——执行器的结果不是本地可复现事实。
 
-### M2 第一个外部消费（D90）⏳
+### M2 第一个外部消费（D90）✅
 
 **目标**：证明内核不是只有作者能用的库。
 
-**现状（2026-11-03 深夜，实测）**：
+> **收口（2026-11-05，证据在 §6）**：npm registry 无凭据，改走 **vendored tgz 钉版**路径——
+> 应用钉 `file:vendor/omniharness-kernel-0.1.0-alpha.6.tgz`（tag `v0.1.0-alpha.6` = f362434），
+> 应用 verify 全链绿（typecheck×3 + kernel:check 6/6 + web:test + build + smoke + desktop 25/25）。
+> 下方「现状」是 11-03 分支迁移路径（`migration/kernel-package`）的历史记录，该分支未合并，
+> 已被 vendored 路径取代；工作项 4（迁移桥删除）仍 open——应用仍有
+> `@omniharness/kernel/kernel/*` 等深路径导入，删除条件未满足（[BOUNDARY 迁移桥](BOUNDARY.md)）。
+
+**现状（2026-11-03 深夜，实测；历史记录）**：
 
 - 内核侧已就绪：`npm pack` 3.09 MB / 3474 文件，空目录安装 + headless 跑通；
 - **阻塞 1（发布）**：本机未登录 npm（`npm whoami` → `ENEEDAUTH`，无 `NPM_TOKEN` / `~/.npmrc`）。
