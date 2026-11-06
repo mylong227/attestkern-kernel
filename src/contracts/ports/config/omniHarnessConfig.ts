@@ -45,6 +45,12 @@ export interface OmniHarnessConfig {
   readonly maxSteps: number;
   /** 回合 token 预算（V2.1 / B4，可选）：累计模型 usage 超限即停止步进交由总结收尾。0/缺省关闭。 */
   readonly turnTokenBudget?: number | undefined;
+  /**
+   * 工具调用看门狗（M19，默认 600000=10 分钟）：单次工具执行超过该墙钟仍未返回即放弃等待，
+   * 给模型一条「看门狗超时」失败结果（挂死的工具不再冻结整回合；0 = 关闭）。
+   * 只约束 JS 工具端口；内核原生工具与自带超时的 shell/web 不受影响。
+   */
+  readonly toolCallTimeoutMs?: number | undefined;
   readonly model: ModelPort;
   /** 备用模型（M19，可选）：主模型 529/503 过载时自动切换重试一次；不配则过载走重试/熔断路径。 */
   readonly fallbackModel?: ModelPort | undefined;

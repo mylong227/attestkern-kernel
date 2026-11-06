@@ -84,6 +84,11 @@ export class StepToolExecutor {
   private static readonly POISON_THRESHOLD = 3;
   private readonly poisonStreak = new Map<string, { count: number; lastError: string }>();
   /**
+   * 看门狗缺省毫秒（M19-e）：10 分钟——远超任何在册工具的正常耗时（shell/web 自带更短
+   * 超时），只兜「完全挂死」；`toolCallTimeoutMs: 0` 可显式关闭。
+   */
+  private static readonly DEFAULT_TOOL_CALL_TIMEOUT_MS = 600_000;
+  /**
    * 批级事件暂存（m6-replay-deterministic）：按 callId 收集本批的记录动作，
    * 批结束由 {@link run} 按**模型调用序** flush。动作以标记闭包表示（kind 供
    * 成功回滚的墓碑过滤），`run()` 的 finally 会清空，绝不跨批泄漏。
@@ -520,9 +525,12 @@ export class StepToolExecutor {
     let lastError: unknown;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
-        return await StepToolExecutor.raceAbort(
-          this.deps.tools.execute(call, context),
-          context.signal,
+        // M19-e：看门狗（外层）× 取消竞速（内层）——取消仍即时穿透，挂死工具有墙钟上界。
+        return await StepToolExecutor.raceDeadline(
+          StepToolExecutor.raceAbort(this.deps.tools.execute(call, context), context.signal),
+          this.watchdogMs(),
+          call.name,
+          call.id,
         );
       } catch (error) {
         if (StepToolExecutor.isCancellation(error)) throw error;
@@ -534,6 +542,56 @@ export class StepToolExecutor {
       }
     }
     throw lastError;
+  }
+
+  /** 看门狗毫秒（M19-e）：deps 显式配置优先（含 0=关闭），缺省 10 分钟。 */
+  private watchdogMs(): number {
+    return this.deps.toolCallTimeoutMs ?? StepToolExecutor.DEFAULT_TOOL_CALL_TIMEOUT_MS;
+  }
+
+  /**
+   * 工具执行与看门狗竞速（M19-e）：deadline 先到即放弃等待。
+   *
+   * 挂死且无视取消信号的工具此前会**冻结整回合**（LoopGuard 只在步间采样，工具在飞时
+   * 永不 tick；shell/web 有自带超时，MCP/浏览器/自定义工具没有）。超时给出可读的失败
+   * 错误（不含英文 timeout 词，避免被只读重试误判为瞬态再等一轮）；底层工具仍在后台
+   * 运行，其结果被丢弃——Promise.race 对落败方仍挂有处理器，不会成为 unhandled rejection。
+   * @param promise 已与取消信号竞速的工具执行 promise。
+   * @param timeoutMs 看门狗毫秒（0 = 关闭，原样返回）。
+   * @param toolName 工具名（错误消息与日志用）。
+   * @param callId 调用 id（日志用）。
+   * @returns 工具结果；超时时抛 Error。
+   */
+  private static raceDeadline<T>(
+    promise: Promise<T>,
+    timeoutMs: number,
+    toolName: string,
+    callId: string,
+  ): Promise<T> {
+    if (timeoutMs <= 0) return promise;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => {
+          log.warn('tool.watchdog.deadline', {
+            tool: toolName,
+            callId,
+            timeoutMs,
+          });
+          reject(
+            new Error(
+              `工具执行超时（看门狗）：${toolName} 超过 ${String(Math.round(timeoutMs / 1000))}s ` +
+                '未返回，已放弃等待；工具可能仍在后台运行。请改用其它方式或向用户说明。',
+            ),
+          );
+        },
+        timeoutMs,
+      );
+    });
+    void promise.catch(() => undefined);
+    return Promise.race([promise, deadline]).finally(() => {
+      if (timer !== undefined) clearTimeout(timer);
+    });
   }
 
   /**

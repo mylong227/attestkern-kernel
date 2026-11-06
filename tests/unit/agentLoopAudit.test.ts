@@ -418,3 +418,39 @@ test('I. M19-d：工具连续失败 3 次后，下一步上下文注入【工具
   assert.ok(poisonCall.includes('boom_tool'), '提示必须点名失败工具');
   assert.ok(poisonCall.includes('disk on fire'), '提示必须带最近错误摘要');
 });
+
+test('J. M19-e：挂死工具被看门狗放弃——补失败结果、回合继续、不再冻结', async () => {
+  const storage = new MemoryStorage();
+  let modelCalls = 0;
+  const hangingTool: ToolPort = {
+    name: 'hanging',
+    list: () => [
+      { name: 'hang_tool', description: 'never returns', parameters: { type: 'object', properties: {} } },
+    ],
+    execute: async () => new Promise<never>(() => undefined),
+  };
+  const scripted: ModelPort = {
+    name: 'scripted-hang',
+    generate: async (): Promise<ModelOutput> => {
+      modelCalls += 1;
+      if (modelCalls === 1) {
+        return { toolCalls: [{ id: 'h1', name: 'hang_tool', arguments: {} }] };
+      }
+      return { text: '看门狗后继续' };
+    },
+  };
+  const agent = buildAgent(storage, scripted, 4, { tools: hangingTool, toolCallTimeoutMs: 50 });
+
+  const started = Date.now();
+  const result = await agent.runTask('挂死任务');
+  const elapsed = Date.now() - started;
+
+  assert.strictEqual(result.finalText, '看门狗后继续', '看门狗放弃后回合应继续并收尾');
+  assert.ok(elapsed < 5_000, `看门狗应在毫秒级放弃而非冻结，实际 ${String(elapsed)}ms`);
+  const events = await storage.load(result.sessionId);
+  const failure = events
+    .filter((e) => e.type === 'tool_result')
+    .map((e) => String((e.payload as { error?: string } | undefined)?.error ?? ''))
+    .find((t) => t.includes('看门狗'));
+  assert.ok(failure !== undefined, '超时必须给模型一条可读的看门狗失败结果');
+});

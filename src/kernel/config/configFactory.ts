@@ -112,6 +112,8 @@ export class ConfigFactory {
       model,
       // M19-c：备用模型透传（声明未接线教训同款——此前 stepRunner 消费此字段却无任何装配点）。
       fallbackModel: partial.fallbackModel,
+      // M19-e：工具看门狗透传（缺省 600000；0 = 关闭）。
+      toolCallTimeoutMs: partial.toolCallTimeoutMs,
       ...(reviewerModel !== undefined ? { reviewerModel } : {}),
       storage: partial.storage,
       ...(attachmentSpiller !== undefined ? { attachmentSpiller } : {}),

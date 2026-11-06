@@ -652,6 +652,8 @@ export class Agent implements AgentPort {
       ...(this.runtime.config.fallbackModel !== undefined
         ? { fallbackModel: this.runtime.config.fallbackModel }
         : {}),
+      // M19-e：工具看门狗（缺省 600000，0 = 关闭）。
+      toolCallTimeoutMs: this.runtime.config.toolCallTimeoutMs,
       ...(this.runtime.attachmentSpiller !== undefined
         ? { attachmentSpiller: this.runtime.attachmentSpiller }
         : {}),

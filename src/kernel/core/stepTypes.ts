@@ -116,6 +116,11 @@ export interface StepRunnerDeps {
    */
   readonly fallbackModel?: ModelPort | undefined;
   /**
+   * 工具调用看门狗毫秒（M19，默认 600000）：单次 JS 工具执行超过该墙钟未返回即放弃等待，
+   * 补一条「看门狗超时」失败结果（挂死工具不再冻结整回合）。0 = 关闭。
+   */
+  readonly toolCallTimeoutMs?: number | undefined;
+  /**
    * 输出截断续写次数上限（LR-02，默认 3）：`finishReason='length'` 时续写，
    * 超过上限仍截断则如实上抛，不无限续写。
    */
