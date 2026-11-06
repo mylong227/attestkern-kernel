@@ -87,3 +87,22 @@ export type {
   ExecutionGraphVerdict,
   SignedExecutionGraph,
 } from './contracts/ports/receipts/executionGraph.ts';
+export {
+  auditBundleDigest,
+  buildAuditBundle,
+  signAuditBundle,
+  verifyAuditBundle,
+} from './kernel/receipts/auditBundle.ts';
+export type {
+  AuditBundleRun,
+  BuildAuditBundleOptions,
+  SignedAuditBundle,
+  VerifyAuditBundleOptions,
+} from './kernel/receipts/auditBundle.ts';
+export type {
+  AuditBundle,
+  AuditBundleProblem,
+  AuditBundleProblemCode,
+  AuditBundleSession,
+  AuditBundleVerdict,
+} from './contracts/ports/receipts/auditBundle.ts';

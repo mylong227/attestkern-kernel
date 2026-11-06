@@ -161,3 +161,32 @@ signature = Sign(JCS(graph))
 
 实现：[executionGraph.ts](../src/kernel/receipts/executionGraph.ts)；判据
 `tests/contract/executionGraph.test.ts` + `tests/property/executionGraph.property.test.ts`。
+
+---
+
+## 9. 交付形态：审计包（M16，已实现）
+
+M14/M15 是零件；收证方真正需要的是**一个文件**。审计包把以下内容打进一份 JSON：
+
+```text
+bundle = {
+  version: 1, exportedAt,
+  sessions: [{ sessionId, events, certificate, receipts? }],
+  graph?
+}
+signature = Sign(JCS(bundle))   // 可选整包签名
+```
+
+`verifyAuditBundle` 一次完成四层复核：
+
+1. 事件流 ↔ 执行证书（完整/顺序/条数/会话）；
+2. 回执链 ↔ 证书链尾绑定（条数/尾哈希 + 可选验签）；
+3. 执行图（节点证书/委派锚定/单根无环/图签名）；
+4. 整包签名（无信任根如实标 `UNPROVEN_ORIGIN`）。
+
+命令行：`node scripts/verifyBundle.mjs bundle.json trust.json`（零出网）。
+实现：[auditBundle.ts](../src/kernel/receipts/auditBundle.ts)；判据
+`tests/contract/auditBundle.test.ts`。
+
+**取舍**：未实现压缩/加密/分片传输；大包（10k+ 事件）体积可达数十 MB，适合归档/取证，
+不适合每步传输。`auditBundleDigest` 可先行公告，包体后补。

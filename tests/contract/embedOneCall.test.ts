@@ -22,6 +22,7 @@ import {
   MockModel,
   PassthroughSandbox,
   verifyAuditPack,
+  type AuditPack,
   type EventPort,
   type ModelPort,
   type SessionEvent,
@@ -612,6 +613,34 @@ test('m11-embed-execution-certificate：运行级证书自动落盘并可离线�
       verifyExecutionCertificate(events, explicit, { trustStore, ...(binding === undefined ? {} : { receipt: binding }) }).ok,
       true,
     );
+  } finally {
+    await kernel.close();
+  }
+});
+
+test('m11-embed-audit-bundle：导出 pack/trust/summary 三件套并可离线复核', async () => {
+  const kernel = await createOmniKernel({
+    workspaceRoot: await workspace(),
+    model: new MockModel(),
+    storage: new MemoryStorage(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    workbench: false,
+    receipts: { issuerId: 'bundle-demo' },
+  });
+  try {
+    await kernel.runTask('执行一条命令');
+    await kernel.receipts?.flush();
+    const bundle = await kernel.receipts?.exportBundle();
+    assert.ok(bundle !== undefined);
+    const pack = JSON.parse(await readFile(bundle.packPath, 'utf8')) as AuditPack;
+    const trust = JSON.parse(await readFile(bundle.trustPath, 'utf8')) as Record<string, string>;
+    assert.ok(bundle.summaryPath !== undefined);
+    const summary = JSON.parse(await readFile(bundle.summaryPath, 'utf8'));
+    const verdict = verifyAuditPack(pack, trust, summary);
+    assert.equal(verdict.ok, true, `三件套应复核通过：${JSON.stringify(verdict.problems)}`);
+    assert.equal(verdict.signatureChecked, true);
+    assert.equal(verdict.receiptCount, kernel.receipts?.chain.length());
   } finally {
     await kernel.close();
   }

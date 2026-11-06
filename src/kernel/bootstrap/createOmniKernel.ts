@@ -136,6 +136,15 @@ export interface OmniKernelReceiptOptions {
 
 export type { ReceiptPersistOptions } from './receiptPersistence.ts';
 
+/** 审计包导出结果（可交给第三方离线复核的三件套）。 */
+export interface OmniKernelReceiptBundle {
+  readonly directory: string;
+  readonly packPath: string;
+  readonly trustPath: string;
+  /** 未签名链没有摘要文件（不伪造「可信摘要」）。 */
+  readonly summaryPath?: string | undefined;
+}
+
 /** MCP 客户端选项。 */
 export interface OmniKernelMcpOptions {
   /** 连接器覆盖（测试/自定义传输）；缺省 SDK 连接器（stdio / Streamable HTTP+SSE + auth）。 */
@@ -245,6 +254,12 @@ export interface OmniKernelReceiptsHandle {
   signSummary(): Promise<SignedReceiptSummary>;
   /** 自签场景的信任根（`{ [kid]: SPKI PEM }`）；自定义签名器返回空表。 */
   trustStore(): Readonly<Record<string, string>>;
+  /**
+   * 把当前链导出为审计包三件套：`pack.json` + `trust.json` +（有签名时）`summary.json`。
+   * @param directory 目标目录（缺省 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>`）。
+   * @returns 生成的文件路径。
+   */
+  exportBundle(directory?: string): Promise<OmniKernelReceiptBundle>;
 }
 
 /** MCP 客户端句柄。 */
@@ -848,6 +863,40 @@ async function buildReceipts(
     options.toolCalls !== false,
     appender === undefined ? undefined : (receipt) => appender.append(receipt),
   );
+  const packOf = (): AuditPack => ({
+    issuerId,
+    exportedAt: new Date().toISOString(),
+    receipts: chain.export(),
+  });
+  const exportBundle = async (directory?: string): Promise<OmniKernelReceiptBundle> => {
+    const stamp = new Date().toISOString().replace(/[:.]/gu, '-');
+    const target =
+      directory === undefined
+        ? join(workspaceRoot, '.omniharness', 'audit-bundles', `${safeFilePart(issuerId)}-${stamp}`)
+        : resolve(directory);
+    await mkdir(target, { recursive: true });
+    const pack = packOf();
+    const packPath = join(target, 'pack.json');
+    const trustPath = join(target, 'trust.json');
+    await writeFile(packPath, `${JSON.stringify(pack, null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    await writeFile(trustPath, `${JSON.stringify(trustStoreOf(signer), null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    if (signer === undefined) {
+      return { directory: target, packPath, trustPath };
+    }
+    const summary = await chain.signSummary();
+    const summaryPath = join(target, 'summary.json');
+    await writeFile(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    return { directory: target, packPath, trustPath, summaryPath };
+  };
   const handle: OmniKernelReceiptsHandle = {
     chain,
     issuerId,
@@ -862,13 +911,10 @@ async function buildReceipts(
       await recorder.flush();
       await appender?.flush();
     },
-    pack: () => ({
-      issuerId,
-      exportedAt: new Date().toISOString(),
-      receipts: chain.export(),
-    }),
+    pack: packOf,
     signSummary: () => chain.signSummary(),
     trustStore: () => trustStoreOf(signer),
+    exportBundle,
   };
   return { handle, recorder, signer, certificatesDir };
 }

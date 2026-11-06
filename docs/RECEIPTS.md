@@ -54,6 +54,21 @@
 - 复核：`verifyExecutionCertificate(events, signed, { trustStore, receipt? })`；
 - 证书只证明完整性/顺序/归属，不证明内容为真；无 witness 时不能防整体重写。
 
+### 1.3 审计三件套导出
+
+`kernel.receipts.exportBundle(dir?)` 一次写出：
+
+```text
+<dir>/pack.json      AuditPack（issuerId + exportedAt + receipts[]）
+<dir>/trust.json     TrustStore（kid → SPKI PEM；自签场景）
+<dir>/summary.json   SignedReceiptSummary（有签名器才产出）
+```
+
+第三方复核：`verifyAuditPack(pack, trust, summary)` 或独立实现
+`node scripts/verifyReceipts.mjs pack.json trust.json`。缺省目录
+`<workspace>/.omniharness/audit-bundles/<issuer>-<时间>`；有 `summary` 时尾条被改/删会由
+`EXPECTED_MISMATCH` 检出。
+
 ## 2. 逐字段映射
 
 | 草案概念（ACTA-RECEIPTS） | 本实现（`src/contracts/ports/receipts/`） | 一致性说明 |

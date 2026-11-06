@@ -643,6 +643,26 @@ const GATES = {
       };
     },
   },
+  'm11-embed-audit-bundle': {
+    title: '审计分发：exportBundle 三件套（pack/trust/summary）导出并可离线复核',
+    run() {
+      const test = read('tests/contract/embedOneCall.test.ts');
+      const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const receiptsDoc = read('docs/RECEIPTS.md');
+      const api = read('docs/API.md');
+      const ok =
+        test.includes('m11-embed-audit-bundle') &&
+        test.includes('exportBundle') &&
+        embed.includes('exportBundle') &&
+        embed.includes('summary.json') &&
+        receiptsDoc.includes('审计三件套') &&
+        api.includes('审计三件套');
+      return {
+        ok,
+        detail: `test=${String(test.includes('m11-embed-audit-bundle'))} export=${String(embed.includes('exportBundle'))} docs=${String(receiptsDoc.includes('审计三件套'))}`,
+      };
+    },
+  },
   'm12-arch-graph': {
     title: '架构机检：运行时图无环 + 跨层边合法 + ARCHITECTURE 快照一致（arch:check 并入 verify）',
     run() {
@@ -755,6 +775,29 @@ const GATES = {
       return {
         ok,
         detail: `exports=${String(receipts.includes('buildExecutionGraph'))} contract=${String(contractTest.includes('m15-graph-tree'))} property=${String(propertyTest !== '')}`,
+      };
+    },
+  },
+  'm16-audit-bundle': {
+    title: '审计包：事件证书/回执链/执行图/整包签名一次复核 + 离线 CLI（契约判据同行）',
+    run() {
+      const receipts = read('src/receipts.ts');
+      const contractTest = read('tests/contract/auditBundle.test.ts');
+      const cli = exists('scripts/verifyBundle.mjs');
+      const research = exists('docs/RESEARCH-2026-11B.md') ? read('docs/RESEARCH-2026-11B.md') : '';
+      const ok =
+        receipts.includes('buildAuditBundle') &&
+        receipts.includes('verifyAuditBundle') &&
+        receipts.includes('auditBundleDigest') &&
+        contractTest.includes('m16-bundle-roundtrip') &&
+        contractTest.includes('m16-bundle-tamper') &&
+        contractTest.includes('m16-bundle-graph') &&
+        contractTest.includes('m16-bundle-signature') &&
+        cli &&
+        research.includes('## 9. 交付形态');
+      return {
+        ok,
+        detail: `exports=${String(receipts.includes('buildAuditBundle'))} contract=${String(contractTest.includes('m16-bundle-roundtrip'))} cli=${String(cli)}`,
       };
     },
   },

@@ -212,11 +212,11 @@ runTask(
 | 一次接入（推荐） | **6 行核心**：选 `workspaceRoot` + `model`，`createOmniKernel` → `runTask` → `capabilities` → `close` | `m11-embed-minimal`：`examples/embed.mjs` 只经顶层、非注释代码 ≤60 行、只调一次 `createOmniKernel` |
 | 手动接线 | 约 25 行 `ConfigFactory` + 3 行工作台 + 4 行 MCP + 回执签发/导出各若干行；每多一种能力就多一段胶水 | `examples/headless.mjs` 保留为对照 |
 
-`tests/contract/embedOneCall.test.ts`（13 例）把「一次接入 = 全部能力」逐项钉住：工具回合、
+`tests/contract/embedOneCall.test.ts`（14 例）把「一次接入 = 全部能力」逐项钉住：工具回合、
 工作台投影/重启后发现历史会话、审计包真实验签、MCP 客户端连接/反注册、MCP 服务端发布、
 显式事件扇出、未签名回执语义、`config` 透传、非回环无令牌 fail-closed、遥测哈希链落盘、
-回执跨重启续链/篡改拒绝/丢钥拒绝、运行级执行证书签发与复核。新增能力时**先加进 `./embed`
-的装配与这份判据**，而不是让消费者再写一层。
+回执跨重启续链/篡改拒绝/丢钥拒绝、运行级执行证书签发与复核、审计三件套导出。
+新增能力时**先加进 `./embed` 的装配与这份判据**，而不是让消费者再写一层。
 
 ### 1.7 审计闭环：回执跨重启续链
 
@@ -274,6 +274,21 @@ const verdict = verifyExecutionCertificate(events, signed, {
 
 边界（与 M14 一致）：证明完整性/顺序/条数与回执尾绑定，**不**证明事件内容为真；无外部
 witness 时不能防签发方整体重写一份自洽历史。
+
+### 1.9 审计三件套导出
+
+```ts
+const bundle = await kernel.receipts?.exportBundle(); // 可选显式目录
+// <directory>/pack.json     审计包（回执数组）
+// <directory>/trust.json    { kid: SPKI PEM }（自签场景）
+// <directory>/summary.json  链尾摘要签名（未签名链不产出此文件）
+// 第三方零出网复核（两种实现互为对照）：
+//   verifyAuditPack(pack, trust, summary)
+//   node scripts/verifyReceipts.mjs pack.json trust.json
+```
+
+缺省目录是 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>`；`summary.json` 让收证方
+能检出**尾条被改/被删**（线性链自身对尾条没有后继绑定）。
 
 ---
 
@@ -933,6 +948,29 @@ const verdict = verifyExecutionGraph(signedGraph, [
   { events: parentEvents }, { events: childEvents },
 ], { trustStore });
 // 结构要求：单根、无环、每个子节点恰一个父；委派哈希未命中 ⇒ DELEGATION_MISMATCH。
+```
+
+### 5.7 审计包（单文件离线交付，`@omniharness/kernel/receipts`）
+
+把「事件流 + 执行证书 + 回执链 + 执行图」打成一个可交付的 JSON，第三方一次复核：
+
+```ts
+import { buildAuditBundle, signAuditBundle, verifyAuditBundle, auditBundleDigest } from '@omniharness/kernel/receipts';
+
+const bundle = buildAuditBundle({
+  runs: [
+    { events: rootEvents, receipts: rootChain.export() },
+    { events: childEvents, receipts: childChain.export() },
+  ],
+  graph,                                  // 可选：M15 执行图
+  exportedAt: '2026-11-06T00:00:00.000Z',
+});
+const signed = await signAuditBundle(bundle, signer);   // 可选：整包签名
+const verdict = verifyAuditBundle(signed, { trustStore }); // 事件证书/回执链/图/签名一次跑完
+auditBundleDigest(bundle);                                // 供外部公告/锚定
+
+// 命令行离线复核（零出网）
+// node scripts/verifyBundle.mjs bundle.json trust.json
 ```
 
 ---

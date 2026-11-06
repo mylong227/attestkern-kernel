@@ -2,6 +2,17 @@
 
 ## 0.1.0-alpha.6 — 2026-11-04
 
+### Added（审计包：单文件离线交付，M16，2026-11-06）
+
+- **`buildAuditBundle` / `verifyAuditBundle` / `signAuditBundle` / `auditBundleDigest`**
+  （`@omniharness/kernel/receipts`）：把「事件流 + 执行证书 + 回执链 + 执行图」打成一个
+  可交付 JSON，一次复核四层——事件完整性/顺序/条数、回执链尾绑定（含验签）、执行图
+  （节点/委派锚定/单根无环）、整包签名；逐层问题码可读。
+- **离线 CLI**：`node scripts/verifyBundle.mjs bundle.json trust.json`（零出网；
+  0=通过 / 1=复核失败 / 2=输入非法）。
+- 判据：`tests/contract/auditBundle.test.ts`（4 例：roundtrip / 事件篡改 / 回执篡改+重复会话 /
+  图缺失 / 签名伪造）；研究底稿 §9；ROADMAP `m16-audit-bundle`。
+
 ### Added（执行图谱系：多智能体可验证，M15，2026-11-06）
 
 - **`ExecutionGraph`**（`@omniharness/kernel/receipts`）：节点 = 每次运行的执行证书，
@@ -83,6 +94,10 @@
   落盘 `{certificate, signature}`（事件 Merkle 根 + 回执链尾 + 工具面摘要）；也可显式
   `kernel.certificate(sessionId)`。收证方用 `verifyExecutionCertificate(events, signed, {trustStore, receipt})`
   离线复核；改事件/删事件/换顺序/链尾不符均可检出。判据 `m11-embed-execution-certificate`。
+- **审计三件套导出**：`kernel.receipts.exportBundle(dir?)` 一次写出 `pack.json` +
+  `trust.json` +（有签名时）`summary.json`，第三方可直接用 `verifyAuditPack(pack, trust, summary)`
+  或独立实现 `scripts/verifyReceipts.mjs` 离线复核；尾条被改/删由摘要的 `EXPECTED_MISMATCH` 检出。
+  判据 `m11-embed-audit-bundle`。
 - 判据：`tests/contract/embedOneCall.test.ts`（工具回合 + 工作台投影 + 审计包真实验签 +
   MCP 客户端连接/反注册 + MCP 服务端健康与关端口 + 事件扇出 + 未签名语义 + config 透传 +
   非回环无令牌 fail-closed）；`m11-embed-minimal` 机检示例只经顶层、≤60 行、只调一次

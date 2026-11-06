@@ -23,6 +23,7 @@ export type {
   OmniKernelMcpServeHandle,
   OmniKernelMcpServeOptions,
   OmniKernelReceiptOptions,
+  OmniKernelReceiptBundle,
   OmniKernelReceiptsHandle,
   OmniKernelTelemetryOptions,
   OmniKernelWorkbenchHandle,
