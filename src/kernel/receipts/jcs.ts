@@ -54,6 +54,13 @@ function serializeString(value: string): string {
       out += `\\u${code.toString(16).padStart(4, '0')}`;
       continue;
     }
+    // 孤立代理项（lone surrogate）：for...of 按码点迭代，合法代理对已合成 > 0xFFFF 的码点；
+    // 因此落在 D800–DFFF 的码点一定是孤立项。裸写会产出非法 UTF-8（Node 编码器替换为
+    // U+FFFD，哈希与合规实现不一致）。JSON.stringify 自 ES2019 起同样转义为 \uXXXX。
+    if (code >= 0xd800 && code <= 0xdfff) {
+      out += `\\u${code.toString(16).padStart(4, '0')}`;
+      continue;
+    }
     out += ch;
   }
   return `${out}"`;
@@ -80,6 +87,14 @@ function serialize(value: unknown): string {
     case 'object': {
       if (Array.isArray(value)) {
         return `[${value.map((v) => serialize(v)).join(',')}]`;
+      }
+      // 只接受纯 JSON 对象：Date/Map/类实例会被 JSON 语义静默变成 `{}`，
+      // 那等于让哈希覆盖一个空对象（JCS-1，2026-11-06）。RFC 8785 的输入域是 I-JSON。
+      const proto = Object.getPrototypeOf(value) as object | null;
+      if (proto !== null && proto !== Object.prototype) {
+        throw new JcsError(
+          `对象原型 ${proto.constructor?.name ?? 'unknown'} 不是纯 JSON 对象（Date/Map/类实例须先显式转成 plain object）`,
+        );
       }
       const record = value as Record<string, unknown>;
       const keys = Object.keys(record).sort();

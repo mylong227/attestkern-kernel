@@ -53,7 +53,12 @@ export interface ReceiptChainOptions {
 export class ReceiptChain implements ReceiptChainPort {
   private readonly receipts: ActionReceipt[] = [];
   private readonly tailHashes: string[] = [];
-  private readonly queue: Promise<unknown> = Promise.resolve();
+  /**
+   * 互斥队列的队尾（**必须可赋值**）：append 把新的 run 接到队尾后再把队尾前移。
+   * 2026-11-06 修复：旧实现 `readonly queue` 只读不写，异步 signer/anchor 下
+   * 8 个并发 append 全部读到同一 seq/prev，链分叉成 8 条（verifyAuditPack 报 SEQ_GAP）。
+   */
+  private queue: Promise<unknown> = Promise.resolve();
 
   public constructor(private readonly options: ReceiptChainOptions) {
     if (options.issuerId.trim() === '') {
@@ -65,9 +70,10 @@ export class ReceiptChain implements ReceiptChainPort {
   public append(request: ReceiptAppendRequest): Promise<ActionReceipt> {
     // 互斥序列化：链式 promise 保证并发 append 的前驱哈希取值与落链原子（m5-chain-linear）。
     const run = this.queue.then(() => this.appendSync(request));
-    this.queue.then(
+    // 队尾前移：`appendSync` 可能因 signer/anchor 抛错，队列本身必须继续（失败的那条由调用方接住）。
+    this.queue = run.then(
       () => undefined,
-      () => undefined, // appendSync 不抛；兜底保证队列不断
+      () => undefined,
     );
     return run;
   }

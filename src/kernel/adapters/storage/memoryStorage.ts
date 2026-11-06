@@ -43,7 +43,13 @@ export class MemoryStorage implements StoragePort {
     events: readonly SessionEvent[],
     fromCount: number,
   ): Promise<void> {
-    const bucket = this.buckets.get(sessionId) ?? [];
+    // 桶不存在时必须**先登记**再 push：旧实现 `?? []` 建的是临时数组，push 完就丢，
+    // `append(id, [...], 0)` 会静默成功却什么都没存（2026-11-06 修复，ST-1）。
+    let bucket = this.buckets.get(sessionId);
+    if (bucket === undefined) {
+      bucket = [];
+      this.buckets.set(sessionId, bucket);
+    }
     if (bucket.length !== fromCount) {
       throw new Error(
         `memory 追加前置校验失败：桶内条数与声明不符（桶内=${String(bucket.length)}，声明=${String(fromCount)}）`,

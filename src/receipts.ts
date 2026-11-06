@@ -29,6 +29,7 @@ export type {
 export type { AnchorPort } from './contracts/ports/receipts/anchorPort.ts';
 export type {
   AuditPack,
+  AuditPackExpectation,
   AuditPackVerdict,
   ReceiptProblem,
   ReceiptProblemCode,

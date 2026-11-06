@@ -39,10 +39,20 @@ export class ServerAuthGuard {
   private readonly token: string;
 
   /**
-   * @param token 期望令牌（空/未提供表示不启用鉴权；仅在回环绑定时允许）。
+   * 显式允许的非回环 Origin（精确匹配；`'*'` = 全放行，仅限调用方显式配置 CORS 时）。
+   *
+   * 默认空 = 只允许回环页面（旧行为）。没有它，`corsOrigin: 'https://app.example.com'`
+   * 这类选项只能写 CORS 头、请求仍被 Origin 防线 401——选项是死的（MCP-3，2026-11-06）。
    */
-  public constructor(token?: string | undefined) {
+  private readonly allowedOrigins: ReadonlySet<string>;
+
+  /**
+   * @param token 期望令牌（空/未提供表示不启用鉴权；仅在回环绑定时允许）。
+   * @param allowedOrigins 显式允许的非回环 Origin（缺省空；`'*'` 全放行）。
+   */
+  public constructor(token?: string | undefined, allowedOrigins: readonly string[] = []) {
     this.token = (token ?? '').trim();
+    this.allowedOrigins = new Set(allowedOrigins.map((origin) => origin.trim()).filter(Boolean));
   }
 
   /**
@@ -113,7 +123,7 @@ export class ServerAuthGuard {
     }
     // 浏览器跨源防线：本地服务的 RPC/WS 能驱动 agent，任意网页都能向 127.0.0.1 发请求。
     // 无 Origin（CLI/curl）放行；有 Origin 则必须来自回环页面（http(s)://127.0.0.1 / localhost / [::1]）。
-    if (!ServerAuthGuard.originAllowed(request)) {
+    if (!this.originAllowed(request)) {
       return false;
     }
     if (!this.enabled) {
@@ -139,13 +149,16 @@ export class ServerAuthGuard {
 
   /**
    * 校验请求的 `Origin`（仅在浏览器会带；无 Origin 视为非浏览器客户端）。
+   *
+   * 规则：无 Origin ⇒ 放行；显式允许列表（含 `'*'`）优先；否则只认回环 http(s) 页面。
    * @param request 原始请求
-   * @returns 无 Origin 或 Origin 为回环 http(s) 页面时为 true
+   * @returns 允许时为 true
    */
-  private static originAllowed(request: IncomingMessage): boolean {
+  private originAllowed(request: IncomingMessage): boolean {
     const origin = request.headers['origin'];
     if (origin === undefined) return true;
     if (typeof origin !== 'string') return false;
+    if (this.allowedOrigins.has('*') || this.allowedOrigins.has(origin)) return true;
     try {
       const url = new URL(origin);
       return (

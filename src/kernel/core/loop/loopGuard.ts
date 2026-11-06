@@ -529,12 +529,15 @@ export class LoopGuard {
    * @param {unknown} value
    * @returns {unknown}
    */
-  public static maskValue(value: unknown): unknown {
+  public static maskValue(value: unknown, depth = 0): unknown {
+    // 深度上限：嵌套工具参数可达 1,800+ 层（JSON.parse 接受 1 万层），无上限时递归本身
+    // 就会 RangeError。超过 64 层按不透明值归一，签名仍稳定且不抛。
+    if (depth > 64) return '<depth-limited>';
     if (value === null || value === undefined) {
       return null;
     }
     if (Array.isArray(value)) {
-      return value.map(LoopGuard.maskValue);
+      return value.map((entry) => LoopGuard.maskValue(entry, depth + 1));
     }
     if (typeof value === 'object') {
       const out: Record<string, unknown> = {};
@@ -543,7 +546,7 @@ export class LoopGuard {
           out[key] = '<volatile>';
           continue;
         }
-        out[key] = LoopGuard.maskValue((value as Record<string, unknown>)[key]);
+        out[key] = LoopGuard.maskValue((value as Record<string, unknown>)[key], depth + 1);
       }
       return out;
     }
@@ -582,7 +585,15 @@ export class LoopGuard {
    * @returns 规范化后的 JSON 字符串签名（同意图调用恒相同）。
    */
   public static canonicalArgs(args: Record<string, unknown>): string {
-    return JSON.stringify(LoopGuard.maskValue(args));
+    try {
+      return JSON.stringify(LoopGuard.maskValue(args));
+    } catch (error) {
+      // 守卫本身绝不能让回合失败：JSON.parse 能接受 1 万层嵌套，而 JSON.stringify 在
+      // ~1,800 层就 RangeError（2026-11-06 压测复现，深嵌套工具参数会整轮失败）。
+      // 退化指纹只保留顶层键，保证「不抛」优先；同一回合内的重复检测阈值仍生效。
+      const keys = Object.keys(args).sort().join(',');
+      return `[uncanonicalizable:${error instanceof Error ? error.name : 'unknown'}:${keys}]`;
+    }
   }
 }
 

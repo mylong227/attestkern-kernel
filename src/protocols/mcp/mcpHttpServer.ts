@@ -32,6 +32,7 @@ import { McpProtocol } from './mcpProtocol.ts';
 import { McpServer, type McpServerOptions } from './mcpServer.ts';
 import { McpSseResponseTransport } from './mcpSseResponseTransport.ts';
 import {
+  CORS_ORIGIN_LOOPBACK_ECHO,
   acceptsMediaType,
   applyCorsHeaders,
   headerMismatchOf,
@@ -49,6 +50,12 @@ import {
   type McpHttpServerConfig,
   type NormalizedHttpConfig,
 } from './mcpHttpSupport.ts';
+
+/** `corsOrigin` → 鉴权守卫的 Origin 白名单（loopback 哨兵 = 仅回环，旧行为）。 */
+function originAllowlistOf(corsOrigin: string): readonly string[] {
+  if (corsOrigin === CORS_ORIGIN_LOOPBACK_ECHO) return [];
+  return [corsOrigin]; // 精确 origin，或 '*'（显式自担风险）
+}
 
 /** JSON-RPC 解析错误码。 */
 const ERROR_PARSE = -32700;
@@ -119,7 +126,7 @@ export class McpHttpServer {
   private readonly sse = new Map<RequestId, ServerResponse>();
   /** `close()` 的幂等缓存。 */
   private closePromise: Promise<void> | undefined;
-  /** 暴露守卫（Bearer 令牌鉴权；配置了令牌时全端点生效）。 */
+  /** 暴露守卫（Bearer 令牌鉴权；配置了令牌时实际请求全端点生效，OPTIONS 预检免鉴权）。 */
   private readonly guard: ServerAuthGuard;
   /** 服务端响应流唯一键序列（防客户端 id 复用导致响应串线）。 */
   private streamSeq = 0;
@@ -135,7 +142,10 @@ export class McpHttpServer {
       token: config.token ?? process.env[ServerAuthGuard.TOKEN_ENV] ?? '',
     });
     this.info = options.serverInfo ?? { name: 'omniharness', version: '0.1.0' };
-    this.guard = new ServerAuthGuard(this.config.token);
+    this.guard = new ServerAuthGuard(
+      this.config.token,
+      originAllowlistOf(this.config.corsOrigin),
+    );
     this.transport = new McpSseResponseTransport((frame) => {
       log.warn('mcp.http.unrouted', { event: frame.event });
     });
@@ -201,18 +211,14 @@ export class McpHttpServer {
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     try {
       applyCorsHeaders(response, this.config.corsOrigin, headerText(request, 'origin'));
-      // 令牌鉴权（2026-10-27 审计收口）：配置了令牌时**所有**方法（含健康/预检）都要求
-      // Bearer/`?token=`；未配置令牌时仅回环绑定为默认形态（非回环已在 listen() 拒绝）。
-      if (this.guard.enabled && !this.guard.verify(request)) {
-        this.respondError(
-          response,
-          401,
-          ERROR_INVALID_REQUEST,
-          'unauthorized：需要 Authorization: Bearer <token>（或 ?token=）',
-        );
+      // 路径先解析：预检也要限定在 MCP 端点，未知路径照旧 404。
+      let url: URL;
+      try {
+        url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
+      } catch {
+        this.respondError(response, 400, McpProtocol.ERROR_INVALID_PARAMS, '非法的请求 URL');
         return;
       }
-      const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
       if (!matchesHttpPath(url.pathname, this.config.path)) {
         this.respondError(
           response,
@@ -222,8 +228,21 @@ export class McpHttpServer {
         );
         return;
       }
+      // CORS 预检**必须免鉴权**（MCP-3）：浏览器预检不携带凭据；旧实现先鉴权再分支，
+      // 带令牌的服务器让所有浏览器 Bearer 客户端在预检阶段就 401。实际请求仍全量鉴权。
       if (request.method === 'OPTIONS') {
         this.respondOptions(response);
+        return;
+      }
+      // 令牌鉴权（2026-10-27 审计收口）：配置了令牌时实际请求（含 GET 健康）都要求
+      // Bearer/`?token=`；未配置令牌时仅回环绑定为默认形态（非回环已在 listen() 拒绝）。
+      if (this.guard.enabled && !this.guard.verify(request)) {
+        this.respondError(
+          response,
+          401,
+          ERROR_INVALID_REQUEST,
+          'unauthorized：需要 Authorization: Bearer <token>（或 ?token=）',
+        );
         return;
       }
       if (request.method === 'GET') {

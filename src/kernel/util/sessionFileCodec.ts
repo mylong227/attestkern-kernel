@@ -20,13 +20,25 @@ export class SessionFileCodec {
 
   /**
    * 把 sessionId 编码成可落盘的文件名基名。
+   *
+   * 空串有独立编码（`%00`）：旧实现把 `''` 与字面量 `'_'` 都映射到 `_.jsonl`，
+   * 两个会话会静默互相覆盖（2026-11-06 压测复现，ST-1 同批）。文件名长度超过
+   * 200 字节时直接抛可行动错误——让文件系统先报 `ENOENT` 只会在重启后才暴露。
    * @param sessionId 原始会话标识（可能是合成 key）。
    * @returns 可安全用于 Windows/POSIX 文件名的基名。
+   * @throws sessionId 编码后超过 200 字节（绝大多数文件系统安全边界）。
    */
   public static encode(sessionId: string): string {
-    if (sessionId === '') return '_';
-    if (!SessionFileCodec.WINDOWS_ILLEGAL.test(sessionId)) return sessionId;
-    return encodeURIComponent(sessionId);
+    if (sessionId === '') return '%00';
+    const encoded = SessionFileCodec.WINDOWS_ILLEGAL.test(sessionId)
+      ? encodeURIComponent(sessionId)
+      : sessionId;
+    if (encoded.length > 200) {
+      throw new Error(
+        `sessionId 过长：编码后 ${String(encoded.length)} 字节（上限 200）；请使用短 id 或哈希后再落盘`,
+      );
+    }
+    return encoded;
   }
 
   /**

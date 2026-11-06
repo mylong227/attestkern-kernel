@@ -15,6 +15,7 @@ import type {
 } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type {
   AuditPack,
+  AuditPackExpectation,
   AuditPackVerdict,
   ReceiptProblem,
   ReceiptProblemCode,
@@ -136,33 +137,126 @@ function verifyOne(
   return { verdict, problems };
 }
 
+/** JSON 对象（非 null、非数组）。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * 回执信封的形状守卫（fail-closed：形状非法 ⇒ MALFORMED_PACK，不抛裸异常）。
+ *
+ * 复核器是公开 API、且工作台 `/api/audit/verify` 直接喂外部 JSON——`pack.receipts.length`
+ * 或 `receipt.payload.seq` 的裸解引用会把客户端错误变成 500。形状检查只做**结构**，
+ * 语义仍由 {@link verifyOne} 判定。
+ * @param value 未知值。
+ * @returns 是 ActionReceipt 形状时为 true。
+ */
+function isReceiptShape(value: unknown): value is ActionReceipt {
+  if (!isRecord(value)) return false;
+  const payload = value['payload'];
+  if (!isRecord(payload)) return false;
+  if (typeof payload['seq'] !== 'number' || !Number.isInteger(payload['seq'])) return false;
+  if (typeof payload['previousReceiptHash'] !== 'string') return false;
+  if (typeof payload['receiptId'] !== 'string') return false;
+  const signature = value['signature'];
+  if (signature !== null) {
+    if (!isRecord(signature)) return false;
+    if (signature['alg'] !== 'EdDSA' && signature['alg'] !== 'ES256') return false;
+    if (typeof signature['kid'] !== 'string' || typeof signature['value'] !== 'string') return false;
+  }
+  const anchors = value['anchors'];
+  if (
+    !Array.isArray(anchors) ||
+    !anchors.every(
+      (anchor) =>
+        isRecord(anchor) &&
+        (anchor['kind'] === 'rfc3161' || anchor['kind'] === 'ots') &&
+        typeof anchor['anchoredAt'] === 'string' &&
+        typeof anchor['token'] === 'string',
+    )
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/** 包级形状非法时的统一结论（ok/compliant 双 false，问题码可机读）。 */
+function malformed(detail: string): AuditPackVerdict {
+  return {
+    ok: false,
+    receiptCount: 0,
+    compliant: false,
+    signatureChecked: false,
+    problems: [{ code: 'MALFORMED_PACK', seq: 0, detail }],
+    verdicts: [],
+  };
+}
+
 /**
  * 离线复核一个审计包（零出网）。
  * @param pack 审计包。
  * @param trustStore 可选信任根（kid → 公钥）。
+ * @param expected 可选可信摘要（条数 + 尾哈希）：给出时尾截断/尾篡改可检出。
  * @returns 整包结论（`compliant` = 链完整 + 全部锚定 + 签名全部被检查且有效）。
  */
-export function verifyAuditPack(pack: AuditPack, trustStore?: TrustStore): AuditPackVerdict {
+export function verifyAuditPack(
+  pack: AuditPack,
+  trustStore?: TrustStore,
+  expected?: AuditPackExpectation,
+): AuditPackVerdict {
+  // 公开 API 的运行时兜底：TS 调用方受类型保护，JS/HTTP 调用方不受——形状非法必须 fail-closed。
+  if (!isRecord(pack) || !Array.isArray(pack.receipts)) {
+    return malformed('审计包必须是 {receipts: ActionReceipt[]}（收到 null/非数组）');
+  }
+  const receipts = pack.receipts;
   const problems: ReceiptProblem[] = [];
   const verdicts: ReceiptVerdict[] = [];
   let previousHash = GENESIS_HASH;
-  for (let i = 0; i < pack.receipts.length; i++) {
-    const receipt = pack.receipts[i];
-    if (receipt === undefined) continue;
+  let tailHash = GENESIS_HASH;
+  for (let i = 0; i < receipts.length; i++) {
+    const receipt = receipts[i];
+    if (!isReceiptShape(receipt)) {
+      problems.push({
+        code: 'MALFORMED_PACK',
+        seq: i + 1,
+        detail: `第 ${String(i + 1)} 条回执形状非法（payload/anchors/signature 缺失或类型不符）`,
+      });
+      continue;
+    }
     const { verdict, problems: one } = verifyOne(receipt, previousHash, i + 1, trustStore);
     verdicts.push(verdict);
     problems.push(...one);
-    previousHash = payloadHashOf(receipt.payload);
+    tailHash = payloadHashOf(receipt.payload);
+    previousHash = tailHash;
+  }
+  // 带外可信摘要：线性链自身无法检出尾条被改/被删（尾条没有下一条来绑定它）。
+  if (expected !== undefined) {
+    if (receipts.length !== expected.receiptCount) {
+      problems.push({
+        code: 'EXPECTED_MISMATCH',
+        seq: 0,
+        detail: `回执条数不符：期望 ${String(expected.receiptCount)}，实际 ${String(receipts.length)}（尾截断/追加）`,
+      });
+    }
+    if (tailHash !== expected.tailHash) {
+      problems.push({
+        code: 'EXPECTED_MISMATCH',
+        seq: 0,
+        detail: `尾条 payloadHash 不符：期望 ${expected.tailHash.slice(0, 12)}…，实际 ${tailHash.slice(0, 12)}…（尾条被改）`,
+      });
+    }
   }
   const chainOkAll = verdicts.every((v) => v.chainOk);
-  const anchoredAll = pack.receipts.length > 0 && verdicts.every((v) => v.anchored);
+  const anchoredAll = receipts.length > 0 && verdicts.length === receipts.length && verdicts.every((v) => v.anchored);
   const signedAll = verdicts.every((v) => v.signatureChecked && v.signatureValid === true);
-  // 问题分两层：结构类（链/哈希/验签）决定 ok；合规档类（锚定/来源未证明）只压 compliant——
+  // 问题分两层：结构类（链/哈希/验签/形状）决定 ok；合规档类（锚定/来源未证明）只压 compliant——
   // 一条「链完整但没锚定」的包是**真包**（ok），只是不满足合规档。
-  const structural = problems.filter((p) => p.code !== 'NOT_ANCHORED' && p.code !== 'ANCHOR_MISMATCH' && p.code !== 'UNPROVEN_ORIGIN');
+  const structural = problems.filter(
+    (p) => p.code !== 'NOT_ANCHORED' && p.code !== 'ANCHOR_MISMATCH' && p.code !== 'UNPROVEN_ORIGIN',
+  );
   return {
     ok: structural.length === 0 && chainOkAll,
-    receiptCount: pack.receipts.length,
+    receiptCount: receipts.length,
     compliant: problems.length === 0 && chainOkAll && anchoredAll && signedAll,
     signatureChecked: verdicts.length > 0 && verdicts.every((v) => v.signatureChecked),
     problems,

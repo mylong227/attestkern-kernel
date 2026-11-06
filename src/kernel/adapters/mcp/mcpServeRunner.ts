@@ -219,9 +219,15 @@ export class McpServeRunner {
    * @returns 永不 resolve 的 Promise（常驻服务）
    */
   private runFallback(options: McpServeOptions): Promise<number> {
+    // 门禁不因实现切换而丢失（MCP-1）：调用方通常只传 `gate`（给 SDK 路径用），
+    // 回退路径若只读 `fallbackGate` 就会把审批/沙箱整个丢掉。缺省把 `gate` 提为回退门禁。
+    const normalized: McpServeOptions =
+      options.fallbackGate === undefined && options.gate !== undefined
+        ? { ...options, fallbackGate: options.gate }
+        : options;
     const factory = this.deps.createFallbackServer;
     if (factory !== undefined) {
-      factory(options);
+      factory(normalized);
       return new Promise(() => undefined);
     }
     const transport = new LineTransport(
@@ -233,11 +239,11 @@ export class McpServeRunner {
     );
     new McpServer({
       transport,
-      tools: options.fallbackTools ?? options.tools,
-      context: options.context,
-      gate: options.fallbackGate,
-      serverInfo: options.serverInfo ?? McpServeRunner.DEFAULT_INFO,
-      ...(options.inputRequired !== undefined ? { inputRequired: options.inputRequired } : {}),
+      tools: normalized.fallbackTools ?? normalized.tools,
+      context: normalized.context,
+      gate: normalized.fallbackGate,
+      serverInfo: normalized.serverInfo ?? McpServeRunner.DEFAULT_INFO,
+      ...(normalized.inputRequired !== undefined ? { inputRequired: normalized.inputRequired } : {}),
     });
     return new Promise(() => undefined);
   }

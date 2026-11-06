@@ -59,6 +59,13 @@ export interface WorkbenchListenAddress {
 
 const HEARTBEAT_MS = 15_000;
 const BODY_LIMIT_BYTES = 1_048_576;
+/**
+ * 单个 SSE 客户端的待发缓冲上限（8 MiB）。慢/挂起客户端（浏览器标签页休眠、网络停顿）
+ * 不设上限时，`response.write()` 把整条事件流堆在进程内存里——一个卡住的订阅者就能
+ * 让宿主 OOM（2026-11-06 压测：50 个已中断但未退订的客户端 + 20k 事件 ⇒ RSS +1.47 GB）。
+ * 超限即断开该客户端：EventSource 会自动重连并带 Last-Event-ID 续传，数据不丢。
+ */
+const SSE_MAX_BACKLOG_BYTES = 8 * 1024 * 1024;
 const CORS_LOOPBACK_ECHO = 'loopback';
 const SSE_RETRY_MS = 3_000;
 
@@ -78,10 +85,14 @@ export class WorkbenchServer {
   public readonly hub: WorkbenchHub;
   private readonly storage: StoragePort;
   private readonly host: string;
+  /** 调用方声明的监听端口（0 = 内核分配；2026-11-06 修复：旧实现硬编码 0，配置端口被忽略）。 */
+  private readonly requestedPort: number;
   private readonly corsOrigin: string;
   private readonly discoverSessions: (() => Promise<readonly string[]>) | undefined;
   private readonly guard: ServerAuthGuard;
   private readonly http: Server;
+  /** `close()` 的幂等缓存（与 McpHttpServer 同口径：重复/并发 close 共用同一个 promise）。 */
+  private closePromise: Promise<void> | undefined;
   /** 活跃 SSE 响应（优雅 close：先 end 全部，否则 node:http 的 close 被长连接挂死）。 */
   private readonly activeSse = new Set<ServerResponse>();
 
@@ -89,9 +100,15 @@ export class WorkbenchServer {
     this.hub = hub;
     this.storage = options.storage;
     this.host = options.http.host;
+    this.requestedPort = options.http.port;
     this.corsOrigin = options.corsOrigin ?? CORS_LOOPBACK_ECHO;
     this.discoverSessions = options.discoverSessions;
-    this.guard = new ServerAuthGuard(token);
+    // 显式 corsOrigin 必须同时进入 Origin 防线（MCP-3 同型缺陷）：否则 CORS 头放行了、
+    // ServerAuthGuard 仍按「非回环 Origin」401，选项等于装饰品。
+    this.guard = new ServerAuthGuard(
+      token,
+      this.corsOrigin === CORS_LOOPBACK_ECHO ? [] : [this.corsOrigin],
+    );
     this.http = createServer((request, response) => {
       response.on('error', () => {
         // 客户端提前断开时写响应会触发 'error'（httpServer.ts 同一课）：无监听会被 Node 22
@@ -120,7 +137,7 @@ export class WorkbenchServer {
     ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
     return new Promise((resolve, reject) => {
       this.http.once('error', reject);
-      this.http.listen(0, this.host, () => {
+      this.http.listen(this.requestedPort, this.host, () => {
         const address = this.http.address();
         if (address === null || typeof address === 'string') {
           reject(new Error('工作台服务器监听地址异常'));
@@ -140,11 +157,15 @@ export class WorkbenchServer {
    * 长连接不 end 服务器就永远关不掉（真实 UI 常驻 SSE，这是上线必修项）。
    */
   public async close(): Promise<void> {
-    for (const response of [...this.activeSse]) response.end();
-    this.activeSse.clear();
-    return new Promise((resolve, reject) => {
+    // 幂等：重复/并发 close 共用同一个 promise；未监听时是 no-op（不是 ERR_SERVER_NOT_RUNNING 拒绝）。
+    if (this.closePromise !== undefined) return this.closePromise;
+    if (!this.http.listening) return Promise.resolve();
+    this.closePromise = new Promise((resolve, reject) => {
+      for (const response of [...this.activeSse]) response.end();
+      this.activeSse.clear();
       this.http.close((error) => (error === undefined ? resolve() : reject(error)));
     });
+    return this.closePromise;
   }
 
   /** 真实端口（未 listen 时 undefined；port 0 场景由内核分配）。 */
@@ -192,7 +213,15 @@ export class WorkbenchServer {
   // ---- 请求路由 ----
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    const url = new URL(request.url ?? '/', 'http://localhost');
+    // URL 解析必须在 try 内：绝对形式请求目标（代理合法形态）如 `http://[` 会让 `new URL`
+    // 抛 ERR_INVALID_URL；旧实现放在 try 外 + `void this.handle()` ⇒ 未处理拒绝，Node 22 直接退出。
+    let url: URL;
+    try {
+      url = new URL(request.url ?? '/', 'http://localhost');
+    } catch {
+      this.json(response, 400, { error: '非法请求 URL' });
+      return;
+    }
     const path = url.pathname;
     try {
       this.applyCors(request, response);
@@ -214,7 +243,12 @@ export class WorkbenchServer {
       }
       const sessionMatch = /^\/api\/sessions\/([^/]+)(\/(events|state|answers))?$/.exec(path);
       if (sessionMatch !== null) {
-        const sessionId = decodeURIComponent(sessionMatch[1] ?? '');
+        let sessionId: string;
+        try {
+          sessionId = decodeURIComponent(sessionMatch[1] ?? '');
+        } catch {
+          throw new HttpError(400, '会话 id 不是合法的 URL 编码');
+        }
         const sub = sessionMatch[3];
         if (sub === undefined && request.method === 'GET') {
           const events = await this.sessionEvents(sessionId);
@@ -231,11 +265,30 @@ export class WorkbenchServer {
           return;
         }
         if (sub === 'answers' && request.method === 'POST') {
-          const body = (await readJson(request)) as { answers?: AskAnswer[] };
-          if (!Array.isArray(body.answers)) {
+          const body = await readJson(request);
+          if (!isRecord(body) || !Array.isArray(body['answers'])) {
             throw new HttpError(400, 'body 必须是 {answers: AskAnswer[]}');
           }
-          if (!this.hub.answer(sessionId, body.answers)) {
+          const answers = body['answers'];
+          if (!answers.every(isAskAnswer)) {
+            throw new HttpError(400, 'answers 的每一项必须是 {id, selected[], custom?}');
+          }
+          const pending = this.hub.pendingAsk(sessionId);
+          if (pending === undefined) {
+            this.json(response, 409, { error: '该会话没有挂起提问' });
+            return;
+          }
+          // 回答必须**恰好**覆盖当前挂起问题：错位/过期/重复一律 409（文档承诺，且防把旧答案喂给模型）。
+          const expected = new Set(pending.questions.map((question) => question.id));
+          const given = answers.map((answer) => answer.id);
+          const exact =
+            given.length === expected.size &&
+            new Set(given).size === given.length &&
+            given.every((id) => expected.has(id));
+          if (!exact) {
+            throw new HttpError(409, '回答与当前挂起提问不匹配（错位 / 过期 / 重复）');
+          }
+          if (!this.hub.answer(sessionId, answers)) {
             this.json(response, 409, { error: '该会话没有挂起提问' });
             return;
           }
@@ -246,11 +299,14 @@ export class WorkbenchServer {
         throw new HttpError(405, `${String(request.method)} 不适用于 ${path}`);
       }
       if (request.method === 'POST' && path === '/api/audit/verify') {
-        const body = (await readJson(request)) as { pack?: AuditPack; trustStore?: Record<string, string> };
-        if (body.pack === undefined) {
-          throw new HttpError(400, 'body 必须是 {pack, trustStore?}');
+        const body = await readJson(request);
+        if (!isRecord(body) || !isAuditPack(body['pack'])) {
+          throw new HttpError(400, 'body 必须是 {pack, trustStore?}（pack.receipts 必须是数组）');
         }
-        const verdict: AuditPackVerdict = verifyAuditPack(body.pack, body.trustStore);
+        const verdict: AuditPackVerdict = verifyAuditPack(
+          body['pack'],
+          isRecord(body['trustStore']) ? (body['trustStore'] as Record<string, string>) : undefined,
+        );
         this.json(response, 200, verdict);
         return;
       }
@@ -321,7 +377,7 @@ export class WorkbenchServer {
     const headerId = request.headers['last-event-id'];
     const fromQuery = url.searchParams.get('from');
     const rawResume = typeof headerId === 'string' && /^\d+$/.test(headerId) ? headerId : fromQuery;
-    const lastSent = rawResume !== null && /^\d+$/.test(rawResume) ? Number(rawResume) : undefined;
+    let lastSent = rawResume !== null && /^\d+$/.test(rawResume) ? Number(rawResume) : undefined;
     response.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-transform',
@@ -331,12 +387,27 @@ export class WorkbenchServer {
     response.write(`retry: ${String(SSE_RETRY_MS)}\n\n`);
     this.activeSse.add(response);
     let closed = false;
+    /** 收尾（request close / 背压断连 / 回放失败共用）；在 replay 启动前赋值。 */
+    let finish: () => void = () => undefined;
+    /** 已发送事件 id（回放与直播缓冲可能含同一条：`sessionEvents()` 的历史 ∪ 直播 + buffered）。 */
+    const sentIds = new Set<string>();
     const send = (event: SessionEvent): void => {
       if (closed) return;
       const id = event.seq;
-      if (lastSent !== undefined && (id === undefined || id <= lastSent)) return; // 续传去重
+      if (lastSent !== undefined && id !== undefined && id <= lastSent) return; // 续传去重
+      if (event.id !== '' && sentIds.has(event.id)) return; // 回放/缓冲去重（WB-3）
+      if (event.id !== '') sentIds.add(event.id);
+      if (id !== undefined) lastSent = id;
       const idLine = id === undefined ? '' : `id: ${String(id)}\n`;
-      response.write(`${idLine}event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+      const accepted = response.write(`${idLine}event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);
+      if (!accepted && response.writableLength > SSE_MAX_BACKLOG_BYTES) {
+        // 慢客户端积压超限：断开而不是无限缓冲（重连由 EventSource 自动完成）。
+        log.warn('workbench.sse.backpressure', {
+          sessionId,
+          bufferedBytes: response.writableLength,
+        });
+        finish();
+      }
     };
     // 先订阅（不丢直播），回放期间的在飞事件先进缓冲。
     const buffered: SessionEvent[] = [];
@@ -349,7 +420,7 @@ export class WorkbenchServer {
       if (!closed) response.write(': ping\n\n');
     }, HEARTBEAT_MS);
     heartbeat.unref();
-    const finish = (): void => {
+    finish = (): void => {
       if (closed) return;
       closed = true;
       clearInterval(heartbeat);
@@ -364,6 +435,7 @@ export class WorkbenchServer {
         for (const event of events) send(event);
         replayDone = true;
         for (const event of buffered.splice(0)) send(event);
+        sentIds.clear(); // 回放期去重集到此为止；之后的直播事件不会与历史重叠
       } catch (error) {
         log.warn('workbench.sse.replay_failed', {
           sessionId,
@@ -401,4 +473,29 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
   } catch {
     throw new HttpError(400, 'body 不是合法 JSON');
   }
+}
+
+/** 非数组、非 null 的对象（JSON body 校验的公共前置）。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** 形状校验：与 `AskAnswer` 契约一致（id 非空、selected 为字符串数组、custom 可选字符串）。 */
+function isAskAnswer(value: unknown): value is AskAnswer {
+  if (!isRecord(value)) return false;
+  const id = value['id'];
+  const selected = value['selected'];
+  const custom = value['custom'];
+  return (
+    typeof id === 'string' &&
+    id !== '' &&
+    Array.isArray(selected) &&
+    selected.every((entry) => typeof entry === 'string') &&
+    (custom === undefined || typeof custom === 'string')
+  );
+}
+
+/** 形状校验：审计包至少要有一个 receipts 数组（否则复核器无法给出有意义的结论）。 */
+function isAuditPack(value: unknown): value is AuditPack {
+  return isRecord(value) && Array.isArray(value['receipts']);
 }
