@@ -13,6 +13,9 @@
  *    裁决可用，但 **shell 执行包装未接线**（SandboxManager 2026-10-18 审查）——
  *    选择它们不等于命令真的跑在隔离里；能力表（`SandboxCapabilityTable`）逐条如实描述。
  *  - `PolicySandbox`：危险命令黑名单 + 工作区白名单——**策略层，不是隔离**。
+ *  - `IsolationLadder`（M9 接线）：资产执行的四档信任-隔离阶梯（in-process / vm /
+ *    os-sandbox / wasm），实现 `IsolationPort`；`os-sandbox` 与 `wasm` 档需宿主注入
+ *    执行器，未注入即 `level-unavailable`（绝不假装有该档）。
  */
 export { SandboxCapabilityTable } from './kernel/adapters/sandbox/sandboxCapabilityTable.ts';
 export { WindowsNativeSandbox } from './kernel/adapters/sandbox/windowsNativeSandbox.ts';
@@ -25,3 +28,14 @@ export { RestrictedSandbox } from './kernel/adapters/sandbox/restrictedSandbox.t
 export { SandboxManager } from './kernel/adapters/sandbox/sandboxManager.ts';
 export { NetworkEgressGuard } from './kernel/adapters/sandbox/networkEgressGuard.ts';
 export { MacOsSeatbeltSandbox } from './kernel/adapters/sandbox/macosSeatbeltSandbox.ts';
+export { IsolationLadder } from './kernel/adapters/isolation/isolationLadder.ts';
+export type {
+  IsolationLadderOptions,
+  OsSandboxRunner,
+  WasmRunner,
+} from './kernel/adapters/isolation/isolationLadder.ts';
+export {
+  BuiltinWasmRunner,
+  DEFAULT_MAX_MODULE_BYTES,
+} from './kernel/adapters/isolation/builtinWasmRunner.ts';
+export type { BuiltinWasmRunnerOptions } from './kernel/adapters/isolation/builtinWasmRunner.ts';

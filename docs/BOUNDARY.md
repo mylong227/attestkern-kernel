@@ -115,6 +115,10 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 新增 `ToolRegistryPort`）。现支撑面 **21 个符号 = 15 值 + 6 类型**，全部为基础设施，
 协议层对 `core` / `subagent` 的感知归零。
 
+> 后续（2026-11-04 / M9）：`kernel/composition/a2aBridge.ts` 随 A2A 协议树删除；
+> 其名下的 `FilteredToolPort` 无任何调用方（子代理侧等价实现是 `subagent/toolSubset.ts`），
+> M9 接线审计将其删除。支撑面本身仍为 21 符号（`wiring:check` + `boundary:check` 把守）。
+
 ## 适配器归属裁决（2026-11-03，授权自主裁决；同日执行 laya 迁出）
 
 四组「应用形状」适配器按**保留内核 + 标 `@beta`** 收口。**`adapters/laya` 已于 2026-11-03 执行迁出**

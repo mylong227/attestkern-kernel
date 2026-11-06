@@ -9,12 +9,16 @@
  *
  * 门禁纪律：注入 `gate`（审批 + 沙箱）——**外部 MCP 客户端的工具调用与本地一样
  * 过审批/沙箱/计划态**，不因来自网络侧而豁免（fail-closed 对外一视同仁）。
+ *
+ * MRTR（M9 接线审计）：`inputRequired` 是可选注入点。缺省不装配 ⇒ 服务端不产生
+ * `input_required`（旧行为，legacy 客户端不受影响）；宿主注入
+ * `new McpCompositeInputHandler([...])` 即启用 2026-07-28 的输入往返回路。
  */
 import type { ToolContext } from '../../../contracts/ports/tool/tool.ts';
 import type { OmniHarnessRuntime } from '../../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { McpInputRequiredPort } from '../../../contracts/ports/mcp/mcpInputRequiredPort.ts';
 import type { McpHttpServerConfig } from '../../../protocols/mcp/mcpHttpSupport.ts';
 import { McpHttpServer } from '../../../protocols/mcp/mcpHttpServer.ts';
-import { ToolGate } from '../../core/toolGate.ts';
 
 /** 装配选项。 */
 export interface McpHttpAssemblyOptions {
@@ -26,6 +30,11 @@ export interface McpHttpAssemblyOptions {
   readonly workspaceRoot: string;
   /** 工具面覆盖（缺省用 runtime 的 tools——注入后的工具端口）。 */
   readonly tools?: OmniHarnessRuntime['tools'] | undefined;
+  /**
+   * MRTR live handler（`ask_user` / 审批 / 组合器）。缺省 undefined = 不装配，
+   * 服务端保持「不产生 input_required」的旧行为（显式接线才启用，不静默改语义）。
+   */
+  readonly inputRequired?: McpInputRequiredPort | undefined;
 }
 
 export class McpHttpAssembly {
@@ -44,17 +53,18 @@ export class McpHttpAssembly {
       sessionId: assembly.sessionId ?? 'mcp-serve',
       workspaceRoot: assembly.workspaceRoot,
     };
-    // 门禁与本地主循环同源：外部调用不豁免审批/沙箱/计划态（MCP 桥门禁，见 mcpServer.ts 既有口径）。
-    const gate =
-      runtime.sandbox !== undefined
-        ? new ToolGate(runtime.approvals, runtime.sandbox, undefined, false)
-        : undefined;
+    // 门禁与本地主循环**同一个实例**（MCP-2）：`runtime.gate` 已装配审批/沙箱/计划态/
+    // supervisor/RBAC；旧实现重建 `new ToolGate(approvals, sandbox, …)` 会把后三者丢掉，
+    // 外部 MCP 调用因而绕过 plan mode 与角色策略。
     return new McpHttpServer(
       {
         tools,
         context,
         serverInfo: { name: 'omniharness', version: '0.1.0' },
-        ...(gate !== undefined ? { gate } : {}),
+        gate: runtime.gate,
+        ...(assembly.inputRequired !== undefined
+          ? { inputRequired: assembly.inputRequired }
+          : {}),
       },
       assembly.http,
     );
