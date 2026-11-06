@@ -648,6 +648,10 @@ export class Agent implements AgentPort {
       fragments: this.runtime.config.fragments,
       native: this.runtime.native,
       spiller: this.runtime.spiller,
+      // M19-c：过载降级装配——config.fallbackModel 注入 StepRunner（LR-04 消费点首次接通）。
+      ...(this.runtime.config.fallbackModel !== undefined
+        ? { fallbackModel: this.runtime.config.fallbackModel }
+        : {}),
       ...(this.runtime.attachmentSpiller !== undefined
         ? { attachmentSpiller: this.runtime.attachmentSpiller }
         : {}),

@@ -46,6 +46,8 @@ export interface OmniHarnessConfig {
   /** 回合 token 预算（V2.1 / B4，可选）：累计模型 usage 超限即停止步进交由总结收尾。0/缺省关闭。 */
   readonly turnTokenBudget?: number | undefined;
   readonly model: ModelPort;
+  /** 备用模型（M19，可选）：主模型 529/503 过载时自动切换重试一次；不配则过载走重试/熔断路径。 */
+  readonly fallbackModel?: ModelPort | undefined;
   readonly storage: StoragePort;
   readonly approvals?: ApprovalPort | undefined;
   /**

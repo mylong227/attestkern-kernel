@@ -342,12 +342,39 @@ test('G2. 步级重试超限（连续 3 次 429）仍按回合失败收口（fai
 });
 
 /** 从事件流提取含指定标记的 system 文本。 */
-function notesOf(
+const notesOf = (
   events: readonly { readonly type: string; readonly payload?: unknown }[],
   marker: string,
-): string[] {
+): string[] => {
   return events
     .filter((e) => e.type === 'system')
     .map((e) => String((e.payload as { content?: string } | undefined)?.content ?? ''))
     .filter((t) => t.includes(marker));
 }
+
+test('H. M19-c：主模型过载（529）自动切换备用模型（LR-04 死代码首次接通装配）', async () => {
+  const storage = new MemoryStorage();
+  let primaryCalls = 0;
+  const overloaded: ModelPort = {
+    name: 'primary',
+    generate: async (): Promise<ModelOutput> => {
+      primaryCalls += 1;
+      throw new ModelCallError('overloaded', { status: 529, retryable: true });
+    },
+  };
+  const backup: ModelPort = {
+    name: 'backup',
+    generate: async (): Promise<ModelOutput> => ({ text: '备用模型接管' }),
+  };
+  const agent = buildAgent(storage, overloaded, 4, {
+    modelRetry: false,
+    fallbackModel: backup,
+  });
+
+  const result = await agent.runTask('过载降级任务');
+
+  assert.strictEqual(result.finalText, '备用模型接管', '回合由备用模型完成');
+  assert.ok(primaryCalls >= 1, '主模型在首次过载后即降级（回合末尾的自检闸门可能再加调用）');
+  const events = await storage.load(result.sessionId);
+  assert.ok(notesOf(events, '【模型过载】').length >= 1, '降级必须在转录留痕（可观测）');
+});
