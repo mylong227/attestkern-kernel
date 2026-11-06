@@ -18,6 +18,10 @@ import type {
   ReceiptChainPort,
 } from '../../contracts/ports/receipts/receiptChainPort.ts';
 import type { ReceiptAction, ReceiptPayload } from '../../contracts/ports/receipts/receiptPayload.ts';
+import type {
+  ReceiptChainSummary,
+  SignedReceiptSummary,
+} from '../../contracts/ports/receipts/receiptSummary.ts';
 import { jcs } from './jcs.ts';
 
 /** 回执签发方端口：覆盖 payload 字节，产出签名块（无信任根的部署不注入本端口）。 */
@@ -91,6 +95,50 @@ export class ReceiptChain implements ReceiptChainPort {
   /** 当前链尾 payloadHash（创世时为全零）。 */
   public tailHash(): string {
     return this.tailHashes[this.tailHashes.length - 1] ?? GENESIS_HASH;
+  }
+
+  /**
+   * 链尾摘要（未签名）：条数 + 尾哈希 + issuer。
+   *
+   * 单独暴露未签名版，是因为「摘要」本身不是秘密；可信性由 {@link signSummary} 的签名
+   * 或宿主自己的带外通道提供（例如随审计包发布公告）。
+   * @returns 当前链尾摘要（确定性）。
+   */
+  public summary(): ReceiptChainSummary {
+    return {
+      issuerId: this.options.issuerId,
+      receiptCount: this.receipts.length,
+      tailHash: this.tailHash(),
+    };
+  }
+
+  /**
+   * 签发链尾摘要（用与回执相同的 signer 对 `JCS(summary)` 签名）。
+   *
+   * 用途：把「应有几条 + 尾哈希」变成带外可信承诺，令 `verifyAuditPack` 能检出
+   * 尾条被改/被删（线性链自身无法检出这一类）。未注入 signer 时 fail-closed——
+   * 不返回一个没有签名、却看起来像承诺的对象。
+   * @returns 已签名的摘要。
+   * @throws Error 未注入 signer（无法产出可信摘要）。
+   */
+  public async signSummary(): Promise<SignedReceiptSummary> {
+    const signer = this.options.signer;
+    if (signer === undefined) {
+      throw new Error(
+        'ReceiptChain.signSummary 需要注入 signer：无签名私钥时无法签发可信摘要' +
+          '（可改用 summary() 走自己的带外通道）',
+      );
+    }
+    const summary = this.summary();
+    const value = await signer.sign(Buffer.from(jcs(summary), 'utf8'));
+    return {
+      summary,
+      signature: {
+        alg: signer.alg,
+        kid: signer.kid,
+        value: Buffer.from(value).toString('base64url'),
+      },
+    };
   }
 
   private async appendSync(request: ReceiptAppendRequest): Promise<ActionReceipt> {

@@ -21,6 +21,9 @@ import type {
   ReceiptProblemCode,
   ReceiptVerdict,
 } from '../../contracts/ports/receipts/auditPack.ts';
+import type {
+  SignedReceiptSummary,
+} from '../../contracts/ports/receipts/receiptSummary.ts';
 import { jcs } from './jcs.ts';
 import { GENESIS_HASH, payloadHashOf } from './receiptChain.ts';
 
@@ -193,21 +196,75 @@ function malformed(detail: string): AuditPackVerdict {
 }
 
 /**
+ * 校验已签名摘要（对 `JCS(summary)` 的 Ed25519/ES256 签名）。
+ * @param signed 已签名摘要。
+ * @param trustStore 信任根（kid → 公钥）；缺省时签名只能标「未查」。
+ * @param problems 问题收集器。
+ * @returns 无返回值。
+ */
+function verifySummarySignature(
+  signed: SignedReceiptSummary,
+  trustStore: TrustStore | undefined,
+  problems: ReceiptProblem[],
+): void {
+  const signature = signed.signature;
+  const keyMaterial = trustStore?.[signature.kid];
+  if (keyMaterial === undefined) {
+    problems.push({
+      code: 'UNPROVEN_ORIGIN',
+      seq: 0,
+      detail: `摘要签名存在但信任根没有 kid=${signature.kid} 的公钥——来源未证明`,
+    });
+    return;
+  }
+  try {
+    const key = createPublicKey(
+      typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
+    );
+    const valid = cryptoVerify(
+      null,
+      Buffer.from(jcs(signed.summary), 'utf8'),
+      key,
+      Buffer.from(signature.value, 'base64url'),
+    );
+    if (!valid) {
+      problems.push({
+        code: 'SIGNATURE_INVALID',
+        seq: 0,
+        detail: `摘要签名验证失败（kid=${signature.kid}）——摘要被改或签名不匹配`,
+      });
+    }
+  } catch (error) {
+    problems.push({
+      code: 'SIGNATURE_INVALID',
+      seq: 0,
+      detail: `摘要验签异常：${error instanceof Error ? error.message : String(error)}`,
+    });
+  }
+}
+
+/**
  * 离线复核一个审计包（零出网）。
  * @param pack 审计包。
- * @param trustStore 可选信任根（kid → 公钥）。
- * @param expected 可选可信摘要（条数 + 尾哈希）：给出时尾截断/尾篡改可检出。
+ * @param trustStore 可选信任根（kid → 公钥）；给出时签名摘要会被真正验签。
+ * @param expected 可选带外承诺：`{receiptCount, tailHash}` 或签发方产出的 `SignedReceiptSummary`。
  * @returns 整包结论（`compliant` = 链完整 + 全部锚定 + 签名全部被检查且有效）。
  */
 export function verifyAuditPack(
   pack: AuditPack,
   trustStore?: TrustStore,
-  expected?: AuditPackExpectation,
+  expected?: AuditPackExpectation | SignedReceiptSummary,
 ): AuditPackVerdict {
   // 公开 API 的运行时兜底：TS 调用方受类型保护，JS/HTTP 调用方不受——形状非法必须 fail-closed。
   if (!isRecord(pack) || !Array.isArray(pack.receipts)) {
     return malformed('审计包必须是 {receipts: ActionReceipt[]}（收到 null/非数组）');
   }
+  const expectation: AuditPackExpectation | undefined =
+    expected === undefined
+      ? undefined
+      : 'summary' in expected
+        ? expected.summary
+        : expected;
   const receipts = pack.receipts;
   const problems: ReceiptProblem[] = [];
   const verdicts: ReceiptVerdict[] = [];
@@ -230,21 +287,31 @@ export function verifyAuditPack(
     previousHash = tailHash;
   }
   // 带外可信摘要：线性链自身无法检出尾条被改/被删（尾条没有下一条来绑定它）。
-  if (expected !== undefined) {
-    if (receipts.length !== expected.receiptCount) {
+  if (expectation !== undefined) {
+    if (expectation.issuerId !== undefined && pack.issuerId !== expectation.issuerId) {
       problems.push({
         code: 'EXPECTED_MISMATCH',
         seq: 0,
-        detail: `回执条数不符：期望 ${String(expected.receiptCount)}，实际 ${String(receipts.length)}（尾截断/追加）`,
+        detail: `issuer 不符：期望 ${expectation.issuerId}，实际 ${pack.issuerId}`,
       });
     }
-    if (tailHash !== expected.tailHash) {
+    if (receipts.length !== expectation.receiptCount) {
       problems.push({
         code: 'EXPECTED_MISMATCH',
         seq: 0,
-        detail: `尾条 payloadHash 不符：期望 ${expected.tailHash.slice(0, 12)}…，实际 ${tailHash.slice(0, 12)}…（尾条被改）`,
+        detail: `回执条数不符：期望 ${String(expectation.receiptCount)}，实际 ${String(receipts.length)}（尾截断/追加）`,
       });
     }
+    if (tailHash !== expectation.tailHash) {
+      problems.push({
+        code: 'EXPECTED_MISMATCH',
+        seq: 0,
+        detail: `尾条 payloadHash 不符：期望 ${expectation.tailHash.slice(0, 12)}…，实际 ${tailHash.slice(0, 12)}…（尾条被改）`,
+      });
+    }
+  }
+  if (expected !== undefined && 'summary' in expected) {
+    verifySummarySignature(expected, trustStore, problems);
   }
   const chainOkAll = verdicts.every((v) => v.chainOk);
   const anchoredAll = receipts.length > 0 && verdicts.length === receipts.length && verdicts.every((v) => v.anchored);

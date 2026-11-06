@@ -35,3 +35,7 @@ export type {
   ReceiptProblemCode,
   ReceiptVerdict,
 } from './contracts/ports/receipts/auditPack.ts';
+export type {
+  ReceiptChainSummary,
+  SignedReceiptSummary,
+} from './contracts/ports/receipts/receiptSummary.ts';

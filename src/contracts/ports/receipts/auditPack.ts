@@ -77,6 +77,8 @@ export interface AuditPackVerdict {
  * 从链外钉住（例如随审计包一起签发的清单、锚定令牌或发布公告）。
  */
 export interface AuditPackExpectation {
+  /** 期望的 issuer（可选；给出时与包内 issuerId 比对）。 */
+  readonly issuerId?: string | undefined;
   /** 期望的回执条数（含创世）。 */
   readonly receiptCount: number;
   /** 期望的尾条 payloadHash（空包为 64 个 '0'）。 */
