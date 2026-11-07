@@ -67,6 +67,7 @@
     "./contracts/ports/runtime/sandbox.js": "./dist/contracts/ports/runtime/sandbox.js",
     "./contracts/ports/runtime/sandbox/sandboxCapabilityEntry.js": "./dist/contracts/ports/runtime/sandbox/sandboxCapabilityEntry.js",
     "./contracts/ports/runtime/sandboxDenial.js": "./dist/contracts/ports/runtime/sandboxDenial.js",
+    "./contracts/ports/security/trustTier.js": "./dist/contracts/ports/security/trustTier.js",
     "./contracts/ports/runtime/serviceKeyLike.js": "./dist/contracts/ports/runtime/serviceKeyLike.js",
     "./contracts/ports/runtime/skill.js": "./dist/contracts/ports/runtime/skill.js",
     "./contracts/ports/runtime/skillEdit/crisprEditSpec.js": "./dist/contracts/ports/runtime/skillEdit/crisprEditSpec.js",
