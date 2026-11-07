@@ -20,6 +20,7 @@
  * （Xenova 镜像无 ONNX 权重，404），见底部说明。
  */
 
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type {
   Embedding,
   EmbeddingPort,
@@ -329,7 +330,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
       return { ok: true, ms, built: !wasHot };
     } catch (error) {
       const ms = Date.now() - started;
-      const message = error instanceof Error ? error.message : String(error);
+      const message = ErrorMessage.of(error);
       log.warn('embedding.pipeline.failed', { model: this.model, ms, error: message });
       return { ok: false, ms, built: !wasHot, error: message };
     }

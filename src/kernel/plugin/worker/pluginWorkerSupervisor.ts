@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { dirname } from 'node:path';
@@ -118,7 +119,7 @@ export class PluginWorkerSupervisor {
       this.state = 'ready';
       PluginWorkerMetrics.record(this.options.pluginName, 'activation');
     } catch (error) {
-      this.fail(`ACTIVATION_TIMEOUT: ${error instanceof Error ? error.message : String(error)}`);
+      this.fail(`ACTIVATION_TIMEOUT: ${ErrorMessage.of(error)}`);
       throw error;
     }
   }
@@ -146,7 +147,7 @@ export class PluginWorkerSupervisor {
       return result;
     } catch (error) {
       PluginWorkerMetrics.record(this.options.pluginName, 'failure');
-      const message = error instanceof Error ? error.message : String(error);
+      const message = ErrorMessage.of(error);
       return { callId: call.id, ok: false, error: `插件调用失败: ${message}` };
     }
   }
@@ -312,7 +313,7 @@ export class PluginWorkerSupervisor {
             ok: false,
             error: {
               code: 'UNAUTHORIZED_CAPABILITY',
-              message: error instanceof Error ? error.message : String(error),
+              message: ErrorMessage.of(error),
             },
           });
         });
@@ -340,7 +341,7 @@ export class PluginWorkerSupervisor {
       try {
         await this.onTool?.(params as PluginWorkerToolRegistration);
       } catch (error) {
-        this.fail(`INVALID_TOOL: ${error instanceof Error ? error.message : String(error)}`);
+        this.fail(`INVALID_TOOL: ${ErrorMessage.of(error)}`);
       }
       return;
     }
@@ -409,7 +410,7 @@ export class PluginWorkerSupervisor {
     try {
       this.child?.stdin.write(`${JSON.stringify(message)}\n`);
     } catch (error) {
-      this.fail(`WORKER_CRASHED: ${error instanceof Error ? error.message : String(error)}`);
+      this.fail(`WORKER_CRASHED: ${ErrorMessage.of(error)}`);
     }
   }
 

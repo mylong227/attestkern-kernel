@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { CheckpointManagerPort } from '../../../../contracts/ports/runtime/checkpointManager.ts';
 import type {
@@ -32,7 +33,7 @@ export class RollbackTool {
         return {
           callId: call.id,
           ok: false,
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
         };
       }
     };

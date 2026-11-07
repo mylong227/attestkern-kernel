@@ -8,6 +8,7 @@
  * 这是 `browser_act` 在 Playwright 不可用/启动失败时的回退路径：语义弱于 Playwright
  * （没有 actionability 自动等待、iframe 穿透），但九个动作齐全，保证 optional 依赖缺失时仍可用。
  */
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { CdpClient } from './cdpClient.ts';
 import type { BrowserActionRequest, BrowserActionResult } from '../../../contracts/ports/tool/browserAction.ts';
 
@@ -64,7 +65,7 @@ export class CdpBrowserActions {
     } catch (error) {
       return {
         ok: false,
-        output: error instanceof Error ? error.message : String(error),
+        output: ErrorMessage.of(error),
       };
     }
   }

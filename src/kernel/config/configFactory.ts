@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
 import { CostBudget, DEFAULT_SOFT_RATIO } from '../adapters/model/costBudget.ts';
 import { CostBudgetDegradeAdapter } from '../adapters/model/costBudgetDegradeAdapter.ts';
@@ -617,7 +618,7 @@ export class ConfigFactory {
     } catch (error) {
       log.warn('review.model.build_failed', {
         requested,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
       return undefined;
     }
@@ -664,7 +665,7 @@ export class ConfigFactory {
       return cacheDir;
     } catch (error) {
       log.warn(warnEvent, {
-        reason: error instanceof Error ? error.message : String(error),
+        reason: ErrorMessage.of(error),
       });
       return undefined;
     }
@@ -734,7 +735,7 @@ export class ConfigFactory {
       } catch (error) {
         log.warn('embedding.vecCacheDir.configuredUnusable', {
           dir: configured,
-          reason: error instanceof Error ? error.message : String(error),
+          reason: ErrorMessage.of(error),
         });
         return undefined;
       }

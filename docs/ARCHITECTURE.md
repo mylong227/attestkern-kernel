@@ -120,7 +120,7 @@ Agent.runTask(prompt)
 | -- | ---- | -- | ----- | ------ |
 | entry | 11 | 389 | 1 | 55 |
 | contracts | 355 | 10,356 | 14 | 0 |
-| kernel | 633 | 114,141 | 1129 | 109 |
+| kernel | 633 | 114,228 | 1216 | 109 |
 | protocols | 57 | 11,472 | 96 | 25 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -131,6 +131,7 @@ Agent.runTask(prompt)
 
 | 模块 | 入边 |
 | ---- | ---- |
+| `src/kernel/util/errorMessage.ts` | 100 |
 | `src/kernel/util/logger.ts` | 77 |
 | `src/contracts/ports/tool/toolNames.ts` | 74 |
 | `src/kernel/util/arrayAt.ts` | 22 |
@@ -139,7 +140,6 @@ Agent.runTask(prompt)
 | `src/kernel/util/workspaceGuard.ts` | 16 |
 | `src/protocols/mcp/mcpProtocol.ts` | 16 |
 | `src/kernel/search/bm25Index.ts` | 15 |
-| `src/kernel/util/errorMessage.ts` | 13 |
 | `src/contracts/errors/omniError.ts` | 12 |
 <!-- arch:report:end -->
 

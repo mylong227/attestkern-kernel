@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { createRequire } from 'node:module';
 import { ChromeLocator } from './chromeLocator.ts';
 import { ImageProbe } from '../../util/imageProbe.ts';
@@ -150,7 +151,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
           return { ok: false, output: `不支持的浏览器动作：${String(request.kind)}` };
       }
     } catch (error) {
-      return { ok: false, output: error instanceof Error ? error.message : String(error) };
+      return { ok: false, output: ErrorMessage.of(error) };
     }
   }
 

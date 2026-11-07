@@ -16,6 +16,7 @@
  * 探测输入全部可注入（定位函数、端点自检函数、环境变量表），故单测**不需要真浏览器、
  * 也不需要真 CDP 端点**；探测本身**不 spawn 任何进程**。
  */
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { ChromeLocator } from './chromeLocator.ts';
 import type { ChromeLocatorOptions, ChromeLookup } from './chromeLocator.ts';
 import { endpointDefaults } from '../../util/endpointDefaults.ts';
@@ -271,7 +272,7 @@ export class BrowserAvailability {
    * @returns Error 取 message，其余 String()。
    */
   private static detailOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+    return ErrorMessage.of(error);
   }
 
   /**

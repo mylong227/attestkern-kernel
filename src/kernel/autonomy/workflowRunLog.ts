@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import {
   appendFileSync,
   existsSync,
@@ -297,7 +298,7 @@ export class WorkflowRunLog {
           break; // 崩溃时写了一半的最后一行：容忍，且不静默丢中间数据。
         }
         throw new WorkflowSpecError(
-          `运行日志第 ${index + 1} 行损坏（非末行，拒绝加载以免丢步）：${path}｜${error instanceof Error ? error.message : String(error)}`,
+          `运行日志第 ${index + 1} 行损坏（非末行，拒绝加载以免丢步）：${path}｜${ErrorMessage.of(error)}`,
         );
       }
     }

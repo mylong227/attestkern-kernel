@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type {
   ToolCall,
   ToolContext,
@@ -87,7 +88,7 @@ export class LspCodeActionTool {
       return {
         callId: call.id,
         ok: false,
-        error: `LSP 代码操作查询失败: ${error instanceof Error ? error.message : String(error)}`,
+        error: `LSP 代码操作查询失败: ${ErrorMessage.of(error)}`,
       };
     }
   }

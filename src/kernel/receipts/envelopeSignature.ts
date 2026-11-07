@@ -6,6 +6,7 @@
  * {@link EnvelopeSignature} 用三个静态方法承载同一约定，问题码语义由两边的复核器
  * 各自映射到自己的类型。
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { createHash } from 'node:crypto';
 
 import type { ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
@@ -63,7 +64,7 @@ export class EnvelopeSignature {
       return {
         ok: false,
         code: 'SIGNATURE_INVALID',
-        detail: `信封验签异常：${error instanceof Error ? error.message : String(error)}`,
+        detail: `信封验签异常：${ErrorMessage.of(error)}`,
       };
     }
   }

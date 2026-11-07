@@ -1,3 +1,4 @@
+import { ErrorMessage } from './errorMessage.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
 
 /**
@@ -95,7 +96,7 @@ export class AesGcmSealer {
     }
     throw new Error(
       `密文认证失败（主密钥不匹配或载荷被篡改）: ${
-        lastError instanceof Error ? lastError.message : String(lastError)
+        ErrorMessage.of(lastError)
       }`,
     );
   }

@@ -15,6 +15,7 @@
  *  - **fail-open**：命令未能执行、探测抛错等一律不改变原工具结果，绝不因自验证本身
  *    破坏主流程（与护栏的 fail-closed 取向不同——这里不是安全边界，是质量信号）。
  */
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type {
   ToolCall,
   ToolContext,
@@ -404,7 +405,7 @@ export class SelfVerifyingToolPort implements ToolPort {
       this.lastFailureBySession.delete(sessionId);
       return { note: undefined, ran: true, passed: true, exitCode: 0, timedOut: false };
     } catch (error) {
-      const note = `[自验证回环] 测试命令未能执行：${error instanceof Error ? error.message : String(error)}`;
+      const note = `[自验证回环] 测试命令未能执行：${ErrorMessage.of(error)}`;
       return { note, ran: false, passed: undefined, exitCode: undefined, timedOut: false };
     }
   }

@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type {
   ToolCall,
   ToolContext,
@@ -59,7 +60,7 @@ export class LspGoToDefinitionTool {
       return {
         callId: call.id,
         ok: false,
-        error: `LSP 跳转定义失败: ${error instanceof Error ? error.message : String(error)}`,
+        error: `LSP 跳转定义失败: ${ErrorMessage.of(error)}`,
       };
     }
   }

@@ -5,6 +5,7 @@
  * 分层合并发生在文件配置层，端口对象的装配仍在 ConfigFactory 内进行。
  */
 
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { FileConfig } from './configFile.ts';
 import type { SkillEntry } from '../skill/skill.ts';
 import { MODEL_ADAPTER_IDS } from '../../contracts/ports/model/modelAdapterId.ts';
@@ -546,7 +547,7 @@ export class ConfigError extends OmniError {
           const single = ConfigError.normalizeConfig({ [patch.key]: patch.value });
           out[patch.key] = (single as Record<string, unknown>)[patch.key];
         } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error);
+          const reason = ErrorMessage.of(error);
           process.stderr.write(
             `[omniharness] bundle 补丁层忽略非法配置项: ${patch.key}（来自 ${file}）；原因：${reason}\n`,
           );

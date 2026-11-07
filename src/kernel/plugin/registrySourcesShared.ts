@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { get } from 'node:https';
 import type { IncomingMessage } from 'node:http';
@@ -97,7 +98,7 @@ export class RegistrySourcesShared {
 
   /** 错误文本。 */
   public static textOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+    return ErrorMessage.of(error);
   }
 }
 

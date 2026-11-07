@@ -13,6 +13,7 @@
  * @maturity L0-unverified — 多条目顺序解析 / 缺清单可读拒 / 非 zip 可读拒 / 与打包器往返 判据钉死
  * 恢复路径：M22 迁回时原判据文件未随档幸存——重建该文件判据后升回 L1 并挂 @maturityEvidence。
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { readFileSync } from 'node:fs';
 
 /** 本地文件头（zip local file header）签名。 */
@@ -42,7 +43,7 @@ export class BundleCodec {
     } catch (err) {
       return {
         ok: false,
-        reason: `无法读取包文件：${err instanceof Error ? err.message : String(err)}`,
+        reason: `无法读取包文件：${ErrorMessage.of(err)}`,
       };
     }
     const files = new Map<string, string>();

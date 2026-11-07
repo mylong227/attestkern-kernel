@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type {
   MediaProcessOutcome,
   MediaProcessRequest,
@@ -104,7 +105,7 @@ export class BoundedMediaProcessRunner implements MediaProcessRunner {
    * @returns 等价的结果对象。
    */
   private static asSpawnError(error: unknown): MediaProcessOutcome {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = ErrorMessage.of(error);
     return {
       exitCode: null,
       stdout: Buffer.alloc(0),

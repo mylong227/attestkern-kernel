@@ -16,6 +16,7 @@
  * @maturity L1 — roundtrip / 分片篡改 / 口令错误 / 压缩收益 / CLI 由契约判据钉死
  * @maturityEvidence tests/contract/auditDelivery.test.ts
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import {
   createCipheriv,
   createDecipheriv,
@@ -223,7 +224,7 @@ export class AuditDeliveries {
       parsed = JSON.parse(body.toString('utf8')) as unknown;
     } catch (error) {
       throw new Error(
-        `AUDIT_DELIVERY_MALFORMED: 还原内容不是合法 JSON（${error instanceof Error ? error.message : String(error)}）`,
+        `AUDIT_DELIVERY_MALFORMED: 还原内容不是合法 JSON（${ErrorMessage.of(error)}）`,
       );
     }
     const digest = createHash('sha256')

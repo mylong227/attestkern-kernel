@@ -13,6 +13,7 @@
  *    （与 StepRunner 既有行为对齐）。
  */
 
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { MUTATING_TOOLS } from '../toolGate.ts';
@@ -179,7 +180,7 @@ export class ToolScheduler {
    * @returns 转为失败的 ToolResult
    */
   private static failedResult(call: ToolCall, err: unknown): ToolResult {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = ErrorMessage.of(err);
     return { callId: call.id, ok: false, error: message };
   }
 

@@ -17,6 +17,7 @@
  * @maturity L1 — 四档行为与三条 fail-closed（不可达拒 / 只可收紧 / 逃逸即拒）判据钉死
  * @maturityEvidence tests/unit/isolationLadder.test.ts
  */
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { Script, createContext } from 'node:vm';
 import { ISOLATION_LEVEL_ORDER } from '../../../contracts/ports/capability.ts';
 import type { IsolationLevel } from '../../../contracts/ports/capability.ts';
@@ -211,7 +212,7 @@ export class IsolationLadder implements IsolationPort {
         denied: {
           code: 'trap',
           level: 'in-process',
-          reason: `in-process 档载荷抛错：${err instanceof Error ? err.message : String(err)}`,
+          reason: `in-process 档载荷抛错：${ErrorMessage.of(err)}`,
         },
       };
     }
@@ -324,7 +325,7 @@ export class IsolationLadder implements IsolationPort {
         denied: {
           code: 'trap',
           level,
-          reason: `wasm 执行器异常：${err instanceof Error ? err.message : String(err)}`,
+          reason: `wasm 执行器异常：${ErrorMessage.of(err)}`,
         },
       };
     }
@@ -359,7 +360,7 @@ export class IsolationLadder implements IsolationPort {
         denied: {
           code: 'trap',
           level,
-          reason: `os-sandbox 执行被拒：${err instanceof Error ? err.message : String(err)}`,
+          reason: `os-sandbox 执行被拒：${ErrorMessage.of(err)}`,
         },
       };
     }
@@ -371,7 +372,7 @@ export class IsolationLadder implements IsolationPort {
    * @returns 拒因
    */
   private static denialOfVmError(err: unknown): IsolationDenial {
-    const message = err instanceof Error ? err.message : String(err);
+    const message = ErrorMessage.of(err);
     if (/timed out|timeout/i.test(message)) {
       return {
         code: 'timeout',

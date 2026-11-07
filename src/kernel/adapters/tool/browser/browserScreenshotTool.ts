@@ -19,6 +19,7 @@
  * 本工具**写文件**（PNG 落盘），故归 `file_write`：进 `MUTATING_TOOLS`、
  * **不**进 `planApproval` 只读白名单——plan 模式下应当被拦，这与其他写类工具一致。
  */
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
@@ -606,6 +607,6 @@ export class BrowserScreenshotTool {
    * @returns Error 取 message，其余 String()。
    */
   private static detailOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
+    return ErrorMessage.of(error);
   }
 }

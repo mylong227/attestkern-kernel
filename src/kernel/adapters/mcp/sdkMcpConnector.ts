@@ -11,6 +11,7 @@
  * 手写 `McpConnector`（src/mcp）只会 spawn stdio，远端 url 完全缺位——这正是
  * 客户端方向迁官方 SDK 的能力增量（allowlist @modelcontextprotocol/sdk 条目 ②）。
  */
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -176,7 +177,7 @@ export class SdkMcpConnector implements McpConnectorPort {
       log.info('mcp.sdk.remote.fallback_sse', {
         server: server.name,
         reason:
-          streamableError instanceof Error ? streamableError.message : String(streamableError),
+          ErrorMessage.of(streamableError),
       });
       return await SdkMcpConnector.connectWith(
         createSse === undefined

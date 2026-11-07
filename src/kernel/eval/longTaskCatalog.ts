@@ -15,6 +15,7 @@
  * 用来做「harness 改动是否真的改变长任务表现」的回归判据；任务规模小于真实外部基准。
  */
 
+import { ErrorMessage } from '../util/errorMessage.ts';
 import {
   cpSync,
   existsSync,
@@ -792,7 +793,7 @@ export class LongTaskSelfCheck {
       return {
         id: spec.id,
         ok: false,
-        detail: error instanceof Error ? error.message : String(error),
+        detail: ErrorMessage.of(error),
       };
     }
   }

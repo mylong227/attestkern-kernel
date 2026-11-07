@@ -236,7 +236,7 @@ export class CheckpointManager implements CheckpointManagerPort {
         log.warn('checkpoint.prune.file_failed', {
           sessionId,
           label: item.label,
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
         });
       }
     }

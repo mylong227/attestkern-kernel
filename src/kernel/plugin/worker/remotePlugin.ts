@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { Plugin } from '../../../contracts/ports/plugin/plugin.ts';
 import type { PluginMeta } from '../../../contracts/ports/plugin/pluginMeta.ts';
 import type { PluginPermission } from '../../../contracts/ports/plugin/pluginPermission.ts';
@@ -253,7 +254,7 @@ export class RemotePlugin implements Plugin {
       return {
         callId: call.id,
         ok: false,
-        error: `WORKER_RESTART_FAILED: ${error instanceof Error ? error.message : String(error)}`,
+        error: `WORKER_RESTART_FAILED: ${ErrorMessage.of(error)}`,
       };
     }
   }

@@ -21,6 +21,7 @@
  * 不把 progress.md 或历史对话塞回上下文；完整进度是磁盘上的事实源，按需读取。
  */
 
+import { ErrorMessage } from '../util/errorMessage.ts';
 import {
   appendFileSync,
   existsSync,
@@ -304,7 +305,7 @@ export class LongHorizonProtocol {
         ok: false,
         created: false,
         repaired: false,
-        reason: error instanceof Error ? error.message : String(error),
+        reason: ErrorMessage.of(error),
         state: this.read(),
       };
     }
@@ -410,7 +411,7 @@ export class LongHorizonProtocol {
       return {
         ok: false,
         feature: undefined,
-        reason: error instanceof Error ? error.message : String(error),
+        reason: ErrorMessage.of(error),
       };
     }
   }

@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSessionRewindPort.ts';
 import { log } from '../util/logger.ts';
 
@@ -96,10 +97,10 @@ export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
       log.warn('session.rewind.failed', {
         sessionId,
         size,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
       throw new Error(
-        `会话在跑但内存回卷失败（拒绝把回滚报告为成功）：${error instanceof Error ? error.message : String(error)}`,
+        `会话在跑但内存回卷失败（拒绝把回滚报告为成功）：${ErrorMessage.of(error)}`,
       );
     }
   }

@@ -11,6 +11,7 @@
  *  - **零第三方依赖**：只用 node 内置模块。
  */
 
+import { ErrorMessage } from './errorMessage.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
 
@@ -198,7 +199,7 @@ export class VerifyCommandRunner {
       output: '',
       timedOut: false,
       truncated: false,
-      error: error instanceof Error ? error.message : String(error),
+      error: ErrorMessage.of(error),
     };
   }
 }

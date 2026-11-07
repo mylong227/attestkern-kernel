@@ -15,6 +15,7 @@
  * - 超大图片：装配了缩放端口（sharp 适配器）时按「长边 + 单图字节」预算收敛后再交付
  *   （并如实说明缩过）；未装配或缩放不可行时**拒绝而不是静默压缩**。
  */
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
@@ -238,7 +239,7 @@ export class ViewImageTool {
    * @returns 错误文案。
    */
   private static readError(relative: string, error: unknown): string {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = ErrorMessage.of(error);
     if (/ENOENT|no such file/i.test(detail)) {
       return `${relative} 不存在或不可读（请先确认路径，或用 glob 查找图片文件）`;
     }

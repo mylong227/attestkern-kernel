@@ -21,6 +21,7 @@
  * @maturity L1 — 三类验签失败（无签名/坏签名/篡改）与容器误读判据钉死（含变异自证）
  * @maturityEvidence tests/unit/adapterCompletions.test.ts
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { verify as cryptoVerify, type KeyObject } from 'node:crypto';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
 import type { AssetPackManifest, PackPublisher } from '../../contracts/ports/asset/assetPack.ts';
@@ -146,7 +147,7 @@ export class AssetPackCodec {
     } catch (err) {
       return {
         ok: false,
-        reason: `bad-signature:${err instanceof Error ? err.message : String(err)}`,
+        reason: `bad-signature:${ErrorMessage.of(err)}`,
       };
     }
     if (trustedPublishers === undefined) {
@@ -201,7 +202,7 @@ export class AssetPackCodec {
     try {
       parsed = JSON.parse(entry.data.toString('utf8'));
     } catch (err) {
-      throw new Error(`资产包清单 JSON 非法：${err instanceof Error ? err.message : String(err)}`);
+      throw new Error(`资产包清单 JSON 非法：${ErrorMessage.of(err)}`);
     }
     return AssetPackCodec.asManifest(parsed);
   }

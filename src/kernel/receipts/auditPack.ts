@@ -9,6 +9,7 @@
  *
  * 零出网：本模块不 import 任何网络设施（`m5-no-network-in-verify`）。
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type {
   ActionReceipt,
 } from '../../contracts/ports/receipts/actionReceipt.ts';
@@ -159,7 +160,7 @@ export class AuditPacks {
           signatureValid = false;
           push(
             'SIGNATURE_INVALID',
-            `验签异常：${error instanceof Error ? error.message : String(error)}`,
+            `验签异常：${ErrorMessage.of(error)}`,
           );
         }
       } else {
@@ -257,7 +258,7 @@ export class AuditPacks {
       problems.push({
         code: 'SIGNATURE_INVALID',
         seq: 0,
-        detail: `摘要验签异常：${error instanceof Error ? error.message : String(error)}`,
+        detail: `摘要验签异常：${ErrorMessage.of(error)}`,
       });
     }
   }

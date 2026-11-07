@@ -41,6 +41,7 @@
  * 任何高级配置仍可经 `config` 透传（内存 / 技能 / 预算 / 计划态 / RBAC / selfVerify /
  * 遥测 / modelRouter …），本文件不复制 `OmniHarnessConfig` 的字段表。
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { createHash } from 'node:crypto';
 import { readdir, mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -1343,7 +1344,7 @@ export class OmniKernel {
  * @returns 消息文本。
  */
   public static messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
+  return ErrorMessage.of(error);
   }
 }
 

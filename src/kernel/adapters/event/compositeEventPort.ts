@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { EventPort } from '../../../contracts/ports/runtime/eventPort.ts';
 import { log } from '../../util/logger.ts';
@@ -41,7 +42,7 @@ export class CompositeEventPort implements EventPort {
         log.warn('event.composite.member_failed', {
           port: port.name,
           type: event.type,
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
         });
       }
     }
@@ -59,7 +60,7 @@ export class CompositeEventPort implements EventPort {
       } catch (error) {
         log.warn('event.composite.flush_failed', {
           port: port.name,
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
         });
       }
     }

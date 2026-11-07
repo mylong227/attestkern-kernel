@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool.ts';
 import type { CompletionGate, VerificationState } from '../../contracts/ports/runtime/completionGate.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
@@ -469,7 +470,7 @@ export class TurnRunner {
     } catch (error) {
       log.warn('turn.autocheckpoint.failed', {
         steps,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
     }
   }
@@ -625,7 +626,7 @@ export class TurnRunner {
         .join('\n');
     } catch (error) {
       log.warn('turn.review.failed', {
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
       return undefined;
     }
@@ -668,7 +669,7 @@ export class TurnRunner {
     // （extractor 配置错/模型持续 4xx）用户无从发现。
     void this.consolidateMemory().catch((error: unknown) => {
       log.warn('memory.consolidate.unhandled', {
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
     });
     return {
@@ -778,7 +779,7 @@ export class TurnRunner {
       // 但必须可观测（2026-10-27 审计收口）：否则「记忆在沉淀」是假象，配置错/持续 4xx
       // 会长期无声失败。
       log.warn('memory.consolidate.failed', {
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
     }
   }

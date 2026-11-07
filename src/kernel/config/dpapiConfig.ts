@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { Dpapi } from '../util/dpapi.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
 
@@ -73,7 +74,7 @@ export class DpapiConfig {
     try {
       return Dpapi.unprotect(cipher);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = ErrorMessage.of(error);
       throw new Error(
         `配置字段 ${field} 解密失败（${reason}）：DPAPI 密文只能由同一 Windows 用户解密；` +
           '若配置被拷到别的机器/用户，请重新填写 API Key。',

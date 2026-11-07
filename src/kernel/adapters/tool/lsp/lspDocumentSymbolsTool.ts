@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type {
   ToolCall,
   ToolContext,
@@ -57,7 +58,7 @@ export class LspDocumentSymbolsTool {
       return {
         callId: call.id,
         ok: false,
-        error: `LSP 符号查询失败: ${error instanceof Error ? error.message : String(error)}`,
+        error: `LSP 符号查询失败: ${ErrorMessage.of(error)}`,
       };
     }
   }

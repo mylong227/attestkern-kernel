@@ -21,6 +21,7 @@
  *    混入会低估命中率。
  */
 
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
@@ -329,7 +330,7 @@ export class CorpusIndexCache {
       } catch (error) {
         log.warn('corpusIndexCache.warm_failed', {
           root,
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
         });
       } finally {
         this.warming.delete(root);
@@ -757,7 +758,7 @@ export class CorpusIndexCache {
       const stack = error instanceof Error ? error.stack : undefined;
       log.warn('corpusIndexCache 索引失败（fail-closed 返回 null）', {
         root,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
         ...(stack !== undefined ? { stack } : {}),
       });
       return null;
@@ -789,7 +790,7 @@ export class CorpusIndexCache {
       const stack = error instanceof Error ? error.stack : undefined;
       log.warn('corpusIndexCache 异步索引失败（fail-closed 返回 null）', {
         root,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
         ...(stack !== undefined ? { stack } : {}),
       });
       return null;

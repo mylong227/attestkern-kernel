@@ -7,6 +7,7 @@
  * 装载时机由宿主驱动（`loadInstalled()`，async IO 不进同步工厂），与原应用侧 pluginHost 形态一致。
  */
 
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { join, resolve } from 'node:path';
 import { log } from '../util/logger.ts';
 import { Container } from '../core/container.ts';
@@ -54,7 +55,7 @@ export class PluginStackAssembler {
           (name, error) => {
             log.warn('plugin.load.failed', {
               plugin: name,
-              error: error instanceof Error ? error.message : String(error),
+              error: ErrorMessage.of(error),
             });
           },
           only,

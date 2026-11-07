@@ -15,6 +15,7 @@
  * @maturity L1 — 格式非法/公钥错误/签名错误三类失败与「用别人公钥验签」正路径判据钉死
  * @maturityEvidence tests/unit/ed25519PublicKey.test.ts
  */
+import { ErrorMessage } from './errorMessage.ts';
 import { createPublicKey, verify as cryptoVerify, type KeyObject } from 'node:crypto';
 
 /** Ed25519 SPKI der 前缀（RFC 8410：SEQUENCE + AlgorithmIdentifier + BIT STRING 头）。 */
@@ -60,7 +61,7 @@ export class Ed25519PublicKey {
         type: 'spki',
       });
     } catch (err) {
-      return `公钥不可用：${err instanceof Error ? err.message : String(err)}`;
+      return `公钥不可用：${ErrorMessage.of(err)}`;
     }
   }
 

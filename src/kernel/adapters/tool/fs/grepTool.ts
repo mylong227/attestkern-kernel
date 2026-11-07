@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
@@ -394,7 +395,7 @@ export class GrepTool {
       }
       return { ok: true, value: new RegExp(source, flags) };
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = ErrorMessage.of(error);
       const hint = /\(\?[imsx-]/u.test(pattern)
         ? '；提示：JS 正则不支持内联 (?i) 等修饰符，请用 case_insensitive=true（或把 (?i) 放在模式开头）'
         : '';

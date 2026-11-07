@@ -12,6 +12,7 @@
  * `durable: true` 额外对临时文件 `fsync`（并在 POSIX 上 sync 父目录）：适合账本/审计等
  * **掉电后必须仍在**的数据；普通工作区文件默认不付这笔代价。
  */
+import { ErrorMessage } from '../errorMessage.ts';
 import { randomBytes } from 'node:crypto';
 import { chmod, mkdir, open, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
@@ -150,7 +151,7 @@ export class AtomicFileWriter {
     }
     throw new Error(
       `原子替换失败（${String(AtomicFileWriter.MAX_RENAME_ATTEMPTS)} 次重试后目标仍被占用或不可写）: ${to}` +
-        `；原因：${last instanceof Error ? last.message : String(last)}`,
+        `；原因：${ErrorMessage.of(last)}`,
       { cause: last },
     );
   }

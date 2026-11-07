@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SkillEntry } from '../../contracts/ports/skill/skillEntry.ts';
@@ -69,7 +70,7 @@ export class SkillMdDiscovery {
     } catch (error) {
       log.warn('skill.discovery.parse_failed', {
         file,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
       return undefined;
     }
@@ -135,7 +136,7 @@ export class SkillMdDiscovery {
       } catch (error) {
         log.warn('skill.discovery.parse_failed', {
           file,
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
         });
       }
     }

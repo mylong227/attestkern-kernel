@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type {
   ToolCall,
@@ -145,7 +146,7 @@ export class BrowserActTool {
       return {
         callId: call.id,
         ok: false,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       };
     }
   }
@@ -196,7 +197,7 @@ export class BrowserActTool {
       log.warn('browser.engine.fallback', {
         from: 'playwright',
         to: 'cdp',
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
       this.usingCdp = true;
       await this.owned?.close();
@@ -263,7 +264,7 @@ export class BrowserActTool {
       () => {
         void this.close().catch((error: unknown) => {
           log.warn('browser.idle.close_failed', {
-            error: error instanceof Error ? error.message : String(error),
+            error: ErrorMessage.of(error),
           });
         });
       },

@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -185,7 +186,7 @@ export class ReadFileTool {
    * @returns ok=false 的工具结果（错误消息已提取）。
    */
   private failure(callId: string, relative: string, error: unknown): ToolResult {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = ErrorMessage.of(error);
     if (/ENOENT|no such file/i.test(detail)) {
       return {
         callId,

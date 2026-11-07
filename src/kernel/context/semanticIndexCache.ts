@@ -10,6 +10,7 @@
  *  - 存 Promise 以便并发请求复用同一次构建；构建失败缓存 null，下次重新尝试（仍 fail-closed）。
  */
 
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
 import type { IndexedCorpus } from './contextEngine.ts';
 import { SemanticIndex, type RecallItem } from './semanticIndex.ts';
@@ -239,7 +240,7 @@ export class SemanticIndexCache {
       } catch (error) {
         log.warn('semanticIndex.flush.failed', {
           root: corpus.root,
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
         });
       }
       return idx;

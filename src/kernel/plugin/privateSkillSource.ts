@@ -29,6 +29,7 @@
  * @maturity L0-unverified — 严格档无签名拒 / 非信任根拒 / 篡改拒 / 宽松档标注 community / 只装放行集 判据钉死
  * 恢复路径：M22 迁回时原判据文件未随档幸存——重建该文件判据后升回 L1 并挂 @maturityEvidence。
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
@@ -261,7 +262,7 @@ export class PrivateSkillSource {
     } catch (err) {
       return refuse(
         'read-failed',
-        `无法读取包清单（${err instanceof Error ? err.message : String(err)}）`,
+        `无法读取包清单（${ErrorMessage.of(err)}）`,
       );
     }
   }

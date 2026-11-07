@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 
@@ -572,7 +573,7 @@ export class Agent implements AgentPort {
       await this.runtime.storage.save(sessionId, events);
       return undefined;
     } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
+      const message = ErrorMessage.of(err);
       log.warn('session.persist.failed', { sessionId, error: message });
       return message;
     }
@@ -748,7 +749,7 @@ export class Agent implements AgentPort {
     error: unknown,
   ): void => {
     if (cancel.isCancelled) return;
-    const message = error instanceof Error ? error.message : String(error);
+    const message = ErrorMessage.of(error);
     log.warn('session.turn.failed', { sessionId, error: message });
     recorder.system(`【回合失败】本回合执行中出错，未产出回复：${message}`);
   };

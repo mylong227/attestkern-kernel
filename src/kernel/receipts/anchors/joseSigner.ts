@@ -4,6 +4,7 @@
  * 覆盖对象 = payload 的 JCS 规范化字节；签名以 JWS Flattened 形态承载，
  * 这里只取其中的 signature 分量（信封契约 `ReceiptSignature` 的 value）。
  */
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { createPublicKey, sign as signSync, verify as verifySync } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { generateKeyPair } from 'jose';
@@ -53,7 +54,7 @@ export class JoseReceiptSigner implements ReceiptSigner {
       return createPublicKey(this.privateKey as never).export({ type: 'spki', format: 'pem' }).toString();
     } catch (error) {
       throw new Error(
-        `publicSpki() 无法从当前私钥形态导出公钥：${error instanceof Error ? error.message : String(error)}`,
+        `publicSpki() 无法从当前私钥形态导出公钥：${ErrorMessage.of(error)}`,
       );
     }
   }

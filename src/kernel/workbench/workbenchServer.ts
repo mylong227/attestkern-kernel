@@ -20,6 +20,7 @@
  * 加固：`close()` 先优雅结束全部活跃 SSE 再关 socket（node:http 的 close 会等连接，
  * 不结束 SSE 服务器永远关不掉）；请求体 1 MiB 上限（413）；坏 JSON 400（不落 500）。
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { ServerAuthGuard } from '../security/serverAuthGuard.ts';
 import { AuditPacks } from '../receipts/auditPack.ts';
@@ -316,7 +317,7 @@ export class WorkbenchServer {
       this.json(response, 404, { error: `未知端点 ${path}` });
     } catch (error) {
       const status = error instanceof HttpError ? error.status : 500;
-      const message = error instanceof Error ? error.message : String(error);
+      const message = ErrorMessage.of(error);
       if (status >= 500) {
         log.warn('workbench.request.failed', { path, error: message });
       }
@@ -346,7 +347,7 @@ export class WorkbenchServer {
     } catch (error) {
       // 发现钩子是旁路优化：失败不拖垮列表（fail-soft 但不静默）。
       log.warn('workbench.discover.failed', {
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
       return live;
     }
@@ -360,7 +361,7 @@ export class WorkbenchServer {
     } catch (error) {
       log.warn('workbench.storage.load_failed', {
         sessionId,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
     }
     const live = this.hub.eventsOf(sessionId);
@@ -442,7 +443,7 @@ export class WorkbenchServer {
       } catch (error) {
         log.warn('workbench.sse.replay_failed', {
           sessionId,
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
         });
         finish();
       }

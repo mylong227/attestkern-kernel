@@ -42,6 +42,7 @@
  *   该实现已在语义评测里长期使用）；且本类有本地单测覆盖命中/未命中/维度不匹配/不可写降级。
  * @maturityEvidence tests/unit/diskCachedEmbedding.test.ts
  */
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -183,7 +184,7 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     } catch (error) {
       log.warn('diskCachedEmbedding.loadFailed（缓存不可读，按空缓存起步）', {
         keysPath,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
     }
   }
@@ -328,7 +329,7 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     } catch (error) {
       log.warn('diskCachedEmbedding.flushFailed（缓存不可写，继续纯内存运行）', {
         keysPath,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
       // 不清零 pending：下次仍会尝试，避免一次瞬时失败让本进程此后永不落盘。
       return false;

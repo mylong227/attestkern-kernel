@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type {
   ToolCall,
   ToolContext,
@@ -52,7 +53,7 @@ export class LspHoverTool {
       return {
         callId: call.id,
         ok: false,
-        error: `LSP 悬停失败: ${error instanceof Error ? error.message : String(error)}`,
+        error: `LSP 悬停失败: ${ErrorMessage.of(error)}`,
       };
     }
   }

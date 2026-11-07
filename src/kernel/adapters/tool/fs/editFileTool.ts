@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -419,7 +420,7 @@ export class EditFileTool {
    */
   private readError(relative: string, error: unknown): string {
     if (error instanceof LockError) return error.message;
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = ErrorMessage.of(error);
     if (/ENOENT|no such file/i.test(detail)) {
       return `${relative} 不存在或不可读（edit 只改已存在的文件；新建请用 write_file）`;
     }

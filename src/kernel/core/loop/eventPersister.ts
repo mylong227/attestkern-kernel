@@ -15,6 +15,7 @@
  *  - dispose() 停止定时器（回合结束时调用，防止定时器泄漏）。
  */
 
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
 import { log } from '../../util/logger.ts';
@@ -216,7 +217,7 @@ export class EventPersister {
       this.lastSavedCount = events.length;
       this.forceWrite = false;
     } catch (err) {
-      this.persistFailure = err instanceof Error ? err.message : String(err);
+      this.persistFailure = ErrorMessage.of(err);
       log.warn('session.persist.failed', { sessionId: this.sessionId, error: String(err) });
     }
   }

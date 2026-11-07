@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { Container } from '../core/container.ts';
 import type { Plugin, PluginApplyContext } from './plugin.ts';
 import type { PermissionGate } from './permissionGate.ts';
@@ -206,7 +207,7 @@ export class PluginManager {
           log.warn('plugin.service.registerFailed', {
             plugin: plugin.meta.name,
             service: name,
-            error: error instanceof Error ? error.message : String(error),
+            error: ErrorMessage.of(error),
           });
         });
       },

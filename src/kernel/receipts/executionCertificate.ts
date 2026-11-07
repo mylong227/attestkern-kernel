@@ -26,6 +26,7 @@
  * @maturity L1 — 构造与篡改检出由契约/属性判据钉死；外部 witness 未实现
  * @maturityEvidence tests/contract/executionCertificate.test.ts
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { createHash } from 'node:crypto';
 
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
@@ -258,7 +259,7 @@ export class ExecutionCertificates {
     } catch (error) {
       problems.push({
         code: 'SIGNATURE_INVALID',
-        detail: `证书验签异常：${error instanceof Error ? error.message : String(error)}`,
+        detail: `证书验签异常：${ErrorMessage.of(error)}`,
       });
     }
   }

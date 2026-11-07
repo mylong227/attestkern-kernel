@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import {
   existsSync,
   mkdirSync,
@@ -126,7 +127,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
         // 损坏行跳过不阻断启动，但**必须留痕**（2026-11-07 审计 P1-3）：
         // 密钥源变化会让整库行同时解不开，旧实现静默吞掉 ⇒「重启后记忆无声蒸发」。
         failures += 1;
-        sampleError ??= error instanceof Error ? error.message : String(error);
+        sampleError ??= ErrorMessage.of(error);
       }
     }
     if (failures > 0) {
@@ -479,7 +480,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     log.warn('memory.longterm.persist_failed', {
       stage,
       path: this.path,
-      error: error instanceof Error ? error.message : String(error),
+      error: ErrorMessage.of(error),
     });
   }
 

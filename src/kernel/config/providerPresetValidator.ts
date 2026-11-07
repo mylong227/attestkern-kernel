@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { FileConfig } from './configFile.ts';
 import { providerPresets } from './providerPresets.ts';
 
@@ -33,7 +34,7 @@ export class ProviderPresetValidator {
       providerPresets.resolve(raw as Parameters<typeof providerPresets.resolve>[0]);
       return undefined;
     } catch (error) {
-      return error instanceof Error ? error.message : String(error);
+      return ErrorMessage.of(error);
     }
   }
 }

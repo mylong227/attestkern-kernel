@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
@@ -327,7 +328,7 @@ export class SessionRecorder {
       log.warn('session.retrieval.rewind_failed', {
         sessionId: this.sid,
         staleDocs: ids.length,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
     }
   }
@@ -377,7 +378,7 @@ export class SessionRecorder {
     } catch (error) {
       log.warn('session.event.emit.failed', {
         type: recorded.type,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
     }
     this.indexToRetrieval(recorded);

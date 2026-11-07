@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { WorkflowSpecError } from './workflowSpecError.ts';
 import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
 import type { WorkflowStepGuard } from '../../contracts/ports/autonomy/workflowStepGuard.ts';
@@ -156,7 +157,7 @@ export class WorkflowGuard {
       new RegExp(guard.outputMatches);
     } catch (error) {
       throw new WorkflowSpecError(
-        `步骤「${step.id}」的 when.outputMatches 不是合法正则：${error instanceof Error ? error.message : String(error)}`,
+        `步骤「${step.id}」的 when.outputMatches 不是合法正则：${ErrorMessage.of(error)}`,
       );
     }
   }

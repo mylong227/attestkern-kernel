@@ -118,7 +118,7 @@ export class SubagentOrchestrator {
     } catch (error) {
       log.warn('subagent.trace.persist_failed', {
         sessionId: result.sessionId,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
     }
     return result;

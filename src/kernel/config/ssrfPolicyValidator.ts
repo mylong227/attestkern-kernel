@@ -8,6 +8,7 @@
  * 本模块因此无需 import `configError.ts` 的值，从根上避免 `configError ↔ 本模块` 的循环依赖。
  */
 
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { FileConfig } from './configFile.ts';
 import { SsrfPolicy } from '../security/ssrfPolicy.ts';
 
@@ -52,7 +53,7 @@ export class SsrfPolicyValidator {
       SsrfPolicy.resolveSsrfPolicy(raw as Parameters<typeof SsrfPolicy.resolveSsrfPolicy>[0]);
       return undefined;
     } catch (error) {
-      return error instanceof Error ? error.message : String(error);
+      return ErrorMessage.of(error);
     }
   }
 

@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { Script, createContext } from 'node:vm';
 import type { Plugin, PluginApplyContext } from './plugin.ts';
 
@@ -118,7 +119,7 @@ export class Sandbox {
    * @returns 面向调用方的错误文案。
    */
   private static describeLoadFailure(error: unknown, timeoutMs: number): string {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = ErrorMessage.of(error);
     return /timed out/i.test(message)
       ? `沙箱插件编译/初始化超时（>${String(timeoutMs)}ms，疑为顶层死循环）`
       : `沙箱插件编译失败: ${message}`;
@@ -131,7 +132,7 @@ export class Sandbox {
    * @returns 面向调用方的错误文案。
    */
   private static describeApplyFailure(error: unknown, timeoutMs: number): string {
-    const message = error instanceof Error ? error.message : String(error);
+    const message = ErrorMessage.of(error);
     return /timed out/i.test(message)
       ? `沙箱插件 apply 超时（>${String(timeoutMs)}ms）`
       : `沙箱插件 apply 失败: ${message}`;

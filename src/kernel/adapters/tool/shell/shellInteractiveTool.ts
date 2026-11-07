@@ -18,6 +18,7 @@
  *
  * 能力分级由 {@link PtyCapability} 单点负责，本类只做「校验 → 裁决 → 分级 → 执行 → 如实回传」。
  */
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type {
   ToolCall,
@@ -265,7 +266,7 @@ export class ShellInteractiveTool {
    * @returns ok:false 的工具结果。
    */
   private failure(callId: string, error: unknown): ToolResult {
-    const detail = error instanceof Error ? error.message : String(error);
+    const detail = ErrorMessage.of(error);
     return { callId, ok: false, error: detail };
   }
 }

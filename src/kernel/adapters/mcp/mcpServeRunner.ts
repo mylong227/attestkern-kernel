@@ -16,6 +16,7 @@
  *
  * 门禁不因换实现而丢失：SDK 路径的工具端口先经 {@link GatedToolPort} 包装，审批 + 沙箱语义与手写一致。
  */
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { createInterface } from 'node:readline';
 import { McpServer, type McpServerOptions } from '../../../protocols/mcp/mcpServer.ts';
 import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
@@ -140,7 +141,7 @@ export class McpServeRunner {
     try {
       await this.serveSdk(options);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = ErrorMessage.of(error);
       onSelect({
         mode: 'fallback',
         detail: `SDK 启动失败: ${reason}`,

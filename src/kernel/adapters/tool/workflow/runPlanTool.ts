@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type {
   ToolCall,
   ToolContext,
@@ -96,7 +97,7 @@ export class RunPlanTool {
       return {
         callId: call.id,
         ok: false,
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       };
     }
   }

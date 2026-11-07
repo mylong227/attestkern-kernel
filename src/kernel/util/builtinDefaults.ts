@@ -1,3 +1,4 @@
+import { ErrorMessage } from './errorMessage.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -104,7 +105,7 @@ export class BuiltinDefaults {
       raw = readFileSync(file, 'utf8');
     } catch (error) {
       throw new Error(
-        `内建默认数据不可读：${file}（${error instanceof Error ? error.message : String(error)}）`,
+        `内建默认数据不可读：${file}（${ErrorMessage.of(error)}）`,
       );
     }
     let parsed: unknown;
@@ -112,7 +113,7 @@ export class BuiltinDefaults {
       parsed = JSON.parse(raw);
     } catch (error) {
       throw new Error(
-        `内建默认数据不是合法 JSON：${file}（${error instanceof Error ? error.message : String(error)}）`,
+        `内建默认数据不是合法 JSON：${file}（${ErrorMessage.of(error)}）`,
       );
     }
     this.cache.set(name, parsed);

@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import {
   closeSync,
   existsSync,
@@ -93,7 +94,7 @@ export class WorkerCapabilityBroker {
         PluginWorkerLimits.CAPABILITY_READ_MAX_BYTES,
       );
     } catch (error) {
-      result = { ok: false, error: error instanceof Error ? error.message : String(error) };
+      result = { ok: false, error: ErrorMessage.of(error) };
     }
     if (!result.ok) {
       throw new Error(`UNAUTHORIZED_CAPABILITY: ${result.error}`);
@@ -121,7 +122,7 @@ export class WorkerCapabilityBroker {
       }
       size = stat.size;
     } catch (error) {
-      return { ok: false, error: '读取失败: ' + (error instanceof Error ? error.message : String(error)) };
+      return { ok: false, error: '读取失败: ' + (ErrorMessage.of(error)) };
     }
     if (size > HARD_READ_CAP) {
       return { ok: false, error: '文件过大（超过 64 MiB，拒绝整文件读入内存）' };
@@ -134,7 +135,7 @@ export class WorkerCapabilityBroker {
       const read = readSync(fd, buffer, 0, limit, 0);
       return { ok: true, buffer: buffer.subarray(0, read), size };
     } catch (error) {
-      return { ok: false, error: '读取失败: ' + (error instanceof Error ? error.message : String(error)) };
+      return { ok: false, error: '读取失败: ' + (ErrorMessage.of(error)) };
     } finally {
       if (fd !== undefined) {
         closeSync(fd);

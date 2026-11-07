@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 
 /**
@@ -26,7 +27,7 @@ export class SseFrames {
     try {
       return JSON.parse(data) as unknown;
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = ErrorMessage.of(error);
       throw new ModelCallError(`${provider} 流帧不是合法 JSON：${detail}`, {
         retryable: false,
       });

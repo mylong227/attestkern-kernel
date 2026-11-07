@@ -22,6 +22,7 @@
  * @maturity L1 — J9 三类全拒 + 整包原子 + 档位只收紧 + 无台账拒装 判据钉死
  * @maturityEvidence tests/unit/adapterCompletions.test.ts
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type {
   AssetPackInstallRequest,
   AssetPackManifest,
@@ -151,7 +152,7 @@ export class AssetPackInstaller implements AssetPackPort {
     try {
       manifest = AssetPackCodec.decode(request.bytes);
     } catch (err) {
-      return AssetPackInstaller.reject(err instanceof Error ? err.message : String(err));
+      return AssetPackInstaller.reject(ErrorMessage.of(err));
     }
     const verdict = AssetPackCodec.verify(manifest, this.trustedPublishers);
     const requireSignature = request.requireSignature !== false;
@@ -349,7 +350,7 @@ export class AssetPackInstaller implements AssetPackPort {
         installed.push(item.entry.name);
       } catch (err) {
         for (const name of installed) this.registry.remove(name);
-        return `入册失败（${item.entry.name}）：${err instanceof Error ? err.message : String(err)}；已撤销本轮全部入册`;
+        return `入册失败（${item.entry.name}）：${ErrorMessage.of(err)}；已撤销本轮全部入册`;
       }
     }
     return installed;

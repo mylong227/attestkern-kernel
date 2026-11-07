@@ -57,6 +57,7 @@
  * 单例 `repoMapContextEngine` 的薄包装；新调用方应直接用引擎实例。
  */
 
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { ContextEngine, type IndexedCorpus } from '../contextEngine.ts';
 import { RepoMapPayload, type RepoMapPayloadPlan } from './repoMapPayload.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
@@ -421,7 +422,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       // fail-closed：语义层失败 → 回落纯 BM25 上下文。
       // 回落本身是设计（绝不因语义层失败丢上下文），但**不允许静默**：计数 + 首次 warn（后续 debug）。
       this.semanticFallbackCount += 1;
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = ErrorMessage.of(error);
       const line =
         `语义路 fail-closed 回落纯 BM25（累计 ${this.semanticFallbackCount} 次）：${detail}` +
         ' —— 常见真因：向量缓存目录不可写（EPERM）、模型权重缺失/离线、嵌入端口未注入。';
@@ -496,7 +497,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       );
     } catch (error) {
       // fail-closed：LSP 扩展失败 → 回落纯 BM25 上下文（与 getHybridRepoMapContext 同口径）。
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = ErrorMessage.of(error);
       log.debug(`LSP 候选源回落纯 BM25：${detail}`, { event: 'lsp_candidate_fallback', query: q });
       return this.getRepoMapContext(root, q, opts);
     }

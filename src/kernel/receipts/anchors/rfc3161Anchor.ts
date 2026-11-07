@@ -8,6 +8,7 @@
  * fail-soft 且**不静默**：网络错误记入 warn 日志、返回空数组——回执照常落账，
  * `anchors: []` 由复核判 `anchored:false`（绝不为凑数伪造锚）。
  */
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { randomBytes } from 'node:crypto';
 import type { AnchorPort } from '../../../contracts/ports/receipts/anchorPort.ts';
 import type { ReceiptAnchor } from '../../../contracts/ports/receipts/actionReceipt.ts';
@@ -96,7 +97,7 @@ export class Rfc3161Anchor implements AnchorPort {
       ];
     } catch (error) {
       log.warn('receipts.anchor.tsa_unreachable', {
-        error: error instanceof Error ? error.message : String(error),
+        error: ErrorMessage.of(error),
       });
       return [];
     }

@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { OmniError, ErrorCode } from '../../contracts/errors/omniError.ts';
 import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
 
@@ -30,7 +31,7 @@ export class WorkflowSpecError extends OmniError {
     try {
       return ConcurrencyLimiter.requireConcurrencyLimit(requested, 'maxConcurrency');
     } catch (error) {
-      throw new WorkflowSpecError(error instanceof Error ? error.message : String(error));
+      throw new WorkflowSpecError(ErrorMessage.of(error));
     }
   }
 }

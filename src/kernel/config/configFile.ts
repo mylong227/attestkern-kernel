@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import {
   chmodSync,
   existsSync,
@@ -113,7 +114,7 @@ export class ConfigFile {
       const raw = TextBom.strip(readFileSync(filePath, 'utf8'));
       return DpapiConfig.open(JSON.parse(raw) as FileConfig);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = ErrorMessage.of(error);
       throw new ConfigError(`配置文件解析失败: ${filePath} —— ${reason}`);
     }
   }
@@ -284,7 +285,7 @@ export class ConfigFile {
     try {
       return DpapiConfig.open(normalized);
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = ErrorMessage.of(error);
       throw new ConfigError(`配置文件 ${filePath} 凭据解密失败: ${reason}`);
     }
   }

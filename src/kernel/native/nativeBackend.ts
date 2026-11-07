@@ -10,6 +10,7 @@
 // 零新增运行时依赖：底层 NativeKernel 经 Node 内置 require() 加载手写 N-API 插件
 // （native/omni_napi.node，GNU 工具链编译，无需 MSVC），不引入任何第三方 FFI 库。
 
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRunner.ts';
 import type { NativeDecision } from './nativeKernel.ts';
@@ -92,7 +93,7 @@ export class NativeBackend implements NativeToolRunner {
         log.info('native.root.synced', { from: current, to: expected });
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
+      const message = ErrorMessage.of(error);
       // 只有「旧内核没有 root.* 方法」才永久降级；根对齐失败（权限/路径被拒）必须抛错，
       // 让 StepRunner 回退 JS（其根恒正确），绝不能带着**错误内核根**继续执行工具。
       if (/unknown method|method not found|-32601|not implemented|未实现/iu.test(message)) {

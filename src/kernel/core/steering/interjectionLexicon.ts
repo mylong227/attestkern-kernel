@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { InterjectionConfig } from '../../../contracts/ports/config/interjectionConfig.ts';
 import { builtinDefaults } from '../../util/builtinDefaults.ts';
 
@@ -173,7 +174,7 @@ export class InterjectionLexicon {
     try {
       return new RegExp(raw, 'i');
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = ErrorMessage.of(error);
       throw new Error(`interjection.ackPattern 不是可编译的正则：${reason}`);
     }
   }

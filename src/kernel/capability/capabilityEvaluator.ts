@@ -17,6 +17,7 @@
  * @maturity L1 — 四类分级与「度量来自类型声明」判据钉死（含未注册类型即 unverifiable 的负例）
  * @maturityEvidence tests/unit/capabilityEvaluator.test.ts
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type {
   CapabilityRecord,
   CapabilitySchemaRegistryPort,
@@ -81,7 +82,7 @@ export class CapabilityEvaluator implements EvaluatorPort {
       return {
         reward: 0,
         verifiable: false,
-        reason: `unverifiable:contract-error:${err instanceof Error ? err.message : String(err)}`,
+        reason: `unverifiable:contract-error:${ErrorMessage.of(err)}`,
       };
     }
   }

@@ -14,6 +14,7 @@
  *   100.64/10 CGNAT、::1/fe80::/fc00::/fd00::）无论是否在白名单内**一律拒绝**——
  *   白名单只表达「允许的公网主机」，不能用来放行内网地址（防 SSRF 打元数据服务）。
  */
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { isIP } from 'node:net';
 import { EgressBlockedError } from './egressBlockedError.ts';
 import { IpAddress } from '../../util/ipAddress.ts';
@@ -114,7 +115,7 @@ export class NetworkEgressGuard {
         policy: this.policy,
       });
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = ErrorMessage.of(error);
       throw new EgressBlockedError(
         `网络外联被 SSRF 策略拒绝（域名解析命中私网/元数据）: ${text} —— ${detail}`,
         text,

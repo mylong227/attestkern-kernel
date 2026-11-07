@@ -10,6 +10,7 @@
  * 插话词表不是安全放宽面（只影响话题分流的启发词表），故**不入** `workspaceTrust` 敏感键清单。
  */
 
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { FileConfig } from './configFile.ts';
 import type { InterjectionConfig } from '../../contracts/ports/config/interjectionConfig.ts';
 import { InterjectionLexicon } from '../core/steering/interjectionLexicon.ts';
@@ -63,7 +64,7 @@ export class InterjectionConfigValidator {
       InterjectionLexicon.resolve(raw as InterjectionConfig);
       return undefined;
     } catch (error) {
-      return error instanceof Error ? error.message : String(error);
+      return ErrorMessage.of(error);
     }
   }
 

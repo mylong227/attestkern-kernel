@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import type { ToolContext, ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { ToolGate, MUTATING_TOOLS, REPO_MAP_INVALIDATING_TOOLS } from './toolGate.ts';
 import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
@@ -255,7 +256,7 @@ export class StepToolExecutor {
     try {
       return await this.gate.gate(call, sessionId);
     } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
+      const detail = ErrorMessage.of(error);
       log.warn('tool.gate.error', { tool: call.name, callId: call.id, error: detail });
       return {
         callId: call.id,
@@ -392,7 +393,7 @@ export class StepToolExecutor {
         if (!alreadyStaged) {
           // 兜底配对：链路异常（pre 钩子抛错 / 工具端口抛错 / 外溢落盘失败等）必须让模型
           // 看到一条失败结果，绝不留孤儿 tool_call（否则下一步请求 HTTP 400）。
-          const message = error instanceof Error ? error.message : String(error);
+          const message = ErrorMessage.of(error);
           const text = `工具执行异常: ${message}`;
           log.warn('tool.call.failed', { tool: call.name, callId: call.id, error: message });
           this.stage(call.id, {
@@ -473,7 +474,7 @@ export class StepToolExecutor {
       const reason =
         error instanceof LockError
           ? `资源域等待被取消（${call.name}）：${error.message}`
-          : `资源域获取失败（${call.name}）：${error instanceof Error ? error.message : String(error)}`;
+          : `资源域获取失败（${call.name}）：${ErrorMessage.of(error)}`;
       log.warn('tool.resource.acquire_failed', { tool: call.name, callId: call.id, error: reason });
       this.stage(call.id, {
         kind: 'toolResult',
@@ -511,7 +512,7 @@ export class StepToolExecutor {
     try {
       await this.deps.hooks.post(hookContext, result);
     } catch (hookError) {
-      const message = hookError instanceof Error ? hookError.message : String(hookError);
+      const message = ErrorMessage.of(hookError);
       log.warn('tool.hook.post.failed', { tool: call.name, callId: call.id, error: message });
     }
   }
@@ -792,7 +793,7 @@ export class StepToolExecutor {
         log.warn('tool.attachment.spill_failed', {
           tool: toolName,
           sessionId,
-          error: error instanceof Error ? error.message : String(error),
+          error: ErrorMessage.of(error),
         });
       }
     }

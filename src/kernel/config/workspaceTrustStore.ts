@@ -11,6 +11,7 @@
  * 诚实边界：这不是「防篡改」存储——能改用户级文件的人已经拥有该用户权限。它防的是
  * 「clone 下来的仓库配置」在未确认时被执行，不是防本机恶意软件。
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import {
   existsSync,
   mkdirSync,
@@ -115,7 +116,7 @@ export class WorkspaceTrustStore {
       this.write(bounded);
       return { ok: true, warnings: loaded.warnings };
     } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = ErrorMessage.of(error);
       return {
         ok: false,
         warnings: [...loaded.warnings, `trust.json 写入失败（本次按未信任处理）：${reason}`],

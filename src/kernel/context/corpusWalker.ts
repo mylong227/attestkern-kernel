@@ -18,6 +18,7 @@
  * 两者产物**逐位相同**（判据 `nativeTokenAndYield.test.ts` 用例 ⑥ 对 `src/` 全树做深度相等断言）。
  */
 
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { lstatSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { EventLoopYield } from '../util/async/eventLoopYield.ts';
@@ -160,7 +161,7 @@ export class CorpusWalker {
       rootStat = statSync(root);
     } catch (error) {
       throw new Error(
-        `语料根不可读：${root}（${error instanceof Error ? error.message : String(error)}）`,
+        `语料根不可读：${root}（${ErrorMessage.of(error)}）`,
       );
     }
     if (!rootStat.isDirectory()) {

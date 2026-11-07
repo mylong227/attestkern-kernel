@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,7 +39,7 @@ export class WorkflowIsolation {
     } catch (error) {
       rmSync(temp, { recursive: true, force: true });
       throw new Error(
-        `workflow 隔离需要可用的 git 仓库（${repoRoot}）：${error instanceof Error ? error.message : String(error)}`,
+        `workflow 隔离需要可用的 git 仓库（${repoRoot}）：${ErrorMessage.of(error)}`,
       );
     }
     return new WorkflowIsolation(temp, repoRoot);
