@@ -18,7 +18,7 @@
 
 import type { ToolResult } from '../../contracts/ports/tool/tool.ts';
 import type { EnforcementMode } from './enforcementModeResolver.ts';
-import { ToolOutputTrust, type TrustTier } from './toolOutputTrust.ts';
+import { ToolOutputTrust, type ContentTrustTier } from './toolOutputTrust.ts';
 
 /**
  * PromptInjectionGuard —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -37,8 +37,8 @@ export class PromptInjectionGuard {
    */
   public static scanForInjection(
     text: string,
-    tier: TrustTier = 'unknown',
-    thresholds?: Readonly<Partial<Record<TrustTier, number>>>,
+    tier: ContentTrustTier = 'unknown',
+    thresholds?: Readonly<Partial<Record<ContentTrustTier, number>>>,
   ): InjectionScan {
     if (text.length === 0) {
       return { blocked: false, score: 0, hits: [], tier };
@@ -79,12 +79,12 @@ export class PromptInjectionGuard {
    */
   public static guardToolResult(
     result: ToolResult,
-    tier: TrustTier = 'unknown',
-    thresholds?: Readonly<Partial<Record<TrustTier, number>>>,
+    tier: ContentTrustTier = 'unknown',
+    thresholds?: Readonly<Partial<Record<ContentTrustTier, number>>>,
   ): ToolResult & {
     readonly blocked: boolean;
     readonly hits: readonly InjectionHit[];
-    readonly tier: TrustTier;
+    readonly tier: ContentTrustTier;
   } {
     if (result.output === undefined) {
       return { ...result, blocked: false, hits: [], tier };
@@ -147,7 +147,7 @@ export interface InjectionScan {
   /** 命中的规则明细。 */
   readonly hits: readonly InjectionHit[];
   /** 本次判定所用的来源信任级。 */
-  readonly tier: TrustTier;
+  readonly tier: ContentTrustTier;
 }
 
 /**

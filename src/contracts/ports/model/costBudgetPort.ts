@@ -45,16 +45,16 @@ export interface CostBudgetPort {
   readonly degradeSuggested: boolean;
   /** 软阈值金额（P5）。 */
   readonly softLimitUsd: number;
-  /** 累计花费（USD）。 */
-  readonly totalCostUsd: number;
-  /** 因缓存折抵少记的花费（P5）。 */
-  readonly totalSavedUsd: number;
+  /** 累计花费（USD；与 {@link BudgetSnapshot.spentUsd} 同口径同名）。 */
+  readonly spentUsd: number;
+  /** 因缓存折抵少记的花费（P5；与快照 `savedUsd` 同名）。 */
+  readonly savedUsd: number;
   /** 累计输入 token 数。 */
   readonly totalPromptTokens: number;
   /** 累计输出 token 数。 */
   readonly totalCompletionTokens: number;
-  /** 累计命中缓存的 prompt token 数（P5）。 */
-  readonly totalCachedPromptTokens: number;
+  /** 累计命中缓存的 prompt token 数（P5；与快照 `cachedPromptTokens` 同名）。 */
+  readonly cachedPromptTokens: number;
   /** 剩余额度（USD，下限 0）。 */
   readonly remainingUsd: number;
   /** 当前预算快照。 */

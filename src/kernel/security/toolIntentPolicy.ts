@@ -134,7 +134,9 @@ export class ToolIntentPolicy {
     } else if (/^(remember|memory_|workflow_memory)/u.test(name)) {
       kind = 'memory';
       risk = 'medium';
-    } else if (/^(checkpoint|rollback|plan_|todo_)/u.test(name)) {
+    } else if (/^(plan_|todo_)/u.test(name)) {
+      // 2026-11-07 审计 P2：此分支此前写 `checkpoint|rollback`，二者已在上面 delete 分支命中
+      // ⇒ 本分支对它们永远不可达（死分支），真正想覆盖的 plan_/todo_ 反而被遮蔽。
       kind = 'state';
       risk = 'medium';
     }
@@ -157,7 +159,9 @@ export class ToolIntentPolicy {
       /git\s+push\s+--force/u.test(text) ||
       /(?:curl|wget)[^|]*\|\s*(?:ba)?sh\b/u.test(text) ||
       /powershell(?:\.exe)?\s+-(?:enc|encodedcommand)\b/u.test(text) ||
-      /(?:shutdown|reboot)\b/u.test(text)
+      // 2026-11-07 审计 P2：旧式 `/(?:shutdown|reboot)\b/` 会在任意文本（注释/文档参数）
+      // 里误报。收紧到「命令位置」：行首或 shell 分隔符之后。
+      /(?:^|[;&|]\s*|\bsudo\s+)(?:shutdown|reboot)\b/u.test(text)
     );
   }
 }

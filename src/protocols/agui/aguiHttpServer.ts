@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { Id, ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
+import { Id, ServerAuthGuard, runtimeLimits } from '../../kernel/protocolsSupport.ts';
 import { AgUiEventStream } from './aguiEventStream.ts';
 import type {
   AgUiAgentRunner,
@@ -80,6 +80,8 @@ export class AgUiHttpServer {
       void this.handleRequest(req, res);
     });
     this.server = server;
+    // 2026-11-07 审计 P2：AG-UI 端此前无连接数上限（与 MCP 同型）；采用统一运维限额。
+    server.maxConnections = runtimeLimits.defaults().http.maxConnections;
     return await new Promise<number>((resolve, reject) => {
       const onError = (error: Error): void => {
         reject(error);

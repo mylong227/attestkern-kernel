@@ -7,6 +7,7 @@ import type {
 } from '../../contracts/ports/model/model.ts';
 import type { EventFactoryPort } from '../../contracts/ports/runtime/eventFactory.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
+import type { TodoStatus } from '../../contracts/ports/runtime/todo.ts';
 import { Id } from '../util/id.ts';
 
 /**
@@ -180,7 +181,7 @@ export class EventFactory implements EventFactoryPort {
    */
   public todo(
     sessionId: string,
-    todos: readonly { content: string; status: string }[],
+    todos: readonly { content: string; status: TodoStatus }[],
   ): SessionEvent {
     return this.base(sessionId, 'todo', { todos });
   }

@@ -1,5 +1,5 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { stat } from 'node:fs/promises';
 import type {
   ToolCall,
@@ -91,13 +91,16 @@ export class GlobTool {
     const matcher = new GlobMatcher(pattern);
     // 带目录前缀的模式（`src/**/*.ts`）与限定子目录叠加时，仍按工作区相对路径匹配，
     // 保证「pattern 的写法」与「结果里的路径」是同一坐标系（否则模型会拿到无法直接使用的相对路径）。
-    const walk = await new WorkspaceFileWalker(root, {
+    // 2026-11-07 审计 P2：限定子目录时此前仍从工作区根全树遍历再过滤（大仓里白读整棵树）。
+    // 现在直接把遍历根切到子目录，再把结果映射回工作区相对坐标。
+    const walkRoot = scope === '' ? root : join(root, scope);
+    const walk = await new WorkspaceFileWalker(walkRoot, {
       ...(this.walkMaxFiles === undefined ? {} : { maxFiles: this.walkMaxFiles }),
       ...(call.arguments['include_hidden'] === true ? { includeHidden: true } : {}),
     }).list();
-    const matched = walk.files.filter(
-      (file) => matcher.test(file) && (scope === '' || file.startsWith(`${scope}/`)),
-    );
+    const candidateFiles =
+      scope === '' ? walk.files : walk.files.map((file) => `${scope}/${file}`);
+    const matched = candidateFiles.filter((file) => matcher.test(file));
     // **截断 + 零命中 ⇒ 结果不可信，必须 fail-loud**（2026-10-06 真实 API 跑测实测）：
     // 遍历在 `third-party/`（近 2 万文件）撞满上限、根本没走到 `src/` 时，旧行为仍返回
     // `ok:true` + "（无命中）"，模型据此断定"文件不存在"并开始瞎试（实测浪费 16 步）。

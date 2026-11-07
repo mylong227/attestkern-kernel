@@ -8,6 +8,7 @@ import type { FileMcpServer } from './fileMcpServer.ts';
 import type { PermissionConfig } from './permissionConfig.ts';
 import type { ProviderPresetConfig } from './providerPresetConfig.ts';
 import type { ModelRouterConfig } from './modelRouterConfig.ts';
+import type { EvolutionRlvrConfig } from './evolutionRlvrConfig.ts';
 import type { CapabilityConfig } from './capabilityConfig.ts';
 import type { DecisionEngineConfig } from './decisionEngineConfig.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
@@ -145,31 +146,7 @@ export interface FileConfig {
    * CLI 侧对应 `--evolution-rlvr` / `--rlvr-verify` / `--rlvr-samples` / `--rlvr-min-reward` /
    * `--rlvr-auto-run` / `--rlvr-candidates` / `--rlvr-min-gain`。
    */
-  readonly evolutionRlvr?: {
-    /** 启用开关（缺省 false）。 */
-    readonly enabled?: boolean;
-    /** 发现预算上限（默认 12）。 */
-    readonly maxCandidates?: number;
-    /** 每 prompt 采样数（默认 8）。 */
-    readonly samplesPerPrompt?: number;
-    /** RLVR 最低保留阈值（默认 0：仅保留 reward>0 的绿样本）。 */
-    readonly minReward?: number;
-    /** 候选代码验证命令（含 `%CODE_FILE%` 占位符）。缺省则奖励恒 0（无样本进回放，安全旁路）。 */
-    readonly verifyCommand?: string;
-    /** 门禁须超过基线的最小增益（默认 0.05）。 */
-    readonly minGain?: number;
-    /** 任务末自动跑一轮（默认 false）。 */
-    readonly autoRun?: boolean;
-    /**
-     * （GEE Kernel v1 · ADR-0008）启用 `EvolutionKernel` 七环编排。缺省 false = 现状路径；
-     * CLI 旗标 `--evolution-kernel`。
-     */
-    readonly kernel?: boolean;
-    /** （Kernel 路径）晋升台账落盘目录（默认 `.omniharness/evolution`；S3 起生效）。CLI `--rlvr-ledger-dir`。 */
-    readonly ledgerDir?: string;
-    /** （Kernel 路径）候选档案每工况桶保留精英上限（默认 4）。CLI `--rlvr-archive-max`。 */
-    readonly archiveMaxPerBucket?: number;
-  };
+  readonly evolutionRlvr?: EvolutionRlvrConfig;
   /** 提权复核沙箱（#G3/G4）：profile 亦可覆盖，便于 dev/prod 差异配置。 */
   readonly elevatedSandbox?: 'passthrough' | 'policy' | 'restricted';
   /**

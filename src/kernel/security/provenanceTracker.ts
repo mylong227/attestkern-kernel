@@ -58,10 +58,16 @@ export class ProvenanceTracker {
   public observe(text: string): void {
     const trimmed = text.trim();
     if (trimmed.length < 20) return;
-    this.snippets.add(trimmed.slice(0, 240));
-    if (this.snippets.size > 64) {
+    const snippet = trimmed.slice(0, 240);
+    // 2026-11-07 审计 P2：多行片段在 JSON.stringify(args) 里是 `\n` 转义形态，
+    // 只存原文会让「多行工具输出」这类最常见形态永不命中。原文与 JSON 转义形态都存。
+    this.snippets.add(snippet);
+    const escaped = JSON.stringify(snippet).slice(1, -1);
+    if (escaped !== snippet) this.snippets.add(escaped);
+    while (this.snippets.size > 128) {
       const first = this.snippets.values().next().value;
-      if (first !== undefined) this.snippets.delete(first);
+      if (first === undefined) break;
+      this.snippets.delete(first);
     }
   }
 

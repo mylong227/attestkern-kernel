@@ -40,9 +40,9 @@ import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
  * 2026-10-11：类型已外迁 `ports/security/trustTier.ts`（端口层要用它表达"外部内容信任档"的配置面），
  * 此处**导入**供本文件的类使用、并再导出以维持公共 API 面零改动。
  */
-import type { TrustTier } from '../../contracts/ports/security/trustTier.ts';
+import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
 
-export type { TrustTier } from '../../contracts/ports/security/trustTier.ts';
+export type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
 
 /** 工具输出来源信任级判定器（纯静态，无状态）。 */
 export class ToolOutputTrust {
@@ -76,7 +76,7 @@ export class ToolOutputTrust {
   ]);
 
   /** 各信任级拦截「弱证据」所需的最低命中数（越低越敏感，基线；可逐调用显式覆盖）。 */
-  private static readonly THRESHOLDS: Readonly<Record<TrustTier, number>> = {
+  private static readonly THRESHOLDS: Readonly<Record<ContentTrustTier, number>> = {
     external: 1,
     unknown: 1,
     // G5 收紧：记忆跨会话持久、来源不可追溯 ⇒ 与 external 同档（理由见类头 JSDoc）。
@@ -86,7 +86,7 @@ export class ToolOutputTrust {
   };
 
   /** 信任级 → 中文标签（可观测 / 审计用）。 */
-  private static readonly LABELS: Readonly<Record<TrustTier, string>> = {
+  private static readonly LABELS: Readonly<Record<ContentTrustTier, string>> = {
     external: '外部抓取',
     unknown: '未知来源',
     memory: '长期记忆',
@@ -100,7 +100,7 @@ export class ToolOutputTrust {
    * @param toolName 工具名（如 `web_search` / `read_file` / `shell`）。
    * @returns 信任级；未登记的工具名回落 `unknown`（保守阈值）。
    */
-  public static fromToolName(toolName: string): TrustTier {
+  public static fromToolName(toolName: string): ContentTrustTier {
     const name = toolName.trim().toLowerCase();
     if (ToolOutputTrust.EXTERNAL_TOOLS.has(name)) {
       return 'external';
@@ -129,8 +129,8 @@ export class ToolOutputTrust {
    * @returns 最低弱证据命中数（`external`/`unknown`/`memory` = 1、`file` = 2、`local` = 3）。
    */
   public static weakEvidenceThreshold(
-    tier: TrustTier,
-    override?: Readonly<Partial<Record<TrustTier, number>>>,
+    tier: ContentTrustTier,
+    override?: Readonly<Partial<Record<ContentTrustTier, number>>>,
   ): number {
     const o = override?.[tier];
     return o === undefined ? ToolOutputTrust.THRESHOLDS[tier] : o;
@@ -142,7 +142,7 @@ export class ToolOutputTrust {
    * @param tier 信任级。
    * @returns 中文标签（如 `external` → `外部抓取`）。
    */
-  public static labelOf(tier: TrustTier): string {
+  public static labelOf(tier: ContentTrustTier): string {
     return ToolOutputTrust.LABELS[tier];
   }
 
@@ -155,8 +155,8 @@ export class ToolOutputTrust {
    * @returns 信任级 → 生效阈值（已应用覆盖）。
    */
   public static thresholds(
-    override?: Readonly<Partial<Record<TrustTier, number>>>,
-  ): Readonly<Record<TrustTier, number>> {
+    override?: Readonly<Partial<Record<ContentTrustTier, number>>>,
+  ): Readonly<Record<ContentTrustTier, number>> {
     return {
       external: ToolOutputTrust.weakEvidenceThreshold('external', override),
       unknown: ToolOutputTrust.weakEvidenceThreshold('unknown', override),
@@ -177,8 +177,8 @@ export class ToolOutputTrust {
    * @returns `external` / `unknown` / `memory` 为 true，`file` / `local` 为 false。
    */
   public static isUntrusted(
-    tier: TrustTier,
-    override?: Readonly<Partial<Record<TrustTier, number>>>,
+    tier: ContentTrustTier,
+    override?: Readonly<Partial<Record<ContentTrustTier, number>>>,
   ): boolean {
     return ToolOutputTrust.weakEvidenceThreshold(tier, override) <= 1;
   }

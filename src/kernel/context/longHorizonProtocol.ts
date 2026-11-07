@@ -661,8 +661,16 @@ export class LongHorizonProtocol {
    */
   private trimProgressIfNeeded(path: string): void {
     if (!existsSync(path)) return;
+    // 2026-11-07 审计 P2：此前每次 append 前都整文件读一遍判大小。先 stat 做 O(1) 预筛，
+    // 只有真的超限才读内容裁剪。
+    let size: number;
+    try {
+      size = statSync(path).size;
+    } catch {
+      return;
+    }
+    if (size <= MAX_PROGRESS_BYTES) return;
     const text = readFileSync(path, 'utf8');
-    if (Buffer.byteLength(text, 'utf8') <= MAX_PROGRESS_BYTES) return;
     const cut = text.indexOf('\n## ', Math.floor(text.length / 2));
     const kept = cut < 0 ? text.slice(-Math.floor(MAX_PROGRESS_BYTES / 2)) : text.slice(cut + 1);
     writeFileSync(path, `# 进度日志：${this.slug}（较早记录已裁剪）\n\n${kept}`, 'utf8');

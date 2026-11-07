@@ -22,7 +22,8 @@ import type { SelfVerifyConfig } from './selfVerifyConfig.ts';
 import type { DecisionEngineConfig } from './decisionEngineConfig.ts';
 import type { DecisionEngine } from '../decision/decisionEngine.ts';
 import type { EnforcementMode } from '../security/enforcementMode.ts';
-import type { TrustTier } from '../security/trustTier.ts';
+import type { ContentTrustTier } from '../security/trustTier.ts';
+import type { EvolutionRlvrConfig } from './evolutionRlvrConfig.ts';
 import type { CapabilityConfig } from './capabilityConfig.ts';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicyConfig.ts';
 import type { RbacConfig } from './rbacConfig.ts';
@@ -204,34 +205,7 @@ export interface OmniHarnessConfig {
    * 取代/补充 `evolution` 注入。每个过门禁的候选再跑一轮 StarPO 采样→可验证奖励（编译/测试绿度）打分→
    * 绿样本进回放缓冲，仅「绿」样本才晋升。缺省关，零破坏。
    */
-  readonly evolutionRlvr?:
-    | {
-        readonly enabled?: boolean | undefined;
-        /** 发现预算上限（默认 12）。 */
-        readonly maxCandidates?: number | undefined;
-        /** 每 prompt 采样数（默认 8）。 */
-        readonly samplesPerPrompt?: number | undefined;
-        /** RLVR 最低保留阈值（默认 0）。 */
-        readonly minReward?: number | undefined;
-        /** 候选代码验证命令（含 `%CODE_FILE%` 占位符）。缺省则 RLVR 奖励恒 0（无样本进回放，安全旁路）。 */
-        readonly verifyCommand?: string | undefined;
-        /** 验证临时文件扩展名（默认 `.ts`）。`node --check` 验证 JS 代码须传 `.js`（Node 22.18 起才默认解析 `.ts`）。 */
-        readonly verifyCodeFileExtension?: string | undefined;
-        /** 门禁基准增益阈值（默认 0.05）。 */
-        readonly minGain?: number | undefined;
-        /** 任务完成后自动进化（默认 false）。 */
-        readonly autoRun?: boolean | undefined;
-        /**
-         * （GEE Kernel v1 · ADR-0008）启用 `EvolutionKernel` 七环编排（信号→档案→级联→门禁→
-         * 台账→晋升→观测）。缺省 false = 现状 RLVR 路径，零行为变更；增益未经两关统计前保持缺省关。
-         */
-        readonly kernel?: boolean | undefined;
-        /** （Kernel 路径）晋升台账落盘目录（默认 `.omniharness/evolution`；S3 起生效）。 */
-        readonly ledgerDir?: string | undefined;
-        /** （Kernel 路径）候选档案每工况桶保留精英上限（默认 4）。 */
-        readonly archiveMaxPerBucket?: number | undefined;
-      }
-    | undefined;
+  readonly evolutionRlvr?: EvolutionRlvrConfig | undefined;
   /**
    * 提示注入护栏（opt-in，默认关）：开启后工具结果进模型上下文前做确定性指令注入扫描，
    * 命中即隔离（不喂给模型）。无第三方依赖、纯规则启发式。
@@ -248,11 +222,11 @@ export interface OmniHarnessConfig {
    */
   readonly promptInjectionGuardWeakPolicy?: 'block' | 'observe' | undefined;
   /**
-   * 注入护栏各来源信任级弱证据阈值覆盖（P4 升档旋钮，可选）：`Partial<Record<TrustTier, number>>`，
+   * 注入护栏各来源信任级弱证据阈值覆盖（P4 升档旋钮，可选）：`Partial<Record<ContentTrustTier, number>>`，
    * 未给的档沿用 `ToolOutputTrust` 内置基线（external/unknown=1、file=2、local=3）。改变「弱证据达到
    * 多少条才判为注入」的灵敏度。
    */
-  readonly promptInjectionGuardThresholds?: Partial<Record<TrustTier, number>> | undefined;
+  readonly promptInjectionGuardThresholds?: Partial<Record<ContentTrustTier, number>> | undefined;
   /**
    * （P3）自验证回环（opt-in，默认关）：开启后**写类工具改写源码**时自动跑受限测试命令，
    * 把失败摘要回灌到该次工具结果（模型同一步即知「改坏了」），并复用 `SelfChecklist` 做假完成探测。

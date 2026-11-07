@@ -1,6 +1,6 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile, stat } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import type {
   ToolCall,
   ToolContext,
@@ -177,13 +177,14 @@ export class GrepTool {
     if (scope.singleFile !== undefined) {
       return { files: [scope.singleFile], truncated: false };
     }
-    const walk = await new WorkspaceFileWalker(root).list();
+    // 2026-11-07 审计 P2：限定子目录时只遍历该子树（此前从工作区根全树遍历再过滤）。
+    const walkRoot = scope.subdir === undefined ? root : join(root, scope.subdir);
+    const walk = await new WorkspaceFileWalker(walkRoot).list();
     if (scope.subdir === undefined) {
       return walk;
     }
-    const prefix = `${scope.subdir}/`;
     return {
-      files: walk.files.filter((file) => file.startsWith(prefix)),
+      files: walk.files.map((file) => `${scope.subdir}/${file}`),
       truncated: walk.truncated,
     };
   }

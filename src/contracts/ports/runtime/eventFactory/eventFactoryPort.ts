@@ -45,6 +45,11 @@ export interface EventFactoryPort {
   ): SessionEvent;
   /** 系统事件。 */
   system(sessionId: string, content: string): SessionEvent;
+  /**
+   * 回滚墓碑事件（2026-11-07 审计 P2：实现比端口多出此方法，端口缺声明会让
+   * 只依赖端口的消费方无法构造/断言这条审计事件）。
+   */
+  rollback(sessionId: string, callId: string, ok: boolean, note: string): SessionEvent;
   /** 待办快照事件。 */
   todo(sessionId: string, todos: readonly TodoSnapshotEntry[]): SessionEvent;
   /** 计划态事件。 */

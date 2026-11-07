@@ -40,7 +40,7 @@ export class CostBudget implements CostBudgetPort {
   /** 累计命中缓存的 prompt token 数（P5）。 */
   private cachedTokens = 0;
   /** 累计花费（USD，按路由定价折算）。 */
-  private spentUsd = 0;
+  private spentValue = 0;
   /** 因缓存折抵少记的花费（USD，P5）。 */
   private savedUsdValue = 0;
   /** 熔断标记：累计花费越限后置 true（不可逆）。 */
@@ -139,7 +139,7 @@ export class CostBudget implements CostBudgetPort {
     // 无缓存时的等价成本：仅用于量化「缓存省了多少」，不参与花费累计。
     const noCacheCost = (usage.promptTokens / 1_000_000) * price.inputPer1M + outputCost;
     this.savedUsdValue += Math.max(0, noCacheCost - cost);
-    this.spentUsd += cost;
+    this.spentValue += cost;
     this.markThresholds();
   }
 
@@ -152,8 +152,8 @@ export class CostBudget implements CostBudgetPort {
       return;
     }
     throw new BudgetExceededError(
-      `成本硬预算已耗尽（$${this.spentUsd.toFixed(4)} / $${this.limitUsd.toFixed(4)}），阻断模型调用「${model}」`,
-      { limitUsd: this.limitUsd, spentUsd: this.spentUsd, model },
+      `成本硬预算已耗尽（$${this.spentValue.toFixed(4)} / $${this.limitUsd.toFixed(4)}），阻断模型调用「${model}」`,
+      { limitUsd: this.limitUsd, spentUsd: this.spentValue, model },
     );
   }
 
@@ -188,14 +188,14 @@ export class CostBudget implements CostBudgetPort {
   /** 累计花费。
    * @returns 已花费金额（USD）。
    */
-  public get totalCostUsd(): number {
-    return this.spentUsd;
+  public get spentUsd(): number {
+    return this.spentValue;
   }
 
   /** 因缓存折抵少记的花费（P5）。
    * @returns 省下的金额（USD）。
    */
-  public get totalSavedUsd(): number {
+  public get savedUsd(): number {
     return this.savedUsdValue;
   }
 
@@ -216,7 +216,7 @@ export class CostBudget implements CostBudgetPort {
   /** 累计命中缓存的 prompt token 数（P5）。
    * @returns 已上报缓存命中量的调用之命中 token 总和。
    */
-  public get totalCachedPromptTokens(): number {
+  public get cachedPromptTokens(): number {
     return this.cachedTokens;
   }
 
@@ -224,7 +224,7 @@ export class CostBudget implements CostBudgetPort {
    * @returns limit - spent，下限 0（越限后不为负）。
    */
   public get remainingUsd(): number {
-    return Math.max(0, this.limitUsd - this.spentUsd);
+    return Math.max(0, this.limitUsd - this.spentValue);
   }
 
   /** 当前预算快照。
@@ -233,7 +233,7 @@ export class CostBudget implements CostBudgetPort {
   public snapshot(): BudgetSnapshot {
     return {
       limitUsd: this.limitUsd,
-      spentUsd: this.spentUsd,
+      spentUsd: this.spentValue,
       remainingUsd: this.remainingUsd,
       totalPromptTokens: this.promptTokens,
       totalCompletionTokens: this.completionTokens,
@@ -252,11 +252,11 @@ export class CostBudget implements CostBudgetPort {
    */
   private markThresholds(): void {
     const softLimit = this.softLimitUsd;
-    if (!this.softFlag && softLimit > 0 && this.spentUsd >= softLimit) {
+    if (!this.softFlag && softLimit > 0 && this.spentValue >= softLimit) {
       this.softFlag = true;
       this.onSoftExceed?.(this.snapshot());
     }
-    if (this.spentUsd >= this.limitUsd) {
+    if (this.spentValue >= this.limitUsd) {
       this.exceededFlag = true;
       this.onExceed?.(this.snapshot());
     }

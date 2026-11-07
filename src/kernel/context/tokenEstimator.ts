@@ -45,7 +45,12 @@ export interface TokenAccountableMessage {
       }[]
     | undefined;
   /** 随消息附带的图像（只记**信封**文本，不记二进制载荷，理由见 {@link TokenEstimator.accountableText}）。 */
-  readonly images?: readonly { readonly url?: string; readonly mediaType?: string }[] | undefined;
+  readonly images?:
+    | readonly {
+        readonly url?: string | undefined;
+        readonly mediaType?: string | undefined;
+      }[]
+    | undefined;
   /** 随消息附带的文件附件（同上：只记名称/MIME/URL）。 */
   readonly files?:
     | readonly {

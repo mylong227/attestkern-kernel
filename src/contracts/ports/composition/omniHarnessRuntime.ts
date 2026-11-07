@@ -110,5 +110,4 @@ export interface OmniHarnessRuntime {
   readonly completionGateFactory?: CompletionGateFactory | undefined;
   /** 独立审查端口（VER-06，可选）：`OMNI_REVIEW_BLOCK=1` 时由组合根注入。 */
   readonly reviewer?: ReviewPort | undefined;
-  /** 燧内核控制器（S+，可选）：任一燧能力启用时构造，Agent 任务末跑 燧-3/燧-4 调谐/冲刷；缺省 undefined，零破坏。 */
 }

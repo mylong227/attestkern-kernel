@@ -180,7 +180,9 @@ export class WorkspaceFileCoordinator {
     if (signal?.aborted === true) {
       throw new LockError('aborted', '读取在开始前已被取消');
     }
-    const key = WorkspaceFilePath.keyOf(absolutePath);
+    // 2026-11-07 审计 P2：单飞键此前只有路径——第二个调用方带**更大** maxBytes 时会被
+    // 第一个的「超限失败」连坐，带更小时又会共享未经其上限校验的结果。键里带上上限。
+    const key = `${WorkspaceFilePath.keyOf(absolutePath)}\u0000${String(maxBytes)}`;
     let shared = this.inflightReads.get(key);
     if (shared === undefined) {
       shared = this.loadText(absolutePath, maxBytes);

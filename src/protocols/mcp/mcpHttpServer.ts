@@ -26,7 +26,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
-import { jsonRpc, ServerAuthGuard, log } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc, ServerAuthGuard, log, runtimeLimits } from '../../kernel/protocolsSupport.ts';
 import type { RpcMessage, RpcRequest } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpServer, type McpServerOptions } from './mcpServer.ts';
@@ -129,6 +129,9 @@ export class McpHttpServer {
       });
       void this.handle(request, response);
     });
+    // 2026-11-07 审计 P2：limits.json 的 http.maxConnections 此前只作用于应用 HttpServer，
+    // MCP 端连接数无上限。Node 原生 maxConnections 在 accept 层生效（超出直接拒绝）。
+    this.http.maxConnections = runtimeLimits.defaults().http.maxConnections;
   }
 
   /**
@@ -312,7 +315,12 @@ export class McpHttpServer {
       response.end();
       return;
     }
-    const single = body.batch ? undefined : replies[0];
+    // 2026-11-07 审计 P2：非批量请求此前直接用 `replies[0]`——若服务端在响应前先发了
+    // 通知帧（progress/日志），第一帧是 notification，把它当响应写回会让客户端解不出结果。
+    // 取第一条「响应帧」（有 id、无 method）。
+    const single = body.batch
+      ? undefined
+      : replies.find((reply) => 'id' in reply && !('method' in reply)) ?? replies[0];
     this.respondJson(
       response,
       single === undefined ? 200 : McpHttp.statusOfRpcMessage(single),
