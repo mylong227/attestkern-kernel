@@ -20,17 +20,35 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
    */
   public constructor(private readonly workspace: string) {}
 
+  /** 探测结果缓存（2026-11-07 审计 P1-28：每次 check 同步 spawn 探测会拖慢每个动作）。 */
+  private probe: boolean | undefined;
+
   /** 仅 macOS 平台且 sandbox-exec 可用才算可用。
    * @returns 平台为 darwin 且 `which sandbox-exec` 成功时为 true。
    */
   private hasSandboxExec(): boolean {
-    if (process.platform !== 'darwin') return false;
-    try {
-      execFileSync('which', ['sandbox-exec'], { stdio: 'ignore' });
-      return true;
-    } catch {
+    if (this.probe !== undefined) {
+      return this.probe;
+    }
+    if (process.platform !== 'darwin') {
+      this.probe = false;
       return false;
     }
+    try {
+      execFileSync('which', ['sandbox-exec'], { stdio: 'ignore' });
+      this.probe = true;
+    } catch {
+      this.probe = false;
+    }
+    return this.probe;
+  }
+
+  /**
+   * 本后端在当前机器上是否可用（组合根的缺省沙箱探测用；2026-11-07 审计 P1-44）。
+   * @returns darwin 且 sandbox-exec 在位时为 true。
+   */
+  public isAvailable(): boolean {
+    return this.hasSandboxExec();
   }
 
   /** 生成 seatbelt profile 文本：禁网络出站，读写限 workspace。

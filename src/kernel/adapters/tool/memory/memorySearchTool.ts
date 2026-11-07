@@ -6,6 +6,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { RetrievalPort } from '../../../../contracts/ports/retrieval.ts';
+import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
 
 /** memory_search 默认返回片段数上限。 */
 const DEFAULT_LIMIT = 5;
@@ -54,10 +55,7 @@ export class MemorySearchTool {
     if (query === '') {
       return { callId: call.id, ok: false, error: 'query 不能为空' };
     }
-    const limit =
-      typeof call.arguments['limit'] === 'number'
-        ? Math.max(1, Math.floor(call.arguments['limit'] as number))
-        : DEFAULT_LIMIT;
+    const limit = RetrievalLimits.clampK(call.arguments['limit'], DEFAULT_LIMIT);
     const session =
       typeof call.arguments['session'] === 'string'
         ? (call.arguments['session'] as string)

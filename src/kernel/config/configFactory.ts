@@ -37,9 +37,11 @@ import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';
 import { CapabilityStackAssembler } from './capabilityStackAssembler.ts';
 import { MediaStackAssembler } from './mediaStackAssembler.ts';
+import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { SsrfPolicy } from '../security/ssrfPolicy.ts';
 import { PluginStackAssembler } from './pluginStackAssembler.ts';
 import { CapabilityMetadataTool } from '../adapters/tool/capability/capabilityMetadataTool.ts';
+import { CapabilityMetadataToolPort } from './capabilityMetadataToolPort.ts';
 import type { ToolCall, ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
 
 export type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
@@ -82,7 +84,13 @@ export class ConfigFactory {
     const identity = ConfigBuilder.buildIdentity(partial);
     // M22 媒体抽帧栈：恒装配（GIF 路径零外部依赖，「同一台机器上 GIF 可用、视频不可用」如实降级），
     // 随种子交给工具装配层；`view_image` / `view_media` 据此注册。
-    const mediaStack = MediaStackAssembler.assemble(partial.media);
+    const mediaStack = MediaStackAssembler.assemble(
+      partial.media,
+      process.env,
+      // 2026-11-07 审计 P1-42：`limits.media.processConcurrency` 此前校验+解析齐全但**没接线**，
+      // 「配了但从不生效」。此处把已解析值显式传入（优先级：配置 > 环境变量 > 数据默认）。
+      runtimeLimits.resolve(partial.limits).media.processConcurrency,
+    );
     // M23 断线清偿：SSRF 策略表此前声明/校验/透传三层齐全但运行时只喂默认档——
     // 组合根解析一次随种子下发，`web_fetch` 出站校验据此核对用户配置。
     const ssrfOptions = { policy: SsrfPolicy.resolveSsrfPolicy(partial.ssrfPolicy) };
@@ -377,6 +385,26 @@ export class ConfigFactory {
   }
 
   /**
+   * 校验决策引擎配置自洽：`mode` 非 off 时必须已注入 `decisionEnginePort`。
+   *
+   * @param partial 未解析配置。
+   * @returns 无返回值（自洽时静默通过）。
+   * @throws Error 配置了非 off 的模式却没有实现端口。
+   */
+  private static assertDecisionEngineWired(partial: OmniHarnessConfig): void {
+    if (
+      partial.decisionEnginePort === undefined &&
+      partial.decisionEngine !== undefined &&
+      partial.decisionEngine.mode !== 'off'
+    ) {
+      throw new Error(
+        'decisionEngine.mode 非 off，但未注入 decisionEnginePort：内核不内置决策引擎实现，' +
+          '请注入实现（例如应用仓库里的 LayaDecisionEngine），或把 mode 设为 off。',
+      );
+    }
+  }
+
+  /**
    * 装配工具端口（`tools` 字段的**唯一构造点**）。
    *
    * 为什么从 `build` 里抽出来：`build` 的职责是「编排」（定装配顺序、拼各切片），而工具端口的
@@ -408,10 +436,26 @@ export class ConfigFactory {
     readonly registry: RegistryToolPort | undefined;
     readonly pluginStack: PluginStackHandle | undefined;
   } {
+    // 决策引擎配置校验必须先于**一切**早退分支（2026-11-07 审计 P1-43）：
+    // 宿主自备 tools 时旧实现直接 return，`decisionEngine.mode=enforce` 静默退化成
+    // fail-open 且零告警。配置自相矛盾应当在装配期报错，而不是悄悄不生效。
+    ConfigFactory.assertDecisionEngineWired(partial);
     if (partial.tools !== undefined) {
       // 宿主自备工具端口时不装配插件切片：插件工具的注册落点必须是内核裸注册表，
       // 宿主托管端口上的插件装载由宿主自行组合（PluginStackAssembler 仍可直接调用）。
-      return { tools: partial.tools, registry: undefined, pluginStack: undefined };
+      //
+      // 2026-11-07 审计 P1-46：capability_metadata 仍要有模型入口——用一个只读装饰器把
+      // 「宿主清单 + 元数据工具」合成同一端口（宿主已注册同名工具则以宿主为准）。
+      const metadataTool =
+        capabilityStack === undefined ? undefined : new CapabilityMetadataTool(() => capabilityStack);
+      return {
+        tools:
+          metadataTool === undefined
+            ? partial.tools
+            : new CapabilityMetadataToolPort(partial.tools, metadataTool),
+        registry: undefined,
+        pluginStack: undefined,
+      };
     }
     // Wave D 尾巴（ADR-0011）：协议启用时追加只读元数据工具；**未启用即不注册**——
     // 「工具存在但调了报未启用」不如「工具根本不在清单里」诚实（模型看不到就不会去调它）。
@@ -433,12 +477,6 @@ export class ConfigFactory {
     // 决策引擎：off/缺省零行为；shadow 仅观测、enforce 回灌 noul 预判（质量信号，全程 fail-open）。
     // 实现由调用方经 `decisionEnginePort` 注入（内核不再内置厂商绑定实现，`adapters/laya` 已迁出）。
     const decisionEngine = partial.decisionEnginePort;
-    if (decisionEngine === undefined && partial.decisionEngine !== undefined && partial.decisionEngine.mode !== 'off') {
-      throw new Error(
-        'decisionEngine.mode 非 off，但未注入 decisionEnginePort：内核不内置决策引擎实现，' +
-          '请注入实现（例如应用仓库里的 LayaDecisionEngine），或把 mode 设为 off。',
-      );
-    }
     const decisionMode = partial.decisionEngine?.mode;
     const verdictMode =
       decisionEngine !== undefined && (decisionMode === 'enforce' || decisionMode === 'shadow')

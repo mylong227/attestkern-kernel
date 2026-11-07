@@ -18,7 +18,7 @@ export class RollbackTool {
    * @returns 符合 `ToolHandler` 的处理函数：回滚到指定/最近检查点并返回结果
    */
   public static makeRollbackHandler(manager: CheckpointManagerPort): ToolHandler {
-    return async function rollbackHandler(call: ToolCall, ctx: ToolContext): Promise<ToolResult> {
+    return async (call: ToolCall, ctx: ToolContext): Promise<ToolResult> => {
       const raw = call.arguments['label'];
       const label = typeof raw === 'string' && raw.length > 0 ? raw : undefined;
       try {

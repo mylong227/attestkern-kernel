@@ -12,7 +12,7 @@ export class Bootstrap {
    */
   public static mulberry32(seed: number): () => number {
     let a = seed >>> 0;
-    return function next(): number {
+    return (): number => {
       a = (a + 0x6d2b79f5) >>> 0;
       let t = a;
       t = Math.imul(t ^ (t >>> 15), t | 1);

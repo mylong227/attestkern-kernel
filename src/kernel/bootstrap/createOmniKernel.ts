@@ -484,6 +484,9 @@ export class OmniKernel {
     if (events.length === 0) {
       throw new Error(`createOmniKernel: 会话 ${sessionId} 没有事件，无法签发执行证书`);
     }
+    // 2026-11-07 审计 P1-17：导出前先把回执队列落链——否则证书的链尾绑定与导出瞬间
+    // 的实际链尾可能不同（队列里的在途回执尚未入链），离线复核会假红。
+    await this.receipts?.flush();
     const receiptBinding =
       this.receipts === undefined
         ? undefined
@@ -529,6 +532,8 @@ export class OmniKernel {
     if (sessionIds.length === 0) {
       throw new Error('createOmniKernel: exportAuditBundle 需要至少一个 sessionId');
     }
+    // 2026-11-07 审计 P1-17：导出前 flush 在途回执（链尾与 receipts 必须取自同一时刻）。
+    await receipts.flush();
     const allReceipts = receipts.chain.export();
     const runs = [];
     for (const sessionId of sessionIds) {
@@ -768,6 +773,13 @@ export class OmniKernel {
     } catch (error) {
       log.warn('embed.close.mcp_serve_failed', { error: OmniKernel.messageOf(error) });
     }
+    // 2026-11-07 审计 P1-25：插件 worker 线程也属于内核资源——`disposeAll` 此前全仓零调用，
+    // close 后 Worker 线程仍活着（进程无法自然退出）。放在 MCP 之后、事件出口之前回收。
+    try {
+      await this.config.pluginStack?.disposeAll();
+    } catch (error) {
+      log.warn('embed.close.plugins_failed', { error: OmniKernel.messageOf(error) });
+    }
     try {
       await this.receipts?.flush();
     } catch (error) {
@@ -847,9 +859,15 @@ export class OmniKernel {
 
   // ---- 插件装载（M23 端到端通电：enabled ⇒ 启动即装载；逐件告警不断链） ----
   if (config.pluginStack !== undefined) {
-    const loaded = await config.pluginStack.loadInstalled();
-    if (loaded.length > 0) {
-      log.info('embed.plugins.loaded', { plugins: loaded });
+    try {
+      const loaded = await config.pluginStack.loadInstalled();
+      if (loaded.length > 0) {
+        log.info('embed.plugins.loaded', { plugins: loaded });
+      }
+    } catch (error) {
+      // 2026-11-07 审计 P1-29：半初始化插件必须回收（worker 线程不会自己退出）。
+      await config.pluginStack.disposeAll().catch(() => undefined);
+      throw error;
     }
   }
 
@@ -883,6 +901,7 @@ export class OmniKernel {
       };
     } catch (error) {
       await server.close().catch(() => undefined);
+      await config.pluginStack?.disposeAll().catch(() => undefined);
       throw error;
     }
   }
@@ -902,6 +921,7 @@ export class OmniKernel {
     }
   } catch (error) {
     await workbench?.server.close().catch(() => undefined);
+    await config.pluginStack?.disposeAll().catch(() => undefined);
     throw error;
   }
 
@@ -939,6 +959,7 @@ export class OmniKernel {
     } catch (error) {
       mcp?.bridge.close();
       await workbench?.server.close().catch(() => undefined);
+      await config.pluginStack?.disposeAll().catch(() => undefined);
       throw error;
     }
   }
@@ -1399,7 +1420,20 @@ class ActionReceiptRecorder {
     const toolName = OmniKernel.stringOf(payload['name']);
     if (callId === undefined || toolName === undefined) return;
     if (this.pending.size >= ActionReceiptRecorder.MAX_PENDING) {
-      this.pending.clear();
+      // 2026-11-07 审计 P1-18：旧实现 `pending.clear()` 把**所有在途**调用摘要整表清空
+      // （静默丢配对信息）。改为有界淘汰最旧的 10%，并留下可观测告警。
+      const drop = Math.max(1, Math.ceil(ActionReceiptRecorder.MAX_PENDING / 10));
+      let removed = 0;
+      for (const key of this.pending.keys()) {
+        if (removed >= drop) break;
+        this.pending.delete(key);
+        removed += 1;
+      }
+      log.warn('receipt.pending.overflow', {
+        dropped: removed,
+        size: this.pending.size,
+        max: ActionReceiptRecorder.MAX_PENDING,
+      });
     }
     this.pending.set(`${event.sessionId}\u0000${callId}`, {
       toolName,

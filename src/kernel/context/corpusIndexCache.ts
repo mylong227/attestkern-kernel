@@ -126,6 +126,8 @@ export class CorpusIndexCache {
   private hits = 0;
   /** 未命中次数（观测用）。 */
   private misses = 0;
+  /** 正在后台重建的 root（去重：同一 root 同时只排一次重活）。 */
+  private readonly warming = new Set<string>();
 
   /**
    * @param options 上限、驱逐回调与命中率上报回调（均可缺省）。
@@ -283,11 +285,62 @@ export class CorpusIndexCache {
   }
 
   /**
-   * 取（命中缓存或重索引）语料。
+   * 取语料（**同步快路径**：只做 TTL 命中，绝不在这里做全树 IO）。
+   *
+   * 2026-11-07 审计 P1-24：旧实现把「内容哈希 / 全量重建」放在主循环的同步调用里
+   * （本仓实测 stat 全树 ~0.8s、冷启 1.4–8.6s，多会话互相卡）。现改为
+   * **stale-while-revalidate**：命中直接返回；过期/缺失时返回旧语料（没有则 null），
+   * 并调度后台异步重建。第一步可能看不到 repo-map（诚实降级），后续步骤自动恢复。
+   *
    * @param root workspace 根路径。
-   * @returns 可查询语料；索引不可用时返回 null（fail-closed，且不计入命中率样本）。
+   * @returns 可查询语料；从未建过索引时返回 null（fail-closed，且不计入命中率样本）。
    */
   public get(root: string): IndexedCorpus | null {
+    const now = Date.now();
+    this.sweepIdle(now);
+    const existing = this.cache.get(root);
+    if (
+      existing !== undefined &&
+      now - existing.indexedAt < CorpusIndexCache.ttlMs(this.ttlOverride)
+    ) {
+      this.cache.set(root, { ...existing, lastAccess: now });
+      this.sample(true);
+      return existing.corpus;
+    }
+    this.scheduleWarm(root);
+    return existing?.corpus ?? null;
+  }
+
+  /**
+   * 调度一次后台重建（同 root 去重；失败只告警，不连累主流程）。
+   * @param root workspace 根路径。
+   * @returns 无返回值。
+   */
+  private scheduleWarm(root: string): void {
+    if (this.warming.has(root)) {
+      return;
+    }
+    this.warming.add(root);
+    setImmediate(() => {
+      try {
+        this.revalidate(root);
+      } catch (error) {
+        log.warn('corpusIndexCache.warm_failed', {
+          root,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      } finally {
+        this.warming.delete(root);
+      }
+    });
+  }
+
+  /**
+   * 复核/重建语料（同步重活；只允许从 `getAsync` 或后台调度进入，不得从主循环同步直调）。
+   * @param root workspace 根路径。
+   * @returns 可查询语料；索引不可用时返回 null。
+   */
+  private revalidate(root: string): IndexedCorpus | null {
     const now = Date.now();
     this.sweepIdle(now);
     const existing = this.cache.get(root);
@@ -377,12 +430,14 @@ export class CorpusIndexCache {
    */
   public async getAsync(root: string): Promise<IndexedCorpus | null> {
     if (this.cache.get(root) !== undefined) {
-      return this.get(root);
+      // 复核是同步重活：让出一拍事件循环后再做，避免与正在处理的请求抢同一个 tick。
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      return this.revalidate(root);
     }
     const built = await CorpusIndexCache.buildFreshAsync(root);
     if (built === null) {
-      // 构建失败 ⇒ 交给同步路径按既有 fail-closed 语义处理（并留下同样的告警证据）。
-      return this.get(root);
+      // 构建失败 ⇒ fail-closed 返回 null（告警已由 buildFreshAsync 记录）。
+      return null;
     }
     this.sample(false);
     const now = Date.now();

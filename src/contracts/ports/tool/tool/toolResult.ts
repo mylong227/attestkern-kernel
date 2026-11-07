@@ -24,4 +24,24 @@ export interface ToolResult {
    * 监督内核据此区分「命令结果」与「工具坏了」，避免一次红测试把会话推进 safe 自锁。
    */
   readonly exitCode?: number | undefined;
+  /**
+   * 失败的**机读错误码**（可选，2026-11-07 审计 P1-37）。
+   *
+   * 宪法第 6 条要求「问题码机读」：此前监督内核只能靠中文错误文案猜失败类型，
+   * 文案一改分类就失效。新产出点应尽量填此字段；未填时下游仍可按文案兜底（兼容旧工具）。
+   */
+  readonly errorCode?: ToolErrorCode | undefined;
 }
+
+/** 工具失败的机读分类（`ok:false` 时使用）。 */
+export type ToolErrorCode =
+  /** 参数 JSON 不可解析 / 参数形状非法（门禁前即拒绝）。 */
+  | 'invalid-arguments'
+  /** 策略拒绝：审批 / plan / 监督内核 / 意图策略 / RBAC。 */
+  | 'policy-denial'
+  /** 沙箱拒绝（OS 级或执行期沙箱）。 */
+  | 'sandbox-denial'
+  /** 超时。 */
+  | 'timeout'
+  /** 执行失败（工具内部异常 / 非零退出以外的真实失败）。 */
+  | 'execution-error';

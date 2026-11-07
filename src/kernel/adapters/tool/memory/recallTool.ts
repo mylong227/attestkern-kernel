@@ -6,6 +6,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/longTermMemory.ts';
+import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
 
 /** 默认召回条数。 */
 const DEFAULT_RECALL_LIMIT = 5;
@@ -52,10 +53,7 @@ export class RecallTool {
     if (query === '') {
       return { callId: call.id, ok: false, error: 'query 不能为空' };
     }
-    const limit =
-      typeof call.arguments['limit'] === 'number'
-        ? Math.max(1, Math.floor(call.arguments['limit'] as number))
-        : DEFAULT_RECALL_LIMIT;
+    const limit = RetrievalLimits.clampK(call.arguments['limit'], DEFAULT_RECALL_LIMIT);
     const hits = this.memory.recall(query, limit);
     const payload = hits.map((fact) => ({
       topic: fact.topic,

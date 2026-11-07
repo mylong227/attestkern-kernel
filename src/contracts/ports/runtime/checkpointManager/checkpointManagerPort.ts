@@ -1,4 +1,5 @@
 import type { CheckpointMeta } from './checkpointMeta.ts';
+import type { SessionEvent } from '../event.ts';
 
 /**
  * 检查点管理器端口（P1 解耦）。
@@ -16,4 +17,11 @@ export interface CheckpointManagerPort {
    * 不传 label 时回滚到最近一次快照；指定 label 不存在 fail-closed 抛错。
    */
   rollback(sessionId: string, label?: string): Promise<CheckpointMeta>;
+  /**
+   * 登记在跑会话的**内存事件源**（可选，2026-11-07 审计 P1-20）：`snapshot` 优先取它，
+   * 避免 write-behind 窗口内快照落后于用户看到的对话。
+   */
+  registerLiveEvents?(sessionId: string, source: () => readonly SessionEvent[]): void;
+  /** 注销在跑会话的内存事件源（可选，与 `registerLiveEvents` 配对）。 */
+  unregisterLiveEvents?(sessionId: string): void;
 }

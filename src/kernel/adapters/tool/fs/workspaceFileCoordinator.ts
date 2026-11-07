@@ -23,7 +23,7 @@
  * @maturity L1 — 结构同构（多读者/单写者 + 跨进程 fencing）；活性与互斥由判据覆盖，未形式化验证
  * @maturityEvidence tests/unit/workspaceFileCoordinator.test.ts
  */
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { AsyncFileLock } from '../../../util/concurrency/asyncFileLock.ts';
 import {
@@ -319,6 +319,16 @@ export class WorkspaceFileCoordinator {
    * @returns 文本。
    */
   private async loadText(absolutePath: string, maxBytes: number): Promise<string> {
+    // 2026-11-07 审计 P1-27：先 stat 判上限，再读内容——旧实现先整文件读入内存才检查，
+    // 「限长读」在超大文件上仍是 OOM 面。
+    const info = await stat(absolutePath);
+    if (info.size > maxBytes) {
+      throw new LockError(
+        'unavailable',
+        `文件过大: ${WorkspaceFilePath.displayOf(this.root, absolutePath)} 共 ${String(info.size)} 字节，` +
+          `超过读取上限 ${String(maxBytes)} 字节`,
+      );
+    }
     const buffer = await readFile(absolutePath);
     if (buffer.byteLength > maxBytes) {
       throw new LockError(

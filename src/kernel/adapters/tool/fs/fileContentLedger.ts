@@ -66,19 +66,20 @@ export class FileContentLedger {
    * @returns 无返回值。
    */
   public remember(absolutePath: string, content: string, owner?: string): void {
-    const record = this.recordOf(absolutePath);
+    const key = FileContentLedger.keyOf(absolutePath);
+    const record = this.recordOf(key);
     const hash = FileContentLedger.hashOf(content);
     record.known = hash;
     if (owner === undefined || owner === '') {
       // 无 owner 的 remember 是「显式重置该路径」：清掉各会话旧基线，否则旧 owner 会继续
       // 拿着更早的版本把下一次写入判成冲突（既有测试/维护入口正是这个语义）。
       record.versions.clear();
-      this.baselines.deletePath(absolutePath);
+      this.baselines.deletePath(key);
       return;
     }
     FileContentLedger.putVersion(record, owner, hash);
     // 同时保存全文，供后续三方合并使用；超限时 Store 会丢弃，只影响「自动合并」能力。
-    this.baselines.set(absolutePath, owner, content);
+    this.baselines.set(key, owner, content);
   }
 
   /**
@@ -97,9 +98,10 @@ export class FileContentLedger {
       this.remember(absolutePath, content);
       return;
     }
-    const record = this.recordOf(absolutePath);
+    const key = FileContentLedger.keyOf(absolutePath);
+    const record = this.recordOf(key);
     FileContentLedger.putVersion(record, owner, FileContentLedger.hashOf(content));
-    this.baselines.set(absolutePath, owner, content);
+    this.baselines.set(key, owner, content);
   }
 
   /**
@@ -124,7 +126,8 @@ export class FileContentLedger {
    * @returns 基线 sha256；无基线时 undefined。
    */
   public baselineOf(absolutePath: string, owner?: string): string | undefined {
-    const record = this.records.get(absolutePath);
+    const key = FileContentLedger.keyOf(absolutePath);
+    const record = this.records.get(key);
     if (record === undefined) return undefined;
     if (owner !== undefined && owner !== '') {
       const owned = record.versions.get(owner);
@@ -140,8 +143,9 @@ export class FileContentLedger {
    * @returns 无返回值。
    */
   public forget(absolutePath: string): void {
-    this.records.delete(absolutePath);
-    this.baselines.deletePath(absolutePath);
+    const key = FileContentLedger.keyOf(absolutePath);
+    this.records.delete(key);
+    this.baselines.deletePath(key);
   }
 
   /**
@@ -219,7 +223,7 @@ export class FileContentLedger {
    * @returns 会话数；无记录时为 0。
    */
   public ownerCountOf(absolutePath: string): number {
-    return this.records.get(absolutePath)?.versions.size ?? 0;
+    return this.records.get(FileContentLedger.keyOf(absolutePath))?.versions.size ?? 0;
   }
 
   /**
@@ -264,7 +268,8 @@ export class FileContentLedger {
    * @returns 记录。
    */
   private recordOf(absolutePath: string): PathRecord {
-    const existing = this.records.get(absolutePath);
+    const key = FileContentLedger.keyOf(absolutePath);
+    const existing = this.records.get(key);
     if (existing !== undefined) return existing;
     while (this.records.size >= MAX_TRACKED_PATHS) {
       const oldest = this.records.keys().next().value as string | undefined;
@@ -272,8 +277,19 @@ export class FileContentLedger {
       this.records.delete(oldest);
     }
     const record: PathRecord = { known: '', versions: new Map() };
-    this.records.set(absolutePath, record);
+    this.records.set(key, record);
     return record;
+  }
+
+  /**
+   * 记账键归一（2026-11-07 审计 P1-32）：Windows 文件系统大小写不敏感，`A.TXT` 与 `a.txt`
+   * 是同一个文件。旧实现直接用传入路径当键，陈旧读守卫可被大小写变体绕过。
+   *
+   * @param absolutePath 文件绝对路径。
+   * @returns 平台归一后的记账键（Windows 转小写；其它平台原样）。
+   */
+  private static keyOf(absolutePath: string): string {
+    return process.platform === 'win32' ? absolutePath.toLowerCase() : absolutePath;
   }
 
   /**

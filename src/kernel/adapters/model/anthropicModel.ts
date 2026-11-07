@@ -489,6 +489,25 @@ export class AnthropicModel implements ModelPort {
     return [{ type: 'tool_result', tool_use_id: id, content: text }];
   }
 
+  /**
+   * 把 tool_use.input 收窄为参数对象：非对象（null/数组/标量）→ 空参数 + parseError。
+   *
+   * @param input wire 层原始 input（不可信）。
+   * @returns 参数对象（或空对象）与可选 parseError。
+   */
+  private static toolInputOf(input: unknown): {
+    readonly arguments: Record<string, unknown>;
+    readonly parseError?: string;
+  } {
+    if (typeof input === 'object' && input !== null && !Array.isArray(input)) {
+      return { arguments: input as Record<string, unknown> };
+    }
+    return {
+      arguments: {},
+      parseError: `Anthropic tool_use.input 不是对象（收到 ${input === null ? 'null' : typeof input}），已拒绝执行`,
+    };
+  }
+
   /** 工具转 Anthropic 格式。
    * @param tools 统一工具规格列表。
    * @returns Anthropic tools 数组（name/description/input_schema 平铺结构）。
@@ -534,7 +553,9 @@ export class AnthropicModel implements ModelPort {
       .map((block) => ({
         id: block.id,
         name: block.name,
-        arguments: block.input as Record<string, unknown>,
+        // 2026-11-07 审计 P1-40：`input` 是 wire 层的 unknown，旧实现直接 `as` 收窄，
+        // null/数组会一路直达执行器。非对象入参如实标 parseError，交给执行器 fail-closed。
+        ...AnthropicModel.toolInputOf(block.input),
       }));
     const usage = AnthropicUsage.toModelUsage(
       body.usage,

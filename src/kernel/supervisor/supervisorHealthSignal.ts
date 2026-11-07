@@ -41,11 +41,17 @@ export class SupervisorHealthSignal {
   ];
 
   /**
-   * 判断错误文本是否是策略拒绝（而非真实执行失败）。
+   * 判断一次失败是否是策略拒绝（而非真实执行失败）。
+   *
+   * 优先用 `errorCode`（机读口径）；未给时才回退本文案模式（兼容旧工具/第三方实现）。
    * @param error 工具错误文本。
+   * @param errorCode 可选的机读错误码。
    * @returns 策略拒绝为 true。
    */
-  public static isPolicyDenial(error: string | undefined): boolean {
+  public static isPolicyDenial(error: string | undefined, errorCode?: string | undefined): boolean {
+    if (errorCode !== undefined) {
+      return errorCode === 'policy-denial' || errorCode === 'sandbox-denial';
+    }
     if (error === undefined || error === '') return false;
     return SupervisorHealthSignal.DENIAL_PATTERNS.some((pattern) => pattern.test(error));
   }

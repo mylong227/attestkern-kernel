@@ -12,6 +12,14 @@ import { log } from '../../util/logger.ts';
  */
 export class ModelHttpErrors {
   /**
+   * `Retry-After` 的等待上限（5 分钟，2026-11-07 审计 P1-38）。
+   *
+   * 此前两处实现语义漂移：OpenAI 兼容路径封顶 60s，共享映射器不封顶——上游给一个
+   * 荒谬值（如 `Retry-After: 86400`）会让重试层睡一整天。现统一封顶，且**只有这一份实现**。
+   */
+  public static readonly MAX_RETRY_AFTER_MS = 300_000;
+
+  /**
    * HTTP 状态码是否可重试（与 `RetryingModel.isRetryable` 的状态码口径一致）。
    * @param status HTTP 状态码。
    * @returns 429/408/409/5xx 时 true。
@@ -23,16 +31,16 @@ export class ModelHttpErrors {
   /**
    * 解析 `Retry-After` 头（秒数或 HTTP 日期两种形态）为毫秒。
    * @param header Retry-After 头原值。
-   * @returns 建议等待毫秒数（≥0）；无法解析时 undefined。
+   * @returns 建议等待毫秒数（0..MAX_RETRY_AFTER_MS）；无法解析时 undefined。
    */
   public static parseRetryAfter(header: string): number | undefined {
     const seconds = Number(header.trim());
     if (Number.isFinite(seconds) && seconds >= 0) {
-      return Math.round(seconds * 1000);
+      return Math.min(ModelHttpErrors.MAX_RETRY_AFTER_MS, Math.round(seconds * 1000));
     }
     const at = Date.parse(header);
     if (!Number.isNaN(at)) {
-      return Math.max(0, at - Date.now());
+      return Math.min(ModelHttpErrors.MAX_RETRY_AFTER_MS, Math.max(0, at - Date.now()));
     }
     return undefined;
   }

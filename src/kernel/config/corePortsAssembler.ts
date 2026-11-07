@@ -3,6 +3,7 @@ import { TraceExporterAssembly } from '../observability/traceExporterAssembly.ts
 import { PolicySandbox } from '../adapters/sandbox/policySandbox.ts';
 import { LinuxLandlockSandbox } from '../adapters/sandbox/linuxLandlockSandbox.ts';
 import { WindowsNativeSandbox } from '../adapters/sandbox/windowsNativeSandbox.ts';
+import { MacOsSeatbeltSandbox } from '../adapters/sandbox/macosSeatbeltSandbox.ts';
 import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
 import { ConfigError } from './configError.ts';
 import { log } from '../util/logger.ts';
@@ -127,10 +128,23 @@ export class CorePortsAssembler {
         return new WindowsNativeSandbox(workspaceRoot);
       }
     }
+    // 2026-11-07 审计 P1-44：macOS 上 seatbelt 适配器一直存在，却不进缺省探测链——
+    // 零配置拿不到 OS 级隔离。与 landlock / windows-native 同口径：可用即用。
+    if (platform === 'darwin') {
+      const seatbelt = new MacOsSeatbeltSandbox(workspaceRoot);
+      if (seatbelt.isAvailable()) {
+        log.info('sandbox.default.seatbelt', {});
+        return seatbelt;
+      }
+    }
     if (process.env['OMNI_SANDBOX_STRICT'] === '1') {
       throw new ConfigError(
         'OMNI_SANDBOX_STRICT=1 但本机探测不到可用 OS 级隔离' +
-          (platform === 'linux' ? '（Landlock 不可用）' : '（omni-cli 内核不在位）') +
+          (platform === 'linux'
+            ? '（Landlock 不可用）'
+            : platform === 'darwin'
+              ? '（sandbox-exec 不可用）'
+              : '（omni-cli 内核不在位）') +
           '——fail-closed：显式注入 SandboxPort 或关闭 strict 后再启动',
       );
     }

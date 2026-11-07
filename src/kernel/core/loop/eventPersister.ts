@@ -49,6 +49,8 @@ export class EventPersister {
    * ⇒ 纯长度判据会跳过这次必需的落盘，把回滚后的截断状态留在内存里、盘上仍是全量。
    */
   private forceWrite = false;
+  /** 最近一次落盘失败原因（fail-soft 但可观测；P1-19）。 */
+  private persistFailure: string | undefined;
 
   public constructor(
     /** 存储端口：快照经其 save(sessionId, events) 全量落盘。 */
@@ -189,8 +191,7 @@ export class EventPersister {
    * @returns 无返回值（失败仅 warn，与 flush 契约一致）。
    */
   private async write(events: readonly SessionEvent[]): Promise<void> {
-    const append = this.storage.append;
-    const canAppend =
+    const append = this.storage.append;    const canAppend =
       append !== undefined &&
       !this.forceWrite &&
       this.lastSavedCount > 0 &&
@@ -215,7 +216,17 @@ export class EventPersister {
       this.lastSavedCount = events.length;
       this.forceWrite = false;
     } catch (err) {
+      this.persistFailure = err instanceof Error ? err.message : String(err);
       log.warn('session.persist.failed', { sessionId: this.sessionId, error: String(err) });
     }
+  }
+
+  /**
+   * 最近一次落盘失败的原始原因（成功落盘不清空历史失败；调用方按「本回合是否出现过失败」
+   * 解读）。2026-11-07 审计 P1-19：落盘是 fail-soft，但失败必须能被上层看见。
+   * @returns 失败原因；从未失败为 undefined。
+   */
+  public failureReason(): string | undefined {
+    return this.persistFailure;
   }
 }

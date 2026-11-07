@@ -24,7 +24,7 @@ export class CheckpointTool {
    * @returns 符合 `ToolHandler` 的处理函数：为当前会话打快照并返回结果
    */
   public static makeCheckpointHandler(manager: CheckpointManagerPort): ToolHandler {
-    return async function checkpointHandler(call: ToolCall, ctx: ToolContext): Promise<ToolResult> {
+    return async (call: ToolCall, ctx: ToolContext): Promise<ToolResult> => {
       const label =
         typeof call.arguments['label'] === 'string' ? (call.arguments['label'] as string) : '';
       if (label.length === 0) {

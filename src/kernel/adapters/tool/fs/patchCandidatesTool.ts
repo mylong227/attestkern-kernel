@@ -171,7 +171,7 @@ export class PatchCandidatesTool {
             : ''),
       };
     }
-    const applied = await this.applyChosen(root, chosen);
+    const applied = await this.applyChosen(root, chosen, context.sessionId);
     if (!applied.ok) {
       return { callId: call.id, ok: false, error: applied.error };
     }
@@ -484,6 +484,7 @@ export class PatchCandidatesTool {
   private async applyChosen(
     root: string,
     chosen: Candidate,
+    sessionId: string,
   ): Promise<{ readonly ok: true } | { readonly ok: false; readonly error: string }> {
     const coordinator = WorkspaceFileCoordinator.of(root);
     const absolutes = [...chosen.outputs.keys()].map((target) => resolve(root, target));
@@ -508,6 +509,11 @@ export class PatchCandidatesTool {
           throw error;
         }
       });
+      // 2026-11-07 审计 P1-33：写回成功后必须更新内容台账基线，否则下一次三方合并会拿
+      // **过期基线**当共同祖先（把已落盘的改动误判成冲突/伪合并）。仅在整批写回成功后记。
+      for (const [target, content] of chosen.outputs) {
+        coordinator.ledger.remember(resolve(root, target), content, sessionId);
+      }
       return { ok: true };
     } catch (error) {
       return { ok: false, error: `写回候选失败: ${this.messageOf(error)}` };

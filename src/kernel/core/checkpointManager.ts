@@ -86,6 +86,11 @@ export class CheckpointManager implements CheckpointManagerPort {
   private readonly maxFileSnapshotBytes: number;
   /** 在跑会话回卷端口：缺省取进程级登记表（见 `CheckpointOptions.rewind`）。 */
   private readonly rewind: LiveSessionRewindPort;
+  /**
+   * 在跑会话的**内存事件源**（2026-11-07 审计 P1-20）：快照必须取内存事实源，
+   * 而不是磁盘——write-behind 有 200ms 窗口，窗口内的快照会落后于用户看到的对话。
+   */
+  private readonly liveEventSources = new Map<string, () => readonly SessionEvent[]>();
 
   public constructor(
     /** 存储端口：检查点事件与索引都以合成 key 借其 events 通道落盘。 */
@@ -140,7 +145,9 @@ export class CheckpointManager implements CheckpointManagerPort {
     // 非法标识还会被写进 storage 的合成 key（`checkpoint:<sid>:<label>`），故此处必须拦。
     CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
     CheckpointManager.assertSafeCheckpointId(label, 'label');
-    const events = await this.storage.load(sessionId);
+    // 有在跑会话的内存事件源就用它（权威）；否则回落到磁盘快照（跨进程/未开回合的形态）。
+    const live = this.liveEventSources.get(sessionId);
+    const events = live === undefined ? await this.storage.load(sessionId) : [...live()];
     const ts = new Date().toISOString();
     const hasFileSnapshot = await this.snapshotFiles(sessionId, label);
     const meta: CheckpointMeta = {
@@ -155,6 +162,26 @@ export class CheckpointManager implements CheckpointManagerPort {
     const kept = await this.pruneFileSnapshots(sessionId, next);
     await this.saveIndex(sessionId, kept);
     return meta;
+  }
+
+  /**
+   * 登记在跑会话的内存事件源（P1-20）：`Agent` 在会话开始时登记，收尾时注销。
+   *
+   * @param sessionId 会话 id。
+   * @param source 返回当前内存事件流的函数。
+   * @returns 无返回值。
+   */
+  public registerLiveEvents(sessionId: string, source: () => readonly SessionEvent[]): void {
+    this.liveEventSources.set(sessionId, source);
+  }
+
+  /**
+   * 注销在跑会话的内存事件源。
+   * @param sessionId 会话 id。
+   * @returns 无返回值。
+   */
+  public unregisterLiveEvents(sessionId: string): void {
+    this.liveEventSources.delete(sessionId);
   }
 
   /**

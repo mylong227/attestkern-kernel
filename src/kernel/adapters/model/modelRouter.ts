@@ -284,6 +284,13 @@ export class ModelRouter implements ModelPort {
       return 0;
     }
     if (BY_TASK_REASON_PATTERN.test(text)) {
+      // 2026-11-07 审计 P1-41：单 entry 配置下 `return 1` 会取到 undefined（随后 TypeError）。
+      // 这是**配置错误**，必须显式报错而不是靠越界崩掉。
+      if (this.options.entries.length < 2) {
+        throw new Error(
+          'modelRouter by-task 命中「推理」类但只配置了 1 个 entry：请在 entries 里提供第 2 个模型，或改用 single/by-context 策略',
+        );
+      }
       return 1;
     }
     return this.nextRoundRobin();

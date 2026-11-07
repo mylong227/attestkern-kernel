@@ -31,4 +31,13 @@ export interface AgentResult {
   readonly verificationState?: VerificationState | undefined;
   /** 本回合累计模型 token 用量（模型未上报 usage 时为 0/缺省）。 */
   readonly usageTokens?: number | undefined;
+  /**
+   * 本回合事件是否**成功落盘**（2026-11-07 审计 P1-19）。
+   *
+   * 持久化链路是 fail-soft（磁盘故障不能掩盖模型/工具的原始异常），但此前结果里没有任何
+   * 落盘状态信号：磁盘持续失败时用户零感知、重启后历史凭空消失。缺省 undefined ＝ 未上报。
+   */
+  readonly persisted?: boolean | undefined;
+  /** 落盘失败原因（`persisted:false` 时给出可行动信息）。 */
+  readonly persistenceError?: string | undefined;
 }

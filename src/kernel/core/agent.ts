@@ -426,6 +426,8 @@ export class Agent implements AgentPort {
         sessionId,
         this.runtime.retrieval,
       );
+      // P1-20：检查点快照取内存事实源（write-behind 窗口内磁盘会落后）。
+      this.autoCheckpoints.registerLiveEvents?.(sessionId, () => eventLog.all());
       // 开场依赖（技能/规划/长时程）：以箭头回调注入，避免把 Agent 的私有方法暴露给 setup。
       const effectivePrompt = AgentTurnSetup.beginTurn(
         {
@@ -449,6 +451,8 @@ export class Agent implements AgentPort {
       opened.bindRunner(runner);
       let outcome: TurnOutcome;
       let persistedAt = 0;
+      /** 本回合最后一次落盘失败原因（P1-19：fail-soft 不得静默）。 */
+      let persistenceError: string | undefined;
       try {
         outcome = await runner.run({
           sessionId,
@@ -461,21 +465,27 @@ export class Agent implements AgentPort {
       } finally {
         // 长时程进度：只 append 一行摘要（用户提示 / 工具失败 / verify 结论），不写回上下文。
         await this.longHorizon.finish(sessionId, recorder);
-        persistedAt = await this.finishSession(sessionId, sessionEntry, eventLog, persister);
+        const finished = await this.finishSession(sessionId, sessionEntry, eventLog, persister);
+        persistedAt = finished.persistedAt;
+        persistenceError = finished.error;
       }
       // P1 进化闭环（可选、零破坏）：任务完成后若注入了 evolution 且 autoRun 开启，
       // 在 fail-closed 门禁下跑一轮 发现→评估→晋升。异常不影响主任务（fail-closed）。
       await this.runEvolutionIfEnabled(sessionId);
       // 仅当收尾阶段（evolution/spark）又产生了新事件时才回写，避免长会话重复全量落盘。
       if (eventLog.size() !== persistedAt) {
-        await this.persist(sessionId, eventLog.all());
+        persistenceError = await this.persist(sessionId, eventLog.all());
       }
       log.info('session.end', {
         sessionId,
         steps: outcome.steps,
         hasText: outcome.finalText !== undefined,
       });
-      return Agent.resultOf(sessionId, outcome, eventLog.all());
+      const persistenceFailure = persistenceError ?? persister.failureReason();
+      return Agent.resultOf(sessionId, outcome, eventLog.all(), {
+        persisted: persistenceFailure === undefined,
+        ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),
+      });
     });
   }
 
@@ -492,7 +502,8 @@ export class Agent implements AgentPort {
     sessionEntry: { readonly rewinder: (size: number) => Promise<void> },
     eventLog: AppendOnlyEventLog,
     persister: EventPersister,
-  ): Promise<number> {
+  ): Promise<{ readonly persistedAt: number; readonly error: string | undefined }> {
+    this.autoCheckpoints.unregisterLiveEvents?.(sessionId);
     // 只清理**自己**那一格：并发回合若复用同一 sessionId（不该发生，但防御），不误删他人的登记。
     if (this.runningSessions.get(sessionId) === sessionEntry) {
       this.runningSessions.delete(sessionId);
@@ -505,9 +516,10 @@ export class Agent implements AgentPort {
     const needsFullSave = persister.hasUnsaved(eventLog.all());
     persister.dispose();
     const persistedAt = eventLog.size();
+    let error: string | undefined;
     // 追加通道已把全部事件成功落盘时不再全量重写；未落盘/回卷强制重写才走全量 save。
     if (needsFullSave) {
-      await this.persist(sessionId, eventLog.all());
+      error = await this.persist(sessionId, eventLog.all());
     } else {
       // 追加通道已落盘时补写旁路摘要（列表免整档解析）；失败只告警，不影响回合结果。
       const writeSummary = this.runtime.storage.writeSummary;
@@ -524,7 +536,7 @@ export class Agent implements AgentPort {
     }
     // 观测端口收尾：有缓冲的端口（OTLP span 收集器）在此把最后一批 span 外发。
     await this.runtime.events.flush?.();
-    return persistedAt;
+    return { persistedAt, error };
   }
 
   /**
@@ -541,6 +553,7 @@ export class Agent implements AgentPort {
     sessionId: string,
     outcome: TurnOutcome,
     events: readonly SessionEvent[],
+    persistence: { readonly persisted: boolean; readonly error?: string } = { persisted: true },
   ): AgentResult {
     return {
       sessionId,
@@ -549,6 +562,9 @@ export class Agent implements AgentPort {
       events,
       truncated: outcome.truncated,
       aborted: outcome.aborted,
+      // 2026-11-07 审计 P1-19：落盘是 fail-soft，但结果里必须能看见「本回合是否落盘成功」。
+      persisted: persistence.persisted,
+      ...(persistence.error === undefined ? {} : { persistenceError: persistence.error }),
       // G3-V2：验证状态如实透传（`unverified` 不得被上层读成"验证通过"）。
       verificationState: outcome.verificationState,
       // 2026-10-28：子代 token 用量必须回传，否则父级看不到派生成本（audit A4）。
@@ -564,11 +580,17 @@ export class Agent implements AgentPort {
    
    * @returns 无返回值。
    */
-  private async persist(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
+  private async persist(
+    sessionId: string,
+    events: readonly SessionEvent[],
+  ): Promise<string | undefined> {
     try {
       await this.runtime.storage.save(sessionId, events);
+      return undefined;
     } catch (err) {
-      log.warn('session.persist.failed', { sessionId, error: String(err) });
+      const message = err instanceof Error ? err.message : String(err);
+      log.warn('session.persist.failed', { sessionId, error: message });
+      return message;
     }
   }
 

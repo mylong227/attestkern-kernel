@@ -5,6 +5,7 @@
  * `Buffer` 输出解码为文本，并只保留回环需要的三要素（退出码 / 输出 / 超时）。
  */
 import { ShellProcessRunner } from '../shell/shellProcessRunner.ts';
+import { ShellChildEnv } from '../shell/shellChildEnv.ts';
 import type { TestCommandRunner, TestRunOutcome } from './testCommandRunner.ts';
 
 /** 合并 stdout 与 stderr 的文本视图（截断标记由 runner 的 overflowed 语义承担）。 */
@@ -36,7 +37,9 @@ export class ShellTestCommandRunner implements TestCommandRunner {
   ): Promise<TestRunOutcome> {
     const outcome = await this.runner.run(command, {
       cwd,
-      env: process.env,
+      // 2026-11-07 审计 P1-36：其余 shell 路径都走 ShellChildEnv.clean()（剔除宿主注入的
+      // NODE_OPTIONS shim），只有自验证执行器漏了——同一条命令在两条路径上环境不一致。
+      env: ShellChildEnv.clean(),
       timeoutMs,
       maxBufferBytes: maxOutputBytes,
     });

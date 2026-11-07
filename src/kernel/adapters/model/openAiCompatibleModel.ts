@@ -165,17 +165,21 @@ export class OpenAiCompatibleModel implements ModelPort {
     );
     const text = state.chunks.length > 0 ? state.chunks.join('') : undefined;
     const reasoning = state.reasoningChunks.length > 0 ? state.reasoningChunks.join('') : undefined;
-    const defined = state.toolBlocks.filter(
-      (b): b is { id: string; name?: string; partial: string } =>
-        b !== undefined && b.id !== undefined,
-    );
+    const blocks = state.toolBlocks
+      .map((block, index) => ({ block, index }))
+      .filter(
+        (entry): entry is { block: { id?: string; name?: string; partial: string }; index: number } =>
+          entry.block !== undefined,
+      );
     const toolCalls =
-      defined.length > 0
-        ? defined.map((b) => {
-            const parsed = ToolArgumentParser.parseDetailed(b.partial);
+      blocks.length > 0
+        ? blocks.map(({ block, index }) => {
+            const parsed = ToolArgumentParser.parseDetailed(block.partial);
             return {
-              id: b.id,
-              name: b.name ?? '',
+              // 2026-11-07 审计 P1-39：端点漏发 id 时旧实现**整条丢弃**（工具调用于是消失）。
+              // 合成确定性 id（按流内顺序），既不丢调用，也能与后续 tool_result 配对。
+              id: block.id ?? `stream-tool-${String(index)}`,
+              name: block.name ?? '',
               arguments: parsed.arguments,
               ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
             };
@@ -210,7 +214,7 @@ export class OpenAiCompatibleModel implements ModelPort {
       status === 429 || status === 408 || status === 409 || (status >= 500 && status <= 599);
     const retryAfter = response.headers.get('retry-after');
     const retryAfterMs =
-      retryAfter === null ? undefined : OpenAiCompatibleModel.parseRetryAfter(retryAfter);
+      retryAfter === null ? undefined : ModelHttpErrors.parseRetryAfter(retryAfter);
     const bodyText = await response.text().catch(() => '<unreadable>');
     // #OBS-6：400 时把请求 messages 的 assistant 段落关键字段一并 dump（含 reasoning_content 是否缺失），
     // 方便定位「deepseek 思考模式 must be passed back」类问题的实际断点。
@@ -609,28 +613,6 @@ export class OpenAiCompatibleModel implements ModelPort {
     ) {
       state.reasoningChunks.push(delta.reasoning_content);
     }
-  }
-  /**
-   * parseRetryAfter — module-level helper moved into OpenAiCompatibleModel.
-   * @param {string} value - value
-   * @returns {number | undefined} - result
-   */
-  private static parseRetryAfter(value: string): number | undefined {
-    const trimmed = value.trim();
-    if (/^\d+$/.test(trimmed)) {
-      const secs = Number(trimmed);
-      if (Number.isFinite(secs)) {
-        return Math.min(60000, secs * 1000);
-      }
-    }
-    const date = Date.parse(trimmed);
-    if (!Number.isNaN(date)) {
-      const delta = date - Date.now();
-      if (delta > 0) {
-        return Math.min(60000, delta);
-      }
-    }
-    return undefined;
   }
 }
 

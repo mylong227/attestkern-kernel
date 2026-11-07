@@ -8,6 +8,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { FileReadLimit } from '../../../util/fileReadLimit.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { TextDiffSummary } from '../../../util/textDiffSummary.ts';
 import { TextThreeWayMerge } from '../../../util/textThreeWayMerge.ts';
@@ -588,6 +589,7 @@ export class ApplyPatchTool {
     target: string,
   ): Promise<{ readonly content: string; readonly existed: boolean }> {
     try {
+      await FileReadLimit.assertWithin(file);
       return { content: await readFile(file, 'utf8'), existed: true };
     } catch (error) {
       if (ApplyPatchTool.isMissing(error)) {

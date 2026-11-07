@@ -18,16 +18,23 @@ export class LinuxBwrapSandbox implements SandboxPort {
    */
   public constructor(private readonly workspace: string) {}
 
+  /** 探测结果缓存（2026-11-07 审计 P1-28：每次 check 同步 spawn 探测会拖慢每个动作）。 */
+  private probe: boolean | undefined;
+
   /** 探测 bwrap 是否可用（catch 全部异常，缺二进制即视为不可用）。
    * @returns `which bwrap` 成功时为 true。
    */
   private hasBwrap(): boolean {
+    if (this.probe !== undefined) {
+      return this.probe;
+    }
     try {
       execFileSync('which', ['bwrap'], { stdio: 'ignore' });
-      return true;
+      this.probe = true;
     } catch {
-      return false;
+      this.probe = false;
     }
+    return this.probe;
   }
 
   /** 受限策略：默认拒绝网络；写仅限 workspace；命令执行走 bwrap 隔离。

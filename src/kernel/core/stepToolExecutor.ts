@@ -261,6 +261,7 @@ export class StepToolExecutor {
         callId: call.id,
         ok: false,
         error: `工具门禁异常，已按 fail-closed 拒绝执行：${detail}`,
+        errorCode: 'policy-denial',
       };
     }
   }
@@ -382,20 +383,28 @@ export class StepToolExecutor {
       // 且回合会继续下一轮）。直接穿透给 TurnRunner/Agent 走取消收尾。
       if (StepToolExecutor.isCancellation(error)) throw error;
       if (!recorded) {
-        // 兜底配对：链路异常（pre 钩子抛错 / 工具端口抛错 / 外溢落盘失败等）必须让模型
-        // 看到一条失败结果，绝不留孤儿 tool_call（否则下一步请求 HTTP 400）。
-        const message = error instanceof Error ? error.message : String(error);
-        const text = `工具执行异常: ${message}`;
-        log.warn('tool.call.failed', { tool: call.name, callId: call.id, error: message });
-        this.stage(call.id, {
-          kind: 'toolResult',
-          run: () => this.deps.recorder.toolResult(call.id, false, undefined, text),
-        });
-        if (!SupervisorHealthSignal.isPolicyDenial(text)) {
-          this.deps.supervisor?.report(call.name, 'failure', text);
+        // 2026-11-07 审计 P1-23：`recordToolResult` 可能**已暂存 toolResult 之后**才抛错
+        // （例如附件外置/监督上报阶段）。此时再补录会落下同 callId 的第二条 tool_result。
+        // 以暂存动作为准：已有 toolResult 就不再补，也不重复上报失败。
+        const alreadyStaged = (this.staged.get(call.id) ?? []).some(
+          (record) => record.kind === 'toolResult',
+        );
+        if (!alreadyStaged) {
+          // 兜底配对：链路异常（pre 钩子抛错 / 工具端口抛错 / 外溢落盘失败等）必须让模型
+          // 看到一条失败结果，绝不留孤儿 tool_call（否则下一步请求 HTTP 400）。
+          const message = error instanceof Error ? error.message : String(error);
+          const text = `工具执行异常: ${message}`;
+          log.warn('tool.call.failed', { tool: call.name, callId: call.id, error: message });
+          this.stage(call.id, {
+            kind: 'toolResult',
+            run: () => this.deps.recorder.toolResult(call.id, false, undefined, text),
+          });
+          if (!SupervisorHealthSignal.isPolicyDenial(text, 'execution-error')) {
+            this.deps.supervisor?.report(call.name, 'failure', text);
+          }
+          // M19-d：兜底配对的链路异常同样计入毒工具连败。
+          this.noteToolOutcome(call.name, false, text);
         }
-        // M19-d：兜底配对的链路异常同样计入毒工具连败。
-        this.noteToolOutcome(call.name, false, text);
       }
       return false;
     } finally {
@@ -805,7 +814,7 @@ export class StepToolExecutor {
     // 不是工具坏了；判定用**原始结果**的 exitCode（外溢/注入护栏可能重建结果对象）。
     if (annotated.ok) {
       this.deps.supervisor?.report(toolName, 'success');
-    } else if (!SupervisorHealthSignal.isPolicyDenial(annotated.error)) {
+    } else if (!SupervisorHealthSignal.isPolicyDenial(annotated.error, annotated.errorCode)) {
       if (SupervisorHealthSignal.isCommandOutcome(result)) {
         log.debug('tool.command.nonzero', { tool: toolName, exitCode: result.exitCode });
       } else {
@@ -914,7 +923,7 @@ export class StepToolExecutor {
       return result;
     }
     if (SandboxDenial.isLikelySandboxDenied({ message: result.error })) {
-      return { ...result, error: `[沙箱拒绝] ${result.error}` };
+      return { ...result, error: `[沙箱拒绝] ${result.error}`, errorCode: 'sandbox-denial' };
     }
     return result;
   }

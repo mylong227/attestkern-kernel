@@ -231,9 +231,16 @@ export class BuiltinWasmRunner {
         finish(BuiltinWasmRunner.deny('trap', `执行线程异常：${err.message}`));
       });
       worker.on('exit', (code: number) => {
-        // 正常路径由 `message` 结算；到这里还悬着 ⇒ 线程非正常退出。
-        if (!settled && code !== 0) {
-          finish(BuiltinWasmRunner.deny('trap', `执行线程非正常退出（exit ${String(code)}）`));
+        // 2026-11-07 审计 P1-26：正常路径由 `message` 结算；到这里还悬着 ⇒ 线程没回传结果。
+        // 旧实现只处理 `code !== 0`，于是「静默以 0 退出」会让 Promise **永久悬死**。
+        // 0 退出但没有消息同样不是成功——按拒处理（fail-closed）。
+        if (!settled) {
+          finish(
+            BuiltinWasmRunner.deny(
+              'trap',
+              `执行线程未回传结果即退出（exit ${String(code)}）`,
+            ),
+          );
         }
       });
     });

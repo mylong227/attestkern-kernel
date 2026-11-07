@@ -8,6 +8,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { FileReadLimit } from '../../../util/fileReadLimit.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { TextDiffSummary } from '../../../util/textDiffSummary.ts';
 import { TextThreeWayMerge } from '../../../util/textThreeWayMerge.ts';
@@ -270,6 +271,7 @@ export class WriteFileTool {
    */
   private async readIfExists(file: string): Promise<string | undefined> {
     try {
+      await FileReadLimit.assertWithin(file);
       return await readFile(file, 'utf8');
     } catch (error) {
       const code = WorkspaceFileCoordinator.codeOf(error);

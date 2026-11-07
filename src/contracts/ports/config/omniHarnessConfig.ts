@@ -232,7 +232,14 @@ export interface OmniHarnessConfig {
         readonly archiveMaxPerBucket?: number | undefined;
       }
     | undefined;
-  /** 提示注入护栏（opt-in，默认关）：开启后工具结果进模型上下文前做确定性指令注入扫描，命中即隔离（不喂给模型）。无第三方依赖、纯规则启发式、失败开放（扫描器异常时放行原始结果）。 */
+  /**
+   * 提示注入护栏（opt-in，默认关）：开启后工具结果进模型上下文前做确定性指令注入扫描，
+   * 命中即隔离（不喂给模型）。无第三方依赖、纯规则启发式。
+   *
+   * **失败方向按模式区分（2026-11-07 审计 P1-45 修正账面）**：`enforce` 档扫描器自身异常时
+   * **fail-closed 隔离**（否则「扫描器坏了」=「护栏不存在」）；`shadow` 档只记不改，异常时
+   * 原样放行以守住「不改行为」契约；`off` 档根本不跑。旧注释写「失败开放」与实现不符。
+   */
   readonly promptInjectionGuard?: boolean | EnforcementMode | undefined;
   /**
    * 注入护栏弱证据处置策略（P4 升档旋钮，可选）：`enforce` 档下弱规则命中（`severity: 'weak'`）

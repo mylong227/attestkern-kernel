@@ -10,6 +10,7 @@ import type {
 import { GlobMatcher } from '../../../util/globMatcher.ts';
 import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { ReDoSScreen } from '../../../util/reDoSScreen.ts';
 
 /** 输出模式。 */
 type OutputMode = 'content' | 'files_with_matches' | 'count';
@@ -382,6 +383,14 @@ export class GrepTool {
       }
     }
     try {
+      // 2026-11-07 审计 P1-30：模型可控正则直接跑在整仓文件上，`(a+)+$` 可挂死事件循环。
+      // 编译期拒掉经典爆炸形态（JS 无正则超时 API）。
+      if (!options.literal) {
+        const screen = ReDoSScreen.inspect(source);
+        if (!screen.safe) {
+          return { ok: false, error: `正则被安全策略拒绝：${screen.reason}` };
+        }
+      }
       return { ok: true, value: new RegExp(source, flags) };
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);

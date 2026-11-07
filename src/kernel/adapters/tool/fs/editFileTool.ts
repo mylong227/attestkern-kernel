@@ -8,6 +8,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { FileReadLimit } from '../../../util/fileReadLimit.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { TextDiffSummary } from '../../../util/textDiffSummary.ts';
 import { TextThreeWayMerge } from '../../../util/textThreeWayMerge.ts';
@@ -108,7 +109,8 @@ export class EditFileTool {
     const ledger = this.ledger ?? coordinator.ledger;
     const owner = context.sessionId;
     try {
-      const intent = await readFile(absolute, 'utf8');
+      await FileReadLimit.assertWithin(absolute);
+    const intent = await readFile(absolute, 'utf8');
       return await coordinator.withWrite(
         absolute,
         (lease) =>

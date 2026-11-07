@@ -27,20 +27,27 @@ export class WslBwrapSandbox implements SandboxPort {
     this.guard = new WorkspaceGuard(workspace);
   }
 
+  /** 探测结果缓存（2026-11-07 审计 P1-28：WSL 探测最坏每动作 +5s）。 */
+  private probe: boolean | undefined;
+
   /**
    * 探测 WSL + bwrap 是否可用。
    * @returns 可用时为 true。
    */
   public available(): boolean {
+    if (this.probe !== undefined) {
+      return this.probe;
+    }
     try {
       execFileSync('wsl.exe', ['-e', 'which', 'bwrap'], {
         stdio: 'ignore',
         timeout: 5_000,
       });
-      return true;
+      this.probe = true;
     } catch {
-      return false;
+      this.probe = false;
     }
+    return this.probe;
   }
 
   /**

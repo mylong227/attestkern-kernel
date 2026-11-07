@@ -180,6 +180,8 @@ export class TurnRunner {
     let softBudgetNudged = false;
     /** 本回合的完成判定状态（就地更新；用对象承载以便抽方法传引用）。 */
     const claim: CompletionClaim = { gated: false, reviewed: false, verificationState: 'not-run' };
+    /** 本回合已发过的 nudge 类型（同一违规每回合至多提醒一次，见 P1-22）。 */
+    const nudgedViolations = new Set<string>();
     // 不限步数（0/undefined/负数都按不限处理）：终止由「模型产出结论 / 预算 / 行为护栏 / 取消」决定。
     while (!(this.maxSteps > 0) || steps < this.maxSteps) {
       const stepped = await this.stepOnce(context, steps, usageTokens);
@@ -189,17 +191,21 @@ export class TurnRunner {
       usageTokens = post.usageTokens;
       softBudgetNudged = post.softBudgetNudged;
       if (post.stop) break;
-      if (this.consumeSteering()) continue;
+      // 2026-11-07 审计 P1-21：插话消费旧实现直接 `continue`——该步的失控检测被整体跳过。
+      // 现在只把「用户插话」记为一步信号，随后仍走同一套 outcome 处理（tool 步照常采样）。
+      const steered = this.consumeSteering();
       if (stepped.outcome === 'tool') {
         consecutiveEmpty = 0;
         // V2 失控检测：观测本步工具调用，决定 放行/纠偏/熔断。
-        if (this.observeLoopGuard()) {
+        if (this.observeLoopGuard(nudgedViolations)) {
           aborted = true;
           break;
         }
         continue;
       }
       if (stepped.outcome === 'text') {
+        // 用户刚插话：本步的「完成」不再可信，继续下一轮听用户的。
+        if (steered) continue;
         const action = await this.afterText(claim, context.sessionId, steps, todoReminded);
         if (action !== 'done') {
           todoReminded ||= action === 'nudge';
@@ -708,8 +714,11 @@ export class TurnRunner {
 
   /**
    * V2 失控检测观测：true = 熔断（应退出循环）。   * nudge 决策把纠偏文本作为 user 消息注入（模型下一轮看到引导，换方法继续）。
+   *
+   * @param nudgedViolations 本回合已提醒过的违规种类（同一违规只提醒一次，P1-22）。
+   * @returns 是否熔断。
    */
-  private observeLoopGuard(): boolean {
+  private observeLoopGuard(nudgedViolations: Set<string>): boolean {
     if (this.loopGuard === undefined) {
       return false;
     }
@@ -722,6 +731,12 @@ export class TurnRunner {
       return false;
     }
     if (decision.kind === 'nudge') {
+      // 2026-11-07 审计 P1-22：软时限提醒此前**每步重复注入**（8 小时回合可累积数百条），
+      // 与「只注入一条」的注释相反。同一违规每回合只发一次。
+      if (nudgedViolations.has(decision.violation)) {
+        return false;
+      }
+      nudgedViolations.add(decision.violation);
       log.warn('turn.loopguard.nudge', { violation: decision.violation });
       // synthetic=true：模型要看到 nudge，但工具暴露 / repo-map 的「任务文本」推导必须跳过它。
       this.recorder.user(decision.message, undefined, undefined, true);

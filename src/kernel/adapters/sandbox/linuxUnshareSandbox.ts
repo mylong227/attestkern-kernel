@@ -38,21 +38,29 @@ export class LinuxUnshareSandbox implements SandboxPort {
    */
   public constructor(private readonly workspace: string) {}
 
+  /** 探测结果缓存（2026-11-07 审计 P1-28：每次 check 同步 spawn 探测会拖慢每个动作）。 */
+  private probe: boolean | undefined;
+
   /**
    * 探测 `unshare` 是否可用（catch 全部异常，缺二进制即视为不可用）。
    *
    * @returns 当前平台为 Linux 且 `which unshare` 成功时为 true。
    */
   private hasUnshare(): boolean {
+    if (this.probe !== undefined) {
+      return this.probe;
+    }
     if (process.platform !== 'linux') {
+      this.probe = false;
       return false;
     }
     try {
       execFileSync('which', ['unshare'], { stdio: 'ignore' });
-      return true;
+      this.probe = true;
     } catch {
-      return false;
+      this.probe = false;
     }
+    return this.probe;
   }
 
   /**
