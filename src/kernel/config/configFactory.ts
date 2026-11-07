@@ -37,6 +37,7 @@ import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';
 import { CapabilityStackAssembler } from './capabilityStackAssembler.ts';
 import { MediaStackAssembler } from './mediaStackAssembler.ts';
+import { SsrfPolicy } from '../security/ssrfPolicy.ts';
 import { PluginStackAssembler } from './pluginStackAssembler.ts';
 import { CapabilityMetadataTool } from '../adapters/tool/capability/capabilityMetadataTool.ts';
 import type { ToolCall, ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
@@ -82,6 +83,9 @@ export class ConfigFactory {
     // M22 媒体抽帧栈：恒装配（GIF 路径零外部依赖，「同一台机器上 GIF 可用、视频不可用」如实降级），
     // 随种子交给工具装配层；`view_image` / `view_media` 据此注册。
     const mediaStack = MediaStackAssembler.assemble(partial.media);
+    // M23 断线清偿：SSRF 策略表此前声明/校验/透传三层齐全但运行时只喂默认档——
+    // 组合根解析一次随种子下发，`web_fetch` 出站校验据此核对用户配置。
+    const ssrfOptions = { policy: SsrfPolicy.resolveSsrfPolicy(partial.ssrfPolicy) };
     const seed: SubagentPortSeed = {
       ...ConfigBuilder.seedOf(
         partial,
@@ -100,6 +104,7 @@ export class ConfigFactory {
         core.ports.userResponder,
       ),
       media: mediaStack,
+      ssrf: ssrfOptions,
     };
     const toolStack = ConfigFactory.buildToolStack(
       partial,

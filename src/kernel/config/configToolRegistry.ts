@@ -159,7 +159,8 @@ export class ConfigToolRegistry {
     // browser_screenshot 把「看一眼自己做的页面」补上（纯 TS CDP，headless Chrome/Edge）。
     // 工具级限额（2026-10-30 数据化）：`limits.tools` 经种子下发，在配置层**解析一次**再交给工具，
     // 避免每个工具各自读环境变量（env 只应在一处解释）。
-    const fetcher = new WebFetchTool({ limits: runtimeLimits.resolve(seed.limits).tools });
+        // M23：组合根解析的 SSRF 策略表随种子注入（未配置 = undefined ⇒ 内置默认档不变）。
+    const fetcher = new WebFetchTool({ limits: runtimeLimits.resolve(seed.limits).tools, ssrf: seed.ssrf });
     const searchTool = WebSearchProviders.fromEnv();
     // 浏览器限额（2026-10-30 数据化）：`limits.browser` 在配置层解析一次，两个浏览器工具共用。
     const browserLimits = runtimeLimits.resolve(seed.limits).browser;

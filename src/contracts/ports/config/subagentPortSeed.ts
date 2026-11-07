@@ -10,6 +10,7 @@
 import type { SubagentPortsShape } from '../subagent/subagentPortsShape.ts';
 import type { SubagentOptions } from '../subagent/subagentOptions.ts';
 import type { MediaStack } from '../media/mediaStack.ts';
+import type { SsrfOptions } from '../security/ssrfOptions.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 
 /** 子智能体端口种子（缺 tools，待注册表构造完成后回填）。 */
@@ -31,4 +32,9 @@ export type SubagentPortSeed = Omit<SubagentPortsShape, 'tools'> & {
    * 恒装配（GIF 路径零外部依赖），`view_image` / `view_media` 据此注册；缺省 undefined ⇒ 工具不注册。
    */
   readonly media?: MediaStack | undefined;
+  /**
+   * 已解析的 SSRF 选项（M23 断线清偿：组合根 `resolveSsrfPolicy(config.ssrfPolicy)` 后注入，
+   * `web_fetch` 出站校验消费；缺省 undefined = 内置默认档，零行为变更）。
+   */
+  readonly ssrf?: SsrfOptions | undefined;
 };
