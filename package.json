@@ -329,7 +329,14 @@
     "./contracts/ports/telemetry/traceIntrospection/traceReadRequest.js": "./dist/contracts/ports/telemetry/traceIntrospection/traceReadRequest.js",
     "./contracts/ports/telemetry/traceIntrospection/traceReadResult.js": "./dist/contracts/ports/telemetry/traceIntrospection/traceReadResult.js",
     "./kernel/adapters/telemetry/readonlyTraceReader.js": "./dist/kernel/adapters/telemetry/readonlyTraceReader.js",
-    "./kernel/adapters/telemetry/sessionEventReader.js": "./dist/kernel/adapters/telemetry/sessionEventReader.js"
+    "./kernel/adapters/telemetry/sessionEventReader.js": "./dist/kernel/adapters/telemetry/sessionEventReader.js",
+    "./kernel/util/concurrency/retry.js": "./dist/kernel/util/concurrency/retry.js",
+    "./kernel/util/jsonObjectFile.js": "./dist/kernel/util/jsonObjectFile.js",
+    "./kernel/util/localDay.js": "./dist/kernel/util/localDay.js",
+    "./kernel/util/mimeType.js": "./dist/kernel/util/mimeType.js",
+    "./kernel/util/portablePath.js": "./dist/kernel/util/portablePath.js",
+    "./kernel/util/quantileSketch.js": "./dist/kernel/util/quantileSketch.js",
+    "./kernel/config/configRebase.js": "./dist/kernel/config/configRebase.js"
   },
   "files": [
     "dist",

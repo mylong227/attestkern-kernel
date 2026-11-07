@@ -29,7 +29,15 @@ import { CredentialResolver } from '../../src/kernel/config/credentialResolver.t
 import { ReadonlyTraceReader } from '../../src/kernel/adapters/telemetry/readonlyTraceReader.ts';
 import { SessionEventReader } from '../../src/kernel/adapters/telemetry/sessionEventReader.ts';
 import { SessionArchiveLayout } from '../../src/kernel/util/sessionArchiveLayout.ts';
+import { Retry } from '../../src/kernel/util/concurrency/retry.ts';
+import { JsonObjectFile } from '../../src/kernel/util/jsonObjectFile.ts';
+import { LocalDay } from '../../src/kernel/util/localDay.ts';
+import { MimeType } from '../../src/kernel/util/mimeType.ts';
+import { PortablePath } from '../../src/kernel/util/portablePath.ts';
+import { QuantileSketch } from '../../src/kernel/util/quantileSketch.ts';
+import { ConfigRebase } from '../../src/kernel/config/configRebase.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
+import type { ResolvedConfig } from '../../src/contracts/ports/config/resolvedConfig.ts';
 import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 import type { EventPort } from '../../src/contracts/ports/runtime/eventPort.ts';
@@ -563,4 +571,182 @@ test('SessionEventReader：归档冷存储回落（主目录无文件读 archive
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ---------------------------------------------------------------------------
+// util/config 补全族（Retry / JsonObjectFile / LocalDay / MimeType / PortablePath /
+// QuantileSketch / ConfigRebase）
+// ---------------------------------------------------------------------------
+
+test('Retry：重试至成功 / 非可重试立即抛 / 耗尽抛最后错误 / 退避封顶', async () => {
+  const sleeps: number[] = [];
+  const clock = async (ms: number): Promise<void> => {
+    sleeps.push(ms);
+  };
+  // 第 2 次成功。
+  let calls = 0;
+  const value = await Retry.withRetry(
+    async () => {
+      calls += 1;
+      if (calls < 2) throw new Error('transient');
+      return 'ok';
+    },
+    { sleep: clock, maxAttempts: 3 },
+  );
+  assert.equal(value, 'ok');
+  assert.equal(calls, 2);
+  assert.equal(sleeps.length, 1);
+
+  // 非可重试：不浪费预算（只调 1 次）。
+  let nonRetryCalls = 0;
+  await assert.rejects(
+    () =>
+      Retry.withRetry(
+        async () => {
+          nonRetryCalls += 1;
+          throw new Error('fatal');
+        },
+        { sleep: clock, isRetryable: (error) => String(error) !== 'Error: fatal' },
+      ),
+    /fatal/u,
+  );
+  assert.equal(nonRetryCalls, 1);
+
+  // 耗尽：抛最后一次错误。
+  let exhaustCalls = 0;
+  await assert.rejects(
+    () =>
+      Retry.withRetry(
+        async () => {
+          exhaustCalls += 1;
+          throw new Error(`attempt-${String(exhaustCalls)}`);
+        },
+        { sleep: clock, maxAttempts: 3 },
+      ),
+    /attempt-3/u,
+  );
+  assert.equal(exhaustCalls, 3);
+
+  // backoffMs：指数封顶 + 全抖动界 [0, capped]。
+  for (let i = 0; i < 50; i++) {
+    const capped = Retry.backoffMs(5, { baseDelayMs: 100, maxDelayMs: 400, factor: 2 });
+    assert.ok(capped >= 0 && capped <= 400);
+  }
+});
+
+test('JsonObjectFile：缺失/数组/null/损坏一律回空对象，合法对象读取', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'json-object-'));
+  try {
+    assert.deepEqual(JsonObjectFile.readRecord(join(dir, 'missing.json')), {});
+    const arrayFile = join(dir, 'array.json');
+    writeFileSync(arrayFile, '[1,2]', 'utf8');
+    assert.deepEqual(JsonObjectFile.readRecord(arrayFile), {});
+    const nullFile = join(dir, 'null.json');
+    writeFileSync(nullFile, 'null', 'utf8');
+    assert.deepEqual(JsonObjectFile.readRecord(nullFile), {});
+    const corruptFile = join(dir, 'corrupt.json');
+    writeFileSync(corruptFile, '{oops', 'utf8');
+    assert.deepEqual(JsonObjectFile.readRecord(corruptFile), {});
+    const okFile = join(dir, 'ok.json');
+    writeFileSync(okFile, '{"quota": 5}', 'utf8');
+    assert.deepEqual(JsonObjectFile.readRecord(okFile), { quota: 5 });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('LocalDay：本地日键 / contains 边界 / 非法与空串不混入当日', () => {
+  // 固定本地时刻（避免测试机时区影响断言）。
+  const noon = new Date(2026, 10, 7, 12, 0, 0); // 2026-11-07 12:00 本地
+  const day = new LocalDay(noon);
+  assert.equal(day.key, '2026-11-07');
+  assert.equal(day.contains('2026-11-07T23:59:59'), true); // 同日本地 23:59 仍属当日
+  assert.equal(day.contains('2026-11-06T23:59:59'), false); // 前一天
+  assert.equal(day.contains('2026-11-08T00:00:00'), false); // 次日
+  assert.equal(day.contains(''), false);
+  assert.equal(day.contains(undefined), false);
+  assert.equal(day.contains('not-a-date'), false);
+  // endsAt 落在同一个本地日（23:59:59.999）。
+  assert.equal(new LocalDay(new Date(day.endsAt)).key, '2026-11-07');
+});
+
+test('MimeType：已知扩展名 / 大小写不敏感 / 未知与无扩展名 fail-closed 回 octet-stream', () => {
+  assert.equal(MimeType.of('page.html'), 'text/html');
+  assert.equal(MimeType.of('a/b/PHOTO.JPG'), 'image/jpeg');
+  assert.equal(MimeType.of('bundle.wasm'), 'application/wasm');
+  assert.equal(MimeType.of('archive.zip'), 'application/zip');
+  assert.equal(MimeType.of('noext'), 'application/octet-stream');
+  assert.equal(MimeType.of('trailing.'), 'application/octet-stream');
+  assert.equal(MimeType.of('weird.xyzunknown'), 'application/octet-stream');
+});
+
+test('PortablePath：~/$VAR/${VAR}/%VAR% 展开、相对路径以家目录为基、compact 可逆', () => {
+  const home = '/home/alice';
+  const env = { OMNI_PROJECTS: '/srv/projects', UNSET_VAR_X: undefined };
+  assert.equal(PortablePath.expand('~/work/proj', home, env), '/home/alice/work/proj');
+  assert.equal(PortablePath.expand('~', home, env), '/home/alice');
+  assert.equal(PortablePath.expand('$OMNI_PROJECTS/proj', home, env), '/srv/projects/proj');
+  assert.equal(PortablePath.expand('${OMNI_PROJECTS}/proj', home, env), '/srv/projects/proj');
+  assert.equal(PortablePath.expand('%OMNI_PROJECTS%\\proj', home, env), '/srv/projects/proj');
+  // 未定义变量保持字面量（绝不猜）。
+  assert.equal(PortablePath.expand('$NOPE_X/p', home, env), '/home/alice/$NOPE_X/p');
+  // 相对路径 → 家目录基准；绝对路径原样。
+  assert.equal(PortablePath.expand('work/proj', home, env), '/home/alice/work/proj');
+  assert.equal(PortablePath.expand('D:\\work\\proj', home, env), 'D:/work/proj');
+  // compact：家目录下压成 ~/（大小写不敏感），家目录外原样。
+  assert.equal(PortablePath.compact('/home/alice/work/proj', home), '~/work/proj');
+  assert.equal(PortablePath.compact('/home/alice', home), '~');
+  assert.equal(PortablePath.compact('/srv/elsewhere', home), '/srv/elsewhere');
+  // roundtrip：expand(compact(x)) === x。
+  assert.equal(PortablePath.expand(PortablePath.compact('/home/alice/a/b', home), home, env), '/home/alice/a/b');
+});
+
+test('QuantileSketch：小样本精确分位（不触发压缩）/ 空集 NaN / 非有限值忽略 / 大样本误差界', () => {
+  const sketch = new QuantileSketch(0.01);
+  assert.ok(Number.isNaN(sketch.quantile(0.5)));
+  for (let v = 1; v <= 10; v++) sketch.insert(v);
+  assert.equal(sketch.size(), 10);
+  assert.equal(sketch.quantile(0), 1);
+  assert.equal(sketch.quantile(0.5), 5);
+  assert.equal(sketch.quantile(1), 10);
+  sketch.insert(Number.NaN);
+  sketch.insert(Number.POSITIVE_INFINITY);
+  assert.equal(sketch.size(), 10);
+  sketch.clear();
+  assert.equal(sketch.size(), 0);
+
+  // 大样本（单调流，确定性）：按实现头注的**诚实边界**钉实测误差带——
+  // 钉 ≤0.1n（实测最坏 ≈0.069n），不声称论文 εn 界（迁移时按实测修正，见 quantileSketch.ts 头注）。
+  const big = new QuantileSketch(0.05);
+  const n = 2000;
+  for (let v = 1; v <= n; v++) big.insert(v);
+  for (const q of [0.1, 0.5, 0.9]) {
+    const got = big.quantile(q);
+    const truth = q * n;
+    assert.ok(Math.abs(got - truth) <= 0.1 * n, `q=${String(q)} got=${String(got)}`);
+  }
+  assert.ok(big.centroidCount() < n); // 压缩真实生效（元组数 < 样本数）
+  assert.throws(() => new QuantileSketch(0), /epsilon/u);
+  assert.throws(() => new QuantileSketch(1), /epsilon/u);
+});
+
+test('ConfigRebase：工作区耦合字段剔除、其余声明式字段继承、workspaceRoot 落位', () => {
+  const fake = {
+    workspaceRoot: '/old/root',
+    fragments: { system: 'rules' },
+    selfVerify: { enabled: true },
+    tools: { cached: 'workspace-bound' },
+    spill: { cached: 'workspace-bound' },
+    longTermMemory: { cached: 'workspace-bound' },
+    costBudgetUsd: 5,
+  } as unknown as ResolvedConfig;
+  const rebased = ConfigRebase.forWorkspace(fake, '/new/root');
+  assert.equal(rebased.workspaceRoot, '/new/root');
+  const record = rebased as unknown as Record<string, unknown>;
+  assert.equal('tools' in record, false);
+  assert.equal('spill' in record, false);
+  assert.equal('longTermMemory' in record, false);
+  assert.deepEqual(record['fragments'], { system: 'rules' });
+  assert.deepEqual(record['selfVerify'], { enabled: true });
+  assert.equal(record['costBudgetUsd'], 5);
 });
