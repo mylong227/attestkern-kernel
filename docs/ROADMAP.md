@@ -283,6 +283,18 @@
 > 已写进实现注释。迁移桥收窄（M2 工作项 4）按决策另行立项：先做域生成器解析源设计
 > （顶层 60 位已满是硬约束），不在本里程碑。
 
+### M21 迁移桥显式化（通配 → 承诺闭包）⏳
+
+**目标**：兑现 BOUNDARY 的「删 `"./*"` 通配」承诺——内部路径不再自动公开，承诺面
+收窄为显式清单。设计定稿：[RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)。
+
+| 工作项 | 状态 |
+| ------ | ---- |
+| Phase 2a 通配 → 显式闭包 | ✅（2026-11-07）：`exportsClosure.mjs` 从应用源码生成 **251 条显式深路径 + 10 条 curated**，通配删除（alpha.9）；首跑曾扫到应用 `.tmp` 迁移暂存树（706 条 / 180 缺失）被 `m21-explicit-exports` fail-closed 拦截，扫描规则修正为跳过全部点目录——判据按设计接住了带病清单 |
+| Phase 2b 应用侧机检 | ✅（2026-11-07）：app `kernel:check` 新增「实际导入 ⊆ 内核承诺清单」——309 处导入全部命中 251 条清单；内核删条目 / 应用新消费未列条目都在 install/CI 期红 |
+| Phase 3 生成器解析源对齐 | ⏳ open：app 域生成器解析源以 exports 承诺清单第一优先 + dist 回退黄标（设计已定稿，随下一次应用侧生成器迭代实施） |
+| 判据 | `m21-explicit-exports` ✅ auto（无通配 + 251 条全部指向存在 dist 产物）；`m21-generator-source` ⏳ manual（待 Phase 3） |
+
 ---
 
 ## 4. 里程碑
@@ -424,6 +436,7 @@ headless 示例只经公开入口。
 | 2026-11-04 | m6-workbench-bridge | e8c1457（Hub+投影）+ 123da76（SSE/续传/审计端点）+ c09548f（端到端示例：提问桥真机闭环）|
 | 2026-11-05 | m2-consumer | OmniHarness-app（D:deepseekomniharness-app，f3b36e1）钉 file:vendor/omniharness-kernel-0.1.0-alpha.6.tgz（内核 tag v0.1.0-alpha.6 = f362434）；app verify 全链绿（typecheck×3 + kernel:check 6/6 + web:test + build + smoke + desktop 25/25）；Runtime 收敛为内核薄扩展，被删能力 app 自有化（kernel-compat 122 文件）|
 | 2026-11-07 | m2-consumer | alpha.7 首次升级回归：OmniHarness-app（feat/kernel-package，21f946c）钉 vendored alpha.7（tag v0.1.0-alpha.7 = e6cb909，vendorKernel.mjs 重建含 native）；M9 清账删除的 11 个模块（approval 适配器 ×5 / mcp ×3 / sdk socket ×2 / plugin 权限契约）随迁 app kernel-compat，业务消费点重接 + 17 域文件再生成；app verify 全链绿（kernel:check 360 文件 + typecheck×3 零错 + web 748 用例 + build + smoke 原生实载 + desktop 30/30）|
+| 2026-11-07 | m2-consumer | alpha.9（M21 Phase 2 BREAKING）升级回归：OmniHarness-app 钉 vendored alpha.9（tag v0.1.0-alpha.9 = 1b94034，exports 通配删除 → 251 条显式闭包）；app kernel:check 新增「导入 ⊆ 承诺清单」机检——309 处导入全部命中；app verify 全链绿（kernel:check + typecheck×3 + web 748 用例 + build + smoke 原生实载 + desktop 30/30）|
 
 ---
 
