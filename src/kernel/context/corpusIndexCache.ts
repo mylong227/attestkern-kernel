@@ -128,6 +128,8 @@ export class CorpusIndexCache {
   private misses = 0;
   /** 正在后台重建的 root（去重：同一 root 同时只排一次重活）。 */
   private readonly warming = new Set<string>();
+  /** 冷启动单飞表（root → 在飞重建 Promise）。 */
+  private readonly coldBuilds = new Map<string, Promise<IndexedCorpus | null>>();
 
   /**
    * @param options 上限、驱逐回调与命中率上报回调（均可缺省）。
@@ -434,6 +436,26 @@ export class CorpusIndexCache {
       await new Promise<void>((resolve) => setImmediate(resolve));
       return this.revalidate(root);
     }
+    // 2026-11-07 审计 P2：冷启动此前无单飞——两个并发请求会各自全量重建一次。
+    const inflight = this.coldBuilds.get(root);
+    if (inflight !== undefined) {
+      return inflight;
+    }
+    const building = this.coldBuild(root);
+    this.coldBuilds.set(root, building);
+    try {
+      return await building;
+    } finally {
+      this.coldBuilds.delete(root);
+    }
+  }
+
+  /**
+   * 冷启动构建（只在单飞窗口内执行一次）。
+   * @param root workspace 根路径。
+   * @returns 可查询语料；构建失败为 null。
+   */
+  private async coldBuild(root: string): Promise<IndexedCorpus | null> {
     const built = await CorpusIndexCache.buildFreshAsync(root);
     if (built === null) {
       // 构建失败 ⇒ fail-closed 返回 null（告警已由 buildFreshAsync 记录）。

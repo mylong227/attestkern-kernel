@@ -1,4 +1,4 @@
-﻿import type { WebSearchProvider, WebSearchResult } from '../../../../contracts/ports/tool/webSearchProvider.ts';
+import type { WebSearchProvider, WebSearchResult } from '../../../../contracts/ports/tool/webSearchProvider.ts';
 import { WebSearchTool } from './webSearchTool.ts';
 import { endpointDefaults } from '../../../util/endpointDefaults.ts';
 

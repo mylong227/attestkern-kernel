@@ -27,7 +27,7 @@
 
 ```text
 <workspace>/.omniharness/receipts/<issuerId>.jsonl          # 一行一条 ActionReceipt（append-only）
-<workspace>/.omniharness/receipts/<issuerId>.jsonl.key.pem  # PKCS#8 PEM，0600（私钥，勿提交）
+<workspace>/.omniharness/receipts/<issuerId>.jsonl.key.pem  # PKCS#8 PEM，0600（私钥，勿提交；0600 仅 POSIX 生效，Windows 需自行收紧 ACL）
 ```
 
 - 重启后 `ReceiptChain` 以 `previous` 接管既有回执：同 issuer、seq 连续、前驱相接、receiptId 唯一，

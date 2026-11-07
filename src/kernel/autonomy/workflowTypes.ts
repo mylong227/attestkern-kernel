@@ -1,4 +1,4 @@
-﻿export type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
+export type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
 export type { WorkflowStepGuard } from '../../contracts/ports/autonomy/workflowStepGuard.ts';
 export type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
 export { WorkflowStepStatuses } from './workflowStepStatuses.ts';

@@ -1,4 +1,4 @@
-﻿import { WorkflowSpecError } from './workflowSpecError.ts';
+import { WorkflowSpecError } from './workflowSpecError.ts';
 import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
 import type { WorkflowStepGuard } from '../../contracts/ports/autonomy/workflowStepGuard.ts';
 import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';

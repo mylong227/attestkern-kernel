@@ -108,7 +108,12 @@ export class WorktreeOps {
       // ERR_FS_CP_EINVAL 自拷贝错误；同时过滤运行时/依赖目录（.git / .omni-* /
       // node_modules / dist），既不污染隔离区，也避免并发派生时拷到别的子智能体
       // 仍在占用的 .omni-storage 而 EIO（Access is denied）。
-      const copyPath = join(tmpdir(), `omni-wt-${safe}`);
+      // 2026-11-07 审计 P2：临时目录只按名字拼——同名子智能体并发派生会互相踩同一目录。
+      // 加 pid + 时间戳 + 随机段保证唯一。
+      const copyPath = join(
+        tmpdir(),
+        `omni-wt-${safe}-${String(process.pid)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+      );
       mkdirSync(copyPath, { recursive: true });
       cpSync(repoRoot, copyPath, {
         recursive: true,

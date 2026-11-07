@@ -230,7 +230,7 @@ const kernel = await OmniKernel.create({
 await kernel.runTask('改代码并跑测试');
 await kernel.receipts?.flush();
 // 存档：<workspace>/.omniharness/receipts/my-audit-chain.jsonl（一行一条，append-only）
-// 私钥：<workspace>/.omniharness/receipts/my-audit-chain.jsonl.key.pem（0600，勿提交）
+// 私钥：<workspace>/.omniharness/receipts/my-audit-chain.jsonl.key.pem（0600，勿提交；0600 仅 POSIX 生效）
 const pack = kernel.receipts?.pack();
 AuditPacks.verify(pack, kernel.receipts?.trustStore()); // 本进程即可离线复核
 await kernel.close();

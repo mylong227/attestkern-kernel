@@ -1,4 +1,4 @@
-﻿import { Agent } from '../core/agent.ts';
+import { Agent } from '../core/agent.ts';
 import type { AgentFactoryPort, AgentPort } from '../../contracts/ports/runtime/agent.ts';
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 

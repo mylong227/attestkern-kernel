@@ -9,6 +9,7 @@ import {
   createPrivateKey,
   createPublicKey,
   generateKeyPairSync,
+  randomBytes,
   sign as cryptoSign,
   verify as cryptoVerify,
   type KeyObject,
@@ -198,11 +199,9 @@ export class Ed25519AgentIdentity implements AgentIdentityPort {
    * @returns {string}
    */
   private static randomSuffix(): string {
-    const buf = generateKeyPairSync('ed25519').privateKey.export({
-      type: 'pkcs8',
-      format: 'der',
-    }) as Buffer;
-    return buf.subarray(0, 8).toString('hex');
+    // 2026-11-07 审计 P3：旧实现每次生成**整把 Ed25519 密钥对**、只取前 8 字节当随机数
+    // （且用的是密钥材料）。身份后缀只需 8 字节随机，直接用 CSPRNG。
+    return randomBytes(8).toString('hex');
   }
   /**
    * appendSshString (internal helper hoisted into Ed25519AgentIdentity).

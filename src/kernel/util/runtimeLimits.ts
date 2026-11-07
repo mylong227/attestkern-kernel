@@ -1,4 +1,4 @@
-﻿import { builtinDefaults } from './builtinDefaults.ts';
+import { builtinDefaults } from './builtinDefaults.ts';
 import {
   LIMIT_ENTRY_KEYS,
   LIMIT_ENV_NAME,

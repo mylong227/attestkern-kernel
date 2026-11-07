@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Wave D 尾巴（`ARCHITECTURE_TARGET` §7 Wave D 判据）：**元数据可被 MCP 客户端消费（loopback）**。
  *
  * ## 判据为什么必须"过协议"而不是"调函数"

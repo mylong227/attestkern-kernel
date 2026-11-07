@@ -273,7 +273,11 @@ export class CheckpointManager implements CheckpointManagerPort {
       return true;
     } catch (error) {
       // 文件快照失败时降级为纯事件检查点，但显式标记无文件快照（不谎称已捕获）。
-      console.warn(`[checkpoint] 文件快照失败，仅保留事件检查点: ${this.messageOf(error)}`);
+      log.warn('checkpoint.file_snapshot.failed', {
+        sessionId,
+        label,
+        error: this.messageOf(error),
+      });
       return false;
     }
   }

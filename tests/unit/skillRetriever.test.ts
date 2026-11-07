@@ -1,4 +1,4 @@
-﻿import { test } from 'vitest';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { SkillRetriever } from '../../src/kernel/skill/skillRetriever.ts';
 import { SkillRegistry } from '../../src/kernel/skill/skillRegistry.ts';
