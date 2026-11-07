@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -46,7 +47,7 @@ export class ListDirTool {
       const lines = entries.map((entry) => `${entry.isDirectory() ? '[d]' : '[f]'} ${entry.name}`);
       return { callId: call.id, ok: true, output: lines.join('\n') };
     } catch (error) {
-      const detail = this.messageOf(error);
+      const detail = ErrorMessage.of(error);
       if (/ENOENT|no such file/i.test(detail)) {
         return {
           callId: call.id,
@@ -60,11 +61,4 @@ export class ListDirTool {
     }
   }
 
-  /** 提取错误消息。
-   * @param error 抛出的任意值。
-   * @returns Error 取 message，其余转字符串。
-   */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }

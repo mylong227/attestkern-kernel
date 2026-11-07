@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -102,7 +103,7 @@ export class SketchWriteTool {
         output: `草图已保存: ${relative}（${content.length} 字符，格式 ${format}）`,
       };
     } catch (error) {
-      return { callId: call.id, ok: false, error: this.messageOf(error) };
+      return { callId: call.id, ok: false, error: ErrorMessage.of(error) };
     }
   }
 
@@ -131,11 +132,4 @@ export class SketchWriteTool {
     return safe.length > MAX_SLUG_LENGTH ? safe.slice(0, MAX_SLUG_LENGTH) : safe;
   }
 
-  /** 提取错误消息。
-   * @param error 抛出的任意值。
-   * @returns Error 取 message，其余转字符串。
-   */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }

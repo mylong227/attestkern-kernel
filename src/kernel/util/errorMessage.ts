@@ -1,0 +1,31 @@
+/**
+ * 错误信息提取的**单一实现**。
+ *
+ * 2026-11-07 审计 P2：`error instanceof Error ? error.message : String(error)` 在十余个
+ * 适配器/工具/协议文件里各写了一份（部分还带 LockError 特判）。改一处口径要追着改十几处，
+ * 且 `String({})` 得到 `[object Object]` 这类不可行动文本的分歧无法统一。
+ */
+export class ErrorMessage {
+  private constructor() {}
+
+  /**
+   * 提取人类可读错误信息。
+   * @param error 任意抛出值（Error / 字符串 / 对象 / 原始值）。
+   * @returns 错误信息；非 Error 值走 String 转换。
+   */
+  public static of(error: unknown): string {
+    if (error instanceof Error) {
+      return error.message;
+    }
+    if (typeof error === 'string') {
+      return error;
+    }
+    if (typeof error === 'object' && error !== null) {
+      const message = (error as { readonly message?: unknown }).message;
+      if (typeof message === 'string' && message !== '') {
+        return message;
+      }
+    }
+    return String(error);
+  }
+}

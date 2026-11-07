@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -13,7 +14,6 @@ import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { TextDiffSummary } from '../../../util/textDiffSummary.ts';
 import { TextThreeWayMerge } from '../../../util/textThreeWayMerge.ts';
 import { TextMergeConflictMessage } from '../../../util/textMergeConflictMessage.ts';
-import { LockError } from '../../../util/concurrency/lockError.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
 
@@ -90,7 +90,7 @@ export class WriteFileTool {
         { ...(context.signal !== undefined ? { signal: context.signal } : {}) },
       );
     } catch (error) {
-      return { callId: call.id, ok: false, error: this.messageOf(error) };
+      return { callId: call.id, ok: false, error: ErrorMessage.of(error) };
     }
   }
 
@@ -280,12 +280,4 @@ export class WriteFileTool {
     }
   }
 
-  /** 提取错误消息（锁竞争文案已由协调器组织成人话）。
-   * @param error 抛出的任意值。
-   * @returns Error 取 message，其余转字符串。
-   */
-  private messageOf(error: unknown): string {
-    if (error instanceof LockError) return error.message;
-    return error instanceof Error ? error.message : String(error);
-  }
 }

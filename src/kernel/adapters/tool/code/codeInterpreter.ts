@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { Worker } from 'node:worker_threads';
 import { WorkerEntryUrl } from '../../../util/concurrency/workerEntryUrl.ts';
 import type { ToolCall, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
@@ -141,7 +142,7 @@ export class CodeInterpreter {
         kind: 'result',
         seq: message.seq,
         ok: false,
-        error: `工具 ${message.name} 失败: ${this.messageOf(error)}`,
+        error: `工具 ${message.name} 失败: ${ErrorMessage.of(error)}`,
       };
     }
   }
@@ -159,12 +160,4 @@ export class CodeInterpreter {
     return Math.floor(requested);
   }
 
-  /**
-   * 把运行期错误转为单行可读摘要。
-   * @param error 捕获到的错误
-   * @returns 单行错误摘要
-   */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }

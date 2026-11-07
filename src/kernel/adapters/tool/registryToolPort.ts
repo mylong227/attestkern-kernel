@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type {
   ToolCall,
   ToolContext,
@@ -100,7 +101,7 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
       // 在此处归一即可让「任何工具都无法破坏该不变量」，而不是逐个工具自查。
       return { ...result, callId: call.id };
     } catch (error) {
-      return this.failure(call.id, this.messageOf(error));
+      return this.failure(call.id, ErrorMessage.of(error));
     }
   }
 
@@ -174,11 +175,4 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
     return { callId, ok: false, error };
   }
 
-  /** 提取错误消息。
-   * @param error 处理器抛出的任意值。
-   * @returns Error 实例取其 message，其余值转字符串。
-   */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }

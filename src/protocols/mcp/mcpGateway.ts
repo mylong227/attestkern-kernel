@@ -388,11 +388,6 @@ export class McpGateway {
     this.bridged.length = 0;
   }
 
-  /** 提取错误消息。 */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
-
   /** 工具执行上下文（供测试与调用方复用）。 */
   public context(): ToolContext {
     return this.options.context;
@@ -427,4 +422,12 @@ export class McpGateway {
     const body = `${text}${structured}`;
     return result.isError ? { callId, ok: false, error: body } : { callId, ok: true, output: body };
   };
+
+  /** 提取错误信息。
+   * @param error 任意抛出值。
+   * @returns 人类可读信息。
+   */
+  private messageOf(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+  }
 }

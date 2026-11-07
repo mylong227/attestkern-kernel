@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts'
 import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
 import type { WebSearchProvider } from '../../../../contracts/ports/tool/webSearchProvider.ts';
@@ -59,7 +60,7 @@ export class WebSearchTool {
             .join('\n'),
         };
       } catch (error) {
-        return { callId: call.id, ok: false, error: this.messageOf(error) };
+        return { callId: call.id, ok: false, error: ErrorMessage.of(error) };
       }
     }
     const search = this.options.search;
@@ -70,15 +71,8 @@ export class WebSearchTool {
       const output = await search(query);
       return { callId: call.id, ok: true, output };
     } catch (error) {
-      return { callId: call.id, ok: false, error: this.messageOf(error) };
+      return { callId: call.id, ok: false, error: ErrorMessage.of(error) };
     }
   }
 
-  /** 提取错误消息。
-   * @param error 抛出的任意值。
-   * @returns Error 取 message，其余转字符串。
-   */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }

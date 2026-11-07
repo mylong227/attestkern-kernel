@@ -13,6 +13,7 @@
  * - 有签名的历史回执但密钥文件丢失 ⇒ 抛错（不生成新钥覆盖旧身份，也不静默改 issuer）。
  * - 本模块只负责**写**；复核仍用 `AuditPacks.verify` / `scripts/verifyReceipts.mjs`。
  */
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { createPrivateKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -85,7 +86,7 @@ export class ReceiptStore {
     text = readFileSync(path, 'utf8');
   } catch (error) {
     if (ReceiptStore.isNotFound(error)) return [];
-    throw new Error(`读取回执存档失败: ${path}（${ReceiptStore.messageOf(error)}）`);
+    throw new Error(`读取回执存档失败: ${path}（${ErrorMessage.of(error)}）`);
   }
   const out: ActionReceipt[] = [];
   for (const [index, raw] of text.split('\n').entries()) {
@@ -96,7 +97,7 @@ export class ReceiptStore {
       parsed = JSON.parse(line);
     } catch (error) {
       throw new Error(
-        `回执存档损坏: ${path} 第 ${String(index + 1)} 行不是合法 JSON（${ReceiptStore.messageOf(error)}）——` +
+        `回执存档损坏: ${path} 第 ${String(index + 1)} 行不是合法 JSON（${ErrorMessage.of(error)}）——` +
           '审计链拒绝跳过坏行',
       );
     }
@@ -121,12 +122,12 @@ export class ReceiptStore {
     pem = readFileSync(path, 'utf8');
   } catch (error) {
     if (ReceiptStore.isNotFound(error)) return undefined;
-    throw new Error(`读取回执签名密钥失败: ${path}（${ReceiptStore.messageOf(error)}）`);
+    throw new Error(`读取回执签名密钥失败: ${path}（${ErrorMessage.of(error)}）`);
   }
   try {
     return createPrivateKey(pem);
   } catch (error) {
-    throw new Error(`回执签名密钥不可解析: ${path}（${ReceiptStore.messageOf(error)}）`);
+    throw new Error(`回执签名密钥不可解析: ${path}（${ErrorMessage.of(error)}）`);
   }
   }
 
@@ -149,7 +150,7 @@ export class ReceiptStore {
       if (existing === undefined) throw error;
       return existing;
     }
-    throw new Error(`写入回执签名密钥失败: ${path}（${ReceiptStore.messageOf(error)}）`);
+    throw new Error(`写入回执签名密钥失败: ${path}（${ErrorMessage.of(error)}）`);
   }
   try {
     chmodSync(path, 0o600);
@@ -178,14 +179,6 @@ export class ReceiptStore {
   return (error as { code?: unknown } | null)?.code === 'ENOENT';
   }
 
-/**
- * 异常消息。
- * @param error 任意异常。
- * @returns 文本。
- */
-    private static messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-  }
 }
 
 /**

@@ -13,6 +13,7 @@
  *     白白回落到手写实现——那才是真正的不如实。
  *   - 每条失败都带上具体模块名与错误消息，回落日志因此可自查。
  */
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
@@ -156,7 +157,7 @@ export class McpSdkProbe {
       await import(`${SDK_PACKAGE}/${specifier}`);
       return { specifier, ok: true };
     } catch (error) {
-      return { specifier, ok: false, reason: McpSdkProbe.messageOf(error) };
+      return { specifier, ok: false, reason: ErrorMessage.of(error) };
     }
   }
 
@@ -235,12 +236,4 @@ export class McpSdkProbe {
     }
   }
 
-  /**
-   * 提取错误消息。
-   * @param error 任意抛出值
-   * @returns Error 取 message，其余 String() 化
-   */
-  private static messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }

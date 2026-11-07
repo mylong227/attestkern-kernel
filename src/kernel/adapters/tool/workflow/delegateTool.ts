@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type {
   ToolCall,
@@ -56,15 +57,8 @@ export class DelegateTool {
         ? { callId: call.id, ok: true, output: `[${worker}] ${result.output}` }
         : { callId: call.id, ok: false, error: `[${worker}] ${result.output}` };
     } catch (error) {
-      return { callId: call.id, ok: false, error: this.messageOf(error) };
+      return { callId: call.id, ok: false, error: ErrorMessage.of(error) };
     }
   }
 
-  /** 提取错误消息。
-   * @param error 抛出的任意值。
-   * @returns Error 取 message，其余转字符串。
-   */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }

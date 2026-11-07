@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -127,7 +128,7 @@ export class ApplyPatchTool {
         absolutes.push(absolute);
         if (before.existed) existing.add(target);
       } catch (error) {
-        return { callId: call.id, ok: false, error: this.messageOf(error) };
+        return { callId: call.id, ok: false, error: ErrorMessage.of(error) };
       }
     }
     try {
@@ -148,7 +149,7 @@ export class ApplyPatchTool {
         { ...(context.signal !== undefined ? { signal: context.signal } : {}) },
       );
     } catch (error) {
-      return { callId: call.id, ok: false, error: this.messageOf(error) };
+      return { callId: call.id, ok: false, error: ErrorMessage.of(error) };
     }
   }
 
@@ -440,7 +441,7 @@ export class ApplyPatchTool {
     try {
       await this.prepare(pending, existing, leases, root);
     } catch (error) {
-      return { callId, ok: false, error: `补丁未落盘（准备阶段失败）: ${this.messageOf(error)}` };
+      return { callId, ok: false, error: `补丁未落盘（准备阶段失败）: ${ErrorMessage.of(error)}` };
     }
     const written: string[] = [];
     for (const output of pending) {
@@ -465,7 +466,7 @@ export class ApplyPatchTool {
           callId,
           ok: false,
           error:
-            `补丁落盘失败: ${this.messageOf(error)}` +
+            `补丁落盘失败: ${ErrorMessage.of(error)}` +
             `（已回滚 ${String(rolled)} 个文件，工作区保持补丁前状态）`,
         };
       }
@@ -546,7 +547,7 @@ export class ApplyPatchTool {
       } catch (error) {
         log.warn('tool.apply_patch.rollback.failed', {
           target,
-          error: this.messageOf(error),
+          error: ErrorMessage.of(error),
         });
       }
     }
@@ -595,7 +596,7 @@ export class ApplyPatchTool {
       if (ApplyPatchTool.isMissing(error)) {
         return { content: '', existed: false };
       }
-      throw new Error(`读取 ${target} 失败: ${this.messageOf(error)}`);
+      throw new Error(`读取 ${target} 失败: ${ErrorMessage.of(error)}`);
     }
   }
 
@@ -609,11 +610,4 @@ export class ApplyPatchTool {
     );
   }
 
-  /** 提取错误消息。
-   * @param error 抛出的任意值。
-   * @returns Error 取 message，其余转字符串。
-   */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }

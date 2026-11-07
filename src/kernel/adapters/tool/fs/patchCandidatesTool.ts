@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -241,7 +242,7 @@ export class PatchCandidatesTool {
       try {
         originals.set(target, existsSync(absolute) ? await readFile(absolute, 'utf8') : undefined);
       } catch (error) {
-        return `读取目标失败：${target}（${this.messageOf(error)}）`;
+        return `读取目标失败：${target}（${ErrorMessage.of(error)}）`;
       }
     }
     const applied = new PatchApplier().applyMany(
@@ -342,7 +343,7 @@ export class PatchCandidatesTool {
         passed: false,
         exitCode: null,
         timedOut: false,
-        note: `未运行：${this.messageOf(error)}`,
+        note: `未运行：${ErrorMessage.of(error)}`,
       };
     }
   }
@@ -466,7 +467,7 @@ export class PatchCandidatesTool {
       } catch (error) {
         log.warn('tool.patch_candidates.restore.failed', {
           target,
-          error: this.messageOf(error),
+          error: ErrorMessage.of(error),
         });
       }
     }
@@ -516,7 +517,7 @@ export class PatchCandidatesTool {
       }
       return { ok: true };
     } catch (error) {
-      return { ok: false, error: `写回候选失败: ${this.messageOf(error)}` };
+      return { ok: false, error: `写回候选失败: ${ErrorMessage.of(error)}` };
     }
   }
 
@@ -534,12 +535,4 @@ export class PatchCandidatesTool {
     return Math.min(policy.timeoutMs, Math.max(1_000, requested));
   }
 
-  /**
-   * 把任意错误整理成一句可读原因。
-   * @param error 捕获值。
-   * @returns 原因文本。
-   */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }

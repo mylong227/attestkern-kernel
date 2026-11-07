@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
 import { SubagentToolScope } from './subagentToolScope.ts';
 import { log } from '../util/logger.ts';
@@ -86,7 +87,7 @@ export class SubagentOrchestrator {
           result = { ...result, writesForbidden: true };
         }
       } catch (error) {
-        result = this.failure(request, this.messageOf(error));
+        result = this.failure(request, ErrorMessage.of(error));
       }
       // 清理**之前**把改动取出来（看板 §8.1）：`cleanup()` 是 `worktree remove --force` + `branch -D`，
       // 不先采集就是静默丢弃。采集失败也必须**显式标记**（`writesUnrecoverable`），绝不静默。
@@ -169,7 +170,7 @@ export class SubagentOrchestrator {
     } catch (error) {
       log.warn('subagent.writes.captureFailed', {
         sessionId: result.sessionId,
-        error: this.messageOf(error),
+        error: ErrorMessage.of(error),
         hint: '改动确实存在但取不回来；已把 writesUnrecoverable 置真，绝不静默',
       });
       return { ...result, writesUnrecoverable: true };
@@ -238,8 +239,4 @@ export class SubagentOrchestrator {
     };
   }
 
-  /** 提取错误消息。 */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }

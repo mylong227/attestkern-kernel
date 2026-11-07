@@ -267,11 +267,6 @@ export class McpServer {
     return record;
   }
 
-  /** 提取错误消息。 */
-  private static messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
-
   /**
    * 异常 → 错误载荷（`McpError` 保留码/data；其余收敛为 `-32602`）。
    * @param error 异常。
@@ -289,6 +284,14 @@ export class McpServer {
       code: McpProtocol.ERROR_INVALID_PARAMS,
       message: McpSecretGuard.redact(McpServer.messageOf(error)),
     };
+  }
+
+  /** 提取错误信息。
+   * @param error 任意抛出值。
+   * @returns 人类可读信息。
+   */
+  private static messageOf(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
   }
 }
 

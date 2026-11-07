@@ -1,3 +1,4 @@
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { join, resolve, sep } from 'node:path';
 import { rm, stat } from 'node:fs/promises';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
@@ -276,7 +277,7 @@ export class CheckpointManager implements CheckpointManagerPort {
       log.warn('checkpoint.file_snapshot.failed', {
         sessionId,
         label,
-        error: this.messageOf(error),
+        error: ErrorMessage.of(error),
       });
       return false;
     }
@@ -362,14 +363,6 @@ export class CheckpointManager implements CheckpointManagerPort {
     await this.snapshotter!.restore(this.workspaceRoot ?? snapshot.root, snapshot);
   }
 
-  /**
-   * 提取错误消息。
-   * @param error 任意抛出值。
-   * @returns Error 实例取 message，其余 String 化。
-   */
-  private messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 
   /**
    * 读取索引（无则返回空数组）。

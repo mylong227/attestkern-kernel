@@ -660,6 +660,14 @@ export class McpHttpServer {
     return [corsOrigin]; // 精确 origin，或 '*'（显式自担风险）
   }
 
+  /** 提取错误信息。
+   * @param error 任意抛出值。
+   * @returns 人类可读信息。
+   */
+  private static messageOf(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+  }
+
   /** JSON-RPC 解析错误码。 */
   private static readonly ERROR_PARSE = -32700;
   /** JSON-RPC 请求信封非法。 */
@@ -667,8 +675,4 @@ export class McpHttpServer {
   /** 读取请求体超时的 HTTP 状态码。 */
   private static readonly HTTP_TIMEOUT = 408;
 
-  /** 错误消息提取。 */
-  private static messageOf(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
-  }
 }
