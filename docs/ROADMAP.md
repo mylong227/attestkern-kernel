@@ -75,6 +75,7 @@
 | M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿，盘点 2026-11-07） | ✅ done | 14 h | m26-shadow-clearing, m26-adapters, m26-vault, m26-trace, m26-util-completion, m26-skill-asset, m26-steering-cache |
 | M27 兼容层清零（kernel-compat 退役 + SDK/打码终批收编 + alpha.12） | ✅ done | 12 h | m27-sdk-client, m27-secret-redactor, m27-alpha12, m27-compat-zero |
 | M28 插话词表配置化（defaults/interjection.json + omniharness.json interjection 段，2026-11-07） | ✅ done | 3 h | m28-interjection-config |
+| M29 审计 canonical 单一真源（auditCanonical → 内核 Jcs，M26 遗留闭环项） | ✅ done | 6 h | m29-jcs-audit |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -456,6 +457,23 @@ maintenanceRunner / serveInstance / tmpSweep / sessionGc / daemon 端口族 + Ro
 > ④分类器尚无生产消费方，配置段先完成「校验 + 透传」两段，判定器接线（消费点读
 > ResolvedConfig）留给核心循环接线里程碑。
 
+### M29 审计 canonical 单一真源（auditCanonical → 内核 Jcs）✅
+
+**目标**：清偿 M26 遗留的最后一项跨仓裁决——审计哈希链的序列化口径收敛为**内核 Jcs 一个实现**。
+逐字节对齐结论（`tests/unit/jcsAuditAlignment.test.ts` 钉死）：**JSON 合法值域内，应用侧历史
+AuditCanonical 与内核 Jcs 输出恒同**（键序同为 UTF-16 码元 sort、转义同为 JSON.stringify 语义、
+数字同为 Number::toString 含 `-0→"0"`）；差异只在 JSON 非法值——历史实现**宽松改写**
+（NaN→null、Date→{}、数组 undefined→null，哈希静默盖住被改写的值），Jcs **fail-closed 抛错**。
+对审计信任面，fail-closed 严格更优：迁移即加固，行为变更如实入账（JSON 非法输入从「静默改写后
+哈希」变为「显式拒绝」；JSON 合法输入的历史审计报告逐字节可验，链头哈希不变）。
+
+| 工作项 | 状态 |
+| ------ | ---- |
+| Jcs 深度护栏补齐：`MAX_DEPTH = 64`（口径取自历史实现；回执载荷扁平、零行为变更；外部输入防环/防炸栈）+ 判据 | ✅（本 commit） |
+| exports 承诺闭包 += `kernel/receipts/jcs.js`（应用审计域消费前置）+ 逐字 golden / fail-closed / 链头稳定性判据 4 例 | ✅（本 commit） |
+| alpha.13 发版 + 应用侧切换（auditChain/auditReportBuilder/auditReportVerifier 改指 Jcs，auditCanonical 退役，HTML 复核脚本 golden 对齐） | ✅（跨仓，见 §6） |
+| 裁决留应用：auditSink（链原语已共享内核 HashChain；轮转/落盘布局属部署形状）、auditExporter（维持 2026-11-03「审计导出格式属 server 层」裁决） | ✅（决策日志在案） |
+
 ---
 
 ## 4. 里程碑
@@ -590,6 +608,7 @@ headless 示例只经公开入口。
 | `m26-skill-asset` | auto | skillManifestSigner + assetPackCodec/assetPackInstaller 在位 + 判据 | `src/kernel/skill/skillManifestSigner.ts` + `src/kernel/asset/` + `scripts/planCheck.mjs` |
 | `m26-steering-cache` | auto | 插话分类器 + 缓存观测双件在位 + 判据 | `src/kernel/core/steering/interjectionClassifier.ts` + `src/kernel/observability/` + `scripts/planCheck.mjs` |
 | `m28-interjection-config` | auto | 插话词表配置化四锚点在位（数据 / 解析器 / 校验器 / 契约）+ 逐字钉住 / fail-closed / 覆盖语义 / 透传接线 / 反硬编码判据 | `defaults/interjection.json` + `src/kernel/core/steering/interjectionLexicon.ts` + `src/kernel/config/interjectionConfigValidator.ts` + `src/contracts/ports/config/interjectionConfig.ts` + `tests/unit/interjectionConfig.test.ts` + `scripts/planCheck.mjs` |
+| `m29-jcs-audit` | auto | Jcs 深度护栏（MAX_DEPTH=64）+ 审计语义逐字 golden + fail-closed 矩阵 + exports 承诺在位 | `src/kernel/receipts/jcs.ts` + `tests/unit/jcsAuditAlignment.test.ts` + `scripts/planCheck.mjs` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
 | `m27-secret-redactor` | auto | SecretRedactor（递归打码 + maskKey）在位 + 判据 | `src/kernel/util/secretRedactor.ts` + `scripts/planCheck.mjs` |
 | `m27-alpha12` | auto | package.json 版本 = CHANGELOG 顶条（alpha.12） | `package.json` + `CHANGELOG.md` + `scripts/planCheck.mjs` |

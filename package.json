@@ -1,6 +1,6 @@
 {
   "name": "@omniharness/kernel",
-  "version": "0.1.0-alpha.12",
+  "version": "0.1.0-alpha.13",
   "private": false,
   "description": "OmniKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
   "type": "module",
@@ -346,7 +346,8 @@
     "./contracts/ports/server/sdkSocket.js": "./dist/contracts/ports/server/sdkSocket.js",
     "./kernel/rpc/sdkClient.js": "./dist/kernel/rpc/sdkClient.js",
     "./kernel/transport/webSocketSdkSocket.js": "./dist/kernel/transport/webSocketSdkSocket.js",
-    "./kernel/util/secretRedactor.js": "./dist/kernel/util/secretRedactor.js"
+    "./kernel/util/secretRedactor.js": "./dist/kernel/util/secretRedactor.js",
+    "./kernel/receipts/jcs.js": "./dist/kernel/receipts/jcs.js"
   },
   "files": [
     "dist",

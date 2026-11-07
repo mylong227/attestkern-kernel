@@ -33,6 +33,13 @@ export class JcsError extends Error {
 export class Jcs {
   private constructor() {}
 
+  /**
+   * 嵌套深度上限（M29，2026-11-07 补齐，口径取自审计域历史实现）：哈希**外部**输入
+   * （转录 / 第三方 JSON）时防递归炸栈与防环——超过即抛 `JcsError`（fail-closed），
+   * 绝不静默截断（截断会让哈希覆盖不到真实值）。内核回执载荷是扁平结构，不受影响。
+   */
+  public static readonly MAX_DEPTH = 64;
+
   private static readonly ESCAPES: Record<string, string> = {
     '"': '\\"',
     '\\': '\\\\',
@@ -77,8 +84,20 @@ export class Jcs {
     return JSON.stringify(value);
   }
 
-  /** 递归序列化。 */
-  private static serializeValue(value: unknown): string {
+  /** 递归序列化。
+   *
+   * @param value 待序列化的值。
+   * @param depth 当前嵌套深度（根为 0；仅内部递归使用）。
+   * @returns 规范化 JSON 片段。
+   * @throws JcsError 超过 {@link Jcs.MAX_DEPTH}（M29，2026-11-07 补齐：审计域外部输入
+   * （转录 JSON）哈希需要防递归炸栈的 fail-closed 护栏——回执载荷是内核受控的扁平结构，
+   * 该护栏对既有 receipts 消费方零行为变更；对哈希**外部**输入的消费方（OmniHarness 审计链，
+   * 自 alpha.13 起改用本类作单一真源）则是必要护栏）。
+   */
+  private static serializeValue(value: unknown, depth = 0): string {
+    if (depth > Jcs.MAX_DEPTH) {
+      throw new JcsError(`JSON 嵌套超过 ${String(Jcs.MAX_DEPTH)} 层，拒绝序列化（防环 / 防炸栈）`);
+    }
     if (value === null) return 'null';
     switch (typeof value) {
       case 'boolean':
@@ -89,7 +108,9 @@ export class Jcs {
         return Jcs.serializeNumber(value);
       case 'object': {
         if (Array.isArray(value)) {
-          return `[${value.map((v) => Jcs.serializeValue(v)).join(',')}]`;
+          return `[${value
+            .map((v) => Jcs.serializeValue(v, depth + 1))
+            .join(',')}]`;
         }
         // 只接受纯 JSON 对象：Date/Map/类实例会被 JSON 语义静默变成 `{}`，
         // 那等于让哈希覆盖一个空对象（JCS-1，2026-11-06）。RFC 8785 的输入域是 I-JSON。
@@ -105,7 +126,7 @@ export class Jcs {
         for (const key of keys) {
           const item = record[key];
           if (item === undefined) continue; // JSON 值域：undefined 字段跳过
-          parts.push(`${Jcs.serializeString(key)}:${Jcs.serializeValue(item)}`);
+          parts.push(`${Jcs.serializeString(key)}:${Jcs.serializeValue(item, depth + 1)}`);
         }
         return `{${parts.join(',')}}`;
       }

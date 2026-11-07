@@ -1355,14 +1355,25 @@ const GATES = {
     },
   },
   'm27-alpha12': {
-    title: 'M27 alpha.12 发版：package.json 版本 = CHANGELOG 顶条（M26+M27 内容入版）',
+    title: 'M27 alpha.12 发版：package.json 版本 ≥ alpha.12 且 CHANGELOG 含该版本段（M26+M27 内容入版）',
     run() {
       const pkg = JSON.parse(read('package.json'));
       const changelog = read('CHANGELOG.md');
-      const ok = pkg.version === '0.1.0-alpha.12' && changelog.includes('## 0.1.0-alpha.12');
+      // 历史发版门：版本号随后续里程碑前进（alpha.13…），只要求「不早于 alpha.12」。
+      const numeric = (v) => v.split('.').map((part) => Number.parseInt(part, 10) || 0);
+      const atLeast = (current, baseline) => {
+        const a = numeric(current);
+        const b = numeric(baseline);
+        for (let i = 0; i < Math.max(a.length, b.length); i++) {
+          const diff = (a[i] ?? 0) - (b[i] ?? 0);
+          if (diff !== 0) return diff > 0;
+        }
+        return true;
+      };
+      const ok = atLeast(pkg.version, '0.1.0-alpha.12') && changelog.includes('## 0.1.0-alpha.12');
       return {
         ok,
-        detail: ok ? '版本与 CHANGELOG 顶条一致（alpha.12）' : `version=${String(pkg.version)}`,
+        detail: ok ? '版本 ≥ alpha.12 且 CHANGELOG 段在位' : `version=${String(pkg.version)}`,
       };
     },
   },
@@ -1390,6 +1401,29 @@ const GATES = {
           && classifier.includes('defaultInterjectionLexicon'),
         detail:
           '四锚点在位 + 判据覆盖逐字钉住/fail-closed/覆盖语义/透传接线/反硬编码 + 判定器走词表注入',
+      };
+    },
+  },
+  'm29-jcs-audit': {
+    title: 'M29 审计 canonical 单一真源：Jcs 深度护栏（MAX_DEPTH=64）+ 审计语义逐字 golden + fail-closed 矩阵 + exports 承诺',
+    run() {
+      const jcs = read('src/kernel/receipts/jcs.ts');
+      const pkg = JSON.parse(read('package.json'));
+      const jcsExport = pkg.exports?.['./kernel/receipts/jcs.js'];
+      const jcsPath = typeof jcsExport === 'string' ? jcsExport : jcsExport?.default;
+      if (typeof jcsPath !== 'string' || !exists(jcsPath.slice(2))) {
+        return { ok: false, detail: '缺 ./kernel/receipts/jcs.js 承诺条目或 dist 产物' };
+      }
+      if (!jcs.includes('MAX_DEPTH = 64')) {
+        return { ok: false, detail: 'Jcs 缺 MAX_DEPTH=64 深度护栏' };
+      }
+      const test = read('tests/unit/jcsAuditAlignment.test.ts');
+      return {
+        ok: test.includes('逐字 golden')
+          && test.includes('深度护栏')
+          && test.includes('fail-closed 矩阵')
+          && test.includes('链头稳定性'),
+        detail: '护栏 + 承诺在位；判据覆盖逐字 golden/深度护栏/fail-closed/链头稳定性',
       };
     },
   },

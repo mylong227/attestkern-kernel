@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.0-alpha.13 — 未发布
+
+### Added（M29 审计 canonical 单一真源：auditCanonical → 内核 Jcs，2026-11-07）
+
+- **Jcs 深度护栏补齐**：`MAX_DEPTH = 64`（口径取自审计域历史实现；超限抛 `JcsError` fail-closed，防环/防炸栈——回执载荷是内核受控的扁平结构，对既有 receipts 消费方零行为变更）。
+
+- **exports 承诺闭包 += `kernel/receipts/jcs.js`**：审计哈希链的序列化口径收敛为内核 Jcs 单一实现（M26 遗留闭环项）。逐字节对齐结论钉死于判据：JSON 合法值域内与历史 AuditCanonical 输出恒同；差异只在 JSON 非法值——历史实现宽松改写（NaN→null / Date→{} / 数组 undefined→null，哈希静默盖住被改写的值），Jcs fail-closed 拒绝。**迁移即加固**：JSON 合法输入的历史审计报告逐字节可验（链头哈希不变），JSON 非法输入从静默改写变为显式拒绝。
+
+- 判据：`tests/unit/jcsAuditAlignment.test.ts` 4 例（逐字 golden / 深度护栏 / fail-closed 矩阵 / 链头稳定性）。
+
 ## 0.1.0-alpha.12 — 未发布
 
 ### Added（M28 插话词表配置化：defaults/interjection.json + omniharness.json interjection 段，2026-11-07）
