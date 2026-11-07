@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.0-alpha.10 — 未发布
+## 0.1.0-alpha.11 — 未发布
+
+### Added（M22 认知域重入：plugin / eval / media 自 attic 迁回）
+
+
+
+
 
 ### Added（M24 评测闭环与收尾，2026-11-07）
 
@@ -43,6 +49,8 @@
   `mediaConfigValidator` 入配置校验链。
 - 定位依据见 ARCHITECTURE §7.4（M4 孤儿归档的重裁：中枢 = 完整能力集，孤儿判据不再成立）；
   spark / genesis 维持不迁（experimentalPaths 在案）。
+
+## 0.1.0-alpha.10 — 2026-11-07
 
 ### Changed（M21 Phase 3：域生成器解析源对齐承诺清单 + 承诺面 +1，2026-11-07）
 
