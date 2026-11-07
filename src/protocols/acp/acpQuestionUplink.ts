@@ -11,6 +11,7 @@ import type {
   AskQuestion,
   UserResponder,
 } from '../../contracts/ports/runtime/userResponder.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 
 /**
  * ACP 提问上行（2026-11-01 接线收口；2026-11-02 补 elicitation）。
@@ -118,7 +119,7 @@ export class AcpQuestionUplink {
       toolCall: {
         toolCallId: `ask-${String(id)}`,
         title: AcpQuestionUplink.titleOf(question),
-        name: 'ask_user',
+        name: TOOL_NAMES.askUser,
         kind: 'other',
         status: 'pending',
       },

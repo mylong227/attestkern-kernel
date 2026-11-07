@@ -1,4 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 
 /**
  * 跨工具来源追踪（SEC-03，2026-10-20）。
@@ -14,8 +15,8 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 export class ProvenanceTracker {
   /** 需要视为不可信来源的工具名前缀/精确名。 */
   private static readonly UNTRUSTED_TOOLS: ReadonlySet<string> = new Set([
-    'web_fetch',
-    'web_search',
+    TOOL_NAMES.webFetch,
+    TOOL_NAMES.webSearch,
   ]);
 
   /** 片段集合（去重；每段最多 240 字符，最多 64 段，避免无界增长）。 */

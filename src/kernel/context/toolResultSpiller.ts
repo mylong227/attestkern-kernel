@@ -3,6 +3,7 @@ import type { ToolResultSpillerPort } from '../../contracts/ports/context/toolRe
 import type { ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { SpillPolicy, type SpillPolicyOptions } from './spillPolicy.ts';
 import { ObservationCompressor } from './observationCompressor.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 
 /**
  * @beta
@@ -22,14 +23,14 @@ export interface SpillerOptions extends SpillPolicyOptions {
 }
 
 /** 默认豁免：读回工具本身。 */
-const DEFAULT_EXEMPT: readonly string[] = ['spill_read'];
+const DEFAULT_EXEMPT: readonly string[] = [TOOL_NAMES.spillRead];
 
 /** 需要「错误优先」压缩预览的工具（命令/搜索输出最容易长且含失败行）。 */
 const COMPRESSED_TOOLS: ReadonlySet<string> = new Set([
-  'shell',
-  'shell_job',
-  'shell_interactive',
-  'grep',
+  TOOL_NAMES.shell,
+  TOOL_NAMES.shellJob,
+  TOOL_NAMES.shellInteractive,
+  TOOL_NAMES.grep,
 ]);
 
 /**

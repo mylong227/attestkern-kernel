@@ -1,8 +1,10 @@
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+
 /**
  * @beta
  * 子智能体工具名（需在子代工具集中剔除，防进程内递归）。
  */
-export const SUBAGENT_TOOL_NAME = 'subagent';
+export const SUBAGENT_TOOL_NAME = TOOL_NAMES.subagent;
 
 /**
  * @beta
