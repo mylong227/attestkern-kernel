@@ -1,4 +1,5 @@
 import { ArrayAt } from '../../util/arrayAt.ts';
+import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 /**
  * LoopGuard（Agent Loop V2 失控检测，面向 OpenHands StuckDetector + agent-loop-guard
  * 品类思想，无第三方依赖）。
@@ -143,7 +144,8 @@ const NUDGE_TEXT: Record<LoopViolationKind, string> = {
  * 而 `edit` / `apply_patch` 的振荡（A→B→A）只要有一个字节不同就完全不可见 —— 模型可以无限
  * 来回改同一个文件而守卫一声不响。这里改成按**文件维度**看内容指纹的重复与重现。
  */
-const WRITE_TOOL_NAMES = new Set(['edit', 'write_file', 'apply_patch']);
+// M23：写类口径收敛到 TOOL_NAMES 单一来源（此前第二套字面量——新写类工具进策略表时这里会静默漏改）。
+const WRITE_TOOL_NAMES = new Set<string>([TOOL_NAMES.edit, TOOL_NAMES.writeFile, TOOL_NAMES.applyPatch]);
 
 /** 指纹窗口（最近 N 次写操作）；与 cycleWindow 同一量级。 */
 const EDIT_WINDOW = 24;

@@ -28,10 +28,24 @@ const main = async () => {
   const options = LongTaskRunPlan.parseArgs(argv, {
     tasksDir: join('scripts', 'eval', 'long-tasks'),
   });
-  const specs = LongTaskCatalog.filter(
-    LongTaskCatalog.load(options.tasksDir),
-    options.only,
-  );
+  let specs;
+  try {
+    specs = LongTaskCatalog.filter(LongTaskCatalog.load(options.tasksDir), options.only);
+  } catch (error) {
+    // M23：目录缺失从「裸抛错」改为可行动指引——任务目录/fixture 未随档幸存，重建待办在案。
+    process.stderr.write(
+      [
+        `长任务评测不可用：${error instanceof Error ? error.message : String(error)}`,
+        `可行动出口：在 ${join('scripts', 'eval', 'long-tasks')} 下重建`,
+        '  tasks/<id>.json      任务定义（id/prompt/repo/verifyCommand/expectedFiles/timeoutMs/maxTokens）',
+        '  fixtures/<repo>/     合成仓库；verifiers/<id>.mjs 机械验收器；solutions/<id>.js 参考解',
+        '（M22 迁回时 20 个合成 fixture 未随档幸存，重建已列 ROADMAP 遗留）',
+        '',
+      ].join('\n'),
+    );
+    process.exitCode = 1;
+    return;
+  }
 
   if (options.dryRun) {
     process.stdout.write(`${JSON.stringify(LongTaskRunPlan.dryRunReport(options, specs), null, 2)}\n`);

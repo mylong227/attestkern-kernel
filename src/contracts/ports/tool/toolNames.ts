@@ -96,12 +96,14 @@ export const TOOL_NAMES = {
   toolSearch: 'tool_search',
   /** 读回已外溢的大结果。 */
   spillRead: 'spill_read',
-  /** 写草图便签。 */
+  /** 查询成本预算（花费 / 剩余 / 是否已熔断）。 */
   budgetStatus: 'budget_status',
   /** 写草图便签（延续上下文用）。 */
   sketchWrite: 'sketch_write',
-  /** 查看图片。 */
-  /** 按时间抽帧查看动画 GIF / 视频。 */
+  /** 查看图片（png/jpg/gif/webp 等，作为附件交给模型）。 */
+  viewImage: 'view_image',
+  /** 按时间抽帧查看动画 GIF / 视频（每帧作为图片交给模型）。 */
+  viewMedia: 'view_media',
   /** 联网搜索。 */
   webSearch: 'web_search',
   /** 抓取网页。 */
@@ -134,8 +136,6 @@ export const TOOL_NAMES = {
   /** 代码动作。 */
   lspCodeAction: 'lsp_code_action',
   /** 工作区符号。 */
-  viewImage: 'view_image',
-  viewMedia: 'view_media',
   lspWorkspaceSymbols: 'lsp_workspace_symbols',
 } as const;
 

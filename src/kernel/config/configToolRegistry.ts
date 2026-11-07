@@ -560,7 +560,7 @@ export class ConfigToolRegistry {
    * {@link ConfigToolRegistry.registerAgentTools}（子代理/目标/工作流/待办/提问/计划/检索发现）、
    * {@link ConfigToolRegistry.registerAuxiliaryTools}（记忆、预算、LSP、身份、策略，**按注入端口条件注册**）
    * 三处汇总而成，故不写死总数——总数随 `longTerm`/`costBudget`/`lsp`/`identity` 是否为 undefined 而变
-   * （实测 `ConfigFactory.build` 默认路径 31 个，注入 LSP 后 36 个）。另可经 `extraTools` 追加自定义工具，
+   * （实测 `ConfigFactory.build` 默认路径 37 个——M22 后恒含 remember/recall/view_image/view_media；LSP 按服务器能力注入后最多 45）。另可经 `extraTools` 追加自定义工具，
    * 且**同名时显式注入覆盖内置默认**（先反注册再注册，便于整体替换 `web_fetch` 等内置实现）。
    * web_search 默认不注册：它依赖外部搜索实现，未配置时会让模型反复调用并批量失败；需要时通过 extraTools 注入 {@link WebSearchTool}。
    * web_fetch / view_image 默认注册：前者自带实现（零密钥），后者只读本地图片——都不会"未配置即批量失败"。
