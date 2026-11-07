@@ -49,56 +49,7 @@ import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniH
 export type { AgentResult };
 
 /** Agent 总编排：建会话 → 记录输入 → 跑回合 → 持久化。 */
-/**
- * 组装完成闸门：组合根工厂产的既有闸门 + 长时程收尾检查清单（按会话决定是否包）。
- * @param runtime 运行时组合根。
- * @param longHorizon 长时程协调器。
- * @param sessionId 会话 id。
- * @returns 生效闸门；两者皆无时为 undefined。
- */
-const buildCompletionGate = (
-  runtime: OmniHarnessRuntime,
-  longHorizon: LongHorizonCoordinator,
-  sessionId: string,
-): CompletionGate | undefined => {
-  const inner = runtime.completionGateFactory?.({
-    tools: runtime.tools,
-    selfVerify: runtime.config.selfVerify,
-    workspaceRoot: runtime.config.workspaceRoot,
-  });
-  const candidate = runtime.tools as unknown as {
-    lastFailure?: (id: string) => string | undefined;
-  };
-  const lastFailure =
-    typeof candidate.lastFailure === 'function'
-      ? (id: string): string | undefined => candidate.lastFailure?.(id)
-      : undefined;
-  return longHorizon.checklistFor(sessionId, inner, lastFailure);
-};
 
-/**
- * 回合失败留痕（2026-10-24 实测，sess_mvm80p5g_1 复盘）：端点故障/欠费等让回合崩掉时，
- * 异常原样上抛、finally 只落盘已产生的事件——转录里只剩一条 user 消息、零响应零原因，
- * 用户看到的就是「发了消息没有任何回应」，事后排障也无从下手。这里把失败原因写进事件流
- * （并随记录器广播到 SSE），让「为什么没有回复」在会话里永久可见。用户主动中止不是失败
- * （客户端已有「已中止」收口），不记。模块级函数：Agent 类已到方法数上限，不再加方法。
- * @param sessionId 会话 ID（日志用）。
- * @param recorder 会话记录器：写入并广播 system 事件。
- * @param cancel 会话取消令牌：已取消即用户中止，跳过留痕。
- * @param error 回合抛出的异常（取消息做留痕文本）。
- * @returns 无返回值。
- */
-const noteTurnFailure = (
-  sessionId: string,
-  recorder: SessionRecorder,
-  cancel: CancellationToken,
-  error: unknown,
-): void => {
-  if (cancel.isCancelled) return;
-  const message = error instanceof Error ? error.message : String(error);
-  log.warn('session.turn.failed', { sessionId, error: message });
-  recorder.system(`【回合失败】本回合执行中出错，未产出回复：${message}`);
-};
 
 /**
  * @beta
@@ -505,7 +456,7 @@ export class Agent implements AgentPort {
         });
       } catch (error) {
         // 回合失败必须留痕（语义见 noteTurnFailure）；异常本身仍按原语义向上抛。
-        noteTurnFailure(sessionId, recorder, sessionEntry.cancel, error);
+        Agent.noteTurnFailure(sessionId, recorder, sessionEntry.cancel, error);
         throw error;
       } finally {
         // 长时程进度：只 append 一行摘要（用户提示 / 工具失败 / verify 结论），不写回上下文。
@@ -702,7 +653,7 @@ export class Agent implements AgentPort {
       // core 不认识任何具体闸门——写时自验证已启用则读它的结论；未启用则回合末尾现跑一次
       // （显式 enabled:false 才两者皆无）。缺省未注入＝不设闸门（旧行为）。
       // 长时程任务在其外层再包一道收尾检查清单（配置了 verifyCommand 且未通过 → 注入一次）。
-      buildCompletionGate(this.runtime, this.longHorizon, recorder.sessionId()),
+      Agent.buildCompletionGate(this.runtime, this.longHorizon, recorder.sessionId()),
       // P4：成功轨迹自动沉淀/下一回合召回；runtime 未注入即零行为。
       this.runtime.workflowMemory,
       // LR-06：每 20 步自动落一次事件检查点（无文件快照；文件面仍由 checkpoint 工具负责）。
@@ -743,6 +694,58 @@ export class Agent implements AgentPort {
     }
   }
 
+
+
+/**
+   * 组装完成闸门：组合根工厂产的既有闸门 + 长时程收尾检查清单（按会话决定是否包）。
+   * @param runtime 运行时组合根。
+   * @param longHorizon 长时程协调器。
+   * @param sessionId 会话 id。
+   * @returns 生效闸门；两者皆无时为 undefined。
+   */
+    private static buildCompletionGate = (
+    runtime: OmniHarnessRuntime,
+    longHorizon: LongHorizonCoordinator,
+    sessionId: string,
+  ): CompletionGate | undefined => {
+    const inner = runtime.completionGateFactory?.({
+      tools: runtime.tools,
+      selfVerify: runtime.config.selfVerify,
+      workspaceRoot: runtime.config.workspaceRoot,
+    });
+    const candidate = runtime.tools as unknown as {
+      lastFailure?: (id: string) => string | undefined;
+    };
+    const lastFailure =
+      typeof candidate.lastFailure === 'function'
+        ? (id: string): string | undefined => candidate.lastFailure?.(id)
+        : undefined;
+    return longHorizon.checklistFor(sessionId, inner, lastFailure);
+  };
+
+/**
+   * 回合失败留痕（2026-10-24 实测，sess_mvm80p5g_1 复盘）：端点故障/欠费等让回合崩掉时，
+   * 异常原样上抛、finally 只落盘已产生的事件——转录里只剩一条 user 消息、零响应零原因，
+   * 用户看到的就是「发了消息没有任何回应」，事后排障也无从下手。这里把失败原因写进事件流
+   * （并随记录器广播到 SSE），让「为什么没有回复」在会话里永久可见。用户主动中止不是失败
+   * （客户端已有「已中止」收口），不记。模块级函数：Agent 类已到方法数上限，不再加方法。
+   * @param sessionId 会话 ID（日志用）。
+   * @param recorder 会话记录器：写入并广播 system 事件。
+   * @param cancel 会话取消令牌：已取消即用户中止，跳过留痕。
+   * @param error 回合抛出的异常（取消息做留痕文本）。
+   * @returns 无返回值。
+   */
+    private static noteTurnFailure = (
+    sessionId: string,
+    recorder: SessionRecorder,
+    cancel: CancellationToken,
+    error: unknown,
+  ): void => {
+    if (cancel.isCancelled) return;
+    const message = error instanceof Error ? error.message : String(error);
+    log.warn('session.turn.failed', { sessionId, error: message });
+    recorder.system(`【回合失败】本回合执行中出错，未产出回复：${message}`);
+  };
 }
 
 /**

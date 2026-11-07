@@ -6,7 +6,7 @@ import { log } from '../../util/logger.ts';
 import { SessionArchiveLayout } from '../../util/sessionArchiveLayout.ts';
 import { SessionFileCodec } from '../../util/sessionFileCodec.ts';
 import { SessionSummaryBuilder } from '../../util/sessionSummaryBuilder.ts';
-import { writeSessionSummary } from '../../util/sessionSummarySidecar.ts';
+import { SessionSummarySidecar } from '../../util/sessionSummarySidecar.ts';
 import { SessionAttachmentSpiller } from './sessionAttachmentSpiller.ts';
 
 /** JSONL 文件存储适配器：每个会话一个 .jsonl 文件（可观测、可回放）。 */
@@ -85,7 +85,7 @@ export class JsonlStorage implements StoragePort {
     try {
       const info = await stat(file);
       const summary = SessionSummaryBuilder.fromEvents(events);
-      const ok = await writeSessionSummary(file, info.size, summary);
+      const ok = await SessionSummarySidecar.writeSessionSummary(file, info.size, summary);
       if (!ok) log.warn('storage.summary.write.failed', { sessionId, file });
     } catch (error) {
       // 旁路是优化：文件不存在/被归档/权限问题都不影响主流程。

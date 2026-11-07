@@ -46,34 +46,7 @@ export interface McpGatewayOptions {
   readonly connector?: McpConnectorPort | undefined;
 }
 
-/**
- * 渲染结构化输出（JSON 文本；不可序列化时回退为字符串描述，**绝不抛错**）。
- * @param value 结构化输出。
- * @returns 可读文本。
- */
-const renderStructured = (value: unknown): string => {
-  try {
-    return JSON.stringify(value, null, 2) ?? String(value);
-  } catch {
-    return String(value);
-  }
-};
 
-/**
- * MCP 调用结果 → 本地 ToolResult（文本 + 结构化输出，失败带 error）。
- * @param callId 工具调用 id。
- * @param result MCP 结果。
- * @returns 本地工具结果。
- */
-const toToolResult = (callId: string, result: McpCallToolResult): ToolResult => {
-  const text = result.content.map((entry) => entry.text).join('\n');
-  const structured =
-    result.structuredContent === undefined
-      ? ''
-      : `\n[结构化输出]\n${renderStructured(result.structuredContent)}`;
-  const body = `${text}${structured}`;
-  return result.isError ? { callId, ok: false, error: body } : { callId, ok: true, output: body };
-};
 
 /**
  * @beta
@@ -348,7 +321,7 @@ export class McpGateway {
     }
     try {
       const result = await client.callTool(remoteName, args);
-      return toToolResult(callId, result);
+      return McpGateway.toToolResult(callId, result);
     } catch (error) {
       // 调用可能已产生副作用 ⇒ 不重试；标记失效，下一次调用再重连。
       this.onServerExit(server.name);
@@ -408,4 +381,34 @@ export class McpGateway {
   public context(): ToolContext {
     return this.options.context;
   }
+
+
+/**
+   * 渲染结构化输出（JSON 文本；不可序列化时回退为字符串描述，**绝不抛错**）。
+   * @param value 结构化输出。
+   * @returns 可读文本。
+   */
+    private static renderStructured = (value: unknown): string => {
+    try {
+      return JSON.stringify(value, null, 2) ?? String(value);
+    } catch {
+      return String(value);
+    }
+  };
+
+/**
+   * MCP 调用结果 → 本地 ToolResult（文本 + 结构化输出，失败带 error）。
+   * @param callId 工具调用 id。
+   * @param result MCP 结果。
+   * @returns 本地工具结果。
+   */
+    private static toToolResult = (callId: string, result: McpCallToolResult): ToolResult => {
+    const text = result.content.map((entry) => entry.text).join('\n');
+    const structured =
+      result.structuredContent === undefined
+        ? ''
+        : `\n[结构化输出]\n${McpGateway.renderStructured(result.structuredContent)}`;
+    const body = `${text}${structured}`;
+    return result.isError ? { callId, ok: false, error: body } : { callId, ok: true, output: body };
+  };
 }

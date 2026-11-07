@@ -34,19 +34,21 @@ const FAIL_LINE_PATTERNS: readonly RegExp[] = [
   /^\s*\d+\s+(?:failing|failed)\b/i,
 ];
 
-/** 判定单行是否为失败行。 */
-const isFailLine = (line: string): boolean => FAIL_LINE_PATTERNS.some((re) => re.test(line));
-
-/** 归一化单行：剥 ANSI、去行尾空白、超长截断。 */
-const normalize = (line: string): string => {
-  const clean = line.replace(ANSI, '').replace(/\r$/, '').trimEnd();
-  return clean.length > MAX_LINE_CHARS ? `${clean.slice(0, MAX_LINE_CHARS)}…` : clean;
-};
-
-/**
- * 失败摘要提取器（无状态，纯静态）。
- */
+/** 失败摘要提取器（无状态，纯静态）。 */
 export class TestFailureDigest {
+  private constructor() {}
+
+  /** 失败行判定（逐行匹配）。 */
+  private static isFailLine(line: string): boolean {
+    return FAIL_LINE_PATTERNS.some((re) => re.test(line));
+  }
+
+  /** 归一化单行：剥 ANSI、去行尾空白、超长截断。 */
+  private static normalize(line: string): string {
+    const clean = line.replace(ANSI, '').replace(/\r$/, '').trimEnd();
+    return clean.length > MAX_LINE_CHARS ? `${clean.slice(0, MAX_LINE_CHARS)}…` : clean;
+  }
+
   /**
    * 从原始测试输出提取失败摘要。
    *
@@ -59,8 +61,8 @@ export class TestFailureDigest {
    */
   public static from(raw: string, maxLines: number): string {
     const limit = maxLines > 0 ? maxLines : 1;
-    const lines = raw.split('\n').map(normalize);
-    const failures = [...new Set(lines.filter(isFailLine))].slice(0, limit);
+    const lines = raw.split('\n').map(TestFailureDigest.normalize);
+    const failures = [...new Set(lines.filter(TestFailureDigest.isFailLine))].slice(0, limit);
     if (failures.length > 0) {
       return failures.join('\n');
     }

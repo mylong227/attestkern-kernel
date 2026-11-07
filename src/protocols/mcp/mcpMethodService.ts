@@ -25,32 +25,7 @@ type McpRequestHandler = (
   context: ParsedMcpRequestContext,
 ) => Promise<unknown>;
 
-/**
- * 服务端能力：按**实际注入的后端**声明（2026-11-01 接线收口）。
- *
- * 此前无条件声明 resources/prompts，而宿主两处构造（mcpServeRunner / mcpHttpServer）从不
- * 注入这两个端口 ⇒ 客户端看到的是「声明了能力、list 永远空表」——比不声明更误导（客户端
- * 会以为宿主有资源/提示可挖）。工具恒声明（内置工具集永远存在）；resources/prompts 只在
- * 后端端口注入时声明（「工具不存在优于工具撒谎」同型口径；SDK 嵌入方注入后自动恢复声明）。
- */
-const capabilitiesOf = (options: McpServerOptions): McpCapabilities => ({
-  tools: { listChanged: true },
-  // 2026-11-04（盘点 [MAJOR] capability 谎报修正，m6-mcp-capability-honest）：
-  // `resources.subscribe` 是 2025-11-25 版的字段，本仓从未实现 resources/subscribe 处理器；
-  // 2026-07-28 版的订阅走 subscriptions/listen（mcpHttpServer 已实现，独立于 resources capability）。
-  // 声明旧字段 = 指向不存在的处理器（客户端会来订阅然后 404）——删。
-  ...(options.resources !== undefined ? { resources: { listChanged: true } } : {}),
-  ...(options.prompts !== undefined ? { prompts: { listChanged: true } } : {}),
-  extensions: { ...(options.extensions ?? {}) },
-});
 
-/** 提取调用参数（非对象视为空参数）。 */
-const argumentsOf = (params: Record<string, unknown>): Record<string, unknown> => {
-  const raw = params['arguments'];
-  return typeof raw === 'object' && raw !== null && !Array.isArray(raw)
-    ? (raw as Record<string, unknown>)
-    : {};
-};
 
 /**
  * 方法表与业务处理器。
@@ -125,7 +100,7 @@ export class McpMethodService {
    * @returns initialize 结果。
    */
   private initialize(): unknown {
-    return mcpProtocol.initializeResult(this.serverInfo, capabilitiesOf(this.options));
+    return mcpProtocol.initializeResult(this.serverInfo, McpMethodService.capabilitiesOf(this.options));
   }
 
   /**
@@ -134,7 +109,7 @@ export class McpMethodService {
    */
   private discover(): unknown {
     return mcpProtocol.discoverResult(this.serverInfo, {
-      capabilities: capabilitiesOf(this.options),
+      capabilities: McpMethodService.capabilitiesOf(this.options),
       supportedVersions: McpProtocol.SUPPORTED_VERSIONS,
       cache: this.cache.fieldsFor(McpProtocol.METHOD_SERVER_DISCOVER),
     });
@@ -181,7 +156,7 @@ export class McpMethodService {
     if (typeof name !== 'string' || name === '') {
       throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, 'tools/call 缺少 name');
     }
-    const call: ToolCall = { id: Id.id('mcp'), name, arguments: argumentsOf(params) };
+    const call: ToolCall = { id: Id.id('mcp'), name, arguments: McpMethodService.argumentsOf(params) };
     const decision = await this.input.decide(call, params, context);
     switch (decision.kind) {
       case 'allow':
@@ -293,7 +268,35 @@ export class McpMethodService {
     if (backend === undefined) {
       throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, '提示模板不存在或后端未配置');
     }
-    const text = await backend.get(name, argumentsOf(params));
+    const text = await backend.get(name, McpMethodService.argumentsOf(params));
     return { description: name, messages: [{ role: 'user', content: { type: 'text', text } }] };
   }
+
+
+/**
+   * 服务端能力：按**实际注入的后端**声明（2026-11-01 接线收口）。
+   *
+   * 此前无条件声明 resources/prompts，而宿主两处构造（mcpServeRunner / mcpHttpServer）从不
+   * 注入这两个端口 ⇒ 客户端看到的是「声明了能力、list 永远空表」——比不声明更误导（客户端
+   * 会以为宿主有资源/提示可挖）。工具恒声明（内置工具集永远存在）；resources/prompts 只在
+   * 后端端口注入时声明（「工具不存在优于工具撒谎」同型口径；SDK 嵌入方注入后自动恢复声明）。
+   */
+    private static capabilitiesOf = (options: McpServerOptions): McpCapabilities => ({
+    tools: { listChanged: true },
+    // 2026-11-04（盘点 [MAJOR] capability 谎报修正，m6-mcp-capability-honest）：
+    // `resources.subscribe` 是 2025-11-25 版的字段，本仓从未实现 resources/subscribe 处理器；
+    // 2026-07-28 版的订阅走 subscriptions/listen（mcpHttpServer 已实现，独立于 resources capability）。
+    // 声明旧字段 = 指向不存在的处理器（客户端会来订阅然后 404）——删。
+    ...(options.resources !== undefined ? { resources: { listChanged: true } } : {}),
+    ...(options.prompts !== undefined ? { prompts: { listChanged: true } } : {}),
+    extensions: { ...(options.extensions ?? {}) },
+  });
+
+/** 提取调用参数（非对象视为空参数）。 */
+    private static argumentsOf = (params: Record<string, unknown>): Record<string, unknown> => {
+    const raw = params['arguments'];
+    return typeof raw === 'object' && raw !== null && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : {};
+  };
 }

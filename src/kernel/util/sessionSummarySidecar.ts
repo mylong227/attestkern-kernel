@@ -43,19 +43,20 @@ export interface StoredSessionSummary {
   readonly summary: SessionSummary;
 }
 
-/**
- * 旁路文件路径。
- * @param jsonlFile `.jsonl` 绝对路径。
- * @returns 旁路文件绝对路径。
- */
-export const sessionSummaryPath = (jsonlFile: string): string => `${jsonlFile}.summary.json`;
+/** 会话摘要边车（纯静态领域类：.summary.json 的路径/读/写）。 */
+export class SessionSummarySidecar {
+  private constructor() {}
+
+  public static sessionSummaryPath(jsonlFile: string): string {
+      return `${jsonlFile}.summary.json`;
+    }
 
 /**
  * 校验 JSON 是否为合法旁路负载。
  * @param value 解析后的值。
  * @returns 合法时为负载；否则 undefined。
  */
-const parsePayload = (value: unknown): SummaryPayload | undefined => {
+private static parsePayload(value: unknown): SummaryPayload | undefined {
   if (value === null || typeof value !== 'object') return undefined;
   const raw = value as Record<string, unknown>;
   if (raw['version'] !== SUMMARY_VERSION) return undefined;
@@ -93,12 +94,12 @@ const parsePayload = (value: unknown): SummaryPayload | undefined => {
  * @param jsonlFile `.jsonl` 绝对路径。
  * @returns 旁路负载；不可用时 undefined。
  */
-export const readSessionSummary = async (
+public static async readSessionSummary(
   jsonlFile: string,
-): Promise<StoredSessionSummary | undefined> => {
+): Promise<StoredSessionSummary | undefined> {
   try {
-    const text = await readFile(sessionSummaryPath(jsonlFile), 'utf8');
-    const parsed = parsePayload(JSON.parse(text) as unknown);
+    const text = await readFile(SessionSummarySidecar.sessionSummaryPath(jsonlFile), 'utf8');
+    const parsed = SessionSummarySidecar.parsePayload(JSON.parse(text) as unknown);
     return parsed === undefined ? undefined : { size: parsed.size, summary: parsed.summary };
   } catch {
     return undefined;
@@ -112,12 +113,12 @@ export const readSessionSummary = async (
  * @param summary 摘要。
  * @returns 写入成功为 true。
  */
-export const writeSessionSummary = async (
+public static async writeSessionSummary(
   jsonlFile: string,
   size: number,
   summary: SessionSummary,
-): Promise<boolean> => {
-  const target = sessionSummaryPath(jsonlFile);
+): Promise<boolean> {
+  const target = SessionSummarySidecar.sessionSummaryPath(jsonlFile);
   const tmp = `${target}.${String(process.pid)}.tmp`;
   const payload: SummaryPayload = { version: SUMMARY_VERSION, size, summary };
   try {
@@ -129,3 +130,4 @@ export const writeSessionSummary = async (
     return false;
   }
 };
+}
