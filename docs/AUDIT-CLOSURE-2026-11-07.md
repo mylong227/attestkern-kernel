@@ -29,7 +29,10 @@ stress → build → api → view → plan），28 里程碑 / 83 判据账实�
 | P2 定价与边界 | `a3c6d83` | 定价有限非负校验、Sqlite 能力边界、fileK 注释对齐 |
 | P2 MCP schema | `23de51b` | `required` 元素校验、注入特征补全 |
 | P3 悬空 JSDoc | `f6aa8d1` | 五处孤儿注释清理 |
-| P2 字符级 LCS | 本次 | `textCharacterMerge` 第三份 LCS 收敛到 `LcsTable` |
+| P2 字符级 LCS | `2887c66` | `textCharacterMerge` 第三份 LCS 收敛到 `LcsTable` |
+| P2 静态门面 shim | `c1bf11b` | 删除 configBuilder/eigenspectrum/unifiedDiff/commandCanonicalizer 四处「静态门面→模块单例」别名 shim |
+| P2 规范化与摘要 | `c1bf11b` | 插件 `CanonicalManifest` 收敛到 `Canonical.stableStringify`（字节 golden）；`DigestEquals` 常量时间比较覆盖台账/遥测/插件 HMAC |
+| P2 错误信息全量 | `2385015` | 剩余 89 个文件的内联 `instanceof Error ? message : String()` 收敛到 `ErrorMessage.of` |
 
 ## 2. P0（15）
 
@@ -47,9 +50,10 @@ resume 检索回填、护栏阈值按调用、Anthropic 工具配对、五通路
 
 ## 4. P2 / P3（分批，不声称逐条穷尽）
 
-已收敛的重复实现：GENESIS、图片 token、裁决联合、错误信息提取、有界 JSONL 三连、
-LCS 三份、签名验签三份、规范化序列化、定价单位、推理档位五处、MCP `required` 校验、
-会话列举、记忆摘要死通道。
+已收敛的重复实现：GENESIS、图片 token、裁决联合、错误信息提取（带方法体的 12 个文件 +
+内联的 89 个文件）、有界 JSONL 三连、LCS 三份、签名验签三份、规范化序列化（插件清单）、
+`DigestEquals` 常量时间摘要比较、定价单位、推理档位五处、MCP `required` 校验、会话列举、
+记忆摘要死通道、四处静态门面别名 shim。
 
 已修的边界/语义：JsonFileKv 原型污染与键序、CryptoVault 单飞、JSONL append TOCTOU、
 Zip/KDF 越界、sdkClient NaN id、Retry 监听器、连接上限、长时程 stat、glob/grep 子树遍历、
