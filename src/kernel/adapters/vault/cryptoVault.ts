@@ -52,10 +52,29 @@ export class CryptoVault implements VaultPort {
     this.keyFile = options.keyFile;
   }
 
+  /** 并发首用的单飞 Promise（2026-11-07 审计 P2：两个并发 setSecret 会各自生成密钥）。 */
+  private keyLoading: Promise<Buffer> | undefined;
+
   /** 解析 32 字节 AES-256 主密钥。
    * @returns 主密钥（优先环境变量，其次密钥文件，均无则自动生成并持久化到密钥文件）。
    */
   private async getKey(): Promise<Buffer> {
+    if (this.key !== undefined) {
+      return this.key;
+    }
+    this.keyLoading ??= this.loadKey();
+    try {
+      return await this.keyLoading;
+    } finally {
+      this.keyLoading = undefined;
+    }
+  }
+
+  /**
+   * 真正解析密钥（只在单飞窗口内执行一次）。
+   * @returns 主密钥。
+   */
+  private async loadKey(): Promise<Buffer> {
     if (this.key !== undefined) {
       return this.key;
     }

@@ -283,10 +283,31 @@ export class AuditDeliveries {
     if (kdf === undefined || manifest.encoding.cipher !== 'aes-256-gcm') {
       throw new Error('AUDIT_DELIVERY_MALFORMED: 加密交付缺少 KDF 参数或密码套件声明');
     }
+    // 2026-11-07 审计 P2：KDF 参数来自外部 manifest，未校验会让 scrypt 收到字符串/巨大 N
+    // （TypeError 或内存 DoS）或极短盐。全部按交互级合理区间 fail-closed 校验。
+    if (
+      !Number.isInteger(kdf.N) ||
+      kdf.N < 16_384 ||
+      kdf.N > 1_048_576 ||
+      (kdf.N & (kdf.N - 1)) !== 0 ||
+      !Number.isInteger(kdf.r) ||
+      kdf.r < 1 ||
+      kdf.r > 32 ||
+      !Number.isInteger(kdf.p) ||
+      kdf.p < 1 ||
+      kdf.p > 16 ||
+      typeof kdf.salt !== 'string'
+    ) {
+      throw new Error('AUDIT_DELIVERY_MALFORMED: KDF 参数非法（N/r/p 越界或 salt 缺失）');
+    }
+    const salt = Buffer.from(kdf.salt, 'base64');
+    if (salt.length < 8) {
+      throw new Error('AUDIT_DELIVERY_MALFORMED: KDF salt 过短（至少 8 字节）');
+    }
     const iv = body.subarray(0, IV_BYTES);
     const tag = body.subarray(IV_BYTES, IV_BYTES + AUTH_TAG_BYTES);
     const ciphertext = body.subarray(IV_BYTES + AUTH_TAG_BYTES);
-    const key = scryptSync(passphrase, Buffer.from(kdf.salt, 'base64'), KEY_BYTES, {
+    const key = scryptSync(passphrase, salt, KEY_BYTES, {
       N: kdf.N,
       r: kdf.r,
       p: kdf.p,

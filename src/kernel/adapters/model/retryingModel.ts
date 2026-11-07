@@ -130,16 +130,24 @@ export class RetryingModel implements ModelPort {
       await this.delay(ms);
       return;
     }
-    await Promise.race([
-      this.delay(ms),
-      new Promise<void>((resolve) => {
-        if (signal.aborted) {
-          resolve();
-          return;
-        }
-        signal.addEventListener('abort', () => resolve(), { once: true });
-      }),
-    ]);
+    // 2026-11-07 审计 P2：旧实现 `Promise.race` 之后不摘监听器——每次退避都在调用方
+    // 的 AbortSignal 上留一个闭包（长会话按重试次数累积）。finally 里移除。
+    let onAbort: (() => void) | undefined;
+    const aborted = new Promise<void>((resolve) => {
+      if (signal.aborted) {
+        resolve();
+        return;
+      }
+      onAbort = (): void => resolve();
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+    try {
+      await Promise.race([this.delay(ms), aborted]);
+    } finally {
+      if (onAbort !== undefined) {
+        signal.removeEventListener('abort', onAbort);
+      }
+    }
   }
 
   /**

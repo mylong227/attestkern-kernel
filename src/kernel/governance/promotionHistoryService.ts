@@ -26,6 +26,7 @@
  * @maturityEvidence tests/unit/promotionHistoryService.test.ts
  */
 import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
+import { HashChain } from '../util/hashChain.ts';
 
 /** 治理台要展示的一行（含**该行自己的**复核结论）。 */
 export interface PromotionHistoryRow {
@@ -83,7 +84,7 @@ export class PromotionHistoryService {
    * 为什么不写 `''` / `'genesis'`：真实台账用的是全零哨兵；猜错会把**健康台账的首行**判成断链——
    * 治理台"喊狼来了"比不报更糟（第一版就是这么错的，判据当场红）。
    */
-  private static readonly GENESIS_PREV = '0'.repeat(64);
+  private static readonly GENESIS_PREV = HashChain.GENESIS;
 
   /**
    * @param ledger 晋升台账（唯一数据源；本服务不自己读盘）

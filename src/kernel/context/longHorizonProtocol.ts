@@ -26,11 +26,13 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   renameSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCommandRunner.ts';
 
 /** 功能清单里的一项。 */
@@ -573,6 +575,19 @@ export class LongHorizonProtocol {
         .toISOString()
         .replace(/[:.]/gu, '-');
       renameSync(path, `${path}.corrupt-${stamp}`);
+      // 2026-11-07 审计 P2：损坏备份此前无上限累积；只保留最近 5 份（保留证据、不无限占盘）。
+      const dir = dirname(path);
+      const prefix = `${basename(path)}.corrupt-`;
+      const backups = readdirSync(dir)
+        .filter((name) => name.startsWith(prefix))
+        .sort();
+      for (const stale of backups.slice(0, Math.max(0, backups.length - 5))) {
+        try {
+          unlinkSync(join(dir, stale));
+        } catch {
+          /* 清理失败不阻断修复 */
+        }
+      }
     } catch {
       /* 备份失败不阻断修复：ensure 仍会写新文件 */
     }

@@ -1,4 +1,4 @@
-import { appendFile, mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
@@ -174,11 +174,28 @@ export class JsonlStorage implements StoragePort {
       tail.map((event) => this.spiller.sanitize(sessionId, event)),
     );
     const text = `${sanitizedTail.map((event) => JSON.stringify(event)).join('\n')}\n`;
-    await appendFile(file, text, 'utf8');
-    this.written.set(sessionId, {
-      count: events.length,
-      bytes: size + Buffer.byteLength(text, 'utf8'),
-    });
+    const bytes = Buffer.byteLength(text, 'utf8');
+    // 2026-11-07 审计 P2：`stat → appendFile` 之间是 TOCTOU 窗口（另一写者可在中间追加）。
+    // 改为同一文件描述符上「fstat 校验 → 写 → 再 fstat 复核」，并把写后大小不符当错误上报。
+    const handle = await open(file, 'a');
+    try {
+      const before = (await handle.stat()).size;
+      if (before !== known.bytes) {
+        throw new Error(
+          `jsonl 追加前置校验失败：文件字节数已被外部改变（磁盘=${String(before)}，记录=${String(known.bytes)}）`,
+        );
+      }
+      await handle.write(text, null, 'utf8');
+      const after = (await handle.stat()).size;
+      if (after !== before + bytes) {
+        throw new Error(
+          `jsonl 追加写入异常：写入后字节数不符（期望 ${String(before + bytes)}，实际 ${String(after)}）`,
+        );
+      }
+    } finally {
+      await handle.close();
+    }
+    this.written.set(sessionId, { count: events.length, bytes: size + bytes });
   }
 
   /**

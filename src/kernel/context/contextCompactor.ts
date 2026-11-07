@@ -3,6 +3,7 @@ import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
 import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts';
 import { TokenEstimator, type TokenAccountableMessage } from './tokenEstimator.ts';
+import { ContextImageBudget } from './contextImageBudget.ts';
 import type { TokenEstimatorCalibrator } from './tokenEstimatorCalibrator.ts';
 import { DeterministicCompressor } from './deterministicCompressor.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
@@ -616,7 +617,7 @@ export class ContextCompactor {
   }
 
   /**
-   * 消息里图片附件的**保守 token 估算**（每张 {@link IMAGE_TOKEN_ESTIMATE}）。
+   * 消息里图片附件的**保守 token 估算**（每张 {@link ContextImageBudget.IMAGE_TOKEN_ESTIMATE}）。
    *
    * 为什么不改 `TokenEstimator`：它的记账口径被 Rust 原生实现逐位镜像
    *（`crates/omni-napi/src/handler.rs::accountable_text`），单边改动会让「原生开/关」给出
@@ -633,23 +634,9 @@ export class ContextCompactor {
         if (file.mediaType.startsWith('image/')) count += 1;
       }
     }
-    return count * ContextCompactor.IMAGE_TOKEN_ESTIMATE;
+    return count * ContextImageBudget.IMAGE_TOKEN_ESTIMATE;
   }
 
-  /**
-   * 单张图片的保守 token 估算：1600。
-   *
-   * 依据：provider 对 1200×700 截图的视觉编码约 1.4k token（2026-10-19 鹈鹕会话末次调用
-   * 107,633 真实 prompt vs 本地 83,146）；取 1600 留出余量。宁可提前压缩，也不要越过窗口。
-   */
-  private static readonly IMAGE_TOKEN_ESTIMATE = 1_600;
-
-  /**
-   * 生成历史摘要（V2 三通道：服务端压缩回调 → 本地模型（前缀友好请求）→ 占位）。
-   * 前缀友好：摘要请求 = 原样重放 head + 尾部追加一条 user 压缩指令，
-   * 使该请求与主请求共享最长公共前缀，命中 provider 的 implicit prompt cache
-   * 。
-   */
   /**
    * 解析二次折叠的摘要种子：游标前缀 hash 仍有效时返回「旧摘要 + 新增段」，否则回退全量 head。
    * @param messages 全部消息。

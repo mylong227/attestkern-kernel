@@ -23,6 +23,7 @@ import type {
   SignedReceiptSummary,
 } from '../../contracts/ports/receipts/receiptSummary.ts';
 import { Jcs } from './jcs.ts';
+import { HashChain } from '../util/hashChain.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
 
 /** 回执签发方端口：覆盖 payload 字节，产出签名块（无信任根的部署不注入本端口）。 */
@@ -37,8 +38,8 @@ export interface ReceiptSigner {
 
 /** 回执链（实例 = 一条 issuer 线性链；静态 = 全链共享的哈希约定）。 */
 export class ReceiptChain implements ReceiptChainPort {
-  /** 全零创世哈希（对齐 draft-marques-asqav-compliance-receipts 的创世定义）。 */
-  public static readonly GENESIS: string = '0'.repeat(64);
+  /** 全零创世哈希（对齐 draft-marques-asqav-compliance-receipts 的创世定义；与 HashChain 同源）。 */
+  public static readonly GENESIS: string = HashChain.GENESIS;
 
   /** 计算回执载荷哈希（全链的链接字节；收证方用同一函数重算）。 */
   public static hashOf(payload: ReceiptPayload): string {

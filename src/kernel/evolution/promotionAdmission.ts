@@ -87,8 +87,10 @@ export class PromotionAdmission {
   /** 失败模式挖掘器（跨轮累积失败历史后聚类）。 */
   private readonly miner: FailurePatternMiner;
   /** 累积失败记录（跨轮：同一根因反复出现才够格升格为提案）。 */
-  private readonly failures: FailureRecord[] = [];
+  /** 累积失败记录上限（超出丢最旧；聚类只需要近期分布）。 */
+  private static readonly MAX_FAILURES = 1_000;
 
+  private readonly failures: FailureRecord[] = [];
   /**
    * @param opts 退火接受器 / 多样性守卫 / 失败挖掘器（缺省各取保守默认）
    */
@@ -132,7 +134,7 @@ export class PromotionAdmission {
         message: `准入后去重率 ${diversity.distinctRatio.toFixed(3)} 低于守卫阈值（Echo Trap 风险）`,
       });
     }
-    const { proposals } = this.miner.mine(this.failures);
+    const { proposals } = this.miner.mine(PromotionAdmission.trimmed(this.failures));
     return {
       verdicts: rewritten,
       promoted,
@@ -141,6 +143,18 @@ export class PromotionAdmission {
       distinctRatio: diversity.distinctRatio,
       proposals,
     };
+  }
+
+  /**
+   * 失败历史有界化（2026-11-07 审计 P2：原数组跨轮无限累积）。
+   * @param failures 失败记录（就地裁剪，只保留最近 {@link PromotionAdmission.MAX_FAILURES} 条）。
+   * @returns 同一数组（便于内联）。
+   */
+  private static trimmed(failures: FailureRecord[]): readonly FailureRecord[] {
+    if (failures.length > PromotionAdmission.MAX_FAILURES) {
+      failures.splice(0, failures.length - PromotionAdmission.MAX_FAILURES);
+    }
+    return failures;
   }
 
   /**

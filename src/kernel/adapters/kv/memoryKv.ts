@@ -45,18 +45,19 @@ export class MemoryKv implements KvPort {
    * @returns 全部键的数组。
    */
   public async keys(): Promise<readonly string[]> {
-    return [...this.store.keys()];
+    // 2026-11-07 审计 P2：三后端键序统一为字典序（此前内存=插入序、sqlite=字典序）。
+    return [...this.store.keys()].sort();
   }
 
   /** 按前缀列举键值对；前缀为空串时返回全部条目。
    * @param prefix 键前缀，空串匹配全部。
-   * @returns 匹配条目的键值对数组（插入序）。
+   * @returns 匹配条目的键值对数组（字典序）。
    */
   public async list(prefix = ''): Promise<readonly { key: string; value: string }[]> {
     const entries: { key: string; value: string }[] = [];
-    for (const [key, value] of this.store) {
+    for (const key of [...this.store.keys()].sort()) {
       if (key.startsWith(prefix)) {
-        entries.push({ key, value });
+        entries.push({ key, value: this.store.get(key) as string });
       }
     }
     return entries;

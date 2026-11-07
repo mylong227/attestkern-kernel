@@ -34,10 +34,17 @@ export class JsonFileKv implements KvPort {
     }
     try {
       const raw = await fs.readFile(this.filePath, 'utf8');
-      this.cache = JSON.parse(raw) as Record<string, string>;
+      const parsed = JSON.parse(raw) as Record<string, string>;
+      // 2026-11-07 审计 P2：普通对象会把 `__proto__` 当原型改写（该键静默失效），
+      // 且 `key in store` 会命中继承属性（`toString` 被当成「存在」）。统一用 null 原型。
+      const store: Record<string, string> = Object.create(null) as Record<string, string>;
+      for (const [key, value] of Object.entries(parsed)) {
+        store[key] = value;
+      }
+      this.cache = store;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-        this.cache = {};
+        this.cache = Object.create(null) as Record<string, string>;
       } else {
         throw error;
       }
@@ -101,25 +108,25 @@ export class JsonFileKv implements KvPort {
     return key in store;
   }
 
-  /** 全部键（对象键序）。
+  /** 全部键（字典序；与 sqlite 后端同序，2026-11-07 审计 P2 统一键序）。
    * @returns 全部键的数组。
    */
   public async keys(): Promise<readonly string[]> {
     const store = await this.load();
-    return Object.keys(store);
+    return Object.keys(store).sort();
   }
 
   /**
-   * 按前缀列举键值对。
+   * 按前缀列举键值对（按 key 字典序，与 sqlite 后端一致）。
    * @param prefix 键前缀，空串匹配全部。
-   * @returns 匹配条目的键值对数组（对象键序）。
+   * @returns 匹配条目的键值对数组。
    */
   public async list(prefix = ''): Promise<readonly { key: string; value: string }[]> {
     const store = await this.load();
     const entries: { key: string; value: string }[] = [];
-    for (const [key, value] of Object.entries(store)) {
+    for (const key of Object.keys(store).sort()) {
       if (key.startsWith(prefix)) {
-        entries.push({ key, value });
+        entries.push({ key, value: store[key] as string });
       }
     }
     return entries;

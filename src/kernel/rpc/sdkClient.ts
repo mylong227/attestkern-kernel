@@ -11,6 +11,7 @@
 import type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
 import { jsonRpc, type RpcMessage, type RpcResponse } from './jsonRpc.ts';
 import { PendingRequests } from '../util/concurrency/pendingRequests.ts';
+import { log } from '../util/logger.ts';
 
 /** SDK 客户端选项。 */
 export interface SdkClientOptions {
@@ -146,7 +147,14 @@ export class SdkClient {
       return;
     }
     if (this.isResponse(message)) {
-      this.pending.settle(Number(message.id), message);
+      // 2026-11-07 审计 P2：字符串 id 用 Number() 归一会得到 NaN，settle(NaN) 静默丢响应。
+      // 非有限 id 明确告警并丢弃（无法安全回包），不再假装已结算。
+      const numericId = typeof message.id === 'number' ? message.id : Number(message.id);
+      if (!Number.isFinite(numericId)) {
+        log.warn('sdk.response.bad_id', { id: String(message.id) });
+        return;
+      }
+      this.pending.settle(numericId, message);
       return;
     }
     this.dispatch(message);

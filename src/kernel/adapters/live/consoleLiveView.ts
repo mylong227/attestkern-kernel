@@ -15,6 +15,8 @@ export class ConsoleLiveView implements ToolInputSink {
   /** 控制台视图在 live 通道内的标识名。 */
   public readonly name = 'console-live-view';
   private readonly states = new Map<string, { name: string; acc: string }>();
+  /** 状态表上限（2026-11-07 审计 P2：原实现每个工具调用 id 都留一条，永不释放）。 */
+  private static readonly MAX_STATES = 64;
 
   /** 清行转义序列（擦除整行并回车）。
    *
@@ -47,6 +49,11 @@ export class ConsoleLiveView implements ToolInputSink {
     prev.name = delta.name ?? prev.name;
     prev.acc += delta.partialJson;
     this.states.set(key, prev);
+    while (this.states.size > ConsoleLiveView.MAX_STATES) {
+      const oldest = this.states.keys().next();
+      if (oldest.done === true) break;
+      this.states.delete(oldest.value);
+    }
     this.out.write(`${ConsoleLiveView.CLEAR_LINE}${ConsoleLiveView.renderToolInputProgress(prev.name, prev.acc)}`);
   }
 
