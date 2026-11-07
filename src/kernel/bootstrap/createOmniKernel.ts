@@ -341,6 +341,12 @@ export interface OmniKernelCapabilities {
       }
     | undefined;
   readonly embedding: boolean;
+  /** (M23) 媒体抽帧栈（view_image / view_media 的地基，恒装配）。 */
+  readonly mediaStack: boolean;
+  /** (M23) 插件体系切片（`plugin.enabled` 门控）。 */
+  readonly pluginStack: boolean;
+  /** (M23) 统一资产协议切片（`capability.enabled` 门控）。 */
+  readonly capabilityStack: boolean;
   readonly evolution: boolean;
   readonly native: boolean;
   readonly telemetry: boolean;
@@ -726,6 +732,9 @@ export class OmniKernel {
               count: receipts.chain.length(),
             },
       embedding: this.runtime.embedding !== undefined,
+      mediaStack: this.config.mediaStack !== undefined,
+      pluginStack: this.config.pluginStack !== undefined,
+      capabilityStack: this.config.capabilityStack !== undefined,
       evolution: this.runtime.evolution !== undefined,
       native: this.runtime.native !== undefined,
       telemetry: this.config.runtimeTelemetry !== undefined,
@@ -835,6 +844,14 @@ export class OmniKernel {
   });
   const runtime = Runtime.createRuntime(config);
   const agent = new Agent(runtime);
+
+  // ---- 插件装载（M23 端到端通电：enabled ⇒ 启动即装载；逐件告警不断链） ----
+  if (config.pluginStack !== undefined) {
+    const loaded = await config.pluginStack.loadInstalled();
+    if (loaded.length > 0) {
+      log.info('embed.plugins.loaded', { plugins: loaded });
+    }
+  }
 
   // ---- 工作台服务器（listen 失败即整体失败：不返回「看起来有 UI」的半成品） ----
   let workbench: OmniKernelWorkbenchHandle | undefined;

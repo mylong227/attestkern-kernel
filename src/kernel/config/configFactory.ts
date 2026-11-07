@@ -160,6 +160,8 @@ export class ConfigFactory {
       capabilityStack: toolStack.capabilityStack,
       // (M22) 插件体系切片：`plugin.enabled !== true` 时 undefined（fail-closed，加载外部代码 opt-in）。
       pluginStack: toolStack.pluginStack,
+      // (M23) 媒体抽帧栈透出：capabilities() 与宿主按此探测多模态能力。
+      mediaStack,
     };
   }
 
@@ -254,6 +256,10 @@ export class ConfigFactory {
       // 媒体段（M22 迁回）：`media` 字段此前漏透传出过事（服务端配置页 / ConfigRebase 消费），
       // 显式透传到 ResolvedConfig 保持同一纪律。
       media: partial.media,
+      // (M23 断线清偿) plugin / capability 段入组透传——此前只有装配期读 partial，
+      // ResolvedConfig 副本恒 undefined，应用层读 `runtime.config.plugin` 拿不到。
+      plugin: partial.plugin,
+      capability: partial.capability,
       // 运维限制段（2026-10-30 数据化）：HTTP/预览源的超时、连接数、体积上限。
       // 消费点读 ResolvedConfig（`cliServerCmds` 把它交给 `HttpServer`），未配置时消费方取
       // `defaults/limits.json` 出厂值 ⇒ 零配置行为与迁移前逐字一致。

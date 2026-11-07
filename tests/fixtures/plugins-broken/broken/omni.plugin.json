@@ -1,0 +1,6 @@
+{
+  "name": "broken",
+  "version": "1.0.0",
+  "entry": "index.mjs",
+  "source": "local"
+}

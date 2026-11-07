@@ -8,6 +8,7 @@
  */
 
 import { join, resolve } from 'node:path';
+import { log } from '../util/logger.ts';
 import { Container } from '../core/container.ts';
 import { ALL_PERMISSIONS } from '../plugin/permission.ts';
 import { PluginLoader } from '../plugin/pluginLoader.ts';
@@ -46,7 +47,19 @@ export class PluginStackAssembler {
     return {
       pluginsDir,
       loadInstalled: () =>
-        PluginLoader.loadInstalledPlugins(manager, pluginsDir, undefined, only, partial.workspaceRoot),
+        PluginLoader.loadInstalledPlugins(
+          manager,
+          pluginsDir,
+          // 逐件告警不断链：单个坏插件不该杀死内核启动（fail-closed 收敛到「不装载该件」）。
+          (name, error) => {
+            log.warn('plugin.load.failed', {
+              plugin: name,
+              error: error instanceof Error ? error.message : String(error),
+            });
+          },
+          only,
+          partial.workspaceRoot,
+        ),
       registerService: (name, service) => manager.registerService(name, service),
       names: () => manager.names(),
       uninstall: (name) => manager.uninstall(name),
