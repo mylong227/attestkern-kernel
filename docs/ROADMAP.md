@@ -431,6 +431,7 @@ headless 示例只经公开入口。
 
 | 版本 | 日期 | 动作 | 证据 |
 | ---- | ---- | ---- | ---- |
+| 0.1.0-alpha.9 | 2026-11-07 | 发布**就绪**（未 `npm publish`，无凭据） | **BREAKING：exports 通配删除 → 251 条显式深路径闭包**（M21 Phase 2）；空目录安装 + headless 冒烟跑通；verify 全绿（108 文件 / 601 用例 + 压力 9 + 公开面 60/60 + `plan:check` 21 里程碑 / 61 判据，`m21-explicit-exports` 首次转绿） |
 | 0.1.0-alpha.8 | 2026-11-07 | 发布**就绪**（未 `npm publish`，无凭据） | `npm pack` 2.74 MB / 2695 文件（M19 核心循环韧性 + M20 交付编码 + receipts OOP Phase A 首次入版）；空目录安装 + headless 冒烟跑通；verify 全绿（108 文件 / 601 用例 + 压力 9 + 公开面 60/60 + `plan:check` 20 里程碑 / 59 判据） |
 | 0.1.0-alpha.7 | 2026-11-07 | 发布**就绪**（未 `npm publish`，无凭据） | `npm pack` 2.72 MB / 2692 文件（M8–M18 首次入版）；空目录安装 + headless 冒烟跑通；`verify` 全绿（106 文件 / 580 用例 + 压力 9 + 公开面 60/60 + `plan:check` 18 里程碑 / 57 判据） |
 | 0.1.0-alpha.1 | 2026-11-03 | 发布**就绪**（未 `npm publish`，无凭据） | `npm pack` + 空目录安装 + `node examples/headless.mjs` 跑通 |

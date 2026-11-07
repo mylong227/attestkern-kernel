@@ -1,6 +1,23 @@
 # Changelog
 
-## 0.1.0-alpha.8 — 未发布
+## 0.1.0-alpha.9 — 未发布
+
+### Changed（BREAKING：迁移桥显式化，M21 Phase 2，2026-11-07）
+
+- **`package.json#exports` 删除 `"./*.js"` / `"./*"` 通配**——内部路径不再自动公开。
+  替代：**251 条显式深路径闭包**（唯一已知消费者 OmniHarness-app 的全部实际导入，
+  由 `scripts/exportsClosure.mjs` 从应用源码生成）+ 原有 curated 子路径保留。
+- 双向机检防漂移：内核侧（plan:check `m21-explicit-exports`）每条导出必须指向存在的
+  dist 产物；应用侧（kernel:check）实际导入必须 ⊆ 显式清单——内核删条目 / 应用新消费
+  未列条目，都在 install/CI 期红。
+- 兼容性：直接深路径消费本就不承诺兼容（alpha 纪律）；已知消费者仅本应用，已全量
+  回归验证。设计见 [RESEARCH-2026-11C.md](docs/RESEARCH-2026-11C.md)（Phase 3 生成器
+  解析源对齐仍 open）。
+
+## 0.1.0-alpha.8 — 2026-11-07
+
+> 自 v0.1.0-alpha.7 tag 以来：M19 核心循环韧性 + M20 审计交付编码 + receipts OOP
+> Phase A（审计链领域类化）。判据与复盘见 [ROADMAP.md](docs/ROADMAP.md)。
 
 ### Added（审计交付编码：压缩 / 口令加密 / 分片，M20，2026-11-07）
 
