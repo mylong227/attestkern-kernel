@@ -138,13 +138,27 @@ export class ConfigBuilder {
   private static routePriceOf(
     pricing: NonNullable<ModelRouterEntryConfig['pricing']>,
   ): RoutePrice {
-    if ('inputPer1M' in pricing) {
-      return pricing;
+    const normalized: RoutePrice =
+      'inputPer1M' in pricing
+        ? pricing
+        : {
+            inputPer1M: pricing.inputPer1k * 1_000,
+            outputPer1M: pricing.outputPer1k * 1_000,
+          };
+    // 2026-11-07 审计 P2：定价来自外部 JSON，NaN/Infinity/负数会让 least-cost 选中错误模型
+    // 或把预算永久算成 0。校验放在归一之后（per1k 迁移也走同一道闸）。
+    const values = [
+      normalized.inputPer1M,
+      normalized.outputPer1M,
+      ...(normalized.cachedInputPer1M === undefined ? [] : [normalized.cachedInputPer1M]),
+      ...(normalized.cacheWriteInputPer1M === undefined ? [] : [normalized.cacheWriteInputPer1M]),
+    ];
+    if (values.some((value) => !Number.isFinite(value) || value < 0)) {
+      throw new ConfigError(
+        `modelRouter 定价非法（input/output/cached 必须是有限非负数）：${JSON.stringify(normalized)}`,
+      );
     }
-    return {
-      inputPer1M: pricing.inputPer1k * 1_000,
-      outputPer1M: pricing.outputPer1k * 1_000,
-    };
+    return normalized;
   }
 
   /**

@@ -557,8 +557,8 @@ export class StepContextBuilder {
    * `payloadShape: 'degrade'`，只留 Top-1 完整大纲）并关闭第二段词法重排，直接压低注入上下文的
    * token 量。无信号（默认部署 / 未越软阈值 / 已熔断）时保持生产检索口径，不再额外降档。
    * 注：降档改缩「大纲档位」而非「文件数」的依据见 {@link DEGRADE_PAYLOAD_SHAPE}；
-   * 文件预算本身维持生产默认 20（见 `repoMapContextEngine.DEFAULT_FILE_K`）——因为尾部路径行
-   * 几乎不占 token，缩它只损召回不省成本。
+   * 文件预算本身维持生产默认 30（见 `repoMapContextEngine.DEFAULT_FILE_K`，2026-10-23 由 20 调至 30）
+   * ——因为尾部路径行几乎不占 token，缩它只损召回不省成本。
    *
    * @param q 由最近 user 消息推导出的查询文本（非空）。
    * @returns repo-map 上下文片段；不可用时为 null。

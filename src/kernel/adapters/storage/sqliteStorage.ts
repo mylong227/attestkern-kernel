@@ -10,7 +10,16 @@ import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
  * @returns node:sqlite 的 DatabaseSync 类；模块不可用时抛出带修复建议的错误。
  */
 
-/** SQLite 存储适配器（node:sqlite）：events 表按会话分桶，可替换 JSONL。 */
+/**
+ * SQLite 存储适配器（node:sqlite）：events 表按会话分桶。
+ *
+ * 与 JSONL 后端的**能力边界**（2026-11-07 审计 P2 如实标注）：
+ * - 支持 `save` / `load` / `append` / `listSessions`；
+ * - **不提供**附件外置（事件里的 data URI 原样留在 JSON 中，大附件会撑大库）；
+ * - **不提供**归档目录迁移（`.jsonl` → 归档目录是 JSONL 后端的文件布局能力）；
+ * - 不写旁路摘要（该通道因「只写不读」已整体移除）。
+ * 这些差异是后端布局差异，不是能力承诺；需要附件外置/归档请用 `jsonl`。
+ */
 export class SqliteStorage implements StoragePort {
   /** 适配器标识：用于端口注册与诊断日志归组（固定值 'sqlite'）。 */
   public readonly name = 'sqlite';
