@@ -15,4 +15,9 @@ export interface PluginApplyContext {
   onService(name: string, handler: (service: unknown) => void): void;
   /** 注册一个插件提供的服务。 */
   registerService(name: string, service: unknown): void;
+  /**
+   * 注册插件贡献的 RPC 方法（M25 能力开放）：宿主分发兜底可调。
+   * 前提 = manifest 声明 rpc.register（危险权限）；与宿主保留集/其他插件冲突即抛错。
+   */
+  registerRpc(method: string, handler: (params: Record<string, unknown>) => Promise<unknown>): void;
 }

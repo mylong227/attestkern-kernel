@@ -16,6 +16,13 @@ export class PluginManager {
   private readonly pending = new Map<string, ((service: unknown) => void)[]>();
   /** 记录每个插件 apply 期间注册的工具名（用于卸载时精准回收，避免孤儿工具残留）。 */
   private readonly pluginTools = new Map<string, Set<string>>();
+  /** 插件贡献的 RPC 方法（manifest 须声明 'rpc.register' 危险权限；卸载时随插件回收）。 */
+  private readonly pluginRpc = new Map<
+    string,
+    { readonly plugin: string; readonly handler: (params: Record<string, unknown>) => Promise<unknown> }
+  >();
+  /** 宿主保留 RPC 方法集提供器（内核方法名冲突检测；apply 前由宿主注入）。 */
+  private reservedRpcProvider: (() => ReadonlySet<string>) | undefined;
 
   /**
    * @param container 服务容器
@@ -25,6 +32,21 @@ export class PluginManager {
     private readonly container: Container,
     private readonly gate?: PermissionGate,
   ) {}
+
+  /** 注入「宿主保留 RPC 方法集」提供器（在插件 apply 前调用；用于内核方法名冲突检测）。 */
+  public setReservedRpcProvider(provider: () => ReadonlySet<string>): void {
+    this.reservedRpcProvider = provider;
+  }
+
+  /** 查询插件贡献的 RPC 处理器（宿主分发兜底用；无则 undefined）。 */
+  public rpcHandlerOf(method: string): ((params: Record<string, unknown>) => Promise<unknown>) | undefined {
+    return this.pluginRpc.get(method)?.handler;
+  }
+
+  /** 插件贡献的 RPC 方法清单（宿主 `rpc.list` 内省用；method → 插件名）。 */
+  public rpcMethods(): readonly { method: string; plugin: string }[] {
+    return [...this.pluginRpc].map(([method, owner]) => ({ method, plugin: owner.plugin }));
+  }
 
   /** 注册插件；先过权限门禁，依赖就绪则立即启动（await 等待启动完成）。
    * @returns 无返回值。
@@ -72,6 +94,10 @@ export class PluginManager {
       }
       this.pluginTools.delete(name);
     }
+    // RPC 面同步回收（M25：插件贡献的方法随卸载消失，宿主分发不得再命中）。
+    for (const [method, owner] of [...this.pluginRpc]) {
+      if (owner.plugin === name) this.pluginRpc.delete(method);
+    }
     this.started.delete(name);
     this.plugins.delete(name);
   }
@@ -107,9 +133,16 @@ export class PluginManager {
    * @returns 无返回值。
    */
   private async tryStartAll(): Promise<void> {
-    for (const plugin of this.plugins.values()) {
+    for (const plugin of [...this.plugins.values()]) {
       if (!this.started.has(plugin.meta.name) && this.dependenciesReady(plugin)) {
-        await this.start(plugin);
+        try {
+          await this.start(plugin);
+        } catch (error) {
+          // M25 实测：启动失败的插件若留在注册表，会毒化后续每一次 tryStartAll——
+          // 后续注册任意插件都会重放这条旧错误。fail-closed 收敛为「移除 + 抛出」。
+          this.plugins.delete(plugin.meta.name);
+          throw error;
+        }
       }
     }
   }
@@ -166,6 +199,26 @@ export class PluginManager {
             error: error instanceof Error ? error.message : String(error),
           });
         });
+      },
+      // RPC 面（M25 自应用侧收编的能力开放）：前提 = manifest 声明 'rpc.register'（危险权限，
+      // 白名单缺省拒绝）；方法名与宿主保留集/其他插件冲突即抛错（插件加载失败，宿主不受影响）。
+      registerRpc: (method, handler) => {
+        if (!(plugin.meta.permissions ?? []).includes('rpc.register')) {
+          throw new Error(
+            `插件 "${plugin.meta.name}" 调用了 registerRpc("${method}") 但未声明 'rpc.register' 权限`,
+          );
+        }
+        const reserved = this.reservedRpcProvider?.();
+        if (reserved?.has(method) === true) {
+          throw new Error(`插件 "${plugin.meta.name}" 的 RPC 方法 "${method}" 与宿主内置方法冲突`);
+        }
+        const existing = this.pluginRpc.get(method);
+        if (existing !== undefined) {
+          throw new Error(
+            `插件 "${plugin.meta.name}" 的 RPC 方法 "${method}" 已被插件 "${existing.plugin}" 注册`,
+          );
+        }
+        this.pluginRpc.set(method, { plugin: plugin.meta.name, handler });
       },
     };
   }

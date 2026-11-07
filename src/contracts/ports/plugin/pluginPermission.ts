@@ -14,4 +14,5 @@ export type PluginPermission =
   | 'env.read'
   | 'env.write'
   | 'store.read'
-  | 'store.write';
+  | 'store.write'
+  | 'rpc.register';

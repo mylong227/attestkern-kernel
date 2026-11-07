@@ -40,6 +40,7 @@ export const ALL_PERMISSIONS: readonly PluginPermission[] = [
   'env.write',
   'store.read',
   'store.write',
+  'rpc.register',
 ];
 
 /**
@@ -54,4 +55,5 @@ export const DANGEROUS_PERMISSIONS: ReadonlySet<PluginPermission> = new Set<Plug
   'proc.exec',
   'env.write',
   'store.write',
+  'rpc.register',
 ]);

@@ -28,6 +28,7 @@ const makeContext = () => ({
   services: new Container() as never,
   onService: () => {},
   registerService: () => Promise.resolve(),
+  registerRpc: () => {},
 });
 
 test('PermissionGate：denyAll 全拒 / fromList 白名单 / assertAllowed 抛错带缺失清单', () => {
@@ -199,4 +200,58 @@ test('pluginConfigValidator：未知 key / 未知权限 / 类型错全拒', () =
     pluginConfigValidator.validate({ plugin: { enabled: true, permissions: ['fs.drop'] } } as never)?.includes('未知权限'),
   );
   assert.ok(pluginConfigValidator.validate({ plugin: { enabled: 'yes' } } as never)?.includes('布尔'));
+});
+
+test('RPC 宿主能力（M25 收编）：权限门 + 保留集冲突 + 重复冲突 + 卸载回收', async () => {
+  const container = new Container();
+  const registry = new RegistryToolPort();
+  container.register('port.tools', registry);
+  const manager = new PluginManager(container, PermissionGate.allowAll());
+  manager.setReservedRpcProvider(() => new Set<string>(['kernel.ping']));
+  const ok: Plugin = {
+    meta: { name: 'rpc-ok', permissions: ['rpc.register'] },
+    apply: (context) => {
+      context.registerRpc('host.custom', async () => ({ done: true } as never));
+    },
+  };
+  await manager.register(ok);
+  assert.deepEqual(manager.rpcMethods(), [{ method: 'host.custom', plugin: 'rpc-ok' }]);
+  const handled = (await manager.rpcHandlerOf('host.custom')?.({} as never)) as { done: boolean } | undefined;
+  assert.ok(handled?.done === true);
+  // 未声明权限 ⇒ apply 抛错
+  await assert.rejects(
+    () =>
+      manager.register({
+        meta: { name: 'rpc-sneaky', permissions: [] },
+        apply: (context) => {
+          context.registerRpc('host.other', async () => ({}));
+        },
+      }),
+    /rpc\.register/,
+  );
+  // 保留集冲突 ⇒ apply 抛错
+  await assert.rejects(
+    () =>
+      manager.register({
+        meta: { name: 'rpc-reserved', permissions: ['rpc.register'] },
+        apply: (context) => {
+          context.registerRpc('kernel.ping', async () => ({}));
+        },
+      }),
+    /宿主内置方法冲突/,
+  );
+  // 重复冲突 ⇒ 第二个插件 apply 抛错
+  await assert.rejects(
+    () =>
+      manager.register({
+        meta: { name: 'rpc-dup', permissions: ['rpc.register'] },
+        apply: (context) => {
+          context.registerRpc('host.custom', async () => ({}));
+        },
+      }),
+    /已被插件/,
+  );
+  // 卸载回收
+  await manager.uninstall('rpc-ok');
+  assert.deepEqual(manager.rpcMethods(), []);
 });
