@@ -6,6 +6,7 @@
  *
  * 安全口径：client secret 优先从环境变量读；不打印/不回显 secret 与 token。
  */
+import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
 export interface OAuthClientCredentialsRequest {
   /** 令牌端点（OAuth 2.1 token endpoint）。 */
   readonly tokenEndpoint: string;
@@ -174,6 +175,9 @@ export class McpOAuthTokenClient {
     fetchImpl: typeof fetch,
     now: number,
   ): Promise<OAuthAccessToken> {
+    // 2026-11-07 审计 P1-16：token 端点必须 https（回环 http 仅限本机开发），
+    // 否则 body 里的 client_secret 明文出网。
+    OAuthEndpointGuard.assertSecure(tokenEndpoint, 'MCP OAuth token endpoint');
     const response = await fetchImpl(tokenEndpoint, {
       method: 'POST',
       headers: {

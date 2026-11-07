@@ -1,4 +1,15 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { PluginPermission } from '../../../contracts/ports/plugin/pluginPermission.ts';
 import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
@@ -100,9 +111,15 @@ export class WorkerCapabilityBroker {
     if (!existsSync(absolutePath)) {
       return { ok: false, error: '文件不存在' };
     }
+    // 2026-11-07 审计 P1：先 stat 再按上限**只读需要的字节**。
+    // 旧实现先 readFileSync 整文件（10 GB 文件先把宿主读爆）再判 64 MiB，与注释声明相反。
     let size: number;
     try {
-      size = readFileSync(absolutePath).length;
+      const stat = statSync(absolutePath);
+      if (!stat.isFile()) {
+        return { ok: false, error: '目标不是常规文件' };
+      }
+      size = stat.size;
     } catch (error) {
       return { ok: false, error: '读取失败: ' + (error instanceof Error ? error.message : String(error)) };
     }
@@ -110,11 +127,18 @@ export class WorkerCapabilityBroker {
       return { ok: false, error: '文件过大（超过 64 MiB，拒绝整文件读入内存）' };
     }
     const limit = Math.max(0, Math.min(size, maxBytes, HARD_READ_CAP));
+    let fd: number | undefined;
     try {
-      const buffer = readFileSync(absolutePath).subarray(0, limit);
-      return { ok: true, buffer: Buffer.from(buffer), size };
+      fd = openSync(absolutePath, 'r');
+      const buffer = Buffer.alloc(limit);
+      const read = readSync(fd, buffer, 0, limit, 0);
+      return { ok: true, buffer: buffer.subarray(0, read), size };
     } catch (error) {
       return { ok: false, error: '读取失败: ' + (error instanceof Error ? error.message : String(error)) };
+    } finally {
+      if (fd !== undefined) {
+        closeSync(fd);
+      }
     }
   }
 

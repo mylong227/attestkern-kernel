@@ -21,6 +21,8 @@ import {
 import type { BenchmarkFn } from './failClosedEvolutionGate.ts';
 import type { CodeCandidate } from './rlvrLoop.ts';
 import type { RewardVerdict } from './rewardCoverageMeter.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
+import { PolicySandbox } from '../adapters/sandbox/policySandbox.ts';
 
 /**
  * VerifiableRewardFn —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -174,9 +176,24 @@ export class VerifiableReward {
         command = command.split(token).join(`"${tmp}"`);
       }
       let status = -1;
+      // 2026-11-07 审计 P1-5：这里会**真实执行模型生成的候选代码**。注入 OS 沙箱时先过
+      // 沙箱裁决；未注入时至少过 `PolicySandbox` 的策略地板（危险命令黑名单 + 工作区白名单）。
+      // 诚实边界：策略地板不是内核隔离——需要真隔离请注入 `LinuxLandlockSandbox` /
+      // `WindowsNativeSandbox` / `ContainerSandbox` 等 OS 级后端。
+      const cwd = opts.cwdFor?.(candidate);
+      const sandbox =
+        opts.sandbox ?? new PolicySandbox({ workspaceRoot: cwd ?? process.cwd() });
+      const decision = await sandbox.check({ kind: 'command', target: command });
+      if (!decision.allowed) {
+        return {
+          reward: 0,
+          verifiable: false,
+          reason: `unverifiable:sandbox-denied:${decision.reason ?? 'sandbox denied'}`,
+        };
+      }
       try {
         const r = await AsyncChildProcess.spawnSyncAsync(command, [], {
-          cwd: opts.cwdFor?.(candidate),
+          cwd,
           encoding: 'utf8',
           shell: true,
           timeout: 120_000,
@@ -214,4 +231,10 @@ export interface VerifiableCodeRewardOptions {
    * `npx tsc --noEmit %CODE_FILE%` 用默认 `.ts`；`node --check %CODE_FILE%` 验证 JS 代码传 `.js`。
    */
   readonly codeFileExtension?: string | undefined;
+  /**
+   * 执行沙箱（可选，2026-11-07 审计 P1-5）：验证命令会真实执行模型生成的候选代码。
+   * 缺省用 `PolicySandbox` 的策略地板（黑名单 + 工作区白名单，**不是** OS 隔离）；
+   * 需要内核级隔离时注入 landlock / bwrap / Windows 原生等 `SandboxPort` 实现。
+   */
+  readonly sandbox?: SandboxPort | undefined;
 }

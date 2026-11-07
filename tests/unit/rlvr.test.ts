@@ -15,8 +15,7 @@ const stubCandidate = (source: string, meta: Record<string, unknown> = {}): Cand
   return { skill, source, meta };
 }
 
-test('verifiableRewardFromCommand: 退出 0 → 1，退出非 0 → 0', async () => {
-  const reward = VerifiableReward.verifiableRewardFromCommand(
+test('verifiableRewardFromCommand: 退出 0 → 1，退出非 0 → 0', async () => {  const reward = VerifiableReward.verifiableRewardFromCommand(
     (c) => c.meta?.cmd as string | undefined,
   );
   const green = await reward(stubCandidate('a', { cmd: 'node -e "process.exit(0)"' }));
@@ -85,4 +84,35 @@ test('RlvrLoop: 回放缓冲 FIFO 容量上限', async () => {
   await loop.run('p');
   assert.strictEqual(buffer.size, 2, '超出容量按 FIFO 截断');
   assert.strictEqual(buffer.entries[buffer.entries.length - 1]!.candidate.id, 'y4');
+});
+
+test('代码级验证：执行前必须过沙箱裁决（P1-5）', async () => {
+  // 危险命令：默认 PolicySandbox 地板必须拦下，且如实标"未能验证"而非 0 分。
+  const blocked = VerifiableReward.verifiableVerdictForCode(() => 'rm -rf /');
+  const denied = await blocked({ id: 'danger', code: 'x' });
+  assert.strictEqual(denied.reward, 0);
+  assert.strictEqual(denied.verifiable, false);
+  assert.match(denied.reason, /sandbox-denied/u);
+
+  // 注入 OS 沙箱：拒绝时同样不执行命令（spawn 前短路）。
+  let calls = 0;
+  const guarded = VerifiableReward.verifiableVerdictForCode(
+    () => {
+      calls += 1;
+      return 'echo should-not-run';
+    },
+    {
+      sandbox: {
+        name: 'deny-all',
+        check: async () => ({ allowed: false, reason: 'no', category: 'command' }),
+      },
+    },
+  );
+  const refused = await guarded({ id: 'deny', code: 'x' });
+  assert.deepStrictEqual(refused, {
+    reward: 0,
+    verifiable: false,
+    reason: 'unverifiable:sandbox-denied:no',
+  });
+  assert.strictEqual(calls, 1, '命令确实构造过，但沙箱拒绝后不得执行');
 });

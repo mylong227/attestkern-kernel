@@ -62,6 +62,14 @@ export interface HashChainPromotionLedgerOptions {
   readonly now?: (() => string) | undefined;
   /** 观测回调（缺省 = 共享 logger；测试注入采集器以钉死观测行口径）。 */
   readonly observer?: LedgerObserver | undefined;
+  /**
+   * HMAC 密钥（可选，2026-11-07 审计 P1-15）：给出后链哈希升级为
+   * `HMAC-SHA256(key, …)`，改写/重放整链需要密钥（裸 SHA256 链任何人都能重算）。
+   *
+   * **key 是链的属性**：写入与校验必须同 key；对已用裸 SHA256 落盘的旧链启用 HMAC
+   * 会当场判「哈希不匹配」（fail-closed），旧链应继续无 key 使用或重新建账。
+   */
+  readonly hmacKey?: string | undefined;
 }
 
 /** 待入链条目草稿（链字段由台账计算）。 */
@@ -85,6 +93,8 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
   private readonly entries: PromotionLedgerEntry[] = [];
   /** 载入时检出的断链（断链上的一切写入 fail-closed 抛错）。 */
   private broken: PromotionLedgerVerifyReport | undefined;
+  /** HMAC 密钥（undefined = 裸 SHA256 链；见选项说明）。 */
+  private readonly hmacKey: string | undefined;
 
   /**
    * @param opts 落盘路径 / 目录 / 时间戳注入点 / 观测回调（缺省各取保守默认）
@@ -92,6 +102,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
   public constructor(opts: HashChainPromotionLedgerOptions = {}) {
     this.now = opts.now ?? ((): string => new Date().toISOString());
     this.observe = opts.observer ?? ((msg, fields) => log.info(msg, fields));
+    this.hmacKey = opts.hmacKey;
     this.path = opts.path ?? (opts.dir !== undefined ? join(opts.dir, 'ledger.jsonl') : undefined);
     if (this.path !== undefined && existsSync(this.path)) {
       this.load(this.path);
@@ -169,7 +180,12 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
           reason: `前驱不连续：seq=${entry.seq} 的 prev ≠ 上一条 hash`,
         };
       }
-      const expected = HashChain.hash(prev, HashChainPromotionLedger.canonicalOf(entry), SEP);
+      const expected = HashChain.hash(
+        prev,
+        HashChainPromotionLedger.canonicalOf(entry),
+        SEP,
+        this.hmacKey,
+      );
       if (entry.hash !== expected) {
         return {
           ok: false,
@@ -213,10 +229,11 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    * 两个都错或互相掩盖。这里给的是**同一实现**，独立性体现在"调用方自己决定何时重算、
    * 与谁比较"（例如逐行比对、与 `prev` 做链式连接检查），而不是重写一遍哈希算法。
    * @param entry 台账条目
+   * @param hmacKey 可选 HMAC 密钥（台账启用 HMAC 时复核方必须给同一 key）
    * @returns 十六进制哈希
    */
-  public static hashOf(entry: PromotionLedgerEntry): string {
-    return HashChain.hash(entry.prev, HashChainPromotionLedger.canonicalOf(entry), SEP);
+  public static hashOf(entry: PromotionLedgerEntry, hmacKey?: string): string {
+    return HashChain.hash(entry.prev, HashChainPromotionLedger.canonicalOf(entry), SEP, hmacKey);
   }
 
   /**
@@ -244,7 +261,12 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     // 规范化正文不含 prev/hash 自身（被保护对象）；hash 空串占位不参与 canonical（字段被排除）。
     const entry: PromotionLedgerEntry = {
       ...base,
-      hash: HashChain.hash(prev, HashChainPromotionLedger.canonicalOf(base), SEP),
+      hash: HashChain.hash(
+        prev,
+        HashChainPromotionLedger.canonicalOf(base),
+        SEP,
+        this.hmacKey,
+      ),
     };
     this.entries.push(entry);
     this.flush(entry);

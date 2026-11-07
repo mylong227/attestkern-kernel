@@ -93,10 +93,15 @@ export class Ed25519AgentIdentity implements AgentIdentityPort {
     return Ed25519AgentIdentity.encodeSshEd25519(der);
   }
 
-  /** PKCS#8 der 的 base64 私钥（持久化用，可回传给构造配置在下次运行复用同一身份）。
+  /**
+   * PKCS#8 der 的 base64 私钥（**仅供生成侧一次性交付**，不进公开端口）。
+   *
+   * 2026-11-07 审计 P1：`AgentIdentityPort` 是运行期消费面，原先在该端口上暴露私钥导出，
+   * 等于给每个拿到身份实例的工具/协议一条外带通道。现收为私有，只由
+   * {@link Ed25519AgentIdentity.generateAgentKeyMaterial}（显式生成/迁移入口）调用。
    * @returns base64 编码的 PKCS#8 der 私钥。
    */
-  public privateKeyPkcs8Base64(): string {
+  private exportPrivateKeyPkcs8Base64(): string {
     return (this.privateKey.export({ type: 'pkcs8', format: 'der' }) as Buffer).toString('base64');
   }
 
@@ -241,7 +246,7 @@ export class Ed25519AgentIdentity implements AgentIdentityPort {
       agentRuntimeId === undefined ? undefined : { agentRuntimeId },
     );
     return {
-      privateKeyPkcs8Base64: identity.privateKeyPkcs8Base64(),
+      privateKeyPkcs8Base64: identity.exportPrivateKeyPkcs8Base64(),
       publicKeySsh: identity.publicKeySsh(),
       agentRuntimeId: identity.runtimeId(),
     };

@@ -24,6 +24,7 @@ import { accessSync, constants } from 'node:fs';
 import { release } from 'node:os';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { PosixShell } from '../../util/posixShell.ts';
+import { PathBoundary } from '../../util/pathBoundary.ts';
 
 /** Landlock 探测结论（能力自述的原始依据）。 */
 export interface LandlockProbeReport {
@@ -221,7 +222,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
   private restrictedDecision(action: SandboxAction): SandboxDecision {
     switch (action.kind) {
       case 'file_write':
-        if (action.target.startsWith(this.workspace)) {
+        if (PathBoundary.contains(this.workspace, action.target)) {
           return { allowed: true };
         }
         return {

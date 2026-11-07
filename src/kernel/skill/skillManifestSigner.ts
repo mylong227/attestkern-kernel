@@ -7,6 +7,7 @@
  */
 import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import type { SkillEntry } from '../../contracts/ports/skill/skillEntry.ts';
+import { CanonicalOrder } from '../util/canonicalOrder.ts';
 
 /** 已签名技能包。 */
 export interface SignedSkillManifest {
@@ -37,7 +38,7 @@ export class SkillManifestSigner {
         instructions: skill.instructions,
         ...(skill.tags !== undefined ? { tags: [...skill.tags].sort() } : {}),
       }))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort((a, b) => CanonicalOrder.compare(a.name, b.name));
     return JSON.stringify({ version: 1, skills: normalized });
   }
 

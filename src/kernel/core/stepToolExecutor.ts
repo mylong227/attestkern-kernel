@@ -16,6 +16,7 @@ import { ToolOutputTrust } from '../security/toolOutputTrust.ts';
 import { ProvenanceTracker } from '../security/provenanceTracker.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { log } from '../util/logger.ts';
+import { SecretRedactor } from '../util/secretRedactor.ts';
 import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
 
@@ -756,8 +757,11 @@ export class StepToolExecutor {
     sessionId: string,
   ): Promise<void> {
     const spiller = this.deps.spiller;
+    // 凭据打码（2026-11-07 审计 P1）：工具输出会整段落盘/进 SSE/进审计包，
+    // 必须在**外溢落盘之前**打码，否则 `.env` 一读就同时污染磁盘与事件流。
+    const redacted = StepToolExecutor.redactResult(result);
     const stored =
-      spiller === undefined ? result : await spiller.apply(toolName, result, sessionId);
+      spiller === undefined ? redacted : await spiller.apply(toolName, redacted, sessionId);
     if (spiller !== undefined) {
       log.debug('tool.spilled', { tool: toolName, ok: result.ok });
     }
@@ -808,6 +812,26 @@ export class StepToolExecutor {
         this.deps.supervisor?.report(toolName, 'failure', annotated.error);
       }
     }
+  }
+
+  /**
+   * 对工具结果的自由文本做凭据打码（output / error）。
+   *
+   * @param result 原始工具结果。
+   * @returns 打码后的结果；无命中时原对象（引用不变）。
+   */
+  private static redactResult(result: ToolResult): ToolResult {
+    const output =
+      result.output === undefined ? undefined : SecretRedactor.redactText(result.output);
+    const error = result.error === undefined ? undefined : SecretRedactor.redactText(result.error);
+    if (output === result.output && error === result.error) {
+      return result;
+    }
+    return {
+      ...result,
+      ...(output !== undefined ? { output } : {}),
+      ...(error !== undefined ? { error } : {}),
+    };
   }
 
   /**

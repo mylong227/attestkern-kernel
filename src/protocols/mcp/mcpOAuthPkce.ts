@@ -5,6 +5,7 @@
  * 浏览器打开与本地回调服务器仍由后续 `mcp auth` 命令接线；本类不触网、不落盘。
  */
 import { createHash, randomBytes } from 'node:crypto';
+import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
 
 /** PKCE 对（RFC 7636；本仓固定 S256）。 */
 export interface PkcePair {
@@ -84,6 +85,9 @@ export class McpOAuthPkce {
    * @returns 授权 URL。
    */
   public static authorizationUrl(options: AuthorizationUrlOptions): string {
+    // 2026-11-07 审计 P1-16：授权端点也必须 https（回环 http 仅限本机开发），
+    // 否则 state/授权码交换可被中间人劫持。
+    OAuthEndpointGuard.assertSecure(options.authorizationEndpoint, 'MCP OAuth authorization endpoint');
     const url = new URL(options.authorizationEndpoint);
     url.searchParams.set('response_type', 'code');
     url.searchParams.set('client_id', options.clientId);

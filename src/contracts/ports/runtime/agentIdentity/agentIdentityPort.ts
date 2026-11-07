@@ -13,8 +13,11 @@ export interface AgentIdentityPort {
   /** ssh-ed25519 格式公钥（参考 Rust `encode_ssh_ed25519_public_key`）。 */
   publicKeySsh(): string;
 
-  /** PKCS#8 der 的 base64 私钥（用于持久化，参考 Rust `private_key_pkcs8_base64`）。 */
-  privateKeyPkcs8Base64(): string;
+  // 私钥导出**不在此端口上**（2026-11-07 审计 P1）：
+  // 本端口是运行期消费面（工具/协议/工作流都能拿到实例），把 `privateKeyPkcs8Base64()`
+  // 开在这里等于给每个消费者一条私钥外带通道。持久化/迁移走
+  // `Ed25519AgentIdentity.generateAgentKeyMaterial()`（生成侧的显式交付），或构造配置
+  // `AgentIdentityConfig.privateKeyPkcs8Base64`（导入侧的一次性输入）。
 
   /** 对原始负载做 Ed25519 签名，返回 base64 签名。 */
   sign(payload: string): string;

@@ -43,8 +43,7 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
 });
 
-test('S3 快照/晋升/回滚入链：verify ok、seq 递增、JSONL 落盘与内存链一致', () => {
-  const dir = workspace();
+test('S3 快照/晋升/回滚入链：verify ok、seq 递增、JSONL 落盘与内存链一致', () => {  const dir = workspace();
   const ledger = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
   const table = [skillOf('a'), skillOf('b')];
   const snapshotSeq = ledger.snapshotBefore(table);
@@ -183,4 +182,24 @@ test('S3 观测 fail-open：回调抛错只告警，绝不连累治理写入（�
   assert.strictEqual(ledger.append({ name: 'x', source: 'twist:a+b' }), 2);
   assert.doesNotThrow(() => ledger.rollback(seq), '观测炸了不得影响回滚');
   assert.strictEqual(ledger.verify().ok, true, '链完整性不受观测影响');
+});
+
+test('HMAC 链（P1-15）：持钥可验，错钥/无钥一律判红（不静默降级）', () => {
+  const dir = workspace();
+  const key = 'ledger-hmac-secret';
+  const writer = new HashChainPromotionLedger({ dir, now: FIXED_NOW, hmacKey: key });
+  writer.snapshotBefore([skillOf('a')]);
+  writer.append({ name: 'x', source: 'twist:a+b' });
+  assert.strictEqual(writer.verify().ok, true);
+  // 同一文件：错钥 ⇒ 红；不给钥 ⇒ 也红（key 是链的属性，缺钥不得退化成裸 SHA256 验证）。
+  assert.strictEqual(
+    new HashChainPromotionLedger({ dir, now: FIXED_NOW, hmacKey: 'wrong-key' }).verify().ok,
+    false,
+  );
+  assert.strictEqual(new HashChainPromotionLedger({ dir, now: FIXED_NOW }).verify().ok, false);
+  // 持钥链的条目哈希不能由无钥口径重算（防「拿不到 key 也能自洽重放」）。
+  const entry = writer.list()[0];
+  assert.ok(entry !== undefined);
+  assert.notStrictEqual(HashChainPromotionLedger.hashOf(entry), entry.hash);
+  assert.strictEqual(HashChainPromotionLedger.hashOf(entry, key), entry.hash);
 });

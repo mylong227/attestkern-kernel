@@ -18,6 +18,7 @@ import { isIP } from 'node:net';
 import { EgressBlockedError } from './egressBlockedError.ts';
 import { IpAddress } from '../../util/ipAddress.ts';
 import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from '../../security/ssrfPolicy.ts';
+import { SsrfGuard } from '../../security/ssrfGuard.ts';
 import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
 
 export type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
@@ -53,6 +54,8 @@ export class NetworkEgressGuard {
   private readonly blockPrivate: boolean;
   /** 生效的 SSRF 策略表（可配置；缺省默认档）。 */
   private readonly policy: SsrfPolicy;
+  /** DNS 级 SSRF 复核器（2026-11-07 审计 P1-12：字面量之外再解析域名）。 */
+  private readonly ssrf: SsrfGuard;
 
   /**
    * @param options 网络外联守卫配置（白名单与 SSRF 拦截开关）。
@@ -61,6 +64,16 @@ export class NetworkEgressGuard {
     this.allowed = new Set(options.allowedHosts.map(NetworkEgressGuard.toHost));
     this.blockPrivate = options.blockPrivateRanges ?? true;
     this.policy = options.policy ?? DEFAULT_SSRF_POLICY;
+    const lookup = options.lookup;
+    this.ssrf =
+      lookup === undefined
+        ? new SsrfGuard()
+        : new SsrfGuard(async (hostname) =>
+            (await lookup(hostname)).map((address) => ({
+              address,
+              family: isIP(address) === 6 ? 6 : 4,
+            })),
+          );
   }
 
   /** 断言 URL 可外联；命中私有网段或不在白名单则抛 EgressBlockedError（fail-closed）。
@@ -86,12 +99,34 @@ export class NetworkEgressGuard {
     throw new EgressBlockedError(`网络外联被策略拒绝（不在白名单）: ${text}`, text);
   }
 
+  public async assertAllowedResolved(url: string | URL): Promise<void> {
+    const text = this.stringify(url);
+    this.assertAllowed(url);
+    const host = this.hostOf(url);
+    if (!this.blockPrivate || host === undefined || isIP(host) !== 0) {
+      return;
+    }
+    try {
+      await this.ssrf.assertNotSsrf(text, {
+        allowPrivate: false,
+        allowMetadata: false,
+        resolveDns: true,
+        policy: this.policy,
+      });
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new EgressBlockedError(
+        `网络外联被 SSRF 策略拒绝（域名解析命中私网/元数据）: ${text} —— ${detail}`,
+        text,
+      );
+    }
+  }
+
   /** 包一层 fetch：先校验外联地址，再放行原始 fetch。
    * @param original 原始 fetch 实现（通常为 globalThis.fetch）。
    * @returns 带外联校验的 fetch 包装（拒绝时抛 EgressBlockedError，不发起请求）。
    */
   public wrapFetch(original: typeof fetch): typeof fetch {
-    const guard = this;
     return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
       const anyInput = input as { href?: string; url?: string } | string | URL;
       const url =
@@ -100,7 +135,9 @@ export class NetworkEgressGuard {
           : anyInput instanceof URL
             ? anyInput.href
             : (anyInput.url ?? anyInput.href ?? '');
-      guard.assertAllowed(url);
+      // 2026-11-07 审计 P1-12：只查 URL 字面量会被 DNS rebinding / 白名单域名指向私网绕过；
+      // 外联前先解析并逐 IP 复核（解析失败 fail-closed）。
+      await this.assertAllowedResolved(url);
       return original(input, init);
     }) as typeof fetch;
   }

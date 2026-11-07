@@ -40,7 +40,7 @@ import type {
   IsolationPort,
 } from '../../contracts/ports/runtime/isolation.ts';
 import type { PromotionLedgerPort } from '../../contracts/ports/runtime/evolution/promotionLedger.ts';
-import { AssetPackCodec } from './assetPackCodec.ts';
+import { AssetPackCodec, type PublisherTrust } from './assetPackCodec.ts';
 
 /** 装配项。 */
 export interface AssetPackInstallerOptions {
@@ -72,6 +72,13 @@ export interface AssetPackInstallerOptions {
   readonly smokePayloadFor?:
     | ((record: CapabilityRecord) => IsolationPayload<unknown> | undefined)
     | undefined;
+  /**
+   * 发布者信任根（runtimeId → ssh-ed25519 公钥；2026-11-07 审计 P1-4）。
+   *
+   * 给出时：包内公钥必须逐字命中信任根，否则整包拒；未给出时验签仅保证完整性，
+   * 该包按「自签」降级到最外部信任档（绝不以 `evolved`/`signed` 档入册）。
+   */
+  readonly trustedPublishers?: PublisherTrust | undefined;
 }
 
 /** 预检通过的待装条目（含算好的档位）。 */
@@ -117,9 +124,11 @@ export class AssetPackInstaller implements AssetPackPort {
   private readonly smokePayloadFor?:
     | ((record: CapabilityRecord) => IsolationPayload<unknown> | undefined)
     | undefined;
+  /** 发布者信任根（缺省 = 一切都是自签，安装器按最外部档入册）。 */
+  private readonly trustedPublishers?: PublisherTrust | undefined;
 
   /**
-   * @param opts 注册表 / 类型注册表 / 台账 / 档位下限 / 时钟 / 隔离阶梯 / 冒烟载荷
+   * @param opts 注册表 / 类型注册表 / 台账 / 档位下限 / 时钟 / 隔离阶梯 / 冒烟载荷 / 信任根
    */
   public constructor(opts: AssetPackInstallerOptions) {
     this.registry = opts.registry;
@@ -129,6 +138,7 @@ export class AssetPackInstaller implements AssetPackPort {
     this.now = opts.now ?? ((): string => new Date().toISOString());
     this.isolation = opts.isolation;
     this.smokePayloadFor = opts.smokePayloadFor;
+    this.trustedPublishers = opts.trustedPublishers;
   }
 
   /**
@@ -143,7 +153,7 @@ export class AssetPackInstaller implements AssetPackPort {
     } catch (err) {
       return AssetPackInstaller.reject(err instanceof Error ? err.message : String(err));
     }
-    const verdict = AssetPackCodec.verify(manifest);
+    const verdict = AssetPackCodec.verify(manifest, this.trustedPublishers);
     const requireSignature = request.requireSignature !== false;
     if (!verdict.ok && (verdict.reason !== 'unsigned' || requireSignature)) {
       return AssetPackInstaller.reject(`验签未通过（${verdict.reason}）`);
@@ -151,7 +161,9 @@ export class AssetPackInstaller implements AssetPackPort {
     if (this.ledger === undefined) {
       return AssetPackInstaller.reject('无台账不生效：安装被拒（请先配置晋升台账）');
     }
-    const prepared = this.prepare(manifest, verdict.ok);
+    // 只有**锚定到外部信任根**的签名才配得上 `signed` 档；自签包降级为最外部档（P1-4）。
+    const anchored = verdict.ok && verdict.anchored;
+    const prepared = this.prepare(manifest, anchored);
     if (typeof prepared === 'string') return AssetPackInstaller.reject(prepared);
     const smoke = await this.smoke(prepared);
     if (typeof smoke === 'string') return AssetPackInstaller.reject(smoke);

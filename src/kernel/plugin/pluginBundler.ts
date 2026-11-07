@@ -111,6 +111,13 @@ export interface UnpackBundleOptions {
   readonly pluginsDir: string;
   readonly workspaceDir: string;
   readonly keyFile?: string | undefined;
+  /**
+   * 受信发布者公钥清单（ssh-ed25519；2026-11-07 审计 P1-4）。
+   *
+   * 给出时：包声明了 Ed25519 签名就必须命中清单，否则拒绝解包；未给出时验签只保证
+   * 完整性（自包含公钥 = 自签），结果里 `publisherAnchored` 为 false，调用方据此降档。
+   */
+  readonly trustedPublisherKeys?: readonly string[] | undefined;
 }
 
 /**
@@ -121,6 +128,8 @@ export interface UnpackBundleResult {
   readonly manifest: BundleManifest;
   readonly installed: string[];
   readonly patchFile: string;
+  /** 发布者公钥是否命中调用方信任清单（未声明签名或自签时为 false）。 */
+  readonly publisherAnchored: boolean;
 }
 
 /**
@@ -302,6 +311,7 @@ export class PluginBundler {
     }
     // Ed25519 是**自包含**的（公钥在清单里）：一旦包声明了签名，任何解包路径都必须验，
     // 不能只在严格档的 PrivateSkillSource 里验——否则单独调 unpackBundle 就是绕过闸门。
+    let publisherAnchored = false;
     if (manifest.signatureEd25519 !== undefined) {
       const publicKey = manifest.publisherPublicKey;
       if (typeof publicKey !== 'string' || publicKey === '') {
@@ -315,6 +325,14 @@ export class PluginBundler {
         )
       ) {
         throw new Error('bundle Ed25519 签名校验失败（可能被篡改）');
+      }
+      // 来源锚定（P1-4）：给了信任清单就必须命中，否则整包拒（自签包不得冒充受信发布者）。
+      const trusted = options.trustedPublisherKeys;
+      if (trusted !== undefined) {
+        publisherAnchored = trusted.some((key) => key.trim() === publicKey.trim());
+        if (!publisherAnchored) {
+          throw new Error('bundle 发布者公钥不在信任清单内（来源未受信，拒绝解包）');
+        }
       }
     }
 
@@ -357,7 +375,7 @@ export class PluginBundler {
       'utf8',
     );
 
-    return { manifest, installed, patchFile };
+    return { manifest, installed, patchFile, publisherAnchored };
   }
 
   /**

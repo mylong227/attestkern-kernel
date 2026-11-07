@@ -12,6 +12,20 @@ import assert from 'node:assert/strict';
 import { Ed25519PublicKey } from '../../src/kernel/util/ed25519PublicKey.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
 
+test('AgentIdentityPort：运行期消费面不暴露私钥导出（审计 P1-7）', () => {
+  const identity = new Ed25519AgentIdentity({ agentRuntimeId: 'no-key-export' });
+  assert.equal(
+    'privateKeyPkcs8Base64' in identity,
+    false,
+    '私钥导出不得开在公开端口/实例上（持久化走 generateAgentKeyMaterial 的显式交付）',
+  );
+  // 生成侧仍能拿到一次性密钥物料（用于安全持久化/迁移）。
+  const material = Ed25519AgentIdentity.generateAgentKeyMaterial('gen');
+  assert.equal(material.agentRuntimeId, 'gen');
+  assert.match(material.publicKeySsh, /^ssh-ed25519 /u);
+  assert.ok(material.privateKeyPkcs8Base64.length > 0);
+});
+
 test('Ed25519PublicKey：合法 ssh-ed25519 公钥可解码并验签通过（正对照）', () => {
   const signer = new Ed25519AgentIdentity({ agentRuntimeId: 'signer' });
   const payload = 'license-payload-v1';

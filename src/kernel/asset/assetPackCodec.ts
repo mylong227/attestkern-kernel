@@ -35,8 +35,23 @@ const FORMAT = 'omniharness-asset-pack';
 
 /** 验签结论（fail-closed：失败必带可行动原因）。 */
 export type PackVerification =
-  | { readonly ok: true; readonly publisher: PackPublisher; readonly signed: boolean }
+  | {
+      readonly ok: true;
+      readonly publisher: PackPublisher;
+      readonly signed: boolean;
+      /**
+       * 发布者是否**对上了外部信任根**（2026-11-07 审计 P1-4）。
+       *
+       * `signed:true` 只证明「包内公钥对应的私钥签了这份正文」，**不证明这把公钥是谁的**——
+       * 自签包同样 `signed:true`。只有调用方提供信任根（publisher runtimeId → 公钥）且逐字
+       * 匹配时 `anchored` 才为 true，安装器据此决定信任档（自签只能拿最外部档）。
+       */
+      readonly anchored: boolean;
+    }
   | { readonly ok: false; readonly reason: string };
+
+/** 发布者信任根：runtimeId → ssh-ed25519 公钥（由调用方显式提供；缺省则一切都是自签）。 */
+export type PublisherTrust = Readonly<Record<string, string>>;
 
 /** 签名身份的最小面（既有 `AgentIdentityPort` 结构性满足；只取签名需要的两个成员）。 */
 export type PackSigningIdentity = Pick<AgentIdentityPort, 'sign' | 'publicKeySsh' | 'runtimeId'>;
@@ -94,10 +109,19 @@ export class AssetPackCodec {
 
   /**
    * 验签：无签名 / 坏签名 / 验签后篡改三类一律 `ok:false`（J9 的核心）。
+   *
+   * **来源锚定（2026-11-07 审计 P1-4）**：给出 `trustedPublishers` 时，包内公钥必须与信任根
+   * 逐字一致且 runtimeId 在信任根内，否则判失败；未给出信任根时验签通过但 `anchored:false`
+   * （自签只保证完整性，不保证来源）。
+   *
    * @param manifest 待验清单
-   * @returns 验签结论（成功时回带发布者与「是否签过名」）
+   * @param trustedPublishers 可选发布者信任根（runtimeId → ssh-ed25519 公钥）
+   * @returns 验签结论（成功时回带发布者、是否签过名与是否锚定到信任根）
    */
-  public static verify(manifest: AssetPackManifest): PackVerification {
+  public static verify(
+    manifest: AssetPackManifest,
+    trustedPublishers?: PublisherTrust,
+  ): PackVerification {
     if (manifest.format !== FORMAT) {
       return { ok: false, reason: `不是资产包清单（format=${String(manifest.format)}）` };
     }
@@ -116,15 +140,32 @@ export class AssetPackCodec {
         publicKey,
         Buffer.from(manifest.signature, 'base64'),
       );
-      return ok
-        ? { ok: true, publisher: manifest.publisher, signed: true }
-        : { ok: false, reason: 'bad-signature' };
+      if (!ok) {
+        return { ok: false, reason: 'bad-signature' };
+      }
     } catch (err) {
       return {
         ok: false,
         reason: `bad-signature:${err instanceof Error ? err.message : String(err)}`,
       };
     }
+    if (trustedPublishers === undefined) {
+      return { ok: true, publisher: manifest.publisher, signed: true, anchored: false };
+    }
+    const expected = trustedPublishers[manifest.publisher.runtimeId];
+    if (expected === undefined) {
+      return {
+        ok: false,
+        reason: `untrusted-publisher:${manifest.publisher.runtimeId}（信任根未登记该发布者）`,
+      };
+    }
+    if (expected.trim() !== manifest.publisher.publicKeySsh.trim()) {
+      return {
+        ok: false,
+        reason: `publisher-key-mismatch:${manifest.publisher.runtimeId}（包内公钥与信任根不一致）`,
+      };
+    }
+    return { ok: true, publisher: manifest.publisher, signed: true, anchored: true };
   }
 
   /**

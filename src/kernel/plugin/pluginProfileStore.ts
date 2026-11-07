@@ -82,8 +82,11 @@ export class PluginProfileStore {
     return out;
   }
 
-  /** 按 id 取完整 profile；不存在返回 undefined。 */
+  /** 按 id 取完整 profile；不存在或 id 非法返回 undefined。 */
   public get(id: string): PluginProfile | undefined {
+    if (!PluginProfileStore.isValidId(id)) {
+      return undefined;
+    }
     const parsed = this.readRaw(join(this.dir(), `${id}.json`));
     if (parsed === undefined) {
       return undefined;
@@ -112,14 +115,29 @@ export class PluginProfileStore {
     return id;
   }
 
-  /** 删除；不存在返回 false。 */
+  /** 删除；不存在或 id 非法返回 false。 */
   public delete(id: string): boolean {
+    // 2026-11-07 审计 P1：id 直接拼路径，`delete('../../x')` 会对目录外 rmSync。
+    // 只接受与 sanitizeProfileName 产出同形的 id（get 同理）。
+    if (!PluginProfileStore.isValidId(id)) {
+      return false;
+    }
     const path = join(this.dir(), `${id}.json`);
     if (!existsSync(path)) {
       return false;
     }
     rmSync(path, { force: true });
     return true;
+  }
+
+  /**
+   * id 是否安全（与 {@link sanitizeProfileName} 的产出一致：小写字母/数字/下划线/连字符，
+   * 首字符为字母或数字）。拒绝一切可能改变路径语义的输入。
+   * @param id 待校验的 profile id。
+   * @returns 合法时为 true。
+   */
+  private static isValidId(id: string): boolean {
+    return /^[a-z0-9][a-z0-9_-]*$/u.test(id);
   }
 
   /** 读取并宽松校验单个文件；不可解析返回 undefined（list 跳过）。 */

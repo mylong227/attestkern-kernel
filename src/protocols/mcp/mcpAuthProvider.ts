@@ -11,6 +11,7 @@
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 import type { McpProtectedResourceMetadata, McpAuthConfig } from '../../contracts/ports/mcp/mcpAuthConfig.ts';
 import { McpOAuthTokenClient, type OAuthAccessToken } from './mcpOAuthTokenClient.ts';
+import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
 import { McpAuthTokenStore } from './mcpAuthTokenStore.ts';
 import { McpSecretGuard } from './mcpSecretGuard.ts';
 import { log } from '../../kernel/protocolsSupport.ts';
@@ -72,6 +73,8 @@ export class McpAuthProvider {
     resourceUrl: string,
     fetchImpl: typeof fetch = fetch,
   ): Promise<McpProtectedResourceMetadata> {
+    // 2026-11-07 审计 P1-16：发现请求也必须有界——旧实现无超时/不限重定向/不设响应上限。
+    OAuthEndpointGuard.assertSecure(resourceUrl, 'MCP 资源元数据 resource');
     const base = new URL(resourceUrl);
     // RFC 9728 §3.1：把 well-known 后缀插在 host 与 path 之间
     // （`https://mcp.example/mcp` → `https://mcp.example/.well-known/oauth-protected-resource/mcp`）。
@@ -81,11 +84,21 @@ export class McpAuthProvider {
     metadataUrl.search = base.search;
     const response = await fetchImpl(metadataUrl, {
       headers: { accept: 'application/json' },
+      // 元数据发现不应跨源跳转（重定向到攻击者主机 = 元数据投毒）。
+      redirect: 'error',
+      signal: AbortSignal.timeout(OAuthEndpointGuard.DISCOVERY_TIMEOUT_MS),
     });
     if (!response.ok) {
       throw new Error(`MCP 资源元数据发现失败: HTTP ${String(response.status)}`);
     }
-    const raw = (await response.json()) as unknown;
+    const text = await response.text();
+    OAuthEndpointGuard.assertBodyWithinLimit(text, 'MCP 资源元数据');
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text) as unknown;
+    } catch {
+      throw new Error('MCP 资源元数据必须是 JSON 对象');
+    }
     if (typeof raw !== 'object' || raw === null) {
       throw new Error('MCP 资源元数据必须是 JSON 对象');
     }

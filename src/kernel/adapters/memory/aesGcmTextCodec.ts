@@ -1,6 +1,7 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
 
 /**
  * @beta
@@ -20,8 +21,10 @@ export interface TextCodec {
  * 设计要点：
  * - 每条文本**独立加密**（随机 12 字节 iv），因此底层存储可逐行 append-only，
  *   加密不破坏 `FileLongTermMemory` 的崩溃安全不变量。
- * - 主密钥解析级联（与 CryptoVault 一致）：环境变量 `OMNIHARNESS_MEMORY_KEY`
- *   → 密钥文件（首次使用自动生成并 0600 落盘）→ 兜底随机（仅进程内存，重启即失，不推荐）。
+ * - 主密钥解析级联：环境变量 `OMNIHARNESS_MEMORY_KEY` → 密钥文件（首次使用自动生成并
+ *   0600 落盘）→ **无密钥源即 fail-closed 抛错**（2026-11-07 审计 P1-3：旧实现退回
+ *   进程内随机密钥，重启后整库记忆静默不可解，等于无声蒸发）。
+ * - 密码学原语复用 {@link AesGcmSealer}（scrypt 派生 + 旧 SHA-256 兼容解密）。
  * - 密文载荷：`iv(base64):cipher(base64):tag(base64)`，单字符串，适合逐行 JSONL 存储。
  */
 export class AesGcmTextCodec implements TextCodec {
@@ -34,6 +37,8 @@ export class AesGcmTextCodec implements TextCodec {
   private readonly keyFile?: string | undefined;
   /** 已解析的 32 字节主密钥缓存（懒加载，避免重复读环境变量/文件）。 */
   private key: Buffer | undefined;
+  /** 旧派生密钥（仅用于解密升级前写入的行）。 */
+  private legacyKey: Buffer | undefined;
 
   /**
    * @param options 编解码器选项（环境变量名与密钥文件路径，均有默认）。
@@ -44,7 +49,8 @@ export class AesGcmTextCodec implements TextCodec {
   }
 
   /** 解析 32 字节 AES-256 主密钥（带缓存）。
-   * @returns 主密钥（环境变量 → 密钥文件 → 兜底随机的级联结果）。
+   * @returns 主密钥（环境变量 → 密钥文件 → 首次生成的密钥文件）。
+   * @throws Error 既无环境变量也无密钥文件路径：拒绝以「进程内随机密钥」静默丢失记忆。
    */
   private resolveKey(): Buffer {
     if (this.key !== undefined) {
@@ -52,36 +58,39 @@ export class AesGcmTextCodec implements TextCodec {
     }
     const fromEnv = process.env[this.envVar];
     if (fromEnv !== undefined && fromEnv.length > 0) {
-      this.key = this.derive(fromEnv);
-      return this.key;
+      return this.assignKey(fromEnv);
     }
     if (this.keyFile !== undefined) {
       if (existsSync(this.keyFile)) {
         const raw = readFileSync(this.keyFile, 'utf8').trim();
         if (raw.length > 0) {
-          this.key = this.derive(raw);
-          return this.key;
+          return this.assignKey(raw);
         }
       } else {
         // 首次使用：自动生成并持久化随机密钥（0600）。
         const generated = randomBytes(32).toString('hex');
         mkdirSync(dirname(this.keyFile), { recursive: true });
         writeFileSync(this.keyFile, generated, { mode: 0o600 });
-        this.key = this.derive(generated);
-        return this.key;
+        return this.assignKey(generated);
       }
     }
-    // 兜底：无任何密钥源（不应发生在配置开启加密时），仅保进程内可用。
-    this.key = randomBytes(32);
-    return this.key;
+    // fail-closed（2026-11-07 审计 P1-3）：没有持久密钥源时开加密，重启后所有行都解不开；
+    // 旧实现静默用进程内随机密钥，等于「本次写入的记忆永久蒸发」。宁可启动失败。
+    throw new Error(
+      `记忆加密已开启但没有密钥源：请设 ${this.envVar} 或提供 keyFile（拒绝以进程内随机密钥静默丢失记忆）`,
+    );
   }
 
-  /** 从可读口令派生定长密钥（SHA-256）。
-   * @param secret 可读口令（环境变量内容或密钥文件内容）。
-   * @returns 32 字节派生密钥。
+  /**
+   * 写入新/旧派生密钥（新格式 scrypt；旧格式 SHA-256 仅用于解密既有行）。
+   * @param secret 可读口令。
+   * @returns 新派生主密钥。
    */
-  private derive(secret: string): Buffer {
-    return createHash('sha256').update(secret, 'utf8').digest();
+  private assignKey(secret: string): Buffer {
+    const key = AesGcmSealer.derive(secret);
+    this.key = key;
+    this.legacyKey = AesGcmSealer.legacyDerive(secret);
+    return key;
   }
 
   /**
@@ -90,31 +99,19 @@ export class AesGcmTextCodec implements TextCodec {
    * @returns 密文载荷字符串
    */
   public encode(text: string): string {
-    const key = this.resolveKey();
-    const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', key, iv);
-    const encrypted = Buffer.concat([cipher.update(Buffer.from(text, 'utf8')), cipher.final()]);
-    const tag = cipher.getAuthTag();
-    return `${iv.toString('base64')}:${encrypted.toString('base64')}:${tag.toString('base64')}`;
+    return AesGcmSealer.seal(text, this.resolveKey());
   }
 
   /**
-   * 解码（解密）密文载荷回明文；格式损坏时抛错。
+   * 解码（解密）密文载荷回明文；格式损坏或认证失败时抛错。
    * @param payload 由 `encode` 产生的密文载荷字符串
    * @returns 还原的明文
    */
   public decode(payload: string): string {
     const key = this.resolveKey();
-    const [ivB64, cipherB64, tagB64] = payload.split(':');
-    if (ivB64 === undefined || cipherB64 === undefined || tagB64 === undefined) {
-      throw new Error('记忆密文格式损坏');
-    }
-    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(ivB64, 'base64'));
-    decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
-    const plain = Buffer.concat([
-      decipher.update(Buffer.from(cipherB64, 'base64')),
-      decipher.final(),
-    ]);
-    return plain.toString('utf8');
+    return AesGcmSealer.open(
+      payload,
+      this.legacyKey === undefined ? [key] : [key, this.legacyKey],
+    );
   }
 }

@@ -110,17 +110,33 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       return;
     }
     const raw = readFileSync(this.path, 'utf8');
+    let total = 0;
+    let failures = 0;
+    let sampleError: string | undefined;
     for (const line of raw.split('\n')) {
       const trimmed = line.trim();
       if (trimmed === '') {
         continue;
       }
+      total += 1;
       try {
         const decoded = this.codec.decode(trimmed);
         this.facts.push(JSON.parse(decoded) as MemoryFact);
-      } catch {
-        // 损坏行（或密文损坏）跳过，不阻断启动。
+      } catch (error) {
+        // 损坏行跳过不阻断启动，但**必须留痕**（2026-11-07 审计 P1-3）：
+        // 密钥源变化会让整库行同时解不开，旧实现静默吞掉 ⇒「重启后记忆无声蒸发」。
+        failures += 1;
+        sampleError ??= error instanceof Error ? error.message : String(error);
       }
+    }
+    if (failures > 0) {
+      log.warn('memory.load.decode_failed', {
+        path: this.path,
+        total,
+        failures,
+        allFailed: failures === total,
+        sampleError,
+      });
     }
     this.dirty = true;
     // 图不单独落盘：进程重启后从 JSONL 读回的事实**重放**而来，保证派生索引与事实同源。

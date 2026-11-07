@@ -3,7 +3,9 @@
     "169.254.169.254",
     "100.100.100.200",
     "metadata.google.internal",
-    "metadata.goog"
+    "metadata.goog",
+    "fd00:ec2::25",
+    "fd00:ec2::254"
   ],
   "internalSuffixes": [".localhost", ".local", ".internal", ".intranet", ".lan", ".corp"],
   "ipv4Blocks": [

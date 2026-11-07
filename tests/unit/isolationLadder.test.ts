@@ -143,6 +143,18 @@ test('C1 vm 档：动态 import ⇒ 拒（避免宿主级未处理 rejection）'
   }
 });
 
+test('C1 vm 档：注释夹在 import 与括号之间也不得绕过（P1-13）', async () => {
+  const ladder = new IsolationLadder();
+  for (const code of ["(() => import/*x*/('node:fs'))()", "(() => import //x\n('node:fs'))()"]) {
+    const result = await ladder.run({
+      asset: assetAt('vm'),
+      payload: { kind: 'js-source', code, filename: 'dyn-import-obfuscated.js' },
+    });
+    assert.strictEqual(result.ok, false, `必须拒绝：${code}`);
+    if (!result.ok) assert.strictEqual(result.denied.code, 'payload-unsupported');
+  }
+});
+
 test('C1 vm 档：微任务死循环也被 timeout 中止（microtaskMode=afterEvaluate）', async () => {
   const ladder = new IsolationLadder();
   const result = await ladder.run({

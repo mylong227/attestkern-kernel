@@ -87,14 +87,21 @@ export type ProvenanceProblemCode =
   | 'chain-link-broken'
   | 'anchor-mismatch'
   | 'untrusted-issuer'
-  | 'signature-invalid';
+  | 'signature-invalid'
+  | 'signature-unchecked';
 
 /** 观测回调（缺省写共享 logger）。 */
 export type ProvenanceObserver = (event: string, fields: Record<string, unknown>) => void;
 
 /** 复核结论。 */
 export interface ProvenanceVerification {
-  /** 证书是否合格（链可信 + 每条证据可重算 + 有签名时验签通过）。 */
+  /**
+   * 证书是否合格（可被接受为**来源证明**）：链完整 + 每条证据可重算 + 签名锚定到信任根。
+   *
+   * 2026-11-07 审计 P1-15：无签名 / 无信任根的证书此前 `ok:true`——一份任何人都能自造的
+   * 自洽证书会被判「合格」。现在「没查签名」如实计入问题（`signature-unchecked`），
+   * `ok` 不再成立；只想确认「链本身没断」的调用方可看 `codes` 是否只含未检查类问题。
+   */
   readonly ok: boolean;
   /** 逐条问题（可读；`ok:true` 时为空）。 */
   readonly problems: readonly string[];
@@ -173,6 +180,8 @@ export class ProvenanceIssuer {
     opts: {
       readonly trustedPublicKeys?: readonly string[] | undefined;
       readonly observer?: ProvenanceObserver | undefined;
+      /** 台账启用 HMAC 时的同一密钥（2026-11-07 审计 P1-15）。 */
+      readonly hmacKey?: string | undefined;
     } = {},
   ): ProvenanceVerification {
     const problems: string[] = [];
@@ -198,7 +207,7 @@ export class ProvenanceIssuer {
         );
         codes.push('anchor-mismatch');
       }
-      const recomputed = ProvenanceIssuer.recompute(asset, previousHash, problems, codes);
+      const recomputed = ProvenanceIssuer.recompute(asset, previousHash, problems, codes, opts.hmacKey);
       assets.push({ name: asset.name, origin: asset.origin, recomputed });
       if (asset.evidence !== undefined) previousHash = asset.evidence.hash;
     }
@@ -230,6 +239,7 @@ export class ProvenanceIssuer {
     previousHash: string | undefined,
     problems: string[],
     codes: ProvenanceProblemCode[],
+    hmacKey?: string,
   ): boolean {
     if (asset.origin === 'unproven') {
       // 未证来源**不是**问题：证书如实说了"查无依据"，收证方据此自行判断。
@@ -240,7 +250,7 @@ export class ProvenanceIssuer {
       codes.push('evidence-missing');
       return false;
     }
-    const expected = HashChainPromotionLedger.hashOf(asset.evidence.entry);
+    const expected = HashChainPromotionLedger.hashOf(asset.evidence.entry, hmacKey);
     if (expected !== asset.evidence.hash) {
       problems.push(
         `资产 ${asset.name} 的证据哈希对不上（自算 ${expected.slice(0, 12)}… ≠ 证书 ${asset.evidence.hash.slice(0, 12)}…）`,
@@ -270,10 +280,17 @@ export class ProvenanceIssuer {
     codes: ProvenanceProblemCode[],
   ): boolean {
     const issuer = certificate.issuer;
-    if (issuer === undefined) return false;
+    if (issuer === undefined) {
+      // 2026-11-07 审计 P1-15：无签名 = 来源未证明，不是「合格」。
+      problems.push('证书未签名：任何人都能自造一条自洽的哈希链，来源未证明');
+      codes.push('signature-unchecked');
+      return false;
+    }
     const trusted = opts.trustedPublicKeys ?? [];
     if (trusted.length === 0) {
-      // 有签名但没信任根：**报"未检查"**，不是"通过"，也不是"失败"。
+      // 有签名但没信任根：如实报「未检查」，且不得判合格。
+      problems.push('证书有签名但复核方未提供信任根：签名未检查，来源未证明');
+      codes.push('signature-unchecked');
       return false;
     }
     const { issuer: _omit, ...unsigned } = certificate;

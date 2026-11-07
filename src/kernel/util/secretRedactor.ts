@@ -38,6 +38,70 @@ export class SecretRedactor {
   private static readonly FILTERED_CONTAINERS: ReadonlySet<string> = new Set(['env', 'headers']);
 
   /**
+   * 自由文本里的**已知凭据形态**（宁可多遮：命中即整段替换）。
+   *
+   * 2026-11-07 审计 P1：工具输出会整段落盘/进 SSE/进审计包，而 `redact()` 只处理
+   * 结构化配置对象，对自由文本零覆盖 ⇒ 模型 `cat .env` 一下就把密钥写进了所有出口。
+   * 本表只收**高置信度**形态（带厂商前缀或 PEM 头），避免把普通单词误伤成占位符。
+   */
+  private static readonly TEXT_PATTERNS: readonly RegExp[] = [
+    // PEM 私钥块（RSA/EC/OPENSSH/PGP…）。
+    /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/gu,
+    // OpenAI / Anthropic / DeepSeek 风格。
+    /\bsk-[A-Za-z0-9_-]{16,}/gu,
+    // AWS Access Key ID。
+    /\bAKIA[0-9A-Z]{16}\b/gu,
+    // GitHub token。
+    /\bgh[pousr]_[A-Za-z0-9]{20,}\b/gu,
+    // Slack token。
+    /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/gu,
+    // Google API key。
+    /\bAIza[0-9A-Za-z_-]{35}\b/gu,
+    // JWT（三段 base64url）。
+    /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/gu,
+  ];
+
+  /**
+   * 自由文本里的**键值赋值**形态（保留键名，只遮值）。
+   *
+   * 覆盖 `API_KEY=...` / `"token": "..."` / `password: ...` 三种常见写法；
+   * 值至少 8 个字符，避免把 `token: none` 这类说明误遮。
+   */
+  private static readonly ASSIGNMENT_PATTERN: RegExp =
+    /\b(api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|credential|authorization)\b(["']?)(\s*[:=]\s*)(["']?)([^\s'"]{8,})\4/giu;
+
+  /** `Authorization: Bearer <token>` 的令牌段。 */
+  private static readonly BEARER_PATTERN: RegExp = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gu;
+
+  /**
+   * 自由文本打码：已知凭据形态 + 键值赋值 + Bearer 令牌。
+   *
+   * 用于工具输出这类**不可信自由文本**在下盘/进 SSE/进审计包之前的最后一道关口。
+   * 不是完整性保障（无法识别任意熵的随机串），而是把最常见的高危形态清掉。
+   *
+   * @param text 原始文本。
+   * @returns 打码后的文本；无命中时原样返回（零拷贝语义：内容相等）。
+   */
+  public static redactText(text: string): string {
+    if (text === '') {
+      return text;
+    }
+    let out = text;
+    for (const pattern of SecretRedactor.TEXT_PATTERNS) {
+      out = out.replace(pattern, SecretRedactor.MASK);
+    }
+    out = out.replace(
+      SecretRedactor.ASSIGNMENT_PATTERN,
+      (_match, key: string, keyQuote: string, separator: string, valueQuote: string) =>
+        `${key}${keyQuote}${separator}${valueQuote}${SecretRedactor.MASK}${valueQuote}`,
+    );
+    return out.replace(
+      SecretRedactor.BEARER_PATTERN,
+      (_match, prefix: string) => `${prefix}${SecretRedactor.MASK}`,
+    );
+  }
+
+  /**
    * 递归打码。
    * @param value 任意可 JSON 序列化的值（通常为配置对象 / CLI 参数表）。
    * @returns 打码后的深拷贝（原对象不被修改）。

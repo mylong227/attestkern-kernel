@@ -1,4 +1,4 @@
-﻿import type { ResolvedSsrfPolicy } from '../../security/ssrfPolicy.ts';
+import type { ResolvedSsrfPolicy } from '../../security/ssrfPolicy.ts';
 
 /** 网络外联守卫配置。 */
 export interface NetworkEgressOptions {
@@ -15,4 +15,9 @@ export interface NetworkEgressOptions {
    * 由组合根从配置解析后注入（resolveSsrfPolicy(config.ssrfPolicy)），与 SsrfGuard 同源。
    */
   readonly policy?: ResolvedSsrfPolicy | undefined;
+  /**
+   * DNS 解析注入（可选，测试用）：域名 → IP 列表。缺省用 `node:dns/promises`。
+   * 仅影响「域名解析后复核私网」这一层，字面量判定不受它影响。
+   */
+  readonly lookup?: ((hostname: string) => Promise<readonly string[]>) | undefined;
 }

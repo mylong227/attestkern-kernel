@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { PosixShell } from '../../util/posixShell.ts';
+import { PathBoundary } from '../../util/pathBoundary.ts';
 
 /**
  * Linux bubblewrap (bwrap) OS 级沙箱后端（A1）。
@@ -36,7 +37,7 @@ export class LinuxBwrapSandbox implements SandboxPort {
   private restrictedDecision(action: SandboxAction): SandboxDecision {
     switch (action.kind) {
       case 'file_write':
-        if (action.target.startsWith(this.workspace)) {
+        if (PathBoundary.contains(this.workspace, action.target)) {
           return { allowed: true };
         }
         return {

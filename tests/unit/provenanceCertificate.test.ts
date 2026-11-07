@@ -77,9 +77,11 @@ test('H3 系谱内容：写出"由哪个失败签名演化而来"与"门禁裁�
   assert.match(c.verdicts.join('\n'), /seq=2 promote c ← twist:a\+b/);
   assert.match(c.verdicts.join('\n'), /前置快照 seq=1（2 技能/, '裁决记录必须含前置快照锚点');
 
-  // 逐条可重算 + 链式连接正确 ⇒ 收证方独立复核通过（不访问签发方台账）。
+  // 逐条可重算 + 链式连接正确 ⇒ 收证方能独立复核**结构**；但未签名 ⇒ 来源未证明，
+  // ok 不得为 true（2026-11-07 审计 P1-15：自洽的伪造证书不得判合格）。
   const verdict = ProvenanceIssuer.verify(certificate);
-  assert.strictEqual(verdict.ok, true, verdict.problems.join('；'));
+  assert.strictEqual(verdict.ok, false);
+  assert.ok(verdict.codes.includes('signature-unchecked'));
   assert.deepStrictEqual(verdict.assets, [
     { name: 'c', origin: 'ledger-promotion', recomputed: true },
     { name: 'd', origin: 'ledger-promotion', recomputed: true },
@@ -102,7 +104,13 @@ test('H3 未证来源如实标注：查无依据 ⇒ unproven + 可读原因（*
   assert.match(String(ghost.unprovenReason), /本证书不为它作证/);
 
   const verdict = ProvenanceIssuer.verify(certificate);
-  assert.strictEqual(verdict.ok, true, 'unproven 是如实标注，不是证书被篡改');
+  // unproven 是如实标注（不算篡改）；但未签名 ⇒ 不能判「来源已证明」。
+  assert.strictEqual(verdict.ok, false);
+  assert.equal(
+    verdict.codes.includes('hash-mismatch') || verdict.codes.includes('chain-broken'),
+    false,
+    'unproven 不得被当成篡改',
+  );
   assert.deepStrictEqual(
     verdict.assets.find((asset) => asset.name === 'not-from-this-ledger'),
     { name: 'not-from-this-ledger', origin: 'unproven', recomputed: false },
@@ -186,10 +194,11 @@ test('H3 签名：信任根内验签通过 / 冒充者拒 / 无信任根只报"�
   const trusted = ProvenanceIssuer.verify(signed, { trustedPublicKeys: [ISSUER.publicKeySsh()] });
   assert.strictEqual(trusted.ok, true, trusted.problems.join('；'));
   assert.strictEqual(trusted.signatureChecked, true);
-  // ② 无信任根 ⇒ 如实报"未检查"，**不**谎报通过（ok 仍为 true，因为哈希链本身成立）。
+  // ② 无信任根 ⇒ 如实报"未检查"，且**不判合格**（2026-11-07 审计 P1-15）。
   const unchecked = ProvenanceIssuer.verify(signed);
   assert.strictEqual(unchecked.signatureChecked, false);
-  assert.strictEqual(unchecked.ok, true);
+  assert.strictEqual(unchecked.ok, false);
+  assert.ok(unchecked.codes.includes('signature-unchecked'));
   // ③ 冒充者签名 ⇒ 拒。
   const forged = new ProvenanceIssuer(ledger).build({
     packName: 'demo-pack',

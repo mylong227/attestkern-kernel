@@ -23,6 +23,15 @@ describe('SSRF 防护', () => {
     }
   });
 
+  it('云厂商 IPv6 元数据端点也被拦截（默认档 allowPrivate 不得放行）', () => {
+    // 2026-11-07 审计 P1：默认档放行私有网段，IPv6 元数据 fd00:ec2::25 / ::254 必须显式列入
+    // metadataHosts，否则「云元数据永远拦截」对 IPv6 不成立。
+    for (const host of ['fd00:ec2::25', 'fd00:ec2::254', '[fd00:ec2::254]']) {
+      const verdict = SsrfGuard.inspectHost(host, SsrfGuard.defaultSsrfOptions());
+      assert.strictEqual(verdict.blocked, true, `${host} 应被拦截`);
+    }
+  });
+
   it('默认策略放行私有网段（本地 Ollama / 出厂 A2A 端点是合法场景）', () => {
     for (const host of ['127.0.0.1', '10.0.0.5', '192.168.1.10', '172.16.0.1']) {
       const verdict = SsrfGuard.inspectHost(host, SsrfGuard.defaultSsrfOptions());

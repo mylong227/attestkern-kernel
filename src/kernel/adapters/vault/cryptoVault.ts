@@ -1,11 +1,10 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { KvPort } from '../../../contracts/ports/memory/kv.ts';
 import type { VaultPort } from '../../../contracts/ports/memory/vault.ts';
-
-/** 单条密文载荷结构（base64，冒号分隔）：iv : ciphertext : authTag。 */
-type CipherPayload = { iv: string; cipher: string; tag: string };
+import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
+import { log } from '../../util/logger.ts';
 
 /**
  * 加密凭据适配器：AES-256-GCM 加密后写入底层 KV，主密钥按级联解析：
@@ -26,8 +25,10 @@ export class CryptoVault implements VaultPort {
   private readonly envVar: string;
   /** 已解析的 32 字节主密钥缓存（懒加载，避免重复读环境变量/文件）。 */
   private key: Buffer | undefined;
-  /** 密文载荷缓存：凭据名 → iv/cipher/tag，避免重复读 KV。 */
-  private readonly cache = new Map<string, CipherPayload>();
+  /** 旧派生（单轮 SHA-256）密钥：仅用于解密升级前写入的密文（2026-11-07 审计 P1-2）。 */
+  private legacyKey: Buffer | undefined;
+  /** 密文载荷缓存：凭据名 → `iv:cipher:tag`，避免重复读 KV。 */
+  private readonly cache = new Map<string, string>();
 
   /**
    * 密文缓存条目上限（2026-10-02 补齐：原实现**无上限**）。
@@ -60,15 +61,13 @@ export class CryptoVault implements VaultPort {
     }
     const fromEnv = process.env[this.envVar];
     if (fromEnv !== undefined && fromEnv.length > 0) {
-      this.key = this.deriveKey(fromEnv);
-      return this.key;
+      return this.assignKey(fromEnv);
     }
     if (this.keyFile !== undefined) {
       try {
         const raw = (await fs.readFile(this.keyFile, 'utf8')).trim();
         if (raw.length > 0) {
-          this.key = this.deriveKey(raw);
-          return this.key;
+          return this.assignKey(raw);
         }
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
@@ -81,37 +80,44 @@ export class CryptoVault implements VaultPort {
     if (this.keyFile !== undefined) {
       await fs.mkdir(path.dirname(this.keyFile), { recursive: true });
       await fs.writeFile(this.keyFile, generated, { mode: 0o600 });
+    } else {
+      // 无密钥源 ⇒ 进程内临时密钥：重启后既有密文**不可解**。如实告警，不静默降级。
+      log.warn('vault.key.ephemeral', {
+        envVar: this.envVar,
+        note: '未配置环境变量与密钥文件：主密钥仅存活于本进程，重启后旧密文不可解',
+      });
     }
-    this.key = this.deriveKey(generated);
-    return this.key;
+    return this.assignKey(generated);
   }
 
-  /** 从可读口令派生定长密钥（SHA-256）。
+  /**
+   * 写入主密钥与旧派生密钥（新格式用 scrypt，旧密文回退 SHA-256）。
    * @param secret 可读口令（环境变量内容、密钥文件内容或随机生成串）。
-   * @returns 32 字节派生密钥。
+   * @returns 新派生主密钥。
    */
-  private deriveKey(secret: string): Buffer {
-    return createHash('sha256').update(secret, 'utf8').digest();
+  private assignKey(secret: string): Buffer {
+    const key = AesGcmSealer.derive(secret);
+    this.key = key;
+    this.legacyKey = AesGcmSealer.legacyDerive(secret);
+    return key;
   }
 
-  /** 解析 `iv:cipher:tag` 三段式密文载荷。
-   * @param raw 从 KV 读出的 base64 密文串。
-   * @returns 拆分后的载荷对象。
-   * @throws 段数不足（格式损坏）时抛错，绝不带错误数据继续。
+  /** 当前主密钥候选（新格式优先，旧格式兜底）。
+   * @returns 候选密钥数组。
    */
-  private parsePayload(raw: string): CipherPayload {
-    const [iv, cipher, tag] = raw.split(':');
-    if (iv === undefined || cipher === undefined || tag === undefined) {
-      throw new Error(`凭据密文格式损坏: ${raw.slice(0, 8)}...`);
+  private keyCandidates(): Buffer[] {
+    const primary = this.key;
+    if (primary === undefined) {
+      throw new Error('主密钥尚未解析');
     }
-    return { iv, cipher, tag };
+    return this.legacyKey === undefined ? [primary] : [primary, this.legacyKey];
   }
 
   /** 读单条密文（带缓存）。
    * @param name 凭据名（KV 键）。
    * @returns 缓存或 KV 中的密文载荷；KV 无此条目返回 undefined。
    */
-  private async readPayload(name: string): Promise<CipherPayload | undefined> {
+  private async readPayload(name: string): Promise<string | undefined> {
     const hit = this.cache.get(name);
     if (hit !== undefined) {
       return hit;
@@ -120,9 +126,8 @@ export class CryptoVault implements VaultPort {
     if (raw === undefined) {
       return undefined;
     }
-    const payload = this.parsePayload(raw);
-    this.remember(name, payload);
-    return payload;
+    this.remember(name, raw);
+    return raw;
   }
 
   /** 写入缓存并在超上限时淘汰最早的一条。
@@ -130,7 +135,7 @@ export class CryptoVault implements VaultPort {
    * @param payload 密文载荷。
    * @returns 无返回值。
    */
-  private remember(name: string, payload: CipherPayload): void {
+  private remember(name: string, payload: string): void {
     this.cache.set(name, payload);
     while (this.cache.size > CryptoVault.MAX_CACHED_PAYLOADS) {
       const oldest = this.cache.keys().next();
@@ -141,13 +146,13 @@ export class CryptoVault implements VaultPort {
     }
   }
 
-  /** 将密文载荷以 `iv:cipher:tag` 串写入 KV 并刷新本地缓存。
+  /** 将密文载荷写入 KV 并刷新本地缓存。
    * @param name 凭据名（KV 键）。
-   * @param payload 待写入的 iv/cipher/tag 载荷。
+   * @param payload 待写入的 `iv:cipher:tag` 载荷。
    * @returns 无返回值。
    */
-  private async writePayload(name: string, payload: CipherPayload): Promise<void> {
-    await this.kv.set(name, `${payload.iv}:${payload.cipher}:${payload.tag}`);
+  private async writePayload(name: string, payload: string): Promise<void> {
+    await this.kv.set(name, payload);
     this.remember(name, payload);
   }
 
@@ -162,14 +167,8 @@ export class CryptoVault implements VaultPort {
     if (payload === undefined) {
       return undefined;
     }
-    const key = await this.getKey();
-    const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(payload.iv, 'base64'));
-    decipher.setAuthTag(Buffer.from(payload.tag, 'base64'));
-    const plain = Buffer.concat([
-      decipher.update(Buffer.from(payload.cipher, 'base64')),
-      decipher.final(),
-    ]);
-    return plain.toString('utf8');
+    await this.getKey();
+    return AesGcmSealer.open(payload, this.keyCandidates());
   }
 
   /**
@@ -181,14 +180,7 @@ export class CryptoVault implements VaultPort {
    */
   public async setSecret(name: string, value: string): Promise<void> {
     const key = await this.getKey();
-    const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', key, iv);
-    const encrypted = Buffer.concat([cipher.update(Buffer.from(value, 'utf8')), cipher.final()]);
-    await this.writePayload(name, {
-      iv: iv.toString('base64'),
-      cipher: encrypted.toString('base64'),
-      tag: cipher.getAuthTag().toString('base64'),
-    });
+    await this.writePayload(name, AesGcmSealer.seal(value, key));
   }
 
   /**
@@ -223,6 +215,7 @@ export class CryptoVault implements VaultPort {
   public async close(): Promise<void> {
     this.cache.clear();
     this.key = undefined;
+    this.legacyKey = undefined;
     await this.kv.close();
   }
 }

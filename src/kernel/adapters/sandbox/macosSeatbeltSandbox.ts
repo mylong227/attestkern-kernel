@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { PosixShell } from '../../util/posixShell.ts';
+import { PathBoundary } from '../../util/pathBoundary.ts';
 
 /**
  * macOS seatbelt (sandbox-exec) OS 级沙箱后端（A2）。
@@ -55,7 +56,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
   private restrictedDecision(action: SandboxAction): SandboxDecision {
     switch (action.kind) {
       case 'file_write':
-        if (action.target.startsWith(this.workspace)) {
+        if (PathBoundary.contains(this.workspace, action.target)) {
           return { allowed: true };
         }
         return {

@@ -45,6 +45,7 @@ import { Jcs } from './jcs.ts';
 import type { ReceiptSigner } from './receiptChain.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
 import { Shape } from '../util/shapeGuard.ts';
+import { CanonicalOrder } from '../util/canonicalOrder.ts';
 
 /** 构造选项。 */
 export interface BuildExecutionCertificateOptions {
@@ -91,10 +92,13 @@ export class ExecutionCertificates {
     return createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex');
   }
 
-  /** 工具面摘要：按工具名排序后对定义做 JCS 摘要。 */
+  /** 工具面摘要：按工具名排序后对定义做 JCS 摘要。
+   * 排序用代码单元序（不用 `localeCompare`）：签名载荷必须与环境 locale 无关，
+   * 否则「自己签的证书换个环境验不过」（2026-11-07 审计 P1）。
+   */
   public static digestOf(tools: readonly ToolDefinition[]): string {
     const normalized = [...tools]
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => CanonicalOrder.compare(a.name, b.name))
       .map((tool) => ({
         name: tool.name,
         description: tool.description ?? '',
