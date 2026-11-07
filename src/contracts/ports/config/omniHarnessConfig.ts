@@ -7,6 +7,7 @@ import type { ToolPort } from '../tool/tool.ts';
 import type { ExtraTool } from '../tool/extraTool.ts';
 import type { SpillPort } from '../memory/spill.ts';
 import type { WorkerRegistryPort } from '../worker/workerRegistryPort.ts';
+import type { MediaAnalysisConfig } from '../media/mediaAnalysisConfig.ts';
 import type { UserResponder } from '../runtime/userResponder.ts';
 import type { TodoPort } from '../runtime/todo.ts';
 import type { PlanPort } from '../runtime/plan.ts';
@@ -281,6 +282,7 @@ export interface OmniHarnessConfig {
    * 十几个扁平旗标 —— 但字段仍逐个声明（不是 `Record<string, unknown>`），
    * 未知子键会被 `ConfigError` 拒绝，避免「写错了却不生效」。
    */
+  readonly media?: MediaAnalysisConfig | undefined;
   /**
    * 统一资产协议（Wave B · ADR-0009）：启用后装配 L1 资产层——类型注册表（Skill / WorkflowTemplate）
    * + 绞杀者注册表（内部持既有 `SkillRegistry`，注入路径逐位不变）+ 通用评估器。

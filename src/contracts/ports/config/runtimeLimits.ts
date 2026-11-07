@@ -70,6 +70,12 @@ export interface LspLimits {
   readonly diagnosticsTimeoutMs: number;
 }
 
+/** 媒体抽帧限额（`limits.media`）。 */
+export interface MediaLimits {
+  /** 媒体进程（ffmpeg/ffprobe）并发上限；裸 spawn 无上限，多 agent 并发抽视频会拉满 CPU。 */
+  readonly processConcurrency: number;
+}
+
 /** 浏览器（CDP / Playwright）限额（`limits.browser`）。 */
 export interface BrowserLimits {
   /** Playwright 动作（click/fill/wait_for 等）的缺省超时（毫秒）。 */
@@ -95,6 +101,7 @@ export interface RuntimeLimitsConfig {
   readonly tools?: Partial<ToolsLimits> | undefined;
   readonly browser?: Partial<BrowserLimits> | undefined;
   readonly lsp?: Partial<LspLimits> | undefined;
+  readonly media?: Partial<MediaLimits> | undefined;
   readonly maintenance?: Partial<MaintenanceLimits> | undefined;
 }
 
@@ -105,5 +112,6 @@ export interface ResolvedRuntimeLimits {
   readonly tools: ToolsLimits;
   readonly browser: BrowserLimits;
   readonly lsp: LspLimits;
+  readonly media: MediaLimits;
   readonly maintenance: MaintenanceLimits;
 }

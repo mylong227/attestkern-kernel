@@ -9,6 +9,7 @@
 
 import type { SubagentPortsShape } from '../subagent/subagentPortsShape.ts';
 import type { SubagentOptions } from '../subagent/subagentOptions.ts';
+import type { MediaStack } from '../media/mediaStack.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 
 /** 子智能体端口种子（缺 tools，待注册表构造完成后回填）。 */
@@ -25,4 +26,9 @@ export type SubagentPortSeed = Omit<SubagentPortsShape, 'tools'> & {
    * 缺省 undefined ⇒ 消费者取 `defaults/limits.json` 的出厂值。
    */
   readonly limits?: RuntimeLimitsConfig | undefined;
+  /**
+   * 已装配的媒体抽帧栈（M22 迁回，恢复原设计：`resolveTools` 的种子注释「含媒体抽帧栈」）。
+   * 恒装配（GIF 路径零外部依赖），`view_image` / `view_media` 据此注册；缺省 undefined ⇒ 工具不注册。
+   */
+  readonly media?: MediaStack | undefined;
 };

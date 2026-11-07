@@ -78,6 +78,8 @@ import {
   LspCodeActionTool,
   LspWorkspaceSymbolsTool,
 } from '../adapters/tool/lsp/lspTools.ts';
+import { ViewImageTool } from '../adapters/tool/media/viewImageTool.ts';
+import { ViewMediaTool } from '../adapters/tool/media/viewMediaTool.ts';
 import type { LspPort } from '../../contracts/ports/tool/lsp.ts';
 import { AgentIdentityTool } from '../adapters/tool/meta/agentIdentityTool.ts';
 import { PolicyEvalTool } from '../adapters/tool/meta/policyEvalTool.ts';
@@ -381,6 +383,18 @@ export class ConfigToolRegistry {
     if (costBudget !== undefined) {
       const budgetTool = new BudgetStatusTool(costBudget);
       registry.register(budgetTool.definition, (call, ctx) => budgetTool.handle(call, ctx));
+    }
+    // M22 媒体抽帧：view_image / view_media——栈恒装配（GIF 路径零外部依赖），故媒体工具恒注册；
+    // 种子无媒体栈（手工装配路径）时按「工具不在清单里」处理，主循环零侵入。
+    if (seed.media !== undefined) {
+      const viewImageTool = new ViewImageTool(seed.workspaceRoot);
+      const viewMediaTool = new ViewMediaTool({
+        workspaceRoot: seed.workspaceRoot,
+        extractor: seed.media.extractor,
+        options: seed.media.options,
+      });
+      registry.register(viewImageTool.definition, (call, ctx) => viewImageTool.handle(call, ctx));
+      registry.register(viewMediaTool.definition, (call, ctx) => viewMediaTool.handle(call, ctx));
     }
     // #S32 LSP 代码导航：go_to_definition / find_references / hover / status（仅当配置了语言服务器端口时注册，主循环零侵入）。
     if (lsp !== undefined) {

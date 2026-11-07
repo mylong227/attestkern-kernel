@@ -18,6 +18,7 @@ import { limitsConfigValidator } from './limitsConfigValidator.ts';
 import { CapabilityConfigValidator } from './capabilityConfigValidator.ts';
 import { RbacConfigValidator } from './rbacConfigValidator.ts';
 import { decisionEngineConfigValidator } from './decisionEngineConfigValidator.ts';
+import { mediaConfigValidator } from './mediaConfigValidator.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { McpAuthConfigValidator } from './mcpAuthConfigValidator.ts';
 import { TextBom } from '../util/textBom.ts';
@@ -651,6 +652,8 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   // 也没有 `FileConfig` 字段 ⇒ 写进 omniharness.json 会被「未知配置项」直接拒绝（无用户面入口），
   // 只能编程注入；而编程注入的部署里 mode 从没被打开过 ⇒ 引擎恒不构造。这一段补齐配置面。
   'decisionEngine',
+  // media 段（M22 迁回）：ffmpeg/ffprobe 显式路径等（`MediaAnalysisConfig`）。
+  'media',
 ]);
 
 /**
@@ -790,6 +793,12 @@ const FIELD_VALIDATORS: ReadonlyArray<(cfg: FileConfig) => void> = [
   // 而引擎全程 fail-open ⇒ 连一行告警都不会有。
   (cfg: FileConfig): void => {
     const message = decisionEngineConfigValidator.validate(cfg);
+    if (message !== undefined) throw new ConfigError(message);
+  },
+  // media 段（M22 迁回）：只拦「写错了」——未知 key / 类型不符；数值越界由 MediaConfigResolver
+  // 收敛并在工具输出回显（与 capability/rbac 同档严格：静默忽略会让人以为媒体行为已收紧）。
+  (cfg: FileConfig): void => {
+    const message = mediaConfigValidator.validate(cfg);
     if (message !== undefined) throw new ConfigError(message);
   },
 ];

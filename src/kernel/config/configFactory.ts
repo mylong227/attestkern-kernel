@@ -34,6 +34,7 @@ import type { CorePorts } from './corePortsAssembler.ts';
 import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';
 import { CapabilityStackAssembler } from './capabilityStackAssembler.ts';
+import { MediaStackAssembler } from './mediaStackAssembler.ts';
 import { CapabilityMetadataTool } from '../adapters/tool/capability/capabilityMetadataTool.ts';
 import type { ToolCall, ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
 
@@ -75,22 +76,28 @@ export class ConfigFactory {
     const lsp = ConfigBuilder.buildLsp(partial);
     // #S33 Agent 密码学身份：配置了私钥/runtimeId 才构造 Ed25519 身份；否则 undefined（agent_identity 工具不注册）。
     const identity = ConfigBuilder.buildIdentity(partial);
-    const seed = ConfigBuilder.seedOf(
-      partial,
-      core.ports.approvals,
-      core.ports.sandbox,
-      core.ports.events,
-      core.ports.spill,
-      core.ports.spiller,
-      core.ports.escalation,
-      core.ports.elevatedSandbox,
-      memory.longTermMemory,
-      costBudget,
-      core.ports.plan,
-      core.ports.planMode,
-      core.ports.todo,
-      core.ports.userResponder,
-    );
+    // M22 媒体抽帧栈：恒装配（GIF 路径零外部依赖，「同一台机器上 GIF 可用、视频不可用」如实降级），
+    // 随种子交给工具装配层；`view_image` / `view_media` 据此注册。
+    const mediaStack = MediaStackAssembler.assemble(partial.media);
+    const seed: SubagentPortSeed = {
+      ...ConfigBuilder.seedOf(
+        partial,
+        core.ports.approvals,
+        core.ports.sandbox,
+        core.ports.events,
+        core.ports.spill,
+        core.ports.spiller,
+        core.ports.escalation,
+        core.ports.elevatedSandbox,
+        memory.longTermMemory,
+        costBudget,
+        core.ports.plan,
+        core.ports.planMode,
+        core.ports.todo,
+        core.ports.userResponder,
+      ),
+      media: mediaStack,
+    };
     const toolStack = ConfigFactory.buildToolStack(
       partial,
       seed,
@@ -234,6 +241,9 @@ export class ConfigFactory {
       // 注意：构造点在 `resolveTools(partial, …)`（读 partial），而**消费点读 ResolvedConfig**——
       // 两处都要有，缺一个就会出现「装配了但读不到配置」的半接线形态。
       decisionEngine: partial.decisionEngine,
+      // 媒体段（M22 迁回）：`media` 字段此前漏透传出过事（服务端配置页 / ConfigRebase 消费），
+      // 显式透传到 ResolvedConfig 保持同一纪律。
+      media: partial.media,
       // 运维限制段（2026-10-30 数据化）：HTTP/预览源的超时、连接数、体积上限。
       // 消费点读 ResolvedConfig（`cliServerCmds` 把它交给 `HttpServer`），未配置时消费方取
       // `defaults/limits.json` 出厂值 ⇒ 零配置行为与迁移前逐字一致。

@@ -12,6 +12,7 @@ import type {
   HttpLimits,
   LspLimits,
   MaintenanceLimits,
+  MediaLimits,
   PreviewLimits,
   ResolvedRuntimeLimits,
   RuntimeLimitsConfig,
@@ -84,6 +85,7 @@ export class RuntimeLimits {
       tools: this.resolveTools(config?.tools, env),
       browser: this.resolveBrowser(config?.browser, env),
       lsp: this.resolveLsp(config?.lsp, env),
+      media: this.resolveMedia(config?.media, env),
       maintenance: this.resolveMaintenance(config?.maintenance, env),
     };
   }
@@ -99,6 +101,7 @@ export class RuntimeLimits {
       tools: this.resolveTools(undefined, {}),
       browser: this.resolveBrowser(undefined, {}),
       lsp: this.resolveLsp(undefined, {}),
+      media: this.resolveMedia(undefined, {}),
       maintenance: this.resolveMaintenance(undefined, {}),
     };
   }
@@ -245,6 +248,20 @@ export class RuntimeLimits {
    * @param env 环境变量表。
    * @returns 完整 lsp 限额。
    */
+  /**
+   * 解析 media 段（ffmpeg/ffprobe 并发上限）。
+   *
+   * **env 语义**：`OMNI_MEDIA_PROCESS_CONCURRENCY` 由调用点的 `LimitEnv` 宽松解释
+   * （写错回落默认），数据里的 env 字段只作文档声明；配置段是严格层。
+   */
+  private resolveMedia(
+    overrides: Partial<MediaLimits> | undefined,
+    env: Readonly<Record<string, string | undefined>>,
+  ): MediaLimits {
+    return {
+      processConcurrency: this.value('media', 'processConcurrency', overrides?.processConcurrency, env),
+    };
+  }
   private resolveLsp(
     overrides: Partial<LspLimits> | undefined,
     env: Readonly<Record<string, string | undefined>>,

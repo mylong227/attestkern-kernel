@@ -21,7 +21,7 @@ export interface LimitBound {
 
 /** 限制段名（数据文件顶层键 / 配置段键）。 */
 export type LimitSection =
-  'http' | 'preview' | 'tools' | 'browser' | 'lsp' | 'maintenance';
+  'http' | 'preview' | 'media' | 'tools' | 'browser' | 'lsp' | 'maintenance';
 
 /** 结构定义：段 → 键 → 合法区间。 */
 export const LIMIT_SCHEMA: Readonly<Record<LimitSection, Readonly<Record<string, LimitBound>>>> =
@@ -38,6 +38,9 @@ export const LIMIT_SCHEMA: Readonly<Record<LimitSection, Readonly<Record<string,
       headersTimeoutMs: { min: 1, max: 86_400_000 },
       requestTimeoutMs: { min: 1, max: 86_400_000 },
       maxConnections: { min: 1, max: 100_000 },
+    }),
+    media: Object.freeze({
+      processConcurrency: { min: 1, max: 64 },
     }),
     tools: Object.freeze({
       webFetchTimeoutMs: { min: 1, max: 300_000 },
@@ -76,6 +79,7 @@ export const LIMIT_ENTRY_KEYS: ReadonlySet<string> = new Set(['value', 'env', 'n
 export const LIMIT_SECTIONS: readonly LimitSection[] = [
   'http',
   'preview',
+  'media',
   'tools',
   'browser',
   'lsp',

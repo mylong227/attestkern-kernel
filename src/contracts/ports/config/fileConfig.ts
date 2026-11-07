@@ -1,4 +1,5 @@
 import type { ModelAdapterId } from '../model/modelAdapterId.ts';
+import type { MediaAnalysisConfig } from '../media/mediaAnalysisConfig.ts';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicyConfig.ts';
 import type { RbacConfig } from './rbacConfig.ts';
 import type { SkillEntry } from '../skill/skillEntry.ts';
@@ -182,6 +183,7 @@ export interface FileConfig {
    * 逐字段校验见 `MediaConfigValidator`（未知 key / 类型不符一律拒绝启动），
    * 数值越界则由 `MediaConfigResolver` 收敛并在工具输出回显生效值。
    */
+  readonly media?: MediaAnalysisConfig;
   /**
    * 统一资产协议段（Wave B · ADR-0009）：启用后装配 L1 资产层（类型注册表 + 绞杀者注册表 + 评估器），
    * 技能与工作流模板成为同一协议下的资产。缺省关，零行为变更。

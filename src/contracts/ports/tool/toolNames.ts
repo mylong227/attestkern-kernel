@@ -134,6 +134,8 @@ export const TOOL_NAMES = {
   /** 代码动作。 */
   lspCodeAction: 'lsp_code_action',
   /** 工作区符号。 */
+  viewImage: 'view_image',
+  viewMedia: 'view_media',
   lspWorkspaceSymbols: 'lsp_workspace_symbols',
 } as const;
 

@@ -48,6 +48,12 @@
       "notes": "预览源并发连接上限（右栏 iframe 是唯一消费者，64 足够）。"
     }
   },
+  "media": {
+    "processConcurrency": {
+      "value": 4,
+      "notes": "媒体抽帧（ffmpeg/ffprobe）并发进程上限：裸 spawn 无上限，多 agent 并发抽视频会拉满 CPU。env（OMNI_MEDIA_PROCESS_CONCURRENCY）仍由 LimitEnv 宽松解释。M22 自 attic 迁回。"
+    }
+  },
   "tools": {
     "webFetchTimeoutMs": {
       "value": 30000,
