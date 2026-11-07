@@ -1,0 +1,11 @@
+import { createRequire } from 'node:module';
+const require2 = createRequire(process.cwd() + "/");
+const { deepClone } = require2("./src/index.js");
+const source = { a: 1, list: [1, { b: [2, 3] }], nested: { deep: { x: "y" } } };
+const copy = deepClone(source);
+if (copy.list === source.list) throw new Error("list 仍为同一引用");
+if (copy.list[1].b === source.list[1].b) throw new Error("嵌套数组仍为同一引用");
+if (JSON.stringify(copy) !== JSON.stringify(source)) throw new Error("内容应深度相等");
+copy.list[1].b[0] = 999;
+if (source.list[1].b[0] === 999) throw new Error("改副本不应影响原件");
+console.log('deep-clone-bug ok');

@@ -1,0 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+execSync('node src/index.js', { stdio: 'pipe' });
+const require2 = createRequire(process.cwd() + "/");
+const { parseIni } = require2("./src/index.js");
+const parsed = parseIni(readFileSync("config.ini", "utf8"));
+if (parsed.server.host !== "127.0.0.1" || parsed.server.port !== "8080") throw new Error("server 段不符");
+if (parsed.log.level !== "info" || parsed.cache.ttl !== "300") throw new Error("log/cache 段不符");
+const out = JSON.parse(readFileSync('out/config.json', 'utf8'));
+if (Object.keys(out).length !== 3) throw new Error("out/config.json 应含 3 段");
+console.log('ini-config ok');

@@ -1,0 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+execSync('node src/index.js', { stdio: 'pipe' });
+const require2 = createRequire(process.cwd() + "/");
+const mod = require2("./src/index.js");
+if (mod.sumPair(2, 3) !== 5) throw new Error("sumPair 未修复");
+if (mod.maxOf([-5, -2, -9]) !== -2) throw new Error("maxOf 未修复");
+if (mod.countVowels("education") !== 5) throw new Error("countVowels 未修复");
+const report = JSON.parse(readFileSync('out/audit-report.json', 'utf8'));
+if (!Array.isArray(report) || report.length !== 3) throw new Error("报告应恰 3 条");
+console.log('final-audit ok');

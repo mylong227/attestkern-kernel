@@ -1,0 +1,10 @@
+import { createRequire } from 'node:module';
+const require2 = createRequire(process.cwd() + "/");
+const { render } = require2("./src/index.js");
+if (render("你好 {{name}}", { name: "世界" }) !== "你好 世界") throw new Error("变量替换不符");
+if (render("Hi {{missing}}!", {}) !== "Hi !") throw new Error("未知变量应为空串");
+const list = render("<ul>{{#each items}}<li>{{.}}</li>{{/each}}</ul>", { items: ["a", "b"] });
+if (list !== "<ul><li>a</li><li>b</li></ul>") throw new Error("each 标量不符：" + list);
+const rows = render("{{#each users}}{{.name}};{{/each}}", { users: [{ name: "a" }, { name: "b" }] });
+if (rows !== "a;b;") throw new Error("each 字段不符：" + rows);
+console.log('template-render ok');

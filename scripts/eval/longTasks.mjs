@@ -18,7 +18,8 @@
  *   fixtures/<repo>/ 合成仓库
  *   verifiers/<id>.mjs  机械验收器；solutions/<id>.js + <id>.README.md  参考解
  */
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { LongTaskCatalog, LongTaskRunPlan, LongTaskSelfCheck } from '../../dist/kernel/eval/longTaskCatalog.js';
@@ -53,12 +54,15 @@ const main = async () => {
   }
 
   if (options.selfCheck) {
+    // 沙箱放系统临时目录：避免落在仓库内被根 package.json 的 "type":"module" 波及成 ESM。
+    const rootDir = mkdtempSync(join(tmpdir(), 'long-tasks-selfcheck-'));
     const report = await LongTaskSelfCheck.run({
       specs,
       tasksDir: options.tasksDir,
-      rootDir: join('.audit', 'long-tasks-selfcheck'),
+      rootDir,
     });
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    rmSync(rootDir, { recursive: true, force: true });
     if (!report.ok) process.exitCode = 1;
     return;
   }

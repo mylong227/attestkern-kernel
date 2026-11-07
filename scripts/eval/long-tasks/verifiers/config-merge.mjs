@@ -1,0 +1,12 @@
+import { createRequire } from 'node:module';
+const require2 = createRequire(process.cwd() + "/");
+const { deepMerge } = require2("./src/index.js");
+const base = { a: 1, nested: { x: 1, y: 2 }, list: [1, 2], keep: true };
+const merged = deepMerge(base, { nested: { y: 9 }, list: [3], added: "n" });
+if (merged.nested.x !== 1 || merged.nested.y !== 9) throw new Error("递归合并不符");
+if (JSON.stringify(merged.list) !== JSON.stringify([3])) throw new Error("数组应整体替换");
+if (merged.keep !== true || merged.added !== "n") throw new Error("保留/新增不符");
+if (base.nested.y !== 2 || base.list.length !== 2) throw new Error("不得修改入参");
+const skipped = deepMerge({ a: 1 }, { a: undefined });
+if (skipped.a !== 1) throw new Error("undefined 应跳过");
+console.log('config-merge ok');

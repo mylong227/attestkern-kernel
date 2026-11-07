@@ -71,7 +71,7 @@
 | M21 迁移桥显式化（通配 → 承诺闭包，底稿 [RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)） | ✅ done | 12 h | m21-explicit-exports, m21-generator-source |
 | M22 认知域重入（plugin / eval / media 迁回，裁决见 ARCHITECTURE §7.4） | ✅ done | 20 h | m22-eval, m22-media, m22-plugin |
 | M23 断线清偿（盘点 6 缺失 + 5 畸形，审计在案） | ✅ done | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
-| M24 评测闭环与收尾（fixture 重建 / 漂移清偿 / 文档账实） | ⏳ open | 10 h | m24-fixtures-rebuilt, m24-drift-cleaned, m24-docs-truth |
+| M24 评测闭环与收尾（fixture 重建 / 漂移清偿 / 文档账实） | ✅ done | 10 h | m24-fixtures-rebuilt, m24-drift-cleaned, m24-docs-truth |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -347,6 +347,25 @@ qec.repair 损坏数据）。20 个长任务合成 fixture 未随档幸存，如
 > 三条 gate 把「链上每一跳的引用事实」钉进 plan:check，同类回归自此红灯。③教训回收：本仓
 > 自己的「声明未接线」病在 M9/M19 各清过一轮后仍有存量，根因是新能力接线时只看「消费点编译过」
 > 不问「用户配置到没到」——ssrfPolicy 判据按「用户配置 → 出站拦截」整链写，是这类判据的模板。
+
+### M24 评测闭环与收尾（fixture 重建 / 漂移清偿 / 文档账实）✅
+
+**目标**：清偿 M22 的最大遗留（长任务 fixture 未随档幸存）+ M23 审计的剩余漂移与文档账实，
+让 eval 口径库从「代码通、数据缺」变成**端到端可跑**。
+
+| 工作项 | 状态 |
+| ------ | ---- |
+| fixture 重建：规格驱动生成器 `scripts/eval/materialize-fixtures.mjs` + 23 个合成任务（tasks/fixtures/verifiers/solutions 四件套，超原 20 计划） | ✅（本 commit）：四族覆盖（结构化进度×5 / 库实现×5 / 修 bug×5 / 跨文件状态×8）；fixture 自带 `package.json {"type":"commonjs"}`（防沙箱被宿主 "type":"module" 波及）；**self-check 23/23 全绿**（参考解全部过机械验收）；dry-run 可用 |
+| 消费侧字面量漂移清偿 | ✅：toolResultSpiller（DEFAULT_EXEMPT/COMPRESSED_TOOLS）、provenanceTracker（UNTRUSTED_TOOLS）、subagentTypes（SUBAGENT_TOOL_NAME）、acpQuestionUplink（ask_user 上行）全部收敛 TOOL_NAMES——gate `m24-drift-cleaned` 永久把守 |
+| 文档账实 | ✅：README「createOmniKernel 符号不存在」核实为**审计误报**（M21 后 README 已用真名），gate `m24-docs-truth` 锁定 README↔代码符号一致 |
+
+> M24 复盘：①fixture 生成的三连坑全部由 self-check 判据当场抓获（沙箱被宿主 "type":"module"
+> 波及成 ESM → fixture 自带 package.json 钉死 CJS；三个解漏 import node:path；Kahn 同层排序
+> 期望序写错）——「参考解必须过机械验收」的自检设计把生成器的每个 bug 变成红灯，这正是
+> 该判据存在的意义。②评测闭环至此端到端：23 任务可 dry-run / self-check / 跑分（跑分自动化
+> 仍待应用仓 CLI，诚实边界在 runner 头注）。③应用侧 kernel-compat 退役为跨仓动作（需内核
+> 发版 + 应用升级回归），不在本里程碑——内核侧已备齐（plugin/media/eval 能力面 + 承诺闭包
+> 扩展按 M21 流程随应用消费添加）。
 
 ---
 

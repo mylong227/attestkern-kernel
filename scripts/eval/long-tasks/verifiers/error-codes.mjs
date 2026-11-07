@@ -1,0 +1,12 @@
+import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+execSync('node src/index.js', { stdio: 'pipe' });
+const require2 = createRequire(process.cwd() + "/");
+const { toCode } = require2("./src/index.js");
+if (toCode("network timeout") !== "E1") throw new Error("精确匹配不符");
+if (toCode("never seen before") !== "E4") throw new Error("未命中应生成 E4");
+if (toCode("never seen before") !== "E4") throw new Error("纯函数：重复调用不得递增");
+const mapped = JSON.parse(readFileSync('out/mapped.json', 'utf8'));
+if (mapped[2].code !== "E4") throw new Error("out 样例码不符");
+console.log('error-codes ok');

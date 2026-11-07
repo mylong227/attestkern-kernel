@@ -2,6 +2,12 @@
 
 ## 0.1.0-alpha.10 — 未发布
 
+### Added（M24 评测闭环与收尾，2026-11-07）
+
+- **长任务 fixture 重建**（M22 最大遗留）：规格驱动生成器 + 23 个合成任务四件套（tasks/fixtures/verifiers/solutions），四族覆盖（结构化进度/库实现/修 bug/跨文件状态）；fixture 自带 `package.json`（type=commonjs）防沙箱 ESM 污染；**self-check 23/23 全绿**（参考解全过机械验收），dry-run 可用，跑分自动化仍待应用仓 CLI。
+- 消费侧字面量漂移清偿：四文件策略表（toolResultSpiller/provenanceTracker/subagentTypes/acpQuestionUplink）全部收敛 TOOL_NAMES 单一来源（gate 永久把守）。
+- 文档账实：README↔代码符号一致性 gate 锁定（「createOmniKernel 不存在」核实为审计误报）。
+
 ### Fixed（M23 断线清偿：盘点 6 缺失 + 5 畸形，2026-11-07）
 
 - **ssrfPolicy 接线（安全级）**：用户配置的出站策略表此前声明/校验/透传三层齐全但运行时
