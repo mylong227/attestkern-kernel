@@ -294,7 +294,10 @@
     "./protocols/mcp/mcpSseResponseTransport.js": "./dist/protocols/mcp/mcpSseResponseTransport.js",
     "./protocols/mcp/mcpStatelessClient.js": "./dist/protocols/mcp/mcpStatelessClient.js",
     "./protocols/mcp/mcpStdioTransport.js": "./dist/protocols/mcp/mcpStdioTransport.js",
-    "./protocols/mcp/mcpToolMapper.js": "./dist/protocols/mcp/mcpToolMapper.js"
+    "./protocols/mcp/mcpToolMapper.js": "./dist/protocols/mcp/mcpToolMapper.js",
+    "./contracts/ports/plugin/applyProfileResult.js": "./dist/contracts/ports/plugin/applyProfileResult.js",
+    "./contracts/ports/plugin/pluginManifest.js": "./dist/contracts/ports/plugin/pluginManifest.js",
+    "./contracts/ports/plugin/pluginProfile.js": "./dist/contracts/ports/plugin/pluginProfile.js"
   },
   "files": [
     "dist",
