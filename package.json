@@ -302,7 +302,22 @@
     "./contracts/ports/plugin/plugin.js": "./dist/contracts/ports/plugin/plugin.js",
     "./contracts/ports/media/mediaAnalysisConfig.js": "./dist/contracts/ports/media/mediaAnalysisConfig.js",
     "./kernel/plugin/permissionDeniedError.js": "./dist/kernel/plugin/permissionDeniedError.js",
-    "./kernel/plugin/zip.js": "./dist/kernel/plugin/zip.js"
+    "./kernel/plugin/zip.js": "./dist/kernel/plugin/zip.js",
+    "./kernel/rpc/jsonRpc.js": "./dist/kernel/rpc/jsonRpc.js",
+    "./kernel/transport/lineTransport.js": "./dist/kernel/transport/lineTransport.js",
+    "./kernel/transport/wsFrameCodec.js": "./dist/kernel/transport/wsFrameCodec.js",
+    "./kernel/transport/wsConnection.js": "./dist/kernel/transport/wsConnection.js",
+    "./kernel/adapters/approval/askApproval.js": "./dist/kernel/adapters/approval/askApproval.js",
+    "./kernel/adapters/approval/planApproval.js": "./dist/kernel/adapters/approval/planApproval.js",
+    "./kernel/adapters/approval/guardianApproval.js": "./dist/kernel/adapters/approval/guardianApproval.js",
+    "./kernel/adapters/approval/guardianPrompt.js": "./dist/kernel/adapters/approval/guardianPrompt.js",
+    "./kernel/adapters/approval/builtinApprovalRules.js": "./dist/kernel/adapters/approval/builtinApprovalRules.js",
+    "./kernel/adapters/escalation/askEscalation.js": "./dist/kernel/adapters/escalation/askEscalation.js",
+    "./kernel/adapters/escalation/autoEscalation.js": "./dist/kernel/adapters/escalation/autoEscalation.js",
+    "./kernel/adapters/event/compositeEventPort.js": "./dist/kernel/adapters/event/compositeEventPort.js",
+    "./kernel/adapters/kv/memoryKv.js": "./dist/kernel/adapters/kv/memoryKv.js",
+    "./kernel/adapters/kv/jsonFileKv.js": "./dist/kernel/adapters/kv/jsonFileKv.js",
+    "./kernel/adapters/kv/sqliteKv.js": "./dist/kernel/adapters/kv/sqliteKv.js"
   },
   "files": [
     "dist",
