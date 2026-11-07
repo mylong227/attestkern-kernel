@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type {
   FailureReflection,
   FailureReflectionPort,
 } from '../../../contracts/ports/memory/failureReflection.ts';
+import { JsonlBoundedLog } from '../../util/jsonlBoundedLog.ts';
 
 /** 存储选项。 */
 export interface FailureReflectionStoreOptions {
@@ -29,6 +29,8 @@ export class FailureReflectionStore implements FailureReflectionPort {
   private readonly now: () => Date;
   /** 存储路径。 */
   private readonly path: string;
+  /** 有界 JSONL 读写（单一口径）。 */
+  private readonly log: JsonlBoundedLog<FailureReflection>;
 
   /**
    * @param workspaceRoot 工作区根。
@@ -38,6 +40,7 @@ export class FailureReflectionStore implements FailureReflectionPort {
     this.maxEntries = Math.max(1, Math.floor(options.maxEntries ?? 50));
     this.now = options.now ?? (() => new Date());
     this.path = options.path ?? join(workspaceRoot, '.omniharness', 'failure-reflections.jsonl');
+    this.log = new JsonlBoundedLog(this.path, this.maxEntries, FailureReflectionStore.isEntry);
   }
 
   /**
@@ -86,39 +89,17 @@ export class FailureReflectionStore implements FailureReflectionPort {
    * 读取全部条目（坏行跳过；文件不存在返回空）。
    * @returns 反思数组
    */
-  private async read(): Promise<FailureReflection[]> {
-    let text: string;
-    try {
-      text = await readFile(this.path, 'utf8');
-    } catch {
-      return [];
-    }
-    const out: FailureReflection[] = [];
-    for (const line of text.split(/\r?\n/u)) {
-      if (line.trim() === '') continue;
-      try {
-        const row = JSON.parse(line) as FailureReflection;
-        if (FailureReflectionStore.isEntry(row)) out.push(row);
-      } catch {
-        // 坏行跳过：反思是增强，不是主状态。
-      }
-    }
-    return out;
+  private async read(): Promise<readonly FailureReflection[]> {
+    return this.log.read();
   }
 
   /**
-   * 原子写入（先写 tmp 再 rename）。
+   * 原子写入（委托 {@link JsonlBoundedLog}）。
    * @param entries 条目
    * @returns 无返回值
    */
   private async write(entries: readonly FailureReflection[]): Promise<void> {
-    await mkdir(dirname(this.path), { recursive: true });
-    const tmp = `${this.path}.tmp`;
-    await writeFile(tmp, entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n', {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-    await rename(tmp, this.path);
+    await this.log.write(entries);
   }
 
   /**

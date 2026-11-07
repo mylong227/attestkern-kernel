@@ -1,10 +1,10 @@
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type {
   ProcessRewardPort,
   StepRewardSample,
   StepRewardStats,
 } from '../../../contracts/ports/memory/processReward.ts';
+import { JsonlBoundedLog } from '../../util/jsonlBoundedLog.ts';
 
 /** 存储选项。 */
 export interface ProcessRewardStoreOptions {
@@ -25,6 +25,8 @@ export class ProcessRewardStore implements ProcessRewardPort {
   private readonly maxEntries: number;
   /** 存储路径。 */
   private readonly path: string;
+  /** 有界 JSONL 读写（单一口径）。 */
+  private readonly log: JsonlBoundedLog<StepRewardSample>;
 
   /**
    * @param workspaceRoot 工作区根。
@@ -33,6 +35,7 @@ export class ProcessRewardStore implements ProcessRewardPort {
   public constructor(workspaceRoot: string, options: ProcessRewardStoreOptions = {}) {
     this.maxEntries = Math.max(1, Math.floor(options.maxEntries ?? 500));
     this.path = options.path ?? join(workspaceRoot, '.omniharness', 'step-rewards.jsonl');
+    this.log = new JsonlBoundedLog(this.path, this.maxEntries, ProcessRewardStore.isSample);
   }
 
   /**
@@ -41,7 +44,7 @@ export class ProcessRewardStore implements ProcessRewardPort {
    * @returns 无返回值
    */
   public async record(sample: StepRewardSample): Promise<void> {
-    const entries = await this.read();
+    const entries = [...(await this.read())];
     entries.push({
       ...sample,
       targets: [...sample.targets],
@@ -97,43 +100,17 @@ export class ProcessRewardStore implements ProcessRewardPort {
    * 读取条目（坏行跳过；文件不存在为空）。
    * @returns 样本数组
    */
-  private async read(): Promise<StepRewardSample[]> {
-    let text: string;
-    try {
-      text = await readFile(this.path, 'utf8');
-    } catch {
-      return [];
-    }
-    const out: StepRewardSample[] = [];
-    for (const line of text.split(/\r?\n/u)) {
-      if (line.trim() === '') continue;
-      try {
-        const row = JSON.parse(line) as StepRewardSample;
-        if (ProcessRewardStore.isSample(row)) out.push(row);
-      } catch {
-        // 坏行跳过：过程奖励是增强数据，不是主状态。
-      }
-    }
-    return out;
+  private async read(): Promise<readonly StepRewardSample[]> {
+    return this.log.read();
   }
 
   /**
-   * 原子写入。
+   * 原子写入（委托 {@link JsonlBoundedLog}）。
    * @param entries 条目
    * @returns 无返回值
    */
   private async write(entries: readonly StepRewardSample[]): Promise<void> {
-    await mkdir(dirname(this.path), { recursive: true });
-    const tmp = `${this.path}.tmp`;
-    await writeFile(
-      tmp,
-      entries.map((entry) => JSON.stringify(entry)).join('\n') + (entries.length > 0 ? '\n' : ''),
-      {
-        encoding: 'utf8',
-        mode: 0o600,
-      },
-    );
-    await rename(tmp, this.path);
+    await this.log.write(entries);
   }
 
   /**

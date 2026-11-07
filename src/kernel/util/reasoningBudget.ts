@@ -1,7 +1,8 @@
 import type { ModelRole } from '../../contracts/ports/model/modelRole.ts';
+import type { ReasoningEffort } from '../../contracts/ports/model/reasoningEffort.ts';
 
-/** 推理强度合法档位（与配置/厂商预设一致）。 */
-export type ReasoningEffort = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+/** 推理强度合法档位（统一来源见 contracts/ports/model/reasoningEffort.ts）。 */
+export type { ReasoningEffort };
 
 /**
  * 推理预算分层（2026-10-23，成本优化）。

@@ -26,8 +26,10 @@
  *    故未登记的档位直接抛错并列出可接受取值。
  */
 
-/** 推理档位（**与 `configError` 的 `reasoning` 枚举逐字一致**；由判据交叉核对，防两侧漂移）。 */
-export type ReasoningLevel = 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+import type { ReasoningEffort } from '../../../contracts/ports/model/reasoningEffort.ts';
+
+/** 推理档位（统一来源见 contracts/ports/model/reasoningEffort.ts）。 */
+export type ReasoningLevel = ReasoningEffort;
 
 /** 各通路的线体片段工厂。 */
 export class ModelReasoningEfforts {

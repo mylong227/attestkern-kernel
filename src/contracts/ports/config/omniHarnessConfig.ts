@@ -23,6 +23,7 @@ import type { DecisionEngineConfig } from './decisionEngineConfig.ts';
 import type { DecisionEngine } from '../decision/decisionEngine.ts';
 import type { EnforcementMode } from '../security/enforcementMode.ts';
 import type { ContentTrustTier } from '../security/trustTier.ts';
+import type { ReasoningEffort } from '../model/reasoningEffort.ts';
 import type { EvolutionRlvrConfig } from './evolutionRlvrConfig.ts';
 import type { CapabilityConfig } from './capabilityConfig.ts';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicyConfig.ts';
@@ -65,7 +66,7 @@ export interface OmniHarnessConfig {
    *
    * 7 档与配置文件校验器 `ENUM_VALUES.reasoning`、厂商预设清单一致（原 5 档类型与之不符，见 `configFile.ts` 同名字段）。
    */
-  readonly reasoning?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max' | undefined;
+  readonly reasoning?: ReasoningEffort | undefined;
   readonly sandbox?: SandboxPort | undefined;
   readonly events?: EventPort | undefined;
   readonly tools?: ToolPort | undefined;

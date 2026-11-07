@@ -1,4 +1,5 @@
 import type { ModelAdapterId } from '../model/modelAdapterId.ts';
+import type { ReasoningEffort } from '../model/reasoningEffort.ts';
 import type { MediaAnalysisConfig } from '../media/mediaAnalysisConfig.ts';
 import type { PluginConfig } from './pluginConfig.ts';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicyConfig.ts';
@@ -47,7 +48,7 @@ export interface FileConfig {
    * （`providerPresets.reasoningEffort`）早已接受 7 档——两侧不一致会把合法取值卡在类型边界外，
    * 使「文件配置 → CLI」的映射无法类型安全地透传。此处统一为 7 档（**放宽类型，不改校验白名单**）。
    */
-  readonly reasoning?: 'none' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+  readonly reasoning?: ReasoningEffort;
   readonly sandbox?:
     | 'passthrough'
     | 'policy'

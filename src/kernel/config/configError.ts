@@ -8,6 +8,7 @@
 import type { FileConfig } from './configFile.ts';
 import type { SkillEntry } from '../skill/skill.ts';
 import { MODEL_ADAPTER_IDS } from '../../contracts/ports/model/modelAdapterId.ts';
+import { REASONING_EFFORTS } from '../../contracts/ports/model/reasoningEffort.ts';
 import { OmniError, ErrorCode } from '../../contracts/errors/omniError.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -573,7 +574,7 @@ const ENUM_VALUES: Readonly<Record<string, readonly string[]>> = {
   // 此处列并集作为"全局合法值"，保证用户在不同厂商切换时旧配置不爆 configLayer；
   // 具体厂商的合法值由 openaiCompatibleModel.bodyOf 在拼 wire 时再次校验，
   // 不在该厂商列表里的值会被清空（避免端点 400 "unknown variant"）。
-  reasoning: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+  reasoning: [...REASONING_EFFORTS],
   sandbox: [
     'passthrough',
     'policy',

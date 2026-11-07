@@ -199,8 +199,8 @@ export class ModelRouter implements ModelPort {
     const cost =
       pricing === undefined
         ? 0
-        : (promptTokens / 1000) * pricing.inputPer1k +
-          (completionTokens / 1000) * pricing.outputPer1k;
+        : (promptTokens / 1_000_000) * pricing.inputPer1M +
+          (completionTokens / 1_000_000) * pricing.outputPer1M;
     this.spend.set(model, (this.spend.get(model) ?? 0) + cost);
   }
 

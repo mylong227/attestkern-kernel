@@ -1,4 +1,5 @@
 import { ArrayAt } from './arrayAt.ts';
+import { LcsTable } from './lcsTable.ts';
 /**
  * 行级 unified diff（无第三方依赖，diff 渲染）。
  *
@@ -20,9 +21,6 @@ export interface DiffHunk {
   readonly afterCount: number;
   readonly ops: readonly DiffOp[];
 }
-
-/** LCS 表单元格上限：超出则退化，避免大文件平方级开销。 */
-const MAX_LCS_CELLS = 2_000_000;
 
 /** 默认上下文行数（unified diff 惯例）。 */
 export const DEFAULT_CONTEXT_LINES = 3;
@@ -104,20 +102,7 @@ export class UnifiedDiff {
 
   /** LCS 后缀表；规模超限时返回 undefined 交由调用方退化。 */
   private lcsTable(a: readonly string[], b: readonly string[]): Uint32Array | undefined {
-    const width = b.length + 1;
-    if ((a.length + 1) * width > MAX_LCS_CELLS) {
-      return undefined;
-    }
-    const table = new Uint32Array((a.length + 1) * width);
-    for (let i = a.length - 1; i >= 0; i -= 1) {
-      for (let j = b.length - 1; j >= 0; j -= 1) {
-        table[i * width + j] =
-          a[i] === b[j]
-            ? (table[(i + 1) * width + (j + 1)] ?? 0) + 1
-            : Math.max(table[(i + 1) * width + j] ?? 0, table[i * width + (j + 1)] ?? 0);
-      }
-    }
-    return table;
+    return LcsTable.build(a, b);
   }
 
   /** 沿 LCS 表回溯出操作序列。 */

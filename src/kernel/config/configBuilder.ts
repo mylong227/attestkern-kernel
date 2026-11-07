@@ -13,6 +13,8 @@ import {
   type RouterStrategy,
 } from '../adapters/model/modelRouter.ts';
 import { ConfigError } from './configError.ts';
+import type { ModelRouterEntryConfig } from '../../contracts/ports/config/modelRouterEntryConfig.ts';
+import type { RoutePrice } from '../../contracts/ports/model/routePrice.ts';
 import { DefaultPromptFragments } from './defaultPromptFragments.ts';
 import type { ModelRouterConfig } from './configFile.ts';
 import { endpointDefaults } from '../util/endpointDefaults.ts';
@@ -126,6 +128,26 @@ export class ConfigBuilder {
   }
 
   /**
+   * 归一化路由条目定价为统一的每百万 token 形状。
+   *
+   * 2026-11-07 审计 P2：旧配置用 `inputPer1k/outputPer1k`（与预算面的 per1M 混用）。
+   * 读取时 ×1000 迁移；新配置直接写 `inputPer1M/outputPer1M`，两种写法不会同时生效。
+   * @param pricing 配置里的定价（两种形状之一）。
+   * @returns 统一后的 {@link RoutePrice}。
+   */
+  private static routePriceOf(
+    pricing: NonNullable<ModelRouterEntryConfig['pricing']>,
+  ): RoutePrice {
+    if ('inputPer1M' in pricing) {
+      return pricing;
+    }
+    return {
+      inputPer1M: pricing.inputPer1k * 1_000,
+      outputPer1M: pricing.outputPer1k * 1_000,
+    };
+  }
+
+  /**
    * 装配模型路由（#B4）：按 modelRouter 配置把多个底层适配器包成单一 ModelRouter。
    * entries 的 adapter 复用既有模型适配器构造逻辑（按 adapter 类型名选底层适配器，默认 mock），
    * 凭据取自环境变量（与 CLI 一致，fail-closed 缺密钥即报错）。
@@ -151,7 +173,7 @@ export class ConfigBuilder {
     const entries: ModelRouterOptions['entries'] = cfg.entries.map((entry) => ({
       adapter: this.buildRouterAdapter(entry),
       model: entry.model,
-      pricing: entry.pricing,
+      ...(entry.pricing === undefined ? {} : { pricing: ConfigBuilder.routePriceOf(entry.pricing) }),
       ...(entry.maxContextTokens !== undefined ? { maxContextTokens: entry.maxContextTokens } : {}),
     }));
     return new ModelRouter({

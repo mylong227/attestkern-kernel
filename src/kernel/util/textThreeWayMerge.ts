@@ -19,6 +19,7 @@
  * @maturityEvidence tests/unit/textThreeWayMerge.test.ts
  */
 import { TextCharacterMerge } from './textCharacterMerge.ts';
+import { LcsTable } from './lcsTable.ts';
 
 /** 合并冲突（base 行号 0 起；对外文案时转 1 起）。 */
 export interface TextMergeConflict {
@@ -153,18 +154,15 @@ export class TextThreeWayMerge {
    * @returns 编辑段。
    */
   private static diff(base: readonly string[], other: readonly string[]): LineHunk[] {
-    const rows = base.length + 1;
-    const cols = other.length + 1;
-    const dp = new Uint32Array(rows * cols);
-    for (let i = base.length - 1; i >= 0; i -= 1) {
-      for (let j = other.length - 1; j >= 0; j -= 1) {
-        const index = i * cols + j;
-        dp[index] =
-          base[i] === other[j]
-            ? (dp[(i + 1) * cols + j + 1] ?? 0) + 1
-            : Math.max(dp[(i + 1) * cols + j] ?? 0, dp[i * cols + j + 1] ?? 0);
-      }
+    // 2026-11-07 审计 P2：此前无规模上限（大文件 O(n·m) 直接吃满内存）。超限退化为
+    // 「整文件替换」——合并语义仍正确（另一侧不相交编辑会被判冲突），只是粒度变粗。
+    const dp = LcsTable.build(base, other);
+    if (dp === undefined) {
+      return base.length === 0 && other.length === 0
+        ? []
+        : [{ baseStart: 0, baseEnd: base.length, otherStart: 0, otherEnd: other.length }];
     }
+    const cols = other.length + 1;
     const hunks: LineHunk[] = [];
     let i = 0;
     let j = 0;

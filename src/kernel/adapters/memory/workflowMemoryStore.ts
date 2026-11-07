@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type { WorkflowMemoryEntry, WorkflowMemoryPort } from '../../../contracts/ports/memory/workflowMemory.ts';
+import { JsonlBoundedLog } from '../../util/jsonlBoundedLog.ts';
 
 /** 存储选项。 */
 export interface WorkflowMemoryStoreOptions {
@@ -26,6 +26,8 @@ export class WorkflowMemoryStore implements WorkflowMemoryPort {
   private readonly now: () => Date;
   /** 存储路径。 */
   private readonly path: string;
+  /** 有界 JSONL 读写（单一口径）。 */
+  private readonly log: JsonlBoundedLog<WorkflowMemoryEntry>;
 
   /**
    * @param workspaceRoot 工作区根。
@@ -35,6 +37,7 @@ export class WorkflowMemoryStore implements WorkflowMemoryPort {
     this.maxEntries = Math.max(1, Math.floor(options.maxEntries ?? 100));
     this.now = options.now ?? (() => new Date());
     this.path = options.path ?? join(workspaceRoot, '.omniharness', 'workflows.jsonl');
+    this.log = new JsonlBoundedLog(this.path, this.maxEntries, WorkflowMemoryStore.isEntry);
   }
 
   /**
@@ -50,7 +53,7 @@ export class WorkflowMemoryStore implements WorkflowMemoryPort {
       .filter((step) => step !== '')
       .slice(0, 50);
     if (normalizedTask === '' || normalizedSteps.length === 0) return;
-    const entries = await this.read();
+    const entries = [...(await this.read())];
     if (
       entries.some(
         (entry) =>
@@ -97,43 +100,17 @@ export class WorkflowMemoryStore implements WorkflowMemoryPort {
    * 读取条目（坏行跳过）。
    * @returns 条目数组
    */
-  private async read(): Promise<WorkflowMemoryEntry[]> {
-    let text: string;
-    try {
-      text = await readFile(this.path, 'utf8');
-    } catch {
-      return [];
-    }
-    const out: WorkflowMemoryEntry[] = [];
-    for (const line of text.split(/\r?\n/u)) {
-      if (line.trim() === '') continue;
-      try {
-        const row = JSON.parse(line) as WorkflowMemoryEntry;
-        if (WorkflowMemoryStore.isEntry(row)) out.push(row);
-      } catch {
-        // 坏行跳过：记忆是增强，不是主状态。
-      }
-    }
-    return out;
+  private async read(): Promise<readonly WorkflowMemoryEntry[]> {
+    return this.log.read();
   }
 
   /**
-   * 原子写入。
+   * 原子写入（委托 {@link JsonlBoundedLog}）。
    * @param entries 条目
    * @returns 无返回值
    */
   private async write(entries: readonly WorkflowMemoryEntry[]): Promise<void> {
-    await mkdir(dirname(this.path), { recursive: true });
-    const tmp = `${this.path}.tmp`;
-    await writeFile(
-      tmp,
-      entries.map((entry) => JSON.stringify(entry)).join('\n') + (entries.length > 0 ? '\n' : ''),
-      {
-        encoding: 'utf8',
-        mode: 0o600,
-      },
-    );
-    await rename(tmp, this.path);
+    await this.log.write(entries);
   }
 
   /**
