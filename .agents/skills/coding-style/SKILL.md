@@ -1,37 +1,74 @@
 ---
 name: coding-style
-description: 本项目编码宪法——凡是写代码、改代码、重构、review（.ts/.mjs 及文档内代码示例）必须先加载并逐条遵守。核心：标准 OOP 类格式（export class + 显式 public/private）、全仓禁用 function 关键字、声明式校验、无冗余、每项一 commit 且提交前 verify 全绿。即使任务没有明确提到风格也要应用。
+description: 通用编程标准 + 本仓附加铁律——凡是写代码、改代码、重构、review（.ts/.mjs 及文档内代码示例）必须先加载并逐条遵守。通用层：类与函数职责单一明确（类一句话、函数名即契约）、显式 public/private、组合优于继承、构造注入、禁 any/var、迪米特法则、命名规范。本仓附加：全仓禁 function 关键字、声明式校验、fail-closed 分层、每项一 commit 且 verify 全绿。即使任务没有明确提到风格也要应用。
 ---
 
-# 编码宪法（用户裁定，硬约束）
+# 通用编程标准（任何项目适用）
 
-## 格式：标准 OOP（逻辑一律收进类，模块 = 类 + 类型，不写自由函数）
+> 设计取向是当代主流的混合范式：用 OOP 组织结构、用纯函数与不可变数据处理逻辑；**组合优于继承**是默认写法。
+> **同步约定**：通用层（§0–§3）与用户级技能 `~/.agents/skills/universal-coding-standard/SKILL.md` 同源，
+> 改通用规则先改用户级源头再同步到这里；本仓附加铁律（§11–§17）只在本文件维护。
+
+## 0. 类模板（标准形态）
 
 ```ts
-export class Xxx {                          // 文件名 = 类名的 kebab-case
-  private constructor() {}                 // 纯静态类：禁止实例化
-  public static build(input: Input): Xxx { ... }    // 对外能力：public 显式写出
-  private static normalize(v: unknown): V { ... }   // 内部步骤：private 显式写出
-  public async open(): Promise<void> { ... }        // 有状态类：实例方法 + 实例字段
+/** 有状态类：依赖注入 + 实例方法，一句话说清单一职责。 */
+export class Ledger {                              // 文件名 = 类名的 kebab-case
+  private readonly sink: Sink;                     // 状态私有，readonly 能加尽加
+
+  /** @param sink 构造注入——禁止在方法体内 new 具体实现。 */
+  public constructor(sink: Sink) {
+    this.sink = sink;
+  }
+
+  /** 名字即契约：只做名字承诺的事，无隐藏副作用。 */
+  public append(entry: Entry): void {
+    this.sink.write(entry);
+  }
+}
+
+/** 纯静态类：无实例状态时才用，私有构造禁止实例化。 */
+export class Envelope {
+  private constructor() {}
+
+  public static seal(input: Input): Envelope { /* ... */ }
+
+  private static normalize(value: unknown): Normalized { /* ... */ }
 }
 ```
 
-1. **禁 `function` 关键字**（含 export/async/嵌套）：领域逻辑 → 类方法；确无领域归属的一次性闭包 → const 箭头。
-2. **成员修饰符全显式**：public/private/protected/static/readonly 一律写出，public 不许省略。
-3. 导出符号改名必须同步全链：子路径导出、planCheck 判据字符串、tests、scripts、docs，一处不落。
+## 1. 第一规则：职责单一且明确
 
-## 设计
+1. 类职责必须能用一句话说清且不含「和/或」，类名要体现这句话；说不清就拆。
+2. 函数名即契约：只做名字承诺的事，禁止隐藏副作用与「顺便」干活；方法体保持单一抽象层次、一屏以内。
 
-4. **声明式优先**：校验/结构/区间 = 数据 + 组合子（`Shape.objectOf` schema、`runtimeLimitsSchema.ts`）；禁止手写 typeof 链、嵌套 `.every` + 重复 cast。
-5. **第二份手写 = 收敛信号**：同类逻辑出现两处即抽共享类（先例：`EnvelopeSignature`、`Shape`）。
-6. **fail-closed 分层**：形状守卫（结构）→ 语义复核（跨字段/验签）；问题码机读，不抛裸异常。
-7. **无硬编码/无冗余/解耦**：类型住 contracts、实现住 kernel；默认值走 defaults/*.json；跨层走端口接口（ISP）；不留别名 shim。
+## 2. 形态硬规则
 
-## 纪律
+3. 成员修饰符全显式：public/private/protected/static/readonly 一律写出，public 不许省略。
+4. 禁 `any`（用 unknown 加收窄）；禁 `var`，优先 `const`。
+5. 一个文件一个主类，文件名与类名对应；公开类、公开方法与关键字段必须有 JSDoc（`@param`/`@returns`）。
+6. 依赖一律构造注入；跨模块协作面向接口；复用行为用组合，不用继承。
+7. 不可变优先：`readonly` 能加尽加，值对象做成不可变。
+8. 方法参数不超过 3 个；禁布尔旗标参数（拆方法或收成选项对象）；命令与查询分离。
+9. 控制流优先早返回、查表与多态，避免深层 if/else 嵌套；不写 `a.getB().getC()` 链式取值（迪米特法则）。
+10. 命名：类用名词、方法用动词、布尔返回用 is/has/can；禁用 Manager/Helper/Utils 兜底；同类逻辑出现第二份即抽共享类。
 
-8. 每项工作一个 conventional commit；提交前 `npm run verify` 全绿并看完整尾部输出；`plan:check` 双向对账，翻状态同 commit 带证据。
-9. Win32/Git Bash：写文件用 Write 工具；复杂替换写脚本文件再 node 执行（禁 node -e 内联转义）；管道输出防 CRLF 污染。
+## 3. 重构信号（出现即处理）
 
-## 提交前自检
+上帝类 / Feature Envy（方法大量访问别的对象的字段）/ switch 爆炸 / Utils 堆积 / 改一处要动五个文件。
 
-无 function？成员修饰符显式？同类逻辑有没有第二份？硬编码/shim/循环依赖？verify 全绿？
+---
+
+# 本仓附加铁律（omniharness-kernel）
+
+11. **禁 `function` 关键字**（含 export/async/嵌套）：领域逻辑 → 类方法；确无领域归属的一次性闭包 → const 箭头。
+12. **声明式优先**：校验/结构/区间 = 数据 + 组合子（`Shape.objectOf` schema、`runtimeLimitsSchema.ts`）；禁止手写 typeof 链、嵌套 `.every` + 重复 cast。
+13. **fail-closed 分层**：形状守卫（结构）→ 语义复核（跨字段/验签）；问题码机读，不抛裸异常。
+14. **无硬编码/无冗余/解耦**：类型住 contracts、实现住 kernel；默认值走 defaults/*.json；跨层走端口接口（ISP）；不留别名 shim。
+15. 导出符号改名必须同步全链：子路径导出、planCheck 判据字符串、tests、scripts、docs，一处不落。
+16. 每项工作一个 conventional commit；提交前 `npm run verify` 全绿并看完整尾部输出；`plan:check` 双向对账，翻状态同 commit 带证据。
+17. Win32/Git Bash：写文件用 Write 工具；复杂替换写脚本文件再 node 执行（禁 node -e 内联转义）；管道输出防 CRLF 污染。
+
+# 提交前自检
+
+类职责能一句话说清？函数名即契约、无夹带？修饰符全显式（public 不省略）？无 function（本仓）？禁 any/var？构造注入？同逻辑出现第二份？硬编码/shim/循环依赖？verify 全绿？
