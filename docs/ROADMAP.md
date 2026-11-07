@@ -682,6 +682,7 @@ headless 示例只经公开入口。
 | ---- | ---- | ---- |
 | 2026-11-07 | `m4-source-lines` 预算 134K → 138K | M26 终盘收编（36 件 src +4.6K）与 M27 SDK/打码终批（+0.9K）——契约-实现分裂清偿与 SDK 族重审；交换条件是应用仓退役 40 件影子 + kernel-compat 整目录（净迁移在应用侧兑现）。与 M11/M18 三次调整同一处置，不以删功能换数字 |
 | 2026-11-07 | M27 重审：`sdkClient`/`sdkSocket`/`webSocketSdkSocket` **迁入内核**，推翻 2026-11-03 的清零裁决 | 当年理由「外部 SDK 客户端不是内核能力，且零引用」的零引用前提已失效（真实消费者在案）；且内核 rpc 域 M26 起有服务端半边，客户端是天然配对——按「中枢 = 完整能力集」（§7.1）重裁 |
+| 2026-11-07 | M29 裁决：auditCanonical **退役**（auditChain/auditReportBuilder/auditReportVerifier 改指内核 Jcs， golden 逐字节对齐钉死；Jcs 补 MAX_DEPTH=64 深度护栏）；auditSink / auditExporter **留应用** | JSON 合法值域内两实现恒同，非法值上历史实现宽松改写会让哈希盖住被改的值——fail-closed 才是审计信任面正解；auditSink 链原语已共享内核 HashChain、轮转/布局属部署形状；auditExporter 维持 2026-11-03「导出格式属 server 层」裁决 |
 | 2026-11-07 | M26 终盘裁决：收编 rpc/transport 影子四件 + approval/escalation/event/kv 适配器 + vault/trace 族 + util/config 补全七件 + skill 签名 + asset 编解码安装器；**不迁**清单见 M26 节 | 端口已在内核契约（KvPort/AssetPackPort/ApprovalRule/EventPort/EscalationPort）而实现留应用 = 契约-实现分裂；两轮独立盘点交叉确认；迁移沿用 M22「逻辑保真 + 形态适配」纪律 |
 | 2026-11-07 | 迁移桥收窄（M2 工作项 4）**单独立项**，先做域生成器解析源设计 | 应用侧 311 处导入已全部收敛于 17 个生成域文件，删除条件接近满足；但域生成器靠 `dist` 深路径解析符号——删 `"./*"` 通配前必须先给生成器换解析源（顶层 60 位已满是硬约束）。设计先行，不在 M20 顺带做 |
 | 2026-11-03 | 本文件是**唯一规划源**；BOUNDARY 只记边界事实 | 规划与事实分离，避免两份文档各说各话 |

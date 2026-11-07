@@ -10,7 +10,7 @@
 
 - 判据：`tests/unit/jcsAuditAlignment.test.ts` 4 例（逐字 golden / 深度护栏 / fail-closed 矩阵 / 链头稳定性）。
 
-## 0.1.0-alpha.12 — 未发布
+## 0.1.0-alpha.12 — 2026-11-07（vendored tgz 发布，未 npm publish）
 
 ### Added（M28 插话词表配置化：defaults/interjection.json + omniharness.json interjection 段，2026-11-07）
 

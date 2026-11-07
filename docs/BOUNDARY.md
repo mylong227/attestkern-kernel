@@ -154,7 +154,7 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 ## 迁移桥（2026-11-03 起；alpha.9 起**通配已删、改为显式闭包**；alpha.10 起**生成器解析源 = 承诺面**）
 
 > 状态（2026-11-07，M21 全部落地 / M26 终盘收编）：`"./*.js"` / `"./*"` 通配已删除——内部路径不再自动
-> 公开。现状：`exports` 显式列出 **315 条深路径闭包**（唯一已知消费者 OmniHarness-app
+> 公开。现状：`exports` 显式列出 **330 条深路径闭包**（唯一已知消费者 OmniHarness-app
 > 的全部实际导入 + M26 预置承诺，由 `scripts/exportsClosure.mjs` 从应用源码生成，curated 子路径保留；
 > M26 起「应用消费点改写前置」成为常态——内核先把迁移能力的深路径列入承诺，应用升级时改写导入）。
 > 双向机检防漂移：内核侧每条导出必须指向存在的 dist 产物（`plan:check`
