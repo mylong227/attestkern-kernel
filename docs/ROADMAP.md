@@ -73,7 +73,7 @@
 | M23 断线清偿（盘点 6 缺失 + 5 畸形，审计在案） | ✅ done | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
 | M24 评测闭环与收尾（fixture 重建 / 漂移清偿 / 文档账实） | ✅ done | 10 h | m24-fixtures-rebuilt, m24-drift-cleaned, m24-docs-truth |
 | M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿，盘点 2026-11-07） | ✅ done | 14 h | m26-shadow-clearing, m26-adapters, m26-vault, m26-trace, m26-util-completion, m26-skill-asset, m26-steering-cache |
-| M27 兼容层清零（kernel-compat 退役 + SDK/打码终批收编 + alpha.12） | ⏳ open | 12 h | m27-sdk-client, m27-secret-redactor, m27-alpha12, m27-compat-zero |
+| M27 兼容层清零（kernel-compat 退役 + SDK/打码终批收编 + alpha.12） | ✅ done | 12 h | m27-sdk-client, m27-secret-redactor, m27-alpha12, m27-compat-zero |
 | M28 插话词表配置化（defaults/interjection.json + omniharness.json interjection 段，2026-11-07） | ✅ done | 3 h | m28-interjection-config |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
@@ -401,26 +401,31 @@ retry / quantileSketch / mimeType 等零应用形状纯工具留在应用侧，�
 > 条深路径（M21 预置形态），应用侧 kernel-compat 对应件可在下次 vendored 发版升级时
 > 退役（跨仓动作，判定清单在案）；④公开面 60/60 不变（全部新增走子路径，契约不进桶）。
 
-### M27 兼容层清零（kernel-compat 退役 + SDK/打码终批收编）⏳
+### M27 兼容层清零（kernel-compat 退役 + SDK/打码终批收编）✅
 
 **目标**：兑现「中枢 = 完整能力集」的终态——**应用侧不存在名为 kernel-compat 的目录**。
 该目录是 vendored 切换期的收容所（README 自述），M22/M25/M26 已清偿其内核形状部分；
-M27 做完三件事后整体删除：①内核终批收编（SDK 客户端族重审迁入 + 凭据打码单一事实源）；
-②alpha.12 发版（M26+M27 内容）；③应用 vendored 升级 → 40 件影子退役 + 真应用形状件
-搬出 → 目录消失（跨仓人工判据）。此后应用对接只有一条路：`src/host/kernel/<域>.ts`
+M27 做完三件事后整体除名：①内核终批收编（SDK 客户端族重审迁入 + 凭据打码单一事实源）；
+②alpha.12 发版（M26+M27+M28 内容）；③应用 vendored 升级 → 41 件影子退役 + 死代码清偿 +
+目录更名 extensions（跨仓人工判据）。此后应用对接只有一条路：`src/host/kernel/<域>.ts`
 对接面 → 内核公开面；不再有第二份实现可逃逸。
 
 | 工作项 | 状态 |
 | ------ | ---- |
-| SDK 客户端族重审迁入：SdkSocket 契约 + SdkClient（rpc 客户端半边，与服务端 jsonRpc 配对）+ WebSocketSdkSocket + 判据 | ⏳ |
-| 凭据打码单一事实源：SecretRedactor（递归打码 + maskKey 收敛三处分裂）+ 判据 | ⏳ |
-| alpha.12 发版：version/CHANGELOG/打包验证（M26+M27 入版） | ⏳ |
-| 应用 vendored 升级：删 40 件影子 + 消费点改写 + 18 域文件再生 + 死代码清理 + 应用形状件搬出 + kernel-compat 目录删除 + 全量回归 | ⏳（跨仓） |
+| SDK 客户端族重审迁入：SdkSocket 契约 + SdkClient（rpc 客户端半边，与服务端 jsonRpc 配对）+ WebSocketSdkSocket + 判据 | ✅（187fa15，判据 6 例） |
+| 凭据打码单一事实源：SecretRedactor（递归打码 + maskKey 收敛三处分裂）+ 判据 | ✅（187fa15） |
+| alpha.12 发版：version/CHANGELOG/打包验证（M26+M27+M28 入版，tag v0.1.0-alpha.12 = 187fa15） | ✅ |
+| 应用 vendored 升级：删 41 件影子 + 47 消费文件改写（codemod 静态+动态 import 双形态）+ 18 域文件再生 + 死代码清偿 3 处 + 目录更名 extensions + 全量回归 | ✅（跨仓，§6 人工判据证据） |
 
-> 判据当场抓获真 bug 一枚：`SdkClient.bindSocket` 对 onClose 分两次注册，而
-> `WebSocketSdkSocket.onClose` 是「最后一次注册生效」语义——第二次注册覆盖第一次，
-> S14 的「就绪前 close 必须兑现 opened」在应用原实现中静默失效（判据首跑挂起 30s
-> 暴露）。内核侧已修（合并为单一 onClose 注册），应用升级后同步受益。
+> M27 复盘：①判据当场抓获真 bug 一枚——`SdkClient.bindSocket` 对 onClose 分两次注册，
+> 而 `WebSocketSdkSocket.onClose` 是「最后一次注册生效」语义，第二次注册覆盖第一次，
+> S14 的「就绪前 close 必须兑现 opened」在应用原实现中静默失效（判据首跑挂起 30s 暴露）；
+> 内核侧修为单一 onClose 注册，应用随 alpha.12 升级同步受益。②「兼容层」的正名收尾：
+> 该目录从未进过内核——它是应用侧的切换期收容所，M22 起按「中枢=完整能力集」教义清偿四轮
+> （M22/M25/M26/M27），本里程碑以目录除名收官；同日并行会话的 M28（插话词表配置化）与
+> 本里程碑在同一工作树交汇，共享账面文件按用户裁决先行提交、src 实现各自提交，未踩踏。
+> ③应用侧对接面终态实测：360 处包导入全部命中内核承诺闭包（329 条承诺，黄标 0），
+> `kernel:check` + 全量回归（web 748 + desktop 30 + smoke 原生实载）全绿。
 
 **裁决不迁**（决策日志在案）：laya 九件（M3 厂商绑定裁决）、cronerSchedule（第三方依赖准入在应用）、
 webLiveView / sdkSocket / webSocketSdkSocket / doctorReport / injectionSelfCheck 三件 / worker 三件 /
@@ -606,6 +611,7 @@ headless 示例只经公开入口。
 | 2026-11-07 | m2-consumer | alpha.7 首次升级回归：OmniHarness-app（feat/kernel-package，21f946c）钉 vendored alpha.7（tag v0.1.0-alpha.7 = e6cb909，vendorKernel.mjs 重建含 native）；M9 清账删除的 11 个模块（approval 适配器 ×5 / mcp ×3 / sdk socket ×2 / plugin 权限契约）随迁 app kernel-compat，业务消费点重接 + 17 域文件再生成；app verify 全链绿（kernel:check 360 文件 + typecheck×3 零错 + web 748 用例 + build + smoke 原生实载 + desktop 30/30）|
 | 2026-11-07 | m2-consumer | alpha.9（M21 Phase 2 BREAKING）升级回归：OmniHarness-app 钉 vendored alpha.9（tag v0.1.0-alpha.9 = 1b94034，exports 通配删除 → 251 条显式闭包）；app kernel:check 新增「导入 ⊆ 承诺清单」机检——309 处导入全部命中；app verify 全链绿（kernel:check + typecheck×3 + web 748 用例 + build + smoke 原生实载 + desktop 30/30）|
 | 2026-11-07 | m21-generator-source | M21 Phase 3（解析源 = 承诺面）落地并实战闭环：app `kernelSurface.mjs` 解析源改为「内核 exports 承诺清单第一优先 + dist 回退黄标」（应用 feat/kernel-package 同批提交）；黄标首秀即抓到 B1 的 `Runtime` 新家未入 alpha.9 清单 → kernel:check 红 → 内核扩承诺面 251→252（alpha.10 = 91a52b8）→ 应用复绿；修复过程含根 spec 尾斜杠口径缺陷（TrustTier 连带暴露）与幂等恢复；app verify 全链绿（kernel:check 360 文件 + web 748 用例 + smoke 原生实载 + desktop 30/30）|
+| 2026-11-07 | m27-compat-zero | 兼容层清零收官：OmniHarness-app 钉 vendored alpha.12（tag v0.1.0-alpha.12 = 187fa15，tgz 4569 KiB / 3145 文件，M26+M27+M28 同版）；**`src/host/kernel-compat` 目录不复存在**（更名 `src/host/extensions`，只剩真应用形状件）——41 件影子退役（4e684f5）+ 死代码 3 处清偿（f0e8191）+ 29 引用文件随更名改写（b599fb7）；app verify 全链绿（kernel:check 269 文件 / 360 处包导入全部命中承诺闭包 329 条、黄标 0 + typecheck×3 + web 748 用例 + build + smoke 原生实载 + desktop 30/30）；同日内核 verify 全绿（117 文件 690 用例 + 27 里程碑 / 82 判据账实一致）|
 
 ---
 
