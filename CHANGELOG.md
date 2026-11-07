@@ -2,6 +2,25 @@
 
 ## 0.1.0-alpha.10 — 未发布
 
+### Added（M22 认知域重入：plugin / eval / media 自 attic 迁回，2026-11-07）
+
+- **plugin 体系**（31+8 文件）：manifest 校验 / 权限门禁（fail-closed）/ 注册表与安装 /
+  node:vm 沙箱 / 技能包 A–C 分级 / Worker 进程隔离 / HMAC 打包。新装配缝
+  `PluginStackAssembler`：`plugin.enabled !== true` 即 undefined（加载外部代码 opt-in），
+  权限白名单缺省 denyAll、`plugin.permissions` 显式放行（值域机检）；`pluginStack` 切片入
+  `ResolvedConfig`；`defaultTools` 返回值增加裸注册表（插件工具注册落点，注册-只读视图
+  防 execute 绕过审批/沙箱——原 2026-10-21 安全模型原样保留）。
+- **eval 评测口径库**（4 文件）：`abMetrics`（pass@k / pass^k / 配对 bootstrap 固定种子）、
+  `longMemEval`（LongMemEval-S 本地检索命中，直连 LongTermMemoryPort）、`longTaskCatalog`
+  （fail-closed 校验 / 隔离沙箱 / 验证执行 / 自检）、`tracePatchPlanner`（失败→四步补丁计划）；
+  执行入口 `scripts/eval/longTasks.mjs`。诚实边界：20 个合成 fixture 未随档幸存，待重建。
+- **media 多模态栈**（53 文件）：GIF 全链解码 / PNG 编码 / 媒体嗅探 / 帧采样（零第三方依赖）+
+  ffmpeg/ffprobe 适配器 + `view_image`/`view_media` 工具。`MediaStack` 恒装配随种子下行
+  （GIF 零外部依赖，视频路径如实降级）；`RuntimeLimits` 声明式补 `media` 段（并发=4）；
+  `mediaConfigValidator` 入配置校验链。
+- 定位依据见 ARCHITECTURE §7.4（M4 孤儿归档的重裁：中枢 = 完整能力集，孤儿判据不再成立）；
+  spark / genesis 维持不迁（experimentalPaths 在案）。
+
 ### Changed（M21 Phase 3：域生成器解析源对齐承诺清单 + 承诺面 +1，2026-11-07）
 
 - **承诺清单 +1**：`kernel/composition/runtime.js` 入列（app 域生成器黄标实战——B1 给

@@ -69,7 +69,7 @@
 | M19 核心循环韧性（任务解决能力一大步） | ✅ done | 10 h | m19-loop-resilience |
 | M20 审计交付编码（压缩 / 口令加密 / 分片） | ✅ done | 8 h | m20-audit-delivery |
 | M21 迁移桥显式化（通配 → 承诺闭包，底稿 [RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)） | ✅ done | 12 h | m21-explicit-exports, m21-generator-source |
-| M22 认知域重入（plugin / eval / media 迁回，裁决见 ARCHITECTURE §7.4） | ⏳ open | 20 h | m22-eval, m22-media, m22-plugin |
+| M22 认知域重入（plugin / eval / media 迁回，裁决见 ARCHITECTURE §7.4） | ✅ done | 20 h | m22-eval, m22-media, m22-plugin |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -314,10 +314,17 @@ qec.repair 损坏数据）。20 个长任务合成 fixture 未随档幸存，如
 
 | 工作项 | 状态 |
 | ------ | ---- |
-| eval 域：口径库四模块（AbMetrics / LongMemEval / LongTaskCatalog / TracePatchPlanner）+ `scripts/eval/longTasks.mjs` 执行入口 + 判据 | open |
-| media 域：契约 16 件 + 解码栈 19 件 + 适配器 12 件 + `view_media`/`view_image` 工具 + config 三件 + toolNames + 装配 + 判据 | open |
-| plugin 域：契约 8 件 + 实现 31 件（含 worker 进程隔离）+ config 装配缝 + 判据 | open |
-| 收口：§7.2/§7.4 状态回写 + CHANGELOG + 里程碑翻账 | open |
+| eval 域：口径库四模块（AbMetrics / LongMemEval / LongTaskCatalog / TracePatchPlanner）+ `scripts/eval/longTasks.mjs` 执行入口 + 判据 | ✅（65deb24）：attic 逻辑保真迁回，类化已达标零改动；路径口径 tools/eval → scripts/eval；判据 10 例 |
+| media 域：契约 16 件 + 解码栈 19 件 + 适配器 12 件 + `view_media`/`view_image` 工具 + config 三件 + toolNames + 装配 + 判据 | ✅（690d5b3）：MediaStack 随 SubagentPortSeed 下行（恢复种子注释「含媒体抽帧栈」原设计）；栈恒装配（GIF 零外部依赖）；RuntimeLimits 声明式补 media 段（processConcurrency=4，attic 原值）；configError 接入 mediaConfigValidator；判据 5 例 |
+| plugin 域：契约 8 件 + 实现 31 件（含 worker 进程隔离）+ config 装配缝 + 判据 | ✅：attic 31+8 文件迁回（tsc 仅 1 错——SafeFs 已退役，broker 内联 readCapped 保留双重越界校验语义）；新缝 `PluginStackAssembler`（`plugin.enabled!==true` ⇒ undefined，fail-closed；权限白名单缺省 denyAll；`defaultTools` 返回值增加裸注册表供注册-只读视图挂载）；判据 9 例 |
+| 收口：§7.2/§7.4 状态回写 + CHANGELOG + 里程碑翻账 | ✅（本 commit） |
+
+> M22 复盘：①「迁移源不是 app master 而是本仓 attic tag」是本项目最重要的省力决策——attic
+> 形态已类化达标（宪法 B 阶段前的代码已符合「纯静态类」），全部适配收缩为路径口径/旧家
+> import/被删依赖三小类；②fixture 遗漏如实记账：20 个长任务合成任务未随档，`longTaskCatalog`
+> 的自检/沙箱/验证逻辑照常可判据（自检不依赖 fixture 数据），数据重建显式列为待办；③4 件
+> `@maturity L1` 因原判据文件未随档降级 `L0-unverified` + 恢复路径在案（maturity:check 把关）；
+> ④plan:check 双向对账再次收口「做完不记账」——三 gate 全绿当场逼翻账。
 
 ---
 
