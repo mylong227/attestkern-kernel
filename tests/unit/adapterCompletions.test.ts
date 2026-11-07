@@ -8,7 +8,7 @@
 //   行为对齐 + 失败路径）。
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { mkdtempSync, existsSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, existsSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -23,6 +23,9 @@ import { CompositeEventPort } from '../../src/kernel/adapters/event/compositeEve
 import { MemoryKv } from '../../src/kernel/adapters/kv/memoryKv.ts';
 import { JsonFileKv } from '../../src/kernel/adapters/kv/jsonFileKv.ts';
 import { SqliteKv } from '../../src/kernel/adapters/kv/sqliteKv.ts';
+import { CryptoVault } from '../../src/kernel/adapters/vault/cryptoVault.ts';
+import { EnvVault } from '../../src/kernel/adapters/vault/envVault.ts';
+import { CredentialResolver } from '../../src/kernel/config/credentialResolver.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
@@ -342,5 +345,134 @@ test('SqliteKv：node:sqlite 两条失败路径可真实触发且给出可行动
     assert.throws(() => new SqliteKv(':memory:'), /node:sqlite/u);
   } finally {
     SqliteKv.requireImpl = original;
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Vault 族（CryptoVault / EnvVault / CredentialResolver）
+// ---------------------------------------------------------------------------
+
+test('CryptoVault：AES-256-GCM roundtrip，KV 里存的是密文而非明文', async () => {
+  const kv = new MemoryKv();
+  const vault = new CryptoVault({ kv, envVar: 'M26_TEST_VAULT_KEY_MISSING' });
+  await vault.setSecret('api_key', 'sk-super-secret-42');
+  assert.equal(await vault.getSecret('api_key'), 'sk-super-secret-42');
+  // 底层 KV 不落明文。
+  const raw = await kv.get('api_key');
+  assert.ok(raw !== undefined && !raw.includes('sk-super-secret-42'));
+  assert.match(raw ?? '', /:/u); // iv:cipher:tag 三段式
+  // 列举只出名字；has/delete 语义对齐。
+  assert.deepEqual(await vault.listSecrets(), ['api_key']);
+  assert.equal(await vault.hasSecret('api_key'), true);
+  assert.equal(await vault.deleteSecret('api_key'), true);
+  assert.equal(await vault.getSecret('api_key'), undefined);
+  await vault.close();
+});
+
+test('CryptoVault：密文格式损坏 / 换主密钥 ⇒ GCM 认证失败 fail-closed（绝不返回错误明文）', async () => {
+  const kv = new MemoryKv();
+  const keyEnv = 'M26_TEST_VAULT_KEY_ROTATE';
+  process.env[keyEnv] = 'k1';
+  const vault = new CryptoVault({ kv, envVar: keyEnv });
+  await vault.setSecret('cred', 'plain-value');
+  // 换主密钥：主密钥有实例级缓存（正确行为），新实例重新读环境 ⇒ 用 k2 解 k1 密文
+  // ⇒ GCM 认证标签校验失败（fail-closed）。（不能对旧实例 close()——那会连底层 KV 一起关，
+  // MemoryKv 的 close 语义是清空存储。）
+  process.env[keyEnv] = 'k2';
+  const rotated = new CryptoVault({ kv, envVar: keyEnv });
+  await assert.rejects(() => rotated.getSecret('cred'));
+  // 密文格式损坏（段数不足）。
+  await kv.set('broken', 'not-a-valid-payload');
+  await assert.rejects(() => rotated.getSecret('broken'), /损坏/u);
+  delete process.env[keyEnv];
+});
+
+test('CryptoVault：环境变量主密钥优先；无密钥源时自动生成并落密钥文件（0600）', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'vault-crypto-'));
+  const keyFile = join(dir, 'vault.key');
+  const keyEnv = 'M26_TEST_VAULT_KEY_FILE';
+  try {
+    // 无环境变量、无密钥文件 ⇒ 自动生成并持久化。
+    const auto = new CryptoVault({ kv: new MemoryKv(), envVar: keyEnv, keyFile });
+    await auto.setSecret('a', '1');
+    assert.ok(existsSync(keyFile));
+    // 权限位语义仅在 POSIX 上成立（Windows 不 enforce 0600，实测返回 0o666）。
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(keyFile).mode & 0o777, 0o600);
+    }
+    // 第二个实例从密钥文件读到同一主密钥 ⇒ 能解出同一密文。
+    // （中途不 close——CryptoVault.close 会连底层 KV 一起关，MemoryKv 语义是清空。）
+    const kv = new MemoryKv();
+    const writer = new CryptoVault({ kv, envVar: keyEnv, keyFile });
+    await writer.setSecret('b', 'persisted');
+    const reader = new CryptoVault({ kv, envVar: keyEnv, keyFile });
+    assert.equal(await reader.getSecret('b'), 'persisted');
+    // 环境变量优先于密钥文件：env 主密钥写入的密文，换回文件主密钥的实例读 ⇒ GCM 认证失败。
+    const kv2 = new MemoryKv();
+    process.env[keyEnv] = 'env-wins';
+    const envFirst = new CryptoVault({ kv: kv2, envVar: keyEnv, keyFile });
+    await envFirst.setSecret('c', 'env-key-value');
+    delete process.env[keyEnv];
+    const fileReader = new CryptoVault({ kv: kv2, envVar: keyEnv, keyFile });
+    await assert.rejects(() => fileReader.getSecret('c'));
+  } finally {
+    delete process.env[keyEnv];
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('EnvVault：环境变量读取 + 进程内覆盖/删除屏蔽（不写真实环境变量）', async () => {
+  const prefix = 'M26_TEST_CRED_';
+  const envKey = `${prefix}PROBE`;
+  process.env[envKey] = 'from-env';
+  try {
+    const vault = new EnvVault({ envPrefix: prefix });
+    assert.equal(await vault.getSecret('probe'), 'from-env');
+    assert.equal(await vault.hasSecret('probe'), true);
+    // 写 = 进程内覆盖（不污染真实环境变量）。
+    await vault.setSecret('probe', 'override');
+    assert.equal(await vault.getSecret('probe'), 'override');
+    assert.equal(process.env[envKey], 'from-env');
+    // 删 = 屏蔽读取，环境变量原值不动。
+    assert.equal(await vault.deleteSecret('probe'), true);
+    assert.equal(await vault.getSecret('probe'), undefined);
+    assert.equal(await vault.hasSecret('probe'), false);
+    assert.equal(process.env[envKey], 'from-env');
+    // 列举含环境变量来源、剔除已删除项。
+    process.env[`${prefix}OTHER`] = 'x';
+    const names = await vault.listSecrets();
+    assert.equal(names.includes('other'), true);
+    assert.equal(names.includes('probe'), false);
+    delete process.env[`${prefix}OTHER`];
+  } finally {
+    delete process.env[envKey];
+  }
+});
+
+test('CredentialResolver：环境变量优先、保险库回退、hydrateEnv 只填未设置项', async () => {
+  const envKey = 'M26_TEST_RESOLVER_KEY';
+  delete process.env[envKey];
+  try {
+    // 无 vault：解析链退化为纯环境变量。
+    assert.equal(new CredentialResolver(undefined).hasVault, false);
+    assert.equal(await new CredentialResolver(undefined).resolve(envKey), undefined);
+
+    const vault = new EnvVault({ envPrefix: 'M26_TEST_RESOLVER_CRED_' });
+    await vault.setSecret(envKey, 'from-vault');
+    const resolver = new CredentialResolver(vault);
+    assert.equal(resolver.hasVault, true);
+
+    // 保险库回退命中。
+    assert.equal(await resolver.resolve(envKey), 'from-vault');
+    // hydrateEnv 水合进环境表（仅未设置项）。
+    const filled = await resolver.hydrateEnv([envKey]);
+    assert.deepEqual(filled, [envKey]);
+    assert.equal(process.env[envKey], 'from-vault');
+    // 显式配置优先：已设置项原样保留。
+    const filledAgain = await resolver.hydrateEnv([envKey]);
+    assert.deepEqual(filledAgain, []);
+    assert.equal(process.env[envKey], 'from-vault');
+  } finally {
+    delete process.env[envKey];
   }
 });

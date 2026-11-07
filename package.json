@@ -317,7 +317,11 @@
     "./kernel/adapters/event/compositeEventPort.js": "./dist/kernel/adapters/event/compositeEventPort.js",
     "./kernel/adapters/kv/memoryKv.js": "./dist/kernel/adapters/kv/memoryKv.js",
     "./kernel/adapters/kv/jsonFileKv.js": "./dist/kernel/adapters/kv/jsonFileKv.js",
-    "./kernel/adapters/kv/sqliteKv.js": "./dist/kernel/adapters/kv/sqliteKv.js"
+    "./kernel/adapters/kv/sqliteKv.js": "./dist/kernel/adapters/kv/sqliteKv.js",
+    "./contracts/ports/memory/vault.js": "./dist/contracts/ports/memory/vault.js",
+    "./kernel/adapters/vault/cryptoVault.js": "./dist/kernel/adapters/vault/cryptoVault.js",
+    "./kernel/adapters/vault/envVault.js": "./dist/kernel/adapters/vault/envVault.js",
+    "./kernel/config/credentialResolver.js": "./dist/kernel/config/credentialResolver.js"
   },
   "files": [
     "dist",
