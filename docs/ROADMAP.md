@@ -70,6 +70,7 @@
 | M20 审计交付编码（压缩 / 口令加密 / 分片） | ✅ done | 8 h | m20-audit-delivery |
 | M21 迁移桥显式化（通配 → 承诺闭包，底稿 [RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)） | ✅ done | 12 h | m21-explicit-exports, m21-generator-source |
 | M22 认知域重入（plugin / eval / media 迁回，裁决见 ARCHITECTURE §7.4） | ✅ done | 20 h | m22-eval, m22-media, m22-plugin |
+| M23 断线清偿（盘点 6 缺失 + 5 畸形，审计在案） | ⏳ open | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -325,6 +326,18 @@ qec.repair 损坏数据）。20 个长任务合成 fixture 未随档幸存，如
 > 的自检/沙箱/验证逻辑照常可判据（自检不依赖 fixture 数据），数据重建显式列为待办；③4 件
 > `@maturity L1` 因原判据文件未随档降级 `L0-unverified` + 恢复路径在案（maturity:check 把关）；
 > ④plan:check 双向对账再次收口「做完不记账」——三 gate 全绿当场逼翻账。
+
+### M23 断线清偿（盘点 6 缺失 + 5 畸形）⏳
+
+**目标**：清偿 M22 后全仓真码盘点（三面交叉审计在案）发现的「声明未接线」存量——
+机检体系拦得住回归、拦不住「三层齐全但上游无人喂」的断线，本轮把它们逐个变成判据。
+
+| 工作项 | 状态 |
+| ------ | ---- |
+| ssrfPolicy 接线（安全级）：seed 携带 resolved policy → `web_fetch` 两处 check 传 `{ ssrf: { policy } }` → 判据 | open |
+| plugin 端到端：`createOmniKernel` 装载触发（loadInstalled + onError 告警）+ `capabilities()` 补 mediaStack/pluginStack/capabilityStack + plugin/capability 入 passthroughSections → 判据 | open |
+| 工具面一致性：补 `tests/unit/toolNames.test.ts`（源文件承诺的三断言）+ loopGuard 写类口径收敛 MUTATING_TOOLS + 消费侧字面量漂移清理 + 注释账实差（默认工具数/a2a 幽灵注释/注释错位） | open |
+| 存量处置：spillMaxRings 死字段删除 + eval dry-run 目录缺失指引 + observability metrics 决断（接线或记账） | open |
 
 ---
 

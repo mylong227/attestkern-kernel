@@ -1054,6 +1054,83 @@ const GATES = {
       };
     },
   },
+  'm23-ssrf-wired': {
+    title: 'M23 ssrfPolicy 接线：组合根解析进 seed、web_fetch 两处 check 带 ssrf options、判据在位',
+    run() {
+      const seedType = read('src/contracts/ports/config/subagentPortSeed.ts');
+      const factory = read('src/kernel/config/configFactory.ts');
+      const fetchTool = read('src/kernel/adapters/tool/web/webFetchTool.ts');
+      const registry = read('src/kernel/config/configToolRegistry.ts');
+      let test = '';
+      try {
+        test = read('tests/unit/ssrfWiring.test.ts');
+      } catch {
+        return { ok: false, detail: '缺 tests/unit/ssrfWiring.test.ts' };
+      }
+      const ok =
+        seedType.includes('ssrf')
+        && factory.includes('resolveSsrfPolicy')
+        && registry.includes('ssrf')
+        && fetchTool.includes('ssrf')
+        && (fetchTool.match(/EgressPolicy\.check/g) ?? []).length >= 2
+        && test.includes('resolveSsrfPolicy')
+        && test.includes('policy');
+      return {
+        ok,
+        detail: '解析→seed→工具 check 全链 + 判据（断线路径见 M23 节）',
+      };
+    },
+  },
+  'm23-plugin-capabilities': {
+    title: 'M23 plugin 端到端 + capabilities 真实：createOmniKernel 触发装载、三栈入能力清单、plugin/capability 入透传',
+    run() {
+      const boot = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const factory = read('src/kernel/config/configFactory.ts');
+      let test = '';
+      try {
+        test = read('tests/unit/pluginWiring.test.ts');
+      } catch {
+        return { ok: false, detail: '缺 tests/unit/pluginWiring.test.ts' };
+      }
+      const ok =
+        boot.includes('loadInstalled')
+        && boot.includes('mediaStack')
+        && boot.includes('pluginStack')
+        && boot.includes('capabilityStack')
+        && factory.includes('plugin: partial.plugin')
+        && factory.includes('capability: partial.capability')
+        && test.includes('loadInstalled')
+        && test.includes('mediaStack');
+      return {
+        ok,
+        detail: 'createOmniKernel 装载触发 + capabilities 三栈 + passthroughSections 两段 + 判据',
+      };
+    },
+  },
+  'm23-toolface-consistency': {
+    title: 'M23 工具面一致性：toolNames 判据补承诺、loopGuard 口径收敛、spillMaxRings 清偿、注释账实差',
+    run() {
+      let namesTest = '';
+      try {
+        namesTest = read('tests/unit/toolNames.test.ts');
+      } catch {
+        return { ok: false, detail: '缺 tests/unit/toolNames.test.ts（toolNames.ts 头注承诺的判据）' };
+      }
+      const loopGuard = read('src/kernel/core/loop/loopGuard.ts');
+      const registry = read('src/kernel/config/configToolRegistry.ts');
+      const config = read('src/contracts/ports/config/omniHarnessConfig.ts');
+      const ok =
+        namesTest.includes('TOOL_NAMES')
+        && namesTest.includes('defaultTools')
+        && loopGuard.includes('MUTATING')
+        && !config.includes('spillMaxRings')
+        && !registry.includes('默认 31 个');
+      return {
+        ok,
+        detail: 'toolNames 三断言判据 + loopGuard 收敛 MUTATING + spillMaxRings 清偿 + 注释账实差归零',
+      };
+    },
+  },
 };
 
 /**
