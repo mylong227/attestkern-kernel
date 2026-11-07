@@ -36,8 +36,7 @@ export class ContextEngine {
    * 语料遍历相关常量与两条路径（同步 / 可让出）的**实现**已抽到 {@link CorpusWalker}（G8-c 拆类）。
    * 这里保留同名常量与同名静态方法，是为了**不改变本类的公开 API 面**（调用方与 API 快照都不用动）。
    */
-  /** 单次索引最多纳入的文件数（转发 {@link CorpusWalker.MAX_FILES}）。 */
-  public static readonly MAX_FILES = CorpusWalker.MAX_FILES;
+  /** 单次索引最多纳入的文件数（转发 {@link CorpusWalker.MAX_FILES}）。 */  public static readonly MAX_FILES = CorpusWalker.MAX_FILES;
 
   /** 单文件字节上限（转发 {@link CorpusWalker.MAX_FILE_BYTES}）。 */
   public static readonly MAX_FILE_BYTES = CorpusWalker.MAX_FILE_BYTES;

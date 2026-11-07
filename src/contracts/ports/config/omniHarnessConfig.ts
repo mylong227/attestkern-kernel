@@ -36,7 +36,6 @@ import type { ModelRouterConfig } from './modelRouterConfig.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 import type { InterjectionConfig } from './interjectionConfig.ts';
 
-/** OmniHarness运行时配置：端口注入即插即用，核心无第三方依赖具体实现。 */
 /**
  * （P3）自验证回环配置：写源码后自动跑受限测试并回灌失败摘要。
  *

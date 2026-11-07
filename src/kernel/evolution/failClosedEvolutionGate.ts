@@ -42,8 +42,6 @@ export interface FailClosedEvolutionGateOptions {
   readonly sessionId?: string | undefined;
 }
 
-/** 默认基准：未配置时返回 0，使任何候选都过不了评估（fail-closed 兜底）。 */
-
 /**
  * 进化门禁（fail-closed）。
  */

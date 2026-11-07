@@ -34,8 +34,6 @@ export type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRu
  */
 const TOOL_NAME_ALIASES: Readonly<Record<string, string>> = {};
 
-/** 把 JS 工具名翻译成内核方言；无别名则原样返回。 */
-
 /**
  * @beta
  * 原生后端：Rust 内核 in-process 执行工具。

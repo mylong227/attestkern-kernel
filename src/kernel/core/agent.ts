@@ -48,9 +48,6 @@ import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniH
 // AgentResult 契约已上移至 ports/agent.ts（端口契约），此处 re-export 以保公开 API 稳定。
 export type { AgentResult };
 
-/** Agent 总编排：建会话 → 记录输入 → 跑回合 → 持久化。 */
-
-
 /**
  * @beta
  * Agent：事件溯源式回合执行器（模型 → 工具 → 审批 → 沙箱 → 回灌 → 收敛）。
