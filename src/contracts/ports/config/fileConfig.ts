@@ -11,6 +11,7 @@ import type { ModelRouterConfig } from './modelRouterConfig.ts';
 import type { CapabilityConfig } from './capabilityConfig.ts';
 import type { DecisionEngineConfig } from './decisionEngineConfig.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
+import type { InterjectionConfig } from './interjectionConfig.ts';
 
 /**
  * 配置文件内容（omniharness.json，端口选择）。
@@ -72,6 +73,14 @@ export interface FileConfig {
    * （未知段 / 未知键 / 非整数 / 越界一律拒绝启动，绝不静默用默认值顶替）。
    */
   readonly limits?: RuntimeLimitsConfig;
+  /**
+   * 插话词表段（2026-11-07 配置化）：打断词 / 关联词 / 确认句正则 / 停用词 / 三个判定旋钮。
+   *
+   * 出厂值在 `defaults/interjection.json`（改数据不改代码）；本段逐键**替换**（不是合并），
+   * 缺省键回落出厂值。严格校验见 `config/interjectionConfigValidator`（未知键 / 词表条目非法 /
+   * 正则不可编译 / 数值越界一律拒绝启动，绝不静默用默认值顶替）。
+   */
+  readonly interjection?: InterjectionConfig;
   /**
    * (F3 RBAC-lite) 角色门禁：`{ enabled, role, roles? }`；缺省关（零行为变更）。
    * 严格校验见 `config/rbacConfigValidator`（未知子键 / 类型不符 / 开了却没给角色都拒绝）。

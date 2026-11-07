@@ -1,6 +1,31 @@
 # Changelog
 
-## 0.1.0-alpha.11 — 未发布
+## 0.1.0-alpha.12 — 未发布
+
+### Added（M28 插话词表配置化：defaults/interjection.json + omniharness.json interjection 段，2026-11-07）
+
+- **插话词表全链配置化**（ssrfPolicy 同款链路）：`InterjectionClassifier` 的打断词 / 关联词 /
+  确认句正则 / 停用词 / 三个判定旋钮（上下文条数 / 单条截断 / 重合阈值）此前写死在类常量里，
+  现迁入 `defaults/interjection.json`（改数据不改代码）+ `InterjectionLexicon`
+  （fail-closed 校验 + 逐键**替换**覆盖 + 出厂单例）+ `omniharness.json` 的 `interjection` 段
+  （`interjectionConfigValidator` 加载期与运行时同源校验，configFactory 透传 ResolvedConfig）。
+  零配置行为与迁移前逐字一致（判据①逐字钉住 27/30/34 词 + 正则源串 + 三旋钮）。
+- 判据：`tests/unit/interjectionConfig.test.ts` 5 例（历史逐字 / fail-closed 矩阵 / 覆盖语义 /
+  消费点真读配置 + 透传 + 加载闸门 / 反硬编码守卫）；`m28-interjection-config` 判据入 plan:check。
+
+### Added（M27 兼容层清零：SDK 客户端族重审迁入 + 凭据打码单一事实源，2026-11-07）
+
+- **SDK 客户端族**（重审迁入，推翻 2026-11-03「零引用」清零裁决——前提已失效，且 rpc 域自此
+  服务端/客户端两半齐备）：`SdkSocket` 契约（server 端口）+ `SdkClient`（JSON-RPC 请求-响应 +
+  通知订阅，请求超时/挂起清理/就绪语义齐备）+ `WebSocketSdkSocket`（Node 22 全局 WebSocket /
+  注入工厂双形态）。**判据当场抓获真 bug**：`bindSocket` 对 onClose 分两次注册被「最后一次
+  注册生效」语义覆盖，S14「就绪前 close 兑现 opened」在应用原实现中静默失效——已修
+  （单一 onClose 注册），应用升级后同步受益。
+- **凭据打码单一事实源** `SecretRedactor`：递归打码（键名像凭据即遮 / env·headers 只遮凭据名 /
+  auth 整遮）+ `maskKey`（前 3 后 4，短 Key 全遮）——收敛 CLI dump / 服务端回传 / Key 展示
+  三处独立实现的口径分裂。
+- 判据：`tests/unit/sdkAndSecrets.test.ts` 6 例（call roundtrip / RPC error / 超时 / 通知订阅 /
+  close 打断挂起 / S14 形态 / 事件映射 / 全局缺失 fail-closed / 打码矩阵）。
 
 ### Added（M26 应用侧终盘收编：kernel-compat 通用件 + 影子清偿，2026-11-07）
 
@@ -28,11 +53,7 @@
   分因优先级）；`m26-*` 七条 auto 判据入 plan:check。诚实边界修正：QuantileSketch 头注的
   「确定性秩误差 ≤ εn」与实测不符（最坏 ≈0.07n 单调流 / 0.18n 随机流），改为实测带 + 恢复路径。
 
-### Added（M22 认知域重入：plugin / eval / media 自 attic 迁回）
-
-
-
-
+## 0.1.0-alpha.11 — 2026-11-07（vendored tgz 发布，未 npm publish）
 
 ### Added（M24 评测闭环与收尾，2026-11-07）
 

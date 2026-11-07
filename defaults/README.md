@@ -13,9 +13,10 @@
 | `providers.json` | 大模型厂商目录（端点 / 模型 / 推理档位 / CLI 映射） | `src/kernel/config/providerPresets.ts`（`ProviderPresets`）  | `omniharness.json` 的 `providerPresets`                          |
 | `endpoints.json` | 适配器兜底端点/模型/凭据 env 名 + 各服务端点地址    | `src/kernel/util/endpointDefaults.ts`（`EndpointDefaults`）  | CLI/配置文件显式值 > 该适配器的 env > 本文件（服务端点见 `env`） |
 | `limits.json`    | 运维限制（HTTP/预览源/A2A/工具缺省限额）            | `src/kernel/util/runtimeLimits.ts`（`RuntimeLimits`）        | `omniharness.json` 的 `limits` > 数据里的 `env` > 本文件         |
+| `interjection.json` | 插话词表（打断词 / 关联词 / 确认句正则 / 停用词 / 判定旋钮） | `src/kernel/core/steering/interjectionLexicon.ts`（`InterjectionLexicon`） | `omniharness.json` 的 `interjection`（逐键替换，缺省键回落本文件） |
 | `cliHelp.json`   | `omniharness --help` 的文案（命令与选项说明）       | `src/apps/cli/cliHelp.ts`（`CliHelp`）                     | 无（面向用户的帮助文案；枚举取值在渲染时从 `cliEnums` 派生）     |
 
-四个文件都由 `src/kernel/util/builtinDefaults.ts` 按**模块相对路径**读包根下的 `defaults/`（不做 cwd 推断），
+六个文件都由 `src/kernel/util/builtinDefaults.ts` 按**模块相对路径**读包根下的 `defaults/`（不做 cwd 推断），
 结果缓存。**文件缺失 / 不可读 / 不是合法 JSON 一律抛错**（fail-closed）：安全默认档读不到时静默退化成空表，
 等于护栏「看着还在、实际更松」。
 
@@ -290,6 +291,39 @@
 配置段与数据文件**同源校验**（`limitsConfigValidator` 直接调用 `RuntimeLimits.validateConfig`）：
 未知段/未知键、非整数、越界一律拒绝启动——这些值直接决定「服务会不会被慢速头拖死 / 被大请求体打爆」，
 静默回落默认值是最危险的一种"看起来配了"。
+
+## `interjection.json`
+
+**插话词表**（M28，2026-11-07）：`core/steering/interjectionClassifier` 此前把七组数据写死在类
+常量里——调一条词、换一个阈值都要改代码重发。现全部迁入本文件。
+
+| 字段              | 出厂值  | 说明                                                                                     |
+| ----------------- | ------- | ---------------------------------------------------------------------------------------- |
+| `interruptMarkers` | 27 条  | 「停止当前 / 换个任务」词表；小写化**子串**命中即判**无关**（优先级最高）                 |
+| `relatedMarkers`   | 30 条  | 「同一任务」关联词表；子串命中即判**相关**                                                |
+| `ackPattern`       | 正则源串 | 短确认句；**整句全匹配**（编译旗标 `i` 固定在代码侧——旗标进数据会诱导写出 `g` 这类带状态旗标） |
+| `stopTokens`       | 34 条  | 词面重合停用词（中文双字切分 + 英文词统一剔除）——不剔除时「帮我查一下…」与「帮我改一下…」会被误判成同一话题 |
+| `contextMessages` | `12`    | 上下文最多取几条消息（1–200）                                                             |
+| `contextChars`    | `2000`  | 单条消息截断长度（1–1000000）                                                             |
+| `overlapRatio`    | `0.15`  | 词面重合比例阈值（0–1）：新文本非停用词至少这么多比例出现在最近对话中才算相关              |
+
+判定优先级「打断 > 关联 > 短确认 > 词面重合 > 新话题」是**代码口径**，不随数据变。
+
+**必须给全每键**（缺键即抛错）：缺一项就等于「默认词表悄悄变了」。未知键 / 重复条目 /
+空串条目 / 不可编译的正则 / 数值越界一律在构造期抛错（fail-closed）；本文件缺失 / 不可解析
+让进程启动即失败——空打断词表意味着「算了/停止」全部失效，绝不静默退化。
+
+**变更纪律**：改本文件会改变所有未配置用户的插话分流面。只想对自己环境生效，写
+`omniharness.json`（语义是**逐键替换**，不是合并：写了哪键整体替换哪键，缺省键回落本文件；
+**显式空数组 = 清空该词表**——显式且危险，不静默）：
+
+```json
+{ "interjection": { "relatedMarkers": ["接着", "补充", "再迭代一轮"] } }
+```
+
+配置段与出厂档**同源校验**（`interjectionConfigValidator` 直接调用 `InterjectionLexicon.resolve`）：
+未知键 / 非法条目 / 坏正则 / 越界一律拒绝启动。词表不是安全放宽面（只影响话题分流启发），
+故不列入 `workspaceTrust` 敏感键。
 
 ## `cliHelp.json`
 

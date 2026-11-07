@@ -201,11 +201,11 @@ const GATES = {
   },
   'm4-source-lines': {
     title:
-      '源码 ≤134,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
+      '源码 ≤138,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
-      return { ok: lines <= 134_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      return { ok: lines <= 138_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -1321,6 +1321,75 @@ const GATES = {
           && test.includes('CacheHitRateWatch')
           && test.includes('CacheMissAttributionAnalyst'),
         detail: '三锚点在位 + 判据覆盖 InterjectionClassifier/CacheHitRateWatch/CacheMissAttributionAnalyst',
+      };
+    },
+  },
+  'm27-sdk-client': {
+    title: 'M27 SDK 客户端族重审迁入：SdkSocket 契约 + SdkClient（rpc 客户端半边）+ WebSocketSdkSocket + 判据',
+    run() {
+      const files = [
+        'src/contracts/ports/server/sdkSocket.ts',
+        'src/kernel/rpc/sdkClient.ts',
+        'src/kernel/transport/webSocketSdkSocket.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const test = read('tests/unit/sdkAndSecrets.test.ts');
+      return {
+        ok: test.includes('SdkClient') && test.includes('WebSocketSdkSocket'),
+        detail: '三锚点在位 + 判据覆盖 SdkClient/WebSocketSdkSocket',
+      };
+    },
+  },
+  'm27-secret-redactor': {
+    title: 'M27 凭据打码单一事实源：SecretRedactor（递归打码 + maskKey）在位 + 判据',
+    run() {
+      if (!exists('src/kernel/util/secretRedactor.ts')) {
+        return { ok: false, detail: '缺 src/kernel/util/secretRedactor.ts' };
+      }
+      const test = read('tests/unit/sdkAndSecrets.test.ts');
+      return {
+        ok: test.includes('SecretRedactor') && test.includes('maskKey'),
+        detail: '锚点在位 + 判据覆盖 SecretRedactor（redact/maskKey）',
+      };
+    },
+  },
+  'm27-alpha12': {
+    title: 'M27 alpha.12 发版：package.json 版本 = CHANGELOG 顶条（M26+M27 内容入版）',
+    run() {
+      const pkg = JSON.parse(read('package.json'));
+      const changelog = read('CHANGELOG.md');
+      const ok = pkg.version === '0.1.0-alpha.12' && changelog.includes('## 0.1.0-alpha.12');
+      return {
+        ok,
+        detail: ok ? '版本与 CHANGELOG 顶条一致（alpha.12）' : `version=${String(pkg.version)}`,
+      };
+    },
+  },
+  'm27-compat-zero': {
+    title: 'M27 兼容层清零（跨仓人工判据）：应用 kernel-compat 目录删除 + 影子退役 + 全量回归绿',
+    manual: true,
+  },
+  'm28-interjection-config': {
+    title: 'M28 插话词表配置化：defaults/interjection.json + InterjectionLexicon 解析器 + omniharness.json interjection 段 + 判据',
+    run() {
+      const files = [
+        'defaults/interjection.json',
+        'src/kernel/core/steering/interjectionLexicon.ts',
+        'src/kernel/config/interjectionConfigValidator.ts',
+        'src/contracts/ports/config/interjectionConfig.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const test = read('tests/unit/interjectionConfig.test.ts');
+      const classifier = read('src/kernel/core/steering/interjectionClassifier.ts');
+      return {
+        ok: test.includes('InterjectionLexicon')
+          && test.includes('反硬编码守卫')
+          && test.includes('ConfigFactory.build')
+          && classifier.includes('defaultInterjectionLexicon'),
+        detail:
+          '四锚点在位 + 判据覆盖逐字钉住/fail-closed/覆盖语义/透传接线/反硬编码 + 判定器走词表注入',
       };
     },
   },

@@ -267,6 +267,10 @@ export class ConfigFactory {
       // MCP 客户端服务器（M10）：原字段只在 FileConfig 上被校验、内核无消费者。
       // 现在透传到 ResolvedConfig，由 `McpServersBridge.startFromRuntime(runtime)` 连接并注册工具。
       mcpServers: partial.mcpServers,
+      // 插话词表段（2026-11-07 配置化）：出厂词表在 `defaults/interjection.json`，本段承载用户
+      // 逐键覆盖。消费点（core/steering 判定器接线后）读 ResolvedConfig——显式透传，
+      // 否则又是「声明了却没人读得到」的半接线形态。
+      interjection: partial.interjection,
     };
   }
 

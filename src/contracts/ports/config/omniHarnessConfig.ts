@@ -32,6 +32,7 @@ import type { Skill } from '../skill/skill.ts';
 import type { LspServerConfig } from '../tool/lsp.ts';
 import type { ModelRouterConfig } from './modelRouterConfig.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
+import type { InterjectionConfig } from './interjectionConfig.ts';
 
 /** OmniHarness运行时配置：端口注入即插即用，核心无第三方依赖具体实现。 */
 /**
@@ -301,6 +302,15 @@ export interface OmniHarnessConfig {
    * 缺省 = 全默认（零配置行为与迁移前逐字一致）。
    */
   readonly limits?: RuntimeLimitsConfig | undefined;
+  /**
+   * 插话词表段（2026-11-07 配置化）：打断词 / 关联词 / 确认句正则 / 停用词 / 三个判定旋钮。
+   *
+   * 出厂词表在 `defaults/interjection.json`（改数据不改代码）；本段逐键**替换**（不是合并），
+   * 缺省键回落出厂值，消费方用 `core/steering/interjectionLexicon` 的
+   * `InterjectionLexicon.resolve(config.interjection)` 解析。缺省 = 全默认（零配置行为与
+   * 迁移前逐字一致）。
+   */
+  readonly interjection?: InterjectionConfig | undefined;
   /**
    * (F3 RBAC-lite) 角色门禁：`{ enabled, role, roles? }`。
    *

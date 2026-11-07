@@ -20,6 +20,7 @@ import { RbacConfigValidator } from './rbacConfigValidator.ts';
 import { decisionEngineConfigValidator } from './decisionEngineConfigValidator.ts';
 import { mediaConfigValidator } from './mediaConfigValidator.ts';
 import { pluginConfigValidator } from './pluginConfigValidator.ts';
+import { interjectionConfigValidator } from './interjectionConfigValidator.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { McpAuthConfigValidator } from './mcpAuthConfigValidator.ts';
 import { TextBom } from '../util/textBom.ts';
@@ -655,6 +656,9 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'decisionEngine',
   // media 段（M22 迁回）：ffmpeg/ffprobe 显式路径等（`MediaAnalysisConfig`）。
   'media',
+  // 插话词表段（2026-11-07 配置化）：打断词 / 关联词 / 确认句正则 / 停用词 / 判定旋钮。
+  // 出厂词表在 `defaults/interjection.json`；本键只承载用户覆盖（逐键替换，缺省回落出厂值）。
+  'interjection',
 ]);
 
 /**
@@ -806,6 +810,13 @@ const FIELD_VALIDATORS: ReadonlyArray<(cfg: FileConfig) => void> = [
   // 让人以为插件能力已收紧，静默忽略代价最高（同 media 段的理由）。
   (cfg: FileConfig): void => {
     const message = pluginConfigValidator.validate(cfg);
+    if (message !== undefined) throw new ConfigError(message);
+  },
+  // interjection 段（2026-11-07）：插话词表配置化——打断词 / 关联词 / 确认句正则 / 停用词 /
+  // 判定旋钮。校验与运行时解析器同源（`InterjectionLexicon.resolve`），非法条目一律拒绝而非
+  // 静默用默认值顶替（空打断词表等于关掉「算了/停止」判定，用户会以为还在）。
+  (cfg: FileConfig): void => {
+    const message = interjectionConfigValidator.validate(cfg);
     if (message !== undefined) throw new ConfigError(message);
   },
 ];

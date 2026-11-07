@@ -27,6 +27,9 @@ export type { PermissionConfig } from '../../contracts/ports/config/permissionCo
 
 export type { SsrfPolicyConfig };
 
+import type { InterjectionConfig } from '../../contracts/ports/config/interjectionConfig.ts';
+export type { InterjectionConfig };
+
 export type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
 
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';

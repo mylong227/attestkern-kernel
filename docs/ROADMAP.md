@@ -73,6 +73,8 @@
 | M23 断线清偿（盘点 6 缺失 + 5 畸形，审计在案） | ✅ done | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
 | M24 评测闭环与收尾（fixture 重建 / 漂移清偿 / 文档账实） | ✅ done | 10 h | m24-fixtures-rebuilt, m24-drift-cleaned, m24-docs-truth |
 | M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿，盘点 2026-11-07） | ✅ done | 14 h | m26-shadow-clearing, m26-adapters, m26-vault, m26-trace, m26-util-completion, m26-skill-asset, m26-steering-cache |
+| M27 兼容层清零（kernel-compat 退役 + SDK/打码终批收编 + alpha.12） | ⏳ open | 12 h | m27-sdk-client, m27-secret-redactor, m27-alpha12, m27-compat-zero |
+| M28 插话词表配置化（defaults/interjection.json + omniharness.json interjection 段，2026-11-07） | ✅ done | 3 h | m28-interjection-config |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -399,6 +401,27 @@ retry / quantileSketch / mimeType 等零应用形状纯工具留在应用侧，�
 > 条深路径（M21 预置形态），应用侧 kernel-compat 对应件可在下次 vendored 发版升级时
 > 退役（跨仓动作，判定清单在案）；④公开面 60/60 不变（全部新增走子路径，契约不进桶）。
 
+### M27 兼容层清零（kernel-compat 退役 + SDK/打码终批收编）⏳
+
+**目标**：兑现「中枢 = 完整能力集」的终态——**应用侧不存在名为 kernel-compat 的目录**。
+该目录是 vendored 切换期的收容所（README 自述），M22/M25/M26 已清偿其内核形状部分；
+M27 做完三件事后整体删除：①内核终批收编（SDK 客户端族重审迁入 + 凭据打码单一事实源）；
+②alpha.12 发版（M26+M27 内容）；③应用 vendored 升级 → 40 件影子退役 + 真应用形状件
+搬出 → 目录消失（跨仓人工判据）。此后应用对接只有一条路：`src/host/kernel/<域>.ts`
+对接面 → 内核公开面；不再有第二份实现可逃逸。
+
+| 工作项 | 状态 |
+| ------ | ---- |
+| SDK 客户端族重审迁入：SdkSocket 契约 + SdkClient（rpc 客户端半边，与服务端 jsonRpc 配对）+ WebSocketSdkSocket + 判据 | ⏳ |
+| 凭据打码单一事实源：SecretRedactor（递归打码 + maskKey 收敛三处分裂）+ 判据 | ⏳ |
+| alpha.12 发版：version/CHANGELOG/打包验证（M26+M27 入版） | ⏳ |
+| 应用 vendored 升级：删 40 件影子 + 消费点改写 + 18 域文件再生 + 死代码清理 + 应用形状件搬出 + kernel-compat 目录删除 + 全量回归 | ⏳（跨仓） |
+
+> 判据当场抓获真 bug 一枚：`SdkClient.bindSocket` 对 onClose 分两次注册，而
+> `WebSocketSdkSocket.onClose` 是「最后一次注册生效」语义——第二次注册覆盖第一次，
+> S14 的「就绪前 close 必须兑现 opened」在应用原实现中静默失效（判据首跑挂起 30s
+> 暴露）。内核侧已修（合并为单一 onClose 注册），应用升级后同步受益。
+
 **裁决不迁**（决策日志在案）：laya 九件（M3 厂商绑定裁决）、cronerSchedule（第三方依赖准入在应用）、
 webLiveView / sdkSocket / webSocketSdkSocket / doctorReport / injectionSelfCheck 三件 / worker 三件 /
 mcpRegistryClient / mcpServerCommand / modelCapabilityProbe / graphStore / agentPersonas /
@@ -407,6 +430,26 @@ maintenanceRunner / serveInstance / tmpSweep / sessionGc / daemon 端口族 + Ro
 （维持 2026-11-03「应用形状清零」裁决）；仓内重复孤儿 kernel-compat/util/safeFs（零消费方）由
 应用侧在升级时删除。audit 域通用半边（auditCanonical→Jcs 合并 / auditSink / auditExporter）与
 凭据打码统一列为后续独立裁决（需 golden 逐字节对齐口径，见 M24 复盘③同款跨仓约束）。
+
+### M28 插话词表配置化（defaults 数据 + omniharness 覆盖段）✅
+
+**目标**：M26 收编的 `interjectionClassifier` 把打断词 / 关联词 / 确认句正则 / 停用词 /
+三个判定旋钮（12 / 2000 / 0.15）写死在类常量里——调一条词、换一个阈值都要改代码重发
+（违反「无硬编码：默认值走 defaults/*.json」）。本轮按 ssrfPolicy 同款链路配置化：
+出厂词表进 `defaults/interjection.json`（改数据不改代码），用户侧 `omniharness.json` 的
+`interjection` 段逐键**替换**覆盖，加载期 `interjectionConfigValidator` 与运行时
+`InterjectionLexicon.resolve` 同源校验，configFactory 透传进 ResolvedConfig。
+
+| 工作项 | 状态 |
+| ------ | ---- |
+| 词表配置化全链：defaults/interjection.json（七键逐字迁移）+ InterjectionLexicon 解析器（fail-closed 校验 + 逐键替换 + 出厂单例）+ 判定器改词表注入（既有调用面零改动）+ interjectionConfigValidator + configError/configFactory 接线 + 判据 | ✅（本 commit） |
+
+> M28 复盘：①判据①的「历史逐字钉住」当场证明七键迁移零漂移（27 打断词 / 30 关联词 /
+> 34 停用词 / 正则源串 / 三旋钮逐项相等）；②覆盖语义选定**逐键替换**而非合并（与 ssrfPolicy
+> 同口径），显式空数组=清空（显式且危险，README 记录）；③`ackPattern` 存正则源串、编译
+> 旗标 `i` 固定在代码侧（旗标进数据会诱导写出 `g` 这类带状态旗标，`test()` 语义漂移）；
+> ④分类器尚无生产消费方，配置段先完成「校验 + 透传」两段，判定器接线（消费点读
+> ResolvedConfig）留给核心循环接线里程碑。
 
 ---
 
@@ -541,6 +584,11 @@ headless 示例只经公开入口。
 | `m26-util-completion` | auto | util/config 补全七锚点在位 + 判据 | `src/kernel/util/` + `src/kernel/config/configRebase.ts` + `scripts/planCheck.mjs` |
 | `m26-skill-asset` | auto | skillManifestSigner + assetPackCodec/assetPackInstaller 在位 + 判据 | `src/kernel/skill/skillManifestSigner.ts` + `src/kernel/asset/` + `scripts/planCheck.mjs` |
 | `m26-steering-cache` | auto | 插话分类器 + 缓存观测双件在位 + 判据 | `src/kernel/core/steering/interjectionClassifier.ts` + `src/kernel/observability/` + `scripts/planCheck.mjs` |
+| `m28-interjection-config` | auto | 插话词表配置化四锚点在位（数据 / 解析器 / 校验器 / 契约）+ 逐字钉住 / fail-closed / 覆盖语义 / 透传接线 / 反硬编码判据 | `defaults/interjection.json` + `src/kernel/core/steering/interjectionLexicon.ts` + `src/kernel/config/interjectionConfigValidator.ts` + `src/contracts/ports/config/interjectionConfig.ts` + `tests/unit/interjectionConfig.test.ts` + `scripts/planCheck.mjs` |
+| `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
+| `m27-secret-redactor` | auto | SecretRedactor（递归打码 + maskKey）在位 + 判据 | `src/kernel/util/secretRedactor.ts` + `scripts/planCheck.mjs` |
+| `m27-alpha12` | auto | package.json 版本 = CHANGELOG 顶条（alpha.12） | `package.json` + `CHANGELOG.md` + `scripts/planCheck.mjs` |
+| `m27-compat-zero` | manual | 应用 kernel-compat 目录删除 + 影子退役 + 全量回归绿 | 本文件 §6 |
 
 ---
 
@@ -606,6 +654,8 @@ headless 示例只经公开入口。
 
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
+| 2026-11-07 | `m4-source-lines` 预算 134K → 138K | M26 终盘收编（36 件 src +4.6K）与 M27 SDK/打码终批（+0.9K）——契约-实现分裂清偿与 SDK 族重审；交换条件是应用仓退役 40 件影子 + kernel-compat 整目录（净迁移在应用侧兑现）。与 M11/M18 三次调整同一处置，不以删功能换数字 |
+| 2026-11-07 | M27 重审：`sdkClient`/`sdkSocket`/`webSocketSdkSocket` **迁入内核**，推翻 2026-11-03 的清零裁决 | 当年理由「外部 SDK 客户端不是内核能力，且零引用」的零引用前提已失效（真实消费者在案）；且内核 rpc 域 M26 起有服务端半边，客户端是天然配对——按「中枢 = 完整能力集」（§7.1）重裁 |
 | 2026-11-07 | M26 终盘裁决：收编 rpc/transport 影子四件 + approval/escalation/event/kv 适配器 + vault/trace 族 + util/config 补全七件 + skill 签名 + asset 编解码安装器；**不迁**清单见 M26 节 | 端口已在内核契约（KvPort/AssetPackPort/ApprovalRule/EventPort/EscalationPort）而实现留应用 = 契约-实现分裂；两轮独立盘点交叉确认；迁移沿用 M22「逻辑保真 + 形态适配」纪律 |
 | 2026-11-07 | 迁移桥收窄（M2 工作项 4）**单独立项**，先做域生成器解析源设计 | 应用侧 311 处导入已全部收敛于 17 个生成域文件，删除条件接近满足；但域生成器靠 `dist` 深路径解析符号——删 `"./*"` 通配前必须先给生成器换解析源（顶层 60 位已满是硬约束）。设计先行，不在 M20 顺带做 |
 | 2026-11-03 | 本文件是**唯一规划源**；BOUNDARY 只记边界事实 | 规划与事实分离，避免两份文档各说各话 |
