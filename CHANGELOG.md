@@ -15,10 +15,11 @@
   有界淘汰；close 回收插件 worker；语料缓存 stale-while-revalidate；MCP 工具归属表与反向
   请求回错；插件前缀/孤儿回收；GoalChecker 严格解析；`boundaryCheck`/`planCheck` 加固；
   出厂技能数据重写（删除不存在的脚本与文档）；README/BOUNDARY/defaults 账实对齐。
-- **P2**：重复实现收敛——GENESIS、图片 token、裁决联合、`ErrorMessage`、有界 JSONL 三连、
-  LCS 三份、验签三份、定价单位（`RoutePrice` per-1M，旧 per-1k 读取迁移）、推理七档、
-  MCP `required` 元素校验、会话列举（Jsonl/Sqlite）；语义/边界修复——JsonFileKv 原型污染与
-  键序、CryptoVault 单飞、JSONL append TOCTOU、Zip/KDF 越界、sdkClient NaN id、Retry 监听器、
+- **P2**：重复实现收敛——GENESIS、图片 token、裁决联合、有界 JSONL 三连、LCS 三份、验签三份、
+  定价单位（`RoutePrice` per-1M，旧 per-1k 读取迁移）、推理七档、MCP `required` 元素校验、
+  会话列举（Jsonl/Sqlite）、`DigestEquals` 常量时间摘要比较、四处静态门面别名 shim、
+  错误信息提取（12 个带方法体 + 89 个内联文件收敛到 `ErrorMessage`）；语义/边界修复——
+  JsonFileKv 原型污染与键序、CryptoVault 单飞、JSONL append TOCTOU、Zip/KDF 越界、sdkClient NaN id、Retry 监听器、
   连接上限、glob/grep 子树遍历、单飞 maxBytes、定价 NaN/负数、`SandboxDecision`/`ImageContent`
   判别联合、`TodoStatus`、`EventFactory.rollback`；删除「只写不读」的会话旁路摘要通道。
 - **P3**：18 文件去 BOM；`console.warn` 归零；Ed25519 随机源改 `randomBytes`；worktree 目录

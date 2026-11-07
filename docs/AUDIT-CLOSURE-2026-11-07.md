@@ -33,6 +33,7 @@ stress → build → api → view → plan），28 里程碑 / 83 判据账实�
 | P2 静态门面 shim | `c1bf11b` | 删除 configBuilder/eigenspectrum/unifiedDiff/commandCanonicalizer 四处「静态门面→模块单例」别名 shim |
 | P2 规范化与摘要 | `c1bf11b` | 插件 `CanonicalManifest` 收敛到 `Canonical.stableStringify`（字节 golden）；`DigestEquals` 常量时间比较覆盖台账/遥测/插件 HMAC |
 | P2 错误信息全量 | `2385015` | 剩余 89 个文件的内联 `instanceof Error ? message : String()` 收敛到 `ErrorMessage.of` |
+| P3 收尾 | `32a5511` | 18 段悬空 JSDoc 清理/归位、llamaCpp 命名说明、三处 0600 注释、最后一个 BOM（defaults/skills/README.md） |
 
 ## 2. P0（15）
 
