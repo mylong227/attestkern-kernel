@@ -65,6 +65,46 @@ export class Ed25519PublicKey {
   }
 
   /**
+   * 用**任意受支持的公钥材料**验签（PEM/SPKI DER/`ssh-ed25519`）。
+   *
+   * 2026-11-07 审计 P2：信封签名、审计包签名、执行证书三处各写了一份
+   * `createPublicKey → cryptoVerify(null, payload, key, sig)`。错误方向必须一致：
+   * 公钥非法/签名非 base64/验签抛错一律 `false`（绝不把「验不了」当「通过」）。
+   * @param payload 被签名正文（字符串按 UTF-8）。
+   * @param signature 签名文本。
+   * @param keyMaterial 公钥（PEM 字符串、DER Buffer 或 `ssh-ed25519 …`）。
+   * @param signatureEncoding 签名编码（默认 `base64url`）。
+   * @returns 验签是否通过。
+   */
+  public static verifyMaterial(
+    payload: string | Buffer,
+    signature: string,
+    keyMaterial: string | Buffer,
+    signatureEncoding: 'base64' | 'base64url' = 'base64url',
+  ): boolean {
+    let key: KeyObject;
+    try {
+      if (Buffer.isBuffer(keyMaterial)) {
+        key = createPublicKey(keyMaterial);
+      } else if (keyMaterial.trim().startsWith(SSH_ALGORITHM)) {
+        const decoded = Ed25519PublicKey.decodeSsh(keyMaterial);
+        if (typeof decoded === 'string') return false;
+        key = decoded;
+      } else {
+        key = createPublicKey(keyMaterial);
+      }
+      return cryptoVerify(
+        null,
+        Buffer.isBuffer(payload) ? payload : Buffer.from(payload, 'utf8'),
+        key,
+        Buffer.from(signature, signatureEncoding),
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * 用**指定公钥**验签（Ed25519）。
    *
    * fail-closed：公钥非法、签名非 base64、验签抛错一律 `false`——**绝不**把"验不了"当成"通过"。

@@ -9,6 +9,7 @@ import {
 import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { WorkflowSpecError } from './workflowSpecError.ts';
+import { Canonical } from '../context/canonical.ts';
 import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
 
@@ -149,7 +150,7 @@ export class WorkflowRunLog {
    * @returns 16 进制 sha256。
    */
   public static hashSpec(def: WorkflowDef): string {
-    return createHash('sha256').update(WorkflowRunLog.stableStringify(def)).digest('hex');
+    return createHash('sha256').update(Canonical.stableStringify(def)).digest('hex');
   }
 
   /**
@@ -347,26 +348,6 @@ export class WorkflowRunLog {
       }
     }
     return { header, statuses, outputs, interrupted, attempts, ended };
-  }
-
-  /**
-   * 规范化序列化（对象键排序；数组保序），用于稳定哈希。
-   *
-   * @param value 任意 JSON 值。
-   * @returns 稳定字符串。
-   */
-  private static stableStringify(value: unknown): string {
-    if (value === null || typeof value !== 'object') {
-      return JSON.stringify(value) ?? 'null';
-    }
-    if (Array.isArray(value)) {
-      return `[${value.map((entry) => WorkflowRunLog.stableStringify(entry)).join(',')}]`;
-    }
-    const record = value as Record<string, unknown>;
-    const keys = Object.keys(record).sort();
-    return `{${keys
-      .map((key) => `${JSON.stringify(key)}:${WorkflowRunLog.stableStringify(record[key])}`)
-      .join(',')}}`;
   }
 
   /**

@@ -26,7 +26,7 @@
  * @maturity L1 — 构造与篡改检出由契约/属性判据钉死；外部 witness 未实现
  * @maturityEvidence tests/contract/executionCertificate.test.ts
  */
-import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
@@ -42,6 +42,7 @@ import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import type { TrustStore } from './auditPack.ts';
 import { EventMerkle } from './eventMerkle.ts';
 import { Jcs } from './jcs.ts';
+import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import type { ReceiptSigner } from './receiptChain.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
 import { Shape } from '../util/shapeGuard.ts';
@@ -246,14 +247,10 @@ export class ExecutionCertificates {
       return;
     }
     try {
-      const key = createPublicKey(
+      const valid = Ed25519PublicKey.verifyMaterial(
+        Jcs.serialize(certificate),
+        signature.value,
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
-      );
-      const valid = cryptoVerify(
-        null,
-        Buffer.from(Jcs.serialize(certificate), 'utf8'),
-        key,
-        Buffer.from(signature.value, 'base64url'),
       );
       if (!valid) {
         problems.push({ code: 'SIGNATURE_INVALID', detail: '证书签名验证失败（证书被改或签名不匹配）' });

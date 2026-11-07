@@ -6,11 +6,12 @@
  * {@link EnvelopeSignature} 用三个静态方法承载同一约定，问题码语义由两边的复核器
  * 各自映射到自己的类型。
  */
-import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { createHash } from 'node:crypto';
 
 import type { ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type { TrustStore } from './auditPack.ts';
 import { Jcs } from './jcs.ts';
+import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import type { ReceiptSigner } from './receiptChain.ts';
 
 /** 信封验签结论（结构化，不直接绑某一问题码类型）。 */
@@ -49,14 +50,10 @@ export class EnvelopeSignature {
       };
     }
     try {
-      const key = createPublicKey(
+      const valid = Ed25519PublicKey.verifyMaterial(
+        Jcs.serialize(value),
+        signature.value,
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
-      );
-      const valid = cryptoVerify(
-        null,
-        Buffer.from(Jcs.serialize(value), 'utf8'),
-        key,
-        Buffer.from(signature.value, 'base64url'),
       );
       if (!valid) {
         return { ok: false, code: 'SIGNATURE_INVALID', detail: '信封签名验证失败（内容被改或签名不匹配）' };

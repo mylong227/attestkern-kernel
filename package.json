@@ -271,8 +271,6 @@
     "./kernel/util/reasoningBudget.js": "./dist/kernel/util/reasoningBudget.js",
     "./kernel/util/runtimeLimits.js": "./dist/kernel/util/runtimeLimits.js",
     "./kernel/util/sessionArchiveLayout.js": "./dist/kernel/util/sessionArchiveLayout.js",
-    "./kernel/util/sessionSummaryBuilder.js": "./dist/kernel/util/sessionSummaryBuilder.js",
-    "./kernel/util/sessionSummarySidecar.js": "./dist/kernel/util/sessionSummarySidecar.js",
     "./kernel/util/workspaceGuard.js": "./dist/kernel/util/workspaceGuard.js",
     "./kernel/util/workspaceIdentity.js": "./dist/kernel/util/workspaceIdentity.js",
     "./kernel/worker/simpleWorker.js": "./dist/kernel/worker/simpleWorker.js",

@@ -9,7 +9,6 @@
  *
  * 零出网：本模块不 import 任何网络设施（`m5-no-network-in-verify`）。
  */
-import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
 import type {
   ActionReceipt,
 } from '../../contracts/ports/receipts/actionReceipt.ts';
@@ -25,6 +24,7 @@ import type {
   SignedReceiptSummary,
 } from '../../contracts/ports/receipts/receiptSummary.ts';
 import { Jcs } from './jcs.ts';
+import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { ReceiptChain } from './receiptChain.ts';
 import { Shape } from '../util/shapeGuard.ts';
 
@@ -148,15 +148,10 @@ export class AuditPacks {
       if (publicKey !== undefined) {
         signatureChecked = true;
         try {
-          const key = createPublicKey(
+          const valid = Ed25519PublicKey.verifyMaterial(
+            Jcs.serialize(receipt.payload),
+            receipt.signature.value,
             typeof publicKey === 'string' ? publicKey : Buffer.from(publicKey),
-          );
-          // Ed25519 用 one-shot verify（摘要参数传 null，对原始字节直接验）。
-          const valid = cryptoVerify(
-            null,
-            Buffer.from(Jcs.serialize(receipt.payload), 'utf8'),
-            key,
-            Buffer.from(receipt.signature.value, 'base64url'),
           );
           signatureValid = valid;
           if (!valid) push('SIGNATURE_INVALID', `kid=${receipt.signature.kid} 验签失败`);
@@ -246,14 +241,10 @@ export class AuditPacks {
       return;
     }
     try {
-      const key = createPublicKey(
+      const valid = Ed25519PublicKey.verifyMaterial(
+        Jcs.serialize(signed.summary),
+        signature.value,
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
-      );
-      const valid = cryptoVerify(
-        null,
-        Buffer.from(Jcs.serialize(signed.summary), 'utf8'),
-        key,
-        Buffer.from(signature.value, 'base64url'),
       );
       if (!valid) {
         problems.push({
