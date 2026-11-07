@@ -68,7 +68,7 @@
 | M18 选择性披露（最小披露仍可验） | ✅ done | 8 h | m18-selective-disclosure |
 | M19 核心循环韧性（任务解决能力一大步） | ✅ done | 10 h | m19-loop-resilience |
 | M20 审计交付编码（压缩 / 口令加密 / 分片） | ✅ done | 8 h | m20-audit-delivery |
-| M21 迁移桥显式化（通配 → 承诺闭包，底稿 [RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)） | ⏳ open | 8 h | m21-explicit-exports, m21-generator-source |
+| M21 迁移桥显式化（通配 → 承诺闭包，底稿 [RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)） | ✅ done | 12 h | m21-explicit-exports, m21-generator-source |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -283,7 +283,7 @@
 > 已写进实现注释。迁移桥收窄（M2 工作项 4）按决策另行立项：先做域生成器解析源设计
 > （顶层 60 位已满是硬约束），不在本里程碑。
 
-### M21 迁移桥显式化（通配 → 承诺闭包）⏳
+### M21 迁移桥显式化（通配 → 承诺闭包）✅
 
 **目标**：兑现 BOUNDARY 的「删 `"./*"` 通配」承诺——内部路径不再自动公开，承诺面
 收窄为显式清单。设计定稿：[RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)。
@@ -291,9 +291,16 @@
 | 工作项 | 状态 |
 | ------ | ---- |
 | Phase 2a 通配 → 显式闭包 | ✅（2026-11-07）：`exportsClosure.mjs` 从应用源码生成 **251 条显式深路径 + 10 条 curated**，通配删除（alpha.9）；首跑曾扫到应用 `.tmp` 迁移暂存树（706 条 / 180 缺失）被 `m21-explicit-exports` fail-closed 拦截，扫描规则修正为跳过全部点目录——判据按设计接住了带病清单 |
-| Phase 2b 应用侧机检 | ✅（2026-11-07）：app `kernel:check` 新增「实际导入 ⊆ 内核承诺清单」——309 处导入全部命中 251 条清单；内核删条目 / 应用新消费未列条目都在 install/CI 期红 |
-| Phase 3 生成器解析源对齐 | ⏳ open：app 域生成器解析源以 exports 承诺清单第一优先 + dist 回退黄标（设计已定稿，随下一次应用侧生成器迭代实施） |
-| 判据 | `m21-explicit-exports` ✅ auto（无通配 + 251 条全部指向存在 dist 产物）；`m21-generator-source` ⏳ manual（待 Phase 3） |
+| Phase 2b 应用侧机检 | ✅（2026-11-07）：app `kernel:check` 新增「实际导入 ⊆ 内核承诺清单」——309 处导入全部命中清单；内核删条目 / 应用新消费未列条目都在 install/CI 期红 |
+| Phase 3 生成器解析源对齐 | ✅（2026-11-07，alpha.10）：app `kernelSurface.mjs` 解析源改为「内核承诺清单第一优先 + dist 回退黄标」——现有映射与索引候选都先过承诺过滤，stale 自续在生成期暴露；**黄标实战首秀即闭环**：B1 给 `Runtime` 的新家（`kernel/composition/runtime.js`）未入 alpha.9 清单 → 黄标 → kernel:check 红 → 倒逼内核扩承诺面（251 → 252，alpha.10）→ 应用复绿，全链按设计走完 |
+| 判据 | `m21-explicit-exports` ✅ auto（无通配 + 252 条全部指向存在 dist 产物）；`m21-generator-source` ✅ manual（§6 记录：解析源对齐实现 + 黄标实战闭环 + 应用回归 748/748） |
+
+> M21 复盘：三个教科书时刻——① 首跑 `.tmp` 污染被 fail-closed 拦截（扫描规则修正）；
+> ② 解析源切换首版把「已承诺的根导入」误判为未承诺（承诺集合的根 spec 存成了带尾
+> 斜杠形态），TrustTier 连带解析失败——双侧口径对齐（全 spec 剥前缀 ↔ 清单去前缀）
+> 后幂等恢复；③ 黄标机制的第一次真实触发就完整走完「生成器警告 → 门禁红灯 → 承诺面
+> 扩张 → 复绿」，证明「解析源 = 承诺面」的闭环不是纸面设计。runtime.ts 遗留一根导入
+> （B4 时代），整桶加载的性能 wart 如实在案，随逐域 barrel 化评估处理。
 
 ---
 
@@ -437,6 +444,7 @@ headless 示例只经公开入口。
 | 2026-11-05 | m2-consumer | OmniHarness-app（D:deepseekomniharness-app，f3b36e1）钉 file:vendor/omniharness-kernel-0.1.0-alpha.6.tgz（内核 tag v0.1.0-alpha.6 = f362434）；app verify 全链绿（typecheck×3 + kernel:check 6/6 + web:test + build + smoke + desktop 25/25）；Runtime 收敛为内核薄扩展，被删能力 app 自有化（kernel-compat 122 文件）|
 | 2026-11-07 | m2-consumer | alpha.7 首次升级回归：OmniHarness-app（feat/kernel-package，21f946c）钉 vendored alpha.7（tag v0.1.0-alpha.7 = e6cb909，vendorKernel.mjs 重建含 native）；M9 清账删除的 11 个模块（approval 适配器 ×5 / mcp ×3 / sdk socket ×2 / plugin 权限契约）随迁 app kernel-compat，业务消费点重接 + 17 域文件再生成；app verify 全链绿（kernel:check 360 文件 + typecheck×3 零错 + web 748 用例 + build + smoke 原生实载 + desktop 30/30）|
 | 2026-11-07 | m2-consumer | alpha.9（M21 Phase 2 BREAKING）升级回归：OmniHarness-app 钉 vendored alpha.9（tag v0.1.0-alpha.9 = 1b94034，exports 通配删除 → 251 条显式闭包）；app kernel:check 新增「导入 ⊆ 承诺清单」机检——309 处导入全部命中；app verify 全链绿（kernel:check + typecheck×3 + web 748 用例 + build + smoke 原生实载 + desktop 30/30）|
+| 2026-11-07 | m21-generator-source | M21 Phase 3（解析源 = 承诺面）落地并实战闭环：app `kernelSurface.mjs` 解析源改为「内核 exports 承诺清单第一优先 + dist 回退黄标」（应用 feat/kernel-package 同批提交）；黄标首秀即抓到 B1 的 `Runtime` 新家未入 alpha.9 清单 → kernel:check 红 → 内核扩承诺面 251→252（alpha.10 = 91a52b8）→ 应用复绿；修复过程含根 spec 尾斜杠口径缺陷（TrustTier 连带暴露）与幂等恢复；app verify 全链绿（kernel:check 360 文件 + web 748 用例 + smoke 原生实载 + desktop 30/30）|
 
 ---
 

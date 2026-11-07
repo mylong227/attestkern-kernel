@@ -151,14 +151,15 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 `npm run api:check` 用 TypeScript AST 统计 `export *` 展开后的真实符号数，超 60 即红。
 新增导出的纪律：先写「谁会用」，再决定放顶层还是子路径。
 
-## 迁移桥（2026-11-03 起；alpha.9 起**通配已删、改为显式闭包**）
+## 迁移桥（2026-11-03 起；alpha.9 起**通配已删、改为显式闭包**；alpha.10 起**生成器解析源 = 承诺面**）
 
-> 状态（2026-11-07，M21 Phase 2）：`"./*.js"` / `"./*"` 通配已删除——内部路径不再自动
-> 公开。现状：`exports` 显式列出 **251 条深路径闭包**（唯一已知消费者 OmniHarness-app
+> 状态（2026-11-07，M21 全部落地）：`"./*.js"` / `"./*"` 通配已删除——内部路径不再自动
+> 公开。现状：`exports` 显式列出 **252 条深路径闭包**（唯一已知消费者 OmniHarness-app
 > 的全部实际导入，由 `scripts/exportsClosure.mjs` 从应用源码生成，curated 子路径保留）。
 > 双向机检防漂移：内核侧每条导出必须指向存在的 dist 产物（`plan:check`
 > `m21-explicit-exports`）；应用侧实际导入 ⊆ 显式清单（app `kernel:check`）——新增消费
-> 未列条目或内核删条目，都在 install/CI 期红。
+> 未列条目或内核删条目，都在 install/CI 期红。应用域生成器解析源 = 本承诺清单
+> （exports 第一优先 + dist 回退黄标，M21 Phase 3）。
 
 `package.json#exports` 的深路径条目（alpha.4 起通配、alpha.9 起显式）。背景：第一个消费者
 从「内嵌内核副本」迁到包依赖——应用已完成 6,529 处导入重写、删除 1,914 个文件 /
@@ -170,7 +171,7 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
   alpha 纪律可变），新代码不得依赖内部路径；
 - 深路径条目是**生成产物**：应用消费变化时跑 `OMNI_APP_ROOT=… node scripts/exportsClosure.mjs`
   重新生成；手工增删无效（下次生成即对账）；
-- 终局（M21 Phase 3，open）：域生成器解析源对齐承诺清单 + 逐域 barrel 化评估
+- 逐域 barrel 化是**可选优化**（不设时间表）：某域深路径数量过阈值且语义稳定时逐域评估
   （[RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)）；
 - 历史：分支迁移路径的「75 个测试文件待分流」工作项随 vendored 路径收口而消失
   （应用 tests 对内核深路径导入实测为 0，2026-11-07 全量扫描）。
