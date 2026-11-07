@@ -99,8 +99,8 @@ export interface StepRunnerDeps {
   /**
    * 注入护栏各来源信任级弱证据阈值覆盖（P4 升档旋钮，可选）：`Partial<Record<TrustTier, number>>`，
    * 未给的档沿用 `ToolOutputTrust` 内置基线（external/unknown=1、file=2、local=3）。
-   * 由 `StepToolExecutor` 构造时经 `ToolOutputTrust.setThresholdOverride` 注入，改变「弱证据达到
-   * 多少条才判为注入」的灵敏度。
+   * `StepToolExecutor` 在每次扫描时**显式传入**（2026-11-07 审计 P0：不再写进程级静态覆盖，
+   * 否则并发会话会互相清回基线），改变「弱证据达到多少条才判为注入」的灵敏度。
    */
   readonly promptInjectionGuardThresholds?: Partial<Record<TrustTier, number>> | undefined;
   /** 推理强度（#B6，可选）：透传为模型 reasoning_effort；缺省按模型默认。 */

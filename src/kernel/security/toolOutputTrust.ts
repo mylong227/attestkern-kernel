@@ -75,7 +75,7 @@ export class ToolOutputTrust {
     TOOL_NAMES.runCode,
   ]);
 
-  /** 各信任级拦截「弱证据」所需的最低命中数（越低越敏感，基线；可被 `setThresholdOverride` 覆盖）。 */
+  /** 各信任级拦截「弱证据」所需的最低命中数（越低越敏感，基线；可逐调用显式覆盖）。 */
   private static readonly THRESHOLDS: Readonly<Record<TrustTier, number>> = {
     external: 1,
     unknown: 1,
@@ -84,28 +84,6 @@ export class ToolOutputTrust {
     file: 2,
     local: 3,
   };
-
-  /** 运行期阈值覆盖（部分覆盖；未给的档沿用 `THRESHOLDS` 基线）。由装配层在构造注入护栏时设置。 */
-  private static thresholdOverride: Partial<Record<TrustTier, number>> = {};
-
-  /**
-   * 覆盖各信任级的弱证据阈值（部分覆盖，未给的档沿用基线）。
-   *
-   * @param override 信任级 → 新阈值 的部分映射（值须为正整数）。传 `{}` 即清除覆盖。
-   * @returns 无返回值。
-   */
-  public static setThresholdOverride(override: Readonly<Partial<Record<TrustTier, number>>>): void {
-    ToolOutputTrust.thresholdOverride = { ...override };
-  }
-
-  /**
-   * 清除运行期阈值覆盖，回到内置基线。测试可调用以隔离副作用。
-   *
-   * @returns 无返回值。
-   */
-  public static resetThresholdOverride(): void {
-    ToolOutputTrust.thresholdOverride = {};
-  }
 
   /** 信任级 → 中文标签（可观测 / 审计用）。 */
   private static readonly LABELS: Readonly<Record<TrustTier, string>> = {
@@ -143,11 +121,18 @@ export class ToolOutputTrust {
   /**
    * 该信任级拦截「弱证据」所需的最低命中数。
    *
+   * 覆盖值经**调用参数**逐次传入，不做进程级静态状态：多会话并发时 A 会话的护栏阈值
+   * 不得被 B 会话的构造动作清回基线（2026-11-07 审计 P0）。
+   *
    * @param tier 信任级。
+   * @param override 本次调用的部分覆盖（未给的档沿用内置基线）。
    * @returns 最低弱证据命中数（`external`/`unknown`/`memory` = 1、`file` = 2、`local` = 3）。
    */
-  public static weakEvidenceThreshold(tier: TrustTier): number {
-    const o = ToolOutputTrust.thresholdOverride[tier];
+  public static weakEvidenceThreshold(
+    tier: TrustTier,
+    override?: Readonly<Partial<Record<TrustTier, number>>>,
+  ): number {
+    const o = override?.[tier];
     return o === undefined ? ToolOutputTrust.THRESHOLDS[tier] : o;
   }
 
@@ -162,19 +147,22 @@ export class ToolOutputTrust {
   }
 
   /**
-   * 各信任级的**生效**弱证据阈值快照（含运行期覆盖）。
+   * 各信任级的**生效**弱证据阈值快照（含本次调用的覆盖）。
    *
    * 存在理由（G5）：诊断输出（`doctor`）需要如实转述"当前实际的敏感性配置"，而信任级联合类型在运行期
    * 不可枚举；由此处集中给出，避免诊断侧另抄一份阈值表而两处漂移。
+   * @param override 本次调用的部分覆盖（未给的档沿用内置基线）。
    * @returns 信任级 → 生效阈值（已应用覆盖）。
    */
-  public static thresholds(): Readonly<Record<TrustTier, number>> {
+  public static thresholds(
+    override?: Readonly<Partial<Record<TrustTier, number>>>,
+  ): Readonly<Record<TrustTier, number>> {
     return {
-      external: ToolOutputTrust.weakEvidenceThreshold('external'),
-      unknown: ToolOutputTrust.weakEvidenceThreshold('unknown'),
-      memory: ToolOutputTrust.weakEvidenceThreshold('memory'),
-      file: ToolOutputTrust.weakEvidenceThreshold('file'),
-      local: ToolOutputTrust.weakEvidenceThreshold('local'),
+      external: ToolOutputTrust.weakEvidenceThreshold('external', override),
+      unknown: ToolOutputTrust.weakEvidenceThreshold('unknown', override),
+      memory: ToolOutputTrust.weakEvidenceThreshold('memory', override),
+      file: ToolOutputTrust.weakEvidenceThreshold('file', override),
+      local: ToolOutputTrust.weakEvidenceThreshold('local', override),
     };
   }
 
@@ -185,9 +173,13 @@ export class ToolOutputTrust {
    * "阈值已收紧、`isUntrusted` 却说它可信"的声明/实现分叉。
    *
    * @param tier 信任级。
+   * @param override 本次调用的部分覆盖。
    * @returns `external` / `unknown` / `memory` 为 true，`file` / `local` 为 false。
    */
-  public static isUntrusted(tier: TrustTier): boolean {
-    return ToolOutputTrust.weakEvidenceThreshold(tier) <= 1;
+  public static isUntrusted(
+    tier: TrustTier,
+    override?: Readonly<Partial<Record<TrustTier, number>>>,
+  ): boolean {
+    return ToolOutputTrust.weakEvidenceThreshold(tier, override) <= 1;
   }
 }

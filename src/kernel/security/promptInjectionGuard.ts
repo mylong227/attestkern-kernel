@@ -32,9 +32,14 @@ export class PromptInjectionGuard {
    *
    * @param text 待扫描文本（工具结果 output / 外部内容）。
    * @param tier 内容来源信任级（缺省 `unknown`，行为同 P4 之前）。
+   * @param thresholds 本次调用的阈值覆盖（逐调用传入，不做进程级静态状态）。
    * @returns 命中明细与判定结果（含本次所用信任级）。
    */
-  public static scanForInjection(text: string, tier: TrustTier = 'unknown'): InjectionScan {
+  public static scanForInjection(
+    text: string,
+    tier: TrustTier = 'unknown',
+    thresholds?: Readonly<Partial<Record<TrustTier, number>>>,
+  ): InjectionScan {
     if (text.length === 0) {
       return { blocked: false, score: 0, hits: [], tier };
     }
@@ -54,7 +59,7 @@ export class PromptInjectionGuard {
         }
       }
       const blocked =
-        hits.length > 0 || weakHits.length >= ToolOutputTrust.weakEvidenceThreshold(tier);
+        hits.length > 0 || weakHits.length >= ToolOutputTrust.weakEvidenceThreshold(tier, thresholds);
       return { blocked, score: hits.length + weakHits.length, hits: [...hits, ...weakHits], tier };
     } catch {
       // fail-closed：扫描器异常（如非预期输入）时保守判定为注入，隔离而非放行。
@@ -69,11 +74,13 @@ export class PromptInjectionGuard {
    *
    * @param result 工具结果（含调用方已知的工具名来源，见 `ToolOutputTrust.fromToolName`）。
    * @param tier 该结果的内容来源信任级（缺省 `unknown`，行为同 P4 之前）。
+   * @param thresholds 本次调用的阈值覆盖（逐调用传入，不做进程级静态状态）。
    * @returns 隔离后的结果（附 `blocked` / `hits` / `tier` 以便可观测）。
    */
   public static guardToolResult(
     result: ToolResult,
     tier: TrustTier = 'unknown',
+    thresholds?: Readonly<Partial<Record<TrustTier, number>>>,
   ): ToolResult & {
     readonly blocked: boolean;
     readonly hits: readonly InjectionHit[];
@@ -82,7 +89,7 @@ export class PromptInjectionGuard {
     if (result.output === undefined) {
       return { ...result, blocked: false, hits: [], tier };
     }
-    const scan = PromptInjectionGuard.scanForInjection(result.output, tier);
+    const scan = PromptInjectionGuard.scanForInjection(result.output, tier, thresholds);
     if (!scan.blocked) {
       return { ...result, blocked: false, hits: [], tier };
     }

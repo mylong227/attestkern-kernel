@@ -345,7 +345,31 @@ export class TurnRunner {
   }
 
   /**
-   * 成功回合自动沉淀 workflow（P4）；失败/截断/未验证即不记，写失败 fail-open。
+   * 回合是否值得作为「成功模板」沉淀进 workflow 记忆。
+   *
+   * 判据（缺一不可）：未截断、未熔断、且验证状态不是 `unverified` / `failed`——
+   * 后两者都表示「本回合没有取得通过结论」，不得当作成功经验 prime 给后续回合。
+   *
+   * @param outcome 回合结果（只读三个判据字段）。
+   * @returns 可作为成功模板时为 true。
+   */
+  public static isWorkflowSuccess(
+    outcome: Pick<TurnOutcome, 'truncated' | 'aborted' | 'verificationState'>,
+  ): boolean {
+    return (
+      !outcome.truncated &&
+      outcome.aborted !== true &&
+      outcome.verificationState !== 'unverified' &&
+      outcome.verificationState !== 'failed'
+    );
+  }
+
+  /**
+   * 成功回合自动沉淀 workflow（P4）；失败/截断/未验证/核验失败即不记，写失败 fail-open。
+   *
+   * 2026-11-07 审计 P0：旧判据只排除 `unverified`，把 `failed`（含 VRR-Stop 止损）
+   * 也当成成功模板 prime 进后续回合。核验失败 = 未取得通过结论，绝不能沉淀为成功经验。
+   *
    * @param task 本回合任务
    * @param start 本回合事件起点
    * @param outcome 回合结果
@@ -356,8 +380,7 @@ export class TurnRunner {
     start: number,
     outcome: TurnOutcome,
   ): Promise<void> {
-    const success =
-      !outcome.truncated && outcome.aborted !== true && outcome.verificationState !== 'unverified';
+    const success = TurnRunner.isWorkflowSuccess(outcome);
     await this.workflowRecorder?.capture(task, this.recorder.allEvents().slice(start), success);
   }
 

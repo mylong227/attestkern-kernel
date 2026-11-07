@@ -53,6 +53,15 @@ export class SessionRecorder {
       }
     }
     this.eventSeq = Math.max(history.length, maxSeq) + 1;
+    // 2026-11-07 审计 P0：resume/fork 时把历史重新索引进检索端口。
+    // 旧实现只扫 maxSeq、只索引新事件 ⇒ `memory_search` 对本会话历史**静默不可召回**；
+    // 而 rewindTo 又以「截断后的可索引条数」重算 seq，两处口径互斥。
+    // 在构造期回填后，「索引内容 = 事件流内容」这一不变量重新成立。
+    if (this.retrieval !== undefined) {
+      for (const event of history) {
+        this.indexToRetrieval(event);
+      }
+    }
   }
 
   /**

@@ -141,9 +141,8 @@ export class StepToolExecutor {
       );
     this.scheduler = new ToolScheduler();
     this.resourceGate = deps.toolResourceGate ?? new ToolResourceGate();
-    // (P4 升档) 注入护栏阈值覆盖：构造时把装配层透传的阈值注入 `ToolOutputTrust` 静态覆盖，
-    // 使运行期可调「弱证据灵敏度」。缺省 undefined ⇒ 清覆盖回基线（零行为变更）。
-    ToolOutputTrust.setThresholdOverride(deps.promptInjectionGuardThresholds ?? {});
+    // (P4 升档) 注入护栏阈值覆盖**不再写进 ToolOutputTrust 的静态字段**（2026-11-07 审计 P0：
+    // 静态整体替换会让并发会话互相清回基线）。阈值随每次扫描显式传入，见 guardInjection。
   }
 
   /**
@@ -242,6 +241,30 @@ export class StepToolExecutor {
   }
 
   /**
+   * 调用门禁端口，并把「门禁自身异常」收敛为 fail-closed 的拒绝结果。
+   *
+   * @param call 工具调用。
+   * @param sessionId 会话 ID。
+   * @returns 放行时 undefined；拒绝或门禁异常时为带原因的失败结果。
+   */
+  private async gateWithPairing(
+    call: ToolCall,
+    sessionId: string,
+  ): Promise<ToolResult | undefined> {
+    try {
+      return await this.gate.gate(call, sessionId);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      log.warn('tool.gate.error', { tool: call.name, callId: call.id, error: detail });
+      return {
+        callId: call.id,
+        ok: false,
+        error: `工具门禁异常，已按 fail-closed 拒绝执行：${detail}`,
+      };
+    }
+  }
+
+  /**
    * 执行单个工具调用（审批 → 沙箱 → pre 钩子 → 执行 → post 钩子）。
    *
    * **配对不变量**：本方法一旦落下 `tool_call` 事件，就保证在同一批内落下配对的
@@ -279,7 +302,12 @@ export class StepToolExecutor {
     if (this.blockedByProvenance(call)) return false;
     // 审批 + 沙箱门禁（用户配置策略层）：native 与 JS 路径共用同一道门禁，
     // 保证 --approval / --sandbox 在两种后端下行为一致（修复 #66 旁路缺陷）。
-    const denied = await this.gate.gate(call, context.sessionId);
+    //
+    // 2026-11-07 审计 P0：门禁端口自身抛异常时，旧实现让它穿到 ToolScheduler.safeExecute，
+    // 转成失败结果后被调用点丢弃——staged 为空 ⇒ 事件流**既无 tool_call 也无 tool_result**，
+    // 模型看到的是自己从未调用过。此处把异常收敛为「带原因的拒绝结果」，与正常拒绝共用
+    // 同一条配对补录路径，守住「每步配对」铁律。
+    const denied = await this.gateWithPairing(call, context.sessionId);
     if (denied !== undefined) {
       log.warn('tool.denied', { tool: call.name, callId: call.id, error: denied.error });
       // 先记录 toolCall 事件：被拒工具若只留 tool_result（无对应 tool_call），ContextAssembler
@@ -807,6 +835,7 @@ export class StepToolExecutor {
       const guarded = PromptInjectionGuard.guardToolResult(
         result,
         ToolOutputTrust.fromToolName(toolName),
+        this.deps.promptInjectionGuardThresholds,
       );
       if (!guarded.blocked) {
         return guarded;
