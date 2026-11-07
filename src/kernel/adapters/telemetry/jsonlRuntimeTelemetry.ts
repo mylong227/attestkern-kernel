@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { HashChain } from '../../util/hashChain.ts';
+import { DigestEquals } from '../../util/digestEquals.ts';
 import type {
   RuntimeObservation,
   RuntimeTelemetryInput,
@@ -174,7 +175,7 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
           reason: `第 ${position} 条 seq 与位置不符`,
         };
       }
-      if (e.prev !== prev) {
+      if (!DigestEquals.same(e.prev, prev)) {
         return {
           ok: false,
           count: events.length,
@@ -187,7 +188,7 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
         JsonlRuntimeTelemetry.canonicalOf(e.ts ?? '', e, e.seq),
         SEP,
       );
-      if (e.hash !== expected) {
+      if (!DigestEquals.same(e.hash, expected)) {
         return {
           ok: false,
           count: events.length,

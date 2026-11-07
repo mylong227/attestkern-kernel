@@ -15,7 +15,7 @@ import { ToolResultSpiller } from '../context/toolResultSpiller.ts';
 import { TurnDiffTracker } from '../core/turnDiffTracker.ts';
 import { ToolDiscovery } from '../search/toolDiscovery.ts';
 
-import { ConfigBuilder } from './configBuilder.ts';
+import { configBuilder } from './configBuilder.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
@@ -48,8 +48,8 @@ export class CorePortsAssembler {
     //     宁可不起跑，也不在全无隔离的状态下放行 shell/写文件。
     // 需要黑名单口径的调用方显式传 `new PolicySandbox({ workspaceRoot })`。
     const sandbox = partial.sandbox ?? CorePortsAssembler.probeDefaultSandbox(partial.workspaceRoot);
-    const approvals = ConfigBuilder.buildApprovals(partial, sandbox);
-    const spill = ConfigBuilder.buildSpill(partial);
+    const approvals = configBuilder.buildApprovals(partial, sandbox);
+    const spill = configBuilder.buildSpill(partial);
     const spiller = new ToolResultSpiller(spill, {
       maxInlineBytes: partial.spillMaxInlineBytes ?? DEFAULT_SPILL_MAX_INLINE_BYTES,
       previewBytes: partial.spillPreviewBytes ?? DEFAULT_SPILL_PREVIEW_BYTES,
@@ -80,7 +80,7 @@ export class CorePortsAssembler {
         events: TraceExporterAssembly.wrap(partial.events ?? new ConsoleEventPort()),
         todo: partial.todo ?? new MemoryTodo(),
         plan: partial.plan ?? new MemoryPlan(),
-        userResponder: partial.userResponder ?? ConfigBuilder.autoUserResponder(),
+        userResponder: partial.userResponder ?? configBuilder.autoUserResponder(),
         planMode: partial.planMode ?? false,
         discovery: new ToolDiscovery(),
         retrieval: partial.retrieval ?? new Bm25MemoryIndex(),
@@ -94,7 +94,7 @@ export class CorePortsAssembler {
         hooks:
           turnDiffTracker === undefined
             ? undefined
-            : ConfigBuilder.buildHooks(turnDiffTracker, partial.workspaceRoot),
+            : configBuilder.buildHooks(turnDiffTracker, partial.workspaceRoot),
       },
     };
   }

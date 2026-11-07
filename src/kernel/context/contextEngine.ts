@@ -13,7 +13,7 @@ import { CorpusFileParser } from './corpusFileParser.ts';
 import { CorpusCollector, type CollectedCorpus } from './corpusCollector.ts';
 import { EventLoopYield } from '../util/async/eventLoopYield.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
-import { EigenSpectrum, RESONANCE_BINS } from '../util/eigenspectrum.ts';
+import { eigenSpectrum, RESONANCE_BINS } from '../util/eigenspectrum.ts';
 import type { Spectrum } from '../../contracts/ports/util/spectrum.ts';
 import { CodeGraphIndex, type CodeGraph } from './codeGraphIndex.ts';
 import { FileReranker } from './fileReranker.ts';
@@ -317,7 +317,7 @@ export class ContextEngine {
     const symbolSpectra: Spectrum[] = light
       ? []
       : allSymbols.map((s) =>
-          EigenSpectrum.eigenSpectrum(`${s.name} ${s.kind} ${s.signature}`, RESONANCE_BINS),
+          eigenSpectrum.eigenSpectrum(`${s.name} ${s.kind} ${s.signature}`, RESONANCE_BINS),
         );
 
     // 代码拓扑图在语料齐全后再建（依赖 fileText 与 symbols 的完整映射）。light 模式跳过

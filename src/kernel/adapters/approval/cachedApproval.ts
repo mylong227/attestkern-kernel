@@ -4,7 +4,7 @@ import type {
   ApprovalPort,
   ApprovalRequest,
 } from '../../../contracts/ports/runtime/approval.ts';
-import { CommandCanonicalizer } from '../../util/commandCanonicalizer.ts';
+import { commandCanonicalizer } from '../../util/commandCanonicalizer.ts';
 
 /** 审批缓存选项。 */
 export interface CachedApprovalOptions {
@@ -154,8 +154,8 @@ export class CachedApproval implements ApprovalPort {
    */
   private keyOf(request: ApprovalRequest): string {
     const target = this.commandTools.has(request.toolName)
-      ? CommandCanonicalizer.canonicalKeyOf(
-          CommandCanonicalizer.canonicalizeCommand(request.target),
+      ? commandCanonicalizer.canonicalKeyOf(
+          commandCanonicalizer.canonicalizeCommand(request.target),
         )
       : request.target;
     return JSON.stringify([

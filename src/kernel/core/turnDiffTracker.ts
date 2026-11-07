@@ -1,4 +1,4 @@
-import { UnifiedDiff } from '../util/unifiedDiff.ts';
+import { unifiedDiff } from '../util/unifiedDiff.ts';
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker.ts';
 
 /**
@@ -118,7 +118,7 @@ export class TurnDiffTracker implements TurnDiffTrackerPort {
     }
     const parts = this.changedPaths()
       .map((path) =>
-        UnifiedDiff.renderUnifiedDiff(
+        unifiedDiff.renderUnifiedDiff(
           path,
           this.baseline.get(path) ?? '',
           this.current.get(path) ?? '',

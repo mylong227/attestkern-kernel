@@ -166,35 +166,8 @@ export class UnifiedDiff {
       ops: slice,
     };
   }
-
-  /** 计算行级差异操作序列。 */
-  public static diffLines(before: readonly string[], after: readonly string[]): readonly DiffOp[] {
-    return unifiedDiff.diffLines(before, after);
-  }
-
-  /** 把操作序列切分为带上下文的 hunk。 */
-  public static hunksOf(
-    ops: readonly DiffOp[],
-    context = DEFAULT_CONTEXT_LINES,
-  ): readonly DiffHunk[] {
-    return unifiedDiff.hunksOf(ops, context);
-  }
-
-  /** 渲染单文件 unified diff（无差异时返回空串）。 */
-  public static renderUnifiedDiff(
-    path: string,
-    before: string,
-    after: string,
-    context = DEFAULT_CONTEXT_LINES,
-  ): string {
-    return unifiedDiff.renderUnifiedDiff(path, before, after, context);
-  }
-
-  /** 拆分为行（空文本视为零行，避免产出幽灵空行）。 */
-  public static splitLines(text: string): string[] {
-    return unifiedDiff.splitLines(text);
-  }
 }
 
-// ---- 门面兼容：保留原导出名，委托默认实例 ----
-const unifiedDiff = new UnifiedDiff();
+// 2026-11-07 审计 P2：删除「静态门面 → 模块单例」的别名 shim（同一能力两套入口）。
+/** 默认共享实例（无状态）。 */
+export const unifiedDiff = new UnifiedDiff();

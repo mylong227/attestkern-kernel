@@ -181,28 +181,8 @@ export class CommandCanonicalizer {
     }
     return undefined;
   }
-
-  /**
-   * shell 词法切分：按空白分词，处理单/双引号与反斜杠转义。
-   * 引号本身不保留，只保留其内容——保证「加不加引号」不改变 canonical 结果。
-   */
-  public static tokenizeShell(input: string): string[] {
-    return commandCanonicalizer.tokenizeShell(input);
-  }
-
-  /**
-   * 规范化命令：成功去包装时返回内层命令 token 序列；无法安全拆分时返回 `[标记, 原文]`。
-   * 空输入返回空数组，调用方应视为「无可审批目标」。
-   */
-  public static canonicalizeCommand(command: string): string[] {
-    return commandCanonicalizer.canonicalizeCommand(command);
-  }
-
-  /** 规范化结果的稳定字符串表示（供审批缓存键使用）。 */
-  public static canonicalKeyOf(tokens: readonly string[]): string {
-    return commandCanonicalizer.canonicalKeyOf(tokens);
-  }
 }
 
-// ---- 门面兼容：保留原导出名，委托默认实例 ----
-const commandCanonicalizer = new CommandCanonicalizer();
+// 2026-11-07 审计 P2：删除「静态门面 → 模块单例」的别名 shim（同一能力两套入口）。
+/** 默认共享实例（无状态）。 */
+export const commandCanonicalizer = new CommandCanonicalizer();

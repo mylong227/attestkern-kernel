@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -12,6 +12,7 @@ import {
 import { isAbsolute, join, resolve, sep } from 'node:path';
 import { Zip, type ZipEntry } from './zip.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
+import { DigestEquals } from '../util/digestEquals.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { PluginProfile } from './pluginProfileStore.ts';
 import type { PluginRegistry } from './pluginRegistry.ts';
@@ -138,23 +139,6 @@ export interface UnpackBundleResult {
  * 调用点（CLI bundle 子命令）零改动。
  */
 export class PluginBundler {
-  /**
-   * 常量时间比较两个十六进制摘要（长度不同直接 false；长度相同走 timingSafeEqual）。
-   * @param left 期望摘要。
-   * @param right 实际摘要。
-   * @returns 相等时为 true。
-   */
-  private static sameDigest(left: string, right: string): boolean {
-    if (left.length !== right.length || left.length === 0) {
-      return false;
-    }
-    try {
-      return timingSafeEqual(Buffer.from(left, 'hex'), Buffer.from(right, 'hex'));
-    } catch {
-      return false;
-    }
-  }
-
   /**
    * 规范化的清单字符串（**排除全部签名字段**，供签名/校验）。
    *
@@ -322,8 +306,8 @@ export class PluginBundler {
     if (manifest.signature !== undefined && options.keyFile !== undefined) {
       const key = this.resolveKey(options.keyFile);
       const expected = this.signManifest(manifest, key);
-      // 2026-11-07 审计 P3：HMAC 比较用常量时间（字符串 `!==` 会按首差异字节提前返回）。
-      if (!PluginBundler.sameDigest(expected, manifest.signature)) {
+      // 2026-11-07 审计 P3：HMAC 比较用常量时间（与链式摘要共用 DigestEquals）。
+      if (!DigestEquals.same(expected, manifest.signature)) {
         throw new Error('bundle 签名校验失败（可能被篡改）');
       }
     }

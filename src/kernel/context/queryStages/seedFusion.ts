@@ -4,7 +4,7 @@
  * 从 `ContextEngine.query` 原样迁出（逻辑逐字等价，仅结构化入参/出参）。
  * 两路信号各自归一化加权：BM25 0.6 / 共振 0.4（同符号取 max）。
  */
-import { EigenSpectrum, RESONANCE_BINS } from '../../util/eigenspectrum.ts';
+import { eigenSpectrum, RESONANCE_BINS } from '../../util/eigenspectrum.ts';
 import type { Spectrum } from '../../../contracts/ports/util/spectrum.ts';
 import type { ScoredId } from './candidateSearch.ts';
 
@@ -49,12 +49,12 @@ export class SeedFusion {
   ): SeedFusionResult {
     // 燧-3 频域召回：把查询映射成频谱探针，与每个符号本征谱共振，取 Top-K 符号。
     // 与 BM25（词袋/时域）代数互补——频率偏移、字符分布差异可被频域捕获。
-    const probe = EigenSpectrum.eigenSpectrum(q, RESONANCE_BINS);
+    const probe = eigenSpectrum.eigenSpectrum(q, RESONANCE_BINS);
     const resHits: Array<{ id: number; score: number }> = [];
     for (let i = 0; i < corpus.symbolSpectra.length; i++) {
       const sp = corpus.symbolSpectra[i];
       if (sp === undefined) continue;
-      const sc = EigenSpectrum.resonance(sp, probe);
+      const sc = eigenSpectrum.resonance(sp, probe);
       if (sc > 1e-4) resHits.push({ id: i, score: sc });
     }
     resHits.sort((a, b) => b.score - a.score);

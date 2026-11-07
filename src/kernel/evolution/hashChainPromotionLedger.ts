@@ -33,6 +33,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { HashChain } from '../util/hashChain.ts';
+import { DigestEquals } from '../util/digestEquals.ts';
 import { log } from '../util/logger.ts';
 import type { Skill } from '../skill/skill.ts';
 import type {
@@ -172,7 +173,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     }
     let prev: string = HashChain.GENESIS;
     for (const entry of this.entries) {
-      if (entry.prev !== prev) {
+      if (!DigestEquals.same(entry.prev, prev)) {
         return {
           ok: false,
           count: this.entries.length,
@@ -186,7 +187,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         SEP,
         this.hmacKey,
       );
-      if (entry.hash !== expected) {
+      if (!DigestEquals.same(entry.hash, expected)) {
         return {
           ok: false,
           count: this.entries.length,

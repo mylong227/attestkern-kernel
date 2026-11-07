@@ -23,7 +23,7 @@ import { DEFAULT_GOAL_MAX_ITERATIONS } from '../autonomy/goalRunner.ts';
 import type { LspPort } from '../../contracts/ports/tool/lsp.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
 
-import { ConfigBuilder } from './configBuilder.ts';
+import { configBuilder } from './configBuilder.ts';
 import { ConfigToolRegistry } from './configToolRegistry.ts';
 import { BuiltinDefaults } from '../util/builtinDefaults.ts';
 import { mkdirSync } from 'node:fs';
@@ -79,9 +79,9 @@ export class ConfigFactory {
     const skills = SkillStackAssembler.assembleSkillStack(partial);
     const goalMaxIterations = partial.goalMaxIterations ?? DEFAULT_GOAL_MAX_ITERATIONS;
     // #S32 LSP 代码导航：配置了服务器命令才构造进程级适配器；否则 undefined（LSP 工具不注册，主循环零侵入）。
-    const lsp = ConfigBuilder.buildLsp(partial);
+    const lsp = configBuilder.buildLsp(partial);
     // #S33 Agent 密码学身份：配置了私钥/runtimeId 才构造 Ed25519 身份；否则 undefined（agent_identity 工具不注册）。
-    const identity = ConfigBuilder.buildIdentity(partial);
+    const identity = configBuilder.buildIdentity(partial);
     // M22 媒体抽帧栈：恒装配（GIF 路径零外部依赖，「同一台机器上 GIF 可用、视频不可用」如实降级），
     // 随种子交给工具装配层；`view_image` / `view_media` 据此注册。
     const mediaStack = MediaStackAssembler.assemble(
@@ -95,7 +95,7 @@ export class ConfigFactory {
     // 组合根解析一次随种子下发，`web_fetch` 出站校验据此核对用户配置。
     const ssrfOptions = { policy: SsrfPolicy.resolveSsrfPolicy(partial.ssrfPolicy) };
     const seed: SubagentPortSeed = {
-      ...ConfigBuilder.seedOf(
+      ...configBuilder.seedOf(
         partial,
         core.ports.approvals,
         core.ports.sandbox,
@@ -216,7 +216,7 @@ export class ConfigFactory {
     // 无预算（costBudgetUsd 未设/非正）时不构造 ⇒ budgetDegrade 恒 undefined，零行为变更。
     const budgetDegrade: BudgetDegradeSignal | undefined =
       costBudget !== undefined ? new CostBudgetDegradeAdapter(costBudget) : undefined;
-    const model = ConfigBuilder.buildModel(partial, costBudget);
+    const model = configBuilder.buildModel(partial, costBudget);
     // VER-06：独立审查模型（2026-10-21）。`OMNI_REVIEW_MODEL` 命中 modelRouter entry 时
     // 单独构造一个 ModelPort，让 reviewer 与主模型**不同源**；未配置/未命中则返回 undefined，
     // Runtime 回退到主模型（仍保持干净上下文，只是不独立）。
@@ -613,7 +613,7 @@ export class ConfigFactory {
       return undefined;
     }
     try {
-      return ConfigBuilder.buildRouterAdapter(entry);
+      return configBuilder.buildRouterAdapter(entry);
     } catch (error) {
       log.warn('review.model.build_failed', {
         requested,
