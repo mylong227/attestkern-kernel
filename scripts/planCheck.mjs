@@ -1131,6 +1131,59 @@ const GATES = {
       };
     },
   },
+  'm24-fixtures-rebuilt': {
+    title: 'M24 长任务 fixture 重建：20 个任务定义在位且自检全绿（参考解过机械验收）',
+    run() {
+      const tasksDir = join(ROOT, 'scripts', 'eval', 'long-tasks', 'tasks');
+      let count = 0;
+      try {
+        count = readdirSync(tasksDir).filter((f) => f.endsWith('.json')).length;
+      } catch {
+        return { ok: false, detail: '任务目录不存在' };
+      }
+      if (count < 20) return { ok: false, detail: "任务定义仅 " + String(count) + " 个（需 ≥20）" };
+      const run = spawnSync(process.execPath, [join(ROOT, "scripts", "eval", "longTasks.mjs"), "--self-check"], {
+        encoding: 'utf8',
+        timeout: 300_000,
+      });
+      let okFlag = false;
+      try {
+        okFlag = JSON.parse(run.stdout).ok === true;
+      } catch {}
+      return {
+        ok: okFlag && run.status === 0,
+        detail: "任务 " + String(count) + " 个；自检 exit=" + String(run.status) + "（ok=" + String(okFlag) + "）",
+      };
+    },
+  },
+  'm24-drift-cleaned': {
+    title: 'M24 消费侧字面量漂移清偿：四文件策略表全部引用 TOOL_NAMES',
+    run() {
+      const files = [
+        'src/kernel/context/toolResultSpiller.ts',
+        'src/kernel/security/provenanceTracker.ts',
+        'src/kernel/subagent/subagentTypes.ts',
+        'src/protocols/acp/acpQuestionUplink.ts',
+      ];
+      for (const file of files) {
+        if (!read(file).includes('TOOL_NAMES')) {
+          return { ok: false, detail: file + ' 未收敛到 TOOL_NAMES' };
+        }
+      }
+      return { ok: true, detail: '四文件全部引用 TOOL_NAMES 单一来源' };
+    },
+  },
+  'm24-docs-truth': {
+    title: 'M24 文档账实：README 快速开始用真实符号 OmniKernel.create',
+    run() {
+      const readme = read('README.md');
+      const ok = readme.includes('OmniKernel.create') && !readme.includes('await createOmniKernel(');
+      return {
+        ok,
+        detail: ok ? 'README 符号与代码一致' : 'README 仍引用不存在的 createOmniKernel 符号',
+      };
+    },
+  },
 };
 
 /**
