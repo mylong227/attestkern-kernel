@@ -1,6 +1,6 @@
 {
   "name": "@omniharness/kernel",
-  "version": "0.1.0-alpha.9",
+  "version": "0.1.0-alpha.10",
   "private": false,
   "description": "OmniKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
   "type": "module",
@@ -182,6 +182,7 @@
     "./kernel/autonomy/workflowToolNames.js": "./dist/kernel/autonomy/workflowToolNames.js",
     "./kernel/autonomy/workflowTypes.js": "./dist/kernel/autonomy/workflowTypes.js",
     "./kernel/capability/schemas/wasmSkillSchema.js": "./dist/kernel/capability/schemas/wasmSkillSchema.js",
+    "./kernel/composition/runtime.js": "./dist/kernel/composition/runtime.js",
     "./kernel/composition/serviceKeys.js": "./dist/kernel/composition/serviceKeys.js",
     "./kernel/config/configError.js": "./dist/kernel/config/configError.js",
     "./kernel/config/configFactory.js": "./dist/kernel/config/configFactory.js",

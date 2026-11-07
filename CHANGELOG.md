@@ -1,6 +1,17 @@
 # Changelog
 
-## 0.1.0-alpha.9 — 未发布
+## 0.1.0-alpha.10 — 未发布
+
+### Changed（M21 Phase 3：域生成器解析源对齐承诺清单 + 承诺面 +1，2026-11-07）
+
+- **承诺清单 +1**：`kernel/composition/runtime.js` 入列（app 域生成器黄标实战——B1 给
+  `Runtime` 的新家未入 alpha.9 清单，黄标 → `kernel:check` 红 → 按设计倒逼内核扩承诺面；
+  251 → 252 条）。该路径本就经 B1 成为 `Runtime` 的唯一家，应用合法消费。
+- 应用侧（OmniHarness-app）：域生成器解析源改为「内核承诺清单第一优先 + dist 回退黄标」
+  ——现有映射与索引候选都先过承诺过滤；stale 自续（指向已从承诺面消失的路径）在生成期
+  即暴露，硬门禁由 kernel:check 的「导入 ⊆ 清单」承担。M21 至此两层全部落地。
+
+## 0.1.0-alpha.9 — 2026-11-07
 
 ### Changed（BREAKING：迁移桥显式化，M21 Phase 2，2026-11-07）
 
