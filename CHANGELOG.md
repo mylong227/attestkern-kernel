@@ -2,6 +2,32 @@
 
 ## 0.1.0-alpha.11 — 未发布
 
+### Added（M26 应用侧终盘收编：kernel-compat 通用件 + 影子清偿，2026-11-07）
+
+- **影子清偿前置**：`exports` 承诺闭包 += `kernel/rpc/jsonRpc` + `kernel/transport` 三件——内核早有同名实现
+  （compat 清零时下沉），应用侧逐字节影子副本可随下次发版退役；迁移桥 252 → 315 条深路径（M21 预置形态）。
+- **适配器补全族**（端口全在内核契约，实现归位）：审批档 `AskApproval` / `PlanApproval` /
+  `GuardianApproval`（LLM 审查 + 预检直判）/ `BUILTIN_APPROVAL_RULES`（rm/del 拦截单一真源）；
+  升级 `AskEscalation` / `AutoEscalation`；事件扇出 `CompositeEventPort`（fail-soft）；
+  KV 三件套 `MemoryKv` / `JsonFileKv`（原子写）/ `SqliteKv`（node:sqlite 惰性加载 + 失败路径注入缝）。
+- **vault 族**：`VaultPort` 契约 + `CryptoVault`（AES-256-GCM，主密钥级联：环境变量 → 密钥文件 0600 →
+  自动生成）+ `EnvVault` + `CredentialResolver`（环境变量优先、保险库回退，hydrateEnv 只填未设置项）。
+- **trace 自省族**：只读自省契约（Entry/Filter/ReadRequest/ReadResult/Port）+ `ReadonlyTraceReader`
+  （冻结快照、seq=源流下标）+ `SessionEventReader`（JSONL 存档读取、路径穿越拒绝、归档冷存储回落）。
+- **util/config 补全族**：`Retry`（指数退避 + 全抖动 + 测试时钟注入）、`JsonObjectFile`、`LocalDay`
+  （时区归属单点）、`MimeType`（fail-closed 唯一事实源）、`PortablePath`（~/$VAR/%VAR% 展开 compact 往返）、
+  `QuantileSketch`（GK 风格流式分位）、`ConfigRebase`（跨工作区重基，工作区耦合端口显式剔除）。
+- **skill 签名 + asset 收编**：`SkillManifestSigner`（声明式技能子集 Ed25519 签名/验签）+
+  `AssetPackCodec`（.ohb 容器 + 非对称验签，ADR-0011）/ `AssetPackInstaller`（五步流水线：验签→全量预检→
+  入册→入账→报告；整包原子 + 档位只收紧 + 无台账拒装 + 写入失败补偿撤销）。
+- **核心循环/观测补全**：`InterjectionClassifier`（插话分流六步判定，零模型调用）+
+  `CacheMissAttributionAnalyst`（未命中分因七分支，"假读数"≠"真未命中"）+ `CacheHitRateWatch`
+  （命中率坍塌告警，内核 `cacheHitRateCollector` 头注引用闭合）。
+- 判据：`tests/unit/adapterCompletions.test.ts` 43 例（白名单派生不变量 / fail-closed / KV 三后端行为对齐 /
+  GCM 认证失败矩阵 / 归档回落实搬 / GK 实测误差带 / 五步流水线 / 档位只收紧 / 补偿撤销 / 插话六步 /
+  分因优先级）；`m26-*` 七条 auto 判据入 plan:check。诚实边界修正：QuantileSketch 头注的
+  「确定性秩误差 ≤ εn」与实测不符（最坏 ≈0.07n 单调流 / 0.18n 随机流），改为实测带 + 恢复路径。
+
 ### Added（M22 认知域重入：plugin / eval / media 自 attic 迁回）
 
 

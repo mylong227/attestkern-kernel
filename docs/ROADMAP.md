@@ -72,7 +72,7 @@
 | M22 认知域重入（plugin / eval / media 迁回，裁决见 ARCHITECTURE §7.4） | ✅ done | 20 h | m22-eval, m22-media, m22-plugin |
 | M23 断线清偿（盘点 6 缺失 + 5 畸形，审计在案） | ✅ done | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
 | M24 评测闭环与收尾（fixture 重建 / 漂移清偿 / 文档账实） | ✅ done | 10 h | m24-fixtures-rebuilt, m24-drift-cleaned, m24-docs-truth |
-| M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿，盘点 2026-11-07） | ⏳ open | 14 h | m26-shadow-clearing, m26-adapters, m26-vault, m26-trace, m26-util-completion, m26-skill-asset, m26-steering-cache |
+| M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿，盘点 2026-11-07） | ✅ done | 14 h | m26-shadow-clearing, m26-adapters, m26-vault, m26-trace, m26-util-completion, m26-skill-asset, m26-steering-cache |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -368,7 +368,7 @@ qec.repair 损坏数据）。20 个长任务合成 fixture 未随档幸存，如
 > 发版 + 应用升级回归），不在本里程碑——内核侧已备齐（plugin/media/eval 能力面 + 承诺闭包
 > 扩展按 M21 流程随应用消费添加）。
 
-### M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿）⏳
+### M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿）✅
 
 **目标**：应用侧两轮独立盘点（kernel-compat 全量 100 文件 + src/apps 通用能力扫描，2026-11-07
 交叉确认）发现三类残留，本轮统一收编进内核并对外提供能力：①**影子副本**——rpc/transport
@@ -381,14 +381,23 @@ retry / quantileSketch / mimeType 等零应用形状纯工具留在应用侧，�
 
 | 工作项 | 状态 |
 | ------ | ---- |
-| 影子清偿前置：exports 承诺闭包 += kernel/rpc/jsonRpc + kernel/transport 三件（应用消费点改写随后续发版） | ⏳ |
-| 适配器补全族迁回：approval（ask/plan/guardian+prompt/builtinRules）+ escalation（ask/auto）+ event（composite 扇出）+ kv 三件套（KvPort 契约早有承诺、实现缺口）+ 判据 | ⏳ |
-| vault 族迁回：VaultPort 契约 + CryptoVault（AES-256-GCM）/EnvVault 实现 + credentialResolver + 判据 | ⏳ |
-| trace 自省族迁回：只读自省契约（Entry/Filter/Port/ReadRequest/ReadResult）+ ReadonlyTraceReader/SessionEventReader（回落归档目录语义与 sessionArchiveLayout 头注对齐）+ 判据 | ⏳ |
-| util/config 补全族迁回：retry（concurrency 族自然缺口）/jsonObjectFile/localDay/mimeType/portablePath/quantileSketch/configRebase + 判据 | ⏳ |
-| skill 签名 + asset 收编：skillManifestSigner（Ed25519 分发签名，内核已有 ed25519 工具）+ assetPackCodec/assetPackInstaller（AssetPackPort 契约早有承诺，ADR-0011）+ 判据 | ⏳ |
-| 核心循环/观测补全收编：interjectionClassifier（插话分流，纯文本启发式，归 `core/steering`）+ cacheHitRateWatch/cacheMissAttributionAnalyst（缓存坍塌告警 + 未命中分因；内核 `cacheHitRateCollector` 头注释早已引用前者）+ 判据 | ⏳ |
-| 收口：BOUNDARY 迁移桥计数翻新 + CHANGELOG + 翻账 | ⏳ |
+| 影子清偿前置：exports 承诺闭包 += kernel/rpc/jsonRpc + kernel/transport 三件（应用消费点改写随后续发版） | ✅（a25c9a1） |
+| 适配器补全族迁回：approval（ask/plan/guardian+prompt/builtinRules）+ escalation（ask/auto）+ event（composite 扇出）+ kv 三件套（KvPort 契约早有承诺、实现缺口）+ 判据 | ✅（a25c9a1） |
+| vault 族迁回：VaultPort 契约 + CryptoVault（AES-256-GCM）/EnvVault 实现 + credentialResolver + 判据 | ✅（41c4276） |
+| trace 自省族迁回：只读自省契约（Entry/Filter/Port/ReadRequest/ReadResult）+ ReadonlyTraceReader/SessionEventReader（回落归档目录语义与 sessionArchiveLayout 头注对齐）+ 判据 | ✅（5d227a5） |
+| util/config 补全族迁回：retry（concurrency 族自然缺口）/jsonObjectFile/localDay/mimeType/portablePath/quantileSketch/configRebase + 判据 | ✅（9075aae） |
+| skill 签名 + asset 收编：skillManifestSigner（Ed25519 分发签名，内核已有 ed25519 工具）+ assetPackCodec/assetPackInstaller（AssetPackPort 契约早有承诺，ADR-0011）+ 判据 | ✅（003ce7f） |
+| 核心循环/观测补全收编：interjectionClassifier（插话分流，纯文本启发式，归 `core/steering`）+ cacheHitRateWatch/cacheMissAttributionAnalyst（缓存坍塌告警 + 未命中分因；内核 `cacheHitRateCollector` 头注释早已引用前者）+ 判据 | ✅（003ce7f） |
+| 收口：BOUNDARY 迁移桥计数翻新 + CHANGELOG + 翻账 | ✅（本 commit） |
+
+> M26 复盘：①判据当场抓获两处迁移期问题——`MemoryKv.close()` 语义是清空存储
+> （vault 判据中途 close 把密文清掉了，改用「换实例换密钥」测轮换）、内核 `EventType`
+> 是 snake_case 严格联合（应用侧事件夹具逐一对齐）；②**诚实边界修正一处**：应用侧
+> quantileSketch 头注声称「确定性秩误差 ≤ εn」，迁移时按正确秩度量实测（n=2000、ε=0.05）
+> 最坏秩误差 ≈0.07n（单调流）/0.18n（随机流）——声称与行为不符，头注改为实测误差带 +
+> 恢复路径（论文 band 压缩全量实现），MATH.md 诚实边界同款处置；③承诺闭包 252 → 315
+> 条深路径（M21 预置形态），应用侧 kernel-compat 对应件可在下次 vendored 发版升级时
+> 退役（跨仓动作，判定清单在案）；④公开面 60/60 不变（全部新增走子路径，契约不进桶）。
 
 **裁决不迁**（决策日志在案）：laya 九件（M3 厂商绑定裁决）、cronerSchedule（第三方依赖准入在应用）、
 webLiveView / sdkSocket / webSocketSdkSocket / doctorReport / injectionSelfCheck 三件 / worker 三件 /
