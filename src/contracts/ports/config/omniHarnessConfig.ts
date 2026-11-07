@@ -8,6 +8,7 @@ import type { ExtraTool } from '../tool/extraTool.ts';
 import type { SpillPort } from '../memory/spill.ts';
 import type { WorkerRegistryPort } from '../worker/workerRegistryPort.ts';
 import type { MediaAnalysisConfig } from '../media/mediaAnalysisConfig.ts';
+import type { PluginConfig } from './pluginConfig.ts';
 import type { UserResponder } from '../runtime/userResponder.ts';
 import type { TodoPort } from '../runtime/todo.ts';
 import type { PlanPort } from '../runtime/plan.ts';
@@ -283,6 +284,11 @@ export interface OmniHarnessConfig {
    * 未知子键会被 `ConfigError` 拒绝，避免「写错了却不生效」。
    */
   readonly media?: MediaAnalysisConfig | undefined;
+  /**
+   * 插件体系段（M22 迁回）：`enabled !== true` 即整个切片 undefined（加载外部代码是 opt-in）；
+   * 权限白名单缺省 denyAll，`permissions` 显式列出才放行（值域由 `PluginConfigValidator` 核对）。
+   */
+  readonly plugin?: PluginConfig | undefined;
   /**
    * 统一资产协议（Wave B · ADR-0009）：启用后装配 L1 资产层——类型注册表（Skill / WorkflowTemplate）
    * + 绞杀者注册表（内部持既有 `SkillRegistry`，注入路径逐位不变）+ 通用评估器。

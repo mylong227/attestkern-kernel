@@ -14,6 +14,8 @@ import { SessionAttachmentSpiller } from '../adapters/storage/sessionAttachmentS
 import type { EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
+import type { RegistryToolPort } from '../adapters/tool/registryToolPort.ts';
+import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack.ts';
 import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
 import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts';
 import { DEFAULT_GOAL_MAX_ITERATIONS } from '../autonomy/goalRunner.ts';
@@ -35,6 +37,7 @@ import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';
 import { CapabilityStackAssembler } from './capabilityStackAssembler.ts';
 import { MediaStackAssembler } from './mediaStackAssembler.ts';
+import { PluginStackAssembler } from './pluginStackAssembler.ts';
 import { CapabilityMetadataTool } from '../adapters/tool/capability/capabilityMetadataTool.ts';
 import type { ToolCall, ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
 
@@ -150,6 +153,8 @@ export class ConfigFactory {
       ...skills,
       // (Wave B · ADR-0009) 资产协议切片：显式透传（理由同 `a2a` / `evolutionRlvr`——漏透传即「声明未接线」）。
       capabilityStack: toolStack.capabilityStack,
+      // (M22) 插件体系切片：`plugin.enabled !== true` 时 undefined（fail-closed，加载外部代码 opt-in）。
+      pluginStack: toolStack.pluginStack,
     };
   }
 
@@ -333,12 +338,16 @@ export class ConfigFactory {
     costBudget: CostBudget | undefined,
     lsp: LspPort | undefined,
     identity: AgentIdentityPort | undefined,
-  ): { readonly tools: ToolPort; readonly capabilityStack: CapabilityStack | undefined } {
+  ): {
+    readonly tools: ToolPort;
+    readonly capabilityStack: CapabilityStack | undefined;
+    readonly pluginStack: PluginStackHandle | undefined;
+  } {
     const capabilityStack = ConfigFactory.buildCapabilityStack(
       partial,
       skills.skillRegistry,
     ).capabilityStack;
-    const tools = ConfigFactory.resolveTools(
+    const wired = ConfigFactory.resolveTools(
       partial,
       seed,
       core.ports,
@@ -349,7 +358,7 @@ export class ConfigFactory {
       identity,
       capabilityStack,
     );
-    return { tools, capabilityStack };
+    return { tools: wired.tools, capabilityStack, pluginStack: wired.pluginStack };
   }
 
   /**
@@ -379,9 +388,15 @@ export class ConfigFactory {
     lsp: LspPort | undefined,
     identity: AgentIdentityPort | undefined,
     capabilityStack: CapabilityStack | undefined,
-  ): ToolPort {
+  ): {
+    readonly tools: ToolPort;
+    readonly registry: RegistryToolPort | undefined;
+    readonly pluginStack: PluginStackHandle | undefined;
+  } {
     if (partial.tools !== undefined) {
-      return partial.tools;
+      // 宿主自备工具端口时不装配插件切片：插件工具的注册落点必须是内核裸注册表，
+      // 宿主托管端口上的插件装载由宿主自行组合（PluginStackAssembler 仍可直接调用）。
+      return { tools: partial.tools, registry: undefined, pluginStack: undefined };
     }
     // Wave D 尾巴（ADR-0011）：协议启用时追加只读元数据工具；**未启用即不注册**——
     // 「工具存在但调了报未启用」不如「工具根本不在清单里」诚实（模型看不到就不会去调它）。
@@ -419,7 +434,7 @@ export class ConfigFactory {
       verdictMode !== undefined && (partial.decisionEngine?.trace ?? true)
         ? new FileDecisionTraceAdapter(partial.workspaceRoot)
         : undefined;
-    return ConfigToolRegistry.defaultTools(
+    const wired = ConfigToolRegistry.defaultTools(
       seed,
       extraTools,
       partial.workers,
@@ -442,6 +457,10 @@ export class ConfigFactory {
       verdictMode,
       verdictTrace,
     );
+    // M22 插件切片：挂在**裸注册表**上（注册-只读视图），未开启即 undefined。
+    const pluginStack =
+      wired.registry === undefined ? undefined : PluginStackAssembler.assemble(partial, wired.registry);
+    return { tools: wired.port, registry: wired.registry, pluginStack };
   }
 
   /**

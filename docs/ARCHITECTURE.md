@@ -119,8 +119,8 @@ Agent.runTask(prompt)
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 11 | 384 | 1 | 55 |
-| contracts | 333 | 9,690 | 13 | 0 |
-| kernel | 552 | 103,781 | 992 | 96 |
+| contracts | 343 | 10,038 | 13 | 0 |
+| kernel | 587 | 108,541 | 1047 | 97 |
 | protocols | 56 | 11,315 | 93 | 24 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -131,15 +131,15 @@ Agent.runTask(prompt)
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/kernel/util/logger.ts` | 68 |
+| `src/kernel/util/logger.ts` | 72 |
 | `src/contracts/ports/tool/toolNames.ts` | 66 |
 | `src/kernel/util/arrayAt.ts` | 21 |
 | `src/kernel/protocolsSupport.ts` | 18 |
+| `src/kernel/util/workspaceGuard.ts` | 16 |
 | `src/protocols/mcp/mcpProtocol.ts` | 16 |
 | `src/kernel/search/bm25Index.ts` | 15 |
 | `src/kernel/util/runtimeLimits.ts` | 15 |
-| `src/kernel/util/workspaceGuard.ts` | 15 |
-| `src/contracts/errors/omniError.ts` | 11 |
+| `src/contracts/errors/omniError.ts` | 12 |
 | `src/kernel/util/toolWorkspaceRoot.ts` | 9 |
 <!-- arch:report:end -->
 
@@ -204,6 +204,9 @@ Agent.runTask(prompt)
 | 自省 | `kernel/supervisor` | 组员 | 监督内核与健康信号（危险工具清单） | 默认开 | L1 |
 | 自省 | `kernel/governance` | 组员 | 晋升历史 / 出处签发 | 经 `src/governance.ts` 公开出出口；evolution kernel 路径装配 | L1 |
 | 自省 | `kernel/observability` | 组员 | OTLP trace / 长期运行哈希链遥测 | env `OTEL_EXPORTER_OTLP_ENDPOINT` / 选项 `telemetry` 门控 | 薄区 |
+| 自省 | `kernel/eval` | 组员（M22 迁回） | 评测口径库：A/B 统计（pass@k / pass^k）/ LongMemEval-S 检索命中 / 长任务契约 / trace→patch 提案 | 库形态（零入边，消费方 `scripts/eval` 与上游工具链）；执行入口 `scripts/eval/longTasks.mjs` | L0/L1 |
+| 认知支撑 | `kernel/media` | 组员（M22 迁回） | 多模态感知地基：GIF 全链解码 / PNG 编码 / 媒体嗅探 / 帧采样（零第三方依赖） | 栈恒装配（`MediaStack` 随种子下行）；`view_image`/`view_media` 恒注册；视频路径需本机 ffmpeg 如实降级 | L1 |
+| 接入 | `kernel/plugin` | 组员（M22 迁回） | 插件体系：manifest / 权限门禁 / 注册表 / node:vm 沙箱 / 技能包分级 / Worker 隔离 | 门控 `plugin.enabled`（缺省关：加载外部代码 opt-in）；权限白名单缺省 denyAll；`pluginStack` 切片入 `ResolvedConfig` | L0/L1 |
 | 接入 | `kernel/composition` | 组长 | Runtime 组合根与跨端口装配 | 组合根本体 | — |
 | 接入 | `kernel/config` | 组员 | ConfigFactory / 各 stack assembler / 工具注册表 | 装配必经 | — |
 | 接入 | `kernel/bootstrap` | 组员 | `createOmniKernel` 一次接入 | 组合根之上的组合根 | L1 |
@@ -226,10 +229,10 @@ Agent.runTask(prompt)
 | 需求 / 任务拆分 | workflow 工具族（`run_workflow` / `run_plan`）+ todo 端口 + subagent 编排 | 已通电 |
 | 逻辑拆分 / 规划触发 | `core/planning/taskComplexityClassifier`（复杂任务强制首步 `todo_write` 2–6 条）+ `longHorizonCoordinator` | 已通电 |
 | 执行 | `core/loop` + StepRunner + StepToolExecutor（审批/沙箱/计划态门禁贯穿） | 已通电（内核本体） |
-| 记忆 | `adapters/memory`（长期记忆 / 事实图 / 间隔重复 / 时间衰减 / 加密）+ context 压缩 | 已通电；检索质量判据 `longMemEval` 待迁（§8） |
-| 语义准确度 | 内核立场：不承诺「生成时正确」，承诺「**可验证**」——`evidenceLedger` + `preCompletionChecklist` + 回执链；量化口径 `eval/` 待迁（§8）；过程奖励 `evolution/logisticProcessReward` 已在位（门控） | 部分通电 |
+| 记忆 | `adapters/memory`（长期记忆 / 事实图 / 间隔重复 / 时间衰减 / 加密）+ context 压缩；检索质量判据 `eval/longMemEval` 已迁回 | 已通电 |
+| 语义准确度 | 内核立场：不承诺「生成时正确」，承诺「**可验证**」——`evidenceLedger` + `preCompletionChecklist` + 回执链；量化口径 `eval/` 已迁回（abMetrics / longMemEval / longTaskCatalog / tracePatchPlanner）；过程奖励 `evolution/logisticProcessReward` 已在位（门控） | 已通电 |
 | subAgent | `kernel/subagent` 全套（编排 / 运行器 / 工具子集 / 工作树隔离） | 已通电 |
-| 自定义能力拓展 | plugin 体系待迁（§8）；短期经 `ToolPort` / `ExtraTool` / MCP 注入 | 待迁 |
+| 自定义能力拓展 | plugin 体系已迁回（`PluginStackAssembler`，`plugin.enabled` 门控 fail-closed）；短期经 `ToolPort` / `ExtraTool` / MCP 注入 | 已通电 |
 
 ### 7.4 迁移对照表（原项目 OmniHarness master ↔ 本仓）
 
@@ -240,8 +243,8 @@ Agent.runTask(prompt)
 
 | 域 | 原项目 master 形态 | 本仓现状 | 裁决 |
 | -- | ------------------ | -------- | ---- |
-| `kernel/plugin` | 34 文件 / 4,815 行：manifest 校验 / 权限门禁（fail-closed）/ 注册表与安装 / node:vm 沙箱 / 技能包 A–C 分级（packGrader + 静态扫描）/ worker 进程隔离 / HMAC 打包；**唯一被 apps 直接消费的域**（cli + server 共 12 文件） | 缺失（config 仅遗留 `pluginProfile` 字段） | **迁，最高优先**：有真实消费者、自带权限模型与内核纪律同构，即「自定义能力拓展」的本体 |
-| `kernel/eval` | 4 文件 / 1,242 行：`abMetrics`（A/B 口径 pass@k）/ `longMemEval`（LongMemEval-S 本地复核 recall@k·MRR，直连 LongTermMemoryPort）/ `longTaskCatalog`（20 fixture 机械验收）/ `tracePatchPlanner`（失败→补丁提案）；纯逻辑零 apps 消费，执行入口 `tools/eval` 在上游 | 缺失 | **迁**：这是「语义准确度」的机检口径与记忆的检索判据；`longMemEval` 须与 `adapters/memory` 连体迁移，执行入口需补 |
-| `kernel/media` | 20 文件 / 2,615 行：零依赖 GIF/PNG 解码编码 / ffprobe·ffmpeg 解析 / 帧采样，`viewMedia` 工具的地基 | 缺失（config `media` 仅透传） | **迁**：恢复 `viewMedia` 工具能力；消费方全在内核内部（adapters/media + mediaStackAssembler） |
+| `kernel/plugin` | 34 文件 / 4,815 行：manifest 校验 / 权限门禁（fail-closed）/ 注册表与安装 / node:vm 沙箱 / 技能包 A–C 分级（packGrader + 静态扫描）/ worker 进程隔离 / HMAC 打包；**唯一被 apps 直接消费的域**（cli + server 共 12 文件） | ✅ 已迁回（M22）：31+8 文件归位，`pluginStack` 切片入 `ResolvedConfig` | ✅ 落地：`PluginStackAssembler` 配置缝（`plugin.enabled` 门控 + 权限白名单 denyAll 缺省）；应用侧 kernel-compat 拷贝可在应用升级时退役 |
+| `kernel/eval` | 4 文件 / 1,242 行：`abMetrics`（A/B 口径 pass@k）/ `longMemEval`（LongMemEval-S 本地复核 recall@k·MRR，直连 LongTermMemoryPort）/ `longTaskCatalog`（20 fixture 机械验收）/ `tracePatchPlanner`（失败→补丁提案）；纯逻辑零 apps 消费，执行入口 `tools/eval` 在上游 | ✅ 已迁回（M22）：执行入口 `scripts/eval/longTasks.mjs` 已补（dry-run/自检/计划三模式） | ✅ 落地：判据 10 例；20 个合成 fixture 未随档幸存，待重建 |
+| `kernel/media` | 20 文件 / 2,615 行：零依赖 GIF/PNG 解码编码 / ffprobe·ffmpeg 解析 / 帧采样，`viewMedia` 工具的地基 | ✅ 已迁回（M22）：53 文件全链归位（契约/栈/适配器/工具/config） | ✅ 落地：`MediaStack` 随 `SubagentPortSeed` 下行，`view_image`/`view_media` 恒注册（GIF 零外部依赖）；判据 5 例 |
 | `kernel/spark` | 3 文件 / 604 行隐喻算子编排（九引擎周期调度） | 已删除（2026-11-04 在案） | **不迁**：作者自评 L0（命名级）、常量探针伪造能力涌现、resonantField 对照实测折负 0/40 |
 | `kernel/genesis` | 10 文件 / 1,280 行隐喻数学（能耗幺半群 / 守恒账本 / 自适应元控制器 / 多模态桥） | 已删除（同案） | **不迁**：同上；`modalityPort` / `multimodalBridge` 若 media 迁移需要多模态对齐，可单独重评 |

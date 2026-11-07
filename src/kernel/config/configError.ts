@@ -19,6 +19,7 @@ import { CapabilityConfigValidator } from './capabilityConfigValidator.ts';
 import { RbacConfigValidator } from './rbacConfigValidator.ts';
 import { decisionEngineConfigValidator } from './decisionEngineConfigValidator.ts';
 import { mediaConfigValidator } from './mediaConfigValidator.ts';
+import { pluginConfigValidator } from './pluginConfigValidator.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { McpAuthConfigValidator } from './mcpAuthConfigValidator.ts';
 import { TextBom } from '../util/textBom.ts';
@@ -799,6 +800,12 @@ const FIELD_VALIDATORS: ReadonlyArray<(cfg: FileConfig) => void> = [
   // 收敛并在工具输出回显（与 capability/rbac 同档严格：静默忽略会让人以为媒体行为已收紧）。
   (cfg: FileConfig): void => {
     const message = mediaConfigValidator.validate(cfg);
+    if (message !== undefined) throw new ConfigError(message);
+  },
+  // plugin 段（M22 迁回）：只拦「写错了」——未知 key / 类型 / 权限值域；权限白名单写错会
+  // 让人以为插件能力已收紧，静默忽略代价最高（同 media 段的理由）。
+  (cfg: FileConfig): void => {
+    const message = pluginConfigValidator.validate(cfg);
     if (message !== undefined) throw new ConfigError(message);
   },
 ];

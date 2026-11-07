@@ -112,6 +112,9 @@ MCP/回执/遥测整棵）；`embed` 只承载类型面，不引入新的死代�
 | `src/kernel/eval/longTaskCatalog.ts` | **内部保留（评测口径库）** | 长任务契约（校验/隔离沙箱/验证执行/自检）；执行入口 `scripts/eval/longTasks.mjs`，任务 fixture 待重建 |
 | `src/kernel/eval/tracePatchPlanner.ts` | **内部保留（评测口径库）** | trace→patch 提案器：失败信号转可复核补丁计划，不自动落补丁 |
 | `src/kernel/adapters/media/sharpImageResizer.ts` | **内部保留（可选缩放适配器）** | sharp 第三方依赖的 `ImageResizerPort` 实现（M22 迁回）；`ViewImageTool` 构造器第二参显式注入才生效——内核零第三方依赖纪律下不默认装配，需要缩放时由宿主注入 |
+| `src/kernel/plugin/packGrader.ts` | **内部保留（宿主驱动库面）** | 技能包 A–C 分级（静态扫描 + 沙箱腿 + 差异腿）；原消费者是应用侧 `bundle`/`profile` CLI 命令，内核经 `PluginStackAssembler` 装配的装载路径不经过它——宿主按需调用 |
+| `src/kernel/plugin/privateSkillSource.ts` | **内部保留（宿主驱动库面）** | 私有技能包源（严格档签名/信任根校验）；同上，宿主 CLI 消费面 |
+| `src/kernel/plugin/sandbox.ts` | **内部保留（宿主驱动库面）** | node:vm 自包含插件沙箱（远程插件的纵深防御层，强隔离在 Worker）；`PluginLoader` 远程路径与 `PackGrader` 沙箱腿按需调用 |
 
 ### M9 删除（零引用、零判据、注释指向已删模块）
 

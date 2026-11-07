@@ -588,7 +588,7 @@ export class ConfigToolRegistry {
     decisionEngine?: DecisionEngine | undefined,
     verdictMode?: 'shadow' | 'enforce' | undefined,
     verdictTrace?: DecisionTracePort | undefined,
-  ): ToolPort {
+  ): DefaultToolsResult {
     const registry = new RegistryToolPort();
     ConfigToolRegistry.registerCoreTools(registry, seed, workers, planning);
     const toolIndex = ConfigToolRegistry.registerAgentTools(
@@ -641,16 +641,27 @@ export class ConfigToolRegistry {
         : ConfigToolRegistry.withPostWriteDiagnostics(registry, lsp, seed.workspaceRoot);
     // P3 自验证回环：仅在策略存在（= 仓库有测试脚本且配置开启）时包装；
     // 缺省不包装 ⇒ 与 P3 之前逐字等价（零行为变更）。
-    if (selfVerify === undefined) {
-      return withDiagnostics;
-    }
-    return ConfigToolRegistry.withSelfVerify(
-      withDiagnostics,
-      selfVerify,
-      seed.workspaceRoot,
-      decisionEngine,
-      verdictMode,
-      verdictTrace,
-    );
+    const port =
+      selfVerify === undefined
+        ? withDiagnostics
+        : ConfigToolRegistry.withSelfVerify(
+            withDiagnostics,
+            selfVerify,
+            seed.workspaceRoot,
+            decisionEngine,
+            verdictMode,
+            verdictTrace,
+          );
+    // M22 插件切片：`PluginStackAssembler` 需要**裸注册表**（装饰器不转发 register/unregister，
+    // 插件工具的注册/回收必须落在原表上），故与装饰后端口一起返回。
+    return { port, registry };
   }
+}
+
+/** `defaultTools` 的装配产物：装饰后端口 + 裸注册表（插件工具注册落点，见 PluginStackAssembler）。 */
+export interface DefaultToolsResult {
+  /** 装饰后的工具端口（主循环消费）。 */
+  readonly port: ToolPort;
+  /** 裸注册表（插件体系经注册-只读视图挂载工具）。 */
+  readonly registry: RegistryToolPort;
 }

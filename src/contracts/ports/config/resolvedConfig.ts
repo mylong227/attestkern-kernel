@@ -28,6 +28,7 @@ import type { EmbeddingPort } from '../model/embedding.ts';
 import type { EvolutionController } from '../runtime/evolution.ts';
 import type { CRISPRSkillEditorPort } from '../runtime/skillEdit/crisprSkillEditorPort.ts';
 import type { CapabilityStack } from './capabilityStack.ts';
+import type { PluginStackHandle } from '../plugin/pluginStack.ts';
 import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
 
 /**
@@ -118,4 +119,6 @@ export interface ResolvedConfig extends OmniHarnessConfig {
    * 缺省 undefined ⇒ L1 层不参与任何既有路径（零行为变更）。
    */
   readonly capabilityStack?: CapabilityStack | undefined;
+  /** (M22) 插件体系切片： 时 undefined（fail-closed）。 */
+  readonly pluginStack?: PluginStackHandle | undefined;
 }

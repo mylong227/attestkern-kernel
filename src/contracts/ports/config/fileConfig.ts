@@ -1,5 +1,6 @@
 import type { ModelAdapterId } from '../model/modelAdapterId.ts';
 import type { MediaAnalysisConfig } from '../media/mediaAnalysisConfig.ts';
+import type { PluginConfig } from './pluginConfig.ts';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicyConfig.ts';
 import type { RbacConfig } from './rbacConfig.ts';
 import type { SkillEntry } from '../skill/skillEntry.ts';
@@ -184,6 +185,11 @@ export interface FileConfig {
    * 数值越界则由 `MediaConfigResolver` 收敛并在工具输出回显生效值。
    */
   readonly media?: MediaAnalysisConfig;
+  /**
+   * 插件体系段（M22 迁回）：与 `OmniHarnessConfig.plugin` 共用同一份结构（`PluginConfig`）；
+   * 逐字段校验见 `PluginConfigValidator`（未知 key / 类型 / 权限值域一律拒绝启动）。
+   */
+  readonly plugin?: PluginConfig;
   /**
    * 统一资产协议段（Wave B · ADR-0009）：启用后装配 L1 资产层（类型注册表 + 绞杀者注册表 + 评估器），
    * 技能与工作流模板成为同一协议下的资产。缺省关，零行为变更。

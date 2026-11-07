@@ -1,0 +1,56 @@
+/**
+ * 插件体系装配器（M22 迁回）：`plugin.enabled === true` 时构造切片（缺省关 ⇒ undefined，零行为变更）。
+ *
+ * 装配产物只持**裸注册表**的注册-只读视图（`PluginServiceContainer`）：插件 apply 期间可以注册
+ * 自己的工具，但拿不到 `execute` —— 不能借道绕过审批/沙箱（原 2026-10-21 安全模型原样保留）。
+ * 权限门禁缺省 denyAll；`plugin.permissions` 显式列出才放行（值域由 `PluginConfigValidator` 核对）。
+ * 装载时机由宿主驱动（`loadInstalled()`，async IO 不进同步工厂），与原应用侧 pluginHost 形态一致。
+ */
+
+import { join, resolve } from 'node:path';
+import { Container } from '../core/container.ts';
+import { ALL_PERMISSIONS } from '../plugin/permission.ts';
+import { PluginLoader } from '../plugin/pluginLoader.ts';
+import { PluginManager } from '../plugin/pluginManager.ts';
+import { PermissionGate } from '../plugin/permissionGate.ts';
+import type { PluginPermission } from '../../contracts/ports/plugin/pluginPermission.ts';
+import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack.ts';
+import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
+
+export class PluginStackAssembler {
+  private constructor() {}
+
+  /**
+   * 装配插件切片。
+   * @param partial 未解析配置（读 `plugin` 段与 `workspaceRoot`）。
+   * @param tools **裸**工具注册表（插件工具注册的落点；装饰器不转发 register）。
+   * @returns 切片；未开启时 undefined。
+   */
+  public static assemble(partial: OmniHarnessConfig, tools: ToolPort): PluginStackHandle | undefined {
+    const plugin = partial.plugin;
+    if (plugin?.enabled !== true) {
+      return undefined;
+    }
+    const container = new Container();
+    container.register('port.tools', tools);
+    // 配置里的权限串已由 `PluginConfigValidator` 对 ALL_PERMISSIONS 核对；此处再收敛一次（防绕过校验直调工厂）。
+    const requested = (plugin.permissions ?? []).filter(
+      (value): value is PluginPermission => (ALL_PERMISSIONS as readonly string[]).includes(value),
+    );
+    const manager = new PluginManager(container, PermissionGate.fromList(requested));
+    const pluginsDir = resolve(
+      plugin.dir ?? join(partial.workspaceRoot, '.omniharness', 'plugins'),
+    );
+    const only = plugin.only;
+    return {
+      pluginsDir,
+      loadInstalled: () =>
+        PluginLoader.loadInstalledPlugins(manager, pluginsDir, undefined, only, partial.workspaceRoot),
+      registerService: (name, service) => manager.registerService(name, service),
+      names: () => manager.names(),
+      uninstall: (name) => manager.uninstall(name),
+      disposeAll: () => manager.disposeAll(),
+    };
+  }
+}
