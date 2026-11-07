@@ -69,6 +69,7 @@
 | M19 核心循环韧性（任务解决能力一大步） | ✅ done | 10 h | m19-loop-resilience |
 | M20 审计交付编码（压缩 / 口令加密 / 分片） | ✅ done | 8 h | m20-audit-delivery |
 | M21 迁移桥显式化（通配 → 承诺闭包，底稿 [RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)） | ✅ done | 12 h | m21-explicit-exports, m21-generator-source |
+| M22 认知域重入（plugin / eval / media 迁回，裁决见 ARCHITECTURE §7.4） | ⏳ open | 20 h | m22-eval, m22-media, m22-plugin |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -301,6 +302,22 @@
 > 后幂等恢复；③ 黄标机制的第一次真实触发就完整走完「生成器警告 → 门禁红灯 → 承诺面
 > 扩张 → 复绿」，证明「解析源 = 承诺面」的闭环不是纸面设计。runtime.ts 遗留一根导入
 > （B4 时代），整桶加载的性能 wart 如实在案，随逐域 barrel 化评估处理。
+
+### M22 认知域重入（plugin / eval / media 迁回）⏳
+
+**目标**：按 ARCHITECTURE §7.4 重裁，把 M4 孤儿归档（tag `attic/2026-11-03`）中的三个
+「完整能力集」域迁回内核——定位已变（中枢 = 完整能力集，§7.1），当年「内核内部零消费」
+的孤儿判据不再成立。迁移以**逻辑保真 + 形态适配**为界：attic 源码已类化达标，适配限于
+shapeGuard API 对齐、路径口径（`tools/eval` → `scripts/eval`）、装配缝重建。
+spark / genesis 维持不迁（experimentalPaths 在案：常量探针伪造涌现 / resonantField 折负 /
+qec.repair 损坏数据）。20 个长任务合成 fixture 未随档幸存，如实记为待重建，不 mock 冒充。
+
+| 工作项 | 状态 |
+| ------ | ---- |
+| eval 域：口径库四模块（AbMetrics / LongMemEval / LongTaskCatalog / TracePatchPlanner）+ `scripts/eval/longTasks.mjs` 执行入口 + 判据 | open |
+| media 域：契约 16 件 + 解码栈 19 件 + 适配器 12 件 + `view_media`/`view_image` 工具 + config 三件 + toolNames + 装配 + 判据 | open |
+| plugin 域：契约 8 件 + 实现 31 件（含 worker 进程隔离）+ config 装配缝 + 判据 | open |
+| 收口：§7.2/§7.4 状态回写 + CHANGELOG + 里程碑翻账 | open |
 
 ---
 

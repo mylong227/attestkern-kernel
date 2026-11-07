@@ -201,11 +201,11 @@ const GATES = {
   },
   'm4-source-lines': {
     title:
-      '源码 ≤118,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露的合法新增预算——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
+      '源码 ≤134,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
-      return { ok: lines <= 118_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      return { ok: lines <= 134_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -973,6 +973,86 @@ const GATES = {
   'm21-generator-source': {
     title: '域生成器解析源对齐内核承诺清单（app 侧：解析优先 exports 清单 + 回退黄标 + 生成物一致）',
     manual: true,
+  },
+  'm22-eval': {
+    title: 'M22 eval 域迁回：口径库四模块在位 + 单元判据 + 执行入口 scripts/eval/longTasks.mjs',
+    run() {
+      const files = [
+        'src/kernel/eval/abMetrics.ts',
+        'src/kernel/eval/longMemEval.ts',
+        'src/kernel/eval/longTaskCatalog.ts',
+        'src/kernel/eval/tracePatchPlanner.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const test = read('tests/unit/evalDomain.test.ts');
+      const runner = exists('scripts/eval/longTasks.mjs');
+      return {
+        ok: runner
+          && test.includes('AbMetrics')
+          && test.includes('LongMemEval')
+          && test.includes('LongTaskCatalog')
+          && test.includes('TracePatchPlanner'),
+        detail: `runner=${String(runner)}；判据需覆盖 AbMetrics/LongMemEval/LongTaskCatalog/TracePatchPlanner`,
+      };
+    },
+  },
+  'm22-media': {
+    title: 'M22 media 域迁回：契约/解码栈/适配器/工具/装配十锚点在位，view_media 入 toolNames 且有判据',
+    run() {
+      const files = [
+        'src/contracts/ports/media/mediaStack.ts',
+        'src/contracts/errors/mediaFormatError.ts',
+        'src/kernel/media/gifDecoder.ts',
+        'src/kernel/media/pngEncoder.ts',
+        'src/kernel/media/mediaSniffer.ts',
+        'src/kernel/adapters/media/gifFrameExtractor.ts',
+        'src/kernel/adapters/media/ffmpegFrameExtractor.ts',
+        'src/kernel/adapters/tool/media/viewMediaTool.ts',
+        'src/kernel/adapters/tool/media/viewImageTool.ts',
+        'src/kernel/config/mediaStackAssembler.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const names = read('src/contracts/ports/tool/toolNames.ts');
+      const registry = read('src/kernel/config/configToolRegistry.ts');
+      const test = read('tests/unit/mediaDomain.test.ts');
+      return {
+        ok: names.includes("'view_media'")
+          && registry.includes('ViewMediaTool')
+          && test.includes('GifDecoder')
+          && test.includes('MediaSniffer'),
+        detail: '十锚点在位 + toolNames/view_media + 注册接线 + 判据覆盖 GifDecoder/MediaSniffer',
+      };
+    },
+  },
+  'm22-plugin': {
+    title: 'M22 plugin 域迁回：契约/管理器/权限门禁/包分级/worker 十锚点在位 + configFactory 装配缝 + 判据',
+    run() {
+      const files = [
+        'src/contracts/ports/plugin/plugin.ts',
+        'src/contracts/ports/plugin/pluginManifest.ts',
+        'src/kernel/plugin/pluginManager.ts',
+        'src/kernel/plugin/pluginLoader.ts',
+        'src/kernel/plugin/pluginRegistry.ts',
+        'src/kernel/plugin/permissionGate.ts',
+        'src/kernel/plugin/packGrader.ts',
+        'src/kernel/plugin/sandbox.ts',
+        'src/kernel/plugin/worker/pluginWorkerSupervisor.ts',
+        'src/kernel/plugin/worker/pluginWorkerMain.mjs',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const factory = read('src/kernel/config/configFactory.ts');
+      const test = read('tests/unit/pluginDomain.test.ts');
+      return {
+        ok: factory.includes('PluginStackAssembler')
+          && test.includes('PluginManager')
+          && test.includes('PermissionGate')
+          && test.includes('PackGrader'),
+        detail: '十锚点在位 + configFactory 装 PluginStackAssembler + 判据覆盖 PluginManager/PermissionGate/PackGrader',
+      };
+    },
   },
 };
 
