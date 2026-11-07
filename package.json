@@ -301,7 +301,8 @@
     "./contracts/ports/plugin/pluginPermission.js": "./dist/contracts/ports/plugin/pluginPermission.js",
     "./contracts/ports/plugin/plugin.js": "./dist/contracts/ports/plugin/plugin.js",
     "./contracts/ports/media/mediaAnalysisConfig.js": "./dist/contracts/ports/media/mediaAnalysisConfig.js",
-    "./kernel/plugin/permissionDeniedError.js": "./dist/kernel/plugin/permissionDeniedError.js"
+    "./kernel/plugin/permissionDeniedError.js": "./dist/kernel/plugin/permissionDeniedError.js",
+    "./kernel/plugin/zip.js": "./dist/kernel/plugin/zip.js"
   },
   "files": [
     "dist",
