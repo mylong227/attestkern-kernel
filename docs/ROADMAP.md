@@ -72,6 +72,7 @@
 | M22 认知域重入（plugin / eval / media 迁回，裁决见 ARCHITECTURE §7.4） | ✅ done | 20 h | m22-eval, m22-media, m22-plugin |
 | M23 断线清偿（盘点 6 缺失 + 5 畸形，审计在案） | ✅ done | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
 | M24 评测闭环与收尾（fixture 重建 / 漂移清偿 / 文档账实） | ✅ done | 10 h | m24-fixtures-rebuilt, m24-drift-cleaned, m24-docs-truth |
+| M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿，盘点 2026-11-07） | ⏳ open | 14 h | m26-shadow-clearing, m26-adapters, m26-vault, m26-trace, m26-util-completion, m26-skill-asset |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -367,6 +368,36 @@ qec.repair 损坏数据）。20 个长任务合成 fixture 未随档幸存，如
 > 发版 + 应用升级回归），不在本里程碑——内核侧已备齐（plugin/media/eval 能力面 + 承诺闭包
 > 扩展按 M21 流程随应用消费添加）。
 
+### M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿）⏳
+
+**目标**：应用侧两轮独立盘点（kernel-compat 全量 100 文件 + src/apps 通用能力扫描，2026-11-07
+交叉确认）发现三类残留，本轮统一收编进内核并对外提供能力：①**影子副本**——rpc/transport
+四件套与内核同名同体（逐字节 diff），内核早已有实现只是未承诺导出，应用被迫留副本服役；
+②**契约-实现分裂**——`KvPort` / `AssetPackPort` / `ApprovalRule` / `EventPort` /
+`EscalationPort` 契约全在内核，实现却留在应用 kernel-compat（内核 `sessionArchiveLayout`
+头注释甚至点名应用侧 `sessionEventReader` 为必须回落归档目录的消费方）；③**通用件漂移**——
+retry / quantileSketch / mimeType 等零应用形状纯工具留在应用侧，内核 util 族存在自然缺口。
+迁移沿用 M22 纪律：逻辑保真 + 形态适配，端口不动、实现归位、承诺闭包前置（M21 流程预测形态）。
+
+| 工作项 | 状态 |
+| ------ | ---- |
+| 影子清偿前置：exports 承诺闭包 += kernel/rpc/jsonRpc + kernel/transport 三件（应用消费点改写随后续发版） | ⏳ |
+| 适配器补全族迁回：approval（ask/plan/guardian+prompt/builtinRules）+ escalation（ask/auto）+ event（composite 扇出）+ kv 三件套（KvPort 契约早有承诺、实现缺口）+ 判据 | ⏳ |
+| vault 族迁回：VaultPort 契约 + CryptoVault（AES-256-GCM）/EnvVault 实现 + credentialResolver + 判据 | ⏳ |
+| trace 自省族迁回：只读自省契约（Entry/Filter/Port/ReadRequest/ReadResult）+ ReadonlyTraceReader/SessionEventReader（回落归档目录语义与 sessionArchiveLayout 头注对齐）+ 判据 | ⏳ |
+| util/config 补全族迁回：retry（concurrency 族自然缺口）/jsonObjectFile/localDay/mimeType/portablePath/quantileSketch/configRebase + 判据 | ⏳ |
+| skill 签名 + asset 收编：skillManifestSigner（Ed25519 分发签名，内核已有 ed25519 工具）+ assetPackCodec/assetPackInstaller（AssetPackPort 契约早有承诺，ADR-0011）+ 判据 | ⏳ |
+| 收口：BOUNDARY 迁移桥计数翻新 + CHANGELOG + 翻账 | ⏳ |
+
+**裁决不迁**（决策日志在案）：laya 九件（M3 厂商绑定裁决）、cronerSchedule（第三方依赖准入在应用）、
+webLiveView / sdkSocket / webSocketSdkSocket / doctorReport / injectionSelfCheck 三件 / worker 三件 /
+mcpRegistryClient / mcpServerCommand / modelCapabilityProbe / graphStore / agentPersonas /
+maintenanceRunner / serveInstance / tmpSweep / sessionGc / daemon 端口族 + RoutineScheduler（应用
+产品形状，且同仓另有第二套 automation 定时器需产品决策先合并）、sdkClient / codeGenerator
+（维持 2026-11-03「应用形状清零」裁决）；仓内重复孤儿 kernel-compat/util/safeFs（零消费方）由
+应用侧在升级时删除。audit 域通用半边（auditCanonical→Jcs 合并 / auditSink / auditExporter）与
+凭据打码统一列为后续独立裁决（需 golden 逐字节对齐口径，见 M24 复盘③同款跨仓约束）。
+
 ---
 
 ## 4. 里程碑
@@ -493,6 +524,12 @@ headless 示例只经公开入口。
 | `m20-audit-delivery` | auto | 审计交付编码：gzip / scrypt+AES-256-GCM 口令加密 / 分片 manifest + 运行时与 CLI 接通 + 传输级篡改与口令错误 fail-closed | `src/kernel/receipts/auditDelivery.ts` + `tests/contract/auditDelivery.test.ts` + `scripts/verifyBundle.mjs` |
 | `m21-explicit-exports` | auto | 迁移桥显式化：`exports` 无 `"./*"` 通配、每条深路径导出指向存在的 dist 文件 | `package.json` + `scripts/planCheck.mjs` |
 | `m21-generator-source` | manual | 域生成器（app 侧）解析源对齐内核承诺清单：exports 清单第一优先 + 回退黄标 + 17 域文件再生成一致 | 本文件 §6 |
+| `m26-shadow-clearing` | auto | rpc/transport 四件套入承诺闭包且 dist 产物存在 | `package.json#exports` + `scripts/planCheck.mjs` |
+| `m26-adapters` | auto | 适配器补全族十锚点在位 + `tests/unit/adapterCompletions.test.ts` 覆盖 | `src/kernel/adapters/{approval,escalation,event,kv}/` + `scripts/planCheck.mjs` |
+| `m26-vault` | auto | VaultPort 契约 + CryptoVault/EnvVault + credentialResolver 在位 + 判据 | `src/contracts/ports/memory/vault.ts` + `src/kernel/adapters/vault/` + `scripts/planCheck.mjs` |
+| `m26-trace` | auto | 只读自省契约 + trace/会话事件读取器在位 + 判据 | `src/contracts/ports/telemetry/` + `src/kernel/adapters/telemetry/` + `scripts/planCheck.mjs` |
+| `m26-util-completion` | auto | util/config 补全七锚点在位 + 判据 | `src/kernel/util/` + `src/kernel/config/configRebase.ts` + `scripts/planCheck.mjs` |
+| `m26-skill-asset` | auto | skillManifestSigner + assetPackCodec/assetPackInstaller 在位 + 判据 | `src/kernel/skill/skillManifestSigner.ts` + `src/kernel/asset/` + `scripts/planCheck.mjs` |
 
 ---
 
@@ -558,6 +595,7 @@ headless 示例只经公开入口。
 
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
+| 2026-11-07 | M26 终盘裁决：收编 rpc/transport 影子四件 + approval/escalation/event/kv 适配器 + vault/trace 族 + util/config 补全七件 + skill 签名 + asset 编解码安装器；**不迁**清单见 M26 节 | 端口已在内核契约（KvPort/AssetPackPort/ApprovalRule/EventPort/EscalationPort）而实现留应用 = 契约-实现分裂；两轮独立盘点交叉确认；迁移沿用 M22「逻辑保真 + 形态适配」纪律 |
 | 2026-11-07 | 迁移桥收窄（M2 工作项 4）**单独立项**，先做域生成器解析源设计 | 应用侧 311 处导入已全部收敛于 17 个生成域文件，删除条件接近满足；但域生成器靠 `dist` 深路径解析符号——删 `"./*"` 通配前必须先给生成器换解析源（顶层 60 位已满是硬约束）。设计先行，不在 M20 顺带做 |
 | 2026-11-03 | 本文件是**唯一规划源**；BOUNDARY 只记边界事实 | 规划与事实分离，避免两份文档各说各话 |
 | 2026-11-03 | `plan:check` 采用**双向对账** | 单向门禁只能防提前记账，防不了做完不记账 |

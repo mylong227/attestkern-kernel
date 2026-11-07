@@ -1184,6 +1184,127 @@ const GATES = {
       };
     },
   },
+  'm26-shadow-clearing': {
+    title: 'M26 影子清偿前置：rpc/transport 四件套入承诺闭包（内核自有实现，应用副本可退役）',
+    run() {
+      const pkg = JSON.parse(read('package.json'));
+      const specs = [
+        'kernel/rpc/jsonRpc.js',
+        'kernel/transport/lineTransport.js',
+        'kernel/transport/wsFrameCodec.js',
+        'kernel/transport/wsConnection.js',
+      ];
+      const missing = specs.filter((spec) => {
+        const target = pkg.exports?.[`./${spec}`];
+        const path = typeof target === 'string' ? target : target?.default;
+        return typeof path !== 'string' || !exists(path.slice(2));
+      });
+      return {
+        ok: missing.length === 0,
+        detail: missing.length === 0 ? '四条深路径承诺在位且 dist 产物存在' : `缺 ${missing.join(', ')}`,
+      };
+    },
+  },
+  'm26-adapters': {
+    title: 'M26 适配器补全族迁回：approval ask/plan/guardian/builtinRules + escalation ask/auto + event composite + kv 三件 + 判据',
+    run() {
+      const files = [
+        'src/kernel/adapters/approval/askApproval.ts',
+        'src/kernel/adapters/approval/planApproval.ts',
+        'src/kernel/adapters/approval/guardianApproval.ts',
+        'src/kernel/adapters/approval/builtinApprovalRules.ts',
+        'src/kernel/adapters/escalation/askEscalation.ts',
+        'src/kernel/adapters/escalation/autoEscalation.ts',
+        'src/kernel/adapters/event/compositeEventPort.ts',
+        'src/kernel/adapters/kv/memoryKv.ts',
+        'src/kernel/adapters/kv/jsonFileKv.ts',
+        'src/kernel/adapters/kv/sqliteKv.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const test = read('tests/unit/adapterCompletions.test.ts');
+      return {
+        ok: test.includes('AskApproval')
+          && test.includes('AskEscalation')
+          && test.includes('CompositeEventPort')
+          && test.includes('MemoryKv'),
+        detail: '十锚点在位 + 判据覆盖 AskApproval/AskEscalation/CompositeEventPort/MemoryKv',
+      };
+    },
+  },
+  'm26-vault': {
+    title: 'M26 vault 族迁回：VaultPort 契约 + cryptoVault/envVault 实现 + credentialResolver + 判据',
+    run() {
+      const files = [
+        'src/contracts/ports/memory/vault.ts',
+        'src/kernel/adapters/vault/cryptoVault.ts',
+        'src/kernel/adapters/vault/envVault.ts',
+        'src/kernel/config/credentialResolver.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const test = read('tests/unit/adapterCompletions.test.ts');
+      return {
+        ok: test.includes('CryptoVault') && test.includes('EnvVault'),
+        detail: '四锚点在位 + 判据覆盖 CryptoVault/EnvVault',
+      };
+    },
+  },
+  'm26-trace': {
+    title: 'M26 trace 自省族迁回：只读自省契约 + 只读 trace/会话事件读取器 + 判据',
+    run() {
+      const files = [
+        'src/contracts/ports/telemetry/traceIntrospection.ts',
+        'src/kernel/adapters/telemetry/readonlyTraceReader.ts',
+        'src/kernel/adapters/telemetry/sessionEventReader.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const test = read('tests/unit/adapterCompletions.test.ts');
+      return {
+        ok: test.includes('ReadonlyTraceReader') && test.includes('SessionEventReader'),
+        detail: '三锚点在位 + 判据覆盖 ReadonlyTraceReader/SessionEventReader',
+      };
+    },
+  },
+  'm26-util-completion': {
+    title: 'M26 util/config 补全族迁回：retry/jsonObjectFile/localDay/mimeType/portablePath/quantileSketch/configRebase + 判据',
+    run() {
+      const files = [
+        'src/kernel/util/concurrency/retry.ts',
+        'src/kernel/util/jsonObjectFile.ts',
+        'src/kernel/util/localDay.ts',
+        'src/kernel/util/mimeType.ts',
+        'src/kernel/util/portablePath.ts',
+        'src/kernel/util/quantileSketch.ts',
+        'src/kernel/config/configRebase.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const test = read('tests/unit/adapterCompletions.test.ts');
+      return {
+        ok: test.includes('Retry') && test.includes('QuantileSketch') && test.includes('ConfigRebase'),
+        detail: '七锚点在位 + 判据覆盖 Retry/QuantileSketch/ConfigRebase',
+      };
+    },
+  },
+  'm26-skill-asset': {
+    title: 'M26 skill 签名 + asset 编解码/安装器迁回：skillManifestSigner + assetPackCodec/assetPackInstaller + 判据',
+    run() {
+      const files = [
+        'src/kernel/skill/skillManifestSigner.ts',
+        'src/kernel/asset/assetPackCodec.ts',
+        'src/kernel/asset/assetPackInstaller.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const test = read('tests/unit/adapterCompletions.test.ts');
+      return {
+        ok: test.includes('SkillManifestSigner') && test.includes('AssetPackCodec'),
+        detail: '三锚点在位 + 判据覆盖 SkillManifestSigner/AssetPackCodec',
+      };
+    },
+  },
 };
 
 /**
