@@ -1,6 +1,6 @@
 {
   "name": "@omniharness/kernel",
-  "version": "0.1.0-alpha.11",
+  "version": "0.1.0-alpha.12",
   "private": false,
   "description": "OmniKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
   "type": "module",
@@ -342,7 +342,11 @@
     "./kernel/asset/assetPackInstaller.js": "./dist/kernel/asset/assetPackInstaller.js",
     "./kernel/core/steering/interjectionClassifier.js": "./dist/kernel/core/steering/interjectionClassifier.js",
     "./kernel/observability/cacheHitRateWatch.js": "./dist/kernel/observability/cacheHitRateWatch.js",
-    "./kernel/observability/cacheMissAttributionAnalyst.js": "./dist/kernel/observability/cacheMissAttributionAnalyst.js"
+    "./kernel/observability/cacheMissAttributionAnalyst.js": "./dist/kernel/observability/cacheMissAttributionAnalyst.js",
+    "./contracts/ports/server/sdkSocket.js": "./dist/contracts/ports/server/sdkSocket.js",
+    "./kernel/rpc/sdkClient.js": "./dist/kernel/rpc/sdkClient.js",
+    "./kernel/transport/webSocketSdkSocket.js": "./dist/kernel/transport/webSocketSdkSocket.js",
+    "./kernel/util/secretRedactor.js": "./dist/kernel/util/secretRedactor.js"
   },
   "files": [
     "dist",
