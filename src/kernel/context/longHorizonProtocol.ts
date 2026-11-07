@@ -171,64 +171,66 @@ const MAX_PROMPT_CHARS = 400;
 /** 功能清单的初始条目上限。 */
 const MAX_SEED_FEATURES = 8;
 
-/** slug 是否安全。 */
-export const isValidSlug = (slug: string): boolean => SLUG_PATTERN.test(slug);
-
-/** 由会话 id 派生稳定 slug。 */
-export const slugFor = (sessionId: string): string => {
-  const cleaned = sessionId
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/gu, '-')
-    .replace(/^-+/u, '')
-    .replace(/-+$/u, '')
-    .slice(0, 48);
-  return `sess-${cleaned === '' ? 'task' : cleaned}`;
-};
-
-/** 从提示取任务标题（首个非空行，去 markdown 标记，截断 80 字）。 */
-export const titleOfPrompt = (prompt: string): string => {
-  for (const raw of prompt.split(/\r?\n/u)) {
-    const line = raw
-      .trim()
-      .replace(/^[#>*\s-]+/u, '')
-      .trim();
-    if (line !== '') return line.length > 80 ? `${line.slice(0, 80)}…` : line;
-  }
-  return '未命名任务';
-};
-
-/** 从提示列表项派生初始功能（去重、最多 8 条）。 */
-export const seedFeaturesFromPrompt = (prompt: string): readonly string[] => {
-  const items: string[] = [];
-  for (const raw of prompt.split(/\r?\n/u)) {
-    const match = /^\s*(?:[-*+]|\d+[.)])\s+(.+)$/u.exec(raw);
-    const text = match?.[1]?.trim();
-    if (text === undefined || text === '') continue;
-    const normalized = text.length > 120 ? `${text.slice(0, 120)}…` : text;
-    if (!items.includes(normalized)) items.push(normalized);
-    if (items.length >= MAX_SEED_FEATURES) break;
-  }
-  return items.length > 0 ? items : [titleOfPrompt(prompt)];
-};
-
-/** 压成一行并截断。 */
-export const oneLine = (text: string, limit: number): string => {
-  const line = text.replace(/\s+/gu, ' ').trim();
-  return line.length > limit ? `${line.slice(0, limit)}…` : line;
-};
-
-/** 任务目录内路径（越界/未初始化返回 undefined）。 */
-const taskPath = (directory: string, valid: boolean, name: string): string | undefined => {
-  if (!valid) return undefined;
-  const path = resolve(directory, name);
-  const prefix = `${directory}${sep}`;
-  return path.startsWith(prefix) ? path : undefined;
-};
-
 /**
  * 长时程任务状态协议（管理 features/progress/init 三件套）。
  */
 export class LongHorizonProtocol {
+  /** slug 是否安全。 */
+    public static isValidSlug(slug: string): boolean {
+    return SLUG_PATTERN.test(slug);
+  }
+
+  /** 由会话 id 派生稳定 slug。 */
+    public static slugFor(sessionId: string): string {
+    const cleaned = sessionId
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gu, '-')
+      .replace(/^-+/u, '')
+      .replace(/-+$/u, '')
+      .slice(0, 48);
+    return `sess-${cleaned === '' ? 'task' : cleaned}`;
+  }
+
+  /** 从提示取任务标题（首个非空行，去 markdown 标记，截断 80 字）。 */
+    public static titleOfPrompt(prompt: string): string {
+    for (const raw of prompt.split(/\r?\n/u)) {
+      const line = raw
+        .trim()
+        .replace(/^[#>*\s-]+/u, '')
+        .trim();
+      if (line !== '') return line.length > 80 ? `${line.slice(0, 80)}…` : line;
+    }
+    return '未命名任务';
+  }
+
+  /** 从提示列表项派生初始功能（去重、最多 8 条）。 */
+    public static seedFeaturesFromPrompt(prompt: string): readonly string[] {
+    const items: string[] = [];
+    for (const raw of prompt.split(/\r?\n/u)) {
+      const match = /^\s*(?:[-*+]|\d+[.)])\s+(.+)$/u.exec(raw);
+      const text = match?.[1]?.trim();
+      if (text === undefined || text === '') continue;
+      const normalized = text.length > 120 ? `${text.slice(0, 120)}…` : text;
+      if (!items.includes(normalized)) items.push(normalized);
+      if (items.length >= MAX_SEED_FEATURES) break;
+    }
+    return items.length > 0 ? items : [LongHorizonProtocol.titleOfPrompt(prompt)];
+  }
+
+  /** 压成一行并截断。 */
+    public static oneLine(text: string, limit: number): string {
+    const line = text.replace(/\s+/gu, ' ').trim();
+    return line.length > limit ? `${line.slice(0, limit)}…` : line;
+  }
+
+  /** 任务目录内路径（越界/未初始化返回 undefined）。 */
+    private static taskPath(directory: string, valid: boolean, name: string): string | undefined {
+    if (!valid) return undefined;
+    const path = resolve(directory, name);
+    const prefix = `${directory}${sep}`;
+    return path.startsWith(prefix) ? path : undefined;
+  }
+
   /** 工作区根（绝对路径）。 */
   private readonly workspaceRoot: string;
   /** 任务 slug。 */
@@ -251,7 +253,7 @@ export class LongHorizonProtocol {
     this.options = options;
     this.workspaceRoot = resolve(options.workspaceRoot);
     this.slug = options.slug;
-    this.valid = isValidSlug(options.slug);
+    this.valid = LongHorizonProtocol.isValidSlug(options.slug);
     this.directory = this.valid ? join(this.workspaceRoot, TASKS_DIR, options.slug) : '';
   }
 
@@ -370,7 +372,7 @@ export class LongHorizonProtocol {
     }
     try {
       mkdirSync(this.directory, { recursive: true });
-      const path = taskPath(this.directory, this.valid, PROGRESS_FILE);
+      const path = LongHorizonProtocol.taskPath(this.directory, this.valid, PROGRESS_FILE);
       if (path === undefined) return false;
       this.trimProgressIfNeeded(path);
       appendFileSync(path, this.formatProgress(entry), 'utf8');
@@ -455,7 +457,7 @@ export class LongHorizonProtocol {
   /** progress.md 当前字节数（读失败按 0）。     * @returns 返回值。
    */
   private progressBytes(): number {
-    const path = taskPath(this.directory, this.valid, PROGRESS_FILE);
+    const path = LongHorizonProtocol.taskPath(this.directory, this.valid, PROGRESS_FILE);
     if (path === undefined || !existsSync(path)) return 0;
     try {
       // 只取字节数用 stat（2026-10-27 审计收口）：此前为拿长度把整个 progress.md 同步
@@ -472,7 +474,7 @@ export class LongHorizonProtocol {
    * @returns 原始读取结果。
    */
   private readFeaturesFile(): FeaturesRead {
-    const path = taskPath(this.directory, this.valid, FEATURES_FILE);
+    const path = LongHorizonProtocol.taskPath(this.directory, this.valid, FEATURES_FILE);
     if (path === undefined || !existsSync(path)) {
       return { exists: false, corrupt: false, data: undefined };
     }
@@ -552,7 +554,7 @@ export class LongHorizonProtocol {
    * @returns 无返回值。
    */
   private writeFeatures(data: FeaturesFile): void {
-    const path = taskPath(this.directory, this.valid, FEATURES_FILE);
+    const path = LongHorizonProtocol.taskPath(this.directory, this.valid, FEATURES_FILE);
     if (path === undefined) throw new Error('features.json 路径越界（fail-closed）');
     const temp = `${path}.tmp`;
     writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
@@ -564,7 +566,7 @@ export class LongHorizonProtocol {
    * @returns 无返回值。
    */
   private backupCorrupt(): void {
-    const path = taskPath(this.directory, this.valid, FEATURES_FILE);
+    const path = LongHorizonProtocol.taskPath(this.directory, this.valid, FEATURES_FILE);
     if (path === undefined || !existsSync(path)) return;
     try {
       const stamp = new Date(this.options.now?.() ?? Date.now())
@@ -582,11 +584,11 @@ export class LongHorizonProtocol {
    */
   private ensureScripts(): void {
     const verify = this.read().verifyCommand;
-    const shPath = taskPath(this.directory, this.valid, INIT_SH);
+    const shPath = LongHorizonProtocol.taskPath(this.directory, this.valid, INIT_SH);
     if (shPath !== undefined && !existsSync(shPath)) {
       writeFileSync(shPath, this.initScript(verify), { encoding: 'utf8', mode: 0o755 });
     }
-    const cmdPath = taskPath(this.directory, this.valid, INIT_CMD);
+    const cmdPath = LongHorizonProtocol.taskPath(this.directory, this.valid, INIT_CMD);
     if (cmdPath !== undefined && !existsSync(cmdPath)) {
       writeFileSync(cmdPath, this.initCommand(verify), 'utf8');
     }
@@ -632,7 +634,7 @@ export class LongHorizonProtocol {
    * @returns 无返回值。
    */
   private ensureFile(name: string, initial: string): void {
-    const path = taskPath(this.directory, this.valid, name);
+    const path = LongHorizonProtocol.taskPath(this.directory, this.valid, name);
     if (path === undefined || existsSync(path)) return;
     writeFileSync(path, initial, 'utf8');
   }
@@ -658,12 +660,12 @@ export class LongHorizonProtocol {
    */
   private formatProgress(entry: LongHorizonProgressInput | string): string {
     if (typeof entry === 'string') {
-      return `## ${new Date(this.options.now?.() ?? Date.now()).toISOString()}\n- 备注: ${oneLine(entry, MAX_PROMPT_CHARS)}\n`;
+      return `## ${new Date(this.options.now?.() ?? Date.now()).toISOString()}\n- 备注: ${LongHorizonProtocol.oneLine(entry, MAX_PROMPT_CHARS)}\n`;
     }
     const at = entry.at ?? new Date(this.options.now?.() ?? Date.now());
     const lines = [`## ${at.toISOString()}`];
     if (entry.userPrompt !== undefined && entry.userPrompt.trim() !== '') {
-      lines.push(`- 用户提示: ${oneLine(entry.userPrompt, MAX_PROMPT_CHARS)}`);
+      lines.push(`- 用户提示: ${LongHorizonProtocol.oneLine(entry.userPrompt, MAX_PROMPT_CHARS)}`);
     }
     if (entry.toolFailures !== undefined) {
       const names =
@@ -676,11 +678,11 @@ export class LongHorizonProtocol {
       const detail =
         entry.verifyDetail === undefined || entry.verifyDetail === ''
           ? ''
-          : `（${oneLine(entry.verifyDetail, 160)}）`;
+          : `（${LongHorizonProtocol.oneLine(entry.verifyDetail, 160)}）`;
       lines.push(`- 验证: ${entry.verify}${detail}`);
     }
     if (entry.note !== undefined && entry.note.trim() !== '') {
-      lines.push(`- 备注: ${oneLine(entry.note, MAX_PROMPT_CHARS)}`);
+      lines.push(`- 备注: ${LongHorizonProtocol.oneLine(entry.note, MAX_PROMPT_CHARS)}`);
     }
     return `${lines.join('\n')}\n`;
   }

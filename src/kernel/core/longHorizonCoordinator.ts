@@ -18,14 +18,7 @@
 import type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { SessionRecorder } from './sessionRecorder.ts';
-import {
-  LongHorizonProtocol,
-  isValidSlug,
-  seedFeaturesFromPrompt,
-  slugFor,
-  titleOfPrompt,
-  type LongHorizonFeature,
-} from '../context/longHorizonProtocol.ts';
+import { LongHorizonProtocol, type LongHorizonFeature } from '../context/longHorizonProtocol.ts';
 import { PreCompletionChecklist } from './preCompletionChecklist.ts';
 import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';
 
@@ -208,16 +201,16 @@ export class LongHorizonCoordinator {
   private buildProtocol(prompt: string, sessionId: string): LongHorizonProtocol {
     const explicitSlug = this.env['OMNI_LONG_HORIZON_TASK'];
     const slug =
-      explicitSlug !== undefined && isValidSlug(explicitSlug) ? explicitSlug : slugFor(sessionId);
+      explicitSlug !== undefined && LongHorizonProtocol.isValidSlug(explicitSlug) ? explicitSlug : LongHorizonProtocol.slugFor(sessionId);
     const verifyCommand = this.env['OMNI_LONG_HORIZON_VERIFY'];
     return new LongHorizonProtocol({
       workspaceRoot: this.workspaceRoot,
       slug,
-      title: titleOfPrompt(prompt),
+      title: LongHorizonProtocol.titleOfPrompt(prompt),
       ...(verifyCommand !== undefined && verifyCommand.trim() !== ''
         ? { verifyCommand: verifyCommand.trim() }
         : {}),
-      seedFeatures: seedFeaturesFromPrompt(prompt),
+      seedFeatures: LongHorizonProtocol.seedFeaturesFromPrompt(prompt),
       ...(this.now !== undefined ? { now: this.now } : {}),
     });
   }
