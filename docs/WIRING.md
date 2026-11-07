@@ -103,6 +103,15 @@ MCP/回执/遥测整棵）；`embed` 只承载类型面，不引入新的死代�
 | `src/protocols/mcp/mcpGateway.ts` | **已接线** | 经 `McpServersBridge.startFromRuntime` 可达（此前零入边） |
 | `src/kernel/adapters/mcp/sdkMcpConnector.ts` | **已接线** | 经 `McpServersBridge` 缺省连接器可达 |
 
+### M22 结转（已处置）
+
+| 路径 | 处置 | 说明 |
+| ---- | ---- | ---- |
+| `src/kernel/eval/abMetrics.ts` | **内部保留（评测口径库）** | A/B 纯统计口径（pass@k / pass^k / 配对 bootstrap，M22 迁回）；消费方是 `scripts/eval/longTasks.mjs` 与上游工具链——src 内零入边是库形态的正常样子 |
+| `src/kernel/eval/longMemEval.ts` | **内部保留（评测口径库）** | LongMemEval-S 本地检索命中代理（recall@k / MRR）；给记忆域当检索质量判据，直连 `LongTermMemoryPort` |
+| `src/kernel/eval/longTaskCatalog.ts` | **内部保留（评测口径库）** | 长任务契约（校验/隔离沙箱/验证执行/自检）；执行入口 `scripts/eval/longTasks.mjs`，任务 fixture 待重建 |
+| `src/kernel/eval/tracePatchPlanner.ts` | **内部保留（评测口径库）** | trace→patch 提案器：失败信号转可复核补丁计划，不自动落补丁 |
+
 ### M9 删除（零引用、零判据、注释指向已删模块）
 
 `filteredToolPort`（A2A 已删）、`pluginPermission`（plugin 树已删）、`webSocketSdkSocket` +
