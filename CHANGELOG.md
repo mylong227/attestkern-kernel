@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.0-alpha.14 — 2026-11-07（审计整改，未 npm publish）
+
+### Fixed（2026-11-07 全量审计：P0 15 / P1 57 / P2 / P3 分批闭环）
+
+- **P0**：`sketch_write` 纳入写类工具；unshare 补网络命名空间；Guardian 否定语义 fail-closed；
+  工作台/AG-UI/MCP 服务端补 Host 头防线（DNS rebinding）；审计包畸形载荷不再抛裸 `JcsError`；
+  浏览器进程树按真实可执行名回收；新增 `BrowserNavigationGuard` 给 CDP/Playwright 导航接 egress；
+  主循环门禁异常补配对事件、失败结果不再沉淀为成功模板、resume 回填检索索引；Anthropic
+  `tool_use`/`tool_result` 配对与五通路流完整性。
+- **P1**：AES-GCM scrypt 迁移 + 无密钥源 fail-closed；凭据全文本打码；发布者信任锚定；
+  HMAC 台账；provenance 无签名不再判合格；四沙箱路径边界；egress DNS 逐 IP 复核；OAuth
+  https/超时/响应上限；ReDoS 预筛与工具上限；`errorCode` 机读码；回执导出 flush；pending
+  有界淘汰；close 回收插件 worker；语料缓存 stale-while-revalidate；MCP 工具归属表与反向
+  请求回错；插件前缀/孤儿回收；GoalChecker 严格解析；`boundaryCheck`/`planCheck` 加固；
+  出厂技能数据重写（删除不存在的脚本与文档）；README/BOUNDARY/defaults 账实对齐。
+- **P2**：重复实现收敛——GENESIS、图片 token、裁决联合、`ErrorMessage`、有界 JSONL 三连、
+  LCS 三份、验签三份、定价单位（`RoutePrice` per-1M，旧 per-1k 读取迁移）、推理七档、
+  MCP `required` 元素校验、会话列举（Jsonl/Sqlite）；语义/边界修复——JsonFileKv 原型污染与
+  键序、CryptoVault 单飞、JSONL append TOCTOU、Zip/KDF 越界、sdkClient NaN id、Retry 监听器、
+  连接上限、glob/grep 子树遍历、单飞 maxBytes、定价 NaN/负数、`SandboxDecision`/`ImageContent`
+  判别联合、`TodoStatus`、`EventFactory.rollback`；删除「只写不读」的会话旁路摘要通道。
+- **P3**：18 文件去 BOM；`console.warn` 归零；Ed25519 随机源改 `randomBytes`；worktree 目录
+  唯一化；插件 HMAC 常量时间；0600 仅 POSIX 的账面；孤儿 JSDoc 清理。
+
+### Docs
+
+- 新增 `docs/AUDIT-CLOSURE-2026-11-07.md`：批次提交表、P0/P1 证据、P2/P3 收敛清单与**诚实边界**
+  （不可回溯的哈希口径、protocolsSupport 21 符号上限、Sqlite 能力边界、unshare/浏览器/ReDoS
+  的防护范围）。
+
 ## 0.1.0-alpha.13 — 2026-11-07（vendored tgz 发布，未 npm publish）
 
 ### Added（M29 审计 canonical 单一真源：auditCanonical → 内核 Jcs，2026-11-07）
