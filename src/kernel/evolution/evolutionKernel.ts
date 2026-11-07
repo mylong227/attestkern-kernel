@@ -285,11 +285,11 @@ export class EvolutionKernel implements EvolutionController {
         if (this.lastSnapshotSeq === undefined) {
           this.lastSnapshotSeq = this.ledger.snapshotBefore(this.skillsProvider());
         }
-        this.ledger.append({
-          name: verdict.candidate.skill.name,
-          source: verdict.candidate.source,
-        });
+        // 2026-11-07 审计 P1-55：先应用（技能表真的变了）再入账。旧顺序先 append 后
+        // onPromote，回调失败会留下「账上已晋升、技能表未变」的假记录（与 assetPackInstaller
+        // 的「先应用后记账」纪律相反）。
         this.onPromote?.(verdict.candidate);
+        this.ledger.append({ name: verdict.candidate.skill.name, source: verdict.candidate.source });
         promoted++;
       } catch (err) {
         log.warn('evolution.kernel.promote.failed', {

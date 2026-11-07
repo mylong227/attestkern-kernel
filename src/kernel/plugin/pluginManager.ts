@@ -176,6 +176,16 @@ export class PluginManager {
       const owned = new Set(after.filter((name) => !before.includes(name)));
       this.pluginTools.set(plugin.meta.name, owned);
       this.started.add(plugin.meta.name);
+    } catch (error) {
+      // 2026-11-07 审计 P1-54：apply 失败时已注册的工具不能成孤儿——按增量回收后再抛。
+      if (hasTools) {
+        const after = (tools as ToolPort).list().map((d) => d.name);
+        for (const name of after) {
+          if (before.includes(name)) continue;
+          (tools as ToolPort).unregister?.(name);
+        }
+      }
+      throw error;
     } finally {
       this.starting.delete(plugin.meta.name);
     }

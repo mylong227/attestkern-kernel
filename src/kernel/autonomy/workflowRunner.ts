@@ -7,6 +7,7 @@ import { WorkflowSpecError } from './workflowSpecError.ts';
 import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
 
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
+import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
 import { Agent } from '../core/agent.ts';
 import { log } from '../util/logger.ts';
 import { WorkflowLayerPolicy } from './workflowLayerPolicy.ts';
@@ -655,8 +656,24 @@ export class WorkflowRunner {
     if (deps.length === 0) {
       return step.prompt;
     }
-    const context = deps.map((dep) => `[${dep}]\n${blackboard[dep] ?? '（无产出）'}`).join('\n\n');
+    // 2026-11-07 审计 P1-56：前序产出是不可信文本（子回合可能读了网页/外部内容），
+    // 直接拼进下游 prompt 等于把间接提示注入传下去。逐条过确定性注入扫描，命中即隔离。
+    const context = deps
+      .map((dep) => `[${dep}]\n${WorkflowRunner.sanitizeUpstream(blackboard[dep] ?? '（无产出）')}`)
+      .join('\n\n');
     return `${step.prompt}\n\n已有上下文（前序步骤产出）：\n${context}`;
+  }
+
+  /**
+   * 下游 prompt 的前序产出消毒：疑似指令注入整段隔离，正常文本原样返回。
+   * @param text 前序步骤产出。
+   * @returns 可安全拼接的文本。
+   */
+  private static sanitizeUpstream(text: string): string {
+    const scan = PromptInjectionGuard.scanForInjection(text, 'unknown');
+    return scan.blocked
+      ? '[已隔离：前序产出疑似包含指令注入，未注入下游上下文]'
+      : text;
   }
 
   /**

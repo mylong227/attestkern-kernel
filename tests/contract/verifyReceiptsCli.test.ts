@@ -13,8 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Jcs } from '../../src/kernel/receipts/jcs.ts';
-import { ReceiptChain } from '../../src/kernel/receipts/receiptChain.ts';
+import { Jcs, ReceiptChain } from '../../src/receipts.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 

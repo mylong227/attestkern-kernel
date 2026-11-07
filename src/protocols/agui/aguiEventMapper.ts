@@ -159,6 +159,12 @@ export class AgUiEventMapper {
         return [this.custom('turn_diff', payload)];
       case 'model':
         return [this.custom('usage', payload['usage'])];
+      case 'system': {
+        // 2026-11-07 审计 P1-52：只把用户可见的 `【…】` 通知转成 CUSTOM 事件；
+        // 内部提示（规划/repo-map）不进入 AG-UI 客户端视图。
+        const text = AgUiEventMapper.textOf(payload, 'content');
+        return text.startsWith('【') ? [this.custom('system', payload)] : [];
+      }
       default:
         return [];
     }

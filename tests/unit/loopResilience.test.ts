@@ -240,3 +240,16 @@ test('retryingModel.isRetryable：分类表——网络/限流可重试，普通
   assert.equal(RetryingModel.isRetryable(new Error('ECONNRESET: connection reset')), true, '网络抖动按消息识别');
   assert.equal(RetryingModel.isRetryable(new Error('随便什么业务错误')), false, '未知错误不盲目重试');
 });
+
+test('m9-polish-deep-args-guard：1,800+ 层嵌套参数不再让守卫抛 RangeError', () => {
+  let nested: Record<string, unknown> = { leaf: 'x' };
+  for (let index = 0; index < 2_000; index += 1) {
+    nested = { child: nested, index };
+  }
+  let fingerprint = '';
+  assert.doesNotThrow(() => {
+    fingerprint = LoopGuard.canonicalArgs({ deep: nested });
+  }, '嵌套工具参数不得让 LoopGuard 抛 RangeError（会把整轮打成失败）');
+  assert.equal(typeof fingerprint, 'string');
+  assert.match(fingerprint, /depth-limited/, '超过上限的层应被收敛为稳定占位符');
+});

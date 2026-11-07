@@ -45,7 +45,6 @@ import {
   type AuditPack,
   type AuditPackExpectation,
 } from '../../src/receipts.ts';
-import { LoopGuard } from '../../src/kernel/core/loop/loopGuard.ts';
 import { McpHttpAssembly, McpServeRunner, type McpServeOptions } from '../../src/mcp.ts';
 import { WorkbenchServer } from '../../src/workbench.ts';
 
@@ -498,19 +497,6 @@ test('m9-polish-session-id-codec：空串与 "_" 不再共用文件；超长 id 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
-
-test('m9-polish-deep-args-guard：1,800+ 层嵌套参数不再让守卫抛 RangeError', () => {
-  let nested: Record<string, unknown> = { leaf: 'x' };
-  for (let index = 0; index < 2_000; index += 1) {
-    nested = { child: nested, index };
-  }
-  let fingerprint = '';
-  assert.doesNotThrow(() => {
-    fingerprint = LoopGuard.canonicalArgs({ deep: nested });
-  }, '嵌套工具参数不得让 LoopGuard 抛 RangeError（会把整轮打成失败）');
-  assert.equal(typeof fingerprint, 'string');
-  assert.match(fingerprint, /depth-limited/, '超过上限的层应被收敛为稳定占位符');
 });
 
 test('m9-polish-mcp-assembly-uses-runtime-gate：装配器使用 runtime.gate（含计划态/RBAC）', async () => {

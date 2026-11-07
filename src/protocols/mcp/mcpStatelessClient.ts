@@ -486,7 +486,15 @@ export class McpStatelessClient implements McpClientPort {
    * @returns 无返回值。
    */
   private handle(message: RpcMessage): void {
-    if (jsonRpc.isRequest(message)) return;
+    if (jsonRpc.isRequest(message)) {
+      // 2026-11-07 审计 P1-51：服务端反向请求（sampling/roots/elicitation）此前被静默丢弃，
+      // 服务端会一直等响应。本客户端不实现反向能力，但必须**明确拒绝**（JSON-RPC -32601），
+      // 让对端立即失败而不是悬挂。
+      this.options.transport.send(
+        jsonRpc.errorResponse(message.id, -32601, `不支持的客户端方法: ${message.method}`),
+      );
+      return;
+    }
     if (!('id' in message)) {
       this.handleNotification(message as RpcNotification);
       return;

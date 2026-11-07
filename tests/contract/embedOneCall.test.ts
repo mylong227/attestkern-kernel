@@ -39,9 +39,9 @@ import {
 import type {
   McpConnectorPort,
   McpConnectionHandle,
-} from '../../src/contracts/ports/mcp/mcpConnectorPort.ts';
-import type { McpClientPort } from '../../src/contracts/ports/mcp/mcpClientPort.ts';
-import type { McpServerConfig } from '../../src/contracts/ports/mcp/mcpServerConfig.ts';
+} from '../../src/mcp.ts';
+import type { McpClientPort } from '../../src/mcp.ts';
+import type { McpServerConfig } from '../../src/mcp.ts';
 
 /** 临时工作区（不污染仓库）。 */
 const workspace = async (): Promise<string> => {

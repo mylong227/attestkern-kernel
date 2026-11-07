@@ -31,7 +31,7 @@ OmniHarness 是它的第一个消费者。
 | ---- | ---------- | ---- |
 | `src/contracts` | 11.3K | ports / schema / errors / sdk —— 类型与端口为主 |
 | `src/kernel` | 113K | 主循环、上下文、工具、门禁、审计、存储、编排、组合根 |
-| `src/protocols` | 15.7K | ACP / MCP / A2A / AG-UI |
+| `src/protocols` | 11.3K | ACP / MCP / AG-UI（A2A 协议树已于 2026-11-04 删除，历史见 §迁移记录） |
 | `tests/` | — | 从应用仓库筛出的纯内核用例（无 CLI / Web 夹具） |
 | `scripts/` | — | `build.mjs`（tsc + 资产复制）、`apiSurface.mjs`（公开面门禁） |
 | `defaults/` | — | 随包发布的策略 / 厂商 / 限制数据 |

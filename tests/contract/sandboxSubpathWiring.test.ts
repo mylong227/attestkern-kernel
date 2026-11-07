@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import type { CapabilityRecord } from '../../src/contracts/ports/capability.ts';
+import type { CapabilityRecord } from '../../src/sandbox.ts';
 import { BuiltinWasmRunner, IsolationLadder } from '../../src/sandbox.ts';
 
 /** 造一条声明 in-process 档的资产记录。 */

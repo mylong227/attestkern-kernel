@@ -185,7 +185,9 @@ export class RemotePlugin implements Plugin {
     if (!/^[a-z][a-z0-9_-]*$/u.test(original)) {
       throw new Error(`INVALID_TOOL: 工具名不合法: ${original}`);
     }
-    const prefixed = original;
+    // 2026-11-07 审计 P1-53：旧实现 `const prefixed = original`——所谓「前缀」是空操作，
+    // 插件工具以裸名进宿主表，注册顺序决定能否抢占 `shell` 等宿主名。现按插件名加前缀。
+    const prefixed = `${RemotePlugin.prefixOf(this.options.name)}__${original}`;
     if (this.registered.has(prefixed)) {
       // Worker 重启后会把同一批工具重新注册；同名替换而不是报错（否则退避重启永远卡在重复注册）。
       tools.unregister?.(prefixed);
@@ -205,6 +207,22 @@ export class RemotePlugin implements Plugin {
       },
     );
     this.registered.set(prefixed, original);
+  }
+
+  /**
+   * 由插件名派生工具前缀（合法工具名：小写字母开头，仅 `[a-z0-9_-]`）。
+   * @param name 插件清单名。
+   * @returns 安全前缀（空/非法字符折叠；不以字母开头时补 `plugin`）。
+   */
+  private static prefixOf(name: string): string {
+    const safe = name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/gu, '_')
+      .replace(/^_+|_+$/gu, '');
+    if (safe === '') {
+      return 'plugin';
+    }
+    return /^[a-z]/u.test(safe) ? safe : `plugin_${safe}`;
   }
 
   /**

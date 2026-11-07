@@ -33,10 +33,21 @@ for (const f of walk('src')) {
   const inContracts = file.startsWith('src/contracts/');
   const inProtocols = file.startsWith('src/protocols/');
   const inKernel = file.startsWith('src/kernel/');
-  // 双语引号（2026-11-04 加固）：`from 'x'` 与 `from "x"` 都算——旧正则只认单引号，
-  // 双引号 import（无强制格式化时完全合法）是盘点查实的绕过 #1。
+  // 收集**三种**导入形态（2026-11-07 审计 P1-57）：
+  //  1. `from 'x'`（单/双引号）；
+  //  2. 副作用导入 `import 'x'`（无 from，旧实现完全漏检）；
+  //  3. 动态 `import('x')` / `import(`x`)`（旧实现只查 contracts 的 node:，且不认反引号）。
+  const specs = [];
   for (const m of text.matchAll(/\bfrom\s+(['"])([^'"]+)\1/g)) {
-    const spec = m[2];
+    specs.push(m[2]);
+  }
+  for (const m of text.matchAll(/(?:^|[^.\w])import\s+(['"])([^'"]+)\1/g)) {
+    specs.push(m[2]);
+  }
+  for (const m of text.matchAll(/\bimport\(\s*(['"`])([^'"`]+)\1\s*\)/g)) {
+    specs.push(m[2]);
+  }
+  for (const spec of specs) {
     if (inContracts && /node:/.test(spec)) {
       violations.push(`${file}: contracts 引用 node: 内建 -> '${spec}'（规则 6）`);
       continue;
@@ -46,6 +57,11 @@ for (const f of walk('src')) {
       continue;
     }
     if (!spec.startsWith('.')) continue; // 裸包名 / node: 内置不在其余边界之内
+    // 含 `${` 的动态 import 无法静态复核目标：fail-closed 拒绝（规则 6 的同类绕过）。
+    if (spec.includes('${')) {
+      violations.push(`${file}: 动态 import 目标含模板插值，无法静态复核 -> '${spec}'`);
+      continue;
+    }
     const target = join(dirname(f), spec).split('\\').join('/');
     if (inContracts && /\/(kernel|protocols)\//.test(target)) {
       violations.push(`${file}: contracts 反向依赖 -> '${spec}'（规则 1）`);
@@ -68,14 +84,6 @@ for (const f of walk('src')) {
     }
     if (target.includes('/apps/')) {
       violations.push(`${file}: src 内引用 apps/ -> '${spec}'`);
-    }
-  }
-  // 动态 import() 同样受规则 6 约束（双语引号）。
-  if (inContracts) {
-    for (const m of text.matchAll(/\bimport\(\s*(['"])([^'"]+)\1\s*\)/g)) {
-      if (/node:/.test(m[2])) {
-        violations.push(`${file}: contracts 动态引用 node: 内建 -> '${m[2]}'（规则 6）`);
-      }
     }
   }
 }

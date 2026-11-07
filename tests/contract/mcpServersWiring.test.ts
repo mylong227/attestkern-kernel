@@ -24,8 +24,8 @@ import { McpServersBridge, type McpServerConfig } from '../../src/mcp.ts';
 import type {
   McpConnectionHandle,
   McpConnectorPort,
-} from '../../src/contracts/ports/mcp/mcpConnectorPort.ts';
-import type { McpClientPort } from '../../src/contracts/ports/mcp/mcpClientPort.ts';
+} from '../../src/mcp.ts';
+import type { McpClientPort } from '../../src/mcp.ts';
 
 /** 最小模型（本测试不驱动回合）。 */
 const model: ModelPort = {

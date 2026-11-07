@@ -29,6 +29,7 @@ export { SandboxManager } from './kernel/adapters/sandbox/sandboxManager.ts';
 export { NetworkEgressGuard } from './kernel/adapters/sandbox/networkEgressGuard.ts';
 export { MacOsSeatbeltSandbox } from './kernel/adapters/sandbox/macosSeatbeltSandbox.ts';
 export { IsolationLadder } from './kernel/adapters/isolation/isolationLadder.ts';
+export type { CapabilityRecord } from './contracts/ports/capability.ts';
 export type {
   IsolationLadderOptions,
   OsSandboxRunner,

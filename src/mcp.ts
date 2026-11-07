@@ -38,4 +38,8 @@ export type {
   McpServersBridgeReport,
 } from './kernel/adapters/mcp/mcpServersBridge.ts';
 export type { McpServerConfig } from './contracts/ports/mcp/mcpServerConfig.ts';
+// 2026-11-07 审计 P1-47：契约测试此前深路径导入该端口；公开子路径应覆盖它，
+// 让「只经公开入口」的纪律可执行（伴随机检见 tests/unit/contractTestImports.test.ts）。
+export type { McpClientPort } from './contracts/ports/mcp/mcpClientPort.ts';
+export type { McpConnectorPort, McpConnectionHandle } from './contracts/ports/mcp/mcpConnectorPort.ts';
 export type { McpBridgeResult } from './protocols/mcp/mcpGateway.ts';

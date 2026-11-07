@@ -1462,11 +1462,15 @@ const manualRecords = (text, validIds) => {
 /** 解析「状态账」表格：| 里程碑 | 状态 | 预算 | 判据 |。 */
 const parseLedger = (text) => {
   const milestones = [];
+  /** 已出现的里程碑 id（2026-11-07 审计 P1-57：重复 id 会让同一里程碑被多行覆盖/伪造）。 */
+  const seen = new Set();
   for (const line of text.split('\n')) {
     if (!/^\|\s*M\d+\b/.test(line)) continue;
     const cells = line.split('|').slice(1, -1).map((c) => c.trim());
     if (cells.length < 4) throw new Error(`状态账行格式不对：${line}`);
     const id = /^M\d+/.exec(cells[0])[0];
+    if (seen.has(id)) throw new Error(`状态账里程碑 id 重复：${id}（同一 id 出现多行，账不可信）`);
+    seen.add(id);
     const status = cells[1].startsWith('✅') ? 'done' : cells[1].startsWith('⏳') ? 'open' : null;
     if (status === null) throw new Error(`${id} 状态只允许 ✅ done / ⏳ open，读到「${cells[1]}」`);
     milestones.push({

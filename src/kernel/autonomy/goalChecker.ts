@@ -71,17 +71,24 @@ export class GoalChecker {
 
   /**
    * @beta
-   * 从模型文本解析达成度：含独立 YES 且未被否定修饰视为达成（保守，避免过早停止）。
+   * 从模型文本解析达成度：**必须以 YES 开头**（2026-11-07 审计 P1-56）。
+   *
+   * 旧实现只做 `\byes\b` 子串匹配——任何在理由/引文里出现 "YES" 的文本（例如模型复述
+   * 前序产出里的 "YES"）都会被判达成。提示词已要求「只输出一行：YES 或 NO」，故按首词
+   * 严格解析；首行含否定也判未达成（保守，避免过早停止）。
    */
   public static parseAchieved(text: string): boolean {
-    const t = text.toLowerCase();
-    // 任何独立 NO 都视为未达成（no / not yet / no longer 等）。
-    if (/\bno\b/.test(t)) {
+    const normalized = text
+      .trim()
+      .replace(/^```[a-z]*\s*/iu, '')
+      .trim();
+    const head = /^([A-Za-z]+)/u.exec(normalized)?.[1]?.toLowerCase();
+    if (head !== 'yes') {
       return false;
     }
-    // YES 被 not / n't / 否 / 未 / 不 等否定修饰时，仍判未达成。
-    const negatedYes = /(not|n't|否|未|不)\s*yes/.test(t) || /yes\s*(not|never)/.test(t);
-    return /\byes\b/.test(t) && !negatedYes;
+    const firstLine = normalized.split(/\r?\n/u)[0] ?? '';
+    // 首行的否定修饰（not / n't / 未 / 不 / 否）⇒ 未达成。
+    return !/(\bnot\b|n't|未|不|否)/iu.test(firstLine);
   }
 }
 

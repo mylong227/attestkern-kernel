@@ -53,6 +53,14 @@ export class AcpEventMapper {
         return this.planUpdates(payload);
       case 'question':
         return this.questionUpdates(event, payload);
+      case 'system': {
+        // 2026-11-07 审计 P1-52：回合失败/预算熔断这类 `【…】` 通知此前对客户端不可见。
+        // 只转发用户可见的通知前缀；内部提示（规划指令、repo-map 尾段）不泄漏给客户端。
+        const text = AcpEventMapper.textOf(payload);
+        return text.startsWith('【')
+          ? [this.messageChunk('agent_message_chunk', `${event.id}-system`, text)]
+          : [];
+      }
       default:
         return [];
     }

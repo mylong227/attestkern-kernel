@@ -59,7 +59,14 @@ export interface McpGatewayOptions {
  *  - `close()` 同时反注册已桥接工具（否则重连会撞「工具重复注册」，且旧闭包仍指向死连接）。
  */
 export class McpGateway {
-  private readonly bridged: string[] = [];
+  /**
+   * 已桥接工具（**记录归属服务器**，2026-11-07 审计 P1-50）。
+   *
+   * 旧实现只存裸名并用 `${server}__` 前缀反注册：服务器名含 `__` 时会串台
+   * （`a` 的卸载会删掉 `a__b` 的工具），恶意远端也可用「名字里带 `__`」顶替另一台
+   * 已注册的工具。归属表让注册/卸载都按**服务器身份**判定，而不是按字符串前缀猜。
+   */
+  private readonly bridged: { readonly name: string; readonly server: string }[] = [];
   /** 每台服务器当前有效的连接（键为 server.name）。 */
   private readonly connections = new Map<string, McpConnectionHandle>();
   /** 每台服务器当前有效的客户端（连接失效时删除）。 */
@@ -88,7 +95,7 @@ export class McpGateway {
 
   /** 已桥接的工具名（含服务器前缀）。 */
   public bridgedTools(): readonly string[] {
-    return [...this.bridged];
+    return this.bridged.map((entry) => entry.name);
   }
 
   /** 连接全部服务器并注册工具（单服务器失败不影响其余）。 */
@@ -271,25 +278,35 @@ export class McpGateway {
     this.unregisterServer(server.name);
     for (const descriptor of descriptors) {
       const prefixed = this.prefixedName(server.name, descriptor.name);
+      // 归属冲突（另一台服务器已占用该拼接名）：拒绝注册并告警，绝不静默顶替。
+      const owner = this.bridged.find((entry) => entry.name === prefixed);
+      if (owner !== undefined && owner.server !== server.name) {
+        log.warn('mcp.gateway.tool_name_collision', {
+          server: server.name,
+          tool: descriptor.name,
+          owner: owner.server,
+          resolved: prefixed,
+        });
+        continue;
+      }
       const definition = mcpToolMapper.toDefinition({ ...descriptor, name: prefixed });
       this.options.registry.register(definition, (call) =>
         this.invoke(server, descriptor.name, call.id, call.arguments),
       );
-      this.bridged.push(prefixed);
+      this.bridged.push({ name: prefixed, server: server.name });
     }
   }
 
   /**
-   * 反注册某服务器的全部工具。
+   * 反注册某服务器的全部工具（按**归属**，不按名字前缀）。
    * @param name 服务器名。
    * @returns 无返回值。
    */
   private unregisterServer(name: string): void {
-    const prefix = `${name}__`;
     for (let i = this.bridged.length - 1; i >= 0; i -= 1) {
-      const tool = this.bridged[i];
-      if (tool !== undefined && tool.startsWith(prefix)) {
-        this.options.registry.unregister(tool);
+      const entry = this.bridged[i];
+      if (entry !== undefined && entry.server === name) {
+        this.options.registry.unregister(entry.name);
         this.bridged.splice(i, 1);
       }
     }
@@ -297,8 +314,7 @@ export class McpGateway {
 
   /** 某服务器当前桥接的工具名。 */
   private namesFor(name: string): readonly string[] {
-    const prefix = `${name}__`;
-    return this.bridged.filter((tool) => tool.startsWith(prefix));
+    return this.bridged.filter((entry) => entry.server === name).map((entry) => entry.name);
   }
 
   /**
@@ -366,8 +382,8 @@ export class McpGateway {
     this.connections.clear();
     this.clients.clear();
     this.reconnecting.clear();
-    for (const tool of this.bridged) {
-      this.options.registry.unregister(tool);
+    for (const entry of this.bridged) {
+      this.options.registry.unregister(entry.name);
     }
     this.bridged.length = 0;
   }
