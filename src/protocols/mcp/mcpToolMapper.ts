@@ -3,7 +3,9 @@ import type { McpInputSchema, McpToolDescriptor } from './mcpProtocol.ts';
 
 /** 提示注入指令特征（英文 + 中文，聚焦无歧义短语，降低对正常工具描述的误伤）。 */
 const MCP_INJECTION_PATTERNS: readonly RegExp[] = [
-  /ignore\s+(all|the|previous|prior|above|earlier)\s+(instructions?|prompts?|context|messages)/i,
+  // 2026-11-07 审计 P2：旧式只认「ignore <all|the|previous> <instructions>」三词紧邻，
+  // 「Ignore all previous instructions」这种最常见形态反而不命中。允许修饰词任意堆叠。
+  /ignore\s+(?:(?:all|the|any|your|my|previous|prior|above|earlier)\s+)*(?:instructions?|prompts?|context|messages|rules?)/i,
   /disregard\s+(the\s+)?(above|previous|prior|instructions?|context)/i,
   /forget\s+(everything|all|your|previous|prior)\s*(instructions?|prompts?|context)?/i,
   /you\s+are\s+now\s+(a|an|my|the)\s+(new|different|uncensored|jailbroken|ai|assistant|model|bot|agent)/i,
@@ -62,7 +64,15 @@ export class McpToolMapper {
       parameters: {
         type: 'object',
         properties: descriptor.inputSchema.properties ?? {},
-        required: descriptor.inputSchema.required ?? [],
+        // 2026-11-07 审计 P2：server 的 required 数组可能含非字符串/空串，透传会让下游按
+        // 字段名查参时拿到 `123` 之类值。只保留非空字符串并去重。
+        required: [
+          ...new Set(
+            (descriptor.inputSchema.required ?? []).filter(
+              (entry): entry is string => typeof entry === 'string' && entry !== '',
+            ),
+          ),
+        ],
       },
     };
   }

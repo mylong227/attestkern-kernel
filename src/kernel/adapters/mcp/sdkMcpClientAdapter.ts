@@ -318,13 +318,29 @@ export class SdkMcpClientAdapter implements McpClientPort {
   }
 
   /**
+   * 归一 `inputSchema.required`：只保留非空字符串并去重。
+   *
+   * 2026-11-07 审计 P2：此前直接 `as readonly string[]` 强转——server 发 `[123, null]`
+   * 会把非字符串塞进工具描述，下游按字段名查参时行为不可预期（且违反「外部 JSON 不裸解引用」）。
+   * @param value 原始 required（任意形状）。
+   * @returns 合法字段名列表；原值不是数组时为 undefined（不写该键）。
+   */
+  private static requiredOf(value: unknown): readonly string[] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    const names = new Set<string>();
+    for (const entry of value) {
+      if (typeof entry === 'string' && entry !== '') names.add(entry);
+    }
+    return [...names];
+  }
+
+  /**
    * SDK 工具描述 → 本仓工具描述（缺失 description 收敛为空串）。
    *
    * @param entry SDK 工具描述（未知形状）。
    * @returns 本仓工具描述。
    */
-  private static toolOf(entry: unknown): McpToolDescriptor {
-    const record = entry as {
+  private static toolOf(entry: unknown): McpToolDescriptor {    const record = entry as {
       readonly name?: unknown;
       readonly description?: unknown;
       readonly inputSchema?: unknown;
@@ -342,9 +358,9 @@ export class SdkMcpClientAdapter implements McpClientPort {
         typeof schema?.properties === 'object' && schema.properties !== null
           ? (schema.properties as Record<string, unknown>)
           : {},
-      ...(Array.isArray(schema?.required)
-        ? { required: schema.required as readonly string[] }
-        : {}),
+      ...(SdkMcpClientAdapter.requiredOf(schema?.required) === undefined
+        ? {}
+        : { required: SdkMcpClientAdapter.requiredOf(schema?.required) as readonly string[] }),
     };
     return {
       name: typeof record.name === 'string' ? record.name : '',
