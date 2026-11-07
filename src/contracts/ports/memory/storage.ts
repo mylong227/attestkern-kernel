@@ -44,4 +44,14 @@ export interface StoragePort {
    * @returns 无返回值（失败静默）。
    */
   writeSummary?(sessionId: string, events: readonly SessionEvent[]): Promise<void>;
+
+  /**
+   * **列出后端已有的会话 id**（可选通道；工作台重启后恢复历史会话列表）。
+   *
+   * 2026-11-07 审计 P2：此前发现逻辑写死在组合根里扫 `location` 目录下的 `.jsonl`——
+   * 换成 sqlite（location 是文件路径）后 `readdir` 必失败，工作台静默丢光历史。
+   * 后端自己最清楚「我有哪些会话」，故把列举能力归还端口。
+   * @returns 会话 id（顺序稳定，建议字典序）。
+   */
+  listSessions?(): Promise<readonly string[]>;
 }

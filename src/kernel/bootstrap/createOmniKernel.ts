@@ -1262,17 +1262,26 @@ export class OmniKernel {
  * @returns 会话 id 列表（排序稳定）。
  */
   private static async discoverStoredSessions(storage: StoragePort): Promise<readonly string[]> {
-  const location = (storage as { location?: unknown }).location;
-  if (typeof location !== 'string' || location === '') return [];
-  try {
-    const names = await readdir(location);
-    return names
-      .filter((name) => name.endsWith('.jsonl'))
-      .map((name) => name.slice(0, -'.jsonl'.length))
-      .sort();
-  } catch {
-    return [];
-  }
+    // 2026-11-07 审计 P2：优先问后端。sqlite 的 location 是文件路径，旧实现的目录扫描
+    // 对它必然失败并静默返回空——工作台重启后丢光历史。
+    if (typeof storage.listSessions === 'function') {
+      try {
+        return await storage.listSessions();
+      } catch {
+        return [];
+      }
+    }
+    const location = (storage as { location?: unknown }).location;
+    if (typeof location !== 'string' || location === '') return [];
+    try {
+      const names = await readdir(location);
+      return names
+        .filter((name) => name.endsWith('.jsonl'))
+        .map((name) => name.slice(0, -'.jsonl'.length))
+        .sort();
+    } catch {
+      return [];
+    }
   }
 
 /**

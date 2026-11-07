@@ -130,6 +130,17 @@ export class SqliteStorage implements StoragePort {
   public close(): void {
     this.db.close();
   }
+
+  /**
+   * 列出库内出现过的会话 id（字典序）。
+   * @returns 会话 id 列表。
+   */
+  public async listSessions(): Promise<readonly string[]> {
+    const rows = this.db
+      .prepare('SELECT DISTINCT session_id AS id FROM events ORDER BY session_id')
+      .all() as { id: string }[];
+    return rows.map((row) => row.id);
+  }
   /**
    * loadDatabaseSync — module-level helper moved into SqliteStorage.
    * @returns {typeof DatabaseSync} - result

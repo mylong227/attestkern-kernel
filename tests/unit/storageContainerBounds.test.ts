@@ -7,7 +7,10 @@ import { test } from 'vitest';
 
 import { JsonFileKv } from '../../src/kernel/adapters/kv/jsonFileKv.ts';
 import { MemoryKv } from '../../src/kernel/adapters/kv/memoryKv.ts';
+import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
+import { SqliteStorage } from '../../src/kernel/adapters/storage/sqliteStorage.ts';
 import { Zip } from '../../src/kernel/plugin/zip.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 
 test('JsonFileKv：__proto__ 是普通键，不污染原型；keys 字典序', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'omni-jsonkv-'));
@@ -39,6 +42,39 @@ test('MemoryKv：keys/list 与 sqlite/json-file 同为字典序', async () => {
     (await kv.list()).map((entry) => entry.key),
     ['a', 'b', 'c'],
   );
+});
+
+test('JsonlStorage/SqliteStorage：listSessions 与后端无关地列出会话（重启后恢复历史）', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'omni-listsessions-'));
+  try {
+    const event = (sessionId: string): SessionEvent => ({
+      id: 'e1',
+      type: 'system',
+      sessionId,
+      timestamp: '2026-11-07T00:00:00.000Z',
+      payload: { content: 'x' },
+    });
+    const jsonl = new JsonlStorage(join(dir, 'jsonl'));
+    await jsonl.save('sess-b', [event('sess-b')]);
+    await jsonl.save('sess-a', [event('sess-a')]);
+    assert.deepEqual(await jsonl.listSessions(), ['sess-a', 'sess-b']);
+
+    let sqlite: SqliteStorage | undefined;
+    try {
+      sqlite = new SqliteStorage(join(dir, 'sessions.db'));
+    } catch {
+      // Node 无 node:sqlite 时跳过（该后端本身会给出可行动错误）。
+      sqlite = undefined;
+    }
+    if (sqlite !== undefined) {
+      await sqlite.save('sess-b', [event('sess-b')]);
+      await sqlite.save('sess-a', [event('sess-a')]);
+      assert.deepEqual(await sqlite.listSessions(), ['sess-a', 'sess-b']);
+      sqlite.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('Zip.unzip：中央目录偏移越界给可行动错误（而不是裸 RangeError）', () => {

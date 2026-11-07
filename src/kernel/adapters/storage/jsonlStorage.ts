@@ -1,4 +1,4 @@
-import { mkdir, open, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
@@ -196,6 +196,22 @@ export class JsonlStorage implements StoragePort {
       await handle.close();
     }
     this.written.set(sessionId, { count: events.length, bytes: size + bytes });
+  }
+
+  /**
+   * 列出目录内已有的会话 id（`.jsonl` 基名解码后，字典序）。
+   * @returns 会话 id 列表。
+   */
+  public async listSessions(): Promise<readonly string[]> {
+    try {
+      const names = await readdir(this.directory);
+      return names
+        .filter((name) => name.endsWith('.jsonl'))
+        .map((name) => SessionFileCodec.decode(name.slice(0, -'.jsonl'.length)))
+        .sort();
+    } catch {
+      return [];
+    }
   }
 
   /**
