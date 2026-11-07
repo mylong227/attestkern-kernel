@@ -16,6 +16,7 @@ import { BrowserSession } from '../../browser/browserSession.ts';
 import { log } from '../../../util/logger.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
+import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
 
 /** 缺省空闲关闭毫秒数（`defaults/limits.json` 的 `browser.idleCloseMs`）。 */
 const DEFAULT_IDLE_CLOSE_MS = runtimeLimits.defaults().browser.idleCloseMs;
@@ -34,6 +35,10 @@ export interface BrowserActToolOptions {
   readonly playwrightFactory?: (() => BrowserActionPort & { close(): Promise<void> }) | undefined;
   /** CDP 回退执行体工厂（测试注入；缺省懒建 BrowserSession）。 */
   readonly cdpFactory?: (() => BrowserSession) | undefined;
+  /**
+   * SSRF 策略（可选，2026-11-07 审计 P0）：透传给两种引擎的导航守卫；缺省按 env + 内置默认档。
+   */
+  readonly ssrf?: SsrfOptions | undefined;
 }
 
 /**
@@ -215,6 +220,7 @@ export class BrowserActTool {
           ? { launchTimeoutMs: limits.launchTimeoutMs }
           : {}),
         ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
+        ...(this.options.ssrf !== undefined ? { ssrf: this.options.ssrf } : {}),
       });
     return this.cdp;
   }
@@ -239,6 +245,7 @@ export class BrowserActTool {
             ? { actionTimeoutMs: limits.actionTimeoutMs }
             : {}),
           ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
+          ...(this.options.ssrf !== undefined ? { ssrf: this.options.ssrf } : {}),
         });
       this.lazy = this.owned;
     }

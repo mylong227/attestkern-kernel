@@ -30,6 +30,8 @@ import type {
 } from '../../../contracts/ports/tool/browserAction.ts';
 import { BrowserObservations } from './browserObservations.ts';
 import { CdpBrowserActions } from './cdpBrowserActions.ts';
+import { BrowserNavigationGuard } from './browserNavigationGuard.ts';
+import type { SsrfOptions } from '../../../contracts/ports/security/ssrfOptions.ts';
 
 /**
  * 浏览器进程最小面：`ChromeProcess` 结构化满足；测试可注入假实现（不真起浏览器）。
@@ -104,6 +106,10 @@ export interface BrowserSessionOptions {
    * 测试可注入**假 CDP 连接**，从而在不依赖真 Chrome 的前提下走通整条截图链路。
    */
   readonly connectCdp?: ((url: string) => Promise<CdpClient>) | undefined;
+  /**
+   * SSRF 策略（可选，2026-11-07 审计 P0）：每次导航前过 egress 守卫；缺省按 env + 内置默认档。
+   */
+  readonly ssrf?: SsrfOptions | undefined;
 }
 
 /**
@@ -138,7 +144,14 @@ export class BrowserSession implements BrowserActionPort {
   /** console / 失败网络观测（由本类订阅，动作执行体读取）。 */
   private readonly observations = new BrowserObservations();
 
-  public constructor(private readonly options: BrowserSessionOptions = {}) {}
+  /** 导航出站守卫（DNS rebinding / 内网 / 云元数据 / file: 协议统一在此拒绝）。 */
+  private readonly navigation: BrowserNavigationGuard;
+
+  public constructor(private readonly options: BrowserSessionOptions = {}) {
+    this.navigation = new BrowserNavigationGuard(
+      options.ssrf === undefined ? {} : { ssrf: options.ssrf },
+    );
+  }
 
   /**
    * 打开页面并截图。
@@ -362,6 +375,12 @@ export class BrowserSession implements BrowserActionPort {
     url: string,
     waitMs: number,
   ): Promise<string> {
+    // 出站守卫（2026-11-07 审计 P0）：先于一切 CDP 动作拒绝内网/元数据/file: 目标——
+    // 浏览器是 fetch 之外的第二条读通道，不能只靠协议字面量。
+    const denied = await this.navigation.denyReasonOf(url);
+    if (denied !== undefined) {
+      throw new Error(denied);
+    }
     let loaded = false;
     const off = client.on('Page.loadEventFired', () => {
       loaded = true;

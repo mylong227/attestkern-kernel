@@ -1,4 +1,4 @@
-﻿import { createRequire } from 'node:module';
+import { createRequire } from 'node:module';
 import { ChromeLocator } from './chromeLocator.ts';
 import { ImageProbe } from '../../util/imageProbe.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
@@ -8,6 +8,8 @@ import type {
   BrowserActionRequest,
   BrowserActionResult,
 } from '../../../contracts/ports/tool/browserAction.ts';
+import type { SsrfOptions } from '../../../contracts/ports/security/ssrfOptions.ts';
+import { BrowserNavigationGuard } from './browserNavigationGuard.ts';
 
 /** 本地最小结构：避免 `import type` 把 optional 依赖变成编译期硬依赖。 */
 interface PlaywrightLocator {
@@ -81,6 +83,8 @@ export interface PlaywrightBrowserSessionOptions {
   readonly actionTimeoutMs?: number | undefined;
   /** 页面加载超时（毫秒；缺省取 `limits.browser.loadTimeoutMs`）。 */
   readonly loadTimeoutMs?: number | undefined;
+  /** SSRF 策略（可选，2026-11-07 审计 P0）：每次 goto 前过 egress 守卫。 */
+  readonly ssrf?: SsrfOptions | undefined;
 }
 
 /**
@@ -102,10 +106,17 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
   /** 最近失败网络请求（有界）。 */
   private readonly networkFailures: string[] = [];
 
+  /** 导航出站守卫（DNS rebinding / 内网 / 云元数据 / file: 协议统一在此拒绝）。 */
+  private readonly navigation: BrowserNavigationGuard;
+
   /**
    * @param options 浏览器可执行文件/headless 选项。
    */
-  public constructor(private readonly options: PlaywrightBrowserSessionOptions = {}) {}
+  public constructor(private readonly options: PlaywrightBrowserSessionOptions = {}) {
+    this.navigation = new BrowserNavigationGuard(
+      options.ssrf === undefined ? {} : { ssrf: options.ssrf },
+    );
+  }
 
   /**
    * 执行一个浏览器动作。
@@ -257,8 +268,9 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     request: BrowserActionRequest,
   ): Promise<BrowserActionResult> {
     const url = request.url ?? '';
-    if (!/^https?:\/\/|^data:/u.test(url))
-      return { ok: false, output: 'goto 需要 http/https/data URL' };
+    // 出站守卫（2026-11-07 审计 P0）：协议白名单 + SSRF/DNS 复核，替代旧的纯字面量正则。
+    const denied = await this.navigation.denyReasonOf(url);
+    if (denied !== undefined) return { ok: false, output: denied };
     const response = await page.goto(url, {
       waitUntil: 'domcontentloaded',
       timeout: request.timeoutMs ?? this.options.actionTimeoutMs ?? DEFAULT_TIMEOUT_MS,

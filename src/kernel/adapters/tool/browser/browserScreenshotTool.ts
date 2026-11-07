@@ -54,6 +54,7 @@ import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession
 import { log } from '../../../util/logger.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
+import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
 import { BrowserAvailability } from '../../browser/browserAvailability.ts';
 import type {
   BrowserAvailabilityInput,
@@ -82,6 +83,18 @@ export interface ScreenshotSession {
 
 /** 会话工厂（每次工具实例只建一次）。 */
 export type ScreenshotSessionFactory = () => ScreenshotSession;
+
+/** 截图工具构造选项（2026-11-07 审计 P0：新增 ssrf 注入点）。 */
+export interface BrowserScreenshotToolOptions {
+  /** 会话工厂（缺省按引擎选择真实会话；测试注入假实现）。 */
+  readonly factory?: ScreenshotSessionFactory | undefined;
+  /** 图片缩放端口（缺省不缩放，交付原始 PNG）。 */
+  readonly resizer?: ImageResizerPort | undefined;
+  /** 浏览器限额（`limits.browser`；缺省取数据默认值）。 */
+  readonly limits?: BrowserLimits | undefined;
+  /** SSRF 策略（导航守卫注入点；缺省按 env + 内置默认档）。 */
+  readonly ssrf?: SsrfOptions | undefined;
+}
 
 /**
  * 网页截图工具：打开 URL、截图、落盘、并把图片作为附件交给模型。
@@ -178,19 +191,25 @@ export class BrowserScreenshotTool {
 
   /**
    * @param workspaceRoot 工作区根目录（落盘目标必须落在其内）。
-   * @param factory 会话工厂（缺省起真实 headless Chromium；测试可注入假实现）。
-   * @param resizer 图片缩放端口（缺省不缩放，交付原始 PNG；生产装配注入 sharp 实现）。
-   * @param limits 浏览器限额（`limits.browser`；缺省取数据默认值）。
+   * @param options 会话工厂、缩放端口、浏览器限额与 SSRF 策略（全部可选）。
    */
   public constructor(
     private readonly workspaceRoot: string,
-    factory?: ScreenshotSessionFactory,
-    private readonly resizer?: ImageResizerPort,
-    private readonly limits?: BrowserLimits,
+    options: BrowserScreenshotToolOptions = {},
   ) {
+    this.limits = options.limits;
+    this.resizer = options.resizer;
     this.factory =
-      factory ?? ((): ScreenshotSession => BrowserScreenshotTool.defaultSession(limits));
+      options.factory ??
+      ((): ScreenshotSession =>
+        BrowserScreenshotTool.defaultSession(options.limits, options.ssrf));
   }
+
+  /** 生效的浏览器限额（空闲关闭、加载/动作超时）。 */
+  private readonly limits: BrowserLimits | undefined;
+
+  /** 图片缩放端口（缺省不缩放，交付原始 PNG）。 */
+  private readonly resizer: ImageResizerPort | undefined;
 
   /** 生效的会话工厂（注入优先；缺省按引擎选择真实会话）。 */
   private readonly factory: ScreenshotSessionFactory;
@@ -198,9 +217,10 @@ export class BrowserScreenshotTool {
   /**
    * 默认引擎：Playwright（商用可靠性：actionability/自动等待），`OMNI_BROWSER_ENGINE=cdp` 可降级。
    * @param limits 浏览器限额（决定会话的加载/动作/CDP 超时）。
+   * @param ssrf SSRF 策略（导航守卫注入点，2026-11-07 审计 P0）。
    * @returns 截图会话。
    */
-  private static defaultSession(limits?: BrowserLimits): ScreenshotSession {
+  private static defaultSession(limits?: BrowserLimits, ssrf?: SsrfOptions): ScreenshotSession {
     if (process.env.OMNI_BROWSER_ENGINE === 'cdp') {
       return new BrowserSession({
         ...(limits?.commandTimeoutMs !== undefined ? { timeoutMs: limits.commandTimeoutMs } : {}),
@@ -208,11 +228,13 @@ export class BrowserScreenshotTool {
           ? { launchTimeoutMs: limits.launchTimeoutMs }
           : {}),
         ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
+        ...(ssrf !== undefined ? { ssrf } : {}),
       });
     }
     return new PlaywrightBrowserSession({
       ...(limits?.actionTimeoutMs !== undefined ? { actionTimeoutMs: limits.actionTimeoutMs } : {}),
       ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
+      ...(ssrf !== undefined ? { ssrf } : {}),
     });
   }
 

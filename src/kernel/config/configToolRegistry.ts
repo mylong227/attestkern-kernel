@@ -164,8 +164,14 @@ export class ConfigToolRegistry {
     const searchTool = WebSearchProviders.fromEnv();
     // 浏览器限额（2026-10-30 数据化）：`limits.browser` 在配置层解析一次，两个浏览器工具共用。
     const browserLimits = runtimeLimits.resolve(seed.limits).browser;
-    const screenshotTool = new BrowserScreenshotTool(seed.workspaceRoot, undefined, undefined, browserLimits);
-    const browserActTool = new BrowserActTool({ limits: browserLimits });
+    const screenshotTool = new BrowserScreenshotTool(seed.workspaceRoot, {
+      limits: browserLimits,
+      ...(seed.ssrf !== undefined ? { ssrf: seed.ssrf } : {}),
+    });
+    const browserActTool = new BrowserActTool({
+      limits: browserLimits,
+      ...(seed.ssrf !== undefined ? { ssrf: seed.ssrf } : {}),
+    });
     const jobTool = new ShellJobTool(jobs);
     const coder = new CodeExecutorTool({
       gate: ConfigToolRegistry.codeExecutorGate(seed),
