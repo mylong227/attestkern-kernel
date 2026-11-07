@@ -2,6 +2,16 @@
 
 ## 0.1.0-alpha.14 — 2026-11-07（审计整改，未 npm publish）
 
+### BREAKING
+
+- **静态门面删除**：`ConfigBuilder.buildXxx` / `EigenSpectrum.xxx` / `UnifiedDiff.xxx` /
+  `CommandCanonicalizer.xxx` 改为实例入口（`configBuilder` / `eigenSpectrum` / `unifiedDiff` /
+  `commandCanonicalizer`，或自行 `new`）。迁移说明见 `docs/API.md` §8.1。
+- **路由定价统一 per-1M**：新配置写 `inputPer1M/outputPer1M`；旧 per-1k 读取时自动 ×1000。
+- **判别联合**：`SandboxDecision` 拒绝必须带 `reason`+`category`；`ImageContent` 必须给 `url` 或 `data`。
+- **类型改名**：安全域 `TrustTier` → `ContentTrustTier`。
+- **删除导出**：`kernel/util/sessionSummaryBuilder.js`、`kernel/util/sessionSummarySidecar.js`。
+
 ### Fixed（2026-11-07 全量审计：P0 15 / P1 57 / P2 / P3 分批闭环）
 
 - **P0**：`sketch_write` 纳入写类工具；unshare 补网络命名空间；Guardian 否定语义 fail-closed；

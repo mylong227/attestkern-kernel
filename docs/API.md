@@ -1129,3 +1129,19 @@ strict 沙箱探测失败；`ReceiptChain` 空 issuerId。
   零服务端模块）并真实加载调用；`npm run verify` 两者都跑；
 - 行为级破坏性变更（如缺省审批/沙箱语义）在 [CHANGELOG.md](../CHANGELOG.md) 的 BREAKING 小节逐条列出；
 - 成熟度元数据机检：`maturity:check`（L1+ 必带证据；无法验证的主张降级 `L0-unverified` 并注明恢复路径）。
+
+### 8.1 alpha.14 升级迁移（2026-11-07 审计整改）
+
+1. **静态门面已删除**：`ConfigBuilder.buildXxx(...)`、`EigenSpectrum.xxx(...)`、`UnifiedDiff.xxx(...)`、
+   `CommandCanonicalizer.xxx(...)` 不再存在。改用实例入口：
+   `configBuilder.buildXxx(...)`（或 `new ConfigBuilder()`）、`eigenSpectrum.xxx(...)`、
+   `unifiedDiff.xxx(...)`、`commandCanonicalizer.xxx(...)`。类本身仍可 `new`，构造注入优于共享实例。
+2. **路由定价单位统一为每百万 token**：配置写 `{ inputPer1M, outputPer1M }`；旧
+   `{ inputPer1k, outputPer1k }` 仍可读（入口处 ×1000 迁移），但新代码不应再写 per-1k。
+3. **沙箱裁决/图片输入改为判别联合**：`SandboxDecision` 的 `allowed:false` 必须带 `reason` 与
+   `category`；`ImageContent` 必须给 `url` 或 `data` 之一（`{}` 不再合法）。
+4. **类型改名**：安全域的 `TrustTier` → `ContentTrustTier`（与资产域 `TrustTier` 区分）；该类型
+   不在顶层 60 符号内，深路径导入者需同步。
+5. **删除的导出**：`kernel/util/sessionSummaryBuilder.js` 与
+   `kernel/util/sessionSummarySidecar.js`（旁路摘要因「只写不读」整体移除）；如曾深路径导入请删除。
+6. **常量时间摘要比较**：`DigestEquals.same(a, b)` 取代字符串 `!==`；HMAC/摘要校验请用它。
