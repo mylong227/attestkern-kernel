@@ -26,6 +26,9 @@ import { SqliteKv } from '../../src/kernel/adapters/kv/sqliteKv.ts';
 import { CryptoVault } from '../../src/kernel/adapters/vault/cryptoVault.ts';
 import { EnvVault } from '../../src/kernel/adapters/vault/envVault.ts';
 import { CredentialResolver } from '../../src/kernel/config/credentialResolver.ts';
+import { ReadonlyTraceReader } from '../../src/kernel/adapters/telemetry/readonlyTraceReader.ts';
+import { SessionEventReader } from '../../src/kernel/adapters/telemetry/sessionEventReader.ts';
+import { SessionArchiveLayout } from '../../src/kernel/util/sessionArchiveLayout.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
@@ -236,12 +239,12 @@ test('CompositeEventPort：按序扇出、单成员故障 fail-soft、名称含�
   const composite = new CompositeEventPort([a, b, c]);
   assert.equal(composite.name, 'composite:a+b+c');
   // b 抛错不打断 a/c。
-  composite.emit(eventOf('tool.call'));
+  composite.emit(eventOf('tool_call'));
   assert.equal(a.seen.length, 1);
   assert.equal(c.seen.length, 1);
   assert.equal(b.seen.length, 0);
   // 空成员 = 静默等价物，不抛。
-  new CompositeEventPort([]).emit(eventOf('tool.call'));
+  new CompositeEventPort([]).emit(eventOf('tool_call'));
 });
 
 test('CompositeEventPort：flush 聚合有缓冲成员、无 flush 成员跳过、成员 flush 故障不外溢', async () => {
@@ -474,5 +477,90 @@ test('CredentialResolver：环境变量优先、保险库回退、hydrateEnv 只
     assert.equal(process.env[envKey], 'from-vault');
   } finally {
     delete process.env[envKey];
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Trace 自省族（ReadonlyTraceReader / SessionEventReader）
+// ---------------------------------------------------------------------------
+
+test('ReadonlyTraceReader：recent 新在前 + 逐条冻结 + 深拷贝（改动不触源）', () => {
+  const events: SessionEvent[] = [
+    { id: 'e1', type: 'system', sessionId: 's', timestamp: '2026-11-07T00:00:01Z', payload: null },
+    { id: 'e2', type: 'tool_call', sessionId: 's', timestamp: '2026-11-07T00:00:02Z', payload: { tool: 'shell', callId: 'c1' } },
+  ];
+  const reader = new ReadonlyTraceReader(() => events);
+  const snapshot = reader.recent();
+  assert.equal(snapshot.length, 2);
+  assert.equal(snapshot[0]?.kind, 'tool_call'); // 新在前
+  assert.equal(snapshot[0]?.seq, 1); // seq = 源事件流下标
+  assert.equal(snapshot[1]?.seq, 0);
+  assert.match(snapshot[0]?.summary ?? '', /shell/u);
+  // 冻结：改快照即抛（严格模式）。
+  assert.throws(() => {
+    (snapshot[0] as { kind: string }).kind = 'hacked';
+  });
+  // 快照与源事件流无共享引用：改源 payload 不影响已取快照。
+  (events[1] as { payload: unknown }).payload = { tool: 'mutated' };
+  assert.match(reader.recent()[0]?.summary ?? '', /mutated/u);
+});
+
+test('ReadonlyTraceReader：byKind 的 seq 仍是源流下标（回放定位不变量）+ fail-soft', () => {
+  const events: SessionEvent[] = [
+    { id: 'e1', type: 'user', sessionId: 's', timestamp: 't1', payload: null },
+    { id: 'e2', type: 'model', sessionId: 's', timestamp: 't2', payload: null },
+    { id: 'e3', type: 'model', sessionId: 's', timestamp: 't3', payload: null },
+  ];
+  const reader = new ReadonlyTraceReader(() => events);
+  const onlyModel = reader.byKind('model');
+  assert.deepEqual(onlyModel.map((entry) => entry.seq), [2, 1]); // 新在前，seq 保留源下标
+  // provider 抛错 = 空快照（fail-soft）。
+  const failing = new ReadonlyTraceReader(() => {
+    throw new Error('storage down');
+  });
+  assert.deepEqual(failing.recent(), []);
+  // k=0 / 负数 = 空。
+  assert.deepEqual(reader.recent(0), []);
+});
+
+test('SessionEventReader：JSONL 解析 + 坏行跳过 + 路径穿越拒绝 + 缺失回空', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'trace-reader-'));
+  try {
+    writeFileSync(
+      join(dir, 'sess_ok.jsonl'),
+      [
+        JSON.stringify({ id: 'e1', type: 'system', sessionId: 'sess_ok', timestamp: 't1' }),
+        'not json',
+        '',
+        JSON.stringify({ type: 'tool_call', timestamp: 't2', payload: { tool: 'grep' } }),
+      ].join('\n'),
+      'utf8',
+    );
+    const reader = new SessionEventReader(dir);
+    const events = await reader.load('sess_ok');
+    assert.equal(events.length, 2);
+    assert.equal(events[0]?.id, 'e1');
+    assert.equal(events[1]?.id, 'line-'); // 缺 id/seq 补位
+    assert.deepEqual(await reader.load('../etc/passwd'), []); // 路径穿越拒绝
+    assert.deepEqual(await reader.load('missing'), []); // 文件缺失 fail-soft
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('SessionEventReader：归档冷存储回落（主目录无文件读 archive/）', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'trace-archive-'));
+  try {
+    const sessionId = 'sess_arch';
+    // 先落主目录再归档（用内核 SessionArchiveLayout 的静态语义搬进 archive/）。
+    writeFileSync(join(dir, `${sessionId}.jsonl`), JSON.stringify({ id: 'e1', type: 'assistant', timestamp: 't9' }), 'utf8');
+    assert.equal(SessionArchiveLayout.archive(dir, sessionId), 'moved');
+    assert.ok(existsSync(join(dir, 'archive', `${sessionId}.jsonl`)));
+    const reader = new SessionEventReader(dir);
+    const events = await reader.load(sessionId);
+    assert.equal(events.length, 1);
+    assert.equal(events[0]?.type, 'assistant');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
