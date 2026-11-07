@@ -12,6 +12,7 @@ import { ModelRequestGuard } from './modelRequestGuard.ts';
 import { RequestStallGuard } from './requestStallGuard.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { sseParser, type SseEvent } from './sseParser.ts';
+import { StreamCompleteness } from './streamCompleteness.ts';
 import { log } from '../../util/logger.ts';
 import { ModelResponseFormats } from './modelResponseFormats.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
@@ -157,6 +158,9 @@ export class ResponsesModel implements ModelPort {
       guard?.touch();
       this.handleStreamEvent(event, callbacks, state);
     });
+    // 完成性判据（2026-11-07 审计 P0）：Responses 以 response.completed / incomplete 收尾；
+    // EOF 前没见过终态事件 ⇒ 连接被切断，半截输出/工具参数不得当成功。
+    StreamCompleteness.assertComplete({ terminal: state.completed !== undefined }, 'Responses');
     return state.completed === undefined
       ? { text: state.text.join('') }
       : this.parseOutput(state.completed);

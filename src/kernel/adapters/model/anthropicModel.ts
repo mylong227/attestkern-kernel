@@ -26,6 +26,8 @@ import {
   type AnthropicUsageWire,
 } from './anthropicUsage.ts';
 import { sseParser } from './sseParser.ts';
+import { SseFrames } from './sseFrames.ts';
+import { StreamCompleteness } from './streamCompleteness.ts';
 import { ModelResponseFormats } from './modelResponseFormats.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
@@ -140,11 +142,24 @@ export class AnthropicModel implements ModelPort {
     // 流式用量累积：message_start 给 input/cache 三段，message_delta 给 output，
     // 与 generate 路径同口径合成 ModelUsage（此前流式路径完全丢弃用量，成本护栏看不到 Anthropic 消耗）。
     const usageState: AnthropicUsageState = {};
+    // 完成性判据（2026-11-07 审计 P0）：Anthropic 以 `message_stop` 收尾；EOF 前没见过它，
+    // 且也没拿到 `stop_reason` ⇒ 连接被中途切断，半截工具参数不得当成功。
+    let sawTerminal = false;
     await sseParser.read(body, (event) => {
       // 每个 SSE 事件块都算「有进展」：只要流持续吐字，长响应就不会被空闲超时误杀。
       guard?.touch();
-      this.handleEvent(event.data, callbacks, chunks, toolBlocks, usageState, reasoningChunks);
+      sawTerminal =
+        this.handleEvent(event.data, callbacks, chunks, toolBlocks, usageState, reasoningChunks) ||
+        sawTerminal;
     });
+    StreamCompleteness.assertComplete(
+      {
+        terminal: sawTerminal,
+        finishReason:
+          typeof usageState.stop_reason === 'string' ? usageState.stop_reason : undefined,
+      },
+      'Anthropic',
+    );
     const usage = AnthropicUsage.toModelUsage(
       usageState,
       this.promptCache.readAnthropic(usageState),
@@ -348,27 +363,45 @@ export class AnthropicModel implements ModelPort {
   }
 
   /**
-   * 构造单条消息的 content：无图像时保持原字符串（向后兼容）；
-   * 含图像时构造为 [text, ...image] 数组（#B1）。
-   * @param message 统一消息（可能携带图像与文件附件）。
-   * @returns 纯文本时返回字符串；含视觉输入时返回 [text, ...image, ...附件说明] 分段数组，
-   *          图像以 url 或 base64 source 表达，非图片文件降级为文本说明。
+   * 构造单条消息的 content：无附件时保持原字符串（向后兼容）；
+   * 带图像/工具块时构造为 block 数组。
+   *
+   * **工具配对（2026-11-07 审计 P0）**：Anthropic Messages API 硬性要求
+   * `assistant.tool_use` 与紧随其后的 `user.tool_result` 按 id 一一配对。
+   * 旧实现只把 tool 角色降级成纯文本 user 消息，也没有把 assistant.toolCalls 发成
+   * tool_use 块——工具轮必然 400。此处两条通路一起补齐。
+   *
+   * @param message 统一消息（可能携带图像、文件附件与工具调用/结果）。
+   * @returns 纯文本时返回字符串；含视觉输入或工具块时返回分段数组。
    */
   private toWireContent(message: ModelMessage): string | AnthropicWireBlock[] {
+    if (message.role === 'tool') {
+      return this.toolResultBlocks(message);
+    }
     const thinkingBlocks =
       message.role === 'assistant' ? AnthropicThinking.wireBlocks(message) : undefined;
-    if (thinkingBlocks !== undefined) return thinkingBlocks;
+    const toolUseBlocks = message.role === 'assistant' ? this.toolUseBlocks(message) : [];
     const images = message.images;
     const imageFiles = (message.files ?? []).filter((f) => f.mediaType.startsWith('image/'));
     const textFiles = (message.files ?? []).filter((f) => !f.mediaType.startsWith('image/'));
     if (
+      thinkingBlocks === undefined &&
+      toolUseBlocks.length === 0 &&
       (images === undefined || images.length === 0) &&
       imageFiles.length === 0 &&
       textFiles.length === 0
     ) {
       return message.content;
     }
-    const blocks: AnthropicWireBlock[] = [{ type: 'text', text: message.content }];
+    const blocks: AnthropicWireBlock[] = [];
+    if (thinkingBlocks !== undefined) {
+      // thinking 块与正文块已由 AnthropicThinking 组装（签名必须原样回传）。
+      blocks.push(...thinkingBlocks);
+    } else if (message.content !== '') {
+      // Anthropic 拒绝空 text block：只有真正有正文时才发。
+      blocks.push({ type: 'text', text: message.content });
+    }
+    blocks.push(...toolUseBlocks);
     for (const image of images ?? []) {
       if (image.url !== undefined) {
         blocks.push({ type: 'image', source: { type: 'url', url: image.url } });
@@ -417,6 +450,43 @@ export class AnthropicModel implements ModelPort {
       }
     }
     return blocks;
+  }
+
+  /**
+   * assistant 消息里的工具调用 → Anthropic `tool_use` 块（id/name/input 原样）。
+   *
+   * @param message 统一消息（只读其 `toolCalls`）。
+   * @returns tool_use 块数组；无工具调用时为空数组。
+   */
+  private toolUseBlocks(message: ModelMessage): AnthropicWireBlock[] {
+    const calls = message.role === 'assistant' ? message.toolCalls : undefined;
+    if (calls === undefined || calls.length === 0) {
+      return [];
+    }
+    return calls.map((call) => ({
+      type: 'tool_use',
+      id: call.id,
+      name: call.name,
+      input: call.arguments,
+    }));
+  }
+
+  /**
+   * tool 消息 → Anthropic `tool_result` 块（按 `toolCallId` 与前置 tool_use 配对）。
+   *
+   * 契约上 tool 消息必带 id；缺失时降级为文本说明（绝不伪造 id 触发上游 400，
+   * 也绝不把结果静默丢弃）。
+   *
+   * @param message 统一消息（tool 角色）。
+   * @returns 只含一个 tool_result（或降级文本）块的数组。
+   */
+  private toolResultBlocks(message: ModelMessage): AnthropicWireBlock[] {
+    const id = message.toolCallId;
+    const text = message.content === '' ? '(无输出)' : message.content;
+    if (id === undefined || id === '') {
+      return [{ type: 'text', text: `[工具结果缺少 tool_call_id] ${text}` }];
+    }
+    return [{ type: 'tool_result', tool_use_id: id, content: text }];
   }
 
   /** 工具转 Anthropic 格式。
@@ -512,7 +582,7 @@ export class AnthropicModel implements ModelPort {
    * @param toolBlocks 跨事件累积的工具调用块（按流中顺序入栈，就地更新 partial）。
    * @param usageState 跨事件累积的用量状态（经 observeUsage 原地覆盖写）。
    
-   * @returns 无返回值。
+   * @returns 本帧是否为协议级终止标记（`message_stop`）——供完成性判定使用。
    */
   private handleEvent(
     data: string,
@@ -526,11 +596,11 @@ export class AnthropicModel implements ModelPort {
     }[],
     usageState: AnthropicUsageState,
     reasoningChunks: string[],
-  ): void {
+  ): boolean {
     if (data === '[DONE]') {
-      return;
+      return false;
     }
-    const json = JSON.parse(data) as AnthropicStreamEvent;
+    const json = SseFrames.parse(data, 'Anthropic') as AnthropicStreamEvent;
     // 流中 error 事件（2026-10-03 修，审计 D3）：Anthropic 规范允许流中途发
     // `event: error`（如 overloaded_error）；旧实现只处理 content_block 两类事件，
     // 错误负载被静默丢弃 ⇒ 半截文本/半截工具参数被当成成功输出。
@@ -560,7 +630,7 @@ export class AnthropicModel implements ModelPort {
         name: json.content_block.name,
         partialJson: '',
       });
-      return;
+      return false;
     }
     // #B3 工具参数渐进增量（Anthropic 的 content_block.index 未必从 0 连续，
     // 工具块在流中顺序出现，故取最后入栈的块即可正确累积）。
@@ -570,13 +640,13 @@ export class AnthropicModel implements ModelPort {
         block.partial += json.delta.partial_json ?? '';
         callbacks.onToolInput?.({ id: block.id, name: block.name, partialJson: block.partial });
       }
-      return;
+      return false;
     }
     if (json.type === 'content_block_delta' && json.delta?.type === 'text_delta') {
       const text = json.delta?.text ?? '';
       callbacks.onText(text);
       chunks.push(text);
-      return;
+      return false;
     }
     // 扩展思考（thinking）：只收集、不进正文；随输出 `reasoning` 回传，UI/日志可见。
     // Anthropic 的 signature 也需回传才能续接 thinking 块，但当前端口没有签名字段，
@@ -584,12 +654,13 @@ export class AnthropicModel implements ModelPort {
     if (json.type === 'content_block_delta' && json.delta?.type === 'signature_delta') {
       const signature = json.delta.signature ?? '';
       if (signature !== '') usageState.signature = signature;
-      return;
+      return false;
     }
     if (json.type === 'content_block_delta' && json.delta?.type === 'thinking_delta') {
       const thinking = json.delta.thinking ?? '';
       if (thinking !== '') reasoningChunks.push(thinking);
     }
+    return json.type === 'message_stop';
   }
 }
 

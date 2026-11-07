@@ -17,6 +17,8 @@ import { RequestStallGuard } from './requestStallGuard.ts';
 import { ModelResponseFormats } from './modelResponseFormats.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
+import { SseFrames } from './sseFrames.ts';
+import { StreamCompleteness } from './streamCompleteness.ts';
 
 /**
  * @beta
@@ -132,6 +134,9 @@ export class LlamaCppModel implements ModelPort {
     const toolCalls: PipelineToolCall[] = [];
     let usage: ModelUsage | undefined;
     let doneReason: string | undefined;
+    // 完成性标记（2026-11-07 审计 P0）：Ollama 以 `done:true` 收尾；EOF 前没见过它，
+    // 且也没有 done_reason ⇒ 连接被切断，半截工具参数不得当成功。
+    let sawDone = false;
     const decoder = new TextDecoder();
     let buffer = '';
     for await (const piece of body) {
@@ -144,7 +149,7 @@ export class LlamaCppModel implements ModelPort {
         if (line === '') {
           continue;
         }
-        const obj = JSON.parse(line) as OllamaChatStreamChunk;
+        const obj = SseFrames.parse(line, 'Ollama') as OllamaChatStreamChunk;
         if (obj.message?.content !== undefined && obj.message.content !== '') {
           callbacks.onText(obj.message.content);
           chunks.push(obj.message.content);
@@ -157,12 +162,14 @@ export class LlamaCppModel implements ModelPort {
           doneReason = obj.done_reason;
         }
         if (obj.done === true) {
+          sawDone = true;
           break;
         }
       }
     }
     const tail = buffer.trim();
     usage = this.consumeTail(tail, callbacks, chunks, toolCalls, usage);
+    StreamCompleteness.assertComplete({ terminal: sawDone, finishReason: doneReason }, 'Ollama');
     const output: {
       text?: string;
       toolCalls?: ModelToolCallRef[];

@@ -13,6 +13,8 @@ import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
 import { PromptCacheUsageReader } from './promptCacheUsageReader.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { sseParser } from './sseParser.ts';
+import { SseFrames } from './sseFrames.ts';
+import { StreamCompleteness } from './streamCompleteness.ts';
 import { RequestStallGuard } from './requestStallGuard.ts';
 import {
   DEFAULT_REQUEST_TIMEOUT_MS,
@@ -156,13 +158,11 @@ export class OpenAiCompatibleModel implements ModelPort {
     });
     // 2026-10-28：EOF 不等于「正常完成」。既没 `finish_reason` 也没 `[DONE]` 就结束，
     // 说明连接被中途切断——半截工具参数会被 `ToolArgumentParser.parse` 当合法 JSON 执行。
-    // fail-closed 且**不可重试**：已向 live sink 投递过增量，重试会让终端出现「前缀+全文」
-    // 重复；若工具已部分执行，重试还会二次副作用。让回合显式失败，由用户决定是否重跑。
-    if (!state.sawDone && state.finishReason === undefined) {
-      throw new ModelCallError('模型流式响应不完整：既无 finish_reason 也无 [DONE]', {
-        retryable: false,
-      });
-    }
+    // 判据已收口到 `StreamCompleteness`（2026-11-07 审计 P0：五条通路共用同一 fail-closed 口径）。
+    StreamCompleteness.assertComplete(
+      { terminal: state.sawDone, finishReason: state.finishReason },
+      'OpenAI 兼容',
+    );
     const text = state.chunks.length > 0 ? state.chunks.join('') : undefined;
     const reasoning = state.reasoningChunks.length > 0 ? state.reasoningChunks.join('') : undefined;
     const defined = state.toolBlocks.filter(
@@ -540,7 +540,7 @@ export class OpenAiCompatibleModel implements ModelPort {
       state.sawDone = true;
       return;
     }
-    const json = JSON.parse(data) as ChatCompletionChunk & {
+    const json = SseFrames.parse(data, 'OpenAI 兼容') as ChatCompletionChunk & {
       readonly error?: {
         readonly code?: string;
         readonly type?: string;

@@ -1,4 +1,4 @@
-﻿import type {
+import type {
   ModelMessage,
   ModelOutput,
   ModelPort,
@@ -13,6 +13,7 @@ import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';
 import type { RequestStallGuard } from './requestStallGuard.ts';
 import { sseParser } from './sseParser.ts';
+import { StreamCompleteness } from './streamCompleteness.ts';
 import { GeminiWire } from './geminiWire.ts';
 import { endpointDefaults } from '../../util/endpointDefaults.ts';
 import type {
@@ -165,11 +166,17 @@ export class GeminiModel implements ModelPort {
         usage: undefined,
         finishReason: undefined,
       };
+      // 完成性标记（2026-11-07 审计 P0）：`[DONE]` 或带 finishReason 的末帧才算正常结束。
+      let sawTerminal = false;
       await sseParser.read(body, (event) => {
         // 每个 SSE 事件块都算「有进展」：长响应只要持续吐字就不会被空闲超时误杀。
         guard?.touch();
-        this.handleStreamEvent(event.data, callbacks, state);
+        sawTerminal = this.handleStreamEvent(event.data, callbacks, state) || sawTerminal;
       });
+      StreamCompleteness.assertComplete(
+        { terminal: sawTerminal, finishReason: state.finishReason },
+        'Gemini',
+      );
       const text = state.textChunks.join('');
       const reasoning = state.reasoningChunks.join('');
       return {
@@ -488,16 +495,16 @@ export class GeminiModel implements ModelPort {
    * @param data SSE `data:` 负载（JSON 文本；`[DONE]` 忽略）。
    * @param callbacks 流式回调。
    * @param state 跨帧累积状态（就地更新）。
-   * @returns 无返回值。
+   * @returns 本帧是否为协议级终止（`[DONE]` 或携带 finishReason）。
    * @throws ModelCallError 帧非法或携带流中错误时抛出（fail-closed）。
    */
   private handleStreamEvent(
     data: string,
     callbacks: StreamCallbacks,
     state: GeminiStreamState,
-  ): void {
+  ): boolean {
     if (data === '[DONE]') {
-      return;
+      return true;
     }
     let frame: GeminiStreamFrame;
     try {
@@ -551,5 +558,6 @@ export class GeminiModel implements ModelPort {
     if (finishReason !== undefined) {
       state.finishReason = finishReason;
     }
+    return finishReason !== undefined;
   }
 }
