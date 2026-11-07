@@ -10,7 +10,6 @@
 - **路由定价统一 per-1M**：新配置写 `inputPer1M/outputPer1M`；旧 per-1k 读取时自动 ×1000。
 - **判别联合**：`SandboxDecision` 拒绝必须带 `reason`+`category`；`ImageContent` 必须给 `url` 或 `data`。
 - **类型改名**：安全域 `TrustTier` → `ContentTrustTier`。
-- **删除导出**：`kernel/util/sessionSummaryBuilder.js`、`kernel/util/sessionSummarySidecar.js`。
 
 ### Fixed（2026-11-07 全量审计：P0 15 / P1 57 / P2 / P3 分批闭环）
 

@@ -1142,6 +1142,4 @@ strict 沙箱探测失败；`ReceiptChain` 空 issuerId。
    `category`；`ImageContent` 必须给 `url` 或 `data` 之一（`{}` 不再合法）。
 4. **类型改名**：安全域的 `TrustTier` → `ContentTrustTier`（与资产域 `TrustTier` 区分）；该类型
    不在顶层 60 符号内，深路径导入者需同步。
-5. **删除的导出**：`kernel/util/sessionSummaryBuilder.js` 与
-   `kernel/util/sessionSummarySidecar.js`（旁路摘要因「只写不读」整体移除）；如曾深路径导入请删除。
-6. **常量时间摘要比较**：`DigestEquals.same(a, b)` 取代字符串 `!==`；HMAC/摘要校验请用它。
+5. **常量时间摘要比较**：`DigestEquals.same(a, b)` 取代字符串 `!==`；HMAC/摘要校验请用它。

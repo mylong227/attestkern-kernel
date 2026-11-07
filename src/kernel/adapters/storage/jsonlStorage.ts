@@ -5,6 +5,9 @@ import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
 import { log } from '../../util/logger.ts';
 import { SessionArchiveLayout } from '../../util/sessionArchiveLayout.ts';
 import { SessionFileCodec } from '../../util/sessionFileCodec.ts';
+import { SessionSummaryBuilder } from '../../util/sessionSummaryBuilder.ts';
+import { SessionSummarySidecar } from '../../util/sessionSummarySidecar.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { SessionAttachmentSpiller } from './sessionAttachmentSpiller.ts';
 
 /** JSONL 文件存储适配器：每个会话一个 .jsonl 文件（可观测、可回放）。 */
@@ -65,6 +68,33 @@ export class JsonlStorage implements StoragePort {
     }
     // 记下基准：后续 `append` 以"磁盘字节数是否等于这里记录的值"做 O(1) 前缀校验。
     this.written.set(sessionId, { count: events.length, bytes: Buffer.byteLength(text, 'utf8') });
+    // 旁路摘要与 `.jsonl` 同步落盘：应用侧会话列表直接读小文件，不再整档解析。
+    await this.writeSummary(sessionId, events);
+  }
+
+  /**
+   * 写旁路摘要（`<session>.jsonl.summary.json`；失败只告警）。
+   *
+   * 应用侧 `sessionScanCache` 会读它加速会话列表；因此这不是内核内部死通道。
+   * @param sessionId 会话标识。
+   * @param events 该会话完整事件列表。
+   * @returns 无返回值（失败静默）。
+   */
+  public async writeSummary(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
+    const file = this.fileOf(sessionId);
+    try {
+      const info = await stat(file);
+      const summary = SessionSummaryBuilder.fromEvents(events);
+      const ok = await SessionSummarySidecar.writeSessionSummary(file, info.size, summary);
+      if (!ok) log.warn('storage.summary.write.failed', { sessionId, file });
+    } catch (error) {
+      // 旁路是优化：文件不存在/被归档/权限问题都不影响主流程。
+      log.warn('storage.summary.write.failed', {
+        sessionId,
+        file,
+        error: ErrorMessage.of(error),
+      });
+    }
   }
 
   /**

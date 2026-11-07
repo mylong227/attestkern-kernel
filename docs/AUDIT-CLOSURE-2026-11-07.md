@@ -25,7 +25,7 @@ stress → build → api → view → plan），28 里程碑 / 83 判据账实�
 | P2 错误信息收敛 | `927432b` | `ErrorMessage.of`（12 个内核文件） |
 | P2 会话列举 | `d68421f` | `StoragePort.listSessions`（Jsonl/Sqlite 对齐，工作台恢复 sqlite 历史） |
 | P2 JSONL/LCS/定价/推理 | `0fa2625` | `JsonlBoundedLog`、`LcsTable`、`RoutePrice` 统一、`ReasoningEffort` 五处同源 |
-| P2 签名/规范化/死通道 | `a8d210b` | `verifyMaterial` 收敛三处验签、`Canonical` 收敛、删除只写不读的旁路摘要 |
+| P2 签名/规范化 | `a8d210b` | `verifyMaterial` 收敛三处验签、`Canonical` 收敛（旁路摘要后因应用侧消费而恢复） |
 | P2 定价与边界 | `a3c6d83` | 定价有限非负校验、Sqlite 能力边界、fileK 注释对齐 |
 | P2 MCP schema | `23de51b` | `required` 元素校验、注入特征补全 |
 | P3 悬空 JSDoc | `f6aa8d1` | 五处孤儿注释清理 |
@@ -54,12 +54,12 @@ resume 检索回填、护栏阈值按调用、Anthropic 工具配对、五通路
 已收敛的重复实现：GENESIS、图片 token、裁决联合、错误信息提取（带方法体的 12 个文件 +
 内联的 89 个文件）、有界 JSONL 三连、LCS 三份、签名验签三份、规范化序列化（插件清单）、
 `DigestEquals` 常量时间摘要比较、定价单位、推理档位五处、MCP `required` 校验、会话列举、
-记忆摘要死通道、四处静态门面别名 shim。
+旁路摘要（应用侧会话列表消费，已恢复）、四处静态门面别名 shim。
 
 已修的边界/语义：JsonFileKv 原型污染与键序、CryptoVault 单飞、JSONL append TOCTOU、
 Zip/KDF 越界、sdkClient NaN id、Retry 监听器、连接上限、长时程 stat、glob/grep 子树遍历、
 单飞 maxBytes、定价 NaN、`SandboxDecision`/`ImageContent` 判别联合、`TodoStatus`、
-`EventFactory.rollback`、Sqlite `listSessions`、旁路摘要删除。
+`EventFactory.rollback`、Sqlite `listSessions`、旁路摘要保留（应用侧消费）。
 
 P3：BOM 清除、`console.warn` 归零、Ed25519 随机源、worktree 目录隔离、HMAC 常量时间、
 0600 仅 POSIX 的账面、孤儿 JSDoc 清理、`llamaCpp` 适配器命名说明（Ollama 协议 vs
