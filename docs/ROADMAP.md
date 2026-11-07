@@ -70,7 +70,7 @@
 | M20 审计交付编码（压缩 / 口令加密 / 分片） | ✅ done | 8 h | m20-audit-delivery |
 | M21 迁移桥显式化（通配 → 承诺闭包，底稿 [RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)） | ✅ done | 12 h | m21-explicit-exports, m21-generator-source |
 | M22 认知域重入（plugin / eval / media 迁回，裁决见 ARCHITECTURE §7.4） | ✅ done | 20 h | m22-eval, m22-media, m22-plugin |
-| M23 断线清偿（盘点 6 缺失 + 5 畸形，审计在案） | ⏳ open | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
+| M23 断线清偿（盘点 6 缺失 + 5 畸形，审计在案） | ✅ done | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -334,10 +334,18 @@ qec.repair 损坏数据）。20 个长任务合成 fixture 未随档幸存，如
 
 | 工作项 | 状态 |
 | ------ | ---- |
-| ssrfPolicy 接线（安全级）：seed 携带 resolved policy → `web_fetch` 两处 check 传 `{ ssrf: { policy } }` → 判据 | open |
-| plugin 端到端：`createOmniKernel` 装载触发（loadInstalled + onError 告警）+ `capabilities()` 补 mediaStack/pluginStack/capabilityStack + plugin/capability 入 passthroughSections → 判据 | open |
-| 工具面一致性：补 `tests/unit/toolNames.test.ts`（源文件承诺的三断言）+ loopGuard 写类口径收敛 MUTATING_TOOLS + 消费侧字面量漂移清理 + 注释账实差（默认工具数/a2a 幽灵注释/注释错位） | open |
-| 存量处置：spillMaxRings 死字段删除 + eval dry-run 目录缺失指引 + observability metrics 决断（接线或记账） | open |
+| ssrfPolicy 接线（安全级）：seed 携带 resolved policy → `web_fetch` 两处 check 传 `{ ssrf: { policy } }` → 判据 | ✅（b80f2bf）：`SsrfOptions.policy` 注入面早已预留（注释明写「由组合根注入」）只是没人注入——组合根 `resolveSsrfPolicy` 解析一次随 seed 下发；未注入行为逐字不变；判据 4 例 |
+| plugin 端到端：`createOmniKernel` 装载触发（loadInstalled + onError 告警）+ `capabilities()` 补 mediaStack/pluginStack/capabilityStack + plugin/capability 入 passthroughSections → 判据 | ✅（39b9e52）：enabled ⇒ 启动即装载（逐件告警不断链）；判据 3 例走仓库内 fixture（vitest 会拦项目外动态 import，生产 node 无此限，dist 冒烟验证全链） |
+| 工具面一致性：补 `tests/unit/toolNames.test.ts`（源文件承诺的三断言）+ loopGuard 写类口径收敛 MUTATING_TOOLS/TOOL_NAMES + 消费侧字面量漂移清理 + 注释账实差 | ✅（ac0f0b5）：三断言判据落盘（A 已注册⊆表 / B 表自洽 / C 漂移哨兵）；loopGuard 第二套字面量收敛；spillMaxRings 死字段删除；默认工具数注释 31/36→37/45；a2a 幽灵字样；toolNames 注释错位修位 |
+| 存量处置：spillMaxRings 死字段删除 + eval dry-run 目录缺失指引 + observability metrics 决断（接线或记账） | ✅（ac0f0b5）：runner 裸抛错改可行动指引；**metrics 项为审计误判纠正**——`TraceExporterAssembly.wrap` 已实现 metrics 腿（`METRICS_ENDPOINT_ENV` 门控）、`cacheHitRateCollector` 被 repoMap 消费，全域在线无需改码 |
+
+> M23 复盘：①审计代理的三处误判照实入账——metrics「零引用」实为 wrap() 已实现（审计只扫了
+> 自域引用）；`EgressPolicy.check` 的 `options.ssrf` 一直存在（断点是上游无人喂，不是接口缺失）；
+> `pluginProfile` 与 locale/chatMode 同属应用层字段，内核零消费是正常形态非缺口。②「三层齐全
+> 但上游无人喂」是机检体系的盲区：boundary/arch/plan 全绿挡不住 ssrfPolicy 这种断线——M23 的
+> 三条 gate 把「链上每一跳的引用事实」钉进 plan:check，同类回归自此红灯。③教训回收：本仓
+> 自己的「声明未接线」病在 M9/M19 各清过一轮后仍有存量，根因是新能力接线时只看「消费点编译过」
+> 不问「用户配置到没到」——ssrfPolicy 判据按「用户配置 → 出站拦截」整链写，是这类判据的模板。
 
 ---
 

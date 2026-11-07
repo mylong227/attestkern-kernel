@@ -1122,12 +1122,12 @@ const GATES = {
       const ok =
         namesTest.includes('TOOL_NAMES')
         && namesTest.includes('defaultTools')
-        && loopGuard.includes('MUTATING')
+        && loopGuard.includes('TOOL_NAMES')
         && !config.includes('spillMaxRings')
         && !registry.includes('默认 31 个');
       return {
         ok,
-        detail: 'toolNames 三断言判据 + loopGuard 收敛 MUTATING + spillMaxRings 清偿 + 注释账实差归零',
+        detail: 'toolNames 三断言判据 + loopGuard 收敛 TOOL_NAMES + spillMaxRings 清偿 + 注释账实差归零',
       };
     },
   },

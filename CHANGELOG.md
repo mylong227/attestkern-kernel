@@ -2,6 +2,23 @@
 
 ## 0.1.0-alpha.10 — 未发布
 
+### Fixed（M23 断线清偿：盘点 6 缺失 + 5 畸形，2026-11-07）
+
+- **ssrfPolicy 接线（安全级）**：用户配置的出站策略表此前声明/校验/透传三层齐全但运行时
+  只喂内置默认档（静默不生效）。现在组合根 `resolveSsrfPolicy` 解析一次随 seed 下发，
+  `web_fetch` 两处 egress 校验（首查 + 每跳重定向）消费注入表；未配置行为逐字不变。
+- **plugin 端到端通电**：开启 `plugin.enabled` 此前只装配句柄不装载——现在
+  `createOmniKernel` 启动即 `loadInstalled()`（逐件告警不断链）；`capabilities()` 补
+  mediaStack / pluginStack / capabilityStack 三栈真实汇报；plugin / capability 入
+  passthroughSections（ResolvedConfig 副本此前恒 undefined）。
+- **工具面一致性**：补 `tests/unit/toolNames.test.ts`（源文件头注承诺却从未落盘的
+  「单一来源」判据：已注册⊆表 / 表自洽 / 漂移哨兵）；loopGuard 写类口径从第二套字面量
+  收敛到 TOOL_NAMES（新写类工具的振荡守卫此前会静默失效）；`spillMaxRings` 死字段删除；
+  默认工具数注释 31/36→37/45（实测口径）等四处注释账实差。
+- **eval runner**：任务目录缺失从裸抛错改为可行动指引（fixture 重建待办在案）。
+- 审计纠偏如实入账：observability metrics 并非悬空（`TraceExporterAssembly.wrap` 已实现
+  metrics 腿）；`pluginProfile` 与 locale/chatMode 同属应用层字段，非内核缺口。
+
 ### Added（M22 认知域重入：plugin / eval / media 自 attic 迁回，2026-11-07）
 
 - **plugin 体系**（31+8 文件）：manifest 校验 / 权限门禁（fail-closed）/ 注册表与安装 /
