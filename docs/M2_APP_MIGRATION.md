@@ -57,3 +57,25 @@ kernel 侧热点（前 8）：`util` 73、`adapters` 58、`plugin` 32、`config`
 | 公开面被应用需求撑破（>60） | 先问「应用能否自带」；不能才上收，且同批更新 `api:check` 预算与理由 |
 | 104 个文件同时改导致 review 失效 | 按 app 子目录分批，每批 ≤15 文件，独立 commit |
 | 迁移期间 alpha 升级叠加 | 迁移窗口内冻结内核版本；只接受阻断性修复 |
+
+---
+
+## 6. kernel-compat 退役操作手册（M24 后评估，2026-11-07）
+
+> M22/M23/M24 后，plugin / media / eval 三域已回到内核（含配置装配缝与判据）。应用侧
+> `src/host/kernel-compat/`（142 个 .ts 文件，其中 plugin/media 子树为本次退役对象）的退役路径：
+
+| 步骤 | 动作 | 门禁 |
+| ---- | ---- | ---- |
+| 1 | 内核打 tag（v0.1.0-alpha.11，含 M22–M24）并 `npm pack` 冒烟 | 内核 `npm run verify` 全绿（master 现状：24 里程碑 / 70 判据） |
+| 2 | 应用 `scripts/vendorKernel.mjs` 重建 vendored tgz（含 native） | lock integrity 一致 |
+| 3 | 改写消费点：47 个应用文件里的 `host/kernel-compat` 导入改指 `@omniharness/kernel` 深路径（plugin/media/eval 部分） | 应用 `kernel:check`：导入 ⊆ 内核承诺清单 |
+| 4 | 内核重生成承诺闭包（`scripts/exportsClosure.mjs` 从应用源码生成）随 alpha.11 提交 | `m21-explicit-exports`：无通配 + 全部指向存在 dist |
+| 5 | 删除 kernel-compat 内已退役子树（每批 ≤15 文件、独立 commit） | 「删了还绿」：应用 verify 全链（typecheck×3 + kernel:check + web 748 + desktop 30） |
+
+**现状数字（2026-11-07 实测）**：应用 `@omniharness/kernel` 导入 309 处已就绪；kernel-compat
+被 47 个应用文件消费；plugin/media/eval 在内核侧已带判据（M22–M24 共 +37 用例）与装配缝
+（PluginStackAssembler / MediaStack 随种子 / eval 口径库 + 23 个长任务 fixture）。
+
+**不做的事**：`pluginProfile` 的 profile use 流程留在应用仓（serve 语义，非内核能力）；kv/vault
+等仍无内核对应物的 compat 文件本轮不动。
