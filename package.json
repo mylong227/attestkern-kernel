@@ -279,7 +279,22 @@
     "./protocols/mcp/mcpSseResponseTransport.js": "./dist/protocols/mcp/mcpSseResponseTransport.js",
     "./protocols/mcp/mcpStatelessClient.js": "./dist/protocols/mcp/mcpStatelessClient.js",
     "./protocols/mcp/mcpStdioTransport.js": "./dist/protocols/mcp/mcpStdioTransport.js",
-    "./protocols/mcp/mcpToolMapper.js": "./dist/protocols/mcp/mcpToolMapper.js"
+    "./protocols/mcp/mcpToolMapper.js": "./dist/protocols/mcp/mcpToolMapper.js",
+    "./kernel/plugin/bundleCodec.js": "./dist/kernel/plugin/bundleCodec.js",
+    "./kernel/plugin/manifest.js": "./dist/kernel/plugin/manifest.js",
+    "./kernel/plugin/packGrader.js": "./dist/kernel/plugin/packGrader.js",
+    "./kernel/plugin/packStaticScanner.js": "./dist/kernel/plugin/packStaticScanner.js",
+    "./kernel/plugin/permission.js": "./dist/kernel/plugin/permission.js",
+    "./kernel/plugin/permissionGate.js": "./dist/kernel/plugin/permissionGate.js",
+    "./kernel/plugin/plugin.js": "./dist/kernel/plugin/plugin.js",
+    "./kernel/plugin/pluginBundler.js": "./dist/kernel/plugin/pluginBundler.js",
+    "./kernel/plugin/pluginLoader.js": "./dist/kernel/plugin/pluginLoader.js",
+    "./kernel/plugin/pluginManager.js": "./dist/kernel/plugin/pluginManager.js",
+    "./kernel/plugin/pluginProfileStore.js": "./dist/kernel/plugin/pluginProfileStore.js",
+    "./kernel/plugin/pluginRegistry.js": "./dist/kernel/plugin/pluginRegistry.js",
+    "./kernel/plugin/privateSkillSource.js": "./dist/kernel/plugin/privateSkillSource.js",
+    "./kernel/plugin/worker/pluginWorkerMetrics.js": "./dist/kernel/plugin/worker/pluginWorkerMetrics.js",
+    "./kernel/config/mediaConfigResolver.js": "./dist/kernel/config/mediaConfigResolver.js"
   },
   "files": [
     "dist",
