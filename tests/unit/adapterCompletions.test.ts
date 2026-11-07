@@ -36,6 +36,21 @@ import { MimeType } from '../../src/kernel/util/mimeType.ts';
 import { PortablePath } from '../../src/kernel/util/portablePath.ts';
 import { QuantileSketch } from '../../src/kernel/util/quantileSketch.ts';
 import { ConfigRebase } from '../../src/kernel/config/configRebase.ts';
+import { SkillManifestSigner } from '../../src/kernel/skill/skillManifestSigner.ts';
+import { AssetPackCodec } from '../../src/kernel/asset/assetPackCodec.ts';
+import { AssetPackInstaller } from '../../src/kernel/asset/assetPackInstaller.ts';
+import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
+import { Zip } from '../../src/kernel/plugin/zip.ts';
+import { InterjectionClassifier } from '../../src/kernel/core/steering/interjectionClassifier.ts';
+import { CacheHitRateWatch } from '../../src/kernel/observability/cacheHitRateWatch.ts';
+import { CacheMissAttributionAnalyst } from '../../src/kernel/observability/cacheMissAttributionAnalyst.ts';
+import { generateKeyPairSync } from 'node:crypto';
+import type { CapabilityRecord } from '../../src/contracts/ports/capability/capabilityRecord.ts';
+import type { CapabilitySchema } from '../../src/contracts/ports/capability/capabilitySchema.ts';
+import type { CapabilitySchemaRegistryPort } from '../../src/contracts/ports/capability/capabilitySchemaRegistryPort.ts';
+import type { CapabilityRegistryPort } from '../../src/contracts/ports/capability/capabilityRegistryPort.ts';
+import type { PromotionLedgerPort } from '../../src/contracts/ports/runtime/evolution/promotionLedger.ts';
+import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import type { ResolvedConfig } from '../../src/contracts/ports/config/resolvedConfig.ts';
 import type { ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
@@ -749,4 +764,467 @@ test('ConfigRebase：工作区耦合字段剔除、其余声明式字段继承�
   assert.deepEqual(record['fragments'], { system: 'rules' });
   assert.deepEqual(record['selfVerify'], { enabled: true });
   assert.equal(record['costBudgetUsd'], 5);
+});
+
+// ---------------------------------------------------------------------------
+// Skill 签名 + Asset 编解码/安装器
+// ---------------------------------------------------------------------------
+
+const skillFixture = [
+  { name: 'beta-skill', description: 'b', instructions: 'ib', tags: ['z', 'a'] },
+  { name: 'alpha-skill', description: 'a', instructions: 'ia' },
+];
+
+test('SkillManifestSigner：canonical 确定性（按 name 排序 + tags 排序）+ sign/verify roundtrip', () => {
+  const reordered = [skillFixture[1]!, skillFixture[0]!];
+  assert.equal(
+    SkillManifestSigner.canonical(skillFixture),
+    SkillManifestSigner.canonical(reordered),
+  );
+  assert.match(SkillManifestSigner.canonical(skillFixture), /"alpha-skill"/u);
+  // tags 排序：z 在前输入也规范化为 a,z。
+  assert.match(SkillManifestSigner.canonical(skillFixture), /"a","z"/u);
+
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+  const privatePem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  const publicPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+
+  const signed = SkillManifestSigner.sign(skillFixture, privatePem);
+  assert.equal(signed.version, 1);
+  assert.ok(SkillManifestSigner.isSigned(signed));
+  assert.equal(SkillManifestSigner.verify(signed), true);
+  assert.equal(SkillManifestSigner.verify(signed, publicPem), true);
+  assert.equal(SkillManifestSigner.verify(signed, '-----BEGIN PUBLIC KEY-----wrong'), false);
+  // 篡改清单即验签失败。
+  const tampered = { ...signed, skills: [{ ...skillFixture[0]!, description: 'hacked' }] };
+  assert.equal(SkillManifestSigner.verify(tampered), false);
+  // 形状判别负例。
+  assert.equal(SkillManifestSigner.isSigned({ version: 1, skills: [] }), false);
+  assert.equal(SkillManifestSigner.isSigned(null), false);
+});
+
+test('AssetPackCodec：encode→decode roundtrip + 验签三分类（ok/tampered/unsigned）+ 容器误读显式报错', () => {
+  const identity = new Ed25519AgentIdentity();
+  const manifest = {
+    format: 'omniharness-asset-pack' as const,
+    version: 1 as const,
+    name: 'demo-pack',
+    publisher: { runtimeId: 'pending', publicKeySsh: '' },
+    issuedAt: '2026-11-07T00:00:00.000Z',
+    assets: [
+      {
+        schemaKind: 'demo-op',
+        name: 'demo-op',
+        asset: { name: 'demo-op', factor: 2 },
+      },
+    ],
+  };
+  const signedManifest = AssetPackCodec.sign(manifest, identity);
+  const verdict = AssetPackCodec.verify(signedManifest);
+  assert.equal(verdict.ok, true);
+  if (verdict.ok) assert.equal(verdict.signed, true);
+
+  const bytes = AssetPackCodec.encode(signedManifest);
+  const decoded = AssetPackCodec.decode(bytes);
+  assert.deepEqual(AssetPackCodec.canonicalPayload(decoded), AssetPackCodec.canonicalPayload(signedManifest));
+
+  // 篡改资产 ⇒ 验签失败（bad-signature）。
+  const tampered = {
+    ...decoded,
+    assets: [{ ...decoded.assets[0]!, asset: { name: 'demo-op', factor: 999 } }],
+  };
+  const tamperedVerdict = AssetPackCodec.verify(tampered);
+  assert.equal(tamperedVerdict.ok, false);
+  if (!tamperedVerdict.ok) assert.equal(tamperedVerdict.reason, 'bad-signature');
+
+  // 未签名 ⇒ 'unsigned'；格式不符 ⇒ 显式 reason。
+  const unsigned = { ...signedManifest, signature: '' };
+  const unsignedVerdict = AssetPackCodec.verify(unsigned);
+  assert.equal(unsignedVerdict.ok, false);
+  if (!unsignedVerdict.ok) assert.equal(unsignedVerdict.reason, 'unsigned');
+  const wrongFormat = { ...signedManifest, format: 'other' } as unknown as typeof signedManifest;
+  const wrongVerdict = AssetPackCodec.verify(wrongFormat);
+  assert.equal(wrongVerdict.ok, false);
+
+  // 容器误读：插件包（bundle.json）喂进来显式报错，绝不 sniffing。
+  const pluginBytes = Zip.zipStore([{ name: 'bundle.json', data: Buffer.from('{}', 'utf8') }]);
+  assert.throws(() => AssetPackCodec.decode(pluginBytes), /asset-pack\.json/u);
+  assert.throws(() => AssetPackCodec.decode(Zip.zipStore([])), /不是资产包/u);
+});
+
+/** 内存注册表替身（SkillPort + 资产注册面最小实现）。 */
+class FakeRegistry {
+  public readonly records = new Map<string, CapabilityRecord>();
+  public readonly skills = new Map<string, Skill>();
+  public failOnPut: string | undefined;
+  public register(skill: Skill): void {
+    this.skills.set(skill.name, skill);
+  }
+  public replace(skill: Skill): void {
+    this.skills.set(skill.name, skill);
+  }
+  public list(): readonly Skill[] {
+    return [...this.skills.values()];
+  }
+  public get(name: string): Skill | undefined {
+    return this.skills.get(name);
+  }
+  public match(): readonly Skill[] {
+    return [];
+  }
+  public composeByTwist(a: Skill): Skill {
+    return a;
+  }
+  public put(record: CapabilityRecord): void {
+    if (this.failOnPut !== undefined && record.schemaKind === this.failOnPut) {
+      throw new Error('simulated registry outage');
+    }
+    this.records.set(FakeRegistry.nameOf(record), record);
+  }
+  public remove(name: string): boolean {
+    return this.records.delete(name);
+  }
+  public recordOf(name: string): CapabilityRecord | undefined {
+    return this.records.get(name);
+  }
+  public recordsOfKind(kind: string): readonly CapabilityRecord[] {
+    return [...this.records.values()].filter((record) => record.schemaKind === kind);
+  }
+  public setGovernance(name: string, patch: Record<string, unknown>): CapabilityRecord {
+    const record = this.records.get(name)!;
+    const updated = { ...record, governance: { ...record.governance, ...patch } } as CapabilityRecord;
+    this.records.set(name, updated);
+    return updated;
+  }
+  private static nameOf(record: CapabilityRecord): string {
+    const name = (record.asset as { readonly name?: unknown }).name;
+    return typeof name === 'string' ? name : '(anonymous)';
+  }
+}
+
+/** 内存类型注册表替身（单一 demo-op 类型）。 */
+class FakeSchemas {
+  public readonly demo: CapabilitySchema = {
+    kind: 'demo-op',
+    version: 1,
+    validate: (asset: unknown) => {
+      const rec = asset as { name?: unknown };
+      return typeof rec?.name === 'string' && rec.name.length > 0
+        ? { ok: true }
+        : { ok: false, reason: '缺 name' };
+    },
+    evalContract: () => () => 1,
+    defaultTrustTier: 'evolved',
+    defaultIsolation: 'vm',
+    ledgerSemantics: { chain: 'promotion', snapshot: 'registry-full' },
+  };
+  public register(): void {}
+  public schemaOf(kind: string): CapabilitySchema {
+    if (kind === 'demo-op') return this.demo;
+    throw new Error(`unknown kind ${kind}`);
+  }
+  public has(kind: string): boolean {
+    return kind === 'demo-op';
+  }
+}
+
+/** 内存台账替身。 */
+class FakeLedger {
+  public readonly entries: { name: string; action: string }[] = [];
+  public snapshotBefore(): number {
+    return 0;
+  }
+  public append(promotion: { name: string; action?: string }): number {
+    this.entries.push({ name: promotion.name, action: promotion.action ?? 'promote' });
+    return this.entries.length;
+  }
+  public rollback(): { skills: readonly Skill[] } {
+    return { skills: [] };
+  }
+  public verify(): { ok: boolean } {
+    return { ok: true };
+  }
+  public list(): readonly unknown[] {
+    return this.entries;
+  }
+}
+
+/** 构造一份已签名、含单个资产的包字节。 */
+function signedPackBytes(identity: Ed25519AgentIdentity, assetName: string, governance?: Record<string, unknown>): Buffer {
+  const manifest = {
+    format: 'omniharness-asset-pack' as const,
+    version: 1 as const,
+    name: 'pack',
+    publisher: { runtimeId: 'pending', publicKeySsh: '' },
+    issuedAt: '2026-11-07T00:00:00.000Z',
+    assets: [
+      {
+        schemaKind: 'demo-op',
+        name: assetName,
+        asset: { name: assetName },
+        ...(governance === undefined ? {} : { governance }),
+      },
+    ],
+  };
+  return AssetPackCodec.encode(AssetPackCodec.sign(manifest, identity));
+}
+
+/** 断言失败报告并取出拒装原因（InstallReport 是扁平接口，ok 不构成判别收窄）。 */
+function reasonOf(report: { readonly ok: boolean; readonly rejectedReason?: string | undefined }): string {
+  assert.equal(report.ok, false);
+  return report.rejectedReason ?? '(missing rejectedReason)';
+}
+
+test('AssetPackInstaller：五步流水线 happy path（验签→预检→入册→入账→报告）', async () => {
+  const registry = new FakeRegistry();
+  const ledger = new FakeLedger();
+  const installer = new AssetPackInstaller({
+    registry: registry as unknown as CapabilityRegistryPort,
+    schemas: new FakeSchemas() as unknown as CapabilitySchemaRegistryPort,
+    ledger: ledger as unknown as PromotionLedgerPort,
+    defaults: { trustTier: 'evolved', isolation: 'vm' },
+    now: () => '2026-11-07T00:00:00.000Z',
+  });
+  const report = await installer.install({
+    bytes: signedPackBytes(new Ed25519AgentIdentity(), 'op-a'),
+    requireSignature: true,
+  });
+  assert.equal(report.ok, true);
+  if (report.ok) {
+    assert.deepEqual(report.installed, ['op-a']);
+    assert.equal(report.ledgerSeq, 1);
+    assert.equal(report.unsigned, undefined);
+  }
+  assert.equal(registry.recordsOfKind('demo-op').length, 1);
+  assert.deepEqual(ledger.entries.map((e) => e.action), ['pack-install']);
+  const metadata = installer.metadataFor('demo-op');
+  assert.equal(metadata?.kind, 'demo-op');
+  assert.equal(metadata?.assets.length, 1);
+});
+
+test('AssetPackInstaller：无签名严格拒 / 无台账拒 / 重名拒 / 档位放宽拒', async () => {
+  const publisher = new Ed25519AgentIdentity();
+  const schemas = new FakeSchemas() as unknown as CapabilitySchemaRegistryPort;
+
+  // 未签名包 + requireSignature（缺省 true）⇒ 拒。
+  const unsignedManifest = {
+    format: 'omniharness-asset-pack' as const,
+    version: 1 as const,
+    name: 'p',
+    publisher: { runtimeId: publisher.runtimeId(), publicKeySsh: publisher.publicKeySsh() },
+    issuedAt: '2026-11-07T00:00:00.000Z',
+    assets: [{ schemaKind: 'demo-op', name: 'op-x', asset: { name: 'op-x' } }],
+  };
+  const noLedger = new AssetPackInstaller({
+    registry: new FakeRegistry() as unknown as CapabilityRegistryPort,
+    schemas,
+  });
+  const unsignedReport = await noLedger.install({ bytes: AssetPackCodec.encode(unsignedManifest) });
+  assert.equal(unsignedReport.ok, false);
+  assert.match(reasonOf(unsignedReport), /验签未通过/u);
+
+  // 有签名但无台账 ⇒ 拒（无账不生效）。
+  const signedNoLedger = new AssetPackInstaller({
+    registry: new FakeRegistry() as unknown as CapabilityRegistryPort,
+    schemas,
+  });
+  const noLedgerReport = await signedNoLedger.install({ bytes: signedPackBytes(publisher, 'op-y') });
+  assert.equal(noLedgerReport.ok, false);
+  assert.match(reasonOf(noLedgerReport), /台账/u);
+
+  // 已存在重名 ⇒ 拒。
+  const registry = new FakeRegistry();
+  const withLedger = new AssetPackInstaller({
+    registry: registry as unknown as CapabilityRegistryPort,
+    schemas,
+    ledger: new FakeLedger() as unknown as PromotionLedgerPort,
+    defaults: { trustTier: 'evolved', isolation: 'vm' },
+  });
+  await withLedger.install({ bytes: signedPackBytes(publisher, 'op-z') });
+  const dupReport = await withLedger.install({ bytes: signedPackBytes(publisher, 'op-z') });
+  assert.equal(dupReport.ok, false);
+  assert.match(reasonOf(dupReport), /已存在/u);
+
+  // 信任档放宽请求（evolved 下限请求 core）⇒ 拒。
+  const loosenReport = await withLedger.install({
+    bytes: signedPackBytes(publisher, 'op-w', { trustTier: 'core' }),
+  });
+  assert.equal(loosenReport.ok, false);
+  assert.match(reasonOf(loosenReport), /只可收紧/u);
+});
+
+test('AssetPackInstaller：写入期失败补偿撤销（账上不留假记录）', async () => {
+  const registry = new FakeRegistry();
+  registry.failOnPut = 'demo-op';
+  const ledger = new FakeLedger();
+  const installer = new AssetPackInstaller({
+    registry: registry as unknown as CapabilityRegistryPort,
+    schemas: new FakeSchemas() as unknown as CapabilitySchemaRegistryPort,
+    ledger: ledger as unknown as PromotionLedgerPort,
+    defaults: { trustTier: 'evolved', isolation: 'vm' },
+  });
+  const report = await installer.install({
+    bytes: signedPackBytes(new Ed25519AgentIdentity(), 'op-fail'),
+  });
+  assert.equal(report.ok, false);
+  assert.match(reasonOf(report), /撤销/u);
+  assert.equal(registry.records.size, 0);
+  assert.equal(ledger.entries.length, 0);
+});
+
+// ---------------------------------------------------------------------------
+// 核心循环/观测补全（InterjectionClassifier / CacheHitRateWatch / CacheMissAttributionAnalyst）
+// ---------------------------------------------------------------------------
+
+test('InterjectionClassifier：六步判定顺序（打断 > 关联 > 短确认 > 词面重合 > 新话题）', () => {
+  const context = ['帮我把登录页的按钮改成蓝色', '好的，我改一下登录页按钮颜色'];
+  // 空文本 = 附件补充。
+  assert.deepEqual(InterjectionClassifier.classify('', context), {
+    related: true, reason: 'attachment-only', score: 0,
+  });
+  // 打断词最高优先级（即便含关联词）。
+  const interrupt = InterjectionClassifier.classify('算了 别做了 继续也没用', context);
+  assert.equal(interrupt.related, false);
+  assert.equal(interrupt.reason, 'interrupt-marker');
+  // 强关联词命中。
+  const related = InterjectionClassifier.classify('不对 应该先跑测试再提交', context);
+  assert.equal(related.related, true);
+  assert.equal(related.reason, 'related-marker');
+  // 短确认。
+  const ack = InterjectionClassifier.classify('好的', context);
+  assert.deepEqual(ack, { related: true, reason: 'acknowledgement', score: 0 });
+  // 词面重合（与上下文共享话题双字）。
+  const overlap = InterjectionClassifier.classify('登录页按钮的事件处理代码在哪里', context);
+  assert.equal(overlap.related, true);
+  assert.equal(overlap.reason, 'lexical-overlap');
+  // 全是标点/停用词：宁可并入不误杀。
+  assert.equal(InterjectionClassifier.classify('。。。', context).related, true);
+  // 真正的新话题。
+  const novel = InterjectionClassifier.classify('帮我写一首关于秋天的诗', context);
+  assert.equal(novel.related, false);
+  assert.equal(novel.reason, 'new-topic');
+});
+
+test('InterjectionClassifier：contextOf 只取 user/assistant 文本并限量截断', () => {
+  const events: SessionEvent[] = [
+    { id: '1', type: 'system', sessionId: 's', timestamp: 't', payload: { content: 'system-noise' } },
+    { id: '2', type: 'user', sessionId: 's', timestamp: 't', payload: { content: 'first message' } },
+    { id: '3', type: 'tool_call', sessionId: 's', timestamp: 't', payload: { content: 'tool-noise' } },
+    { id: '4', type: 'assistant', sessionId: 's', timestamp: 't', payload: { content: 'reply text' } },
+    { id: '5', type: 'user', sessionId: 's', timestamp: 't', payload: { content: 'x'.repeat(3000) } },
+  ];
+  const context = InterjectionClassifier.contextOf(events, 2);
+  assert.equal(context.length, 2);
+  assert.equal(context[0], 'reply text'); // 最近的在前（返回按时间正序 → 倒数第二条）
+  assert.equal(context[1]?.length, 2000); // 单条截断
+  // 非字符串 content / 缺失 = 跳过。
+  assert.deepEqual(
+    InterjectionClassifier.contextOf([{ id: '9', type: 'user', sessionId: 's', timestamp: 't', payload: { content: 42 } }]),
+    [],
+  );
+});
+
+test('CacheMissAttributionAnalyst：固定优先级七分支（not-reported > hit > cold > rewrite > ttl > unknown）', () => {
+  // ① 端点未上报（有/无 reportedCalls 两种文案）。
+  const missing = CacheMissAttributionAnalyst.attribute({ promptTokens: 100 });
+  assert.equal(missing.cause, 'not-reported');
+  const noCalls = CacheMissAttributionAnalyst.attribute({ promptTokens: 100, reportedCalls: 0 });
+  assert.equal(noCalls.cause, 'not-reported');
+  assert.match(noCalls.reason, /0 次/u);
+  // ② 有命中。
+  const hit = CacheMissAttributionAnalyst.attribute({ promptTokens: 100, cachedPromptTokens: 40 });
+  assert.equal(hit.cause, 'hit');
+  assert.match(hit.reason, /40\/100/u);
+  // ③ 冷启动。
+  const cold = CacheMissAttributionAnalyst.attribute({ promptTokens: 100, cachedPromptTokens: 0 });
+  assert.equal(cold.cause, 'cold-start');
+  // ④ 前缀被打断（本机可控优先于 TTL）。
+  const rewrite = CacheMissAttributionAnalyst.attribute({
+    promptTokens: 100, cachedPromptTokens: 0, prefixReuseRatio: 0.5, gapMs: 999_999,
+  });
+  assert.equal(rewrite.cause, 'prefix-rewrite');
+  // ⑤ TTL 过期。
+  const expired = CacheMissAttributionAnalyst.attribute({
+    promptTokens: 100, cachedPromptTokens: 0, prefixReuseRatio: 0.99, gapMs: 999_999,
+  });
+  assert.equal(expired.cause, 'ttl-expired');
+  // ⑥ 信号不全不得冒充"前缀稳定"。
+  const incomplete = CacheMissAttributionAnalyst.attribute({
+    promptTokens: 100, cachedPromptTokens: 0, prefixReuseRatio: 0.99,
+  });
+  assert.equal(incomplete.cause, 'unknown');
+  assert.match(incomplete.reason, /请求间隔/u);
+  // ⑦ 全信号正常但没命中。
+  const external = CacheMissAttributionAnalyst.attribute({
+    promptTokens: 100, cachedPromptTokens: 0, prefixReuseRatio: 0.99, gapMs: 1000,
+  });
+  assert.equal(external.cause, 'unknown');
+  assert.match(external.reason, /本机可控面/u);
+});
+
+test('CacheMissAttributionAnalyst：attributeFromTexts 复用 PrefixStability 唯一实现', () => {
+  const rewritten = CacheMissAttributionAnalyst.attributeFromTexts('stable prefix AAAAA', 'totally different', {
+    promptTokens: 50,
+    cachedPromptTokens: 0,
+  });
+  assert.equal(rewritten.cause, 'prefix-rewrite');
+  const stable = CacheMissAttributionAnalyst.attributeFromTexts('same stable prompt', 'same stable prompt', {
+    promptTokens: 50,
+    cachedPromptTokens: 0,
+    gapMs: 1000,
+  });
+  assert.equal(stable.cause, 'unknown'); // 前缀稳定 + 间隔在 TTL 内 ⇒ 本机不可控面
+});
+
+test('CacheHitRateWatch：判定边界（分母/样本数/阈值/无读数）+ env 阈值口径', () => {
+  const watch = new CacheHitRateWatch(50);
+  const base = { promptTokens: 10_000, cachedPromptTokens: 1_000, calls: 5 };
+  // 无读数 / 无分母 / 样本不足 / 达标 = 静默。
+  assert.equal(watch.evaluate({ ...base, hitRate: undefined }), undefined);
+  assert.equal(watch.evaluate({ ...base, promptTokens: 0, hitRate: 0 }), undefined);
+  assert.equal(watch.evaluate({ ...base, calls: 4, hitRate: 0 }), undefined);
+  assert.equal(watch.evaluate({ ...base, hitRate: 80 }), undefined);
+  // 坍塌 = 判定详情（含分因透传）。
+  const breach = watch.evaluate({
+    ...base,
+    hitRate: 3.2,
+    attribution: { cause: 'prefix-rewrite', reason: '调用方算好的结论' },
+  });
+  assert.equal(breach?.cause, 'prefix-rewrite');
+  assert.equal(breach?.threshold, 50);
+  assert.equal(breach?.event, 'model.cache.lowHitRate');
+  // 非有限 hitRate 静默。
+  assert.equal(watch.evaluate({ ...base, hitRate: Number.NaN }), undefined);
+
+  // env 阈值：未配置=50；空串=50；非法=50；合法值生效。
+  const key = 'OMNI_CACHE_HIT_WARN';
+  const saved = process.env[key];
+  try {
+    delete process.env[key];
+    assert.equal(CacheHitRateWatch.thresholdFromEnv(), 50);
+    process.env[key] = '   ';
+    assert.equal(CacheHitRateWatch.thresholdFromEnv(), 50);
+    process.env[key] = 'not-a-number';
+    assert.equal(CacheHitRateWatch.thresholdFromEnv(), 50);
+    process.env[key] = '120';
+    assert.equal(CacheHitRateWatch.thresholdFromEnv(), 50);
+    process.env[key] = '72';
+    assert.equal(CacheHitRateWatch.thresholdFromEnv(), 72);
+  } finally {
+    if (saved === undefined) delete process.env[key];
+    else process.env[key] = saved;
+  }
+});
+
+test('CacheHitRateWatch：inspect 发日志不阻断（分因缺省时走自动归因）', () => {
+  const watch = new CacheHitRateWatch(50);
+  // 自动归因路径：未上报缓存字段 ⇒ not-reported（"假读数"≠"没命中"）。
+  const breach = watch.inspect({
+    promptTokens: 10_000,
+    cachedPromptTokens: 0,
+    calls: 9,
+    hitRate: 0,
+    cachedPromptTokensReported: undefined,
+  });
+  assert.equal(breach?.cause, 'not-reported');
 });

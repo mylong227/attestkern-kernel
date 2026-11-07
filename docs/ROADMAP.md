@@ -72,7 +72,7 @@
 | M22 认知域重入（plugin / eval / media 迁回，裁决见 ARCHITECTURE §7.4） | ✅ done | 20 h | m22-eval, m22-media, m22-plugin |
 | M23 断线清偿（盘点 6 缺失 + 5 畸形，审计在案） | ✅ done | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
 | M24 评测闭环与收尾（fixture 重建 / 漂移清偿 / 文档账实） | ✅ done | 10 h | m24-fixtures-rebuilt, m24-drift-cleaned, m24-docs-truth |
-| M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿，盘点 2026-11-07） | ⏳ open | 14 h | m26-shadow-clearing, m26-adapters, m26-vault, m26-trace, m26-util-completion, m26-skill-asset |
+| M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿，盘点 2026-11-07） | ⏳ open | 14 h | m26-shadow-clearing, m26-adapters, m26-vault, m26-trace, m26-util-completion, m26-skill-asset, m26-steering-cache |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -387,6 +387,7 @@ retry / quantileSketch / mimeType 等零应用形状纯工具留在应用侧，�
 | trace 自省族迁回：只读自省契约（Entry/Filter/Port/ReadRequest/ReadResult）+ ReadonlyTraceReader/SessionEventReader（回落归档目录语义与 sessionArchiveLayout 头注对齐）+ 判据 | ⏳ |
 | util/config 补全族迁回：retry（concurrency 族自然缺口）/jsonObjectFile/localDay/mimeType/portablePath/quantileSketch/configRebase + 判据 | ⏳ |
 | skill 签名 + asset 收编：skillManifestSigner（Ed25519 分发签名，内核已有 ed25519 工具）+ assetPackCodec/assetPackInstaller（AssetPackPort 契约早有承诺，ADR-0011）+ 判据 | ⏳ |
+| 核心循环/观测补全收编：interjectionClassifier（插话分流，纯文本启发式，归 `core/steering`）+ cacheHitRateWatch/cacheMissAttributionAnalyst（缓存坍塌告警 + 未命中分因；内核 `cacheHitRateCollector` 头注释早已引用前者）+ 判据 | ⏳ |
 | 收口：BOUNDARY 迁移桥计数翻新 + CHANGELOG + 翻账 | ⏳ |
 
 **裁决不迁**（决策日志在案）：laya 九件（M3 厂商绑定裁决）、cronerSchedule（第三方依赖准入在应用）、
@@ -530,6 +531,7 @@ headless 示例只经公开入口。
 | `m26-trace` | auto | 只读自省契约 + trace/会话事件读取器在位 + 判据 | `src/contracts/ports/telemetry/` + `src/kernel/adapters/telemetry/` + `scripts/planCheck.mjs` |
 | `m26-util-completion` | auto | util/config 补全七锚点在位 + 判据 | `src/kernel/util/` + `src/kernel/config/configRebase.ts` + `scripts/planCheck.mjs` |
 | `m26-skill-asset` | auto | skillManifestSigner + assetPackCodec/assetPackInstaller 在位 + 判据 | `src/kernel/skill/skillManifestSigner.ts` + `src/kernel/asset/` + `scripts/planCheck.mjs` |
+| `m26-steering-cache` | auto | 插话分类器 + 缓存观测双件在位 + 判据 | `src/kernel/core/steering/interjectionClassifier.ts` + `src/kernel/observability/` + `scripts/planCheck.mjs` |
 
 ---
 

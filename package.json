@@ -336,7 +336,13 @@
     "./kernel/util/mimeType.js": "./dist/kernel/util/mimeType.js",
     "./kernel/util/portablePath.js": "./dist/kernel/util/portablePath.js",
     "./kernel/util/quantileSketch.js": "./dist/kernel/util/quantileSketch.js",
-    "./kernel/config/configRebase.js": "./dist/kernel/config/configRebase.js"
+    "./kernel/config/configRebase.js": "./dist/kernel/config/configRebase.js",
+    "./kernel/skill/skillManifestSigner.js": "./dist/kernel/skill/skillManifestSigner.js",
+    "./kernel/asset/assetPackCodec.js": "./dist/kernel/asset/assetPackCodec.js",
+    "./kernel/asset/assetPackInstaller.js": "./dist/kernel/asset/assetPackInstaller.js",
+    "./kernel/core/steering/interjectionClassifier.js": "./dist/kernel/core/steering/interjectionClassifier.js",
+    "./kernel/observability/cacheHitRateWatch.js": "./dist/kernel/observability/cacheHitRateWatch.js",
+    "./kernel/observability/cacheMissAttributionAnalyst.js": "./dist/kernel/observability/cacheMissAttributionAnalyst.js"
   },
   "files": [
     "dist",

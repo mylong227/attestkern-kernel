@@ -1305,6 +1305,25 @@ const GATES = {
       };
     },
   },
+  'm26-steering-cache': {
+    title: 'M26 核心循环/观测补全收编：interjectionClassifier + cacheHitRateWatch/cacheMissAttributionAnalyst + 判据',
+    run() {
+      const files = [
+        'src/kernel/core/steering/interjectionClassifier.ts',
+        'src/kernel/observability/cacheHitRateWatch.ts',
+        'src/kernel/observability/cacheMissAttributionAnalyst.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const test = read('tests/unit/adapterCompletions.test.ts');
+      return {
+        ok: test.includes('InterjectionClassifier')
+          && test.includes('CacheHitRateWatch')
+          && test.includes('CacheMissAttributionAnalyst'),
+        detail: '三锚点在位 + 判据覆盖 InterjectionClassifier/CacheHitRateWatch/CacheMissAttributionAnalyst',
+      };
+    },
+  },
 };
 
 /**
