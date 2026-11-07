@@ -51,8 +51,9 @@ const DEFAULT_SPILL_DIR = '.omniharness/spill';
 
 /**
  * 端口装配器（组合根一侧）：把 `OmniHarnessConfig` parts 收敛为具体端口实例。
- * 原模块级 builder 纯函数归拢为 `ConfigBuilder` 方法族；OOP 收口（2026-09-11）改为实例方法
- * 以消除 `static`，对外门面函数（同名）签名不变，调用点（runtime/Container）零改动。
+ * 原模块级 builder 纯函数归拢为 `ConfigBuilder` 方法族；OOP 收口（2026-09-11）改为实例方法。
+ * 2026-11-07 审计 P2：删除「静态门面 → 模块单例」的别名 shim，对外只保留实例入口
+ * （默认实例 {@link configBuilder}，也可自行 `new`）。
  */
 export class ConfigBuilder {
   /**
@@ -135,7 +136,7 @@ export class ConfigBuilder {
    * @param pricing 配置里的定价（两种形状之一）。
    * @returns 统一后的 {@link RoutePrice}。
    */
-  private static routePriceOf(
+  private routePriceOf(
     pricing: NonNullable<ModelRouterEntryConfig['pricing']>,
   ): RoutePrice {
     const normalized: RoutePrice =
@@ -187,7 +188,7 @@ export class ConfigBuilder {
     const entries: ModelRouterOptions['entries'] = cfg.entries.map((entry) => ({
       adapter: this.buildRouterAdapter(entry),
       model: entry.model,
-      ...(entry.pricing === undefined ? {} : { pricing: ConfigBuilder.routePriceOf(entry.pricing) }),
+      ...(entry.pricing === undefined ? {} : { pricing: this.routePriceOf(entry.pricing) }),
       ...(entry.maxContextTokens !== undefined ? { maxContextTokens: entry.maxContextTokens } : {}),
     }));
     return new ModelRouter({

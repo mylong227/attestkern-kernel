@@ -13,7 +13,7 @@ export const RESONANCE_BINS = 257;
 /**
  * 本征谱引擎。
  *
- * 无状态、无 IO：同一实例可并发复用（默认实例见文件末尾组合根门面）。
+ * 无状态、无 IO：同一实例可并发复用（默认实例见文件末尾组合根导出）。
  * `OOP 收口`（2026-09-11）：原静态方法族改为实例方法，消除 `static`。
  */
 export class EigenSpectrum {

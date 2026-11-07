@@ -34,7 +34,8 @@ export class LinuxUnshareSandbox implements SandboxPort {
   public readonly name = 'linux-unshare';
 
   /**
-   * @param workspace 受限写入的 workspace 根目录（命名空间内可写 bind 的目标）。
+   * @param workspace 受限写入的 workspace 根目录（仅用于门禁层 `file_write` 路径检查；
+   * 本后端不做可写 bind，命令内写入不受此检查约束）。
    */
   public constructor(private readonly workspace: string) {}
 
@@ -64,7 +65,8 @@ export class LinuxUnshareSandbox implements SandboxPort {
   }
 
   /**
-   * 受限策略：默认拒绝网络；写仅限 workspace；命令执行走命名空间隔离。
+   * 受限策略：网络由网络命名空间断开；`file_write` 动作仅限 workspace（命令内写入不受
+   * 门禁检查约束，见类头）；命令执行走命名空间隔离。
    *
    * @param action 待裁决的沙箱动作。
    * @returns 决策结果（写越界/未知动作 fail-closed 拒绝并附原因）。
@@ -153,7 +155,7 @@ export class LinuxUnshareSandbox implements SandboxPort {
   }
 
   /**
-   * 把 shell 命令包进 unshare 命名空间：`unshare -rm ... -- /bin/sh -c '<command>'`。
+   * 把 shell 命令包进 unshare 命名空间：`unshare -rmn ... -- /bin/sh -c '<command>'`。
    * @param command 原始 shell 命令
    * @param cwd 工作区根（仅作为契约参数；命名空间继承调用方 cwd）
    * @returns 包装后的命令文本
