@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0-alpha.13 — 未发布
+## 0.1.0-alpha.13 — 2026-11-07（vendored tgz 发布，未 npm publish）
 
 ### Added（M29 审计 canonical 单一真源：auditCanonical → 内核 Jcs，2026-11-07）
 
