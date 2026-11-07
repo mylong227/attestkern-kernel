@@ -30,7 +30,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import type { ChildProcessByStdio } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { Readable } from 'node:stream';
 
 import { ProcessTreeKiller } from '../tool/shell/processTreeKiller.ts';
@@ -193,7 +193,7 @@ export class ChromeProcess {
       }
     }
     if (process.platform === 'win32') {
-      for (const pid of ChromeProcess.browserPidsOf(this.options.userDataDir)) {
+      for (const pid of this.browserPidsOf(this.options.userDataDir)) {
         ProcessTreeKiller.killPid(pid);
       }
     }
@@ -353,18 +353,24 @@ export class ChromeProcess {
    * `taskkill /T` 无从遍历（实测对已退出的父 pid 报 `process not found`）。每个会话的
    * user-data-dir 都是独占临时目录 ⇒ 标记天然唯一。失败返回空数组（收尾路径不抛错）。
    *
+   * 2026-11-07 审计 P0：进程名过滤器**由实际可执行文件派生**（`msedge.exe` / `chromium.exe` /
+   * `brave.exe` 都可能被 `ChromeLocator` 选中）。旧实现硬编码 `Name='chrome.exe'`，
+   * 用 Edge 时会话进程树永远扫不到 ⇒ 每次会话整树泄漏。
+   *
    * @param userDataDir user-data-dir（唯一标记）。
    * @returns 命中的 pid 列表。
    */
-  private static browserPidsOf(userDataDir: string): number[] {
+  private browserPidsOf(userDataDir: string): number[] {
     try {
       // `wmic` 在新版 Windows 已移除，故用 PowerShell CIM（`--NoProfile` 起得更快）。
+      // 进程名里不会有单引号（可执行文件名），仍按 WQL 规则转义一次。
+      const processName = basename(this.options.executable).replaceAll("'", "''");
       const script =
-        'Get-CimInstance Win32_Process -Filter "Name=\'chrome.exe\'" | ' +
+        `Get-CimInstance Win32_Process -Filter "Name='${processName}'" | ` +
         'Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress';
       const raw = execFileSync('powershell', ['-NoProfile', '-Command', script], {
         encoding: 'utf8',
-        // PowerShell CIM 清理探针的本地超时（静态方法无配置入口；看板 §195 边界登记）。
+        // PowerShell CIM 清理探针的本地超时（实例方法无配置入口；看板 §195 边界登记）。
         timeout: 15_000, // hardcode-exempt
         windowsHide: true,
       }).trim();
@@ -378,7 +384,12 @@ export class ChromeProcess {
           (item): item is { ProcessId: number; CommandLine?: string } =>
             typeof item === 'object' && item !== null,
         )
-        .filter((item) => String(item.CommandLine ?? '').includes(userDataDir))
+        // Windows 路径大小写不敏感：按小写比较，避免大小写不同导致漏杀。
+        .filter((item) =>
+          String(item.CommandLine ?? '')
+            .toLowerCase()
+            .includes(userDataDir.toLowerCase()),
+        )
         .map((item) => Number(item.ProcessId))
         .filter((pid) => Number.isInteger(pid) && pid > 0);
     } catch {

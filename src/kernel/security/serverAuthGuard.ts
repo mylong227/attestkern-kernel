@@ -47,12 +47,43 @@ export class ServerAuthGuard {
   private readonly allowedOrigins: ReadonlySet<string>;
 
   /**
+   * 显式允许的 Host 头主机名（精确匹配；`'*'` = 全放行）。
+   *
+   * DNS rebinding 防线：evil.com 解析到 127.0.0.1 后，浏览器仍发 `Host: evil.com`——
+   * 只查 Origin 会漏掉不带 Origin 的顶级导航/`<script>` 请求。默认只认回环主机名；
+   * 非回环绑定（LAN 服务）由调用方把绑定主机传进来，或显式 `'*'`。
+   */
+  private readonly allowedHosts: ReadonlySet<string>;
+
+  /**
    * @param token 期望令牌（空/未提供表示不启用鉴权；仅在回环绑定时允许）。
    * @param allowedOrigins 显式允许的非回环 Origin（缺省空；`'*'` 全放行）。
+   * @param allowedHosts 显式允许的 Host 主机名（缺省空 = 只认回环；`'*'` 全放行）。
    */
-  public constructor(token?: string | undefined, allowedOrigins: readonly string[] = []) {
+  public constructor(
+    token?: string | undefined,
+    allowedOrigins: readonly string[] = [],
+    allowedHosts: readonly string[] = [],
+  ) {
     this.token = (token ?? '').trim();
     this.allowedOrigins = new Set(allowedOrigins.map((origin) => origin.trim()).filter(Boolean));
+    this.allowedHosts = new Set(
+      allowedHosts.map((host) => host.trim().toLowerCase()).filter(Boolean),
+    );
+  }
+
+  /**
+   * 把「绑定地址」翻译成 Host 白名单：通配绑定（`0.0.0.0` / `::`）无法预知对端用哪个
+   * 主机名访问，交给 `'*'`；具体地址则精确允许该主机名。
+   *
+   * @param bindHost 服务实际绑定的地址。
+   * @returns 可直接传给构造函数的 Host 白名单。
+   */
+  public static bindHostAllowList(bindHost: string): readonly string[] {
+    const normalized = bindHost.trim().toLowerCase();
+    return normalized === '0.0.0.0' || normalized === '::' || normalized === '[::]'
+      ? ['*']
+      : [normalized];
   }
 
   /**
@@ -126,6 +157,12 @@ export class ServerAuthGuard {
     if (!this.originAllowed(request)) {
       return false;
     }
+    // DNS rebinding 防线（2026-11-07 审计 P0）：顶级导航 / `<script src>` 不带 Origin，
+    // 只看 Origin 会把「evil.com 解析到 127.0.0.1」的页面放进来。Host 头在浏览器里恒为
+    // 页面域名（evil.com），因此非回环 Host 必须拒绝。
+    if (!this.hostAllowed(request)) {
+      return false;
+    }
     if (!this.enabled) {
       return true;
     }
@@ -167,6 +204,39 @@ export class ServerAuthGuard {
       );
     } catch {
       return false;
+    }
+  }
+
+  /**
+   * 校验请求的 `Host` 头（DNS rebinding 防线）。
+   *
+   * 规则：无 Host（HTTP/1.0 / 非浏览器客户端）⇒ 放行；有 Host ⇒ 主机名必须是回环，
+   * 或命中显式白名单（`'*'` 全放行）。浏览器请求恒带 Host，故 rebinding 页面
+   * （`Host: evil.com`）即使不带 Origin 也会在此被拒。
+   * @param request 原始请求
+   * @returns 允许时为 true
+   */
+  private hostAllowed(request: IncomingMessage): boolean {
+    const host = request.headers['host'];
+    if (host === undefined) return true;
+    if (typeof host !== 'string') return false;
+    const hostname = ServerAuthGuard.hostnameOfHostHeader(host);
+    if (hostname === undefined) return false;
+    if (ServerAuthGuard.isLoopback(hostname)) return true;
+    const normalized = hostname.toLowerCase();
+    return this.allowedHosts.has('*') || this.allowedHosts.has(normalized);
+  }
+
+  /**
+   * 从 Host 头取主机名（兼容 `host:port` 与 `[::1]:port`）。
+   * @param host Host 头原文
+   * @returns 小写主机名；无法解析时为 undefined
+   */
+  private static hostnameOfHostHeader(host: string): string | undefined {
+    try {
+      return new URL(`http://${host.trim()}`).hostname.toLowerCase();
+    } catch {
+      return undefined;
     }
   }
 

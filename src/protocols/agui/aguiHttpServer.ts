@@ -60,7 +60,8 @@ export class AgUiHttpServer {
     this.host = options.host ?? '127.0.0.1';
     this.maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
     const token = (options.token ?? process.env[ServerAuthGuard.TOKEN_ENV] ?? '').trim();
-    this.guard = new ServerAuthGuard(token);
+    // DNS rebinding 防线：Host 白名单跟随实际绑定地址（通配绑定交给 `'*'`）。
+    this.guard = new ServerAuthGuard(token, [], ServerAuthGuard.bindHostAllowList(this.host));
   }
 
   /**

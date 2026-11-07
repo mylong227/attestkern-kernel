@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
+import { TOOL_NAMES, MUTATING_TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
 import { MockModel } from '../../src/kernel/adapters/model/mockModel.ts';
 import type { OmniHarnessConfig } from '../../src/contracts/ports/config/omniHarnessConfig.ts';
@@ -51,4 +51,23 @@ test('C. 漂移哨兵：loopGuard 写类口径经 TOOL_NAMES 派生（不再自�
     !loopGuard.includes("new Set(['edit'"),
     'loopGuard 不得自持工具名字面量（改工具名时这里会静默漏改）',
   );
+});
+
+test('D. 写类登记：会落盘的工具必须在 MUTATING_TOOL_NAMES（审计 P0 回归）', () => {
+  // sketch_write 真实 writeFile 到 `.omniharness/sketches/`——漏登记会让 plan 模式只读
+  // 承诺、监督 safe/locked 否决、调度器串行屏障三处同时静默失效。
+  assert.ok(
+    MUTATING_TOOL_NAMES.has(TOOL_NAMES.sketchWrite),
+    'sketch_write 会落盘，必须在 MUTATING_TOOL_NAMES',
+  );
+  // 反向哨兵：只读工具不得混进写类表（否则只读调用被无谓串行/拦截）。
+  for (const readOnly of [
+    TOOL_NAMES.readFile,
+    TOOL_NAMES.grep,
+    TOOL_NAMES.glob,
+    TOOL_NAMES.viewImage,
+    TOOL_NAMES.memorySearch,
+  ]) {
+    assert.equal(MUTATING_TOOL_NAMES.has(readOnly), false, `只读工具不应在写类表: ${readOnly}`);
+  }
 });

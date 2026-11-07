@@ -61,7 +61,7 @@ const ser = (value) => {
 
 const jcs = ser;
 const sha256Hex = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const payloadBytes = (payload) => Buffer.from(Jcs.serialize(payload), 'utf8');
+const payloadBytes = (payload) => Buffer.from(jcs(payload), 'utf8');
 const hashOf = (payload) => sha256Hex(payloadBytes(payload));
 
 const GENESIS = '0'.repeat(64);
@@ -88,8 +88,8 @@ pack.receipts.forEach((receipt, index) => {
   if (receipt.payload.previousReceiptHash !== previous) {
     problems.push({ code: 'CHAIN_BREAK', seq, detail: 'previousReceiptHash 与链尾不一致' });
   }
-  const round = JSON.parse(Jcs.serialize(receipt.payload));
-  if (Jcs.serialize(round) !== Jcs.serialize(receipt.payload)) {
+  const round = JSON.parse(jcs(receipt.payload));
+  if (jcs(round) !== jcs(receipt.payload)) {
     problems.push({ code: 'NOT_CANONICAL', seq, detail: 'payload 非 JCS 幂等形态' });
   }
   previous = hashOf(receipt.payload);

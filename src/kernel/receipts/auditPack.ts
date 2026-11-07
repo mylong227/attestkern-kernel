@@ -70,11 +70,37 @@ export class AuditPacks {
     return AuditPacks.receiptShape(value);
   }
 
+  /**
+   * 尝试把不可信载荷规范化；不可规范（NaN/Infinity/超深嵌套/循环…）时返回 undefined。
+   *
+   * 复核器是公开 API 且被工作台 `/api/audit/verify` 直接喂外部 JSON——`Jcs.serialize`
+   * 对畸形值抛 `JcsError`，裸抛会穿透「形状守卫 → 语义复核」分层，把客户端错误变成 500。
+   * 故此处把「能否规范化」收敛为可判定的布尔信号（2026-11-07 审计 P0）。
+   *
+   * @param value 待规范化的不可信值。
+   * @returns 规范 JSON 文本；不可规范化时为 undefined。
+   */
+  private static canonicalOf(value: unknown): string | undefined {
+    try {
+      return Jcs.serialize(value);
+    } catch {
+      return undefined;
+    }
+  }
+
   /** 重算 payload 的 JCS 字节并比哈希；同时检查信封内 payload 是规范形态。 */
   private static recomputeHash(receipt: ActionReceipt): boolean {
     // 规范形态检查：重放 JCS→parse→JCS 必须不动（幂等 ⇒ 包内 payload 没有被非规范改写）。
-    const round: unknown = JSON.parse(Jcs.serialize(receipt.payload)) as unknown;
-    return Jcs.serialize(round) === Jcs.serialize(receipt.payload);
+    const canonical = AuditPacks.canonicalOf(receipt.payload);
+    if (canonical === undefined) {
+      return false;
+    }
+    try {
+      const round: unknown = JSON.parse(canonical) as unknown;
+      return AuditPacks.canonicalOf(round) === canonical;
+    } catch {
+      return false;
+    }
   }
 
   /**
@@ -152,9 +178,14 @@ export class AuditPacks {
     }
     // 5) 锚定（合规档必填）：非空还必须**内嵌本回执载荷哈希**（离线形态校验——
     // 换锚攻击 = 拿别的回执/别的内容的 TSA 令牌冒充）。
-    const payloadDigest = Buffer.from(ReceiptChain.hashOf(receipt.payload), 'hex');
+    // 载荷不可规范化时 recomputeHash 已记 NOT_CANONICAL；此处按「未锚定」处理，
+    // 绝不让 JcsError 逃逸成裸异常（2026-11-07 审计 P0）。
+    const payloadDigest = AuditPacks.canonicalOf(receipt.payload) === undefined
+      ? undefined
+      : Buffer.from(ReceiptChain.hashOf(receipt.payload), 'hex');
     const anchors = receipt.anchors;
     const anchored =
+      payloadDigest !== undefined &&
       anchors.length > 0 &&
       anchors.every((a) => Buffer.from(a.token, 'base64').includes(payloadDigest));
     const unproven: string[] = [];
@@ -280,8 +311,12 @@ export class AuditPacks {
       const { verdict, problems: one } = AuditPacks.verifyOne(receipt, previousHash, i + 1, trustStore);
       verdicts.push(verdict);
       problems.push(...one);
-      tailHash = ReceiptChain.hashOf(receipt.payload);
-      previousHash = tailHash;
+      // 载荷不可规范化时 verifyOne 已记 NOT_CANONICAL；保持 previousHash 不动，
+      // 让后续条目必然 chain-break，而不是抛裸异常中断整包复核。
+      if (AuditPacks.canonicalOf(receipt.payload) !== undefined) {
+        tailHash = ReceiptChain.hashOf(receipt.payload);
+        previousHash = tailHash;
+      }
     }
     // 带外可信摘要：线性链自身无法检出尾条被改/被删（尾条没有下一条来绑定它）。
     if (expectation !== undefined) {

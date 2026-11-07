@@ -14,11 +14,17 @@ import { PosixShell } from '../../util/posixShell.ts';
  * 不能假装已隔离。`unshare` 是 Linux 原生的命名空间隔离原语（用户态无第三方依赖，只要内核支持），
  * 作为 OS 级后端补上这一环。
  *
- * ## 隔离语义
+ * ## 隔离语义（2026-11-07 审计 P0 修正后的诚实边界）
  *
- * `unshare -rm --map-root-user` 同时建立**挂载命名空间**与**用户命名空间**并把容器内 uid 映射成 0：
- * 命令在独立的挂载/进程视图里执行，对宿主的写入被命名空间边界拦下（配合 `--mount-proc` 隐藏宿主进程表）。
- * 这是与 bwrap 同级的「进程/挂载隔离」，不做 landlock 式的细粒度路径规则——能力边界要诚实说明。
+ * `unshare -rmn --map-root-user` 同时建立**网络、挂载、用户**三个命名空间并把容器内 uid 映射成 0：
+ * 命令在独立的网络栈（无任何网卡，出网直接失败）与挂载/进程视图里执行（配合 `--mount-proc`
+ * 隐藏宿主进程表）。
+ *
+ * **写入边界必须诚实说明**：仅靠 unshare 的命名空间**不拦**对宿主文件系统的写入——
+ * 命名空间内的 root 映射回调用方 uid，ACL/权限判定与宿主一致，`/home/...` 之类可写路径照写。
+ * 本后端的写入约束是**门禁层**策略（`restrictedDecision` 的 `file_write` 前缀检查 + 调用方
+ * 对命令的审批），不是内核强制。需要内核态细粒度路径控制的场景请选 landlock / bwrap；
+ * 此处绝不谎称「写入被命名空间边界拦下」。
  *
  * fail-closed 铁律：探测不到 `unshare` 或不在 Linux，check() 一律拒绝，绝不谎称已隔离。
  */
@@ -62,7 +68,7 @@ export class LinuxUnshareSandbox implements SandboxPort {
         }
         return {
           allowed: false,
-          reason: `unshare 策略：写操作仅限 workspace (${this.workspace})`,
+          reason: `unshare 策略：写操作仅限 workspace (${this.workspace})——注：该检查是门禁层策略，不是内核强制`,
           category: 'path',
         };
       case 'file_read':
@@ -115,16 +121,26 @@ export class LinuxUnshareSandbox implements SandboxPort {
   /**
    * 返回将要执行的完整 unshare 命令行（供测试断言隔离意图）。
    *
-   * 策略：用户命名空间（--map-root-user）+ 挂载命名空间（-rm）+ 隐藏宿主进程表（--mount-proc）。
+   * 策略：用户命名空间（`--map-root-user`）+ 挂载命名空间（`-rm`）+ **网络命名空间（`-n`）**
+   * + 隐藏宿主进程表（`--mount-proc`）。`-n` 是「restricted 档断网」承诺的落地：
+   * 此前只给 `-rm` ⇒ 沙箱内网络全通，用户以为选了断网档而实际没有。
    *
    * @param command 将要在命名空间内执行的命令。
    * @param args 命令参数。
-   * @param workspace 工作区根目录（命名空间内可写 bind 的目标，仅用于记录，不进命令）。
+   * @param workspace 工作区根目录（仅用于记录：本后端不做可写 bind，写入约束在门禁层）。
    * @returns unshare 完整命令行参数数组。
    */
   public dryRun(command: string, args: readonly string[], workspace: string): string[] {
     void workspace;
-    return ['unshare', '-rm', '--map-root-user', '--mount-proc', '--', command, ...args];
+    return [
+      'unshare',
+      '-rmn',
+      '--map-root-user',
+      '--mount-proc',
+      '--',
+      command,
+      ...args,
+    ];
   }
 
   /**

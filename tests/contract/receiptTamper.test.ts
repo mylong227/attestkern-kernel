@@ -163,3 +163,29 @@ test('m5-no-network-in-verify：复核器与独立 CLI 的 import 白名单（�
   assert.ok(!/\bfetch\b/.test(cli), '独立复核 CLI 代码不得出现 fetch（注释里的禁令说明不算）');
   assert.ok(!/import\s[^;]*(http|net|tls)/.test(cli), '独立复核 CLI 零出网');
 });
+
+test('畸形包 fail-closed：不可规范化载荷不得抛裸 JcsError（P0 回归）', () => {
+  // 形状守卫放行（seq/prev/receiptId 都是合法类型），但额外字段不可规范化：
+  //   - `1e999` JSON.parse 得 Infinity；Jcs 明确拒绝 NaN/Infinity。
+  // 工作台 `/api/audit/verify` 会直接喂这种外部 JSON ⇒ 复核器必须返回问题码而非 500。
+  const poisoned = {
+    seq: 1,
+    previousReceiptHash: ReceiptChain.GENESIS,
+    receiptId: 'r-poison',
+    bogus: Number.POSITIVE_INFINITY,
+  } as unknown as ActionReceipt['payload'];
+  const pack = {
+    issuerId: 'issuer-X',
+    exportedAt: '2026-11-07T00:00:00Z',
+    receipts: [{ payload: poisoned, signature: null, anchors: [] }],
+  } as unknown as AuditPack;
+  let verdict: ReturnType<typeof AuditPacks.verify> | undefined;
+  assert.doesNotThrow(() => {
+    verdict = AuditPacks.verify(pack);
+  });
+  assert.equal(verdict?.ok, false);
+  assert.ok(
+    verdict?.problems.some((problem) => problem.code === 'NOT_CANONICAL'),
+    `应给出 NOT_CANONICAL：${JSON.stringify(verdict?.problems)}`,
+  );
+});

@@ -115,6 +115,8 @@ export class McpHttpServer {
     this.guard = new ServerAuthGuard(
       this.config.token,
       McpHttpServer.originAllowlistOf(this.config.corsOrigin),
+      // DNS rebinding 防线：Host 白名单跟随实际绑定地址（通配绑定交给 `'*'`）。
+      ServerAuthGuard.bindHostAllowList(this.config.host),
     );
     this.transport = new McpSseResponseTransport((frame) => {
       log.warn('mcp.http.unrouted', { event: frame.event });

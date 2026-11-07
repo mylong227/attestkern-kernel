@@ -1,0 +1,65 @@
+// 独立复核器 CLI 的可执行性判据（M5 立信交付物 4）。
+//
+// 2026-11-07 审计 P0：`scripts/verifyReceipts.mjs` 定义的是 `const jcs = ser`，却调用
+// `Jcs.serialize` ⇒ 任何**非空**审计包都会抛 `Jcs is not defined`。空包侥幸通过，
+// 而既有测试只做文本 grep、从不真正执行它，于是门禁全绿。本文件 spawn 真脚本，
+// 用最小但**非空**的包证明离线复核链路可跑通。
+import { test } from 'vitest';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { Jcs } from '../../src/kernel/receipts/jcs.ts';
+import { ReceiptChain } from '../../src/kernel/receipts/receiptChain.ts';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
+test('verifyReceipts.mjs：非空审计包离线复核通过（P0 回归：Jcs is not defined）', () => {
+  const payload = {
+    seq: 1,
+    previousReceiptHash: ReceiptChain.GENESIS,
+    receiptId: 'receipt-cli-regression',
+  };
+  const digestHex = createHash('sha256').update(Jcs.serialize(payload), 'utf8').digest('hex');
+  const pack = {
+    issuerId: 'test-issuer',
+    exportedAt: '2026-11-07T00:00:00.000Z',
+    receipts: [
+      {
+        payload,
+        signature: null,
+        // 离线锚定校验只核「令牌字节内嵌本回执载荷哈希」。
+        anchors: [
+          {
+            kind: 'rfc3161',
+            anchoredAt: '2026-11-07T00:00:00.000Z',
+            token: Buffer.from(digestHex, 'hex').toString('base64'),
+          },
+        ],
+      },
+    ],
+  };
+  const dir = mkdtempSync(join(tmpdir(), 'omni-verify-receipts-'));
+  try {
+    const packPath = join(dir, 'audit-pack.json');
+    writeFileSync(packPath, `${JSON.stringify(pack, null, 2)}\n`, 'utf8');
+    const stdout = execFileSync(
+      process.execPath,
+      [join(ROOT, 'scripts/verifyReceipts.mjs'), packPath],
+      { encoding: 'utf8' },
+    );
+    const result = JSON.parse(stdout) as {
+      ok: boolean;
+      receiptCount: number;
+      problems: readonly { code: string }[];
+    };
+    assert.equal(result.ok, true, `复核器报错：${JSON.stringify(result.problems)}`);
+    assert.equal(result.receiptCount, 1);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -3,14 +3,15 @@ import assert from 'node:assert/strict';
 import type { IncomingMessage } from 'node:http';
 import { ServerAuthGuard } from '../../src/kernel/security/serverAuthGuard.ts';
 
-/** 构造最小请求桩：只提供 verify 需要的 url 与可选 authorization / origin 头。 */
+/** 构造最小请求桩：只提供 verify 需要的 url 与可选 authorization / origin / cookie / host 头。 */
 const req = (
   url: string,
   authorization?: string,
   origin?: string,
   cookie?: string,
+  host = '127.0.0.1:8787',
 ): IncomingMessage => {
-  const headers: Record<string, string> = {};
+  const headers: Record<string, string> = { host };
   if (authorization !== undefined) headers['authorization'] = authorization;
   if (origin !== undefined) headers['origin'] = origin;
   if (cookie !== undefined) headers['cookie'] = cookie;
@@ -92,4 +93,25 @@ test('verify：无令牌时也拒绝跨源浏览器请求（回环 Origin 放行
   // 有令牌也照样做 Origin 校验（纵深防御，不靠"攻击者拿不到令牌"）。
   const withToken = new ServerAuthGuard('secret');
   assert.strictEqual(withToken.verify(req('/rpc', 'Bearer secret', 'https://evil.example')), false);
+});
+
+test('verify：Host 头回环校验（DNS rebinding 防线，顶级导航/脚本不带 Origin 也拦得住）', () => {
+  const guard = new ServerAuthGuard();
+  // evil.com 解析到 127.0.0.1：页面域仍是 evil.com ⇒ Host 暴露真相，必须拒绝。
+  assert.strictEqual(guard.verify(req('/rpc', undefined, undefined, undefined, 'evil.example')), false);
+  assert.strictEqual(guard.verify(req('/api/audit/verify', undefined, undefined, undefined, 'evil.example:16623')), false);
+  assert.strictEqual(guard.verify(req('/rpc', undefined, undefined, undefined, '127.0.0.1:8787')), true);
+  assert.strictEqual(guard.verify(req('/rpc', undefined, undefined, undefined, 'localhost:8787')), true);
+  assert.strictEqual(guard.verify(req('/rpc', undefined, undefined, undefined, '[::1]:8787')), true);
+  // 无 Host（HTTP/1.0 / CLI）不构成浏览器 rebinding 面，保持放行。
+  assert.strictEqual(
+    guard.verify({ url: '/rpc', headers: {} } as unknown as IncomingMessage),
+    true,
+  );
+  // LAN 绑定：绑定主机进入白名单后才允许该 Host。
+  const lan = new ServerAuthGuard(undefined, [], ['192.168.1.5']);
+  assert.strictEqual(lan.verify(req('/rpc', undefined, undefined, undefined, '192.168.1.5:8787')), true);
+  assert.strictEqual(lan.verify(req('/rpc', undefined, undefined, undefined, 'evil.example')), false);
+  assert.deepEqual(ServerAuthGuard.bindHostAllowList('0.0.0.0'), ['*']);
+  assert.deepEqual(ServerAuthGuard.bindHostAllowList('127.0.0.1'), ['127.0.0.1']);
 });

@@ -88,20 +88,37 @@ export class GuardianApproval implements ApprovalPort {
     }
   }
 
-  /** 解析 LLM 裁决（无法识别即拒绝）。
+  /**
+   * 解析 LLM 裁决（fail-closed：无法识别、否定语义、或同时含允许/拒绝信号一律拒绝）。
+   *
+   * 2026-11-07 审计 P0：旧实现先匹配 `/deny/i` 再匹配 `/allow/i`，于是
+   * "this command is **not allowed**" 不含 deny 却含 allow ⇒ 放行。审批层任何
+   * 否定语义（not allow / disallow / denied / unsafe…）都必须判拒绝。
+   *
    * @param text LLM 输出文本（可能为 undefined）。
-   * @returns 'allow' 仅当文本明确含 allow；其余一律 'deny'。
+   * @returns 仅当文本**没有**任何拒绝信号、且出现独立 `allow`/`allowed` 词时返回 'allow'；
+   *          其余一律 'deny'。
    */
   private parseVerdict(text: string | undefined): ApprovalDecision {
     if (text === undefined) {
       return 'deny';
     }
-    if (/deny/i.test(text)) {
+    const normalized = text
+      .toLowerCase()
+      .replace(/[`*_"'.,!?;:()[\]{}]/gu, ' ')
+      .replace(/\s+/gu, ' ')
+      .trim();
+    if (normalized === '') {
       return 'deny';
     }
-    if (/allow/i.test(text)) {
-      return 'allow';
+    // 否定/拒绝语义优先：任一处出现即 deny，即使同时出现 allow 也不放行。
+    if (
+      /\b(?:deny|denied|disallow(?:ed)?|reject(?:ed)?|refus(?:e|ed)|forbid(?:den)?|unsafe|dangerous|blocked?|not\s+allow(?:ed)?|never\s+allow(?:ed)?|n't\s+allow(?:ed)?|do\s+not\s+allow)\b/u.test(
+        normalized,
+      )
+    ) {
+      return 'deny';
     }
-    return 'deny';
+    return /\ballow(?:ed)?\b/u.test(normalized) ? 'allow' : 'deny';
   }
 }

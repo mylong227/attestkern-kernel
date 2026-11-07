@@ -191,6 +191,9 @@ export const MUTATING_TOOL_NAMES: ReadonlySet<ToolName> = new Set<ToolName>([
   // 工作便签落盘 `.omniharness/scratchpad.json` ⇒ 写工作区状态（write/clear 动作）。
   // 工具级粒度与 run_code 同型：混合动作按最危险动作归类，read 一并被串行/plan 拦。
   TOOL_NAMES.scratchpad,
+  // 草图落盘 `.omniharness/sketches/*` ⇒ 写工作区文件（2026-11-07 审计 P0：此前漏收，
+  // 导致 plan 模式只读承诺、监督 safe/locked 否决、调度器串行屏障对它同时静默失效）。
+  TOOL_NAMES.sketchWrite,
 ]);
 
 /**

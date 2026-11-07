@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { PassthroughSandbox, PolicySandbox } from '../../src/index.ts';
+import { LinuxUnshareSandbox } from '../../src/sandbox.ts';
 
 /** 每个用例独立工作区，避免依赖进程 cwd。 */
 const withSandbox = (run: (sandbox: PolicySandbox, workspaceRoot: string) => Promise<void>): Promise<void> => {
@@ -91,4 +92,21 @@ test('PassthroughSandbox 全部放行（对照组）', async () => {
   const sandbox = new PassthroughSandbox();
   assert.equal((await sandbox.check({ kind: 'command', target: 'rm -rf /' })).allowed, true);
   assert.equal((await sandbox.check({ kind: 'file_read', target: OUTSIDE })).allowed, true);
+});
+
+test('LinuxUnshareSandbox 的 restricted 命令含网络命名空间（-n）', () => {
+  // 2026-11-07 审计 P0：此前只给 `-rm`，沙箱内网络全通，「restricted 档断网」承诺是假的。
+  const sandbox = new LinuxUnshareSandbox('/tmp/workspace');
+  const argv = sandbox.dryRun('/bin/sh', ['-c', 'echo hi'], '/tmp/workspace');
+  assert.equal(argv[0], 'unshare');
+  const flags = argv.slice(1).find((arg) => arg.startsWith('-') && !arg.startsWith('--'));
+  assert.ok(flags !== undefined, '必须给出短选项簇');
+  for (const flag of ['r', 'm', 'n']) {
+    assert.ok(flags.includes(flag), `短选项簇缺少 -${flag}：${flags}`);
+  }
+  assert.ok(argv.includes('--mount-proc'));
+  assert.ok(argv.includes('--map-root-user'));
+  // 命令与参数必须在 `--` 之后（守卫不得把命令解释成 unshare 选项）。
+  const separator = argv.indexOf('--');
+  assert.deepEqual(argv.slice(separator + 1), ['/bin/sh', '-c', 'echo hi']);
 });

@@ -156,8 +156,13 @@ test('PlanApproval：只读白名单放行、写类/派生拒绝、extraAllowedT
   assert.equal(await plan.decide(approvalRequestOf(TOOL_NAMES.readFile)), 'allow');
   assert.equal(await plan.decide(approvalRequestOf(TOOL_NAMES.askUser)), 'allow');
   assert.equal(await plan.decide(approvalRequestOf(TOOL_NAMES.lspWorkspaceSymbols)), 'allow');
+  // 读图/抽帧只读、零工作区副作用：注释承诺放行，集合必须真的登记（审计 P1 账实漂移）。
+  assert.equal(await plan.decide(approvalRequestOf(TOOL_NAMES.viewImage)), 'allow');
+  assert.equal(await plan.decide(approvalRequestOf(TOOL_NAMES.viewMedia)), 'allow');
   assert.equal(await plan.decide(approvalRequestOf(TOOL_NAMES.shell)), 'deny');
   assert.equal(await plan.decide(approvalRequestOf('rollback')), 'deny');
+  // sketch_write 会落盘 ⇒ plan 模式必须拦（审计 P0：漏登记写类表的回归）。
+  assert.equal(await plan.decide(approvalRequestOf(TOOL_NAMES.sketchWrite)), 'deny');
 
   const extended = new PlanApproval({ extraAllowedTools: ['my_custom_readonly'] });
   assert.equal(await extended.decide(approvalRequestOf('my_custom_readonly')), 'allow');
@@ -209,6 +214,12 @@ test('GuardianApproval：LLM 异常/无法识别一律 deny（fail-closed），d
 
   const noText = new GuardianApproval({ model: new TextModel('') });
   assert.equal(await noText.decide(approvalRequestOf('shell', 'run tests')), 'deny');
+
+  // 2026-11-07 审计 P0：否定语义不能被 /allow/ 误读为放行。
+  const notAllowed = new GuardianApproval({ model: new TextModel('this command is not allowed') });
+  assert.equal(await notAllowed.decide(approvalRequestOf('shell', 'run tests')), 'deny');
+  const disallowed = new GuardianApproval({ model: new TextModel('DISALLOWED: unsafe target') });
+  assert.equal(await disallowed.decide(approvalRequestOf('shell', 'run tests')), 'deny');
 });
 
 test('GuardianPrompt：system 规则 + user 请求描述两条消息', () => {

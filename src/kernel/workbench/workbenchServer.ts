@@ -109,6 +109,8 @@ export class WorkbenchServer {
     this.guard = new ServerAuthGuard(
       token,
       this.corsOrigin === CORS_LOOPBACK_ECHO ? [] : [this.corsOrigin],
+      // DNS rebinding 防线：Host 白名单跟随实际绑定地址（通配绑定交给 `'*'`）。
+      ServerAuthGuard.bindHostAllowList(this.host),
     );
     this.http = createServer((request, response) => {
       response.on('error', () => {
