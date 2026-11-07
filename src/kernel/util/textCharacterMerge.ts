@@ -17,6 +17,8 @@
  * @maturity L2 — 真实实现字符级 LCS + 区间合并；未做 Unicode 组合字符的 grapheme 对齐
  * @maturityEvidence tests/unit/textCharacterMerge.test.ts
  */
+import { LcsTable } from './lcsTable.ts';
+
 export interface CharacterMergeResult {
   /** 是否干净合并（无冲突）。 */
   readonly ok: boolean;
@@ -72,17 +74,12 @@ export class TextCharacterMerge {
    * @returns 编辑段。
    */
   private static diff(base: readonly string[], other: readonly string[]): CharHunk[] {
-    const cols = other.length + 1;
-    const dp = new Uint32Array((base.length + 1) * cols);
-    for (let i = base.length - 1; i >= 0; i -= 1) {
-      for (let j = other.length - 1; j >= 0; j -= 1) {
-        const at = i * cols + j;
-        dp[at] =
-          base[i] === other[j]
-            ? (dp[(i + 1) * cols + j + 1] ?? 0) + 1
-            : Math.max(dp[(i + 1) * cols + j] ?? 0, dp[i * cols + j + 1] ?? 0);
-      }
+    // 2026-11-07 审计 P2：字符级 LCS 是第三份同形实现，收敛到 LcsTable（调用点已有 MAX_CELLS 预检）。
+    const dp = LcsTable.build(base, other, TextCharacterMerge.MAX_CELLS);
+    if (dp === undefined) {
+      return [{ baseStart: 0, baseEnd: base.length, otherStart: 0, otherEnd: other.length }];
     }
+    const cols = other.length + 1;
     const hunks: CharHunk[] = [];
     let i = 0;
     let j = 0;
