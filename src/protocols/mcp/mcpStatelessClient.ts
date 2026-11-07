@@ -72,22 +72,6 @@ interface PendingSubscription {
  * @param responses 宿主回答列表。
  * @returns 回答映射。
  */
-const responsesMapOf = (
-  responses: readonly { readonly id: string; readonly value: unknown }[],
-): McpInputResponses => {
-  const out: Record<string, unknown> = {};
-  for (const response of responses) {
-    const value = response.value;
-    out[response.id] =
-      typeof value === 'object' &&
-      value !== null &&
-      typeof (value as { readonly action?: unknown }).action === 'string'
-        ? value
-        : { action: 'accept', content: { answer: value } };
-  }
-  return out;
-};
-
 /**
  * MCP 2026-07-28 无状态客户端。
  *
@@ -240,7 +224,7 @@ export class McpStatelessClient implements McpClientPort {
         `MCP_INPUT_REQUIRED: 输入回路缺少回答：${missing.map((request) => request.id).join(', ')}`,
       );
     }
-    return responsesMapOf(responses);
+    return McpStatelessClient.responsesMapOf(responses);
   }
 
   /**
@@ -553,5 +537,21 @@ export class McpStatelessClient implements McpClientPort {
    */
   private static keyOf(id: number | string): string {
     return `${typeof id}:${String(id)}`;
+  }
+
+  private static responsesMapOf(
+    responses: readonly { readonly id: string; readonly value: unknown }[],
+  ): McpInputResponses {
+    const out: Record<string, unknown> = {};
+    for (const response of responses) {
+      const value = response.value;
+      out[response.id] =
+        typeof value === 'object' &&
+        value !== null &&
+        typeof (value as { readonly action?: unknown }).action === 'string'
+          ? value
+          : { action: 'accept', content: { answer: value } };
+    }
+    return out;
   }
 }

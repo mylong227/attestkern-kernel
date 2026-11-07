@@ -32,37 +32,11 @@ import { McpProtocol } from './mcpProtocol.ts';
 import { McpServer, type McpServerOptions } from './mcpServer.ts';
 import { McpSseResponseTransport } from './mcpSseResponseTransport.ts';
 import {
-  CORS_ORIGIN_LOOPBACK_ECHO,
-  acceptsMediaType,
-  applyCorsHeaders,
-  headerMismatchOf,
-  headerText,
-  isJsonContentType,
-  isListenRequest,
-  listenAddressOf,
-  listenFailureOf,
-  matchesHttpPath,
-  metaVersionOf,
-  normalizeHttpConfig,
-  normalizeHttpMessages,
-  statusOfRpcMessage,
+  McpHttp,
   type McpHttpListenAddress,
   type McpHttpServerConfig,
   type NormalizedHttpConfig,
 } from './mcpHttpSupport.ts';
-
-/** `corsOrigin` → 鉴权守卫的 Origin 白名单（loopback 哨兵 = 仅回环，旧行为）。 */
-const originAllowlistOf = (corsOrigin: string): readonly string[] => {
-  if (corsOrigin === CORS_ORIGIN_LOOPBACK_ECHO) return [];
-  return [corsOrigin]; // 精确 origin，或 '*'（显式自担风险）
-}
-
-/** JSON-RPC 解析错误码。 */
-const ERROR_PARSE = -32700;
-/** JSON-RPC 请求信封非法。 */
-const ERROR_INVALID_REQUEST = -32600;
-/** 读取请求体超时的 HTTP 状态码。 */
-const HTTP_TIMEOUT = 408;
 
 /**
  * HTTP 服务端选项：与 {@link McpServerOptions} 相同，只是 `transport` 由本类装配。
@@ -100,10 +74,6 @@ class McpHttpBodyError extends Error {
   }
 }
 
-/** 错误消息提取。 */
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
 /**
  * @beta
  * MCP Streamable HTTP 服务端：组合 `node:http` + {@link McpSseResponseTransport} + {@link McpServer}。
@@ -136,15 +106,15 @@ export class McpHttpServer {
    * @param config 监听配置（host/port/path 与可选上限/令牌；令牌缺省回落 `OMNI_SERVE_TOKEN`）。
    */
   public constructor(options: McpHttpServerOptions, config: McpHttpServerConfig) {
-    // 令牌的环境回落只在构造期解析一次；normalizeHttpConfig 保持纯函数。
-    this.config = normalizeHttpConfig({
+    // 令牌的环境回落只在构造期解析一次；McpHttp.normalizeHttpConfig 保持纯函数。
+    this.config = McpHttp.normalizeHttpConfig({
       ...config,
       token: config.token ?? process.env[ServerAuthGuard.TOKEN_ENV] ?? '',
     });
     this.info = options.serverInfo ?? { name: 'omniharness', version: '0.1.0' };
     this.guard = new ServerAuthGuard(
       this.config.token,
-      originAllowlistOf(this.config.corsOrigin),
+      McpHttpServer.originAllowlistOf(this.config.corsOrigin),
     );
     this.transport = new McpSseResponseTransport((frame) => {
       log.warn('mcp.http.unrouted', { event: frame.event });
@@ -167,7 +137,7 @@ export class McpHttpServer {
   public async listen(): Promise<McpHttpListenAddress> {
     ServerAuthGuard.assertBindSafe(this.config.host, this.config.token || undefined);
     if (this.http.listening) {
-      return Promise.resolve(listenAddressOf(this.http, this.config.host));
+      return Promise.resolve(McpHttp.listenAddressOf(this.http, this.config.host));
     }
     return new Promise<McpHttpListenAddress>((resolve, reject) => {
       const cleanup = (): void => {
@@ -176,11 +146,11 @@ export class McpHttpServer {
       };
       const onError = (error: unknown): void => {
         cleanup();
-        reject(listenFailureOf(this.config, error));
+        reject(McpHttp.listenFailureOf(this.config, error));
       };
       const onListening = (): void => {
         cleanup();
-        resolve(listenAddressOf(this.http, this.config.host));
+        resolve(McpHttp.listenAddressOf(this.http, this.config.host));
       };
       this.http.once('error', onError);
       this.http.once('listening', onListening);
@@ -188,7 +158,7 @@ export class McpHttpServer {
         this.http.listen(this.config.port, this.config.host);
       } catch (error) {
         cleanup();
-        reject(listenFailureOf(this.config, error));
+        reject(McpHttp.listenFailureOf(this.config, error));
       }
     });
   }
@@ -210,7 +180,7 @@ export class McpHttpServer {
    */
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     try {
-      applyCorsHeaders(response, this.config.corsOrigin, headerText(request, 'origin'));
+      McpHttp.applyCorsHeaders(response, this.config.corsOrigin, McpHttp.headerText(request, 'origin'));
       // 路径先解析：预检也要限定在 MCP 端点，未知路径照旧 404。
       let url: URL;
       try {
@@ -219,7 +189,7 @@ export class McpHttpServer {
         this.respondError(response, 400, McpProtocol.ERROR_INVALID_PARAMS, '非法的请求 URL');
         return;
       }
-      if (!matchesHttpPath(url.pathname, this.config.path)) {
+      if (!McpHttp.matchesHttpPath(url.pathname, this.config.path)) {
         this.respondError(
           response,
           404,
@@ -240,7 +210,7 @@ export class McpHttpServer {
         this.respondError(
           response,
           401,
-          ERROR_INVALID_REQUEST,
+          McpHttpServer.ERROR_INVALID_REQUEST,
           'unauthorized：需要 Authorization: Bearer <token>（或 ?token=）',
         );
         return;
@@ -261,7 +231,7 @@ export class McpHttpServer {
       }
       await this.handlePost(request, response);
     } catch (error) {
-      log.warn('mcp.http.request_failed', { message: messageOf(error) });
+      log.warn('mcp.http.request_failed', { message: McpHttpServer.messageOf(error) });
       if (!response.headersSent) {
         this.respondError(response, 500, McpProtocol.ERROR_INTERNAL, 'MCP HTTP 内部错误');
       } else if (!response.writableEnded) {
@@ -271,7 +241,7 @@ export class McpHttpServer {
   }
 
   /**
-   * CORS 预检：`204` + 允许方法/头（头已由 `applyCorsHeaders` 写入）。
+   * CORS 预检：`204` + 允许方法/头（头已由 `McpHttp.applyCorsHeaders` 写入）。
    * @param response 响应对象。
    * @returns 无返回值。
    */
@@ -303,17 +273,17 @@ export class McpHttpServer {
    */
   private async handlePost(request: IncomingMessage, response: ServerResponse): Promise<void> {
     if (!this.preflightMedia(request, response)) return;
-    const accept = headerText(request, 'accept');
+    const accept = McpHttp.headerText(request, 'accept');
     const body = await this.readJsonBody(request, response);
     if (body === undefined) return;
-    const mismatch = headerMismatchOf(request, body.messages, body.batch);
+    const mismatch = McpHttp.headerMismatchOf(request, body.messages, body.batch);
     if (mismatch !== undefined) {
       this.respondError(response, 400, mismatch.code, mismatch.message, mismatch.data);
       return;
     }
     const first = body.messages[0];
-    if (!body.batch && first !== undefined && isListenRequest(first)) {
-      if (metaVersionOf(first) === undefined) {
+    if (!body.batch && first !== undefined && McpHttp.isListenRequest(first)) {
+      if (McpHttp.metaVersionOf(first) === undefined) {
         this.respondError(
           response,
           400,
@@ -322,11 +292,11 @@ export class McpHttpServer {
         );
         return;
       }
-      if (!acceptsMediaType(accept, 'text/event-stream')) {
+      if (!McpHttp.acceptsMediaType(accept, 'text/event-stream')) {
         this.respondError(
           response,
           406,
-          ERROR_INVALID_REQUEST,
+          McpHttpServer.ERROR_INVALID_REQUEST,
           'subscriptions/listen 要求 Accept 允许 text/event-stream',
         );
         return;
@@ -343,7 +313,7 @@ export class McpHttpServer {
     const single = body.batch ? undefined : replies[0];
     this.respondJson(
       response,
-      single === undefined ? 200 : statusOfRpcMessage(single),
+      single === undefined ? 200 : McpHttp.statusOfRpcMessage(single),
       body.batch ? replies : single,
     );
   }
@@ -355,35 +325,35 @@ export class McpHttpServer {
    * @returns 预检通过为 true。
    */
   private preflightMedia(request: IncomingMessage, response: ServerResponse): boolean {
-    if (!isJsonContentType(headerText(request, 'content-type'))) {
+    if (!McpHttp.isJsonContentType(McpHttp.headerText(request, 'content-type'))) {
       this.respondError(
         response,
         415,
-        ERROR_INVALID_REQUEST,
+        McpHttpServer.ERROR_INVALID_REQUEST,
         'Content-Type 必须是 application/json',
       );
       return false;
     }
-    const accept = headerText(request, 'accept');
+    const accept = McpHttp.headerText(request, 'accept');
     if (
-      !acceptsMediaType(accept, 'application/json') &&
-      !acceptsMediaType(accept, 'text/event-stream')
+      !McpHttp.acceptsMediaType(accept, 'application/json') &&
+      !McpHttp.acceptsMediaType(accept, 'text/event-stream')
     ) {
       this.respondError(
         response,
         406,
-        ERROR_INVALID_REQUEST,
+        McpHttpServer.ERROR_INVALID_REQUEST,
         'Accept 必须允许 application/json 或 text/event-stream',
       );
       return false;
     }
-    const declared = Number(headerText(request, 'content-length'));
+    const declared = Number(McpHttp.headerText(request, 'content-length'));
     if (Number.isFinite(declared) && declared > this.config.bodyLimitBytes) {
       request.resume();
       this.respondError(
         response,
         413,
-        ERROR_INVALID_REQUEST,
+        McpHttpServer.ERROR_INVALID_REQUEST,
         `请求体超过 ${this.config.bodyLimitBytes} 字节上限`,
       );
       return false;
@@ -406,33 +376,33 @@ export class McpHttpServer {
       raw = await this.readBody(request);
     } catch (error) {
       const failure =
-        error instanceof McpHttpBodyError ? error : new McpHttpBodyError(messageOf(error), 400);
-      this.respondError(response, failure.status, ERROR_INVALID_REQUEST, failure.message);
+        error instanceof McpHttpBodyError ? error : new McpHttpBodyError(McpHttpServer.messageOf(error), 400);
+      this.respondError(response, failure.status, McpHttpServer.ERROR_INVALID_REQUEST, failure.message);
       return undefined;
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw) as unknown;
     } catch {
-      this.respondError(response, 400, ERROR_PARSE, '无法解析 JSON 请求体');
+      this.respondError(response, 400, McpHttpServer.ERROR_PARSE, '无法解析 JSON 请求体');
       return undefined;
     }
-    const messages = normalizeHttpMessages(parsed);
+    const messages = McpHttp.normalizeHttpMessages(parsed);
     if (messages === undefined) {
       this.respondError(
         response,
         400,
-        ERROR_INVALID_REQUEST,
+        McpHttpServer.ERROR_INVALID_REQUEST,
         '请求体必须是合法的 JSON-RPC 请求、通知或非空批量数组',
       );
       return undefined;
     }
     const batch = Array.isArray(parsed);
-    if (batch && messages.some((message) => isListenRequest(message))) {
+    if (batch && messages.some((message) => McpHttp.isListenRequest(message))) {
       this.respondError(
         response,
         400,
-        ERROR_INVALID_REQUEST,
+        McpHttpServer.ERROR_INVALID_REQUEST,
         'subscriptions/listen 必须是单独请求，不能放进批量数组',
       );
       return undefined;
@@ -456,7 +426,7 @@ export class McpHttpServer {
       this.respondError(
         response,
         409,
-        ERROR_INVALID_REQUEST,
+        McpHttpServer.ERROR_INVALID_REQUEST,
         `subscriptions/listen 的请求 id ${String(id)} 已有活跃订阅：请为每条订阅使用唯一 id`,
       );
       return;
@@ -499,11 +469,11 @@ export class McpHttpServer {
     try {
       await this.mcp.handle(message);
     } catch (error) {
-      log.warn('mcp.http.listen_failed', { message: messageOf(error) });
+      log.warn('mcp.http.listen_failed', { message: McpHttpServer.messageOf(error) });
       const data = JSON.stringify({
         jsonrpc: '2.0',
         id,
-        error: { code: McpProtocol.ERROR_INTERNAL, message: messageOf(error) },
+        error: { code: McpProtocol.ERROR_INTERNAL, message: McpHttpServer.messageOf(error) },
       });
       if (!response.writableEnded) response.write(McpSseResponseTransport.encode({ data }));
       finish();
@@ -569,7 +539,7 @@ export class McpHttpServer {
       const timer = setTimeout(() => {
         settle(() =>
           reject(
-            new McpHttpBodyError(`读取请求体超时（${this.config.readTimeoutMs} ms）`, HTTP_TIMEOUT),
+            new McpHttpBodyError(`读取请求体超时（${this.config.readTimeoutMs} ms）`, McpHttpServer.HTTP_TIMEOUT),
           ),
         );
       }, this.config.readTimeoutMs);
@@ -672,5 +642,23 @@ export class McpHttpServer {
       });
       this.http.closeAllConnections();
     });
+  }
+
+  /** `corsOrigin` → 鉴权守卫的 Origin 白名单（loopback 哨兵 = 仅回环，旧行为）。 */
+  private static originAllowlistOf(corsOrigin: string): readonly string[] {
+    if (corsOrigin === McpHttp.CORS_ORIGIN_LOOPBACK_ECHO) return [];
+    return [corsOrigin]; // 精确 origin，或 '*'（显式自担风险）
+  }
+
+  /** JSON-RPC 解析错误码。 */
+  private static readonly ERROR_PARSE = -32700;
+  /** JSON-RPC 请求信封非法。 */
+  private static readonly ERROR_INVALID_REQUEST = -32600;
+  /** 读取请求体超时的 HTTP 状态码。 */
+  private static readonly HTTP_TIMEOUT = 408;
+
+  /** 错误消息提取。 */
+  private static messageOf(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
   }
 }

@@ -33,60 +33,8 @@ interface McpDecorationDeps {
 }
 
 /**
- * 结果装饰：`resultType` + `_meta.serverInfo` + 缓存字段 + trace 子 span。
- * @param method 方法名。
- * @param result 处理器结果。
- * @param context 请求上下文。
- * @param deps 装饰依赖。
- * @returns 装饰后的结果。
- */
-const decorateResult = (
-  method: string,
-  result: unknown,
-  context: ParsedMcpRequestContext,
-  deps: McpDecorationDeps,
-): unknown => {
-  if (typeof result !== 'object' || result === null || Array.isArray(result)) return result;
-  const record: Record<string, unknown> = { ...(result as Record<string, unknown>) };
-  if (record['resultType'] === undefined) record['resultType'] = 'complete';
-  if (record['resultType'] === 'complete' && deps.cache.isCacheable(method)) {
-    const fields: McpCacheableResult = deps.cache.fieldsFor(method);
-    if (record['ttlMs'] === undefined) record['ttlMs'] = fields.ttlMs;
-    if (record['cacheScope'] === undefined) record['cacheScope'] = fields.cacheScope;
-  }
-  const meta =
-    typeof record['_meta'] === 'object' && record['_meta'] !== null
-      ? { ...(record['_meta'] as Record<string, unknown>) }
-      : {};
-  meta[McpProtocol.META_SERVER_INFO] = deps.serverInfo;
-  const carrier = deps.tracePropagation ? context.trace : undefined;
-  const trace = carrier === undefined ? undefined : McpTraceContext.child(carrier);
-  record['_meta'] = trace === undefined ? meta : McpTraceContext.inject(meta, trace);
-  return record;
-};
-
-/** 提取错误消息。 */
-const messageOf = (error: unknown): string =>
-  error instanceof Error ? error.message : String(error);
-
-/**
- * 异常 → 错误载荷（`McpError` 保留码/data；其余收敛为 `-32602`）。
- * @param error 异常。
- * @returns 错误载荷。
- */
-const errorPayloadOf = (error: unknown): McpErrorPayload => {
-  if (error instanceof McpError) {
-    return {
-      code: error.code,
-      message: McpSecretGuard.redact(error.message),
-      ...(error.data !== undefined ? { data: error.data } : {}),
-    };
-  }
-  return {
-    code: McpProtocol.ERROR_INVALID_PARAMS,
-    message: McpSecretGuard.redact(messageOf(error)),
-  };
-};
+ * @beta
+ * MCP 服务端：把 OmniHarness 工具集暴露给任意 MCP 客户端。
 
 /**
  * @beta
@@ -243,7 +191,7 @@ export class McpServer {
       this.options.transport.send(
         jsonRpc.response(
           request.id,
-          decorateResult(request.method, result, context, {
+          McpServer.decorateResult(request.method, result, context, {
             cache: this.cache,
             serverInfo: this.serverInfo,
             tracePropagation: this.options.tracePropagation !== false,
@@ -272,7 +220,7 @@ export class McpServer {
    * @returns 无返回值。
    */
   private replyError(request: RpcRequest, error: unknown): void {
-    const payload = errorPayloadOf(error);
+    const payload = McpServer.errorPayloadOf(error);
     const response: RpcResponse = {
       jsonrpc: '2.0',
       id: request.id,
@@ -284,6 +232,63 @@ export class McpServer {
     };
     log.warn('mcp.request.failed', { method: request.method, code: payload.code });
     this.options.transport.send(response);
+  }
+
+  /**
+   * 结果装饰：`resultType` + `_meta.serverInfo` + 缓存字段 + trace 子 span。
+   * @param method 方法名。
+   * @param result 处理器结果。
+   * @param context 请求上下文。
+   * @param deps 装饰依赖。
+   * @returns 装饰后的结果。
+   */
+  private static decorateResult(
+    method: string,
+    result: unknown,
+    context: ParsedMcpRequestContext,
+    deps: McpDecorationDeps,
+  ): unknown {
+    if (typeof result !== 'object' || result === null || Array.isArray(result)) return result;
+    const record: Record<string, unknown> = { ...(result as Record<string, unknown>) };
+    if (record['resultType'] === undefined) record['resultType'] = 'complete';
+    if (record['resultType'] === 'complete' && deps.cache.isCacheable(method)) {
+      const fields: McpCacheableResult = deps.cache.fieldsFor(method);
+      if (record['ttlMs'] === undefined) record['ttlMs'] = fields.ttlMs;
+      if (record['cacheScope'] === undefined) record['cacheScope'] = fields.cacheScope;
+    }
+    const meta =
+      typeof record['_meta'] === 'object' && record['_meta'] !== null
+        ? { ...(record['_meta'] as Record<string, unknown>) }
+        : {};
+    meta[McpProtocol.META_SERVER_INFO] = deps.serverInfo;
+    const carrier = deps.tracePropagation ? context.trace : undefined;
+    const trace = carrier === undefined ? undefined : McpTraceContext.child(carrier);
+    record['_meta'] = trace === undefined ? meta : McpTraceContext.inject(meta, trace);
+    return record;
+  }
+
+  /** 提取错误消息。 */
+  private static messageOf(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  /**
+   * 异常 → 错误载荷（`McpError` 保留码/data；其余收敛为 `-32602`）。
+   * @param error 异常。
+   * @returns 错误载荷。
+   */
+  private static errorPayloadOf(error: unknown): McpErrorPayload {
+    if (error instanceof McpError) {
+      return {
+        code: error.code,
+        message: McpSecretGuard.redact(error.message),
+        ...(error.data !== undefined ? { data: error.data } : {}),
+      };
+    }
+    return {
+      code: McpProtocol.ERROR_INVALID_PARAMS,
+      message: McpSecretGuard.redact(McpServer.messageOf(error)),
+    };
   }
 }
 
