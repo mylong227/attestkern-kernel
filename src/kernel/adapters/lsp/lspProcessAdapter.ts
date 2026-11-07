@@ -339,11 +339,6 @@ export class LspProcessAdapter implements LspPort {
 
   // ---- 内部：文档同步 ----
 
-  /** 首次见到某文件时发 didOpen（读盘失败则发空文本，让服务器自行解析）。
-   * @param file 要打开的文件绝对路径（转 URI 后随 languageId/version/text 一起下发）。
-   
-   * @returns 无返回值。
-   */
   /**
    * 确保文档在服务器侧是**最新内容**：首开发 didOpen（版本 1），已开则发 didChange 刷新。
    *

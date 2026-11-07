@@ -3,13 +3,6 @@ import { createRequire } from 'node:module';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
 
-/** 惰性加载 node:sqlite（Node 20 兼容铁律）：顶层静态 import 会在 Node 20 上
- * 直接炸掉整个模块加载链（ERR_UNKNOWN_BUILTIN_MODULE），连「根本不用 sqlite」
- * 的入口（如 smoke）都无法启动。改为首次实例化时 require，Node 22+ 行为不变，
- * Node 20 仅在真正选择 sqlite 存储时才得到清晰错误（fail-closed 可诊断）。
- * @returns node:sqlite 的 DatabaseSync 类；模块不可用时抛出带修复建议的错误。
- */
-
 /**
  * SQLite 存储适配器（node:sqlite）：events 表按会话分桶。
  *
@@ -151,8 +144,9 @@ export class SqliteStorage implements StoragePort {
     return rows.map((row) => row.id);
   }
   /**
-   * loadDatabaseSync — module-level helper moved into SqliteStorage.
-   * @returns {typeof DatabaseSync} - result
+   * 惰性加载 node:sqlite（Node 20 兼容铁律）：顶层静态 import 会在 Node 20 上直接炸掉整个
+   * 模块加载链（ERR_UNKNOWN_BUILTIN_MODULE），连「根本不用 sqlite」的入口（如 smoke）都无法启动。
+   * @returns node:sqlite 的 DatabaseSync 类；模块不可用时抛出带修复建议的错误。
    */
   private static loadDatabaseSync(): typeof DatabaseSync {
     try {

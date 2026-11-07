@@ -26,22 +26,6 @@ const KEY_DERIVATION_CONTEXT = 'omniharness-agent-identity-ed25519-v1';
 /** Ed25519 公钥原始字节长度。 */
 const ED25519_PUBLIC_BYTES = 32;
 
-/** 生成一段短随机 hex（用于缺省 runtime id）。
- * @returns 取自新生成 Ed25519 私钥 der 前 8 字节的 16 字符 hex 串。
- */
-
-/** 把一段字节按 SSH 字符串格式（4 字节大端长度 + 内容）写入 blob。
- * @param blob 目标缓冲区（须预留 4 + value.length 字节空间）。
- * @param offset 写入起始偏移。
- * @param value 待写入的字节段。
- * @returns 写入后的新偏移（指向下一个可写位置）。
- */
-
-/** 编码 ssh-ed25519 公钥（参考 Rust `encode_ssh_ed25519_public_key`）。
- * @param rawSpkiDer SPKI der 编码的公钥（末 32 字节为原始公钥）。
- * @returns `ssh-ed25519 <base64 blob>` 格式的公钥字符串。
- */
-
 /** 断言信封结构（base64url 序列化）。 */
 interface AgentAssertionEnvelope {
   agent_runtime_id: string;
@@ -195,8 +179,8 @@ export class Ed25519AgentIdentity implements AgentIdentityPort {
     return `AgentAssertion ${this.signAssertion(taskId)}`;
   }
   /**
-   * randomSuffix (internal helper hoisted into Ed25519AgentIdentity).
-   * @returns {string}
+   * 生成一段短随机 hex（用于缺省 runtime id）。
+   * @returns 8 字节 CSPRNG 的 16 字符 hex 串。
    */
   private static randomSuffix(): string {
     // 2026-11-07 审计 P3：旧实现每次生成**整把 Ed25519 密钥对**、只取前 8 字节当随机数
@@ -204,11 +188,11 @@ export class Ed25519AgentIdentity implements AgentIdentityPort {
     return randomBytes(8).toString('hex');
   }
   /**
-   * appendSshString (internal helper hoisted into Ed25519AgentIdentity).
-   * @param {Buffer} blob
-   * @param {number} offset
-   * @param {Buffer} value
-   * @returns {number}
+   * 把一段字节按 SSH 字符串格式（4 字节大端长度 + 内容）写入 blob。
+   * @param blob 目标缓冲区（须预留 4 + value.length 字节空间）。
+   * @param offset 写入起始偏移。
+   * @param value 待写入的字节段。
+   * @returns 写入后的新偏移（指向下一个可写位置）。
    */
   private static appendSshString(blob: Buffer, offset: number, value: Buffer): number {
     blob.writeUInt32BE(value.length, offset);
@@ -216,9 +200,9 @@ export class Ed25519AgentIdentity implements AgentIdentityPort {
     return offset + 4 + value.length;
   }
   /**
-   * encodeSshEd25519 (internal helper hoisted into Ed25519AgentIdentity).
-   * @param {Buffer} rawSpkiDer
-   * @returns {string}
+   * 编码 ssh-ed25519 公钥（参考 Rust `encode_ssh_ed25519_public_key`）。
+   * @param rawSpkiDer SPKI der 编码的公钥（末 32 字节为原始公钥）。
+   * @returns `ssh-ed25519 <base64 blob>` 格式的公钥字符串。
    */
   private static encodeSshEd25519(rawSpkiDer: Buffer): string {
     // SPKI der 末尾 32 字节即原始公钥。

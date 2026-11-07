@@ -68,11 +68,6 @@ interface PendingSubscription {
 }
 
 /**
- * 把宿主回答映射为线缆形状（id → value）。
- * @param responses 宿主回答列表。
- * @returns 回答映射。
- */
-/**
  * MCP 2026-07-28 无状态客户端。
  *
  * 与 `McpClient` 的差别：不发送 `initialize` 握手；每个请求都在 `_meta` 里带协议版本、客户端能力、

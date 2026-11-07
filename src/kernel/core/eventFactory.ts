@@ -48,13 +48,6 @@ export class EventFactory implements EventFactoryPort {
   }
 
   /**
-   * 构造一条助手事件。
-   * @param sessionId 事件归属的会话 ID。
-   * @param content 助手回复文本。
-   * @param reasoning 可选思考链文本（非空才写入 payload.reasoning）。
-   * @returns 结构完整的 assistant 事件。
-   */
-  /**
    * 构造一条助手事件。reasoning 可选：DeepSeek v4 等推理模型的思考链，
    * 直接挂在 payload.reasoning 上供 contextAssembler 投影时取用，避免依赖
    * 「reasoning 事件先于 assistant 事件到达」的脆弱顺序假设（#OBS-5）。

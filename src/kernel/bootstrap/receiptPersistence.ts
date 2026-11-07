@@ -143,7 +143,8 @@ export class ReceiptStore {
   const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
   mkdirSync(dirname(path), { recursive: true });
   try {
-    writeFileSync(path, pem, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    // mode 0o600 仅 POSIX 生效；Windows 上由 ACL 决定。
+  writeFileSync(path, pem, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
   } catch (error) {
     if ((error as { code?: unknown }).code === 'EEXIST') {
       const existing = ReceiptStore.readKey(path);

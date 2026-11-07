@@ -686,69 +686,6 @@ const ENV_MAP: Readonly<Record<string, string>> = {
   OMNIHARNESS_MAX_STEPS: 'maxSteps',
 };
 
-/**
- * 校验枚举字段：存在则必须是字符串且落在该字段的允许集合内。
- *
- * @param cfg 已归一化的配置
- * @throws ConfigError 取值越界
- */
-
-/**
- * 校验自由字符串字段：存在则必须是 string。
- *
- * @param cfg 已归一化的配置
- * @throws ConfigError 类型不符
- */
-
-/**
- * 校验数字字段：存在则必须是有限正数。
- *
- * @param cfg 已归一化的配置
- * @throws ConfigError 类型不符或非正数
- */
-
-/**
- * 校验布尔字段：存在则必须是 boolean。
- *
- * @param cfg 已归一化的配置
- * @throws ConfigError 类型不符
- */
-
-/**
- * 校验 `mcpServers`：数组，每项需 `name`，且 `command`（本地 stdio）与
- * `url`（http/https 远端）二选一。
- *
- * @param cfg 已归一化的配置
- * @throws ConfigError 结构不符
- */
-
-/**
- * 校验 `workspaces`：非空字符串数组。
- *
- * @param cfg 已归一化的配置
- * @throws ConfigError 结构不符
- */
-
-/**
- * 校验 `modelRouter`：需含字符串 `strategy` 与数组 `entries`。
- *
- * @param cfg 已归一化的配置
- * @throws ConfigError 结构不符
- */
-
-/**
- * 校验 `providerKeys`：形如「厂商标识 → 非空字符串」的对象。
- *
- * @param cfg 已归一化的配置
- * @throws ConfigError 结构不符
- */
-
-/**
- * 字段校验器注册表：**顺序即报错优先级**。
- *
- * 拆分为按字段族的校验器，是为了让 `validateConfig` 只保留「按序执行」这一个职责
- * （门禁函数体上限 80 行）；新增字段族时在此登记即可。
- */
 const FIELD_VALIDATORS: ReadonlyArray<(cfg: FileConfig) => void> = [
   ConfigError.validateEnumFields,
   ConfigError.validateStringFields,

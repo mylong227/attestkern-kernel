@@ -98,6 +98,7 @@ export class CryptoVault implements VaultPort {
     const generated = randomBytes(32).toString('hex');
     if (this.keyFile !== undefined) {
       await fs.mkdir(path.dirname(this.keyFile), { recursive: true });
+      // mode 0o600 仅 POSIX 生效；Windows 上由 ACL 决定（Node 的 mode 是 no-op）。
       await fs.writeFile(this.keyFile, generated, { mode: 0o600 });
     } else {
       // 无密钥源 ⇒ 进程内临时密钥：重启后既有密文**不可解**。如实告警，不静默降级。

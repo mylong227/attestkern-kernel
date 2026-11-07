@@ -1,4 +1,4 @@
-﻿# 随包出厂的技能集（defaults/skills/）
+# 随包出厂的技能集（defaults/skills/）
 
 本目录存放 **OmniHarness 自带**的技能，随 npm 包一起发布（`package.json` 的 `files` 已含 `defaults`）。
 

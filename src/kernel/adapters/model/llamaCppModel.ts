@@ -29,6 +29,10 @@ import { StreamCompleteness } from './streamCompleteness.ts';
  * `/v1`，那类端点直接走 `openai` 适配器 + `--base-url` 即可；本适配器补齐「原生」缺口。
  *
  * 默认 baseUrl = http://localhost:11434（Ollama 默认端口），无需外网、零密钥即可跑。
+ *
+ * **命名说明（2026-11-07 审计 P3）**：类名与适配器 id `llamacpp` 是历史命名，保留它是为了
+ * `omniharness.json` / CLI 的配置兼容；本适配器说的是 **Ollama `/api/chat`**，不是 llama.cpp
+ * 的 `/completion`。llama.cpp server 的 OpenAI 兼容 `/v1` 端点请用 `openai` 适配器 + baseUrl。
  */
 export interface LlamaCppConfig {
   /** 本地服务基址，如 http://localhost:11434。 */

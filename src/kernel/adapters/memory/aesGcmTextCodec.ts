@@ -70,7 +70,8 @@ export class AesGcmTextCodec implements TextCodec {
         // 首次使用：自动生成并持久化随机密钥（0600）。
         const generated = randomBytes(32).toString('hex');
         mkdirSync(dirname(this.keyFile), { recursive: true });
-        writeFileSync(this.keyFile, generated, { mode: 0o600 });
+        // mode 0o600 仅 POSIX 生效；Windows 上由 ACL 决定。
+    writeFileSync(this.keyFile, generated, { mode: 0o600 });
         return this.assignKey(generated);
       }
     }

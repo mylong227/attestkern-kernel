@@ -20,20 +20,6 @@ import type {
  */
 const SEP = ' ';
 
-/** 规范化序列化：固定键顺序，保证 record 与 verify 两端算出同一哈希。
- * 不含 prev/hash 自身——它们是被保护对象，不能进入自己的摘要。
- * @param ts 记录时间戳（ISO 字符串）。
- * @param entry 观测内容（含已确定的 id）。
- * @param seq 链序号。
- * @returns 可参与哈希的规范化 JSON 字符串。
- */
-
-/** 计算链哈希。
- * @param prev 前一条记录哈希（首条为 GENESIS 全零）。
- * @param canonical 规范化正文（{@link canonicalOf} 的输出）。
- * @returns SHA256(prev ‖ ' ' ‖ canonical) 的 hex 摘要。
- */
-
 /** JSONL 长期运行遥测存储选项。 */
 export interface JsonlRuntimeTelemetryOptions {
   /** 直接指定落盘文件路径。 */
@@ -213,11 +199,12 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
     }
   }
   /**
-   * canonicalOf (internal helper hoisted into JsonlRuntimeTelemetry).
-   * @param {string} ts
-   * @param {RuntimeTelemetryInput & { id: string }} entry
-   * @param {number} seq
-   * @returns {string}
+   * 规范化序列化：固定键顺序，保证 record 与 verify 两端算出同一哈希。
+   * 不含 prev/hash 自身——它们是被保护对象，不能进入自己的摘要。
+   * @param ts 记录时间戳（ISO 字符串）。
+   * @param entry 观测内容（含已确定的 id）。
+   * @param seq 链序号。
+   * @returns 可参与哈希的规范化 JSON 字符串。
    */
   private static canonicalOf(
     ts: string,
