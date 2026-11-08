@@ -40,6 +40,24 @@
   （不可回溯的哈希口径、protocolsSupport 21 符号上限、Sqlite 能力边界、unshare/浏览器/ReDoS
   的防护范围）。
 
+### Changed（2026-11-08 核心解耦与应用侧通用件收编）
+
+- **核心装配面收敛**：`ToolGate` 的 8 个位置参数改为 `ToolGateOptions`；`TurnRunner` 的 14 个
+  位置参数改为 `TurnRunnerOptions`。深路径消费方需同步迁移（顶层公开面不变）。
+- **工具执行职责拆分**：`StepToolExecutor` 抽出 `ToolCallStager`（批级事件按模型调用序提交）与
+  `ToolResultPipeline`（打码 → 外溢 → 注入隔离 → 沙箱标注 → 附件外置 → 监督上报），执行器只保留
+  门禁/钩子/执行编排；`ToolCallStager`/`ToolResultPipeline` 判据见 `tests/unit/toolCallStager.test.ts`。
+- **重复实现收敛**：删除 `AppendOnlyEventLog` 的 5 个事件构造快捷方法（生产零消费，测试改用
+  `eventFactory` + `append`）；`SessionRecorder` 的两个倒扫查询合并为 `lastTextOf`；`LoopGuard`
+  两处 FNV-1a 实现合并；`ToolPort` 增加可选 `lastFailure` 读取面，移除三处重复的结构断言。
+- **应用侧通用件收编（内核侧）**：新增 `kernel/maintenance` 与 `./maintenance` 子路径——
+  `SessionStorageLocation`（会话目录单一事实源）/ `SessionGc`（keepNewest + 年龄 + 总量封顶 +
+  孤儿附件）/ `TmpSweep`（本仓前缀临时产物清扫）。`SessionGc` 顺带修复「注入时钟只作用于会话组、
+  附件回收仍用 `Date.now()`」的判据漂移。
+- **装配工厂收编（内核侧）**：`IsolationLadderFactory.builtin()`（wasm 档可达；os 档缺省
+  fail-closed）经 `./sandbox` 导出；`SdkPreferredMcpConnector`（SDK 优先、stdio 手写回退、url
+  不回退且如实留痕）经 `./mcp` 导出。应用侧对应的 5 个影子实现可在升级时删除（本仓不代改应用仓）。
+
 ## 0.1.0-alpha.13 — 2026-11-07（vendored tgz 发布，未 npm publish）
 
 ### Added（M29 审计 canonical 单一真源：auditCanonical → 内核 Jcs，2026-11-07）

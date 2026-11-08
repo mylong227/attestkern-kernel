@@ -32,6 +32,8 @@ export type {
   McpInputRequiredDecision,
   McpInputRequiredPort,
 } from './contracts/ports/mcp/mcpInputRequiredPort.ts';
+export { SdkPreferredMcpConnector } from './kernel/adapters/mcp/sdkPreferredMcpConnector.ts';
+export type { SdkPreferredMcpConnectorDeps } from './kernel/adapters/mcp/sdkPreferredMcpConnector.ts';
 export { McpServersBridge } from './kernel/adapters/mcp/mcpServersBridge.ts';
 export type {
   McpServersBridgeOptions,

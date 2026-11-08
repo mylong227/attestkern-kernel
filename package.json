@@ -28,6 +28,7 @@
     "./mcp": "./dist/mcp.js",
     "./workbench": "./dist/workbench.js",
     "./workbench-view": "./dist/workbench-view.js",
+    "./maintenance": "./dist/maintenance.js",
     "./contracts/ports/asset.js": "./dist/contracts/ports/asset.js",
     "./contracts/ports/capability.js": "./dist/contracts/ports/capability.js",
     "./contracts/ports/composition/omniHarnessRuntime.js": "./dist/contracts/ports/composition/omniHarnessRuntime.js",

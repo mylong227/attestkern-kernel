@@ -9,7 +9,7 @@
 ## 1. 口径（这个审计到底怎么算）
 
 模块图由 `scripts/reachability.mjs` 从 `src/**/*.ts` 的静态 `import` / `export ... from` /
-字面量 `import()` 构建；**根 = `package.json` exports 的全部显式键**（9 个）：
+字面量 `import()` 构建；**根 = `package.json` exports 的全部显式键**（含深路径承诺；本文只列顶层语义入口）：
 
 | specifier | 源文件 |
 | --------- | ------ |
@@ -22,6 +22,7 @@
 | `./mcp` | `src/mcp.ts` |
 | `./workbench` | `src/workbench.ts` |
 | `./workbench-view` | `src/workbench-view.ts` |
+| `./maintenance` | `src/maintenance.ts` |
 
 两套数字并列，**不混用**：
 
@@ -59,6 +60,7 @@ MCP/回执/遥测整棵）；`embed` 只承载类型面，不引入新的死代�
 | `./mcp` | 17,442 | ✅ |
 | `./workbench` | 2,522 | ✅ |
 | `./workbench-view` | 792 | ✅ |
+| `./maintenance` | 1,900 | ✅ |
 
 入口目标缺失、未解析 specifier、未落账的零入边，任一出现 `wiring:check` 即红。
 

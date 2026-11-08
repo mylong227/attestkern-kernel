@@ -1,0 +1,71 @@
+# 应用侧影子审计与核心解耦记录（2026-11-08）
+
+> 口径：应用仓 = `D:\deepseek\omniharness-app`（只读审计；本仓不代改应用代码）。
+> 目标：找出应用侧**仍可收编进核心**的通用件、核心侧**重复/耦合/不合理装配**，并给出
+> 「已做 / 可删 / 保留 / 下一步」四类裁决。行数按本仓 `src/**/*.ts` 的 `split('\n')` 口径。
+
+## 1. 应用侧影子：可直接退役的 7 件
+
+| 应用侧文件 | 行数 | 内核对应 | 裁决 |
+| ---------- | ---- | -------- | ---- |
+| `src/host/extensions/kernel/adapters/vault/envVault.ts` | 104 | `kernel/adapters/vault/envVault.ts`（逐字节同源） | **删除应用影子**，经内核深路径 `kernel/adapters/vault/envVault.js` 消费；应用 `kernel:surface` 重新生成 |
+| `src/host/extensions/kernel/adapters/vault/cryptoVault.ts` | 241 | `kernel/adapters/vault/cryptoVault.ts`（内核版更强） | **删除应用影子**。应用版是旧实现：单轮 SHA-256 派生、无单飞、无旧密钥回退、无临时密钥告警；内核版已 scrypt + 旧格式回退 + 单飞 + 告警 |
+| `src/host/extensions/kernel/adapters/isolation/isolationLadderFactory.ts` | 46 | **本次新增** `kernel/adapters/isolation/isolationLadderFactory.ts` | **删除应用影子**，改从 `@omniharness/kernel/sandbox` 取 `IsolationLadderFactory` |
+| `src/host/extensions/kernel/adapters/mcp/sdkPreferredMcpConnector.ts` | 72 | **本次新增** `kernel/adapters/mcp/sdkPreferredMcpConnector.ts` | **删除应用影子**，改从 `@omniharness/kernel/mcp` 取 `SdkPreferredMcpConnector` |
+| `src/host/extensions/kernel/util/sessionStorageLocation.ts` | 55 | **本次新增** `kernel/maintenance/sessionStorageLocation.ts` | **删除应用影子**，改从 `@omniharness/kernel/maintenance` 取 `SessionStorageLocation` |
+| `src/host/extensions/kernel/util/sessionGc.ts` | 318 | **本次新增** `kernel/maintenance/sessionGc.ts` | **删除应用影子**；应用 `MaintenanceRunner` 改调内核 `SessionGc` |
+| `src/host/extensions/kernel/util/tmpSweep.ts` | 178 | **本次新增** `kernel/maintenance/tmpSweep.ts` | **删除应用影子**；应用 `MaintenanceRunner` 改调内核 `TmpSweep` |
+
+迁移顺序（应用仓）：
+
+1. `package.json` 升到含本次改动的内核 tgz（`npm run kernel:vendor`）；
+2. 业务 import 改指 `src/host/kernel/` 分域对接面，跑 `npm run kernel:surface`；
+3. 删除上表 7 个文件，跑 `npm run kernel:check`（第 8 条会拒绝生成物漂移）；
+4. `npm run verify`。
+
+## 2. 应用侧保留（不迁核心）
+
+| 文件 | 保留理由 |
+| ---- | -------- |
+| `util/maintenanceRunner.ts`（367 行） | 编排 **serve 实例记录**（`ServeInstance`）与应用启动时机；只应改调内核 `SessionGc` / `TmpSweep`，编排本身属宿主生命周期 |
+| `util/serveInstance.ts`（218 行） | 宿主进程 pid 记录与判活，依赖应用启动方式 |
+| `worker/cliWorker.ts` / `externalCliWorker.ts` / `windowsShim.ts` | 应用 CLI 子进程协议，不是内核能力 |
+| `adapters/laya/**` | 厂商本地决策引擎（项目专用） |
+| `adapters/live/webLiveView.ts` | Web 传输投影，UI 壳职责 |
+| `adapters/schedule/cronerSchedule.ts` | 宿主定时器；内核已有 `autonomy` DAG，不混用调度语义 |
+
+## 3. 应用侧「可迁但暂缓」的 2 件
+
+| 文件 | 行数 | 暂缓理由 |
+| ---- | ---- | -------- |
+| `adapters/model/modelCapabilityProbe.ts` | 383 | 只依赖 `ModelPort` + `log`，属内核模型域；但本仓源码行预算只剩 **515 行**（137,485 / 138,000），整件迁入会顶到上限。建议先压缩注释与探针表，再迁 `kernel/adapters/model/` |
+| `security/injectionSnapshotAggregator.ts` | 249 | 纯度量聚合（TP/FN/FP/TN + 类别/来源汇总），属 `kernel/eval`；同上受行预算限制。可先抽 `InjectionMetric` 共享口径，再迁 |
+
+## 4. 核心侧本次已处理
+
+| 问题 | 处理 |
+| ---- | ---- |
+| `ToolGate` 8 个位置参数（含 2 个布尔位） | `ToolGateOptions` 命名装配；6 处调用点同步 |
+| `TurnRunner` 14 个位置参数 | `TurnRunnerOptions` 命名装配；3 处调用点同步 |
+| `StepToolExecutor` 941 行、职责过多 | 抽出 `ToolCallStager`（批级事件按模型序提交）与 `ToolResultPipeline`（打码/外溢/注入隔离/沙箱标注/附件外置/监督上报）；执行器只留门禁/钩子/执行编排 |
+| `AppendOnlyEventLog` 与 `SessionRecorder` 两套事件构造 | 删除 `AppendOnlyEventLog.appendUser/appendAssistant/appendReasoning/appendToolCall/appendToolResult`（生产零消费） |
+| `SessionRecorder` 两份倒扫 | 合并为 `lastTextOf(type)` |
+| `LoopGuard` 两份 FNV-1a | 合并为 `LoopGuard.fnv1a` |
+| `Agent` / `turnCompletionGateFactory` 三处 `as unknown as { lastFailure }` | `ToolPort` 增加可选 `lastFailure` 读取面，三处结构断言删除 |
+| 孤儿 JSDoc / 同行 `const` / 类尾空注释 | `agent.ts` / `sessionRecorder.ts` / `loopGuard.ts` / `runtime.ts` / `eventPersister.ts` 清理 |
+| 维护域只存在于应用 | 新增 `kernel/maintenance` + `./maintenance` 子路径（会话保留 / 临时清扫 / 会话目录单一事实源） |
+
+## 5. 核心侧下一步（按杠杆排序）
+
+1. **`createOmniKernel` 1456 行**：按「工作台 / MCP / 回执 / 遥测 / 维护」拆装配函数或子装配器；
+   组合根只做顺序编排。风险高，需先补「每个可选能力可单独关闭」的装配矩阵判据。
+2. **`Agent`（约 780 行）**：`continueSession` 的「hydrate → recorder → 资源登记 → runner →
+   finish → evolution」可抽 `AgentSessionLifecycle`；注意保持回卷登记的身份一致反注册。
+3. **`StepContextBuilder` 611 行**：`buildMessages` 同时做指令注入、repo-map、压缩游标、前缀测量；
+   可拆 `RepoMapInjector` / `CompactionCursor` / `PrefixReuseMeter`，四者已天然低耦合。
+4. **环境变量读取散落**：`Agent` / `Runtime` / `StepContextBuilder` / `StepToolExecutor` /
+   `ToolExposurePlanner` / `LoopGuard` 各自读 `OMNI_*`；建议收敛为 `CoreRuntimeFlags`
+   （构造注入 + 默认值数据化），同时消除 `process.env` 在热路径的重复读取。
+5. **`ToolResultPipeline` 的单测**：当前行为由 `agentLoopAudit` / `promptInjectionThreshold` /
+   `sdkAndSecrets` 间接覆盖；下一步补「打码先于外溢」「注入隔离不改 files」「策略拒绝不计健康失败」
+   三条直判。

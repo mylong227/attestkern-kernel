@@ -118,14 +118,14 @@ Agent.runTask(prompt)
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 11 | 389 | 1 | 55 |
+| entry | 12 | 414 | 1 | 60 |
 | contracts | 355 | 10,375 | 14 | 0 |
-| kernel | 637 | 114,553 | 1224 | 110 |
+| kernel | 642 | 115,229 | 1232 | 111 |
 | protocols | 57 | 11,467 | 96 | 25 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
-- 公开入口/根文件（`src/*.ts`，11 个）：`src/embed.ts` · `src/governance.ts` · `src/index.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/receipts.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench-view.ts` · `src/workbench.ts`
+- 公开入口/根文件（`src/*.ts`，12 个）：`src/embed.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/receipts.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench-view.ts` · `src/workbench.ts`
 
 ### 高扇入模块 Top 10
 
@@ -136,7 +136,7 @@ Agent.runTask(prompt)
 | `src/contracts/ports/tool/toolNames.ts` | 75 |
 | `src/kernel/util/arrayAt.ts` | 22 |
 | `src/kernel/protocolsSupport.ts` | 18 |
-| `src/kernel/util/runtimeLimits.ts` | 16 |
+| `src/kernel/util/runtimeLimits.ts` | 18 |
 | `src/kernel/util/workspaceGuard.ts` | 16 |
 | `src/protocols/mcp/mcpProtocol.ts` | 16 |
 | `src/kernel/search/bm25Index.ts` | 15 |
@@ -154,9 +154,10 @@ Agent.runTask(prompt)
 | `src/kernel/context` | 上下文组装、压缩、检索、repo-map |
 | `src/kernel/adapters` | 模型 / 存储 / 沙箱 / 工具 / MCP 适配器 |
 | `src/kernel/composition` | 组合根（Runtime）与跨端口装配 |
+| `src/kernel/maintenance` | 会话保留策略 / 临时产物清扫 / 会话目录单一事实源 |
 | `src/kernel/receipts` | JCS、回执链、离线复核、锚定 |
 | `src/protocols` | MCP / ACP / AG-UI 协议实现 |
-| `src/*.ts` | 公开子路径入口（index / embed / tools / receipts / sandbox / governance / mcp / workbench / workbench-view） |
+| `src/*.ts` | 公开子路径入口（index / embed / tools / receipts / sandbox / governance / mcp / workbench / workbench-view / maintenance） |
 
 ---
 
@@ -216,6 +217,7 @@ Agent.runTask(prompt)
 | 接入 | `kernel/workbench` | 组员 | 工作台 HTTP / SSE 桥（UI 只做呈现） | 默认开（`workbench:false` 可关） | L1 |
 | 安全 | `kernel/security` | 组长 | SSRF 守卫 / 服务端鉴权 / RBAC / 注入快照聚合 | 默认在位 | L1/L2 |
 | 基础 | `kernel/util` | 跨组 | logger / arrayAt / runtimeLimits / workspaceGuard 等基础件 | 全组共用 | L1 |
+| 基础 | `kernel/maintenance` | 组员 | 会话保留策略 / 临时产物清扫 / 会话目录单一事实源 | 宿主经 `./maintenance` 调用（serve 启动 / 周期维护 / `gc`） | L1 |
 
 > 薄区诚实披露：`worker` / `observability` / `rpc` / `transport` 目前无专门测试文件，
 > 靠组合根契约测试间接覆盖——扩这几个域时先补判据。
