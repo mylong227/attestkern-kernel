@@ -35,6 +35,7 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCommandRunner.ts';
+import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 
 /** 功能清单里的一项。 */
 export interface LongHorizonFeature {
@@ -377,8 +378,10 @@ export class LongHorizonProtocol {
       mkdirSync(this.directory, { recursive: true });
       const path = LongHorizonProtocol.taskPath(this.directory, this.valid, PROGRESS_FILE);
       if (path === undefined) return false;
-      this.trimProgressIfNeeded(path);
       appendFileSync(path, this.formatProgress(entry), 'utf8');
+      // 2026-11-08 审计 P3：先追加再裁剪，保证**落盘后的字节数**受上限约束（此前先裁后追加，
+      // 一次追加就能把文件重新顶过上限）。裁剪按 UTF-8 字节安全切片并原子替换。
+      this.trimProgressIfNeeded(path);
       return true;
     } catch {
       return false;
@@ -552,16 +555,17 @@ export class LongHorizonProtocol {
   }
 
   /**
-   * 原子写 features.json（先写临时文件再 rename，避免半截 JSON）。
+   * 原子写 features.json（2026-11-08 审计 P1：收敛到共享 `AtomicFileWriter.writeSync`）。
+   *
+   * 旧实现用固定 `<path>.tmp`：ensure / markFeature 的并发写者会互相截断临时文件，
+   * 且没有 Windows EPERM 重试。共享实现用唯一临时名 + 有界重试。
    * @param data 要写入的数据。
    * @returns 无返回值。
    */
   private writeFeatures(data: FeaturesFile): void {
     const path = LongHorizonProtocol.taskPath(this.directory, this.valid, FEATURES_FILE);
     if (path === undefined) throw new Error('features.json 路径越界（fail-closed）');
-    const temp = `${path}.tmp`;
-    writeFileSync(temp, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
-    renameSync(temp, path);
+    AtomicFileWriter.writeSync(path, `${JSON.stringify(data, null, 2)}\n`);
   }
 
   /**
@@ -657,13 +661,19 @@ export class LongHorizonProtocol {
 
   /**
    * progress.md 超过上限时保留后半段（从之后的第一个 `## ` 起），避免无限增长。
+   *
+   * 2026-11-08 审计 P3：
+   *  - **字节口径**：旧实现以 `stat` 的**字节数**判超限，却用 `slice` 按**字符**裁剪——
+   *    CJK 每字 3 字节，裁剪后仍可能远超上限（且 `slice` 可能从代理对中间切断）；
+   *    现按 UTF-8 字节安全地从尾部取预算，保证结果 `Buffer.byteLength <= MAX_PROGRESS_BYTES`。
+   *  - **原子替换**：旧实现直接 `writeFileSync` 覆盖，崩溃/断电会留下半截 progress.md；
+   *    现走共享 `AtomicFileWriter.writeSync`（唯一临时文件 + rename）。
+   *  - 不再「保留半文件」这种 O(文件大小) 的整段搬运：只截取预算内尾部，裁剪仍是一次读写。
    * @param path progress.md 绝对路径。
    * @returns 无返回值。
    */
   private trimProgressIfNeeded(path: string): void {
     if (!existsSync(path)) return;
-    // 2026-11-07 审计 P2：此前每次 append 前都整文件读一遍判大小。先 stat 做 O(1) 预筛，
-    // 只有真的超限才读内容裁剪。
     let size: number;
     try {
       size = statSync(path).size;
@@ -671,10 +681,42 @@ export class LongHorizonProtocol {
       return;
     }
     if (size <= MAX_PROGRESS_BYTES) return;
-    const text = readFileSync(path, 'utf8');
+    let text: string;
+    try {
+      text = readFileSync(path, 'utf8');
+    } catch {
+      // 读不到就不动它：appendProgress 的写本身已经成功，裁剪失败不该把成功改判为失败。
+      return;
+    }
+    const header = `# 进度日志：${this.slug}（较早记录已裁剪）\n\n`;
     const cut = text.indexOf('\n## ', Math.floor(text.length / 2));
-    const kept = cut < 0 ? text.slice(-Math.floor(MAX_PROGRESS_BYTES / 2)) : text.slice(cut + 1);
-    writeFileSync(path, `# 进度日志：${this.slug}（较早记录已裁剪）\n\n${kept}`, 'utf8');
+    const tail = cut < 0 ? text.slice(-Math.floor(text.length / 2)) : text.slice(cut + 1);
+    const budget = Math.max(0, MAX_PROGRESS_BYTES - Buffer.byteLength(header, 'utf8'));
+    const kept = LongHorizonProtocol.utf8TailWithinBytes(tail, budget);
+    try {
+      AtomicFileWriter.writeSync(path, `${header}${kept}`);
+    } catch {
+      // 裁剪是维护动作：写失败不应把「追加已成功」改判为失败；旧文件仍是完整可读的。
+    }
+  }
+
+  /**
+   * 从字符串尾部截取不超过 `maxBytes` 的 UTF-8 **完整码点**片段（不产生替换字符）。
+   *
+   * 先从字节级取尾窗，再把起点前进到第一个非续字节（`10xxxxxx`），保证首字符完整；
+   * 因而结果字节数 `<= maxBytes` 且解码无损。
+   * @param text 原文。
+   * @param maxBytes 结果允许的最大 UTF-8 字节数。
+   * @returns 尾部片段（原文字节数不超限时原样返回）。
+   */
+  private static utf8TailWithinBytes(text: string, maxBytes: number): string {
+    const bytes = Buffer.from(text, 'utf8');
+    if (bytes.length <= maxBytes) return text;
+    let start = Math.max(0, bytes.length - Math.max(0, Math.floor(maxBytes)));
+    while (start < bytes.length && ((bytes[start] ?? 0) & 0xc0) === 0x80) {
+      start += 1;
+    }
+    return bytes.subarray(start).toString('utf8');
   }
 
   /**

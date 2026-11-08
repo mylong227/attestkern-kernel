@@ -13,17 +13,18 @@
  *
  * - 只处理 `data` 超过 {@link SPILL_THRESHOLD_CHARS} 的附件；小附件保持内联（少一次 IO，
  *   也让测试夹具/文本附件的行为不变）。
- * - 内容寻址（sha256）：同一张图重复出现只落一份；`wx` 写入 + `EEXIST` 忽略保证幂等。
+ * - 内容寻址（sha256）：同一张图重复出现只落一份（2026-11-08 审计 P2：写入改为
+ *   「唯一临时文件 + rename」的原子路径；目标名就是内容摘要，覆盖后仍是同一份字节）。
  * - `WeakMap<SessionEvent, SessionEvent>` 缓存：`save()` 每次拿全量事件，已处理过的事件
  *   不会重复 hash/写盘（长会话里这一步会被调用几十次）。
  * - 不改内存中的事件（recorder 仍持有 data，当前回合照常可用）；只改**落盘副本**。
  */
-import { createHash } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import type { FileAttachment } from '../../../contracts/ports/model/fileAttachment.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { AttachmentSpillPort } from '../../../contracts/ports/context/attachmentSpillPort.ts';
+import { AttachmentContentAddress } from '../../context/attachmentContentAddress.ts';
+import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
 
 /** 触发外置的最小 base64 字符数：256K 字符 ≈ 192 KiB 原始字节。 */
 export const SPILL_THRESHOLD_CHARS = 256 * 1024;
@@ -83,7 +84,6 @@ export class SessionAttachmentSpiller implements AttachmentSpillPort {
       return files;
     }
     const dir = join(this.sessionsDir, 'attachments');
-    await mkdir(dir, { recursive: true });
     return Promise.all(files.map((file) => this.spillOne(dir, file, MEMORY_SPILL_THRESHOLD_CHARS)));
   }
 
@@ -113,7 +113,6 @@ export class SessionAttachmentSpiller implements AttachmentSpillPort {
       return event;
     }
     const dir = join(this.sessionsDir, 'attachments');
-    await mkdir(dir, { recursive: true });
     const sanitizedFiles = await Promise.all(files.map((file) => this.spillOne(dir, file)));
     const sanitized: SessionEvent = {
       ...event,
@@ -125,6 +124,12 @@ export class SessionAttachmentSpiller implements AttachmentSpillPort {
 
   /**
    * 外置单个附件（小附件原样返回）。
+   *
+   * 2026-11-08 审计 P2：旧实现用 `writeFile(target, {flag:'wx'})` 直写最终内容地址——
+   * 撕裂/ENOSPC 留下的半截文件永久占住该地址（`wx` 让后续正确写入变成 EEXIST 被忽略），
+   * 水合时错误字节被原样送进模型。现改为共享写入器的「唯一临时文件 + rename」：
+   * 读者永远看不到半截文件；内容地址名由字节摘要决定，覆盖后仍是同一份字节。
+   * 读取侧由 `ContextAssembler` 用 `AttachmentContentAddress.matches` 复核摘要。
    *
    * @param dir 附件根目录（`sessions/attachments`）。
    * @param file 原始附件。
@@ -141,16 +146,8 @@ export class SessionAttachmentSpiller implements AttachmentSpillPort {
       return file;
     }
     const bytes = Buffer.from(data, 'base64');
-    const digest = createHash('sha256').update(bytes).digest('hex');
-    const name = `${digest}${SessionAttachmentSpiller.extensionOf(file)}`;
-    try {
-      await writeFile(join(dir, name), bytes, { flag: 'wx' });
-    } catch (error) {
-      // 内容寻址：同一份字节已写过是正常情况；其它错误（权限/磁盘满）上抛，由落盘层 warn。
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
-        throw error;
-      }
-    }
+    const name = AttachmentContentAddress.nameOf(bytes, SessionAttachmentSpiller.extensionOf(file));
+    await AtomicFileWriter.writeBytes(join(dir, name), bytes);
     const { data: _data, ...rest } = file;
     // 存**相对 sessions 根**的 POSIX 路径：搬移/备份整个 sessions 目录后仍可解析，
     // 不再依赖某台机器的绝对路径（读取方用 `StoragePort.location` 拼接）。

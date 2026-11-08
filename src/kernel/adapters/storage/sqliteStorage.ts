@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
+import { log } from '../../util/logger.ts';
 
 /**
  * SQLite 存储适配器（node:sqlite）：events 表按会话分桶。
@@ -68,15 +69,38 @@ export class SqliteStorage implements StoragePort {
     }
   }
 
-  /** 加载会话事件（不存在返回空）。
+  /**
+   * 加载会话事件（不存在返回空）。
+   *
+   * 2026-11-08 审计 P2：与 JSONL 后端的「逐行容错」对齐——旧实现一次 `JSON.parse` 失败
+   * 就让整个会话的 `load` 抛错（坏一行的代价是全部历史不可读）。现逐行 try/catch：
+   * 坏行 warn（带 seq）后跳过，返回幸存事件；全部行都坏时再显式 warn 一条
+   * `all_rows_corrupt`（文件级损坏信号），并返回 `[]`（不抛，保持端口契约）。
    * @param sessionId 会话标识。
-   * @returns 按 seq 升序解析出的事件列表。
+   * @returns 按 seq 升序解析出的事件列表（坏行跳过）。
    */
   public async load(sessionId: string): Promise<readonly SessionEvent[]> {
     const rows = this.db
-      .prepare('SELECT data FROM events WHERE session_id = ? ORDER BY seq')
-      .all(sessionId) as { data: string }[];
-    return rows.map((row) => JSON.parse(row.data) as SessionEvent);
+      .prepare('SELECT seq, data FROM events WHERE session_id = ? ORDER BY seq')
+      .all(sessionId) as { seq: number; data: string }[];
+    const events: SessionEvent[] = [];
+    let bad = 0;
+    for (const row of rows) {
+      try {
+        events.push(JSON.parse(row.data) as SessionEvent);
+      } catch (error) {
+        bad += 1;
+        log.warn('storage.sqlite.bad_row', {
+          sessionId,
+          seq: row.seq,
+          error: String(error),
+        });
+      }
+    }
+    if (bad > 0 && events.length === 0) {
+      log.warn('storage.sqlite.all_rows_corrupt', { sessionId, rows: bad });
+    }
+    return events;
   }
 
   /**

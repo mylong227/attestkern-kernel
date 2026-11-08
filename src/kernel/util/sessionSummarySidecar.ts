@@ -12,7 +12,8 @@
  * - 位置：与 `.jsonl` 同目录，文件名 `${jsonl 文件名}.summary.json`（不会被 `.jsonl` 扫描面收进）；
  * - 形状：`{ version: 1, size: <jsonl 字节数>, summary: {...} }`；
  * - 校验：版本/形状/`size` 任一不符 ⇒ 视为**没有旁路**，调用方回落逐行解析；
- * - 写入：同目录 tmp + rename 原子替换；写失败只告警（旁路是优化，不是事实源）。
+ * - 写入：共享 `AtomicFileWriter`（同目录唯一临时名 + rename 原子替换 + Windows 占用重试）；
+ *   写失败只告警（旁路是优化，不是事实源）。
  *
  * ## 诚实边界
  *
@@ -20,7 +21,8 @@
  * 正常路径下 size 单调增；若将来引入原地改写，必须同时 bump `version`。
  */
 
-import { readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { AtomicFileWriter } from './concurrency/atomicFileWriter.ts';
 import type { SessionSummary } from './sessionSummaryBuilder.ts';
 
 /** 旁路文件格式版本。 */
@@ -108,6 +110,12 @@ public static async readSessionSummary(
 
 /**
  * 写旁路摘要（原子替换；失败静默返回 false，绝不阻断主流程）。
+ *
+ * 2026-11-08 审计 P3（第五处之后的又一处手写 tmp+rename）：原实现自拼
+ * `${target}.${pid}.tmp` 再 rename——固定临时名让同进程的两个写者互相踩踏（一个写者的 rename
+ * 会把另一个写者正在写的临时文件搬走，落盘内容可能来自旧负载），且没有 Windows `EPERM`
+ * 占用重试。现收敛到共享 `AtomicFileWriter.write`（同目录唯一临时名 + 有界重试），
+ * 失败语义与文件格式（`JSON.stringify(payload) + '\n'`）保持不变。
  * @param jsonlFile `.jsonl` 绝对路径。
  * @param size 当前 `.jsonl` 字节数。
  * @param summary 摘要。
@@ -119,14 +127,11 @@ public static async writeSessionSummary(
   summary: SessionSummary,
 ): Promise<boolean> {
   const target = SessionSummarySidecar.sessionSummaryPath(jsonlFile);
-  const tmp = `${target}.${String(process.pid)}.tmp`;
   const payload: SummaryPayload = { version: SUMMARY_VERSION, size, summary };
   try {
-    await writeFile(tmp, `${JSON.stringify(payload)}\n`, 'utf8');
-    await rename(tmp, target);
+    await AtomicFileWriter.write(target, `${JSON.stringify(payload)}\n`);
     return true;
   } catch {
-    await unlink(tmp).catch(() => undefined);
     return false;
   }
 };

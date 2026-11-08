@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { isAbsolute, resolve } from 'node:path';
+import { basename, isAbsolute, resolve } from 'node:path';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type {
   ImageContent,
@@ -9,6 +9,9 @@ import type {
 } from '../../contracts/ports/model/model.ts';
 import { COMPACTION_MARKER } from './contextCompactor.ts';
 import { ContextImageBudget } from './contextImageBudget.ts';
+import { AttachmentContentAddress } from './attachmentContentAddress.ts';
+import { SyntheticUserMessages } from './syntheticUserMessages.ts';
+import { log } from '../util/logger.ts';
 
 /** 组装器增量投影缓存（2026-10-21）：事件只追加时复用已投影消息，避免每步 O(全量事件)。 */
 interface ProjectionCache {
@@ -224,13 +227,17 @@ export class ContextAssembler {
         // 发生过回滚而重发同样的请求（状态已回退，模型却以为还在原地）。以 user 消息回灌
         // 一句系统说明（与 turn_diff 同一投影策略），让模型基于回滚后的真实状态重新决策。
         // 失败回滚走普通 tool_result 配对，不经本分支。
+        // 2026-11-08 审计 P1：前缀走 `SyntheticUserMessages`，压缩重建器据此不把它当用户请求。
         const payload = event.payload as { note?: string };
         const note =
           typeof payload.note === 'string' && payload.note.length > 0
             ? payload.note
             : '会话已回滚到检查点';
         this.flushPendingAssistant(messages);
-        messages.push({ role: 'user', content: `[系统] ${note}` });
+        messages.push({
+          role: 'user',
+          content: `${SyntheticUserMessages.SYSTEM_NOTE_PREFIX} ${note}`,
+        });
         break;
       }
       case 'turn_diff': {
@@ -317,6 +324,9 @@ export class ContextAssembler {
 
   /**
    * 把回合 diff 以 user 消息回灌（空 diff 不产生任何消息）。
+   *
+   * 2026-11-08 审计 P1：消息前缀由 {@link SyntheticUserMessages} 统一生产，
+   * 与压缩重建器的过滤谓词共用同一常量（避免「生产者改了文案、消费者还在按旧前缀过滤」）。
    * @param messages 已组装的消息序列（原地追加）。
    * @param diff 原始 unified diff 文本。
    * @returns 无返回值。
@@ -327,7 +337,7 @@ export class ContextAssembler {
     }
     messages.push({
       role: 'user',
-      content: `[上一回合的实际改动 diff]\n${ContextAssembler.boundDiff(diff)}`,
+      content: `${SyntheticUserMessages.TURN_DIFF_PREFIX}\n${ContextAssembler.boundDiff(diff)}`,
     });
   }
 
@@ -366,14 +376,26 @@ export class ContextAssembler {
     return payload.images;
   }
 
-  /** 提取用户消息附带的文件附件（多模态输入扩展，#B5）；无则返回 undefined。 */
+  /**
+   * 提取用户消息附带的文件附件（多模态输入扩展，#B5）；无则返回 undefined。
+   *
+   * 2026-11-08 审计 P2：水合失败（内容地址摘要不符）的附件**从投影中省略**（fail-closed），
+   * 而不是把可疑字节送进模型。
+   * @param event 事件。
+   * @returns 水合后的附件；无附件时 undefined/空数组。
+   */
   private filesOf(event: SessionEvent): readonly FileAttachment[] | undefined {
     const payload = event.payload as { files?: readonly FileAttachment[] };
     const files = payload.files;
     if (files === undefined || files.length === 0) {
       return files;
     }
-    return files.map((file) => this.hydrateAttachment(file));
+    const hydrated: FileAttachment[] = [];
+    for (const file of files) {
+      const next = this.hydrateAttachment(file);
+      if (next !== undefined) hydrated.push(next);
+    }
+    return hydrated;
   }
 
   /**
@@ -386,10 +408,15 @@ export class ContextAssembler {
    * 读失败（文件被清理/移走/跨机器）时保持原样——模型至少还能看到附件信封
    * （文件名 + MIME），不会因此让整条历史组装失败。
    *
+   * 2026-11-08 审计 P2：内容地址文件名里的 sha256 必须与读到的字节一致。旧实现
+   * 「读到什么就 base64 什么」——撕裂/半截写入会被当成合法附件送进模型。现在摘要
+   * 不符时 warn + 返回 undefined（调用方省略该附件，fail-closed）；旧存档里的非内容
+   * 地址文件名无从校验，保持原样返回（兼容）。
+   *
    * @param file 附件（可能含 path 无 data）。
-   * @returns 水合后的附件；无需/无法水合时原样返回。
+   * @returns 水合后的附件；无需水合时原样返回；摘要不符时 undefined。
    */
-  private hydrateAttachment(file: FileAttachment): FileAttachment {
+  private hydrateAttachment(file: FileAttachment): FileAttachment | undefined {
     if (file.data !== undefined || file.path === undefined) {
       return file;
     }
@@ -405,6 +432,14 @@ export class ContextAssembler {
       const bytes = readFileSync(absolute);
       if (bytes.byteLength > ContextAssembler.MAX_HYDRATE_BYTES) {
         return file;
+      }
+      if (!AttachmentContentAddress.matches(basename(absolute), bytes)) {
+        log.warn('context.attachment.digest_mismatch', {
+          path: file.path,
+          name: file.name,
+          bytes: bytes.byteLength,
+        });
+        return undefined;
       }
       return { ...file, data: bytes.toString('base64') };
     } catch {
@@ -436,6 +471,8 @@ export class ContextAssembler {
    * ② `build` 末尾（日志以 tool_result 收尾的会话，兜底 flush）。
    * 见 {@link ContextAssembler.pendingAttachments} 的时机论证。
    *
+   * 2026-11-08 审计 P1：前缀由 {@link SyntheticUserMessages} 统一生产，供压缩重建器过滤。
+   *
    * @param messages 已组装的消息序列（原地追加）。
    * @returns 无返回值（无附件时不产生任何消息）。
    */
@@ -446,7 +483,7 @@ export class ContextAssembler {
     const names = this.pendingAttachments.map((file) => file.name).join('、');
     messages.push({
       role: 'user',
-      content: `[工具读取的文件附件] ${names}`,
+      content: `${SyntheticUserMessages.TOOL_ATTACHMENT_PREFIX} ${names}`,
       files: [...this.pendingAttachments],
     });
     this.pendingAttachments = [];

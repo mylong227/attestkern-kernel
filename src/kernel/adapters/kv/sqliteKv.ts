@@ -123,14 +123,18 @@ export class SqliteKv implements KvPort {
   }
 
   /**
-   * 按前缀列举键值对（LIKE `prefix%`，按字典序排序）。
+   * 按前缀列举键值对（按字典序排序）。
+   *
+   * 2026-11-08 审计 P3：旧实现 `key LIKE '${prefix}%'` 把 `_` / `%` 当通配符——
+   * `list('a_')` 会命中 `axb`，与 json-file / memory 后端的 `startsWith` 语义不一致。
+   * 现用 `substr(key,1,length(?)) = ?` 做字面前缀比较：空前缀也自然匹配全部。
    * @param prefix 键前缀，空串匹配全部。
    * @returns 匹配条目的键值对数组。
    */
   public async list(prefix = ''): Promise<readonly { key: string; value: string }[]> {
     const rows = this.db
-      .prepare('SELECT key, value FROM kv WHERE key LIKE ? ORDER BY key')
-      .all(`${prefix}%`) as { key: string; value: string }[];
+      .prepare('SELECT key, value FROM kv WHERE substr(key, 1, length(?)) = ? ORDER BY key')
+      .all(prefix, prefix) as { key: string; value: string }[];
     // node:sqlite 返回的行是 **null 原型对象**（`[Object: null prototype]`）；照原样外传会让
     // 「同一端口、不同后端」返回**形状不同**的东西：`assert.deepStrictEqual` 直接不等、
     // `instanceof Object` 为 false。此处归一成普通对象，使 sqlite 与 json-file 两后端形状一致

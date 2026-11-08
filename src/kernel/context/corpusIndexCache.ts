@@ -426,8 +426,9 @@ export class CorpusIndexCache {
    * ## 正确性
    *
    * 写回口径与 `buildFresh` 分支一致（同一 {@link buildFreshAsync} 产物 + 同一 `contentSignature`），
-   * 故 `getAsync` 的返回与"同步 `get` 冷启动"**逐位相同**；`tests/unit/corpusIndexAsync.test.ts`
-   * 对同一子树断言深度相等，并断言第二次调用命中缓存。
+   * 故 `getAsync` 冷启动语料与同步路径（`get` 后台预热）在文件表 / 符号表 / 正文表与检索结果上
+   * **逐位相同**；`tests/unit/corpusIndexAsync.test.ts` 对同一子树断言这些结构深度相等，
+   * 并断言第二次调用命中缓存。
    * @param root workspace 根路径。
    * @returns 可查询语料；索引不可用时返回 null（fail-closed）。
    */

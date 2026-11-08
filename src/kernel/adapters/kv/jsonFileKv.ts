@@ -1,10 +1,12 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import type { KvPort } from '../../../contracts/ports/memory/kv.ts';
+import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
 
 /**
  * JSON 文件 KV 适配器：单个 JSON 对象持久化到磁盘（无第三方依赖，符合军规）。
- * 写操作原子化（先写临时文件再 rename），避免并发读写损坏。
+ * 写操作原子化（2026-11-08 审计 P1：收敛到共享 `AtomicFileWriter`——唯一临时名 +
+ * Windows EPERM 重试；旧实现固定 `.tmp` 名，两个写者会互相截断），避免并发读写损坏。
  */
 export class JsonFileKv implements KvPort {
   /** 端口名：JSON 文件后端标识，与 KvPort 契约的适配器命名空间一致。 */
@@ -12,8 +14,6 @@ export class JsonFileKv implements KvPort {
 
   /** JSON 数据文件绝对路径。 */
   private readonly filePath: string;
-  /** 原子写用的临时文件路径（主文件路径 + '.tmp'）。 */
-  private readonly tmpPath: string;
   /** 内存缓存：整张键值表；undefined 表示尚未从磁盘加载。 */
   private cache: Record<string, string> | undefined;
 
@@ -22,7 +22,6 @@ export class JsonFileKv implements KvPort {
    */
   public constructor(filePath: string) {
     this.filePath = path.resolve(filePath);
-    this.tmpPath = `${this.filePath}.tmp`;
   }
 
   /** 读取底层 JSON（带缓存，避免每次访问都读盘）。
@@ -52,17 +51,15 @@ export class JsonFileKv implements KvPort {
     return this.cache;
   }
 
-  /** 原子写回磁盘。
+  /** 原子写回磁盘（2026-11-08 审计 P1：共享实现负责建目录、唯一临时名、rename 重试与清理）。
    * @returns 无返回值。
    */
   private async persist(): Promise<void> {
     if (this.cache === undefined) {
       return;
     }
-    await fs.mkdir(path.dirname(this.filePath), { recursive: true });
     const raw = JSON.stringify(this.cache, null, 2);
-    await fs.writeFile(this.tmpPath, raw, 'utf8');
-    await fs.rename(this.tmpPath, this.filePath);
+    await AtomicFileWriter.write(this.filePath, raw);
   }
 
   /** 读取键值；文件不存在视为空表，键缺失返回 undefined。
@@ -74,7 +71,7 @@ export class JsonFileKv implements KvPort {
     return store[key];
   }
 
-  /** 写入（或覆盖）键值，并原子落盘（先写 .tmp 再 rename）。
+  /** 写入（或覆盖）键值，并原子落盘（共享 `AtomicFileWriter`：唯一临时文件 + rename）。
    * @param key 要写入的键。
    * @param value 要写入的值（覆盖旧值）。
    * @returns 无返回值。

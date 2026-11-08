@@ -160,7 +160,8 @@ export class ContextEngine {
    * 交互路径上语料重建会让服务端"卡住一下"。切片后单块约 50 ms。
    *
    * 正确性依据：两条路径共用 {@link CorpusCollector}（累积状态与符号编号口径只有一份实现），
-   * 故产物逐位相同（`tests/unit/corpusIndexAsync.test.ts` 对同一子树做深度相等断言）。
+   * 故文件表 / 符号表 / 正文表与检索结果逐位相同（`tests/unit/corpusIndexAsync.test.ts`
+   * 对同一子树断言这些结构深度相等）。
    * @param root 工作区根（绝对路径）。
    * @param opts 索引选项（与 `indexCorpus` 同）。
    * @param chunkFiles 每块文件数（缺省 {@link EventLoopYield.DEFAULT_CHUNK}）。
@@ -213,7 +214,8 @@ export class ContextEngine {
    * 为什么分块粒度不同：符号文档短（10,631 篇共 89 ms），文件文档长（922 篇共 **730 ms**）
    * ⇒ 前者每块 256 篇、后者每块 16 篇，使单块耗时都落在十几毫秒量级。
    * 与同步路径**同产物**：`addDocument` 是**追加**语义（槽位 = 追加前文档数），故分块喂入
-   * 与一次性喂入得到逐位相同的索引状态（`tests/unit/nativeTokenAndYield.test.ts` 断言两路等价）。
+   * 与一次性喂入得到逐位相同的索引状态（`tests/unit/nativeTokenAndYield.test.ts` 对同一
+   * 文档集断言分块/一次性 `addDocuments` 的索引状态与检索结果等价）。
    * @param opts 索引选项（取 k1/b 口径）。
    * @param collected 已累积的语料件。
    * @returns 两个已建好的索引（符号级 / 文件级）。

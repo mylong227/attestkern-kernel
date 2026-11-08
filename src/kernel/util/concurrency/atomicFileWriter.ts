@@ -1,6 +1,6 @@
 /**
- * 原子文本写入：**同目录临时文件 + rename**，让读者永远看到「旧完整内容」或「新完整内容」，
- * 而不是写了一半的撕裂文件。
+ * 原子文本/字节写入：**同目录唯一临时文件 + rename（失败有界重试）**，让读者永远看到
+ * 「旧完整内容」或「新完整内容」，而不是写了一半的撕裂文件。
  *
  * 为什么不能只用 `writeFile(target)`：Node 的 `writeFile` 先截断再写。另一个会话/进程在
  * 截断与写完之间读文件，会拿到**空串或半截内容**（模型据此改代码会把文件改坏）；进程在此时
@@ -9,20 +9,47 @@
  * Windows 上杀毒/索引器短暂占用会让 `rename` 返回 `EPERM/EBUSY`。这里按**指数退避 + 抖动**
  * 有界重试（最多 20 次），仍失败则抛错——不静默退化为非原子写。
  *
+ * 2026-11-08 审计 P1：本仓原有五处手写「固定 `.tmp` 名 + rename」实现（JSONL / JSON KV /
+ * 长期记忆 / 长时程 features / 有界 JSONL）：固定临时名会让两个写者互相踩踏，且都没有
+ * Windows EPERM 重试与 fsync。现全部收敛到本类的 `write` / `writeBytes`（异步）与
+ * `writeSync`（同步调用点，语义相同），第二份手写实现随之删除。
+ *
  * `durable: true` 额外对临时文件 `fsync`（并在 POSIX 上 sync 父目录）：适合账本/审计等
  * **掉电后必须仍在**的数据；普通工作区文件默认不付这笔代价。
  */
 import { ErrorMessage } from '../errorMessage.ts';
 import { randomBytes } from 'node:crypto';
+import {
+  chmodSync,
+  closeSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { chmod, mkdir, open, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 
 /** 写入选项。 */
 export interface AtomicWriteOptions {
-  /** 是否沿用目标文件已有权限位（POSIX；Windows 忽略）。 */
+  /** 是否沿用目标文件已有权限位（POSIX；Windows 忽略）。缺省 true。 */
   readonly preserveMode?: boolean | undefined;
   /** 是否 `fsync`（临时文件 + POSIX 父目录）；默认 false（工作区文件可重建）。 */
   readonly durable?: boolean | undefined;
+  /**
+   * 显式写入权限位（POSIX；Windows 忽略）。给出时优先于 `preserveMode`：
+   * 有界 JSONL 账本要求新建文件恒为 0600，不随目标旧权限漂移。
+   */
+  readonly mode?: number | undefined;
+  /**
+   * 测试缝（2026-11-08 审计 P1）：每次 `rename` 尝试**之前**调用，参数为 0-based 次数；
+   * 抛错即模拟该次 rename 失败（错误带 `EPERM` 等可重试码时本类按正常退避重试）。
+   * 生产调用方不传；提供它是为了真实触发「一次 rename 失败后仍成功」的判据。
+   */
+  readonly beforeRenameAttempt?: ((attempt: number) => void) | undefined;
 }
 
 /** 原子文件写入器（无状态）。 */
@@ -34,7 +61,7 @@ export class AtomicFileWriter {
    * 原子写入文本（父目录不存在时自动创建）。
    * @param target 目标绝对路径。
    * @param content 完整内容。
-   * @param options 权限保留等选项。
+   * @param options 权限保留、耐久性与测试钩子等选项。
    * @returns 写入完成（rename 已落地）。
    */
   public static async write(
@@ -42,31 +69,77 @@ export class AtomicFileWriter {
     content: string,
     options: AtomicWriteOptions = {},
   ): Promise<void> {
+    await AtomicFileWriter.writeBytes(target, Buffer.from(content, 'utf8'), options);
+  }
+
+  /**
+   * 原子写入字节（2026-11-08 审计 P2：内容寻址附件落盘需要二进制原子写）。
+   *
+   * 与 {@link write} 共用同一套唯一临时名 + rename 重试；调用方往往按内容摘要命名目标，
+   * 因此这里的 rename 允许覆盖已存在的同名文件（同名 ⇒ 同内容，覆盖幂等）。
+   * @param target 目标绝对路径。
+   * @param bytes 完整字节。
+   * @param options 权限保留、耐久性与测试钩子等选项。
+   * @returns 写入完成（rename 已落地）。
+   */
+  public static async writeBytes(
+    target: string,
+    bytes: Uint8Array,
+    options: AtomicWriteOptions = {},
+  ): Promise<void> {
     await mkdir(dirname(target), { recursive: true });
-    const mode = options.preserveMode === false ? undefined : await AtomicFileWriter.modeOf(target);
+    const mode = AtomicFileWriter.resolveMode(await AtomicFileWriter.modeOf(target), options);
+    await AtomicFileWriter.commit(target, bytes, mode, options);
+  }
+
+  /**
+   * 同步原子写入文本（2026-11-08 审计 P1：长期记忆 / 长时程状态件是同步 API，不能改签名）。
+   *
+   * 语义与 {@link write} 逐条相同（唯一临时名、Windows EPERM 有界重试、可选 fsync）；
+   * 同步调用点独占等待重试，不会把「非原子写」留在磁盘上。
+   * @param target 目标绝对路径。
+   * @param content 完整内容。
+   * @param options 权限保留、耐久性与测试钩子等选项。
+   * @returns 写入完成（rename 已落地）。
+   */
+  public static writeSync(
+    target: string,
+    content: string,
+    options: AtomicWriteOptions = {},
+  ): void {
+    mkdirSync(dirname(target), { recursive: true });
+    const mode = AtomicFileWriter.resolveMode(AtomicFileWriter.modeOfSync(target), options);
     const temp = AtomicFileWriter.tempPathOf(target);
     let renamed = false;
     try {
       if (options.durable === true) {
-        const handle = await open(temp, 'w');
+        const fd = openSync(temp, 'w', mode);
         try {
-          await handle.writeFile(content, 'utf8');
-          await handle.sync();
+          writeFileSync(fd, content, 'utf8');
+          fsyncSync(fd);
         } finally {
-          await handle.close();
+          closeSync(fd);
         }
       } else {
-        await writeFile(temp, content, 'utf8');
+        writeFileSync(temp, content, mode === undefined ? {} : { encoding: 'utf8', mode });
       }
       if (mode !== undefined && process.platform !== 'win32') {
-        await chmod(temp, mode).catch(() => undefined);
+        try {
+          chmodSync(temp, mode);
+        } catch {
+          // 权限保留是尽力而为：不改写「内容已完整」这一事实。
+        }
       }
-      await AtomicFileWriter.renameWithRetry(temp, target);
+      AtomicFileWriter.renameWithRetrySync(temp, target, options.beforeRenameAttempt);
       renamed = true;
-      if (options.durable === true) await AtomicFileWriter.syncDirectory(dirname(target));
+      if (options.durable === true) AtomicFileWriter.syncDirectorySync(dirname(target));
     } finally {
       if (!renamed) {
-        await unlink(temp).catch(() => undefined);
+        try {
+          unlinkSync(temp);
+        } catch {
+          // 临时文件可能根本没创建；清理失败不影响原始错误。
+        }
       }
     }
   }
@@ -83,6 +156,61 @@ export class AtomicFileWriter {
   }
 
   /**
+   * 写临时文件并 rename 到目标（异步路径的共用实现）。
+   * @param target 目标路径。
+   * @param payload 文本或字节。
+   * @param mode 临时文件权限位（undefined = 平台默认）。
+   * @param options 耐久性与测试钩子。
+   * @returns 无返回值。
+   */
+  private static async commit(
+    target: string,
+    payload: string | Uint8Array,
+    mode: number | undefined,
+    options: AtomicWriteOptions,
+  ): Promise<void> {
+    const temp = AtomicFileWriter.tempPathOf(target);
+    let renamed = false;
+    try {
+      if (options.durable === true) {
+        const handle = await open(temp, 'w', mode);
+        try {
+          await handle.writeFile(payload);
+          await handle.sync();
+        } finally {
+          await handle.close();
+        }
+      } else {
+        await writeFile(temp, payload, mode === undefined ? {} : { mode });
+      }
+      if (mode !== undefined && process.platform !== 'win32') {
+        await chmod(temp, mode).catch(() => undefined);
+      }
+      await AtomicFileWriter.renameWithRetry(temp, target, options.beforeRenameAttempt);
+      renamed = true;
+      if (options.durable === true) await AtomicFileWriter.syncDirectory(dirname(target));
+    } finally {
+      if (!renamed) {
+        await unlink(temp).catch(() => undefined);
+      }
+    }
+  }
+
+  /**
+   * 合并「显式模式 / 保留旧模式」两种口径。
+   * @param existing 目标文件现有权限位（undefined = 不存在或不可读）。
+   * @param options 调用方选项。
+   * @returns 临时文件权限位；undefined 表示交给平台默认。
+   */
+  private static resolveMode(
+    existing: number | undefined,
+    options: AtomicWriteOptions,
+  ): number | undefined {
+    if (options.mode !== undefined) return options.mode;
+    return options.preserveMode === false ? undefined : existing;
+  }
+
+  /**
    * 读目标文件权限位（仅 POSIX 有意义）。
    * @param target 目标路径。
    * @returns `mode & 0o777`；文件不存在或平台为 Windows 时 undefined。
@@ -91,6 +219,22 @@ export class AtomicFileWriter {
     if (process.platform === 'win32') return undefined;
     try {
       const info = await stat(target);
+      return info.isFile() ? info.mode & 0o777 : undefined;
+    } catch (error) {
+      if (AtomicFileWriter.codeOf(error) === 'ENOENT') return undefined;
+      throw error;
+    }
+  }
+
+  /**
+   * 同步读目标文件权限位（仅 POSIX 有意义）。
+   * @param target 目标路径。
+   * @returns `mode & 0o777`；文件不存在或平台为 Windows 时 undefined。
+   */
+  private static modeOfSync(target: string): number | undefined {
+    if (process.platform === 'win32') return undefined;
+    try {
+      const info = statSync(target);
       return info.isFile() ? info.mode & 0o777 : undefined;
     } catch (error) {
       if (AtomicFileWriter.codeOf(error) === 'ENOENT') return undefined;
@@ -128,16 +272,41 @@ export class AtomicFileWriter {
   }
 
   /**
+   * 同步 POSIX 父目录 fsync（同 {@link syncDirectory}；Windows 跳过）。
+   * @param dir 目录。
+   * @returns 无返回值。
+   */
+  private static syncDirectorySync(dir: string): void {
+    if (process.platform === 'win32') return;
+    try {
+      const fd = openSync(dir, 'r');
+      try {
+        fsyncSync(fd);
+      } finally {
+        closeSync(fd);
+      }
+    } catch {
+      // 同异步版本：可选耐久性失败不上抛。
+    }
+  }
+
+  /**
    * 带指数退避的 rename（仅对 Windows 上可恢复的占用错误重试）。
    * @param from 临时文件。
    * @param to 目标文件。
+   * @param beforeAttempt 测试缝（可选）：每次尝试前调用，抛错即模拟该次失败。
    * @returns 无返回值。
    * @throws 超过重试次数或不可恢复错误。
    */
-  private static async renameWithRetry(from: string, to: string): Promise<void> {
+  private static async renameWithRetry(
+    from: string,
+    to: string,
+    beforeAttempt?: ((attempt: number) => void) | undefined,
+  ): Promise<void> {
     let last: unknown;
     for (let attempt = 0; attempt < AtomicFileWriter.MAX_RENAME_ATTEMPTS; attempt += 1) {
       try {
+        beforeAttempt?.(attempt);
         await rename(from, to);
         return;
       } catch (error) {
@@ -154,6 +323,48 @@ export class AtomicFileWriter {
         `；原因：${ErrorMessage.of(last)}`,
       { cause: last },
     );
+  }
+
+  /**
+   * 同步版 rename 重试（退避用 `Atomics.wait` 阻塞当前线程；次数与判定同异步版）。
+   * @param from 临时文件。
+   * @param to 目标文件。
+   * @param beforeAttempt 测试缝（可选）。
+   * @returns 无返回值。
+   * @throws 超过重试次数或不可恢复错误。
+   */
+  private static renameWithRetrySync(
+    from: string,
+    to: string,
+    beforeAttempt?: ((attempt: number) => void) | undefined,
+  ): void {
+    let last: unknown;
+    for (let attempt = 0; attempt < AtomicFileWriter.MAX_RENAME_ATTEMPTS; attempt += 1) {
+      try {
+        beforeAttempt?.(attempt);
+        renameSync(from, to);
+        return;
+      } catch (error) {
+        last = error;
+        if (!AtomicFileWriter.retryable(error)) throw error;
+        const delay = Math.min(100, 5 * 2 ** attempt) + Math.floor(Math.random() * 10);
+        AtomicFileWriter.sleepSync(delay);
+      }
+    }
+    throw new Error(
+      `原子替换失败（${String(AtomicFileWriter.MAX_RENAME_ATTEMPTS)} 次重试后目标仍被占用或不可写）: ${to}` +
+        `；原因：${ErrorMessage.of(last)}`,
+      { cause: last },
+    );
+  }
+
+  /**
+   * 同步等待（仅供 rename 退避使用）。
+   * @param ms 毫秒。
+   * @returns 无返回值。
+   */
+  private static sleepSync(ms: number): void {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
   }
 
   /**

@@ -1,12 +1,5 @@
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  appendFileSync,
-  writeFileSync,
-  renameSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, appendFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type {
   LongTermMemoryPort,
@@ -14,6 +7,7 @@ import type {
   MemoryFactPatch,
 } from '../../../contracts/ports/memory/longTermMemory.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
+import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
 import { TimeDecay, type ScoredFact } from './timeDecay.ts';
 import { SpacingEffect } from './spacingEffect.ts';
 import type { TextCodec } from './aesGcmTextCodec.ts';
@@ -458,18 +452,18 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     return this.graph;
   }
 
-  /** 用全量事实原子重写文件（temp + rename，避免半写损坏）。
+  /** 用全量事实原子重写文件（2026-11-08 审计 P1：收敛到共享 `AtomicFileWriter.writeSync`）。
+   *
+   * 旧实现用固定 `<path>.tmp` 名：两个进程同时重写会互相截断同一个临时文件，
+   * 且没有 Windows EPERM 重试与 fsync。共享实现使用唯一临时名 + 有界重试，失败仍留痕。
    * @returns 无返回值。
    */
   private persistAll(): void {
     this.dirty = true;
     try {
-      mkdirSync(dirname(this.path), { recursive: true });
-      const tmp = this.path + '.tmp';
       const lines =
         this.facts.map((fact) => this.codec.encode(JSON.stringify(fact))).join('\n') + '\n';
-      writeFileSync(tmp, lines, 'utf8');
-      renameSync(tmp, this.path);
+      AtomicFileWriter.writeSync(this.path, lines);
     } catch (error) {
       // 同上：内存态照常反映最新，但落盘失败必须可观测（否则「改了但没存」无人知晓）。
       this.reportPersistFailure('rewrite', error);

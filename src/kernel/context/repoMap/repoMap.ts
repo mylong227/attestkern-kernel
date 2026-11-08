@@ -14,6 +14,26 @@
  */
 export class RepoMap {
   /**
+   * 控制流关键字黑名单（2026-11-08 审计 P2）。
+   *
+   * `METHOD_RULE` 的形态也能匹配 `if (...) {` / `for (...) {` / `switch (...) {` 等语句；
+   * 旧实现把它们当方法符号收进 repo-map（模型看到一堆 `method if` 噪音，且新增一个
+   * `if` 就让符号列表漂移）。这些词在任何语言里都不是方法名，按**保留字**直接拒绝。
+   */
+  private static readonly RESERVED_METHOD_NAMES: ReadonlySet<string> = new Set([
+    'if',
+    'for',
+    'while',
+    'switch',
+    'catch',
+    'with',
+    'return',
+    'do',
+    'try',
+    'else',
+  ]);
+
+  /**
    * 从单文件内容抽取符号。relPath 用于语言判断与回填。
    * @param relPath 相对仓库根的文件路径（决定走 TS 还是 Python 规则）。
    * @param content 文件全文。
@@ -41,7 +61,11 @@ export class RepoMap {
       }
       if (!relPath.endsWith('.py')) {
         const mm = METHOD_RULE.exec(lineText);
-        if (mm !== null && mm[1] !== undefined) {
+        if (
+          mm !== null &&
+          mm[1] !== undefined &&
+          !RepoMap.RESERVED_METHOD_NAMES.has(mm[1])
+        ) {
           // 过滤明显非方法的噪音（如箭头函数赋值已归入 const）。
           const trimmed = lineText.trim();
           if (!trimmed.startsWith('const ') && !trimmed.startsWith('let ')) {

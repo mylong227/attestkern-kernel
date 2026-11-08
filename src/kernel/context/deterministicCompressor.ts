@@ -85,10 +85,21 @@ export class DeterministicCompressor {
   private readonly shrinkCache = new Map<string, string>();
   /** UTF-8 字节数 LRU（同样限长）。 */
   private readonly byteCache = new Map<string, number>();
-  /** 缓存条目上限（按条数；总字符量由单条上限与条数间接约束）。 */
+  /** shrinkCache 当前键字符数（用于总字符预算；2026-11-08 审计 P2 引入）。 */
+  private shrinkChars = 0;
+  /** byteCache 当前键字符数（同上）。 */
+  private byteChars = 0;
+  /** 缓存条目上限（按条数；总字符量另由 {@link CACHE_TOTAL_TEXT_CHARS} 约束）。 */
   private static readonly CACHE_LIMIT = 1024;
   /** 可缓存文本的最大长度：超过则直接计算（避免 1 MB 消息 × 1024 条常驻）。 */
   private static readonly CACHE_MAX_TEXT = 256 * 1024;
+  /**
+   * 单张缓存表的**总字符预算**：1 Mi 字符（2026-11-08 审计 P2）。
+   *
+   * 旧实现只按条数封顶：1024 × 256K ≈ 0.5 GB 文本可常驻，长会话会真的把堆吃掉。
+   * 现同时按「键字符数」计总量，超预算从最旧淘汰；单条上限仍为 {@link CACHE_MAX_TEXT}。
+   */
+  public static readonly CACHE_TOTAL_TEXT_CHARS = 1024 * 1024;
 
   /**
    * 命中有界缓存；命中后刷新 LRU 顺序。
@@ -105,20 +116,29 @@ export class DeterministicCompressor {
   }
 
   /**
-   * 写入有界缓存（超限淘汰最旧）。
+   * 写入有界缓存（超条数或总字符预算时从最旧淘汰）。
    * @param cache 缓存表。
    * @param key 键。
    * @param value 值。
-   * @returns 无返回值。
+   * @param usedChars 写入前的已占字符数。
+   * @returns 写入后的已占字符数（供调用方回写字段）。
    */
-  private static remember<T>(cache: Map<string, T>, key: string, value: T): void {
-    if (key.length > DeterministicCompressor.CACHE_MAX_TEXT) return;
+  private remember<T>(cache: Map<string, T>, key: string, value: T, usedChars: number): number {
+    if (key.length > DeterministicCompressor.CACHE_MAX_TEXT) return usedChars;
+    let total = usedChars;
+    if (!cache.has(key)) total += key.length;
     cache.set(key, value);
-    while (cache.size > DeterministicCompressor.CACHE_LIMIT) {
+    while (
+      (cache.size > DeterministicCompressor.CACHE_LIMIT ||
+        total > DeterministicCompressor.CACHE_TOTAL_TEXT_CHARS) &&
+      cache.size > 1
+    ) {
       const oldest = cache.keys().next();
       if (oldest.done === true) break;
       cache.delete(oldest.value);
+      total -= oldest.value.length;
     }
+    return total;
   }
 
   /** UTF-8 字节数（token 成本的真实代理；结果按文本有界缓存）。 */
@@ -126,7 +146,7 @@ export class DeterministicCompressor {
     const cached = DeterministicCompressor.cached(this.byteCache, text);
     if (cached !== undefined) return cached;
     const bytes = this.encoder.encode(text).length;
-    DeterministicCompressor.remember(this.byteCache, text, bytes);
+    this.byteChars = this.remember(this.byteCache, text, bytes, this.byteChars);
     return bytes;
   }
 
@@ -211,7 +231,7 @@ export class DeterministicCompressor {
     // JSON 紧凑化（字面量逐一核对，见 minifyJsonBlock），其余逐字节原样。
     const shrunk = this.minifyJsonBlock(text);
     // 未变化的文本也缓存：长会话里绝大多数消息在相邻两步之间不变，命中即 O(1)。
-    DeterministicCompressor.remember(this.shrinkCache, text, shrunk);
+    this.shrinkChars = this.remember(this.shrinkCache, text, shrunk, this.shrinkChars);
     return shrunk;
   }
 

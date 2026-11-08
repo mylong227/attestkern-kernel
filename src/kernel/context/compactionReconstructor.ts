@@ -1,4 +1,5 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
+import { SyntheticUserMessages } from './syntheticUserMessages.ts';
 
 /**
  * 折叠历史的**确定性重建器**（2026-11-03，盘点 BLOCKER 修复：替代 LLM 摘要路径）。
@@ -72,12 +73,18 @@ export class CompactionReconstructor {
   }
 
   /**
-   * 摘录折叠段的 user 请求（保最新，最多 {@link MAX_USER_LINES} 条）。
+   * 摘录折叠段的 user 请求（只算**真实用户请求**，保最早一条 + 最新若干条）。
    *
    * 这是「压缩后 user 请求永不消失」判据的落点：即使最近轮的 user 更早被折叠，
    * 用户的原始请求也会出现在重建产物里。
+   *
+   * 2026-11-08 审计 P1：组装器会把回合 diff、工具附件、回滚说明投影成 `role:'user'`
+   * 的**合成消息**（前缀见 {@link SyntheticUserMessages}）。旧实现把它们当真实请求，
+   * 一个只有 diff 回灌的折叠段会把真正的任务陈述挤出最后 5 条——压缩后模型再也
+   * 看不到「用户到底要什么」。现按共享前缀过滤，并保留**最早一条**真实请求（任务
+   * 目标通常在那里）加上最新的若干条（多轮补充约束）。
    * @param fresh 折叠段。
-   * @returns 摘录行数组。
+   * @returns 摘录行数组（最多 {@link MAX_USER_LINES} 条）。
    */
   private static userRequests(fresh: readonly ModelMessage[]): string[] {
     const lines: string[] = [];
@@ -85,9 +92,14 @@ export class CompactionReconstructor {
       if (message.role !== 'user') continue;
       const text = CompactionReconstructor.textContent(message);
       if (text === '') continue;
+      if (SyntheticUserMessages.isSynthetic(text)) continue;
       lines.push(CompactionReconstructor.truncate(text, CompactionReconstructor.USER_REQUEST_CAP));
     }
-    return lines.slice(-CompactionReconstructor.MAX_USER_LINES);
+    if (lines.length <= CompactionReconstructor.MAX_USER_LINES) return lines;
+    const first = lines[0];
+    if (first === undefined) return lines;
+    // 最早一条 + 最新 (MAX-1) 条：任务目标与当前约束都不丢。
+    return [first, ...lines.slice(-(CompactionReconstructor.MAX_USER_LINES - 1))];
   }
 
   /**

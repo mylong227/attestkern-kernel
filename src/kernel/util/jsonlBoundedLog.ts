@@ -9,12 +9,12 @@
  * 语义：
  * - **读**：文件不存在 / 不可读 ⇒ 空数组（增强数据，不阻断主流程）；坏行**跳过**
  *   （手工编辑或半截写都可能留下坏行，但不能因此丢光整份历史）；
- * - **写**：先写 `.tmp` 再 `rename`（POSIX 原子；Windows 同卷 rename 亦原子）；
- *   空列表写空文件（不再写一个孤立换行）；
+ * - **写**（2026-11-08 审计 P1）：收敛到共享 `AtomicFileWriter`——唯一临时文件 +
+ *   Windows EPERM 重试；空列表写空文件（不再写一个孤立换行）；文件权限恒 0600；
  * - **有界**：`maxEntries` 由调用方给定，`append` 自动裁掉最旧记录。
  */
-import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { readFile } from 'node:fs/promises';
+import { AtomicFileWriter } from './concurrency/atomicFileWriter.ts';
 
 export class JsonlBoundedLog<T> {
   /**
@@ -59,13 +59,12 @@ export class JsonlBoundedLog<T> {
    */
   public async write(entries: readonly T[]): Promise<void> {
     const kept = entries.slice(-this.maxEntries);
-    await mkdir(dirname(this.path), { recursive: true });
     const body = kept.map((entry) => JSON.stringify(entry)).join('\n');
-    const tmp = `${this.path}.tmp`;
-    await writeFile(tmp, kept.length === 0 ? '' : `${body}\n`, {
-      encoding: 'utf8',
+    // 2026-11-08 审计 P1：固定 `<path>.tmp` 会被并发写者互相截断；共享写入器用唯一
+    // 临时名并重试 Windows EPERM。显式 mode 保持旧实现的「新文件恒 0600」口径。
+    await AtomicFileWriter.write(this.path, kept.length === 0 ? '' : `${body}\n`, {
       mode: 0o600,
+      preserveMode: false,
     });
-    await rename(tmp, this.path);
   }
 }

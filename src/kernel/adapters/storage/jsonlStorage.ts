@@ -1,7 +1,8 @@
-import { mkdir, open, readdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
+import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
 import { log } from '../../util/logger.ts';
 import { SessionArchiveLayout } from '../../util/sessionArchiveLayout.ts';
 import { SessionFileCodec } from '../../util/sessionFileCodec.ts';
@@ -37,12 +38,15 @@ export class JsonlStorage implements StoragePort {
   }
 
   /**
-   * 保存会话事件（整文件覆盖写，但**原子**：先写 `<file>.tmp` 再 `rename` 覆盖）。
+   * 保存会话事件（整文件覆盖写，但**原子**：共享 `AtomicFileWriter` 写唯一临时文件再 `rename`）。
    *
    * 为什么必须原子（审计 §1.7）：整文件 `writeFile` 覆盖到一半崩溃/断电，会留下**半截文件**——
    * 下一次 `load` 要么解析失败、要么（更糟）读到一个看似完整却缺尾的历史，而调用方无从分辨。
    * `rename` 在同一目录内是原子的：读方要么看到旧的完整文件，要么看到新的完整文件。
    * 代价是一次额外写与 rename，对「每回合数百次」的落盘频率可忽略。
+   *
+   * 2026-11-08 审计 P1：收敛到共享写入器——旧实现固定 `<file>.tmp`，两个 `save` 并发时
+   * 会互相截断同一个临时文件；共享实现用唯一临时名，并带 Windows EPERM 重试与失败清理。
    * @param sessionId 会话标识（决定目标文件名）。
    * @param events 完整事件列表（末尾补换行）。
    * @returns 无返回值。
@@ -57,15 +61,7 @@ export class JsonlStorage implements StoragePort {
     );
     const lines = sanitized.map((event) => JSON.stringify(event)).join('\n');
     const text = `${lines}\n`;
-    const tmp = `${file}.tmp`;
-    try {
-      await writeFile(tmp, text, 'utf8');
-      await rename(tmp, file);
-    } catch (err) {
-      // 失败时清掉半成品，避免下次 load 读到 .tmp（它不参与读取，但会一直堆积）。
-      await unlink(tmp).catch(() => undefined);
-      throw err;
-    }
+    await AtomicFileWriter.write(file, text);
     // 记下基准：后续 `append` 以"磁盘字节数是否等于这里记录的值"做 O(1) 前缀校验。
     this.written.set(sessionId, { count: events.length, bytes: Buffer.byteLength(text, 'utf8') });
     // 旁路摘要与 `.jsonl` 同步落盘：应用侧会话列表直接读小文件，不再整档解析。
@@ -237,6 +233,10 @@ export class JsonlStorage implements StoragePort {
 
   /**
    * 解析 JSONL 文本为事件列表：逐行解析，**坏行跳过并告警**（不放弃整份历史）。
+   *
+   * 2026-11-08 审计 P3：部分编辑器会写 UTF-8 BOM。BOM 只应剥**开头一个**——旧实现
+   * 把它留在首行，`JSON.parse` 失败导致**第一条事件恒被丢弃**（文件其余部分正常，
+   * 更难察觉）。只剥一个而非全局替换，避免把正文里的 U+FEFF 当编码标记删掉。
    * @param content JSONL 全文（每行一个 JSON 对象）。
    * @param sessionId 会话标识（仅用于告警归因）。
    * @param file 文件路径（仅用于告警归因）。
@@ -245,7 +245,8 @@ export class JsonlStorage implements StoragePort {
   private parseLines(content: string, sessionId: string, file: string): readonly SessionEvent[] {
     const events: SessionEvent[] = [];
     let bad = 0;
-    const lines = content.split('\n');
+    const body = content.startsWith('\uFEFF') ? content.slice(1) : content;
+    const lines = body.split('\n');
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i] ?? '';
       if (line.trim() === '') {
