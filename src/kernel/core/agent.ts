@@ -8,7 +8,7 @@ import { SessionRecorder } from './sessionRecorder.ts';
 import { RunManifestBuilder } from './runManifestBuilder.ts';
 import { ToolExposurePlanner } from './toolExposurePlanner.ts';
 import { SessionInjector } from './sessionInjector.ts';
-import { SessionRunTable } from './sessionRunTable.ts';
+import { AgentSessionRuntime } from './agentSessionRuntime.ts';
 import { SteeringQueue } from './steering/steeringQueue.ts';
 import { StepRunner } from './stepRunner.ts';
 import { TurnRunner } from './turnRunner.ts';
@@ -25,9 +25,8 @@ import type { ReasoningEffort } from '../util/reasoningBudget.ts';
 import { AgentCompactor } from './agentCompactor.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import { LoopGuard } from './loop/loopGuard.ts';
-import { EventPersister } from './loop/eventPersister.ts';
+import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
-import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 import { Id } from '../util/id.ts';
 import { WorkspaceIdentity } from '../util/workspaceIdentity.ts';
 import { log, Logger } from '../util/logger.ts';
@@ -54,15 +53,8 @@ export type { AgentResult };
  * Agent：事件溯源式回合执行器（模型 → 工具 → 审批 → 沙箱 → 回灌 → 收敛）。
  */
 export class Agent implements AgentPort {
-  /**
-   * 在跑会话的取消令牌与增量持久化器，**按 sessionId 隔离**。
-   *
-   * 为什么必须按会话存（2026-09-22 修，审计 P1）：服务端允许多回合并行（`appServer` 的 `activeTurns` 是
-   * Set），但此前这里是两个**单字段**（`currentCancel` / `currentPersister`），每个新回合都覆盖写、
-   * `finally` 里置空 ⇒ ① 先结束的回合会把令牌清掉，导致「停止」按钮**静默失效**；
-   * ② 未结束时会话调用取消，取消的是**后启动的那个会话**（停 A 实际停了 B）。
-   */
-  private readonly runningSessions = new SessionRunTable();
+  /** 在跑会话运行时（登记 / 取消 / write-behind / 回卷生命周期，按 sessionId 隔离）。 */
+  private readonly sessions: AgentSessionRuntime;
   /** 回合中 steering 队列（A8）：只入队，TurnRunner 在步边界消费。 */
   public readonly steering = new SteeringQueue();
   /**
@@ -107,6 +99,7 @@ export class Agent implements AgentPort {
     this.autoCheckpoints = new CheckpointManager(runtime.storage, {
       workspaceRoot: runtime.config.workspaceRoot,
     });
+    this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, this.autoCheckpoints);
     this.longHorizon = new LongHorizonCoordinator({
       workspaceRoot: runtime.config.workspaceRoot,
     });
@@ -124,13 +117,7 @@ export class Agent implements AgentPort {
     reason: 'user' | 'timeout' | 'shutdown' | { readonly custom: string } = 'user',
     sessionId?: string,
   ): void {
-    if (sessionId !== undefined) {
-      this.runningSessions.get(sessionId)?.cancel.cancel(reason);
-      return;
-    }
-    for (const session of this.runningSessions.all()) {
-      session.cancel.cancel(reason);
-    }
+    this.sessions.cancel(reason, sessionId);
   }
 
   /**
@@ -138,94 +125,7 @@ export class Agent implements AgentPort {
    * @returns 会话 id 数组
    */
   public runningSessionIds(): string[] {
-    return this.runningSessions.ids();
-  }
-
-  /**
-   * 登记本会话的**内存事件流回卷回调**（检查点回滚的内存侧通路，2026-10-03 修 P1 缺陷）。
-   *
-   * 顺序固定为「先截内存、再屏障持久化器」：`EventPersister.rewindTo` 要等**在飞的全量写**落地
-   * 之后再强制写回截断快照；若先屏障后截内存，那次重写读到的仍是未截断的日志，回滚照样被覆盖。
-   * @param sessionId 会话 ID（登记键）。
-   * @param recorder 会话记录器（内存事实源，提供 `rewindTo`）。
-   * @param persister 增量持久化器（提供在飞写屏障 + 强制重写）。
-   * @param runnerOf 惰性取"当前回合的 TurnRunner"（用于回卷后重新对齐压缩游标，看板 §8.2）：
-   *   回卷登记发生在 `buildTurnRunner` **之前**，故用取值函数延迟绑定。
-   * @returns 登记进去的回卷回调（供结束时的身份一致反注册）。
-   */
-  private registerRewinder(
-    sessionId: string,
-    recorder: SessionRecorder,
-    persister: EventPersister,
-    runnerOf: () => TurnRunner | undefined,
-  ): (size: number) => Promise<void> {
-    const rewinder = async (size: number): Promise<void> => {
-      recorder.rewindTo(size);
-      // 第四层对齐（2026-10-03 第六轮修）：内存事件流/检索索引/磁盘三层原先都对了，
-      // 但上下文构建器的**压缩游标**没跟着回卷——它会继续引用已被截断的 `OMNI_COMPACTION_V1`
-      // 折叠点（症状：同一进程内不对、重启后对了）。这里在截断之后立即重新对齐。
-      runnerOf()?.rewindCompactionState();
-      await persister.rewindTo(size);
-    };
-    LiveSessionRewindRegistry.sharedRegistry().register(sessionId, rewinder);
-    return rewinder;
-  }
-
-  /**
-   * 反注册回卷回调（**仅当登记项身份一致时**才删）。
-   *
-   * 与 `runningSessions` 同款隔离纪律：并发回合若复用同一 sessionId（不该发生，但防御），
-   * 先结束的回合不得把后启动回合的回卷能力摘掉——那会让后来者的 `rollback` 静默只改磁盘。
-   * @param sessionId 会话 ID。
-   * @param rewinder `registerRewinder` 返回的同一函数引用。
-   * @returns 无返回值。
-   */
-  private unregisterRewinder(sessionId: string, rewinder: (size: number) => Promise<void>): void {
-    LiveSessionRewindRegistry.sharedRegistry().unregister(sessionId, rewinder);
-  }
-
-  /**
-   * 登记本回合的运行资源：会话级取消令牌 + 增量持久化器 + 回卷回调（2026-10-03 第六轮抽成方法，
-   * 让 `continueSession` 的函数体守住 80 行上限）。
-   *
-   * **为什么要 `bindRunner`**：回卷回调需要在回滚后通知"当前回合的上下文构建器"重新对齐压缩游标
-   * （看板 §8.2），而该构建器要到 `buildTurnRunner` 之后才存在 ⇒ 登记时先用容器占位，
-   * 构建完再绑定。回卷发生在回合之内（`checkpoint` 工具），届时绑定必然已就绪。
-   * @param sessionId 会话 ID。
-   * @param recorder 会话记录器。
-   * @param eventLog 内存事件日志（持久化器按需读它）。
-   * @returns 登记项 + `bindRunner`（在 `buildTurnRunner` 之后调用）。
-   */
-  private openSessionResources(
-    sessionId: string,
-    recorder: SessionRecorder,
-    eventLog: AppendOnlyEventLog,
-  ): {
-    readonly entry: {
-      readonly cancel: CancellationToken;
-      readonly persister: EventPersister;
-      readonly rewinder: (size: number) => Promise<void>;
-      readonly events: () => readonly SessionEvent[];
-    };
-    readonly bindRunner: (runner: TurnRunner) => void;
-  } {
-    const live: { runner?: TurnRunner } = {};
-    const persister = new EventPersister(this.runtime.storage, sessionId, () => eventLog.all());
-    const entry = {
-      cancel: new CancellationToken(),
-      persister,
-      // 检查点回滚的内存侧通路（2026-10-03 修 P1）：没有它，`rollback` 只改磁盘，
-      // 运行中会话的下一步 write-behind 会把回滚原样覆盖回去。
-      rewinder: this.registerRewinder(sessionId, recorder, persister, () => live.runner),
-      // 只读消费者的**实时**事件源（与持久化器共用同一个 eventLog，但不动盘、不广播）。
-      events: (): readonly SessionEvent[] => eventLog.all(),
-    };
-    return {
-      entry,
-      bindRunner: (runner: TurnRunner): void => {
-        live.runner = runner;
-      },
-    };
+    return this.sessions.ids();
   }
 
   /**
@@ -360,11 +260,7 @@ export class Agent implements AgentPort {
    * @returns 事件数组（在跑会话取自内存；否则取存档；不存在的会话为空数组）。
    */
   public async eventsOf(sessionId: string): Promise<readonly SessionEvent[]> {
-    const live = this.runningSessions.get(sessionId);
-    if (live !== undefined) {
-      return live.events();
-    }
-    return this.runtime.storage.load(sessionId);
+    return this.sessions.eventsOf(sessionId);
   }
 
   /**
@@ -408,7 +304,7 @@ export class Agent implements AgentPort {
     const mode: 'run' | 'resume' | 'fork' =
       sourceId === undefined ? 'run' : sessionId === sourceId ? 'resume' : 'fork';
     // 引擎层单飞锁：并发会各自 hydrate、回合末全量覆盖写（服务端另有 activeTurns 前置锁）。
-    if (this.runningSessions.has(sessionId)) {
+    if (this.sessions.has(sessionId)) {
       throw new Error(`会话 ${sessionId} 已有回合在跑：不允许并发执行（事件历史会互相覆盖）`);
     }
     // 单次会话绑定一个 traceId，期间所有结构化日志自动携带（AsyncLocalStorage 传播）。
@@ -424,8 +320,6 @@ export class Agent implements AgentPort {
         sessionId,
         this.runtime.retrieval,
       );
-      // P1-20：检查点快照取内存事实源（write-behind 窗口内磁盘会落后）。
-      this.autoCheckpoints.registerLiveEvents?.(sessionId, () => eventLog.all());
       // 开场依赖（技能/规划/长时程）：以箭头回调注入，避免把 Agent 的私有方法暴露给 setup。
       const effectivePrompt = AgentTurnSetup.beginTurn(
         {
@@ -441,10 +335,9 @@ export class Agent implements AgentPort {
         effectivePrompt,
       );
       // V2：会话级取消令牌（贯穿模型请求 fetch）+ 增量持久化器（write-behind）+ 回卷回调，按 sessionId 登记。
-      const opened = this.openSessionResources(sessionId, recorder, eventLog);
+      const opened = this.sessions.open(sessionId, recorder, eventLog);
       const sessionEntry = opened.entry;
       const persister = sessionEntry.persister;
-      this.runningSessions.set(sessionId, sessionEntry);
       const runner = this.buildTurnRunner(recorder, sessionEntry.cancel, persister, effort);
       opened.bindRunner(runner);
       let outcome: TurnOutcome;
@@ -463,7 +356,7 @@ export class Agent implements AgentPort {
       } finally {
         // 长时程进度：只 append 一行摘要（用户提示 / 工具失败 / verify 结论），不写回上下文。
         await this.longHorizon.finish(sessionId, recorder);
-        const finished = await this.finishSession(sessionId, sessionEntry, eventLog, persister);
+        const finished = await this.sessions.finish(sessionId, sessionEntry, eventLog, persister);
         persistedAt = finished.persistedAt;
         persistenceError = finished.error;
       }
@@ -472,7 +365,7 @@ export class Agent implements AgentPort {
       await this.runEvolutionIfEnabled(sessionId);
       // 仅当收尾阶段（evolution/spark）又产生了新事件时才回写，避免长会话重复全量落盘。
       if (eventLog.size() !== persistedAt) {
-        persistenceError = await this.persist(sessionId, eventLog.all());
+        persistenceError = await this.sessions.save(sessionId, eventLog.all());
       }
       log.info('session.end', {
         sessionId,
@@ -485,56 +378,6 @@ export class Agent implements AgentPort {
         ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),
       });
     });
-  }
-
-  /**
-   * 回合收尾：注销在跑登记/回卷、flush write-behind、按需全量落盘并 flush 观测端口。
-   * @param sessionId 会话 ID。
-   * @param sessionEntry 本回合的登记项（只用于身份一致的反注册）。
-   * @param eventLog 事件日志。
-   * @param persister 增量持久化器。
-   * @returns 收尾时的事件数（供 evolution/spark 后判断是否需要再回写）。
-   */
-  private async finishSession(
-    sessionId: string,
-    sessionEntry: { readonly rewinder: (size: number) => Promise<void> },
-    eventLog: AppendOnlyEventLog,
-    persister: EventPersister,
-  ): Promise<{ readonly persistedAt: number; readonly error: string | undefined }> {
-    this.autoCheckpoints.unregisterLiveEvents?.(sessionId);
-    // 只清理**自己**那一格：并发回合若复用同一 sessionId（不该发生，但防御），不误删他人的登记。
-    if (this.runningSessions.get(sessionId) === sessionEntry) {
-      this.runningSessions.delete(sessionId);
-    }
-    // 回卷登记同样按身份反注册：先结束的回合不得摘掉后启动回合的回卷能力。
-    this.unregisterRewinder(sessionId, sessionEntry.rewinder);
-    // V2：回合内 write-behind 定时器已由 TurnRunner 收尾 flush+dispose；此处兜底：
-    // 先 flush 在飞写，再决定是否需要全量 persist——顺序反了会让更早排队的旧快照覆盖新历史。
-    await persister.flush();
-    const needsFullSave = persister.hasUnsaved(eventLog.all());
-    persister.dispose();
-    const persistedAt = eventLog.size();
-    let error: string | undefined;
-    // 追加通道已把全部事件成功落盘时不再全量重写；未落盘/回卷强制重写才走全量 save。
-    if (needsFullSave) {
-      error = await this.persist(sessionId, eventLog.all());
-    } else {
-      // 追加通道已落盘时补写旁路摘要（应用侧会话列表读它免整档解析）；失败只告警。
-      const writeSummary = this.runtime.storage.writeSummary;
-      if (writeSummary !== undefined) {
-        try {
-          await writeSummary.call(this.runtime.storage, sessionId, eventLog.all());
-        } catch (summaryError) {
-          log.warn('session.summary.failed', {
-            sessionId,
-            error: ErrorMessage.of(summaryError),
-          });
-        }
-      }
-    }
-    // 观测端口收尾：有缓冲的端口（OTLP span 收集器）在此把最后一批 span 外发。
-    await this.runtime.events.flush?.();
-    return { persistedAt, error };
   }
 
   /**
@@ -568,28 +411,6 @@ export class Agent implements AgentPort {
       // 2026-10-28：子代 token 用量必须回传，否则父级看不到派生成本（audit A4）。
       usageTokens: outcome.usageTokens,
     };
-  }
-
-  /**
-   * 落盘（fail-soft）：持久化失败只告警，不向上抛。
-   * 用于 finally 等场景——绝不能用存储错误掩盖模型/工具的原始异常。
-   * @param sessionId 事件落盘的目标会话 ID。
-   * @param events 要写入存储的完整事件序列（append-only 全量快照）。
-   
-   * @returns 无返回值。
-   */
-  private async persist(
-    sessionId: string,
-    events: readonly SessionEvent[],
-  ): Promise<string | undefined> {
-    try {
-      await this.runtime.storage.save(sessionId, events);
-      return undefined;
-    } catch (err) {
-      const message = ErrorMessage.of(err);
-      log.warn('session.persist.failed', { sessionId, error: message });
-      return message;
-    }
   }
 
   /**

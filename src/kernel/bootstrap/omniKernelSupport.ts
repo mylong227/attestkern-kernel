@@ -1,0 +1,70 @@
+import { createHash } from 'node:crypto';
+import { ErrorMessage } from '../util/errorMessage.ts';
+
+/** OmniKernel 装配与回执共用的纯工具（静态、无状态）。 */
+export class OmniKernelSupport {
+  private constructor() {}
+
+  /**
+   * 事件 payload 收窄为普通对象（未知类型保持只读访问）。
+   * @param value 任意 payload。
+   * @returns 记录；非对象时为空对象。
+   */
+  public static asRecord(value: unknown): Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  }
+
+  /**
+   * 取非空字符串。
+   * @param value 任意值。
+   * @returns 字符串或 undefined。
+   */
+  public static stringOf(value: unknown): string | undefined {
+    return typeof value === 'string' && value !== '' ? value : undefined;
+  }
+
+  /**
+   * 参数摘要：SHA-256(JSON)，与 receipts 文档的 `argsDigest` 口径一致。
+   * @param value 工具参数。
+   * @returns hex 摘要。
+   */
+  public static digestOf(value: unknown): string {
+    let text: string;
+    try {
+      text = JSON.stringify(value ?? null);
+    } catch {
+      text = String(value);
+    }
+    return createHash('sha256').update(text, 'utf8').digest('hex');
+  }
+
+  /**
+   * 错误信息压成一行（日志/关闭告警用）。
+   * @param error 捕获的异常。
+   * @returns 可读消息。
+   */
+  public static messageOf(error: unknown): string {
+    return ErrorMessage.of(error);
+  }
+
+  /**
+   * 会话 id → 安全文件名片段（防路径分隔符/空白注入；空则 `session`）。
+   * @param value 会话 id。
+   * @returns 文件名片段。
+   */
+  public static safeFilePart(value: string): string {
+    const cleaned = value.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/u, '');
+    return cleaned === '' ? 'session' : cleaned;
+  }
+
+  /**
+   * 稳定时间戳文件片段（ISO 时间去冒号/点）。
+   * @param at 时刻（缺省当前时间）。
+   * @returns 形如 `2026-11-08T04-00-00-000Z`。
+   */
+  public static stamp(at: Date = new Date()): string {
+    return at.toISOString().replace(/[:.]/gu, '-');
+  }
+}

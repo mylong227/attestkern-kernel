@@ -14,9 +14,12 @@ import type { WorkflowMemoryPort } from '../../contracts/ports/memory/workflowMe
 import type { TodoPort } from '../../contracts/ports/runtime/todo.ts';
 import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
 import { LoopGuard, type LoopDecision } from './loop/loopGuard.ts';
-import { EvidenceLedger } from './evidenceLedger.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
-import { TurnFailureLedger, sharedTurnFailureLedger } from './turnFailureLedger.ts';
+import type { TurnFailureLedger } from './turnFailureLedger.ts';
+import {
+  TurnCompletionJudge,
+  type CompletionClaim,
+} from './loop/turnCompletionJudge.ts';
 import type { SteeringItem } from './steering/steeringQueue.ts';
 import { log } from '../util/logger.ts';
 
@@ -44,27 +47,11 @@ export interface TurnOutcome {
   readonly verificationState?: VerificationState | undefined;
 }
 
-interface CompletionClaim {
-  /** 完成闸门是否已用过（有界：每回合至多一次）。 */
-  gated: boolean;
-  /** 独立审查是否已用过（VER-06，有界：每回合至多一次）。 */
-  reviewed: boolean;
-  /** 本回合的验证状态（G3-V2）；`unverified` 不得读成通过。 */
-  verificationState: VerificationState;
-}
-
 /**
  * 连续空响应（模型既无文本也无工具调用）的重试上限。 * 设有限值：空响应重试是有界的，避免整份步数预算被空转烧光；
  * 达上限即退出并由兜底总结收尾。
  */
 const MAX_CONSECUTIVE_EMPTY = 3;
-
-/**
- * 「等待用户确认/决策」类待办的识别口径（2026-11-01）：必须出现「用户」维度，
- * 避免把「等待 CI 确认绿灯」这类技术等待误伤进决策点分流。
- */
-const USER_DECISION_GATE =
-  /等(待|着)?用户.{0,8}(确认|决策|拍板|定夺|选择)|需要用户.{0,4}(确认|决策|拍板|定夺|选择)/u;
 
 
 /** 回合执行器装配项（显式命名；13 项协作者不再以位置参数传递）。 */
@@ -136,22 +123,14 @@ export class TurnRunner {
   private readonly persister: EventPersister | undefined;
   /** 回合 token 预算（0 = 关闭）。 */
   private readonly tokenBudget: number;
-  /** 完成闸门（可选）。 */
-  private readonly completionGate: CompletionGate | undefined;
   /** 自动检查点（可选）。 */
   private readonly autoCheckpoints: CheckpointManagerPort | undefined;
-  /** 独立审查端口（可选）。 */
-  private readonly reviewer: ReviewPort | undefined;
-  /** reviewer 是否阻断。 */
-  private readonly reviewBlock: boolean;
-  /** 待办端口（可选）。 */
-  private readonly todo: TodoPort | undefined;
+  /** 完成判定器（证据下限 / 闸门 / reviewer / 待办）。 */
+  private readonly completionJudge: TurnCompletionJudge;
   /** 软 token 预算（0 = 关闭）。 */
   private readonly softTokenBudget: number;
   /** steering 取件器（可选）。 */
   private readonly steering: (() => SteeringItem | undefined) | undefined;
-  /** 验证失败签名台账。 */
-  private readonly failureLedger: TurnFailureLedger;
   /** Workflow Memory 自动沉淀/召回器（未注入为 undefined）。 */
   private readonly workflowRecorder: WorkflowMemoryRecorder | undefined;
   /** 已用步级重试次数。 */
@@ -170,14 +149,18 @@ export class TurnRunner {
     this.loopGuard = options.loopGuard;
     this.persister = options.persister;
     this.tokenBudget = options.tokenBudget ?? 0;
-    this.completionGate = options.completionGate;
     this.autoCheckpoints = options.autoCheckpoints;
-    this.reviewer = options.reviewer;
-    this.reviewBlock = options.reviewBlock === true;
-    this.todo = options.todo;
     this.softTokenBudget = options.softTokenBudget ?? 0;
     this.steering = options.steering;
-    this.failureLedger = options.failureLedger ?? sharedTurnFailureLedger;
+    this.completionJudge = new TurnCompletionJudge({
+      recorder: options.recorder,
+      completionGate: options.completionGate,
+      turnDiff: options.turnDiff,
+      reviewer: options.reviewer,
+      reviewBlock: options.reviewBlock,
+      todo: options.todo,
+      failureLedger: options.failureLedger,
+    });
     this.workflowRecorder =
       options.workflowMemory === undefined
         ? undefined
@@ -229,7 +212,12 @@ export class TurnRunner {
       if (stepped.outcome === 'text') {
         // 用户刚插话：本步的「完成」不再可信，继续下一轮听用户的。
         if (steered) continue;
-        const action = await this.afterText(claim, context.sessionId, steps, todoReminded);
+        const action = await this.completionJudge.judge(
+          claim,
+          context.sessionId,
+          steps,
+          todoReminded,
+        );
         if (action !== 'done') {
           todoReminded ||= action === 'nudge';
           continue;
@@ -414,21 +402,6 @@ export class TurnRunner {
   }
 
   /**
-   * 读取本会话未完成的待办（pending/in_progress）。
-   * @param sessionId 会话标识。
-   * @returns 未完成项；未注入待办端口或无会话桶时为空。
-   */
-  private openTodos(sessionId: string): readonly { readonly content: string }[] {
-    if (this.todo === undefined) {
-      return [];
-    }
-    return this.todo
-      .list(sessionId)
-      .filter((item) => item.status === 'pending' || item.status === 'in_progress')
-      .map((item) => ({ content: item.content }));
-  }
-
-  /**
    * 应用软/硬 token 预算：软预算只写一次收尾提醒，硬预算返回 `stop=true`。
    * @param usageTokens 本回合累计 token。
    * @param steps 当前步数。
@@ -498,163 +471,6 @@ export class TurnRunner {
   }
 
   /**
-   * 文本步后的收尾判定：完成闸门优先，其次检查未完成待办。
-   * @param claim 完成判定状态（就地更新）。
-   * @param sessionId 会话 id。
-   * @param steps 当前步数。
-   * @param todoReminded 待办纠偏是否已用过。
-   * @returns `retry` 继续改；`nudge` 已注入待办纠偏、继续执行；`done` 允许收尾。
-   */
-  private async afterText(
-    claim: CompletionClaim,
-    sessionId: string,
-    steps: number,
-    todoReminded: boolean,
-  ): Promise<'retry' | 'nudge' | 'done'> {
-    if ((await this.handleCompletionClaim(claim, sessionId, steps)) === 'retry') {
-      return 'retry';
-    }
-    if (todoReminded) {
-      return 'done';
-    }
-    const open = this.openTodos(sessionId);
-    if (open.length === 0) {
-      return 'done';
-    }
-    const gates: string[] = [];
-    const others: string[] = [];
-    for (const item of open) {
-      (USER_DECISION_GATE.test(item.content) ? gates : others).push(item.content);
-    }
-    this.recorder.system(TurnRunner.todoNudgeText(gates, others));
-    return 'nudge';
-  }
-
-  /**
-   * 处理「模型宣布完成」这一步：问一次完成闸门，决定回灌重试还是允许收尾。
-   *
-   * 有界性：闸门**每回合至多跑一次**（避免把步数预算烧在反复验证上）。因此二次宣告完成时无法再核验，
-   * 只能放行——**但必须如实记 'unverified'**，否则上层会把"放行"读成"验证通过"（假完成的落点）。
-   * @param claim 本回合的完成判定状态（就地更新）。
-   * @param sessionId 会话 id。
-   * @param steps 当前步数（用于日志）。
-   * @returns 'retry' ＝ 已回灌失败摘要、继续步进；'close' ＝ 允许收尾。
-   */
-  private async handleCompletionClaim(
-    claim: CompletionClaim,
-    sessionId: string,
-    steps: number,
-  ): Promise<'retry' | 'close'> {
-    // VER-02：证据账本下限——有工具调用但全部失败时，不允许“通过”完成。
-    if (
-      !claim.gated &&
-      !EvidenceLedger.hasCompletionEvidence(this.recorder.eventsSinceTurnStart())
-    ) {
-      claim.verificationState = 'unverified';
-      log.warn('turn.evidence.missing', { steps, sessionId });
-    }
-    const digest = claim.gated ? undefined : await this.completionDigest(sessionId);
-    if (digest !== undefined && digest !== '') {
-      // U2-2 VRR-Stop：跨回合比对失败签名——与上一轮**完全相同**的失败说明 verify-repair
-      // 已在原地打转（验证器/修复器有噪声时，继续修会破坏本来正确的产物），停止注入「再修」、
-      // 如实以 failed 收尾；不同签名才允许下一轮（先记录再回灌）。
-      const signature = this.failureLedger?.signatureOf(digest) ?? '';
-      if (signature !== '' && this.failureLedger?.sameAsLast(sessionId, signature) === true) {
-        claim.gated = true;
-        claim.verificationState = 'failed';
-        log.warn('turn.completion_gate.vrr_stop', { steps, sessionId });
-        this.recorder.system(
-          '【完成闸门/VRR-Stop】本回合核验再次失败，且失败签名与上一轮**完全相同**：\n' +
-            `${digest}\n` +
-            '停止重复回灌「再修」（继续原地重试大概率无边际增益）。' +
-            '本回合如实记为「核验未通过」；若确有新修复思路，请在下一回合换一个方向，而不是重复同一动作。',
-        );
-        return 'close';
-      }
-      this.failureLedger?.record(sessionId, signature);
-      claim.gated = true;
-      claim.verificationState = 'failed';
-      log.warn('turn.completion_gate.blocked', { steps, sessionId });
-      this.recorder.user(
-        '【完成闸门】你已声明完成，但本回合对源码的改动**验证未通过**：\n' +
-          `${digest}\n` +
-          '请先修好它再收尾；若你判断该失败与本次改动无关（例如环境缺失/既有失败），' +
-          '请在结论里**逐条说明**是哪一条、依据是什么。',
-      );
-      return 'retry';
-    }
-    // VER-06（2026-10-21）：reviewer 存在即跑一次；`reviewBlock` 只决定阻断还是 advisory。
-    if (!claim.gated && !claim.reviewed && this.reviewer !== undefined) {
-      claim.reviewed = true;
-      const review = await this.reviewDigest();
-      if (review !== undefined && review !== '') {
-        if (this.reviewBlock) {
-          claim.verificationState = 'failed';
-          log.warn('turn.review.blocked', { steps, sessionId });
-          this.recorder.user(
-            '【独立审查】你已声明完成，但干净上下文 reviewer 报出 blocker/major 问题：\n' +
-              `${review}\n` +
-              '请先修好它再收尾；若你判断其中某条不成立，请在结论里逐条给出反证（文件/行/测试）。',
-          );
-          return 'retry';
-        }
-        // advisory：不阻断、不改变验证状态，但必须留痕——否则「审查跑过没跑过、报了什么」
-        // 在会话里完全不可见，等于隐式关闭。
-        log.warn('turn.review.advisory', { steps, sessionId });
-        this.recorder.system(
-          '【独立审查/advisory】完成声明时 reviewer 报出 blocker/major（未阻断，仅提示）：\n' +
-            review,
-        );
-      }
-    }
-    if (claim.gated) {
-      claim.verificationState = 'unverified';
-      log.warn('turn.completion_gate.unverified', { steps, sessionId });
-      this.recorder.system(
-        '【完成闸门】本回合以「未验证」状态收尾：验证曾失败一次、失败摘要已回灌，' +
-          '但模型二次宣告完成时**未再核验**。请勿把本回合的"已完成"当作已验证事实。',
-      );
-    }
-    return 'close';
-  }
-
-  /**
-   * 对当前回合 diff 跑一次独立审查（VER-06）。
-   *
-   * 只把 `diff + 任务目标` 交给 reviewer，不传父会话历史；reviewer 异常按 advisory 处理
-   * （返回 undefined，不让审查基建故障阻断正常收尾）。
-   * @returns 阻断级问题摘要；无 diff / 无阻断 / 审查失败时为 undefined。
-   */
-  private async reviewDigest(): Promise<string | undefined> {
-    if (this.reviewer === undefined) return undefined;
-    const diff = this.turnDiff?.getUnifiedDiff();
-    if (diff === undefined || diff.trim() === '') return undefined;
-    try {
-      const report = await this.reviewer.review({
-        diff,
-        goal: this.recorder.lastUserText() ?? '完成当前任务',
-      });
-      const blocking = report.findings.filter(
-        (finding) => finding.severity === 'blocker' || finding.severity === 'major',
-      );
-      if (!report.ok || blocking.length === 0) return undefined;
-      return blocking
-        .map(
-          (finding) =>
-            `- [${finding.severity}] ${finding.file}${
-              finding.line === undefined ? '' : `:${String(finding.line)}`
-            } — ${finding.issue}\n  证据：${finding.evidence}`,
-        )
-        .join('\n');
-    } catch (error) {
-      log.warn('turn.review.failed', {
-        error: ErrorMessage.of(error),
-      });
-      return undefined;
-    }
-  }
-
-  /**
    * 回合收尾（观测 → 落盘 flush → diff 广播 → 记忆蒸馏 → 组装结果）。
    *
    * 抽出的动因有两层：① `run` 已达函数体上限；② 收尾语义（含「是否被截断」的判定）集中一处，
@@ -707,32 +523,6 @@ export class TurnRunner {
       // G3-V2：验证状态如实上抛（`unverified` 不得被上层读成"验证通过"）。
       verificationState: summary.verificationState,
     };
-  }
-
-  /**
-   * 取完成闸门的核验结果（含「何时才该问」的前置条件）。
-   *
-   * `turn-end` 型闸门会在**回合末尾现跑一次验证命令**，因此必须限定「本回合可能改过文件」——
-   * 否则纯问答回合也会平白跑一次测试。判定用**两个**信号（2026-10-28 修）：
-   *  - `changedCount > 0`：有可精确记账的写入；
-   *  - `isValid === false`：出现过无法逐文件归因的写（shell 重定向/脚本/依赖安装…），
-   *    `invalidate()` 会把 `changedCount` 清成 0——只看计数等于「shell 改过文件也跳过验证」。
-   * `status` 型只是读已有结论（零开销），任何时机都可问。
-   * @param sessionId 会话 id。
-   * @returns 失败摘要；不应问、或验证通过/无法验证时为 undefined。
-   */
-  private async completionDigest(sessionId: string): Promise<string | undefined> {
-    const gate = this.completionGate;
-    if (gate === undefined) {
-      return undefined;
-    }
-    const tracked = this.turnDiff;
-    const mayHaveChanged =
-      (tracked?.changedCount ?? 0) > 0 || (tracked !== undefined && tracked.isValid === false);
-    if (gate.kind === 'turn-end' && !mayHaveChanged) {
-      return undefined;
-    }
-    return await gate.verify(sessionId);
   }
 
   /**
@@ -813,34 +603,4 @@ export class TurnRunner {
   public rewindCompactionState(): void {
     this.stepRunner.rewindCompactionState();
   }
-
-
-/**
-   * 待办纠偏文案（2026-11-01 实测根因修复）：模型会把「等待用户确认 N 个决策点」写成待办步骤，
-   * 然后以一句文本结束回合干等——从未调用 `ask_user`，而 Web 端确认面板只渲染 `question` 事件，
-   * 于是面板永远弹不出来。故纠偏按内容分流：含决策点的回合**强制要求 `ask_user`**；
-   * 其余维持原「继续执行」口径（原文案不变，判据依赖它）。
-   * @param gates 决策点类未完成待办内容（匹配 {@link USER_DECISION_GATE}）。
-   * @param others 其余未完成待办内容。
-   * @returns 纠偏文本。
-   */
-    private static todoNudgeText = (gates: readonly string[], others: readonly string[]): string => {
-    const list = (items: readonly string[]): string => items.map((item) => `- ${item}`).join('；');
-    if (gates.length === 0) {
-      return (
-        '【待办未完成】以下待办仍是 pending/in_progress：' +
-        list(others) +
-        '。请继续执行并更新 `todo_write`；若确实无法完成，明确说明阻塞点，不要宣告完成。'
-      );
-    }
-    return (
-      '【待办未完成·用户决策点】推进到「等待用户确认/决策」类步骤时，必须调用 `ask_user` ' +
-      '把决策点抛成结构化问题（带选项与推荐项），等答案作为工具结果回灌后继续——' +
-      '不得用一句文本叙述代替提问后结束回合干等，也不得默默按自己的默认建议推进；' +
-      '若你判断决策点并不阻塞其余步骤，可把该待办改写为「按默认建议执行」并说明依据，再推进其余步骤。' +
-      '决策点待办：' +
-      list(gates) +
-      (others.length === 0 ? '。' : '；其余未完成待办：' + list(others) + '。')
-    );
-  };
 }
