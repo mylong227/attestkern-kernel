@@ -11,42 +11,24 @@
  * 6. **契约零内建**：`contracts` 零 `node:` 内置引用（含 import/export/dynamic import，
  *    单引号与双引号都算——2026-11-04 加固，盘点绕过 #1/#2）。
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-
-function* walk(dir) {
-  for (const e of readdirSync(dir)) {
-    const p = join(dir, e);
-    if (statSync(p).isDirectory()) yield* walk(p);
-    else if (e.endsWith('.ts')) yield p;
-  }
-}
+import { readFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { SourceGraph } from './lib/sourceGraph.mjs';
 
 /** 去掉块注释与行注释，避免文档示例里的 `from '...'` 误报。 */
 const stripComments = (text) =>
   text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
 const violations = [];
-for (const f of walk('src')) {
-  const file = f.split('\\').join('/');
+for (const f of SourceGraph.walkSources('src')) {
+  const file = relative(process.cwd(), f).split('\\').join('/');
   const text = stripComments(readFileSync(f, 'utf8'));
   const inContracts = file.startsWith('src/contracts/');
   const inProtocols = file.startsWith('src/protocols/');
   const inKernel = file.startsWith('src/kernel/');
-  // 收集**三种**导入形态（2026-11-07 审计 P1-57）：
-  //  1. `from 'x'`（单/双引号）；
-  //  2. 副作用导入 `import 'x'`（无 from，旧实现完全漏检）；
-  //  3. 动态 `import('x')` / `import(`x`)`（旧实现只查 contracts 的 node:，且不认反引号）。
-  const specs = [];
-  for (const m of text.matchAll(/\bfrom\s+(['"])([^'"]+)\1/g)) {
-    specs.push(m[2]);
-  }
-  for (const m of text.matchAll(/(?:^|[^.\w])import\s+(['"])([^'"]+)\1/g)) {
-    specs.push(m[2]);
-  }
-  for (const m of text.matchAll(/\bimport\(\s*(['"`])([^'"`]+)\1\s*\)/g)) {
-    specs.push(m[2]);
-  }
+  // 三种导入形态（from / 副作用 / 动态）统一走 SourceGraph 的单一扫描器
+  // （2026-11-08 审计 P2：此前本文件与 reachability/archCheck 各抄一份，加固不会互相传导）。
+  const specs = SourceGraph.importSpecifiers(text);
   for (const spec of specs) {
     if (inContracts && /node:/.test(spec)) {
       violations.push(`${file}: contracts 引用 node: 内建 -> '${spec}'（规则 6）`);

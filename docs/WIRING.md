@@ -2,7 +2,7 @@
 
 > **一句话**：这份文档回答「文档声明的东西，代码里到底接没接」。
 > 机检：`npm run wiring:check`（已并入 `npm run verify` 与 `plan:check` 的 `m9-wiring-audit`）。
-> 复现：`node scripts/reachability.mjs .` → `.audit/reach.json`。
+> 复现：`node scripts/reachability.mjs .` 打印摘要；`--write` 才落 `.audit/reach.json`（门禁不读该文件）。
 
 ---
 
@@ -27,13 +27,13 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,448 行，保留给 `m4-unreachable-lines` 对照；
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,581 行，保留给 `m4-unreachable-lines` 对照；
 - `unreachableFromEntriesLines`（正确口径，全部显式入口）：3,280 行（14 文件），`wiring:check` 的预算 ≤ 12,000 行。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
 5,017 行；2026-11-08 复测 14 文件 / 3,280 行）。M11 顶层新增 `createOmniKernel` 后可达面
-**135,469 行**（2026-11-08 实测；顶层从此可达工作台/MCP/回执/遥测整棵）；`embed` 只承载类型面，
+**138,336 行**（2026-11-08 实测；顶层从此可达工作台/MCP/回执/遥测整棵）；`embed` 只承载类型面，
 不引入新的死代码（少量变化来自同期错误目录重排与回执/执行证书接线，零入边已逐条落账）。
 
 **已知测量局限（如实）**：
@@ -42,27 +42,27 @@
    **「src 内零入边」**，不排除它有独立判据；
 2. `package.json` 的 `./*` 通配让每个 `dist/*.js` 都可被深层导入（不承诺兼容），
    因此「不可达」只相对**显式入口**有意义；
-3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,084 行固定偏差），
+3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,092 行固定偏差），
    阈值按同一口径标定，跨工具比较时需减 1/文件；
 4. 字面量 `import()` 之外（拼接路径、`require`）不在图内；当前 `src` 无此类用法。
 
 ---
 
-## 2. 公开入口可达性（2026-11-06 基线，2026-11-08 复测口径见 §1）
+## 2. 公开入口可达性（2026-11-08 复测：14 文件 / 3,280 行不可达；基线数字见 §1）
 
 | 入口 | 可达行 | 结论 |
 | ---- | ------ | ---- |
-| `.` | 106,632 | ✅ |
-| `./embed` | 106,245 | ✅（类型面：同一 `createOmniKernel` 的选项/句柄声明） |
-| `./tools` | 9,015 | ✅ |
-| `./receipts` | 3,289 | ✅ |
-| `./sandbox` | 5,052 | ✅ |
-| `./governance` | 2,382 | ✅ |
-| `./mcp` | 17,442 | ✅ |
-| `./workbench` | 2,522 | ✅ |
-| `./workbench-view` | 792 | ✅ |
+| `.` | 122,035 | ✅ |
+| `./embed` | 121,648 | ✅（类型面：同一 `createOmniKernel` 的选项/句柄声明） |
+| `./tools` | 9,781 | ✅ |
+| `./receipts` | 4,882 | ✅ |
+| `./sandbox` | 5,834 | ✅ |
+| `./governance` | 2,546 | ✅ |
+| `./mcp` | 18,408 | ✅ |
+| `./workbench` | 3,172 | ✅ |
+| `./workbench-view` | 815 | ✅ |
 | `./maintenance` | 1,900 | ✅ |
-| `./eval` | 2,209 | ✅ |
+| `./eval` | 2,214 | ✅ |
 
 入口目标缺失、未解析 specifier、未落账的零入边，任一出现 `wiring:check` 即红。
 
@@ -163,7 +163,7 @@
 ## 5. 复现
 
 ```bash
-node scripts/reachability.mjs .   # 重算 .audit/reach.json（含两套口径）
+node scripts/reachability.mjs . --write   # 显式落 .audit/reach.json（默认只打印摘要，两套口径都在摘要里）
 npm run wiring:check              # 入口完整 / 预算 / 零入边落账 / 文档不悬空
 npm run plan:check                # m9-wiring-audit 判据（含本文件小节检查）
 ```

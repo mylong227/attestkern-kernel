@@ -11,10 +11,12 @@
  *
  * 用法：`npm run plan:check`（`npm run verify` 已包含；需在 build 之后跑，m1-dist 依赖 dist）。
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { isAbsolute, join, relative } from 'node:path';
 import { MAX_PUBLIC_SYMBOLS, ROOT, computePublicSymbols } from './publicSurface.mjs';
+import { ReachabilityAudit } from './reachability.mjs';
+import { SourceGraph } from './lib/sourceGraph.mjs';
 
 const ROADMAP = 'docs/ROADMAP.md';
 const BETA_MARKER = '@beta 归属裁决';
@@ -22,34 +24,75 @@ const BETA_MARKER = '@beta 归属裁决';
 const read = (p) => readFileSync(join(ROOT, p), 'utf8');
 const exists = (p) => existsSync(join(ROOT, p));
 
-/** 递归收集文件（按扩展名过滤）。 */
+/** 递归收集文件（按扩展名过滤）——目录遍历复用 `SourceGraph.walkSources`（单一实现）。 */
 const walk = (dir, ext) => {
-  const abs = join(ROOT, dir);
-  if (!existsSync(abs)) return [];
-  const out = [];
-  for (const entry of readdirSync(abs, { withFileTypes: true })) {
-    const child = join(abs, entry.name);
-    if (entry.isDirectory()) out.push(...walk(relative(ROOT, child), ext));
-    else if (entry.isFile() && entry.name.endsWith(ext)) out.push(relative(ROOT, child).split('\\').join('/'));
-  }
-  return out;
-}
+  const absolute = join(ROOT, dir);
+  if (!existsSync(absolute)) return [];
+  return SourceGraph.walkSources(absolute, { extensions: [ext], skipDeclarationFiles: false }).map((file) =>
+    relative(ROOT, file).split('\\').join('/'),
+  );
+};
 
 /** 读整个 bootstrap 目录（上帝类拆分后判据按目录对账，不绑单文件）。 */
 const readBootstrap = () => walk('src/kernel/bootstrap', '.ts').map((f) => read(f)).join('\n');
 
 const pkg = JSON.parse(read('package.json'));
 
+/**
+ * 子进程门禁的统一执行器（`scripts/` 下的脚本，node 直跑）。
+ *
+ * @param {readonly string[]} segments `scripts/` 之后的路径段，如 `['eval', 'longTasks.mjs']`。
+ * @param {readonly string[]} [args] 传给脚本的参数。
+ * @param {object} [options] 追加的 spawnSync 选项（如 `timeout`）。
+ * @returns {import('node:child_process').SpawnSyncReturns<string>} spawn 结果。
+ */
+const runScript = (segments, args = [], options = {}) =>
+  spawnSync(process.execPath, [join(ROOT, 'scripts', ...segments), ...args], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    ...options,
+  });
+
+/**
+ * 把子进程失败翻译成可读原因：`error.code`（EPERM/ENOENT…）优先，其次 signal，最后 status，
+ * 并带 stderr（回退 stdout）尾部三行。
+ *
+ * 旧实现用 `(r.stderr || '').split('\n')[0]`：spawn 失败时 stderr 为空，于是抛
+ * `Error('')`，planCheck 只显示「判据执行失败：Error」——真正原因（沙箱禁管道）
+ * 完全丢失。2026-11-08 审计 P1 修复。
+ *
+ * @param {string} label 门禁名（如 `boundary:check`）。
+ * @param {import('node:child_process').SpawnSyncReturns<string>} result spawn 结果。
+ * @returns {string} 单行失败原因。
+ */
+const spawnFailure = (label, result) => {
+  const code = result.error?.code ?? result.signal ?? result.status ?? 'unknown';
+  const tail = [result.stderr, result.stdout]
+    .map((stream) => (stream ?? '').trim())
+    .filter((stream) => stream !== '')
+    .map((stream) => stream.split('\n').filter(Boolean).slice(-3).join(' ⏎ '))
+    .join(' ⏎ ');
+  return `${label} 无法执行：${String(code)}${tail === '' ? '（无 stderr/stdout）' : ` —— ${tail}`}`;
+};
+
+/** 可复用的可达性报告：m4-unreachable-lines 与 m4-zero-inbound 共用一次构图（不 spawn）。 */
+let reachabilityReportCache;
+const reachabilityReport = () => {
+  if (reachabilityReportCache === undefined) reachabilityReportCache = ReachabilityAudit.build(ROOT);
+  return reachabilityReportCache;
+};
+
 /** 判据表。`run` 返回 true 即通过；抛错视为失败（fail-closed）。 */
 const GATES = {
   'm0-boundary': {
     title: 'boundary:check 五条规则全绿',
     run() {
-      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'boundaryCheck.mjs')], {
-        cwd: ROOT,
-        encoding: 'utf8',
-      });
-      return { ok: r.status === 0, detail: (r.stderr || r.stdout || '').trim().split('\n').at(-1) ?? '' };
+      const r = runScript(['boundaryCheck.mjs']);
+      if (r.status !== 0) return { ok: false, detail: spawnFailure('boundary:check', r) };
+      return {
+        ok: true,
+        detail: (r.stderr || r.stdout || '').trim().split('\n').at(-1) ?? 'boundary:check OK',
+      };
     },
   },
   'm0-no-compat': {
@@ -204,21 +247,17 @@ const GATES = {
   },
   'm4-source-lines': {
     title:
-      '源码 ≤139,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）、+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
+      '源码 ≤145,500 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）、+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）、+6K=2026-11-08 核心质量巡检（2xx/用量形状守卫、审计包签名与承诺校验、CommandPolicy/PathBoundary/ToolCallPairs/AtomicFileWriter 共享类、resume 单飞与取消事件回填、LoopGuard/TurnDiff/checkpoint 修复及审计注释）——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
-      return { ok: lines <= 139_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      return { ok: lines <= 145_500, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
     title: '不可达行数 ≤24,000（M6 通电后应骤降——MCP 6.9K/沙箱族 6.3K 转正）',
     run() {
-      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'reachability.mjs'), ROOT], {
-        encoding: 'utf8',
-      });
-      if (r.status !== 0) throw new Error(`reachability.mjs 退出码 ${String(r.status)}`);
-      const report = JSON.parse(readFileSync(join(ROOT, '.audit', 'reach.json'), 'utf8'));
+      const report = reachabilityReport();
       return {
         ok: report.unreachableLines <= 24_000,
         detail: `${report.unreachableLines.toLocaleString('en-US')} 行不可达 / ${report.unreachableFiles} 文件`,
@@ -228,8 +267,8 @@ const GATES = {
   'm4-maturity-evidence': {
     title: 'maturity:check 全绿——每条 @maturityEvidence 存在且被收集，L1+ 必带证据（M4.9 处置：40 上游判据回迁、12 诚实降级）',
     run() {
-      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'maturityCheck.mjs')], { encoding: 'utf8' });
-      if (r.status !== 0) throw new Error((r.stderr || '').split('\n')[0]);
+      const r = runScript(['maturityCheck.mjs']);
+      if (r.status !== 0) throw new Error(spawnFailure('maturity:check', r));
       return { ok: true, detail: (r.stdout || '').split('\n')[0] };
     },
   },
@@ -255,11 +294,7 @@ const GATES = {
   'm4-zero-inbound': {
     title: '零入边真孤儿 ≤10（口径=src 内零导入者 且 从全部公开入口不可达、不在保留白名单；reachability.mjs 重放）',
     run() {
-      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'reachability.mjs'), ROOT], {
-        encoding: 'utf8',
-      });
-      if (r.status !== 0) throw new Error(`reachability.mjs 退出码 ${String(r.status)}`);
-      const report = JSON.parse(readFileSync(join(ROOT, '.audit', 'reach.json'), 'utf8'));
+      const report = reachabilityReport();
       // 口径（AUDIT §3.2 + M9 接线审计）：零入边里，**从全部显式公开入口不可达**的才算真孤儿。
       // 2026-11-06 修正：旧实现用 `zeroInbound[].reachable`（只从 src/index.ts 起算），把 7 个
       // 子路径入口整棵判死；现改用 reachableFromEntries。白名单保留给「宿主侧/通配通道」模块，
@@ -427,12 +462,9 @@ const GATES = {
   'm9-wiring-audit': {
     title: '接线审计全绿——全部显式公开入口为根、不可达行 ≤12,000、零入边逐条落账（docs/WIRING.md）',
     run() {
-      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'wiringCheck.mjs'), ROOT], {
-        cwd: ROOT,
-        encoding: 'utf8',
-      });
-      if (r.status !== 0) throw new Error((r.stderr || r.stdout || '').split('\n')[0]);
-      return { ok: true, detail: (r.stdout || '').trim().split('\n').at(-1) ?? '' };
+      const r = runScript(['wiringCheck.mjs']);
+      if (r.status !== 0) throw new Error(spawnFailure('wiring:check', r));
+      return { ok: true, detail: (r.stdout || '').trim().split('\n').at(-1) ?? 'wiring:check OK' };
     },
   },
   'm9-polish': {
@@ -474,7 +506,8 @@ const GATES = {
       const ok =
         executor.includes('ToolExecutionGuard') &&
         execution.includes('raceAbort') &&
-        scheduler.includes('isCancellation') &&
+        // 2026-11-08：取消判定已收敛到 CancelledError.is（私有 isCancellation 副本删除），判据同步。
+        scheduler.includes('CancelledError.is') &&
         hub.includes('cancelPending') &&
         test.includes('m10-cancel-tool') &&
         test.includes('m10-cancel-ask_user');
@@ -691,11 +724,8 @@ const GATES = {
   'm12-arch-graph': {
     title: '架构机检：运行时图无环 + 跨层边合法 + ARCHITECTURE 快照一致（arch:check 并入 verify）',
     run() {
-      const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'archCheck.mjs'), ROOT], {
-        cwd: ROOT,
-        encoding: 'utf8',
-      });
-      if (r.status !== 0) throw new Error((r.stderr || r.stdout || '').split('\n')[0]);
+      const r = runScript(['archCheck.mjs']);
+      if (r.status !== 0) throw new Error(spawnFailure('arch:check', r));
       const doc = read('docs/ARCHITECTURE.md');
       const verify = typeof pkg.scripts?.verify === 'string' ? pkg.scripts.verify : '';
       const ok =
@@ -703,7 +733,7 @@ const GATES = {
         doc.includes('<!-- arch:report:end -->') &&
         verify.includes('npm run arch:check') &&
         exists('scripts/archCheck.mjs');
-      return { ok, detail: (r.stdout || '').trim().split('\n').at(-1) ?? '' };
+      return { ok, detail: (r.stdout || '').trim().split('\n').at(-1) ?? 'arch:check OK' };
     },
   },
   'm12-math-invariants': {
@@ -1148,10 +1178,11 @@ const GATES = {
         return { ok: false, detail: '任务目录不存在' };
       }
       if (count < 20) return { ok: false, detail: "任务定义仅 " + String(count) + " 个（需 ≥20）" };
-      const run = spawnSync(process.execPath, [join(ROOT, "scripts", "eval", "longTasks.mjs"), "--self-check"], {
-        encoding: 'utf8',
-        timeout: 300_000,
-      });
+      const run = runScript(['eval', 'longTasks.mjs'], ['--self-check'], { timeout: 300_000 });
+      const spawnNote =
+        run.status === 0 && run.error === undefined
+          ? ''
+          : `；${spawnFailure('scripts/eval/longTasks.mjs', run)}`;
       let okFlag = false;
       let failedDetail = '';
       try {
@@ -1175,7 +1206,8 @@ const GATES = {
           '（ok=' +
           String(okFlag) +
           '）' +
-          (failedDetail === '' ? '' : `；${failedDetail}`),
+          (failedDetail === '' ? '' : `；${failedDetail}`) +
+          spawnNote,
       };
     },
   },

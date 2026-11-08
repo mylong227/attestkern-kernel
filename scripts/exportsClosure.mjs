@@ -23,129 +23,170 @@
  * - curated 子路径（embed/tools/receipts/…）与 `./package.json` 原样保留；
  * - 重写 = 删两条通配 + 逐条显式（`./<spec>` → `./dist/<spec>`），JSON 全量回写
  *   （键序保持、2 空格缩进，与手写格式一致；无变化不落盘）。
+ *
+ * 2026-11-08 审计 P1：`exportsClosure.verify` 原本只服务本 CLI，构建路径完全没校验
+ * 「exports 的每个显式目标在 dist 里存在」——发布包可能带空承诺。现该检查作为
+ * `ExportsClosure.verify(root, exportsMap)` 对外暴露，`scripts/build.mjs` 直接复用
+ * （第三份手写 = 收敛信号；不复制实现）。
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SourceGraph } from './lib/sourceGraph.mjs';
 
-/** curated 子路径（package.json#exports 里本就显式存在的键，重写时原样保留）。 */
-const CURATED_KEYS = new Set([
-  '.',
-  './package.json',
-  './embed',
-  './tools',
-  './receipts',
-  './sandbox',
-  './governance',
-  './mcp',
-  './workbench',
-  './workbench-view',
-]);
+export class ExportsClosure {
+  /** curated 子路径（package.json#exports 里本就显式存在的键，重写时原样保留）。 */
+  static CURATED_KEYS = new Set([
+    '.',
+    './package.json',
+    './embed',
+    './tools',
+    './receipts',
+    './sandbox',
+    './governance',
+    './mcp',
+    './workbench',
+    './workbench-view',
+  ]);
 
-const ROOT = resolve(process.cwd());
-const PKG_PATH = join(ROOT, 'package.json');
-const appRoot = process.env.OMNI_APP_ROOT === undefined ? undefined : resolve(process.env.OMNI_APP_ROOT);
-
-/** 递归列出目录下的 .ts/.tsx 文件（跳过点目录/ node_modules/dist——`.tmp` 里可能有
- * 迁移暂存树，其 import 是历史快照不是现行消费；名字排序保证确定性）。 */
-function walkSources(dir) {
-  const out = [];
-  if (!existsSync(dir)) return out;
-  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
-  for (const entry of entries) {
-    const abs = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (entry.name.startsWith('.') || entry.name === 'node_modules' || entry.name === 'dist') continue;
-      out.push(...walkSources(abs));
-    } else if (/\.tsx?$/u.test(entry.name)) {
-      out.push(abs);
-    }
+  /** 纯静态类：禁止实例化。 */
+  constructor() {
+    throw new Error('ExportsClosure 是纯静态类，禁止实例化');
   }
-  return out;
-}
 
-/** 从应用源码提取全部 `@omniharness/kernel/<spec>` 静态导入 spec（去重、排序）。 */
-function extractAppSpecs(appRootPath) {
-  const specs = new Set();
-  const pattern = /(?:from|import)\s*[\s(]*['"]@omniharness\/kernel\/([^'"]+)['"]/gu;
-  for (const file of walkSources(appRootPath)) {
-    const text = readFileSync(file, 'utf8');
-    for (const match of text.matchAll(pattern)) {
-      specs.add(match[1]);
+  /**
+   * 校验 exports 映射：通配存在性 + 显式条目的 dist 文件存在性。
+   *
+   * @param {string} root 包根（含 dist/）。
+   * @param {Record<string, unknown>} exportsMap package.json#exports。
+   * @returns {{wildcards: string[], explicit: number, missing: number,
+   *   missingTargets: {key: string, target: string}[]}} 校验结果。
+   */
+  static verify(root, exportsMap) {
+    const keys = Object.keys(exportsMap ?? {});
+    const wildcards = keys.filter((key) => key.includes('*'));
+    const missingTargets = [];
+    let explicit = 0;
+    for (const [key, value] of Object.entries(exportsMap ?? {})) {
+      if (key.includes('*')) continue;
+      const target = typeof value === 'string' ? value : value?.default;
+      if (typeof target !== 'string' || !target.startsWith('./dist/')) continue;
+      explicit += 1;
+      if (!existsSync(join(root, target.slice(2)))) {
+        missingTargets.push({ key, target });
+      }
     }
+    return { wildcards, explicit, missing: missingTargets.length, missingTargets };
   }
-  return [...specs].sort();
-}
 
-/** 校验当前 exports：通配存在性 + 显式条目的 dist 文件存在性。 */
-function verify(exportsMap) {
-  const keys = Object.keys(exportsMap);
-  const wildcards = keys.filter((key) => key.includes('*'));
-  let missing = 0;
-  let explicit = 0;
-  for (const [key, value] of Object.entries(exportsMap)) {
-    if (key.includes('*')) continue;
-    const target = typeof value === 'string' ? value : value?.default;
-    if (typeof target !== 'string' || !target.startsWith('./dist/')) continue;
-    explicit += 1;
-    if (!existsSync(join(ROOT, target.slice(2)))) {
-      missing += 1;
-      console.error(`  缺失 dist 产物：${key} -> ${target}`);
+  /**
+   * 从应用源码提取全部 `@omniharness/kernel/<spec>` 静态导入 spec（去重、排序）。
+   *
+   * @param {string} appRoot 应用仓根。
+   * @returns {string[]} 排序后的 spec 列表。
+   */
+  static extractAppSpecs(appRoot) {
+    const specs = new Set();
+    const pattern = /(?:from|import)\s*[\s(]*['"]@omniharness\/kernel\/([^'"]+)['"]/gu;
+    const files = SourceGraph.walkSources(appRoot, {
+      extensions: ['.ts', '.tsx'],
+      skipDeclarationFiles: false,
+      sorted: true,
+      skipDotDirectories: true,
+      skipDirectories: ['node_modules', 'dist'],
+    });
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
+      for (const match of text.matchAll(pattern)) {
+        specs.add(match[1]);
+      }
     }
+    return [...specs].sort();
   }
-  return { wildcards, explicit, missing };
+
+  /**
+   * CLI 入口（`OMNI_APP_ROOT` 由环境变量提供，无命令行参数）。
+   *
+   * @returns {number} 退出码（0 绿 / 1 校验失败 / 2 应用根或 spec 非法）。
+   */
+  static run() {
+    const root = resolve(process.cwd());
+    const pkgPath = join(root, 'package.json');
+    const appRootEnvironment = process.env.OMNI_APP_ROOT;
+    const appRoot = appRootEnvironment === undefined ? undefined : resolve(appRootEnvironment);
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+    const before = ExportsClosure.verify(root, pkg.exports);
+    for (const miss of before.missingTargets) {
+      console.error(`  缺失 dist 产物：${miss.key} -> ${miss.target}`);
+    }
+    console.log(
+      `[exports] 现状：通配 ${String(before.wildcards.length)} 条（${before.wildcards.join(', ')}），` +
+        `显式 dist 条目 ${String(before.explicit)}，缺失 ${String(before.missing)}`,
+    );
+
+    if (appRoot === undefined) {
+      const ok = before.wildcards.length === 0 && before.missing === 0;
+      console.log(ok ? '[exports] 校验通过（显式闭包）' : '[exports] 校验失败（存在通配或缺失条目）');
+      return ok ? 0 : 1;
+    }
+
+    if (!existsSync(join(appRoot, 'package.json'))) {
+      console.error(`[exports] OMNI_APP_ROOT 不是包根：${appRoot}`);
+      return 2;
+    }
+
+    // 提取消费闭包（fail-closed：非 .js 结尾 / 含通配或上跳的 spec 一律拒绝，不做目录式猜测）。
+    const specs = ExportsClosure.extractAppSpecs(appRoot);
+    const bad = specs.filter((spec) => !spec.endsWith('.js') || spec.includes('*') || spec.includes('..'));
+    if (bad.length > 0) {
+      console.error(`[exports] 非 .js / 非法 spec（拒绝生成，请先修正应用侧导入）：\n  ${bad.join('\n  ')}`);
+      return 2;
+    }
+
+    // 组装新 exports：curated 原样保留（键序不动），deep 条目按 spec 排序追加，通配删除。
+    const curated = {};
+    for (const [key, value] of Object.entries(pkg.exports)) {
+      if (ExportsClosure.CURATED_KEYS.has(key) && !key.includes('*')) curated[key] = value;
+    }
+    const deep = {};
+    for (const spec of specs) {
+      const key = `./${spec}`;
+      if (Object.prototype.hasOwnProperty.call(curated, key)) continue;
+      deep[key] = `./dist/${spec}`;
+    }
+    pkg.exports = { ...curated, ...deep };
+    const after = ExportsClosure.verify(root, pkg.exports);
+    for (const miss of after.missingTargets) {
+      console.error(`  缺失 dist 产物：${miss.key} -> ${miss.target}`);
+    }
+
+    const serialized = `${JSON.stringify(pkg, null, 2)}\n`;
+    const original = readFileSync(pkgPath, 'utf8');
+    if (serialized === original) {
+      console.log(`[exports] 无变化（显式闭包 ${String(Object.keys(deep).length)} 条已就位）`);
+      return after.wildcards.length > 0 || after.missing > 0 ? 1 : 0;
+    }
+    writeFileSync(pkgPath, serialized, 'utf8');
+    console.log(
+      `[exports] 已重写：删除通配 ${String(before.wildcards.length)} 条，` +
+        `显式 deep 条目 ${String(Object.keys(deep).length)} 条（来源：${appRoot}），` +
+        `curated ${String(Object.keys(curated).length)} 条保留；` +
+        `缺失 dist 产物 ${String(after.missing)}`,
+    );
+    return after.wildcards.length > 0 || after.missing > 0 ? 1 : 0;
+  }
+
+  /**
+   * 判断本模块是否被 `node scripts/exportsClosure.mjs` 直接执行。
+   *
+   * @returns {boolean} 直接执行返回 true；被 import 返回 false。
+   */
+  static isMain() {
+    if (process.argv[1] === undefined) return false;
+    return resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+  }
 }
 
-const pkg = JSON.parse(readFileSync(PKG_PATH, 'utf8'));
-const before = verify(pkg.exports);
-console.log(
-  `[exports] 现状：通配 ${String(before.wildcards.length)} 条（${before.wildcards.join(', ')}），` +
-    `显式 dist 条目 ${String(before.explicit)}，缺失 ${String(before.missing)}`,
-);
-
-if (appRoot === undefined) {
-  const ok = before.wildcards.length === 0 && before.missing === 0;
-  console.log(ok ? '[exports] 校验通过（显式闭包）' : '[exports] 校验失败（存在通配或缺失条目）');
-  process.exit(ok ? 0 : 1);
+if (ExportsClosure.isMain()) {
+  process.exit(ExportsClosure.run());
 }
-
-if (!existsSync(join(appRoot, 'package.json'))) {
-  console.error(`[exports] OMNI_APP_ROOT 不是包根：${appRoot}`);
-  process.exit(2);
-}
-
-// 提取消费闭包（fail-closed：非 .js 结尾 / 含通配或上跳的 spec 一律拒绝，不做目录式猜测）。
-const specs = extractAppSpecs(appRoot);
-const bad = specs.filter((spec) => !spec.endsWith('.js') || spec.includes('*') || spec.includes('..'));
-if (bad.length > 0) {
-  console.error(`[exports] 非 .js / 非法 spec（拒绝生成，请先修正应用侧导入）：\n  ${bad.join('\n  ')}`);
-  process.exit(2);
-}
-
-// 组装新 exports：curated 原样保留（键序不动），deep 条目按 spec 排序追加，通配删除。
-const curated = {};
-for (const [key, value] of Object.entries(pkg.exports)) {
-  if (CURATED_KEYS.has(key) && !key.includes('*')) curated[key] = value;
-}
-const deep = {};
-for (const spec of specs) {
-  const key = `./${spec}`;
-  if (Object.prototype.hasOwnProperty.call(curated, key)) continue;
-  deep[key] = `./dist/${spec}`;
-}
-pkg.exports = { ...curated, ...deep };
-const after = verify(pkg.exports);
-
-const serialized = `${JSON.stringify(pkg, null, 2)}\n`;
-const original = readFileSync(PKG_PATH, 'utf8');
-if (serialized === original) {
-  console.log(`[exports] 无变化（显式闭包 ${String(Object.keys(deep).length)} 条已就位）`);
-  process.exit(after.wildcards.length > 0 || after.missing > 0 ? 1 : 0);
-}
-writeFileSync(PKG_PATH, serialized, 'utf8');
-console.log(
-  `[exports] 已重写：删除通配 ${String(before.wildcards.length)} 条，` +
-    `显式 deep 条目 ${String(Object.keys(deep).length)} 条（来源：${appRoot}），` +
-    `curated ${String(Object.keys(curated).length)} 条保留；` +
-    `缺失 dist 产物 ${String(after.missing)}`,
-);
-if (after.wildcards.length > 0 || after.missing > 0) process.exit(1);

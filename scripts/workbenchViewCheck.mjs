@@ -6,21 +6,38 @@
  * 也可能因为新增依赖把 `node:http` 拖进图里。本脚本从 `dist/workbench-view.js`
  * 出发递归跟随运行时 import，断言：
  *
- *   1. 图里没有 `node:` 内建（浏览器打包器会直接失败）；
+ *   1. 图里没有 Node 内建（浏览器打包器会直接失败）；
  *   2. 图里没有 `workbenchHub` / `workbenchServer`（服务端设施留在宿主进程）；
- *   3. 入口可被 Node 真实加载，`SessionProjector.project` / `mergeEvents` 是可调用方法；
- *   4. 同输入两次投影逐字节一致（确定性承诺的最小冒烟）。
+ *   3. 非相对 specifier 必须在**显式浏览器安全 allowlist** 里（默认空：裸包名一律拒绝，
+ *      fail-closed——「无法证明安全」不等于「安全」）；
+ *   4. 入口可被 Node 真实加载，`SessionProjector.project` / `mergeEvents` 是可调用方法；
+ *   5. 同输入两次投影逐字节一致（确定性承诺的最小冒烟）。
+ *
+ * 2026-11-08 审计 P1：旧实现只认 `from 'node:…'`，只跟随相对 `from` 边——**副作用导入**
+ * （`import 'node:fs'`）、裸内建（`import 'fs'`）、动态 `import('node:fs')` 全都不在图里。
+ * 现复用 `SourceGraph.importSpecifiers` 的三种形态扫描，并用 `module.builtinModules`
+ * 判定内建成员（`fs` 与 `node:fs` 都算）。
  *
  * 用法：`node scripts/workbenchViewCheck.mjs`（`npm run verify` 在 build 之后调用）。
  */
 import { existsSync, readFileSync } from 'node:fs';
+import { builtinModules } from 'node:module';
 import { dirname, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { SourceGraph } from './lib/sourceGraph.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const entry = resolve(root, 'dist/workbench-view.js');
 const declaration = resolve(root, 'dist/workbench-view.d.ts');
 const problems = [];
+
+/** 浏览器安全的外部依赖 allowlist（当前为空：视图子路径承诺零第三方运行时依赖）。 */
+const BROWSER_SAFE_ALLOWLIST = new Set([]);
+
+/** Node 内建判定：`node:` 前缀 + `builtinModules` 成员（含 `fs/promises` 这类子路径）。 */
+const NODE_BUILTINS = new Set(
+  builtinModules.flatMap((name) => [name, `node:${name}`]),
+);
 
 if (!existsSync(entry)) {
   console.error('[view:check] 缺 dist/workbench-view.js——先 npm run build');
@@ -30,27 +47,31 @@ if (!existsSync(declaration)) {
   problems.push('缺 dist/workbench-view.d.ts（子路径的类型入口）');
 }
 
-/** 运行时 import/export 边（构建产物里不应有 `import type`，但防御性保留）。 */
-const RUNTIME_EDGE =
-  /(?:^|\n)\s*(?:export|import)\s+(?!type\b)[^;]*?\sfrom\s+['"](\.[^'"]+)['"]/g;
-
 const visited = new Set();
+/** 递归跟随运行时 import（三种形态），累计问题。 */
 const walk = (file) => {
   if (visited.has(file)) return;
   visited.add(file);
   const text = readFileSync(file, 'utf8');
-  for (const match of text.matchAll(/from\s+['"](node:[^'"]+)['"]/g)) {
-    problems.push(`${relative(root, file)} 运行时 import ${match[1]}`);
-  }
-  for (const match of text.matchAll(RUNTIME_EDGE)) {
-    const specifier = match[1];
-    if (specifier === undefined) continue;
-    const target = resolve(dirname(file), specifier);
-    if (!existsSync(target)) {
-      problems.push(`${relative(root, file)} 引用的 ${specifier} 不存在`);
+  const label = relative(root, file).replaceAll('\\', '/');
+  for (const specifier of SourceGraph.importSpecifiers(text)) {
+    if (specifier.startsWith('.')) {
+      const target = SourceGraph.resolveSpecifier(file, specifier);
+      if (target === undefined) {
+        problems.push(`${label} 引用的 ${specifier} 不存在`);
+        continue;
+      }
+      walk(target);
       continue;
     }
-    walk(target);
+    if (NODE_BUILTINS.has(specifier) || specifier.startsWith('node:')) {
+      problems.push(`${label} 运行时 import ${specifier}`);
+      continue;
+    }
+    if (BROWSER_SAFE_ALLOWLIST.has(specifier)) continue;
+    problems.push(
+      `${label} 运行时 import 非相对模块 ${specifier}（不在浏览器安全 allowlist 内，无法证明可打包）`,
+    );
   }
 };
 

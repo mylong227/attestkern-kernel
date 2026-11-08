@@ -18,8 +18,9 @@
  *
  * 用法：`npm run arch:check` / `npm run arch:update`。
  */
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { SourceGraph } from './lib/sourceGraph.mjs';
 
 const ROOT = resolve(process.argv[2] && !process.argv[2].startsWith('--') ? process.argv[2] : '.');
 const UPDATE = process.argv.includes('--update');
@@ -37,14 +38,7 @@ const END = '<!-- arch:report:end -->';
  */
 const normalizeEol = (text) => text.replace(/\r\n/g, '\n');
 
-const files = [];
-(function walk(dir) {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) walk(path);
-    else if (entry.isFile() && path.endsWith('.ts') && !path.endsWith('.d.ts')) files.push(path);
-  }
-})(SRC);
+const files = SourceGraph.walkSources(SRC);
 
 const byPath = new Set(files);
 const lineCount = new Map(files.map((file) => [file, readFileSync(file, 'utf8').split('\n').length]));
@@ -57,26 +51,14 @@ const runtimeSource = (text) => {
     .replace(/^\s*(?:import|export)\s+type\b[^;]*;?/gm, '');
 }
 
-const specRe = /(?:^|\n)\s*(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/g;
-const dynRe = /\bimport\(\s*['"]([^'"]+)['"]\s*\)/g;
-
 const edges = new Map();
 for (const file of files) {
   const text = runtimeSource(readFileSync(file, 'utf8'));
   const targets = new Set();
-  for (const re of [specRe, dynRe]) {
-    re.lastIndex = 0;
-    let match;
-    while ((match = re.exec(text))) {
-      const spec = match[1];
-      if (!spec.startsWith('.')) continue;
-      const resolved = resolve(dirname(file), spec);
-      const candidates = [];
-      if (resolved.endsWith('.js')) candidates.push(resolved.slice(0, -3) + '.ts');
-      candidates.push(resolved + '.ts', resolved, join(resolved, 'index.ts'));
-      const hit = candidates.find((candidate) => byPath.has(candidate));
-      if (hit) targets.add(hit);
-    }
+  for (const spec of SourceGraph.importSpecifiers(text)) {
+    if (!spec.startsWith('.')) continue;
+    const resolved = SourceGraph.resolveSpecifier(file, spec, byPath);
+    if (resolved !== undefined) targets.add(resolved);
   }
   edges.set(file, targets);
 }

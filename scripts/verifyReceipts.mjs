@@ -76,10 +76,37 @@ if (packPath === undefined) {
 const pack = JSON.parse(readFileSync(packPath, 'utf8'));
 const trust = trustPath === undefined ? {} : JSON.parse(readFileSync(trustPath, 'utf8'));
 
+// fail-closed（2026-11-08 审计 P3）：空包过去 `ok = problems.length === 0` 判 true、退出 0，
+// 只在 JSON 里写 compliant:false——调用方看退出码会当成「复核通过」。空包不是「没有失败」，
+// 而是「没有可复核的内容」：显式红并给机读原因。
+const receipts = Array.isArray(pack.receipts) ? pack.receipts : [];
+if (receipts.length === 0) {
+  console.log(
+    JSON.stringify(
+      {
+        ok: false,
+        compliant: false,
+        receiptCount: 0,
+        signatureChecked: false,
+        problems: [
+          {
+            code: 'EMPTY_PACK',
+            detail: '审计包 receipts 缺失或为空——空包不能视为复核通过（fail-closed）',
+          },
+        ],
+        verdicts: [],
+      },
+      null,
+      2,
+    ),
+  );
+  process.exit(1);
+}
+
 const problems = [];
 const verdicts = [];
 let previous = GENESIS;
-pack.receipts.forEach((receipt, index) => {
+receipts.forEach((receipt, index) => {
   const expected = index + 1;
   const seq = receipt.payload.seq;
   if (seq !== expected) {
@@ -116,7 +143,7 @@ pack.receipts.forEach((receipt, index) => {
   verdicts.push({ seq, receiptId: receipt.payload.receiptId, signatureChecked, signatureValid, anchored });
 });
 
-const receiptCount = pack.receipts.length;
+const receiptCount = receipts.length;
 const ok = problems.length === 0;
 const compliant = ok && receiptCount > 0 && verdicts.every((v) => v.anchored && v.signatureChecked && v.signatureValid === true);
 const result = {

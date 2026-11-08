@@ -12,24 +12,16 @@
  *     **没有证据的 L1+ 主张是空头支票**（L0 / L0-unverified 豁免）；
  *  3. `L0-unverified` 必须写明恢复路径（含「恢复路径」字样），不允许裸降级。
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-import { existsSync } from 'node:fs';
-
-function* walk(dir) {
-  for (const e of readdirSync(dir)) {
-    const p = join(dir, e.name ?? e);
-    if (e.isDirectory?.() ?? statSync(p).isDirectory()) yield* walk(p);
-    else yield p;
-  }
-}
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { SourceGraph } from './lib/sourceGraph.mjs';
 
 const violations = [];
 const checked = { evidence: 0, l1plus: 0, unverified: 0 };
 
-for (const f of walk('src')) {
+for (const f of SourceGraph.walkSources(join(process.cwd(), 'src'))) {
   if (!f.endsWith('.ts') || f.endsWith('.d.ts')) continue;
-  const file = f.split('\\').join('/');
+  const file = relative(process.cwd(), f).split('\\').join('/');
   const text = readFileSync(f, 'utf8');
 
   // 1) evidence 路径存在且会被 vitest 收集
