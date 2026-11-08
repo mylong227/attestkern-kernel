@@ -2,8 +2,11 @@
  * RFC 3161 时间戳锚定（TSA 客户端，可注入 fetch；无网/失败如实返回空）。
  *
  * 请求构造：最小 TimeStampReq（DER，手写编码）——version 1 + SHA-256 messageImprint
- * + certReq true。响应按 `application/timestamp-reply` 取原始令牌字节存档；
- * 离线复核时只做形态与内嵌哈希匹配（见 auditPack 复核器）。
+ * + certReq true。响应按 `application/timestamp-reply` 取原始令牌字节存档。
+ *
+ * 这里的「令牌字节包含 payloadHash」只是**请求期形态守卫**（拒绝明显错配的 TSA 响应），
+ * 不构成验证；离线复核由 {@link Rfc3161Verifier} 真实解析 TSTInfo.messageImprint 并
+ * （调用方给 TSA 信任输入时）验证 CMS 签名——见 docs/RECEIPTS.md §1.7。
  *
  * fail-soft 且**不静默**：网络错误记入 warn 日志、返回空数组——回执照常落账，
  * `anchors: []` 由复核判 `anchored:false`（绝不为凑数伪造锚）。

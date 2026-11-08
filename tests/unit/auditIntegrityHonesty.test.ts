@@ -5,7 +5,8 @@
  *  1. **空包真空合格**：`[].every(...)` 恒 true ⇒ `{receipts: []}` 曾判 `ok:true`；
  *     现在空包机读为 `EMPTY_PACK` / `EMPTY_BUNDLE` 的失败。
  *  2. **锚定 = base64 子串包含**：伪造 `token = base64(digest)` 即可判 `anchored`/`compliant`；
- *     现在「包含」只是形态信号，`anchored` 只认被验证过的锚定签名（无 CMS 验签器 ⇒ 恒 false）。
+ *     现在由 `Rfc3161Verifier` 真实解析 TSTInfo.messageImprint —— 畸形令牌直接
+ *     `ANCHOR_MALFORMED`，`anchored` 只认「imprint 匹配 + CMS 签名在 TSA 信任输入下验证通过」。
  *  3. **证书签名从未被检查 + 截断后可重算自洽**：带签名信封的证书必须真验签；无签名/无带外
  *     承诺时必须显式声明 `COMMITMENT_UNVERIFIED`，给出承诺时按承诺核对并检出截断。
  */
@@ -89,7 +90,7 @@ test('空审计包（bundle）：ok:false + EMPTY_BUNDLE', () => {
   assert.equal(verdict.commitmentChecked, false);
 });
 
-test('伪造锚定：token=base64(digest) 只算「包含」，不得判 anchored/compliant', async () => {
+test('伪造锚定：token=base64(digest) 不可解析为 TimeStampResp ⇒ 不得判 anchored/compliant', async () => {
   const receipts = await receiptsOf(1, 'issuer-anchor');
   const first = receipts[0]!;
   const digest = ReceiptChain.hashOf(first.payload);
@@ -107,16 +108,19 @@ test('伪造锚定：token=base64(digest) 只算「包含」，不得判 anchore
   // 结构层仍通过（令牌形态合法、链自洽），但绝不能声称外部锚定已证明。
   assert.equal(verdict.ok, true);
   const one = verdict.verdicts[0]!;
-  assert.equal(one.anchorTokenContainsDigest, true, '形态匹配应如实记录为 containment');
-  assert.equal(one.anchored, false, '没有 CMS 验签器时不得声称已锚定');
+  // 真实验签器：没有可解析的 messageImprint ⇒ containment=false（旧实现会误报 true）。
+  assert.equal(one.anchorTokenContainsDigest, false, '畸形令牌没有 imprint，不能报形态匹配');
+  assert.equal(one.anchorVerified, false);
+  assert.equal(one.anchorStatus, 'malformed');
+  assert.equal(one.anchored, false, '没有可验证的 TSA 签名时不得声称已锚定');
   assert.ok(one.unproven.some((reason) => reason.includes('anchor')));
   assert.equal(verdict.compliant, false, '仅令牌包含哈希绝不判合规');
   assert.ok(
-    verdict.problems.some((problem) => problem.code === 'ANCHOR_UNVERIFIED'),
+    verdict.problems.some((problem) => problem.code === 'ANCHOR_MALFORMED'),
     `必须给出显式原因：${JSON.stringify(verdict.problems)}`,
   );
 
-  // 反例：令牌连 digest 都不包含 ⇒ ANCHOR_MISMATCH（换锚/错配）。
+  // 反例：连 DER 都不是的垃圾令牌 ⇒ ANCHOR_MALFORMED（旧实现误报 ANCHOR_MISMATCH）。
   const mismatched = AuditPacks.verify({
     issuerId: 'issuer-anchor',
     exportedAt: '2026-11-08T00:00:00.000Z',
@@ -136,7 +140,7 @@ test('伪造锚定：token=base64(digest) 只算「包含」，不得判 anchore
   assert.equal(mismatched.verdicts[0]?.anchorTokenContainsDigest, false);
   assert.equal(mismatched.verdicts[0]?.anchored, false);
   assert.equal(mismatched.compliant, false);
-  assert.ok(mismatched.problems.some((problem) => problem.code === 'ANCHOR_MISMATCH'));
+  assert.ok(mismatched.problems.some((problem) => problem.code === 'ANCHOR_MALFORMED'));
 });
 
 test('截断后重算证书的未签名 bundle：不得声称完好，并显式声明承诺未验证', async () => {

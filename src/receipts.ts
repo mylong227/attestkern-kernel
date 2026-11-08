@@ -12,6 +12,15 @@ export type { ReceiptSigner } from './kernel/receipts/receiptChain.ts';
 export { Jcs, JcsError } from './kernel/receipts/jcs.ts';
 export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner.ts';
 export { Rfc3161Anchor } from './kernel/receipts/anchors/rfc3161Anchor.ts';
+export { Rfc3161Verifier } from './kernel/receipts/anchors/rfc3161Verifier.ts';
+export type {
+  Rfc3161Problem,
+  Rfc3161ProblemCode,
+  Rfc3161TrustInput,
+  Rfc3161Verdict,
+  Rfc3161VerdictStatus,
+  Rfc3161VerifyOptions,
+} from './kernel/receipts/anchors/rfc3161Verifier.ts';
 export { AuditPacks } from './kernel/receipts/auditPack.ts';
 export type { TrustStore } from './kernel/receipts/auditPack.ts';
 export type {

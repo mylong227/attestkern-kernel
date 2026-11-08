@@ -28,6 +28,7 @@ import { ExecutionGraphs } from './executionGraph.ts';
 import { ReceiptChain, type ReceiptSigner } from './receiptChain.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
 import { Shape } from '../util/shapeGuard.ts';
+import type { Rfc3161TrustInput } from './anchors/rfc3161Verifier.ts';
 
 /** 单个会话输入（构建包用）。 */
 export interface AuditBundleRun {
@@ -52,6 +53,11 @@ export interface VerifyAuditBundleOptions {
   readonly trustStore?: TrustStore | undefined;
   /** 可选**带外**承诺（2026-11-08 审计 P1）：来自复核方信任的通道，而非包内自洽值。 */
   readonly expected?: AuditBundleExpectation | undefined;
+  /**
+   * RFC3161 锚定的信任输入（可选，2026-11-08 巡检 §5.3）：给出时包内回执的锚定令牌会被
+   * 真正验签（messageImprint + CMS 签名）；不给时锚定结论为 `ANCHOR_UNTRUSTED`（不谎称已验证）。
+   */
+  readonly anchorTrust?: Rfc3161TrustInput | undefined;
 }
 
 /**
@@ -254,7 +260,7 @@ export class AuditBundles {
       certificateClaims += outcome.claims;
       certificateChecked += outcome.checked;
     }
-    AuditBundles.verifyGlobalReceipts(bundle, options.trustStore, problems);
+    AuditBundles.verifyGlobalReceipts(bundle, options.trustStore, options.anchorTrust, problems);
     AuditBundles.verifyGraph(bundle, seen, options.trustStore, problems);
     let envelopeClaims = 0;
     let envelopeChecked = 0;
@@ -418,6 +424,7 @@ export class AuditBundles {
         session.receipts,
         bundle.exportedAt,
         options.trustStore,
+        options.anchorTrust,
         problems,
       );
     }
@@ -438,6 +445,7 @@ export class AuditBundles {
     receipts: readonly ActionReceipt[],
     exportedAt: string,
     trustStore: TrustStore | undefined,
+    anchorTrust: Rfc3161TrustInput | undefined,
     problems: AuditBundleProblem[],
   ): void {
     const binding = AuditBundles.receiptBindingOf(receipts);
@@ -465,6 +473,7 @@ export class AuditBundles {
       pack,
       trustStore,
       binding !== undefined ? binding : undefined,
+      anchorTrust,
     );
     if (!receiptVerdict.ok) {
       problems.push({
@@ -516,6 +525,7 @@ export class AuditBundles {
   private static verifyGlobalReceipts(
     bundle: AuditBundle,
     trustStore: TrustStore | undefined,
+    anchorTrust: Rfc3161TrustInput | undefined,
     problems: AuditBundleProblem[],
   ): void {
     if (bundle.receipts === undefined || bundle.receipts.length === 0) return;
@@ -523,6 +533,8 @@ export class AuditBundles {
     const receiptVerdict = AuditPacks.verify(
       { issuerId, exportedAt: bundle.exportedAt, receipts: bundle.receipts },
       trustStore,
+      undefined,
+      anchorTrust,
     );
     if (!receiptVerdict.ok) {
       problems.push({

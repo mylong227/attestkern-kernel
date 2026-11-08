@@ -53,11 +53,22 @@ test('verifyReceipts.mjs：非空审计包离线复核通过（P0 回归：Jcs i
     );
     const result = JSON.parse(stdout) as {
       ok: boolean;
+      compliant: boolean;
       receiptCount: number;
       problems: readonly { code: string }[];
+      warnings: readonly { code: string }[];
+      verdicts: readonly {
+        anchored: boolean;
+        anchorTokenContainsDigest: boolean;
+      }[];
     };
     assert.equal(result.ok, true, `复核器报错：${JSON.stringify(result.problems)}`);
     assert.equal(result.receiptCount, 1);
+    // 2026-11-08 巡检 §5.3：独立 CLI 没有 CMS/TSA 验签器，**绝不把「令牌含哈希」当「已锚定」。
+    assert.equal(result.compliant, false, '无 TSA 验签不得宣称合规');
+    assert.equal(result.verdicts[0]?.anchored, false);
+    assert.equal(result.verdicts[0]?.anchorTokenContainsDigest, true);
+    assert.ok(result.warnings.some((warning) => warning.code === 'ANCHOR_UNVERIFIED'));
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

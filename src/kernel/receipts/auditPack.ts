@@ -5,8 +5,10 @@
  *  - **不访问签发方**：只看包内字节——重算 payloadHash、核对 seq 连续与前驱链接；
  *  - **不谎报签名**：调用方不给信任根 ⇒ `signatureChecked:false`（有签名也只是没查）；
  *  - **锚定是合规档必填**：`anchors` 空 ⇒ `anchored:false`，`compliant` 恒 false；
- *  - **不谎报锚定**（2026-11-08 审计 P2）：没有 CMS 验签器 ⇒ `anchored` 恒 false，
- *    「令牌内嵌载荷哈希」只报 `anchorTokenContainsDigest` + `ANCHOR_UNVERIFIED`；
+ *  - **不谎报锚定**（2026-11-08 审计 P2，随后由真实验签器收口）：`anchored` 只认
+ *    `Rfc3161Verifier` 的 `verified` 结论（TSTInfo imprint 重算匹配 + CMS 签名在调用方
+ *    TSA 信任输入下验证通过）；无信任输入 ⇒ `ANCHOR_UNTRUSTED`，畸形/不符 ⇒ 对应
+ *    `ANCHOR_*` 问题码——「令牌字节包含载荷哈希」绝不再判锚定；
  *  - **空真值不是完好**（2026-11-08 审计 P1）：`receipts: []` ⇒ `ok:false` + `EMPTY_PACK`；
  *  - **查无依据如实申报**：`unproven[]` 带原因码，不静默跳过。
  *
@@ -21,6 +23,7 @@ import type {
   ActionReceipt,
 } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type {
+  AnchorVerificationStatus,
   AuditPack,
   AuditPackExpectation,
   AuditPackVerdict,
@@ -35,9 +38,43 @@ import { Jcs } from './jcs.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { ReceiptChain } from './receiptChain.ts';
 import { Shape } from '../util/shapeGuard.ts';
+import { Rfc3161Verifier } from './anchors/rfc3161Verifier.ts';
+import type {
+  Rfc3161TrustInput,
+} from './anchors/rfc3161Verifier.ts';
 
 /** 信任根：kid → 公钥材料（SPKI PEM 或 KeyObject）。复核方自带，签发方无权指定。 */
 export type TrustStore = Readonly<Record<string, string | Uint8Array>>;
+
+/** 单条回执复核的链内上下文（收成一个对象，避免参数膨胀）。 */
+interface VerifyOneContext {
+  /** 前驱哈希（创世传全零）。 */
+  readonly previousHash: string;
+  /** 期望序号。 */
+  readonly expectedSeq: number;
+  /** 回执签名信任根（可选）。 */
+  readonly trustStore: TrustStore | undefined;
+  /** TSA 信任输入（可选；不给则锚定只能到 `untrusted`）。 */
+  readonly anchorTrust: Rfc3161TrustInput | undefined;
+}
+
+/** 单条回执内所有 anchor 的合并结论（私有，不进入契约面）。 */
+interface AnchorOutcome {
+  /** 是否全部锚都已验证（`anchored` 的唯一来源）。 */
+  readonly verified: boolean;
+  /** 是否全部锚的 imprint 都等于本回执载荷摘要（真实重算）。 */
+  readonly containsDigest: boolean;
+  /** 聚合状态（全 verified 才 verified，否则取首个未证明状态）。 */
+  readonly status: AnchorVerificationStatus;
+  /** 首个可读的 genTime（未解析到为 undefined）。 */
+  readonly genTime: string | undefined;
+  /** 首个可读的签名者指纹（无 TSA 信任输入为 undefined）。 */
+  readonly signerFingerprint: string | undefined;
+  /** 锚定问题（含 `ANCHOR_VERIFIED` 这类的正面记录）。 */
+  readonly problems: readonly ReceiptProblem[];
+  /** 未证明声明（`anchor:*`）。 */
+  readonly unproven: readonly string[];
+}
 
 /** 审计包复核领域类（纯静态：零出网复核器的唯一实现）。 */
 export class AuditPacks {
@@ -67,6 +104,19 @@ export class AuditPacks {
     signature: Shape.nullable(AuditPacks.receiptSignatureShape),
     anchors: Shape.arrayOf(AuditPacks.receiptAnchorShape),
   });
+
+  /** 锚定类问题码：只压合规档（`compliant`），不翻结构层 `ok`。 */
+  private static readonly ANCHOR_PROBLEM_CODES: ReadonlySet<ReceiptProblemCode> = new Set([
+    'NOT_ANCHORED',
+    'ANCHOR_MISMATCH',
+    'ANCHOR_UNVERIFIED',
+    'ANCHOR_MALFORMED',
+    'ANCHOR_IMPRINT_MISMATCH',
+    'ANCHOR_SIGNATURE_INVALID',
+    'ANCHOR_UNTRUSTED',
+    'ANCHOR_UNSUPPORTED_HASH',
+    'ANCHOR_VERIFIED',
+  ]);
 
   /**
    * 回执信封的形状守卫（fail-closed：形状非法 ⇒ MALFORMED_PACK，不抛裸异常）。
@@ -114,16 +164,12 @@ export class AuditPacks {
   /**
    * 复核一条回执（链内上下文由 verify 提供）。
    * @param receipt 回执。
-   * @param previousHash 前驱哈希（创世传全零）。
-   * @param expectedSeq 期望序号。
-   * @param trustStore 可选信任根。
+   * @param context 前驱哈希、期望序号、回执/TSA 信任输入。
    * @returns 该条的 verdict + 追加问题。
    */
   private static verifyOne(
     receipt: ActionReceipt,
-    previousHash: string,
-    expectedSeq: number,
-    trustStore: TrustStore | undefined,
+    context: VerifyOneContext,
   ): { verdict: ReceiptVerdict; problems: ReceiptProblem[] } {
     const problems: ReceiptProblem[] = [];
     const seq = receipt.payload.seq;
@@ -132,15 +178,15 @@ export class AuditPacks {
     };
 
     // 1) seq 连续
-    if (seq !== expectedSeq) {
-      push('SEQ_GAP', `期望序号 ${String(expectedSeq)}，读到 ${String(seq)}`);
+    if (seq !== context.expectedSeq) {
+      push('SEQ_GAP', `期望序号 ${String(context.expectedSeq)}，读到 ${String(seq)}`);
     }
     // 2) 前驱链接
-    const chainOk = receipt.payload.previousReceiptHash === previousHash;
+    const chainOk = receipt.payload.previousReceiptHash === context.previousHash;
     if (!chainOk) {
       push(
         'CHAIN_BREAK',
-        `previousReceiptHash 应为 ${previousHash.slice(0, 12)}…，读到 ${receipt.payload.previousReceiptHash.slice(0, 12)}…`,
+        `previousReceiptHash 应为 ${context.previousHash.slice(0, 12)}…，读到 ${receipt.payload.previousReceiptHash.slice(0, 12)}…`,
       );
     }
     // 3) 规范形态与哈希重算
@@ -152,7 +198,7 @@ export class AuditPacks {
     let signatureChecked = false;
     let signatureValid: boolean | null = null;
     if (receipt.signature !== null) {
-      const publicKey = trustStore?.[receipt.signature.kid];
+      const publicKey = context.trustStore?.[receipt.signature.kid];
       if (publicKey !== undefined) {
         signatureChecked = true;
         try {
@@ -179,40 +225,15 @@ export class AuditPacks {
         });
       }
     }
-    // 5) 锚定（合规档必填）：非空还必须**内嵌本回执载荷哈希**（离线形态校验——
-    // 换锚攻击 = 拿别的回执/别的内容的 TSA 令牌冒充）。
-    // 载荷不可规范化时 recomputeHash 已记 NOT_CANONICAL；此处按「未锚定」处理，
-    // 绝不让 JcsError 逃逸成裸异常（2026-11-07 审计 P0）。
-    //
-    // 2026-11-08 审计 P2（锚定 = base64 子串包含 ⇒ 可伪造）：
-    // 旧实现把 `token` 字节包含 payloadDigest 直接当作 `anchored:true` 并折进 `compliant`——
-    // `token = base64(digest)` 这种伪造令牌即可判合规。本仓**没有** RFC 3161 CMS 验签器，
-    // 因此：
-    //  - 包含关系只作为**形态信号** `anchorTokenContainsDigest`；
-    //  - `anchored` 只认「锚定签名被真正验证过」——无验签器时恒 false（绝不谎报复核）；
-    //  - 有令牌且形态匹配 ⇒ 记 `ANCHOR_UNVERIFIED`（合规档问题，不影响结构层 ok）。
-    const payloadDigest = AuditPacks.canonicalOf(receipt.payload) === undefined
-      ? undefined
-      : Buffer.from(ReceiptChain.hashOf(receipt.payload), 'hex');
-    const anchors = receipt.anchors;
-    const anchorTokenContainsDigest =
-      payloadDigest !== undefined &&
-      anchors.length > 0 &&
-      anchors.every((a) => Buffer.from(a.token, 'base64').includes(payloadDigest));
-    const anchored = false;
-    const unproven: string[] = [];
-    if (anchors.length === 0) {
-      push('NOT_ANCHORED', '无外部锚定——不满足合规档（锚定必填），如实判不合规');
-      unproven.push('anchor:none');
-    } else if (!anchorTokenContainsDigest) {
-      push('ANCHOR_MISMATCH', '锚令牌未内嵌本回执的载荷哈希——换锚/错配');
-    } else {
-      push(
-        'ANCHOR_UNVERIFIED',
-        '锚令牌内嵌了本回执载荷哈希（形态匹配），但本复核器未验 RFC 3161 CMS 签名——锚定未证明，不判合规',
-      );
-      unproven.push('anchor:containment-only(未验签)');
-    }
+    // 5) 锚定（合规档必填）：交给 Rfc3161Verifier 真实解析并验签。
+    // 2026-11-08 审计 P2 的后续（锚定 ≠ base64 子串包含）：
+    //  - `anchorTokenContainsDigest` = 令牌 TSTInfo.messageImprint 是否等于本回执载荷摘要
+    //    （真实重算；伪造/畸形令牌没有 imprint ⇒ false）；
+    //  - `anchored` 只认「imprint 匹配 + CMS 签名在调用方 TSA 信任输入下验证通过」；
+    //  - 锚定类问题码只压合规档，不翻结构层 `ok`（真回执可以没有可验证的锚）。
+    const anchorOutcome = AuditPacks.verifyAnchors(receipt, seq, context.anchorTrust);
+    problems.push(...anchorOutcome.problems);
+    const unproven: string[] = [...anchorOutcome.unproven];
     if (receipt.signature === null) {
       unproven.push('signature:null(未签名——签发方无信任根)');
     }
@@ -223,11 +244,136 @@ export class AuditPacks {
       chainOk: chainOk && isCanonical,
       signatureChecked,
       signatureValid,
-      anchored,
-      anchorTokenContainsDigest,
+      anchored: anchorOutcome.verified,
+      anchorVerified: anchorOutcome.verified,
+      anchorTokenContainsDigest: anchorOutcome.containsDigest,
+      anchorStatus: anchorOutcome.status,
+      ...(anchorOutcome.genTime !== undefined ? { anchorGenTime: anchorOutcome.genTime } : {}),
+      ...(anchorOutcome.signerFingerprint !== undefined
+        ? { anchorSignerFingerprint: anchorOutcome.signerFingerprint }
+        : {}),
       unproven,
     };
     return { verdict, problems };
+  }
+
+  /**
+   * 汇总一条回执的锚定验证结论（每个 anchor 都调用一次 `Rfc3161Verifier.verify`）。
+   *
+   * 口径：
+   *  - 没有锚 ⇒ `ANCHOR_MISMATCH` 之外的 `NOT_ANCHORED`（合规档必填）；
+   *  - 载荷不可规范化 ⇒ 无法重算 imprint，按 `malformed` 如实判不可验证（已另记 NOT_CANONICAL）；
+   *  - 有多个锚时**全部**必须验证通过，`anchored` 才为 true（不挑一个 OK 的就放行）；
+   *  - `ots` 等没有验签器的类型 ⇒ `ANCHOR_UNVERIFIED`（存在但未证明，绝不判锚定）。
+   *
+   * @param receipt 回执（只读 payload 与 anchors）。
+   * @param seq 回执序号（问题码定位用）。
+   * @param anchorTrust 可选的 TSA 信任输入。
+   * @returns 聚合结论。
+   */
+  private static verifyAnchors(
+    receipt: ActionReceipt,
+    seq: number,
+    anchorTrust: Rfc3161TrustInput | undefined,
+  ): AnchorOutcome {
+    const anchors = receipt.anchors;
+    if (anchors.length === 0) {
+      return {
+        verified: false,
+        containsDigest: false,
+        status: 'none',
+        genTime: undefined,
+        signerFingerprint: undefined,
+        problems: [
+          {
+            code: 'NOT_ANCHORED',
+            seq,
+            detail: '无外部锚定——不满足合规档（锚定必填），如实判不合规',
+          },
+        ],
+        unproven: ['anchor:none'],
+      };
+    }
+    const canonical = AuditPacks.canonicalOf(receipt.payload);
+    if (canonical === undefined) {
+      return {
+        verified: false,
+        containsDigest: false,
+        status: 'malformed',
+        genTime: undefined,
+        signerFingerprint: undefined,
+        problems: [
+          {
+            code: 'ANCHOR_MALFORMED',
+            seq,
+            detail: '载荷不可规范化，无法重算 messageImprint——锚定不可验证（另见 NOT_CANONICAL）',
+          },
+        ],
+        unproven: ['anchor:payload-unavailable(不可验证)'],
+      };
+    }
+    const payload = Buffer.from(canonical, 'utf8');
+    const problems: ReceiptProblem[] = [];
+    const unproven: string[] = [];
+    const statuses: AnchorVerificationStatus[] = [];
+    const contains: boolean[] = [];
+    const genTimes: string[] = [];
+    const fingerprints: string[] = [];
+    for (const [index, anchor] of anchors.entries()) {
+      const label = anchors.length > 1 ? `锚[${String(index + 1)}]` : '锚';
+      if (anchor.kind !== 'rfc3161') {
+        statuses.push('unsupported');
+        contains.push(false);
+        problems.push({
+          code: 'ANCHOR_UNVERIFIED',
+          seq,
+          detail: `${label}：kind=${anchor.kind} 尚无验签器（本复核器只实现 RFC 3161）——锚定未证明`,
+        });
+        unproven.push(`anchor:${anchor.kind}(无验签器)`);
+        continue;
+      }
+      const verdict = Rfc3161Verifier.verify(
+        anchor.token,
+        payload,
+        anchorTrust === undefined ? {} : { trust: anchorTrust },
+      );
+      statuses.push(verdict.status);
+      contains.push(verdict.imprintMatched);
+      if (verdict.genTime !== undefined) genTimes.push(verdict.genTime);
+      if (verdict.signerFingerprint !== undefined) fingerprints.push(verdict.signerFingerprint);
+      for (const problem of verdict.problems) {
+        problems.push({ code: problem.code, seq, detail: `${label}：${problem.detail}` });
+      }
+      if (verdict.status !== 'verified') {
+        unproven.push(`anchor:${verdict.status}(${verdict.statusName})`);
+      }
+    }
+    const verified = statuses.length > 0 && statuses.every((status) => status === 'verified');
+    const containsDigest = contains.length > 0 && contains.every((matched) => matched);
+    const status = verified
+      ? 'verified'
+      : (statuses.find((entry) => entry !== 'verified') ?? 'malformed');
+    const genTime = genTimes[0];
+    const signerFingerprint = fingerprints[0];
+    if (verified) {
+      problems.push({
+        code: 'ANCHOR_VERIFIED',
+        seq,
+        detail:
+          `RFC 3161 令牌已验证：messageImprint 匹配 + CMS 签名在给定 TSA 信任输入下有效` +
+          (genTime !== undefined ? `（genTime=${genTime}）` : '') +
+          (signerFingerprint !== undefined ? `，signer=${signerFingerprint}` : ''),
+      });
+    }
+    return {
+      verified,
+      containsDigest,
+      status,
+      genTime,
+      signerFingerprint,
+      problems,
+      unproven,
+    };
   }
 
   /** 包级形状非法时的统一结论（ok/compliant 双 false，问题码可机读）。 */
@@ -296,12 +442,15 @@ export class AuditPacks {
    * @param pack 审计包。
    * @param trustStore 可选信任根（kid → 公钥）；给出时签名摘要会被真正验签。
    * @param expected 可选带外承诺：`{receiptCount, tailHash}` 或签发方产出的 `SignedReceiptSummary`。
+   * @param anchorTrust 可选 TSA 信任输入（SPKI PEM 或证书 PEM，复核方带外提供）；
+   *   给出时 RFC 3161 锚定会验 CMS 签名，缺省则锚定最多只能到 `ANCHOR_UNTRUSTED`。
    * @returns 整包结论（`compliant` = 链完整 + 全部锚定被验证 + 签名全部被检查且有效；空包恒 ok:false）。
    */
   public static verify(
     pack: AuditPack,
     trustStore?: TrustStore,
     expected?: AuditPackExpectation | SignedReceiptSummary,
+    anchorTrust?: Rfc3161TrustInput,
   ): AuditPackVerdict {
     // 公开 API 的运行时兜底：TS 调用方受类型保护，JS/HTTP 调用方不受——形状非法必须 fail-closed。
     if (!Shape.isObject(pack) || !Array.isArray(pack.receipts)) {
@@ -338,7 +487,12 @@ export class AuditPacks {
         });
         continue;
       }
-      const { verdict, problems: one } = AuditPacks.verifyOne(receipt, previousHash, i + 1, trustStore);
+      const { verdict, problems: one } = AuditPacks.verifyOne(receipt, {
+        previousHash,
+        expectedSeq: i + 1,
+        trustStore,
+        anchorTrust,
+      });
       verdicts.push(verdict);
       problems.push(...one);
       // 载荷不可规范化时 verifyOne 已记 NOT_CANONICAL；保持 previousHash 不动，
@@ -376,23 +530,21 @@ export class AuditPacks {
       AuditPacks.verifySummarySignature(expected, trustStore, problems);
     }
     const chainOkAll = verdicts.every((v) => v.chainOk);
-    // 2026-11-08 审计 P2：`anchored` 恒 false（无 CMS 验签器）⇒ 合规档恒不合规，
-    // 绝不再用「令牌包含载荷哈希」冒充外部锚定。
+    // `anchored` 只认 Rfc3161Verifier 的 verified 结论（imprint + CMS 签名都过）；
+    // 没有 TSA 信任输入 / 令牌畸形 / 签名不符都令其为 false。
     const anchoredAll = receipts.length > 0 && verdicts.length === receipts.length && verdicts.every((v) => v.anchored);
     const signedAll = verdicts.length > 0 && verdicts.every((v) => v.signatureChecked && v.signatureValid === true);
     // 问题分两层：结构类（链/哈希/验签/形状）决定 ok；合规档类（锚定/来源未证明）只压 compliant——
     // 一条「链完整但没锚定」的包是**真包**（ok），只是不满足合规档。
     const structural = problems.filter(
-      (p) =>
-        p.code !== 'NOT_ANCHORED' &&
-        p.code !== 'ANCHOR_MISMATCH' &&
-        p.code !== 'ANCHOR_UNVERIFIED' &&
-        p.code !== 'UNPROVEN_ORIGIN',
+      (p) => !AuditPacks.ANCHOR_PROBLEM_CODES.has(p.code) && p.code !== 'UNPROVEN_ORIGIN',
     );
+    // ANCHOR_VERIFIED 是正面的机读记录，不是「待修问题」——不参与 compliant 的阻塞判断。
+    const blocking = problems.filter((p) => p.code !== 'ANCHOR_VERIFIED');
     return {
       ok: structural.length === 0 && chainOkAll,
       receiptCount: receipts.length,
-      compliant: problems.length === 0 && chainOkAll && anchoredAll && signedAll,
+      compliant: blocking.length === 0 && chainOkAll && anchoredAll && signedAll,
       signatureChecked: verdicts.length > 0 && verdicts.every((v) => v.signatureChecked),
       problems,
       verdicts,

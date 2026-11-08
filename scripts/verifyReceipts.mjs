@@ -7,7 +7,10 @@
  * 「第三方能否离线复核」的可行性证明（`m5-offline-verify`），也是给外部复核者
  * 的参考实现；docs/RECEIPTS.md 记录与签发方实现的字段/字节对齐点。
  *
- * 零出网：不 import http/net/tls/fetch；锚定只做形态与内嵌哈希匹配。
+ * 零出网：不 import http/net/tls/fetch。**锚定不做 TSA 验签**：独立实现只做「令牌字节里是否含本回执
+ * 载荷哈希」的形态 sanity，因此 anchored 恒 false、compliant 不可达，并在 warnings 里显式报
+ * ANCHOR_UNVERIFIED。要真验签（messageImprint + CMS 签名）请用内核 AuditPacks.verify(..., anchorTrust)；
+ * 本 CLI 的可信度来自不复用被复核方代码路径。
  *
  * 用法：
  *   node scripts/verifyReceipts.mjs <auditPack.json> [trustStore.json]
@@ -104,6 +107,7 @@ if (receipts.length === 0) {
 }
 
 const problems = [];
+const warnings = [];
 const verdicts = [];
 let previous = GENESIS;
 receipts.forEach((receipt, index) => {
@@ -138,9 +142,34 @@ receipts.forEach((receipt, index) => {
       problems.push({ code: 'UNPROVEN_ORIGIN', seq, detail: `信任根缺 kid=${receipt.signature.kid}` });
     }
   }
-  const anchored = Array.isArray(receipt.anchors) && receipt.anchors.length > 0;
-  if (!anchored) problems.push({ code: 'NOT_ANCHORED', seq, detail: '无锚定（合规档必填）' });
-  verdicts.push({ seq, receiptId: receipt.payload.receiptId, signatureChecked, signatureValid, anchored });
+  // 锚定诚实化（2026-11-08 巡检 §5.3）：本 CLI 没有 CMS/TSA 验签器，**绝不把「有令牌」当「已锚定」。
+  // anchorTokenContainsDigest 只是形态 sanity（令牌字节里出现载荷哈希），不作为合规依据。
+  const anchorTokenPresent = Array.isArray(receipt.anchors) && receipt.anchors.length > 0;
+  const digestBytes = Buffer.from(hashOf(receipt.payload), 'hex');
+  const anchorTokenContainsDigest =
+    anchorTokenPresent &&
+    receipt.anchors.some((anchor) => {
+      if (typeof anchor?.token !== 'string') return false;
+      return Buffer.from(anchor.token, 'base64').includes(digestBytes);
+    });
+  if (!anchorTokenPresent) {
+    problems.push({ code: 'NOT_ANCHORED', seq, detail: '无锚定（合规档必填）' });
+  } else {
+    warnings.push({
+      code: 'ANCHOR_UNVERIFIED',
+      seq,
+      detail: '本 CLI 不做 RFC3161 验签：请用内核 AuditPacks.verify(..., anchorTrust) 复核锚定',
+    });
+  }
+  verdicts.push({
+    seq,
+    receiptId: receipt.payload.receiptId,
+    signatureChecked,
+    signatureValid,
+    anchored: false,
+    anchorTokenPresent,
+    anchorTokenContainsDigest,
+  });
 });
 
 const receiptCount = receipts.length;
@@ -152,6 +181,7 @@ const result = {
   receiptCount,
   signatureChecked: receiptCount > 0 && verdicts.every((v) => v.signatureChecked),
   problems,
+  warnings,
   verdicts,
 };
 console.log(JSON.stringify(result, null, 2));

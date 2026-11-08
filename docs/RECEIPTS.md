@@ -11,14 +11,15 @@
 签发：agent 动作 → ReceiptPayload → JCS 字节 → SHA256 = payloadHash
       ├─ previousReceiptHash = 上一条 payloadHash（创世 = 64 个 '0'）
       ├─ 有信任根：Ed25519(JCS 字节) → ReceiptSignature（kid + base64url）
-      └─ 有 TSA：RFC 3161 令牌（内嵌 payloadHash）→ ReceiptAnchor
+      └─ 有 TSA：RFC 3161 TimeStampToken（CMS SignedData + TSTInfo）→ ReceiptAnchor
 
 离线复核（零出网，两种实现互为对照）：
-  kernel/  AuditPacks.verify(pack, trustStore)      ← 与签发共享 JCS 实现
+  kernel/  AuditPacks.verify(pack, trustStore, expected?, anchorTrust?) ← 与签发共享 JCS 实现
   scripts/ verifyReceipts.mjs <pack> [trust.json] ← 独立实现（不 import 内核）
 两份实现均核对：seq 连续、前驱链接、payload 规范形态（JCS 幂等）、
 签名（仅当提供 trustStore——没查如实报 signatureChecked:false）、
-锚定（非空且令牌内嵌本回执哈希）。
+锚定（kernel 侧解析 TSTInfo.messageImprint、按需验 CMS 签名，见 §1.7；
+      scripts 侧目前仍只核 anchors 非空——见 §3 未实现项）。
 ```
 
 ### 1.1 签发侧持久化（M11 闭环）
@@ -67,7 +68,7 @@
 第三方复核：`AuditPacks.verify(pack, trust, summary)` 或独立实现
 `node scripts/verifyReceipts.mjs pack.json trust.json`。缺省目录
 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>`；有 `summary` 时尾条被改/删会由
-`EXPECTED_MISMATCH` 检出。
+`EXPECTED_MISMATCH` 检出。要做锚定验签，需给第 4 参 `anchorTrust`（见 §1.7）。
 
 ### 1.4 单文件审计包（M16）
 
@@ -108,6 +109,41 @@ JCS(交付对象) → gzip（缺省开）→ [口令加密: scrypt(N=2^15,r=8,p=
 - 诚实边界：加密护机密性；口令强度是交付方责任；scrypt 参数随 manifest 明文记录
   （非机密），复核方零出网可解。
 
+### 1.7 锚定验证（RFC 3161：imprint 重算 + CMS 验签）
+
+`ReceiptAnchor.token` 存的是 TimeStampResp 原始字节（base64）。复核时
+`Rfc3161Verifier.verify(token, payload, { trust })` 会：
+
+- 解析 `TimeStampResp`（PKIStatusInfo.status；0/1 之外如实报拒绝原因，不猜）；
+- 解析 `TimeStampToken` 的 CMS `SignedData` → `eContent`（TSTInfo DER）；
+- 按 TSTInfo 声明的摘要算法（SHA-256/384/512）**重算 payload 摘要**，与
+  `messageImprint.hashedMessage` 逐字节比较（不是字节包含）；
+- 有 `signedAttrs`：签名覆盖 DER `SET OF signedAttrs`，且 `messageDigest` 必须等于
+  `hash(eContent)`；无 `signedAttrs`：签名覆盖 eContent 原始字节；
+- 用调用方**带外**提供的 TSA 信任输入验证 CMS 签名（RSA-PKCS#1 v1.5 / ECDSA）。
+
+```ts
+// 复核方从自己信任的通道拿 TSA SPKI PEM（或证书 PEM），不采信包内材料
+const verdict = AuditPacks.verify(pack, receiptTrust, undefined, {
+  kind: 'spki',
+  publicKeyPem: tsaSpkiPem,
+});
+// 单令牌：Rfc3161Verifier.verify(token, payloadBytes, { trust })
+```
+
+结论口径（fail-closed）：`verified` 只在「imprint 匹配 + 签名验证通过」时给出；
+畸形 ⇒ `ANCHOR_MALFORMED`，摘要不符 ⇒ `ANCHOR_IMPRINT_MISMATCH`，签名不符 ⇒
+`ANCHOR_SIGNATURE_INVALID`，算法不认识（只支持 SHA-256/384/512、RSA-PKCS#1、
+ECDSA）⇒ `ANCHOR_UNSUPPORTED_HASH`，没给信任输入 ⇒ `ANCHOR_UNTRUSTED`
+（`anchored:false`）。`anchorTokenContainsDigest` 现在表示「解析出的 imprint 等于
+载荷摘要」——`token = base64(digest)` 这类伪造令牌为 false。
+
+**不验证**（如实清单）：TSA 证书链 / 有效期 / CRL / OCSP；TSA policy 与
+EKU(id-kp-timeStamping)；nonce 回验与时间精度声明。信任输入是复核方的信任决策：
+给了 SPKI/证书只证明「该密钥签了这份 TSTInfo」，不证明该密钥属于合规 TSA。
+独立 CLI（`scripts/verifyReceipts.mjs`）尚未接入该验证器，仍把非空 anchors 记为
+`anchored`——以 kernel 复核器为准（见 §3）。
+
 ## 2. 逐字段映射
 
 | 草案概念（ACTA-RECEIPTS） | 本实现（`src/contracts/ports/receipts/`） | 一致性说明 |
@@ -118,7 +154,7 @@ JCS(交付对象) → gzip（缺省开）→ [口令加密: scrypt(N=2^15,r=8,p=
 | 信封 `{payload, signature, anchors}` | `ActionReceipt`（三键同形） | 一致 |
 | 签名算法（EdDSA）+ `kid` | `ReceiptSignature { alg:'EdDSA', kid, value }` | value = 对**裸 payload 字节**的 Ed25519（非 JWS signing input——首版口径错误被 m5-tamper-detect 抓出并修正） |
 | 信任根按 `kid` 查公钥 | 复核方 `TrustStore`（kid → SPKI PEM） | 签发方无权指定复核方信任根 |
-| RFC 3161 锚定（必填） | `ReceiptAnchor { kind:'rfc3161', token }`；`Rfc3161Anchor`（最小 TSQ，certReq=true） | 离线复核校验令牌内嵌 payloadHash（形态级）；**完整 CMS 验签未实现**（见 §3） |
+| RFC 3161 锚定（必填） | `ReceiptAnchor { kind:'rfc3161', token }`；`Rfc3161Anchor`（最小 TSQ，certReq=true）；`Rfc3161Verifier`（§1.7） | 复核解析 TimeStampResp/TSTInfo/CMS 并**重算 imprint**；调用方给 TSA 信任输入（SPKI/证书）时**验 CMS 签名**；未给信任输入 ⇒ `ANCHOR_UNTRUSTED`（`anchored:false`，见 §3） |
 | 无锚即不合规 | 复核器 `anchored:false` ⇒ `compliant:false` | 一致 |
 | 签名「没查 ≠ 查过」 | `signatureChecked:false`（无信任根时） | 一致（继承 provenanceIssuer 纪律） |
 | 查无依据申报 | `UNPROVEN_ORIGIN` + `unproven[]` | 一致 |
@@ -127,7 +163,7 @@ JCS(交付对象) → gzip（缺省开）→ [口令加密: scrypt(N=2^15,r=8,p=
 
 | 项 | 草案要求 | 现状 | 补齐路径 |
 | -- | -------- | ---- | -------- |
-| **RFC 3161 令牌完整验证** | 复核时验 CMS 签名与 TSA 证书链 | 只做形态 + 内嵌哈希匹配 | 引入 ASN.1/CMS 解析（零依赖手写或接受新依赖，需权衡） |
+| **RFC 3161 令牌完整验证** | 复核时验 CMS 签名与 TSA 证书链 | **已实现**：TimeStampResp/TSTInfo/CMS 解析 + imprint 重算 + CMS 签名验签（信任输入由复核方给 SPKI/证书，§1.7）；**未实现**：证书链/有效期/CRL/OCSP、TSA policy/EKU、nonce 与时间精度；独立 CLI 仍未接入验签器（只核 anchors 非空） | 证书链校验需要 CA/CRL 信任材料与策略；CLI 接入需先把 `Rfc3161Verifier` 暴露到脚本可 import 的稳定面 |
 | **保留期（retention）** | 法规下限（EU ≥6 个月，HIPAA 6 年） | 无——存储策略属使用方 | 提供 pack 导出 + 文档建议；不代管存储 |
 | **witness quorum** | 多见证人锚定 | 单 TSA | `AnchorPort` 已是数组语义，扩展为多源聚合即可 |
 | **counterparty binding** | `counterparty_binding.envelope_hash`（跨 agent 委托绑定） | 无 | A2A 按 v1.0 重基时一并设计 |
