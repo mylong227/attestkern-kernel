@@ -1,0 +1,6 @@
+INFO boot ok
+WARN disk 81%
+ERROR db timeout
+INFO serve :8080
+WARN slow query 900ms
+ERROR cache miss burst
