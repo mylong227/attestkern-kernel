@@ -377,6 +377,7 @@
     "stress": "vitest run --config vitest.stress.config.ts",
     "smoke": "npm run build && node examples/headless.mjs && node examples/embed.mjs",
     "sandbox:canary": "node scripts/sandboxCanary.mjs --real",
+    "cross:check": "node scripts/crossRepoCheck.mjs",
     "bench": "npm run build && node --expose-gc scripts/bench/run.mjs",
     "api:check": "node scripts/apiSurface.mjs --check",
     "boundary:check": "node scripts/boundaryCheck.mjs",
@@ -387,7 +388,7 @@
     "arch:update": "node scripts/archCheck.mjs --update",
     "style:check": "node scripts/styleCheck.mjs",
     "doc:check": "node scripts/docCountsCheck.mjs",
-    "verify": "npm run typecheck && npm run typecheck:tests && npm run boundary:check && npm run arch:check && npm run style:check && npm run maturity:check && npm run wiring:check && npm run build && npm run coverage && npm run doc:check && npm run stress && npm run api:check && npm run view:check && npm run plan:check",
+    "verify": "npm run typecheck && npm run typecheck:tests && npm run boundary:check && npm run arch:check && npm run style:check && npm run maturity:check && npm run wiring:check && npm run build && npm run coverage && npm run doc:check && npm run stress && npm run api:check && npm run view:check && npm run plan:check && npm run cross:check",
     "prepack": "npm run build && node scripts/exportsClosure.mjs",
     "typecheck:tests": "tsc -p tsconfig.test.json --noEmit",
     "maturity:check": "node scripts/maturityCheck.mjs"
