@@ -1,4 +1,5 @@
 import type { ModelMessage, ModelPort } from '../../contracts/ports/model/model.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import { ReasoningBudget } from '../util/reasoningBudget.ts';
 
 /**
@@ -44,18 +45,22 @@ export class GoalChecker {
     if (context?.mechanicallyVerified === false) {
       return {
         achieved: false,
-        raw: '机械证据未通过：本回合没有成功的工具结果，不调用模型判定达成。',
+        raw: HarnessTexts.goal('mechanicalFailure'),
       };
     }
     const evidence =
       context?.evidence === undefined || context.evidence === ''
         ? ''
-        : `\n\n可复核的成功工具：\n${context.evidence}`;
+        : HarnessTexts.goal('evidenceSection', { evidence: context.evidence });
     const messages: ModelMessage[] = [
-      { role: 'system', content: CHECKER_SYSTEM },
+      { role: 'system', content: HarnessTexts.goal('checkerSystem') },
       {
         role: 'user',
-        content: `目标：\n${goal}\n\n最近的进展：\n${progress || '（无产出）'}${evidence}\n\n目标是否已完全达成？只回答 YES 或 NO，并附一句理由。`,
+        content: HarnessTexts.goal('checkerUser', {
+          goal,
+          progress: progress === '' ? HarnessTexts.goal('noProgress') : progress,
+          evidence,
+        }),
       },
     ];
     const output = await this.model.generate({
@@ -91,9 +96,3 @@ export class GoalChecker {
     return !/(\bnot\b|n't|未|不|否)/iu.test(firstLine);
   }
 }
-
-/** 判定系统提示：约束输出格式，强调「可验证」而非「声称完成」。 */
-const CHECKER_SYSTEM =
-  '你是目标达成度评审。判断给定目标是否已被最近一轮产出完全且可验证地达成。' +
-  '只输出一行：YES 或 NO，其后跟一句简短理由。' +
-  '除非目标被实际完成且可验证，否则回答 NO（例如仅声称完成、或只完成部分、或仍需人工确认，均判 NO）。';

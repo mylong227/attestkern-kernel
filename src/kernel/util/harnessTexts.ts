@@ -54,6 +54,13 @@ const harnessTextsShape = Shape.objectOf({
     argsTruncated: Shape.isString,
     neutralizedDelimiter: Shape.isString,
   }),
+  goal: Shape.objectOf({
+    checkerSystem: Shape.isString,
+    checkerUser: Shape.isString,
+    evidenceSection: Shape.isString,
+    noProgress: Shape.isString,
+    mechanicalFailure: Shape.isString,
+  }),
 });
 
 /** 从形状守卫提取已收窄类型。 */
@@ -73,6 +80,9 @@ export type ChecklistTextKey = keyof HarnessTextsData['checklist'];
 
 /** Guardian 审查提示文案键。 */
 export type GuardianTextKey = keyof HarnessTextsData['guardian'];
+
+/** 目标达成评审文案键。 */
+export type GoalTextKey = keyof HarnessTextsData['goal'];
 
 /**
  * 内核固定文案目录（`defaults/harness-texts.json`）。
@@ -95,7 +105,7 @@ export class HarnessTexts {
     if (!harnessTextsShape(raw)) {
       throw new Error(
         '内建文案数据形状不符：defaults/harness-texts.json（缺键/错型）。' +
-          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian 八段补齐。',
+          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal 九段补齐。',
       );
     }
     HarnessTexts.data = raw;
@@ -166,6 +176,11 @@ export class HarnessTexts {
     return Array.isArray(value)
       ? HarnessTexts.render(value, values)
       : HarnessTexts.replace(value, values);
+  }
+
+  /** 目标达成评审文案。 */
+  public static goal(key: GoalTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().goal[key], values);
   }
 
   /** 逐行拼接并替换模板变量。 */
