@@ -5,6 +5,7 @@ import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
 import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
 import { PosixShell } from '../../util/posixShell.ts';
+import { PathBoundary } from '../../util/pathBoundary.ts';
 import { HostCommandBuilder } from './hostCommandBuilder.ts';
 
 /** 默认镜像（推荐 Node 工具链齐备的 alpine 变体；可用 `OMNI_CONTAINER_IMAGE` 覆盖）。 */
@@ -221,28 +222,28 @@ export class ContainerSandbox implements SandboxPort {
   }
 
   /**
-   * 判断目标路径是否落在 workspace 内（`resolve` 后做前缀比较；Windows 大小写不敏感）。
+   * 判断目标路径是否落在 workspace 内（委托 {@link PathBoundary}，即 `WorkspaceGuard` 语义）。
    *
-   * 容器只 bind 挂载 workspace，宿主其它路径在容器内根本不可见；这里在**词法层**先行拒绝，
+   * 容器只 bind 挂载 workspace，宿主其它路径在容器内根本不可见；这里在**门禁层**先行拒绝，
    * 是为了在进入容器前就把「注定越界」的读写动作挡掉并给出可读原因。
+   *
+   * 2026-11-08 审计 P1：本方法此前是第三份手写路径包含实现（词法 + 小写前缀），只能拦词法越界；
+   * 工作区内的软链 / junction 指向工作区外时会被判「在区内」。现委托 `PathBoundary.contains`
+   * （→ `WorkspaceGuard`：realpath 逃逸 + Windows 大小写折叠），容器挂载面与门禁面口径一致。
    * @param workspaceRoot 工作区根。
    * @param target 待判定路径（绝对路径或以 workspace 为基准的相对路径）。
    * @returns 位于 workspace 内（含根本身）时 true。
    */
   public static isInsideWorkspace(workspaceRoot: string, target: string): boolean {
     const root = resolve(workspaceRoot);
-    const resolved = resolve(root, target);
-    if (resolved === root) {
-      return true;
-    }
-    const prefix = root.endsWith(sep) ? root : `${root}${sep}`;
-    const candidate = process.platform === 'win32' ? resolved.toLowerCase() : resolved;
-    const base = process.platform === 'win32' ? prefix.toLowerCase() : prefix;
-    return candidate.startsWith(base);
+    return PathBoundary.contains(root, resolve(root, target));
   }
 
   /**
    * 把宿主 cwd 映射成容器内工作目录（`/workspace` 或 `/workspace/<rel>`，rel 用 `/` 分隔）。
+   *
+   * 2026-11-08 审计 P1：越界判定经 {@link isInsideWorkspace} 委托 `PathBoundary`，软链 / junction
+   * 指向工作区外的 cwd 也会被拒（容器内的 `/workspace` 只映射宿主工作区，这类 cwd 在容器里不存在）。
    * @param workspaceRoot 工作区根。
    * @param cwd 宿主 cwd（可相对 workspace）。
    * @returns 容器内工作目录。

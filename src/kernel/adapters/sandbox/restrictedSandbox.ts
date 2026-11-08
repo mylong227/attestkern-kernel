@@ -1,6 +1,5 @@
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
-import { dangerousCommands } from './dangerousCommands.ts';
-import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
+import { CommandPolicy } from './commandPolicy.ts';
 
 /** 受限沙箱选项（G4：restricted profile = 强化策略后端）。 */
 export interface RestrictedSandboxOptions {
@@ -53,26 +52,37 @@ const EXTRA_RESTRICTED: readonly RegExp[] = [
   /\bdd\s+if=/i,
 ];
 
-/** 受限沙箱适配器：policy 全部规则 + 网络外联/提权命令黑名单，命中即拒绝（fail-closed）。 */
+/** 网络外联工具（命中任一规则时用于把拒绝归到 `network` 类别）。 */
+const NETWORK_TOOL = /\b(?:curl|wget|nc|ncat|ssh|scp)\b/iu;
+
+/**
+ * 受限沙箱适配器：policy 全部规则 + 网络外联/提权命令黑名单，命中即拒绝（fail-closed）。
+ *
+ * 2026-11-08 审计 P2（第二份手写 ⇒ 一个共享类）：本类原先与 `PolicySandbox` 各自实现
+ * `patterns` 数组、`checkCommand` 循环与 `checkPath`（并已漂移：只有本类做网络分类、只有 policy
+ * 追加提示）。现判定逻辑收敛到 {@link CommandPolicy}，本类只提供「restricted 档的参数组合」：
+ * 默认黑名单 + {@link EXTRA_RESTRICTED} + 用户正则，网络分类开启，提示关闭——文案前缀
+ * `受限沙箱命中规则: ` 与类别（`network` / `command`）字节不变。
+ */
 export class RestrictedSandbox implements SandboxPort {
   /** 适配器名，与端口契约一致：固定为 'restricted'。 */
   public readonly name = 'restricted';
 
-  /** 工作区路径守卫（白名单判定委托给它）。 */
-  private readonly guard: WorkspaceGuard;
-  /** 危险命令匹配集（默认黑名单子串短语 + 受限强化正则 + 用户扩展正则）。 */
-  private readonly patterns: readonly (string | RegExp)[];
+  /** 命令策略（强化黑名单 + 网络分类 + 路径白名单的唯一实现）。 */
+  private readonly policy: CommandPolicy;
 
   /**
    * @param options 受限沙箱选项（工作区根目录与额外危险模式）。
    */
   public constructor(options: RestrictedSandboxOptions) {
-    this.guard = new WorkspaceGuard(options.workspaceRoot);
-    this.patterns = [
-      ...dangerousCommands.defaults(),
-      ...EXTRA_RESTRICTED,
-      ...(options.extraPatterns ?? []),
-    ];
+    this.policy = new CommandPolicy({
+      workspaceRoot: options.workspaceRoot,
+      reasonPrefix: '受限沙箱命中规则: ',
+      extraRules: EXTRA_RESTRICTED,
+      networkClassifier: (command) => RestrictedSandbox.isNetworkCommand(command),
+      guidance: false,
+      extraPatterns: options.extraPatterns,
+    });
   }
 
   /** 裁决动作。
@@ -80,39 +90,15 @@ export class RestrictedSandbox implements SandboxPort {
    * @returns 决策结果：命令走强化黑名单、路径走白名单，命中即 fail-closed 拒绝。
    */
   public async check(action: SandboxAction): Promise<SandboxDecision> {
-    if (action.kind === 'command') {
-      return this.checkCommand(action.target);
-    }
-    return this.checkPath(action.target);
+    return this.policy.check(action);
   }
 
-  /** 命令门禁：命中危险/网络模式即拒绝并归类。
-   * @param command 待检查的命令串。
-   * @returns 决策结果（网络工具命中归 'network'，其余归 'command'）。
+  /**
+   * 命令是否属网络外联工具（决定拒绝类别，不决定拦不拦）。
+   * @param command 原始命令串。
+   * @returns 命中 `curl|wget|nc|ncat|ssh|scp` 时为 true。
    */
-  private checkCommand(command: string): SandboxDecision {
-    const normalized = dangerousCommands.normalize(command);
-    const networkHit = /\b(?:curl|wget|nc|ncat|ssh|scp)\b/i.test(command);
-    for (const pattern of this.patterns) {
-      const hit =
-        typeof pattern === 'string' ? normalized.includes(pattern) : pattern.test(command);
-      if (hit) {
-        const label = typeof pattern === 'string' ? pattern : pattern.source;
-        const category = networkHit ? 'network' : 'command';
-        return { allowed: false, reason: `受限沙箱命中规则: ${label}`, category };
-      }
-    }
-    return { allowed: true };
-  }
-
-  /** 路径门禁：工作区外即拒绝。
-   * @param target 待检查的路径。
-   * @returns 决策结果（越界时附 'path' 类别）。
-   */
-  private checkPath(target: string): SandboxDecision {
-    if (this.guard.isInside(target)) {
-      return { allowed: true };
-    }
-    return { allowed: false, reason: `路径越界: ${target}`, category: 'path' };
+  private static isNetworkCommand(command: string): boolean {
+    return NETWORK_TOOL.test(command);
   }
 }
