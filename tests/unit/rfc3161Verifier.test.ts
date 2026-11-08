@@ -102,6 +102,80 @@ test('rfc3161-untrusted：imprint 匹配但无信任输入 ⇒ untrusted（绝�
   assert.ok(verdict.problems.some((problem) => problem.code === 'ANCHOR_UNTRUSTED'));
 });
 
+test('rfc3161-nonce：expectedNonce 匹配 ⇒ verified；缺失/不等 ⇒ ANCHOR_NONCE_MISMATCH', () => {
+  const payload = Buffer.from('nonce-payload');
+  const eContent = TstFixture.tstInfo({
+    hashedMessage: TstFixture.digest('sha256', payload),
+    nonce: 42,
+  });
+  const signature = cryptoSign('sha256', eContent, rsaKeys.privateKey);
+  const token = TstFixture.token({ eContent, signature }).toString('base64');
+  const trust = { kind: 'spki' as const, publicKeyPem: rsaPublicKeyPem };
+
+  const verified = Rfc3161Verifier.verify(token, payload, { trust, expectedNonce: '42' });
+  assert.equal(verified.status, 'verified');
+  assert.equal(verified.nonceChecked, true);
+  assert.equal(verified.nonceMatched, true);
+  assert.equal(verified.nonce, '2a');
+
+  const mismatch = Rfc3161Verifier.verify(token, payload, { trust, expectedNonce: '43' });
+  assert.equal(mismatch.status, 'untrusted');
+  assert.equal(mismatch.nonceMatched, false);
+  assert.ok(mismatch.problems.some((problem) => problem.code === 'ANCHOR_NONCE_MISMATCH'));
+
+  const noNonce = Rfc3161Verifier.verify(
+    TstFixture.token({
+      eContent: TstFixture.tstInfo({ hashedMessage: TstFixture.digest('sha256', payload) }),
+      signature,
+    }).toString('base64'),
+    payload,
+    { trust, expectedNonce: '42' },
+  );
+  assert.equal(noNonce.status, 'untrusted');
+  assert.ok(noNonce.problems.some((problem) => problem.code === 'ANCHOR_NONCE_MISMATCH'));
+});
+
+test('rfc3161-time：未来 genTime 超偏移 / 超过 maxAge ⇒ ANCHOR_TIME_INVALID', () => {
+  const payload = Buffer.from('time-payload');
+  const trust = { kind: 'spki' as const, publicKeyPem: rsaPublicKeyPem };
+  const future = TstFixture.tstInfo({
+    hashedMessage: TstFixture.digest('sha256', payload),
+    genTime: '20990101000000Z',
+  });
+  const futureVerdict = Rfc3161Verifier.verify(
+    TstFixture.token({ eContent: future, signature: cryptoSign('sha256', future, rsaKeys.privateKey) }).toString('base64'),
+    payload,
+    { trust },
+  );
+  assert.equal(futureVerdict.status, 'untrusted');
+  assert.ok(futureVerdict.problems.some((problem) => problem.code === 'ANCHOR_TIME_INVALID'));
+
+  const old = TstFixture.tstInfo({
+    hashedMessage: TstFixture.digest('sha256', payload),
+    genTime: '20200101000000Z',
+  });
+  const oldVerdict = Rfc3161Verifier.verify(
+    TstFixture.token({ eContent: old, signature: cryptoSign('sha256', old, rsaKeys.privateKey) }).toString('base64'),
+    payload,
+    { trust, maxAgeMs: 1_000 },
+  );
+  assert.equal(oldVerdict.status, 'untrusted');
+  assert.ok(oldVerdict.problems.some((problem) => problem.code === 'ANCHOR_TIME_INVALID'));
+
+  const precise = TstFixture.tstInfo({
+    hashedMessage: TstFixture.digest('sha256', payload),
+    genTime: '20261108120000.123Z',
+  });
+  const preciseVerdict = Rfc3161Verifier.verify(
+    TstFixture.token({ eContent: precise, signature: cryptoSign('sha256', precise, rsaKeys.privateKey) }).toString('base64'),
+    payload,
+    { trust, now: new Date('2026-11-08T12:00:00.500Z') },
+  );
+  assert.equal(preciseVerdict.status, 'verified');
+  assert.equal(preciseVerdict.genTimePrecisionMs, 1);
+  assert.equal(preciseVerdict.genTimeAgeMs, 377);
+});
+
 test('rfc3161-verified-rsa：真实 RSA-SHA256/384/512 签名 + imprint 匹配 ⇒ verified', () => {
   const cases = [
     { hash: 'sha256' as const, hashOid: TstFixture.SHA256_OID, signatureOid: TstFixture.RSA_SHA256_OID },

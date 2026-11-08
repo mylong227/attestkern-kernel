@@ -7,15 +7,70 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, sign as cryptoSign } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Jcs, ReceiptChain } from '../../src/receipts.ts';
+import { TestX509 } from '../unit/rfc3161CertificateFixture.ts';
+import { TstFixture } from '../unit/rfc3161Fixture.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
+test('verifyReceipts.mjs：--tsa-trust 走真实 CMS 验签 ⇒ anchored:true（不再 ANCHOR_UNVERIFIED）', () => {
+  const payload = {
+    seq: 1,
+    previousReceiptHash: ReceiptChain.GENESIS,
+    receiptId: 'receipt-cli-tsa',
+  };
+  const payloadBytes = Buffer.from(Jcs.serialize(payload), 'utf8');
+  const leaf = TestX509.selfSigned({ commonName: 'TSA', serial: 42 });
+  const eContent = TstFixture.tstInfo({
+    hashedMessage: TstFixture.digest('sha256', payloadBytes),
+  });
+  const token = TstFixture.token({
+    eContent,
+    signature: cryptoSign('sha256', eContent, leaf.keys.privateKey),
+  }).toString('base64');
+  const pack = {
+    issuerId: 'test-issuer',
+    exportedAt: '2026-11-08T00:00:00.000Z',
+    receipts: [
+      {
+        payload,
+        signature: null,
+        anchors: [{ kind: 'rfc3161', anchoredAt: '2026-11-08T00:00:00.000Z', token }],
+      },
+    ],
+  };
+  const dir = mkdtempSync(join(tmpdir(), 'omni-verify-receipts-tsa-'));
+  try {
+    const packPath = join(dir, 'audit-pack.json');
+    const trustPath = join(dir, 'tsa.pem');
+    writeFileSync(packPath, `${JSON.stringify(pack, null, 2)}\n`, 'utf8');
+    writeFileSync(trustPath, leaf.pem, 'utf8');
+    const stdout = execFileSync(
+      process.execPath,
+      [join(ROOT, 'scripts/verifyReceipts.mjs'), packPath, '--tsa-trust', trustPath],
+      { encoding: 'utf8' },
+    );
+    const result = JSON.parse(stdout) as {
+      ok: boolean;
+      complaints?: unknown;
+      problems: readonly { code: string }[];
+      warnings: readonly { code: string }[];
+      verdicts: readonly { anchored: boolean; anchorStatus?: string }[];
+    };
+    assert.equal(result.ok, true, JSON.stringify(result.problems));
+    assert.equal(result.verdicts[0]?.anchored, true);
+    assert.equal(result.verdicts[0]?.anchorStatus, 'verified');
+    assert.ok(!result.warnings.some((warning) => warning.code === 'ANCHOR_UNVERIFIED'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test('verifyReceipts.mjs：非空审计包离线复核通过（P0 回归：Jcs is not defined）', () => {
   const payload = {

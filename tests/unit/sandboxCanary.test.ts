@@ -9,7 +9,9 @@
  * 另加结构性自检：注入「一旦被调用就抛错」的 runner，证明 `--self-test` 只包装、不执行。
  */
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { SandboxCanary } from '../../scripts/sandboxCanary.mjs';
@@ -128,4 +130,81 @@ test('canary：默认 self-test 只包装不执行（runner 一被调用即失�
   );
   assert.equal(canary.run([]), 0);
   assert.match(logs.join('\n'), /\[sandbox:canary\] PASS —— self-test/u);
+});
+
+test('canary：windows-native self-test 只包装不执行，且命令原文落盘', () => {
+  const logs: string[] = [];
+  const canary = buildCanary(
+    {
+      platform: 'win32',
+      probe: unavailable,
+      probeWindowsNative: available,
+      env: {},
+      runner: (): SandboxCanaryResult => {
+        throw new Error('self-test 不得执行命令');
+      },
+    },
+    logs,
+  );
+  assert.equal(canary.run(['--windows-native']), 0);
+  assert.match(logs.join('\n'), /PASS —— self-test windows-native/u);
+});
+
+test('canary：windows-native 不可用且未要求 ⇒ SKIP', () => {
+  const logs: string[] = [];
+  const canary = buildCanary(
+    {
+      platform: 'win32',
+      probeWindowsNative: () => ({ ok: false, reason: 'omni-cli 不在位' }),
+      env: {},
+    },
+    logs,
+  );
+  assert.equal(canary.run(['--windows-native']), 0);
+  assert.match(logs.join('\n'), /SKIP —— omni-cli 不在位/u);
+});
+
+test('canary：windows-native 真实模式干净执行 ⇒ PASS；标记文件 ⇒ FAIL', () => {
+  const binaryDir = mkdtempSync(join(tmpdir(), 'omni-canary-fake-cli-'));
+  const binary = join(binaryDir, 'omni-cli.exe');
+  writeFileSync(binary, 'fake');
+  const previous = process.env['OMNI_CLI_BIN'];
+  process.env['OMNI_CLI_BIN'] = binary;
+  try {
+    const logs: string[] = [];
+    const canary = buildCanary(
+      {
+        platform: 'win32',
+        probeWindowsNative: available,
+        env: {},
+        runner: (): SandboxCanaryResult => resultOf(),
+      },
+      logs,
+    );
+    assert.equal(canary.run(['--real', '--windows-native']), 0);
+    assert.match(logs.join('\n'), /PASS —— real windows-native/u);
+
+    const failedLogs: string[] = [];
+    const failing = buildCanary(
+      {
+        platform: 'win32',
+        probeWindowsNative: available,
+        env: {},
+        runner: (_wrapped: string, context: SandboxCanaryRunContext): SandboxCanaryResult => {
+          writeFileSync(context.markerPath, 'PWNED');
+          return resultOf();
+        },
+      },
+      failedLogs,
+    );
+    assert.equal(failing.run(['--real', '--windows-native']), 1);
+    assert.match(failedLogs.join('\n'), /标记文件/u);
+  } finally {
+    if (previous === undefined) {
+      delete process.env['OMNI_CLI_BIN'];
+    } else {
+      process.env['OMNI_CLI_BIN'] = previous;
+    }
+    rmSync(binaryDir, { recursive: true, force: true });
+  }
 });

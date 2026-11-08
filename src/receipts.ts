@@ -13,6 +13,17 @@ export { Jcs, JcsError } from './kernel/receipts/jcs.ts';
 export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner.ts';
 export { Rfc3161Anchor } from './kernel/receipts/anchors/rfc3161Anchor.ts';
 export { Rfc3161Verifier } from './kernel/receipts/anchors/rfc3161Verifier.ts';
+export { Rfc3161Revocation } from './kernel/receipts/anchors/rfc3161Revocation.ts';
+export { ReceiptPolicy } from './kernel/receipts/receiptPolicy.ts';
+export type {
+  ReceiptPolicyOptions,
+  ReceiptWitnessQuorum,
+} from './kernel/receipts/receiptPolicy.ts';
+export type {
+  Rfc3161RevocationEvidence,
+  Rfc3161RevocationInput,
+  Rfc3161RevocationVerdict,
+} from './kernel/receipts/anchors/rfc3161Revocation.ts';
 export { Rfc3161CertificateChain } from './kernel/receipts/anchors/rfc3161CertificateChain.ts';
 export type {
   Rfc3161ChainInput,

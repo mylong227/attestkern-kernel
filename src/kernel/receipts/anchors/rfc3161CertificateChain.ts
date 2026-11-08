@@ -71,6 +71,10 @@ export interface Rfc3161ChainVerdict {
   readonly depth: number;
   /** 失败原因（`ok` 为 true 时为空）。 */
   readonly detail: string | undefined;
+  /** 叶子证书 PEM（通过时给出；吊销检查需要）。 */
+  readonly leafCertificatePem?: string | undefined;
+  /** 直接签发者证书 PEM（通过时给出；CRL/OCSP 验签需要）。 */
+  readonly issuerCertificatePem?: string | undefined;
 }
 
 /** 一条已解析的证书（X509Certificate + DER）。 */
@@ -224,6 +228,10 @@ export class Rfc3161CertificateChain {
       rootFingerprint: Rfc3161CertificateChain.spkiFingerprint(root.certificate.publicKey),
       depth: path.length,
       detail: undefined,
+      leafCertificatePem: leaf.certificate.toString(),
+      ...(path[1] !== undefined
+        ? { issuerCertificatePem: path[1].certificate.toString() }
+        : {}),
     };
   }
 

@@ -173,10 +173,10 @@ TSTInfo」，不证明该密钥属于合规 TSA——要做链校验请用 kind:
 
 | 项 | 草案要求 | 现状 | 补齐路径 |
 | -- | -------- | ---- | -------- |
-| **RFC 3161 令牌完整验证** | 复核时验 CMS 签名与 TSA 证书链 | **已实现**：TimeStampResp/TSTInfo/CMS 解析 + imprint 重算 + CMS 签名验签 + **证书链**（`kind:'chain'`：逐级签名 / genTime 时刻有效期 / EKU critical / keyUsage / 可选 policy / 叶子非 CA，§1.7）；**未实现**：CRL/OCSP 吊销、完整 RFC 5280 策略链、nonce 与时间精度；独立 CLI 仍未接入验签器（只核 anchors 非空） | 吊销结论由调用方带外提供（离线复核器不出网）；CLI 接入需先把 `Rfc3161Verifier` 暴露到脚本可 import 的稳定面 |
-| **保留期（retention）** | 法规下限（EU ≥6 个月，HIPAA 6 年） | 无——存储策略属使用方 | 提供 pack 导出 + 文档建议；不代管存储 |
-| **witness quorum** | 多见证人锚定 | 单 TSA | `AnchorPort` 已是数组语义，扩展为多源聚合即可 |
-| **counterparty binding** | `counterparty_binding.envelope_hash`（跨 agent 委托绑定） | 无 | A2A 按 v1.0 重基时一并设计 |
+| **RFC 3161 令牌完整验证** | 复核时验 CMS 签名与 TSA 证书链 | **已实现**：TimeStampResp/TSTInfo/CMS 解析 + imprint 重算 + CMS 签名验签 + **证书链**（`kind:'chain'`：逐级签名 / genTime 时刻有效期 / EKU critical / keyUsage / 可选 policy / 叶子非 CA，§1.7）；**nonce/时间窗口**（`expectedNonce` / `maxAgeMs` / 未来偏移）；**离线 CRL/OCSP**（`Rfc3161Revocation`：签名 + thisUpdate/nextUpdate + 序列号；`--tsa-crl`/`--tsa-ocsp`）；**独立 CLI 已接 CMS 验签**（`--tsa-trust`）。**仍未做**：完整 RFC 5280 策略链/名称约束、CRL 分发点发现、OCSP nonce 与 responder 授权链 | 仍缺项属外部信任材料/策略，按调用方带外输入；不再声称「CLI 不验签」 |
+| **保留期（retention）** | 法规下限（EU ≥6 个月，HIPAA 6 年） | **已实现策略层**：`ReceiptPayload.retentionUntil` + `ReceiptChainOptions.retentionDays` + `ReceiptPolicy` 过期/缺失检查；存储保留仍属使用方 | 导出 pack 时带 `retentionUntil`；平台按自身法规设阈值 |
+| **witness quorum** | 多见证人锚定 | **已实现策略层**：`ReceiptPolicy.witnessQuorum` 按 `signerFingerprint` 去重，要求不少于 threshold 个不同 TSA；单包仍可有多个 RFC3161 anchor | 复核方给每个见证人的 `Rfc3161TrustInput`；不达阈值 ⇒ `WITNESS_QUORUM_NOT_MET` |
+| **counterparty binding** | `counterparty_binding.envelope_hash`（跨 agent 委托绑定） | **已实现字段 + 策略检查**：`ReceiptPayload.counterpartyBinding.envelopeHash` + `ReceiptPolicy.expectedCounterpartyEnvelopeHash` | 委托方在 append 时写入；复核方给期望 hash，不符 ⇒ `COUNTERPARTY_MISMATCH` |
 | **法律合规声明** | — | **有意不做** | 见头部措辞纪律 |
 | `payloadHash` 显式字段 | 草案信封含 payload 哈希字段 | 由复核器重算（不落盘，避免「声称值 vs 实算值」双源漂移） | 若草案强制要求字段，加 `payloadHash` 并以重算比对 |
 

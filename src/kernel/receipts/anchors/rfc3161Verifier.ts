@@ -61,6 +61,10 @@ import {
   type Rfc3161ChainInput,
 } from './rfc3161CertificateChain.ts';
 import {
+  Rfc3161Revocation,
+  type Rfc3161RevocationEvidence,
+} from './rfc3161Revocation.ts';
+import {
   Rfc3161Oids,
   type Rfc3161HashAlgorithm,
   type Rfc3161SignatureAlgorithm,
@@ -77,6 +81,9 @@ export type Rfc3161ProblemCode = Extract<
   | 'ANCHOR_SIGNATURE_INVALID'
   | 'ANCHOR_UNTRUSTED'
   | 'ANCHOR_UNSUPPORTED_HASH'
+  | 'ANCHOR_NONCE_MISMATCH'
+  | 'ANCHOR_TIME_INVALID'
+  | 'ANCHOR_REVOKED'
 >;
 
 /** 结构化验证问题（fail-closed 的可机读原因）。 */
@@ -105,6 +112,23 @@ export type Rfc3161TrustInput =
 export interface Rfc3161VerifyOptions {
   /** TSA 信任输入；缺省 ⇒ 结论只能是 `untrusted`（绝不 `verified`）。 */
   readonly trust?: Rfc3161TrustInput | undefined;
+  /**
+   * 调用方期望的 TSA nonce（十六进制或十进制字符串）。
+   *
+   * 给了就**必须**匹配：令牌缺 nonce 或值不等 ⇒ `ANCHOR_NONCE_MISMATCH` + `untrusted`。
+   * 未给时不检查（旧令牌兼容）。
+   */
+  readonly expectedNonce?: string | undefined;
+  /** 复核基准时刻（缺省 `new Date()`）；用于 genTime 未来/年龄窗口。 */
+  readonly now?: Date | undefined;
+  /** 允许的最大令牌年龄（毫秒）；超过 ⇒ `ANCHOR_TIME_INVALID`。缺省不检查。 */
+  readonly maxAgeMs?: number | undefined;
+  /** 允许的未来时钟偏移（毫秒，缺省 5 分钟）；genTime 超过 `now + skew` ⇒ `ANCHOR_TIME_INVALID`。 */
+  readonly maxFutureSkewMs?: number | undefined;
+  /** 可选离线吊销证据（CRL/OCSP）；给出即必须验证，不能证明未吊销 ⇒ `untrusted`。 */
+  readonly revocation?: Rfc3161RevocationEvidence | undefined;
+  /** 吊销证据的签发者证书 PEM（`trust.kind:'certificate'` 时用于验 CRL/OCSP 签名）。 */
+  readonly revocationIssuerPem?: string | undefined;
 }
 
 /** 单次验证结论。 */
@@ -127,6 +151,20 @@ export interface Rfc3161Verdict {
   readonly signerFingerprint?: string | undefined;
   /** 令牌声明的 genTime（原始 UTC GeneralizedTime 文本；未解析到则缺省）。 */
   readonly genTime?: string | undefined;
+  /** 令牌 TSTInfo.nonce（规范化十六进制；未携带时缺省）。 */
+  readonly nonce?: string | undefined;
+  /** 是否执行过 nonce 比对（调用方给了 expectedNonce 才为 true）。 */
+  readonly nonceChecked: boolean;
+  /** nonce 是否匹配（`nonceChecked:false` 时无意义，按 false 报）。 */
+  readonly nonceMatched: boolean;
+  /** genTime 相对复核时刻的年龄（毫秒；可能为负=未来；未解析到 genTime 时缺省）。 */
+  readonly genTimeAgeMs?: number | undefined;
+  /** genTime 的声明精度（毫秒；整秒=1000，毫秒=1；未解析到则缺省）。 */
+  readonly genTimePrecisionMs?: number | undefined;
+  /** 是否执行过吊销检查（调用方提供 revocation 才为 true）。 */
+  readonly revocationChecked: boolean;
+  /** 是否判定已吊销（`revocationChecked:false` 时按 false 报）。 */
+  readonly revoked: boolean;
   /** messageImprint 声明的摘要算法 OID（解析到时给出）。 */
   readonly hashAlgorithmOid?: string | undefined;
   /** 结构化问题（`verified` 时为空）。 */
@@ -146,6 +184,10 @@ interface ParsedTstInfo {
   readonly hashAlgorithmOid: string;
   readonly hashedMessage: Buffer;
   readonly genTime: string;
+  /** TSTInfo.nonce（规范化十六进制；未携带时 undefined）。 */
+  readonly nonce?: string | undefined;
+  /** genTime 声明精度（毫秒：整秒 1000 / 毫秒 1）。 */
+  readonly genTimePrecisionMs: number;
 }
 
 /** SignerInfo 中验证所需的字段（算法 OID 保留原始值，支持性由调用处判定）。 */
@@ -181,6 +223,13 @@ interface VerdictDraft {
   readonly genTime: string | undefined;
   readonly signerFingerprint: string | undefined;
   readonly hashAlgorithmOid: string | undefined;
+  readonly nonce?: string | undefined;
+  readonly nonceChecked?: boolean | undefined;
+  readonly nonceMatched?: boolean | undefined;
+  readonly genTimeAgeMs?: number | undefined;
+  readonly genTimePrecisionMs?: number | undefined;
+  readonly revocationChecked?: boolean | undefined;
+  readonly revoked?: boolean | undefined;
   readonly problems: readonly Rfc3161Problem[];
 }
 
@@ -241,11 +290,112 @@ export class Rfc3161Verifier {
       }
       const signedData = Rfc3161Verifier.parseSignedData(token);
       const tstInfo = Rfc3161Verifier.parseTstInfo(signedData.eContent);
+      const now = options.now ?? new Date();
+      const genTimeAgeMs = now.getTime() - Rfc3161Verifier.instantOf(tstInfo.genTime).getTime();
+      const expectedNonce =
+        options.expectedNonce === undefined
+          ? undefined
+          : Rfc3161Verifier.expectedNonceOf(options.expectedNonce);
+      const nonceChecked = options.expectedNonce !== undefined;
+      const nonceMatched =
+        nonceChecked && expectedNonce !== undefined && tstInfo.nonce === expectedNonce;
       const base = {
         statusName: response.statusName,
         genTime: tstInfo.genTime,
         hashAlgorithmOid: tstInfo.hashAlgorithmOid,
+        nonce: tstInfo.nonce,
+        nonceChecked,
+        nonceMatched,
+        genTimeAgeMs,
+        genTimePrecisionMs: tstInfo.genTimePrecisionMs,
       };
+      if (nonceChecked) {
+        if (expectedNonce === undefined) {
+          return Rfc3161Verifier.draftOf({
+            ...base,
+            status: 'untrusted',
+            imprintMatched: false,
+            signatureChecked: false,
+            signatureVerified: false,
+            signerFingerprint: undefined,
+            problems: [
+              {
+                code: 'ANCHOR_NONCE_MISMATCH',
+                detail: `expectedNonce 不是可解析的十进制/十六进制整数：${String(options.expectedNonce)}`,
+              },
+            ],
+          });
+        }
+        if (tstInfo.nonce === undefined) {
+          return Rfc3161Verifier.draftOf({
+            ...base,
+            status: 'untrusted',
+            imprintMatched: false,
+            signatureChecked: false,
+            signatureVerified: false,
+            signerFingerprint: undefined,
+            problems: [
+              {
+                code: 'ANCHOR_NONCE_MISMATCH',
+                detail: '调用方给了 expectedNonce，但令牌 TSTInfo 未携带 nonce——无法证明非重放',
+              },
+            ],
+          });
+        }
+        if (!nonceMatched) {
+          return Rfc3161Verifier.draftOf({
+            ...base,
+            status: 'untrusted',
+            imprintMatched: false,
+            signatureChecked: false,
+            signatureVerified: false,
+            signerFingerprint: undefined,
+            problems: [
+              {
+                code: 'ANCHOR_NONCE_MISMATCH',
+                detail: `TSTInfo.nonce（${tstInfo.nonce}）≠ expectedNonce（${expectedNonce}）`,
+              },
+            ],
+          });
+        }
+      }
+      const maxFutureSkewMs = options.maxFutureSkewMs ?? 300_000;
+      if (genTimeAgeMs < -maxFutureSkewMs) {
+        return Rfc3161Verifier.draftOf({
+          ...base,
+          status: 'untrusted',
+          imprintMatched: false,
+          signatureChecked: false,
+          signatureVerified: false,
+          signerFingerprint: undefined,
+          problems: [
+            {
+              code: 'ANCHOR_TIME_INVALID',
+              detail:
+                `genTime 在未来 ${String(-genTimeAgeMs)}ms（允许偏移 ${String(maxFutureSkewMs)}ms）——` +
+                '拒绝未来令牌',
+            },
+          ],
+        });
+      }
+      if (options.maxAgeMs !== undefined && genTimeAgeMs > options.maxAgeMs) {
+        return Rfc3161Verifier.draftOf({
+          ...base,
+          status: 'untrusted',
+          imprintMatched: false,
+          signatureChecked: false,
+          signatureVerified: false,
+          signerFingerprint: undefined,
+          problems: [
+            {
+              code: 'ANCHOR_TIME_INVALID',
+              detail:
+                `genTime 年龄 ${String(genTimeAgeMs)}ms 超过 maxAgeMs=${String(options.maxAgeMs)}——` +
+                '令牌过旧',
+            },
+          ],
+        });
+      }
       const hashAlgorithm = Rfc3161Oids.hashOf(tstInfo.hashAlgorithmOid);
       if (hashAlgorithm === undefined) {
         return Rfc3161Verifier.draftOf({
@@ -333,6 +483,8 @@ export class Rfc3161Verifier {
       }
       let material: TrustMaterial;
       let chainChecked = false;
+      let leafCertificatePem: string | undefined;
+      let issuerCertificatePem: string | undefined;
       if (trust.kind === 'chain') {
         chainChecked = true;
         const chain = Rfc3161CertificateChain.validate(
@@ -359,9 +511,15 @@ export class Rfc3161Verifier {
           });
         }
         material = { key: chain.leafKey, fingerprint: chain.leafFingerprint };
+        leafCertificatePem = chain.leafCertificatePem;
+        issuerCertificatePem = chain.issuerCertificatePem ?? options.revocationIssuerPem;
       } else {
         try {
           material = Rfc3161Verifier.resolveTrust(trust);
+          if (trust.kind === 'certificate') {
+            leafCertificatePem = trust.certificatePem;
+            issuerCertificatePem = options.revocationIssuerPem ?? trust.certificatePem;
+          }
         } catch (error) {
           return Rfc3161Verifier.draftOf({
             ...base,
@@ -420,6 +578,74 @@ export class Rfc3161Verifier {
             'eContent/signedAttrs 被改，或签名与信任密钥不匹配',
         });
       }
+      let revocationChecked = false;
+      if (options.revocation !== undefined) {
+        revocationChecked = true;
+        if (leafCertificatePem === undefined) {
+          return Rfc3161Verifier.draftOf({
+            ...base,
+            status: 'untrusted',
+            imprintMatched: true,
+            signatureChecked: true,
+            signatureVerified: true,
+            ...chainFacts,
+            signerFingerprint: material.fingerprint,
+            revocationChecked: true,
+            revoked: false,
+            problems: [
+              {
+                code: 'ANCHOR_UNTRUSTED',
+                detail: '提供了 revocation 证据，但信任输入不含证书（SPKI）——无法确定被检查的叶子证书',
+              },
+            ],
+          });
+        }
+        const revocation = Rfc3161Revocation.check(options.revocation, {
+          leafCertificatePem,
+          ...(issuerCertificatePem !== undefined
+            ? { issuerCertificatePem }
+            : {}),
+          genTime: Rfc3161Verifier.instantOf(tstInfo.genTime),
+        });
+        if (!revocation.checked) {
+          return Rfc3161Verifier.draftOf({
+            ...base,
+            status: 'untrusted',
+            imprintMatched: true,
+            signatureChecked: true,
+            signatureVerified: true,
+            ...chainFacts,
+            signerFingerprint: material.fingerprint,
+            revocationChecked: true,
+            revoked: false,
+            problems: [
+              {
+                code: 'ANCHOR_UNTRUSTED',
+                detail: `吊销证据无法证明状态：${revocation.detail ?? '未检查'}`,
+              },
+            ],
+          });
+        }
+        if (revocation.revoked) {
+          return Rfc3161Verifier.draftOf({
+            ...base,
+            status: 'untrusted',
+            imprintMatched: true,
+            signatureChecked: true,
+            signatureVerified: true,
+            ...chainFacts,
+            signerFingerprint: material.fingerprint,
+            revocationChecked: true,
+            revoked: true,
+            problems: [
+              {
+                code: 'ANCHOR_REVOKED',
+                detail: `TSA 证书已吊销：${revocation.detail ?? 'CRL/OCSP 命中'}`,
+              },
+            ],
+          });
+        }
+      }
       return Rfc3161Verifier.draftOf({
         ...base,
         status: 'verified',
@@ -428,6 +654,8 @@ export class Rfc3161Verifier {
         signatureVerified: true,
         ...chainFacts,
         signerFingerprint: material.fingerprint,
+        revocationChecked,
+        revoked: false,
         problems: [],
       });
     } catch (error) {
@@ -684,7 +912,48 @@ export class Rfc3161Verifier {
     ).octetString();
     DerElement.expect(tstInfo.children[3], 0x02, 'TSTInfo.serialNumber');
     const genTime = DerElement.expect(tstInfo.children[4], 0x18, 'TSTInfo.genTime').generalizedTime();
-    return { policyOid, hashAlgorithmOid, hashedMessage, genTime };
+    const fraction = /\.(\d{1,3})Z$/u.exec(genTime)?.[1];
+    const genTimePrecisionMs = fraction === undefined ? 1000 : 10 ** (3 - fraction.length);
+    let nonce: string | undefined;
+    for (const child of tstInfo.children.slice(5)) {
+      // TSTInfo 的可选字段顺序固定：accuracy(SEQUENCE) / ordering(BOOLEAN) /
+      // nonce(INTEGER) / tsa([0]) / extensions([1])。只取 nonce，其它忽略。
+      if (child.tag === 0x02 && child.constructed === false) {
+        nonce = Rfc3161Verifier.nonceOf(child.content);
+        break;
+      }
+    }
+    return { policyOid, hashAlgorithmOid, hashedMessage, genTime, genTimePrecisionMs, ...(nonce !== undefined ? { nonce } : {}) };
+  }
+
+  /**
+   * INTEGER 内容 → 规范化十六进制（去前导零；0 记作 `'0'`）。
+   * @param content INTEGER 的原始内容字节。
+   * @returns 十六进制字符串。
+   */
+  private static nonceOf(content: Buffer): string {
+    const hex = content.toString('hex').replace(/^0+/u, '');
+    return hex === '' ? '0' : hex;
+  }
+
+  /**
+   * 规范化调用方给出的 nonce（支持十进制或十六进制）。
+   * @param value 期望 nonce。
+   * @returns 十六进制；非法时 undefined。
+   */
+  private static expectedNonceOf(value: string): string | undefined {
+    const trimmed = value.trim();
+    if (/^\d+$/u.test(trimmed)) {
+      try {
+        return BigInt(trimmed).toString(16);
+      } catch {
+        return undefined;
+      }
+    }
+    if (/^[0-9a-fA-F]+$/u.test(trimmed)) {
+      return trimmed.toLowerCase().replace(/^0+/u, '') || '0';
+    }
+    return undefined;
   }
 
   /**
@@ -817,7 +1086,16 @@ export class Rfc3161Verifier {
    * @returns 结论。
    */
   private static signatureInvalid(
-    base: { readonly statusName: string; readonly genTime: string; readonly hashAlgorithmOid: string },
+    base: {
+      readonly statusName: string;
+      readonly genTime: string;
+      readonly hashAlgorithmOid: string;
+      readonly nonce?: string | undefined;
+      readonly nonceChecked?: boolean | undefined;
+      readonly nonceMatched?: boolean | undefined;
+      readonly genTimeAgeMs?: number | undefined;
+      readonly genTimePrecisionMs?: number | undefined;
+    },
     material: TrustMaterial,
     chainFacts: { readonly chainChecked?: boolean; readonly chainTrusted?: boolean },
     problem: Rfc3161Problem,
@@ -893,7 +1171,16 @@ export class Rfc3161Verifier {
       signatureVerified: draft.signatureVerified,
       chainChecked: draft.chainChecked ?? false,
       chainTrusted: draft.chainTrusted ?? false,
+      nonceChecked: draft.nonceChecked ?? false,
+      nonceMatched: draft.nonceMatched ?? false,
+      revocationChecked: draft.revocationChecked ?? false,
+      revoked: draft.revoked ?? false,
       ...(draft.genTime !== undefined ? { genTime: draft.genTime } : {}),
+      ...(draft.nonce !== undefined ? { nonce: draft.nonce } : {}),
+      ...(draft.genTimeAgeMs !== undefined ? { genTimeAgeMs: draft.genTimeAgeMs } : {}),
+      ...(draft.genTimePrecisionMs !== undefined
+        ? { genTimePrecisionMs: draft.genTimePrecisionMs }
+        : {}),
       ...(draft.signerFingerprint !== undefined
         ? { signerFingerprint: draft.signerFingerprint }
         : {}),

@@ -136,10 +136,14 @@ test('rfc3161-chain-validity：genTime 不在证书有效期 ⇒ untrusted（按
   const leaf = tsaLeaf(root);
   const payload = Buffer.from('validity-payload');
   // 证书有效期 2025–2035；genTime 取 2040 ⇒ 必须判无效。
+  // 复核时刻取 2041（晚于 genTime），让「未来令牌」检查不抢先；本判据只测有效期。
   const verdict = Rfc3161Verifier.verify(
     tokenFor(leaf, payload, '20400101000000Z').toString('base64'),
     payload,
-    { trust: { kind: 'chain', certificatePem: leaf.pem, chainPem: [], trustedRoots: [root.pem] } },
+    {
+      trust: { kind: 'chain', certificatePem: leaf.pem, chainPem: [], trustedRoots: [root.pem] },
+      now: new Date('2041-01-01T00:00:00Z'),
+    },
   );
   assert.equal(verdict.status, 'untrusted');
   assert.match(verdict.problems[0]?.detail ?? '', /无效|validTo/u);

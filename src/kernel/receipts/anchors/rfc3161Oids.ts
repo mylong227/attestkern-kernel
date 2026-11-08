@@ -55,6 +55,8 @@ export class Rfc3161Oids {
   public static readonly MESSAGE_DIGEST = '1.2.840.113549.1.9.4';
   /** id-contentType（1.2.840.113549.1.9.3）：signedAttrs 的内容类型属性。 */
   public static readonly CONTENT_TYPE = '1.2.840.113549.1.9.3';
+  /** id-pkix-ocsp-basic（1.3.6.1.5.5.7.48.1.1）：OCSP BasicResponse。 */
+  public static readonly OCSP_BASIC = '1.3.6.1.5.5.7.48.1.1';
 
   private static readonly HASHES: Readonly<Record<string, Rfc3161HashAlgorithm>> = {
     [Rfc3161Oids.SHA256]: { hash: 'sha256', bytes: 32 },

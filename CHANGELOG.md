@@ -22,12 +22,21 @@
 - **MCP 默认连接器**：`McpServersBridge` 缺省从 `SdkMcpConnector` 改为 `SdkPreferredMcpConnector`
   （SDK 优先；stdio 失败回落手写 `mcpConnector`，后者支持 2026-07-28 无状态协商）。
 - **覆盖率地板**：全局 58/58/73/71 → 60/60/73/72（新基线 60.91/73.66/72.85/60.91）。
-- 测试规模：237 文件 / 1145 用例 → **241 文件 / 1166 用例**。
+- 测试规模：237 文件 / 1145 用例 → **243 文件 / 1180 用例**。
+- **固定文案配置化续（模型提示词之外）**：新增统一目录 `TextCatalog`（加载 / 形状校验 / `{name}`
+  渲染一份实现，`HarnessTexts` 改为复用），并外置四类此前写在实现里的固定文案：
+  `tool-exposure.json`（9 个类别的工具暴露词表与判定理由，工具名逐条核对 `TOOL_NAMES`）、
+  `report-texts.json`（沙箱能力表 / 工作区信任清单 / 模型能力卡）、
+  `tool-result-texts.json`（首批 `plan_present` 交互与回执）、补齐 9 条带默认值/上限的
+  工具参数说明（`read_file.limit` / `glob.max_results` 等，模板占位符由代码传值）。
+  判据：`reportTexts` / `toolExposureLexicon` / `toolResultTexts` 三份渲染逐字 + 反硬编码扫描。
+  边界：带 `ErrorCode`/`ToolErrorCode` 的诊断、日志事件键、状态值仍按
+  `docs/APP-SHADOW-AUDIT-2026-11-08.md` §4.1 留在检测点，不迁入文案目录。
+  复审口径与剩余分布见 [docs/AUDIT-2026-11-08-TEXTS.md](docs/AUDIT-2026-11-08-TEXTS.md)。
 
 ### Fixed
 
-- **ROADMAP 账实漂移**：M22/M23 章节标题从 ⏳ 改回 ✅（状态账早已 done）。
-- **WIRING 过期陈述**：ACP 显式深路径、AG-UI `./agui`、`sdkPreferredMcpConnector` 回归并默认注入、
+- **ROADMAP 账实漂移**：M22/M23 章节标题从 ⏳ 改回 ✅（状态账早已 done）。- **WIRING 过期陈述**：ACP 显式深路径、AG-UI `./agui`、`sdkPreferredMcpConnector` 回归并默认注入、
   `config.mcpServers` auth 已接线、`./*` 通配已删除、omniError 走显式深路径。
 - **README 沙箱措辞**：明确「非 strict 落 `PolicySandbox` + warn，`OMNI_SANDBOX_STRICT=1` 才启动失败」，
   不再让读者把缺省读成 OS 级隔离。

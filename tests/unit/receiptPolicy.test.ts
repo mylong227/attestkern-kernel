@@ -1,0 +1,109 @@
+/**
+ * 回执策略判据（2026-11-08 闭环）：retention / counterparty binding / witness quorum。
+ */
+import assert from 'node:assert/strict';
+import { sign as cryptoSign } from 'node:crypto';
+import { test } from 'vitest';
+
+import { Jcs, ReceiptChain, ReceiptPolicy } from '../../src/receipts.ts';
+import type { AuditPack } from '../../src/contracts/ports/receipts/auditPack.ts';
+import type { ReceiptPayload } from '../../src/contracts/ports/receipts/receiptPayload.ts';
+import { TestX509 } from './rfc3161CertificateFixture.ts';
+import { TstFixture } from './rfc3161Fixture.ts';
+
+/** 构造一条最小回执载荷。 */
+const payloadOf = (extra: Partial<ReceiptPayload> = {}): ReceiptPayload => ({
+  receiptId: 'receipt-policy',
+  issuerId: 'issuer-policy',
+  sessionId: 'session-policy',
+  seq: 1,
+  timestamp: '2026-11-08T00:00:00.000Z',
+  previousReceiptHash: ReceiptChain.GENESIS,
+  action: { kind: 'checkpoint', label: 'test', eventCount: 1 },
+  ...extra,
+});
+
+/** 把载荷包成审计包（无锚/无签名）。 */
+const packOf = (payload: ReceiptPayload): AuditPack => ({
+  issuerId: payload.issuerId,
+  exportedAt: '2026-11-08T00:00:00.000Z',
+  receipts: [{ payload, signature: null, anchors: [] }],
+});
+
+test('receipt-policy-retention：未来保留期通过；过期/缺失按 prompt 失败', () => {
+  const future = packOf(payloadOf({ retentionUntil: '2027-01-01T00:00:00.000Z' }));
+  const ok = ReceiptPolicy.verify(future, undefined, undefined, {
+    now: new Date('2026-11-08T00:00:00.000Z'),
+    requireRetention: true,
+  });
+  assert.ok(!ok.problems.some((problem) => problem.code === 'RETENTION_EXPIRED'));
+
+  const expired = packOf(payloadOf({ retentionUntil: '2026-01-01T00:00:00.000Z' }));
+  const bad = ReceiptPolicy.verify(expired, undefined, undefined, {
+    now: new Date('2026-11-08T00:00:00.000Z'),
+  });
+  assert.equal(bad.ok, false);
+  assert.ok(bad.problems.some((problem) => problem.code === 'RETENTION_EXPIRED'));
+
+  const missing = packOf(payloadOf());
+  const missingResult = ReceiptPolicy.verify(missing, undefined, undefined, {
+    requireRetention: true,
+  });
+  assert.ok(missingResult.problems.some((problem) => problem.code === 'RETENTION_EXPIRED'));
+});
+
+test('receipt-policy-counterparty：envelopeHash 不符 ⇒ COUNTERPARTY_MISMATCH', () => {
+  const pack = packOf(
+    payloadOf({ counterpartyBinding: { envelopeHash: 'a'.repeat(64) } }),
+  );
+  const ok = ReceiptPolicy.verify(pack, undefined, undefined, {
+    expectedCounterpartyEnvelopeHash: 'a'.repeat(64),
+  });
+  assert.ok(!ok.problems.some((problem) => problem.code === 'COUNTERPARTY_MISMATCH'));
+  const bad = ReceiptPolicy.verify(pack, undefined, undefined, {
+    expectedCounterpartyEnvelopeHash: 'b'.repeat(64),
+  });
+  assert.equal(bad.ok, false);
+  assert.ok(bad.problems.some((problem) => problem.code === 'COUNTERPARTY_MISMATCH'));
+});
+
+test('receipt-policy-witness：无锚 ⇒ quorum 未达；真实 TSA 令牌 ⇒ 达标', () => {
+  const leaf = TestX509.selfSigned({ commonName: 'TSA', serial: 42 });
+  const payload = payloadOf();
+  const payloadBytes = Buffer.from(Jcs.serialize(payload), 'utf8');
+  const eContent = TstFixture.tstInfo({
+    hashedMessage: TstFixture.digest('sha256', payloadBytes),
+  });
+  const token = TstFixture.token({
+    eContent,
+    signature: cryptoSign('sha256', eContent, leaf.keys.privateKey),
+  }).toString('base64');
+  const trust = { kind: 'certificate' as const, certificatePem: leaf.pem };
+
+  const without = ReceiptPolicy.verify(packOf(payload), undefined, undefined, {
+    witnessQuorum: { threshold: 1, trusts: [trust] },
+  });
+  assert.equal(without.ok, false);
+  assert.ok(without.problems.some((problem) => problem.code === 'WITNESS_QUORUM_NOT_MET'));
+
+  const withWitness = ReceiptPolicy.verify(
+    {
+      issuerId: payload.issuerId,
+      exportedAt: payload.timestamp,
+      receipts: [
+        {
+          payload,
+          signature: null,
+          anchors: [{ kind: 'rfc3161', anchoredAt: payload.timestamp, token }],
+        },
+      ],
+    },
+    undefined,
+    undefined,
+    { witnessQuorum: { threshold: 1, trusts: [trust] } },
+  );
+  assert.ok(
+    !withWitness.problems.some((problem) => problem.code === 'WITNESS_QUORUM_NOT_MET'),
+    JSON.stringify(withWitness.problems),
+  );
+});

@@ -174,14 +174,26 @@ export class ReceiptChain implements ReceiptChainPort {
   private async appendSync(request: ReceiptAppendRequest): Promise<ActionReceipt> {
     const seq = this.receipts.length + 1;
     const action: ReceiptAction = request.action;
+    const timestamp = (this.options.now ?? (() => new Date().toISOString()))();
+    const retentionUntil =
+      request.retentionUntil ??
+      (this.options.retentionDays === undefined
+        ? undefined
+        : new Date(
+            Date.parse(timestamp) + this.options.retentionDays * 86_400_000,
+          ).toISOString());
     const payload: ReceiptPayload = {
       receiptId: randomUUID(),
       issuerId: this.options.issuerId,
       sessionId: request.sessionId,
       seq,
-      timestamp: (this.options.now ?? (() => new Date().toISOString()))(),
+      timestamp,
       previousReceiptHash: this.tailHash(),
       action,
+      ...(retentionUntil !== undefined ? { retentionUntil } : {}),
+      ...(request.counterpartyBinding !== undefined
+        ? { counterpartyBinding: { envelopeHash: request.counterpartyBinding.envelopeHash } }
+        : {}),
     };
     let signature: ReceiptSignature | null = null;
     const signer = this.options.signer;
@@ -211,6 +223,8 @@ export interface ReceiptChainOptions {
   readonly anchor?: AnchorPort | undefined;
   /** 时钟（可注入，测试用）；缺省系统时钟。 */
   readonly now?: (() => string) | undefined;
+  /** 缺省保留天数（写入 retentionUntil；缺省不承诺保留期）。 */
+  readonly retentionDays?: number | undefined;
   /**
    * 接管既有回执（跨重启续链）：必须满足同 issuer、seq 从 1 连续、前驱哈希逐条相接。
    * 不满足即抛错（fail-closed）——审计链不接受「看起来能接上」的猜测。

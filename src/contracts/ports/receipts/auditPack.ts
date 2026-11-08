@@ -47,6 +47,12 @@ export type ReceiptProblemCode =
   | 'ANCHOR_UNTRUSTED'
   /** 令牌声明的摘要/签名算法不受支持（只支持 SHA-256/384/512 + RSA-PKCS#1/ECDSA）——不猜。 */
   | 'ANCHOR_UNSUPPORTED_HASH'
+  /** 调用方给了期望 nonce，但令牌 TSTInfo.nonce 缺失或不等（重放/错配）。 */
+  | 'ANCHOR_NONCE_MISMATCH'
+  /** genTime 不满足调用方的时间窗口（未来过远 / 超过最大年龄）。 */
+  | 'ANCHOR_TIME_INVALID'
+  /** 调用方提供的 CRL/OCSP 证据判定叶子证书已吊销。 */
+  | 'ANCHOR_REVOKED'
   /** 正面的可机读记录：该锚的 imprint 匹配**且** CMS 签名已验证（不压 `ok`/`compliant`）。 */
   | 'ANCHOR_VERIFIED'
   /** 空包（receipts 为空数组）：空真值不得判 ok（vacuous every），机读为 EMPTY_PACK。 */
@@ -54,7 +60,13 @@ export type ReceiptProblemCode =
   /** 包/回执形状非法（null、receipts 非数组、缺 payload/anchors 等）——fail-closed 拒绝，不抛裸异常。 */
   | 'MALFORMED_PACK'
   /** 与调用方提供的可信摘要（条数/尾哈希）不符——检出尾截断/尾篡改。 */
-  | 'EXPECTED_MISMATCH';
+  | 'EXPECTED_MISMATCH'
+  /** 回执保留期已过（retentionUntil < 复核时刻）——保留承诺未兑现。 */
+  | 'RETENTION_EXPIRED'
+  /** counterparty_binding.envelope_hash 与调用方期望不符。 */
+  | 'COUNTERPARTY_MISMATCH'
+  /** 见证人（distinct TSA 签名者）数量未达到 quorum。 */
+  | 'WITNESS_QUORUM_NOT_MET';
 
 /** 单条复核问题。 */
 export interface ReceiptProblem {

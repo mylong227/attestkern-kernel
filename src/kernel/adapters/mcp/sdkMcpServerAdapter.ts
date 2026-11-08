@@ -2,7 +2,7 @@
  * MCP 官方 SDK 服务端适配器（A1 · 协议兼容性差距闭合）。
  *
  * 背景：`src/protocols/mcp/*` 的手写实现停留在 2025-06-18 握手式协议；主流 MCP 客户端生态已由
- * 官方 SDK 托管协议协商（2025-11-25 最新 + 五版本向后兼容）、Streamable HTTP 传输与
+ * 官方 SDK v2 托管协议协商（2026-07-28 最新 + legacy 向后兼容）、Streamable HTTP 传输与
  * OAuth 2.1 资源服务器语义——自研追平的边际成本远高于引入官方实现（D10 择优依赖）。
  *
  * 本适配器把 harness 的 `ToolPort` 工具集桥接为官方 SDK 的 `McpServer`：
@@ -10,21 +10,21 @@
  * - 工具执行：SDK 回调 → `ToolPort.execute()`，结果映射为 MCP content（text）；
  * - 传输：内存（InMemoryTransport，测试/嵌入用）与 Streamable HTTP（部署用）由调用方选择。
  *
- * 分层纪律：`@modelcontextprotocol/sdk` 只出现在 `src/kernel/adapters/mcp/**`（D10 准入，
+ * 分层纪律：`@modelcontextprotocol/server + @modelcontextprotocol/client` 只出现在 `src/kernel/adapters/mcp/**`（D10 准入，
  * 见 dependency-allowlist.json）；既有手写 `src/protocols/mcp/*` 保留为旧版并行兼容路径。
  *
  * @maturity L1 — 协议协商与工具往返由官方 SDK 双端实测；Streamable HTTP 部署形态待跨机验证
  * @maturityEvidence tests/unit/mcpSdkAdapter.test.ts
  * @maturityEvidence tests/unit/mcpServeWiring.test.ts
  */
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { McpServer } from '@modelcontextprotocol/server';
 import {
+  Client,
+  InMemoryTransport,
   LATEST_PROTOCOL_VERSION,
   SUPPORTED_PROTOCOL_VERSIONS,
-} from '@modelcontextprotocol/sdk/types.js';
-import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+} from '@modelcontextprotocol/client';
+import type { Transport } from '@modelcontextprotocol/client';
 import { z } from 'zod';
 import type {
   ToolPort,
@@ -55,7 +55,7 @@ export interface InMemoryPair {
  * 每次 `createMcpServer()` 生成一个独立的 SDK server 实例（工具清单在创建时快照注册）。
  */
 export class SdkMcpServerAdapter {
-  /** SDK 实际对外服务的协议版本（`LATEST_PROTOCOL_VERSION`，1.32 为 2025-11-25）。 */
+  /** SDK 实际对外服务的协议版本（`LATEST_PROTOCOL_VERSION`，v2.4 为 2026-07-28）。 */
   public static readonly PROTOCOL_VERSION = LATEST_PROTOCOL_VERSION;
   /** SDK 支持的全部协议版本（用于诚实声明/回落判断）。 */
   public static readonly SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
@@ -63,7 +63,7 @@ export class SdkMcpServerAdapter {
   ];
 
   /**
-   * SDK 是否原生支持 2026-07-28（当前 1.32 不支持 ⇒ `mcp serve` 必须显式声明/走自定义 v2）。
+   * SDK 是否原生支持 2026-07-28（v2 原生支持 ⇒ `mcp serve` 可走 SDK 路径）。
    * @returns 支持为 true。
    */
   public static supportsProtocol20260728(): boolean {
@@ -103,7 +103,7 @@ export class SdkMcpServerAdapter {
         def.name,
         {
           description: def.description,
-          inputSchema: this.toZodShape(def),
+          inputSchema: z.object(this.toZodShape(def)),
         },
         async (args: Record<string, unknown>) => this.invoke(def.name, args),
       );

@@ -208,7 +208,7 @@ export class McpServeRunner {
       await starter(tools, info, options.context.sessionId);
       return;
     }
-    const { StdioServerTransport } = await import('@modelcontextprotocol/sdk/server/stdio.js');
+    const { StdioServerTransport } = await import('@modelcontextprotocol/server/stdio');
     await new SdkMcpServerAdapter(tools, info, () => options.context.sessionId).connectTransport(
       new StdioServerTransport(),
     );

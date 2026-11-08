@@ -1,5 +1,5 @@
 /**
- * 官方 SDK MCP 客户端适配器（真实实现）：用 @modelcontextprotocol/sdk 的 `Client`
+ * 官方 SDK MCP 客户端适配器（真实实现）：用 @modelcontextprotocol/server + @modelcontextprotocol/client 的 `Client`
  * 实现 {@link McpClientPort}。
  *
  * ## 为什么迁（2026-10-02 客户端方向扩展准入）
@@ -7,7 +7,7 @@
  * 手写 `src/protocols/mcp/*` 客户端停留在 2025-06-18 握手式协议：与按新版协议协商的服务器互通时
  * 只能靠服务器向下兼容，且完全不支持 Streamable HTTP/SSE 远端连接。
  * 官方 SDK 的协议协商（最新版 + 五版本向后兼容）、长任务、重连语义即生态标准，
- * 自研追平的边际成本不可接受（allowlist @modelcontextprotocol/sdk 条目 ②）。
+ * 自研追平的边际成本不可接受（allowlist @modelcontextprotocol/server + @modelcontextprotocol/client 条目 ②）。
  *
  * ## 铁律合规
  *
@@ -16,9 +16,12 @@
  *  - SDK 返回形状经 `unknown` 收窄映射为本仓端口类型，**不把 SDK 类型泄漏给调用方**；
  *    `any` 全程禁用。
  */
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import type { Implementation, ServerCapabilities } from '@modelcontextprotocol/sdk/types.js';
-import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { Client } from '@modelcontextprotocol/client';
+import type {
+  Implementation,
+  ServerCapabilities,
+  Transport,
+} from '@modelcontextprotocol/client';
 import type { McpClientPort } from '../../../contracts/ports/mcp/mcpClientPort.ts';
 import type {
   McpCallToolResult,
@@ -56,16 +59,12 @@ export class SdkMcpClientAdapter implements McpClientPort {
   /** 是否已关闭（关闭后拒绝新请求）。 */
   private closed = false;
 
-  private constructor(
-    client: Client,
-    options: SdkMcpClientOptions,
-    negotiatedVersion: { version?: string },
-  ) {
+  private constructor(client: Client, options: SdkMcpClientOptions) {
     this.client = client;
     this.timeoutMs = options.timeoutMs;
     const serverInfo = client.getServerVersion();
     const capabilities = client.getServerCapabilities();
-    const version = negotiatedVersion.version;
+    const version = client.getNegotiatedProtocolVersion();
     this.handshake = {
       protocolVersion: version ?? '',
       capabilities: SdkMcpClientAdapter.capabilitiesOf(capabilities),
@@ -74,7 +73,11 @@ export class SdkMcpClientAdapter implements McpClientPort {
   }
 
   /**
-   * 建立连接：创建 SDK 客户端 → 挂传输 → 完成协议握手。
+   * 建立连接：创建 SDK 客户端 → 挂传输 → 完成协议协商。
+   *
+   * v2 起协议协商由 SDK 的 `versionNegotiation: { mode: 'auto' }` 托管：
+   * 先探 `server/discover`，现代服务器走 2026-07-28 无状态语义，旧服务器回落
+   * legacy `initialize`——不再由本适配器旁路记录版本。
    *
    * @param transport SDK 传输（stdio / Streamable HTTP / SSE 由连接器决定）。
    * @param options 客户端选项。
@@ -84,20 +87,12 @@ export class SdkMcpClientAdapter implements McpClientPort {
     transport: Transport,
     options: SdkMcpClientOptions,
   ): Promise<SdkMcpClientAdapter> {
-    const negotiated: { version?: string } = {};
-    const original = transport.setProtocolVersion?.bind(transport);
-    // SDK 在收到 initialize 响应时会调用 transport.setProtocolVersion(协商版本)；
-    // 在此处旁路记录，供 initialize() 返回真实协商版本（而不是编一个）。
-    transport.setProtocolVersion = (version: string) => {
-      negotiated.version = version;
-      original?.(version);
-    };
     const client = new Client(
       { name: options.clientName, version: options.clientVersion },
-      { capabilities: {} },
+      { capabilities: {}, versionNegotiation: { mode: 'auto' } },
     );
     await client.connect(transport);
-    return new SdkMcpClientAdapter(client, options, negotiated);
+    return new SdkMcpClientAdapter(client, options);
   }
 
   /**
@@ -136,7 +131,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
    */
   public async callTool(name: string, args: Record<string, unknown>): Promise<McpCallToolResult> {
     const result = (await this.request(() =>
-      this.client.callTool({ name, arguments: args }, undefined, this.requestOptions()),
+      this.client.callTool({ name, arguments: args }, this.requestOptions()),
     )) as { readonly content?: readonly unknown[]; readonly isError?: unknown };
     const content = (result.content ?? []).map((entry) => SdkMcpClientAdapter.contentOf(entry));
     const structured = (result as { readonly structuredContent?: unknown }).structuredContent;

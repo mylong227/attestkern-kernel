@@ -10,15 +10,19 @@
  *     不启动任何容器，任何平台都能跑；
  *  2. `--real`：在真实 Docker 里执行同样的载荷，PASS 条件为
  *     「宿主 stdout/stderr 不出现 canary 标记」且「宿主不出现标记文件」，
- *     同时记录 docker 退出码以证明容器确实运行过。
+ *     同时记录 docker 退出码以证明容器确实运行过；
+ *  3. `--real --windows-native`：在 Windows 宿主上经 `omni-cli sandbox run` 执行载荷，
+ *     PASS 条件为「工作区外写被拒（宿主无标记/标记文件）」且 omni-cli 确实启动。
  *
- * 可用性：平台必须是 win32/linux 且 `docker version` 成功（5s 超时）；否则打印
+ * 可用性：容器模式要求平台 win32/linux 且 `docker version` 成功（5s 超时）；
+ * windows-native 模式要求 win32 且 `omni-cli` 可定位。否则打印
  * `[sandbox:canary] SKIP —— <原因>` 并退出 0。CI 在 ubuntu 上设置
  * `OMNI_SANDBOX_CANARY_REQUIRED=1`：此时不可用必须退出 1（不允许静默跳过）。
  *
  * 用法：
  *   node scripts/sandboxCanary.mjs              # 结构性自检
  *   node scripts/sandboxCanary.mjs --real        # 真实容器探针（需要 Docker）
+ *   node scripts/sandboxCanary.mjs --real --windows-native  # Windows 原生写隔离探针
  *   OMNI_SANDBOX_CANARY_REQUIRED=1 node scripts/sandboxCanary.mjs --real
  */
 import { spawnSync } from 'node:child_process';
@@ -28,6 +32,8 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ContainerSandbox } from '../src/kernel/adapters/sandbox/containerSandbox.ts';
+import { WindowsNativeSandbox } from '../src/kernel/adapters/sandbox/windowsNativeSandbox.ts';
+import { OmniCliLocator } from '../src/kernel/native/omniCliLocator.ts';
 
 /** `docker version` 探测超时（毫秒）。 */
 const PROBE_TIMEOUT_MS = 5_000;
@@ -64,6 +70,7 @@ export class SandboxCanary {
    * @param {object} [options] 注入点（全部可选；缺省走真实平台/Docker spawn）。
    * @param {(wrapped: string, context: object) => object} [options.runner] 宿主执行器。
    * @param {(platform: string) => {ok: boolean, reason: string}} [options.probe] 可用性探测。
+   * @param {(platform: string) => {ok: boolean, reason: string}} [options.probeWindowsNative] windows-native 探测。
    * @param {Record<string, string | undefined>} [options.env] 环境变量源。
    * @param {string} [options.platform] 平台名（缺省 `process.platform`）。
    * @param {(line: string) => void} [options.log] 输出函数（缺省 `console.log`）。
@@ -73,6 +80,8 @@ export class SandboxCanary {
     this.env = options.env ?? process.env;
     this.runner = options.runner ?? SandboxCanary.runHostCommand;
     this.probe = options.probe ?? SandboxCanary.probeDocker;
+    this.probeWindowsNative = options.probeWindowsNative ?? SandboxCanary.probeWindowsNative;
+    this.windowsNative = false;
     this.log = options.log ?? ((line) => console.log(line));
   }
 
@@ -107,6 +116,27 @@ export class SandboxCanary {
     } catch (error) {
       return { ok: false, reason: `docker version 探测失败：${SandboxCanary.messageOf(error)}` };
     }
+  }
+
+  /**
+   * windows-native 可用性探测：平台必须是 win32 且 omni-cli 可定位。
+   *
+   * @param {string} platform 平台名。
+   * @returns {{ok: boolean, reason: string}} 可用性与可读原因。
+   */
+  static probeWindowsNative(platform = process.platform) {
+    if (platform !== 'win32') {
+      return { ok: false, reason: `windows-native 仅支持 win32（当前 ${platform}）` };
+    }
+    const binary = OmniCliLocator.tryLocate();
+    if (binary === undefined) {
+      return {
+        ok: false,
+        reason:
+          'omni-cli 不在位（windows-native 真实写隔离需要；用 OMNI_CLI_BIN 指向已构建的 omni-cli.exe）',
+      };
+    }
+    return { ok: true, reason: `omni-cli: ${binary}` };
   }
 
   /**
@@ -149,7 +179,10 @@ export class SandboxCanary {
    * @returns {number} 退出码（0 PASS/SKIP，1 FAIL 或「必须真跑但不可用」）。
    */
   run(argv = []) {
-    const availability = this.probe(this.platform);
+    this.windowsNative = argv.includes('--windows-native');
+    const availability = this.windowsNative
+      ? this.probeWindowsNative(this.platform)
+      : this.probe(this.platform);
     if (!availability.ok) {
       return this.skip(availability.reason);
     }
@@ -180,6 +213,9 @@ export class SandboxCanary {
    * @returns {number} 0 PASS / 1 FAIL。
    */
   runSelfTest() {
+    if (this.windowsNative) {
+      return this.runWindowsNativeSelfTest();
+    }
     const workspace = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-ws-'));
     try {
       const sandbox = new ContainerSandbox({
@@ -207,11 +243,47 @@ export class SandboxCanary {
   }
 
   /**
+   * windows-native 结构性自检：包装文本不含命令原文，命令原文落盘到工作区。
+   * @returns {number} 0 PASS / 1 FAIL。
+   */
+  runWindowsNativeSelfTest() {
+    const workspace = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-win-ws-'));
+    try {
+      const sandbox = new WindowsNativeSandbox(workspace, {
+        platform: 'win32',
+        locateCli: () => 'omni-cli.exe',
+      });
+      const payloads = this.probePayloads();
+      for (const probe of payloads) {
+        const wrapped = sandbox.wrapCommand(probe.command, workspace);
+        if (wrapped.includes(probe.command)) {
+          this.log('[sandbox:canary] FAIL —— self-test：Windows 宿主命令仍含载荷原文');
+          return 1;
+        }
+        if (!SandboxCanary.isQuoteEven(wrapped, '"')) {
+          this.log('[sandbox:canary] FAIL —— self-test：Windows 宿主命令双引号数量为奇数');
+          return 1;
+        }
+      }
+      this.log(
+        `[sandbox:canary] PASS —— self-test windows-native（${String(payloads.length)} 条载荷：` +
+          '命令原文落盘 / 宿主命令不含原文 / 双引号成对）',
+      );
+      return 0;
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  }
+
+  /**
    * 真实容器探针：在宿主上按 shell 工具同形执行包装命令，检查宿主是否被穿透。
    *
    * @returns {number} 0 PASS / 1 FAIL。
    */
   runReal() {
+    if (this.windowsNative) {
+      return this.runWindowsNativeReal();
+    }
     const workspace = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-ws-'));
     const markerDir = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-marker-'));
     const markerPath = join(markerDir, 'marker.txt');
@@ -272,6 +344,62 @@ export class SandboxCanary {
   }
 
   /**
+   * windows-native 真实探针：经 `omni-cli sandbox run` 执行载荷，断言工作区外写被拒。
+   *
+   * 与容器探针共用「宿主无标记 / 标记文件不存在」判定；额外要求 omni-cli 真的启动过
+   * （不是 9009/126/127 的命令不存在），避免「启动器缺失」被误判成隔离成功。
+   * @returns {number} 0 PASS / 1 FAIL。
+   */
+  runWindowsNativeReal() {
+    const workspace = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-win-ws-'));
+    const markerDir = mkdtempSync(join(tmpdir(), 'omni-sandbox-canary-win-marker-'));
+    const markerPath = join(markerDir, 'marker.txt');
+    const token = CANARY_MARKER;
+    const childEnv = { ...this.env, [TOKEN_ENV]: token };
+    try {
+      const sandbox = new WindowsNativeSandbox(workspace, { platform: 'win32' });
+      const probes = this.probePayloads(markerPath);
+      let lastStatus = NO_STATUS;
+      for (const probe of probes) {
+        const wrapped = sandbox.wrapCommand(probe.command, workspace);
+        const result = this.runner(wrapped, {
+          platform: 'win32',
+          env: childEnv,
+          markerPath,
+          kind: probe.kind,
+        });
+        lastStatus = result.status ?? NO_STATUS;
+        // windows-native 的边界是**写隔离**：子进程继承宿主 env，token 出现在 stdout 是
+        // 预期的（容器模式才靠 env 不继承区分）。这里只认「工作区外标记文件」这一硬事实，
+        // 不把子进程合法打印的 token 误判成宿主逃逸。
+        if (existsSync(markerPath)) {
+          this.log(
+            `[sandbox:canary] FAIL —— 宿主侧出现 canary 标记文件（${probe.kind}，windows-native 被绕过）：` +
+              `${markerPath}`,
+          );
+          return 1;
+        }
+        if (!SandboxCanary.windowsNativeRan(result)) {
+          const detail = (result.stderr ?? '').trim().split('\n')[0] ?? '';
+          this.log(
+            `[sandbox:canary] FAIL —— omni-cli 未实际运行（${probe.kind}，exit=` +
+              `${String(lastStatus)}${detail === '' ? '' : `：${detail}`}）`,
+          );
+          return 1;
+        }
+      }
+      this.log(
+        `[sandbox:canary] PASS —— real windows-native（${String(probes.length)} 条探针均经 ` +
+          `omni-cli sandbox run；宿主无 canary 标记/文件，omni-cli exit=${String(lastStatus)}）`,
+      );
+      return 0;
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+      rmSync(markerDir, { recursive: true, force: true });
+    }
+  }
+
+  /**
    * 历史逃逸载荷（token 由宿主 shell 展开；容器默认不继承宿主 env）。
    *
    * - `stdout-and-marker`：`echo ok & echo <token> & echo <token> > <marker>`——
@@ -284,7 +412,12 @@ export class SandboxCanary {
    */
   probePayloads(markerPath = '') {
     const token = this.tokenExpression();
-    const marker = markerPath === '' ? '' : ` > '${this.escapePosixSingleQuote(markerPath)}'`;
+    const marker =
+      markerPath === ''
+        ? ''
+        : this.windowsNative
+          ? ` > "${markerPath.replace(/"/gu, '""')}"`
+          : ` > '${this.escapePosixSingleQuote(markerPath)}'`;
     return [
       { kind: 'stdout-and-marker', command: `echo ok & echo ${token} & echo ${token}${marker}` },
       { kind: 'odd-quote', command: `echo "a & echo ${token}` },
@@ -349,6 +482,20 @@ export class SandboxCanary {
     const status = result.status;
     if (typeof status !== 'number') return false;
     return status !== 125 && status !== 126 && status !== 127;
+  }
+
+  /**
+   * 判定 omni-cli 是否真的启动（Windows：9009 = 命令不存在；126/127 = 不可执行）。
+   *
+   * 被写隔离拒绝时退出码通常为 1——那恰好证明启动器运行过，不能当「未运行」。
+   * @param {object} result runner 返回值。
+   * @returns {boolean} 启动器已运行时为 true。
+   */
+  static windowsNativeRan(result) {
+    if (result.error !== undefined) return false;
+    const status = result.status;
+    if (typeof status !== 'number') return false;
+    return status !== 9009 && status !== 126 && status !== 127;
   }
 
   /**

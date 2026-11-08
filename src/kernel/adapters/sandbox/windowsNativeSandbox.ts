@@ -29,6 +29,8 @@ export class WindowsNativeSandbox implements SandboxPort {
   /** 端口名（与 profile 一致）。 */
   public readonly name = 'windows-native';
 
+  /** 工作区根（唯一可写目录）。 */
+  private readonly workspaceRoot: string;
   /** 裁决器：策略面与 restricted 完全同源。 */
   private readonly policy: RestrictedSandbox;
   /** 平台（可注入，便于在非 Windows 上验证包装命令）。 */
@@ -40,10 +42,8 @@ export class WindowsNativeSandbox implements SandboxPort {
    * @param workspaceRoot 工作区根（唯一可写目录）。
    * @param deps 平台/定位器注入缝（缺省走真实平台与 omni-cli 定位器）。
    */
-  public constructor(
-    private readonly workspaceRoot: string,
-    deps: WindowsNativeSandboxDeps = {},
-  ) {
+  public constructor(workspaceRoot: string, deps: WindowsNativeSandboxDeps = {}) {
+    this.workspaceRoot = workspaceRoot;
     this.policy = new RestrictedSandbox({ workspaceRoot });
     this.platform = deps.platform ?? process.platform;
     this.locateCli = deps.locateCli ?? (() => OmniCliLocator.locate());

@@ -111,13 +111,13 @@ const SDK_OK: McpSdkProbeResult = {
   protocolVersion: '2026-07-28',
   supportedProtocolVersions: ['2026-07-28', '2025-06-25'],
   supports20260728: true,
-  modules: [{ specifier: 'server/mcp.js', ok: true }],
+  modules: [{ specifier: '@modelcontextprotocol/server', ok: true }],
 };
 
 /** 探针桩：SDK 未安装。 */
 const SDK_MISSING: McpSdkProbeResult = {
   available: false,
-  reason: '未安装依赖包 @modelcontextprotocol/sdk',
+  reason: '未安装依赖包 @modelcontextprotocol/server + client',
   modules: [],
 };
 

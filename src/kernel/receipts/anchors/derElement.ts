@@ -37,12 +37,14 @@ export class DerElement {
    * @param constructed 构造型位（0x20）。
    * @param content content 原始字节（构造型元素为子元素拼接的字节）。
    * @param children 子元素（仅构造型元素非空）。
+   * @param encoded 该元素的完整 DER 编码（含 tag/length/content；签名验证需要原始字节）。
    */
   private constructor(
     public readonly tag: number,
     public readonly constructed: boolean,
     public readonly content: Buffer,
     public readonly children: readonly DerElement[],
+    public readonly encoded: Buffer,
   ) {}
 
   /**
@@ -174,6 +176,28 @@ export class DerElement {
   }
 
   /**
+   * 读取 TIME（UTCTime 或 GeneralizedTime），统一返回 UTC GeneralizedTime 文本。
+   *
+   * CRL 的 thisUpdate/nextUpdate 常用 UTCTime（`YYMMDDHHMMSSZ`）；本方法把它规范成
+   * `YYYYMMDDHHMMSSZ`，供上层复用同一套时刻解析。
+   * @returns UTC GeneralizedTime 文本。
+   * @throws DerError 非 TIME 或格式不符时抛出。
+   */
+  public time(): string {
+    if (this.tag === 0x18) return this.generalizedTime();
+    if (this.tag !== 0x17) throw new DerError('期望 UTCTime 或 GeneralizedTime');
+    if (this.constructed) throw new DerError('TIME 不能是构造型编码');
+    const text = this.content.toString('latin1');
+    const match = /^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z$/u.exec(text);
+    if (match === null) {
+      throw new DerError(`UTCTime 不是 RFC 5280 要求的 YYMMDDHHMMSSZ：${text}`);
+    }
+    const year = Number(match[1]);
+    const century = year >= 50 ? '19' : '20';
+    return `${century}${match[1]}${match[2]}${match[3]}${match[4]}${match[5]}${match[6]}Z`;
+  }
+
+  /**
    * 读取 GeneralizedTime（只接受 RFC 3161 要求的 UTC 形态 `YYYYMMDDHHMMSS[.fff]Z`）。
    * @returns 原始文本（不改写；审计结论里的 `anchorGenTime` 即此值）。
    * @throws DerError 非 GeneralizedTime、非 UTC 或字段越界时抛出。
@@ -269,6 +293,6 @@ export class DerElement {
         cursor = child.next;
       }
     }
-    return { element: new DerElement(tag, constructed, content, children), next: contentEnd };
+    return { element: new DerElement(tag, constructed, content, children, bytes.subarray(offset, contentEnd)), next: contentEnd };
   }
 }

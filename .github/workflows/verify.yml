@@ -55,6 +55,31 @@ jobs:
           OMNI_APP_CONTRACT_REQUIRED: ${{ inputs.app_repo != '' && '1' || '0' }}
         run: node scripts/crossRepoCheck.mjs
 
+  windows-native-canary:
+    # Windows 真实写隔离探针：不依赖 docker daemon；从 Rust 消费仓构建 omni-cli，
+    # 再经 `omni-cli sandbox run` 执行越界写载荷，断言工作区外标记文件未出现。
+    name: windows-native real canary
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: mylong227/OmniHarness
+          path: omniharness
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci
+      - run: cargo build -p omni-cli --manifest-path omniharness/Cargo.toml
+      - name: windows-native canary（真实写隔离）
+        env:
+          OMNI_CLI_BIN: ${{ github.workspace }}\omniharness\target\debug\omni-cli.exe
+          OMNI_SANDBOX_CANARY_REQUIRED: '1'
+        run: node scripts/sandboxCanary.mjs --real --windows-native
+
   verify:
     name: verify (${{ matrix.os }})
     strategy:

@@ -53,6 +53,8 @@ export interface SandboxCanaryOptions {
     | undefined;
   /** 可用性探测（测试注入假实现）。 */
   readonly probe?: ((platform: string) => SandboxCanaryAvailability) | undefined;
+  /** windows-native 可用性探测（测试注入假实现）。 */
+  readonly probeWindowsNative?: ((platform: string) => SandboxCanaryAvailability) | undefined;
   /** 环境变量源。 */
   readonly env?: Readonly<Record<string, string | undefined>> | undefined;
   /** 平台名（缺省 `process.platform`）。 */
@@ -71,6 +73,8 @@ export declare class SandboxCanary {
   public constructor(options?: SandboxCanaryOptions);
   /** 探测平台与 docker 可用性。 */
   public static probeDocker(platform?: string): SandboxCanaryAvailability;
+  /** 探测 win32 + omni-cli 可用性。 */
+  public static probeWindowsNative(platform?: string): SandboxCanaryAvailability;
   /** 缺省宿主执行器。 */
   public static runHostCommand(
     wrapped: string,
@@ -84,6 +88,10 @@ export declare class SandboxCanary {
   public runSelfTest(): number;
   /** 真实容器探针。 */
   public runReal(): number;
+  /** windows-native 结构性自检。 */
+  public runWindowsNativeSelfTest(): number;
+  /** windows-native 真实写隔离探针。 */
+  public runWindowsNativeReal(): number;
   /** 构造历史逃逸载荷。 */
   public probePayloads(markerPath?: string): SandboxCanaryProbe[];
   /** 宿主 shell 的 token 展开表达式。 */
@@ -94,6 +102,8 @@ export declare class SandboxCanary {
   public static isQuoteEven(text: string, char: string): boolean;
   /** 判断 docker 是否真的启动了容器。 */
   public static containerRan(result: SandboxCanaryResult): boolean;
+  /** 判断 omni-cli 是否真的启动（9009/126/127 视为未启动）。 */
+  public static windowsNativeRan(result: SandboxCanaryResult): boolean;
   /** POSIX 单引号转义。 */
   public escapePosixSingleQuote(value: string): string;
   /** 未知错误转消息。 */

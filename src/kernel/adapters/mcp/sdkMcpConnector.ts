@@ -9,14 +9,13 @@
  *   绝不静默。
  *
  * 手写 `McpConnector`（src/mcp）只会 spawn stdio，远端 url 完全缺位——这正是
- * 客户端方向迁官方 SDK 的能力增量（allowlist @modelcontextprotocol/sdk 条目 ②）。
+ * 客户端方向迁官方 SDK 的能力增量（allowlist @modelcontextprotocol/server + @modelcontextprotocol/client 条目 ②）。
  */
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import type { StdioServerParameters } from '@modelcontextprotocol/sdk/client/stdio.js';
-import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import { StreamableHTTPClientTransport, SSEClientTransport } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import type { StdioServerParameters } from '@modelcontextprotocol/client/stdio';
+import type { Transport } from '@modelcontextprotocol/client';
 import { SdkMcpClientAdapter, type SdkMcpClientOptions } from './sdkMcpClientAdapter.ts';
 import type { McpConnectionHandle, McpConnectorPort } from '../../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';

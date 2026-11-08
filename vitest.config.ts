@@ -18,8 +18,8 @@ export default defineConfig({
      *
      * 为什么是「地板」而不是目标：内核有大量 OS 适配器（docker/WSL/媒体/浏览器）在 CI 上不可执行，
      * 全局覆盖率天然偏低；把当前实测值固定为地板，保证**只升不降**。关键路径的地板后续按目录收紧。
-     * 基线（2026-11-08 闭环，241 文件 / 1165 用例，AG-UI/ACP/MCP v2/Windows 沙箱判据补齐后复测）：
-     * statements/lines 60.91%、branches 73.66%、functions 72.85%——阈值取略低于基线的整数，
+     * 基线（2026-11-08 闭环，243 文件 / 1180 用例，AG-UI/ACP/MCP v2/Windows/RFC3161/策略层判据补齐后复测）：
+     * statements/lines 61.09%、branches 73.63%、functions 72.92%——阈值取略低于基线的整数，
      * 避免浮点抖动造成假红。
      */
     coverage: {

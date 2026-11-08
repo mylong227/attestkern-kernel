@@ -165,6 +165,8 @@ export class TstFixture {
     readonly hashOid?: string;
     readonly genTime?: string;
     readonly version?: number;
+    /** 可选 nonce（TSTInfo 第 7 个字段；放在 genTime 之后）。 */
+    readonly nonce?: number;
   }): Buffer {
     return TestDer.sequence(
       TestDer.integer(input.version ?? 1),
@@ -175,6 +177,7 @@ export class TstFixture {
       ),
       TestDer.integer(42),
       TestDer.generalizedTime(input.genTime ?? TstFixture.GEN_TIME),
+      ...(input.nonce !== undefined ? [TestDer.integer(input.nonce)] : []),
     );
   }
 
