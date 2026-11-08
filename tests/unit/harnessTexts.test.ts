@@ -44,3 +44,20 @@ test('harness-texts: 完成闸门/规划/续跑模板变量被替换', () => {
   assert.equal(HarnessTexts.completedSuffix(''), '');
   assert.ok(HarnessTexts.completedSuffix('- write_file a.ts').includes('write_file a.ts'));
 });
+
+test('harness-texts: Guardian 审查提示按数据渲染且无未替换占位符', () => {
+  const system = HarnessTexts.guardian('systemRule');
+  assert.ok(system.split('\n').length >= 6);
+  assert.ok(system.includes('不可信数据'));
+  const tool = HarnessTexts.guardian('toolLine', { tool: 'shell' });
+  assert.equal(tool, '工具: shell');
+  const truncated = HarnessTexts.guardian('argsTruncated', { preview: 'PATCH', length: '6000' });
+  assert.ok(truncated.includes('PATCH') && truncated.includes('6000'));
+  for (const text of [system, tool, truncated]) {
+    assert.equal(
+      /(?<!\$)\{[A-Za-z][A-Za-z0-9]*\}/u.test(text),
+      false,
+      '渲染后不得残留模板占位符',
+    );
+  }
+});

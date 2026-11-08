@@ -42,6 +42,18 @@ const harnessTextsShape = Shape.objectOf({
     noOutput: Shape.isString,
   }),
   agent: Shape.objectOf({ turnFailure: Shape.isString }),
+  guardian: Shape.objectOf({
+    systemRule: linesShape,
+    requestIntro: Shape.isString,
+    requestOutro: Shape.isString,
+    toolLine: Shape.isString,
+    targetLine: Shape.isString,
+    argsLine: Shape.isString,
+    argsUnserializable: Shape.isString,
+    argsUnrenderable: Shape.isString,
+    argsTruncated: Shape.isString,
+    neutralizedDelimiter: Shape.isString,
+  }),
 });
 
 /** 从形状守卫提取已收窄类型。 */
@@ -58,6 +70,9 @@ export type CompletionTextKey = keyof HarnessTextsData['completion'];
 
 /** 收尾检查清单文案键。 */
 export type ChecklistTextKey = keyof HarnessTextsData['checklist'];
+
+/** Guardian 审查提示文案键。 */
+export type GuardianTextKey = keyof HarnessTextsData['guardian'];
 
 /**
  * 内核固定文案目录（`defaults/harness-texts.json`）。
@@ -80,7 +95,7 @@ export class HarnessTexts {
     if (!harnessTextsShape(raw)) {
       throw new Error(
         '内建文案数据形状不符：defaults/harness-texts.json（缺键/错型）。' +
-          '请按 prompts / loopNudges / completion / planning / resume 五段补齐。',
+          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian 八段补齐。',
       );
     }
     HarnessTexts.data = raw;
@@ -143,6 +158,14 @@ export class HarnessTexts {
   /** Agent 失败留痕文案。 */
   public static turnFailure(message: string): string {
     return HarnessTexts.replace(HarnessTexts.load().agent.turnFailure, { message });
+  }
+
+  /** Guardian 审查提示文案（多行模板逐行 join；单行模板直接替换）。 */
+  public static guardian(key: GuardianTextKey, values: Record<string, string> = {}): string {
+    const value = HarnessTexts.load().guardian[key];
+    return Array.isArray(value)
+      ? HarnessTexts.render(value, values)
+      : HarnessTexts.replace(value, values);
   }
 
   /** 逐行拼接并替换模板变量。 */
