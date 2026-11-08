@@ -1,5 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 
+import { log } from './logger.ts';
+
 /**
  * 哈希链的**共享算法**（审计 §3.5「审计哈希链两份同构且已语义分叉」的收口）。
  *
@@ -28,6 +30,9 @@ export class HashChain {
    */
   public static readonly GENESIS = '0'.repeat(64);
 
+  /** 空串 key 的告警是否已发过（同进程只发一次，避免每行日志都刷）。 */
+  private static emptyKeyWarned = false;
+
   /**
    * 计算链哈希：`SHA256(prev ‖ sep ‖ canonical)` 的 hex；注入 `key` 时升级为
    * `HMAC-SHA256(key, prev ‖ sep ‖ canonical)`。
@@ -41,16 +46,40 @@ export class HashChain {
    * **key 是链的属性**：写入与验证必须同 key，否则当场验签失败（fail-closed，可接受）。
    * 无 key 的调用与既有行为逐字节一致（golden 回归钉死），已落盘历史不受影响。
    *
+   * 2026-11-08 审计 P3（空串静默降级）：`key === ''` 曾被与 `undefined` 同等对待而**无任何提示**——
+   * 运维把「没配到密钥」的空环境变量传进来，链就静默退回无密钥完整性检测（可整链重算）。
+   * 现在：`undefined` 仍表示「显式不启用」（无噪音）；空串也按禁用处理，但**每次进程告警一次**，
+   * 让「我以为有 HMAC」的错觉当场暴露。哈希结果与旧实现一致（不改变已落盘链的可验证性）。
+   *
    * @param prev 前一条记录的哈希（首条传 {@link HashChain.GENESIS}）。
    * @param canonical 该条记录的规范化正文（**不含** prev/hash 自身——它们是被保护对象）。
    * @param sep 分隔符（调用方固定；审计链为 NUL，遥测链为空格，见模块注释）。
-   * @param key HMAC 密钥（可选）：给出即用 HMAC-SHA256，缺省维持裸 SHA256。
+   * @param key HMAC 密钥（可选）：非空即用 HMAC-SHA256；缺省/空串维持裸 SHA256。
    * @returns 64 位十六进制摘要。
    */
   public static hash(prev: string, canonical: string, sep: string, key?: string): string {
-    if (key !== undefined && key !== '') {
-      return createHmac('sha256', key).update(prev).update(sep).update(canonical).digest('hex');
+    if (key !== undefined) {
+      if (key === '') {
+        HashChain.warnEmptyKeyOnce();
+      } else {
+        return createHmac('sha256', key).update(prev).update(sep).update(canonical).digest('hex');
+      }
     }
     return createHash('sha256').update(prev).update(sep).update(canonical).digest('hex');
+  }
+
+  /**
+   * 空串 HMAC key 的**一次性**告警（不改变返回值语义：仍按无密钥链计算）。
+   *
+   * @returns 无返回值。
+   */
+  private static warnEmptyKeyOnce(): void {
+    if (HashChain.emptyKeyWarned) {
+      return;
+    }
+    HashChain.emptyKeyWarned = true;
+    log.warn('audit.hash_chain.empty_hmac_key', {
+      note: 'HMAC key 为空串：按「显式不启用」处理，链只有完整性检测（可整链重算）。要防篡改请配置非空密钥；不想要 HMAC 就传 undefined。',
+    });
   }
 }

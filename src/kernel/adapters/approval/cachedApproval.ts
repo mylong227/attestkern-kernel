@@ -27,7 +27,7 @@ const DEFAULT_MAX_ENTRIES = 256;
  * 审批缓存装饰器。
  *
  * 命中的裁决直接返回，未命中才问内层审批端口并写回缓存。
- * 缓存键 = 工具名 + 规范化命令/路径 + cwd + 策略指纹；四者任一变化即 miss。
+ * 缓存键 = 工具名 + **无损**命令键（或路径原文）+ cwd + 策略指纹；四者任一变化即 miss。
  *
  * **进程内存态、不持久化、无 TTL**：本实现不持久化、不设 TTL——审批裁决依赖运行时策略，
  * 跨进程复用等于把一次人工确认放大成永久放行，属于权限泄漏。
@@ -149,14 +149,19 @@ export class CachedApproval implements ApprovalPort {
   }
 
   /** 构造缓存键：字段顺序固定，保证序列化稳定。
+   *
+   * 2026-11-08 审计 P0（缓存键碰撞）：命令目标改用 {@link CommandCanonicalizer.cacheKeyOf}
+   * ——**无损**键保留引号种类/位置、转义与元字符结构。旧实现用
+   * `canonicalKeyOf(canonicalizeCommand(target))`，其 canonical 形态故意丢引号，于是
+   * `echo 'a && rm -rf ~'` 与 `echo a && rm -rf ~` 同键：对前者的一次人工放行会静默放行
+   * 后者这条任意复合命令（审批缓存成为提权跳板）。非命令工具仍按原文入键（零行为变更）。
+   *
    * @param request 审批请求。
-   * @returns 由工具名 + 规范化目标 + cwd + 策略指纹序列化成的缓存键。
+   * @returns 由工具名 + 无损命令键/目标 + cwd + 策略指纹序列化成的缓存键。
    */
   private keyOf(request: ApprovalRequest): string {
     const target = this.commandTools.has(request.toolName)
-      ? commandCanonicalizer.canonicalKeyOf(
-          commandCanonicalizer.canonicalizeCommand(request.target),
-        )
+      ? commandCanonicalizer.cacheKeyOf(request.target)
       : request.target;
     return JSON.stringify([
       request.toolName,

@@ -5,7 +5,14 @@
  *  - **不访问签发方**：只看包内字节——重算 payloadHash、核对 seq 连续与前驱链接；
  *  - **不谎报签名**：调用方不给信任根 ⇒ `signatureChecked:false`（有签名也只是没查）；
  *  - **锚定是合规档必填**：`anchors` 空 ⇒ `anchored:false`，`compliant` 恒 false；
+ *  - **不谎报锚定**（2026-11-08 审计 P2）：没有 CMS 验签器 ⇒ `anchored` 恒 false，
+ *    「令牌内嵌载荷哈希」只报 `anchorTokenContainsDigest` + `ANCHOR_UNVERIFIED`；
+ *  - **空真值不是完好**（2026-11-08 审计 P1）：`receipts: []` ⇒ `ok:false` + `EMPTY_PACK`；
  *  - **查无依据如实申报**：`unproven[]` 带原因码，不静默跳过。
+ *
+ * 信任边界：`expected`（第三参）是**带外**承诺，必须来自复核方自己信任的通道
+ * （发布公告 / 签名摘要 / 锚定令牌）。不提供时只能得到「结构与链自洽」的结论——
+ * 线性链无法检出尾截断/尾改写（尾条没有下一条绑定它），签发方也可整体重写一份自洽的新历史。
  *
  * 零出网：本模块不 import 任何网络设施（`m5-no-network-in-verify`）。
  */
@@ -176,20 +183,35 @@ export class AuditPacks {
     // 换锚攻击 = 拿别的回执/别的内容的 TSA 令牌冒充）。
     // 载荷不可规范化时 recomputeHash 已记 NOT_CANONICAL；此处按「未锚定」处理，
     // 绝不让 JcsError 逃逸成裸异常（2026-11-07 审计 P0）。
+    //
+    // 2026-11-08 审计 P2（锚定 = base64 子串包含 ⇒ 可伪造）：
+    // 旧实现把 `token` 字节包含 payloadDigest 直接当作 `anchored:true` 并折进 `compliant`——
+    // `token = base64(digest)` 这种伪造令牌即可判合规。本仓**没有** RFC 3161 CMS 验签器，
+    // 因此：
+    //  - 包含关系只作为**形态信号** `anchorTokenContainsDigest`；
+    //  - `anchored` 只认「锚定签名被真正验证过」——无验签器时恒 false（绝不谎报复核）；
+    //  - 有令牌且形态匹配 ⇒ 记 `ANCHOR_UNVERIFIED`（合规档问题，不影响结构层 ok）。
     const payloadDigest = AuditPacks.canonicalOf(receipt.payload) === undefined
       ? undefined
       : Buffer.from(ReceiptChain.hashOf(receipt.payload), 'hex');
     const anchors = receipt.anchors;
-    const anchored =
+    const anchorTokenContainsDigest =
       payloadDigest !== undefined &&
       anchors.length > 0 &&
       anchors.every((a) => Buffer.from(a.token, 'base64').includes(payloadDigest));
+    const anchored = false;
     const unproven: string[] = [];
     if (anchors.length === 0) {
       push('NOT_ANCHORED', '无外部锚定——不满足合规档（锚定必填），如实判不合规');
       unproven.push('anchor:none');
-    } else if (!anchored) {
+    } else if (!anchorTokenContainsDigest) {
       push('ANCHOR_MISMATCH', '锚令牌未内嵌本回执的载荷哈希——换锚/错配');
+    } else {
+      push(
+        'ANCHOR_UNVERIFIED',
+        '锚令牌内嵌了本回执载荷哈希（形态匹配），但本复核器未验 RFC 3161 CMS 签名——锚定未证明，不判合规',
+      );
+      unproven.push('anchor:containment-only(未验签)');
     }
     if (receipt.signature === null) {
       unproven.push('signature:null(未签名——签发方无信任根)');
@@ -202,6 +224,7 @@ export class AuditPacks {
       signatureChecked,
       signatureValid,
       anchored,
+      anchorTokenContainsDigest,
       unproven,
     };
     return { verdict, problems };
@@ -265,10 +288,15 @@ export class AuditPacks {
 
   /**
    * 离线复核一个审计包（零出网）。
+   *
+   * 信任边界（2026-11-08 审计 P1）：不给 `expected` 时只做**结构/链自洽**复核；
+   * 尾条改写/尾截断、以及「整体重算后自洽的伪造包」都不可检出——那需要调用方从带外
+   * 可信通道拿到的承诺（条数 + 尾哈希）或真实验签/锚定。
+   *
    * @param pack 审计包。
    * @param trustStore 可选信任根（kid → 公钥）；给出时签名摘要会被真正验签。
    * @param expected 可选带外承诺：`{receiptCount, tailHash}` 或签发方产出的 `SignedReceiptSummary`。
-   * @returns 整包结论（`compliant` = 链完整 + 全部锚定 + 签名全部被检查且有效）。
+   * @returns 整包结论（`compliant` = 链完整 + 全部锚定被验证 + 签名全部被检查且有效；空包恒 ok:false）。
    */
   public static verify(
     pack: AuditPack,
@@ -288,6 +316,16 @@ export class AuditPacks {
     const receipts = pack.receipts;
     const problems: ReceiptProblem[] = [];
     const verdicts: ReceiptVerdict[] = [];
+    // 2026-11-08 审计 P1（空包真空合格）：`[].every(...)` 恒 true，旧实现因此把
+    // `{receipts: []}` 判成 ok:true——「空真」被读成「完好」。空包没有任何可复核对象，
+    // 必须机读为 EMPTY_PACK 的失败。
+    if (receipts.length === 0) {
+      problems.push({
+        code: 'EMPTY_PACK',
+        seq: 0,
+        detail: '审计包 receipts 为空：没有任何可复核回执，空真值不得判 ok（拒绝空包充当「完好」）',
+      });
+    }
     let previousHash = ReceiptChain.GENESIS;
     let tailHash = ReceiptChain.GENESIS;
     for (let i = 0; i < receipts.length; i++) {
@@ -338,12 +376,18 @@ export class AuditPacks {
       AuditPacks.verifySummarySignature(expected, trustStore, problems);
     }
     const chainOkAll = verdicts.every((v) => v.chainOk);
+    // 2026-11-08 审计 P2：`anchored` 恒 false（无 CMS 验签器）⇒ 合规档恒不合规，
+    // 绝不再用「令牌包含载荷哈希」冒充外部锚定。
     const anchoredAll = receipts.length > 0 && verdicts.length === receipts.length && verdicts.every((v) => v.anchored);
-    const signedAll = verdicts.every((v) => v.signatureChecked && v.signatureValid === true);
+    const signedAll = verdicts.length > 0 && verdicts.every((v) => v.signatureChecked && v.signatureValid === true);
     // 问题分两层：结构类（链/哈希/验签/形状）决定 ok；合规档类（锚定/来源未证明）只压 compliant——
     // 一条「链完整但没锚定」的包是**真包**（ok），只是不满足合规档。
     const structural = problems.filter(
-      (p) => p.code !== 'NOT_ANCHORED' && p.code !== 'ANCHOR_MISMATCH' && p.code !== 'UNPROVEN_ORIGIN',
+      (p) =>
+        p.code !== 'NOT_ANCHORED' &&
+        p.code !== 'ANCHOR_MISMATCH' &&
+        p.code !== 'ANCHOR_UNVERIFIED' &&
+        p.code !== 'UNPROVEN_ORIGIN',
     );
     return {
       ok: structural.length === 0 && chainOkAll,

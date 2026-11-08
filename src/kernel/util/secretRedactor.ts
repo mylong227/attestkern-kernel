@@ -14,7 +14,9 @@
  * ## 打码范围（宁可多遮）
  *
  * - 任何层级上**键名**像凭据的字段（`apiKey` / `token` / `secret` / `password` /
- *   `credential` / `authorization`）⇒ 值换成 {@link SecretRedactor.MASK}；
+ *   `credential` / `authorization` / `*Key` 后缀：`signingKey` / `hmacKey` / `privateKey` …）
+ *   ⇒ 值换成 {@link SecretRedactor.MASK}；
+ * - `providerKeys` / `providerKeysDpapi`：整表每个值都遮（保留厂商标识，便于排障）；
  * - `env` / `headers`：只遮**名字**像凭据的条目（保留 `PATH` 等非敏感值，便于排障）；
  * - `auth`：整块遮掉（MCP 认证配置里字段名因厂商而异，逐字段判断不可靠）。
  *
@@ -27,12 +29,49 @@ export class SecretRedactor {
   /** 打码后的占位文本（固定字面量，便于判据断言与用户识别）。 */
   public static readonly MASK = '<redacted>';
 
-  /** 键名像凭据的判定（大小写不敏感）。 */
-  private static readonly SECRET_KEY: RegExp =
-    /(?:api[-_]?key|token|secret|password|credential|authorization)/iu;
+  /**
+   * 键名中「像凭据」的词素（大小写/分隔符无关，按 camelCase 与 `-`/`_` 切词后判定）。
+   *
+   * 2026-11-08 审计 P2：旧正则只有 `apiKey|token|secret|password|credential|authorization`，
+   * 于是 `providerKeys`（FileConfig 的厂商 Key 表）、`signingKey`、`hmacKey`、`privateKey`
+   * 全部明文外泄。现在覆盖 api/access/secret/private/signing/hmac/encryption/vault + 任意
+   * `*Key` 后缀；切词判定保证 `monkey` / `keyboard` 这类普通单词不被误伤（它们不是独立词 `key`）。
+   */
+  private static readonly SECRET_WORDS: ReadonlySet<string> = new Set([
+    'key',
+    'keys',
+    'token',
+    'tokens',
+    'secret',
+    'secrets',
+    'password',
+    'passwd',
+    'credential',
+    'credentials',
+    'authorization',
+    'apikey',
+    'accesskey',
+    'secretkey',
+    'privatekey',
+    'signingkey',
+    'hmackey',
+    'encryptionkey',
+    'vaultkey',
+  ]);
 
   /** 整块遮掉的容器键（其内部字段名不可靠，逐字段判断会漏）。 */
   private static readonly SECRET_CONTAINERS: ReadonlySet<string> = new Set(['auth']);
+
+  /**
+   * 「值全是凭据」的容器键：保留厂商/条目名，遮掉每个值。
+   *
+   * 2026-11-08 审计 P2：`providerKeys` / `providerKeysDpapi` 是「厂商标识 → Key」表，
+   * 条目名（openai/…）不是凭据，但每个值都是——按条目名判定会整表漏光。
+   */
+  private static readonly SECRET_VALUE_MAPS: ReadonlySet<string> = new Set([
+    'providerKeys',
+    'providerKeysDpapi',
+  ]);
 
   /** 只遮「名字像凭据」的条目的容器键（值本身多为字符串）。 */
   private static readonly FILTERED_CONTAINERS: ReadonlySet<string> = new Set(['env', 'headers']);
@@ -68,7 +107,7 @@ export class SecretRedactor {
    * 值至少 8 个字符，避免把 `token: none` 这类说明误遮。
    */
   private static readonly ASSIGNMENT_PATTERN: RegExp =
-    /\b(api[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|credential|authorization)\b(["']?)(\s*[:=]\s*)(["']?)([^\s'"]{8,})\4/giu;
+    /\b(api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|signing[_-]?key|hmac[_-]?key|encryption[_-]?key|vault[_-]?key|access[_-]?token|auth[_-]?token|secret|password|passwd|credential|authorization)\b(["']?)(\s*[:=]\s*)(["']?)([^\s'"]{8,})\4/giu;
 
   /** `Authorization: Bearer <token>` 的令牌段。 */
   private static readonly BEARER_PATTERN: RegExp = /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{8,}/gu;
@@ -120,11 +159,15 @@ export class SecretRedactor {
         out[key] = SecretRedactor.MASK;
         continue;
       }
+      if (SecretRedactor.SECRET_VALUE_MAPS.has(key) && SecretRedactor.isRecord(entry)) {
+        out[key] = SecretRedactor.maskAllValues(entry);
+        continue;
+      }
       if (SecretRedactor.FILTERED_CONTAINERS.has(key) && SecretRedactor.isRecord(entry)) {
         out[key] = SecretRedactor.filterSecretEntries(entry);
         continue;
       }
-      out[key] = SecretRedactor.SECRET_KEY.test(key)
+      out[key] = SecretRedactor.isSecretKey(key)
         ? SecretRedactor.MASK
         : SecretRedactor.redact(entry);
     }
@@ -149,11 +192,52 @@ export class SecretRedactor {
   private static filterSecretEntries(record: Record<string, unknown>): Record<string, unknown> {
     const out: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(record)) {
-      out[key] = SecretRedactor.SECRET_KEY.test(key)
+      out[key] = SecretRedactor.isSecretKey(key)
         ? SecretRedactor.MASK
         : SecretRedactor.redact(entry);
     }
     return out;
+  }
+
+  /**
+   * 「值全是凭据」的容器：保留条目名，遮掉每个值（2026-11-08 审计 P2）。
+   * @param record `providerKeys` 这类「名称 → 凭据」表。
+   * @returns 新的键值表（每个值都是打码占位符）。
+   */
+  private static maskAllValues(record: Record<string, unknown>): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(record)) {
+      out[key] = SecretRedactor.MASK;
+    }
+    return out;
+  }
+
+  /**
+   * 键名是否像凭据（切词后判定，大小写与 `-`/`_` 无关）。
+   *
+   * 切词规则：camelCase 边界与任意非字母数字分隔符都算词边界；因此
+   * `providerKeys` → ["provider","keys"]（命中）、`signingKey` → ["signing","key"]（命中），
+   * 而 `monkey` / `keyboard` 各自是单词，**不会**被误伤。
+   *
+   * @param key 对象键名（或 env/header 条目名）。
+   * @returns 像凭据时为 true。
+   */
+  private static isSecretKey(key: string): boolean {
+    return SecretRedactor.wordsOf(key).some((word) => SecretRedactor.SECRET_WORDS.has(word));
+  }
+
+  /**
+   * 把键名切成小写词素（camelCase / 分隔符都算边界）。
+   * @param key 原始键名。
+   * @returns 小写词素数组（空词被丢弃）。
+   */
+  private static wordsOf(key: string): string[] {
+    return key
+      .replace(/([a-z0-9])([A-Z])/gu, '$1 $2')
+      .replace(/([A-Z]+)([A-Z][a-z])/gu, '$1 $2')
+      .split(/[^A-Za-z0-9]+/u)
+      .filter((word) => word !== '')
+      .map((word) => word.toLowerCase());
   }
 
   /**

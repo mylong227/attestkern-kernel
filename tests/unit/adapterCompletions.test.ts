@@ -229,9 +229,12 @@ test('GuardianPrompt：system 规则 + user 请求描述两条消息', () => {
   assert.match(messages[0]?.content ?? '', /allow|deny/u);
   assert.equal(messages[1]?.role, 'user');
   assert.match(messages[1]?.content ?? '', /rm -rf \/tmp\/x/u);
-  // 独立实例与默认实例行为一致。
+  // 独立实例与默认实例行为一致（2026-11-08 审计 P2：目标改为包在**每请求随机 nonce**
+  // 的数据信封里，故不再逐字相等；比较 system 规则与信封结构）。
   const fresh = new GuardianPrompt();
-  assert.deepEqual(fresh.build(approvalRequestOf('t', 'g')), guardianPrompt.build(approvalRequestOf('t', 'g')));
+  const freshMessages = fresh.build(approvalRequestOf('t', 'g'));
+  assert.deepEqual(freshMessages[0], messages[0]);
+  assert.match(freshMessages[1]?.content ?? '', /<<<UNTRUSTED:[0-9a-f]+>>>[\s\S]*<<<END:[0-9a-f]+>>>/u);
 });
 
 // ---------------------------------------------------------------------------

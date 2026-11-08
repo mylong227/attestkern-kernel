@@ -248,6 +248,38 @@ export class ConfigError extends OmniError {
   }
 
   /**
+   * 校验「提权沙箱 ≥ 基础沙箱」——提权不得比基础更宽松（fail-closed）。
+   *
+   * 2026-11-08 审计 P1：`sandbox: "restricted"` + `elevatedSandbox: "passthrough"` 这类配置
+   * 声明上就比基础更弱；配合 `escalation: "auto"` 等于「被 restricted 拒绝的命令自动全放行」。
+   * 组合根的**缺省**已改为不可提权（见 `CorePortsAssembler`），这里再在写入路径拦住
+   * 「显式声明了一个更弱的提权档」——静默接受会让人以为隔离已收紧。
+   *
+   * 只比较两档都声明的情况：基础档未声明时其真实档位由运行时探测决定，配置层无从判断，
+   * 不臆断（运行时缺省已是 fail-closed）。
+   *
+   * @param cfg 已归一化的配置。
+   * @throws ConfigError 提权档弱于基础档
+   */
+  public static validateSandboxEscalation(cfg: FileConfig): void {
+    const raw = cfg as Record<string, unknown>;
+    const base = raw['sandbox'];
+    const elevated = raw['elevatedSandbox'];
+    if (typeof base !== 'string' || typeof elevated !== 'string') {
+      return;
+    }
+    const baseRank = SANDBOX_STRENGTH[base];
+    const elevatedRank = SANDBOX_STRENGTH[elevated];
+    if (baseRank === undefined || elevatedRank === undefined || elevatedRank >= baseRank) {
+      return;
+    }
+    throw new ConfigError(
+      `elevatedSandbox "${elevated}" 弱于基础沙箱 "${base}"：提权后反而更宽松` +
+        '（fail-closed 拒绝；请把 elevatedSandbox 配成不弱于基础档，或直接删掉该键改用缺省不可提权）',
+    );
+  }
+
+  /**
    * 校验 `skills`（受种技能池）：数组，每项含非空 name/description/instructions，可选 tags。
    *
    * 规则与 `--skills <file.json>` 共用 {@link normalizeSkillEntries}——两个入口一份校验，
@@ -669,6 +701,25 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
  */
 const LEGAL_KEY_HINT_LIMIT = 12;
 
+/**
+ * 沙箱档位强弱排序（数值越大越严；2026-11-08 审计 P1）。
+ *
+ * `passthrough` 全放行 < `policy` 黑名单（非隔离）< `restricted`（写限工作区 + 网络/提权
+ * 黑名单）< OS 级隔离档（内核/系统调用强制）。仅用于「提权不得弱于基础」这一条跨字段判定。
+ */
+const SANDBOX_STRENGTH: Readonly<Record<string, number>> = {
+  passthrough: 0,
+  policy: 1,
+  restricted: 2,
+  'windows-native': 3,
+  landlock: 3,
+  seatbelt: 3,
+  bwrap: 3,
+  unshare: 3,
+  'wsl-bwrap': 3,
+  container: 3,
+};
+
 /** 环境变量前缀与映射（OMNIHARNESS_MODEL → model）。 */
 const ENV_MAP: Readonly<Record<string, string>> = {
   OMNIHARNESS_MODEL_ADAPTER: 'modelAdapter',
@@ -696,6 +747,8 @@ const FIELD_VALIDATORS: ReadonlyArray<(cfg: FileConfig) => void> = [
   ConfigError.validateModelRouter,
   ConfigError.validateProviderKeys,
   ConfigError.validateSkills,
+  // 跨字段：提权档不得弱于基础档（2026-11-08 审计 P1，fail-closed）。
+  ConfigError.validateSandboxEscalation,
   // permission 段（A2）：校验逻辑在独立类内（避免本文件越「一文件一类」红线），
   // 此处以箭头注册项接入——抛出统一以 ConfigError 表达，保证 fail-closed 语义一致。
   (cfg: FileConfig): void => {

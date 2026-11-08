@@ -8,6 +8,7 @@ import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTab
 import { ConfigError } from './configError.ts';
 import { log } from '../util/logger.ts';
 import { DenyEscalation } from '../adapters/escalation/denyEscalation.ts';
+import { FAIL_CLOSED_ELEVATED_SANDBOX } from '../core/toolGate.ts';
 import { Bm25MemoryIndex } from '../adapters/retrieval/bm25MemoryIndex.ts';
 import { MemoryTodo } from '../adapters/todo/memoryTodo.ts';
 import { MemoryPlan } from '../adapters/plan/memoryPlan.ts';
@@ -33,7 +34,8 @@ export class CorePortsAssembler {
    *
    * 把「沙箱 → 审批 → 外溢 → 事件/待办/计划/检索/提权 → 变更追踪」这条与具体能力无关的
    * 通用装配链收敛为单次调用，供 `ConfigFactory` 编排。所有默认实现取「fail-closed」最保守侧
-   * （提权复核沙箱默认 policy 收紧），需真正全权时由调用方显式覆盖。
+   * （提权复核沙箱缺省**不可提权**——2026-11-08 审计 P1 从「缺省 policy」改为 fail-closed），
+   * 需真正全权时由调用方显式覆盖。
    *
    * @param partial 未解析的运行配置（用户注入优先，缺省落内置实现）。
    * @returns 端口切片 + 涡环包适配器（未启用时为 undefined）。
@@ -85,10 +87,13 @@ export class CorePortsAssembler {
         discovery: new ToolDiscovery(),
         retrieval: partial.retrieval ?? new Bm25MemoryIndex(),
         escalation: partial.escalation ?? new DenyEscalation(),
-        // #G3/G4 提权复核沙箱：默认 policy（fail-closed 收紧）——escalate 后仍拦截危险命令/工作区外路径，
-        // 杜绝「启用 auto/ask 提权即静默全放行」的 fail-open；需真正全权时显式 --elevated-sandbox passthrough。
-        elevatedSandbox:
-          partial.elevatedSandbox ?? new PolicySandbox({ workspaceRoot: partial.workspaceRoot }),
+        // #G3/G4 提权复核沙箱：**缺省不可提权**（2026-11-08 审计 P1）。
+        // 旧实现缺省成 PolicySandbox（危险命令黑名单）——当基础沙箱是 RestrictedSandbox 时，
+        // 「提权后」反而比基础更宽松，`escalation: auto` 只挡 5 个前缀，于是被 restricted
+        // 拒绝的 `curl http://… -o .omniharness/x.sh` 会被自动放行（fail-open）。
+        // 现在缺省复用 ToolGate 的 FAIL_CLOSED_ELEVATED_SANDBOX（恒拒绝升级）：
+        // 要真全权必须显式注入 elevatedSandbox（`--elevated-sandbox passthrough` 等）。
+        elevatedSandbox: partial.elevatedSandbox ?? FAIL_CLOSED_ELEVATED_SANDBOX,
         turnDiff,
         turnDiffTracker,
         hooks:

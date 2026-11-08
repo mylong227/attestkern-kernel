@@ -26,6 +26,15 @@ export type ReceiptProblemCode =
   | 'UNPROVEN_ORIGIN'
   | 'NOT_ANCHORED'
   | 'ANCHOR_MISMATCH'
+  /**
+   * 锚令牌内嵌了本回执载荷哈希，但复核器**没有** RFC 3161 CMS 验签能力 ⇒ 锚定未证明。
+   *
+   * 2026-11-08 审计 P2：旧实现把「token 字节里包含 digest」当成 `anchored:true`，于是
+   * `token = base64(digest)` 这种伪造令牌即可判合规；现在把「包含」与「已验证」分开。
+   */
+  | 'ANCHOR_UNVERIFIED'
+  /** 空包（receipts 为空数组）：空真值不得判 ok（vacuous every），机读为 EMPTY_PACK。 */
+  | 'EMPTY_PACK'
   /** 包/回执形状非法（null、receipts 非数组、缺 payload/anchors 等）——fail-closed 拒绝，不抛裸异常。 */
   | 'MALFORMED_PACK'
   /** 与调用方提供的可信摘要（条数/尾哈希）不符——检出尾截断/尾篡改。 */
@@ -51,17 +60,35 @@ export interface ReceiptVerdict {
   readonly signatureChecked: boolean;
   /** 验签结果（signatureChecked=true 时有意义）。 */
   readonly signatureValid: boolean | null;
-  /** 是否有外部锚定（合规档必填）。 */
+  /**
+   * 是否**已验证**外部锚定（合规档必填）。
+   *
+   * 2026-11-08 审计 P2：没有 RFC 3161 CMS 验签器时恒为 false——「令牌内嵌了载荷哈希」
+   * 只是形态匹配，不等于 TSA 签名被验证过（见 {@link anchorTokenContainsDigest}）。
+   */
   readonly anchored: boolean;
+  /**
+   * 锚令牌字节是否内嵌本回执的载荷哈希（**形态匹配，不是验签**）。
+   *
+   * 2026-11-08 审计 P2：这是判定 `anchored` 的旧依据被单独暴露成诚实命名的布尔；
+   * 伪造令牌 `base64(digest)` 会令它为 true，但绝不能再被读成「已锚定」。
+   */
+  readonly anchorTokenContainsDigest: boolean;
   /** 查无依据/未实现项如实声明。 */
   readonly unproven: readonly string[];
 }
 
 /** 整包复核结论。 */
 export interface AuditPackVerdict {
+  /** 结构/链/验签是否全部通过。空包恒 false（`EMPTY_PACK`）。 */
   readonly ok: boolean;
   readonly receiptCount: number;
-  /** 包级合规（全部 chainOk 且全部 anchored 且签名全部被检查且有效）。 */
+  /**
+   * 包级合规（全部 chainOk 且全部 `anchored` 且签名全部被检查且有效）。
+   *
+   * 2026-11-08 审计 P2：`anchored` 只认「锚定签名被验证过」；本仓尚无 CMS 验签器 ⇒
+   * `compliant` 实际恒 false，绝不再让「令牌包含哈希」冒充外部锚定。
+   */
   readonly compliant: boolean;
   readonly signatureChecked: boolean;
   readonly problems: readonly ReceiptProblem[];

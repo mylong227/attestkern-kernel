@@ -125,7 +125,7 @@ test('诚实签名语义：无信任根 ⇒ signatureChecked:false + UNPROVEN_OR
   assert.ok(noTrust.problems.some((p) => p.code === 'UNPROVEN_ORIGIN'));
 });
 
-test('有信任根 + 锚定 ⇒ 全链验签通过且 compliant（合规档全绿的正例）', async () => {
+test('有信任根 + 锚定形态 ⇒ 全链验签通过，但「令牌含哈希」不判锚定/合规（2026-11-08 审计 P2）', async () => {
   // 签发器现场生成密钥并导出公钥（kid→SPKI 作信任根），链挂假 TSA 锚（令牌内嵌载荷哈希——形态合法）。
   const signer = await JoseReceiptSigner.create({ kid: 'k-fix' });
   const spki = signer.publicSpki();
@@ -150,7 +150,13 @@ test('有信任根 + 锚定 ⇒ 全链验签通过且 compliant（合规档全�
   );
   assert.equal(verdict.signatureChecked, true, '给了信任根就必须真的查');
   assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
-  assert.equal(verdict.compliant, true, '链完整 + 全锚定 + 全验签 = 合规档全绿');
+  // 2026-11-08 审计 P2：没有 RFC3161 CMS 验签器时，`token` 内嵌 payloadHash 只算**形态匹配**
+  // （anchorTokenContainsDigest=true），绝不等于「锚定签名已验证」——因此 anchored/compliant
+  // 一律为 false，并显式报 ANCHOR_UNVERIFIED。伪造 `token=base64(digest)` 不再能冒充合规。
+  assert.equal(verdict.compliant, false, '仅令牌包含哈希绝不判合规');
+  assert.equal(verdict.verdicts[0]?.anchorTokenContainsDigest, true);
+  assert.equal(verdict.verdicts[0]?.anchored, false);
+  assert.ok(verdict.problems.some((problem) => problem.code === 'ANCHOR_UNVERIFIED'));
 });
 
 test('m5-no-network-in-verify：复核器与独立 CLI 的 import 白名单（零出网）', () => {
