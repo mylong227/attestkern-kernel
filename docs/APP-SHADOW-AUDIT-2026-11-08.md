@@ -76,7 +76,7 @@
 | 模型/用户可见固定文案 | `defaults/harness-texts.json` | 系统提示 / 纠偏 / 闸门 / 规划 / 续跑 / 清单 / 失败留痕；改文案改数据 |
 | 工具级描述 | `defaults/tool-texts.json` | 52 个 `TOOL_NAMES` 一一对应；缺条目构造 fail-closed |
 | 工具名 | `TOOL_NAMES` | 唯一枚举；不允许第二份字面量 |
-| 状态值 | `TODO_STATUSES` / `WORKFLOW_STEP_STATUSES` / `SAFE_MODES` / `VERIFICATION_STATES` / `TOOL_ERROR_CODES` / `GRAPH_NODE_STATUSES` / `ISOLATION_LEVEL_ORDER` / `TRUST_TIER_ORDER` / `CONTENT_TRUST_TIERS` | 值表是唯一来源，类型由值表推导；不写成自由字符串 |
+| 状态值 | 28 组 `as const` 值表（`TODO_STATUSES` / `SAFE_MODES` / `VERIFICATION_STATES` / `TOOL_ERROR_CODES` / `GRAPH_NODE_STATUSES` / `ISOLATION_LEVEL_ORDER` / `TRUST_TIER_ORDER` / `CONTENT_TRUST_TIERS` / `PLAN_STATUSES` / `APPROVAL_DECISIONS` / `RULE_DECISIONS` / `SANDBOX_*` / `REASONING_EFFORTS` 等） | 值表是唯一来源，类型由值表推导；不写成自由字符串 |
 | 错误码 | `ErrorCode` / `ToolErrorCode` | 机读码是稳定契约；诊断文案随检测点保留 |
 | 日志 | 结构化事件键（如 `turn.end`） | 键是查询契约；不拼用户文案 |
 

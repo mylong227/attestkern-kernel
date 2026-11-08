@@ -5,4 +5,6 @@
  * 需要三处同步，漏一处就是口径漂移（2026-11-07 审计 P2）。各域保留自己的类型名作为
  * 别名，调用点零改动，但底层只有一个定义。
  */
-export type RuleDecision = 'allow' | 'deny' | 'ask';
+export const RULE_DECISIONS = ['allow', 'deny', 'ask'] as const;
+
+export type RuleDecision = (typeof RULE_DECISIONS)[number];

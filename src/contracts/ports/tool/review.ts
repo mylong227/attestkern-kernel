@@ -6,7 +6,9 @@
  */
 
 /** 审查严重度。 */
-export type ReviewSeverity = 'blocker' | 'major' | 'minor' | 'nit';
+export const REVIEW_SEVERITIES = ['blocker', 'major', 'minor', 'nit'] as const;
+
+export type ReviewSeverity = (typeof REVIEW_SEVERITIES)[number];
 
 /** 一条审查发现。 */
 export interface ReviewFinding {

@@ -1,2 +1,4 @@
 /** 决策原语类型。 */
-export type DecisionKind = 'choice' | 'score' | 'noul';
+export const DECISION_KINDS = ['choice', 'score', 'noul'] as const;
+
+export type DecisionKind = (typeof DECISION_KINDS)[number];

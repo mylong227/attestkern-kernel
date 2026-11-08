@@ -6,7 +6,9 @@ import type { TelemetryProvenance } from '../runtimeTelemetry/telemetryProvenanc
  * - `failure`：生产运行中的摩擦（验证失败 / 约束触发），喂失败模式挖掘器（防再犯方向）；
  * - `success`：生产运行中的有效技能组合，喂相变固化器（组合密度方向）。
  */
-export type EvolutionSignalKind = 'failure' | 'success';
+export const EVOLUTION_SIGNAL_KINDS = ['failure', 'success'] as const;
+
+export type EvolutionSignalKind = (typeof EVOLUTION_SIGNAL_KINDS)[number];
 
 /**
  * 进化信号（GEE Kernel ① ingest 环的数据契约）。

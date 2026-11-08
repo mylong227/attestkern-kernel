@@ -99,10 +99,10 @@
   「+1K=M31（632 行；交换条件：应用侧退役两份影子）」。
 - **工具参数 schema 文案外置**：`defaults/tool-param-texts.json` 收录 134 条
   `tool.path` 字段说明；工具定义统一 `ToolTexts.parameter(TOOL_NAMES.x, 'path')`。
-- **状态值表化（枚举等价）**：`TODO_STATUSES` / `WORKFLOW_STEP_STATUSES` / `SAFE_MODES` /
-  `VERIFICATION_STATES` / `TOOL_ERROR_CODES` / `GRAPH_NODE_STATUSES` 改为 `as const` 唯一值表，
-  类型由值表推导；`ISOLATION_LEVEL_ORDER` / `TRUST_TIER_ORDER` / `CONTENT_TRUST_TIERS`
-  同样改为值表即类型；监督内核 `MODE_ORDER` 直接复用 `SAFE_MODES`，不再手写第二份状态数组。
+- **状态值表化（枚举等价）**：全文 28 组字符串联合状态（待办 / 工作流 / 监督 / 验证 / 工具错误码 /
+  图节点 / 隔离 / 信任 / 内容信任 / 工作区信任 / 决策 / 检索角色 / 审批 / 规则 / 计划 / 遥测 /
+  沙箱动作与拒绝分类 / 审查 / 推理档位等）改为 `as const` 唯一值表，类型由值表推导；
+  监督内核 `MODE_ORDER` 直接复用 `SAFE_MODES`，不再手写第二份状态数组。
 - 判据：`tests/unit/evalDiagnostics.test.ts`（六探针全过 + TP/FN/FP/TN 可复算）、
   `tests/unit/statusEnums.test.ts`（8 组值表完整/去重）、`tests/unit/toolTexts.test.ts`
   （52 工具描述 + 参数路径读取）。

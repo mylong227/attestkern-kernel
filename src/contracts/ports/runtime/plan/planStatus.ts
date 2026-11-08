@@ -5,4 +5,6 @@
  * 计划协作态：agent 进入计划态 → 探索 → 写计划（`write`）→ 呈现等审批
  * （`present` + `decide`）。`PlanProjection{active, pending}` 即由这套生命周期折叠而来。
  */
-export type PlanStatus = 'drafting' | 'presented' | 'approved' | 'rejected';
+export const PLAN_STATUSES = ['drafting', 'presented', 'approved', 'rejected'] as const;
+
+export type PlanStatus = (typeof PLAN_STATUSES)[number];
