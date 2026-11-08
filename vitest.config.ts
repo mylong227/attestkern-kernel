@@ -32,6 +32,20 @@ export default defineConfig({
         lines: 56,
         branches: 72,
         functions: 70,
+        // 按目录收紧（2026-11-08 巡检 §6.1）：关键域单独设地板，取实测值向下取整 1–2 个点。
+        // 实测（statements/functions）：core 78.49/85.01、receipts 87.03/90.15、
+        // security 80.56/91.18、sandbox 70.75/80.31、model 61.83/75.09、context 66.24/71.19、
+        // util 76.93/81.58、contracts 88.03/99.06、protocols 29.29/52.85。
+        'src/kernel/core/**/*.ts': { lines: 77, functions: 84 },
+        'src/kernel/receipts/**/*.ts': { lines: 86, functions: 89 },
+        'src/kernel/security/**/*.ts': { lines: 79, functions: 90 },
+        'src/kernel/adapters/sandbox/**/*.ts': { lines: 69, functions: 79 },
+        'src/kernel/adapters/model/**/*.ts': { lines: 60, functions: 74 },
+        'src/kernel/context/**/*.ts': { lines: 65, functions: 70 },
+        'src/kernel/util/**/*.ts': { lines: 75, functions: 80 },
+        'src/contracts/**/*.ts': { lines: 87, functions: 98 },
+        'src/protocols/**/*.ts': { lines: 28, functions: 51 },
+        'src/kernel/**/*.ts': { lines: 59, functions: 70 },
       },
     },
   },
