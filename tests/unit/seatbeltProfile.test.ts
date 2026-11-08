@@ -48,7 +48,8 @@ test('wrapCommand：profile 落在工作区外（OS 临时目录）、0600，且
       !profilePath.startsWith(workspace),
       `profile 路径必须工作区外（沙箱内进程可写工作区）：${profilePath}`,
     );
-    const expectedRoot = join(tmpdir(), 'omniharness-seatbelt-');
+    // 2026-11-08 审计 §5.5：目录前缀改为 per-command 的 `omni-seatbelt-`（仍在工作区外）。
+    const expectedRoot = join(tmpdir(), 'omni-seatbelt-');
     assert.ok(profilePath.startsWith(expectedRoot), `profile 应落在 OS 临时目录：${profilePath}`);
     // 文件真实存在且权限位 0600（Windows 不 enforce 模式位，只在 POSIX 上断言）。
     assert.equal(statSync(profilePath).isFile(), true);

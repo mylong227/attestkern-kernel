@@ -1,10 +1,23 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import type { Dirent } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
+
+/** 每条命令的临时 profile 目录前缀（目录唯一 ⇒ profile 路径唯一）。 */
+const PROFILE_DIR_PREFIX = 'omni-seatbelt-';
+
+/** 临时 profile 文件名（目录已唯一，文件名固定便于诊断）。 */
+const PROFILE_FILE_NAME = 'profile.sb';
+
+/** 构造期清扫的陈旧阈值：超过 1 小时的临时 profile 目录视为残留。 */
+const STALE_PROFILE_AGE_MS = 60 * 60 * 1000;
+
+/** 构造期最多检查的候选目录数（bounded：异常巨大的 tmpdir 不拖慢构造）。 */
+const STALE_SWEEP_LIMIT = 256;
 
 /**
  * macOS seatbelt (sandbox-exec) OS 级沙箱后端（A2）。
@@ -17,8 +30,15 @@ import { PathBoundary } from '../../util/pathBoundary.ts';
  *    或 `)` 即可闭合字符串/表达式，注入任意 SBPL 规则（例如 `(allow network-outbound)`）；
  *    现在对 `\` 与 `"` 做 SBPL 转义；
  *  - 旧实现把 `.seatbelt.sb` 写进**工作区**（工作区对被沙箱进程可写）⇒ 沙箱内进程可改写
- *    并发 spawn 正在使用的策略文件；现在写到 OS 临时目录（mkdtemp + 0600），并在进程退出
- *    （或显式 {@link MacOsSeatbeltSandbox.cleanup}）时删除。
+ *    并发 spawn 正在使用的策略文件；现在写到 OS 临时目录（mkdtemp + 0600）。
+ *
+ * 2026-11-08 审计 §5.5（per-command 隔离）：
+ *  - 旧实现每个**实例**只有一个 profile 文件，并发 `wrapCommand` 调用共享同一路径，
+ *    存在「后写覆盖 → 先 spawn 读到新策略」的跨命令改写窗口；现改为**每条命令**一个
+ *    `mkdtempSync` 唯一目录 + `profile.sb`（0600），跨命令不再共享可写文件；
+ *  - 诚实边界：本层**无法在 spawn 后立即删除** profile——`wrapCommand` 只返回命令文本，
+ *    没有 spawn/close 钩子，删除必须等显式 {@link MacOsSeatbeltSandbox.cleanup} 或进程退出。
+ *    唯一文件消除了跨命令改写窗口；残留目录由构造期 best-effort 清扫（> 1 小时）兜底。
  */
 export class MacOsSeatbeltSandbox implements SandboxPort {
   /** 沙箱后端标识名（SandboxPort 注册键，用于诊断）。 */
@@ -27,7 +47,9 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
   /**
    * @param workspace 受限写入的 workspace 根目录（profile 中唯一可写子路径）。
    */
-  public constructor(private readonly workspace: string) {}
+  public constructor(private readonly workspace: string) {
+    MacOsSeatbeltSandbox.sweepStaleProfiles();
+  }
 
   /** 探测结果缓存（2026-11-07 审计 P1-28：每次 check 同步 spawn 探测会拖慢每个动作）。 */
   private probe: boolean | undefined;
@@ -164,32 +186,34 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
    * @param command 将要在沙箱内执行的命令。
    * @param args 命令参数。
    * @param _workspace 工作区根目录（保留在签名中：profile 的写入位置已与工作区解耦）。
-   * @param profilePath .sb profile 写入路径（默认 `<tmpdir>/omniharness-seatbelt/policy.sb`，工作区外）。
+   * @param profilePath .sb profile 写入路径（默认 `<tmpdir>/omni-seatbelt-/profile.sb`，工作区外）。
    * @returns sandbox-exec 完整命令行参数数组。
    */
   public dryRun(
     command: string,
     args: readonly string[],
     _workspace: string,
-    profilePath = join(tmpdir(), 'omniharness-seatbelt', 'policy.sb'),
+    profilePath = join(tmpdir(), PROFILE_DIR_PREFIX, PROFILE_FILE_NAME),
   ): string[] {
     return ['sandbox-exec', '-f', profilePath, command, ...args];
   }
 
   /**
-   * 把 shell 命令包进 seatbelt：先把 profile 写到**工作区外**的临时目录（0600），
+   * 把 shell 命令包进 seatbelt：先为**本次调用**创建一个唯一临时目录（0600 的 profile），
    * 再 `sandbox-exec -f ... /bin/sh -c '<cmd>'`。
    *
    * 为什么不能放工作区：工作区对被沙箱进程可写 ⇒ 沙箱内进程可改写并发 spawn 正在使用的
-   * 策略文件（2026-11-08 审计 P2）。临时文件在进程退出或 {@link cleanup} 时删除。
+   * 策略文件（2026-11-08 审计 P2）。为什么每个**调用**一个目录：并发命令若共享同一个
+   * profile 路径，后一次写入会改变先一次已 spawn 进程读到的策略（2026-11-08 审计 §5.5）。
+   * 临时文件在进程退出或 {@link cleanup} 时删除。
    *
    * @param command 原始 shell 命令
    * @param cwd 工作区根（同时作为 profile 中唯一可写子路径）
    * @returns 包装后的命令文本
    */
   public wrapCommand(command: string, cwd: string): string {
-    const directory = mkdtempSync(join(tmpdir(), 'omniharness-seatbelt-'));
-    const profilePath = join(directory, 'policy.sb');
+    const directory = mkdtempSync(join(tmpdir(), PROFILE_DIR_PREFIX));
+    const profilePath = join(directory, PROFILE_FILE_NAME);
     writeFileSync(profilePath, this.profileText(cwd), { encoding: 'utf8', mode: 0o600 });
     this.temporaryProfiles.add(profilePath);
     this.armExitCleanup();
@@ -209,6 +233,39 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
       }
     }
     this.temporaryProfiles.clear();
+  }
+
+  /**
+   * 构造期 best-effort 清扫：删除 tmpdir 下超过 1 小时的 `omni-seatbelt-*` 残留目录。
+   *
+   * 为什么要清扫：`wrapCommand` 层没有 spawn/close 钩子，正常路径只能在进程退出时删除；
+   * 进程被强杀（或测试崩溃）会留下 profile 目录。清扫限制检查数量并吞掉所有错误——
+   * 它是卫生措施，不是安全边界（profile 在 OS 临时目录且 0600）。
+   * @returns 无返回值。
+   */
+  private static sweepStaleProfiles(): void {
+    const root = tmpdir();
+    let entries: readonly Dirent[];
+    try {
+      entries = readdirSync(root, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    const candidates = entries
+      .filter((entry) => entry.isDirectory() && entry.name.startsWith(PROFILE_DIR_PREFIX))
+      .slice(0, STALE_SWEEP_LIMIT);
+    const now = Date.now();
+    for (const entry of candidates) {
+      const directory = join(root, entry.name);
+      try {
+        if (now - statSync(directory).mtimeMs <= STALE_PROFILE_AGE_MS) {
+          continue;
+        }
+        rmSync(directory, { recursive: true, force: true });
+      } catch {
+        // 并发实例可能已删除/仍在使用该目录：清扫失败不影响本实例的隔离语义。
+      }
+    }
   }
 
   /** 挂进程退出清理钩子（每个实例只挂一次）。 */
