@@ -148,6 +148,19 @@ export class PermissionConfigValidator {
         return `permission.rules[${index}].${field} 应为非空字符串`;
       }
     }
+    // 至少一个约束（2026-11-08 审计 P2）：`matches()` 对未声明条件的规则一律返回 true，
+    // 于是 `{decision:'allow'}` 会静默变成 allow-all；反过来 `{toolName:'shel'}`（拼错）虽合法
+    // 却永不命中。写入路径 fail-closed：没有约束的规则既不知道作用域、也无法复核。
+    if (
+      rule['toolName'] === undefined &&
+      rule['commandPrefix'] === undefined &&
+      rule['commandGlob'] === undefined
+    ) {
+      return (
+        `permission.rules[${index}] 至少需要一个约束（toolName | commandPrefix | commandGlob）` +
+        '；无约束规则会匹配所有工具/命令（等于 allow-all）'
+      );
+    }
     return undefined;
   }
 }

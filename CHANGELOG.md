@@ -5,8 +5,8 @@
 ### Fixed（2026-11-08 核心质量巡检闭环，最新）
 
 - **信任边界**：审批缓存键改用无损 shell 词法（`cacheKeyOf`），`echo 'a && rm -rf ~'` 与未加引号
-  形式不再同键（P0）；escalation 缺省提升件改 fail-closed，并新增 `SANDBOX_STRENGTH` 校验拒绝
-  弱于基准的提升档；审计包/审计束空证据不再 `ok`（`EMPTY_PACK`/`EMPTY_BUNDLE`），内嵌证书签名
+  形式不再同键（P0）；`permission.rules` 写入路径要求至少一个约束（无约束规则等于 allow-all）；
+  escalation 缺省提升件改 fail-closed，并新增 `SANDBOX_STRENGTH` 校验拒绝弱于基准的提升档；审计包/审计束空证据不再 `ok`（`EMPTY_PACK`/`EMPTY_BUNDLE`），内嵌证书签名
   经 signed envelope 真验，新增可选 out-of-band `expected`（`COMMITMENT_MISMATCH`/`UNVERIFIED`），
   锚定改为诚实的 `anchorTokenContainsDigest` + `ANCHOR_UNVERIFIED`（containment 不再判 compliant）；
   `SecretRedactor` 覆盖 `providerKeys`/`*Key`；Guardian 提示加随机 nonce 数据封套并带 args；
@@ -40,7 +40,7 @@
   `prepack` 接入 `exportsClosure`、`build` 断言 dist 产物；`view:check` 认副作用/裸内建；
   新增 `style:check`（src 零 `function`/`console.log`）与 `doc:check`（README 计数）；
   `contractTestImports` 白名单改为 `package.json#exports` 派生；`verifyReceipts` 空包退出 1。
-- **文档账实**：`README` / `BOUNDARY` / `MATH` / `WIRING` / 本文件按实测对齐——206 文件 / 953 用例；
+- **文档账实**：`README` / `BOUNDARY` / `MATH` / `WIRING` / 本文件按实测对齐——207 文件 / 957 用例；
   src 141,617 行（contracts 10.5K / kernel 119K / protocols 11.5K）；可达性 19,581 / 显式入口口径
   3,280 行 / 335 个入口；`m4-source-lines` 预算按先例登记为 145,500（+6K 巡检）。
 - **巡检报告**：`docs/AUDIT-2026-11-08.md` 更新为闭环清单（修复项、复核证据、诚实边界）。
