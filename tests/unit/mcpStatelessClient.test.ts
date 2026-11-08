@@ -1,0 +1,267 @@
+/**
+ * MCP 2026-07-28 无状态客户端判据（2026-11-08 闭环）。
+ *
+ * 背景：服务端 v2（`server/discover` / MRTR / subscriptions/listen）已有
+ * `mcpServeWiring` / `mcpMrtrWiring` 判据，但客户端 `McpStatelessClient` 全仓零直接测试。
+ * 本文件锁住「每请求 `_meta` → discover → tools → MRTR 重试 → 订阅 ack/通知 → 关闭」，
+ * 并钉死无 inputHandler / 错误响应 / 关闭后请求的 fail-closed 语义。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import type { RpcMessage } from '../../src/kernel/protocolsSupport.ts';
+import type { McpInputHandler } from '../../src/contracts/ports/mcp/mcpInputHandler.ts';
+import type { Transport } from '../../src/contracts/ports/server/transport.ts';
+import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
+import { McpStatelessClient } from '../../src/protocols/mcp/mcpStatelessClient.ts';
+
+/** 一条出站请求（测试断言用）。 */
+interface SentRequest {
+  readonly id: number;
+  readonly method: string;
+  readonly params?: Record<string, unknown>;
+}
+
+/** 内存 MCP 传输：记录出站、允许测试注入入站消息。 */
+class FakeMcpTransport implements Transport {
+  /** 已发送消息。 */
+  public readonly sent: RpcMessage[] = [];
+  /** 入站回调。 */
+  private listener: ((message: RpcMessage) => void) | undefined;
+
+  /** @param message 出站消息。 */
+  public send(message: RpcMessage): void {
+    this.sent.push(message);
+  }
+
+  /** @param callback 入站回调。 */
+  public onMessage(callback: (message: RpcMessage) => void): void {
+    this.listener = callback;
+  }
+
+  /**
+   * 注入一条入站消息。
+   * @param message 入站消息。
+   */
+  public emit(message: RpcMessage): void {
+    this.listener?.(message);
+  }
+
+  /**
+   * 取最后一条请求。
+   * @returns 请求；没有则为 undefined。
+   */
+  public lastRequest(): SentRequest | undefined {
+    const request = [...this.sent].reverse().find((message) => 'method' in message);
+    if (request === undefined || !('id' in request) || typeof request.id !== 'number') {
+      return undefined;
+    }
+    return {
+      id: request.id,
+      method: request.method,
+      ...('params' in request && typeof request.params === 'object' && request.params !== null
+        ? { params: request.params as Record<string, unknown> }
+        : {}),
+    };
+  }
+
+  /**
+   * 取指定方法的全部请求。
+   * @param method 方法名。
+   * @returns 请求列表。
+   */
+  public requestsOf(method: string): SentRequest[] {
+    return this.sent
+      .filter((message) => 'method' in message && message.method === method)
+      .map((message) => {
+        if (!('method' in message)) {
+          throw new Error(`响应不是请求：${method}`);
+        }
+        if (!('id' in message) || typeof message.id !== 'number') {
+          throw new Error(`请求缺少数字 id：${method}`);
+        }
+        return {
+          id: message.id,
+          method: message.method,
+          ...('params' in message && typeof message.params === 'object' && message.params !== null
+            ? { params: message.params as Record<string, unknown> }
+            : {}),
+        };
+      });
+  }
+
+  /**
+   * 注入一条成功响应。
+   * @param id 请求 id。
+   * @param result 结果。
+   */
+  public respond(id: number, result: unknown): void {
+    this.emit({ jsonrpc: '2.0', id, result });
+  }
+}
+
+/** 等待条件成立（轮询微任务；超时即失败）。 */
+const waitFor = async (condition: () => boolean, label: string): Promise<void> => {
+  for (let index = 0; index < 100; index += 1) {
+    if (condition()) return;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  throw new Error(`等待超时：${label}`);
+};
+
+test('[mcp-stateless] discover 是首个请求，且每请求 _meta 声明 2026-07-28/客户端信息', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
+  const pending = client.initialize();
+  const request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_SERVER_DISCOVER);
+  const meta = request?.params?.['_meta'] as Record<string, unknown> | undefined;
+  assert.equal(meta?.[McpProtocol.META_PROTOCOL_VERSION], McpProtocol.PROTOCOL_VERSION_V2);
+  assert.deepEqual(meta?.[McpProtocol.META_CLIENT_INFO], { name: 'omniharness', version: '0.2.0' });
+  transport.respond(request?.id ?? 1, {
+    protocolVersion: '2026-07-28',
+    supportedVersions: ['2026-07-28'],
+    capabilities: { tools: {} },
+    serverInfo: { name: 'srv', version: '1.0.0' },
+  });
+  const info = await pending;
+  assert.equal(info.protocolVersion, '2026-07-28');
+  assert.deepEqual(info.serverInfo, { name: 'srv', version: '1.0.0' });
+  client.close();
+});
+
+test('[mcp-stateless] tools/list 与 tools/call 解析结果', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
+  const toolsPending = client.listTools();
+  const listRequest = transport.lastRequest();
+  transport.respond(listRequest?.id ?? 1, {
+    tools: [{ name: 'echo', description: 'echo', inputSchema: { type: 'object' } }],
+  });
+  const tools = await toolsPending;
+  assert.equal(tools.length, 1);
+  assert.equal(tools[0]?.name, 'echo');
+
+  const callPending = client.callTool('echo', { text: 'hi' });
+  const callRequest = transport.lastRequest();
+  assert.equal(callRequest?.method, McpProtocol.METHOD_TOOLS_CALL);
+  assert.deepEqual(callRequest?.params?.['arguments'], { text: 'hi' });
+  transport.respond(callRequest?.id ?? 2, {
+    content: [{ type: 'text', text: 'ok' }],
+  });
+  assert.deepEqual(await callPending, { content: [{ type: 'text', text: 'ok' }], isError: false });
+  client.close();
+});
+
+test('[mcp-stateless] MRTR input_required → inputHandler → 带 inputResponses/requestState 重试', async () => {
+  const transport = new FakeMcpTransport();
+  const handler: McpInputHandler = {
+    resolve: async (requests) => requests.map((request) => ({ id: request.id, value: 'yes' })),
+  };
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000, inputHandler: handler });
+  const pending = client.callTool('deploy', { target: 'prod' });
+  const first = transport.lastRequest();
+  transport.respond(first?.id ?? 1, {
+    resultType: 'input_required',
+    inputRequests: { confirm: { params: { prompt: '确认部署？' } } },
+    requestState: 'state-1',
+  });
+  await waitFor(
+    () => transport.requestsOf(McpProtocol.METHOD_TOOLS_CALL).length >= 2,
+    'MRTR 第二次 tools/call',
+  );
+  const retry = transport.requestsOf(McpProtocol.METHOD_TOOLS_CALL)[1];
+  assert.deepEqual(retry?.params?.['inputResponses'], {
+    confirm: { action: 'accept', content: { answer: 'yes' } },
+  });
+  assert.equal(retry?.params?.['requestState'], 'state-1');
+  transport.respond(retry?.id ?? 2, { content: [{ type: 'text', text: 'deployed' }] });
+  assert.deepEqual(await pending, {
+    content: [{ type: 'text', text: 'deployed' }],
+    isError: false,
+  });
+  client.close();
+});
+
+test('[mcp-stateless] MRTR 无 inputHandler 时 fail-closed，不自动猜测', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
+  const pending = client.callTool('deploy', {});
+  const request = transport.lastRequest();
+  transport.respond(request?.id ?? 1, {
+    resultType: 'input_required',
+    inputRequests: { confirm: { params: { prompt: '确认？' } } },
+    requestState: 'state-2',
+  });
+  await assert.rejects(pending, /inputHandler/u);
+  client.close();
+});
+
+test('[mcp-stateless] subscriptions/listen：ack → 通知回调 → close 发 cancelled', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
+  const notifications: string[] = [];
+  const pending = client.listen(
+    { toolsListChanged: true },
+    { onNotification: (notification) => notifications.push(notification.method ?? '') },
+  );
+  const request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_SUBSCRIPTIONS_LISTEN);
+  transport.emit({
+    jsonrpc: '2.0',
+    method: McpProtocol.NOTIFICATION_SUBSCRIPTIONS_ACKNOWLEDGED,
+    params: {
+      notifications: { toolsListChanged: true },
+      _meta: { [McpProtocol.META_SUBSCRIPTION_ID]: request?.id ?? 1 },
+    },
+  });
+  const subscription = await pending;
+  assert.deepEqual(subscription.acknowledged, { toolsListChanged: true });
+  transport.emit({
+    jsonrpc: '2.0',
+    method: 'notifications/tools/list_changed',
+    params: { _meta: { [McpProtocol.META_SUBSCRIPTION_ID]: request?.id ?? 1 } },
+  });
+  assert.deepEqual(notifications, ['notifications/tools/list_changed']);
+  subscription.close();
+  const cancelled = transport.sent.find(
+    (message) => 'method' in message && message.method === McpProtocol.NOTIFICATION_CANCELLED,
+  );
+  assert.ok(cancelled !== undefined, '关闭订阅必须发 notifications/cancelled');
+  assert.equal((cancelled as { params?: { requestId?: number } }).params?.requestId, request?.id);
+  client.close();
+});
+
+test('[mcp-stateless] 关闭后拒绝新请求，并失败在途请求', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
+  const pending = client.listTools();
+  client.close();
+  await assert.rejects(pending, /关闭/u);
+  await assert.rejects(client.listTools(), /关闭/u);
+});
+
+test('[mcp-stateless] 错误响应转成可读异常；服务端反向请求明确 -32601', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
+  const pending = client.listTools();
+  const request = transport.lastRequest();
+  transport.emit({
+    jsonrpc: '2.0',
+    id: request?.id ?? 1,
+    error: { code: -32603, message: 'boom' },
+  });
+  await assert.rejects(pending, /MCP v2 错误 -32603: boom/u);
+
+  transport.emit({
+    jsonrpc: '2.0',
+    id: 99,
+    method: 'sampling/createMessage',
+    params: {},
+  });
+  const rejection = transport.sent.find(
+    (message) => !('method' in message) && message.id === 99,
+  ) as { error?: { code?: number } } | undefined;
+  assert.equal(rejection?.error?.code, -32601);
+  client.close();
+});

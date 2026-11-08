@@ -22,7 +22,7 @@ CLI / Web / Desktop 是壳，留在 OmniHarness——**应用是内核的第一�
 | 不变量 | 含义 |
 | ------ | ---- |
 | **可审计** | 会话事件追加式落盘、可按 `seq` 回放；动作级**签名回执链**（JCS 规范化 + 单 issuer 线性链 + RFC 3161 锚定 + 独立复核器，见 `docs/RECEIPTS.md`）与哈希链化遥测/晋升台账可复核；模型与工具之间没有"看不见的步骤" |
-| **fail-closed** | 审批/升级/完成闸门缺省拒绝；沙箱缺省探测 OS 级隔离，探测不到 + strict 即启动失败；读不到安全数据就启动失败，不静默放行 |
+| **fail-closed** | 审批/升级/完成闸门缺省拒绝；沙箱缺省探测 OS 级隔离，探测不到时**非 strict 落 `PolicySandbox` 并 warn（明确不是隔离）**，`OMNI_SANDBOX_STRICT=1` 才启动失败；读不到安全数据就启动失败，不静默放行 |
 | **模型中立** | 只认 `ModelPort`；OpenAI 兼容 / Anthropic / llama.cpp / 自写适配器同权 |
 | **可嵌入** | 无 CLI 依赖；组合根 `Runtime` + 主循环 `Agent` 即可在任意 Node 进程里跑 |
 
@@ -98,6 +98,7 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 - **子路径**：`OmniKernel` / 选项 / 句柄类型经 `@omniharness/kernel/embed`；
   `payloadHashOf` / `GENESIS_HASH` / `jcs` 等完整面经 `@omniharness/kernel/receipts`；
   6 个内置演示工具经 `@omniharness/kernel/tools`；浏览器投影经 `@omniharness/kernel/workbench-view`；
+  MCP 服务端/客户端装配经 `@omniharness/kernel/mcp`；AG-UI HTTP/SSE 适配经 `@omniharness/kernel/agui`；
   宿主维护（会话保留 / 临时产物清扫）经 `@omniharness/kernel/maintenance`；
   模型能力探针与注入度量经 `@omniharness/kernel/eval`
 
@@ -121,13 +122,13 @@ npm run wiring:check   # 接线审计：全部显式公开入口为根、零入�
 npm run arch:check     # 架构图谱：运行时依赖无环 + 跨层边合法 + [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 快照
 npm run arch:update    # 重新生成架构快照（改依赖后运行）
 npm run stress         # 压力套件（tests/stress，独立配置，不拖慢 npm test）
-npm run coverage       # 覆盖率门禁（verify 内使用；v8 地板：58/58/73/71 + 16 个目录地板 + 8 个逐文件地板）
+npm run coverage       # 覆盖率门禁（verify 内使用；v8 地板：60/60/73/72 + 16 个目录地板 + 11 个逐文件地板）
 npm run sandbox:canary # 真实沙箱 canary（无 docker 时明确 SKIP；CI ubuntu 以 REQUIRED=1 跑 --real）
 npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **237 文件 / 1145 用例**（alpha.15 发布候选）（数字以 `npm test` 尾部输出为准；2026-11-08 跨仓消费契约补充后复测对齐），锁契约面：事件顺序、
+`npm test` 当前 **241 文件 / 1166 用例**（alpha.16 发布候选）（数字以 `npm test` 尾部输出为准；2026-11-08 跨仓消费契约补充后复测对齐），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。

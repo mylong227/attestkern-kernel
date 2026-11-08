@@ -21,6 +21,7 @@
  */
 export { SandboxCapabilityTable } from './kernel/adapters/sandbox/sandboxCapabilityTable.ts';
 export { WindowsNativeSandbox } from './kernel/adapters/sandbox/windowsNativeSandbox.ts';
+export type { WindowsNativeSandboxDeps } from './kernel/adapters/sandbox/windowsNativeSandbox.ts';
 export { LinuxLandlockSandbox } from './kernel/adapters/sandbox/linuxLandlockSandbox.ts';
 export { LinuxBwrapSandbox } from './kernel/adapters/sandbox/linuxBwrapSandbox.ts';
 export { LinuxUnshareSandbox } from './kernel/adapters/sandbox/linuxUnshareSandbox.ts';

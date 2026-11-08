@@ -20,6 +20,7 @@
 | `./sandbox` | `src/sandbox.ts` |
 | `./governance` | `src/governance.ts` |
 | `./mcp` | `src/mcp.ts` |
+| `./agui` | `src/agui.ts` |
 | `./workbench` | `src/workbench.ts` |
 | `./workbench-view` | `src/workbench-view.ts` |
 | `./maintenance` | `src/maintenance.ts` |
@@ -27,42 +28,44 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,626 行，保留给 `m4-unreachable-lines` 对照；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：3,280 行（14 文件），`wiring:check` 的预算 ≤ 12,000 行。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,567 行，保留给 `m4-unreachable-lines` 对照；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,618 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
-5,017 行；2026-11-08 复测 14 文件 / 3,280 行）。M11 顶层新增 `createOmniKernel` 后可达面
-**141,253 行**（2026-11-08 实测；顶层从此可达工作台/MCP/回执/遥测整棵）；`embed` 只承载类型面，
+5,017 行；2026-11-08 复测 14 文件 / 3,280 行；同日 AG-UI 提升为 `./agui` 后
+**6 文件 / 1,618 行**）。M11 顶层新增 `createOmniKernel` 后可达面
+**142,953 行**（2026-11-08 实测；顶层从此可达工作台/MCP/回执/遥测整棵）；`embed` 只承载类型面，
 不引入新的死代码（少量变化来自同期错误目录重排与回执/执行证书接线，零入边已逐条落账）。
 
 **已知测量局限（如实）**：
 
 1. 零入边只由 `src` 内导入边计算——测试文件不算导入者，所以「零入边」的准确读法是
    **「src 内零入边」**，不排除它有独立判据；
-2. `package.json` 的 `./*` 通配让每个 `dist/*.js` 都可被深层导入（不承诺兼容），
-   因此「不可达」只相对**显式入口**有意义；
-3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,098 行固定偏差），
+2. `package.json` 已无 `./*` 通配；显式 `exports` 里 324 条深路径**不承诺兼容**，
+   因此「不可达」只相对**显式入口 / curated 子路径**有意义；
+3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,099 行固定偏差），
    阈值按同一口径标定，跨工具比较时需减 1/文件；
 4. 字面量 `import()` 之外（拼接路径、`require`）不在图内；当前 `src` 无此类用法。
 
 ---
 
-## 2. 公开入口可达性（2026-11-08 复测：14 文件 / 3,280 行不可达；基线数字见 §1）
+## 2. 公开入口可达性（2026-11-08 复测：6 文件 / 1,618 行不可达；基线数字见 §1）
 
 | 入口 | 可达行 | 结论 |
 | ---- | ------ | ---- |
-| `.` | 124,907 | ✅ |
-| `./embed` | 124,520 | ✅（类型面：同一 `createOmniKernel` 的选项/句柄声明） |
+| `.` | 125,004 | ✅ |
+| `./embed` | 124,617 | ✅（类型面：同一 `createOmniKernel` 的选项/句柄声明） |
 | `./tools` | 9,781 | ✅ |
-| `./receipts` | 4,882 | ✅ |
-| `./sandbox` | 5,834 | ✅ |
+| `./receipts` | 6,780 | ✅ |
+| `./sandbox` | 6,155 | ✅ |
 | `./governance` | 2,546 | ✅ |
-| `./mcp` | 18,408 | ✅ |
-| `./workbench` | 3,172 | ✅ |
+| `./mcp` | 18,528 | ✅ |
+| `./agui` | 5,598 | ✅（AG-UI HTTP/SSE 适配，2026-11-08 提升为显式入口） |
+| `./workbench` | 5,041 | ✅ |
 | `./workbench-view` | 815 | ✅ |
 | `./maintenance` | 1,900 | ✅ |
-| `./eval` | 2,214 | ✅ |
+| `./eval` | 2,900 | ✅ |
 
 入口目标缺失、未解析 specifier、未落账的零入边，任一出现 `wiring:check` 即红。
 
@@ -70,19 +73,18 @@
 
 ## 3. 零入边处置
 
-> 判定 = `src` 内零导入者 **且** 从全部显式公开入口（当前 335 个）不可达。每条必须在这里给出去向；
+> 判定 = `src` 内零导入者 **且** 从全部显式公开入口（当前 336 个）不可达。每条必须在这里给出去向；
 > `wiring:check` 逐条核对（文档引用的路径必须真实存在，防旧账悬空）。
 
 | 路径 | 行数 | 处置 | 依据 |
 | ---- | ---- | ---- | ---- |
 | `src/protocols/mcp/mcpAuthFlow.ts` | 210 | **内部保留（交互式 OAuth 回环流程）** | 配置里的 `auth` 已由 `McpAuthProvider` 消费成 Authorization 头（M10）；浏览器授权码流仍需宿主显式跑 `mcp auth`，内核不自动开回调 |
-| `src/protocols/acp/index.ts` | 88 | **内部保留（无显式子路径）** | ACP 协议桶；`package.json` 未声明 `./protocols/acp`，只有通配通道。BOUNDARY「迁移桥」删除时一并裁决 |
-| `src/protocols/agui/index.ts` | 47 | **内部保留（无显式子路径）** | 同上（AG-UI 协议桶） |
-| `src/omniError.ts` | 9 | **内部保留（兼容再导出）** | 实现已迁 `src/contracts/errors/omniError.ts`；应用经通配通道 `@omniharness/kernel/omniError.js` 取 `OmniError`/`ErrorCode`（首个消费者在其 kernel 对接面），故不能删。顶层仍从契约层导出同一实现 |
+| `src/protocols/acp/index.ts` | 88 | **公开深路径（`./protocols/acp/index.js`）** | ACP 协议桶；`package.json` 已显式声明该深路径（无 curated `./acp`）。ACP 服务端由编辑器宿主直接装配，内核不自动启动；判据见 `tests/unit/acpServer.test.ts` |
+| `src/omniError.ts` | 9 | **内部保留（兼容再导出）** | 实现已迁 `src/contracts/errors/omniError.ts`；应用经显式深路径 `@omniharness/kernel/omniError.js` 取 `OmniError`/`ErrorCode`（首个消费者在其 kernel 对接面），故不能删。顶层仍从契约层导出同一实现 |
 
 其余零入边都是**公开入口本身**（`src/index.ts`、`src/embed.ts`、`src/tools.ts`、`src/receipts.ts`、
-`src/sandbox.ts`、`src/governance.ts`、`src/mcp.ts`、`src/workbench.ts`、
-`src/workbench-view.ts`）——入口没有导入者是正常形态，不是孤儿。
+`src/sandbox.ts`、`src/governance.ts`、`src/mcp.ts`、`src/agui.ts`、`src/workbench.ts`、
+`src/workbench-view.ts`、`src/maintenance.ts`、`src/eval.ts`）——入口没有导入者是正常形态，不是孤儿。
 
 ### M9 结转（已处置）
 
@@ -103,9 +105,10 @@
 | `src/kernel/core/stepToolExecutor.ts` | **取消竞速** | 工具执行与 `ToolContext.signal` 竞速；取消即抛 `CancelledError`，不再等工具自然结束 |
 | `src/kernel/workbench/workbenchHub.ts` | **挂起提问可取消** | `cancelPending(sessionId)` 清理 pending 并 reject；`ask_user` 取消时调用 |
 | `src/kernel/receipts/receiptChain.ts` | **摘要签发侧** | `summary()` / `signSummary()`：对 `JCS(summary)` 签名，供 `AuditPacks.verify` 第三参使用 |
-| `src/kernel/adapters/mcp/mcpServersBridge.ts` | **mcpServers 装配** | `McpServersBridge.startFromRuntime(runtime)` 连接 `config.mcpServers` 并注册工具；缺省 SDK 连接器消费 auth |
+| `src/kernel/adapters/mcp/mcpServersBridge.ts` | **mcpServers 装配** | `McpServersBridge.startFromRuntime(runtime)` 连接 `config.mcpServers` 并注册工具；缺省 `SdkPreferredMcpConnector`（SDK 优先 / 手写回退），远端 auth 由 `McpAuthProvider` 消费 |
 | `src/protocols/mcp/mcpGateway.ts` | **已接线** | 经 `McpServersBridge.startFromRuntime` 可达（此前零入边） |
-| `src/kernel/adapters/mcp/sdkMcpConnector.ts` | **已接线** | 经 `McpServersBridge` 缺省连接器可达 |
+| `src/kernel/adapters/mcp/sdkMcpConnector.ts` | **已接线** | 经 `SdkPreferredMcpConnector` 的 SDK 腿可达 |
+| `src/kernel/adapters/mcp/sdkPreferredMcpConnector.ts` | **已接线** | `McpServersBridge` 缺省注入；手写回退腿复用 `mcpConnector`（含 2026-07-28 无状态协商） |
 
 ### M22 结转（已处置）
 
@@ -125,8 +128,11 @@
 `filteredToolPort`（A2A 已删）、`pluginPermission`（plugin 树已删）、`webSocketSdkSocket` +
 `ports/sdk/sdkSocket`（SDK 树已删）、`askApproval` / `builtinApprovalRules` / `guardianApproval` +
 `guardianPrompt`（应用层遗留，无消费者）、`planApproval`（仅被已删的 `askApproval` 引用）、
-`sdkPreferredMcpConnector`（自称「生产默认注入」，实际零装配点）、`mcpServerCommand` /
-`mcpRegistryClient`（CLI 遗留）。
+`mcpServerCommand` / `mcpRegistryClient`（CLI 遗留）。
+
+> `sdkPreferredMcpConnector` 曾在 M9 按「自称生产默认、实际零装配点」删除；M26 为清偿应用侧
+> 影子重新引入并导出，2026-11-08 起由 `McpServersBridge` 缺省注入（不再零装配点）。历史条目
+> 保留说明，不再列为已删。
 
 ---
 
@@ -146,17 +152,19 @@
 | 四档信任-隔离阶梯（docs/API「sandbox」） | `IsolationLadder` + `BuiltinWasmRunner` | `sandbox` 子路径 | `tests/unit/isolationLadder.test.ts`、`tests/contract/sandboxSubpathWiring.test.ts` |
 | MCP 2026-07-28 服务端（README / API「mcp」） | `McpHttpAssembly` | `mcp` 子路径 | `tests/contract/mcpServeWiring.test.ts` |
 | MCP MRTR `input_required`（CHANGELOG / API） | 三个 live handler + `inputRequired` 注入口 | `mcp` 子路径（**需宿主注入**，缺省关闭） | `tests/contract/mcpMrtrWiring.test.ts` |
+| AG-UI HTTP/SSE 适配（README / API「protocols」） | `AgUiHttpServer` / `AgUiEventStream` | `agui` 子路径 | `tests/contract/aguiServeWiring.test.ts` |
 | 工作台 SSE / 状态投影 / 提问桥（README「工作台」） | `WorkbenchServer` / `WorkbenchHub` / `projectSession` | `workbench` 子路径 | `tests/contract/workbenchBridge.test.ts` |
 | 取消可协作（`AgentPort.cancelCurrentRun` 语义） | `StepToolExecutor.raceAbort` / `WorkbenchHub.cancelPending` | 主循环 + `workbench` 子路径 | `tests/contract/cancellationPropagation.test.ts` |
 | 回执尾条可复核（`AuditPacks.verify` 第三参） | `ReceiptChain.signSummary()` | `receipts` 子路径 | `tests/contract/receiptSummary.test.ts` |
-| MCP 客户端服务器（`config.mcpServers`） | `McpServersBridge` / `startMcpServers` | `mcp` 子路径 | `tests/contract/mcpServersWiring.test.ts`、`tests/unit/mcpAuthProvider.test.ts` |
+| MCP 客户端服务器（`config.mcpServers`） | `McpServersBridge` / `SdkPreferredMcpConnector` | `mcp` 子路径 | `tests/contract/mcpServersWiring.test.ts`、`tests/unit/sdkPreferredMcpConnector.test.ts`、`tests/unit/mcpAuthProvider.test.ts` |
 | 一次接入全部宿主侧能力（README 快速开始 / API §1） | `createOmniKernel` | 顶层 + `embed` 类型面（自动装配工作台 / MCP 客户端 / 可选 MCP 服务端 / 回执） | `tests/contract/embedOneCall.test.ts` |
 | 浏览器安全投影（README「workbench-view」） | `projectSession` / `mergeEvents` | `workbench-view` 子路径 | `tests/unit/workbenchViewPurity.test.ts`、`view:check` |
 | 内置工具面（README「tools」） | `ShellTool` / 文件工具等 | `tools` 子路径 | `tests/unit/workspaceFileCoordinator.test.ts` |
 
-**仍未接线的声明（不粉饰）**：`config.mcpServers` 的 `auth` 配置只被 `configError` 校验，
-内核没有客户端装配点——`mcpAuthFlow` 因此是「可用的实现、未接的配置面」。要么在后续
-里程碑把 `mcpServers` 接进 Runtime，要么删除该配置键；在那之前不要把它读成「已支持 OAuth」。
+**仍未接线的声明（不粉饰）**：`config.mcpServers` 的客户端装配点已由 M10 的
+`McpServersBridge` 补上（缺省 `SdkPreferredMcpConnector`；远端 `auth` 由 `McpAuthProvider`
+消费成 Authorization 头）。**仍不由内核自动做**的是**交互式 OAuth 授权码回环**——
+`mcpAuthFlow` 是可用实现，但浏览器回调需宿主显式跑 `mcp auth`；不要把它读成「内核替你完成 OAuth 登录」。
 
 ---
 
@@ -175,10 +183,13 @@ npm run plan:check                # m9-wiring-audit 判据（含本文件小节�
 
 ## 6. 待办（未在 M9/M10 内）
 
-1. 通配导出 `./*`：M2 迁移桥删除时一并收窄，ACP/AGUI 两个桶届时按「删除 / 提升为显式入口」裁决；
-2. 摘要分发通道：`signSummary()` 已能签发、`AuditPacks.verify` 已能验签并检出尾篡改；
+1. 摘要分发通道：`signSummary()` 已能签发、`AuditPacks.verify` 已能验签并检出尾篡改；
    还缺「随审计包一起怎么发布/交换这份摘要」的产品决定（文件、公告、锚定绑定三选一）；
-3. 行数口径（每文件 +1）与测试导入者不计入零入边：属于工具口径问题，改动会同时影响
+2. 行数口径（每文件 +1）与测试导入者不计入零入边：属于工具口径问题，改动会同时影响
    `m4-source-lines` 的标定，留到下一次测量层重构；
-4. 交互式 OAuth：`auth` 的 bearer/oauth 令牌已被消费；浏览器授权码回环仍由宿主显式
+3. 交互式 OAuth：`auth` 的 bearer/oauth 令牌已被消费；浏览器授权码回环仍由宿主显式
    跑 `mcp auth`（`mcpAuthFlow` 是可用实现，内核不在启动时自动开回调）。
+
+> 2026-11-08 闭环：原「通配导出 `./*` 收窄 / ACP/AGUI 桶裁决」已落地——通配在 M21 删除，
+> AG-UI 提升为 `./agui`，ACP 保留显式深路径 `./protocols/acp/index.js` 并由
+> `tests/unit/acpServer.test.ts` 钉住。

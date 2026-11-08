@@ -18,8 +18,8 @@ export default defineConfig({
      *
      * 为什么是「地板」而不是目标：内核有大量 OS 适配器（docker/WSL/媒体/浏览器）在 CI 上不可执行，
      * 全局覆盖率天然偏低；把当前实测值固定为地板，保证**只升不降**。关键路径的地板后续按目录收紧。
-     * 基线（2026-11-08 夜，237 文件 / 1145 用例，成熟度清零 + MCP 反向请求落地后复测）：
-     * statements/lines 59.45%、branches 73.96%、functions 72.57%——阈值取略低于基线的整数，
+     * 基线（2026-11-08 闭环，241 文件 / 1165 用例，AG-UI/ACP/MCP v2/Windows 沙箱判据补齐后复测）：
+     * statements/lines 60.91%、branches 73.66%、functions 72.85%——阈值取略低于基线的整数，
      * 避免浮点抖动造成假红。
      */
     coverage: {
@@ -28,10 +28,10 @@ export default defineConfig({
       exclude: ['src/**/*.d.ts'],
       reporter: ['text-summary'],
       thresholds: {
-        statements: 58,
-        lines: 58,
+        statements: 60,
+        lines: 60,
         branches: 73,
-        functions: 71,
+        functions: 72,
         // 按目录收紧（2026-11-08 巡检 §6.1，2026-11-08 夜按新基线二次收紧并新增 5 个域）：
         // 实测（lines/functions，目录口径见 coverage-summary 聚合）：
         // core 78.31/84.79、receipts 87.36/90.14、security 80.56/91.18、util 77.49/81.90、
@@ -64,6 +64,10 @@ export default defineConfig({
         'src/kernel/plugin/packStaticScanner.ts': { lines: 94, functions: 78 },
         'src/kernel/plugin/privateSkillSource.ts': { lines: 94, functions: 98 },
         'src/kernel/evolution/evolutionKernel.ts': { lines: 94, functions: 98 },
+        // 2026-11-08 闭环新增：协议边缘从「零专属判据」升到逐文件地板。
+        'src/protocols/acp/acpServer.ts': { lines: 55, functions: 45 },
+        'src/protocols/agui/aguiHttpServer.ts': { lines: 70, functions: 75 },
+        'src/protocols/mcp/mcpStatelessClient.ts': { lines: 75, functions: 75 },
       },
     },
   },

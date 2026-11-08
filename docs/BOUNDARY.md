@@ -13,7 +13,7 @@ OmniHarness 是它的第一个消费者。
 | `src/compat` 清零 | ✅ 目录已删除 | `Test-Path src/compat` → False |
 | 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
-| 测试 | ✅ 237 文件 / 1145 用例全绿（契约只经公开入口；门禁变异自证 4 例）。上游 `@maturityEvidence` 判据已全部回迁：`L0-unverified` **0 件**（16 件补齐本仓判据后升 L1，见 AUDIT-2026-11-08 §7.4） | `npm test` |
+| 测试 | ✅ 241 文件 / 1166 用例全绿（契约只经公开入口；门禁变异自证 5 例）。上游 `@maturityEvidence` 判据已全部回迁：`L0-unverified` **0 件**（16 件补齐本仓判据后升 L1，见 AUDIT-2026-11-08 §7.4） | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
 | 公开面 ≤60 | ✅ 60 / 60（M11 用 `createOmniKernel` 换下 `AgentFactory`，未超上限） | `npm run api:check` |
@@ -155,7 +155,7 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 ## 迁移桥（2026-11-03 起；alpha.9 起**通配已删、改为显式闭包**；alpha.10 起**生成器解析源 = 承诺面**）
 
 > 状态（2026-11-07，M21 全部落地 / M26 终盘收编）：`"./*.js"` / `"./*"` 通配已删除——内部路径不再自动
-> 公开。现状：`exports` 显式列出 **324 条深路径闭包** + **10 个 curated 子路径**（唯一已知消费者
+> 公开。现状：`exports` 显式列出 **324 条深路径闭包** + **11 个 curated 子路径**（唯一已知消费者
 > OmniHarness-app 的全部实际导入 + M26 预置承诺，由 `scripts/exportsClosure.mjs` 从应用源码生成，
 > curated 子路径保留；M26 起「应用消费点改写前置」成为常态——内核先把迁移能力的深路径列入
 > 承诺，应用升级时改写导入）。
@@ -178,8 +178,8 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
   （[RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)）；
 - 历史：分支迁移路径的「75 个测试文件待分流」工作项随 vendored 路径收口而消失
   （应用 tests 对内核深路径导入实测为 0，2026-11-07 全量扫描）。
-- **curated 子路径是稳定入口**（2026-11-08 补充）：`./sandbox` / `./mcp` / `./maintenance`
-  这类装配面的 `.d.ts` 是**再导出桶**，桶里承诺的符号（`IsolationLadderFactory` /
+- **curated 子路径是稳定入口**（2026-11-08 补充）：`./sandbox` / `./mcp` / `./agui` /
+  `./maintenance` 这类装配面的 `.d.ts` 是**再导出桶**，桶里承诺的符号（`IsolationLadderFactory` /
   `SdkPreferredMcpConnector` / `SessionGc` / `TmpSweep` / `SessionStorageLocation`）与应用侧
   影子扫描都必须**穿透桶**解析——只扫 `export class` 直接声明会让整类承诺漏检。应用消费
   这类能力时落 curated 子路径，不必为它倒逼深路径承诺膨胀。

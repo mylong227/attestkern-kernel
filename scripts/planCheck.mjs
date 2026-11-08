@@ -282,13 +282,13 @@ const GATES = {
     },
   },
   'm4-gate-bypass': {
-    title: '四个门禁绕过已堵且各配变异判据（gateMutation 4 例经 verify 执行）',
+    title: '五个门禁绕过已堵且各配变异判据（gateMutation 5 例经 verify 执行）',
     run() {
       const text = read('tests/unit/gateMutation.test.ts');
       const variants = (text.match(/\btest\('/g) ?? []).length;
       const hasHelpers =
         text.includes('expectBoundaryRed') && text.includes('computePublicSymbols');
-      return { ok: variants >= 4 && hasHelpers, detail: `${variants} 变异 / 辅助=${hasHelpers}` };
+      return { ok: variants >= 5 && hasHelpers, detail: `${variants} 变异 / 辅助=${hasHelpers}` };
     },
   },
   'm4-zero-inbound': {
@@ -300,7 +300,7 @@ const GATES = {
       // 子路径入口整棵判死；现改用 reachableFromEntries。白名单保留给「宿主侧/通配通道」模块，
       // 逐条处置见 docs/WIRING.md（wiring:check 强制落账）。
       const WHITELIST = [
-        'protocols/mcp/', 'protocols/acp/index.ts', 'protocols/agui/index.ts',
+        'protocols/mcp/',
         'contracts/sdk/webSocketSdkSocket.ts',
         'governance/provenanceIssuer', 'governance/promotionHistoryService',
         'isolation/isolationLadder', 'isolation/builtinWasmRunner',
@@ -546,7 +546,7 @@ const GATES = {
         config.includes('mcpServers') &&
         factory.includes('mcpServers: partial.mcpServers') &&
         bridge.includes('McpServersBridge.start') &&
-        bridge.includes('SdkMcpConnector') &&
+        (bridge.includes('SdkPreferredMcpConnector') || bridge.includes('SdkMcpConnector')) &&
         test.includes('m10-mcp-servers-wiring') &&
         authTest.includes('m10-mcp-auth-bearer');
       return {
@@ -1541,6 +1541,32 @@ const parseLedger = (text) => {
   return milestones;
 }
 
+/**
+ * 章节标题状态必须与状态账一致（2026-11-08 闭环）。
+ *
+ * 旧门禁只解析 §3 表格；`### M22 ... ⏳` 与表格 `✅ done` 可以长期并存——这正是
+ * 「文档说没做完、账本说做完了」的翻版。标题是读者最先看到的状态，必须一起对账。
+ * @param {string} text ROADMAP 全文。
+ * @param {readonly {id: string, status: string}[]} milestones 状态账解析结果。
+ * @returns {string[]} 不一致明细。
+ */
+const headingStatusViolations = (text, milestones) => {
+  const byId = new Map(milestones.map((milestone) => [milestone.id, milestone]));
+  const violations = [];
+  for (const line of text.split('\n')) {
+    const match = /^###\s+(M\d+)\b[^\n]*?(✅|⏳)\s*$/u.exec(line);
+    if (match === null) continue;
+    const milestone = byId.get(match[1]);
+    if (milestone === undefined) continue;
+    const headingStatus = match[2] === '✅' ? 'done' : 'open';
+    if (headingStatus === milestone.status) continue;
+    violations.push(
+      `${match[1]} 章节标题状态 ${match[2]} 与状态账 ${milestone.status === 'done' ? '✅' : '⏳'} 不一致`,
+    );
+  }
+  return violations;
+}
+
 const main = () => {
   const verbose = process.argv.includes('--verbose');
   if (!exists(ROADMAP)) {
@@ -1553,6 +1579,7 @@ const main = () => {
   const text = isAbsolute(roadmapPath) ? readFileSync(roadmapPath, 'utf8') : read(roadmapPath);
   const milestones = parseLedger(text);
   const violations = [];
+  violations.push(...headingStatusViolations(text, milestones));
   const { rows: records, errors: recordErrors } = manualRecords(text, new Set(Object.keys(GATES)));
   for (const e of recordErrors) violations.push(e);
   if (milestones.length === 0) {

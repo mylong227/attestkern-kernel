@@ -10,7 +10,7 @@
 
 ---
 
-## 0. 包结构：一个顶层 + 八个能力子路径
+## 0. 包结构：一个顶层 + 九个能力子路径
 
 ```ts
 import { OmniKernel } from '@omniharness/kernel';  // 顶层：稳定面（60 符号，golden 锁定）
@@ -21,6 +21,7 @@ import { ... } from '@omniharness/kernel/receipts';      // 回执链完整面�
 import { ... } from '@omniharness/kernel/sandbox';       // OS 级沙箱族 + 能力探测表
 import { ... } from '@omniharness/kernel/governance';    // 出处出证（ProvenanceIssuer）
 import { ... } from '@omniharness/kernel/mcp';           // MCP 服务端装配（HTTP + stdio runner）
+import { ... } from '@omniharness/kernel/agui';          // AG-UI HTTP/SSE 适配（宿主注入 runner）
 import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工具（Shell/ReadFile/…）
 ```
 
@@ -34,6 +35,7 @@ import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工
 | `sandbox` | 宿主 | OS 级隔离后端 + 本机能力探测 |
 | `governance` | 宿主 / 审计 | 技能包出处出证与独立复核 |
 | `mcp` | 宿主 | 2026-07-28 无状态 MCP 服务端装配（HTTP）与 stdio runner |
+| `agui` | 宿主 | AG-UI HTTP/SSE 适配（`AgUiHttpServer` + 事件映射；runner 由宿主注入） |
 | `tools` | 演示/测试 | 内置工具类（真实系统注入自己的 ToolPort） |
 
 ---
@@ -1095,6 +1097,7 @@ const exported = await kernel.exportAuditBundle([result.sessionId]);
 | `sandbox` | `SandboxCapabilityTable.describe(root)`（本机探测表）；`LinuxLandlockSandbox` / `WindowsNativeSandbox` / `ContainerSandbox` / `RestrictedSandbox`…；`IsolationLadder` + `BuiltinWasmRunner`（四档信任-隔离阶梯） | `tests/unit/isolationLadder.test.ts`、`tests/contract/sandboxSubpathWiring.test.ts`、能力表逐条 `real/basis/actionable` |
 | `governance` | `ProvenanceIssuer`；`JsonlRuntimeTelemetry`；`PromotionHistoryService` + `HashChainPromotionLedger` | `examples/audit-pack.mjs`、`tests/contract/governanceWiring.test.ts` |
 | `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http, inputRequired?})`——外部 MCP 调用与本地同过审批/沙箱门禁；`inputRequired` 注入 `McpCompositeInputHandler([McpAskUserInputHandler, McpApprovalInputHandler])` 后启用 MRTR 往返（缺省不产生 `input_required`）；`startMcpServers(runtime)` 按 `config.mcpServers` 连接远端 MCP 服务器并把工具注册进工具面（`auth` 生效，`close()` 反注册）；`McpServeRunner` 为 stdio serve 入口 | `tests/contract/mcpServeWiring.test.ts`、`mcpMrtrWiring.test.ts`、`mcpServersWiring.test.ts` |
+| `agui` | `AgUiHttpServer`（`POST /agui` / `/agui/run`、`GET /agui/health`；默认回环 + 令牌鉴权）；`AgUiEventMapper` / `AgUiEventStream`（`SessionEvent` → AG-UI 事件）；runner 由宿主注入 | `tests/contract/aguiServeWiring.test.ts`、`tests/unit/protocolSystemEvents.test.ts` |
 | `tools` | `ShellTool` / `ReadFileTool` / `WriteFileTool` / `EditFileTool` / `GlobTool` / `GrepTool` | `tests/unit/workspaceFileCoordinator.test.ts` |
 
 ---
@@ -1122,7 +1125,7 @@ strict 沙箱探测失败；`ReceiptChain` 空 issuerId。
 
 - **顶层 60 符号**由 `scripts/api-golden.json` 锁定：任何增删/改名都会让 `npm run verify` 变红，
   必须显式 `--update-golden` 并记 CHANGELOG；
-- **子路径不承诺兼容**（`embed`/`workbench`/`receipts`/`sandbox`/`governance`/`mcp`/`tools`/`workbench-view`
+- **子路径不承诺兼容**（`embed`/`workbench`/`receipts`/`sandbox`/`governance`/`mcp`/`agui`/`tools`/`workbench-view`
   及 `dist/*` 直取）；依赖内部路径的调用方请在 M2 迁移桥口径下自担；
 - `workbench-view` 的“浏览器安全”有**双重机检**：`tests/unit/workbenchViewPurity.test.ts` 检查源码
   运行时 re-export 图，`npm run view:check` 检查 build 后的 `dist/workbench-view.js` 图（零 `node:`、

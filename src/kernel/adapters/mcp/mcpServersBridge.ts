@@ -6,8 +6,8 @@
  * `FileConfig.mcpServers` 此前只被 `configError` 校验——内核没有任何消费者，`auth`
  * 也只校验不生效（WIRING §6 记录的缺口）。本文件补上装配点：
  *
- *  - 连接器缺省用 `SdkMcpConnector`（stdio / Streamable HTTP+SSE，且**会读 auth 配置**
- *    生成 Authorization 头）；
+ *  - 连接器缺省用 `SdkPreferredMcpConnector`（SDK 优先；stdio 失败回落手写 `McpConnector`，
+ *    后者支持 2026-07-28 无状态协商），两者都**会读 auth 配置**生成 Authorization 头；
  *  - 经 `McpGateway` 把远端工具注册进运行时工具面（动态登记，后续回合可见）；
  *  - 单服务器失败不拖垮其余（结果里逐台如实给 error），全部失败也不抛。
  *
@@ -25,11 +25,11 @@ import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistr
 import type { McpConnectorPort } from '../../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
 import { McpGateway, type McpBridgeResult } from '../../../protocols/mcp/mcpGateway.ts';
-import { SdkMcpConnector } from './sdkMcpConnector.ts';
+import { SdkPreferredMcpConnector } from './sdkPreferredMcpConnector.ts';
 
 /** 桥接选项。 */
 export interface McpServersBridgeOptions {
-  /** 连接器覆盖（测试注入假连接器；缺省 SDK 连接器——支持远端 url + auth）。 */
+  /** 连接器覆盖（测试注入假连接器；缺省 SDK 优先/手写回退连接器——支持远端 url + auth + v2 协商）。 */
   readonly connector?: McpConnectorPort | undefined;
   /** 每服务器连接/请求超时（毫秒）。 */
   readonly timeoutMs?: number | undefined;
@@ -72,7 +72,7 @@ export class McpServersBridge {
       registry,
       context,
       servers,
-      connector: options.connector ?? new SdkMcpConnector(),
+      connector: options.connector ?? new SdkPreferredMcpConnector(),
       ...(options.timeoutMs !== undefined ? { timeoutMs: options.timeoutMs } : {}),
       ...(options.allowedServers !== undefined ? { allowedServers: options.allowedServers } : {}),
     });

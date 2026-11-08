@@ -1,3 +1,39 @@
+## 0.1.0-alpha.16 — 2026-11-08（巡检闭环：AG-UI 公开 / 协议判据 / 账实收敛，未 npm publish）
+
+> 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
+
+### Added
+
+- **AG-UI 提升为公开子路径** `@omniharness/kernel/agui`（`src/agui.ts`）：`AgUiHttpServer` /
+  `AgUiEventStream` / `AgUiEventMapper` 与全部事件类型；AG-UI 从「全部入口不可达」变为可达
+  （不可达从 14 文件 / 3,280 行降到 6 文件 / 1,618 行）。判据 `tests/contract/aguiServeWiring.test.ts`（5 例）。
+- **ACP 服务端判据** `tests/unit/acpServer.test.ts`（4 例）：initialize 能力声明、new → prompt →
+  cancel → close、重复 close 幂等、未声明的 `session/delete` 按 `-32601` 拒绝、requireAuth 拒绝。
+- **MCP v2 客户端判据** `tests/unit/mcpStatelessClient.test.ts`（7 例）：`server/discover` + 每请求
+  `_meta`、tools、MRTR 重试、无 inputHandler fail-closed、`subscriptions/listen`、关闭/错误/反向请求。
+- **Windows 原生沙箱判据** `tests/unit/windowsNativeSandbox.test.ts`（4 例）：包装命令与命令文件落盘、
+  非 Windows 拒绝、定位器缺失 fail-closed、裁决面与 restricted 同源；`WindowsNativeSandbox`
+  增加平台/定位器注入缝。
+- **`planCheck` 章节标题状态对账**：`### Mxx … ✅/⏳` 必须与状态账一致，变异用例见
+  `gateMutation.test.ts` 绕过#5。
+
+### Changed
+
+- **MCP 默认连接器**：`McpServersBridge` 缺省从 `SdkMcpConnector` 改为 `SdkPreferredMcpConnector`
+  （SDK 优先；stdio 失败回落手写 `mcpConnector`，后者支持 2026-07-28 无状态协商）。
+- **覆盖率地板**：全局 58/58/73/71 → 60/60/73/72（新基线 60.91/73.66/72.85/60.91）。
+- 测试规模：237 文件 / 1145 用例 → **241 文件 / 1166 用例**。
+
+### Fixed
+
+- **ROADMAP 账实漂移**：M22/M23 章节标题从 ⏳ 改回 ✅（状态账早已 done）。
+- **WIRING 过期陈述**：ACP 显式深路径、AG-UI `./agui`、`sdkPreferredMcpConnector` 回归并默认注入、
+  `config.mcpServers` auth 已接线、`./*` 通配已删除、omniError 走显式深路径。
+- **README 沙箱措辞**：明确「非 strict 落 `PolicySandbox` + warn，`OMNI_SANDBOX_STRICT=1` 才启动失败」，
+  不再让读者把缺省读成 OS 级隔离。
+
+---
+
 ## 0.1.0-alpha.15 — 2026-11-08（P1 信任边界收敛 + 成熟度清零，未 npm publish）
 
 

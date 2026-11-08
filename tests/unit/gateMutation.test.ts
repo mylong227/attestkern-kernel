@@ -2,11 +2,12 @@
  * 门禁变异判据（m4-gate-bypass，2026-11-04）：盘点查实四个门禁各有一行绕过，
  * 每个绕过修复后必须有**故意违规时变红**的自证——不变红的门禁不算门禁。
  *
- * 四个变异（对应盘点 §4.4 绕过 #1-#4）：
+ * 五个变异（对应盘点 §4.4 绕过 #1-#4 + 2026-11-08 标题状态 #5）：
  *  1. 双引号 import 绕过 contracts 纯净规则 → boundary:check 必须红；
  *  2. 目录名含 'protocolsSupport' 的子串匹配放行 → 精确匹配后必须红；
  *  3. `export * as X` 只占 1 格的公开面统计 → 展开计数后假项目里 X 的成员必须被逐个计入；
- *  4. ROADMAP 任意位置的 3 列日期行被当人工复核记录 → 只认 §6 段且 id 必须存在，越界即红。
+ *  4. ROADMAP 任意位置的 3 列日期行被当人工复核记录 → 只认 §6 段且 id 必须存在，越界即红；
+ *  5. 状态账 done 但章节标题 ⏳ → 标题状态必须与账本一致。
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -93,6 +94,51 @@ test('绕过#3 变异：export * as 命名空间 ⇒ 成员逐个计数而非 1 
     assert.ok(names.includes('a') && names.includes('b') && names.includes('c'),
       `命名空间成员必须展开计数（读到：${names.join(', ')}）`);
     assert.ok(!names.includes('Internal'), '展开后不应再保留命名空间壳符号');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('绕过#5 变异：状态账 done 但章节标题 ⏳ ⇒ plan:check 红', () => {
+  const root = sandbox();
+  try {
+    writeFileSync(
+      join(root, 'roadmap.md'),
+      [
+        '# R',
+        '',
+        '### M9 伪造 ⏳',
+        '',
+        '## 4. 状态账',
+        '',
+        '| 里程碑 | 状态 | 预算 | 判据 |',
+        '| ------ | ---- | ---- | ---- |',
+        '| M9 伪造 | ✅ done | - | m2-consumer |',
+        '',
+        '## 6. 人工复核记录',
+        '',
+        '| 日期 | 判据 | 证据 |',
+        '| ---- | ---- | ---- |',
+        '| 2026-11-04 | m2-consumer | 标题状态必须与账本一致 |',
+        '',
+      ].join('\n'),
+    );
+    let code = 0;
+    let stderr = '';
+    try {
+      execFileSync(
+        process.execPath,
+        [join(REPO, 'scripts', 'planCheck.mjs'), join(root, 'roadmap.md')],
+        { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+      );
+    } catch (err) {
+      const e = err as { status?: number; stderr?: string };
+      code = e.status ?? 1;
+      stderr = e.stderr ?? '';
+    }
+    assert.equal(code, 1, `标题状态漂移未被拦截（期望红）：${stderr}`);
+    assert.ok(stderr.includes('章节标题状态'), stderr);
+    assert.ok(stderr.includes('M9'), stderr);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

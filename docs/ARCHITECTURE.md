@@ -118,14 +118,14 @@ Agent.runTask(prompt)
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 13 | 455 | 1 | 65 |
+| entry | 14 | 473 | 1 | 66 |
 | contracts | 355 | 10,509 | 18 | 0 |
-| kernel | 673 | 121,999 | 1413 | 115 |
+| kernel | 673 | 122,019 | 1413 | 115 |
 | protocols | 57 | 11,570 | 96 | 26 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
-- 公开入口/根文件（`src/*.ts`，13 个）：`src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/receipts.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench-view.ts` · `src/workbench.ts`
+- 公开入口/根文件（`src/*.ts`，14 个）：`src/agui.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/receipts.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench-view.ts` · `src/workbench.ts`
 
 ### 高扇入模块 Top 10
 
@@ -157,7 +157,7 @@ Agent.runTask(prompt)
 | `src/kernel/maintenance` | 会话保留策略 / 临时产物清扫 / 会话目录单一事实源 |
 | `src/kernel/receipts` | JCS、回执链、离线复核、锚定 |
 | `src/protocols` | MCP / ACP / AG-UI 协议实现 |
-| `src/*.ts` | 公开子路径入口（index / embed / tools / receipts / sandbox / governance / mcp / workbench / workbench-view / maintenance / eval） |
+| `src/*.ts` | 公开子路径入口（index / embed / tools / receipts / sandbox / governance / mcp / agui / workbench / workbench-view / maintenance / eval） |
 
 ---
 

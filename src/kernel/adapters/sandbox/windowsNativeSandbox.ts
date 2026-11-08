@@ -6,6 +6,16 @@ import { OmniCliLocator } from '../../native/omniCliLocator.ts';
 import { RestrictedSandbox } from './restrictedSandbox.ts';
 
 /**
+ * Windows 原生沙箱的可测注入缝。
+ */
+export interface WindowsNativeSandboxDeps {
+  /** 平台覆盖（测试注入；缺省 `process.platform`）。 */
+  readonly platform?: NodeJS.Platform | undefined;
+  /** omni-cli 定位器（测试注入；缺省 {@link OmniCliLocator.locate}）。 */
+  readonly locateCli?: (() => string) | undefined;
+}
+
+/**
  * Windows 原生写隔离沙箱（TS 侧适配器）。
  *
  * 裁决面复用 {@link RestrictedSandbox}（危险命令 / 路径 / 外联规则不变）；执行面把命令
@@ -21,12 +31,22 @@ export class WindowsNativeSandbox implements SandboxPort {
 
   /** 裁决器：策略面与 restricted 完全同源。 */
   private readonly policy: RestrictedSandbox;
+  /** 平台（可注入，便于在非 Windows 上验证包装命令）。 */
+  private readonly platform: NodeJS.Platform;
+  /** omni-cli 定位器（可注入，避免判据依赖本机二进制）。 */
+  private readonly locateCli: () => string;
 
   /**
    * @param workspaceRoot 工作区根（唯一可写目录）。
+   * @param deps 平台/定位器注入缝（缺省走真实平台与 omni-cli 定位器）。
    */
-  public constructor(private readonly workspaceRoot: string) {
+  public constructor(
+    private readonly workspaceRoot: string,
+    deps: WindowsNativeSandboxDeps = {},
+  ) {
     this.policy = new RestrictedSandbox({ workspaceRoot });
+    this.platform = deps.platform ?? process.platform;
+    this.locateCli = deps.locateCli ?? (() => OmniCliLocator.locate());
   }
 
   /**
@@ -46,10 +66,10 @@ export class WindowsNativeSandbox implements SandboxPort {
    * @throws 非 Windows 或找不到 omni-cli 时抛出（fail-closed）。
    */
   public wrapCommand(command: string, cwd: string): string {
-    if (process.platform !== 'win32') {
+    if (this.platform !== 'win32') {
       throw new Error('windows-native 仅支持 Windows；其它平台请用 bwrap/seatbelt/unshare');
     }
-    const binary = OmniCliLocator.locate();
+    const binary = this.locateCli();
     const sandboxDir = join(this.workspaceRoot, '.omniharness', 'sandbox');
     mkdirSync(sandboxDir, { recursive: true, mode: 0o700 });
     const hash = createHash('sha256').update(`${cwd}\0${command}`).digest('hex').slice(0, 16);
