@@ -28,9 +28,20 @@ const DENIED = [
   'sudo rm -f -r /',
   'cd /tmp && rm -f -r ./x',
   'rm -f -r ./x; echo done',
+  '/bin/rm -f -r /tmp/x',
+  'busybox rm -f -r /tmp/x',
 ];
 
-const ALLOWED = ['rm -r /tmp/dir', 'rm -f file.txt', 'ls -la', 'echo "rm is dangerous"', 'rm file.txt'];
+const ALLOWED = [
+  'rm -r /tmp/dir',
+  'rm -f file.txt',
+  'ls -la',
+  'echo "rm is dangerous"',
+  'rm file.txt',
+  // `--` 之后一律视为路径：`-rf` / `--force` 是文件名，不是旗标。
+  'rm -- -rf /tmp/dir',
+  'rm -r -- --force',
+];
 
 test('「递归 + 强制」的 rm 任意书写顺序都必须命中', () => {
   for (const command of DENIED) {
