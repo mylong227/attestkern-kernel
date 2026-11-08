@@ -1,4 +1,5 @@
 import type { ModelUsage } from '../../../contracts/ports/model/model.ts';
+import { TokenCount } from '../../util/tokenCount.ts';
 
 /** 流式用量累积状态（字段与 wire 同形）。 */
 export interface AnthropicUsageState {
@@ -33,26 +34,39 @@ export interface AnthropicUsageEvent {
 export class AnthropicUsage {
   /**
    * 合成为统一用量。
+   *
+   * 2026-11-08 审计 P0-3：wire 计数字段一律经 `TokenCount.of` 收窄——旧实现的
+   * `typeof === 'number'` 放行 `NaN`，一次畸形 usage 就会把成本预算累计值污染成 NaN，
+   * 硬熔断从此永不触发（fail-open）。缺字段仍按 0 计入，但只有「三段输入全缺」才返回
+   * undefined（保留「端点未上报 usage」与「上报了 0」的区别）。
    * @param raw 原始 usage。
    * @param cached 已解析的缓存命中量（由调用方的 promptCache 读取）。
-   * @returns 统一用量；三段 input 全缺时为 undefined（不臆造 0）。
+   * @returns 统一用量；input / cache_creation / cache_read 三字段全缺时为 undefined（不臆造 0）。
    */
   public static toModelUsage(
     raw: AnthropicUsageState | AnthropicUsageWire | undefined,
     cached: number | undefined,
   ): ModelUsage | undefined {
     if (raw === undefined) return undefined;
-    const input = typeof raw.input_tokens === 'number' ? raw.input_tokens : undefined;
-    const cacheCreate =
-      typeof raw.cache_creation_input_tokens === 'number' ? raw.cache_creation_input_tokens : 0;
-    if (input === undefined && cached === undefined && cacheCreate === 0) return undefined;
-    const promptTokens = (input ?? 0) + cacheCreate + (cached ?? 0);
-    const completionTokens = typeof raw.output_tokens === 'number' ? raw.output_tokens : 0;
+    // 与旧语义一致：input / cache_read / cache_write 三段输入全缺（或写入量为 0）即「未上报」，
+    // 返回 undefined 而不是臆造一份全 0 用量。
+    if (
+      raw.input_tokens === undefined &&
+      cached === undefined &&
+      TokenCount.of(raw.cache_creation_input_tokens) === 0
+    ) {
+      return undefined;
+    }
+    const input = TokenCount.of(raw.input_tokens);
+    const cacheCreate = TokenCount.of(raw.cache_creation_input_tokens);
+    const cachedCount = cached === undefined ? 0 : TokenCount.of(cached);
+    const promptTokens = input + cacheCreate + cachedCount;
+    const completionTokens = TokenCount.of(raw.output_tokens);
     return {
       promptTokens,
       completionTokens,
       totalTokens: promptTokens + completionTokens,
-      ...(cached === undefined ? {} : { cachedPromptTokens: cached }),
+      ...(cached === undefined ? {} : { cachedPromptTokens: cachedCount }),
       ...(cacheCreate > 0 ? { cacheCreationPromptTokens: cacheCreate } : {}),
     };
   }

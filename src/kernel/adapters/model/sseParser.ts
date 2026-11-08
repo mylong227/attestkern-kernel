@@ -1,3 +1,5 @@
+import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
+
 /** 单个 SSE 事件。 */
 export interface SseEvent {
   readonly event: string;
@@ -6,6 +8,15 @@ export interface SseEvent {
 
 /** SSE 解析器：从流式响应逐事件解析（OpenAI / Anthropic / Responses 共用）。 */
 export class SseParser {
+  /**
+   * 单个事件帧 / 未完成缓冲的最大字符数（16 MiB，2026-11-08 审计 P2-8）。
+   *
+   * 旧实现 `buffer += ...` 无上限：上游（或恶意/故障代理）持续推送不含空行的字节会让
+   * 内存单调增长直至进程 OOM。16 MiB 远大于任何真实模型事件（单帧通常 < 几百 KB），
+   * 超限即按**不可重试**的结构化错误中止流。
+   */
+  public static readonly MAX_FRAME_BYTES = 16 * 1024 * 1024;
+
   /** 读取流并回调每个事件。
    * 协议行为：按 SSE 规范以空行分帧；行终止符 LF / CRLF / CR 三态都认（2026-10-03 修：
    * 旧实现只认 `\n\n`，遇到以 CRLF 分帧的服务器/代理时整条流塌缩成一个块，多事件 data 行
@@ -16,10 +27,14 @@ export class SseParser {
    * 对流中 error 事件上抛）都取消 reader，释放底层连接；旧实现异常路径既不 cancel 也不
    * releaseLock，socket 依赖 GC 回收，反复错误下会耗尽连接池。
    *
+   * 帧大小上限（2026-11-08 审计 P2-8）：缓冲或单个事件块超过
+   * {@link SseParser.MAX_FRAME_BYTES} 即抛不可重试的 `ModelCallError`，杜绝无空行字节流
+   * 把内存撑爆。
+   *
    * @param stream 响应体字节流。
    * @param onEvent 每解析出一个完整事件块回调一次（含 event 名与 data 文本）。
-
    * @returns 无返回值。
+   * @throws ModelCallError 帧超过上限（retryable=false）。
    */
   public async read(
     stream: ReadableStream<Uint8Array>,
@@ -56,8 +71,11 @@ export class SseParser {
           // 未切出完整块：下一次只回看最后 3 个字符（最长终止符 `\r\n` ×2 = 4，跨块时需重叠 3）。
           searchFrom = Math.max(0, buffer.length - 3);
         }
+        // 2026-11-08 审计 P2-8：未完成的帧也不得无限增长（对齐块大小上限）。
+        SseParser.assertFrameBudget(buffer, '未完成的帧');
       }
       buffer += decoder.decode();
+      SseParser.assertFrameBudget(buffer, '流末尾残余帧');
       if (buffer.trim() !== '') {
         this.emitBlock(buffer, onEvent);
       }
@@ -108,8 +126,13 @@ export class SseParser {
    *                缺省 event 名按规范取 'message'。
    
    * @returns 无返回值。
+   *
+   * 2026-11-08 审计 P2-8：`data:` 只剥**一个**前导空格（SSE 规范），旧实现 `trimStart()`
+   * 把用户数据自身的缩进空格一并吃掉（多行 JSON/代码片段会被静默改形）。块大小先过
+   * `MAX_FRAME_BYTES` 上限。
    */
   private emitBlock(block: string, onEvent: (event: SseEvent) => void): void {
+    SseParser.assertFrameBudget(block, '单个事件块');
     let eventName = 'message';
     const dataLines: string[] = [];
     // 只归一**本块**的行终止符：分帧阶段已按原始终止符切块，这里不再碰历史文本。
@@ -118,12 +141,39 @@ export class SseParser {
       if (line.startsWith('event:')) {
         eventName = line.slice(6).trim();
       } else if (line.startsWith('data:')) {
-        dataLines.push(line.slice(5).trimStart());
+        dataLines.push(SseParser.dataValueOf(line));
       }
     }
     if (dataLines.length > 0) {
       onEvent({ event: eventName, data: dataLines.join('\n') });
     }
+  }
+
+  /**
+   * 取 `data:` 行的字段值：按 SSE 规范只剥**一个**前导空格。
+   * @param line 完整的 `data:` 行（不含行终止符）。
+   * @returns 字段值；`data:  x` → `' x'`（保留第二个空格），`data:x` → `'x'`。
+   */
+  private static dataValueOf(line: string): string {
+    const value = line.slice(5);
+    return value.startsWith(' ') ? value.slice(1) : value;
+  }
+
+  /**
+   * 断言帧文本未超过上限（防止无界缓冲 OOM）。
+   * @param text 帧 / 缓冲文本。
+   * @param context 归因说明（未完成帧 / 单个事件块 / 流末尾残余）。
+   * @returns 无返回值。
+   * @throws ModelCallError 超过 {@link SseParser.MAX_FRAME_BYTES}（retryable=false）。
+   */
+  private static assertFrameBudget(text: string, context: string): void {
+    if (text.length <= SseParser.MAX_FRAME_BYTES) {
+      return;
+    }
+    throw new ModelCallError(
+      `SSE ${context}超过上限（${String(SseParser.MAX_FRAME_BYTES)} 字符），已中止流以防内存失控`,
+      { retryable: false },
+    );
   }
 }
 

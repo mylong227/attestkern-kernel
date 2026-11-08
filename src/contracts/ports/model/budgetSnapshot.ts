@@ -37,4 +37,13 @@ export interface BudgetSnapshot {
    * 成本数字标注为估算，或在关键场景补上真实价目（`routePricing` 的用户自定义表）。
    */
   readonly unpricedModels: readonly string[];
+  /**
+   * 本次记账里 **usage 不可计量**（计数字段缺失 / null / NaN / 负数）的模型名，升序去重
+   * （2026-11-08 审计 P0-3）。
+   *
+   * 判读方式：非空即表示 `spentUsd` / token 累计对这些模型**偏低**——畸形字段按 0 累计
+   * （绝不把 NaN 写进快照），但「少记」这件事必须可见；调用方应据此把成本数字标注为
+   * 下界，或修复上游 usage 上报。空数组 = 本次记账全部字段可计量。
+   */
+  readonly unmeasuredModels?: readonly string[];
 }

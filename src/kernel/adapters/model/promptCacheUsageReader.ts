@@ -1,3 +1,5 @@
+import { TokenCount } from '../../util/tokenCount.ts';
+
 /**
  * 提示缓存（prompt cache）命中量读取器。
  *
@@ -63,11 +65,13 @@ export class PromptCacheUsageReader {
   }
 
   /** 把未知值窄化为非负整数；非有限数 / 负数 / 缺失一律返回 undefined（区分「未知」与 0）。
+   *
+   * 2026-11-08 审计 P0-3：判定委托 `TokenCount.isCount`（全仓唯一的「有限非负」实现），
+   * 本类只负责「未知 ⇒ undefined」与取整语义，不再手写第二份 typeof/isFinite 链。
    * @param raw 待窄化的任意值。
    * @returns 四舍五入后的非负整数；无法判定时为 undefined（= 未知，语义上不同于 0）。
    */
   private nonNegativeInt(raw: unknown): number | undefined {
-    if (typeof raw !== 'number' || !Number.isFinite(raw) || raw < 0) return undefined;
-    return Math.round(raw);
+    return TokenCount.isCount(raw) ? Math.round(raw) : undefined;
   }
 }

@@ -1,5 +1,7 @@
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
+import type { ModelRequest } from '../../../contracts/ports/model/model.ts';
 import { log } from '../../util/logger.ts';
+import { ModelResponseShape } from './modelResponseShape.ts';
 
 /**
  * 非流式/流式 HTTP 错误 → 结构化 `ModelCallError` 的共享映射器（2026-10-03 修，审计 D1/D3）。
@@ -47,23 +49,74 @@ export class ModelHttpErrors {
 
   /**
    * 把非 2xx 响应转为结构化错误（消费响应体以便连接复用，并把 body 摘要落日志）。
+   *
+   * **2026-11-08 审计 P1-2**：OpenAI 兼容适配器此前自带一份 `httpError`，虽然也 dump 了响应体，
+   * 却**没有把 body 放进 `ModelCallError.responseBody`** —— 而 `StepRunner.isPromptTooLong`
+   * 正是读该字段判断「上下文超窗」并触发强制压缩。默认适配器上该判据永远读不到端点原因，
+   * 上下文溢出恢复形同虚设。现统一由本方法承载（含 OpenAI 的 400 请求 dump），
+   * 且**任何协议都必带 `responseBody`**。
+   *
    * @param response fetch 返回的非 2xx 响应。
    * @param label 错误消息前缀（区分生成/流式与协议）。
-   * @returns 携带 status / retryable / retryAfterMs 的结构化模型调用错误（不抛出，由调用方决定）。
+   * @param request 原始请求（可选）：仅 400 时 dump messages 关键字段辅助定位，不给则不 dump。
+   * @returns 携带 status / retryable / retryAfterMs / responseBody 的结构化模型调用错误
+   *          （不抛出，由调用方决定）。
    */
-  public static async from(response: Response, label: string): Promise<ModelCallError> {
+  public static async from(
+    response: Response,
+    label: string,
+    request?: ModelRequest,
+  ): Promise<ModelCallError> {
     const status = response.status;
     const retryAfter = response.headers.get('retry-after');
     const retryAfterMs =
       retryAfter === null ? undefined : ModelHttpErrors.parseRetryAfter(retryAfter);
     // 非 2xx 时消费掉响应体：既留下可定位的真实原因，也避免连接因 body 未读而无法复用。
     const bodyText = await response.text().catch(() => '<unreadable>');
-    log.error('model.http.error', { status, label, body: bodyText.slice(0, 2000) });
+    const dump: Record<string, unknown> = {
+      status,
+      label,
+      body: bodyText.slice(0, ModelResponseShape.MAX_BODY_CHARS),
+    };
+    // #OBS-6：400 时把请求 messages 的 assistant 段落关键字段一并 dump（含 reasoning_content 是否缺失），
+    // 方便定位「deepseek 思考模式 must be passed back」类问题的实际断点。
+    if (request !== undefined && status === 400) {
+      dump['reqMessages'] = ModelHttpErrors.requestDump(request);
+    }
+    log.error('model.http.error', dump);
     return new ModelCallError(`${label}: HTTP ${status}`, {
       status,
       retryable: ModelHttpErrors.retryableOf(status),
       retryAfterMs,
-      responseBody: bodyText.slice(0, 2000),
+      responseBody: bodyText.slice(0, ModelResponseShape.MAX_BODY_CHARS),
+    });
+  }
+
+  /**
+   * 请求消息摘要（400 定位用）：只取角色、正文长度/开头、推理字段是否存在、工具调用数。
+   *
+   * 从 `OpenAiCompatibleModel.httpError` 原样迁入（2026-11-08 审计 P1-2）：该 dump 对定位
+   * 「reasoning_content 缺失导致 400」有实际价值，收口时不得丢失。
+   * @param request 原始模型请求。
+   * @returns 每条消息一行的摘要数组（不含敏感正文全文）。
+   */
+  public static requestDump(request: ModelRequest): readonly Record<string, unknown>[] {
+    return request.messages.map((message, index) => {
+      const wire = Object.fromEntries(Object.entries(message)) as Record<string, unknown>;
+      return {
+        i: index,
+        role: wire['role'],
+        hasContent:
+          typeof wire['content'] === 'string'
+            ? (wire['content'] as string).slice(0, 80)
+            : wire['content'],
+        hasReasoning:
+          typeof wire['reasoningContent'] === 'string'
+            ? `len=${String((wire['reasoningContent'] as string).length)}`
+            : 'NO',
+        toolCalls: Array.isArray(wire['toolCalls']) ? (wire['toolCalls'] as unknown[]).length : 0,
+        toolCallId: wire['toolCallId'],
+      };
     });
   }
 

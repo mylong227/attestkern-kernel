@@ -4,6 +4,8 @@ import type { BudgetSnapshot } from '../../../contracts/ports/model/budgetSnapsh
 import type { CostBudgetPort } from '../../../contracts/ports/model/costBudgetPort.ts';
 import type { PriceResolution, PriceSource } from './routePricing.ts';
 import { DEFAULT_FALLBACK_PRICE, RoutePricing } from './routePricing.ts';
+import { TokenCount } from '../../util/tokenCount.ts';
+import { log } from '../../util/logger.ts';
 
 /**
  * @beta
@@ -57,6 +59,14 @@ export class CostBudget implements CostBudgetPort {
    * 快照里看不出"这次估算不可信"。现由快照自报（见 {@link BudgetSnapshot.unpricedModels}）。
    */
   private readonly unpricedModelNames = new Set<string>();
+  /**
+   * 记账期间 **usage 不可计量**（必填计数字段缺失 / null / NaN / 负数）的模型名（2026-11-08
+   * 审计 P0-3）。
+   *
+   * 为什么必须记：本类对每个计数字段做 0 收窄（宁可少记也不能让 `spentValue` 变 NaN），
+   * 但「少记」若无声，预算会看起来正常却系统性偏低。故像 `unpricedModels` 一样自报。
+   */
+  private readonly unmeasuredModelNames = new Set<string>();
 
   public constructor(
     /** 硬预算上限（USD）。 */
@@ -100,6 +110,13 @@ export class CostBudget implements CostBudgetPort {
     return [...this.unpricedModelNames].sort();
   }
 
+  /** 本次记账里 usage 不可计量的模型名（升序去重；空数组 = 全部字段可计量）。
+   * @returns 模型名列表（见 {@link BudgetSnapshot.unmeasuredModels}）。
+   */
+  public get unmeasuredModels(): readonly string[] {
+    return [...this.unmeasuredModelNames].sort();
+  }
+
   /** 定价解析的唯一入口（匹配规则在 `RoutePricing.resolve`，此处只补本实例的价目与兜底价）。
    * @param model 模型标识。
    * @returns 价格、命中的键与来源。
@@ -109,35 +126,53 @@ export class CostBudget implements CostBudgetPort {
   }
 
   /** 记录一次模型调用的用量并累计成本（缓存命中按缓存价折抵，P5）；越阈值则置位标记并回调。
+   *
+   * **fail-closed（2026-11-08 审计 P0-3）**：所有入参计数字段先经 `TokenCount.of` 收窄。
+   * 旧实现 `this.promptTokens += usage.promptTokens` 在字段缺失/NaN 时把累计值永久污染成
+   * NaN，而 `NaN >= limitUsd` 恒为 false ⇒ 硬预算从此**不再阻断**（fail-open 烧钱）。
+   * 畸形字段按 0 累计，并把模型记进 `unmeasuredModels` 自报。
    * @param model 模型标识（用于查定价）。
    * @param usage 本次调用用量（输入/输出 token 数、可选缓存命中量）。
    * @returns 无返回值。
    */
   public record(model: string, usage: ModelUsage): void {
-    this.promptTokens += usage.promptTokens;
-    this.completionTokens += usage.completionTokens;
+    const promptTokens = TokenCount.of(usage.promptTokens);
+    const completionTokens = TokenCount.of(usage.completionTokens);
+    if (
+      !TokenCount.isCount(usage.promptTokens) ||
+      !TokenCount.isCount(usage.completionTokens) ||
+      (usage.cachedPromptTokens !== undefined && !TokenCount.isCount(usage.cachedPromptTokens)) ||
+      (usage.cacheCreationPromptTokens !== undefined &&
+        !TokenCount.isCount(usage.cacheCreationPromptTokens))
+    ) {
+      this.unmeasuredModelNames.add(model);
+      log.warn('budget.usage.unmeasured', {
+        model,
+        promptTokens: usage.promptTokens,
+        completionTokens: usage.completionTokens,
+      });
+    }
+    this.promptTokens += promptTokens;
+    this.completionTokens += completionTokens;
     const resolution = this.priceResolution(model);
     const price = resolution.price;
     if (resolution.source === 'fallback') {
       this.unpricedModelNames.add(model);
     }
-    const cached = CostBudget.clampCached(usage.cachedPromptTokens, usage.promptTokens);
-    const cacheCreate = CostBudget.clampCached(
-      usage.cacheCreationPromptTokens,
-      usage.promptTokens - cached,
-    );
+    const cached = CostBudget.clampCached(usage.cachedPromptTokens, promptTokens);
+    const cacheCreate = CostBudget.clampCached(usage.cacheCreationPromptTokens, promptTokens - cached);
     this.cachedTokens += cached;
-    const uncached = usage.promptTokens - cached - cacheCreate;
+    const uncached = promptTokens - cached - cacheCreate;
     const cachedUnit = price.cachedInputPer1M ?? price.inputPer1M;
     const cacheWriteUnit = price.cacheWriteInputPer1M ?? price.inputPer1M;
-    const outputCost = (usage.completionTokens / 1_000_000) * price.outputPer1M;
+    const outputCost = (completionTokens / 1_000_000) * price.outputPer1M;
     const cost =
       (uncached / 1_000_000) * price.inputPer1M +
       (cached / 1_000_000) * cachedUnit +
       (cacheCreate / 1_000_000) * cacheWriteUnit +
       outputCost;
     // 无缓存时的等价成本：仅用于量化「缓存省了多少」，不参与花费累计。
-    const noCacheCost = (usage.promptTokens / 1_000_000) * price.inputPer1M + outputCost;
+    const noCacheCost = (promptTokens / 1_000_000) * price.inputPer1M + outputCost;
     this.savedUsdValue += Math.max(0, noCacheCost - cost);
     this.spentValue += cost;
     this.markThresholds();
@@ -244,6 +279,9 @@ export class CostBudget implements CostBudgetPort {
       exceeded: this.exceededFlag,
       degradeSuggested: this.degradeSuggested,
       unpricedModels: this.unpricedModels,
+      // 2026-11-08 审计 P0-3：畸形 usage 已被 0 收窄，快照必须自报「这些模型少记了」，
+      // 且所有数值字段都保证有限（JSON 里不会出现 null/NaN）。
+      unmeasuredModels: this.unmeasuredModels,
     };
   }
 
@@ -275,14 +313,14 @@ export class CostBudget implements CostBudgetPort {
 
   /** 把已上报的缓存命中量收窄到 [0, promptTokens]（防端点上报越界值破坏计价）。
    * @param cached 端点上报的缓存命中 token 数（未上报为 undefined）。
-   * @param promptTokens 本次调用的输入 token 总数。
+   * @param promptTokens 本次调用的输入 token 总数（已由 `TokenCount.of` 收窄）。
    * @returns 合法的缓存命中 token 数（未上报 / 非法一律记 0，即不打折）。
+   *
+   * 2026-11-08 审计 P0-3：非法值判定同样收口到 `TokenCount`（不再自写 `Number.isFinite`），
+   * 避免「一份收窄逻辑、两处判据」再次漂移。
    */
   private static clampCached(cached: number | undefined, promptTokens: number): number {
-    if (cached === undefined || !Number.isFinite(cached)) {
-      return 0;
-    }
-    return Math.max(0, Math.min(cached, promptTokens));
+    return cached === undefined ? 0 : Math.min(TokenCount.of(cached), promptTokens);
   }
 }
 

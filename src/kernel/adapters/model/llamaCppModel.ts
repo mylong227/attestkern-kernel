@@ -11,6 +11,7 @@ import type {
 } from '../../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
+import { ModelResponseShape } from './modelResponseShape.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';
 import { log } from '../../util/logger.ts';
 import { RequestStallGuard } from './requestStallGuard.ts';
@@ -19,6 +20,7 @@ import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
 import { SseFrames } from './sseFrames.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
+import { TokenCount } from '../../util/tokenCount.ts';
 
 /**
  * @beta
@@ -69,7 +71,9 @@ export class LlamaCppModel implements ModelPort {
   /** 非流式生成。
    * @param request 模型请求（消息与工具规格）。
    * @returns 解析后的统一输出（文本、工具调用与 token 用量）；非 2xx 时抛出结构化模型调用错误
-   *          （由 `ModelHttpErrors.from` 构造，与其它协议共用同一套状态码分类与 `Retry-After` 解析）。
+   *          （由 `ModelHttpErrors.from` 构造，与其它协议共用同一套状态码分类与 `Retry-After` 解析）；
+   *          2xx 但响应体畸形/缺失 `message` 对象时抛结构化 ModelCallError
+   *          （2026-11-08 审计 P0-1：旧实现缺 message 时静默返回空 `{}` 成功）。
    */
   public async generate(request: ModelRequest): Promise<ModelOutput> {
     const guard = this.guard.open(request);
@@ -80,10 +84,11 @@ export class LlamaCppModel implements ModelPort {
       );
       guard?.touch();
       if (!response.ok) {
-        throw await ModelHttpErrors.from(response, '本地模型请求失败');
+        throw await ModelHttpErrors.from(response, '本地模型请求失败', request);
       }
-      const body = (await response.json()) as OllamaChatResponse;
-      return this.parseOutput(body);
+      const payload = await ModelResponseShape.read(response, 'Ollama');
+      ModelResponseShape.requireObjectField(payload.body, 'message', 'Ollama', payload.text);
+      return this.parseOutput(payload.body as OllamaChatResponse);
     } catch (error) {
       throw this.guard.wrap(error, guard, '本地模型请求');
     } finally {
@@ -179,9 +184,13 @@ export class LlamaCppModel implements ModelPort {
       toolCalls?: ModelToolCallRef[];
       usage?: ModelUsage;
       finishReason?: string;
-    } = {
-      text: chunks.join(''),
-    };
+    } = {};
+    // 2026-11-08 审计 P2-9：无文本增量时**省略 text**（与 OpenAI 兼容通路一致），不再回传
+    // `text: ''`——空串在下游会被当成「模型确实回了空串」而不是「本通路没有文本」。
+    const text = chunks.join('');
+    if (text !== '') {
+      output.text = text;
+    }
     const finalized = this.finalizeToolCalls(toolCalls);
     if (finalized.length > 0) {
       output.toolCalls = finalized;
@@ -414,9 +423,11 @@ export class LlamaCppModel implements ModelPort {
       output.toolCalls = this.toToolCallRefs(message.tool_calls);
     }
     // Ollama 在响应末返回 prompt_eval_count / eval_count（token 用量）。
-    if (body.prompt_eval_count !== undefined || body.eval_count !== undefined) {
-      const prompt = body.prompt_eval_count ?? 0;
-      const completion = body.eval_count ?? 0;
+    // 2026-11-08 审计 P0-3：计数字段经 `TokenCount.of` 收窄——Ollama 旧版本/代理可能给
+    // undefined / null / 字符串，直接相加会把成本预算污染成 NaN（硬熔断失效）。
+    if (body.prompt_eval_count != null || body.eval_count != null) {
+      const prompt = TokenCount.of(body.prompt_eval_count);
+      const completion = TokenCount.of(body.eval_count);
       output.usage = {
         promptTokens: prompt,
         completionTokens: completion,
@@ -563,16 +574,19 @@ export class LlamaCppModel implements ModelPort {
    * @param chunk 当前 NDJSON 片段。
    * @param prev 之前累积的用量，用于缺失字段的回填补齐。
    * @returns 合成后的用量；本片段无任何计数字段时原样返回 prev。
+   *
+   * 2026-11-08 审计 P0-3：`prev` 与本片段计数字段都可能畸形，统一经 `TokenCount.of` 收窄，
+   * 保证返回给预算层的 usage 永远是有限非负数。
    */
   private usageFromChunk(
     chunk: OllamaChatStreamChunk,
     prev: ModelUsage | undefined,
   ): ModelUsage | undefined {
-    if (chunk.prompt_eval_count === undefined && chunk.eval_count === undefined) {
+    if (chunk.prompt_eval_count == null && chunk.eval_count == null) {
       return prev;
     }
-    const prompt = chunk.prompt_eval_count ?? prev?.promptTokens ?? 0;
-    const completion = chunk.eval_count ?? prev?.completionTokens ?? 0;
+    const prompt = TokenCount.of(chunk.prompt_eval_count ?? prev?.promptTokens);
+    const completion = TokenCount.of(chunk.eval_count ?? prev?.completionTokens);
     return { promptTokens: prompt, completionTokens: completion, totalTokens: prompt + completion };
   }
 }

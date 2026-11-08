@@ -11,8 +11,9 @@ import { test } from 'vitest';
 
 import { AnthropicModel } from '../../src/kernel/adapters/model/anthropicModel.ts';
 import { OpenAiCompatibleModel } from '../../src/kernel/adapters/model/openAiCompatibleModel.ts';
+import { ResponsesModel } from '../../src/kernel/adapters/model/responsesModel.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
-import type { ModelRequest } from '../../src/contracts/ports/model/model.ts';
+import type { ModelRequest, ToolInputDelta } from '../../src/contracts/ports/model/model.ts';
 
 /** 在 fetch 被替换的作用域内跑一段逻辑（结束后必定还原）。 */
 const withFetch = async (
@@ -115,6 +116,134 @@ test('OpenAI 兼容：畸形 SSE 帧抛结构化 ModelCallError（不裸 SyntaxE
         model.stream(request([{ role: 'user', content: 'hi' }]), { onText: () => {} }),
         (error: unknown) => error instanceof ModelCallError && error.retryable === false,
       );
+    },
+  );
+});
+
+/** Responses 适配器工厂（流式用例共用）。 */
+const responsesModel = (): ResponsesModel =>
+  new ResponsesModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'responses-test' });
+
+test('Responses：只有 data 行的合法流（无 event:）也能被正确分派', async () => {
+  const completed = {
+    id: 'resp_1',
+    status: 'completed',
+    output: [{ type: 'message', content: [{ type: 'output_text', text: 'Hello world' }] }],
+  };
+  const frames = [
+    `data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'He' })}`,
+    `data: ${JSON.stringify({ type: 'response.output_text.delta', delta: 'llo' })}`,
+    `data: ${JSON.stringify({ type: 'response.completed', response: completed })}`,
+  ];
+  await withFetch(
+    async () => sseResponse(frames),
+    async () => {
+      const deltas: string[] = [];
+      const output = await responsesModel().stream(request([{ role: 'user', content: 'hi' }]), {
+        onText: (text) => {
+          deltas.push(text);
+        },
+      });
+      assert.deepEqual(deltas, ['He', 'llo']);
+      assert.equal(output.text, 'Hello world');
+    },
+  );
+});
+
+test('Responses：无法解析的 data 帧必须抛结构化 ModelCallError（不静默丢帧）', async () => {
+  await withFetch(
+    async () => sseResponse(['data: {not-json']),
+    async () => {
+      await assert.rejects(
+        responsesModel().stream(request([{ role: 'user', content: 'hi' }]), { onText: () => {} }),
+        (error: unknown) => error instanceof ModelCallError && error.retryable === false,
+      );
+    },
+  );
+});
+
+test('Responses：response.output_item.added + function_call_arguments.delta 推送 onToolInput', async () => {
+  const completed = {
+    id: 'resp_2',
+    status: 'completed',
+    output: [
+      {
+        type: 'function_call',
+        call_id: 'call_1',
+        name: 'read_file',
+        arguments: '{"path":"a.ts"}',
+      },
+    ],
+  };
+  const frames = [
+    `data: ${JSON.stringify({
+      type: 'response.output_item.added',
+      output_index: 0,
+      item: {
+        type: 'function_call',
+        id: 'fc_1',
+        call_id: 'call_1',
+        name: 'read_file',
+        arguments: '',
+      },
+    })}`,
+    `data: ${JSON.stringify({
+      type: 'response.function_call_arguments.delta',
+      item_id: 'fc_1',
+      output_index: 0,
+      delta: '{"path":',
+    })}`,
+    `data: ${JSON.stringify({
+      type: 'response.function_call_arguments.delta',
+      item_id: 'fc_1',
+      output_index: 0,
+      delta: '"a.ts"}',
+    })}`,
+    `data: ${JSON.stringify({ type: 'response.completed', response: completed })}`,
+  ];
+  await withFetch(
+    async () => sseResponse(frames),
+    async () => {
+      const deltas: ToolInputDelta[] = [];
+      const output = await responsesModel().stream(request([{ role: 'user', content: 'hi' }]), {
+        onText: () => {},
+        onToolInput: (delta) => {
+          deltas.push(delta);
+        },
+      });
+      const last = deltas[deltas.length - 1];
+      assert.equal(last?.id, 'call_1');
+      assert.equal(last?.name, 'read_file');
+      assert.equal(last?.partialJson, '{"path":"a.ts"}');
+      assert.equal(output.toolCalls?.[0]?.id, 'call_1');
+      assert.deepEqual(output.toolCalls?.[0]?.arguments, { path: 'a.ts' });
+    },
+  );
+});
+
+test('Anthropic：流式没有任何文本增量时省略 output.text（与 OpenAI 通路对齐）', async () => {
+  await withFetch(
+    async () =>
+      sseResponse([
+        'event: message_delta\ndata: ' +
+          JSON.stringify({
+            type: 'message_delta',
+            delta: { stop_reason: 'end_turn' },
+            usage: { input_tokens: 3, output_tokens: 5 },
+          }),
+        'event: message_stop\ndata: ' + JSON.stringify({ type: 'message_stop' }),
+      ]),
+    async () => {
+      const model = new AnthropicModel({
+        baseUrl: 'http://model.test',
+        apiKey: 'k',
+        model: 'claude-test',
+      });
+      const output = await model.stream(request([{ role: 'user', content: 'hi' }]), {
+        onText: () => {},
+      });
+      assert.equal(output.text, undefined);
+      assert.equal(output.usage?.completionTokens, 5);
     },
   );
 });

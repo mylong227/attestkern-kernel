@@ -7,6 +7,7 @@ import type {
 } from '../../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
 import { log } from '../../util/logger.ts';
+import { TokenCount } from '../../util/tokenCount.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ToolArgumentParser, type ParsedToolArguments } from './toolArgumentParser.ts';
 import type {
@@ -198,10 +199,10 @@ export class GeminiWire {
     if (raw === undefined) {
       return undefined;
     }
+    // 2026-11-08 审计 P0-3：非负有限数判定收口到 `TokenCount`（本次新增的唯一实现），
+    // 不再各适配器手写一份 `typeof === 'number' && Number.isFinite && >= 0`。
     const count = (value: number | undefined): number | undefined =>
-      typeof value === 'number' && Number.isFinite(value) && value >= 0
-        ? Math.round(value)
-        : undefined;
+      TokenCount.isCount(value) ? Math.round(value) : undefined;
     const prompt = count(raw.promptTokenCount);
     const candidates = count(raw.candidatesTokenCount);
     const thoughts = count(raw.thoughtsTokenCount);

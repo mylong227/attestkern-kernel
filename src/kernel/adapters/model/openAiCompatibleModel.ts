@@ -8,10 +8,10 @@ import type {
   ModelUsage,
   StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
-import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
 import { PromptCacheUsageReader } from './promptCacheUsageReader.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
+import { ModelResponseShape } from './modelResponseShape.ts';
 import { sseParser } from './sseParser.ts';
 import { SseFrames } from './sseFrames.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
@@ -21,11 +21,11 @@ import {
   REQUEST_TIMEOUT_ENV_KEY,
   ModelRequestGuard,
 } from './modelRequestGuard.ts';
-import { log } from '../../util/logger.ts';
 import { ToolRoundSanitizer } from '../../util/toolRoundSanitizer.ts';
 import { ModelResponseFormats } from './modelResponseFormats.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
+import { TokenCount } from '../../util/tokenCount.ts';
 
 // 空闲超时的库级默认与覆盖环境变量**单一来源**在 `modelRequestGuard`（四个适配器共用）：
 // 这里只做再导出，保持既有公开 API 不变（测试与下游按此名引用）。
@@ -46,11 +46,6 @@ export interface OpenAiCompatibleConfig {
    */
   readonly requestTimeoutMs?: number | undefined;
 }
-
-/** 解析 Retry-After（秒数或 HTTP-date），越界或非法返回 undefined（#M6）。
- * @param value Retry-After 响应头原文（纯秒数或 HTTP 日期两种格式）。
- * @returns 折算后的等待毫秒数（上限 60 秒）；格式非法或日期已过期时为 undefined。
- */
 
 /** OpenAI 兼容 chat/completions 客户端（DeepSeek/OpenAI/任意兼容端点）。 */
 export class OpenAiCompatibleModel implements ModelPort {
@@ -74,7 +69,9 @@ export class OpenAiCompatibleModel implements ModelPort {
 
   /** 生成响应。
    * @param request 模型请求（消息、工具规格、推理强度与可选取消信号）。
-   * @returns 解析后的统一输出（文本、推理、工具调用与用量）；非 2xx 时抛出结构化 ModelCallError。
+   * @returns 解析后的统一输出（文本、推理、工具调用与用量）；非 2xx 时抛出结构化 ModelCallError，
+   *          2xx 但响应体畸形/缺失 `choices` 时同样抛结构化错误（2026-11-08 审计 P0-1：
+   *          旧实现在 `{"error":{...}}` 信封或空体上会抛裸 TypeError / 静默返回空成功）。
    */
   public async generate(request: ModelRequest): Promise<ModelOutput> {
     const guard = this.guardOf(request);
@@ -83,10 +80,19 @@ export class OpenAiCompatibleModel implements ModelPort {
       // 响应头到达即算「有进展」：为紧随其后的响应体读取续期（非流式响应体通常紧接响应头）。
       guard?.touch();
       if (!response.ok) {
-        throw await this.httpError(response, '模型请求失败', request);
+        throw await ModelHttpErrors.from(response, '模型请求失败', request);
       }
-      const body = (await response.json()) as ChatCompletionResponse;
-      return this.parseOutput(body);
+      const payload = await ModelResponseShape.read(response, 'OpenAI 兼容');
+      const choices = ModelResponseShape.requireArrayField(
+        payload.body,
+        'choices',
+        'OpenAI 兼容',
+        payload.text,
+      );
+      // 数组元素是对象还不够：`choices[0].message` 才是内容载体，缺失时旧实现会在这里
+      // 抛裸 TypeError（`choice.message` 为 undefined 后继续取字段）。
+      ModelResponseShape.requireObjectField(choices[0], 'message', 'OpenAI 兼容', payload.text);
+      return this.parseOutput(payload.body as ChatCompletionResponse);
     } catch (err) {
       throw this.stallAwareError(err, guard, '模型请求');
     } finally {
@@ -133,7 +139,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     const response = await fetch(this.endpoint(), init);
     guard?.touch();
     if (!response.ok) {
-      throw await this.httpError(response, '模型流式请求失败', request);
+      throw await ModelHttpErrors.from(response, '模型流式请求失败', request);
     }
     const streamBody = response.body;
     if (streamBody === null) {
@@ -167,10 +173,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     const reasoning = state.reasoningChunks.length > 0 ? state.reasoningChunks.join('') : undefined;
     const blocks = state.toolBlocks
       .map((block, index) => ({ block, index }))
-      .filter(
-        (entry): entry is { block: { id?: string; name?: string; partial: string }; index: number } =>
-          entry.block !== undefined,
-      );
+      .filter((entry): entry is { block: ToolStreamBlock; index: number } => entry.block !== undefined);
     const toolCalls =
       blocks.length > 0
         ? blocks.map(({ block, index }) => {
@@ -193,52 +196,6 @@ export class OpenAiCompatibleModel implements ModelPort {
    */
   private endpoint(): string {
     return `${this.config.baseUrl}/chat/completions`;
-  }
-
-  /**
-   * 把非 2xx 响应转结构化错误（#M6）：429/408/409/5xx 标为可重试，其余 4xx 不可重试；
-   * 若响应带 Retry-After 头则解析为毫秒数随错返回，供重试装饰器直接采用。
-   * 非 2xx 时把响应 body 也记录到 error 日志，方便定位 400 真实原因。
-   * @param response fetch 返回的非 2xx 响应。
-   * @param label 错误消息前缀（区分普通生成与流式生成两条路径）。
-   * @param request 原始请求；400 时用于 dump messages 关键字段辅助定位。
-   * @returns 携带 status / retryable / retryAfterMs 的结构化模型调用错误（不抛出，由调用方决定）。
-   */
-  private async httpError(
-    response: Response,
-    label: string,
-    request?: ModelRequest,
-  ): Promise<ModelCallError> {
-    const status = response.status;
-    const retryable =
-      status === 429 || status === 408 || status === 409 || (status >= 500 && status <= 599);
-    const retryAfter = response.headers.get('retry-after');
-    const retryAfterMs =
-      retryAfter === null ? undefined : ModelHttpErrors.parseRetryAfter(retryAfter);
-    const bodyText = await response.text().catch(() => '<unreadable>');
-    // #OBS-6：400 时把请求 messages 的 assistant 段落关键字段一并 dump（含 reasoning_content 是否缺失），
-    // 方便定位「deepseek 思考模式 must be passed back」类问题的实际断点。
-    const dump: Record<string, unknown> = { status, label, body: bodyText.slice(0, 2000) };
-    if (request !== undefined && status === 400) {
-      const summary = request.messages.map((m, i) => {
-        const wire = Object.fromEntries(Object.entries(m));
-        return {
-          i,
-          role: wire['role'],
-          hasContent:
-            typeof wire['content'] === 'string' ? wire['content'].slice(0, 80) : wire['content'],
-          hasReasoning:
-            typeof wire['reasoningContent'] === 'string'
-              ? `len=${(wire['reasoningContent'] as string).length}`
-              : 'NO',
-          toolCalls: Array.isArray(wire['toolCalls']) ? (wire['toolCalls'] as unknown[]).length : 0,
-          toolCallId: wire['toolCallId'],
-        };
-      });
-      dump['reqMessages'] = summary;
-    }
-    log.error('model.http.error', dump);
-    return new ModelCallError(`${label}: HTTP ${status}`, { status, retryable, retryAfterMs });
   }
 
   /** 构造请求体。
@@ -507,11 +464,13 @@ export class OpenAiCompatibleModel implements ModelPort {
     // #S29 用量：OpenAI 兼容端点返回 usage.prompt_tokens / completion_tokens / total_tokens。
     // 另取提示缓存命中量（OpenAI `prompt_tokens_details.cached_tokens` 或 DeepSeek
     // `prompt_cache_hit_tokens`）——缺字段时为 undefined，读者侧据此区分「未知」与「0 命中」。
-    if (body.usage !== undefined) {
+    // 2026-11-08 审计 P0-3：wire 的计数字段一律经 `TokenCount.of` 收窄（缺字段/NaN/字符串
+    // 一律记 0），否则一次畸形 usage 会让成本预算的累计值变成 NaN，硬熔断从此永不触发。
+    if (body.usage !== undefined && body.usage !== null) {
       output.usage = {
-        promptTokens: body.usage.prompt_tokens,
-        completionTokens: body.usage.completion_tokens,
-        totalTokens: body.usage.total_tokens,
+        promptTokens: TokenCount.of(body.usage.prompt_tokens),
+        completionTokens: TokenCount.of(body.usage.completion_tokens),
+        totalTokens: TokenCount.of(body.usage.total_tokens),
         cachedPromptTokens: this.promptCache.readOpenAiCompatible(body.usage),
       };
     }
@@ -560,11 +519,12 @@ export class OpenAiCompatibleModel implements ModelPort {
     };
     // 末块（choices 为空）常带 usage，回填供成本护栏记账（与 generate 路径一致）。
     // 注意：中间块常回传 usage:null，必须用 != null 同时排除 null/undefined。
+    // 2026-11-08 审计 P0-3：计数字段经 `TokenCount.of` 收窄，畸形值记 0 而不是把 NaN 传给预算。
     if (json.usage != null) {
       state.usage = {
-        promptTokens: json.usage.prompt_tokens,
-        completionTokens: json.usage.completion_tokens,
-        totalTokens: json.usage.total_tokens,
+        promptTokens: TokenCount.of(json.usage.prompt_tokens),
+        completionTokens: TokenCount.of(json.usage.completion_tokens),
+        totalTokens: TokenCount.of(json.usage.total_tokens),
         cachedPromptTokens: this.promptCache.readOpenAiCompatible(json.usage),
       };
     }
@@ -584,13 +544,16 @@ export class OpenAiCompatibleModel implements ModelPort {
       );
     }
     // #B3 工具调用参数渐进增量（OpenAI 把参数拆成多个 arguments 片段推送）。
+    // 2026-11-08 审计 P0-4：槽位不再硬编码 `tc.index ?? 0`。端点省略 index 时把**两条不同
+    // 调用**（各自带 id/name）全塞进 0 号块，后到者覆盖 id/name、arguments 被拼成非法 JSON
+    // ⇒ 两个工具调用塌成一个且不可执行。槽位判定见 `toolSlotOf`（index > id > 末块续传）。
     if (delta?.tool_calls !== undefined) {
       for (const tc of delta.tool_calls) {
-        const idx = tc.index ?? 0;
-        let block = state.toolBlocks[idx];
+        const slot = this.toolSlotOf(state.toolBlocks, tc);
+        let block = state.toolBlocks[slot];
         if (block === undefined) {
           block = { id: tc.id, name: tc.function?.name, partial: '' };
-          state.toolBlocks[idx] = block;
+          state.toolBlocks[slot] = block;
         }
         if (tc.id !== undefined) block.id = tc.id;
         if (tc.function?.name !== undefined) block.name = tc.function.name;
@@ -614,19 +577,61 @@ export class OpenAiCompatibleModel implements ModelPort {
       state.reasoningChunks.push(delta.reasoning_content);
     }
   }
+
+  /**
+   * 计算一条流式工具调用增量应落进哪个槽位（2026-11-08 审计 P0-4）。
+   *
+   * 旧实现 `const idx = tc.index ?? 0` 隐含假设「端点总会给 index」；省略 index 的兼容端点
+   * （部分网关/代理）会把**两条独立调用**都写进 0 号块：id/name 被后到者覆盖、arguments
+   * 被拼成 `{...}{...}` 非法 JSON，最终只剩一个不可执行调用。判定顺序：
+   *  1. 有合法 `index` ⇒ 按端点给的槽位（协议语义，最可信）；
+   *  2. 无 index 但有 `id` ⇒ 先按 id 找已存在块（同一调用的续传），找不到就**新开**一块；
+   *  3. 既无 index 也无 id ⇒ 视为上一块的续传；但若本片段带来一个**不同**的函数名，
+   *     说明是另一条调用，必须新开一块（否则同名/异名参数会混在同一 JSON 里）。
+   * @param blocks 已累积的工具块（可能有 index 造成的空槽）。
+   * @param call 当前增量（wire 层，字段均可能缺失）。
+   * @returns 目标槽位下标（等于 `blocks.length` 时由调用方新建块）。
+   */
+  private toolSlotOf(blocks: readonly (ToolStreamBlock | undefined)[], call: WireStreamToolCall): number {
+    const index = call.index;
+    if (typeof index === 'number' && Number.isInteger(index) && index >= 0) {
+      return index;
+    }
+    // exactOptionalPropertyTypes：id 可能显式是 undefined，只认字符串形态。
+    const id = call.id;
+    if (typeof id === 'string' && id !== '') {
+      const existing = blocks.findIndex((block) => block?.id === id);
+      return existing >= 0 ? existing : blocks.length;
+    }
+    const lastIndex = blocks.length - 1;
+    const current = lastIndex >= 0 ? blocks[lastIndex] : undefined;
+    if (current === undefined) {
+      return blocks.length;
+    }
+    const name = call.function?.name;
+    if (typeof name === 'string' && current.name !== undefined && name !== current.name) {
+      return blocks.length;
+    }
+    return lastIndex;
+  }
 }
 
-/** 流式累积状态：文本块 + 推理块 + 工具调用块（按 index 分桶）+ 末块 usage。 */
+/** 流式累积状态：文本块 + 推理块 + 工具调用块（按槽位分桶）+ 末块 usage。 */
 interface StreamState {
   chunks: string[];
   reasoningChunks: string[];
-  toolBlocks: (
-    { id?: string | undefined; name?: string | undefined; partial: string } | undefined
-  )[];
+  toolBlocks: (ToolStreamBlock | undefined)[];
   usage: ModelUsage | undefined;
   finishReason: string | undefined;
   /** 是否收到过 `[DONE]` 终止标记（EOF 完整性判定用）。 */
   sawDone: boolean;
+}
+
+/** 流式累积中的一个工具调用槽位（`partial` 为尚未解析的参数 JSON 片段）。 */
+interface ToolStreamBlock {
+  id?: string | undefined;
+  name?: string | undefined;
+  partial: string;
 }
 
 /** 流式块类型。 */
@@ -636,13 +641,16 @@ interface ChatCompletionChunk {
     readonly delta?: {
       content?: string | null;
       reasoning_content?: string | null;
-      tool_calls?: readonly {
-        index?: number;
-        id?: string;
-        function?: { name?: string; arguments?: string };
-      }[];
+      tool_calls?: readonly WireStreamToolCall[];
     };
   }[];
+}
+
+/** 流式工具调用增量（index/id/name/arguments 均可缺失；槽位判定见 `toolSlotOf`）。 */
+interface WireStreamToolCall {
+  readonly index?: number | undefined;
+  readonly id?: string | undefined;
+  readonly function?: { readonly name?: string; readonly arguments?: string };
 }
 
 /** wire 层响应类型。 */

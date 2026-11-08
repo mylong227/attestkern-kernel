@@ -19,6 +19,7 @@ import { PromptCacheUsageReader } from './promptCacheUsageReader.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';
 import { RequestStallGuard } from './requestStallGuard.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
+import { ModelResponseShape } from './modelResponseShape.ts';
 import { AnthropicThinking } from './anthropicThinking.ts';
 import {
   AnthropicUsage,
@@ -71,7 +72,10 @@ export class AnthropicModel implements ModelPort {
 
   /** 生成响应。
    * @param request 模型请求（消息、工具规格与可选取消信号）。
-   * @returns 解析后的统一输出（文本、工具调用与口径合成后的用量）；非 2xx 时抛出错误。
+   * @returns 解析后的统一输出（文本、工具调用与口径合成后的用量）；非 2xx 时抛出错误，
+   *          2xx 但响应体畸形/缺失 `content` 数组时同样抛结构化 ModelCallError
+   *          （2026-11-08 审计 P0-1：旧实现直接 `body.content.filter`，网关 200 回错误信封时
+   *          抛裸 TypeError，重试层无从分类）。
    */
   public async generate(request: ModelRequest): Promise<ModelOutput> {
     const guard = this.guard.open(request);
@@ -81,10 +85,11 @@ export class AnthropicModel implements ModelPort {
       guard?.touch();
       if (!response.ok) {
         // 2026-10-03 修（审计 D1）：裸 `Error` 无 status/retryable 字段，429/5xx 永不重试。
-        throw await ModelHttpErrors.from(response, 'Anthropic 请求失败');
+        throw await ModelHttpErrors.from(response, 'Anthropic 请求失败', request);
       }
-      const body = (await response.json()) as AnthropicResponse;
-      return this.parseOutput(body, request.responseFormat);
+      const payload = await ModelResponseShape.read(response, 'Anthropic');
+      ModelResponseShape.requireArrayField(payload.body, 'content', 'Anthropic', payload.text);
+      return this.parseOutput(payload.body as AnthropicResponse, request.responseFormat);
     } catch (error) {
       throw this.guard.wrap(error, guard, 'Anthropic 模型请求');
     } finally {
@@ -170,8 +175,12 @@ export class AnthropicModel implements ModelPort {
     // 默认装配 live 非空时 StepRunner 必走 stream，Claude 永远只出文本、不调工具。
     const streamed = AnthropicModel.toolCallsOfStream(toolBlocks, request.responseFormat);
     const reasoning = reasoningChunks.join('');
+    // 2026-11-08 审计 P2-9：空文本与 OpenAI 兼容通路对齐——没有文本增量时**省略 text**
+    // 而不是给 `''`。两者在下游 `??`/`!== undefined` 判据下语义不同（`''` 会被当成
+    // 「模型确实回了空串」并覆盖兜底文案）。
+    const text = `${chunks.join('')}${streamed.structuredText}`;
     const output: ModelOutput = {
-      text: `${chunks.join('')}${streamed.structuredText}`,
+      ...(text !== '' ? { text } : {}),
       ...(reasoning !== '' ? { reasoning } : {}),
       ...(usageState.signature !== undefined && usageState.signature !== ''
         ? { reasoningSignature: usageState.signature }
@@ -195,6 +204,7 @@ export class AnthropicModel implements ModelPort {
    */
   private static toolCallsOfStream(
     blocks: readonly {
+      index: number;
       id?: string | undefined;
       name?: string | undefined;
       partial: string;
@@ -206,14 +216,19 @@ export class AnthropicModel implements ModelPort {
     let structuredText = '';
     const toolCalls: ModelToolCallRef[] = [];
     for (const block of blocks) {
-      if (block.id === undefined || block.name === undefined) continue;
+      // 2026-11-08 审计 P1-5：旧条件 `id === undefined || name === undefined ⇒ continue`
+      // 会在端点漏发 `content_block.id` 时**整条丢弃**工具调用（OpenAI 通路早已合成
+      // `stream-tool-${index}`）。name 才是工具能否执行的关键；id 缺失时按块序合成确定性
+      // id（与 tool_result 配对），只有 name 也缺失（真正无法执行）才跳过。
+      if (block.name === undefined) continue;
+      const id = block.id ?? `anthropic-tool-${String(block.index)}`;
       const parsed = ToolArgumentParser.parseDetailed(block.partial);
       if (forcedName !== undefined && block.name === forcedName) {
         structuredText += JSON.stringify(parsed.arguments);
         continue;
       }
       toolCalls.push({
-        id: block.id,
+        id,
         name: block.name,
         arguments: parsed.arguments,
         ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),

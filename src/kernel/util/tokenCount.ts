@@ -1,0 +1,38 @@
+/**
+ * token 计数取值的**唯一**收窄实现（2026-11-08 审计 P0-3）。
+ *
+ * 为什么必须有它：上游 wire 的 `usage.*` 是**不可信输入**（网关可能回传 `null`、缺字段、
+ * 字符串甚至 `NaN`）。此前适配器把 `body.usage.prompt_tokens` 直接赋给 `ModelUsage`，
+ * 而 `CostBudget.record` 用 `+=` 累计：任意一次得到 `undefined`/`NaN`，此后
+ * `spentUsd` 永远是 `NaN`，硬预算判据 `NaN >= limitUsd` 恒为 false ⇒ **整个成本护栏
+ * 静默失效**（fail-open 烧钱）。收窄成一处，适配器与预算计量共用同一口径。
+ *
+ * 语义：只有「有限且非负的数字」才是有效计数；其余（缺失、null、字符串、NaN、
+ * Infinity、负数）一律按 0 计入——**宁可少记，也不让累计值变成 NaN**。
+ * 需要区分「未知」与「0 命中」的字段（如 `cachedPromptTokens`）不在本类语义内，
+ * 仍由 `PromptCacheUsageReader` 返回 undefined。
+ */
+export class TokenCount {
+  private constructor() {}
+
+  /**
+   * 把任意值收窄为非负有限 token 数。
+   * @param value wire 层或调用方给出的未知数值。
+   * @returns 有限且 `>= 0` 的数字原样返回；其余一律 0。
+   */
+  public static of(value: unknown): number {
+    return TokenCount.isCount(value) ? value : 0;
+  }
+
+  /**
+   * 该值是否为可计量的 token 数（有限且非负）。
+   *
+   * 与 {@link TokenCount.of} 同一判据：调用方据此区分「本来有效」与「被收窄成 0 的畸形值」，
+   * 例如 `CostBudget` 需要把畸形字段所属模型记进 `unmeasuredModels` 而不只是悄悄记 0。
+   * @param value 待判定的未知数值。
+   * @returns 是有限且非负的数字时为 true（并收窄类型为 number）。
+   */
+  public static isCount(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  }
+}
