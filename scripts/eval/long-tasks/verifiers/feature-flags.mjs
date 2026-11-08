@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
-execSync('node src/index.js', { stdio: 'pipe' });
+import { execFileSync } from 'node:child_process';
+execFileSync(process.execPath, ['src/index.js'], { stdio: 'pipe' });
 const out = JSON.parse(readFileSync('out/flags.json', 'utf8'));
 if (out.a["free-shipping"] !== true || out.b["free-shipping"] !== true) throw new Error("boolean 不符");
 if (out.a.vip !== true || out.b.vip !== false || out.c.vip !== true) throw new Error("whitelist 不符");

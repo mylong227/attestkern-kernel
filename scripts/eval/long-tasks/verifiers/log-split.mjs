@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
-execSync('node src/index.js', { stdio: 'pipe' });
+import { execFileSync } from 'node:child_process';
+execFileSync(process.execPath, ['src/index.js'], { stdio: 'pipe' });
 const errors = readFileSync('out/errors.log', 'utf8');
 const warns = readFileSync('out/warns.log', 'utf8');
 if (!errors.includes("ERROR db timeout") || !errors.includes("ERROR cache miss burst")) throw new Error("errors.log 内容不符");

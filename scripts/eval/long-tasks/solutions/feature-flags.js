@@ -1,7 +1,7 @@
 const { readFileSync, mkdirSync, writeFileSync } = require('node:fs');
 
 const flags = JSON.parse(readFileSync("flags.json", "utf8"));
-const users = readFileSync('users.csv', 'utf8').trim().split('\n').slice(1);
+const users = readFileSync('users.csv', 'utf8').trim().split(/\r?\n/).slice(1);
 
 function djb2Hash(text) {
   let h = 5381;

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
-execSync('node src/index.js', { stdio: 'pipe' });
+import { execFileSync } from 'node:child_process';
+execFileSync(process.execPath, ['src/index.js'], { stdio: 'pipe' });
 const order = JSON.parse(readFileSync('out/build-order.json', 'utf8'));
 if (JSON.stringify(order) !== JSON.stringify(["db", "router", "app", "util"])) throw new Error("拓扑序不符：" + JSON.stringify(order));
 if (db_cycle_case() !== true) throw new Error("环检测应输出 error:cycle");

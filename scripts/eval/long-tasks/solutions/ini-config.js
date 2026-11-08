@@ -3,7 +3,7 @@ const { readFileSync, mkdirSync, writeFileSync } = require('node:fs');
 function parseIni(text) {
   const result = {};
   let section = "";
-  for (const raw of text.split('\n')) {
+  for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (line === '' || line.startsWith('#')) continue;
     if (line.startsWith("[") && line.endsWith("]")) {

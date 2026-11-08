@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
-execSync('node src/index.js', { stdio: 'pipe' });
+import { execFileSync } from 'node:child_process';
+execFileSync(process.execPath, ['src/index.js'], { stdio: 'pipe' });
 const summary = JSON.parse(readFileSync('out/summary.json', 'utf8'));
 if (summary.total !== 845) throw new Error("total 应为 845，收到 " + summary.total);
 const expected = { east: 300, north: 150, south: 275, west: 120 };

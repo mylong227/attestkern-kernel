@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-execSync('node src/index.js', { stdio: 'pipe' });
+execFileSync(process.execPath, ['src/index.js'], { stdio: 'pipe' });
 const require2 = createRequire(process.cwd() + "/");
 const { toCode } = require2("./src/index.js");
 if (toCode("network timeout") !== "E1") throw new Error("精确匹配不符");

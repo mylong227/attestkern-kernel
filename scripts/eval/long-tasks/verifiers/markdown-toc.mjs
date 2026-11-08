@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
-execSync('node src/index.js', { stdio: 'pipe' });
+import { execFileSync } from 'node:child_process';
+execFileSync(process.execPath, ['src/index.js'], { stdio: 'pipe' });
 const toc = readFileSync('docs/TOC.md', 'utf8').trim().split('\n');
 const expected = [
   "- [安装](a.md)",

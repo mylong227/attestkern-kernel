@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { execSync } from 'node:child_process';
-execSync('node src/index.js', { stdio: 'pipe' });
+import { execFileSync } from 'node:child_process';
+execFileSync(process.execPath, ['src/index.js'], { stdio: 'pipe' });
 const final = JSON.parse(readFileSync('out/final.json', 'utf8'));
 if (final.version !== 4) throw new Error("version 应为 4");
 if (final.user.handle !== "a1" || final.user.login !== undefined) throw new Error("001 rename 未生效");

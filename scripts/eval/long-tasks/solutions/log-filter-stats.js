@@ -1,6 +1,6 @@
 const { readFileSync, mkdirSync, writeFileSync } = require('node:fs');
 
-const lines = readFileSync('data/req.log', 'utf8').trim().split('\n');
+const lines = readFileSync('data/req.log', 'utf8').trim().split(/\r?\n/);
 const pattern = /^\[(\w+)\] (\S+) (\d+)$/u;
 const stats = { total: lines.length, byLevel: {}, slowest: { path: "", ms: -1 } };
 for (const line of lines) {
