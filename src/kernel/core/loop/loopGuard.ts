@@ -1,6 +1,7 @@
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import { RuntimeFlags } from '../runtimeFlags.ts';
+import { HarnessTexts } from '../../util/harnessTexts.ts';
 /**
  * LoopGuard（Agent Loop V2 失控检测，面向 OpenHands StuckDetector + agent-loop-guard
  * 品类思想，无第三方依赖）。
@@ -121,22 +122,7 @@ const VOLATILE_KEYS = new Set([
   'seed',
 ]);
 
-const NUDGE_TEXT: Record<LoopViolationKind, string> = {
-  'exact-repeat':
-    '【失控预警】检测到你在连续重复完全相同的工具调用。请停下来换一种方法：检查先前结果、修改参数、或改用其他工具完成任务。',
-  cycle:
-    '【失控预警】检测到你在两个及以上工具之间循环往复（A→B→A→B）。请打破循环：重新评估当前进度，换一条完全不同的路径，或直接总结已有信息给出结论。',
-  'wall-clock':
-    '【超时预警】本任务运行时间已达上限。请立即基于已获得的信息收尾：给出当前结论与剩余风险说明，不要再开启新的探索。',
-  'soft-deadline':
-    '【时限提醒】本回合已运行较长时间。请开始收尾：优先完成当前这一个改动并验证，把「还可以继续做」的部分列成清单交给用户，不要再开启新的探索或整文件重写。',
-  'redundant-result':
-    '【失控预警】检测到你反复取回**完全相同**的工具结果（同一文件/同一命令已返回过多次）。不要再次调用同一工具：直接用已有结果推进；若确实需要新信息，请换参数、换工具，或先说明还缺什么。',
-  'edit-oscillation':
-    '【失控预警】检测到你在同一个文件上来回改写（改回先前的内容形态）。请停下来读一遍当前文件，明确你要达成的那一种形态，一次改到位；若两次改动互相矛盾，先说明为什么。',
-  'edit-thrash':
-    '【失控预警】检测到你在短时间内反复重写同一个文件。请停止试错式改写：先 read_file 看现状、想清楚目标，再一次性改完；必要时缩小改动范围。',
-};
+
 
 /**
  * 写类工具名 → 目标文件与「写入内容指纹」的抽取判据。
@@ -238,7 +224,7 @@ export class LoopGuard {
         return {
           kind: 'nudge',
           violation: 'soft-deadline',
-          message: NUDGE_TEXT['soft-deadline'],
+          message: HarnessTexts.loopNudge('soft-deadline'),
         };
       }
     }
@@ -447,14 +433,14 @@ export class LoopGuard {
    */
   private decide(kind: LoopViolationKind): LoopDecision {
     if (kind === 'wall-clock') {
-      return { kind: 'abort', violation: kind, message: NUDGE_TEXT[kind] };
+      return { kind: 'abort', violation: kind, message: HarnessTexts.loopNudge(kind) };
     }
     const streak = (this.streaks.get(kind) ?? 0) + 1;
     this.streaks.set(kind, streak);
     if (streak >= this.nudgeLimit) {
-      return { kind: 'abort', violation: kind, message: NUDGE_TEXT[kind] };
+      return { kind: 'abort', violation: kind, message: HarnessTexts.loopNudge(kind) };
     }
-    return { kind: 'nudge', violation: kind, message: NUDGE_TEXT[kind] };
+    return { kind: 'nudge', violation: kind, message: HarnessTexts.loopNudge(kind) };
   }
 
   /**

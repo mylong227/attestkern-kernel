@@ -1,5 +1,6 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { MUTATING_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 
 /**
  * 续跑引导（LR-06）：从断点继续的用户消息。
@@ -48,14 +49,8 @@ export class ResumeGuidance {
     const suffix =
       recent.length === 0
         ? ''
-        : `\n\n已成功执行的写类调用（不要重复；如已落盘请核对当前工作区）：\n${recent
-            .map((line) => `- ${line}`)
-            .join('\n')}`;
-    return (
-      '【续跑】上次任务在此中断。基于上方会话历史与当前工作区状态接着完成剩余工作，' +
-      '不要重复已完成的步骤。' +
-      suffix
-    );
+        : HarnessTexts.completedSuffix(recent.map((line) => `- ${line}`).join('\n'));
+    return HarnessTexts.resumeGuidance(suffix);
   }
 
   /**

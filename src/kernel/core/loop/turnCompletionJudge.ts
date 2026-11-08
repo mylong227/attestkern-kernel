@@ -6,6 +6,7 @@ import type { TodoPort } from '../../../contracts/ports/runtime/todo.ts';
 import type { SessionRecorder } from '../sessionRecorder.ts';
 import { EvidenceLedger } from '../evidenceLedger.ts';
 import { TurnFailureLedger, sharedTurnFailureLedger } from '../turnFailureLedger.ts';
+import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
 
 /** 本回合的完成判定状态（就地更新，供闸门/reviewer/待办共用）。 */
@@ -144,24 +145,14 @@ export class TurnCompletionJudge {
         claim.gated = true;
         claim.verificationState = 'failed';
         log.warn('turn.completion_gate.vrr_stop', { steps, sessionId });
-        this.recorder.system(
-          '【完成闸门/VRR-Stop】本回合核验再次失败，且失败签名与上一轮**完全相同**：\n' +
-            `${digest}\n` +
-            '停止重复回灌「再修」（继续原地重试大概率无边际增益）。' +
-            '本回合如实记为「核验未通过」；若确有新修复思路，请在下一回合换一个方向，而不是重复同一动作。',
-        );
+        this.recorder.system(HarnessTexts.completion('vrrStop', { digest }));
         return 'close';
       }
       this.failureLedger.record(sessionId, signature);
       claim.gated = true;
       claim.verificationState = 'failed';
       log.warn('turn.completion_gate.blocked', { steps, sessionId });
-      this.recorder.user(
-        '【完成闸门】你已声明完成，但本回合对源码的改动**验证未通过**：\n' +
-          `${digest}\n` +
-          '请先修好它再收尾；若你判断该失败与本次改动无关（例如环境缺失/既有失败），' +
-          '请在结论里**逐条说明**是哪一条、依据是什么。',
-      );
+      this.recorder.user(HarnessTexts.completion('gateBlocked', { digest }));
       return 'retry';
     }
     // VER-06：reviewer 存在即跑一次；reviewBlock 只决定阻断还是 advisory。
@@ -172,28 +163,18 @@ export class TurnCompletionJudge {
         if (this.reviewBlock) {
           claim.verificationState = 'failed';
           log.warn('turn.review.blocked', { steps, sessionId });
-          this.recorder.user(
-            '【独立审查】你已声明完成，但干净上下文 reviewer 报出 blocker/major 问题：\n' +
-              `${review}\n` +
-              '请先修好它再收尾；若你判断其中某条不成立，请在结论里逐条给出反证（文件/行/测试）。',
-          );
+          this.recorder.user(HarnessTexts.completion('reviewBlocked', { review }));
           return 'retry';
         }
         // advisory：不阻断、不改变验证状态，但必须留痕。
         log.warn('turn.review.advisory', { steps, sessionId });
-        this.recorder.system(
-          '【独立审查/advisory】完成声明时 reviewer 报出 blocker/major（未阻断，仅提示）：\n' +
-            review,
-        );
+        this.recorder.system(HarnessTexts.completion('reviewAdvisory', { review }));
       }
     }
     if (claim.gated) {
       claim.verificationState = 'unverified';
       log.warn('turn.completion_gate.unverified', { steps, sessionId });
-      this.recorder.system(
-        '【完成闸门】本回合以「未验证」状态收尾：验证曾失败一次、失败摘要已回灌，' +
-          '但模型二次宣告完成时**未再核验**。请勿把本回合的"已完成"当作已验证事实。',
-      );
+      this.recorder.system(HarnessTexts.completion('unverified', {}));
     }
     return 'close';
   }
@@ -277,20 +258,13 @@ export class TurnCompletionJudge {
   ): string {
     const list = (items: readonly string[]): string => items.map((item) => `- ${item}`).join('；');
     if (gates.length === 0) {
-      return (
-        '【待办未完成】以下待办仍是 pending/in_progress：' +
-        list(others) +
-        '。请继续执行并更新 `todo_write`；若确实无法完成，明确说明阻塞点，不要宣告完成。'
-      );
+      return HarnessTexts.completion('todoNudge', { items: list(others) });
     }
-    return (
-      '【待办未完成·用户决策点】推进到「等待用户确认/决策」类步骤时，必须调用 `ask_user` ' +
-      '把决策点抛成结构化问题（带选项与推荐项），等答案作为工具结果回灌后继续——' +
-      '不得用一句文本叙述代替提问后结束回合干等，也不得默默按自己的默认建议推进；' +
-      '若你判断决策点并不阻塞其余步骤，可把该待办改写为「按默认建议执行」并说明依据，再推进其余步骤。' +
-      '决策点待办：' +
-      list(gates) +
-      (others.length === 0 ? '。' : '；其余未完成待办：' + list(others) + '。')
-    );
+    const othersText =
+      others.length === 0 ? '。' : `；其余未完成待办：${list(others)}。`;
+    return HarnessTexts.completion('todoNudgeGates', {
+      gates: list(gates),
+      others: othersText,
+    });
   }
 }

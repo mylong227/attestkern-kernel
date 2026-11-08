@@ -19,6 +19,7 @@
 
 import type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
 import type { LongHorizonProtocol } from '../context/longHorizonProtocol.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 
 /** 构造依赖。 */
 export interface PreCompletionChecklistDeps {
@@ -64,11 +65,9 @@ export class PreCompletionChecklist implements CompletionGate {
     const lastFailure = this.deps.lastFailure?.(sessionId);
     if (lastFailure !== undefined && lastFailure.trim() !== '') {
       this.used = true;
-      return [
-        '【收尾检查清单】写时自验证最近一次**未通过**，先修好再收尾：',
-        PreCompletionChecklist.digest(lastFailure),
-        '若你判断该失败与本回合改动无关（环境缺失/既有失败），请在结论里逐条说明依据。',
-      ].join('\n');
+      return HarnessTexts.checklist('lastFailure', {
+        digest: PreCompletionChecklist.digest(lastFailure),
+      });
     }
     const inner = await this.deps.inner?.verify(sessionId);
     if (inner !== undefined && inner.trim() !== '') {
@@ -89,15 +88,15 @@ export class PreCompletionChecklist implements CompletionGate {
     }
     this.used = true;
     const reason = result.timedOut
-      ? '验证命令超时'
-      : `验证未通过（exit=${String(result.exitCode ?? 'null')}）`;
-    return [
-      `【收尾检查清单】${reason}：${state.verifyCommand}`,
-      '你已准备结束，但任务声明的验证命令没有通过。请先运行下面的命令、修到通过，再宣告完成；',
-      '若你判断失败与本次改动无关，请在结论里明确写出是哪一条、依据是什么。',
-      '验证输出（尾部）：',
-      PreCompletionChecklist.digest(result.output),
-    ].join('\n');
+      ? HarnessTexts.checklist('verifyTimeout', {})
+      : HarnessTexts.checklist('verifyFailed', {
+          exit: String(result.exitCode ?? 'null'),
+        });
+    return HarnessTexts.checklist('notPassed', {
+      reason,
+      command: state.verifyCommand,
+      output: PreCompletionChecklist.digest(result.output),
+    });
   }
 
   /**
@@ -107,7 +106,7 @@ export class PreCompletionChecklist implements CompletionGate {
    */
   private static digest(text: string): string {
     const trimmed = text.trim();
-    if (trimmed === '') return '（无输出）';
+    if (trimmed === '') return HarnessTexts.checklist('noOutput', {});
     return trimmed.length > MAX_DIGEST_CHARS
       ? `…${trimmed.slice(trimmed.length - MAX_DIGEST_CHARS)}`
       : trimmed;

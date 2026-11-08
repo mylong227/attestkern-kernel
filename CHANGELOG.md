@@ -76,6 +76,16 @@
 - **判据**：`tests/unit/toolResultPipeline.test.ts` 3 例（打码先于外溢 / 注入隔离保留附件 /
   策略拒绝与命令非零退出不计健康失败）；全量 `npm test` 152 文件 / 778 用例全绿。
 
+### Added（2026-11-08 固定文案外置：`defaults/harness-texts.json`）
+
+- 新增 `HarnessTexts` 文案目录 + 声明式 `Shape` 校验（缺键/错型 fail-closed）：系统提示、
+  平台方言段、失控纠偏、完成闸门回灌、待办纠偏、规划要求、续跑引导、收尾检查清单、
+  回合失败留痕全部改为 JSON 数据。
+- 移除 `defaultPromptFragments.ts` / `loopGuard.ts` / `turnCompletionJudge.ts` /
+  `taskComplexityClassifier.ts` / `resumeGuidance.ts` / `preCompletionChecklist.ts` /
+  `agent.ts` 中的对应硬编码长文案；改文案只改 `defaults/harness-texts.json`。
+- 模板占位符统一为 `{name}`，渲染后残留占位符由 `tests/unit/harnessTexts.test.ts` 判据拦截。
+
 ## 0.1.0-alpha.13 — 2026-11-07（vendored tgz 发布，未 npm publish）
 
 ### Added（M29 审计 canonical 单一真源：auditCanonical → 内核 Jcs，2026-11-07）

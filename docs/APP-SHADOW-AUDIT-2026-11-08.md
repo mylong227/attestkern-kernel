@@ -60,6 +60,7 @@
 | `StepContextBuilder` 同时管 repo-map / 前缀测量 / 压缩 | 抽出 `RepoMapInjector`（135 行）与 `ContextPrefixMeter`（119 行）；`StepContextBuilder` 降到 386 行 |
 | 核心热路径的 `OMNI_*` 直接读取 | 收敛到 `RuntimeFlags`（键名 / 默认值 / 关闭语义单一解析）；Agent / 上下文 / 工具执行 / 失控检测 / 预算 / 复杂度 / 会话注入全部改读语义化属性 |
 | `ToolResultPipeline` 无直判 | 新增 `tests/unit/toolResultPipeline.test.ts` 3 例：打码先于外溢 / 注入隔离保留附件 / 策略拒绝与命令非零退出不计健康失败 |
+| 核心固定文案散落在 7 个类里 | 新增 `defaults/harness-texts.json` + `HarnessTexts`：系统提示 / 平台方言 / 失控纠偏 / 完成闸门 / 待办纠偏 / 规划要求 / 续跑引导 / 收尾检查清单 / 回合失败留痕全部外置；`Shape` 声明式校验 fail-closed，模板占位符由 `tests/unit/harnessTexts.test.ts` 拦截 |
 
 ## 5. 剩余观察（不再是阻塞项）
 

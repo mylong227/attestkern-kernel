@@ -24,6 +24,7 @@ import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts
 import type { ReasoningEffort } from '../util/reasoningBudget.ts';
 import { AgentCompactor } from './agentCompactor.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import { LoopGuard } from './loop/loopGuard.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
@@ -583,6 +584,6 @@ export class Agent implements AgentPort {
     if (cancel.isCancelled) return;
     const message = ErrorMessage.of(error);
     log.warn('session.turn.failed', { sessionId, error: message });
-    recorder.system(`【回合失败】本回合执行中出错，未产出回复：${message}`);
+    recorder.system(HarnessTexts.turnFailure(message));
   }
 }

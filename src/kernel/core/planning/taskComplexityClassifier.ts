@@ -8,6 +8,7 @@
  * 所有阈值可经环境变量覆盖；默认值集中在本类，避免散落在调用点。
  */
 import { RuntimeFlags } from '../runtimeFlags.ts';
+import { HarnessTexts } from '../../util/harnessTexts.ts';
 
 export interface TaskComplexity {
   /** 是否判定为复杂多步任务。 */
@@ -123,11 +124,7 @@ export class PlanningDirective {
    */
   public static text(complexity: TaskComplexity): string {
     const why = complexity.reasons.length === 0 ? '多步任务' : complexity.reasons.join('；');
-    return (
-      `【规划要求】本任务被判定为复杂任务（${why}）。第一步必须调用 \`todo_write\` 写 2–6 条` +
-      '可执行步骤（动作 + 验证方式），再开始改文件或跑长命令；执行中保持一条 in_progress，' +
-      '完成一项立即更新。不要跳过规划直接动手。'
-    );
+    return HarnessTexts.planningDirective(why);
   }
 
   /**
