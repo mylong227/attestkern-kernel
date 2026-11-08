@@ -1147,12 +1147,29 @@ const GATES = {
         timeout: 300_000,
       });
       let okFlag = false;
+      let failedDetail = '';
       try {
-        okFlag = JSON.parse(run.stdout).ok === true;
+        const report = JSON.parse(run.stdout);
+        okFlag = report.ok === true;
+        if (Array.isArray(report.items)) {
+          failedDetail = report.items
+            .filter((item) => item.ok !== true)
+            .slice(0, 3)
+            .map((item) => `${String(item.id)}: ${String(item.detail)}`)
+            .join(' | ');
+        }
       } catch {}
       return {
         ok: okFlag && run.status === 0,
-        detail: "任务 " + String(count) + " 个；自检 exit=" + String(run.status) + "（ok=" + String(okFlag) + "）",
+        detail:
+          '任务 ' +
+          String(count) +
+          ' 个；自检 exit=' +
+          String(run.status) +
+          '（ok=' +
+          String(okFlag) +
+          '）' +
+          (failedDetail === '' ? '' : `；${failedDetail}`),
       };
     },
   },
