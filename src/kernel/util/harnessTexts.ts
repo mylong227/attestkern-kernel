@@ -65,6 +65,18 @@ const harnessTextsShape = Shape.objectOf({
     extractPrompt: Shape.isString,
     toolOutputOmitted: Shape.isString,
   }),
+  review: Shape.objectOf({
+    systemPrompt: Shape.isString,
+    userPrompt: Shape.isString,
+    testsMissing: Shape.isString,
+    noFindings: Shape.isString,
+    findingsHeader: Shape.isString,
+    findingItem: Shape.isString,
+    suggestionSuffix: Shape.isString,
+    missingEvidence: Shape.isString,
+    emptyInput: Shape.isString,
+    unparsable: Shape.isString,
+  }),
 });
 
 /** 从形状守卫提取已收窄类型。 */
@@ -91,6 +103,9 @@ export type GoalTextKey = keyof HarnessTextsData['goal'];
 /** 长期记忆蒸馏文案键。 */
 export type MemoryTextKey = keyof HarnessTextsData['memory'];
 
+/** 独立 diff 审查文案键。 */
+export type ReviewTextKey = keyof HarnessTextsData['review'];
+
 /**
  * 内核固定文案目录（`defaults/harness-texts.json`）。
  *
@@ -112,7 +127,7 @@ export class HarnessTexts {
     if (!harnessTextsShape(raw)) {
       throw new Error(
         '内建文案数据形状不符：defaults/harness-texts.json（缺键/错型）。' +
-          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory 十段补齐。',
+          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory / review 十一段补齐。',
       );
     }
     HarnessTexts.data = raw;
@@ -193,6 +208,11 @@ export class HarnessTexts {
   /** 长期记忆蒸馏文案。 */
   public static memory(key: MemoryTextKey, values: Record<string, string> = {}): string {
     return HarnessTexts.replace(HarnessTexts.load().memory[key], values);
+  }
+
+  /** 独立 diff 审查文案。 */
+  public static review(key: ReviewTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().review[key], values);
   }
 
   /** 逐行拼接并替换模板变量。 */

@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { ModelPort } from '../../../../contracts/ports/model/model.ts';
 import { ReasoningBudget } from '../../../util/reasoningBudget.ts';
+import { HarnessTexts } from '../../../util/harnessTexts.ts';
 import type {
   ReviewFinding,
   ReviewPort,
@@ -55,7 +56,7 @@ export class ReviewDiffTool implements ReviewPort {
     const diff = String(call.arguments['diff'] ?? '');
     const goal = String(call.arguments['goal'] ?? '');
     if (diff.trim() === '' || goal.trim() === '') {
-      return { callId: call.id, ok: false, error: 'review_diff 需要非空 diff 与 goal' };
+      return { callId: call.id, ok: false, error: HarnessTexts.review('emptyInput') };
     }
     const report = await this.review({
       diff,
@@ -63,7 +64,7 @@ export class ReviewDiffTool implements ReviewPort {
       ...(typeof call.arguments['tests'] === 'string' ? { tests: call.arguments['tests'] } : {}),
     });
     if (!report.ok) {
-      return { callId: call.id, ok: false, error: '审查模型未返回可解析的结构化结果' };
+      return { callId: call.id, ok: false, error: HarnessTexts.review('unparsable') };
     }
     // VER-05：把发现计为可观测事件（采纳/驳回由使用方另记；这里先保证“报了什么”可查）。
     log.info('review.findings', {
@@ -82,12 +83,14 @@ export class ReviewDiffTool implements ReviewPort {
   public async review(request: ReviewRequest): Promise<ReviewReport> {
     const output = await this.model.generate({
       messages: [
-        { role: 'system', content: ReviewDiffTool.SYSTEM },
+        { role: 'system', content: HarnessTexts.review('systemPrompt') },
         {
           role: 'user',
-          content: `任务目标：\n${request.goal}\n\n测试结果：\n${
-            request.tests ?? '（未提供）'
-          }\n\n待审查 diff：\n${request.diff}`,
+          content: HarnessTexts.review('userPrompt', {
+            goal: request.goal,
+            tests: request.tests ?? HarnessTexts.review('testsMissing'),
+            diff: request.diff,
+          }),
         },
       ],
       tools: [],
@@ -107,19 +110,25 @@ export class ReviewDiffTool implements ReviewPort {
    */
   private static render(findings: readonly ReviewFinding[]): string {
     if (findings.length === 0) {
-      return '审查未发现可报告的问题（advisory；不代表绝对无缺陷，仍应以测试/运行为准）。';
+      return HarnessTexts.review('noFindings');
     }
     const order: Record<ReviewSeverity, number> = { blocker: 0, major: 1, minor: 2, nit: 3 };
     const sorted = [...findings].sort((a, b) => order[a.severity] - order[b.severity]);
     return [
-      `审查发现 ${String(sorted.length)} 条：`,
-      ...sorted.map(
-        (finding, index) =>
-          `${String(index + 1)}. [${finding.severity}] ${finding.file}${
-            finding.line === undefined ? '' : `:${String(finding.line)}`
-          } — ${finding.issue}\n   证据：${finding.evidence}${
-            finding.suggestion === undefined ? '' : `\n   建议：${finding.suggestion}`
-          }`,
+      HarnessTexts.review('findingsHeader', { count: String(sorted.length) }),
+      ...sorted.map((finding, index) =>
+        HarnessTexts.review('findingItem', {
+          index: String(index + 1),
+          severity: finding.severity,
+          file: finding.file,
+          line: finding.line === undefined ? '' : `:${String(finding.line)}`,
+          issue: finding.issue,
+          evidence: finding.evidence,
+          suggestion:
+            finding.suggestion === undefined
+              ? ''
+              : HarnessTexts.review('suggestionSuffix', { suggestion: finding.suggestion }),
+        }),
       ),
     ].join('\n');
   }
@@ -172,7 +181,7 @@ export class ReviewDiffTool implements ReviewPort {
         ? { line: Math.trunc(item['line']) }
         : {}),
       issue,
-      evidence: typeof item['evidence'] === 'string' ? item['evidence'] : '（模型未给出证据）',
+      evidence: typeof item['evidence'] === 'string' ? item['evidence'] : HarnessTexts.review('missingEvidence'),
       ...(typeof item['suggestion'] === 'string' ? { suggestion: item['suggestion'] } : {}),
     };
   }
@@ -187,11 +196,4 @@ export class ReviewDiffTool implements ReviewPort {
       ? value
       : 'major';
   }
-
-  /** 审查系统提示：强调干净上下文、证据、只报站得住的问题。 */
-  private static readonly SYSTEM =
-    '你是独立代码审查者。你只能看到任务目标、测试结果和 diff，不能假设自己看过作者的历史。' +
-    '只报告能站住的问题：触发条件 + 影响 + 证据（文件/行/代码片段）。不要做风格偏好评审，不要重写代码。' +
-    '输出严格 JSON 数组，每项 {"severity":"blocker|major|minor|nit","file":"...","line":123,"issue":"...","evidence":"...","suggestion":"..."}。' +
-    '没有问题时输出 []。';
 }
