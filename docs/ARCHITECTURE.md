@@ -118,21 +118,21 @@ Agent.runTask(prompt)
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 12 | 414 | 1 | 60 |
-| contracts | 355 | 10,375 | 14 | 0 |
-| kernel | 656 | 115,723 | 1330 | 112 |
+| entry | 13 | 439 | 1 | 63 |
+| contracts | 355 | 10,366 | 18 | 0 |
+| kernel | 659 | 116,438 | 1334 | 113 |
 | protocols | 57 | 11,467 | 96 | 25 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
-- 公开入口/根文件（`src/*.ts`，12 个）：`src/embed.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/receipts.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench-view.ts` · `src/workbench.ts`
+- 公开入口/根文件（`src/*.ts`，13 个）：`src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/receipts.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench-view.ts` · `src/workbench.ts`
 
 ### 高扇入模块 Top 10
 
 | 模块 | 入边 |
 | ---- | ---- |
 | `src/kernel/util/errorMessage.ts` | 104 |
-| `src/kernel/util/logger.ts` | 85 |
+| `src/kernel/util/logger.ts` | 86 |
 | `src/contracts/ports/tool/toolNames.ts` | 76 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/arrayAt.ts` | 22 |
@@ -157,7 +157,7 @@ Agent.runTask(prompt)
 | `src/kernel/maintenance` | 会话保留策略 / 临时产物清扫 / 会话目录单一事实源 |
 | `src/kernel/receipts` | JCS、回执链、离线复核、锚定 |
 | `src/protocols` | MCP / ACP / AG-UI 协议实现 |
-| `src/*.ts` | 公开子路径入口（index / embed / tools / receipts / sandbox / governance / mcp / workbench / workbench-view / maintenance） |
+| `src/*.ts` | 公开子路径入口（index / embed / tools / receipts / sandbox / governance / mcp / workbench / workbench-view / maintenance / eval） |
 
 ---
 
@@ -205,7 +205,7 @@ Agent.runTask(prompt)
 | 自省 | `kernel/supervisor` | 组员 | 监督内核与健康信号（危险工具清单） | 默认开 | L1 |
 | 自省 | `kernel/governance` | 组员 | 晋升历史 / 出处签发 | 经 `src/governance.ts` 公开出出口；evolution kernel 路径装配 | L1 |
 | 自省 | `kernel/observability` | 组员 | OTLP trace / 长期运行哈希链遥测 | env `OTEL_EXPORTER_OTLP_ENDPOINT` / 选项 `telemetry` 门控 | 薄区 |
-| 自省 | `kernel/eval` | 组员（M22 迁回） | 评测口径库：A/B 统计（pass@k / pass^k）/ LongMemEval-S 检索命中 / 长任务契约 / trace→patch 提案 | 库形态（零入边，消费方 `scripts/eval` 与上游工具链）；执行入口 `scripts/eval/longTasks.mjs` | L0/L1 |
+| 自省 | `kernel/eval` | 组员（M22 迁回 + M31 应用件收编） | 评测口径库：A/B 统计（pass@k / pass^k）/ LongMemEval-S 检索命中 / 长任务契约 / trace→patch 提案 / 模型能力探针 / 注入度量 | 经 `./eval` 子路径公开；执行入口 `scripts/eval/longTasks.mjs` | L0/L1 |
 | 认知支撑 | `kernel/media` | 组员（M22 迁回） | 多模态感知地基：GIF 全链解码 / PNG 编码 / 媒体嗅探 / 帧采样（零第三方依赖） | 栈恒装配（`MediaStack` 随种子下行）；`view_image`/`view_media` 恒注册；视频路径需本机 ffmpeg 如实降级 | L1 |
 | 接入 | `kernel/plugin` | 组员（M22 迁回） | 插件体系：manifest / 权限门禁 / 注册表 / node:vm 沙箱 / 技能包分级 / Worker 隔离 | 门控 `plugin.enabled`（缺省关：加载外部代码 opt-in）；权限白名单缺省 denyAll；`pluginStack` 切片入 `ResolvedConfig` | L0/L1 |
 | 接入 | `kernel/composition` | 组长 | Runtime 组合根与跨端口装配 | 组合根本体 | — |

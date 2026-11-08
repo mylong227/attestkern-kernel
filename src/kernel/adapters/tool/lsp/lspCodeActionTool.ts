@@ -32,17 +32,17 @@ export class LspCodeActionTool {
     parameters: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: '目标文件的绝对路径。' },
-        line: { type: 'number', description: '起始行号（>=1，编辑器行号）。' },
-        character: { type: 'number', description: '起始列号（>=1，编辑器列号）。' },
-        end_line: { type: 'number', description: '结束行号（>=1，默认与 line 相同）。' },
+        file: { type: 'string', description: ToolTexts.parameter(LSP_CODE_ACTION_TOOL_NAME, 'file') },
+        line: { type: 'number', description: ToolTexts.parameter(LSP_CODE_ACTION_TOOL_NAME, 'line') },
+        character: { type: 'number', description: ToolTexts.parameter(LSP_CODE_ACTION_TOOL_NAME, 'character') },
+        end_line: { type: 'number', description: ToolTexts.parameter(LSP_CODE_ACTION_TOOL_NAME, 'end_line') },
         end_character: {
           type: 'number',
-          description: '结束列号（>=1，默认取一个大于起始列的值以覆盖光标处符号）。',
+          description: ToolTexts.parameter(LSP_CODE_ACTION_TOOL_NAME, 'end_character'),
         },
         kind: {
           type: 'string',
-          description: '按种类前缀过滤，如 quickfix / refactor。缺省返回全部。',
+          description: ToolTexts.parameter(LSP_CODE_ACTION_TOOL_NAME, 'kind'),
         },
       },
       required: ['file', 'line', 'character'],

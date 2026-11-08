@@ -31,21 +31,20 @@ export class TodoWriteTool {
         todos: {
           type: 'array',
           description:
-            '完整待办列表；每项是 { content, status, id?, dependsOn? }。' +
-            '需要严格顺序时给步骤稳定 id，并用 dependsOn 引用前置 id。',
+            ToolTexts.parameter(TOOL_NAMES.todoWrite, 'todos'),
           items: {
             type: 'object',
             properties: {
-              content: { type: 'string', description: '任务描述' },
-              status: { type: 'string', description: 'pending | in_progress | completed' },
+              content: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.todoWrite, 'todos.items.content') },
+              status: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.todoWrite, 'todos.items.status') },
               id: {
                 type: 'string',
-                description: '可选稳定 id（小写字母开头，允许数字/下划线/连字符）',
+                description: ToolTexts.parameter(TOOL_NAMES.todoWrite, 'todos.items.id'),
               },
               dependsOn: {
                 type: 'array',
                 items: { type: 'string' },
-                description: '可选前置步骤 id 列表；必须存在于同一次提交中，禁止环',
+                description: ToolTexts.parameter(TOOL_NAMES.todoWrite, 'todos.items.dependsOn'),
               },
             },
           },

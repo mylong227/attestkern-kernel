@@ -24,4 +24,5 @@ export type { CompletionGate } from './completionGate/completionGate.ts';
 export type { CompletionGateContext } from './completionGate/completionGateContext.ts';
 export type { CompletionGateSelfVerifyConfig } from './completionGate/completionGateSelfVerifyConfig.ts';
 export type { CompletionGateFactory } from './completionGate/completionGateFactory.ts';
+export { VERIFICATION_STATES } from './completionGate/verificationState.ts';
 export type { VerificationState } from './completionGate/verificationState.ts';

@@ -21,8 +21,8 @@ export class DelegateTool {
     parameters: {
       type: 'object',
       properties: {
-        worker: { type: 'string', description: 'worker 名称' },
-        task: { type: 'string', description: '子任务描述' },
+        worker: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.delegate, 'worker') },
+        task: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.delegate, 'task') },
       },
       required: ['worker', 'task'],
     },

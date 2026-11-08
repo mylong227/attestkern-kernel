@@ -6,6 +6,7 @@
  * 全量替换列表，UI/模型用 `todo_read` 取最新快照。用于长任务进度可控性。
  */
 
+export { TODO_STATUSES } from './todo/todoStatus.ts';
 export type { TodoStatus } from './todo/todoStatus.ts';
 export type { TodoItem } from './todo/todoItem.ts';
 export type { TodoPort } from './todo/todoPort.ts';

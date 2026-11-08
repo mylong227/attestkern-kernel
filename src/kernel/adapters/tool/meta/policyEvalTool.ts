@@ -40,7 +40,7 @@ export class PolicyEvalTool {
         properties: {
           rules: {
             type: 'array',
-            description: '策略规则数组，每项 {name, when, effect(allow|deny|ask)}',
+            description: ToolTexts.parameter(POLICY_EVAL_TOOL_NAME, 'rules'),
             items: {
               type: 'object',
               properties: {
@@ -51,11 +51,11 @@ export class PolicyEvalTool {
               required: ['name', 'when', 'effect'],
             },
           },
-          facts: { type: 'object', description: '事实表 {标识符: 值}' },
+          facts: { type: 'object', description: ToolTexts.parameter(POLICY_EVAL_TOOL_NAME, 'facts') },
           default_effect: {
             type: 'string',
             enum: ['allow', 'deny', 'ask'],
-            description: '无规则命中时的默认决策（缺省 ask）',
+            description: ToolTexts.parameter(POLICY_EVAL_TOOL_NAME, 'default_effect'),
           },
         },
         required: ['rules', 'facts'],

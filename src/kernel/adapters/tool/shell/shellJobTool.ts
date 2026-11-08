@@ -32,8 +32,8 @@ export class ShellJobTool {
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: [...ACTIONS], description: '要执行的动作' },
-        id: { type: 'string', description: '作业 id（除 list 外必填，形如 bg-1）' },
+        action: { type: 'string', enum: [...ACTIONS], description: ToolTexts.parameter(TOOL_NAMES.shellJob, 'action') },
+        id: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.shellJob, 'id') },
         max_bytes: {
           type: 'number',
           description: `output 动作取日志尾部的字节数（默认 ${DEFAULT_OUTPUT_BYTES}，上限 ${MAX_OUTPUT_BYTES}）`,

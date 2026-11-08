@@ -32,9 +32,9 @@ export class ReviewDiffTool implements ReviewPort {
     parameters: {
       type: 'object',
       properties: {
-        diff: { type: 'string', description: 'unified diff 或文件变更摘要。' },
-        goal: { type: 'string', description: '任务目标/验收标准。' },
-        tests: { type: 'string', description: '相关测试输出或验证结果（可选）。' },
+        diff: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.reviewDiff, 'diff') },
+        goal: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.reviewDiff, 'goal') },
+        tests: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.reviewDiff, 'tests') },
       },
       required: ['diff', 'goal'],
     },

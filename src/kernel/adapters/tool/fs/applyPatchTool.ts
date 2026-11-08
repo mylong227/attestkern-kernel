@@ -45,10 +45,10 @@ export class ApplyPatchTool {
     parameters: {
       type: 'object',
       properties: {
-        patch: { type: 'string', description: 'unified diff 内容（可含多个文件段）' },
+        patch: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.applyPatch, 'patch') },
         path: {
           type: 'string',
-          description: '目标文件路径（可省略，缺省取 +++ 头；仅单文件补丁时生效）',
+          description: ToolTexts.parameter(TOOL_NAMES.applyPatch, 'path'),
         },
       },
       required: ['patch'],

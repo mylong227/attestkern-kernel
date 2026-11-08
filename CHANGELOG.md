@@ -85,9 +85,27 @@
   `taskComplexityClassifier.ts` / `resumeGuidance.ts` / `preCompletionChecklist.ts` /
   `agent.ts` 中的对应硬编码长文案；改文案只改 `defaults/harness-texts.json`。
 - 模板占位符统一为 `{name}`，渲染后残留占位符由 `tests/unit/harnessTexts.test.ts` 判据拦截。
-- 新增 `defaults/tool-texts.json` + `ToolTexts`：52 个 `TOOL_NAMES` 的工具描述全部外置，
-  工具定义只保留 `ToolTexts.description(TOOL_NAMES.x)`；缺条目时构造 fail-closed。
-  判据 `tests/unit/toolTexts.test.ts` 逐值核对枚举与文案表一一对应。
+- 新增 `defaults/tool-texts.json` + `defaults/tool-param-texts.json` + `ToolTexts`：
+  52 个 `TOOL_NAMES` 的工具描述与 134 条参数 schema 字段说明全部外置；工具定义只保留
+  `ToolTexts.description(TOOL_NAMES.x)` / `ToolTexts.parameter(TOOL_NAMES.x, 'path')`；
+  缺条目时构造 fail-closed。判据 `tests/unit/toolTexts.test.ts` 逐值核对枚举与文案表一一对应。
+
+### Added（M31 应用侧模型探针/注入度量收编 + 状态值表）
+
+- **应用侧三件通用件迁入内核**：`ModelCapabilityProbe`（模型能力探针）、
+  `InjectionSnapshotAggregator` + `InjectionMetric`（注入度量编排）共 702 行；
+  新增 `./eval` 子路径一次性导出，应用侧升级 tgz 后可删除三份影子。
+- **源码行预算明确放宽**：`m4-source-lines` 由 138,000 → 139,000，判据标题登记
+  「+1K=M31（632 行；交换条件：应用侧退役两份影子）」。
+- **工具参数 schema 文案外置**：`defaults/tool-param-texts.json` 收录 134 条
+  `tool.path` 字段说明；工具定义统一 `ToolTexts.parameter(TOOL_NAMES.x, 'path')`。
+- **状态值表化（枚举等价）**：`TODO_STATUSES` / `WORKFLOW_STEP_STATUSES` / `SAFE_MODES` /
+  `VERIFICATION_STATES` / `TOOL_ERROR_CODES` / `GRAPH_NODE_STATUSES` 改为 `as const` 唯一值表，
+  类型由值表推导；`ISOLATION_LEVEL_ORDER` / `TRUST_TIER_ORDER` / `CONTENT_TRUST_TIERS`
+  同样改为值表即类型；监督内核 `MODE_ORDER` 直接复用 `SAFE_MODES`，不再手写第二份状态数组。
+- 判据：`tests/unit/evalDiagnostics.test.ts`（六探针全过 + TP/FN/FP/TN 可复算）、
+  `tests/unit/statusEnums.test.ts`（8 组值表完整/去重）、`tests/unit/toolTexts.test.ts`
+  （52 工具描述 + 参数路径读取）。
 
 ## 0.1.0-alpha.13 — 2026-11-07（vendored tgz 发布，未 npm publish）
 

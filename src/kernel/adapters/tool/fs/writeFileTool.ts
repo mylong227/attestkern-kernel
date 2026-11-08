@@ -42,8 +42,8 @@ export class WriteFileTool {
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: '相对工作区的文件路径' },
-        content: { type: 'string', description: '要写入的内容' },
+        path: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.writeFile, 'path') },
+        content: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.writeFile, 'content') },
       },
       required: ['path', 'content'],
     },

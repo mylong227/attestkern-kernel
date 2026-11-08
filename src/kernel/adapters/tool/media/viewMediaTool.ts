@@ -69,14 +69,14 @@ export class ViewMediaTool {
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: '相对工作区的媒体文件路径（须已存在）' },
-        start_ms: { type: 'number', description: '采样窗口起点（毫秒），默认 0' },
-        end_ms: { type: 'number', description: '采样窗口终点（毫秒），默认到结尾' },
-        max_frames: { type: 'number', description: '最多交付多少帧（受配置上限约束）' },
+        path: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.viewMedia, 'path') },
+        start_ms: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.viewMedia, 'start_ms') },
+        end_ms: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.viewMedia, 'end_ms') },
+        max_frames: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.viewMedia, 'max_frames') },
         strategy: {
           type: 'string',
           enum: ['uniform', 'scene'],
-          description: 'uniform＝等时间间隔（默认）；scene＝只在画面显著变化处取帧',
+          description: ToolTexts.parameter(TOOL_NAMES.viewMedia, 'strategy'),
         },
       },
       required: ['path'],

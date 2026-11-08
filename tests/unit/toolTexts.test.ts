@@ -23,3 +23,9 @@ test('tool-texts: 每个 TOOL_NAMES 值都有非空描述', () => {
   }
   assert.deepEqual(missing, [], `以下工具缺少描述文案：${missing.join(', ')}`);
 });
+
+test('tool-texts: 参数级字段说明可按键路径读取', () => {
+  assert.ok(ToolTexts.parameter('read_file', 'path').includes('路径'));
+  assert.ok(ToolTexts.parameter('write_file', 'content').length > 0);
+  assert.throws(() => ToolTexts.parameter('read_file', 'not-a-real-param'));
+});

@@ -26,15 +26,15 @@ export class PlanWriteTool {
     parameters: {
       type: 'object',
       properties: {
-        title: { type: 'string', description: '计划标题（可选）' },
+        title: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.planWrite, 'title') },
         steps: {
           type: 'array',
-          description: '有序步骤列表',
+          description: ToolTexts.parameter(TOOL_NAMES.planWrite, 'steps'),
           items: {
             type: 'object',
             properties: {
-              description: { type: 'string', description: '这一步要做什么' },
-              status: { type: 'string', description: 'pending | done（可选）' },
+              description: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.planWrite, 'steps.items.description') },
+              status: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.planWrite, 'steps.items.status') },
             },
           },
         },

@@ -31,19 +31,17 @@ export class RunWorkflowTool {
         spec: {
           type: 'object',
           description:
-            '工作流定义：{ steps: [{ id, prompt, dependsOn?, tools?, writes?, when? }], maxConcurrency?, name? }。' +
-            'dependsOn 为依赖的步骤 id 列表；when 形如 { step:"<dep id>", status:"done|failed|skipped", outputMatches?:"<正则>" }，' +
-            '其 step 必须同时出现在本步 dependsOn 中；条件不满足该步记为「条件未满足（设计内跳过）」且不阻断下游。',
+            ToolTexts.parameter(RUN_WORKFLOW_TOOL_NAME, 'spec'),
         },
         resume: {
           type: 'string',
           description:
-            '续跑上次运行的 runId（来自上次结果首行）。给出时 spec 可省略（定义从运行日志读回）。',
+            ToolTexts.parameter(RUN_WORKFLOW_TOOL_NAME, 'resume'),
         },
         isolate: {
           type: 'boolean',
           description:
-            '在独立 git worktree 里跑（成功才把改动应用回主工作区，失败丢弃）。isolate=true 时不落运行日志，不能 resume；非 git 工作区会失败。',
+            ToolTexts.parameter(RUN_WORKFLOW_TOOL_NAME, 'isolate'),
         },
       },
       required: [],

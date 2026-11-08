@@ -16,14 +16,12 @@
  * （2026-10-08 实测：把带方法的类放这里会被判「ports 纯度」违规）。判定与显示工具见
  * `autonomy/workflowStepStatuses.ts`。
  */
-export type WorkflowStepStatus =
-  /** 执行完成。 */
-  | 'done'
-  /** 执行了但失败。 */
-  | 'failed'
-  /** **设计内跳过**：`when` 条件不满足（不阻断下游）。 */
-  | 'skipped'
-  /** 未执行：上游失败导致（阻断下游，fail-closed 传播）。 */
-  | 'blocked'
-  /** 未执行：父会话取消（阻断下游）。 */
-  | 'cancelled';
+export const WORKFLOW_STEP_STATUSES = [
+  'done',
+  'failed',
+  'skipped',
+  'blocked',
+  'cancelled',
+] as const;
+
+export type WorkflowStepStatus = (typeof WORKFLOW_STEP_STATUSES)[number];

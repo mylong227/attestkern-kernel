@@ -41,15 +41,15 @@ export class ReadFileTool {
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: '相对工作区的文件路径' },
-        offset: { type: 'number', description: '起始行号，从 1 开始（默认 1）' },
+        path: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.readFile, 'path') },
+        offset: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.readFile, 'offset') },
         limit: {
           type: 'number',
           description: `最多读取多少行（默认 ${FileLineWindow.DEFAULT_LINES}，上限 ${FileLineWindow.MAX_LINES}）`,
         },
         numbered: {
           type: 'boolean',
-          description: '是否输出行号前缀（默认 true；设为 false 得到与文件逐字一致的原文）',
+          description: ToolTexts.parameter(TOOL_NAMES.readFile, 'numbered'),
         },
       },
       required: ['path'],

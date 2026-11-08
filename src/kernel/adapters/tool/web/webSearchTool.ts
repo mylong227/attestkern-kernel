@@ -21,7 +21,7 @@ export class WebSearchTool {
     parameters: {
       type: 'object',
       properties: {
-        query: { type: 'string', description: '搜索关键词' },
+        query: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.webSearch, 'query') },
       },
       required: ['query'],
     },

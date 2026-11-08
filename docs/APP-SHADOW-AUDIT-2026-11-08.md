@@ -34,12 +34,17 @@
 | `adapters/live/webLiveView.ts` | Web 传输投影，UI 壳职责 |
 | `adapters/schedule/cronerSchedule.ts` | 宿主定时器；内核已有 `autonomy` DAG，不混用调度语义 |
 
-## 3. 应用侧「可迁但暂缓」的 2 件
+## 3. 应用侧通用件（M31 已迁入内核）
 
-| 文件 | 行数 | 暂缓理由 |
-| ---- | ---- | -------- |
-| `adapters/model/modelCapabilityProbe.ts` | 383 | 只依赖 `ModelPort` + `log`，属内核模型域；但本仓源码行预算只剩 **49 行**（137,951 / 138,000），整件迁入会顶到上限。建议先压缩注释与探针表，再迁 `kernel/adapters/model/` |
-| `security/injectionSnapshotAggregator.ts` | 249 | 纯度量聚合（TP/FN/FP/TN + 类别/来源汇总），属 `kernel/eval`；同上受行预算限制。可先抽 `InjectionMetric` 共享口径，再迁 |
+| 应用侧文件 | 行数 | 内核落点 | 状态 |
+| ---------- | ---- | -------- | ---- |
+| `adapters/model/modelCapabilityProbe.ts` | 383 | `kernel/adapters/model/modelCapabilityProbe.ts` | ✅ 已迁入，经 `./eval` 导出 |
+| `security/injectionSnapshotAggregator.ts` | 249 | `kernel/eval/injectionSnapshotAggregator.ts` | ✅ 已迁入，经 `./eval` 导出 |
+| `security/injectionMetric.ts` | 70 | `kernel/eval/injectionMetric.ts` | ✅ 随聚合器一并迁入（编排层不能悬空） |
+
+为容纳这 702 行，`m4-source-lines` 上限由 138,000 明确放宽到 **139,000**（planCheck 判据标题已写
+「+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）」）。
+应用侧升级内核 tgz 后即可删除上表三个文件、把 import 改指 `@omniharness/kernel/eval`。
 
 ## 4. 核心侧本次已处理
 
@@ -61,7 +66,8 @@
 | 核心热路径的 `OMNI_*` 直接读取 | 收敛到 `RuntimeFlags`（键名 / 默认值 / 关闭语义单一解析）；Agent / 上下文 / 工具执行 / 失控检测 / 预算 / 复杂度 / 会话注入全部改读语义化属性 |
 | `ToolResultPipeline` 无直判 | 新增 `tests/unit/toolResultPipeline.test.ts` 3 例：打码先于外溢 / 注入隔离保留附件 / 策略拒绝与命令非零退出不计健康失败 |
 | 核心固定文案散落在 7 个类里 | 新增 `defaults/harness-texts.json` + `HarnessTexts`：系统提示 / 平台方言 / 失控纠偏 / 完成闸门 / 待办纠偏 / 规划要求 / 续跑引导 / 收尾检查清单 / 回合失败留痕全部外置；`Shape` 声明式校验 fail-closed，模板占位符由 `tests/unit/harnessTexts.test.ts` 拦截 |
-| 52 个工具描述硬编码在定义里 | 新增 `defaults/tool-texts.json` + `ToolTexts`：描述与 `TOOL_NAMES` 一一对应，`tests/unit/toolTexts.test.ts` 逐值对账；缺条目构造即 fail-closed |
+| 52 个工具描述 + 134 条参数说明硬编码在定义里 | 新增 `defaults/tool-texts.json` + `defaults/tool-param-texts.json` + `ToolTexts`：描述与 `TOOL_NAMES` 一一对应，参数按 `tool.path` 扁平键索引，`tests/unit/toolTexts.test.ts` 逐值对账；缺条目构造即 fail-closed |
+| 状态值散落为字符串字面量 | 9 组状态改为 `as const` 值表 + 类型推导；`MODE_ORDER` 复用 `SAFE_MODES`；`tests/unit/statusEnums.test.ts` 钉住完整/去重 |
 
 ## 4.1 文案分层裁决（2026-11-08）
 
@@ -70,14 +76,12 @@
 | 模型/用户可见固定文案 | `defaults/harness-texts.json` | 系统提示 / 纠偏 / 闸门 / 规划 / 续跑 / 清单 / 失败留痕；改文案改数据 |
 | 工具级描述 | `defaults/tool-texts.json` | 52 个 `TOOL_NAMES` 一一对应；缺条目构造 fail-closed |
 | 工具名 | `TOOL_NAMES` | 唯一枚举；不允许第二份字面量 |
-| 状态值 | `TodoStatus` / `SafeMode` / `VerificationState` / `ToolErrorCode` 等 typed union | 等价枚举；不写成自由字符串 |
+| 状态值 | `TODO_STATUSES` / `WORKFLOW_STEP_STATUSES` / `SAFE_MODES` / `VERIFICATION_STATES` / `TOOL_ERROR_CODES` / `GRAPH_NODE_STATUSES` / `ISOLATION_LEVEL_ORDER` / `TRUST_TIER_ORDER` / `CONTENT_TRUST_TIERS` | 值表是唯一来源，类型由值表推导；不写成自由字符串 |
 | 错误码 | `ErrorCode` / `ToolErrorCode` | 机读码是稳定契约；诊断文案随检测点保留 |
 | 日志 | 结构化事件键（如 `turn.end`） | 键是查询契约；不拼用户文案 |
 
 ## 5. 剩余观察（不再是阻塞项）
 
-- `modelCapabilityProbe.ts` / `injectionSnapshotAggregator.ts` 仍暂缓迁入：源码行预算只剩 49 行，
-  整件迁入会破 `m4-source-lines`；迁移前需先压缩注释与数据表，属容量决策而非架构缺口。
 - 仍有 4 处「可注入 `env` 的默认参数」（`LongHorizonCoordinator` / `NativeTokenAccounting` /
   `ToolResourceGate` / `ToolExposurePlanner`）：这是刻意保留的**测试注入面**，不是重复读取；
   生产路径的默认值也已由各调用方显式传入或由 `RuntimeFlags` 解析。

@@ -20,7 +20,7 @@ export class SpillReadTool {
     parameters: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: '外溢 id（形如 spill_xxxx_1）' },
+        id: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.spillRead, 'id') },
       },
       required: ['id'],
     },

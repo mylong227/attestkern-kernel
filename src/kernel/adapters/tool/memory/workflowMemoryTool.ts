@@ -22,12 +22,12 @@ export class WorkflowMemoryTool {
     parameters: {
       type: 'object',
       properties: {
-        action: { type: 'string', enum: ['remember', 'recall'], description: '动作' },
-        task: { type: 'string', description: '任务描述（recall 时作为查询）' },
+        action: { type: 'string', enum: ['remember', 'recall'], description: ToolTexts.parameter(TOOL_NAMES.workflowMemory, 'action') },
+        task: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.workflowMemory, 'task') },
         steps: {
           type: 'array',
           items: { type: 'string' },
-          description: 'remember 时的工具步骤摘要（如 "apply_patch src/x.ts"），1–50 条',
+          description: ToolTexts.parameter(TOOL_NAMES.workflowMemory, 'steps'),
         },
       },
       required: ['action', 'task'],

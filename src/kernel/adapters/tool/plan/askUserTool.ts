@@ -37,16 +37,16 @@ export class AskUserTool {
       properties: {
         questions: {
           type: 'array',
-          description: '向用户提出的问题。',
+          description: ToolTexts.parameter(TOOL_NAMES.askUser, 'questions'),
           items: {
             type: 'object',
             properties: {
-              id: { type: 'string', description: '稳定 id，答案中原样回显' },
-              question: { type: 'string', description: '具体问题' },
-              header: { type: 'string', description: '可选短标题，如"确认"/"选择模式"' },
+              id: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.askUser, 'questions.items.id') },
+              question: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.askUser, 'questions.items.question') },
+              header: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.askUser, 'questions.items.header') },
               options: {
                 type: 'array',
-                description: '可选选项；label 为展示文案，description 一句取舍说明',
+                description: ToolTexts.parameter(TOOL_NAMES.askUser, 'questions.items.options'),
                 items: {
                   type: 'object',
                   properties: {
@@ -55,7 +55,7 @@ export class AskUserTool {
                   },
                 },
               },
-              multi_select: { type: 'boolean', description: '是否允许多选，默认 false' },
+              multi_select: { type: 'boolean', description: ToolTexts.parameter(TOOL_NAMES.askUser, 'questions.items.multi_select') },
             },
           },
         },

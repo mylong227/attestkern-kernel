@@ -46,11 +46,11 @@ export class SketchWriteTool {
     parameters: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: '草图名称（用于文件名，可用中文）' },
-        content: { type: 'string', description: '草图正文（mermaid 代码 / svg 标记 / 纯文本）' },
+        name: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.sketchWrite, 'name') },
+        content: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.sketchWrite, 'content') },
         format: {
           type: 'string',
-          description: '草图格式：mermaid（默认）| svg | text',
+          description: ToolTexts.parameter(TOOL_NAMES.sketchWrite, 'format'),
         },
       },
       required: ['name', 'content'],

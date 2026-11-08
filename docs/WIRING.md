@@ -23,6 +23,7 @@
 | `./workbench` | `src/workbench.ts` |
 | `./workbench-view` | `src/workbench-view.ts` |
 | `./maintenance` | `src/maintenance.ts` |
+| `./eval` | `src/eval.ts` |
 
 两套数字并列，**不混用**：
 
@@ -61,6 +62,7 @@ MCP/回执/遥测整棵）；`embed` 只承载类型面，不引入新的死代�
 | `./workbench` | 2,522 | ✅ |
 | `./workbench-view` | 792 | ✅ |
 | `./maintenance` | 1,900 | ✅ |
+| `./eval` | 2,209 | ✅ |
 
 入口目标缺失、未解析 specifier、未落账的零入边，任一出现 `wiring:check` 即红。
 

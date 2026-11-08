@@ -7,6 +7,7 @@
 export type { ToolParametersSchema } from './tool/toolParametersSchema.ts';
 export type { ToolDefinition } from './tool/toolDefinition.ts';
 export type { ToolCall } from './tool/toolCall.ts';
+export { TOOL_ERROR_CODES } from './tool/toolResult.ts';
 export type { ToolResult } from './tool/toolResult.ts';
 export type { ToolContext } from './tool/toolContext.ts';
 export type { ToolPort } from './tool/toolPort.ts';

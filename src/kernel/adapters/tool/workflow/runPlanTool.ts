@@ -37,7 +37,7 @@ export class RunPlanTool {
     parameters: {
       type: 'object',
       properties: {
-        name: { type: 'string', description: '可选运行名（默认 todo-plan）' },
+        name: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.runPlan, 'name') },
       },
       required: [],
     },

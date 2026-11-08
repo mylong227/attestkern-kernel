@@ -36,16 +36,16 @@ export class RunGoalTool {
       properties: {
         goal: {
           type: 'string',
-          description: '子目标描述。需自包含——目标循环看不到主会话历史。',
+          description: ToolTexts.parameter(RUN_GOAL_TOOL_NAME, 'goal'),
         },
         tools: {
           type: 'array',
           description:
-            '可选：授权给目标循环的工具名列表；不传则继承除 run_goal/subagent 外的全部工具。',
+            ToolTexts.parameter(RUN_GOAL_TOOL_NAME, 'tools'),
         },
         maxIterations: {
           type: 'number',
-          description: '可选：最大迭代次数（默认 10）。',
+          description: ToolTexts.parameter(RUN_GOAL_TOOL_NAME, 'maxIterations'),
         },
       },
       required: ['goal'],

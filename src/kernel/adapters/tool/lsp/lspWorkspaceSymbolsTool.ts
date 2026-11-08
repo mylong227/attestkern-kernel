@@ -33,17 +33,17 @@ export class LspWorkspaceSymbolsTool {
       properties: {
         query: {
           type: 'string',
-          description: '符号名（或名字的一部分），服务器按其索引模糊匹配。',
+          description: ToolTexts.parameter(LSP_WORKSPACE_SYMBOLS_TOOL_NAME, 'query'),
         },
         file: {
           type: 'string',
           description:
-            '只保留位于该路径（文件或目录）下的结果，按路径段匹配：可给绝路径 / 相对路径（src）、目录（src/lsp）、文件名（a.ts）；相对写法会匹配其下的文件。缺省不过滤。',
+            ToolTexts.parameter(LSP_WORKSPACE_SYMBOLS_TOOL_NAME, 'file'),
         },
         kind: {
           type: 'string',
           description:
-            '按符号种类精确过滤，取值如 file / module / class / method / function / variable / struct（缺省返回全部）。',
+            ToolTexts.parameter(LSP_WORKSPACE_SYMBOLS_TOOL_NAME, 'kind'),
         },
       },
       required: ['query'],

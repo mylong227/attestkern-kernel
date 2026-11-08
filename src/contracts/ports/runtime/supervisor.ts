@@ -11,6 +11,7 @@
  * 本文件已退化为桶：6 个接口各自独立成文件于 `./supervisor/`，调用点零改动。
  */
 
+export { SAFE_MODES } from './supervisor/safeMode.ts';
 export type { SafeMode } from './supervisor/safeMode.ts';
 export type { HealthEntry } from './supervisor/healthEntry.ts';
 export type { HealthSnapshot } from './supervisor/healthSnapshot.ts';

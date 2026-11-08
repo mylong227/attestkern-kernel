@@ -26,11 +26,11 @@ export class SubagentTool {
       properties: {
         task: {
           type: 'string',
-          description: '子任务描述。需自包含——子智能体看不到主会话历史。',
+          description: ToolTexts.parameter(TOOL_NAMES.subagent, 'task'),
         },
         tools: {
           type: 'array',
-          description: '可选：授权给子智能体的工具名列表；不传则继承除 subagent 外的全部工具。',
+          description: ToolTexts.parameter(TOOL_NAMES.subagent, 'tools'),
         },
       },
       required: ['task'],

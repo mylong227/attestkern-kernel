@@ -42,7 +42,7 @@ export class CodeExecutorTool {
     parameters: {
       type: 'object',
       properties: {
-        code: { type: 'string', description: '要执行的程序代码' },
+        code: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.runCode, 'code') },
       },
       required: ['code'],
     },

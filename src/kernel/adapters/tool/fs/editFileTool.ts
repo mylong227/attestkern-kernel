@@ -56,16 +56,16 @@ export class EditFileTool {
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: '相对工作区的目标文件路径（文件须已存在）' },
-        old_string: { type: 'string', description: '要被替换的原文本（须在文件中唯一）' },
-        new_string: { type: 'string', description: '替换后的新文本（可为空串表示删除）' },
+        path: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.edit, 'path') },
+        old_string: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.edit, 'old_string') },
+        new_string: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.edit, 'new_string') },
         replace_all: {
           type: 'boolean',
-          description: 'true 时替换全部命中（默认 false，要求唯一命中）',
+          description: ToolTexts.parameter(TOOL_NAMES.edit, 'replace_all'),
         },
         fuzzy: {
           type: 'boolean',
-          description: '是否允许空白折叠的模糊匹配（默认 true；设 false 强制逐字符精确）',
+          description: ToolTexts.parameter(TOOL_NAMES.edit, 'fuzzy'),
         },
       },
       required: ['path', 'old_string', 'new_string'],

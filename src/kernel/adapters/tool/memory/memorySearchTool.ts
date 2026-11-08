@@ -31,10 +31,10 @@ export class MemorySearchTool {
         query: {
           type: 'string',
           description:
-            '自然语言查询，如「之前提到的数据库连接串」「我们决定用 Rust 内核的原因」「上一步 shell 输出了什么」',
+            ToolTexts.parameter(TOOL_NAMES.memorySearch, 'query'),
         },
-        limit: { type: 'number', description: '返回片段数上限（默认 5）' },
-        session: { type: 'string', description: '可选：仅在该会话 ID 内检索（缺省跨全部会话）' },
+        limit: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.memorySearch, 'limit') },
+        session: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.memorySearch, 'session') },
       },
       required: ['query'],
     },

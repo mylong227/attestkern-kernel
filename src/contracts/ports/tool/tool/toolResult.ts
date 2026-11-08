@@ -33,15 +33,14 @@ export interface ToolResult {
   readonly errorCode?: ToolErrorCode | undefined;
 }
 
-/** 工具失败的机读分类（`ok:false` 时使用）。 */
-export type ToolErrorCode =
-  /** 参数 JSON 不可解析 / 参数形状非法（门禁前即拒绝）。 */
-  | 'invalid-arguments'
-  /** 策略拒绝：审批 / plan / 监督内核 / 意图策略 / RBAC。 */
-  | 'policy-denial'
-  /** 沙箱拒绝（OS 级或执行期沙箱）。 */
-  | 'sandbox-denial'
-  /** 超时。 */
-  | 'timeout'
-  /** 执行失败（工具内部异常 / 非零退出以外的真实失败）。 */
-  | 'execution-error';
+/** 工具失败机读码值表（唯一来源）。 */
+export const TOOL_ERROR_CODES = [
+  'invalid-arguments',
+  'policy-denial',
+  'sandbox-denial',
+  'timeout',
+  'execution-error',
+] as const;
+
+/** 工具失败的机读分类（`ok:false` 时使用；由值表推导）。 */
+export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number];

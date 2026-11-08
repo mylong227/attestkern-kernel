@@ -47,7 +47,7 @@ export class CapabilityMetadataTool {
       properties: {
         kind: {
           type: 'string',
-          description: '只取该类型（如 skill / workflow-template）；缺省返回全部已注册类型。',
+          description: ToolTexts.parameter(TOOL_NAMES.capabilityMetadata, 'kind'),
         },
       },
     },

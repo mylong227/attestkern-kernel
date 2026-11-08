@@ -86,11 +86,11 @@ export class PatchCandidatesTool {
           items: { type: 'string' },
           minItems: 2,
           maxItems: 3,
-          description: '2–3 份 unified diff（每份可多文件；相对当前工作区）',
+          description: ToolTexts.parameter(TOOL_NAMES.patchCandidates, 'candidates'),
         },
         timeout_ms: {
           type: 'number',
-          description: '单候选测试超时（毫秒；缺省取 SelfVerifyPolicy 预算，封顶 300000）',
+          description: ToolTexts.parameter(TOOL_NAMES.patchCandidates, 'timeout_ms'),
         },
       },
       required: ['candidates'],

@@ -10,12 +10,13 @@
  * - `evolved`：进化产物，只有过了晋升门禁 + 台账在案才拿到此档；
  * - `external`：MCP/A2A 等进程外来源，走既有审批与网络门禁。
  */
-export type TrustTier = 'core' | 'signed' | 'evolved' | 'external';
-
 /**
  * 信任档全序（下标越大越「不可信」= 越需要隔离）。
  *
  * 存在的理由：档位变更的「只收紧」判据需要一把**可比较的尺**；把顺序放在端口层（而不是各实现里
  * 各写一份），是为了让门禁与注册表用同一把尺（口径单点）。比较本身是一行 `indexOf`，故不另立函数。
  */
-export const TRUST_TIER_ORDER: readonly TrustTier[] = ['core', 'signed', 'evolved', 'external'];
+export const TRUST_TIER_ORDER = ['core', 'signed', 'evolved', 'external'] as const;
+
+/** 资产信任档（值表唯一，类型由值表推导）。 */
+export type TrustTier = (typeof TRUST_TIER_ORDER)[number];

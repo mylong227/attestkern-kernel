@@ -98,7 +98,8 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 - **子路径**：`OmniKernel` / 选项 / 句柄类型经 `@omniharness/kernel/embed`；
   `payloadHashOf` / `GENESIS_HASH` / `jcs` 等完整面经 `@omniharness/kernel/receipts`；
   6 个内置演示工具经 `@omniharness/kernel/tools`；浏览器投影经 `@omniharness/kernel/workbench-view`；
-  宿主维护（会话保留 / 临时产物清扫）经 `@omniharness/kernel/maintenance`
+  宿主维护（会话保留 / 临时产物清扫）经 `@omniharness/kernel/maintenance`；
+  模型能力探针与注入度量经 `@omniharness/kernel/eval`
 
 内部路径不承诺兼容；新增顶层导出必须先回答「谁会用」，并由 `npm run api:check` 守住 ≤60。
 M11 把顶层第 60 位给了 `OmniKernel.create()`（`AgentFactory` 下沉为内部件，经 `Runtime`/`Agent`

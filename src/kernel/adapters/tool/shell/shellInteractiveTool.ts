@@ -109,12 +109,11 @@ export class ShellInteractiveTool {
     parameters: {
       type: 'object',
       properties: {
-        command: { type: 'string', description: '要执行的交互式命令（整体交给 shell 解释）。' },
+        command: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.shellInteractive, 'command') },
         timeout_ms: {
           type: 'number',
           description:
-            '本命令的超时毫秒数（默认 600000=10 分钟，会被钳制到 [1000, 3600000]）；' +
-            '交互式会话按需调大，超时后子进程被强制终止。',
+            ToolTexts.parameter(TOOL_NAMES.shellInteractive, 'timeout_ms'),
         },
       },
       required: ['command'],

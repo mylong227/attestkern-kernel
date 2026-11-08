@@ -97,7 +97,7 @@ export class WebFetchTool {
       parameters: {
         type: 'object',
         properties: {
-          url: { type: 'string', description: '要抓取的 http(s) 地址' },
+          url: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.webFetch, 'url') },
           max_bytes: {
             type: 'number',
             description: `响应体字节上限（默认 ${String(this.limits.webFetchMaxBytes)}，上限 ${String(HARD_MAX_BYTES)}）`,

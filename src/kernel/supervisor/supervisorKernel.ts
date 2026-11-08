@@ -19,13 +19,14 @@
  * @beta 属 P0 内核升级子系统，接口仍可能微调。
  */
 import { log } from '../util/logger.ts';
-import type {
-  AuditSinkLike,
-  HealthEntry,
-  HealthSnapshot,
-  SafeMode,
-  SupervisorOptions,
-  SupervisorPort,
+import {
+  SAFE_MODES,
+  type AuditSinkLike,
+  type HealthEntry,
+  type HealthSnapshot,
+  type SafeMode,
+  type SupervisorOptions,
+  type SupervisorPort,
 } from '../../contracts/ports/runtime/supervisor.ts';
 
 const DEFAULT_WINDOW = 32;
@@ -55,7 +56,7 @@ interface ToolStat {
 }
 
 /** 模式严格度排序：nominal 最松，locked 最严。 */
-const MODE_ORDER: readonly SafeMode[] = ['nominal', 'degraded', 'safe', 'locked'];
+const MODE_ORDER: readonly SafeMode[] = SAFE_MODES;
 
 /** 生产级监督内核（FDIR 状态机，详见文件头），实现 {@link SupervisorPort}：滑动窗口健康统计 + 分级降级 + 逐级恢复。 */
 export class SupervisorKernel implements SupervisorPort {

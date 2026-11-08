@@ -17,22 +17,7 @@
  * 不如把口径写清。要让"通过"可区分，需把闸门契约改为返回富结果（`{ ran, ok, digest }`），
  * 属独立改动（已记入 `docs/ARCHITECTURE_UPGRADE_2026-10.md` 的后续项）。
  */
-export type VerificationState =
-  /** 本回合没有发生核验（未配置闸门，或闸门判定"无需核验"，例如本回合没改过源码）。 */
-  | 'not-run'
-  /**
-   * 核验**失败**且失败摘要已回灌给模型（本回合还给了一次机会）。
-   *
-   * U2-2 VRR-Stop（2026-10-30）补充口径：跨回合比对失败签名、与上一轮**完全相同**时
-   * 停止重复回灌（`turn.completion_gate.vrr_stop`），此时同样记 `'failed'`——
-   * 「未再回灌」是止损决策（继续原地重试大概率无边际增益），不是「核验通过」；
-   * 上层不得把该状态读成通过。
-   */
-  | 'failed'
-  /**
-   * **模型二次宣告完成时仍未取得通过结论**（闸门本回合已用过一次、未再核验）。
-   *
-   * 语义要点：`'unverified'` **不得**被读成"验证通过"。它表示"这一回合以未核验通过收尾"——
-   * 上层应据此保留怀疑（例如：不要把该回合的"已完成"当作已验证事实继续传播）。
-   */
-  | 'unverified';
+export const VERIFICATION_STATES = ['not-run', 'failed', 'unverified'] as const;
+
+/** 回合验证状态（值表唯一；`unverified` 不得读成通过）。 */
+export type VerificationState = (typeof VERIFICATION_STATES)[number];

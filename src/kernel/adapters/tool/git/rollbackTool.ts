@@ -48,7 +48,7 @@ export const rollbackDefinition: ToolDefinition = {
   parameters: {
     type: 'object',
     properties: {
-      label: { type: 'string', description: '可选：快照标签；缺省回滚到最近一次检查点' },
+      label: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.rollback, 'label') },
     },
   },
 };

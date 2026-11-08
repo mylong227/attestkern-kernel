@@ -29,13 +29,13 @@ export class RememberTool {
         fact: {
           type: 'string',
           description:
-            '简短、可独立复用的事实陈述，如「用户要求所有 TS 文件用 camelCase」「项目禁用第三方 npm 依赖」「PMS bug 5135058 根因是抽面颜色矩阵被覆盖」',
+            ToolTexts.parameter(TOOL_NAMES.remember, 'fact'),
         },
         topic: {
           type: 'string',
-          description: '可选主题分类，如「编码规范」「项目约定」「环境」「待办」',
+          description: ToolTexts.parameter(TOOL_NAMES.remember, 'topic'),
         },
-        importance: { type: 'number', description: '重要度 1..5（默认 3），5 表示最该留' },
+        importance: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.remember, 'importance') },
       },
       required: ['fact'],
     },

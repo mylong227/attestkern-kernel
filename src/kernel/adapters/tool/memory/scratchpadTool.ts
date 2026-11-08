@@ -33,19 +33,19 @@ export class ScratchpadTool {
       properties: {
         action: {
           type: 'string',
-          description: 'write 追加便签；read 取最近 k 条；clear 清空',
+          description: ToolTexts.parameter(TOOL_NAMES.scratchpad, 'action'),
           enum: ['write', 'read', 'clear'],
         },
         text: {
           type: 'string',
-          description: '便签正文（write 必填；建议一两句话，语义摘要而非流水账）',
+          description: ToolTexts.parameter(TOOL_NAMES.scratchpad, 'text'),
         },
         tags: {
           type: 'array',
           items: { type: 'string' },
-          description: '可选标签（如 ["D1", "决策"]），便于筛选',
+          description: ToolTexts.parameter(TOOL_NAMES.scratchpad, 'tags'),
         },
-        k: { type: 'number', description: 'read 取的条数（默认 10，上限 50）' },
+        k: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.scratchpad, 'k') },
       },
       required: ['action'],
     },

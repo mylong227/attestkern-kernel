@@ -50,7 +50,7 @@ export class ViewImageTool {
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: '相对工作区的图片路径（须已存在）' },
+        path: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.viewImage, 'path') },
       },
       required: ['path'],
     },

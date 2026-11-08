@@ -130,11 +130,11 @@ export class BrowserScreenshotTool {
     parameters: {
       type: 'object',
       properties: {
-        url: { type: 'string', description: '要截图的地址（http://、https:// 或 data:）。' },
+        url: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.browserScreenshot, 'url') },
         output_path: {
           type: 'string',
           description:
-            'PNG 落盘的相对路径（相对工作区）；缺省写到 .omniharness/screenshots/ 下的时间戳文件。',
+            ToolTexts.parameter(TOOL_NAMES.browserScreenshot, 'output_path'),
         },
         width: {
           type: 'number',
@@ -146,7 +146,7 @@ export class BrowserScreenshotTool {
         },
         full_page: {
           type: 'boolean',
-          description: '是否截取整个可滚动区域（默认 false，只截视口）。',
+          description: ToolTexts.parameter(TOOL_NAMES.browserScreenshot, 'full_page'),
         },
         wait_ms: {
           type: 'number',

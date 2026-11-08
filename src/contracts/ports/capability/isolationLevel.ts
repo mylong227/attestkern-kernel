@@ -12,17 +12,13 @@
  * 「档位不可达 ⇒ **拒绝执行**，不静默降档」（`IsolationPort.run` 的失败语义，Wave C 落地）：
  * 本文件只声明档位与全序，执行语义属 Wave C。
  */
-export type IsolationLevel = 'in-process' | 'vm' | 'wasm' | 'os-sandbox';
-
 /**
  * 隔离档全序（下标越大越严；越严越安全，故补丁只允许**增大**下标）。
  *
  * 注意与信任档的区别：信任档是「谁签的字」，隔离档是「跑在哪」；两者独立演进
  * （`core` + `os-sandbox` 是合法组合：出厂资产仍可强制进 OS 沙箱）。
  */
-export const ISOLATION_LEVEL_ORDER: readonly IsolationLevel[] = [
-  'in-process',
-  'vm',
-  'wasm',
-  'os-sandbox',
-];
+export const ISOLATION_LEVEL_ORDER = ['in-process', 'vm', 'wasm', 'os-sandbox'] as const;
+
+/** 资产隔离档（值表唯一，类型由值表推导）。 */
+export type IsolationLevel = (typeof ISOLATION_LEVEL_ORDER)[number];

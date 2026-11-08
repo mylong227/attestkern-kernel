@@ -31,9 +31,9 @@ export class ToolSearchTool {
         query: {
           type: 'string',
           description:
-            '自然语言查询，如「如何读取文件」「怎么执行 shell 命令」「发送 HTTP 请求用哪个工具」',
+            ToolTexts.parameter(TOOL_NAMES.toolSearch, 'query'),
         },
-        limit: { type: 'number', description: '返回工具数上限（默认 5）' },
+        limit: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.toolSearch, 'limit') },
       },
       required: ['query'],
     },

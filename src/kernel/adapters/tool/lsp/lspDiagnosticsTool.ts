@@ -31,7 +31,7 @@ export class LspDiagnosticsTool {
     parameters: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: '目标文件的绝对路径。' },
+        file: { type: 'string', description: ToolTexts.parameter(LSP_DIAGNOSTICS_TOOL_NAME, 'file') },
       },
       required: ['file'],
     },

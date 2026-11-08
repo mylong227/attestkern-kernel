@@ -25,9 +25,9 @@ export class LspFindReferencesTool {
     parameters: {
       type: 'object',
       properties: {
-        file: { type: 'string', description: '目标文件的绝对路径。' },
-        line: { type: 'number', description: '行号（>=1，编辑器行号）。' },
-        character: { type: 'number', description: '列号（>=1，编辑器列号）。' },
+        file: { type: 'string', description: ToolTexts.parameter(LSP_FIND_REFERENCES_TOOL_NAME, 'file') },
+        line: { type: 'number', description: ToolTexts.parameter(LSP_FIND_REFERENCES_TOOL_NAME, 'line') },
+        character: { type: 'number', description: ToolTexts.parameter(LSP_FIND_REFERENCES_TOOL_NAME, 'character') },
       },
       required: ['file', 'line', 'character'],
     },

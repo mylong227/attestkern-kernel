@@ -67,7 +67,7 @@ export const checkpointDefinition: ToolDefinition = {
   parameters: {
     type: 'object',
     properties: {
-      label: { type: 'string', description: '快照标签，如 "before-refactor"' },
+      label: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.checkpoint, 'label') },
     },
     required: ['label'],
   },

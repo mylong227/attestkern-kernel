@@ -6,6 +6,7 @@ export class ToolTexts {
   private constructor() {}
 
   private static data: Readonly<Record<string, string>> | undefined;
+  private static params: Readonly<Record<string, string>> | undefined;
 
   /** 取文案表（首次读盘并校验；缺文件/非字符串表 fail-closed）。 */
   private static load(): Readonly<Record<string, string>> {
@@ -32,5 +33,33 @@ export class ToolTexts {
       throw new Error(`工具文案缺失：defaults/tool-texts.json 未定义 ${tool}`);
     }
     return text;
+  }
+
+  /**
+   * 取某工具某参数的 schema 说明。
+   * @param tool 工具名。
+   * @param path 参数路径（嵌套用 `.` 连接）。
+   * @returns 参数说明。
+   * @throws 目录中缺少该条目时（fail-closed）。
+   */
+  public static parameter(tool: string, path: string): string {
+    ToolTexts.params ??= ToolTexts.loadParams();
+    const key = `${tool}.${path}`;
+    const text = ToolTexts.params[key];
+    if (text === undefined || text.trim() === '') {
+      throw new Error(`工具参数文案缺失：defaults/tool-param-texts.json 未定义 ${key}`);
+    }
+    return text;
+  }
+
+  /** 读取参数文案表（首次读盘并校验）。 */
+  private static loadParams(): Readonly<Record<string, string>> {
+    const raw = builtinDefaults.json('tool-param-texts');
+    if (!Shape.recordOf(Shape.isString)(raw)) {
+      throw new Error(
+        '内建工具参数文案形状不符：defaults/tool-param-texts.json（应为 tool.path → 字符串）。',
+      );
+    }
+    return raw;
   }
 }

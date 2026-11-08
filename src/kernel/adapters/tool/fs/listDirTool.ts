@@ -21,7 +21,7 @@ export class ListDirTool {
     parameters: {
       type: 'object',
       properties: {
-        path: { type: 'string', description: '相对工作区的目录路径（默认 .）' },
+        path: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.listDir, 'path') },
       },
     },
   };

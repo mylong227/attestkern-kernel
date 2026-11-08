@@ -1,0 +1,24 @@
+/**
+ * 评测/诊断子路径（`@omniharness/kernel/eval`）。
+ *
+ * 收录不参与主循环装配、但宿主诊断与离线评测需要的纯逻辑：
+ *  - `ModelCapabilityProbe`：对 `ModelPort` 跑受控小请求，产出端点真实能力卡；
+ *  - `InjectionMetric` / `InjectionSnapshotAggregator`：离线注入用例的
+ *    recall / false-positive / precision 与类别/来源拆分。
+ *
+ * 两者都只依赖端口与纯工具，不引入新的运行时装配或外部服务。
+ */
+export { ModelCapabilityProbe } from './kernel/adapters/model/modelCapabilityProbe.ts';
+export type {
+  ModelCapabilityCard,
+  ModelProbeOutcome,
+} from './kernel/adapters/model/modelCapabilityProbe.ts';
+export { InjectionMetric } from './kernel/eval/injectionMetric.ts';
+export { InjectionSnapshotAggregator } from './kernel/eval/injectionSnapshotAggregator.ts';
+export type {
+  CaseOutcome,
+  CategoryStat,
+  InjectionCase,
+  SnapshotReport,
+  SourceStat,
+} from './kernel/eval/injectionSnapshotAggregator.ts';

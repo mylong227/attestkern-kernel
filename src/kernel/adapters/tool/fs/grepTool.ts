@@ -84,19 +84,19 @@ export class GrepTool {
     parameters: {
       type: 'object',
       properties: {
-        pattern: { type: 'string', description: '正则表达式（literal=true 时按纯文本匹配）' },
+        pattern: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.grep, 'pattern') },
         path: {
           type: 'string',
-          description: '搜索范围：文件或子目录（相对工作区；缺省为整个工作区）',
+          description: ToolTexts.parameter(TOOL_NAMES.grep, 'path'),
         },
-        glob: { type: 'string', description: '文件名过滤通配符，如 `*.ts` 或 `src/**/*.ts`' },
+        glob: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.grep, 'glob') },
         output_mode: {
           type: 'string',
-          description: 'content=带行号正文（默认）| files_with_matches=仅文件 | count=每文件计数',
+          description: ToolTexts.parameter(TOOL_NAMES.grep, 'output_mode'),
         },
-        case_insensitive: { type: 'boolean', description: '忽略大小写（默认 false）' },
-        literal: { type: 'boolean', description: '把 pattern 当作纯文本而非正则（默认 false）' },
-        context: { type: 'number', description: '每个命中额外返回的上下文行数（默认 0，上限 10）' },
+        case_insensitive: { type: 'boolean', description: ToolTexts.parameter(TOOL_NAMES.grep, 'case_insensitive') },
+        literal: { type: 'boolean', description: ToolTexts.parameter(TOOL_NAMES.grep, 'literal') },
+        context: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.grep, 'context') },
         max_results: {
           type: 'number',
           description: `命中处数上限（默认 ${GrepTool.DEFAULT_MAX_RESULTS}，硬上界 ${GrepTool.MAX_RESULTS_LIMIT}）`,

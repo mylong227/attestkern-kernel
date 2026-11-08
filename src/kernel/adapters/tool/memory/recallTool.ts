@@ -30,9 +30,9 @@ export class RecallTool {
         query: {
           type: 'string',
           description:
-            '自然语言查询，如「编码规范」「禁用第三方依赖」「PMS bug 的约定」「用户偏好」',
+            ToolTexts.parameter(TOOL_NAMES.recall, 'query'),
         },
-        limit: { type: 'number', description: '返回条数上限（默认 5）' },
+        limit: { type: 'number', description: ToolTexts.parameter(TOOL_NAMES.recall, 'limit') },
       },
       required: ['query'],
     },

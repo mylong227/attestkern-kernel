@@ -37,14 +37,14 @@ export class GlobTool {
       properties: {
         pattern: {
           type: 'string',
-          description: '路径通配符，如 `src/**/*.ts`、`**/*.test.mjs`、`*.{js,ts}`',
+          description: ToolTexts.parameter(TOOL_NAMES.glob, 'pattern'),
         },
-        path: { type: 'string', description: '限定搜索的子目录（相对工作区；缺省为整个工作区）' },
+        path: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.glob, 'path') },
         max_results: {
           type: 'number',
           description: `返回上限（默认 ${GlobTool.DEFAULT_MAX_RESULTS}，硬上界 ${GlobTool.MAX_RESULTS_LIMIT}）`,
         },
-        include_hidden: { type: 'boolean', description: '是否包含点文件/点目录（默认 false）' },
+        include_hidden: { type: 'boolean', description: ToolTexts.parameter(TOOL_NAMES.glob, 'include_hidden') },
       },
       required: ['pattern'],
     },
