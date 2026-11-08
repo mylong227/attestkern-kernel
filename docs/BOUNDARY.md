@@ -22,7 +22,8 @@ OmniHarness 是它的第一个消费者。
 | 规划闭环 | ✅ 状态账与代码事实一致 | `npm run plan:check` |
 
 > 这张表就是「切成功」的机检（原方案 §8）：删掉应用层后，内核仍能独立安装、启动、跑测试。
-> **一键复现：`npm run verify`**（typecheck + boundary:check + test + build + api:check + plan:check）。
+> **一键复现：`npm run verify`**（typecheck ×2 + boundary + arch + style + maturity + wiring + build +
+> test + doc + stress + api + view + plan）。
 > 本表只记**边界事实**；「下一版做什么、凭什么算做完」见 [ROADMAP.md](ROADMAP.md)（唯一规划源）。
 
 ## 目录
@@ -200,7 +201,7 @@ OmniHarness (应用)  ──依赖──▶  OmniKernel (本项目)
 
 ```bash
 npm ci
-npm run verify   # typecheck + boundary:check（五条边界规则）+ test + build + api:check + plan:check
+npm run verify   # typecheck×2 + boundary + arch + style + maturity + wiring + build + test + doc + stress + api + view + plan
 npm pack
 ```
 
