@@ -11,6 +11,7 @@ import {
 import type { ContentTrustTier } from '../../security/toolOutputTrust.ts';
 import { ToolOutputTrust } from '../../security/toolOutputTrust.ts';
 import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
+import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { SandboxDenial } from '../../security/sandboxDenial.ts';
 import { SecretRedactor } from '../../util/secretRedactor.ts';
 import { SupervisorHealthSignal } from '../../supervisor/supervisorHealthSignal.ts';
@@ -263,7 +264,11 @@ export class ToolResultPipeline {
       return result;
     }
     if (SandboxDenial.isLikelySandboxDenied({ message: result.error })) {
-      return { ...result, error: `[沙箱拒绝] ${result.error}`, errorCode: 'sandbox-denial' };
+      return {
+        ...result,
+        error: HarnessTexts.runtime('sandboxDenialPrefix', { error: result.error }),
+        errorCode: 'sandbox-denial',
+      };
     }
     return result;
   }

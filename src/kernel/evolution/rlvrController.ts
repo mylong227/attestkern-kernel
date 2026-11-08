@@ -36,6 +36,7 @@ import type {
   PromotionVerdict,
 } from '../../contracts/ports/runtime/evolution.ts';
 import { RlvrLoop, InMemoryReplayBuffer } from './rlvrLoop.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import type { RlvrSampler, ReplayBuffer, CodeCandidate, RlvrSampleContext } from './rlvrLoop.ts';
 import { VerifiableReward } from './verifiableReward.ts';
 import { CascadeReward } from './cascadeReward.ts';
@@ -92,7 +93,7 @@ export class RlvrController {
               messages: [
                 {
                   role: 'user',
-                  content: `Write code only (no prose, no explanation) implementing:\n${prompt}`,
+                  content: HarnessTexts.evolution('rlvrPrompt', { prompt }),
                 },
               ],
               tools: [],

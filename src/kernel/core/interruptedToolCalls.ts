@@ -1,5 +1,6 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { ToolCallPairs } from './toolCallPairs.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 
 /** 一个「有调用、无结果」的悬空工具调用。 */
 export interface InterruptedToolCall {
@@ -21,9 +22,9 @@ export interface InterruptedToolCall {
  */
 export class InterruptedToolCalls {
   /** 补录结果时给模型看的原因（要求模型先核对，不要盲目重试）。 */
-  public static readonly MESSAGE =
-    '【上次运行中断】该工具调用没有结果记录，执行状态未知（可能已部分产生副作用）。' +
-    '请先核对工作区/进程状态，再决定是否重试；不要当成「从未执行」直接重跑。';
+  public static get MESSAGE(): string {
+    return HarnessTexts.runtime('interruptedToolMessage');
+  }
 
   /**
    * 把所有悬空调用补录为 `ok:false` 的「状态未知」结果（resume/fork 在追加新消息前调用）。
@@ -43,7 +44,9 @@ export class InterruptedToolCalls {
         call.callId,
         false,
         undefined,
-        `${InterruptedToolCalls.MESSAGE}（工具：${call.name}）`,
+        `${InterruptedToolCalls.MESSAGE}${HarnessTexts.runtime('interruptedToolSuffix', {
+          tool: call.name,
+        })}`,
       );
     }
     return pending.length;

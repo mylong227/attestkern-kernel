@@ -211,7 +211,7 @@ export class TurnCompletionJudge {
     try {
       const report = await this.reviewer.review({
         diff,
-        goal: this.recorder.lastUserText() ?? '完成当前任务',
+        goal: this.recorder.lastUserText() ?? HarnessTexts.review('fallbackGoal'),
       });
       const blocking = report.findings.filter(
         (finding) => finding.severity === 'blocker' || finding.severity === 'major',

@@ -12,6 +12,7 @@ import { ContextImageBudget } from './contextImageBudget.ts';
 import { AttachmentContentAddress } from './attachmentContentAddress.ts';
 import { SyntheticUserMessages } from './syntheticUserMessages.ts';
 import { log } from '../util/logger.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 
 /** 组装器增量投影缓存（2026-10-21）：事件只追加时复用已投影消息，避免每步 O(全量事件)。 */
 interface ProjectionCache {
@@ -232,7 +233,7 @@ export class ContextAssembler {
         const note =
           typeof payload.note === 'string' && payload.note.length > 0
             ? payload.note
-            : '会话已回滚到检查点';
+            : HarnessTexts.context('rollbackFallbackNote');
         this.flushPendingAssistant(messages);
         messages.push({
           role: 'user',
@@ -367,7 +368,10 @@ export class ContextAssembler {
     if (diff.length <= limit) {
       return diff;
     }
-    return `${diff.slice(0, limit)}\n…（diff 已截断，共 ${String(diff.length)} 字符）`;
+    return HarnessTexts.context('diffTruncated', {
+      diff: diff.slice(0, limit),
+      length: String(diff.length),
+    });
   }
 
   /** 提取用户消息附带的图像（多模态输入，#B1）；无则返回 undefined。 */
@@ -497,7 +501,9 @@ export class ContextAssembler {
     }
     // 失败时不能只读 error：部分工具（2026-10-23 实测 `run_code`）把原因放在 output，
     // 只读 error 会让模型看到「未知错误」。`error ?? output` 是双保险，不改变成功路径。
-    return `工具执行失败: ${payload.error ?? payload.output ?? '未知错误'}`;
+    return HarnessTexts.runtime('toolFailurePrefix', {
+      error: payload.error ?? payload.output ?? HarnessTexts.runtime('unknownToolError'),
+    });
   }
 
   /** 从 tool_call 事件提取工具调用引用（EventFactory 落地为 {callId, name, args}）。 */

@@ -1,5 +1,6 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { WorkflowMemoryPort } from '../../contracts/ports/memory/workflowMemory.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 
 /**
  * Workflow Memory 自动沉淀/召回（P4）。
@@ -42,10 +43,10 @@ export class WorkflowMemoryRecorder {
       const entry = entries[0];
       if (entry === undefined) return undefined;
       return (
-        `[WorkflowMemory] 相似任务曾成功走完以下步骤（仅参考，不自动重放）：` +
+        HarnessTexts.workflow('primeHeader') +
         entry.steps
           .slice(0, 8)
-          .map((step) => `→ ${step}`)
+          .map((step) => HarnessTexts.workflow('primeStep', { step }))
           .join(' ')
       );
     } catch {

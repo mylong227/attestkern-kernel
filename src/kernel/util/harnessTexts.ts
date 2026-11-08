@@ -29,7 +29,14 @@ const harnessTextsShape = Shape.objectOf({
     todoNudge: Shape.isString,
     todoNudgeGates: Shape.isString,
   }),
-  planning: Shape.objectOf({ directive: linesShape }),
+  planning: Shape.objectOf({
+    directive: linesShape,
+    reasonLongText: Shape.isString,
+    reasonMultiFile: Shape.isString,
+    reasonSequence: Shape.isString,
+    reasonBullets: Shape.isString,
+    reasonFallback: Shape.isString,
+  }),
   resume: Shape.objectOf({
     guidance: linesShape,
     completedSuffix: Shape.isString,
@@ -60,10 +67,17 @@ const harnessTextsShape = Shape.objectOf({
     evidenceSection: Shape.isString,
     noProgress: Shape.isString,
     mechanicalFailure: Shape.isString,
+    runnerFirstPrompt: Shape.isString,
+    runnerIterationPrompt: Shape.isString,
   }),
   memory: Shape.objectOf({
     extractPrompt: Shape.isString,
     toolOutputOmitted: Shape.isString,
+    primerMarker: Shape.isString,
+    primerHeader: Shape.isString,
+    factLine: Shape.isString,
+    topicSuffix: Shape.isString,
+    untrustedLabel: Shape.isString,
   }),
   review: Shape.objectOf({
     systemPrompt: Shape.isString,
@@ -76,10 +90,14 @@ const harnessTextsShape = Shape.objectOf({
     missingEvidence: Shape.isString,
     emptyInput: Shape.isString,
     unparsable: Shape.isString,
+    fallbackGoal: Shape.isString,
   }),
   context: Shape.objectOf({
     messageTrimmed: Shape.isString,
     toolResultTrimmed: Shape.isString,
+    rollbackFallbackNote: Shape.isString,
+    diffTruncated: Shape.isString,
+    spillNotice: Shape.isString,
   }),
   runtime: Shape.objectOf({
     budgetExceededNotice: Shape.isString,
@@ -101,6 +119,68 @@ const harnessTextsShape = Shape.objectOf({
     resourceLockCancelled: Shape.isString,
     resourceLockFailed: Shape.isString,
     rollbackNote: Shape.isString,
+    watchdogTimeout: Shape.isString,
+    toolFailurePrefix: Shape.isString,
+    interruptedToolMessage: Shape.isString,
+    interruptedToolSuffix: Shape.isString,
+    deferredToolsNotice: Shape.isString,
+    deferredToolsMore: Shape.isString,
+    compactionNotice: Shape.isString,
+    sandboxDenialPrefix: Shape.isString,
+  }),
+  workflow: Shape.objectOf({
+    primeHeader: Shape.isString,
+    primeStep: Shape.isString,
+    stepContextHeader: Shape.isString,
+    dependencyBlock: Shape.isString,
+    noUpstreamOutput: Shape.isString,
+    upstreamIsolated: Shape.isString,
+    incompleteTruncated: Shape.isString,
+    incompleteAborted: Shape.isString,
+    incompleteVerifyFailed: Shape.isString,
+    incompleteUnverified: Shape.isString,
+  }),
+  compaction: Shape.objectOf({
+    previousSection: Shape.isString,
+    goalSection: Shape.isString,
+    historySection: Shape.isString,
+    emptyNote: Shape.isString,
+    excerptPrefix: Shape.isString,
+    truncationSuffix: Shape.isString,
+    ledgerSection: Shape.isString,
+    ledgerLine: Shape.isString,
+    ledgerFailedSuffix: Shape.isString,
+    ledgerNoArgs: Shape.isString,
+    toolFailureMarker: Shape.isString,
+  }),
+  longHorizon: Shape.objectOf({
+    primerTitle: Shape.isString,
+    titleSuffix: Shape.isString,
+    primerProgress: Shape.isString,
+    primerNextAllDone: Shape.isString,
+    primerVerify: Shape.isString,
+    primerVerifyUnset: Shape.isString,
+    primerStateFiles: Shape.isString,
+  }),
+  syntheticMessages: Shape.objectOf({
+    turnDiffPrefix: Shape.isString,
+    toolAttachmentPrefix: Shape.isString,
+    systemNotePrefix: Shape.isString,
+  }),
+  probe: Shape.objectOf({
+    basicPrompt: Shape.isString,
+    toolCallingPrompt: Shape.isString,
+    parallelToolsPrompt: Shape.isString,
+    jsonOutputPrompt: Shape.isString,
+    reasoningEffortPrompt: Shape.isString,
+    streamingPrompt: Shape.isString,
+    weatherToolDescription: Shape.isString,
+    cityParamDescription: Shape.isString,
+    timeToolDescription: Shape.isString,
+    dateToolDescription: Shape.isString,
+  }),
+  evolution: Shape.objectOf({
+    rlvrPrompt: Shape.isString,
   }),
 });
 
@@ -118,6 +198,9 @@ export type CompletionTextKey = keyof HarnessTextsData['completion'];
 
 /** 收尾检查清单文案键。 */
 export type ChecklistTextKey = keyof HarnessTextsData['checklist'];
+
+/** 规划判定原因文案键（不含多行的 directive 模板）。 */
+export type PlanningTextKey = Exclude<keyof HarnessTextsData['planning'], 'directive'>;
 
 /** Guardian 审查提示文案键。 */
 export type GuardianTextKey = keyof HarnessTextsData['guardian'];
@@ -137,11 +220,31 @@ export type ContextTextKey = keyof HarnessTextsData['context'];
 /** 运行期注入提示文案键。 */
 export type RuntimeTextKey = keyof HarnessTextsData['runtime'];
 
+/** 工作流注入文案键。 */
+export type WorkflowTextKey = keyof HarnessTextsData['workflow'];
+
+/** 压缩重建文案键。 */
+export type CompactionTextKey = keyof HarnessTextsData['compaction'];
+
+/** 长时程 primer 文案键。 */
+export type LongHorizonTextKey = keyof HarnessTextsData['longHorizon'];
+
+/** 合成 user 消息前缀键。 */
+export type SyntheticMessagesTextKey = keyof HarnessTextsData['syntheticMessages'];
+
+/** 能力探针文案键。 */
+export type ProbeTextKey = keyof HarnessTextsData['probe'];
+
+/** 进化（RLVR）文案键。 */
+export type EvolutionTextKey = keyof HarnessTextsData['evolution'];
+
 /**
  * 内核固定文案目录（`defaults/harness-texts.json`）。
  *
- * 收录模型可见的固定文案：系统提示、失控纠偏、完成闸门回灌、规划要求、续跑引导。
- * 文案改数据不改代码；缺文件/错形状一律抛错，不静默退化为空提示。
+ * 收录**模型可见**的固定文案（19 段）：系统提示、纠偏、完成闸门、规划、续跑、收尾清单、
+ * Guardian 审查、目标评审、记忆抽取、diff 审查、上下文裁剪、运行期提示、工作流注入、压缩
+ * 重建、长时程 primer、合成消息前缀、能力探针、RLVR 生成等。文案改数据不改代码；
+ * 缺文件/错形状一律抛错，不静默退化为空提示。
  */
 export class HarnessTexts {
   private constructor() {}
@@ -158,7 +261,7 @@ export class HarnessTexts {
     if (!harnessTextsShape(raw)) {
       throw new Error(
         '内建文案数据形状不符：defaults/harness-texts.json（缺键/错型）。' +
-          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory / review / context / runtime 十三段补齐。',
+          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory / review / context / runtime / workflow / compaction / longHorizon / syntheticMessages / probe / evolution 十九段补齐。',
       );
     }
     HarnessTexts.data = raw;
@@ -197,6 +300,11 @@ export class HarnessTexts {
   /** 复杂任务规划要求。 */
   public static planningDirective(why: string): string {
     return HarnessTexts.render(HarnessTexts.load().planning.directive, { why });
+  }
+
+  /** 复杂任务判定原因文案。 */
+  public static planningReason(key: PlanningTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().planning[key], values);
   }
 
   /** 续跑引导。 */
@@ -254,6 +362,36 @@ export class HarnessTexts {
   /** 运行期注入提示文案。 */
   public static runtime(key: RuntimeTextKey, values: Record<string, string> = {}): string {
     return HarnessTexts.replace(HarnessTexts.load().runtime[key], values);
+  }
+
+  /** 工作流注入文案。 */
+  public static workflow(key: WorkflowTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().workflow[key], values);
+  }
+
+  /** 压缩重建文案。 */
+  public static compaction(key: CompactionTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().compaction[key], values);
+  }
+
+  /** 长时程 primer 文案。 */
+  public static longHorizon(key: LongHorizonTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().longHorizon[key], values);
+  }
+
+  /** 合成 user 消息前缀。 */
+  public static syntheticMessages(key: SyntheticMessagesTextKey): string {
+    return HarnessTexts.load().syntheticMessages[key];
+  }
+
+  /** 能力探针文案。 */
+  public static probe(key: ProbeTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().probe[key], values);
+  }
+
+  /** 进化（RLVR）文案。 */
+  public static evolution(key: EvolutionTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().evolution[key], values);
   }
 
   /** 逐行拼接并替换模板变量。 */

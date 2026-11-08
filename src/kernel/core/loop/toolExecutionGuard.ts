@@ -2,6 +2,7 @@ import type { ToolCall, ToolContext, ToolPort, ToolResult } from '../../../contr
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import { CancelledError } from './cancelledError.ts';
 import { log } from '../../util/logger.ts';
+import { HarnessTexts } from '../../util/harnessTexts.ts';
 
 /**
  * 工具执行护栏：只读工具瞬态重试、看门狗墙钟、取消竞速。
@@ -99,8 +100,10 @@ export class ToolExecutionGuard {
         log.warn('tool.watchdog.deadline', { tool: toolName, callId, timeoutMs });
         reject(
           new Error(
-            `工具执行超时（看门狗）：${toolName} 超过 ${String(Math.round(timeoutMs / 1000))}s ` +
-              '未返回，已放弃等待；工具可能仍在后台运行。请改用其它方式或向用户说明。',
+            HarnessTexts.runtime('watchdogTimeout', {
+              tool: toolName,
+              seconds: String(Math.round(timeoutMs / 1000)),
+            }),
           ),
         );
       }, timeoutMs);

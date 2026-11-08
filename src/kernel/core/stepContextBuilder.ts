@@ -8,6 +8,7 @@ import { RepoMapInjector } from '../context/repoMapInjector.ts';
 import { ProjectInstructions } from '../context/projectInstructions.ts';
 import { type CompactionState, ContextCompactor } from '../context/contextCompactor.ts';
 import type { RequestOverhead } from '../context/contextCompactor.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import { ToolExposurePlanner } from './toolExposurePlanner.ts';
@@ -147,7 +148,9 @@ export class StepContextBuilder {
       } else if (result.compacted && previous === undefined) {
         // 无游标路径（head 为空的退化压缩）：维持旧行为的提示文本（仅首次，避免每步重复）。
         this.deps.recorder.system(
-          `上下文压缩: 已折叠较早历史（摘要 ${result.summary?.length ?? 0} 字）`,
+          HarnessTexts.runtime('compactionNotice', {
+            chars: String(result.summary?.length ?? 0),
+          }),
         );
       }
       // 注：原先还有一支 `compacted && 游标已存在` 的「复用既有摘要」提示——它每步都写一条
@@ -213,11 +216,12 @@ export class StepContextBuilder {
     if (this.lastDeferredTools.length > 0 && hasTools) {
       const shown = this.lastDeferredTools.slice(0, 20).join(', ');
       const more =
-        this.lastDeferredTools.length > 20 ? ` 等 ${String(this.lastDeferredTools.length)} 个` : '';
-      tail.push(
-        `本轮未直载的工具（按任务相关性延迟，可先调用 tool_search 找回）：${shown}${more}。` +
-          '若完成任务需要其中某个工具，请先 tool_search 检索，而不是用 shell/run_code 自行变通。',
-      );
+        this.lastDeferredTools.length > 20
+          ? HarnessTexts.runtime('deferredToolsMore', {
+              count: String(this.lastDeferredTools.length),
+            })
+          : '';
+      tail.push(HarnessTexts.runtime('deferredToolsNotice', { shown, more }));
     }
     if (tail.length > 0) messages.push({ role: 'system', content: tail.join('\n\n') });
   }

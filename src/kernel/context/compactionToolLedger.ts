@@ -1,4 +1,5 @@
 import type { ModelMessage } from '../../contracts/ports/model/modelMessage.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 
 /**
  * 压缩摘要的**确定性工具台账**（2026-10-30 从 `ContextCompactor` 拆出；该文件长期贴行数上限）。
@@ -25,7 +26,10 @@ export class CompactionToolLedger {
     if (ledger.length === 0) {
       return summary;
     }
-    return `${summary}\n\n## 已执行工具台账（确定性生成，用于避免重复探索）\n${ledger.join('\n')}`;
+    return HarnessTexts.compaction('ledgerSection', {
+      summary,
+      ledger: ledger.join('\n'),
+    });
   }
 
   /**
@@ -71,7 +75,7 @@ export class CompactionToolLedger {
         order.push(key);
       }
       entry.count += 1;
-      if (message.content.startsWith('工具执行失败')) {
+      if (message.content.startsWith(HarnessTexts.compaction('toolFailureMarker'))) {
         entry.fail += 1;
       }
     }
@@ -82,9 +86,18 @@ export class CompactionToolLedger {
         count: number;
         fail: number;
       };
-      const failed = entry.fail > 0 ? `（失败 ${String(entry.fail)} 次）` : '';
-      const target = entry.target === '' ? '(无参数)' : entry.target;
-      return `- ${entry.name} ${target} ×${String(entry.count)}${failed}`;
+      const failed =
+        entry.fail > 0
+          ? HarnessTexts.compaction('ledgerFailedSuffix', { count: String(entry.fail) })
+          : '';
+      const target =
+        entry.target === '' ? HarnessTexts.compaction('ledgerNoArgs') : entry.target;
+      return HarnessTexts.compaction('ledgerLine', {
+        name: entry.name,
+        target,
+        count: String(entry.count),
+        failed,
+      });
     });
   }
 

@@ -1,4 +1,5 @@
 import type { ModelPort, ModelToolSpec } from '../../../contracts/ports/model/model.ts';
+import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
 
 /**
@@ -58,7 +59,7 @@ export class ModelCapabilityProbe {
   private static async probeBasic(model: ModelPort): Promise<ModelProbeOutcome> {
     try {
       const out = await model.generate({
-        messages: [{ role: 'user', content: '只回复两个字母：OK' }],
+        messages: [{ role: 'user', content: HarnessTexts.probe('basicPrompt') }],
         tools: [],
         role: 'executor',
         maxOutputTokens: ModelCapabilityProbe.PROBE_MAX_TOKENS,
@@ -91,7 +92,9 @@ export class ModelCapabilityProbe {
   private static async probeToolCalling(model: ModelPort): Promise<ModelProbeOutcome> {
     try {
       const out = await model.generate({
-        messages: [{ role: 'user', content: '查一下杭州现在的天气。必须调用工具，不要文字回答。' }],
+        messages: [
+          { role: 'user', content: HarnessTexts.probe('toolCallingPrompt') },
+        ],
         tools: [ModelCapabilityProbe.weatherTool()],
         role: 'executor',
         maxOutputTokens: ModelCapabilityProbe.PROBE_MAX_TOKENS,
@@ -129,12 +132,12 @@ export class ModelCapabilityProbe {
   private static async probeParallelTools(model: ModelPort): Promise<ModelProbeOutcome> {
     const timeTool: ModelToolSpec = {
       name: 'get_time',
-      description: '获取当前时间',
+      description: HarnessTexts.probe('timeToolDescription'),
       parameters: { type: 'object', properties: {}, required: [] },
     };
     const dateTool: ModelToolSpec = {
       name: 'get_date',
-      description: '获取当前日期',
+      description: HarnessTexts.probe('dateToolDescription'),
       parameters: { type: 'object', properties: {}, required: [] },
     };
     try {
@@ -142,8 +145,7 @@ export class ModelCapabilityProbe {
         messages: [
           {
             role: 'user',
-            content:
-              '同时查询当前时间和当前日期。这两个查询互不依赖，请在同一次回复里把两个工具都调用。',
+            content: HarnessTexts.probe('parallelToolsPrompt'),
           },
         ],
         tools: [timeTool, dateTool],
@@ -187,7 +189,7 @@ export class ModelCapabilityProbe {
         messages: [
           {
             role: 'user',
-            content: '只输出一个 JSON 对象，不要任何其他文字：{"city":"杭州","ok":true}',
+            content: HarnessTexts.probe('jsonOutputPrompt'),
           },
         ],
         tools: [],
@@ -230,7 +232,7 @@ export class ModelCapabilityProbe {
   private static async probeReasoningEffort(model: ModelPort): Promise<ModelProbeOutcome> {
     try {
       const out = await model.generate({
-        messages: [{ role: 'user', content: '只回复：好' }],
+        messages: [{ role: 'user', content: HarnessTexts.probe('reasoningEffortPrompt') }],
         tools: [],
         role: 'executor',
         reasoningEffort: 'low',
@@ -278,7 +280,7 @@ export class ModelCapabilityProbe {
     try {
       await model.stream(
         {
-          messages: [{ role: 'user', content: '只回复两个字母：OK' }],
+          messages: [{ role: 'user', content: HarnessTexts.probe('streamingPrompt') }],
           tools: [],
           role: 'executor',
           maxOutputTokens: ModelCapabilityProbe.PROBE_MAX_TOKENS,
@@ -339,10 +341,12 @@ export class ModelCapabilityProbe {
   private static weatherTool(): ModelToolSpec {
     return {
       name: 'get_weather',
-      description: '查询指定城市的实时天气',
+      description: HarnessTexts.probe('weatherToolDescription'),
       parameters: {
         type: 'object',
-        properties: { city: { type: 'string', description: '城市名' } },
+        properties: {
+          city: { type: 'string', description: HarnessTexts.probe('cityParamDescription') },
+        },
         required: ['city'],
       },
     };

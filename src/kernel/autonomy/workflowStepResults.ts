@@ -1,6 +1,7 @@
 import type { AgentResult } from '../../contracts/ports/runtime/agent.ts';
 import type { WorkflowStep, WorkflowStepResult } from './workflowTypes.ts';
 import type { GraphNodeStatus } from '../../contracts/ports/autonomy/graphNodeStatus.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 
 /** 节点状态变更（与 `WorkflowRunner` 的 `GraphNodeUpdate` 结构相同，避免反向 import）。 */
 export interface WorkflowNodeUpdate {
@@ -93,16 +94,16 @@ export class WorkflowStepResults {
    */
   public static incompletenessPrefixOf(out: WorkflowStepResult): string {
     if (out.truncated === true) {
-      return '⚠️【前序步骤未完成：达步数上限，以下为兜底摘要，可能不完整】\n';
+      return HarnessTexts.workflow('incompleteTruncated');
     }
     if (out.aborted === true) {
-      return '⚠️【前序步骤未完成：被失控熔断/取消，以下为中断时的摘要】\n';
+      return HarnessTexts.workflow('incompleteAborted');
     }
     if (out.verificationState === 'failed') {
-      return '⚠️【前序步骤验证失败：该步未通过完成核验，以下产出不得当作已确认事实】\n';
+      return HarnessTexts.workflow('incompleteVerifyFailed');
     }
     if (out.verificationState === 'unverified') {
-      return '⚠️【前序步骤未验证：该步未取得验证通过结论，以下产出可能不完整】\n';
+      return HarnessTexts.workflow('incompleteUnverified');
     }
     return '';
   }

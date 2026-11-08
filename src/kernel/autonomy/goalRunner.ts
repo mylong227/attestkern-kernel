@@ -2,6 +2,7 @@ import type { AgentPort, AgentResult } from '../../contracts/ports/runtime/agent
 import { GoalChecker } from './goalChecker.ts';
 import { EvidenceLedger } from '../core/evidenceLedger.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 
 /**
  * @beta
@@ -178,8 +179,8 @@ export class GoalRunner {
    */
   private promptFor(goal: string, n: number): string {
     if (n === 1) {
-      return `目标：${goal}\n\n请开始推进该目标。完成可验证的部分后停下来，汇报本轮进展与结论。`;
+      return HarnessTexts.goal('runnerFirstPrompt', { goal });
     }
-    return `目标：${goal}\n\n这是第 ${n} 次迭代，请基于已有进展继续推进，直到目标完全达成。每轮结束汇报进展。`;
+    return HarnessTexts.goal('runnerIterationPrompt', { goal, n: String(n) });
   }
 }

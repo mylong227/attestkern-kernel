@@ -1,4 +1,5 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import { SyntheticUserMessages } from './syntheticUserMessages.ts';
 
 /**
@@ -55,19 +56,23 @@ export class CompactionReconstructor {
     const sections: string[] = [];
     if (previous !== undefined && previous.trim() !== '') {
       // 种子是**已复核的**前缀摘要（写游标时的产物），原样前置——增量重建 = 旧事实 + 新事实。
-      sections.push(`【前期摘要】\n${previous.trim()}`);
+      sections.push(HarnessTexts.compaction('previousSection', { previous: previous.trim() }));
     }
     const userLines = CompactionReconstructor.userRequests(fresh);
     if (userLines.length > 0) {
-      sections.push(`【任务目标（用户原始请求）】\n${userLines.join('\n---\n')}`);
+      sections.push(
+        HarnessTexts.compaction('goalSection', { goal: userLines.join('\n---\n') }),
+      );
     }
     const assistantLines = CompactionReconstructor.assistantExcerpts(fresh);
     if (assistantLines.length > 0) {
-      sections.push(`【历史经过】\n${assistantLines.join('\n')}`);
+      sections.push(
+        HarnessTexts.compaction('historySection', { history: assistantLines.join('\n') }),
+      );
     }
     if (sections.length === 0) {
       // 折叠段只有 system/tool 等非对话内容：如实说明，不留「模型式」的空泛占位。
-      return '【折叠历史】该段没有用户请求或助手答复文本（仅系统/工具内容），工具台账见下。';
+      return HarnessTexts.compaction('emptyNote');
     }
     return sections.join('\n\n');
   }
@@ -113,7 +118,11 @@ export class CompactionReconstructor {
       if (message.role !== 'assistant') continue;
       const text = CompactionReconstructor.textContent(message);
       if (text.trim() === '') continue;
-      lines.push(`- ${CompactionReconstructor.truncate(text, CompactionReconstructor.ASSISTANT_LINE_CAP)}`);
+      lines.push(
+        HarnessTexts.compaction('excerptPrefix', {
+          text: CompactionReconstructor.truncate(text, CompactionReconstructor.ASSISTANT_LINE_CAP),
+        }),
+      );
     }
     return lines.slice(-CompactionReconstructor.MAX_ASSISTANT_LINES);
   }
@@ -127,6 +136,9 @@ export class CompactionReconstructor {
   private static truncate(text: string, cap: number): string {
     const flat = text.replace(/\s+/g, ' ').trim();
     if (flat.length <= cap) return flat;
-    return `${flat.slice(0, cap)}…[截断 ${String(flat.length - cap)} 字]`;
+    return HarnessTexts.compaction('truncationSuffix', {
+      excerpt: flat.slice(0, cap),
+      count: String(flat.length - cap),
+    });
   }
 }

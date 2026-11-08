@@ -4,6 +4,7 @@ import type { ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { SpillPolicy, type SpillPolicyOptions } from './spillPolicy.ts';
 import { ObservationCompressor } from './observationCompressor.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 
 /**
  * @beta
@@ -116,6 +117,10 @@ export class ToolResultSpiller implements ToolResultSpillerPort {
       : content;
     const preview = policy.preview(source);
     const hidden = bytes - policy.byteLength(preview);
-    return `${preview}\n…（已省略 ${hidden} 字节，完整内容外溢至 spill://${spillId}，用 spill_read 工具传 id 读回）`;
+    return HarnessTexts.context('spillNotice', {
+      preview,
+      hidden: String(hidden),
+      spillId,
+    });
   }
 }

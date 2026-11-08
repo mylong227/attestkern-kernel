@@ -76,19 +76,19 @@ export class TaskComplexityClassifier {
     let score = 0;
     if (text.length >= minChars && actions >= minActions) {
       score += 1;
-      reasons.push(`长任务文本（${String(text.length)} 字符）`);
+      reasons.push(HarnessTexts.planningReason('reasonLongText', { chars: String(text.length) }));
     }
     if (files >= 2 && actions >= minActions) {
       score += 1;
-      reasons.push(`涉及多个文件（${String(files)} 个路径）`);
+      reasons.push(HarnessTexts.planningReason('reasonMultiFile', { paths: String(files) }));
     }
     if (sequences >= 2 && actions >= minActions) {
       score += 1;
-      reasons.push(`含多阶段顺序词（${String(sequences)} 个）`);
+      reasons.push(HarnessTexts.planningReason('reasonSequence', { count: String(sequences) }));
     }
     if (bullets >= 3) {
       score += 1;
-      reasons.push(`用户列了 ${String(bullets)} 条步骤`);
+      reasons.push(HarnessTexts.planningReason('reasonBullets', { count: String(bullets) }));
     }
     return { complex: score >= 1, score, reasons };
   }
@@ -123,7 +123,10 @@ export class PlanningDirective {
    * @returns 系统消息正文。
    */
   public static text(complexity: TaskComplexity): string {
-    const why = complexity.reasons.length === 0 ? '多步任务' : complexity.reasons.join('；');
+    const why =
+      complexity.reasons.length === 0
+        ? HarnessTexts.planningReason('reasonFallback')
+        : complexity.reasons.join('；');
     return HarnessTexts.planningDirective(why);
   }
 

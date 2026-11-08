@@ -36,6 +36,7 @@ import {
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCommandRunner.ts';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 
 /** 功能清单里的一项。 */
 export interface LongHorizonFeature {
@@ -355,13 +356,25 @@ export class LongHorizonProtocol {
     const next = state.features.find((feature) => !feature.passes);
     const nextStep =
       next === undefined
-        ? '全部功能已勾选；做最后一次验证并如实报告'
+        ? HarnessTexts.longHorizon('primerNextAllDone')
         : `${next.id} · ${next.description}`;
     return [
-      `【长时程任务】${state.slug}${state.title === '' ? '' : ` · ${state.title}`}`,
-      `功能: ${String(done)}/${String(total)} 已完成 · 下一步: ${nextStep}`,
-      `验证: ${state.verifyCommand ?? '未配置（用你自建的测试/脚本验证）'}`,
-      `状态件: .omniharness/tasks/${state.slug}/（features.json / progress.md / init.sh）；逐项确认后再宣告完成。`,
+      HarnessTexts.longHorizon('primerTitle', {
+        slug: state.slug,
+        suffix:
+          state.title === ''
+            ? ''
+            : HarnessTexts.longHorizon('titleSuffix', { title: state.title }),
+      }),
+      HarnessTexts.longHorizon('primerProgress', {
+        done: String(done),
+        total: String(total),
+        next: nextStep,
+      }),
+      HarnessTexts.longHorizon('primerVerify', {
+        command: state.verifyCommand ?? HarnessTexts.longHorizon('primerVerifyUnset'),
+      }),
+      HarnessTexts.longHorizon('primerStateFiles', { slug: state.slug }),
     ].join('\n');
   }
 
