@@ -29,8 +29,10 @@ export interface BrowserNavigationGuardOptions {
  *
  * ## 诚实边界
  *
- * 守卫只管**这次导航的目标 URL**。页面加载后经 JS/meta-refresh 发起的后续导航不在此拦截，
- * 要闭合那一层需要 CDP `Fetch`/`Network` 域级拦截（未实现，不在本类承诺内）。
+ * 守卫只管**这次导航的目标 URL**。页面加载后经 JS/meta-refresh 发起的后续请求由
+ * {@link BrowserRequestGuard}（CDP `Fetch` / Playwright `route`）逐条拦截；两者共用本类的
+ * 协议白名单与 egress 判定（{@link BrowserNavigationGuard.denyReasonForRequest}），
+ * 不另写一套 SSRF 规则。
  */
 export class BrowserNavigationGuard {
   /**
@@ -61,6 +63,44 @@ export class BrowserNavigationGuard {
     }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
       return `不支持的地址协议（仅 http/https/data）: ${parsed.protocol}`;
+    }
+    const verdict = await EgressPolicy.checkAsync(
+      url,
+      this.options.ssrf === undefined ? {} : { ssrf: this.options.ssrf },
+    );
+    return verdict.blocked ? `egress 拦截: ${verdict.reason}` : undefined;
+  }
+
+  /**
+   * 判定一个**页面内请求**（导航之后的子资源/fetch）是否允许。
+   *
+   * 与 {@link denyReasonOf} 的差异只在协议面：`data:` / `blob:` / `about:` 不产生出站连接，
+   * 放行；`file:` 等本地协议仍拒绝（浏览器会把本地文件渲染进截图/AX 树）；http(s) 仍走
+   * 同一套 egress（字面量 + DNS 解析 + 内网/元数据判定）。
+   *
+   * @param rawUrl 请求地址。
+   * @returns 允许时为 undefined；拒绝时给出可读原因。
+   */
+  public async denyReasonForRequest(rawUrl: string): Promise<string | undefined> {
+    const url = rawUrl.trim();
+    if (url === '') {
+      return '请求地址不能为空';
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      return `非法请求地址: ${url}`;
+    }
+    if (
+      parsed.protocol === 'data:' ||
+      parsed.protocol === 'blob:' ||
+      parsed.protocol === 'about:'
+    ) {
+      return undefined;
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return `不支持的请求协议（仅 http/https/data/blob/about）: ${parsed.protocol}`;
     }
     const verdict = await EgressPolicy.checkAsync(
       url,

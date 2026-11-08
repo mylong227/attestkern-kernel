@@ -31,6 +31,7 @@ import type {
 import { BrowserObservations } from './browserObservations.ts';
 import { CdpBrowserActions } from './cdpBrowserActions.ts';
 import { BrowserNavigationGuard } from './browserNavigationGuard.ts';
+import { BrowserRequestGuard } from './browserRequestGuard.ts';
 import type { SsrfOptions } from '../../../contracts/ports/security/ssrfOptions.ts';
 
 /**
@@ -147,10 +148,14 @@ export class BrowserSession implements BrowserActionPort {
   /** 导航出站守卫（DNS rebinding / 内网 / 云元数据 / file: 协议统一在此拒绝）。 */
   private readonly navigation: BrowserNavigationGuard;
 
+  /** 页面内请求守卫（CDP Fetch 域；会话期常驻）。 */
+  private readonly requests: BrowserRequestGuard;
+
   public constructor(private readonly options: BrowserSessionOptions = {}) {
     this.navigation = new BrowserNavigationGuard(
       options.ssrf === undefined ? {} : { ssrf: options.ssrf },
     );
+    this.requests = new BrowserRequestGuard(this.navigation);
   }
 
   /**
@@ -312,6 +317,8 @@ export class BrowserSession implements BrowserActionPort {
       // 但成功时观测数据必须真实可得。
       await client.send('Runtime.enable', {}, this.pageSessionId).catch(() => undefined);
       await client.send('Network.enable', {}, this.pageSessionId).catch(() => undefined);
+      // 2026-11-08：页面内请求也过 egress 守卫（此前只守导航目标，页面脚本可绕道内网）。
+      await this.requests.attachCdp(client, this.pageSessionId);
       client.on('Runtime.consoleAPICalled', (params) => this.observations.console(params));
       client.on('Network.loadingFailed', (params) => this.observations.networkFailure(params));
       client.on('Network.responseReceived', (params) => this.observations.networkStatus(params));

@@ -25,10 +25,19 @@
  *  - 给了信任输入但签名不符 → `signature-invalid` + `ANCHOR_SIGNATURE_INVALID`；
  *  - 只有 imprint 匹配 + 签名在给定信任输入下验证通过，才返回 `verified`。
  *
+ * ## 证书链（2026-11-08 起）
+ *
+ * `trust.kind === 'chain'` 时先经 {@link Rfc3161CertificateChain} 校验：信任根显式固定、
+ * 逐级签名、genTime 时刻有效期、叶子 EKU `id-kp-timeStamping`（critical）、keyUsage、
+ * 可选 TSA policy 名单。链不通过 ⇒ `untrusted`（`chainChecked:true / chainTrusted:false`），
+ * 不会降级成「只验签名」。`spki` / `certificate` 两种单证书输入保持原语义（不做链校验，
+ * 由调用方自行固定钥匙——适合自建 TSA 与测试）。
+ *
  * ## 明确**不**验证（见 docs/RECEIPTS.md §3）
  *
- *  - TSA 证书链 / 有效期 / CRL / OCSP（信任输入由调用方**带外**指定，签发方无权指定）；
- *  - TSA policy、EKU（id-kp-timeStamping）、时间精度声明、nonce 回验。
+ *  - CRL / OCSP 吊销查询（离线复核器不出网）；
+ *  - 完整 RFC 5280 证书策略链 / 名称约束；
+ *  - nonce 回验（令牌本身不携带调用方 nonce）。
  *
  * 所有解析都有深度/节点/字节上限；`verify` 不向外抛裸异常，畸形输入一律转成结构化问题。
  */
@@ -47,6 +56,10 @@ import type {
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { DerElement } from './derElement.ts';
 import { DerError } from './derError.ts';
+import {
+  Rfc3161CertificateChain,
+  type Rfc3161ChainInput,
+} from './rfc3161CertificateChain.ts';
 import {
   Rfc3161Oids,
   type Rfc3161HashAlgorithm,
@@ -78,11 +91,15 @@ export interface Rfc3161Problem {
  * TSA 信任输入：由**复核方**带外提供，令牌/签发方无权指定。
  *
  * - `spki`：PEM 公钥（自建 TSA、测试或公钥固定场景）；
- * - `certificate`：PEM 证书（用其 `publicKey` 验签；本复核器不校验证书链/有效期）。
+ * - `certificate`：PEM 证书（用其 `publicKey` 验签；本复核器不校验证书链/有效期）；
+ * - `chain`：叶子证书 + 中间链 + **显式固定的信任根**。该形态会执行完整链校验
+ *   （签名链 / genTime 时刻有效期 / TSA EKU / keyUsage / 可选 policy 名单），
+ *   详见 {@link Rfc3161CertificateChain}。
  */
 export type Rfc3161TrustInput =
   | { readonly kind: 'spki'; readonly publicKeyPem: string }
-  | { readonly kind: 'certificate'; readonly certificatePem: string };
+  | { readonly kind: 'certificate'; readonly certificatePem: string }
+  | ({ readonly kind: 'chain' } & Rfc3161ChainInput);
 
 /** 验证选项。 */
 export interface Rfc3161VerifyOptions {
@@ -102,6 +119,10 @@ export interface Rfc3161Verdict {
   readonly signatureChecked: boolean;
   /** 签名验证是否通过（`signatureChecked` 为 true 时才有意义）。 */
   readonly signatureVerified: boolean;
+  /** 是否**执行过**证书链校验（只有 `trust.kind === 'chain'` 时为 true）。 */
+  readonly chainChecked: boolean;
+  /** 证书链是否可信（链、有效期、EKU、keyUsage、policy 全过）。 */
+  readonly chainTrusted: boolean;
   /** 签名者指纹（SPKI DER 的 SHA-256，冒号大写十六进制；有信任输入时给出）。 */
   readonly signerFingerprint?: string | undefined;
   /** 令牌声明的 genTime（原始 UTC GeneralizedTime 文本；未解析到则缺省）。 */
@@ -154,6 +175,9 @@ interface VerdictDraft {
   readonly imprintMatched: boolean;
   readonly signatureChecked: boolean;
   readonly signatureVerified: boolean;
+  /** 链校验事实（缺省 false；只有链形态会置位）。 */
+  readonly chainChecked?: boolean;
+  readonly chainTrusted?: boolean;
   readonly genTime: string | undefined;
   readonly signerFingerprint: string | undefined;
   readonly hashAlgorithmOid: string | undefined;
@@ -301,31 +325,61 @@ export class Rfc3161Verifier {
             {
               code: 'ANCHOR_UNTRUSTED',
               detail:
-                'messageImprint 匹配，但未提供 TSA 信任输入（SPKI/证书）——' +
+                'messageImprint 匹配，但未提供 TSA 信任输入（SPKI/证书/证书链）——' +
                 'CMS 签名未验证，锚定未证明（绝不判 verified）',
             },
           ],
         });
       }
       let material: TrustMaterial;
-      try {
-        material = Rfc3161Verifier.resolveTrust(trust);
-      } catch (error) {
-        return Rfc3161Verifier.draftOf({
-          ...base,
-          status: 'untrusted',
-          imprintMatched: true,
-          signatureChecked: false,
-          signatureVerified: false,
-          signerFingerprint: undefined,
-          problems: [
-            {
-              code: 'ANCHOR_UNTRUSTED',
-              detail: `TSA 信任输入无法使用：${ErrorMessage.of(error)}——签名未验证`,
-            },
-          ],
-        });
+      let chainChecked = false;
+      if (trust.kind === 'chain') {
+        chainChecked = true;
+        const chain = Rfc3161CertificateChain.validate(
+          trust,
+          Rfc3161Verifier.instantOf(tstInfo.genTime),
+          tstInfo.policyOid,
+        );
+        if (!chain.ok || chain.leafKey === undefined || chain.leafFingerprint === undefined) {
+          return Rfc3161Verifier.draftOf({
+            ...base,
+            status: 'untrusted',
+            imprintMatched: true,
+            signatureChecked: false,
+            signatureVerified: false,
+            chainChecked: true,
+            chainTrusted: false,
+            signerFingerprint: undefined,
+            problems: [
+              {
+                code: 'ANCHOR_UNTRUSTED',
+                detail: `TSA 证书链校验未通过：${chain.detail ?? '未知原因'}`,
+              },
+            ],
+          });
+        }
+        material = { key: chain.leafKey, fingerprint: chain.leafFingerprint };
+      } else {
+        try {
+          material = Rfc3161Verifier.resolveTrust(trust);
+        } catch (error) {
+          return Rfc3161Verifier.draftOf({
+            ...base,
+            status: 'untrusted',
+            imprintMatched: true,
+            signatureChecked: false,
+            signatureVerified: false,
+            signerFingerprint: undefined,
+            problems: [
+              {
+                code: 'ANCHOR_UNTRUSTED',
+                detail: `TSA 信任输入无法使用：${ErrorMessage.of(error)}——签名未验证`,
+              },
+            ],
+          });
+        }
       }
+      const chainFacts = chainChecked ? { chainChecked: true, chainTrusted: true } : {};
       if (signedData.signerInfo.signedAttrs !== undefined) {
         const contentDigest = createHash(digestAlgorithm.hash)
           .update(signedData.eContent)
@@ -334,13 +388,13 @@ export class Rfc3161Verifier {
         try {
           messageDigest = Rfc3161Verifier.messageDigestOf(signedData.signerInfo.signedAttrs);
         } catch (error) {
-          return Rfc3161Verifier.signatureInvalid(base, material, {
+          return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
             code: 'ANCHOR_SIGNATURE_INVALID',
             detail: `signedAttrs 不可用：${ErrorMessage.of(error)}`,
           });
         }
         if (!contentDigest.equals(messageDigest)) {
-          return Rfc3161Verifier.signatureInvalid(base, material, {
+          return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
             code: 'ANCHOR_SIGNATURE_INVALID',
             detail:
               'signedAttrs.messageDigest 与 eContent 哈希不符（eContent 被替换）——' +
@@ -359,7 +413,7 @@ export class Rfc3161Verifier {
         signedData.signerInfo.signature,
       );
       if (!signatureVerified) {
-        return Rfc3161Verifier.signatureInvalid(base, material, {
+        return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
           code: 'ANCHOR_SIGNATURE_INVALID',
           detail:
             `CMS 签名验证失败（${signatureAlgorithm.scheme}-${signatureAlgorithm.hash}）——` +
@@ -372,6 +426,7 @@ export class Rfc3161Verifier {
         imprintMatched: true,
         signatureChecked: true,
         signatureVerified: true,
+        ...chainFacts,
         signerFingerprint: material.fingerprint,
         problems: [],
       });
@@ -764,6 +819,7 @@ export class Rfc3161Verifier {
   private static signatureInvalid(
     base: { readonly statusName: string; readonly genTime: string; readonly hashAlgorithmOid: string },
     material: TrustMaterial,
+    chainFacts: { readonly chainChecked?: boolean; readonly chainTrusted?: boolean },
     problem: Rfc3161Problem,
   ): Rfc3161Verdict {
     return Rfc3161Verifier.draftOf({
@@ -772,9 +828,35 @@ export class Rfc3161Verifier {
       imprintMatched: true,
       signatureChecked: true,
       signatureVerified: false,
+      ...chainFacts,
       signerFingerprint: material.fingerprint,
       problems: [problem],
     });
+  }
+
+  /**
+   * 把 TSTInfo.genTime 的 GeneralizedTime 文本解析成时刻（UTC）。
+   *
+   * 证书有效期按**时间戳声明时刻**判定，而不是复核时刻——否则一份 2030 年签发的令牌
+   * 只要 2026 年复核时 TSA 证书还没生效就会被误判无效。
+   * @param genTime GeneralizedTime 原文（`YYYYMMDDHHMMSS[.fff]Z`）。
+   * @returns 时刻（畸形返回 Invalid Date，由调用方 fail-closed）。
+   */
+  private static instantOf(genTime: string): Date {
+    const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.(\d{1,3}))?Z$/u.exec(genTime);
+    if (match === null) return new Date(Number.NaN);
+    const millis = match[7] === undefined ? 0 : Number(match[7].padEnd(3, '0'));
+    return new Date(
+      Date.UTC(
+        Number(match[1]),
+        Number(match[2]) - 1,
+        Number(match[3]),
+        Number(match[4]),
+        Number(match[5]),
+        Number(match[6]),
+        millis,
+      ),
+    );
   }
 
   /**
@@ -809,6 +891,8 @@ export class Rfc3161Verifier {
       imprintMatched: draft.imprintMatched,
       signatureChecked: draft.signatureChecked,
       signatureVerified: draft.signatureVerified,
+      chainChecked: draft.chainChecked ?? false,
+      chainTrusted: draft.chainTrusted ?? false,
       ...(draft.genTime !== undefined ? { genTime: draft.genTime } : {}),
       ...(draft.signerFingerprint !== undefined
         ? { signerFingerprint: draft.signerFingerprint }

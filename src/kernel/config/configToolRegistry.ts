@@ -262,7 +262,11 @@ export class ConfigToolRegistry {
     });
     // 交互式 / 持久 PTY：TTY 环境下把终端交给命令（`stdio: 'inherit'`），非 TTY 一律 fail-closed
     // 并给出可执行原因——补齐「TUI 类命令拿不到真终端」这条腿（2026-09-19 全量收口）。
-    const interactiveShell = new ShellInteractiveTool({ policy: shellPolicy });
+    // 2026-11-08：OS 沙箱包装同样注入交互式支路（此前只有 `shell` 包装，交互式裸跑）。
+    const interactiveShell = new ShellInteractiveTool({
+      policy: shellPolicy,
+      ...(commandWrapper !== undefined ? { commandWrapper } : {}),
+    });
     const reader = new ReadFileTool(ledger);
     const writer = new WriteFileTool(seed.workspaceRoot, ledger);
     // 内容替换编辑（P0，2026-09-19）：模型不必给行号即可改代码；与 write_file/apply_patch 并列。

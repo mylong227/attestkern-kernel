@@ -1,5 +1,28 @@
 ## 0.1.0-alpha.14 — 2026-11-07（审计整改，未 npm publish）
 
+### Added（2026-11-08 夜：剩余项收敛——沙箱执行包装补全 / RFC3161 证书链）
+
+- **`shell_interactive` 补上 OS 沙箱命令包装**：此前只有 `shell` 经 `commandWrapper` 把命令包进
+  选中后端，`shell_interactive` 只做策略裁决就直通终端——同一个 profile 两条执行路径两种隔离语义。
+  现两条路径都在 `configToolRegistry` 单点注入同一 `commandWrapper`（先按原始命令裁决，再把通过的
+  文本包进沙箱）；新增 `tests/unit/shellSandboxWrapping.test.ts`（4 例：包装生效 / 策略拒绝不包装 /
+  交互式包装 / 未注入零变更）。顺带修正 `SandboxManager.EXECUTION_UNWIRED` 与 `src/sandbox.ts` 的
+  过期注释（集合已为空 = 已接线；本机可用性另由能力表与各后端 `probe()` 如实描述）。
+- **RFC3161 证书链校验**（`Rfc3161CertificateChain`，经 `./receipts` 导出）：`trust.kind:'chain'`
+  提供叶子 + 中间链 + **显式固定信任根**，校验逐级签名、**genTime 时刻**有效期、叶子 EKU
+  `id-kp-timeStamping`（必须 critical）、keyUsage（digitalSignature / nonRepudiation）、叶子非 CA、
+  可选 TSA policy 名单；信任根为空即 fail-closed，令牌自带自签根不算数。untrusted 结论不降级为
+  「只验签名」：`chainChecked/chainTrusted` 与 `signatureChecked/signatureVerified` 分层上报。
+  判据 `tests/unit/rfc3161Chain.test.ts`（11 例，用 `tests/unit/rfc3161CertificateFixture.ts`
+  手写 DER 生成真实证书链、node:crypto 真签名）；仍不验 CRL/OCSP 与完整 RFC 5280 策略链
+  （离线复核器不出网，见 RECEIPTS §3）。
+- **浏览器页面内请求拦截**（`BrowserRequestGuard`）：导航守卫此前只判 `goto` 目标 URL，页面脚本
+  随后访问内网/云元数据完全绕过。现 CDP `Fetch`（Request 阶段逐条 `continueRequest` /
+  `failRequest(BlockedByClient)`）与 Playwright `page.route` 两条引擎都过同一套 egress 判定；
+  `data:`/`blob:`/`about:` 放行（不产生出站），`file:` 等本地协议拒绝；判定异常 fail-closed；
+  同 URL 判定在单会话内缓存（上限 1024）。`Fetch` 域不可用时如实 warn 并返回 false（导航层
+  守卫仍生效，不假装已拦截）。判据 `tests/unit/browserRequestGuard.test.ts`（6 例）。
+
 ### Added（2026-11-08 傍晚：跨仓消费契约 + APP 收敛，不涉及包内容）
 
 - **跨仓门禁增加 TS 消费层**（`scripts/lib/appContractCheck.mjs`，`AppContractCheck`）：

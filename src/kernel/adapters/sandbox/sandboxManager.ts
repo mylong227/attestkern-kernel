@@ -33,9 +33,16 @@ export type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sa
  */
 export class SandboxManager {
   /**
-   * OS 级 profile 的执行包装尚未接进 ShellProcessRunner：这些后端当前只做**裁决**，
-   * 命令仍按普通 shell 执行。选择它们不能得到真正的 OS 隔离，故 CLI 必须在启动时拒绝，
-   * 而不是让用户以为“开了 bwrap/landlock 就隔离了”（2026-10-18 审查）。
+   * 已声明 `wrapCommand`、但**执行包装未接线**的 profile 集合（能力自述面）。
+   *
+   * 2026-11-08 起为**空集**：`shell` 与 `shell_interactive` 两条执行路径都在
+   * `configToolRegistry` 单点注入 `commandWrapper`；容器 / 远程插件另经 `wrapCommand` /
+   * `wrapArgv` 启动。保留这个查询面是因为宿主（doctor / CLI 启动检查）要用它表达
+   * 「选了 profile 却只裁决、不隔离」这一失败模式——集合变化即能力变化，调用方无需改动。
+   *
+   * 注意：空集只表示**接线存在**，不表示**本机可用**——bwrap 未安装、landlock 无 helper、
+   * container 无运行时等由各后端 `probe()` 与 `SandboxCapabilityTable` 如实描述，
+   * 且包装时刻 fail-closed（抛错/拒绝），绝不静默回退到策略档。
    */
   public static readonly EXECUTION_UNWIRED: ReadonlySet<SandboxProfile> = new Set<SandboxProfile>();
   /** 后端注册表：profile 名 → 工厂（延迟实例化）。 */

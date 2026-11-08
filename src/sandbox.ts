@@ -10,8 +10,10 @@
  *    不依赖 shell 包装；需要 omni-cli 内核二进制。
  *  - `LinuxLandlockSandbox`：进程级内核强制；probe() 四条件全过才可用。
  *  - `LinuxBwrapSandbox` / `LinuxUnshareSandbox` / `ContainerSandbox` 等命令包装类：
- *    裁决可用，但 **shell 执行包装未接线**（SandboxManager 2026-10-18 审查）——
- *    选择它们不等于命令真的跑在隔离里；能力表（`SandboxCapabilityTable`）逐条如实描述。
+ *    裁决可用，且 **`shell` / `shell_interactive` 两条执行路径都经 `wrapCommand` 接线**
+ *    （2026-11-08 起交互式支路不再裸跑）；但「本机能否真跑」由各后端 `probe()` 与
+ *    能力表（`SandboxCapabilityTable`）逐条如实描述——后端不可用时 fail-closed，
+ *    绝不静默回退到策略档。
  *  - `PolicySandbox`：危险命令黑名单 + 工作区白名单——**策略层，不是隔离**。
  *  - `IsolationLadder`（M9 接线）：资产执行的四档信任-隔离阶梯（in-process / vm /
  *    os-sandbox / wasm），实现 `IsolationPort`；`os-sandbox` 与 `wasm` 档需宿主注入

@@ -11,6 +11,10 @@ import type {
 } from '../../../contracts/ports/tool/browserAction.ts';
 import type { SsrfOptions } from '../../../contracts/ports/security/ssrfOptions.ts';
 import { BrowserNavigationGuard } from './browserNavigationGuard.ts';
+import {
+  BrowserRequestGuard,
+  type PlaywrightRouteCapablePage,
+} from './browserRequestGuard.ts';
 
 /** 本地最小结构：避免 `import type` 把 optional 依赖变成编译期硬依赖。 */
 interface PlaywrightLocator {
@@ -110,6 +114,9 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
   /** 导航出站守卫（DNS rebinding / 内网 / 云元数据 / file: 协议统一在此拒绝）。 */
   private readonly navigation: BrowserNavigationGuard;
 
+  /** 页面内请求守卫（Playwright route；page 复用期间常驻）。 */
+  private readonly requests: BrowserRequestGuard;
+
   /**
    * @param options 浏览器可执行文件/headless 选项。
    */
@@ -117,6 +124,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     this.navigation = new BrowserNavigationGuard(
       options.ssrf === undefined ? {} : { ssrf: options.ssrf },
     );
+    this.requests = new BrowserRequestGuard(this.navigation);
   }
 
   /**
@@ -217,6 +225,8 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     })) as PlaywrightBrowser;
     this.context = await this.browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await this.context.newPage();
+    // 2026-11-08：页面内请求也过 egress 守卫（route 拦截子资源 / fetch / XHR）。
+    await this.requests.attachPlaywright(page as unknown as PlaywrightRouteCapablePage);
     this.attachObservers(page);
     this.page = page;
     return page;

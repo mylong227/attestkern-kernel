@@ -123,7 +123,11 @@ JCS(交付对象) → gzip（缺省开）→ [口令加密: scrypt(N=2^15,r=8,p=
 - 用调用方**带外**提供的 TSA 信任输入验证 CMS 签名（RSA-PKCS#1 v1.5 / ECDSA）。
 
 ```ts
-// 复核方从自己信任的通道拿 TSA SPKI PEM（或证书 PEM），不采信包内材料
+// 复核方从自己信任的通道拿 TSA 信任材料，不采信包内材料：
+//  A) 公钥固定：{ kind: 'spki', publicKeyPem }
+//  B) 单证书：  { kind: 'certificate', certificatePem }（只验签，不校链）
+//  C) 证书链：  { kind: 'chain', certificatePem, chainPem, trustedRoots, policies? }
+//     → 逐级签名 + genTime 时刻有效期 + EKU(critical) + keyUsage + 可选 policy
 const verdict = AuditPacks.verify(pack, receiptTrust, undefined, {
   kind: 'spki',
   publicKeyPem: tsaSpkiPem,
@@ -138,9 +142,15 @@ ECDSA）⇒ `ANCHOR_UNSUPPORTED_HASH`，没给信任输入 ⇒ `ANCHOR_UNTRUSTED
 （`anchored:false`）。`anchorTokenContainsDigest` 现在表示「解析出的 imprint 等于
 载荷摘要」——`token = base64(digest)` 这类伪造令牌为 false。
 
-**不验证**（如实清单）：TSA 证书链 / 有效期 / CRL / OCSP；TSA policy 与
-EKU(id-kp-timeStamping)；nonce 回验与时间精度声明。信任输入是复核方的信任决策：
-给了 SPKI/证书只证明「该密钥签了这份 TSTInfo」，不证明该密钥属于合规 TSA。
+**链校验（2026-11-08 起）**：kind:'chain' 会验证 TSA 证书链（签名链 / genTime 时刻
+有效期 / EKU id-kp-timeStamping 且 critical / keyUsage / 可选 policy 名单 / 叶子非 CA），
+信任根必须由复核方**显式固定**（	rustedRoots），令牌自带的自签根不算数。
+
+**仍不验证**（如实清单）：CRL / OCSP 吊销查询（离线复核器不出网）；完整 RFC 5280
+证书策略链；nonce 回验与时间精度声明。
+
+用 spki / certificate 两种单证书输入时保持原语义：只证明「该密钥签了这份
+TSTInfo」，不证明该密钥属于合规 TSA——要做链校验请用 kind:'chain'。
 独立 CLI（`scripts/verifyReceipts.mjs`）尚未接入该验证器，仍把非空 anchors 记为
 `anchored`——以 kernel 复核器为准（见 §3）。
 
@@ -163,7 +173,7 @@ EKU(id-kp-timeStamping)；nonce 回验与时间精度声明。信任输入是复
 
 | 项 | 草案要求 | 现状 | 补齐路径 |
 | -- | -------- | ---- | -------- |
-| **RFC 3161 令牌完整验证** | 复核时验 CMS 签名与 TSA 证书链 | **已实现**：TimeStampResp/TSTInfo/CMS 解析 + imprint 重算 + CMS 签名验签（信任输入由复核方给 SPKI/证书，§1.7）；**未实现**：证书链/有效期/CRL/OCSP、TSA policy/EKU、nonce 与时间精度；独立 CLI 仍未接入验签器（只核 anchors 非空） | 证书链校验需要 CA/CRL 信任材料与策略；CLI 接入需先把 `Rfc3161Verifier` 暴露到脚本可 import 的稳定面 |
+| **RFC 3161 令牌完整验证** | 复核时验 CMS 签名与 TSA 证书链 | **已实现**：TimeStampResp/TSTInfo/CMS 解析 + imprint 重算 + CMS 签名验签 + **证书链**（`kind:'chain'`：逐级签名 / genTime 时刻有效期 / EKU critical / keyUsage / 可选 policy / 叶子非 CA，§1.7）；**未实现**：CRL/OCSP 吊销、完整 RFC 5280 策略链、nonce 与时间精度；独立 CLI 仍未接入验签器（只核 anchors 非空） | 吊销结论由调用方带外提供（离线复核器不出网）；CLI 接入需先把 `Rfc3161Verifier` 暴露到脚本可 import 的稳定面 |
 | **保留期（retention）** | 法规下限（EU ≥6 个月，HIPAA 6 年） | 无——存储策略属使用方 | 提供 pack 导出 + 文档建议；不代管存储 |
 | **witness quorum** | 多见证人锚定 | 单 TSA | `AnchorPort` 已是数组语义，扩展为多源聚合即可 |
 | **counterparty binding** | `counterparty_binding.envelope_hash`（跨 agent 委托绑定） | 无 | A2A 按 v1.0 重基时一并设计 |

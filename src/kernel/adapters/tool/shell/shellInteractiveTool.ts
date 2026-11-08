@@ -55,7 +55,15 @@ export interface ShellInteractiveToolOptions {
   /** PTY 探测输入（可选；测试注入以脱离真终端）。 */
   readonly probe?: PtyProbe | undefined;
   /** 执行器（缺省真 spawn + `stdio: 'inherit'`；测试可注入假实现）。 */
-  readonly executor?: ShellInteractiveExecutor;
+  readonly executor?: Pick<ShellInteractiveExecutor, 'run'>;
+  /**
+   * OS 沙箱命令包装（可选）：与 {@link ShellTool} 同一注入面。
+   *
+   * 为什么必须有（2026-11-08 收口）：交互式这条支路原先**只有策略裁决、没有命令包装**——
+   * 选了 bwrap/seatbelt 的用户用 `shell_interactive` 执行命令时，命令仍在宿主上裸跑。
+   * 包装在策略与裁决之后应用（先按原始命令裁决，再把裁决通过的文本包进沙箱）。
+   */
+  readonly commandWrapper?: ((command: string, cwd: string) => string) | undefined;
 }
 
 /**
@@ -84,7 +92,9 @@ export class ShellInteractiveTool {
   /** PTY 探测输入。 */
   private readonly probe: PtyProbe | undefined;
   /** 交互式执行器。 */
-  private readonly executor: ShellInteractiveExecutor;
+  private readonly executor: Pick<ShellInteractiveExecutor, 'run'>;
+  /** OS 沙箱命令包装（未注入时为空，命令按原样执行）。 */
+  private readonly commandWrapper: ShellInteractiveToolOptions['commandWrapper'];
 
   /**
    * @param options 工具选项（超时/长度上限、可选裁决器与策略、探测输入与执行器）。
@@ -100,6 +110,7 @@ export class ShellInteractiveTool {
     this.policy = options.policy ?? new ShellCommandPolicy();
     this.probe = options.probe;
     this.executor = options.executor ?? new ShellInteractiveExecutor();
+    this.commandWrapper = options.commandWrapper;
   }
 
   /** 工具定义。 */
@@ -155,12 +166,6 @@ export class ShellInteractiveTool {
     }
 
     const report = this.capability();
-    const argv = PtyCapability.argvOf(command, report);
-    if (argv === null) {
-      // fail-closed：无 TTY 且无 `script` ⇒ 明确失败，绝不退化成管道执行（那会让交互式命令挂死整轮）。
-      return this.failure(call.id, report.reason);
-    }
-
     const cwd = context.workspaceRoot !== '' ? context.workspaceRoot : undefined;
     if (cwd === undefined) {
       log.warn('shellInteractive.noWorkspaceRoot', {
@@ -168,6 +173,15 @@ export class ShellInteractiveTool {
         hint: '未注入 workspaceRoot，命令将继承进程工作目录',
       });
     }
+    // 顺序与 shell 工具一致：先按**原始命令**过策略/裁决，再把通过的文本包进 OS 沙箱。
+    // 包装后仍走 PTY 分级（bwrap/seatbelt 的包装文本同样能交给 `script -qec` / 交互 shell）。
+    const executable = this.commandWrapper?.(command, cwd ?? process.cwd()) ?? command;
+    const argv = PtyCapability.argvOf(executable, report);
+    if (argv === null) {
+      // fail-closed：无 TTY 且无 `script` ⇒ 明确失败，绝不退化成管道执行（那会让交互式命令挂死整轮）。
+      return this.failure(call.id, report.reason);
+    }
+
     const timeoutMs = this.effectiveTimeout(call.arguments['timeout_ms']);
     try {
       const outcome = await this.executor.run(argv.bin, argv.args, {
