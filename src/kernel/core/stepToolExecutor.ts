@@ -1,4 +1,5 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import type { ToolContext, ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { ToolGate, MUTATING_TOOLS, REPO_MAP_INVALIDATING_TOOLS } from './toolGate.ts';
 import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
@@ -213,8 +214,7 @@ export class StepToolExecutor {
       log.warn('tool.provenance.shadow_blocked', { tool: call.name, callId: call.id });
       return false;
     }
-    const reason =
-      'SEC-03 来源追踪：该写类工具参数包含外部不可信工具输出片段，已拒绝（OMNI_PROVENANCE_GUARD=enforce）。';
+    const reason = HarnessTexts.runtime('provenanceGuardReject');
     log.warn('tool.provenance.blocked', { tool: call.name, callId: call.id });
     this.stager.stage(call.id, {
       kind: 'toolCall',
@@ -247,7 +247,7 @@ export class StepToolExecutor {
       return {
         callId: call.id,
         ok: false,
-        error: `工具门禁异常，已按 fail-closed 拒绝执行：${detail}`,
+        error: HarnessTexts.runtime('toolGateException', { detail }),
         errorCode: 'policy-denial',
       };
     }
@@ -274,7 +274,7 @@ export class StepToolExecutor {
     // 空参数继续执行 `write_file`/`shell` 是比"报错"危险得多的失败方向；让模型看到具体原因，
     // 下一轮自行重发合法参数。这一步不触发审批/沙箱/资源锁，也不产生任何副作用。
     if (call.parseError !== undefined) {
-      const reason = `工具参数解析失败，已拒绝执行：${call.parseError}。请重新发起该工具调用并给出合法 JSON 参数。`;
+      const reason = HarnessTexts.runtime('toolArgsParseFailed', { reason: call.parseError });
       log.warn('tool.parse_error', { tool: call.name, callId: call.id });
       this.stager.stage(call.id, {
         kind: 'toolCall',
@@ -377,7 +377,7 @@ export class StepToolExecutor {
           // 兜底配对：链路异常（pre 钩子抛错 / 工具端口抛错 / 外溢落盘失败等）必须让模型
           // 看到一条失败结果，绝不留孤儿 tool_call（否则下一步请求 HTTP 400）。
           const message = ErrorMessage.of(error);
-          const text = `工具执行异常: ${message}`;
+          const text = HarnessTexts.runtime('toolExecutionError', { message });
           log.warn('tool.call.failed', { tool: call.name, callId: call.id, error: message });
           this.stager.stage(call.id, {
             kind: 'toolResult',
@@ -411,7 +411,7 @@ export class StepToolExecutor {
     }
     const entry = this.poisonStreak.get(toolName) ?? { count: 0, lastError: '' };
     entry.count += 1;
-    entry.lastError = (errorText ?? '未知错误').slice(0, 160);
+    entry.lastError = (errorText ?? HarnessTexts.runtime('unknownToolError')).slice(0, 160);
     this.poisonStreak.set(toolName, entry);
   }
 
@@ -424,8 +424,11 @@ export class StepToolExecutor {
     for (const [tool, { count, lastError }] of this.poisonStreak) {
       if (count >= StepToolExecutor.POISON_THRESHOLD) {
         notices.push(
-          `【工具异常】${tool} 已连续失败 ${String(count)} 次（最近错误：${lastError}）。` +
-            '请先诊断根因：检查参数是否越界/资源是否存在、换用其它工具，或向用户说明障碍——不要原样重试。',
+          HarnessTexts.runtime('poisonToolNotice', {
+            tool,
+            count: String(count),
+            error: lastError,
+          }),
         );
       }
     }
@@ -456,8 +459,11 @@ export class StepToolExecutor {
       }
       const reason =
         error instanceof LockError
-          ? `资源域等待被取消（${call.name}）：${error.message}`
-          : `资源域获取失败（${call.name}）：${ErrorMessage.of(error)}`;
+          ? HarnessTexts.runtime('resourceLockCancelled', { tool: call.name, message: error.message })
+          : HarnessTexts.runtime('resourceLockFailed', {
+              tool: call.name,
+              error: ErrorMessage.of(error),
+            });
       log.warn('tool.resource.acquire_failed', { tool: call.name, callId: call.id, error: reason });
       this.stager.stage(call.id, {
         kind: 'toolResult',
@@ -586,7 +592,8 @@ export class StepToolExecutor {
    * @returns 无返回值。
    */
   private recordRollbackTombstone(call: ToolCall, result: ToolResult, sessionId: string): void {
-    const note = result.output ?? result.error ?? `已回滚（调用 ${call.id}）`;
+    const note =
+      result.output ?? result.error ?? HarnessTexts.runtime('rollbackNote', { callId: call.id });
     this.stager.stage(call.id, {
       kind: 'rollback',
       run: () => this.deps.recorder.rollback(call.id, result.ok, note),

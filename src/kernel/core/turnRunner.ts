@@ -1,4 +1,5 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool.ts';
 import type { CompletionGate, VerificationState } from '../../contracts/ports/runtime/completionGate.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
@@ -275,7 +276,7 @@ export class TurnRunner {
     } catch (err) {
       if (err instanceof BudgetExceededError) {
         log.warn('turn.budget_exceeded', { steps, usageTokens });
-        this.recorder.system('【预算熔断】模型调用成本已达硬预算上限，本回合停止步进。');
+        this.recorder.system(HarnessTexts.runtime('budgetExceededNotice'));
         return { outcome: 'empty', budgetExceeded: true };
       }
       // M19-b：可重试的模型错误（429/5xx/网络抖动，模型层退避已耗尽）不再杀死整个回合——
@@ -292,8 +293,11 @@ export class TurnRunner {
           status: err.status,
         });
         this.recorder.system(
-          `【模型瞬时错误】${err.message}——模型层退避重试已耗尽，正在重试本步` +
-            `（${String(this.stepRetries)}/${String(TurnRunner.MAX_STEP_RETRIES)}）。`,
+          HarnessTexts.runtime('stepRetryNotice', {
+            message: err.message,
+            attempt: String(this.stepRetries),
+            max: String(TurnRunner.MAX_STEP_RETRIES),
+          }),
         );
         return this.stepOnce(context, steps, usageTokens);
       }
@@ -429,15 +433,19 @@ export class TurnRunner {
         softBudget: this.softTokenBudget,
       });
       this.recorder.system(
-        `【预算提醒】本回合 token 用量（${usageTokens}）已达软预算（${this.softTokenBudget}）。` +
-          '请开始收尾：优先完成当前验证并总结，不要开启新的探索方向；' +
-          '若任务确实未完成，请在总结中明确剩余项与阻塞点。',
+        HarnessTexts.runtime('softBudgetNotice', {
+          usage: String(usageTokens),
+          budget: String(this.softTokenBudget),
+        }),
       );
     }
     if (this.tokenBudget > 0 && usageTokens >= this.tokenBudget) {
       log.warn('turn.token_budget_reached', { steps, usageTokens, budget: this.tokenBudget });
       this.recorder.system(
-        `【预算】本回合 token 用量（${usageTokens}）已达预算上限（${this.tokenBudget}），停止步进。`,
+        HarnessTexts.runtime('hardBudgetNotice', {
+          usage: String(usageTokens),
+          budget: String(this.tokenBudget),
+        }),
       );
       return { stop: true, softNudged: nudged };
     }

@@ -185,5 +185,26 @@
   "context": {
     "messageTrimmed": "{head}\n…（单条消息过长，中段已裁剪 {count} 字符；如需全文请重新读取源文件/分段发送）…\n{tail}",
     "toolResultTrimmed": "{head}\n…（工具结果中段已裁剪 {count} 字符）…\n{tail}"
+  },
+  "runtime": {
+    "budgetExceededNotice": "【预算熔断】模型调用成本已达硬预算上限，本回合停止步进。",
+    "stepRetryNotice": "【模型瞬时错误】{message}——模型层退避重试已耗尽，正在重试本步（{attempt}/{max}）。",
+    "softBudgetNotice": "【预算提醒】本回合 token 用量（{usage}）已达软预算（{budget}）。请开始收尾：优先完成当前验证并总结，不要开启新的探索方向；若任务确实未完成，请在总结中明确剩余项与阻塞点。",
+    "hardBudgetNotice": "【预算】本回合 token 用量（{usage}）已达预算上限（{budget}），停止步进。",
+    "outputTruncatedNotice": "【输出截断】模型输出达到 token 上限，正在续写（{recoveries}/{max}）。",
+    "continuationPrompt": "Output token limit hit. Resume directly from the exact point where you stopped. Do not repeat completed work and do not restate the plan; continue the same deliverable.",
+    "contextOverflowNotice": "【上下文超窗】端点拒绝请求，正在强制压缩后重试。",
+    "modelOverloadNotice": "【模型过载】主模型不可用，切换到备用模型 {fallback} 重试。",
+    "unknownToolError": "未知错误",
+    "poisonToolNotice": "【工具异常】{tool} 已连续失败 {count} 次（最近错误：{error}）。请先诊断根因：检查参数是否越界/资源是否存在、换用其它工具，或向用户说明障碍——不要原样重试。",
+    "finalizeHandoffPrompt": "【系统提示】本回合即将结束（预算/行为护栏/显式步数上限之一触发），现在**不要再调用工具**。请按顺序做两件事：① 把**已经完成但尚未落盘**的改动逐条写清——文件路径 + 完整内容或补丁；② 再给出结论与剩余工作。**不要让已做的分析只停留在文字里**：下一步会照这份交接直接落盘。",
+    "outputTruncatedExhausted": "【输出截断】续写次数已用尽，输出仍不完整；本步不执行任何半截工具调用，请缩小任务或提高输出上限。",
+    "provenanceGuardReject": "SEC-03 来源追踪：该写类工具参数包含外部不可信工具输出片段，已拒绝（OMNI_PROVENANCE_GUARD=enforce）。",
+    "toolGateException": "工具门禁异常，已按 fail-closed 拒绝执行：{detail}",
+    "toolArgsParseFailed": "工具参数解析失败，已拒绝执行：{reason}。请重新发起该工具调用并给出合法 JSON 参数。",
+    "toolExecutionError": "工具执行异常: {message}",
+    "resourceLockCancelled": "资源域等待被取消（{tool}）：{message}",
+    "resourceLockFailed": "资源域获取失败（{tool}）：{error}",
+    "rollbackNote": "已回滚（调用 {callId}）"
   }
 }

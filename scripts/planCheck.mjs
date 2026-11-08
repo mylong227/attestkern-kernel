@@ -914,6 +914,7 @@ const GATES = {
       const execution = read('src/kernel/core/loop/toolExecutionGuard.ts');
       const contextBuilder = read('src/kernel/core/stepContextBuilder.ts');
       const auditTest = read('tests/unit/agentLoopAudit.test.ts');
+      const harnessTexts = read('defaults/harness-texts.json');
       const resilienceTest = read('tests/unit/loopResilience.test.ts');
       const fallbackWired =
         factory.includes('fallbackModel: partial.fallbackModel') &&
@@ -927,9 +928,10 @@ const GATES = {
         // M19-a：重试与熔断默认开（显式 false 才关）
         configBuilder.includes('modelRetry !== false') &&
         configBuilder.includes('modelCircuitBreaker !== false') &&
-        // M19-b：步级可重试恢复（回合内限额重试）
+        // M19-b：步级可重试恢复（回合内限额重试；文案在 defaults/harness-texts.json#runtime）
         turnRunner.includes('MAX_STEP_RETRIES') &&
-        turnRunner.includes('【模型瞬时错误】') &&
+        turnRunner.includes("runtime('stepRetryNotice'") &&
+        harnessTexts.includes('stepRetryNotice') &&
         auditTest.includes('G2. 步级重试超限') &&
         // M19-c：过载降级装配（死代码接通）
         fallbackWired &&

@@ -1,4 +1,5 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import type { ToolContext, ToolCall, ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import type {
   ModelContextSnapshot,
@@ -192,10 +193,7 @@ export class StepRunner {
         ...base,
         {
           role: 'user',
-          content:
-            '【系统提示】本回合即将结束（预算/行为护栏/显式步数上限之一触发），现在**不要再调用工具**。' +
-            '请按顺序做两件事：① 把**已经完成但尚未落盘**的改动逐条写清——文件路径 + 完整内容或补丁；' +
-            '② 再给出结论与剩余工作。**不要让已做的分析只停留在文字里**：下一步会照这份交接直接落盘。',
+          content: HarnessTexts.runtime('finalizeHandoffPrompt'),
         },
       ];
       // 取消信号透传：`finalize` 是「跑满 maxSteps」时的必然路径，恰恰是已经烧完一整轮 token、
@@ -272,16 +270,17 @@ export class StepRunner {
       recoveries += 1;
       log.warn('model.output.truncated', { recoveries, maxRecoveries });
       this.deps.recorder.system(
-        `【输出截断】模型输出达到 token 上限，正在续写（${String(recoveries)}/${String(maxRecoveries)}）。`,
+        HarnessTexts.runtime('outputTruncatedNotice', {
+          recoveries: String(recoveries),
+          max: String(maxRecoveries),
+        }),
       );
       const continuation: ModelMessage[] = [
         ...messages,
         { role: 'assistant', content: partial },
         {
           role: 'user',
-          content:
-            'Output token limit hit. Resume directly from the exact point where you stopped. ' +
-            'Do not repeat completed work and do not restate the plan; continue the same deliverable.',
+          content: HarnessTexts.runtime('continuationPrompt'),
         },
       ];
       messages = continuation;
@@ -295,9 +294,7 @@ export class StepRunner {
     if (ModelFinishReasons.isTruncated(finishReason)) {
       // 续写次数用尽仍截断：如实保留 finishReason，但**绝不执行半截工具调用**（参数可能不完整）。
       log.warn('model.output.truncated_exhausted', { recoveries, maxRecoveries });
-      this.deps.recorder.system(
-        '【输出截断】续写次数已用尽，输出仍不完整；本步不执行任何半截工具调用，请缩小任务或提高输出上限。',
-      );
+      this.deps.recorder.system(HarnessTexts.runtime('outputTruncatedExhausted'));
       output = { ...output, toolCalls: undefined };
     }
     return {
@@ -328,7 +325,7 @@ export class StepRunner {
     } catch (error) {
       if (StepRunner.isPromptTooLong(error) && this.deps.compactor !== undefined) {
         log.warn('model.context_overflow.recovering', { messageCount: messages.length });
-        this.deps.recorder.system('【上下文超窗】端点拒绝请求，正在强制压缩后重试。');
+        this.deps.recorder.system(HarnessTexts.runtime('contextOverflowNotice'));
         const forced = await this.contextBuilder.buildMessages({ tools }, true);
         this.lastContext = this.snapshotOf(forced, tools);
         return await this.invoke(this.deps.model, forced, tools);
@@ -336,7 +333,7 @@ export class StepRunner {
       if (StepRunner.isOverload(error) && this.deps.fallbackModel !== undefined) {
         log.warn('model.overload.fallback', { fallback: this.deps.fallbackModel.name });
         this.deps.recorder.system(
-          `【模型过载】主模型不可用，切换到备用模型 ${this.deps.fallbackModel.name} 重试。`,
+          HarnessTexts.runtime('modelOverloadNotice', { fallback: this.deps.fallbackModel.name }),
         );
         return await this.invoke(this.deps.fallbackModel, messages, tools);
       }

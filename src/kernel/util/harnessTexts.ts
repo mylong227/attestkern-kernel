@@ -81,6 +81,27 @@ const harnessTextsShape = Shape.objectOf({
     messageTrimmed: Shape.isString,
     toolResultTrimmed: Shape.isString,
   }),
+  runtime: Shape.objectOf({
+    budgetExceededNotice: Shape.isString,
+    stepRetryNotice: Shape.isString,
+    softBudgetNotice: Shape.isString,
+    hardBudgetNotice: Shape.isString,
+    outputTruncatedNotice: Shape.isString,
+    continuationPrompt: Shape.isString,
+    contextOverflowNotice: Shape.isString,
+    modelOverloadNotice: Shape.isString,
+    unknownToolError: Shape.isString,
+    poisonToolNotice: Shape.isString,
+    finalizeHandoffPrompt: Shape.isString,
+    outputTruncatedExhausted: Shape.isString,
+    provenanceGuardReject: Shape.isString,
+    toolGateException: Shape.isString,
+    toolArgsParseFailed: Shape.isString,
+    toolExecutionError: Shape.isString,
+    resourceLockCancelled: Shape.isString,
+    resourceLockFailed: Shape.isString,
+    rollbackNote: Shape.isString,
+  }),
 });
 
 /** 从形状守卫提取已收窄类型。 */
@@ -113,6 +134,9 @@ export type ReviewTextKey = keyof HarnessTextsData['review'];
 /** 上下文裁剪提示文案键。 */
 export type ContextTextKey = keyof HarnessTextsData['context'];
 
+/** 运行期注入提示文案键。 */
+export type RuntimeTextKey = keyof HarnessTextsData['runtime'];
+
 /**
  * 内核固定文案目录（`defaults/harness-texts.json`）。
  *
@@ -134,7 +158,7 @@ export class HarnessTexts {
     if (!harnessTextsShape(raw)) {
       throw new Error(
         '内建文案数据形状不符：defaults/harness-texts.json（缺键/错型）。' +
-          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory / review / context 十二段补齐。',
+          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory / review / context / runtime 十三段补齐。',
       );
     }
     HarnessTexts.data = raw;
@@ -225,6 +249,11 @@ export class HarnessTexts {
   /** 上下文裁剪提示文案。 */
   public static context(key: ContextTextKey, values: Record<string, string> = {}): string {
     return HarnessTexts.replace(HarnessTexts.load().context[key], values);
+  }
+
+  /** 运行期注入提示文案。 */
+  public static runtime(key: RuntimeTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().runtime[key], values);
   }
 
   /** 逐行拼接并替换模板变量。 */
