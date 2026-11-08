@@ -1,27 +1,35 @@
 /**
- * 跨仓漂移门禁（2026-11-08 巡检 §6.2）：TS 内核与 Rust 内核共用的危险命令单一真源，
- * 以及 Rust 侧对该真源的读取/结构规则，必须在**同一条可执行门禁**里被核对。
+ * 跨仓漂移门禁（2026-11-08 巡检 §6.2 / §6.3）。
  *
- * 为什么需要：`dangerous-commands.json` 是两仓共用的单一真源（Rust `build.rs` 直接读它），
- * 但两仓 CI 互不触发——JSON 结构、`flagSets` 语义、`build.rs` 的真源路径任何一侧漂移，
- * 都要等到有人手动 `cargo build` 才发现（本仓曾长期指向 M0 拆分后已不存在的路径）。
+ * 内核的「对外契约」横跨两类兄弟仓，本门禁把两类都收在同一条可执行判据里：
  *
- * 判定分三层（缺一不可，逐层 fail-closed）：
- *  1. **真源形状**：JSON 可解析，`patterns` 非空，`flagSets` 每项含 command/label/all（二维数组）；
- *  2. **消费侧契约**：Rust `build.rs` 含 `OMNI_KERNEL_SRC` 与兄弟 checkout 候选路径，
- *     `sandbox.rs` 含 `DANGEROUS_FLAG_SETS` 与 `path_contains`（结构规则 + 组件级路径包含）；
- *  3. **可执行证据**：能跑 `cargo test -p omni-core` 时必须真跑（Rust 结构化/路径判据在同一套测试里）。
+ * 1. **Rust 消费仓**（真源层）：TS 内核与 Rust 内核共用 `dangerous-commands.json` 单一真源，
+ *    Rust 侧 `build.rs` 直接读它。两仓 CI 互不触发——JSON 结构、`flagSets` 语义、真源路径
+ *    任何一侧漂移，都要等有人手动 `cargo build` 才发现（本仓曾长期指向 M0 拆分后已不存在的路径）。
+ *    判定分三层（缺一不可，逐层 fail-closed）：
+ *      a. **真源形状**：JSON 可解析，`patterns` 非空，`flagSets` 每项含 command/label/all（二维数组）；
+ *      b. **消费侧契约**：`build.rs` 含 `OMNI_KERNEL_SRC` 与兄弟 checkout 候选路径，
+ *         `sandbox.rs` 含 `DANGEROUS_FLAG_SETS` 与 `path_contains`；
+ *      c. **可执行证据**：能跑 `cargo test -p omni-core` 时必须真跑。
+ * 2. **TS 应用仓**（消费层，`AppContractCheck`）：应用只能经 `src/host/kernel/` 对接面消费
+ *    内核承诺面——钉定形态 / 安装一致 / 导入闭包 / extensions 影子面四条。内核侧主动核对
+ *    （应用仓自己的 `kernel:check` 只能看到「已安装的包」，看不到内核工作树的最新承诺面）。
  *
- * 缺应用仓时 SKIP（本地/仅内核 CI 的常态）；`OMNI_CROSS_REPO_REQUIRED=1` 时 SKIP 即失败（CI 跨仓 job）。
+ * 缺仓语义：
+ *  - Rust 仓缺失 → SKIP（本地/仅内核 CI 的常态）；`OMNI_CROSS_REPO_REQUIRED=1` 时 SKIP 即失败；
+ *  - TS 应用仓缺失 → SKIP（它不在内核 CI 的 checkout 列表里）；显式设了 `OMNI_APP_REPO`
+ *    或 `OMNI_APP_CONTRACT_REQUIRED=1` 即失败（显式意图必须落地）。
  *
  * 用法：
  *   node scripts/crossRepoCheck.mjs                     # 用默认兄弟目录探测
- *   OMNI_APP_REPO=/path/to/omniharness node scripts/crossRepoCheck.mjs
+ *   OMNI_RUST_REPO=/path/to/omniharness node scripts/crossRepoCheck.mjs
+ *   OMNI_APP_REPO=/path/to/omniharness-app node scripts/crossRepoCheck.mjs
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { AppContractCheck } from './lib/appContractCheck.mjs';
 
 /** 跨仓核对结果（ok / skip / fail）。 */
 const STATUS = Object.freeze({ OK: 'ok', SKIP: 'skip', FAIL: 'fail' });
@@ -29,15 +37,21 @@ const STATUS = Object.freeze({ OK: 'ok', SKIP: 'skip', FAIL: 'fail' });
 /** 真源在 kernel 仓内的相对路径（Rust build.rs 与 TS 侧共用）。 */
 const SOURCE_RELATIVE = join('src', 'kernel', 'adapters', 'sandbox', 'dangerous-commands.json');
 
-/** Rust 消费侧的相对路径（相对应用仓根）。 */
+/** Rust 消费侧的相对路径（相对 Rust 仓根）。 */
 const RUST_BUILD_RELATIVE = join('crates', 'omni-core', 'build.rs');
 const RUST_SANDBOX_RELATIVE = join('crates', 'omni-core', 'src', 'sandbox.rs');
 
+/** 判定「这是 Rust 消费仓」的探针（build.rs 是唯一入口）。 */
+const RUST_PROBE_RELATIVE = RUST_BUILD_RELATIVE;
+
+/** 判定「这是 TS 应用仓」的探针（对接面目录是唯一导入点）。 */
+const APP_PROBE_RELATIVE = join('src', 'host', 'kernel');
+
 /**
- * 跨仓漂移门禁。
+ * 跨仓漂移门禁（Rust 真源层 + TS 消费层）。
  *
- * 依赖以 options 注入，单元测试可在临时目录里覆盖 PASS / SKIP / REQUIRED / 形状漂移 / cargo 失败
- * 五条路径，不需要真实 Rust 工具链。
+ * 依赖以 options 注入，单元测试可在临时目录里覆盖 PASS / SKIP / REQUIRED / 形状漂移 /
+ * cargo 失败 / 应用侧四条契约，不需要真实 Rust 工具链或真实应用仓。
  */
 export class CrossRepoCheck {
   /** 纯静态类：禁止实例化。 */
@@ -50,50 +64,80 @@ export class CrossRepoCheck {
    *
    * @param {object} [options] 注入点。
    * @param {string} [options.kernelRoot] 内核仓根（缺省为脚本上级目录）。
-   * @param {string} [options.appRepo] 应用仓根（缺省按 `OMNI_APP_REPO` → 兄弟目录探测）。
-   * @param {boolean} [options.required] 应用仓缺失时是否失败（缺省读 `OMNI_CROSS_REPO_REQUIRED`）。
+   * @param {string} [options.rustRepo] Rust 消费仓根（缺省按 `OMNI_RUST_REPO` → 兄弟目录探测）。
+   * @param {string} [options.consumerRepo] TS 应用仓根（缺省按 `OMNI_APP_REPO` → 兄弟目录探测）。
+   * @param {boolean} [options.required] Rust 仓缺失时是否失败（缺省读 `OMNI_CROSS_REPO_REQUIRED`）。
+   * @param {boolean} [options.appRequired] 应用仓缺失时是否失败（缺省读 `OMNI_APP_CONTRACT_REQUIRED`）。
    * @param {(path: string) => boolean} [options.exists] 存在性探测（测试注入）。
    * @param {(path: string) => string} [options.readText] 读取文本（测试注入）。
-   * @param {(appRepo: string) => {status: number, tail: string} | 'unavailable'} [options.runCargo]
+   * @param {(rustRepo: string) => {status: number, tail: string} | 'unavailable'} [options.runCargo]
    *   cargo 执行器（测试注入）；`'unavailable'` 表示工具链缺失。
    * @returns {{status: string, problems: string[], notes: string[]}} 核对结果。
    */
   static evaluate(options = {}) {
-    const kernelRoot = resolve(options.kernelRoot ?? resolve(import.meta.dirname, '..'));
-    const exists = options.exists ?? ((path) => existsSync(path));
-    const readText = options.readText ?? ((path) => readFileSync(path, 'utf8'));
-    const runCargo = options.runCargo ?? CrossRepoCheck.cargoRunner;
-    const required = options.required ?? process.env['OMNI_CROSS_REPO_REQUIRED'] === '1';
+    const settings = {
+      kernelRoot: resolve(options.kernelRoot ?? resolve(import.meta.dirname, '..')),
+      exists: options.exists ?? ((path) => existsSync(path)),
+      readText: options.readText ?? ((path) => readFileSync(path, 'utf8')),
+      runCargo: options.runCargo ?? CrossRepoCheck.cargoRunner,
+      required: options.required ?? process.env['OMNI_CROSS_REPO_REQUIRED'] === '1',
+      appRequired: options.appRequired ?? process.env['OMNI_APP_CONTRACT_REQUIRED'] === '1',
+      rustRepo: options.rustRepo,
+      consumerRepo: options.consumerRepo,
+    };
+    const rust = CrossRepoCheck.evaluateRustContract(settings);
+    const consumer = CrossRepoCheck.evaluateConsumerContract(settings);
+    const problems = [...rust.problems, ...consumer.problems];
+    const notes = [...rust.notes, ...consumer.notes];
+    if (rust.status === STATUS.FAIL || consumer.status === STATUS.FAIL) {
+      return { status: STATUS.FAIL, problems, notes };
+    }
+    if (rust.status === STATUS.SKIP && consumer.status === STATUS.SKIP) {
+      return { status: STATUS.SKIP, problems: [], notes };
+    }
+    return { status: STATUS.OK, problems, notes };
+  }
+
+  /**
+   * Rust 真源层：形状 / 消费侧契约 / cargo 证据。
+   *
+   * @param {object} settings 归一后的注入设置。
+   * @returns {{status: string, problems: string[], notes: string[]}} 本层结果。
+   */
+  static evaluateRustContract(settings) {
     const problems = [];
     const notes = [];
-
-    const appRepo = CrossRepoCheck.resolveAppRepo(kernelRoot, options.appRepo, exists);
-    if (appRepo === undefined) {
-      const reason = `未找到应用仓（OMNI_APP_REPO 或兄弟目录 ${CrossRepoCheck.siblingHint(kernelRoot)}）`;
-      if (required) {
+    const rustRepo = CrossRepoCheck.resolveRustRepo(
+      settings.kernelRoot,
+      settings.rustRepo,
+      settings.exists,
+    );
+    if (rustRepo === undefined) {
+      const reason = `未找到 Rust 消费仓（OMNI_RUST_REPO 或兄弟目录 ${CrossRepoCheck.rustSiblingHint(settings.kernelRoot)}）`;
+      if (settings.required) {
         return { status: STATUS.FAIL, problems: [`跨仓门禁被要求执行但${reason}`], notes };
       }
       return { status: STATUS.SKIP, problems: [], notes: [`SKIP —— ${reason}`] };
     }
-    notes.push(`应用仓：${appRepo}`);
+    notes.push(`Rust 消费仓：${rustRepo}`);
 
-    const sourcePath = join(kernelRoot, SOURCE_RELATIVE);
-    if (!exists(sourcePath)) {
+    const sourcePath = join(settings.kernelRoot, SOURCE_RELATIVE);
+    if (!settings.exists(sourcePath)) {
       problems.push(`内核真源缺失：${sourcePath}`);
       return { status: STATUS.FAIL, problems, notes };
     }
-    const source = CrossRepoCheck.checkSource(readText(sourcePath), problems);
+    const source = CrossRepoCheck.checkSource(settings.readText(sourcePath), problems);
     if (source !== undefined) {
       notes.push(`真源：patterns=${String(source.patterns)} / flagSets=${String(source.flagSets)}`);
     }
 
-    const buildPath = join(appRepo, RUST_BUILD_RELATIVE);
-    const sandboxPath = join(appRepo, RUST_SANDBOX_RELATIVE);
-    if (!exists(buildPath) || !exists(sandboxPath)) {
-      problems.push(`应用仓缺少 Rust 消费侧文件：${buildPath} 或 ${sandboxPath}`);
+    const buildPath = join(rustRepo, RUST_BUILD_RELATIVE);
+    const sandboxPath = join(rustRepo, RUST_SANDBOX_RELATIVE);
+    if (!settings.exists(buildPath) || !settings.exists(sandboxPath)) {
+      problems.push(`Rust 消费仓缺少消费侧文件：${buildPath} 或 ${sandboxPath}`);
     } else {
-      const build = readText(buildPath);
-      const sandbox = readText(sandboxPath);
+      const build = settings.readText(buildPath);
+      const sandbox = settings.readText(sandboxPath);
       if (!build.includes('OMNI_KERNEL_SRC')) {
         problems.push('build.rs 不再支持 OMNI_KERNEL_SRC（真源覆盖入口丢失）');
       }
@@ -111,10 +155,10 @@ export class CrossRepoCheck {
       return { status: STATUS.FAIL, problems, notes };
     }
 
-    const cargo = runCargo(appRepo);
+    const cargo = settings.runCargo(rustRepo);
     if (cargo === 'unavailable') {
       const detail = '未找到 cargo：跳过可执行证据（Rust 判据未跑）';
-      if (required) {
+      if (settings.required) {
         return { status: STATUS.FAIL, problems: [`${detail}；REQUIRED 模式下不接受`], notes };
       }
       notes.push(`SKIP —— ${detail}`);
@@ -129,6 +173,35 @@ export class CrossRepoCheck {
     }
     notes.push('cargo test -p omni-core：通过');
     return { status: STATUS.OK, problems: [], notes };
+  }
+
+  /**
+   * TS 消费层：应用仓四条契约（委托 `AppContractCheck`，判据实现只有一份）。
+   *
+   * @param {object} settings 归一后的注入设置。
+   * @returns {{status: string, problems: string[], notes: string[]}} 本层结果。
+   */
+  static evaluateConsumerContract(settings) {
+    const consumerRepo = CrossRepoCheck.resolveConsumerRepo(
+      settings.kernelRoot,
+      settings.consumerRepo,
+      settings.exists,
+    );
+    if (consumerRepo === undefined) {
+      const reason = `未找到 TS 应用仓（OMNI_APP_REPO 或兄弟目录 ${CrossRepoCheck.consumerSiblingHint(settings.kernelRoot)}）`;
+      const explicit = process.env['OMNI_APP_REPO'];
+      if (settings.appRequired || (explicit !== undefined && explicit !== '')) {
+        return { status: STATUS.FAIL, problems: [`应用契约被要求核对但${reason}`], notes: [] };
+      }
+      return { status: STATUS.SKIP, problems: [], notes: [`SKIP —— ${reason}`] };
+    }
+    const result = AppContractCheck.evaluate({
+      kernelRoot: settings.kernelRoot,
+      appRoot: consumerRepo,
+      exists: settings.exists,
+      readText: settings.readText,
+    });
+    return { status: result.status, problems: result.problems, notes: result.notes };
   }
 
   /**
@@ -182,43 +255,74 @@ export class CrossRepoCheck {
   }
 
   /**
-   * 解析应用仓根：显式入参 → 环境变量 → 兄弟目录。
+   * 解析 Rust 消费仓根：显式入参 → `OMNI_RUST_REPO` → 兄弟目录。
    *
    * @param {string} kernelRoot 内核仓根。
    * @param {string | undefined} explicit 显式路径。
    * @param {(path: string) => boolean} exists 存在性探测。
-   * @returns {string | undefined} 含 crates/omni-core 的目录；找不到时 undefined。
+   * @returns {string | undefined} 含 `crates/omni-core/build.rs` 的目录；找不到时 undefined。
    */
-  static resolveAppRepo(kernelRoot, explicit, exists) {
+  static resolveRustRepo(kernelRoot, explicit, exists) {
+    const candidates = [];
+    if (explicit !== undefined && explicit !== '') candidates.push(resolve(explicit));
+    const fromEnv = process.env['OMNI_RUST_REPO'];
+    if (fromEnv !== undefined && fromEnv !== '') candidates.push(resolve(fromEnv));
+    candidates.push(resolve(kernelRoot, '..', 'omniharness'));
+    candidates.push(resolve(kernelRoot, '..', 'OmniHarness'));
+    return candidates.find((candidate) => exists(join(candidate, RUST_PROBE_RELATIVE)));
+  }
+
+  /**
+   * 解析 TS 应用仓根：显式入参 → `OMNI_APP_REPO` → 兄弟目录。
+   *
+   * 探针 = `src/host/kernel/` 目录（应用对接面是唯一导入点；只看 package.json 会把
+   * 任何 Node 仓当成应用）。
+   *
+   * @param {string} kernelRoot 内核仓根。
+   * @param {string | undefined} explicit 显式路径。
+   * @param {(path: string) => boolean} exists 存在性探测。
+   * @returns {string | undefined} 含 `src/host/kernel` 的目录；找不到时 undefined。
+   */
+  static resolveConsumerRepo(kernelRoot, explicit, exists) {
     const candidates = [];
     if (explicit !== undefined && explicit !== '') candidates.push(resolve(explicit));
     const fromEnv = process.env['OMNI_APP_REPO'];
     if (fromEnv !== undefined && fromEnv !== '') candidates.push(resolve(fromEnv));
-    candidates.push(resolve(kernelRoot, '..', 'omniharness'));
-    return candidates.find((candidate) => exists(join(candidate, RUST_BUILD_RELATIVE)));
+    candidates.push(resolve(kernelRoot, '..', 'omniharness-app'));
+    candidates.push(resolve(kernelRoot, '..', 'OmniHarness-app'));
+    return candidates.find((candidate) => exists(join(candidate, APP_PROBE_RELATIVE)));
   }
 
   /**
-   * 兄弟目录提示（错误信息用）。
+   * 兄弟目录提示（Rust 仓，错误信息用）。
    * @param {string} kernelRoot 内核仓根。
    * @returns {string} 期望的兄弟目录绝对路径。
    */
-  static siblingHint(kernelRoot) {
+  static rustSiblingHint(kernelRoot) {
     return resolve(kernelRoot, '..', 'omniharness');
   }
 
   /**
+   * 兄弟目录提示（TS 应用仓，错误信息用）。
+   * @param {string} kernelRoot 内核仓根。
+   * @returns {string} 期望的兄弟目录绝对路径。
+   */
+  static consumerSiblingHint(kernelRoot) {
+    return resolve(kernelRoot, '..', 'omniharness-app');
+  }
+
+  /**
    * 默认 cargo 执行器（有界超时；工具链缺失时返回 'unavailable'）。
-   * @param {string} appRepo 应用仓根。
+   * @param {string} rustRepo Rust 仓根。
    * @returns {{status: number, tail: string} | 'unavailable'} 结果。
    */
-  static cargoRunner(appRepo) {
+  static cargoRunner(rustRepo) {
     const probe = spawnSync('cargo', ['--version'], { encoding: 'utf8', timeout: 10_000 });
     if (probe.error !== undefined) {
       return 'unavailable';
     }
     const run = spawnSync('cargo', ['test', '-p', 'omni-core', '--quiet'], {
-      cwd: appRepo,
+      cwd: rustRepo,
       encoding: 'utf8',
       timeout: 900_000,
     });

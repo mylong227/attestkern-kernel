@@ -15,10 +15,12 @@ concurrency:
 
 jobs:
   cross-repo:
-    # 跨仓漂移门禁（2026-11-08 巡检 §6.2）：两个内核共用 dangerous-commands.json，
-    # 但两仓 CI 互不触发。这里同时 checkout 应用仓并真跑 cargo test，JSON 结构 /
+    # 跨仓漂移门禁（2026-11-08 巡检 §6.2/§6.3）：两个内核共用 dangerous-commands.json，
+    # 但两仓 CI 互不触发。这里同时 checkout Rust 消费仓并真跑 cargo test，JSON 结构 /
     # build.rs 真源解析 / Rust 结构规则任一漂移都会在这里变红。
-    name: cross-repo (kernel ↔ app rules)
+    # TS 应用仓（omniharness-app）不在本仓 CI 的可见范围：本地/含该 checkout 的环境里
+    # 「钉定 / 导入闭包 / extensions 影子面」会自动核对；要强制要求，设 OMNI_APP_REPO。
+    name: cross-repo (kernel ↔ rust rules)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -35,7 +37,7 @@ jobs:
       - run: npm ci
       - name: 跨仓契约（真源形状 + Rust 消费侧 + cargo test）
         env:
-          OMNI_APP_REPO: ${{ github.workspace }}/omniharness
+          OMNI_RUST_REPO: ${{ github.workspace }}/omniharness
           OMNI_CROSS_REPO_REQUIRED: '1'
         run: node scripts/crossRepoCheck.mjs
 

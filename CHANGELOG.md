@@ -1,6 +1,31 @@
-# Changelog
-
 ## 0.1.0-alpha.14 — 2026-11-07（审计整改，未 npm publish）
+
+### Added（2026-11-08 傍晚：跨仓消费契约 + APP 收敛，不涉及包内容）
+
+- **跨仓门禁增加 TS 消费层**（`scripts/lib/appContractCheck.mjs`，`AppContractCheck`）：
+  内核从自己的承诺面出发核对真实应用仓——①钉定必须是 `file:vendor/omniharness-kernel-<版本>.tgz`；
+  ②已安装版本必须等于钉定；③应用 `src/**` 的 `@omniharness/kernel[/…]` 导入 ⊆ 内核 `exports`
+  且只允许出现在 `src/host/kernel/` 对接面；④`src/host/extensions/**` 声明的符号名不得与内核
+  承诺名重合。承诺面解析**穿透 curated 子路径的再导出桶**（`export { … } from` / `export *`）——
+  只扫直接声明会让 `./sandbox` / `./mcp` / `./maintenance` 承诺的能力整类漏检。
+  用例：`tests/unit/appContractCheck.test.ts`（6 例）+ `crossRepoCheck.test.ts` 消费层集成 2 例。
+- **仓角色拆清**：旧 `crossRepoCheck` 把含 `crates/omni-core` 的仓称 `appRepo`（实为 Rust 消费仓），
+  真实 TS 应用仓从未被核对；现拆为 `resolveRustRepo`（`OMNI_RUST_REPO` / `../omniharness`）与
+  `resolveConsumerRepo`（`OMNI_APP_REPO` / `../omniharness-app`）。缺 TS 应用仓 SKIP，
+  显式 `OMNI_APP_REPO` 或 `OMNI_APP_CONTRACT_REQUIRED=1` 时失败；版本钉定落后内核工作树只记 note。
+- CI `cross-repo` job 改用 `OMNI_RUST_REPO`（语义与 `exportsClosure` 的 `OMNI_APP_ROOT` 对齐）。
+
+### Docs（2026-11-08 傍晚）
+
+- `docs/BOUNDARY.md` 增加「跨仓消费契约」两层表与 curated 子路径穿透口径；
+- `docs/AUDIT-2026-11-08.md` §7 记录第三轮（应用侧 11 个影子名字清零 + 内核侧两层门禁）。
+
+### Cross-repo（应用仓，同批）
+
+- 应用侧影子扫描修复两处漏检（curated 键拼成目录、再导出名单未解析）后，`IsolationLadderFactory` /
+  `SdkPreferredMcpConnector` / `SessionGc` / `SessionStorageLocation` / `TmpSweep` 连同 6 个类型
+  共 11 个名字判红；应用删除 5 件影子（约 760 行），消费点改经 `src/host/kernel/` 对接面，
+  生成器支持 curated 桶落点，域文件 18 → 19，`kernel:check` 复绿。
 
 ### Added（2026-11-08 巡检 §5 收尾：覆盖率 / RFC3161 真验签 / 沙箱 canary / 双内核同步）
 

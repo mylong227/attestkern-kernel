@@ -155,9 +155,10 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 ## 迁移桥（2026-11-03 起；alpha.9 起**通配已删、改为显式闭包**；alpha.10 起**生成器解析源 = 承诺面**）
 
 > 状态（2026-11-07，M21 全部落地 / M26 终盘收编）：`"./*.js"` / `"./*"` 通配已删除——内部路径不再自动
-> 公开。现状：`exports` 显式列出 **330 条深路径闭包**（唯一已知消费者 OmniHarness-app
-> 的全部实际导入 + M26 预置承诺，由 `scripts/exportsClosure.mjs` 从应用源码生成，curated 子路径保留；
-> M26 起「应用消费点改写前置」成为常态——内核先把迁移能力的深路径列入承诺，应用升级时改写导入）。
+> 公开。现状：`exports` 显式列出 **324 条深路径闭包** + **10 个 curated 子路径**（唯一已知消费者
+> OmniHarness-app 的全部实际导入 + M26 预置承诺，由 `scripts/exportsClosure.mjs` 从应用源码生成，
+> curated 子路径保留；M26 起「应用消费点改写前置」成为常态——内核先把迁移能力的深路径列入
+> 承诺，应用升级时改写导入）。
 > 双向机检防漂移：内核侧每条导出必须指向存在的 dist 产物（`plan:check`
 > `m21-explicit-exports`）；应用侧实际导入 ⊆ 显式清单（app `kernel:check`）——新增消费
 > 未列条目或内核删条目，都在 install/CI 期红。应用域生成器解析源 = 本承诺清单
@@ -177,6 +178,26 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
   （[RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)）；
 - 历史：分支迁移路径的「75 个测试文件待分流」工作项随 vendored 路径收口而消失
   （应用 tests 对内核深路径导入实测为 0，2026-11-07 全量扫描）。
+- **curated 子路径是稳定入口**（2026-11-08 补充）：`./sandbox` / `./mcp` / `./maintenance`
+  这类装配面的 `.d.ts` 是**再导出桶**，桶里承诺的符号（`IsolationLadderFactory` /
+  `SdkPreferredMcpConnector` / `SessionGc` / `TmpSweep` / `SessionStorageLocation`）与应用侧
+  影子扫描都必须**穿透桶**解析——只扫 `export class` 直接声明会让整类承诺漏检。应用消费
+  这类能力时落 curated 子路径，不必为它倒逼深路径承诺膨胀。
+
+## 跨仓消费契约（2026-11-08 巡检 §6.3）
+
+`npm run cross:check`（`verify` 末段）现在有**两层**，两层都 fail-closed：
+
+| 层 | 对象 | 判据 | 缺仓语义 |
+| -- | ---- | ---- | -------- |
+| Rust 真源层 | 兄弟仓 `../omniharness`（`crates/omni-core`） | 真源 JSON 形状 / `build.rs` 真源解析 / `sandbox.rs` 结构规则 / `cargo test -p omni-core` | SKIP；`OMNI_CROSS_REPO_REQUIRED=1` 时失败 |
+| TS 消费层 | `../omniharness-app`（或 `OMNI_APP_REPO`） | 钉定形态 `file:vendor/*.tgz` / 已安装版本 = 钉定 / 导入 ⊆ 内核 `exports` 且只经 `src/host/kernel/` / `src/host/extensions/**` 无已承诺同名实现（穿透再导出桶） | SKIP；显式设 `OMNI_APP_REPO` 或 `OMNI_APP_CONTRACT_REQUIRED=1` 时失败 |
+
+为什么内核仓要管消费层：应用自己的 `kernel:check` 只能看到**已安装的包**，看不到内核工作树
+（下一版）的承诺面。内核侧主动核对，才能在任何一次「删导出 / 改语义 / 应用长回影子」时先红，
+而不是等消费者装包后 404。版本钉定落后于内核工作树只记 note（应用只能消费已发布 tag），
+发版后跑 `kernel:vendor` 对齐。判据实现 `scripts/lib/appContractCheck.mjs`，用例
+`tests/unit/appContractCheck.test.ts`（6 例）+ `tests/unit/crossRepoCheck.test.ts`（9 例）。
 
 ## 下一步（下一版）
 
