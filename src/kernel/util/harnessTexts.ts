@@ -77,6 +77,10 @@ const harnessTextsShape = Shape.objectOf({
     emptyInput: Shape.isString,
     unparsable: Shape.isString,
   }),
+  context: Shape.objectOf({
+    messageTrimmed: Shape.isString,
+    toolResultTrimmed: Shape.isString,
+  }),
 });
 
 /** 从形状守卫提取已收窄类型。 */
@@ -106,6 +110,9 @@ export type MemoryTextKey = keyof HarnessTextsData['memory'];
 /** 独立 diff 审查文案键。 */
 export type ReviewTextKey = keyof HarnessTextsData['review'];
 
+/** 上下文裁剪提示文案键。 */
+export type ContextTextKey = keyof HarnessTextsData['context'];
+
 /**
  * 内核固定文案目录（`defaults/harness-texts.json`）。
  *
@@ -127,7 +134,7 @@ export class HarnessTexts {
     if (!harnessTextsShape(raw)) {
       throw new Error(
         '内建文案数据形状不符：defaults/harness-texts.json（缺键/错型）。' +
-          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory / review 十一段补齐。',
+          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory / review / context 十二段补齐。',
       );
     }
     HarnessTexts.data = raw;
@@ -213,6 +220,11 @@ export class HarnessTexts {
   /** 独立 diff 审查文案。 */
   public static review(key: ReviewTextKey, values: Record<string, string> = {}): string {
     return HarnessTexts.replace(HarnessTexts.load().review[key], values);
+  }
+
+  /** 上下文裁剪提示文案。 */
+  public static context(key: ContextTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().context[key], values);
   }
 
   /** 逐行拼接并替换模板变量。 */

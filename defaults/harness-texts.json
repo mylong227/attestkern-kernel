@@ -181,5 +181,9 @@
     "missingEvidence": "（模型未给出证据）",
     "emptyInput": "review_diff 需要非空 diff 与 goal",
     "unparsable": "审查模型未返回可解析的结构化结果"
+  },
+  "context": {
+    "messageTrimmed": "{head}\n…（单条消息过长，中段已裁剪 {count} 字符；如需全文请重新读取源文件/分段发送）…\n{tail}",
+    "toolResultTrimmed": "{head}\n…（工具结果中段已裁剪 {count} 字符）…\n{tail}"
   }
 }

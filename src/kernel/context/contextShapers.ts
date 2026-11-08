@@ -1,4 +1,5 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 
 /** 分层削减选项（CTX-01）。 */
@@ -130,9 +131,11 @@ export class ContextShapers {
       const tail = message.content.slice(-Math.floor(maxChars * 0.3));
       return {
         ...message,
-        content: `${head}\n…（单条消息过长，中段已裁剪 ${String(
-          message.content.length - head.length - tail.length,
-        )} 字符；如需全文请重新读取源文件/分段发送）…\n${tail}`,
+        content: HarnessTexts.context('messageTrimmed', {
+          head,
+          count: String(message.content.length - head.length - tail.length),
+          tail,
+        }),
       };
     });
     return { messages: out, count };
@@ -156,9 +159,11 @@ export class ContextShapers {
       const tail = message.content.slice(-Math.floor(maxChars * 0.2));
       return {
         ...message,
-        content: `${head}\n…（工具结果中段已裁剪 ${String(
-          message.content.length - head.length - tail.length,
-        )} 字符）…\n${tail}`,
+        content: HarnessTexts.context('toolResultTrimmed', {
+          head,
+          count: String(message.content.length - head.length - tail.length),
+          tail,
+        }),
       };
     });
     return { messages: out, count };
