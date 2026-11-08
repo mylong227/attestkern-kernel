@@ -210,7 +210,8 @@ export class LoopGuard {
    * @returns 结构化决策：allow 放行 / nudge 注入纠偏 / abort 熔断（由 TurnRunner 执行）。
    */
   public observe(observation: LoopObservation): LoopDecision {
-    // 时间维度先于模式检测：先看硬时限（熔断），再看软时限（只劝收尾）。
+    // 时间维度：硬时限先于一切（到点直接熔断，纠偏已无意义）；软时限**后置**，见下方注释。
+    let softDeadlineReached = false;
     if (this.maxDurationMs > 0 || this.softDeadlineMs > 0) {
       const now = observation.ts ?? Date.now();
       this.startedAt = this.startedAt ?? now;
@@ -218,15 +219,7 @@ export class LoopGuard {
       if (this.maxDurationMs > 0 && elapsed >= this.maxDurationMs) {
         return this.decide('wall-clock');
       }
-      if (this.softDeadlineMs > 0 && elapsed >= this.softDeadlineMs) {
-        // 软时限**不升级为 abort**：它只是提醒模型开始收尾，硬停由 maxDurationMs 负责。
-        // 也不计入 streaks（否则连续两步就会把软提醒变成熔断）。
-        return {
-          kind: 'nudge',
-          violation: 'soft-deadline',
-          message: HarnessTexts.loopNudge('soft-deadline'),
-        };
-      }
+      softDeadlineReached = this.softDeadlineMs > 0 && elapsed >= this.softDeadlineMs;
     }
     // 本步调用统一入序列（一次！exactRepeat 与 cycle 共享同一条历史，
     // 各自 push 会把序列翻倍、把单调用误判成周期 1 循环）。
@@ -255,6 +248,20 @@ export class LoopGuard {
       if (editViolation !== undefined) {
         return this.decide(editViolation);
       }
+    }
+    // 2026-11-08 审计 P1（软时限吞掉其它检测器）：旧实现在**任何检测器之前**返回软时限
+    // nudge，于是软提醒一旦到点，后续每一步（最长 7.5 小时）都是被去重抑制的 no-op——
+    // exact-repeat / cycle / redundant-result / edit 维度**全部失效**，模型可以无限空转。
+    // 现在检测器优先：真违规照常计数并可升级 abort；只有本步完全健康时才返回「开始收尾」。
+    if (softDeadlineReached) {
+      // 软时限**不升级为 abort**：它只是提醒模型开始收尾，硬停由 maxDurationMs 负责。
+      // 也不计入 streaks（否则连续两步就会把软提醒变成熔断）；健康步同样不清零计数
+      // （与旧行为一致：软提醒步不参与「连续违规」判定，也不打断既有的连续计数）。
+      return {
+        kind: 'nudge',
+        violation: 'soft-deadline',
+        message: HarnessTexts.loopNudge('soft-deadline'),
+      };
     }
     // 本步观测健康 → 清零全部连续计数（nudge 只认「连续」违规）。
     this.streaks.clear();
@@ -335,8 +342,18 @@ export class LoopGuard {
    *
    * 判据基于**写入内容指纹**（而非整个调用签名）：振荡 = 同一文件的某个指纹在≥1 个中间形态
    * 之后重现（A→B→A）；抖动 = 窗口内同一文件被写超过阈值次。
+   *
+   * 2026-11-08 审计 P1（两处误杀修复）：
+   *  1. **只读步不再拿旧窗口判违规**：旧实现每步都用整个 `editLog` 重算结论，于是 A→B→A
+   *     触发一次 nudge 后，下一步哪怕只是 `read_file`，也会再返回一次
+   *     `edit-oscillation` ⇒ 连续两次 ⇒ **abort 杀掉整个回合**（与 resultLog :297-301
+   *     的「触发即清窗口」纪律不一致）。现在本步没有写操作时直接放行（不消费窗口）。
+   *  2. **触发即清窗口**（振荡/抖动两路都清）：与 `observeResults` 同一纪律——若不清，
+   *     这段旧形态会一直留在窗口里，模型改好之后仍会被反复判违规；清空后要再次触发，
+   *     必须重新攒出 N 次写操作（升级路径仍成立，只是不再因同一段历史反复扣分）。
+   *
    * @param calls 本步工具调用序列。
-   * @returns 命中的违规类型；健康返回 undefined。
+   * @returns 命中的违规类型；本步无写操作或形态健康时 undefined。
    */
   private observeEdits(
     calls: readonly {
@@ -344,6 +361,7 @@ export class LoopGuard {
       readonly arguments: Record<string, unknown>;
     }[],
   ): LoopViolationKind | undefined {
+    let appended = 0;
     for (const call of calls) {
       if (!WRITE_TOOL_NAMES.has(call.name)) {
         continue;
@@ -353,9 +371,14 @@ export class LoopGuard {
         continue;
       }
       this.editLog.push({ file: target, fp: LoopGuard.fingerprintOf(call.arguments) });
+      appended += 1;
       if (this.editLog.length > EDIT_WINDOW) {
         this.editLog.splice(0, this.editLog.length - EDIT_WINDOW);
       }
+    }
+    if (appended === 0) {
+      // 只读/无目标步：不对历史窗口重算结论（见上方 1）。
+      return undefined;
     }
     if (this.editLog.length < EDIT_OSCILLATION_MIN_EDITS) {
       return undefined;
@@ -367,6 +390,7 @@ export class LoopGuard {
     }
     for (const count of perFile.values()) {
       if (count > EDIT_THRASH_MAX_PER_FILE) {
+        this.editLog.length = 0;
         return 'edit-thrash';
       }
     }
@@ -382,7 +406,11 @@ export class LoopGuard {
         sequence.push(entry.fp);
       }
     }
-    return new Set(sequence).size < sequence.length ? 'edit-oscillation' : undefined;
+    if (new Set(sequence).size < sequence.length) {
+      this.editLog.length = 0;
+      return 'edit-oscillation';
+    }
+    return undefined;
   }
 
   /**

@@ -113,9 +113,12 @@ export class StepToolExecutor {
     this.provenance = EnforcementModeResolver.observes(this.provenanceMode)
       ? ProvenanceTracker.fromEvents(this.deps.recorder.allEvents())
       : undefined;
+    // 已完成调用的结果（call.id → ok）：取消路径据此只 flush「副作用已落地」的那些调用。
+    const completed = new Map<string, boolean>();
     try {
       const results = await this.scheduler.run(calls, async (call) => {
         const ok = await this.runToolCall(call, toolContext);
+        completed.set(call.id, ok);
         return { callId: call.id, ok };
       });
       // 事件按模型调用序落盘（m6-replay-deterministic，2026-11-03 盘点 MAJOR 修复）：
@@ -129,9 +132,49 @@ export class StepToolExecutor {
           scheduled.result.ok ? 'success' : 'failure',
         );
       }
+    } catch (error) {
+      // 2026-11-08 审计 P1：取消路径此前只在 `finally` 里 clear()，于是**已完成调用**的
+      // tool_call/tool_result 被一并丢弃——副作用（文件已写、命令已跑）真实发生，审计流
+      // 却是空的，事后无法复核「取消前到底做成了什么」。
+      // 现在先把已完成调用的暂存动作按 model-order 落盘，再 clear() 掉取消中未完成的残余：
+      // 未完成调用可能只暂存了 tool_call（缺配对 tool_result），绝不能写（悬空 tool 消息
+      // 会让下一轮请求被厂商 400），故只清不写。`clear()` 仍是唯一出口，重复落盘不变量不变。
+      if (ToolExecutionGuard.isCancellation(error)) {
+        this.flushCompleted(calls, completed);
+      }
+      throw error;
     } finally {
       // 异常安全：任何出口都不得把暂存动作泄漏到下一批（泄漏=事件重复落盘）。
       this.stager.clear();
+    }
+  }
+
+  /**
+   * 取消出口：按模型调用序落盘**已完成**调用的暂存事件（2026-11-08 审计 P1）。
+   *
+   * 「已完成」的判据是双重的：
+   *  1. 在 `completed` 里（`runToolCall` 正常返回，副作用与结果都已落地）；
+   *  2. 或虽未返回但已暂存 tool_result（结果管线中途被取消）——只写 tool_call 会留下
+   *     未被 `tool` 消息响应的孤儿调用，故这种情况也按已完成处理。
+   * 其余调用（取消时只暂存了 tool_call）不写，交给调用方的 `clear()` 丢弃。
+   * @param calls 本步模型调用序列（model-order）。
+   * @param completed 已完成调用 → 是否成功。
+   * @returns 无返回值。
+   */
+  private flushCompleted(
+    calls: readonly ToolCall[],
+    completed: ReadonlyMap<string, boolean>,
+  ): void {
+    for (const call of calls) {
+      const ok = completed.get(call.id);
+      if (ok === undefined) {
+        if (!this.stager.hasToolResult(call.id)) {
+          continue;
+        }
+        this.stager.flush(call, 'failure');
+        continue;
+      }
+      this.stager.flush(call, ok ? 'success' : 'failure');
     }
   }
 

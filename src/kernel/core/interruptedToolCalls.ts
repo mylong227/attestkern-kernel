@@ -1,4 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import { ToolCallPairs } from './toolCallPairs.ts';
 
 /** 一个「有调用、无结果」的悬空工具调用。 */
 export interface InterruptedToolCall {
@@ -50,31 +51,16 @@ export class InterruptedToolCalls {
 
   /**
    * 找出事件流中所有没有配对 `tool_result` 的 `tool_call`。
+   *
+   * 2026-11-08 审计 P2：配对索引改由 {@link ToolCallPairs} 统一提供（此前是四处手写副本之一）。
+   * 本方法保留自己的语义——空 callId 不是可回写的配对键（不补录）、名字缺省 `'?'`、
+   * 结果按调用首次出现顺序输出。`rollback` 墓碑不是 `tool_result`，故不会把悬空调用误判成已完成。
    * @param events 完整历史事件（按时间顺序）。
    * @returns 悬空调用（按出现顺序、callId 去重）。
    */
   public static pendingOf(events: readonly SessionEvent[]): InterruptedToolCall[] {
-    const pending = new Map<string, string>();
-    const completed = new Set<string>();
-    for (const event of events) {
-      if (event.type === 'tool_call') {
-        const payload = event.payload as { callId?: unknown; name?: unknown };
-        if (typeof payload.callId === 'string' && payload.callId !== '') {
-          pending.set(payload.callId, typeof payload.name === 'string' ? payload.name : '?');
-        }
-      } else if (event.type === 'tool_result') {
-        const payload = event.payload as { callId?: unknown };
-        if (typeof payload.callId === 'string' && payload.callId !== '') {
-          completed.add(payload.callId);
-        }
-      }
-    }
-    const out: InterruptedToolCall[] = [];
-    for (const [callId, name] of pending) {
-      if (!completed.has(callId)) {
-        out.push({ callId, name });
-      }
-    }
-    return out;
+    return ToolCallPairs.of(events)
+      .pending()
+      .map((call) => ({ callId: call.callId, name: call.name ?? '?' }));
   }
 }

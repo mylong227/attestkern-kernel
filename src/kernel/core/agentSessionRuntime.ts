@@ -40,6 +40,20 @@ export interface AgentSessionFinish {
 export class AgentSessionRuntime {
   /** 在跑会话登记（按 sessionId 隔离）。 */
   private readonly running = new SessionRunTable();
+  /**
+   * 已**同步预留**但尚未登记的会话槽位（2026-11-08 审计 P0：并发 resume 的 TOCTOU）。
+   *
+   * 为什么需要它：旧实现只在 hydrate **之后**（`open()`）才登记在跑会话，而“是否已有回合
+   * 在跑”的检查发生在第一个 `await storage.load(...)` **之前**。两个并发 `resume(sameId)`
+   * 因此都能通过检查：各自 hydrate 一份历史、各自跑回合，回合同的**全量快照覆盖写**互相
+   * 覆盖，最终存档是两份事件的杂交体（模型上下文与磁盘事实源分叉）。
+   * 预留是同步完成的（无 await），第二路必然在第一个 await 之前失败；`open()` 把它转成
+   * 正式登记，`reserve()` 返回的释放器在回合结束（含异常/构造抛错）时幂等归还。
+   *
+   * 值为身份令牌（object）：释放只在自己仍是持有者时生效，避免先结束的回合清掉后启动
+   * 回合的预留（与 `SessionRunTable.deleteIf` 同一条隔离纪律）。
+   */
+  private readonly reservations = new Map<string, object>();
 
   /**
    * @param storage 存储端口（write-behind 与兜底落盘）。
@@ -80,12 +94,36 @@ export class AgentSessionRuntime {
   }
 
   /**
-   * 会话是否在跑。
+   * 会话是否在跑（含**已预留但尚未登记**的槽位）。
    * @param sessionId 会话 id。
-   * @returns 已登记为 true。
+   * @returns 已登记或已预留为 true。
    */
   public has(sessionId: string): boolean {
-    return this.running.has(sessionId);
+    return this.running.has(sessionId) || this.reservations.has(sessionId);
+  }
+
+  /**
+   * **同步预留**会话槽位（2026-11-08 审计 P0）：必须在任何 `await` 之前调用。
+   *
+   * 语义：占用即成功，返回幂等释放器；已被占用（在跑或已预留）则抛错——错误类型与文案
+   * 与旧实现的并发防御完全一致（调用方契约不变）。
+   * 释放器用**身份令牌**判定：只在本次预留仍是当前持有时删除，先结束的回合不会误清
+   * 后启动回合的预留。
+   * @param sessionId 会话 id。
+   * @returns 幂等释放器（回合结束/异常出口都必须调用）。
+   * @throws Error 该会话已有回合在跑（或已预留）时。
+   */
+  public reserve(sessionId: string): () => void {
+    if (this.has(sessionId)) {
+      throw new Error(`会话 ${sessionId} 已有回合在跑：不允许并发执行（事件历史会互相覆盖）`);
+    }
+    const token: object = {};
+    this.reservations.set(sessionId, token);
+    return (): void => {
+      if (this.reservations.get(sessionId) === token) {
+        this.reservations.delete(sessionId);
+      }
+    };
   }
 
   /**
@@ -113,6 +151,8 @@ export class AgentSessionRuntime {
     recorder: SessionRecorder,
     eventLog: AppendOnlyEventLog,
   ): AgentSessionOpen {
+    // 预留 → 正式登记：两者之间没有 await，故不会出现「既不在预留表也不在跑表」的窗口。
+    this.reservations.delete(sessionId);
     // P1-20：检查点快照取内存事实源（write-behind 窗口内磁盘会落后）。
     this.checkpoints.registerLiveEvents?.(sessionId, () => eventLog.all());
     const live: { runner?: TurnRunner } = {};
@@ -136,7 +176,7 @@ export class AgentSessionRuntime {
   }
 
   /**
-   * 回合收尾：反登记 → flush write-behind → 按需全量落盘 → flush 观测出口。
+   * 回合收尾：反登记 → flush write-behind → 按需全量落盘 → flush 观测出口（fail-soft）。
    *
    * 反登记必须用 `deleteIf`/身份一致删除：并发回合若复用同一 sessionId（防御），先结束的
    * 回合不得清掉后启动回合的登记。
@@ -168,7 +208,18 @@ export class AgentSessionRuntime {
       await this.writeSummary(sessionId, eventLog.all());
     }
     // 观测端口收尾：有缓冲的端口（OTLP span 收集器）在此把最后一批 span 外发。
-    await this.events.flush?.();
+    // 2026-11-08 审计 P2（fail-soft）：`ReceiptObservingEventPort.flush` 在收据持久化失败时
+    // **reject**，旧实现让这个旁路失败直接冒泡出 `finish` —— 它既覆盖了回合的真实错误，
+    // 又让一个已经跑完的回合拿不到 `AgentResult`（侧信道把主结果吃掉）。观测收尾与
+    // `writeSummary` 同属 fail-soft：只告警，绝不影响回合结果。
+    try {
+      await this.events.flush?.();
+    } catch (error) {
+      log.warn('session.events.flush.failed', {
+        sessionId,
+        error: ErrorMessage.of(error),
+      });
+    }
     return { persistedAt, error };
   }
 

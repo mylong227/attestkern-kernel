@@ -480,10 +480,13 @@ export class WorkflowRunner {
     // 失败才阻塞下游；**成功但无产出**（finalText 为 undefined）只是「没有内容可注入下游」，
     // 若把它并入失败集合，下游会被 fail-closed 跳过、整体 ok 变 false——等于把
     // 「这一步没吐文本」误判成「这一步失败了」，并把假故障一路传染给全部下游。
-    if (out.status === 'done' && out.output !== undefined) {
-      // 未完成标注（2026-10-01 审计）：截断/熔断步骤的产出是兜底摘要，若原样注入下游
-      // prompt，「跑满步数」会被下游读成「前序已确认的事实」一路传染。
-      blackboard[out.id] = this.incompletenessPrefixOf(out) + out.output;
+    //
+    // 注入值的「未完成标注」口径统一在 `WorkflowStepResults.blackboardValueOf`（2026-11-08
+    // 审计 P2）：截断/熔断之外，**验证失败 / 未验证**也必须标注——子代理带着
+    // `verificationState:'failed'|'unverified'` 收尾时，它的文本不得被下游读作已确认事实。
+    const blackboardValue = WorkflowStepResults.blackboardValueOf(out);
+    if (blackboardValue !== undefined) {
+      blackboard[out.id] = blackboardValue;
     }
     context.log?.appendStepEnd(context.runId, {
       id: out.id,
@@ -496,20 +499,6 @@ export class WorkflowRunner {
       ...(out.truncated === true ? { truncated: true } : {}),
       ...(out.aborted === true ? { aborted: true } : {}),
     });
-  }
-
-  /** 未完成产出注入下游时的前缀标注（截断 / 熔断步骤的产出不可读作已确认事实）。
-   * @param out 该步执行结果。
-   * @returns 需要标注时返回带换行的前缀文本，已完成时返回空串。
-   */
-  private incompletenessPrefixOf(out: WorkflowStepResult): string {
-    if (out.truncated === true) {
-      return '⚠️【前序步骤未完成：达步数上限，以下为兜底摘要，可能不完整】\n';
-    }
-    if (out.aborted === true) {
-      return '⚠️【前序步骤未完成：被失控熔断/取消，以下为中断时的摘要】\n';
-    }
-    return '';
   }
 
   /**

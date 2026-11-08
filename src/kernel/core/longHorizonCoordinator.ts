@@ -21,6 +21,7 @@ import type { SessionRecorder } from './sessionRecorder.ts';
 import { LongHorizonProtocol, type LongHorizonFeature } from '../context/longHorizonProtocol.ts';
 import { PreCompletionChecklist } from './preCompletionChecklist.ts';
 import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';
+import { ToolCallPairs } from './toolCallPairs.ts';
 
 /** 协调器构造参数。 */
 export interface LongHorizonCoordinatorOptions {
@@ -217,30 +218,18 @@ export class LongHorizonCoordinator {
 
   /**
    * 统计本回合工具失败（配对 `tool_call.name` 与 `tool_result.ok === false`）。
+   *
+   * 2026-11-08 审计 P2：配对索引改由 {@link ToolCallPairs} 统一提供（此前是四处手写副本之一）。
+   * 本方法保留自己的语义——只看显式 `ok === false`（`ok` 缺省的旧存档不算失败）、
+   * 未知调用归 `'unknown'`、名字去重后按 `MAX_FAILED_TOOL_NAMES` 裁剪。
    * @param events 本回合事件切片。
    * @returns 失败次数与去重后的工具名。
    */
   public static toolFailuresOf(events: readonly SessionEvent[]): LongHorizonToolFailures {
-    const callNames = new Map<string, string>();
-    const names: string[] = [];
-    let count = 0;
-    for (const event of events) {
-      const payload = event.payload as Record<string, unknown> | null | undefined;
-      if (payload === null || payload === undefined) continue;
-      const callId = payload['callId'];
-      if (event.type === 'tool_call' && typeof callId === 'string') {
-        const name = payload['name'];
-        if (typeof name === 'string') callNames.set(callId, name);
-        continue;
-      }
-      if (event.type !== 'tool_result' || typeof callId !== 'string') continue;
-      if (payload['ok'] !== false) continue;
-      count += 1;
-      const name = callNames.get(callId) ?? 'unknown';
-      if (!names.includes(name) && names.length < MAX_FAILED_TOOL_NAMES) {
-        names.push(name);
-      }
-    }
-    return { count, names };
+    const pairs = ToolCallPairs.of(events);
+    return {
+      count: pairs.failedCount(),
+      names: pairs.failedNames().slice(0, MAX_FAILED_TOOL_NAMES),
+    };
   }
 }

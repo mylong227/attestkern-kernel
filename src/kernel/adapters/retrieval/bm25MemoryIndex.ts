@@ -15,13 +15,23 @@ import { Bm25Index } from '../../search/bm25Index.ts';
  * 2026-10-25（F8）：`index()` 在已有内核时走 `addDocument` **增量**，不再把每条新事件
  * 都标脏、下次检索全量重建 1 MB 语料（实测 tokenize/addDocuments ≈0.7 s/次）。
  * `remove()` 会重排数组下标，仍必须整体重建；此时把内核置空，下次检索重建。
+ *
+ * 2026-11-08 审计 P1（幂等索引）：`index()` 改为**按文档 id upsert**。为什么必须：
+ * `SessionRecorder` 每次 resume/fork 都会在构造期把整段历史重新索引进同一个共享
+ * `runtime.retrieval`，而旧实现是无条件 `push` ⇒ 同一会话 resume N 次就有 N 份重复文档，
+ * `size` 随续跑次数单调膨胀、`memory_search` 对同一段历史返回多条重复命中，且新记录器的
+ * 检索 `seq` 从 0 重编，与旧文档的 seq 交错。upsert 后「索引内容 = 事件 id 集合」，重复
+ * 索引同一批事件既不增文档也不产生重复命中（`seq` 取最后一次索引的编号，检索只按得分
+ * 排序，不影响命中集合）。
  */
 export class Bm25MemoryIndex implements RetrievalPort {
   /** 适配器名，与端口契约一致：固定为 'bm25-memory'。 */
   public readonly name = 'bm25-memory';
 
-  /** 已索引文档数组（插入顺序即文档 id）。 */
+  /** 已索引文档数组（插入顺序即文档下标）。 */
   private docs: RetrievalDoc[] = [];
+  /** 文档 id → 下标（upsert 定位用；与 `docs` 严格同步）。 */
+  private readonly positions = new Map<string, number>();
   /** 惰性重建的 BM25 内核（首次检索或标记脏后重建）。 */
   private bm25: Bm25Index | undefined;
   /** 索引脏标记：docs 有新增而 bm25 尚未重建时为 true。 */
@@ -29,11 +39,24 @@ export class Bm25MemoryIndex implements RetrievalPort {
   /** 全量重建次数（诊断/判据：增量追加不得增加它）。 */
   private rebuildCount = 0;
 
-  /** 索引一条会话文档。
-   * @param doc 会话文档（含 sessionId 与正文 text）；有内核时增量追加，否则只入数组待重建。
+  /** 索引一条会话文档（同 id 幂等：替换既有文档，不追加重复项）。
+   * @param doc 会话文档（含 sessionId 与正文 text）；新 id 走增量追加，同 id 覆盖旧项。
    * @returns 无返回值。
    */
   public index(doc: RetrievalDoc): void {
+    const existing = this.positions.get(doc.id);
+    if (existing !== undefined) {
+      const prior = this.docs[existing];
+      this.docs[existing] = doc;
+      if (prior?.text !== doc.text) {
+        // 同 id 但正文变了（同一事件被重建/改写）：BM25 内核里仍是旧词频，无法原地替换，
+        // 置空待下次检索整体重建（与 remove 的重建口径一致）。
+        this.bm25 = undefined;
+        this.dirty = true;
+      }
+      return;
+    }
+    this.positions.set(doc.id, this.docs.length);
     this.docs.push(doc);
     if (this.bm25 === undefined) {
       this.dirty = true;
@@ -90,7 +113,7 @@ export class Bm25MemoryIndex implements RetrievalPort {
    *
    * 实现说明：`docs` 是数组（下标即 BM25 文档 id），故移除后必须整体重建——不能只标记脏，
    * 因为 `rebuild()` 用的是数组**当前**下标，过滤后下标自然重排，命中 id 与 `docs[hit.id]`
-   * 仍严格对齐（这正是本类无需 map 的原因）。
+   * 仍严格对齐（这正是本类无需 map 的原因）。`positions` 必须随数组一起重排。
    * @param ids 要移除的文档 id（不存在的 id 静默忽略）。
    * @returns 实际移除的文档数。
    */
@@ -103,6 +126,12 @@ export class Bm25MemoryIndex implements RetrievalPort {
     const removed = this.docs.length - kept.length;
     if (removed > 0) {
       this.docs = kept;
+      this.positions.clear();
+      let index = 0;
+      for (const doc of this.docs) {
+        this.positions.set(doc.id, index);
+        index += 1;
+      }
       // 下标整体重排，增量内核无法原地修正；置空并在下次检索重建。
       this.bm25 = undefined;
       this.dirty = true;

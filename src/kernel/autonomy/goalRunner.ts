@@ -61,12 +61,18 @@ export class GoalRunner {
    * @returns 最终轮结果（达成与否、轮次、会话 id、结论）
    */
   public async run(goal: string): Promise<GoalResult> {
+    // 2026-11-08 审计 P3：机械证据必须只看**本迭代**的事件。`AgentResult.events` 是
+    // 整个会话的累计事件（resume 复用同一 sessionId），旧实现把整段历史喂给
+    // `EvidenceLedger` ⇒ 第 1 轮的一次成功工具会让之后每一轮都「有成功证据」，
+    // 后续整轮工具全失败也照样通过机械核验（假完成）。故记录每轮起点并切片。
+    let turnStart = 0;
     const first = await this.agent.runTask(this.promptFor(goal, 1));
+    let completed = 1;
     // 取消后不再跑达成度判定（判定本身要花一次模型调用，省下它）。
     if (this.isCancelled()) {
-      return this.cancelled(goal, first);
+      return this.cancelled(goal, first, completed);
     }
-    const achievedFirst = await this.check(first, goal, 1);
+    const achievedFirst = await this.check(first, goal, 1, turnStart);
     if (achievedFirst.achieved) {
       return achievedFirst;
     }
@@ -74,19 +80,22 @@ export class GoalRunner {
     for (let i = 2; i <= this.maxIterations; i += 1) {
       // 父会话已取消：不再开启新迭代（每轮都是一次完整回合，提前收手即省下整轮 token）。
       if (this.isCancelled()) {
-        return this.cancelled(goal, last);
+        return this.cancelled(goal, last, completed);
       }
+      // 上一轮结果里的事件数 = 本轮回合在事件流中的起点（resume 返回历史 + 本轮新增）。
+      turnStart = last.events.length;
       last = await this.agent.resume(last.sessionId, this.promptFor(goal, i));
+      completed = i;
       if (this.isCancelled()) {
-        return this.cancelled(goal, last);
+        return this.cancelled(goal, last, completed);
       }
-      const checked = await this.check(last, goal, i);
+      const checked = await this.check(last, goal, i, turnStart);
       if (checked.achieved) {
         return checked;
       }
     }
     if (this.isCancelled()) {
-      return this.cancelled(goal, last);
+      return this.cancelled(goal, last, completed);
     }
     return {
       goal,
@@ -110,13 +119,16 @@ export class GoalRunner {
    * 封装「父取消」终止结果（诚实报告：未达成，原因是取消而非未达标）。
    * @param goal 目标描述
    * @param last 最后一轮 agent 产出
+   * @param completed 已经完成的迭代轮数（取消发生在第 N 轮之前 ⇒ N-1）
    * @returns 终止原因标记为取消的 GoalResult
    */
-  private cancelled(goal: string, last: AgentResult): GoalResult {
+  private cancelled(goal: string, last: AgentResult, completed: number): GoalResult {
     return {
       goal,
       achieved: false,
-      iterations: 0,
+      // 2026-11-08 审计 P3：旧实现恒填 0——取消路径把「已经跑过几轮」谎报成「一轮没跑」，
+      // 上层无法区分「刚启动就被取消」与「跑了 9 轮才被取消」，成本归因与续跑决策都失真。
+      iterations: completed,
       sessionId: last.sessionId,
       finalText: last.finalText,
       reason: CANCELLED_BY_PARENT_MESSAGE,
@@ -128,10 +140,18 @@ export class GoalRunner {
    * @param outcome 本轮 agent 产出
    * @param goal 目标描述
    * @param iteration 当前轮次（从 1 起）
+   * @param turnStart 本轮回合在 `outcome.events` 中的起点下标（0 = 会话首轮）
    * @returns 封装后的轮次结果
    */
-  private async check(outcome: AgentResult, goal: string, iteration: number): Promise<GoalResult> {
-    const evidence = EvidenceLedger.summarize(outcome.events);
+  private async check(
+    outcome: AgentResult,
+    goal: string,
+    iteration: number,
+    turnStart: number,
+  ): Promise<GoalResult> {
+    // 只取本轮事件：`AgentResult.events` 是整会话累计（resume 复用同一 ID），
+    // 用全量历史会把上一轮的成功工具算成本轮证据（见 `run` 顶部的审计说明）。
+    const evidence = EvidenceLedger.summarize(outcome.events.slice(turnStart));
     // VER-03：有工具调用但全部失败 ⇒ 机械证据不通过，不让模型“嘴上达成”。
     const mechanicallyVerified = !evidence.hasToolCalls || evidence.hasSuccessfulTool;
     const check = await this.checker.check(goal, outcome.finalText ?? '', {

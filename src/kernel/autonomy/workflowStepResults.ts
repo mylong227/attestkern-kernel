@@ -43,6 +43,10 @@ export class WorkflowStepResults {
       // 「步数耗尽」不等于「任务完成」：如实透传，供渲染层与下游注入处标注。
       truncated: outcome.truncated === true ? true : undefined,
       aborted: outcome.aborted === true ? true : undefined,
+      // 2026-11-08 审计 P2：验证状态必须如实透传——`failed` / `unverified` 都不是「已完成」。
+      ...(outcome.verificationState === undefined
+        ? {}
+        : { verificationState: outcome.verificationState }),
     };
   }
 
@@ -63,5 +67,43 @@ export class WorkflowStepResults {
     const durationMs = Date.now() - startedAt;
     onUpdate?.({ id: step.id, status: 'failed', error, durationMs });
     return { id: step.id, ok: false, status: 'failed', error, steps: 0, durationMs };
+  }
+
+  /**
+   * 该结果注入下游黑板时应携带的值（含**未完成/未验证前缀**）；不该注入时为 undefined。
+   *
+   * 为什么收在这里：前缀判据原先是 `WorkflowRunner` 的私有方法，「哪些结果算完成」的口径
+   * 必须与结果构造同源——否则加一个未完成维度就要在两处改（2026-11-08 审计 P2 的
+   * `verificationState` 正是这么漏掉的）。本方法把所有「不可读作已确认事实」的维度
+   * 统一映射成前缀：截断、失控熔断、验证失败、未验证。
+   * @param out 该步执行结果。
+   * @returns 带前缀的下游注入文本；非完成 / 无产出时为 undefined。
+   */
+  public static blackboardValueOf(out: WorkflowStepResult): string | undefined {
+    if (out.status !== 'done' || out.output === undefined) {
+      return undefined;
+    }
+    return WorkflowStepResults.incompletenessPrefixOf(out) + out.output;
+  }
+
+  /**
+   * 未完成产出注入下游时的前缀标注（截断 / 熔断 / 验证失败 / 未验证的产出不可读作已确认事实）。
+   * @param out 该步执行结果。
+   * @returns 需要标注时返回带换行的前缀文本，已完成时返回空串。
+   */
+  public static incompletenessPrefixOf(out: WorkflowStepResult): string {
+    if (out.truncated === true) {
+      return '⚠️【前序步骤未完成：达步数上限，以下为兜底摘要，可能不完整】\n';
+    }
+    if (out.aborted === true) {
+      return '⚠️【前序步骤未完成：被失控熔断/取消，以下为中断时的摘要】\n';
+    }
+    if (out.verificationState === 'failed') {
+      return '⚠️【前序步骤验证失败：该步未通过完成核验，以下产出不得当作已确认事实】\n';
+    }
+    if (out.verificationState === 'unverified') {
+      return '⚠️【前序步骤未验证：该步未取得验证通过结论，以下产出可能不完整】\n';
+    }
+    return '';
   }
 }

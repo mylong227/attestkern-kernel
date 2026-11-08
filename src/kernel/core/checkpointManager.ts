@@ -45,6 +45,14 @@ const INDEX_PREFIX = 'checkpoint_index:';
 /** 检查点事件键前缀：以合成 sessionId 作为独立 key 落盘事件。 */
 const CK_PREFIX = 'checkpoint:';
 
+/** 进程级在跑事件源条目：`owner` 是登记它的管理器实例（身份一致反注册用）。 */
+interface LiveEventSourceEntry {
+  /** 返回该会话当前内存事件流的读取器。 */
+  readonly source: () => readonly SessionEvent[];
+  /** 登记方（CheckpointManager 实例）。 */
+  readonly owner: object;
+}
+
 /**
  * 标签/会话 id 白名单（**fail-closed**）：只允许字母数字与 `_`/`-`，长度 1–64。
  *
@@ -88,10 +96,19 @@ export class CheckpointManager implements CheckpointManagerPort {
   /** 在跑会话回卷端口：缺省取进程级登记表（见 `CheckpointOptions.rewind`）。 */
   private readonly rewind: LiveSessionRewindPort;
   /**
-   * 在跑会话的**内存事件源**（2026-11-07 审计 P1-20）：快照必须取内存事实源，
-   * 而不是磁盘——write-behind 有 200ms 窗口，窗口内的快照会落后于用户看到的对话。
+   * 进程级在跑会话的**内存事件源**（2026-11-08 审计 P2，跨实例共享）。
+   *
+   * 为什么必须是进程级静态表（而不是实例字段）：本进程里同时存在**两个** CheckpointManager
+   * 实例——`Agent` 那个负责在跑会话的登记（`AgentSessionRuntime.open`），而工具侧的
+   * `checkpoint`/`rollback` 实例由组合根另行构造（`configToolRegistry`）。旧实现把事件源
+   * 存在实例字段里，工具实例永远看不到 Agent 实例的登记 ⇒ `snapshot()` 总是回落到磁盘，
+   * 而 write-behind 有 200ms 窗口：回合中打检查点会**少记最后一批事件**，回滚到该点等于
+   * 把刚发生的对话/工具结果丢掉。与 `LiveSessionRewindRegistry` 同一条口径：「本进程此刻
+   * 在跑哪些会话」是进程级资源事实，不是装配参数。
+   *
+   * 反注册按 `owner` 身份一致删除：先结束的回合不得摘掉后启动回合的登记。
    */
-  private readonly liveEventSources = new Map<string, () => readonly SessionEvent[]>();
+  private static readonly liveEventSources = new Map<string, LiveEventSourceEntry>();
 
   public constructor(
     /** 存储端口：检查点事件与索引都以合成 key 借其 events 通道落盘。 */
@@ -147,7 +164,8 @@ export class CheckpointManager implements CheckpointManagerPort {
     CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
     CheckpointManager.assertSafeCheckpointId(label, 'label');
     // 有在跑会话的内存事件源就用它（权威）；否则回落到磁盘快照（跨进程/未开回合的形态）。
-    const live = this.liveEventSources.get(sessionId);
+    // 静态表使**工具侧实例**也能看到 Agent 实例的登记（见 `liveEventSources` 的类注释）。
+    const live = CheckpointManager.liveEventSources.get(sessionId)?.source;
     const events = live === undefined ? await this.storage.load(sessionId) : [...live()];
     const ts = new Date().toISOString();
     const hasFileSnapshot = await this.snapshotFiles(sessionId, label);
@@ -166,23 +184,26 @@ export class CheckpointManager implements CheckpointManagerPort {
   }
 
   /**
-   * 登记在跑会话的内存事件源（P1-20）：`Agent` 在会话开始时登记，收尾时注销。
+   * 登记在跑会话的内存事件源（P1-20；2026-11-08 起写入**进程级**登记表，任何实例都可见）。
    *
    * @param sessionId 会话 id。
    * @param source 返回当前内存事件流的函数。
    * @returns 无返回值。
    */
   public registerLiveEvents(sessionId: string, source: () => readonly SessionEvent[]): void {
-    this.liveEventSources.set(sessionId, source);
+    CheckpointManager.liveEventSources.set(sessionId, { source, owner: this });
   }
 
   /**
-   * 注销在跑会话的内存事件源。
+   * 注销在跑会话的内存事件源（仅当登记项仍属于本实例时删除）。
    * @param sessionId 会话 id。
    * @returns 无返回值。
    */
   public unregisterLiveEvents(sessionId: string): void {
-    this.liveEventSources.delete(sessionId);
+    const entry = CheckpointManager.liveEventSources.get(sessionId);
+    if (entry !== undefined && entry.owner === this) {
+      CheckpointManager.liveEventSources.delete(sessionId);
+    }
   }
 
   /**

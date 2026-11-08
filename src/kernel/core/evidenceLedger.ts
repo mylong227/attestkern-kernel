@@ -1,4 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import { ToolCallPairs } from './toolCallPairs.ts';
 
 /** 证据账本摘要（VER-02）。 */
 export interface EvidenceSummary {
@@ -24,35 +25,23 @@ export interface EvidenceSummary {
 export class EvidenceLedger {
   /**
    * 从本回合事件生成摘要。
+   *
+   * 2026-11-08 审计 P2：`callId -> name` 映射与 `tool_result` 配对原为本类手写第二份
+   * （另三份在 `StepRunner` / `LongHorizonCoordinator` / `InterruptedToolCalls`，口径已漂移），
+   * 现统一由 {@link ToolCallPairs} 索引；本方法只保留自己的语义——整段切片、`ok === true`
+   * 才算成功、按**工具名**去重、孤儿结果不算成功证据但计入「有结果」。
    * @param events 本回合事件。
    * @returns 摘要。
    */
   public static summarize(events: readonly SessionEvent[]): EvidenceSummary {
-    const calls = new Map<string, string>();
-    for (const event of events) {
-      if (event.type !== 'tool_call') continue;
-      const payload = event.payload as { callId?: string; name?: string };
-      if (payload.callId !== undefined && payload.name !== undefined) {
-        calls.set(payload.callId, payload.name);
-      }
-    }
-    const successful = new Set<string>();
-    let failedTools = 0;
-    for (const event of events) {
-      if (event.type !== 'tool_result') continue;
-      const payload = event.payload as { callId?: string; ok?: boolean };
-      if (payload.ok === true) {
-        const name = payload.callId === undefined ? undefined : calls.get(payload.callId);
-        if (name !== undefined) successful.add(name);
-      } else {
-        failedTools += 1;
-      }
-    }
+    const pairs = ToolCallPairs.of(events);
+    const successfulTools = pairs.successfulNames();
+    const failedTools = pairs.nonSuccessCount();
     return {
-      hasToolCalls: calls.size > 0,
-      hasSuccessfulTool: successful.size > 0,
-      hasToolResults: failedTools + successful.size > 0,
-      successfulTools: [...successful],
+      hasToolCalls: pairs.namedCallCount() > 0,
+      hasSuccessfulTool: successfulTools.length > 0,
+      hasToolResults: failedTools + successfulTools.length > 0,
+      successfulTools,
       failedTools,
     };
   }

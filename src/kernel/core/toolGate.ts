@@ -17,8 +17,14 @@ import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
  * 提权沙箱默认 fail-closed：未显式注入 elevatedSandbox 时一律拒绝升级，绝不静默全放行
  * （防御性兜底，防止手动/测试构造 ToolGate 漏注入时把提权重试变成沙箱绕过）。
  * 此前由 adapters/sandbox/UnsupportedSandbox 提供，现内联以保持 core 层零适配器依赖。
+ *
+ * 2026-11-08 审计 P1（auto 提权默认更弱）：本常量同时被
+ * `CorePortsAssembler.assembleCorePorts` 用作「未配置 elevatedSandbox」时的唯一缺省——
+ * 组合根此前缺省成 PolicySandbox（黑名单，比 RestrictedSandbox 更弱），于是
+ * `escalation: auto` 下被 restricted 拒绝的 `curl …` 会被提权复核放行。
+ * 显式配置仍原样透传（用户自主），缺省一律不可提权。
  */
-const FAIL_CLOSED_ELEVATED_SANDBOX: SandboxPort = {
+export const FAIL_CLOSED_ELEVATED_SANDBOX: SandboxPort = {
   name: 'elevated-fail-closed',
   async check(_action: SandboxAction): Promise<SandboxDecision> {
     return {

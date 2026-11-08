@@ -307,10 +307,13 @@ export class Agent implements AgentPort {
   ): Promise<AgentResult> {
     const mode: 'run' | 'resume' | 'fork' =
       sourceId === undefined ? 'run' : sessionId === sourceId ? 'resume' : 'fork';
-    // 引擎层单飞锁：并发会各自 hydrate、回合末全量覆盖写（服务端另有 activeTurns 前置锁）。
-    if (this.sessions.has(sessionId)) {
-      throw new Error(`会话 ${sessionId} 已有回合在跑：不允许并发执行（事件历史会互相覆盖）`);
-    }
+    // 引擎层单飞锁（2026-11-08 审计 P0）：**必须在第一个 await 之前同步预留槽位**。
+    // 旧实现只在 hydrate 之后（`sessions.open`）登记在跑会话，而并发检查发生在这里：
+    // 两个 `resume(sameId)` 都通过检查、各自 hydrate、各自跑回合，回合同的**全量快照覆盖写**
+    // 互相覆盖（存档内容取决于完成顺序，模型上下文与磁盘事实源分叉）。
+    // 预留与释放走同一个身份令牌，任何出口（含 TurnRunner 构造抛错）都不会泄漏槽位；
+    // 释放挂在 Promise 的 `.finally` 上——正常收尾、回合异常、构造抛错三条路径统一归还。
+    const releaseSlot = this.sessions.reserve(sessionId);
     // 单次会话绑定一个 traceId，期间所有结构化日志自动携带（AsyncLocalStorage 传播）。
     return log.withTrace(Logger.nextTraceId(sessionId), async () => {
       log.info('session.start', { sessionId, mode, sourceId });
@@ -358,6 +361,10 @@ export class Agent implements AgentPort {
         Agent.noteTurnFailure(sessionId, recorder, sessionEntry.cancel, error);
         throw error;
       } finally {
+        // 2026-11-08 审计 P1：失败回合的出口也必须释放共享 `turnDiff` 基线——`closeTurn`
+        // （`TurnRunner` 的正常收尾）在异常路径不会执行，留着会让下一回合误报 `turn_diff`。
+        // 与 `TurnRunner.run` 的起点重置构成双保险（此处同时覆盖回合间窗口）。
+        this.runtime.turnDiff?.reset();
         // 长时程进度：只 append 一行摘要（用户提示 / 工具失败 / verify 结论），不写回上下文。
         await this.longHorizon.finish(sessionId, recorder);
         const finished = await this.sessions.finish(sessionId, sessionEntry, eventLog, persister);
@@ -381,7 +388,7 @@ export class Agent implements AgentPort {
         persisted: persistenceFailure === undefined,
         ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),
       });
-    });
+    }).finally(releaseSlot);
   }
 
   /**

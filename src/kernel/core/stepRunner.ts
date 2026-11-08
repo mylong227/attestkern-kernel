@@ -15,6 +15,7 @@ import { StepContextBuilder } from './stepContextBuilder.ts';
 import { StepToolExecutor } from './stepToolExecutor.ts';
 import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
 import type { LoopResultObservation } from './loop/loopGuard.ts';
+import { ToolCallPairs } from './toolCallPairs.ts';
 import { log } from '../util/logger.ts';
 
 /** 单步运行依赖（全部来自端口）。定义已迁至 `stepTypes.ts`，此处再导出以稳定公共 API。 */
@@ -74,8 +75,13 @@ export class StepRunner {
    *
    * 为什么不改 `StepToolExecutor.run` 的返回值：工具结果在**执行时**已由执行器记录，
    * 这里只做一次「按 callId 对齐」的尾部扫描——不侵入审批/沙箱/钩子那条链路，
-   * 也不改变执行器「记录即配对」的既有不变量。最坏 O(历史事件数)，但正常情况下
-   * 目标结果就在最后几条事件里，扫到即停。
+   * 也不改变执行器「记录即配对」的既有不变量。索引建成后只在结果序列上逆序走，
+   * 收满 `calls.length` 条即停；索引本身是一次 O(事件数) 扫描（与旧实现的**最坏**复杂度同阶，
+   * 每步本就有多次同阶全量读，见 `AppendOnlyEventLog.snapshot` 的说明）。
+   *
+   * 2026-11-08 审计 P2：配对索引改由 {@link ToolCallPairs} 统一提供（此前是四处手写副本之一）。
+   * 本方法保留自己的语义——**整段历史**、按事件**逆序**取、只认本步 callId、首条命中即止；
+   * 名字来自本步调用表（不是事件里的名字），缺省 `'?'`。
    *
    * @param calls 本步的模型工具调用。
    * @returns 按 callId 去重后的结果观测（顺序为事件顺序的逆序，语义上无所谓）。
@@ -83,20 +89,19 @@ export class StepRunner {
   private collectToolResults(calls: readonly ToolCall[]): LoopResultObservation[] {
     if (calls.length === 0) return [];
     const names = new Map(calls.map((call) => [call.id, call.name]));
-    const events = this.deps.recorder.allEvents();
+    const events = ToolCallPairs.of(this.deps.recorder.allEvents()).results();
     const seen = new Set<string>();
     const results: LoopResultObservation[] = [];
     for (let i = events.length - 1; i >= 0 && results.length < calls.length; i -= 1) {
       const event = events[i];
-      if (event === undefined || event.type !== 'tool_result') continue;
-      const payload = event.payload as { callId?: string; ok?: boolean; output?: string };
-      const callId = payload.callId;
+      if (event === undefined) continue;
+      const callId = event.callId;
       if (callId === undefined || !names.has(callId) || seen.has(callId)) continue;
       seen.add(callId);
       results.push({
         name: names.get(callId) ?? '?',
-        ok: payload.ok === true,
-        output: typeof payload.output === 'string' ? payload.output : '',
+        ok: event.ok,
+        output: event.output,
       });
     }
     return results;

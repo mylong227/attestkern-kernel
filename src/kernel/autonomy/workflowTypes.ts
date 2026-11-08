@@ -5,6 +5,7 @@ export { WorkflowStepStatuses } from './workflowStepStatuses.ts';
 export type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
 
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
+import type { VerificationState } from '../../contracts/ports/runtime/completionGate.ts';
 
 /**
  * @beta
@@ -40,6 +41,15 @@ export interface WorkflowStepResult {
   readonly truncated?: boolean | undefined;
   /** 该步是否被失控熔断 / 取消（同 `truncated`，不可读成完成）。 */
   readonly aborted?: boolean | undefined;
+  /**
+   * 该步子代理回合的**验证状态**（2026-11-08 审计 P2，与 `AgentResult.verificationState` 同源）。
+   *
+   * 存在理由：子代理可能带着 `failed`（完成闸门/VRR-Stop 判定未通过）或 `unverified`
+   * （完成闸门已用过、二次宣告无法再核验）收尾，而工作流步骤此前硬编码 `ok:true, status:'done'`
+   * 并**丢掉**这个字段——失败/未验证步骤的文本被当作已确认事实注入下游 prompt，
+   * 假完成沿 DAG 传播。`unverified` **不得**读成验证通过。
+   */
+  readonly verificationState?: VerificationState | undefined;
 }
 
 /**

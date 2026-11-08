@@ -91,11 +91,7 @@ export class ToolResultPipeline {
     sessionId: string,
   ): Promise<PreparedToolResult> {
     const redacted = ToolResultPipeline.redactResult(result);
-    const stored =
-      this.spiller === undefined ? redacted : await this.spiller.apply(toolName, redacted, sessionId);
-    if (this.spiller !== undefined) {
-      log.debug('tool.spilled', { tool: toolName, ok: result.ok });
-    }
+    const stored = await this.spillSafely(toolName, redacted, sessionId);
     const guarded = EnforcementModeResolver.observes(this.guardMode)
       ? this.guardInjection(toolName, stored)
       : stored;
@@ -103,6 +99,41 @@ export class ToolResultPipeline {
     const files = await this.spillAttachments(toolName, sessionId, result.files);
     this.reportHealth(toolName, annotated, result);
     return { result: annotated, files };
+  }
+
+  /**
+   * 大输出外溢（失败是优化失败而非功能失败：保留打码后的原结果）。
+   *
+   * 2026-11-08 审计 P2（成功被记成失败）：旧实现 `await this.spiller.apply(...)` 没有兜底，
+   * 磁盘抖动/配额满会让 `prepare` 抛错，`StepToolExecutor` 的 catch 随即暂存
+   * `ok:false, error:"工具执行异常: <spill 错误>"` —— 一个**副作用已经落地**的成功工具被
+   * 改写成失败（模型据此以过时假设重试，监督内核收到假失败信号）。外溢与附件外置同属
+   * 旁路优化，失败只告警并降级为「不截断」：失败的只是省 token，不是工具本身。
+   * @param toolName 工具名（日志归因）。
+   * @param result 已打码的工具结果。
+   * @param sessionId 会话 id（外溢后端定位用）。
+   * @returns 外溢后的结果；外溢器缺失或抛错时原样返回（引用不变）。
+   */
+  private async spillSafely(
+    toolName: string,
+    result: ToolResult,
+    sessionId: string,
+  ): Promise<ToolResult> {
+    if (this.spiller === undefined) {
+      return result;
+    }
+    try {
+      const stored = await this.spiller.apply(toolName, result, sessionId);
+      log.debug('tool.spilled', { tool: toolName, ok: result.ok });
+      return stored;
+    } catch (error) {
+      log.warn('tool.spill.failed', {
+        tool: toolName,
+        sessionId,
+        error: ErrorMessage.of(error),
+      });
+      return result;
+    }
   }
 
   /**

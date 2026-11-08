@@ -147,7 +147,7 @@ export class ToolScheduler {
     const settled = await Promise.allSettled(workers);
     for (const entry of settled) {
       if (entry.status === 'rejected') {
-        if (ToolScheduler.isCancellation(entry.reason)) throw entry.reason;
+        if (CancelledError.is(entry.reason)) throw entry.reason;
         // 非取消异常已由 safeExecute 转成 failed ToolResult；走到这里说明是调度器自身缺陷，
         // 仍如实抛出，不静默吞掉。
         throw entry.reason;
@@ -186,6 +186,10 @@ export class ToolScheduler {
 
   /**
    * 安全执行单个工具调用：异常被捕获并转为 failed ToolResult（有界池工作协程专用）。
+   *
+   * 2026-11-08 审计 P2：取消判定与 {@link ToolExecutionGuard} 逐字重复，已收敛到
+   * `CancelledError.is`；本类不再保留私有 isCancellation 副本（同名判据见
+   * `scripts/planCheck.mjs` 的 m10-cancel-propagation，行为未变）。
    * @param call 待执行的工具调用
    * @param execute 单调用执行器
    * @returns 执行结果或失败兜底结果
@@ -196,13 +200,9 @@ export class ToolScheduler {
     } catch (err) {
       // 取消不是「工具失败」：必须穿透调度器，让 TurnRunner/Agent 走取消收尾
       // （否则工具批会把取消记录成一条失败结果，回合继续跑）。
-      if (ToolScheduler.isCancellation(err)) throw err;
+      // 2026-11-08 审计 P2：取消判定收敛到 `CancelledError.is`（本类此前的 isCancellation 副本已删）。
+      if (CancelledError.is(err)) throw err;
       return ToolScheduler.failedResult(call, err);
     }
-  }
-
-  /** 是否取消异常（本仓 CancelledError 或同形跨包错误）。 */
-  private static isCancellation(error: unknown): boolean {
-    return error instanceof CancelledError || (error as { name?: unknown } | null)?.name === 'CancelledError';
   }
 }

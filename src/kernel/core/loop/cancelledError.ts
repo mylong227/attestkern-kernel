@@ -16,6 +16,24 @@ export class CancelledError extends Error {
   }
 
   /**
+   * 是否为取消异常（本仓 `CancelledError` 或同形跨包错误）。
+   *
+   * 2026-11-08 审计 P2：`ToolScheduler` 与 `ToolExecutionGuard` 曾各自逐字手写同一判定
+   * （`instanceof` + `name === 'CancelledError'`，第二份手写 = 收敛信号），现收敛到本类唯一实现。
+   * 必须同时认 `name`：跨包/跨 realm 的错误 `instanceof` 会失效，但取消语义不变。
+   * @param error 捕获的异常（任意值；`undefined`/原始值安全返回 false）。
+   * @returns 取消异常为 true。
+   */
+  public static is(error: unknown): boolean {
+    if (error instanceof CancelledError) return true;
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      (error as { name?: unknown }).name === 'CancelledError'
+    );
+  }
+
+  /**
    * 从 `AbortSignal.reason` 还原结构化取消原因。
    *
    * 工具执行器只拿得到 `AbortSignal`（ToolContext.signal），而取消令牌的真实原因在

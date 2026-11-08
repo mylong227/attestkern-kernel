@@ -171,6 +171,13 @@ export class TurnRunner {
 
   public async run(context: ToolContext): Promise<TurnOutcome> {
     log.debug('turn.start', { maxSteps: this.maxSteps });
+    // 2026-11-08 审计 P1（失败回合的基线泄漏）：`turnDiff` 经 `runtime.turnDiff` **跨回合共享**，
+    // 而旧实现只在 `closeTurn`（：573）里重置——回合抛异常时那条路径根本不会执行。于是失败
+    // 回合留下的 baseline/current 会带进下一回合：下一回合哪怕**一个文件都没写**，回合末也会
+    // 产出一份属于上一回合的 `turn_diff`，`TurnCompletionJudge` 还会据此误判「本回合改过文件」
+    // 而平白跑一次 turn-end 验证。重置移到回合**起点**：每回合的 diff 只描述本回合的写入；
+    // `closeTurn` 里的重置保留（收尾即释放共享实例，与事件语义一致）。
+    this.turnDiff?.reset();
     const workflow = await this.prepareWorkflow();
     // 标记回合起点：finalText 只认本回合产出的 assistant，避免 resume 时串到历史答案（#OBS-10）。
     this.recorder.markTurnStart();
@@ -454,6 +461,12 @@ export class TurnRunner {
   }
   /**
    * 每 20 步自动落一次事件检查点（LR-06）。失败只告警——检查点是增强，不是主流程闸门。
+   *
+   * 2026-11-08 审计 P2（键无限膨胀）：标签原为 `auto-${steps}`，每个节点都写一份**完整的
+   * 事件日志副本**到新 storage key（`checkpoint:<sid>:auto-20/40/60…`），StoragePort 没有
+   * delete 通道 ⇒ 长回合每 20 步永久多一份全量副本，60 步就是 3 份、600 步就是 30 份。
+   * 自动检查点只需要「最近一次自动快照」，故改用**滚动键** `auto`（同 label 覆盖旧快照，
+   * 索引里也只保留一项）；每回合最多 1 个 auto 键。用户显式打的检查点标签不受影响。
    * @param steps 当前步数。
    * @param sessionId 会话 id。
    * @returns 无返回值。
@@ -461,7 +474,7 @@ export class TurnRunner {
   private async maybeAutoCheckpoint(steps: number, sessionId: string): Promise<void> {
     if (this.autoCheckpoints === undefined || steps % 20 !== 0) return;
     try {
-      await this.autoCheckpoints.snapshot(sessionId, `auto-${String(steps)}`);
+      await this.autoCheckpoints.snapshot(sessionId, 'auto');
     } catch (error) {
       log.warn('turn.autocheckpoint.failed', {
         steps,

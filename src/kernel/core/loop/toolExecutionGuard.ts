@@ -146,14 +146,14 @@ export class ToolExecutionGuard {
 
   /**
    * 是否取消异常（本仓 CancelledError 或同形跨包错误）。
+   *
+   * 2026-11-08 审计 P2：本判定曾与 `ToolScheduler` 的私有副本逐字重复，现统一委托
+   * {@link CancelledError.is}（唯一实现）；方法签名保留，`StepToolExecutor` 三处调用点零改动。
    * @param error 捕获的异常。
    * @returns 取消为 true。
    */
   public static isCancellation(error: unknown): boolean {
-    return (
-      error instanceof CancelledError ||
-      (error as { name?: unknown } | null)?.name === 'CancelledError'
-    );
+    return CancelledError.is(error);
   }
 
   /**
