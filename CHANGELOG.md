@@ -29,6 +29,17 @@
   `DangerousCommands` 改为从单一真源加载（删除硬编码表）；Rust `crates/omni-core` 的 `build.rs`
   修复真源解析（`OMNI_KERNEL_SRC` → 兄弟 checkout → 打包 dist，缺失即可行动 panic），并实现同语义
   结构判定与组件级路径包含（Windows 大小写折叠）。`cargo test -p omni-core` 83 通过。
+- **覆盖率按目录收紧（2026-11-08 巡检 §6.1）**：`vitest.config.ts` 在全局地板之外增加目录地板
+  （core 77/84、receipts 86/89、security 79/90、sandbox 69/79、model 60/74、context 65/70、
+  util 75/80、contracts 87/98、protocols 28/51、kernel 59/70，均为 lines/functions），
+  用 `**/*.ts` 形态覆盖嵌套文件；实测值向下取整 1–2 点作为「只升不降」地板。
+- **跨仓漂移门禁（2026-11-08 巡检 §6.2）**：新增 `scripts/crossRepoCheck.mjs`（`CrossRepoCheck`）——
+  三层核对：真源 `dangerous-commands.json` 形状（patterns/flagSets）、Rust 消费侧契约
+  （`build.rs` 的 `OMNI_KERNEL_SRC` 与兄弟 checkout 候选、`sandbox.rs` 的 `DANGEROUS_FLAG_SETS`
+  与 `path_contains`）、`cargo test -p omni-core` 可执行证据；无应用仓时明确 SKIP，
+  `OMNI_CROSS_REPO_REQUIRED=1` 时 SKIP 即失败。`npm run cross:check` 进入 `verify`（有兄弟仓时真跑）；
+  CI 新增 `cross-repo` job：同时 checkout 应用仓与 Rust 工具链后以 REQUIRED 模式执行。
+
 ### Fixed（2026-11-08 核心质量巡检闭环，最新）
 
 - **信任边界**：审批缓存键改用无损 shell 词法（`cacheKeyOf`），`echo 'a && rm -rf ~'` 与未加引号
