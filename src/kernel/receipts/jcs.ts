@@ -1,4 +1,5 @@
-/**
+
+import { KernelTexts } from '../util/kernelTexts.ts';/**
  * RFC 8785 JSON Canonicalization Scheme（JCS）——零依赖实现。
  *
  * 为什么需要：回执链的哈希建立在**规范化字节**上（`SHA256(JCS(payload))`）。
@@ -79,7 +80,7 @@ export class Jcs {
   /** 序列化数字（ECMAScript Number::toString；非法值 fail-closed）。 */
   private static serializeNumber(value: number): string {
     if (Number.isNaN(value) || !Number.isFinite(value)) {
-      throw new JcsError(`数字 ${String(value)} 不是合法 JSON（NaN/Infinity），拒绝静默改写`);
+      throw new JcsError(KernelTexts.get('jcs.serializeNumber.error.1', { arg0: String(value) }));
     }
     return JSON.stringify(value);
   }
@@ -96,7 +97,7 @@ export class Jcs {
    */
   private static serializeValue(value: unknown, depth = 0): string {
     if (depth > Jcs.MAX_DEPTH) {
-      throw new JcsError(`JSON 嵌套超过 ${String(Jcs.MAX_DEPTH)} 层，拒绝序列化（防环 / 防炸栈）`);
+      throw new JcsError(KernelTexts.get('jcs.serializeValue.error.1', { arg0: String(Jcs.MAX_DEPTH) }));
     }
     if (value === null) return 'null';
     switch (typeof value) {
@@ -117,7 +118,7 @@ export class Jcs {
         const proto = Object.getPrototypeOf(value) as object | null;
         if (proto !== null && proto !== Object.prototype) {
           throw new JcsError(
-            `对象原型 ${proto.constructor?.name ?? 'unknown'} 不是纯 JSON 对象（Date/Map/类实例须先显式转成 plain object）`,
+            KernelTexts.get('jcs.serializeValue.error.2', { arg0: String(proto.constructor?.name ?? 'unknown') }),
           );
         }
         const record = value as Record<string, unknown>;
@@ -131,7 +132,7 @@ export class Jcs {
         return `{${parts.join(',')}}`;
       }
       default:
-        throw new JcsError(`类型 ${typeof value} 不是合法 JSON 值`);
+        throw new JcsError(KernelTexts.get('jcs.serializeValue.error.3', { arg0: String(typeof value) }));
     }
   }
 

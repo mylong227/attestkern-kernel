@@ -14,6 +14,7 @@
 import { ErrorMessage } from './errorMessage.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import { KernelTexts } from './kernelTexts.ts';
 
 /** 单次验证执行结果（全部状态显式回传，不靠异常表达）。 */
 export interface VerifyCommandOutcome {
@@ -109,7 +110,7 @@ export class VerifyCommandRunner {
       VerifyCommandRunner.collect(child.stderr, state, cap);
       deadline.handle = setTimeout(() => {
         VerifyCommandRunner.terminate(child);
-        finish(null, true, `验证命令超时（${String(budget)}ms）`);
+        finish(null, true, KernelTexts.get('verifyCommandRunner.run.result.1', { arg0: String(budget) }));
       }, budget);
       child.on('error', (error: Error) => {
         finish(null, false, error.message);

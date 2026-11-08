@@ -6,6 +6,7 @@ import { join, dirname } from 'node:path';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 每条命令的临时 profile 目录前缀（目录唯一 ⇒ profile 路径唯一）。 */
 const PROFILE_DIR_PREFIX = 'omni-seatbelt-';
@@ -129,7 +130,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
         }
         return {
           allowed: false,
-          reason: `seatbelt 策略：写操作仅限 workspace (${this.workspace})`,
+          reason: KernelTexts.get('macosSeatbeltSandbox.restrictedDecision.reason.1', { arg0: String(this.workspace) }),
           category: 'path',
         };
       case 'file_read':
@@ -137,7 +138,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
       case 'command':
         return { allowed: true };
       default:
-        return { allowed: false, reason: 'seatbelt 未知动作', category: 'other' };
+        return { allowed: false, reason: KernelTexts.get('macosSeatbeltSandbox.restrictedDecision.reason.2'), category: 'other' };
     }
   }
 
@@ -152,7 +153,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
     if (!this.hasSandboxExec()) {
       return {
         allowed: false,
-        reason: 'sandbox-exec 不可用（非 macOS 或缺失）',
+        reason: KernelTexts.get('macosSeatbeltSandbox.decide.reason.1'),
         category: 'os',
       };
     }
@@ -169,7 +170,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
     if (!this.hasSandboxExec()) {
       return {
         allowed: false,
-        reason: 'sandbox-exec 不可用（非 macOS 或缺失）',
+        reason: KernelTexts.get('macosSeatbeltSandbox.check.reason.1'),
         category: 'os',
       };
     }

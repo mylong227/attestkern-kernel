@@ -17,8 +17,12 @@
 | `harness-texts.json` | 模型可见固定文案（19 段：系统提示 / 纠偏 / 闸门 / 规划 / 续跑 / 收尾 / Guardian 审查 / 目标评审 / 记忆抽取 / diff 审查 / 上下文裁剪 / 运行期提示 / 工作流注入 / 压缩重建 / 长时程 primer / 合成消息前缀 / 能力探针 / RLVR 生成） | `src/kernel/util/harnessTexts.ts`（`HarnessTexts`） | 当前随包发布；后续可接 `omniharness.json` 文本覆盖段 |
 | `tool-texts.json` | 工具定义描述（52 个 `TOOL_NAMES` 一一对应） | `src/kernel/util/toolTexts.ts`（`ToolTexts`） | 当前随包发布；缺条目时工具构造 fail-closed |
 | `tool-param-texts.json` | 工具参数 schema 字段说明（`tool.path` 扁平键） | `src/kernel/util/toolTexts.ts`（`ToolTexts.parameter`） | 当前随包发布；缺条目时工具构造 fail-closed |
+| `tool-exposure.json` | 工具暴露词表（9 个类别的提示语 / 关键词 / 工具名 + 判定理由） | `src/kernel/core/toolExposureLexicon.ts`（`ToolExposureLexicon`） | 当前随包发布；工具名必须已登记，否则加载 fail-closed |
+| `tool-result-texts.json` | 工具执行期固定文案（`tool.key` 扁平键：交互提示 / 成功回执） | `src/kernel/util/toolResultTexts.ts`（`ToolResultTexts`） | 当前随包发布；缺条目时取值 fail-closed |
+| `report-texts.json` | 人读报告固定文案（沙箱能力表 / 工作区信任 / 模型能力卡） | `src/kernel/util/reportTexts.ts`（`ReportTexts`） | 当前随包发布；缺段/缺键时加载 fail-closed |
+| `kernel-texts.json` | 通用/诊断文案（`模块.上下文.类别.序号` 扁平键；含工具结果、协议报错、校验诊断） | `src/kernel/util/kernelTexts.ts`（`KernelTexts`） | 当前随包发布；缺键 fail-closed；反硬编码门禁见 `tests/unit/kernelTexts.test.ts` |
 
-八个文件都由 `src/kernel/util/builtinDefaults.ts` 按**模块相对路径**读包根下的 `defaults/`（不做 cwd 推断），
+十二个文件都由 `src/kernel/util/builtinDefaults.ts` 按**模块相对路径**读包根下的 `defaults/`（不做 cwd 推断），
 结果缓存。**文件缺失 / 不可读 / 不是合法 JSON 一律抛错**（fail-closed）：安全默认档读不到时静默退化成空表，
 等于护栏「看着还在、实际更松」。
 

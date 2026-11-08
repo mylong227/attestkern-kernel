@@ -21,6 +21,7 @@ import type { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';
 import { WorkerSpawnSpecBuilder } from './workerSpawnSpecBuilder.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
 import { PluginWorkerMetrics } from './pluginWorkerMetrics.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** Supervisor 构造选项。 */
 export interface PluginWorkerSupervisorOptions {
@@ -133,7 +134,7 @@ export class PluginWorkerSupervisor {
    */
   public async invoke(tool: string, call: ToolCall, context: ToolContext): Promise<ToolResult> {
     if (this.state !== 'ready') {
-      return { callId: call.id, ok: false, error: '插件 Worker 不可用' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('pluginWorkerSupervisor.invoke.error.1') };
     }
     const params: PluginWorkerToolInvoke = {
       callId: call.id,
@@ -148,7 +149,7 @@ export class PluginWorkerSupervisor {
     } catch (error) {
       PluginWorkerMetrics.record(this.options.pluginName, 'failure');
       const message = ErrorMessage.of(error);
-      return { callId: call.id, ok: false, error: `插件调用失败: ${message}` };
+      return { callId: call.id, ok: false, error: KernelTexts.get('pluginWorkerSupervisor.invoke.error.2', { arg0: String(message) }) };
     }
   }
 
@@ -240,7 +241,7 @@ export class PluginWorkerSupervisor {
       plugin: { name: this.options.pluginName, version: this.options.pluginVersion ?? '0.0.0' },
     });
     const timer = setTimeout(() => {
-      this.fail('ACTIVATION_TIMEOUT: 握手超时');
+      this.fail('ACTIVATION_TIMEOUT: ' + KernelTexts.get('pluginWorkerSupervisor.timer.text.1'));
     }, this.activationTimeoutMs);
     try {
       await ready;
@@ -257,18 +258,18 @@ export class PluginWorkerSupervisor {
   private handleLine(line: string): void {
     if (line.length === 0) return;
     if (line.length > PluginWorkerLimits.MAX_FRAME_BYTES) {
-      this.fail('INVALID_FRAME: 帧超过上限');
+      this.fail('INVALID_FRAME: ' + KernelTexts.get('pluginWorkerSupervisor.handleLine.text.1'));
       return;
     }
     let message: PluginWorkerInbound;
     try {
       message = JSON.parse(line) as PluginWorkerInbound;
     } catch {
-      this.fail('INVALID_FRAME: JSON 解析失败');
+      this.fail('INVALID_FRAME: ' + KernelTexts.get('pluginWorkerSupervisor.handleLine.text.2'));
       return;
     }
     if (message.v !== 1 || message.session !== this.session) {
-      this.fail('VERSION_MISMATCH: 协议版本/会话不匹配');
+      this.fail('VERSION_MISMATCH: ' + KernelTexts.get('pluginWorkerSupervisor.handleLine.text.3'));
       return;
     }
     if (message.kind === 'res') {
@@ -288,7 +289,7 @@ export class PluginWorkerSupervisor {
           kind: 'capres',
           id: message.id,
           ok: false,
-          error: { code: 'UNAUTHORIZED_CAPABILITY', message: '未配置能力 broker' },
+          error: { code: 'UNAUTHORIZED_CAPABILITY', message: KernelTexts.get('pluginWorkerSupervisor.handleLine.message.1') },
         });
         return;
       }
@@ -330,7 +331,7 @@ export class PluginWorkerSupervisor {
     if (method === 'ready') {
       const ready = params as { nonce?: string; pid?: number };
       if (ready.nonce !== this.nonce) {
-        this.fail('VERSION_MISMATCH: 握手 nonce 不匹配');
+        this.fail('VERSION_MISMATCH: ' + KernelTexts.get('pluginWorkerSupervisor.handleEvent.text.1'));
         return;
       }
       this.pid = ready.pid ?? this.pid;
@@ -355,7 +356,7 @@ export class PluginWorkerSupervisor {
     }
     if (method === 'fault') {
       const fault = params as PluginWorkerError;
-      this.fail(`WORKER_CRASHED: ${fault.message ?? '插件自报故障'}`);
+      this.fail(`WORKER_CRASHED: ${fault.message ?? KernelTexts.get('pluginWorkerSupervisor.handleEvent.text.2')}`);
     }
   }
 
@@ -375,7 +376,7 @@ export class PluginWorkerSupervisor {
     return new Promise<unknown>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        this.fail(`CALL_TIMEOUT: ${method} 超过 ${String(timeoutMs)}ms`);
+        this.fail('CALL_TIMEOUT: ' + KernelTexts.get('pluginWorkerSupervisor.timer.result.1', { arg0: String(method), arg1: String(timeoutMs) }));
         reject(new Error(`CALL_TIMEOUT: ${method}`));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });

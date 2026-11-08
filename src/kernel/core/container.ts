@@ -1,5 +1,6 @@
 import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.ts';
 import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 服务容器：注册/覆盖/获取任意端口实现（定制接入的入口）。 */
 export class Container implements ContainerPort {
@@ -45,7 +46,7 @@ export class Container implements ContainerPort {
   public register(key: ServiceKeyLike<unknown> | string, instance: unknown): void {
     const name = Container.nameOf(key);
     if (this.services.has(name)) {
-      throw new Error(`服务重复注册: ${name}`);
+      throw new Error(KernelTexts.get('container.register.error.1', { arg0: String(name) }));
     }
     this.services.set(name, instance);
   }
@@ -96,7 +97,7 @@ export class Container implements ContainerPort {
     const name = Container.nameOf(key);
     const value = this.services.get(name);
     if (value === undefined) {
-      throw new Error(`服务未注册: ${name}`);
+      throw new Error(KernelTexts.get('container.get.error.1', { arg0: String(name) }));
     }
     return value as T;
   }

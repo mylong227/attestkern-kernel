@@ -13,7 +13,7 @@ OmniHarness 是它的第一个消费者。
 | `src/compat` 清零 | ✅ 目录已删除 | `Test-Path src/compat` → False |
 | 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
-| 测试 | ✅ 243 文件 / 1180 用例全绿（契约只经公开入口；门禁变异自证 5 例）。上游 `@maturityEvidence` 判据已全部回迁：`L0-unverified` **0 件**（16 件补齐本仓判据后升 L1，见 AUDIT-2026-11-08 §7.4） | `npm test` |
+| 测试 | ✅ 248 文件 / 1199 用例全绿（契约只经公开入口；门禁变异自证 5 例）。上游 `@maturityEvidence` 判据已全部回迁：`L0-unverified` **0 件**（16 件补齐本仓判据后升 L1，见 AUDIT-2026-11-08 §7.4） | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
 | 公开面 ≤60 | ✅ 60 / 60（M11 用 `createOmniKernel` 换下 `AgentFactory`，未超上限） | `npm run api:check` |
@@ -113,12 +113,14 @@ apps ──▶ kernel ──▶ contracts
 `kernel/composition/a2aBridge.ts`（经 a2aTaskExecutor 的 `buildSubagent` / `runTask` /
 `filterTools` 注入缝装配，**fail-closed 工具收窄策略留在协议层**、机制注入），协议层改认
 contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `sessionId`；
-新增 `ToolRegistryPort`）。现支撑面 **22 个符号 = 16 值 + 6 类型**，全部为基础设施，
+新增 `ToolRegistryPort`）。现支撑面 **23 个符号 = 17 值 + 6 类型**，全部为基础设施，
 协议层对 `core` / `subagent` 的感知归零。
 
 > 后续（2026-11-04 / M9）：`kernel/composition/a2aBridge.ts` 随 A2A 协议树删除；
 > 其名下的 `FilteredToolPort` 无任何调用方（子代理侧等价实现是 `subagent/toolSubset.ts`），
-> M9 接线审计将其删除。支撑面本身仍为 21 符号（`wiring:check` + `boundary:check` 把守）。
+> M9 接线审计将其删除。2026-11-08 增 `ErrorMessage`（McpClient 结构化错误面）；
+> 2026-11-09 增 `KernelTexts`（协议层统一文案出口，避免直插 `kernel/util`）。
+> 现支撑面 **23 个符号 = 17 值 + 6 类型**（`wiring:check` + `boundary:check` 把守）。
 
 ## 适配器归属裁决（2026-11-03，授权自主裁决；同日执行 laya 迁出）
 

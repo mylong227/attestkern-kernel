@@ -1,0 +1,93 @@
+/**
+ * 工具暴露规划器的行为判据（补 2026-11-08 词表外置后的覆盖）。
+ *
+ * 三类断言：
+ *  1. 三道护栏（无工具 / 无类别命中 / 未登记恒可见）逐条钉住；
+ *  2. 类别命中后按「命中 ∪ 恒可见 ∪ 未登记」给可见集，其余进延迟集；
+ *  3. schema 预算收窄时不挤掉恒可见通道。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
+import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.ts';
+
+test('ToolExposurePlanner：无工具 ⇒ 全部可见（无可判定对象）', () => {
+  const plan = ToolExposurePlanner.plan({ taskText: '读取文件', tools: [] });
+  assert.deepEqual(plan.visible, []);
+  assert.deepEqual(plan.deferred, []);
+  assert.equal(plan.reason.includes('无已注册工具'), true);
+});
+
+test('ToolExposurePlanner：无类别命中 ⇒ fail-safe 全部可见', () => {
+  const tools = [TOOL_NAMES.readFile, TOOL_NAMES.shell];
+  const plan = ToolExposurePlanner.plan({ taskText: '今天天气怎么样', tools });
+  assert.deepEqual(plan.visible, [...tools].sort());
+  assert.deepEqual(plan.deferred, []);
+  assert.equal(plan.reason.includes('无类别命中'), true);
+});
+
+test('ToolExposurePlanner：命中类别保留该类工具，未登记工具恒可见', () => {
+  const tools = [TOOL_NAMES.readFile, TOOL_NAMES.shell, 'plugin_tool'];
+  const plan = ToolExposurePlanner.plan({ taskText: '帮我读取文件', tools });
+  assert.deepEqual(plan.matchedCategories, ['files']);
+  assert.equal(plan.visible.includes(TOOL_NAMES.readFile), true);
+  assert.equal(plan.visible.includes('plugin_tool'), true);
+  assert.equal(plan.deferred.includes(TOOL_NAMES.shell), true);
+});
+
+test('ToolExposurePlanner：DEFAULT_CATEGORIES 来自词表且 id 稳定', () => {
+  assert.deepEqual(
+    ToolExposurePlanner.DEFAULT_CATEGORIES.map((category) => category.id),
+    ['files', 'search', 'exec', 'web', 'visual', 'delegate', 'planning', 'memory', 'meta'],
+  );
+});
+
+test('ToolExposurePlanner：schema 预算不挤掉恒可见通道', () => {
+  const tools = [
+    { name: TOOL_NAMES.toolSearch, description: 'x'.repeat(400), parameters: {} },
+    { name: 'big_a', description: 'y'.repeat(400), parameters: {} },
+    { name: 'big_b', description: 'z'.repeat(400), parameters: {} },
+  ];
+  const bounded = ToolExposurePlanner.boundBySchemaBudget(tools, 10);
+  assert.deepEqual(
+    bounded.visible.map((tool) => tool.name),
+    [TOOL_NAMES.toolSearch],
+  );
+  assert.deepEqual(
+    bounded.deferred.map((tool) => tool.name),
+    ['big_a', 'big_b'],
+  );
+});
+
+test('ToolExposurePlanner：BM25 检索把类别未覆盖的工具捞回可见集', () => {
+  const tools = [TOOL_NAMES.readFile, TOOL_NAMES.shell, TOOL_NAMES.webFetch];
+  const toolTexts = new Map<string, string>([
+    [TOOL_NAMES.readFile, '读取文件'],
+    [TOOL_NAMES.shell, '部署 服务器 上线'],
+    [TOOL_NAMES.webFetch, '抓取网页'],
+  ]);
+  const plan = ToolExposurePlanner.plan({
+    taskText: '读取文件并部署到服务器',
+    tools,
+    toolTexts,
+  });
+  assert.equal(plan.matchedCategories.includes('files'), true);
+  assert.equal(plan.visible.includes(TOOL_NAMES.readFile), true);
+  assert.equal(plan.visible.includes(TOOL_NAMES.shell), true);
+  assert.equal(plan.deferred.includes(TOOL_NAMES.webFetch), true);
+  assert.equal(plan.reason.includes('BM25 检索补入'), true);
+  // 第二次同文本走 token 缓存（命中分支）。
+  const again = ToolExposurePlanner.plan({
+    taskText: '读取文件并部署到服务器',
+    tools,
+    toolTexts,
+  });
+  assert.deepEqual(again.visible, plan.visible);
+});
+
+test('ToolExposurePlanner：OMNI_TOOL_EXPOSURE 只认显式 off', () => {
+  assert.equal(ToolExposurePlanner.modeFromEnv({}), 'plan');
+  assert.equal(ToolExposurePlanner.modeFromEnv({ OMNI_TOOL_EXPOSURE: ' OFF ' }), 'off');
+  assert.equal(ToolExposurePlanner.modeFromEnv({ OMNI_TOOL_EXPOSURE: 'plan' }), 'plan');
+});

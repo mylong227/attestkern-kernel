@@ -3,6 +3,7 @@ import type { EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
 import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade.ts';
 import type { RepoMapContextEnginePort } from '../../contracts/ports/context/repoMapContextEnginePort.ts';
 import { log } from '../util/logger.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 自动降档时的载荷形态：只保留 Top-1 的完整符号大纲。 */
 const DEGRADE_PAYLOAD_SHAPE = 'degrade' as const;
@@ -113,8 +114,8 @@ export class RepoMapInjector {
     const engine = this.options.engine;
     if (this.options.budgetDegrade?.shouldDegrade === true) {
       log.info('context.repomap.degrade', {
-        reason: '软预算已越阈（budgetDegrade.shouldDegrade=true）',
-        effect: `纯 BM25（忽略 embedding）+ 关重排 + 收缩大纲档位（payloadShape=${DEGRADE_PAYLOAD_SHAPE}）`,
+        reason: KernelTexts.get('repoMapInjector.contextOf.reason.1'),
+        effect: KernelTexts.get('repoMapInjector.contextOf.text.1', { arg0: String(DEGRADE_PAYLOAD_SHAPE) }),
         queryChars: query.length,
       });
       return engine.getRepoMapContext(root, query, {

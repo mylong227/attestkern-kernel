@@ -31,6 +31,7 @@ import { CorpusIncrementalUpdater } from './corpusIncrementalUpdater.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
 import { CorpusWatchRegistry } from './corpusWatchRegistry.ts';
 import { log } from '../util/logger.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 缓存条目：语料 + 索引时间戳 + 文件内容签名（用于 TTL 失效与内容增量复用）。 */
 interface CacheEntry {
@@ -757,7 +758,7 @@ export class CorpusIndexCache {
       };
     } catch (error) {
       const stack = error instanceof Error ? error.stack : undefined;
-      log.warn('corpusIndexCache 索引失败（fail-closed 返回 null）', {
+      log.warn(KernelTexts.get('corpusIndexCache.buildFresh.text.1'), {
         root,
         error: ErrorMessage.of(error),
         ...(stack !== undefined ? { stack } : {}),
@@ -789,7 +790,7 @@ export class CorpusIndexCache {
       };
     } catch (error) {
       const stack = error instanceof Error ? error.stack : undefined;
-      log.warn('corpusIndexCache 异步索引失败（fail-closed 返回 null）', {
+      log.warn(KernelTexts.get('corpusIndexCache.buildFreshAsync.text.1'), {
         root,
         error: ErrorMessage.of(error),
         ...(stack !== undefined ? { stack } : {}),

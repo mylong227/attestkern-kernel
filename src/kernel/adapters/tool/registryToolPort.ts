@@ -8,6 +8,7 @@ import type {
 } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
 import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 已注册工具：定义 + 处理函数。 */
 interface RegisteredTool {
@@ -33,7 +34,7 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
    */
   public register(definition: ToolDefinition, handler: ToolHandler): void {
     if (this.tools.has(definition.name)) {
-      throw new Error(`工具重复注册: ${definition.name}`);
+      throw new Error(KernelTexts.get('registryToolPort.register.error.1', { arg0: String(definition.name) }));
     }
     this.tools.set(definition.name, { definition, handler });
   }
@@ -86,7 +87,7 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
   public async execute(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const entry = this.tools.get(call.name);
     if (entry === undefined) {
-      return this.failure(call.id, `未知工具: ${call.name}`);
+      return this.failure(call.id, KernelTexts.get('registryToolPort.execute.failure.1', { arg0: String(call.name) }));
     }
     const validationError = this.validate(call, entry.definition);
     if (validationError !== '') {
@@ -114,7 +115,7 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
     const schema = definition.parameters;
     for (const key of schema.required ?? []) {
       if (!(key in call.arguments)) {
-        return `缺少必填参数: ${key}`;
+        return KernelTexts.get('registryToolPort.validate.result.1', { arg0: String(key) });
       }
     }
     for (const key of Object.keys(call.arguments)) {
@@ -123,7 +124,7 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
         continue;
       }
       if (!this.matchesType(call.arguments[key], expected)) {
-        return `参数 ${key} 类型不符: 期望 ${expected}, 实际 ${this.typeNameOf(call.arguments[key])}`;
+        return KernelTexts.get('registryToolPort.validate.result.2', { arg0: String(key), arg1: String(expected), arg2: String(this.typeNameOf(call.arguments[key])) });
       }
     }
     return '';

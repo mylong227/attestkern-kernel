@@ -14,6 +14,7 @@ import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
 import type { WorkflowStep } from './workflowTypes.ts';
 import type { WorkflowStepResult } from './workflowTypes.ts';
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 一次裁决结果。 */
 export interface ReadyVerdict {
@@ -85,7 +86,7 @@ export class WorkflowReadyScheduler {
           const blocked = [...pending].map((id) => ({
             id,
             status: 'blocked' as const,
-            error: '调度器无进展（依赖或条件未满足）',
+            error: KernelTexts.get('workflowReadyScheduler.blocked.error.1'),
           }));
           this.hooks.onSettled(blocked);
           pending.clear();
@@ -106,7 +107,7 @@ export class WorkflowReadyScheduler {
    * @returns 原因文本。
    */
   public static blockedReason(blockedBy: readonly string[]): string {
-    return `上游依赖失败/未完成（${blockedBy.join('、')}），已跳过`;
+    return KernelTexts.get('workflowReadyScheduler.blockedReason.result.1', { arg0: String(blockedBy.join(KernelTexts.get('common.separator.ideographicComma'))) });
   }
 
   /**

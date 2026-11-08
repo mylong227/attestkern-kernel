@@ -1,4 +1,5 @@
 import type { Worker, WorkerRequest, WorkerResult } from './worker.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -26,7 +27,7 @@ export class SimpleWorker implements Worker {
    */
   public async run(request: WorkerRequest): Promise<WorkerResult> {
     const startedAt = Date.now();
-    const output = this.outputText ?? `[${this.workerName}] 收到任务: ${request.task}`;
+    const output = this.outputText ?? KernelTexts.get('simpleWorker.output.text.1', { arg0: String(this.workerName), arg1: String(request.task) });
     return { ok: true, output, durationMs: Date.now() - startedAt };
   }
 }

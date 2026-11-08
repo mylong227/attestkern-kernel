@@ -15,6 +15,7 @@ import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
 import { McpAuthTokenStore } from './mcpAuthTokenStore.ts';
 import { McpSecretGuard } from './mcpSecretGuard.ts';
 import { log } from '../../kernel/protocolsSupport.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 认证头缺失时抛出的可行动错误前缀。 */
 export const MCP_AUTH_UNAVAILABLE = 'MCP_AUTH_UNAVAILABLE';
@@ -45,8 +46,8 @@ export class McpAuthProvider {
     const token = await McpAuthProvider.tokenOf(server, env, now, fetchImpl);
     if (token === undefined) {
       throw new Error(
-        `${MCP_AUTH_UNAVAILABLE}: 服务器 "${server.name}" 配置了 ${server.auth.type} 认证，但没有可用令牌；` +
-          '请设置 token/tokenEnv、先跑 `omniharness mcp auth`，或为 oauth 提供 tokenEndpoint + clientId + clientSecretEnv',
+        KernelTexts.get('mcpAuthProvider.headersOf.error.1', { arg0: String(MCP_AUTH_UNAVAILABLE), arg1: String(server.name), arg2: String(server.auth.type) }) +
+          KernelTexts.get('mcpAuthProvider.headersOf.error.2'),
       );
     }
     for (const key of Object.keys(headers)) {
@@ -74,7 +75,7 @@ export class McpAuthProvider {
     fetchImpl: typeof fetch = fetch,
   ): Promise<McpProtectedResourceMetadata> {
     // 2026-11-07 审计 P1-16：发现请求也必须有界——旧实现无超时/不限重定向/不设响应上限。
-    OAuthEndpointGuard.assertSecure(resourceUrl, 'MCP 资源元数据 resource');
+    OAuthEndpointGuard.assertSecure(resourceUrl, KernelTexts.get('mcpAuthProvider.discoverProtectedResource.text.1'));
     const base = new URL(resourceUrl);
     // RFC 9728 §3.1：把 well-known 后缀插在 host 与 path 之间
     // （`https://mcp.example/mcp` → `https://mcp.example/.well-known/oauth-protected-resource/mcp`）。
@@ -89,18 +90,18 @@ export class McpAuthProvider {
       signal: AbortSignal.timeout(OAuthEndpointGuard.DISCOVERY_TIMEOUT_MS),
     });
     if (!response.ok) {
-      throw new Error(`MCP 资源元数据发现失败: HTTP ${String(response.status)}`);
+      throw new Error(KernelTexts.get('mcpAuthProvider.discoverProtectedResource.error.1', { arg0: String(response.status) }));
     }
     const text = await response.text();
-    OAuthEndpointGuard.assertBodyWithinLimit(text, 'MCP 资源元数据');
+    OAuthEndpointGuard.assertBodyWithinLimit(text, KernelTexts.get('mcpAuthProvider.discoverProtectedResource.text.2'));
     let raw: unknown;
     try {
       raw = JSON.parse(text) as unknown;
     } catch {
-      throw new Error('MCP 资源元数据必须是 JSON 对象');
+      throw new Error(KernelTexts.get('mcpAuthProvider.discoverProtectedResource.error.2'));
     }
     if (typeof raw !== 'object' || raw === null) {
-      throw new Error('MCP 资源元数据必须是 JSON 对象');
+      throw new Error(KernelTexts.get('mcpAuthProvider.discoverProtectedResource.error.3'));
     }
     const record = raw as Record<string, unknown>;
     const resource = record['resource'];
@@ -110,14 +111,14 @@ export class McpAuthProvider {
       !Array.isArray(servers) ||
       servers.some((entry) => typeof entry !== 'string')
     ) {
-      throw new Error('MCP 资源元数据缺少 resource / authorization_servers');
+      throw new Error(KernelTexts.get('mcpAuthProvider.discoverProtectedResource.error.4'));
     }
     // RFC 9728 §3.3：resource 必须与构造元数据 URL 的标识**逐字相同**。
     // 不做 URL 规范化比较——`https://MCP.EXAMPLE:443/mcp` 与 `https://mcp.example/mcp`
     // 规范化后相等，但它们是不同的标识符；接受其一就会放过冒名/跨租户元数据。
     if (resource !== resourceUrl) {
       throw new Error(
-        `MCP 资源元数据 resource 不匹配（期望 ${resourceUrl}，实际 ${resource}）；按 RFC 9728 §3.3 拒绝使用`,
+        KernelTexts.get('mcpAuthProvider.discoverProtectedResource.error.5', { arg0: String(resourceUrl), arg1: String(resource) }),
       );
     }
     const scopes = record['scopes_supported'];

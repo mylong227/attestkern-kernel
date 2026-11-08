@@ -9,6 +9,7 @@ import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_DIAGNOSTICS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspDiagnosticsRenderer } from './lspDiagnosticsRenderer.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * 模型面工具：取文档诊断（编译 / 类型错误）。
@@ -52,14 +53,14 @@ export class LspDiagnosticsTool {
   public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
     const file = String(call.arguments['file'] ?? '').trim();
     if (file === '') {
-      return { callId: call.id, ok: false, error: '缺少文件参数: file' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('lspDiagnosticsTool.handle.error.1') };
     }
     const diagnose = this.lsp.diagnostics;
     if (diagnose === undefined) {
       return {
         callId: call.id,
         ok: false,
-        error: '当前 LSP 适配器不支持诊断（LspPort.diagnostics 未实现）',
+        error: KernelTexts.get('lspDiagnosticsTool.handle.error.2'),
       };
     }
     try {
@@ -69,7 +70,7 @@ export class LspDiagnosticsTool {
       return {
         callId: call.id,
         ok: false,
-        error: `LSP 诊断失败: ${ErrorMessage.of(error)}`,
+        error: KernelTexts.get('lspDiagnosticsTool.handle.error.3', { arg0: String(ErrorMessage.of(error)) }),
       };
     }
   }

@@ -22,6 +22,7 @@
  * 但字符串更省事且不影响判据口径：本档证的是"跑没跑成"，不是"值是什么类型"）。
  */
 import { parentPort, workerData } from 'node:worker_threads';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 最小 `WebAssembly` 类型面（只声明本文件用到的三件事）。
@@ -117,8 +118,8 @@ export class BuiltinWasmWorker {
       return {
         kind: 'trap',
         reason:
-          'C-ABI 模式要求模块导出 omni_alloc / omni_dealloc / memory 与入口（默认 process）' +
-          `；实际入口 ${entryName}=${typeof entry}`,
+          KernelTexts.get('builtinWasmWorker.callWithInput.reason.1') +
+          KernelTexts.get('builtinWasmWorker.callWithInput.reason.2', { arg0: String(entryName), arg1: String(typeof entry) }),
       };
     }
     const bytes = Buffer.from(data.input ?? '', 'utf8');
@@ -135,14 +136,14 @@ export class BuiltinWasmWorker {
     if (cap !== undefined && outLen > cap) {
       return {
         kind: 'trap',
-        reason: `返回值超限（${String(outLen)} > ${String(cap)} 字节）：模块声明的返回长度不可信，拒绝读回`,
+        reason: KernelTexts.get('builtinWasmWorker.callWithInput.reason.3', { arg0: String(outLen), arg1: String(cap) }),
       };
     }
     const face = memoryFace as WasmMemoryFace;
     if (outPtr + outLen > face.buffer.byteLength) {
       return {
         kind: 'trap',
-        reason: `返回值越界（ptr ${String(outPtr)} + len ${String(outLen)} > 内存 ${String(face.buffer.byteLength)}）`,
+        reason: KernelTexts.get('builtinWasmWorker.callWithInput.reason.4', { arg0: String(outPtr), arg1: String(outLen), arg2: String(face.buffer.byteLength) }),
       };
     }
     const response = Buffer.from(new Uint8Array(memoryFace.buffer, outPtr, outLen)).toString(
@@ -167,7 +168,7 @@ export class BuiltinWasmWorker {
         // 环境缺 `WebAssembly` 全局：如实拒绝，不静默降级（本档的全部保证都建立在它之上）。
         port.postMessage({
           kind: 'trap',
-          reason: '运行环境缺 WebAssembly 全局（wasm 档不可用，不静默降级）',
+          reason: KernelTexts.get('builtinWasmWorker.main.error.1'),
         } satisfies BuiltinWasmWorkerMessage);
         return;
       }
@@ -189,7 +190,7 @@ export class BuiltinWasmWorker {
       const entry =
         data.entry ?? Object.keys(exports).find((name) => typeof exports[name] === 'function');
       if (entry === undefined || typeof exports[entry] !== 'function') {
-        port.postMessage({ kind: 'entry-missing', entry: data.entry ?? '(未找到函数导出)' });
+        port.postMessage({ kind: 'entry-missing', entry: data.entry ?? KernelTexts.get('builtinWasmWorker.main.text.1') });
         return;
       }
       const value = (exports[entry] as (...args: unknown[]) => unknown)();

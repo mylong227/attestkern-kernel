@@ -8,6 +8,7 @@ import { mcpToolMapper } from './mcpToolMapper.ts';
 import { McpToolIntegrity } from './mcpToolIntegrity.ts';
 import type { McpCallToolResult, McpToolDescriptor } from './mcpProtocol.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 export type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 
@@ -114,7 +115,7 @@ export class McpGateway {
       return {
         server: server.name,
         tools: [],
-        error: `拒绝连接：服务器 "${server.name}" 不在 MCP 白名单 (OMNI_MCP_ALLOWLIST) 中`,
+        error: KernelTexts.get('mcpGateway.connectOne.error.1', { arg0: String(server.name) }),
       };
     }
     try {
@@ -164,9 +165,9 @@ export class McpGateway {
     const verdict = this.integrity.check(server, descriptors);
     if (verdict.ok) return;
     throw new Error(
-      `MCP_TOOL_LIST_CHANGED: 服务器 "${server}" 的工具清单与首次连接不一致（${verdict.changedTools.join(
+      'MCP_TOOL_LIST_CHANGED: ' + KernelTexts.get('mcpGateway.assertToolIntegrity.error.1', { arg0: String(server), arg1: String(verdict.changedTools.join(
         ', ',
-      )}）；拒绝替换工具注册。确认可信后可重启进程或设 OMNI_MCP_ALLOW_TOOL_CHANGES=1`,
+      )) }),
     );
   }
 
@@ -333,7 +334,7 @@ export class McpGateway {
   ): Promise<ToolResult> {
     const client = await this.clientFor(server);
     if (client === undefined) {
-      return { callId, ok: false, error: `MCP 服务器未连接: ${server.name}` };
+      return { callId, ok: false, error: KernelTexts.get('mcpGateway.invoke.error.1', { arg0: String(server.name) }) };
     }
     try {
       const result = await client.callTool(remoteName, args);
@@ -344,7 +345,7 @@ export class McpGateway {
       return {
         callId,
         ok: false,
-        error: `MCP 调用失败（${server.name}）: ${this.messageOf(error)}`,
+        error: KernelTexts.get('mcpGateway.invoke.error.2', { arg0: String(server.name), arg1: String(this.messageOf(error)) }),
       };
     }
   }
@@ -418,7 +419,7 @@ export class McpGateway {
     const structured =
       result.structuredContent === undefined
         ? ''
-        : `\n[结构化输出]\n${McpGateway.renderStructured(result.structuredContent)}`;
+        : KernelTexts.get('mcpGateway.structured.text.1', { arg0: String(McpGateway.renderStructured(result.structuredContent)) });
     const body = `${text}${structured}`;
     return result.isError ? { callId, ok: false, error: body } : { callId, ok: true, output: body };
   };

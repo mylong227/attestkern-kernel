@@ -25,6 +25,7 @@ import type {
 import { Jcs } from './jcs.ts';
 import { HashChain } from '../util/hashChain.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 回执签发方端口：覆盖 payload 字节，产出签名块（无信任根的部署不注入本端口）。 */
 export interface ReceiptSigner {
@@ -57,7 +58,7 @@ export class ReceiptChain implements ReceiptChainPort {
 
   public constructor(private readonly options: ReceiptChainOptions) {
     if (options.issuerId.trim() === '') {
-      throw new Error('ReceiptChain 需要非空 issuerId（单 issuer 线性链的身份）');
+      throw new Error(KernelTexts.get('receiptChain.constructor.error.1'));
     }
     if (options.previous !== undefined && options.previous.length > 0) {
       this.adopt(options.previous);
@@ -82,23 +83,23 @@ export class ReceiptChain implements ReceiptChainPort {
       const expectedSeq = index + 1;
       if (payload.issuerId !== this.options.issuerId) {
         throw new Error(
-          `ReceiptChain 续链失败 @seq ${String(payload.seq)}：issuerId "${payload.issuerId}" ` +
-            `≠ 当前链 "${this.options.issuerId}"（单 issuer 单链，不混链）`,
+          KernelTexts.get('receiptChain.adopt.error.1', { arg0: String(payload.seq), arg1: String(payload.issuerId) }) +
+            KernelTexts.get('receiptChain.adopt.error.2', { arg0: String(this.options.issuerId) }),
         );
       }
       if (payload.seq !== expectedSeq) {
         throw new Error(
-          `ReceiptChain 续链失败：第 ${String(expectedSeq)} 条回执 seq=${String(payload.seq)}（必须从 1 连续）`,
+          KernelTexts.get('receiptChain.adopt.error.3', { arg0: String(expectedSeq), arg1: String(payload.seq) }),
         );
       }
       if (payload.previousReceiptHash !== previousHash) {
         throw new Error(
-          `ReceiptChain 续链失败 @seq ${String(payload.seq)}：previousReceiptHash 与上一条 payloadHash 不相接`,
+          KernelTexts.get('receiptChain.adopt.error.4', { arg0: String(payload.seq) }),
         );
       }
       if (seen.has(payload.receiptId)) {
         throw new Error(
-          `ReceiptChain 续链失败 @seq ${String(payload.seq)}：receiptId 重复（${payload.receiptId}）`,
+          KernelTexts.get('receiptChain.adopt.error.5', { arg0: String(payload.seq), arg1: String(payload.receiptId) }),
         );
       }
       seen.add(payload.receiptId);
@@ -163,8 +164,8 @@ export class ReceiptChain implements ReceiptChainPort {
     const signer = this.options.signer;
     if (signer === undefined) {
       throw new Error(
-        'ReceiptChain.signSummary 需要注入 signer：无签名私钥时无法签发可信摘要' +
-          '（可改用 summary() 走自己的带外通道）',
+        KernelTexts.get('receiptChain.signSummary.error.1') +
+          KernelTexts.get('receiptChain.signSummary.error.2'),
       );
     }
     const summary = this.summary();

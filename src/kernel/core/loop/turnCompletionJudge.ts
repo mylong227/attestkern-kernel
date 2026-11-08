@@ -8,6 +8,7 @@ import { EvidenceLedger } from '../evidenceLedger.ts';
 import { TurnFailureLedger, sharedTurnFailureLedger } from '../turnFailureLedger.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 本回合的完成判定状态（就地更新，供闸门/reviewer/待办共用）。 */
 export interface CompletionClaim {
@@ -220,9 +221,7 @@ export class TurnCompletionJudge {
       return blocking
         .map(
           (finding) =>
-            `- [${finding.severity}] ${finding.file}${
-              finding.line === undefined ? '' : `:${String(finding.line)}`
-            } — ${finding.issue}\n  证据：${finding.evidence}`,
+            KernelTexts.get('turnCompletionJudge.reviewDigest.result.1', { arg0: String(finding.severity), arg1: String(finding.file), arg2: String(finding.line === undefined ? '' : `:${String(finding.line)}`), arg3: String(finding.issue), arg4: String(finding.evidence) }),
         )
         .join('\n');
     } catch (error) {
@@ -256,12 +255,12 @@ export class TurnCompletionJudge {
     gates: readonly string[],
     others: readonly string[],
   ): string {
-    const list = (items: readonly string[]): string => items.map((item) => `- ${item}`).join('；');
+    const list = (items: readonly string[]): string => items.map((item) => `- ${item}`).join(KernelTexts.get('common.separator.semicolon'));
     if (gates.length === 0) {
       return HarnessTexts.completion('todoNudge', { items: list(others) });
     }
     const othersText =
-      others.length === 0 ? '。' : `；其余未完成待办：${list(others)}。`;
+      others.length === 0 ? KernelTexts.get('common.separator.fullStop') : KernelTexts.get('turnCompletionJudge.othersText.text.1', { arg0: String(list(others)) });
     return HarnessTexts.completion('todoNudgeGates', {
       gates: list(gates),
       others: othersText,

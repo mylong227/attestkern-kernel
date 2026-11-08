@@ -7,6 +7,7 @@ import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import type { ContextBreakdownRow } from '../../contracts/ports/context/contextBreakdownRow.ts';
 import type { ContextBreakdown } from '../../contracts/ports/context/contextBreakdown.ts';
 import { TokenEstimator } from './tokenEstimator.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 分类键与快照类型定义在 `ports/model.ts`（模型域词汇，事件快照与 UI 协议共用），
@@ -22,12 +23,12 @@ export interface ContextCategoryMeta {
 
 /** 分类展示顺序与名称（单一来源：UI 不再自造中文名，避免两处漂移）。 */
 export const CONTEXT_CATEGORIES: readonly ContextCategoryMeta[] = [
-  { key: 'messages', label: '消息' },
-  { key: 'mcpTools', label: 'MCP 工具' },
-  { key: 'systemTools', label: '系统工具' },
-  { key: 'systemPrompt', label: '系统提示词' },
-  { key: 'skills', label: '技能' },
-  { key: 'other', label: '其他' },
+  { key: 'messages', label: KernelTexts.get('contextBreakdownEstimator.CONTEXT_CATEGORIES.label.1') },
+  { key: 'mcpTools', label: KernelTexts.get('contextBreakdownEstimator.CONTEXT_CATEGORIES.label.2') },
+  { key: 'systemTools', label: KernelTexts.get('contextBreakdownEstimator.CONTEXT_CATEGORIES.label.3') },
+  { key: 'systemPrompt', label: KernelTexts.get('contextBreakdownEstimator.CONTEXT_CATEGORIES.label.4') },
+  { key: 'skills', label: KernelTexts.get('contextBreakdownEstimator.CONTEXT_CATEGORIES.label.5') },
+  { key: 'other', label: KernelTexts.get('contextBreakdownEstimator.CONTEXT_CATEGORIES.label.6') },
 ];
 
 /**
@@ -38,7 +39,7 @@ export const CONTEXT_CATEGORIES: readonly ContextCategoryMeta[] = [
 const MCP_NAME_SEPARATOR = '__';
 
 /** 技能注入片段的前缀（与 `SkillRegistry.render` 的首行严格一致）。 */
-const SKILL_MARKER = '# 技能：';
+const SKILL_MARKER = KernelTexts.get('contextBreakdownEstimator.SKILL_MARKER.text.1');
 
 export type { ContextBreakdownRow } from '../../contracts/ports/context/contextBreakdownRow.ts';
 

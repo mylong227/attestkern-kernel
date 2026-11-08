@@ -7,6 +7,7 @@ import type {
   ToolDefinition,
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -40,7 +41,7 @@ export class SpillReadTool {
     const spillId = String(call.arguments['id'] ?? '');
     const content = await this.port.read(spillId);
     if (content === undefined) {
-      return { callId: call.id, ok: false, error: `外溢内容不存在: ${spillId}` };
+      return { callId: call.id, ok: false, error: KernelTexts.get('spillReadTool.handle.error.1', { arg0: String(spillId) }) };
     }
     return { callId: call.id, ok: true, output: content };
   }

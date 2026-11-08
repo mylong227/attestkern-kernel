@@ -29,6 +29,7 @@ import type {
 } from '../../../contracts/ports/model/embedding.ts';
 import type { FeatureExtractionPipeline } from '@huggingface/transformers';
 import { log } from '../../util/logger.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 模型前缀模式：决定 embed 时是否、如何注入查询/文档不对称前缀。 */
 type PrefixMode = 'none' | 'e5';
@@ -229,7 +230,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
       const found = MODEL_PRESETS[preset];
       if (found === undefined) {
         throw new Error(
-          `未知嵌入预设 "${preset}"；可选：${TransformersEmbeddingAdapter.listModelPresets().join(', ')}`,
+          KernelTexts.get('transformersEmbeddingAdapter.constructor.error.1', { arg0: String(preset), arg1: String(TransformersEmbeddingAdapter.listModelPresets().join(', ')) }),
         );
       }
       spec = found;

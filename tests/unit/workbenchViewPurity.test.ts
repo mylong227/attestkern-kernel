@@ -47,8 +47,13 @@ const runtimeGraph = (entry: string): readonly string[] => {
 test('workbench-view 子路径浏览器安全：**运行时** re-export 图零 node: import、零 I/O 调用', () => {
   const graph = runtimeGraph('src/workbench-view.ts');
   const rel = graph.map((file) => file.replaceAll('\\', '/').split('/src/')[1] ?? file).sort();
-  // 图里只允许纯投影：任何服务器模块（node:http / hub / server）被拖进来都会让浏览器打包器失败。
-  assert.deepEqual(rel, ['kernel/workbench/projectSession.ts', 'workbench-view.ts']);
+  // 图里只允许纯投影与纯常量契约：任何服务器模块（node:http / hub / server）被拖进来都会
+  // 让浏览器打包器失败。`compactionMarker` 是压缩游标前缀的单一来源（纯字符串常量）。
+  assert.deepEqual(rel, [
+    'contracts/ports/context/compactionMarker.ts',
+    'kernel/workbench/projectSession.ts',
+    'workbench-view.ts',
+  ]);
   assert.ok(
     !graph.some((file) => /workbench(Hub|Server)\.ts$/.test(file)),
     '视图子路径不得运行时依赖 workbenchHub/workbenchServer',

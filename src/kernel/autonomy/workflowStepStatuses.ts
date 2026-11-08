@@ -1,4 +1,5 @@
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 工作流步骤终态的**判定与显示**工具（无状态）。
@@ -39,15 +40,15 @@ export class WorkflowStepStatuses {
   public static labelOf(status: WorkflowStepStatus): string {
     switch (status) {
       case 'done':
-        return '✅ 完成';
+        return KernelTexts.get('workflowStepStatuses.labelOf.result.1');
       case 'failed':
-        return '❌ 失败';
+        return KernelTexts.get('workflowStepStatuses.labelOf.result.2');
       case 'skipped':
-        return '⏭️ 条件未满足（设计内跳过）';
+        return KernelTexts.get('workflowStepStatuses.labelOf.result.3');
       case 'blocked':
-        return '🚫 被上游阻塞';
+        return KernelTexts.get('workflowStepStatuses.labelOf.result.4');
       case 'cancelled':
-        return '⛔ 已取消';
+        return KernelTexts.get('workflowStepStatuses.labelOf.result.5');
     }
   }
 }

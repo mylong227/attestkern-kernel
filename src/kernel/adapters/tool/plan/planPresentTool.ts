@@ -10,6 +10,7 @@ import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts
 import type { UserResponder } from '../../../../contracts/ports/runtime/userResponder.ts';
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolResultTexts } from '../../../util/toolResultTexts.ts';
 
 /**
  * @beta
@@ -43,7 +44,11 @@ export class PlanPresentTool {
   public async handle(call: ToolCall, ctx: ToolContext): Promise<ToolResult> {
     const current = this.plan.get();
     if (current === null) {
-      return { callId: call.id, ok: false, error: '尚无计划可呈现，请先用 plan_write 起草' };
+      return {
+        callId: call.id,
+        ok: false,
+        error: ToolResultTexts.get(TOOL_NAMES.planPresent, 'noPlan'),
+      };
     }
     this.plan.present();
     this.events?.emit(this.eventFactory.plan(ctx.sessionId, this.plan.get()));
@@ -51,11 +56,17 @@ export class PlanPresentTool {
       [
         {
           id: 'plan_decision',
-          header: '计划审批',
-          question: '是否批准以上计划开始执行？',
+          header: ToolResultTexts.get(TOOL_NAMES.planPresent, 'header'),
+          question: ToolResultTexts.get(TOOL_NAMES.planPresent, 'question'),
           options: [
-            { label: 'approve', description: '批准并执行' },
-            { label: 'reject', description: '驳回，重新规划' },
+            {
+              label: 'approve',
+              description: ToolResultTexts.get(TOOL_NAMES.planPresent, 'approveDescription'),
+            },
+            {
+              label: 'reject',
+              description: ToolResultTexts.get(TOOL_NAMES.planPresent, 'rejectDescription'),
+            },
           ],
         },
       ],
@@ -63,7 +74,11 @@ export class PlanPresentTool {
     );
     const answer = answers[0];
     if (answer === undefined) {
-      return { callId: call.id, ok: false, error: '用户回答缺失' };
+      return {
+        callId: call.id,
+        ok: false,
+        error: ToolResultTexts.get(TOOL_NAMES.planPresent, 'answerMissing'),
+      };
     }
     // 无人值守（`DefaultUserResponder` 等）返回**空 selected + 说明**：这不是「用户驳回」，
     // 而是「根本没拿到用户意见」。旧实现把它一律当成 reject 并 `plan.decide('reject')` ——
@@ -75,9 +90,7 @@ export class PlanPresentTool {
       return {
         callId: call.id,
         ok: false,
-        error:
-          '无法取得计划审批：当前运行环境没有可交互的用户（未拿到 approve/reject）。' +
-          '计划状态保持不变；请改用 ask_user 说明情况，或直接按最小可行步骤推进。',
+        error: ToolResultTexts.get(TOOL_NAMES.planPresent, 'unattended'),
       };
     }
     const decision: 'approve' | 'reject' = answer.selected.includes('approve')
@@ -88,7 +101,10 @@ export class PlanPresentTool {
     return {
       callId: call.id,
       ok: true,
-      output: decision === 'approve' ? '计划已批准，开始执行。' : '计划被驳回，请重新规划。',
+      output:
+        decision === 'approve'
+          ? ToolResultTexts.get(TOOL_NAMES.planPresent, 'approved')
+          : ToolResultTexts.get(TOOL_NAMES.planPresent, 'rejected'),
     };
   }
 }

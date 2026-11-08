@@ -4,6 +4,7 @@ import type { Skill } from './skill.ts';
 import type { SkillEntry } from './skill.ts';
 import { MoireComposer } from './moireComposer.ts';
 import { SkillRetriever, type SkillRetrieveHit } from './skillRetriever.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 相关性选择的预算与阈值（默认值即出厂口径，构造可覆盖）。 */
 export interface SkillSelectOptions {
@@ -90,7 +91,7 @@ export class SkillRegistry implements SkillPort {
    */
   public register(skill: Skill): void {
     if (this.skills.has(skill.name)) {
-      throw new Error(`技能重复注册: ${skill.name}`);
+      throw new Error(KernelTexts.get('skillRegistry.register.error.1', { arg0: String(skill.name) }));
     }
     this.skills.set(skill.name, skill);
   }
@@ -103,7 +104,7 @@ export class SkillRegistry implements SkillPort {
    */
   public registerLazy(meta: Skill, loader: () => SkillEntry | undefined): void {
     if (this.skills.has(meta.name)) {
-      throw new Error(`技能重复注册: ${meta.name}`);
+      throw new Error(KernelTexts.get('skillRegistry.registerLazy.error.1', { arg0: String(meta.name) }));
     }
     this.skills.set(meta.name, { ...meta, instructions: '' });
     this.lazy.set(meta.name, loader);
@@ -232,9 +233,9 @@ export class SkillRegistry implements SkillPort {
     const resolved = this.resolve(skill);
     if (resolved.moire) {
       const m = resolved.moire;
-      return `# 技能：${resolved.name}（莫尔组合 θ*=${m.twistDeg}° 涌现=${m.emergence.toFixed(3)}）\n${resolved.instructions}`;
+      return KernelTexts.get('skillRegistry.render.result.1', { arg0: String(resolved.name), arg1: String(m.twistDeg), arg2: String(m.emergence.toFixed(3)), arg3: String(resolved.instructions) });
     }
-    return `# 技能：${resolved.name}\n${resolved.instructions}`;
+    return KernelTexts.get('skillRegistry.render.result.2', { arg0: String(resolved.name), arg1: String(resolved.instructions) });
   }
 
   /**

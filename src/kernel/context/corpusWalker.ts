@@ -25,6 +25,7 @@ import { lstatSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { EventLoopYield } from '../util/async/eventLoopYield.ts';
 import { WorkspaceFileWalker } from '../util/workspaceFileWalker.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 语料遍历的上限（三个上限共同把索引内存钉死，见 {@link CorpusWalker.walk}）。 */
 export interface WalkLimits {
@@ -260,11 +261,11 @@ export class CorpusWalker {
       rootStat = statSync(root);
     } catch (error) {
       throw new Error(
-        `语料根不可读：${root}（${ErrorMessage.of(error)}）`,
+        KernelTexts.get('corpusWalker.assertWalkRoot.error.1', { arg0: String(root), arg1: String(ErrorMessage.of(error)) }),
       );
     }
     if (!rootStat.isDirectory()) {
-      throw new Error(`语料根不是目录：${root}`);
+      throw new Error(KernelTexts.get('corpusWalker.assertWalkRoot.error.2', { arg0: String(root) }));
     }
   }
 

@@ -51,6 +51,7 @@ import { PromotionAdmission } from './promotionAdmission.ts';
 import type { AdmissionResult } from './promotionAdmission.ts';
 import { log } from '../util/logger.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * RlvrController 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
@@ -421,7 +422,7 @@ export class RlvrEvolutionController implements EvolutionController {
         ? {
             ...v,
             promoted: false,
-            reason: `${v.reason}；覆盖率闸否决晋升：${coverage.honestNote}`,
+            reason: KernelTexts.get('rlvrController.blockByCoverage.reason.1', { arg0: String(v.reason), arg1: String(coverage.honestNote) }),
           }
         : v,
     );

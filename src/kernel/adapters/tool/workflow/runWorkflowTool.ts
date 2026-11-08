@@ -18,6 +18,7 @@ import { RUN_WORKFLOW_TOOL_NAME } from '../../../autonomy/workflowToolNames.ts';
 import { WorkflowIsolatedRun } from '../../../autonomy/workflowIsolatedRun.ts';
 import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 模型面 run_workflow 工具：派生一次进程内 DAG 工作流（多步依赖编排 + 受控条件 + 断点续跑）。 */
 export class RunWorkflowTool {
@@ -62,18 +63,18 @@ export class RunWorkflowTool {
     const resumeArg = call.arguments['resume'];
     const spec = call.arguments['spec'];
     if (resumeArg !== undefined && typeof resumeArg !== 'string') {
-      return { callId: call.id, ok: false, error: 'resume 必须是字符串（上次结果的 runId）' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('runWorkflowTool.handle.error.1') };
     }
     if (resumeArg === undefined && !this.isWorkflowSpec(spec)) {
-      return { callId: call.id, ok: false, error: '缺少工作流定义: spec.steps（数组）' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('runWorkflowTool.handle.error.2') };
     }
     const def = this.isWorkflowSpec(spec) ? (spec as WorkflowDef) : undefined;
     if (def !== undefined && def.steps.length === 0) {
-      return { callId: call.id, ok: false, error: '工作流至少需包含一个步骤' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('runWorkflowTool.handle.error.3') };
     }
     const isolate = call.arguments['isolate'] === true;
     if (isolate && resumeArg !== undefined) {
-      return { callId: call.id, ok: false, error: 'isolate 与 resume 不能同时使用' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('runWorkflowTool.handle.error.4') };
     }
     try {
       const options = {
@@ -131,29 +132,29 @@ export class RunWorkflowTool {
    * @returns 首行总体状态 + 运行 id/续跑提示 + 每步骤一行（按终态带标签）。
    */
   private render(result: WorkflowResult): string {
-    const head = result.ok ? '工作流全部完成' : '工作流存在失败步骤';
+    const head = result.ok ? KernelTexts.get('runWorkflowTool.head.text.1') : KernelTexts.get('runWorkflowTool.head.text.2');
     const resumedNote =
       result.resumed.length > 0
-        ? `｜续跑复用 ${result.resumed.length} 步：${result.resumed.join('、')}`
+        ? KernelTexts.get('runWorkflowTool.resumedNote.text.1', { arg0: String(result.resumed.length), arg1: String(result.resumed.join(KernelTexts.get('common.separator.ideographicComma'))) })
         : '';
     const tailHint = result.ok
       ? ''
-      : `\n\n可续跑：run_workflow({ resume: "${result.runId}" })（已完成的步骤复用产出，其余重跑）`;
+      : KernelTexts.get('runWorkflowTool.tailHint.text.1', { arg0: String(result.runId) });
     const lines = result.steps.map((step) => {
       // 同 `SubagentTool.render`（2026-10-01 审计对齐）：截断/熔断不是成功，必须显式标注，
       // 否则模型（与调用方）会把兜底摘要读成该步的真实结论。
       const status =
         step.truncated === true
-          ? ' ⚠️ 未完成：达步数上限（结论可能不完整）'
+          ? KernelTexts.get('runWorkflowTool.status.text.1')
           : step.aborted === true
-            ? ' ⚠️ 未完成：被失控熔断/取消'
+            ? KernelTexts.get('runWorkflowTool.status.text.2')
             : '';
       const label = WorkflowStepStatuses.labelOf(step.status);
       if (step.status === 'done') {
         return `[${step.id}] ${label}${status} ${step.output ?? ''}`;
       }
-      return `[${step.id}] ${label}｜${step.error ?? '失败'}`;
+      return KernelTexts.get('runWorkflowTool.lines.result.1_2', { arg0: String(step.id), arg1: String(label), arg2: String(step.error ?? KernelTexts.get('runWorkflowTool.lines.result.1')) });
     });
-    return `${head}（runId: ${result.runId}${resumedNote}）\n${lines.join('\n')}${tailHint}`;
+    return KernelTexts.get('runWorkflowTool.render.result.1', { arg0: String(head), arg1: String(result.runId), arg2: String(resumedNote), arg3: String(lines.join('\n')), arg4: String(tailHint) });
   }
 }

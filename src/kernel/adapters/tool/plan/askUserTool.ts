@@ -15,6 +15,7 @@ import type {
 } from '../../../../contracts/ports/runtime/userResponder.ts';
 import { CancelledError } from '../../../core/loop/cancelledError.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -79,7 +80,7 @@ export class AskUserTool {
   public async handle(call: ToolCall, ctx: ToolContext): Promise<ToolResult> {
     const raw = call.arguments['questions'];
     if (!Array.isArray(raw) || raw.length === 0) {
-      return { callId: call.id, ok: false, error: 'questions 必须是非空数组' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('askUserTool.handle.error.1') };
     }
     const questions: AskQuestion[] = raw.map((entry, i) => {
       const e = entry as Record<string, unknown>;

@@ -54,6 +54,7 @@ import type { SkillRegistry } from '../skill/skillRegistry.ts';
 export type { ResolvedConfig };
 export type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 配置装配器（组合根）：填默认端口，未注入的用内置实现。
@@ -399,8 +400,8 @@ export class ConfigFactory {
       partial.decisionEngine.mode !== 'off'
     ) {
       throw new Error(
-        'decisionEngine.mode 非 off，但未注入 decisionEnginePort：内核不内置决策引擎实现，' +
-          '请注入实现（例如应用仓库里的 LayaDecisionEngine），或把 mode 设为 off。',
+        KernelTexts.get('configFactory.assertDecisionEngineWired.error.1') +
+          KernelTexts.get('configFactory.assertDecisionEngineWired.error.2'),
       );
     }
   }

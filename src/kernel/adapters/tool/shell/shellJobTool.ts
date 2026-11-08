@@ -8,6 +8,7 @@ import type {
 import type { BackgroundJob } from './backgroundJobRegistry.ts';
 import { BackgroundJobRegistry } from './backgroundJobRegistry.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** `shell_job` 的合法动作。 */
 const ACTIONS = ['list', 'status', 'output', 'kill'] as const;
@@ -36,7 +37,10 @@ export class ShellJobTool {
         id: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.shellJob, 'id') },
         max_bytes: {
           type: 'number',
-          description: `output 动作取日志尾部的字节数（默认 ${DEFAULT_OUTPUT_BYTES}，上限 ${MAX_OUTPUT_BYTES}）`,
+          description: ToolTexts.parameter(TOOL_NAMES.shellJob, 'max_bytes', {
+            default: String(DEFAULT_OUTPUT_BYTES),
+            max: String(MAX_OUTPUT_BYTES),
+          }),
         },
       },
       required: ['action'],
@@ -62,7 +66,7 @@ export class ShellJobTool {
     }
     const id = String(call.arguments['id'] ?? '').trim();
     if (id === '') {
-      return { callId: call.id, ok: false, error: `action=${action} 需要 id（形如 bg-1）` };
+      return { callId: call.id, ok: false, error: KernelTexts.get('shellJobTool.handle.error.1', { arg0: String(action) }) };
     }
     switch (action) {
       case 'status':
@@ -75,7 +79,7 @@ export class ShellJobTool {
         return {
           callId: call.id,
           ok: false,
-          error: `未知 action: ${action}（可用 ${ACTIONS.join('/')}）`,
+          error: KernelTexts.get('shellJobTool.handle.error.2', { arg0: String(action), arg1: String(ACTIONS.join('/')) }),
         };
     }
   }
@@ -88,7 +92,7 @@ export class ShellJobTool {
   private renderList(): string {
     const jobs = this.jobs.list();
     if (jobs.length === 0) {
-      return '当前没有后台作业（用 shell 的 background=true 启动）。';
+      return KernelTexts.get('shellJobTool.renderList.result.1');
     }
     return jobs.map((job) => this.describe(job)).join('\n');
   }
@@ -103,7 +107,7 @@ export class ShellJobTool {
   private renderStatus(callId: string, id: string): ToolResult {
     const job = this.jobs.status(id);
     return job === undefined
-      ? { callId, ok: false, error: `未找到作业 ${id}` }
+      ? { callId, ok: false, error: KernelTexts.get('shellJobTool.renderStatus.error.1', { arg0: String(id) }) }
       : { callId, ok: true, output: this.describe(job) };
   }
 
@@ -119,7 +123,7 @@ export class ShellJobTool {
     const cap = ShellJobTool.clampBytes(maxBytes);
     const text = this.jobs.output(id, cap);
     if (text === undefined) {
-      return { callId, ok: false, error: `未找到作业 ${id}` };
+      return { callId, ok: false, error: KernelTexts.get('shellJobTool.renderOutput.error.1', { arg0: String(id) }) };
     }
     const job = this.jobs.status(id);
     const head = job === undefined ? '' : `${this.describe(job)}\n`;
@@ -128,8 +132,8 @@ export class ShellJobTool {
       ok: true,
       output:
         text === ''
-          ? `${head}（暂无输出）`
-          : `${head}日志尾部（最多 ${String(cap)} 字节）：\n${text}`,
+          ? KernelTexts.get('shellJobTool.renderOutput.output.1', { arg0: String(head) })
+          : KernelTexts.get('shellJobTool.renderOutput.output.2', { arg0: String(head), arg1: String(cap), arg2: String(text) }),
     };
   }
 
@@ -142,8 +146,8 @@ export class ShellJobTool {
    */
   private renderKill(callId: string, id: string): ToolResult {
     return this.jobs.kill(id)
-      ? { callId, ok: true, output: `已向作业 ${id} 发送终止信号。` }
-      : { callId, ok: false, error: `未找到作业 ${id}，或该作业没有可终止的 pid` };
+      ? { callId, ok: true, output: KernelTexts.get('shellJobTool.renderKill.output.1', { arg0: String(id) }) }
+      : { callId, ok: false, error: KernelTexts.get('shellJobTool.renderKill.error.1', { arg0: String(id) }) };
   }
 
   /**
@@ -155,7 +159,7 @@ export class ShellJobTool {
   private describe(job: BackgroundJob): string {
     const elapsed = Math.max(0, Math.round((Date.now() - job.startedAt) / 1000));
     const exit = job.exitCode === null ? '' : ` exit=${String(job.exitCode)}`;
-    return `${job.id} [${job.status}${exit}] pid=${job.pid === undefined ? '?' : String(job.pid)} 已运行 ${String(elapsed)}s: ${job.command}`;
+    return KernelTexts.get('shellJobTool.describe.result.1', { arg0: String(job.id), arg1: String(job.status), arg2: String(exit), arg3: String(job.pid === undefined ? '?' : String(job.pid)), arg4: String(elapsed), arg5: String(job.command) });
   }
 
   /**

@@ -1,6 +1,7 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { Script, createContext } from 'node:vm';
 import type { Plugin, PluginApplyContext } from './plugin.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * Sandbox 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
@@ -41,11 +42,11 @@ export class Sandbox {
     applyTimeoutMs: number = DEFAULT_APPLY_TIMEOUT_MS,
   ): Plugin {
     if (/\bimport\s/.test(code) || /\brequire\s*\(/.test(code) || /\bmodule\s*\./.test(code)) {
-      throw new Error('沙箱插件禁止 import/require/module（必须自包含）');
+      throw new Error(KernelTexts.get('sandbox.loadPluginCodeInSandbox.error.1'));
     }
     const transformed = code.replace(/export\s+default\s+/, 'return ');
     if (!transformed.includes('return ')) {
-      throw new Error('沙箱插件须用 `export default` 导出插件对象');
+      throw new Error(KernelTexts.get('sandbox.loadPluginCodeInSandbox.error.2'));
     }
 
     const sandbox: Record<string, unknown> = {
@@ -80,7 +81,7 @@ export class Sandbox {
       typeof plugin.apply !== 'function' ||
       typeof plugin.meta?.name !== 'string'
     ) {
-      throw new Error('沙箱插件默认导出无效（需为 { meta, apply }）');
+      throw new Error(KernelTexts.get('sandbox.loadPluginCodeInSandbox.error.3'));
     }
 
     // 包装 apply：同步段由 vm timeout 约束，异步悬挂由 Promise.race 兜住总时长。
@@ -102,7 +103,7 @@ export class Sandbox {
           Promise.resolve(pending).then(() => undefined),
           new Promise<void>((_, reject) => {
             setTimeout(
-              () => reject(new Error(`沙箱插件 apply 超时（>${applyTimeoutMs}ms）`)),
+              () => reject(new Error(KernelTexts.get('sandbox.apply.text.1', { arg0: String(applyTimeoutMs) }))),
               applyTimeoutMs,
             );
           }),
@@ -121,8 +122,8 @@ export class Sandbox {
   private static describeLoadFailure(error: unknown, timeoutMs: number): string {
     const message = ErrorMessage.of(error);
     return /timed out/i.test(message)
-      ? `沙箱插件编译/初始化超时（>${String(timeoutMs)}ms，疑为顶层死循环）`
-      : `沙箱插件编译失败: ${message}`;
+      ? KernelTexts.get('sandbox.describeLoadFailure.result.1', { arg0: String(timeoutMs) })
+      : KernelTexts.get('sandbox.describeLoadFailure.result.2', { arg0: String(message) });
   }
 
   /**
@@ -134,8 +135,8 @@ export class Sandbox {
   private static describeApplyFailure(error: unknown, timeoutMs: number): string {
     const message = ErrorMessage.of(error);
     return /timed out/i.test(message)
-      ? `沙箱插件 apply 超时（>${String(timeoutMs)}ms）`
-      : `沙箱插件 apply 失败: ${message}`;
+      ? KernelTexts.get('sandbox.describeApplyFailure.result.1', { arg0: String(timeoutMs) })
+      : KernelTexts.get('sandbox.describeApplyFailure.result.2', { arg0: String(message) });
   }
 }
 

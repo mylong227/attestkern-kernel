@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { OmniCliLocator } from '../../native/omniCliLocator.ts';
 import { RestrictedSandbox } from './restrictedSandbox.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * Windows 原生沙箱的可测注入缝。
@@ -67,7 +68,7 @@ export class WindowsNativeSandbox implements SandboxPort {
    */
   public wrapCommand(command: string, cwd: string): string {
     if (this.platform !== 'win32') {
-      throw new Error('windows-native 仅支持 Windows；其它平台请用 bwrap/seatbelt/unshare');
+      throw new Error(KernelTexts.get('windowsNativeSandbox.wrapCommand.error.1'));
     }
     const binary = this.locateCli();
     const sandboxDir = join(this.workspaceRoot, '.omniharness', 'sandbox');

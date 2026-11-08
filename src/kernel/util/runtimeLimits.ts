@@ -18,6 +18,7 @@ import type {
   RuntimeLimitsConfig,
   ToolsLimits,
 } from '../../contracts/ports/config/runtimeLimits.ts';
+import { KernelTexts } from './kernelTexts.ts';
 
 /**
  * 运维限制（**超时 / 连接数 / 体积上限**）的数据化解析器。
@@ -119,20 +120,20 @@ export class RuntimeLimits {
       return undefined;
     }
     if (!RuntimeLimits.isRecord(raw)) {
-      return 'limits 应为对象（形如 {"http":{"headersTimeoutMs":45000}}）';
+      return KernelTexts.get('runtimeLimits.validateConfig.result.1');
     }
     for (const section of Object.keys(raw)) {
       if (!(LIMIT_SECTIONS as readonly string[]).includes(section)) {
-        return `limits 含未知段 '${section}'（允许：${LIMIT_SECTIONS.join(' / ')}）`;
+        return KernelTexts.get('runtimeLimits.validateConfig.result.2', { arg0: String(section), arg1: String(LIMIT_SECTIONS.join(' / ')) });
       }
       const body = raw[section];
       if (!RuntimeLimits.isRecord(body)) {
-        return `limits.${section} 应为对象`;
+        return KernelTexts.get('runtimeLimits.validateConfig.result.3', { arg0: String(section) });
       }
       const bounds = LIMIT_SCHEMA[section as LimitSection];
       for (const [key, value] of Object.entries(body)) {
         if (!Object.prototype.hasOwnProperty.call(bounds, key)) {
-          return `limits.${section} 含未知 key '${key}'（允许：${Object.keys(bounds).join(' / ')}）`;
+          return KernelTexts.get('runtimeLimits.validateConfig.result.4', { arg0: String(section), arg1: String(key), arg2: String(Object.keys(bounds).join(' / ')) });
         }
         const message = RuntimeLimits.rangeMessage(`limits.${section}.${key}`, value, bounds[key]);
         if (message !== undefined) {
@@ -322,7 +323,7 @@ export class RuntimeLimits {
     const entry = this.entries.get(`${section}.${key}`);
     if (entry === undefined) {
       // 构造期已保证完备；这里只防「表被外部改坏」的防御性分支。
-      throw new Error(`defaults/limits.json 缺少 ${section}.${key}`);
+      throw new Error(KernelTexts.get('runtimeLimits.value.error.1', { arg0: String(section), arg1: String(key) }));
     }
     if (entry.env === undefined) {
       return entry.value;
@@ -349,7 +350,7 @@ export class RuntimeLimits {
   private static envInteger(name: string, raw: string): number {
     const parsed = Number(raw);
     if (!Number.isInteger(parsed)) {
-      throw new Error(`环境变量 ${name} 应为整数（收到 "${raw}"）`);
+      throw new Error(KernelTexts.get('runtimeLimits.envInteger.error.1', { arg0: String(name), arg1: String(raw) }));
     }
     return parsed;
   }
@@ -390,13 +391,13 @@ export class RuntimeLimits {
     bounds: LimitBound | undefined,
   ): string | undefined {
     if (bounds === undefined) {
-      return `${where} 不是已知限制项`;
+      return KernelTexts.get('runtimeLimits.rangeMessage.result.1', { arg0: String(where) });
     }
     if (typeof value !== 'number' || !Number.isInteger(value)) {
-      return `${where} 应为整数（收到 ${JSON.stringify(value)}）`;
+      return KernelTexts.get('runtimeLimits.rangeMessage.result.2', { arg0: String(where), arg1: String(JSON.stringify(value)) });
     }
     if (value < bounds.min || value > bounds.max) {
-      return `${where} 应在 ${String(bounds.min)}～${String(bounds.max)} 之间（收到 ${String(value)}）`;
+      return KernelTexts.get('runtimeLimits.rangeMessage.result.3', { arg0: String(where), arg1: String(bounds.min), arg2: String(bounds.max), arg3: String(value) });
     }
     return undefined;
   }
@@ -409,41 +410,41 @@ export class RuntimeLimits {
    */
   private static parseData(raw: unknown): ReadonlyMap<string, LimitEntry> {
     if (!RuntimeLimits.isRecord(raw)) {
-      throw new Error('defaults/limits.json 应为对象（段名 → 键 → 记录）');
+      throw new Error(KernelTexts.get('runtimeLimits.parseData.error.1'));
     }
     const out = new Map<string, LimitEntry>();
     const envNames = new Set<string>();
     for (const name of Object.keys(raw)) {
       if (!(LIMIT_SECTIONS as readonly string[]).includes(name)) {
         throw new Error(
-          `defaults/limits.json 含未知段 '${name}'（允许：${LIMIT_SECTIONS.join(' / ')}）`,
+          KernelTexts.get('runtimeLimits.parseData.error.2', { arg0: String(name), arg1: String(LIMIT_SECTIONS.join(' / ')) }),
         );
       }
       const section = name as LimitSection;
       const body = raw[section];
       if (!RuntimeLimits.isRecord(body)) {
-        throw new Error(`defaults/limits.json 的 ${section} 段应为对象`);
+        throw new Error(KernelTexts.get('runtimeLimits.parseData.error.3', { arg0: String(section) }));
       }
       const bounds = LIMIT_SCHEMA[section];
       for (const [key, bound] of Object.entries(bounds)) {
         const where = `defaults/limits.json ${section}.${key}`;
         const record = body[key];
         if (record === undefined) {
-          throw new Error(`${where} 缺失（数据文件必须给全每段的每个键）`);
+          throw new Error(KernelTexts.get('runtimeLimits.parseData.error.4', { arg0: String(where) }));
         }
         out.set(`${section}.${key}`, RuntimeLimits.parseEntry(record, where, bound, envNames));
       }
       for (const key of Object.keys(body)) {
         if (!Object.prototype.hasOwnProperty.call(bounds, key)) {
           throw new Error(
-            `defaults/limits.json 的 ${section} 含未知键 '${key}'（允许：${Object.keys(bounds).join(' / ')}）`,
+            KernelTexts.get('runtimeLimits.parseData.error.5', { arg0: String(section), arg1: String(key), arg2: String(Object.keys(bounds).join(' / ')) }),
           );
         }
       }
     }
     for (const section of LIMIT_SECTIONS) {
       if (!Object.prototype.hasOwnProperty.call(raw, section)) {
-        throw new Error(`defaults/limits.json 缺少 ${section} 段`);
+        throw new Error(KernelTexts.get('runtimeLimits.parseData.error.6', { arg0: String(section) }));
       }
     }
     return out;
@@ -465,12 +466,12 @@ export class RuntimeLimits {
     envNames: Set<string>,
   ): LimitEntry {
     if (!RuntimeLimits.isRecord(raw)) {
-      throw new Error(`${where} 应为对象（{ value, env?, notes? }）`);
+      throw new Error(KernelTexts.get('runtimeLimits.parseEntry.error.1', { arg0: String(where) }));
     }
     for (const key of Object.keys(raw)) {
       if (!LIMIT_ENTRY_KEYS.has(key)) {
         throw new Error(
-          `${where} 含未知字段 '${key}'（允许：${[...LIMIT_ENTRY_KEYS].join(' / ')}）`,
+          KernelTexts.get('runtimeLimits.parseEntry.error.2', { arg0: String(where), arg1: String(key), arg2: String([...LIMIT_ENTRY_KEYS].join(' / ')) }),
         );
       }
     }
@@ -483,17 +484,17 @@ export class RuntimeLimits {
     if (env !== undefined) {
       if (typeof env !== 'string' || !LIMIT_ENV_NAME.test(env)) {
         throw new Error(
-          `${where}.env 应为形如 OMNI_XXX 的环境变量名（收到 ${JSON.stringify(env)}）`,
+          KernelTexts.get('runtimeLimits.parseEntry.error.3', { arg0: String(where), arg1: String(JSON.stringify(env)) }),
         );
       }
       if (envNames.has(env)) {
-        throw new Error(`${where}.env 与其他限制项重复使用环境变量 ${env}`);
+        throw new Error(KernelTexts.get('runtimeLimits.parseEntry.error.4', { arg0: String(where), arg1: String(env) }));
       }
       envNames.add(env);
     }
     const notes = raw['notes'];
     if (notes !== undefined && (typeof notes !== 'string' || notes.trim() === '')) {
-      throw new Error(`${where}.notes 应为非空字符串`);
+      throw new Error(KernelTexts.get('runtimeLimits.parseEntry.error.5', { arg0: String(where) }));
     }
     return {
       value,

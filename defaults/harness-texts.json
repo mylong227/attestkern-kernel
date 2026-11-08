@@ -229,7 +229,8 @@
     "deferredToolsNotice": "本轮未直载的工具（按任务相关性延迟，可先调用 tool_search 找回）：{shown}{more}。若完成任务需要其中某个工具，请先 tool_search 检索，而不是用 shell/run_code 自行变通。",
     "deferredToolsMore": " 等 {count} 个",
     "compactionNotice": "上下文压缩: 已折叠较早历史（摘要 {chars} 字）",
-    "sandboxDenialPrefix": "[沙箱拒绝] {error}"
+    "sandboxDenialPrefix": "[沙箱拒绝] {error}",
+    "structuredOutputToolDescription": "以 JSON 对象作答（结构化输出；由 Harness 注入并强制选择）"
   },
   "workflow": {
     "primeHeader": "[WorkflowMemory] 相似任务曾成功走完以下步骤（仅参考，不自动重放）：",

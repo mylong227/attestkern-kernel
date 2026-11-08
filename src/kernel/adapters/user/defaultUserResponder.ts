@@ -1,4 +1,5 @@
 import type { AskAnswer, AskQuestion, UserResponder } from '../../../contracts/ports/runtime/userResponder.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 无人值守/非交互式默认回答器（fail-soft）。
@@ -32,7 +33,7 @@ export class DefaultUserResponder implements UserResponder {
    * @returns 与 questions 同序的占位回答。
    */
   public static answersFor(questions: readonly AskQuestion[]): readonly AskAnswer[] {
-    const note = '(未配置交互式用户回答：当前运行环境非交互式/无人值守)';
+    const note = KernelTexts.get('defaultUserResponder.note.text.1');
     return questions.map((q) => ({ id: q.id, selected: [], custom: note }));
   }
 }

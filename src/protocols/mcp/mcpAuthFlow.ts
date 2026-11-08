@@ -9,6 +9,7 @@ import { McpOAuthPkce, type OAuthCallback } from './mcpOAuthPkce.ts';
 import { McpOAuthTokenClient } from './mcpOAuthTokenClient.ts';
 import { McpAuthTokenStore, type McpStoredToken } from './mcpAuthTokenStore.ts';
 import { McpCimd } from './mcpCimd.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 流程选项。 */
 export interface McpAuthFlowOptions {
@@ -63,7 +64,7 @@ export class McpAuthFlow {
       if (McpCimd.isCimd(options.clientId)) {
         const metadata = await McpCimd.resolve(options.clientId, options.fetchImpl ?? fetch);
         if (!metadata.redirectUris.includes(redirectUri)) {
-          throw new Error(`CIMD 未登记回调地址: ${redirectUri}`);
+          throw new Error(KernelTexts.get('mcpAuthFlow.run.error.1', { arg0: String(redirectUri) }));
         }
       }
       const authorizeUrl = McpOAuthPkce.authorizationUrl({
@@ -125,7 +126,7 @@ export class McpAuthFlow {
     });
     const address = server.address();
     if (address === null || typeof address === 'string') {
-      throw new Error('MCP auth 回环服务器没有端口');
+      throw new Error(KernelTexts.get('mcpAuthFlow.listen.error.1'));
     }
     return address.port;
   }
@@ -144,33 +145,33 @@ export class McpAuthFlow {
   ): Promise<OAuthCallback> {
     return await new Promise<OAuthCallback>((resolve, reject) => {
       const timer = setTimeout(() => {
-        reject(new Error(`MCP auth 等待回调超时（${String(timeoutMs)}ms）`));
+        reject(new Error(KernelTexts.get('mcpAuthFlow.timer.result.1', { arg0: String(timeoutMs) })));
       }, timeoutMs);
       timer.unref?.();
       server.on('request', (request, response) => {
         const callback = McpOAuthPkce.parseCallback(`http://127.0.0.1${request.url ?? '/'}`);
         response.setHeader('content-type', 'text/html; charset=utf-8');
         if (callback.error !== undefined) {
-          response.end('<h1>授权失败</h1><p>可以关闭此页。</p>');
+          response.end(KernelTexts.get('mcpAuthFlow.waitForCode.result.1'));
           clearTimeout(timer);
-          reject(new Error(`MCP auth 授权失败: ${callback.error}`));
+          reject(new Error(KernelTexts.get('mcpAuthFlow.waitForCode.result.2', { arg0: String(callback.error) })));
           return;
         }
         if (callback.state !== expectedState) {
           response.statusCode = 400;
-          response.end('<h1>state 不匹配</h1>');
+          response.end(KernelTexts.get('mcpAuthFlow.waitForCode.result.3'));
           clearTimeout(timer);
-          reject(new Error('MCP auth state 不匹配（拒绝回调）'));
+          reject(new Error(KernelTexts.get('mcpAuthFlow.waitForCode.result.4')));
           return;
         }
         if (callback.code === undefined || callback.code === '') {
           response.statusCode = 400;
-          response.end('<h1>缺少 code</h1>');
+          response.end(KernelTexts.get('mcpAuthFlow.waitForCode.result.5'));
           clearTimeout(timer);
-          reject(new Error('MCP auth 回调缺少 code'));
+          reject(new Error(KernelTexts.get('mcpAuthFlow.waitForCode.result.6')));
           return;
         }
-        response.end('<h1>授权成功</h1><p>可以关闭此页。</p>');
+        response.end(KernelTexts.get('mcpAuthFlow.waitForCode.result.7'));
         clearTimeout(timer);
         resolve(callback);
       });
@@ -195,14 +196,14 @@ export class McpAuthFlow {
   ): string {
     if (callback.iss === undefined) {
       if (requireIssuer) {
-        throw new Error('MCP auth 授权响应缺少 iss（RFC 9207 严格模式拒绝）');
+        throw new Error(KernelTexts.get('mcpAuthFlow.codeOf.error.1'));
       }
     } else if (callback.iss !== expectedIssuer) {
-      throw new Error('MCP auth 授权响应的 iss 与记录的 issuer 不一致（拒绝兑换授权码）');
+      throw new Error(KernelTexts.get('mcpAuthFlow.codeOf.error.2'));
     }
     const code = callback.code;
     if (code === undefined || code === '') {
-      throw new Error('MCP auth 回调缺少 code');
+      throw new Error(KernelTexts.get('mcpAuthFlow.codeOf.error.3'));
     }
     return code;
   }

@@ -6,6 +6,7 @@ import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memory
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
 import { ReasoningBudget } from '../../util/reasoningBudget.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -158,7 +159,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
           // 记忆的失败方向必须是"留下多余事实"而不是"悄悄删掉真事实"。
           const nowIso = new Date(this.nowMs()).toISOString();
           this.store.update(superseded, { expiresAt: nowIso });
-          log.info(`记忆冲突替代：旧事实 ${superseded} 失效（新事实 ${fact.id} 取而代之）`, {
+          log.info(KernelTexts.get('memoryExtractor.consolidate.text.1', { arg0: String(superseded), arg1: String(fact.id) }), {
             event: 'memory_superseded',
             oldId: superseded,
             newId: fact.id,

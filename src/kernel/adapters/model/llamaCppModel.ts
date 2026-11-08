@@ -21,6 +21,7 @@ import { ToolArgumentParser } from './toolArgumentParser.ts';
 import { SseFrames } from './sseFrames.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -84,13 +85,13 @@ export class LlamaCppModel implements ModelPort {
       );
       guard?.touch();
       if (!response.ok) {
-        throw await ModelHttpErrors.from(response, '本地模型请求失败', request);
+        throw await ModelHttpErrors.from(response, KernelTexts.get('llamaCppModel.generate.error.1'), request);
       }
       const payload = await ModelResponseShape.read(response, 'Ollama');
       ModelResponseShape.requireObjectField(payload.body, 'message', 'Ollama', payload.text);
       return this.parseOutput(payload.body as OllamaChatResponse);
     } catch (error) {
-      throw this.guard.wrap(error, guard, '本地模型请求');
+      throw this.guard.wrap(error, guard, KernelTexts.get('llamaCppModel.generate.error.2'));
     } finally {
       guard?.dispose();
     }
@@ -109,7 +110,7 @@ export class LlamaCppModel implements ModelPort {
     try {
       return await this.streamRequest(request, callbacks, guard);
     } catch (error) {
-      throw this.guard.wrap(error, guard, '本地模型流式请求');
+      throw this.guard.wrap(error, guard, KernelTexts.get('llamaCppModel.stream.error.1'));
     } finally {
       guard?.dispose();
     }
@@ -133,7 +134,7 @@ export class LlamaCppModel implements ModelPort {
     );
     guard?.touch();
     if (!response.ok) {
-      throw await ModelHttpErrors.from(response, '本地模型流式请求失败');
+      throw await ModelHttpErrors.from(response, KernelTexts.get('llamaCppModel.streamRequest.error.1'));
     }
     const body = response.body;
     if (body === null) {
@@ -364,7 +365,7 @@ export class LlamaCppModel implements ModelPort {
         continue;
       }
       log.debug('model.ollama.image_skipped', {
-        reason: '本地 /api/chat 只接受 base64；http(s)/file URL 需先下载为 base64',
+        reason: KernelTexts.get('llamaCppModel.base64Images.reason.1'),
         mediaType: image.mediaType ?? '',
       });
     }

@@ -20,6 +20,7 @@ import type {
   PromotionVerdict,
 } from '../../contracts/ports/runtime/evolution.ts';
 import type { RlvrLoopPort } from '../../contracts/ports/runtime/evolution/rlvrLoopPort.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** RLVR 阶段配置（U4 升格）：每个过门禁的候选再跑一轮 sample-filter-replay。 */
 export interface RlvrStage {
@@ -106,11 +107,11 @@ export class EvolutionControllerImpl implements EvolutionController {
             });
             if (r.best === undefined) {
               blocked = true;
-              reasonSuffix = '；RLVR 阶段无绿样本（sample-filter-replay 否决晋升）';
+              reasonSuffix = KernelTexts.get('evolutionControllerImpl.cycle.text.1');
             }
           } catch {
             blocked = true;
-            reasonSuffix = '；RLVR 阶段异常（fail-closed 否决晋升）';
+            reasonSuffix = KernelTexts.get('evolutionControllerImpl.cycle.text.2');
           }
           if (blocked) {
             verdicts.push({ ...v, promoted: false, reason: `${v.reason}${reasonSuffix}` });

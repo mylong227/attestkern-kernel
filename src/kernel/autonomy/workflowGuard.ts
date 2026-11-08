@@ -4,6 +4,7 @@ import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
 import type { WorkflowStepGuard } from '../../contracts/ports/autonomy/workflowStepGuard.ts';
 import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 条件裁决结果。 */
 export interface WorkflowGuardVerdict {
@@ -47,24 +48,24 @@ export class WorkflowGuard {
       WorkflowGuard.requireGuardShape(guard, step);
       if (!byId.has(guard.step)) {
         throw new WorkflowSpecError(
-          `步骤「${step.id}」的 when.step 指向不存在的步骤「${guard.step}」（可用：${[...byId.keys()].join('、')}）`,
+          KernelTexts.get('workflowGuard.validate.error.1', { arg0: String(step.id), arg1: String(guard.step), arg2: String([...byId.keys()].join(KernelTexts.get('common.separator.ideographicComma'))) }),
         );
       }
       if (guard.step === step.id) {
         throw new WorkflowSpecError(
-          `步骤「${step.id}」的 when 不得引用自身（会永真/永假且无从调度）`,
+          KernelTexts.get('workflowGuard.validate.error.2', { arg0: String(step.id) }),
         );
       }
       if (!(step.dependsOn ?? []).includes(guard.step)) {
         throw new WorkflowSpecError(
-          `步骤「${step.id}」的 when.step「${guard.step}」必须同时出现在 dependsOn 中——` +
-            '否则「观察该步状态」没有调度顺序保证，会读到上一轮的陈旧状态',
+          KernelTexts.get('workflowGuard.validate.error.3', { arg0: String(step.id), arg1: String(guard.step) }) +
+            KernelTexts.get('workflowGuard.validate.error.4'),
         );
       }
       if (!WorkflowStepStatuses.GUARDABLE.includes(guard.status)) {
         throw new WorkflowSpecError(
-          `步骤「${step.id}」的 when.status 只能是 ${WorkflowStepStatuses.GUARDABLE.join(' / ')}` +
-            `（收到「${guard.status}」；blocked / cancelled 属基础设施故障，不可当分支条件）`,
+          KernelTexts.get('workflowGuard.validate.error.5', { arg0: String(step.id), arg1: String(WorkflowStepStatuses.GUARDABLE.join(' / ')) }) +
+            KernelTexts.get('workflowGuard.validate.error.6', { arg0: String(guard.status) }),
         );
       }
       WorkflowGuard.requirePattern(guard, step);
@@ -88,12 +89,12 @@ export class WorkflowGuard {
     if (actual === undefined) {
       // 不应发生：validate 已强制 guard.step 在 dependsOn 中，调度顺序保证它先有终态。
       // 真发生时按「不成立 + 明确原因」处理（fail-closed，绝不默认执行）。
-      return { run: false, reason: `条件未成立：被观察步骤「${guard.step}」尚无终态记录` };
+      return { run: false, reason: KernelTexts.get('workflowGuard.decide.reason.1', { arg0: String(guard.step) }) };
     }
     if (actual !== guard.status) {
       return {
         run: false,
-        reason: `条件未成立：步骤「${guard.step}」终态为 ${actual}，条件要求 ${guard.status}`,
+        reason: KernelTexts.get('workflowGuard.decide.reason.2', { arg0: String(guard.step), arg1: String(actual), arg2: String(guard.status) }),
       };
     }
     if (guard.outputMatches === undefined) {
@@ -105,7 +106,7 @@ export class WorkflowGuard {
       ? { run: true, reason: '' }
       : {
           run: false,
-          reason: `条件未成立：步骤「${guard.step}」产出不匹配 /${guard.outputMatches}/`,
+          reason: KernelTexts.get('workflowGuard.decide.reason.3', { arg0: String(guard.step), arg1: String(guard.outputMatches) }),
         };
   }
 
@@ -119,19 +120,19 @@ export class WorkflowGuard {
    */
   private static requireGuardShape(guard: unknown, step: WorkflowStep): void {
     if (typeof guard !== 'object' || guard === null || Array.isArray(guard)) {
-      throw new WorkflowSpecError(`步骤「${step.id}」的 when 必须是对象 { step, status }`);
+      throw new WorkflowSpecError(KernelTexts.get('workflowGuard.requireGuardShape.error.1', { arg0: String(step.id) }));
     }
     const shape = guard as Partial<WorkflowStepGuard>;
     if (typeof shape.step !== 'string' || shape.step.length === 0) {
-      throw new WorkflowSpecError(`步骤「${step.id}」的 when.step 必须是非空字符串`);
+      throw new WorkflowSpecError(KernelTexts.get('workflowGuard.requireGuardShape.error.2', { arg0: String(step.id) }));
     }
     if (typeof shape.status !== 'string' || shape.status.length === 0) {
       throw new WorkflowSpecError(
-        `步骤「${step.id}」的 when.status 必须是非空字符串（${WorkflowStepStatuses.GUARDABLE.join(' / ')}）`,
+        KernelTexts.get('workflowGuard.requireGuardShape.error.3', { arg0: String(step.id), arg1: String(WorkflowStepStatuses.GUARDABLE.join(' / ')) }),
       );
     }
     if (shape.outputMatches !== undefined && typeof shape.outputMatches !== 'string') {
-      throw new WorkflowSpecError(`步骤「${step.id}」的 when.outputMatches 必须是字符串（正则源）`);
+      throw new WorkflowSpecError(KernelTexts.get('workflowGuard.requireGuardShape.error.4', { arg0: String(step.id) }));
     }
   }
 
@@ -149,15 +150,15 @@ export class WorkflowGuard {
     }
     if (guard.status !== 'done') {
       throw new WorkflowSpecError(
-        `步骤「${step.id}」在 when.status="${guard.status}" 上声明了 outputMatches——` +
-          '该状态没有产出，条件永不成立（哑条件），请改为 status:"done" 或删除 outputMatches',
+        KernelTexts.get('workflowGuard.requirePattern.error.1', { arg0: String(step.id), arg1: String(guard.status) }) +
+          KernelTexts.get('workflowGuard.requirePattern.error.2'),
       );
     }
     try {
       new RegExp(guard.outputMatches);
     } catch (error) {
       throw new WorkflowSpecError(
-        `步骤「${step.id}」的 when.outputMatches 不是合法正则：${ErrorMessage.of(error)}`,
+        KernelTexts.get('workflowGuard.requirePattern.error.3', { arg0: String(step.id), arg1: String(ErrorMessage.of(error)) }),
       );
     }
   }

@@ -8,6 +8,7 @@ import type {
 import type { LspSymbol, LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_DOCUMENT_SYMBOLS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -45,20 +46,20 @@ export class LspDocumentSymbolsTool {
   public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
     const file = String(call.arguments['file'] ?? '').trim();
     if (file === '') {
-      return { callId: call.id, ok: false, error: '缺少文件参数: file' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('lspDocumentSymbolsTool.handle.error.1') };
     }
     try {
       const symbols = await this.lsp.symbols?.(file);
       const list = symbols ?? [];
       if (list.length === 0) {
-        return { callId: call.id, ok: true, output: '未找到符号' };
+        return { callId: call.id, ok: true, output: KernelTexts.get('lspDocumentSymbolsTool.handle.output.1') };
       }
       return { callId: call.id, ok: true, output: LspDocumentSymbolsTool.render(list) };
     } catch (error) {
       return {
         callId: call.id,
         ok: false,
-        error: `LSP 符号查询失败: ${ErrorMessage.of(error)}`,
+        error: KernelTexts.get('lspDocumentSymbolsTool.handle.error.2', { arg0: String(ErrorMessage.of(error)) }),
       };
     }
   }

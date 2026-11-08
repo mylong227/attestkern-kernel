@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises';
+import { KernelTexts } from './kernelTexts.ts';
 
 /**
  * 文本文件读取上限（2026-11-07 审计 P1-27）。
@@ -31,7 +32,7 @@ export class FileReadLimit {
     }
     if (size > FileReadLimit.MAX_TEXT_BYTES) {
       throw new Error(
-        `文件过大（${String(size)} 字节 > ${String(FileReadLimit.MAX_TEXT_BYTES)} 字节上限）：拒绝整文件读入；请改用分段/流式手段`,
+        KernelTexts.get('fileReadLimit.assertWithin.error.1', { arg0: String(size), arg1: String(FileReadLimit.MAX_TEXT_BYTES) }),
       );
     }
   }

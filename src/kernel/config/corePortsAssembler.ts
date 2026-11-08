@@ -21,6 +21,7 @@ import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { CorePorts } from '../../contracts/ports/config/corePorts.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 原 `CorePorts` 声明已搬入 `ports/config/corePorts.ts`（G25 收尾，契约归 ports）；此处桶再导出保持公共 API 面不变。 */
 export type { CorePorts } from '../../contracts/ports/config/corePorts.ts';
@@ -144,17 +145,17 @@ export class CorePortsAssembler {
     }
     if (process.env['OMNI_SANDBOX_STRICT'] === '1') {
       throw new ConfigError(
-        'OMNI_SANDBOX_STRICT=1 但本机探测不到可用 OS 级隔离' +
+        KernelTexts.get('corePortsAssembler.probeDefaultSandbox.error.1') +
           (platform === 'linux'
-            ? '（Landlock 不可用）'
+            ? KernelTexts.get('corePortsAssembler.probeDefaultSandbox.error.2')
             : platform === 'darwin'
-              ? '（sandbox-exec 不可用）'
-              : '（omni-cli 内核不在位）') +
-          '——fail-closed：显式注入 SandboxPort 或关闭 strict 后再启动',
+              ? KernelTexts.get('corePortsAssembler.probeDefaultSandbox.error.3')
+              : KernelTexts.get('corePortsAssembler.probeDefaultSandbox.error.4')) +
+          KernelTexts.get('corePortsAssembler.probeDefaultSandbox.error.5'),
       );
     }
     log.warn('sandbox.default.fallback_policy', {
-      note: '未注入 sandbox 且无 OS 级隔离：落到 PolicySandbox（危险命令黑名单 + 工作区白名单）——这是策略层，不是隔离；未列举的命令会被放行。要真隔离请注入 LinuxLandlockSandbox / WindowsNativeSandbox / ContainerSandbox。',
+      note: KernelTexts.get('corePortsAssembler.probeDefaultSandbox.note.1'),
     });
     return new PolicySandbox({ workspaceRoot });
   }

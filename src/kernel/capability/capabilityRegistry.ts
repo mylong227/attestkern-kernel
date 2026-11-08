@@ -38,6 +38,7 @@ import type {
 import { ISOLATION_LEVEL_ORDER, TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
 import type { SkillRetrieveHit } from '../skill/skillRetriever.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 注册表装配项。 */
 export interface CapabilityRegistryOptions {
@@ -180,11 +181,11 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
     const schema = this.schemas.schemaOf(record.schemaKind);
     const verdict = schema.validate(record.asset);
     if (!verdict.ok) {
-      throw new Error(`资产校验不通过（${record.schemaKind}）：${verdict.reason}`);
+      throw new Error(KernelTexts.get('capabilityRegistry.put.error.1', { arg0: String(record.schemaKind), arg1: String(verdict.reason) }));
     }
     const name = CapabilityRegistry.nameOf(record.asset);
     if (this.records.has(name)) {
-      throw new Error(`资产重复入册: ${name}`);
+      throw new Error(KernelTexts.get('capabilityRegistry.put.error.2', { arg0: String(name) }));
     }
     if (record.schemaKind === 'skill' && this.skills.get(name) === undefined) {
       this.skills.register(record.asset as Skill);
@@ -241,11 +242,11 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
   public setGovernance(name: string, patch: GovernancePatch): CapabilityRecord {
     const current = this.recordOf(name);
     if (current === undefined) {
-      throw new Error(`资产不存在: ${name}`);
+      throw new Error(KernelTexts.get('capabilityRegistry.setGovernance.error.1', { arg0: String(name) }));
     }
     const next = CapabilityRegistry.applyPatch(current, patch);
     if (this.ledger === undefined) {
-      throw new Error(`治理变更被拒（无台账不生效）: ${name}`);
+      throw new Error(KernelTexts.get('capabilityRegistry.setGovernance.error.2', { arg0: String(name) }));
     }
     const seq = this.ledger.append({
       name,
@@ -270,13 +271,13 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
   private static applyPatch(current: CapabilityRecord, patch: GovernancePatch): CapabilityRecord {
     const governance = current.governance;
     const trustTier = CapabilityRegistry.tighten(
-      '信任档',
+      KernelTexts.get('capabilityRegistry.trustTier.text.1'),
       TRUST_TIER_ORDER,
       governance.trustTier,
       patch.trustTier,
     );
     const isolation = CapabilityRegistry.tighten(
-      '隔离档',
+      KernelTexts.get('capabilityRegistry.isolation.text.1'),
       ISOLATION_LEVEL_ORDER,
       governance.isolation,
       patch.isolation,
@@ -309,7 +310,7 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
   ): T {
     if (requested === undefined) return current;
     if (order.indexOf(requested) < order.indexOf(current)) {
-      throw new Error(`${label}只可收紧不可放宽：${current} → ${requested}`);
+      throw new Error(KernelTexts.get('capabilityRegistry.tighten.error.1', { arg0: String(label), arg1: String(current), arg2: String(requested) }));
     }
     return requested;
   }
@@ -322,7 +323,7 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
   private static nameOf(asset: unknown): string {
     const name = (asset as { readonly name?: unknown }).name;
     if (typeof name !== 'string' || name === '') {
-      throw new Error('资产缺少可用名称（name 必须是非空字符串）');
+      throw new Error(KernelTexts.get('capabilityRegistry.nameOf.error.1'));
     }
     return name;
   }

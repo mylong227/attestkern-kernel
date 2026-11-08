@@ -9,6 +9,7 @@ import type { LspCodeAction, LspPort } from '../../../../contracts/ports/tool/ls
 import { LSP_CODE_ACTION_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 单条编辑文本在渲染时的截断长度（重构编辑可达数万字符，全渲染会吃光上下文）。 */
 const MAX_TEXT_CHARS = 400;
@@ -77,7 +78,7 @@ export class LspCodeActionTool {
       const filtered =
         kind === '' ? actions : actions.filter((action) => LspCodeActionTool.matches(action, kind));
       if (filtered.length === 0) {
-        return { callId: call.id, ok: true, output: '未找到可用的代码操作' };
+        return { callId: call.id, ok: true, output: KernelTexts.get('lspCodeActionTool.handle.output.1') };
       }
       return {
         callId: call.id,
@@ -88,7 +89,7 @@ export class LspCodeActionTool {
       return {
         callId: call.id,
         ok: false,
-        error: `LSP 代码操作查询失败: ${ErrorMessage.of(error)}`,
+        error: KernelTexts.get('lspCodeActionTool.handle.error.1', { arg0: String(ErrorMessage.of(error)) }),
       };
     }
   }
@@ -121,12 +122,12 @@ export class LspCodeActionTool {
     if (action.edits.length === 0) {
       // 只有 command 的操作没有可渲染的编辑；说清楚「有操作但没有可读改动」，
       // 而不是渲染成空行让模型以为解析失败。
-      return `${head}\n    （该操作由命令实现，无文本编辑可预览）`;
+      return KernelTexts.get('lspCodeActionTool.render.result.1', { arg0: String(head) });
     }
     const edits = action.edits.map((edit) => {
       const text =
         edit.newText.length > MAX_TEXT_CHARS
-          ? `${edit.newText.slice(0, MAX_TEXT_CHARS)}…（截断，原长 ${edit.newText.length}）`
+          ? KernelTexts.get('lspCodeActionTool.text.text.1', { arg0: String(edit.newText.slice(0, MAX_TEXT_CHARS)), arg1: String(edit.newText.length) })
           : edit.newText;
       return `    ${edit.file}:${edit.range.start.line}:${edit.range.start.character}: ${JSON.stringify(text)}`;
     });

@@ -13,6 +13,7 @@ import type {
 import type { AgentIdentityPort } from '../../../../contracts/ports/runtime/agentIdentity.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -101,10 +102,10 @@ export class AgentIdentityTool {
           return AgentIdentityTool.ok(call.id, JSON.stringify({ valid: claims !== null, claims }));
         }
         default:
-          return AgentIdentityTool.fail(call.id, `未知 operation: ${op}`);
+          return AgentIdentityTool.fail(call.id, KernelTexts.get('agentIdentityTool.handle.result.1', { arg0: String(op) }));
       }
     } catch (err) {
-      return AgentIdentityTool.fail(call.id, `agent_identity 失败: ${(err as Error).message}`);
+      return AgentIdentityTool.fail(call.id, KernelTexts.get('agentIdentityTool.handle.result.2', { arg0: String((err as Error).message) }));
     }
   }
 

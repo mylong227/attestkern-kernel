@@ -1,4 +1,5 @@
 import { MediaFormatError } from '../../contracts/errors/mediaFormatError.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * GIF 字节游标读取器：小端整数、定长字符串、数据子块。
@@ -32,7 +33,7 @@ export class GifBinaryReader {
    * @returns 0–255。
    */
   public readUInt8(): number {
-    this.ensure(1, '无符号字节');
+    this.ensure(1, KernelTexts.get('gifBinaryReader.readUInt8.text.1'));
     const value = this.bytes[this.cursor] ?? 0;
     this.cursor += 1;
     return value;
@@ -44,7 +45,7 @@ export class GifBinaryReader {
    * @returns 0–65535。
    */
   public readUInt16LE(): number {
-    this.ensure(2, '小端 16 位整数');
+    this.ensure(2, KernelTexts.get('gifBinaryReader.readUInt16LE.text.1'));
     const value = this.bytes.readUInt16LE(this.cursor);
     this.cursor += 2;
     return value;
@@ -57,7 +58,7 @@ export class GifBinaryReader {
    * @returns ASCII 字符串。
    */
   public readString(length: number): string {
-    this.ensure(length, '定长字符串');
+    this.ensure(length, KernelTexts.get('gifBinaryReader.readString.text.1'));
     const value = this.bytes.toString('ascii', this.cursor, this.cursor + length);
     this.cursor += length;
     return value;
@@ -70,7 +71,7 @@ export class GifBinaryReader {
    * @returns 字节块（副本）。
    */
   public readBytes(length: number): Buffer {
-    this.ensure(length, '定长字节块');
+    this.ensure(length, KernelTexts.get('gifBinaryReader.readBytes.text.1'));
     const value = Buffer.from(this.bytes.subarray(this.cursor, this.cursor + length));
     this.cursor += length;
     return value;
@@ -83,7 +84,7 @@ export class GifBinaryReader {
    * @returns 无返回值。
    */
   public skip(length: number): void {
-    this.ensure(length, '跳过区间');
+    this.ensure(length, KernelTexts.get('gifBinaryReader.skip.text.1'));
     this.cursor += length;
   }
 
@@ -129,8 +130,8 @@ export class GifBinaryReader {
   private ensure(length: number, what: string): void {
     if (length < 0 || this.cursor + length > this.bytes.length) {
       throw new MediaFormatError(
-        `GIF 数据在偏移 ${String(this.cursor)} 处截断：需要 ${String(length)} 字节读取${what}，` +
-          `但仅剩 ${String(this.remaining)} 字节`,
+        KernelTexts.get('gifBinaryReader.ensure.error.1', { arg0: String(this.cursor), arg1: String(length), arg2: String(what) }) +
+          KernelTexts.get('gifBinaryReader.ensure.error.2', { arg0: String(this.remaining) }),
         this.cursor,
       );
     }

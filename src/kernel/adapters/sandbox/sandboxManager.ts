@@ -11,6 +11,7 @@ import { MacOsSeatbeltSandbox } from './macosSeatbeltSandbox.ts';
 import { WslBwrapSandbox } from './wslBwrapSandbox.ts';
 import { WindowsNativeSandbox } from './windowsNativeSandbox.ts';
 import { ContainerSandbox } from './containerSandbox.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 export type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sandboxProfile.ts';
 
@@ -89,7 +90,7 @@ export class SandboxManager {
   public build(profile: SandboxProfile): SandboxPort {
     const factory = this.backends.get(profile);
     if (factory === undefined) {
-      return new UnsupportedSandbox(profile, `未知沙箱 profile: ${String(profile)}`);
+      return new UnsupportedSandbox(profile, KernelTexts.get('sandboxManager.build.result.1', { arg0: String(profile) }));
     }
     return factory();
   }

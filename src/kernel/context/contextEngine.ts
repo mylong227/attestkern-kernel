@@ -27,6 +27,7 @@ export type { WalkLimits, WalkOutcome } from './corpusWalker.ts';
 
 import { CorpusWalker } from './corpusWalker.ts';
 import type { WalkLimits, WalkOutcome } from './corpusWalker.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * ContextEngine 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
@@ -121,18 +122,18 @@ export class ContextEngine {
       const explicitBudget = opts.maxTotalBytes !== undefined;
       if (truncated && !explicitBudget) {
         throw new Error(
-          `full 模式语料超出上限（文件数或总字节）：已纳入 ${String(walked.totalBytes)} 字节 / ${String(files.length)} 文件，上限 ${String(Math.round(budget / 1048576))} MiB（根：${root}）。` +
-            'full 模式峰值内存约为语料的 0.37 GB/MiB（实测），请改用 light: true（生产默认），' +
-            '或显式传 maxTotalBytes 以确认接受该内存代价。',
+          KernelTexts.get('contextEngine.indexCorpus.error.1', { arg0: String(walked.totalBytes), arg1: String(files.length), arg2: String(Math.round(budget / 1048576)), arg3: String(root) }) +
+            KernelTexts.get('contextEngine.indexCorpus.error.2') +
+            KernelTexts.get('contextEngine.indexCorpus.error.3'),
         );
       }
       if (walked.totalBytes > (opts.fullModeWarnBytes ?? ContextEngine.FULL_MODE_WARN_BYTES)) {
-        log.warn('indexCorpus 以 full 模式索引较大语料（频谱 / 代码图），峰值内存可达 GB 级', {
+        log.warn(KernelTexts.get('contextEngine.indexCorpus.text.1'), {
           root,
           corpusMiB: Number((walked.totalBytes / 1048576).toFixed(2)),
           budgetMiB: Number((budget / 1048576).toFixed(2)),
           advice:
-            '生产路径请传 light: true（CorpusIndexCache 已如此）；full 仅用于小语料的对照评测',
+            KernelTexts.get('contextEngine.indexCorpus.text.2'),
         });
       }
     }
@@ -274,8 +275,8 @@ export class ContextEngine {
     const explicitBudget = opts.maxTotalBytes !== undefined;
     if (truncated && !explicitBudget) {
       throw new Error(
-        `full 模式语料超过预算（${String(ContextEngine.MAX_TOTAL_BYTES_FULL)} 字节）：` +
-          '生产路径请传 light: true（CorpusIndexCache 已如此）；full 仅用于小语料的对照评测',
+        KernelTexts.get('contextEngine.assertFullModeBudget.error.1', { arg0: String(ContextEngine.MAX_TOTAL_BYTES_FULL) }) +
+          KernelTexts.get('contextEngine.assertFullModeBudget.error.2'),
       );
     }
   }

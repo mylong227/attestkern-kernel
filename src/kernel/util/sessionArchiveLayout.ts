@@ -34,6 +34,7 @@ import {
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { SessionFileCodec } from './sessionFileCodec.ts';
+import { KernelTexts } from './kernelTexts.ts';
 
 /** 归档子目录名（与 `.jsonl` 同级）。 */
 export const ARCHIVE_DIR_NAME = 'archive';
@@ -180,7 +181,7 @@ export class SessionArchiveLayout {
     if (tmpSize !== srcSize || tmpHash !== srcHash) {
       rmSync(tmp, { force: true });
       throw new Error(
-        `跨分区复制校验失败（源 ${srcSize} 字节/${srcHash.slice(0, 12)}… ≠ 目标 ${tmpSize} 字节/${tmpHash.slice(0, 12)}…）：源文件保留`,
+        KernelTexts.get('sessionArchiveLayout.copyAcross.error.1', { arg0: String(srcSize), arg1: String(srcHash.slice(0, 12)), arg2: String(tmpSize), arg3: String(tmpHash.slice(0, 12)) }),
       );
     }
     renameImpl(tmp, dest); // 目标目录内 ⇒ 同分区 ⇒ 原子
@@ -204,7 +205,7 @@ export class SessionArchiveLayout {
     }
     if (Number.isFinite(free) && free < size) {
       throw new Error(
-        `跨分区搬运用空间不足：目标分区剩余 ${free} 字节 < 需要 ${size} 字节（源文件保留，可先清理归档目录）`,
+        KernelTexts.get('sessionArchiveLayout.assertSpace.error.1', { arg0: String(free), arg1: String(size) }),
       );
     }
   }

@@ -43,6 +43,7 @@ import type {
   PromotionRecord,
   SkillRestorePlan,
 } from '../../contracts/ports/runtime/evolution.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 链分隔符（见模块注释：与审计 NUL / 遥测空格刻意区分）。 */
 const SEP = '|';
@@ -151,7 +152,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
       if (entry.action === 'snapshot') snapshot = entry;
     }
     if (snapshot === undefined) {
-      throw new Error(`rollback 定位不到快照（seq=${seq}，链中无 ≤seq 的 snapshot 条目）`);
+      throw new Error(KernelTexts.get('hashChainPromotionLedger.rollback.error.1', { arg0: String(seq) }));
     }
     const skills = structuredClone(snapshot.skills ?? []);
     this.emit({ ts: this.now(), action: 'rollback', rollbackTo: snapshot.seq, skills });
@@ -178,7 +179,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
           ok: false,
           count: this.entries.length,
           brokenAt: entry.seq,
-          reason: `前驱不连续：seq=${entry.seq} 的 prev ≠ 上一条 hash`,
+          reason: KernelTexts.get('hashChainPromotionLedger.verify.reason.1', { arg0: String(entry.seq) }),
         };
       }
       const expected = HashChain.hash(
@@ -192,7 +193,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
           ok: false,
           count: this.entries.length,
           brokenAt: entry.seq,
-          reason: `哈希不匹配：seq=${entry.seq} 内容被篡改或 hash 字段损坏`,
+          reason: KernelTexts.get('hashChainPromotionLedger.verify.reason.2', { arg0: String(entry.seq) }),
         };
       }
       prev = entry.hash;
@@ -245,7 +246,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    */
   private emit(draft: EntryDraft): number {
     if (this.broken !== undefined) {
-      throw new Error(`台账链已断裂（seq=${this.broken.brokenAt}），fail-closed 拒绝写入`);
+      throw new Error(KernelTexts.get('hashChainPromotionLedger.emit.error.1', { arg0: String(this.broken.brokenAt) }));
     }
     const seq = this.entries.length + 1;
     const prev = this.entries.at(-1)?.hash ?? HashChain.GENESIS;
@@ -309,7 +310,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     } catch (err) {
       // 回滚内存镜像：未落盘成功的条目不得留在链上（内存/磁盘恒一致）。
       this.entries.pop();
-      throw new Error(`台账落盘失败：${String(err)}`);
+      throw new Error(KernelTexts.get('hashChainPromotionLedger.flush.error.1', { arg0: String(err) }));
     }
   }
 
@@ -333,7 +334,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
           ok: false,
           count: loaded.length,
           brokenAt: loaded.at(-1)?.seq,
-          reason: `台账第 ${loaded.length + 1} 行非 JSON（文件被截断或手改）`,
+          reason: KernelTexts.get('hashChainPromotionLedger.load.reason.1', { arg0: String(loaded.length + 1) }),
         };
         this.entries.push(...loaded);
         return;

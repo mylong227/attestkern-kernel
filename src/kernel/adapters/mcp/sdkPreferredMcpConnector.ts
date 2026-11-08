@@ -19,6 +19,7 @@ import type {
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
 import { mcpConnector } from '../../../protocols/mcp/mcpConnector.ts';
 import { SdkMcpConnector } from './sdkMcpConnector.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 依赖注入（可测试性：单测注入假连接器验证三条路径）。 */
 export interface SdkPreferredMcpConnectorDeps {
@@ -69,7 +70,7 @@ export class SdkPreferredMcpConnector implements McpConnectorPort {
         // 远端形态手写实现不支持：回落必然失败，只会把真错误埋进假错误里。
         throw error;
       }
-      this.write(`[omniharness] MCP SDK 连接 "${server.name}" 失败（${reason}），回落手写实现\n`);
+      this.write(KernelTexts.get('sdkPreferredMcpConnector.connect.text.1', { arg0: String(server.name), arg1: String(reason) }));
       return await this.fallback.connect(server, timeoutMs);
     }
   }

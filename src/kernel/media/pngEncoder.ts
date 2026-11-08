@@ -2,6 +2,7 @@ import { deflateSync } from 'node:zlib';
 import { Crc32 } from './crc32.ts';
 import { PngFilterSelector } from './pngFilterSelector.ts';
 import type { RasterImage } from './rasterTypes.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** PNG 文件签名（8 字节）。 */
 const SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -41,8 +42,8 @@ export class PngEncoder {
     const expected = raster.width * raster.height * 4;
     if (raster.rgba.length !== expected) {
       throw new RangeError(
-        `PNG 编码入参不一致：${String(raster.width)}×${String(raster.height)} 需要 ${String(expected)} 字节，` +
-          `实际 ${String(raster.rgba.length)} 字节`,
+        KernelTexts.get('pngEncoder.encode.error.1', { arg0: String(raster.width), arg1: String(raster.height), arg2: String(expected) }) +
+          KernelTexts.get('pngEncoder.encode.error.2', { arg0: String(raster.rgba.length) }),
       );
     }
     const filtered = PngFilterSelector.apply(raster.rgba, raster.width, raster.height);

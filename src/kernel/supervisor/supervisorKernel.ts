@@ -28,6 +28,7 @@ import {
   type SupervisorOptions,
   type SupervisorPort,
 } from '../../contracts/ports/runtime/supervisor.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 const DEFAULT_WINDOW = 32;
 const DEFAULT_DEGRADE = 0.25;
@@ -169,13 +170,13 @@ export class SupervisorKernel implements SupervisorPort {
   public intercept(tool: string): string | undefined {
     if (this.currentMode === 'locked') {
       if (this.hazardous.has(tool)) {
-        return '监督内核(locked)：危险工具在锁定模式下零越权拒绝';
+        return KernelTexts.get('supervisorKernel.intercept.result.1');
       }
       // 锁定下仅放行非危险工具，交由 ToolGate 走已收紧的审批/沙箱门禁裁决。
       return undefined;
     }
     if (this.currentMode === 'safe' && this.hazardous.has(tool)) {
-      return '监督内核(safe)：危险工具在安全模式下拒绝，零越权';
+      return KernelTexts.get('supervisorKernel.intercept.result.2');
     }
     return undefined;
   }

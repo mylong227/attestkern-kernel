@@ -24,6 +24,7 @@ import { AnnealedAcceptance } from './annealedAcceptance.ts';
 import { DiversityGuard } from './diversityGuard.ts';
 import { FailurePatternMiner } from './failurePatternMiner.ts';
 import type { FailureRecord, ImprovementProposal } from './failurePatternMiner.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 准入层剔除记录（审计用：哪一级闸、依据是什么）。 */
 export interface AdmissionRejection {
@@ -131,7 +132,7 @@ export class PromotionAdmission {
       this.failures.push({
         kind: 'evolution:diversity-collapse',
         location: 'src/kernel/evolution/promotionAdmission.ts',
-        message: `准入后去重率 ${diversity.distinctRatio.toFixed(3)} 低于守卫阈值（Echo Trap 风险）`,
+        message: KernelTexts.get('promotionAdmission.admit.message.1', { arg0: String(diversity.distinctRatio.toFixed(3)) }),
       });
     }
     const { proposals } = this.miner.mine(PromotionAdmission.trimmed(this.failures));
@@ -284,7 +285,7 @@ export class PromotionAdmission {
       if (!admitted.has(e.index)) {
         blocks.set(e.index, {
           stage: 'diversity',
-          detail: `指纹「${this.guard.fingerprint(e.verdict.candidate.skill)}」副本超配额（Echo 副本）`,
+          detail: KernelTexts.get('promotionAdmission.applyAnnealing.detail.1', { arg0: String(this.guard.fingerprint(e.verdict.candidate.skill)) }),
         });
         continue;
       }
@@ -301,8 +302,8 @@ export class PromotionAdmission {
       blocks.set(e.index, {
         stage: 'annealing',
         detail:
-          `Δ=${delta.toFixed(3)} 未通过退火接受（T=${decision.temperature.toFixed(4)}，` +
-          `接受概率 ${decision.probability.toFixed(3)}）`,
+          KernelTexts.get('promotionAdmission.applyAnnealing.detail.2', { arg0: String(delta.toFixed(3)), arg1: String(decision.temperature.toFixed(4)) }) +
+          KernelTexts.get('promotionAdmission.applyAnnealing.detail.3', { arg0: String(decision.probability.toFixed(3)) }),
       });
     }
     return blocks;
@@ -326,8 +327,8 @@ export class PromotionAdmission {
       const index = indexOf.get(v);
       const block = index === undefined ? undefined : blocks.get(index);
       if (block === undefined) return v;
-      const gate = block.stage === 'diversity' ? '多样性闸' : '退火接受';
-      return { ...v, promoted: false, reason: `${v.reason}；${gate}否决晋升：${block.detail}` };
+      const gate = block.stage === 'diversity' ? KernelTexts.get('promotionAdmission.gate.result.1') : KernelTexts.get('promotionAdmission.gate.result.2');
+      return { ...v, promoted: false, reason: KernelTexts.get('promotionAdmission.rewrite.reason.1', { arg0: String(v.reason), arg1: String(gate), arg2: String(block.detail) }) };
     });
   }
 

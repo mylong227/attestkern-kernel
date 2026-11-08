@@ -30,6 +30,7 @@ import { EnvelopeSignature } from './envelopeSignature.ts';
 import { EventMerkle } from './eventMerkle.ts';
 import { ReceiptChain, type ReceiptSigner } from './receiptChain.ts';
 import { Shape } from '../util/shapeGuard.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 单个会话输入：全量事件流（证明源，**不**整体出包）+ 披露下标。 */
 export interface DisclosurePackRun {
@@ -104,17 +105,17 @@ export class DisclosurePacks {
           ...(options.exportedAt !== undefined ? { issuedAt: options.exportedAt } : {}),
         });
       if (new Set(run.events.map((event) => event.sessionId)).size > 1) {
-        throw new Error(`会话 ${certificate.sessionId} 的事件流跨会话——披露包按单会话构建`);
+        throw new Error(KernelTexts.get('disclosurePack.sessions.error.1', { arg0: String(certificate.sessionId) }));
       }
       const seen = new Set<number>();
       for (const index of run.indices) {
         if (!Number.isInteger(index) || index < 0 || index >= run.events.length) {
           throw new RangeError(
-            `披露下标越界：${String(index)}（会话 ${certificate.sessionId} 共 ${String(run.events.length)} 条事件）`,
+            KernelTexts.get('disclosurePack.sessions.error.2', { arg0: String(index), arg1: String(certificate.sessionId), arg2: String(run.events.length) }),
           );
         }
         if (seen.has(index)) {
-          throw new Error(`披露下标重复：${String(index)}（会话 ${certificate.sessionId}）`);
+          throw new Error(KernelTexts.get('disclosurePack.sessions.error.3', { arg0: String(index), arg1: String(certificate.sessionId) }));
         }
         seen.add(index);
       }
@@ -138,8 +139,8 @@ export class DisclosurePacks {
     if (maxBound > 0) {
       if (options.receipts === undefined || options.receipts.length < maxBound) {
         throw new Error(
-          `证书绑定到全局链第 ${String(maxBound)} 条，但提供的回执链只有 ` +
-            `${String(options.receipts?.length ?? 0)} 条——绑定成了不可核对的悬空承诺`,
+          KernelTexts.get('disclosurePack.build.error.1', { arg0: String(maxBound) }) +
+            KernelTexts.get('disclosurePack.build.error.2', { arg0: String(options.receipts?.length ?? 0) }),
         );
       }
       receipts = options.receipts.slice(0, maxBound);
@@ -180,13 +181,13 @@ export class DisclosurePacks {
   ): DisclosurePackVerdict {
     const pack = 'pack' in signed ? signed.pack : signed;
     if (!DisclosurePacks.isPackShape(pack)) {
-      return { ok: false, problems: [{ code: 'MALFORMED_PACK', detail: '披露包形状非法' }] };
+      return { ok: false, problems: [{ code: 'MALFORMED_PACK', detail: KernelTexts.get('disclosurePack.verify.detail.1') }] };
     }
     const problems: DisclosurePackProblem[] = [];
     const seen = new Set<string>();
     for (const session of pack.sessions) {
       if (seen.has(session.sessionId)) {
-        problems.push({ code: 'DUPLICATE_SESSION', detail: `重复会话：${session.sessionId}` });
+        problems.push({ code: 'DUPLICATE_SESSION', detail: KernelTexts.get('disclosurePack.verify.detail.2', { arg0: String(session.sessionId) }) });
         continue;
       }
       seen.add(session.sessionId);
@@ -196,7 +197,7 @@ export class DisclosurePacks {
     if ('signature' in signed) {
       const verdict = EnvelopeSignature.verify(pack, signed.signature, options.trustStore);
       if (!verdict.ok) {
-        problems.push({ code: verdict.code, detail: `披露包${verdict.detail}` });
+        problems.push({ code: verdict.code, detail: KernelTexts.get('disclosurePack.verify.detail.3', { arg0: String(verdict.detail) }) });
       }
     }
     return { ok: problems.length === 0, problems };
@@ -209,14 +210,14 @@ export class DisclosurePacks {
     if (!ExecutionCertificates.isShape(certificate)) {
       problems.push({
         code: 'CERTIFICATE_INVALID',
-        detail: `会话 ${session.sessionId} 的证书缺失或字段非法`,
+        detail: KernelTexts.get('disclosurePack.verifySession.detail.1', { arg0: String(session.sessionId) }),
       });
       return;
     }
     if (certificate.sessionId !== session.sessionId) {
       problems.push({
         code: 'SESSION_MISMATCH',
-        detail: `会话 ${session.sessionId} 挂的是 ${certificate.sessionId} 的证书`,
+        detail: KernelTexts.get('disclosurePack.verifySession.detail.2', { arg0: String(session.sessionId), arg1: String(certificate.sessionId) }),
       });
       return;
     }
@@ -231,7 +232,7 @@ export class DisclosurePacks {
       ) {
         problems.push({
           code: 'PROOF_INVALID',
-          detail: `会话 ${session.sessionId} 披露下标非法或重复：${String(index)}（证书承诺 ${String(certificate.eventCount)} 条）`,
+          detail: KernelTexts.get('disclosurePack.verifySession.detail.3', { arg0: String(session.sessionId), arg1: String(index), arg2: String(certificate.eventCount) }),
         });
         continue;
       }
@@ -239,7 +240,7 @@ export class DisclosurePacks {
       if (item.event?.sessionId !== session.sessionId) {
         problems.push({
           code: 'SESSION_MISMATCH',
-          detail: `会话 ${session.sessionId} 披露了其它会话的事件（下标 ${String(index)}）`,
+          detail: KernelTexts.get('disclosurePack.verifySession.detail.4', { arg0: String(session.sessionId), arg1: String(index) }),
         });
         continue;
       }
@@ -251,7 +252,7 @@ export class DisclosurePacks {
       ) {
         problems.push({
           code: 'PROOF_INVALID',
-          detail: `会话 ${session.sessionId} 下标 ${String(index)} 的包含证明不能锚定到证书根`,
+          detail: KernelTexts.get('disclosurePack.verifySession.detail.5', { arg0: String(session.sessionId), arg1: String(index) }),
         });
       }
     }
@@ -270,7 +271,7 @@ export class DisclosurePacks {
     if (pack.receipts === undefined) {
       problems.push({
         code: 'RECEIPT_BINDING_MISMATCH',
-        detail: `${String(bindings.length)} 个证书绑定回执链，但包内无回执链前缀——绑定不可核对`,
+        detail: KernelTexts.get('disclosurePack.verifyReceiptPrefix.detail.1', { arg0: String(bindings.length) }),
       });
       return;
     }
@@ -284,7 +285,7 @@ export class DisclosurePacks {
       if (!verdict.ok) {
         problems.push({
           code: 'RECEIPTS_INVALID',
-          detail: `回执链前缀复核失败：${verdict.problems.map((problem) => problem.code).join(',')}`,
+          detail: KernelTexts.get('disclosurePack.verifyReceiptPrefix.detail.2', { arg0: String(verdict.problems.map((problem) => problem.code).join(',')) }),
         });
       }
     }
@@ -294,7 +295,7 @@ export class DisclosurePacks {
       if (bound.receiptCount < 0 || bound.receiptCount > chain.length) {
         problems.push({
           code: 'RECEIPT_BINDING_MISMATCH',
-          detail: `会话 ${session.sessionId} 的证书绑定条数 ${String(bound.receiptCount)} 超出前缀长度 ${String(chain.length)}`,
+          detail: KernelTexts.get('disclosurePack.verifyReceiptPrefix.detail.3', { arg0: String(session.sessionId), arg1: String(bound.receiptCount), arg2: String(chain.length) }),
         });
         continue;
       }
@@ -302,7 +303,7 @@ export class DisclosurePacks {
         if (chain.length !== 0) {
           problems.push({
             code: 'RECEIPT_BINDING_MISMATCH',
-            detail: `会话 ${session.sessionId} 的证书绑定空链，但前缀有 ${String(chain.length)} 条`,
+            detail: KernelTexts.get('disclosurePack.verifyReceiptPrefix.detail.4', { arg0: String(session.sessionId), arg1: String(chain.length) }),
           });
         }
         continue;
@@ -314,7 +315,7 @@ export class DisclosurePacks {
       ) {
         problems.push({
           code: 'RECEIPT_BINDING_MISMATCH',
-          detail: `会话 ${session.sessionId} 的证书链尾前缀与前缀第 ${String(bound.receiptCount)} 条不一致`,
+          detail: KernelTexts.get('disclosurePack.verifyReceiptPrefix.detail.5', { arg0: String(session.sessionId), arg1: String(bound.receiptCount) }),
         });
       }
     }

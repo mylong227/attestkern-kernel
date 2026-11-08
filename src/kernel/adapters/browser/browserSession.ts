@@ -33,6 +33,7 @@ import { CdpBrowserActions } from './cdpBrowserActions.ts';
 import { BrowserNavigationGuard } from './browserNavigationGuard.ts';
 import { BrowserRequestGuard } from './browserRequestGuard.ts';
 import type { SsrfOptions } from '../../../contracts/ports/security/ssrfOptions.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 浏览器进程最小面：`ChromeProcess` 结构化满足；测试可注入假实现（不真起浏览器）。
@@ -247,7 +248,7 @@ export class BrowserSession implements BrowserActionPort {
    */
   private async ensureSession(): Promise<void> {
     if (this.closed) {
-      throw new Error('浏览器会话已关闭');
+      throw new Error(KernelTexts.get('browserSession.ensureSession.error.1'));
     }
     if (this.client !== undefined && this.pageSessionId !== undefined) {
       return;
@@ -274,8 +275,8 @@ export class BrowserSession implements BrowserActionPort {
     const lookup = locate({ explicit: this.options.chromePath });
     if (lookup.executable === null) {
       throw new Error(
-        '未找到 Chrome/Edge 可执行文件。可用 CHROME_PATH 环境变量指定绝对路径后重试。' +
-          `已尝试：${lookup.searched.slice(0, 8).join(' / ')}${lookup.searched.length > 8 ? ' …' : ''}`,
+        KernelTexts.get('browserSession.startSession.error.1') +
+          KernelTexts.get('browserSession.startSession.error.2', { arg0: String(lookup.searched.slice(0, 8).join(' / ')), arg1: String(lookup.searched.length > 8 ? ' …' : '') }),
       );
     }
     const userDataDir = this.options.userDataDir ?? mkdtempSync(join(tmpdir(), 'omni-chrome-'));
@@ -303,14 +304,14 @@ export class BrowserSession implements BrowserActionPort {
       };
       const targetId = target.targetId;
       if (typeof targetId !== 'string') {
-        throw new Error('CDP Target.createTarget 未返回 targetId');
+        throw new Error(KernelTexts.get('browserSession.startSession.error.3'));
       }
       const attached = (await client.send('Target.attachToTarget', {
         targetId,
         flatten: true,
       })) as { sessionId?: unknown };
       if (typeof attached.sessionId !== 'string') {
-        throw new Error('CDP Target.attachToTarget 未返回 sessionId');
+        throw new Error(KernelTexts.get('browserSession.startSession.error.4'));
       }
       this.pageSessionId = attached.sessionId;
       // ACT-01：console/network 观测。启用域失败不应让整个会话启动失败（老浏览器/裁剪版），
@@ -423,7 +424,7 @@ export class BrowserSession implements BrowserActionPort {
       session,
     )) as { data?: unknown };
     if (typeof result.data !== 'string' || result.data === '') {
-      throw new Error('CDP Page.captureScreenshot 未返回图像数据');
+      throw new Error(KernelTexts.get('browserSession.capture.error.1'));
     }
     return Buffer.from(result.data, 'base64');
   }
@@ -468,7 +469,7 @@ export class BrowserSession implements BrowserActionPort {
    */
   private requireClient(): CdpClient {
     if (this.client === undefined) {
-      throw new Error('浏览器会话尚未建立');
+      throw new Error(KernelTexts.get('browserSession.requireClient.error.1'));
     }
     return this.client;
   }
@@ -480,7 +481,7 @@ export class BrowserSession implements BrowserActionPort {
    */
   private requireSession(): string {
     if (this.pageSessionId === undefined) {
-      throw new Error('浏览器页面会话尚未建立');
+      throw new Error(KernelTexts.get('browserSession.requireSession.error.1'));
     }
     return this.pageSessionId;
   }

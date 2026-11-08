@@ -1,5 +1,6 @@
 import type { ToolCall } from '../../../../contracts/ports/tool/tool.ts';
 import type { LspLocation } from '../../../../contracts/ports/tool/lsp.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * LspToolsShared —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -17,15 +18,15 @@ export class LspToolsShared {
   ): { file: string; line: number; character: number } | { readonly error: string } {
     const file = String(call.arguments['file'] ?? '').trim();
     if (file === '') {
-      return { error: '缺少文件参数: file' };
+      return { error: KernelTexts.get('lspToolsShared.parseTarget.error.1') };
     }
     const line = Number(call.arguments['line']);
     const character = Number(call.arguments['character']);
     if (!Number.isInteger(line) || line < 1) {
-      return { error: 'line 必须是 >=1 的整数（编辑器行号）' };
+      return { error: KernelTexts.get('lspToolsShared.parseTarget.error.2') };
     }
     if (!Number.isInteger(character) || character < 1) {
-      return { error: 'character 必须是 >=1 的整数（编辑器列号）' };
+      return { error: KernelTexts.get('lspToolsShared.parseTarget.error.3') };
     }
     return { file, line, character };
   }

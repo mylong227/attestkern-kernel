@@ -1,5 +1,6 @@
 import type { ModelPort, ModelToolSpec } from '../../../contracts/ports/model/model.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { ReportTexts } from '../../util/reportTexts.ts';
 import { log } from '../../util/logger.ts';
 
 /**
@@ -66,18 +67,23 @@ export class ModelCapabilityProbe {
       });
       const text = (out.text ?? '').trim();
       if (text === '') {
-        return { id: 'basic', title: '基础补全', status: 'fail', detail: '返回空文本' };
+        return {
+          id: 'basic',
+          title: ReportTexts.modelProbe('titleBasic'),
+          status: 'fail',
+          detail: ReportTexts.modelProbe('detailBasicEmpty'),
+        };
       }
       return {
         id: 'basic',
-        title: '基础补全',
+        title: ReportTexts.modelProbe('titleBasic'),
         status: 'pass',
-        detail: `text=${text.slice(0, 40)}`,
+        detail: ReportTexts.modelProbe('detailBasicEvidence', { text: text.slice(0, 40) }),
       };
     } catch (error) {
       return {
         id: 'basic',
-        title: '基础补全',
+        title: ReportTexts.modelProbe('titleBasic'),
         status: 'error',
         detail: ModelCapabilityProbe.messageOf(error),
       };
@@ -103,21 +109,23 @@ export class ModelCapabilityProbe {
       if (!called) {
         return {
           id: 'toolCalling',
-          title: '工具调用',
+          title: ReportTexts.modelProbe('titleToolCalling'),
           status: 'fail',
-          detail: `未发出 get_weather 调用（text=${(out.text ?? '').slice(0, 40)}）`,
+          detail: ReportTexts.modelProbe('detailToolCallingMissing', {
+            text: (out.text ?? '').slice(0, 40),
+          }),
         };
       }
       return {
         id: 'toolCalling',
-        title: '工具调用',
+        title: ReportTexts.modelProbe('titleToolCalling'),
         status: 'pass',
-        detail: '发出 get_weather 调用',
+        detail: ReportTexts.modelProbe('detailToolCallingCalled'),
       };
     } catch (error) {
       return {
         id: 'toolCalling',
-        title: '工具调用',
+        title: ReportTexts.modelProbe('titleToolCalling'),
         status: 'error',
         detail: ModelCapabilityProbe.messageOf(error),
       };
@@ -157,21 +165,24 @@ export class ModelCapabilityProbe {
       if (calls.length >= 2 && names.size >= 2) {
         return {
           id: 'parallelTools',
-          title: '并行工具调用',
+          title: ReportTexts.modelProbe('titleParallelTools'),
           status: 'pass',
-          detail: `一次发出 ${String(calls.length)} 个调用`,
+          detail: ReportTexts.modelProbe('detailParallelOk', { count: String(calls.length) }),
         };
       }
       return {
         id: 'parallelTools',
-        title: '并行工具调用',
+        title: ReportTexts.modelProbe('titleParallelTools'),
         status: 'fail',
-        detail: `一次只发出 ${String(calls.length)} 个调用（${[...names].join(',') || '无'}）——harness 会退化为串行补调`,
+        detail: ReportTexts.modelProbe('detailParallelPartial', {
+          count: String(calls.length),
+          names: [...names].join(',') || ReportTexts.modelProbe('namesNone'),
+        }),
       };
     } catch (error) {
       return {
         id: 'parallelTools',
-        title: '并行工具调用',
+        title: ReportTexts.modelProbe('titleParallelTools'),
         status: 'error',
         detail: ModelCapabilityProbe.messageOf(error),
       };
@@ -203,21 +214,21 @@ export class ModelCapabilityProbe {
       } catch {
         return {
           id: 'jsonOutput',
-          title: 'JSON 输出',
+          title: ReportTexts.modelProbe('titleJsonOutput'),
           status: 'fail',
-          detail: `输出不可解析：${text.slice(0, 60)}`,
+          detail: ReportTexts.modelProbe('detailJsonUnparsable', { text: text.slice(0, 60) }),
         };
       }
       return {
         id: 'jsonOutput',
-        title: 'JSON 输出',
+        title: ReportTexts.modelProbe('titleJsonOutput'),
         status: 'pass',
-        detail: '输出可被 JSON.parse',
+        detail: ReportTexts.modelProbe('detailJsonParsed'),
       };
     } catch (error) {
       return {
         id: 'jsonOutput',
-        title: 'JSON 输出',
+        title: ReportTexts.modelProbe('titleJsonOutput'),
         status: 'error',
         detail: ModelCapabilityProbe.messageOf(error),
       };
@@ -241,21 +252,21 @@ export class ModelCapabilityProbe {
       if ((out.text ?? '').trim() === '') {
         return {
           id: 'reasoningEffort',
-          title: '推理档位',
+          title: ReportTexts.modelProbe('titleReasoningEffort'),
           status: 'fail',
-          detail: '带 reasoningEffort 的请求返回空文本',
+          detail: ReportTexts.modelProbe('detailReasoningEmpty'),
         };
       }
       return {
         id: 'reasoningEffort',
-        title: '推理档位',
+        title: ReportTexts.modelProbe('titleReasoningEffort'),
         status: 'pass',
-        detail: '带 reasoningEffort 的请求被接受（档位实际效果由适配器级 wire 判据覆盖）',
+        detail: ReportTexts.modelProbe('detailReasoningAccepted'),
       };
     } catch (error) {
       return {
         id: 'reasoningEffort',
-        title: '推理档位',
+        title: ReportTexts.modelProbe('titleReasoningEffort'),
         status: 'error',
         detail: ModelCapabilityProbe.messageOf(error),
       };
@@ -271,9 +282,9 @@ export class ModelCapabilityProbe {
     if (model.stream === undefined) {
       return {
         id: 'streaming',
-        title: '流式输出',
+        title: ReportTexts.modelProbe('titleStreaming'),
         status: 'unsupported',
-        detail: '该端口未实现 stream()（同步 generate 路径不受影响）',
+        detail: ReportTexts.modelProbe('detailStreamingUnsupported'),
       };
     }
     const parts: string[] = [];
@@ -292,20 +303,25 @@ export class ModelCapabilityProbe {
     } catch (error) {
       return {
         id: 'streaming',
-        title: '流式输出',
+        title: ReportTexts.modelProbe('titleStreaming'),
         status: 'error',
         detail: ModelCapabilityProbe.messageOf(error),
       };
     }
     const joined = parts.join('');
     if (joined.trim() === '') {
-      return { id: 'streaming', title: '流式输出', status: 'fail', detail: '零文本增量' };
+      return {
+        id: 'streaming',
+        title: ReportTexts.modelProbe('titleStreaming'),
+        status: 'fail',
+        detail: ReportTexts.modelProbe('detailStreamingEmpty'),
+      };
     }
     return {
       id: 'streaming',
-      title: '流式输出',
+      title: ReportTexts.modelProbe('titleStreaming'),
       status: 'pass',
-      detail: `拼接文本=${joined.slice(0, 40)}`,
+      detail: ReportTexts.modelProbe('detailStreamingJoined', { text: joined.slice(0, 40) }),
     };
   }
 
@@ -319,19 +335,23 @@ export class ModelCapabilityProbe {
     if (json) {
       return `${JSON.stringify(card)}\n`;
     }
-    const lines: string[] = [`模型能力卡：${card.model}`];
+    const lines: string[] = [ReportTexts.modelProbe('cardTitle', { model: card.model })];
     for (const probe of card.probes) {
       const mark =
         probe.status === 'pass'
-          ? '✓'
+          ? ReportTexts.modelProbe('passMark')
           : probe.status === 'unsupported'
-            ? '○'
+            ? ReportTexts.modelProbe('unsupportedMark')
             : probe.status === 'error'
-              ? '✗ error'
-              : '✗ fail';
-      lines.push(`  ${mark} ${probe.title}：${probe.detail}`);
+              ? ReportTexts.modelProbe('errorMark')
+              : ReportTexts.modelProbe('failMark');
+      lines.push(ReportTexts.modelProbe('row', { mark, title: probe.title, detail: probe.detail }));
     }
-    lines.push(card.ok ? '结论：无阻断项（ok）' : '结论：存在 fail/error 项（见上）');
+    lines.push(
+      card.ok
+        ? ReportTexts.modelProbe('okConclusion')
+        : ReportTexts.modelProbe('failConclusion'),
+    );
     return `${lines.join('\n')}\n`;
   }
 

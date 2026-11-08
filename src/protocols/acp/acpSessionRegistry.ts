@@ -4,6 +4,7 @@ import { ACP_ERROR_INVALID_PARAMS } from './acpProtocol.ts';
 import type { AcpAuthIdentity, AcpSessionInfo } from './acpProtocol.ts';
 import { AcpRequestError } from './acpRequestError.ts';
 import type { AcpSessionRuntime } from './agentAcpSession.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 关闭会话 id 的记忆上限（超过后按插入顺序淘汰；只影响「重复 close 幂等」的判定范围）。 */
 const CLOSED_SESSION_MEMORY_LIMIT = 1024;
@@ -80,7 +81,7 @@ export class AcpSessionRegistry {
   public require(sessionId: string): AcpSessionState {
     const state = this.sessions.get(sessionId);
     if (state === undefined) {
-      throw new AcpRequestError(`未知会话: ${sessionId}`, ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(KernelTexts.get('acpSessionRegistry.require.error.1', { arg0: String(sessionId) }), ACP_ERROR_INVALID_PARAMS);
     }
     return state;
   }

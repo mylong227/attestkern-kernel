@@ -1,4 +1,5 @@
-/**
+
+import { KernelTexts } from '../util/kernelTexts.ts';/**
  * `rbac` 配置段的严格校验（F3）。
  *
  * 沿 `permissionConfigValidator` / `capabilityConfigValidator` 的既定范式：**只拦"写错了"**
@@ -30,31 +31,31 @@ export class RbacConfigValidator {
     const raw = (cfg as { readonly rbac?: unknown } | null)?.rbac;
     if (raw === undefined) return undefined;
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return 'rbac 段必须是对象';
+      return KernelTexts.get('rbacConfigValidator.validate.result.1');
     }
     const record = raw as Record<string, unknown>;
     const unknown = RbacConfigValidator.firstUnknownKey(record, RBAC_KEYS);
-    if (unknown !== undefined) return `rbac 段含未知配置项 "${unknown}"`;
+    if (unknown !== undefined) return KernelTexts.get('rbacConfigValidator.validate.result.2', { arg0: String(unknown) });
     if (record['enabled'] !== undefined && typeof record['enabled'] !== 'boolean') {
-      return 'rbac.enabled 必须是布尔值';
+      return KernelTexts.get('rbacConfigValidator.validate.result.3');
     }
     if (record['role'] !== undefined) {
       if (typeof record['role'] !== 'string' || record['role'].trim() === '') {
-        return 'rbac.role 必须是非空字符串（角色名）';
+        return KernelTexts.get('rbacConfigValidator.validate.result.4');
       }
     }
     // fail-closed 的关键一条：开了门禁却没给角色 ⇒ 直接拒绝配置。
     // 若放行，运行时只能二选一：要么全拒（工具全废）要么全放（门禁形同虚设）——两个都不可接受。
     if (record['enabled'] === true && record['role'] === undefined) {
-      return 'rbac.enabled 为 true 时必须给出 rbac.role（否则只能全拒或全放，两者都不可接受）';
+      return KernelTexts.get('rbacConfigValidator.validate.result.5');
     }
     if (record['roles'] === undefined) return undefined;
     const roles = record['roles'];
     if (typeof roles !== 'object' || roles === null || Array.isArray(roles)) {
-      return 'rbac.roles 必须是「角色名 → 规格」对象';
+      return KernelTexts.get('rbacConfigValidator.validate.result.6');
     }
     for (const [name, spec] of Object.entries(roles as Record<string, unknown>)) {
-      if (name.trim() === '') return 'rbac.roles 含空角色名';
+      if (name.trim() === '') return KernelTexts.get('rbacConfigValidator.validate.result.7');
       const verdict = RbacConfigValidator.validateRole(name, spec);
       if (verdict !== undefined) return verdict;
     }
@@ -69,21 +70,21 @@ export class RbacConfigValidator {
    */
   private static validateRole(name: string, spec: unknown): string | undefined {
     if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) {
-      return `rbac.roles.${name} 必须是对象`;
+      return KernelTexts.get('rbacConfigValidator.validateRole.result.1', { arg0: String(name) });
     }
     const record = spec as Record<string, unknown>;
     const unknown = RbacConfigValidator.firstUnknownKey(record, ROLE_KEYS);
-    if (unknown !== undefined) return `rbac.roles.${name} 含未知配置项 "${unknown}"`;
+    if (unknown !== undefined) return KernelTexts.get('rbacConfigValidator.validateRole.result.2', { arg0: String(name), arg1: String(unknown) });
     const allow = record['allow'];
     if (!Array.isArray(allow) || allow.some((v) => typeof v !== 'string')) {
-      return `rbac.roles.${name}.allow 必须是字符串数组（可为空数组）`;
+      return KernelTexts.get('rbacConfigValidator.validateRole.result.3', { arg0: String(name) });
     }
     const deny = record['deny'];
     if (deny !== undefined && (!Array.isArray(deny) || deny.some((v) => typeof v !== 'string'))) {
-      return `rbac.roles.${name}.deny 必须是字符串数组`;
+      return KernelTexts.get('rbacConfigValidator.validateRole.result.4', { arg0: String(name) });
     }
     if (record['mutating'] !== undefined && typeof record['mutating'] !== 'boolean') {
-      return `rbac.roles.${name}.mutating 必须是布尔值`;
+      return KernelTexts.get('rbacConfigValidator.validateRole.result.5', { arg0: String(name) });
     }
     return undefined;
   }

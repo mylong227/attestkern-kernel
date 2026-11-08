@@ -35,6 +35,7 @@ import type { Readable } from 'node:stream';
 
 import { ProcessTreeKiller } from '../tool/shell/processTreeKiller.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 本类启动的子进程形态：stdin 忽略、stdout/stderr 为管道。 */
 type ChromeChild = ChildProcessByStdio<null, Readable, Readable>;
@@ -129,7 +130,7 @@ export class ChromeProcess {
       return this.launched;
     }
     if (this.child !== undefined) {
-      throw new Error('浏览器已在启动中');
+      throw new Error(KernelTexts.get('chromeProcess.launch.error.1'));
     }
     const args = [
       ...BASE_ARGS,
@@ -250,7 +251,7 @@ export class ChromeProcess {
       const deadline = Date.now() + timeoutMs;
       for (;;) {
         if (spawnError !== undefined) {
-          throw new Error(`浏览器进程启动失败: ${spawnError.message}`);
+          throw new Error(KernelTexts.get('chromeProcess.awaitDevToolsUrl.error.1', { arg0: String(spawnError.message) }));
         }
         if (fromStderr !== undefined) {
           return fromStderr;
@@ -269,12 +270,12 @@ export class ChromeProcess {
             return grace;
           }
           throw new Error(
-            `浏览器进程提前退出（code=${String(exitCode)}）。stderr 尾部：${ChromeProcess.tailOf(this.stderrTail)}`,
+            KernelTexts.get('chromeProcess.awaitDevToolsUrl.error.2', { arg0: String(exitCode), arg1: String(ChromeProcess.tailOf(this.stderrTail)) }),
           );
         }
         if (Date.now() >= deadline) {
           throw new Error(
-            `浏览器未在 ${String(timeoutMs)}ms 内上报 DevTools 端点。stderr 尾部：${ChromeProcess.tailOf(this.stderrTail)}`,
+            KernelTexts.get('chromeProcess.awaitDevToolsUrl.error.3', { arg0: String(timeoutMs), arg1: String(ChromeProcess.tailOf(this.stderrTail)) }),
           );
         }
         await ChromeProcess.delay(POLL_INTERVAL_MS);
@@ -466,6 +467,6 @@ export class ChromeProcess {
    */
   private static tailOf(tail: readonly string[]): string {
     const text = tail.join(' | ');
-    return text === '' ? '(空)' : text.slice(-800);
+    return text === '' ? KernelTexts.get('chromeProcess.tailOf.result.1') : text.slice(-800);
   }
 }

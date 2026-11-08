@@ -1,4 +1,5 @@
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 流结束时可用的完成信号（不同协议用不同字段表达）。 */
 export interface StreamCompletionSignals {
@@ -37,7 +38,7 @@ export class StreamCompleteness {
       return;
     }
     throw new ModelCallError(
-      `${provider} 流式响应不完整：既无协议终止标记也无结束原因（连接可能被中途切断）`,
+      KernelTexts.get('streamCompleteness.assertComplete.error.1', { arg0: String(provider) }),
       { retryable: false },
     );
   }

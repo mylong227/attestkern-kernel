@@ -16,6 +16,7 @@ import type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRu
 import type { NativeDecision } from './nativeKernel.ts';
 import { NativeKernel } from './nativeKernel.ts';
 import { log } from '../util/logger.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 export type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRunner.ts';
 
@@ -100,12 +101,12 @@ export class NativeBackend implements NativeToolRunner {
         this.rootApiSupported = false;
         log.warn('native.root.unsupported', {
           error: message,
-          hint: '旧版 omni_napi.node 无 root.* 方法——请 npm run native:build 重建内核',
+          hint: KernelTexts.get('nativeBackend.syncWorkspaceRoot.hint.1'),
         });
         return;
       }
       log.warn('native.root.sync_failed', { expected, error: message });
-      throw new Error(`原生内核工作区根对齐失败（回退 JS 执行）：${message}`);
+      throw new Error(KernelTexts.get('nativeBackend.syncWorkspaceRoot.error.1', { arg0: String(message) }));
     }
   }
 
@@ -133,7 +134,7 @@ export class NativeBackend implements NativeToolRunner {
     const nativeName = NativeBackend.toNativeToolName(call.name);
     const r = this.kernel.toolCall(nativeName, call.arguments, call.id);
     if (!r.ok && !r.rejected) {
-      throw new Error(`原生内核执行失败: ${r.output}`);
+      throw new Error(KernelTexts.get('nativeBackend.runTool.error.1', { arg0: String(r.output) }));
     }
     return {
       callId: call.id,

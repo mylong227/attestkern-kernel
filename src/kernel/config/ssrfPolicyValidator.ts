@@ -11,6 +11,7 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { FileConfig } from './configFile.ts';
 import { SsrfPolicy } from '../security/ssrfPolicy.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** `ssrfPolicy` 段允许的 key 全集。 */
 const SSRF_POLICY_KEYS: ReadonlySet<string> = new Set([
@@ -35,17 +36,17 @@ export class SsrfPolicyValidator {
       return undefined;
     }
     if (!this.isPlainObject(raw)) {
-      return 'ssrfPolicy 应为对象（{ metadataHosts?, internalSuffixes?, ipv4Blocks? }）';
+      return KernelTexts.get('ssrfPolicyValidator.validate.result.1');
     }
     for (const key of Object.keys(raw)) {
       if (!SSRF_POLICY_KEYS.has(key)) {
-        return `ssrfPolicy 含未知 key '${key}'（允许：${[...SSRF_POLICY_KEYS].join(' / ')}）`;
+        return KernelTexts.get('ssrfPolicyValidator.validate.result.2', { arg0: String(key), arg1: String([...SSRF_POLICY_KEYS].join(' / ')) });
       }
     }
     for (const key of ['metadataHosts', 'internalSuffixes', 'ipv4Blocks'] as const) {
       const value = (raw as Record<string, unknown>)[key];
       if (value !== undefined && !Array.isArray(value)) {
-        return `ssrfPolicy.${key} 应为数组`;
+        return KernelTexts.get('ssrfPolicyValidator.validate.result.3', { arg0: String(key) });
       }
     }
     try {

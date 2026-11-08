@@ -26,6 +26,7 @@ import type { McpConnectorPort } from '../../../contracts/ports/mcp/mcpConnector
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
 import { McpGateway, type McpBridgeResult } from '../../../protocols/mcp/mcpGateway.ts';
 import { SdkPreferredMcpConnector } from './sdkPreferredMcpConnector.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 桥接选项。 */
 export interface McpServersBridgeOptions {
@@ -112,8 +113,8 @@ export class McpServersBridge {
   const registry = runtime.tools as Partial<ToolRegistryPort>;
   if (typeof registry.register !== 'function' || typeof registry.unregister !== 'function') {
     throw new Error(
-      'McpServersBridge.startFromRuntime 需要 runtime.tools 实现 ToolRegistryPort（register/unregister）；' +
-        '请使用 ConfigFactory 的默认工具面，或把 MCP 服务器接到自己的注册表',
+      KernelTexts.get('mcpServersBridge.startFromRuntime.error.1') +
+        KernelTexts.get('mcpServersBridge.startFromRuntime.error.2'),
     );
   }
   const context: ToolContext =

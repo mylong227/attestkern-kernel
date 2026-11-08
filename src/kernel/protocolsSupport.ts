@@ -50,3 +50,5 @@ export { ServerAuthGuard } from './security/serverAuthGuard.ts';
 export { LineTransport, type Transport } from './transport/lineTransport.ts';
 export { WsConnection } from './transport/wsConnection.ts';
 
+// ---- 统一文案（协议层只经本支撑面取用） ----
+export { KernelTexts } from './util/kernelTexts.ts';

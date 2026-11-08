@@ -9,6 +9,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { ToolHandler } from '../../../../contracts/ports/tool/toolHandler.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * RollbackTool —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -28,7 +29,7 @@ export class RollbackTool {
         return {
           callId: call.id,
           ok: true,
-          output: `已回滚到检查点 ${meta.label}（${meta.eventCount} 事件）`,
+          output: KernelTexts.get('rollbackTool.makeRollbackHandler.output.1', { arg0: String(meta.label), arg1: String(meta.eventCount) }),
         };
       } catch (error) {
         return {

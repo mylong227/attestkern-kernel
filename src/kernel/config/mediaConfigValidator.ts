@@ -25,6 +25,7 @@
  */
 
 import type { FileConfig } from './configFile.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** `media` 段允许的 key 全集（新增配置项必须同时加到 `MediaAnalysisConfig` 与本表）。 */
 const MEDIA_KEYS: ReadonlySet<string> = new Set([
@@ -74,11 +75,11 @@ export class MediaConfigValidator {
       return undefined;
     }
     if (!MediaConfigValidator.isPlainObject(raw)) {
-      return 'media 应为对象（见 docs 的 media 段字段表：maxFrames / maxDimension / ffmpegPath …）';
+      return KernelTexts.get('mediaConfigValidator.validate.result.1');
     }
     for (const key of Object.keys(raw)) {
       if (!MEDIA_KEYS.has(key)) {
-        return `media 含未知 key '${key}'（允许：${[...MEDIA_KEYS].join(' / ')}）`;
+        return KernelTexts.get('mediaConfigValidator.validate.result.2', { arg0: String(key), arg1: String([...MEDIA_KEYS].join(' / ')) });
       }
     }
     for (const key of NUMERIC_KEYS) {
@@ -87,27 +88,27 @@ export class MediaConfigValidator {
         continue;
       }
       if (typeof value !== 'number' || !Number.isFinite(value)) {
-        return `media.${key} 应为有限数（收到 ${MediaConfigValidator.describe(value)}）`;
+        return KernelTexts.get('mediaConfigValidator.validate.result.3', { arg0: String(key), arg1: String(MediaConfigValidator.describe(value)) });
       }
     }
     for (const key of STRING_KEYS) {
       const value = raw[key];
       if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
-        return `media.${key} 应为非空字符串路径（收到 ${MediaConfigValidator.describe(value)}）`;
+        return KernelTexts.get('mediaConfigValidator.validate.result.4', { arg0: String(key), arg1: String(MediaConfigValidator.describe(value)) });
       }
     }
     const format = raw['videoFormat'];
     if (format !== undefined && !VIDEO_FORMATS.includes(format as string)) {
-      return `media.videoFormat 只能是 ${VIDEO_FORMATS.join(' / ')}（收到 ${MediaConfigValidator.describe(format)}）`;
+      return KernelTexts.get('mediaConfigValidator.validate.result.5', { arg0: String(VIDEO_FORMATS.join(' / ')), arg1: String(MediaConfigValidator.describe(format)) });
     }
     const extra = raw['extraSearchPaths'];
     if (extra !== undefined) {
       if (!Array.isArray(extra)) {
-        return 'media.extraSearchPaths 应为字符串数组（追加的二进制搜索目录）';
+        return KernelTexts.get('mediaConfigValidator.validate.result.6');
       }
       for (const entry of extra) {
         if (typeof entry !== 'string' || entry.trim() === '') {
-          return `media.extraSearchPaths 含非法条目 ${MediaConfigValidator.describe(entry)}（须为非空字符串）`;
+          return KernelTexts.get('mediaConfigValidator.validate.result.7', { arg0: String(MediaConfigValidator.describe(entry)) });
         }
       }
     }

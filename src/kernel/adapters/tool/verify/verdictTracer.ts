@@ -10,6 +10,7 @@ import type { ToolCall, ToolContext } from '../../../../contracts/ports/tool/too
 import type { DecisionEngine, DecisionResponse } from '../../../../contracts/ports/decision/decisionEngine.ts';
 import type { DecisionTracePort } from '../../../../contracts/ports/decision/decisionTrace.ts';
 import type { VerdictObserver } from './verdictTypes.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** verdict 采集装配项（全部由组合根经自验证装饰器透传）。 */
 export interface VerdictTracerWiring {
@@ -106,7 +107,7 @@ export class VerdictTracer {
         questions: {
           passTest: {
             kind: 'noul',
-            instructions: '这次源码改动会跑通既有测试吗？',
+            instructions: KernelTexts.get('verdictTracer.observe.text.1'),
           },
         },
       });

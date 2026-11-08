@@ -15,6 +15,7 @@ import { OmniHome } from '../util/omniHome.ts';
 import type { FileConfig } from './configFile.ts';
 import { ConfigError } from './configError.ts';
 import { TextBom } from '../util/textBom.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 继承链最大深度（防深层 / 环形 extends 造成的无限递归）。 */
 const MAX_EXTENDS_DEPTH = 8;
@@ -48,17 +49,17 @@ export class ProfileLoader {
       return current;
     }
     if (visited.size >= MAX_EXTENDS_DEPTH) {
-      throw new ConfigError(`profile 继承链过深（上限 ${MAX_EXTENDS_DEPTH} 层）: ${filePath}`);
+      throw new ConfigError(KernelTexts.get('profileLoader.loadWithChain.error.1', { arg0: String(MAX_EXTENDS_DEPTH), arg1: String(filePath) }));
     }
     const parentPath = join(dirname(filePath), `${parentName}.json`);
     if (!existsSync(parentPath)) {
       throw new ConfigError(
-        `profile ${filePath} 继承的父 profile "${parentName}" 未找到（期望 ${parentPath}）`,
+        KernelTexts.get('profileLoader.loadWithChain.error.2', { arg0: String(filePath), arg1: String(parentName), arg2: String(parentPath) }),
       );
     }
     const parentKey = resolve(parentPath);
     if (visited.has(parentKey)) {
-      throw new ConfigError(`profile 继承存在环: ${filePath} → ${parentPath}`);
+      throw new ConfigError(KernelTexts.get('profileLoader.loadWithChain.error.3', { arg0: String(filePath), arg1: String(parentPath) }));
     }
     visited.add(parentKey);
     return ConfigError.mergeConfigs(this.loadWithChain(parentPath, visited), current);
@@ -75,16 +76,16 @@ export class ProfileLoader {
     try {
       raw = TextBom.strip(readFileSync(filePath, 'utf8'));
     } catch (err) {
-      throw new ConfigError(`无法读取 profile 文件 ${filePath}: ${(err as Error).message}`);
+      throw new ConfigError(KernelTexts.get('profileLoader.readJson.error.1', { arg0: String(filePath), arg1: String((err as Error).message) }));
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
     } catch (err) {
-      throw new ConfigError(`profile 文件 ${filePath} 不是合法 JSON: ${(err as Error).message}`);
+      throw new ConfigError(KernelTexts.get('profileLoader.readJson.error.2', { arg0: String(filePath), arg1: String((err as Error).message) }));
     }
     if (typeof parsed !== 'object' || parsed === null) {
-      throw new ConfigError(`profile 文件 ${filePath} 顶层应为对象`);
+      throw new ConfigError(KernelTexts.get('profileLoader.readJson.error.3', { arg0: String(filePath) }));
     }
     return ConfigError.normalizeConfig(parsed as Record<string, unknown>);
   }

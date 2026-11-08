@@ -14,6 +14,7 @@ import { ErrorMessage } from '../../util/errorMessage.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 服务端包（McpServer / StdioServerTransport）。 */
 const SERVER_PACKAGE = '@modelcontextprotocol/server';
@@ -133,14 +134,14 @@ export class McpSdkProbe {
       };
     }
     const detail = failed
-      .map((entry) => `${entry.specifier}（${entry.reason ?? '未知原因'}）`)
-      .join('；');
+      .map((entry) => KernelTexts.get('mcpSdkProbe.detail.text.1_2', { arg0: String(entry.specifier), arg1: String(entry.reason ?? KernelTexts.get('mcpSdkProbe.detail.text.1')) }))
+      .join(KernelTexts.get('common.separator.semicolon'));
     const head = installed
-      ? 'MCP SDK v2 已安装但必需模块无法加载'
-      : 'MCP SDK v2 未安装（@modelcontextprotocol/server + client）';
+      ? KernelTexts.get('mcpSdkProbe.head.text.1')
+      : KernelTexts.get('mcpSdkProbe.head.text.2');
     return {
       available: false,
-      reason: `${head}（${detail}）`,
+      reason: KernelTexts.get('mcpSdkProbe.assemble.reason.1', { arg0: String(head), arg1: String(detail) }),
       modules,
       supports20260728: false,
     };

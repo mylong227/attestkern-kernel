@@ -26,6 +26,7 @@ import { interjectionConfigValidator } from './interjectionConfigValidator.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { McpAuthConfigValidator } from './mcpAuthConfigValidator.ts';
 import { TextBom } from '../util/textBom.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 普通对象判定（配置合并用）。 */
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -34,7 +35,7 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 /** 配置严格校验错误（fail-closed：任何未知 key / 类型 / 枚举越界都抛此错误，拒绝含糊吞掉）。 */
 export class ConfigError extends OmniError {
   public constructor(message: string) {
-    super(ErrorCode.CONFIG_ERROR, `配置错误: ${message}`);
+    super(ErrorCode.CONFIG_ERROR, KernelTexts.get('configError.constructor.text.1', { arg0: String(message) }));
   }
 
   /**
@@ -50,7 +51,7 @@ export class ConfigError extends OmniError {
       }
       if (typeof value !== 'string' || !allowed.includes(value)) {
         throw new ConfigError(
-          `"${field}" 取值 "${String(value)}" 非法，允许: ${allowed.join(' | ')}`,
+          KernelTexts.get('configError.validateEnumFields.error.1', { arg0: String(field), arg1: String(value), arg2: String(allowed.join(' | ')) }),
         );
       }
     }
@@ -68,7 +69,7 @@ export class ConfigError extends OmniError {
         continue;
       }
       if (typeof value !== 'string') {
-        throw new ConfigError(`"${field}" 应为字符串，收到 ${typeof value}`);
+        throw new ConfigError(KernelTexts.get('configError.validateStringFields.error.1', { arg0: String(field), arg1: String(typeof value) }));
       }
     }
   }
@@ -92,7 +93,7 @@ export class ConfigError extends OmniError {
         (allowZero ? value < 0 : value <= 0)
       ) {
         throw new ConfigError(
-          `"${field}" 应为${allowZero ? '非负数（0 = 不限）' : '正数'}，收到 ${String(value)}`,
+          KernelTexts.get('configError.validateNumberFields.error.1', { arg0: String(field), arg1: String(allowZero ? KernelTexts.get('configError.validateNumberFields.text.1') : KernelTexts.get('configError.validateNumberFields.text.2')), arg2: String(value) }),
         );
       }
     }
@@ -110,7 +111,7 @@ export class ConfigError extends OmniError {
         continue;
       }
       if (typeof value !== 'boolean') {
-        throw new ConfigError(`"${field}" 应为布尔值，收到 ${typeof value}`);
+        throw new ConfigError(KernelTexts.get('configError.validateBooleanFields.error.1', { arg0: String(field), arg1: String(typeof value) }));
       }
     }
   }
@@ -126,15 +127,15 @@ export class ConfigError extends OmniError {
       return;
     }
     if (!Array.isArray(servers)) {
-      throw new ConfigError('mcpServers 应为数组');
+      throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.1'));
     }
     for (const [index, server] of servers.entries()) {
       if (typeof server !== 'object' || server === null) {
-        throw new ConfigError(`mcpServers[${index}] 需为对象`);
+        throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.2', { arg0: String(index) }));
       }
       const record = server as Record<string, unknown>;
       if (typeof record.name !== 'string') {
-        throw new ConfigError(`mcpServers[${index}] 需含字符串 name`);
+        throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.3', { arg0: String(index) }));
       }
       // 二形态 fail-closed：stdio 给 command，远端给 http/https url；二者恰好其一。
       const hasCommand = typeof record.command === 'string';
@@ -142,13 +143,13 @@ export class ConfigError extends OmniError {
         typeof record.url === 'string' && /^https?:\/\//i.test(record.url) && record.url !== '';
       if (hasCommand === hasUrl) {
         throw new ConfigError(
-          `mcpServers[${index}]（${String(record.name)}）需二选一：本地进程给字符串 command，` +
-            '或远端服务器给 http/https 的 url（不可同时给、不可都不给）',
+          KernelTexts.get('configError.validateMcpServers.error.4', { arg0: String(index), arg1: String(record.name) }) +
+            KernelTexts.get('configError.validateMcpServers.error.5'),
         );
       }
       if (hasCommand && (record.headers !== undefined || record.auth !== undefined)) {
         throw new ConfigError(
-          `mcpServers[${index}]（${String(record.name)}）的 headers/auth 仅适用于远端 url 形态`,
+          KernelTexts.get('configError.validateMcpServers.error.6', { arg0: String(index), arg1: String(record.name) }),
         );
       }
       if (record.headers !== undefined) {
@@ -160,7 +161,7 @@ export class ConfigError extends OmniError {
             (value) => typeof value !== 'string',
           )
         ) {
-          throw new ConfigError(`mcpServers[${index}].headers 必须是字符串键值对象`);
+          throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.7', { arg0: String(index) }));
         }
       }
       if (record.auth !== undefined) {
@@ -186,7 +187,7 @@ export class ConfigError extends OmniError {
       !Array.isArray(workspaces) ||
       workspaces.some((w) => typeof w !== 'string' || w.trim() === '')
     ) {
-      throw new ConfigError('workspaces 需为非空字符串数组');
+      throw new ConfigError(KernelTexts.get('configError.validateWorkspaces.error.1'));
     }
   }
 
@@ -206,16 +207,16 @@ export class ConfigError extends OmniError {
       typeof (router as Record<string, unknown>).strategy !== 'string' ||
       !Array.isArray((router as Record<string, unknown>).entries)
     ) {
-      throw new ConfigError('modelRouter 需含字符串 strategy 与数组 entries');
+      throw new ConfigError(KernelTexts.get('configError.validateModelRouter.error.1'));
     }
     const roles = (router as Record<string, unknown>).roles;
     if (roles !== undefined) {
       if (typeof roles !== 'object' || roles === null || Array.isArray(roles)) {
-        throw new ConfigError('modelRouter.roles 必须是「角色 → 模型名」对象');
+        throw new ConfigError(KernelTexts.get('configError.validateModelRouter.error.2'));
       }
       for (const [role, model] of Object.entries(roles)) {
         if (typeof model !== 'string' || model === '') {
-          throw new ConfigError(`modelRouter.roles["${role}"] 必须是非空字符串`);
+          throw new ConfigError(KernelTexts.get('configError.validateModelRouter.error.3', { arg0: String(role) }));
         }
       }
     }
@@ -237,11 +238,11 @@ export class ConfigError extends OmniError {
         providerKeys === null ||
         Array.isArray(providerKeys)
       ) {
-        throw new ConfigError(`${field} 应为「厂商标识 → Key」对象`);
+        throw new ConfigError(KernelTexts.get('configError.validateProviderKeys.error.1', { arg0: String(field) }));
       }
       for (const [vendor, key] of Object.entries(providerKeys)) {
         if (typeof key !== 'string' || key.length === 0) {
-          throw new ConfigError(`${field}["${vendor}"] 应为非空字符串`);
+          throw new ConfigError(KernelTexts.get('configError.validateProviderKeys.error.2', { arg0: String(field), arg1: String(vendor) }));
         }
       }
     }
@@ -274,8 +275,8 @@ export class ConfigError extends OmniError {
       return;
     }
     throw new ConfigError(
-      `elevatedSandbox "${elevated}" 弱于基础沙箱 "${base}"：提权后反而更宽松` +
-        '（fail-closed 拒绝；请把 elevatedSandbox 配成不弱于基础档，或直接删掉该键改用缺省不可提权）',
+      KernelTexts.get('configError.validateSandboxEscalation.error.1', { arg0: String(elevated), arg1: String(base) }) +
+        KernelTexts.get('configError.validateSandboxEscalation.error.2'),
     );
   }
 
@@ -329,7 +330,7 @@ export class ConfigError extends OmniError {
     const keys = ConfigError.knownConfigKeys();
     const head = keys.slice(0, LEGAL_KEY_HINT_LIMIT).join(' / ');
     const more = keys.length > LEGAL_KEY_HINT_LIMIT ? ' / …' : '';
-    return `可用：${head}${more}（共 ${String(keys.length)} 项，完整清单见 omniharness.json.example）`;
+    return KernelTexts.get('configError.legalKeysHint.result.1', { arg0: String(head), arg1: String(more), arg2: String(keys.length) });
   }
 
   /** 把任意层原始对象归一化为标准 FileConfig（别名映射 + 类型/枚举校验 + 未知 key 拦截）。 */
@@ -343,7 +344,7 @@ export class ConfigError extends OmniError {
       if (!KNOWN_KEYS.has(key)) {
         // 报错必须**可行动**：点名非法键 + 给出合法键出口（此前只有前半句，用户无处可查）。
         throw new ConfigError(
-          `未知配置项 "${rawKey}"（标准名 "${key}" 不被支持）；${ConfigError.legalKeysHint()}`,
+          KernelTexts.get('configError.normalizeConfig.error.1', { arg0: String(rawKey), arg1: String(key), arg2: String(ConfigError.legalKeysHint()) }),
         );
       }
       out[key] = value;
@@ -375,7 +376,7 @@ export class ConfigError extends OmniError {
     }
     if (!Array.isArray(list)) {
       throw new ConfigError(
-        `${source}: skills 必须是数组（每项含 name/description/instructions，可选 tags）`,
+        KernelTexts.get('configError.normalizeSkillEntries.error.1', { arg0: String(source) }),
       );
     }
     const out: SkillEntry[] = [];
@@ -384,7 +385,7 @@ export class ConfigError extends OmniError {
       const entry = list[i];
       const where = `${source}: skills[${i}]`;
       if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
-        throw new ConfigError(`${where} 必须是对象（含 name/description/instructions）`);
+        throw new ConfigError(KernelTexts.get('configError.normalizeSkillEntries.error.2', { arg0: String(where) }));
       }
       const obj = entry as Record<string, unknown>;
       const name = ConfigError.requiredText(obj['name'], `${where}.name`);
@@ -394,10 +395,10 @@ export class ConfigError extends OmniError {
       const resources = ConfigError.readTextArray(obj['resources'], `${where}.resources`);
       const exclusive = obj['exclusive'];
       if (exclusive !== undefined && typeof exclusive !== 'boolean') {
-        throw new ConfigError(`${where}.exclusive 必须是布尔值`);
+        throw new ConfigError(KernelTexts.get('configError.normalizeSkillEntries.error.3', { arg0: String(where) }));
       }
       if (seen.has(name)) {
-        throw new ConfigError(`${source}: 技能重名 "${name}"（同一来源内不允许重复定义）`);
+        throw new ConfigError(KernelTexts.get('configError.normalizeSkillEntries.error.4', { arg0: String(source), arg1: String(name) }));
       }
       seen.add(name);
       out.push({
@@ -422,7 +423,7 @@ export class ConfigError extends OmniError {
    */
   public static requiredText(value: unknown, where: string): string {
     if (typeof value !== 'string' || value.trim() === '') {
-      throw new ConfigError(`${where} 必须是非空字符串`);
+      throw new ConfigError(KernelTexts.get('configError.requiredText.error.1', { arg0: String(where) }));
     }
     return value.trim();
   }
@@ -445,7 +446,7 @@ export class ConfigError extends OmniError {
       return undefined;
     }
     if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
-      throw new ConfigError(`${where} 必须是字符串数组`);
+      throw new ConfigError(KernelTexts.get('configError.readTextArray.error.1', { arg0: String(where) }));
     }
     const items = (value as readonly string[])
       .map((item) => item.trim())
@@ -563,7 +564,7 @@ export class ConfigError extends OmniError {
           patches?: Array<{ key: string; value: unknown }>;
         };
       } catch {
-        process.stderr.write(`[omniharness] 无法解析 bundle 补丁层: ${file}（已跳过）\n`);
+        process.stderr.write(KernelTexts.get('configError.loadBundlePatchLayer.text.1', { arg0: String(file) }));
         continue;
       }
       for (const patch of data.patches ?? []) {
@@ -581,7 +582,7 @@ export class ConfigError extends OmniError {
         } catch (error) {
           const reason = ErrorMessage.of(error);
           process.stderr.write(
-            `[omniharness] bundle 补丁层忽略非法配置项: ${patch.key}（来自 ${file}）；原因：${reason}\n`,
+            KernelTexts.get('configError.loadBundlePatchLayer.text.2', { arg0: String(patch.key), arg1: String(file), arg2: String(reason) }),
           );
         }
       }

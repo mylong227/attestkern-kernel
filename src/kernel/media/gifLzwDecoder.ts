@@ -1,6 +1,7 @@
 import { MediaFormatError } from '../../contracts/errors/mediaFormatError.ts';
 import { GifLimits } from './gifLimits.ts';
 import type { GifLzwResult } from './gifTypes.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** LZW 码表上限（GIF 规范固定 12 位码）。 */
 const MAX_CODE = 4096;
@@ -87,11 +88,11 @@ export class GifLzwDecoder {
    */
   public static decode(data: Buffer, minCodeSize: number, expectedPixels: number): GifLzwResult {
     if (minCodeSize < MIN_CODE_SIZE_LOWER || minCodeSize > MIN_CODE_SIZE_UPPER) {
-      throw new MediaFormatError(`GIF LZW 最小码长非法: ${String(minCodeSize)}（合法区间 2–11）`);
+      throw new MediaFormatError(KernelTexts.get('gifLzwDecoder.decode.error.1', { arg0: String(minCodeSize) }));
     }
     if (expectedPixels < 0 || expectedPixels > GifLimits.MAX_FRAME_PIXELS) {
       throw new MediaFormatError(
-        `GIF 帧像素数非法或过大: ${String(expectedPixels)}（上限 ${GifLimits.MAX_FRAME_PIXELS}）`,
+        KernelTexts.get('gifLzwDecoder.decode.error.2', { arg0: String(expectedPixels), arg1: String(GifLimits.MAX_FRAME_PIXELS) }),
       );
     }
     return new GifLzwDecoder(expectedPixels, minCodeSize).run(data);

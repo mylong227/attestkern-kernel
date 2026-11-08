@@ -14,6 +14,7 @@
  */
 
 import type { RewardVerdict } from '../../contracts/ports/runtime/evolution/rewardVerdict.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 单个样本的奖励判定明细（Wave B 起定义在端口层：`ports/runtime/evolution/rewardVerdict.ts`）。
@@ -248,8 +249,8 @@ export class RewardCoverageReport {
     const pct = (this.coverage * 100).toFixed(1);
     const line = (COVERAGE_THRESHOLD * 100).toFixed(0);
     if (this.coverage >= COVERAGE_THRESHOLD) {
-      return `势函数覆盖率 ${pct}%（≥${line}%），RLVR 信号密度可用。`;
+      return KernelTexts.get('rewardCoverageMeter.honestNote.result.1', { arg0: String(pct), arg1: String(line) });
     }
-    return `势函数覆盖率仅 ${pct}%（<${line}%）：信号稀疏，不得声称有效 RLVR 训练信号，进化按 fail-closed 保守处理。`;
+    return KernelTexts.get('rewardCoverageMeter.honestNote.result.2', { arg0: String(pct), arg1: String(line) });
   }
 }

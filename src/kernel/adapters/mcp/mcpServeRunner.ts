@@ -26,6 +26,7 @@ import type { McpInputRequiredPort } from '../../../contracts/ports/mcp/mcpInput
 import { GatedToolPort, type ToolGateLike } from './gatedToolPort.ts';
 import { McpSdkProbe, type McpSdkProbeResult } from './mcpSdkProbe.ts';
 import { SdkMcpServerAdapter, type SdkServerInfo } from './sdkMcpServerAdapter.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 手写回退服务器的门禁类型（与手写 `McpServerOptions.gate` 同源，避免适配器反向依赖 core）。 */
 type FallbackGate = McpServerOptions['gate'];
@@ -126,12 +127,12 @@ export class McpServeRunner {
     if (!probe.available) {
       onSelect({
         mode: 'fallback',
-        detail: probe.reason ?? '未知原因',
+        detail: probe.reason ?? KernelTexts.get('mcpServeRunner.run.detail.1'),
         protocolVersions: McpServeRunner.CUSTOM_V2_VERSIONS,
       });
       this.write(
-        `[omniharness] MCP SDK 不可用（${probe.reason ?? '未知原因'}），` +
-          `回落内置实现（协议 ${McpServeRunner.versionList()}）\n`,
+        KernelTexts.get('mcpServeRunner.run.text.1', { arg0: String(probe.reason ?? KernelTexts.get('mcpServeRunner.run.text.1_2')) }) +
+          KernelTexts.get('mcpServeRunner.run.text.2', { arg0: String(McpServeRunner.versionList()) }),
       );
       return this.runFallback(options);
     }
@@ -144,24 +145,24 @@ export class McpServeRunner {
       const reason = ErrorMessage.of(error);
       onSelect({
         mode: 'fallback',
-        detail: `SDK 启动失败: ${reason}`,
+        detail: KernelTexts.get('mcpServeRunner.run.detail.2', { arg0: String(reason) }),
         protocolVersions: McpServeRunner.CUSTOM_V2_VERSIONS,
       });
       this.write(
-        `[omniharness] MCP SDK 启动失败（${reason}），回落内置实现` +
-          `（协议 ${McpServeRunner.versionList()}）\n`,
+        KernelTexts.get('mcpServeRunner.run.text.3', { arg0: String(reason) }) +
+          KernelTexts.get('mcpServeRunner.run.text.4', { arg0: String(McpServeRunner.versionList()) }),
       );
       return this.runFallback(options);
     }
     const actual = McpServeRunner.actualSdkVersions(probe);
     onSelect({
       mode: 'sdk',
-      detail: `官方 SDK ${probe.version ?? '未知版本'}（实际协议 ${actual.join(', ')}）`,
+      detail: KernelTexts.get('mcpServeRunner.run.detail.3', { arg0: String(probe.version ?? KernelTexts.get('mcpServeRunner.run.text.2_2')), arg1: String(actual.join(', ')) }),
       protocolVersions: actual,
     });
     this.write(
-      `[omniharness] MCP 服务器使用官方 SDK 适配器（${probe.version ?? '未知版本'}），` +
-        `实际协议版本：${actual.join(', ')}；stdio 传输\n`,
+      KernelTexts.get('mcpServeRunner.run.text.5', { arg0: String(probe.version ?? KernelTexts.get('mcpServeRunner.run.text.3_2')) }) +
+        KernelTexts.get('mcpServeRunner.run.text.6', { arg0: String(actual.join(', ')) }),
     );
     return new Promise(() => undefined);
   }
@@ -178,18 +179,18 @@ export class McpServeRunner {
     probe: McpSdkProbeResult,
     onSelect: (result: McpServeResult) => void,
   ): Promise<number> {
-    const sdkVersion = probe.protocolVersion ?? probe.version ?? '未知版本';
+    const sdkVersion = probe.protocolVersion ?? probe.version ?? KernelTexts.get('mcpServeRunner.sdkVersion.text.1');
     const detail =
-      `官方 SDK ${probe.version ?? '未知版本'} 实际协议 ${sdkVersion}，原生不含 2026-07-28；` +
-      `改用内置 2026-07-28 双栈实现`;
+      KernelTexts.get('mcpServeRunner.detail.text.1', { arg0: String(probe.version ?? KernelTexts.get('mcpServeRunner.detail.text.1_2')), arg1: String(sdkVersion) }) +
+      KernelTexts.get('mcpServeRunner.detail.text.2');
     onSelect({
       mode: 'custom-v2',
       detail,
       protocolVersions: McpServeRunner.CUSTOM_V2_VERSIONS,
     });
     this.write(
-      `[omniharness] ${detail}（实际协议 ${McpServeRunner.versionList()}）；` +
-        '未声称 SDK 提供 2026-07-28\n',
+      KernelTexts.get('mcpServeRunner.runCustomV2.text.1', { arg0: String(detail), arg1: String(McpServeRunner.versionList()) }) +
+        KernelTexts.get('mcpServeRunner.runCustomV2.text.2'),
     );
     return this.runFallback(options);
   }

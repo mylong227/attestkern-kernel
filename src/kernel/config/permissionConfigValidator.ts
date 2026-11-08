@@ -11,6 +11,7 @@
  */
 
 import type { FileConfig } from './configFile.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** `permission` 段允许的 key 全集。 */
 const PERMISSION_KEYS: ReadonlySet<string> = new Set(['rules', 'defaultDecision']);
@@ -42,11 +43,11 @@ export class PermissionConfigValidator {
       return undefined;
     }
     if (!this.isPlainObject(raw)) {
-      return 'permission 应为对象';
+      return KernelTexts.get('permissionConfigValidator.validate.result.1');
     }
     const unknown = this.firstUnknownKey(raw, PERMISSION_KEYS);
     if (unknown !== undefined) {
-      return `permission 含未知配置项 "${unknown}"`;
+      return KernelTexts.get('permissionConfigValidator.validate.result.2', { arg0: String(unknown) });
     }
     const decisionError = this.checkDecision(raw.defaultDecision, 'permission.defaultDecision');
     if (decisionError !== undefined) {
@@ -88,7 +89,7 @@ export class PermissionConfigValidator {
       return undefined;
     }
     if (!DECISIONS.has(String(value))) {
-      return `${label} 取值 "${String(value)}" 非法，允许: allow | deny | ask`;
+      return KernelTexts.get('permissionConfigValidator.checkDecision.result.1', { arg0: String(label), arg1: String(value) });
     }
     return undefined;
   }
@@ -103,7 +104,7 @@ export class PermissionConfigValidator {
       return undefined;
     }
     if (!Array.isArray(rules)) {
-      return 'permission.rules 应为数组';
+      return KernelTexts.get('permissionConfigValidator.checkRules.result.1');
     }
     for (const [index, rule] of rules.entries()) {
       const error = this.checkRule(rule, index);
@@ -122,11 +123,11 @@ export class PermissionConfigValidator {
    */
   private checkRule(rule: unknown, index: number): string | undefined {
     if (!this.isPlainObject(rule)) {
-      return `permission.rules[${index}] 应为对象`;
+      return KernelTexts.get('permissionConfigValidator.checkRule.result.1', { arg0: String(index) });
     }
     const unknown = this.firstUnknownKey(rule, RULE_KEYS);
     if (unknown !== undefined) {
-      return `permission.rules[${index}] 含未知配置项 "${unknown}"`;
+      return KernelTexts.get('permissionConfigValidator.checkRule.result.2', { arg0: String(index), arg1: String(unknown) });
     }
     // `decision` **必填**（2026-10-11 修）：类型契约 `ApprovalRule.decision` 一直是必填，
     // 而运行期校验此前对缺失值放行 ⇒ 写进配置的 `{toolName:'shell'}` 会被 `RuleApproval` 读成
@@ -134,8 +135,8 @@ export class PermissionConfigValidator {
     // 这正是本仓反复记录的"配了但从不生效"形态，故在写入路径上 fail-closed 拦截。
     if (rule['decision'] === undefined) {
       return (
-        `permission.rules[${index}] 缺 decision（必填：allow | deny | ask）` +
-        '；没有它这条规则不会生效（会被静默忽略）'
+        KernelTexts.get('permissionConfigValidator.checkRule.result.3', { arg0: String(index) }) +
+        KernelTexts.get('permissionConfigValidator.checkRule.result.4')
       );
     }
     const decisionError = this.checkDecision(rule.decision, `permission.rules[${index}].decision`);
@@ -145,7 +146,7 @@ export class PermissionConfigValidator {
     for (const field of STRING_RULE_FIELDS) {
       const value = rule[field];
       if (value !== undefined && (typeof value !== 'string' || value === '')) {
-        return `permission.rules[${index}].${field} 应为非空字符串`;
+        return KernelTexts.get('permissionConfigValidator.checkRule.result.5', { arg0: String(index), arg1: String(field) });
       }
     }
     // 至少一个约束（2026-11-08 审计 P2）：`matches()` 对未声明条件的规则一律返回 true，
@@ -157,8 +158,8 @@ export class PermissionConfigValidator {
       rule['commandGlob'] === undefined
     ) {
       return (
-        `permission.rules[${index}] 至少需要一个约束（toolName | commandPrefix | commandGlob）` +
-        '；无约束规则会匹配所有工具/命令（等于 allow-all）'
+        KernelTexts.get('permissionConfigValidator.checkRule.result.6', { arg0: String(index) }) +
+        KernelTexts.get('permissionConfigValidator.checkRule.result.7')
       );
     }
     return undefined;

@@ -16,6 +16,7 @@ import type { McpSubscriptionFilter } from '../../contracts/ports/mcp/mcpProtoco
 import { jsonRpc } from '../../kernel/protocolsSupport.ts';
 import type { RpcNotification } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 服务端可发布的订阅事件（与过滤器字段一一对应）。 */
 export type McpSubscriptionEvent =
@@ -72,7 +73,7 @@ export class McpSubscriptionHub {
     channel: SubscriptionChannel,
   ): void {
     if (this.active.size >= this.max) {
-      throw new Error(`MCP 并发订阅数超过上限 ${String(this.max)}`);
+      throw new Error(KernelTexts.get('mcpSubscriptionHub.register.error.1', { arg0: String(this.max) }));
     }
     const filter = McpSubscriptionHub.normalizeFilter(requested);
     this.active.set(McpSubscriptionHub.keyOf(id), { id, filter, channel });

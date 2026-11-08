@@ -41,6 +41,7 @@ import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
  * 此处**导入**供本文件的类使用、并再导出以维持公共 API 面零改动。
  */
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 export type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
 
@@ -87,11 +88,11 @@ export class ToolOutputTrust {
 
   /** 信任级 → 中文标签（可观测 / 审计用）。 */
   private static readonly LABELS: Readonly<Record<ContentTrustTier, string>> = {
-    external: '外部抓取',
-    unknown: '未知来源',
-    memory: '长期记忆',
-    file: '文件内容',
-    local: '本机命令',
+    external: KernelTexts.get('toolOutputTrust.LABELS.text.1'),
+    unknown: KernelTexts.get('toolOutputTrust.LABELS.text.2'),
+    memory: KernelTexts.get('toolOutputTrust.LABELS.text.3'),
+    file: KernelTexts.get('toolOutputTrust.LABELS.text.4'),
+    local: KernelTexts.get('toolOutputTrust.LABELS.text.5'),
   };
 
   /**

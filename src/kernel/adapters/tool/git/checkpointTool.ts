@@ -10,6 +10,7 @@ import type {
 import type { ToolHandler } from '../../../../contracts/ports/tool/toolHandler.ts';
 import { rollbackDefinition, RollbackTool } from './rollbackTool.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * CheckpointTool —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -29,20 +30,20 @@ export class CheckpointTool {
       const label =
         typeof call.arguments['label'] === 'string' ? (call.arguments['label'] as string) : '';
       if (label.length === 0) {
-        return { callId: call.id, ok: false, error: 'label 不能为空' };
+        return { callId: call.id, ok: false, error: KernelTexts.get('checkpointTool.makeCheckpointHandler.error.1') };
       }
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(label)) {
         return {
           callId: call.id,
           ok: false,
-          error: `label 非法（仅允许字母数字与 _ -，长度 1–64）：${label.slice(0, 80)}`,
+          error: KernelTexts.get('checkpointTool.makeCheckpointHandler.error.2', { arg0: String(label.slice(0, 80)) }),
         };
       }
       const meta = await manager.snapshot(ctx.sessionId, label);
       return {
         callId: call.id,
         ok: true,
-        output: `已创建检查点 ${meta.label}（${meta.eventCount} 事件，ts ${meta.ts}）`,
+        output: KernelTexts.get('checkpointTool.makeCheckpointHandler.output.1', { arg0: String(meta.label), arg1: String(meta.eventCount), arg2: String(meta.ts) }),
       };
     };
   }

@@ -29,3 +29,14 @@ test('tool-texts: 参数级字段说明可按键路径读取', () => {
   assert.ok(ToolTexts.parameter('write_file', 'content').length > 0);
   assert.throws(() => ToolTexts.parameter('read_file', 'not-a-real-param'));
 });
+
+test('tool-texts: 带默认值/上限的参数说明按模板渲染', () => {
+  assert.equal(
+    ToolTexts.parameter('read_file', 'limit', { default: '2000', max: '10000' }),
+    '最多读取多少行（默认 2000，上限 10000）',
+  );
+  assert.equal(
+    ToolTexts.parameter('glob', 'max_results', { default: '100', max: '1000' }),
+    '返回上限（默认 100，硬上界 1000）',
+  );
+});

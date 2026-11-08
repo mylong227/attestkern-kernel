@@ -32,6 +32,7 @@ import {
 } from 'node:fs';
 import { chmod, mkdir, open, rename, stat, unlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
+import { KernelTexts } from '../kernelTexts.ts';
 
 /** 写入选项。 */
 export interface AtomicWriteOptions {
@@ -319,8 +320,8 @@ export class AtomicFileWriter {
       }
     }
     throw new Error(
-      `原子替换失败（${String(AtomicFileWriter.MAX_RENAME_ATTEMPTS)} 次重试后目标仍被占用或不可写）: ${to}` +
-        `；原因：${ErrorMessage.of(last)}`,
+      KernelTexts.get('atomicFileWriter.renameWithRetry.error.1', { arg0: String(AtomicFileWriter.MAX_RENAME_ATTEMPTS), arg1: String(to) }) +
+        KernelTexts.get('atomicFileWriter.renameWithRetry.error.2', { arg0: String(ErrorMessage.of(last)) }),
       { cause: last },
     );
   }
@@ -352,8 +353,8 @@ export class AtomicFileWriter {
       }
     }
     throw new Error(
-      `原子替换失败（${String(AtomicFileWriter.MAX_RENAME_ATTEMPTS)} 次重试后目标仍被占用或不可写）: ${to}` +
-        `；原因：${ErrorMessage.of(last)}`,
+      KernelTexts.get('atomicFileWriter.renameWithRetrySync.error.1', { arg0: String(AtomicFileWriter.MAX_RENAME_ATTEMPTS), arg1: String(to) }) +
+        KernelTexts.get('atomicFileWriter.renameWithRetrySync.error.2', { arg0: String(ErrorMessage.of(last)) }),
       { cause: last },
     );
   }

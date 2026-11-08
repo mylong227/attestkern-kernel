@@ -17,6 +17,7 @@
  */
 import { ErrorMessage } from './errorMessage.ts';
 import { createPublicKey, verify as cryptoVerify, type KeyObject } from 'node:crypto';
+import { KernelTexts } from './kernelTexts.ts';
 
 /** Ed25519 SPKI der 前缀（RFC 8410：SEQUENCE + AlgorithmIdentifier + BIT STRING 头）。 */
 const ED25519_SPKI_PREFIX = Buffer.from('302a300506032b6570032100', 'hex');
@@ -39,19 +40,19 @@ export class Ed25519PublicKey {
   public static decodeSsh(publicKeySsh: string): KeyObject | string {
     const parts = publicKeySsh.trim().split(/\s+/);
     if (parts.length < 2 || parts[0] !== SSH_ALGORITHM) {
-      return `不支持的公钥格式："${publicKeySsh.slice(0, 24)}…"（只支持 ssh-ed25519）`;
+      return KernelTexts.get('ed25519PublicKey.decodeSsh.result.1', { arg0: String(publicKeySsh.slice(0, 24)) });
     }
     let blob: Buffer;
     try {
       blob = Buffer.from(parts[1] ?? '', 'base64');
     } catch {
-      return '公钥 base64 解码失败';
+      return KernelTexts.get('ed25519PublicKey.decodeSsh.result.2');
     }
-    if (blob.length < 4) return '公钥 blob 过短';
+    if (blob.length < 4) return KernelTexts.get('ed25519PublicKey.decodeSsh.result.3');
     const nameLength = blob.readUInt32BE(0);
     const keyOffset = 4 + nameLength + 4;
     if (nameLength !== SSH_ALGORITHM.length || keyOffset + ED25519_KEY_BYTES > blob.length) {
-      return '公钥 blob 结构非法（长度字段不符）';
+      return KernelTexts.get('ed25519PublicKey.decodeSsh.result.4');
     }
     const raw = blob.subarray(keyOffset, keyOffset + ED25519_KEY_BYTES);
     try {
@@ -61,7 +62,7 @@ export class Ed25519PublicKey {
         type: 'spki',
       });
     } catch (err) {
-      return `公钥不可用：${ErrorMessage.of(err)}`;
+      return KernelTexts.get('ed25519PublicKey.decodeSsh.result.5', { arg0: String(ErrorMessage.of(err)) });
     }
   }
 

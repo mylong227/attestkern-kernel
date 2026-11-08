@@ -12,9 +12,11 @@ import { CompactionComposer } from './compactionComposer.ts';
 import { CompactionReconstructor } from './compactionReconstructor.ts';
 import { CompactionStateAudit } from './compactionStateAudit.ts';
 import type { CompactionStateAuditResult } from './compactionStateAudit.ts';
+import { CompactionStateCodec } from './compactionStateCodec.ts';
 import { CompactionTriggerSignals } from './compactionTriggerSignals.ts';
 import type { CompactionTriggerSignalsResult } from './compactionTriggerSignals.ts';
 import { CompactionToolLedger } from './compactionToolLedger.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 每请求的**固定开销**（不随消息增删变化，但确实占用同一 token 预算）。
@@ -330,7 +332,7 @@ export class ContextCompactor {
       return undefined;
     }
     const head = messages.slice(0, state.compactedUpTo);
-    if (ContextCompactor.headFingerprint(head) !== state.headHash) {
+    if (CompactionStateCodec.headFingerprint(head) !== state.headHash) {
       log.debug('compaction.state.stale', {
         compactedUpTo: state.compactedUpTo,
         messages: messages.length,
@@ -517,7 +519,7 @@ export class ContextCompactor {
     const handoff = this.options.scratchpad?.latest();
     const withHandoff =
       handoff !== undefined && handoff.text.trim() !== ''
-        ? rawSummary + '\n\n【交接便签】' + handoff.text
+        ? rawSummary + KernelTexts.get('contextCompactor.withHandoff.text.1') + handoff.text
         : rawSummary;
     // 确定性产物恒可用（非空、非占位）——`degraded` 保留字段恒 false；游标恒写。
     const summary = CompactionToolLedger.append(withHandoff, head, budget);
@@ -525,7 +527,7 @@ export class ContextCompactor {
     const stateAudit = CompactionStateAudit.auditAndLog(summary, head);
     const newState: CompactionState = {
       compactedUpTo: headEnd,
-      headHash: ContextCompactor.headFingerprint(head),
+      headHash: CompactionStateCodec.headFingerprint(head),
       summary,
     };
     return { summary, degraded: false, stateAudit, newState };
@@ -611,7 +613,7 @@ export class ContextCompactor {
     return {
       messages: bounded.messages,
       compacted: bounded.dropped > 0,
-      ...(bounded.dropped > 0 ? { summary: `[最早 ${bounded.dropped} 条历史已省略]` } : {}),
+      ...(bounded.dropped > 0 ? { summary: KernelTexts.get('contextCompactor.compactWithoutHead.summary.1', { arg0: String(bounded.dropped) }) } : {}),
       ...(all.report !== undefined ? { shrink: all.report } : {}),
     };
   }
@@ -655,7 +657,7 @@ export class ContextCompactor {
       state === undefined ||
       state.compactedUpTo <= 0 ||
       state.compactedUpTo >= headEnd ||
-      ContextCompactor.headFingerprint(messages.slice(0, state.compactedUpTo)) !== state.headHash
+      CompactionStateCodec.headFingerprint(messages.slice(0, state.compactedUpTo)) !== state.headHash
     ) {
       return { fresh: head };
     }
@@ -698,127 +700,5 @@ export class ContextCompactor {
       break;
     }
     return headEnd;
-  }
-
-  /** 单条消息的指纹片段（对象身份缓存；内容被替换/原地修改时重算）。 */
-  private static readonly fingerprintSegments = new WeakMap<
-    ModelMessage,
-    {
-      readonly role: string;
-      readonly content: string;
-      readonly toolCallId: string | undefined;
-      readonly toolCallsKey: string;
-      readonly length: number;
-      readonly value: number;
-    }
-  >();
-
-  /**
-   * toolCalls 数组 → 序列化键（按**数组对象身份**缓存，M8-P1）。
-   *
-   * 为什么需要：headFingerprint 每步对整个压缩前缀重指纹，旧实现在 WeakMap 查找**之前**
-   * 无条件 `JSON.stringify(m.toolCalls)`——前缀内每条 assistant 工具消息每步都重序列化
-   * （400 消息实测 1.35ms/轮，见 RESEARCH-2026-11）。前缀里的消息对象跨步稳定（投影缓存
-   * 复用同批对象），其 toolCalls 数组同样稳定，以数组身份做二级缓存后命中路径零序列化。
-   *
-   * 语义边界（诚实记录）：同一数组对象**原地改参**不再触发重算——内核路径不存在此形态
-   * （事件只追加、投影为消息新建数组、回卷后全量重建），探测它的代价正是本缓存要消掉的
-   * 每步全前缀重序列化；替换数组引用仍会被外层指纹比对检出。
-   */
-  private static readonly toolCallKeyCache = new WeakMap<object, string>();
-
-  /** 取 toolCalls 的序列化键（undefined ⇒ 空串；命中身份缓存则零序列化）。 */
-  private static toolCallsKeyOf(toolCalls: readonly unknown[] | undefined): string {
-    if (toolCalls === undefined) return '';
-    const cached = ContextCompactor.toolCallKeyCache.get(toolCalls);
-    if (cached !== undefined) return cached;
-    const key = JSON.stringify(toolCalls);
-    ContextCompactor.toolCallKeyCache.set(toolCalls, key);
-    return key;
-  }
-
-  /** djb2 前缀指纹（无第三方依赖、稳定、跨进程一致——JSON.stringify 顺序由消息构造方保证）。 */
-  public static headFingerprint(messages: readonly ModelMessage[]): string {
-    let h = 5381;
-    for (const m of messages) {
-      const toolCallsKey = ContextCompactor.toolCallsKeyOf(m.toolCalls);
-      const cached = ContextCompactor.fingerprintSegments.get(m);
-      let segment = cached;
-      if (
-        segment === undefined ||
-        segment.role !== m.role ||
-        segment.content !== m.content ||
-        segment.toolCallId !== m.toolCallId ||
-        segment.toolCallsKey !== toolCallsKey
-      ) {
-        // 2026-10-28：toolCalls 必须进指纹——只改工具入参（文本不变）时旧指纹会命中，
-        // 复用一份「按旧参数折叠」的摘要，模型会按旧参数继续。args 用 JSON 序列化，
-        // 消息构造方保证键序稳定（与 `headFingerprint` 的跨进程一致性前提相同）。
-        const s = `${m.role}\u0000${m.content}\u0000${m.toolCallId ?? ''}\u0000${toolCallsKey}`;
-        let value = 0;
-        for (let i = 0; i < s.length; i++) {
-          value = (Math.imul(value, 33) + s.charCodeAt(i)) | 0;
-        }
-        segment = {
-          role: m.role,
-          content: m.content,
-          toolCallId: m.toolCallId,
-          toolCallsKey,
-          length: s.length,
-          value,
-        };
-        ContextCompactor.fingerprintSegments.set(m, segment);
-      }
-      // 把「已缓存的单条多项式」折叠进当前前缀：h' = h * 33^n + segment (mod 2^32)。
-      h = (Math.imul(h, ContextCompactor.pow33(segment.length)) + segment.value) | 0;
-    }
-    return (h >>> 0).toString(16);
-  }
-
-  /**
-   * 33^n mod 2^32（快速幂；避免为每步建大数组）。
-   * @param exponent 指数（非负整数）。
-   * @returns 32 位有符号乘数。
-   */
-  private static pow33(exponent: number): number {
-    let result = 1;
-    let base = 33;
-    let n = exponent;
-    while (n > 0) {
-      if ((n & 1) === 1) result = Math.imul(result, base) | 0;
-      base = Math.imul(base, base) | 0;
-      n >>>= 1;
-    }
-    return result;
-  }
-
-  /**
-   * 序列化压缩状态为事件日志文本（崩溃恢复用）：标记行 + 摘要正文。
-   * 格式：`OMNI_COMPACTION_V1 upTo=<n> hash=<hex>\n<summary>`
-   */
-  public static encodeCompactionState(state: CompactionState): string {
-    return `${COMPACTION_MARKER} upTo=${state.compactedUpTo} hash=${state.headHash}\n${state.summary}`;
-  }
-
-  /** 从事件日志文本解析压缩状态（格式不符返回 undefined，fail-closed）。 */
-  public static decodeCompactionState(text: string): CompactionState | undefined {
-    const nl = text.indexOf('\n');
-    if (nl < 0) {
-      return undefined;
-    }
-    const header = text.slice(0, nl);
-    const m = /^OMNI_COMPACTION_V1 upTo=(\d+) hash=([0-9a-f]+)$/.exec(header);
-    if (m === null) {
-      return undefined;
-    }
-    const summary = text.slice(nl + 1);
-    if (summary === '') {
-      return undefined;
-    }
-    return {
-      compactedUpTo: Number(m[1]),
-      headHash: m[2] ?? '',
-      summary,
-    };
   }
 }

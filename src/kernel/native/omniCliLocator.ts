@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * `omni-cli` 原生二进制定位器。
@@ -49,9 +50,9 @@ export class OmniCliLocator {
     const found = OmniCliLocator.tryLocate();
     if (found !== undefined) return found;
     throw new Error(
-      'windows-native 需要 omni-cli 二进制（原生写隔离启动器）：' +
-        '请在仓库根运行 `cargo build -p omni-cli`（或 `npm run native:build`），' +
-        '或用 OMNI_CLI_BIN 指向已安装的 omni-cli',
+      KernelTexts.get('omniCliLocator.locate.error.1') +
+        KernelTexts.get('omniCliLocator.locate.error.2') +
+        KernelTexts.get('omniCliLocator.locate.error.3'),
     );
   }
 

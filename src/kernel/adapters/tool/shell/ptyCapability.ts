@@ -22,6 +22,7 @@
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { ShellInvocation } from './shellInvocation.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** PTY 能力等级（按优先级从高到低）。 */
 export type PtyMode = 'pty-wrapper' | 'inherit' | 'unavailable';
@@ -113,19 +114,19 @@ export class PtyCapability {
         ...common,
         mode: 'pty-wrapper',
         available: true,
-        reason: '检测到 GNU `script` ⇒ 以伪终端（PTY）包装执行，子进程看到独立真终端。',
+        reason: KernelTexts.get('ptyCapability.detect.reason.1'),
       };
     }
     if (hasTty) {
       const nativeNote =
         platform === 'win32'
-          ? '（Windows 原生无 pseudo-terminal，直通父进程终端正是交互式 TUI 的正确形态）'
-          : '（未找到 `script`，退回直通；交互式程序同样能拿到真终端）';
+          ? KernelTexts.get('ptyCapability.nativeNote.text.1')
+          : KernelTexts.get('ptyCapability.nativeNote.text.2');
       return {
         ...common,
         mode: 'inherit',
         available: true,
-        reason: `父进程持有真终端（stdin/stdout 均为 TTY）⇒ 子进程以 stdio: 'inherit' 继承同一终端${nativeNote}。`,
+        reason: KernelTexts.get('ptyCapability.detect.reason.2', { arg0: String(nativeNote) }),
       };
     }
     return {
@@ -180,15 +181,15 @@ export class PtyCapability {
   private static failClosedReason(platform: string): string {
     if (platform === 'win32') {
       return (
-        '交互式执行不可用：stdin/stdout 不是 TTY（无终端可继承），且 Windows 原生无 pseudo-terminal' +
-        '⇒ fail-closed，不静默退化为管道执行。可执行：1) 在真实终端（Windows Terminal / conhost / ' +
-        '交互式 pwsh 窗口）中启动本进程后重试——子进程会继承该终端；2) 改用 shell 工具跑非交互命令。'
+        KernelTexts.get('ptyCapability.failClosedReason.result.1') +
+        KernelTexts.get('ptyCapability.failClosedReason.result.2') +
+        KernelTexts.get('ptyCapability.failClosedReason.result.3')
       );
     }
     return (
-      '交互式执行不可用：未找到 GNU `script`（util-linux），且 stdin/stdout 不是 TTY（无终端可继承）' +
-      '⇒ fail-closed，不静默退化为管道执行。可执行：1) 安装 util-linux 以提供 `script`；' +
-      '2) 在真实终端中启动本进程（子进程将继承该终端）；3) 改用 shell 工具跑非交互命令。'
+      KernelTexts.get('ptyCapability.failClosedReason.result.4') +
+      KernelTexts.get('ptyCapability.failClosedReason.result.5') +
+      KernelTexts.get('ptyCapability.failClosedReason.result.6')
     );
   }
 }

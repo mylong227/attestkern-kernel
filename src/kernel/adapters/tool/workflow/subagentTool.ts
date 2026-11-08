@@ -8,6 +8,7 @@ import type {
 import type { SubagentOrchestrator } from '../../../subagent/subagentOrchestrator.ts';
 import type { SubagentResult } from '../../../subagent/subagentTypes.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 主会话派生子智能体时所在的深度（第一层子智能体为 1）。 */
 const ROOT_DEPTH = 1;
@@ -50,7 +51,7 @@ export class SubagentTool {
   public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const task = String(call.arguments['task'] ?? '').trim();
     if (task === '') {
-      return { callId: call.id, ok: false, error: '缺少子任务描述: task' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('subagentTool.handle.error.1') };
     }
     const result = await this.orchestrator.run({
       task,
@@ -61,7 +62,7 @@ export class SubagentTool {
       signal: context.signal,
     });
     if (!result.ok) {
-      return { callId: call.id, ok: false, error: result.error ?? '子智能体执行失败' };
+      return { callId: call.id, ok: false, error: result.error ?? KernelTexts.get('subagentTool.handle.error.2') };
     }
     return { callId: call.id, ok: true, output: this.render(result) };
   }
@@ -80,16 +81,16 @@ export class SubagentTool {
   private render(result: SubagentResult): string {
     const status =
       result.truncated === true
-        ? ' ⚠️ 未完成：达步数上限（结论可能不完整，建议拆小后重派或改由主会话继续）'
+        ? KernelTexts.get('subagentTool.status.text.1')
         : result.aborted === true
-          ? ' ⚠️ 未完成：被失控熔断/取消'
+          ? KernelTexts.get('subagentTool.status.text.2')
           : '';
-    const head = `[子智能体 ${result.sessionId}] ${result.steps} 步 / ${result.durationMs}ms${status}`;
+    const head = KernelTexts.get('subagentTool.head.text.1', { arg0: String(result.sessionId), arg1: String(result.steps), arg2: String(result.durationMs), arg3: String(status) });
     const writes = this.renderWrites(result);
     const verification =
       result.verificationState === 'unverified'
-        ? '⚠️ 该子代理本回合以**未验证**状态收尾（验证曾失败、二次宣告完成时未再核验）：' +
-          '不要把它的"已完成"当作已验证事实。'
+        ? KernelTexts.get('subagentTool.verification.text.1') +
+          KernelTexts.get('subagentTool.verification.text.2')
         : '';
     return [head, verification, writes, result.output].filter((part) => part !== '').join('\n');
   }
@@ -102,26 +103,26 @@ export class SubagentTool {
   private renderWrites(result: SubagentResult): string {
     if (result.writesForbidden === true) {
       return (
-        'ℹ️ 本次子代理在**无 git 隔离**档（copy 降级）下运行，**写类工具已被禁用**：' +
-        '它无法修改代码，若结论里出现"已修改"请视为不可信，改由主会话执行。'
+        KernelTexts.get('subagentTool.renderWrites.result.1') +
+        KernelTexts.get('subagentTool.renderWrites.result.2')
       );
     }
     if (result.writesUnrecoverable === true) {
       return (
-        '⚠️ 本次子代理**改动了文件但改动不可取回**（采集失败）。主工作区未被改动；' +
-        '若结论里声称已修改代码，请勿当作已生效——改由主会话重做或重新派发。'
+        KernelTexts.get('subagentTool.renderWrites.result.3') +
+        KernelTexts.get('subagentTool.renderWrites.result.4')
       );
     }
     const files = result.changedFiles ?? [];
     if (files.length === 0) {
       return '';
     }
-    const truncation = result.patchTruncated === true ? '（patch 已截断，清单完整）' : '';
-    const path = result.patchPath ?? '(未落盘)';
+    const truncation = result.patchTruncated === true ? KernelTexts.get('subagentTool.truncation.text.1') : '';
+    const path = result.patchPath ?? KernelTexts.get('subagentTool.path.text.1');
     return (
-      `⚠️ 子代理在**隔离工作树**里改动了 ${String(files.length)} 个文件${truncation}，` +
-      `**主工作区尚未改动**；patch 在 \`${path}\`，采纳请执行 \`git apply ${path}\`（或改由主会话重做）。\n` +
-      `改动文件：${files.slice(0, 20).join('、')}${files.length > 20 ? ` …（共 ${String(files.length)} 个）` : ''}`
+      KernelTexts.get('subagentTool.renderWrites.result.5', { arg0: String(files.length), arg1: String(truncation) }) +
+      KernelTexts.get('subagentTool.renderWrites.result.6', { arg0: String(path), arg1: String(path) }) +
+      KernelTexts.get('subagentTool.renderWrites.result.7', { arg0: String(files.slice(0, 20).join(KernelTexts.get('common.separator.ideographicComma'))), arg1: String(files.length > 20 ? KernelTexts.get('subagentTool.renderWrites.text.1', { arg0: String(files.length) }) : '') })
     );
   }
 

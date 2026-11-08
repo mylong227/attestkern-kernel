@@ -24,6 +24,7 @@ import { TestFailureDigest } from './testFailureDigest.ts';
 import { StackFrameParser } from './stackFrameParser.ts';
 import { ShellTestCommandRunner } from './shellTestCommandRunner.ts';
 import type { TestCommandRunner } from './testCommandRunner.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 构造依赖。 */
 export interface TurnEndCompletionGateDeps {
@@ -76,8 +77,8 @@ export class TurnEndCompletionGate {
       );
       if (outcome.timedOut) {
         return (
-          `[完成闸门] 回合结束验证命令超时（${String(this.policy.timeoutMs)}ms）：${command}。` +
-          '请缩小验证范围（例如只跑相关测试文件）后重试，或在结论里说明为何无法验证。'
+          KernelTexts.get('turnEndCompletionGate.verify.result.1', { arg0: String(this.policy.timeoutMs), arg1: String(command) }) +
+          KernelTexts.get('turnEndCompletionGate.verify.result.2')
         );
       }
       if (outcome.exitCode !== 0) {
@@ -87,8 +88,8 @@ export class TurnEndCompletionGate {
         const withHints =
           locations.length === 0
             ? digest
-            : `${digest}\n位置候选（文件:行）：${locations.join('、')}`;
-        return `[完成闸门] 回合结束验证未通过（exit=${String(outcome.exitCode)}）：${command}\n${withHints}`;
+            : KernelTexts.get('turnEndCompletionGate.withHints.text.1', { arg0: String(digest), arg1: String(locations.join(KernelTexts.get('common.separator.ideographicComma'))) });
+        return KernelTexts.get('turnEndCompletionGate.verify.result.3', { arg0: String(outcome.exitCode), arg1: String(command), arg2: String(withHints) });
       }
       return this.unverifiedOf(command, outcome.output);
     } catch {
@@ -113,16 +114,16 @@ export class TurnEndCompletionGate {
     const counts = TestCountParser.parse(command, output);
     if (counts.zeroEvidence) {
       return (
-        `[完成闸门] 回合结束验证命令**一条测试都没跑**（零测试 ≠ 通过，runner=${counts.runner}）：${command}\n` +
-        '请确认验证命令的路径/过滤器没有落空（例如 glob 未匹配到任何测试文件、构建产物缺失），' +
-        '并在结论里如实说明"未验证"或修好路径后重试。'
+        KernelTexts.get('turnEndCompletionGate.unverifiedOf.result.1', { arg0: String(counts.runner), arg1: String(command) }) +
+        KernelTexts.get('turnEndCompletionGate.unverifiedOf.result.2') +
+        KernelTexts.get('turnEndCompletionGate.unverifiedOf.result.3')
       );
     }
     if (counts.failed > 0) {
       return (
-        `[完成闸门] 回合结束验证命令报告了 ${String(counts.failed)} 个失败用例，但退出码为 0：${command}\n` +
-        `（解析：total=${String(counts.total)} passed=${String(counts.passed)} failed=${String(counts.failed)}）` +
-        ' 退出码与计数不一致时以**计数**为准，请先查清为何未以非零退出。'
+        KernelTexts.get('turnEndCompletionGate.unverifiedOf.result.4', { arg0: String(counts.failed), arg1: String(command) }) +
+        KernelTexts.get('turnEndCompletionGate.unverifiedOf.result.5', { arg0: String(counts.total), arg1: String(counts.passed), arg2: String(counts.failed) }) +
+        KernelTexts.get('turnEndCompletionGate.unverifiedOf.result.6')
       );
     }
     return undefined;

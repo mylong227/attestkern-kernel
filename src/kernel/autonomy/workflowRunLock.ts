@@ -11,6 +11,7 @@ import {
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { WorkflowSpecError } from './workflowSpecError.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 运行目录（与运行日志同目录，锁文件与 `<runId>.jsonl` 并排）。 */
 const RUN_DIR = '.omniharness/graph-runs';
@@ -72,7 +73,7 @@ export class WorkflowRunLock {
   public pathOf(runId: string): string {
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(runId)) {
       throw new WorkflowSpecError(
-        `runId 非法（只允许 [A-Za-z0-9_-] 且长度 ≤80）：${JSON.stringify(runId)}`,
+        KernelTexts.get('workflowRunLock.pathOf.error.1', { arg0: String(JSON.stringify(runId)) }),
       );
     }
     return join(this.workspaceRoot, RUN_DIR, `${runId}.lock`);
@@ -104,8 +105,8 @@ export class WorkflowRunLock {
       }
     }
     throw new WorkflowSpecError(
-      `该运行正被另一进程续跑（锁：pid=${holder?.pid ?? '未知'} host=${holder?.host ?? '未知'} at=${holder?.at ?? '未知'}）：` +
-        `请等它结束，或确认它已死后再试（陈旧锁会在持锁进程消失或超过 ${STALE_LOCK_MS / 3600000} 小时后自动接管）`,
+      KernelTexts.get('workflowRunLock.acquire.error.1', { arg0: String(holder?.pid ?? KernelTexts.get('workflowRunLock.acquire.text.1')), arg1: String(holder?.host ?? KernelTexts.get('workflowRunLock.acquire.text.2')), arg2: String(holder?.at ?? KernelTexts.get('workflowRunLock.acquire.text.3')) }) +
+        KernelTexts.get('workflowRunLock.acquire.error.2', { arg0: String(STALE_LOCK_MS / 3600000) }),
     );
   }
 

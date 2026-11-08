@@ -14,6 +14,7 @@ import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
 import { ReceiptAppender, ReceiptStore } from './receiptPersistence.ts';
 import { ActionReceiptRecorder } from './omniKernelEventPorts.ts';
 import { OmniKernelSupport } from './omniKernelSupport.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 回执装配结果：对外句柄 + 内部观察者。 */
 export interface ReceiptsBundle {
@@ -57,16 +58,16 @@ export class ReceiptAssembler {
   ): Promise<ReceiptsBundle> {
     if (options.sign === false && options.signer !== undefined) {
       throw new Error(
-        'createOmniKernel: receipts.sign=false 与 receipts.signer 互斥——要么不签名（signature:null），' +
-          '要么注入签名器；两条同时给会让「回执到底签没签」取决于实现顺序，不做静默取舍。',
+        KernelTexts.get('omniKernelReceipts.build.error.1') +
+          KernelTexts.get('omniKernelReceipts.build.error.2'),
       );
     }
     const issuerId = options.issuerId ?? 'omnikernel';
     const sign = options.sign !== false;
     if (!sign && options.certificates !== undefined && options.certificates !== false) {
       throw new Error(
-        'createOmniKernel: receipts.certificates 与 receipts.sign=false 互斥——' +
-          '未签名证书无法证明来源，不产出「看起来像证明」的文件。',
+        KernelTexts.get('omniKernelReceipts.build.error.3') +
+          KernelTexts.get('omniKernelReceipts.build.error.4'),
       );
     }
     const paths =
@@ -77,8 +78,8 @@ export class ReceiptAssembler {
     const hasSignedHistory = previous.some((receipt) => receipt.signature !== null);
     if (!sign && hasSignedHistory) {
       throw new Error(
-        `回执存档含签名回执（${paths?.receiptsPath ?? '(内存)'}），但本次 receipts.sign=false：` +
-          '拒绝在已签名链上追加未签名回执（审计语义会静默降级）。',
+        KernelTexts.get('omniKernelReceipts.build.error.5', { arg0: String(paths?.receiptsPath ?? KernelTexts.get('omniKernelReceipts.build.text.1')) }) +
+          KernelTexts.get('omniKernelReceipts.build.error.6'),
       );
     }
     const signer = await ReceiptAssembler.resolveSigner(
@@ -103,7 +104,7 @@ export class ReceiptAssembler {
       );
       if (!verdict.ok) {
         throw new Error(
-          `回执存档复核失败（${paths?.receiptsPath ?? '(内存)'}）：` +
+          KernelTexts.get('omniKernelReceipts.build.error.7', { arg0: String(paths?.receiptsPath ?? KernelTexts.get('omniKernelReceipts.build.text.2')) }) +
             verdict.problems.map((problem) => `${problem.code}@${String(problem.seq)}`).join(' / '),
         );
       }
@@ -234,8 +235,8 @@ export class ReceiptAssembler {
       }
       if (hasSignedHistory) {
         throw new Error(
-          `回执存档含签名回执，但签名密钥缺失: ${paths.keyPath}——` +
-            '拒绝新建密钥冒充原签发身份（请恢复密钥，或显式注入原 signer）',
+          KernelTexts.get('omniKernelReceipts.resolveSigner.error.1', { arg0: String(paths.keyPath) }) +
+            KernelTexts.get('omniKernelReceipts.resolveSigner.error.2'),
         );
       }
       return JoseReceiptSigner.create({ kid, privateKey: ReceiptStore.createKey(paths.keyPath) });

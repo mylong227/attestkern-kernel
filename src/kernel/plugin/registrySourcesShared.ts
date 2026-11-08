@@ -5,6 +5,7 @@ import type { IncomingMessage } from 'node:http';
 import { type PluginDescriptor, type PluginManifest } from './manifest.ts';
 import { endpointDefaults } from '../util/endpointDefaults.ts';
 import { LimitEnv } from '../util/limitEnv.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * RegistrySourcesShared —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -26,7 +27,7 @@ export class RegistrySourcesShared {
         const status = response.statusCode ?? 0;
         if (status < 200 || status >= 300) {
           response.resume();
-          rejectPromise(new Error(`registry 响应异常: ${status}`));
+          rejectPromise(new Error(KernelTexts.get('registrySourcesShared.request.result.1', { arg0: String(status) })));
           return;
         }
         const chunks: Buffer[] = [];
@@ -35,7 +36,7 @@ export class RegistrySourcesShared {
           received += chunk.length;
           if (received > RegistrySourcesShared.MAX_RESPONSE_BYTES) {
             response.destroy();
-            rejectPromise(new Error('registry 响应过大'));
+            rejectPromise(new Error(KernelTexts.get('registrySourcesShared.request.result.2')));
             return;
           }
           chunks.push(chunk);
@@ -45,12 +46,12 @@ export class RegistrySourcesShared {
             resolvePromise(JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown);
           } catch (error) {
             rejectPromise(
-              new Error(`registry 响应非 JSON: ${RegistrySourcesShared.textOf(error)}`),
+              new Error(KernelTexts.get('registrySourcesShared.request.result.3', { arg0: String(RegistrySourcesShared.textOf(error)) })),
             );
           }
         });
       });
-      request.on('timeout', () => request.destroy(new Error('registry 请求超时')));
+      request.on('timeout', () => request.destroy(new Error(KernelTexts.get('registrySourcesShared.httpsJson.result.1'))));
       request.on('error', rejectPromise);
     });
   }
@@ -65,7 +66,7 @@ export class RegistrySourcesShared {
         const status = response.statusCode ?? 0;
         if (status < 200 || status >= 300) {
           response.resume();
-          rejectPromise(new Error(`下载失败: ${url} (${status})`));
+          rejectPromise(new Error(KernelTexts.get('registrySourcesShared.request.result.4', { arg0: String(url), arg1: String(status) })));
           return;
         }
         const chunks: Buffer[] = [];
@@ -74,14 +75,14 @@ export class RegistrySourcesShared {
           received += chunk.length;
           if (received > RegistrySourcesShared.MAX_RESPONSE_BYTES) {
             response.destroy();
-            rejectPromise(new Error(`下载过大: ${url}`));
+            rejectPromise(new Error(KernelTexts.get('registrySourcesShared.request.result.5', { arg0: String(url) })));
             return;
           }
           chunks.push(chunk);
         });
         response.on('end', () => resolvePromise(Buffer.concat(chunks)));
       });
-      request.on('timeout', () => request.destroy(new Error(`下载超时: ${url}`)));
+      request.on('timeout', () => request.destroy(new Error(KernelTexts.get('registrySourcesShared.httpsBuffer.result.1', { arg0: String(url) }))));
       request.on('error', rejectPromise);
     });
   }

@@ -1,5 +1,6 @@
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 内存存储适配器：会话事件仅存于进程内（不落盘）。 */
 export class MemoryStorage implements StoragePort {
@@ -52,7 +53,7 @@ export class MemoryStorage implements StoragePort {
     }
     if (bucket.length !== fromCount) {
       throw new Error(
-        `memory 追加前置校验失败：桶内条数与声明不符（桶内=${String(bucket.length)}，声明=${String(fromCount)}）`,
+        KernelTexts.get('memoryStorage.append.error.1', { arg0: String(bucket.length), arg1: String(fromCount) }),
       );
     }
     for (const event of events.slice(fromCount)) {

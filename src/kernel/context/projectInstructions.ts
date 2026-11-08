@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { OmniHome } from '../util/omniHome.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * ProjectInstructions — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -98,7 +99,7 @@ export class ProjectInstructions {
       }
       const target = resolve(dirname(sourcePath), raw);
       if (!ProjectInstructions.isInside(workspaceRoot, target)) {
-        out.push(`<!-- 已忽略越界引用: ${raw} -->`);
+        out.push(KernelTexts.get('projectInstructions.expandImports.text.1', { arg0: String(raw) }));
         continue;
       }
       try {
@@ -313,7 +314,7 @@ export class ProjectInstructions {
       ctx.read,
       0,
     );
-    return `<!-- 常驻指令: ${path} -->\n${expanded.trim()}`;
+    return KernelTexts.get('projectInstructions.renderChunk.result.1', { arg0: String(path), arg1: String(expanded.trim()) });
   }
 
   /**
@@ -331,7 +332,7 @@ export class ProjectInstructions {
     if (body === null || body.trim() === '') {
       return outcome;
     }
-    const chunk = `<!-- 文档索引: ${path} -->\n${body.trim()}`;
+    const chunk = KernelTexts.get('projectInstructions.chunk.text.1', { arg0: String(path), arg1: String(body.trim()) });
     const bytes = Buffer.byteLength(chunk, 'utf8');
     if (outcome.usedBytes + bytes > ctx.maxBytes) {
       return { ...outcome, truncated: true };

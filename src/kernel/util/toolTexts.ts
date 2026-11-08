@@ -1,5 +1,6 @@
 import { builtinDefaults } from './builtinDefaults.ts';
 import { Shape } from './shapeGuard.ts';
+import { TextCatalog } from './textCatalog.ts';
 
 /** 工具定义文案目录（`defaults/tool-texts.json`：工具名 → 描述）。 */
 export class ToolTexts {
@@ -39,17 +40,18 @@ export class ToolTexts {
    * 取某工具某参数的 schema 说明。
    * @param tool 工具名。
    * @param path 参数路径（嵌套用 `.` 连接）。
+   * @param values `{name}` 占位符变量（如模板里的默认值/上限）。
    * @returns 参数说明。
    * @throws 目录中缺少该条目时（fail-closed）。
    */
-  public static parameter(tool: string, path: string): string {
+  public static parameter(tool: string, path: string, values: Record<string, string> = {}): string {
     ToolTexts.params ??= ToolTexts.loadParams();
     const key = `${tool}.${path}`;
     const text = ToolTexts.params[key];
     if (text === undefined || text.trim() === '') {
       throw new Error(`工具参数文案缺失：defaults/tool-param-texts.json 未定义 ${key}`);
     }
-    return text;
+    return TextCatalog.replace(text, values);
   }
 
   /** 读取参数文案表（首次读盘并校验）。 */

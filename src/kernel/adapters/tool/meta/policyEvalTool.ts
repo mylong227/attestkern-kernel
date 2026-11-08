@@ -14,6 +14,7 @@ import type { PolicyEffect, PolicyPort, PolicyRule } from '../../../../contracts
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { SafePolicyEvaluator } from '../../policy/safePolicyEvaluator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -73,7 +74,7 @@ export class PolicyEvalTool {
     const rulesRaw = call.arguments['rules'];
     const factsRaw = call.arguments['facts'];
     if (!Array.isArray(rulesRaw) || typeof factsRaw !== 'object' || factsRaw === null) {
-      return { callId: call.id, ok: false, error: 'rules 须为数组、facts 须为对象' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('policyEvalTool.handle.error.1') };
     }
     const rules: PolicyRule[] = rulesRaw.map((r: Record<string, unknown>, idx: number) => {
       const name = String(r['name'] ?? `rule-${idx}`);
@@ -95,7 +96,7 @@ export class PolicyEvalTool {
         }),
       };
     } catch (err) {
-      return { callId: call.id, ok: false, error: `policy_eval 失败: ${(err as Error).message}` };
+      return { callId: call.id, ok: false, error: KernelTexts.get('policyEvalTool.handle.error.2', { arg0: String((err as Error).message) }) };
     }
   }
 }

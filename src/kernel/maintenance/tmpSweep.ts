@@ -12,6 +12,7 @@ import { lstatSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 一条候选条目。 */
 export interface TmpEntry {
@@ -122,7 +123,7 @@ export class TmpSweep {
         removed: 0,
         skipped: [],
         dryRun,
-        errors: [`无法读取临时目录 ${root}: ${String(error)}`],
+        errors: [KernelTexts.get('tmpSweep.run.text.1', { arg0: String(root), arg1: String(error) })],
       };
     }
     for (const name of names) {
@@ -161,7 +162,7 @@ export class TmpSweep {
             continue;
           }
           skipped.push(entry.path);
-          errors.push(`删除失败 ${entry.path}: ${String(error)}`);
+          errors.push(KernelTexts.get('tmpSweep.run.text.2', { arg0: String(entry.path), arg1: String(error) }));
         }
       }
     }

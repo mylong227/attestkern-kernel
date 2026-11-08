@@ -1,6 +1,7 @@
 import { createHash, createHmac } from 'node:crypto';
 
 import { log } from './logger.ts';
+import { KernelTexts } from './kernelTexts.ts';
 
 /**
  * 哈希链的**共享算法**（审计 §3.5「审计哈希链两份同构且已语义分叉」的收口）。
@@ -79,7 +80,7 @@ export class HashChain {
     }
     HashChain.emptyKeyWarned = true;
     log.warn('audit.hash_chain.empty_hmac_key', {
-      note: 'HMAC key 为空串：按「显式不启用」处理，链只有完整性检测（可整链重算）。要防篡改请配置非空密钥；不想要 HMAC 就传 undefined。',
+      note: KernelTexts.get('hashChain.warnEmptyKeyOnce.note.1'),
     });
   }
 }

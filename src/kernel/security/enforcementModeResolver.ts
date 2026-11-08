@@ -22,6 +22,7 @@
  */
 
 import type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 export type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
 
@@ -46,7 +47,7 @@ export class EnforcementModeResolver {
     if (value === false || value === undefined) return 'off';
     if (value === 'off' || value === 'shadow' || value === 'enforce') return value;
     throw new Error(
-      `未知的生效模式: '${value}'（合法值：${EnforcementModeResolver.MODES.join(' | ')}）`,
+      KernelTexts.get('enforcementModeResolver.modeOf.error.1', { arg0: String(value), arg1: String(EnforcementModeResolver.MODES.join(' | ')) }),
     );
   }
 

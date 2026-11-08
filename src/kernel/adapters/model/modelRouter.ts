@@ -9,6 +9,7 @@ import { ArrayAt } from '../../util/arrayAt.ts';
 
 import type { ModelRouterOptions } from '../../../contracts/ports/model/modelRouterOptions.ts';
 import { Ucb1Bandit } from '../../util/concurrency/ucb1Bandit.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 export type { RouterEntry } from '../../../contracts/ports/model/routerEntry.ts';
 export type { RouterStrategy } from '../../../contracts/ports/model/routerStrategy.ts';
@@ -43,7 +44,7 @@ export class ModelRouter implements ModelPort {
     private readonly options: ModelRouterOptions,
   ) {
     if (options.entries.length === 0) {
-      throw new Error('ModelRouter 需要至少一个 entry（fail-closed）');
+      throw new Error(KernelTexts.get('modelRouter.constructor.error.1'));
     }
     this.bandit = new Ucb1Bandit(options.entries.length);
   }
@@ -84,7 +85,7 @@ export class ModelRouter implements ModelPort {
     const entry = ArrayAt.at(this.options.entries, index);
     const adapter = entry.adapter;
     if (adapter.stream === undefined) {
-      throw new Error(`ModelRouter 选中的 adapter "${entry.model}" 不支持 stream（fail-closed）`);
+      throw new Error(KernelTexts.get('modelRouter.stream.error.1', { arg0: String(entry.model) }));
     }
     const started = Date.now();
     return adapter.stream(request, callbacks).then(
@@ -183,7 +184,7 @@ export class ModelRouter implements ModelPort {
     }
     throw lastError instanceof Error
       ? lastError
-      : new Error('ModelRouter 所有 entry 均失败（fail-closed）');
+      : new Error(KernelTexts.get('modelRouter.generateWithFallback.error.1'));
   }
 
   /** 内部记账：按 pricing 估算并累加某模型成本（least-cost 用）。
@@ -222,7 +223,7 @@ export class ModelRouter implements ModelPort {
     const index = this.options.entries.findIndex((entry) => entry.model === requested);
     if (index < 0) {
       throw new Error(
-        `ModelRouter by-role: role "${role ?? 'none'}" 映射到未知模型 "${requested}"（fail-closed）`,
+        KernelTexts.get('modelRouter.selectByRole.error.1', { arg0: String(role ?? 'none'), arg1: String(requested) }),
       );
     }
     this.lastSelectionReason = `by-role role=${role ?? 'none'} chosen=${requested}`;
@@ -288,7 +289,7 @@ export class ModelRouter implements ModelPort {
       // 这是**配置错误**，必须显式报错而不是靠越界崩掉。
       if (this.options.entries.length < 2) {
         throw new Error(
-          'modelRouter by-task 命中「推理」类但只配置了 1 个 entry：请在 entries 里提供第 2 个模型，或改用 single/by-context 策略',
+          KernelTexts.get('modelRouter.selectByTask.error.1'),
         );
       }
       return 1;

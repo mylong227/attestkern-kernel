@@ -35,6 +35,7 @@ import { VerdictTracer } from './verdictTracer.ts';
 import { MutationTargets } from './mutationTargets.ts';
 
 import type { VerdictObservation, VerdictObserver } from './verdictTypes.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 // verdict 观测类型已抽至 `./verdictTypes.ts`（中性模块），以打断
 // `selfVerifyingToolPort ↔ verdictTracer` 循环依赖（架构门禁 [5]）。
 export type { VerdictObservation, VerdictObserver };
@@ -226,17 +227,17 @@ export class SelfVerifyingToolPort implements ToolPort {
     const prior = await this.recallReflections(targets);
     if (prior.length > 0) {
       notes.push(
-        `[历史失败反思] 同一目标上次验证失败：${prior.join('；')}（仅供定位，不是当前真值）`,
+        KernelTexts.get('selfVerifyingToolPort.afterSourceWrite.text.1', { arg0: String(prior.join(KernelTexts.get('common.separator.semicolon'))) }),
       );
     }
     if (this.tracer.mode === 'enforce' && noul !== undefined) {
       notes.push(
-        `[自验证·Laya预判] System-1 预判本次源码改动会跑通既有测试的概率 p=${noul.toFixed(2)}（仅供参考，不替代真实测试结果）`,
+        KernelTexts.get('selfVerifyingToolPort.afterSourceWrite.text.2', { arg0: String(noul.toFixed(2)) }),
       );
     }
     const fake = await this.probeFakeCompletion(call);
     if (fake !== undefined) {
-      notes.push(`[自验证·假完成探测] ${fake}`);
+      notes.push(KernelTexts.get('selfVerifyingToolPort.afterSourceWrite.text.3', { arg0: String(fake) }));
     }
     let testRan = false;
     let testPassed: boolean | undefined;
@@ -384,14 +385,14 @@ export class SelfVerifyingToolPort implements ToolPort {
         policy.maxOutputBytes,
       );
       if (outcome.timedOut) {
-        const note = `[自验证回环] 测试命令超时（${policy.timeoutMs}ms）：${command}。请先修复或缩小测试范围。`;
+        const note = KernelTexts.get('selfVerifyingToolPort.note.text.1', { arg0: String(policy.timeoutMs), arg1: String(command) });
         this.lastFailureBySession.set(sessionId, note);
         return { note, ran: true, passed: false, exitCode: undefined, timedOut: true };
       }
       if (outcome.exitCode !== 0) {
         this.rememberFailing(sessionId, outcome.output);
         const digest = this.digestOf(outcome.output, policy.maxDigestLines);
-        const note = `[自验证回环] 改动源码后自动跑测试未通过（exit=${String(outcome.exitCode)}）：${command}\n${digest}`;
+        const note = KernelTexts.get('selfVerifyingToolPort.note.text.2', { arg0: String(outcome.exitCode), arg1: String(command), arg2: String(digest) });
         this.lastFailureBySession.set(sessionId, note);
         return {
           note,
@@ -405,7 +406,7 @@ export class SelfVerifyingToolPort implements ToolPort {
       this.lastFailureBySession.delete(sessionId);
       return { note: undefined, ran: true, passed: true, exitCode: 0, timedOut: false };
     } catch (error) {
-      const note = `[自验证回环] 测试命令未能执行：${ErrorMessage.of(error)}`;
+      const note = KernelTexts.get('selfVerifyingToolPort.note.text.3', { arg0: String(ErrorMessage.of(error)) });
       return { note, ran: false, passed: undefined, exitCode: undefined, timedOut: false };
     }
   }
@@ -425,7 +426,7 @@ export class SelfVerifyingToolPort implements ToolPort {
     const locations = StackFrameParser.locate(output);
     return locations.length === 0
       ? digest
-      : `${digest}\n位置候选（文件:行）：${locations.join('、')}`;
+      : KernelTexts.get('selfVerifyingToolPort.digestOf.result.1', { arg0: String(digest), arg1: String(locations.join(KernelTexts.get('common.separator.ideographicComma'))) });
   }
 
   /**

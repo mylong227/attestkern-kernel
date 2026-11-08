@@ -9,6 +9,7 @@ import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts
 import type { TodoItem, TodoPort, TodoStatus } from '../../../../contracts/ports/runtime/todo.ts';
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 const STATUSES: readonly TodoStatus[] = ['pending', 'in_progress', 'completed'];
 
@@ -76,7 +77,7 @@ export class TodoWriteTool {
     for (const item of items) {
       if (item.id === undefined) continue;
       if (ids.has(item.id)) {
-        return `待办 id 重复: ${item.id}`;
+        return KernelTexts.get('todoWriteTool.validateGraph.result.1', { arg0: String(item.id) });
       }
       ids.add(item.id);
     }
@@ -90,10 +91,10 @@ export class TodoWriteTool {
       if (item.id === undefined || item.dependsOn === undefined) continue;
       for (const dep of item.dependsOn) {
         if (!ids.has(dep)) {
-          return `待办 ${item.id} 依赖了不存在的 id: ${dep}`;
+          return KernelTexts.get('todoWriteTool.validateGraph.result.2', { arg0: String(item.id), arg1: String(dep) });
         }
         if (dep === item.id) {
-          return `待办 ${item.id} 不能依赖自身`;
+          return KernelTexts.get('todoWriteTool.validateGraph.result.3', { arg0: String(item.id) });
         }
         adjacency.get(dep)?.push(item.id);
         indegree.set(item.id, (indegree.get(item.id) ?? 0) + 1);
@@ -111,7 +112,7 @@ export class TodoWriteTool {
         if (remaining === 0) queue.push(next);
       }
     }
-    return visited === ids.size ? null : '待办依赖存在环，请改成有向无环的步骤顺序';
+    return visited === ids.size ? null : KernelTexts.get('todoWriteTool.validateGraph.result.4');
   }
 
   /**
@@ -123,13 +124,13 @@ export class TodoWriteTool {
   public async handle(call: ToolCall, ctx: ToolContext): Promise<ToolResult> {
     const raw = call.arguments['todos'];
     if (!Array.isArray(raw)) {
-      return { callId: call.id, ok: false, error: 'todos 必须是数组' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('todoWriteTool.handle.error.1') };
     }
     if (raw.length > TodoWriteTool.MAX_ITEMS) {
       return {
         callId: call.id,
         ok: false,
-        error: `todos 最多 ${String(TodoWriteTool.MAX_ITEMS)} 条（当前 ${String(raw.length)} 条），请合并或拆分任务`,
+        error: KernelTexts.get('todoWriteTool.handle.error.2', { arg0: String(TodoWriteTool.MAX_ITEMS), arg1: String(raw.length) }),
       };
     }
     const items: TodoItem[] = [];
@@ -138,28 +139,28 @@ export class TodoWriteTool {
       const content = typeof entry['content'] === 'string' ? (entry['content'] as string) : '';
       const status = entry['status'] as TodoStatus;
       if (content.length === 0) {
-        return { callId: call.id, ok: false, error: `todos[${i}].content 不能为空` };
+        return { callId: call.id, ok: false, error: KernelTexts.get('todoWriteTool.handle.error.3', { arg0: String(i) }) };
       }
       if (!STATUSES.includes(status)) {
         return {
           callId: call.id,
           ok: false,
-          error: `todos[${i}].status 必须是 pending|in_progress|completed`,
+          error: KernelTexts.get('todoWriteTool.handle.error.4', { arg0: String(i) }),
         };
       }
       const idRaw = entry['id'];
       const id = typeof idRaw === 'string' ? idRaw : undefined;
       if (id !== undefined && !TodoWriteTool.ID_PATTERN.test(id)) {
-        return { callId: call.id, ok: false, error: `todos[${i}].id 不合法: ${id}` };
+        return { callId: call.id, ok: false, error: KernelTexts.get('todoWriteTool.handle.error.5', { arg0: String(i), arg1: String(id) }) };
       }
       const depsRaw = entry['dependsOn'];
       let dependsOn: readonly string[] | undefined;
       if (depsRaw !== undefined) {
         if (!Array.isArray(depsRaw) || !depsRaw.every((dep) => typeof dep === 'string')) {
-          return { callId: call.id, ok: false, error: `todos[${i}].dependsOn 必须是字符串数组` };
+          return { callId: call.id, ok: false, error: KernelTexts.get('todoWriteTool.handle.error.6', { arg0: String(i) }) };
         }
         if (id === undefined) {
-          return { callId: call.id, ok: false, error: `todos[${i}].dependsOn 需要同时提供 id` };
+          return { callId: call.id, ok: false, error: KernelTexts.get('todoWriteTool.handle.error.7', { arg0: String(i) }) };
         }
         dependsOn = [...(depsRaw as string[])];
       }
@@ -178,7 +179,7 @@ export class TodoWriteTool {
       return {
         callId: call.id,
         ok: false,
-        error: '同一时刻最多只能有一条 in_progress；请先完成当前步骤再推进下一条',
+        error: KernelTexts.get('todoWriteTool.handle.error.8'),
       };
     }
     // 按**本会话**写入（2026-09-26 审计 F7/F9）：待办端口是进程级单例，不分桶时子代理的
@@ -195,7 +196,7 @@ export class TodoWriteTool {
     return {
       callId: call.id,
       ok: true,
-      output: `已写入 ${items.length} 条待办：pending ${counts.pending} / in_progress ${counts.in_progress} / completed ${counts.completed}`,
+      output: KernelTexts.get('todoWriteTool.handle.output.1', { arg0: String(items.length), arg1: String(counts.pending), arg2: String(counts.in_progress), arg3: String(counts.completed) }),
     };
   }
 }

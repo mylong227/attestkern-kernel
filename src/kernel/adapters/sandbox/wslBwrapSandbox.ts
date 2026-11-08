@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
 import { HostCommandBuilder } from './hostCommandBuilder.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * Windows 上的 L3 路径：WSL2 内的 bubblewrap（SEC-01，2026-10-20）。
@@ -60,14 +61,14 @@ export class WslBwrapSandbox implements SandboxPort {
     if (!this.available()) {
       return {
         allowed: false,
-        reason: 'WSL2/bwrap 不可用（fail-closed；不会回退到 policy 档冒充隔离）',
+        reason: KernelTexts.get('wslBwrapSandbox.check.reason.1'),
         category: 'os',
       };
     }
     if (action.kind === 'file_write') {
       return this.guard.isInside(action.target)
         ? { allowed: true }
-        : { allowed: false, reason: 'WSL 沙箱：写操作仅限 workspace', category: 'path' };
+        : { allowed: false, reason: KernelTexts.get('wslBwrapSandbox.check.reason.2'), category: 'path' };
     }
     if (action.kind === 'file_read') {
       return { allowed: true };
@@ -75,7 +76,7 @@ export class WslBwrapSandbox implements SandboxPort {
     if (action.kind === 'command') {
       return { allowed: true };
     }
-    return { allowed: false, reason: 'WSL 沙箱未知动作', category: 'other' };
+    return { allowed: false, reason: KernelTexts.get('wslBwrapSandbox.check.reason.3'), category: 'other' };
   }
 
   /**

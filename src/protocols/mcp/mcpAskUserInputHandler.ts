@@ -22,6 +22,7 @@ import type {
   McpInputRequiredPort,
 } from '../../contracts/ports/mcp/mcpInputRequiredPort.ts';
 import { McpElicitation } from './mcpElicitation.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 一条问题（从工具参数规整而来）。 */
 interface AskQuestionSpec {
@@ -71,8 +72,8 @@ export class McpAskUserInputHandler implements McpInputRequiredPort {
       return {
         kind: 'deny',
         message:
-          '客户端未声明 elicitation 能力，ask_user 无法按 MRTR 往返（fail-closed）；' +
-          '请在 clientCapabilities 中声明 elicitation',
+          KernelTexts.get('mcpAskUserInputHandler.evaluate.message.1') +
+          KernelTexts.get('mcpAskUserInputHandler.evaluate.message.2'),
       };
     }
     if (context.inputResponses === undefined) {
@@ -91,7 +92,7 @@ export class McpAskUserInputHandler implements McpInputRequiredPort {
       kind: 'input_required',
       inputRequests: McpAskUserInputHandler.requestsOf(questions),
       state: { tool: this.toolName, ids: questions.map((question) => question.id) },
-      reason: 'ask_user 需要用户回答',
+      reason: KernelTexts.get('mcpAskUserInputHandler.ask.reason.1'),
     };
   }
 
@@ -109,13 +110,13 @@ export class McpAskUserInputHandler implements McpInputRequiredPort {
           : [...question.options];
       const answerSchema: Record<string, unknown> = {
         type: 'string',
-        title: question.header ?? '回答',
+        title: question.header ?? KernelTexts.get('mcpAskUserInputHandler.answerSchema.title.1'),
         ...(enumValues !== undefined ? { enum: enumValues } : {}),
       };
       requests[question.id] = McpElicitation.request(
         question.header === undefined
           ? question.question
-          : `${question.header}：${question.question}`,
+          : KernelTexts.get('mcpAskUserInputHandler.requestsOf.text.1', { arg0: String(question.header), arg1: String(question.question) }),
         { answer: answerSchema },
         ['answer'],
       );
@@ -154,7 +155,7 @@ export class McpAskUserInputHandler implements McpInputRequiredPort {
         kind: 'input_required',
         inputRequests: McpAskUserInputHandler.requestsOf(missing),
         state: { tool: this.toolName, ids: questions.map((question) => question.id) },
-        reason: `缺少 ${String(missing.length)} 个回答`,
+        reason: KernelTexts.get('mcpAskUserInputHandler.answer.reason.1', { arg0: String(missing.length) }),
       };
     }
     return {

@@ -50,6 +50,7 @@ import type { Embedding, EmbeddingPort } from '../../../contracts/ports/model/em
 import type { EmbedOptions } from '../../../contracts/ports/model/embedding/embedOptions.ts';
 import type { EmbeddingPreloadOutcome } from '../../../contracts/ports/model/embedding/embeddingPreloadOutcome.ts';
 import { log } from '../../util/logger.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 构造选项。 */
 export interface DiskCachedEmbeddingOptions {
@@ -182,7 +183,7 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
       }
       this.count = usable;
     } catch (error) {
-      log.warn('diskCachedEmbedding.loadFailed（缓存不可读，按空缓存起步）', {
+      log.warn(KernelTexts.get('diskCachedEmbeddingAdapter.load.text.1'), {
         keysPath,
         error: ErrorMessage.of(error),
       });
@@ -327,7 +328,7 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
       this.pending = 0;
       return true;
     } catch (error) {
-      log.warn('diskCachedEmbedding.flushFailed（缓存不可写，继续纯内存运行）', {
+      log.warn(KernelTexts.get('diskCachedEmbeddingAdapter.flush.text.1'), {
         keysPath,
         error: ErrorMessage.of(error),
       });

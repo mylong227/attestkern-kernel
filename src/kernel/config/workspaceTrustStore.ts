@@ -27,6 +27,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { TextBom } from '../util/textBom.ts';
 import { OmniHome } from '../util/omniHome.ts';
+import { ReportTexts } from '../util/reportTexts.ts';
 
 /** 信任条目上限（超出按 trustedAt 淘汰最旧）。 */
 export const MAX_TRUST_ENTRIES = 100;
@@ -119,7 +120,10 @@ export class WorkspaceTrustStore {
       const reason = ErrorMessage.of(error);
       return {
         ok: false,
-        warnings: [...loaded.warnings, `trust.json 写入失败（本次按未信任处理）：${reason}`],
+        warnings: [
+          ...loaded.warnings,
+          ReportTexts.workspaceTrust('writeFailed', { reason }),
+        ],
       };
     }
   }
@@ -138,7 +142,7 @@ export class WorkspaceTrustStore {
     } catch (error) {
       return {
         workspaces: {},
-        warnings: [`trust.json 不可读（按未信任处理）：${String(error)}`],
+        warnings: [ReportTexts.workspaceTrust('unreadable', { reason: String(error) })],
       };
     }
     try {
@@ -146,7 +150,9 @@ export class WorkspaceTrustStore {
       if (parsed.version !== undefined && parsed.version !== 1) {
         return {
           workspaces: {},
-          warnings: [`trust.json 版本 ${String(parsed.version)} 不认识（按未信任处理）`],
+          warnings: [
+            ReportTexts.workspaceTrust('unknownVersion', { version: String(parsed.version) }),
+          ],
         };
       }
       return {
@@ -156,9 +162,7 @@ export class WorkspaceTrustStore {
     } catch (error) {
       return {
         workspaces: {},
-        warnings: [
-          `trust.json 已损坏（按未信任处理；可用 --trust-workspace 重建）：${String(error)}`,
-        ],
+        warnings: [ReportTexts.workspaceTrust('corrupt', { reason: String(error) })],
       };
     }
   }

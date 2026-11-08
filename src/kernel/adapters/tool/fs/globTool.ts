@@ -11,6 +11,7 @@ import { GlobMatcher } from '../../../util/globMatcher.ts';
 import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * 内置 `glob` 工具（无第三方依赖，纯 TS）：按通配符找文件。
@@ -42,7 +43,10 @@ export class GlobTool {
         path: { type: 'string', description: ToolTexts.parameter(TOOL_NAMES.glob, 'path') },
         max_results: {
           type: 'number',
-          description: `返回上限（默认 ${GlobTool.DEFAULT_MAX_RESULTS}，硬上界 ${GlobTool.MAX_RESULTS_LIMIT}）`,
+          description: ToolTexts.parameter(TOOL_NAMES.glob, 'max_results', {
+            default: String(GlobTool.DEFAULT_MAX_RESULTS),
+            max: String(GlobTool.MAX_RESULTS_LIMIT),
+          }),
         },
         include_hidden: { type: 'boolean', description: ToolTexts.parameter(TOOL_NAMES.glob, 'include_hidden') },
       },
@@ -74,17 +78,17 @@ export class GlobTool {
   public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const pattern = String(call.arguments['pattern'] ?? '');
     if (pattern === '') {
-      return { callId: call.id, ok: false, error: 'pattern 不能为空' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('globTool.handle.error.1') };
     }
     const root = context.workspaceRoot === '' ? this.workspaceRoot : context.workspaceRoot;
     const subdir = String(call.arguments['path'] ?? '');
     const guard = new WorkspaceGuard(root);
     if (subdir !== '' && subdir !== '.' && !guard.isInside(subdir)) {
-      return { callId: call.id, ok: false, error: `路径越界: "${subdir}" 不在工作区内` };
+      return { callId: call.id, ok: false, error: KernelTexts.get('globTool.handle.error.2', { arg0: String(subdir) }) };
     }
     const scope = await GlobTool.normalizeSubdir(root, subdir);
     if (scope === undefined) {
-      return { callId: call.id, ok: false, error: `路径不存在: ${subdir}` };
+      return { callId: call.id, ok: false, error: KernelTexts.get('globTool.handle.error.3', { arg0: String(subdir) }) };
     }
     const limit = GlobTool.clampMaxResults(call.arguments['max_results']);
     const matcher = new GlobMatcher(pattern);
@@ -109,8 +113,8 @@ export class GlobTool {
         callId: call.id,
         ok: false,
         error:
-          `文件遍历在 ${String(walk.files.length)} 个文件处被上限截断，未走完整个工作区 ⇒ ` +
-          '本次"0 命中"不可信。请用更具体的目录/模式缩小范围（例如先 list_dir 确认路径）。',
+          KernelTexts.get('globTool.handle.error.4', { arg0: String(walk.files.length) }) +
+          KernelTexts.get('globTool.handle.error.5'),
       };
     }
     return {
@@ -158,12 +162,12 @@ export class GlobTool {
     const shown = matched.slice(0, limit);
     const notes = [
       `pattern=${pattern}`,
-      `命中 ${matched.length} 个文件`,
-      matched.length > limit ? `仅显示前 ${limit} 个` : '',
-      walkTruncated ? '文件遍历被上限截断' : '',
+      KernelTexts.get('globTool.notes.text.1', { arg0: String(matched.length) }),
+      matched.length > limit ? KernelTexts.get('globTool.notes.text.2', { arg0: String(limit) }) : '',
+      walkTruncated ? KernelTexts.get('globTool.notes.text.3') : '',
     ].filter((note) => note !== '');
-    const body = shown.length > 0 ? `${shown.join('\n')}\n` : '（无命中）\n';
-    return `${body}[glob: ${notes.join('；')}]`;
+    const body = shown.length > 0 ? `${shown.join('\n')}\n` : KernelTexts.get('globTool.body.text.1');
+    return `${body}[glob: ${notes.join(KernelTexts.get('common.separator.semicolon'))}]`;
   }
 
   /**

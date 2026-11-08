@@ -27,6 +27,7 @@ import {
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 import { Jcs } from './jcs.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 编码选项（交付物生成）。 */
 export interface AuditDeliveryOptions {
@@ -176,25 +177,25 @@ export class AuditDeliveries {
     options: AuditDeliveryDecodeOptions = {},
   ): AuditDeliveryPayload {
     if (!AuditDeliveries.isManifest(manifest)) {
-      throw new Error('AUDIT_DELIVERY_MALFORMED: 交付清单形状非法（kind/version/contentDigest/parts）');
+      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + KernelTexts.get('auditDelivery.decode.error.1'));
     }
     const byName = new Map(parts.map((part) => [part.name, part.bytes]));
     const chunks: Buffer[] = [];
     for (const expected of manifest.parts) {
       const actual = byName.get(expected.name);
       if (actual === undefined) {
-        throw new Error(`AUDIT_DELIVERY_PART_MISSING: 缺少分片 ${expected.name}`);
+        throw new Error('AUDIT_DELIVERY_PART_MISSING: ' + KernelTexts.get('auditDelivery.decode.error.2', { arg0: String(expected.name) }));
       }
       if (actual.length !== expected.bytes) {
         throw new Error(
-          `AUDIT_DELIVERY_PART_MISMATCH: 分片 ${expected.name} 字节数不符` +
-            `（期望 ${String(expected.bytes)}，实际 ${String(actual.length)}）`,
+          'AUDIT_DELIVERY_PART_MISMATCH: ' + KernelTexts.get('auditDelivery.decode.error.3', { arg0: String(expected.name) }) +
+            KernelTexts.get('auditDelivery.decode.error.4', { arg0: String(expected.bytes), arg1: String(actual.length) }),
         );
       }
       const digest = createHash('sha256').update(actual).digest('hex');
       if (digest !== expected.sha256) {
         throw new Error(
-          `AUDIT_DELIVERY_PART_MISMATCH: 分片 ${expected.name} sha256 不符（传输中被改或截断）`,
+          'AUDIT_DELIVERY_PART_MISMATCH: ' + KernelTexts.get('auditDelivery.decode.error.5', { arg0: String(expected.name) }),
         );
       }
       chunks.push(Buffer.from(actual));
@@ -202,15 +203,15 @@ export class AuditDeliveries {
     }
     if (byName.size > 0) {
       throw new Error(
-        `AUDIT_DELIVERY_PART_MISMATCH: manifest 之外多出分片 ${[...byName.keys()].join(', ')}`,
+        'AUDIT_DELIVERY_PART_MISMATCH: ' + KernelTexts.get('auditDelivery.decode.error.6', { arg0: String([...byName.keys()].join(', ')) }),
       );
     }
     // TS 5.7 收窄：concat/decipher/gunzip 的产物泛型不同，统一放宽到 ArrayBufferLike 视图。
     let body: Buffer<ArrayBufferLike> = Buffer.concat(chunks);
     if (body.length !== manifest.payloadBytes) {
       throw new Error(
-        `AUDIT_DELIVERY_PART_MISMATCH: 还原后总字节数不符` +
-          `（期望 ${String(manifest.payloadBytes)}，实际 ${String(body.length)}）`,
+        'AUDIT_DELIVERY_PART_MISMATCH: ' + KernelTexts.get('auditDelivery.decode.error.7') +
+          KernelTexts.get('auditDelivery.decode.error.8', { arg0: String(manifest.payloadBytes), arg1: String(body.length) }),
       );
     }
     if (manifest.encoding.encrypted) {
@@ -224,7 +225,7 @@ export class AuditDeliveries {
       parsed = JSON.parse(body.toString('utf8')) as unknown;
     } catch (error) {
       throw new Error(
-        `AUDIT_DELIVERY_MALFORMED: 还原内容不是合法 JSON（${ErrorMessage.of(error)}）`,
+        'AUDIT_DELIVERY_MALFORMED: ' + KernelTexts.get('auditDelivery.decode.error.9', { arg0: String(ErrorMessage.of(error)) }),
       );
     }
     const digest = createHash('sha256')
@@ -232,7 +233,7 @@ export class AuditDeliveries {
       .digest('hex');
     if (digest !== manifest.contentDigest) {
       throw new Error(
-        'AUDIT_DELIVERY_DIGEST_MISMATCH: 还原对象的内容摘要与清单不符——交付物在编码层之外被改写',
+        'AUDIT_DELIVERY_DIGEST_MISMATCH: ' + KernelTexts.get('auditDelivery.decode.error.10'),
       );
     }
     return parsed as AuditDeliveryPayload;
@@ -279,10 +280,10 @@ export class AuditDeliveries {
   ): Buffer {
     const kdf = manifest.encoding.kdf;
     if (passphrase === undefined) {
-      throw new Error('AUDIT_DELIVERY_AUTH_FAILED: 交付物已加密，需要提供口令（--passphrase）');
+      throw new Error('AUDIT_DELIVERY_AUTH_FAILED: ' + KernelTexts.get('auditDelivery.decrypt.error.1'));
     }
     if (kdf === undefined || manifest.encoding.cipher !== 'aes-256-gcm') {
-      throw new Error('AUDIT_DELIVERY_MALFORMED: 加密交付缺少 KDF 参数或密码套件声明');
+      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + KernelTexts.get('auditDelivery.decrypt.error.2'));
     }
     // 2026-11-07 审计 P2：KDF 参数来自外部 manifest，未校验会让 scrypt 收到字符串/巨大 N
     // （TypeError 或内存 DoS）或极短盐。全部按交互级合理区间 fail-closed 校验。
@@ -299,11 +300,11 @@ export class AuditDeliveries {
       kdf.p > 16 ||
       typeof kdf.salt !== 'string'
     ) {
-      throw new Error('AUDIT_DELIVERY_MALFORMED: KDF 参数非法（N/r/p 越界或 salt 缺失）');
+      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + KernelTexts.get('auditDelivery.decrypt.error.3'));
     }
     const salt = Buffer.from(kdf.salt, 'base64');
     if (salt.length < 8) {
-      throw new Error('AUDIT_DELIVERY_MALFORMED: KDF salt 过短（至少 8 字节）');
+      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + KernelTexts.get('auditDelivery.decrypt.error.4'));
     }
     const iv = body.subarray(0, IV_BYTES);
     const tag = body.subarray(IV_BYTES, IV_BYTES + AUTH_TAG_BYTES);
@@ -319,7 +320,7 @@ export class AuditDeliveries {
       decipher.setAuthTag(tag);
       return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
     } catch {
-      throw new Error('AUDIT_DELIVERY_AUTH_FAILED: 口令错误或密文被改（GCM 认证失败）');
+      throw new Error('AUDIT_DELIVERY_AUTH_FAILED: ' + KernelTexts.get('auditDelivery.decrypt.error.5'));
     }
   }
 

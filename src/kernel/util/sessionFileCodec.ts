@@ -1,4 +1,5 @@
-/**
+
+import { KernelTexts } from './kernelTexts.ts';/**
  * 会话存档文件名编解码（2026-10-25，修桌面「创建检查点失败: ENOENT」）。
  *
  * ## 为什么需要
@@ -35,7 +36,7 @@ export class SessionFileCodec {
       : sessionId;
     if (encoded.length > 200) {
       throw new Error(
-        `sessionId 过长：编码后 ${String(encoded.length)} 字节（上限 200）；请使用短 id 或哈希后再落盘`,
+        KernelTexts.get('sessionFileCodec.encode.error.1', { arg0: String(encoded.length) }),
       );
     }
     return encoded;

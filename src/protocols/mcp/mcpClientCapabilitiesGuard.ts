@@ -8,6 +8,7 @@
 import type { McpClientCapabilities, McpInputRequests } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpError } from './mcpError.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 输入方法 → 所需客户端能力键。 */
 const REQUIRED_BY_METHOD: Readonly<Record<string, keyof McpClientCapabilities>> = {
@@ -37,7 +38,7 @@ export class McpClientCapabilitiesGuard {
       if (key === undefined) {
         throw new McpError(
           McpProtocol.ERROR_INVALID_PARAMS,
-          `不支持的 MRTR 输入方法: ${request.method}`,
+          KernelTexts.get('mcpClientCapabilitiesGuard.assertDeclared.error.1', { arg0: String(request.method) }),
         );
       }
       if (!McpClientCapabilitiesGuard.declared(capabilities[key])) {
@@ -47,7 +48,7 @@ export class McpClientCapabilitiesGuard {
     if (Object.keys(required).length > 0) {
       throw new McpError(
         McpProtocol.ERROR_MISSING_CLIENT_CAPABILITY,
-        '客户端未声明处理该输入请求所需的能力',
+        KernelTexts.get('mcpClientCapabilitiesGuard.assertDeclared.error.2'),
         { requiredCapabilities: required },
       );
     }

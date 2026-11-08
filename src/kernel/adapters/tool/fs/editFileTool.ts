@@ -20,6 +20,7 @@ import { StringReplaceEditor } from './stringReplaceEditor.ts';
 import type { StringReplaceOutcome } from './stringReplaceEditor.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 输出预览最多回显的行数（够模型确认改对了，又不至于把上下文撑大）。 */
 const MAX_PREVIEW_LINES = 6;
@@ -99,8 +100,8 @@ export class EditFileTool {
         callId: call.id,
         ok: false,
         error:
-          `路径越界: "${relative}" 不在工作区内。工作区根目录为 ${root}，` +
-          '请改用相对此根目录的路径。',
+          KernelTexts.get('editFileTool.handle.error.1', { arg0: String(relative), arg1: String(root) }) +
+          KernelTexts.get('editFileTool.handle.error.2'),
       };
     }
     const absolute = resolve(root, relative);
@@ -152,7 +153,7 @@ export class EditFileTool {
   ): Promise<ToolResult> {
     const current = await lease.read();
     if (current === undefined) {
-      return { callId: call.id, ok: false, error: `${relative} 已不存在（edit 只改已存在的文件）` };
+      return { callId: call.id, ok: false, error: KernelTexts.get('editFileTool.editWithin.error.1', { arg0: String(relative) }) };
     }
     const baseText = ledger.baselineTextOf(absolute, owner);
     const baseHash = ledger.baselineOf(absolute, owner);
@@ -181,7 +182,7 @@ export class EditFileTool {
     if (!outcome.ok) {
       const conflict = this.mergeConflict(relative, merged, intent, current, outcome);
       if (conflict !== undefined) return { callId: call.id, ok: false, error: conflict };
-      return { callId: call.id, ok: false, error: `${relative}: ${outcome.error ?? '替换失败'}` };
+      return { callId: call.id, ok: false, error: `${relative}: ${outcome.error ?? KernelTexts.get('editFileTool.editWithin.error.2')}` };
     }
     const next = outcome.content ?? '';
     if (next === current) {
@@ -189,8 +190,8 @@ export class EditFileTool {
         callId: call.id,
         ok: true,
         output:
-          `无变化: ${relative} 替换后内容与原文件逐字节相同（new_string 与 old_string 等价），未写盘。` +
-          '若本意是修改，请检查 new_string 是否真的不同。',
+          KernelTexts.get('editFileTool.editWithin.output.1', { arg0: String(relative) }) +
+          KernelTexts.get('editFileTool.editWithin.output.2'),
       };
     }
     await lease.backup();
@@ -237,13 +238,13 @@ export class EditFileTool {
           ok: false,
           error:
             this.staleMessage(relative, absolute, current, ledger, owner) ??
-            `${relative}: ${baseOutcome.error ?? '替换失败'}`,
+            `${relative}: ${baseOutcome.error ?? KernelTexts.get('editFileTool.editWithBaseline.error.1')}`,
         };
       }
       return {
         callId: call.id,
         ok: false,
-        error: `${relative}: ${baseOutcome.error ?? '替换失败'}`,
+        error: `${relative}: ${baseOutcome.error ?? KernelTexts.get('editFileTool.editWithBaseline.error.2')}`,
       };
     }
     const ours = baseOutcome.content ?? '';
@@ -256,7 +257,7 @@ export class EditFileTool {
             ok: false,
             error:
               this.staleMessage(relative, absolute, current, ledger, owner) ??
-              `${relative}: 文件过大，无法自动三方合并`,
+              KernelTexts.get('editFileTool.editWithBaseline.error.3', { arg0: String(relative) }),
           };
         }
         return undefined;
@@ -271,7 +272,7 @@ export class EditFileTool {
       return {
         callId: call.id,
         ok: true,
-        output: `无变化: ${relative} 磁盘现状已包含本次替换（其他会话无重叠修改），未写盘。`,
+        output: KernelTexts.get('editFileTool.editWithBaseline.output.1', { arg0: String(relative) }),
       };
     }
     await lease.backup();
@@ -324,7 +325,7 @@ export class EditFileTool {
       readonly theirs: string;
     }[],
   ): string {
-    return TextMergeConflictMessage.format(relative, '改写', conflicts);
+    return TextMergeConflictMessage.format(relative, KernelTexts.get('editFileTool.conflictMessage.result.1'), conflicts);
   }
 
   /**
@@ -347,9 +348,9 @@ export class EditFileTool {
     if (baseline === undefined) return undefined;
     return FileContentLedger.conflictMessage(
       relative,
-      `你的基线 ${FileContentLedger.shortHash(baseline)}，当前 ${FileContentLedger.shortHash(
+      KernelTexts.get('editFileTool.staleMessage.result.1', { arg0: String(FileContentLedger.shortHash(baseline)), arg1: String(FileContentLedger.shortHash(
         FileContentLedger.hashOf(current),
-      )}`,
+      )) }),
     );
   }
 
@@ -372,9 +373,9 @@ export class EditFileTool {
   ): string | undefined {
     if (!merged) return undefined;
     return (
-      `未改写 ${relative}：等待写锁期间被其他会话/进程修改（${TextDiffSummary.of(before, current)}），` +
-      `且本次替换锚点已不再唯一命中（${outcome.error ?? '未找到 old_string'}）。` +
-      '为避免改错位置，本次写入已被拒绝；请 read_file 重读后用最新内容重试。'
+      KernelTexts.get('editFileTool.mergeConflict.result.1', { arg0: String(relative), arg1: String(TextDiffSummary.of(before, current)) }) +
+      KernelTexts.get('editFileTool.mergeConflict.result.2', { arg0: String(outcome.error ?? KernelTexts.get('editFileTool.mergeConflict.text.1')) }) +
+      KernelTexts.get('editFileTool.mergeConflict.result.3')
     );
   }
 
@@ -398,15 +399,15 @@ export class EditFileTool {
       outcome.matchKind === undefined || outcome.matchKind === 'exact'
         ? ''
         : outcome.matchKind === 'whitespace'
-          ? '［空白折叠匹配］'
-          : '［行号前缀剥离匹配］';
-    const mergeNote = merged ? '［自动合并：文件在等锁期间被其他会话改动，锚点未被触碰］\n' : '';
+          ? KernelTexts.get('editFileTool.kind.text.1')
+          : KernelTexts.get('editFileTool.kind.text.2');
+    const mergeNote = merged ? KernelTexts.get('editFileTool.mergeNote.text.1') : '';
     const head =
       mergeNote +
-      `${count === 1 ? '已替换 1 处' : `已批量替换 ${count} 处`}` +
-      `（首次命中在第 ${outcome.line ?? 1} 行）: ${relative}${kind}`;
+      `${count === 1 ? KernelTexts.get('editFileTool.head.text.1') : KernelTexts.get('editFileTool.head.text.2', { arg0: String(count) })}` +
+      KernelTexts.get('editFileTool.head.text.3', { arg0: String(outcome.line ?? 1), arg1: String(relative), arg2: String(kind) });
     const preview = EditFileTool.previewOf(newText);
-    return preview === '' ? head : `${head}\n替换后片段：\n${preview}`;
+    return preview === '' ? head : KernelTexts.get('editFileTool.report.result.1', { arg0: String(head), arg1: String(preview) });
   }
 
   /**
@@ -420,7 +421,7 @@ export class EditFileTool {
     if (error instanceof LockError) return error.message;
     const detail = ErrorMessage.of(error);
     if (/ENOENT|no such file/i.test(detail)) {
-      return `${relative} 不存在或不可读（edit 只改已存在的文件；新建请用 write_file）`;
+      return KernelTexts.get('editFileTool.readError.result.1', { arg0: String(relative) });
     }
     return detail;
   }
@@ -433,11 +434,11 @@ export class EditFileTool {
    */
   private static previewOf(newText: string): string {
     if (newText === '') {
-      return '（已删除该片段）';
+      return KernelTexts.get('editFileTool.previewOf.result.1');
     }
     const lines = newText.split('\n');
     const shown = lines.slice(0, MAX_PREVIEW_LINES);
-    const suffix = lines.length > shown.length ? `\n… （共 ${lines.length} 行）` : '';
+    const suffix = lines.length > shown.length ? KernelTexts.get('editFileTool.suffix.text.1', { arg0: String(lines.length) }) : '';
     return `${shown.join('\n')}${suffix}`;
   }
 }

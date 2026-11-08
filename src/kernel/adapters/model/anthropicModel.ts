@@ -32,6 +32,7 @@ import { StreamCompleteness } from './streamCompleteness.ts';
 import { ModelResponseFormats } from './modelResponseFormats.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** Anthropic 模型配置。 */
 export interface AnthropicModelConfig {
@@ -85,13 +86,13 @@ export class AnthropicModel implements ModelPort {
       guard?.touch();
       if (!response.ok) {
         // 2026-10-03 修（审计 D1）：裸 `Error` 无 status/retryable 字段，429/5xx 永不重试。
-        throw await ModelHttpErrors.from(response, 'Anthropic 请求失败', request);
+        throw await ModelHttpErrors.from(response, KernelTexts.get('anthropicModel.generate.error.1'), request);
       }
       const payload = await ModelResponseShape.read(response, 'Anthropic');
       ModelResponseShape.requireArrayField(payload.body, 'content', 'Anthropic', payload.text);
       return this.parseOutput(payload.body as AnthropicResponse, request.responseFormat);
     } catch (error) {
-      throw this.guard.wrap(error, guard, 'Anthropic 模型请求');
+      throw this.guard.wrap(error, guard, KernelTexts.get('anthropicModel.generate.error.2'));
     } finally {
       guard?.dispose();
     }
@@ -108,7 +109,7 @@ export class AnthropicModel implements ModelPort {
     try {
       return await this.streamRequest(request, callbacks, guard);
     } catch (error) {
-      throw this.guard.wrap(error, guard, 'Anthropic 模型流式请求');
+      throw this.guard.wrap(error, guard, KernelTexts.get('anthropicModel.stream.error.1'));
     } finally {
       guard?.dispose();
     }
@@ -130,7 +131,7 @@ export class AnthropicModel implements ModelPort {
     guard?.touch();
     if (!response.ok) {
       // 2026-10-03 修（审计 D1）：同 generate 路径，结构化错误让 429/5xx 可重试。
-      throw await ModelHttpErrors.from(response, 'Anthropic 流式请求失败');
+      throw await ModelHttpErrors.from(response, KernelTexts.get('anthropicModel.streamRequest.error.1'));
     }
     const body = response.body;
     if (body === null) {
@@ -430,7 +431,7 @@ export class AnthropicModel implements ModelPort {
           },
         });
       } else {
-        blocks.push({ type: 'text', text: '[图片不可用] 文件内容已不可读，请让用户重新附加。' });
+        blocks.push({ type: 'text', text: KernelTexts.get('anthropicModel.toWireContent.text.1') });
       }
     }
     for (const file of imageFiles) {
@@ -444,7 +445,7 @@ export class AnthropicModel implements ModelPort {
       } else {
         blocks.push({
           type: 'text',
-          text: `[附件不可用] ${file.name}（${file.mediaType}）：文件内容已不可读，请让用户重新附加。`,
+          text: KernelTexts.get('anthropicModel.toWireContent.text.2', { arg0: String(file.name), arg1: String(file.mediaType) }),
         });
       }
     }
@@ -458,10 +459,10 @@ export class AnthropicModel implements ModelPort {
       } else if (file.data === undefined && file.url === undefined) {
         blocks.push({
           type: 'text',
-          text: `[附件不可用] ${file.name}（${file.mediaType}）：文件内容已不可读，请让用户重新附加。`,
+          text: KernelTexts.get('anthropicModel.toWireContent.text.3', { arg0: String(file.name), arg1: String(file.mediaType) }),
         });
       } else {
-        blocks.push({ type: 'text', text: `[附件] ${file.name} (${file.mediaType})` });
+        blocks.push({ type: 'text', text: KernelTexts.get('anthropicModel.toWireContent.text.4', { arg0: String(file.name), arg1: String(file.mediaType) }) });
       }
     }
     return blocks;
@@ -497,9 +498,9 @@ export class AnthropicModel implements ModelPort {
    */
   private toolResultBlocks(message: ModelMessage): AnthropicWireBlock[] {
     const id = message.toolCallId;
-    const text = message.content === '' ? '(无输出)' : message.content;
+    const text = message.content === '' ? KernelTexts.get('anthropicModel.text.text.1') : message.content;
     if (id === undefined || id === '') {
-      return [{ type: 'text', text: `[工具结果缺少 tool_call_id] ${text}` }];
+      return [{ type: 'text', text: KernelTexts.get('anthropicModel.toolResultBlocks.text.1', { arg0: String(text) }) }];
     }
     return [{ type: 'tool_result', tool_use_id: id, content: text }];
   }
@@ -519,7 +520,7 @@ export class AnthropicModel implements ModelPort {
     }
     return {
       arguments: {},
-      parseError: `Anthropic tool_use.input 不是对象（收到 ${input === null ? 'null' : typeof input}），已拒绝执行`,
+      parseError: KernelTexts.get('anthropicModel.toolInputOf.text.1', { arg0: String(input === null ? 'null' : typeof input) }),
     };
   }
 

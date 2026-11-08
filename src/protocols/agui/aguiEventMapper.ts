@@ -21,6 +21,7 @@ import type {
   AgUiToolCallResultEvent,
   AgUiToolCallStartEvent,
 } from './aguiProtocol.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 映射器构造参数。 */
 export interface AgUiEventMapperOptions {
@@ -163,7 +164,7 @@ export class AgUiEventMapper {
         // 2026-11-07 审计 P1-52：只把用户可见的 `【…】` 通知转成 CUSTOM 事件；
         // 内部提示（规划/repo-map）不进入 AG-UI 客户端视图。
         const text = AgUiEventMapper.textOf(payload, 'content');
-        return text.startsWith('【') ? [this.custom('system', payload)] : [];
+        return text.startsWith(KernelTexts.get('common.bracket.openCorner')) ? [this.custom('system', payload)] : [];
       }
       default:
         return [];
@@ -241,7 +242,7 @@ export class AgUiEventMapper {
         type: 'TOOL_CALL_RESULT',
         messageId: `tool-${toolCallId}`,
         toolCallId,
-        content: text === '' ? (ok ? '(无输出)' : '工具执行失败') : text,
+        content: text === '' ? (ok ? KernelTexts.get('aguiEventMapper.toolResultEvents.content.1') : KernelTexts.get('aguiEventMapper.toolResultEvents.content.2')) : text,
         role: 'tool',
         timestamp: Date.now(),
       },

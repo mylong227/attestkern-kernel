@@ -34,18 +34,10 @@
  * 其价值由 `evals/tool-exposure-ab.mjs` 的 token 对照数字度量，**不宣称能力提升**。
  */
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { ToolExposureLexicon } from './toolExposureLexicon.ts';
+import type { ToolCategory } from './toolExposureLexicon.ts';
 
-/** 工具类别：一组语义相近的工具 + 触发它的中英文关键词。 */
-export interface ToolCategory {
-  /** 类别 id（用于 `reason` 与可观测量，须稳定）。 */
-  readonly id: string;
-  /** 中文一句话说明该类别的用途（进 `reason`，供人读）。 */
-  readonly hint: string;
-  /** 触发关键词（中英混排；大小写不敏感）。 */
-  readonly keywords: readonly string[];
-  /** 归属该类别的工具名（未注册的名字会被忽略，不报错）。 */
-  readonly tools: readonly string[];
-}
+export type { ToolCategory } from './toolExposureLexicon.ts';
 
 /** 规划输入。 */
 export interface ToolExposureInput {
@@ -151,231 +143,15 @@ export class ToolExposurePlanner {
   >();
 
   /**
-   * 默认类别表——**照实**登记 `ConfigFactory.build` 默认装配的 33 个工具（实测清单，
-   * 见 `evals/tool-exposure-ab.mjs` 的 `inventory` 段）。关键词中英混排，因为本仓库的任务
-   * 文本常为中文。新增工具若不属于任何类别会**恒可见**，不会因遗漏而被误伤。
+   * 默认类别表——从 `defaults/tool-exposure.json` 读取（词表是数据，不是逻辑）。
+   *
+   * 类别 id 必须稳定（进 `reason` 与可观测量）；工具名必须是 `TOOL_NAMES` 的已登记值，
+   * 词表加载时逐条核对，写错名字即 fail-closed（否则该工具会因「未登记 ⇒ 恒可见」而让
+   * 类别表悄悄失真）。
    */
-  public static readonly DEFAULT_CATEGORIES: readonly ToolCategory[] = [
-    {
-      id: 'files',
-      hint: '工作区文件读写',
-      keywords: [
-        'file',
-        'read',
-        'write',
-        'edit',
-        'patch',
-        'directory',
-        // 「**创建**一个 HTML」这类任务不含「文件/写」二字，却**必然**要落盘。词表若只收
-        // 「文件/写」，`files` 类会被整体延迟，模型连 write_file 都看不见（2026-10-19 鹈鹕
-        // 会话实测：33 → 17，write_file/read_file/apply_patch 全被藏，模型改用 run_code +
-        // `node -e` 写文件，被沙箱连续拒绝 5 次，5.5 分钟零产出）。按本模块「宁可多给不可少给」
-        // 的护栏，创建意向词一律并入本类——多给只是多几百 token，少给是能力损伤。
-        'create',
-        'new',
-        'generate',
-        'html',
-        'svg',
-        'css',
-        '文件',
-        '读',
-        '写',
-        '编辑',
-        '修改',
-        // 单字「改」覆盖口语措辞（「把它改掉」「改动一下」）——2026-10-02 由
-        // `evals/tool-selection-ab.mjs` 实测暴露：这类说法不含「修改」二字，会漏给 edit 工具。
-        // 按本模块「宁可多给不可少给」的护栏，单字偏宽是可接受的代价（成本上升，无能力损伤）。
-        '改',
-        '补丁',
-        '目录',
-        '创建',
-        '新建',
-        '生成',
-        '编写',
-        '写一个',
-        '写个',
-        '绘制',
-        '画一',
-        '画个',
-        '页面',
-        '代码',
-        '源码',
-      ],
-      tools: [
-        TOOL_NAMES.readFile,
-        TOOL_NAMES.writeFile,
-        TOOL_NAMES.edit,
-        TOOL_NAMES.applyPatch,
-        TOOL_NAMES.listDir,
-      ],
-    },
-    {
-      id: 'search',
-      hint: '工作区内容/路径检索',
-      keywords: [
-        'search',
-        'grep',
-        'find',
-        'glob',
-        'match',
-        'regex',
-        '搜索',
-        '查找',
-        '检索',
-        '匹配',
-        '正则',
-      ],
-      tools: [TOOL_NAMES.grep, TOOL_NAMES.glob],
-    },
-    {
-      id: 'exec',
-      hint: '命令与代码执行',
-      keywords: [
-        'run',
-        'test',
-        'build',
-        'command',
-        'shell',
-        'bash',
-        'install',
-        'compile',
-        '运行',
-        '执行',
-        '测试',
-        '构建',
-        '编译',
-        '命令',
-        '脚本',
-        '安装',
-      ],
-      tools: [
-        TOOL_NAMES.shell,
-        TOOL_NAMES.shellInteractive,
-        TOOL_NAMES.shellJob,
-        TOOL_NAMES.runCode,
-      ],
-    },
-    {
-      id: 'web',
-      hint: '在线抓取',
-      keywords: [
-        'http',
-        'https',
-        'url',
-        'web',
-        'fetch',
-        'online',
-        '网页',
-        '抓取',
-        '网址',
-        '链接',
-        '在线',
-        '搜索',
-        'search',
-      ],
-      tools: [TOOL_NAMES.webFetch, TOOL_NAMES.webSearch],
-    },
-    {
-      id: 'visual',
-      hint: '图像、动图与视频的逐帧判读',
-      keywords: [
-        'image',
-        'screenshot',
-        'render',
-        'browser',
-        'chrome',
-        'png',
-        'gif',
-        'video',
-        'mp4',
-        'frame',
-        'motion',
-        '图片',
-        '截图',
-        '渲染',
-        '浏览器',
-        '页面',
-        '动图',
-        '动画',
-        '视频',
-        '逐帧',
-        '转场',
-      ],
-      tools: [
-        TOOL_NAMES.browserScreenshot,
-        TOOL_NAMES.browserAct,
-      ],
-    },
-    {
-      id: 'delegate',
-      hint: '子代理 / 工作流派生',
-      keywords: [
-        'subagent',
-        'delegate',
-        'parallel',
-        'workflow',
-        'worker',
-        '子代理',
-        '委派',
-        '并行',
-        '工作流',
-        '派生',
-      ],
-      tools: [TOOL_NAMES.subagent, TOOL_NAMES.runGoal, TOOL_NAMES.runWorkflow, TOOL_NAMES.delegate],
-    },
-    {
-      id: 'planning',
-      hint: '计划与待办',
-      keywords: ['plan', 'todo', 'steps', 'review', '计划', '待办', '清单', '步骤', '排期', '审查'],
-      tools: [
-        TOOL_NAMES.todoWrite,
-        TOOL_NAMES.todoRead,
-        TOOL_NAMES.planWrite,
-        TOOL_NAMES.planPresent,
-        TOOL_NAMES.planRead,
-        TOOL_NAMES.reviewDiff,
-      ],
-    },
-    {
-      id: 'memory',
-      hint: '跨会话记忆',
-      keywords: [
-        'memory',
-        'remember',
-        'recall',
-        'history',
-        '记忆',
-        '记住',
-        '回忆',
-        '跨会话',
-        '历史',
-      ],
-      tools: [TOOL_NAMES.memorySearch, TOOL_NAMES.remember, TOOL_NAMES.recall],
-    },
-    {
-      id: 'meta',
-      hint: '草图 / 策略 / 检查点等辅助',
-      keywords: [
-        'sketch',
-        'policy',
-        'checkpoint',
-        'rollback',
-        'spill',
-        '草图',
-        '策略',
-        '检查点',
-        '回滚',
-        '外溢',
-        '快照',
-      ],
-      tools: [
-        TOOL_NAMES.sketchWrite,
-        TOOL_NAMES.policyEval,
-        TOOL_NAMES.checkpoint,
-        TOOL_NAMES.rollback,
-      ],
-    },
-  ];
+  public static get DEFAULT_CATEGORIES(): readonly ToolCategory[] {
+    return ToolExposureLexicon.categories();
+  }
 
   /**
    * 解析工具暴露模式（`OMNI_TOOL_EXPOSURE`，**默认 `plan`**）。
@@ -429,7 +205,7 @@ export class ToolExposurePlanner {
         visible: tools,
         deferred: [],
         matchedCategories: [],
-        reason: '无已注册工具 ⇒ 全部可见',
+        reason: ToolExposureLexicon.reason('noTools'),
       };
     }
 
@@ -443,7 +219,7 @@ export class ToolExposurePlanner {
         visible: ToolExposurePlanner.sorted(tools),
         deferred: [],
         matchedCategories: [],
-        reason: `无类别命中 ⇒ 全部 ${tools.length} 个工具可见（fail-safe，不少给）`,
+        reason: ToolExposureLexicon.reason('noCategoryHit', { count: String(tools.length) }),
       };
     }
 
@@ -484,9 +260,13 @@ export class ToolExposurePlanner {
       visible: ToolExposurePlanner.sorted(visible),
       deferred: ToolExposurePlanner.sorted(deferred),
       matchedCategories: matched.map((c) => c.id),
-      reason:
-        `命中类别 [${ids}] ⇒ 保留 ${visible.length}/${tools.length} 个工具` +
-        `（其中 BM25 检索补入 ${retrieved.size} 个；延迟 ${deferred.length} 个，可经 tool_search 找回）`,
+      reason: ToolExposureLexicon.reason('matched', {
+        categories: ids,
+        kept: String(visible.length),
+        total: String(tools.length),
+        supplement: String(retrieved.size),
+        deferred: String(deferred.length),
+      }),
     };
   }
 

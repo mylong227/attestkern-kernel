@@ -1,5 +1,6 @@
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { CommandPolicy } from './commandPolicy.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 策略沙箱选项。 */
 export interface PolicySandboxOptions {
@@ -30,7 +31,7 @@ export class PolicySandbox implements SandboxPort {
   public constructor(options: PolicySandboxOptions) {
     this.policy = new CommandPolicy({
       workspaceRoot: options.workspaceRoot,
-      reasonPrefix: '命中危险命令规则: ',
+      reasonPrefix: KernelTexts.get('policySandbox.constructor.text.1'),
       guidance: true,
       extraPatterns: options.extraPatterns,
     });

@@ -6,6 +6,7 @@ import type { PluginRegistry } from './pluginRegistry.ts';
 import { PluginLoader } from './pluginLoader.ts';
 import type { PluginProfile } from '../../contracts/ports/plugin/pluginProfile.ts';
 import type { ApplyProfileResult } from '../../contracts/ports/plugin/applyProfileResult.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -97,10 +98,10 @@ export class PluginProfileStore {
   /** 保存/更新 profile；返回归一化 id。缺 name/plugins 即抛错（fail-closed）。 */
   public save(profile: PluginProfile): string {
     if (typeof profile.name !== 'string' || profile.name.trim() === '') {
-      throw new Error('profile 必须包含 name');
+      throw new Error(KernelTexts.get('pluginProfileStore.save.error.1'));
     }
     if (!Array.isArray(profile.plugins)) {
-      throw new Error('profile 必须包含 plugins 数组');
+      throw new Error(KernelTexts.get('pluginProfileStore.save.error.2'));
     }
     const id = PluginProfileStore.sanitizeProfileName(profile.name);
     const dir = this.dir();
@@ -225,7 +226,7 @@ export class PluginProfileStore {
     }
     if (missing.length > 0) {
       throw new Error(
-        `无法激活 profile "${profile.name}"：以下插件无法解析：${missing.join(', ')}`,
+        KernelTexts.get('pluginProfileStore.applyProfile.error.1', { arg0: String(profile.name), arg1: String(missing.join(', ')) }),
       );
     }
 

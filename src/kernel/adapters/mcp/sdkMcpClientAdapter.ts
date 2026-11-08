@@ -35,6 +35,7 @@ import type {
 } from '../../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import { McpContentBlocks } from '../../../protocols/mcp/mcpContentBlocks.ts';
 import { log } from '../../util/logger.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 客户端适配器选项。 */
 export interface SdkMcpClientOptions {
@@ -102,7 +103,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
    */
   public async initialize(): Promise<McpInitializeResult> {
     if (this.handshake === undefined) {
-      throw new Error('SDK MCP 客户端尚未握手');
+      throw new Error(KernelTexts.get('sdkMcpClientAdapter.initialize.error.1'));
     }
     return this.handshake;
   }
@@ -238,7 +239,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
    * @param reason 拒绝原因（保留参数语义与手写实现对齐；SDK 不需要显式 reason）。
    * @returns 无返回值。
    */
-  public close(reason = 'MCP 连接已关闭'): void {
+  public close(reason = KernelTexts.get('sdkMcpClientAdapter.close.text.1')): void {
     if (this.closed) {
       return;
     }
@@ -254,7 +255,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
    */
   private async request<T>(call: () => Promise<T>): Promise<T> {
     if (this.closed) {
-      throw new Error('MCP 客户端已关闭');
+      throw new Error(KernelTexts.get('sdkMcpClientAdapter.request.error.1'));
     }
     return await call();
   }

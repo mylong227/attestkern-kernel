@@ -27,6 +27,7 @@ import type { LspDiagnosticReport } from '../../../../contracts/ports/tool/lsp.t
 import { LspDiagnosticsRenderer } from '../lsp/lspDiagnosticsRenderer.ts';
 import { MutationTargets } from './mutationTargets.ts';
 import { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 单次最多检查的目标文件数。 */
 const MAX_CHECKED_FILES = 3;
@@ -130,7 +131,7 @@ export class PostWriteDiagnosticsPort implements ToolPort {
     if (sections.length === 0) {
       return undefined;
     }
-    return `[写后诊断] 本次改动引入了编译/类型错误（自动来自 LSP，无需再跑构建）：\n${sections.join('\n')}`;
+    return KernelTexts.get('postWriteDiagnosticsPort.collect.result.1', { arg0: String(sections.join('\n')) });
   }
 
   /**

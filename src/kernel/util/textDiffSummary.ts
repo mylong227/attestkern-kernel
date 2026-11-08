@@ -1,4 +1,5 @@
-/**
+
+import { KernelTexts } from './kernelTexts.ts';/**
  * 文本差异**摘要**（不是补丁）：给冲突错误一句可行动的话——"从第几行起、增删了多少行"。
  *
  * 为什么不做完整 diff/LCS：冲突文案要短、要稳定、不能把两份大文件都塞回模型上下文；
@@ -13,7 +14,7 @@ export class TextDiffSummary {
    * @returns 一句中文摘要（两文本相同时返回"内容相同"）。
    */
   public static of(before: string, after: string): string {
-    if (before === after) return '内容相同';
+    if (before === after) return KernelTexts.get('textDiffSummary.of.result.1');
     const oldLines = TextDiffSummary.linesOf(before);
     const newLines = TextDiffSummary.linesOf(after);
     let prefix = 0;
@@ -34,10 +35,10 @@ export class TextDiffSummary {
     }
     const removed = oldLines.length - prefix - suffix;
     const added = newLines.length - prefix - suffix;
-    const at = `第 ${String(prefix + 1)} 行起`;
-    if (oldLines.length === 0) return `${at}新增 ${String(added)} 行`;
-    if (newLines.length === 0) return `${at}删除 ${String(removed)} 行`;
-    return `${at} -${String(removed)} 行 / +${String(added)} 行（总行数 ${String(oldLines.length)} → ${String(newLines.length)}）`;
+    const at = KernelTexts.get('textDiffSummary.at.text.1', { arg0: String(prefix + 1) });
+    if (oldLines.length === 0) return KernelTexts.get('textDiffSummary.of.result.2', { arg0: String(at), arg1: String(added) });
+    if (newLines.length === 0) return KernelTexts.get('textDiffSummary.of.result.3', { arg0: String(at), arg1: String(removed) });
+    return KernelTexts.get('textDiffSummary.of.result.4', { arg0: String(at), arg1: String(removed), arg2: String(added), arg3: String(oldLines.length), arg4: String(newLines.length) });
   }
 
   /**

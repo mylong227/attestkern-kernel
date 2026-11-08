@@ -18,6 +18,7 @@ import { McpInputRequiredService } from './mcpInputRequiredService.ts';
 import { McpProtocol, mcpProtocol } from './mcpProtocol.ts';
 import type { ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { mcpToolMapper } from './mcpToolMapper.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 请求处理器签名。 */
 type McpRequestHandler = (
@@ -69,7 +70,7 @@ export class McpMethodService {
   ): Promise<unknown> {
     const handler = this.handlers.get(method);
     if (handler === undefined) {
-      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, `方法不存在: ${method}`);
+      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, KernelTexts.get('mcpMethodService.dispatch.error.1', { arg0: String(method) }));
     }
     return await handler(params, context);
   }
@@ -122,7 +123,7 @@ export class McpMethodService {
    */
   private ping(context: ParsedMcpRequestContext): unknown {
     if (context.modern) {
-      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, '2026-07-28 已移除 ping');
+      throw new McpError(McpProtocol.ERROR_METHOD_NOT_FOUND, KernelTexts.get('mcpMethodService.ping.error.1'));
     }
     return {};
   }
@@ -154,7 +155,7 @@ export class McpMethodService {
   ): Promise<unknown> {
     const name = params['name'];
     if (typeof name !== 'string' || name === '') {
-      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, 'tools/call 缺少 name');
+      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpMethodService.callTool.error.1'));
     }
     const call: ToolCall = { id: Id.id('mcp'), name, arguments: McpMethodService.argumentsOf(params) };
     const decision = await this.input.decide(call, params, context);
@@ -216,11 +217,11 @@ export class McpMethodService {
   private async readResource(params: Record<string, unknown>): Promise<unknown> {
     const uri = params['uri'];
     if (typeof uri !== 'string' || uri === '') {
-      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, 'resources/read 缺少 uri');
+      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpMethodService.readResource.error.1'));
     }
     const backend = this.options.resources;
     if (backend === undefined) {
-      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, '资源不存在或资源后端未配置');
+      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpMethodService.readResource.error.2'));
     }
     const content = await backend.read(uri);
     return {
@@ -262,11 +263,11 @@ export class McpMethodService {
   private async getPrompt(params: Record<string, unknown>): Promise<unknown> {
     const name = params['name'];
     if (typeof name !== 'string' || name === '') {
-      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, 'prompts/get 缺少 name');
+      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpMethodService.getPrompt.error.1'));
     }
     const backend = this.options.prompts;
     if (backend === undefined) {
-      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, '提示模板不存在或后端未配置');
+      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpMethodService.getPrompt.error.2'));
     }
     const text = await backend.get(name, McpMethodService.argumentsOf(params));
     return { description: name, messages: [{ role: 'user', content: { type: 'text', text } }] };

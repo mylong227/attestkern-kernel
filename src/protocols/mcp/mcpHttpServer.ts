@@ -37,6 +37,7 @@ import {
   type McpHttpServerConfig,
   type NormalizedHttpConfig,
 } from './mcpHttpSupport.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * HTTP 服务端选项：与 {@link McpServerOptions} 相同，只是 `transport` 由本类装配。
@@ -191,7 +192,7 @@ export class McpHttpServer {
       try {
         url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
       } catch {
-        this.respondError(response, 400, McpProtocol.ERROR_INVALID_PARAMS, '非法的请求 URL');
+        this.respondError(response, 400, McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpHttpServer.handle.text.1'));
         return;
       }
       if (!McpHttp.matchesHttpPath(url.pathname, this.config.path)) {
@@ -199,7 +200,7 @@ export class McpHttpServer {
           response,
           404,
           McpProtocol.ERROR_INVALID_PARAMS,
-          `未知路径：${url.pathname}（MCP 端点为 ${this.config.path}）`,
+          KernelTexts.get('mcpHttpServer.handle.text.2', { arg0: String(url.pathname), arg1: String(this.config.path) }),
         );
         return;
       }
@@ -216,7 +217,7 @@ export class McpHttpServer {
           response,
           401,
           McpHttpServer.ERROR_INVALID_REQUEST,
-          'unauthorized：需要 Authorization: Bearer <token>（或 ?token=）',
+          KernelTexts.get('mcpHttpServer.handle.text.3'),
         );
         return;
       }
@@ -230,7 +231,7 @@ export class McpHttpServer {
           response,
           405,
           McpProtocol.ERROR_INVALID_PARAMS,
-          `不支持的 HTTP 方法：${request.method ?? '未知'}`,
+          KernelTexts.get('mcpHttpServer.handle.text.4', { arg0: String(request.method ?? KernelTexts.get('mcpHttpServer.handle.text.1_2')) }),
         );
         return;
       }
@@ -238,7 +239,7 @@ export class McpHttpServer {
     } catch (error) {
       log.warn('mcp.http.request_failed', { message: McpHttpServer.messageOf(error) });
       if (!response.headersSent) {
-        this.respondError(response, 500, McpProtocol.ERROR_INTERNAL, 'MCP HTTP 内部错误');
+        this.respondError(response, 500, McpProtocol.ERROR_INTERNAL, KernelTexts.get('mcpHttpServer.handle.text.5'));
       } else if (!response.writableEnded) {
         response.end();
       }
@@ -293,7 +294,7 @@ export class McpHttpServer {
           response,
           400,
           McpProtocol.ERROR_INVALID_PARAMS,
-          'subscriptions/listen 需要 2026-07-28 每请求 _meta',
+          KernelTexts.get('mcpHttpServer.handlePost.text.1'),
         );
         return;
       }
@@ -302,7 +303,7 @@ export class McpHttpServer {
           response,
           406,
           McpHttpServer.ERROR_INVALID_REQUEST,
-          'subscriptions/listen 要求 Accept 允许 text/event-stream',
+          KernelTexts.get('mcpHttpServer.handlePost.text.2'),
         );
         return;
       }
@@ -340,7 +341,7 @@ export class McpHttpServer {
         response,
         415,
         McpHttpServer.ERROR_INVALID_REQUEST,
-        'Content-Type 必须是 application/json',
+        KernelTexts.get('mcpHttpServer.preflightMedia.text.1'),
       );
       return false;
     }
@@ -353,7 +354,7 @@ export class McpHttpServer {
         response,
         406,
         McpHttpServer.ERROR_INVALID_REQUEST,
-        'Accept 必须允许 application/json 或 text/event-stream',
+        KernelTexts.get('mcpHttpServer.preflightMedia.text.2'),
       );
       return false;
     }
@@ -364,7 +365,7 @@ export class McpHttpServer {
         response,
         413,
         McpHttpServer.ERROR_INVALID_REQUEST,
-        `请求体超过 ${this.config.bodyLimitBytes} 字节上限`,
+        KernelTexts.get('mcpHttpServer.preflightMedia.text.3', { arg0: String(this.config.bodyLimitBytes) }),
       );
       return false;
     }
@@ -394,7 +395,7 @@ export class McpHttpServer {
     try {
       parsed = JSON.parse(raw) as unknown;
     } catch {
-      this.respondError(response, 400, McpHttpServer.ERROR_PARSE, '无法解析 JSON 请求体');
+      this.respondError(response, 400, McpHttpServer.ERROR_PARSE, KernelTexts.get('mcpHttpServer.readJsonBody.text.1'));
       return undefined;
     }
     const messages = McpHttp.normalizeHttpMessages(parsed);
@@ -403,7 +404,7 @@ export class McpHttpServer {
         response,
         400,
         McpHttpServer.ERROR_INVALID_REQUEST,
-        '请求体必须是合法的 JSON-RPC 请求、通知或非空批量数组',
+        KernelTexts.get('mcpHttpServer.readJsonBody.text.2'),
       );
       return undefined;
     }
@@ -413,7 +414,7 @@ export class McpHttpServer {
         response,
         400,
         McpHttpServer.ERROR_INVALID_REQUEST,
-        'subscriptions/listen 必须是单独请求，不能放进批量数组',
+        KernelTexts.get('mcpHttpServer.readJsonBody.text.3'),
       );
       return undefined;
     }
@@ -437,7 +438,7 @@ export class McpHttpServer {
         response,
         409,
         McpHttpServer.ERROR_INVALID_REQUEST,
-        `subscriptions/listen 的请求 id ${String(id)} 已有活跃订阅：请为每条订阅使用唯一 id`,
+        KernelTexts.get('mcpHttpServer.handleListen.text.1', { arg0: String(id) }),
       );
       return;
     }
@@ -549,7 +550,7 @@ export class McpHttpServer {
       const timer = setTimeout(() => {
         settle(() =>
           reject(
-            new McpHttpBodyError(`读取请求体超时（${this.config.readTimeoutMs} ms）`, McpHttpServer.HTTP_TIMEOUT),
+            new McpHttpBodyError(KernelTexts.get('mcpHttpServer.timer.result.1', { arg0: String(this.config.readTimeoutMs) }), McpHttpServer.HTTP_TIMEOUT),
           ),
         );
       }, this.config.readTimeoutMs);
@@ -571,7 +572,7 @@ export class McpHttpServer {
         size += chunk.length;
         if (size > this.config.bodyLimitBytes) {
           settle(() =>
-            reject(new McpHttpBodyError(`请求体超过 ${this.config.bodyLimitBytes} 字节上限`, 413)),
+            reject(new McpHttpBodyError(KernelTexts.get('mcpHttpServer.onData.result.1', { arg0: String(this.config.bodyLimitBytes) }), 413)),
           );
           request.resume();
           return;
@@ -582,10 +583,10 @@ export class McpHttpServer {
         settle(() => resolve(Buffer.concat(chunks).toString('utf8')));
       };
       const onError = (error: Error): void => {
-        settle(() => reject(new McpHttpBodyError(`读取请求体失败：${error.message}`, 400)));
+        settle(() => reject(new McpHttpBodyError(KernelTexts.get('mcpHttpServer.onError.result.1', { arg0: String(error.message) }), 400)));
       };
       const onAborted = (): void => {
-        settle(() => reject(new McpHttpBodyError('客户端在请求体读完前断开', 400)));
+        settle(() => reject(new McpHttpBodyError(KernelTexts.get('mcpHttpServer.onAborted.result.1'), 400)));
       };
       request.on('data', onData);
       request.on('end', onEnd);

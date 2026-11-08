@@ -17,6 +17,7 @@ import { ToolExposurePlanner } from '../../src/kernel/core/toolExposurePlanner.t
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
 import type { SessionEvent } from '../../src/index.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
+import { CompactionStateCodec } from '../../src/kernel/context/compactionStateCodec.ts';
 import { SilentEventPort } from '../../src/index.ts';
 import type { ModelMessage } from '../../src/index.ts';
 
@@ -45,7 +46,7 @@ const makeBuilder = (events: readonly SessionEvent[]): { builder: StepContextBui
 
 test('m8-serialization-shortcircuit: 游标复用（同一 state 对象）零编码、不重复写回', async () => {
   const { builder, log } = makeBuilder([]);
-  const encodeSpy = vi.spyOn(ContextCompactor, 'encodeCompactionState');
+  const encodeSpy = vi.spyOn(CompactionStateCodec, 'encode');
   await builder.buildMessages();
   assert.equal(encodeSpy.mock.calls.length, 1); // 首次写回：恰好一次编码
   await builder.buildMessages();
@@ -72,9 +73,9 @@ test('m8-serialization-shortcircuit: 前缀指纹稳态命中零 toolCalls 重�
     },
     { role: 'tool', content: '结果', toolCallId: 'c1' },
   ];
-  const first = ContextCompactor.headFingerprint(messages); // 预热：填充两级身份缓存
+  const first = CompactionStateCodec.headFingerprint(messages); // 预热：填充两级身份缓存
   const spy = vi.spyOn(JSON, 'stringify');
-  const second = ContextCompactor.headFingerprint(messages);
+  const second = CompactionStateCodec.headFingerprint(messages);
   assert.equal(spy.mock.calls.length, 0); // 命中路径零序列化（旧实现每轮对每条 toolCalls 重 stringify）
   spy.mockRestore();
   assert.equal(second, first); // 指纹稳定
@@ -84,7 +85,7 @@ test('m8-serialization-shortcircuit: 前缀指纹稳态命中零 toolCalls 重�
     content: '',
     toolCalls: [{ id: 'c1', name: 'read_file', arguments: { path: 'b.ts' } }],
   };
-  assert.notEqual(ContextCompactor.headFingerprint(messages), first);
+  assert.notEqual(CompactionStateCodec.headFingerprint(messages), first);
 });
 
 test('m8-serialization-shortcircuit: 工具 schema 身份缓存命中零重序列化；undefined/null 语义逐位一致', () => {

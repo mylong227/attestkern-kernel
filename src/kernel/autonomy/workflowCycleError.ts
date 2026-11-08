@@ -1,4 +1,5 @@
 import { OmniError, ErrorCode } from '../../contracts/errors/omniError.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 工作流 DAG 不合法（依赖关系无法拓扑排序 / id 重复 / 依赖悬空）。
@@ -15,8 +16,8 @@ export class WorkflowCycleError extends OmniError {
     super(
       ErrorCode.WORKFLOW_CYCLE,
       detail === undefined
-        ? '工作流 DAG 存在环（依赖关系无法拓扑排序）'
-        : `工作流 DAG 不合法：${detail}`,
+        ? KernelTexts.get('workflowCycleError.constructor.text.1')
+        : KernelTexts.get('workflowCycleError.constructor.text.2', { arg0: String(detail) }),
     );
   }
 }

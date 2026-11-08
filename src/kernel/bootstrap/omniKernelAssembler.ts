@@ -31,6 +31,7 @@ import {
   TeeEventPort,
 } from './omniKernelEventPorts.ts';
 import { log } from '../util/logger.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * OmniKernel 装配器：只负责「把可选能力按 fail-closed 顺序装起来」，不持有句柄状态。
@@ -285,7 +286,7 @@ export class OmniKernelAssembler {
    */
   private static defaultModel(): ModelPort {
     log.warn('embed.model.default_mock', {
-      note: '未注入 model：使用 MockModel（零凭据演示）。真实接入请传 ModelPort（如 OpenAiCompatibleModel / AnthropicModel）。',
+      note: KernelTexts.get('omniKernelAssembler.defaultModel.note.1'),
     });
     return new MockModel();
   }

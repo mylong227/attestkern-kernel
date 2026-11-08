@@ -1,4 +1,5 @@
-/** 观测保留条数上限。 */
+
+import { KernelTexts } from '../../util/kernelTexts.ts';/** 观测保留条数上限。 */
 const MAX_OBSERVATIONS = 80;
 
 /**
@@ -49,7 +50,7 @@ export class BrowserObservations {
         : typeof payload.blockedReason === 'string'
           ? payload.blockedReason
           : 'unknown';
-    BrowserObservations.pushBounded(this.networkFailures, `请求失败：${reason}`);
+    BrowserObservations.pushBounded(this.networkFailures, KernelTexts.get('browserObservations.networkFailure.text.1', { arg0: String(reason) }));
   }
 
   /**
@@ -70,7 +71,7 @@ export class BrowserObservations {
    * @returns 最近 console 行；无输出时为占位文本。
    */
   public consoleOutput(): string {
-    return this.consoleLines.join('\n') || '（无 console 输出）';
+    return this.consoleLines.join('\n') || KernelTexts.get('browserObservations.consoleOutput.result.1');
   }
 
   /**
@@ -78,7 +79,7 @@ export class BrowserObservations {
    * @returns 最近失败请求；无失败时为占位文本。
    */
   public networkOutput(): string {
-    return this.networkFailures.join('\n') || '（无失败请求）';
+    return this.networkFailures.join('\n') || KernelTexts.get('browserObservations.networkOutput.result.1');
   }
 
   /**

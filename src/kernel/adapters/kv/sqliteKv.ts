@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
 import type { KvPort } from '../../../contracts/ports/memory/kv.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** SQLite KV 适配器（node:sqlite）：kv 表持久化，可替换 JSON 文件。 */
 export class SqliteKv implements KvPort {
@@ -59,13 +60,13 @@ export class SqliteKv implements KvPort {
         DatabaseSync: typeof DatabaseSync;
       };
       if (typeof mod?.DatabaseSync !== 'function') {
-        throw new Error('node:sqlite 未导出 DatabaseSync');
+        throw new Error(KernelTexts.get('sqliteKv.loadDatabaseSync.error.1'));
       }
       return mod.DatabaseSync;
     } catch {
       throw new Error(
-        'SqliteKv 需要 node:sqlite 内置模块（Node 22+）。' +
-          '当前 Node 版本不可用；请改用 json-file 后端或升级 Node。',
+        KernelTexts.get('sqliteKv.loadDatabaseSync.error.2') +
+          KernelTexts.get('sqliteKv.loadDatabaseSync.error.3'),
       );
     }
   }

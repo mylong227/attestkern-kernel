@@ -14,6 +14,7 @@ import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
 import { join } from 'node:path';
 import { PluginWorkerSupervisor } from './pluginWorkerSupervisor.ts';
 import { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 带注册能力的工具端口（与 `RegistryToolPort` 的结构子集一致）。 */
 type RegistrarToolPort = ToolPort & {
@@ -113,8 +114,8 @@ export class RemotePlugin implements Plugin {
       this.options.requireOsSandbox ?? process.env['OMNI_PLUGIN_REQUIRE_OS_SANDBOX'] !== '0';
     if (requireSandbox && sandbox?.wrapArgv === undefined && sandbox?.wrapCommand === undefined) {
       throw new Error(
-        'SANDBOX_UNAVAILABLE: 远程插件必须配置 OS 沙箱（wrapArgv/wrapCommand）；' +
-          '请选择 wsl-bwrap / container 沙箱，或显式设置 OMNI_PLUGIN_REQUIRE_OS_SANDBOX=0。',
+        'SANDBOX_UNAVAILABLE: ' + KernelTexts.get('remotePlugin.apply.error.1') +
+          KernelTexts.get('remotePlugin.apply.error.2'),
       );
     }
     this.stopping = false;
@@ -180,11 +181,11 @@ export class RemotePlugin implements Plugin {
     const supervisor = this.supervisor;
     const tools = this.toolPort as RegistrarToolPort;
     if (supervisor === undefined || tools === undefined || typeof tools.register !== 'function') {
-      throw new Error('插件 Worker 尚未就绪（工具端口不支持注册）');
+      throw new Error(KernelTexts.get('remotePlugin.registerTool.error.1'));
     }
     const original = registration.definition.name;
     if (!/^[a-z][a-z0-9_-]*$/u.test(original)) {
-      throw new Error(`INVALID_TOOL: 工具名不合法: ${original}`);
+      throw new Error('INVALID_TOOL: ' + KernelTexts.get('remotePlugin.registerTool.error.2', { arg0: String(original) }));
     }
     // 2026-11-07 审计 P1-53：旧实现 `const prefixed = original`——所谓「前缀」是空操作，
     // 插件工具以裸名进宿主表，注册顺序决定能否抢占 `shell` 等宿主名。现按插件名加前缀。
@@ -265,7 +266,7 @@ export class RemotePlugin implements Plugin {
    */
   private async ensureRestarted(): Promise<void> {
     if (this.stopping) {
-      throw new Error('插件正在停机，拒绝重启');
+      throw new Error(KernelTexts.get('remotePlugin.ensureRestarted.error.1'));
     }
     if (this.restarting !== undefined) {
       return this.restarting;
@@ -283,7 +284,7 @@ export class RemotePlugin implements Plugin {
   private async restart(): Promise<void> {
     if (this.restartAttempts >= this.restartPolicy.maxAttempts) {
       throw new Error(
-        `重启次数已达上限 ${String(this.restartPolicy.maxAttempts)}；插件进入隔离态，等待人工处理`,
+        KernelTexts.get('remotePlugin.restart.error.1', { arg0: String(this.restartPolicy.maxAttempts) }),
       );
     }
     this.restartAttempts += 1;
@@ -294,7 +295,7 @@ export class RemotePlugin implements Plugin {
     await new Promise<void>((resolve) => setTimeout(resolve, delay));
     const supervisor = this.supervisor;
     if (supervisor === undefined) {
-      throw new Error('Worker 监督器未初始化');
+      throw new Error(KernelTexts.get('remotePlugin.restart.error.2'));
     }
     await supervisor.stop();
     await supervisor.start((registration) => this.registerTool(registration));

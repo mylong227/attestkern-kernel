@@ -1,6 +1,7 @@
 import { dirname, join } from 'node:path';
 import type { MediaProcessRunner } from './mediaProcessRunner.ts';
 import type { PathBinaryResolver } from './pathBinaryResolver.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 定位结果。 */
 export interface FfmpegLocation {
@@ -108,8 +109,8 @@ export class FfmpegLocator {
         ffprobePath: undefined,
         version: undefined,
         reason:
-          `配置的 ffmpeg 路径不可用：${configured}（无法执行或不是 ffmpeg）。` +
-          '请修正 media.ffmpegPath，或清空该配置以改用 PATH 自动查找。',
+          KernelTexts.get('ffmpegLocator.compute.reason.1', { arg0: String(configured) }) +
+          KernelTexts.get('ffmpegLocator.compute.reason.2'),
       };
     }
     const ffmpegPath =
@@ -120,9 +121,9 @@ export class FfmpegLocator {
         ffprobePath: undefined,
         version: undefined,
         reason:
-          '未找到本机 ffmpeg：视频抽帧需要 ffmpeg（动画 GIF 不需要）。' +
-          '请安装 ffmpeg 并把其 bin 目录加入 PATH，或配置 media.ffmpegPath / ' +
-          `环境变量 ${ENV_FFMPEG_PATH} 指向可执行文件。`,
+          KernelTexts.get('ffmpegLocator.compute.reason.3') +
+          KernelTexts.get('ffmpegLocator.compute.reason.4') +
+          KernelTexts.get('ffmpegLocator.compute.reason.5', { arg0: String(ENV_FFMPEG_PATH) }),
       };
     }
     const ffprobePath = await this.locateFfprobe(ffmpegPath);
@@ -131,10 +132,10 @@ export class FfmpegLocator {
       ffprobePath,
       version: version ?? (await this.verify(ffmpegPath, FFMPEG_VERSION)),
       reason:
-        `已定位 ffmpeg：${ffmpegPath}` +
+        KernelTexts.get('ffmpegLocator.compute.reason.6', { arg0: String(ffmpegPath) }) +
         (ffprobePath === undefined
-          ? '（未找到 ffprobe，元数据探测将退化到 ffmpeg 输出解析）'
-          : `，ffprobe：${ffprobePath}`),
+          ? KernelTexts.get('ffmpegLocator.compute.reason.7')
+          : KernelTexts.get('ffmpegLocator.compute.reason.1_2', { arg0: String(ffprobePath) })),
     };
   }
 

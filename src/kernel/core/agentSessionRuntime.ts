@@ -11,6 +11,7 @@ import { CancellationToken } from './loop/cancellationToken.ts';
 import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 import type { TurnRunner } from './turnRunner.ts';
 import { log } from '../util/logger.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 会话资源登记结果：登记项 + 回合执行器延迟绑定器。 */
 export interface AgentSessionOpen {
@@ -115,7 +116,7 @@ export class AgentSessionRuntime {
    */
   public reserve(sessionId: string): () => void {
     if (this.has(sessionId)) {
-      throw new Error(`会话 ${sessionId} 已有回合在跑：不允许并发执行（事件历史会互相覆盖）`);
+      throw new Error(KernelTexts.get('agentSessionRuntime.reserve.error.1', { arg0: String(sessionId) }));
     }
     const token: object = {};
     this.reservations.set(sessionId, token);

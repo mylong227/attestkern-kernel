@@ -19,6 +19,7 @@ import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { log } from '../../../util/logger.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 单个候选补丁的评估结果（未跑测试前）。 */
 interface Candidate {
@@ -144,7 +145,7 @@ export class PatchCandidatesTool {
       return {
         callId: call.id,
         ok: false,
-        error: `全部候选在写盘前被淘汰：${invalid.map((item) => `#${String(item.index)} ${item.error}`).join('；')}`,
+        error: KernelTexts.get('patchCandidatesTool.handle.error.1', { arg0: String(invalid.map((item) => `#${String(item.index)} ${item.error}`).join(KernelTexts.get('common.separator.semicolon'))) }),
       };
     }
     const command = this.resolveCommand(root);
@@ -163,11 +164,11 @@ export class PatchCandidatesTool {
         callId: call.id,
         ok: false,
         error:
-          `全部候选均未通过真实测试，工作区已恢复原状：${runs
+          KernelTexts.get('patchCandidatesTool.handle.error.2', { arg0: String(runs
             .map((run) => `#${String(run.index)} ${run.note}`)
-            .join('；')}` +
+            .join(KernelTexts.get('common.separator.semicolon'))) }) +
           (invalid.length > 0
-            ? `；写盘前淘汰：${invalid.map((item) => `#${String(item.index)} ${item.error}`).join('；')}`
+            ? KernelTexts.get('patchCandidatesTool.handle.error.3', { arg0: String(invalid.map((item) => `#${String(item.index)} ${item.error}`).join(KernelTexts.get('common.separator.semicolon'))) })
             : ''),
       };
     }
@@ -180,15 +181,15 @@ export class PatchCandidatesTool {
         (run) =>
           `#${String(run.index)} ${run.passed ? 'PASS' : 'FAIL'}${run.exitCode === null ? '' : ` exit=${String(run.exitCode)}`}${run.timedOut ? ' timeout' : ''}`,
       )
-      .join('；');
+      .join(KernelTexts.get('common.separator.semicolon'));
     return {
       callId: call.id,
       ok: true,
       output:
-        `已选候选 #${String(chosen.index)}（${summary}）\n` +
-        `写回文件：${[...chosen.outputs.keys()].join('、')}\n` +
+        KernelTexts.get('patchCandidatesTool.handle.output.1', { arg0: String(chosen.index), arg1: String(summary) }) +
+        KernelTexts.get('patchCandidatesTool.handle.output.2', { arg0: String([...chosen.outputs.keys()].join(KernelTexts.get('common.separator.ideographicComma'))) }) +
         (invalid.length > 0
-          ? `写盘前淘汰：${invalid.map((item) => `#${String(item.index)} ${item.error}`).join('；')}`
+          ? KernelTexts.get('patchCandidatesTool.handle.output.3', { arg0: String(invalid.map((item) => `#${String(item.index)} ${item.error}`).join(KernelTexts.get('common.separator.semicolon'))) })
           : ''),
     };
   }
@@ -201,15 +202,15 @@ export class PatchCandidatesTool {
   private readCandidates(call: ToolCall): readonly string[] | string {
     const raw = call.arguments['candidates'];
     if (!Array.isArray(raw) || raw.length < 2 || raw.length > 3) {
-      return 'candidates 必须是 2–3 元字符串数组（每项一份 unified diff）';
+      return KernelTexts.get('patchCandidatesTool.readCandidates.result.1');
     }
     const out: string[] = [];
     for (const item of raw) {
       if (typeof item !== 'string' || item.trim() === '') {
-        return '每个候选必须是非空 unified diff 字符串';
+        return KernelTexts.get('patchCandidatesTool.readCandidates.result.2');
       }
       if (item.length > 128 * 1024) {
-        return '单个候选补丁超过 128 KiB 上限';
+        return KernelTexts.get('patchCandidatesTool.readCandidates.result.3');
       }
       out.push(item);
     }
@@ -231,24 +232,24 @@ export class PatchCandidatesTool {
     patch: string,
   ): Promise<Candidate | string> {
     const parsed = new PatchApplier().parseFiles(patch);
-    if (!parsed.ok) return `解析失败：${parsed.error}`;
+    if (!parsed.ok) return KernelTexts.get('patchCandidatesTool.prepareCandidate.result.1', { arg0: String(parsed.error) });
     const targets = parsed.files.map((file) => file.targetFile).filter((target) => target !== '');
-    if (targets.length === 0) return '缺少 +++ 目标文件';
+    if (targets.length === 0) return KernelTexts.get('patchCandidatesTool.prepareCandidate.result.2');
     const originals = new Map<string, string | undefined>();
     for (const target of targets) {
-      if (!guard.isInside(target)) return `路径越界：${target}`;
+      if (!guard.isInside(target)) return KernelTexts.get('patchCandidatesTool.prepareCandidate.result.3', { arg0: String(target) });
       const absolute = resolve(root, target);
       try {
         originals.set(target, existsSync(absolute) ? await readFile(absolute, 'utf8') : undefined);
       } catch (error) {
-        return `读取目标失败：${target}（${ErrorMessage.of(error)}）`;
+        return KernelTexts.get('patchCandidatesTool.prepareCandidate.result.4', { arg0: String(target), arg1: String(ErrorMessage.of(error)) });
       }
     }
     const applied = new PatchApplier().applyMany(
       new Map([...originals].map(([target, content]) => [target, content ?? ''])),
       patch,
     );
-    if (!applied.ok) return `应用失败：${applied.error}`;
+    if (!applied.ok) return KernelTexts.get('patchCandidatesTool.prepareCandidate.result.5', { arg0: String(applied.error) });
     const outputs = new Map<string, string>();
     let size = 0;
     for (const output of applied.outputs) {
@@ -267,7 +268,7 @@ export class PatchCandidatesTool {
     return (
       this.policy ??
       SelfVerifyPolicy.forWorkspace(root) ??
-      '仓库没有可探测的测试命令；请启用 selfVerify 或配置测试命令'
+      KernelTexts.get('patchCandidatesTool.resolveCommand.result.1')
     );
   }
 
@@ -292,7 +293,7 @@ export class PatchCandidatesTool {
         passed: false,
         exitCode: null,
         timedOut: true,
-        note: '总测试预算耗尽，未运行',
+        note: KernelTexts.get('patchCandidatesTool.runCandidate.note.1'),
       };
     }
     const coordinator = WorkspaceFileCoordinator.of(root);
@@ -327,10 +328,10 @@ export class PatchCandidatesTool {
             exitCode: outcome.exitCode,
             timedOut: outcome.timedOut,
             note: passed
-              ? '测试通过'
+              ? KernelTexts.get('patchCandidatesTool.runCandidate.note.2')
               : outcome.timedOut
-                ? `超时（${String(timeoutMs)}ms）`
-                : `失败（exit=${String(outcome.exitCode ?? 'null')}，aborted=${String(outcome.aborted)}，overflowed=${String(outcome.overflowed)}）`,
+                ? KernelTexts.get('patchCandidatesTool.runCandidate.note.3', { arg0: String(timeoutMs) })
+                : KernelTexts.get('patchCandidatesTool.runCandidate.note.4', { arg0: String(outcome.exitCode ?? 'null'), arg1: String(outcome.aborted), arg2: String(outcome.overflowed) }),
           };
         } finally {
           await this.restore(root, candidate, leases);
@@ -342,7 +343,7 @@ export class PatchCandidatesTool {
         passed: false,
         exitCode: null,
         timedOut: false,
-        note: `未运行：${ErrorMessage.of(error)}`,
+        note: KernelTexts.get('patchCandidatesTool.runCandidate.note.5', { arg0: String(ErrorMessage.of(error)) }),
       };
     }
   }
@@ -400,7 +401,7 @@ export class PatchCandidatesTool {
           `candidate patch (${String(candidate.size)} chars changed):\n` +
           candidate.patch.slice(0, 8_000),
         questions: {
-          passTest: { kind: 'noul', instructions: '这份候选补丁会跑通既有测试吗？' },
+          passTest: { kind: 'noul', instructions: KernelTexts.get('patchCandidatesTool.response.text.1') },
         },
       });
       if (!response.available) return undefined;
@@ -428,15 +429,15 @@ export class PatchCandidatesTool {
   ): Promise<string | undefined> {
     for (const [target] of candidate.outputs) {
       const lease = leases.get(resolve(root, target));
-      if (lease === undefined) return `目标未持锁: ${target}`;
+      if (lease === undefined) return KernelTexts.get('patchCandidatesTool.writeOutputs.result.1', { arg0: String(target) });
       const current = await lease.read();
       if (current !== candidate.originals.get(target)) {
-        return `目标 ${target} 在候选计算后被修改，已放弃写入（请重读后重发候选）`;
+        return KernelTexts.get('patchCandidatesTool.writeOutputs.result.2', { arg0: String(target) });
       }
     }
     for (const [target, content] of candidate.outputs) {
       const lease = leases.get(resolve(root, target));
-      if (lease === undefined) return `目标未持锁: ${target}`;
+      if (lease === undefined) return KernelTexts.get('patchCandidatesTool.writeOutputs.result.3', { arg0: String(target) });
       await lease.write(content);
     }
     return undefined;
@@ -457,7 +458,7 @@ export class PatchCandidatesTool {
     for (const [target, content] of candidate.originals) {
       const lease = leases.get(resolve(root, target));
       try {
-        if (lease === undefined) throw new Error(`目标未持锁: ${target}`);
+        if (lease === undefined) throw new Error(KernelTexts.get('patchCandidatesTool.restore.error.1', { arg0: String(target) }));
         if (content === undefined) {
           await lease.remove();
         } else {
@@ -492,15 +493,15 @@ export class PatchCandidatesTool {
       await coordinator.withWriteMany(absolutes, async (leases) => {
         for (const [target] of chosen.outputs) {
           const lease = leases.get(resolve(root, target));
-          if (lease === undefined) throw new Error(`目标未持锁: ${target}`);
+          if (lease === undefined) throw new Error(KernelTexts.get('patchCandidatesTool.applyChosen.error.1', { arg0: String(target) }));
           if ((await lease.read()) !== chosen.originals.get(target)) {
-            throw new Error(`目标 ${target} 在候选验证期间被其他会话修改，已放弃写回`);
+            throw new Error(KernelTexts.get('patchCandidatesTool.applyChosen.error.2', { arg0: String(target) }));
           }
         }
         try {
           for (const [target, content] of chosen.outputs) {
             const lease = leases.get(resolve(root, target));
-            if (lease === undefined) throw new Error(`目标未持锁: ${target}`);
+            if (lease === undefined) throw new Error(KernelTexts.get('patchCandidatesTool.applyChosen.error.3', { arg0: String(target) }));
             await lease.backup();
             await lease.write(content);
           }
@@ -516,7 +517,7 @@ export class PatchCandidatesTool {
       }
       return { ok: true };
     } catch (error) {
-      return { ok: false, error: `写回候选失败: ${ErrorMessage.of(error)}` };
+      return { ok: false, error: KernelTexts.get('patchCandidatesTool.applyChosen.error.4', { arg0: String(ErrorMessage.of(error)) }) };
     }
   }
 

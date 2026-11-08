@@ -25,6 +25,7 @@ import type {
   RuntimeTelemetryPort,
 } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
 import type { EvolutionSignal, EvolutionSignalSourcePort } from '../../contracts/ports/runtime/evolution.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 信号采集器选项。 */
 export interface EvolutionSignalCollectorOptions {
@@ -132,7 +133,7 @@ export class EvolutionSignalCollector implements EvolutionSignalSourcePort {
     return {
       kind: 'success',
       key,
-      evidence: `composition pass: ${key}（operator=${row.operator}）`,
+      evidence: KernelTexts.get('evolutionSignalCollector.successSignal.evidence.1', { arg0: String(key), arg1: String(row.operator) }),
       provenance: row.provenance,
       success: { combination },
     };

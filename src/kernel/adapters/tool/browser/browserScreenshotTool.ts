@@ -64,6 +64,7 @@ import type {
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 会话接缝：只暴露本工具要用的两个方法，便于测试注入假实现（不真起浏览器）。 */
 export interface ScreenshotSession {
@@ -138,11 +139,19 @@ export class BrowserScreenshotTool {
         },
         width: {
           type: 'number',
-          description: `视口宽（${String(64)}-${String(4096)}，默认 1280）。`,
+          description: ToolTexts.parameter(TOOL_NAMES.browserScreenshot, 'width', {
+            min: String(BrowserScreenshotTool.MIN_DIMENSION),
+            max: String(BrowserScreenshotTool.MAX_DIMENSION),
+            default: String(BrowserScreenshotTool.DEFAULT_WIDTH),
+          }),
         },
         height: {
           type: 'number',
-          description: `视口高（${String(64)}-${String(4096)}，默认 800）。`,
+          description: ToolTexts.parameter(TOOL_NAMES.browserScreenshot, 'height', {
+            min: String(BrowserScreenshotTool.MIN_DIMENSION),
+            max: String(BrowserScreenshotTool.MAX_DIMENSION),
+            default: String(BrowserScreenshotTool.DEFAULT_HEIGHT),
+          }),
         },
         full_page: {
           type: 'boolean',
@@ -150,7 +159,10 @@ export class BrowserScreenshotTool {
         },
         wait_ms: {
           type: 'number',
-          description: `加载完成后的额外等待毫秒数（默认 ${String(500)}，上限 ${String(20_000)}），给动画/异步渲染留时间。`,
+          description: ToolTexts.parameter(TOOL_NAMES.browserScreenshot, 'wait_ms', {
+            default: String(BrowserScreenshotTool.DEFAULT_WAIT_MS),
+            max: String(BrowserScreenshotTool.MAX_WAIT_MS),
+          }),
         },
       },
       required: ['url'],
@@ -361,8 +373,8 @@ export class BrowserScreenshotTool {
         callId: call.id,
         ok: false,
         error:
-          `截图 ${String(shot.png.byteLength)} 字节，超过单张上限 ${String(BrowserScreenshotTool.MAX_IMAGE_BYTES)} 字节。` +
-          '请改小 width/height 或关闭 full_page 后重试。',
+          KernelTexts.get('browserScreenshotTool.shoot.error.1', { arg0: String(shot.png.byteLength), arg1: String(BrowserScreenshotTool.MAX_IMAGE_BYTES) }) +
+          KernelTexts.get('browserScreenshotTool.shoot.error.2'),
       };
     }
     try {
@@ -372,7 +384,7 @@ export class BrowserScreenshotTool {
       return {
         callId: call.id,
         ok: false,
-        error: `截图写入失败: ${BrowserScreenshotTool.detailOf(error)}`,
+        error: KernelTexts.get('browserScreenshotTool.shoot.error.3', { arg0: String(BrowserScreenshotTool.detailOf(error)) }),
       };
     }
     const attachment = await this.attachmentOf(target.relative, shot);
@@ -426,9 +438,9 @@ export class BrowserScreenshotTool {
     return {
       file: attachment,
       note:
-        `\n送入模型的是压缩版（${String(outcome.width)}×${String(outcome.height)}，` +
-        `${String(outcome.bytes.byteLength)} 字节）；原图 ${String(shot.png.byteLength)} 字节仍在 ${relative}，` +
-        '需要看细节时可用 view_image 放大。',
+        KernelTexts.get('browserScreenshotTool.attachmentOf.note.1', { arg0: String(outcome.width), arg1: String(outcome.height) }) +
+        KernelTexts.get('browserScreenshotTool.attachmentOf.note.2', { arg0: String(outcome.bytes.byteLength), arg1: String(shot.png.byteLength), arg2: String(relative) }) +
+        KernelTexts.get('browserScreenshotTool.attachmentOf.note.3'),
     };
   }
 
@@ -490,11 +502,11 @@ export class BrowserScreenshotTool {
       };
     }
     if (isAbsolute(requested)) {
-      return { error: `output_path 必须是相对工作区的路径，收到绝对路径: ${requested}` };
+      return { error: KernelTexts.get('browserScreenshotTool.resolveOutputPath.error.1', { arg0: String(requested) }) };
     }
     if (!new WorkspaceGuard(root).isInside(requested)) {
       return {
-        error: `路径越界: "${requested}" 不在工作区内。工作区根目录为 ${root}，请改用相对此根目录的路径。`,
+        error: KernelTexts.get('browserScreenshotTool.resolveOutputPath.error.2', { arg0: String(requested), arg1: String(root) }),
       };
     }
     const absolute = resolve(root, requested);
@@ -512,10 +524,10 @@ export class BrowserScreenshotTool {
    */
   private static checkScheme(url: string): string {
     if (url === '') {
-      return '缺少 url 参数';
+      return KernelTexts.get('browserScreenshotTool.checkScheme.result.1');
     }
     if (!/^(https?|data):/i.test(url)) {
-      return `不支持的地址协议（仅 http/https/data）: ${url}`;
+      return KernelTexts.get('browserScreenshotTool.checkScheme.result.2', { arg0: String(url) });
     }
     return '';
   }
@@ -553,9 +565,9 @@ export class BrowserScreenshotTool {
    */
   private static describe(relative: string, shot: ScreenshotResult, note = ''): string {
     return (
-      `已截图 ${shot.finalUrl}（${String(shot.width)}×${String(shot.height)}，${String(shot.png.byteLength)} 字节）` +
-      `，已保存到 ${relative}。图片已作为附件随本轮工具结果送入模型；` +
-      '若当前模型不支持图像输入，则只能看到本行说明。' +
+      KernelTexts.get('browserScreenshotTool.describe.result.1', { arg0: String(shot.finalUrl), arg1: String(shot.width), arg2: String(shot.height), arg3: String(shot.png.byteLength) }) +
+      KernelTexts.get('browserScreenshotTool.describe.result.2', { arg0: String(relative) }) +
+      KernelTexts.get('browserScreenshotTool.describe.result.3') +
       note
     );
   }
@@ -575,9 +587,9 @@ export class BrowserScreenshotTool {
     const kind = BrowserAvailability.classifyError(error);
     const label = BrowserScreenshotTool.labelOf(kind);
     if (label === '') {
-      return `网页截图失败: ${detail}`;
+      return KernelTexts.get('browserScreenshotTool.failure.result.1', { arg0: String(detail) });
     }
-    return `网页截图失败（${label}）: ${detail}。${BrowserAvailability.advice(kind)}`;
+    return KernelTexts.get('browserScreenshotTool.failure.result.2', { arg0: String(label), arg1: String(detail), arg2: String(BrowserAvailability.advice(kind)) });
   }
 
   /**
@@ -589,11 +601,11 @@ export class BrowserScreenshotTool {
   private static labelOf(kind: ReturnType<typeof BrowserAvailability.classifyError>): string {
     switch (kind) {
       case 'chrome-missing':
-        return '未安装浏览器';
+        return KernelTexts.get('browserScreenshotTool.labelOf.result.1');
       case 'cdp-unreachable':
-        return 'CDP 端点不可达';
+        return KernelTexts.get('browserScreenshotTool.labelOf.result.2');
       case 'cdp-timeout':
-        return '浏览器无响应或探测超时';
+        return KernelTexts.get('browserScreenshotTool.labelOf.result.3');
       default:
         return '';
     }

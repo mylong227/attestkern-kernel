@@ -1,4 +1,5 @@
-/**
+
+import { KernelTexts } from '../util/kernelTexts.ts';/**
  * 技能包静态权限扫描（商业化路线图 **H1** 分级的第一条腿）。
  *
  * ## 它扫什么
@@ -80,7 +81,7 @@ const RULES: readonly ScanRule[] = [
     capability: 'process',
     severity: 'high',
     pattern: /\b(child_process|execSync|spawnSync|execFileSync|\bspawn\s*\(|\bexec\s*\()/,
-    reason: '起进程 / 执行外部命令（可绕过一切包内约束）',
+    reason: KernelTexts.get('packStaticScanner.RULES.reason.1'),
     stringOk: true,
   },
   // 写文件：包能改工作区就是"数据面"风险。
@@ -89,7 +90,7 @@ const RULES: readonly ScanRule[] = [
     severity: 'high',
     pattern:
       /\b(writeFile|writeFileSync|appendFile|appendFileSync|rmSync|unlinkSync|mkdirSync|renameSync)\b/,
-    reason: '写 / 删 / 改文件系统',
+    reason: KernelTexts.get('packStaticScanner.RULES.reason.2'),
     stringOk: false,
   },
   // 出网：数据外流与 SSRF 面。
@@ -97,7 +98,7 @@ const RULES: readonly ScanRule[] = [
     capability: 'network',
     severity: 'high',
     pattern: /\b(fetch\s*\(|https?\.request|https?\.get|net\.connect|WebSocket\s*\()/,
-    reason: '网络出站（数据外流 / SSRF 面）',
+    reason: KernelTexts.get('packStaticScanner.RULES.reason.3'),
     stringOk: false,
   },
   // 动态求值：静态扫描对它天然无力，故一旦出现就是"不能评为 A"的硬信号。
@@ -105,7 +106,7 @@ const RULES: readonly ScanRule[] = [
     capability: 'eval',
     severity: 'critical',
     pattern: /\b(eval\s*\(|new\s+Function\s*\()/,
-    reason: '动态求值：静态扫描不可覆盖其行为（可构造任意代码）',
+    reason: KernelTexts.get('packStaticScanner.RULES.reason.4'),
     stringOk: false,
   },
   // 读环境变量：凭据泄露面。
@@ -113,7 +114,7 @@ const RULES: readonly ScanRule[] = [
     capability: 'env',
     severity: 'medium',
     pattern: /\bprocess\.env\b/,
-    reason: '读取环境变量（可能触及凭据）',
+    reason: KernelTexts.get('packStaticScanner.RULES.reason.5'),
     stringOk: false,
   },
   // 包外绝对路径：越过"包内自包含"的边界。
@@ -122,7 +123,7 @@ const RULES: readonly ScanRule[] = [
     capability: 'abs-path',
     severity: 'medium',
     pattern: /(?:^|[^\w])\/(?:etc|root|home|var|usr)\//,
-    reason: '引用包外系统绝对路径（越过自包含边界）',
+    reason: KernelTexts.get('packStaticScanner.RULES.reason.6'),
     stringOk: true,
   },
   // 原生扩展：二进制不在词法扫描与沙箱 JS 语义的覆盖范围内。
@@ -131,7 +132,7 @@ const RULES: readonly ScanRule[] = [
     capability: 'native-addon',
     severity: 'critical',
     pattern: /\.node\b|node-gyp|binding\.gyp/,
-    reason: '原生扩展：二进制行为不受本仓扫描与沙箱约束',
+    reason: KernelTexts.get('packStaticScanner.RULES.reason.7'),
     stringOk: true,
   },
 ];
@@ -160,7 +161,7 @@ export class PackStaticScanner {
           severity: 'critical',
           file,
           line: 1,
-          reason: '包内含原生扩展文件（二进制行为不受本仓扫描与沙箱约束）',
+          reason: KernelTexts.get('packStaticScanner.scan.reason.1'),
           snippet: file,
         });
       }

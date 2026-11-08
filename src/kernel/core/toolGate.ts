@@ -12,6 +12,7 @@ import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts
 import type { ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 提权沙箱默认 fail-closed：未显式注入 elevatedSandbox 时一律拒绝升级，绝不静默全放行
@@ -29,7 +30,7 @@ export const FAIL_CLOSED_ELEVATED_SANDBOX: SandboxPort = {
   async check(_action: SandboxAction): Promise<SandboxDecision> {
     return {
       allowed: false,
-      reason: '平台不支持的沙箱后端: 提权沙箱未注入，默认 fail-closed 拒绝升级',
+      reason: KernelTexts.get('toolGate.check.reason.1'),
       category: 'os',
     };
   },
@@ -160,7 +161,7 @@ export class ToolGate implements ToolGatePort {
     // 每动作意图授权（正交于审批/沙箱/RBAC）：默认 shadow 只记高风险；enforce 才拒绝。
     const intent = this.intentPolicy.evaluate(call);
     if (!intent.allow) {
-      return { callId: call.id, ok: false, error: intent.reason ?? '意图策略拒绝该动作' };
+      return { callId: call.id, ok: false, error: intent.reason ?? KernelTexts.get('toolGate.gate.error.1') };
     }
     const denialReason = await this.denialReason(call, sessionId);
     if (denialReason !== undefined) {
@@ -201,16 +202,16 @@ export class ToolGate implements ToolGatePort {
     if (this.planMode && MUTATING_TOOLS.has(call.name)) {
       if (this.plan === undefined) {
         return (
-          `plan mode 已开启但计划端口未注入：写类工具（${call.name}）fail-closed 拒绝` +
-          '（修复计划端口接线，或关闭 plan mode）'
+          KernelTexts.get('toolGate.denialReason.result.1', { arg0: String(call.name) }) +
+          KernelTexts.get('toolGate.denialReason.result.2')
         );
       }
       const state = this.plan.get();
       if (state === null) {
-        return `plan mode 未提交计划：写类工具（${call.name}）需先 plan_write 提交计划并 plan_present 经用户批准后才能执行`;
+        return KernelTexts.get('toolGate.denialReason.result.3', { arg0: String(call.name) });
       }
       if (state.status !== 'approved') {
-        return `plan mode 未批准：当前计划状态=${state.status}，写类工具（${call.name}）需经用户批准后才能执行`;
+        return KernelTexts.get('toolGate.denialReason.result.4', { arg0: String(state.status), arg1: String(call.name) });
       }
     }
     const approval = await this.approvals.decide({
@@ -225,7 +226,7 @@ export class ToolGate implements ToolGatePort {
     if (approval === 'deny') {
       // 审批策略拒绝：不升级（升级会绕过既定策略，违反最小权限）。
       const policyName = this.approvals.name ?? 'approval';
-      return `${policyName} 策略拒绝（${call.name}）：当前审批模式不允许该工具（plan mode 仅放行只读白名单；rules 模式按规则裁决；如需放行请切换 approval=auto 或加 --auto-approve）`;
+      return KernelTexts.get('toolGate.denialReason.result.5', { arg0: String(policyName), arg1: String(call.name) });
     }
     // 多文件补丁：每个目标都过沙箱，任何一个拒绝即整条补丁拒绝（不能只检查首个）。
     for (const action of this.sandboxActionsOf(call)) {
@@ -238,8 +239,8 @@ export class ToolGate implements ToolGatePort {
         continue;
       }
       const cat = decision.category ? `[${decision.category}] ` : '';
-      const reason = decision.reason ?? '未提供原因';
-      return `sandbox 拒绝（${call.name}：${action.target}）${cat}${reason}${ToolGate.repairHint(reason)}`;
+      const reason = decision.reason ?? KernelTexts.get('toolGate.reason.text.1');
+      return KernelTexts.get('toolGate.denialReason.result.6', { arg0: String(call.name), arg1: String(action.target), arg2: String(cat), arg3: String(reason), arg4: String(ToolGate.repairHint(reason)) });
     }
     return undefined;
   }
@@ -399,8 +400,8 @@ export class ToolGate implements ToolGatePort {
       /node -e|node -eval|python3? -c|perl -e|ruby -e|php -r|powershell -c|powershell -command|pwsh -c|pwsh -command|invoke-expression/u;
     if (!inline.test(reason)) return '';
     return (
-      '。补救：① 要**写/改文件**请直接用 `write_file` / `edit` / `apply_patch`（不要用解释器内联代码落盘）；' +
-      '② 确实要跑脚本，先把脚本写成工作区内的 `.js` / `.py` 文件，再用 `node 文件名` / `python 文件名` 执行。'
+      KernelTexts.get('toolGate.repairHint.result.1') +
+      KernelTexts.get('toolGate.repairHint.result.2')
     );
   }
 }

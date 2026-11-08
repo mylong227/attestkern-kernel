@@ -23,6 +23,7 @@ import type {
   EvalContext,
   SchemaValidation,
 } from '../../../contracts/ports/capability.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 模板步骤（声明式：动作 + 依赖 + 产出）。 */
 export interface WorkflowStep {
@@ -68,29 +69,29 @@ export class WorkflowTemplateSchema implements CapabilitySchema {
    */
   public validate(asset: unknown): SchemaValidation {
     if (typeof asset !== 'object' || asset === null) {
-      return { ok: false, reason: '模板资产必须是对象' };
+      return { ok: false, reason: KernelTexts.get('workflowTemplateSchema.validate.reason.1') };
     }
     const template = asset as Partial<WorkflowTemplate>;
     for (const field of ['name', 'description'] as const) {
       const value = template[field];
       if (typeof value !== 'string' || value.trim() === '') {
-        return { ok: false, reason: `模板字段 ${field} 缺失或为空` };
+        return { ok: false, reason: KernelTexts.get('workflowTemplateSchema.validate.reason.2', { arg0: String(field) }) };
       }
     }
     const steps = template.steps;
     if (!Array.isArray(steps) || steps.length === 0) {
-      return { ok: false, reason: '模板 steps 必须是非空数组' };
+      return { ok: false, reason: KernelTexts.get('workflowTemplateSchema.validate.reason.3') };
     }
     const inputs = template.inputs;
     if (!Array.isArray(inputs) || inputs.some((v) => typeof v !== 'string')) {
-      return { ok: false, reason: '模板 inputs 必须是字符串数组（可为空数组）' };
+      return { ok: false, reason: KernelTexts.get('workflowTemplateSchema.validate.reason.4') };
     }
     const seen = new Set<string>();
     for (const step of steps) {
       const verdict = WorkflowTemplateSchema.validateStep(step);
       if (verdict !== undefined) return { ok: false, reason: verdict };
       const name = (step as WorkflowStep).name;
-      if (seen.has(name)) return { ok: false, reason: `模板步骤名重复: ${name}` };
+      if (seen.has(name)) return { ok: false, reason: KernelTexts.get('workflowTemplateSchema.validate.reason.5', { arg0: String(name) }) };
       seen.add(name);
     }
     const produceable = new Set<string>(inputs);
@@ -99,7 +100,7 @@ export class WorkflowTemplateSchema implements CapabilitySchema {
         if (!produceable.has(requirement)) {
           return {
             ok: false,
-            reason: `步骤 ${step.name} 依赖悬空: ${requirement}（既非 inputs 也非前序产出）`,
+            reason: KernelTexts.get('workflowTemplateSchema.validate.reason.6', { arg0: String(step.name), arg1: String(requirement) }),
           };
         }
       }
@@ -114,18 +115,18 @@ export class WorkflowTemplateSchema implements CapabilitySchema {
    * @returns 失败原因；通过为 undefined
    */
   private static validateStep(step: unknown): string | undefined {
-    if (typeof step !== 'object' || step === null) return '模板每一步必须是对象';
+    if (typeof step !== 'object' || step === null) return KernelTexts.get('workflowTemplateSchema.validateStep.result.1');
     const candidate = step as Partial<WorkflowStep>;
     for (const field of ['name', 'action'] as const) {
       const value = candidate[field];
       if (typeof value !== 'string' || value.trim() === '') {
-        return `模板步骤字段 ${field} 缺失或为空`;
+        return KernelTexts.get('workflowTemplateSchema.validateStep.result.2', { arg0: String(field) });
       }
     }
     for (const field of ['requires', 'produces'] as const) {
       const value = candidate[field];
       if (!Array.isArray(value) || value.some((v) => typeof v !== 'string')) {
-        return `模板步骤字段 ${field} 必须是字符串数组`;
+        return KernelTexts.get('workflowTemplateSchema.validateStep.result.3', { arg0: String(field) });
       }
     }
     return undefined;

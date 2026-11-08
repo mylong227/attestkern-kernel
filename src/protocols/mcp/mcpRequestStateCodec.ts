@@ -9,6 +9,7 @@
  * 客户端**必须**原样回传，不得解析；本类只在服务端使用。
  */
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 密封后的状态载荷。 */
 interface RequestStatePayload {
@@ -49,7 +50,7 @@ export class McpRequestStateCodec {
     now: () => number = Date.now,
   ) {
     if (secret.trim() === '') {
-      throw new Error('MCP requestState secret 不得为空（fail-closed）');
+      throw new Error(KernelTexts.get('mcpRequestStateCodec.constructor.error.1'));
     }
     this.now = now;
   }
@@ -94,32 +95,32 @@ export class McpRequestStateCodec {
   public open(state: string, method: string, digest: string): RequestStateOpen {
     const separator = state.lastIndexOf('.');
     if (separator <= 0 || separator === state.length - 1) {
-      return { ok: false, reason: 'requestState 格式非法' };
+      return { ok: false, reason: KernelTexts.get('mcpRequestStateCodec.open.reason.1') };
     }
     const body = state.slice(0, separator);
     const signature = state.slice(separator + 1);
     if (!this.verify(body, signature)) {
-      return { ok: false, reason: 'requestState 验签失败（可能被篡改）' };
+      return { ok: false, reason: KernelTexts.get('mcpRequestStateCodec.open.reason.2') };
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
     } catch {
-      return { ok: false, reason: 'requestState 载荷不可解析' };
+      return { ok: false, reason: KernelTexts.get('mcpRequestStateCodec.open.reason.3') };
     }
     if (typeof parsed !== 'object' || parsed === null) {
-      return { ok: false, reason: 'requestState 载荷形状非法' };
+      return { ok: false, reason: KernelTexts.get('mcpRequestStateCodec.open.reason.4') };
     }
     const payload = parsed as Partial<RequestStatePayload>;
-    if (payload.v !== 1) return { ok: false, reason: 'requestState 版本不支持' };
-    if (payload.method !== method) return { ok: false, reason: 'requestState 与当前方法不匹配' };
+    if (payload.v !== 1) return { ok: false, reason: KernelTexts.get('mcpRequestStateCodec.open.reason.5') };
+    if (payload.method !== method) return { ok: false, reason: KernelTexts.get('mcpRequestStateCodec.open.reason.6') };
     if (payload.digest !== digest) {
-      return { ok: false, reason: 'requestState 与当前请求参数不匹配（拒绝跨请求重用）' };
+      return { ok: false, reason: KernelTexts.get('mcpRequestStateCodec.open.reason.7') };
     }
     if (typeof payload.exp !== 'number' || !Number.isFinite(payload.exp)) {
-      return { ok: false, reason: 'requestState 缺少有效期' };
+      return { ok: false, reason: KernelTexts.get('mcpRequestStateCodec.open.reason.8') };
     }
-    if (payload.exp <= this.now()) return { ok: false, reason: 'requestState 已过期' };
+    if (payload.exp <= this.now()) return { ok: false, reason: KernelTexts.get('mcpRequestStateCodec.open.reason.9') };
     return { ok: true, data: payload.data };
   }
 

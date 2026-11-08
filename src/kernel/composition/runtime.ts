@@ -26,6 +26,7 @@ import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletio
 import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
 import { ServiceKeys } from './serviceKeys.ts';
 import { log } from '../util/logger.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -264,7 +265,7 @@ export class Runtime {
     if (ledger === undefined) {
       log.warn('evolution.kernel.ledger.unusable', {
         dir: ledgerDir,
-        invariant: '断链/不可用台账视同缺失：无快照不晋升（fail-closed）',
+        invariant: KernelTexts.get('runtime.assembleKernelEvolution.text.1'),
       });
     }
     return new EvolutionKernel({

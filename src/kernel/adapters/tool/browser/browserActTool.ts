@@ -19,6 +19,7 @@ import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 缺省空闲关闭毫秒数（`defaults/limits.json` 的 `browser.idleCloseMs`）。 */
 const DEFAULT_IDLE_CLOSE_MS = runtimeLimits.defaults().browser.idleCloseMs;
@@ -118,7 +119,7 @@ export class BrowserActTool {
   public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
     const action = String(call.arguments['action'] ?? '');
     if (!BrowserActTool.isKind(action)) {
-      return { callId: call.id, ok: false, error: `未知 browser_act 动作：${action}` };
+      return { callId: call.id, ok: false, error: KernelTexts.get('browserActTool.handle.error.1', { arg0: String(action) }) };
     }
     const request: BrowserActionRequest = {
       kind: action,

@@ -1,4 +1,5 @@
-/**
+
+import { KernelTexts } from './kernelTexts.ts';/**
  * 流式分位数草图（Greenwald–Khanna 风格，GK sketch）。
  *
  * ## 为什么不用「保存全部样本再排序」
@@ -48,7 +49,7 @@ export class QuantileSketch {
    * @param epsilon 相对误差（缺省 0.01 = 1%）。
    */
   public constructor(epsilon = 0.01) {
-    if (!(epsilon > 0 && epsilon < 1)) throw new Error('epsilon 必须在 (0,1)');
+    if (!(epsilon > 0 && epsilon < 1)) throw new Error(KernelTexts.get('quantileSketch.constructor.error.1'));
     this.epsilon = epsilon;
   }
 

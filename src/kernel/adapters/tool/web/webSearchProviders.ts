@@ -1,6 +1,7 @@
 import type { WebSearchProvider, WebSearchResult } from '../../../../contracts/ports/tool/webSearchProvider.ts';
 import { WebSearchTool } from './webSearchTool.ts';
 import { endpointDefaults } from '../../../util/endpointDefaults.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 搜索请求超时（毫秒）。 */
 const SEARCH_TIMEOUT_MS = 15_000;
@@ -73,13 +74,13 @@ class BraveWebSearch implements WebSearchProvider {
       signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
     if (!response.ok) {
-      throw new Error(`Brave 搜索失败：HTTP ${String(response.status)}`);
+      throw new Error(KernelTexts.get('webSearchProviders.search.error.1', { arg0: String(response.status) }));
     }
     const body = (await response.json()) as {
       web?: { results?: readonly { title?: string; url?: string; description?: string }[] };
     };
     return (body.web?.results ?? []).slice(0, MAX_RESULTS).map((item) => ({
-      title: item.title ?? '(无标题)',
+      title: item.title ?? KernelTexts.get('webSearchProviders.search.title.1'),
       url: item.url ?? '',
       ...(item.description !== undefined ? { snippet: item.description } : {}),
     }));
@@ -118,13 +119,13 @@ class TavilyWebSearch implements WebSearchProvider {
       signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
     if (!response.ok) {
-      throw new Error(`Tavily 搜索失败：HTTP ${String(response.status)}`);
+      throw new Error(KernelTexts.get('webSearchProviders.search.error.2', { arg0: String(response.status) }));
     }
     const body = (await response.json()) as {
       results?: readonly { title?: string; url?: string; content?: string }[];
     };
     return (body.results ?? []).slice(0, MAX_RESULTS).map((item) => ({
-      title: item.title ?? '(无标题)',
+      title: item.title ?? KernelTexts.get('webSearchProviders.search.title.2'),
       url: item.url ?? '',
       ...(item.content !== undefined ? { snippet: item.content } : {}),
     }));

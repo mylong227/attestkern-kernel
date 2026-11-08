@@ -1,5 +1,6 @@
 import type { SsrfOptions } from '../../../contracts/ports/security/ssrfOptions.ts';
 import { EgressPolicy } from '../../security/egressPolicy.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 浏览器导航守卫选项。 */
 export interface BrowserNavigationGuardOptions {
@@ -49,26 +50,26 @@ export class BrowserNavigationGuard {
   public async denyReasonOf(rawUrl: string): Promise<string | undefined> {
     const url = rawUrl.trim();
     if (url === '') {
-      return '导航地址不能为空';
+      return KernelTexts.get('browserNavigationGuard.denyReasonOf.result.1');
     }
     let parsed: URL;
     try {
       parsed = new URL(url);
     } catch {
-      return `非法导航地址: ${url}`;
+      return KernelTexts.get('browserNavigationGuard.denyReasonOf.result.2', { arg0: String(url) });
     }
     if (parsed.protocol === 'data:') {
       // data: 不产生网络请求，也不读本地文件系统。
       return undefined;
     }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return `不支持的地址协议（仅 http/https/data）: ${parsed.protocol}`;
+      return KernelTexts.get('browserNavigationGuard.denyReasonOf.result.3', { arg0: String(parsed.protocol) });
     }
     const verdict = await EgressPolicy.checkAsync(
       url,
       this.options.ssrf === undefined ? {} : { ssrf: this.options.ssrf },
     );
-    return verdict.blocked ? `egress 拦截: ${verdict.reason}` : undefined;
+    return verdict.blocked ? KernelTexts.get('browserNavigationGuard.denyReasonOf.result.4', { arg0: String(verdict.reason) }) : undefined;
   }
 
   /**
@@ -84,13 +85,13 @@ export class BrowserNavigationGuard {
   public async denyReasonForRequest(rawUrl: string): Promise<string | undefined> {
     const url = rawUrl.trim();
     if (url === '') {
-      return '请求地址不能为空';
+      return KernelTexts.get('browserNavigationGuard.denyReasonForRequest.result.1');
     }
     let parsed: URL;
     try {
       parsed = new URL(url);
     } catch {
-      return `非法请求地址: ${url}`;
+      return KernelTexts.get('browserNavigationGuard.denyReasonForRequest.result.2', { arg0: String(url) });
     }
     if (
       parsed.protocol === 'data:' ||
@@ -100,12 +101,12 @@ export class BrowserNavigationGuard {
       return undefined;
     }
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-      return `不支持的请求协议（仅 http/https/data/blob/about）: ${parsed.protocol}`;
+      return KernelTexts.get('browserNavigationGuard.denyReasonForRequest.result.3', { arg0: String(parsed.protocol) });
     }
     const verdict = await EgressPolicy.checkAsync(
       url,
       this.options.ssrf === undefined ? {} : { ssrf: this.options.ssrf },
     );
-    return verdict.blocked ? `egress 拦截: ${verdict.reason}` : undefined;
+    return verdict.blocked ? KernelTexts.get('browserNavigationGuard.denyReasonForRequest.result.4', { arg0: String(verdict.reason) }) : undefined;
   }
 }

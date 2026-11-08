@@ -13,6 +13,7 @@
  *  - 压缩游标（`OMNI_COMPACTION_V1` 前缀的 system）是内部记账，投影剔除——与模型面同一处理。
  */
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import { COMPACTION_MARKER } from '../../contracts/ports/context/compactionMarker.ts';
 import type { PendingAsk } from './workbenchHub.ts';
 
 /** 投影后的单条消息（kind 区分对话消息 / 工具结果 / 系统提示）。 */
@@ -54,7 +55,6 @@ export class SessionProjector {
   private constructor() {}
 
   /** 压缩游标前缀（内部记账，与人无关——见 contextAssembler 投影层同一剔除）。 */
-  private static readonly COMPACTION_MARKER = 'OMNI_COMPACTION_V1';
 
   /** 事件 seq（旧存档可能无 seq）。 */
   private static seqOf(event: SessionEvent): number | undefined {
@@ -120,7 +120,7 @@ export class SessionProjector {
           break;
         case 'system': {
           const content = SessionProjector.contentOf(event);
-          if (content.startsWith(SessionProjector.COMPACTION_MARKER)) break; // 内部记账不进人面
+          if (content.startsWith(COMPACTION_MARKER)) break; // 内部记账不进人面
           pushMessage({ seq, kind: 'message', role: 'system', content, timestamp: event.timestamp });
           break;
         }

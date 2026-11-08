@@ -17,6 +17,7 @@
  * 取消（AbortSignal）与超时都会把等待者从队列里摘掉，**不会**让已授予的锁泄漏。
  */
 import { LockError } from './lockError.ts';
+import { KernelTexts } from '../kernelTexts.ts';
 
 /** 释放函数（幂等：重复调用只生效一次）。 */
 export type LockRelease = () => void;
@@ -134,7 +135,7 @@ export class KeyedReadWriteLock {
     }
     if (options.signal?.aborted === true) {
       this.cleanup(key, entry);
-      return Promise.reject(new LockError('aborted', `等待 ${mode} 锁已取消: ${key}`));
+      return Promise.reject(new LockError('aborted', KernelTexts.get('keyedReadWriteLock.acquire.result.1', { arg0: String(mode), arg1: String(key) })));
     }
     return new Promise<LockRelease>((resolve, reject) => {
       const waiter: Waiter = {
@@ -161,7 +162,7 @@ export class KeyedReadWriteLock {
             waiter.reject(
               new LockError(
                 'timeout',
-                `等待 ${mode} 锁超时（${String(options.timeoutMs)}ms）: ${key}`,
+                KernelTexts.get('keyedReadWriteLock.acquire.result.2', { arg0: String(mode), arg1: String(options.timeoutMs), arg2: String(key) }),
               ),
             );
             this.cleanup(key, entry);
@@ -176,7 +177,7 @@ export class KeyedReadWriteLock {
           waiter.settled = true;
           this.clearWaiter(waiter);
           if (removed) {
-            waiter.reject(new LockError('aborted', `等待 ${mode} 锁已取消: ${key}`));
+            waiter.reject(new LockError('aborted', KernelTexts.get('keyedReadWriteLock.acquire.result.3', { arg0: String(mode), arg1: String(key) })));
             this.cleanup(key, entry);
           }
         };

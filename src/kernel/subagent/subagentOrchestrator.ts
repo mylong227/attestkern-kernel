@@ -14,6 +14,7 @@ import {
   DEFAULT_SUBAGENT_MAX_STEPS,
 } from './subagentTypes.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -48,7 +49,7 @@ export class SubagentOrchestrator {
     if (request.depth >= this.maxDepth()) {
       return this.failure(
         request,
-        `子智能体派生深度已达上限 ${this.maxDepth()}（当前 depth=${request.depth}）`,
+        KernelTexts.get('subagentOrchestrator.run.failure.1', { arg0: String(this.maxDepth()), arg1: String(request.depth) }),
       );
     }
     // 父会话已取消：连并发槽位都不必等，直接 fail-closed（不建隔离工作树、不进模型调用）。
@@ -158,7 +159,7 @@ export class SubagentOrchestrator {
         sessionId: result.sessionId,
         files: changes.files.length,
         patchPath: artifact.relativePath,
-        hint: '子代理写入落在隔离工作树，主工作区未改动；如需采纳请 git apply 该 patch',
+        hint: KernelTexts.get('subagentOrchestrator.attachWrites.hint.1'),
       });
       return {
         ...result,
@@ -171,7 +172,7 @@ export class SubagentOrchestrator {
       log.warn('subagent.writes.captureFailed', {
         sessionId: result.sessionId,
         error: ErrorMessage.of(error),
-        hint: '改动确实存在但取不回来；已把 writesUnrecoverable 置真，绝不静默',
+        hint: KernelTexts.get('subagentOrchestrator.attachWrites.hint.2'),
       });
       return { ...result, writesUnrecoverable: true };
     }

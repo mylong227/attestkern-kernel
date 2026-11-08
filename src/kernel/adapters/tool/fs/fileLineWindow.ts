@@ -1,4 +1,5 @@
-/**
+
+import { KernelTexts } from '../../../util/kernelTexts.ts';/**
  * 文件行窗口（无第三方依赖，纯逻辑）：`read_file` 的取行内核。
  *
  * 为什么需要它：原 `read_file` **无 offset / limit、也不给行号**，于是形成本仓「读不给行号、
@@ -109,8 +110,8 @@ export class FileLineWindow {
     const endLine = offset - 1 + budgeted.length;
     const text = numbered ? FileLineWindow.number(budgeted, offset) : budgeted.join('\n');
     const marker = byteTruncated
-      ? `\n…[窗口因字节预算（${String(Math.round(FileLineWindow.MAX_WINDOW_BYTES / 1024))} KiB）截断，` +
-        `已返回 ${String(budgeted.length)}/${String(slice.length)} 行；请用 offset 继续分页或用 grep 定位]`
+      ? KernelTexts.get('fileLineWindow.marker.text.1', { arg0: String(Math.round(FileLineWindow.MAX_WINDOW_BYTES / 1024)) }) +
+        KernelTexts.get('fileLineWindow.marker.text.2', { arg0: String(budgeted.length), arg1: String(slice.length) })
       : '';
     return {
       text: text + marker,
@@ -134,7 +135,7 @@ export class FileLineWindow {
     for (const cp of line) {
       const width = Buffer.byteLength(cp, 'utf8');
       if (bytes + width > maxBytes) {
-        return `${out}…[本行已截断]`;
+        return KernelTexts.get('fileLineWindow.clipToByteBudget.result.1', { arg0: String(out) });
       }
       bytes += width;
       out += cp;

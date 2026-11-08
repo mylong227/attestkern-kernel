@@ -15,6 +15,7 @@ import {
   BrowserRequestGuard,
   type PlaywrightRouteCapablePage,
 } from './browserRequestGuard.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 本地最小结构：避免 `import type` 把 optional 依赖变成编译期硬依赖。 */
 interface PlaywrightLocator {
@@ -152,11 +153,11 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
         case 'aria_snapshot':
           return { ok: true, output: await page.locator('body').ariaSnapshot() };
         case 'console':
-          return { ok: true, output: this.consoleLines.join('\n') || '（无 console 输出）' };
+          return { ok: true, output: this.consoleLines.join('\n') || KernelTexts.get('playwrightBrowserSession.act.output.1') };
         case 'network':
-          return { ok: true, output: this.networkFailures.join('\n') || '（无失败请求）' };
+          return { ok: true, output: this.networkFailures.join('\n') || KernelTexts.get('playwrightBrowserSession.act.output.2') };
         default:
-          return { ok: false, output: `不支持的浏览器动作：${String(request.kind)}` };
+          return { ok: false, output: KernelTexts.get('playwrightBrowserSession.act.output.3', { arg0: String(request.kind) }) };
       }
     } catch (error) {
       return { ok: false, output: ErrorMessage.of(error) };
@@ -207,7 +208,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     if (this.page !== undefined) return this.page;
     const chrome = ChromeLocator.locate();
     const executablePath = this.options.executablePath ?? chrome.executable;
-    if (executablePath === null) throw new Error('未找到 Chrome/Edge，无法启动浏览器');
+    if (executablePath === null) throw new Error(KernelTexts.get('playwrightBrowserSession.ensurePage.error.1'));
     const require = createRequire(import.meta.url);
     const { chromium } = require('playwright-core') as {
       chromium: {
@@ -301,7 +302,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     request: BrowserActionRequest,
   ): Promise<BrowserActionResult> {
     if (request.selector === undefined || request.selector === '') {
-      return { ok: false, output: 'click 需要 selector' };
+      return { ok: false, output: KernelTexts.get('playwrightBrowserSession.click.output.1') };
     }
     await page
       .locator(request.selector)
@@ -323,7 +324,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     request: BrowserActionRequest,
   ): Promise<BrowserActionResult> {
     if (request.selector === undefined || request.selector === '') {
-      return { ok: false, output: 'type 需要 selector' };
+      return { ok: false, output: KernelTexts.get('playwrightBrowserSession.type.output.1') };
     }
     await page
       .locator(request.selector)
@@ -384,6 +385,6 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
       await page.getByText(request.text).first().waitFor({ state: 'visible', timeout });
       return { ok: true, output: `visible text ${request.text}` };
     }
-    return { ok: false, output: 'wait_for 需要 selector 或 text' };
+    return { ok: false, output: KernelTexts.get('playwrightBrowserSession.waitFor.output.1') };
   }
 }

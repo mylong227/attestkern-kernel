@@ -1,4 +1,5 @@
-/**
+
+import { KernelTexts } from '../util/kernelTexts.ts';/**
  * **实验档检索路径清单与删除边界**（G19，2026-10-03 第十七轮）。
  *
  * ## 为什么要有这份清单
@@ -26,15 +27,15 @@ export class ExperimentalPaths {
   public static readonly PATHS: readonly ExperimentalPath[] = [
     {
       id: 'metaphor-stack',
-      label: '隐喻算子栈（共振场/宇宙网/QEC/免疫/信念/退火/CRISPR/固化/刻蚀/元素/对称破缺/禁闭/涡环 + 燧编排 + Genesis 桥）',
+      label: KernelTexts.get('experimentalPaths.PATHS.label.1'),
       status: 'deleted',
-      knob: '（已删除：resonantField / memoryAnnealing / qec / immuneMonitoring / belief / skillEditing / capabilityCrystallization / insightEtching / elementComposer / symmetryBreaking / confinement / vortexRing / genesis 全部配置段与装配；spark / web / crystallizer 等注入面随 SparkController 一并移除）',
+      knob: KernelTexts.get('experimentalPaths.PATHS.text.1'),
       defaultOn: false,
       evidence:
-        '作者自评 L0（命名级、非量子、无动力学）+ spark 以常量探针伪造能力涌现（盘点 §4.5）+ resonantField 对照实测 hitRate@5 50% vs base 100%（折负 0/40，作者已默认关）+ qec.repair 会把人为单字符编辑 XOR 回旧值（开启即数据损坏）',
+        KernelTexts.get('experimentalPaths.PATHS.evidence.1'),
       deletedFiles: [
         'src/kernel/spark/', 'src/kernel/genesis/', 'src/contracts/ports/spark/', 'src/contracts/ports/genesis/',
-        'src/contracts/ports/intelligence/（retrieval.ts 除外，迁至 src/contracts/ports/retrieval.ts）',
+        KernelTexts.get('experimentalPaths.PATHS.text.2'),
         'src/kernel/adapters/memory/{insightEtchingEngine,qecEncoder,resonantFieldEngine,resonantFieldMath,heatEquationAnnealer}.ts',
         'src/kernel/adapters/monitoring/{immuneMonitor,confinementEngine,symmetryBreakingEngine}.ts',
         'src/kernel/adapters/skill/{crisprSkillEditor,capabilityCrystallizer,elementComposer}.ts',
@@ -47,29 +48,29 @@ export class ExperimentalPaths {
       ],
       boundaryFiles: [],
       entryPoints: [],
-      deletedInRound: 'M4 切片（2026-11-04，AUDIT-2026-11 §4.5 / PLAN §9）',
+      deletedInRound: KernelTexts.get('experimentalPaths.PATHS.text.3'),
     },
     {
       id: 'lsa',
-      label: 'LSA 潜语义召回（符号×词项 TF-IDF 截断 SVD 第三路）',
+      label: KernelTexts.get('experimentalPaths.PATHS.label.2'),
       status: 'deleted',
-      knob: '（已删除：`ContextEngine.query` 的 `lsa` 选项与 `OMNI_*` 开关一并移除）',
+      knob: KernelTexts.get('experimentalPaths.PATHS.text.4'),
       defaultOn: false,
       evidence:
-        '实测召回持平（潜语义在 morph 之上无增量）、符号精确率腰斩，属净负面；2026-10-03 G19 整体删除',
+        KernelTexts.get('experimentalPaths.PATHS.evidence.2'),
       deletedFiles: ['src/kernel/context/lsaEngine.ts', 'tests/unit/lsaRecall.test.ts'],
       boundaryFiles: [],
       entryPoints: [],
-      deletedInRound: 'G19（2026-10-03）',
+      deletedInRound: KernelTexts.get('experimentalPaths.PATHS.text.1_2'),
     },
     {
       id: 'graph-family',
-      label: '图家族三路：代码拓扑图 PageRank 扩散 / 层化图软融合 / P5 稀疏引用图第四路（RRF）',
+      label: KernelTexts.get('experimentalPaths.PATHS.label.3'),
       status: 'kept',
-      knob: '`ContextEngine.query({ graph: true })` / `{ layered: true }` / `OMNI_GRAPH_SIGNAL=1`（生产恒关；light 模式连图都不建）',
+      knob: KernelTexts.get('experimentalPaths.PATHS.text.5'),
       defaultOn: false,
       evidence:
-        '稠密图零增益（收敛至均匀）+ graph −3.6pp 确认负；层化图 D6 第二关未达标；P5 多跳难查询 −2.6pp 净负（有 40pp 重挫实例）',
+        KernelTexts.get('experimentalPaths.PATHS.evidence.3'),
       // 边界评估结论（2026-10-03 实测）：三条路**共用** `symbolFileFusion` / `codeGraphIndex` / `codeReferenceGraph`
       // 等 stage 文件 ⇒ 它们不是三条独立可删路径，而是**一个必须一起动或一起留的家族**。首版把它们拆成
       // 三条独立边界，判据当场报出跨边界引用（codeGraphIndex ← codeReferenceGraph、layeredGraphFusion ← symbolFileFusion）。
@@ -85,12 +86,12 @@ export class ExperimentalPaths {
     },
     {
       id: 'spectral',
-      label: '频域共振检索路（语料侧 `symbolSpectra` 频谱 + 种子融合里的共振打分）',
+      label: KernelTexts.get('experimentalPaths.PATHS.label.4'),
       status: 'kept',
-      knob: '语料 `symbolSpectra`（light 模式跳过不建）；`SeedFusion` 内固定权重 0.4',
+      knob: KernelTexts.get('experimentalPaths.PATHS.text.6'),
       defaultOn: false,
       evidence:
-        '同 corpus 隔离对照实测**纯零效应**（此前某次「+2.5pp」是 full vs light 两语料混淆的假象）',
+        KernelTexts.get('experimentalPaths.PATHS.evidence.4'),
       // 边界评估结论（2026-10-03 实测）：**只**含检索侧的种子融合。
       // 首版把 `src/kernel/util/eigenspectrum.ts` 也列了进来 —— 判据当场报出它还有 **9 个非检索消费者**
       // （退火 / 共振场 / 顿悟蚀刻 / CRISPR / 涡环 / cosmicWeb / resonantField / resonantMemory / index.ts）：
@@ -113,13 +114,13 @@ export class ExperimentalPaths {
     for (const id of enabled) {
       const path = ExperimentalPaths.PATHS.find((p) => p.id === id);
       if (path === undefined) {
-        out.push(`[实验档] 未知检索路径 id：${id}（清单里没有它 ⇒ 请补登记或核对拼写）`);
+        out.push(KernelTexts.get('experimentalPaths.warningsFor.text.1', { arg0: String(id) }));
         continue;
       }
-      const mark = path.status === 'deleted' ? '已删除' : '保留（默认关）';
+      const mark = path.status === 'deleted' ? KernelTexts.get('experimentalPaths.mark.text.1') : KernelTexts.get('experimentalPaths.mark.text.2');
       out.push(
-        `[实验档·${path.id}] ${path.label} —— ${mark}；实测：${path.evidence}` +
-          `${path.deletedInRound === undefined ? '' : `；删除于 ${path.deletedInRound}`}`,
+        KernelTexts.get('experimentalPaths.warningsFor.text.2', { arg0: String(path.id), arg1: String(path.label), arg2: String(mark), arg3: String(path.evidence) }) +
+          `${path.deletedInRound === undefined ? '' : KernelTexts.get('experimentalPaths.warningsFor.text.3', { arg0: String(path.deletedInRound) })}`,
       );
     }
     return out;

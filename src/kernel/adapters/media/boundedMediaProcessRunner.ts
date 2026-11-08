@@ -4,6 +4,7 @@ import type {
   MediaProcessRequest,
   MediaProcessRunner,
 } from './mediaProcessRunner.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 缺省最大并发子进程数（单支媒体栈共享一个执行器，故这是「整支栈」的 ffmpeg 家族并发上限）。 */
 const DEFAULT_MAX_CONCURRENT = 4;
@@ -112,7 +113,7 @@ export class BoundedMediaProcessRunner implements MediaProcessRunner {
       stderr: '',
       timedOut: false,
       truncated: false,
-      spawnError: `媒体执行器内部错误：${message}`,
+      spawnError: KernelTexts.get('boundedMediaProcessRunner.asSpawnError.text.1', { arg0: String(message) }),
     };
   }
 }

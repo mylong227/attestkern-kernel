@@ -1,0 +1,135 @@
+{
+  "categories": [
+    {
+      "id": "files",
+      "hint": "工作区文件读写",
+      "keywords": [
+        "file",
+        "read",
+        "write",
+        "edit",
+        "patch",
+        "directory",
+        "create",
+        "new",
+        "generate",
+        "html",
+        "svg",
+        "css",
+        "文件",
+        "读",
+        "写",
+        "编辑",
+        "修改",
+        "改",
+        "补丁",
+        "目录",
+        "创建",
+        "新建",
+        "生成",
+        "编写",
+        "写一个",
+        "写个",
+        "绘制",
+        "画一",
+        "画个",
+        "页面",
+        "代码",
+        "源码"
+      ],
+      "tools": ["read_file", "write_file", "edit", "apply_patch", "list_dir"]
+    },
+    {
+      "id": "search",
+      "hint": "工作区内容/路径检索",
+      "keywords": ["search", "grep", "find", "glob", "match", "regex", "搜索", "查找", "检索", "匹配", "正则"],
+      "tools": ["grep", "glob"]
+    },
+    {
+      "id": "exec",
+      "hint": "命令与代码执行",
+      "keywords": [
+        "run",
+        "test",
+        "build",
+        "command",
+        "shell",
+        "bash",
+        "install",
+        "compile",
+        "运行",
+        "执行",
+        "测试",
+        "构建",
+        "编译",
+        "命令",
+        "脚本",
+        "安装"
+      ],
+      "tools": ["shell", "shell_interactive", "shell_job", "run_code"]
+    },
+    {
+      "id": "web",
+      "hint": "在线抓取",
+      "keywords": ["http", "https", "url", "web", "fetch", "online", "网页", "抓取", "网址", "链接", "在线", "搜索", "search"],
+      "tools": ["web_fetch", "web_search"]
+    },
+    {
+      "id": "visual",
+      "hint": "图像、动图与视频的逐帧判读",
+      "keywords": [
+        "image",
+        "screenshot",
+        "render",
+        "browser",
+        "chrome",
+        "png",
+        "gif",
+        "video",
+        "mp4",
+        "frame",
+        "motion",
+        "图片",
+        "截图",
+        "渲染",
+        "浏览器",
+        "页面",
+        "动图",
+        "动画",
+        "视频",
+        "逐帧",
+        "转场"
+      ],
+      "tools": ["browser_screenshot", "browser_act"]
+    },
+    {
+      "id": "delegate",
+      "hint": "子代理 / 工作流派生",
+      "keywords": ["subagent", "delegate", "parallel", "workflow", "worker", "子代理", "委派", "并行", "工作流", "派生"],
+      "tools": ["subagent", "run_goal", "run_workflow", "delegate"]
+    },
+    {
+      "id": "planning",
+      "hint": "计划与待办",
+      "keywords": ["plan", "todo", "steps", "review", "计划", "待办", "清单", "步骤", "排期", "审查"],
+      "tools": ["todo_write", "todo_read", "plan_write", "plan_present", "plan_read", "review_diff"]
+    },
+    {
+      "id": "memory",
+      "hint": "跨会话记忆",
+      "keywords": ["memory", "remember", "recall", "history", "记忆", "记住", "回忆", "跨会话", "历史"],
+      "tools": ["memory_search", "remember", "recall"]
+    },
+    {
+      "id": "meta",
+      "hint": "草图 / 策略 / 检查点等辅助",
+      "keywords": ["sketch", "policy", "checkpoint", "rollback", "spill", "草图", "策略", "检查点", "回滚", "外溢", "快照"],
+      "tools": ["sketch_write", "policy_eval", "checkpoint", "rollback"]
+    }
+  ],
+  "reasons": {
+    "noTools": "无已注册工具 ⇒ 全部可见",
+    "noCategoryHit": "无类别命中 ⇒ 全部 {count} 个工具可见（fail-safe，不少给）",
+    "matched": "命中类别 [{categories}] ⇒ 保留 {kept}/{total} 个工具（其中 BM25 检索补入 {supplement} 个；延迟 {deferred} 个，可经 tool_search 找回）"
+  }
+}

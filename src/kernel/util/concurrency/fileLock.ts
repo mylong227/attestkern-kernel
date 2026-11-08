@@ -34,6 +34,7 @@ import {
 import { hostname } from 'node:os';
 import { dirname } from 'node:path';
 import { LockCompromisedError } from './lockCompromisedError.ts';
+import { KernelTexts } from '../kernelTexts.ts';
 
 /** 自旋等待与租约参数。 */
 export interface FileLockOptions {
@@ -214,7 +215,7 @@ export class FileLock {
     const onDisk = this.currentToken();
     if (onDisk !== this.token || onDisk === 0) {
       throw new LockCompromisedError(
-        `锁已被接管（期望 token ${this.token}，磁盘 token ${onDisk}）：放弃本次写入以免覆盖别人`,
+        KernelTexts.get('fileLock.assertHeld.error.1', { arg0: String(this.token), arg1: String(onDisk) }),
       );
     }
   }

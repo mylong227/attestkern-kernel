@@ -8,6 +8,7 @@ import type {
 import { ToolIndex } from '../../../search/toolIndex.ts';
 import type { ToolDiscoveryPort } from '../../../../contracts/ports/tool/toolDiscoveryPort.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** tool_search 默认返回工具数上限。 */
 const DEFAULT_LIMIT = 5;
@@ -80,7 +81,7 @@ export class ToolSearchTool {
   public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
     const query = String(call.arguments['query'] ?? '').trim();
     if (query === '') {
-      return { callId: call.id, ok: false, error: 'query 不能为空' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('toolSearchTool.handle.error.1') };
     }
     const limit =
       typeof call.arguments['limit'] === 'number'

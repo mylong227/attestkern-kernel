@@ -14,6 +14,7 @@
 import type { ShellCommandPlan } from './shellCommandParser.ts';
 import { ShellCommandParser } from './shellCommandParser.ts';
 import { log } from '../../../util/logger.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 裁决模式。 */
 export type ShellPolicyMode = 'audit' | 'enforce';
@@ -86,7 +87,7 @@ export class ShellCommandPolicy {
   public decide(command: string): string | undefined {
     const outcome = this.parser.parse(command);
     if (!outcome.ok) {
-      return this.violation(`命令无法结构化解析：${outcome.reason}`);
+      return this.violation(KernelTexts.get('shellCommandPolicy.decide.result.1', { arg0: String(outcome.reason) }));
     }
     return this.judge(command, outcome.plan);
   }
@@ -100,22 +101,22 @@ export class ShellCommandPolicy {
    */
   private judge(command: string, plan: ShellCommandPlan): string | undefined {
     if (this.denySubstitution && plan.hasSubstitution) {
-      return this.violation('命令替换（`$(` 或反引号）已被工具层策略禁用');
+      return this.violation(KernelTexts.get('shellCommandPolicy.judge.result.1'));
     }
     for (const program of plan.programs) {
       const name = this.normalize(program);
       // SEC-02：一旦配置了网络白名单，shell 子进程的带外通道必须一起收口（不能只包 fetch）。
       if (process.env['OMNI_NETWORK_ALLOW'] !== undefined && NETWORK_PROGRAMS.has(name)) {
         return (
-          `命令被工具层策略拒绝：\`${program}\` 属带外网络通道，不在 fetch 守卫覆盖范围内；` +
-          '请在白名单内使用受管 fetch，或改用 wget/curl 之外的工具。'
+          KernelTexts.get('shellCommandPolicy.judge.result.2', { arg0: String(program) }) +
+          KernelTexts.get('shellCommandPolicy.judge.result.3')
         );
       }
       if (this.denyPrograms.has(name)) {
-        return this.violation(`程序 \`${program}\` 在拒绝名单中`);
+        return this.violation(KernelTexts.get('shellCommandPolicy.judge.result.4', { arg0: String(program) }));
       }
       if (this.allowPrograms !== undefined && !this.allowPrograms.has(name)) {
-        return this.violation(`程序 \`${program}\` 不在白名单中`);
+        return this.violation(KernelTexts.get('shellCommandPolicy.judge.result.5', { arg0: String(program) }));
       }
     }
     this.audit(command, plan);
@@ -130,7 +131,7 @@ export class ShellCommandPolicy {
    */
   private violation(reason: string): string | undefined {
     if (this.mode === 'enforce') {
-      return `命令被工具层策略拒绝：${reason}`;
+      return KernelTexts.get('shellCommandPolicy.violation.result.1', { arg0: String(reason) });
     }
     log.warn('shell.policy.audit', { reason });
     return undefined;

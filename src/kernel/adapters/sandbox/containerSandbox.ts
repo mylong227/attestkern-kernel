@@ -7,6 +7,7 @@ import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/s
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
 import { HostCommandBuilder } from './hostCommandBuilder.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 默认镜像（推荐 Node 工具链齐备的 alpine 变体；可用 `OMNI_CONTAINER_IMAGE` 覆盖）。 */
 const DEFAULT_IMAGE = 'node:22-alpine';
@@ -101,7 +102,7 @@ export class ContainerSandbox implements SandboxPort {
     this.network = options.network ?? DEFAULT_NETWORK;
     this.availableOverride = options.available;
     if (!Number.isInteger(this.pidsLimit) || this.pidsLimit <= 0) {
-      throw new Error(`container 沙箱 pidsLimit 必须为正整数（当前 ${String(this.pidsLimit)}）`);
+      throw new Error(KernelTexts.get('containerSandbox.constructor.error.1', { arg0: String(this.pidsLimit) }));
     }
   }
 
@@ -134,10 +135,10 @@ export class ContainerSandbox implements SandboxPort {
       return {
         allowed: false,
         reason:
-          `容器沙箱不可用：${this.dockerBin} 未安装或守护进程未运行` +
-          `（\`${this.dockerBin} version --format '{{.Server.Version}}'\` 探测失败），fail-closed。` +
-          '请安装 Docker Desktop（Windows 需启用 WSL2 后端）或 podman，并确认守护进程已启动；' +
-          `镜像默认 ${DEFAULT_IMAGE}，可用 OMNI_CONTAINER_IMAGE 覆盖（需可拉取或已预拉取）`,
+          KernelTexts.get('containerSandbox.check.reason.1', { arg0: String(this.dockerBin) }) +
+          KernelTexts.get('containerSandbox.check.reason.2', { arg0: String(this.dockerBin) }) +
+          KernelTexts.get('containerSandbox.check.reason.3') +
+          KernelTexts.get('containerSandbox.check.reason.4', { arg0: String(DEFAULT_IMAGE) }),
         category: 'os',
       };
     }
@@ -146,9 +147,9 @@ export class ContainerSandbox implements SandboxPort {
         return {
           allowed: true,
           reason:
-            `命令将在容器（${this.image}）内执行：网络模式 ${this.network}` +
-            (this.network === 'none' ? '（默认断网）' : '') +
-            `；根文件系统只读，仅 ${this.workspaceRoot} 以 rw 挂载到 /workspace`,
+            KernelTexts.get('containerSandbox.check.reason.5', { arg0: String(this.image), arg1: String(this.network) }) +
+            (this.network === 'none' ? KernelTexts.get('containerSandbox.check.reason.6') : '') +
+            KernelTexts.get('containerSandbox.check.reason.7', { arg0: String(this.workspaceRoot) }),
         };
       case 'file_read':
       case 'file_write':
@@ -156,7 +157,7 @@ export class ContainerSandbox implements SandboxPort {
       default:
         return {
           allowed: false,
-          reason: `container 沙箱未知动作: ${String(action.kind)}`,
+          reason: KernelTexts.get('containerSandbox.check.reason.8', { arg0: String(action.kind) }),
           category: 'other',
         };
     }
@@ -254,8 +255,8 @@ export class ContainerSandbox implements SandboxPort {
     const resolved = resolve(root, cwd);
     if (!ContainerSandbox.isInsideWorkspace(root, resolved)) {
       throw new Error(
-        `容器沙箱拒绝 cwd：${cwd} 不在 workspace（${root}）内。` +
-          '容器只挂载 workspace，越界目录在容器内不可用（fail-closed）',
+        KernelTexts.get('containerSandbox.workdirFor.error.1', { arg0: String(cwd), arg1: String(root) }) +
+          KernelTexts.get('containerSandbox.workdirFor.error.2'),
       );
     }
     const rel = relative(root, resolved).split(sep).join('/');
@@ -342,8 +343,8 @@ export class ContainerSandbox implements SandboxPort {
     return {
       allowed: false,
       reason:
-        `容器沙箱只挂载 workspace（${this.workspaceRoot}）：` +
-        `${action.kind} 目标越界，容器内不可见 (${action.target})`,
+        KernelTexts.get('containerSandbox.checkPath.reason.1', { arg0: String(this.workspaceRoot) }) +
+        KernelTexts.get('containerSandbox.checkPath.reason.2', { arg0: String(action.kind), arg1: String(action.target) }),
       category: 'path',
     };
   }

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import { Shape } from '../../util/shapeGuard.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 结构层旗标集规则（来自 `dangerous-commands.json` 的 `flagSets`）。 */
 interface FlagSetRule {
@@ -219,7 +220,7 @@ export class DangerousCommands {
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      throw new Error(`危险命令表不是合法 JSON：${jsonPath}（${String(error)}）`);
+      throw new Error(KernelTexts.get('dangerousCommands.loadRules.error.1', { arg0: String(jsonPath), arg1: String(error) }));
     }
     return DangerousCommands.parseRules(parsed, jsonPath);
   }
@@ -234,14 +235,14 @@ export class DangerousCommands {
   private static parseRules(parsed: unknown, jsonPath: string): DangerousRules {
     if (!RULES_SHAPE(parsed)) {
       throw new Error(
-        `危险命令表结构非法：${jsonPath}（需 patterns: string[] 与 flagSets: { command, label, all: string[][] }[]）`,
+        KernelTexts.get('dangerousCommands.parseRules.error.1', { arg0: String(jsonPath) }),
       );
     }
     const hasEmptyGroup = parsed.flagSets.some(
       (rule) => rule.all.length === 0 || rule.all.some((group) => group.length === 0),
     );
     if (hasEmptyGroup) {
-      throw new Error(`危险命令表的 flagSets 存在空旗标组（fail-closed，拒绝加载）：${jsonPath}`);
+      throw new Error(KernelTexts.get('dangerousCommands.parseRules.error.2', { arg0: String(jsonPath) }));
     }
     return parsed;
   }

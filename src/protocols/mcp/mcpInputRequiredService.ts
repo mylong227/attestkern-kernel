@@ -22,6 +22,7 @@ import { McpError } from './mcpError.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { McpRequestStateCodec } from './mcpRequestStateCodec.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * MRTR 服务：裁决 → 中间结果 / 重试状态。
@@ -70,7 +71,7 @@ export class McpInputRequiredService {
     let state: Readonly<Record<string, unknown>> | undefined;
     if (stateRaw !== undefined) {
       if (typeof stateRaw !== 'string') {
-        throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, 'requestState 必须是字符串');
+        throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpInputRequiredService.decide.error.1'));
       }
       const opened = this.requestState.open(stateRaw, McpProtocol.METHOD_TOOLS_CALL, digest);
       if (!opened.ok) throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, opened.reason);
@@ -80,7 +81,7 @@ export class McpInputRequiredService {
     } else if (params['inputResponses'] !== undefined) {
       throw new McpError(
         McpProtocol.ERROR_INVALID_PARAMS,
-        '重试携带 inputResponses 但缺少 requestState（fail-closed）',
+        KernelTexts.get('mcpInputRequiredService.decide.error.2'),
       );
     }
     const decision = await port.evaluate({
@@ -96,7 +97,7 @@ export class McpInputRequiredService {
     if (!context.modern) {
       return {
         kind: 'deny',
-        message: 'MRTR input_required 需要 2026-07-28 每请求能力；legacy 客户端 fail-closed',
+        message: KernelTexts.get('mcpInputRequiredService.decide.message.1'),
       };
     }
     McpClientCapabilitiesGuard.assertDeclared(decision.inputRequests, context.clientCapabilities);
@@ -152,7 +153,7 @@ export class McpInputRequiredService {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
       throw new McpError(
         McpProtocol.ERROR_INVALID_PARAMS,
-        'inputResponses 必须是对象映射（键为 inputRequests 的 id）',
+        KernelTexts.get('mcpInputRequiredService.inputResponsesOf.error.1'),
       );
     }
     return raw as McpInputResponses;

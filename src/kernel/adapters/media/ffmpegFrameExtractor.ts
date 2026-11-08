@@ -12,6 +12,7 @@ import type { MediaProbePort } from '../../../contracts/ports/media/mediaProbe.t
 import type { FfmpegLocator } from './ffmpegLocator.ts';
 import type { MediaProcessOutcome, MediaProcessRunner } from './mediaProcessRunner.ts';
 import type { VideoFrameFormat } from '../../../contracts/ports/media/mediaTypes/videoFrameFormat.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 export type { VideoFrameFormat } from '../../../contracts/ports/media/mediaTypes/videoFrameFormat.ts';
 
@@ -100,7 +101,7 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
       return {
         frames: [],
         probe: prepared.probe,
-        notes: [`ffmpeg 启动失败：${outcome.spawnError}`],
+        notes: [KernelTexts.get('ffmpegFrameExtractor.extract.notes.1', { arg0: String(outcome.spawnError) })],
         truncated: false,
       };
     }
@@ -109,14 +110,14 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
         frames: [],
         probe: prepared.probe,
         notes: [
-          `ffmpeg 在 ${String(request.timeoutMs)}ms 内未完成，已被终止。` +
-            '可缩小采样窗口（start_ms/end_ms）、减少 max_frames，或提高 media.timeoutMs。',
+          KernelTexts.get('ffmpegFrameExtractor.extract.notes.2', { arg0: String(request.timeoutMs) }) +
+            KernelTexts.get('ffmpegFrameExtractor.extract.notes.3'),
         ],
         truncated: false,
       };
     }
     if (outcome.truncated) {
-      notes.push(`ffmpeg 输出超过上层缓冲上限，末尾帧可能不完整（已丢弃无法解析的尾部数据）`);
+      notes.push(KernelTexts.get('ffmpegFrameExtractor.extract.text.1'));
     }
     const format = this.options.videoFormat;
     const raw = ImageStreamSplitter.split(outcome.stdout, format === 'jpeg' ? 'jpeg' : 'png');
@@ -140,8 +141,8 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
     const budget = MediaFrameBudget.trim(frames, request.selection.maxTotalBytes);
     if (budget.dropped > 0) {
       notes.push(
-        `总字节超出上限 ${String(request.selection.maxTotalBytes)}：` +
-          `已按时间均匀保留 ${String(budget.frames.length)} 帧、丢弃 ${String(budget.dropped)} 帧`,
+        KernelTexts.get('ffmpegFrameExtractor.extract.text.2', { arg0: String(request.selection.maxTotalBytes) }) +
+          KernelTexts.get('ffmpegFrameExtractor.extract.text.3', { arg0: String(budget.frames.length), arg1: String(budget.dropped) }),
       );
     }
     return {
@@ -187,8 +188,8 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
       if (probe.durationMs === undefined) {
         return {
           failure:
-            '无法确定视频时长，均匀采样无法计算间隔：请显式给出 end_ms，' +
-            '或安装/配置 ffprobe（media.ffprobePath）后重试。',
+            KernelTexts.get('ffmpegFrameExtractor.prepare.failure.1') +
+            KernelTexts.get('ffmpegFrameExtractor.prepare.failure.2'),
           probe,
         };
       }
@@ -200,8 +201,8 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
     if (endMs !== undefined && endMs <= startMs) {
       return {
         failure:
-          `采样窗口为空（起点 ${String(startMs)}ms ≥ 终点 ${String(endMs)}ms，` +
-          `源时长 ${probe.durationMs === undefined ? '未知' : `${String(probe.durationMs)}ms`}）`,
+          KernelTexts.get('ffmpegFrameExtractor.prepare.failure.3', { arg0: String(startMs), arg1: String(endMs) }) +
+          KernelTexts.get('ffmpegFrameExtractor.prepare.failure.4', { arg0: String(probe.durationMs === undefined ? KernelTexts.get('ffmpegFrameExtractor.prepare.text.1_2') : `${String(probe.durationMs)}ms`) }),
         probe,
       };
     }
@@ -211,8 +212,8 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
         : FfmpegFrameExtractor.intervalMs(startMs, endMs, request.selection.maxFrames);
     if (endMs !== undefined) {
       notes.push(
-        `采样窗口 ${(startMs / 1000).toFixed(3)}s–${(endMs / 1000).toFixed(3)}s，` +
-          `目标 ${String(request.selection.maxFrames)} 帧`,
+        KernelTexts.get('ffmpegFrameExtractor.prepare.text.1', { arg0: String((startMs / 1000).toFixed(3)), arg1: String((endMs / 1000).toFixed(3)) }) +
+          KernelTexts.get('ffmpegFrameExtractor.prepare.text.2', { arg0: String(request.selection.maxFrames) }),
       );
     }
     return {
@@ -313,8 +314,8 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
       if (bytes.byteLength > request.selection.maxFrameBytes) {
         dropped += 1;
         notes.push(
-          `第 ${String(order)} 帧（t=${String(timestampMs)}ms）${String(bytes.byteLength)} 字节 ` +
-            `超过单帧上限 ${String(request.selection.maxFrameBytes)}，未交付`,
+          KernelTexts.get('ffmpegFrameExtractor.materialize.text.1', { arg0: String(order), arg1: String(timestampMs), arg2: String(bytes.byteLength) }) +
+            KernelTexts.get('ffmpegFrameExtractor.materialize.text.2', { arg0: String(request.selection.maxFrameBytes) }),
         );
         continue;
       }
@@ -332,7 +333,7 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
       });
     }
     if (dropped > 0) {
-      notes.push(`${String(dropped)} 帧因单帧字节超限未交付（原因见上）`);
+      notes.push(KernelTexts.get('ffmpegFrameExtractor.materialize.text.3', { arg0: String(dropped) }));
     }
     return frames;
   }
@@ -424,9 +425,9 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
       .filter((line) => /error|invalid|failed|no such|not found|does not/i.test(line));
     const detail = lines.slice(-3).join(' | ');
     return (
-      `ffmpeg 未产出任何帧（退出码 ${String(outcome.exitCode)}）` +
-      (detail === '' ? '' : `：${detail}`) +
-      (outcome.timedOut ? '（已超时终止）' : '')
+      KernelTexts.get('ffmpegFrameExtractor.explainEmpty.result.1', { arg0: String(outcome.exitCode) }) +
+      (detail === '' ? '' : KernelTexts.get('ffmpegFrameExtractor.explainEmpty.result.1_2', { arg0: String(detail) })) +
+      (outcome.timedOut ? KernelTexts.get('ffmpegFrameExtractor.explainEmpty.result.2') : '')
     );
   }
 }

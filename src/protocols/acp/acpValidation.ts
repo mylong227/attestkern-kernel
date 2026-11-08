@@ -4,6 +4,7 @@ import { AcpRequestError } from './acpRequestError.ts';
 import type { AcpPermissionOutcome, AcpStopReason } from './acpProtocol.ts';
 import type { AcpRunResult } from './agentAcpSession.ts';
 import { ACP_ERROR_INVALID_PARAMS } from './acpProtocol.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * ACP 请求参数校验与结果映射（2026-10-24 从 `AcpServer` 拆出：降低单类成员数）。
@@ -19,7 +20,7 @@ export class AcpValidation {
   public static requireAbsoluteCwd(record: Record<string, unknown>): string {
     const cwd = AcpValidation.requireString(record, 'cwd');
     if (!isAbsolute(cwd)) {
-      throw new AcpRequestError(`cwd 必须是绝对路径: ${cwd}`, ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(KernelTexts.get('acpValidation.requireAbsoluteCwd.error.1', { arg0: String(cwd) }), ACP_ERROR_INVALID_PARAMS);
     }
     return cwd;
   }
@@ -33,7 +34,7 @@ export class AcpValidation {
     const value = record['cwd'];
     if (value === undefined || value === null) return undefined;
     if (typeof value !== 'string' || !isAbsolute(value)) {
-      throw new AcpRequestError(`cwd 必须是绝对路径: ${String(value)}`, ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(KernelTexts.get('acpValidation.optionalAbsoluteCwd.error.1', { arg0: String(value) }), ACP_ERROR_INVALID_PARAMS);
     }
     return value;
   }
@@ -47,7 +48,7 @@ export class AcpValidation {
   public static requireString(record: Record<string, unknown>, key: string): string {
     const value = record[key];
     if (typeof value !== 'string' || value.trim() === '') {
-      throw new AcpRequestError(`缺少必填字段: ${key}`, ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(KernelTexts.get('acpValidation.requireString.error.1', { arg0: String(key) }), ACP_ERROR_INVALID_PARAMS);
     }
     return value;
   }
@@ -59,7 +60,7 @@ export class AcpValidation {
    */
   public static promptTextOf(value: unknown): string {
     if (!Array.isArray(value)) {
-      throw new AcpRequestError('prompt 必须是内容块数组', ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(KernelTexts.get('acpValidation.promptTextOf.error.1'), ACP_ERROR_INVALID_PARAMS);
     }
     const parts: string[] = [];
     for (const block of value) {
@@ -81,14 +82,14 @@ export class AcpValidation {
       }
       if (type === 'image' || type === 'audio') {
         throw new AcpRequestError(
-          `prompt 含不支持的内容类型: ${type}（能力未声明）`,
+          KernelTexts.get('acpValidation.promptTextOf.error.2', { arg0: String(type) }),
           ACP_ERROR_INVALID_PARAMS,
         );
       }
     }
     const text = parts.join('\n').trim();
     if (text === '') {
-      throw new AcpRequestError('prompt 缺少文本内容', ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(KernelTexts.get('acpValidation.promptTextOf.error.3'), ACP_ERROR_INVALID_PARAMS);
     }
     return text;
   }

@@ -34,6 +34,7 @@ import { WorkspaceTrustStore } from './workspaceTrustStore.ts';
 import { DpapiConfig } from './dpapiConfig.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { TextBom } from '../util/textBom.ts';
+import { ReportTexts } from '../util/reportTexts.ts';
 
 /** 解析参数。 */
 export interface WorkspaceTrustResolveOptions {
@@ -72,7 +73,13 @@ const AUTHORITY_SUMMARIES: Readonly<Record<string, (value: unknown) => string>> 
           : '?',
       )
       .slice(0, 5);
-    return `${String(servers.length)} 个 server${names.length > 0 ? `：${names.join(', ')}` : ''}`;
+    return ReportTexts.workspaceTrust('summaryMcpServers', {
+      count: String(servers.length),
+      names:
+        names.length > 0
+          ? ReportTexts.workspaceTrust('summaryMcpServersNames', { names: names.join(', ') })
+          : '',
+    });
   },
   approval: (value) => String(value),
   sandbox: (value) => String(value),
@@ -86,35 +93,55 @@ const AUTHORITY_SUMMARIES: Readonly<Record<string, (value: unknown) => string>> 
       typeof value === 'object' && value !== null && !Array.isArray(value)
         ? Object.keys(value as Record<string, unknown>)
         : [];
-    return keys.length > 0 ? `键：${keys.join(', ')}` : '已声明';
+    return keys.length > 0
+      ? ReportTexts.workspaceTrust('summaryProviderKeys', { keys: keys.join(', ') })
+      : ReportTexts.workspaceTrust('summaryProviderKeysDeclared');
   },
-  providerKeysDpapi: () => '已声明（加密）',
-  providerPresets: (value) => `${Array.isArray(value) ? String(value.length) : '?'} 个厂商预设`,
-  permission: () => '工具权限规则（可放宽 allow/deny）',
-  ssrfPolicy: () => '出站策略（可放宽 SSRF 白名单）',
-  rbac: () => '角色门禁（可改变权限矩阵）',
+  providerKeysDpapi: () => ReportTexts.workspaceTrust('summaryProviderKeysDpapi'),
+  providerPresets: (value) =>
+    ReportTexts.workspaceTrust('summaryProviderPresets', {
+      count: Array.isArray(value) ? String(value.length) : '?',
+    }),
+  permission: () => ReportTexts.workspaceTrust('summaryPermission'),
+  ssrfPolicy: () => ReportTexts.workspaceTrust('summarySsrfPolicy'),
+  rbac: () => ReportTexts.workspaceTrust('summaryRbac'),
   pluginProfile: (value) => String(value),
-  capability: () => '能力协议段（可注册/提升资产）',
-  skills: (value) => `${Array.isArray(value) ? String(value.length) : '?'} 个内联技能`,
-  modelRouter: () => '模型路由（可改变端点/凭据去向）',
-  decisionEngine: () => '本地决策引擎段（可改变路由/行为）',
-  evolutionRlvr: () => '进化/RLVR 段（可改变资产晋升）',
-  longTermMemoryKeyFile: () => '记忆密钥文件路径',
-  storageDir: (value) => `存储目录重定向：${String(value)}`,
-  media: () => '媒体工具路径（ffmpeg/ffprobe/extraSearchPaths，可执行外部程序）',
+  capability: () => ReportTexts.workspaceTrust('summaryCapability'),
+  skills: (value) =>
+    ReportTexts.workspaceTrust('summarySkills', {
+      count: Array.isArray(value) ? String(value.length) : '?',
+    }),
+  modelRouter: () => ReportTexts.workspaceTrust('summaryModelRouter'),
+  decisionEngine: () => ReportTexts.workspaceTrust('summaryDecisionEngine'),
+  evolutionRlvr: () => ReportTexts.workspaceTrust('summaryEvolutionRlvr'),
+  longTermMemoryKeyFile: () => ReportTexts.workspaceTrust('summaryLongTermMemoryKeyFile'),
+  storageDir: (value) =>
+    ReportTexts.workspaceTrust('summaryStorageDir', { value: String(value) }),
+  media: () => ReportTexts.workspaceTrust('summaryMedia'),
   // 工作区根是**运行时边界**：项目级配置若能改它，就能把沙箱/工具根指向任意目录。
-  workspace: (value) => `工程级工作区根：${String(value)}`,
-  workspaces: (value) => `${Array.isArray(value) ? String(value.length) : '?'} 个工作区列表`,
-  costBudgetUsd: (value) => `成本预算：${String(value)}`,
-  costBudgetSoftRatio: (value) => `软预算比例：${String(value)}`,
-  costBudgetOnExceed: (value) => `超预算行为：${String(value)}`,
-  modelCircuitBreaker: (value) => `模型熔断开关：${String(value)}`,
-  modelCircuitBreakerThreshold: (value) => `熔断阈值：${String(value)}`,
-  modelCircuitBreakerOpenMs: (value) => `熔断打开时长：${String(value)}`,
-  longTermMemoryEncryption: (value) => `长期记忆加密：${String(value)}`,
+  workspace: (value) =>
+    ReportTexts.workspaceTrust('summaryWorkspace', { value: String(value) }),
+  workspaces: (value) =>
+    ReportTexts.workspaceTrust('summaryWorkspaces', {
+      count: Array.isArray(value) ? String(value.length) : '?',
+    }),
+  costBudgetUsd: (value) =>
+    ReportTexts.workspaceTrust('summaryCostBudgetUsd', { value: String(value) }),
+  costBudgetSoftRatio: (value) =>
+    ReportTexts.workspaceTrust('summaryCostBudgetSoftRatio', { value: String(value) }),
+  costBudgetOnExceed: (value) =>
+    ReportTexts.workspaceTrust('summaryCostBudgetOnExceed', { value: String(value) }),
+  modelCircuitBreaker: (value) =>
+    ReportTexts.workspaceTrust('summaryModelCircuitBreaker', { value: String(value) }),
+  modelCircuitBreakerThreshold: (value) =>
+    ReportTexts.workspaceTrust('summaryModelCircuitBreakerThreshold', { value: String(value) }),
+  modelCircuitBreakerOpenMs: (value) =>
+    ReportTexts.workspaceTrust('summaryModelCircuitBreakerOpenMs', { value: String(value) }),
+  longTermMemoryEncryption: (value) =>
+    ReportTexts.workspaceTrust('summaryLongTermMemoryEncryption', { value: String(value) }),
   // 运维旋钮段（limits.*：超时/并发/输出上限/保留策略）。项目级能改它 ⇒ 可放大资源占用
   // （并发调爆、超时无限、清扫关闭），归权威键：未信任工作区忽略并提示，显式信任后生效。
-  limits: () => '运维旋钮段（超时/并发/上限/保留策略，可放大资源占用）',
+  limits: () => ReportTexts.workspaceTrust('summaryLimits'),
 };
 
 /** policy floor：即使信任工作区，这些「降权值」也只能由 CLI 显式给出。 */
@@ -261,28 +288,50 @@ export class WorkspaceTrust {
    * @returns 行数组。
    */
   public static describe(decision: WorkspaceTrustDecision): readonly string[] {
+    const tag = ReportTexts.workspaceTrust('tag');
     const lines: string[] = [];
     if (decision.warnings.length > 0) {
-      lines.push(...decision.warnings.map((warning) => `[workspace-trust] ${warning}`));
+      lines.push(...decision.warnings.map((warning) => `${tag} ${warning}`));
     }
     if (decision.ignored.length === 0) {
       if (decision.granted) {
-        lines.push(`[workspace-trust] 已信任工作区：${decision.workspace}`);
+        lines.push(
+          ReportTexts.workspaceTrust('granted', {
+            tag,
+            workspace: decision.workspace,
+          }),
+        );
       }
       return lines;
     }
     lines.push(
       decision.mode === 'trusted'
-        ? `[workspace-trust] 已信任工作区（${decision.workspace}），但以下降权配置被策略地板拒绝：`
-        : `[workspace-trust] 工作区未信任（${decision.workspace}）；以下配置已忽略：`,
+        ? ReportTexts.workspaceTrust('trustedFloorHeader', {
+            tag,
+            workspace: decision.workspace,
+          })
+        : ReportTexts.workspaceTrust('untrustedHeader', {
+            tag,
+            workspace: decision.workspace,
+          }),
     );
     for (const entry of decision.ignored) {
-      const reason = entry.reason === 'policy-floor' ? '策略地板' : '未信任';
-      lines.push(`  - ${entry.key} = ${entry.summary}（${entry.source}，${reason}）`);
+      const reason =
+        entry.reason === 'policy-floor'
+          ? ReportTexts.workspaceTrust('reasonPolicyFloor')
+          : ReportTexts.workspaceTrust('reasonUntrusted');
+      lines.push(
+        ReportTexts.workspaceTrust('entry', {
+          key: entry.key,
+          summary: entry.summary,
+          source: entry.source,
+          reason,
+        }),
+      );
     }
     if (decision.mode === 'restricted') {
-      lines.push('  确认可信后重跑：omniharness serve --trust-workspace（或 exec 同名旗标）');
-      lines.push('  信任记录：~/.omniharness/trust.json；配置变化会自动失效');
+      lines.push(ReportTexts.workspaceTrust('retryHint'));
+      lines.push(ReportTexts.workspaceTrust('recordHint'));
     }
     return lines;
   }

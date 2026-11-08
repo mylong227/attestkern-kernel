@@ -37,6 +37,7 @@ import { join } from 'node:path';
 import { SessionStorageLocation } from './sessionStorageLocation.ts';
 import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** GC 选项。 */
 export interface SessionGcOptions {
@@ -225,7 +226,7 @@ export class SessionGc {
       try {
         rmSync(file, { force: true });
       } catch (error) {
-        return `会话组删除失败 ${file}: ${String(error)}`;
+        return KernelTexts.get('sessionGc.deleteGroup.result.1', { arg0: String(file), arg1: String(error) });
       }
     }
     return undefined;
@@ -306,7 +307,7 @@ export class SessionGc {
         try {
           rmSync(candidate.path, { force: true });
         } catch (error) {
-          skipped.push(`附件删除失败 ${candidate.path}: ${String(error)}`);
+          skipped.push(KernelTexts.get('sessionGc.sweepOrphanAttachments.text.1', { arg0: String(candidate.path), arg1: String(error) }));
           continue;
         }
       }

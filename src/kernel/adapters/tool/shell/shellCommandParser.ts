@@ -1,3 +1,5 @@
+
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 /**
  * shell 命令结构化解析（A3 工具层纵深第一环）。
  *
@@ -60,7 +62,7 @@ export class ShellCommandParser {
    */
   public parse(command: string): ShellParseOutcome {
     if (command.includes('\u0000')) {
-      return { ok: false, reason: '命令包含 NUL 字符' };
+      return { ok: false, reason: KernelTexts.get('shellCommandParser.parse.reason.1') };
     }
     const state: ScanState = {
       segments: [],
@@ -82,7 +84,7 @@ export class ShellCommandParser {
     for (const segment of segments) {
       const program = this.programOf(segment);
       if (program === '') {
-        return { ok: false, reason: `命令段无可执行程序：${segment}` };
+        return { ok: false, reason: KernelTexts.get('shellCommandParser.parse.reason.2', { arg0: String(segment) }) };
       }
       programs.push(program);
     }
@@ -173,7 +175,7 @@ export class ShellCommandParser {
       state.buffer += ch;
     }
     if (quote !== '') {
-      state.failure = `引号未闭合（${quote === "'" ? '单引号' : '双引号'}）`;
+      state.failure = KernelTexts.get('shellCommandParser.scan.text.1', { arg0: String(quote === "'" ? KernelTexts.get('shellCommandParser.scan.text.1_2') : KernelTexts.get('shellCommandParser.scan.text.2')) });
     }
   }
 
@@ -244,9 +246,9 @@ export class ShellCommandParser {
     state.buffer = '';
     if (segment === '') {
       if (state.segments.length === 0 && last) {
-        return '命令为空';
+        return KernelTexts.get('shellCommandParser.finishSegment.result.1');
       }
-      return last ? '命令以分隔符结尾' : '存在空命令段（相邻分隔符）';
+      return last ? KernelTexts.get('shellCommandParser.finishSegment.result.2') : KernelTexts.get('shellCommandParser.finishSegment.result.3');
     }
     state.segments.push(segment);
     return state.segments;

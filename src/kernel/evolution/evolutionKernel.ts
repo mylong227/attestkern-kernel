@@ -40,6 +40,7 @@ import { ArchiveCurator } from './archiveCurator.ts';
 import type { ArchiveUpdateOutcome } from './archiveCurator.ts';
 import type { EliteReentryDiscovery } from './eliteReentryDiscovery.ts';
 import { log } from '../util/logger.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 一轮 Kernel 体检报告（ring ⑦ 观测面）。 */
 export interface EvolutionKernelReport {
@@ -267,7 +268,7 @@ export class EvolutionKernel implements EvolutionController {
     if (this.ledger === undefined || this.skillsProvider === undefined) {
       log.warn('evolution.kernel.ledger.missing', {
         blocked: promotees.length,
-        invariant: '无快照不晋升（fail-closed）',
+        invariant: KernelTexts.get('evolutionKernel.applyPromotion.text.1'),
       });
       for (let i = 0; i < verdicts.length; i++) {
         const verdict = verdicts[i]!;
@@ -275,7 +276,7 @@ export class EvolutionKernel implements EvolutionController {
         verdicts[i] = {
           ...verdict,
           promoted: false,
-          reason: `${verdict.reason}；台账缺失：无快照不晋升（fail-closed 拒绝生效）`,
+          reason: KernelTexts.get('evolutionKernel.applyPromotion.reason.1', { arg0: String(verdict.reason) }),
         };
       }
       return 0;
@@ -311,7 +312,7 @@ export class EvolutionKernel implements EvolutionController {
    */
   public rollback(seq: number): SkillRestorePlan {
     if (this.ledger === undefined) {
-      throw new Error('晋升台账缺失：无法回滚（Kernel 路径必须装配台账）');
+      throw new Error(KernelTexts.get('evolutionKernel.rollback.error.1'));
     }
     const plan = this.ledger.rollback(seq);
     this.applyRestore?.(plan);

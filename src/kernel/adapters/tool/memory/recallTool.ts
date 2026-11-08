@@ -8,6 +8,7 @@ import type {
 import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/longTermMemory.ts';
 import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 默认召回条数。 */
 const DEFAULT_RECALL_LIMIT = 5;
@@ -51,7 +52,7 @@ export class RecallTool {
   public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
     const query = String(call.arguments['query'] ?? '').trim();
     if (query === '') {
-      return { callId: call.id, ok: false, error: 'query 不能为空' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('recallTool.handle.error.1') };
     }
     const limit = RetrievalLimits.clampK(call.arguments['limit'], DEFAULT_RECALL_LIMIT);
     const hits = this.memory.recall(query, limit);

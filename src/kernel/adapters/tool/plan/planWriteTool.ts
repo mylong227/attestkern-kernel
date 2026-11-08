@@ -9,6 +9,7 @@ import type { PlanDraft, PlanPort, PlanStep } from '../../../../contracts/ports/
 import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts';
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -58,14 +59,14 @@ export class PlanWriteTool {
   public async handle(call: ToolCall, ctx: ToolContext): Promise<ToolResult> {
     const raw = call.arguments['steps'];
     if (!Array.isArray(raw) || raw.length === 0) {
-      return { callId: call.id, ok: false, error: 'steps 必须是非空数组' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('planWriteTool.handle.error.1') };
     }
     const steps: PlanStep[] = [];
     for (let i = 0; i < raw.length; i += 1) {
       const e = raw[i] as Record<string, unknown>;
       const description = typeof e['description'] === 'string' ? (e['description'] as string) : '';
       if (description.length === 0) {
-        return { callId: call.id, ok: false, error: `steps[${i}].description 不能为空` };
+        return { callId: call.id, ok: false, error: KernelTexts.get('planWriteTool.handle.error.2', { arg0: String(i) }) };
       }
       const step: PlanStep =
         e['status'] === 'done' || e['status'] === 'pending'
@@ -85,12 +86,12 @@ export class PlanWriteTool {
     const status = state?.status ?? 'drafting';
     const hint =
       status === 'approved'
-        ? '计划已批准且步骤未变，保持批准态（可直接继续执行；改步骤集合才需要重新呈现审批）。'
-        : '用 plan_present 呈现审批。';
+        ? KernelTexts.get('planWriteTool.hint.text.1')
+        : KernelTexts.get('planWriteTool.hint.text.2');
     return {
       callId: call.id,
       ok: true,
-      output: `计划已起草（${String(steps.length)} 步，状态 ${status}）；${hint}`,
+      output: KernelTexts.get('planWriteTool.handle.output.1', { arg0: String(steps.length), arg1: String(status), arg2: String(hint) }),
     };
   }
 }

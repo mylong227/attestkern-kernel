@@ -1,5 +1,6 @@
 import { DANGEROUS_PERMISSIONS, Permission, type PluginPermission } from './permission.ts';
 import type { PluginManifest } from '../../contracts/ports/plugin/pluginManifest.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * Manifest —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -15,7 +16,7 @@ export class Manifest {
     for (const raw of manifest.permissions ?? []) {
       if (!Permission.isPluginPermission(raw)) {
         throw new Error(
-          `插件 "${manifest.name}" 声明了未知权限: ${raw}（合法项见 ALL_PERMISSIONS）`,
+          KernelTexts.get('manifest.validateManifestPermissions.error.1', { arg0: String(manifest.name), arg1: String(raw) }),
         );
       }
       perms.push(raw);

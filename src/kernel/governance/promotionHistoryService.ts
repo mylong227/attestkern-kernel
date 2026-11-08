@@ -27,6 +27,7 @@
  */
 import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
 import { HashChain } from '../util/hashChain.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 治理台要展示的一行（含**该行自己的**复核结论）。 */
 export interface PromotionHistoryRow {
@@ -134,8 +135,8 @@ export class PromotionHistoryService {
     const reason = verified
       ? undefined
       : !hashOk
-        ? `第 ${String(entry.seq)} 条自算哈希与记录不符（正文被改）`
-        : `第 ${String(entry.seq)} 条 prev 未接上上一条（断链或删行）`;
+        ? KernelTexts.get('promotionHistoryService.reason.text.1', { arg0: String(entry.seq) })
+        : KernelTexts.get('promotionHistoryService.reason.text.2', { arg0: String(entry.seq) });
     return {
       seq: entry.seq,
       ts: entry.ts,

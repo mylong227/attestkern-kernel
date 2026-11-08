@@ -16,6 +16,7 @@
 import type { ModelRequest } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import { RequestStallGuard } from './requestStallGuard.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 库级默认的模型请求**空闲**超时（毫秒）：连续 5 分钟无任何数据即中止；`<=0` 表示关闭。 */
 export const DEFAULT_REQUEST_TIMEOUT_MS = 300_000;
@@ -66,7 +67,7 @@ export class ModelRequestGuard {
     if (guard === undefined || !guard.timedOut || err instanceof ModelCallError) {
       return err;
     }
-    return new ModelCallError(`${label}超时：连续 ${this.timeoutMs}ms 无响应`, {
+    return new ModelCallError(KernelTexts.get('modelRequestGuard.wrap.result.1', { arg0: String(label), arg1: String(this.timeoutMs) }), {
       retryable: true,
     });
   }

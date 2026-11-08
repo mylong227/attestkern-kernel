@@ -1,4 +1,5 @@
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 不支持的 OS 级沙箱后端占位（G4）：本平台无对应内核 API 时注册，
@@ -20,6 +21,6 @@ export class UnsupportedSandbox implements SandboxPort {
    * @returns 恒为 `{ allowed: false }`（fail-closed，类别 'os'）。
    */
   public async check(_action: SandboxAction): Promise<SandboxDecision> {
-    return { allowed: false, reason: `平台不支持的沙箱后端: ${this.reason}`, category: 'os' };
+    return { allowed: false, reason: KernelTexts.get('unsupportedSandbox.check.reason.1', { arg0: String(this.reason) }), category: 'os' };
   }
 }

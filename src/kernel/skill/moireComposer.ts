@@ -10,6 +10,7 @@
  */
 import type { MoireMeta, MoireOptions, Skill } from './skill.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 interface Resolved {
   n: number;
@@ -174,10 +175,10 @@ export class MoireComposer {
   /** 把两技能的合成指令融合成可用文本（复合技能真正可用，而非仅数学产物）。 */
   private synthesizeInstructions(a: Skill, b: Skill): string {
     return [
-      `# 莫尔组合技能（由 ${a.name} ⊗ ${b.name} 涌现）`,
-      `## 来自 ${a.name}`,
+      KernelTexts.get('moireComposer.synthesizeInstructions.result.1', { arg0: String(a.name), arg1: String(b.name) }),
+      KernelTexts.get('moireComposer.synthesizeInstructions.result.2', { arg0: String(a.name) }),
       a.instructions.trim(),
-      `## 来自 ${b.name}`,
+      KernelTexts.get('moireComposer.synthesizeInstructions.result.3', { arg0: String(b.name) }),
       b.instructions.trim(),
     ].join('\n\n');
   }
@@ -211,7 +212,7 @@ export class MoireComposer {
     };
     return {
       name: `moire:${a.name}+${b.name}`,
-      description: `莫尔组合技能（θ*=${best.theta}°，涌现强度=${best.emergence.toFixed(3)}）：融合 ${a.name} 与 ${b.name} 的涌现长波能力。`,
+      description: KernelTexts.get('moireComposer.composeByTwist.description.1', { arg0: String(best.theta), arg1: String(best.emergence.toFixed(3)), arg2: String(a.name), arg3: String(b.name) }),
       instructions: this.synthesizeInstructions(a, b),
       tags: [...(a.tags ?? []), ...(b.tags ?? []), 'moire'],
       capabilityField: field,

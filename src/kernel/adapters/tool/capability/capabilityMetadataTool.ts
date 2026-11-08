@@ -29,6 +29,7 @@ import type {
   ToolDefinition,
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * 取资产协议切片（由组合根注入：`ConfigFactory` 在装配工具集时把已装配的切片交给它）。
@@ -70,7 +71,7 @@ export class CapabilityMetadataTool {
       return {
         callId: call.id,
         ok: false,
-        error: 'capability 未启用（配置 `capability.enabled` 未开或未生效），无元数据可导出。',
+        error: KernelTexts.get('capabilityMetadataTool.handle.error.1'),
       };
     }
     const requested = call.arguments?.['kind'];
@@ -80,7 +81,7 @@ export class CapabilityMetadataTool {
       .map((k) => CapabilityMetadataTool.metadataOf(stack, k))
       .filter((entry): entry is RegistryMetadata => entry !== undefined);
     if (kind !== undefined && metadata.length === 0) {
-      return { callId: call.id, ok: false, error: `类型未注册：${kind}` };
+      return { callId: call.id, ok: false, error: KernelTexts.get('capabilityMetadataTool.handle.error.2', { arg0: String(kind) }) };
     }
     return { callId: call.id, ok: true, output: JSON.stringify(metadata) };
   }

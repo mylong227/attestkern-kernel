@@ -5,6 +5,7 @@
  * 测试与进程内消费注入内存假 socket，同权可替换。
  */
 import type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 最小 WebSocket 结构（与 WHATWG WebSocket 兼容，便于注入）。 */
 export interface MinimalWebSocket {
@@ -91,7 +92,7 @@ export class WebSocketSdkSocket implements SdkSocket {
    */
   public onError(handler: (error: Error) => void): void {
     this.socket.onerror = (event) =>
-      handler(event instanceof Error ? event : new Error('WebSocket 错误'));
+      handler(event instanceof Error ? event : new Error(KernelTexts.get('webSocketSdkSocket.onError.text.1')));
   }
 
   /**
@@ -101,7 +102,7 @@ export class WebSocketSdkSocket implements SdkSocket {
   private static globalWebSocketFactory(): (url: string) => MinimalWebSocket {
     const creator = (globalThis as { WebSocket?: new (url: string) => MinimalWebSocket }).WebSocket;
     if (creator === undefined) {
-      throw new Error('当前环境无全局 WebSocket，请注入 socket 工厂');
+      throw new Error(KernelTexts.get('webSocketSdkSocket.globalWebSocketFactory.error.1'));
     }
     return (url) => new creator(url);
   }

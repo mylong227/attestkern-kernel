@@ -13,6 +13,7 @@ import type { CdpClient } from './cdpClient.ts';
 import type { BrowserActionRequest, BrowserActionResult } from '../../../contracts/ports/tool/browserAction.ts';
 
 import type { BrowserObservations } from './browserObservations.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 动作执行体依赖。 */
 export interface CdpBrowserActionsOptions {
@@ -60,7 +61,7 @@ export class CdpBrowserActions {
         case 'network':
           return { ok: true, output: this.options.observations.networkOutput() };
         default:
-          return { ok: false, output: `不支持的浏览器动作：${String(request.kind)}` };
+          return { ok: false, output: KernelTexts.get('cdpBrowserActions.act.output.1', { arg0: String(request.kind) }) };
       }
     } catch (error) {
       return {
@@ -77,9 +78,9 @@ export class CdpBrowserActions {
    */
   private async actGoto(request: BrowserActionRequest): Promise<BrowserActionResult> {
     const url = request.url?.trim() ?? '';
-    if (url === '') return { ok: false, output: 'goto 需要非空 url' };
+    if (url === '') return { ok: false, output: KernelTexts.get('cdpBrowserActions.actGoto.output.1') };
     const finalUrl = await this.options.navigate(url, 0);
-    return { ok: true, output: `已打开 ${finalUrl}` };
+    return { ok: true, output: KernelTexts.get('cdpBrowserActions.actGoto.output.2', { arg0: String(finalUrl) }) };
   }
 
   /**
@@ -89,7 +90,7 @@ export class CdpBrowserActions {
    */
   private async actClick(request: BrowserActionRequest): Promise<BrowserActionResult> {
     const selector = request.selector?.trim() ?? '';
-    if (selector === '') return { ok: false, output: 'click 需要非空 selector' };
+    if (selector === '') return { ok: false, output: KernelTexts.get('cdpBrowserActions.actClick.output.1') };
     const value = await this.evaluate(`(() => {
       const el = document.querySelector(${JSON.stringify(selector)});
       if (!el) return 'NOT_FOUND';
@@ -98,8 +99,8 @@ export class CdpBrowserActions {
       return 'OK';
     })()`);
     return value === 'OK'
-      ? { ok: true, output: `已点击 ${selector}` }
-      : { ok: false, output: `未找到可点击元素：${selector}` };
+      ? { ok: true, output: KernelTexts.get('cdpBrowserActions.actClick.output.2', { arg0: String(selector) }) }
+      : { ok: false, output: KernelTexts.get('cdpBrowserActions.actClick.output.3', { arg0: String(selector) }) };
   }
 
   /**
@@ -109,7 +110,7 @@ export class CdpBrowserActions {
    */
   private async actType(request: BrowserActionRequest): Promise<BrowserActionResult> {
     const selector = request.selector?.trim() ?? '';
-    if (selector === '') return { ok: false, output: 'type 需要非空 selector' };
+    if (selector === '') return { ok: false, output: KernelTexts.get('cdpBrowserActions.actType.output.1') };
     const text = request.text ?? '';
     const value = await this.evaluate(`(() => {
       const el = document.querySelector(${JSON.stringify(selector)});
@@ -124,8 +125,8 @@ export class CdpBrowserActions {
       return 'OK';
     })()`);
     return value === 'OK'
-      ? { ok: true, output: `已向 ${selector} 输入 ${String(text.length)} 个字符` }
-      : { ok: false, output: `未找到可输入元素：${selector}` };
+      ? { ok: true, output: KernelTexts.get('cdpBrowserActions.actType.output.2', { arg0: String(selector), arg1: String(text.length) }) }
+      : { ok: false, output: KernelTexts.get('cdpBrowserActions.actType.output.3', { arg0: String(selector) }) };
   }
 
   /**
@@ -135,7 +136,7 @@ export class CdpBrowserActions {
    */
   private async actPress(request: BrowserActionRequest): Promise<BrowserActionResult> {
     const key = request.key?.trim() ?? '';
-    if (key === '') return { ok: false, output: 'press 需要非空 key' };
+    if (key === '') return { ok: false, output: KernelTexts.get('cdpBrowserActions.actPress.output.1') };
     const info = CdpBrowserActions.keyInfoOf(key);
     for (const type of ['keyDown', 'keyUp'] as const) {
       await this.options.client.send(
@@ -150,7 +151,7 @@ export class CdpBrowserActions {
         this.options.session,
       );
     }
-    return { ok: true, output: `已按键 ${key}` };
+    return { ok: true, output: KernelTexts.get('cdpBrowserActions.actPress.output.2', { arg0: String(key) }) };
   }
 
   /**
@@ -164,7 +165,7 @@ export class CdpBrowserActions {
     await this.evaluate(
       `(() => { window.scrollBy(${String(dx)}, ${String(dy)}); return 'OK'; })()`,
     );
-    return { ok: true, output: `已滚动 dx=${String(dx)} dy=${String(dy)}` };
+    return { ok: true, output: KernelTexts.get('cdpBrowserActions.actScroll.output.1', { arg0: String(dx), arg1: String(dy) }) };
   }
 
   /**
@@ -176,7 +177,7 @@ export class CdpBrowserActions {
     const selector = request.selector?.trim() ?? '';
     const text = request.text ?? '';
     if (selector === '' && text === '') {
-      return { ok: false, output: 'wait_for 需要 selector 或 text' };
+      return { ok: false, output: KernelTexts.get('cdpBrowserActions.actWaitFor.output.1') };
     }
     const timeoutMs = Math.min(Math.max(Math.floor(request.timeoutMs ?? 5_000), 100), 30_000);
     const deadline = Date.now() + timeoutMs;
@@ -188,12 +189,12 @@ export class CdpBrowserActions {
       if ((await this.evaluate(expression)) === 'FOUND') {
         return {
           ok: true,
-          output: selector !== '' ? `元素已出现：${selector}` : '正文已包含目标文本',
+          output: selector !== '' ? KernelTexts.get('cdpBrowserActions.actWaitFor.output.2', { arg0: String(selector) }) : KernelTexts.get('cdpBrowserActions.actWaitFor.output.3'),
         };
       }
       await CdpBrowserActions.sleep(100);
     }
-    return { ok: false, output: `等待超时（${String(timeoutMs)}ms）` };
+    return { ok: false, output: KernelTexts.get('cdpBrowserActions.actWaitFor.output.4', { arg0: String(timeoutMs) }) };
   }
 
   /**
@@ -219,7 +220,7 @@ export class CdpBrowserActions {
       lines.push(name === '' ? role : `${role}: ${name}`);
       if (lines.length >= 200) break;
     }
-    return { ok: true, output: lines.join('\n') || '（无可访问性节点）' };
+    return { ok: true, output: lines.join('\n') || KernelTexts.get('cdpBrowserActions.actAriaSnapshot.output.1') };
   }
 
   /**

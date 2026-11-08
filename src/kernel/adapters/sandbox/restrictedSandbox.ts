@@ -1,5 +1,6 @@
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { CommandPolicy } from './commandPolicy.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 受限沙箱选项（G4：restricted profile = 强化策略后端）。 */
 export interface RestrictedSandboxOptions {
@@ -77,7 +78,7 @@ export class RestrictedSandbox implements SandboxPort {
   public constructor(options: RestrictedSandboxOptions) {
     this.policy = new CommandPolicy({
       workspaceRoot: options.workspaceRoot,
-      reasonPrefix: '受限沙箱命中规则: ',
+      reasonPrefix: KernelTexts.get('restrictedSandbox.constructor.text.1'),
       extraRules: EXTRA_RESTRICTED,
       networkClassifier: (command) => RestrictedSandbox.isNetworkCommand(command),
       guidance: false,

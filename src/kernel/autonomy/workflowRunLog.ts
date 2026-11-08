@@ -13,6 +13,7 @@ import { WorkflowSpecError } from './workflowSpecError.ts';
 import { Canonical } from '../context/canonical.ts';
 import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 运行日志目录（位于工作区 `.omniharness` 下，与图定义目录同级）。 */
 const RUN_DIR = '.omniharness/graph-runs';
@@ -232,12 +233,12 @@ export class WorkflowRunLog {
   public read(runId: string): WorkflowRunReplay {
     const path = this.pathOf(runId);
     if (!existsSync(path)) {
-      throw new WorkflowSpecError(`找不到运行日志：${path}（runId 是否正确？）`);
+      throw new WorkflowSpecError(KernelTexts.get('workflowRunLog.read.error.1', { arg0: String(path) }));
     }
     const size = statSync(path).size;
     if (size > MAX_RUN_BYTES) {
       throw new WorkflowSpecError(
-        `运行日志过大（${Math.round(size / 1024 / 1024)}MB > ${MAX_RUN_BYTES / 1024 / 1024}MB）：${path}`,
+        KernelTexts.get('workflowRunLog.read.error.2', { arg0: String(Math.round(size / 1024 / 1024)), arg1: String(MAX_RUN_BYTES / 1024 / 1024), arg2: String(path) }),
       );
     }
     const lines = readFileSync(path, 'utf8')
@@ -247,11 +248,11 @@ export class WorkflowRunLog {
     const parsed = WorkflowRunLog.parseAll(lines, path);
     const header = parsed.find((line) => line.t === 'run.start') as WorkflowRunHeader | undefined;
     if (header === undefined) {
-      throw new WorkflowSpecError(`运行日志缺少 run.start 首行：${path}`);
+      throw new WorkflowSpecError(KernelTexts.get('workflowRunLog.read.error.3', { arg0: String(path) }));
     }
     if (WorkflowRunLog.hashSpec(header.spec) !== header.specHash) {
       throw new WorkflowSpecError(
-        `运行日志自校验失败（specHash 与内嵌 spec 不一致，文件可能被外部改动）：${path}`,
+        KernelTexts.get('workflowRunLog.read.error.4', { arg0: String(path) }),
       );
     }
     return WorkflowRunLog.fold(header, parsed);
@@ -298,7 +299,7 @@ export class WorkflowRunLog {
           break; // 崩溃时写了一半的最后一行：容忍，且不静默丢中间数据。
         }
         throw new WorkflowSpecError(
-          `运行日志第 ${index + 1} 行损坏（非末行，拒绝加载以免丢步）：${path}｜${ErrorMessage.of(error)}`,
+          KernelTexts.get('workflowRunLog.parseAll.error.1', { arg0: String(index + 1), arg1: String(path), arg2: String(ErrorMessage.of(error)) }),
         );
       }
     }
@@ -361,7 +362,7 @@ export class WorkflowRunLog {
   private static requireSafeRunId(runId: string): string {
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(runId)) {
       throw new WorkflowSpecError(
-        `runId 非法（只允许 [A-Za-z0-9_-] 且长度 ≤80）：${JSON.stringify(runId)}`,
+        KernelTexts.get('workflowRunLog.requireSafeRunId.error.1', { arg0: String(JSON.stringify(runId)) }),
       );
     }
     return runId;

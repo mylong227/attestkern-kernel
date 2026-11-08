@@ -5,6 +5,7 @@ import type { Plugin } from './plugin.ts';
 import type { PluginManifest } from './manifest.ts';
 import type { PluginManager } from './pluginManager.ts';
 import { RemotePlugin } from './worker/remotePlugin.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * PluginLoader — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -24,7 +25,7 @@ export class PluginLoader {
       typeof plugin.apply !== 'function' ||
       typeof plugin.meta?.name !== 'string'
     ) {
-      throw new Error('默认导出无效（需为 { meta, apply }）');
+      throw new Error(KernelTexts.get('pluginLoader.importPlugin.error.1'));
     }
     return plugin;
   }
@@ -115,7 +116,7 @@ export class PluginLoader {
         const trusted = manifest.source === 'bundled' || manifest.source === 'local';
         if (manifest.source === 'remote' && !remoteAllowed) {
           throw new Error(
-            '远程插件默认不加载（需 Worker 进程隔离）；如确需加载请设 OMNI_ALLOW_REMOTE_PLUGINS=1',
+            KernelTexts.get('pluginLoader.loadInstalledPlugins.error.1'),
           );
         }
         const plugin: Plugin = trusted

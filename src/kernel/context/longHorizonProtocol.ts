@@ -37,6 +37,7 @@ import { basename, dirname, join, resolve, sep } from 'node:path';
 import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCommandRunner.ts';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 功能清单里的一项。 */
 export interface LongHorizonFeature {
@@ -205,7 +206,7 @@ export class LongHorizonProtocol {
         .trim();
       if (line !== '') return line.length > 80 ? `${line.slice(0, 80)}…` : line;
     }
-    return '未命名任务';
+    return KernelTexts.get('longHorizonProtocol.titleOfPrompt.result.1');
   }
 
   /** 从提示列表项派生初始功能（去重、最多 8 条）。 */
@@ -282,7 +283,7 @@ export class LongHorizonProtocol {
         ok: false,
         created: false,
         repaired: false,
-        reason: `非法任务 slug（拒绝路径越界）：${this.slug}`,
+        reason: KernelTexts.get('longHorizonProtocol.ensure.reason.1', { arg0: String(this.slug) }),
         state: this.read(),
       };
     }
@@ -293,7 +294,7 @@ export class LongHorizonProtocol {
       if (!raw.exists || raw.corrupt || raw.data === undefined) {
         this.writeFeatures(this.defaultFeatures());
       }
-      this.ensureFile(PROGRESS_FILE, `# 进度日志：${this.slug}\n\n`);
+      this.ensureFile(PROGRESS_FILE, KernelTexts.get('longHorizonProtocol.ensure.text.1', { arg0: String(this.slug) }));
       this.ensureScripts();
       return {
         ok: true,
@@ -411,11 +412,11 @@ export class LongHorizonProtocol {
     const raw = this.valid ? this.readFeaturesFile() : undefined;
     const data = raw?.data;
     if (data === undefined) {
-      return { ok: false, feature: undefined, reason: 'features.json 缺失或损坏（先执行 ensure）' };
+      return { ok: false, feature: undefined, reason: KernelTexts.get('longHorizonProtocol.markFeature.reason.1') };
     }
     const index = data.features.findIndex((feature) => feature.id === featureId);
     if (index < 0) {
-      return { ok: false, feature: undefined, reason: `未知功能 id：${featureId}` };
+      return { ok: false, feature: undefined, reason: KernelTexts.get('longHorizonProtocol.markFeature.reason.2', { arg0: String(featureId) }) };
     }
     const features = data.features.map((feature, i) =>
       i === index ? { ...feature, passes } : feature,
@@ -450,7 +451,7 @@ export class LongHorizonProtocol {
         output: '',
         timedOut: false,
         truncated: false,
-        error: '未配置 verifyCommand',
+        error: KernelTexts.get('longHorizonProtocol.verify.error.1'),
       };
     }
     const now = this.options.now?.() ?? Date.now();
@@ -546,9 +547,9 @@ export class LongHorizonProtocol {
   /** 新建 features.json 用的默认数据。     * @returns 返回值。
    */
   private defaultFeatures(): FeaturesFile {
-    const promptSeeds = this.options.seedFeatures ?? ['完成用户请求'];
+    const promptSeeds = this.options.seedFeatures ?? [KernelTexts.get('longHorizonProtocol.promptSeeds.text.1')];
     const seeds =
-      promptSeeds.length > 0 ? promptSeeds.slice(0, MAX_SEED_FEATURES) : ['完成用户请求'];
+      promptSeeds.length > 0 ? promptSeeds.slice(0, MAX_SEED_FEATURES) : [KernelTexts.get('longHorizonProtocol.seeds.text.1')];
     const now = this.options.now?.() ?? Date.now();
     return {
       schemaVersion: SCHEMA_VERSION,
@@ -577,7 +578,7 @@ export class LongHorizonProtocol {
    */
   private writeFeatures(data: FeaturesFile): void {
     const path = LongHorizonProtocol.taskPath(this.directory, this.valid, FEATURES_FILE);
-    if (path === undefined) throw new Error('features.json 路径越界（fail-closed）');
+    if (path === undefined) throw new Error(KernelTexts.get('longHorizonProtocol.writeFeatures.error.1'));
     AtomicFileWriter.writeSync(path, `${JSON.stringify(data, null, 2)}\n`);
   }
 
@@ -635,11 +636,11 @@ export class LongHorizonProtocol {
   private initScript(verify: string | undefined): string {
     return [
       '#!/usr/bin/env bash',
-      `# 长时程任务启动/验证脚本（由 LongHorizonProtocol 生成；可手改，缺失时自动重建）`,
+      KernelTexts.get('longHorizonProtocol.initScript.result.1'),
       'set -euo pipefail',
       'cd "$(dirname "$0")/../../.."',
       `echo "task: ${this.slug}"`,
-      verify ?? 'echo "未配置 verifyCommand（用项目自带测试/脚本验证）"',
+      verify ?? KernelTexts.get('longHorizonProtocol.initScript.result.2'),
       '',
     ].join('\n');
   }
@@ -652,10 +653,10 @@ export class LongHorizonProtocol {
   private initCommand(verify: string | undefined): string {
     return [
       '@echo off',
-      'rem 长时程任务启动/验证脚本（由 LongHorizonProtocol 生成；可手改，缺失时自动重建）',
+      KernelTexts.get('longHorizonProtocol.initCommand.result.1'),
       'cd /d "%~dp0\\..\\..\\.."',
       `echo task: ${this.slug}`,
-      verify ?? 'echo 未配置 verifyCommand（用项目自带测试/脚本验证）',
+      verify ?? KernelTexts.get('longHorizonProtocol.initCommand.result.2'),
       '',
     ].join('\r\n');
   }
@@ -701,7 +702,7 @@ export class LongHorizonProtocol {
       // 读不到就不动它：appendProgress 的写本身已经成功，裁剪失败不该把成功改判为失败。
       return;
     }
-    const header = `# 进度日志：${this.slug}（较早记录已裁剪）\n\n`;
+    const header = KernelTexts.get('longHorizonProtocol.header.text.1', { arg0: String(this.slug) });
     const cut = text.indexOf('\n## ', Math.floor(text.length / 2));
     const tail = cut < 0 ? text.slice(-Math.floor(text.length / 2)) : text.slice(cut + 1);
     const budget = Math.max(0, MAX_PROGRESS_BYTES - Buffer.byteLength(header, 'utf8'));
@@ -739,29 +740,29 @@ export class LongHorizonProtocol {
    */
   private formatProgress(entry: LongHorizonProgressInput | string): string {
     if (typeof entry === 'string') {
-      return `## ${new Date(this.options.now?.() ?? Date.now()).toISOString()}\n- 备注: ${LongHorizonProtocol.oneLine(entry, MAX_PROMPT_CHARS)}\n`;
+      return KernelTexts.get('longHorizonProtocol.formatProgress.result.1', { arg0: String(new Date(this.options.now?.() ?? Date.now()).toISOString()), arg1: String(LongHorizonProtocol.oneLine(entry, MAX_PROMPT_CHARS)) });
     }
     const at = entry.at ?? new Date(this.options.now?.() ?? Date.now());
     const lines = [`## ${at.toISOString()}`];
     if (entry.userPrompt !== undefined && entry.userPrompt.trim() !== '') {
-      lines.push(`- 用户提示: ${LongHorizonProtocol.oneLine(entry.userPrompt, MAX_PROMPT_CHARS)}`);
+      lines.push(KernelTexts.get('longHorizonProtocol.formatProgress.text.1', { arg0: String(LongHorizonProtocol.oneLine(entry.userPrompt, MAX_PROMPT_CHARS)) }));
     }
     if (entry.toolFailures !== undefined) {
       const names =
         entry.failedTools === undefined || entry.failedTools.length === 0
           ? ''
-          : `（${entry.failedTools.slice(0, 8).join(', ')}）`;
-      lines.push(`- 工具失败: ${String(entry.toolFailures)}${names}`);
+          : KernelTexts.get('longHorizonProtocol.names.text.1', { arg0: String(entry.failedTools.slice(0, 8).join(', ')) });
+      lines.push(KernelTexts.get('longHorizonProtocol.formatProgress.text.2', { arg0: String(entry.toolFailures), arg1: String(names) }));
     }
     if (entry.verify !== undefined) {
       const detail =
         entry.verifyDetail === undefined || entry.verifyDetail === ''
           ? ''
-          : `（${LongHorizonProtocol.oneLine(entry.verifyDetail, 160)}）`;
-      lines.push(`- 验证: ${entry.verify}${detail}`);
+          : KernelTexts.get('longHorizonProtocol.detail.text.1', { arg0: String(LongHorizonProtocol.oneLine(entry.verifyDetail, 160)) });
+      lines.push(KernelTexts.get('longHorizonProtocol.formatProgress.text.3', { arg0: String(entry.verify), arg1: String(detail) }));
     }
     if (entry.note !== undefined && entry.note.trim() !== '') {
-      lines.push(`- 备注: ${LongHorizonProtocol.oneLine(entry.note, MAX_PROMPT_CHARS)}`);
+      lines.push(KernelTexts.get('longHorizonProtocol.formatProgress.text.4', { arg0: String(LongHorizonProtocol.oneLine(entry.note, MAX_PROMPT_CHARS)) }));
     }
     return `${lines.join('\n')}\n`;
   }

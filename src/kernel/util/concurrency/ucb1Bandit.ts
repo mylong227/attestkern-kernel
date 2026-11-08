@@ -1,4 +1,5 @@
-/**
+
+import { KernelTexts } from '../kernelTexts.ts';/**
  * UCB1 多臂老虎机（Auer et al., 2002）——**有界 regret** 的自适应模型路由。
  *
  * 每次选择：
@@ -38,7 +39,7 @@ export class Ucb1Bandit {
    * @param armCount 臂数（≥1）。
    */
   public constructor(private readonly armCount: number) {
-    if (!Number.isInteger(armCount) || armCount < 1) throw new Error('armCount 必须 ≥1');
+    if (!Number.isInteger(armCount) || armCount < 1) throw new Error(KernelTexts.get('ucb1Bandit.constructor.error.1'));
     this.pulls = Array.from({ length: armCount }, () => 0);
     this.rewards = Array.from({ length: armCount }, () => 0);
   }
@@ -74,7 +75,7 @@ export class Ucb1Bandit {
    */
   public record(arm: number, reward: number): void {
     if (!Number.isInteger(arm) || arm < 0 || arm >= this.armCount) {
-      throw new RangeError(`arm=${String(arm)} 越界`);
+      throw new RangeError(KernelTexts.get('ucb1Bandit.record.error.1', { arg0: String(arm) }));
     }
     const clamped = Number.isFinite(reward) ? Math.min(1, Math.max(0, reward)) : 0;
     this.pulls[arm] = (this.pulls[arm] ?? 0) + 1;

@@ -21,6 +21,7 @@ import type { McpConnectionHandle, McpConnectorPort } from '../../../contracts/p
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
 import { McpAuthProvider } from '../../../protocols/mcp/mcpAuthProvider.ts';
 import { log } from '../../util/logger.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 连接器选项（客户端元数据）。 */
 export interface SdkMcpConnectorOptions {
@@ -101,7 +102,7 @@ export class SdkMcpConnector implements McpConnectorPort {
     deps: SdkMcpConnectorDeps,
   ): Promise<McpConnectionHandle> {
     if (server.command === undefined) {
-      throw new Error(`MCP 服务器 "${server.name}" 缺 command（stdio 形态必填）`);
+      throw new Error(KernelTexts.get('sdkMcpConnector.connectStdio.error.1', { arg0: String(server.name) }));
     }
     // exactOptionalPropertyTypes：可选字段只在有值时写入，不显式塞 undefined。
     const parameters: StdioServerParameters = { command: server.command };
@@ -153,7 +154,7 @@ export class SdkMcpConnector implements McpConnectorPort {
     const url = server.url;
     if (!/^https?:\/\//i.test(url ?? '')) {
       throw new Error(
-        `MCP 服务器 "${server.name}" 的 url 必须是 http/https（实际: ${url ?? '缺失'}）`,
+        KernelTexts.get('sdkMcpConnector.connectRemote.error.1', { arg0: String(server.name), arg1: String(url ?? KernelTexts.get('sdkMcpConnector.connectRemote.text.1')) }),
       );
     }
     const target = new URL(url as string);

@@ -1,0 +1,11 @@
+{
+  "plan_present.noPlan": "尚无计划可呈现，请先用 plan_write 起草",
+  "plan_present.header": "计划审批",
+  "plan_present.question": "是否批准以上计划开始执行？",
+  "plan_present.approveDescription": "批准并执行",
+  "plan_present.rejectDescription": "驳回，重新规划",
+  "plan_present.answerMissing": "用户回答缺失",
+  "plan_present.unattended": "无法取得计划审批：当前运行环境没有可交互的用户（未拿到 approve/reject）。计划状态保持不变；请改用 ask_user 说明情况，或直接按最小可行步骤推进。",
+  "plan_present.approved": "计划已批准，开始执行。",
+  "plan_present.rejected": "计划被驳回，请重新规划。"
+}

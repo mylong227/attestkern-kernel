@@ -18,6 +18,7 @@ import {
 import type { WorkflowDef, WorkflowResult } from '../../../autonomy/workflowTypes.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * `run_plan`：把当前会话的 todo DAG 交给 WorkflowRunner 执行。
@@ -68,7 +69,7 @@ export class RunPlanTool {
       .map((item, index) => ({ item, index }))
       .filter(({ item }) => item.status !== 'completed');
     if (pending.length === 0) {
-      return { callId: call.id, ok: false, error: '当前没有未完成的 todo 步骤' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('runPlanTool.handle.error.1') };
     }
     const steps = RunPlanTool.buildSteps(pending);
     const def: WorkflowDef = {
@@ -163,11 +164,11 @@ export class RunPlanTool {
    * @returns 文本。
    */
   private static render(result: WorkflowResult): string {
-    const lines = [`runId=${result.runId}`, result.ok ? '计划执行完成' : '计划执行有失败'];
+    const lines = [`runId=${result.runId}`, result.ok ? KernelTexts.get('runPlanTool.lines.text.1') : KernelTexts.get('runPlanTool.lines.text.2')];
     for (const step of result.steps) {
       lines.push(
         `- [${step.status}] ${step.id} (${String(step.durationMs)}ms)` +
-          (step.error === undefined ? '' : `：${step.error}`),
+          (step.error === undefined ? '' : KernelTexts.get('runPlanTool.render.text.1', { arg0: String(step.error) })),
       );
     }
     return lines.join('\n');

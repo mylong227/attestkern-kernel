@@ -9,6 +9,7 @@ import type {
   AcpToolCallContent,
   AcpToolKind,
 } from './acpProtocol.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 映射选项。 */
 export interface AcpMapOptions {
@@ -57,7 +58,7 @@ export class AcpEventMapper {
         // 2026-11-07 审计 P1-52：回合失败/预算熔断这类 `【…】` 通知此前对客户端不可见。
         // 只转发用户可见的通知前缀；内部提示（规划指令、repo-map 尾段）不泄漏给客户端。
         const text = AcpEventMapper.textOf(payload);
-        return text.startsWith('【')
+        return text.startsWith(KernelTexts.get('common.bracket.openCorner'))
           ? [this.messageChunk('agent_message_chunk', `${event.id}-system`, text)]
           : [];
       }
@@ -135,13 +136,13 @@ export class AcpEventMapper {
   private static questionsTextOf(payload: Record<string, unknown>): string {
     const raw = payload['questions'];
     if (!Array.isArray(raw) || raw.length === 0) return '';
-    const lines: string[] = ['【等待你的回答】'];
+    const lines: string[] = [KernelTexts.get('acpEventMapper.lines.text.1')];
     raw.forEach((entry, index) => {
       if (typeof entry !== 'object' || entry === null) return;
       const question = entry as Record<string, unknown>;
-      const header = typeof question['header'] === 'string' ? `（${question['header']}）` : '';
+      const header = typeof question['header'] === 'string' ? KernelTexts.get('acpEventMapper.header.text.1', { arg0: String(question['header']) }) : '';
       const text = typeof question['question'] === 'string' ? question['question'] : '';
-      const multi = question['multiSelect'] === true ? '（可多选）' : '';
+      const multi = question['multiSelect'] === true ? KernelTexts.get('acpEventMapper.multi.text.1') : '';
       lines.push(`${index + 1}. ${header}${text}${multi}`);
       const options = question['options'];
       if (Array.isArray(options)) {
@@ -198,7 +199,7 @@ export class AcpEventMapper {
     const ok = payload['ok'] === true;
     const output = AcpEventMapper.textOf(payload, 'output');
     const failure = AcpEventMapper.textOf(payload, 'error');
-    const text = ok ? output : failure === '' ? '工具执行失败' : failure;
+    const text = ok ? output : failure === '' ? KernelTexts.get('acpEventMapper.text.text.1') : failure;
     const content: readonly AcpToolCallContent[] =
       text === '' ? [] : [{ type: 'content', content: { type: 'text', text } }];
     const name = this.toolNames.get(callId) ?? '';

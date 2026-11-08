@@ -1,6 +1,7 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { AgUiEventMapper } from './aguiEventMapper.ts';
 import type { AgUiEvent } from './aguiProtocol.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 事件流构造参数。 */
 export interface AgUiEventStreamOptions {
@@ -57,7 +58,7 @@ export class AgUiEventStream {
     try {
       if (this.isAborted(signal)) {
         yield this.mapper.step('finished', 'run');
-        yield this.mapper.runError('已取消', 'CANCELLED');
+        yield this.mapper.runError(KernelTexts.get('aguiEventStream.run.text.1'), 'CANCELLED');
         return;
       }
       for (const snapshot of this.mapper.messagesSnapshot(this.messages)) {
@@ -70,7 +71,7 @@ export class AgUiEventStream {
       for await (const event of events) {
         if (this.isAborted(signal)) {
           yield this.mapper.step('finished', 'run');
-          yield this.mapper.runError('已取消', 'CANCELLED');
+          yield this.mapper.runError(KernelTexts.get('aguiEventStream.run.text.2'), 'CANCELLED');
           return;
         }
         for (const mapped of this.mapper.map(event)) yield mapped;
@@ -78,7 +79,7 @@ export class AgUiEventStream {
       }
       if (this.isAborted(signal)) {
         yield this.mapper.step('finished', 'run');
-        yield this.mapper.runError('已取消', 'CANCELLED');
+        yield this.mapper.runError(KernelTexts.get('aguiEventStream.run.text.3'), 'CANCELLED');
         return;
       }
       yield this.mapper.step('finished', 'run');

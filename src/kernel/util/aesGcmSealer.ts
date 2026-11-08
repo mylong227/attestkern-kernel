@@ -1,5 +1,6 @@
 import { ErrorMessage } from './errorMessage.ts';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync } from 'node:crypto';
+import { KernelTexts } from './kernelTexts.ts';
 
 /**
  * AES-256-GCM 密封器（**单一密码学实现**）。
@@ -75,10 +76,10 @@ export class AesGcmSealer {
   public static open(payload: string, keys: readonly Buffer[]): string {
     const [ivB64, cipherB64, tagB64] = payload.split(':');
     if (ivB64 === undefined || cipherB64 === undefined || tagB64 === undefined) {
-      throw new Error('密文格式损坏（期望 iv:cipher:tag 三段）');
+      throw new Error(KernelTexts.get('aesGcmSealer.open.error.1'));
     }
     if (keys.length === 0) {
-      throw new Error('密文解密失败：没有可用主密钥');
+      throw new Error(KernelTexts.get('aesGcmSealer.open.error.2'));
     }
     let lastError: unknown;
     for (const key of keys) {
@@ -95,9 +96,7 @@ export class AesGcmSealer {
       }
     }
     throw new Error(
-      `密文认证失败（主密钥不匹配或载荷被篡改）: ${
-        ErrorMessage.of(lastError)
-      }`,
+      KernelTexts.get('aesGcmSealer.open.error.3', { arg0: String(ErrorMessage.of(lastError)) }),
     );
   }
 }

@@ -16,6 +16,7 @@ import type {
   GeminiInlineData,
   GeminiUsageMetadata,
 } from './geminiTypes.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 推理档位 → Gemini `thinkingConfig.thinkingBudget`（与 Anthropic 同组单调递增预算）。 */
 const THINKING_BUDGETS: Readonly<Record<string, number>> = {
@@ -66,9 +67,9 @@ export class GeminiWire {
     const budget = THINKING_BUDGETS[effort];
     if (budget === undefined) {
       throw new Error(
-        `Gemini 无法把 reasoningEffort=${JSON.stringify(effort)} 映射成 thinkingBudget；` +
-          `可接受取值：${Object.keys(THINKING_BUDGETS).join(' | ')}` +
-          '（必须换算成具体 token 预算，猜一个数字等于静默降级）',
+        KernelTexts.get('geminiWire.thinkingConfigOf.error.1', { arg0: String(JSON.stringify(effort)) }) +
+          KernelTexts.get('geminiWire.thinkingConfigOf.error.2', { arg0: String(Object.keys(THINKING_BUDGETS).join(' | ')) }) +
+          KernelTexts.get('geminiWire.thinkingConfigOf.error.3'),
       );
     }
     const cap = Math.min(MAX_THINKING_BUDGET, maxBudget);
@@ -186,7 +187,7 @@ export class GeminiWire {
     });
     return {
       arguments: {},
-      error: `Gemini 工具参数不是对象（实际 ${Array.isArray(raw) ? 'array' : typeof raw}）`,
+      error: KernelTexts.get('geminiWire.argumentsOfDetailed.error.1', { arg0: String(Array.isArray(raw) ? 'array' : typeof raw) }),
     };
   }
 
@@ -291,7 +292,7 @@ export class GeminiWire {
     if (typeof error.code === 'number' && Number.isFinite(error.code)) {
       const status = Math.trunc(error.code);
       return new ModelCallError(
-        `Gemini 流中错误: HTTP ${status}${message === '' ? '' : `: ${message}`}`,
+        KernelTexts.get('geminiWire.streamErrorOf.result.1', { arg0: String(status), arg1: String(message === '' ? '' : `: ${message}`) }),
         { status, retryable: ModelHttpErrors.retryableOf(status) },
       );
     }

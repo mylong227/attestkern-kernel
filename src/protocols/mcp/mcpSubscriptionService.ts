@@ -17,6 +17,7 @@ import type { ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { McpError } from './mcpError.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpSubscriptionHub, type McpSubscriptionEvent } from './mcpSubscriptionHub.ts';
+import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * 订阅服务：`subscriptions/listen` 建立、事件发布与关闭。
@@ -51,7 +52,7 @@ export class McpSubscriptionService {
     if (!context.modern) {
       throw new McpError(
         McpProtocol.ERROR_INVALID_PARAMS,
-        'subscriptions/listen 需要 2026-07-28 每请求 _meta',
+        KernelTexts.get('mcpSubscriptionService.listen.error.1'),
       );
     }
     const filter = this.filterOf(params['notifications']);
@@ -116,14 +117,14 @@ export class McpSubscriptionService {
   private filterOf(raw: unknown): McpSubscriptionFilter {
     if (raw === undefined) return {};
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, 'notifications 过滤器必须是对象');
+      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpSubscriptionService.filterOf.error.1'));
     }
     const record = raw as Record<string, unknown>;
     const uris = record['resourceSubscriptions'];
     if (uris !== undefined && !Array.isArray(uris)) {
       throw new McpError(
         McpProtocol.ERROR_INVALID_PARAMS,
-        'notifications.resourceSubscriptions 必须是字符串数组',
+        KernelTexts.get('mcpSubscriptionService.filterOf.error.2'),
       );
     }
     return {

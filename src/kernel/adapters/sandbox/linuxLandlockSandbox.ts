@@ -25,6 +25,7 @@ import { release } from 'node:os';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** Landlock 探测结论（能力自述的原始依据）。 */
 export interface LandlockProbeReport {
@@ -191,7 +192,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
   public wrapCommand(command: string, cwd: string): string {
     const argv = this.dryRun('/bin/sh', ['-c', command], cwd);
     if (argv.length === 0) {
-      throw new Error('landlock helper 不可用，拒绝执行（fail-closed）');
+      throw new Error(KernelTexts.get('linuxLandlockSandbox.wrapCommand.error.1'));
     }
     return PosixShell.command(argv);
   }
@@ -208,7 +209,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
     }
     return {
       allowed: false,
-      reason: `landlock 不可用：${report.reason}`,
+      reason: KernelTexts.get('linuxLandlockSandbox.deniedByProbe.reason.1', { arg0: String(report.reason) }),
       category: 'os',
     };
   }
@@ -227,7 +228,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
         }
         return {
           allowed: false,
-          reason: `landlock 策略：写操作仅限 workspace (${this.workspace})`,
+          reason: KernelTexts.get('linuxLandlockSandbox.restrictedDecision.reason.1', { arg0: String(this.workspace) }),
           category: 'path',
         };
       case 'file_read':
@@ -235,7 +236,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
       case 'command':
         return { allowed: true };
       default:
-        return { allowed: false, reason: 'landlock 未知动作', category: 'other' };
+        return { allowed: false, reason: KernelTexts.get('linuxLandlockSandbox.restrictedDecision.reason.2'), category: 'other' };
     }
   }
 
@@ -333,46 +334,46 @@ export class LinuxLandlockSandbox implements SandboxPort {
    * @returns 原因文本。
    */
   private static reasonOf(parts: LandlockProbeParts): string {
-    const abiText = parts.landlockAbi === null ? '未知' : String(parts.landlockAbi);
+    const abiText = parts.landlockAbi === null ? KernelTexts.get('linuxLandlockSandbox.abiText.text.1') : String(parts.landlockAbi);
     if (parts.available) {
       return (
-        `内核支持 Landlock（ABI ${abiText}，内核 ${parts.kernelRelease}）且 ` +
-        `${LinuxLandlockSandbox.HELPER_ENV}=${parts.helperPath ?? ''} 可执行 ⇒ 经 helper 走内核态路径 ACL。`
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.1', { arg0: String(abiText), arg1: String(parts.kernelRelease) }) +
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.2', { arg0: String(LinuxLandlockSandbox.HELPER_ENV), arg1: String(parts.helperPath ?? '') })
       );
     }
     if (parts.platform !== 'linux') {
       return (
-        `非 Linux 平台（${parts.platform}）没有 Landlock LSM ⇒ fail-closed（不冒充其它后端）。` +
-        '可执行：Windows 用 profile restricted；macOS 用 profile seatbelt；Linux 用 profile unshare/bwrap。'
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.3', { arg0: String(parts.platform) }) +
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.4')
       );
     }
     if (parts.landlockAbi === null) {
       return (
-        `内核 ${parts.kernelRelease} 未提供 Landlock（需 >= ${String(LinuxLandlockSandbox.MIN_KERNEL_MAJOR)}.` +
-        `${String(LinuxLandlockSandbox.MIN_KERNEL_MINOR)} 且 CONFIG_SECURITY_LANDLOCK=y）⇒ fail-closed。` +
-        '可执行：升级内核并启用 Landlock LSM；或改用 profile unshare / bwrap。'
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.5', { arg0: String(parts.kernelRelease), arg1: String(LinuxLandlockSandbox.MIN_KERNEL_MAJOR) }) +
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.6', { arg0: String(LinuxLandlockSandbox.MIN_KERNEL_MINOR) }) +
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.7')
       );
     }
     if (!parts.securityFsReadable) {
       return (
-        `内核版本满足（${parts.kernelRelease}，ABI ${abiText}）但 ${LinuxLandlockSandbox.SECURITY_FS_PATH} 不可读：` +
-        'Landlock LSM 未启用（内核启动参数 lsm= 未含 landlock，或 securityfs 未挂载）⇒ fail-closed。' +
-        '可执行：用 lsm=...,landlock 启动内核并确认 /sys/kernel/security 已挂载；或改用 profile unshare / bwrap。'
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.8', { arg0: String(parts.kernelRelease), arg1: String(abiText), arg2: String(LinuxLandlockSandbox.SECURITY_FS_PATH) }) +
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.9') +
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.10')
       );
     }
     if (parts.helperPath !== null && !parts.helperExecutable) {
       return (
-        `${LinuxLandlockSandbox.HELPER_ENV}=${parts.helperPath} 不是可执行文件（或当前用户无执行权限）⇒ fail-closed。` +
-        '可执行：chmod +x 该文件，或改指向一个真正会应用 Landlock 规则的 helper；' +
-        '或改用 profile unshare / bwrap。'
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.11', { arg0: String(LinuxLandlockSandbox.HELPER_ENV), arg1: String(parts.helperPath) }) +
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.12') +
+        KernelTexts.get('linuxLandlockSandbox.reasonOf.result.13')
       );
     }
     return (
-      `内核支持 Landlock（ABI ${abiText}，内核 ${parts.kernelRelease}），但未配置 ` +
-      `${LinuxLandlockSandbox.HELPER_ENV}：Node 无法直接发起 landlock(2) 系统调用，` +
-      '本仓 Rust 侧（src/native、crates/）也没有 landlock 实现 ⇒ 无可用执行路径，fail-closed（不冒充其它后端）。' +
-      '可执行：1) 提供一个「应用 Landlock 规则后 exec 目标命令」的 helper，并用 ' +
-      `${LinuxLandlockSandbox.HELPER_ENV}=<绝对路径> 指向它；2) 或改用 profile unshare（内核命名空间隔离）/ bwrap。`
+      KernelTexts.get('linuxLandlockSandbox.reasonOf.result.14', { arg0: String(abiText), arg1: String(parts.kernelRelease) }) +
+      KernelTexts.get('linuxLandlockSandbox.reasonOf.result.15', { arg0: String(LinuxLandlockSandbox.HELPER_ENV) }) +
+      KernelTexts.get('linuxLandlockSandbox.reasonOf.result.16') +
+      KernelTexts.get('linuxLandlockSandbox.reasonOf.result.17') +
+      KernelTexts.get('linuxLandlockSandbox.reasonOf.result.18', { arg0: String(LinuxLandlockSandbox.HELPER_ENV) })
     );
   }
 }

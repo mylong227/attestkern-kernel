@@ -22,6 +22,7 @@ import { ResponsesInput } from './responsesInput.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -123,13 +124,13 @@ export class ResponsesModel implements ModelPort {
       guard?.touch();
       if (!response.ok) {
         // 2026-10-03 修（审计 D1）：裸 `Error` 无 status/retryable 字段，429/5xx 永不重试。
-        throw await ModelHttpErrors.from(response, '模型请求失败', request);
+        throw await ModelHttpErrors.from(response, KernelTexts.get('responsesModel.generate.error.1'), request);
       }
       const payload = await ModelResponseShape.read(response, 'Responses');
       ModelResponseShape.requireArrayField(payload.body, 'output', 'Responses', payload.text);
       return this.parseOutput(payload.body as ResponsesResponse);
     } catch (error) {
-      throw this.guard.wrap(error, guard, 'Responses 模型请求');
+      throw this.guard.wrap(error, guard, KernelTexts.get('responsesModel.generate.error.2'));
     } finally {
       guard?.dispose();
     }
@@ -146,7 +147,7 @@ export class ResponsesModel implements ModelPort {
     try {
       return await this.streamRequest(request, callbacks, guard);
     } catch (error) {
-      throw this.guard.wrap(error, guard, 'Responses 模型流式请求');
+      throw this.guard.wrap(error, guard, KernelTexts.get('responsesModel.stream.error.1'));
     } finally {
       guard?.dispose();
     }
@@ -168,7 +169,7 @@ export class ResponsesModel implements ModelPort {
     guard?.touch();
     if (!response.ok) {
       // 2026-10-03 修（审计 D1）：同 generate 路径，结构化错误让 429/5xx 可重试。
-      throw await ModelHttpErrors.from(response, '模型流式请求失败');
+      throw await ModelHttpErrors.from(response, KernelTexts.get('responsesModel.streamRequest.error.1'));
     }
     const streamBody = response.body;
     if (streamBody === null) {
@@ -298,8 +299,8 @@ export class ResponsesModel implements ModelPort {
       images,
       files,
       hint:
-        'Responses 通路只序列化文本与工具调用；多模态附件请改用 openai 或 anthropic 适配器' +
-        '（本适配器**不**发送空占位，以免模型以为收到了附件）',
+        KernelTexts.get('responsesModel.warnDroppedAttachments.hint.1') +
+        KernelTexts.get('responsesModel.warnDroppedAttachments.hint.2'),
     });
   }
 
@@ -583,7 +584,7 @@ export class ResponsesModel implements ModelPort {
     const parsed = SseFrames.parse(data, 'Responses');
     const record = ResponsesModel.recordOf(parsed);
     if (record === undefined) {
-      throw new ModelCallError(`Responses 流帧不是 JSON 对象：${data.slice(0, 200)}`, {
+      throw new ModelCallError(KernelTexts.get('responsesModel.parseFrame.error.1', { arg0: String(data.slice(0, 200)) }), {
         retryable: false,
       });
     }

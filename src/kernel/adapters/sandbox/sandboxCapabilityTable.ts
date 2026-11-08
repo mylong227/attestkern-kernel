@@ -22,6 +22,7 @@ import type { LandlockProbeReport } from './linuxLandlockSandbox.ts';
 import type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sandboxProfile.ts';
 import type { SandboxCapabilityEntry } from '../../../contracts/ports/runtime/sandbox/sandboxCapabilityEntry.ts';
 import { OmniCliLocator } from '../../native/omniCliLocator.ts';
+import { ReportTexts } from '../../util/reportTexts.ts';
 
 export type { SandboxCapabilityEntry } from '../../../contracts/ports/runtime/sandbox/sandboxCapabilityEntry.ts';
 
@@ -95,30 +96,26 @@ export class SandboxCapabilityTable {
         profile: 'passthrough',
         backend: 'passthrough',
         real: true,
-        basis: '纯直通（不做任何隔离），不依赖 OS 能力',
-        actionable: '仅用于调试与对照实验；生产请用 policy/restricted 或 OS 级后端',
+        basis: ReportTexts.sandboxCapability('passthroughBasis'),
+        actionable: ReportTexts.sandboxCapability('passthroughActionable'),
       },
       {
         profile: 'policy',
         backend: 'policy',
         real: true,
-        basis: '纯 TS 策略（危险命令黑名单 + 工作区路径白名单），零 OS 依赖',
+        basis: ReportTexts.sandboxCapability('policyBasis'),
         actionable: '',
       },
       {
         profile: 'restricted',
         backend: 'restricted',
         real: true,
-        basis:
-          '纯 TS 强化策略（policy 规则 + 网络外联/提权命令黑名单）。' +
-          'Windows 原生内核另有写隔离实现（WRITE_RESTRICTED 令牌 + 按工作区派生的写入 SID + DACL）：' +
-          '工作区可写、工作区外写入被内核拒绝（读/网络仍不受限）；该路径由 `--native` 内核与 ' +
-          '`omni-cli sandbox run --workspace` 提供，本 profile 的 TS 执行链仍是策略层，不自动获得该隔离。' +
-          `当前进程${elevated ? '已' : '未'}提权`,
-        actionable: elevated
-          ? ''
-          : 'Windows 原生写隔离不要求提权（令牌限制 + 工作区 DACL）；' +
-            '要读/网络隔离请用 wsl-bwrap 或 container',
+        basis: ReportTexts.sandboxCapability('restrictedBasis', {
+          elevation: elevated
+            ? ReportTexts.sandboxCapability('elevationYes')
+            : ReportTexts.sandboxCapability('elevationNo'),
+        }),
+        actionable: elevated ? '' : ReportTexts.sandboxCapability('restrictedActionable'),
       },
     ];
   }
@@ -139,13 +136,11 @@ export class SandboxCapabilityTable {
       real,
       basis:
         platform !== 'win32'
-          ? 'windows-native 仅 Windows 可用'
+          ? ReportTexts.sandboxCapability('windowsOnlyBasis')
           : binary !== undefined
-            ? `Windows 原生写隔离已就绪（${binary}）：工作区可写、越界写被内核拒绝；读/网络仍不受限`
-            : 'Windows 原生写隔离未就绪：找不到 omni-cli 二进制',
-      actionable: real
-        ? ''
-        : '在仓库根运行 `cargo build -p omni-cli`（或 `npm run native:build`），或用 OMNI_CLI_BIN 指定路径',
+            ? ReportTexts.sandboxCapability('windowsReadyBasis', { binary })
+            : ReportTexts.sandboxCapability('windowsMissingBasis'),
+      actionable: real ? '' : ReportTexts.sandboxCapability('windowsBuildActionable'),
     };
   }
 
@@ -161,7 +156,7 @@ export class SandboxCapabilityTable {
       backend: 'linux-landlock',
       real: landlock.available,
       basis: landlock.reason,
-      actionable: landlock.available ? '' : '见依据列的 fail-closed 原因与补救步骤',
+      actionable: landlock.available ? '' : ReportTexts.sandboxCapability('landlockActionable'),
     };
   }
 
@@ -184,7 +179,7 @@ export class SandboxCapabilityTable {
         platform,
         'darwin',
         'sandbox-exec',
-        '安装 Xcode 命令行工具后 `which sandbox-exec` 应可命中；需在 macOS 真机验证',
+        ReportTexts.sandboxCapability('installSeatbelt'),
       ),
       SandboxCapabilityTable.osEntry(
         'bwrap',
@@ -193,7 +188,7 @@ export class SandboxCapabilityTable {
         platform,
         'linux',
         'bwrap',
-        '安装 bubblewrap（Debian/Ubuntu: apt install bubblewrap）；需在 Linux 真机验证',
+        ReportTexts.sandboxCapability('installBwrap'),
       ),
       SandboxCapabilityTable.osEntry(
         'unshare',
@@ -202,7 +197,7 @@ export class SandboxCapabilityTable {
         platform,
         'linux',
         'unshare',
-        '安装 util-linux 提供 `unshare`（多数发行版自带）；需在 Linux 真机验证',
+        ReportTexts.sandboxCapability('installUnshare'),
       ),
       SandboxCapabilityTable.osEntry(
         'wsl-bwrap',
@@ -211,7 +206,7 @@ export class SandboxCapabilityTable {
         platform,
         'win32',
         'wsl.exe',
-        'Windows 上唯一的真 OS 隔离路径（可禁网）；需 WSL2 发行版内安装 bubblewrap（`wsl -e sudo apt install bubblewrap`）；本表只证明 wsl.exe 存在，不证明发行版已装 bwrap',
+        ReportTexts.sandboxCapability('installWslBwrap'),
       ),
     ];
   }
@@ -237,11 +232,8 @@ export class SandboxCapabilityTable {
         profile: 'container',
         backend: 'container',
         real: false,
-        basis:
-          'PATH 上找不到 `docker` 或 `podman`，容器沙箱 fail-closed（该档可选、非默认，不谎报已隔离）',
-        actionable:
-          '安装 Docker Desktop（Windows 需启用 WSL2 后端）或 podman，并确认 `docker version` / ' +
-          '`podman version` 可连通守护进程；镜像默认 node:22-alpine，可用 OMNI_CONTAINER_IMAGE 覆盖',
+        basis: ReportTexts.sandboxCapability('containerMissingBasis'),
+        actionable: ReportTexts.sandboxCapability('containerMissingActionable'),
       };
     }
     const runtime = docker ? 'docker' : 'podman';
@@ -249,12 +241,8 @@ export class SandboxCapabilityTable {
       profile: 'container',
       backend: 'container',
       real: true,
-      basis:
-        `PATH 上找到 \`${runtime}\`（容器运行时；守护进程是否可连由运行期 \`${runtime} version\` 探测，` +
-        '本表不 spawn）；镜像默认 node:22-alpine（OMNI_CONTAINER_IMAGE 可覆盖），需本地可拉取',
-      actionable:
-        '可选档、非默认：容器共享宿主内核（不是 microVM）；默认 --network none 断网，' +
-        'workspace 以 rw 挂载（容器内可删改工作区文件），需要更强隔离请换 microVM/独立主机',
+      basis: ReportTexts.sandboxCapability('containerReadyBasis', { runtime }),
+      actionable: ReportTexts.sandboxCapability('containerHonestyActionable'),
     };
   }
 
@@ -265,15 +253,23 @@ export class SandboxCapabilityTable {
    * @returns 多行文本（不含结尾换行）。
    */
   public static format(entries: readonly SandboxCapabilityEntry[]): string {
-    const lines: string[] = ['沙箱后端能力表（本机真机可达性自述）'];
-    lines.push('--------------------------------------------------');
+    const lines: string[] = [ReportTexts.sandboxCapability('tableTitle')];
+    lines.push(ReportTexts.sandboxCapability('separator'));
     for (const entry of entries) {
+      const state = entry.real
+        ? ReportTexts.sandboxCapability('reachable')
+        : ReportTexts.sandboxCapability('unreachable');
       lines.push(
-        `  ${entry.profile.padEnd(12)} ${entry.backend.padEnd(16)} ` +
-          `${entry.real ? '可达  ' : '不可达'} ${entry.basis}`,
+        `  ${entry.profile.padEnd(12)} ${entry.backend.padEnd(16)} ${state} ${entry.basis}`,
       );
       if (entry.actionable !== '') {
-        lines.push(`               ↳ ${entry.real ? '提示' : '可执行'}：${entry.actionable}`);
+        const kind = entry.real
+          ? ReportTexts.sandboxCapability('hint')
+          : ReportTexts.sandboxCapability('actionable');
+        lines.push(ReportTexts.sandboxCapability('actionableLine', {
+          kind,
+          actionable: entry.actionable,
+        }));
       }
     }
     return lines.join('\n');
@@ -305,8 +301,13 @@ export class SandboxCapabilityTable {
         profile,
         backend,
         real: false,
-        basis: `仅 ${targetPlatform} 可用，当前平台是 ${platform}（非目标平台不得误报可用）`,
-        actionable: `在 ${targetPlatform} 真机上运行才能验证；当前平台请改用对应后端`,
+        basis: ReportTexts.sandboxCapability('osOtherPlatformBasis', {
+          target: targetPlatform,
+          platform,
+        }),
+        actionable: ReportTexts.sandboxCapability('osOtherPlatformActionable', {
+          target: targetPlatform,
+        }),
       };
     }
     if (!real) {
@@ -314,7 +315,7 @@ export class SandboxCapabilityTable {
         profile,
         backend,
         real: false,
-        basis: `平台正确（${platform}）但 PATH 上找不到 \`${binary}\`，fail-closed`,
+        basis: ReportTexts.sandboxCapability('osMissingBasis', { platform, binary }),
         actionable: installHint,
       };
     }
@@ -322,7 +323,7 @@ export class SandboxCapabilityTable {
       profile,
       backend,
       real: true,
-      basis: `平台 ${platform} 且 PATH 上可找到 \`${binary}\``,
+      basis: ReportTexts.sandboxCapability('osReadyBasis', { platform, binary }),
       actionable: '',
     };
   }

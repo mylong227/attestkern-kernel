@@ -18,6 +18,7 @@ import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { MUTATING_TOOLS } from '../toolGate.ts';
 import { CancelledError } from './cancelledError.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 工具调用执行器（StepRunner.runToolCall 的抽象，保持签名稳定）。 */
 export type ToolExecutor = (call: ToolCall) => Promise<ToolResult>;
@@ -106,7 +107,7 @@ export class ToolScheduler {
       (r, idx) =>
         r ?? {
           call: ArrayAt.at(calls, idx),
-          result: ToolScheduler.failedResult(ArrayAt.at(calls, idx), new Error('调度遗漏')),
+          result: ToolScheduler.failedResult(ArrayAt.at(calls, idx), new Error(KernelTexts.get('toolScheduler.run.text.1'))),
         },
     );
   }

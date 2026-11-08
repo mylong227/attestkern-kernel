@@ -15,6 +15,7 @@ import { RUN_GOAL_TOOL_NAME } from '../../../autonomy/goalToolNames.ts';
 import { RECURSION_TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 模型面 run_goal 工具：派生一个进程内自主目标循环完成子目标。 */
 export class RunGoalTool {
@@ -71,7 +72,7 @@ export class RunGoalTool {
   public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const goal = String(call.arguments['goal'] ?? '').trim();
     if (goal === '') {
-      return { callId: call.id, ok: false, error: '缺少子目标描述: goal' };
+      return { callId: call.id, ok: false, error: KernelTexts.get('runGoalTool.handle.error.1') };
     }
     const bridge = new SubagentEventBridge();
     const runtime = subagentRuntimeFactory.build(
@@ -103,8 +104,8 @@ export class RunGoalTool {
     readonly sessionId: string;
     readonly finalText?: string | undefined;
   }): string {
-    const verdict = result.achieved ? '已达成' : '未达成';
-    const head = `[目标循环 ${result.sessionId}] ${verdict}｜${result.iterations} 轮`;
+    const verdict = result.achieved ? KernelTexts.get('runGoalTool.verdict.text.1') : KernelTexts.get('runGoalTool.verdict.text.2');
+    const head = KernelTexts.get('runGoalTool.head.text.1', { arg0: String(result.sessionId), arg1: String(verdict), arg2: String(result.iterations) });
     return `${head}\n${result.finalText ?? ''}`;
   }
 

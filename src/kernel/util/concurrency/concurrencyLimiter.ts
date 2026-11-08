@@ -1,4 +1,5 @@
 import { ArrayAt } from '../arrayAt.ts';
+import { KernelTexts } from '../kernelTexts.ts';
 
 /**
  * @beta
@@ -109,7 +110,7 @@ export class ConcurrencyLimiter {
   public static requireConcurrencyLimit(value: unknown, label = 'concurrency'): number {
     if (typeof value !== 'number' || !Number.isFinite(value) || value < 1) {
       throw new RangeError(
-        `并发上限非法（${label}=${String(value)}）：需为 ≥1 的整数（例如 ${label}=4）`,
+        KernelTexts.get('concurrencyLimiter.requireConcurrencyLimit.error.1', { arg0: String(label), arg1: String(value), arg2: String(label) }),
       );
     }
     return Math.floor(value);

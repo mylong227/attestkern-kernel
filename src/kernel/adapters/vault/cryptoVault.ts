@@ -5,6 +5,7 @@ import type { KvPort } from '../../../contracts/ports/memory/kv.ts';
 import type { VaultPort } from '../../../contracts/ports/memory/vault.ts';
 import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
 import { log } from '../../util/logger.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 加密凭据适配器：AES-256-GCM 加密后写入底层 KV，主密钥按级联解析：
@@ -104,7 +105,7 @@ export class CryptoVault implements VaultPort {
       // 无密钥源 ⇒ 进程内临时密钥：重启后既有密文**不可解**。如实告警，不静默降级。
       log.warn('vault.key.ephemeral', {
         envVar: this.envVar,
-        note: '未配置环境变量与密钥文件：主密钥仅存活于本进程，重启后旧密文不可解',
+        note: KernelTexts.get('cryptoVault.loadKey.note.1'),
       });
     }
     return this.assignKey(generated);
@@ -128,7 +129,7 @@ export class CryptoVault implements VaultPort {
   private keyCandidates(): Buffer[] {
     const primary = this.key;
     if (primary === undefined) {
-      throw new Error('主密钥尚未解析');
+      throw new Error(KernelTexts.get('cryptoVault.keyCandidates.error.1'));
     }
     return this.legacyKey === undefined ? [primary] : [primary, this.legacyKey];
   }

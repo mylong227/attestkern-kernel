@@ -20,6 +20,7 @@ import { ShellInvocation } from './shellInvocation.ts';
 import { ShellProcessRunner } from './shellProcessRunner.ts';
 import { ProcessTreeKiller } from './processTreeKiller.ts';
 import { log } from '../../../util/logger.ts';
+import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 单个后台作业的可观测状态。 */
 export interface BackgroundJob {
@@ -227,8 +228,8 @@ export class BackgroundJobRegistry {
       }
     }
     throw new Error(
-      `后台作业数已达上限 ${String(BackgroundJobRegistry.MAX_JOBS)}，且无已结束作业可回收。` +
-        '请先 kill 或等待现有作业结束。',
+      KernelTexts.get('backgroundJobRegistry.evictIfNeeded.error.1', { arg0: String(BackgroundJobRegistry.MAX_JOBS) }) +
+        KernelTexts.get('backgroundJobRegistry.evictIfNeeded.error.2'),
     );
   }
 

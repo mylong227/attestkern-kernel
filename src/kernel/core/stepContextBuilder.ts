@@ -6,8 +6,9 @@ import { ContextShapers } from '../context/contextShapers.ts';
 import { ContextPrefixMeter } from '../context/contextPrefixMeter.ts';
 import { RepoMapInjector } from '../context/repoMapInjector.ts';
 import { ProjectInstructions } from '../context/projectInstructions.ts';
-import { type CompactionState, ContextCompactor } from '../context/contextCompactor.ts';
+import type { CompactionState } from '../context/contextCompactor.ts';
 import type { RequestOverhead } from '../context/contextCompactor.ts';
+import { CompactionStateCodec } from '../context/compactionStateCodec.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
@@ -137,10 +138,10 @@ export class StepContextBuilder {
           // 引用相等短路（M8-P1）：快路径复用同一 state 对象时编码必相等，旧实现仍双侧
           // `encodeCompactionState`（游标正文即全文摘要）——每步白序列化两份。变化路径才付
           // 编码成本，且写回复用同一份编码（不再第三次编码）。
-          const encoded = ContextCompactor.encodeCompactionState(result.state);
+          const encoded = CompactionStateCodec.encode(result.state);
           if (
             previous === undefined ||
-            encoded !== ContextCompactor.encodeCompactionState(previous)
+            encoded !== CompactionStateCodec.encode(previous)
           ) {
             this.deps.recorder.system(encoded);
           }
@@ -368,7 +369,7 @@ export class StepContextBuilder {
       if (typeof content !== 'string' || !content.startsWith('OMNI_COMPACTION_V1')) {
         continue;
       }
-      return ContextCompactor.decodeCompactionState(content);
+      return CompactionStateCodec.decode(content);
     }
     return undefined;
   }

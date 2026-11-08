@@ -1,4 +1,5 @@
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 单个 SSE 事件。 */
 export interface SseEvent {
@@ -72,10 +73,10 @@ export class SseParser {
           searchFrom = Math.max(0, buffer.length - 3);
         }
         // 2026-11-08 审计 P2-8：未完成的帧也不得无限增长（对齐块大小上限）。
-        SseParser.assertFrameBudget(buffer, '未完成的帧');
+        SseParser.assertFrameBudget(buffer, KernelTexts.get('sseParser.read.text.1'));
       }
       buffer += decoder.decode();
-      SseParser.assertFrameBudget(buffer, '流末尾残余帧');
+      SseParser.assertFrameBudget(buffer, KernelTexts.get('sseParser.read.text.2'));
       if (buffer.trim() !== '') {
         this.emitBlock(buffer, onEvent);
       }
@@ -132,7 +133,7 @@ export class SseParser {
    * `MAX_FRAME_BYTES` 上限。
    */
   private emitBlock(block: string, onEvent: (event: SseEvent) => void): void {
-    SseParser.assertFrameBudget(block, '单个事件块');
+    SseParser.assertFrameBudget(block, KernelTexts.get('sseParser.emitBlock.text.1'));
     let eventName = 'message';
     const dataLines: string[] = [];
     // 只归一**本块**的行终止符：分帧阶段已按原始终止符切块，这里不再碰历史文本。
@@ -171,7 +172,7 @@ export class SseParser {
       return;
     }
     throw new ModelCallError(
-      `SSE ${context}超过上限（${String(SseParser.MAX_FRAME_BYTES)} 字符），已中止流以防内存失控`,
+      KernelTexts.get('sseParser.assertFrameBudget.error.1', { arg0: String(context), arg1: String(SseParser.MAX_FRAME_BYTES) }),
       { retryable: false },
     );
   }

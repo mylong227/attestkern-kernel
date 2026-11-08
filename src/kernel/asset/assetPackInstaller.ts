@@ -42,6 +42,7 @@ import type {
 } from '../../contracts/ports/runtime/isolation.ts';
 import type { PromotionLedgerPort } from '../../contracts/ports/runtime/evolution/promotionLedger.ts';
 import { AssetPackCodec, type PublisherTrust } from './assetPackCodec.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 装配项。 */
 export interface AssetPackInstallerOptions {
@@ -157,10 +158,10 @@ export class AssetPackInstaller implements AssetPackPort {
     const verdict = AssetPackCodec.verify(manifest, this.trustedPublishers);
     const requireSignature = request.requireSignature !== false;
     if (!verdict.ok && (verdict.reason !== 'unsigned' || requireSignature)) {
-      return AssetPackInstaller.reject(`验签未通过（${verdict.reason}）`);
+      return AssetPackInstaller.reject(KernelTexts.get('assetPackInstaller.install.result.1', { arg0: String(verdict.reason) }));
     }
     if (this.ledger === undefined) {
-      return AssetPackInstaller.reject('无台账不生效：安装被拒（请先配置晋升台账）');
+      return AssetPackInstaller.reject(KernelTexts.get('assetPackInstaller.install.result.2'));
     }
     // 只有**锚定到外部信任根**的签名才配得上 `signed` 档；自签包降级为最外部档（P1-4）。
     const anchored = verdict.ok && verdict.anchored;
@@ -199,14 +200,14 @@ export class AssetPackInstaller implements AssetPackPort {
     if (this.isolation === undefined) return undefined;
     for (const item of prepared) {
       if (!this.isolation.available(item.isolation)) {
-        return `资产 ${item.entry.name} 声明的隔离档 ${item.isolation} 在本机不可达：拒装（不降档；ADR-0010）`;
+        return KernelTexts.get('assetPackInstaller.smoke.result.1', { arg0: String(item.entry.name), arg1: String(item.isolation) });
       }
       const record = AssetPackInstaller.recordOf(item, this.now());
       const payload = this.smokePayload(item, record);
       if (payload === undefined) continue;
       const result = await this.isolation.run({ asset: record, payload, level: item.isolation });
       if (!result.ok) {
-        return `资产 ${item.entry.name} 冒烟未通过（${result.denied.code}）：${result.denied.reason}`;
+        return KernelTexts.get('assetPackInstaller.smoke.result.2', { arg0: String(item.entry.name), arg1: String(result.denied.code), arg2: String(result.denied.reason) });
       }
     }
     return undefined;
@@ -267,20 +268,20 @@ export class AssetPackInstaller implements AssetPackPort {
     const seen = new Set<string>();
     for (const entry of manifest.assets) {
       if (!this.schemas.has(entry.schemaKind)) {
-        return `资产类型未注册：${entry.schemaKind}（资产 ${entry.name}）`;
+        return KernelTexts.get('assetPackInstaller.prepare.result.1', { arg0: String(entry.schemaKind), arg1: String(entry.name) });
       }
       const schema = this.schemas.schemaOf(entry.schemaKind);
       const validation = schema.validate(entry.asset);
       if (!validation.ok) {
-        return `资产校验不通过（${entry.name}）：${validation.reason}`;
+        return KernelTexts.get('assetPackInstaller.prepare.result.2', { arg0: String(entry.name), arg1: String(validation.reason) });
       }
-      if (seen.has(entry.name)) return `包内资产重名：${entry.name}`;
+      if (seen.has(entry.name)) return KernelTexts.get('assetPackInstaller.prepare.result.3', { arg0: String(entry.name) });
       seen.add(entry.name);
       if (
         this.registry.recordOf(entry.name) !== undefined ||
         this.registry.get(entry.name) !== undefined
       ) {
-        return `资产已存在：${entry.name}（升级请走 setGovernance/替换路径，不做静默覆盖）`;
+        return KernelTexts.get('assetPackInstaller.prepare.result.4', { arg0: String(entry.name) });
       }
       const trustOutcome = this.tightenTier(entry, signed);
       if (!trustOutcome.ok) return trustOutcome.reason;
@@ -313,7 +314,7 @@ export class AssetPackInstaller implements AssetPackPort {
     if (TRUST_TIER_ORDER.indexOf(requested) < TRUST_TIER_ORDER.indexOf(base)) {
       return {
         ok: false,
-        reason: `资产 ${entry.name} 的信任档请求放宽（${base} → ${requested}）：只可收紧，整包拒`,
+        reason: KernelTexts.get('assetPackInstaller.tightenTier.reason.1', { arg0: String(entry.name), arg1: String(base), arg2: String(requested) }),
       };
     }
     return { ok: true, tier: requested };
@@ -331,7 +332,7 @@ export class AssetPackInstaller implements AssetPackPort {
     if (ISOLATION_LEVEL_ORDER.indexOf(requested) < ISOLATION_LEVEL_ORDER.indexOf(base)) {
       return {
         ok: false,
-        reason: `资产 ${entry.name} 的隔离档请求放宽（${base} → ${requested}）：只可收紧，整包拒`,
+        reason: KernelTexts.get('assetPackInstaller.tightenIsolation.reason.1', { arg0: String(entry.name), arg1: String(base), arg2: String(requested) }),
       };
     }
     return { ok: true, tier: requested };
@@ -350,7 +351,7 @@ export class AssetPackInstaller implements AssetPackPort {
         installed.push(item.entry.name);
       } catch (err) {
         for (const name of installed) this.registry.remove(name);
-        return `入册失败（${item.entry.name}）：${ErrorMessage.of(err)}；已撤销本轮全部入册`;
+        return KernelTexts.get('assetPackInstaller.register.result.1', { arg0: String(item.entry.name), arg1: String(ErrorMessage.of(err)) });
       }
     }
     return installed;

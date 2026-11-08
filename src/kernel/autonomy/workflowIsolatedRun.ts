@@ -2,6 +2,7 @@ import { WorkflowIsolation } from './workflowIsolation.ts';
 import { WorkflowRunner, type WorkflowRunnerOptions } from './workflowRunner.ts';
 import type { WorkflowDef, WorkflowResult } from './workflowTypes.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 隔离运行外壳（2026-10-29，A5）：worktree 的创建 / 成功应用 / 失败丢弃 / 收尾，
@@ -21,7 +22,7 @@ export class WorkflowIsolatedRun {
     def: WorkflowDef,
   ): Promise<WorkflowResult> {
     if (options.persist === true) {
-      throw new Error('workflow 隔离暂不支持 persist（运行日志写在工作区外会丢失）');
+      throw new Error(KernelTexts.get('workflowIsolatedRun.runWorkflow.error.1'));
     }
     return await WorkflowIsolatedRun.run(true, ports.workspaceRoot, async (root) => {
       const runner = new WorkflowRunner({ ...ports, workspaceRoot: root }, options);

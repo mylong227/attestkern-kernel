@@ -1,5 +1,6 @@
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 非流式响应读取结果：解析后的 JSON（unknown）与原始文本（错误摘要用）。 */
 export interface ModelResponsePayload {
@@ -44,13 +45,13 @@ export class ModelResponseShape {
     } catch (error) {
       throw ModelResponseShape.malformed(
         provider,
-        `响应体不是合法 JSON（${ErrorMessage.of(error)}）`,
+        KernelTexts.get('modelResponseShape.read.error.1', { arg0: String(ErrorMessage.of(error)) }),
         text,
       );
     }
     const envelope = ModelResponseShape.errorEnvelopeOf(body);
     if (envelope !== undefined) {
-      throw ModelResponseShape.malformed(provider, `HTTP 200 携带错误信封：${envelope}`, text);
+      throw ModelResponseShape.malformed(provider, KernelTexts.get('modelResponseShape.read.error.2', { arg0: String(envelope) }), text);
     }
     return { body, text };
   }
@@ -78,14 +79,14 @@ export class ModelResponseShape {
     const record = ModelResponseShape.recordOf(body);
     const value = record === undefined ? undefined : record[field];
     if (!Array.isArray(value)) {
-      throw ModelResponseShape.malformed(provider, `缺少必填数组字段 ${field}`, text);
+      throw ModelResponseShape.malformed(provider, KernelTexts.get('modelResponseShape.requireArrayField.error.1', { arg0: String(field) }), text);
     }
     const entries = value as readonly unknown[];
     if (entries.length === 0) {
-      throw ModelResponseShape.malformed(provider, `必填数组字段 ${field} 为空数组（空成功不可信）`, text);
+      throw ModelResponseShape.malformed(provider, KernelTexts.get('modelResponseShape.requireArrayField.error.2', { arg0: String(field) }), text);
     }
     if (!entries.every((entry) => ModelResponseShape.recordOf(entry) !== undefined)) {
-      throw ModelResponseShape.malformed(provider, `必填数组字段 ${field} 含非对象元素`, text);
+      throw ModelResponseShape.malformed(provider, KernelTexts.get('modelResponseShape.requireArrayField.error.3', { arg0: String(field) }), text);
     }
     return entries;
   }
@@ -108,7 +109,7 @@ export class ModelResponseShape {
     const record = ModelResponseShape.recordOf(body);
     const value = record === undefined ? undefined : record[field];
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-      throw ModelResponseShape.malformed(provider, `缺少必填对象字段 ${field}`, text);
+      throw ModelResponseShape.malformed(provider, KernelTexts.get('modelResponseShape.requireObjectField.error.1', { arg0: String(field) }), text);
     }
     return value as Readonly<Record<string, unknown>>;
   }
@@ -121,7 +122,7 @@ export class ModelResponseShape {
    * @returns `status=200`、`retryable=false`、带响应体摘要的模型调用错误。
    */
   public static malformed(provider: string, reason: string, text: string): ModelCallError {
-    return new ModelCallError(`${provider} 响应形状非法：${reason}`, {
+    return new ModelCallError(KernelTexts.get('modelResponseShape.malformed.result.1', { arg0: String(provider), arg1: String(reason) }), {
       status: 200,
       retryable: false,
       responseBody: text.slice(0, ModelResponseShape.MAX_BODY_CHARS),
