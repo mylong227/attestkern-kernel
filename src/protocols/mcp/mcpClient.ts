@@ -1,5 +1,6 @@
-import { jsonRpc, log, PendingRequests } from '../../kernel/protocolsSupport.ts';
-import type { RpcMessage, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
+import { ErrorMessage, jsonRpc, log, PendingRequests } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage, RpcRequest, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
+import { API_VERSION } from '../../contracts/version.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpContentBlocks } from './mcpContentBlocks.ts';
 import type {
@@ -13,6 +14,23 @@ import type {
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 
 /**
+ * 服务端 → 客户端反向请求处理器（MCP 2026-07-28：`sampling/createMessage` / `roots/list`）。
+ *
+ * 为什么需要（2026-11-08 收口）：MCP 的反向请求是**服务端能力**的一半——服务端可以让客户端
+ * 代为采样（把 LLM 补全委托给宿主），也可以查询客户端声明的 roots。此前 `McpClient` 一律回
+ * `-32601 方法不存在`：客户端永远不会被服务端当成「支持 sampling 的宿主」，该能力面事实上
+ * 不可用。现由调用方按需注入；未注入时保持原语义（显式回方法不存在，绝不让对端等到超时）。
+ */
+export interface McpServerRequestHandlers {
+  /** 处理 `sampling/createMessage`（参数原样透传，返回值作为 JSON-RPC result）。 */
+  readonly sampling?: ((params: unknown) => Promise<unknown>) | undefined;
+  /** 处理 `roots/list`。 */
+  readonly roots?: ((params: unknown) => Promise<unknown>) | undefined;
+  /** 兜底：其它服务端发起的方法；缺省回 `-32601`。 */
+  readonly fallback?: ((method: string, params: unknown) => Promise<unknown>) | undefined;
+}
+
+/**
  * @beta
  * MCP 客户端选项。
  */
@@ -20,6 +38,10 @@ export interface McpClientOptions {
   readonly transport: Transport;
   /** 请求超时（毫秒，默认 10000）。 */
   readonly timeoutMs?: number | undefined;
+  /** 反向请求处理器（缺省 = 客户端不支持服务端发起的方法）。 */
+  readonly serverRequests?: McpServerRequestHandlers | undefined;
+  /** 客户端名称/版本（进 `initialize` 的 `clientInfo`；缺省 `omniharness-kernel`）。 */
+  readonly clientInfo?: { readonly name: string; readonly version: string } | undefined;
 }
 
 /**
@@ -65,10 +87,26 @@ export class McpClient implements McpClientPort {
     this.pending.failAll(new Error(reason));
   }
 
-  /** 握手，返回服务端信息与能力。 */
+  /**
+   * 握手，返回服务端信息与能力。
+   *
+   * 会把**本客户端的反向能力**如实声明进 `capabilities`：注入了 `sampling` / `roots`
+   * 处理器才声明对应能力（声明了却没人处理，服务端会真的发请求过来，只会拿到内部错误）。
+   */
   public async initialize(): Promise<McpInitializeResult> {
+    const handlers = this.options.serverRequests;
+    const capabilities = {
+      ...(handlers?.sampling !== undefined ? { sampling: {} } : {}),
+      ...(handlers?.roots !== undefined ? { roots: { listChanged: false } } : {}),
+    };
+    const clientInfo = this.options.clientInfo ?? {
+      name: 'omniharness-kernel',
+      version: API_VERSION,
+    };
     const result = await this.request(McpProtocol.METHOD_INITIALIZE, {
       protocolVersion: McpProtocol.PROTOCOL_VERSION,
+      capabilities,
+      clientInfo,
     });
     return result as McpInitializeResult;
   }
@@ -187,15 +225,9 @@ export class McpClient implements McpClientPort {
    */
   private handle(message: RpcMessage): void {
     if (jsonRpc.isRequest(message)) {
-      // 服务端反向请求（sampling / roots 等）本客户端未实现：显式回「方法不存在」，
-      // 避免对端永久等待。此前直接 return，请求方只能等超时。
-      this.options.transport.send(
-        jsonRpc.errorResponse(
-          message.id,
-          McpProtocol.ERROR_METHOD_NOT_FOUND,
-          '客户端不支持服务端发起的方法',
-        ),
-      );
+      // 服务端反向请求（sampling / roots 等）：注入处理器则应答，否则显式回「方法不存在」，
+      // 避免对端永久等待（此前直接 return，请求方只能等超时）。
+      void this.answerServerRequest(message);
       return;
     }
     if (!('id' in message)) {
@@ -207,6 +239,69 @@ export class McpClient implements McpClientPort {
     const handler = this.pending.take(Number(message.id));
     if (handler !== undefined) {
       handler.resolve(message);
+    }
+  }
+
+  /**
+   * 应答一条服务端反向请求（`sampling/createMessage` / `roots/list` / 兜底）。
+   *
+   * fail-closed：没有处理器 ⇒ `-32601`；处理器抛错 ⇒ `-32603`（带可读原因）。
+   * 两种失败都必须给出**终态响应**——对端不会因为客户端内部出错而停止等待。
+   * @param message 服务端请求。
+   * @returns 无返回值（响应经传输层发出）。
+   */
+  private async answerServerRequest(message: RpcRequest): Promise<void> {
+    const handlers = this.options.serverRequests;
+    const specific =
+      message.method === McpProtocol.METHOD_SAMPLING_CREATE_MESSAGE
+        ? handlers?.sampling
+        : message.method === McpProtocol.METHOD_ROOTS_LIST
+          ? handlers?.roots
+          : undefined;
+    const fallback = handlers?.fallback;
+    if (specific === undefined && fallback === undefined) {
+      this.sendSafely(
+        jsonRpc.errorResponse(
+          message.id,
+          McpProtocol.ERROR_METHOD_NOT_FOUND,
+          '客户端不支持服务端发起的方法',
+        ),
+      );
+      return;
+    }
+    try {
+      const params = message.params ?? {};
+      const result =
+        specific !== undefined
+          ? await specific(params)
+          : await fallback!(message.method, params);
+      this.sendSafely(jsonRpc.response(message.id, result));
+    } catch (error) {
+      log.warn('mcp.client.server_request_failed', {
+        method: message.method,
+        error: ErrorMessage.of(error),
+      });
+      this.sendSafely(
+        jsonRpc.errorResponse(
+          message.id,
+          McpProtocol.ERROR_INTERNAL,
+          `客户端处理服务端请求失败：${ErrorMessage.of(error)}`,
+        ),
+      );
+    }
+  }
+
+  /**
+   * 发送响应的安全包装：已关闭或传输层抛错时只告警（事件回调不得打崩进程）。
+   * @param message 待发送消息。
+   * @returns 无返回值。
+   */
+  private sendSafely(message: RpcMessage): void {
+    if (this.closed) return;
+    try {
+      this.options.transport.send(message);
+    } catch (error) {
+      log.warn('mcp.client.send_failed', { error: ErrorMessage.of(error) });
     }
   }
 

@@ -121,13 +121,13 @@ npm run wiring:check   # 接线审计：全部显式公开入口为根、零入�
 npm run arch:check     # 架构图谱：运行时依赖无环 + 跨层边合法 + [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 快照
 npm run arch:update    # 重新生成架构快照（改依赖后运行）
 npm run stress         # 压力套件（tests/stress，独立配置，不拖慢 npm test）
-npm run coverage       # 覆盖率门禁（verify 内使用；v8 地板：56/56/72/70）
+npm run coverage       # 覆盖率门禁（verify 内使用；v8 地板：58/58/73/71 + 16 个目录地板）
 npm run sandbox:canary # 真实沙箱 canary（无 docker 时明确 SKIP；CI ubuntu 以 REQUIRED=1 跑 --real）
 npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **222 文件 / 1050 用例**（数字以 `npm test` 尾部输出为准；2026-11-08 跨仓消费契约补充后复测对齐），锁契约面：事件顺序、
+`npm test` 当前 **237 文件 / 1145 用例**（数字以 `npm test` 尾部输出为准；2026-11-08 跨仓消费契约补充后复测对齐），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。

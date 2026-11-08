@@ -218,7 +218,7 @@ const GATES = {
     },
   },
   'm3-support-surface': {
-    title: 'protocolsSupport 支撑面 ≤21 符号',
+    title: 'protocolsSupport 支撑面 ≤22 符号（2026-11-08：+ErrorMessage，McpClient 结构化错误面；BOUNDARY 已记账）',
     run() {
       const text = read('src/kernel/protocolsSupport.ts');
       const names = new Set();
@@ -231,7 +231,7 @@ const GATES = {
       for (const m of text.matchAll(/export\s+(?:declare\s+)?(?:const|class|function|interface|type|enum)\s+(\w+)/g)) {
         names.add(m[1]);
       }
-      return { ok: names.size <= 21, detail: `${names.size} 符号` };
+      return { ok: names.size <= 22, detail: `${names.size} 符号` };
     },
   },
   'm4-metaphor-zero': {

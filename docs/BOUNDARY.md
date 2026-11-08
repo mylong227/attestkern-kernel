@@ -13,7 +13,7 @@ OmniHarness 是它的第一个消费者。
 | `src/compat` 清零 | ✅ 目录已删除 | `Test-Path src/compat` → False |
 | 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
-| 测试 | ✅ 215 文件 / 1007 用例全绿（契约只经公开入口；门禁变异自证 4 例）。上游 `@maturityEvidence` 判据已回迁 40 件，12 件降级 `L0-unverified`（见 AUDIT-2026-11 §4.5） | `npm test` |
+| 测试 | ✅ 237 文件 / 1145 用例全绿（契约只经公开入口；门禁变异自证 4 例）。上游 `@maturityEvidence` 判据已全部回迁：`L0-unverified` **0 件**（16 件补齐本仓判据后升 L1，见 AUDIT-2026-11-08 §7.4） | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
 | 公开面 ≤60 | ✅ 60 / 60（M11 用 `createOmniKernel` 换下 `AgentFactory`，未超上限） | `npm run api:check` |
@@ -113,7 +113,7 @@ apps ──▶ kernel ──▶ contracts
 `kernel/composition/a2aBridge.ts`（经 a2aTaskExecutor 的 `buildSubagent` / `runTask` /
 `filterTools` 注入缝装配，**fail-closed 工具收窄策略留在协议层**、机制注入），协议层改认
 contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `sessionId`；
-新增 `ToolRegistryPort`）。现支撑面 **21 个符号 = 15 值 + 6 类型**，全部为基础设施，
+新增 `ToolRegistryPort`）。现支撑面 **22 个符号 = 16 值 + 6 类型**，全部为基础设施，
 协议层对 `core` / `subagent` 的感知归零。
 
 > 后续（2026-11-04 / M9）：`kernel/composition/a2aBridge.ts` 随 A2A 协议树删除；
@@ -191,7 +191,7 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 | 层 | 对象 | 判据 | 缺仓语义 |
 | -- | ---- | ---- | -------- |
 | Rust 真源层 | 兄弟仓 `../omniharness`（`crates/omni-core`） | 真源 JSON 形状 / `build.rs` 真源解析 / `sandbox.rs` 结构规则 / `cargo test -p omni-core` | SKIP；`OMNI_CROSS_REPO_REQUIRED=1` 时失败 |
-| TS 消费层 | `../omniharness-app`（或 `OMNI_APP_REPO`） | 钉定形态 `file:vendor/*.tgz` / 已安装版本 = 钉定 / 导入 ⊆ 内核 `exports` 且只经 `src/host/kernel/` / `src/host/extensions/**` 无已承诺同名实现（穿透再导出桶） | SKIP；显式设 `OMNI_APP_REPO` 或 `OMNI_APP_CONTRACT_REQUIRED=1` 时失败 |
+| TS 消费层 | `../omniharness-app`（或 `OMNI_APP_REPO`） | 钉定形态 `file:vendor/*.tgz` / 已安装版本 = 钉定 / 导入 ⊆ 内核 `exports` 且只经 `src/host/kernel/` / `src/host/extensions/**` 无已承诺同名实现（穿透再导出桶） | SKIP；显式设 `OMNI_APP_REPO` 或 `OMNI_APP_CONTRACT_REQUIRED=1` 时失败。CI 可用 `workflow_dispatch` 的 `app_repo` 输入显式 checkout（私有仓配 `APP_REPO_TOKEN`） |
 
 为什么内核仓要管消费层：应用自己的 `kernel:check` 只能看到**已安装的包**，看不到内核工作树
 （下一版）的承诺面。内核侧主动核对，才能在任何一次「删导出 / 改语义 / 应用长回影子」时先红，

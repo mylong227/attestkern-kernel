@@ -11,7 +11,7 @@
  * ## 纪律
  *
  * - **纯 re-export，零逻辑**：任何实现都不该住这里；
- * - **只导出 protocols 实际消费的符号**（现 21 个 = 15 值 + 6 类型）——每新增一个导出都在
+ * - **只导出 protocols 实际消费的符号**（现 22 个 = 16 值 + 6 类型）——每新增一个导出都在
  *   扩大协议层对内核的感知面，须在 `docs/BOUNDARY.md` 记账；
  * - 应用层不得使用本文件（`src/index.ts` 才是应用唯一入口）。
  *
@@ -32,6 +32,7 @@ export type {
 
 // ---- 基础设施 ----
 export { log, Logger } from './util/logger.ts';
+export { ErrorMessage } from './util/errorMessage.ts';
 export { Id } from './util/id.ts';
 export { PendingRequests } from './util/concurrency/pendingRequests.ts';
 export { ConcurrencyLimiter } from './util/concurrency/concurrencyLimiter.ts';

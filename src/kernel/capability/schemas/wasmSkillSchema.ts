@@ -16,7 +16,8 @@
  * 3. **`validate` 严格**：base64 必须能解、解出的字节必须以 wasm 魔数开头、`entry` 非空——
  *    一个"看起来像技能但装了跑不了"的资产，代价远高于当场拒绝。
  *
- * @maturity L0-unverified — 判据文件无法在本仓运行（测试依赖已删除的 asset 包安装器）；恢复路径：按本仓结构改写上游 tests/unit/wasmSkillPack.test.ts 后再升级 L1
+ * @maturity L1 — 结构字段 / base64 与魔数 / entry-input-fuel 约束 / 默认档位 / 度量合同 / 上限常量同值
+ * @maturityEvidence tests/unit/wasmSkillSchema.test.ts
  */
 import type {
   AssetBenchmark,

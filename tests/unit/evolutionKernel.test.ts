@@ -1,0 +1,237 @@
+/**
+ * 进化内核判据（`EvolutionKernel`，L0 → L1，2026-11-08）。
+ *
+ * Kernel 是七环编排器，最重要的性质是**治理不变式**与**降级如实申报**。本套用例钉住：
+ *  1. 缺件（信号 / 档案 / 重入 / 台账）逐项进 `degraded`；
+ *  2. **无快照不晋升**：缺台账时晋升裁决被 fail-closed 改写为未晋升（理由可读）；
+ *  3. 正常路径：首个晋升者前落一次快照、每个晋升者一条 append、回调先应用后记账；
+ *  4. 信号/蒸馏/档案/重入计数进体检报告；内层异常返回空流（不连累主任务）；
+ *  5. 回滚：无台账抛错；有台账则产出还原计划并交给 `applyRestore`。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import { EvolutionKernel } from '../../src/kernel/evolution/evolutionKernel.ts';
+import { BucketedCandidateArchive } from '../../src/kernel/evolution/bucketedCandidateArchive.ts';
+import { EliteReentryDiscovery } from '../../src/kernel/evolution/eliteReentryDiscovery.ts';
+import type {
+  Candidate,
+  DiscoveryEngine,
+  EvolutionController,
+  PromotionLedgerPort,
+  PromotionRecord,
+  PromotionVerdict,
+  SkillRestorePlan,
+} from '../../src/contracts/ports/runtime/evolution.ts';
+import type { EvolutionSignal } from '../../src/contracts/ports/runtime/evolution.ts';
+import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
+import type { EvolutionSignalSourcePort } from '../../src/contracts/ports/runtime/evolution.ts';
+
+/** 造候选。 */
+const candidate = (name: string): Candidate => ({
+  skill: { name, description: name, instructions: name },
+  source: `twist:${name}`,
+});
+
+/** 造裁决。 */
+const verdict = (target: Candidate, promoted: boolean, score = 0.9): PromotionVerdict => ({
+  candidate: target,
+  promoted,
+  score,
+  baselineScore: 0.4,
+  safety: 'pass',
+  reason: promoted ? 'passed' : 'rejected',
+});
+
+/** 假内层控制器。 */
+class FakeInner implements EvolutionController {
+  public readonly autoRun = true;
+  public batch: PromotionVerdict[] = [];
+  public throwOnCycle = false;
+
+  public async evaluate(target: Candidate): Promise<PromotionVerdict> {
+    return (
+      this.batch.find((entry) => entry.candidate.skill.name === target.skill.name) ??
+      verdict(target, false)
+    );
+  }
+
+  public async cycle(): Promise<readonly PromotionVerdict[]> {
+    if (this.throwOnCycle) throw new Error('inner failed');
+    return this.batch;
+  }
+
+  public budgetUsed(): { readonly generated: number; readonly maxCandidates: number } {
+    return { generated: 1, maxCandidates: 5 };
+  }
+}
+
+/** 假台账。 */
+class FakeLedger implements PromotionLedgerPort {
+  public snapshots = 0;
+  public readonly appends: PromotionRecord[] = [];
+
+  public snapshotBefore(_skills: readonly Skill[]): number {
+    this.snapshots += 1;
+    return this.snapshots;
+  }
+
+  public append(record: PromotionRecord): number {
+    this.appends.push(record);
+    return 100 + this.appends.length;
+  }
+
+  public rollback(seq: number): SkillRestorePlan {
+    return { seq, skills: [{ name: 'restored', description: 'r', instructions: 'r' }] };
+  }
+
+  public verify(): { readonly ok: boolean; readonly count: number } {
+    return { ok: true, count: this.appends.length };
+  }
+
+  public list(): readonly [] {
+    return [];
+  }
+}
+
+/** 假信号源。 */
+class FakeSignals implements EvolutionSignalSourcePort {
+  public rows: EvolutionSignal[] = [];
+  public collect(): readonly EvolutionSignal[] {
+    return this.rows;
+  }
+}
+
+/** 空发现引擎（重入通道需要内层）。 */
+const emptyDiscovery = (): DiscoveryEngine => ({
+  nextCandidates: () => [],
+  budgetUsed: () => ({ generated: 0, maxCandidates: 0 }),
+});
+
+test('缺件降级申报：四个环缺什么报什么', async () => {
+  const kernel = new EvolutionKernel({ inner: new FakeInner() });
+  await kernel.cycle();
+  const report = kernel.report();
+  assert.ok(report !== undefined);
+  assert.deepEqual(report.degraded, [
+    'signal-source:missing',
+    'candidate-archive:missing',
+    'elite-reentry:missing',
+    'promotion-ledger:missing',
+  ]);
+});
+
+test('无快照不晋升：缺台账时晋升裁决被改写为未晋升（fail-closed）', async () => {
+  const inner = new FakeInner();
+  inner.batch = [verdict(candidate('a'), true)];
+  const kernel = new EvolutionKernel({ inner });
+  const verdicts = await kernel.cycle();
+  assert.equal(verdicts[0]?.promoted, false);
+  assert.match(verdicts[0]?.reason ?? '', /台账缺失|无快照不晋升/u);
+  assert.equal(kernel.report()?.promoted, 0);
+});
+
+test('正常晋升：快照一次、逐条 append、先回调后记账', async () => {
+  const inner = new FakeInner();
+  inner.batch = [verdict(candidate('a'), true), verdict(candidate('b'), true)];
+  const ledger = new FakeLedger();
+  const calls: string[] = [];
+  const kernel = new EvolutionKernel({
+    inner,
+    ledger,
+    skillsProvider: () => [],
+    onPromote: (target) => calls.push(target.skill.name),
+  });
+  const verdicts = await kernel.cycle();
+  assert.deepEqual(verdicts.map((entry) => entry.promoted), [true, true]);
+  assert.equal(ledger.snapshots, 1, '首个晋升者之前只落一次快照');
+  assert.deepEqual(ledger.appends.map((record) => record.name), ['a', 'b']);
+  assert.deepEqual(calls, ['a', 'b']);
+  assert.equal(kernel.report()?.promoted, 2);
+  assert.equal(kernel.report()?.snapshotSeq, 1);
+});
+
+test('内层异常：返回空裁决流（不连累主任务）', async () => {
+  const inner = new FakeInner();
+  inner.throwOnCycle = true;
+  const kernel = new EvolutionKernel({ inner });
+  assert.deepEqual(await kernel.cycle(), []);
+});
+
+test('信号与蒸馏：失败提案与工作流模板进入体检报告', async () => {
+  const signals = new FakeSignals();
+  signals.rows = [
+    { kind: 'failure', key: 'k', evidence: 'e', provenance: 'production', failure: { kind: 'gate:delta', location: 'a.ts', message: 'boom' } },
+    { kind: 'failure', key: 'k', evidence: 'e', provenance: 'production', failure: { kind: 'gate:delta', location: 'a.ts', message: 'boom' } },
+    { kind: 'failure', key: 'k', evidence: 'e', provenance: 'production', failure: { kind: 'gate:delta', location: 'a.ts', message: 'boom' } },
+    { kind: 'success', key: 'alpha|beta', evidence: 'e', provenance: 'production', success: { combination: ['alpha', 'beta'] } },
+  ];
+  const kernel = new EvolutionKernel({ inner: new FakeInner(), signals, failureThreshold: 3 });
+  // 同一组合需要 3 次才成模板候选：跑三轮（信号源每次返回全量，游标在采集器内，故换策略——
+  // 这里每轮换一条成功信号即可：三次相同组合）。
+  await kernel.cycle();
+  signals.rows = [
+    { kind: 'success', key: 'alpha|beta', evidence: 'e', provenance: 'production', success: { combination: ['alpha', 'beta'] } },
+    { kind: 'success', key: 'alpha|beta', evidence: 'e', provenance: 'production', success: { combination: ['alpha', 'beta'] } },
+  ];
+  await kernel.cycle();
+  const report = kernel.report();
+  assert.ok(report !== undefined);
+  assert.ok(report.proposals.length >= 1, '失败提案应出现在报告里');
+  assert.equal(report.workflowTemplates.length, 1, '成功侧候选必须可观测');
+  assert.match(report.workflowTemplates[0] ?? '', /^wf-/u, '模板候选名由蒸馏器确定性生成');
+});
+
+test('档案与重入：上轮冻结者在本轮活跃桶复活并排入重入队列', async () => {
+  const inner = new FakeInner();
+  inner.batch = [verdict(candidate('a'), false)];
+  const archive = new BucketedCandidateArchive({ maxPerBucket: 8 });
+  const reentry = new EliteReentryDiscovery({ inner: emptyDiscovery(), maxReentryPerCycle: 4 });
+  const ledger = new FakeLedger();
+  const kernel = new EvolutionKernel({
+    inner,
+    archive,
+    reentry,
+    ledger,
+    skillsProvider: () => [],
+    bucketFor: () => 'bucket',
+  });
+
+  await kernel.cycle();
+  assert.equal(kernel.report()?.archived, 1);
+  assert.equal(kernel.report()?.revived, 0);
+
+  inner.batch = [verdict(candidate('b'), false)];
+  await kernel.cycle();
+  assert.equal(kernel.report()?.revived, 1, '上轮 rejected 的 a 应在本轮同桶复活');
+  assert.equal(reentry.pending(), 1, '复活者进入重入队列');
+});
+
+test('回滚：缺台账抛错；有台账产出计划并交给 applyRestore', () => {
+  const without = new EvolutionKernel({ inner: new FakeInner() });
+  assert.throws(() => without.rollback(1), /台账缺失/u);
+
+  const ledger = new FakeLedger();
+  const applied: SkillRestorePlan[] = [];
+  const kernel = new EvolutionKernel({
+    inner: new FakeInner(),
+    ledger,
+    skillsProvider: () => [],
+    applyRestore: (plan) => applied.push(plan),
+  });
+  const plan = kernel.rollback(7);
+  assert.equal(plan.seq, 7);
+  assert.equal(plan.skills[0]?.name, 'restored');
+  assert.equal(applied.length, 1);
+});
+
+test('转发：evaluate / budgetUsed / autoRun', async () => {
+  const inner = new FakeInner();
+  inner.batch = [verdict(candidate('a'), true)];
+  const kernel = new EvolutionKernel({ inner });
+  const produced = await kernel.evaluate(candidate('a'));
+  assert.equal(produced.promoted, true);
+  assert.deepEqual(kernel.budgetUsed(), { generated: 1, maxCandidates: 5 });
+  assert.equal(kernel.autoRun, true);
+  assert.equal(kernel.report(), undefined, '未跑过 cycle 时无报告');
+});

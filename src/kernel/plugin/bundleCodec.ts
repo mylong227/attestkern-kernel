@@ -10,8 +10,8 @@
  * 格式：本仓 `.ohb` 用的是**无压缩 zip store**（`Zip.zipStore`），故按本地文件头顺序解析即可，
  * 不需要 inflate。读取器对**畸形包**必须给出可读原因而不是抛不可读的错误。
  *
- * @maturity L0-unverified — 多条目顺序解析 / 缺清单可读拒 / 非 zip 可读拒 / 与打包器往返 判据钉死
- * 恢复路径：M22 迁回时原判据文件未随档幸存——重建该文件判据后升回 L1 并挂 @maturityEvidence。
+ * @maturity L1 — 多条目往返 / 缺清单可读拒 / 非法 JSON 可读拒 / 非 zip 与空包不假成功
+ * @maturityEvidence tests/unit/bundleCodec.test.ts
  */
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { readFileSync } from 'node:fs';
@@ -105,3 +105,4 @@ export class BundleCodec {
     }
   }
 }
+

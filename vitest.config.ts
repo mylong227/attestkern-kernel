@@ -18,8 +18,8 @@ export default defineConfig({
      *
      * 为什么是「地板」而不是目标：内核有大量 OS 适配器（docker/WSL/媒体/浏览器）在 CI 上不可执行，
      * 全局覆盖率天然偏低；把当前实测值固定为地板，保证**只升不降**。关键路径的地板后续按目录收紧。
-     * 基线（2026-11-08，212 文件 / 997 用例，RFC3161 验签与形状守卫落地后复测）：
-     * statements/lines 57.36%、branches 73.19%、functions 71.51%——阈值取略低于基线的整数，
+     * 基线（2026-11-08 夜，237 文件 / 1145 用例，成熟度清零 + MCP 反向请求落地后复测）：
+     * statements/lines 59.45%、branches 73.96%、functions 72.57%——阈值取略低于基线的整数，
      * 避免浮点抖动造成假红。
      */
     coverage: {
@@ -28,24 +28,32 @@ export default defineConfig({
       exclude: ['src/**/*.d.ts'],
       reporter: ['text-summary'],
       thresholds: {
-        statements: 56,
-        lines: 56,
-        branches: 72,
-        functions: 70,
-        // 按目录收紧（2026-11-08 巡检 §6.1）：关键域单独设地板，取实测值向下取整 1–2 个点。
-        // 实测（statements/functions）：core 78.49/85.01、receipts 87.03/90.15、
-        // security 80.56/91.18、sandbox 70.75/80.31、model 61.83/75.09、context 66.24/71.19、
-        // util 76.93/81.58、contracts 88.03/99.06、protocols 29.29/52.85。
+        statements: 58,
+        lines: 58,
+        branches: 73,
+        functions: 71,
+        // 按目录收紧（2026-11-08 巡检 §6.1，2026-11-08 夜按新基线二次收紧并新增 5 个域）：
+        // 实测（lines/functions，目录口径见 coverage-summary 聚合）：
+        // core 78.31/84.79、receipts 87.36/90.14、security 80.56/91.18、util 77.49/81.90、
+        // evolution 88.27/90.50、capability 84.08/92.50、plugin 44.37/64.23、autonomy 31.17/36.23、
+        // maintenance 85.30/100、contracts/ports 94.23/99.68、protocols 28–43/51–61。
         'src/kernel/core/**/*.ts': { lines: 77, functions: 84 },
         'src/kernel/receipts/**/*.ts': { lines: 86, functions: 89 },
         'src/kernel/security/**/*.ts': { lines: 79, functions: 90 },
         'src/kernel/adapters/sandbox/**/*.ts': { lines: 69, functions: 79 },
         'src/kernel/adapters/model/**/*.ts': { lines: 60, functions: 74 },
-        'src/kernel/context/**/*.ts': { lines: 65, functions: 70 },
-        'src/kernel/util/**/*.ts': { lines: 75, functions: 80 },
+        'src/kernel/context/**/*.ts': { lines: 66, functions: 71 },
+        'src/kernel/util/**/*.ts': { lines: 76, functions: 81 },
         'src/contracts/**/*.ts': { lines: 87, functions: 98 },
         'src/protocols/**/*.ts': { lines: 28, functions: 51 },
         'src/kernel/**/*.ts': { lines: 59, functions: 70 },
+        // 2026-11-08 夜新增：本轮补齐判据的域，地板取实测向下 1–2 个点（只升不降）。
+        'src/kernel/evolution/**/*.ts': { lines: 85, functions: 88 },
+        'src/kernel/capability/**/*.ts': { lines: 81, functions: 90 },
+        'src/kernel/plugin/**/*.ts': { lines: 42, functions: 62 },
+        'src/kernel/autonomy/**/*.ts': { lines: 29, functions: 34 },
+        'src/kernel/maintenance/**/*.ts': { lines: 83, functions: 98 },
+        'src/protocols/mcp/**/*.ts': { lines: 39, functions: 58 },
       },
     },
   },

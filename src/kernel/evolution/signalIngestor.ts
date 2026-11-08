@@ -10,7 +10,8 @@
  * （实测：`workflow-template` 此前只有 schema 注册、零候选生产者）。
  * 从 {@link EvolutionKernel} 拆出的独立职责——路由策略可单测、可替换，Kernel 只管编排。
  *
- * @maturity L0-unverified — 判据文件无法在本仓运行（测试 import 已删除的 intelligence/capability 端口）；恢复路径：按本仓结构改写上游 tests/unit/signalIngestor.test.ts 后再升级 L1
+ * @maturity L1 — 失败挖掘阈值与有界缓冲 / 成功蒸馏频次阈值 / 未接蒸馏器零变更
+ * @maturityEvidence tests/unit/evolutionSignalRouting.test.ts
  */
 import type { EvolutionSignal } from '../../contracts/ports/runtime/evolution.ts';
 import { FailurePatternMiner } from './failurePatternMiner.ts';

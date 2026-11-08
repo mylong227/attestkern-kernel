@@ -542,7 +542,7 @@ headless 示例只经公开入口。
 | ------ | ---- | ---- |
 | 归属裁决执行 | `adapters/laya`（9 文件 + Python 资产）与 `decisionEngineResolver` 移出内核；应用仓库保留实现 | `m3-laya-migrated`；内核只留 `decisionEnginePort` 注入缝，`mode` 非 off 却未注入即**构建期报错** |
 | @beta 组复核 | 三组 9 文件全部带 `@beta 归属裁决`，符号仍不进公开面 | `m3-adapters-beta-marked` |
-| 支撑面收窄 | `protocolsSupport` 21 符号（15 值 + 6 类型） | `m3-support-surface` |
+| 支撑面收窄 | `protocolsSupport` 22 符号（16 值 + 6 类型；2026-11-08 +`ErrorMessage`） | `m3-support-surface` |
 | 契约覆盖面 | `tests/contract` 6 文件 **32 例**：事件顺序 / 回放 / 压缩 / 审批语义 / 沙箱语义 / 门禁接线，只经公开入口 | `m3-contract-coverage`；`npm test` 29 文件 170 例 |
 
 **行为变更（alpha 破坏性，已记 CHANGELOG）**：配置 `decisionEngine.mode` 非 `off` 时必须注入
@@ -568,7 +568,7 @@ headless 示例只经公开入口。
 | `m2-consumer` | manual | 应用钉版本 + 全量回归 | 本文件 §6 |
 | `m3-laya-migrated` | auto | `adapters/laya` 已移出 | `scripts/planCheck.mjs` |
 | `m3-adapters-beta-marked` | auto | 三组 9 文件带裁决标记 | `scripts/planCheck.mjs` |
-| `m3-support-surface` | auto | 支撑面 ≤21 符号 | `scripts/planCheck.mjs` |
+| `m3-support-surface` | auto | 支撑面 ≤22 符号 | `scripts/planCheck.mjs` |
 | `m3-contract-coverage` | auto | `tests/contract` 用例 ≥30 | `scripts/planCheck.mjs` |
 | `m8-bench-harness` | auto | bench 脚本在位且 `npm run bench` 带 `--expose-gc` | `scripts/planCheck.mjs` |
 | `m8-research-doc` | auto | 调研底稿在位（基线数字 + retention 口径 + 前后对照表） | `scripts/planCheck.mjs` |

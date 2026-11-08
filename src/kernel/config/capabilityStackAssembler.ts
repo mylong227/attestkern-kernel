@@ -16,7 +16,8 @@
  * 而「配置想放松某类型的默认档」不会——放宽只能走 `setGovernance` 的显式路径，
  * 且那条路径本身也受「只收紧」判据约束（ADR-0009 决策 6）。
  *
- * @maturity L0-unverified — 判据文件无法在本仓运行（测试依赖上游 apps/cli）；恢复路径：按本仓结构改写上游 tests/unit/capabilityAssembly.test.ts 后再升级 L1
+ * @maturity L1 — 未开启零行为 / 三类型注册与共享注册表 / 档位只收紧不放宽
+ * @maturityEvidence tests/unit/capabilityStackAssembler.test.ts
  */
 import { CapabilityEvaluator } from '../capability/capabilityEvaluator.ts';
 import { CapabilityRegistry } from '../capability/capabilityRegistry.ts';

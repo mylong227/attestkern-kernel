@@ -139,6 +139,14 @@ export namespace McpProtocol {
   export const METHOD_RESOURCES_LIST = 'resources/list';
   /** 方法名：读取资源。 */
   export const METHOD_RESOURCES_READ = 'resources/read';
+  /** 方法名：订阅单个资源（服务端资源变化通知 `notifications/resources/updated`）。 */
+  export const METHOD_RESOURCES_SUBSCRIBE = 'resources/subscribe';
+  /** 方法名：取消单个资源订阅。 */
+  export const METHOD_RESOURCES_UNSUBSCRIBE = 'resources/unsubscribe';
+  /** 方法名（服务端 → 客户端）：请求客户端发起一次采样（LLM 补全）。 */
+  export const METHOD_SAMPLING_CREATE_MESSAGE = 'sampling/createMessage';
+  /** 方法名（服务端 → 客户端）：列举客户端声明的 roots。 */
+  export const METHOD_ROOTS_LIST = 'roots/list';
   /** 方法名：列举资源模板（2026-07-28 可缓存方法）。 */
   export const METHOD_RESOURCES_TEMPLATES_LIST = 'resources/templates/list';
   /** 方法名：列举提示模板。 */

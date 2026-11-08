@@ -9,7 +9,8 @@
  * 确定性：重入队列 FIFO（排入序即吐出序）；每轮吐出 ≤ `maxReentryPerCycle`，
  * 队列长度硬上限防无界膨胀（超限丢弃**最新**者——旧复核优先）。
  *
- * @maturity L0-unverified — 判据文件无法在本仓运行（上游测试 import 已删除的隐喻件与 apps/composition）；恢复路径：按本仓结构改写上游 tests/unit/evolutionKernel.test.ts 后再升级 L1
+ * @maturity L1 — 重入 FIFO 优先 / 每轮上限 / 超限丢最新 / 内层预算透传
+ * @maturityEvidence tests/unit/evolutionCandidateFlow.test.ts
  */
 import type { Candidate, DiscoveryEngine } from '../../contracts/ports/runtime/evolution.ts';
 
@@ -51,7 +52,10 @@ export class EliteReentryDiscovery implements DiscoveryEngine {
   public enqueue(candidates: readonly Candidate[]): void {
     for (const candidate of candidates) {
       this.queue.push(candidate);
-      if (this.queue.length > this.maxQueue) this.queue.shift();
+      // 超限丢弃**最新**者（旧复核优先）：push 之后队尾就是刚进来的这条。
+      // 旧实现写的是 `shift()`，把最老的挤出去——与模块头声明的「旧复核优先」正好相反，
+      // 症状是长会话里排队最久的复活候选永远等不到重入。
+      if (this.queue.length > this.maxQueue) this.queue.pop();
     }
   }
 

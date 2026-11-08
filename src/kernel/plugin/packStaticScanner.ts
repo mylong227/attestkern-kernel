@@ -14,8 +14,8 @@
  * 因此它在分级里**只降级、不升级**——扫不到不等于安全（`clean` 只表示"没扫出证据"），
  * 而扫到了就一定是证据。这条不对称是本模块唯一重要的性质。
  *
- * @maturity L0-unverified — 六类能力识别 / 注释与字符串里的"提及"不算证据 / 严重级归并 / 有界 判据钉死
- * 恢复路径：M22 迁回时原判据文件未随档幸存——重建该文件判据后升回 L1 并挂 @maturityEvidence。
+ * @maturity L1 — 六类能力识别 / 注释与字符串里的"提及"不算证据 / 严重级归并 / 输出确定性
+ * @maturityEvidence tests/unit/packStaticScanner.test.ts
  */
 
 /** 能力名（声明与实际比对的最小单位）。 */
@@ -302,3 +302,4 @@ export class PackStaticScanner {
     return spans.some(([from, to]) => start >= from && end <= to);
   }
 }
+

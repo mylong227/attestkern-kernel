@@ -11,7 +11,8 @@
  *
  * 确定性：桶内排序恒为（得分降序，同分按入档序）；同键重入档 = 全新条目（清冻结状态）。
  *
- * @maturity L0-unverified — 判据文件无法在本仓运行（上游测试 import 已删除的隐喻件与 apps/composition）；恢复路径：按本仓结构改写上游 tests/unit/evolutionKernel.test.ts 后再升级 L1
+ * @maturity L1 — 桶内排序与容量淘汰 / 冻结复活与 promoted 永久退役 / 同键重入档
+ * @maturityEvidence tests/unit/evolutionCandidateFlow.test.ts
  */
 import type { ArchivedCandidate, CandidateArchivePort } from '../../contracts/ports/runtime/evolution.ts';
 import type { Candidate } from '../../contracts/ports/runtime/evolution.ts';

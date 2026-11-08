@@ -8,7 +8,8 @@
  *
  * 铁律：异常不影响主任务（try/catch fail-closed）；无预算则静默退出；晋升回调由调用方注入。
  *
- * @maturity L0-unverified — 判据文件无法在本仓运行（测试 import 已删除的 scriptedModel 与 apps/composition）；恢复路径：按本仓结构改写上游 tests/unit/evolutionIntegration.test.ts 后再升级 L1
+ * @maturity L1 — 门禁晋升与回调 / RLVR 无绿样本与异常否决 / failureHints 故障降级 / 转发
+ * @maturityEvidence tests/unit/evolutionControllerImpl.test.ts
  */
 import type {
   Candidate,

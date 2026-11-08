@@ -26,8 +26,8 @@
  * `AssetPackInstaller`：verify → prepare → smoke → register → record）。本模块**不复制**那条链路——
  * 复制就会漂移，而"两边对不上"在分发场景里等于绕过了门禁。
  *
- * @maturity L0-unverified — 严格档无签名拒 / 非信任根拒 / 篡改拒 / 宽松档标注 community / 只装放行集 判据钉死
- * 恢复路径：M22 迁回时原判据文件未随档幸存——重建该文件判据后升回 L1 并挂 @maturityEvidence。
+ * @maturity L1 — 验签与信任根两道 / 篡改拒 / 无签名严格档拒、宽松档标 community / 体积与包数上限 fail-closed
+ * @maturityEvidence tests/unit/privateSkillSource.test.ts
  */
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { readdirSync, statSync } from 'node:fs';
@@ -170,21 +170,24 @@ export class PrivateSkillSource {
    * @returns 文件名列表
    */
   private bundleFiles(): readonly string[] {
+    let all: string[];
     try {
-      const all = readdirSync(this.opts.sourceDir)
+      all = readdirSync(this.opts.sourceDir)
         .filter((name) => name.endsWith('.ohb'))
         .sort();
-      // 上限是**拒绝**而不是"截断到前 N 个"：静默少读会让"同步成功"变成假象。
-      if (all.length > this.maxBundles) {
-        this.observe('skill-source.refused', { code: 'count-limit', count: all.length });
-        throw new Error(
-          `源目录包数超限（${String(all.length)} > ${String(this.maxBundles)}）：上限见 maxBundles`,
-        );
-      }
-      return all;
     } catch {
       return []; // 源目录尚未建立（新团队）= 空源，不是错误。
     }
+    // 上限是**拒绝**而不是"截断到前 N 个"：静默少读会让"同步成功"变成假象。
+    // 注意：这段必须在 try/catch **之外**——旧实现把 throw 放在 try 里又被自己的 catch 吞掉，
+    // 于是超限时 `list()` 返回空数组、`sync()` 报「0 安装 0 拒绝」，正好是它想防的假象。
+    if (all.length > this.maxBundles) {
+      this.observe('skill-source.refused', { code: 'count-limit', count: all.length });
+      throw new Error(
+        `源目录包数超限（${String(all.length)} > ${String(this.maxBundles)}）：上限见 maxBundles`,
+      );
+    }
+    return all;
   }
 
   /**
@@ -372,3 +375,4 @@ export class PrivateSkillSource {
     return `${parts[0] ?? ''} ${parts[1] ?? ''}`;
   }
 }
+

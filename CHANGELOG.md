@@ -1,5 +1,17 @@
 ## 0.1.0-alpha.14 — 2026-11-07（审计整改，未 npm publish）
 
+### Added（2026-11-08 深夜：成熟度清零 + MCP 反向请求 + 2 处缺陷修复）
+
+- **`maturity:check` 报 0 件 `L0-unverified`**（原 16 件）：插件分发 4 件（静态扫描 / 分级 / 包读取 /
+  私有技能源）、wasm 隔离 3 件（内存声明 / 资产类型 / 执行器，含**真实执行**手写 wasm）、
+  自主调度 1 件、资产装配 1 件、repo-map 投送 1 件、进化闭环 6 件，全部补本仓判据后升 L1，
+  不删徽章、不留空头支票。新增判据 15 个文件 / 95 例；判据规模 222 文件 / 1050 用例 →
+  **237 文件 / 1145 用例**。
+- **缺陷（写判据时实锤）**：`PrivateSkillSource.bundleFiles` 把「包数超限」的 throw 写在 try 里被
+  自己的 catch 吞掉（超限时 `sync()` 报「0 安装 0 拒绝」——恰好是注释承诺不做的假象）；
+  `EliteReentryDiscovery.enqueue` 超限用 `shift()` 丢掉**最老**重入候选，与「旧复核优先」相反。
+  两处均已修复并由 `privateSkillSource.test.ts` / `evolutionCandidateFlow.test.ts` 钉死。\n- **MCP 客户端反向请求**（`McpClientOptions.serverRequests`）：此前服务端发起的 `sampling/createMessage`\n  / `roots/list` 一律回 `-32601`——客户端永远不被当成「支持 sampling 的宿主」，该能力面事实上不可用。\n  现由调用方按需注入处理器：`initialize` 只**如实声明**已注入的反向能力（`sampling` / `roots`），\n  请求按方法分派、同 id 回 result；未注入仍回 `-32601`（不让对端等到超时），处理器抛错回 `-32603`\n  且原因可读，关闭后不再写传输。判据 `tests/unit/mcpClient.test.ts`（8 例，此前 McpClient 零判据）。\n  `resources/subscribe` 保持**有意不实现**：2026-07-28 协议已由 `subscriptions/listen`（已实现+已判据）\n  取代，能力声明面也从未谎报 `subscribe`（`m6-mcp-capability-honest` 把守）。
+
 ### Added（2026-11-08 夜：剩余项收敛——沙箱执行包装补全 / RFC3161 证书链）
 
 - **`shell_interactive` 补上 OS 沙箱命令包装**：此前只有 `shell` 经 `commandWrapper` 把命令包进
@@ -22,6 +34,11 @@
   `data:`/`blob:`/`about:` 放行（不产生出站），`file:` 等本地协议拒绝；判定异常 fail-closed；
   同 URL 判定在单会话内缓存（上限 1024）。`Fetch` 域不可用时如实 warn 并返回 false（导航层
   守卫仍生效，不假装已拦截）。判据 `tests/unit/browserRequestGuard.test.ts`（6 例）。
+
+- **覆盖率地板二次收紧**：全局 56/56/72/70 → **58/58/73/71**（基线 59.45 / 73.94 / 72.57），
+  并新增 5 个域地板（evolution 85/88、capability 81/90、plugin 42/62、autonomy 29/34、
+  maintenance 83/98）与 `protocols/mcp`（39/58）——本轮补齐判据的域从此纳入「只升不降」；
+  目录地板共 16 个，实测见 `vitest.config.ts` 头注。
 
 ### Added（2026-11-08 傍晚：跨仓消费契约 + APP 收敛，不涉及包内容）
 

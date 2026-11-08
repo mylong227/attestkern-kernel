@@ -17,7 +17,8 @@
  *
  * fail-closed：遥测端口缺失 / 读取抛错 → 返回空信号流（绝不连累调用方）。
  *
- * @maturity L0-unverified — 判据文件无法在本仓运行（测试 import 已删除的 capabilityCrystallizer）；恢复路径：按本仓结构改写上游 tests/unit/evolutionSignal.test.ts 后再升级 L1
+ * @maturity L1 — production 纪律 / verdict 映射 / 游标去重 / maxBatch 有界 / 遥测缺失与抛错空流
+ * @maturityEvidence tests/unit/evolutionSignalRouting.test.ts
  */
 import type {
   RuntimeObservation,

@@ -24,8 +24,8 @@
  * 2. 声明多写了但实际没用到 ⇒ **不降级**（多声明是保守，不是风险）；
  * 3. 任何一腿**异常/缺件** ⇒ 按 C 处理（fail-closed：判据坏掉不等于放行）。
  *
- * @maturity L0-unverified — A/B/C 三档可达 / 未声明能力一票 C / 沙箱失败一票 C / 缺腿 fail-closed / 确定性 判据钉死
- * 恢复路径：M22 迁回时原判据文件未随档幸存——重建该文件判据后升回 L1 并挂 @maturityEvidence。
+ * @maturity L1 — A/B/C 四档出口 / 未声明能力一票 C / critical 一票 C / 最小权限封顶 B / 多问题不短路
+ * @maturityEvidence tests/unit/packGrader.test.ts
  */
 import { log } from '../util/logger.ts';
 import { PackStaticScanner } from './packStaticScanner.ts';
@@ -249,3 +249,4 @@ export class PackGrader {
     return { rating, installable, evidence, reasons, codes };
   }
 }
+
