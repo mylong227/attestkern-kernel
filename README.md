@@ -114,7 +114,7 @@ M11 把顶层第 60 位给了 `OmniKernel.create()`（`AgentFactory` 下沉为�
 
 ```bash
 npm ci                 # 独立安装（不再依赖应用仓库的 node_modules）
-npm run verify         # 一键机检：typecheck×2 + boundary + maturity + wiring + test + stress + build + api + view + plan
+npm run verify         # 一键机检：typecheck×2 + boundary + arch + maturity + wiring + build + test + stress + api + view + plan
 npm run boundary:check # 分层边界机检（可单独跑，fail-closed）
 npm run wiring:check   # 接线审计：全部显式公开入口为根、零入边逐条落账（[docs/WIRING.md](docs/WIRING.md)）
 npm run arch:check     # 架构图谱：运行时依赖无环 + 跨层边合法 + [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 快照
@@ -124,7 +124,7 @@ npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **147 文件 / 765 用例**（数字以 `npm test` 尾部输出为准；2026-11-07 全量审计后重新对齐），锁契约面：事件顺序、
+`npm test` 当前 **156 文件 / 786 用例**（数字以 `npm test` 尾部输出为准；2026-11-08 复测对齐），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。

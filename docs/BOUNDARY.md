@@ -13,7 +13,7 @@ OmniHarness 是它的第一个消费者。
 | `src/compat` 清零 | ✅ 目录已删除 | `Test-Path src/compat` → False |
 | 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
-| 测试 | ✅ 103 文件 / 564 用例全绿（契约只经公开入口；门禁变异自证 4 例）。上游 `@maturityEvidence` 判据已回迁 40 件，12 件降级 `L0-unverified`（见 AUDIT-2026-11 §4.5） | `npm test` |
+| 测试 | ✅ 156 文件 / 786 用例全绿（契约只经公开入口；门禁变异自证 4 例）。上游 `@maturityEvidence` 判据已回迁 40 件，12 件降级 `L0-unverified`（见 AUDIT-2026-11 §4.5） | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
 | 公开面 ≤60 | ✅ 60 / 60（M11 用 `createOmniKernel` 换下 `AgentFactory`，未超上限） | `npm run api:check` |
@@ -29,9 +29,9 @@ OmniHarness 是它的第一个消费者。
 
 | 目录 | 行数（约） | 说明 |
 | ---- | ---------- | ---- |
-| `src/contracts` | 11.3K | ports / schema / errors / sdk —— 类型与端口为主 |
-| `src/kernel` | 113K | 主循环、上下文、工具、门禁、审计、存储、编排、组合根 |
-| `src/protocols` | 11.3K | ACP / MCP / AG-UI（A2A 协议树已于 2026-11-04 删除，历史见 §迁移记录） |
+| `src/contracts` | 9.6K | ports / schema / errors / sdk —— 类型与端口为主 |
+| `src/kernel` | 110K | 主循环、上下文、工具、门禁、审计、存储、编排、组合根 |
+| `src/protocols` | 10.8K | ACP / MCP / AG-UI（A2A 协议树已于 2026-11-04 删除，历史见 §迁移记录） |
 | `tests/` | — | 从应用仓库筛出的纯内核用例（无 CLI / Web 夹具） |
 | `scripts/` | — | `build.mjs`（tsc + 资产复制）、`apiSurface.mjs`（公开面门禁） |
 | `defaults/` | — | 随包发布的策略 / 厂商 / 限制数据 |

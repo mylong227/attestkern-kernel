@@ -2,6 +2,26 @@
 
 ## 0.1.0-alpha.14 — 2026-11-07（审计整改，未 npm publish）
 
+### Fixed（2026-11-08 核心质量巡检，最新）
+
+- **沙箱宿主引号逃逸（P0）**：`ContainerSandbox` / `WslBwrapSandbox` 的包装命令不再把模型命令
+  原文拼进 Windows 宿主命令行（`cmd.exe` 的引号规则与 `CommandLineToArgvW` 不同，奇数个引号会让
+  `&` / `|` 落到引号外并在宿主执行）。改为 `HostCommandBuilder` 的 base64 单参数传输，WSL 绑定路径
+  按 argv 规则加引号。判据 `tests/unit/sandboxHostCommand.test.ts`（5 例）。
+- **危险命令旗标绕过（P1）**：`DangerousCommands.match` 增加结构层判定——`rm` 的「递归 ∧ 强制」
+  按旗标集识别，`rm -f -r` / `rm --recursive -f` / `rm -r --force` 等书写顺序不再漏网；短语层优先级不变。
+  判据 `tests/unit/dangerousCommandsFlags.test.ts`（4 例）。
+- **长期记忆淘汰与落盘不一致（P0）**：`FileLongTermMemory.remember` 在容量淘汰触发整文件重写后
+  不再 append，消除「同 id 双份」与「被淘汰事实重启复活」。判据
+  `tests/unit/fileLongTermMemoryCapacity.test.ts`（3 例）。
+- **巡检报告**：新增 `docs/AUDIT-2026-11-08.md`（基线度量、本轮修复证据、P0/P1/P2 待办与诚实边界）。
+
+### Docs（2026-11-08 计数对齐）
+
+- `README.md` / `docs/BOUNDARY.md` / `docs/MATH.md` / `docs/WIRING.md` 的测试/源码/可达性计数按
+  2026-11-08 实测对齐（156 文件 / 786 用例；contracts 9.6K、kernel 110K、protocols 10.8K；
+  不可达 19,448 行 / 显式入口口径 3,280 行、335 个入口）。
+
 ### BREAKING
 
 - **静态门面删除**：`ConfigBuilder.buildXxx` / `EigenSpectrum.xxx` / `UnifiedDiff.xxx` /
