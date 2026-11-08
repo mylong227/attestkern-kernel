@@ -1,5 +1,6 @@
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import { RuntimeFlags } from '../runtimeFlags.ts';
 /**
  * LoopGuard（Agent Loop V2 失控检测，面向 OpenHands StuckDetector + agent-loop-guard
  * 品类思想，无第三方依赖）。
@@ -190,7 +191,8 @@ export class LoopGuard {
    * @returns LoopGuard 实例。
    */
   public static fromEnv(): LoopGuard {
-    if (process.env.OMNI_LOOPGUARD === '0') {
+    const flags = RuntimeFlags.fromProcess();
+    if (!flags.loopGuardEnabled) {
       return new LoopGuard({
         maxExactRepeats: 0,
         cycleWindow: 0,
@@ -198,13 +200,9 @@ export class LoopGuard {
         maxRedundantResults: 0,
       });
     }
-    const maxRaw = process.env.OMNI_LOOP_MAX_MS;
-    const softRaw = process.env.OMNI_LOOP_SOFT_MS;
-    const hard = maxRaw === undefined || maxRaw === '' ? 8 * 60 * 60_000 : Number(maxRaw);
-    const soft = softRaw === undefined || softRaw === '' ? 30 * 60_000 : Number(softRaw);
     return new LoopGuard({
-      maxDurationMs: Number.isFinite(hard) && hard > 0 ? hard : 0,
-      softDeadlineMs: Number.isFinite(soft) && soft > 0 ? soft : 0,
+      maxDurationMs: flags.loopMaxMs,
+      softDeadlineMs: flags.loopSoftMs,
     });
   }
 

@@ -38,7 +38,7 @@
 
 | 文件 | 行数 | 暂缓理由 |
 | ---- | ---- | -------- |
-| `adapters/model/modelCapabilityProbe.ts` | 383 | 只依赖 `ModelPort` + `log`，属内核模型域；但本仓源码行预算只剩 **515 行**（137,485 / 138,000），整件迁入会顶到上限。建议先压缩注释与探针表，再迁 `kernel/adapters/model/` |
+| `adapters/model/modelCapabilityProbe.ts` | 383 | 只依赖 `ModelPort` + `log`，属内核模型域；但本仓源码行预算只剩 **62 行**（137,938 / 138,000），整件迁入会顶到上限。建议先压缩注释与探针表，再迁 `kernel/adapters/model/` |
 | `security/injectionSnapshotAggregator.ts` | 249 | 纯度量聚合（TP/FN/FP/TN + 类别/来源汇总），属 `kernel/eval`；同上受行预算限制。可先抽 `InjectionMetric` 共享口径，再迁 |
 
 ## 4. 核心侧本次已处理
@@ -54,18 +54,17 @@
 | `Agent` / `turnCompletionGateFactory` 三处 `as unknown as { lastFailure }` | `ToolPort` 增加可选 `lastFailure` 读取面，三处结构断言删除 |
 | 孤儿 JSDoc / 同行 `const` / 类尾空注释 | `agent.ts` / `sessionRecorder.ts` / `loopGuard.ts` / `runtime.ts` / `eventPersister.ts` 清理 |
 | 维护域只存在于应用 | 新增 `kernel/maintenance` + `./maintenance` 子路径（会话保留 / 临时清扫 / 会话目录单一事实源） |
+| `createOmniKernel` 1533 行 | 拆为 `omniKernel.ts`（466）/ `omniKernelAssembler.ts`（339）/ `omniKernelReceipts.ts`（256）/ `omniKernelEventPorts.ts`（218）/ `omniKernelTypes.ts`（302）/ `omniKernelSupport.ts`（70）；`createOmniKernel.ts` 退化为 33 行稳定 barrel |
+| `Agent` 会话资源生命周期混在主循环 | 抽出 `AgentSessionRuntime`（登记 / 取消 / write-behind / 回卷 / 收尾，240 行）；`Agent` 降到 585 行 |
+| `TurnRunner` 同时管步进与完成判定 | 抽出 `TurnCompletionJudge`（证据下限 / 闸门 / reviewer / 待办，296 行）；`TurnRunner` 降到 606 行 |
+| `StepContextBuilder` 同时管 repo-map / 前缀测量 / 压缩 | 抽出 `RepoMapInjector`（135 行）与 `ContextPrefixMeter`（119 行）；`StepContextBuilder` 降到 386 行 |
+| 核心热路径的 `OMNI_*` 直接读取 | 收敛到 `RuntimeFlags`（键名 / 默认值 / 关闭语义单一解析）；Agent / 上下文 / 工具执行 / 失控检测 / 预算 / 复杂度 / 会话注入全部改读语义化属性 |
+| `ToolResultPipeline` 无直判 | 新增 `tests/unit/toolResultPipeline.test.ts` 3 例：打码先于外溢 / 注入隔离保留附件 / 策略拒绝与命令非零退出不计健康失败 |
 
-## 5. 核心侧下一步（按杠杆排序）
+## 5. 剩余观察（不再是阻塞项）
 
-1. **`createOmniKernel` 1456 行**：按「工作台 / MCP / 回执 / 遥测 / 维护」拆装配函数或子装配器；
-   组合根只做顺序编排。风险高，需先补「每个可选能力可单独关闭」的装配矩阵判据。
-2. **`Agent`（约 780 行）**：`continueSession` 的「hydrate → recorder → 资源登记 → runner →
-   finish → evolution」可抽 `AgentSessionLifecycle`；注意保持回卷登记的身份一致反注册。
-3. **`StepContextBuilder` 611 行**：`buildMessages` 同时做指令注入、repo-map、压缩游标、前缀测量；
-   可拆 `RepoMapInjector` / `CompactionCursor` / `PrefixReuseMeter`，四者已天然低耦合。
-4. **环境变量读取散落**：`Agent` / `Runtime` / `StepContextBuilder` / `StepToolExecutor` /
-   `ToolExposurePlanner` / `LoopGuard` 各自读 `OMNI_*`；建议收敛为 `CoreRuntimeFlags`
-   （构造注入 + 默认值数据化），同时消除 `process.env` 在热路径的重复读取。
-5. **`ToolResultPipeline` 的单测**：当前行为由 `agentLoopAudit` / `promptInjectionThreshold` /
-   `sdkAndSecrets` 间接覆盖；下一步补「打码先于外溢」「注入隔离不改 files」「策略拒绝不计健康失败」
-   三条直判。
+- `modelCapabilityProbe.ts` / `injectionSnapshotAggregator.ts` 仍暂缓迁入：源码行预算只剩 62 行，
+  整件迁入会破 `m4-source-lines`；迁移前需先压缩注释与数据表，属容量决策而非架构缺口。
+- 仍有 4 处「可注入 `env` 的默认参数」（`LongHorizonCoordinator` / `NativeTokenAccounting` /
+  `ToolResourceGate` / `ToolExposurePlanner`）：这是刻意保留的**测试注入面**，不是重复读取；
+  生产路径的默认值也已由各调用方显式传入或由 `RuntimeFlags` 解析。

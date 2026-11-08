@@ -35,6 +35,9 @@ const walk = (dir, ext) => {
   return out;
 }
 
+/** 读整个 bootstrap 目录（上帝类拆分后判据按目录对账，不绑单文件）。 */
+const readBootstrap = () => walk('src/kernel/bootstrap', '.ts').map((f) => read(f)).join('\n');
+
 const pkg = JSON.parse(read('package.json'));
 
 /** 判据表。`run` 返回 true 即通过；抛错视为失败（fail-closed）。 */
@@ -546,7 +549,7 @@ const GATES = {
       '一次接入证据：工具回合 / 工作台投影 / 审计包验签 / MCP 双向 / 事件扇出 / 未签名语义 / config 透传由同一契约测试钉住',
     run() {
       const test = read('tests/contract/embedOneCall.test.ts');
-      const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const embed = readBootstrap();
       const ok =
         test.includes('m11-embed-one-call') &&
         test.includes('m11-embed-mcp') &&
@@ -604,7 +607,7 @@ const GATES = {
       const test = read('tests/contract/embedOneCall.test.ts');
       const chain = read('src/kernel/receipts/receiptChain.ts');
       const persist = read('src/kernel/bootstrap/receiptPersistence.ts');
-      const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const embed = readBootstrap();
       const receiptsDoc = read('docs/RECEIPTS.md');
       const ok =
         test.includes('m11-embed-receipts-persist') &&
@@ -628,7 +631,7 @@ const GATES = {
     title: '运行级执行证书接入：自动落盘 / 显式签发 / 离线复核 / 事件篡改检出（判据同行）',
     run() {
       const test = read('tests/contract/embedOneCall.test.ts');
-      const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const embed = readBootstrap();
       const api = read('docs/API.md');
       const ok =
         test.includes('m11-embed-execution-certificate') &&
@@ -647,7 +650,7 @@ const GATES = {
     title: '审计分发：exportBundle 三件套（pack/trust/summary）导出并可离线复核',
     run() {
       const test = read('tests/contract/embedOneCall.test.ts');
-      const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const embed = readBootstrap();
       const receiptsDoc = read('docs/RECEIPTS.md');
       const api = read('docs/API.md');
       const ok =
@@ -667,7 +670,7 @@ const GATES = {
     title: '单文件审计包：事件 + 证书 + 回执 + 整包签名可离线复核，事件篡改检出',
     run() {
       const test = read('tests/contract/embedOneCall.test.ts');
-      const embed = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const embed = readBootstrap();
       const api = read('docs/API.md');
       const ok =
         test.includes('m11-embed-full-audit-bundle') &&
@@ -824,7 +827,7 @@ const GATES = {
   'm17-runtime-audit-bundle': {
     title: '运行时审计包闭环：exportAuditBundle 产出 bundle/trust/digest + 多会话同链复核',
     run() {
-      const kernel = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const kernel = readBootstrap();
       const embedTest = read('tests/contract/embedOneCall.test.ts');
       const ok =
         kernel.includes('exportAuditBundle(') &&
@@ -844,7 +847,7 @@ const GATES = {
     title: '选择性披露：DisclosurePacks.build/verify 最小披露仍可验 + 内核导出 + CLI',
     run() {
       const receipts = read('src/kernel/receipts/disclosurePack.ts');
-      const kernel = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const kernel = readBootstrap();
       const contractTest = read('tests/contract/disclosurePack.test.ts');
       const embedTest = read('tests/contract/embedOneCall.test.ts');
       const cli = read('scripts/verifyBundle.mjs');
@@ -921,7 +924,7 @@ const GATES = {
     run() {
       const delivery = read('src/kernel/receipts/auditDelivery.ts');
       const barrel = read('src/receipts.ts');
-      const kernel = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const kernel = readBootstrap();
       const cli = read('scripts/verifyBundle.mjs');
       const contractTest = read('tests/contract/auditDelivery.test.ts');
       const embedTest = read('tests/contract/embedOneCall.test.ts');
@@ -1084,7 +1087,7 @@ const GATES = {
   'm23-plugin-capabilities': {
     title: 'M23 plugin 端到端 + capabilities 真实：createOmniKernel 触发装载、三栈入能力清单、plugin/capability 入透传',
     run() {
-      const boot = read('src/kernel/bootstrap/createOmniKernel.ts');
+      const boot = readBootstrap();
       const factory = read('src/kernel/config/configFactory.ts');
       let test = '';
       try {

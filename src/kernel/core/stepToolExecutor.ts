@@ -15,6 +15,7 @@ import {
 } from '../security/enforcementModeResolver.ts';
 import { ProvenanceTracker } from '../security/provenanceTracker.ts';
 import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
+import { RuntimeFlags } from './runtimeFlags.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { log } from '../util/logger.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
@@ -65,7 +66,9 @@ export class StepToolExecutor {
   /** 本回合的不可信来源追踪（SEC-03）：只在开启时生效。 */
   private provenance: ProvenanceTracker | undefined;
   /** 来源追踪模式（off/shadow/enforce；shadow 只记录不拦）。 */
-  private provenanceMode: EnforcementMode = 'off';
+  private readonly provenanceMode: EnforcementMode;
+  /** 核心运维开关。 */
+  private readonly flags = RuntimeFlags.fromProcess();
   /**
    * 毒工具阈值（M19-d）：同一工具**连续**执行失败达到该值，下一步的上下文动态尾段
    * 注入结构化诊断提示——把「坏工具」从自由文本失败升级为模型可据此改道的信号，
@@ -99,6 +102,7 @@ export class StepToolExecutor {
       });
     this.scheduler = new ToolScheduler();
     this.resourceGate = deps.toolResourceGate ?? new ToolResourceGate();
+    this.provenanceMode = this.flags.provenanceGuard;
     this.resultPipeline = new ToolResultPipeline({
       spiller: deps.spiller,
       attachmentSpiller: deps.attachmentSpiller,
@@ -123,15 +127,6 @@ export class StepToolExecutor {
     // V2 取消传播：本会话取消令牌的 AbortSignal 必须随工具上下文下传，否则长任务工具
     // （subagent / run_workflow / run_goal）无从得知父已取消，会继续派生并烧 token。
     const toolContext = this.withCancelSignal(context);
-    const raw = process.env.OMNI_PROVENANCE_GUARD;
-    this.provenanceMode =
-      raw === undefined || raw === ''
-        ? 'off'
-        : raw === '1' || raw === 'true'
-          ? 'enforce'
-          : raw === '0' || raw === 'false'
-            ? 'off'
-            : EnforcementModeResolver.modeOf(raw);
     this.provenance = EnforcementModeResolver.observes(this.provenanceMode)
       ? ProvenanceTracker.fromEvents(this.deps.recorder.allEvents())
       : undefined;

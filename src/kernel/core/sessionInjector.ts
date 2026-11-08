@@ -5,6 +5,7 @@ import type { SessionRecorder } from './sessionRecorder.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
 import { SkillSparsifier } from '../skill/skillSparsifier.ts';
 import { SkillActivationPlanner } from '../skill/skillActivationPlanner.ts';
+import { RuntimeFlags } from './runtimeFlags.ts';
 import { log as logger } from '../util/logger.ts';
 
 /**
@@ -70,6 +71,8 @@ export class SessionInjector {
   });
   /** 多 skill 去重/预算/冲突规划（渲染后文本级）。 */
   private readonly planner: SkillActivationPlanner;
+  /** 核心运维开关。 */
+  private readonly flags = RuntimeFlags.fromProcess();
 
   /**
    * @param deps 注入依赖（技能注册表与长期记忆端口，均可缺省）。
@@ -78,9 +81,7 @@ export class SessionInjector {
     this.skills = deps.skills;
     this.longTermMemory = deps.longTermMemory;
     this.trustedOnly = deps.trustedOnly === true;
-    const envBudget = Number(process.env['OMNI_SKILL_BUDGET_CHARS'] ?? '');
-    const budget =
-      deps.skillBudgetChars ?? (Number.isFinite(envBudget) && envBudget > 0 ? envBudget : 12_000);
+    const budget = deps.skillBudgetChars ?? this.flags.skillBudgetChars;
     this.planner = new SkillActivationPlanner(budget);
   }
 
@@ -102,7 +103,7 @@ export class SessionInjector {
     // 故既不会重复堆同一段指令，也不会因「历史里已有技能」而漏掉本回合新命中的技能。
     this.injectSkills(recorder, prompt, log);
     if (
-      process.env.OMNI_MEMORY_PRIMER === '1' &&
+      this.flags.memoryPrimerEnabled &&
       !SessionInjector.hasInjection(log, MEMORY_PRIMER_MARKER)
     ) {
       this.injectMemoryPrimer(recorder, prompt, sessionId);

@@ -1,3 +1,5 @@
+import { RuntimeFlags } from './runtimeFlags.ts';
+
 /**
  * Agent 的运维级输出上限解析（`OMNI_MAX_OUTPUT_TOKENS`）。
  *
@@ -10,10 +12,7 @@ export class AgentLimits {
    * @returns 正整数 token 上限；未配置/非法/<=0 时为 undefined。
    */
   public static maxOutputTokens(): number | undefined {
-    const raw = process.env.OMNI_MAX_OUTPUT_TOKENS;
-    if (raw === undefined || raw === '') return undefined;
-    const value = Number(raw);
-    return Number.isFinite(value) && value > 0 ? Math.floor(value) : undefined;
+    return RuntimeFlags.fromProcess().maxOutputTokens;
   }
 
   /**
@@ -25,8 +24,7 @@ export class AgentLimits {
     if (typeof configured === 'number' && Number.isFinite(configured) && configured > 0) {
       return Math.floor(configured);
     }
-    const fromEnv = Number(process.env.OMNI_TURN_TOKEN_BUDGET);
-    return Number.isFinite(fromEnv) && fromEnv > 0 ? Math.floor(fromEnv) : 0;
+    return RuntimeFlags.fromProcess().turnTokenBudget;
   }
 
   /**
@@ -37,8 +35,6 @@ export class AgentLimits {
   public static softTokenBudget(configured: number | undefined): number {
     const hard = AgentLimits.tokenBudget(configured);
     if (hard > 0) return Math.max(1, Math.floor(hard * 0.8));
-    const raw = Number(process.env.OMNI_TURN_SOFT_TOKEN_BUDGET);
-    if (Number.isFinite(raw) && raw >= 0) return Math.floor(raw);
-    return 5_000_000;
+    return RuntimeFlags.fromProcess().softTokenBudget ?? 5_000_000;
   }
 }

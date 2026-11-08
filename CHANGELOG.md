@@ -58,6 +58,22 @@
   fail-closed）经 `./sandbox` 导出；`SdkPreferredMcpConnector`（SDK 优先、stdio 手写回退、url
   不回退且如实留痕）经 `./mcp` 导出。应用侧对应的 5 个影子实现可在升级时删除（本仓不代改应用仓）。
 
+### Changed（2026-11-08 上帝类拆解与环境开关收敛）
+
+- **`createOmniKernel` 1533 → 33 行 barrel**：句柄类 / 装配顺序 / 回执装配 / 事件端口 / 类型 /
+  纯工具拆为 6 个文件；`src/index.ts` 与 `src/embed.ts` 的导入路径与公开面零改动。
+- **`Agent` 764 → 585 行**：抽出 `AgentSessionRuntime`（在跑会话登记 / 取消 / write-behind /
+  回卷 / 收尾），主循环只保留回合编排；回卷与登记的身份一致反注册语义逐字保留。
+- **`TurnRunner` 846 → 606 行**：抽出 `TurnCompletionJudge`（证据下限 → 完成闸门 → reviewer →
+  未完成待办），完成判定的有界性（闸门/reviewer 每回合至多一次）与 `unverified` 语义不变。
+- **`StepContextBuilder` 611 → 386 行**：抽出 `RepoMapInjector`（查询推导 / 任务形状闸 /
+  混合检索 / 降档）与 `ContextPrefixMeter`（相邻请求前缀复用率），两者各自可独立测试。
+- **核心环境开关收敛**：新增 `RuntimeFlags` 作为 `OMNI_*` 键名、默认值与关闭语义的唯一解析处；
+  Agent / StepContextBuilder / StepToolExecutor / LoopGuard / AgentLimits / AgentCompactor /
+  TaskComplexityClassifier / SessionInjector 不再各自解析 `process.env`。
+- **判据**：`tests/unit/toolResultPipeline.test.ts` 3 例（打码先于外溢 / 注入隔离保留附件 /
+  策略拒绝与命令非零退出不计健康失败）；全量 `npm test` 152 文件 / 778 用例全绿。
+
 ## 0.1.0-alpha.13 — 2026-11-07（vendored tgz 发布，未 npm publish）
 
 ### Added（M29 审计 canonical 单一真源：auditCanonical → 内核 Jcs，2026-11-07）

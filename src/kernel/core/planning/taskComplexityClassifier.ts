@@ -7,6 +7,8 @@
  *
  * 所有阈值可经环境变量覆盖；默认值集中在本类，避免散落在调用点。
  */
+import { RuntimeFlags } from '../runtimeFlags.ts';
+
 export interface TaskComplexity {
   /** 是否判定为复杂多步任务。 */
   readonly complex: boolean;
@@ -97,10 +99,7 @@ export class TaskComplexityClassifier {
    * @returns 阈值。
    */
   private static envInt(name: string, fallback: number): number {
-    const raw = process.env[name];
-    if (raw === undefined) return fallback;
-    const value = Number(raw);
-    return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+    return RuntimeFlags.fromProcess().int(name, fallback);
   }
 
   /**
@@ -136,6 +135,6 @@ export class PlanningDirective {
    * @returns 启用时为 true。
    */
   public static enabled(): boolean {
-    return process.env['OMNI_PLANNING_GUARD'] !== '0';
+    return RuntimeFlags.fromProcess().planningGuardEnabled;
   }
 }

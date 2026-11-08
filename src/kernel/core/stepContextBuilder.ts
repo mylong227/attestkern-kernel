@@ -9,6 +9,7 @@ import { ProjectInstructions } from '../context/projectInstructions.ts';
 import { type CompactionState, ContextCompactor } from '../context/contextCompactor.ts';
 import type { RequestOverhead } from '../context/contextCompactor.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
+import { RuntimeFlags } from './runtimeFlags.ts';
 import { ToolExposurePlanner } from './toolExposurePlanner.ts';
 import { log } from '../util/logger.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
@@ -40,6 +41,8 @@ export class StepContextBuilder {
   private readonly prefixMeter = new ContextPrefixMeter();
   /** repo-map 注入器（查询推导 / 任务形状闸 / 混合检索 / 降档）。 */
   private readonly repoMap: RepoMapInjector;
+  /** 核心运维开关。 */
+  private readonly flags = RuntimeFlags.fromProcess();
   /**
    * 上一步被**延迟加载**的工具名（按名字升序；空数组 = 本轮没有工具被隐藏）。
    *
@@ -168,7 +171,7 @@ export class StepContextBuilder {
     messages: readonly ModelMessage[],
     aggressive: boolean,
   ): readonly ModelMessage[] {
-    return process.env.OMNI_CONTEXT_SHAPERS === '0' ? messages : this.shape(messages, aggressive);
+    return this.flags.contextShapersEnabled ? this.shape(messages, aggressive) : messages;
   }
 
   /**

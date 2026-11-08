@@ -2,6 +2,7 @@ import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniH
 import type { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import { ContextCompactor } from '../context/contextCompactor.ts';
 import { ContextWindowCatalog } from '../context/contextWindowCatalog.ts';
+import { RuntimeFlags } from './runtimeFlags.ts';
 import { NativeTokenAccounting } from './nativeTokenAccounting.ts';
 
 /** 默认压缩参数。 */
@@ -65,8 +66,7 @@ export class AgentCompactor {
    * @returns 上下文窗口 token 数。
    */
   public static resolveContextWindow(runtime: OmniHarnessRuntime): number {
-    const fromEnv = Number(process.env.OMNI_CONTEXT_WINDOW);
-    return new ContextWindowCatalog(Number.isFinite(fromEnv) ? fromEnv : undefined).of(
+    return new ContextWindowCatalog(RuntimeFlags.fromProcess().contextWindow).of(
       runtime.model.name,
     );
   }

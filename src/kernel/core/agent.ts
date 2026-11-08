@@ -23,6 +23,7 @@ import type { AgentPort, AgentResult } from '../../contracts/ports/runtime/agent
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import type { ReasoningEffort } from '../util/reasoningBudget.ts';
 import { AgentCompactor } from './agentCompactor.ts';
+import { RuntimeFlags } from './runtimeFlags.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import { LoopGuard } from './loop/loopGuard.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
@@ -53,6 +54,8 @@ export type { AgentResult };
  * Agent：事件溯源式回合执行器（模型 → 工具 → 审批 → 沙箱 → 回灌 → 收敛）。
  */
 export class Agent implements AgentPort {
+  /** 核心运维开关（`OMNI_*` 唯一解析处）。 */
+  private readonly flags = RuntimeFlags.fromProcess();
   /** 在跑会话运行时（登记 / 取消 / write-behind / 回卷生命周期，按 sessionId 隔离）。 */
   private readonly sessions: AgentSessionRuntime;
   /** 回合中 steering 队列（A8）：只入队，TurnRunner 在步边界消费。 */
@@ -94,7 +97,7 @@ export class Agent implements AgentPort {
     this.injector = new SessionInjector({
       skills: skills ?? runtime.config.skillRegistry,
       longTermMemory: runtime.longTermMemory,
-      trustedOnly: process.env.OMNI_MEMORY_TRUSTED_ONLY === '1',
+      trustedOnly: this.flags.trustedMemoryOnly,
     });
     this.autoCheckpoints = new CheckpointManager(runtime.storage, {
       workspaceRoot: runtime.config.workspaceRoot,
@@ -462,7 +465,7 @@ export class Agent implements AgentPort {
       maxOutputTokens: AgentLimits.maxOutputTokens(),
       // U2：repo-map 上下文注入。默认开；env OMNI_REPO_MAP=0 关闭（不增 config schema，避免破 fail-closed 校验）。
       workspaceRoot: this.runtime.config.workspaceRoot,
-      repoMapEnabled: process.env.OMNI_REPO_MAP !== '0',
+      repoMapEnabled: this.flags.repoMapEnabled,
       // P2.2 单例收敛：引擎实例由组合根（memoryStackAssembler）构造，经 ResolvedConfig 注入。
       repoMapContext: this.runtime.config.repoMapContext,
       // U3 混合检索：仅当运行时注入了 embedding（env OMNI_SEMANTIC_RECALL=1 构造适配器）才走混合路径。
@@ -505,7 +508,7 @@ export class Agent implements AgentPort {
       autoCheckpoints: this.autoCheckpoints,
       // VER-06：reviewer 默认注入（Runtime 装配）；这里只决定 blocker/major 是否阻断。
       reviewer: this.runtime.reviewer,
-      reviewBlock: process.env.OMNI_REVIEW_BLOCK === '1',
+      reviewBlock: this.flags.reviewBlock,
       // 待办未完成时的一次纠偏（模型容易把“计划写完”当“任务做完”）。
       todo: this.runtime.config.todo,
       // 软 token 预算：默认 5M（硬预算配置时取其 80%），只提醒收尾、不截断。
