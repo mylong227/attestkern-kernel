@@ -6,6 +6,7 @@ dist/
 !scripts/eval/long-tasks/fixtures/log-filter-stats/data/req.log
 !scripts/eval/long-tasks/fixtures/log-split/data/app.log
 .tmp/
+coverage/
 *.tgz
 .audit/
 .omniharness/
