@@ -2,25 +2,48 @@
 
 ## 0.1.0-alpha.14 — 2026-11-07（审计整改，未 npm publish）
 
-### Fixed（2026-11-08 核心质量巡检，最新）
+### Fixed（2026-11-08 核心质量巡检闭环，最新）
 
-- **沙箱宿主引号逃逸（P0）**：`ContainerSandbox` / `WslBwrapSandbox` 的包装命令不再把模型命令
-  原文拼进 Windows 宿主命令行（`cmd.exe` 的引号规则与 `CommandLineToArgvW` 不同，奇数个引号会让
-  `&` / `|` 落到引号外并在宿主执行）。改为 `HostCommandBuilder` 的 base64 单参数传输，WSL 绑定路径
-  按 argv 规则加引号。判据 `tests/unit/sandboxHostCommand.test.ts`（5 例）。
-- **危险命令旗标绕过（P1）**：`DangerousCommands.match` 增加结构层判定——`rm` 的「递归 ∧ 强制」
-  按旗标集识别，`rm -f -r` / `rm --recursive -f` / `rm -r --force` 等书写顺序不再漏网；短语层优先级不变。
-  判据 `tests/unit/dangerousCommandsFlags.test.ts`（4 例）。
-- **长期记忆淘汰与落盘不一致（P0）**：`FileLongTermMemory.remember` 在容量淘汰触发整文件重写后
-  不再 append，消除「同 id 双份」与「被淘汰事实重启复活」。判据
-  `tests/unit/fileLongTermMemoryCapacity.test.ts`（3 例）。
-- **巡检报告**：新增 `docs/AUDIT-2026-11-08.md`（基线度量、本轮修复证据、P0/P1/P2 待办与诚实边界）。
-
-### Docs（2026-11-08 计数对齐）
-
-- `README.md` / `docs/BOUNDARY.md` / `docs/MATH.md` / `docs/WIRING.md` 的测试/源码/可达性计数按
-  2026-11-08 实测对齐（156 文件 / 786 用例；contracts 9.6K、kernel 110K、protocols 10.8K；
-  不可达 19,448 行 / 显式入口口径 3,280 行、335 个入口）。
+- **信任边界**：审批缓存键改用无损 shell 词法（`cacheKeyOf`），`echo 'a && rm -rf ~'` 与未加引号
+  形式不再同键（P0）；escalation 缺省提升件改 fail-closed，并新增 `SANDBOX_STRENGTH` 校验拒绝
+  弱于基准的提升档；审计包/审计束空证据不再 `ok`（`EMPTY_PACK`/`EMPTY_BUNDLE`），内嵌证书签名
+  经 signed envelope 真验，新增可选 out-of-band `expected`（`COMMITMENT_MISMATCH`/`UNVERIFIED`），
+  锚定改为诚实的 `anchorTokenContainsDigest` + `ANCHOR_UNVERIFIED`（containment 不再判 compliant）；
+  `SecretRedactor` 覆盖 `providerKeys`/`*Key`；Guardian 提示加随机 nonce 数据封套并带 args；
+  Seatbelt SBPL 转义 + profile 移出可写工作区；HMAC 空键告警。
+- **模型层**：新增 `ModelResponseShape`——四个适配器 2xx 统一形状守卫（error 信封 / 必需数组），
+  杜绝裸 `TypeError` 与静默空成功（P0）；`TokenCount` + `CostBudget` 归一，畸形 usage 不再把
+  `spentUsd` 变 NaN（硬预算恢复阻断），快照与 `budget_status` 自报 `unmeasuredModels`（P0）；
+  OpenAI 流式工具调用按 index/id 分桶（缺 index 的多调用不再互相覆盖），Anthropic 补合成 tool id，
+  Responses 走 `ToolArgumentParser`（parseError）/data-only SSE/`onToolInput`（P0/P1）；
+  `ModelHttpErrors` 统一 400 请求 dump 且始终带 `responseBody`（上下文溢出恢复对 OpenAI 生效）；
+  SSE 增 16 MiB 帧上限、`data:` 精确剥一个空格；空文本不回传 `text`。
+- **核心循环**：`resume` 同步占位单飞（消除 TOCTOU）；取消工具批 flush 已完成调用的事件；
+  检索索引按 id 幂等（P0/P1）；LoopGuard 软时限不再早退、编辑振荡命中即清窗；TurnDiff 每回合重置；
+  spill/flush fail-soft；workflow 传递 `verificationState` 并标注未验证；GoalRunner 按回合取证与
+  真实迭代数；checkpoint 跨实例共享 live source，auto 快照改单键滚动。
+- **上下文与存储**：6 处 tmp+rename 收敛到 `AtomicFileWriter`（唯一临时名 / 有界重试 /
+  `writeBytes`/`writeSync`）；附件内容寻址写入校验摘要；JSONL BOM；SQLite 坏行容错；KV 前缀按
+  字面匹配；压缩摘要跳过合成 user 消息（真实任务不再被 diff 顶掉）；RepoMap 排除控制流关键字；
+  ToolIndex 参数名可检索；ContextImageBudget 只降级图片；DeterministicCompressor 加字节预算；
+  LongHorizon 进度按字节安全裁剪；补齐 3 个只存在于注释的测试并发掘 corpusWalker 等价判据。
+- **传输与协议**：WS upgrade `head` 透传 + `flush()`（首帧不再丢）；关闭帧绕过背压
+  （1002/1007/1009 不再丢）；握手校验 `Upgrade`/`Sec-WebSocket-Version`（400/426）；
+  LSP 头窗口 64 KiB 上限并与帧上限共用错误面。
+- **重复实现收敛**：路径包含统一到 `WorkspaceGuard`（realpath，四个 OS 沙箱与容器同语义）；
+  policy/restricted 合并为 `CommandPolicy`（两档现在真正执行 rm 旗标集规则）；工具调用配对四处
+  合一为 `ToolCallPairs`；`CancelledError.is` 单源；corpus walker 同步/异步共用同一 gate；
+  六个脚本目录遍历与两个 import 扫描器收敛到 `SourceGraph`。
+- **校验装置**：`reachability.mjs` 变为可 import 的 `ReachabilityAudit`——`wiring:check` /
+  `plan:check` 进程内调用，不再 spawn、不依赖 `.audit/reach.json`；计划门禁错误归因带
+  code/signal/stderr；`api:check` golden 缺失 fail-closed 且上限检查先于 `--update-golden`；
+  `prepack` 接入 `exportsClosure`、`build` 断言 dist 产物；`view:check` 认副作用/裸内建；
+  新增 `style:check`（src 零 `function`/`console.log`）与 `doc:check`（README 计数）；
+  `contractTestImports` 白名单改为 `package.json#exports` 派生；`verifyReceipts` 空包退出 1。
+- **文档账实**：`README` / `BOUNDARY` / `MATH` / `WIRING` / 本文件按实测对齐——206 文件 / 953 用例；
+  src 141,617 行（contracts 10.5K / kernel 119K / protocols 11.5K）；可达性 19,581 / 显式入口口径
+  3,280 行 / 335 个入口；`m4-source-lines` 预算按先例登记为 145,500（+6K 巡检）。
+- **巡检报告**：`docs/AUDIT-2026-11-08.md` 更新为闭环清单（修复项、复核证据、诚实边界）。
 
 ### BREAKING
 
