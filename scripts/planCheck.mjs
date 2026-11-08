@@ -467,18 +467,20 @@ const GATES = {
     title: '工具/ask_user 取消传播：执行器与取消竞速 + Hub 清理挂起提问（两条判据同行）',
     run() {
       const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const execution = read('src/kernel/core/loop/toolExecutionGuard.ts');
       const scheduler = read('src/kernel/core/loop/toolScheduler.ts');
       const hub = read('src/kernel/workbench/workbenchHub.ts');
       const test = read('tests/contract/cancellationPropagation.test.ts');
       const ok =
-        executor.includes('raceAbort') &&
+        executor.includes('ToolExecutionGuard') &&
+        execution.includes('raceAbort') &&
         scheduler.includes('isCancellation') &&
         hub.includes('cancelPending') &&
         test.includes('m10-cancel-tool') &&
         test.includes('m10-cancel-ask_user');
       return {
         ok,
-        detail: `raceAbort=${String(executor.includes('raceAbort'))} cancelPending=${String(hub.includes('cancelPending'))} tests=${String(test.includes('m10-cancel-tool'))}`,
+        detail: `raceAbort=${String(execution.includes('raceAbort'))} cancelPending=${String(hub.includes('cancelPending'))} tests=${String(test.includes('m10-cancel-tool'))}`,
       };
     },
   },
@@ -879,6 +881,7 @@ const GATES = {
       const agent = read('src/kernel/core/agent.ts');
       const turnRunner = read('src/kernel/core/turnRunner.ts');
       const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const execution = read('src/kernel/core/loop/toolExecutionGuard.ts');
       const contextBuilder = read('src/kernel/core/stepContextBuilder.ts');
       const auditTest = read('tests/unit/agentLoopAudit.test.ts');
       const resilienceTest = read('tests/unit/loopResilience.test.ts');
@@ -889,7 +892,7 @@ const GATES = {
         configContract.includes('toolCallTimeoutMs') &&
         factory.includes('toolCallTimeoutMs: partial.toolCallTimeoutMs') &&
         agent.includes('toolCallTimeoutMs: this.runtime.config.toolCallTimeoutMs') &&
-        executor.includes('raceDeadline');
+        execution.includes('raceDeadline');
       const ok =
         // M19-a：重试与熔断默认开（显式 false 才关）
         configBuilder.includes('modelRetry !== false') &&

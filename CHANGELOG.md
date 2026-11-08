@@ -68,6 +68,8 @@
   未完成待办），完成判定的有界性（闸门/reviewer 每回合至多一次）与 `unverified` 语义不变。
 - **`StepContextBuilder` 611 → 386 行**：抽出 `RepoMapInjector`（查询推导 / 任务形状闸 /
   混合检索 / 降档）与 `ContextPrefixMeter`（相邻请求前缀复用率），两者各自可独立测试。
+- **`StepToolExecutor` 941 → 592 行**：在 `ToolCallStager` / `ToolResultPipeline` 之外再抽出
+  `ToolExecutionGuard`（只读瞬态重试 / 看门狗 / 取消竞速），执行器只保留门禁/钩子/编排。
 - **核心环境开关收敛**：新增 `RuntimeFlags` 作为 `OMNI_*` 键名、默认值与关闭语义的唯一解析处；
   Agent / StepContextBuilder / StepToolExecutor / LoopGuard / AgentLimits / AgentCompactor /
   TaskComplexityClassifier / SessionInjector 不再各自解析 `process.env`。

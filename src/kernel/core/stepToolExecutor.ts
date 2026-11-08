@@ -8,6 +8,7 @@ import { LockError } from '../util/concurrency/lockError.ts';
 import { ToolScheduler } from './loop/toolScheduler.ts';
 import { CancelledError } from './loop/cancelledError.ts';
 import { ToolCallStager } from './loop/toolCallStager.ts';
+import { ToolExecutionGuard } from './loop/toolExecutionGuard.ts';
 import { ToolResultPipeline } from './loop/toolResultPipeline.ts';
 import {
   EnforcementModeResolver,
@@ -37,22 +38,6 @@ import type { StepRunnerDeps } from './stepTypes.ts';
  *     OpenAI/DeepSeek 兼容端点直接 HTTP 400（wire 层硬要求）。
  */
 export class StepToolExecutor {
-  /**
-   * 可安全重试的**只读**工具（2026-10-28，A3-lite）。
-   *
-   * 只重试「重放无副作用」的读类工具；写类/shell/编排入口一律一次到位——把有副作用的
-   * 调用重试一次，等于给双写开后门。网络瞬态失败最容易命中的正是读类（web_fetch/grep）。
-   */
-  private static readonly RETRYABLE_TOOLS: ReadonlySet<string> = new Set([
-    TOOL_NAMES.readFile,
-    TOOL_NAMES.listDir,
-    TOOL_NAMES.glob,
-    TOOL_NAMES.grep,
-    TOOL_NAMES.webFetch,
-    TOOL_NAMES.webSearch,
-    TOOL_NAMES.memorySearch,
-    TOOL_NAMES.recall,
-  ]);
   /** 工具门禁（审批 + 沙箱 + 计划态 + 监督否决）：native 与 JS 路径共用。 */
   private readonly gate: ToolGatePort;
   /** 工具并行调度器（V2）：读类并行、写类屏障、model-order 提交。 */
@@ -77,11 +62,8 @@ export class StepToolExecutor {
    */
   private static readonly POISON_THRESHOLD = 3;
   private readonly poisonStreak = new Map<string, { count: number; lastError: string }>();
-  /**
-   * 看门狗缺省毫秒（M19-e）：10 分钟——远超任何在册工具的正常耗时（shell/web 自带更短
-   * 超时），只兜「完全挂死」；`toolCallTimeoutMs: 0` 可显式关闭。
-   */
-  private static readonly DEFAULT_TOOL_CALL_TIMEOUT_MS = 600_000;
+  /** 工具执行护栏（只读重试 / 看门狗 / 取消竞速）。 */
+  private readonly execution: ToolExecutionGuard;
   /** 批级事件暂存（按 callId 收集、按模型调用序 flush）；异常出口统一 clear。 */
   private readonly stager = new ToolCallStager();
   /** 工具结果横切管线（打码/外溢/注入隔离/沙箱标注/附件外置/监督上报）。 */
@@ -102,6 +84,7 @@ export class StepToolExecutor {
       });
     this.scheduler = new ToolScheduler();
     this.resourceGate = deps.toolResourceGate ?? new ToolResourceGate();
+    this.execution = new ToolExecutionGuard(deps.tools, deps.toolCallTimeoutMs);
     this.provenanceMode = this.flags.provenanceGuard;
     this.resultPipeline = new ToolResultPipeline({
       spiller: deps.spiller,
@@ -316,7 +299,7 @@ export class StepToolExecutor {
       if (nativeOutcome !== undefined) {
         return nativeOutcome;
       }
-      const result = await this.executeWithRetry(call, context);
+      const result = await this.execution.execute(call, context);
       // 先记录真实结果、再跑 post 钩子（2026-10-01 审计，与 native 路径对齐）：
       // 写类/副作用类工具走到这里时**副作用已经落地**（文件已写、命令已跑）；
       // 若 post 钩子抛错走下方 catch，模型会看到「工具执行异常」并以过时假设重试，
@@ -342,7 +325,7 @@ export class StepToolExecutor {
     } catch (error) {
       // 取消不是工具失败：不得补录 failed tool_result（那会把「用户停止」伪装成「工具出错」，
       // 且回合会继续下一轮）。直接穿透给 TurnRunner/Agent 走取消收尾。
-      if (StepToolExecutor.isCancellation(error)) throw error;
+      if (ToolExecutionGuard.isCancellation(error)) throw error;
       if (!recorded) {
         // 2026-11-07 审计 P1-23：`recordToolResult` 可能**已暂存 toolResult 之后**才抛错
         // （例如附件外置/监督上报阶段）。此时再补录会落下同 callId 的第二条 tool_result。
@@ -421,7 +404,7 @@ export class StepToolExecutor {
       return await this.resourceGate.acquire(call.name, context.sessionId, context.signal);
     } catch (error) {
       // 取消（信号已 abort / LockError('aborted')）不是资源域失败：不得补录 tool_result。
-      if (StepToolExecutor.isCancellation(error) || context.signal?.aborted === true) {
+      if (ToolExecutionGuard.isCancellation(error) || context.signal?.aborted === true) {
         throw new CancelledError(
           context.signal !== undefined
             ? CancelledError.reasonOf(context.signal)
@@ -505,147 +488,6 @@ export class StepToolExecutor {
     } catch {
       // 缓存失效失败不影响主流程
     }
-  }
-
-  /**
-   * 执行工具；只读工具遇到瞬态网络/进程错误时重试一次。
-   *
-   * 为什么不重试写类：重放 `write_file`/`shell` 可能双写；宁可让模型看到失败并自行决定。
-   * 重试保持同一 `call.id`，不产生额外的 tool_call/tool_result 配对。
-   * @param call 工具调用。
-   * @param context 工具上下文。
-   * @returns 工具结果（首次成功即返回）。
-   */
-  private async executeWithRetry(call: ToolCall, context: ToolContext): Promise<ToolResult> {
-    const attempts = StepToolExecutor.RETRYABLE_TOOLS.has(call.name) ? 2 : 1;
-    let lastError: unknown;
-    for (let attempt = 1; attempt <= attempts; attempt += 1) {
-      try {
-        // M19-e：看门狗（外层）× 取消竞速（内层）——取消仍即时穿透，挂死工具有墙钟上界。
-        return await StepToolExecutor.raceDeadline(
-          StepToolExecutor.raceAbort(this.deps.tools.execute(call, context), context.signal),
-          this.watchdogMs(),
-          call.name,
-          call.id,
-        );
-      } catch (error) {
-        if (StepToolExecutor.isCancellation(error)) throw error;
-        lastError = error;
-        if (attempt >= attempts || !StepToolExecutor.isTransient(error)) {
-          throw error;
-        }
-        log.warn('tool.retry.transient', { tool: call.name, callId: call.id, attempt });
-      }
-    }
-    throw lastError;
-  }
-
-  /** 看门狗毫秒（M19-e）：deps 显式配置优先（含 0=关闭），缺省 10 分钟。 */
-  private watchdogMs(): number {
-    return this.deps.toolCallTimeoutMs ?? StepToolExecutor.DEFAULT_TOOL_CALL_TIMEOUT_MS;
-  }
-
-  /**
-   * 工具执行与看门狗竞速（M19-e）：deadline 先到即放弃等待。
-   *
-   * 挂死且无视取消信号的工具此前会**冻结整回合**（LoopGuard 只在步间采样，工具在飞时
-   * 永不 tick；shell/web 有自带超时，MCP/浏览器/自定义工具没有）。超时给出可读的失败
-   * 错误（不含英文 timeout 词，避免被只读重试误判为瞬态再等一轮）；底层工具仍在后台
-   * 运行，其结果被丢弃——Promise.race 对落败方仍挂有处理器，不会成为 unhandled rejection。
-   * @param promise 已与取消信号竞速的工具执行 promise。
-   * @param timeoutMs 看门狗毫秒（0 = 关闭，原样返回）。
-   * @param toolName 工具名（错误消息与日志用）。
-   * @param callId 调用 id（日志用）。
-   * @returns 工具结果；超时时抛 Error。
-   */
-  private static raceDeadline<T>(
-    promise: Promise<T>,
-    timeoutMs: number,
-    toolName: string,
-    callId: string,
-  ): Promise<T> {
-    if (timeoutMs <= 0) return promise;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () => {
-          log.warn('tool.watchdog.deadline', {
-            tool: toolName,
-            callId,
-            timeoutMs,
-          });
-          reject(
-            new Error(
-              `工具执行超时（看门狗）：${toolName} 超过 ${String(Math.round(timeoutMs / 1000))}s ` +
-                '未返回，已放弃等待；工具可能仍在后台运行。请改用其它方式或向用户说明。',
-            ),
-          );
-        },
-        timeoutMs,
-      );
-    });
-    void promise.catch(() => undefined);
-    return Promise.race([promise, deadline]).finally(() => {
-      if (timer !== undefined) clearTimeout(timer);
-    });
-  }
-
-  /**
-   * 工具执行与取消信号竞速：先到者胜。
-   *
-   * 工具处理器是外部代码（可能跑 60s 的 shell/网络），此前执行器只把 signal **下传**、
-   * 自己却一直 await 工具完成——用户按停止后要等工具自然结束，回合还会以 `aborted:false`
-   * 收尾（2026-11-06 压测复现）。竞速让取消立即穿透；底层工具若忽略 signal 仍会在后台跑完，
-   * 但主循环已按取消收尾（工具侧协作取消仍由 signal 驱动）。
-   * @param promise 工具执行 promise。
-   * @param signal 会话取消信号（可能 undefined）。
-   * @returns 工具结果；取消先到时抛 CancelledError。
-   */
-  private static async raceAbort<T>(
-    promise: Promise<T>,
-    signal: AbortSignal | undefined,
-  ): Promise<T> {
-    if (signal === undefined) return promise;
-    if (signal.aborted) {
-      void promise.catch(() => undefined);
-      throw new CancelledError(CancelledError.reasonOf(signal));
-    }
-    return new Promise<T>((resolve, reject) => {
-      const onAbort = (): void => {
-        reject(new CancelledError(CancelledError.reasonOf(signal)));
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-      promise.then(
-        (value) => {
-          signal.removeEventListener('abort', onAbort);
-          resolve(value);
-        },
-        (error: unknown) => {
-          signal.removeEventListener('abort', onAbort);
-          reject(error);
-        },
-      );
-    });
-  }
-
-  /** 是否取消异常（本仓 CancelledError 或同形跨包错误）。 */
-  private static isCancellation(error: unknown): boolean {
-    return (
-      error instanceof CancelledError ||
-      (error as { name?: unknown } | null)?.name === 'CancelledError'
-    );
-  }
-
-  /**
-   * 是否瞬态错误（只用于只读工具的单次重试判据）。
-   * @param error 捕获的异常。
-   * @returns 命中网络/限流类错误码或消息时为 true。
-   */
-  private static isTransient(error: unknown): boolean {
-    const message = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
-    return /ECONNRESET|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|EPIPE|socket hang up|timed? ?out|HTTP (?:429|502|503|504)/iu.test(
-      message,
-    );
   }
 
   /**

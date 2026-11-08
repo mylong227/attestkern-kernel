@@ -38,7 +38,7 @@
 
 | 文件 | 行数 | 暂缓理由 |
 | ---- | ---- | -------- |
-| `adapters/model/modelCapabilityProbe.ts` | 383 | 只依赖 `ModelPort` + `log`，属内核模型域；但本仓源码行预算只剩 **62 行**（137,938 / 138,000），整件迁入会顶到上限。建议先压缩注释与探针表，再迁 `kernel/adapters/model/` |
+| `adapters/model/modelCapabilityProbe.ts` | 383 | 只依赖 `ModelPort` + `log`，属内核模型域；但本仓源码行预算只剩 **49 行**（137,951 / 138,000），整件迁入会顶到上限。建议先压缩注释与探针表，再迁 `kernel/adapters/model/` |
 | `security/injectionSnapshotAggregator.ts` | 249 | 纯度量聚合（TP/FN/FP/TN + 类别/来源汇总），属 `kernel/eval`；同上受行预算限制。可先抽 `InjectionMetric` 共享口径，再迁 |
 
 ## 4. 核心侧本次已处理
@@ -47,7 +47,7 @@
 | ---- | ---- |
 | `ToolGate` 8 个位置参数（含 2 个布尔位） | `ToolGateOptions` 命名装配；6 处调用点同步 |
 | `TurnRunner` 14 个位置参数 | `TurnRunnerOptions` 命名装配；3 处调用点同步 |
-| `StepToolExecutor` 941 行、职责过多 | 抽出 `ToolCallStager`（批级事件按模型序提交）与 `ToolResultPipeline`（打码/外溢/注入隔离/沙箱标注/附件外置/监督上报）；执行器只留门禁/钩子/执行编排 |
+| `StepToolExecutor` 941 行、职责过多 | 抽出 `ToolCallStager`（批级事件按模型序提交）、`ToolResultPipeline`（打码/外溢/注入隔离/沙箱标注/附件外置/监督上报）与 `ToolExecutionGuard`（只读重试/看门狗/取消竞速）；执行器降到 592 行，只留门禁/钩子/执行编排 |
 | `AppendOnlyEventLog` 与 `SessionRecorder` 两套事件构造 | 删除 `AppendOnlyEventLog.appendUser/appendAssistant/appendReasoning/appendToolCall/appendToolResult`（生产零消费） |
 | `SessionRecorder` 两份倒扫 | 合并为 `lastTextOf(type)` |
 | `LoopGuard` 两份 FNV-1a | 合并为 `LoopGuard.fnv1a` |
@@ -63,7 +63,7 @@
 
 ## 5. 剩余观察（不再是阻塞项）
 
-- `modelCapabilityProbe.ts` / `injectionSnapshotAggregator.ts` 仍暂缓迁入：源码行预算只剩 62 行，
+- `modelCapabilityProbe.ts` / `injectionSnapshotAggregator.ts` 仍暂缓迁入：源码行预算只剩 49 行，
   整件迁入会破 `m4-source-lines`；迁移前需先压缩注释与数据表，属容量决策而非架构缺口。
 - 仍有 4 处「可注入 `env` 的默认参数」（`LongHorizonCoordinator` / `NativeTokenAccounting` /
   `ToolResourceGate` / `ToolExposurePlanner`）：这是刻意保留的**测试注入面**，不是重复读取；
