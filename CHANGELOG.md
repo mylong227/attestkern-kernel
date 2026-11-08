@@ -38,7 +38,7 @@
 - **覆盖率地板二次收紧**：全局 56/56/72/70 → **58/58/73/71**（基线 59.45 / 73.94 / 72.57），
   并新增 5 个域地板（evolution 85/88、capability 81/90、plugin 42/62、autonomy 29/34、
   maintenance 83/98）与 `protocols/mcp`（39/58）——本轮补齐判据的域从此纳入「只升不降」；
-  目录地板共 16 个，实测见 `vitest.config.ts` 头注。
+  目录地板共 16 个；另加 **8 个逐文件地板**（toolCallPairs / toolExposurePlanner / serverAuthGuard /\n  layeredCodeGraph / provenanceIssuer / packStaticScanner / privateSkillSource / evolutionKernel），\n  挡住「单文件整体塌掉但同目录其它文件补分」的退化。实测见 `vitest.config.ts` 头注。
 
 ### Added（2026-11-08 傍晚：跨仓消费契约 + APP 收敛，不涉及包内容）
 

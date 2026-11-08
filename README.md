@@ -121,7 +121,7 @@ npm run wiring:check   # 接线审计：全部显式公开入口为根、零入�
 npm run arch:check     # 架构图谱：运行时依赖无环 + 跨层边合法 + [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 快照
 npm run arch:update    # 重新生成架构快照（改依赖后运行）
 npm run stress         # 压力套件（tests/stress，独立配置，不拖慢 npm test）
-npm run coverage       # 覆盖率门禁（verify 内使用；v8 地板：58/58/73/71 + 16 个目录地板）
+npm run coverage       # 覆盖率门禁（verify 内使用；v8 地板：58/58/73/71 + 16 个目录地板 + 8 个逐文件地板）
 npm run sandbox:canary # 真实沙箱 canary（无 docker 时明确 SKIP；CI ubuntu 以 REQUIRED=1 跑 --real）
 npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
 npm pack               # 打包冒烟
