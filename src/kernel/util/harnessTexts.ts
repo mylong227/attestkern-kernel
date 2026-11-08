@@ -61,6 +61,10 @@ const harnessTextsShape = Shape.objectOf({
     noProgress: Shape.isString,
     mechanicalFailure: Shape.isString,
   }),
+  memory: Shape.objectOf({
+    extractPrompt: Shape.isString,
+    toolOutputOmitted: Shape.isString,
+  }),
 });
 
 /** 从形状守卫提取已收窄类型。 */
@@ -84,6 +88,9 @@ export type GuardianTextKey = keyof HarnessTextsData['guardian'];
 /** 目标达成评审文案键。 */
 export type GoalTextKey = keyof HarnessTextsData['goal'];
 
+/** 长期记忆蒸馏文案键。 */
+export type MemoryTextKey = keyof HarnessTextsData['memory'];
+
 /**
  * 内核固定文案目录（`defaults/harness-texts.json`）。
  *
@@ -105,7 +112,7 @@ export class HarnessTexts {
     if (!harnessTextsShape(raw)) {
       throw new Error(
         '内建文案数据形状不符：defaults/harness-texts.json（缺键/错型）。' +
-          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal 九段补齐。',
+          '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory 十段补齐。',
       );
     }
     HarnessTexts.data = raw;
@@ -181,6 +188,11 @@ export class HarnessTexts {
   /** 目标达成评审文案。 */
   public static goal(key: GoalTextKey, values: Record<string, string> = {}): string {
     return HarnessTexts.replace(HarnessTexts.load().goal[key], values);
+  }
+
+  /** 长期记忆蒸馏文案。 */
+  public static memory(key: MemoryTextKey, values: Record<string, string> = {}): string {
+    return HarnessTexts.replace(HarnessTexts.load().memory[key], values);
   }
 
   /** 逐行拼接并替换模板变量。 */

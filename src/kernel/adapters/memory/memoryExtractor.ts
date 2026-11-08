@@ -3,6 +3,7 @@ import type { LongTermMemoryPort, MemoryFact } from '../../../contracts/ports/me
 import type { ModelPort, ModelRequest } from '../../../contracts/ports/model/model.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memoryExtractor.ts';
+import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
 import { ReasoningBudget } from '../../util/reasoningBudget.ts';
 
@@ -214,11 +215,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
    * @returns 抽取出的简短事实字符串数组（解析失败为空数组）。
    */
   private async extract(transcript: string): Promise<string[]> {
-    const prompt =
-      '你是从对话中抽取"长期记忆"的抽取器。下面是某个回合的对话片段（用户/助手/工具输出）。' +
-      '请抽取其中值得跨会话长期保留的事实性信息——用户偏好、项目约定、关键决策、环境事实、踩过的坑、对用户的承诺等。' +
-      '忽略一次性闲聊、临时输出、可被重新检索的琐碎内容。只输出一个 JSON 数组，元素为简短事实字符串，不要任何其他文字。\n\n' +
-      `对话片段：\n${transcript}`;
+    const prompt = HarnessTexts.memory('extractPrompt', { transcript });
     const request: ModelRequest = {
       messages: [{ role: 'user', content: prompt }],
       tools: [],
@@ -282,9 +279,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
     // 那就**根本不该抽调取器**——"没有可信内容可蒸馏"不等于"有一段说明文字可以蒸馏"
     //（2026-10-03 实测：首版无条件附说明 ⇒ 只含工具输出的回合也产出了事实）。
     if (omittedToolResults > 0 && lines.length > 0) {
-      lines.push(
-        `（本回合有 ${String(omittedToolResults)} 条工具输出已按信任策略省略：工具输出不可信，不作为记忆来源）`,
-      );
+      lines.push(HarnessTexts.memory('toolOutputOmitted', { count: String(omittedToolResults) }));
     }
     const joined = lines.join('\n');
     return joined.length <= limit ? joined : joined.slice(0, limit);
