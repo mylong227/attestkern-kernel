@@ -67,100 +67,122 @@ const USER_DECISION_GATE =
   /等(待|着)?用户.{0,8}(确认|决策|拍板|定夺|选择)|需要用户.{0,4}(确认|决策|拍板|定夺|选择)/u;
 
 
+/** 回合执行器装配项（显式命名；13 项协作者不再以位置参数传递）。 */
+export interface TurnRunnerOptions {
+  /** 单步执行器（模型请求 + 工具执行的编排入口）。 */
+  readonly stepRunner: StepRunner;
+  /** 会话记录器（事件流事实源与广播出口）。 */
+  readonly recorder: SessionRecorder;
+  /** 步数上限；0/负数表示不限（终止由收敛/预算/护栏/取消决定）。 */
+  readonly maxSteps: number;
+  /** 回合级变更追踪器（#M5，可选）：回合结束时产出 unified diff 并广播。 */
+  readonly turnDiff?: TurnDiffTrackerPort | undefined;
+  /** 长期记忆端口（#S28，可选）：回合末蒸馏沉淀的目的地。 */
+  readonly longTerm?: LongTermMemoryPort | undefined;
+  /** 长期记忆蒸馏器（#S28，可选）：回合末把自上次以来的事件蒸馏为持久事实。 */
+  readonly extractor?: MemoryExtractorPort | undefined;
+  /**
+   * 失控检测器（V2，可选）：同调用重复/循环模式/wall-clock 检测。
+   * 首次触发注入纠偏 user 消息，连续触达上限才熔断退出——不误杀长任务。
+   */
+  readonly loopGuard?: LoopGuard | undefined;
+  /** 增量持久化器（V2，可选）：每步 write-behind 落盘，回合末强 flush。 */
+  readonly persister?: EventPersister | undefined;
+  /** 回合 token 预算（V2.1，可选，0/缺省关闭）：累计 usage 超限即停止步进。 */
+  readonly tokenBudget?: number | undefined;
+  /** 回合完成闸门（A1，可选）：模型声明完成时核验最近一次自验证（每回合至多一次）。 */
+  readonly completionGate?: CompletionGate | undefined;
+  /** Workflow Memory（P4，可选）：成功回合自动沉淀、下一回合按任务召回参考。 */
+  readonly workflowMemory?: WorkflowMemoryPort | undefined;
+  /** 自动检查点（LR-06，可选）：每 20 步落一次事件检查点；失败只告警。 */
+  readonly autoCheckpoints?: CheckpointManagerPort | undefined;
+  /** 独立审查端口（VER-06，可选）：完成声明时跑一次干净上下文审查。 */
+  readonly reviewer?: ReviewPort | undefined;
+  /** 是否把 reviewer 的 blocker/major 当阻断（默认 false = advisory）。 */
+  readonly reviewBlock?: boolean | undefined;
+  /** 待办端口（可选）：宣告完成时仍有 pending/in_progress 则注入一次纠偏。 */
+  readonly todo?: TodoPort | undefined;
+  /** 软 token 预算（可选，0 = 关闭）：只提醒收尾，不停止步进。 */
+  readonly softTokenBudget?: number | undefined;
+  /** 回合中 steering 队列（A8，可选）：只在步边界消费一条用户追加指令。 */
+  readonly steering?: (() => SteeringItem | undefined) | undefined;
+  /** 验证失败签名台账（U2-2 VRR-Stop）：缺省取跨回合共享单例。 */
+  readonly failureLedger?: TurnFailureLedger | undefined;
+}
+
 /** 回合执行器：0..n 步，直到模型输出文本（任务完成）；`maxSteps > 0` 时才额外受步数上限约束。 */
 export class TurnRunner {
-  private readonly loopGuard: LoopGuard | undefined;
   /**
    * 步级重试预算（M19-b）：`ModelCallError.retryable === true` 且已耗尽模型层重试时，
-   * 在步级再给整个 step 一次数机会（重建上下文 + 重新调用）。每回合上限 2 次——
-   * 模型层退避重试仍是第一道防线，这里只兜「退避耗尽后仍在抖」的尾部的尾部；
-   * 超限即走既有的回合失败落账路径（fail-closed 不变）。
+   * 在步级再给整个 step 一次数机会（重建上下文 + 重新调用）。每回合上限 2 次。
    */
   private static readonly MAX_STEP_RETRIES = 2;
-  private stepRetries = 0;
 
-  public constructor(
-    private readonly stepRunner: StepRunner,
-    private readonly recorder: SessionRecorder,
-    private readonly maxSteps: number,
-    /** 回合级变更追踪器（#M5，可选）：回合结束时产出 unified diff 并广播。 */
-    private readonly turnDiff?: TurnDiffTrackerPort | undefined,
-    /** 长期记忆端口（#S28，可选）：回合末蒸馏沉淀的目的地。 */
-    private readonly longTerm?: LongTermMemoryPort,
-    /** 长期记忆蒸馏器（#S28，可选）：回合末把自上次以来的事件蒸馏为持久事实。 */
-    private readonly extractor?: MemoryExtractorPort,
-    /**
-     * 失控检测器（V2，可选）：同调用重复/循环模式/wall-clock 检测。
-     * 首次触发注入纠偏 user 消息（学 Varpulis additionalContext 模式），
-     * 连续触达上限才熔断退出——不误杀长任务。
-     */
-    loopGuard?: LoopGuard,
-    /**
-     * 增量持久化器（V2，可选）：每步 write-behind 落盘（200ms 批量），
-     * 回合末强 flush——崩溃最多丢一个窗口的事件，而非整回合。
-     */
-    private readonly persister?: EventPersister,
-    /**
-     * 回合 token 预算（V2.1，可选，0/缺省关闭）：累计模型 usage 超限即停止步进，
-     * 交由兜底总结收尾——token 预算终止，比纯步数更贴近真实成本。
-     */
-    private readonly tokenBudget = 0,
-    /**
-     * 回合完成闸门（A1，可选）：模型声明「做完了」时核验本会话最近一次自验证结果；
-     * 仍有失败则回灌并再给一步（**每回合至多一次**）。缺省 undefined＝不设闸门（旧行为）。
-     */
-    private readonly completionGate?: CompletionGate,
-    /** Workflow Memory（P4，可选）：成功回合自动沉淀、下一回合按任务召回参考。 */
-    workflowMemory?: WorkflowMemoryPort | undefined,
-    /**
-     * 自动检查点（LR-06，可选）：每 20 步落一次事件检查点。无文件快照，文件面仍由
-     * `checkpoint` 工具显式负责；失败只告警，绝不阻断主流程。
-     */
-    private readonly autoCheckpoints?: CheckpointManagerPort | undefined,
-    /**
-     * 独立审查端口（VER-06，可选）：完成声明时对 `turnDiff.getUnifiedDiff()` 跑一次
-     * 干净上下文审查；`reviewBlock` 决定 blocker/major 是回灌阻断（true）还是 advisory（false）。
-     */
-    private readonly reviewer?: ReviewPort | undefined,
-    /** 是否把 reviewer 的 blocker/major 当阻断（默认 false = advisory，避免误杀）。 */
-    private readonly reviewBlock = false,
-    /**
-     * 待办端口（可选）：模型宣告完成时若仍有 pending/in_progress，注入一次纠偏。
-     *
-     * 为什么放在 TurnRunner 而不是提示词：提示词只能"建议"；实测模型仍会在待办未完成时
-     * 直接收尾。这里用一次有界的状态检查兜住「提前宣告完成」，比无限要求模型自省可靠。
-     */
-    private readonly todo?: TodoPort | undefined,
-    /**
-     * 软 token 预算（2026-10-23，可选，0 = 关闭）：达到该值时注入一次「开始收尾」提醒，
-     * 但**不停止**步进；硬预算仍由 {@link tokenBudget} 在 100% 时熔断。
-     *
-     * 与硬预算分开的理由：默认不设硬上限（长任务可能确实需要更多 token），但完全没有任何
-     * 提醒时，一个「一直在做新事情」的回合可以跑到 8h 硬时限。软预算只提醒、不截断。
-     */
-    private readonly softTokenBudget = 0,
-    /**
-     * 回合中 steering 队列（A8，可选）：每步结束后、下一步开始前取一条用户追加指令。
-     * 只在步边界消费，保证不会插进 `assistant(tool_calls) ↔ tool` 中间。
-     *
-     * 2026-10-31：返回项升级为 {@link SteeringItem}（文本 + 可选图片/文件附件），
-     * 插话不再是「只能带文字」的降级通道。
-     */
-    private readonly steering?: (() => SteeringItem | undefined) | undefined,
-    /**
-     * 验证失败签名台账（U2-2 VRR-Stop）：跨回合记住本会话最近一次失败签名；
-     * 同签名重复出现时停止注入「再修」、如实记 `failed`。缺省取模块级共享单例
-     * （跨回合存续）；测试可注入独立实例。
-     */
-    private readonly failureLedger: TurnFailureLedger | undefined = sharedTurnFailureLedger,
-  ) {
-    this.loopGuard = loopGuard;
-    this.workflowRecorder =
-      workflowMemory === undefined ? undefined : new WorkflowMemoryRecorder(workflowMemory);
-  }
-
+  /** 单步执行器。 */
+  private readonly stepRunner: StepRunner;
+  /** 会话记录器。 */
+  private readonly recorder: SessionRecorder;
+  /** 步数上限。 */
+  private readonly maxSteps: number;
+  /** 回合级变更追踪器（可选）。 */
+  private readonly turnDiff: TurnDiffTrackerPort | undefined;
+  /** 长期记忆端口（可选）。 */
+  private readonly longTerm: LongTermMemoryPort | undefined;
+  /** 长期记忆蒸馏器（可选）。 */
+  private readonly extractor: MemoryExtractorPort | undefined;
+  /** 失控检测器（可选）。 */
+  private readonly loopGuard: LoopGuard | undefined;
+  /** 增量持久化器（可选）。 */
+  private readonly persister: EventPersister | undefined;
+  /** 回合 token 预算（0 = 关闭）。 */
+  private readonly tokenBudget: number;
+  /** 完成闸门（可选）。 */
+  private readonly completionGate: CompletionGate | undefined;
+  /** 自动检查点（可选）。 */
+  private readonly autoCheckpoints: CheckpointManagerPort | undefined;
+  /** 独立审查端口（可选）。 */
+  private readonly reviewer: ReviewPort | undefined;
+  /** reviewer 是否阻断。 */
+  private readonly reviewBlock: boolean;
+  /** 待办端口（可选）。 */
+  private readonly todo: TodoPort | undefined;
+  /** 软 token 预算（0 = 关闭）。 */
+  private readonly softTokenBudget: number;
+  /** steering 取件器（可选）。 */
+  private readonly steering: (() => SteeringItem | undefined) | undefined;
+  /** 验证失败签名台账。 */
+  private readonly failureLedger: TurnFailureLedger;
   /** Workflow Memory 自动沉淀/召回器（未注入为 undefined）。 */
   private readonly workflowRecorder: WorkflowMemoryRecorder | undefined;
+  /** 已用步级重试次数。 */
+  private stepRetries = 0;
+
+  /**
+   * @param options 回合执行器装配项（协作者、预算、闸门、持久化与记忆端口）。
+   */
+  public constructor(options: TurnRunnerOptions) {
+    this.stepRunner = options.stepRunner;
+    this.recorder = options.recorder;
+    this.maxSteps = options.maxSteps;
+    this.turnDiff = options.turnDiff;
+    this.longTerm = options.longTerm;
+    this.extractor = options.extractor;
+    this.loopGuard = options.loopGuard;
+    this.persister = options.persister;
+    this.tokenBudget = options.tokenBudget ?? 0;
+    this.completionGate = options.completionGate;
+    this.autoCheckpoints = options.autoCheckpoints;
+    this.reviewer = options.reviewer;
+    this.reviewBlock = options.reviewBlock === true;
+    this.todo = options.todo;
+    this.softTokenBudget = options.softTokenBudget ?? 0;
+    this.steering = options.steering;
+    this.failureLedger = options.failureLedger ?? sharedTurnFailureLedger;
+    this.workflowRecorder =
+      options.workflowMemory === undefined
+        ? undefined
+        : new WorkflowMemoryRecorder(options.workflowMemory);
+  }
 
   /** 运行一个回合。 */
 

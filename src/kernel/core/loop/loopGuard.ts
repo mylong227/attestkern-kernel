@@ -329,6 +329,15 @@ export class LoopGuard {
    * @returns 8 位十六进制指纹。
    */
   private static hashText(text: string): string {
+    return LoopGuard.fnv1a(text);
+  }
+
+  /**
+   * FNV-1a 32 位指纹（只用于相等比较，不需要抗碰撞强度）。
+   * @param text 待取指纹的文本。
+   * @returns 8 位十六进制指纹。
+   */
+  private static fnv1a(text: string): string {
     let hash = 0x811c9dc5;
     for (let i = 0; i < text.length; i += 1) {
       hash ^= text.charCodeAt(i);
@@ -430,13 +439,7 @@ export class LoopGuard {
     const parts = [args['content'], args['new_string'], args['patch'], args['old_string']].filter(
       (value): value is string => typeof value === 'string',
     );
-    const text = parts.join('\u0000');
-    let hash = 0x811c9dc5;
-    for (let i = 0; i < text.length; i += 1) {
-      hash ^= text.charCodeAt(i);
-      hash = Math.imul(hash, 0x01000193) >>> 0;
-    }
-    return hash.toString(16).padStart(8, '0');
+    return LoopGuard.fnv1a(parts.join('\u0000'));
   }
 
   /** 检测触发计数 +1 并产出决策。wall-clock 到点直接熔断（时间已尽，nudge 无意义，
@@ -598,19 +601,3 @@ export class LoopGuard {
     }
   }
 }
-
-/**
- * 参数规范化：易变字段掩码 + 键排序序列化，使「同意图」参数归一为同一签名。
- * 递归处理嵌套对象；数组保序（顺序通常有语义，如多个路径）。
- */
-
-/**
- * 递归掩码易变字段与高熵随机串（canonicalArgs 的实现核心）。
- * @param value 任意嵌套的参数值。
- * @returns 掩码后的规范化值（易变字段与长随机串被替换为占位符）。
- */
-
-/** uuid v1-v5 / 32+ 位 hex / 40+ 位混合随机串 视为不透明 token。
- * @param s 待判定的字符串值。
- * @returns 判定为高熵不透明 token 时为 true（规范化时将被掩码）。
- */

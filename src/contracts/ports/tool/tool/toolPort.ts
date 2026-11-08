@@ -18,4 +18,11 @@ export interface ToolPort {
    * 缺省回退 `list()`；延迟加载机制依赖此方法与 `tool_search` 协同（#M1）。
    */
   listDirect?(): readonly ToolDefinition[];
+  /**
+   * 写时自验证适配器可选的「最近一次验证失败」读取面。
+   *
+   * 普通工具端口不实现；`SelfVerifyingToolPort` 实现后，完成闸门可直接读取已有结论，
+   * 不必在回合末尾重复跑验证命令。
+   */
+  lastFailure?(sessionId: string): string | undefined;
 }

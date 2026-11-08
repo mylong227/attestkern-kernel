@@ -36,14 +36,12 @@ export class TurnCompletionGateFactory {
    * @returns 闸门；显式退出、或探测不到测试命令时为 undefined（不设闸门）。
    */
   public static of(deps: CompletionGateContext): CompletionGate | undefined {
-    const candidate = deps.tools as unknown as {
-      lastFailure?: (sessionId: string) => string | undefined;
-    };
-    if (typeof candidate.lastFailure === 'function') {
+    const lastFailure = deps.tools.lastFailure;
+    if (typeof lastFailure === 'function') {
       return {
         kind: 'status',
         verify: async (sessionId: string): Promise<string | undefined> =>
-          candidate.lastFailure?.(sessionId),
+          lastFailure.call(deps.tools, sessionId),
       };
     }
     const cfg = deps.selfVerify;

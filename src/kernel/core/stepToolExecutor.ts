@@ -7,28 +7,17 @@ import { ToolResourceGate } from './toolResourceGate.ts';
 import { LockError } from '../util/concurrency/lockError.ts';
 import { ToolScheduler } from './loop/toolScheduler.ts';
 import { CancelledError } from './loop/cancelledError.ts';
-import { SandboxDenial } from '../security/sandboxDenial.ts';
-import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
+import { ToolCallStager } from './loop/toolCallStager.ts';
+import { ToolResultPipeline } from './loop/toolResultPipeline.ts';
 import {
   EnforcementModeResolver,
   type EnforcementMode,
 } from '../security/enforcementModeResolver.ts';
-import { ToolOutputTrust } from '../security/toolOutputTrust.ts';
 import { ProvenanceTracker } from '../security/provenanceTracker.ts';
+import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { log } from '../util/logger.ts';
-import { SecretRedactor } from '../util/secretRedactor.ts';
-import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
-
-/**
- * 暂存记录动作（m6-replay-deterministic）：闭包 + 类别标记。
- * kind 供成功回滚的墓碑过滤（tool_call/tool_result 丢弃，只落 rollback）。
- */
-interface StagedRecord {
-  readonly kind: 'toolCall' | 'toolResult' | 'rollback';
-  readonly run: () => void;
-}
 
 /**
  * 单步「工具执行」协作者（从 `StepRunner` 按职责缝抽出，P6.3 上帝类收口）。
@@ -90,41 +79,10 @@ export class StepToolExecutor {
    * 超时），只兜「完全挂死」；`toolCallTimeoutMs: 0` 可显式关闭。
    */
   private static readonly DEFAULT_TOOL_CALL_TIMEOUT_MS = 600_000;
-  /**
-   * 批级事件暂存（m6-replay-deterministic）：按 callId 收集本批的记录动作，
-   * 批结束由 {@link run} 按**模型调用序** flush。动作以标记闭包表示（kind 供
-   * 成功回滚的墓碑过滤），`run()` 的 finally 会清空，绝不跨批泄漏。
-   */
-  private readonly staged = new Map<string, StagedRecord[]>();
-
-  /** 暂存一条记录动作（同一调用的动作保持发生序）。 */
-  private stage(callId: string, record: StagedRecord): void {
-    const list = this.staged.get(callId);
-    if (list === undefined) {
-      this.staged.set(callId, [record]);
-    } else {
-      list.push(record);
-    }
-  }
-
-  /**
-   * 按模型调用序 flush 单个调用的全部暂存动作。
-   * 成功回滚例外：截断已发生，`tool_call` 前驱不存在——只落墓碑（kind='rollback'），
-   * 其余动作丢弃（与 {@link recordRollbackTombstone} 的契约一致）。
-   * @param call 模型发出的调用（flush 键）。
-   * @param ok 该调用的最终结果（成功回滚判定用）。
-   * @returns 无返回值。
-   */
-  private flushStaged(call: ToolCall, ok: boolean): void {
-    const actions = this.staged.get(call.id);
-    if (actions === undefined) return;
-    this.staged.delete(call.id);
-    const tombstoneOnly = call.name === TOOL_NAMES.rollback && ok;
-    for (const action of actions) {
-      if (tombstoneOnly && action.kind !== 'rollback') continue;
-      action.run();
-    }
-  }
+  /** 批级事件暂存（按 callId 收集、按模型调用序 flush）；异常出口统一 clear。 */
+  private readonly stager = new ToolCallStager();
+  /** 工具结果横切管线（打码/外溢/注入隔离/沙箱标注/附件外置/监督上报）。 */
+  private readonly resultPipeline: ToolResultPipeline;
 
   /**
    * @param deps 单步依赖契约（此处消费门禁相关字段：gate / approvals / sandbox / escalation /
@@ -133,18 +91,22 @@ export class StepToolExecutor {
   public constructor(private readonly deps: StepRunnerDeps) {
     this.gate =
       deps.gate ??
-      new ToolGate(
-        deps.approvals,
-        deps.sandbox,
-        undefined,
-        false,
-        deps.escalation,
-        deps.elevatedSandbox,
-      );
+      new ToolGate({
+        approvals: deps.approvals,
+        sandbox: deps.sandbox,
+        escalation: deps.escalation,
+        elevatedSandbox: deps.elevatedSandbox,
+      });
     this.scheduler = new ToolScheduler();
     this.resourceGate = deps.toolResourceGate ?? new ToolResourceGate();
-    // (P4 升档) 注入护栏阈值覆盖**不再写进 ToolOutputTrust 的静态字段**（2026-11-07 审计 P0：
-    // 静态整体替换会让并发会话互相清回基线）。阈值随每次扫描显式传入，见 guardInjection。
+    this.resultPipeline = new ToolResultPipeline({
+      spiller: deps.spiller,
+      attachmentSpiller: deps.attachmentSpiller,
+      supervisor: deps.supervisor,
+      promptInjectionGuard: deps.promptInjectionGuard,
+      promptInjectionGuardWeakPolicy: deps.promptInjectionGuardWeakPolicy,
+      promptInjectionGuardThresholds: deps.promptInjectionGuardThresholds,
+    });
   }
 
   /**
@@ -184,11 +146,14 @@ export class StepToolExecutor {
       // 先暂存（stage），批结束（调度器已按 model-order 收齐结果）后按该序 flush；
       // 同一调用的动作保持发生序。完成序降级为日志字段，不再决定事件物理顺序。
       for (const scheduled of results) {
-        this.flushStaged(scheduled.call, scheduled.result.ok);
+        this.stager.flush(
+          scheduled.call,
+          scheduled.result.ok ? 'success' : 'failure',
+        );
       }
     } finally {
       // 异常安全：任何出口都不得把暂存动作泄漏到下一批（泄漏=事件重复落盘）。
-      this.staged.clear();
+      this.stager.clear();
     }
   }
 
@@ -230,12 +195,12 @@ export class StepToolExecutor {
     const reason =
       'SEC-03 来源追踪：该写类工具参数包含外部不可信工具输出片段，已拒绝（OMNI_PROVENANCE_GUARD=enforce）。';
     log.warn('tool.provenance.blocked', { tool: call.name, callId: call.id });
-    this.stage(call.id, {
+    this.stager.stage(call.id, {
       kind: 'toolCall',
       run: () =>
         this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
     });
-    this.stage(call.id, {
+    this.stager.stage(call.id, {
       kind: 'toolResult',
       run: () => this.deps.recorder.toolResult(call.id, false, undefined, reason),
     });
@@ -290,12 +255,12 @@ export class StepToolExecutor {
     if (call.parseError !== undefined) {
       const reason = `工具参数解析失败，已拒绝执行：${call.parseError}。请重新发起该工具调用并给出合法 JSON 参数。`;
       log.warn('tool.parse_error', { tool: call.name, callId: call.id });
-      this.stage(call.id, {
+      this.stager.stage(call.id, {
         kind: 'toolCall',
         run: () =>
           this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
       });
-      this.stage(call.id, {
+      this.stager.stage(call.id, {
         kind: 'toolResult',
         run: () => this.deps.recorder.toolResult(call.id, false, undefined, reason),
       });
@@ -315,19 +280,19 @@ export class StepToolExecutor {
       log.warn('tool.denied', { tool: call.name, callId: call.id, error: denied.error });
       // 先记录 toolCall 事件：被拒工具若只留 tool_result（无对应 tool_call），ContextAssembler
       // 会产出 tool_call_id 悬空的 tool 消息，发给模型时触发 HTTP 400。补 toolCall 使配对合法。
-      this.stage(call.id, {
+      this.stager.stage(call.id, {
         kind: 'toolCall',
         run: () =>
           this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
       });
-      this.stage(denied.callId, {
+      this.stager.stage(denied.callId, {
         kind: 'toolResult',
         run: () => this.deps.recorder.toolResult(denied.callId, false, undefined, denied.error),
       });
       return false;
     }
     log.info('tool.call', { tool: call.name, callId: call.id });
-    this.stage(call.id, {
+    this.stager.stage(call.id, {
       kind: 'toolCall',
       run: () =>
         this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
@@ -387,16 +352,13 @@ export class StepToolExecutor {
         // 2026-11-07 审计 P1-23：`recordToolResult` 可能**已暂存 toolResult 之后**才抛错
         // （例如附件外置/监督上报阶段）。此时再补录会落下同 callId 的第二条 tool_result。
         // 以暂存动作为准：已有 toolResult 就不再补，也不重复上报失败。
-        const alreadyStaged = (this.staged.get(call.id) ?? []).some(
-          (record) => record.kind === 'toolResult',
-        );
-        if (!alreadyStaged) {
+        if (!this.stager.hasToolResult(call.id)) {
           // 兜底配对：链路异常（pre 钩子抛错 / 工具端口抛错 / 外溢落盘失败等）必须让模型
           // 看到一条失败结果，绝不留孤儿 tool_call（否则下一步请求 HTTP 400）。
           const message = ErrorMessage.of(error);
           const text = `工具执行异常: ${message}`;
           log.warn('tool.call.failed', { tool: call.name, callId: call.id, error: message });
-          this.stage(call.id, {
+          this.stager.stage(call.id, {
             kind: 'toolResult',
             run: () => this.deps.recorder.toolResult(call.id, false, undefined, text),
           });
@@ -476,7 +438,7 @@ export class StepToolExecutor {
           ? `资源域等待被取消（${call.name}）：${error.message}`
           : `资源域获取失败（${call.name}）：${ErrorMessage.of(error)}`;
       log.warn('tool.resource.acquire_failed', { tool: call.name, callId: call.id, error: reason });
-      this.stage(call.id, {
+      this.stager.stage(call.id, {
         kind: 'toolResult',
         run: () => this.deps.recorder.toolResult(call.id, false, undefined, reason),
       });
@@ -745,7 +707,7 @@ export class StepToolExecutor {
    */
   private recordRollbackTombstone(call: ToolCall, result: ToolResult, sessionId: string): void {
     const note = result.output ?? result.error ?? `已回滚（调用 ${call.id}）`;
-    this.stage(call.id, {
+    this.stager.stage(call.id, {
       kind: 'rollback',
       run: () => this.deps.recorder.rollback(call.id, result.ok, note),
     });
@@ -754,50 +716,21 @@ export class StepToolExecutor {
   }
 
   /**
-   * 记录工具结果（#74）：超大输出先外溢为预览 + 定位符，避免撑爆上下文。
+   * 记录工具结果：横切处理交给 {@link ToolResultPipeline}，本方法只负责暂存事件动作。
    *
    * @param toolName 工具名（外溢与监督上报用）。
    * @param result 原始工具结果。
    * @param sessionId 会话 id（外溢后端定位用）。
-   * @returns 记录（含可选外溢 / 注入隔离 / 沙箱拒绝标注 / 监督上报）完成后的 Promise。
+   * @returns 记录（含打码 / 外溢 / 注入隔离 / 沙箱标注 / 监督上报）完成后的 Promise。
    */
   private async recordToolResult(
     toolName: string,
     result: ToolResult,
     sessionId: string,
   ): Promise<void> {
-    const spiller = this.deps.spiller;
-    // 凭据打码（2026-11-07 审计 P1）：工具输出会整段落盘/进 SSE/进审计包，
-    // 必须在**外溢落盘之前**打码，否则 `.env` 一读就同时污染磁盘与事件流。
-    const redacted = StepToolExecutor.redactResult(result);
-    const stored =
-      spiller === undefined ? redacted : await spiller.apply(toolName, redacted, sessionId);
-    if (spiller !== undefined) {
-      log.debug('tool.spilled', { tool: toolName, ok: result.ok });
-    }
-    // (D1) 三态生效模式：off 不跑 / shadow 跑但不改行为 / enforce 跑且生效。
-    const guardMode = EnforcementModeResolver.modeOf(this.deps.promptInjectionGuard);
-    const guarded = EnforcementModeResolver.observes(guardMode)
-      ? this.guardInjection(toolName, stored, guardMode)
-      : stored;
-    const annotated = this.annotateDenial(guarded);
-    // 附件内存外置（2026-10-23）：大附件在**记录前**写盘，内存事件只留 `path`；
-    // 模型下一次投影时由 `ContextAssembler` 按路径水合，UI 只显示 chip 名称。
-    // 外置失败是优化失败而非功能失败：保留原 files，主流程照常。
-    let files = result.files;
-    const attachmentSpiller = this.deps.attachmentSpiller;
-    if (attachmentSpiller !== undefined && files !== undefined && files.length > 0) {
-      try {
-        files = await attachmentSpiller.spillFiles(sessionId, files);
-      } catch (error) {
-        log.warn('tool.attachment.spill_failed', {
-          tool: toolName,
-          sessionId,
-          error: ErrorMessage.of(error),
-        });
-      }
-    }
-    this.stage(annotated.callId, {
+    const prepared = await this.resultPipeline.prepare(toolName, result, sessionId);
+    const annotated = prepared.result;
+    this.stager.stage(annotated.callId, {
       kind: 'toolResult',
       run: () =>
         this.deps.recorder.toolResult(
@@ -805,128 +738,9 @@ export class StepToolExecutor {
           annotated.ok,
           annotated.output,
           annotated.error,
-          files,
+          prepared.files,
         ),
     });
-    // I-P0-3：工具执行成败上报监督内核（native + JS 全路径共用此处，覆盖完整）。
-    // 策略拒绝（审批/沙箱/监督内核）不算工具健康失败：否则一次拒绝会推进 safe，
-    // safe 又拒绝后续危险工具，形成自锁（实测长任务 3 小时循环）。
-    // 命令「执行完但非零退出」同理不算（2026-10-27 真模型跑测）：一次红测试是日常中间态，
-    // 不是工具坏了；判定用**原始结果**的 exitCode（外溢/注入护栏可能重建结果对象）。
-    if (annotated.ok) {
-      this.deps.supervisor?.report(toolName, 'success');
-    } else if (!SupervisorHealthSignal.isPolicyDenial(annotated.error, annotated.errorCode)) {
-      if (SupervisorHealthSignal.isCommandOutcome(result)) {
-        log.debug('tool.command.nonzero', { tool: toolName, exitCode: result.exitCode });
-      } else {
-        this.deps.supervisor?.report(toolName, 'failure', annotated.error);
-      }
-    }
-  }
-
-  /**
-   * 对工具结果的自由文本做凭据打码（output / error）。
-   *
-   * @param result 原始工具结果。
-   * @returns 打码后的结果；无命中时原对象（引用不变）。
-   */
-  private static redactResult(result: ToolResult): ToolResult {
-    const output =
-      result.output === undefined ? undefined : SecretRedactor.redactText(result.output);
-    const error = result.error === undefined ? undefined : SecretRedactor.redactText(result.error);
-    if (output === result.output && error === result.error) {
-      return result;
-    }
-    return {
-      ...result,
-      ...(output !== undefined ? { output } : {}),
-      ...(error !== undefined ? { error } : {}),
-    };
-  }
-
-  /**
-   * 提示注入护栏：工具结果 output 进模型上下文前做确定性扫描。
-   *
-   * - `enforce`：命中即隔离（替换为隔离标记，保留「已被拦截」信号，不把疑似注入喂给模型）；
-   * - `shadow`：命中**只记不改**——写 `tool.injection.shadow` 告警但原样放行（D1：用于在生产
-   *   流量上攒真实误报/漏报，弥补离线快照仅 32 例的度量不足）；
-   * - `off`：本方法根本不被调用（见 `recordToolResult`）。
-   *
-   * P4：按工具名推断**来源信任级**并以之判定——外部抓取（web_search）弱证据即拦，
-   * 本机命令输出（shell）需更强证据，以降低日志类误报。未登记工具回落 `unknown`（保守）。
-   *
-   * **兜底策略（D2）**：扫描器自身异常时**不再一律放行**。`enforce` 档 fail-closed 保守隔离
-   * （否则「扫描器坏了」＝「护栏不存在」）；`shadow`/`off` 档原样返回以守住「不改行为」契约。
-   * 策略抽成纯函数 `guardFailureResult` 以便单测。
-   *
-   * @param toolName 工具名（来源推断 + 命中告警用）。
-   * @param result 原始（已可选外溢过的）工具结果。
-   * @param mode 生效模式（`enforce` 改行为；`shadow` 只记录）。
-   * @returns 按模式处理后的结果；扫描器异常时按 `guardFailureResult` 的兜底策略返回。
-   */
-  private guardInjection(toolName: string, result: ToolResult, mode: EnforcementMode): ToolResult {
-    try {
-      const guarded = PromptInjectionGuard.guardToolResult(
-        result,
-        ToolOutputTrust.fromToolName(toolName),
-        this.deps.promptInjectionGuardThresholds,
-      );
-      if (!guarded.blocked) {
-        return guarded;
-      }
-      // (P4 升档) 用「是否强规则命中 + 弱证据策略」解析处置，替代旧版二值 `applies(mode)` 逻辑：
-      //  - 非 enforce（off/shadow）：恒 'shadow'——只记不改（D1 观测档契约）；
-      //  - enforce + 强规则命中：恒 'block'（高置信，无降级空间）；
-      //  - enforce + 弱证据命中：由 weakPolicy 决定（'block' 隔离 / 'observe' 仅记不隔离）。
-      const hasStrongHit = guarded.hits.some((hit) => hit.severity === 'strong');
-      const disposition = EnforcementModeResolver.resolveInjectionDisposition(
-        mode,
-        hasStrongHit,
-        this.deps.promptInjectionGuardWeakPolicy,
-      );
-      if (disposition === 'shadow') {
-        log.warn('tool.injection.shadow', {
-          tool: toolName,
-          tier: guarded.tier,
-          hits: guarded.hits.length,
-        });
-        return result;
-      }
-      if (disposition === 'observe') {
-        // 弱证据降级：只记录不隔离（weakPolicy='observe'），牺牲部分弱证据拦截以降误伤。
-        log.warn('tool.injection.observe', {
-          tool: toolName,
-          tier: guarded.tier,
-          hits: guarded.hits.length,
-        });
-        return result;
-      }
-      log.warn('tool.injection', {
-        tool: toolName,
-        tier: guarded.tier,
-        hits: guarded.hits.length,
-      });
-      return guarded;
-    } catch {
-      return PromptInjectionGuard.guardFailureResult(result, mode);
-    }
-  }
-
-  /**
-   * 执行期沙箱拒绝标注（G3）：若结果为失败且错误特征命中 OS 沙箱拒绝签名，
-   * 前缀 [沙箱拒绝] 便于模型/可观测层识别"这是沙箱拦截而非一般错误"，进而决定是否提权重试。
-   *
-   * @param result 工具结果。
-   * @returns 命中沙箱拒绝签名时带前缀的新结果；否则原样返回。
-   */
-  private annotateDenial(result: ToolResult): ToolResult {
-    if (result.ok || result.error === undefined) {
-      return result;
-    }
-    if (SandboxDenial.isLikelySandboxDenied({ message: result.error })) {
-      return { ...result, error: `[沙箱拒绝] ${result.error}`, errorCode: 'sandbox-denial' };
-    }
-    return result;
   }
 
   /**

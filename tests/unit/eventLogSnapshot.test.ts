@@ -18,7 +18,7 @@ test('m8-eventlog-snapshot: 无写入间快照身份稳定；append 后失效重
   const log = new AppendOnlyEventLog();
   const first = log.snapshot();
   assert.equal(log.snapshot(), first); // 稳态：同一引用（O(1) 读的前提）
-  log.appendUser('s', 'hello');
+  log.append(eventFactory.user('s', 'hello'));
   const second = log.snapshot();
   assert.notEqual(second, first); // append 失效
   assert.equal(second.length, 1);
@@ -27,8 +27,8 @@ test('m8-eventlog-snapshot: 无写入间快照身份稳定；append 后失效重
 
 test('m8-eventlog-snapshot: rewind/hydrate 失效；内容与 all() 逐位一致', () => {
   const log = new AppendOnlyEventLog();
-  log.appendUser('s', 'a');
-  log.appendUser('s', 'b');
+  log.append(eventFactory.user('s', 'a'));
+  log.append(eventFactory.user('s', 'b'));
   log.snapshot();
   assert.equal(log.rewindTo(1), 1);
   assert.equal(log.snapshot().length, 1);
@@ -41,7 +41,7 @@ test('m8-eventlog-snapshot: rewind/hydrate 失效；内容与 all() 逐位一致
 
 test('m8-eventlog-snapshot: 快照冻结（fail-closed），all() 契约不变', () => {
   const log = new AppendOnlyEventLog();
-  log.appendUser('s', 'a');
+  log.append(eventFactory.user('s', 'a'));
   const snap = log.snapshot() as unknown as SessionEvent[];
   assert.throws(() => snap.push(eventFactory.user('s', 'x')), TypeError); // 误改写立即抛错
   assert.equal(log.size(), 1); // 事实源未被污染

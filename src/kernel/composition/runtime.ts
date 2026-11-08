@@ -1,4 +1,3 @@
-
 import { NativeBackend } from '../native/nativeBackend.ts';
 import { WorkflowMemoryStore } from '../adapters/memory/workflowMemoryStore.ts';
 import { MUTATING_TOOLS, ToolGate } from '../core/toolGate.ts';
@@ -8,6 +7,8 @@ import { RbacPolicy } from '../security/rbacPolicy.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
 import type { EvolutionController } from '../../contracts/ports/runtime/evolution.ts';
+import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 import { Container } from '../core/container.ts';
 import { RlvrController } from '../evolution/rlvrController.ts';
 import { EvolutionKernel } from '../evolution/evolutionKernel.ts';
@@ -53,17 +54,17 @@ export class Runtime {
     // (F3 RBAC-lite) 角色门禁（第三道门）：仅在配置显式开启时注入——缺省 undefined ⇒ 完全跳过（零行为变更）。
     // 配置校验已保证"开了必给 role"，故这里不需要再兜一层"缺角色怎么办"的隐式默认（那是静默提权的来源）。
     const rolePolicy = Runtime.rolePolicyOf(config);
-    const gate = new ToolGate(
-      config.approvals,
-      config.sandbox,
-      config.plan,
-      config.planMode,
-      config.escalation,
-      config.elevatedSandbox,
+    const gate = new ToolGate({
+      approvals: config.approvals,
+      sandbox: config.sandbox,
+      plan: config.plan,
+      planMode: config.planMode,
+      escalation: config.escalation,
+      elevatedSandbox: config.elevatedSandbox,
       supervisor,
       rolePolicy,
-      config.rbac?.enabled === true ? config.rbac.role : undefined,
-    );
+      role: config.rbac?.enabled === true ? config.rbac.role : undefined,
+    });
     // U4 RLVR 进化闭环：启用时构造「可验证门禁 + RLVR sample-filter-replay」控制器并赋给 runtime.evolution，
     // 取代/补充 config.evolution 注入（装配细节见 {@link evolutionOf}）。缺省关，零破坏。
     const evolutionController: EvolutionController | undefined = Runtime.evolutionOf(config);
@@ -304,17 +305,9 @@ export class Runtime {
       }
     }
   }
-
-
-
 }
 
 // 保持既有公共 API：`ServiceKeys` 定义已下沉到 `./serviceKeys.js`（为打断组合根↔子代理的真值环），
 // 此处再导出，使 `src/index.ts` 等既有调用点零改动。
 export { ServiceKeys };
-import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
-import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 export type { OmniHarnessRuntime };
-
-/** OmniHarness运行时：装配全部端口 + 注册进容器（供自定义扩展查询）。 */
-

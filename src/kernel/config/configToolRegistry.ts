@@ -101,15 +101,15 @@ export class ConfigToolRegistry {
    * @returns 内层门禁
    */
   private static codeExecutorGate(seed: SubagentPortSeed): ToolGate {
-    return new ToolGate(
-      seed.approvals,
-      seed.sandbox,
-      seed.plan,
-      seed.planMode ?? false,
-      seed.escalation,
-      seed.elevatedSandbox,
-      seed.supervisor,
-    );
+    return new ToolGate({
+      approvals: seed.approvals,
+      sandbox: seed.sandbox,
+      plan: seed.plan,
+      planMode: seed.planMode ?? false,
+      escalation: seed.escalation,
+      elevatedSandbox: seed.elevatedSandbox,
+      supervisor: seed.supervisor,
+    });
   }
 
   /**

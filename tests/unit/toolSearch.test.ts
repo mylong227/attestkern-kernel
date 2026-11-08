@@ -236,7 +236,10 @@ describe('StepRunner 延迟加载闭环（#M1 端到端）', () => {
       repoMapContext: new RepoMapContextEngine(),
       recorder,
       sessionId: 's1',
-      gate: new ToolGate(new AutoApproval(), new PassthroughSandbox()),
+      gate: new ToolGate({
+        approvals: new AutoApproval(),
+        sandbox: new PassthroughSandbox(),
+      }),
       discovery,
     });
 

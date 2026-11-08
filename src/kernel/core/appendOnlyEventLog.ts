@@ -1,6 +1,4 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { FileAttachment } from '../../contracts/ports/model/model.ts';
-import { eventFactory } from './eventFactory.ts';
 
 /** 追加型事件日志：只能追加，不可修改（模型所见即所记）。 */
 export class AppendOnlyEventLog {
@@ -19,74 +17,6 @@ export class AppendOnlyEventLog {
     this.events.push(event);
     this.snapshotCache = undefined;
     return event;
-  }
-
-  /**
-   * 追加一条用户事件。
-   * @param sessionId 事件归属的会话 ID。
-   * @param content 用户消息文本。
-   * @returns 构造并追加后的 user 事件。
-   */
-  public appendUser(sessionId: string, content: string): SessionEvent {
-    return this.append(eventFactory.user(sessionId, content));
-  }
-
-  /**
-   * 追加一条助手事件。
-   * @param sessionId 事件归属的会话 ID。
-   * @param content 助手回复文本。
-   * @returns 构造并追加后的 assistant 事件。
-   */
-  public appendAssistant(sessionId: string, content: string): SessionEvent {
-    return this.append(eventFactory.assistant(sessionId, content));
-  }
-
-  /**
-   * 追加一条推理事件。
-   * @param sessionId 事件归属的会话 ID。
-   * @param content 推理/思考过程文本。
-   * @returns 构造并追加后的 reasoning 事件。
-   */
-  public appendReasoning(sessionId: string, content: string): SessionEvent {
-    return this.append(eventFactory.reasoning(sessionId, content));
-  }
-
-  /**
-   * 追加一条工具调用事件。
-   * @param sessionId 事件归属的会话 ID。
-   * @param callId 调用 ID（与 tool_result 配对）。
-   * @param name 被调用工具名。
-   * @param args 工具入参（原始 JSON 对象）。
-   * @returns 构造并追加后的 tool_call 事件。
-   */
-  public appendToolCall(
-    sessionId: string,
-    callId: string,
-    name: string,
-    args: Record<string, unknown>,
-  ): SessionEvent {
-    return this.append(eventFactory.toolCall(sessionId, callId, name, args));
-  }
-
-  /**
-   * 追加一条工具结果事件。
-   * @param sessionId 事件归属的会话 ID。
-   * @param callId 对应 tool_call 的调用 ID（配对键）。
-   * @param ok 工具是否执行成功。
-   * @param output 成功时的输出文本（可选）。
-   * @param error 失败时的错误文本（可选）。
-   * @param files 工具产出的文件附件（可选，P2-⑬）。
-   * @returns 构造并追加后的 tool_result 事件。
-   */
-  public appendToolResult(
-    sessionId: string,
-    callId: string,
-    ok: boolean,
-    output?: string,
-    error?: string,
-    files?: readonly FileAttachment[],
-  ): SessionEvent {
-    return this.append(eventFactory.toolResult(sessionId, callId, ok, output, error, files));
   }
 
   /**

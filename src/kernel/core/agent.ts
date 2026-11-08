@@ -655,38 +655,42 @@ export class Agent implements AgentPort {
       // 外置附件根：相对 path 由 ContextAssembler 按 sessions 目录拼绝对路径水合。
       attachmentRoot: this.runtime.storage.location,
     });
-    return new TurnRunner(
-      step,
+    return new TurnRunner({
+      stepRunner: step,
       recorder,
-      this.runtime.config.maxSteps,
-      this.runtime.turnDiff,
-      this.runtime.longTermMemory,
-      this.runtime.memoryExtractor,
-      LoopGuard.fromEnv(),
+      maxSteps: this.runtime.config.maxSteps,
+      turnDiff: this.runtime.turnDiff,
+      longTerm: this.runtime.longTermMemory,
+      extractor: this.runtime.memoryExtractor,
+      loopGuard: LoopGuard.fromEnv(),
       // 增量持久化器：EventPersister 由 continueSession 创建并管理生命周期，
       // TurnRunner 只在每步调 schedule()——但构造签名要实例，故由调用方显式传入
       // （2026-09-22：不再读 `this.currentPersister` 单字段，避免并发回合互相覆盖）。
       persister,
       // V2.1 token 预算（B4）：config 优先，env OMNI_TURN_TOKEN_BUDGET 兜底，均缺省关闭。
-      AgentLimits.tokenBudget(this.runtime.config.turnTokenBudget),
+      tokenBudget: AgentLimits.tokenBudget(this.runtime.config.turnTokenBudget),
       // 完成闸门（A1 收口）：实现由**组合根**经端口注入（`runtime.completionGateFactory`），
       // core 不认识任何具体闸门——写时自验证已启用则读它的结论；未启用则回合末尾现跑一次
       // （显式 enabled:false 才两者皆无）。缺省未注入＝不设闸门（旧行为）。
       // 长时程任务在其外层再包一道收尾检查清单（配置了 verifyCommand 且未通过 → 注入一次）。
-      Agent.buildCompletionGate(this.runtime, this.longHorizon, recorder.sessionId()),
+      completionGate: Agent.buildCompletionGate(
+        this.runtime,
+        this.longHorizon,
+        recorder.sessionId(),
+      ),
       // P4：成功轨迹自动沉淀/下一回合召回；runtime 未注入即零行为。
-      this.runtime.workflowMemory,
+      workflowMemory: this.runtime.workflowMemory,
       // LR-06：每 20 步自动落一次事件检查点（无文件快照；文件面仍由 checkpoint 工具负责）。
-      this.autoCheckpoints,
+      autoCheckpoints: this.autoCheckpoints,
       // VER-06：reviewer 默认注入（Runtime 装配）；这里只决定 blocker/major 是否阻断。
-      this.runtime.reviewer,
-      process.env.OMNI_REVIEW_BLOCK === '1',
+      reviewer: this.runtime.reviewer,
+      reviewBlock: process.env.OMNI_REVIEW_BLOCK === '1',
       // 待办未完成时的一次纠偏（模型容易把“计划写完”当“任务做完”）。
-      this.runtime.config.todo,
+      todo: this.runtime.config.todo,
       // 软 token 预算：默认 5M（硬预算配置时取其 80%），只提醒收尾、不截断。
-      AgentLimits.softTokenBudget(this.runtime.config.turnTokenBudget),
-      () => this.steering.take(recorder.sessionId()),
-    );
+      softTokenBudget: AgentLimits.softTokenBudget(this.runtime.config.turnTokenBudget),
+      steering: () => this.steering.take(recorder.sessionId()),
+    });
   }
 
   /**
@@ -714,67 +718,47 @@ export class Agent implements AgentPort {
     }
   }
 
-
-
-/**
+  /**
    * 组装完成闸门：组合根工厂产的既有闸门 + 长时程收尾检查清单（按会话决定是否包）。
    * @param runtime 运行时组合根。
    * @param longHorizon 长时程协调器。
    * @param sessionId 会话 id。
    * @returns 生效闸门；两者皆无时为 undefined。
    */
-    private static buildCompletionGate = (
+  private static buildCompletionGate(
     runtime: OmniHarnessRuntime,
     longHorizon: LongHorizonCoordinator,
     sessionId: string,
-  ): CompletionGate | undefined => {
+  ): CompletionGate | undefined {
     const inner = runtime.completionGateFactory?.({
       tools: runtime.tools,
       selfVerify: runtime.config.selfVerify,
       workspaceRoot: runtime.config.workspaceRoot,
     });
-    const candidate = runtime.tools as unknown as {
-      lastFailure?: (id: string) => string | undefined;
-    };
-    const lastFailure =
-      typeof candidate.lastFailure === 'function'
-        ? (id: string): string | undefined => candidate.lastFailure?.(id)
-        : undefined;
+    const lastFailure = runtime.tools.lastFailure?.bind(runtime.tools);
     return longHorizon.checklistFor(sessionId, inner, lastFailure);
-  };
+  }
 
-/**
+  /**
    * 回合失败留痕（2026-10-24 实测，sess_mvm80p5g_1 复盘）：端点故障/欠费等让回合崩掉时，
-   * 异常原样上抛、finally 只落盘已产生的事件——转录里只剩一条 user 消息、零响应零原因，
-   * 用户看到的就是「发了消息没有任何回应」，事后排障也无从下手。这里把失败原因写进事件流
-   * （并随记录器广播到 SSE），让「为什么没有回复」在会话里永久可见。用户主动中止不是失败
-   * （客户端已有「已中止」收口），不记。模块级函数：Agent 类已到方法数上限，不再加方法。
+   * 异常原样上抛、finally 只落盘已产生的事件——转录里只剩一条 user 消息、零响应零原因。
+   * 这里把失败原因写进事件流（并随记录器广播到 SSE），让「为什么没有回复」在会话里永久可见。
+   * 用户主动中止不是失败（客户端已有「已中止」收口），不记。
    * @param sessionId 会话 ID（日志用）。
    * @param recorder 会话记录器：写入并广播 system 事件。
    * @param cancel 会话取消令牌：已取消即用户中止，跳过留痕。
    * @param error 回合抛出的异常（取消息做留痕文本）。
    * @returns 无返回值。
    */
-    private static noteTurnFailure = (
+  private static noteTurnFailure(
     sessionId: string,
     recorder: SessionRecorder,
     cancel: CancellationToken,
     error: unknown,
-  ): void => {
+  ): void {
     if (cancel.isCancelled) return;
     const message = ErrorMessage.of(error);
     log.warn('session.turn.failed', { sessionId, error: message });
     recorder.system(`【回合失败】本回合执行中出错，未产出回复：${message}`);
-  };
+  }
 }
-
-/**
- * V2 失控检测器装配（默认开，零 config schema 变更——沿用 env 开关先例）：
- *  - `OMNI_LOOPGUARD=0` 关闭；
- *  - `OMNI_LOOP_SOFT_MS=<毫秒>` 软时限（到点劝收尾，默认 30 分钟；0 = 关闭）；
- *  - `OMNI_LOOP_MAX_MS=<毫秒>` 硬时限（到点熔断，默认 8 小时；0 = 关闭）。
- * 检测策略：同调用重复 ≥3 次 / 循环窗口 8 内周期 ≤4 的 A→B→A→B / 同一工具结果重复 ≥4 次
- * （后者专治长会话里「同一文件反复 read_file、同一目录反复 list_dir」的冗余取回）。
- * 首次触发注入纠偏 user 消息，同一违规连续 2 次才熔断（不误杀长任务）。
- * @returns 按环境变量装配好的 LoopGuard（关闭时为零阈值实例，等效禁用检测）。
- */

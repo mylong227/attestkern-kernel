@@ -113,7 +113,7 @@ test('B. 模型持续空输出时，应重试/兜底而非一步即终止', asyn
     recorder,
     sessionId: 's-audit-b',
   });
-  const tr = new TurnRunner(sr, recorder, 3);
+  const tr = new TurnRunner({ stepRunner: sr, recorder, maxSteps: 3 });
   const outcome = await tr.run({ sessionId: 's-audit-b', workspaceRoot: '/tmp' });
 
   assert.ok(
@@ -158,7 +158,10 @@ test('C. native（FFI）路径：pre 钩子必须先于工具执行', async () =
     hooks,
     native,
   });
-  await new TurnRunner(sr, recorder, 4).run({ sessionId: 's-audit-c', workspaceRoot: '/tmp' });
+  await new TurnRunner({ stepRunner: sr, recorder, maxSteps: 4 }).run({
+    sessionId: 's-audit-c',
+    workspaceRoot: '/tmp',
+  });
 
   assert.deepEqual(
     order,

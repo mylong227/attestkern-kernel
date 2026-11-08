@@ -218,14 +218,7 @@ export class SessionRecorder {
    * @returns 本回合最后一条 assistant 事件的文本；本回合无助手文本时为 undefined。
    */
   public lastAssistantText(): string | undefined {
-    const all = this.log.all();
-    for (let i = all.length - 1; i >= this.turnStartIndex; i--) {
-      const event = ArrayAt.at(all, i);
-      if (event.type === 'assistant') {
-        return (event.payload as { content?: string }).content;
-      }
-    }
-    return undefined;
+    return this.lastTextOf('assistant');
   }
 
   /**
@@ -233,10 +226,19 @@ export class SessionRecorder {
    * @returns 用户消息正文；本回合没有用户消息时为 undefined。
    */
   public lastUserText(): string | undefined {
+    return this.lastTextOf('user');
+  }
+
+  /**
+   * 本回合内指定角色的最近一条文本（两个公开查询共用的倒扫实现）。
+   * @param type 目标事件类型（assistant / user）。
+   * @returns 最近一条文本；本回合无该类型事件时为 undefined。
+   */
+  private lastTextOf(type: 'assistant' | 'user'): string | undefined {
     const all = this.log.all();
     for (let i = all.length - 1; i >= this.turnStartIndex; i--) {
       const event = ArrayAt.at(all, i);
-      if (event.type === 'user') {
+      if (event.type === type) {
         return (event.payload as { content?: string }).content;
       }
     }
@@ -439,10 +441,3 @@ export class SessionRecorder {
     return { id: event.id, sessionId: event.sessionId, seq, role, text, ts: event.timestamp };
   }
 }
-
-/**
- * 从会话事件抽取可检索文档（无法抽取则返回 undefined，不索引）。
- * @param event 源会话事件，user/assistant/system/tool_result 可抽取。
- * @param seq 检索文档序号（仅内容事件递增，保证召回顺序稳定）。
- * @returns 构造好的可检索文档；非内容事件或文本为空时返回 undefined。
- */

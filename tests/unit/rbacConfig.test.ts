@@ -101,19 +101,14 @@ test('F3 配置拒绝面：未知子键 / 类型不符 / 开了却没给角色 �
 test('F3 配置生效面：配置 viewer ⇒ 运行时门禁真的拒写类工具（不是"读到了但没用"）', () => {
   const config = buildWith({ enabled: true, role: 'viewer' });
   // 组合根按同一份配置构造门禁（与 runtime.ts 一致的两行）。
-  const gate = new ToolGate(
-    new AutoApproval(),
-    new PassthroughSandbox(),
-    undefined,
-    false,
-    undefined,
-    undefined,
-    undefined,
-    new RbacPolicy({
+  const gate = new ToolGate({
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    rolePolicy: new RbacPolicy({
       ...(config.rbac?.roles !== undefined ? { roles: config.rbac.roles } : {}),
     }),
-    config.rbac?.enabled === true ? config.rbac.role : undefined,
-  );
+    role: config.rbac?.enabled === true ? config.rbac.role : undefined,
+  });
   const denied = gate.gate(
     { id: 'c1', name: TOOL_NAMES.writeFile, arguments: {} } as ToolCall,
     's1',

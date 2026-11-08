@@ -102,17 +102,17 @@ export class SubagentRuntimeFactory {
       // 资源域闸**必须共享父级的进程级单例**（跨会话互斥依赖共享锁表）；父级未注入的
       // 手动/测试形态才回退自建（锁表仅子代内部有效，诚实降级）。
       toolResourceGate: ports.toolResourceGate ?? new ToolResourceGate(),
-      gate: new ToolGate(
-        ports.approvals,
-        ports.sandbox,
+      gate: new ToolGate({
+        approvals: ports.approvals,
+        sandbox: ports.sandbox,
         plan,
         planMode,
-        ports.escalation,
-        ports.elevatedSandbox,
+        escalation: ports.escalation,
+        elevatedSandbox: ports.elevatedSandbox,
         // 监督内核继承：父级把它置于审批/沙箱/计划之前做确定性否决；未透传时子代既不受
         // 确定性否决约束，也不向监督内核上报工具健康信号（safe 模式下的降级依据丢失）。
-        ports.supervisor,
-      ),
+        supervisor: ports.supervisor,
+      }),
       container: this.containerOf(ports, tools, events, storage, model),
       native: ports.native,
       longTermMemory: ports.longTermMemory,

@@ -1,8 +1,18 @@
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
+import type { EscalationPort } from '../../contracts/ports/runtime/escalation.ts';
+import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
+import type {
+  SandboxAction,
+  SandboxDecision,
+  SandboxPort,
+} from '../../contracts/ports/runtime/sandbox.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
-import type { SandboxAction, SandboxDecision, SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
-import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy.ts';
+import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
+import type { ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
+import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
+
 /**
  * 提权沙箱默认 fail-closed：未显式注入 elevatedSandbox 时一律拒绝升级，绝不静默全放行
  * （防御性兜底，防止手动/测试构造 ToolGate 漏注入时把提权重试变成沙箱绕过）。
@@ -18,11 +28,6 @@ const FAIL_CLOSED_ELEVATED_SANDBOX: SandboxPort = {
     };
   },
 };
-import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
-import type { ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
-import type { EscalationPort } from '../../contracts/ports/runtime/escalation.ts';
-import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
-import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 
 /**
  * @beta
@@ -66,6 +71,31 @@ export const REPO_MAP_INVALIDATING_TOOLS: ReadonlySet<string> = new Set<string>(
   TOOL_NAMES.rollback,
 ]);
 
+/** 工具门禁装配项（显式命名，杜绝布尔位/位置参数错位）。 */
+export interface ToolGateOptions {
+  /** 审批端口：策略层裁决（auto/rules/plan 白名单），deny 不升级直接拒绝。 */
+  readonly approvals: ApprovalPort;
+  /** 基础沙箱端口：OS 层能力裁决（文件读/写/命令）。 */
+  readonly sandbox: SandboxPort;
+  /** 计划端口（可选）：plan mode 读取计划状态做写类拦截。 */
+  readonly plan?: PlanPort | undefined;
+  /** 是否处于计划模式：开启时写类工具在计划获批前一律拦截。缺省 false。 */
+  readonly planMode?: boolean | undefined;
+  /** 升级审批端口（#G3/G4）：仅沙箱拒绝时咨询；审批策略拒绝不升级，避免绕过既定策略。 */
+  readonly escalation?: EscalationPort | undefined;
+  /** 提权后的复核沙箱（缺省 fail-closed 拒绝升级；组合根注入收紧后的沙箱）。 */
+  readonly elevatedSandbox?: SandboxPort | undefined;
+  /** 航天级监督内核（I-P0-3，可选）：最高优先级确定性否决，置于审批/沙箱/计划门禁之前。 */
+  readonly supervisor?: SupervisorPort | undefined;
+  /**
+   * 角色策略（F3 RBAC-lite，可选）：**第三道门**，与审批（单次是否放行）/沙箱（OS 层能力）正交。
+   * 缺省 undefined ⇒ 完全跳过（零行为变更）。
+   */
+  readonly rolePolicy?: RolePolicyPort | undefined;
+  /** 当前角色名（与 `rolePolicy` 同时给出才生效；缺省 undefined ⇒ 不判角色）。 */
+  readonly role?: string | undefined;
+}
+
 /**
  * @beta
  * 工具门禁：审批 + 沙箱 + 计划态三道门禁统一裁决（fail-closed，任意拒绝即拦截）。
@@ -73,32 +103,39 @@ export const REPO_MAP_INVALIDATING_TOOLS: ReadonlySet<string> = new Set<string>(
 export class ToolGate implements ToolGatePort {
   /** 每动作意图策略（2026-10-24；默认 shadow，不改变既有行为）。 */
   private readonly intentPolicy = new ToolIntentPolicy();
+  /** 审批端口（策略层裁决）。 */
+  private readonly approvals: ApprovalPort;
+  /** 基础沙箱端口（OS 层能力裁决）。 */
+  private readonly sandbox: SandboxPort;
+  /** 计划端口（可选）。 */
+  private readonly plan: PlanPort | undefined;
+  /** 是否处于计划模式。 */
+  private readonly planMode: boolean;
+  /** 升级审批端口（可选）。 */
+  private readonly escalation: EscalationPort | undefined;
+  /** 提权后的复核沙箱（恒有值：缺省为 fail-closed 实现）。 */
+  private readonly elevatedSandbox: SandboxPort;
+  /** 监督内核（可选）。 */
+  private readonly supervisor: SupervisorPort | undefined;
+  /** 角色策略（可选）。 */
+  private readonly rolePolicy: RolePolicyPort | undefined;
+  /** 当前角色名（可选）。 */
+  private readonly role: string | undefined;
 
-  public constructor(
-    /** 审批端口：策略层裁决（auto/rules/plan 白名单），deny 不升级直接拒绝。 */
-    private readonly approvals: ApprovalPort,
-    /** 基础沙箱端口：OS 层能力裁决（文件读/写/命令）。 */
-    private readonly sandbox: SandboxPort,
-    /** 计划端口（可选）：plan mode 读取计划状态做写类拦截。 */
-    private readonly plan?: PlanPort,
-    /** 是否处于计划模式：开启时写类工具在计划获批前一律拦截。 */
-    private readonly planMode = false,
-    /** 升级审批端口（#G3/G4）：仅沙箱拒绝时咨询；审批策略拒绝不升级，避免绕过既定策略。 */
-    private readonly escalation?: EscalationPort,
-    /** 提权后的复核沙箱（默认 fail-closed：未显式注入时一律拒绝升级，绝不静默全放行。
-     *  ConfigFactory 实际注入 PolicySandbox 做收紧；本默认仅为防御性兜底，
-     *  防止任何手动构造 ToolGate 漏注入 elevatedSandbox 时把提权重试变成沙箱绕过）。 */
-    private readonly elevatedSandbox: SandboxPort = FAIL_CLOSED_ELEVATED_SANDBOX,
-    /** 航天级监督内核（I-P0-3，可选）：最高优先级确定性否决，置于审批/沙箱/计划门禁之前。 */
-    private readonly supervisor?: SupervisorPort,
-    /**
-     * 角色策略（F3 RBAC-lite，可选）：**第三道门**，与审批（单次是否放行）/沙箱（OS 层能力）正交。
-     * 缺省 undefined ⇒ 完全跳过（零行为变更）。
-     */
-    private readonly rolePolicy?: RolePolicyPort,
-    /** 当前角色名（与 `rolePolicy` 同时给出才生效；缺省 undefined ⇒ 不判角色）。 */
-    private readonly role?: string,
-  ) {}
+  /**
+   * @param options 门禁装配项（审批 / 沙箱 / 计划 / 升级 / 监督 / 角色）。
+   */
+  public constructor(options: ToolGateOptions) {
+    this.approvals = options.approvals;
+    this.sandbox = options.sandbox;
+    this.plan = options.plan;
+    this.planMode = options.planMode === true;
+    this.escalation = options.escalation;
+    this.elevatedSandbox = options.elevatedSandbox ?? FAIL_CLOSED_ELEVATED_SANDBOX;
+    this.supervisor = options.supervisor;
+    this.rolePolicy = options.rolePolicy;
+    this.role = options.role;
+  }
 
   /**
    * 门禁检查：通过返回 undefined，否则返回带具体原因的拒绝结果（可观测性 #OBS-1：plan/审批/沙箱各自的真实拒绝原因透传，便于 UI/日志归因）。

@@ -192,7 +192,8 @@ export class EventPersister {
    * @returns 无返回值（失败仅 warn，与 flush 契约一致）。
    */
   private async write(events: readonly SessionEvent[]): Promise<void> {
-    const append = this.storage.append;    const canAppend =
+    const append = this.storage.append;
+    const canAppend =
       append !== undefined &&
       !this.forceWrite &&
       this.lastSavedCount > 0 &&
