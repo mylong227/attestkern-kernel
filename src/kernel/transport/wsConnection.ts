@@ -30,8 +30,14 @@ export class WsConnection {
    */
   private static readonly MAX_QUEUE_BYTES = 16 * 1024 * 1024;
 
-  /** 是否已发出关闭帧（ail() 发过带状态码的关闭帧后不再补发空关闭帧）。 */
-  private closeFrameSent = false;
+  /**
+   * 待随关闭一并写出的关闭帧（`fail()` 生成；`close()` 直接交给 `end()`）。
+   *
+   * 为什么不入背压队列：`enqueue` 在 `paused` 时只暂存，而 `close()` 会清空队列并以空缓冲
+   * `end()` ⇒ 对端只收到裸 FIN，拿不到 1002/1007/1009 状态码。关闭帧是**最后一条必须送达**
+   * 的控制帧，故绕过队列；仍由 `WsFrameCodec` 构造，掩码与长度上限不变。
+   */
+  private pendingCloseFrame: Buffer | undefined;
   /** 连接是否已关闭（关闭后 send 直接丢弃）。 */
   private closed = false;
   /**
@@ -53,7 +59,7 @@ export class WsConnection {
     public readonly authorization?: string,
     /** 端点角色：服务端发裸帧；客户端发帧须按 RFC6455 掩码（默认 server = 原行为，零变更）。 */
     private readonly role: 'server' | 'client' = 'server',
-    /** 握手后随 upgrade 事件一并到达的首批字节（可能含整帧/半帧，客户端侧才可能非空）。 */
+    /** 握手后随 upgrade 事件一并到达的首批字节（可能含整帧/半帧；服务端来自 `head` 参数）。 */
     initial?: Buffer,
   ) {
     if (initial !== undefined && initial.length > 0) {
@@ -149,11 +155,13 @@ export class WsConnection {
     }
     this.closed = true;
     this.sendQueue.length = 0;
+    // `fail()` 生成的带状态码关闭帧绕过背压队列，此处与 FIN 一并写出（RFC6455 只允许一个关闭帧，
+    // 故绝不补发第二个空关闭帧）；普通关闭仍回 0x88 + 空载荷。
+    const finalFrame = this.pendingCloseFrame ?? Buffer.from([0x88, 0x00]);
+    this.pendingCloseFrame = undefined;
     this.onClose();
     try {
-      // 已经通过 `fail()` 发过带状态码的关闭帧时不再补发——RFC6455 只允许一个关闭帧，
-      // 连发两个会让对端看到「关闭后还有数据」，部分实现会记为协议错误（1002）。
-      this.socket.end(this.closeFrameSent ? Buffer.alloc(0) : Buffer.from([0x88, 0x00]));
+      this.socket.end(finalFrame);
     } catch {
       this.socket.destroy();
     }
@@ -273,8 +281,14 @@ export class WsConnection {
    * @returns 无返回值
    */
   private fail(code: number, reason: string): void {
-    this.closeFrameSent = true;
-    this.sendControl(0x8, WsFrameCodec.closePayload(code, reason));
+    if (this.closed) {
+      return;
+    }
+    this.pendingCloseFrame = WsFrameCodec.buildDataFrame(
+      WsFrameCodec.closePayload(code, reason),
+      0x8,
+      this.role,
+    );
     this.close();
   }
 
@@ -328,7 +342,9 @@ export class WsServer {
      */
     private readonly authorize?: ((request: IncomingMessage) => boolean) | undefined,
   ) {
-    httpServer.on('upgrade', (request, socket) => this.upgrade(request, socket));
+    // 第三个参数 `head` 是 upgrade 事件随请求一并到达的首批字节：Node **不会**再经 'data'
+    // 重投这些字节，不传就会丢掉「握手与首帧同段到达」的消息（客户端永远等不到响应）。
+    httpServer.on('upgrade', (request, socket, head) => this.upgrade(request, socket, head));
   }
 
   /**
@@ -348,24 +364,37 @@ export class WsServer {
 
   /**
    * 握手（RFC6455）。
-   * @param request 升级请求（校验 URL 与 Sec-WebSocket-Key）。
+   * @param request 升级请求（校验 URL、Upgrade / Sec-WebSocket-Version 与 Sec-WebSocket-Key）。
    * @param socket 待升级的 socket（校验失败直接销毁）。
+   * @param head 随 upgrade 事件一并到达的首批字节（可能已含完整首帧）。
    * @returns 无返回值（成功后构造 WsConnection 交外部接管）。
    */
-  private upgrade(request: IncomingMessage, socket: Duplex): void {
-    const key = request.headers['sec-websocket-key'];
+  private upgrade(request: IncomingMessage, socket: Duplex, head: Buffer): void {
+    const key = WsServer.headerValue(request, 'sec-websocket-key');
     // 只比**路径**：查询串要留给鉴权守卫读 `?token=`（浏览器/EventSource 类客户端无法设头）。
     // 旧实现用 `request.url !== '/ws'` 精确比较 ⇒ 任何带查询串的升级请求都被静默 destroy，
     // 客户端只看到「WebSocket 错误」（2026-10-27 冒烟实测）。
     const path = (request.url ?? '').split('?')[0] ?? '';
-    if (path !== '/ws' || typeof key !== 'string') {
+    if (path !== '/ws' || key === undefined) {
       socket.destroy();
+      return;
+    }
+    // RFC6455 §4.2.1：`Upgrade` 必须（大小写不敏感）为 websocket，版本必须为 13。
+    // 缺任一/版本不符即按 HTTP 语义拒绝——「有 Sec-WebSocket-Key 就 101」会把普通 HTTP
+    // 升级请求接成帧连接，客户端等到的却是 101，随后整段协议错位。
+    const upgradeHeader = WsServer.headerValue(request, 'upgrade');
+    const version = WsServer.headerValue(request, 'sec-websocket-version');
+    if (upgradeHeader?.trim().toLowerCase() !== 'websocket' || version === undefined) {
+      WsServer.refuse(socket, '400 Bad Request');
+      return;
+    }
+    if (version.trim() !== '13') {
+      WsServer.refuse(socket, '426 Upgrade Required', 'Sec-WebSocket-Version: 13\r\n');
       return;
     }
     if (this.authorize !== undefined && !this.authorize(request)) {
       // 鉴权失败：按 HTTP 语义回 401（而非静默 destroy），让客户端能区分「没权限」与「网络断了」。
-      socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
-      socket.destroy();
+      WsServer.refuse(socket, '401 Unauthorized');
       return;
     }
     const accept = WsConnection.webSocketAcceptKey(key);
@@ -378,6 +407,37 @@ export class WsServer {
         : undefined;
     this.sockets.add(socket);
     socket.on('close', () => this.sockets.delete(socket));
-    this.onConnection(new WsConnection(socket, authHeader));
+    const connection = new WsConnection(socket, authHeader, 'server', head);
+    this.onConnection(connection);
+    // 必须在 onConnection 注册 onMessage 之后 flush：否则构造期缓冲的首帧会落进默认空回调而被丢弃。
+    connection.flush();
+  }
+
+  /**
+   * 读取单值请求头。
+   *
+   * Node 用 string[] 表达重复头；重复的 `Sec-WebSocket-Key` / `Upgrade` / 版本头是
+   * 非法握手，按缺失处理（fail-closed），不做「取第一个」的猜测。
+   * @param request 升级请求。
+   * @param name 小写头名。
+   * @returns 头值；缺失或重复时 undefined。
+   */
+  private static headerValue(request: IncomingMessage, name: string): string | undefined {
+    const raw = request.headers[name];
+    return typeof raw === 'string' ? raw : undefined;
+  }
+
+  /**
+   * 回一个不可升级的 HTTP 应答并断开（400 / 401 / 426 共用）。
+   * @param socket 待升级的 socket。
+   * @param statusLine HTTP 状态行（如 `400 Bad Request`）。
+   * @param extraHeaders 额外响应头（每行以 CRLF 结尾；缺省空串）。
+   * @returns 无返回值。
+   */
+  private static refuse(socket: Duplex, statusLine: string, extraHeaders = ''): void {
+    socket.write(
+      `HTTP/1.1 ${statusLine}\r\nConnection: close\r\n${extraHeaders}Content-Length: 0\r\n\r\n`,
+    );
+    socket.destroy();
   }
 }

@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { PendingRequests } from '../../util/concurrency/pendingRequests.ts';
 import { log } from '../../util/logger.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
+import { LspFramingError, type LspFramingErrorCode } from './lspFramingError.ts';
 
 /** JSON-RPC 2.0 消息（宽松结构，仅取我们需要的字段）。 */
 interface JsonRpcMessage {
@@ -47,6 +48,15 @@ export class LspJsonRpcConnection {
    * 是把「对端声明一个巨大长度后静默不发数据 ⇒ 客户端缓冲无限增长」这条内存耗尽路径封死。
    */
   public static readonly MAX_FRAME_BYTES = 16 * 1024 * 1024;
+
+  /**
+   * 单个帧头窗口上限（字节）：64 KiB。
+   *
+   * 为什么必须单独限：`Content-Length` 上限只在**找到 `\r\n\r\n` 之后**才生效，
+   * 而对端可以只发头、不发空行 ⇒ 缓冲在「等空行」阶段无界增长（与帧长上限同一条内存耗尽路径）。
+   * 正常 LSP 头只有一行 `Content-Length`（数字）；64 KiB 已极宽松。
+   */
+  public static readonly MAX_HEADER_BYTES = 64 * 1024;
 
   /** 已 spawn 的子进程（未启动或已复位时为 undefined）。 */
   private proc: ChildProcess | undefined;
@@ -192,7 +202,8 @@ export class LspJsonRpcConnection {
 
   /** 从 stdout 分帧并派发消息；非法头丢弃一字节避免死循环。
    * @param chunk stdout 新到的字节块（先并入缓冲再循环取帧：
-   *              头不完整等待后续数据，头非法丢 1 字节，体不完整继续缓冲，JSON 非法整帧丢弃）。
+   *              头不完整且未超头窗口上限时等待后续数据，头窗口/声明帧长超限即 fail-closed，
+   *              头非法丢 1 字节，体不完整继续缓冲，JSON 非法整帧丢弃）。
    
    * @returns 无返回值。
    */
@@ -201,6 +212,17 @@ export class LspJsonRpcConnection {
     for (;;) {
       const headerEnd = this.buf.indexOf('\r\n\r\n');
       if (headerEnd === -1) {
+        // 头窗口上限：空行永远不来时，缓冲不得无界增长（否则对端只发头就能耗死本进程）。
+        if (this.buf.length > LspJsonRpcConnection.MAX_HEADER_BYTES) {
+          this.rejectFraming(
+            new LspFramingError(
+              'header-too-large',
+              'LSP 帧头超过上限（未在限定字节内出现空行）',
+              LspJsonRpcConnection.MAX_HEADER_BYTES,
+            ),
+            { bytes: this.buf.length },
+          );
+        }
         return;
       }
       const header = this.buf.subarray(0, headerEnd).toString('utf8');
@@ -215,10 +237,16 @@ export class LspJsonRpcConnection {
       // 声明长度上限（fail-closed，2026-09-26 审计 S25）：`Content-Length` 是**对端声明**的，
       // 原实现无条件等待 `bodyStart + length` 字节到齐 ⇒ 一个 `Content-Length: 4000000000`
       // 之后静默不发数据，就能让 `Buffer.concat` 的缓冲无限增长（内存耗尽）。
-      // 超限即丢弃整个缓冲（连接已不可信），不再继续累积。
+      // 超限即丢弃整个缓冲并拒绝在途请求（连接已不可信），不再继续累积。
       if (!Number.isFinite(length) || length > LspJsonRpcConnection.MAX_FRAME_BYTES) {
-        log.warn('lsp.frame.rejected', { contentLength: match[1] });
-        this.buf = Buffer.alloc(0);
+        this.rejectFraming(
+          new LspFramingError(
+            'frame-too-large',
+            'LSP 帧声明长度超过上限',
+            LspJsonRpcConnection.MAX_FRAME_BYTES,
+          ),
+          { contentLength: match[1] },
+        );
         return;
       }
       if (this.buf.length < bodyStart + length) {
@@ -234,6 +262,27 @@ export class LspJsonRpcConnection {
       }
       this.dispatch(msg);
     }
+  }
+
+  /** 分帧拒绝原因码 → 日志事件名（机读，供日志检索与告警关联）。 */
+  private static readonly FRAME_REJECT_EVENTS: Readonly<Record<LspFramingErrorCode, string>> = {
+    'header-too-large': 'lsp.header.rejected',
+    'frame-too-large': 'lsp.frame.rejected',
+  };
+
+  /**
+   * 分帧超限的统一处置：告警 + 丢弃不可信缓冲 + 以结构化错误拒绝全部在途请求。
+   *
+   * 头窗口与声明帧长两处上限共用本方法，保证「超限后怎么收场」只有一份口径：
+   * 都不再信任当前缓冲，并立即 reject 在途请求（不让调用方等到超时）。
+   * @param error 结构化拒绝原因（含机读 code 与触发的上限）。
+   * @param fields 日志上下文（机读字段，如 `bytes` / `contentLength`）。
+   * @returns 无返回值。
+   */
+  private rejectFraming(error: LspFramingError, fields: Record<string, unknown>): void {
+    log.warn(LspJsonRpcConnection.FRAME_REJECT_EVENTS[error.code], fields);
+    this.buf = Buffer.alloc(0);
+    this.pending.failAll(error);
   }
 
   /** 派发入站消息：响应 → 唤醒挂起请求；服务器请求 → 交由应答器处理；通知 → 忽略。
