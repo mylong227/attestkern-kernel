@@ -41,7 +41,7 @@
   新增 `style:check`（src 零 `function`/`console.log`）与 `doc:check`（README 计数）；
   `contractTestImports` 白名单改为 `package.json#exports` 派生；`verifyReceipts` 空包退出 1。
 - **文档账实**：`README` / `BOUNDARY` / `MATH` / `WIRING` / 本文件按实测对齐——207 文件 / 957 用例；
-  src 141,617 行（contracts 10.5K / kernel 119K / protocols 11.5K）；可达性 19,581 / 显式入口口径
+  src 141,630 行（contracts 10.5K / kernel 119K / protocols 11.5K）；可达性 19,581 / 显式入口口径
   3,280 行 / 335 个入口；`m4-source-lines` 预算按先例登记为 145,500（+6K 巡检）。
 - **巡检报告**：`docs/AUDIT-2026-11-08.md` 更新为闭环清单（修复项、复核证据、诚实边界）。
 
