@@ -5,6 +5,7 @@ import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
 import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
 import { PosixShell } from '../../util/posixShell.ts';
+import { HostCommandBuilder } from './hostCommandBuilder.ts';
 
 /** 默认镜像（推荐 Node 工具链齐备的 alpine 变体；可用 `OMNI_CONTAINER_IMAGE` 覆盖）。 */
 const DEFAULT_IMAGE = 'node:22-alpine';
@@ -170,8 +171,11 @@ export class ContainerSandbox implements SandboxPort {
    *
    * 引号规则：安全字符（字母数字与 `_@+=:,./\-`）原样输出，含空格/元字符的值再按宿主 shell 加引号
    * （POSIX 单引号 `PosixShell.quote`；Windows 双引号 + `CommandLineToArgvW` 转义，因为 `cmd.exe`
-   * 不认单引号分组）。容器内的 `<command>` 由容器侧 `sh` 解析：POSIX 下用单引号（内部 `'` →
-   * `'\''`），Windows 下用双引号转义以穿过 `cmd.exe` / Docker CLI 的两次解析。
+   * 不认单引号分组）。容器内的 `<command>` 由容器侧 `sh` 解析：POSIX 宿主下用单引号（内部 `'` →
+   * `'\''`）；**Windows 宿主下命令原文不进入命令行**——base64 单参数传输，容器内
+   * `echo <b64>|base64 -d|sh` 还原执行（`cmd.exe` 的引号规则与 argv 不同，奇数个引号会让 `&`
+   * 落到引号外并在宿主执行；2026-11-08 审计 P0）。容器镜像因此需要 `base64`（busybox/coreutils
+   * 均自带；缺失时命令在容器内失败，不会回到宿主）。
    * **Windows 宿主上 `%VAR%` 仍由 cmd 展开**（宿主 shell 语义，与 `shell` 工具一致；需要字面 `%`
    * 请用 `%%` 或写脚本落盘）。
    *
@@ -358,7 +362,7 @@ export class ContainerSandbox implements SandboxPort {
     if (platform === 'win32') {
       return ContainerSandbox.WINDOWS_SAFE_ARG.test(value)
         ? value
-        : ContainerSandbox.quoteWindowsArg(value);
+        : HostCommandBuilder.quoteWindowsArg(value);
     }
     return ContainerSandbox.POSIX_SAFE_ARG.test(value) ? value : PosixShell.quote(value);
   }
@@ -375,36 +379,12 @@ export class ContainerSandbox implements SandboxPort {
    * @returns 可直接拼进宿主命令文本的片段。
    */
   private static quoteInnerCommand(command: string, platform: string): string {
-    return platform === 'win32'
-      ? ContainerSandbox.quoteWindowsArg(command)
-      : PosixShell.quote(command);
-  }
-
-  /**
-   * Windows argv 引号（`CommandLineToArgvW` 规则）：双引号包裹，内部 `"` 前加奇数个反斜杠，
-   * 结尾反斜杠加倍——否则带尾反斜杠的路径会吃掉收尾引号。
-   *
-   * 为什么不能像 POSIX 那样用单引号：`cmd.exe` 不把单引号当分组符，含空格的单个参数会被拆开。
-   * @param value 参数原文。
-   * @returns 双引号包裹并转义后的片段。
-   */
-  private static quoteWindowsArg(value: string): string {
-    let out = '"';
-    let backslashes = 0;
-    for (const char of value) {
-      if (char === '\\') {
-        backslashes += 1;
-        continue;
-      }
-      if (char === '"') {
-        out += `${'\\'.repeat(backslashes * 2 + 1)}"`;
-        backslashes = 0;
-        continue;
-      }
-      out += `${'\\'.repeat(backslashes)}${char}`;
-      backslashes = 0;
+    if (platform !== 'win32') {
+      return PosixShell.quote(command);
     }
-    out += `${'\\'.repeat(backslashes * 2)}"`;
-    return out;
+    // Windows 宿主：命令原文**不得**进入 cmd.exe 命令行（cmd 的引号规则与 argv 不同，
+    // 每个 `"` 翻转引号状态 ⇒ 奇数个引号后紧跟的 `&` / `|` 会在宿主执行）。
+    // 改为 base64 单参数传输，宿主侧只剩一对成对双引号（2026-11-08 审计 P0）。
+    return `"${HostCommandBuilder.posixScriptInvocation(command)}"`;
   }
 }

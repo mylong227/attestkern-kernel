@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
+import { HostCommandBuilder } from './hostCommandBuilder.ts';
 
 /**
  * Windows 上的 L3 路径：WSL2 内的 bubblewrap（SEC-01，2026-10-20）。
@@ -85,7 +86,9 @@ export class WslBwrapSandbox implements SandboxPort {
    */
   public wrapCommand(command: string, _cwd: string): string {
     const linuxWorkspace = WslBwrapSandbox.toLinuxPath(this.workspace);
-    const escaped = command.replace(/(["\\$`])/g, '\\$1');
+    // Windows 宿主：命令原文**不得**进入 cmd.exe 命令行（引号奇偶性会成为命令分隔），
+    // 改为 base64 单参数传输，由 WSL 内 `sh` 还原执行（2026-11-08 审计 P0-2）。
+    const invocation = `"${HostCommandBuilder.posixScriptInvocation(command)}"`;
     return [
       'wsl.exe',
       '-e',
@@ -94,13 +97,13 @@ export class WslBwrapSandbox implements SandboxPort {
       '/',
       '/',
       '--bind',
-      linuxWorkspace,
-      linuxWorkspace,
+      HostCommandBuilder.quoteWindowsPath(linuxWorkspace),
+      HostCommandBuilder.quoteWindowsPath(linuxWorkspace),
       '--unshare-net',
       '--die-with-parent',
       '/bin/sh',
       '-c',
-      `"${escaped}"`,
+      invocation,
     ].join(' ');
   }
 
