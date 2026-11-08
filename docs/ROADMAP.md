@@ -680,6 +680,7 @@ headless 示例只经公开入口。
 
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
+| 2026-11-09 | `m4-source-lines` 预算 146.5K → 147.5K | 上帝类闭环：`ConfigError` 字段守卫 / `LongHorizonStateStore` / `Rfc3161TokenParser` / `Rfc3161TrustResolver` / `ResponsesStreamAccumulator` / `McpStateless*` / `Temporal*` / `SessionRetrievalIndex` 等协作类拆分（方法/职责下降，文件与 JSDoc 净 +0.4K）；不以删功能换数字 |
 | 2026-11-08 | `m4-source-lines` 预算 145.5K → 146.5K | 固定文案配置化（`TextCatalog` + `tool-exposure` / `report-texts` / `tool-result-texts` 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）；两者都是「契约面扩张、实现层收口」，不以删功能换数字 |
 | 2026-11-07 | `m4-source-lines` 预算 134K → 138K | M26 终盘收编（36 件 src +4.6K）与 M27 SDK/打码终批（+0.9K）——契约-实现分裂清偿与 SDK 族重审；交换条件是应用仓退役 40 件影子 + kernel-compat 整目录（净迁移在应用侧兑现）。与 M11/M18 三次调整同一处置，不以删功能换数字 |
 | 2026-11-07 | M27 重审：`sdkClient`/`sdkSocket`/`webSocketSdkSocket` **迁入内核**，推翻 2026-11-03 的清零裁决 | 当年理由「外部 SDK 客户端不是内核能力，且零引用」的零引用前提已失效（真实消费者在案）；且内核 rpc 域 M26 起有服务端半边，客户端是天然配对——按「中枢 = 完整能力集」（§7.1）重裁 |

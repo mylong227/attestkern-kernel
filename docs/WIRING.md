@@ -44,7 +44,7 @@
    **「src 内零入边」**，不排除它有独立判据；
 2. `package.json` 已无 `./*` 通配；显式 `exports` 里 324 条深路径**不承诺兼容**，
    因此「不可达」只相对**显式入口 / curated 子路径**有意义；
-3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,108 行固定偏差），
+3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,122 行固定偏差），
    阈值按同一口径标定，跨工具比较时需减 1/文件；
 4. 字面量 `import()` 之外（拼接路径、`require`）不在图内；当前 `src` 无此类用法。
 
@@ -193,3 +193,4 @@ npm run plan:check                # m9-wiring-audit 判据（含本文件小节�
 > 2026-11-08 闭环：原「通配导出 `./*` 收窄 / ACP/AGUI 桶裁决」已落地——通配在 M21 删除，
 > AG-UI 提升为 `./agui`，ACP 保留显式深路径 `./protocols/acp/index.js` 并由
 > `tests/unit/acpServer.test.ts` 钉住。
+

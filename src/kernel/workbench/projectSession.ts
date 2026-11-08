@@ -204,17 +204,7 @@ export class SessionProjector {
 
     // 仍在 pending 的工具调用（已发起、结果未回）：live 呈现「运行中」——真实 UI 必需，
     // 否则长任务期间消息流看起来像卡死。追加在尾部（它们就是最新发生的事）。
-    for (const [callId, call] of pendingCalls) {
-      pushMessage({
-        seq: call.seq,
-        kind: 'tool',
-        callId,
-        toolName: call.name,
-        pending: true,
-        content: '',
-        timestamp: call.timestamp,
-      });
-    }
+    SessionProjector.appendPendingCalls(messages, pendingCalls);
 
     return {
       sessionId: events[0]?.sessionId ?? '',
@@ -227,6 +217,28 @@ export class SessionProjector {
       turnDiffs,
       ...(pendingAsk !== undefined ? { pendingAsk } : {}),
     };
+  }
+
+  /**
+   * 把仍在 pending 的工具调用追加到消息尾部（live「运行中」呈现）。
+   * @param messages 消息输出数组。
+   * @param pendingCalls 未回结果的工具调用表。
+   */
+  private static appendPendingCalls(
+    messages: WorkbenchMessage[],
+    pendingCalls: ReadonlyMap<string, { seq: number | undefined; name: string; timestamp: string }>,
+  ): void {
+    for (const [callId, call] of pendingCalls) {
+      messages.push({
+        seq: call.seq,
+        kind: 'tool',
+        callId,
+        toolName: call.name,
+        pending: true,
+        content: '',
+        timestamp: call.timestamp,
+      });
+    }
   }
 
   /**

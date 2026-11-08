@@ -203,7 +203,8 @@ export class FileLock {
         }
       }
       if (Date.now() >= deadline) return false;
-      FileLock.sleep(this.timing.sliceMs);
+      // 同步睡眠：Node 没有 sleepSync，Atomics.wait 是官方支持的阻塞式等待。
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, this.timing.sliceMs);
     }
   }
 
@@ -399,13 +400,4 @@ export class FileLock {
     }
   }
 
-  /**
-   * 同步睡眠（Node 没有 `sleepSync`；`Atomics.wait` 是官方支持的阻塞式等待）。
-   * @param ms 毫秒
-   * @returns 无返回值。
-   */
-  private static sleep(ms: number): void {
-    const buf = new Int32Array(new SharedArrayBuffer(4));
-    Atomics.wait(buf, 0, 0, ms);
-  }
 }

@@ -2,11 +2,7 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type {
-  RetrievalDoc,
-  RetrievalPort,
-  RetrievalRole,
-} from '../../contracts/ports/retrieval.ts';
+import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import type {
   ImageContent,
   FileAttachment,
@@ -17,13 +13,12 @@ import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import { eventFactory } from './eventFactory.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
 import { log } from '../util/logger.ts';
+import { SessionRetrievalIndex } from './sessionRetrievalIndex.ts';
 
 /** 会话记录器：统一"写入日志 + 广播事件"，保证可观测性不遗漏。 */
 export class SessionRecorder {
   /** 本会话的事件流 ID：所有产出事件共享，保证事件归属一致。 */
   private readonly sid: string;
-  /** 已索引进检索端口的事件序号（仅内容事件递增，保证检索文档 seq 单调）。 */
-  private seq = 0;
   /**
    * 下一条事件要用的**会话内单调序号**（2026-10-21）。
    *
@@ -33,6 +28,8 @@ export class SessionRecorder {
   private eventSeq = 1;
   /** 本回合起点在事件日志中的下标（#OBS-10）；0 = 未标记，等同全文起点。 */
   private turnStartIndex = 0;
+  /** 检索索引维护（只由事件派生，与落盘/广播解耦）。 */
+  private readonly indexer: SessionRetrievalIndex;
 
   public constructor(
     /** 追加式事件日志：本会话事实（source of truth），record 先写日志再广播。 */
@@ -42,9 +39,10 @@ export class SessionRecorder {
     /** 会话 ID：构造期一次性绑定到 sid。 */
     sessionId: string,
     /** 检索端口（#M2，可选）：记录事件时同步索引可检索文本，支持跨长对话 recall。 */
-    private readonly retrieval?: RetrievalPort,
+    retrieval?: RetrievalPort,
   ) {
     this.sid = sessionId;
+    this.indexer = new SessionRetrievalIndex(this.sid, retrieval);
     // hydrate 的历史可能已有 seq（新存档）或没有（旧存档）：都从「长度/最大值 + 1」续编。
     const history = log.all();
     let maxSeq = 0;
@@ -58,10 +56,8 @@ export class SessionRecorder {
     // 旧实现只扫 maxSeq、只索引新事件 ⇒ `memory_search` 对本会话历史**静默不可召回**；
     // 而 rewindTo 又以「截断后的可索引条数」重算 seq，两处口径互斥。
     // 在构造期回填后，「索引内容 = 事件流内容」这一不变量重新成立。
-    if (this.retrieval !== undefined) {
-      for (const event of history) {
-        this.indexToRetrieval(event);
-      }
+    for (const event of history) {
+      this.indexer.index(event);
     }
   }
 
@@ -294,60 +290,8 @@ export class SessionRecorder {
     if (this.turnStartIndex > size) {
       this.turnStartIndex = size;
     }
-    this.seq = SessionRecorder.countIndexable(this.log.all());
-    this.dropFromRetrieval(dropped);
+    this.indexer.rewind(dropped, this.log.all());
     return removed;
-  }
-
-  /**
-   * 从检索索引反注册被回卷文档。
-   * @param dropped 被截断区间的事件（按原顺序）。
-   
-   * @returns 无返回值。
-   */
-  private dropFromRetrieval(dropped: readonly SessionEvent[]): void {
-    if (this.retrieval === undefined || dropped.length === 0) {
-      return;
-    }
-    const ids = dropped
-      .filter((event) => SessionRecorder.docOf(event, 0) !== undefined)
-      .map((event) => event.id);
-    if (ids.length === 0) {
-      return;
-    }
-    if (this.retrieval.remove === undefined) {
-      // fail-soft 但**不静默**：不能闭合就如实说，避免「已彻底回滚」被当成事实。
-      log.warn('session.retrieval.rewind_unsupported', {
-        sessionId: this.sid,
-        staleDocs: ids.length,
-        backend: this.retrieval.name,
-      });
-      return;
-    }
-    try {
-      this.retrieval.remove(ids);
-    } catch (error) {
-      log.warn('session.retrieval.rewind_failed', {
-        sessionId: this.sid,
-        staleDocs: ids.length,
-        error: ErrorMessage.of(error),
-      });
-    }
-  }
-
-  /**
-   * 统计一段事件里「会被索引进检索端口」的条数（与 {@link SessionRecorder.indexToRetrieval} 同判据）。
-   * @param events 待统计的事件序列。
-   * @returns 可索引事件条数（即回卷后 `seq` 应处的值）。
-   */
-  private static countIndexable(events: readonly SessionEvent[]): number {
-    let count = 0;
-    for (const event of events) {
-      if (SessionRecorder.docOf(event, count) !== undefined) {
-        count += 1;
-      }
-    }
-    return count;
   }
 
   /**
@@ -383,61 +327,7 @@ export class SessionRecorder {
         error: ErrorMessage.of(error),
       });
     }
-    this.indexToRetrieval(recorded);
+    this.indexer.index(recorded);
     return recorded;
-  }
-
-  /**
-   * 把可检索事件文本同步索引进检索端口（#M2）；reasoning/tool_call 等非内容事件跳过。
-   * @param event 刚落盘的事件，尝试抽取可检索文本建索引。
-   
-   * @returns 无返回值。
-   */
-  private indexToRetrieval(event: SessionEvent): void {
-    if (this.retrieval === undefined) {
-      return;
-    }
-    const doc = SessionRecorder.docOf(event, this.seq);
-    if (doc === undefined) {
-      return;
-    }
-    this.seq += 1;
-    this.retrieval.index(doc);
-  }
-
-  /**
-   * docOf — module-level helper moved into SessionRecorder.
-   * @param {SessionEvent} event - event
-   * @param {number} seq - seq
-   * @returns {RetrievalDoc | undefined} - result
-   */
-  private static docOf(event: SessionEvent, seq: number): RetrievalDoc | undefined {
-    const payload = event.payload as Record<string, unknown>;
-    let role: RetrievalRole | undefined;
-    let text: string | undefined;
-    switch (event.type) {
-      case 'user':
-      case 'assistant':
-      case 'system':
-        role = event.type;
-        text = typeof payload['content'] === 'string' ? (payload['content'] as string) : undefined;
-        break;
-      case 'tool_result':
-        role = 'tool';
-        text =
-          typeof payload['output'] === 'string'
-            ? (payload['output'] as string)
-            : typeof payload['error'] === 'string'
-              ? (payload['error'] as string)
-              : undefined;
-        break;
-      default:
-        // reasoning / tool_call / todo / plan / question / turn_diff 不进入检索索引。
-        return undefined;
-    }
-    if (role === undefined || text === undefined || text.trim() === '') {
-      return undefined;
-    }
-    return { id: event.id, sessionId: event.sessionId, seq, role, text, ts: event.timestamp };
   }
 }

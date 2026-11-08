@@ -26,18 +26,13 @@ import {
   appendFileSync,
   existsSync,
   mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  statSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { join, resolve } from 'node:path';
 import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCommandRunner.ts';
-import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
+import { LongHorizonStateStore, PROGRESS_FILE } from './longHorizonStateStore.ts';
 
 /** 功能清单里的一项。 */
 export interface LongHorizonFeature {
@@ -137,39 +132,14 @@ export interface LongHorizonProtocolOptions {
   readonly now?: (() => number) | undefined;
 }
 
-/** `features.json` 的落盘形态（内部使用，读侧容错）。 */
-interface FeaturesFile {
-  readonly schemaVersion: number;
-  readonly slug: string;
-  readonly title: string;
-  readonly verifyCommand: string | undefined;
-  readonly createdAt: string;
-  readonly features: readonly LongHorizonFeature[];
-}
-
-/** 读 `features.json` 的原始结果。 */
-interface FeaturesRead {
-  readonly exists: boolean;
-  readonly corrupt: boolean;
-  readonly data: FeaturesFile | undefined;
-}
-
 /** 任务目录名（相对工作区）。 */
 const TASKS_DIR = join('.omniharness', 'tasks');
-/** 功能清单文件名。 */
-const FEATURES_FILE = 'features.json';
-/** 进度日志文件名。 */
-const PROGRESS_FILE = 'progress.md';
 /** POSIX 启动脚本文件名。 */
 const INIT_SH = 'init.sh';
 /** Windows 启动脚本文件名。 */
 const INIT_CMD = 'init.cmd';
-/** 落盘 schema 版本。 */
-const SCHEMA_VERSION = 1;
 /** slug 白名单（不含 `..` / 分隔符 / 绝对路径）。 */
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
-/** progress.md 体积上限：超过后保留后半段（append-only 不应无限增长）。 */
-const MAX_PROGRESS_BYTES = 256 * 1024;
 /** 验证结果复用窗口：同一回合内完成闸门与回合末记录共用一次命令执行。 */
 const VERIFY_CACHE_TTL_MS = 60_000;
 /** 单条用户提示写入 progress 的最大字符数。 */
@@ -229,14 +199,6 @@ export class LongHorizonProtocol {
     return line.length > limit ? `${line.slice(0, limit)}…` : line;
   }
 
-  /** 任务目录内路径（越界/未初始化返回 undefined）。 */
-    private static taskPath(directory: string, valid: boolean, name: string): string | undefined {
-    if (!valid) return undefined;
-    const path = resolve(directory, name);
-    const prefix = `${directory}${sep}`;
-    return path.startsWith(prefix) ? path : undefined;
-  }
-
   /** 工作区根（绝对路径）。 */
   private readonly workspaceRoot: string;
   /** 任务 slug。 */
@@ -247,6 +209,8 @@ export class LongHorizonProtocol {
   private readonly valid: boolean;
   /** 构造参数（保留 seed/title/verify 与可注入时钟）。 */
   private readonly options: LongHorizonProtocolOptions;
+  /** 状态件存储（文件 IO 与协议语义分离）。 */
+  private readonly store: LongHorizonStateStore;
   /** 最近一次验证结果（回合内复用，避免同一命令跑两次）。 */
   private lastVerify: LongHorizonVerifyResult | undefined;
   /** 最近一次验证的时间戳（毫秒）。 */
@@ -261,6 +225,12 @@ export class LongHorizonProtocol {
     this.slug = options.slug;
     this.valid = LongHorizonProtocol.isValidSlug(options.slug);
     this.directory = this.valid ? join(this.workspaceRoot, TASKS_DIR, options.slug) : '';
+    this.store = new LongHorizonStateStore({
+      directory: this.directory,
+      valid: this.valid,
+      slug: this.slug,
+      options,
+    });
   }
 
   /** 任务目录绝对路径（slug 不合法时为空串）。 */
@@ -289,12 +259,12 @@ export class LongHorizonProtocol {
     }
     try {
       mkdirSync(this.directory, { recursive: true });
-      const raw = this.readFeaturesFile();
-      if (raw.corrupt) this.backupCorrupt();
+      const raw = this.store.readFeaturesFile();
+      if (raw.corrupt) this.store.backupCorrupt();
       if (!raw.exists || raw.corrupt || raw.data === undefined) {
-        this.writeFeatures(this.defaultFeatures());
+        this.store.writeFeatures(this.store.defaultFeatures());
       }
-      this.ensureFile(PROGRESS_FILE, KernelTexts.get('longHorizonProtocol.ensure.text.1', { arg0: String(this.slug) }));
+      this.store.ensureFile(PROGRESS_FILE, KernelTexts.get('longHorizonProtocol.ensure.text.1', { arg0: String(this.slug) }));
       this.ensureScripts();
       return {
         ok: true,
@@ -319,7 +289,7 @@ export class LongHorizonProtocol {
    * @returns 状态快照。
    */
   public read(): LongHorizonState {
-    const raw = this.valid ? this.readFeaturesFile() : undefined;
+    const raw = this.valid ? this.store.readFeaturesFile() : undefined;
     const data = raw?.data;
     const features = data?.features ?? [];
     const title = data?.title ?? this.options.title ?? '';
@@ -336,7 +306,7 @@ export class LongHorizonProtocol {
       features,
       initialized: data !== undefined,
       corrupt: raw?.corrupt === true,
-      progressBytes: this.progressBytes(),
+      progressBytes: this.store.progressBytes(),
     };
   }
 
@@ -390,12 +360,12 @@ export class LongHorizonProtocol {
     }
     try {
       mkdirSync(this.directory, { recursive: true });
-      const path = LongHorizonProtocol.taskPath(this.directory, this.valid, PROGRESS_FILE);
+      const path = LongHorizonStateStore.taskPath(this.directory, this.valid, PROGRESS_FILE);
       if (path === undefined) return false;
       appendFileSync(path, this.formatProgress(entry), 'utf8');
       // 2026-11-08 审计 P3：先追加再裁剪，保证**落盘后的字节数**受上限约束（此前先裁后追加，
       // 一次追加就能把文件重新顶过上限）。裁剪按 UTF-8 字节安全切片并原子替换。
-      this.trimProgressIfNeeded(path);
+      this.store.trimProgressIfNeeded(path);
       return true;
     } catch {
       return false;
@@ -409,7 +379,7 @@ export class LongHorizonProtocol {
    * @returns 更新结果；文件缺失/损坏/未知 id 时 `ok:false`（fail-closed，不猜）。
    */
   public markFeature(featureId: string, passes: boolean): LongHorizonFeatureResult {
-    const raw = this.valid ? this.readFeaturesFile() : undefined;
+    const raw = this.valid ? this.store.readFeaturesFile() : undefined;
     const data = raw?.data;
     if (data === undefined) {
       return { ok: false, feature: undefined, reason: KernelTexts.get('longHorizonProtocol.markFeature.reason.1') };
@@ -422,7 +392,7 @@ export class LongHorizonProtocol {
       i === index ? { ...feature, passes } : feature,
     );
     try {
-      this.writeFeatures({ ...data, features });
+      this.store.writeFeatures({ ...data, features });
       return { ok: true, feature: features[index], reason: undefined };
     } catch (error) {
       return {
@@ -474,155 +444,17 @@ export class LongHorizonProtocol {
     return result;
   }
 
-  /** progress.md 当前字节数（读失败按 0）。     * @returns 返回值。
-   */
-  private progressBytes(): number {
-    const path = LongHorizonProtocol.taskPath(this.directory, this.valid, PROGRESS_FILE);
-    if (path === undefined || !existsSync(path)) return 0;
-    try {
-      // 只取字节数用 stat（2026-10-27 审计收口）：此前为拿长度把整个 progress.md 同步
-      // 读进内存——appendProgress 每次追加都先走这里，长任务高频追加时是 O(N) 重复
-      // 全量读，放大事件循环延迟。
-      return statSync(path).size;
-    } catch {
-      return 0;
-    }
-  }
-
-  /**
-   * 读 features.json（BOM/坏 JSON/形状不符都收敛为 `corrupt:true`，不抛）。
-   * @returns 原始读取结果。
-   */
-  private readFeaturesFile(): FeaturesRead {
-    const path = LongHorizonProtocol.taskPath(this.directory, this.valid, FEATURES_FILE);
-    if (path === undefined || !existsSync(path)) {
-      return { exists: false, corrupt: false, data: undefined };
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/u, ''));
-    } catch {
-      return { exists: true, corrupt: true, data: undefined };
-    }
-    const data = this.parseFeaturesFile(parsed);
-    return data === undefined
-      ? { exists: true, corrupt: true, data: undefined }
-      : { exists: true, corrupt: false, data };
-  }
-
-  /**
-   * 校验 features.json 形状（任何一项不合法即整体判损坏，避免半读状态）。
-   * @param raw 解析后的 JSON。
-   * @returns 规范化数据；形状不符为 undefined。
-   */
-  private parseFeaturesFile(raw: unknown): FeaturesFile | undefined {
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
-    const record = raw as Record<string, unknown>;
-    const list = record['features'];
-    if (!Array.isArray(list)) return undefined;
-    const features: LongHorizonFeature[] = [];
-    for (const item of list) {
-      if (typeof item !== 'object' || item === null || Array.isArray(item)) return undefined;
-      const entry = item as Record<string, unknown>;
-      const id = entry['id'];
-      const description = entry['description'];
-      if (typeof id !== 'string' || id === '') return undefined;
-      if (typeof description !== 'string') return undefined;
-      features.push({ id, description, passes: entry['passes'] === true });
-    }
-    const verifyCommand = record['verifyCommand'];
-    return {
-      schemaVersion:
-        typeof record['schemaVersion'] === 'number' ? record['schemaVersion'] : SCHEMA_VERSION,
-      slug: this.slug,
-      title: typeof record['title'] === 'string' ? record['title'] : '',
-      verifyCommand:
-        typeof verifyCommand === 'string' && verifyCommand !== '' ? verifyCommand : undefined,
-      createdAt:
-        typeof record['createdAt'] === 'string' ? record['createdAt'] : new Date().toISOString(),
-      features,
-    };
-  }
-
-  /** 新建 features.json 用的默认数据。     * @returns 返回值。
-   */
-  private defaultFeatures(): FeaturesFile {
-    const promptSeeds = this.options.seedFeatures ?? [KernelTexts.get('longHorizonProtocol.promptSeeds.text.1')];
-    const seeds =
-      promptSeeds.length > 0 ? promptSeeds.slice(0, MAX_SEED_FEATURES) : [KernelTexts.get('longHorizonProtocol.seeds.text.1')];
-    const now = this.options.now?.() ?? Date.now();
-    return {
-      schemaVersion: SCHEMA_VERSION,
-      slug: this.slug,
-      title: this.options.title ?? '',
-      verifyCommand:
-        this.options.verifyCommand !== undefined && this.options.verifyCommand !== ''
-          ? this.options.verifyCommand
-          : undefined,
-      createdAt: new Date(now).toISOString(),
-      features: seeds.map((description, index) => ({
-        id: `F${String(index + 1)}`,
-        description,
-        passes: false,
-      })),
-    };
-  }
-
-  /**
-   * 原子写 features.json（2026-11-08 审计 P1：收敛到共享 `AtomicFileWriter.writeSync`）。
-   *
-   * 旧实现用固定 `<path>.tmp`：ensure / markFeature 的并发写者会互相截断临时文件，
-   * 且没有 Windows EPERM 重试。共享实现用唯一临时名 + 有界重试。
-   * @param data 要写入的数据。
-   * @returns 无返回值。
-   */
-  private writeFeatures(data: FeaturesFile): void {
-    const path = LongHorizonProtocol.taskPath(this.directory, this.valid, FEATURES_FILE);
-    if (path === undefined) throw new Error(KernelTexts.get('longHorizonProtocol.writeFeatures.error.1'));
-    AtomicFileWriter.writeSync(path, `${JSON.stringify(data, null, 2)}\n`);
-  }
-
-  /**
-   * 备份损坏的 features.json（保留证据，再重建）。
-   * @returns 无返回值。
-   */
-  private backupCorrupt(): void {
-    const path = LongHorizonProtocol.taskPath(this.directory, this.valid, FEATURES_FILE);
-    if (path === undefined || !existsSync(path)) return;
-    try {
-      const stamp = new Date(this.options.now?.() ?? Date.now())
-        .toISOString()
-        .replace(/[:.]/gu, '-');
-      renameSync(path, `${path}.corrupt-${stamp}`);
-      // 2026-11-07 审计 P2：损坏备份此前无上限累积；只保留最近 5 份（保留证据、不无限占盘）。
-      const dir = dirname(path);
-      const prefix = `${basename(path)}.corrupt-`;
-      const backups = readdirSync(dir)
-        .filter((name) => name.startsWith(prefix))
-        .sort();
-      for (const stale of backups.slice(0, Math.max(0, backups.length - 5))) {
-        try {
-          unlinkSync(join(dir, stale));
-        } catch {
-          /* 清理失败不阻断修复 */
-        }
-      }
-    } catch {
-      /* 备份失败不阻断修复：ensure 仍会写新文件 */
-    }
-  }
-
   /**
    * 创建缺失的启动脚本（已存在不覆盖，保留用户手改）。
    * @returns 无返回值。
    */
   private ensureScripts(): void {
     const verify = this.read().verifyCommand;
-    const shPath = LongHorizonProtocol.taskPath(this.directory, this.valid, INIT_SH);
+    const shPath = LongHorizonStateStore.taskPath(this.directory, this.valid, INIT_SH);
     if (shPath !== undefined && !existsSync(shPath)) {
       writeFileSync(shPath, this.initScript(verify), { encoding: 'utf8', mode: 0o755 });
     }
-    const cmdPath = LongHorizonProtocol.taskPath(this.directory, this.valid, INIT_CMD);
+    const cmdPath = LongHorizonStateStore.taskPath(this.directory, this.valid, INIT_CMD);
     if (cmdPath !== undefined && !existsSync(cmdPath)) {
       writeFileSync(cmdPath, this.initCommand(verify), 'utf8');
     }
@@ -659,78 +491,6 @@ export class LongHorizonProtocol {
       verify ?? KernelTexts.get('longHorizonProtocol.initCommand.result.2'),
       '',
     ].join('\r\n');
-  }
-
-  /**
-   * 确保某个状态文件存在（缺失时写入默认内容）。
-   * @param name 文件名。
-   * @param initial 初始内容。
-   * @returns 无返回值。
-   */
-  private ensureFile(name: string, initial: string): void {
-    const path = LongHorizonProtocol.taskPath(this.directory, this.valid, name);
-    if (path === undefined || existsSync(path)) return;
-    writeFileSync(path, initial, 'utf8');
-  }
-
-  /**
-   * progress.md 超过上限时保留后半段（从之后的第一个 `## ` 起），避免无限增长。
-   *
-   * 2026-11-08 审计 P3：
-   *  - **字节口径**：旧实现以 `stat` 的**字节数**判超限，却用 `slice` 按**字符**裁剪——
-   *    CJK 每字 3 字节，裁剪后仍可能远超上限（且 `slice` 可能从代理对中间切断）；
-   *    现按 UTF-8 字节安全地从尾部取预算，保证结果 `Buffer.byteLength <= MAX_PROGRESS_BYTES`。
-   *  - **原子替换**：旧实现直接 `writeFileSync` 覆盖，崩溃/断电会留下半截 progress.md；
-   *    现走共享 `AtomicFileWriter.writeSync`（唯一临时文件 + rename）。
-   *  - 不再「保留半文件」这种 O(文件大小) 的整段搬运：只截取预算内尾部，裁剪仍是一次读写。
-   * @param path progress.md 绝对路径。
-   * @returns 无返回值。
-   */
-  private trimProgressIfNeeded(path: string): void {
-    if (!existsSync(path)) return;
-    let size: number;
-    try {
-      size = statSync(path).size;
-    } catch {
-      return;
-    }
-    if (size <= MAX_PROGRESS_BYTES) return;
-    let text: string;
-    try {
-      text = readFileSync(path, 'utf8');
-    } catch {
-      // 读不到就不动它：appendProgress 的写本身已经成功，裁剪失败不该把成功改判为失败。
-      return;
-    }
-    const header = KernelTexts.get('longHorizonProtocol.header.text.1', { arg0: String(this.slug) });
-    const cut = text.indexOf('\n## ', Math.floor(text.length / 2));
-    const tail = cut < 0 ? text.slice(-Math.floor(text.length / 2)) : text.slice(cut + 1);
-    const budget = Math.max(0, MAX_PROGRESS_BYTES - Buffer.byteLength(header, 'utf8'));
-    const kept = LongHorizonProtocol.utf8TailWithinBytes(tail, budget);
-    try {
-      AtomicFileWriter.writeSync(path, `${header}${kept}`);
-    } catch {
-      // 裁剪是维护动作：写失败不应把「追加已成功」改判为失败；旧文件仍是完整可读的。
-    }
-  }
-
-  /**
-   * 从字符串尾部截取不超过 `maxBytes` 的 UTF-8 **完整码点**片段（不产生替换字符）。
-   *
-   * 先从字节级取尾窗，再把起点前进到第一个非续字节（`10xxxxxx`），保证首字符完整；
-   * 因而结果字节数 `<= maxBytes` 且解码无损。
-   * @param text 原文。
-   * @param maxBytes 结果允许的最大 UTF-8 字节数。
-   * @returns 尾部片段（原文字节数不超限时原样返回）。
-   */
-  private static utf8TailWithinBytes(text: string, maxBytes: number): string {
-    const bytes = Buffer.from(text, 'utf8');
-    if (bytes.length <= maxBytes) return text;
-    let start = Math.max(0, bytes.length - Math.max(0, Math.floor(maxBytes)));
-    while (start < bytes.length && ((bytes[start] ?? 0) & 0xc0) === 0x80) {
-      start += 1;
-    }
-    return bytes.subarray(start).toString('utf8');
   }
 
   /**

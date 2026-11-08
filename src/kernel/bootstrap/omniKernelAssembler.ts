@@ -5,11 +5,14 @@ import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
+import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack.ts';
 import type {
   OmniKernelInput,
+  OmniKernelMcpHandle,
+  OmniKernelMcpOptions,
   OmniKernelMcpServeHandle,
   OmniKernelMcpServeOptions,
-  OmniKernelMcpHandle,
   OmniKernelParts,
   OmniKernelWorkbenchHandle,
   OmniKernelWorkbenchOptions,
@@ -32,6 +35,37 @@ import {
 } from './omniKernelEventPorts.ts';
 import { log } from '../util/logger.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
+
+/** 启动失败时要回收的已获资源（未获得的传 undefined）。 */
+interface StartedResources {
+  readonly mcp?: OmniKernelMcpHandle | undefined;
+  readonly workbench?: OmniKernelWorkbenchHandle | undefined;
+  readonly pluginStack?: PluginStackHandle | undefined;
+}
+
+/** 工作台启动入参。 */
+interface WorkbenchStartInput {
+  readonly storage: StoragePort;
+  /** `undefined` = 调用方关闭了工作台（不 listen）。 */
+  readonly hub: WorkbenchHub | undefined;
+  readonly options: OmniKernelWorkbenchOptions;
+  readonly pluginStack: PluginStackHandle | undefined;
+}
+
+/** MCP 客户端启动入参。 */
+interface McpClientStartInput {
+  readonly runtime: OmniHarnessRuntime;
+  readonly options: OmniKernelMcpOptions | undefined;
+  readonly release: StartedResources;
+}
+
+/** MCP 服务端发布入参。 */
+interface McpServeStartInput {
+  readonly runtime: OmniHarnessRuntime;
+  readonly workspaceRoot: string;
+  readonly mcpServe: OmniKernelInput['mcpServe'];
+  readonly release: StartedResources;
+}
 
 /**
  * OmniKernel 装配器：只负责「把可选能力按 fail-closed 顺序装起来」，不持有句柄状态。
@@ -121,98 +155,25 @@ export class OmniKernelAssembler {
       }
     }
 
-    // ---- 工作台服务器（listen 失败即整体失败：不返回「看起来有 UI」的半成品） ----
-    let workbench: OmniKernelWorkbenchHandle | undefined;
-    if (workbenchEnabled && hub !== undefined) {
-      const server = WorkbenchServer.create({
-        storage,
-        hub,
-        http: {
-          host: workbenchOptions.host ?? '127.0.0.1',
-          port: workbenchOptions.port ?? 0,
-          ...(workbenchOptions.token === undefined ? {} : { token: workbenchOptions.token }),
-        },
-        ...(workbenchOptions.corsOrigin === undefined
-          ? {}
-          : { corsOrigin: workbenchOptions.corsOrigin }),
-        ...(workbenchOptions.discoverSessions === undefined
-          ? { discoverSessions: () => OmniKernelAssembler.discoverStoredSessions(storage) }
-          : { discoverSessions: workbenchOptions.discoverSessions }),
-      });
-      try {
-        const address = await server.listen();
-        workbench = {
-          server,
-          hub,
-          host: address.host,
-          port: address.port,
-          url: address.url,
-          token: workbenchOptions.token,
-        };
-      } catch (error) {
-        await server.close().catch(() => undefined);
-        await config.pluginStack?.disposeAll().catch(() => undefined);
-        throw error;
-      }
-    }
-
-    // ---- MCP 客户端（未配置 = 零连接；失败即清理工作台后抛错） ----
-    let mcp: OmniKernelMcpHandle | undefined;
-    try {
-      const bridge = await McpServersBridge.startFromRuntime(runtime, {
-        ...(input.mcp?.connector === undefined ? {} : { connector: input.mcp.connector }),
-        ...(input.mcp?.timeoutMs === undefined ? {} : { timeoutMs: input.mcp.timeoutMs }),
-        ...(input.mcp?.allowedServers === undefined
-          ? {}
-          : { allowedServers: input.mcp.allowedServers }),
-      });
-      if (bridge !== undefined) {
-        mcp = { bridge, tools: bridge.tools() };
-      }
-    } catch (error) {
-      await workbench?.server.close().catch(() => undefined);
-      await config.pluginStack?.disposeAll().catch(() => undefined);
-      throw error;
-    }
-
-    // ---- MCP 服务端发布（缺省关；开启后外部客户端可调本内核，与本地同一道门禁） ----
-    let mcpServe: OmniKernelMcpServeHandle | undefined;
-    const mcpServeInput = input.mcpServe;
-    if (mcpServeInput === true || typeof mcpServeInput === 'object') {
-      const options: OmniKernelMcpServeOptions =
-        typeof mcpServeInput === 'object' ? mcpServeInput : {};
-      const path = options.path ?? '/mcp';
-      const server = McpHttpAssembly.create(runtime, {
-        workspaceRoot,
-        http: {
-          host: options.host ?? '127.0.0.1',
-          port: options.port ?? 0,
-          path,
-          ...(options.token === undefined ? {} : { token: options.token }),
-          ...(options.corsOrigin === undefined ? {} : { corsOrigin: options.corsOrigin }),
-          ...(options.bodyLimitBytes === undefined
-            ? {}
-            : { bodyLimitBytes: options.bodyLimitBytes }),
-          ...(options.readTimeoutMs === undefined
-            ? {}
-            : { readTimeoutMs: options.readTimeoutMs }),
-        },
-      });
-      try {
-        const address = await server.listen();
-        mcpServe = {
-          server,
-          host: address.host,
-          port: address.port,
-          url: `http://${address.host}:${String(address.port)}${path}`,
-        };
-      } catch (error) {
-        mcp?.bridge.close();
-        await workbench?.server.close().catch(() => undefined);
-        await config.pluginStack?.disposeAll().catch(() => undefined);
-        throw error;
-      }
-    }
+    // ---- 宿主服务器（listen 失败即整体失败：不返回「看起来有 UI」的半成品） ----
+    const pluginStack = config.pluginStack;
+    const workbench = await OmniKernelAssembler.startWorkbench({
+      storage,
+      hub,
+      options: workbenchOptions,
+      pluginStack,
+    });
+    const mcp = await OmniKernelAssembler.startMcpClient({
+      runtime,
+      options: input.mcp,
+      release: { workbench, pluginStack },
+    });
+    const mcpServe = await OmniKernelAssembler.publishMcpServe({
+      runtime,
+      workspaceRoot,
+      mcpServe: input.mcpServe,
+      release: { mcp, workbench, pluginStack },
+    });
 
     return construct({
       workspaceRoot,
@@ -236,6 +197,136 @@ export class OmniKernelAssembler {
           }),
       ...(telemetry === undefined ? {} : { telemetry }),
     });
+  }
+
+  /**
+   * 启动工作台服务器（未启用时直接返回 undefined，不占用端口）。
+   *
+   * listen 失败即整体失败：先关自身端口、再回收已装插件，随后原样抛出。
+   * @param input 存储 / hub / 工作台选项 / 失败时回收的插件栈。
+   * @returns 工作台句柄；未启用工作台时为 undefined。
+   * @throws listen 失败（端口占用、非回环无令牌等）原样抛出。
+   */
+  private static async startWorkbench(
+    input: WorkbenchStartInput,
+  ): Promise<OmniKernelWorkbenchHandle | undefined> {
+    if (input.hub === undefined) return undefined;
+    const hub = input.hub;
+    const options = input.options;
+    const server = WorkbenchServer.create({
+      storage: input.storage,
+      hub,
+      http: {
+        host: options.host ?? '127.0.0.1',
+        port: options.port ?? 0,
+        ...(options.token === undefined ? {} : { token: options.token }),
+      },
+      ...(options.corsOrigin === undefined ? {} : { corsOrigin: options.corsOrigin }),
+      ...(options.discoverSessions === undefined
+        ? { discoverSessions: () => OmniKernelAssembler.discoverStoredSessions(input.storage) }
+        : { discoverSessions: options.discoverSessions }),
+    });
+    try {
+      const address = await server.listen();
+      return {
+        server,
+        hub,
+        host: address.host,
+        port: address.port,
+        url: address.url,
+        token: options.token,
+      };
+    } catch (error) {
+      await server.close().catch(() => undefined);
+      await OmniKernelAssembler.releaseStarted({ pluginStack: input.pluginStack });
+      throw error;
+    }
+  }
+
+  /**
+   * 启动 MCP 客户端桥（未配置服务器 = 零连接，不构造连接器）。
+   *
+   * 桥启动失败：先关工作台端口、再回收插件 worker，随后原样抛出。
+   * @param input 运行时 / 客户端选项 / 失败时回收的已获资源。
+   * @returns MCP 客户端句柄；未配置服务器时为 undefined。
+   * @throws 桥启动失败（工具面不可注册等）原样抛出。
+   */
+  private static async startMcpClient(
+    input: McpClientStartInput,
+  ): Promise<OmniKernelMcpHandle | undefined> {
+    const options = input.options ?? {};
+    try {
+      const bridge = await McpServersBridge.startFromRuntime(input.runtime, {
+        ...(options.connector === undefined ? {} : { connector: options.connector }),
+        ...(options.timeoutMs === undefined ? {} : { timeoutMs: options.timeoutMs }),
+        ...(options.allowedServers === undefined
+          ? {}
+          : { allowedServers: options.allowedServers }),
+      });
+      return bridge === undefined ? undefined : { bridge, tools: bridge.tools() };
+    } catch (error) {
+      await OmniKernelAssembler.releaseStarted(input.release);
+      throw error;
+    }
+  }
+
+  /**
+   * 发布 MCP 服务端（缺省关；开启后外部客户端可调本内核，与本地同一道门禁）。
+   *
+   * listen 失败：先断 MCP 客户端、再关工作台端口、回收插件，随后原样抛出。
+   * @param input 运行时 / 工作区根 / 发布选项 / 失败时回收的已获资源。
+   * @returns 发布句柄；未开启时为 undefined。
+   * @throws listen 失败（非回环无令牌等）原样抛出。
+   */
+  private static async publishMcpServe(
+    input: McpServeStartInput,
+  ): Promise<OmniKernelMcpServeHandle | undefined> {
+    const requested = input.mcpServe;
+    if (requested !== true && typeof requested !== 'object') return undefined;
+    const options: OmniKernelMcpServeOptions =
+      typeof requested === 'object' ? requested : {};
+    const path = options.path ?? '/mcp';
+    const server = McpHttpAssembly.create(input.runtime, {
+      workspaceRoot: input.workspaceRoot,
+      http: {
+        host: options.host ?? '127.0.0.1',
+        port: options.port ?? 0,
+        path,
+        ...(options.token === undefined ? {} : { token: options.token }),
+        ...(options.corsOrigin === undefined ? {} : { corsOrigin: options.corsOrigin }),
+        ...(options.bodyLimitBytes === undefined
+          ? {}
+          : { bodyLimitBytes: options.bodyLimitBytes }),
+        ...(options.readTimeoutMs === undefined
+          ? {}
+          : { readTimeoutMs: options.readTimeoutMs }),
+      },
+    });
+    try {
+      const address = await server.listen();
+      return {
+        server,
+        host: address.host,
+        port: address.port,
+        url: `http://${address.host}:${String(address.port)}${path}`,
+      };
+    } catch (error) {
+      await OmniKernelAssembler.releaseStarted(input.release);
+      throw error;
+    }
+  }
+
+  /**
+   * 启动失败的统一回收：先断 MCP 客户端，再关工作台端口，最后回收插件 worker（与启动顺序相反）。
+   *
+   * 各步错误吞掉，不掩盖原始启动错误；调用方随后原样 rethrow。
+   * @param resources 已获得的资源（未获得的传 undefined）。
+   * @returns 回收完成。
+   */
+  private static async releaseStarted(resources: StartedResources): Promise<void> {
+    resources.mcp?.bridge.close();
+    await resources.workbench?.server.close().catch(() => undefined);
+    await resources.pluginStack?.disposeAll().catch(() => undefined);
   }
 
   /**

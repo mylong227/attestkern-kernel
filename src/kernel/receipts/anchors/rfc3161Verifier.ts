@@ -41,25 +41,22 @@
  *
  * 所有解析都有深度/节点/字节上限；`verify` 不向外抛裸异常，畸形输入一律转成结构化问题。
  */
-import {
-  createHash,
-  createPublicKey,
-  timingSafeEqual,
-  verify as cryptoVerify,
-  X509Certificate,
-} from 'node:crypto';
-import type { KeyObject } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
+import { Rfc3161TrustResolver, type TrustMaterial } from './rfc3161TrustResolver.ts';
 import type {
   AnchorVerificationStatus,
   ReceiptProblemCode,
 } from '../../../contracts/ports/receipts/auditPack.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import { DerElement } from './derElement.ts';
-import { DerError } from './derError.ts';
 import {
   Rfc3161CertificateChain,
   type Rfc3161ChainInput,
 } from './rfc3161CertificateChain.ts';
+import {
+  Rfc3161TokenParser,
+  type ParsedSignedData,
+  type ParsedTstInfo,
+} from './rfc3161TokenParser.ts';
 import {
   Rfc3161Revocation,
   type Rfc3161RevocationEvidence,
@@ -67,7 +64,6 @@ import {
 import {
   Rfc3161Oids,
   type Rfc3161HashAlgorithm,
-  type Rfc3161SignatureAlgorithm,
 } from './rfc3161Oids.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
@@ -172,43 +168,12 @@ export interface Rfc3161Verdict {
   readonly problems: readonly Rfc3161Problem[];
 }
 
-/** PKIStatusInfo（只取 status；其余字段允许存在但忽略）。 */
-interface ParsedResponse {
-  readonly status: number;
-  readonly statusName: string;
-  readonly token: DerElement | undefined;
-}
-
-/** TSTInfo 中验证所需的字段。 */
-interface ParsedTstInfo {
-  readonly policyOid: string;
-  readonly hashAlgorithmOid: string;
-  readonly hashedMessage: Buffer;
-  readonly genTime: string;
-  /** TSTInfo.nonce（规范化十六进制；未携带时 undefined）。 */
-  readonly nonce?: string | undefined;
-  /** genTime 声明精度（毫秒：整秒 1000 / 毫秒 1）。 */
-  readonly genTimePrecisionMs: number;
-}
-
-/** SignerInfo 中验证所需的字段（算法 OID 保留原始值，支持性由调用处判定）。 */
-interface ParsedSignerInfo {
-  readonly digestAlgorithmOid: string;
-  readonly signatureAlgorithmOid: string;
-  readonly signedAttrs: DerElement | undefined;
-  readonly signature: Buffer;
-}
-
-/** SignedData 中验证所需的字段。 */
-interface ParsedSignedData {
-  readonly eContent: Buffer;
-  readonly signerInfo: ParsedSignerInfo;
-}
-
-/** 信任输入解析结果。 */
-interface TrustMaterial {
-  readonly key: KeyObject;
-  readonly fingerprint: string;
+/** 签名阶段产出的事实（吊销/最终结论复用）。 */
+interface SignatureFacts {
+  readonly material: TrustMaterial;
+  readonly chainFacts: { readonly chainChecked?: boolean; readonly chainTrusted?: boolean };
+  readonly leafCertificatePem: string | undefined;
+  readonly issuerCertificatePem: string | undefined;
 }
 
 /** 结论草稿（构造公开 verdict 前的内部形态，便于统一处理可选字段）。 */
@@ -248,21 +213,6 @@ interface VerdictBase {
 
 /** RFC 3161 时间戳令牌验证器（纯静态：无状态、可重复调用）。 */
 export class Rfc3161Verifier {
-  /** 令牌字节上限（1 MiB）：超过直接 malformed，不解析。 */
-  public static readonly MAX_TOKEN_BYTES = 1_048_576;
-
-  /** 规范 base64（长度必须是 4 的倍数，尾部至多两个 `=`）。 */
-  private static readonly BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
-
-  /** PKIStatusInfo.status 名称（RFC 3161 §2.4.2）。 */
-  private static readonly STATUS_NAMES: Readonly<Record<number, string>> = {
-    0: 'granted',
-    1: 'grantedWithMods',
-    2: 'rejection',
-    3: 'waiting',
-    4: 'revocationWarning',
-    5: 'revocationNotification',
-  };
 
   private constructor() {}
 
@@ -286,8 +236,8 @@ export class Rfc3161Verifier {
           KernelTexts.get('rfc3161Verifier.verify.result.1'),
         );
       }
-      const tokenBytes = Rfc3161Verifier.decodeToken(tokenBase64);
-      const response = Rfc3161Verifier.parseResponse(tokenBytes);
+      const tokenBytes = Rfc3161TokenParser.decodeToken(tokenBase64);
+      const response = Rfc3161TokenParser.parseResponse(tokenBytes);
       if (response.status !== 0 && response.status !== 1) {
         return Rfc3161Verifier.malformed(
           response.statusName,
@@ -301,8 +251,8 @@ export class Rfc3161Verifier {
           KernelTexts.get('rfc3161Verifier.verify.result.3'),
         );
       }
-      const signedData = Rfc3161Verifier.parseSignedData(token);
-      const tstInfo = Rfc3161Verifier.parseTstInfo(signedData.eContent);
+      const signedData = Rfc3161TokenParser.parseSignedData(token);
+      const tstInfo = Rfc3161TokenParser.parseTstInfo(signedData.eContent);
       const now = options.now ?? new Date();
       const genTimeAgeMs = now.getTime() - Rfc3161Verifier.instantOf(tstInfo.genTime).getTime();
       const expectedNonce =
@@ -326,74 +276,196 @@ export class Rfc3161Verifier {
       if (nonceVerdict !== undefined) return nonceVerdict;
       const timeVerdict = Rfc3161Verifier.checkTime(base, options);
       if (timeVerdict !== undefined) return timeVerdict;
-      const hashAlgorithm = Rfc3161Oids.hashOf(tstInfo.hashAlgorithmOid);
-      if (hashAlgorithm === undefined) {
-        return Rfc3161Verifier.draftOf({
-          ...base,
-          status: 'unsupported',
-          imprintMatched: false,
-          signatureChecked: false,
-          signatureVerified: false,
-          signerFingerprint: undefined,
-          problems: [
-            {
-              code: 'ANCHOR_UNSUPPORTED_HASH',
-              detail:
-                KernelTexts.get('rfc3161Verifier.verify.detail.7', { arg0: String(tstInfo.hashAlgorithmOid) }) +
-                KernelTexts.get('rfc3161Verifier.verify.detail.8'),
-            },
-          ],
-        });
-      }
-      const imprintMatched = Rfc3161Verifier.imprintOf(hashAlgorithm, payload, tstInfo);
-      if (!imprintMatched) {
-        return Rfc3161Verifier.draftOf({
-          ...base,
-          status: 'imprint-mismatch',
-          imprintMatched: false,
-          signatureChecked: false,
-          signatureVerified: false,
-          signerFingerprint: undefined,
-          problems: [
-            {
-              code: 'ANCHOR_IMPRINT_MISMATCH',
-              detail:
-                KernelTexts.get('rfc3161Verifier.verify.detail.9', { arg0: String(hashAlgorithm.hash) }) +
-                KernelTexts.get('rfc3161Verifier.verify.detail.10'),
-            },
-          ],
-        });
-      }
-      const digestAlgorithm = Rfc3161Oids.hashOf(signedData.signerInfo.digestAlgorithmOid);
-      const signatureAlgorithm = Rfc3161Oids.signatureOf(
-        signedData.signerInfo.signatureAlgorithmOid,
+      const imprint = Rfc3161Verifier.checkImprint({
+        base,
+        tstInfo,
+        payload,
+      });
+      if (!('hashAlgorithm' in imprint)) return imprint;
+      const trustAndSignature = Rfc3161Verifier.checkTrustAndSignature({
+        base,
+        signedData,
+        tstInfo,
+        statusName: response.statusName,
+        options,
+      });
+      if (!('facts' in trustAndSignature)) return trustAndSignature;
+      const facts = trustAndSignature.facts;
+      const revocation = Rfc3161Verifier.checkRevocation({ base, options, tstInfo, facts });
+      if (!('passed' in revocation)) return revocation;
+      return Rfc3161Verifier.draftOf({
+        ...base,
+        status: 'verified',
+        imprintMatched: true,
+        signatureChecked: true,
+        signatureVerified: true,
+        ...facts.chainFacts,
+        signerFingerprint: facts.material.fingerprint,
+        revocationChecked: revocation.revocationChecked,
+        revoked: false,
+        problems: [],
+      });
+    } catch (error) {
+      return Rfc3161Verifier.malformed(
+        'unknown',
+        KernelTexts.get('rfc3161Verifier.verify.result.5', { arg0: String(ErrorMessage.of(error)) }),
       );
-      if (digestAlgorithm === undefined || signatureAlgorithm === undefined) {
+    }
+  }
+
+  /**
+   * 阶段三：摘要算法支持性 + messageImprint 比对。
+   * @param input 解析事实与载荷。
+   * @returns 失败结论或摘要算法。
+   */
+  private static checkImprint(input: {
+    readonly base: VerdictBase;
+    readonly tstInfo: ParsedTstInfo;
+    readonly payload: Buffer;
+  }): Rfc3161Verdict | { readonly hashAlgorithm: Rfc3161HashAlgorithm } {
+    const { base, tstInfo, payload } = input;
+    const hashAlgorithm = Rfc3161Oids.hashOf(tstInfo.hashAlgorithmOid);
+    if (hashAlgorithm === undefined) {
+      return Rfc3161Verifier.draftOf({
+        ...base,
+        status: 'unsupported',
+        imprintMatched: false,
+        signatureChecked: false,
+        signatureVerified: false,
+        signerFingerprint: undefined,
+        problems: [
+          {
+            code: 'ANCHOR_UNSUPPORTED_HASH',
+            detail:
+              KernelTexts.get('rfc3161Verifier.verify.detail.7', { arg0: String(tstInfo.hashAlgorithmOid) }) +
+              KernelTexts.get('rfc3161Verifier.verify.detail.8'),
+          },
+        ],
+      });
+    }
+    const imprintMatched = Rfc3161Verifier.imprintOf(hashAlgorithm, payload, tstInfo);
+    if (!imprintMatched) {
+      return Rfc3161Verifier.draftOf({
+        ...base,
+        status: 'imprint-mismatch',
+        imprintMatched: false,
+        signatureChecked: false,
+        signatureVerified: false,
+        signerFingerprint: undefined,
+        problems: [
+          {
+            code: 'ANCHOR_IMPRINT_MISMATCH',
+            detail:
+              KernelTexts.get('rfc3161Verifier.verify.detail.9', { arg0: String(hashAlgorithm.hash) }) +
+              KernelTexts.get('rfc3161Verifier.verify.detail.10'),
+          },
+        ],
+      });
+    }
+
+    return { hashAlgorithm };
+  }
+
+  /**
+   * 阶段四：信任根/证书链 + 签名验证。
+   * @param input 解析事实、TSA 状态名与调用方选项。
+   * @returns 失败结论或可供吊销/最终结论使用的签名事实。
+   */
+  private static checkTrustAndSignature(input: {
+    readonly base: VerdictBase;
+    readonly signedData: ParsedSignedData;
+    readonly tstInfo: ParsedTstInfo;
+    readonly statusName: string;
+    readonly options: Rfc3161VerifyOptions;
+  }): Rfc3161Verdict | { readonly facts: SignatureFacts } {
+    const { base, signedData, tstInfo, statusName, options } = input;
+    const digestAlgorithm = Rfc3161Oids.hashOf(signedData.signerInfo.digestAlgorithmOid);
+    const signatureAlgorithm = Rfc3161Oids.signatureOf(
+      signedData.signerInfo.signatureAlgorithmOid,
+    );
+    if (digestAlgorithm === undefined || signatureAlgorithm === undefined) {
+      return Rfc3161Verifier.draftOf({
+        ...base,
+        status: 'unsupported',
+        imprintMatched: true,
+        signatureChecked: false,
+        signatureVerified: false,
+        signerFingerprint: undefined,
+        problems: [
+          {
+            code: 'ANCHOR_UNSUPPORTED_HASH',
+            detail:
+              KernelTexts.get('rfc3161Verifier.verify.detail.11', { arg0: String(signedData.signerInfo.digestAlgorithmOid) }) +
+              KernelTexts.get('rfc3161Verifier.verify.detail.12', { arg0: String(signedData.signerInfo.signatureAlgorithmOid) }),
+          },
+        ],
+      });
+    }
+    if (digestAlgorithm.hash !== signatureAlgorithm.hash) {
+      return Rfc3161Verifier.malformed(
+        statusName,
+        KernelTexts.get('rfc3161Verifier.verify.result.4', { arg0: String(digestAlgorithm.hash), arg1: String(signatureAlgorithm.hash) }),
+      );
+    }
+    const trust = options.trust;
+    if (trust === undefined) {
+      return Rfc3161Verifier.draftOf({
+        ...base,
+        status: 'untrusted',
+        imprintMatched: true,
+        signatureChecked: false,
+        signatureVerified: false,
+        signerFingerprint: undefined,
+        problems: [
+          {
+            code: 'ANCHOR_UNTRUSTED',
+            detail:
+              KernelTexts.get('rfc3161Verifier.verify.detail.13') +
+              KernelTexts.get('rfc3161Verifier.verify.detail.14'),
+          },
+        ],
+      });
+    }
+    let material: TrustMaterial;
+    let chainChecked = false;
+    let leafCertificatePem: string | undefined;
+    let issuerCertificatePem: string | undefined;
+    if (trust.kind === 'chain') {
+      chainChecked = true;
+      const chain = Rfc3161CertificateChain.validate(
+        trust,
+        Rfc3161Verifier.instantOf(tstInfo.genTime),
+        tstInfo.policyOid,
+      );
+      if (!chain.ok || chain.leafKey === undefined || chain.leafFingerprint === undefined) {
         return Rfc3161Verifier.draftOf({
           ...base,
-          status: 'unsupported',
+          status: 'untrusted',
           imprintMatched: true,
           signatureChecked: false,
           signatureVerified: false,
+          chainChecked: true,
+          chainTrusted: false,
           signerFingerprint: undefined,
           problems: [
             {
-              code: 'ANCHOR_UNSUPPORTED_HASH',
-              detail:
-                KernelTexts.get('rfc3161Verifier.verify.detail.11', { arg0: String(signedData.signerInfo.digestAlgorithmOid) }) +
-                KernelTexts.get('rfc3161Verifier.verify.detail.12', { arg0: String(signedData.signerInfo.signatureAlgorithmOid) }),
+              code: 'ANCHOR_UNTRUSTED',
+              detail: KernelTexts.get('rfc3161Verifier.verify.detail.15', { arg0: String(chain.detail ?? KernelTexts.get('rfc3161Verifier.verify.text.1')) }),
             },
           ],
         });
       }
-      if (digestAlgorithm.hash !== signatureAlgorithm.hash) {
-        return Rfc3161Verifier.malformed(
-          response.statusName,
-          KernelTexts.get('rfc3161Verifier.verify.result.4', { arg0: String(digestAlgorithm.hash), arg1: String(signatureAlgorithm.hash) }),
-        );
-      }
-      const trust = options.trust;
-      if (trust === undefined) {
+      material = { key: chain.leafKey, fingerprint: chain.leafFingerprint };
+      leafCertificatePem = chain.leafCertificatePem;
+      issuerCertificatePem = chain.issuerCertificatePem ?? options.revocationIssuerPem;
+    } else {
+      try {
+        material = Rfc3161TrustResolver.resolveTrust(trust);
+        if (trust.kind === 'certificate') {
+          leafCertificatePem = trust.certificatePem;
+          issuerCertificatePem = options.revocationIssuerPem ?? trust.certificatePem;
+        }
+      } catch (error) {
         return Rfc3161Verifier.draftOf({
           ...base,
           status: 'untrusted',
@@ -404,196 +476,171 @@ export class Rfc3161Verifier {
           problems: [
             {
               code: 'ANCHOR_UNTRUSTED',
-              detail:
-                KernelTexts.get('rfc3161Verifier.verify.detail.13') +
-                KernelTexts.get('rfc3161Verifier.verify.detail.14'),
+              detail: KernelTexts.get('rfc3161Verifier.verify.detail.16', { arg0: String(ErrorMessage.of(error)) }),
             },
           ],
         });
       }
-      let material: TrustMaterial;
-      let chainChecked = false;
-      let leafCertificatePem: string | undefined;
-      let issuerCertificatePem: string | undefined;
-      if (trust.kind === 'chain') {
-        chainChecked = true;
-        const chain = Rfc3161CertificateChain.validate(
-          trust,
-          Rfc3161Verifier.instantOf(tstInfo.genTime),
-          tstInfo.policyOid,
-        );
-        if (!chain.ok || chain.leafKey === undefined || chain.leafFingerprint === undefined) {
-          return Rfc3161Verifier.draftOf({
-            ...base,
-            status: 'untrusted',
-            imprintMatched: true,
-            signatureChecked: false,
-            signatureVerified: false,
-            chainChecked: true,
-            chainTrusted: false,
-            signerFingerprint: undefined,
-            problems: [
-              {
-                code: 'ANCHOR_UNTRUSTED',
-                detail: KernelTexts.get('rfc3161Verifier.verify.detail.15', { arg0: String(chain.detail ?? KernelTexts.get('rfc3161Verifier.verify.text.1')) }),
-              },
-            ],
-          });
-        }
-        material = { key: chain.leafKey, fingerprint: chain.leafFingerprint };
-        leafCertificatePem = chain.leafCertificatePem;
-        issuerCertificatePem = chain.issuerCertificatePem ?? options.revocationIssuerPem;
-      } else {
-        try {
-          material = Rfc3161Verifier.resolveTrust(trust);
-          if (trust.kind === 'certificate') {
-            leafCertificatePem = trust.certificatePem;
-            issuerCertificatePem = options.revocationIssuerPem ?? trust.certificatePem;
-          }
-        } catch (error) {
-          return Rfc3161Verifier.draftOf({
-            ...base,
-            status: 'untrusted',
-            imprintMatched: true,
-            signatureChecked: false,
-            signatureVerified: false,
-            signerFingerprint: undefined,
-            problems: [
-              {
-                code: 'ANCHOR_UNTRUSTED',
-                detail: KernelTexts.get('rfc3161Verifier.verify.detail.16', { arg0: String(ErrorMessage.of(error)) }),
-              },
-            ],
-          });
-        }
-      }
-      const chainFacts = chainChecked ? { chainChecked: true, chainTrusted: true } : {};
-      if (signedData.signerInfo.signedAttrs !== undefined) {
-        const contentDigest = createHash(digestAlgorithm.hash)
-          .update(signedData.eContent)
-          .digest();
-        let messageDigest: Buffer;
-        try {
-          messageDigest = Rfc3161Verifier.messageDigestOf(signedData.signerInfo.signedAttrs);
-        } catch (error) {
-          return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
-            code: 'ANCHOR_SIGNATURE_INVALID',
-            detail: KernelTexts.get('rfc3161Verifier.verify.detail.17', { arg0: String(ErrorMessage.of(error)) }),
-          });
-        }
-        if (!contentDigest.equals(messageDigest)) {
-          return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
-            code: 'ANCHOR_SIGNATURE_INVALID',
-            detail:
-              KernelTexts.get('rfc3161Verifier.verify.detail.18') +
-              KernelTexts.get('rfc3161Verifier.verify.detail.19'),
-          });
-        }
-      }
-      const signedBytes =
-        signedData.signerInfo.signedAttrs !== undefined
-          ? Rfc3161Verifier.signedAttrsBytes(signedData.signerInfo.signedAttrs)
-          : signedData.eContent;
-      const signatureVerified = Rfc3161Verifier.verifySignature(
-        signatureAlgorithm,
-        signedBytes,
-        material.key,
-        signedData.signerInfo.signature,
-      );
-      if (!signatureVerified) {
-        return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
-          code: 'ANCHOR_SIGNATURE_INVALID',
-          detail:
-            KernelTexts.get('rfc3161Verifier.verify.detail.20', { arg0: String(signatureAlgorithm.scheme), arg1: String(signatureAlgorithm.hash) }) +
-            KernelTexts.get('rfc3161Verifier.verify.detail.21'),
-        });
-      }
-      let revocationChecked = false;
-      if (options.revocation !== undefined) {
-        revocationChecked = true;
-        if (leafCertificatePem === undefined) {
-          return Rfc3161Verifier.draftOf({
-            ...base,
-            status: 'untrusted',
-            imprintMatched: true,
-            signatureChecked: true,
-            signatureVerified: true,
-            ...chainFacts,
-            signerFingerprint: material.fingerprint,
-            revocationChecked: true,
-            revoked: false,
-            problems: [
-              {
-                code: 'ANCHOR_UNTRUSTED',
-                detail: KernelTexts.get('rfc3161Verifier.verify.detail.22'),
-              },
-            ],
-          });
-        }
-        const revocation = Rfc3161Revocation.check(options.revocation, {
-          leafCertificatePem,
-          ...(issuerCertificatePem !== undefined
-            ? { issuerCertificatePem }
-            : {}),
-          genTime: Rfc3161Verifier.instantOf(tstInfo.genTime),
-        });
-        if (!revocation.checked) {
-          return Rfc3161Verifier.draftOf({
-            ...base,
-            status: 'untrusted',
-            imprintMatched: true,
-            signatureChecked: true,
-            signatureVerified: true,
-            ...chainFacts,
-            signerFingerprint: material.fingerprint,
-            revocationChecked: true,
-            revoked: false,
-            problems: [
-              {
-                code: 'ANCHOR_UNTRUSTED',
-                detail: KernelTexts.get('rfc3161Verifier.verify.detail.23', { arg0: String(revocation.detail ?? KernelTexts.get('rfc3161Verifier.verify.text.2')) }),
-              },
-            ],
-          });
-        }
-        if (revocation.revoked) {
-          return Rfc3161Verifier.draftOf({
-            ...base,
-            status: 'untrusted',
-            imprintMatched: true,
-            signatureChecked: true,
-            signatureVerified: true,
-            ...chainFacts,
-            signerFingerprint: material.fingerprint,
-            revocationChecked: true,
-            revoked: true,
-            problems: [
-              {
-                code: 'ANCHOR_REVOKED',
-                detail: KernelTexts.get('rfc3161Verifier.verify.detail.24', { arg0: String(revocation.detail ?? KernelTexts.get('rfc3161Verifier.verify.text.3')) }),
-              },
-            ],
-          });
-        }
-      }
-      return Rfc3161Verifier.draftOf({
-        ...base,
-        status: 'verified',
-        imprintMatched: true,
-        signatureChecked: true,
-        signatureVerified: true,
-        ...chainFacts,
-        signerFingerprint: material.fingerprint,
-        revocationChecked,
-        revoked: false,
-        problems: [],
-      });
-    } catch (error) {
-      return Rfc3161Verifier.malformed(
-        'unknown',
-        KernelTexts.get('rfc3161Verifier.verify.result.5', { arg0: String(ErrorMessage.of(error)) }),
-      );
     }
+    const chainFacts = chainChecked ? { chainChecked: true, chainTrusted: true } : {};
+    const attrsVerdict = Rfc3161Verifier.checkSignedAttrs({
+      base,
+      signedData,
+      digestAlgorithm,
+      material,
+      chainFacts,
+    });
+    if (attrsVerdict !== undefined) return attrsVerdict;
+    const signedBytes =
+      signedData.signerInfo.signedAttrs !== undefined
+        ? Rfc3161TokenParser.signedAttrsBytes(signedData.signerInfo.signedAttrs)
+        : signedData.eContent;
+    const signatureVerified = Rfc3161TrustResolver.verifySignature(
+      signatureAlgorithm,
+      signedBytes,
+      material.key,
+      signedData.signerInfo.signature,
+    );
+    if (!signatureVerified) {
+      return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
+        code: 'ANCHOR_SIGNATURE_INVALID',
+        detail:
+          KernelTexts.get('rfc3161Verifier.verify.detail.20', { arg0: String(signatureAlgorithm.scheme), arg1: String(signatureAlgorithm.hash) }) +
+          KernelTexts.get('rfc3161Verifier.verify.detail.21'),
+      });
+    }
+
+    return {
+      facts: {
+        material,
+        chainFacts,
+        leafCertificatePem,
+        issuerCertificatePem,
+      },
+    };
+  }
+
+  /**
+   * 阶段四（b）：signedAttrs 的 messageDigest 与 eContent 摘要比对。
+   *
+   * @param input 解析事实、摘要算法、信任材料与链事实。
+   * @returns 失败结论；无 signedAttrs 或校验通过返回 undefined。
+   */
+  private static checkSignedAttrs(input: {
+    readonly base: VerdictBase;
+    readonly signedData: ParsedSignedData;
+    readonly digestAlgorithm: Rfc3161HashAlgorithm;
+    readonly material: TrustMaterial;
+    readonly chainFacts: { readonly chainChecked?: boolean; readonly chainTrusted?: boolean };
+  }): Rfc3161Verdict | undefined {
+    const { base, signedData, digestAlgorithm, material, chainFacts } = input;
+    if (signedData.signerInfo.signedAttrs === undefined) return undefined;
+    const contentDigest = createHash(digestAlgorithm.hash).update(signedData.eContent).digest();
+    let messageDigest: Buffer;
+    try {
+      messageDigest = Rfc3161TokenParser.messageDigestOf(signedData.signerInfo.signedAttrs);
+    } catch (error) {
+      return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
+        code: 'ANCHOR_SIGNATURE_INVALID',
+        detail: KernelTexts.get('rfc3161Verifier.verify.detail.17', {
+          arg0: String(ErrorMessage.of(error)),
+        }),
+      });
+    }
+    if (!contentDigest.equals(messageDigest)) {
+      return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
+        code: 'ANCHOR_SIGNATURE_INVALID',
+        detail:
+          KernelTexts.get('rfc3161Verifier.verify.detail.18') +
+          KernelTexts.get('rfc3161Verifier.verify.detail.19'),
+      });
+    }
+    return undefined;
+  }
+
+  /**
+   * 阶段五：可选吊销证据（CRL/OCSP）。
+   * @param input 签名事实与调用方选项。
+   * @returns 失败结论或吊销检查事实。
+   */
+  private static checkRevocation(input: {
+    readonly base: VerdictBase;
+    readonly options: Rfc3161VerifyOptions;
+    readonly tstInfo: ParsedTstInfo;
+    readonly facts: SignatureFacts;
+  }): Rfc3161Verdict | { readonly passed: true; readonly revocationChecked: boolean } {
+    const { base, options, tstInfo, facts } = input;
+    const { material, chainFacts, leafCertificatePem, issuerCertificatePem } = facts;
+    let revocationChecked = false;
+    if (options.revocation !== undefined) {
+      revocationChecked = true;
+      if (leafCertificatePem === undefined) {
+        return Rfc3161Verifier.draftOf({
+          ...base,
+          status: 'untrusted',
+          imprintMatched: true,
+          signatureChecked: true,
+          signatureVerified: true,
+          ...chainFacts,
+          signerFingerprint: material.fingerprint,
+          revocationChecked: true,
+          revoked: false,
+          problems: [
+            {
+              code: 'ANCHOR_UNTRUSTED',
+              detail: KernelTexts.get('rfc3161Verifier.verify.detail.22'),
+            },
+          ],
+        });
+      }
+      const revocation = Rfc3161Revocation.check(options.revocation, {
+        leafCertificatePem,
+        ...(issuerCertificatePem !== undefined
+          ? { issuerCertificatePem }
+          : {}),
+        genTime: Rfc3161Verifier.instantOf(tstInfo.genTime),
+      });
+      if (!revocation.checked) {
+        return Rfc3161Verifier.draftOf({
+          ...base,
+          status: 'untrusted',
+          imprintMatched: true,
+          signatureChecked: true,
+          signatureVerified: true,
+          ...chainFacts,
+          signerFingerprint: material.fingerprint,
+          revocationChecked: true,
+          revoked: false,
+          problems: [
+            {
+              code: 'ANCHOR_UNTRUSTED',
+              detail: KernelTexts.get('rfc3161Verifier.verify.detail.23', { arg0: String(revocation.detail ?? KernelTexts.get('rfc3161Verifier.verify.text.2')) }),
+            },
+          ],
+        });
+      }
+      if (revocation.revoked) {
+        return Rfc3161Verifier.draftOf({
+          ...base,
+          status: 'untrusted',
+          imprintMatched: true,
+          signatureChecked: true,
+          signatureVerified: true,
+          ...chainFacts,
+          signerFingerprint: material.fingerprint,
+          revocationChecked: true,
+          revoked: true,
+          problems: [
+            {
+              code: 'ANCHOR_REVOKED',
+              detail: KernelTexts.get('rfc3161Verifier.verify.detail.24', { arg0: String(revocation.detail ?? KernelTexts.get('rfc3161Verifier.verify.text.3')) }),
+            },
+          ],
+        });
+      }
+    }
+
+    return { passed: true, revocationChecked };
   }
 
   /**
@@ -704,259 +751,6 @@ export class Rfc3161Verifier {
   }
 
   /**
-   * 解码并检查令牌 base64（规范编码 + 1 MiB 上限）。
-   * @param tokenBase64 令牌 base64。
-   * @returns 原始字节。
-   * @throws DerError 非法 base64 / 空 / 超限时抛出。
-   */
-  private static decodeToken(tokenBase64: string): Buffer {
-    const text = tokenBase64.trim();
-    if (text.length === 0) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.decodeToken.error.1'));
-    }
-    const maxBase64Length = Math.ceil((Rfc3161Verifier.MAX_TOKEN_BYTES * 4) / 3) + 4;
-    if (text.length > maxBase64Length) {
-      throw new DerError(
-        KernelTexts.get('rfc3161Verifier.decodeToken.error.2', { arg0: String(text.length), arg1: String(Rfc3161Verifier.MAX_TOKEN_BYTES) }),
-      );
-    }
-    if (text.length % 4 !== 0 || !Rfc3161Verifier.BASE64_PATTERN.test(text)) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.decodeToken.error.3'));
-    }
-    const bytes = Buffer.from(text, 'base64');
-    if (bytes.length === 0) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.decodeToken.error.4'));
-    }
-    if (bytes.length > Rfc3161Verifier.MAX_TOKEN_BYTES) {
-      throw new DerError(
-        KernelTexts.get('rfc3161Verifier.decodeToken.error.5', { arg0: String(bytes.length), arg1: String(Rfc3161Verifier.MAX_TOKEN_BYTES) }),
-      );
-    }
-    if (bytes.toString('base64') !== text) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.decodeToken.error.6'));
-    }
-    return bytes;
-  }
-
-  /**
-   * 解析 TimeStampResp（status + 可选 token）。
-   * @param bytes 令牌原始字节。
-   * @returns status/statusName/token。
-   * @throws DerError 结构畸形时抛出。
-   */
-  private static parseResponse(bytes: Buffer): ParsedResponse {
-    const response = DerElement.parseSingle(bytes, 'TimeStampResp');
-    DerElement.expect(response, 0x30, 'TimeStampResp');
-    if (response.children.length === 0) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseResponse.error.1'));
-    }
-    if (response.children.length > 2) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseResponse.error.2'));
-    }
-    const statusInfo = DerElement.expect(response.children[0], 0x30, 'PKIStatusInfo');
-    const status = DerElement.expect(statusInfo.children[0], 0x02, 'PKIStatusInfo.status').integer();
-    const token =
-      response.children[1] === undefined
-        ? undefined
-        : DerElement.expect(response.children[1], 0x30, 'TimeStampToken');
-    return { status, statusName: Rfc3161Verifier.statusNameOf(status), token };
-  }
-
-  /**
-   * 解析 TimeStampToken 的 CMS SignedData 与唯一 SignerInfo。
-   * @param token TimeStampToken 元素。
-   * @returns eContent 字节 + SignerInfo。
-   * @throws DerError 结构畸形或签名者数量不为 1 时抛出。
-   */
-  private static parseSignedData(token: DerElement): ParsedSignedData {
-    const contentInfo = DerElement.expect(token, 0x30, 'ContentInfo');
-    if (contentInfo.children.length !== 2) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignedData.error.1'));
-    }
-    const contentType = DerElement.expect(
-      contentInfo.children[0],
-      0x06,
-      'ContentInfo.contentType',
-    ).oid();
-    if (contentType !== Rfc3161Oids.SIGNED_DATA) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignedData.error.2', { arg0: String(contentType) }));
-    }
-    const explicit = contentInfo.children[1];
-    if (explicit === undefined || !explicit.isContext(0) || !explicit.constructed) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignedData.error.3'));
-    }
-    const signedData = DerElement.expect(explicit.children[0], 0x30, 'SignedData');
-    const fields = signedData.children;
-    if (fields.length < 4) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignedData.error.4'));
-    }
-    DerElement.expect(fields[0], 0x02, 'SignedData.version');
-    DerElement.expect(fields[1], 0x31, 'SignedData.digestAlgorithms');
-    const encap = DerElement.expect(fields[2], 0x30, 'SignedData.encapContentInfo');
-    let cursor = 3;
-    if (fields[cursor] !== undefined && fields[cursor]!.isContext(0)) cursor += 1; // certificates
-    if (fields[cursor] !== undefined && fields[cursor]!.isContext(1)) cursor += 1; // crls
-    const signerInfos = DerElement.expect(fields[cursor], 0x31, 'SignedData.signerInfos');
-    if (cursor !== fields.length - 1) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignedData.error.5'));
-    }
-    if (signerInfos.children.length !== 1) {
-      throw new DerError(
-        KernelTexts.get('rfc3161Verifier.parseSignedData.error.6', { arg0: String(signerInfos.children.length) }),
-      );
-    }
-    const eContent = Rfc3161Verifier.parseEncapContent(encap);
-    const signerInfo = Rfc3161Verifier.parseSignerInfo(signerInfos.children[0]!);
-    return { eContent, signerInfo };
-  }
-
-  /**
-   * 解析 EncapsulatedContentInfo，取出 eContent 原始字节。
-   * @param encap EncapsulatedContentInfo 元素。
-   * @returns TSTInfo DER 字节。
-   * @throws DerError eContentType 不是 id-ct-TSTInfo 或 eContent 缺失/错型时抛出。
-   */
-  private static parseEncapContent(encap: DerElement): Buffer {
-    if (encap.children.length !== 2) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseEncapContent.error.1'));
-    }
-    const eContentType = DerElement.expect(
-      encap.children[0],
-      0x06,
-      'EncapsulatedContentInfo.eContentType',
-    ).oid();
-    if (eContentType !== Rfc3161Oids.TST_INFO) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseEncapContent.error.2', { arg0: String(eContentType) }));
-    }
-    const wrapper = encap.children[1]!;
-    if (!wrapper.isContext(0) || !wrapper.constructed || wrapper.children.length !== 1) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseEncapContent.error.3'));
-    }
-    return DerElement.expect(wrapper.children[0], 0x04, 'eContent').octetString();
-  }
-
-  /**
-   * 解析 SignerInfo（version/sid/digestAlgorithm/[signedAttrs]/signatureAlgorithm/signature）。
-   * @param element SignerInfo 元素。
-   * @returns 算法 OID、signedAttrs（若有）与签名字节。
-   * @throws DerError 结构畸形时抛出。
-   */
-  private static parseSignerInfo(element: DerElement): ParsedSignerInfo {
-    const fields = element.children;
-    let cursor = 0;
-    DerElement.expect(fields[cursor], 0x02, 'SignerInfo.version');
-    cursor += 1;
-    const sid = fields[cursor];
-    if (sid === undefined) throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignerInfo.error.1'));
-    if (sid.tag !== 0x30 && !sid.isContext(0)) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignerInfo.error.2'));
-    }
-    if (sid.tag === 0x30 && sid.children.length !== 2) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignerInfo.error.3'));
-    }
-    cursor += 1;
-    const digest = DerElement.expect(fields[cursor], 0x30, 'SignerInfo.digestAlgorithm');
-    const digestAlgorithmOid = DerElement.expect(
-      digest.children[0],
-      0x06,
-      'digestAlgorithm.algorithm',
-    ).oid();
-    cursor += 1;
-    let signedAttrs: DerElement | undefined;
-    if (fields[cursor] !== undefined && fields[cursor]!.isContext(0)) {
-      signedAttrs = fields[cursor];
-      cursor += 1;
-    }
-    const signatureAlgorithm = DerElement.expect(
-      fields[cursor],
-      0x30,
-      'SignerInfo.signatureAlgorithm',
-    );
-    const signatureAlgorithmOid = DerElement.expect(
-      signatureAlgorithm.children[0],
-      0x06,
-      'signatureAlgorithm.algorithm',
-    ).oid();
-    cursor += 1;
-    const signature = DerElement.expect(fields[cursor], 0x04, 'SignerInfo.signature');
-    cursor += 1;
-    if (fields[cursor] !== undefined && fields[cursor]!.isContext(1)) cursor += 1; // unsignedAttrs
-    if (cursor !== fields.length) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignerInfo.error.4'));
-    }
-    return {
-      digestAlgorithmOid,
-      signatureAlgorithmOid,
-      signedAttrs,
-      signature: signature.octetString(),
-    };
-  }
-
-  /**
-   * 解析 TSTInfo（version/policy/messageImprint/serialNumber/genTime；其余可选字段忽略）。
-   * @param bytes eContent 原始字节（TSTInfo DER）。
-   * @returns 验证所需字段。
-   * @throws DerError 结构畸形或 version ≠ 1 时抛出。
-   */
-  private static parseTstInfo(bytes: Buffer): ParsedTstInfo {
-    const tstInfo = DerElement.parseSingle(bytes, 'TSTInfo');
-    DerElement.expect(tstInfo, 0x30, 'TSTInfo');
-    if (tstInfo.children.length < 5) {
-      throw new DerError(
-        KernelTexts.get('rfc3161Verifier.parseTstInfo.error.1'),
-      );
-    }
-    const version = DerElement.expect(tstInfo.children[0], 0x02, 'TSTInfo.version').integer();
-    if (version !== 1) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseTstInfo.error.2', { arg0: String(version) }));
-    }
-    const policyOid = DerElement.expect(tstInfo.children[1], 0x06, 'TSTInfo.policy').oid();
-    const imprint = DerElement.expect(tstInfo.children[2], 0x30, 'TSTInfo.messageImprint');
-    if (imprint.children.length !== 2) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseTstInfo.error.3'));
-    }
-    const algorithm = DerElement.expect(
-      imprint.children[0],
-      0x30,
-      'messageImprint.hashAlgorithm',
-    );
-    const hashAlgorithmOid = DerElement.expect(
-      algorithm.children[0],
-      0x06,
-      'hashAlgorithm.algorithm',
-    ).oid();
-    const hashedMessage = DerElement.expect(
-      imprint.children[1],
-      0x04,
-      'messageImprint.hashedMessage',
-    ).octetString();
-    DerElement.expect(tstInfo.children[3], 0x02, 'TSTInfo.serialNumber');
-    const genTime = DerElement.expect(tstInfo.children[4], 0x18, 'TSTInfo.genTime').generalizedTime();
-    const fraction = /\.(\d{1,3})Z$/u.exec(genTime)?.[1];
-    const genTimePrecisionMs = fraction === undefined ? 1000 : 10 ** (3 - fraction.length);
-    let nonce: string | undefined;
-    for (const child of tstInfo.children.slice(5)) {
-      // TSTInfo 的可选字段顺序固定：accuracy(SEQUENCE) / ordering(BOOLEAN) /
-      // nonce(INTEGER) / tsa([0]) / extensions([1])。只取 nonce，其它忽略。
-      if (child.tag === 0x02 && child.constructed === false) {
-        nonce = Rfc3161Verifier.nonceOf(child.content);
-        break;
-      }
-    }
-    return { policyOid, hashAlgorithmOid, hashedMessage, genTime, genTimePrecisionMs, ...(nonce !== undefined ? { nonce } : {}) };
-  }
-
-  /**
-   * INTEGER 内容 → 规范化十六进制（去前导零；0 记作 `'0'`）。
-   * @param content INTEGER 的原始内容字节。
-   * @returns 十六进制字符串。
-   */
-  private static nonceOf(content: Buffer): string {
-    const hex = content.toString('hex').replace(/^0+/u, '');
-    return hex === '' ? '0' : hex;
-  }
-
-  /**
    * 规范化调用方给出的 nonce（支持十进制或十六进制）。
    * @param value 期望 nonce。
    * @returns 十六进制；非法时 undefined。
@@ -974,128 +768,6 @@ export class Rfc3161Verifier {
       return trimmed.toLowerCase().replace(/^0+/u, '') || '0';
     }
     return undefined;
-  }
-
-  /**
-   * 取 signedAttrs 中 id-messageDigest 属性的值（CMS 强制存在）。
-   * @param signedAttrs signedAttrs 元素（[0] IMPLICIT SET OF Attribute）。
-   * @returns messageDigest 的 OCTET STRING 内容。
-   * @throws DerError 结构畸形、缺失或值数量不为 1 时抛出。
-   */
-  private static messageDigestOf(signedAttrs: DerElement): Buffer {
-    if (!signedAttrs.isContext(0) || !signedAttrs.constructed) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.messageDigestOf.error.1'));
-    }
-    for (const attribute of signedAttrs.children) {
-      const type = DerElement.expect(attribute.children[0], 0x06, 'Attribute.attrType').oid();
-      if (type !== Rfc3161Oids.MESSAGE_DIGEST) continue;
-      const values = DerElement.expect(attribute.children[1], 0x31, 'Attribute.attrValues');
-      if (values.children.length !== 1) {
-        throw new DerError(KernelTexts.get('rfc3161Verifier.messageDigestOf.error.2'));
-      }
-      return DerElement.expect(values.children[0], 0x04, 'messageDigest').octetString();
-    }
-    throw new DerError(KernelTexts.get('rfc3161Verifier.messageDigestOf.error.3'));
-  }
-
-  /**
-   * 把 signedAttrs 还原为**签名输入**（DER `SET OF Attribute`，tag 0x31）。
-   *
-   * CMS 规定：signedAttrs 的签名覆盖其 DER 编码，但 SignerInfo 里该字段以
-   * `[0] IMPLICIT`（0xA0）出现；签名输入必须把标签换回 SET（0x31），内容不变。
-   * @param signedAttrs signedAttrs 元素。
-   * @returns 用于 verify 的字节。
-   * @throws DerError 不是 [0] 构造集时抛出。
-   */
-  private static signedAttrsBytes(signedAttrs: DerElement): Buffer {
-    if (!signedAttrs.isContext(0) || !signedAttrs.constructed) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.signedAttrsBytes.error.1'));
-    }
-    return Buffer.concat([
-      Buffer.from([0x31]),
-      Rfc3161Verifier.derLength(signedAttrs.content.length),
-      signedAttrs.content,
-    ]);
-  }
-
-  /**
-   * DER 长度头（最小编码：< 128 用单字节，否则长式）。
-   * @param length 内容长度。
-   * @returns 长度头字节。
-   */
-  private static derLength(length: number): Buffer {
-    if (length < 0x80) return Buffer.from([length]);
-    const bytes: number[] = [];
-    let value = length;
-    while (value > 0) {
-      bytes.unshift(value & 0xff);
-      value = Math.floor(value / 256);
-    }
-    return Buffer.from([0x80 | bytes.length, ...bytes]);
-  }
-
-  /**
-   * 用信任输入解析出公钥与指纹。
-   * @param trust 信任输入。
-   * @returns 公钥 + 指纹。
-   * @throws Error 信任材料不可解析时抛出（调用处转成 `untrusted`）。
-   */
-  private static resolveTrust(trust: Rfc3161TrustInput): TrustMaterial {
-    if (trust.kind === 'spki') {
-      if (trust.publicKeyPem.trim() === '') {
-        throw new DerError(KernelTexts.get('rfc3161Verifier.resolveTrust.error.1'));
-      }
-      const key = createPublicKey({ key: trust.publicKeyPem, format: 'pem' });
-      return { key, fingerprint: Rfc3161Verifier.fingerprintOf(key) };
-    }
-    if (trust.kind === 'certificate') {
-      if (trust.certificatePem.trim() === '') {
-        throw new DerError(KernelTexts.get('rfc3161Verifier.resolveTrust.error.2'));
-      }
-      const certificate = new X509Certificate(trust.certificatePem);
-      return {
-        key: certificate.publicKey,
-        fingerprint: Rfc3161Verifier.fingerprintOf(certificate.publicKey),
-      };
-    }
-    throw new DerError(KernelTexts.get('rfc3161Verifier.resolveTrust.error.3'));
-  }
-
-  /**
-   * 公钥指纹：SPKI DER 的 SHA-256（冒号大写十六进制，形如 X.509 fingerprint）。
-   * @param key 公钥。
-   * @returns 指纹文本。
-   */
-  private static fingerprintOf(key: KeyObject): string {
-    const exported = key.export({ type: 'spki', format: 'der' });
-    const bytes = Buffer.isBuffer(exported) ? exported : Buffer.from(exported);
-    const hex = createHash('sha256').update(bytes).digest('hex').toUpperCase();
-    const pairs: string[] = [];
-    for (let index = 0; index < hex.length; index += 2) {
-      pairs.push(hex.slice(index, index + 2));
-    }
-    return pairs.join(':');
-  }
-
-  /**
-   * CMS 签名验证（node:crypto；异常一律视为验证失败）。
-   * @param algorithm 签名算法。
-   * @param data 签名覆盖的字节。
-   * @param key 信任公钥。
-   * @param signature 签名字节。
-   * @returns 是否验证通过。
-   */
-  private static verifySignature(
-    algorithm: Rfc3161SignatureAlgorithm,
-    data: Buffer,
-    key: KeyObject,
-    signature: Buffer,
-  ): boolean {
-    try {
-      return cryptoVerify(algorithm.hash, data, key, signature);
-    } catch {
-      return false;
-    }
   }
 
   /**
@@ -1210,13 +882,6 @@ export class Rfc3161Verifier {
       problems: draft.problems,
     };
   }
-
-  /**
-   * status 数值 → 名称。
-   * @param status PKIStatusInfo.status。
-   * @returns 名称（未知值给 `unknown(N)`，不伪造）。
-   */
-  private static statusNameOf(status: number): string {
-    return Rfc3161Verifier.STATUS_NAMES[status] ?? `unknown(${String(status)})`;
-  }
 }
+
+

@@ -1,21 +1,28 @@
-import { jsonRpc, PendingRequests, Logger } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc, KernelTexts, PendingRequests } from '../../kernel/protocolsSupport.ts';
 import type { RpcMessage, RpcNotification, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
-import { McpTraceContext, type McpTraceCarrier } from './mcpTraceContext.ts';
+import type { McpTraceCarrier } from './mcpTraceContext.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
-import type { McpInputHandler, McpInputRequest } from '../../contracts/ports/mcp/mcpInputHandler.ts';
+import type { McpInputHandler } from '../../contracts/ports/mcp/mcpInputHandler.ts';
 import type {
   McpCallToolResult,
   McpClientCapabilities,
   McpInitializeResult,
-  McpInputResponses,
   McpPromptDescriptor,
   McpResourceContent,
   McpResourceDescriptor,
   McpSubscriptionFilter,
   McpToolDescriptor,
 } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
+import { McpMrtrAnswers } from './mcpMrtrAnswers.ts';
+import { McpStatelessRequestMeta } from './mcpStatelessRequestMeta.ts';
+import {
+  McpStatelessSubscriptions,
+  type McpSubscription,
+  type McpSubscriptionHandlers,
+} from './mcpStatelessSubscriptions.ts';
+
+export type { McpSubscription, McpSubscriptionHandlers } from './mcpStatelessSubscriptions.ts';
 
 /** v2 客户端选项。 */
 export interface McpStatelessClientOptions {
@@ -33,41 +40,6 @@ export interface McpStatelessClientOptions {
   readonly tracePropagation?: boolean | undefined;
 }
 
-/** 订阅回调。 */
-export interface McpSubscriptionHandlers {
-  /** 收到该订阅的通知（ack 之后的业务通知）。 */
-  readonly onNotification?: ((notification: RpcNotification) => void) | undefined;
-  /** 服务端优雅关闭订阅（收到完成响应）。 */
-  readonly onClose?: ((result: unknown) => void) | undefined;
-}
-
-/** 已建立的订阅句柄。 */
-export interface McpSubscription {
-  /** subscriptionId（listen 请求的 JSON-RPC id）。 */
-  readonly id: number | string;
-  /** 服务端 ack 的过滤条件（可能比请求的少）。 */
-  readonly acknowledged: McpSubscriptionFilter;
-  /**
-   * 结束订阅（发 `notifications/cancelled`）。
-   * @returns 无返回值。
-   */
-  close(): void;
-}
-
-/** 在途订阅（ack 前的 Promise 与定时器）。 */
-interface PendingSubscription {
-  /** ack 兑现器。 */
-  readonly resolve: (filter: McpSubscriptionFilter) => void;
-  /** ack 失败器。 */
-  readonly reject: (error: Error) => void;
-  /** ack 超时定时器。 */
-  readonly timer: ReturnType<typeof setTimeout>;
-  /** 订阅回调。 */
-  readonly handlers: McpSubscriptionHandlers;
-  /** 是否已结束。 */
-  closed: boolean;
-}
-
 /**
  * MCP 2026-07-28 无状态客户端。
  *
@@ -79,8 +51,12 @@ interface PendingSubscription {
 export class McpStatelessClient implements McpClientPort {
   /** 请求 id → 等待中的响应处理器（普通请求）。 */
   private readonly pending = new PendingRequests<number, RpcResponse>();
-  /** subscriptionId → 在途订阅。 */
-  private readonly subscriptions = new Map<string, PendingSubscription>();
+  /** 每请求 `_meta` 构造器（协议版本 / 客户端信息 / 能力 / trace）。 */
+  private readonly meta: McpStatelessRequestMeta;
+  /** 订阅回路（listen / ack / 通知 / 取消）。 */
+  private readonly subscriptions: McpStatelessSubscriptions;
+  /** MRTR 输入请求解码与回答收集。 */
+  private readonly answers: McpMrtrAnswers;
   /** 下一个 JSON-RPC id（普通请求与订阅共用，保证不重复）。 */
   private nextId = 1;
   /** 是否已关闭（关闭后拒绝新请求）。 */
@@ -90,6 +66,20 @@ export class McpStatelessClient implements McpClientPort {
    * @param options 传输与客户端元信息。
    */
   public constructor(private readonly options: McpStatelessClientOptions) {
+    this.meta = new McpStatelessRequestMeta({
+      clientName: options.clientName,
+      clientVersion: options.clientVersion,
+      clientCapabilities: options.clientCapabilities,
+      inputHandler: options.inputHandler,
+      trace: options.trace,
+      tracePropagation: options.tracePropagation,
+    });
+    this.answers = new McpMrtrAnswers(options.inputHandler);
+    this.subscriptions = new McpStatelessSubscriptions(
+      options.transport,
+      this.meta,
+      options.timeoutMs ?? 10_000,
+    );
     options.transport.onMessage((message) => this.handle(message));
   }
 
@@ -101,14 +91,7 @@ export class McpStatelessClient implements McpClientPort {
   public close(reason = KernelTexts.get('mcpStatelessClient.close.text.1')): void {
     this.closed = true;
     this.pending.failAll(new Error(reason));
-    for (const [key, subscription] of this.subscriptions) {
-      this.subscriptions.delete(key);
-      clearTimeout(subscription.timer);
-      if (!subscription.closed) {
-        subscription.closed = true;
-        subscription.reject(new Error(reason));
-      }
-    }
+    this.subscriptions.failAll(reason);
   }
 
   /**
@@ -165,13 +148,13 @@ export class McpStatelessClient implements McpClientPort {
       requestState?: string;
     };
     for (let round = 0; round < 3 && result.resultType === 'input_required'; round += 1) {
-      const requests = McpStatelessClient.inputRequestsOf(result.inputRequests);
+      const requests = McpMrtrAnswers.requestsOf(result.inputRequests);
       if (requests.length === 0 && result.requestState === undefined) {
         throw new Error(
           'MCP_INPUT_REQUIRED: ' + KernelTexts.get('mcpStatelessClient.callTool.error.1'),
         );
       }
-      const responses = await this.answersOf(requests);
+      const responses = await this.answers.responsesFor(requests);
       const retry: Record<string, unknown> = {
         name,
         arguments: args,
@@ -197,74 +180,6 @@ export class McpStatelessClient implements McpClientPort {
   }
 
   /**
-   * 把输入请求交给宿主回答器并构造线缆形状的回答映射。
-   * @param requests 输入请求列表。
-   * @returns 回答映射；请求为空且无 state 时为 undefined。
-   */
-  private async answersOf(
-    requests: readonly McpInputRequest[],
-  ): Promise<McpInputResponses | undefined> {
-    if (requests.length === 0) return undefined;
-    const handler = this.options.inputHandler;
-    if (handler === undefined) {
-      throw new Error(
-        'MCP_INPUT_REQUIRED: ' + KernelTexts.get('mcpStatelessClient.answersOf.error.1') +
-          KernelTexts.get('mcpStatelessClient.answersOf.error.2'),
-      );
-    }
-    const responses = await handler.resolve(requests);
-    const answered = new Set(responses.map((response) => response.id));
-    const missing = requests.filter((request) => !answered.has(request.id));
-    if (missing.length > 0) {
-      throw new Error(
-        'MCP_INPUT_REQUIRED: ' + KernelTexts.get('mcpStatelessClient.answersOf.error.3', { arg0: String(missing.map((request) => request.id).join(', ')) }),
-      );
-    }
-    return McpStatelessClient.responsesMapOf(responses);
-  }
-
-  /**
-   * 把 server 的 `inputRequests` 收敛为带 id 的请求列表（兼容对象映射与旧数组形态）。
-   * @param raw 原始值。
-   * @returns 请求列表。
-   */
-  private static inputRequestsOf(raw: unknown): readonly McpInputRequest[] {
-    if (Array.isArray(raw)) {
-      return raw.map((entry, index) => McpStatelessClient.inputRequestOf(String(index), entry));
-    }
-    if (typeof raw !== 'object' || raw === null) return [];
-    return Object.entries(raw as Record<string, unknown>).map(([id, entry]) =>
-      McpStatelessClient.inputRequestOf(id, entry),
-    );
-  }
-
-  /**
-   * 单条输入请求 → 客户端视图。
-   * @param fallbackId 映射键/序号。
-   * @param entry 原始请求对象。
-   * @returns 输入请求。
-   */
-  private static inputRequestOf(fallbackId: string, entry: unknown): McpInputRequest {
-    const record =
-      typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {};
-    const params =
-      typeof record['params'] === 'object' && record['params'] !== null
-        ? (record['params'] as Record<string, unknown>)
-        : record;
-    const idCandidate = record['id'] ?? record['requestId'] ?? record['key'] ?? fallbackId;
-    const id =
-      typeof idCandidate === 'string' && idCandidate !== '' ? idCandidate : String(fallbackId);
-    const promptCandidate = params['prompt'] ?? params['message'] ?? params['description'];
-    return {
-      id,
-      ...(typeof promptCandidate === 'string' && promptCandidate !== ''
-        ? { prompt: promptCandidate }
-        : {}),
-      raw: entry,
-    };
-  }
-
-  /**
    * 打开 `subscriptions/listen` 长生命周期订阅。
    * @param filter 订阅的过滤条件。
    * @param handlers 通知/关闭回调（可选）。
@@ -277,36 +192,7 @@ export class McpStatelessClient implements McpClientPort {
     if (this.closed) throw new Error(KernelTexts.get('mcpStatelessClient.listen.error.1'));
     const id = this.nextId;
     this.nextId += 1;
-    const key = McpStatelessClient.keyOf(id);
-    const ack = new Promise<McpSubscriptionFilter>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.subscriptions.delete(key);
-        reject(new Error(KernelTexts.get('mcpStatelessClient.timer.text.1', { arg0: String(id) })));
-      }, this.options.timeoutMs ?? 10_000);
-      timer.unref?.();
-      this.subscriptions.set(key, {
-        resolve,
-        reject,
-        timer,
-        handlers,
-        closed: false,
-      });
-    });
-    this.options.transport.send({
-      jsonrpc: '2.0',
-      id,
-      method: McpProtocol.METHOD_SUBSCRIPTIONS_LISTEN,
-      params: {
-        notifications: { ...filter },
-        _meta: this.metaOf(),
-      },
-    } satisfies RpcMessage);
-    const acknowledged = await ack;
-    return {
-      id,
-      acknowledged,
-      close: () => this.closeSubscription(id),
-    };
+    return this.subscriptions.open(id, filter, handlers);
   }
 
   /**
@@ -386,24 +272,6 @@ export class McpStatelessClient implements McpClientPort {
   }
 
   /**
-   * 关闭一条订阅（发 `notifications/cancelled`）。
-   * @param id subscriptionId。
-   * @returns 无返回值。
-   */
-  private closeSubscription(id: number | string): void {
-    const key = McpStatelessClient.keyOf(id);
-    const subscription = this.subscriptions.get(key);
-    if (subscription !== undefined) {
-      this.subscriptions.delete(key);
-      clearTimeout(subscription.timer);
-      subscription.closed = true;
-    }
-    this.options.transport.send(
-      jsonRpc.notify(McpProtocol.NOTIFICATION_CANCELLED, { requestId: id }),
-    );
-  }
-
-  /**
    * 发送 v2 请求：params 自动带 `_meta`（协议版本 + 客户端信息 + 能力 + trace）。
    * @param method 方法名。
    * @param params 业务参数。
@@ -426,54 +294,13 @@ export class McpStatelessClient implements McpClientPort {
         jsonrpc: '2.0',
         id: requestId,
         method,
-        params: { ...params, _meta: this.metaOf() },
+        params: { ...params, _meta: this.meta.build() },
       } satisfies RpcMessage);
     });
     if (response.error !== undefined) {
       throw new Error(KernelTexts.get('mcpStatelessClient.request.error.2', { arg0: String(response.error.code), arg1: String(response.error.message) }));
     }
     return response.result;
-  }
-
-  /**
-   * 构造每请求 `_meta`（协议版本、客户端信息、能力、trace）。
-   * @returns `_meta` 对象。
-   */
-  private metaOf(): Record<string, unknown> {
-    const meta: Record<string, unknown> = {
-      [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2,
-      [McpProtocol.META_CLIENT_INFO]: {
-        name: this.options.clientName ?? 'omniharness',
-        version: this.options.clientVersion ?? '0.2.0',
-      },
-      [McpProtocol.META_CLIENT_CAPABILITIES]: this.capabilitiesOf(),
-    };
-    const carrier = this.traceOf();
-    return carrier === undefined ? meta : McpTraceContext.inject(meta, carrier);
-  }
-
-  /**
-   * 客户端能力（显式配置优先；否则有 inputHandler 时声明 elicitation）。
-   * @returns 能力声明。
-   */
-  private capabilitiesOf(): McpClientCapabilities {
-    if (this.options.clientCapabilities !== undefined) return this.options.clientCapabilities;
-    return this.options.inputHandler === undefined ? {} : { elicitation: {} };
-  }
-
-  /**
-   * 取本次请求的 trace 载体。
-   * @returns 载体；显式关闭传播时为 undefined。
-   */
-  private traceOf(): McpTraceCarrier | undefined {
-    if (this.options.tracePropagation === false) return undefined;
-    const configured = this.options.trace;
-    if (typeof configured === 'function') return configured();
-    if (configured !== undefined) return configured;
-    const current = McpTraceContext.current();
-    if (current !== undefined) return current;
-    const existing = Logger.currentTrace();
-    return existing === undefined ? McpTraceContext.root() : McpTraceContext.fromTraceId(existing);
   }
 
   /**
@@ -487,75 +314,17 @@ export class McpStatelessClient implements McpClientPort {
       // 服务端会一直等响应。本客户端不实现反向能力，但必须**明确拒绝**（JSON-RPC -32601），
       // 让对端立即失败而不是悬挂。
       this.options.transport.send(
-        jsonRpc.errorResponse(message.id, -32601, KernelTexts.get('mcpStatelessClient.handle.text.1', { arg0: String(message.method) })),
+        jsonRpc.errorResponse(message.id, McpProtocol.ERROR_METHOD_NOT_FOUND, KernelTexts.get('mcpStatelessClient.handle.text.1', { arg0: String(message.method) })),
       );
       return;
     }
     if (!('id' in message)) {
-      this.handleNotification(message as RpcNotification);
+      this.subscriptions.acceptNotification(message as RpcNotification);
       return;
     }
-    const key = McpStatelessClient.keyOf(message.id);
-    const subscription = this.subscriptions.get(key);
-    if (subscription !== undefined) {
-      this.subscriptions.delete(key);
-      clearTimeout(subscription.timer);
-      subscription.closed = true;
-      subscription.handlers.onClose?.((message as RpcResponse).result);
-      return;
-    }
+    const response = message as RpcResponse;
+    if (this.subscriptions.acceptResponse(response)) return;
     const handler = this.pending.take(Number(message.id));
-    if (handler !== undefined) handler.resolve(message as RpcResponse);
-  }
-
-  /**
-   * 处理通知：ack 兑现订阅，其余按 subscriptionId 回调。
-   * @param message 通知。
-   * @returns 无返回值。
-   */
-  private handleNotification(message: RpcNotification): void {
-    const params = message.params ?? {};
-    const meta = params['_meta'];
-    const subscriptionId =
-      typeof meta === 'object' && meta !== null
-        ? (meta as Record<string, unknown>)[McpProtocol.META_SUBSCRIPTION_ID]
-        : undefined;
-    if (typeof subscriptionId !== 'number' && typeof subscriptionId !== 'string') return;
-    const subscription = this.subscriptions.get(McpStatelessClient.keyOf(subscriptionId));
-    if (subscription === undefined) return;
-    if (message.method === McpProtocol.NOTIFICATION_SUBSCRIPTIONS_ACKNOWLEDGED) {
-      clearTimeout(subscription.timer);
-      const filter = params['notifications'];
-      subscription.resolve(
-        typeof filter === 'object' && filter !== null ? (filter as McpSubscriptionFilter) : {},
-      );
-      return;
-    }
-    subscription.handlers.onNotification?.(message);
-  }
-
-  /**
-   * Map 键（数字/字符串 id 不混淆）。
-   * @param id 请求 id。
-   * @returns Map 键。
-   */
-  private static keyOf(id: number | string): string {
-    return `${typeof id}:${String(id)}`;
-  }
-
-  private static responsesMapOf(
-    responses: readonly { readonly id: string; readonly value: unknown }[],
-  ): McpInputResponses {
-    const out: Record<string, unknown> = {};
-    for (const response of responses) {
-      const value = response.value;
-      out[response.id] =
-        typeof value === 'object' &&
-        value !== null &&
-        typeof (value as { readonly action?: unknown }).action === 'string'
-          ? value
-          : { action: 'accept', content: { answer: value } };
-    }
-    return out;
+    if (handler !== undefined) handler.resolve(response);
   }
 }

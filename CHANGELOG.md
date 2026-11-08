@@ -22,7 +22,7 @@
 - **MCP 默认连接器**：`McpServersBridge` 缺省从 `SdkMcpConnector` 改为 `SdkPreferredMcpConnector`
   （SDK 优先；stdio 失败回落手写 `mcpConnector`，后者支持 2026-07-28 无状态协商）。
 - **覆盖率地板**：全局 58/58/73/71 → 60/60/73/72（新基线 60.91/73.66/72.85/60.91）。
-- 测试规模：237 文件 / 1145 用例 → **248 文件 / 1199 用例**。
+- 测试规模：237 文件 / 1145 用例 → **248 文件 / 1200 用例**。
 - **固定文案配置化（全量）**：新增 `TextCatalog`（加载 / 形状校验 / `{name}` 渲染一份实现）与
   `KernelTexts`，把 `src/**` 内 **3,235 处**中文文案（含工具结果、协议报错、校验诊断、
   `throw` 文案）外置到 `defaults/kernel-texts.json`（**2,255 键**，`模块.上下文.类别.序号`；
@@ -32,11 +32,17 @@
   判据：`kernelTexts.test.ts` 全仓扫描 **1,097 文件 / 0 残留**；`reportTexts` / `toolExposureLexicon` /
   `toolResultTexts` 渲染逐字。仅 39 处保留在代码里（配置加载器自举报错 34 + 浏览器 bundle 5），
   原因与复审口径见 [docs/AUDIT-2026-11-08-TEXTS.md](docs/AUDIT-2026-11-08-TEXTS.md)。
-- **上帝类重构**：`ContextCompactor` 抽出 `CompactionStateCodec`（指纹 / 游标编解码，压缩器
-  825→704 行、21→16 方法）；压缩标记收敛到 `contracts/ports/context/compactionMarker.ts` 单一来源
-  （删除 `projectSession` 的重复字面量）；`Rfc3161Verifier.verify` 抽出 `checkNonce` / `checkTime`
-  阶段（最大方法 404→321 行）；AST 去重 `String(String(x))` 361 处 / 117 文件。新增
-  `npm run god:report` 可复现巡检，Top 与下一批候选见
+- **上帝类重构（两轮，闭环到 0 超预算）**：`ContextCompactor`→`CompactionStateCodec`（825→704 行、
+  21→16 方法）；`ConfigError`→`ConfigFieldGuard` + `configFieldSpecs`（23→12 方法）；
+  `LongHorizonProtocol`→`LongHorizonStateStore`（25→16）；`Rfc3161Verifier`→`Rfc3161TokenParser` +
+  `Rfc3161TrustResolver` + 三个阶段方法（973→671 行、23→13、最大方法 404→148）；
+  `ResponsesModel`→`ResponsesStreamAccumulator`（25→17）；`McpStatelessClient`→
+  `McpStatelessSubscriptions` / `McpMrtrAnswers` / `McpStatelessRequestMeta`（22→12）；
+  `TemporalFactGraph`→四个协作类（23→12）；`OmniKernelAssembler.assemble` 189→116；
+  `SessionRecorder`→`SessionRetrievalIndex`（23→19）；`FileLock`/`SessionProjector` 小步收敛。
+  压缩标记收敛到 `contracts/ports/context/compactionMarker.ts` 单一来源；AST 去重
+  `String(String(x))` 361 处 / 117 文件。`npm run god:report -- --check`：**744 类 0 超预算**
+  （唯一白名单是纯文案 facade `HarnessTexts`），见
   [docs/AUDIT-2026-11-09-GOD-CLASSES.md](docs/AUDIT-2026-11-09-GOD-CLASSES.md)。
 
 ### Fixed

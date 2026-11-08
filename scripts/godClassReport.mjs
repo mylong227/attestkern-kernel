@@ -16,6 +16,17 @@ import { SourceGraph } from './lib/sourceGraph.mjs';
 /** 上帝类阈值。 */
 const BUDGETS = { lines: 700, methods: 20, methodLines: 150 };
 
+/**
+ * 白名单：**纯文案/常量目录 facade**。每个方法只是一个分域 typed accessor，没有分支/状态，
+ * 拆成多个类只会让调用点更碎；不计入方法数预算（仍打印度量供审阅）。
+ */
+const EXEMPT = new Map([
+  [
+    'src/kernel/util/harnessTexts.ts#HarnessTexts',
+    '纯文案目录 facade：每个方法是一个分域 typed accessor，无复杂度',
+  ],
+]);
+
 export class GodClassReport {
   constructor() {
     throw new Error('GodClassReport 是纯静态类');
@@ -98,6 +109,28 @@ export class GodClassReport {
   }
 
   /**
+   * 报告一行。
+   *
+   * @param {object} row 类度量。
+   * @param {string[]} hits 超预算项。
+   * @returns {string} 行文本。
+   */
+  static lineOf(row, hits) {
+    const key = `${row.file}#${row.name}`;
+    const exempt = EXEMPT.get(key);
+    const suffix =
+      exempt !== undefined
+        ? `  [exempt: ${exempt}]`
+        : hits.length > 0
+          ? `  [${hits.join(', ')}]`
+          : '';
+    return (
+      `${String(row.lines).padStart(4)}L ${String(row.methods).padStart(2)}m/${String(row.publicMethods).padStart(2)}pub ` +
+      `max=${`${row.maxMethod.name}:${String(row.maxMethod.lines)}`.padEnd(22)} ${row.file}  ${row.name}${suffix}`
+    );
+  }
+
+  /**
    * CLI 入口。
    *
    * @param {readonly string[]} argv 参数（`--top=N`）。
@@ -108,19 +141,18 @@ export class GodClassReport {
     const top = topArg === undefined ? 30 : Number(topArg.slice('--top='.length));
     const check = argv.includes('--check');
     const rows = GodClassReport.scan(resolve('.'));
+    const rowsToCheck = check ? rows : rows.slice(0, top);
     let over = 0;
-    for (const row of rows.slice(0, top)) {
+    for (const row of rowsToCheck) {
       const hits = GodClassReport.violations(row);
-      if (hits.length > 0) over += 1;
-      console.log(
-        `${String(row.lines).padStart(4)}L ${String(row.methods).padStart(2)}m/${String(row.publicMethods).padStart(2)}pub ` +
-          `max=${`${row.maxMethod.name}:${String(row.maxMethod.lines)}`.padEnd(22)} ${row.file}  ${row.name}` +
-          `${hits.length > 0 ? `  [${hits.join(', ')}]` : ''}`,
-      );
+      const exempt = EXEMPT.has(`${row.file}#${row.name}`);
+      if (hits.length > 0 && !exempt) over += 1;
+      console.log(GodClassReport.lineOf(row, hits));
     }
     console.log(
-      `\n[god:report] ${String(rows.length)} 个类；Top ${String(top)} 中超预算 ${String(over)} 个；` +
-        `预算 = 类 ≤${String(BUDGETS.lines)} 行 / 方法 ≤${String(BUDGETS.methods)} / 单方法 ≤${String(BUDGETS.methodLines)} 行`,
+      `\n[god:report] ${String(rows.length)} 个类；扫描 ${String(rowsToCheck.length)} 个；` +
+        `超预算 ${String(over)} 个；预算 = 类 ≤${String(BUDGETS.lines)} 行 / 方法 ≤${String(BUDGETS.methods)} / ` +
+        `单方法 ≤${String(BUDGETS.methodLines)} 行（文案 facade 白名单 ${String(EXEMPT.size)} 个）`,
     );
     return check && over > 0 ? 1 : 0;
   }

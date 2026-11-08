@@ -12,16 +12,16 @@ import { ModelRequestGuard } from './modelRequestGuard.ts';
 import { RequestStallGuard } from './requestStallGuard.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelResponseShape } from './modelResponseShape.ts';
-import { sseParser, type SseEvent } from './sseParser.ts';
-import { SseFrames } from './sseFrames.ts';
+import { sseParser } from './sseParser.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
 import { log } from '../../util/logger.ts';
 import { ModelResponseFormats } from './modelResponseFormats.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ResponsesInput } from './responsesInput.ts';
+import { ResponsesStreamAccumulator } from './responsesStreamAccumulator.ts';
+import type { ResponsesOutputItem, ResponsesResponse } from './responsesTypes.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
-import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
@@ -46,26 +46,6 @@ export interface ResponsesConfig {
    * 优先级 本字段 > 环境变量 `OMNI_MODEL_REQUEST_TIMEOUT_MS` > 库级默认；`<=0` 关闭空闲超时。
    */
   readonly requestTimeoutMs?: number | undefined;
-}
-
-/** 流式累积状态。 */
-interface StreamState {
-  readonly text: string[];
-  completed: ResponsesResponse | undefined;
-  /** 流内 function_call 项的工具参数累积（`onToolInput` 渐进渲染用；终态仍以 completed 为准）。 */
-  readonly toolInputs: ResponsesStreamToolInput[];
-}
-
-/** 一个流内 function_call 项的参数累积槽位。 */
-interface ResponsesStreamToolInput {
-  /** 输出项 id（`item.id`，delta 事件用 `item_id` 对应）。 */
-  itemId: string | undefined;
-  /** 工具调用 id（与后续 function_call_output 配对）。 */
-  callId: string | undefined;
-  /** 工具名。 */
-  name: string | undefined;
-  /** 已累积的参数 JSON 片段。 */
-  partial: string;
 }
 
 /**
@@ -108,7 +88,7 @@ export class ResponsesModel implements ModelPort {
    * @returns 无返回值。
    */
   public reset(): void {
-    this.lastResponseId = ResponsesModel.configPrevious(this.config);
+    this.lastResponseId = this.config.previousResponseId;
   }
 
   /** 生成响应。
@@ -175,18 +155,17 @@ export class ResponsesModel implements ModelPort {
     if (streamBody === null) {
       return this.generate(request);
     }
-    const state: StreamState = { text: [], completed: undefined, toolInputs: [] };
+    const accumulator = new ResponsesStreamAccumulator(callbacks);
     await sseParser.read(streamBody, (event) => {
       // 每个 SSE 事件块都算「有进展」：只要流持续吐字，长响应就不会被空闲超时误杀。
       guard?.touch();
-      this.handleStreamEvent(event, callbacks, state);
+      accumulator.handle(event);
     });
     // 完成性判据（2026-11-07 审计 P0）：Responses 以 response.completed / incomplete 收尾；
     // EOF 前没见过终态事件 ⇒ 连接被切断，半截输出/工具参数不得当成功。
-    StreamCompleteness.assertComplete({ terminal: state.completed !== undefined }, 'Responses');
-    return state.completed === undefined
-      ? { text: state.text.join('') }
-      : this.parseOutput(state.completed);
+    const completed = accumulator.completedOf();
+    StreamCompleteness.assertComplete({ terminal: completed !== undefined }, 'Responses');
+    return completed === undefined ? { text: accumulator.textOf() } : this.parseOutput(completed);
   }
 
   /** 构造请求端点。
@@ -435,182 +414,6 @@ export class ResponsesModel implements ModelPort {
   }
 
   /**
-   * 处理流式事件。
-   *
-   * 2026-11-08 审计 P1-7：事件类型不再只认 SSE 的 `event:` 行——Responses 官方流是
-   * 「只有 data 行」的合法形态（`event` 缺省为 `message`），旧实现按 `event.event` 分派，
-   * 数据帧全部被忽略后在 EOF 抛「流不完整」。现按 `event.event !== 'message'` ? event 名 :
-   * JSON 内的 `type` 派生 kind；无法解析的 data 帧按 `SseFrames.parse` 同一口径抛结构化
-   * `ModelCallError`（不可重试），而不是静默丢弃。
-   *
-   * 同时补齐 `onToolInput`（审计 P1-7 后半）：`response.output_item.added`（function_call）
-   * 给出 id/name，`response.function_call_arguments.delta` 给出参数增量；与 OpenAI 兼容 /
-   * Anthropic 两条通路一致地实时推送 `{id,name,partialJson}`。
-   * @param event SSE 已分帧的事件（event 名与 data 负载）。
-   * @param callbacks 流式回调集合：文本增量经 onText、工具参数增量经 onToolInput 推出。
-   * @param state 跨事件共享的累积状态：text 收集增量，completed 暂存终态响应，
-   *              toolInputs 按 output item 累积工具参数。
-   * @returns 无返回值。
-   */
-  private handleStreamEvent(event: SseEvent, callbacks: StreamCallbacks, state: StreamState): void {
-    if (event.data === '[DONE]') {
-      return;
-    }
-    const json = ResponsesModel.parseFrame(event.data);
-    const kind =
-      event.event !== 'message'
-        ? event.event
-        : typeof json['type'] === 'string'
-          ? (json['type'] as string)
-          : event.event;
-    // 流中错误事件（2026-10-03 修，审计 D3）：`error` 与 `response.failed` 负载此前被静默
-    // 丢弃，半截输出被当成成功。出现即中断流并上抛结构化错误（overloaded/限流可重试）。
-    if (kind === 'error' || kind === 'response.failed') {
-      const err = json['error'];
-      const info =
-        typeof err === 'object' && err !== null
-          ? (err as { code?: string; type?: string; message?: string })
-          : undefined;
-      throw ModelHttpErrors.streamError(
-        'Responses',
-        info?.code ?? info?.type ?? kind,
-        info?.message ?? '',
-      );
-    }
-    if (kind === 'response.output_text.delta') {
-      const delta = this.deltaOf(json);
-      if (delta !== '') {
-        callbacks.onText(delta);
-        state.text.push(delta);
-      }
-      return;
-    }
-    if (kind === 'response.output_item.added') {
-      this.handleOutputItemAdded(json, callbacks, state);
-      return;
-    }
-    if (kind === 'response.function_call_arguments.delta') {
-      this.handleFunctionArgumentsDelta(json, callbacks, state);
-      return;
-    }
-    if (kind === 'response.completed' || kind === 'response.incomplete') {
-      const response = json['response'] as ResponsesResponse | undefined;
-      if (response !== undefined) {
-        state.completed = response;
-      }
-    }
-  }
-
-  /**
-   * 提取增量文本。
-   * @param json 已解析的事件 JSON 对象。
-   * @returns 事件负载中的 delta 字符串；缺失或非字符串时为空串（调用方据此跳过空增量）。
-   */
-  private deltaOf(json: Record<string, unknown>): string {
-    const delta = json['delta'];
-    return typeof delta === 'string' ? delta : '';
-  }
-
-  /**
-   * 记录 `response.output_item.added` 里的 function_call 项并推送首个工具参数增量。
-   * @param json 已解析的事件 JSON。
-   * @param callbacks 流式回调集合（onToolInput 可选）。
-   * @param state 跨事件累积状态（toolInputs 就地追加）。
-   * @returns 无返回值（非 function_call 项直接忽略）。
-   */
-  private handleOutputItemAdded(
-    json: Record<string, unknown>,
-    callbacks: StreamCallbacks,
-    state: StreamState,
-  ): void {
-    const item = ResponsesModel.recordOf(json['item']);
-    if (item === undefined || item['type'] !== 'function_call') {
-      return;
-    }
-    const entry: ResponsesStreamToolInput = {
-      itemId: ResponsesModel.stringOf(item['id']),
-      callId: ResponsesModel.stringOf(item['call_id']),
-      name: ResponsesModel.stringOf(item['name']),
-      partial: typeof item['arguments'] === 'string' ? (item['arguments'] as string) : '',
-    };
-    state.toolInputs.push(entry);
-    callbacks.onToolInput?.({
-      id: entry.callId ?? entry.itemId,
-      name: entry.name,
-      partialJson: entry.partial,
-    });
-  }
-
-  /**
-   * 累积 `response.function_call_arguments.delta` 的参数片段并推送。
-   * @param json 已解析的事件 JSON（`item_id` 定位；缺失时回退到最近一个 function_call 项）。
-   * @param callbacks 流式回调集合（onToolInput 可选）。
-   * @param state 跨事件累积状态（toolInputs 就地更新）。
-   * @returns 无返回值（无 delta 或无对应工具项时静默跳过）。
-   */
-  private handleFunctionArgumentsDelta(
-    json: Record<string, unknown>,
-    callbacks: StreamCallbacks,
-    state: StreamState,
-  ): void {
-    const delta = this.deltaOf(json);
-    if (delta === '') {
-      return;
-    }
-    const itemId = ResponsesModel.stringOf(json['item_id']);
-    const matched = itemId === undefined ? undefined : state.toolInputs.find((e) => e.itemId === itemId);
-    const entry = matched ?? state.toolInputs[state.toolInputs.length - 1];
-    if (entry === undefined) {
-      return;
-    }
-    entry.partial += delta;
-    callbacks.onToolInput?.({
-      id: entry.callId ?? entry.itemId,
-      name: entry.name,
-      partialJson: entry.partial,
-    });
-  }
-
-  /**
-   * 解析一帧事件 data；非法 JSON / 非对象都抛结构化不可重试错误（fail-closed）。
-   *
-   * 旧实现 `parseEventJson` 静默返回 undefined 丢弃畸形帧，流会在缺帧的情况下「继续成功」；
-   * 与 `SseFrames.parse` 的口径（2026-11-07 审计 P0）不一致。
-   * @param data SSE 事件 data 负载。
-   * @returns 解析后的 JSON 对象。
-   * @throws ModelCallError data 不是合法 JSON 对象（retryable=false，消息截断到 200 字符）。
-   */
-  private static parseFrame(data: string): Record<string, unknown> {
-    const parsed = SseFrames.parse(data, 'Responses');
-    const record = ResponsesModel.recordOf(parsed);
-    if (record === undefined) {
-      throw new ModelCallError(KernelTexts.get('responsesModel.parseFrame.error.1', { arg0: String(data.slice(0, 200)) }), {
-        retryable: false,
-      });
-    }
-    return record;
-  }
-
-  /**
-   * 把未知值窄化为普通对象（排除 null / 数组 / 标量）。
-   * @param value 待窄化的值。
-   * @returns 普通对象；不满足时 undefined。
-   */
-  private static recordOf(value: unknown): Record<string, unknown> | undefined {
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
-    return value as Record<string, unknown>;
-  }
-
-  /**
-   * 把未知值窄化为非空字符串。
-   * @param value 待窄化的值。
-   * @returns 非空字符串；其它形态为 undefined。
-   */
-  private static stringOf(value: unknown): string | undefined {
-    return typeof value === 'string' && value !== '' ? value : undefined;
-  }
-
-  /**
    * 解析工具参数 JSON（统一走 `ToolArgumentParser.parseDetailed`）。
    *
    * 2026-11-08 审计 P1-6：旧实现解析失败只记温日志并回退 `{}`，**不设 `parseError`**；
@@ -633,44 +436,4 @@ export class ResponsesModel implements ModelPort {
       ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
     };
   }
-  /**
-   * configPrevious — module-level helper moved into ResponsesModel.
-   * @param {ResponsesConfig} config - config
-   * @returns {string | undefined} - result
-   */
-  private static configPrevious(config: ResponsesConfig): string | undefined {
-    return config.previousResponseId;
-  }
-}
-
-/** 取配置里的起始续接 ID。
- * @param config 适配器配置。
- * @returns 配置指定的 previousResponseId；未配置时为 undefined（开新会话）。
- */
-
-/** wire 层响应。 */
-interface ResponsesResponse {
-  readonly id: string;
-  /** 响应状态（`completed` / `incomplete` / `failed`；LR-01）。 */
-  readonly status?: string;
-  /** 未完成原因（`max_output_tokens` 表示输出被截断；LR-01）。 */
-  readonly incomplete_details?: { readonly reason?: string } | null;
-  readonly output?: readonly ResponsesOutputItem[];
-  /** token 用量（#S29）。 */
-  readonly usage?: {
-    readonly input_tokens: number;
-    readonly output_tokens: number;
-    readonly total_tokens: number;
-    readonly input_tokens_details?: { readonly cached_tokens?: number };
-  };
-}
-
-/** wire 层输出项：reasoning / message / function_call。 */
-interface ResponsesOutputItem {
-  readonly type: string;
-  readonly call_id?: string;
-  readonly name?: string;
-  readonly arguments?: string;
-  readonly summary?: readonly { readonly text: string }[];
-  readonly content?: readonly { readonly text: string }[];
 }

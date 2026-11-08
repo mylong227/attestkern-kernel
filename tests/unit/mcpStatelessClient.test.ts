@@ -265,3 +265,52 @@ test('[mcp-stateless] 错误响应转成可读异常；服务端反向请求明�
   assert.equal(rejection?.error?.code, -32601);
   client.close();
 });
+
+test('[mcp-stateless] resources/prompts/ping 映射到 v2 方法并归一结果', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport, timeoutMs: 1_000 });
+
+  const resources = client.listResources();
+  let request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_RESOURCES_LIST);
+  transport.respond(request?.id ?? 1, {
+    resources: [{ uri: 'file:///a', name: 'a', mimeType: 'text/plain' }],
+  });
+  assert.equal((await resources)[0]?.uri, 'file:///a');
+
+  const read = client.readResource('file:///a');
+  request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_RESOURCES_READ);
+  assert.equal(request?.params?.['uri'], 'file:///a');
+  transport.respond(request?.id ?? 2, {
+    contents: [{ uri: 'file:///a', mimeType: 'text/plain', text: 'hi' }],
+  });
+  assert.deepEqual(await read, { uri: 'file:///a', mimeType: 'text/plain', text: 'hi' });
+
+  const prompts = client.listPrompts();
+  request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_PROMPTS_LIST);
+  transport.respond(request?.id ?? 3, { prompts: [{ name: 'p', description: 'd' }] });
+  assert.equal((await prompts)[0]?.name, 'p');
+
+  const prompt = client.getPrompt('p', { x: '1' });
+  request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_PROMPTS_GET);
+  assert.deepEqual(request?.params?.['arguments'], { x: '1' });
+  transport.respond(request?.id ?? 4, {
+    messages: [{ role: 'user', content: { type: 'text', text: 'hello' } }],
+  });
+  assert.equal(await prompt, 'hello');
+
+  const alive = client.ping();
+  request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_SERVER_DISCOVER);
+  transport.respond(request?.id ?? 5, {
+    protocolVersion: '2026-07-28',
+    supportedVersions: ['2026-07-28'],
+    capabilities: {},
+    serverInfo: { name: 'srv', version: '1.0.0' },
+  });
+  assert.equal(await alive, true);
+  client.close();
+});

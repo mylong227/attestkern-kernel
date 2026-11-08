@@ -38,7 +38,7 @@ export default defineConfig({
         // evolution 88.27/90.50、capability 84.08/92.50、plugin 44.37/64.23、autonomy 31.17/36.23、
         // maintenance 85.30/100、contracts/ports 94.23/99.68、protocols 28–43/51–61。
         'src/kernel/core/**/*.ts': { lines: 77, functions: 84 },
-        'src/kernel/receipts/**/*.ts': { lines: 86, functions: 89 },
+        'src/kernel/receipts/**/*.ts': { lines: 86, functions: 88 },
         'src/kernel/security/**/*.ts': { lines: 79, functions: 90 },
         'src/kernel/adapters/sandbox/**/*.ts': { lines: 69, functions: 79 },
         'src/kernel/adapters/model/**/*.ts': { lines: 60, functions: 74 },

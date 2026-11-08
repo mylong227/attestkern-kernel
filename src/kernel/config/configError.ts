@@ -8,8 +8,13 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { FileConfig } from './configFile.ts';
 import type { SkillEntry } from '../skill/skill.ts';
-import { MODEL_ADAPTER_IDS } from '../../contracts/ports/model/modelAdapterId.ts';
-import { REASONING_EFFORTS } from '../../contracts/ports/model/reasoningEffort.ts';
+import {
+  BOOLEAN_FIELDS,
+  ENUM_VALUES,
+  NUMBER_FIELDS,
+  STRING_FIELDS,
+  ZERO_ALLOWED_FIELDS,
+} from './configFieldSpecs.ts';
 import { OmniError, ErrorCode } from '../../contracts/errors/omniError.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -36,84 +41,6 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 export class ConfigError extends OmniError {
   public constructor(message: string) {
     super(ErrorCode.CONFIG_ERROR, KernelTexts.get('configError.constructor.text.1', { arg0: String(message) }));
-  }
-
-  /**
-   * validateEnumFields — module-level helper moved into ConfigError.
-   * @param {FileConfig} cfg - cfg
-   * @returns {void} - result
-   */
-  public static validateEnumFields(cfg: FileConfig): void {
-    for (const [field, allowed] of Object.entries(ENUM_VALUES)) {
-      const value = (cfg as Record<string, unknown>)[field];
-      if (value === undefined) {
-        continue;
-      }
-      if (typeof value !== 'string' || !allowed.includes(value)) {
-        throw new ConfigError(
-          KernelTexts.get('configError.validateEnumFields.error.1', { arg0: String(field), arg1: String(value), arg2: String(allowed.join(' | ')) }),
-        );
-      }
-    }
-  }
-
-  /**
-   * validateStringFields — module-level helper moved into ConfigError.
-   * @param {FileConfig} cfg - cfg
-   * @returns {void} - result
-   */
-  public static validateStringFields(cfg: FileConfig): void {
-    for (const field of STRING_FIELDS) {
-      const value = (cfg as Record<string, unknown>)[field];
-      if (value === undefined) {
-        continue;
-      }
-      if (typeof value !== 'string') {
-        throw new ConfigError(KernelTexts.get('configError.validateStringFields.error.1', { arg0: String(field), arg1: String(typeof value) }));
-      }
-    }
-  }
-
-  /**
-   * validateNumberFields — module-level helper moved into ConfigError.
-   * @param {FileConfig} cfg - cfg
-   * @returns {void} - result
-   */
-  public static validateNumberFields(cfg: FileConfig): void {
-    for (const field of NUMBER_FIELDS) {
-      const value = (cfg as Record<string, unknown>)[field];
-      if (value === undefined) {
-        continue;
-      }
-      // 个别字段 0 是**合法语义**（maxSteps：0 = 不限步数），不能按「必须为正数」一刀切。
-      const allowZero = ZERO_ALLOWED_FIELDS.has(field);
-      if (
-        typeof value !== 'number' ||
-        !Number.isFinite(value) ||
-        (allowZero ? value < 0 : value <= 0)
-      ) {
-        throw new ConfigError(
-          KernelTexts.get('configError.validateNumberFields.error.1', { arg0: String(field), arg1: String(allowZero ? KernelTexts.get('configError.validateNumberFields.text.1') : KernelTexts.get('configError.validateNumberFields.text.2')), arg2: String(value) }),
-        );
-      }
-    }
-  }
-
-  /**
-   * validateBooleanFields — module-level helper moved into ConfigError.
-   * @param {FileConfig} cfg - cfg
-   * @returns {void} - result
-   */
-  public static validateBooleanFields(cfg: FileConfig): void {
-    for (const field of BOOLEAN_FIELDS) {
-      const value = (cfg as Record<string, unknown>)[field];
-      if (value === undefined) {
-        continue;
-      }
-      if (typeof value !== 'boolean') {
-        throw new ConfigError(KernelTexts.get('configError.validateBooleanFields.error.1', { arg0: String(field), arg1: String(typeof value) }));
-      }
-    }
   }
 
   /**
@@ -388,11 +315,11 @@ export class ConfigError extends OmniError {
         throw new ConfigError(KernelTexts.get('configError.normalizeSkillEntries.error.2', { arg0: String(where) }));
       }
       const obj = entry as Record<string, unknown>;
-      const name = ConfigError.requiredText(obj['name'], `${where}.name`);
-      const description = ConfigError.requiredText(obj['description'], `${where}.description`);
-      const instructions = ConfigError.requiredText(obj['instructions'], `${where}.instructions`);
-      const tags = ConfigError.readTags(obj['tags'], `${where}.tags`);
-      const resources = ConfigError.readTextArray(obj['resources'], `${where}.resources`);
+      const name = ConfigFieldGuard.requiredText(obj['name'], `${where}.name`);
+      const description = ConfigFieldGuard.requiredText(obj['description'], `${where}.description`);
+      const instructions = ConfigFieldGuard.requiredText(obj['instructions'], `${where}.instructions`);
+      const tags = ConfigFieldGuard.readTags(obj['tags'], `${where}.tags`);
+      const resources = ConfigFieldGuard.readTextArray(obj['resources'], `${where}.resources`);
       const exclusive = obj['exclusive'];
       if (exclusive !== undefined && typeof exclusive !== 'boolean') {
         throw new ConfigError(KernelTexts.get('configError.normalizeSkillEntries.error.3', { arg0: String(where) }));
@@ -414,54 +341,13 @@ export class ConfigError extends OmniError {
   }
 
   /**
-   * 取必填非空字符串字段。
-   *
-   * @param value 原始值。
-   * @param where 诊断位置（如 `skills[0].name`）。
-   * @returns 去空白后的文本。
-   * @throws ConfigError 缺失/非字符串/全空白
-   */
-  public static requiredText(value: unknown, where: string): string {
-    if (typeof value !== 'string' || value.trim() === '') {
-      throw new ConfigError(KernelTexts.get('configError.requiredText.error.1', { arg0: String(where) }));
-    }
-    return value.trim();
-  }
-
-  /**
-   * 读取可选 `tags`（字符串数组，逐项去空白；空串项被丢弃）。
-   *
-   * @param value 原始值（undefined 表示未声明）。
-   * @param where 诊断位置。
-   * @returns 非空标签数组；未声明或全为空串时返回 undefined（不写入该键）。
-   * @throws ConfigError 非数组或含非字符串项
-   */
-  public static readTags(value: unknown, where: string): readonly string[] | undefined {
-    return ConfigError.readTextArray(value, where);
-  }
-
-  /** 读取可选字符串数组（去空白/丢空；未声明返回 undefined）。 */
-  public static readTextArray(value: unknown, where: string): readonly string[] | undefined {
-    if (value === undefined) {
-      return undefined;
-    }
-    if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
-      throw new ConfigError(KernelTexts.get('configError.readTextArray.error.1', { arg0: String(where) }));
-    }
-    const items = (value as readonly string[])
-      .map((item) => item.trim())
-      .filter((item) => item !== '');
-    return items.length > 0 ? items : undefined;
-  }
-
-  /**
    * 严格校验已归一化配置的类型与枚举（未知 key 已在 normalize 阶段拦截）。
    *
    * @param cfg 已归一化的配置
    * @throws ConfigError 任一字段族校验失败（fail-closed）
    */
   public static validateConfig(cfg: FileConfig): void {
-    for (const validate of FIELD_VALIDATORS) validate(cfg);
+    for (const validate of fieldValidators()) validate(cfg);
   }
 
   /**
@@ -591,78 +477,6 @@ export class ConfigError extends OmniError {
   }
 }
 
-/** 标准配置项及其允许值集合（用于枚举校验与未知 key 拦截）。 */
-const ENUM_VALUES: Readonly<Record<string, readonly string[]>> = {
-  // 适配器白名单来自端口层的唯一清单（`ports/model/modelAdapterId.ts`）——此前这里手写一份，
-  // 且曾漏掉 `llamacpp`（`FileConfig` 类型与 CLI 枚举都早已包含它）⇒ 配置文件里写
-  // `"modelAdapter": "llamacpp"` 被判非法（声明支持、校验拒绝），与 approval 的 'plan' 同型。
-  // 直接展开清单后，这类漂移在编译期即不可发生。
-  modelAdapter: [...MODEL_ADAPTER_IDS],
-  storageAdapter: ['memory', 'jsonl', 'sqlite'],
-  // 'plan' 是只读规划模式（写类工具一律拒绝）：`--approval plan` 与 `FileConfig.approval` 早已支持，
-  // 且运行时确有处理（cliBuildConfig 的 planMode 分支、agentRuntimeHost 的 'plan' 覆盖），
-  // 但**校验白名单漏了它** ⇒ 配置文件里写 "approval": "plan" 会被判非法（声明支持、校验拒绝）。
-  // 2026-09-19 修正：与 CLI 枚举（cliEnums.APPROVALS）和 FileConfig 类型三处对齐。
-  approval: ['auto', 'deny', 'rules', 'guardian', 'ask', 'plan'],
-  // 推理强度档位是厂商相关的（#B6 扩展，2026-09-08）：DeepSeek 7 档 / OpenAI 5 档 / Anthropic 空。
-  // 此处列并集作为"全局合法值"，保证用户在不同厂商切换时旧配置不爆 configLayer；
-  // 具体厂商的合法值由 openaiCompatibleModel.bodyOf 在拼 wire 时再次校验，
-  // 不在该厂商列表里的值会被清空（避免端点 400 "unknown variant"）。
-  reasoning: [...REASONING_EFFORTS],
-  sandbox: [
-    'passthrough',
-    'policy',
-    'restricted',
-    'windows-native',
-    'landlock',
-    'seatbelt',
-    'bwrap',
-    'unshare',
-    'wsl-bwrap',
-    // P2-2：容器沙箱（可选档、非默认；运行时/镜像由外部安装，缺任一即 fail-closed）。
-    'container',
-  ],
-  escalation: ['deny', 'ask', 'auto'],
-  elevatedSandbox: ['passthrough', 'policy', 'restricted'],
-  // 界面语言（Web UI 设置「外观」栏切换，随配置落用户级 omniharness.json）。
-  locale: ['zh', 'en'],
-  // 聊天模式（Web UI 设置「常规」栏切换）：queue=任务中发送排队 / steer=插话或开新任务。
-  chatMode: ['queue', 'steer'],
-  // P5：成本预算耗尽行为（'fail' 硬阻断 / 'warn' 软预算仅观测）。
-  costBudgetOnExceed: ['fail', 'warn'],
-};
-
-/** 允许的字符串字段（非枚举、非数字）。 */
-const STRING_FIELDS: ReadonlySet<string> = new Set([
-  'baseUrl',
-  'apiKey',
-  'apiKeyDpapi',
-  'model',
-  'storageDir',
-  'workspace',
-  'pluginProfile',
-  'extends',
-]);
-
-/** 允许的数字字段。 */
-const NUMBER_FIELDS: ReadonlySet<string> = new Set([
-  'maxSteps',
-  'modelCircuitBreakerThreshold',
-  'modelCircuitBreakerOpenMs',
-  // P5：成本预算（USD）与软阈值比例（相对硬预算，0<r≤1）。
-  'costBudgetUsd',
-  'costBudgetSoftRatio',
-]);
-
-/** 允许 **0** 的数值字段（0 有明确语义，不是「没配」）。 */
-const ZERO_ALLOWED_FIELDS: ReadonlySet<string> = new Set(['maxSteps']);
-
-/** 允许的布尔字段。 */
-const BOOLEAN_FIELDS: ReadonlySet<string> = new Set([
-  'longTermMemoryEncryption',
-  'modelCircuitBreaker',
-]);
-
 /** 已知标准 key 全集（未知 key 一律报错）。 */
 const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   ...Object.keys(ENUM_VALUES),
@@ -738,11 +552,11 @@ const ENV_MAP: Readonly<Record<string, string>> = {
   OMNIHARNESS_MAX_STEPS: 'maxSteps',
 };
 
-const FIELD_VALIDATORS: ReadonlyArray<(cfg: FileConfig) => void> = [
-  ConfigError.validateEnumFields,
-  ConfigError.validateStringFields,
-  ConfigError.validateNumberFields,
-  ConfigError.validateBooleanFields,
+const fieldValidators = (): ReadonlyArray<(cfg: FileConfig) => void> => [
+  ConfigFieldGuard.validateEnumFields,
+  ConfigFieldGuard.validateStringFields,
+  ConfigFieldGuard.validateNumberFields,
+  ConfigFieldGuard.validateBooleanFields,
   ConfigError.validateMcpServers,
   ConfigError.validateWorkspaces,
   ConfigError.validateModelRouter,
@@ -813,3 +627,157 @@ const FIELD_VALIDATORS: ReadonlyArray<(cfg: FileConfig) => void> = [
     if (message !== undefined) throw new ConfigError(message);
   },
 ];
+
+/**
+ * 配置**字段级**守卫（与 `ConfigError` 同模块：错误类型与校验器相互引用，拆文件会形成运行时环）。
+ *
+ * 字段策略数据在 `configFieldSpecs.ts`，本类只保留校验动作；域校验仍留在 `ConfigError`，
+ * 后续可按域继续拆。
+ */
+export class ConfigFieldGuard {
+  private constructor() {}
+
+  /**
+   * 枚举字段校验。
+   * @param cfg 文件配置。
+   * @throws ConfigError 越界/非字符串时抛出。
+   */
+  public static validateEnumFields(cfg: FileConfig): void {
+    for (const [field, allowed] of Object.entries(ENUM_VALUES)) {
+      const value = (cfg as Record<string, unknown>)[field];
+      if (value === undefined) {
+        continue;
+      }
+      if (typeof value !== 'string' || !allowed.includes(value)) {
+        throw new ConfigError(
+          KernelTexts.get('configError.validateEnumFields.error.1', {
+            arg0: String(field),
+            arg1: String(value),
+            arg2: String(allowed.join(' | ')),
+          }),
+        );
+      }
+    }
+  }
+
+  /**
+   * 字符串字段校验。
+   * @param cfg 文件配置。
+   * @throws ConfigError 非字符串时抛出。
+   */
+  public static validateStringFields(cfg: FileConfig): void {
+    for (const field of STRING_FIELDS) {
+      const value = (cfg as Record<string, unknown>)[field];
+      if (value === undefined) {
+        continue;
+      }
+      if (typeof value !== 'string') {
+        throw new ConfigError(
+          KernelTexts.get('configError.validateStringFields.error.1', {
+            arg0: String(field),
+            arg1: String(typeof value),
+          }),
+        );
+      }
+    }
+  }
+
+  /**
+   * 数字字段校验（个别字段允许 0）。
+   * @param cfg 文件配置。
+   * @throws ConfigError 非有限数/越界时抛出。
+   */
+  public static validateNumberFields(cfg: FileConfig): void {
+    for (const field of NUMBER_FIELDS) {
+      const value = (cfg as Record<string, unknown>)[field];
+      if (value === undefined) {
+        continue;
+      }
+      // 个别字段 0 是**合法语义**（maxSteps：0 = 不限步数），不能按「必须为正数」一刀切。
+      const allowZero = ZERO_ALLOWED_FIELDS.has(field);
+      if (
+        typeof value !== 'number' ||
+        !Number.isFinite(value) ||
+        (allowZero ? value < 0 : value <= 0)
+      ) {
+        throw new ConfigError(
+          KernelTexts.get('configError.validateNumberFields.error.1', {
+            arg0: String(field),
+            arg1: String(
+              allowZero
+                ? KernelTexts.get('configError.validateNumberFields.text.1')
+                : KernelTexts.get('configError.validateNumberFields.text.2'),
+            ),
+            arg2: String(value),
+          }),
+        );
+      }
+    }
+  }
+
+  /**
+   * 布尔字段校验。
+   * @param cfg 文件配置。
+   * @throws ConfigError 非布尔时抛出。
+   */
+  public static validateBooleanFields(cfg: FileConfig): void {
+    for (const field of BOOLEAN_FIELDS) {
+      const value = (cfg as Record<string, unknown>)[field];
+      if (value === undefined) {
+        continue;
+      }
+      if (typeof value !== 'boolean') {
+        throw new ConfigError(
+          KernelTexts.get('configError.validateBooleanFields.error.1', {
+            arg0: String(field),
+            arg1: String(typeof value),
+          }),
+        );
+      }
+    }
+  }
+
+  /**
+   * 必填文本（非空字符串）。
+   * @param value 原始值。
+   * @param where 位置描述（错误信息用）。
+   * @returns 原文本。
+   * @throws ConfigError 非字符串或空串时抛出。
+   */
+  public static requiredText(value: unknown, where: string): string {
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw new ConfigError(
+        KernelTexts.get('configError.requiredText.error.1', { arg0: String(where) }),
+      );
+    }
+    return value;
+  }
+
+  /**
+   * 可选标签数组（字符串数组）。
+   * @param value 原始值。
+   * @param where 位置描述。
+   * @returns 标签数组或 undefined。
+   * @throws ConfigError 非字符串数组时抛出。
+   */
+  public static readTags(value: unknown, where: string): readonly string[] | undefined {
+    return ConfigFieldGuard.readTextArray(value, where);
+  }
+
+  /**
+   * 可选文本数组（字符串数组）。
+   * @param value 原始值。
+   * @param where 位置描述。
+   * @returns 文本数组或 undefined。
+   * @throws ConfigError 非字符串数组时抛出。
+   */
+  public static readTextArray(value: unknown, where: string): readonly string[] | undefined {
+    if (value === undefined) return undefined;
+    if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) {
+      throw new ConfigError(
+        KernelTexts.get('configError.readTextArray.error.1', { arg0: String(where) }),
+      );
+    }
+    return value as readonly string[];
+  }
+}
