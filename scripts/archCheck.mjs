@@ -28,6 +28,15 @@ const DOC = join(ROOT, 'docs', 'ARCHITECTURE.md');
 const START = '<!-- arch:report:start -->';
 const END = '<!-- arch:report:end -->';
 
+/**
+ * 统一行尾再比较/写盘。
+ *
+ * 2026-11-08 CI 实锤：Windows 检出（core.autocrlf=true）会把整份文档换成 CRLF，而
+ * `--update` 写入的 report 是 LF ⇒ 同一份快照在 Windows CI 上判「过期」、本地却绿。
+ * 行尾不是快照语义的一部分，比较与写入都必须先归一。
+ */
+const normalizeEol = (text) => text.replace(/\r\n/g, '\n');
+
 const files = [];
 (function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -231,9 +240,13 @@ if (startAt < 0 || endAt < 0) {
 }
 const currentBlock = docText.slice(startAt, endAt + END.length);
 if (UPDATE) {
-  writeFileSync(DOC, docText.slice(0, startAt) + report + docText.slice(endAt + END.length), 'utf8');
+  writeFileSync(
+    DOC,
+    normalizeEol(docText.slice(0, startAt) + report + docText.slice(endAt + END.length)),
+    'utf8',
+  );
   console.log(`[arch:check] 已更新 docs/ARCHITECTURE.md 快照（${String(files.length)} 文件）`);
-} else if (currentBlock !== report) {
+} else if (normalizeEol(currentBlock) !== normalizeEol(report)) {
   console.error('arch:check 失败 —— docs/ARCHITECTURE.md 的依赖快照已过期（运行 npm run arch:update）');
   if (cycles.length > 0 || violations.length > 0) process.exit(1);
   process.exit(1);

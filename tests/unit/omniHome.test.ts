@@ -8,7 +8,7 @@
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { OmniHome } from '../../src/kernel/util/omniHome.ts';
@@ -33,16 +33,18 @@ test('OmniHome：显式注入压过 OMNI_HOME（判据封闭性）', () => {
 });
 
 test('OmniHome：sessions/tmp 全部跟随归属根；OMNI_TMP_DIR 可单独覆盖', () => {
-  const env = { OMNI_HOME: 'D:\\oh-home' };
-  assert.strictEqual(OmniHome.sessionsDir(undefined, env), join('D:\\oh-home', 'sessions'));
-  assert.strictEqual(OmniHome.tmpRoot(undefined, env), join('D:\\oh-home', 'tmp'));
-  assert.strictEqual(
-    OmniHome.tmpRoot(undefined, { OMNI_TMP_DIR: 'E:\\oh-tmp' }),
-    resolve('E:\\oh-tmp'),
-  );
+  // 2026-11-08：此前用 `D:\oh-home` 这类 Windows 字面路径，Linux CI 上 path.join 视为相对路径
+  // ⇒ 判据只在 Windows 绿。归属根改用平台无关的绝对路径（tmpdir）。
+  const home = join(tmpdir(), 'oh-home');
+  const env = { OMNI_HOME: home };
+  assert.strictEqual(OmniHome.sessionsDir(undefined, env), join(home, 'sessions'));
+  assert.strictEqual(OmniHome.tmpRoot(undefined, env), join(home, 'tmp'));
+  const tmpOverride = join(tmpdir(), 'oh-tmp');
+  assert.strictEqual(OmniHome.tmpRoot(undefined, { OMNI_TMP_DIR: tmpOverride }), resolve(tmpOverride));
   // 注入 home 时同样跟随（且不受 OMNI_HOME 干扰）。
+  const injected = join(tmpdir(), 'injected-home');
   assert.strictEqual(
-    OmniHome.sessionsDir('C:\\tmp\\h', env),
-    join('C:\\tmp\\h', '.omniharness', 'sessions'),
+    OmniHome.sessionsDir(injected, env),
+    join(injected, '.omniharness', 'sessions'),
   );
 });

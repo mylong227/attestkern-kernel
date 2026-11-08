@@ -378,7 +378,7 @@
     "wiring:check": "node scripts/wiringCheck.mjs",
     "arch:check": "node scripts/archCheck.mjs",
     "arch:update": "node scripts/archCheck.mjs --update",
-    "verify": "npm run typecheck && npm run typecheck:tests && npm run boundary:check && npm run arch:check && npm run maturity:check && npm run wiring:check && npm test && npm run stress && npm run build && npm run api:check && npm run view:check && npm run plan:check",
+    "verify": "npm run typecheck && npm run typecheck:tests && npm run boundary:check && npm run arch:check && npm run maturity:check && npm run wiring:check && npm run build && npm test && npm run stress && npm run api:check && npm run view:check && npm run plan:check",
     "prepack": "npm run build",
     "typecheck:tests": "tsc -p tsconfig.test.json --noEmit",
     "maturity:check": "node scripts/maturityCheck.mjs"
