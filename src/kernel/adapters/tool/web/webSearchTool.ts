@@ -2,6 +2,7 @@ import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts'
 import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
 import type { WebSearchProvider } from '../../../../contracts/ports/tool/webSearchProvider.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 网络搜索工具选项（注入真实搜索实现，保持无第三方依赖）。 */
 export interface WebSearchToolOptions {
@@ -16,7 +17,7 @@ export class WebSearchTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.webSearch,
-    description: '搜索网络并返回结果摘要',
+    description: ToolTexts.description(TOOL_NAMES.webSearch),
     parameters: {
       type: 'object',
       properties: {

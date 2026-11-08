@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { SubagentOrchestrator } from '../../../subagent/subagentOrchestrator.ts';
 import type { SubagentResult } from '../../../subagent/subagentTypes.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 主会话派生子智能体时所在的深度（第一层子智能体为 1）。 */
 const ROOT_DEPTH = 1;
@@ -19,8 +20,7 @@ export class SubagentTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.subagent,
-    description:
-      '派生一个进程内子智能体独立完成子任务：独立会话、受限工具集、不可再派生子智能体。适合可并行的长任务或需要隔离上下文的试探性任务。',
+    description: ToolTexts.description(TOOL_NAMES.subagent),
     parameters: {
       type: 'object',
       properties: {

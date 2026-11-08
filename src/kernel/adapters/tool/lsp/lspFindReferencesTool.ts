@@ -8,6 +8,7 @@ import type {
 import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_FIND_REFERENCES_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -20,8 +21,7 @@ export class LspFindReferencesTool {
    */
   public readonly definition: ToolDefinition = {
     name: LSP_FIND_REFERENCES_TOOL_NAME,
-    description:
-      '查找光标处符号的全部引用位置（需已配置 LSP 服务器）。返回 file:line:col 定位列表（含声明处）。',
+    description: ToolTexts.description(LSP_FIND_REFERENCES_TOOL_NAME),
     parameters: {
       type: 'object',
       properties: {

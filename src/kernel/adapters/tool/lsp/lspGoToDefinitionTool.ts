@@ -8,6 +8,7 @@ import type {
 import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_GO_TO_DEFINITION_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -20,8 +21,7 @@ export class LspGoToDefinitionTool {
    */
   public readonly definition: ToolDefinition = {
     name: LSP_GO_TO_DEFINITION_TOOL_NAME,
-    description:
-      '跳转到光标处符号的定义位置（需已配置 LSP 服务器，如 typescript-language-server）。返回 0..n 个 file:line:col 定位。',
+    description: ToolTexts.description(LSP_GO_TO_DEFINITION_TOOL_NAME),
     parameters: {
       type: 'object',
       properties: {

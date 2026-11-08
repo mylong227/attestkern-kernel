@@ -19,6 +19,7 @@ import { FileContentLedger } from './fileContentLedger.ts';
 import { PatchApplier } from './patchApplier.ts';
 import type { FilePatch } from './patchApplier.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * 应用补丁工具：unified diff 写入工作区文件。
@@ -40,9 +41,7 @@ export class ApplyPatchTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.applyPatch,
-    description:
-      '应用 unified diff 补丁到工作区文件（支持多文件；任一段失败则整体不落盘）。' +
-      '容错行号偏差、行尾空白与误带的行号前缀。',
+    description: ToolTexts.description(TOOL_NAMES.applyPatch),
     parameters: {
       type: 'object',
       properties: {

@@ -20,6 +20,7 @@ import type {
 import type { ResolvedMediaOptions } from '../../../config/mediaConfigResolver.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 嗅探所需的文件头字节数（足以覆盖所有魔数与图片头）。 */
 const HEAD_BYTES = 64 * 1024;
@@ -64,12 +65,7 @@ export class ViewMediaTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.viewMedia,
-    description:
-      '按时间抽帧读取动画 GIF 与视频，并把每一帧作为图片交给模型逐帧判读（动作、转场、状态变化、' +
-      'UI 交互过程）。参数 path 为工作区内路径；可选 start_ms/end_ms 限定时间窗、max_frames 限定帧数、' +
-      'strategy=uniform（默认，等时间间隔）或 scene（只在画面显著变化处取帧）。' +
-      '支持 mp4/mov/webm/mkv/avi/ogg/mpegts/flv（需本机 ffmpeg）与动画 GIF（无需外部工具）。' +
-      '静态图片请改用 view_image。',
+    description: ToolTexts.description(TOOL_NAMES.viewMedia),
     parameters: {
       type: 'object',
       properties: {

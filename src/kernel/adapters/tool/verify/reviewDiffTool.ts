@@ -15,6 +15,7 @@ import type {
   ReviewSeverity,
 } from '../../../../contracts/ports/tool/review.ts';
 import { log } from '../../../util/logger.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * `review_diff` 工具（VER-01）：干净上下文的独立审查者。
@@ -27,9 +28,7 @@ export class ReviewDiffTool implements ReviewPort {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.reviewDiff,
-    description:
-      '独立审查一段 diff：只接收 diff、任务目标与测试结果，不读取父会话历史。' +
-      '返回按严重度排序的缺陷/回归/安全风险（含 file:line 与证据），用于完成前自检。',
+    description: ToolTexts.description(TOOL_NAMES.reviewDiff),
     parameters: {
       type: 'object',
       properties: {

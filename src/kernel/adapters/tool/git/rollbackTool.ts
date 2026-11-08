@@ -8,6 +8,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { ToolHandler } from '../../../../contracts/ports/tool/toolHandler.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * RollbackTool —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -43,9 +44,7 @@ export class RollbackTool {
 /** `rollback` 工具定义：回滚当前会话到指定/最近检查点。 */
 export const rollbackDefinition: ToolDefinition = {
   name: TOOL_NAMES.rollback,
-  description:
-    '把当前会话回滚到检查点（覆盖当前事件日志，实现"回到该点"）。' +
-    '不指定 label 时回滚到最近一次快照；无检查点时失败（fail-closed）。',
+  description: ToolTexts.description(TOOL_NAMES.rollback),
   parameters: {
     type: 'object',
     properties: {

@@ -1,0 +1,36 @@
+import { builtinDefaults } from './builtinDefaults.ts';
+import { Shape } from './shapeGuard.ts';
+
+/** 工具定义文案目录（`defaults/tool-texts.json`：工具名 → 描述）。 */
+export class ToolTexts {
+  private constructor() {}
+
+  private static data: Readonly<Record<string, string>> | undefined;
+
+  /** 取文案表（首次读盘并校验；缺文件/非字符串表 fail-closed）。 */
+  private static load(): Readonly<Record<string, string>> {
+    if (ToolTexts.data !== undefined) {
+      return ToolTexts.data;
+    }
+    const raw = builtinDefaults.json('tool-texts');
+    if (!Shape.recordOf(Shape.isString)(raw)) {
+      throw new Error('内建工具文案形状不符：defaults/tool-texts.json（应为工具名 → 字符串）。');
+    }
+    ToolTexts.data = raw;
+    return raw;
+  }
+
+  /**
+   * 取某工具的描述文案。
+   * @param tool 工具名（`TOOL_NAMES` 的值）。
+   * @returns 描述文案。
+   * @throws 目录中缺少该工具时（fail-closed，避免空描述静默进 prompt）。
+   */
+  public static description(tool: string): string {
+    const text = ToolTexts.load()[tool];
+    if (text === undefined || text.trim() === '') {
+      throw new Error(`工具文案缺失：defaults/tool-texts.json 未定义 ${tool}`);
+    }
+    return text;
+  }
+}

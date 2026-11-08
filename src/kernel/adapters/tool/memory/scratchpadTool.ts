@@ -1,6 +1,7 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { ToolCall, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
 import type { ScratchpadPort } from '../../../../contracts/ports/memory/scratchpad.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** read 动作缺省取的条数（与 ScratchpadPort.recent 的端口缺省一致）。 */
 const DEFAULT_READ_K = 10;
@@ -26,10 +27,7 @@ export class ScratchpadTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.scratchpad,
-    description:
-      '跨上下文重置的工作便签（交接物）。长任务推进到关键节点（阶段完成 / 将要压缩 / 做出决策）时' +
-      '用 write 记下「进行到哪、下一步、已确认约束」；上下文被压缩、会话中断或换会话续跑后，' +
-      '先 read 回最近便签恢复任务，不必重新考古事件日志。clear 在开新任务时清空旧便签。',
+    description: ToolTexts.description(TOOL_NAMES.scratchpad),
     parameters: {
       type: 'object',
       properties: {

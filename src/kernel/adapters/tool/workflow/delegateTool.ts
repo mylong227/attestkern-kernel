@@ -7,6 +7,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { WorkerOrchestrator } from '../../../worker/workerOrchestrator.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -16,7 +17,7 @@ export class DelegateTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.delegate,
-    description: '把子任务委派给外部 worker（如 claude-code 等）执行，返回结果',
+    description: ToolTexts.description(TOOL_NAMES.delegate),
     parameters: {
       type: 'object',
       properties: {

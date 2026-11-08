@@ -8,6 +8,7 @@ import type {
 import type { LspCodeAction, LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_CODE_ACTION_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 单条编辑文本在渲染时的截断长度（重构编辑可达数万字符，全渲染会吃光上下文）。 */
 const MAX_TEXT_CHARS = 400;
@@ -27,8 +28,7 @@ export class LspCodeActionTool {
    */
   public readonly definition: ToolDefinition = {
     name: LSP_CODE_ACTION_TOOL_NAME,
-    description:
-      '查询指定区间可用的代码操作（快速修复/重构建议），返回标题、种类与每处编辑的位置和替换文本。只读：不会修改任何文件，需自行用 edit 应用（需已配置 LSP 服务器）。',
+    description: ToolTexts.description(LSP_CODE_ACTION_TOOL_NAME),
     parameters: {
       type: 'object',
       properties: {

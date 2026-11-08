@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { LspSymbol, LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_DOCUMENT_SYMBOLS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -22,8 +23,7 @@ export class LspDocumentSymbolsTool {
    */
   public readonly definition: ToolDefinition = {
     name: LSP_DOCUMENT_SYMBOLS_TOOL_NAME,
-    description:
-      '列出某个文件的符号目录（函数/类/方法/字段），按行列排序，嵌套层级以缩进表示。适合在通读大文件前先摸清结构（需已配置 LSP 服务器）。',
+    description: ToolTexts.description(LSP_DOCUMENT_SYMBOLS_TOOL_NAME),
     parameters: {
       type: 'object',
       properties: {

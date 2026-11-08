@@ -6,6 +6,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { TodoPort } from '../../../../contracts/ports/runtime/todo.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -18,7 +19,7 @@ export class TodoReadTool {
    */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.todoRead,
-    description: '读取当前待办清单的最新快照（由 todo_write 维护）。',
+    description: ToolTexts.description(TOOL_NAMES.todoRead),
     parameters: { type: 'object', properties: {} },
   };
 

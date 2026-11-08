@@ -13,6 +13,7 @@ import type {
 import type { PolicyEffect, PolicyPort, PolicyRule } from '../../../../contracts/ports/runtime/policy.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { SafePolicyEvaluator } from '../../policy/safePolicyEvaluator.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -33,9 +34,7 @@ export class PolicyEvalTool {
   public constructor(private readonly policy: PolicyPort = new SafePolicyEvaluator()) {
     this.definition = {
       name: POLICY_EVAL_TOOL_NAME,
-      description:
-        '用安全策略规则集（when 安全布尔表达式 → allow/deny/ask）对事实求值，得到决策与命中规则。' +
-        '表达式支持 == != ~(正则) in(成员/子串) and or not 与括号；事实为 {标识符: 值}。',
+      description: ToolTexts.description(POLICY_EVAL_TOOL_NAME),
       parameters: {
         type: 'object',
         properties: {

@@ -9,6 +9,7 @@ import type { PlanPort } from '../../../../contracts/ports/runtime/plan.ts';
 import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts';
 import type { UserResponder } from '../../../../contracts/ports/runtime/userResponder.ts';
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -22,8 +23,7 @@ export class PlanPresentTool {
    */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.planPresent,
-    description:
-      '呈现当前计划给用户审批。返回 approve 或 reject；approve 后计划门禁解除，方可执行写类工具。',
+    description: ToolTexts.description(TOOL_NAMES.planPresent),
     parameters: { type: 'object', properties: {} },
   };
 

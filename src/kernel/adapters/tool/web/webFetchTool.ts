@@ -29,6 +29,7 @@ import { EgressPolicy, type EgressPolicyOptions } from '../../../security/egress
 import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import type { ToolsLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** web_fetch 用到的限额子集（配置段 limits.tools 的投影）。 */
 type WebFetchLimits = Pick<ToolsLimits, 'webFetchTimeoutMs' | 'webFetchMaxBytes'>;
@@ -92,9 +93,7 @@ export class WebFetchTool {
     this.limits = options.limits ?? runtimeLimits.defaults().tools;
     this.definition = {
       name: TOOL_NAMES.webFetch,
-      description:
-        '抓取一个 http(s) 网页并返回正文纯文本（自动剥离脚本/样式与标签）。' +
-        '用于读取文档、issue、PR 等在线内容；返回内容会按 max_bytes 截断。',
+      description: ToolTexts.description(TOOL_NAMES.webFetch),
       parameters: {
         type: 'object',
         properties: {

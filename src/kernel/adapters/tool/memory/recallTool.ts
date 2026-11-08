@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/longTermMemory.ts';
 import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 默认召回条数。 */
 const DEFAULT_RECALL_LIMIT = 5;
@@ -22,8 +23,7 @@ export class RecallTool {
    */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.recall,
-    description:
-      '从长期记忆（跨会话持久事实）中按自然语言召回相关条目，用于在新会话里回忆用户偏好、项目约定、关键决策或此前踩过的坑。返回命中事实的文本与主题，便于在开工前先对齐既有约定。',
+    description: ToolTexts.description(TOOL_NAMES.recall),
     parameters: {
       type: 'object',
       properties: {

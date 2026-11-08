@@ -1,5 +1,6 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { SpillPort } from '../../../../contracts/ports/memory/spill.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 import type {
   ToolCall,
   ToolContext,
@@ -15,7 +16,7 @@ export class SpillReadTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.spillRead,
-    description: '按 id 读回被外溢的完整工具输出（输出过大时原文已移出上下文，此处可取回全文）',
+    description: ToolTexts.description(TOOL_NAMES.spillRead),
     parameters: {
       type: 'object',
       properties: {

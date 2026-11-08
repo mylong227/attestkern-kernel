@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { BackgroundJob } from './backgroundJobRegistry.ts';
 import { BackgroundJobRegistry } from './backgroundJobRegistry.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** `shell_job` 的合法动作。 */
 const ACTIONS = ['list', 'status', 'output', 'kill'] as const;
@@ -27,9 +28,7 @@ export class ShellJobTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.shellJob,
-    description:
-      '管理后台作业（配合 shell 的 background=true 使用）。' +
-      'action=output 取日志尾部，status 看状态/退出码，kill 终止，list 列出全部。',
+    description: ToolTexts.description(TOOL_NAMES.shellJob),
     parameters: {
       type: 'object',
       properties: {

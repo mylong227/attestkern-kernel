@@ -10,6 +10,7 @@ import type {
 import { GlobMatcher } from '../../../util/globMatcher.ts';
 import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * 内置 `glob` 工具（无第三方依赖，纯 TS）：按通配符找文件。
@@ -30,9 +31,7 @@ export class GlobTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.glob,
-    description:
-      '按通配符在工作区内查找文件路径（支持 **、{a,b}、[abc]；自动忽略 .git/node_modules/构建产物）。' +
-      '结果按字典序稳定输出。',
+    description: ToolTexts.description(TOOL_NAMES.glob),
     parameters: {
       type: 'object',
       properties: {

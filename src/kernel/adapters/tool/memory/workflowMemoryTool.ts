@@ -6,6 +6,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * Workflow Memory 工具（P4）：让模型显式记录/召回「某类任务上一次成功走完的工具序列」。
@@ -17,9 +18,7 @@ export class WorkflowMemoryTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.workflowMemory,
-    description:
-      '任务级 workflow 记忆：remember 记录本次成功工具序列；recall 按任务描述召回相似成功轨迹。' +
-      '召回只是参考，不自动重放（工具参数/副作用仍需重新判断）。',
+    description: ToolTexts.description(TOOL_NAMES.workflowMemory),
     parameters: {
       type: 'object',
       properties: {

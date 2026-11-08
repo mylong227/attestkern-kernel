@@ -17,6 +17,7 @@ import { StackFrameParser } from '../verify/stackFrameParser.ts';
 import type { FileContentLedger } from '../fs/fileContentLedger.ts';
 import type { FairSessionScheduler } from '../../../util/concurrency/fairSessionScheduler.ts';
 import { SHELL_DEFAULT_MAX_TIMEOUT_MS, SHELL_MIN_TIMEOUT_MS } from './shellTimeouts.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** shell 工具可选项。 */
 export interface ShellToolOptions {
@@ -161,10 +162,7 @@ export class ShellTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.shell,
-    description:
-      '在工作区内执行 shell 命令并返回输出（支持管道与重定向）。' +
-      '构建、测试等长命令可用 timeout_ms 申请更长预算（默认 30000，上限 600000 毫秒）；' +
-      '更久的任务用 background=true 转后台，配合 shell_job 取输出。',
+    description: ToolTexts.description(TOOL_NAMES.shell),
     parameters: {
       type: 'object',
       properties: {

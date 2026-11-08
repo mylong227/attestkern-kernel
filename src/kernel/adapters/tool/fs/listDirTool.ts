@@ -10,13 +10,14 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 列目录工具：仅限工作区内，列出条目（名称 + 类型）。 */
 export class ListDirTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.listDir,
-    description: '列出工作区内目录条目（名称与类型）',
+    description: ToolTexts.description(TOOL_NAMES.listDir),
     parameters: {
       type: 'object',
       properties: {

@@ -16,6 +16,7 @@ import { TextThreeWayMerge } from '../../../util/textThreeWayMerge.ts';
 import { TextMergeConflictMessage } from '../../../util/textMergeConflictMessage.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * 写文件工具：仅限工作区内，覆盖前自动备份 .bak（可审计）。
@@ -37,7 +38,7 @@ export class WriteFileTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.writeFile,
-    description: '写入文件内容（工作区内；覆盖已有文件前自动生成 .bak 备份）',
+    description: ToolTexts.description(TOOL_NAMES.writeFile),
     parameters: {
       type: 'object',
       properties: {

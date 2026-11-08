@@ -8,6 +8,7 @@ import type {
 import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_DIAGNOSTICS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspDiagnosticsRenderer } from './lspDiagnosticsRenderer.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * 模型面工具：取文档诊断（编译 / 类型错误）。
@@ -26,9 +27,7 @@ export class LspDiagnosticsTool {
    */
   public readonly definition: ToolDefinition = {
     name: LSP_DIAGNOSTICS_TOOL_NAME,
-    description:
-      '获取指定文件的编译/类型错误诊断（需已配置 LSP 服务器）。' +
-      '改完代码后用它即时查错，不必先跑一次完整构建。',
+    description: ToolTexts.description(LSP_DIAGNOSTICS_TOOL_NAME),
     parameters: {
       type: 'object',
       properties: {

@@ -6,6 +6,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { PlanPort } from '../../../../contracts/ports/runtime/plan.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -18,7 +19,7 @@ export class PlanReadTool {
    */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.planRead,
-    description: '读取当前计划草稿与审批状态。',
+    description: ToolTexts.description(TOOL_NAMES.planRead),
     parameters: { type: 'object', properties: {} },
   };
 

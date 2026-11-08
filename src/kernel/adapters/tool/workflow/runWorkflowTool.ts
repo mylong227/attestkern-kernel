@@ -17,16 +17,14 @@ import type { WorkflowDef, WorkflowResult } from '../../../autonomy/workflowType
 import { RUN_WORKFLOW_TOOL_NAME } from '../../../autonomy/workflowToolNames.ts';
 import { WorkflowIsolatedRun } from '../../../autonomy/workflowIsolatedRun.ts';
 import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 模型面 run_workflow 工具：派生一次进程内 DAG 工作流（多步依赖编排 + 受控条件 + 断点续跑）。 */
 export class RunWorkflowTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: RUN_WORKFLOW_TOOL_NAME,
-    description:
-      '派生一次进程内 DAG 工作流：多步任务按依赖关系并发编排，前序产出注入后续步骤。适合可拆成有依赖的子任务、需并行推进的复合任务。' +
-      '步骤可用 when 声明受控条件（仅当某依赖步骤处于 done/failed/skipped 时才执行，用于补救/分支）；' +
-      '运行会落盘运行日志，失败或中断后可用 resume 传上次的 runId 续跑（已完成的步骤复用产出，不再重跑）。',
+    description: ToolTexts.description(RUN_WORKFLOW_TOOL_NAME),
     parameters: {
       type: 'object',
       properties: {

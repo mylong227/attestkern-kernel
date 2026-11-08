@@ -8,6 +8,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/longTermMemory.ts';
 import { MemoryValueSlot } from '../../memory/memoryValueSlot.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * 长期记忆写入工具（#S28）：模型显式沉淀一条跨会话持久的 durable fact
@@ -21,8 +22,7 @@ export class RememberTool {
    */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.remember,
-    description:
-      '把一条值得长期跨会话保留的事实写入长期记忆（用户偏好、项目约定、关键决策、环境事实、踩过的坑、对用户的承诺等）。写入后即便进程重启也会保留，并在未来会话中经 recall 被回忆起。仅写真正 durable 的信息，临时输出与可被重新检索的琐碎内容不要用本工具。',
+    description: ToolTexts.description(TOOL_NAMES.remember),
     parameters: {
       type: 'object',
       properties: {

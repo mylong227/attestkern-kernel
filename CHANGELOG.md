@@ -85,6 +85,9 @@
   `taskComplexityClassifier.ts` / `resumeGuidance.ts` / `preCompletionChecklist.ts` /
   `agent.ts` 中的对应硬编码长文案；改文案只改 `defaults/harness-texts.json`。
 - 模板占位符统一为 `{name}`，渲染后残留占位符由 `tests/unit/harnessTexts.test.ts` 判据拦截。
+- 新增 `defaults/tool-texts.json` + `ToolTexts`：52 个 `TOOL_NAMES` 的工具描述全部外置，
+  工具定义只保留 `ToolTexts.description(TOOL_NAMES.x)`；缺条目时构造 fail-closed。
+  判据 `tests/unit/toolTexts.test.ts` 逐值核对枚举与文案表一一对应。
 
 ## 0.1.0-alpha.13 — 2026-11-07（vendored tgz 发布，未 npm publish）
 

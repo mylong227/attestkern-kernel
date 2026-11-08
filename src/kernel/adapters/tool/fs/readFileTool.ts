@@ -13,6 +13,7 @@ import { FileContentLedger } from './fileContentLedger.ts';
 import { FileLineWindow } from './fileLineWindow.ts';
 import type { LineWindowResult } from './fileLineWindow.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 读入内存的字节硬上限（64 MiB；2026-10-03 修，审计 T1）：此前 readFile 无任何上界，
  *  模型对巨型日志/构建产物调 read_file 可能把数 GB 灌进内存（OOM）。与 grepTool 的
@@ -36,9 +37,7 @@ export class ReadFileTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.readFile,
-    description:
-      '读取工作区内的文件内容（默认带行号，可用 offset/limit 定点读取大文件而不必整读）。' +
-      '行号即真实行号，可直接用于 apply_patch 的 @@ 头；edit 工具会自动忽略行号前缀。',
+    description: ToolTexts.description(TOOL_NAMES.readFile),
     parameters: {
       type: 'object',
       properties: {

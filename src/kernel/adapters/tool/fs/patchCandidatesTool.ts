@@ -18,6 +18,7 @@ import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { log } from '../../../util/logger.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 单个候选补丁的评估结果（未跑测试前）。 */
 interface Candidate {
@@ -76,9 +77,7 @@ export class PatchCandidatesTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.patchCandidates,
-    description:
-      '多候选补丁验证：提交 2–3 个 unified diff，逐候选在真实测试上验证，只把最优候选写回工作区。' +
-      '全部候选失败则不落盘；适合“先修 bug，再比较多个修复方案”的场景。',
+    description: ToolTexts.description(TOOL_NAMES.patchCandidates),
     parameters: {
       type: 'object',
       properties: {

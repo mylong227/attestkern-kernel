@@ -8,6 +8,7 @@ import type {
 import type { PlanDraft, PlanPort, PlanStep } from '../../../../contracts/ports/runtime/plan.ts';
 import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts';
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -21,9 +22,7 @@ export class PlanWriteTool {
    */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.planWrite,
-    description:
-      '在计划模式下起草/更新计划：传入有序 steps。每次调用全量替换当前草稿。' +
-      '起草完成后用 plan_present 呈现给用户审批，批准前不可执行写类工具。',
+    description: ToolTexts.description(TOOL_NAMES.planWrite),
     parameters: {
       type: 'object',
       properties: {

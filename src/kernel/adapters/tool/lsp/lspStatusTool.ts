@@ -6,6 +6,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_STATUS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -18,8 +19,7 @@ export class LspStatusTool {
    */
   public readonly definition: ToolDefinition = {
     name: LSP_STATUS_TOOL_NAME,
-    description:
-      '查看 LSP 代码导航是否就绪：返回后端名与可用性，便于在调用跳转/引用前确认已配置语言服务器。',
+    description: ToolTexts.description(LSP_STATUS_TOOL_NAME),
     parameters: {
       type: 'object',
       properties: {},

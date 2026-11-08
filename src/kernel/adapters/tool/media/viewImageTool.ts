@@ -30,6 +30,7 @@ import type { ImageResizeOutcome, ImageResizerPort } from '../../../../contracts
 import { ImageProbe } from '../../../util/imageProbe.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 单张图片的字节上限：5 MiB（base64 后约 6.7 MiB，是常见端点单图上限之内的保守值）。 */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -45,9 +46,7 @@ export class ViewImageTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.viewImage,
-    description:
-      '读取工作区内的图片（png/jpg/gif/webp/bmp/svg）并交给模型查看，' +
-      '适用于截图、图表、设计稿的判读。返回尺寸等元数据，图片本体作为附件送入模型。',
+    description: ToolTexts.description(TOOL_NAMES.viewImage),
     parameters: {
       type: 'object',
       properties: {

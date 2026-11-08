@@ -8,6 +8,7 @@ import type {
 import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_HOVER_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -20,8 +21,7 @@ export class LspHoverTool {
    */
   public readonly definition: ToolDefinition = {
     name: LSP_HOVER_TOOL_NAME,
-    description:
-      '获取光标处符号的悬停文档（类型签名/注释，需已配置 LSP 服务器）。返回文档文本，无则提示无文档。',
+    description: ToolTexts.description(LSP_HOVER_TOOL_NAME),
     parameters: {
       type: 'object',
       properties: {

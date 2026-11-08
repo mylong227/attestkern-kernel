@@ -15,8 +15,9 @@
 | `limits.json`    | 运维限制（HTTP/预览源/浏览器/工具缺省限额）            | `src/kernel/util/runtimeLimits.ts`（`RuntimeLimits`）        | `omniharness.json` 的 `limits` > 数据里的 `env` > 本文件         |
 | `interjection.json` | 插话词表（打断词 / 关联词 / 确认句正则 / 停用词 / 判定旋钮） | `src/kernel/core/steering/interjectionLexicon.ts`（`InterjectionLexicon`） | `omniharness.json` 的 `interjection`（逐键替换，缺省键回落本文件） |
 | `harness-texts.json` | 模型可见固定文案（系统提示 / 平台方言 / 失控纠偏 / 完成闸门 / 待办纠偏 / 规划要求 / 续跑引导 / 收尾清单 / 失败留痕） | `src/kernel/util/harnessTexts.ts`（`HarnessTexts`） | 当前随包发布；后续可接 `omniharness.json` 文本覆盖段 |
+| `tool-texts.json` | 工具定义描述（52 个 `TOOL_NAMES` 一一对应） | `src/kernel/util/toolTexts.ts`（`ToolTexts`） | 当前随包发布；缺条目时工具构造 fail-closed |
 
-六个文件都由 `src/kernel/util/builtinDefaults.ts` 按**模块相对路径**读包根下的 `defaults/`（不做 cwd 推断），
+七个文件都由 `src/kernel/util/builtinDefaults.ts` 按**模块相对路径**读包根下的 `defaults/`（不做 cwd 推断），
 结果缓存。**文件缺失 / 不可读 / 不是合法 JSON 一律抛错**（fail-closed）：安全默认档读不到时静默退化成空表，
 等于护栏「看着还在、实际更松」。
 

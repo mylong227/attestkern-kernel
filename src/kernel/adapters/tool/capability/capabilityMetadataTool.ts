@@ -22,6 +22,7 @@
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { CapabilityStack } from '../../../../contracts/ports/config/capabilityStack.ts';
 import type { RegistryMetadata } from '../../../../contracts/ports/asset.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 import type {
   ToolCall,
   ToolContext,
@@ -40,10 +41,7 @@ export class CapabilityMetadataTool {
   /** 工具定义：`capability_metadata` 的名称、描述与参数 schema。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.capabilityMetadata,
-    description:
-      '读取本机资产协议（统一资产协议）的公开元数据：类型、契约版本、默认信任/隔离档位，' +
-      '以及各资产的名称、当前档位、生命周期状态与溯核算子。可选 kind 参数只取某一类型。' +
-      '只读，不含资产正文。',
+    description: ToolTexts.description(TOOL_NAMES.capabilityMetadata),
     parameters: {
       type: 'object',
       properties: {

@@ -6,6 +6,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { CostBudget } from '../../model/costBudget.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * 成本预算状态工具（#S29 / P5）：让模型随时自查当前花费 / 剩余 / token 累计 / 缓存折抵 /
@@ -19,12 +20,7 @@ export class BudgetStatusTool {
    */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.budgetStatus,
-    description:
-      '查询本次会话的模型调用成本预算状态：硬预算上限（USD）、已花费、剩余、输入/输出 token 累计、' +
-      '命中提示缓存折抵的金额、软阈值（建议降级）与是否已熔断。' +
-      'degradeSuggested 为 true 时表示已接近上限，应主动收敛用量（少调用、精简输出、缩小检索范围）。' +
-      'unpricedModels 非空表示这些模型没有价目、花费是按兜底价估算的（可能与真实账单差数倍），' +
-      '此时不应把 spentUsd 当成精确花费。',
+    description: ToolTexts.description(TOOL_NAMES.budgetStatus),
     parameters: {
       type: 'object',
       properties: {},

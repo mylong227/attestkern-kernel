@@ -12,6 +12,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { AgentIdentityPort } from '../../../../contracts/ports/runtime/agentIdentity.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -32,9 +33,7 @@ export class AgentIdentityTool {
   public constructor(private readonly identity: AgentIdentityPort) {
     this.definition = {
       name: AGENT_IDENTITY_TOOL_NAME,
-      description:
-        '用本 runtime 的 Ed25519 密码学身份对负载签名或验签。operation=show 返回身份公钥；' +
-        'sign 对 payload 签名；verify 验签；sign_assertion 签任务断言；verify_assertion 验任务断言。',
+      description: ToolTexts.description(AGENT_IDENTITY_TOOL_NAME),
       parameters: {
         type: 'object',
         properties: {

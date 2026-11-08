@@ -10,6 +10,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 草图目录（相对工作区，与 `.omniharness/sessions` 同约定）。 */
 const SKETCH_DIR = '.omniharness/sketches';
@@ -41,9 +42,7 @@ export class SketchWriteTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.sketchWrite,
-    description:
-      '把草图落成工作区文件（.omniharness/sketches/）：先用 mermaid 画结构/流程/' +
-      '时序，或用 svg 画界面草图，再调用本工具保存。返回相对路径，供后续引用与回看。',
+    description: ToolTexts.description(TOOL_NAMES.sketchWrite),
     parameters: {
       type: 'object',
       properties: {

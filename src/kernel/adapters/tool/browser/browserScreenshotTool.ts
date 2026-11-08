@@ -63,6 +63,7 @@ import type {
 } from '../../browser/browserAvailability.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 会话接缝：只暴露本工具要用的两个方法，便于测试注入假实现（不真起浏览器）。 */
 export interface ScreenshotSession {
@@ -125,9 +126,7 @@ export class BrowserScreenshotTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.browserScreenshot,
-    description:
-      '用本机 Chrome/Edge（headless）打开一个网页并截图，图片会作为附件送入模型，可直接查看页面渲染效果。' +
-      '适用于「改完前端确认样式/布局」、核对网页内容。仅支持 http/https/data 地址；会把 PNG 写入工作区。',
+    description: ToolTexts.description(TOOL_NAMES.browserScreenshot),
     parameters: {
       type: 'object',
       properties: {

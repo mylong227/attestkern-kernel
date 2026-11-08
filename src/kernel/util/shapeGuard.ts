@@ -78,6 +78,12 @@ export class Shape {
     return (value): value is T[] => Array.isArray(value) && value.every((entry) => item(entry));
   }
 
+  /** 字符串键对象且每个值都过 `item`（如文案表、名称表）。 */
+  public static recordOf<T>(item: ShapeCheck<T>): ShapeCheck<Record<string, T>> {
+    return (value): value is Record<string, T> =>
+      Shape.isObject(value) && Object.values(value).every((entry) => item(entry));
+  }
+
   /** 字段可缺席或为 `undefined`。 */
   public static optional<T>(item: ShapeCheck<T>): ShapeCheck<T | undefined> {
     return (value): value is T | undefined => value === undefined || item(value);

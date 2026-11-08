@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { LspWorkspaceSymbol, LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_WORKSPACE_SYMBOLS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 未知种类在归一化后的名字形态（`symbol#12`）与其家族前缀。 */
 const UNKNOWN_KIND_PREFIX = 'symbol#';
@@ -26,8 +27,7 @@ export class LspWorkspaceSymbolsTool {
    */
   public readonly definition: ToolDefinition = {
     name: LSP_WORKSPACE_SYMBOLS_TOOL_NAME,
-    description:
-      '在整个工作区按名字搜索符号（函数/类/方法/变量等），返回种类、容器、文件与位置。适合在只知道符号名、不知道文件时定位定义（需已配置 LSP 服务器）。',
+    description: ToolTexts.description(LSP_WORKSPACE_SYMBOLS_TOOL_NAME),
     parameters: {
       type: 'object',
       properties: {

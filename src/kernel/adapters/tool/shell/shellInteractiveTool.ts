@@ -33,6 +33,7 @@ import { PtyCapability } from './ptyCapability.ts';
 import type { PtyProbe, PtyReport } from './ptyCapability.ts';
 import { ShellInteractiveExecutor } from './shellInteractiveExecutor.ts';
 import type { InteractiveRunOutcome } from './shellInteractiveExecutor.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 import {
   SHELL_INTERACTIVE_DEFAULT_TIMEOUT_MS,
   SHELL_INTERACTIVE_MAX_TIMEOUT_MS,
@@ -104,11 +105,7 @@ export class ShellInteractiveTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.shellInteractive,
-    description:
-      '在真实终端里以前台直通方式运行交互式命令（vim/htop/ssh/交互式安装器等 TUI）。' +
-      '输出直接写在用户终端上、不回灌上下文，只回传真实退出码。' +
-      '需要当前进程跑在真终端里；非 TTY 环境会明确失败（不静默退化为管道执行）。' +
-      '非交互命令请改用 shell 工具。',
+    description: ToolTexts.description(TOOL_NAMES.shellInteractive),
     parameters: {
       type: 'object',
       properties: {

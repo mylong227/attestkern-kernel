@@ -18,6 +18,7 @@ import { log } from '../../../util/logger.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 缺省空闲关闭毫秒数（`defaults/limits.json` 的 `browser.idleCloseMs`）。 */
 const DEFAULT_IDLE_CLOSE_MS = runtimeLimits.defaults().browser.idleCloseMs;
@@ -53,9 +54,7 @@ export class BrowserActTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.browserAct,
-    description:
-      '操作浏览器页面：打开 URL、点击、输入、按键、滚动、等待条件、读取可访问性树/console/失败网络请求。' +
-      '用于改完前端后的真实交互验证；动作有审批与超时，不是任意脚本执行。',
+    description: ToolTexts.description(TOOL_NAMES.browserAct),
     parameters: {
       type: 'object',
       properties: {

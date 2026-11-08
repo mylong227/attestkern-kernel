@@ -9,6 +9,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { ToolHandler } from '../../../../contracts/ports/tool/toolHandler.ts';
 import { rollbackDefinition, RollbackTool } from './rollbackTool.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * CheckpointTool —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -62,8 +63,7 @@ export class CheckpointTool {
 /** `checkpoint` 工具定义：为当前会话打快照。 */
 export const checkpointDefinition: ToolDefinition = {
   name: TOOL_NAMES.checkpoint,
-  description:
-    '为当前会话打快照，保存事件日志到指定 label；之后可用 rollback 回滚（Escape 式安全网）。',
+  description: ToolTexts.description(TOOL_NAMES.checkpoint),
   parameters: {
     type: 'object',
     properties: {

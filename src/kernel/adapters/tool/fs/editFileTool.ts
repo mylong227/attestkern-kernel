@@ -19,6 +19,7 @@ import { FileContentLedger } from './fileContentLedger.ts';
 import { StringReplaceEditor } from './stringReplaceEditor.ts';
 import type { StringReplaceOutcome } from './stringReplaceEditor.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 输出预览最多回显的行数（够模型确认改对了，又不至于把上下文撑大）。 */
 const MAX_PREVIEW_LINES = 6;
@@ -51,10 +52,7 @@ export class EditFileTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.edit,
-    description:
-      '按内容精确替换工作区文件中的一段文本（推荐用于修改已有代码：无需给行号）。' +
-      'old_string 必须在文件中唯一命中，否则请补充上下文或使用 replace_all。' +
-      '容忍缩进与行尾空白差异。',
+    description: ToolTexts.description(TOOL_NAMES.edit),
     parameters: {
       type: 'object',
       properties: {

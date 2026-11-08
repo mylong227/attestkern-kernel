@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import { ToolIndex } from '../../../search/toolIndex.ts';
 import type { ToolDiscoveryPort } from '../../../../contracts/ports/tool/toolDiscoveryPort.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** tool_search 默认返回工具数上限。 */
 const DEFAULT_LIMIT = 5;
@@ -23,8 +24,7 @@ export class ToolSearchTool {
    */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.toolSearch,
-    description:
-      '当工具众多时，按自然语言查询检索最相关的工具定义（名称 / 描述 / 参数 schema）。返回命中工具的完整 schema，模型据此决定如何调用；被标记为「延迟加载(deferred)」的工具默认不在上下文，需先经本工具发现。',
+    description: ToolTexts.description(TOOL_NAMES.toolSearch),
     parameters: {
       type: 'object',
       properties: {

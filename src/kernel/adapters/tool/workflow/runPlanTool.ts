@@ -17,6 +17,7 @@ import {
 } from '../../../autonomy/workflowRunner.ts';
 import type { WorkflowDef, WorkflowResult } from '../../../autonomy/workflowTypes.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * `run_plan`：把当前会话的 todo DAG 交给 WorkflowRunner 执行。
@@ -32,10 +33,7 @@ export class RunPlanTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.runPlan,
-    description:
-      '按当前 todo 计划执行 DAG：把未完成步骤按 id/dependsOn 映射成工作流，拓扑就绪的步骤并发执行，' +
-      '每步由独立子代理完成，结束后回写 todo 状态。没有 id 的步骤按清单顺序串行；有 id 且无 dependsOn 的步骤可并行。' +
-      '适合已写好带依赖的计划、需要自动并行推进时使用。',
+    description: ToolTexts.description(TOOL_NAMES.runPlan),
     parameters: {
       type: 'object',
       properties: {

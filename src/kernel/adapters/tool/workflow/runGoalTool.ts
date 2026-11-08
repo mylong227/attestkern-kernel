@@ -14,6 +14,7 @@ import { GoalChecker } from '../../../autonomy/goalChecker.ts';
 import { RUN_GOAL_TOOL_NAME } from '../../../autonomy/goalToolNames.ts';
 import { RECURSION_TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 模型面 run_goal 工具：派生一个进程内自主目标循环完成子目标。 */
 export class RunGoalTool {
@@ -29,8 +30,7 @@ export class RunGoalTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: RUN_GOAL_TOOL_NAME,
-    description:
-      '派生一个进程内自主目标循环完成子目标：独立会话、受限工具集、不可再派生 run_goal/subagent。适合目标明确、需多轮自主推进才能完成的子任务。',
+    description: ToolTexts.description(RUN_GOAL_TOOL_NAME),
     parameters: {
       type: 'object',
       properties: {

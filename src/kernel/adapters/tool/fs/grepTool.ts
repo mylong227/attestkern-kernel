@@ -12,6 +12,7 @@ import { GlobMatcher } from '../../../util/globMatcher.ts';
 import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ReDoSScreen } from '../../../util/reDoSScreen.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /** 输出模式。 */
 type OutputMode = 'content' | 'files_with_matches' | 'count';
@@ -79,9 +80,7 @@ export class GrepTool {
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.grep,
-    description:
-      '在工作区内按正则搜索文件内容（无第三方依赖、自动忽略 .git/node_modules/构建产物）。' +
-      '支持 glob 过滤、大小写忽略、字面量模式、上下文行与三种输出模式。',
+    description: ToolTexts.description(TOOL_NAMES.grep),
     parameters: {
       type: 'object',
       properties: {

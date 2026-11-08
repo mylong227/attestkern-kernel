@@ -14,6 +14,7 @@ import type {
   UserResponder,
 } from '../../../../contracts/ports/runtime/userResponder.ts';
 import { CancelledError } from '../../../core/loop/cancelledError.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
  * @beta
@@ -30,10 +31,7 @@ export class AskUserTool {
    */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.askUser,
-    description:
-      '在确实需要用户做选择、确认或提供关键缺失信息时向用户提问。可一次问多个问题，每个带稳定 id（答案回显）。' +
-      '需要选择时给 options；想推荐某项就放第一并追加 "(推荐)"。' +
-      '严禁用此工具澄清模糊指令（如用户说"重新试试"），遇到这种情况应基于上下文直接执行而非反问。',
+    description: ToolTexts.description(TOOL_NAMES.askUser),
     parameters: {
       type: 'object',
       properties: {
