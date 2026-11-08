@@ -11,6 +11,8 @@ import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import { ToolRoundSanitizer } from '../../util/toolRoundSanitizer.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';
+import type { ModelResponsePayload } from './modelResponseShape.ts';
+import { ModelResponseShape } from './modelResponseShape.ts';
 import type { RequestStallGuard } from './requestStallGuard.ts';
 import { sseParser } from './sseParser.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
@@ -127,8 +129,8 @@ export class GeminiModel implements ModelPort {
       if (!response.ok) {
         throw await ModelHttpErrors.from(response, 'Gemini 请求失败');
       }
-      const body = (await response.json()) as GeminiResponse;
-      return this.parseOutput(body);
+      const payload = await ModelResponseShape.read(response, 'Gemini');
+      return this.parseOutput(this.responseOf(payload));
     } catch (error) {
       throw this.guard.wrap(error, guard, 'Gemini 模型请求');
     } finally {
@@ -434,9 +436,77 @@ export class GeminiModel implements ModelPort {
   }
 
   /**
-   * 解析非流式响应。
-   * @param body Gemini `GenerateContentResponse`。
-   * @returns 统一输出；无 candidate 但有 blockReason 时按 `content_filter` 收尾。
+   * 校验非流式 2xx 响应体并收窄为 {@link GeminiResponse}（2026-11-08 审计 §5.4）。
+   *
+   * Gemini 与其余四家的语义差异：HTTP 200 **可以合法地没有 candidate**——当
+   * `promptFeedback.blockReason`（安全/策略拦截）非空时，官方返回只有反馈、没有候选。
+   * 因此顺序必须是「先判拦截、再要求候选」：
+   *  - 有 blockReason ⇒ 抛 `status=200 / retryable=false` 的结构化错误（不伪造空成功）；
+   *  - 无 blockReason 且 candidates 缺失/为空/null ⇒ 形状非法（`ModelResponseShape.malformed`）；
+   *  - 有至少一个候选 ⇒ 交给既有 {@link parseOutput}（解析路径不变）。
+   * @param payload 经共享形状守卫读取的响应体（已排除 JSON 畸形与错误信封）。
+   * @returns 可交给 {@link parseOutput} 的 Gemini 响应。
+   * @throws ModelCallError 安全拦截（带 blockReason）或 candidates 缺失/为空时抛出。
+   */
+  private responseOf(payload: ModelResponsePayload): GeminiResponse {
+    const blockReason = GeminiModel.blockReasonOf(payload.body);
+    if (blockReason !== undefined) {
+      throw new ModelCallError(`Gemini 响应被安全策略拦截: ${blockReason}`, {
+        status: 200,
+        retryable: false,
+        responseBody: payload.text.slice(0, ModelResponseShape.MAX_BODY_CHARS),
+      });
+    }
+    if (!GeminiModel.hasCandidates(payload.body)) {
+      throw ModelResponseShape.malformed(
+        'Gemini',
+        '缺少候选回答 candidates（缺失 / 为空数组 / null，且无 promptFeedback.blockReason）',
+        payload.text,
+      );
+    }
+    return payload.body as GeminiResponse;
+  }
+
+  /**
+   * 读取 `promptFeedback.blockReason`（可选字段，非必填守卫能覆盖的形态）。
+   * @param body 已解析的响应体（unknown）。
+   * @returns 非空拦截原因；无拦截或字段形状不合法时 undefined。
+   */
+  private static blockReasonOf(body: unknown): string | undefined {
+    const record = GeminiModel.recordOf(body);
+    const feedback = record?.['promptFeedback'];
+    const feedbackRecord = GeminiModel.recordOf(feedback);
+    const reason = feedbackRecord?.['blockReason'];
+    return typeof reason === 'string' && reason.trim() !== '' ? reason : undefined;
+  }
+
+  /**
+   * 判断响应体是否含至少一个候选（array 且 length > 0）。
+   * @param body 已解析的响应体（unknown）。
+   * @returns 至少一个候选时为 true。
+   */
+  private static hasCandidates(body: unknown): boolean {
+    const candidates = GeminiModel.recordOf(body)?.['candidates'];
+    return Array.isArray(candidates) && candidates.length > 0;
+  }
+
+  /**
+   * 把未知值窄化为普通对象（排除 null / 数组 / 标量）。
+   *
+   * 说明：这里只服务 Gemini 的**可选**嵌套字段（`promptFeedback` / `candidates`）；
+   * 必填字段的守卫仍由共享的 `ModelResponseShape` 负责，不重复实现其语义。
+   * @param value 待窄化的值。
+   * @returns 普通对象；不满足时 undefined。
+   */
+  private static recordOf(value: unknown): Record<string, unknown> | undefined {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+    return value as Record<string, unknown>;
+  }
+
+  /**
+   * 解析非流式响应（入参已由 {@link responseOf} 通过候选/拦截校验）。
+   * @param body Gemini `GenerateContentResponse`（至少有一个候选）。
+   * @returns 统一输出（文本 / 思考 / 工具调用 / 用量 / 结束原因）。
    */
   private parseOutput(body: GeminiResponse): ModelOutput {
     const candidate = body.candidates?.[0];
