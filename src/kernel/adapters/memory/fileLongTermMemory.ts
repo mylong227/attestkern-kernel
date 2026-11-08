@@ -152,7 +152,12 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     this.facts.push(fact);
     this.dirty = true;
     this.graph?.ingest(fact, this.clock());
-    this.enforceCapacity();
+    // 容量淘汰会**整文件重写**（文件里已是权威事实集：本条可能被留下，也可能刚被淘汰）。
+    // 2026-11-08 审计 P0：旧实现重写后又无条件 append，于是被淘汰的事实重启后复活、
+    // 未淘汰的本条在文件里出现两遍（同 id 双份）。重写已落盘 ⇒ 本条不得再 append。
+    if (this.enforceCapacity()) {
+      return;
+    }
     try {
       mkdirSync(dirname(this.path), { recursive: true });
       appendFileSync(this.path, this.codec.encode(JSON.stringify(fact)) + '\n', 'utf8');
@@ -250,10 +255,13 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   /**
    * 按条数上限淘汰（2026-10-29，A10）：先淘汰重要度低、再淘汰更旧的；保留项维持原插入序。
    * 淘汰后原子重写文件，避免 JSONL 无限增长。
-   * @returns 无返回值。
+   *
+   * 返回值是「是否发生过淘汰并整文件重写」——调用方据此决定还要不要 append
+   * （重写已把权威事实集落盘；再 append 会复活被淘汰的事实或重复写入本条）。
+   * @returns 发生过淘汰（文件已重写）时为 true。
    */
-  private enforceCapacity(): void {
-    if (this.maxFacts <= 0 || this.facts.length <= this.maxFacts) return;
+  private enforceCapacity(): boolean {
+    if (this.maxFacts <= 0 || this.facts.length <= this.maxFacts) return false;
     const overflow = this.facts.length - this.maxFacts;
     const victims = [...this.facts]
       .sort(
@@ -268,6 +276,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     this.graph?.rebuild(this.facts, this.clock());
     log.warn('memory.capacity.evicted', { removed: remove.size, maxFacts: this.maxFacts });
     this.persistAll();
+    return true;
   }
 
   /**
