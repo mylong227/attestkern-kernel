@@ -2,6 +2,33 @@
 
 ## 0.1.0-alpha.14 — 2026-11-07（审计整改，未 npm publish）
 
+### Added（2026-11-08 巡检 §5 收尾：覆盖率 / RFC3161 真验签 / 沙箱 canary / 双内核同步）
+
+- **覆盖率门禁**：引入 `@vitest/coverage-v8` 与 `vitest.config.ts` 阈值（statements/lines 56、branches 72、functions 70 作为「只升不降」地板；基线 57.63 / 73.17 / 71.75）；`npm run coverage`
+  进入 `verify`（用覆盖率模式取代重复的 `npm test`，只跑一遍），`coverage/` 入 gitignore。
+  `smoke` 同时执行 `examples/embed.mjs`（README 首条命令不再只被文本检查）。
+- **RFC3161 真验签**：新增 `DerElement`（有界 DER 读取）/`Rfc3161Oids`/`Rfc3161Verifier`——
+  解析 TimeStampResp → PKIStatusInfo → TSTInfo → messageImprint（按声明哈希 OID 重算并常量时间比较）
+  → CMS SignerInfo 签名（signedAttrs 与 messageDigest 校验；SPKI/证书信任输入；1 MiB 上限；
+  解析异常一律结构化返回）。`AuditPacks.verify` 增加第 4 个可选 `anchorTrust`，锚定结论给出
+  `ANCHOR_VERIFIED` / `ANCHOR_MALFORMED` / `ANCHOR_IMPRINT_MISMATCH` / `ANCHOR_SIGNATURE_INVALID` /
+  `ANCHOR_UNTRUSTED` / `ANCHOR_UNSUPPORTED_HASH`；`AuditBundles.verify` 透传；`Rfc3161Verifier`
+  与类型经 `./receipts` 导出。独立复核 CLI 不再把「有令牌」当「已锚定」：`anchored` 恒 false、
+  `compliant` 不可达，新增 `warnings[ANCHOR_UNVERIFIED]` 与 `anchorTokenContainsDigest` 形态字段。
+- **Gemini 形状守卫**：非流式 2xx 走共享 `ModelResponseShape`；`promptFeedback.blockReason` ⇒
+  结构化 `ModelCallError`（status 200 / retryable false，不返回空成功）；无 candidate 且无
+  blockReason ⇒ malformed。
+- **Seatbelt 每命令隔离**：profile 改为每次 `wrapCommand` 独立 `mkdtemp`（0600）、实例内记录并在
+  `cleanup()`/退出清理，构造期清扫 1 小时以上的陈旧目录——消除并发命令共享一份可写 profile 的
+  重写窗口（该层无 spawn 后钩子，无法逐条立即删除，已在类注释写明）。
+- **真实沙箱 canary**：新增 `scripts/sandboxCanary.mjs`（`SandboxCanary`，结构自检 + `--real`
+  真实 docker 两种模式；以宿主式执行还原 shell 工具路径，断言宿主 canary 标记不出现在 stdout/
+  stderr 且宿主文件未创建）。CI 在 ubuntu 以 `OMNI_SANDBOX_CANARY_REQUIRED=1` 执行 `--real`；
+  无 docker 的机器明确 SKIP（必需模式下 FAIL），不再只有构造级判据。新增 `npm run sandbox:canary`。
+- **双内核同步**：`dangerous-commands.json` 增加声明式 `flagSets`（`rm` 的递归∧强制），TS
+  `DangerousCommands` 改为从单一真源加载（删除硬编码表）；Rust `crates/omni-core` 的 `build.rs`
+  修复真源解析（`OMNI_KERNEL_SRC` → 兄弟 checkout → 打包 dist，缺失即可行动 panic），并实现同语义
+  结构判定与组件级路径包含（Windows 大小写折叠）。`cargo test -p omni-core` 83 通过。
 ### Fixed（2026-11-08 核心质量巡检闭环，最新）
 
 - **信任边界**：审批缓存键改用无损 shell 词法（`cacheKeyOf`），`echo 'a && rm -rf ~'` 与未加引号
@@ -40,8 +67,8 @@
   `prepack` 接入 `exportsClosure`、`build` 断言 dist 产物；`view:check` 认副作用/裸内建；
   新增 `style:check`（src 零 `function`/`console.log`）与 `doc:check`（README 计数）；
   `contractTestImports` 白名单改为 `package.json#exports` 派生；`verifyReceipts` 空包退出 1。
-- **文档账实**：`README` / `BOUNDARY` / `MATH` / `WIRING` / 本文件按实测对齐——207 文件 / 957 用例；
-  src 141,630 行（contracts 10.5K / kernel 119K / protocols 11.5K）；可达性 19,581 / 显式入口口径
+- **文档账实**：`README` / `BOUNDARY` / `MATH` / `WIRING` / 本文件按实测对齐——215 文件 / 1007 用例；
+  src 143,405 行（contracts 10.5K / kernel 119K / protocols 11.5K）；可达性 19,581 / 显式入口口径
   3,280 行 / 335 个入口；`m4-source-lines` 预算按先例登记为 145,500（+6K 巡检）。
 - **巡检报告**：`docs/AUDIT-2026-11-08.md` 更新为闭环清单（修复项、复核证据、诚实边界）。
 

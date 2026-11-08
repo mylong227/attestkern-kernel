@@ -13,7 +13,7 @@ OmniHarness 是它的第一个消费者。
 | `src/compat` 清零 | ✅ 目录已删除 | `Test-Path src/compat` → False |
 | 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
-| 测试 | ✅ 206 文件 / 953 用例全绿（契约只经公开入口；门禁变异自证 4 例）。上游 `@maturityEvidence` 判据已回迁 40 件，12 件降级 `L0-unverified`（见 AUDIT-2026-11 §4.5） | `npm test` |
+| 测试 | ✅ 215 文件 / 1007 用例全绿（契约只经公开入口；门禁变异自证 4 例）。上游 `@maturityEvidence` 判据已回迁 40 件，12 件降级 `L0-unverified`（见 AUDIT-2026-11 §4.5） | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
 | 公开面 ≤60 | ✅ 60 / 60（M11 用 `createOmniKernel` 换下 `AgentFactory`，未超上限） | `npm run api:check` |
@@ -23,7 +23,7 @@ OmniHarness 是它的第一个消费者。
 
 > 这张表就是「切成功」的机检（原方案 §8）：删掉应用层后，内核仍能独立安装、启动、跑测试。
 > **一键复现：`npm run verify`**（typecheck ×2 + boundary + arch + style + maturity + wiring + build +
-> test + doc + stress + api + view + plan）。
+> coverage + doc + stress + api + view + plan）。
 > 本表只记**边界事实**；「下一版做什么、凭什么算做完」见 [ROADMAP.md](ROADMAP.md)（唯一规划源）。
 
 ## 目录
@@ -201,7 +201,7 @@ OmniHarness (应用)  ──依赖──▶  OmniKernel (本项目)
 
 ```bash
 npm ci
-npm run verify   # typecheck×2 + boundary + arch + style + maturity + wiring + build + test + doc + stress + api + view + plan
+npm run verify   # typecheck×2 + boundary + arch + style + maturity + wiring + build + coverage + doc + stress + api + view + plan
 npm pack
 ```
 
