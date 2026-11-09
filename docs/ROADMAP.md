@@ -87,7 +87,7 @@
 | M40 记忆治理与可靠性回执（provenance / 准入 / 墓碑 / 签名报告） | ✅ done | 16 h（已完成） | m40-memory-governance |
 | M41 CTA 的 MCP 服务端互操作（`_meta.ctxIsolation` + McpCtaPort） | ✅ done | 8 h（已完成） | m41-mcp-cta |
 | M42 委托链工具层接线（ToolContext / config / subagent） | ✅ done | 10 h（已完成） | m42-delegation-wiring |
-| M43 边界收口（CTA 客户端发送 / 委托自动签发+预算 / 记忆自动治理+报告入 AAT） | ✅ done | 16 h（已完成） | m43-cta-client, m43-delegation-auto, m43-memory-auto |
+| M43 边界收口（CTA 客户端发送 / 委托自动签发+预算 / 记忆自动治理+报告入 AAT/审计包） | ✅ done | 16 h（已完成） | m43-cta-client, m43-delegation-auto, m43-memory-auto |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -661,7 +661,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 > **诚实边界**：只校验 scope；token 的签名/衰减在签发时校验，执行期信任受控运行时传入的
 > `ToolContext.delegation`；自动签发完成前不宣传「所有子代理自动最小权限」。
 
-### M43 边界收口（CTA 客户端发送 / 委托自动签发+预算 / 记忆自动治理+报告入 AAT）✅
+### M43 边界收口（CTA 客户端发送 / 委托自动签发+预算 / 记忆自动治理+报告入 AAT/审计包）✅
 
 | 工作项 | 结果 |
 | --- | --- |
@@ -669,11 +669,11 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 委托自动签发 | `SubagentRunner` 无显式 token 且配置 `delegationSigner` 时：有父令牌 `attenuate`（scope 裁到父交集）、无父令牌 `issueRoot`（scope = 子代工具视图） |
 | 委托执行期 | `StepDelegationGate` 验签/有效期 + scope + `maxCalls` 扣减；`Agent` 维护 `DelegationUsage` |
 | 记忆自动治理 | `FileLongTermMemory` 的 `governance`/`OMNI_MEMORY_GOVERNANCE=1`：自动 provenance + 准入（重复/注入 `MEMORY_REJECTED`） |
-| 报告入 AAT | `ReliabilityReports.summaryForAat` + `exportAat(sessionId, dir?, report)` 追加 `reliability_report` lifecycle 记录 |
-| 判据 | `mcpStatelessClient`（`_meta.ctxIsolation`）、`delegationWiring`（scope + maxCalls）、`memoryGovernance`（自动治理）、`auditWiring`（AAT 报告）；`m43-*` 入 `plan:check` |
+| 报告入证据 | `ReliabilityReports.summaryForAat` + `exportAat(..., report)` 追加 `reliability_report` lifecycle 记录；`exportAuditBundle(..., report)` 写入包级 `reliability` |
+| 判据 | `mcpStatelessClient`（`_meta.ctxIsolation`）、`delegationWiring`（scope + maxCalls）、`memoryGovernance`（自动治理）、`auditWiring`（AAT 报告）、`auditBundle`（包级报告）；`m43-*` 入 `plan:check` |
 
 > **保留边界**：委托自动签发要求父子同一 `delegationSigner`（跨 issuer 信任根未建模）；
-> 自动准入默认关闭；报告尚未自动进 `exportAuditBundle`。
+> 自动准入默认关闭。
 
 ---
 

@@ -190,6 +190,7 @@ export class OmniKernel {
     sessionIds: readonly string[],
     directory?: string,
     delivery?: AuditDeliveryOptions,
+    reliability?: ReliabilityReport,
   ): Promise<OmniKernelAuditBundle> {
     const signer = this.certificateSigner;
     const receipts = this.receipts;
@@ -219,6 +220,9 @@ export class OmniKernel {
       runs,
       receipts: allReceipts,
       exportedAt: new Date().toISOString(),
+      ...(reliability !== undefined
+        ? { reliability: ReliabilityReports.summaryForAat(reliability) }
+        : {}),
     });
     const signed = await AuditBundles.sign(bundle, signer);
     const stamp = OmniKernelSupport.stamp();

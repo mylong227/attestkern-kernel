@@ -1842,19 +1842,21 @@ const GATES = {
     },
   },
   'm43-memory-auto': {
-    title: 'M43 记忆自动治理 + 可靠性报告入 AAT',
+    title: 'M43 记忆自动治理 + 可靠性报告入 AAT/审计包',
     run() {
       const memory = read('src/kernel/adapters/memory/fileLongTermMemory.ts');
       const report = read('src/kernel/eval/reliabilityReport.ts');
       const kernel = read('src/kernel/bootstrap/omniKernel.ts');
       const exporter = read('src/kernel/receipts/aatExporter.ts');
+      const bundle = read('src/kernel/receipts/auditBundle.ts');
       return {
         ok: memory.includes('governed(')
           && memory.includes('MemoryGovernance.admit')
           && report.includes('summaryForAat')
           && kernel.includes('summaryForAat')
           && exporter.includes('reliability_report')
-          && read('tests/contract/auditWiring.test.ts').includes('reliability_report'),
+          && bundle.includes('reliability?: AatReliabilitySummary')
+          && read('tests/contract/auditBundle.test.ts').includes('包级可靠性摘要'),
         detail: '自动治理 + 报告入 AAT 判据在位',
       };
     },

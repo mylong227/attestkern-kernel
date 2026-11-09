@@ -18,6 +18,8 @@ import type { ActionReceipt, ReceiptSignature } from './actionReceipt.ts';
 import type { ExecutionCertificate } from './executionCertificate.ts';
 import type { ExecutionGraph } from './executionGraph.ts';
 
+import type { AatReliabilitySummary } from './aat.ts';
+
 /** 单个会话的审计材料。 */
 export interface AuditBundleSession {
   /** 会话 id（必须与事件/证书一致）。 */
@@ -48,6 +50,8 @@ export interface AuditBundle {
    * 按 count 取对应回执，比对尾哈希即可。
    */
   readonly receipts?: readonly ActionReceipt[] | undefined;
+  /** 可选：可靠性报告摘要（运行级 pass@k/成本；与 AAT 同一投影）。 */
+  readonly reliability?: AatReliabilitySummary | undefined;
 }
 
 /** 审计包复核问题码。 */

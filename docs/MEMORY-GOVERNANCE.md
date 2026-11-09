@@ -73,14 +73,14 @@ ReliabilityReports.verify(signed, trustStore);   // ok / SIGNATURE_INVALID / UNP
   - `remember()` 自动补 provenance（`contentHash` + sourceTrust），**默认零行为变更**；
   - 自动调用 `MemoryGovernance.admit`，空文本/非法重要度/重复/注入直接抛
     `MEMORY_REJECTED: <reason>`（fail-closed）。
-- `ReliabilityReports.summaryForAat(report)` 生成 AAT 摘要；
-  `kernel.exportAat(sessionId, directory?, report)` 把 `reliability_report` lifecycle 记录
-  追加进 AAT（session_hash 覆盖该记录），可由 `AatExporter.verify` 复核。
+- `ReliabilityReports.summaryForAat(report)` 生成 AAT/审计包摘要；
+  `kernel.exportAat(sessionId, directory?, report)` 追加 `reliability_report` lifecycle 记录；
+  `kernel.exportAuditBundle(sessionIds, directory?, delivery?, report)` 写入包级
+  `reliability`（两者都由 `AuditBundles.verify` / `AatExporter.verify` 覆盖）。
 - 判据：`memoryGovernance.test.ts`（自动 provenance/重复/注入）+ `auditWiring.test.ts`
-  （AAT 含 reliability_report）。
+  （AAT 含 reliability_report）+ `auditBundle.test.ts`（包级摘要可复核）。
 
 ## 4. 未完成
 
 - 自动准入默认关闭（`governance` 显式开启），避免改变旧部署的写入语义；
-- 报告进入 `exportAuditBundle` 尚未自动；AAT 已支持显式传入；
 - 召回质量回归门禁（LongMemEval 已在 `kernel/eval`，未并入本报告）。

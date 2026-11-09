@@ -21,6 +21,7 @@ import type { ExecutionCertificate } from '../../contracts/ports/receipts/execut
 import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
 import type { ExecutionGraph } from '../../contracts/ports/receipts/executionGraph.ts';
 import type { AuditPack } from '../../contracts/ports/receipts/auditPack.ts';
+import type { AatReliabilitySummary } from '../../contracts/ports/receipts/aat.ts';
 import type { TrustStore } from './auditPack.ts';
 import { AuditPacks } from './auditPack.ts';
 import { ExecutionCertificates } from './executionCertificate.ts';
@@ -46,6 +47,8 @@ export interface BuildAuditBundleOptions {
   /** issuer 全局回执链（跨会话共享；证书绑定按前缀在链中核对）。 */
   readonly receipts?: readonly ActionReceipt[] | undefined;
   readonly exportedAt?: string | undefined;
+  /** 可选：可靠性报告摘要（写入包级 `reliability`）。 */
+  readonly reliability?: AatReliabilitySummary | undefined;
 }
 
 /** 复核选项。 */
@@ -197,6 +200,7 @@ export class AuditBundles {
       sessions,
       ...(options.graph !== undefined ? { graph: options.graph } : {}),
       ...(options.receipts !== undefined ? { receipts: options.receipts } : {}),
+      ...(options.reliability !== undefined ? { reliability: options.reliability } : {}),
     };
   }
 

@@ -227,3 +227,19 @@ test('m16-bundle-signature：整包签名可离线验，事后加会话被拒，
   assert.equal(verdict.ok, false);
   assert.ok(verdict.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
 });
+
+test('m43-audit-bundle-reliability：包级可靠性摘要可复核', () => {
+  const events = [eventOf('reliability', 1)];
+  const reliability = {
+    generatedAt: '2026-11-09T00:00:00.000Z',
+    sampleSize: 3,
+    passAt1: 2 / 3,
+    passAtK: true,
+    passAllK: false,
+    tokensPerSolved: 300,
+    digest: 'a'.repeat(64),
+  };
+  const bundle = AuditBundles.build({ runs: [{ events }], reliability });
+  assert.deepEqual(bundle.reliability, reliability);
+  assert.equal(AuditBundles.verify(bundle).ok, true);
+});
