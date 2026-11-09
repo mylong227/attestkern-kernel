@@ -14,6 +14,14 @@ export type {
   ModelProbeOutcome,
 } from './kernel/adapters/model/modelCapabilityProbe.ts';
 export { InjectionMetric } from './kernel/eval/injectionMetric.ts';
+export { ReliabilityReports } from './kernel/eval/reliabilityReport.ts';
+export type {
+  ReliabilityInput,
+  ReliabilityInjection,
+  ReliabilityMemory,
+  ReliabilityReport,
+  SignedReliabilityReport,
+} from './kernel/eval/reliabilityReport.ts';
 export { InjectionSnapshotAggregator } from './kernel/eval/injectionSnapshotAggregator.ts';
 export type {
   CaseOutcome,

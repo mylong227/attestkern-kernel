@@ -1,6 +1,7 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
+import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import type {
@@ -149,6 +150,15 @@ export class SessionRecorder {
    */
   public system(content: string): SessionEvent {
     return this.record(eventFactory.system(this.sid, content));
+  }
+
+  /**
+   * 记录一条审计事件（AAT / Rule Provenance）。
+   * @param payload 审计载荷（记录 + prevHash + hash）。
+   * @returns 落盘并广播后的 audit 事件。
+   */
+  public audit(payload: AuditEventPayload): SessionEvent {
+    return this.record(eventFactory.audit(this.sid, payload));
   }
 
   /**

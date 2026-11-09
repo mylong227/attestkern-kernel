@@ -1,5 +1,10 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
+import { createHash } from 'node:crypto';
+import { Jcs } from '../receipts/jcs.ts';
+import { AuditRecorder } from '../receipts/auditRecorder.ts';
+import type { AuditDecisionResult } from '../../contracts/ports/receipts/auditRecord.ts';
 import type { ToolContext, ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { ToolGate, MUTATING_TOOLS, REPO_MAP_INVALIDATING_TOOLS } from './toolGate.ts';
 import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
@@ -16,6 +21,13 @@ import {
   type EnforcementMode,
 } from '../security/enforcementModeResolver.ts';
 import { ProvenanceTracker } from '../security/provenanceTracker.ts';
+import { StepCtaEnforcer } from './loop/stepCtaEnforcer.ts';
+import { StepEffectRecorder } from './loop/stepEffectRecorder.ts';
+import { PoisonToolTracker } from './loop/poisonToolTracker.ts';
+import { StepAuthorizationGate } from './loop/stepAuthorizationGate.ts';
+import { StepDelegationGate } from './loop/stepDelegationGate.ts';
+import { StepCancellation } from './loop/stepCancellation.ts';
+import type { AuthorizationToken } from '../../contracts/ports/receipts/authorizationToken.ts';
 import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
@@ -55,20 +67,22 @@ export class StepToolExecutor {
   private readonly provenanceMode: EnforcementMode;
   /** 核心运维开关。 */
   private readonly flags = RuntimeFlags.fromProcess();
-  /**
-   * 毒工具阈值（M19-d）：同一工具**连续**执行失败达到该值，下一步的上下文动态尾段
-   * 注入结构化诊断提示——把「坏工具」从自由文本失败升级为模型可据此改道的信号，
-   * 避免模型在坏工具上原样重试烧光步预算。门禁拒绝/参数解析失败不计入（那是策略与
-   * 模型参数问题，不是工具故障）；任一次成功即清零。
-   */
-  private static readonly POISON_THRESHOLD = 3;
-  private readonly poisonStreak = new Map<string, { count: number; lastError: string }>();
+  /** 毒工具连败跟踪（M19-d）。 */
+  private readonly poison = new PoisonToolTracker();
   /** 工具执行护栏（只读重试 / 看门狗 / 取消竞速）。 */
   private readonly execution: ToolExecutionGuard;
   /** 批级事件暂存（按 callId 收集、按模型调用序 flush）；异常出口统一 clear。 */
   private readonly stager = new ToolCallStager();
   /** 工具结果横切管线（打码/外溢/注入隔离/沙箱标注/附件外置/监督上报）。 */
   private readonly resultPipeline: ToolResultPipeline;
+  /** 执行前审计记录器（AAT；`auditRecords !== true` 时 undefined）。 */
+  private readonly audit: AuditRecorder | undefined;
+  /** 上下文污点隔离执行器（CTA；`off` 档零成本）。 */
+  private readonly cta: StepCtaEnforcer;
+  /** 效果日志记录器（可选；有副作用工具执行前 intent / 执行后 result）。 */
+  private readonly effects: StepEffectRecorder;
+  /** 单次授权执行器（AAT §6.4；台账未启用时恒放行）。 */
+  private readonly auth: StepAuthorizationGate;
 
   /**
    * @param deps 单步依赖契约（此处消费门禁相关字段：gate / approvals / sandbox / escalation /
@@ -95,6 +109,16 @@ export class StepToolExecutor {
       promptInjectionGuardWeakPolicy: deps.promptInjectionGuardWeakPolicy,
       promptInjectionGuardThresholds: deps.promptInjectionGuardThresholds,
     });
+    this.audit =
+      deps.auditRecords === true ? AuditRecorder.fromSink(deps.recorder) : undefined;
+    this.cta = new StepCtaEnforcer({
+      mode: deps.ctaMode ?? 'off',
+      ...(this.audit !== undefined ? { audit: this.audit } : {}),
+      ...(deps.ctaStepUp !== undefined ? { stepUp: deps.ctaStepUp } : {}),
+      ...(deps.ctaSigner !== undefined ? { signer: deps.ctaSigner } : {}),
+    });
+    this.effects = new StepEffectRecorder(deps.effectJournal);
+    this.auth = new StepAuthorizationGate(deps.authorizationLedger);
   }
 
   /**
@@ -110,10 +134,11 @@ export class StepToolExecutor {
   public async run(calls: readonly ToolCall[], context: ToolContext): Promise<void> {
     // V2 取消传播：本会话取消令牌的 AbortSignal 必须随工具上下文下传，否则长任务工具
     // （subagent / run_workflow / run_goal）无从得知父已取消，会继续派生并烧 token。
-    const toolContext = this.withCancelSignal(context);
+    const toolContext = StepCancellation.withSignal(context, this.deps.signal);
     this.provenance = EnforcementModeResolver.observes(this.provenanceMode)
       ? ProvenanceTracker.fromEvents(this.deps.recorder.allEvents())
       : undefined;
+    this.cta.prepare(this.deps.recorder.allEvents());
     // 已完成调用的结果（call.id → ok）：取消路径据此只 flush「副作用已落地」的那些调用。
     const completed = new Map<string, boolean>();
     try {
@@ -180,23 +205,6 @@ export class StepToolExecutor {
   }
 
   /**
-   * 把本步的取消信号注入工具上下文（V2 取消传播）。
-   *
-   * Agent 构造的工具上下文只带 sessionId/workspaceRoot，而取消信号在 `StepRunnerDeps.signal`
-   * 上——两者在此汇合：工具层因此拿到「本会话取消令牌的 AbortSignal」，可把它下传子代。
-   *
-   * @param context 本步工具上下文
-   * @returns 带取消信号的上下文；未注入信号或调用方已自带信号时原样返回
-   */
-  private withCancelSignal(context: ToolContext): ToolContext {
-    const signal = this.deps.signal;
-    if (signal === undefined || context.signal !== undefined) {
-      return context;
-    }
-    return { ...context, signal };
-  }
-
-  /**
    * SEC-03：写类工具参数是否命中外部不可信来源片段；命中时记录配对拒绝事件。
    * @param call 工具调用。
    * @returns 命中并已记录拒绝时为 true。
@@ -231,26 +239,100 @@ export class StepToolExecutor {
   /**
    * 调用门禁端口，并把「门禁自身异常」收敛为 fail-closed 的拒绝结果。
    *
+   * 返回值同时携带**审计结果**：正常放行 = allow；正常拒绝 = deny；门禁异常 = unavailable
+   * （审计记录据此写 `failClosed: true`，不把「没查成」伪装成「查过并通过」）。
+   *
    * @param call 工具调用。
    * @param sessionId 会话 ID。
-   * @returns 放行时 undefined；拒绝或门禁异常时为带原因的失败结果。
+   * @returns 放行时 `denial` 为 undefined；拒绝或门禁异常时为带原因的失败结果。
    */
   private async gateWithPairing(
     call: ToolCall,
     sessionId: string,
-  ): Promise<ToolResult | undefined> {
+  ): Promise<{ readonly denial?: ToolResult | undefined; readonly decision: AuditDecisionResult }> {
     try {
-      return await this.gate.gate(call, sessionId);
+      const denial = await this.gate.gate(call, sessionId);
+      return denial === undefined
+        ? { decision: 'allow' }
+        : { denial, decision: 'deny' };
     } catch (error) {
       const detail = ErrorMessage.of(error);
       log.warn('tool.gate.error', { tool: call.name, callId: call.id, error: detail });
       return {
-        callId: call.id,
-        ok: false,
-        error: HarnessTexts.runtime('toolGateException', { detail }),
-        errorCode: 'policy-denial',
+        denial: {
+          callId: call.id,
+          ok: false,
+          error: HarnessTexts.runtime('toolGateException', { detail }),
+          errorCode: 'policy-denial',
+        },
+        decision: 'unavailable',
       };
     }
+  }
+
+  /**
+   * 写执行前审计决策记录（AAT / Rule Provenance）。
+   *
+   * 必须在工具执行**之前**调用：记录的时序本身就是「策略在执行前生效」的证据。
+   * `auditRecords !== true` 时零开销返回；记录失败（审计链坏）直接抛错，由上层按
+   * 回合失败处理——审计层不静默丢证据。
+   *
+   * @param call 工具调用。
+   * @param decision 门禁结果。
+   * @param requestDigest 本次请求摘要。
+   * @param authorization 单次授权令牌（allow 时签发；可无）。
+   * @returns 请求摘要（调用方复用）。
+   */
+  private recordDecision(
+    call: ToolCall,
+    decision: AuditDecisionResult,
+    requestDigest: string,
+    authorization?: AuthorizationToken | undefined,
+  ): string {
+    if (this.audit === undefined) return requestDigest;
+    const record = {
+      kind: 'decision' as const,
+      at: new Date().toISOString(),
+      decisionId: `dec:${call.id}`,
+      toolCallId: call.id,
+      toolName: call.name,
+      requestDigest,
+      policySnapshotHash: this.deps.policySnapshotHash ?? '',
+      result: decision,
+      defaultApplied: decision === 'allow' ? ('allow' as const) : ('deny' as const),
+      failClosed: decision === 'unavailable',
+      evaluatorId: 'tool-gate',
+      ...(this.deps.auditPrincipal !== undefined
+        ? { principal: this.deps.auditPrincipal }
+        : {}),
+      ...(authorization !== undefined
+        ? {
+            authorizationId: authorization.authorizationId,
+            validUntil: authorization.validUntil,
+          }
+        : {}),
+    };
+    this.audit.append(record);
+    return requestDigest;
+  }
+
+  /**
+   * 请求摘要：`SHA-256(JCS({sessionId, tool, args}))`。
+   * @param call 工具调用。
+   * @param sessionId 会话 ID。
+   * @returns 64 位十六进制摘要。
+   */
+  private requestDigestOf(call: ToolCall, sessionId: string): string {
+    return createHash('sha256')
+      .update(
+        Jcs.serialize({
+          sessionId,
+          tool: call.name,
+          args: call.arguments,
+        }),
+        'utf8',
+      )
+      .digest('hex');
   }
 
   /**
@@ -289,6 +371,15 @@ export class StepToolExecutor {
     }
     // SEC-03：不可信来源片段进入写类工具参数 ⇒ enforce 时 fail-closed（shadow 只记录）。
     if (this.blockedByProvenance(call)) return false;
+    // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
+    const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name);
+    if (delegationDenial !== undefined) {
+      return this.rejectWithPairing(
+        call,
+        KernelTexts.get('delegation.deny.text.1', { arg0: call.name }),
+        delegationDenial,
+      );
+    }
     // 审批 + 沙箱门禁（用户配置策略层）：native 与 JS 路径共用同一道门禁，
     // 保证 --approval / --sandbox 在两种后端下行为一致（修复 #66 旁路缺陷）。
     //
@@ -296,21 +387,28 @@ export class StepToolExecutor {
     // 转成失败结果后被调用点丢弃——staged 为空 ⇒ 事件流**既无 tool_call 也无 tool_result**，
     // 模型看到的是自己从未调用过。此处把异常收敛为「带原因的拒绝结果」，与正常拒绝共用
     // 同一条配对补录路径，守住「每步配对」铁律。
-    const denied = await this.gateWithPairing(call, context.sessionId);
+    const requestDigest = this.requestDigestOf(call, context.sessionId);
+    const gated = await this.gateWithPairing(call, context.sessionId);
+    const auth = this.auth.authorize(
+      call,
+      requestDigest,
+      gated.decision,
+      this.deps.policySnapshotHash ?? '',
+    );
+    this.recordDecision(call, gated.decision, requestDigest, auth.token);
+    const denied = gated.denial;
     if (denied !== undefined) {
-      log.warn('tool.denied', { tool: call.name, callId: call.id, error: denied.error });
-      // 先记录 toolCall 事件：被拒工具若只留 tool_result（无对应 tool_call），ContextAssembler
-      // 会产出 tool_call_id 悬空的 tool 消息，发给模型时触发 HTTP 400。补 toolCall 使配对合法。
-      this.stager.stage(call.id, {
-        kind: 'toolCall',
-        run: () =>
-          this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
-      });
-      this.stager.stage(denied.callId, {
-        kind: 'toolResult',
-        run: () => this.deps.recorder.toolResult(denied.callId, false, undefined, denied.error),
-      });
-      return false;
+      return this.rejectWithPairing(call, denied.error ?? '', 'tool.denied');
+    }
+    if (auth.denialCode !== undefined) {
+      const code = auth.denialCode;
+      const text = KernelTexts.get('authorization.deny.text.1', { arg0: code });
+      return this.rejectWithPairing(call, text, 'tool.authorization.denied');
+    }
+    // P0 CTA：门禁通过后、执行前做污点检查；enforce 档无 step-up 回执即拒（配对照补）。
+    const ctaDenied = await this.cta.check(call, requestDigest);
+    if (ctaDenied !== undefined) {
+      return this.rejectWithPairing(call, ctaDenied.error ?? '', 'tool.cta.denied');
     }
     log.info('tool.call', { tool: call.name, callId: call.id });
     this.stager.stage(call.id, {
@@ -331,18 +429,23 @@ export class StepToolExecutor {
     };
     // 结果是否已落事件流：catch 里据此决定「补录失败结果」还是「只是重抛已记录的结果」。
     let recorded = false;
+    let effectId: string | undefined;
     try {
       // pre 钩子必须先于任何执行路径（native FFI / JS）：pre 的语义是「执行前拦截/审计」，
       // 放到执行之后就退化成事后通知，既拦不住也记不准。
       if (this.deps.hooks !== undefined) {
         await this.deps.hooks.pre(hookContext);
       }
+      // 效果日志：pre 钩子通过后、任何执行路径之前写 intent（崩溃恢复对账的起点）。
+      effectId = this.effects.begin(call, context.sessionId);
       // FFI 热路径（#66）：pre 之后才真正执行；只接管 supports() 声明的语义等价工具。
       const nativeOutcome = await this.runNativeIfEquivalent(call, context, hookContext);
       if (nativeOutcome !== undefined) {
+        this.effects.finish(effectId, nativeOutcome);
         return nativeOutcome;
       }
       const result = await this.execution.execute(call, context);
+      this.effects.finish(effectId, result.ok, result.error);
       // 先记录真实结果、再跑 post 钩子（2026-10-01 审计，与 native 路径对齐）：
       // 写类/副作用类工具走到这里时**副作用已经落地**（文件已写、命令已跑）；
       // 若 post 钩子抛错走下方 catch，模型会看到「工具执行异常」并以过时假设重试，
@@ -359,7 +462,7 @@ export class StepToolExecutor {
         await this.recordToolResult(call.name, result, context.sessionId);
       }
       // M19-d：毒工具计数——只统计真实执行结果（成功清零 / 失败累加）。
-      this.noteToolOutcome(call.name, result.ok, result.error);
+      this.poison.note(call.name, result.ok, result.error);
       recorded = true;
       await this.runPostHookSafely(hookContext, call, result);
       // U4：写类工具成功执行后主动失效 repo-map 缓存（消除 30s TTL 陈旧窗口）。
@@ -369,6 +472,7 @@ export class StepToolExecutor {
       // 取消不是工具失败：不得补录 failed tool_result（那会把「用户停止」伪装成「工具出错」，
       // 且回合会继续下一轮）。直接穿透给 TurnRunner/Agent 走取消收尾。
       if (ToolExecutionGuard.isCancellation(error)) throw error;
+      this.effects.finish(effectId, false, ErrorMessage.of(error));
       if (!recorded) {
         // 2026-11-07 审计 P1-23：`recordToolResult` 可能**已暂存 toolResult 之后**才抛错
         // （例如附件外置/监督上报阶段）。此时再补录会落下同 callId 的第二条 tool_result。
@@ -387,7 +491,7 @@ export class StepToolExecutor {
             this.deps.supervisor?.report(call.name, 'failure', text);
           }
           // M19-d：兜底配对的链路异常同样计入毒工具连败。
-          this.noteToolOutcome(call.name, false, text);
+          this.poison.note(call.name, false, text);
         }
       }
       return false;
@@ -398,21 +502,24 @@ export class StepToolExecutor {
   }
 
   /**
-   * 毒工具连败记账（M19-d）：成功清零、失败累加并记最近错误摘要。
-   * @param toolName 工具名。
-   * @param ok 本结果是否成功。
-   * @param errorText 失败原因（自由文本，取前 160 字符作摘要）。
-   * @returns 无返回值。
+   * 拒绝并补配对（tool_call + tool_result），保证事件流不留孤儿调用。
+   * @param call 工具调用。
+   * @param text 拒绝原因（模型可见）。
+   * @param event 日志事件名。
+   * @returns 恒 false（调用方直接 return）。
    */
-  private noteToolOutcome(toolName: string, ok: boolean, errorText: string | undefined): void {
-    if (ok) {
-      this.poisonStreak.delete(toolName);
-      return;
-    }
-    const entry = this.poisonStreak.get(toolName) ?? { count: 0, lastError: '' };
-    entry.count += 1;
-    entry.lastError = (errorText ?? HarnessTexts.runtime('unknownToolError')).slice(0, 160);
-    this.poisonStreak.set(toolName, entry);
+  private rejectWithPairing(call: ToolCall, text: string, event: string): false {
+    log.warn(event, { tool: call.name, callId: call.id, error: text });
+    this.stager.stage(call.id, {
+      kind: 'toolCall',
+      run: () =>
+        this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
+    });
+    this.stager.stage(call.id, {
+      kind: 'toolResult',
+      run: () => this.deps.recorder.toolResult(call.id, false, undefined, text),
+    });
+    return false;
   }
 
   /**
@@ -420,19 +527,7 @@ export class StepToolExecutor {
    * @returns 达到连败阈值的工具提示列表（按工具名排序，输出确定）。
    */
   public poisonToolNotices(): string[] {
-    const notices: string[] = [];
-    for (const [tool, { count, lastError }] of this.poisonStreak) {
-      if (count >= StepToolExecutor.POISON_THRESHOLD) {
-        notices.push(
-          HarnessTexts.runtime('poisonToolNotice', {
-            tool,
-            count: String(count),
-            error: lastError,
-          }),
-        );
-      }
-    }
-    return notices.sort();
+    return this.poison.notices();
   }
 
   /**
@@ -640,3 +735,5 @@ export class StepToolExecutor {
     return String(call.arguments['command'] ?? call.arguments['path'] ?? call.name);
   }
 }
+
+

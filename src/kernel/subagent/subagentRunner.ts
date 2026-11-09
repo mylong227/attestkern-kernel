@@ -36,7 +36,10 @@ export class SubagentRunner {
     const startedAt = Date.now();
     const bridge = new SubagentEventBridge();
     const runtime = subagentRuntimeFactory.build(
-      this.ports,
+      {
+        ...this.ports,
+        ...(request.delegation !== undefined ? { delegation: request.delegation } : {}),
+      },
       this.toolViewOf(request),
       bridge,
       this.maxSteps,

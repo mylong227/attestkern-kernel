@@ -9,6 +9,7 @@
  * live handler，再过门禁，最后才执行；`tools/list` 保持名字升序的确定性排序。
  */
 import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
 import type { McpCapabilities, McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
 import { Id } from '../../kernel/protocolsSupport.ts';
@@ -18,6 +19,7 @@ import { McpInputRequiredService } from './mcpInputRequiredService.ts';
 import { McpProtocol, mcpProtocol } from './mcpProtocol.ts';
 import type { ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { mcpToolMapper } from './mcpToolMapper.ts';
+import { McpSkillService } from './mcpSkillService.ts';
 import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 请求处理器签名。 */
@@ -42,6 +44,8 @@ export class McpMethodService {
   private readonly cache: McpCachePolicy;
   /** MRTR 服务（tools/call 的 input_required 往返）。 */
   private readonly input: McpInputRequiredService;
+  /** Skills 扩展处理器。 */
+  private readonly skills: McpSkillService;
 
   /**
    * @param options 服务端选项。
@@ -53,6 +57,7 @@ export class McpMethodService {
     this.serverInfo = serverInfo;
     this.cache = cache;
     this.input = new McpInputRequiredService(options, serverInfo);
+    this.skills = new McpSkillService(options.skills);
     this.registerHandlers();
   }
 
@@ -94,6 +99,15 @@ export class McpMethodService {
     );
     this.handlers.set(McpProtocol.METHOD_PROMPTS_LIST, async () => this.listPrompts());
     this.handlers.set(McpProtocol.METHOD_PROMPTS_GET, (params) => this.getPrompt(params));
+    if (this.options.skills !== undefined) {
+      this.handlers.set(McpProtocol.METHOD_SKILLS_LIST, async () => this.skills.list());
+      this.handlers.set(McpProtocol.METHOD_SKILLS_GET, async (params) => this.skills.get(params));
+    }
+    if (this.options.tasks !== undefined) {
+      this.handlers.set(McpProtocol.METHOD_TASKS_GET, async (params) => this.getTask(params));
+      this.handlers.set(McpProtocol.METHOD_TASKS_UPDATE, async (params) => this.updateTask(params));
+      this.handlers.set(McpProtocol.METHOD_TASKS_CANCEL, async (params) => this.cancelTask(params));
+    }
   }
 
   /**
@@ -158,6 +172,29 @@ export class McpMethodService {
       throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpMethodService.callTool.error.1'));
     }
     const call: ToolCall = { id: Id.id('mcp'), name, arguments: McpMethodService.argumentsOf(params) };
+    if (this.options.cta !== undefined) {
+      const meta = params['_meta'];
+      const attestation =
+        typeof meta === 'object' && meta !== null && !Array.isArray(meta)
+          ? (meta as Record<string, unknown>)[McpProtocol.META_CTX_ISOLATION]
+          : undefined;
+      const verdict = this.options.cta.verify({
+        attestation,
+        toolName: name,
+        arguments: call.arguments,
+      });
+      if (!verdict.ok) {
+        throw new McpError(
+          McpProtocol.ERROR_INVALID_PARAMS,
+          KernelTexts.get('mcpMethodService.cta.error.1', {
+            arg0: verdict.code ?? 'UNKNOWN',
+          }),
+        );
+      }
+    }
+    if (this.options.tasks?.accepts(name) === true) {
+      return await this.createTask(call);
+    }
     const decision = await this.input.decide(call, params, context);
     switch (decision.kind) {
       case 'allow':
@@ -274,7 +311,106 @@ export class McpMethodService {
   }
 
 
-/**
+  /**
+   * 异步工具 → 创建任务（先过门禁；任务执行由宿主端口负责）。
+   * @param call 工具调用。
+   * @returns `CreateTaskResult`（`resultType:"task"`）。
+   */
+  private async createTask(call: ToolCall): Promise<unknown> {
+    const backend = this.options.tasks;
+    if (backend === undefined) {
+      throw new McpError(
+        McpProtocol.ERROR_METHOD_NOT_FOUND,
+        KernelTexts.get('mcpMethodService.createTask.error.1'),
+      );
+    }
+    const denied = await this.gateOf(call);
+    if (denied !== undefined) return mcpProtocol.toolResult(denied.output, denied.error);
+    const task = await backend.create({
+      toolCallId: call.id,
+      toolName: call.name,
+      arguments: call.arguments,
+    });
+    return McpMethodService.taskResult(task);
+  }
+
+  /**
+   * 查询任务。
+   * @param params `{taskId}`。
+   * @returns 任务结果快照。
+   */
+  private async getTask(params: Record<string, unknown>): Promise<unknown> {
+    const taskId = McpMethodService.taskIdOf(params);
+    const task = await this.options.tasks?.get(taskId);
+    if (task === undefined) {
+      throw new McpError(
+        McpProtocol.ERROR_INVALID_PARAMS,
+        KernelTexts.get('mcpMethodService.getTask.error.1', { arg0: taskId }),
+      );
+    }
+    return McpMethodService.taskResult(task);
+  }
+
+  /**
+   * 回填任务输入。
+   * @param params `{taskId, inputResponses}`。
+   * @returns 任务结果快照。
+   */
+  private async updateTask(params: Record<string, unknown>): Promise<unknown> {
+    const taskId = McpMethodService.taskIdOf(params);
+    const task = await this.options.tasks?.update(taskId, params['inputResponses']);
+    if (task === undefined) {
+      throw new McpError(
+        McpProtocol.ERROR_INVALID_PARAMS,
+        KernelTexts.get('mcpMethodService.updateTask.error.1', { arg0: taskId }),
+      );
+    }
+    return McpMethodService.taskResult(task);
+  }
+
+  /**
+   * 取消任务（协作式；端口自行决定是否真的停止）。
+   * @param params `{taskId}`。
+   * @returns 任务结果快照。
+   */
+  private async cancelTask(params: Record<string, unknown>): Promise<unknown> {
+    const taskId = McpMethodService.taskIdOf(params);
+    const task = await this.options.tasks?.cancel(taskId);
+    if (task === undefined) {
+      throw new McpError(
+        McpProtocol.ERROR_INVALID_PARAMS,
+        KernelTexts.get('mcpMethodService.cancelTask.error.1', { arg0: taskId }),
+      );
+    }
+    return McpMethodService.taskResult(task);
+  }
+
+  private static taskIdOf(params: Record<string, unknown>): string {
+    const taskId = params['taskId'];
+    if (typeof taskId !== 'string' || taskId === '') {
+      throw new McpError(
+        McpProtocol.ERROR_INVALID_PARAMS,
+        KernelTexts.get('mcpMethodService.taskId.error.1'),
+      );
+    }
+    return taskId;
+  }
+
+  private static taskResult(task: McpTaskRecord): Record<string, unknown> {
+    return {
+      resultType: 'task',
+      taskId: task.taskId,
+      status: task.status,
+      ...(task.statusMessage !== undefined ? { statusMessage: task.statusMessage } : {}),
+      ...(task.ttlMs !== undefined ? { ttlMs: task.ttlMs } : {}),
+      ...(task.pollIntervalMs !== undefined ? { pollIntervalMs: task.pollIntervalMs } : {}),
+      ...(task.result !== undefined ? { result: task.result } : {}),
+      ...(task.error !== undefined ? { error: task.error } : {}),
+      ...(task.inputRequests !== undefined ? { inputRequests: task.inputRequests } : {}),
+    };
+  }
+
+  /**
    * 服务端能力：按**实际注入的后端**声明（2026-11-01 接线收口）。
    *
    * 此前无条件声明 resources/prompts，而宿主两处构造（mcpServeRunner / mcpHttpServer）从不
@@ -290,7 +426,15 @@ export class McpMethodService {
     // 声明旧字段 = 指向不存在的处理器（客户端会来订阅然后 404）——删。
     ...(options.resources !== undefined ? { resources: { listChanged: true } } : {}),
     ...(options.prompts !== undefined ? { prompts: { listChanged: true } } : {}),
-    extensions: { ...(options.extensions ?? {}) },
+    extensions: {
+      ...(options.extensions ?? {}),
+      ...(options.skills !== undefined
+        ? { [McpProtocol.EXTENSION_SKILLS]: { version: '1' } }
+        : {}),
+      ...(options.tasks !== undefined
+        ? { [McpProtocol.EXTENSION_TASKS]: { version: '1' } }
+        : {}),
+    },
   });
 
 /** 提取调用参数（非对象视为空参数）。 */

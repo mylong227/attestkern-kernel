@@ -1,0 +1,74 @@
+# 记忆治理与可靠性回执（Memory Governance / Reliability Report）
+
+> **状态**：`@beta`；记忆治理是**可显式调用**的纯逻辑（不改变 `remember()` 默认行为），
+> 墓碑已接入 `FileLongTermMemory.recall`；可靠性报告可签名/离线复核。
+> **判据**：`tests/unit/memoryGovernance.test.ts` + `tests/unit/reliabilityReport.test.ts`。
+
+## 1. 记忆治理
+
+### 1.1 来源证据（provenance）
+
+```ts
+MemoryFact.provenance = {
+  sourceEventIds: string[],          // 来源事件（旧事实可为空）
+  contentHash: string,               // SHA-256(trim(text))，去重/篡改检测
+  sourceTrust: 'user' | 'tool' | 'consolidated',
+}
+```
+
+`MemoryGovernance.provenanceOf({text, sourceEventIds, sourceTrust})` 生成；字段可选，
+旧事实零迁移（缺省视为未治理，不伪造）。
+
+### 1.2 写入准入
+
+```ts
+MemoryGovernance.admit(fact, existing) -> { ok, reason? }
+```
+
+四类拒绝（保守下限，不做语义事实校验）：
+
+| reason | 条件 |
+| --- | --- |
+| `empty` | 文本 trim 后为空 |
+| `importance` | 非 1..5 的有限数 |
+| `duplicate` | 与未墓碑事实的 `contentHash` 相同 |
+| `injection` | `PromptInjectionGuard` 在 `memory` 信任档判定为注入 |
+
+**未接线**：`FileLongTermMemory.remember()` 不会自动调用 `admit`（库级零行为变更）；
+宿主/蒸馏器应在写入前显式调用，把拒绝原因落日志/审计。
+
+### 1.3 墓碑
+
+```ts
+memory.tombstone(id, 'user-request');
+```
+
+- 写入 `tombstonedAt` / `tombstoneReason`；`recall` 跳过墓碑事实；
+- `all()` / `get()` 仍可见（供审计/管理），**不是物理删除**；
+- 跨重启持久（整文件原子重写）；物理删除仍用 `delete(id)`。
+
+## 2. 可靠性回执
+
+```ts
+const report = ReliabilityReports.build({
+  runs,                                   // AbRun[]（ok/tokens/wallMs）
+  injection: { recall, falsePositiveRate, sampleSize },
+  memory: { recallAtK, mrr, sampleSize },
+  failureTaxonomy: { assertion: 1 },
+});
+const signed = await ReliabilityReports.sign(report, signer);
+ReliabilityReports.verify(signed, trustStore);   // ok / SIGNATURE_INVALID / UNPROVEN_ORIGIN
+```
+
+报告字段：`sampleSize` / `passAt1` / `passAtK` / `passAllK` / `tokens` / `wallMs` /
+`tokensPerSolved` / 可选 `injection` / `memory` / `failureTaxonomy`；签名走与审计包同一
+`EnvelopeSignature`（JCS + Ed25519/ES256 + TrustStore）。
+
+**诚实边界**：只汇总传入的 run；样本小就写小，不补零/不外推；`pass^k` 是「k 次全成功」，
+不是「平均成功率」；签名只证明报告未被改，不证明 run 本身没有作弊。
+
+## 3. 未完成
+
+- `remember()` 自动准入/自动 provenance（当前显式调用，避免改变旧行为）；
+- 报告进入 `exportAat`/`exportAuditBundle` 的自动段（当前由宿主显式签名交付）；
+- 记忆召回质量回归门禁（LongMemEval 已在 `kernel/eval`，未并入本报告）。

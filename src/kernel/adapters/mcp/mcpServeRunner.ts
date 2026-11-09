@@ -23,6 +23,9 @@ import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import { LineTransport } from '../../transport/lineTransport.ts';
 import type { ToolContext, ToolPort } from '../../../contracts/ports/tool/tool.ts';
 import type { McpInputRequiredPort } from '../../../contracts/ports/mcp/mcpInputRequiredPort.ts';
+import type { SkillRegistryPort } from '../../../contracts/ports/skill/skillRegistryPort.ts';
+import type { McpTaskPort } from '../../../contracts/ports/mcp/mcpTaskPort.ts';
+import type { McpCtaPort } from '../../../contracts/ports/mcp/mcpCtaPort.ts';
 import { GatedToolPort, type ToolGateLike } from './gatedToolPort.ts';
 import { McpSdkProbe, type McpSdkProbeResult } from './mcpSdkProbe.ts';
 import { SdkMcpServerAdapter, type SdkServerInfo } from './sdkMcpServerAdapter.ts';
@@ -65,6 +68,12 @@ export interface McpServeOptions {
   readonly protocol?: McpServeProtocolChoice | undefined;
   /** MRTR live handler（仅内置实现消费；SDK 不支持 2026-07-28 MRTR）。 */
   readonly inputRequired?: McpInputRequiredPort | undefined;
+  /** 技能后端（MCP Skills 扩展；仅内置实现消费）。 */
+  readonly skills?: SkillRegistryPort | undefined;
+  /** 任务后端（MCP Tasks 扩展；仅内置实现消费）。 */
+  readonly tasks?: McpTaskPort | undefined;
+  /** CTA 校验端口（仅内置实现消费）。 */
+  readonly cta?: McpCtaPort | undefined;
 }
 
 /** serve 依赖（可注入以便单测）。 */
@@ -246,6 +255,9 @@ export class McpServeRunner {
       gate: normalized.fallbackGate,
       serverInfo: normalized.serverInfo ?? McpServeRunner.DEFAULT_INFO,
       ...(normalized.inputRequired !== undefined ? { inputRequired: normalized.inputRequired } : {}),
+      ...(normalized.skills !== undefined ? { skills: normalized.skills } : {}),
+      ...(normalized.tasks !== undefined ? { tasks: normalized.tasks } : {}),
+      ...(normalized.cta !== undefined ? { cta: normalized.cta } : {}),
     });
     return new Promise(() => undefined);
   }

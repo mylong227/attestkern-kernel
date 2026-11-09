@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
@@ -11,6 +12,7 @@ import type { ReceiptSigner } from '../receipts/receiptChain.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
 import type {
   OmniKernelAuditBundle,
+  OmniKernelAatBundle,
   OmniKernelCapabilities,
   OmniKernelDisclosurePack,
   OmniKernelDisclosureSelection,
@@ -25,10 +27,16 @@ import type { AgentResult } from '../../contracts/ports/runtime/agent.ts';
 import type { Agent } from '../core/agent.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate.ts';
 import { AuditBundles } from '../receipts/auditBundle.ts';
+import { AatExporter } from '../receipts/aatExporter.ts';
+import { Jcs } from '../receipts/jcs.ts';
+import { API_VERSION } from '../../contracts/version.ts';
 import { AuditDeliveries, type AuditDeliveryOptions } from '../receipts/auditDelivery.ts';
 import { DisclosurePacks } from '../receipts/disclosurePack.ts';
 import { OmniKernelAssembler } from './omniKernelAssembler.ts';
 import { OmniKernelSupport } from './omniKernelSupport.ts';
+import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
+import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
+import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { log } from '../util/logger.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 
@@ -275,6 +283,76 @@ export class OmniKernel {
   }
 
   /**
+   * 导出单会话 **AAT 决策级审计证据**（IETF Agent Audit Trail 的可实现子集）。
+   *
+   * 与 `exportAuditBundle()` 的分工：后者是回执 + 证书 + 事件的归档取证包；
+   * 本方法输出「执行前决策 / 审批 / 委派 / 生命周期」的 AAT 记录链与 session_hash，
+   * 收证方可直接按 AAT 字段复核（`AatExporter.verify` 同一实现）。
+   *
+   * @param sessionId 会话 id（必须有事件）。
+   * @param directory 目标目录（缺省 `<workspace>/.omniharness/aat/<sessionId>`）。
+   * @returns 文件路径、AAT 记录、摘要与复核结论。
+   * @throws Error 会话无事件 / AAT 复核失败 / 落盘失败（fail-closed，不导出坏证据）。
+   */
+  public async exportAat(sessionId: string, directory?: string): Promise<OmniKernelAatBundle> {
+    const events = await this.agent.eventsOf(sessionId);
+    if (events.length === 0) {
+      throw new Error(KernelTexts.get('omniKernel.exportAat.error.1', { arg0: String(sessionId) }));
+    }
+    const principal = this.config.auditPrincipal;
+    const agentId = this.config.identity?.runtimeId() ?? 'urn:agent:omniharness';
+    const built = AatExporter.build(events, {
+      agentId,
+      agentVersion: API_VERSION,
+      trustLevel: this.config.identity === undefined ? 'L0' : 'L1',
+      ...(principal !== undefined ? { principal } : {}),
+    });
+    const verdict = AatExporter.verify(built.records, {
+      requirePrincipal: principal !== undefined,
+    });
+    if (!verdict.ok) {
+      throw new Error(
+        KernelTexts.get('omniKernel.exportAat.error.2', {
+          arg0: verdict.problems.map((problem) => problem.code).join(','),
+        }),
+      );
+    }
+    const target =
+      directory === undefined
+        ? join(
+            this.workspaceRoot,
+            '.omniharness',
+            'aat',
+            OmniKernelSupport.safeFilePart(sessionId),
+          )
+        : resolve(directory);
+    await mkdir(target, { recursive: true });
+    const aatPath = join(target, 'aat.json');
+    const digestPath = join(target, 'digest.txt');
+    const body = {
+      schemaVersion: 1,
+      sessionId,
+      records: built.records,
+      sessionHash: built.sessionHash,
+    };
+    await writeFile(aatPath, `${JSON.stringify(body, null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
+    const digest = createHash('sha256').update(Jcs.serialize(body), 'utf8').digest('hex');
+    await writeFile(digestPath, `${digest}\n`, { encoding: 'utf8', mode: 0o600 });
+    return {
+      directory: target,
+      aatPath,
+      digestPath,
+      digest,
+      records: built.records,
+      sessionHash: built.sessionHash,
+      verdict,
+    };
+  }
+
+  /**
    * 导出**选择性披露包**（M18）：只交子集事件仍可离线复核的最小披露交付物。
    *
    * 与 `exportAuditBundle()` 的分工：后者交付全量事件流（归档取证）；本方法只为
@@ -403,6 +481,19 @@ export class OmniKernel {
       evolution: this.runtime.evolution !== undefined,
       native: this.runtime.native !== undefined,
       telemetry: this.config.runtimeTelemetry !== undefined,
+      securityPosture: {
+        promptInjectionGuard: EnforcementModeResolver.modeOf(
+          this.config.promptInjectionGuard,
+        ),
+        provenanceGuard: RuntimeFlags.fromProcess().provenanceGuard,
+        intentPolicy: ToolIntentPolicy.modeFromEnv(),
+        ctaMode: this.config.ctaMode ?? 'off',
+        approval: this.runtime.approvals.name,
+        sandbox: this.runtime.sandbox.name,
+        rbac: this.config.rbac?.enabled === true,
+        selfVerify: this.config.selfVerify?.enabled === true,
+        receiptsSigned: this.receipts?.signed === true,
+      },
     };
   }
 

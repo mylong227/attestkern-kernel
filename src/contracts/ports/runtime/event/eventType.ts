@@ -21,4 +21,11 @@ export type EventType =
    */
   | 'rollback'
   /** 会话元数据（仅新会话首条）：payload 为 { workspace }，供按项目收纳/检索会话。不进模型上下文。 */
-  | 'session_meta';
+  | 'session_meta'
+  /**
+   * 审计记录（AAT / Rule Provenance，2026-11-09）：payload 为
+   * `{ record, prevHash, hash }`，由 `AuditRecorder` 追加式落链；不投影进模型上下文、
+   * 不进检索索引，只供审计导出/复核。`record.kind` 区分 policy_snapshot / decision /
+   * approval / delegation / heartbeat / tombstone。
+   */
+  | 'audit';

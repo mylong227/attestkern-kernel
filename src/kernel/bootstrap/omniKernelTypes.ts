@@ -14,6 +14,7 @@ import type { SignedAuditBundle } from '../receipts/auditBundle.ts';
 import type { SignedDisclosurePack } from '../../contracts/ports/receipts/disclosurePack.ts';
 import type { AnchorPort } from '../../contracts/ports/receipts/anchorPort.ts';
 import type { SignedReceiptSummary } from '../../contracts/ports/receipts/receiptSummary.ts';
+import type { AatRecord, AatVerdict } from '../../contracts/ports/receipts/aat.ts';
 import type { ReceiptChain, ReceiptSigner } from '../receipts/receiptChain.ts';
 import type { ReceiptPersistOptions } from './receiptPersistence.ts';
 import type { WorkbenchHub } from '../workbench/workbenchHub.ts';
@@ -98,6 +99,18 @@ export interface OmniKernelAuditBundle {
 export interface OmniKernelDisclosureSelection {
   readonly sessionId: string;
   readonly indices: readonly number[];
+}
+
+/** AAT 导出结果（单会话离线审计证据）。 */
+export interface OmniKernelAatBundle {
+  readonly directory: string;
+  readonly aatPath: string;
+  readonly digestPath: string;
+  /** `JCS({schemaVersion,sessionId,records,sessionHash})` 的 SHA-256。 */
+  readonly digest: string;
+  readonly records: readonly AatRecord[];
+  readonly sessionHash: string;
+  readonly verdict: AatVerdict;
 }
 
 /** 选择性披露包导出结果（M18：子集事件 + 包含证明 + 必需回执前缀）。 */
@@ -282,6 +295,23 @@ export interface OmniKernelCapabilities {
   readonly evolution: boolean;
   readonly native: boolean;
   readonly telemetry: boolean;
+  /**
+   * 安全姿势（如实报告「哪些护栏开、哪些关」，不把配置误读成已隔离）。
+   *
+   * `approval` / `sandbox` 是端口名（`auto` / `deny` / `PolicySandbox` 等），
+   * 不是安全等级承诺；`rbac` / `selfVerify` 只表示是否启用。
+   */
+  readonly securityPosture: {
+    readonly promptInjectionGuard: 'off' | 'shadow' | 'enforce';
+    readonly provenanceGuard: 'off' | 'shadow' | 'enforce';
+    readonly intentPolicy: 'off' | 'shadow' | 'enforce';
+    readonly ctaMode: 'off' | 'shadow' | 'enforce';
+    readonly approval: string;
+    readonly sandbox: string;
+    readonly rbac: boolean;
+    readonly selfVerify: boolean;
+    readonly receiptsSigned: boolean;
+  };
 }
 /** 构造已装配句柄所需的部件（由装配器交给构造函数，避免类反向依赖装配器）。 */
 export interface OmniKernelParts {

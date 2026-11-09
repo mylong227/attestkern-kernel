@@ -76,6 +76,17 @@
 | M27 兼容层清零（kernel-compat 退役 + SDK/打码终批收编 + alpha.12） | ✅ done | 12 h | m27-sdk-client, m27-secret-redactor, m27-alpha12, m27-compat-zero |
 | M28 插话词表配置化（defaults/interjection.json + omniharness.json interjection 段，2026-11-07） | ✅ done | 3 h | m28-interjection-config |
 | M29 审计 canonical 单一真源（auditCanonical → 内核 Jcs，M26 遗留闭环项） | ✅ done | 6 h | m29-jcs-audit |
+| M32 AAT 决策级审计（执行前决策 / 策略快照 / 导出复核） | ✅ done | 34 h（已完成） | m32-aat-records, m32-aat-export, m32-aat-wiring |
+| M33 CTA 上下文污点隔离（污点格 / 数据面 Merkle / step-up 执行前拦截） | ✅ done | 18 h（已完成） | m33-cta-core, m33-cta-wiring |
+| M34 效果日志（崩溃一致性 / resume 对账） | ✅ done | 12 h（已完成） | m34-effect-journal, m34-effect-wiring |
+| M35 Agent Skills 规范字段（license / compatibility / metadata / allowed-tools） | ✅ done | 6 h（已完成） | m35-skills-spec |
+| M36 AAT 单次授权（issue / consume / 复用拒绝） | ✅ done | 10 h（已完成） | m36-authorization, m36-authorization-wiring |
+| M37 可衰减委托链（签发 / 衰减 / 整链复核） | ✅ done | 12 h（已完成） | m37-delegation-chain |
+| M38 MCP Skills 扩展（skills/list / skills/get / 能力声明） | ✅ done | 10 h（已完成） | m38-mcp-skills |
+| M39 MCP Tasks 扩展（task handle / get / update / cancel） | ✅ done | 14 h（已完成） | m39-mcp-tasks |
+| M40 记忆治理与可靠性回执（provenance / 准入 / 墓碑 / 签名报告） | ✅ done | 16 h（已完成） | m40-memory-governance |
+| M41 CTA 的 MCP 服务端互操作（`_meta.ctxIsolation` + McpCtaPort） | ✅ done | 8 h（已完成） | m41-mcp-cta |
+| M42 委托链工具层接线（ToolContext / config / subagent） | ✅ done | 10 h（已完成） | m42-delegation-wiring |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -474,10 +485,184 @@ AuditCanonical 与内核 Jcs 输出恒同**（键序同为 UTF-16 码元 sort、
 | alpha.13 发版 + 应用侧切换（auditChain/auditReportBuilder/auditReportVerifier 改指 Jcs，auditCanonical 退役，HTML 复核脚本 golden 对齐） | ✅（跨仓，见 §6） |
 | 裁决留应用：auditSink（链原语已共享内核 HashChain；轮转/落盘布局属部署形状）、auditExporter（维持 2026-11-03「审计导出格式属 server 层」裁决） | ✅（决策日志在案） |
 
+### M32 AAT 决策级审计（执行前决策 / 策略快照 / 导出复核）✅
+
+**目标**：把「可审计」从动作级回执推进到**执行前授权证据**——回答「这个动作在执行前是否被允许、
+依据哪版规则、谁授权」。实现 IETF AAT 的可实现子集，不新增顶层符号。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 审计链 | 新增 `audit` 事件类型 + `AuditRecorder`（`prevHash → hash` 线性链，坏链构造期 fail-closed）；`audit` 不投影进模型上下文、不进检索索引 |
+| 策略快照 | `PolicySnapshotBuilder`：审批 / 沙箱 / RBAC / 注入护栏 / 来源污点 / 意图策略 / 记忆信任档 / 计划模式 / 工具面 → `snapshotHash`；`RunManifest.policySnapshotHash` 同源 |
+| 执行前决策 | `StepToolExecutor` 在门禁裁决后、执行前写 `decision`（allow/deny/unavailable + requestDigest + policySnapshotHash + principal）；`OmniKernel.create()` 缺省开启，`Agent` 直构默认关 |
+| 导出/复核 | `AatExporter.build/verify` + `kernel.exportAat(sessionId)` 产出 `aat.json + digest.txt`；复核失败拒绝落盘（不导出坏证据） |
+| 可核对 | `capabilities().securityPosture` 如实报告审批 / 沙箱 / 注入 / 污点 / 意图 / RBAC / 自验证 / 回执签名状态 |
+| 判据 | `tests/unit/auditAat.test.ts`（链/导出/改内容/断链/重复 ID/缺 principal）+ `tests/contract/auditWiring.test.ts`（一次接入执行前 decision + `exportAat` + posture）；`m32-aat-records` / `m32-aat-export` / `m32-aat-wiring` 入 `plan:check`；文档 [AAT.md](AAT.md) / [STANDARDS.md](STANDARDS.md) |
+
+> **诚实边界**：本里程碑覆盖 AAT 的 record phase / decision / principal / 链式哈希 / session hash；
+> **未覆盖** tombstone 内容擦除、后量子签名、硬件证明、闭源模型决策可复现（AAT -09 §13）。
+> AAT 草案是个人稿、未获 IETF 背书；导出物是「可复核证据格式」，不是合规认证。
+
+### M33 CTA 上下文污点隔离（污点格 / 数据面 Merkle / step-up 执行前拦截）✅
+
+**目标**：把提示注入防护从「字符串片段匹配、默认关闭」升级为「可记录、可签名、执行前可拦截」的
+上下文污点判定，对齐 IETF WIMSE CTA 草案的可执行子集。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 污点状态 | `ContextTaint`：从事件流派生数据面块；`TRUSTED_ONLY → MIXED_TAINT → UNTRUSTED_INGESTED` 单调不降；数据面 Merkle（JCS + 域分离叶子）与系统提示摘要 |
+| 效果类 | `ContextTaint.effectClassOf`：读 → `READ_ONLY`；写/状态 → `STATE_MUTATING`；exec/network/delete/high-risk → `PRIVILEGED_ACTUATE`；`needsStepUp` 只对非只读 + 非可信上下文生效 |
+| CTA 信封 | `TaintAttestationBuilder`：`invocationId` / `parentTraceRef` / 数据面 Merkle / 污点级 / 效果类 / `iat/exp` / 可选 Ed25519 签名；`verify` 检出过期/篡改/未签名 |
+| 执行前拦截 | `StepToolExecutor.enforceCta`：门禁通过后、执行前判定；`shadow` 只记、`enforce` 无匹配 step-up 回执即 `policy-denial`，并补配对结果；`ctaStepUp` 端口由宿主注入 |
+| 可核对 | `securityPosture.ctaMode` 如实报告 off/shadow/enforce；`OmniKernel.create()` 缺省 `shadow`，库级 `Agent` 缺省 off |
+| 判据 | `tests/unit/contextTaint.test.ts`（污点/Merkle/效果类/签名/篡改/过期）+ `tests/contract/auditWiring.test.ts` 的 `cta-enforce`（读文件后 shell 无回执即拒 + `context_taint` 记录）；`m33-cta-core` / `m33-cta-wiring` 入 `plan:check`；文档 [CTA.md](CTA.md) |
+
+> **诚实边界**：污点级是来源分类，不是「模型一定被注入」；step-up 回执的审批者身份由宿主端口负责；
+> 当前只在内核执行前判定 + 审计记录，**未**覆盖 MCP HTTP 头全链互操作。默认 shadow 先攒误报，
+> 再按动作类升 enforce；不把它宣传成「零误报注入防火墙」。
+
+### M34 效果日志（崩溃一致性 / resume 对账）✅
+
+**目标**：把「`tool_call` 已落盘、`tool_result` 未落盘」的崩溃窗口变成可对账的状态，
+避免 resume 对有副作用的调用盲目重跑。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 日志 | `EffectJournal`：append-only JSONL（0600），每行 intent/result；构造期逐行复核，坏行/重复条目 fail-closed |
+| 分类 | `pure` / `idempotent`（带 `SHA-256(JCS(args))` 幂等键）/ `at_most_once` / `compensable`；未知工具保守按 `at_most_once` |
+| 对账 | `reconcile(toolCallId)`：completed / retry_safe / unknown / none；`explain()` 给 resume 用的机器可读码 |
+| 接线 | `StepToolExecutor` pre 钩子后、执行前 begin；结果/异常后 finish；取消不 finish（留 intent）；`Agent.resume/fork` 的悬空调用补录带 `[effect: …]` |
+| 默认 | `OmniKernel.create()` 缺省开（`effectJournal:false` 关）；`Agent` 直构默认关 |
+| 判据 | `tests/unit/effectJournal.test.ts`（跨重启/幂等/未知/重复/坏行）+ `tests/contract/auditWiring.test.ts`（真实回合落 intent+result）；`m34-effect-journal` / `m34-effect-wiring` 入 `plan:check`；文档 [EFFECTS.md](EFFECTS.md) |
+
+> **诚实边界**：不承诺外部系统「恰好一次」；日志可被有写权限者篡改（审计证据仍走 AAT/回执链）；
+> 不自动重放/自动补偿；`compensable` 仅占位。
+
+### M35 Agent Skills 规范字段（license / compatibility / metadata / allowed-tools）✅
+
+**目标**：让 `SKILL.md` 能直接消费 [Agent Skills 规范](https://agentskills.io/specification) 的
+frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusive`。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 字段 | `Skill` / `SkillEntry` 增可选 `license` / `compatibility` / `metadata`（字符串映射）/ `allowedTools`；全部向后兼容 |
+| 解析 | `SkillMdCodec` YAML 路径与无 YAML fallback 路径都解析；`metadata` 只收字符串值；`allowed-tools` 走数组/逗号解析 |
+| 序列化 | `serialize` 输出上述字段；JSON 流式映射是合法 YAML，往返一致 |
+| 安全边界 | `allowed-tools` 只是**建议**，不自动授权；仍须 ToolGate/审批；`.agents/skills` 已由 `OMNI_AGENTS_SKILLS=1` 门控（默认关，避免 coding-style 误注入） |
+| 判据 | `tests/unit/skillMdCodec.test.ts`（6 例，含规范字段往返）；`m35-skills-spec` 入 `plan:check`；[STANDARDS.md](STANDARDS.md) 状态更新 |
+| 未做 | `scripts/` / `references/` / `assets/` 的渐进披露、MCP Skills 扩展（下一轮） |
+
+### M36 AAT 单次授权（issue / consume / 复用拒绝）✅
+
+**目标**：把「审批一次」从运行时内存决策变成**执行前标记、重启后仍拒绝复用**的持久授权。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 台账 | `AuthorizationLedger`：append-only JSONL（0600）；构造期重放并校验（坏行/重复 issue/悬空 consume 都 fail-closed） |
+| 签发 | allow 时 `issue(auth:dec:<callId>, requestDigest, snapshotHash, validUntil)`；令牌写入 decision 记录 `authorizationId` / `validUntil` |
+| 消费 | 执行前 `consume`；失败码 `UNKNOWN/REUSED/EXPIRED/NOT_YET_VALID/REQUEST_MISMATCH/SNAPSHOT_MISMATCH` → `policy-denial` + 配对结果 |
+| 导出 | `decision.action_detail.authorization_id`；同一授权出现在两条决策 ⇒ `AUTHORIZATION_REUSED` |
+| 接线 | `StepAuthorizationGate`（issue/consume）；`Agent` 在 auditRecords 开启时按会话建台账；`StepToolExecutor` 执行前调用 |
+| 判据 | `tests/unit/authorizationLedger.test.ts`（跨重启/复用/过期/摘要/快照/坏行）+ `auditWiring` 台账落盘与 decision 字段 + `auditAat` 复用检出；`m36-authorization` / `m36-authorization-wiring` 入 `plan:check`；文档 [AAT.md](AAT.md) §5 |
+
+> **诚实边界**：防「同一授权被重放/重复执行」；不防签发方整体重写台账（需外部 witness/锚定）；
+> 台账文件可被有写权限者篡改，审计证据仍以回执链/证书为准。
+
+### M37 可衰减委托链（签发 / 衰减 / 整链复核）✅
+
+**目标**：父 Agent 把工具 scope 委托给子 Agent 时，子权限必须 ⊆ 父权限、主体不变、
+过期不晚于父、深度不超限；整条链可离线验签。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 令牌 | `DelegationToken`：principal / agent / parentTokenHash / depth / maxDepth / authority / 过期 / Ed25519 签名（JCS unsigned） |
+| 签发/衰减 | `issueRoot` + `attenuate`：父验签、scope ⊆ 父、过期 ≤ 父、深度 +1 ≤ maxDepth、调用预算 ≤ 父；越权 fail-closed |
+| 复核 | `verify`（单令牌）+ `verifyChain`（逐跳父哈希/主体/scope/过期/深度/预算）；10 类问题码 |
+| 边界 | 库级能力；**尚未**接入 `SubagentRunner` 的工具执行门禁（诚实记录在 DELEGATION.md §5） |
+| 判据 | `tests/unit/delegationChain.test.ts`（3 例：根→子→孙、scope/过期/深度拒绝、换主体/改父哈希/换签名者/过期检出）；`m37-delegation-chain` 入 `plan:check`；文档 [DELEGATION.md](DELEGATION.md) |
+
+> **诚实边界**：不是完整 OAuth/WIMSE（无 `par_hash`/DPoP/授权服务器）；子代理工具执行尚未强制出示令牌，
+> 接线完成前不得宣传「子代理已强制最小权限」。
+
+### M38 MCP Skills 扩展（skills/list / skills/get / 能力声明）✅
+
+**目标**：让外部 MCP 客户端能发现/读取本仓技能，而不是只把工具暴露出去。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 后端 | `McpServerOptions.skills?: SkillRegistryPort`；未注入时**不注册** skills/* 且**不声明**扩展（能力诚实） |
+| 方法 | `skills/list`（只元数据：name/description/tags/license/compatibility/metadata/allowedTools）+ `skills/get`（含 instructions） |
+| 能力 | `server/discover` 的 `capabilities.extensions['io.modelcontextprotocol/skills']` 仅在注入时出现 |
+| 接线 | `McpHttpAssembly` 从 `runtime.config.skillRegistry` 注入（`OmniKernel.mcpServe` 自动获得）；stdio `McpServeRunner` 支持 `skills` 选项 |
+| 判据 | `tests/unit/mcpSkills.test.ts`（2 例：list/get + 能力声明/未注入不声明）；`m38-mcp-skills` 入 `plan:check`；[STANDARDS.md](STANDARDS.md) 状态更新 |
+| 未做 | MCP Tasks 扩展（`tasks/get` / `tasks/update` / `tasks/cancel`）、`scripts/`/`references/` 渐进披露 |
+
+> **诚实边界**：本里程碑只覆盖 Skills 扩展的发现/读取；任务异步执行（Tasks）仍未实现。
+
+### M39 MCP Tasks 扩展（task handle / get / update / cancel）✅
+
+**目标**：长任务不再阻塞 `tools/call`；服务端返回 durable task handle，客户端轮询/回填/取消。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 端口 | `McpTaskPort`（accepts/create/get/update/cancel）+ `McpTaskRecord`（status/TTL/poll/result/error/inputRequests） |
+| 协议 | 异步工具 `tools/call` 先过门禁 → `create()` → `{resultType:"task", taskId, status, …}`；`tasks/get` / `tasks/update` / `tasks/cancel` |
+| 能力 | `server/discover` 仅注入时声明 `io.modelcontextprotocol/tasks`；未注入 `tasks/*` 不存在、`tools/call` 保持同步 |
+| 接线 | `McpHttpAssemblyOptions.tasks` + `OmniHarnessConfig.mcpTasks`（`OmniKernel.mcpServe` 自动注入）+ `McpServeOptions.tasks`（stdio fallback） |
+| 判据 | `tests/unit/mcpTasks.test.ts`（2 例：异步 task/get/update/cancel/能力；未注入同步 + 404）；`m39-mcp-tasks` 入 `plan:check`；文档 [MCP-TASKS.md](MCP-TASKS.md) |
+| 未做 | `run_goal`/`run_workflow` 自动映射为 task；任务持久化/崩溃恢复由宿主端口负责 |
+
+> **诚实边界**：内核只做协议形状与门禁前置；task 的持久化/恢复/幂等由宿主实现；取消是协作式，
+> 不承诺强杀后台工作。
+
+### M40 记忆治理与可靠性回执（provenance / 准入 / 墓碑 / 签名报告）✅
+
+**目标**：让长期记忆**可追溯、可准入、可墓碑**，并让运行可靠性成为**可签名/离线复核**的交付物。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 来源证据 | `MemoryFact.provenance`（sourceEventIds / contentHash / sourceTrust）；`MemoryGovernance.provenanceOf` 生成；旧事实可选零迁移 |
+| 写入准入 | `MemoryGovernance.admit`：空文本/非法重要度/重复内容/注入片段四类拒绝；**不自动接入** `remember()`（库级零行为变更） |
+| 墓碑 | `FileLongTermMemory.tombstone`：recall 跳过、all/get 保留、跨重启持久；物理删除仍走 `delete` |
+| 可靠性回执 | `ReliabilityReports.build/sign/verify`：pass@1 / pass^k / passAllK / tokensPerSolved + 注入/记忆/失败分类；`EnvelopeSignature` 签名与 TrustStore 复核 |
+| 判据 | `tests/unit/memoryGovernance.test.ts`（2 例）+ `tests/unit/reliabilityReport.test.ts`（2 例）；`m40-memory-governance` 入 `plan:check`；文档 [MEMORY-GOVERNANCE.md](MEMORY-GOVERNANCE.md) |
+| 未做 | `remember()` 自动准入/provenance、报告自动进入 AAT/审计包、LongMemEval 回归门禁 |
+
+> **诚实边界**：准入是保守下限（不做语义事实校验）；报告只汇总传入 run，样本小就写小；
+> 签名只证明报告未被改，不证明 run 本身没有作弊。
+
+### M41 CTA 的 MCP 服务端互操作（`_meta.ctxIsolation` + McpCtaPort）✅
+
+**目标**：外部 MCP 客户端可携带 CTA 信封，服务端在执行前校验；缺失/无效即拒。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 端口 | `McpCtaPort.verify({attestation, toolName, arguments}) -> {ok, code?}`；`McpServerOptions.cta` 可选 |
+| 协议 | `tools/call` 读 `_meta['io.modelcontextprotocol/ctxIsolation']`；`ok:false` → `-32602`，不执行工具；未注入端口不检查 |
+| 接线 | `McpHttpAssemblyOptions.cta` + `OmniHarnessConfig.mcpCta`（`OmniKernel.mcpServe` 自动注入）+ `McpServeOptions.cta`（stdio fallback） |
+| 判据 | `tests/unit/mcpCta.test.ts`（2 例：缺失/污染拒绝 + 可信放行；未注入零行为）；`m41-mcp-cta` 入 `plan:check`；[CTA.md](CTA.md) §5 |
+| 未做 | 内核作为 MCP **客户端**主动发送 `_meta.ctxIsolation` 的 gateway/连接器透传（仍为边界） |
+
+> **诚实边界**：当前只覆盖「服务端接收/校验」方向；客户端主动发送仍是下一项。
+
+### M42 委托链工具层接线（ToolContext / config / subagent）✅
+
+**目标**：令牌链不再只是库级能力；宿主/子代理把 token 带进运行时后，工具层真实收窄。
+
+| 工作项 | 结果 |
+| --- | --- |
+| 入口 | `OmniHarnessConfig.delegation` → `ResolvedConfig.delegation` → `ToolContext.delegation` |
+| 子代理 | `SubagentRequest.delegation` → `SubagentPortsShape.delegation` → 子代 `ResolvedConfig` → 子代 `ToolContext` |
+| 执行前 | `StepToolExecutor` 在门禁前检查 `call.name ⊆ token.authority.scopes`；不覆盖 → `tool.delegation.denied` + `tool_result` |
+| 判据 | `tests/contract/delegationWiring.test.ts`（token 只给 `read_file`，脚本调 `shell` → 拒绝）；`m42-delegation-wiring` 入 `plan:check`；[DELEGATION.md](DELEGATION.md) §5 |
+| 未做 | `SubagentRunner`/`delegate` 自动签发子令牌；执行期再验签；`maxCalls` 运行时扣减 |
+
+> **诚实边界**：只校验 scope；token 的签名/衰减在签发时校验，执行期信任受控运行时传入的
+> `ToolContext.delegation`；自动签发完成前不宣传「所有子代理自动最小权限」。
+
 ---
 
 ## 4. 里程碑
-
 ### M0 切分收口 ✅
 
 从 OmniHarness 切出独立内核并证明「删掉应用它还能跑」。判据与复现命令见
@@ -609,6 +794,22 @@ headless 示例只经公开入口。
 | `m26-steering-cache` | auto | 插话分类器 + 缓存观测双件在位 + 判据 | `src/kernel/core/steering/interjectionClassifier.ts` + `src/kernel/observability/` + `scripts/planCheck.mjs` |
 | `m28-interjection-config` | auto | 插话词表配置化四锚点在位（数据 / 解析器 / 校验器 / 契约）+ 逐字钉住 / fail-closed / 覆盖语义 / 透传接线 / 反硬编码判据 | `defaults/interjection.json` + `src/kernel/core/steering/interjectionLexicon.ts` + `src/kernel/config/interjectionConfigValidator.ts` + `src/contracts/ports/config/interjectionConfig.ts` + `tests/unit/interjectionConfig.test.ts` + `scripts/planCheck.mjs` |
 | `m29-jcs-audit` | auto | Jcs 深度护栏（MAX_DEPTH=64）+ 审计语义逐字 golden + fail-closed 矩阵 + exports 承诺在位 | `src/kernel/receipts/jcs.ts` + `tests/unit/jcsAuditAlignment.test.ts` + `scripts/planCheck.mjs` |
+| `m32-aat-records` | auto | `audit` 事件 + `AuditRecorder` 链 + `PolicySnapshot` + 执行前 `decision` 均在位 | `eventType.ts` + `auditRecorder.ts` + `policySnapshotBuilder.ts` + `stepToolExecutor.ts` + `agent.ts` |
+| `m32-aat-export` | auto | `AatExporter.build/verify` + `kernel.exportAat` + 篡改矩阵判据 | `aatExporter.ts` + `omniKernel.ts` + `docs/AAT.md` + `tests/{unit,contract}/audit*.test.ts` |
+| `m32-aat-wiring` | auto | 一次接入缺省 `auditRecords` + config 透传 + `securityPosture` 如实报告 | `omniKernelAssembler.ts` + `configFactory.ts` + `omniKernel.ts` + `auditWiring.test.ts` |
+| `m33-cta-core` | auto | 污点格（单调）+ 数据面 Merkle + 效果类 + CTA 信封签名/复核均在位 | `contextTaint.ts` + `taintAttestationBuilder.ts` + `contextTaint.test.ts` |
+| `m33-cta-wiring` | auto | `StepToolExecutor` 执行前 CTA + `ctaMode` 透传 + 缺省 shadow + enforce 判据 | `stepToolExecutor.ts` + `stepCtaEnforcer.ts` + `omniKernelAssembler.ts` + `auditWiring.test.ts` + `docs/CTA.md` |
+| `m34-effect-journal` | auto | 效果日志 append-only / 分类 / 对账 / 坏行 fail-closed | `effectJournal.ts` + `effectJournal.test.ts` + `docs/EFFECTS.md` |
+| `m34-effect-wiring` | auto | `StepToolExecutor` begin/finish + `Agent` resume 解释 + 缺省开 + 真实回合落盘判据 | `stepEffectRecorder.ts` + `agent.ts` + `omniKernelAssembler.ts` + `auditWiring.test.ts` |
+| `m35-skills-spec` | auto | Agent Skills 规范字段（license/compatibility/metadata/allowed-tools）解析/序列化/往返 | `skill.ts` + `skillEntry.ts` + `skillMdCodec.ts` + `skillMdCodec.test.ts` |
+| `m36-authorization` | auto | 单次授权台账 issue/consume/复用/过期/坏行 fail-closed | `authorizationLedger.ts` + `authorizationLedger.test.ts` + `docs/AAT.md` |
+| `m36-authorization-wiring` | auto | allow 时签发、执行前消费、AAT 导出 authorization_id、复用检出 | `stepAuthorizationGate.ts` + `stepToolExecutor.ts` + `agent.ts` + `auditWiring.test.ts` + `auditAat.test.ts` |
+| `m37-delegation-chain` | auto | 委托令牌签发/衰减/整链复核（scope/主体/过期/深度/签名） | `delegation.ts` + `delegationChain.ts` + `delegationChain.test.ts` + `docs/DELEGATION.md` |
+| `m38-mcp-skills` | auto | MCP skills/list + skills/get + 能力声明（未注入不声明） | `mcpServerOptions.ts` + `mcpMethodService.ts` + `mcpSkills.test.ts` |
+| `m39-mcp-tasks` | auto | MCP task handle + tasks/get/update/cancel + 能力声明 | `mcpTaskPort.ts` + `mcpMethodService.ts` + `mcpTasks.test.ts` + `docs/MCP-TASKS.md` |
+| `m40-memory-governance` | auto | 记忆 provenance/准入/墓碑 + 可靠性报告签名/复核 | `memoryGovernance.ts` + `reliabilityReport.ts` + 两个 unit test + `docs/MEMORY-GOVERNANCE.md` |
+| `m41-mcp-cta` | auto | MCP 服务端 `_meta.ctxIsolation` 校验 + 未注入零行为 | `mcpCtaPort.ts` + `mcpMethodService.ts` + `mcpCta.test.ts` + `docs/CTA.md` |
+| `m42-delegation-wiring` | auto | config/子代理 token 进 ToolContext + 工具层 scope 收窄 | `toolContext.ts` + `stepToolExecutor.ts` + `subagentRuntimeFactory.ts` + `delegationWiring.test.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
 | `m27-secret-redactor` | auto | SecretRedactor（递归打码 + maskKey）在位 + 判据 | `src/kernel/util/secretRedactor.ts` + `scripts/planCheck.mjs` |
 | `m27-alpha12` | auto | package.json 版本 = CHANGELOG 顶条（alpha.12） | `package.json` + `CHANGELOG.md` + `scripts/planCheck.mjs` |
@@ -680,6 +881,7 @@ headless 示例只经公开入口。
 
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
+| 2026-11-09 | `m4-source-lines` 预算 147.5K → 152K | P0 AAT 决策级审计 + CTA 污点隔离 + M36 单次授权 + M40 记忆治理/可靠性回执 + M41 MCP CTA 服务端互操作落地，约 +4.5K；与历次「+1K 合法新增预算」同一处置，不以删功能换数字 |
 | 2026-11-09 | `m4-source-lines` 预算 146.5K → 147.5K | 上帝类闭环：`ConfigError` 字段守卫 / `LongHorizonStateStore` / `Rfc3161TokenParser` / `Rfc3161TrustResolver` / `ResponsesStreamAccumulator` / `McpStateless*` / `Temporal*` / `SessionRetrievalIndex` 等协作类拆分（方法/职责下降，文件与 JSDoc 净 +0.4K）；不以删功能换数字 |
 | 2026-11-08 | `m4-source-lines` 预算 145.5K → 146.5K | 固定文案配置化（`TextCatalog` + `tool-exposure` / `report-texts` / `tool-result-texts` 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）；两者都是「契约面扩张、实现层收口」，不以删功能换数字 |
 | 2026-11-07 | `m4-source-lines` 预算 134K → 138K | M26 终盘收编（36 件 src +4.6K）与 M27 SDK/打码终批（+0.9K）——契约-实现分裂清偿与 SDK 族重审；交换条件是应用仓退役 40 件影子 + kernel-compat 整目录（净迁移在应用侧兑现）。与 M11/M18 三次调整同一处置，不以删功能换数字 |

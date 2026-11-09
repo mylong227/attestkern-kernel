@@ -1,0 +1,98 @@
+# 可衰减委托链（Delegation Chain）
+
+> **状态**：`@beta`，库级能力（`@omniharness/kernel/receipts`）。实现 WIMSE
+> `draft-asor-wimse-agent-delegation-chain` 的可实现子集：父 → 子委托时 scope 必须收窄、
+> 主体不变、过期不晚于父、深度不超限，整链可离线验签。
+> **判据**：`tests/unit/delegationChain.test.ts`。
+> **诚实边界**：尚未接入 `SubagentRunner` 的工具执行门禁（见 §5）。
+
+## 1. 令牌
+
+```ts
+DelegationToken = {
+  v: 1, tokenId, issuerId, principal, agentId,
+  parentTokenHash: string | null,   // 根为 null
+  depth, maxDepth,
+  authority: { scopes: string[], maxCalls?: number },
+  issuedAt, expiresAt,
+  signature: { alg: 'Ed25519', kid, sig },   // JCS(unsigned) 签名
+}
+```
+
+- `principal`：授权主体（人/组织）；**整条链必须不变**。
+- `parentTokenHash = SHA-256(JCS(parent without signature))`，逐跳绑定。
+- `depth` 根 0、逐跳 +1；`maxDepth` 由根设定。
+- `authority.scopes`：工具名 / `*` / 尾部通配（`read_*`）。
+
+## 2. 签发与衰减
+
+```ts
+const root = DelegationChain.issueRoot({
+  principal: 'user:alice',
+  agentId: 'agent-root',
+  scopes: ['read_*', 'write_file'],
+  maxDepth: 3,
+  maxCalls: 10,
+  ttlSeconds: 300,
+  signer: rootIdentity,
+});
+
+const child = DelegationChain.attenuate(root, {
+  agentId: 'agent-child',
+  scopes: ['read_file'],      // ⊆ 父；读写通配不再出现
+  maxCalls: 5,                 // ≤ 父
+  ttlSeconds: 100,             // 过期 ≤ 父
+  parentSigner: rootIdentity,
+  childSigner: childIdentity,
+});
+```
+
+`attenuate` fail-closed 拒绝：父验签失败、scope 升级、过期晚于父、深度超限、调用预算升级。
+
+## 3. 复核
+
+```ts
+DelegationChain.verify(token, signer, { now });          // 单令牌
+DelegationChain.verifyChain([root, child, grand], [rootId, childId, grandId], { now });
+```
+
+`verifyChain` 逐跳检查：
+
+- 根 `parentTokenHash === null` 且 `depth === 0`；
+- 子 `parentTokenHash` 命中父内容哈希；
+- `principal` 不变；
+- 子 scopes ⊆ 父 scopes（`*` / 尾部通配按前缀覆盖）；
+- 子 `expiresAt` ≤ 父；`depth === parent.depth + 1`；
+- 子 `maxCalls` ≤ 父；
+- 每跳签名验签。
+
+问题码：`MISSING_FIELD` / `SIGNATURE_INVALID` / `EXPIRED` / `NOT_YET_VALID` /
+`DEPTH_EXCEEDED` / `PARENT_HASH_MISMATCH` / `PRINCIPAL_MISMATCH` / `SCOPE_ESCALATION` /
+`EXPIRY_ESCALATION` / `CALL_BUDGET_ESCALATION`。
+
+## 4. 与 AAT 的关系
+
+AAT 的 `delegation` 记录可携带 `parent_agent_id` / `child_agent_id` / `scope_digest`；
+本模块提供的是**令牌链**（密码学衰减证明），AAT 记录是**审计投影**。两者互补：
+令牌证明「子权限 ⊆ 父权限」，AAT 证明「这次委派被记录」。
+
+## 5. 接线与边界
+
+**已接线**（M42）：
+
+- `config.delegation`（`OmniHarnessConfig` / `OmniKernel.create`）→ `Agent` 把 token 放进
+  `ToolContext.delegation`；`StepToolExecutor` 在执行前检查 `call.name ⊆ authority.scopes`，
+  不覆盖即 `tool.delegation.denied`（fail-closed，回填 `tool_result`）。
+- `SubagentRequest.delegation` → `SubagentRunner` → 子代 `ResolvedConfig.delegation` →
+  子代 `ToolContext`，因此子代理执行工具时同样受 scope 约束。
+- 判据：`tests/contract/delegationWiring.test.ts`（只给 `read_file` 的 token 调 `shell` → 拒绝）。
+
+**仍未做**：
+
+- `SubagentRunner` / `delegate` 工具**自动签发**子令牌（当前由宿主/编排层把
+  `request.delegation` 传进来；没有签发者身份时内核不臆造 root token）；
+- 工具层只校验 scope，不再次验签（token 的签名/衰减在签发时由 `DelegationChain.attenuate`
+  校验；执行期信任 `ToolContext` 里的 token 来自受控运行时）；
+- 调用预算 `maxCalls` 的运行时扣减（当前只在链复核里比较上限，未逐次计数）。
+
+在自动签发/验签接线完成前，不要把「宿主传入 token」宣传成「所有子代理自动最小权限」。

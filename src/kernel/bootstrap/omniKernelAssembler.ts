@@ -131,6 +131,12 @@ export class OmniKernelAssembler {
       model,
       storage,
       events: observedEvents,
+      // P0 AAT：一次接入缺省开启执行前审计决策记录；显式 `auditRecords:false` 可关。
+      auditRecords: configPart.auditRecords ?? true,
+      // P0 CTA：一次接入缺省 shadow（先攒误报证据，不改变行为）；显式 off/enforce 可覆盖。
+      ctaMode: configPart.ctaMode ?? 'shadow',
+      // 效果日志：一次接入缺省开（崩溃恢复对账）；显式 false 关。
+      effectJournal: configPart.effectJournal ?? true,
       ...(userResponder === undefined ? {} : { userResponder }),
       ...(mcpServers === undefined ? {} : { mcpServers }),
       ...(input.approvals === undefined ? {} : { approvals: input.approvals }),
@@ -301,6 +307,13 @@ export class OmniKernelAssembler {
           ? {}
           : { readTimeoutMs: options.readTimeoutMs }),
       },
+      skills: input.runtime.config.skillRegistry,
+      ...(input.runtime.config.mcpTasks !== undefined
+        ? { tasks: input.runtime.config.mcpTasks }
+        : {}),
+      ...(input.runtime.config.mcpCta !== undefined
+        ? { cta: input.runtime.config.mcpCta }
+        : {}),
     });
     try {
       const address = await server.listen();

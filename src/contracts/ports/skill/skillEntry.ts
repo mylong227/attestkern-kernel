@@ -10,5 +10,15 @@ import type { Skill } from './skill.ts';
  */
 export type SkillEntry = Pick<
   Skill,
-  'name' | 'description' | 'instructions' | 'tags' | 'resources' | 'exclusive' | 'trust'
+  | 'name'
+  | 'description'
+  | 'instructions'
+  | 'tags'
+  | 'resources'
+  | 'exclusive'
+  | 'license'
+  | 'compatibility'
+  | 'metadata'
+  | 'allowedTools'
+  | 'trust'
 >;

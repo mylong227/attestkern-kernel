@@ -153,6 +153,20 @@ export namespace McpProtocol {
   export const METHOD_PROMPTS_LIST = 'prompts/list';
   /** 方法名：获取提示模板。 */
   export const METHOD_PROMPTS_GET = 'prompts/get';
+  /** 方法名：列举技能（MCP Skills 扩展 `io.modelcontextprotocol/skills`）。 */
+  export const METHOD_SKILLS_LIST = 'skills/list';
+  /** 方法名：获取技能（MCP Skills 扩展）。 */
+  export const METHOD_SKILLS_GET = 'skills/get';
+  /** 扩展名：MCP Skills。 */
+  export const EXTENSION_SKILLS = 'io.modelcontextprotocol/skills';
+  /** 方法名：查询任务状态（MCP Tasks 扩展）。 */
+  export const METHOD_TASKS_GET = 'tasks/get';
+  /** 方法名：回填任务输入（MCP Tasks 扩展）。 */
+  export const METHOD_TASKS_UPDATE = 'tasks/update';
+  /** 方法名：取消任务（MCP Tasks 扩展）。 */
+  export const METHOD_TASKS_CANCEL = 'tasks/cancel';
+  /** 扩展名：MCP Tasks。 */
+  export const EXTENSION_TASKS = 'io.modelcontextprotocol/tasks';
   /** 方法名：打开长生命周期订阅流。 */
   export const METHOD_SUBSCRIPTIONS_LISTEN = 'subscriptions/listen';
   /** 方法名：心跳（2026-07-28 已移除；仅 legacy 请求应答）。 */
@@ -173,6 +187,8 @@ export namespace McpProtocol {
   export const META_TRACESTATE = 'tracestate';
   /** `_meta` 键：OTel baggage。 */
   export const META_BAGGAGE = 'baggage';
+  /** `_meta` 键：MCP Tasks 扩展。 */
+  export const META_CTX_ISOLATION = 'io.modelcontextprotocol/ctxIsolation';
   /** 错误码：方法不存在。 */
   export const ERROR_METHOD_NOT_FOUND = -32601;
   /** 错误码：参数无效（2026-07-28 起也用于「资源不存在」，替代 -32002）。 */

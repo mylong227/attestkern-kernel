@@ -34,4 +34,11 @@ export interface LongTermMemoryPort {
   updateMany?(patches: readonly { readonly id: string; readonly patch: MemoryFactPatch }[]): number;
   /** 删除一条事实（管理 UI 用）；成功返回 true。 */
   delete(id: string): boolean;
+  /**
+   * 墓碑（可选）：保留事实供审计，但 `recall` 不再召回。
+   * @param id 事实 id。
+   * @param reason 墓碑原因。
+   * @returns 成功为 true（id 不存在为 false）。
+   */
+  tombstone?(id: string, reason?: string): boolean;
 }

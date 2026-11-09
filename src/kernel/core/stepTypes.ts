@@ -20,6 +20,10 @@ import type { NativeToolRunner } from '../native/nativeBackend.ts';
 import type { ToolDiscoveryPort } from '../../contracts/ports/tool/toolDiscoveryPort.ts';
 import type { ToolInputSink } from '../../contracts/ports/tool/toolInputSink.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
+import type { CtaMode, StepUpPort } from '../../contracts/ports/security/contextTaint.ts';
+import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
+import type { EffectJournal } from './effectJournal.ts';
+import type { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
 
 /**
  * 单步运行依赖（全部来自端口）。
@@ -173,6 +177,25 @@ export interface StepRunnerDeps {
    * 缺省时只认绝对路径（旧存档兼容）。
    */
   readonly attachmentRoot?: string | undefined;
+  /**
+   * 是否写执行前审计决策记录（AAT；默认关，`OmniKernel.create` 缺省开）。
+   * 开启后 `StepToolExecutor` 在门禁裁决后、执行前追加 `audit` 事件。
+   */
+  readonly auditRecords?: boolean | undefined;
+  /** 本会话策略快照哈希（决策记录绑定；未启用审计时忽略）。 */
+  readonly policySnapshotHash?: string | undefined;
+  /** 审计记录里的授权主体（可选；AAT principal）。 */
+  readonly auditPrincipal?: string | undefined;
+  /** 上下文污点隔离模式（off / shadow / enforce；缺省 off）。 */
+  readonly ctaMode?: CtaMode | undefined;
+  /** step-up 回执端口（enforce 档；缺省无回执 ⇒ 染污的写/执行拒）。 */
+  readonly ctaStepUp?: StepUpPort | undefined;
+  /** CTA 签名身份（可选；缺省未签名，如实记录）。 */
+  readonly ctaSigner?: AgentIdentityPort | undefined;
+  /** 效果日志（可选；有副作用工具执行前 intent / 执行后 result）。 */
+  readonly effectJournal?: EffectJournal | undefined;
+  /** 单次授权台账（可选；auditRecords 开启时由 Agent 注入）。 */
+  readonly authorizationLedger?: AuthorizationLedger | undefined;
 }
 
 /** 单步结果类型：产出了文本 / 发起了工具调用 / 空响应。 */

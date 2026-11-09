@@ -17,6 +17,9 @@
 import type { ToolContext } from '../../../contracts/ports/tool/tool.ts';
 import type { OmniHarnessRuntime } from '../../../contracts/ports/composition/omniHarnessRuntime.ts';
 import type { McpInputRequiredPort } from '../../../contracts/ports/mcp/mcpInputRequiredPort.ts';
+import type { SkillRegistryPort } from '../../../contracts/ports/skill/skillRegistryPort.ts';
+import type { McpTaskPort } from '../../../contracts/ports/mcp/mcpTaskPort.ts';
+import type { McpCtaPort } from '../../../contracts/ports/mcp/mcpCtaPort.ts';
 import type { McpHttpServerConfig } from '../../../protocols/mcp/mcpHttpSupport.ts';
 import { McpHttpServer } from '../../../protocols/mcp/mcpHttpServer.ts';
 
@@ -35,6 +38,12 @@ export interface McpHttpAssemblyOptions {
    * 服务端保持「不产生 input_required」的旧行为（显式接线才启用，不静默改语义）。
    */
   readonly inputRequired?: McpInputRequiredPort | undefined;
+  /** 技能后端（MCP Skills 扩展；缺省不声明/不注册 skills/*）。 */
+  readonly skills?: SkillRegistryPort | undefined;
+  /** 任务后端（MCP Tasks 扩展；缺省不声明/不注册 tasks/*）。 */
+  readonly tasks?: McpTaskPort | undefined;
+  /** CTA 校验端口（注入后校验 `_meta.ctxIsolation`）。 */
+  readonly cta?: McpCtaPort | undefined;
 }
 
 export class McpHttpAssembly {
@@ -65,6 +74,9 @@ export class McpHttpAssembly {
         ...(assembly.inputRequired !== undefined
           ? { inputRequired: assembly.inputRequired }
           : {}),
+        ...(assembly.skills !== undefined ? { skills: assembly.skills } : {}),
+        ...(assembly.tasks !== undefined ? { tasks: assembly.tasks } : {}),
+        ...(assembly.cta !== undefined ? { cta: assembly.cta } : {}),
       },
       assembly.http,
     );

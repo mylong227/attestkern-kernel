@@ -41,3 +41,30 @@ test('INT-04：resources/exclusive 解析、序列化往返', () => {
   assert.deepStrictEqual(round.resources, skill.resources);
   assert.strictEqual(round.exclusive, true);
 });
+
+test('INT-04：Agent Skills 规范字段（license/compatibility/metadata/allowed-tools）往返', () => {
+  const skill = SkillMdCodec.parse(
+    [
+      '---',
+      'name: spec-skill',
+      'description: 规范字段',
+      'license: MIT',
+      'compatibility: "codex >= 1"',
+      'metadata:',
+      '  owner: platform',
+      '  tier: "1"',
+      'allowed-tools: [read_file, shell]',
+      '---',
+      '正文',
+    ].join('\n'),
+  );
+  assert.strictEqual(skill.license, 'MIT');
+  assert.strictEqual(skill.compatibility, 'codex >= 1');
+  assert.deepStrictEqual(skill.metadata, { owner: 'platform', tier: '1' });
+  assert.deepStrictEqual(skill.allowedTools, ['read_file', 'shell']);
+  const round = SkillMdCodec.parse(SkillMdCodec.serialize(skill));
+  assert.strictEqual(round.license, 'MIT');
+  assert.strictEqual(round.compatibility, 'codex >= 1');
+  assert.deepStrictEqual(round.metadata, { owner: 'platform', tier: '1' });
+  assert.deepStrictEqual(round.allowedTools, ['read_file', 'shell']);
+});

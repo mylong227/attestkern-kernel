@@ -58,6 +58,10 @@ export class SkillMdCodec {
     const tags = SkillMdCodec.tagsOf(fields.get('tags'));
     const resources = SkillMdCodec.tagsOf(fields.get('resources'));
     const exclusive = fields.get('exclusive') === 'true';
+    const license = SkillMdCodec.optionalText(fields.get('license'));
+    const compatibility = SkillMdCodec.optionalText(fields.get('compatibility'));
+    const allowedTools = SkillMdCodec.tagsOf(fields.get('allowed-tools'));
+    const metadata = SkillMdCodec.metadataOfText(fields.get('metadata'));
     return {
       name,
       description,
@@ -66,6 +70,10 @@ export class SkillMdCodec {
       ...(tags.length > 0 ? { tags } : {}),
       ...(resources.length > 0 ? { resources } : {}),
       ...(exclusive ? { exclusive } : {}),
+      ...(license !== undefined ? { license } : {}),
+      ...(compatibility !== undefined ? { compatibility } : {}),
+      ...(metadata !== undefined ? { metadata } : {}),
+      ...(allowedTools.length > 0 ? { allowedTools } : {}),
     };
   }
 
@@ -102,6 +110,10 @@ export class SkillMdCodec {
       const tags = SkillMdCodec.tagsOfValue(record['tags']);
       const resources = SkillMdCodec.tagsOfValue(record['resources']);
       const exclusive = record['exclusive'] === true;
+      const license = SkillMdCodec.optionalTextValue(record['license']);
+      const compatibility = SkillMdCodec.optionalTextValue(record['compatibility']);
+      const metadata = SkillMdCodec.metadataOfValue(record['metadata']);
+      const allowedTools = SkillMdCodec.tagsOfValue(record['allowed-tools']);
       return {
         name,
         description,
@@ -110,6 +122,10 @@ export class SkillMdCodec {
         ...(tags.length > 0 ? { tags } : {}),
         ...(resources.length > 0 ? { resources } : {}),
         ...(exclusive ? { exclusive } : {}),
+        ...(license !== undefined ? { license } : {}),
+        ...(compatibility !== undefined ? { compatibility } : {}),
+        ...(metadata !== undefined ? { metadata } : {}),
+        ...(allowedTools.length > 0 ? { allowedTools } : {}),
       };
     } catch {
       return undefined;
@@ -162,8 +178,68 @@ export class SkillMdCodec {
     if (skill.exclusive === true) {
       lines.push('exclusive: true');
     }
+    if (skill.license !== undefined) {
+      lines.push(`license: ${skill.license}`);
+    }
+    if (skill.compatibility !== undefined) {
+      lines.push(`compatibility: ${JSON.stringify(skill.compatibility)}`);
+    }
+    if (skill.metadata !== undefined && Object.keys(skill.metadata).length > 0) {
+      lines.push(`metadata: ${JSON.stringify(skill.metadata)}`);
+    }
+    if (skill.allowedTools !== undefined && skill.allowedTools.length > 0) {
+      lines.push(`allowed-tools: [${skill.allowedTools.join(', ')}]`);
+    }
     lines.push('---', '', skill.instructions.trim(), '');
     return lines.join('\n');
+  }
+
+  /**
+   * 解析可选文本字段（空串视为未设置）。
+   * @param raw 原始文本。
+   * @returns 去空白后的文本或 undefined。
+   */
+  private static optionalText(raw: string | undefined): string | undefined {
+    if (raw === undefined) return undefined;
+    const trimmed = raw.trim();
+    return trimmed === '' ? undefined : trimmed;
+  }
+
+  /**
+   * 解析可选文本 YAML 值（非字符串视为未设置）。
+   * @param raw 原始值。
+   * @returns 文本或 undefined。
+   */
+  private static optionalTextValue(raw: unknown): string | undefined {
+    return typeof raw === 'string' ? SkillMdCodec.optionalText(raw) : undefined;
+  }
+
+  /**
+   * 解析 metadata 映射（只保留字符串值；非对象/无有效项返回 undefined）。
+   * @param raw YAML 值。
+   * @returns 只读字符串映射或 undefined。
+   */
+  private static metadataOfValue(raw: unknown): Readonly<Record<string, string>> | undefined {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+    const out: Record<string, string> = {};
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+      if (typeof value === 'string') out[key] = value;
+    }
+    return Object.keys(out).length > 0 ? out : undefined;
+  }
+
+  /**
+   * 解析 fallback 路径里的 metadata（JSON 对象文本）。
+   * @param raw frontmatter 行内文本。
+   * @returns 只读字符串映射或 undefined。
+   */
+  private static metadataOfText(raw: string | undefined): Readonly<Record<string, string>> | undefined {
+    if (raw === undefined || raw.trim() === '') return undefined;
+    try {
+      return SkillMdCodec.metadataOfValue(JSON.parse(raw));
+    } catch {
+      return undefined;
+    }
   }
 
   /**

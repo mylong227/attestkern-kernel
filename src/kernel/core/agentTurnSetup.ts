@@ -19,6 +19,11 @@ export interface AgentTurnSetupDeps {
   /** 复杂任务强制规划指令。 */
   requirePlanning(prompt: string, recorder: SessionRecorder): void;
   /**
+   * 悬空工具调用的效果解释（可选）：接效果日志，把「状态未知」细化为
+   * completed-without-result / retry-safe-idempotent / unknown-side-effect。
+   */
+  resolveInterrupted?(call: { readonly callId: string; readonly name: string }): string | undefined;
+  /**
    * 长时程任务开场（可选，2026-10-24）：复杂任务或显式开关时 ensure 状态件，
    * 并把**极简** primer 注入 system（不塞回历史）。
    * @param prompt 本轮生效的用户提示。
@@ -56,7 +61,11 @@ export class AgentTurnSetup {
     deps.openSession(input.recorder, input.eventLog, input.prompt, input.sessionId, input.mode);
     // 崩溃对账：悬空 tool_call 补「状态未知」结果，避免模型当成从未执行而重跑。
     if (input.mode !== 'run') {
-      InterruptedToolCalls.recordInto(input.recorder, input.eventLog.all());
+      InterruptedToolCalls.recordInto(
+        input.recorder,
+        input.eventLog.all(),
+        deps.resolveInterrupted,
+      );
     }
     const effective =
       input.mode === 'resume' && input.prompt.trim() === ''

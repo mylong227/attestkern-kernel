@@ -1,4 +1,5 @@
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import type { DelegationToken } from '../../contracts/ports/runtime/delegation.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
@@ -49,6 +50,8 @@ export interface SubagentRequest {
    * 缺省 undefined＝不传播取消（库调用方自行决定）。
    */
   readonly signal?: AbortSignal | undefined;
+  /** 委派令牌（可选）：子代工具层按 authority.scopes 再收窄。 */
+  readonly delegation?: DelegationToken | undefined;
 }
 
 export type { SubagentOptions } from '../../contracts/ports/subagent/subagentOptions.ts';

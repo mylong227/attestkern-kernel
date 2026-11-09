@@ -11,4 +11,8 @@ export type MemoryFactPatch = Partial<{
   recallCount: number | undefined;
   /** 记忆稳定度（天，可选；间隔重复强化写回）。 */
   stabilityDays: number | undefined;
+  /** 墓碑时间（ISO；设置后 recall 不再召回）。 */
+  tombstonedAt: string | undefined;
+  /** 墓碑原因（可选）。 */
+  tombstoneReason: string | undefined;
 }>;

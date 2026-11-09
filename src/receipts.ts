@@ -9,6 +9,71 @@
  */
 export { ReceiptChain } from './kernel/receipts/receiptChain.ts';
 export type { ReceiptSigner } from './kernel/receipts/receiptChain.ts';
+export { AatExporter } from './kernel/receipts/aatExporter.ts';
+export { AuditRecorder, AuditChainError } from './kernel/receipts/auditRecorder.ts';
+export {
+  AuthorizationLedger,
+  AuthorizationLedgerError,
+} from './kernel/receipts/authorizationLedger.ts';
+export type { AuthorizationIssueRequest } from './kernel/receipts/authorizationLedger.ts';
+export { DelegationChain } from './kernel/security/delegationChain.ts';
+export type {
+  AttenuateDelegationInput,
+  IssueRootDelegationInput,
+} from './kernel/security/delegationChain.ts';
+export type {
+  DelegationAuthority,
+  DelegationProblem,
+  DelegationProblemCode,
+  DelegationSignature,
+  DelegationToken,
+  DelegationVerdict,
+} from './contracts/ports/runtime/delegation.ts';
+export type {
+  AuthorizationProblemCode,
+  AuthorizationToken,
+  AuthorizationVerdict,
+} from './contracts/ports/receipts/authorizationToken.ts';
+export { ContextTaint } from './kernel/security/contextTaint.ts';
+export { TaintAttestationBuilder } from './kernel/security/taintAttestationBuilder.ts';
+export type {
+  TaintAttestation,
+  TaintLevel,
+  TaintProblem,
+  TaintProblemCode,
+  TaintSignature,
+  TaintVerdict,
+  ToolEffectClass,
+  StepUpReceipt,
+} from './contracts/ports/security/contextTaint.ts';
+export type { BuildTaintAttestationInput } from './kernel/security/taintAttestationBuilder.ts';
+export type {
+  AatActionType,
+  AatOutcome,
+  AatProblem,
+  AatProblemCode,
+  AatRecord,
+  AatRecordPhase,
+  AatSignature,
+  AatTrustLevel,
+  AatVerdict,
+  BuildAatOptions,
+  BuildAatResult,
+} from './contracts/ports/receipts/aat.ts';
+export type {
+  AuditApprovalRecord,
+  AuditContextTaintRecord,
+  AuditDecisionRecord,
+  AuditDecisionResult,
+  AuditDelegationRecord,
+  AuditEventPayload,
+  AuditEventSink,
+  AuditHeartbeatRecord,
+  AuditPolicySnapshotRecord,
+  AuditRecord,
+  AuditRecordKind,
+  AuditTombstoneRecord,
+} from './contracts/ports/receipts/auditRecord.ts';
 export { Jcs, JcsError } from './kernel/receipts/jcs.ts';
 export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner.ts';
 export { Rfc3161Anchor } from './kernel/receipts/anchors/rfc3161Anchor.ts';

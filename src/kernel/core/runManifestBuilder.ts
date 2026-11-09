@@ -24,6 +24,8 @@ export interface BuildRunManifestInput {
   readonly tools: readonly string[];
   /** 用户提示原文（只哈希，不存）。 */
   readonly prompt: string;
+  /** 会话开始时生效的策略快照哈希（可选；旧调用零变更）。 */
+  readonly policySnapshotHash?: string | undefined;
   /** 清单时间（测试注入受控时钟）。 */
   readonly now?: Date | undefined;
 }
@@ -53,6 +55,9 @@ export class RunManifestBuilder {
       toolNames: tools,
       promptHash: RunManifestBuilder.sha256(input.prompt),
       promptChars: input.prompt.length,
+      ...(input.policySnapshotHash !== undefined
+        ? { policySnapshotHash: input.policySnapshotHash }
+        : {}),
     };
   }
 

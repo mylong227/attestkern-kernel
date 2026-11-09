@@ -30,6 +30,8 @@ export class InterruptedToolCalls {
    * 把所有悬空调用补录为 `ok:false` 的「状态未知」结果（resume/fork 在追加新消息前调用）。
    * @param recorder 只需 `toolResult` 的窄接口（避免 core 内部类型环）。
    * @param events 完整历史事件。
+   * @param explain 可选的 effect journal 解释器（返回 completed-without-result /
+   *   retry-safe-idempotent / unknown-side-effect；缺省用通用「状态未知」文案）。
    * @returns 补录条数。
    */
   public static recordInto(
@@ -37,16 +39,20 @@ export class InterruptedToolCalls {
       toolResult: (callId: string, ok: boolean, output?: string, error?: string) => unknown;
     },
     events: readonly SessionEvent[],
+    explain?: ((call: InterruptedToolCall) => string | undefined) | undefined,
   ): number {
     const pending = InterruptedToolCalls.pendingOf(events);
     for (const call of pending) {
+      const effect = explain?.(call);
+      const suffix =
+        effect === undefined
+          ? HarnessTexts.runtime('interruptedToolSuffix', { tool: call.name })
+          : ` [effect: ${effect}]`;
       recorder.toolResult(
         call.callId,
         false,
         undefined,
-        `${InterruptedToolCalls.MESSAGE}${HarnessTexts.runtime('interruptedToolSuffix', {
-          tool: call.name,
-        })}`,
+        `${InterruptedToolCalls.MESSAGE}${suffix}`,
       );
     }
     return pending.length;

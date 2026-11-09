@@ -1,3 +1,5 @@
+import type { DelegationToken } from '../../runtime/delegation.ts';
+
 /** 工具执行上下文。 */
 export interface ToolContext {
   readonly sessionId: string;
@@ -8,4 +10,9 @@ export interface ToolContext {
    * 使父取消后子代尽快收尾；缺省 undefined＝调用方未接取消链。
    */
   readonly signal?: AbortSignal | undefined;
+  /**
+   * 委托令牌（可选）：子代理/工作流带父级衰减后的 token 执行时，工具层按
+   * `authority.scopes` 再收窄一次（scope 不覆盖即拒）；缺省不约束。
+   */
+  readonly delegation?: DelegationToken | undefined;
 }

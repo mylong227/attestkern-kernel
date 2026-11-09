@@ -14,6 +14,7 @@ import type { SupervisorPort } from '../runtime/supervisor.ts';
 import type { ToolResourceGatePort } from '../runtime/toolResourceGatePort.ts';
 import type { TodoPort } from '../runtime/todo.ts';
 import type { UserResponder } from '../runtime/userResponder.ts';
+import type { DelegationToken } from '../runtime/delegation.ts';
 
 /**
  * @beta
@@ -95,4 +96,6 @@ export interface SubagentPortsShape {
    * `DefaultUserResponder` 会让提问立即退化为占位答案。透传父级值，消灭这颗未来雷。
    */
   readonly userResponder?: UserResponder | undefined;
+  /** 委派令牌（可选；子代 runtime 注入到 ToolContext，工具层按 scope 收窄）。 */
+  readonly delegation?: DelegationToken | undefined;
 }

@@ -2,6 +2,52 @@
 
 > 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
 
+### Added（2026-11-09：M32–M42 审计 / 污点 / 授权 / 委托 / 效果日志 / Skills / MCP / 记忆治理，同版未发布）
+
+- **M32 AAT 决策级审计**：新增 `audit` 事件类型 + `AuditRecorder`（prevHash 链，坏链 fail-closed）、
+  `PolicySnapshotBuilder`（策略快照哈希写入 `RunManifest.policySnapshotHash`）、`AatExporter.build/verify`、
+  `kernel.exportAat(sessionId)`；`StepToolExecutor` 在门禁裁决后、执行前写 `decision`（含
+  requestDigest / snapshotHash / principal）；`OmniKernel.create()` 缺省开启。判据 `tests/unit/auditAat.test.ts`
+  （7 例）+ `tests/contract/auditWiring.test.ts`；文档 [docs/AAT.md](docs/AAT.md)。
+- **M33 CTA 上下文污点隔离**：`ContextTaint`（污点格单调 / 数据面 Merkle / 系统提示摘要）、
+  `TaintAttestationBuilder`（JCS + Ed25519 签名/复核）、`StepCtaEnforcer`（执行前 step-up 校验，
+  `off/shadow/enforce`）；`OmniKernel.create()` 缺省 shadow，enforce 无匹配回执即拒。判据
+  `tests/unit/contextTaint.test.ts`（3 例）+ `auditWiring.test.ts` 的 `cta-enforce`；文档 [docs/CTA.md](docs/CTA.md)。
+- **M34 效果日志**：`EffectJournal`（intent/result append-only JSONL、跨重启对账、坏行 fail-closed）、
+  `StepEffectRecorder`（执行前 begin / 结果 finish）、`InterruptedToolCalls` 接 effect 解释；
+  `OmniKernel.create()` 缺省开启。判据 `tests/unit/effectJournal.test.ts`（3 例）+ 真实回合落盘断言；
+  文档 [docs/EFFECTS.md](docs/EFFECTS.md)。
+- **M35 Agent Skills 规范字段**：`Skill` / `SkillEntry` / `SkillMdCodec` 支持
+  `license` / `compatibility` / `metadata` / `allowed-tools`（解析 + 序列化 + 往返）；`allowed-tools`
+  仅作建议、不自动授权。判据 `tests/unit/skillMdCodec.test.ts`（6 例）。
+- **M36 AAT 单次授权**：`AuthorizationLedger`（issue/consume/持久化 usedAt，坏行 fail-closed）、
+  `StepAuthorizationGate`；allow 时签发、执行前消费，失败码 `REUSED/EXPIRED/REQUEST_MISMATCH/...`
+  → `policy-denial`；AAT 导出 `authorization_id` 并检出 `AUTHORIZATION_REUSED`。判据
+  `tests/unit/authorizationLedger.test.ts`（3 例）+ `auditWiring`/`auditAat` 断言；文档 [docs/AAT.md](docs/AAT.md) §5。
+- **M37 可衰减委托链**：`DelegationChain.issueRoot/attenuate/verify/verifyChain`；scope ⊆ 父、主体不变、
+  过期 ≤ 父、深度/预算不超限、Ed25519 逐跳验签。判据 `tests/unit/delegationChain.test.ts`（3 例）；
+  文档 [docs/DELEGATION.md](docs/DELEGATION.md)（明确尚未接入子代理工具门禁）。
+- **M38 MCP Skills 扩展**：`skills/list`（元数据）+ `skills/get`（含 instructions）；仅注入
+  `SkillRegistryPort` 时声明 `io.modelcontextprotocol/skills`；`McpHttpAssembly` 从
+  `runtime.config.skillRegistry` 自动注入。判据 `tests/unit/mcpSkills.test.ts`（2 例）。
+- **M39 MCP Tasks 扩展**：`McpTaskPort` + `tasks/get` / `tasks/update` / `tasks/cancel`；
+  `tools/call` 对异步工具先过门禁再返回 `resultType:"task"`；仅注入时声明
+  `io.modelcontextprotocol/tasks`。判据 `tests/unit/mcpTasks.test.ts`（2 例）；文档 [docs/MCP-TASKS.md](docs/MCP-TASKS.md)。
+- **M40 记忆治理与可靠性回执**：`MemoryGovernance`（provenance / 准入 / 墓碑补丁）；
+  `FileLongTermMemory.tombstone`（recall 跳过、all/get 保留、跨重启）；`ReliabilityReports`
+  （pass@1 / pass^k / passAllK / tokensPerSolved + 注入/记忆/失败分类，`EnvelopeSignature` 签名/复核）。
+  判据 `memoryGovernance.test.ts` + `reliabilityReport.test.ts`（各 2 例）；文档 [docs/MEMORY-GOVERNANCE.md](docs/MEMORY-GOVERNANCE.md)。
+- **M41 CTA 的 MCP 服务端互操作**：`McpCtaPort`；`tools/call` 读 `_meta.ctxIsolation`，
+  缺失/无效 → `-32602`；未注入端口零行为；`OmniKernel.create({ config: { mcpCta } })` 自动注入。
+  判据 `tests/unit/mcpCta.test.ts`（2 例）；文档 [docs/CTA.md](docs/CTA.md) §5。
+- **M42 委托链工具层接线**：`config.delegation` / `SubagentRequest.delegation` →
+  `ToolContext.delegation`；`StepToolExecutor` 执行前按 `authority.scopes` 收窄，
+  不覆盖即 `tool.delegation.denied`（fail-closed）。判据 `tests/contract/delegationWiring.test.ts`；
+  文档 [docs/DELEGATION.md](docs/DELEGATION.md) §5。
+- **能力清单**：`capabilities().securityPosture` 如实报告注入 / 污点 / 意图 / CTA / 审批 / 沙箱 /
+  RBAC / 自验证 / 回执签名；`docs/STANDARDS.md` 记录 AAT/WIMSE/MCP/Skills 的对齐状态与诚实边界。
+- **测试规模**：260 文件 / 1234 用例；`plan:check` 39 里程碑 / 99 判据。
+
 ### Added
 
 - **AG-UI 提升为公开子路径** `@omniharness/kernel/agui`（`src/agui.ts`）：`AgUiHttpServer` /

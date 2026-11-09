@@ -204,6 +204,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     // 按事实插入序构造候选：与 BM25 旧路径同分同序（BM25 旧命中序对同分也是插入序），排序稳定。
     const items: ScoredFact[] = [];
     for (const fact of this.facts) {
+      if (fact.tombstonedAt !== undefined) continue;
       const score = scores.get(fact.id);
       if (score !== undefined) {
         items.push({ fact, score });
@@ -335,6 +336,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       ...(patch.lastRecallAt !== undefined ? { lastRecallAt: patch.lastRecallAt } : {}),
       ...(patch.recallCount !== undefined ? { recallCount: patch.recallCount } : {}),
       ...(patch.stabilityDays !== undefined ? { stabilityDays: patch.stabilityDays } : {}),
+      ...('tombstonedAt' in patch ? { tombstonedAt: patch.tombstonedAt } : {}),
+      ...('tombstoneReason' in patch ? { tombstoneReason: patch.tombstoneReason } : {}),
     };
     this.facts[idx] = next;
     if (patch.text !== undefined || 'expiresAt' in patch) {
@@ -380,6 +383,10 @@ export class FileLongTermMemory implements LongTermMemoryPort {
         ...(entry.patch.stabilityDays !== undefined
           ? { stabilityDays: entry.patch.stabilityDays }
           : {}),
+        ...('tombstonedAt' in entry.patch ? { tombstonedAt: entry.patch.tombstonedAt } : {}),
+        ...('tombstoneReason' in entry.patch
+          ? { tombstoneReason: entry.patch.tombstoneReason }
+          : {}),
       };
       this.facts[idx] = next;
       if (entry.patch.text !== undefined || 'expiresAt' in entry.patch) {
@@ -410,6 +417,19 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     this.graph?.remove(id);
     this.persistAll();
     return true;
+  }
+
+  /**
+   * 墓碑（保留事实供审计/管理，但 recall 不再召回）。
+   * @param id 事实 id。
+   * @param reason 墓碑原因（可选）。
+   * @returns 成功为 true（id 不存在为 false）。
+   */
+  public tombstone(id: string, reason = ''): boolean {
+    return this.update(id, {
+      tombstonedAt: new Date(this.clock()).toISOString(),
+      ...(reason !== '' ? { tombstoneReason: reason } : {}),
+    });
   }
 
   /**

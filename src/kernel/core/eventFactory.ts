@@ -8,6 +8,7 @@ import type {
 import type { EventFactoryPort } from '../../contracts/ports/runtime/eventFactory.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { TodoStatus } from '../../contracts/ports/runtime/todo.ts';
+import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
 import { Id } from '../util/id.ts';
 
 /**
@@ -256,6 +257,19 @@ export class EventFactory implements EventFactoryPort {
       payload['manifest'] = manifest;
     }
     return this.base(sessionId, 'session_meta', payload);
+  }
+
+  /**
+   * 构造一条审计记录事件（AAT / Rule Provenance）。
+   *
+   * 不投影进模型上下文、不进检索索引；只作为 `AuditRecorder` 的链上条目，
+   * 供审计导出/复核消费。
+   * @param sessionId 事件归属的会话 ID。
+   * @param payload 审计载荷（记录 + prevHash + hash）。
+   * @returns 结构完整的 audit 事件。
+   */
+  public audit(sessionId: string, payload: AuditEventPayload): SessionEvent {
+    return this.base(sessionId, 'audit', payload);
   }
 
   /**

@@ -15,6 +15,7 @@
 export { OmniKernel } from './omniKernel.ts';
 export type {
   OmniKernelAuditBundle,
+  OmniKernelAatBundle,
   OmniKernelCapabilities,
   OmniKernelDisclosurePack,
   OmniKernelDisclosureSelection,

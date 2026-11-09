@@ -32,4 +32,11 @@ export interface RunManifest {
   readonly promptHash: string;
   /** 提示字符数（用于区分空提示/长任务）。 */
   readonly promptChars: number;
+  /**
+   * 会话开始时生效的策略快照哈希（P0 AAT 前置；旧日志可缺省）。
+   *
+   * 与 `toolHash` 的区别：工具面只是策略的一部分；审批 / RBAC / 沙箱 / 注入护栏 /
+   * 意图策略 / 记忆信任档 / 计划模式任一变化都会改变本哈希。
+   */
+  readonly policySnapshotHash?: string | undefined;
 }

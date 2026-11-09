@@ -1,0 +1,186 @@
+import { createHash } from 'node:crypto';
+import { Jcs } from '../../receipts/jcs.ts';
+import { AuditRecorder } from '../../receipts/auditRecorder.ts';
+import { ContextTaint } from '../../security/contextTaint.ts';
+import { TaintAttestationBuilder } from '../../security/taintAttestationBuilder.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
+import { KernelTexts } from '../../util/kernelTexts.ts';
+import { log } from '../../util/logger.ts';
+import type {
+  CtaMode,
+  StepUpPort,
+  StepUpReceipt,
+  ToolEffectClass,
+} from '../../../contracts/ports/security/contextTaint.ts';
+import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts';
+
+/** 构造 CTA 执行器的依赖（全部由 StepToolExecutor 注入）。 */
+export interface StepCtaEnforcerOptions {
+  readonly mode: CtaMode;
+  readonly audit?: AuditRecorder | undefined;
+  readonly stepUp?: StepUpPort | undefined;
+  readonly signer?: AgentIdentityPort | undefined;
+}
+
+/**
+ * 单步 CTA 执行器：污点派生 + 效果类判定 + step-up 校验 + `context_taint` 审计记录。
+ *
+ * 从 `StepToolExecutor` 抽出（2026-11-09 上帝类预算）：主执行器只保留「门禁 → CTA →
+ * 资源锁 → 执行」的编排，CTA 的判定/记录细节收在本类。
+ *
+ * 失败关闭：`enforce` 档下缺少匹配回执、回执过期/摘要不符/scope 不覆盖，都返回拒绝结果；
+ * 回执端口自身抛错等同「未批准」（不把异常当放行）。
+ */
+export class StepCtaEnforcer {
+  private readonly mode: CtaMode;
+  private readonly audit: AuditRecorder | undefined;
+  private readonly stepUp: StepUpPort | undefined;
+  private readonly signer: AgentIdentityPort | undefined;
+  private taint: ContextTaint | undefined;
+
+  /**
+   * @param options 模式 / 审计链 / step-up 端口 / 签名身份。
+   */
+  public constructor(options: StepCtaEnforcerOptions) {
+    this.mode = options.mode;
+    this.audit = options.audit;
+    this.stepUp = options.stepUp;
+    this.signer = options.signer;
+  }
+
+  /**
+   * 每批工具执行前从事件流派生污点（`off` 档零成本）。
+   * @param events 会话事件（按发生序）。
+   * @returns 无返回值。
+   */
+  public prepare(events: readonly SessionEvent[]): void {
+    this.taint = this.mode === 'off' ? undefined : ContextTaint.fromEvents(events);
+  }
+
+  /**
+   * 执行前 CTA 判定。
+   * @param call 工具调用。
+   * @param requestDigest 请求摘要（与决策记录同源）。
+   * @returns 拒绝时的失败结果；放行/观测时 undefined。
+   */
+  public async check(call: ToolCall, requestDigest: string): Promise<ToolResult | undefined> {
+    if (this.mode === 'off' || this.taint === undefined) return undefined;
+    const effectClass = ContextTaint.effectClassOf(call);
+    const needsStepUp = ContextTaint.needsStepUp(effectClass, this.taint.level);
+    let receipt: StepUpReceipt | undefined;
+    if (needsStepUp && this.mode === 'enforce' && this.stepUp !== undefined) {
+      try {
+        receipt = await this.stepUp.authorize({
+          decisionId: `dec:${call.id}`,
+          toolName: call.name,
+          requestDigest,
+          taintLevel: this.taint.level,
+          effectClass,
+        });
+      } catch (error) {
+        log.warn('tool.cta.stepup_failed', {
+          tool: call.name,
+          callId: call.id,
+          error: ErrorMessage.of(error),
+        });
+        receipt = undefined;
+      }
+    }
+    this.recordTaint(call, effectClass, receipt);
+    if (!needsStepUp) return undefined;
+    if (this.mode === 'shadow') {
+      log.warn('tool.cta.shadow', {
+        tool: call.name,
+        callId: call.id,
+        taint: this.taint.level,
+        effect: effectClass,
+      });
+      return undefined;
+    }
+    if (this.validStepUpReceipt(receipt, requestDigest, call.name)) return undefined;
+    return {
+      callId: call.id,
+      ok: false,
+      error: KernelTexts.get('contextTaint.deny.text.1', {
+        arg0: this.taint.level,
+        arg1: effectClass,
+      }),
+      errorCode: 'policy-denial',
+    };
+  }
+
+  /**
+   * 写 `context_taint` 审计记录（执行前）。
+   * @param call 工具调用。
+   * @param effectClass 效果类。
+   * @param receipt step-up 回执（可无）。
+   * @returns 无返回值。
+   */
+  private recordTaint(
+    call: ToolCall,
+    effectClass: ToolEffectClass,
+    receipt: StepUpReceipt | undefined,
+  ): void {
+    if (this.audit === undefined || this.taint === undefined) return;
+    const stepUpReceiptHash =
+      receipt === undefined ? undefined : this.sha256Jcs(receipt);
+    const attestation = TaintAttestationBuilder.build({
+      taint: this.taint,
+      invocationId: call.id,
+      parentTraceRef: call.id,
+      toolEffectClass: effectClass,
+      ...(stepUpReceiptHash !== undefined ? { stepUpReceiptHash } : {}),
+      ...(this.signer !== undefined ? { signer: this.signer } : {}),
+    });
+    this.audit.append({
+      kind: 'context_taint',
+      at: new Date().toISOString(),
+      invocationId: attestation.invocationId,
+      toolCallId: call.id,
+      toolName: call.name,
+      taintLevel: attestation.taintLatticeLevel,
+      effectClass: attestation.toolEffectClass,
+      dataPlaneMerkleRoot: attestation.dataPlaneMerkleRoot,
+      systemPromptDigest: attestation.systemPromptDigest,
+      ...(stepUpReceiptHash !== undefined ? { stepUpReceiptHash } : {}),
+    });
+  }
+
+  /**
+   * step-up 回执复核（绑定请求、未过期、scope 覆盖工具）。
+   * @param receipt 回执。
+   * @param requestDigest 请求摘要。
+   * @param toolName 工具名。
+   * @returns 有效时为 true。
+   */
+  private validStepUpReceipt(
+    receipt: StepUpReceipt | undefined,
+    requestDigest: string,
+    toolName: string,
+  ): boolean {
+    if (receipt === undefined) return false;
+    if (receipt.requestDigest !== requestDigest) return false;
+    const expires = Date.parse(receipt.expiresAt);
+    if (!Number.isFinite(expires) || expires <= Date.now()) return false;
+    if (receipt.scope.length === 0) return true;
+    return receipt.scope.some(
+      (scope) =>
+        scope === '*' ||
+        scope === toolName ||
+        (scope.endsWith('*') && toolName.startsWith(scope.slice(0, -1))),
+    );
+  }
+
+  /**
+   * JSON 值的 JCS SHA-256。
+   * @param value JSON 值。
+   * @returns 小写十六进制摘要。
+   */
+  private sha256Jcs(value: unknown): string {
+    return createHash('sha256')
+      .update(Jcs.serialize(value), 'utf8')
+      .digest('hex');
+  }
+}

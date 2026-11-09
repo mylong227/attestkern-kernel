@@ -19,6 +19,14 @@ export interface Skill {
   readonly resources?: readonly string[];
   /** 是否要求资源独占（true 时参与资源冲突的强制取舍）。 */
   readonly exclusive?: boolean;
+  /** Agent Skills 规范的许可证名/引用（可选）。 */
+  readonly license?: string;
+  /** Agent Skills 规范的兼容性说明（可选，≤500 字符）。 */
+  readonly compatibility?: string;
+  /** Agent Skills 规范的任意键值元数据（可选；值必须是字符串）。 */
+  readonly metadata?: Readonly<Record<string, string>>;
+  /** Agent Skills 规范的预批准工具建议（可选；**不自动授权**，仍须策略审批）。 */
+  readonly allowedTools?: readonly string[];
   /**
    * 可选能力场（扁平 N*N 的二维正弦光栅，值 ∈ [-1,1]）。
    * 缺省时由组合器按技能文本确定性派生（可复现、非随机）。

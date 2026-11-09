@@ -161,8 +161,10 @@ interface OmniKernel {
 ```
 
 `capabilities()` 的外形：`{ workspaceRoot, model, storage, tools, skills, longTermMemory, planMode,
-approvals, sandbox, workbench?, mcp?, mcpServe?, receipts?, embedding, evolution, native, telemetry }`；
-`receipts` 内含 `{issuerId, signed, anchored, persisted, certificates, count}`。
+approvals, sandbox, workbench?, mcp?, mcpServe?, receipts?, embedding, evolution, native, telemetry,
+securityPosture }`；`receipts` 内含 `{issuerId, signed, anchored, persisted, certificates, count}`；
+`securityPosture` 如实报告 `{promptInjectionGuard, provenanceGuard, intentPolicy, ctaMode, approval,
+sandbox, rbac, selfVerify, receiptsSigned}`。
 它回答的是「这台内核此刻**真的**有哪些能力」，而不是「配置里写了什么」。
 
 ### 1.5 手动接线（完全控制端口）
@@ -360,6 +362,48 @@ const exported = await kernel.exportAuditBundle([result.sessionId], dir, {
   scrypt 参数随 manifest 记录，复核方零出网可解；
 - 程序化 API：`AuditDeliveries.encode/decode`（`@omniharness/kernel/receipts`）可对任意
   已签名审计包/披露包独立编码、解码（解码不改复核语义）。
+
+### 1.13 AAT 决策级审计导出（M32）
+
+需要回答「动作执行前是否被允许、依据哪版策略、谁授权」时：
+
+```ts
+const aat = await kernel.exportAat(result.sessionId);
+// <dir>/aat.json      { schemaVersion, sessionId, records, sessionHash }
+// <dir>/digest.txt    JCS({schemaVersion,sessionId,records,sessionHash}) 的 SHA-256
+// aat.verdict         { ok, problems, sessionHash }（复核失败时 exportAat 抛错，不落坏证据）
+
+AatExporter.verify(aat.records, { requirePrincipal: true });
+```
+
+- `OmniKernel.create()` 缺省写 `policy_snapshot` + 每次工具门禁的 `decision`（执行前）；
+  `Agent` 直构默认关，`config.auditRecords: true` 开启；`config.auditPrincipal` 写 `principal`。
+- `records` 是 AAT -09 的可实现子集（decision / escalation / delegation / lifecycle / tool_call /
+  tool_response），字段映射见 [AAT.md](AAT.md)。
+- 诚实边界：覆盖 record phase / decision / principal / 链式哈希 / session hash；未覆盖
+  tombstone 内容擦除、后量子签名、硬件证明、闭源模型决策可复现。
+
+### 1.14 CTA / 效果日志配置（M33 / M34）
+
+```ts
+const kernel = await OmniKernel.create({
+  workspaceRoot,
+  model,
+  config: {
+    auditRecords: true,                       // 缺省 true
+    auditPrincipal: 'user:alice',
+    ctaMode: 'shadow',                        // off / shadow / enforce；缺省 shadow
+    ctaStepUp: { authorize: async (request) => approvalUi.receipt(request) },
+    effectJournal: true,                      // 缺省 true；<workspace>/.omniharness/effects/
+  },
+});
+```
+
+- `ctaMode: 'enforce'` 时，污点非 `TRUSTED_ONLY` 的写/执行调用必须拿到绑定 `requestDigest`
+  的 `StepUpReceipt`；否则 `policy-denial`（见 [CTA.md](CTA.md)）。
+- `effectJournal` 记录 intent/result；resume 的悬空调用会带 `[effect: …]` 解释
+  （见 [EFFECTS.md](EFFECTS.md)）。
+- 两者默认都不改变 `Agent` 直构行为；`OmniKernel.create()` 才开启。
 
 ---
 

@@ -23,6 +23,10 @@ import type { DecisionEngineConfig } from './decisionEngineConfig.ts';
 import type { DecisionEngine } from '../decision/decisionEngine.ts';
 import type { EnforcementMode } from '../security/enforcementMode.ts';
 import type { ContentTrustTier } from '../security/trustTier.ts';
+import type { CtaMode, StepUpPort } from '../security/contextTaint.ts';
+import type { McpTaskPort } from '../mcp/mcpTaskPort.ts';
+import type { McpCtaPort } from '../mcp/mcpCtaPort.ts';
+import type { DelegationToken } from '../runtime/delegation.ts';
 import type { ReasoningEffort } from '../model/reasoningEffort.ts';
 import type { EvolutionRlvrConfig } from './evolutionRlvrConfig.ts';
 import type { CapabilityConfig } from './capabilityConfig.ts';
@@ -164,6 +168,37 @@ export interface OmniHarnessConfig {
   readonly agentIdentity?: AgentIdentityConfig | undefined;
   /** 回合级变更追踪（#M5，默认开）：写类工具前后取样，回合结束广播 unified diff 事件。 */
   readonly turnDiff?: boolean | undefined;
+  /**
+   * 审计记录（AAT / Rule Provenance，默认关）：开启后每次工具门禁裁决写一条执行前
+   * `decision` 审计记录（追加式 `audit` 事件，链式哈希），供 AAT 导出/复核。
+   *
+   * 库级默认关是「零行为变更」纪律；`OmniKernel.create()` 缺省开启（一次接入的审计姿势）。
+   * `false` 显式关闭；审计链坏掉时 fail-closed（不静默续链）。
+   */
+  readonly auditRecords?: boolean | undefined;
+  /**
+   * 审计记录里的授权主体（principal，可选）：AAT 的 `principal` 字段来源。
+   * 缺省 undefined = 未记录（AAT 导出会如实标 `principal_missing`，不伪造）。
+   */
+  readonly auditPrincipal?: string | undefined;
+  /**
+   * 上下文污点隔离（CTA）生效模式：`off` 不跑 / `shadow` 记录不拦 / `enforce` 无 step-up 回执即拒。
+   * 库级默认关；`OmniKernel.create()` 缺省 `shadow`（先攒误报，再按动作类升 enforce）。
+   */
+  readonly ctaMode?: CtaMode | undefined;
+  /** step-up 回执端口（CTA `enforce` 档必需；缺省无回执 ⇒ 染污的写/执行一律拒）。 */
+  readonly ctaStepUp?: StepUpPort | undefined;
+  /**
+   * 效果日志（默认关；`OmniKernel.create()` 缺省开）：有副作用的工具执行前写 intent、
+   * 执行后写 result，resume 时据此区分 completed / retry_safe / unknown。
+   */
+  readonly effectJournal?: boolean | undefined;
+  /** MCP Tasks 任务端口（注入后 mcpServe 暴露 tasks/*；缺省不声明）。 */
+  readonly mcpTasks?: McpTaskPort | undefined;
+  /** MCP CTA 校验端口（注入后 mcpServe 校验 `_meta.ctxIsolation`）。 */
+  readonly mcpCta?: McpCtaPort | undefined;
+  /** 委托令牌（可选；子代理/工作流运行时注入后，工具层按 scope 再收窄）。 */
+  readonly delegation?: DelegationToken | undefined;
   /** 长期记忆（#S28，默认开）：跨会话持久 fact 存储，落盘于 <workspace>/.omniharness/longterm/memory.jsonl；注入自定义实现则覆盖默认文件存储。 */
   readonly longTermMemory?: LongTermMemoryPort | undefined;
   /** 长期记忆落盘路径（#S28，默认 <workspace>/.omniharness/longterm/memory.jsonl）。 */

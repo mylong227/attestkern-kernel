@@ -9,6 +9,9 @@ import type {
 } from './mcpProtocolTypes.ts';
 import type { ToolGatePort } from '../runtime/toolGatePort.ts';
 import type { McpInputRequiredPort } from './mcpInputRequiredPort.ts';
+import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
+import type { McpTaskPort } from './mcpTaskPort.ts';
+import type { McpCtaPort } from './mcpCtaPort.ts';
 
 /**
  * @beta
@@ -80,6 +83,21 @@ export interface McpServerOptions {
   readonly resources?: ResourcePort | undefined;
   /** 可选提示模板后端：注入后服务端应答 prompts/*。 */
   readonly prompts?: PromptPort | undefined;
+  /**
+   * 可选技能后端（MCP Skills 扩展 `io.modelcontextprotocol/skills`）：注入后应答
+   * `skills/list` / `skills/get` 并在 `server/discover` 声明扩展；缺省不声明（不伪造能力）。
+   */
+  readonly skills?: SkillRegistryPort | undefined;
+  /**
+   * 可选任务端口（MCP Tasks 扩展 `io.modelcontextprotocol/tasks`）：注入后异步工具
+   * 返回 `resultType:"task"`，并注册 `tasks/get` / `tasks/update` / `tasks/cancel`。
+   */
+  readonly tasks?: McpTaskPort | undefined;
+  /**
+   * 可选 CTA 端口：注入后 `tools/call` 会校验 `_meta.ctxIsolation`，失败即拒。
+   * 缺省不检查（零行为变更）。
+   */
+  readonly cta?: McpCtaPort | undefined;
   /** 可缓存结果的 TTL/范围（缺省保守默认值）。 */
   readonly cache?: McpCacheOptions | undefined;
   /** 官方扩展协商位（缺省空对象；只声明真正实现的扩展）。 */

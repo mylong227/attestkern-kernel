@@ -17,6 +17,12 @@ import { CheckpointManager } from './checkpointManager.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
 import { AgentTurnSetup } from './agentTurnSetup.ts';
 import { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
+import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
+import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
+import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
+import { AuditRecorder } from '../receipts/auditRecorder.ts';
+import { EffectJournal } from './effectJournal.ts';
+import { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
 import type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
 import { AgentLimits } from './agentLimits.ts';
 import type { AgentPort, AgentResult } from '../../contracts/ports/runtime/agent.ts';
@@ -145,7 +151,7 @@ export class Agent implements AgentPort {
    * @param prompt 本轮用户指令（技能匹配输入）。
    * @param sessionId 会话 ID。
    * @param mode 本会话形态（仅 `run` 需要写工作区标记）。
-   * @returns 无返回值。
+   * @returns 本会话生效的策略快照哈希（供 RunManifest 与审计链共用）。
    */
   private openSession(
     recorder: SessionRecorder,
@@ -153,8 +159,28 @@ export class Agent implements AgentPort {
     prompt: string,
     sessionId: string,
     mode: 'run' | 'resume' | 'fork',
-  ): void {
+  ): string {
     this.injector.open(recorder, eventLog, prompt, sessionId);
+    const rbac = this.runtime.config.rbac;
+    const policySnapshot = PolicySnapshotBuilder.build({
+      approval: this.runtime.approvals.name,
+      sandbox: this.runtime.sandbox.name,
+      rbac: {
+        enabled: rbac?.enabled === true,
+        ...(rbac?.role !== undefined ? { role: rbac.role } : {}),
+        ...(rbac?.roles !== undefined ? { roles: rbac.roles } : {}),
+      },
+      promptInjectionGuard: EnforcementModeResolver.modeOf(
+        this.runtime.config.promptInjectionGuard,
+      ),
+      provenanceGuard: this.flags.provenanceGuard,
+      intentPolicy: ToolIntentPolicy.modeFromEnv(),
+      selfVerify: this.runtime.config.selfVerify?.enabled === true,
+      memoryTrustedOnly: this.flags.trustedMemoryOnly,
+      planMode: this.runtime.config.planMode === true,
+      exposureMode: ToolExposurePlanner.modeFromEnv(),
+      tools: this.runtime.config.tools.list().map((tool) => tool.name),
+    });
     const hasMeta = eventLog.all().some((event) => event.type === 'session_meta');
     if (mode === 'run' || !hasMeta) {
       // 归属标记**写归一值**：会话存档是全局的，归属只靠这个字符串；本机实测同一项目曾被写成
@@ -170,6 +196,7 @@ export class Agent implements AgentPort {
         exposureMode: ToolExposurePlanner.modeFromEnv(),
         tools: this.runtime.config.tools.list().map((tool) => tool.name),
         prompt,
+        policySnapshotHash: policySnapshot.snapshotHash,
       });
       recorder.sessionMeta(
         WorkspaceIdentity.normalize(this.runtime.config.workspaceRoot),
@@ -177,6 +204,15 @@ export class Agent implements AgentPort {
         manifest,
       );
     }
+    // P0 AAT：策略快照进审计链（执行前决策记录据此绑定；策略变化时每回合追加一条）。
+    if (this.runtime.config.auditRecords === true) {
+      AuditRecorder.fromSink(recorder).append({
+        kind: 'policy_snapshot',
+        at: new Date().toISOString(),
+        snapshot: policySnapshot,
+      });
+    }
+    return policySnapshot.snapshotHash;
   }
 
   /**
@@ -327,13 +363,31 @@ export class Agent implements AgentPort {
         sessionId,
         this.runtime.retrieval,
       );
+      // 效果日志：崩溃恢复对账（一次接入缺省开；Agent 直构默认关）。
+      const effectJournal =
+        this.runtime.config.effectJournal === true
+          ? EffectJournal.open(
+              EffectJournal.pathFor(this.runtime.config.workspaceRoot, sessionId),
+            )
+          : undefined;
+      // 单次授权台账：与审计记录同源开启（AAT §6.4；执行前 consume，重启后拒绝复用）。
+      const authorizationLedger =
+        this.runtime.config.auditRecords === true
+          ? AuthorizationLedger.open(
+              AuthorizationLedger.pathFor(this.runtime.config.workspaceRoot, sessionId),
+            )
+          : undefined;
       // 开场依赖（技能/规划/长时程）：以箭头回调注入，避免把 Agent 的私有方法暴露给 setup。
+      // `openSession` 的返回值为本会话策略快照哈希：开场同步执行，随后注入 StepRunner 供审计链使用。
+      let policySnapshotHash = '';
       const effectivePrompt = AgentTurnSetup.beginTurn(
         {
-          openSession: (rec, log, text, id, turnMode) =>
-            this.openSession(rec, log, text, id, turnMode),
+          openSession: (rec, log, text, id, turnMode) => {
+            policySnapshotHash = this.openSession(rec, log, text, id, turnMode);
+          },
           requirePlanning: (text, rec) => this.maybeRequirePlanning(text, rec),
           beginLongHorizon: (text, rec, id) => this.longHorizon.begin(text, rec, id),
+          resolveInterrupted: (call) => effectJournal?.explain(call.callId),
         },
         { mode, prompt, sessionId, eventLog, recorder, images, files },
       );
@@ -345,7 +399,15 @@ export class Agent implements AgentPort {
       const opened = this.sessions.open(sessionId, recorder, eventLog);
       const sessionEntry = opened.entry;
       const persister = sessionEntry.persister;
-      const runner = this.buildTurnRunner(recorder, sessionEntry.cancel, persister, effort);
+      const runner = this.buildTurnRunner(
+        recorder,
+        sessionEntry.cancel,
+        persister,
+        effort,
+        policySnapshotHash,
+        effectJournal,
+        authorizationLedger,
+      );
       opened.bindRunner(runner);
       let outcome: TurnOutcome;
       let persistedAt = 0;
@@ -355,6 +417,9 @@ export class Agent implements AgentPort {
         outcome = await runner.run({
           sessionId,
           workspaceRoot: this.runtime.config.workspaceRoot,
+          ...(this.runtime.config.delegation !== undefined
+            ? { delegation: this.runtime.config.delegation }
+            : {}),
         });
       } catch (error) {
         // 回合失败必须留痕（语义见 noteTurnFailure）；异常本身仍按原语义向上抛。
@@ -428,6 +493,11 @@ export class Agent implements AgentPort {
    * 构建回合执行器（V2：注入取消信号 + 失控检测 + 增量持久化）。
    * @param recorder 会话记录器，回合内全部事件经其写入事件流并广播。
    * @param cancel 会话级取消令牌，其 AbortSignal 贯穿模型请求 fetch。
+   * @param persister 增量持久化器（write-behind）。
+   * @param reasoningEffort 本回合推理强度。
+   * @param policySnapshotHash 本会话策略快照哈希（审计决策记录绑定用）。
+   * @param effectJournal 效果日志（崩溃恢复对账；未启用时 undefined）。
+   * @param authorizationLedger 单次授权台账（AAT §6.4；未启用时 undefined）。
    * @returns 装配好的 TurnRunner，负责驱动 step 循环直到任务完成或熔断。
    */
   private buildTurnRunner(
@@ -435,6 +505,9 @@ export class Agent implements AgentPort {
     cancel: CancellationToken,
     persister: EventPersister,
     reasoningEffort: ReasoningEffort | undefined,
+    policySnapshotHash: string,
+    effectJournal: EffectJournal | undefined,
+    authorizationLedger: AuthorizationLedger | undefined,
   ): TurnRunner {
     const step = new StepRunner({
       model: this.runtime.model,
@@ -486,6 +559,22 @@ export class Agent implements AgentPort {
       contextWindowTokens: AgentCompactor.resolveContextWindow(this.runtime),
       // 外置附件根：相对 path 由 ContextAssembler 按 sessions 目录拼绝对路径水合。
       attachmentRoot: this.runtime.storage.location,
+      // P0 AAT：执行前决策记录（库级默认关；OmniKernel.create 缺省开）。
+      auditRecords: this.runtime.config.auditRecords === true,
+      policySnapshotHash,
+      ...(this.runtime.config.auditPrincipal !== undefined
+        ? { auditPrincipal: this.runtime.config.auditPrincipal }
+        : {}),
+      // P0 CTA：污点隔离模式 + 可选 step-up 端口 + 签名身份。
+      ctaMode: this.runtime.config.ctaMode,
+      ...(this.runtime.config.ctaStepUp !== undefined
+        ? { ctaStepUp: this.runtime.config.ctaStepUp }
+        : {}),
+      ...(this.runtime.config.identity !== undefined
+        ? { ctaSigner: this.runtime.config.identity }
+        : {}),
+      ...(effectJournal !== undefined ? { effectJournal } : {}),
+      ...(authorizationLedger !== undefined ? { authorizationLedger } : {}),
     });
     return new TurnRunner({
       stepRunner: step,

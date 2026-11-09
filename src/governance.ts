@@ -14,6 +14,20 @@
  * （`tests/contract/governanceWiring.test.ts`）。
  */
 export { ProvenanceIssuer } from './kernel/governance/provenanceIssuer.ts';
+export { PolicySnapshotBuilder } from './kernel/governance/policySnapshotBuilder.ts';
+export type { BuildPolicySnapshotInput } from './kernel/governance/policySnapshotBuilder.ts';
+export { MemoryGovernance } from './kernel/adapters/memory/memoryGovernance.ts';
+export type {
+  MemoryAdmission,
+  MemoryProvenanceInput,
+} from './kernel/adapters/memory/memoryGovernance.ts';
+export type {
+  MemoryProvenance,
+} from './contracts/ports/memory/longTermMemory/memoryFact.ts';
+export type {
+  PolicyRuleRef,
+  PolicySnapshot,
+} from './contracts/ports/runtime/policySnapshot.ts';
 export { JsonlRuntimeTelemetry } from './kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
 export type { JsonlRuntimeTelemetryOptions } from './kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts';
 export { PromotionHistoryService } from './kernel/governance/promotionHistoryService.ts';

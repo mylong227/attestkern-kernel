@@ -247,11 +247,11 @@ const GATES = {
   },
   'm4-source-lines': {
     title:
-      '源码 ≤147,500 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）、+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）、+6K=2026-11-08 核心质量巡检（2xx/用量形状守卫、审计包签名与承诺校验、CommandPolicy/PathBoundary/ToolCallPairs/AtomicFileWriter 共享类、resume 单飞与取消事件回填、LoopGuard/TurnDiff/checkpoint 修复及审计注释）、+1K=2026-11-08 固定文案配置化（TextCatalog + tool-exposure / report-texts / tool-result-texts 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
+      '源码 ≤152,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）、+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）、+6K=2026-11-08 核心质量巡检（2xx/用量形状守卫、审计包签名与承诺校验、CommandPolicy/PathBoundary/ToolCallPairs/AtomicFileWriter 共享类、resume 单飞与取消事件回填、LoopGuard/TurnDiff/checkpoint 修复及审计注释）、+1K=2026-11-08 固定文案配置化（TextCatalog + tool-exposure / report-texts / tool-result-texts 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）、+1.5K=P0 AAT 决策级审计（audit 事件链 / PolicySnapshot / AatExporter / exportAat）、+1K=P0 CTA 上下文污点隔离（ContextTaint / TaintAttestationBuilder / enforceCta）、+1K=M36 单次授权（AuthorizationLedger / StepAuthorizationGate）、+1K=M40/M41 记忆治理与可靠性回执 / MCP CTA 服务端互操作——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
-      return { ok: lines <= 147_500, detail: `${lines.toLocaleString('en-US')} 行` };
+      return { ok: lines <= 152_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -912,6 +912,7 @@ const GATES = {
       const turnRunner = read('src/kernel/core/turnRunner.ts');
       const executor = read('src/kernel/core/stepToolExecutor.ts');
       const execution = read('src/kernel/core/loop/toolExecutionGuard.ts');
+      const poisonTracker = read('src/kernel/core/loop/poisonToolTracker.ts');
       const contextBuilder = read('src/kernel/core/stepContextBuilder.ts');
       const auditTest = read('tests/unit/agentLoopAudit.test.ts');
       const harnessTexts = read('defaults/harness-texts.json');
@@ -937,7 +938,7 @@ const GATES = {
         fallbackWired &&
         auditTest.includes('H. M19-c') &&
         // M19-d：毒工具结构化反馈
-        executor.includes('POISON_THRESHOLD') &&
+        poisonTracker.includes('THRESHOLD = 3') &&
         executor.includes('poisonToolNotices') &&
         contextBuilder.includes('notices') &&
         auditTest.includes('I. M19-d') &&
@@ -1481,6 +1482,330 @@ const GATES = {
           && test.includes('fail-closed 矩阵')
           && test.includes('链头稳定性'),
         detail: '护栏 + 承诺在位；判据覆盖逐字 golden/深度护栏/fail-closed/链头稳定性',
+      };
+    },
+  },
+  'm32-aat-records': {
+    title: 'M32 AAT 记录：audit 事件类型 + AuditRecorder 链 + PolicySnapshot + 执行前 decision',
+    run() {
+      const files = [
+        'src/contracts/ports/runtime/event/eventType.ts',
+        'src/contracts/ports/receipts/auditRecord.ts',
+        'src/contracts/ports/runtime/policySnapshot.ts',
+        'src/kernel/receipts/auditRecorder.ts',
+        'src/kernel/governance/policySnapshotBuilder.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const eventType = read('src/contracts/ports/runtime/event/eventType.ts');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      return {
+        ok: eventType.includes("'audit'")
+          && executor.includes('recordDecision')
+          && executor.includes('audit.append')
+          && agent.includes('PolicySnapshotBuilder.build')
+          && agent.includes('AuditRecorder.fromSink'),
+        detail: 'audit 事件 + 链式记录器 + 策略快照 + 执行前决策均在位',
+      };
+    },
+  },
+  'm32-aat-export': {
+    title: 'M32 AAT 导出/复核：AatExporter + kernel.exportAat + 离线复核判据',
+    run() {
+      const files = [
+        'src/contracts/ports/receipts/aat.ts',
+        'src/kernel/receipts/aatExporter.ts',
+        'docs/AAT.md',
+        'tests/contract/auditWiring.test.ts',
+        'tests/unit/auditAat.test.ts',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const kernel = read('src/kernel/bootstrap/omniKernel.ts');
+      const test = read('tests/contract/auditWiring.test.ts');
+      return {
+        ok: kernel.includes('async exportAat(')
+          && kernel.includes('AatExporter.verify')
+          && test.includes('exportAat')
+          && read('tests/unit/auditAat.test.ts').includes('CHAIN_BROKEN'),
+        detail: '导出/复核/篡改检出均在位',
+      };
+    },
+  },
+  'm32-aat-wiring': {
+    title: 'M32 AAT 接线：一次接入缺省开启 + securityPosture 如实报告 + config 透传',
+    run() {
+      const assembler = read('src/kernel/bootstrap/omniKernelAssembler.ts');
+      const config = read('src/kernel/config/configFactory.ts');
+      const kernel = read('src/kernel/bootstrap/omniKernel.ts');
+      const test = read('tests/contract/auditWiring.test.ts');
+      return {
+        ok: assembler.includes('auditRecords: configPart.auditRecords ?? true')
+          && config.includes('auditRecords: partial.auditRecords')
+          && kernel.includes('securityPosture')
+          && test.includes('securityPosture'),
+        detail: '缺省开 + 透传 + 姿势报告 + 判据同行',
+      };
+    },
+  },
+  'm33-cta-core': {
+    title: 'M33 CTA：污点格（单调）+ 数据面 Merkle + 效果类 + CTA 信封签名/复核',
+    run() {
+      const files = [
+        'src/contracts/ports/security/contextTaint.ts',
+        'src/kernel/security/contextTaint.ts',
+        'src/kernel/security/taintAttestationBuilder.ts',
+        'tests/unit/contextTaint.test.ts',
+        'docs/CTA.md',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const taint = read('src/kernel/security/contextTaint.ts');
+      const test = read('tests/unit/contextTaint.test.ts');
+      return {
+        ok: taint.includes('UNTRUSTED_INGESTED')
+          && taint.includes('merkleRoot')
+          && taint.includes('effectClassOf')
+          && test.includes('SIGNATURE_INVALID')
+          && test.includes('EXPIRED'),
+        detail: '污点/Merkle/效果类/签名篡改过期判据在位',
+      };
+    },
+  },
+  'm33-cta-wiring': {
+    title: 'M33 CTA 接线：执行前 CTA 检查 + ctaMode 透传 + 缺省 shadow + enforce 判据',
+    run() {
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const enforcer = read('src/kernel/core/loop/stepCtaEnforcer.ts');
+      const assembler = read('src/kernel/bootstrap/omniKernelAssembler.ts');
+      const test = read('tests/contract/auditWiring.test.ts');
+      return {
+        ok: executor.includes('this.cta.check')
+          && enforcer.includes("kind: 'context_taint'")
+          && enforcer.includes('validStepUpReceipt')
+          && assembler.includes("ctaMode: configPart.ctaMode ?? 'shadow'")
+          && test.includes('cta-enforce'),
+        detail: '执行前检查 + 透传 + 缺省 shadow + enforce 判据同行',
+      };
+    },
+  },
+  'm34-effect-journal': {
+    title: 'M34 效果日志：append-only / 分类 / 对账 / 坏行 fail-closed',
+    run() {
+      const files = [
+        'src/contracts/ports/runtime/effectJournal.ts',
+        'src/kernel/core/effectJournal.ts',
+        'src/kernel/core/loop/stepEffectRecorder.ts',
+        'tests/unit/effectJournal.test.ts',
+        'docs/EFFECTS.md',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const journal = read('src/kernel/core/effectJournal.ts');
+      const test = read('tests/unit/effectJournal.test.ts');
+      return {
+        ok: journal.includes('reconcile(')
+          && journal.includes('retry-safe-idempotent')
+          && journal.includes('EffectJournalError')
+          && test.includes('retry_safe')
+          && test.includes('坏行'),
+        detail: 'intent/result + 对账 + 坏行判据在位',
+      };
+    },
+  },
+  'm34-effect-wiring': {
+    title: 'M34 效果日志接线：执行前 begin / 结果 finish / resume 解释 / 一次接入缺省开',
+    run() {
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      const assembler = read('src/kernel/bootstrap/omniKernelAssembler.ts');
+      const test = read('tests/contract/auditWiring.test.ts');
+      return {
+        ok: executor.includes('this.effects.begin')
+          && executor.includes('this.effects.finish')
+          && agent.includes('EffectJournal.open')
+          && agent.includes('effectJournal?.explain')
+          && assembler.includes('effectJournal: configPart.effectJournal ?? true')
+          && test.includes("'effects'")
+          && test.includes('"kind":"intent"'),
+        detail: 'begin/finish + resume 解释 + 缺省开 + 落盘判据同行',
+      };
+    },
+  },
+  'm35-skills-spec': {
+    title: 'M35 Agent Skills 规范字段：license/compatibility/metadata/allowed-tools 解析/序列化/往返',
+    run() {
+      const skill = read('src/contracts/ports/skill/skill.ts');
+      const entry = read('src/contracts/ports/skill/skillEntry.ts');
+      const codec = read('src/kernel/skill/skillMdCodec.ts');
+      const test = read('tests/unit/skillMdCodec.test.ts');
+      return {
+        ok: skill.includes('allowedTools')
+          && skill.includes('compatibility')
+          && entry.includes('allowedTools')
+          && codec.includes('allowed-tools')
+          && codec.includes('metadataOfValue')
+          && test.includes('Agent Skills 规范字段'),
+        detail: '四字段解析/序列化 + 往返判据在位',
+      };
+    },
+  },
+  'm36-authorization': {
+    title: 'M36 单次授权台账：issue/consume/复用/过期/坏行 fail-closed',
+    run() {
+      const files = [
+        'src/contracts/ports/receipts/authorizationToken.ts',
+        'src/kernel/receipts/authorizationLedger.ts',
+        'src/kernel/core/loop/stepAuthorizationGate.ts',
+        'tests/unit/authorizationLedger.test.ts',
+        'docs/AAT.md',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const ledger = read('src/kernel/receipts/authorizationLedger.ts');
+      const test = read('tests/unit/authorizationLedger.test.ts');
+      return {
+        ok: ledger.includes('consume(')
+          && ledger.includes("code: 'REUSED'")
+          && ledger.includes('AUTHORIZATION_LEDGER_INVALID')
+          && test.includes('跨重启')
+          && test.includes('坏行'),
+        detail: 'issue/consume + 复用/坏行判据在位',
+      };
+    },
+  },
+  'm36-authorization-wiring': {
+    title: 'M36 单次授权接线：allow 签发 / 执行前消费 / AAT authorization_id / 复用检出',
+    run() {
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const gate = read('src/kernel/core/loop/stepAuthorizationGate.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      const wiring = read('tests/contract/auditWiring.test.ts');
+      const aat = read('tests/unit/auditAat.test.ts');
+      return {
+        ok: executor.includes('this.auth.authorize')
+          && gate.includes('this.ledger.consume')
+          && agent.includes('AuthorizationLedger.open')
+          && wiring.includes('authorizationId')
+          && aat.includes('AUTHORIZATION_REUSED'),
+        detail: '签发/消费/导出/复用检出同行',
+      };
+    },
+  },
+  'm37-delegation-chain': {
+    title: 'M37 可衰减委托链：签发/衰减/整链复核（scope/主体/过期/深度/签名）',
+    run() {
+      const files = [
+        'src/contracts/ports/runtime/delegation.ts',
+        'src/kernel/security/delegationChain.ts',
+        'tests/unit/delegationChain.test.ts',
+        'docs/DELEGATION.md',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const chain = read('src/kernel/security/delegationChain.ts');
+      const test = read('tests/unit/delegationChain.test.ts');
+      return {
+        ok: chain.includes('verifyChain(')
+          && chain.includes('SCOPE_ESCALATION')
+          && chain.includes('PRINCIPAL_MISMATCH')
+          && chain.includes('PARENT_HASH_MISMATCH')
+          && test.includes('SCOPE_ESCALATION')
+          && test.includes('PRINCIPAL_MISMATCH'),
+        detail: '签发/衰减/整链复核 + 越权矩阵判据在位',
+      };
+    },
+  },
+  'm38-mcp-skills': {
+    title: 'M38 MCP Skills：skills/list + skills/get + 能力声明（未注入不声明）',
+    run() {
+      const options = read('src/contracts/ports/mcp/mcpServerOptions.ts');
+      const methods = read('src/protocols/mcp/mcpMethodService.ts');
+      const test = read('tests/unit/mcpSkills.test.ts');
+      return {
+        ok: options.includes('skills?: SkillRegistryPort')
+          && methods.includes('METHOD_SKILLS_LIST')
+          && methods.includes('METHOD_SKILLS_GET')
+          && methods.includes('EXTENSION_SKILLS')
+          && test.includes('skills/list')
+          && test.includes('未注入'),
+        detail: 'list/get/能力声明 + 未注入不声明判据在位',
+      };
+    },
+  },
+  'm39-mcp-tasks': {
+    title: 'M39 MCP Tasks：task handle + tasks/get/update/cancel + 能力声明',
+    run() {
+      const port = read('src/contracts/ports/mcp/mcpTaskPort.ts');
+      const methods = read('src/protocols/mcp/mcpMethodService.ts');
+      const test = read('tests/unit/mcpTasks.test.ts');
+      return {
+        ok: port.includes('McpTaskPort')
+          && methods.includes('METHOD_TASKS_GET')
+          && methods.includes('METHOD_TASKS_UPDATE')
+          && methods.includes('METHOD_TASKS_CANCEL')
+          && methods.includes('createTask')
+          && test.includes('resultType')
+          && test.includes('tasks/get'),
+        detail: 'task handle + get/update/cancel + 能力声明判据在位',
+      };
+    },
+  },
+  'm40-memory-governance': {
+    title: 'M40 记忆治理与可靠性回执：provenance/准入/墓碑 + 签名报告',
+    run() {
+      const files = [
+        'src/kernel/adapters/memory/memoryGovernance.ts',
+        'src/kernel/eval/reliabilityReport.ts',
+        'tests/unit/memoryGovernance.test.ts',
+        'tests/unit/reliabilityReport.test.ts',
+        'docs/MEMORY-GOVERNANCE.md',
+      ];
+      const missing = files.filter((file) => !exists(file));
+      if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
+      const governance = read('src/kernel/adapters/memory/memoryGovernance.ts');
+      const report = read('src/kernel/eval/reliabilityReport.ts');
+      return {
+        ok: governance.includes('admit(')
+          && governance.includes('tombstonePatch')
+          && report.includes('passAllK')
+          && report.includes('EnvelopeSignature')
+          && read('tests/unit/memoryGovernance.test.ts').includes('墓碑')
+          && read('tests/unit/reliabilityReport.test.ts').includes('SIGNATURE_INVALID'),
+        detail: '准入/墓碑 + 报告签名/复核判据在位',
+      };
+    },
+  },
+  'm41-mcp-cta': {
+    title: 'M41 CTA 的 MCP 服务端互操作：_meta.ctxIsolation + 未注入零行为',
+    run() {
+      const port = read('src/contracts/ports/mcp/mcpCtaPort.ts');
+      const methods = read('src/protocols/mcp/mcpMethodService.ts');
+      const test = read('tests/unit/mcpCta.test.ts');
+      return {
+        ok: port.includes('McpCtaPort')
+          && methods.includes('META_CTX_ISOLATION')
+          && methods.includes('this.options.cta.verify')
+          && test.includes('TRUSTED_ONLY')
+          && test.includes('零行为变更'),
+        detail: '服务端校验 + 未注入零行为判据在位',
+      };
+    },
+  },
+  'm42-delegation-wiring': {
+    title: 'M42 委托链工具层接线：config/subagent → ToolContext → 执行前 scope 收窄',
+    run() {
+      const context = read('src/contracts/ports/tool/tool/toolContext.ts');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const gate = read('src/kernel/core/loop/stepDelegationGate.ts');
+      const test = read('tests/contract/delegationWiring.test.ts');
+      return {
+        ok: context.includes('delegation?: DelegationToken')
+          && executor.includes('StepDelegationGate.denialOf')
+          && gate.includes('tool.delegation.denied')
+          && test.includes('delegation-wiring'),
+        detail: 'ToolContext + 执行前 scope 收窄判据在位',
       };
     },
   },

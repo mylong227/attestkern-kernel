@@ -159,6 +159,16 @@ export class ConfigFactory {
       // config.selfVerify 判定，而本字面量此前从未透传 ⇒ 沉淀面在工厂路径恒 undefined
       // （工具面读的是解析后的 policy，两处口径自此都对齐「用户显式开启」）。
       selfVerify: partial.selfVerify,
+      // P0 AAT：审计记录开关与 principal 透传（漏透传同型事故已多次；显式成对写）。
+      auditRecords: partial.auditRecords,
+      auditPrincipal: partial.auditPrincipal,
+      // P0 CTA：污点隔离模式与 step-up 端口透传（enforce 档缺端口即拒）。
+      ctaMode: partial.ctaMode,
+      ctaStepUp: partial.ctaStepUp,
+      effectJournal: partial.effectJournal,
+      mcpTasks: partial.mcpTasks,
+      mcpCta: partial.mcpCta,
+      delegation: partial.delegation,
       budgetDegrade,
       goalMaxIterations,
       lsp,

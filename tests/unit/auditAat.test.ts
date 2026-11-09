@@ -1,0 +1,309 @@
+/**
+ * AAT 决策级审计：链式审计记录 + 导出/复核的回归判据。
+ *
+ * 钉住四件事：
+ *  1. `AuditRecorder` 追加的 `audit` 事件形成 prevHash → hash 线性链，坏链构造期 fail-closed；
+ *  2. `AatExporter` 把 decision / tool_call / tool_response / lifecycle 映射为 AAT 记录，
+ *     并把 tool_call 绑定到执行前 decision 的 recordId；
+ *  3. `AatExporter.verify` 对改内容/断链/重复 ID/缺 principal 给出问题码；
+ *  4. 会话关闭记录的 `session_hash` 可复算。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import { AatExporter, AuditChainError, AuditRecorder } from '../../src/receipts.ts';
+import { PolicySnapshotBuilder } from '../../src/governance.ts';
+import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
+import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
+import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
+import type { AatRecord } from '../../src/receipts.ts';
+
+const AT = '2026-11-09T00:00:00.000Z';
+
+const setup = () => {
+  const log = new AppendOnlyEventLog();
+  const recorder = new SessionRecorder(log, new SilentEventPort(), 'sess-aat');
+  const audit = AuditRecorder.fromSink(recorder);
+  return { log, recorder, audit };
+};
+
+const snapshot = PolicySnapshotBuilder.build({
+  approval: 'deny',
+  sandbox: 'PolicySandbox',
+  rbac: { enabled: false },
+  promptInjectionGuard: 'shadow',
+  provenanceGuard: 'off',
+  intentPolicy: 'shadow',
+  selfVerify: false,
+  memoryTrustedOnly: false,
+  planMode: false,
+  exposureMode: 'plan',
+  tools: ['shell'],
+});
+
+const buildRecords = () => {
+  const { recorder, audit } = setup();
+  recorder.sessionMeta('/workspace', 'mock');
+  audit.append({ kind: 'policy_snapshot', at: AT, snapshot });
+  audit.append({
+    kind: 'decision',
+    at: AT,
+    decisionId: 'dec:call-1',
+    toolCallId: 'call-1',
+    toolName: 'shell',
+    requestDigest: 'a'.repeat(64),
+    policySnapshotHash: snapshot.snapshotHash,
+    result: 'allow',
+    defaultApplied: 'allow',
+    failClosed: false,
+    evaluatorId: 'tool-gate',
+    principal: 'user:alice',
+  });
+  recorder.toolCall('call-1', 'shell', { command: 'echo hi' });
+  recorder.toolResult('call-1', true, 'hi');
+  let sequence = 0;
+  const result = AatExporter.build(recorder.allEvents(), {
+    agentId: 'urn:agent:test',
+    agentVersion: '0.1.0',
+    principal: 'user:alice',
+    trustLevel: 'L1',
+    idFactory: () => `rec-${String(sequence++)}`,
+    now: new Date('2026-11-09T23:59:59.000Z'),
+  });
+  return { recorder, audit, ...result };
+};
+
+test('AuditRecorder + AatExporter：决策记录先于工具调用，链可复核', () => {
+  const { records, sessionHash } = buildRecords();
+  assert.ok(records.length >= 5);
+  const decisions = records.filter((record) => record.actionType === 'decision');
+  const calls = records.filter((record) => record.actionType === 'tool_call');
+  assert.equal(decisions.length, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(decisions[0]?.recordPhase, 'pre_execution');
+  assert.equal(calls[0]?.authorizationRecordId, decisions[0]?.recordId);
+  assert.equal(calls[0]?.principal, 'user:alice');
+
+  const verdict = AatExporter.verify(records);
+  assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
+  assert.equal(verdict.sessionHash, sessionHash);
+  const close = records.at(-1);
+  assert.equal(close?.actionDetail['event'], 'session_end');
+  assert.equal(close?.actionDetail['session_hash'], sessionHash);
+});
+
+test('AatExporter.verify：改决策内容 / 断链 / 重复 ID 均可检出', () => {
+  const { records } = buildRecords();
+  const decisionIndex = records.findIndex((record) => record.actionType === 'decision');
+  assert.ok(decisionIndex >= 0);
+  const tampered = records.map((record, index) =>
+    index === decisionIndex
+      ? { ...record, actionDetail: { ...record.actionDetail, result: 'deny' } }
+      : record,
+  );
+  const tamperedVerdict = AatExporter.verify(tampered);
+  assert.equal(tamperedVerdict.ok, false);
+  assert.ok(tamperedVerdict.problems.some((problem) => problem.code === 'CHAIN_BROKEN'));
+
+  const deleted = records.filter((_, index) => index !== decisionIndex);
+  const deletedVerdict = AatExporter.verify(deleted);
+  assert.equal(deletedVerdict.ok, false);
+  assert.ok(deletedVerdict.problems.some((problem) => problem.code === 'CHAIN_BROKEN'));
+
+  const duplicated = records.map((record, index) =>
+    index === 1 ? { ...record, recordId: records[0]?.recordId ?? 'x' } : record,
+  );
+  const duplicateVerdict = AatExporter.verify(duplicated);
+  assert.equal(duplicateVerdict.ok, false);
+  assert.ok(duplicateVerdict.problems.some((problem) => problem.code === 'DUPLICATE_RECORD_ID'));
+});
+
+test('AatExporter.verify：requirePrincipal 打开时缺 principal 报 PRINCIPAL_MISSING', () => {
+  const { records } = buildRecords();
+  const noPrincipal = records.map((record) => {
+    const { principal: _principal, ...rest } = record;
+    return rest;
+  });
+  const verdict = AatExporter.verify(noPrincipal, { requirePrincipal: true });
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.some((problem) => problem.code === 'PRINCIPAL_MISSING'));
+});
+
+test('AuditRecorder.fromSink：既有审计链坏了必须 fail-closed', () => {
+  const { recorder } = setup();
+  recorder.audit({
+    record: { kind: 'heartbeat', at: AT },
+    prevHash: null,
+    hash: 'deadbeef',
+  });
+  assert.throws(() => AuditRecorder.fromSink(recorder), AuditChainError);
+});
+
+test('AatExporter：覆盖全部审计 kind 与原生事件映射', () => {
+  const { log, recorder, audit } = setup();
+  recorder.sessionMeta('/workspace', 'mock');
+  audit.append({ kind: 'policy_snapshot', at: AT, snapshot });
+  audit.append({
+    kind: 'decision',
+    at: AT,
+    decisionId: 'dec:call-1',
+    toolCallId: 'call-1',
+    toolName: 'shell',
+    requestDigest: 'a'.repeat(64),
+    policySnapshotHash: snapshot.snapshotHash,
+    result: 'require_approval',
+    defaultApplied: 'deny',
+    failClosed: false,
+    evaluatorId: 'tool-gate',
+    principal: 'user:alice',
+  });
+  audit.append({
+    kind: 'approval',
+    at: AT,
+    approvalId: 'ap-1',
+    decisionId: 'dec:call-1',
+    requestDigest: 'a'.repeat(64),
+    phase: 'answer',
+    result: 'approved',
+    by: 'user:alice',
+    expiresAt: '2026-11-09T23:00:00.000Z',
+  });
+  audit.append({
+    kind: 'delegation',
+    at: AT,
+    delegationId: 'del-1',
+    parentAgentId: 'agent-a',
+    childAgentId: 'agent-b',
+    scopeDigest: 'b'.repeat(64),
+    principal: 'user:alice',
+  });
+  audit.append({ kind: 'heartbeat', at: AT });
+  audit.append({ kind: 'tombstone', at: AT, targetRecordId: 'r0', reason: 'gdpr' });
+  audit.append({
+    kind: 'context_taint',
+    at: AT,
+    invocationId: 'call-1',
+    toolCallId: 'call-1',
+    toolName: 'shell',
+    taintLevel: 'UNTRUSTED_INGESTED',
+    effectClass: 'PRIVILEGED_ACTUATE',
+    dataPlaneMerkleRoot: 'c'.repeat(64),
+    systemPromptDigest: 'd'.repeat(64),
+    stepUpReceiptHash: 'e'.repeat(64),
+  });
+  recorder.toolCall('call-1', 'shell', { command: 'echo hi' });
+  recorder.toolResult('call-1', true, 'hi');
+  log.append(eventFactory.question('sess-aat', [{ q: '?' }]));
+  recorder.rollback('r1', true, 'rolled back');
+  let sequence = 0;
+  const result = AatExporter.build(recorder.allEvents(), {
+    agentId: 'urn:agent:test',
+    agentVersion: '0.1.0',
+    principal: 'user:alice',
+    trustLevel: 'L1',
+    idFactory: () => `rec-${String(sequence++)}`,
+    now: new Date('2026-11-09T23:59:59.000Z'),
+  });
+  const kinds = new Set(result.records.map((record) => record.actionType));
+  for (const kind of ['decision', 'escalation', 'delegation', 'tool_call', 'tool_response', 'lifecycle']) {
+    assert.ok(kinds.has(kind as never), `缺 actionType ${kind}`);
+  }
+  const verdict = AatExporter.verify(result.records, { requirePrincipal: true });
+  assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
+});
+
+test('AatExporter.verify：字段/枚举/时序/相位/授权绑定问题码', () => {
+  const { records } = buildRecords();
+  const decisionIndex = records.findIndex((record) => record.actionType === 'decision');
+  const toolIndex = records.findIndex((record) => record.actionType === 'tool_call');
+  assert.ok(decisionIndex >= 0 && toolIndex >= 0);
+
+  const missing = records.map((record, index) =>
+    index === 0 ? { ...record, agentId: '' } : record,
+  );
+  assert.ok(AatExporter.verify(missing).problems.some((problem) => problem.code === 'MISSING_FIELD'));
+
+  const unknownAction = records.map((record, index) =>
+    index === 0 ? { ...record, actionType: 'bogus' as AatRecord['actionType'] } : record,
+  );
+  assert.ok(
+    AatExporter.verify(unknownAction).problems.some((problem) => problem.code === 'UNKNOWN_ACTION_TYPE'),
+  );
+
+  const sessionMismatch = records.map((record, index) =>
+    index === 1 ? { ...record, sessionId: 'other' } : record,
+  );
+  assert.ok(
+    AatExporter.verify(sessionMismatch).problems.some((problem) => problem.code === 'SESSION_MISMATCH'),
+  );
+
+  const timestamp = records.map((record, index) =>
+    index === 1 ? { ...record, timestamp: '2000-01-01T00:00:00.000Z' } : record,
+  );
+  assert.ok(
+    AatExporter.verify(timestamp).problems.some((problem) => problem.code === 'TIMESTAMP_REGRESSION'),
+  );
+
+  const sequence = records.map((record, index) =>
+    index === 1 ? { ...record, sequenceNumber: 99 } : record,
+  );
+  assert.ok(
+    AatExporter.verify(sequence).problems.some((problem) => problem.code === 'SEQUENCE_GAP'),
+  );
+
+  const phase = records.map((record, index) =>
+    index === decisionIndex
+      ? { ...record, outcome: 'denied' as const, recordPhase: 'post_execution' as const }
+      : record,
+  );
+  assert.ok(
+    AatExporter.verify(phase).problems.some((problem) => problem.code === 'PRE_EXECUTION_REQUIRED'),
+  );
+
+  const unlinked = records.map((record, index) =>
+    index === toolIndex ? { ...record, authorizationRecordId: 'missing' } : record,
+  );
+  assert.ok(
+    AatExporter.verify(unlinked).problems.some((problem) => problem.code === 'CHAIN_BROKEN'),
+  );
+});
+
+test('AatExporter：空事件流生成单条 session_end 且可复核', () => {
+  const result = AatExporter.build([], {
+    agentId: 'urn:agent:test',
+    agentVersion: '0.1.0',
+    idFactory: () => 'rec-0',
+    now: new Date(AT),
+  });
+  assert.equal(result.records.length, 1);
+  assert.equal(result.records[0]?.actionType, 'lifecycle');
+  const verdict = AatExporter.verify(result.records);
+  assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
+});
+
+test('AatExporter：同一 authorizationId 出现在两条决策 ⇒ AUTHORIZATION_REUSED', () => {
+  const { recorder, audit } = setup();
+  const base = {
+    kind: 'decision' as const,
+    at: AT,
+    requestDigest: 'a'.repeat(64),
+    policySnapshotHash: snapshot.snapshotHash,
+    result: 'allow' as const,
+    defaultApplied: 'allow' as const,
+    failClosed: false,
+    evaluatorId: 'tool-gate',
+    authorizationId: 'auth:dec:same',
+    validUntil: '2026-11-09T00:01:00.000Z',
+  };
+  audit.append({ ...base, decisionId: 'dec:c1', toolCallId: 'c1', toolName: 'shell' });
+  audit.append({ ...base, decisionId: 'dec:c2', toolCallId: 'c2', toolName: 'shell' });
+  const result = AatExporter.build(recorder.allEvents(), {
+    agentId: 'urn:agent:test',
+    agentVersion: '0.1.0',
+    now: new Date('2026-11-09T23:59:59.000Z'),
+  });
+  const verdict = AatExporter.verify(result.records);
+  assert.equal(verdict.ok, false);
+  assert.ok(verdict.problems.some((problem) => problem.code === 'AUTHORIZATION_REUSED'));
+});
