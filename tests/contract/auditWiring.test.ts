@@ -133,7 +133,7 @@ test('audit-wiring：执行前决策记录 + AAT 导出复核', async () => {
 
     const reliability = ReliabilityReports.build(
       { runs: [{ ok: true, tokens: 100, wallMs: 10 }] },
-      new Date(),
+      new Date('2026-11-09T00:00:00.000Z'),
     );
     const exported = await kernel.exportAat(
       result.sessionId,
@@ -147,10 +147,13 @@ test('audit-wiring：执行前决策记录 + AAT 导出复核', async () => {
         (record) =>
           record.actionType === 'lifecycle' &&
           record.actionDetail['event'] === 'reliability_report' &&
-          record.actionDetail['digest'] === ReliabilityReports.digest(reliability),
+          record.actionDetail['digest'] === ReliabilityReports.digest(reliability) &&
+          record.actionDetail['generated_at'] === reliability.generatedAt,
       ),
       'AAT 应包含 reliability_report lifecycle 记录',
-    );    const onDisk = JSON.parse(await readFile(exported.aatPath, 'utf8')) as {
+    );
+
+    const onDisk = JSON.parse(await readFile(exported.aatPath, 'utf8')) as {
       sessionHash?: string;
       records?: readonly unknown[];
     };

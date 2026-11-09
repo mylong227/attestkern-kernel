@@ -45,6 +45,11 @@ export class MemoryStackAssembler {
                 join(partial.workspaceRoot, '.omniharness', 'longterm', 'memory.key'),
             })
           : undefined,
+        90,
+        Date.now,
+        0.5,
+        true,
+        { governance: partial.longTermMemoryGovernance === true },
       );
     const memoryExtractor =
       partial.memoryConsolidate !== false && model !== undefined

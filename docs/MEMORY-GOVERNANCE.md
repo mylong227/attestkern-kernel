@@ -34,8 +34,8 @@ MemoryGovernance.admit(fact, existing) -> { ok, reason? }
 | `duplicate` | 与未墓碑事实的 `contentHash` 相同 |
 | `injection` | `PromptInjectionGuard` 在 `memory` 信任档判定为注入 |
 
-**未接线**：`FileLongTermMemory.remember()` 不会自动调用 `admit`（库级零行为变更）；
-宿主/蒸馏器应在写入前显式调用，把拒绝原因落日志/审计。
+**自动接线**：`FileLongTermMemory` 的 `governance` 选项（或 `OMNI_MEMORY_GOVERNANCE=1`）开启后，
+`remember()` 自动补 provenance 并调用 `admit`；默认关闭以保持旧部署写入语义（见 §3）。
 
 ### 1.3 墓碑
 

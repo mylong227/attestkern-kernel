@@ -124,3 +124,39 @@ test('MCP Tasks：未注入任务端口时 tools/call 同步执行且 tasks/get 
   const error = transport.messages.at(-1) as { error?: { code?: number } } | undefined;
   assert.equal(error?.error?.code, McpProtocol.ERROR_METHOD_NOT_FOUND);
 });
+
+test('MCP Tasks + CTA：异步任务创建透传 _meta.ctxIsolation', async () => {
+  const transport = new CaptureTransport();
+  const executed = { count: 0 };
+  let captured: unknown;
+  const tasks: McpTaskPort = {
+    accepts: () => true,
+    create: async (request) => {
+      captured = request.ctxIsolation;
+      return { taskId: 't1', status: 'working' };
+    },
+    get: async () => undefined,
+    update: async () => undefined,
+    cancel: async () => undefined,
+  };
+  const server = new McpServer({
+    transport,
+    tools: tools(executed),
+    context: { sessionId: 'mcp-tasks', workspaceRoot: '.' },
+    tasks,
+    cta: { verify: () => ({ ok: true }) },
+  });
+  await server.handle(
+    request(1, McpProtocol.METHOD_TOOLS_CALL, {
+      name: 'slow',
+      arguments: {},
+      _meta: {
+        'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+        'io.modelcontextprotocol/clientCapabilities': {},
+        [McpProtocol.META_CTX_ISOLATION]: { ctaVersion: '1.0' },
+      },
+    }),
+  );
+  assert.deepEqual(captured, { ctaVersion: '1.0' });
+  assert.equal(executed.count, 0);
+});

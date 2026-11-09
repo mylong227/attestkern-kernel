@@ -374,6 +374,7 @@ export class StepToolExecutor {
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
     const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage);
     if (delegationDenial !== undefined) return this.rejectWithPairing(call, StepDelegationGate.messageOf(delegationDenial, call.name), delegationDenial);
+    if (context.delegation !== undefined && this.audit !== undefined) this.audit.append(StepDelegationGate.recordOf(context.delegation, call.id));
     // 审批 + 沙箱门禁（用户配置策略层）：native 与 JS 路径共用同一道门禁，
     // 保证 --approval / --sandbox 在两种后端下行为一致（修复 #66 旁路缺陷）。
     //

@@ -23,6 +23,8 @@ import type {
   Transport,
 } from '@modelcontextprotocol/client';
 import type { McpClientPort } from '../../../contracts/ports/mcp/mcpClientPort.ts';
+import type { TaintAttestation } from '../../../contracts/ports/security/contextTaint.ts';
+import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import type {
   McpCallToolResult,
   McpContentBlock,
@@ -128,11 +130,25 @@ export class SdkMcpClientAdapter implements McpClientPort {
    *
    * @param name 远端工具名。
    * @param args 工具实参。
+   * @param ctxIsolation CTA 信封（可选；写入 `_meta.ctxIsolation`）。
    * @returns 调用结果（isError=true 表示远端工具自身报告失败）。
    */
-  public async callTool(name: string, args: Record<string, unknown>): Promise<McpCallToolResult> {
+  public async callTool(
+    name: string,
+    args: Record<string, unknown>,
+    ctxIsolation?: TaintAttestation,
+  ): Promise<McpCallToolResult> {
     const result = (await this.request(() =>
-      this.client.callTool({ name, arguments: args }, this.requestOptions()),
+      this.client.callTool(
+        {
+          name,
+          arguments: args,
+          ...(ctxIsolation !== undefined
+            ? { _meta: { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation } }
+            : {}),
+        },
+        this.requestOptions(),
+      ),
     )) as { readonly content?: readonly unknown[]; readonly isError?: unknown };
     const content = (result.content ?? []).map((entry) => SdkMcpClientAdapter.contentOf(entry));
     const structured = (result as { readonly structuredContent?: unknown }).structuredContent;

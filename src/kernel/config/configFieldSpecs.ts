@@ -70,5 +70,6 @@ export const ZERO_ALLOWED_FIELDS: ReadonlySet<string> = new Set(['maxSteps']);
 /** 允许的布尔字段。 */
 export const BOOLEAN_FIELDS: ReadonlySet<string> = new Set([
   'longTermMemoryEncryption',
+  'longTermMemoryGovernance',
   'modelCircuitBreaker',
 ]);

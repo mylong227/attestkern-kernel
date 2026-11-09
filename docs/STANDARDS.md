@@ -29,7 +29,7 @@
 | --- | --- | --- | --- |
 | MCP | 2026-07-28 | 无状态 / `server/discover` / MRTR / `subscriptions/listen` | **已实现核心** |
 | MCP Tasks | `io.modelcontextprotocol/tasks` extension | 长任务 `tasks/get` / `tasks/update` / `tasks/cancel` | **子集实现**（协议形状 + `McpTaskPort`；持久化/恢复由宿主） |
-| MCP Skills | `io.modelcontextprotocol/skills`（SEP-2640 Final） | `SKILL.md` 发现/读取 | **子集实现**（`skills/list` + `skills/get` + 能力声明；`scripts/references/assets` 渐进披露未做） |
+| MCP Skills | `io.modelcontextprotocol/skills`（SEP-2640 Final） | `SKILL.md` 发现/读取 | **子集实现**（`skills/list` + `skills/get` + 能力声明；客户端 `McpStatelessClient.listSkills/getSkill`；`scripts/references/assets` 渐进披露未做） |
 | MCP Authorization | OAuth Client Credentials / Enterprise-Managed | MCP 客户端 bearer/oauth | **部分** |
 | Agent Skills | `agentskills.io/specification` | `SKILL.md` + scripts/references/assets + 渐进披露 | **部分**（name/description/tags/resources/exclusive/license/compatibility/metadata/allowed-tools 已实现；scripts/references/assets 渐进披露与 MCP Skills 未实现） |
 | A2A | v1.0 | Agent Card 签名 / 幂等 / 多租户 | **已移除**（2026-11-04 裁决；观察） |

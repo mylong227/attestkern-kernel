@@ -1,3 +1,5 @@
+import type { McpTaskRecord } from './mcpTaskPort.ts';
+
 /**
  * MCP 协议词汇表（端口层单一来源）。
  *
@@ -85,6 +87,20 @@ export interface McpCallToolResult {
    * （模型据此可读到结构化字段，而不必依赖远端是否同时给了文本块）。
    */
   readonly structuredContent?: unknown;
+  /** MCP Tasks：异步任务句柄（`resultType:"task"` 时由客户端解析）。 */
+  readonly task?: McpTaskRecord | undefined;
+}
+
+/** MCP Skills 描述（`skills/list` / `skills/get`）。 */
+export interface McpSkillDescriptor {
+  readonly name: string;
+  readonly description: string;
+  readonly tags?: readonly string[] | undefined;
+  readonly license?: string | undefined;
+  readonly compatibility?: string | undefined;
+  readonly metadata?: Readonly<Record<string, string>> | undefined;
+  readonly allowedTools?: readonly string[] | undefined;
+  readonly instructions?: string | undefined;
 }
 
 /**

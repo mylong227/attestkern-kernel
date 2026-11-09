@@ -64,7 +64,7 @@ export interface McpServeOptions {
   readonly gate?: ToolGateLike | undefined;
   /** 对外上报的服务器元数据。 */
   readonly serverInfo?: SdkServerInfo | undefined;
-  /** 协议栈偏好（缺省 auto；也可经 `OMNI_MCP_SERVE_PROTOCOL` 覆盖）。 */
+  /** 协议栈偏好（缺省 auto；也可经 `OMNI_MCP_SERVE_PROTOCOL` 覆盖）。注入 skills/tasks/cta/inputRequired 时强制内置 v2。 */
   readonly protocol?: McpServeProtocolChoice | undefined;
   /** MRTR live handler（仅内置实现消费；SDK 不支持 2026-07-28 MRTR）。 */
   readonly inputRequired?: McpInputRequiredPort | undefined;
@@ -145,7 +145,12 @@ export class McpServeRunner {
       );
       return this.runFallback(options);
     }
-    if (choice === 'v2' || (choice === 'auto' && !McpServeRunner.supportsModern(probe))) {
+    const requiresCustom = McpServeRunner.requiresCustomV2(options);
+    if (
+      choice === 'v2' ||
+      (choice === 'auto' && !McpServeRunner.supportsModern(probe)) ||
+      requiresCustom
+    ) {
       return this.runCustomV2(options, probe, onSelect);
     }
     try {
@@ -267,6 +272,20 @@ export class McpServeRunner {
    * @param explicit 选项值。
    * @returns 协议选择。
    */
+  /**
+   * 是否必须走内置 v2 实现：SDK 路径不实现 Skills/Tasks/CTA/MRTR 注入，静默走 SDK 会丢功能。
+   * @param options serve 选项。
+   * @returns 需要内置实现时为 true。
+   */
+  private static requiresCustomV2(options: McpServeOptions): boolean {
+    return (
+      options.skills !== undefined ||
+      options.tasks !== undefined ||
+      options.cta !== undefined ||
+      options.inputRequired !== undefined
+    );
+  }
+
   private static choiceOf(explicit: McpServeProtocolChoice | undefined): McpServeProtocolChoice {
     if (explicit !== undefined) return explicit;
     const raw = process.env['OMNI_MCP_SERVE_PROTOCOL']?.trim().toLowerCase();

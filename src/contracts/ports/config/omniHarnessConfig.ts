@@ -208,6 +208,8 @@ export interface OmniHarnessConfig {
   readonly longTermMemory?: LongTermMemoryPort | undefined;
   /** 长期记忆落盘路径（#S28，默认 <workspace>/.omniharness/longterm/memory.jsonl）。 */
   readonly longTermMemoryPath?: string | undefined;
+  /** 记忆治理（默认关）：自动 provenance + 写入准入（重复/注入拒绝）。 */
+  readonly longTermMemoryGovernance?: boolean | undefined;
   /** 回合末自动蒸馏沉淀（#S28，默认开）：每回合末用模型把对话蒸馏为持久事实；关掉则仅支持模型显式 remember。 */
   readonly memoryConsolidate?: boolean | undefined;
   /** 每回合蒸馏最多沉淀事实数（#S28，默认 8）。 */

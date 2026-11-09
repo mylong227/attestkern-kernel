@@ -27,6 +27,7 @@ export type {
   DelegationProblemCode,
   DelegationSignature,
   DelegationToken,
+  DelegationUsage,
   DelegationVerdict,
 } from './contracts/ports/runtime/delegation.ts';
 export type {
@@ -54,6 +55,7 @@ export type {
   AatProblemCode,
   AatRecord,
   AatRecordPhase,
+  AatReliabilitySummary,
   AatSignature,
   AatTrustLevel,
   AatVerdict,

@@ -13,6 +13,8 @@
  * 语义契约见 `src/protocols/mcp/mcpClient.ts` 的既有 JSDoc，本端口只收口、不改语义。
  */
 import type { TaintAttestation } from '../security/contextTaint.ts';
+import type { McpTaskRecord } from './mcpTaskPort.ts';
+import type { McpSkillDescriptor } from './mcpProtocolTypes.ts';
 import type {
   McpCallToolResult,
   McpInitializeResult,
@@ -63,6 +65,16 @@ export interface McpClientPort {
     args: Record<string, unknown>,
     ctxIsolation?: TaintAttestation,
   ): Promise<McpCallToolResult>;
+  /** 查询异步任务（MCP Tasks；不支持该扩展的实现可省略）。 */
+  getTask?(taskId: string): Promise<McpTaskRecord | undefined>;
+  /** 回填异步任务输入（可选）。 */
+  updateTask?(taskId: string, inputResponses: unknown): Promise<McpTaskRecord | undefined>;
+  /** 取消异步任务（可选）。 */
+  cancelTask?(taskId: string): Promise<McpTaskRecord | undefined>;
+  /** 列举技能（MCP Skills；不支持该扩展的实现可省略）。 */
+  listSkills?(): Promise<readonly McpSkillDescriptor[]>;
+  /** 获取技能（含 instructions；可选）。 */
+  getSkill?(name: string): Promise<McpSkillDescriptor | undefined>;
 
   /**
    * 列举远端资源。

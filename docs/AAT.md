@@ -75,6 +75,10 @@ if (!verdict.ok) console.error(verdict.problems);
 | `rollback` | `lifecycle` | `post_execution` | `event=rollback`, `ok`, `note` |
 | 导出时追加 | `lifecycle` | `post_execution` | `event=session_end`, `session_hash`, `record_count` |
 
+> **生产者现状**：`decision` / `policy_snapshot` / `context_taint` / `delegation` 由内核自动写入；
+> `approval` / `heartbeat` 的**导出映射已实现**，但内核当前不自动产生这两类记录——宿主可直接用
+> `AuditRecorder.append({kind:'approval'|'heartbeat', ...})` 补齐，`AatExporter` 会按上表投影。
+
 ## 5. 单次授权（AAT §6.4）
 
 `decision` 为 `allow` 时，`StepToolExecutor` 先向 `AuthorizationLedger` 签发令牌，再在**执行前**

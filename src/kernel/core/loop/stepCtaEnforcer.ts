@@ -40,8 +40,8 @@ export class StepCtaEnforcer {
   private readonly stepUp: StepUpPort | undefined;
   private readonly signer: AgentIdentityPort | undefined;
   private taint: ContextTaint | undefined;
-  /** 最近一次为哪个调用构建了 CTA 信封（供 MCP 客户端透传）。 */
-  private lastAttestation: { readonly callId: string; readonly attestation: TaintAttestation } | undefined;
+  /** 本步每个调用的 CTA 信封（并发工具调用必须按 callId 隔离，不能只留最后一条）。 */
+  private readonly attestations = new Map<string, TaintAttestation>();
 
   /**
    * @param options 模式 / 审计链 / step-up 端口 / 签名身份。
@@ -60,6 +60,7 @@ export class StepCtaEnforcer {
    */
   public prepare(events: readonly SessionEvent[]): void {
     this.taint = this.mode === 'off' ? undefined : ContextTaint.fromEvents(events);
+    this.attestations.clear();
   }
 
   /**
@@ -68,9 +69,7 @@ export class StepCtaEnforcer {
    * @returns 信封；`off` 或非本调用时为 undefined。
    */
   public attestationFor(callId: string): TaintAttestation | undefined {
-    return this.lastAttestation?.callId === callId
-      ? this.lastAttestation.attestation
-      : undefined;
+    return this.attestations.get(callId);
   }
 
   /**
@@ -159,7 +158,7 @@ export class StepCtaEnforcer {
       ...(stepUpReceiptHash !== undefined ? { stepUpReceiptHash } : {}),
       ...(this.signer !== undefined ? { signer: this.signer } : {}),
     });
-    this.lastAttestation = { callId: call.id, attestation };
+    this.attestations.set(call.id, attestation);
     if (this.audit === undefined) return;
     this.audit.append({
       kind: 'context_taint',

@@ -551,7 +551,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 序列化 | `serialize` 输出上述字段；JSON 流式映射是合法 YAML，往返一致 |
 | 安全边界 | `allowed-tools` 只是**建议**，不自动授权；仍须 ToolGate/审批；`.agents/skills` 已由 `OMNI_AGENTS_SKILLS=1` 门控（默认关，避免 coding-style 误注入） |
 | 判据 | `tests/unit/skillMdCodec.test.ts`（6 例，含规范字段往返）；`m35-skills-spec` 入 `plan:check`；[STANDARDS.md](STANDARDS.md) 状态更新 |
-| 未做 | `scripts/` / `references/` / `assets/` 的渐进披露、MCP Skills 扩展（下一轮） |
+| 未做 | `scripts/` / `references/` / `assets/` 的渐进披露 |
 
 ### M36 AAT 单次授权（issue / consume / 复用拒绝）✅
 
@@ -579,11 +579,11 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 令牌 | `DelegationToken`：principal / agent / parentTokenHash / depth / maxDepth / authority / 过期 / Ed25519 签名（JCS unsigned） |
 | 签发/衰减 | `issueRoot` + `attenuate`：父验签、scope ⊆ 父、过期 ≤ 父、深度 +1 ≤ maxDepth、调用预算 ≤ 父；越权 fail-closed |
 | 复核 | `verify`（单令牌）+ `verifyChain`（逐跳父哈希/主体/scope/过期/深度/预算）；10 类问题码 |
-| 边界 | 库级能力；**尚未**接入 `SubagentRunner` 的工具执行门禁（诚实记录在 DELEGATION.md §5） |
-| 判据 | `tests/unit/delegationChain.test.ts`（3 例：根→子→孙、scope/过期/深度拒绝、换主体/改父哈希/换签名者/过期检出）；`m37-delegation-chain` 入 `plan:check`；文档 [DELEGATION.md](DELEGATION.md) |
+| 边界 | 已接入 `SubagentRunner` / `ToolContext` / `StepToolExecutor`（M42/M43）；自动签发要求同一 `delegationSigner` |
+| 判据 | `tests/unit/delegationChain.test.ts`（3 例：根→子→孙、scope/过期/深度拒绝、换主体/改父哈希/换签名者/过期检出）+ `delegationWiring.test.ts`；`m37-delegation-chain` 入 `plan:check`；文档 [DELEGATION.md](DELEGATION.md) |
 
-> **诚实边界**：不是完整 OAuth/WIMSE（无 `par_hash`/DPoP/授权服务器）；子代理工具执行尚未强制出示令牌，
-> 接线完成前不得宣传「子代理已强制最小权限」。
+> **诚实边界**：不是完整 OAuth/WIMSE（无 `par_hash`/DPoP/授权服务器）；自动签发要求父子同一
+> `delegationSigner`（跨 issuer 信任根未建模）。
 
 ### M38 MCP Skills 扩展（skills/list / skills/get / 能力声明）✅
 
@@ -595,10 +595,10 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 方法 | `skills/list`（只元数据：name/description/tags/license/compatibility/metadata/allowedTools）+ `skills/get`（含 instructions） |
 | 能力 | `server/discover` 的 `capabilities.extensions['io.modelcontextprotocol/skills']` 仅在注入时出现 |
 | 接线 | `McpHttpAssembly` 从 `runtime.config.skillRegistry` 注入（`OmniKernel.mcpServe` 自动获得）；stdio `McpServeRunner` 支持 `skills` 选项 |
+| 未做 | `scripts/` / `references/` / `assets/` 的渐进披露 |
 | 判据 | `tests/unit/mcpSkills.test.ts`（2 例：list/get + 能力声明/未注入不声明）；`m38-mcp-skills` 入 `plan:check`；[STANDARDS.md](STANDARDS.md) 状态更新 |
-| 未做 | MCP Tasks 扩展（`tasks/get` / `tasks/update` / `tasks/cancel`）、`scripts/`/`references/` 渐进披露 |
 
-> **诚实边界**：本里程碑只覆盖 Skills 扩展的发现/读取；任务异步执行（Tasks）仍未实现。
+> **诚实边界**：本里程碑只覆盖 Skills 扩展的发现/读取；`scripts/references/assets` 渐进披露未做。
 
 ### M39 MCP Tasks 扩展（task handle / get / update / cancel）✅
 
@@ -623,11 +623,11 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 工作项 | 结果 |
 | --- | --- |
 | 来源证据 | `MemoryFact.provenance`（sourceEventIds / contentHash / sourceTrust）；`MemoryGovernance.provenanceOf` 生成；旧事实可选零迁移 |
-| 写入准入 | `MemoryGovernance.admit`：空文本/非法重要度/重复内容/注入片段四类拒绝；**不自动接入** `remember()`（库级零行为变更） |
+| 写入准入 | `MemoryGovernance.admit`：空文本/非法重要度/重复内容/注入片段四类拒绝；`governance`/`OMNI_MEMORY_GOVERNANCE=1` 时自动接入 `remember()`（默认关） |
 | 墓碑 | `FileLongTermMemory.tombstone`：recall 跳过、all/get 保留、跨重启持久；物理删除仍走 `delete` |
-| 可靠性回执 | `ReliabilityReports.build/sign/verify`：pass@1 / pass^k / passAllK / tokensPerSolved + 注入/记忆/失败分类；`EnvelopeSignature` 签名与 TrustStore 复核 |
-| 判据 | `tests/unit/memoryGovernance.test.ts`（2 例）+ `tests/unit/reliabilityReport.test.ts`（2 例）；`m40-memory-governance` 入 `plan:check`；文档 [MEMORY-GOVERNANCE.md](MEMORY-GOVERNANCE.md) |
-| 未做 | `remember()` 自动准入/provenance、报告自动进入 AAT/审计包、LongMemEval 回归门禁 |
+| 可靠性回执 | `ReliabilityReports.build/sign/verify`：pass@1 / pass^k / passAllK / tokensPerSolved + 注入/记忆/失败分类；`EnvelopeSignature` 签名与 TrustStore 复核；`exportAat`/`exportAuditBundle` 可带报告摘要 |
+| 判据 | `tests/unit/memoryGovernance.test.ts`（3 例）+ `tests/unit/reliabilityReport.test.ts`（2 例）+ `auditWiring`/`auditBundle` 报告断言；`m40-memory-governance` 入 `plan:check`；文档 [MEMORY-GOVERNANCE.md](MEMORY-GOVERNANCE.md) |
+| 未做 | 自动准入默认关闭（显式开启）、LongMemEval 回归门禁 |
 
 > **诚实边界**：准入是保守下限（不做语义事实校验）；报告只汇总传入 run，样本小就写小；
 > 签名只证明报告未被改，不证明 run 本身没有作弊。
@@ -641,10 +641,10 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 端口 | `McpCtaPort.verify({attestation, toolName, arguments}) -> {ok, code?}`；`McpServerOptions.cta` 可选 |
 | 协议 | `tools/call` 读 `_meta['io.modelcontextprotocol/ctxIsolation']`；`ok:false` → `-32602`，不执行工具；未注入端口不检查 |
 | 接线 | `McpHttpAssemblyOptions.cta` + `OmniHarnessConfig.mcpCta`（`OmniKernel.mcpServe` 自动注入）+ `McpServeOptions.cta`（stdio fallback） |
-| 判据 | `tests/unit/mcpCta.test.ts`（2 例：缺失/污染拒绝 + 可信放行；未注入零行为）；`m41-mcp-cta` 入 `plan:check`；[CTA.md](CTA.md) §5 |
-| 未做 | 内核作为 MCP **客户端**主动发送 `_meta.ctxIsolation` 的 gateway/连接器透传（仍为边界） |
+| 未做 | `scripts/`/`references/` 渐进披露；跨 issuer 委托信任根 |
+| 判据 | `tests/unit/mcpCta.test.ts`（2 例：缺失/污染拒绝 + 可信放行；未注入零行为）+ `mcpStatelessClient` 客户端 `_meta` 用例；`m41-mcp-cta` / `m43-cta-client` 入 `plan:check`；[CTA.md](CTA.md) §5 |
 
-> **诚实边界**：当前只覆盖「服务端接收/校验」方向；客户端主动发送仍是下一项。
+> **诚实边界**：服务端接收/校验与客户端主动发送均已接线；主机端口负责签名/污点策略本身。
 
 ### M42 委托链工具层接线（ToolContext / config / subagent）✅
 
@@ -654,12 +654,11 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | --- | --- |
 | 入口 | `OmniHarnessConfig.delegation` → `ResolvedConfig.delegation` → `ToolContext.delegation` |
 | 子代理 | `SubagentRequest.delegation` → `SubagentPortsShape.delegation` → 子代 `ResolvedConfig` → 子代 `ToolContext` |
-| 执行前 | `StepToolExecutor` 在门禁前检查 `call.name ⊆ token.authority.scopes`；不覆盖 → `tool.delegation.denied` + `tool_result` |
-| 判据 | `tests/contract/delegationWiring.test.ts`（token 只给 `read_file`，脚本调 `shell` → 拒绝）；`m42-delegation-wiring` 入 `plan:check`；[DELEGATION.md](DELEGATION.md) §5 |
-| 未做 | `SubagentRunner`/`delegate` 自动签发子令牌；执行期再验签；`maxCalls` 运行时扣减 |
+| 执行前 | `StepToolExecutor` 在门禁前校验**验签/有效期 + `call.name ⊆ authority.scopes` + `maxCalls`**；不通过 → `invalid/denied/exhausted` + `tool_result` |
+| 判据 | `tests/contract/delegationWiring.test.ts`（scope 拒绝 + maxCalls 扣减 + delegation 审计）；`m42-delegation-wiring` / `m43-delegation-auto` 入 `plan:check`；[DELEGATION.md](DELEGATION.md) §5 |
+| 未做 | 跨 issuer 信任根/吊销列表；子令牌预算不共享父计数器 |
 
-> **诚实边界**：只校验 scope；token 的签名/衰减在签发时校验，执行期信任受控运行时传入的
-> `ToolContext.delegation`；自动签发完成前不宣传「所有子代理自动最小权限」。
+> **诚实边界**：`SubagentRunner` 已能自动签发/衰减；自动签发要求父子同一 `delegationSigner`。
 
 ### M43 边界收口（CTA 客户端发送 / 委托自动签发+预算 / 记忆自动治理+报告入 AAT/审计包）✅
 

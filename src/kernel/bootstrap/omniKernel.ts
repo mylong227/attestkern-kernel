@@ -183,6 +183,7 @@ export class OmniKernel {
    * @param delivery 交付编码选项（M20，可选）：提供即写「manifest + 分片」而非裸
    *   bundle.json——gzip 压缩 / 口令加密（scrypt+AES-256-GCM）/ 分片；复核仍用同一条
    *   CLI（`verifyBundle.mjs manifest.json trust.json --passphrase=…`，零出网）。
+   * @param reliability 可靠性报告（可选；摘要写入包级 `reliability`）。
    * @returns 生成的文件路径 + 已签名包 + 摘要（交付模式下 bundlePath 省略、manifestPath/partPaths 出现）。
    * @throws Error 未启用签名器 / 无会话 / 会话无事件 / 落盘失败。
    */

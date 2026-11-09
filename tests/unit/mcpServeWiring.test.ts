@@ -281,3 +281,28 @@ test('⑥ 真适配器：SDK 双端 in-memory 往返暴露 harness 工具', asyn
     await pair.close();
   }
 });
+
+test('⑦ 注入 Skills/Tasks/CTA/MRTR 时强制内置 v2，不静默走 SDK 丢功能', async () => {
+  const select = selection();
+  let sdkCalls = 0;
+  let fallbackCalls = 0;
+  const runner = new McpServeRunner({
+    probe: async () => SDK_OK,
+    createSdkServer: async () => {
+      sdkCalls += 1;
+    },
+    createFallbackServer: () => {
+      fallbackCalls += 1;
+    },
+    write: () => undefined,
+  });
+  const pending = runner.run(
+    { ...OPTIONS, skills: {} as never },
+    select.onSelect,
+  );
+  const result = await select.promise;
+  assert.equal(result.mode, 'custom-v2');
+  assert.equal(sdkCalls, 0);
+  assert.equal(fallbackCalls, 1);
+  assert.strictEqual(pending instanceof Promise, true);
+});

@@ -1,9 +1,12 @@
+import { createHash } from 'node:crypto';
 import type {
   DelegationToken,
   DelegationUsage,
 } from '../../../contracts/ports/runtime/delegation.ts';
 import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity.ts';
+import type { AuditDelegationRecord } from '../../../contracts/ports/receipts/auditRecord.ts';
 import { DelegationChain } from '../../security/delegationChain.ts';
+import { Jcs } from '../../receipts/jcs.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
@@ -61,5 +64,27 @@ export class StepDelegationGate {
           ? 'delegation.deny.text.3'
           : 'delegation.deny.text.1';
     return KernelTexts.get(key, { arg0: toolName });
+  }
+
+  /**
+   * 构造 AAT delegation 审计记录（每次委托工具调用一条）。
+   * @param token 委托令牌。
+   * @param callId 工具调用 id。
+   * @returns 审计记录。
+   */
+  public static recordOf(token: DelegationToken, callId: string): AuditDelegationRecord {
+    const scopeDigest = createHash('sha256')
+      .update(Jcs.serialize(token.authority.scopes), 'utf8')
+      .digest('hex');
+    return {
+      kind: 'delegation',
+      at: new Date().toISOString(),
+      delegationId: `del:${callId}`,
+      parentAgentId: token.issuerId,
+      childAgentId: token.agentId,
+      scopeDigest,
+      expiresAt: token.expiresAt,
+      ...(token.principal !== '' ? { principal: token.principal } : {}),
+    };
   }
 }

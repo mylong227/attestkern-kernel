@@ -24,6 +24,11 @@ interface McpTaskRecord {
   statusMessage?; ttlMs?; pollIntervalMs?;
   result?; error?; inputRequests?;
 }
+
+interface McpTaskCreateRequest {
+  toolCallId; toolName; arguments;
+  ctxIsolation?;                       // CTA 信封（与 _meta.ctxIsolation 同源）
+}
 ```
 
 ## 3. 服务端行为
@@ -34,13 +39,16 @@ interface McpTaskRecord {
   - 注册 `tasks/get` / `tasks/update` / `tasks/cancel`；
   - `server/discover` 的 `capabilities.extensions['io.modelcontextprotocol/tasks']` 出现。
 - 未注入：`tasks/*` 不存在（`-32601`），`tools/call` 保持同步执行——能力诚实，不伪造。
+- 客户端：`McpStatelessClient.getTask/updateTask/cancelTask`；`callTool` 收到
+  `resultType:"task"` 时把句柄放进 `McpCallToolResult.task`（不再静默丢成空结果）。
 
 ## 4. 接线
 
 - HTTP：`McpHttpAssembly.create(runtime, { tasks: port })`；`OmniKernel.create({ config: { mcpTasks: port } })`
   会自动注入到 `mcpServe`。
 - stdio：`McpServeRunner` 的 `McpServeOptions.tasks`（仅内置 fallback 实现消费）。
-- SDK 路径不支持 2026-07-28 Tasks（与 MRTR 同口径，不静默降级）。
+- SDK 路径不支持 2026-07-28 Tasks；`McpServeRunner` 在注入 `tasks`（或 skills/cta/inputRequired）
+  时**强制内置 v2**，不静默丢功能。
 
 ## 5. 诚实边界
 

@@ -24,6 +24,7 @@ export type {
   McpInputResponses,
   McpInputRequiredResult,
   McpSubscriptionFilter,
+  McpSkillDescriptor,
 } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 
 import {
@@ -187,7 +188,7 @@ export namespace McpProtocol {
   export const META_TRACESTATE = 'tracestate';
   /** `_meta` 键：OTel baggage。 */
   export const META_BAGGAGE = 'baggage';
-  /** `_meta` 键：MCP Tasks 扩展。 */
+  /** `_meta` 键：CTA 上下文隔离信封（客户端 → 服务端）。 */
   export const META_CTX_ISOLATION = 'io.modelcontextprotocol/ctxIsolation';
   /** 错误码：方法不存在。 */
   export const ERROR_METHOD_NOT_FOUND = -32601;

@@ -339,3 +339,62 @@ test('mcp-stateless-client：callTool 把 CTA 信封写入 _meta.ctxIsolation', 
   assert.equal((await pending).isError, false);
   client.close();
 });
+
+test('mcp-stateless-client：Tasks 结果映射与 getTask/updateTask/cancelTask', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport });
+
+  const call = client.callTool('slow', {});
+  let request = transport.lastRequest();
+  transport.respond(request?.id ?? 1, { resultType: 'task', taskId: 't1', status: 'working' });
+  const callResult = await call;
+  assert.equal(callResult.task?.taskId, 't1');
+  assert.equal(callResult.task?.status, 'working');
+
+  const get = client.getTask('t1');
+  request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_TASKS_GET);
+  transport.respond(request?.id ?? 2, { resultType: 'task', taskId: 't1', status: 'completed', result: 'ok' });
+  const got = await get;
+  assert.equal(got?.status, 'completed');
+  assert.equal(got?.result, 'ok');
+
+  const update = client.updateTask('t1', { q1: 'yes' });
+  request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_TASKS_UPDATE);
+  assert.deepEqual(request?.params?.['inputResponses'], { q1: 'yes' });
+  transport.respond(request?.id ?? 3, { resultType: 'task', taskId: 't1', status: 'working' });
+  assert.equal((await update)?.status, 'working');
+
+  const cancel = client.cancelTask('t1');
+  request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_TASKS_CANCEL);
+  transport.respond(request?.id ?? 4, { resultType: 'task', taskId: 't1', status: 'cancelled' });
+  assert.equal((await cancel)?.status, 'cancelled');
+  client.close();
+});
+
+test('mcp-stateless-client：Skills 列表与按名获取', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport });
+
+  const list = client.listSkills();
+  let request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_SKILLS_LIST);
+  transport.respond(request?.id ?? 1, {
+    skills: [{ name: 'pdf', description: 'PDF' }],
+  });
+  assert.equal((await list)[0]?.name, 'pdf');
+
+  const get = client.getSkill('pdf');
+  request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_SKILLS_GET);
+  assert.equal(request?.params?.['name'], 'pdf');
+  transport.respond(request?.id ?? 2, {
+    name: 'pdf',
+    description: 'PDF',
+    instructions: 'read first',
+  });
+  assert.equal((await get)?.instructions, 'read first');
+  client.close();
+});

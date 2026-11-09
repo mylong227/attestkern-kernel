@@ -90,7 +90,8 @@ const kernel = await OmniKernel.create({
 - `StepToolExecutor` 在 CTA 非 `off` 时为每个调用构建信封，放入
   `ToolContext.ctxIsolation`；
 - `McpGateway` 把该上下文透传给 `McpClientPort.callTool(name, args, ctxIsolation)`；
-- `McpStatelessClient` / `McpClient` 将其写入 `_meta['io.modelcontextprotocol/ctxIsolation']`；
+- `McpStatelessClient` / `McpClient` / `SdkMcpClientAdapter` 将其写入
+  `_meta['io.modelcontextprotocol/ctxIsolation']`；
 - 判据：`tests/unit/mcpStatelessClient.test.ts` 的 `_meta.ctxIsolation` 用例。
 
 ## 6. 诚实边界
@@ -103,6 +104,6 @@ const kernel = await OmniKernel.create({
 - 污点级是「模型一定被注入」——它只是来源分类；
 - 数据本身可信（外部内容仍可能是假的）；
 - step-up 回执的签名/审批者身份由宿主 `StepUpPort` 负责；本仓只校验绑定/时间/scope；
-- 覆盖 MCP HTTP 头的全链互操作（当前只在内核执行前判定 + 审计记录）。
+- 覆盖 MCP HTTP 头的全链（本实现走 JSON-RPC `_meta.ctxIsolation`，未写 HTTP header）。
 
 因此默认 `shadow` 先攒误报，再按动作类升 `enforce`；不要把它当成「零误报的注入防火墙」。

@@ -133,10 +133,11 @@ export class AatExporter {
     if (options.reliability !== undefined) {
       const summary = options.reliability;
       push({
-        timestamp: summary.generatedAt,
+        timestamp: (options.now ?? new Date()).toISOString(),
         actionType: 'lifecycle',
         actionDetail: {
           event: 'reliability_report',
+          generated_at: summary.generatedAt,
           digest: summary.digest,
           sample_size: summary.sampleSize,
           pass_at_1: summary.passAt1,

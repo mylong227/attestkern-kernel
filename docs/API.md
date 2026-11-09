@@ -405,6 +405,78 @@ const kernel = await OmniKernel.create({
   （见 [EFFECTS.md](EFFECTS.md)）。
 - 两者默认都不改变 `Agent` 直构行为；`OmniKernel.create()` 才开启。
 
+### 1.15 单次授权与可衰减委托（M36 / M37 / M43）
+
+```ts
+// 单次授权随 auditRecords 自动开启；AAT 导出会带 authorization_id
+const aat = await kernel.exportAat(sessionId);
+// AatExporter.verify 检出同一 authorization_id 被两条 decision 复用 → AUTHORIZATION_REUSED
+
+const root = DelegationChain.issueRoot({
+  principal: 'user:alice',
+  agentId: 'agent-root',
+  scopes: ['read_*', 'write_file'],
+  maxCalls: 10,
+  signer: identity,
+});
+const child = DelegationChain.attenuate(root, {
+  agentId: 'agent-child',
+  scopes: ['read_file'],       // 必须 ⊆ 父
+  ttlSeconds: 100,             // 必须 ≤ 父
+  parentSigner: identity,
+  childSigner: identity,
+});
+DelegationChain.verifyChain([root, child], [identity, identity]);
+
+await OmniKernel.create({
+  workspaceRoot, model,
+  config: { delegation: child, delegationSigner: identity },
+});
+```
+
+- 工具执行前校验**验签 + 有效期 + scope + maxCalls**；不通过分别是
+  `tool.delegation.invalid` / `denied` / `exhausted`（`tool_result` 回填）。
+- `SubagentRunner` 在配置 `delegationSigner` 时会自动签发子令牌（有父令牌则衰减）。
+- 自动签发要求父子同一 `delegationSigner`；跨 issuer 信任根/吊销列表未建模。
+
+### 1.16 记忆治理与可靠性回执（M40 / M43）
+
+```ts
+const memory = new FileLongTermMemory(path, undefined, 90, Date.now, 0.5, true, {
+  governance: true,          // 或 OMNI_MEMORY_GOVERNANCE=1；OmniKernel 配置对应 longTermMemoryGovernance
+});memory.remember(fact);       // 自动 provenance + 准入；重复/注入抛 MEMORY_REJECTED
+memory.tombstone(fact.id, 'user-request'); // recall 不再召回，all/get 保留
+
+const report = ReliabilityReports.build({ runs });
+const signed = await ReliabilityReports.sign(report, signer);
+ReliabilityReports.verify(signed, trustStore);
+
+await kernel.exportAat(sessionId, dir, report);            // AAT lifecycle: reliability_report
+await kernel.exportAuditBundle([sessionId], dir, undefined, report); // 包级 reliability
+```
+
+- `governance` 默认关闭（显式开启），避免改变旧部署写入语义。
+- 可靠性报告只汇总传入 run；样本小就写小；签名只证明报告未被改。
+
+### 1.17 MCP Skills / Tasks / CTA（M38 / M39 / M41 / M43）
+
+```ts
+const kernel = await OmniKernel.create({
+  workspaceRoot, model,
+  mcpServe: true,
+  config: {
+    mcpCta: ctaPort,          // 服务端校验 _meta.ctxIsolation
+    mcpTasks: taskPort,       // 异步任务 tasks/get|update|cancel
+  },
+});
+// skills/list、skills/get 自动暴露（config.skillRegistry）
+```
+
+- 客户端方向：`StepToolExecutor` 把 CTA 信封放进 `ToolContext.ctxIsolation`，
+  `McpGateway` 透传，`McpStatelessClient`/`McpClient` 写 `_meta.ctxIsolation`。
+- 服务端方向：注入 `McpCtaPort` 才校验；缺失/无效 → `-32602`；未注入零行为。
+- 未注入 `mcpTasks` 不声明 Tasks；未注入 `mcpCta` 不校验 CTA。
+
 ---
 
 ## 2. 工作台桥（`@omniharness/kernel/workbench`）

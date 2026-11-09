@@ -190,7 +190,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       provenance: MemoryGovernance.provenanceOf({
         text: fact.text,
         sourceEventIds: [],
-        sourceTrust: fact.source === 'tool' ? 'tool' : 'consolidated',
+        sourceTrust:
+          fact.trust === 'untrusted' || fact.source === 'tool' ? 'tool' : 'consolidated',
       }),
     };
   }
@@ -371,6 +372,14 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       ...(patch.stabilityDays !== undefined ? { stabilityDays: patch.stabilityDays } : {}),
       ...('tombstonedAt' in patch ? { tombstonedAt: patch.tombstonedAt } : {}),
       ...('tombstoneReason' in patch ? { tombstoneReason: patch.tombstoneReason } : {}),
+      ...(patch.text !== undefined && current.provenance !== undefined
+        ? {
+            provenance: {
+              ...current.provenance,
+              contentHash: MemoryGovernance.contentHash(patch.text),
+            },
+          }
+        : {}),
     };
     this.facts[idx] = next;
     if (patch.text !== undefined || 'expiresAt' in patch) {
@@ -420,6 +429,14 @@ export class FileLongTermMemory implements LongTermMemoryPort {
         ...('tombstoneReason' in entry.patch
           ? { tombstoneReason: entry.patch.tombstoneReason }
           : {}),
+        ...(entry.patch.text !== undefined && current.provenance !== undefined
+          ? {
+              provenance: {
+                ...current.provenance,
+                contentHash: MemoryGovernance.contentHash(entry.patch.text),
+              },
+            }
+          : {}),
       };
       this.facts[idx] = next;
       if (entry.patch.text !== undefined || 'expiresAt' in entry.patch) {
@@ -459,10 +476,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 成功为 true（id 不存在为 false）。
    */
   public tombstone(id: string, reason = ''): boolean {
-    return this.update(id, {
-      tombstonedAt: new Date(this.clock()).toISOString(),
-      ...(reason !== '' ? { tombstoneReason: reason } : {}),
-    });
+    return this.update(id, MemoryGovernance.tombstonePatch(reason, new Date(this.clock())));
   }
 
   /**

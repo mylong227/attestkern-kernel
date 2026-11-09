@@ -27,6 +27,11 @@ class ShellScriptModel implements ModelPort {
     this.calls += 1;
     if (this.calls === 1) {
       return {
+        toolCalls: [{ id: 'read-1', name: 'read_file', arguments: { path: 'a.txt' } }],
+      };
+    }
+    if (this.calls === 2) {
+      return {
         toolCalls: [{ id: 'shell-1', name: 'shell', arguments: { command: 'echo hi' } }],
       };
     }
@@ -89,6 +94,7 @@ test('delegation-wiring：maxCalls 在运行时扣减，超预算拒绝', async 
 
 test('delegation-wiring：scope 外的工具在委托运行时被拒', async () => {
   const root = await mkdtemp(join(tmpdir(), 'omni-delegation-'));
+  await writeFile(join(root, 'a.txt'), 'hello', 'utf8');
   const identity = new Ed25519AgentIdentity({ agentRuntimeId: 'agent-root' });
   const delegation = DelegationChain.issueRoot({
     principal: 'user:test',
@@ -106,7 +112,7 @@ test('delegation-wiring：scope 外的工具在委托运行时被拒', async () 
     sandbox: new PassthroughSandbox(),
     workbench: false,
     receipts: false,
-    config: { delegation, auditRecords: false },
+    config: { delegation, auditRecords: true },
   });
   const result = await kernel.runTask('执行 shell');
   const shellResult = result.events.find(
@@ -118,4 +124,12 @@ test('delegation-wiring：scope 外的工具在委托运行时被拒', async () 
   const payload = shellResult.payload as { ok?: boolean; error?: string };
   assert.equal(payload.ok, false);
   assert.match(payload.error ?? '', /委托令牌|authority\.scopes/u);
+  assert.ok(
+    result.events.some(
+      (event) =>
+        event.type === 'audit' &&
+        (event.payload as { record?: { kind?: string } }).record?.kind === 'delegation',
+    ),
+    '允许的委托工具调用应写 delegation 审计记录',
+  );
 });

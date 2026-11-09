@@ -5,6 +5,7 @@ import type { McpTraceCarrier } from './mcpTraceContext.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 import type { McpInputHandler } from '../../contracts/ports/mcp/mcpInputHandler.ts';
 import type { TaintAttestation } from '../../contracts/ports/security/contextTaint.ts';
+import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
 import type {
   McpCallToolResult,
   McpClientCapabilities,
@@ -14,6 +15,7 @@ import type {
   McpResourceDescriptor,
   McpSubscriptionFilter,
   McpToolDescriptor,
+  McpSkillDescriptor,
 } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import { McpMrtrAnswers } from './mcpMrtrAnswers.ts';
 import { McpStatelessRequestMeta } from './mcpStatelessRequestMeta.ts';
@@ -188,11 +190,104 @@ export class McpStatelessClient implements McpClientPort {
     if (result.resultType === 'input_required') {
       throw new Error('MCP_INPUT_REQUIRED: ' + KernelTexts.get('mcpStatelessClient.callTool.error.2'));
     }
+    if (result.resultType === 'task') {
+      return {
+        content: [],
+        isError: false,
+        ...(McpStatelessClient.taskOf(result) !== undefined
+          ? { task: McpStatelessClient.taskOf(result) }
+          : {}),
+      };
+    }
     return {
       content: result.content ?? [],
       isError: result.isError === true,
       ...(result.structuredContent !== undefined
         ? { structuredContent: result.structuredContent }
+        : {}),
+    };
+  }
+
+  /**
+   * 查询异步任务（MCP Tasks）。
+   * @param taskId 任务 id。
+   * @returns 任务快照；不存在/形状非法为 undefined。
+   */
+  public async getTask(taskId: string): Promise<McpTaskRecord | undefined> {
+    return McpStatelessClient.taskOf(
+      await this.request(McpProtocol.METHOD_TASKS_GET, { taskId }),
+    );
+  }
+
+  /**
+   * 回填异步任务输入。
+   * @param taskId 任务 id。
+   * @param inputResponses 输入回答。
+   * @returns 任务快照；不存在/形状非法为 undefined。
+   */
+  public async updateTask(
+    taskId: string,
+    inputResponses: unknown,
+  ): Promise<McpTaskRecord | undefined> {
+    return McpStatelessClient.taskOf(
+      await this.request(McpProtocol.METHOD_TASKS_UPDATE, { taskId, inputResponses }),
+    );
+  }
+
+  /**
+   * 取消异步任务。
+   * @param taskId 任务 id。
+   * @returns 任务快照；不存在/形状非法为 undefined。
+   */
+  public async cancelTask(taskId: string): Promise<McpTaskRecord | undefined> {
+    return McpStatelessClient.taskOf(
+      await this.request(McpProtocol.METHOD_TASKS_CANCEL, { taskId }),
+    );
+  }
+
+  /**
+   * 列举技能（MCP Skills）。
+   * @returns 技能描述（不含 instructions）。
+   */
+  public async listSkills(): Promise<readonly McpSkillDescriptor[]> {
+    const result = (await this.request(McpProtocol.METHOD_SKILLS_LIST, {})) as {
+      skills?: readonly McpSkillDescriptor[];
+    };
+    return result.skills ?? [];
+  }
+
+  /**
+   * 获取技能（含 instructions）。
+   * @param name 技能名。
+   * @returns 技能；不存在为 undefined。
+   */
+  public async getSkill(name: string): Promise<McpSkillDescriptor | undefined> {
+    return (await this.request(McpProtocol.METHOD_SKILLS_GET, { name })) as
+      | McpSkillDescriptor
+      | undefined;
+  }
+
+  private static taskOf(value: unknown): McpTaskRecord | undefined {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+    const record = value as Record<string, unknown>;
+    if (typeof record['taskId'] !== 'string' || record['taskId'] === '') return undefined;
+    if (typeof record['status'] !== 'string') return undefined;
+    return {
+      taskId: record['taskId'],
+      status: record['status'] as McpTaskRecord['status'],
+      ...(typeof record['statusMessage'] === 'string'
+        ? { statusMessage: record['statusMessage'] }
+        : {}),
+      ...(typeof record['ttlMs'] === 'number' ? { ttlMs: record['ttlMs'] } : {}),
+      ...(typeof record['pollIntervalMs'] === 'number'
+        ? { pollIntervalMs: record['pollIntervalMs'] }
+        : {}),
+      ...(record['result'] !== undefined ? { result: record['result'] } : {}),
+      ...(typeof record['error'] === 'object' && record['error'] !== null
+        ? { error: record['error'] as { code: number; message: string } }
+        : {}),
+      ...(typeof record['inputRequests'] === 'object' && record['inputRequests'] !== null
+        ? { inputRequests: record['inputRequests'] as Readonly<Record<string, unknown>> }
         : {}),
     };
   }

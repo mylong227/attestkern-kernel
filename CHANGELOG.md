@@ -55,7 +55,7 @@
   判据：`mcpStatelessClient` / `delegationWiring` / `memoryGovernance` / `auditWiring` / `auditBundle`。
 - **能力清单**：`capabilities().securityPosture` 如实报告注入 / 污点 / 意图 / CTA / 审批 / 沙箱 /
   RBAC / 自验证 / 回执签名；`docs/STANDARDS.md` 记录 AAT/WIMSE/MCP/Skills 的对齐状态与诚实边界。
-- **测试规模**：260 文件 / 1238 用例；`plan:check` 40 里程碑 / 102 判据。
+- **测试规模**：260 文件 / 1243 用例；`plan:check` 40 里程碑 / 102 判据。
 
 ### Added
 

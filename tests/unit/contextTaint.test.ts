@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ContextTaint, TaintAttestationBuilder } from '../../src/receipts.ts';
+import { StepCtaEnforcer } from '../../src/kernel/core/loop/stepCtaEnforcer.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 import type { ToolCall } from '../../src/contracts/ports/tool/tool.ts';
@@ -92,4 +93,19 @@ test('TaintAttestationBuilder：签名可验、篡改/过期可检出', () => {
   });
   assert.equal(expired.ok, false);
   assert.ok(expired.problems.some((problem) => problem.code === 'EXPIRED'));
+});
+
+test('StepCtaEnforcer：并发调用的 CTA 信封按 callId 隔离', async () => {
+  const enforcer = new StepCtaEnforcer({ mode: 'shadow' });
+  enforcer.prepare(events());
+  const first = call('read_file', { path: 'a.ts' });
+  const second = { ...call('read_file', { path: 'b.ts' }), id: 'call-read-b' };
+  await enforcer.check(first, 'digest-a');
+  await enforcer.check(second, 'digest-b');
+  assert.equal(enforcer.attestationFor(first.id)?.invocationId, first.id);
+  assert.equal(enforcer.attestationFor(second.id)?.invocationId, second.id);
+  assert.notEqual(
+    enforcer.attestationFor(first.id)?.invocationId,
+    enforcer.attestationFor(second.id)?.invocationId,
+  );
 });

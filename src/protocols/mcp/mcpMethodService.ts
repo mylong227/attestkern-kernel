@@ -172,12 +172,12 @@ export class McpMethodService {
       throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpMethodService.callTool.error.1'));
     }
     const call: ToolCall = { id: Id.id('mcp'), name, arguments: McpMethodService.argumentsOf(params) };
+    const meta = params['_meta'];
+    const attestation =
+      typeof meta === 'object' && meta !== null && !Array.isArray(meta)
+        ? (meta as Record<string, unknown>)[McpProtocol.META_CTX_ISOLATION]
+        : undefined;
     if (this.options.cta !== undefined) {
-      const meta = params['_meta'];
-      const attestation =
-        typeof meta === 'object' && meta !== null && !Array.isArray(meta)
-          ? (meta as Record<string, unknown>)[McpProtocol.META_CTX_ISOLATION]
-          : undefined;
       const verdict = this.options.cta.verify({
         attestation,
         toolName: name,
@@ -193,7 +193,7 @@ export class McpMethodService {
       }
     }
     if (this.options.tasks?.accepts(name) === true) {
-      return await this.createTask(call);
+      return await this.createTask(call, attestation);
     }
     const decision = await this.input.decide(call, params, context);
     switch (decision.kind) {
@@ -316,7 +316,7 @@ export class McpMethodService {
    * @param call 工具调用。
    * @returns `CreateTaskResult`（`resultType:"task"`）。
    */
-  private async createTask(call: ToolCall): Promise<unknown> {
+  private async createTask(call: ToolCall, ctxIsolation?: unknown): Promise<unknown> {
     const backend = this.options.tasks;
     if (backend === undefined) {
       throw new McpError(
@@ -330,6 +330,7 @@ export class McpMethodService {
       toolCallId: call.id,
       toolName: call.name,
       arguments: call.arguments,
+      ...(ctxIsolation !== undefined ? { ctxIsolation } : {}),
     });
     return McpMethodService.taskResult(task);
   }

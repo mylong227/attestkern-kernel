@@ -422,7 +422,9 @@ export class McpGateway {
       result.structuredContent === undefined
         ? ''
         : KernelTexts.get('mcpGateway.structured.text.1', { arg0: String(McpGateway.renderStructured(result.structuredContent)) });
-    const body = `${text}${structured}`;
+    const body = `${text}${structured}${
+      result.task === undefined ? '' : `\n${JSON.stringify({ task: result.task })}`
+    }`;
     return result.isError ? { callId, ok: false, error: body } : { callId, ok: true, output: body };
   };
 
