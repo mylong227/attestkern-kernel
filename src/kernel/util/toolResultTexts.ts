@@ -1,5 +1,6 @@
 import { Shape } from './shapeGuard.ts';
 import { TextCatalog } from './textCatalog.ts';
+import { BootstrapTexts } from './bootstrapTexts.ts';
 
 /**
  * 工具**结果/交互**文案目录（`defaults/tool-result-texts.json`）。
@@ -32,7 +33,9 @@ export class ToolResultTexts {
   public static get(tool: string, key: string, values: Record<string, string> = {}): string {
     const text = ToolResultTexts.load()[`${tool}.${key}`];
     if (text === undefined || text.trim() === '') {
-      throw new Error(`工具结果文案缺失：defaults/tool-result-texts.json 未定义 ${tool}.${key}`);
+      throw new Error(
+        BootstrapTexts.get('toolResultTexts.missingKey', { key: `${tool}.${key}` }),
+      );
     }
     return TextCatalog.replace(text, values);
   }
@@ -45,7 +48,7 @@ export class ToolResultTexts {
     const raw = TextCatalog.load(
       'tool-result-texts',
       Shape.recordOf(Shape.isString),
-      '应为 `tool.key` → 字符串的扁平表。',
+      BootstrapTexts.get('toolResultTexts.shapeHint'),
     );
     ToolResultTexts.data = raw;
     return raw;

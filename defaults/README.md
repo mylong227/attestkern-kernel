@@ -21,8 +21,9 @@
 | `tool-result-texts.json` | 工具执行期固定文案（`tool.key` 扁平键：交互提示 / 成功回执） | `src/kernel/util/toolResultTexts.ts`（`ToolResultTexts`） | 当前随包发布；缺条目时取值 fail-closed |
 | `report-texts.json` | 人读报告固定文案（沙箱能力表 / 工作区信任 / 模型能力卡） | `src/kernel/util/reportTexts.ts`（`ReportTexts`） | 当前随包发布；缺段/缺键时加载 fail-closed |
 | `kernel-texts.json` | 通用/诊断文案（`模块.上下文.类别.序号` 扁平键；含工具结果、协议报错、校验诊断） | `src/kernel/util/kernelTexts.ts`（`KernelTexts`） | 当前随包发布；缺键 fail-closed；反硬编码门禁见 `tests/unit/kernelTexts.test.ts` |
+| `bootstrap-texts.json` | 配置加载器自举报错（`builtinDefaults` / `TextCatalog` / 各文案目录形状错误） | `src/kernel/util/bootstrapTexts.ts`（`BootstrapTexts`） | 当前随包发布；直接按模块相对路径读，文件坏时只抛机器可读错误（不递归读配置） |
 
-十二个文件都由 `src/kernel/util/builtinDefaults.ts` 按**模块相对路径**读包根下的 `defaults/`（不做 cwd 推断），
+十三个文件都由 `src/kernel/util/builtinDefaults.ts` 按**模块相对路径**读包根下的 `defaults/`（不做 cwd 推断），
 结果缓存。**文件缺失 / 不可读 / 不是合法 JSON 一律抛错**（fail-closed）：安全默认档读不到时静默退化成空表，
 等于护栏「看着还在、实际更松」。
 

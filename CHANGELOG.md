@@ -25,13 +25,15 @@
 - 测试规模：237 文件 / 1145 用例 → **248 文件 / 1200 用例**。
 - **固定文案配置化（全量）**：新增 `TextCatalog`（加载 / 形状校验 / `{name}` 渲染一份实现）与
   `KernelTexts`，把 `src/**` 内 **3,235 处**中文文案（含工具结果、协议报错、校验诊断、
-  `throw` 文案）外置到 `defaults/kernel-texts.json`（**2,255 键**，`模块.上下文.类别.序号`；
+  `throw` 文案）外置到 `defaults/kernel-texts.json`（**2,260 键**，`模块.上下文.类别.序号`；
   模板变量 `{argN}`）；另有 `tool-exposure.json`（9 类别词表）、`report-texts.json`
   （沙箱能力表 / 信任清单 / 能力卡）、`tool-result-texts.json`（`plan_present` 交互）四个分域目录，
   并补齐 9 条工具参数说明。协议层经 `protocolsSupport.ts` 单一支撑面取用，不直插 `kernel/util`。
-  判据：`kernelTexts.test.ts` 全仓扫描 **1,097 文件 / 0 残留**；`reportTexts` / `toolExposureLexicon` /
-  `toolResultTexts` 渲染逐字。仅 39 处保留在代码里（配置加载器自举报错 34 + 浏览器 bundle 5），
-  原因与复审口径见 [docs/AUDIT-2026-11-08-TEXTS.md](docs/AUDIT-2026-11-08-TEXTS.md)。
+  配置加载器自举报错走 `defaults/bootstrap-texts.json` + `BootstrapTexts`；浏览器 bundle 的投影
+  标签改由宿主注入 `ProjectSessionLabels`。判据：`kernelTexts.test.ts` 全仓扫描
+  **1,122 文件 / 0 残留**（`src/**` 已无任何中文字符串字面量）；`reportTexts` /
+  `toolExposureLexicon` / `toolResultTexts` 渲染逐字。复审口径见
+  [docs/AUDIT-2026-11-08-TEXTS.md](docs/AUDIT-2026-11-08-TEXTS.md)。
 - **上帝类重构（两轮，闭环到 0 超预算）**：`ContextCompactor`→`CompactionStateCodec`（825→704 行、
   21→16 方法）；`ConfigError`→`ConfigFieldGuard` + `configFieldSpecs`（23→12 方法）；
   `LongHorizonProtocol`→`LongHorizonStateStore`（25→16）；`Rfc3161Verifier`→`Rfc3161TokenParser` +

@@ -1,6 +1,7 @@
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { Shape } from '../util/shapeGuard.ts';
 import { TextCatalog } from '../util/textCatalog.ts';
+import { BootstrapTexts } from '../util/bootstrapTexts.ts';
 
 /** 工具类别：一组语义相近的工具 + 触发它的中英文关键词。 */
 export interface ToolCategory {
@@ -82,7 +83,7 @@ export class ToolExposureLexicon {
     const raw = TextCatalog.load(
       'tool-exposure',
       toolExposureShape,
-      '请按 categories（id/hint/keywords/tools）与 reasons（noTools/noCategoryHit/matched）补齐。',
+      BootstrapTexts.get('toolExposure.shapeHint'),
     );
     ToolExposureLexicon.validate(raw);
     ToolExposureLexicon.data = raw;
@@ -109,25 +110,28 @@ export class ToolExposureLexicon {
     const ids = new Set<string>();
     for (const category of data.categories) {
       if (category.id.trim() === '') {
-        throw new Error('工具词表非法：defaults/tool-exposure.json 存在空类别 id。');
+        throw new Error(BootstrapTexts.get('toolExposure.emptyId'));
       }
       if (ids.has(category.id)) {
-        throw new Error(`工具词表非法：defaults/tool-exposure.json 类别 id 重复（${category.id}）。`);
+        throw new Error(BootstrapTexts.get('toolExposure.duplicateId', { id: category.id }));
       }
       ids.add(category.id);
       if (category.keywords.length === 0) {
-        throw new Error(`工具词表非法：defaults/tool-exposure.json 类别 ${category.id} 没有关键词。`);
+        throw new Error(BootstrapTexts.get('toolExposure.noKeywords', { id: category.id }));
       }
       for (const tool of category.tools) {
         if (!REGISTERED_TOOL_NAMES.has(tool)) {
           throw new Error(
-            `工具词表非法：defaults/tool-exposure.json 的 ${category.id} 引用了未登记工具 ${tool}。`,
+            BootstrapTexts.get('toolExposure.unknownTool', {
+              category: category.id,
+              tool,
+            }),
           );
         }
       }
     }
     if (data.categories.length === 0) {
-      throw new Error('工具词表非法：defaults/tool-exposure.json 的 categories 为空。');
+      throw new Error(BootstrapTexts.get('toolExposure.emptyCategories'));
     }
   }
 }

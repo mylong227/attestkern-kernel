@@ -1,5 +1,6 @@
 import { Shape } from './shapeGuard.ts';
 import { TextCatalog } from './textCatalog.ts';
+import { BootstrapTexts } from './bootstrapTexts.ts';
 
 /** 多行文案（逐行存储，渲染时 join）。 */
 const linesShape = Shape.arrayOf(Shape.isString);
@@ -255,7 +256,7 @@ export class HarnessTexts {
     return TextCatalog.load(
       'harness-texts',
       harnessTextsShape,
-      '请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory / review / context / runtime / workflow / compaction / longHorizon / syntheticMessages / probe / evolution 十九段补齐。',
+      BootstrapTexts.get('harnessTexts.shapeHint'),
     );
   }
 

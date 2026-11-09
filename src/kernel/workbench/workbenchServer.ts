@@ -29,7 +29,7 @@ import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askA
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { WorkbenchHub } from './workbenchHub.ts';
-import { SessionProjector } from './projectSession.ts';
+import { SessionProjector, type ProjectSessionLabels } from './projectSession.ts';
 import { Shape } from '../util/shapeGuard.ts';
 import { log } from '../util/logger.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
@@ -257,7 +257,15 @@ export class WorkbenchServer {
         const sub = sessionMatch[3];
         if (sub === undefined && request.method === 'GET') {
           const events = await this.sessionEvents(sessionId);
-          this.json(response, 200, SessionProjector.project(events, this.hub.pendingAsk(sessionId)));
+          this.json(
+            response,
+            200,
+            SessionProjector.project(
+              events,
+              this.hub.pendingAsk(sessionId),
+              WorkbenchServer.projectionLabels(),
+            ),
+          );
           return;
         }
         if (sub === 'events' && request.method === 'GET') {
@@ -266,7 +274,15 @@ export class WorkbenchServer {
         }
         if (sub === 'state' && request.method === 'GET') {
           const events = await this.sessionEvents(sessionId);
-          this.json(response, 200, SessionProjector.project(events, this.hub.pendingAsk(sessionId)));
+          this.json(
+            response,
+            200,
+            SessionProjector.project(
+              events,
+              this.hub.pendingAsk(sessionId),
+              WorkbenchServer.projectionLabels(),
+            ),
+          );
           return;
         }
         if (sub === 'answers' && request.method === 'POST') {
@@ -454,6 +470,17 @@ export class WorkbenchServer {
   private json(response: ServerResponse, status: number, body: unknown): void {
     response.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
     response.end(JSON.stringify(body));
+  }
+
+  /** 投影层 UI 标签（服务端从 KernelTexts 取，浏览器 bundle 不内置文案）。 */
+  private static projectionLabels(): ProjectSessionLabels {
+    return {
+      unknownTool: KernelTexts.get('workbenchServer.projection.unknownTool'),
+      modelQuestion: KernelTexts.get('workbenchServer.projection.modelQuestion'),
+      rollbackDefault: KernelTexts.get('workbenchServer.projection.rollbackDefault'),
+      rollbackFailed: KernelTexts.get('workbenchServer.projection.rollbackFailed'),
+      rollbackSucceeded: KernelTexts.get('workbenchServer.projection.rollbackSucceeded'),
+    };
   }
 
   /** 读 JSON body（1 MiB 上限——超限 413；坏 JSON 400）。 */

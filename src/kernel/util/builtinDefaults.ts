@@ -1,3 +1,4 @@
+import { BootstrapTexts } from './bootstrapTexts.ts';
 import { ErrorMessage } from './errorMessage.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -78,8 +79,10 @@ export class BuiltinDefaults {
       dir = parent;
     }
     throw new Error(
-      `未能在 ${start} 向上 ${MAX_UPWARD_LEVELS} 级内定位包根（需同时存在 package.json 与 defaults/）：` +
-        `请确认 defaults/ 随包发布（package.json#files 含 "defaults"）且模块位于包内。`,
+      BootstrapTexts.get('builtinDefaults.locateRoot', {
+        start,
+        levels: String(MAX_UPWARD_LEVELS),
+      }),
     );
   }
 
@@ -96,16 +99,17 @@ export class BuiltinDefaults {
     }
     const file = join(this.dir, `${name}.json`);
     if (!existsSync(file)) {
-      throw new Error(
-        `内建默认数据缺失：${file}。请确认 defaults/ 随包发布（package.json#files 含 "defaults"）且未被删除。`,
-      );
+      throw new Error(BootstrapTexts.get('builtinDefaults.missing', { file }));
     }
     let raw: string;
     try {
       raw = readFileSync(file, 'utf8');
     } catch (error) {
       throw new Error(
-        `内建默认数据不可读：${file}（${ErrorMessage.of(error)}）`,
+        BootstrapTexts.get('builtinDefaults.unreadable', {
+          file,
+          reason: ErrorMessage.of(error),
+        }),
       );
     }
     let parsed: unknown;
@@ -113,7 +117,10 @@ export class BuiltinDefaults {
       parsed = JSON.parse(raw);
     } catch (error) {
       throw new Error(
-        `内建默认数据不是合法 JSON：${file}（${ErrorMessage.of(error)}）`,
+        BootstrapTexts.get('builtinDefaults.invalidJson', {
+          file,
+          reason: ErrorMessage.of(error),
+        }),
       );
     }
     this.cache.set(name, parsed);

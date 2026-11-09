@@ -50,6 +50,29 @@ export interface WorkbenchState {
   readonly pendingAsk?: PendingAsk | undefined;
 }
 
+/** 投影层 UI 标签（由宿主注入；浏览器 bundle 不内置任何自然语言文案）。 */
+export interface ProjectSessionLabels {
+  /** 工具结果缺少 callId 时的占位名。 */
+  readonly unknownTool: string;
+  /** question 事件的提示文本。 */
+  readonly modelQuestion: string;
+  /** rollback 事件无 note 时的默认文本。 */
+  readonly rollbackDefault: string;
+  /** rollback 失败标记。 */
+  readonly rollbackFailed: string;
+  /** rollback 成功标记。 */
+  readonly rollbackSucceeded: string;
+}
+
+/** 未注入标签时的中性值（空串不是文案；宿主应通过 {@link SessionProjector.project} 注入）。 */
+const EMPTY_LABELS: ProjectSessionLabels = {
+  unknownTool: '',
+  modelQuestion: '',
+  rollbackDefault: '',
+  rollbackFailed: '',
+  rollbackSucceeded: '',
+};
+
 /** 会话投影领域类（纯静态：人面投影与事件流合并的唯一实现）。 */
 export class SessionProjector {
   private constructor() {}
@@ -71,11 +94,13 @@ export class SessionProjector {
    * 把会话事件流投影为 UI 状态。
    * @param events 会话事件（按事件序；storage.load 或 hub.eventsOf 皆可）。
    * @param pendingAsk live 挂起提问（hub.pendingAsk(sessionId)；无则 undefined）。
+   * @param labels 宿主注入的 UI 标签（缺省中性空串；`workbenchServer` 从 KernelTexts 取）。
    * @returns 确定性的视图状态。
    */
   public static project(
     events: readonly SessionEvent[],
     pendingAsk?: PendingAsk | undefined,
+    labels: ProjectSessionLabels = EMPTY_LABELS,
   ): WorkbenchState {
     const messages: WorkbenchMessage[] = [];
     const toolNames = new Map<string, string>();
@@ -149,7 +174,7 @@ export class SessionProjector {
             seq,
             kind: 'tool',
             ...(callId !== undefined ? { callId } : {}),
-            toolName: callId !== undefined ? toolNames.get(callId) ?? callId : '(未知工具)',
+            toolName: callId !== undefined ? toolNames.get(callId) ?? callId : labels.unknownTool,
             ok: payload.ok === true,
             content: typeof payload.output === 'string' ? payload.output : '',
             ...(typeof payload.error === 'string' ? { text: payload.error } : {}),
@@ -163,7 +188,7 @@ export class SessionProjector {
           pushMessage({
             seq,
             kind: 'notice',
-            text: '[模型提问] 详见挂起提问或后续工具结果',
+            text: labels.modelQuestion,
             content: JSON.stringify((event.payload as { questions?: unknown }).questions ?? null),
             timestamp: event.timestamp,
           });
@@ -190,8 +215,8 @@ export class SessionProjector {
           pushMessage({
             seq,
             kind: 'notice',
-            text: typeof payload.note === 'string' ? payload.note : '会话已回滚',
-            content: payload.ok === false ? '回滚失败' : '回滚成功',
+            text: typeof payload.note === 'string' ? payload.note : labels.rollbackDefault,
+            content: payload.ok === false ? labels.rollbackFailed : labels.rollbackSucceeded,
             timestamp: event.timestamp,
           });
           break;

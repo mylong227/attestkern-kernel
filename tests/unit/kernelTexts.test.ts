@@ -3,8 +3,8 @@
  *
  * 两类断言：
  *  1. 目录可加载、键值非空、缺键 fail-closed；
- *  2. 全仓 `src/**` 扫描无中文文案残留（自举加载器与浏览器 bundle 两处例外，
- *     原因见 `scripts/lib/textLiteralScan.mjs` 的类注释）。
+ *  2. 全仓 `src/**` 扫描无中文文案残留（配置自举报错走 `defaults/bootstrap-texts.json`，
+ *     浏览器 bundle 的投影标签由宿主注入；无目录级豁免）。
  */
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';

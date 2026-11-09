@@ -14,6 +14,7 @@
  * 「提示看着还在、实际已经空了」，正是本仓禁止的假绿。
  */
 import { builtinDefaults } from './builtinDefaults.ts';
+import { BootstrapTexts } from './bootstrapTexts.ts';
 import type { ShapeCheck } from './shapeGuard.ts';
 
 /** 文案目录：无状态（仅进程内缓存），纯静态。 */
@@ -40,7 +41,7 @@ export class TextCatalog {
     const raw = builtinDefaults.json(name);
     if (!shape(raw)) {
       throw new Error(
-        `内建文案数据形状不符：defaults/${name}.json（缺键/错型）。${hint === '' ? '' : hint}`,
+        BootstrapTexts.get('textCatalog.shapeMismatch', { name, hint }),
       );
     }
     TextCatalog.cache.set(name, raw);

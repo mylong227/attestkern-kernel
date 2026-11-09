@@ -1,5 +1,6 @@
 import { Shape } from './shapeGuard.ts';
 import { TextCatalog } from './textCatalog.ts';
+import { BootstrapTexts } from './bootstrapTexts.ts';
 
 /**
  * 用户可见**报告文案**目录（`defaults/report-texts.json`）。
@@ -145,7 +146,7 @@ export class ReportTexts {
     return TextCatalog.load(
       'report-texts',
       reportTextsShape,
-      '请按 sandboxCapability / workspaceTrust / modelProbe 三段补齐。',
+      BootstrapTexts.get('reportTexts.shapeHint'),
     );
   }
 

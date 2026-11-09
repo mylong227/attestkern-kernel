@@ -85,11 +85,10 @@
 | 错误码 | `ErrorCode` / `ToolErrorCode` | 机读码是稳定契约；承载它的文案已收进 `kernel-texts.json`（配置加载器自举报错除外，见下） |
 | 日志 | 结构化事件键（如 `turn.end`） | 键是查询契约；不拼用户文案 |
 
-> **两处保留在代码里的例外**（由 `tests/unit/kernelTexts.test.ts` 显式放行）：
-> 1. **配置加载器自举报错**（`builtinDefaults` / `TextCatalog` / `KernelTexts` / 各文案目录类）：
->    配置文件缺失/损坏时，报错本身不能再依赖配置文件，否则会静默变成空错误；
-> 2. **浏览器 bundle 的 `projectSession.ts`**：`workbench-view` 的运行时图必须零 `node:` 依赖，
->    不能 `import` 走 `node:fs` 的目录；这 5 条 UI 标签需要宿主注入（下一批 API 变更）。
+> **配置加载器自举报错**走 `defaults/bootstrap-texts.json` + `BootstrapTexts`（按
+> `import.meta.url` 直接定位包根，不依赖 `BuiltinDefaults`，避免递归）；**浏览器 bundle 的投影标签**
+> 由宿主经 `ProjectSessionLabels` 注入（`workbenchServer` 从 `KernelTexts` 取），
+> `projectSession.ts` 不再内置文案。`src/**` 已无中文文案残留（`kernelTexts.test.ts` 全仓扫描）。
 
 ## 5. 剩余观察（不再是阻塞项）
 

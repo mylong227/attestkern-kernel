@@ -1,5 +1,6 @@
 import { Shape } from './shapeGuard.ts';
 import { TextCatalog } from './textCatalog.ts';
+import { BootstrapTexts } from './bootstrapTexts.ts';
 
 /**
  * 内核**通用文案目录**（`defaults/kernel-texts.json`）：不属于既有分域目录、但会出现在
@@ -40,7 +41,7 @@ export class KernelTexts {
   public static get(key: string, values: Record<string, string> = {}): string {
     const text = KernelTexts.load()[key];
     if (text === undefined || text.trim() === '') {
-      throw new Error(`内核文案缺失：defaults/kernel-texts.json 未定义 ${key}`);
+      throw new Error(BootstrapTexts.get('kernelTexts.missingKey', { key }));
     }
     return TextCatalog.replace(text, values);
   }
@@ -53,7 +54,7 @@ export class KernelTexts {
     const raw = TextCatalog.load(
       'kernel-texts',
       Shape.recordOf(Shape.isString),
-      '应为 `模块.上下文.类别.序号` → 字符串的扁平表。',
+      BootstrapTexts.get('kernelTexts.shapeHint'),
     );
     KernelTexts.data = raw;
     return raw;

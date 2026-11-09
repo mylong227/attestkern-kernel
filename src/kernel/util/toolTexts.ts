@@ -1,6 +1,7 @@
 import { builtinDefaults } from './builtinDefaults.ts';
 import { Shape } from './shapeGuard.ts';
 import { TextCatalog } from './textCatalog.ts';
+import { BootstrapTexts } from './bootstrapTexts.ts';
 
 /** 工具定义文案目录（`defaults/tool-texts.json`：工具名 → 描述）。 */
 export class ToolTexts {
@@ -16,7 +17,7 @@ export class ToolTexts {
     }
     const raw = builtinDefaults.json('tool-texts');
     if (!Shape.recordOf(Shape.isString)(raw)) {
-      throw new Error('内建工具文案形状不符：defaults/tool-texts.json（应为工具名 → 字符串）。');
+      throw new Error(BootstrapTexts.get('toolTexts.shapeMismatch'));
     }
     ToolTexts.data = raw;
     return raw;
@@ -31,7 +32,7 @@ export class ToolTexts {
   public static description(tool: string): string {
     const text = ToolTexts.load()[tool];
     if (text === undefined || text.trim() === '') {
-      throw new Error(`工具文案缺失：defaults/tool-texts.json 未定义 ${tool}`);
+      throw new Error(BootstrapTexts.get('toolTexts.missingTool', { tool }));
     }
     return text;
   }
@@ -49,7 +50,7 @@ export class ToolTexts {
     const key = `${tool}.${path}`;
     const text = ToolTexts.params[key];
     if (text === undefined || text.trim() === '') {
-      throw new Error(`工具参数文案缺失：defaults/tool-param-texts.json 未定义 ${key}`);
+      throw new Error(BootstrapTexts.get('toolTexts.missingParam', { key }));
     }
     return TextCatalog.replace(text, values);
   }
@@ -58,9 +59,7 @@ export class ToolTexts {
   private static loadParams(): Readonly<Record<string, string>> {
     const raw = builtinDefaults.json('tool-param-texts');
     if (!Shape.recordOf(Shape.isString)(raw)) {
-      throw new Error(
-        '内建工具参数文案形状不符：defaults/tool-param-texts.json（应为 tool.path → 字符串）。',
-      );
+      throw new Error(BootstrapTexts.get('toolTexts.paramShapeMismatch'));
     }
     return raw;
   }
