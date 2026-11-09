@@ -1256,6 +1256,8 @@
   "mcpMethodService.taskId.error.1": "tasks/* 需要非空 taskId",
   "mcpMethodService.cta.error.1": "MCP CTA 校验失败（{arg0}）：_meta.ctxIsolation 缺失或无效",
   "delegation.deny.text.1": "工具 {arg0} 不在当前委托令牌的 authority.scopes 内，已拒绝（委托链收窄）。",
+  "delegation.deny.text.2": "当前委托令牌的调用预算已耗尽（maxCalls），工具 {arg0} 已拒绝。",
+  "delegation.deny.text.3": "当前委托令牌验签/有效期校验失败，工具 {arg0} 已拒绝（fail-closed）。",
   "omniKernel.exportDisclosurePack.error.1": "createOmniKernel: 披露包需要回执签名器（receipts 开启且未设 sign:false）",
   "omniKernel.exportDisclosurePack.error.2": "createOmniKernel: exportDisclosurePack 需要至少一个会话的披露选择",
   "omniKernel.exportDisclosurePack.error.3": "createOmniKernel: 会话 {arg0} 没有事件，无法披露",

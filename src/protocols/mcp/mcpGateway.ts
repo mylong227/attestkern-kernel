@@ -291,8 +291,8 @@ export class McpGateway {
         continue;
       }
       const definition = mcpToolMapper.toDefinition({ ...descriptor, name: prefixed });
-      this.options.registry.register(definition, (call) =>
-        this.invoke(server, descriptor.name, call.id, call.arguments),
+      this.options.registry.register(definition, (call, context) =>
+        this.invoke(server, descriptor.name, call.id, call.arguments, context),
       );
       this.bridged.push({ name: prefixed, server: server.name });
     }
@@ -324,6 +324,7 @@ export class McpGateway {
    * @param remoteName 远端工具名（不带前缀）。
    * @param callId 本地调用 id。
    * @param args 工具实参。
+   * @param context 工具上下文（透传 CTA 信封）。
    * @returns 本地工具结果。
    */
   private async invoke(
@@ -331,13 +332,14 @@ export class McpGateway {
     remoteName: string,
     callId: string,
     args: Record<string, unknown>,
+    context: ToolContext,
   ): Promise<ToolResult> {
     const client = await this.clientFor(server);
     if (client === undefined) {
       return { callId, ok: false, error: KernelTexts.get('mcpGateway.invoke.error.1', { arg0: String(server.name) }) };
     }
     try {
-      const result = await client.callTool(remoteName, args);
+      const result = await client.callTool(remoteName, args, context.ctxIsolation);
       return McpGateway.toToolResult(callId, result);
     } catch (error) {
       // 调用可能已产生副作用 ⇒ 不重试；标记失效，下一次调用再重连。

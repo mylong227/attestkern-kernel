@@ -169,6 +169,8 @@ export class ConfigFactory {
       mcpTasks: partial.mcpTasks,
       mcpCta: partial.mcpCta,
       delegation: partial.delegation,
+      delegationSigner: partial.delegationSigner ?? seed.delegationSigner,
+      delegationPrincipal: partial.delegationPrincipal,
       budgetDegrade,
       goalMaxIterations,
       lsp,

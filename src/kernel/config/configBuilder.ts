@@ -329,6 +329,9 @@ export class ConfigBuilder {
       // 并把「不是内部或外部命令」误判成「隔离 shell 不可用」回传主代理（主代理照抄进最终答复）。
       // 只给环境段而不是整段编码 SOP：子代工具集是裁剪过的，整段 SOP 会指向它没有的工具。
       fragments: DefaultPromptFragments.environmentFragment(),
+      delegation: partial.delegation,
+      delegationSigner: partial.delegationSigner ?? this.buildIdentity(partial),
+      delegationPrincipal: partial.delegationPrincipal,
       subagent: {
         maxDepth: partial.subagentMaxDepth,
         maxConcurrency: partial.subagentConcurrency,

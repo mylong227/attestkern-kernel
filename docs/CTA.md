@@ -83,8 +83,15 @@ const kernel = await OmniKernel.create({
 - `OmniKernel.create({ config: { mcpCta: port } })` 自动注入到 `mcpServe`；
   `McpHttpAssemblyOptions.cta` / `McpServeOptions.cta` 也可手动注入。
 - 未注入端口 ⇒ 不检查 `_meta.ctxIsolation`（零行为变更，能力诚实）。
-- **诚实边界**：这是**服务端接收/校验**方向；内核作为 MCP **客户端**主动发送
-  `_meta.ctxIsolation` 的全链（连接器/gateway 透传）仍未接线，见 §6。
+- **诚实边界**：服务端接收/校验与**客户端主动发送**都已接线（见下）。
+
+### 5.1 客户端方向（内核作为 MCP 客户端）
+
+- `StepToolExecutor` 在 CTA 非 `off` 时为每个调用构建信封，放入
+  `ToolContext.ctxIsolation`；
+- `McpGateway` 把该上下文透传给 `McpClientPort.callTool(name, args, ctxIsolation)`；
+- `McpStatelessClient` / `McpClient` 将其写入 `_meta['io.modelcontextprotocol/ctxIsolation']`；
+- 判据：`tests/unit/mcpStatelessClient.test.ts` 的 `_meta.ctxIsolation` 用例。
 
 ## 6. 诚实边界
 

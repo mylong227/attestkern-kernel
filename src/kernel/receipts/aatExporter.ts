@@ -130,6 +130,24 @@ export class AatExporter {
       const projected = AatExporter.project(event, state);
       if (projected !== undefined) push(projected);
     }
+    if (options.reliability !== undefined) {
+      const summary = options.reliability;
+      push({
+        timestamp: summary.generatedAt,
+        actionType: 'lifecycle',
+        actionDetail: {
+          event: 'reliability_report',
+          digest: summary.digest,
+          sample_size: summary.sampleSize,
+          pass_at_1: summary.passAt1,
+          pass_at_k: summary.passAtK,
+          pass_all_k: summary.passAllK,
+          tokens_per_solved: summary.tokensPerSolved,
+        },
+        outcome: 'success',
+        recordPhase: 'post_execution',
+      });
+    }
     const sessionHash = AatExporter.hashOfRecords(records);
     push({
       timestamp: (options.now ?? new Date()).toISOString(),

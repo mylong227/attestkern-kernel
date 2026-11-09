@@ -19,6 +19,7 @@ import {
 } from './temporalFactGraph.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { log } from '../../util/logger.ts';
+import { MemoryGovernance } from './memoryGovernance.ts';
 
 /**
  * @beta
@@ -29,6 +30,8 @@ export interface FileLongTermMemoryOptions {
   readonly maxFacts?: number | undefined;
   /** 单次召回注入的 token 软预算（默认 4000；≤0 表示不限制，按 `字符数/4` 粗估）。 */
   readonly maxRecallTokens?: number | undefined;
+  /** 是否启用自动准入/来源哈希（缺省读 `OMNI_MEMORY_GOVERNANCE=1`）。 */
+  readonly governance?: boolean | undefined;
 }
 
 /**
@@ -71,6 +74,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
   private readonly maxFacts: number;
   /** 单次召回 token 预算（0 = 不限）。 */
   private readonly maxRecallTokens: number;
+  /** 是否启用自动准入/provenance（`options.governance` 或 `OMNI_MEMORY_GOVERNANCE=1`）。 */
+  private readonly governance: boolean;
 
   /**
    * @param path JSONL 存储文件路径。
@@ -94,6 +99,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     this.spacing = process.env['OMNI_MEMORY_FORGETTING'] === '1';
     this.maxFacts = Math.max(0, Math.floor(options.maxFacts ?? 2_000));
     this.maxRecallTokens = Math.max(0, Math.floor(options.maxRecallTokens ?? 4_000));
+    this.governance =
+      options.governance === true || process.env['OMNI_MEMORY_GOVERNANCE'] === '1';
     this.load();
   }
 
@@ -143,9 +150,18 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 无返回值。
    */
   public remember(fact: MemoryFact): void {
-    this.facts.push(fact);
+    const governed = this.governance ? this.governed(fact) : fact;
+    if (this.governance) {
+      const admission = MemoryGovernance.admit(governed, this.facts);
+      if (!admission.ok) {
+        throw new Error(
+          `MEMORY_REJECTED: ${String(admission.reason ?? 'unknown')}`,
+        );
+      }
+    }
+    this.facts.push(governed);
     this.dirty = true;
-    this.graph?.ingest(fact, this.clock());
+    this.graph?.ingest(governed, this.clock());
     // 容量淘汰会**整文件重写**（文件里已是权威事实集：本条可能被留下，也可能刚被淘汰）。
     // 2026-11-08 审计 P0：旧实现重写后又无条件 append，于是被淘汰的事实重启后复活、
     // 未淘汰的本条在文件里出现两遍（同 id 双份）。重写已落盘 ⇒ 本条不得再 append。
@@ -154,12 +170,29 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     }
     try {
       mkdirSync(dirname(this.path), { recursive: true });
-      appendFileSync(this.path, this.codec.encode(JSON.stringify(fact)) + '\n', 'utf8');
+      appendFileSync(this.path, this.codec.encode(JSON.stringify(governed)) + '\n', 'utf8');
     } catch (error) {
       // 内存态保留（进程内仍可用），但**必须留痕**：旧实现静默吞掉，于是 remember() 照常返回、
       // 调用方以为事实已持久化，重启后却查无此条（2026-09-26 审计 S26）。
       this.reportPersistFailure('append', error);
     }
+  }
+
+  /**
+   * 为事实补来源证据（自动治理模式；已有 provenance 不覆盖）。
+   * @param fact 待写入事实。
+   * @returns 带 provenance 的事实。
+   */
+  private governed(fact: MemoryFact): MemoryFact {
+    if (fact.provenance !== undefined) return fact;
+    return {
+      ...fact,
+      provenance: MemoryGovernance.provenanceOf({
+        text: fact.text,
+        sourceEventIds: [],
+        sourceTrust: fact.source === 'tool' ? 'tool' : 'consolidated',
+      }),
+    };
   }
 
   /**

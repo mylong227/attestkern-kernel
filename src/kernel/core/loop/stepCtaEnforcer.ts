@@ -10,11 +10,12 @@ import type {
   CtaMode,
   StepUpPort,
   StepUpReceipt,
+  TaintAttestation,
   ToolEffectClass,
 } from '../../../contracts/ports/security/contextTaint.ts';
 import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
-import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolResult, ToolContext } from '../../../contracts/ports/tool/tool.ts';
 
 /** 构造 CTA 执行器的依赖（全部由 StepToolExecutor 注入）。 */
 export interface StepCtaEnforcerOptions {
@@ -39,6 +40,8 @@ export class StepCtaEnforcer {
   private readonly stepUp: StepUpPort | undefined;
   private readonly signer: AgentIdentityPort | undefined;
   private taint: ContextTaint | undefined;
+  /** 最近一次为哪个调用构建了 CTA 信封（供 MCP 客户端透传）。 */
+  private lastAttestation: { readonly callId: string; readonly attestation: TaintAttestation } | undefined;
 
   /**
    * @param options 模式 / 审计链 / step-up 端口 / 签名身份。
@@ -57,6 +60,28 @@ export class StepCtaEnforcer {
    */
   public prepare(events: readonly SessionEvent[]): void {
     this.taint = this.mode === 'off' ? undefined : ContextTaint.fromEvents(events);
+  }
+
+  /**
+   * 取某次调用刚构建的 CTA 信封（MCP 客户端透传 `_meta.ctxIsolation`）。
+   * @param callId 工具调用 id。
+   * @returns 信封；`off` 或非本调用时为 undefined。
+   */
+  public attestationFor(callId: string): TaintAttestation | undefined {
+    return this.lastAttestation?.callId === callId
+      ? this.lastAttestation.attestation
+      : undefined;
+  }
+
+  /**
+   * 把本调用的 CTA 信封注入工具上下文（MCP 客户端透传用）。
+   * @param context 本步上下文。
+   * @param callId 工具调用 id。
+   * @returns 带信封的上下文；无信封时原样返回。
+   */
+  public withAttestation(context: ToolContext, callId: string): ToolContext {
+    const attestation = this.attestationFor(callId);
+    return attestation === undefined ? context : { ...context, ctxIsolation: attestation };
   }
 
   /**
@@ -123,7 +148,7 @@ export class StepCtaEnforcer {
     effectClass: ToolEffectClass,
     receipt: StepUpReceipt | undefined,
   ): void {
-    if (this.audit === undefined || this.taint === undefined) return;
+    if (this.taint === undefined) return;
     const stepUpReceiptHash =
       receipt === undefined ? undefined : this.sha256Jcs(receipt);
     const attestation = TaintAttestationBuilder.build({
@@ -134,6 +159,8 @@ export class StepCtaEnforcer {
       ...(stepUpReceiptHash !== undefined ? { stepUpReceiptHash } : {}),
       ...(this.signer !== undefined ? { signer: this.signer } : {}),
     });
+    this.lastAttestation = { callId: call.id, attestation };
+    if (this.audit === undefined) return;
     this.audit.append({
       kind: 'context_taint',
       at: new Date().toISOString(),

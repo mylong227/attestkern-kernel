@@ -1809,6 +1809,56 @@ const GATES = {
       };
     },
   },
+  'm43-cta-client': {
+    title: 'M43 CTA 客户端发送：执行器 → ToolContext.ctxIsolation → gateway → MCP _meta',
+    run() {
+      const context = read('src/contracts/ports/tool/tool/toolContext.ts');
+      const gateway = read('src/protocols/mcp/mcpGateway.ts');
+      const client = read('src/protocols/mcp/mcpStatelessClient.ts');
+      const test = read('tests/unit/mcpStatelessClient.test.ts');
+      return {
+        ok: context.includes('ctxIsolation?: TaintAttestation')
+          && gateway.includes('context.ctxIsolation')
+          && client.includes('META_CTX_ISOLATION')
+          && test.includes('_meta.ctxIsolation'),
+        detail: '执行器/网关/客户端三段透传判据在位',
+      };
+    },
+  },
+  'm43-delegation-auto': {
+    title: 'M43 委托自动签发 + 执行期验签 + maxCalls 扣减',
+    run() {
+      const runner = read('src/kernel/subagent/subagentRunner.ts');
+      const gate = read('src/kernel/core/loop/stepDelegationGate.ts');
+      const test = read('tests/contract/delegationWiring.test.ts');
+      return {
+        ok: runner.includes('DelegationChain.attenuate')
+          && runner.includes('DelegationChain.issueRoot')
+          && gate.includes('DelegationChain.verify')
+          && gate.includes('delegation.exhausted')
+          && test.includes('maxCalls'),
+        detail: '自动签发/验签/预算判据在位',
+      };
+    },
+  },
+  'm43-memory-auto': {
+    title: 'M43 记忆自动治理 + 可靠性报告入 AAT',
+    run() {
+      const memory = read('src/kernel/adapters/memory/fileLongTermMemory.ts');
+      const report = read('src/kernel/eval/reliabilityReport.ts');
+      const kernel = read('src/kernel/bootstrap/omniKernel.ts');
+      const exporter = read('src/kernel/receipts/aatExporter.ts');
+      return {
+        ok: memory.includes('governed(')
+          && memory.includes('MemoryGovernance.admit')
+          && report.includes('summaryForAat')
+          && kernel.includes('summaryForAat')
+          && exporter.includes('reliability_report')
+          && read('tests/contract/auditWiring.test.ts').includes('reliability_report'),
+        detail: '自动治理 + 报告入 AAT 判据在位',
+      };
+    },
+  },
 };
 
 /**

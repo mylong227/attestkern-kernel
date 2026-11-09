@@ -14,6 +14,7 @@ import type { McpInputHandler } from '../../src/contracts/ports/mcp/mcpInputHand
 import type { Transport } from '../../src/contracts/ports/server/transport.ts';
 import { McpProtocol } from '../../src/protocols/mcp/mcpProtocol.ts';
 import { McpStatelessClient } from '../../src/protocols/mcp/mcpStatelessClient.ts';
+import type { TaintAttestation } from '../../src/contracts/ports/security/contextTaint.ts';
 
 /** 一条出站请求（测试断言用）。 */
 interface SentRequest {
@@ -312,5 +313,29 @@ test('[mcp-stateless] resources/prompts/ping 映射到 v2 方法并归一结果'
     serverInfo: { name: 'srv', version: '1.0.0' },
   });
   assert.equal(await alive, true);
+  client.close();
+});
+
+test('mcp-stateless-client：callTool 把 CTA 信封写入 _meta.ctxIsolation', async () => {
+  const transport = new FakeMcpTransport();
+  const client = new McpStatelessClient({ transport });
+  const attestation: TaintAttestation = {
+    ctaVersion: '1.0',
+    invocationId: 'call-1',
+    parentTraceRef: 'call-1',
+    systemPromptDigest: 'a'.repeat(64),
+    dataPlaneMerkleRoot: 'b'.repeat(64),
+    taintLatticeLevel: 'UNTRUSTED_INGESTED',
+    toolEffectClass: 'STATE_MUTATING',
+    iat: 1_760_000_000,
+    exp: 1_760_000_060,
+  };
+  const pending = client.callTool('write_file', { path: 'a.ts' }, attestation);
+  const request = transport.lastRequest();
+  assert.equal(request?.method, McpProtocol.METHOD_TOOLS_CALL);
+  const meta = request?.params?.['_meta'] as Record<string, unknown> | undefined;
+  assert.deepEqual(meta?.[McpProtocol.META_CTX_ISOLATION], attestation);
+  transport.respond(request?.id ?? 1, { content: [{ type: 'text', text: 'ok' }], isError: false });
+  assert.equal((await pending).isError, false);
   client.close();
 });

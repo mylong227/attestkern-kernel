@@ -27,6 +27,7 @@ import type { CtaMode, StepUpPort } from '../security/contextTaint.ts';
 import type { McpTaskPort } from '../mcp/mcpTaskPort.ts';
 import type { McpCtaPort } from '../mcp/mcpCtaPort.ts';
 import type { DelegationToken } from '../runtime/delegation.ts';
+import type { AgentIdentityPort } from '../runtime/agentIdentity.ts';
 import type { ReasoningEffort } from '../model/reasoningEffort.ts';
 import type { EvolutionRlvrConfig } from './evolutionRlvrConfig.ts';
 import type { CapabilityConfig } from './capabilityConfig.ts';
@@ -199,6 +200,10 @@ export interface OmniHarnessConfig {
   readonly mcpCta?: McpCtaPort | undefined;
   /** 委托令牌（可选；子代理/工作流运行时注入后，工具层按 scope 再收窄）。 */
   readonly delegation?: DelegationToken | undefined;
+  /** 委托签名身份（自动签发子令牌/执行期验签用；缺省复用 `agentIdentity`）。 */
+  readonly delegationSigner?: AgentIdentityPort | undefined;
+  /** 自动签发根令牌的主体（缺省 `local`）。 */
+  readonly delegationPrincipal?: string | undefined;
   /** 长期记忆（#S28，默认开）：跨会话持久 fact 存储，落盘于 <workspace>/.omniharness/longterm/memory.jsonl；注入自定义实现则覆盖默认文件存储。 */
   readonly longTermMemory?: LongTermMemoryPort | undefined;
   /** 长期记忆落盘路径（#S28，默认 <workspace>/.omniharness/longterm/memory.jsonl）。 */

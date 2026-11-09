@@ -78,21 +78,21 @@ AAT 的 `delegation` 记录可携带 `parent_agent_id` / `child_agent_id` / `sco
 
 ## 5. 接线与边界
 
-**已接线**（M42）：
+**已接线**（M42/M43）：
 
 - `config.delegation`（`OmniHarnessConfig` / `OmniKernel.create`）→ `Agent` 把 token 放进
-  `ToolContext.delegation`；`StepToolExecutor` 在执行前检查 `call.name ⊆ authority.scopes`，
-  不覆盖即 `tool.delegation.denied`（fail-closed，回填 `tool_result`）。
+  `ToolContext.delegation`；`StepToolExecutor` 执行前做 **验签 + 有效期 + scope + maxCalls**：
+  - `delegationSigner` 存在时 `DelegationChain.verify` 失败即 `tool.delegation.invalid`；
+  - `call.name ⊆ authority.scopes` 不成立即 `tool.delegation.denied`；
+  - `maxCalls` 由 `Agent` 的 `DelegationUsage` 运行时扣减，超限即 `tool.delegation.exhausted`。
 - `SubagentRequest.delegation` → `SubagentRunner` → 子代 `ResolvedConfig.delegation` →
-  子代 `ToolContext`，因此子代理执行工具时同样受 scope 约束。
-- 判据：`tests/contract/delegationWiring.test.ts`（只给 `read_file` 的 token 调 `shell` → 拒绝）。
+  子代 `ToolContext`，因此子代理执行工具时同样受 scope/预算约束。
+- **自动签发**：`SubagentRunner` 在无显式 token 且配置了 `delegationSigner` 时自动签发：
+  - 有父令牌 → `attenuate`（scope 自动裁到父交集）；
+  - 无父令牌 → `issueRoot`（scope = 子代工具视图，principal = `delegationPrincipal` 或 `local`）。
+- 判据：`tests/contract/delegationWiring.test.ts`（scope 拒绝 + maxCalls 扣减）。
 
-**仍未做**：
+**仍保留**：
 
-- `SubagentRunner` / `delegate` 工具**自动签发**子令牌（当前由宿主/编排层把
-  `request.delegation` 传进来；没有签发者身份时内核不臆造 root token）；
-- 工具层只校验 scope，不再次验签（token 的签名/衰减在签发时由 `DelegationChain.attenuate`
-  校验；执行期信任 `ToolContext` 里的 token 来自受控运行时）；
-- 调用预算 `maxCalls` 的运行时扣减（当前只在链复核里比较上限，未逐次计数）。
-
-在自动签发/验签接线完成前，不要把「宿主传入 token」宣传成「所有子代理自动最小权限」。
+- 自动签发要求父/子使用同一 `delegationSigner`（跨 issuer 信任根尚未建模）；
+- 执行期验签只针对 `ToolContext` 里的 token，不额外检查外部信任根/吊销列表。

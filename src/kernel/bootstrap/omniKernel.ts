@@ -28,6 +28,7 @@ import type { Agent } from '../core/agent.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate.ts';
 import { AuditBundles } from '../receipts/auditBundle.ts';
 import { AatExporter } from '../receipts/aatExporter.ts';
+import { ReliabilityReports, type ReliabilityReport } from '../eval/reliabilityReport.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import { AuditDeliveries, type AuditDeliveryOptions } from '../receipts/auditDelivery.ts';
@@ -291,10 +292,15 @@ export class OmniKernel {
    *
    * @param sessionId 会话 id（必须有事件）。
    * @param directory 目标目录（缺省 `<workspace>/.omniharness/aat/<sessionId>`）。
+   * @param reliability 可靠性报告（可选；摘要作为 lifecycle 记录进入 AAT）。
    * @returns 文件路径、AAT 记录、摘要与复核结论。
    * @throws Error 会话无事件 / AAT 复核失败 / 落盘失败（fail-closed，不导出坏证据）。
    */
-  public async exportAat(sessionId: string, directory?: string): Promise<OmniKernelAatBundle> {
+  public async exportAat(
+    sessionId: string,
+    directory?: string,
+    reliability?: ReliabilityReport,
+  ): Promise<OmniKernelAatBundle> {
     const events = await this.agent.eventsOf(sessionId);
     if (events.length === 0) {
       throw new Error(KernelTexts.get('omniKernel.exportAat.error.1', { arg0: String(sessionId) }));
@@ -306,6 +312,9 @@ export class OmniKernel {
       agentVersion: API_VERSION,
       trustLevel: this.config.identity === undefined ? 'L0' : 'L1',
       ...(principal !== undefined ? { principal } : {}),
+      ...(reliability !== undefined
+        ? { reliability: ReliabilityReports.summaryForAat(reliability) }
+        : {}),
     });
     const verdict = AatExporter.verify(built.records, {
       requirePrincipal: principal !== undefined,

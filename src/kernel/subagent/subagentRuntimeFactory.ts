@@ -85,6 +85,12 @@ export class SubagentRuntimeFactory {
       // 误判成"隔离 shell 不可用"回传主代理。这里只透传组合根给的**运行环境段**（见端口注释）。
       fragments: ports.fragments,
       ...(ports.delegation !== undefined ? { delegation: ports.delegation } : {}),
+      ...(ports.delegationSigner !== undefined
+        ? { delegationSigner: ports.delegationSigner }
+        : {}),
+      ...(ports.delegationPrincipal !== undefined
+        ? { delegationPrincipal: ports.delegationPrincipal }
+        : {}),
     };
     return {
       config,

@@ -372,14 +372,8 @@ export class StepToolExecutor {
     // SEC-03：不可信来源片段进入写类工具参数 ⇒ enforce 时 fail-closed（shadow 只记录）。
     if (this.blockedByProvenance(call)) return false;
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
-    const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name);
-    if (delegationDenial !== undefined) {
-      return this.rejectWithPairing(
-        call,
-        KernelTexts.get('delegation.deny.text.1', { arg0: call.name }),
-        delegationDenial,
-      );
-    }
+    const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage);
+    if (delegationDenial !== undefined) return this.rejectWithPairing(call, StepDelegationGate.messageOf(delegationDenial, call.name), delegationDenial);
     // 审批 + 沙箱门禁（用户配置策略层）：native 与 JS 路径共用同一道门禁，
     // 保证 --approval / --sandbox 在两种后端下行为一致（修复 #66 旁路缺陷）。
     //
@@ -421,6 +415,7 @@ export class StepToolExecutor {
     // 走与门禁拒绝相同的配对兜底：补 tool_result，绝不留孤儿 tool_call。
     const acquired = await this.acquireResourceDomains(call, context);
     if (typeof acquired === 'boolean') return acquired;
+    const executionContext = this.cta.withAttestation(context, call.id);
     const hookContext = {
       sessionId: context.sessionId,
       toolName: call.name,
@@ -439,12 +434,12 @@ export class StepToolExecutor {
       // 效果日志：pre 钩子通过后、任何执行路径之前写 intent（崩溃恢复对账的起点）。
       effectId = this.effects.begin(call, context.sessionId);
       // FFI 热路径（#66）：pre 之后才真正执行；只接管 supports() 声明的语义等价工具。
-      const nativeOutcome = await this.runNativeIfEquivalent(call, context, hookContext);
+      const nativeOutcome = await this.runNativeIfEquivalent(call, executionContext, hookContext);
       if (nativeOutcome !== undefined) {
         this.effects.finish(effectId, nativeOutcome);
         return nativeOutcome;
       }
-      const result = await this.execution.execute(call, context);
+      const result = await this.execution.execute(call, executionContext);
       this.effects.finish(effectId, result.ok, result.error);
       // 先记录真实结果、再跑 post 钩子（2026-10-01 审计，与 native 路径对齐）：
       // 写类/副作用类工具走到这里时**副作用已经落地**（文件已写、命令已跑）；

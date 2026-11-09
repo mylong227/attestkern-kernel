@@ -1,4 +1,5 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
+import type { DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 
@@ -88,6 +89,8 @@ export class Agent implements AgentPort {
    * 每会话记录在回合结束即释放（不跨回合持有状态）。
    */
   private readonly longHorizon: LongHorizonCoordinator;
+  /** 委托调用预算（每个 Agent 一份；无 token 时 undefined）。 */
+  private readonly delegationUsage: DelegationUsage | undefined;
 
   public constructor(
     /** 运行时组合根：提供模型、工具、审批、沙箱、存储、事件总线等全部依赖。 */
@@ -113,6 +116,15 @@ export class Agent implements AgentPort {
     this.longHorizon = new LongHorizonCoordinator({
       workspaceRoot: runtime.config.workspaceRoot,
     });
+    this.delegationUsage =
+      runtime.config.delegation === undefined
+        ? undefined
+        : {
+            used: 0,
+            ...(runtime.config.delegation.authority.maxCalls !== undefined
+              ? { maxCalls: runtime.config.delegation.authority.maxCalls }
+              : {}),
+          };
   }
 
   /**
@@ -419,6 +431,12 @@ export class Agent implements AgentPort {
           workspaceRoot: this.runtime.config.workspaceRoot,
           ...(this.runtime.config.delegation !== undefined
             ? { delegation: this.runtime.config.delegation }
+            : {}),
+          ...(this.runtime.config.delegationSigner !== undefined
+            ? { delegationSigner: this.runtime.config.delegationSigner }
+            : {}),
+          ...(this.delegationUsage !== undefined
+            ? { delegationUsage: this.delegationUsage }
             : {}),
         });
       } catch (error) {

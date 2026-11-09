@@ -24,6 +24,7 @@ import {
 } from '../../src/index.ts';
 import { OmniKernel } from '../../src/embed.ts';
 import { AatExporter, type AuditEventPayload } from '../../src/receipts.ts';
+import { ReliabilityReports } from '../../src/eval.ts';
 
 const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'omni-aat-'));
 
@@ -130,10 +131,26 @@ test('audit-wiring：执行前决策记录 + AAT 导出复核', async () => {
       'CTA shadow 应写 context_taint 审计记录',
     );
 
-    const exported = await kernel.exportAat(result.sessionId, join(root, 'aat-export'));
+    const reliability = ReliabilityReports.build(
+      { runs: [{ ok: true, tokens: 100, wallMs: 10 }] },
+      new Date(),
+    );
+    const exported = await kernel.exportAat(
+      result.sessionId,
+      join(root, 'aat-export'),
+      reliability,
+    );
     assert.match(exported.digest, /^[0-9a-f]{64}$/u);
     assert.equal(exported.verdict.ok, true);
-    const onDisk = JSON.parse(await readFile(exported.aatPath, 'utf8')) as {
+    assert.ok(
+      exported.records.some(
+        (record) =>
+          record.actionType === 'lifecycle' &&
+          record.actionDetail['event'] === 'reliability_report' &&
+          record.actionDetail['digest'] === ReliabilityReports.digest(reliability),
+      ),
+      'AAT 应包含 reliability_report lifecycle 记录',
+    );    const onDisk = JSON.parse(await readFile(exported.aatPath, 'utf8')) as {
       sessionHash?: string;
       records?: readonly unknown[];
     };

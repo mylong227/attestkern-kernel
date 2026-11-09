@@ -12,6 +12,7 @@
  * 方法面与手写实现的公开面一一对应（initialize/listTools/callTool/…/close），
  * 语义契约见 `src/protocols/mcp/mcpClient.ts` 的既有 JSDoc，本端口只收口、不改语义。
  */
+import type { TaintAttestation } from '../security/contextTaint.ts';
 import type {
   McpCallToolResult,
   McpInitializeResult,
@@ -54,9 +55,14 @@ export interface McpClientPort {
    *
    * @param name 远端工具名（**不带**本地注册时加的服务器前缀）。
    * @param args 工具实参。
+   * @param ctxIsolation CTA 信封（可选；现代客户端写入 `_meta.ctxIsolation`）。
    * @returns 调用结果（isError=true 表示远端工具自身报告失败）。
    */
-  callTool(name: string, args: Record<string, unknown>): Promise<McpCallToolResult>;
+  callTool(
+    name: string,
+    args: Record<string, unknown>,
+    ctxIsolation?: TaintAttestation,
+  ): Promise<McpCallToolResult>;
 
   /**
    * 列举远端资源。

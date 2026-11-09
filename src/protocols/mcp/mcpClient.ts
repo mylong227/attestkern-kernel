@@ -12,6 +12,7 @@ import type {
   McpToolDescriptor,
 } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
+import type { TaintAttestation } from '../../contracts/ports/security/contextTaint.ts';
 import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
@@ -121,9 +122,19 @@ export class McpClient implements McpClientPort {
   }
 
   /** 调用远端工具。 */
-  public async callTool(name: string, args: Record<string, unknown>): Promise<McpCallToolResult> {
+  public async callTool(
+    name: string,
+    args: Record<string, unknown>,
+    ctxIsolation?: TaintAttestation,
+  ): Promise<McpCallToolResult> {
     log.debug('mcp.call_tool', { name });
-    const result = await this.request(McpProtocol.METHOD_TOOLS_CALL, { name, arguments: args });
+    const result = await this.request(McpProtocol.METHOD_TOOLS_CALL, {
+      name,
+      arguments: args,
+      ...(ctxIsolation !== undefined
+        ? { _meta: { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation } }
+        : {}),
+    });
     return this.asCallResult(result);
   }
 

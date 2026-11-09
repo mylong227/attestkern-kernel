@@ -1,4 +1,5 @@
 import type { ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
+import type { AatReliabilitySummary } from '../../contracts/ports/receipts/aat.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
 import type { TrustStore } from '../receipts/auditPack.ts';
 import { EnvelopeSignature, type EnvelopeSignatureVerdict } from '../receipts/envelopeSignature.ts';
@@ -89,6 +90,23 @@ export class ReliabilityReports {
    */
   public static digest(report: ReliabilityReport): string {
     return EnvelopeSignature.digest(report);
+  }
+
+  /**
+   * 投影为 AAT lifecycle 摘要（`exportAat` 使用）。
+   * @param report 报告。
+   * @returns AAT 摘要。
+   */
+  public static summaryForAat(report: ReliabilityReport): AatReliabilitySummary {
+    return {
+      generatedAt: report.generatedAt,
+      sampleSize: report.sampleSize,
+      passAt1: report.passAt1,
+      passAtK: report.passAtK,
+      passAllK: report.passAllK,
+      tokensPerSolved: report.tokensPerSolved,
+      digest: ReliabilityReports.digest(report),
+    };
   }
 
   /**

@@ -2,7 +2,7 @@
 
 > 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
 
-### Added（2026-11-09：M32–M42 审计 / 污点 / 授权 / 委托 / 效果日志 / Skills / MCP / 记忆治理，同版未发布）
+### Added（2026-11-09：M32–M43 审计 / 污点 / 授权 / 委托 / 效果日志 / Skills / MCP / 记忆治理 / 边界收口，同版未发布）
 
 - **M32 AAT 决策级审计**：新增 `audit` 事件类型 + `AuditRecorder`（prevHash 链，坏链 fail-closed）、
   `PolicySnapshotBuilder`（策略快照哈希写入 `RunManifest.policySnapshotHash`）、`AatExporter.build/verify`、
@@ -44,9 +44,17 @@
   `ToolContext.delegation`；`StepToolExecutor` 执行前按 `authority.scopes` 收窄，
   不覆盖即 `tool.delegation.denied`（fail-closed）。判据 `tests/contract/delegationWiring.test.ts`；
   文档 [docs/DELEGATION.md](docs/DELEGATION.md) §5。
+- **M43 边界收口**：
+  - CTA 客户端：`StepToolExecutor` 把信封放入 `ToolContext.ctxIsolation`，`McpGateway` 透传，
+    `McpStatelessClient`/`McpClient` 写 `_meta.ctxIsolation`；
+  - 委托：`SubagentRunner` 自动 `attenuate`/`issueRoot`，`StepDelegationGate` 执行期验签 +
+    `maxCalls` 扣减；
+  - 记忆：`FileLongTermMemory` 的 `governance`/`OMNI_MEMORY_GOVERNANCE=1` 自动 provenance/准入；
+    `exportAat(..., reliability)` 追加 `reliability_report` lifecycle 记录。
+  判据：`mcpStatelessClient` / `delegationWiring` / `memoryGovernance` / `auditWiring`。
 - **能力清单**：`capabilities().securityPosture` 如实报告注入 / 污点 / 意图 / CTA / 审批 / 沙箱 /
   RBAC / 自验证 / 回执签名；`docs/STANDARDS.md` 记录 AAT/WIMSE/MCP/Skills 的对齐状态与诚实边界。
-- **测试规模**：260 文件 / 1234 用例；`plan:check` 39 里程碑 / 99 判据。
+- **测试规模**：260 文件 / 1237 用例；`plan:check` 40 里程碑 / 102 判据。
 
 ### Added
 

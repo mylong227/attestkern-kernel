@@ -8,6 +8,8 @@ import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 
 import type { SubagentRequest, SubagentResult } from './subagentTypes.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
+import type { DelegationToken } from '../../contracts/ports/runtime/delegation.ts';
+import { DelegationChain } from '../security/delegationChain.ts';
 
 /**
  * @beta
@@ -35,10 +37,11 @@ export class SubagentRunner {
   public async run(request: SubagentRequest): Promise<SubagentResult> {
     const startedAt = Date.now();
     const bridge = new SubagentEventBridge();
+    const delegation = this.delegationFor(request);
     const runtime = subagentRuntimeFactory.build(
       {
         ...this.ports,
-        ...(request.delegation !== undefined ? { delegation: request.delegation } : {}),
+        ...(delegation !== undefined ? { delegation } : {}),
       },
       this.toolViewOf(request),
       bridge,
@@ -48,6 +51,41 @@ export class SubagentRunner {
     );
     const outcome = await new Agent(runtime).runTask(request.task);
     return this.resultOf(request, outcome, bridge, startedAt);
+  }
+
+  /**
+   * 为子代签发/衰减委托令牌。
+   *
+   * 规则：显式 `request.delegation` 优先；否则有签名身份时，有父令牌则 `attenuate`
+   * （scope 自动裁到父交集），无父令牌则 `issueRoot`（scope = 子代工具视图）。
+   * 没有身份时返回 undefined（不伪造 token）。
+   * @param request 子任务请求。
+   * @returns 子代令牌；未配置身份时为 undefined。
+   */
+  private delegationFor(request: SubagentRequest): DelegationToken | undefined {
+    if (request.delegation !== undefined) return request.delegation;
+    const signer = this.ports.delegationSigner;
+    if (signer === undefined) return undefined;
+    const names = this.toolViewOf(request).list().map((definition) => definition.name);
+    if (this.ports.delegation !== undefined) {
+      const parent = this.ports.delegation;
+      const scopes = names.filter((name) =>
+        DelegationChain.subsetOf([name], parent.authority.scopes),
+      );
+      return DelegationChain.attenuate(parent, {
+        agentId: 'subagent',
+        scopes,
+        parentSigner: signer,
+        childSigner: signer,
+      });
+    }
+    return DelegationChain.issueRoot({
+      principal: this.ports.delegationPrincipal ?? 'local',
+      agentId: 'subagent',
+      scopes: names,
+      ttlSeconds: 300,
+      signer,
+    });
   }
 
   /** 子代工具视图：白名单裁剪，并强制剔除全部**再派生入口**以杜绝递归。

@@ -15,6 +15,7 @@ import type { ToolResourceGatePort } from '../runtime/toolResourceGatePort.ts';
 import type { TodoPort } from '../runtime/todo.ts';
 import type { UserResponder } from '../runtime/userResponder.ts';
 import type { DelegationToken } from '../runtime/delegation.ts';
+import type { AgentIdentityPort } from '../runtime/agentIdentity.ts';
 
 /**
  * @beta
@@ -98,4 +99,8 @@ export interface SubagentPortsShape {
   readonly userResponder?: UserResponder | undefined;
   /** 委派令牌（可选；子代 runtime 注入到 ToolContext，工具层按 scope 收窄）。 */
   readonly delegation?: DelegationToken | undefined;
+  /** 委派签名身份（自动签发子令牌/执行期验签）。 */
+  readonly delegationSigner?: AgentIdentityPort | undefined;
+  /** 自动签发根令牌的主体。 */
+  readonly delegationPrincipal?: string | undefined;
 }

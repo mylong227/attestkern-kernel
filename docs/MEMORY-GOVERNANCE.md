@@ -67,8 +67,20 @@ ReliabilityReports.verify(signed, trustStore);   // ok / SIGNATURE_INVALID / UNP
 **诚实边界**：只汇总传入的 run；样本小就写小，不补零/不外推；`pass^k` 是「k 次全成功」，
 不是「平均成功率」；签名只证明报告未被改，不证明 run 本身没有作弊。
 
-## 3. 未完成
+## 3. 自动接线（M43）
 
-- `remember()` 自动准入/自动 provenance（当前显式调用，避免改变旧行为）；
-- 报告进入 `exportAat`/`exportAuditBundle` 的自动段（当前由宿主显式签名交付）；
-- 记忆召回质量回归门禁（LongMemEval 已在 `kernel/eval`，未并入本报告）。
+- `FileLongTermMemory` 新增 `governance` 选项（或 `OMNI_MEMORY_GOVERNANCE=1`）：
+  - `remember()` 自动补 provenance（`contentHash` + sourceTrust），**默认零行为变更**；
+  - 自动调用 `MemoryGovernance.admit`，空文本/非法重要度/重复/注入直接抛
+    `MEMORY_REJECTED: <reason>`（fail-closed）。
+- `ReliabilityReports.summaryForAat(report)` 生成 AAT 摘要；
+  `kernel.exportAat(sessionId, directory?, report)` 把 `reliability_report` lifecycle 记录
+  追加进 AAT（session_hash 覆盖该记录），可由 `AatExporter.verify` 复核。
+- 判据：`memoryGovernance.test.ts`（自动 provenance/重复/注入）+ `auditWiring.test.ts`
+  （AAT 含 reliability_report）。
+
+## 4. 未完成
+
+- 自动准入默认关闭（`governance` 显式开启），避免改变旧部署的写入语义；
+- 报告进入 `exportAuditBundle` 尚未自动；AAT 已支持显式传入；
+- 召回质量回归门禁（LongMemEval 已在 `kernel/eval`，未并入本报告）。

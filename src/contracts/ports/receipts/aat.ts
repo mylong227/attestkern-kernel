@@ -85,6 +85,18 @@ export interface AatVerdict {
   readonly sessionHash: string;
 }
 
+/** 可靠性报告投影（由 `ReliabilityReports.summaryForAat` 生成）。 */
+export interface AatReliabilitySummary {
+  readonly generatedAt: string;
+  readonly sampleSize: number;
+  readonly passAt1: number;
+  readonly passAtK: boolean;
+  readonly passAllK: boolean;
+  readonly tokensPerSolved: number | null;
+  /** 报告 JCS SHA-256（与报告本体可交叉复核）。 */
+  readonly digest: string;
+}
+
 /** 构建选项。 */
 export interface BuildAatOptions {
   /** Agent 身份 URI（缺省 `urn:agent:omniharness`）。 */
@@ -99,6 +111,8 @@ export interface BuildAatOptions {
   readonly idFactory?: (() => string) | undefined;
   /** 关闭记录的时钟（测试注入）。 */
   readonly now?: Date | undefined;
+  /** 可靠性报告摘要（可选；追加入 AAT lifecycle 记录）。 */
+  readonly reliability?: AatReliabilitySummary | undefined;
 }
 
 /** 构建结果。 */

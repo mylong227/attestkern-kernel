@@ -4,6 +4,7 @@ import { McpProtocol } from './mcpProtocol.ts';
 import type { McpTraceCarrier } from './mcpTraceContext.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 import type { McpInputHandler } from '../../contracts/ports/mcp/mcpInputHandler.ts';
+import type { TaintAttestation } from '../../contracts/ports/security/contextTaint.ts';
 import type {
   McpCallToolResult,
   McpClientCapabilities,
@@ -136,13 +137,26 @@ export class McpStatelessClient implements McpClientPort {
    * 调用工具（MRTR：`input_required` → 宿主回答 → 带 `inputResponses` + `requestState` 重试）。
    * @param name 工具名。
    * @param args 工具参数。
+   * @param ctxIsolation CTA 信封（可选；写入 `_meta.ctxIsolation`）。
    * @returns 调用结果。
    */
-  public async callTool(name: string, args: Record<string, unknown>): Promise<McpCallToolResult> {
-    let result = (await this.request(McpProtocol.METHOD_TOOLS_CALL, {
-      name,
-      arguments: args,
-    })) as McpCallToolResult & {
+  public async callTool(
+    name: string,
+    args: Record<string, unknown>,
+    ctxIsolation?: TaintAttestation,
+  ): Promise<McpCallToolResult> {
+    const extraMeta =
+      ctxIsolation === undefined
+        ? undefined
+        : { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation };
+    let result = (await this.request(
+      McpProtocol.METHOD_TOOLS_CALL,
+      {
+        name,
+        arguments: args,
+      },
+      extraMeta,
+    )) as McpCallToolResult & {
       resultType?: string;
       inputRequests?: unknown;
       requestState?: string;
@@ -161,7 +175,11 @@ export class McpStatelessClient implements McpClientPort {
         ...(responses !== undefined ? { inputResponses: responses } : {}),
         ...(result.requestState !== undefined ? { requestState: result.requestState } : {}),
       };
-      result = (await this.request(McpProtocol.METHOD_TOOLS_CALL, retry)) as McpCallToolResult & {
+      result = (await this.request(
+        McpProtocol.METHOD_TOOLS_CALL,
+        retry,
+        extraMeta,
+      )) as McpCallToolResult & {
         resultType?: string;
         inputRequests?: unknown;
         requestState?: string;
@@ -277,7 +295,11 @@ export class McpStatelessClient implements McpClientPort {
    * @param params 业务参数。
    * @returns 响应 result。
    */
-  private async request(method: string, params: Record<string, unknown>): Promise<unknown> {
+  private async request(
+    method: string,
+    params: Record<string, unknown>,
+    extraMeta?: Readonly<Record<string, unknown>>,
+  ): Promise<unknown> {
     if (this.closed) throw new Error(KernelTexts.get('mcpStatelessClient.request.error.1'));
     const requestId = this.nextId;
     this.nextId += 1;
@@ -294,7 +316,7 @@ export class McpStatelessClient implements McpClientPort {
         jsonrpc: '2.0',
         id: requestId,
         method,
-        params: { ...params, _meta: this.meta.build() },
+        params: { ...params, _meta: { ...this.meta.build(), ...(extraMeta ?? {}) } },
       } satisfies RpcMessage);
     });
     if (response.error !== undefined) {
