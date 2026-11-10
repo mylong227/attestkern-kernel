@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { ProvenanceIssuer } from '../../src/kernel/governance/provenanceIssuer.ts';
 import { HashChainPromotionLedger } from '../../src/kernel/evolution/hashChainPromotionLedger.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
+import { Jcs } from '../../src/kernel/receipts/jcs.ts';
 import type { ProvenanceCertificate } from '../../src/kernel/governance/provenanceIssuer.ts';
 import type { Skill } from '../../src/contracts/ports/skill/skill.ts';
 
@@ -268,6 +269,29 @@ test('H3 可复现：同输入两次出证逐字节一致（issuedAt 由调用�
     ProvenanceIssuer.verify(first, { trustedPublicKeys: [ISSUER.publicKeySsh()] }).ok,
     true,
   );
+});
+
+test('H3 规范化：证书经 JCS 化通道往返后验签仍通过（2026-11-11 审计 P1）', () => {
+  const ledger = makeLedger();
+  const signed = new ProvenanceIssuer(ledger).build({
+    packName: 'demo-pack',
+    issuedAt: '2026-10-04T00:00:00.000Z',
+    assets: [{ name: 'c' }],
+    identity: ISSUER,
+  });
+  // 模拟 JCS 化交付通道（AuditDeliveries / EnvelopeSignature.digest 同口径）：
+  // 逐层键序被重排后，收证方重建 canonical 必须与签发时逐字节一致。
+  const reparsed = JSON.parse(Jcs.serialize(signed)) as ProvenanceCertificate;
+  assert.notStrictEqual(
+    JSON.stringify(reparsed),
+    JSON.stringify(signed),
+    '前置：往返确有键序重排',
+  );
+  const verdict = ProvenanceIssuer.verify(reparsed, {
+    trustedPublicKeys: [ISSUER.publicKeySsh()],
+  });
+  assert.strictEqual(verdict.ok, true, verdict.problems.join('；'));
+  assert.strictEqual(verdict.signatureChecked, true);
 });
 
 /** 判据内部使用的可变视图（`readonly` 只约束正常路径；篡改判据需要写入）。 */

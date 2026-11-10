@@ -43,6 +43,15 @@ type AuthorizationEntry =
  */
 export class AuthorizationLedger {
   private readonly tokens = new Map<string, AuthorizationToken>();
+  /**
+   * 历史签发过的全部 authorizationId（含已消费/已过期清扫的）。
+   *
+   * 2026-11-11 审计 P1：过期令牌会被 `pruneExpired` 移出 `tokens`，若 `issue` 只查
+   * `tokens`，同一 decisionId 过期后可再次签发——文件里出现第二条 issue 行，下次
+   * `open()` 重放即抛 duplicate，整个台账永久打不开（fail-closed 变成拒绝服务）。
+   * 唯一性口径必须与重放口径一致：**签发过的 ID 永不重签**，过期只影响 consume 判定。
+   */
+  private readonly seenIds = new Set<string>();
   /** 每 N 次签发做一次过期清扫（摊还，避免每次 O(n) 扫描）。 */
   private issueSweepCount = 0;
 
@@ -76,6 +85,7 @@ export class AuthorizationLedger {
           );
         }
         ledger.tokens.set(entry.token.authorizationId, entry.token);
+        ledger.seenIds.add(entry.token.authorizationId);
         return;
       }
       if (entry.kind === 'consume') {
@@ -125,7 +135,9 @@ export class AuthorizationLedger {
    */
   public issue(request: AuthorizationIssueRequest): AuthorizationToken {
     const authorizationId = `auth:${request.decisionId}`;
-    if (this.tokens.has(authorizationId)) {
+    // 与重放口径同源：签发过的 ID 永不重签（含已过期/已消费的）——否则文件出现
+    // 第二条 issue 行，下次 open() 重放抛 duplicate，台账永久打不开。
+    if (this.seenIds.has(authorizationId)) {
       throw new AuthorizationLedgerError(`duplicate authorization: ${authorizationId}`);
     }
     const now = request.now ?? new Date();
@@ -139,6 +151,7 @@ export class AuthorizationLedger {
     };
     this.append({ kind: 'issue', token });
     this.tokens.set(authorizationId, token);
+    this.seenIds.add(authorizationId);
     this.issueSweepCount += 1;
     if (this.issueSweepCount % 256 === 0) {
       // 摊还清扫：过期令牌不再能通过任何校验，删出内存不影响正确性（文件仍保留）。

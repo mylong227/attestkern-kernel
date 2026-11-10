@@ -61,6 +61,12 @@ export type ReceiptProblemCode =
   | 'MALFORMED_PACK'
   /** 与调用方提供的可信摘要（条数/尾哈希）不符——检出尾截断/尾篡改。 */
   | 'EXPECTED_MISMATCH'
+  /**
+   * 回执载荷的 issuerId 与包级/调用方期望的 issuerId 不一致——重贴标签检出
+   * （2026-11-11 审计 P2：结构层此前不核对 issuer 身份标签，重贴标签的包可判
+   * 「结构完好」误导展示/归责层）。
+   */
+  | 'ISSUER_MISMATCH'
   /** 回执保留期已过（retentionUntil < 复核时刻）——保留承诺未兑现。 */
   | 'RETENTION_EXPIRED'
   /** counterparty_binding.envelope_hash 与调用方期望不符。 */

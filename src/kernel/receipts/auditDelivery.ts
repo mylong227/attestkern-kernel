@@ -239,9 +239,16 @@ export class AuditDeliveries {
         'AUDIT_DELIVERY_MALFORMED: ' + KernelTexts.get('auditDelivery.decode.error.9', { arg0: String(ErrorMessage.of(error)) }),
       );
     }
-    const digest = createHash('sha256')
-      .update(Buffer.from(Jcs.serialize(parsed), 'utf8'))
-      .digest('hex');
+    let canonicalBytes: Buffer;
+    try {
+      canonicalBytes = Buffer.from(Jcs.serialize(parsed), 'utf8');
+    } catch (error) {
+      // 深嵌套等 JCS 不可规范化的载荷：类型化失败（不可裸抛 JcsError 穿透类型面）。
+      throw new Error(
+        'AUDIT_DELIVERY_MALFORMED: ' + KernelTexts.get('auditDelivery.decode.error.12', { arg0: String(ErrorMessage.of(error)) }),
+      );
+    }
+    const digest = createHash('sha256').update(canonicalBytes).digest('hex');
     if (digest !== manifest.contentDigest) {
       throw new Error(
         'AUDIT_DELIVERY_DIGEST_MISMATCH: ' + KernelTexts.get('auditDelivery.decode.error.10'),
@@ -320,12 +327,23 @@ export class AuditDeliveries {
     const iv = body.subarray(0, IV_BYTES);
     const tag = body.subarray(IV_BYTES, IV_BYTES + AUTH_TAG_BYTES);
     const ciphertext = body.subarray(IV_BYTES + AUTH_TAG_BYTES);
-    const key = scryptSync(passphrase, salt, KEY_BYTES, {
-      N: kdf.N,
-      r: kdf.r,
-      p: kdf.p,
-      maxmem: KDF_MAXMEM,
-    });
+    // 2026-11-11 审计 P3：区间校验只保证 N/r/p 各自合法，128·N·r 仍可超 maxmem
+    // （如 N=2^20, r=8 ⇒ 1 GiB > 64 MiB）⇒ 原生 RangeError 裸抛。先做资源预检，
+    // scrypt 本体也收进 try，任何派生失败都归类型化 MALFORMED（未认证输入不例外）。
+    if (128 * kdf.N * kdf.r > KDF_MAXMEM) {
+      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + KernelTexts.get('auditDelivery.decrypt.error.6'));
+    }
+    let key: Buffer;
+    try {
+      key = scryptSync(passphrase, salt, KEY_BYTES, {
+        N: kdf.N,
+        r: kdf.r,
+        p: kdf.p,
+        maxmem: KDF_MAXMEM,
+      });
+    } catch {
+      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + KernelTexts.get('auditDelivery.decrypt.error.6'));
+    }
     try {
       const decipher = createDecipheriv('aes-256-gcm', key, iv);
       decipher.setAuthTag(tag);

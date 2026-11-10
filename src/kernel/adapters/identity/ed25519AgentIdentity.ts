@@ -15,6 +15,7 @@ import {
   type KeyObject,
 } from 'node:crypto';
 import type {
+  AgentAssertionVerifyOptions,
   AgentIdentityClaims,
   AgentIdentityConfig,
   AgentIdentityPort,
@@ -25,6 +26,9 @@ const KEY_DERIVATION_CONTEXT = 'omniharness-agent-identity-ed25519-v1';
 
 /** Ed25519 公钥原始字节长度。 */
 const ED25519_PUBLIC_BYTES = 32;
+
+/** 断言新鲜度缺省窗（±5 分钟；`maxAgeMs: 0` 显式关闭）。 */
+const AgentAssertionDefaultMaxAgeMs = 5 * 60 * 1000;
 
 /** 断言信封结构（base64url 序列化）。 */
 interface AgentAssertionEnvelope {
@@ -139,11 +143,20 @@ export class Ed25519AgentIdentity implements AgentIdentityPort {
   }
 
   /**
-   * 验一个任务断言信封：解码并验签，成功返回声明（runtime/task/时间戳）。
+   * 验一个任务断言信封：解码并验签 + **新鲜度校验**，成功返回声明（runtime/task/时间戳）。
+   *
+   * 2026-11-11 审计 P2：此前只验签不查时间戳——断言签名永不过期，截获一次即可
+   * 永久重放。现缺省 ±5 分钟时间窗（`maxAgeMs` 可调、`0` 显式关闭）；时间戳非法
+   * 或超窗一律 null（fail-closed），与验签失败同口径。
+   *
    * @param envelopeB64 base64url 编码的断言信封。
-   * @returns 验签通过的声明；格式非法/字段缺失/验签失败一律返回 null（fail-closed）。
+   * @param options 新鲜度选项（缺省 ±5 分钟；测试可注入 now）。
+   * @returns 验签通过的声明；格式非法/字段缺失/验签失败/超窗一律返回 null（fail-closed）。
    */
-  public verifyAssertion(envelopeB64: string): AgentIdentityClaims | null {
+  public verifyAssertion(
+    envelopeB64: string,
+    options?: AgentAssertionVerifyOptions,
+  ): AgentIdentityClaims | null {
     try {
       const envelope = JSON.parse(
         Buffer.from(envelopeB64, 'base64url').toString('utf8'),
@@ -160,6 +173,17 @@ export class Ed25519AgentIdentity implements AgentIdentityPort {
       const ok = this.verify(payload, envelope.signature);
       if (!ok) {
         return null;
+      }
+      const maxAgeMs = options?.maxAgeMs ?? AgentAssertionDefaultMaxAgeMs;
+      if (maxAgeMs > 0) {
+        const issuedAt = Date.parse(envelope.timestamp);
+        if (!Number.isFinite(issuedAt)) {
+          return null;
+        }
+        const drift = Math.abs((options?.now ?? new Date()).getTime() - issuedAt);
+        if (drift > maxAgeMs) {
+          return null;
+        }
       }
       return {
         agentRuntimeId: envelope.agent_runtime_id,

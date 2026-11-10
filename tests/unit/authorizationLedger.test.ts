@@ -132,3 +132,33 @@ test('授权台账：过期令牌不驻留内存，但文件历史完整保留�
   assert.match(text, /auth:dec:short/u, '过期令牌的签发历史仍完整留在文件里');
   assert.match(text, /auth:dec:long/u);
 });
+
+test('AuthorizationLedger：过期/清扫后同一 decisionId 永不重签（2026-11-11 审计 P1）', async () => {
+  const root = await workspace();
+  const path = AuthorizationLedger.pathFor(root, 'sess-5');
+  const issuedAt = new Date('2026-11-09T00:00:00.000Z');
+  const writer = AuthorizationLedger.open(path, () => issuedAt.getTime());
+  writer.issue({
+    decisionId: 'dec:short',
+    requestDigest: 'a'.repeat(64),
+    policySnapshotHash: 'b'.repeat(64),
+    ttlSeconds: 60,
+    now: issuedAt,
+  });
+  // 令牌过期并被清扫（consume 的 EXPIRED 分支 / 摊还清扫都会移出内存）后，
+  // 同一 decisionId 重签必须被拒——否则文件出现第二条 issue 行，下次 open() 重放
+  // 抛 duplicate，台账永久打不开。
+  assert.throws(
+    () => writer.issue({ ...request, decisionId: 'dec:short' }),
+    AuthorizationLedgerError,
+  );
+  // 跨重启重放（含过期清扫）后同样拒绝重签，且台账本身可正常打开。
+  const later = Date.parse('2026-11-09T00:05:00.000Z');
+  const reloaded = AuthorizationLedger.open(path, () => later);
+  assert.throws(
+    () => reloaded.issue({ ...request, decisionId: 'dec:short' }),
+    AuthorizationLedgerError,
+  );
+  const text = await readFile(path, 'utf8');
+  assert.equal(text.match(/"kind":"issue"/gu)?.length, 1, '文件只应有第一条 issue 行');
+});

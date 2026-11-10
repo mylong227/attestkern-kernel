@@ -70,7 +70,13 @@ export class SdkClient {
           onTimeout: (handlers) => handlers.reject?.(new Error(KernelTexts.get('sdkClient.response.text.1', { arg0: String(method) }))),
         },
       );
-      this.options.socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
+      // 2026-11-11 审计 P3：send 同步抛出时 pending 条目要立即摘除（否则滞留到超时）。
+      try {
+        this.options.socket.send(JSON.stringify({ jsonrpc: '2.0', id, method, params }));
+      } catch (error) {
+        this.pending.fail(id, error instanceof Error ? error : new Error(String(error)));
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
     });
     if (response.error !== undefined) {
       throw new Error(KernelTexts.get('sdkClient.call.error.1', { arg0: String(response.error.code), arg1: String(response.error.message) }));

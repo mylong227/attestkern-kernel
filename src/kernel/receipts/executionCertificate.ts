@@ -126,6 +126,11 @@ export class ExecutionCertificates {
     if (sessionId === undefined) {
       throw new Error(KernelTexts.get('executionCertificate.build.error.2'));
     }
+    // 2026-11-11 审计 P3：显式 sessionId 覆盖不得与事件流不一致——构造侧与 verify
+    // 侧（跨会话检出）同口径 fail-fast，不让坏证书流到签名之后才被发现。
+    if (firstSession !== undefined && firstSession !== sessionId) {
+      throw new Error(KernelTexts.get('executionCertificate.build.error.1'));
+    }
     const { root } = EventMerkle.build(events);
     return {
       version: 1,

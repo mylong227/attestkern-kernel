@@ -69,6 +69,8 @@ interface VerifyOneContext {
   readonly trustStore: TrustStore | undefined;
   /** TSA 信任输入（可选；不给则锚定只能到 `untrusted`）。 */
   readonly anchorTrust: Rfc3161TrustInput | undefined;
+  /** 期望签发方（可选；给出时逐条核对载荷 issuerId——重贴标签检出）。 */
+  readonly expectedIssuerId: string | undefined;
 }
 
 /** 单条回执内所有 anchor 的合并结论（私有，不进入契约面）。 */
@@ -197,6 +199,16 @@ export class AuditPacks {
     if (seq !== context.expectedSeq) {
       push('SEQ_GAP', KernelTexts.get('auditPack.verifyOne.text.1', { arg0: String(context.expectedSeq), arg1: String(seq) }));
     }
+    // 1b) 签发方标签（2026-11-11 审计 P2：合法链重贴 issuer 标签此前判「结构完好」）
+    if (context.expectedIssuerId !== undefined && receipt.payload.issuerId !== context.expectedIssuerId) {
+      push(
+        'ISSUER_MISMATCH',
+        KernelTexts.get('auditPack.verifyOne.detail.2', {
+          arg0: context.expectedIssuerId,
+          arg1: String(receipt.payload.issuerId),
+        }),
+      );
+    }
     // 2) 前驱链接
     const chainOk = receipt.payload.previousReceiptHash === context.previousHash;
     if (!chainOk) {
@@ -214,31 +226,39 @@ export class AuditPacks {
     let signatureChecked = false;
     let signatureValid: boolean | null = null;
     if (receipt.signature !== null) {
-      const publicKey = context.trustStore?.[receipt.signature.kid];
-      if (publicKey !== undefined) {
+      // alg 字段必须与实际验签算法一致（2026-11-11 审计 P3）：验签恒走 Ed25519，
+      // 声明 ES256 的信封不该被验过——算法标签不能形同虚设。
+      if (receipt.signature.alg !== 'EdDSA') {
         signatureChecked = true;
-        try {
-          const valid = Ed25519PublicKey.verifyMaterial(
-            Jcs.serialize(receipt.payload),
-            receipt.signature.value,
-            typeof publicKey === 'string' ? publicKey : Buffer.from(publicKey),
-          );
-          signatureValid = valid;
-          if (!valid) push('SIGNATURE_INVALID', KernelTexts.get('auditPack.verifyOne.text.4', { arg0: String(receipt.signature.kid) }));
-        } catch (error) {
-          signatureValid = false;
-          push(
-            'SIGNATURE_INVALID',
-            KernelTexts.get('auditPack.verifyOne.text.5', { arg0: String(ErrorMessage.of(error)) }),
-          );
-        }
+        signatureValid = false;
+        push('SIGNATURE_INVALID', KernelTexts.get('auditPack.verifyOne.text.7', { arg0: String(receipt.signature.alg) }));
       } else {
-        signatureValid = null;
-        problems.push({
-          code: 'UNPROVEN_ORIGIN',
-          seq,
-          detail: KernelTexts.get('auditPack.verifyOne.detail.1', { arg0: String(receipt.signature.kid) }),
-        });
+        const publicKey = context.trustStore?.[receipt.signature.kid];
+        if (publicKey !== undefined) {
+          signatureChecked = true;
+          try {
+            const valid = Ed25519PublicKey.verifyMaterial(
+              Jcs.serialize(receipt.payload),
+              receipt.signature.value,
+              typeof publicKey === 'string' ? publicKey : Buffer.from(publicKey),
+            );
+            signatureValid = valid;
+            if (!valid) push('SIGNATURE_INVALID', KernelTexts.get('auditPack.verifyOne.text.4', { arg0: String(receipt.signature.kid) }));
+          } catch (error) {
+            signatureValid = false;
+            push(
+              'SIGNATURE_INVALID',
+              KernelTexts.get('auditPack.verifyOne.text.5', { arg0: String(ErrorMessage.of(error)) }),
+            );
+          }
+        } else {
+          signatureValid = null;
+          problems.push({
+            code: 'UNPROVEN_ORIGIN',
+            seq,
+            detail: KernelTexts.get('auditPack.verifyOne.detail.1', { arg0: String(receipt.signature.kid) }),
+          });
+        }
       }
     }
     // 5) 锚定（合规档必填）：交给 Rfc3161Verifier 真实解析并验签。
@@ -508,6 +528,7 @@ export class AuditPacks {
         expectedSeq: i + 1,
         trustStore,
         anchorTrust,
+        expectedIssuerId: pack.issuerId,
       });
       verdicts.push(verdict);
       problems.push(...one);
@@ -640,6 +661,7 @@ export class AuditPacks {
           expectedSeq: count,
           trustStore,
           anchorTrust,
+          expectedIssuerId: issuerId,
         });
         one.problems.forEach(push);
         verdictCount += 1;

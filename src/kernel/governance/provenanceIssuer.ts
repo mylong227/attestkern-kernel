@@ -23,6 +23,7 @@
 import { log } from '../util/logger.ts';
 import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
+import { Jcs } from '../receipts/jcs.ts';
 import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 
@@ -312,11 +313,18 @@ export class ProvenanceIssuer {
 
   /**
    * 规范化证书正文（**排除签名字段自身**；固定键序，避免"自己签的自己验不过"）。
+   *
+   * 2026-11-11 审计 P1：此前顶层用 `JSON.stringify` 固定键序、`chain` 子对象原样透传
+   * （文档序）——证书经任何 JCS 化通道（`AuditDeliveries` / `EnvelopeSignature.digest`）
+   * 落盘/传输后键序被重排，收证方重算 `canonical()` 必然不同 ⇒ 验签必挂。
+   * 现改走内核 `Jcs`（RFC 8785，逐层键序）：规范化字节与传输层单一事实源同源，
+   * 键序无关。签名字节口径变更在案（当前无生产交付调用方，alpha 期一次性切换）。
+   *
    * @param certificate 证书
    * @returns 规范化 JSON
    */
   public static canonical(certificate: ProvenanceCertificate): string {
-    return JSON.stringify({
+    return Jcs.serialize({
       version: certificate.version,
       pack: { name: certificate.pack.name, issuedAt: certificate.pack.issuedAt },
       chain: certificate.chain,

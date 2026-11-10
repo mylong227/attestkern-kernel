@@ -78,6 +78,25 @@ test('空审计包：ok:false + EMPTY_PACK（空真值不得被读成「完好�
   assert.ok(verdict.problems.some((problem) => problem.code === 'EMPTY_PACK'));
 });
 
+test('重贴 issuer 标签：合法链换包级 issuerId ⇒ ISSUER_MISMATCH（2026-11-11 审计 P2）', async () => {
+  const receipts = await receiptsOf(2, 'issuer-real');
+  const relabeled = AuditPacks.verify({
+    issuerId: 'attacker-label',
+    exportedAt: '2026-11-08T00:00:00.000Z',
+    receipts,
+  });
+  assert.equal(relabeled.ok, false, '合法链重贴标签不得判结构完好');
+  assert.ok(relabeled.problems.some((problem) => problem.code === 'ISSUER_MISMATCH'));
+  // 对照：标签与载荷一致时无该问题码。
+  const honest = AuditPacks.verify({
+    issuerId: 'issuer-real',
+    exportedAt: '2026-11-08T00:00:00.000Z',
+    receipts,
+  });
+  assert.equal(honest.ok, true, JSON.stringify(honest.problems));
+  assert.ok(!honest.problems.some((problem) => problem.code === 'ISSUER_MISMATCH'));
+});
+
 test('空审计包（bundle）：ok:false + EMPTY_BUNDLE', () => {
   const verdict = AuditBundles.verify({
     version: 1,

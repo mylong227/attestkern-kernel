@@ -43,6 +43,12 @@ export interface ReceiptPolicyOptions {
   readonly expectedCounterpartyEnvelopeHash?: string | undefined;
   /** 多见证人 quorum（给出时逐条检查）。 */
   readonly witnessQuorum?: ReceiptWitnessQuorum | undefined;
+  /**
+   * TSA 信任输入（2026-11-11 审计 P2：此前未透传给 `AuditPacks.verify` 的第四参——
+   * 带 RFC 3161 锚定的包 compliant 恒 false，锚定永远停在 `ANCHOR_UNTRUSTED`）。
+   * 给出时结构层锚定结论即为真验证结果。
+   */
+  readonly anchorTrust?: Rfc3161TrustInput | undefined;
 }
 
 /**
@@ -65,7 +71,7 @@ export class ReceiptPolicy {
     expected?: AuditPackExpectation | SignedReceiptSummary,
     options: ReceiptPolicyOptions = {},
   ): AuditPackVerdict {
-    const base = AuditPacks.verify(pack, trustStore, expected);
+    const base = AuditPacks.verify(pack, trustStore, expected, options.anchorTrust);
     const now = (options.now ?? new Date()).getTime();
     const problems: ReceiptProblem[] = [...base.problems];
     const receipts = Array.isArray(pack.receipts) ? pack.receipts : [];

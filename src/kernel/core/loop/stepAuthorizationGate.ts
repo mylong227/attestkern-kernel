@@ -39,11 +39,18 @@ export class StepAuthorizationGate {
     policySnapshotHash: string,
   ): StepAuthorizationResult {
     if (decision !== 'allow' || this.ledger === undefined) return {};
-    const token = this.ledger.issue({
-      decisionId: `dec:${call.id}`,
-      requestDigest,
-      policySnapshotHash,
-    });
+    // 签发失败（重复 decisionId 重签 / 台账写失败）同样 fail-closed：给调用方
+    // 类型化拒绝码而不是裸抛——同 callId 二次签发正是单次授权语义要拦的路径。
+    let token;
+    try {
+      token = this.ledger.issue({
+        decisionId: `dec:${call.id}`,
+        requestDigest,
+        policySnapshotHash,
+      });
+    } catch {
+      return { denialCode: 'LEDGER_WRITE_FAILED' };
+    }
     try {
       const verdict = this.ledger.consume(
         token.authorizationId,
