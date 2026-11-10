@@ -118,7 +118,11 @@
 
 - **P0 `run_code` 恒失败**：补齐缺失的 Worker 入口 `codeSandboxWorker`（call/log/console 协议 +
   双层日志/输出预算）；`tests/unit/codeInterpreter.test.ts` 真跑程序与工具桥。
-- **内存有界化（信息不丢）**：`Bm25MemoryIndex`（4096 条 / 8 MiB 双预算，活动会话保留 +
+- **审计证据内存有界（信息不丢）**：`ReceiptChain` 持久化模式只留 256 条热回执，`append`
+  先写 JSONL 再推进链尾，`export()` 从存档重放全量并用「条数 + 链尾哈希」双校验拒绝残缺包；
+  `AuthorizationLedger` 流式重放并清理过期令牌（文件历史完整）；`memory_search` 无 `session`
+  时也逐会话扫描存档回退（索引淘汰不再漏召回）。
+- **其余内存预算（信息不丢）**：`Bm25MemoryIndex`（4096 条 / 8 MiB 双预算，活动会话保留 +
   指定会话存档回退 + resume 重放恢复）、`WorkbenchHub`（全局 20k 事件 + 256 会话 LRU，
   存档为事实源）、`WorkspaceFileCoordinator`（32 root LRU）、压缩摘要超 12K 字符时**全文外溢**
   （`spill_read` 可读回，不截断）、`EmbeddingContentCache`（8192 LRU + 失败代际清扫 + 构建串行化）、
