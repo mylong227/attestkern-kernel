@@ -131,6 +131,11 @@
   检查点每会话 50 label 上限、steering 64 条上限 + 回合收尾清理、OTLP 指标基数 2048、
   共享调度器 32、会话 GC 单文件 64 MiB；`EffectJournal` 改为分块流式重放（>8 MiB 不再拒绝
   resume，内存只留未完成 intent + 最近完成对）。
+- **机检与生命周期收尾（2026-11-10）**：`ProjectInstructions` 默认读取器先 stat（超预算跳过）；
+  `m4-gate-bypass` 按用例检查真实断言调用（空用例判红）；`docCountsCheck` 增加用例数上界
+  （虚报 999999 判红）；`OmniHarnessRuntime.dispose()` 幂等释放 LSP（`OmniKernel.close()` 调用，
+  直接 createRuntime 的嵌入方也能关）；`verifyBundle.mjs` 补 CLI 级回归（路径穿越/坏 JSON）；
+  `BrowserProcessQuery` 抽出进程过滤器与 CIM 解析，浏览器收尾判据从 grep 升级为行为断言。
 - **读前上限**：`view_image` 64 MiB、LSP didOpen/didChange 8 MiB、`patch_candidates` 8 MiB、
   watcher 增量路径按 `MAX_FILE_BYTES` 预检、PDF inflate 32 MiB、审计交付 gunzip 64 MiB。
 - **生命周期对称清理**：`Agent` open/build 失败回滚在跑登记与检查点事件源；看门狗超时摘 abort 监听；
