@@ -118,10 +118,13 @@
 
 - **P0 `run_code` 恒失败**：补齐缺失的 Worker 入口 `codeSandboxWorker`（call/log/console 协议 +
   双层日志/输出预算）；`tests/unit/codeInterpreter.test.ts` 真跑程序与工具桥。
-- **内存有界化**：`Bm25MemoryIndex`（4096 条 / 8 MiB 双预算 + FIFO）、`WorkbenchHub`（全局 20k 事件 +
-  256 会话 LRU）、`WorkspaceFileCoordinator`（32 root LRU）、压缩摘要种子 12K 裁剪、
-  `EmbeddingContentCache`（8192 LRU + 失败代际清扫 + 构建串行化）、检查点每会话 50 label 上限、
-  steering 队列 16 条上限 + 回合收尾清理、OTLP 指标基数 2048、共享调度器 32、会话 GC 单文件 64 MiB。
+- **内存有界化（信息不丢）**：`Bm25MemoryIndex`（4096 条 / 8 MiB 双预算，活动会话保留 +
+  指定会话存档回退 + resume 重放恢复）、`WorkbenchHub`（全局 20k 事件 + 256 会话 LRU，
+  存档为事实源）、`WorkspaceFileCoordinator`（32 root LRU）、压缩摘要超 12K 字符时**全文外溢**
+  （`spill_read` 可读回，不截断）、`EmbeddingContentCache`（8192 LRU + 失败代际清扫 + 构建串行化）、
+  检查点每会话 50 label 上限、steering 64 条上限 + 回合收尾清理、OTLP 指标基数 2048、
+  共享调度器 32、会话 GC 单文件 64 MiB；`EffectJournal` 改为分块流式重放（>8 MiB 不再拒绝
+  resume，内存只留未完成 intent + 最近完成对）。
 - **读前上限**：`view_image` 64 MiB、LSP didOpen/didChange 8 MiB、`patch_candidates` 8 MiB、
   watcher 增量路径按 `MAX_FILE_BYTES` 预检、PDF inflate 32 MiB、审计交付 gunzip 64 MiB。
 - **生命周期对称清理**：`Agent` open/build 失败回滚在跑登记与检查点事件源；看门狗超时摘 abort 监听；
