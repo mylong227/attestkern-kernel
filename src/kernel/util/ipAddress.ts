@@ -39,6 +39,12 @@ export class IpAddress {
       if (!/^\d{1,3}$/.test(part)) {
         return null;
       }
+      // 2026-11-11 审计 P2：前导零八位组按 inet_aton 是**八进制**（`0177` = 127），
+      // 本实现按十进制读会判成 177（公网）放行——SSRF 判定与真实解析分叉即绕过。
+      // 与 Web 十进制口径一致：拒绝多字节前导零（保留 "0" 本身）。
+      if (part.length > 1 && part.startsWith('0')) {
+        return null;
+      }
       const n = Number(part);
       if (n > 255) {
         return null;

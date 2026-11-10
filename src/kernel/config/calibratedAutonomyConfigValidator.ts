@@ -30,11 +30,11 @@ interface FactoryDefaults {
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/calibratedAutonomy.json', import.meta.url));
   if (!existsSync(file)) {
-    throw new Error('defaults/kernel/calibratedAutonomy.json 缺失');
+    throw new Error(KernelTexts.get('calibratedAutonomyConfigValidator.factory.error.1'));
   }
   const raw = JSON.parse(readFileSync(file, 'utf8')) as FactoryDefaults;
   if (raw.alpha === undefined || typeof raw.minCalibration !== 'number') {
-    throw new Error('defaults/kernel/calibratedAutonomy.json 形状非法');
+    throw new Error(KernelTexts.get('calibratedAutonomyConfigValidator.factory.error.2'));
   }
   return raw;
 })();

@@ -129,6 +129,13 @@ export class CircuitBreaker {
     return false;
   }
 
+  /** 归还半开探测名额（取消路径专用：不记成败，只放回探测槽）。 */
+  private releaseHalfOpenSlot(): void {
+    if (this.state === 'half-open') {
+      this.halfOpenInFlight = Math.max(0, this.halfOpenInFlight - 1);
+    }
+  }
+
   /** 记录一次成功：closed 清零连续失败；half-open 累计探测成功，达上限即复位为 closed。
    * @returns 无返回值。
    */
@@ -192,6 +199,11 @@ export class CircuitBreaker {
       // 冷却期的全拒绝——取消语义与故障语义在此必须分离。
       if (!CircuitBreaker.isCancellation(error)) {
         this.recordFailure();
+      } else {
+        // 2026-11-11 审计 P1：取消不计失败，但**半开探测名额必须归还**——否则默认
+        // halfOpenMaxProbes=1 下，一次「半开探测时用户按停止」就让 inFlight 永不归零，
+        // allowRequest 恒 false，熔断器对该依赖永久拒绝（活性故障）。
+        this.releaseHalfOpenSlot();
       }
       throw error;
     }

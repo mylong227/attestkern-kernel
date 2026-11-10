@@ -22,6 +22,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 import type { ToolIntentKind, ToolIntentRisk } from './toolIntentPolicy.ts';
 import { MUTATING_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { ToolIntentPolicy } from './toolIntentPolicy.ts';
@@ -48,7 +49,7 @@ const WEIGHTS = (() => {
     raw.kindWeights === undefined ||
     raw.riskAdder === undefined
   ) {
-    throw new Error('riskScorer.json 形状非法');
+    throw new Error(KernelTexts.get('toolRiskScorer.factory.error.1'));
   }
   return raw;
 })();

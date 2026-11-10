@@ -128,9 +128,6 @@ export class QuantileSketch {
   }
 
   /**
-   * 第一个 ≥ value 的下标。
-
-  /**
    * 当前样本数。
    * @returns 样本数。
    */
