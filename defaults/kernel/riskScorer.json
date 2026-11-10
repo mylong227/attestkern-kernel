@@ -1,0 +1,22 @@
+{
+  "base": 0.1,
+  "kindWeights": {
+    "read": 0,
+    "write": 0.35,
+    "delete": 0.5,
+    "exec": 0.5,
+    "network": 0.45,
+    "external_tool": 0.3,
+    "memory": 0.2,
+    "state": 0.25,
+    "unknown": 0.45
+  },
+  "riskAdder": {
+    "low": 0,
+    "medium": 0.1,
+    "high": 0.2
+  },
+  "mutating": 0.15,
+  "argsBreadth": 0.1,
+  "argsBreadthMaxKeys": 16
+}

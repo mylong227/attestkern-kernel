@@ -18,6 +18,7 @@ import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolRes
 import type { SessionRecorder } from './sessionRecorder.ts';
 import type { NativeToolRunner } from '../native/nativeBackend.ts';
 import type { ToolDiscoveryPort } from '../../contracts/ports/tool/toolDiscoveryPort.ts';
+import type { CalibrationFeed } from '../../contracts/ports/security/calibrationFeed.ts';
 import type { ToolInputSink } from '../../contracts/ports/tool/toolInputSink.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
 import type { CtaMode, StepUpPort } from '../../contracts/ports/security/contextTaint.ts';
@@ -53,6 +54,11 @@ export interface StepRunnerDeps {
    * 喂给它；压缩器读同一个实例的 factor 修正阈值。缺省 undefined ⇒ 行为不变。
    */
   readonly calibrator?: TokenEstimatorCalibrator | undefined;
+  /**
+   * 校准自主性观测口（M45，可选）：审批拒绝与执行结果都上报为校准单元
+   * （parse-error / 委托拒绝 / 取消等结构性路径不上报）。缺省 undefined ⇒ 零开销跳过。
+   */
+  readonly calibration?: CalibrationFeed | undefined;
   /** 额外常驻系统片段（可选）。 */
   readonly fragments?: readonly string[] | undefined;
   /** 工具钩子运行器（可选）：pre/post 拦截与审计。 */

@@ -435,6 +435,8 @@ export class StepToolExecutor {
     this.recordDecision(call, gated.decision, requestDigest, auth.token);
     const denied = gated.denial;
     if (denied !== undefined) {
+      // M45 校准观测：审批拒绝 = 不利样本（分数/效果类由观测口内部计算）。
+      this.deps.calibration?.observeCall(call, 1);
       return this.rejectWithPairing(call, denied.error ?? '', 'tool.denied');
     }
     if (auth.denialCode !== undefined) {
@@ -484,6 +486,9 @@ export class StepToolExecutor {
       }
       const result = await this.execution.execute(call, executionContext);
       this.effects.finish(effectId, result.ok, result.error);
+      // M45 校准观测：真实执行结果入校准集（parse-error / 门禁拒绝 / 委托拒绝等
+      // 结构性路径在更早分支返回，不经过这里——口径与 AutonomyCalibrator 头注一致）。
+      this.deps.calibration?.observeCall(call, result.ok ? 0 : 1);
       // 先记录真实结果、再跑 post 钩子（2026-10-01 审计，与 native 路径对齐）：
       // 写类/副作用类工具走到这里时**副作用已经落地**（文件已写、命令已跑）；
       // 若 post 钩子抛错走下方 catch，模型会看到「工具执行异常」并以过时假设重试，
@@ -714,6 +719,8 @@ export class StepToolExecutor {
     // 2026-11-11 审计 P2：native 路径与 JS 路径同为真实执行，毒工具连败口径必须一致
     // （此前 native 失败不计数——接管路径的连败永远触发不了改道提示）。
     this.poison.note(call.name, nativeResult.ok, nativeResult.error);
+    // M45 校准观测：native 执行结果同样入校准集（口径与 JS 路径一致）。
+    this.deps.calibration?.observeCall(call, nativeResult.ok ? 0 : 1);
     return nativeResult.ok;
   }
 

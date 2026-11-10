@@ -144,6 +144,9 @@ export class ConfigFactory {
       ...(attachmentSpiller !== undefined ? { attachmentSpiller } : {}),
       // 上下文与运行时旗标段（压缩三元组 / 原生记账 / live / 嵌入 / 进化 / SSRF / 遥测）。
       ...ConfigFactory.contextFlags(partial),
+      // M45 校准自主性：装饰器在 corePortsAssembler 装配（enabled 才有）；执行层经本字段
+      // 拿到观测口（审批拒绝/执行结果 → 校准单元）。缺省 undefined = off，零开销。
+      calibratedApproval: core.calibratedApproval,
       // 「声明式原样透传」的可选段（媒体 / RBAC / A2A / 决策引擎）：语义同构，集中一处见注释。
       // 这些段此前各自被漏透传过（`media` / `a2a` / `decisionEngine` 都真出过事），故显式成组。
       ...ConfigFactory.passthroughSections(partial),

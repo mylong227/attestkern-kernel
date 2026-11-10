@@ -2,6 +2,29 @@
 
 > 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
 
+### Added（2026-11-11：M45 校准自主性 / M46 GK 严格界——能力升级，同版未发布）
+
+- **M45 校准自主性（Conformal Risk Control 门禁层）**：`ConformalRiskCalibrator`（CRC 镜像公式，
+  可交换性下分布无关保证 `E[不利 ∧ 自动放行] ≤ α`）、`ToolRiskScorer`（确定性共形分数，权重
+  走 `defaults/kernel/riskScorer.json`）、`AutonomyCalibrator`（按效果类吸收校准单元 + 摘要
+  记忆化）、`CalibratedApprovalPort`（**唯一统计放权点**：校准充分且分数低于阈值直接放行，
+  其余逐字节透传内层——沙箱/计划/污点/委托/规则 deny 绝对面永不放松）。配置
+  `calibratedAutonomy`（缺省 off，`defaults/kernel/calibratedAutonomy.json` 出厂 α 预算），
+  `capabilities().securityPosture.calibratedAutonomy` 如实报告。判据
+  `tests/property/conformalRisk.property.test.ts`（公式对拍 / α 单调 / MC 有效性 / fail-closed）
+  + `tests/unit/calibratedAutonomy.test.ts`（5 例）；设计底稿 [docs/RESEARCH-2026-11E.md](docs/RESEARCH-2026-11E.md)。
+- **M46 GK01 全量分位数草图**：`quantileSketch.ts` 从工程变体升级为严格实现——摆动余量插入
+  维持 `max(g+Δ) ≤ 2εn` 不变式、摊销压缩、严格查询；**任意流任意查询秩误差 ≤ ⌊εn⌋**
+  （此前实测最坏 0.18n 且不声称界）。merge 被属性判据证伪（g 是秩空间记账非样本数），
+  按诚实纪律不进能力面、记录于 MATH §4。判据 `tests/property/gkQuantile.property.test.ts`
+  （6 族流逐秩对拍 / 确定性 / 2 万样本空间量级）。
+- **M45/M46 配套审计修复**：授权台账过期重签不再破坏重放（seenIds 单口径）；ProvenanceIssuer
+  签名域改走 Jcs（JCS 化通道往返后验签不再必挂）；AuditPacks 逐条核对 issuer 标签
+  （`ISSUER_MISMATCH`）；任务断言缺省 ±5 分钟新鲜度窗；ReceiptPolicy 透传 TSA 信任输入；
+  scrypt/JCS 深嵌套类型化失败；主循环配对兜底圈收口（authorize/recordDecision 抛错不再
+  让工具调用无声消失）+ 合成 tool call id 跨步唯一；KNOWN_KEYS 补齐 `rbac`/`plugin`
+  （文件层白名单不再拒绝已声明配置段）；worktree copy 路径段匹配；snapshot 读前 stat。
+
 ### Added（2026-11-10：M32–M44 审计 / 污点 / 授权 / 委托 / 效果日志 / Skills / MCP / 记忆治理 / 边界二轮，同版未发布）
 
 - **M32 AAT 决策级审计**：新增 `audit` 事件类型 + `AuditRecorder`（prevHash 链，坏链 fail-closed）、

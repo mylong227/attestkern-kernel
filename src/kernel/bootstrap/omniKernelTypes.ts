@@ -306,6 +306,8 @@ export interface OmniKernelCapabilities {
     readonly provenanceGuard: 'off' | 'shadow' | 'enforce';
     readonly intentPolicy: 'off' | 'shadow' | 'enforce';
     readonly ctaMode: 'off' | 'shadow' | 'enforce';
+    /** 校准自主性（M45）：'on' = 共形放权装饰器已装配（统计保证见 ConformalRiskCalibrator）。 */
+    readonly calibratedAutonomy: 'off' | 'on';
     readonly approval: string;
     readonly sandbox: string;
     readonly rbac: boolean;

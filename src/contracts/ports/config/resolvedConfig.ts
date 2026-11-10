@@ -31,6 +31,7 @@ import type { CapabilityStack } from './capabilityStack.ts';
 import type { PluginStackHandle } from '../plugin/pluginStack.ts';
 import type { MediaStack } from '../media/mediaStack.ts';
 import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
+import type { CalibrationFeed } from '../security/calibrationFeed.ts';
 
 /**
  * 已解析配置契约（端口注入版）。
@@ -44,6 +45,11 @@ import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
 export interface ResolvedConfig extends OmniHarnessConfig {
   /** 审批端口（#77 计划门禁 / 沙箱联动）。 */
   readonly approvals: ApprovalPort;
+  /**
+   * 校准放行端口（M45，`calibratedAutonomy.enabled` 时装配）：校准观测 + 放行证据源。
+   * 缺省 undefined（off）——执行层据此零开销跳过观测上报。
+   */
+  readonly calibratedApproval?: CalibrationFeed | undefined;
   /** 沙箱端口（命令执行隔离）。 */
   readonly sandbox: SandboxPort;
   /** 事件总线端口（跨组件事件广播，如回合级变更事件）。 */

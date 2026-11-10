@@ -1,0 +1,8 @@
+{
+  "alpha": {
+    "READ_ONLY": 0.05,
+    "STATE_MUTATING": 0.02,
+    "PRIVILEGED_ACTUATE": 0.01
+  },
+  "minCalibration": 30
+}

@@ -28,6 +28,7 @@ import { decisionEngineConfigValidator } from './decisionEngineConfigValidator.t
 import { mediaConfigValidator } from './mediaConfigValidator.ts';
 import { pluginConfigValidator } from './pluginConfigValidator.ts';
 import { interjectionConfigValidator } from './interjectionConfigValidator.ts';
+import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { McpAuthConfigValidator } from './mcpAuthConfigValidator.ts';
 import { TextBom } from '../util/textBom.ts';
@@ -508,6 +509,13 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   // 插话词表段（2026-11-07 配置化）：打断词 / 关联词 / 确认句正则 / 停用词 / 判定旋钮。
   // 出厂词表在 `defaults/interjection.json`；本键只承载用户覆盖（逐键替换，缺省回落出厂值）。
   'interjection',
+  // 校准自主性段（M45）：共形风险控制的 α 预算与最小校准量。缺省 off（放权是风险面）。
+  'calibratedAutonomy',
+  // 2026-11-11 审计 P1：`rbac` / `plugin` 在 FileConfig **声明**、两侧校验器**注册**、
+  // 组合根与信任闸**消费**，却唯独不在 KNOWN_KEYS——文件层白名单把它们当未知键整体
+  // 拒绝（「声明支持、校验拒绝」，与 plan/llamacpp 同型事故复发）。
+  'rbac',
+  'plugin',
 ]);
 
 /**
@@ -624,6 +632,12 @@ const fieldValidators = (): ReadonlyArray<(cfg: FileConfig) => void> => [
   // 静默用默认值顶替（空打断词表等于关掉「算了/停止」判定，用户会以为还在）。
   (cfg: FileConfig): void => {
     const message = interjectionConfigValidator.validate(cfg);
+    if (message !== undefined) throw new ConfigError(message);
+  },
+  // calibratedAutonomy 段（M45）：共形放权的 α 预算与最小校准量。α 越界/非法键一律拒绝——
+  // 放权面写错配置等于「以为有保证实际没有」，与 ssrfPolicy 同档严格。
+  (cfg: FileConfig): void => {
+    const message = CalibratedAutonomyConfigValidator.validate(cfg);
     if (message !== undefined) throw new ConfigError(message);
   },
 ];

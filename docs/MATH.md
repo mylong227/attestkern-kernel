@@ -13,7 +13,7 @@
 | 层级 | 含义 | 本仓现状 |
 | ---- | ---- | -------- |
 | **L3 形式证明** | 机器检查的定理（Coq/TLA+/Lean） | ❌ 未做（单人 10h/周预算下不现实） |
-| **L2 属性测试** | 对任意（带种子）输入断言代数性质 | ✅ `tests/property/`（13 文件 / 43 属性 / 固定 seed） |
+| **L2 属性测试** | 对任意（带种子）输入断言代数性质 | ✅ `tests/property/`（14 文件 / 47 属性 / 固定 seed） |
 | **L1 示例判据** | 具体用例 + 边界 | ✅ 各 `tests/unit` / `tests/contract` |
 
 **诚实边界**：
@@ -44,6 +44,7 @@
 | 执行图谱系 | `src/kernel/receipts/executionGraph.ts` | 节点证书自洽；委派边锚定父事件；单根/无环/单父；图签名 | `tests/property/executionGraph.property.test.ts` | O(n+e) |
 | 选择性披露包 | `src/kernel/receipts/disclosurePack.ts` | 随机子集 roundtrip 必过且按升序最小披露；任一披露事件篡改必红；前缀恰裁到最大绑定条数（最小且充分），裁剪过短必红 | `tests/property/disclosurePack.property.test.ts` | 构建 O(n)，验证 O(k·log n) |
 | GK 分位数草图 | `src/kernel/util/quantileSketch.ts` | 任意流（单调/随机/对抗/重复域）任意查询秩的真实秩误差 ≤ ε·n（对拍全量排序逐秩钉死）；同序列同输出；压缩真实生效（量级护栏） | `tests/property/gkQuantile.property.test.ts` | 插入摊销 O(1)+压缩，查询 O(|S|)，空间 O(ε⁻¹·log(εn)) |
+| CRC 放行阈值 | `src/kernel/security/conformalRiskCalibrator.ts` | 阈值公式与暴力对拍逐位一致；α↑ ⇒ τ̂ 不减；可交换性 MC 实测联合不利率 ≤ α（数量级护栏）；非法输入/预算不可达 fail-closed | `tests/property/conformalRisk.property.test.ts` | 每次校准 O(n·|grid|)，记忆化后摊还 O(1) |
 
 > 还有一批**契约级**确定性判据（不属于属性测试但同属数学性质）：
 > 压缩同输入同字节（`tests/contract/compactionDeterminism.test.ts`）、

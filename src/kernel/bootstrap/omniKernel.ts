@@ -502,6 +502,7 @@ export class OmniKernel {
         provenanceGuard: RuntimeFlags.fromProcess().provenanceGuard,
         intentPolicy: ToolIntentPolicy.modeFromEnv(),
         ctaMode: this.config.ctaMode ?? 'off',
+        calibratedAutonomy: this.config.calibratedApproval !== undefined ? 'on' : 'off',
         approval: this.runtime.approvals.name,
         sandbox: this.runtime.sandbox.name,
         rbac: this.config.rbac?.enabled === true,

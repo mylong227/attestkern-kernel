@@ -40,6 +40,7 @@ import type { LspServerConfig } from '../tool/lsp.ts';
 import type { ModelRouterConfig } from './modelRouterConfig.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 import type { InterjectionConfig } from './interjectionConfig.ts';
+import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
 
 /**
  * （P3）自验证回环配置：写源码后自动跑受限测试并回灌失败摘要。
@@ -340,6 +341,12 @@ export interface OmniHarnessConfig {
    * 迁移前逐字一致）。
    */
   readonly interjection?: InterjectionConfig | undefined;
+  /**
+   * 校准自主性（M45，缺省关）：开启后审批端口包一层共形风险控制装饰器——校准充分且
+   * 风险分低于阈值的审批升级直接放行（分布无关保证见 `ConformalRiskCalibrator`）。
+   * 绝对面（沙箱/计划/污点/委托/规则 deny）永不放松。缺省值在 `defaults/kernel/calibratedAutonomy.json`。
+   */
+  readonly calibratedAutonomy?: CalibratedAutonomyConfig | undefined;
   /**
    * (F3 RBAC-lite) 角色门禁：`{ enabled, role, roles? }`。
    *

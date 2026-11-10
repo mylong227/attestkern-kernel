@@ -219,7 +219,7 @@ kernel.capabilities().securityPosture.calibratedAutonomy   // 'off' | 'on'（如
 | R2 | 分层 α | 效果类独立校准集与独立 τ̂；互不串集（属性：改一类数据不影响另一类阈值） |
 | R3 | 放行点唯一 | CalibratedApprovalPort 是唯一放行装饰器；off / 校准不足 / r > τ̂ 全部逐字节透传内层端口（既有审批套件零回归） |
 | R4 | 绝对面不放松 | 沙箱拒绝 / plan 拦截 / provenance enforce / 委托拒绝 / 显式 deny 在 enabled=true 下行为不变（契约用例逐一钉死） |
-| R5 | 证据链 | 每次放行写 AAT decision（evaluatorId='conformal' + 阈值/α/校准摘要/特征）；auditWiring 契约断言字段齐全 |
+| R5 | 证据链 | ~~AAT decision 字段扩展~~ → **实施修正**：v1 证据面 = 结构化日志（`approval.conformal.relaxed`：分数/阈值/α/类/校准摘要）+ ToolGate 既有 approval request/answer 审计事件 + **阈值可由回执链离线重算**（校准单元全部来自回执事实）；AAT decision 记录的字段级扩展留待 auditRecords 后续里程碑（需 per-session recorder 管道，与放权逻辑解耦） |
 | R6 | 增量校准 | tool_result 失败（非策略拒绝）与审批 deny 按定义入集；parse-error/委托拒绝/取消不入集（单元判据） |
 | R7 | 配置链 | defaults/*.json 出厂值 + validator + configFactory 透传 + configError 缺省 false（同 ssrfPolicy 链路模板）；非法 α/阈值 → 校验红灯 |
 | R8 | 能力如实 | capabilities().securityPosture 报告 calibratedAutonomy 状态（off 缺省） |

@@ -21,7 +21,12 @@ import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { CorePorts } from '../../contracts/ports/config/corePorts.ts';
+import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
+import type { CalibrationFeed } from '../../contracts/ports/security/calibrationFeed.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
+import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
+import { CalibratedApprovalPort } from '../core/loop/stepCalibratedApproval.ts';
+import { AutonomyCalibrator } from '../security/autonomyCalibrator.ts';
 
 /** 原 `CorePorts` 声明已搬入 `ports/config/corePorts.ts`（G25 收尾，契约归 ports）；此处桶再导出保持公共 API 面不变。 */
 export type { CorePorts } from '../../contracts/ports/config/corePorts.ts';
@@ -52,6 +57,24 @@ export class CorePortsAssembler {
     // 需要黑名单口径的调用方显式传 `new PolicySandbox({ workspaceRoot })`。
     const sandbox = partial.sandbox ?? CorePortsAssembler.probeDefaultSandbox(partial.workspaceRoot);
     const approvals = configBuilder.buildApprovals(partial, sandbox);
+    // M45 校准自主性：enabled ⇒ 审批端口包一层共形放行装饰器（**唯一统计放权点**）。
+    // 缺省 off（放权是风险面，显式开启）；off/校准不足/超阈全部逐字节透传内层端口。
+    // 绝对面（沙箱/计划/污点/委托/规则 deny）在 ToolGate 其他门禁层，本层永不放松。
+    const calibrationConfig = CalibratedAutonomyConfigValidator.resolve(partial.calibratedAutonomy);
+    const calibratedApproval: CalibratedApprovalPort | undefined = calibrationConfig.enabled
+      ? new CalibratedApprovalPort(approvals, {
+          calibrator: new AutonomyCalibrator(
+            {
+              READ_ONLY: { alpha: calibrationConfig.alpha.READ_ONLY },
+              STATE_MUTATING: { alpha: calibrationConfig.alpha.STATE_MUTATING },
+              PRIVILEGED_ACTUATE: { alpha: calibrationConfig.alpha.PRIVILEGED_ACTUATE },
+            },
+            calibrationConfig.minCalibration,
+          ),
+          alphaOf: (effectClass) => calibrationConfig.alpha[effectClass],
+        })
+      : undefined;
+    const effectiveApprovals: ApprovalPort = calibratedApproval ?? approvals;
     const spill = configBuilder.buildSpill(partial);
     const spiller = new ToolResultSpiller(spill, {
       maxInlineBytes: partial.spillMaxInlineBytes ?? DEFAULT_SPILL_MAX_INLINE_BYTES,
@@ -75,7 +98,7 @@ export class CorePortsAssembler {
     return {
       ports: {
         sandbox,
-        approvals,
+        approvals: effectiveApprovals,
         spill,
         spiller,
         // 可观测性接线（OTLP）：设了 OTEL_EXPORTER_OTLP_ENDPOINT 才包一层 span 收集器，
@@ -102,6 +125,7 @@ export class CorePortsAssembler {
             ? undefined
             : configBuilder.buildHooks(turnDiffTracker, partial.workspaceRoot),
       },
+      calibratedApproval,
     };
   }
   /**
@@ -173,4 +197,6 @@ const DEFAULT_READ_FILE_PREVIEW_BYTES = 8 * 1024;
 export interface CorePortsAssembly {
   /** 并入 `ResolvedConfig` 的端口切片。 */
   readonly ports: CorePorts;
+  /** 校准放行端口（M45，`calibratedAutonomy.enabled` 时装配；缺省 undefined = off）。 */
+  readonly calibratedApproval: CalibrationFeed | undefined;
 }
