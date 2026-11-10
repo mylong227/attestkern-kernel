@@ -144,7 +144,6 @@ const harnessTextsShape = Shape.objectOf({
   }),
   compaction: Shape.objectOf({
     previousSection: Shape.isString,
-    previousTruncated: Shape.isString,
     goalSection: Shape.isString,
     historySection: Shape.isString,
     emptyNote: Shape.isString,

@@ -125,6 +125,7 @@ export class StepContextBuilder {
         previous,
         requestOverhead,
         forceCompaction,
+        this.deps.sessionId,
       );
       if (result.state !== undefined) {
         // 游标持久化：写回事件日志（system 事件），崩溃/重启后可恢复，跨步复用摘要。

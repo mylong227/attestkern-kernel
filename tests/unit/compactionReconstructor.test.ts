@@ -61,20 +61,14 @@ describe('CompactionReconstructor', () => {
     assert.notEqual(summary.trim(), '[历史已省略]');
   });
 
-  test('前置摘要种子有界：连续 40 轮增量重建不单调发散（2026-11-10 内存审计）', () => {
-    let summary = '【任务目标】把构建改成可复现的。' + 'old'.repeat(5_000);
-    assert.ok(summary.length > 12_000, '种子本身超过上限才进入裁剪路径');
-    for (let round = 0; round < 40; round += 1) {
-      summary = CompactionReconstructor.rebuild(
-        [msg('user', `第 ${String(round)} 轮补充约束 ${'y'.repeat(500)}`)],
-        summary,
-      );
-      assert.ok(
-        summary.length <= 20_000,
-        `第 ${String(round)} 轮摘要必须有界（实际 ${String(summary.length)}）`,
-      );
-    }
-    assert.match(summary, /前段摘要省略 \d+ 字/u, '裁剪必须如实标注省略量');
-    assert.match(summary, /任务目标/u, '头部（任务目标）必须保留');
+  test('前置摘要不截断：用户信息原样保留（2026-11-10 信息保全）', () => {
+    const previous = '【任务目标】把构建改成可复现的。' + 'old '.repeat(5_000);
+    const summary = CompactionReconstructor.rebuild(
+      [msg('user', '本轮补充约束：保留 Windows 路径')],
+      previous,
+    );
+    assert.ok(summary.includes(previous.trim()), '上一代摘要必须逐字保留，不得裁剪');
+    assert.ok(summary.includes('保留 Windows 路径'), '本轮 user 请求必须在摘要中');
+    assert.ok(!summary.includes('省略'), '不得出现任何省略/截断标记');
   });
 });

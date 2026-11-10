@@ -42,6 +42,8 @@ export class AgentCompactor {
       // T3.4 交接便签（2026-11-01）：压缩即重置——折叠摘要自动并入最新便签，
       // 与 scratchpad 工具（模型写入）构成完整的写入/读回闭环。
       scratchpad: runtime.config.scratchpad,
+      // 信息保全（2026-11-10）：上一代摘要超内联预算时全文外溢，内联只留 spill_read 句柄。
+      spill: runtime.config.spill,
       // 显式 `compactionMaxTokens` = 钉死预算 ⇒ 不传窗口；未配置时挂真实窗口（恒为正）。
       ...(runtime.config.compactionMaxTokens === undefined
         ? { contextWindowTokens: AgentCompactor.resolveContextWindow(runtime) }

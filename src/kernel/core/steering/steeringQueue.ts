@@ -37,7 +37,7 @@ export class SteeringQueue {
    * 对已结束/未在跑的会话 enqueue 会永久驻留。上限 + 回合收尾显式 `clear` 双保险；
    * 超限返回 false（调用方据此提示用户，不静默丢）。
    */
-  public static readonly MAX_PENDING_PER_SESSION = 16;
+  public static readonly MAX_PENDING_PER_SESSION = 64;
 
   /** 每会话待注入项（插入序）。 */
   private readonly queues = new Map<string, SteeringItem[]>();

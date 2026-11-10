@@ -1,10 +1,12 @@
 import {
   appendFileSync,
+  closeSync,
   existsSync,
   mkdirSync,
-  readFileSync,
-  statSync,
+  openSync,
+  readSync,
 } from 'node:fs';
+import { StringDecoder } from 'node:string_decoder';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { Jcs } from '../receipts/jcs.ts';
@@ -39,40 +41,40 @@ export class EffectJournalError extends Error {
  */
 export class EffectJournal {
   /**
-   * 日志文件字节上限（2026-11-10 内存审计）。
+   * 单行字节上限（1 MiB；2026-11-10 信息保全改造）。
    *
-   * 每个回合 `open()` 都会整读并全量重放日志，而写入是纯 append、无轮转：
-   * 文件长到几十 MB 时一次 resume 就是数百 MB 的「文本 + 行数组 + 对象」瞬时峰值。
-   * 8 MiB 覆盖正常会话（每工具调用约 300 字节 ⇒ 2.8 万次调用），超限 fail-closed
-   * 而不是整读后再发现。
+   * 日志文件本身**不再有总大小上限**（超限拒绝会让长会话无法 resume，等于用稳定性换内存）：
+   * 打开时按 64 KiB 分块流式重放，内存只保留「未完成 intent + 最近完成对」。单行 1 MiB
+   * 只用于识别损坏文件（正常条目 < 1 KiB），触发即 fail-closed。
    */
-  public static readonly MAX_BYTES = 8 * 1024 * 1024;
+  public static readonly MAX_LINE_BYTES = 1024 * 1024;
+
+  /**
+   * 内存中保留的「已完成 effect」对数（观测/reconcile 用；更早的仍在磁盘里）。
+   * 未完成 intent 永远保留（resume 对账必须看到它们）。
+   */
+  public static readonly MAX_COMPLETED_ENTRIES = 2048;
 
   private readonly intents = new Map<string, EffectIntent>();
   private readonly results = new Map<string, EffectResult>();
   /** toolCallId → intent（对账 O(1)；旧实现每次 reconcile 全表线性 find）。 */
   private readonly byToolCallId = new Map<string, EffectIntent>();
+  /** 已完成 effectId（插入序；超出 `MAX_COMPLETED_ENTRIES` 时淘汰最旧对）。 */
+  private readonly completedOrder: string[] = [];
 
   private constructor(private readonly path: string) {}
 
   /**
    * 打开（或创建）效果日志。
    * @param path JSONL 路径。
-   * @returns 日志实例（已载入既有条目）。
-   * @throws EffectJournalError 既有文件超限/有坏行/重复条目。
+   * @returns 日志实例（已流式载入既有条目）。
+   * @throws EffectJournalError 有坏行/超长行/重复条目。
    */
   public static open(path: string): EffectJournal {
     const journal = new EffectJournal(path);
     if (!existsSync(path)) return journal;
-    const size = statSync(path).size;
-    if (size > EffectJournal.MAX_BYTES) {
-      throw new EffectJournalError(
-        `effect journal too large (${String(size)} > ${String(EffectJournal.MAX_BYTES)}): ${path}`,
-      );
-    }
-    const text = readFileSync(path, 'utf8');
-    for (const line of text.split(/\r?\n/u)) {
-      if (line.trim() === '') continue;
+    EffectJournal.replay(path, (line) => {
+      if (line.trim() === '') return;
       let entry: EffectEntry;
       try {
         entry = JSON.parse(line) as EffectEntry;
@@ -82,8 +84,42 @@ export class EffectJournal {
       if (entry.kind === 'intent') journal.registerIntent(entry);
       else if (entry.kind === 'result') journal.registerResult(entry);
       else throw new EffectJournalError(`unknown effect entry kind in ${path}`);
-    }
+    });
     return journal;
+  }
+
+  /**
+   * 分块流式重放 JSONL（内存上限 = 单行 + 一条 OS 读缓冲）。
+   * @param path 日志路径。
+   * @param onLine 每行回调（不含行终止符）。
+   * @returns 无返回值。
+   * @throws EffectJournalError 单行超过 {@link EffectJournal.MAX_LINE_BYTES}。
+   */
+  private static replay(path: string, onLine: (line: string) => void): void {
+    const fd = openSync(path, 'r');
+    const buffer = Buffer.alloc(64 * 1024);
+    const decoder = new StringDecoder('utf8');
+    let carry = '';
+    try {
+      for (;;) {
+        const read = readSync(fd, buffer, 0, buffer.length, null);
+        if (read <= 0) break;
+        carry += decoder.write(buffer.subarray(0, read));
+        let newline = carry.indexOf('\n');
+        while (newline >= 0) {
+          onLine(carry.slice(0, newline).replace(/\r$/u, ''));
+          carry = carry.slice(newline + 1);
+          newline = carry.indexOf('\n');
+        }
+        if (Buffer.byteLength(carry, 'utf8') > EffectJournal.MAX_LINE_BYTES) {
+          throw new EffectJournalError(`effect journal line too long in ${path}`);
+        }
+      }
+      carry += decoder.end();
+      if (carry !== '') onLine(carry.replace(/\r$/u, ''));
+    } finally {
+      closeSync(fd);
+    }
   }
 
   /**
@@ -236,6 +272,19 @@ export class EffectJournal {
       throw new EffectJournalError(`duplicate result in journal: ${result.effectId}`);
     }
     this.results.set(result.effectId, result);
+    this.completedOrder.push(result.effectId);
+    // 已完成对只保留最近 N 条（2026-11-10）：未完成 intent 是 resume 对账必须看到的，
+    // 已完成的历史仍完整留在磁盘，内存不随会话工具调用总数增长。
+    while (this.completedOrder.length > EffectJournal.MAX_COMPLETED_ENTRIES) {
+      const oldest = this.completedOrder.shift();
+      if (oldest === undefined) break;
+      const intent = this.intents.get(oldest);
+      if (intent !== undefined) {
+        this.byToolCallId.delete(intent.toolCallId);
+        this.intents.delete(oldest);
+      }
+      this.results.delete(oldest);
+    }
   }
 
   private append(entry: EffectEntry): void {

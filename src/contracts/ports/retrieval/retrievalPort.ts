@@ -27,4 +27,22 @@ export interface RetrievalPort {
    * @returns 实际移除的文档数（可选实现可返回 0 表示「不追踪」）。
    */
   remove?(ids: readonly string[]): number;
+
+  /**
+   * 保留某会话的索引文档（**可选**；2026-11-10 信息保全）。
+   *
+   * 有界实现淘汰文档时不得丢掉「当前正在跑的会话」的历史——否则 `memory_search`
+   * 会在会话中途静默漏召回。调用点：`Agent` 在回合开始 retain、结束 release。
+   * 不支持保留的后端可省略（行为退化为纯有界缓存）。
+   * @param sessionId 会话标识。
+   * @returns 无返回值。
+   */
+  retainSession?(sessionId: string): void;
+
+  /**
+   * 释放会话保留（可选；与 {@link retainSession} 成对）。释放后该会话文档重新可淘汰。
+   * @param sessionId 会话标识。
+   * @returns 无返回值。
+   */
+  releaseSession?(sessionId: string): void;
 }

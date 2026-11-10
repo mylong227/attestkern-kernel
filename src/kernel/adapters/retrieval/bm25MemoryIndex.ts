@@ -70,6 +70,8 @@ export class Bm25MemoryIndex implements RetrievalPort {
   private totalChars = 0;
   /** 累计被预算淘汰的文档数（诊断/判据：只增不减）。 */
   private evictedCount = 0;
+  /** 保留中的活动会话（其文档不参与预算淘汰）。 */
+  private readonly activeSessions = new Set<string>();
   /** 惰性重建的 BM25 内核（首次检索或标记脏后重建）。 */
   private bm25: Bm25Index | undefined;
   /** 索引脏标记：docs 有新增而 bm25 尚未重建时为 true。 */
@@ -175,6 +177,30 @@ export class Bm25MemoryIndex implements RetrievalPort {
     return this.evictedCount;
   }
 
+  /**
+   * 保留某会话的文档（活动会话不参与淘汰；2026-11-10 信息保全）。
+   *
+   * 为什么需要：索引淘汰若把**正在跑的会话**历史删掉，`memory_search` 会在会话中途
+   * 静默漏召回——用户信息还在磁盘上，但模型读不到。活动会话改为只受自身历史长度约束；
+   * 会话结束（release）后其文档才重新进入可淘汰集合，再次 resume 时 SessionRecorder
+   * 会从存档重放并重新索引。
+   * @param sessionId 会话 id。
+   * @returns 无返回值。
+   */
+  public retainSession(sessionId: string): void {
+    this.activeSessions.add(sessionId);
+  }
+
+  /**
+   * 释放会话保留；其文档立即回到可淘汰集合（按预算触发淘汰）。
+   * @param sessionId 会话 id。
+   * @returns 无返回值。
+   */
+  public releaseSession(sessionId: string): void {
+    this.activeSessions.delete(sessionId);
+    this.trim();
+  }
+
   /** 全量重建次数（诊断用；增量追加不增加）。 */
   public get rebuilds(): number {
     return this.rebuildCount;
@@ -221,22 +247,25 @@ export class Bm25MemoryIndex implements RetrievalPort {
     }
     const targetDocs = Math.max(1, Math.floor(this.maxDocs * Bm25MemoryIndex.TRIM_RATIO));
     const targetChars = Math.max(1, Math.floor(this.maxChars * Bm25MemoryIndex.TRIM_RATIO));
-    let drop = 0;
+    // 只淘汰**非活动会话**的文档（2026-11-10 信息保全）：活动会话的历史是用户正在
+    // 使用的工作记忆，宁可暂时超预算，也不让它中途失忆。
+    const dropped = new Set<number>();
     let chars = this.totalChars;
-    // 受两条预算的**较严者**约束：任一超限都继续丢，但绝不丢到空。
-    while (
-      drop < this.docs.length - 1 &&
-      (this.docs.length - drop > targetDocs || chars > targetChars)
-    ) {
-      chars -= this.docs[drop]?.text.length ?? 0;
-      drop += 1;
+    for (let i = 0; i < this.docs.length; i += 1) {
+      const doc = this.docs[i];
+      if (doc === undefined) continue;
+      if (this.activeSessions.has(doc.sessionId)) continue;
+      if (this.docs.length - dropped.size <= targetDocs && chars <= targetChars) break;
+      if (this.docs.length - dropped.size <= 1) break; // 至少留一条（单条超大文档边界）
+      dropped.add(i);
+      chars -= doc.text.length;
     }
-    if (drop === 0) {
+    if (dropped.size === 0) {
       return;
     }
-    this.docs = this.docs.slice(drop);
+    this.docs = this.docs.filter((_, index) => !dropped.has(index));
     this.totalChars = chars;
-    this.evictedCount += drop;
+    this.evictedCount += dropped.size;
     this.reindexPositions();
     this.bm25 = undefined;
     this.dirty = true;

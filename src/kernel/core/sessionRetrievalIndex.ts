@@ -31,7 +31,7 @@ export class SessionRetrievalIndex {
    */
   public index(event: SessionEvent): void {
     if (this.retrieval === undefined) return;
-    const doc = SessionRetrievalIndex.docOf(event, this.seq);
+    const doc = SessionRetrievalIndex.docOfEvent(event, this.seq);
     if (doc === undefined) return;
     this.seq += 1;
     this.retrieval.index(doc);
@@ -62,7 +62,7 @@ export class SessionRetrievalIndex {
   private drop(dropped: readonly SessionEvent[]): void {
     if (this.retrieval === undefined || dropped.length === 0) return;
     const ids = dropped
-      .filter((event) => SessionRetrievalIndex.docOf(event, 0) !== undefined)
+      .filter((event) => SessionRetrievalIndex.docOfEvent(event, 0) !== undefined)
       .map((event) => event.id);
     if (ids.length === 0) return;
     if (this.retrieval.remove === undefined) {
@@ -93,7 +93,7 @@ export class SessionRetrievalIndex {
   private static countIndexable(events: readonly SessionEvent[]): number {
     let count = 0;
     for (const event of events) {
-      if (SessionRetrievalIndex.docOf(event, count) !== undefined) {
+      if (SessionRetrievalIndex.docOfEvent(event, count) !== undefined) {
         count += 1;
       }
     }
@@ -106,7 +106,7 @@ export class SessionRetrievalIndex {
    * @param seq 检索序号。
    * @returns 检索文档或 undefined。
    */
-  private static docOf(event: SessionEvent, seq: number): RetrievalDoc | undefined {
+  public static docOfEvent(event: SessionEvent, seq: number): RetrievalDoc | undefined {
     const payload = event.payload as Record<string, unknown>;
     let role: RetrievalRole | undefined;
     let text: string | undefined;

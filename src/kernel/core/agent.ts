@@ -423,6 +423,8 @@ export class Agent implements AgentPort {
       let opened: ReturnType<AgentSessionRuntime['open']> | undefined;
       try {
         opened = this.sessions.open(sessionId, recorder, eventLog);
+        // 信息保全：本回合的历史文档不参与检索索引淘汰（会话结束才释放）。
+        this.runtime.retrieval.retainSession?.(sessionId);
         const runner = this.buildTurnRunner(
           recorder,
           opened.entry.cancel,
@@ -483,6 +485,8 @@ export class Agent implements AgentPort {
         if (droppedSteering > 0) {
           log.warn('session.steering.dropped', { sessionId, count: droppedSteering });
         }
+        // 回合结束：本会话文档重新进入检索索引的可淘汰集合。
+        this.runtime.retrieval.releaseSession?.(sessionId);
       }
       // P1 进化闭环（可选、零破坏）：任务完成后若注入了 evolution 且 autoRun 开启，
       // 在 fail-closed 门禁下跑一轮 发现→评估→晋升。异常不影响主任务（fail-closed）。

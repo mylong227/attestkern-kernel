@@ -2,7 +2,7 @@
  * 效果日志：intent/result 追加、跨重启对账、幂等/不可幂等分类与坏行 fail-closed。
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, truncate, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -91,14 +91,51 @@ test('EffectJournal：重复 intent/result 与坏行均 fail-closed', async () =
   assert.throws(() => EffectJournal.open(broken), EffectJournalError);
 });
 
-test('日志超字节上限：open 在整读之前 fail-closed（2026-11-10 内存审计）', async () => {
+test('大日志流式重放：不因体积拒绝 resume，内存只保留未完成项与最近完成对（2026-11-10）', async () => {
   const root = await workspace();
-  const huge = join(root, 'huge.jsonl');
-  await writeFile(huge, '', 'utf8');
-  await truncate(huge, EffectJournal.MAX_BYTES + 1);
-  assert.throws(
-    () => EffectJournal.open(huge),
-    (error: unknown) =>
-      error instanceof EffectJournalError && /too large/u.test(error.message),
+  const path = EffectJournal.pathFor(root, 'sess-large');
+  const lines: string[] = [];
+  const total = EffectJournal.MAX_COMPLETED_ENTRIES + 500;
+  for (let i = 0; i < total; i += 1) {
+    const effectId = `e-${String(i)}`;
+    const toolCallId = `call-${String(i)}`;
+    lines.push(
+      JSON.stringify({
+        kind: 'intent',
+        effectId,
+        sessionId: 'sess-large',
+        toolCallId,
+        toolName: 'shell',
+        effectClass: 'at_most_once',
+        at: '2026-11-09T00:00:00.000Z',
+      }),
+      JSON.stringify({
+        kind: 'result',
+        effectId,
+        ok: true,
+        at: '2026-11-09T00:00:01.000Z',
+      }),
+    );
+  }
+  // 最后留一条未完成 intent：resume 对账必须看到它。
+  lines.push(
+    JSON.stringify({
+      kind: 'intent',
+      effectId: 'e-unfinished',
+      sessionId: 'sess-large',
+      toolCallId: 'call-unfinished',
+      toolName: 'shell',
+      effectClass: 'at_most_once',
+      at: '2026-11-09T00:00:02.000Z',
+    }),
+  );
+  await mkdir(join(root, '.omniharness', 'effects'), { recursive: true });
+  await writeFile(path, `${lines.join('\n')}\n`, 'utf8');
+
+  const reloaded = EffectJournal.open(path);
+  assert.equal(reloaded.reconcile('call-unfinished').state, 'unknown', '未完成 intent 必须保留');
+  assert.ok(
+    reloaded.entries().length <= EffectJournal.MAX_COMPLETED_ENTRIES * 2 + 1,
+    `内存条目必须有界（实际 ${String(reloaded.entries().length)}）`,
   );
 });

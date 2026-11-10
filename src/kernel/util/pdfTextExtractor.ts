@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
+import { KernelTexts } from './kernelTexts.ts';
 
 /**
  * PDF 文本提取（ACT-03，2026-10-20）。
@@ -58,6 +59,7 @@ export class PdfTextExtractor {
     const raw = buffer.toString('latin1');
     const parts: string[] = [];
     let totalChars = 0;
+    let truncated = false;
     const streamPattern = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
     let match: RegExpExecArray | null;
     while ((match = streamPattern.exec(raw)) !== null) {
@@ -74,12 +76,17 @@ export class PdfTextExtractor {
       const text = PdfTextExtractor.fromContentStream(data.toString('latin1'));
       if (text !== '') parts.push(text);
       totalChars += text.length;
-      if (totalChars > PdfTextExtractor.MAX_OUTPUT_CHARS) break;
+      if (totalChars > PdfTextExtractor.MAX_OUTPUT_CHARS) {
+        truncated = true;
+        break;
+      }
     }
-    return parts
+    const body = parts
       .join('\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
+    // 截断必须显式告知（2026-11-10 信息保全）：宁可多一行标记，不让调用方把截断当全文。
+    return truncated ? body + KernelTexts.get('pdfTextExtractor.extract.text.1') : body;
   }
 
   /**

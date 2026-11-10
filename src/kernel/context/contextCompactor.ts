@@ -2,12 +2,14 @@ import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
 import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts';
+import type { SpillPort } from '../../contracts/ports/memory/spill.ts';
 import { TokenEstimator, type TokenAccountableMessage } from './tokenEstimator.ts';
 import { ContextImageBudget } from './contextImageBudget.ts';
 import type { TokenEstimatorCalibrator } from './tokenEstimatorCalibrator.ts';
 import { DeterministicCompressor } from './deterministicCompressor.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import { log } from '../util/logger.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { CompactionComposer } from './compactionComposer.ts';
 import { CompactionReconstructor } from './compactionReconstructor.ts';
 import { CompactionStateAudit } from './compactionStateAudit.ts';
@@ -64,6 +66,13 @@ export interface CompactionOptions {
    * 使「进行到哪/下一步」的工作记忆跨压缩存活。此前便签只有工具入口、没有自动消费点。
    */
   readonly scratchpad?: ScratchpadPort | undefined;
+  /**
+   * 外溢端口（2026-11-10 信息保全）：上一代摘要超过内联预算时，**全文写入外溢后端**
+   * （`spill_read` 可读回），内联只留定位句柄。为什么不截断：摘要里的任务目标/约束/
+   * 结论是用户信息，静默裁掉等于让模型永久失忆；外溢让「上下文有界」与「信息不丢」
+   * 同时成立。缺省 undefined ⇒ 不做外溢（宁可摘要长，也不丢字）。
+   */
+  readonly spill?: SpillPort | undefined;
 }
 
 /**
@@ -142,6 +151,14 @@ export const COMPACTION_MARKER = 'OMNI_COMPACTION_V1';
 
 /** 上下文压缩器：超预算时把较早历史折叠为摘要，保留最近消息（无模型则退化为截断）。 */
 export class ContextCompactor {
+  /**
+   * 上一代摘要的内联字符上限（2026-11-10 信息保全改造）。
+   *
+   * 超限不是截断，而是把全文写入 `SpillPort` 并在内联摘要里留 `spill_read` 句柄；
+   * 无外溢通道时保留原文（宁可上下文偏大，也不丢用户信息）。
+   */
+  public static readonly MAX_INLINE_SEED_CHARS = 12_000;
+
   private readonly estimator = new TokenEstimator();
   /** 确定性无损收缩器（无状态，可安全复用）。 */
   private readonly shrinker = new DeterministicCompressor();
@@ -410,6 +427,8 @@ export class ContextCompactor {
     state?: CompactionState,
     overhead?: RequestOverhead,
     force = false,
+    /** 会话 id（外溢上一代摘要用；缺省时不做外溢，信息不丢）。 */
+    sessionId?: string,
   ): Promise<CompactionResult> {
     // 图片的视觉 token 无法从 base64 反推（TokenEstimator 只记信封），但它在真实窗口里的占用
     // 是确定的：按保守常数从预算里扣掉，避免「本地算 83k、provider 报 120k」时才发现超窗。
@@ -460,7 +479,7 @@ export class ContextCompactor {
     if (head.length === 0 || !ContextCompactor.hasFoldableConversation(head)) {
       return this.compactWithoutHead(messages, head, budget);
     }
-    const folded = await this.summarizeFolded(messages, state, head, headEnd, budget);
+    const folded = await this.summarizeFolded(messages, state, head, headEnd, budget, sessionId);
     return this.finishCompaction(folded, tail, pinned, budget, signals);
   }
 
@@ -502,20 +521,25 @@ export class ContextCompactor {
    * @param head 被折叠的消息段。
    * @param headEnd 折叠边界（写进游标）。
    * @param budget 可用消息预算（台账加不加由它定）。
+   * @param sessionId 会话 id（外溢上一代摘要用）。
    * @returns 摘要、降级标记（恒 false，保留字段以兼容调用方）、状态审计与写回游标。
    */
-  private summarizeFolded(
+  private async summarizeFolded(
     messages: readonly ModelMessage[],
     state: CompactionState | undefined,
     head: readonly ModelMessage[],
     headEnd: number,
     budget: number,
-  ): FoldedSummary {
+    sessionId: string | undefined,
+  ): Promise<FoldedSummary> {
     // F6：游标覆盖的前缀仍完整时，用「已有摘要 + 新增段」做增量重建，而不是把整段
     // head 再摘录一遍。前缀漂移/游标无效时退回全量重建（正确性优先）。
     const { seed, fresh } = this.resolveSummarySeed(messages, state, head, headEnd);
+    // 信息保全（2026-11-10）：上一代摘要超内联预算时全文外溢、内联只留句柄；
+    // 绝不静默截断用户信息。无外溢通道时原样保留（宁可上下文大一点）。
+    const inlineSeed = await this.inlineSeedOf(seed, sessionId);
     // 确定性重建 + 交接便签（T3.4 消费点）：便签并入预算口径，工作记忆跨压缩存活。
-    const rawSummary = CompactionReconstructor.rebuild(fresh, seed);
+    const rawSummary = CompactionReconstructor.rebuild(fresh, inlineSeed);
     const handoff = this.options.scratchpad?.latest();
     const withHandoff =
       handoff !== undefined && handoff.text.trim() !== ''
@@ -531,6 +555,40 @@ export class ContextCompactor {
       summary,
     };
     return { summary, degraded: false, stateAudit, newState };
+  }
+
+  /**
+   * 上一代摘要的内联形态：超预算则全文外溢、返回可读回的句柄文本。
+   *
+   * 关键纪律：外溢失败/未配置时**返回原文**——内存压力不得以丢用户信息为代价；
+   * 摘要长度在此情况下继续增长是已知的、诚实接受的代价。
+   * @param seed 上一代摘要（可能已含更早的句柄引用）。
+   * @param sessionId 会话 id（外溢分区）。
+   * @returns 内联种子文本。
+   */
+  private async inlineSeedOf(
+    seed: string | undefined,
+    sessionId: string | undefined,
+  ): Promise<string | undefined> {
+    if (seed === undefined || seed.length <= ContextCompactor.MAX_INLINE_SEED_CHARS) {
+      return seed;
+    }
+    const spill = this.options.spill;
+    if (spill === undefined || sessionId === undefined) return seed;
+    try {
+      const handle = await spill.spill(seed, sessionId);
+      return KernelTexts.get('contextCompactor.seedSpillRef.text.1', {
+        arg0: handle.id,
+        arg1: String(seed.length),
+      });
+    } catch (error) {
+      log.warn('compaction.seed_spill.failed', {
+        sessionId,
+        chars: seed.length,
+        error: ErrorMessage.of(error),
+      });
+      return seed;
+    }
   }
 
   /**

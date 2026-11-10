@@ -354,7 +354,7 @@ export class ConfigToolRegistry {
     const searchTool = new ToolSearchTool(toolIndex, discovery, () => registry.list());
     registry.register(searchTool.definition, (call, ctx) => searchTool.handle(call, ctx));
     // #M2 会话检索：memory_search 对会话历史事件做 BM25 检索（事件由记录器索引进 retrieval）。
-    const memoryTool = new MemorySearchTool(retrieval);
+    const memoryTool = new MemorySearchTool(retrieval, seed.storage);
     registry.register(memoryTool.definition, (call, ctx) => memoryTool.handle(call, ctx));
     return toolIndex;
   }

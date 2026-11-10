@@ -5,7 +5,12 @@ import type {
   ToolDefinition,
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
-import type { RetrievalPort } from '../../../../contracts/ports/retrieval.ts';
+import type { RetrievalPort, RetrievalHit } from '../../../../contracts/ports/retrieval.ts';
+import type { StoragePort } from '../../../../contracts/ports/memory/storage.ts';
+import { SessionRetrievalIndex } from '../../../core/sessionRetrievalIndex.ts';
+import { Bm25Index } from '../../../search/bm25Index.ts';
+import { log } from '../../../util/logger.ts';
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { KernelTexts } from '../../../util/kernelTexts.ts';
@@ -43,8 +48,13 @@ export class MemorySearchTool {
 
   /**
    * @param retrieval 会话历史检索端口（BM25 打分与命中片段均由它提供）。
+   * @param storage 会话存档（可选；用于「索引已按预算淘汰」时的**指定会话回退检索**）。
+   *   没有它时索引外溢/淘汰的旧历史无法被本工具召回（事件仍在存档里，可 replay）。
    */
-  public constructor(private readonly retrieval: RetrievalPort) {}
+  public constructor(
+    private readonly retrieval: RetrievalPort,
+    private readonly storage?: StoragePort | undefined,
+  ) {}
 
   /** 执行检索并返回命中片段。
    * @param call 工具调用（实参含 query，可选 limit/session）。
@@ -62,7 +72,11 @@ export class MemorySearchTool {
         ? (call.arguments['session'] as string)
         : undefined;
     const hits = this.retrieval.search(query, limit, session);
-    const payload = hits.map((hit) => ({
+    const merged =
+      session !== undefined && hits.length < limit && this.storage !== undefined
+        ? await this.withStorageFallback(query, session, limit, hits)
+        : hits;
+    const payload = merged.map((hit) => ({
       sessionId: hit.doc.sessionId,
       role: hit.doc.role,
       text: hit.doc.text,
@@ -71,7 +85,55 @@ export class MemorySearchTool {
     return {
       callId: call.id,
       ok: true,
-      output: JSON.stringify({ count: hits.length, results: payload }, null, 2),
+      output: JSON.stringify({ count: merged.length, results: payload }, null, 2),
     };
+  }
+
+  /**
+   * 指定会话的存档回退检索：索引按预算淘汰后仍能从存档找回旧历史。
+   *
+   * 只在「显式给了 session 且索引命中不足」时执行；按查询词覆盖度粗排（与 BM25 的
+   * 打分口径不同，只用于补齐漏召回，命中会在结果里与索引命中合并去重）。
+   * @param query 查询文本。
+   * @param sessionId 目标会话。
+   * @param limit 总条数上限。
+   * @param indexed 索引已返回的命中。
+   * @returns 合并后的命中（索引命中优先）。
+   */
+  private async withStorageFallback(
+    query: string,
+    sessionId: string,
+    limit: number,
+    indexed: readonly RetrievalHit[],
+  ): Promise<readonly RetrievalHit[]> {
+    let events;
+    try {
+      events = await this.storage!.load(sessionId);
+    } catch (error) {
+      log.warn('memorySearch.storage_fallback.failed', {
+        sessionId,
+        error: ErrorMessage.of(error),
+      });
+      return indexed;
+    }
+    const terms = new Set(Bm25Index.tokenize(query.toLowerCase()));
+    if (terms.size === 0) return indexed;
+    const seen = new Set(indexed.map((hit) => hit.doc.id));
+    const extra: RetrievalHit[] = [];
+    for (let index = 0; index < events.length; index += 1) {
+      const event = events[index];
+      if (event === undefined) continue;
+      const doc = SessionRetrievalIndex.docOfEvent(event, index);
+      if (doc === undefined || seen.has(doc.id)) continue;
+      const text = doc.text.toLowerCase();
+      let matched = 0;
+      for (const term of terms) {
+        if (text.includes(term)) matched += 1;
+      }
+      if (matched === 0) continue;
+      extra.push({ doc, score: matched / terms.size });
+    }
+    extra.sort((left, right) => right.score - left.score || right.doc.seq - left.doc.seq);
+    return [...indexed, ...extra.slice(0, Math.max(0, limit - indexed.length))];
   }
 }
