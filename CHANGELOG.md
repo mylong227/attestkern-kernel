@@ -114,6 +114,23 @@
 - **README 沙箱措辞**：明确「非 strict 落 `PolicySandbox` + warn，`OMNI_SANDBOX_STRICT=1` 才启动失败」，
   不再让读者把缺省读成 OS 级隔离。
 
+### Fixed（2026-11-10 全量复核与内存审计，详见 [docs/AUDIT-2026-11-10.md](docs/AUDIT-2026-11-10.md)）
+
+- **P0 `run_code` 恒失败**：补齐缺失的 Worker 入口 `codeSandboxWorker`（call/log/console 协议 +
+  双层日志/输出预算）；`tests/unit/codeInterpreter.test.ts` 真跑程序与工具桥。
+- **内存有界化**：`Bm25MemoryIndex`（4096 条 / 8 MiB 双预算 + FIFO）、`WorkbenchHub`（全局 20k 事件 +
+  256 会话 LRU）、`WorkspaceFileCoordinator`（32 root LRU）、压缩摘要种子 12K 裁剪、
+  `EmbeddingContentCache`（8192 LRU + 失败代际清扫 + 构建串行化）、检查点每会话 50 label 上限、
+  steering 队列 16 条上限 + 回合收尾清理、OTLP 指标基数 2048、共享调度器 32、会话 GC 单文件 64 MiB。
+- **读前上限**：`view_image` 64 MiB、LSP didOpen/didChange 8 MiB、`patch_candidates` 8 MiB、
+  watcher 增量路径按 `MAX_FILE_BYTES` 预检、PDF inflate 32 MiB、审计交付 gunzip 64 MiB。
+- **生命周期对称清理**：`Agent` open/build 失败回滚在跑登记与检查点事件源；看门狗超时摘 abort 监听；
+  Chrome exit 钩子可摘除；MCP 连接失败即 close；AG-UI 断开取消改挂 `res.close`；子代理 worktree
+  cleanup 收进 finally 并 forget 协调器。
+- **wire 边界**：Ollama 行缓冲 16 MiB、OpenAI `tool_calls.index` 上界 64、非流式响应体 32 MiB、
+  AG-UI / MCP SSE 8 MiB 背压、workbench SSE 去重集仅回放期登记。
+- **机检**：`sourceGraph` 支持无空白 `import{x}from"y"` 形态；`verifyBundle` 分片名防穿越。
+
 ---
 
 ## 0.1.0-alpha.15 — 2026-11-08（P1 信任边界收敛 + 成熟度清零，未 npm publish）

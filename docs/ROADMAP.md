@@ -915,6 +915,7 @@ headless 示例只经公开入口。
 
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
+| 2026-11-10 | `m4-source-lines` 预算 153K → 154K | 全量复核与内存审计：缺失的 `codeSandboxWorker` Worker 入口（209 行，P0 `run_code` 恒失败）＋读前上限/有界缓冲/对称清理的常量与注释，净 +0.5K；交换条件是全链路内存预算与生命周期闭环，不以删功能换数字 |
 | 2026-11-10 | `m4-source-lines` 预算 147.5K → 153K | AAT/CTA/单次授权/委托链/记忆治理/边界二轮（M44 跨 issuer/吊销/共享预算/approval+heartbeat 生产者）落地，约 +6K；与历次「+1K 合法新增预算」同一处置，不以删功能换数字 |
 | 2026-11-09 | `m4-source-lines` 预算 146.5K → 147.5K | 上帝类闭环：`ConfigError` 字段守卫 / `LongHorizonStateStore` / `Rfc3161TokenParser` / `Rfc3161TrustResolver` / `ResponsesStreamAccumulator` / `McpStateless*` / `Temporal*` / `SessionRetrievalIndex` 等协作类拆分（方法/职责下降，文件与 JSDoc 净 +0.4K）；不以删功能换数字 |
 | 2026-11-08 | `m4-source-lines` 预算 145.5K → 146.5K | 固定文案配置化（`TextCatalog` + `tool-exposure` / `report-texts` / `tool-result-texts` 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）；两者都是「契约面扩张、实现层收口」，不以删功能换数字 |

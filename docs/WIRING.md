@@ -28,14 +28,14 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,967 行，保留给 `m4-unreachable-lines` 对照；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,461 行（5 文件），`wiring:check` 的预算 ≤ 12,000 行。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：20,209 行，保留给 `m4-unreachable-lines` 对照；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,670 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
 5,017 行；2026-11-08 复测 14 文件 / 3,280 行；同日 AG-UI 提升为 `./agui` 后
 **5 文件 / 1,461 行**）。M11 顶层新增 `createOmniKernel` 后可达面
-**150,815 行**（2026-11-10 实测；顶层从此可达工作台/MCP/回执/遥测整棵）；`embed` 只承载类型面，
+**151,823 行**（2026-11-10 实测；顶层从此可达工作台/MCP/回执/遥测整棵）；`embed` 只承载类型面，
 不引入新的死代码（少量变化来自同期错误目录重排与回执/执行证书接线，零入边已逐条落账）。
 
 **已知测量局限（如实）**：
@@ -44,13 +44,13 @@
    **「src 内零入边」**，不排除它有独立判据；
 2. `package.json` 已无 `./*` 通配；显式 `exports` 里 324 条深路径**不承诺兼容**，
    因此「不可达」只相对**显式入口 / curated 子路径**有意义；
-3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,153 行固定偏差），
+3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,154 行固定偏差），
    阈值按同一口径标定，跨工具比较时需减 1/文件；
 4. 字面量 `import()` 之外（拼接路径、`require`）不在图内；当前 `src` 无此类用法。
 
 ---
 
-## 2. 公开入口可达性（2026-11-09 复测：5 文件 / 1,461 行不可达；基线数字见 §1）
+## 2. 公开入口可达性（2026-11-10 复测：6 文件 / 1,670 行不可达；基线数字见 §1）
 
 | 入口 | 可达行 | 结论 |
 | ---- | ------ | ---- |
@@ -80,6 +80,7 @@
 | ---- | ---- | ---- | ---- |
 | `src/protocols/mcp/mcpAuthFlow.ts` | 210 | **内部保留（交互式 OAuth 回环流程）** | 配置里的 `auth` 已由 `McpAuthProvider` 消费成 Authorization 头（M10）；浏览器授权码流仍需宿主显式跑 `mcp auth`，内核不自动开回调 |
 | `src/protocols/acp/index.ts` | 88 | **公开深路径（`./protocols/acp/index.js`）** | ACP 协议桶；`package.json` 已显式声明该深路径（无 curated `./acp`）。ACP 服务端由编辑器宿主直接装配，内核不自动启动；判据见 `tests/unit/acpServer.test.ts` |
+| `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | 209 | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl.resolve(import.meta.url, 'codeSandboxWorker')` 拉起；静态图看不见 `new Worker(URL)`，故零入边。判据：`tests/unit/codeInterpreter.test.ts` 真跑程序/工具桥/预算 |
 | `src/omniError.ts` | 9 | **内部保留（兼容再导出）** | 实现已迁 `src/contracts/errors/omniError.ts`；应用经显式深路径 `@omniharness/kernel/omniError.js` 取 `OmniError`/`ErrorCode`（首个消费者在其 kernel 对接面），故不能删。顶层仍从契约层导出同一实现 |
 
 其余零入边都是**公开入口本身**（`src/index.ts`、`src/embed.ts`、`src/tools.ts`、`src/receipts.ts`、
