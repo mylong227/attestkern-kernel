@@ -9,6 +9,7 @@
  * 为什么用例只是下界：`it.each` / `test.each` 在命中行只算一条声明，但 vitest 运行时会展开成
  * 多条用例（本仓实测 942 条声明 → 953 个用例）。静态扫描无法复现展开数，因此把 README 的
  * 用例数当**下界**校验：写少了（如仍是旧的 786）即红，写「npm test 尾部实测值」（953）则通过。
+ * 2026-11-10 增补上界（声明数 ×1.1 + 20）：旧判据只看下界，写「999999 用例」也能绿。
  * 文档正文应同时给出「数字以 npm test 尾部输出为准」的提示。
  *
  * fail-closed：README 缺失、没有任何计数声明、或 tests 目录缺失都算红——「读不到」不等于「一致」。
@@ -114,6 +115,13 @@ export class DocCountsCheck {
         problems.push(
           `README.md 声称「${claim.raw}」：用例数不得少于声明数 ${String(actual.cases)}` +
             '（it.each 展开后以 `npm test` 尾部为准），当前数字已过期',
+        );
+      } else if (claim.cases > Math.ceil(actual.cases * 1.1) + 20) {
+        // 上界（2026-11-10 机检硬化）：静态声明数是下界、实跑展开数通常略高；
+        // 但写「999999 用例」也能过旧判据——超过 10% + 20 的余量即视为虚报。
+        problems.push(
+          `README.md 声称「${claim.raw}」：用例数明显高于实测声明数 ${String(actual.cases)}` +
+            '（只允许 it.each 展开的少量余量），疑似虚报',
         );
       }
     }

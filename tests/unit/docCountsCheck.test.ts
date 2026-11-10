@@ -99,6 +99,15 @@ test('DocCountsCheck：README 声明一致 ⇒ 绿；文件数漂移 / 用例数
     rmSync(tooLow, { recursive: true, force: true });
   }
 
+  const overclaim = fixture('`npm test` 当前 **2 文件 / 999999 用例**。\n');
+  try {
+    const result = gate.evaluate(overclaim);
+    assert.equal(result.ok, false, '用例数明显高于实测必须红（上界判据）');
+    assert.ok(result.problems.some((problem) => problem.includes('疑似虚报')));
+  } finally {
+    rmSync(overclaim, { recursive: true, force: true });
+  }
+
   const silent = fixture('没有计数声明。\n');
   try {
     const result = gate.evaluate(silent);

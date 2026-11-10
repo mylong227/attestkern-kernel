@@ -30,10 +30,11 @@
 import { execFileSync, spawn } from 'node:child_process';
 import type { ChildProcessByStdio } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import type { Readable } from 'node:stream';
 
 import { ProcessTreeKiller } from '../tool/shell/processTreeKiller.ts';
+import { BrowserProcessQuery } from './browserProcessQuery.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
@@ -382,36 +383,15 @@ export class ChromeProcess {
    */
   private browserPidsOf(userDataDir: string): number[] {
     try {
-      // `wmic` 在新版 Windows 已移除，故用 PowerShell CIM（`--NoProfile` 起得更快）。
-      // 进程名里不会有单引号（可执行文件名），仍按 WQL 规则转义一次。
-      const processName = basename(this.options.executable).replaceAll("'", "''");
-      const script =
-        `Get-CimInstance Win32_Process -Filter "Name='${processName}'" | ` +
-        'Select-Object ProcessId,CommandLine | ConvertTo-Json -Compress';
+      // 查询构造与解析在 `BrowserProcessQuery`（纯函数，单测直接喂 JSON 断言）。
+      const script = BrowserProcessQuery.scriptFor(this.options.executable);
       const raw = execFileSync('powershell', ['-NoProfile', '-Command', script], {
         encoding: 'utf8',
         // PowerShell CIM 清理探针的本地超时（实例方法无配置入口；看板 §195 边界登记）。
         timeout: 15_000, // hardcode-exempt
         windowsHide: true,
       }).trim();
-      if (raw === '') {
-        return [];
-      }
-      const parsed: unknown = JSON.parse(raw);
-      const list = Array.isArray(parsed) ? parsed : [parsed];
-      return list
-        .filter(
-          (item): item is { ProcessId: number; CommandLine?: string } =>
-            typeof item === 'object' && item !== null,
-        )
-        // Windows 路径大小写不敏感：按小写比较，避免大小写不同导致漏杀。
-        .filter((item) =>
-          String(item.CommandLine ?? '')
-            .toLowerCase()
-            .includes(userDataDir.toLowerCase()),
-        )
-        .map((item) => Number(item.ProcessId))
-        .filter((pid) => Number.isInteger(pid) && pid > 0);
+      return BrowserProcessQuery.pidsFrom(raw, userDataDir);
     } catch {
       return [];
     }

@@ -17,6 +17,7 @@ import { isAbsolute, join, relative } from 'node:path';
 import { MAX_PUBLIC_SYMBOLS, ROOT, computePublicSymbols } from './publicSurface.mjs';
 import { ReachabilityAudit } from './reachability.mjs';
 import { SourceGraph } from './lib/sourceGraph.mjs';
+import { GateMutationAudit } from './lib/gateMutationAudit.mjs';
 
 const ROADMAP = 'docs/ROADMAP.md';
 const BETA_MARKER = '@beta 归属裁决';
@@ -285,10 +286,13 @@ const GATES = {
     title: '五个门禁绕过已堵且各配变异判据（gateMutation 5 例经 verify 执行）',
     run() {
       const text = read('tests/unit/gateMutation.test.ts');
-      const variants = (text.match(/\btest\('/g) ?? []).length;
+      const audit = GateMutationAudit.analyze(text);
       const hasHelpers =
         text.includes('expectBoundaryRed') && text.includes('computePublicSymbols');
-      return { ok: variants >= 5 && hasHelpers, detail: `${variants} 变异 / 辅助=${hasHelpers}` };
+      return {
+        ok: audit.ok && hasHelpers,
+        detail: `${audit.tests} 变异 / 已接线 ${audit.wired} / 辅助=${hasHelpers}`,
+      };
     },
   },
   'm4-zero-inbound': {

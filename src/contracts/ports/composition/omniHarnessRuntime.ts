@@ -110,4 +110,11 @@ export interface OmniHarnessRuntime {
   readonly completionGateFactory?: CompletionGateFactory | undefined;
   /** 独立审查端口（VER-06，可选）：`OMNI_REVIEW_BLOCK=1` 时由组合根注入。 */
   readonly reviewer?: ReviewPort | undefined;
+  /**
+   * 释放运行时持有的外部进程/句柄（LSP 语言服务器等；2026-11-10 生命周期收尾）。
+   *
+   * `OmniKernel.close()` 会调用它；直接 `Runtime.createRuntime()` 的嵌入方也应调用。
+   * 实现须幂等（重复调用只释放一次）。
+   */
+  readonly dispose?: (() => Promise<void>) | undefined;
 }

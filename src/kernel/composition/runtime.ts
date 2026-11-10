@@ -114,8 +114,26 @@ export class Runtime {
       // VER-06（2026-10-21）：reviewer 默认注入，完成声明且有 diff 时跑一次干净上下文审查。
       // 默认 advisory；`OMNI_REVIEW_BLOCK=1` 阻断；`OMNI_REVIEW=off|0` 关闭；
       ...Runtime.reviewerField(config),
+      // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放，直接
+      // `Runtime.createRuntime()` 的嵌入方也能关干净（幂等）。
+      dispose: Runtime.onceDisposer(() => config.lsp),
     } as OmniHarnessRuntime;
     return runtime;
+  }
+
+  /**
+   * 构造幂等释放器（同一运行时重复调用只释放一次）。
+   * @param lspOf 取 LSP 端口的访问器（延迟读取，允许装配后注入）。
+   * @returns 释放函数。
+   */
+  private static onceDisposer(lspOf: () => ResolvedConfig['lsp']): () => Promise<void> {
+    let pending: Promise<void> | undefined;
+    return (): Promise<void> => {
+      pending ??= (async (): Promise<void> => {
+        await lspOf()?.shutdown();
+      })();
+      return pending;
+    };
   }
 
   /**

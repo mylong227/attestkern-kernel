@@ -366,6 +366,7 @@
   "codeSandboxWorker.text.3": "工具调用失败",
   "pdfTextExtractor.extract.text.1": "\n\n…[PDF 文本超过提取上限，已截断；完整内容请查看原文件]",
   "jsonlLines.forEach.error.1": "JSONL 单行超过上限 {arg0} 字节：{arg1}",
+  "projectInstructions.read.error.1": "常驻指令文件超过读取上限：{arg0}（{arg1} > {arg2} 字节）",
   "commandPolicy.checkPath.reason.1": "路径越界: {arg0}",
   "commandPolicy.guidanceFor.result.1": "；写文件/执行脚本请用 write_file/apply_patch 落盘后再执行，不要用解释器 -e/-c 变通",
   "commandPolicy.guidanceFor.result.2": "；删除请用专用工具并明确目标，避免通配/递归删除",

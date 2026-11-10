@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { OmniHome } from '../util/omniHome.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
@@ -14,6 +14,31 @@ export class ProjectInstructions {
    */
   public static defaultReader: InstructionReader = async (path: string) =>
     await readFile(path, 'utf8');
+
+  /**
+   * 有界默认读取器：先 `stat` 判体积再读（2026-11-10 读前上限收尾）。
+   *
+   * 为什么不直接用 `defaultReader`：常驻指令文件的读取预算在读取**之后**才生效，
+   * 一个异常大的 `AGENTS.md` 会先整份进内存。这里以总预算为单文件硬上限——超过它的
+   * 文件本来也放不进预算，直接抛错（`tryRead` 按 fail-closed 跳过）。
+   * @param maxBytes 单文件字节上限。
+   * @returns 读取器。
+   */
+  public static boundedReader(maxBytes: number): InstructionReader {
+    return async (path: string): Promise<string> => {
+      const info = await stat(path);
+      if (info.size > maxBytes) {
+        throw new Error(
+          KernelTexts.get('projectInstructions.read.error.1', {
+            arg0: String(path),
+            arg1: String(info.size),
+            arg2: String(maxBytes),
+          }),
+        );
+      }
+      return await readFile(path, 'utf8');
+    };
+  }
 
   /**
    * 路径是否位于 `root` 之内（防 `@import` 穿越出工作区）。
@@ -395,10 +420,15 @@ export class ProjectInstructions {
     const workspaceRoot = resolve(options.workspaceRoot);
     const cwd = resolve(options.cwd ?? process.cwd());
     const home = ProjectInstructions.homeOf(options.home);
+    const maxBytes = options.maxBytes ?? DEFAULT_INSTRUCTIONS_MAX_BYTES;
     const ctx: MergeContext = {
       workspaceRoot,
-      read: options.read ?? ProjectInstructions.defaultReader,
-      maxBytes: options.maxBytes ?? DEFAULT_INSTRUCTIONS_MAX_BYTES,
+      read:
+        options.read ??
+        (maxBytes > 0
+          ? ProjectInstructions.boundedReader(maxBytes)
+          : ProjectInstructions.defaultReader),
+      maxBytes,
     };
 
     const overrideExists = await ProjectInstructions.hasAgentsOverride(workspaceRoot, ctx.read);
