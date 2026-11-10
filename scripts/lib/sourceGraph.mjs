@@ -17,12 +17,18 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
-/** 行首锚定的静态导入/再导出形态（含副作用 `import 'x'`）。 */
+/**
+ * 行首锚定的静态导入/再导出形态（含副作用 `import 'x'`、无空格 `import{x}from"y"`）。
+ *
+ * 2026-11-10 审计：旧式 `(?:import|export)\s+` 要求关键字后必须有空白，而
+ * `import{execSync}from"node:fs"` / `import"node:fs"` 都是**合法** TS/JS ⇒ 依赖门禁漏检。
+ * 现改为 `\b` + 可选 `from` 子句，specifier 前只要求引号。
+ */
 const STATIC_EDGE =
-  /(?:^|\n)\s*(?:import|export)\s+(?:[^'"]*?\sfrom\s+)?['"]([^'"]+)['"]/g;
+  /(?:^|\n)\s*(?:import|export)\b(?:[^'"]*?\bfrom\s*)?\s*['"]([^'"]+)['"]/g;
 
-/** 字面量动态导入（单/双引号与反引号都收）。 */
-const DYNAMIC_EDGE = /\bimport\(\s*(['"`])([^'"`]+)\1\s*\)/g;
+/** 字面量动态导入（单/双引号与反引号都收；允许 `import ('x')` 的空格形态）。 */
+const DYNAMIC_EDGE = /\bimport\s*\(\s*(['"`])([^'"`]+)\1\s*\)/g;
 
 export class SourceGraph {
   /** 纯静态类：禁止实例化。 */

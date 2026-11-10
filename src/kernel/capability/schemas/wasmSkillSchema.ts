@@ -91,6 +91,18 @@ export class WasmSkillSchema implements CapabilitySchema {
     if (typeof record.moduleBase64 !== 'string' || record.moduleBase64.trim() === '') {
       return { ok: false, reason: KernelTexts.get('wasmSkillSchema.validate.reason.3') };
     }
+    // 解码前先按 base64 长度估算（2026-11-10 内存审计）：先 `Buffer.from(...,'base64')`
+    // 再判 16MiB 意味着恶意资产可以在被拒绝前先分配同等大小的内存。
+    const estimatedBytes = Math.floor((record.moduleBase64.length * 3) / 4);
+    const maxEncodedChars = Math.ceil((MAX_WASM_SKILL_MODULE_BYTES * 4) / 3) + 4;
+    if (record.moduleBase64.length > maxEncodedChars) {
+      return {
+        ok: false,
+        reason:
+          KernelTexts.get('wasmSkillSchema.validate.reason.6', { arg0: String(estimatedBytes), arg1: String(MAX_WASM_SKILL_MODULE_BYTES) }) +
+          KernelTexts.get('wasmSkillSchema.validate.reason.7'),
+      };
+    }
     let bytes: Buffer;
     try {
       bytes = Buffer.from(record.moduleBase64, 'base64');

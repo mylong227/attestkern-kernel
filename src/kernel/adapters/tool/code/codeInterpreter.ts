@@ -54,15 +54,23 @@ export class CodeInterpreter {
   public static readonly DEFAULT_TIMEOUT_MS = 30_000;
 
   /**
+   * 宿主侧累计日志的字符预算（2026-11-10 内存审计）。
+   *
+   * Worker 侧已有一层同类预算；这里再兜一层，防「恶意/异常 Worker 实现持续 postMessage」
+   * 把宿主堆打穿（超时只终止 Worker，不回收已累积的字符串）。
+   */
+  public static readonly MAX_COLLECTED_LOG_CHARS = 256 * 1024;
+
+  /**
    * 运行程序（程序内可用 `await call("tool", args)` 与 `log(...)`）。
    * @param code 待执行的 JS 程序体。
    * @param deps 工具执行依赖（execute 回调 + 可选超时）。
    * @returns 运行结果（输出 / 日志 / 调用计数）。
    */
   public async run(code: string, deps: CodeInterpreterDeps): Promise<CodeRunResult> {
-    const logs: string[] = [];
     let calls = 0;
     const logsFromWorker: string[] = [];
+    let collectedChars = 0;
     const timeoutMs = this.effectiveTimeout(deps.timeoutMs);
 
     const worker = new Worker(WorkerEntryUrl.resolve(import.meta.url, 'codeSandboxWorker'), {
@@ -82,7 +90,11 @@ export class CodeInterpreter {
       };
       worker.on('message', (raw: SandboxMessage) => {
         if (raw.kind === 'log') {
-          logsFromWorker.push(raw.text);
+          if (collectedChars < CodeInterpreter.MAX_COLLECTED_LOG_CHARS) {
+            const text = raw.text.slice(0, CodeInterpreter.MAX_COLLECTED_LOG_CHARS);
+            logsFromWorker.push(text);
+            collectedChars += text.length;
+          }
           return;
         }
         if (raw.kind === 'done') {
@@ -95,7 +107,7 @@ export class CodeInterpreter {
         });
       });
       worker.on('error', (error: Error) => {
-        finish(false, logs.concat([KernelTexts.get('codeInterpreter.run.result.1', { arg0: String(error.message) })]).join('\n'));
+        finish(false, KernelTexts.get('codeInterpreter.run.result.1', { arg0: String(error.message) }));
       });
       worker.on('exit', () => {
         if (timedOut) {

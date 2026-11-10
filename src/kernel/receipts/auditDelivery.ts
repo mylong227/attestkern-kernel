@@ -110,6 +110,9 @@ export type AuditDeliveryPayload = Record<string, unknown>;
  * 全静态、零实例状态——编码是无参数化外的纯变换（随机量在盐/IV 内部生成）。
  */
 export class AuditDeliveries {
+  /** 解压后正文上限（字节）：压缩炸弹防护（2026-11-10 安全审计）。 */
+  public static readonly MAX_DECOMPRESSED_BYTES = 64 * 1024 * 1024;
+
   private constructor() {}
 
   /**
@@ -218,7 +221,15 @@ export class AuditDeliveries {
       body = AuditDeliveries.decrypt(manifest, body, options.passphrase);
     }
     if (manifest.encoding.gzip) {
-      body = gunzipSync(body);
+      // 解压上限（2026-11-10 安全审计）：`payloadBytes` 只是**压缩后**大小，1 KB 的 gzip
+      // 可膨胀到 GB 级（压缩炸弹）。超限转 MALFORMED，绝不把整份膨胀结果读进内存。
+      try {
+        body = gunzipSync(body, { maxOutputLength: AuditDeliveries.MAX_DECOMPRESSED_BYTES });
+      } catch (error) {
+        throw new Error(
+          'AUDIT_DELIVERY_MALFORMED: ' + KernelTexts.get('auditDelivery.decode.error.11', { arg0: String(ErrorMessage.of(error)) }),
+        );
+      }
     }
     let parsed: unknown;
     try {

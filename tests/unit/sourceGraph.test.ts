@@ -40,6 +40,20 @@ const loadSourceGraph = async (): Promise<SourceGraphLike> => {
   return module.SourceGraph;
 };
 
+test('sourceGraph：无空白的合法导入也不得漏检（2026-11-10 门禁回归）', async () => {
+  const graph = await loadSourceGraph();
+  const text = [
+    'import{execSync}from"node:fs";',
+    'import"node:os";',
+    'export*from"./star.js";',
+    'const lazy = await import ("./spaced.ts");',
+  ].join('\n');
+  const specs = graph.importSpecifiers(text);
+  for (const expected of ['node:fs', 'node:os', './star.js', './spaced.ts']) {
+    assert.ok(specs.includes(expected), `必须检出 ${expected}（实际 ${specs.join(', ')}）`);
+  }
+});
+
 test('sourceGraph：三种 import 形态（from / 副作用 / 动态）全部可见', async () => {
   const graph = await loadSourceGraph();
   const text = [

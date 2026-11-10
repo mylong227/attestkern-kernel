@@ -9,6 +9,11 @@ import { inflateSync } from 'node:zlib';
  * 必须如实告诉模型“这是扫描件/提取失败”，不能把空串当正文。
  */
 export class PdfTextExtractor {
+  /** 单个 FlateDecode 流的解压上限（字节；2026-11-10 安全审计）。 */
+  public static readonly MAX_INFLATED_BYTES = 32 * 1024 * 1024;
+
+  /** 整份 PDF 提取文本的总字符上限（防多流叠加）。 */
+  public static readonly MAX_OUTPUT_CHARS = 4 * 1024 * 1024;
   /**
    * 从 PDF 字节中提取文本（ACT-03）。
    *
@@ -52,6 +57,7 @@ export class PdfTextExtractor {
   public static extract(buffer: Buffer): string {
     const raw = buffer.toString('latin1');
     const parts: string[] = [];
+    let totalChars = 0;
     const streamPattern = /stream\r?\n([\s\S]*?)\r?\nendstream/g;
     let match: RegExpExecArray | null;
     while ((match = streamPattern.exec(raw)) !== null) {
@@ -59,13 +65,16 @@ export class PdfTextExtractor {
       let data = Buffer.from(match[1] ?? '', 'latin1');
       if (/\/FlateDecode/.test(header)) {
         try {
-          data = inflateSync(data);
+          // 解压上限（2026-11-10 安全审计）：PDF 流是外部输入，压缩炸弹可把堆打穿。
+          data = inflateSync(data, { maxOutputLength: PdfTextExtractor.MAX_INFLATED_BYTES });
         } catch {
           continue;
         }
       }
       const text = PdfTextExtractor.fromContentStream(data.toString('latin1'));
       if (text !== '') parts.push(text);
+      totalChars += text.length;
+      if (totalChars > PdfTextExtractor.MAX_OUTPUT_CHARS) break;
     }
     return parts
       .join('\n')

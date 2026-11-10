@@ -1,0 +1,84 @@
+/**
+ * 代码解释器（PTC / code mode）闭环测试（2026-11-10 审计 P0 回归）。
+ *
+ * 背景：`CodeInterpreter` 用 `WorkerEntryUrl.resolve(import.meta.url, 'codeSandboxWorker')`
+ * 拉起入口，但仓库里**没有** `codeSandboxWorker` 文件 ⇒ `run_code` 工具在模型侧恒失败，
+ * 而它仍注册在生产工具表里。本文件钉住：
+ *  A. 入口文件真实存在；
+ *  B. 程序可在 Worker 中执行并回传日志/返回值；
+ *  C. 程序内 `call()` 经宿主执行并回传输出，失败可被程序 try/catch；
+ *  D. 日志/输出有界（模型代码不可撑爆宿主内存）。
+ */
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { test } from 'vitest';
+
+import type { ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import { CodeInterpreter } from '../../src/kernel/adapters/tool/code/codeInterpreter.ts';
+import { WorkerEntryUrl } from '../../src/kernel/util/concurrency/workerEntryUrl.ts';
+
+/** 宿主侧 execute 桩：把参数原样回显。 */
+const echoExecute = async (call: {
+  readonly id: string;
+  readonly name: string;
+  readonly arguments: Record<string, unknown>;
+}): Promise<ToolResult> => ({
+  callId: call.id,
+  ok: true,
+  output: `echo:${call.name}:${JSON.stringify(call.arguments)}`,
+});
+
+test('Worker 入口文件必须存在（防再次丢失）', () => {
+  const entry = WorkerEntryUrl.resolve(
+    new URL('../../src/kernel/adapters/tool/code/codeInterpreter.ts', import.meta.url).href,
+    'codeSandboxWorker',
+  );
+  assert.equal(existsSync(fileURLToPath(entry)), true, `Worker 入口不存在：${entry.href}`);
+});
+
+test('程序执行：日志与返回值进入输出', async () => {
+  const interpreter = new CodeInterpreter();
+  const result = await interpreter.run('log("hello"); return 41 + 1;', {
+    execute: echoExecute,
+  });
+  assert.equal(result.ok, true, `执行应成功，实际输出：${result.output}`);
+  assert.match(result.output, /hello/u);
+  assert.match(result.output, /42/u);
+});
+
+test('程序内 call 经宿主执行并回传输出', async () => {
+  const interpreter = new CodeInterpreter();
+  const result = await interpreter.run(
+    'const out = await call("lookup", { key: "alpha" }); log(out);',
+    { execute: echoExecute },
+  );
+  assert.equal(result.ok, true, result.output);
+  assert.equal(result.calls, 1);
+  assert.match(result.output, /echo:lookup:\{"key":"alpha"\}/u);
+});
+
+test('工具调用失败可在程序内 try/catch（不拖垮整个程序）', async () => {
+  const interpreter = new CodeInterpreter();
+  const result = await interpreter.run(
+    'try { await call("denied", {}); } catch (error) { log("caught:" + error.message); }',
+    {
+      execute: async (call) => ({ callId: call.id, ok: false, error: '策略拒绝' }),
+    },
+  );
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /caught:.*策略拒绝/u);
+});
+
+test('日志预算：海量日志不得把输出撑到无界', async () => {
+  const interpreter = new CodeInterpreter();
+  const result = await interpreter.run(
+    'for (let i = 0; i < 2000; i += 1) log("x".repeat(2000));',
+    { execute: echoExecute },
+  );
+  assert.equal(result.ok, true);
+  assert.ok(
+    result.output.length <= CodeInterpreter.MAX_COLLECTED_LOG_CHARS + 1024,
+    `输出必须被预算截断（实际 ${String(result.output.length)} 字符）`,
+  );
+});

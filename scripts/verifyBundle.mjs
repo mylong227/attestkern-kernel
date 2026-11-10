@@ -15,11 +15,15 @@
  * 退出码：0 = 所有层通过；1 = 复核失败（逐条打印问题码）；2 = 输入不可读/非法 JSON。
  * 零出网：只读本地文件，不访问签发方。
  */
-import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { readFileSync, statSync } from 'node:fs';
+import { basename, dirname, resolve, sep } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 import { AuditBundles, AuditDeliveries, DisclosurePacks } from '../dist/receipts.js';
+
+/** 输入文件/解压结果的字节上限（2026-11-10 安全审计：不可信第三方包 + 压缩炸弹）。 */
+const MAX_INPUT_BYTES = 64 * 1024 * 1024;
+const MAX_INFLATED_BYTES = 64 * 1024 * 1024;
 
 const argv = process.argv.slice(2);
 const passphraseArg = argv.find((arg) => arg.startsWith('--passphrase='));
@@ -34,6 +38,11 @@ if (bundlePath === undefined) {
 
 const readBytes = (path) => {
   try {
+    const size = statSync(path).size;
+    if (size > MAX_INPUT_BYTES) {
+      console.error(`输入过大：${path}（${String(size)} > ${String(MAX_INPUT_BYTES)} 字节）`);
+      process.exit(2);
+    }
     return readFileSync(path);
   } catch (error) {
     console.error(`读取失败：${path}（${error instanceof Error ? error.message : String(error)}）`);
@@ -41,11 +50,39 @@ const readBytes = (path) => {
   }
 };
 
+/**
+ * 分片路径：只接受**纯文件名**且解析后仍在校验目录内。
+ * @param directory 清单所在目录。
+ * @param rawName manifest 里的分片名（不可信）。
+ * @returns 安全绝对路径。
+ */
+const partPath = (directory, rawName) => {
+  const name = String(rawName);
+  const base = resolve(directory);
+  const target = resolve(base, name);
+  if (
+    name === '' ||
+    basename(name) !== name ||
+    !/^[A-Za-z0-9._-]+$/u.test(name) ||
+    target === base ||
+    !target.startsWith(base + sep)
+  ) {
+    console.error(`分片名非法（拒绝路径穿越）：${name}`);
+    process.exit(2);
+  }
+  return target;
+};
+
 const readJson = (path) => {
   let bytes = readBytes(path);
   // M20：gzip 魔数（0x1f8b）透明解压——单文件 gz 交付与普通 JSON 同一条复核路径。
   if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b) {
-    bytes = gunzipSync(bytes);
+    try {
+      bytes = gunzipSync(bytes, { maxOutputLength: MAX_INFLATED_BYTES });
+    } catch (error) {
+      console.error(`解压失败或超过上限：${path}（${error instanceof Error ? error.message : String(error)}）`);
+      process.exit(2);
+    }
   }
   try {
     return JSON.parse(bytes.toString('utf8'));
@@ -63,7 +100,7 @@ if (typeof parsed === 'object' && parsed !== null && parsed['kind'] === 'audit-d
   try {
     const parts = partList.map((part) => ({
       name: String(part['name']),
-      bytes: new Uint8Array(readBytes(join(directory, String(part['name'])))),
+      bytes: new Uint8Array(readBytes(partPath(directory, part['name']))),
     }));
     parsed = AuditDeliveries.decode(parsed, parts, {
       ...(passphraseArg !== undefined ? { passphrase: passphraseArg.slice('--passphrase='.length) } : {}),
