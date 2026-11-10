@@ -316,7 +316,10 @@ export class BrowserScreenshotTool {
         to: 'cdp',
         error: String(error),
       });
-      this.session = new BrowserSession();
+      // 2026-11-11 审计 P2：回退会话必须与主会话同一构造——此前裸 `new BrowserSession()`
+      // 丢弃注入的 ssrf 策略与限额（Playwright 启动失败的机器上必然走到这里），
+      // 「配置声明了、装配层静默丢弃」家族。复用 factory 口径消除第二份手写。
+      this.session = this.factory();
       try {
         return await this.session.screenshot(request);
       } catch (fallbackError) {

@@ -268,7 +268,13 @@ export class McpServer {
   }
 
   /**
-   * 异常 → 错误载荷（`McpError` 保留码/data；其余收敛为 `-32602`）。
+   * 异常 → 错误载荷（`McpError` 保留码/data；其余收敛为 `-32603` 内部错误）。
+   *
+   * 2026-11-11 审计 P1：非 `McpError` 的内部故障（工具执行抛错 / 门禁抛错 / 任务端口
+   * 抛错）此前统一报 `-32602 Invalid params`——客户端会把「服务端坏了」读成「我传参
+   * 错了」并反复修正重试，错误码的可编程语义被破坏。`-32602` 只保留给真正的参数
+   * 形状/缺失校验（各 handler 自己抛带码 `McpError`）。
+   *
    * @param error 异常。
    * @returns 错误载荷。
    */
@@ -281,7 +287,7 @@ export class McpServer {
       };
     }
     return {
-      code: McpProtocol.ERROR_INVALID_PARAMS,
+      code: McpProtocol.ERROR_INTERNAL,
       message: McpSecretGuard.redact(McpServer.messageOf(error)),
     };
   }

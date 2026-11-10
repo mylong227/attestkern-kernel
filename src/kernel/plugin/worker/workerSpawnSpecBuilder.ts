@@ -80,7 +80,15 @@ export class WorkerSpawnSpecBuilder {
       return { bin: wrapped.bin, args: wrapped.args, verbatim: false };
     }
     if (sandbox?.wrapCommand !== undefined) {
-      const quote = (value: string): string => `"${value.replace(/"/gu, '""')}"`;
+      // 2026-11-11 审计 P1：POSIX 侧必须用**单引号**——双引号内 `$(...)` / 反引号 /
+      // `$VAR` 照常被内层 sh 展开，不可信 entry 可借 `entry: "$(curl …|sh).js"` 把
+      // Worker 的能力隔离整体绕开（node --permission 只授给 node 进程，sh 子进程无界）。
+      // 单引号 + `'\''` 转义可中和全部插值；Win32 cmd 分支保留双引号（%VAR% 风险由
+      // Loader 的 entry 白名单在源头拦截，双引号负责空格）。
+      const quote =
+        process.platform === 'win32'
+          ? (value: string): string => `"${value.replace(/"/gu, '""')}"`
+          : (value: string): string => `'${value.replace(/'/gu, `'\\''`)}'`;
       const inner = [process.execPath, ...args].map(quote).join(' ');
       const command = sandbox.wrapCommand(inner, dirname(options.entryPath));
       if (process.platform === 'win32') {

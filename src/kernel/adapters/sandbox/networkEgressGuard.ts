@@ -31,6 +31,9 @@ export type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sand
 
 /** 网络外联策略门。 */
 export class NetworkEgressGuard {
+  /** 重定向逐跳复检的跳数上限（防重定向环）。 */
+  private static readonly MAX_REDIRECT_HOPS = 5;
+
   /**
    * 本守卫**实际覆盖**的外联面（G5，2026-10-03：把"守住了什么"变成可读事实，供 `doctor` 如实转述）。
    *
@@ -125,6 +128,13 @@ export class NetworkEgressGuard {
   }
 
   /** 包一层 fetch：先校验外联地址，再放行原始 fetch。
+   *
+   * 2026-11-11 审计 P1：fetch 默认 `redirect: 'follow'` 时**内部**跟随的重定向不会
+   * 再经过本包装器——白名单主机的 302/开放重定向可把请求引到私网/元数据端点，
+   * 「私有网段一律拒绝」的保证被绕过。改为 `redirect: 'manual'` 逐跳复检（每跳都
+   * 过 assertAllowedResolved），跳数上限防重定向环；`Location` 缺失/非法按 fail-closed
+   * 返回透传响应（不伪造结果）。
+   *
    * @param original 原始 fetch 实现（通常为 globalThis.fetch）。
    * @returns 带外联校验的 fetch 包装（拒绝时抛 EgressBlockedError，不发起请求）。
    */
@@ -140,7 +150,24 @@ export class NetworkEgressGuard {
       // 2026-11-07 审计 P1-12：只查 URL 字面量会被 DNS rebinding / 白名单域名指向私网绕过；
       // 外联前先解析并逐 IP 复核（解析失败 fail-closed）。
       await this.assertAllowedResolved(url);
-      return original(input, init);
+      let current: string = url;
+      let response = await original(current, {
+        ...init,
+        redirect: 'manual',
+      });
+      for (let hop = 0; hop < NetworkEgressGuard.MAX_REDIRECT_HOPS; hop += 1) {
+        const status = response.status;
+        const location = response.headers.get('location');
+        if (status < 300 || status >= 400 || location === null) {
+          return response;
+        }
+        const next = new URL(location, current).href;
+        await this.assertAllowedResolved(next);
+        current = next;
+        response = await original(current, { ...init, redirect: 'manual' });
+      }
+      // 跳数耗尽仍 3xx：按上一次响应原样返回（调用方自行判定），不再跟随。
+      return response;
     }) as typeof fetch;
   }
 

@@ -84,13 +84,25 @@ export class SsrfGuard {
     }
     // 策略表：调用方未注入时回落默认档（与历史行为逐字一致）。
     const policy = options.policy ?? DEFAULT_SSRF_POLICY;
-    const metadataHosts = new Set(policy.metadataHosts);
+    // 元数据判定键：IPv6 两侧都解析成 8 组整数后比较——字面量有无数等价写法
+    // （`fd00:ec2::25` vs `fd00:ec2:0:0:0:0:0:25`），字符串精确匹配会被展开写法绕过
+    // （2026-11-11 审计 P1：`isIP===6` 走私网分支且默认 `allowPrivate` ⇒ 直通）。
+    // IPv4 / 主机名仍按字符串精确匹配。
+    const metadataKeyOf = (value: string): string => {
+      if (isIP(value) === 6) {
+        const groups = IpAddress.parseIpv6Groups(value);
+        return groups === null ? value : `v6:${groups.join(':')}`;
+      }
+      return value;
+    };
+    const metadataKeys = new Set(policy.metadataHosts.map((entry) => metadataKeyOf(entry.toLowerCase())));
     // 元数据判定必须同时覆盖「IPv6 内嵌 IPv4」的写法（否则 [::ffff:169.254.169.254] 绕过
     // 「元数据永远拦截」——2026-09-22 实测复现并修复）。
     const embedded = isIP(lower) === 6 ? IpAddress.embeddedIpv4(lower) : null;
     if (
       options.allowMetadata !== true &&
-      (metadataHosts.has(lower) || (embedded !== null && metadataHosts.has(embedded)))
+      (metadataKeys.has(metadataKeyOf(lower)) ||
+        (embedded !== null && metadataKeys.has(embedded)))
     ) {
       return { blocked: true, reason: KernelTexts.get('ssrfGuard.inspectHost.reason.2', { arg0: String(host) }) };
     }

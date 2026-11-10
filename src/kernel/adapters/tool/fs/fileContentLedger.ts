@@ -159,7 +159,10 @@ export class FileContentLedger {
    * @returns 基线全文；没有/已淘汰时 undefined。
    */
   public baselineTextOf(absolutePath: string, owner: string): string | undefined {
-    return this.baselines.get(absolutePath, owner);
+    // 2026-11-11 审计 P2：与写入侧同一 `keyOf` 归一（Win32 大小写不敏感）——模型对
+    // 同一文件先后用 `Foo.ts` / `foo.ts` 时基线必须命中，否则三方合并静默失效
+    // （哈希键 2026-11-07 已归一，全文基线漏了同款处理）。
+    return this.baselines.get(FileContentLedger.keyOf(absolutePath), owner);
   }
 
   /**

@@ -1410,6 +1410,7 @@
   "pluginConfigValidator.validate.result.7": "plugin.permissions 含未知权限 \"{arg0}\"（允许：{arg1}）",
   "pluginLoader.importPlugin.error.1": "默认导出无效（需为 { meta, apply }）",
   "pluginLoader.loadInstalledPlugins.error.1": "远程插件默认不加载（需 Worker 进程隔离）；如确需加载请设 OMNI_ALLOW_REMOTE_PLUGINS=1",
+  "pluginLoader.loadInstalledPlugins.error.2": "插件 entry 非法（含路径穿越、绝对路径、反斜杠或 shell 元字符）：{arg0}",
   "pluginManager.createContext.error.1": "插件 \"{arg0}\" 调用了 registerRpc(\"{arg1}\") 但未声明 'rpc.register' 权限",
   "pluginManager.createContext.error.2": "插件 \"{arg0}\" 的 RPC 方法 \"{arg1}\" 与宿主内置方法冲突",
   "pluginManager.createContext.error.3": "插件 \"{arg0}\" 的 RPC 方法 \"{arg1}\" 已被插件 \"{arg2}\" 注册",

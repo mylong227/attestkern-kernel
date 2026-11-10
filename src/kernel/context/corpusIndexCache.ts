@@ -396,9 +396,12 @@ export class CorpusIndexCache {
       if (updated !== null) {
         this.sample(updated.reparsed === 0);
         if (updated.reparsed === 0) {
+          // 2026-11-11 审计 P2：reparsed===0 表示当前磁盘内容与索引产物**完全一致**——
+          // 此时应记录本次算得的 sig（收敛签名账），而不是保留旧 contentSig（签名/产物
+          // 脱钩时每 TTL 都白付一次全树哈希且永不收敛）。
           this.put(
             root,
-            CorpusIndexCache.makeEntry(updated.corpus, updated.artifacts, now, existing.contentSig, statSig, now),
+            CorpusIndexCache.makeEntry(updated.corpus, updated.artifacts, now, sig, statSig, now),
           );
           return updated.corpus;
         }
@@ -479,13 +482,19 @@ export class CorpusIndexCache {
     }
     this.sample(false);
     const now = Date.now();
+    // 2026-11-11 审计 P1：contentSig 必须从**构建期产物哈希**派生，而不是构建完成后
+    // 重走全树哈希磁盘——异步分块构建期间（实测 1.4–8.6s）其它会话可真实落盘，旧字节
+    // 已进索引而「新」签名盖在上面 ⇒ revalidate 的内容比对恒通过，语料静默陈旧且在
+    // 安静仓库里不自愈。签名与被索引内容严格同源（顺带省掉构建后的第二次全树读盘）。
+    const artifactHashes = new Map<string, string>();
+    for (const [rel, artifact] of built.artifacts) artifactHashes.set(rel, artifact.hash);
     this.put(
       root,
       CorpusIndexCache.makeEntry(
         built.corpus,
         built.artifacts,
         now,
-        CorpusIndexCache.contentSignature(root) ?? '',
+        CorpusIndexCache.signatureOf(artifactHashes),
         this.watch.statSignature(root) ?? '',
         now,
       ),

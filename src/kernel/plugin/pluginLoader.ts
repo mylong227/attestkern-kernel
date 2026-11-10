@@ -108,6 +108,14 @@ export class PluginLoader {
       }
       const manifest = PluginLoader.readManifest(manifestPath);
       const entryFile = manifest.entry ?? 'index.js';
+      // 2026-11-11 审计 P1：entry 直取自磁盘上的**不可信清单**——绝对路径 / `..` /
+      // 反斜杠 / shell 元字符都会进 spawn 命令行（wrapCommand 场景）或跨目录 import。
+      // 白名单：相对 POSIX 路径段，仅安全字符集（含 `..` 段拒绝）——越界一律拒绝加载。
+      if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*\/?[A-Za-z0-9._-]*$/u.test(entryFile) || entryFile.includes('..') || entryFile.includes('\\')) {
+        throw new Error(
+          KernelTexts.get('pluginLoader.loadInstalledPlugins.error.2', { arg0: String(JSON.stringify(entryFile)) }),
+        );
+      }
       try {
         // 只有**显式声明** bundled/local 的插件才走宿主 import（同源可信）。
         // `remote` 默认拒绝加载（需 `OMNI_ALLOW_REMOTE_PLUGINS=1` 显式放行）；**缺失/损坏的 source** 按不可信

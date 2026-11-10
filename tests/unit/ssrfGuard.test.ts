@@ -32,6 +32,20 @@ describe('SSRF 防护', () => {
     }
   });
 
+  it('IPv6 元数据的等价展开写法同样拦截（2026-11-11 审计 P1）', () => {
+    // 字符串精确匹配会被等价写法绕过：`fd00:ec2:0:0:0:0:0:25` 与 `fd00:ec2::25` 同一地址，
+    // 旧实现走 isIP===6 分支且默认 allowPrivate ⇒ 直通。归一成 8 组整数后比对。
+    for (const host of [
+      'fd00:ec2:0:0:0:0:0:25',
+      'fd00:ec2:0:0:0:0:0:254',
+      '[fd00:ec2:0:0:0:0:0:25]',
+      'fd00:ec2:0000:0000:0000:0000:0000:0025',
+    ]) {
+      const verdict = SsrfGuard.inspectHost(host, SsrfGuard.defaultSsrfOptions());
+      assert.strictEqual(verdict.blocked, true, `${host} 应被拦截`);
+    }
+  });
+
   it('默认策略放行私有网段（本地 Ollama / 出厂 A2A 端点是合法场景）', () => {
     for (const host of ['127.0.0.1', '10.0.0.5', '192.168.1.10', '172.16.0.1']) {
       const verdict = SsrfGuard.inspectHost(host, SsrfGuard.defaultSsrfOptions());

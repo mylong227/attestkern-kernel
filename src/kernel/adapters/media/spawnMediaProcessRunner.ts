@@ -7,6 +7,8 @@ import type {
 
 /** stderr 保留上限（人类可读的探测信息；超出只影响诊断细节，不影响判定）。 */
 const MAX_STDERR_BYTES = 256 * 1024;
+/** SIGTERM 后升级 SIGKILL 的宽限窗（毫秒）。 */
+const KILL_GRACE_MS = 3000;
 
 /**
  * 已启动子进程里本执行器真正用到的最小面（`ChildProcess` 的窄化）。
@@ -32,9 +34,10 @@ export interface SpawnedMediaChild {
   /**
    * 终止进程（超时与取消两条路径都用它）。
    *
+   * @param signal 可选信号名（缺省 SIGTERM；SIGKILL 兜底路径用）。真实 ChildProcess 原生支持。
    * @returns 无返回值（实现多返回是否成功，本类不依赖）。
    */
-  kill(): void;
+  kill(signal?: NodeJS.Signals): void;
 }
 
 /** 子进程启动函数（注入缝）：缺省即 `node:child_process.spawn`。 */
@@ -94,10 +97,31 @@ export class SpawnMediaProcessRunner implements MediaProcessRunner {
       let truncated = false;
       let timedOut = false;
       let settled = false;
+      let killTimer: NodeJS.Timeout | undefined;
       const child = this.spawnChild(request.command, [...request.args]);
+      // 2026-11-11 审计 P1：SIGTERM 之后必须有 SIGKILL 兜底——ffmpeg 挂在不响应
+      // SIGTERM 的状态（坏管道/网络输入）时 promise 永不落定，BoundedMediaProcessRunner
+      // 的并发槽永不归还，4 次挂死即整支媒体栈永久死锁。与 ShellProcessRunner 的
+      // 「宽限兜底 kill」口径对齐；杀不死时按超时强制结算（槽位必然归还）。
       const timer = setTimeout(() => {
         timedOut = true;
         child.kill();
+        killTimer = setTimeout(() => {
+          try {
+            child.kill('SIGKILL');
+          } catch {
+            // 进程已退出：kill 抛错无害
+          }
+          // 宽限后仍未 close ⇒ 强制结算（结果如实带 timedOut，输出为已收集部分）。
+          finish({
+            exitCode: null,
+            stdout: Buffer.concat(chunks),
+            stderr: Buffer.concat(stderrChunks).toString('utf8'),
+            timedOut: true,
+            truncated,
+            spawnError: undefined,
+          });
+        }, KILL_GRACE_MS);
       }, request.timeoutMs);
       const onAbort = (): void => {
         child.kill();
@@ -109,6 +133,7 @@ export class SpawnMediaProcessRunner implements MediaProcessRunner {
         }
         settled = true;
         clearTimeout(timer);
+        if (killTimer !== undefined) clearTimeout(killTimer);
         request.signal?.removeEventListener('abort', onAbort);
         resolve(outcome);
       };

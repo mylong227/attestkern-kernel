@@ -182,7 +182,11 @@ export class MemoryExtractor implements MemoryExtractorPort {
    * @returns 尚未处理的事件切片。
    */
   private takeFresh(events: readonly SessionEvent[], sessionId: string): readonly SessionEvent[] {
-    const cursor = Math.min(this.cursors.get(sessionId) ?? 0, events.length);
+    // 2026-11-11 审计 P1：游标超过长度（压缩/回卷后）必须**按 0 重放**——此前
+    // `Math.min(cursor, length)` 夹取会把压缩投影出的新前缀当成「已蒸馏」静默跳过，
+    // 且每次压缩都重复跳过。重放安全由阶段二去重保证（宁可漏报也不重复的反面）。
+    const raw = this.cursors.get(sessionId) ?? 0;
+    const cursor = raw > events.length ? 0 : raw;
     const fresh = events.slice(cursor);
     if (fresh.length === 0) {
       this.setCursor(sessionId, events.length);
