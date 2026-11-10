@@ -1,4 +1,4 @@
-import type { DelegationToken, DelegationUsage } from '../../runtime/delegation.ts';
+import type { DelegationToken, DelegationUsage, DelegationTrustStore, DelegationRevocationPort } from '../../runtime/delegation.ts';
 import type { AgentIdentityPort } from '../../runtime/agentIdentity.ts';
 import type { TaintAttestation } from '../../security/contextTaint.ts';
 
@@ -21,6 +21,10 @@ export interface ToolContext {
   readonly delegationSigner?: AgentIdentityPort | undefined;
   /** 委托预算计数器（`maxCalls` 运行时扣减；缺省不计数）。 */
   readonly delegationUsage?: DelegationUsage | undefined;
+  /** 跨 issuer 委托信任根（缺省只用 `delegationSigner` 单 issuer 验签）。 */
+  readonly delegationTrust?: DelegationTrustStore | undefined;
+  /** 委托吊销表。 */
+  readonly delegationRevocations?: DelegationRevocationPort | undefined;
   /**
    * 本次调用的 CTA 信封（可选）：内核执行器在执行前构建，MCP 客户端据此在
    * `_meta.ctxIsolation` 透传给外部服务端。

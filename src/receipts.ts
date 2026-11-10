@@ -25,10 +25,13 @@ export type {
   DelegationAuthority,
   DelegationProblem,
   DelegationProblemCode,
+  DelegationRevocationPort,
   DelegationSignature,
   DelegationToken,
+  DelegationTrustStore,
   DelegationUsage,
   DelegationVerdict,
+  DelegationVerifierPort,
 } from './contracts/ports/runtime/delegation.ts';
 export type {
   AuthorizationProblemCode,

@@ -88,6 +88,7 @@
 | M41 CTA 的 MCP 服务端互操作（`_meta.ctxIsolation` + McpCtaPort） | ✅ done | 8 h（已完成） | m41-mcp-cta |
 | M42 委托链工具层接线（ToolContext / config / subagent） | ✅ done | 10 h（已完成） | m42-delegation-wiring |
 | M43 边界收口（CTA 客户端发送 / 委托自动签发+预算 / 记忆自动治理+报告入 AAT/审计包） | ✅ done | 16 h（已完成） | m43-cta-client, m43-delegation-auto, m43-memory-auto |
+| M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理） | ✅ done | 12 h（已完成） | m44-delegation-trust, m44-cta-http, m44-aat-producers, m44-memory-default |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -623,11 +624,11 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 工作项 | 结果 |
 | --- | --- |
 | 来源证据 | `MemoryFact.provenance`（sourceEventIds / contentHash / sourceTrust）；`MemoryGovernance.provenanceOf` 生成；旧事实可选零迁移 |
-| 写入准入 | `MemoryGovernance.admit`：空文本/非法重要度/重复内容/注入片段四类拒绝；`governance`/`OMNI_MEMORY_GOVERNANCE=1` 时自动接入 `remember()`（默认关） |
+| 写入准入 | `MemoryGovernance.admit`：空文本/非法重要度/重复内容/注入片段四类拒绝；`governance`/`OMNI_MEMORY_GOVERNANCE=1` 时自动接入 `remember()`（`OmniKernel` 默认开，`longTermMemoryGovernance:false` 关） |
 | 墓碑 | `FileLongTermMemory.tombstone`：recall 跳过、all/get 保留、跨重启持久；物理删除仍走 `delete` |
 | 可靠性回执 | `ReliabilityReports.build/sign/verify`：pass@1 / pass^k / passAllK / tokensPerSolved + 注入/记忆/失败分类；`EnvelopeSignature` 签名与 TrustStore 复核；`exportAat`/`exportAuditBundle` 可带报告摘要 |
 | 判据 | `tests/unit/memoryGovernance.test.ts`（3 例）+ `tests/unit/reliabilityReport.test.ts`（2 例）+ `auditWiring`/`auditBundle` 报告断言；`m40-memory-governance` 入 `plan:check`；文档 [MEMORY-GOVERNANCE.md](MEMORY-GOVERNANCE.md) |
-| 未做 | 自动准入默认关闭（显式开启）、LongMemEval 回归门禁 |
+| 未做 | 直接构造 `FileLongTermMemory` 时自动准入默认关闭（显式开启）、LongMemEval 回归门禁 |
 
 > **诚实边界**：准入是保守下限（不做语义事实校验）；报告只汇总传入 run，样本小就写小；
 > 签名只证明报告未被改，不证明 run 本身没有作弊。
@@ -671,8 +672,20 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 报告入证据 | `ReliabilityReports.summaryForAat` + `exportAat(..., report)` 追加 `reliability_report` lifecycle 记录；`exportAuditBundle(..., report)` 写入包级 `reliability` |
 | 判据 | `mcpStatelessClient`（`_meta.ctxIsolation`）、`delegationWiring`（scope + maxCalls）、`memoryGovernance`（自动治理）、`auditWiring`（AAT 报告）、`auditBundle`（包级报告）；`m43-*` 入 `plan:check` |
 
-> **保留边界**：委托自动签发要求父子同一 `delegationSigner`（跨 issuer 信任根未建模）；
-> 自动准入默认关闭。
+> **保留边界**：直接构造 `FileLongTermMemory` 时自动准入默认关闭（显式开启）。
+
+### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
+
+| 工作项 | 结果 |
+| --- | --- |
+| 跨 issuer | `DelegationTrustStore` + `DelegationRevocationPort`；`verifyWithTrust` / `verifyChainWithTrust`；`delegationTrust` / `delegationRevocations` 进 config/ToolContext/subagent |
+| 共享预算 | `DelegationUsage` 经 `config.delegationUsage` / `SubagentRequest.delegationUsage` / `subagent` 工具透传，父子复用同一计数器 |
+| CTA HTTP | `mcp-ctx-isolation` 头（JSON/base64url）由 `McpHttpServer` 合并进 `_meta`（body 优先，坏头 400） |
+| AAT 生产者 | `ToolGate.setApprovalObserver` → `StepApprovalAuditor` 写 approval 请求/回答；每个工具批次写 heartbeat |
+| 记忆默认 | `OmniKernel` 的 `longTermMemoryGovernance` 默认开（`false` 关）；直接构造 `FileLongTermMemory` 仍默认关 |
+| 判据 | `delegationChain`（跨 issuer/吊销/共享预算）、`mcpMrtrWiring`（HTTP 头）、`auditWiring`（approval/heartbeat）、`memoryGovernance`；`m44-*` 入 `plan:check` |
+
+> **保留边界**：吊销表/信任根由宿主提供并同步；`FileLongTermMemory` 直接构造默认关闭。
 
 ---
 
@@ -827,6 +840,10 @@ headless 示例只经公开入口。
 | `m43-cta-client` | auto | CTA 信封从执行器 → gateway → MCP 客户端 `_meta` | `toolContext.ts` + `mcpGateway.ts` + `mcpStatelessClient.ts` + `mcpStatelessClient.test.ts` |
 | `m43-delegation-auto` | auto | 自动签发/衰减 + 执行期验签 + maxCalls 扣减 | `subagentRunner.ts` + `stepDelegationGate.ts` + `agent.ts` + `delegationWiring.test.ts` |
 | `m43-memory-auto` | auto | 自动 provenance/准入 + 可靠性报告进 AAT | `fileLongTermMemory.ts` + `reliabilityReport.ts` + `omniKernel.ts` + `memoryGovernance.test.ts` + `auditWiring.test.ts` |
+| `m44-delegation-trust` | auto | 跨 issuer 信任根/吊销 + 父子共享 `DelegationUsage` | `delegation.ts` + `delegationChain.ts` + `stepDelegationGate.ts` + `delegationChain.test.ts` |
+| `m44-cta-http` | auto | CTA `mcp-ctx-isolation` HTTP 头合并/坏头拒绝 | `mcpHttpServer.ts` + `mcpMrtrWiring.test.ts` |
+| `m44-aat-producers` | auto | approval 请求/回答 + heartbeat 自动写入 | `toolGatePort.ts` + `toolGate.ts` + `stepApprovalAuditor.ts` + `auditWiring.test.ts` |
+| `m44-memory-default` | auto | `OmniKernel` 记忆治理默认开 | `memoryStackAssembler.ts` + `memoryGovernance.test.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
 | `m27-secret-redactor` | auto | SecretRedactor（递归打码 + maskKey）在位 + 判据 | `src/kernel/util/secretRedactor.ts` + `scripts/planCheck.mjs` |
 | `m27-alpha12` | auto | package.json 版本 = CHANGELOG 顶条（alpha.12） | `package.json` + `CHANGELOG.md` + `scripts/planCheck.mjs` |

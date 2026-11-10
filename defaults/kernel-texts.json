@@ -1086,6 +1086,7 @@
   "mcpHttpServer.preflightMedia.text.2": "Accept 必须允许 application/json 或 text/event-stream",
   "mcpHttpServer.preflightMedia.text.3": "请求体超过 {arg0} 字节上限",
   "mcpHttpServer.readJsonBody.text.1": "无法解析 JSON 请求体",
+  "mcpHttpServer.ctxIsolation.error.1": "mcp-ctx-isolation 请求头不是合法 JSON 或 base64url(JSON)",
   "mcpHttpServer.readJsonBody.text.2": "请求体必须是合法的 JSON-RPC 请求、通知或非空批量数组",
   "mcpHttpServer.readJsonBody.text.3": "subscriptions/listen 必须是单独请求，不能放进批量数组",
   "mcpHttpServer.timer.result.1": "读取请求体超时（{arg0} ms）",

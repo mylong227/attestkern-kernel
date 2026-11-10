@@ -35,7 +35,8 @@ MemoryGovernance.admit(fact, existing) -> { ok, reason? }
 | `injection` | `PromptInjectionGuard` 在 `memory` 信任档判定为注入 |
 
 **自动接线**：`FileLongTermMemory` 的 `governance` 选项（或 `OMNI_MEMORY_GOVERNANCE=1`）开启后，
-`remember()` 自动补 provenance 并调用 `admit`；默认关闭以保持旧部署写入语义（见 §3）。
+`remember()` 自动补 provenance 并调用 `admit`；`OmniKernel` 配置默认开启（`longTermMemoryGovernance:false` 关闭），
+直接构造 `FileLongTermMemory` 时默认关闭（显式 `governance:true` 或环境变量开启）。
 
 ### 1.3 墓碑
 
@@ -70,7 +71,7 @@ ReliabilityReports.verify(signed, trustStore);   // ok / SIGNATURE_INVALID / UNP
 ## 3. 自动接线（M43）
 
 - `FileLongTermMemory` 新增 `governance` 选项（或 `OMNI_MEMORY_GOVERNANCE=1`）：
-  - `remember()` 自动补 provenance（`contentHash` + sourceTrust），**默认零行为变更**；
+  - `remember()` 自动补 provenance（`contentHash` + sourceTrust），**OmniKernel 默认开启**；
   - 自动调用 `MemoryGovernance.admit`，空文本/非法重要度/重复/注入直接抛
     `MEMORY_REJECTED: <reason>`（fail-closed）。
 - `ReliabilityReports.summaryForAat(report)` 生成 AAT/审计包摘要；
@@ -82,5 +83,5 @@ ReliabilityReports.verify(signed, trustStore);   // ok / SIGNATURE_INVALID / UNP
 
 ## 4. 未完成
 
-- 自动准入默认关闭（`governance` 显式开启），避免改变旧部署的写入语义；
+- 直接构造 `FileLongTermMemory` 时自动准入默认关闭（显式开启），以保持库级零行为变更；
 - 召回质量回归门禁（LongMemEval 已在 `kernel/eval`，未并入本报告）。

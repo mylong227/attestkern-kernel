@@ -26,7 +26,7 @@ import type { ContentTrustTier } from '../security/trustTier.ts';
 import type { CtaMode, StepUpPort } from '../security/contextTaint.ts';
 import type { McpTaskPort } from '../mcp/mcpTaskPort.ts';
 import type { McpCtaPort } from '../mcp/mcpCtaPort.ts';
-import type { DelegationToken } from '../runtime/delegation.ts';
+import type { DelegationToken, DelegationTrustStore, DelegationRevocationPort, DelegationUsage } from '../runtime/delegation.ts';
 import type { AgentIdentityPort } from '../runtime/agentIdentity.ts';
 import type { ReasoningEffort } from '../model/reasoningEffort.ts';
 import type { EvolutionRlvrConfig } from './evolutionRlvrConfig.ts';
@@ -204,11 +204,17 @@ export interface OmniHarnessConfig {
   readonly delegationSigner?: AgentIdentityPort | undefined;
   /** 自动签发根令牌的主体（缺省 `local`）。 */
   readonly delegationPrincipal?: string | undefined;
+  /** 跨 issuer 委托信任根（kid → verifier）。 */
+  readonly delegationTrust?: DelegationTrustStore | undefined;
+  /** 委托吊销表（tokenId → revoked）。 */
+  readonly delegationRevocations?: DelegationRevocationPort | undefined;
+  /** 共享委托预算（父子复用同一计数器；缺省按 token 新建）。 */
+  readonly delegationUsage?: DelegationUsage | undefined;
   /** 长期记忆（#S28，默认开）：跨会话持久 fact 存储，落盘于 <workspace>/.omniharness/longterm/memory.jsonl；注入自定义实现则覆盖默认文件存储。 */
   readonly longTermMemory?: LongTermMemoryPort | undefined;
   /** 长期记忆落盘路径（#S28，默认 <workspace>/.omniharness/longterm/memory.jsonl）。 */
   readonly longTermMemoryPath?: string | undefined;
-  /** 记忆治理（默认关）：自动 provenance + 写入准入（重复/注入拒绝）。 */
+  /** 记忆治理（默认开；显式 false 关闭）：自动 provenance + 写入准入（重复/注入拒绝）。 */
   readonly longTermMemoryGovernance?: boolean | undefined;
   /** 回合末自动蒸馏沉淀（#S28，默认开）：每回合末用模型把对话蒸馏为持久事实；关掉则仅支持模型显式 remember。 */
   readonly memoryConsolidate?: boolean | undefined;

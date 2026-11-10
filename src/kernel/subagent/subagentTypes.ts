@@ -1,5 +1,5 @@
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import type { DelegationToken } from '../../contracts/ports/runtime/delegation.ts';
+import type { DelegationToken, DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
@@ -52,6 +52,8 @@ export interface SubagentRequest {
   readonly signal?: AbortSignal | undefined;
   /** 委派令牌（可选）：子代工具层按 authority.scopes 再收窄。 */
   readonly delegation?: DelegationToken | undefined;
+  /** 共享父调用预算（子代与父消耗同一计数器）。 */
+  readonly delegationUsage?: DelegationUsage | undefined;
 }
 
 export type { SubagentOptions } from '../../contracts/ports/subagent/subagentOptions.ts';

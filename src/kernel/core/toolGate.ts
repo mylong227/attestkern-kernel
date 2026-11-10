@@ -8,7 +8,7 @@ import type {
 } from '../../contracts/ports/runtime/sandbox.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
 import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy.ts';
-import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
+import type { ToolGatePort, ToolApprovalEvent } from '../../contracts/ports/runtime/toolGatePort.ts';
 import type { ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
@@ -128,6 +128,8 @@ export class ToolGate implements ToolGatePort {
   private readonly rolePolicy: RolePolicyPort | undefined;
   /** 当前角色名（可选）。 */
   private readonly role: string | undefined;
+  /** 审批观测器（AAT approval 记录；可选）。 */
+  private approvalObserver: ((event: ToolApprovalEvent) => void) | undefined;
 
   /**
    * @param options 门禁装配项（审批 / 沙箱 / 计划 / 升级 / 监督 / 角色）。
@@ -142,6 +144,15 @@ export class ToolGate implements ToolGatePort {
     this.supervisor = options.supervisor;
     this.rolePolicy = options.rolePolicy;
     this.role = options.role;
+  }
+
+  /**
+   * 注册审批观测器（AAT approval 记录生产者）。
+   * @param observer 观测回调。
+   * @returns 无返回值。
+   */
+  public setApprovalObserver(observer: (event: ToolApprovalEvent) => void): void {
+    this.approvalObserver = observer;
   }
 
   /**
@@ -214,14 +225,31 @@ export class ToolGate implements ToolGatePort {
         return KernelTexts.get('toolGate.denialReason.result.4', { arg0: String(state.status), arg1: String(call.name) });
       }
     }
+    const target = this.targetsOf(call).join(', ');
+    this.approvalObserver?.({
+      phase: 'request',
+      sessionId,
+      callId: call.id,
+      toolName: call.name,
+      target,
+    });
     const approval = await this.approvals.decide({
       sessionId,
       toolName: call.name,
       // 多文件补丁必须把**全部**目标展示给审批；只显示首个会让用户以为只改一个文件。
-      target: this.targetsOf(call).join(', '),
+      target,
       // 工具入参随审批上行（2026-11-01）：让审批弹窗能看到「到底要执行什么」，
       // 此前只有 toolName+target，用户在盲审（前端 args 渲染分支一直是死的）。载荷由桥截断。
       args: call.arguments,
+    });
+    this.approvalObserver?.({
+      phase: 'answer',
+      sessionId,
+      callId: call.id,
+      toolName: call.name,
+      target,
+      approved: approval !== 'deny',
+      ...(approval === 'deny' ? { reason: 'approval-denied' } : {}),
     });
     if (approval === 'deny') {
       // 审批策略拒绝：不升级（升级会绕过既定策略，违反最小权限）。

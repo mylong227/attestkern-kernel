@@ -58,6 +58,9 @@ export class SubagentTool {
       parentSessionId: context.sessionId,
       depth: ROOT_DEPTH,
       tools: this.toolsOf(call),
+      ...(context.delegationUsage !== undefined
+        ? { delegationUsage: context.delegationUsage }
+        : {}),
       // 取消传播：父会话取消信号下传（父取消 → 子代模型请求中止、不再派生新子代）。
       signal: context.signal,
     });

@@ -49,7 +49,7 @@ export class MemoryStackAssembler {
         Date.now,
         0.5,
         true,
-        { governance: partial.longTermMemoryGovernance === true },
+        { governance: partial.longTermMemoryGovernance !== false },
       );
     const memoryExtractor =
       partial.memoryConsolidate !== false && model !== undefined

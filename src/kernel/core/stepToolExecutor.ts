@@ -27,6 +27,7 @@ import { PoisonToolTracker } from './loop/poisonToolTracker.ts';
 import { StepAuthorizationGate } from './loop/stepAuthorizationGate.ts';
 import { StepDelegationGate } from './loop/stepDelegationGate.ts';
 import { StepCancellation } from './loop/stepCancellation.ts';
+import { StepApprovalAuditor } from './loop/stepApprovalAuditor.ts';
 import type { AuthorizationToken } from '../../contracts/ports/receipts/authorizationToken.ts';
 import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
@@ -83,6 +84,10 @@ export class StepToolExecutor {
   private readonly effects: StepEffectRecorder;
   /** 单次授权执行器（AAT §6.4；台账未启用时恒放行）。 */
   private readonly auth: StepAuthorizationGate;
+  /** 审批观测期间的请求摘要（callId → digest；供 approval 审计记录）。 */
+  private readonly approvalDigests = new Map<string, string>();
+  /** approval 审计记录生产者。 */
+  private readonly approvalAuditor: StepApprovalAuditor;
 
   /**
    * @param deps 单步依赖契约（此处消费门禁相关字段：gate / approvals / sandbox / escalation /
@@ -119,6 +124,10 @@ export class StepToolExecutor {
     });
     this.effects = new StepEffectRecorder(deps.effectJournal);
     this.auth = new StepAuthorizationGate(deps.authorizationLedger);
+    this.approvalAuditor = new StepApprovalAuditor(this.audit);
+    this.gate.setApprovalObserver?.((event) =>
+      this.approvalAuditor.note(event, this.approvalDigests.get(event.callId) ?? ''),
+    );
   }
 
   /**
@@ -139,6 +148,9 @@ export class StepToolExecutor {
       ? ProvenanceTracker.fromEvents(this.deps.recorder.allEvents())
       : undefined;
     this.cta.prepare(this.deps.recorder.allEvents());
+    if (this.audit !== undefined) {
+      this.audit.append({ kind: 'heartbeat', at: new Date().toISOString() });
+    }
     // 已完成调用的结果（call.id → ok）：取消路径据此只 flush「副作用已落地」的那些调用。
     const completed = new Map<string, boolean>();
     try {
@@ -372,7 +384,7 @@ export class StepToolExecutor {
     // SEC-03：不可信来源片段进入写类工具参数 ⇒ enforce 时 fail-closed（shadow 只记录）。
     if (this.blockedByProvenance(call)) return false;
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
-    const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage);
+    const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage, context.delegationTrust, context.delegationRevocations);
     if (delegationDenial !== undefined) return this.rejectWithPairing(call, StepDelegationGate.messageOf(delegationDenial, call.name), delegationDenial);
     if (context.delegation !== undefined && this.audit !== undefined) this.audit.append(StepDelegationGate.recordOf(context.delegation, call.id));
     // 审批 + 沙箱门禁（用户配置策略层）：native 与 JS 路径共用同一道门禁，
@@ -383,7 +395,9 @@ export class StepToolExecutor {
     // 模型看到的是自己从未调用过。此处把异常收敛为「带原因的拒绝结果」，与正常拒绝共用
     // 同一条配对补录路径，守住「每步配对」铁律。
     const requestDigest = this.requestDigestOf(call, context.sessionId);
+    this.approvalDigests.set(call.id, requestDigest);
     const gated = await this.gateWithPairing(call, context.sessionId);
+    this.approvalDigests.delete(call.id);
     const auth = this.auth.authorize(
       call,
       requestDigest,

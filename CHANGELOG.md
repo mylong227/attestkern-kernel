@@ -2,7 +2,7 @@
 
 > 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
 
-### Added（2026-11-09：M32–M43 审计 / 污点 / 授权 / 委托 / 效果日志 / Skills / MCP / 记忆治理 / 边界收口，同版未发布）
+### Added（2026-11-10：M32–M44 审计 / 污点 / 授权 / 委托 / 效果日志 / Skills / MCP / 记忆治理 / 边界二轮，同版未发布）
 
 - **M32 AAT 决策级审计**：新增 `audit` 事件类型 + `AuditRecorder`（prevHash 链，坏链 fail-closed）、
   `PolicySnapshotBuilder`（策略快照哈希写入 `RunManifest.policySnapshotHash`）、`AatExporter.build/verify`、
@@ -53,9 +53,13 @@
     `exportAat(..., reliability)` 追加 `reliability_report` lifecycle 记录，
     `exportAuditBundle(..., reliability)` 写入包级 `reliability`。
   判据：`mcpStatelessClient` / `delegationWiring` / `memoryGovernance` / `auditWiring` / `auditBundle`。
+- **M44 边界二轮**：委托跨 issuer 信任根/吊销（`verifyWithTrust` / `verifyChainWithTrust`）+
+  父子共享 `DelegationUsage`；CTA `mcp-ctx-isolation` HTTP 头；`ToolGate` 审批观测器写
+  approval 请求/回答 + 每工具批次 heartbeat；`OmniKernel` 记忆治理默认开。
+  判据：`delegationChain` / `mcpMrtrWiring` / `auditWiring`；`m44-*` 入 `plan:check`。
 - **能力清单**：`capabilities().securityPosture` 如实报告注入 / 污点 / 意图 / CTA / 审批 / 沙箱 /
   RBAC / 自验证 / 回执签名；`docs/STANDARDS.md` 记录 AAT/WIMSE/MCP/Skills 的对齐状态与诚实边界。
-- **测试规模**：260 文件 / 1243 用例；`plan:check` 40 里程碑 / 102 判据。
+- **测试规模**：260 文件 / 1246 用例；`plan:check` 41 里程碑 / 106 判据。
 
 ### Added
 

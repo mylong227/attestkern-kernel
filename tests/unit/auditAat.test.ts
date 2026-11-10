@@ -19,7 +19,8 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
 import type { AatRecord } from '../../src/receipts.ts';
 
-const AT = '2026-11-09T00:00:00.000Z';
+const AT = new Date(Date.now() + 60_000).toISOString();
+const AAT_CLOSE = new Date(Date.now() + 120_000).toISOString();
 
 const setup = () => {
   const log = new AppendOnlyEventLog();
@@ -69,7 +70,7 @@ const buildRecords = () => {
     principal: 'user:alice',
     trustLevel: 'L1',
     idFactory: () => `rec-${String(sequence++)}`,
-    now: new Date('2026-11-09T23:59:59.000Z'),
+    now: new Date(AAT_CLOSE),
   });
   return { recorder, audit, ...result };
 };
@@ -203,7 +204,7 @@ test('AatExporter：覆盖全部审计 kind 与原生事件映射', () => {
     principal: 'user:alice',
     trustLevel: 'L1',
     idFactory: () => `rec-${String(sequence++)}`,
-    now: new Date('2026-11-09T23:59:59.000Z'),
+    now: new Date(AAT_CLOSE),
   });
   const kinds = new Set(result.records.map((record) => record.actionType));
   for (const kind of ['decision', 'escalation', 'delegation', 'tool_call', 'tool_response', 'lifecycle']) {

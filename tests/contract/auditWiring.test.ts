@@ -130,6 +130,22 @@ test('audit-wiring：执行前决策记录 + AAT 导出复核', async () => {
       ),
       'CTA shadow 应写 context_taint 审计记录',
     );
+    assert.ok(
+      events.some(
+        (event) =>
+          event.type === 'audit' &&
+          (event.payload as AuditEventPayload).record.kind === 'approval',
+      ),
+      '审批门禁应写 approval 审计记录',
+    );
+    assert.ok(
+      events.some(
+        (event) =>
+          event.type === 'audit' &&
+          (event.payload as AuditEventPayload).record.kind === 'heartbeat',
+      ),
+      '工具批次应写 heartbeat 审计记录',
+    );
 
     const reliability = ReliabilityReports.build(
       { runs: [{ ok: true, tokens: 100, wallMs: 10 }] },

@@ -192,7 +192,7 @@ export interface FileConfig {
   readonly maxSteps?: number;
   /** 长期记忆落盘加密（#4.4 Vault 集成）：AES-256-GCM 逐行加密 memory.jsonl。 */
   readonly longTermMemoryEncryption?: boolean;
-  /** 记忆治理（默认关）：自动 provenance + 写入准入。 */
+  /** 记忆治理（默认开；显式 false 关闭）：自动 provenance + 写入准入。 */
   readonly longTermMemoryGovernance?: boolean;
   /** 加密密钥文件路径（#4.4）：缺省为工作区 .omniharness/longterm/memory.key。 */
   readonly longTermMemoryKeyFile?: string;

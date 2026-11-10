@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import type {
+  DelegationRevocationPort,
   DelegationToken,
+  DelegationTrustStore,
   DelegationUsage,
 } from '../../../contracts/ports/runtime/delegation.ts';
 import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity.ts';
@@ -31,9 +33,19 @@ export class StepDelegationGate {
     toolName: string,
     signer?: AgentIdentityPort,
     usage?: DelegationUsage,
+    trust?: DelegationTrustStore,
+    revocations?: DelegationRevocationPort,
   ): string | undefined {
     if (token === undefined) return undefined;
-    if (signer !== undefined && !DelegationChain.verify(token, signer).ok) {
+    if (trust !== undefined) {
+      if (
+        !DelegationChain.verifyWithTrust(token, trust, {
+          ...(revocations !== undefined ? { revocations } : {}),
+        }).ok
+      ) {
+        return 'tool.delegation.invalid';
+      }
+    } else if (signer !== undefined && !DelegationChain.verify(token, signer).ok) {
       return 'tool.delegation.invalid';
     }
     if (!DelegationChain.subsetOf([toolName], token.authority.scopes)) {

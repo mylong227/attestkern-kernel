@@ -1857,7 +1857,62 @@ const GATES = {
           && exporter.includes('reliability_report')
           && bundle.includes('reliability?: AatReliabilitySummary')
           && read('tests/contract/auditBundle.test.ts').includes('包级可靠性摘要'),
-        detail: '自动治理 + 报告入 AAT 判据在位',
+        detail: '自动治理 + 报告入 AAT/审计包判据在位',
+      };
+    },
+  },
+  'm44-delegation-trust': {
+    title: 'M44 跨 issuer 信任根/吊销 + 父子共享预算',
+    run() {
+      const chain = read('src/kernel/security/delegationChain.ts');
+      const gate = read('src/kernel/core/loop/stepDelegationGate.ts');
+      const test = read('tests/unit/delegationChain.test.ts');
+      return {
+        ok: chain.includes('verifyChainWithTrust')
+          && chain.includes('UNTRUSTED_ISSUER')
+          && chain.includes('REVOKED')
+          && gate.includes('verifyWithTrust')
+          && test.includes('共享预算'),
+        detail: '信任根/吊销/共享预算判据在位',
+      };
+    },
+  },
+  'm44-cta-http': {
+    title: 'M44 CTA mcp-ctx-isolation HTTP 头',
+    run() {
+      const http = read('src/protocols/mcp/mcpHttpServer.ts');
+      const test = read('tests/contract/mcpMrtrWiring.test.ts');
+      return {
+        ok: http.includes('HEADER_CTX_ISOLATION')
+          && http.includes('withCtaHeader')
+          && test.includes('mcp-ctx-isolation'),
+        detail: 'HTTP 头合并/坏头拒绝判据在位',
+      };
+    },
+  },
+  'm44-aat-producers': {
+    title: 'M44 approval/heartbeat 自动生产者',
+    run() {
+      const gate = read('src/kernel/core/toolGate.ts');
+      const auditor = read('src/kernel/core/loop/stepApprovalAuditor.ts');
+      const test = read('tests/contract/auditWiring.test.ts');
+      return {
+        ok: gate.includes('setApprovalObserver')
+          && auditor.includes("kind: 'approval'")
+          && read('src/kernel/core/stepToolExecutor.ts').includes("kind: 'heartbeat'")
+          && test.includes('approval')
+          && test.includes('heartbeat'),
+        detail: 'approval/heartbeat 生产者判据在位',
+      };
+    },
+  },
+  'm44-memory-default': {
+    title: 'M44 记忆治理默认开（OmniKernel）',
+    run() {
+      const assembler = read('src/kernel/config/memoryStackAssembler.ts');
+      return {
+        ok: assembler.includes('longTermMemoryGovernance !== false'),
+        detail: 'OmniKernel 默认开、显式 false 关',
       };
     },
   },

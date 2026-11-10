@@ -42,6 +42,9 @@ export class SubagentRunner {
       {
         ...this.ports,
         ...(delegation !== undefined ? { delegation } : {}),
+        ...(request.delegationUsage !== undefined
+          ? { delegationUsage: request.delegationUsage }
+          : {}),
       },
       this.toolViewOf(request),
       bridge,
@@ -75,8 +78,15 @@ export class SubagentRunner {
       return DelegationChain.attenuate(parent, {
         agentId: 'subagent',
         scopes,
-        parentSigner: signer,
         childSigner: signer,
+        ...(this.ports.delegationTrust !== undefined
+          ? {
+              parentTrust: this.ports.delegationTrust,
+              ...(this.ports.delegationRevocations !== undefined
+                ? { revocations: this.ports.delegationRevocations }
+                : {}),
+            }
+          : { parentSigner: signer }),
       });
     }
     return DelegationChain.issueRoot({

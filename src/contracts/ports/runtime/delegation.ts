@@ -48,6 +48,8 @@ export interface DelegationToken {
 export type DelegationProblemCode =
   | 'MISSING_FIELD'
   | 'SIGNATURE_INVALID'
+  | 'UNTRUSTED_ISSUER'
+  | 'REVOKED'
   | 'EXPIRED'
   | 'NOT_YET_VALID'
   | 'DEPTH_EXCEEDED'
@@ -56,6 +58,22 @@ export type DelegationProblemCode =
   | 'SCOPE_ESCALATION'
   | 'EXPIRY_ESCALATION'
   | 'CALL_BUDGET_ESCALATION';
+
+/** 只读验签能力（公钥身份；`AgentIdentityPort` 结构性满足）。 */
+export interface DelegationVerifierPort {
+  runtimeId(): string;
+  verify(payload: string, signature: string): boolean;
+}
+
+/** 跨 issuer 信任根：kid → 验签身份；查不到即 UNTRUSTED_ISSUER。 */
+export interface DelegationTrustStore {
+  verifierFor(kid: string): DelegationVerifierPort | undefined;
+}
+
+/** 委托吊销表（tokenId → 是否吊销）。 */
+export interface DelegationRevocationPort {
+  isRevoked(tokenId: string): boolean;
+}
 
 /** 单条问题。 */
 export interface DelegationProblem {

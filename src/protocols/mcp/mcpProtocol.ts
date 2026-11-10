@@ -190,6 +190,8 @@ export namespace McpProtocol {
   export const META_BAGGAGE = 'baggage';
   /** `_meta` 键：CTA 上下文隔离信封（客户端 → 服务端）。 */
   export const META_CTX_ISOLATION = 'io.modelcontextprotocol/ctxIsolation';
+  /** HTTP 头：CTA 上下文隔离信封（JSON 或 base64url JSON）。 */
+  export const HEADER_CTX_ISOLATION = 'mcp-ctx-isolation';
   /** 错误码：方法不存在。 */
   export const ERROR_METHOD_NOT_FOUND = -32601;
   /** 错误码：参数无效（2026-07-28 起也用于「资源不存在」，替代 -32002）。 */

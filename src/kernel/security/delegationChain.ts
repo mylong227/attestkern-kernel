@@ -3,8 +3,11 @@ import { Jcs } from '../receipts/jcs.ts';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
 import type {
   DelegationProblem,
+  DelegationRevocationPort,
   DelegationToken,
+  DelegationTrustStore,
   DelegationVerdict,
+  DelegationVerifierPort,
 } from '../../contracts/ports/runtime/delegation.ts';
 
 /** 根令牌签发输入。 */
@@ -26,8 +29,11 @@ export interface AttenuateDelegationInput {
   readonly ttlSeconds?: number | undefined;
   readonly maxCalls?: number | undefined;
   readonly now?: Date | undefined;
-  readonly parentSigner: AgentIdentityPort;
+  readonly parentSigner?: AgentIdentityPort | undefined;
   readonly childSigner: AgentIdentityPort;
+  /** 跨 issuer 父令牌信任根（与 `parentSigner` 二选一）。 */
+  readonly parentTrust?: DelegationTrustStore | undefined;
+  readonly revocations?: DelegationRevocationPort | undefined;
 }
 
 /**
@@ -78,9 +84,18 @@ export class DelegationChain {
     parent: DelegationToken,
     input: AttenuateDelegationInput,
   ): DelegationToken {
-    const parentVerdict = DelegationChain.verify(parent, input.parentSigner, {
-      now: input.now,
-    });
+    const parentVerdict =
+      input.parentSigner !== undefined
+        ? DelegationChain.verify(parent, input.parentSigner, { now: input.now })
+        : input.parentTrust !== undefined
+          ? DelegationChain.verifyWithTrust(parent, input.parentTrust, {
+              now: input.now,
+              ...(input.revocations !== undefined ? { revocations: input.revocations } : {}),
+            })
+          : undefined;
+    if (parentVerdict === undefined) {
+      throw new Error('DELEGATION_PARENT_TRUST_MISSING');
+    }
     if (!parentVerdict.ok) {
       throw new Error(
         `DELEGATION_PARENT_INVALID: ${parentVerdict.problems.map((problem) => problem.code).join(',')}`,
@@ -141,6 +156,45 @@ export class DelegationChain {
     signer: AgentIdentityPort,
     options: { readonly now?: Date | undefined } = {},
   ): DelegationVerdict {
+    const problems = DelegationChain.structuralProblems(token, options);
+    if (!DelegationChain.verifySignature(token, signer)) {
+      problems.push({ code: 'SIGNATURE_INVALID', detail: token.tokenId });
+    }
+    return { ok: problems.length === 0, problems };
+  }
+
+  /**
+   * 单令牌跨 issuer 复核（信任根按 kid 解析 + 吊销表）。
+   * @param token 令牌。
+   * @param trust 信任根。
+   * @param options 时钟 / 吊销表。
+   * @returns 结论。
+   */
+  public static verifyWithTrust(
+    token: DelegationToken,
+    trust: DelegationTrustStore,
+    options: {
+      readonly now?: Date | undefined;
+      readonly revocations?: DelegationRevocationPort | undefined;
+    } = {},
+  ): DelegationVerdict {
+    const problems = DelegationChain.structuralProblems(token, options);
+    if (options.revocations?.isRevoked(token.tokenId) === true) {
+      problems.push({ code: 'REVOKED', detail: token.tokenId });
+    }
+    const verifier = trust.verifierFor(token.signature.kid);
+    if (verifier === undefined) {
+      problems.push({ code: 'UNTRUSTED_ISSUER', detail: token.signature.kid });
+    } else if (!DelegationChain.verifySignature(token, verifier)) {
+      problems.push({ code: 'SIGNATURE_INVALID', detail: token.tokenId });
+    }
+    return { ok: problems.length === 0, problems };
+  }
+
+  private static structuralProblems(
+    token: DelegationToken,
+    options: { readonly now?: Date | undefined },
+  ): DelegationProblem[] {
     const problems: DelegationProblem[] = [];
     for (const [field, value] of [
       ['tokenId', token.tokenId],
@@ -164,10 +218,7 @@ export class DelegationChain {
     if (now >= Date.parse(token.expiresAt)) {
       problems.push({ code: 'EXPIRED', detail: token.expiresAt });
     }
-    if (!DelegationChain.verifySignature(token, signer)) {
-      problems.push({ code: 'SIGNATURE_INVALID', detail: token.tokenId });
-    }
-    return { ok: problems.length === 0, problems };
+    return problems;
   }
 
   /**
@@ -193,8 +244,43 @@ export class DelegationChain {
         problems.push({ code: 'MISSING_FIELD', detail: `chain[${String(index)}]` });
         continue;
       }
-      const verdict = DelegationChain.verify(token, signer, options);
-      problems.push(...verdict.problems);
+      problems.push(...DelegationChain.verify(token, signer, options).problems);
+    }
+    problems.push(...DelegationChain.chainLinkProblems(tokens));
+    return { ok: problems.length === 0, problems };
+  }
+
+  /**
+   * 整链跨 issuer 复核（信任根 + 吊销表）。
+   * @param tokens 根 → 叶。
+   * @param trust 信任根。
+   * @param options 时钟 / 吊销表。
+   * @returns 结论。
+   */
+  public static verifyChainWithTrust(
+    tokens: readonly DelegationToken[],
+    trust: DelegationTrustStore,
+    options: {
+      readonly now?: Date | undefined;
+      readonly revocations?: DelegationRevocationPort | undefined;
+    } = {},
+  ): DelegationVerdict {
+    const problems: DelegationProblem[] = [];
+    if (tokens.length === 0) {
+      return { ok: false, problems: [{ code: 'MISSING_FIELD', detail: 'empty chain' }] };
+    }
+    for (const token of tokens) {
+      problems.push(...DelegationChain.verifyWithTrust(token, trust, options).problems);
+    }
+    problems.push(...DelegationChain.chainLinkProblems(tokens));
+    return { ok: problems.length === 0, problems };
+  }
+
+  private static chainLinkProblems(tokens: readonly DelegationToken[]): DelegationProblem[] {
+    const problems: DelegationProblem[] = [];
+    for (let index = 0; index < tokens.length; index += 1) {
+      const token = tokens[index];
+      if (token === undefined) continue;
       if (index === 0) {
         if (token.parentTokenHash !== null || token.depth !== 0) {
           problems.push({ code: 'PARENT_HASH_MISMATCH', detail: 'root must have null parent/depth 0' });
@@ -226,7 +312,7 @@ export class DelegationChain {
         problems.push({ code: 'CALL_BUDGET_ESCALATION', detail: token.tokenId });
       }
     }
-    return { ok: problems.length === 0, problems };
+    return problems;
   }
 
   /**
@@ -278,7 +364,7 @@ export class DelegationChain {
     };
   }
 
-  private static verifySignature(token: DelegationToken, signer: AgentIdentityPort): boolean {
+  private static verifySignature(token: DelegationToken, signer: DelegationVerifierPort): boolean {
     if (token.signature.kid !== signer.runtimeId()) return false;
     return signer.verify(Jcs.serialize(DelegationChain.unsigned(token)), token.signature.sig);
   }

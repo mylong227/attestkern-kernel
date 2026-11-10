@@ -92,7 +92,30 @@ AAT 的 `delegation` 记录可携带 `parent_agent_id` / `child_agent_id` / `sco
   - 无父令牌 → `issueRoot`（scope = 子代工具视图，principal = `delegationPrincipal` 或 `local`）。
 - 判据：`tests/contract/delegationWiring.test.ts`（scope 拒绝 + maxCalls 扣减）。
 
+**跨 issuer 与吊销**：
+
+- `DelegationTrustStore`（kid → verifier）支持父子不同 issuer；`DelegationChain.verifyWithTrust`
+  / `verifyChainWithTrust` 在信任根缺失时报 `UNTRUSTED_ISSUER`。
+- `DelegationRevocationPort`（tokenId → revoked）在执行期/链复核时生效，报 `REVOKED`。
+- 接入：`config.delegationTrust` / `delegationRevocations` → `ToolContext`；
+  `SubagentRunner` 在配置 `delegationTrust` 时用 `parentTrust` 衰减，子签名者可不同。
+- 判据：`delegationChain.test.ts` 的跨 issuer/吊销用例。
+
 **仍保留**：
 
-- 自动签发要求父/子使用同一 `delegationSigner`（跨 issuer 信任根尚未建模）；
-- 执行期验签只针对 `ToolContext` 里的 token，不额外检查外部信任根/吊销列表。
+- 吊销表由宿主提供（内核不内置分发/同步）；
+- 子令牌预算共享见 §6（已实现共享 `DelegationUsage`）。
+
+## 6. 共享调用预算（M44）
+
+- `DelegationUsage` 可经 `config.delegationUsage` / `SubagentRequest.delegationUsage` 传入；
+  `Agent` 优先复用该对象（父子消耗同一计数器），否则按 token `maxCalls` 新建。
+- `subagent` 工具把父 `ToolContext.delegationUsage` 透传给 `SubagentRunner`；
+  子代 `Agent` 不再新建计数器 ⇒ 父/子合计受同一个 `maxCalls` 约束。
+- 判据：`delegationChain.test.ts` 的共享预算用例；`delegationWiring.test.ts` 的 maxCalls 用例。
+
+## 7. 诚实边界
+
+- 委托不是完整 OAuth/WIMSE（无 `par_hash`/DPoP/授权服务器）。
+- 吊销表由宿主提供并同步；内核只消费 `isRevoked(tokenId)`。
+- 跨 issuer 信任根要求宿主为每个 `kid` 提供 verifier；未提供即 `UNTRUSTED_ISSUER`。

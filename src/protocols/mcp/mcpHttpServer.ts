@@ -282,12 +282,22 @@ export class McpHttpServer {
     const accept = McpHttp.headerText(request, 'accept');
     const body = await this.readJsonBody(request, response);
     if (body === undefined) return;
-    const mismatch = McpHttp.headerMismatchOf(request, body.messages, body.batch);
+    const messages = this.withCtaHeader(body.messages, request);
+    if (messages === undefined) {
+      this.respondError(
+        response,
+        400,
+        McpProtocol.ERROR_INVALID_PARAMS,
+        KernelTexts.get('mcpHttpServer.ctxIsolation.error.1'),
+      );
+      return;
+    }
+    const mismatch = McpHttp.headerMismatchOf(request, messages, body.batch);
     if (mismatch !== undefined) {
       this.respondError(response, 400, mismatch.code, mismatch.message, mismatch.data);
       return;
     }
-    const first = body.messages[0];
+    const first = messages[0];
     if (!body.batch && first !== undefined && McpHttp.isListenRequest(first)) {
       if (McpHttp.metaVersionOf(first) === undefined) {
         this.respondError(
@@ -310,7 +320,7 @@ export class McpHttpServer {
       await this.handleListen(response, first);
       return;
     }
-    const replies = await this.dispatchAll(body.messages);
+    const replies = await this.dispatchAll(messages);
     if (replies.length === 0) {
       response.statusCode = 202;
       response.end();
@@ -327,6 +337,62 @@ export class McpHttpServer {
       single === undefined ? 200 : McpHttp.statusOfRpcMessage(single),
       body.batch ? replies : single,
     );
+  }
+
+  /**
+   * 把 `mcp-ctx-isolation` HTTP 头合并进每条请求的 `_meta.ctxIsolation`。
+   * 头值为 JSON 或 base64url(JSON)；请求体已有值时不覆盖（body 优先）。
+   * @param messages 归一化消息。
+   * @param request 入站请求。
+   * @returns 合并后的消息；头非法时为 undefined。
+   */
+  private withCtaHeader(
+    messages: readonly RpcMessage[],
+    request: IncomingMessage,
+  ): readonly RpcMessage[] | undefined {
+    const raw = McpHttp.headerText(request, McpProtocol.HEADER_CTX_ISOLATION);
+    if (raw === undefined || raw.trim() === '') return messages;
+    const attestation = McpHttpServer.parseCtaHeader(raw);
+    if (attestation === undefined) return undefined;
+    return messages.map((message) => {
+      if (!('method' in message) || !('params' in message)) return message;
+      const params = message.params;
+      if (typeof params !== 'object' || params === null || Array.isArray(params)) return message;
+      const record = params as Record<string, unknown>;
+      const meta = record['_meta'];
+      const metaRecord =
+        typeof meta === 'object' && meta !== null && !Array.isArray(meta)
+          ? (meta as Record<string, unknown>)
+          : {};
+      if (metaRecord[McpProtocol.META_CTX_ISOLATION] !== undefined) return message;
+      return {
+        ...message,
+        params: {
+          ...record,
+          _meta: { ...metaRecord, [McpProtocol.META_CTX_ISOLATION]: attestation },
+        },
+      } as RpcMessage;
+    });
+  }
+
+  private static parseCtaHeader(raw: string): unknown {
+    const decode = (text: string): unknown => {
+      try {
+        const value = JSON.parse(text) as unknown;
+        return typeof value === 'object' && value !== null && !Array.isArray(value)
+          ? value
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const direct = decode(raw);
+    if (direct !== undefined) return direct;
+    try {
+      return decode(Buffer.from(raw, 'base64url').toString('utf8'));
+    } catch {
+      return undefined;
+    }
   }
 
   /**

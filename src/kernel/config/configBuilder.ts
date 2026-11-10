@@ -332,6 +332,9 @@ export class ConfigBuilder {
       delegation: partial.delegation,
       delegationSigner: partial.delegationSigner ?? this.buildIdentity(partial),
       delegationPrincipal: partial.delegationPrincipal,
+      delegationTrust: partial.delegationTrust,
+      delegationRevocations: partial.delegationRevocations,
+      delegationUsage: partial.delegationUsage,
       subagent: {
         maxDepth: partial.subagentMaxDepth,
         maxConcurrency: partial.subagentConcurrency,

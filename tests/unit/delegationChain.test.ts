@@ -6,6 +6,7 @@ import { test } from 'vitest';
 
 import { DelegationChain } from '../../src/receipts.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
+import { StepDelegationGate } from '../../src/kernel/core/loop/stepDelegationGate.ts';
 
 const now = new Date('2026-11-09T00:00:00.000Z');
 
@@ -154,4 +155,61 @@ test('DelegationChain：换主体 / 改父哈希 / 换签名者 / 过期均可�
   });
   assert.equal(expired.ok, false);
   assert.ok(expired.problems.some((problem) => problem.code === 'EXPIRED'));
+});
+
+test('DelegationChain：跨 issuer 信任根 + 吊销表', () => {
+  const { root, child } = setup();
+  const rootToken = DelegationChain.issueRoot({
+    principal: 'user:alice',
+    agentId: 'agent-root',
+    scopes: ['read_file'],
+    maxDepth: 3,
+    ttlSeconds: 300,
+    now,
+    signer: root,
+  });
+  const trust = {
+    verifierFor: (kid: string) =>
+      kid === 'agent-root' ? root : kid === 'agent-child' ? child : undefined,
+  };
+  const childToken = DelegationChain.attenuate(rootToken, {
+    agentId: 'agent-child',
+    scopes: ['read_file'],
+    ttlSeconds: 100,
+    now: new Date(now.getTime() + 1000),
+    parentTrust: trust,
+    childSigner: child,
+  });
+  const verdict = DelegationChain.verifyChainWithTrust([rootToken, childToken], trust, {
+    now: new Date(now.getTime() + 2000),
+  });
+  assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
+
+  const unknown = DelegationChain.verifyWithTrust(rootToken, { verifierFor: () => undefined }, { now });
+  assert.equal(unknown.ok, false);
+  assert.ok(unknown.problems.some((problem) => problem.code === 'UNTRUSTED_ISSUER'));
+
+  const revoked = DelegationChain.verifyWithTrust(rootToken, trust, {
+    now,
+    revocations: { isRevoked: (tokenId: string) => tokenId === rootToken.tokenId },
+  });
+  assert.equal(revoked.ok, false);
+  assert.ok(revoked.problems.some((problem) => problem.code === 'REVOKED'));
+});
+
+test('StepDelegationGate：共享预算计数器（父/子复用同一对象）', () => {
+  const { root } = setup();
+  const token = DelegationChain.issueRoot({
+    principal: 'user:alice',
+    agentId: 'agent-root',
+    scopes: ['read_file'],
+    maxCalls: 1,
+    ttlSeconds: 300,
+    now: new Date(),
+    signer: root,
+  });
+  const usage = { used: 0, maxCalls: 1 };
+  assert.equal(StepDelegationGate.denialOf(token, 'read_file', root, usage), undefined);
+  assert.equal(usage.used, 1);
+  assert.equal(StepDelegationGate.denialOf(token, 'read_file', root, usage), 'tool.delegation.exhausted');
 });

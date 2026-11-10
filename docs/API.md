@@ -437,7 +437,8 @@ await OmniKernel.create({
 - 工具执行前校验**验签 + 有效期 + scope + maxCalls**；不通过分别是
   `tool.delegation.invalid` / `denied` / `exhausted`（`tool_result` 回填）。
 - `SubagentRunner` 在配置 `delegationSigner` 时会自动签发子令牌（有父令牌则衰减）。
-- 自动签发要求父子同一 `delegationSigner`；跨 issuer 信任根/吊销列表未建模。
+- 跨 issuer：`delegationTrust`（kid → verifier）+ `delegationRevocations`；父/子可不同签名者。
+- 共享预算：`delegationUsage` 传给子代后，父/子合计受同一 `maxCalls` 约束。
 
 ### 1.16 记忆治理与可靠性回执（M40 / M43）
 
@@ -455,7 +456,8 @@ await kernel.exportAat(sessionId, dir, report);            // AAT lifecycle: rel
 await kernel.exportAuditBundle([sessionId], dir, undefined, report); // 包级 reliability
 ```
 
-- `governance` 默认关闭（显式开启），避免改变旧部署写入语义。
+- `governance` 在 `OmniKernel` 配置中默认开启（`longTermMemoryGovernance:false` 关闭）；直接构造
+  `FileLongTermMemory` 时默认关闭（显式开启）。
 - 可靠性报告只汇总传入 run；样本小就写小；签名只证明报告未被改。
 
 ### 1.17 MCP Skills / Tasks / CTA（M38 / M39 / M41 / M43）
@@ -474,6 +476,8 @@ const kernel = await OmniKernel.create({
 
 - 客户端方向：`StepToolExecutor` 把 CTA 信封放进 `ToolContext.ctxIsolation`，
   `McpGateway` 透传，`McpStatelessClient`/`McpClient` 写 `_meta.ctxIsolation`。
+- HTTP 方向：服务端也接受 `mcp-ctx-isolation` 头（JSON/base64url），body 的 `_meta` 优先；
+  坏头 `400` 且不执行工具。
 - 服务端方向：注入 `McpCtaPort` 才校验；缺失/无效 → `-32602`；未注入零行为。
 - 未注入 `mcpTasks` 不声明 Tasks；未注入 `mcpCta` 不校验 CTA。
 

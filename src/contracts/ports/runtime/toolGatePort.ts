@@ -1,5 +1,16 @@
 import type { ToolCall, ToolResult } from '../tool/tool.ts';
 
+/** 审批观测事件（供 AAT approval 记录；不改变门禁语义）。 */
+export interface ToolApprovalEvent {
+  readonly phase: 'request' | 'answer';
+  readonly sessionId: string;
+  readonly callId: string;
+  readonly toolName: string;
+  readonly target: string;
+  readonly approved?: boolean | undefined;
+  readonly reason?: string | undefined;
+}
+
 /**
  * @beta
  * 工具门禁端口：审批 + 沙箱 + 计划态三道门禁统一裁决（fail-closed，任意拒绝即拦截）。
@@ -15,4 +26,6 @@ export interface ToolGatePort {
    * @returns 拒绝时为带原因的失败 ToolResult；放行时为 undefined。
    */
   gate(call: ToolCall, sessionId: string): Promise<ToolResult | undefined>;
+  /** 可选：注册审批观测器（AAT approval 记录生产者；实现可忽略）。 */
+  setApprovalObserver?(observer: (event: ToolApprovalEvent) => void): void;
 }

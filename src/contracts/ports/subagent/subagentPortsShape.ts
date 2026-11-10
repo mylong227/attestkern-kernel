@@ -14,7 +14,7 @@ import type { SupervisorPort } from '../runtime/supervisor.ts';
 import type { ToolResourceGatePort } from '../runtime/toolResourceGatePort.ts';
 import type { TodoPort } from '../runtime/todo.ts';
 import type { UserResponder } from '../runtime/userResponder.ts';
-import type { DelegationToken } from '../runtime/delegation.ts';
+import type { DelegationToken, DelegationTrustStore, DelegationRevocationPort, DelegationUsage } from '../runtime/delegation.ts';
 import type { AgentIdentityPort } from '../runtime/agentIdentity.ts';
 
 /**
@@ -103,4 +103,10 @@ export interface SubagentPortsShape {
   readonly delegationSigner?: AgentIdentityPort | undefined;
   /** 自动签发根令牌的主体。 */
   readonly delegationPrincipal?: string | undefined;
+  /** 跨 issuer 委托信任根。 */
+  readonly delegationTrust?: DelegationTrustStore | undefined;
+  /** 委托吊销表。 */
+  readonly delegationRevocations?: DelegationRevocationPort | undefined;
+  /** 共享委托预算（父 Agent 的计数器；子代复用同一对象）。 */
+  readonly delegationUsage?: DelegationUsage | undefined;
 }

@@ -91,6 +91,15 @@ export class SubagentRuntimeFactory {
       ...(ports.delegationPrincipal !== undefined
         ? { delegationPrincipal: ports.delegationPrincipal }
         : {}),
+      ...(ports.delegationTrust !== undefined
+        ? { delegationTrust: ports.delegationTrust }
+        : {}),
+      ...(ports.delegationRevocations !== undefined
+        ? { delegationRevocations: ports.delegationRevocations }
+        : {}),
+      ...(ports.delegationUsage !== undefined
+        ? { delegationUsage: ports.delegationUsage }
+        : {}),
     };
     return {
       config,

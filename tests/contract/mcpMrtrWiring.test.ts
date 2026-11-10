@@ -187,3 +187,79 @@ test('m9-wiring-mcp-mrtr-default：未注入 inputRequired 时保持旧行为（
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
 });
+
+test('m43-cta-header：mcp-ctx-isolation HTTP 头注入 _meta 并参与服务端校验', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-mcp-cta-header-'));
+  const { tools, executions } = probeTools();
+  let captured: unknown;
+  try {
+    const config = ConfigFactory.build({
+      workspaceRoot,
+      maxSteps: 2,
+      model: new MockModel(),
+      storage: new MemoryStorage(),
+      events: new SilentEventPort(),
+      approvals: new AutoApproval(),
+      sandbox: new PassthroughSandbox(),
+      tools,
+    });
+    const runtime = Runtime.createRuntime(config);
+    const server = McpHttpAssembly.create(runtime, {
+      workspaceRoot,
+      http: { host: '127.0.0.1', port: 0 },
+      tools,
+      cta: {
+        verify: ({ attestation }) => {
+          captured = attestation;
+          return { ok: true };
+        },
+      },
+    });
+    const address = await server.listen();
+    try {
+      const response = await fetch(`http://127.0.0.1:${String(address.port)}/mcp`, {
+        method: 'POST',
+        headers: {
+          ...HEADERS,
+          'mcp-ctx-isolation': JSON.stringify({
+            ctaVersion: '1.0',
+            taintLatticeLevel: 'TRUSTED_ONLY',
+          }),
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: {
+            name: 'ask_user',
+            arguments: { questions: [{ id: 'q1', question: '继续吗？' }] },
+            _meta: META,
+          },
+        }),
+      });
+      assert.equal(response.status, 200);
+      assert.deepEqual(captured, {
+        ctaVersion: '1.0',
+        taintLatticeLevel: 'TRUSTED_ONLY',
+      });
+      assert.equal(executions(), 1);
+
+      const bad = await fetch(`http://127.0.0.1:${String(address.port)}/mcp`, {
+        method: 'POST',
+        headers: { ...HEADERS, 'mcp-ctx-isolation': 'not-json' },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: { name: 'ask_user', arguments: {}, _meta: META },
+        }),
+      });
+      assert.equal(bad.status, 400);
+      assert.equal(executions(), 1, '坏头必须拒绝且不执行工具');
+    } finally {
+      await server.close();
+    }
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+});

@@ -117,14 +117,15 @@ export class Agent implements AgentPort {
       workspaceRoot: runtime.config.workspaceRoot,
     });
     this.delegationUsage =
-      runtime.config.delegation === undefined
+      runtime.config.delegationUsage ??
+      (runtime.config.delegation === undefined
         ? undefined
         : {
             used: 0,
             ...(runtime.config.delegation.authority.maxCalls !== undefined
               ? { maxCalls: runtime.config.delegation.authority.maxCalls }
               : {}),
-          };
+          });
   }
 
   /**
@@ -437,6 +438,12 @@ export class Agent implements AgentPort {
             : {}),
           ...(this.delegationUsage !== undefined
             ? { delegationUsage: this.delegationUsage }
+            : {}),
+          ...(this.runtime.config.delegationTrust !== undefined
+            ? { delegationTrust: this.runtime.config.delegationTrust }
+            : {}),
+          ...(this.runtime.config.delegationRevocations !== undefined
+            ? { delegationRevocations: this.runtime.config.delegationRevocations }
             : {}),
         });
       } catch (error) {
