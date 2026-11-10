@@ -64,15 +64,40 @@ test('索引淘汰旧文档后：指定会话检索从存档回退，旧信息�
   assert.ok(parsed.count <= 3, 'limit 必须生效');
 });
 
-test('未给 session 时不做全库回退（保持有界/确定性）', async () => {
+test('不给 session 也走全库回退（逐会话扫描，不跳过任何会话）', async () => {
   const storage = new MemoryStorage();
   await storage.save('sess-x', [eventOf(1, '唯一事实 unique-xyz')]);
+  await storage.save('sess-y', [
+    { ...eventOf(1, '另一个会话的内容'), sessionId: 'sess-y', id: 'y-1' },
+  ]);
   const index = new Bm25MemoryIndex({ maxDocs: 5 });
   const tool = new MemorySearchTool(index, storage);
   const result = await tool.handle(
     { id: 'c', name: 'memory_search', arguments: { query: 'unique-xyz' } },
     { sessionId: 'sess-x', workspaceRoot: process.cwd() },
   );
+  const parsed = JSON.parse(result.output ?? '{}') as {
+    count: number;
+    results: { sessionId: string; text: string }[];
+  };
+  assert.ok(parsed.count > 0, '全局检索必须从存档补齐（索引为空时也不例外）');
+  assert.ok(parsed.results.some((hit) => hit.text.includes('unique-xyz')));
+});
+
+test('列表不可用时不做全库回退（fail-soft，不抛错）', async () => {
+  const storage = new MemoryStorage();
+  const noList = {
+    name: 'no-list',
+    save: storage.save.bind(storage),
+    load: storage.load.bind(storage),
+  };
+  await storage.save('sess-x', [eventOf(1, '唯一事实 unique-abc')]);
+  const index = new Bm25MemoryIndex({ maxDocs: 5 });
+  const tool = new MemorySearchTool(index, noList);
+  const result = await tool.handle(
+    { id: 'c', name: 'memory_search', arguments: { query: 'unique-abc' } },
+    { sessionId: 'sess-x', workspaceRoot: process.cwd() },
+  );
   const parsed = JSON.parse(result.output ?? '{}') as { count: number };
-  assert.equal(parsed.count, 0, '无 session 时只查索引（不静默全库扫描）');
+  assert.equal(parsed.count, 0, '没有 listSessions 时只查索引，不报错');
 });

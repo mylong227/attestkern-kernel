@@ -2,7 +2,7 @@
  * 单次授权台账：issue/consume、复用/过期/摘要/快照不匹配、跨重启持久化与坏行 fail-closed。
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -23,7 +23,8 @@ const request = {
 test('AuthorizationLedger：签发 → 消费 → 复用拒绝；跨重启仍是已用', async () => {
   const root = await workspace();
   const path = AuthorizationLedger.pathFor(root, 'sess-1');
-  const ledger = AuthorizationLedger.open(path);
+  const clock = (): number => Date.parse('2026-11-09T00:00:30.000Z');
+  const ledger = AuthorizationLedger.open(path, clock);
   const token = ledger.issue({ ...request, now: new Date('2026-11-09T00:00:00.000Z') });
   assert.equal(token.authorizationId, 'auth:dec:call-1');
   assert.equal(ledger.token(token.authorizationId)?.usedAt, undefined);
@@ -43,7 +44,7 @@ test('AuthorizationLedger：签发 → 消费 → 复用拒绝；跨重启仍是
   );
   assert.equal(reused.code, 'REUSED');
 
-  const reloaded = AuthorizationLedger.open(path);
+  const reloaded = AuthorizationLedger.open(path, clock);
   assert.equal(reloaded.consume(
     token.authorizationId,
     request.requestDigest,
@@ -53,7 +54,10 @@ test('AuthorizationLedger：签发 → 消费 → 复用拒绝；跨重启仍是
 
 test('AuthorizationLedger：摘要/快照/过期/未知均拒绝', async () => {
   const root = await workspace();
-  const ledger = AuthorizationLedger.open(AuthorizationLedger.pathFor(root, 'sess-2'));
+  const ledger = AuthorizationLedger.open(
+    AuthorizationLedger.pathFor(root, 'sess-2'),
+    () => Date.parse('2026-11-09T00:00:30.000Z'),
+  );
   const token = ledger.issue({ ...request, now: new Date('2026-11-09T00:00:00.000Z') });
   const inside = new Date('2026-11-09T00:00:30.000Z');
   assert.equal(
@@ -98,4 +102,33 @@ test('AuthorizationLedger：重复签发与坏行 fail-closed', async () => {
   const broken = join(root, 'broken.jsonl');
   await writeFile(broken, '{oops}\n', 'utf8');
   assert.throws(() => AuthorizationLedger.open(broken), AuthorizationLedgerError);
+});
+
+test('授权台账：过期令牌不驻留内存，但文件历史完整保留（2026-11-10 信息保全）', async () => {
+  const root = await workspace();
+  const path = AuthorizationLedger.pathFor(root, 'sess-4');
+  const issuedAt = new Date('2026-11-09T00:00:00.000Z');
+  const writer = AuthorizationLedger.open(path, () => issuedAt.getTime());
+  writer.issue({
+    decisionId: 'dec:short',
+    requestDigest: 'a'.repeat(64),
+    policySnapshotHash: 'b'.repeat(64),
+    ttlSeconds: 60,
+    now: issuedAt,
+  });
+  writer.issue({
+    decisionId: 'dec:long',
+    requestDigest: 'a'.repeat(64),
+    policySnapshotHash: 'b'.repeat(64),
+    ttlSeconds: 86_400,
+    now: issuedAt,
+  });
+  // 越过短令牌有效期后重开：short 从内存清除，long 保留（可继续判定）。
+  const later = Date.parse('2026-11-09T00:05:00.000Z');
+  const reloaded = AuthorizationLedger.open(path, () => later);
+  assert.equal(reloaded.token('auth:dec:short'), undefined, '过期令牌不驻留内存');
+  assert.ok(reloaded.token('auth:dec:long') !== undefined, '未过期令牌必须保留');
+  const text = await readFile(path, 'utf8');
+  assert.match(text, /auth:dec:short/u, '过期令牌的签发历史仍完整留在文件里');
+  assert.match(text, /auth:dec:long/u);
 });

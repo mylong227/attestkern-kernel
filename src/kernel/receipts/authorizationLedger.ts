@@ -1,9 +1,10 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type {
   AuthorizationToken,
   AuthorizationVerdict,
 } from '../../contracts/ports/receipts/authorizationToken.ts';
+import { JsonlLines } from '../util/jsonlLines.ts';
 
 /** 授权台账损坏/重复写入（fail-closed）。 */
 export class AuthorizationLedgerError extends Error {
@@ -42,21 +43,26 @@ type AuthorizationEntry =
  */
 export class AuthorizationLedger {
   private readonly tokens = new Map<string, AuthorizationToken>();
+  /** 每 N 次签发做一次过期清扫（摊还，避免每次 O(n) 扫描）。 */
+  private issueSweepCount = 0;
 
   private constructor(private readonly path: string) {}
 
   /**
    * 打开（或创建）授权台账。
    * @param path JSONL 路径。
-   * @returns 台账实例（已重放既有条目）。
+   * @param now 过期判定时钟（毫秒；测试可注入，缺省 `Date.now`）。
+   * @returns 台账实例（已流式重放既有条目，过期令牌不再驻留内存）。
    * @throws AuthorizationLedgerError 坏行/重复/悬空 consume。
    */
-  public static open(path: string): AuthorizationLedger {
+  public static open(
+    path: string,
+    now: () => number = Date.now,
+  ): AuthorizationLedger {
     const ledger = new AuthorizationLedger(path);
     if (!existsSync(path)) return ledger;
-    const text = readFileSync(path, 'utf8');
-    for (const line of text.split(/\r?\n/u)) {
-      if (line.trim() === '') continue;
+    JsonlLines.forEach(path, (line) => {
+      if (line.trim() === '') return;
       let entry: AuthorizationEntry;
       try {
         entry = JSON.parse(line) as AuthorizationEntry;
@@ -70,7 +76,7 @@ export class AuthorizationLedger {
           );
         }
         ledger.tokens.set(entry.token.authorizationId, entry.token);
-        continue;
+        return;
       }
       if (entry.kind === 'consume') {
         const token = ledger.tokens.get(entry.authorizationId);
@@ -85,10 +91,12 @@ export class AuthorizationLedger {
           );
         }
         ledger.tokens.set(entry.authorizationId, { ...token, usedAt: entry.usedAt });
-        continue;
+        return;
       }
       throw new AuthorizationLedgerError(`unknown authorization entry kind in ${path}`);
-    }
+    });
+    // 过期令牌（含已消费）不再参与任何判定：文件保留完整历史，内存只留有效期内的令牌。
+    ledger.pruneExpired(now());
     return ledger;
   }
 
@@ -131,6 +139,11 @@ export class AuthorizationLedger {
     };
     this.append({ kind: 'issue', token });
     this.tokens.set(authorizationId, token);
+    this.issueSweepCount += 1;
+    if (this.issueSweepCount % 256 === 0) {
+      // 摊还清扫：过期令牌不再能通过任何校验，删出内存不影响正确性（文件仍保留）。
+      this.pruneExpired(Date.now());
+    }
     return token;
   }
 
@@ -160,6 +173,8 @@ export class AuthorizationLedger {
       return { ok: false, code: 'NOT_YET_VALID', detail: token.issuedAt };
     }
     if (at >= Date.parse(token.validUntil)) {
+      // 过期即失去全部判定意义：从内存移除（历史仍在 JSONL 里）。
+      this.tokens.delete(authorizationId);
       return { ok: false, code: 'EXPIRED', detail: token.validUntil };
     }
     if (token.requestDigest !== requestDigest) {
@@ -186,6 +201,22 @@ export class AuthorizationLedger {
   /** 全部令牌（只读副本，按签发顺序）。 */
   public entries(): readonly AuthorizationToken[] {
     return [...this.tokens.values()];
+  }
+
+  /**
+   * 清理过期令牌（内存有界；文件历史不删）。
+   * @param nowMs 当前毫秒时间戳。
+   * @returns 清理条数。
+   */
+  private pruneExpired(nowMs: number): number {
+    let removed = 0;
+    for (const [id, token] of [...this.tokens]) {
+      if (Date.parse(token.validUntil) <= nowMs) {
+        this.tokens.delete(id);
+        removed += 1;
+      }
+    }
+    return removed;
   }
 
   private append(entry: AuthorizationEntry): void {

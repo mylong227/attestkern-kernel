@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { RetrievalPort, RetrievalHit } from '../../../../contracts/ports/retrieval.ts';
 import type { StoragePort } from '../../../../contracts/ports/memory/storage.ts';
+import type { SessionEvent } from '../../../../contracts/ports/runtime/event.ts';
 import { SessionRetrievalIndex } from '../../../core/sessionRetrievalIndex.ts';
 import { Bm25Index } from '../../../search/bm25Index.ts';
 import { log } from '../../../util/logger.ts';
@@ -72,10 +73,7 @@ export class MemorySearchTool {
         ? (call.arguments['session'] as string)
         : undefined;
     const hits = this.retrieval.search(query, limit, session);
-    const merged =
-      session !== undefined && hits.length < limit && this.storage !== undefined
-        ? await this.withStorageFallback(query, session, limit, hits)
-        : hits;
+    const merged = await this.augmentFromArchive(query, session, limit, hits);
     const payload = merged.map((hit) => ({
       sessionId: hit.doc.sessionId,
       role: hit.doc.role,
@@ -90,50 +88,75 @@ export class MemorySearchTool {
   }
 
   /**
-   * 指定会话的存档回退检索：索引按预算淘汰后仍能从存档找回旧历史。
+   * 存档回退检索：索引按预算淘汰后仍能从存档找回旧历史（指定会话或全局）。
    *
-   * 只在「显式给了 session 且索引命中不足」时执行；按查询词覆盖度粗排（与 BM25 的
-   * 打分口径不同，只用于补齐漏召回，命中会在结果里与索引命中合并去重）。
+   * - 指定 `session`：只扫该会话存档；
+   * - 未指定且 `storage.listSessions` 可用：逐会话扫描（**不跳过任何会话**），
+   *   因此索引淘汰过的跨会话历史也不会被静默漏掉；
+   * - 结果与索引命中按 id 去重，索引命中优先；按查询词覆盖度粗排（只用于补齐漏召回）。
    * @param query 查询文本。
-   * @param sessionId 目标会话。
+   * @param session 目标会话（undefined = 全局）。
    * @param limit 总条数上限。
    * @param indexed 索引已返回的命中。
    * @returns 合并后的命中（索引命中优先）。
    */
-  private async withStorageFallback(
+  private async augmentFromArchive(
     query: string,
-    sessionId: string,
+    session: string | undefined,
     limit: number,
     indexed: readonly RetrievalHit[],
   ): Promise<readonly RetrievalHit[]> {
-    let events;
-    try {
-      events = await this.storage!.load(sessionId);
-    } catch (error) {
-      log.warn('memorySearch.storage_fallback.failed', {
-        sessionId,
-        error: ErrorMessage.of(error),
-      });
-      return indexed;
-    }
+    const storage = this.storage;
+    if (storage === undefined || indexed.length >= limit) return indexed;
     const terms = new Set(Bm25Index.tokenize(query.toLowerCase()));
     if (terms.size === 0) return indexed;
     const seen = new Set(indexed.map((hit) => hit.doc.id));
-    const extra: RetrievalHit[] = [];
-    for (let index = 0; index < events.length; index += 1) {
-      const event = events[index];
-      if (event === undefined) continue;
-      const doc = SessionRetrievalIndex.docOfEvent(event, index);
-      if (doc === undefined || seen.has(doc.id)) continue;
-      const text = doc.text.toLowerCase();
-      let matched = 0;
-      for (const term of terms) {
-        if (text.includes(term)) matched += 1;
+    const best: RetrievalHit[] = [];
+    const consider = (doc: RetrievalHit['doc'], score: number): void => {
+      if (seen.has(doc.id)) return;
+      seen.add(doc.id);
+      best.push({ doc, score });
+      if (best.length > limit * 4) {
+        best.sort((left, right) => right.score - left.score || right.doc.seq - left.doc.seq);
+        best.length = limit;
       }
-      if (matched === 0) continue;
-      extra.push({ doc, score: matched / terms.size });
+    };
+    const scan = (events: readonly SessionEvent[]): void => {
+      for (let index = 0; index < events.length; index += 1) {
+        const event = events[index];
+        if (event === undefined) continue;
+        const doc = SessionRetrievalIndex.docOfEvent(event, index);
+        if (doc === undefined) continue;
+        const text = doc.text.toLowerCase();
+        let matched = 0;
+        for (const term of terms) {
+          if (text.includes(term)) matched += 1;
+        }
+        if (matched === 0) continue;
+        consider(doc, matched / terms.size);
+      }
+    };
+
+    const ids =
+      session !== undefined
+        ? [session]
+        : storage.listSessions === undefined
+          ? []
+          : await storage.listSessions();
+    for (const id of ids) {
+      let events;
+      try {
+        events = await storage.load(id);
+      } catch (error) {
+        log.warn('memorySearch.storage_fallback.failed', {
+          sessionId: id,
+          error: ErrorMessage.of(error),
+        });
+        continue;
+      }
+      scan(events);
     }
-    extra.sort((left, right) => right.score - left.score || right.doc.seq - left.doc.seq);
-    return [...indexed, ...extra.slice(0, Math.max(0, limit - indexed.length))];
+    best.sort((left, right) => right.score - left.score || right.doc.seq - left.doc.seq);
+    return [...indexed, ...best.slice(0, Math.max(0, limit - indexed.length))];
   }
 }

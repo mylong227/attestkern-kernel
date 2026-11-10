@@ -1,16 +1,9 @@
-import {
-  appendFileSync,
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readSync,
-} from 'node:fs';
-import { StringDecoder } from 'node:string_decoder';
+import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { Jcs } from '../receipts/jcs.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
+import { JsonlLines } from '../util/jsonlLines.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
 import type {
   EffectClass,
@@ -89,37 +82,13 @@ export class EffectJournal {
   }
 
   /**
-   * 分块流式重放 JSONL（内存上限 = 单行 + 一条 OS 读缓冲）。
+   * 分块流式重放 JSONL（共享 {@link JsonlLines}，内存上限 = 单行 + 读缓冲）。
    * @param path 日志路径。
    * @param onLine 每行回调（不含行终止符）。
    * @returns 无返回值。
-   * @throws EffectJournalError 单行超过 {@link EffectJournal.MAX_LINE_BYTES}。
    */
   private static replay(path: string, onLine: (line: string) => void): void {
-    const fd = openSync(path, 'r');
-    const buffer = Buffer.alloc(64 * 1024);
-    const decoder = new StringDecoder('utf8');
-    let carry = '';
-    try {
-      for (;;) {
-        const read = readSync(fd, buffer, 0, buffer.length, null);
-        if (read <= 0) break;
-        carry += decoder.write(buffer.subarray(0, read));
-        let newline = carry.indexOf('\n');
-        while (newline >= 0) {
-          onLine(carry.slice(0, newline).replace(/\r$/u, ''));
-          carry = carry.slice(newline + 1);
-          newline = carry.indexOf('\n');
-        }
-        if (Buffer.byteLength(carry, 'utf8') > EffectJournal.MAX_LINE_BYTES) {
-          throw new EffectJournalError(`effect journal line too long in ${path}`);
-        }
-      }
-      carry += decoder.end();
-      if (carry !== '') onLine(carry.replace(/\r$/u, ''));
-    } finally {
-      closeSync(fd);
-    }
+    JsonlLines.forEach(path, onLine, EffectJournal.MAX_LINE_BYTES);
   }
 
   /**

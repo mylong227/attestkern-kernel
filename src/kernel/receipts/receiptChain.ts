@@ -9,6 +9,8 @@
  * 或取锚失败 ⇒ `anchors: []`（如实），复核判 `anchored:false`。
  */
 import { createHash, randomUUID } from 'node:crypto';
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import type { ActionReceipt, ReceiptAnchor, ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type {
   AnchorPort,
@@ -47,8 +49,23 @@ export class ReceiptChain implements ReceiptChainPort {
     return createHash('sha256').update(Buffer.from(Jcs.serialize(payload), 'utf8')).digest('hex');
   }
 
+  /**
+   * 内存热窗口（持久化模式下只保留最近 N 条回执）。
+   *
+   * 2026-11-10 信息保全：全链仍完整落在 JSONL（`persistPath`），内存只留热窗口；
+   * `export()` 从存档重放全链（导出本身就是一次性交付，允许瞬时物化）。
+   */
+  public static readonly DEFAULT_HOT_WINDOW = 256;
+
   private readonly receipts: ActionReceipt[] = [];
-  private readonly tailHashes: string[] = [];
+  /** 全链条数（含已移出热窗口的）。 */
+  private count = 0;
+  /** 链尾 payloadHash。 */
+  private lastHash: string = ReceiptChain.GENESIS;
+  /** 持久化超长链时保留的热窗口大小（仅 `persistPath` 存在时生效）。 */
+  private readonly hotWindow: number;
+  /** 全链存档路径（可选；提供后内存有界、导出从存档重放）。 */
+  private readonly persistPath: string | undefined;
   /**
    * 互斥队列的队尾（**必须可赋值**）：append 把新的 run 接到队尾后再把队尾前移。
    * 2026-11-06 修复：旧实现 `readonly queue` 只读不写，异步 signer/anchor 下
@@ -60,6 +77,9 @@ export class ReceiptChain implements ReceiptChainPort {
     if (options.issuerId.trim() === '') {
       throw new Error(KernelTexts.get('receiptChain.constructor.error.1'));
     }
+    this.persistPath = options.persistPath;
+    const window = options.hotWindow ?? ReceiptChain.DEFAULT_HOT_WINDOW;
+    this.hotWindow = Number.isFinite(window) && window >= 1 ? Math.floor(window) : ReceiptChain.DEFAULT_HOT_WINDOW;
     if (options.previous !== undefined && options.previous.length > 0) {
       this.adopt(options.previous);
     }
@@ -104,8 +124,21 @@ export class ReceiptChain implements ReceiptChainPort {
       }
       seen.add(payload.receiptId);
       previousHash = ReceiptChain.hashOf(payload);
+      this.count = expectedSeq;
+      this.lastHash = previousHash;
       this.receipts.push(structuredClone(receipt));
-      this.tailHashes.push(previousHash);
+      this.trimHotWindow();
+    }
+  }
+
+  /**
+   * 热窗口裁剪（仅持久化模式）：移出内存的最旧回执仍完整在 `persistPath` 里。
+   * @returns 无返回值。
+   */
+  private trimHotWindow(): void {
+    if (this.persistPath === undefined) return;
+    while (this.receipts.length > this.hotWindow) {
+      this.receipts.shift();
     }
   }
 
@@ -123,17 +156,49 @@ export class ReceiptChain implements ReceiptChainPort {
 
   /** {@inheritdoc ReceiptChainPort.length} */
   public length(): number {
+    return this.count;
+  }
+
+  /** 内存中保留的热回执数（观测：持久化模式下应恒 ≤ `hotWindow`）。 */
+  public cachedCount(): number {
     return this.receipts.length;
   }
 
-  /** {@inheritdoc ReceiptChainPort.export} */
+  /**
+   * {@inheritdoc ReceiptChainPort.export}
+   *
+   * 持久化模式下从存档重放**全链**（内存只有热窗口）；重放条数与链尾哈希必须与内存
+   * 记账一致，否则 fail-closed（存档被截断/被外部追加时拒绝导出残缺包）。
+   */
   public export(): readonly ActionReceipt[] {
-    return [...this.receipts];
+    if (this.persistPath === undefined) {
+      return [...this.receipts];
+    }
+    if (this.count === 0) return [];
+    const text = readFileSync(this.persistPath, 'utf8');
+    const all: ActionReceipt[] = [];
+    for (const line of text.split(/\r?\n/u)) {
+      if (line.trim() === '') continue;
+      all.push(JSON.parse(line) as ActionReceipt);
+    }
+    if (all.length !== this.count) {
+      throw new Error(
+        KernelTexts.get('receiptChain.export.error.1', {
+          arg0: String(all.length),
+          arg1: String(this.count),
+        }),
+      );
+    }
+    const last = all[all.length - 1];
+    if (last === undefined || ReceiptChain.hashOf(last.payload) !== this.lastHash) {
+      throw new Error(KernelTexts.get('receiptChain.export.error.2'));
+    }
+    return all;
   }
 
   /** 当前链尾 payloadHash（创世时为全零）。 */
   public tailHash(): string {
-    return this.tailHashes[this.tailHashes.length - 1] ?? ReceiptChain.GENESIS;
+    return this.lastHash;
   }
 
   /**
@@ -146,7 +211,7 @@ export class ReceiptChain implements ReceiptChainPort {
   public summary(): ReceiptChainSummary {
     return {
       issuerId: this.options.issuerId,
-      receiptCount: this.receipts.length,
+      receiptCount: this.count,
       tailHash: this.tailHash(),
     };
   }
@@ -173,7 +238,7 @@ export class ReceiptChain implements ReceiptChainPort {
   }
 
   private async appendSync(request: ReceiptAppendRequest): Promise<ActionReceipt> {
-    const seq = this.receipts.length + 1;
+    const seq = this.count + 1;
     const action: ReceiptAction = request.action;
     const timestamp = (this.options.now ?? (() => new Date().toISOString()))();
     const retentionUntil =
@@ -208,8 +273,18 @@ export class ReceiptChain implements ReceiptChainPort {
       anchors = await anchorPort.anchor(ReceiptChain.hashOf(payload));
     }
     const receipt: ActionReceipt = { payload, signature, anchors };
+    // 持久化模式：先落盘再推进内存链尾（写失败则链不前进，避免内存与存档分叉）。
+    if (this.persistPath !== undefined) {
+      mkdirSync(dirname(this.persistPath), { recursive: true });
+      appendFileSync(this.persistPath, `${JSON.stringify(receipt)}\n`, {
+        encoding: 'utf8',
+        mode: 0o600,
+      });
+    }
     this.receipts.push(receipt);
-    this.tailHashes.push(ReceiptChain.hashOf(payload));
+    this.count = seq;
+    this.lastHash = ReceiptChain.hashOf(payload);
+    this.trimHotWindow();
     return receipt;
   }
 }
@@ -231,4 +306,14 @@ export interface ReceiptChainOptions {
    * 不满足即抛错（fail-closed）——审计链不接受「看起来能接上」的猜测。
    */
   readonly previous?: readonly ActionReceipt[] | undefined;
+  /**
+   * 全链存档路径（可选；2026-11-10 信息保全）。
+   *
+   * 提供后：`append` 先写该 JSONL 再推进内存；内存只保留最近 `hotWindow` 条；
+   * `export()` 从存档重放全链（条数/链尾哈希必须与内存记账一致，否则 fail-closed）。
+   * 不提供则退回旧的全量内存行为（第三方/测试形态）。
+   */
+  readonly persistPath?: string | undefined;
+  /** 内存热回执数上限（缺省 {@link ReceiptChain.DEFAULT_HOT_WINDOW}）。 */
+  readonly hotWindow?: number | undefined;
 }

@@ -11,7 +11,7 @@ import type {
 import { ReceiptChain } from '../receipts/receiptChain.ts';
 import { AuditPacks } from '../receipts/auditPack.ts';
 import { JoseReceiptSigner } from '../receipts/anchors/joseSigner.ts';
-import { ReceiptAppender, ReceiptStore } from './receiptPersistence.ts';
+import { ReceiptStore } from './receiptPersistence.ts';
 import { ActionReceiptRecorder } from './omniKernelEventPorts.ts';
 import { OmniKernelSupport } from './omniKernelSupport.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
@@ -93,6 +93,7 @@ export class ReceiptAssembler {
       issuerId,
       ...(signer === undefined ? {} : { signer }),
       ...(options.anchor === undefined ? {} : { anchor: options.anchor }),
+      ...(paths === undefined ? {} : { persistPath: paths.receiptsPath }),
       ...(previous.length === 0 ? {} : { previous }),
     });
     const trustStore = ReceiptAssembler.trustStoreOf(signer);
@@ -109,24 +110,23 @@ export class ReceiptAssembler {
         );
       }
     }
-    const appender = paths === undefined ? undefined : new ReceiptAppender(paths.receiptsPath);
     const certificatesDir = ReceiptAssembler.resolveCertificatesDir(
       options.certificates,
       options.persist,
       workspaceRoot,
       issuerId,
     );
-    const recorder = new ActionReceiptRecorder(
-      chain,
-      options.toolCalls !== false,
-      appender === undefined ? undefined : (receipt) => appender.append(receipt),
-    );
+    // 回执落盘由 `ReceiptChain` 自己完成（persistPath），不再使用独立 appender：
+    // 两份写者会让「内存链尾 / 存档条数」出现两个时间点，破坏导出条数校验。
+    const recorder = new ActionReceiptRecorder(chain, options.toolCalls !== false);
     const packOf = (): AuditPack => ({
       issuerId,
       exportedAt: new Date().toISOString(),
       receipts: chain.export(),
     });
     const exportBundle = async (directory?: string): Promise<OmniKernelReceiptBundle> => {
+      // 导出前先把在飞回执写完（chain.append 已保证落盘顺序，flush 等待队列收尾）。
+      await recorder.flush();
       const stamp = OmniKernelSupport.stamp();
       const target =
         directory === undefined
@@ -166,14 +166,13 @@ export class ReceiptAssembler {
       issuerId,
       signed: signer !== undefined,
       anchored: options.anchor !== undefined,
-      persisted: appender !== undefined,
+      persisted: paths !== undefined,
       certificates: certificatesDir !== undefined,
       ...(paths === undefined ? {} : { receiptsPath: paths.receiptsPath }),
       ...(certificatesDir === undefined ? {} : { certificatesPath: certificatesDir }),
       ...(paths === undefined || signer === undefined ? {} : { keyPath: paths.keyPath }),
       flush: async () => {
         await recorder.flush();
-        await appender?.flush();
       },
       pack: packOf,
       signSummary: (): Promise<SignedReceiptSummary> => chain.signSummary(),

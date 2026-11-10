@@ -29,6 +29,16 @@ export class MemoryStorage implements StoragePort {
   }
 
   /**
+   * 列出会话 id（排除检查点等合成键）。
+   * @returns 会话 id（字典序）。
+   */
+  public async listSessions(): Promise<readonly string[]> {
+    return [...this.buckets.keys()]
+      .filter((id) => id !== '' && !id.startsWith('checkpoint:') && !id.startsWith('checkpoint_index:'))
+      .sort();
+  }
+
+  /**
    * **追加**会话事件（G7）：只把 `fromCount` 之后的尾部推入桶，不再整桶覆盖。
    *
    * 前缀校验：桶内条数必须等于调用方声明。语义**故意不做"尽力追加"**——内存后端看似不会错位，
