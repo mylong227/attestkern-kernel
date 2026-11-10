@@ -744,15 +744,15 @@ test('QuantileSketch：小样本精确分位（不触发压缩）/ 空集 NaN / 
   sketch.clear();
   assert.equal(sketch.size(), 0);
 
-  // 大样本（单调流，确定性）：按实现头注的**诚实边界**钉实测误差带——
-  // 钉 ≤0.1n（实测最坏 ≈0.069n），不声称论文 εn 界（迁移时按实测修正，见 quantileSketch.ts 头注）。
+  // 大样本（单调流，确定性）：GK01 全量实现（M46），严格 ε·n 秩误差界——
+  // 逐秩对拍钉死在 tests/property/gkQuantile.property.test.ts；此处钉 εn 值域护栏。
   const big = new QuantileSketch(0.05);
   const n = 2000;
   for (let v = 1; v <= n; v++) big.insert(v);
   for (const q of [0.1, 0.5, 0.9]) {
     const got = big.quantile(q);
     const truth = q * n;
-    assert.ok(Math.abs(got - truth) <= 0.1 * n, `q=${String(q)} got=${String(got)}`);
+    assert.ok(Math.abs(got - truth) <= 0.05 * n, `q=${String(q)} got=${String(got)}`);
   }
   assert.ok(big.centroidCount() < n); // 压缩真实生效（元组数 < 样本数）
   assert.throws(() => new QuantileSketch(0), /epsilon/u);
