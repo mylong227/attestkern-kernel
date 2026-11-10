@@ -1,5 +1,8 @@
 import type { McpTaskRecord } from './mcpTaskPort.ts';
 
+/** HTTP 头：CTA 上下文隔离信封（JSON 或 base64url JSON）。 */
+export const MCP_CTX_ISOLATION_HEADER = 'mcp-ctx-isolation';
+
 /**
  * MCP 协议词汇表（端口层单一来源）。
  *

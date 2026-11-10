@@ -179,7 +179,13 @@ export class DelegationChain {
     } = {},
   ): DelegationVerdict {
     const problems = DelegationChain.structuralProblems(token, options);
-    if (options.revocations?.isRevoked(token.tokenId) === true) {
+    const maybeRevocations = trust as unknown as Partial<DelegationRevocationPort>;
+    const revocations =
+      options.revocations ??
+      (typeof maybeRevocations.isRevoked === 'function'
+        ? (maybeRevocations as DelegationRevocationPort)
+        : undefined);
+    if (revocations?.isRevoked(token.tokenId) === true) {
       problems.push({ code: 'REVOKED', detail: token.tokenId });
     }
     const verifier = trust.verifierFor(token.signature.kid);

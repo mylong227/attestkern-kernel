@@ -63,6 +63,14 @@ export type DelegationProblemCode =
 export interface DelegationVerifierPort {
   runtimeId(): string;
   verify(payload: string, signature: string): boolean;
+  /** 可选：SSH 公钥（用于信任根持久化/跨进程分发）。 */
+  publicKeySsh?(): string;
+}
+
+/** 信任根快照（`DelegationTrustRegistry.toJSON`）。 */
+export interface DelegationTrustSnapshot {
+  readonly issuers: readonly { readonly kid: string; readonly publicKeySsh: string }[];
+  readonly revoked: readonly string[];
 }
 
 /** 跨 issuer 信任根：kid → 验签身份；查不到即 UNTRUSTED_ISSUER。 */

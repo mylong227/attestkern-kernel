@@ -628,7 +628,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 墓碑 | `FileLongTermMemory.tombstone`：recall 跳过、all/get 保留、跨重启持久；物理删除仍走 `delete` |
 | 可靠性回执 | `ReliabilityReports.build/sign/verify`：pass@1 / pass^k / passAllK / tokensPerSolved + 注入/记忆/失败分类；`EnvelopeSignature` 签名与 TrustStore 复核；`exportAat`/`exportAuditBundle` 可带报告摘要 |
 | 判据 | `tests/unit/memoryGovernance.test.ts`（3 例）+ `tests/unit/reliabilityReport.test.ts`（2 例）+ `auditWiring`/`auditBundle` 报告断言；`m40-memory-governance` 入 `plan:check`；文档 [MEMORY-GOVERNANCE.md](MEMORY-GOVERNANCE.md) |
-| 未做 | 直接构造 `FileLongTermMemory` 时自动准入默认关闭（显式开启）、LongMemEval 回归门禁 |
+| 未做 | LongMemEval 回归门禁 |
 
 > **诚实边界**：准入是保守下限（不做语义事实校验）；报告只汇总传入 run，样本小就写小；
 > 签名只证明报告未被改，不证明 run 本身没有作弊。
@@ -685,7 +685,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 记忆默认 | `OmniKernel` 的 `longTermMemoryGovernance` 默认开（`false` 关）；直接构造 `FileLongTermMemory` 仍默认关 |
 | 判据 | `delegationChain`（跨 issuer/吊销/共享预算）、`mcpMrtrWiring`（HTTP 头）、`auditWiring`（approval/heartbeat）、`memoryGovernance`；`m44-*` 入 `plan:check` |
 
-> **保留边界**：吊销表/信任根由宿主提供并同步；`FileLongTermMemory` 直接构造默认关闭。
+> **保留边界**：信任根快照的文件分发渠道由宿主决定（内核提供 save/load）。
 
 ---
 
@@ -915,7 +915,7 @@ headless 示例只经公开入口。
 
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
-| 2026-11-09 | `m4-source-lines` 预算 147.5K → 152K | P0 AAT 决策级审计 + CTA 污点隔离 + M36 单次授权 + M40 记忆治理/可靠性回执 + M41 MCP CTA 服务端互操作落地，约 +4.5K；与历次「+1K 合法新增预算」同一处置，不以删功能换数字 |
+| 2026-11-10 | `m4-source-lines` 预算 147.5K → 153K | AAT/CTA/单次授权/委托链/记忆治理/边界二轮（M44 跨 issuer/吊销/共享预算/approval+heartbeat 生产者）落地，约 +6K；与历次「+1K 合法新增预算」同一处置，不以删功能换数字 |
 | 2026-11-09 | `m4-source-lines` 预算 146.5K → 147.5K | 上帝类闭环：`ConfigError` 字段守卫 / `LongHorizonStateStore` / `Rfc3161TokenParser` / `Rfc3161TrustResolver` / `ResponsesStreamAccumulator` / `McpStateless*` / `Temporal*` / `SessionRetrievalIndex` 等协作类拆分（方法/职责下降，文件与 JSDoc 净 +0.4K）；不以删功能换数字 |
 | 2026-11-08 | `m4-source-lines` 预算 145.5K → 146.5K | 固定文案配置化（`TextCatalog` + `tool-exposure` / `report-texts` / `tool-result-texts` 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）；两者都是「契约面扩张、实现层收口」，不以删功能换数字 |
 | 2026-11-07 | `m4-source-lines` 预算 134K → 138K | M26 终盘收编（36 件 src +4.6K）与 M27 SDK/打码终批（+0.9K）——契约-实现分裂清偿与 SDK 族重审；交换条件是应用仓退役 40 件影子 + kernel-compat 整目录（净迁移在应用侧兑现）。与 M11/M18 三次调整同一处置，不以删功能换数字 |

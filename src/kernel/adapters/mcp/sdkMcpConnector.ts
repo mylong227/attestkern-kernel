@@ -17,6 +17,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import type { StdioServerParameters } from '@modelcontextprotocol/client/stdio';
 import type { Transport } from '@modelcontextprotocol/client';
 import { SdkMcpClientAdapter, type SdkMcpClientOptions } from './sdkMcpClientAdapter.ts';
+import { CtaRequestContext } from '../../security/ctaRequestContext.ts';
 import type { McpConnectionHandle, McpConnectorPort } from '../../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
 import { McpAuthProvider } from '../../../protocols/mcp/mcpAuthProvider.ts';
@@ -169,6 +170,7 @@ export class SdkMcpConnector implements McpConnectorPort {
           ? () =>
               new StreamableHTTPClientTransport(target, {
                 requestInit: { headers },
+                fetch: CtaRequestContext.fetch,
               }) as unknown as Transport
           : () => createHttp(target, headers),
         clientOptions,
@@ -184,6 +186,7 @@ export class SdkMcpConnector implements McpConnectorPort {
           ? () =>
               new SSEClientTransport(target, {
                 requestInit: { headers },
+                fetch: CtaRequestContext.fetch,
               }) as unknown as Transport
           : () => createSse(target, headers),
         clientOptions,

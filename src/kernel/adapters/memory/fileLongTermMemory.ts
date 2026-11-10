@@ -30,7 +30,7 @@ export interface FileLongTermMemoryOptions {
   readonly maxFacts?: number | undefined;
   /** 单次召回注入的 token 软预算（默认 4000；≤0 表示不限制，按 `字符数/4` 粗估）。 */
   readonly maxRecallTokens?: number | undefined;
-  /** 是否启用自动准入/来源哈希（缺省读 `OMNI_MEMORY_GOVERNANCE=1`）。 */
+  /** 是否启用自动准入/provenance（默认开；`governance:false` 或 `OMNI_MEMORY_GOVERNANCE=0` 关）。 */
   readonly governance?: boolean | undefined;
 }
 
@@ -100,7 +100,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     this.maxFacts = Math.max(0, Math.floor(options.maxFacts ?? 2_000));
     this.maxRecallTokens = Math.max(0, Math.floor(options.maxRecallTokens ?? 4_000));
     this.governance =
-      options.governance === true || process.env['OMNI_MEMORY_GOVERNANCE'] === '1';
+      options.governance ??
+      (process.env['OMNI_MEMORY_GOVERNANCE'] === '0' ? false : true);
     this.load();
   }
 

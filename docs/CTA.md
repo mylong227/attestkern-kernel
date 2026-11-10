@@ -108,7 +108,7 @@ const kernel = await OmniKernel.create({
 - 污点级是「模型一定被注入」——它只是来源分类；
 - 数据本身可信（外部内容仍可能是假的）；
 - step-up 回执的签名/审批者身份由宿主 `StepUpPort` 负责；本仓只校验绑定/时间/scope；
-- 服务端已接受 `mcp-ctx-isolation` HTTP 头；内核客户端默认仍以 JSON-RPC `_meta.ctxIsolation`
-  为主（HTTP 传输层未自动附加该头）。
+- 服务端接受 `mcp-ctx-isolation` HTTP 头；内核 SDK HTTP 传输通过 `CtaRequestContext`
+  逐调用自动附加该头（并发隔离），同时仍在 `_meta.ctxIsolation` 携带信封。
 
 因此默认 `shadow` 先攒误报，再按动作类升 `enforce`；不要把它当成「零误报的注入防火墙」。

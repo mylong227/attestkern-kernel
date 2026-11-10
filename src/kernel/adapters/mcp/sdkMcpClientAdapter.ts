@@ -36,6 +36,7 @@ import type {
   McpToolDescriptor,
 } from '../../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import { McpContentBlocks } from '../../../protocols/mcp/mcpContentBlocks.ts';
+import { CtaRequestContext } from '../../security/ctaRequestContext.ts';
 import { log } from '../../util/logger.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
@@ -138,16 +139,18 @@ export class SdkMcpClientAdapter implements McpClientPort {
     args: Record<string, unknown>,
     ctxIsolation?: TaintAttestation,
   ): Promise<McpCallToolResult> {
-    const result = (await this.request(() =>
-      this.client.callTool(
-        {
-          name,
-          arguments: args,
-          ...(ctxIsolation !== undefined
-            ? { _meta: { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation } }
-            : {}),
-        },
-        this.requestOptions(),
+    const result = (await CtaRequestContext.run(ctxIsolation, () =>
+      this.request(() =>
+        this.client.callTool(
+          {
+            name,
+            arguments: args,
+            ...(ctxIsolation !== undefined
+              ? { _meta: { [McpProtocol.META_CTX_ISOLATION]: ctxIsolation } }
+              : {}),
+          },
+          this.requestOptions(),
+        ),
       ),
     )) as { readonly content?: readonly unknown[]; readonly isError?: unknown };
     const content = (result.content ?? []).map((entry) => SdkMcpClientAdapter.contentOf(entry));

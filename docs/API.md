@@ -438,6 +438,7 @@ await OmniKernel.create({
   `tool.delegation.invalid` / `denied` / `exhausted`（`tool_result` 回填）。
 - `SubagentRunner` 在配置 `delegationSigner` 时会自动签发子令牌（有父令牌则衰减）。
 - 跨 issuer：`delegationTrust`（kid → verifier）+ `delegationRevocations`；父/子可不同签名者。
+  内置 `DelegationTrustRegistry` 可直接 `register` / `revoke` 后传入。
 - 共享预算：`delegationUsage` 传给子代后，父/子合计受同一 `maxCalls` 约束。
 
 ### 1.16 记忆治理与可靠性回执（M40 / M43）
@@ -456,8 +457,7 @@ await kernel.exportAat(sessionId, dir, report);            // AAT lifecycle: rel
 await kernel.exportAuditBundle([sessionId], dir, undefined, report); // 包级 reliability
 ```
 
-- `governance` 在 `OmniKernel` 配置中默认开启（`longTermMemoryGovernance:false` 关闭）；直接构造
-  `FileLongTermMemory` 时默认关闭（显式开启）。
+- `governance` 默认开启（`governance:false` / `OMNI_MEMORY_GOVERNANCE=0` 关闭）。
 - 可靠性报告只汇总传入 run；样本小就写小；签名只证明报告未被改。
 
 ### 1.17 MCP Skills / Tasks / CTA（M38 / M39 / M41 / M43）

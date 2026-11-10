@@ -17,6 +17,7 @@ export {
 } from './kernel/receipts/authorizationLedger.ts';
 export type { AuthorizationIssueRequest } from './kernel/receipts/authorizationLedger.ts';
 export { DelegationChain } from './kernel/security/delegationChain.ts';
+export { DelegationTrustRegistry } from './kernel/security/delegationTrustRegistry.ts';
 export type {
   AttenuateDelegationInput,
   IssueRootDelegationInput,

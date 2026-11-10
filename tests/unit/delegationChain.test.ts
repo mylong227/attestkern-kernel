@@ -2,9 +2,12 @@
  * 可衰减委托链：根签发 / 子衰减 / 整链离线复核；越权、换主体、篡改父哈希、过期升级均拒绝。
  */
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { DelegationChain } from '../../src/receipts.ts';
+import { DelegationChain, DelegationTrustRegistry } from '../../src/receipts.ts';
 import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
 import { StepDelegationGate } from '../../src/kernel/core/loop/stepDelegationGate.ts';
 
@@ -212,4 +215,58 @@ test('StepDelegationGate：共享预算计数器（父/子复用同一对象）'
   assert.equal(StepDelegationGate.denialOf(token, 'read_file', root, usage), undefined);
   assert.equal(usage.used, 1);
   assert.equal(StepDelegationGate.denialOf(token, 'read_file', root, usage), 'tool.delegation.exhausted');
+});
+
+test('DelegationTrustRegistry：内置信任根/吊销表', () => {
+  const { root, child } = setup();
+  const registry = new DelegationTrustRegistry();
+  registry.register(root);
+  registry.register(child);
+  const token = DelegationChain.issueRoot({
+    principal: 'user:alice',
+    agentId: 'agent-root',
+    scopes: ['read_file'],
+    maxCalls: 1,
+    ttlSeconds: 300,
+    now: new Date(),
+    signer: root,
+  });
+  assert.equal(DelegationChain.verifyWithTrust(token, registry).ok, true);
+  assert.equal(registry.isRevoked(token.tokenId), false);
+  registry.revoke(token.tokenId);
+  assert.equal(DelegationChain.verifyWithTrust(token, registry).ok, false);
+  assert.deepEqual([...registry.issuers()].sort(), ['agent-child', 'agent-root']);
+  assert.equal(registry.unregister('agent-child'), true);
+  assert.equal(registry.verifierFor('agent-child'), undefined);
+  assert.equal(registry.unrevoke(token.tokenId), true);
+  assert.equal(registry.isRevoked(token.tokenId), false);
+});
+
+test('DelegationTrustRegistry：save/load 快照跨进程复核（公钥）', () => {
+  const root = new Ed25519AgentIdentity({ agentRuntimeId: 'agent-root' });
+  const token = DelegationChain.issueRoot({
+    principal: 'user:alice',
+    agentId: 'agent-root',
+    scopes: ['read_file'],
+    maxCalls: 1,
+    ttlSeconds: 300,
+    now: new Date(),
+    signer: root,
+  });
+  const root_ = mkdtempSync(join(tmpdir(), 'omni-delegation-trust-'));
+  const path = join(root_, 'trust.json');
+  try {
+    const registry = new DelegationTrustRegistry();
+    registry.register(root);
+    registry.revoke(token.tokenId);
+    registry.save(path);
+    const loaded = DelegationTrustRegistry.load(path);
+    assert.equal(loaded.isRevoked(token.tokenId), true);
+    const verdict = DelegationChain.verifyWithTrust(token, loaded);
+    assert.equal(verdict.ok, false);
+    assert.ok(verdict.problems.some((problem) => problem.code === 'REVOKED'));
+    assert.equal(loaded.verifierFor('agent-root')?.runtimeId(), 'agent-root');
+  } finally {
+    rmSync(root_, { recursive: true, force: true });
+  }
 });

@@ -247,11 +247,11 @@ const GATES = {
   },
   'm4-source-lines': {
     title:
-      '源码 ≤152,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）、+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）、+6K=2026-11-08 核心质量巡检（2xx/用量形状守卫、审计包签名与承诺校验、CommandPolicy/PathBoundary/ToolCallPairs/AtomicFileWriter 共享类、resume 单飞与取消事件回填、LoopGuard/TurnDiff/checkpoint 修复及审计注释）、+1K=2026-11-08 固定文案配置化（TextCatalog + tool-exposure / report-texts / tool-result-texts 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）、+1.5K=P0 AAT 决策级审计（audit 事件链 / PolicySnapshot / AatExporter / exportAat）、+1K=P0 CTA 上下文污点隔离（ContextTaint / TaintAttestationBuilder / enforceCta）、+1K=M36 单次授权（AuthorizationLedger / StepAuthorizationGate）、+1K=M40/M41 记忆治理与可靠性回执 / MCP CTA 服务端互操作——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
+      '源码 ≤153,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）、+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）、+6K=2026-11-08 核心质量巡检（2xx/用量形状守卫、审计包签名与承诺校验、CommandPolicy/PathBoundary/ToolCallPairs/AtomicFileWriter 共享类、resume 单飞与取消事件回填、LoopGuard/TurnDiff/checkpoint 修复及审计注释）、+1K=2026-11-08 固定文案配置化（TextCatalog + tool-exposure / report-texts / tool-result-texts 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）、+1.5K=P0 AAT 决策级审计（audit 事件链 / PolicySnapshot / AatExporter / exportAat）、+1K=P0 CTA 上下文污点隔离（ContextTaint / TaintAttestationBuilder / enforceCta）、+1K=M36 单次授权（AuthorizationLedger / StepAuthorizationGate）、+1K=M40/M41 记忆治理与可靠性回执 / MCP CTA 服务端互操作、+1K=M44 跨 issuer/吊销/共享预算/approval+heartbeat 生产者——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
-      return { ok: lines <= 152_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      return { ok: lines <= 153_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -1865,10 +1865,12 @@ const GATES = {
     title: 'M44 跨 issuer 信任根/吊销 + 父子共享预算',
     run() {
       const chain = read('src/kernel/security/delegationChain.ts');
+      const registry = read('src/kernel/security/delegationTrustRegistry.ts');
       const gate = read('src/kernel/core/loop/stepDelegationGate.ts');
       const test = read('tests/unit/delegationChain.test.ts');
       return {
         ok: chain.includes('verifyChainWithTrust')
+          && registry.includes('class DelegationTrustRegistry')
           && chain.includes('UNTRUSTED_ISSUER')
           && chain.includes('REVOKED')
           && gate.includes('verifyWithTrust')
@@ -1910,9 +1912,11 @@ const GATES = {
     title: 'M44 记忆治理默认开（OmniKernel）',
     run() {
       const assembler = read('src/kernel/config/memoryStackAssembler.ts');
+      const memory = read('src/kernel/adapters/memory/fileLongTermMemory.ts');
       return {
-        ok: assembler.includes('longTermMemoryGovernance !== false'),
-        detail: 'OmniKernel 默认开、显式 false 关',
+        ok: assembler.includes('longTermMemoryGovernance !== false')
+          && memory.includes('options.governance ??'),
+        detail: '默认开、显式 false 关',
       };
     },
   },

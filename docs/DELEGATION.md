@@ -99,11 +99,14 @@ AAT 的 `delegation` 记录可携带 `parent_agent_id` / `child_agent_id` / `sco
 - `DelegationRevocationPort`（tokenId → revoked）在执行期/链复核时生效，报 `REVOKED`。
 - 接入：`config.delegationTrust` / `delegationRevocations` → `ToolContext`；
   `SubagentRunner` 在配置 `delegationTrust` 时用 `parentTrust` 衰减，子签名者可不同。
-- 判据：`delegationChain.test.ts` 的跨 issuer/吊销用例。
+- `DelegationTrustRegistry`（内置）实现信任根 + 吊销表：`register` / `revoke` /
+  `unregister` / `unrevoke`；`save(path)` / `load(path)` 提供 JSON 快照跨进程加载；
+  `verifyWithTrust(token, registry)` 可直接消费。
+- 判据：`delegationChain.test.ts` 的跨 issuer/吊销/registry/save-load 用例。
 
 **仍保留**：
 
-- 吊销表由宿主提供（内核不内置分发/同步）；
+- 信任根文件的分发渠道（谁把快照送到哪台机器）由宿主决定；
 - 子令牌预算共享见 §6（已实现共享 `DelegationUsage`）。
 
 ## 6. 共享调用预算（M44）
@@ -117,5 +120,5 @@ AAT 的 `delegation` 记录可携带 `parent_agent_id` / `child_agent_id` / `sco
 ## 7. 诚实边界
 
 - 委托不是完整 OAuth/WIMSE（无 `par_hash`/DPoP/授权服务器）。
-- 吊销表由宿主提供并同步；内核只消费 `isRevoked(tokenId)`。
-- 跨 issuer 信任根要求宿主为每个 `kid` 提供 verifier；未提供即 `UNTRUSTED_ISSUER`。
+- 内置 `DelegationTrustRegistry` 提供进程内信任根/吊销表；跨进程持久化与分发由宿主决定。
+- 跨 issuer 信任根要求为每个 `kid` 注册 verifier；未注册即 `UNTRUSTED_ISSUER`。

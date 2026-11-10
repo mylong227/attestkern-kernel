@@ -59,7 +59,7 @@
   判据：`delegationChain` / `mcpMrtrWiring` / `auditWiring`；`m44-*` 入 `plan:check`。
 - **能力清单**：`capabilities().securityPosture` 如实报告注入 / 污点 / 意图 / CTA / 审批 / 沙箱 /
   RBAC / 自验证 / 回执签名；`docs/STANDARDS.md` 记录 AAT/WIMSE/MCP/Skills 的对齐状态与诚实边界。
-- **测试规模**：260 文件 / 1246 用例；`plan:check` 41 里程碑 / 106 判据。
+- **测试规模**：261 文件 / 1250 用例；`plan:check` 41 里程碑 / 106 判据。
 
 ### Added
 
