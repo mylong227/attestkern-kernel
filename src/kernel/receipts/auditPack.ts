@@ -43,6 +43,18 @@ import type {
   Rfc3161TrustInput,
 } from './anchors/rfc3161Verifier.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
+import { JsonlLines } from '../util/jsonlLines.ts';
+import { existsSync } from 'node:fs';
+
+/** 流式复核结果（启动接管用；不保留逐条 verdict，内存有界）。 */
+export interface AuditArchiveVerdict {
+  readonly ok: boolean;
+  readonly receiptCount: number;
+  readonly tailHash: string;
+  readonly problems: readonly ReceiptProblem[];
+  /** 问题列表在达到上限后被截断（仍有问题 ⇒ 结论已是不通过）。 */
+  readonly problemsTruncated: boolean;
+}
 
 /** 信任根：kid → 公钥材料（SPKI PEM 或 KeyObject）。复核方自带，签发方无权指定。 */
 export type TrustStore = Readonly<Record<string, string | Uint8Array>>;
@@ -552,6 +564,141 @@ export class AuditPacks {
       signatureChecked: verdicts.length > 0 && verdicts.every((v) => v.signatureChecked),
       problems,
       verdicts,
+    };
+  }
+
+  /**
+   * 流式复核一个回执存档文件（启动接管用，内存不随链长增长）。
+   *
+   * 与 {@link verify} 共用同一份 `verifyOne` / 规范化 / 摘要验签实现；差别只是
+   * 逐行读取并且**不保留逐条 verdict**（启动只需要 ok/问题码/条数/尾哈希）。
+   * @param path 回执 JSONL 路径。
+   * @param issuerId 期望 issuer（与包级承诺同口径）。
+   * @param trustStore 可选信任根。
+   * @param expected 可选带外承诺。
+   * @param anchorTrust 可选 TSA 信任输入。
+   * @returns 流式复核结论（问题列表最多 500 条，超出置 truncated）。
+   */
+  public static verifyFile(
+    path: string,
+    issuerId: string,
+    trustStore?: TrustStore,
+    expected?: AuditPackExpectation | SignedReceiptSummary,
+    anchorTrust?: Rfc3161TrustInput,
+  ): AuditArchiveVerdict {
+    const MAX_PROBLEMS = 500;
+    const expectation: AuditPackExpectation | undefined =
+      expected === undefined ? undefined : 'summary' in expected ? expected.summary : expected;
+    const problems: ReceiptProblem[] = [];
+    let truncated = false;
+    const push = (problem: ReceiptProblem): void => {
+      if (problems.length < MAX_PROBLEMS) problems.push(problem);
+      else truncated = true;
+    };
+    if (!existsSync(path)) {
+      return {
+        ok: false,
+        receiptCount: 0,
+        tailHash: ReceiptChain.GENESIS,
+        problems: [{ code: 'EMPTY_PACK', seq: 0, detail: KernelTexts.get('auditPack.verify.detail.1') }],
+        problemsTruncated: false,
+      };
+    }
+    let previousHash = ReceiptChain.GENESIS;
+    let tailHash = ReceiptChain.GENESIS;
+    let count = 0;
+    let chainOkAll = true;
+    let anchoredAll = true;
+    let verdictCount = 0;
+    try {
+      JsonlLines.forEach(path, (raw) => {
+        if (raw.trim() === '') return;
+        count += 1;
+        let receipt: unknown;
+        try {
+          receipt = JSON.parse(raw);
+        } catch {
+          chainOkAll = false;
+          push({
+            code: 'MALFORMED_PACK',
+            seq: count,
+            detail: KernelTexts.get('auditPack.verify.detail.2', { arg0: String(count) }),
+          });
+          return;
+        }
+        if (!AuditPacks.isReceiptShape(receipt)) {
+          chainOkAll = false;
+          push({
+            code: 'MALFORMED_PACK',
+            seq: count,
+            detail: KernelTexts.get('auditPack.verify.detail.2', { arg0: String(count) }),
+          });
+          return;
+        }
+        const one = AuditPacks.verifyOne(receipt, {
+          previousHash,
+          expectedSeq: count,
+          trustStore,
+          anchorTrust,
+        });
+        one.problems.forEach(push);
+        verdictCount += 1;
+        chainOkAll = chainOkAll && one.verdict.chainOk;
+        anchoredAll = anchoredAll && one.verdict.anchored;
+        if (AuditPacks.canonicalOf(receipt.payload) !== undefined) {
+          tailHash = ReceiptChain.hashOf(receipt.payload);
+          previousHash = tailHash;
+        }
+      });
+    } catch (error) {
+      chainOkAll = false;
+      push({
+        code: 'MALFORMED_PACK',
+        seq: count + 1,
+        detail: KernelTexts.get('auditPack.verify.detail.2', { arg0: String(count + 1) }) + ' ' + ErrorMessage.of(error),
+      });
+    }
+    if (count === 0) {
+      push({ code: 'EMPTY_PACK', seq: 0, detail: KernelTexts.get('auditPack.verify.detail.1') });
+    }
+    if (expectation !== undefined) {
+      if (expectation.issuerId !== undefined && issuerId !== expectation.issuerId) {
+        push({
+          code: 'EXPECTED_MISMATCH',
+          seq: 0,
+          detail: KernelTexts.get('auditPack.verify.detail.3', { arg0: String(expectation.issuerId), arg1: issuerId }),
+        });
+      }
+      if (count !== expectation.receiptCount) {
+        push({
+          code: 'EXPECTED_MISMATCH',
+          seq: 0,
+          detail: KernelTexts.get('auditPack.verify.detail.4', { arg0: String(expectation.receiptCount), arg1: String(count) }),
+        });
+      }
+      if (tailHash !== expectation.tailHash) {
+        push({
+          code: 'EXPECTED_MISMATCH',
+          seq: 0,
+          detail: KernelTexts.get('auditPack.verify.detail.5', { arg0: String(expectation.tailHash.slice(0, 12)), arg1: String(tailHash.slice(0, 12)) }),
+        });
+      }
+    }
+    if (expected !== undefined && 'summary' in expected) {
+      AuditPacks.verifySummarySignature(expected, trustStore, problems);
+    }
+    const structural = problems.filter(
+      (problem) => !AuditPacks.ANCHOR_PROBLEM_CODES.has(problem.code) && problem.code !== 'UNPROVEN_ORIGIN',
+    );
+    // anchoredAll 只影响 compliant；启动只关心 ok（结构 + 链 + 验签）。
+    void anchoredAll;
+    void verdictCount;
+    return {
+      ok: structural.length === 0 && chainOkAll,
+      receiptCount: count,
+      tailHash,
+      problems,
+      problemsTruncated: truncated,
     };
   }
 }

@@ -16,10 +16,11 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { appendFile, mkdir } from 'node:fs/promises';
 import { createPrivateKey, generateKeyPairSync, type KeyObject } from 'node:crypto';
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
+import { JsonlLines } from '../util/jsonlLines.ts';
 
 /** 持久化选项（`receipts.persist` 的对象形态）。 */
 export interface ReceiptPersistOptions {
@@ -82,32 +83,66 @@ export class ReceiptStore {
  */
   /** 读取既有回执存档（逐行 JSON；坏行 fail-closed）。 */
   public static load(path: string): readonly ActionReceipt[] {
-  let text: string;
-  try {
-    text = readFileSync(path, 'utf8');
-  } catch (error) {
-    if (ReceiptStore.isNotFound(error)) return [];
-    throw new Error(KernelTexts.get('receiptPersistence.load.error.1', { arg0: String(path), arg1: String(ErrorMessage.of(error)) }));
+    const out: ActionReceipt[] = [];
+    ReceiptStore.forEach(path, (receipt) => {
+      out.push(receipt);
+    });
+    return out;
   }
-  const out: ActionReceipt[] = [];
-  for (const [index, raw] of text.split('\n').entries()) {
-    const line = raw.trim();
-    if (line === '') continue;
-    let parsed: unknown;
+
+  /**
+   * 逐行流式读取回执存档（2026-11-10 启动峰值收尾）：内存只保留当前行。
+   * @param path JSONL 路径；不存在时直接返回（首次启动）。
+   * @param onReceipt 每行回调。
+   * @returns 无返回值。
+   * @throws Error 任一行非法时抛出（带行号）。
+   */
+  public static forEach(path: string, onReceipt: (receipt: ActionReceipt) => void): void {
+    if (!existsSync(path)) return;
+    let lineNo = 0;
     try {
-      parsed = JSON.parse(line);
+      JsonlLines.forEach(path, (raw) => {
+        lineNo += 1;
+        const line = raw.trim();
+        if (line === '') return;
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(line);
+        } catch (error) {
+          throw new Error(
+            KernelTexts.get('receiptPersistence.load.error.2', { arg0: String(path), arg1: String(lineNo), arg2: String(ErrorMessage.of(error)) }) +
+              KernelTexts.get('receiptPersistence.load.error.3'),
+          );
+        }
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          throw new Error(KernelTexts.get('receiptPersistence.load.error.4', { arg0: String(path), arg1: String(lineNo) }));
+        }
+        onReceipt(parsed as ActionReceipt);
+      });
     } catch (error) {
+      if (error instanceof Error && error.message.includes(path)) throw error;
       throw new Error(
-        KernelTexts.get('receiptPersistence.load.error.2', { arg0: String(path), arg1: String(index + 1), arg2: String(ErrorMessage.of(error)) }) +
-          KernelTexts.get('receiptPersistence.load.error.3'),
+        KernelTexts.get('receiptPersistence.load.error.1', {
+          arg0: String(path),
+          arg1: String(ErrorMessage.of(error)),
+        }),
       );
     }
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new Error(KernelTexts.get('receiptPersistence.load.error.4', { arg0: String(path), arg1: String(index + 1) }));
-    }
-    out.push(parsed as ActionReceipt);
   }
-  return out;
+
+  /**
+   * 流式巡检存档：条数 + 是否含签名回执（启动分流用，不物化数组）。
+   * @param path JSONL 路径；不存在返回 `{count:0, hasSigned:false}`。
+   * @returns 巡检结果。
+   */
+  public static inspect(path: string): { readonly count: number; readonly hasSigned: boolean } {
+    let count = 0;
+    let hasSigned = false;
+    ReceiptStore.forEach(path, (receipt) => {
+      count += 1;
+      if (receipt.signature !== null) hasSigned = true;
+    });
+    return { count, hasSigned };
   }
 
 /**

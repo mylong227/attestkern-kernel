@@ -1540,6 +1540,7 @@
   "receiptChain.adopt.error.3": "ReceiptChain 续链失败：第 {arg0} 条回执 seq={arg1}（必须从 1 连续）",
   "receiptChain.adopt.error.4": "ReceiptChain 续链失败 @seq {arg0}：previousReceiptHash 与上一条 payloadHash 不相接",
   "receiptChain.adopt.error.5": "ReceiptChain 续链失败 @seq {arg0}：receiptId 重复（{arg1}）",
+  "receiptChain.adopt.error.6": "ReceiptChain 存档第 {arg0} 行不是合法 JSON",
   "receiptChain.export.error.1": "回执存档条数（{arg0}）与链内存记账（{arg1}）不一致：拒绝导出残缺审计包",
   "receiptChain.export.error.2": "回执存档链尾哈希与内存链尾不一致：拒绝导出被截断/改写的审计包",
   "receiptChain.constructor.error.1": "ReceiptChain 需要非空 issuerId（单 issuer 线性链的身份）",

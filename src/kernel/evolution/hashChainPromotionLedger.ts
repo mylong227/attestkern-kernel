@@ -28,13 +28,13 @@ import {
   fsyncSync,
   mkdirSync,
   openSync,
-  readFileSync,
   writeSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { HashChain } from '../util/hashChain.ts';
 import { DigestEquals } from '../util/digestEquals.ts';
 import { log } from '../util/logger.ts';
+import { JsonlLines } from '../util/jsonlLines.ts';
 import type { Skill } from '../skill/skill.ts';
 import type {
   PromotionLedgerEntry,
@@ -91,8 +91,19 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
   private readonly now: () => string;
   /** 观测回调（`evolution.ledger.*` 观测行的去向）。 */
   private readonly observe: LedgerObserver;
-  /** 内存镜像（载入 + 追加；落盘为逐条 append）。 */
+  /** 内存镜像（落盘模式只保留最近 `HOT_WINDOW` 条；纯内存模式保留全链）。 */
   private readonly entries: PromotionLedgerEntry[] = [];
+  /** 全链条数（落盘模式下不依赖内存数组长度）。 */
+  private count = 0;
+  /** 链尾哈希（下一个条目的 prev）。 */
+  private lastHashValue: string = HashChain.GENESIS;
+  /**
+   * 落盘模式的内存热窗口（2026-11-10 信息保全）。
+   *
+   * 历史条目（含 snapshot 的全量技能表）完整在 JSONL；`list()`/`verify()`/`rollback()`
+   * 需要旧条目时流式读档，内存只保留最近窗口。
+   */
+  private static readonly HOT_WINDOW = 16;
   /** 载入时检出的断链（断链上的一切写入 fail-closed 抛错）。 */
   private broken: PromotionLedgerVerifyReport | undefined;
   /** HMAC 密钥（undefined = 裸 SHA256 链；见选项说明）。 */
@@ -146,11 +157,10 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    * @throws 链已断裂，或定位不到 snapshot（seq 非法 / 链中无快照）时抛错（fail-closed，绝不静默空还原）
    */
   public rollback(seq: number): SkillRestorePlan {
-    let snapshot: PromotionLedgerEntry | undefined;
-    for (const entry of this.entries) {
-      if (entry.seq > seq) break;
-      if (entry.action === 'snapshot') snapshot = entry;
-    }
+    const snapshot =
+      this.path === undefined
+        ? HashChainPromotionLedger.snapshotAt(this.entries, seq)
+        : this.snapshotAtFile(seq);
     if (snapshot === undefined) {
       throw new Error(KernelTexts.get('hashChainPromotionLedger.rollback.error.1', { arg0: String(seq) }));
     }
@@ -165,6 +175,45 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
   }
 
   /**
+   * 在某条目集合里找 `seq` 之前（含）最近的 snapshot。
+   * @param entries 条目集合（按 seq 升序）。
+   * @param seq 目标 seq。
+   * @returns 命中的 snapshot 条目；无则 undefined。
+   */
+  private static snapshotAt(
+    entries: readonly PromotionLedgerEntry[],
+    seq: number,
+  ): PromotionLedgerEntry | undefined {
+    let snapshot: PromotionLedgerEntry | undefined;
+    for (const entry of entries) {
+      if (entry.seq > seq) break;
+      if (entry.action === 'snapshot') snapshot = entry;
+    }
+    return snapshot;
+  }
+
+  /**
+   * 从存档流式定位 `seq` 之前最近的 snapshot（内存只留命中的那一条）。
+   * @param seq 目标 seq。
+   * @returns 命中的 snapshot 条目；无则 undefined。
+   */
+  private snapshotAtFile(seq: number): PromotionLedgerEntry | undefined {
+    let snapshot: PromotionLedgerEntry | undefined;
+    JsonlLines.forEach(this.path!, (raw) => {
+      if (raw.trim() === '') return;
+      let entry: PromotionLedgerEntry;
+      try {
+        entry = JSON.parse(raw) as PromotionLedgerEntry;
+      } catch {
+        return; // 坏行由 verify()/load 的 broken 状态负责暴露
+      }
+      if (entry.seq > seq) return;
+      if (entry.action === 'snapshot') snapshot = entry;
+    });
+    return snapshot;
+  }
+
+  /**
    * 链完整性校验（重算全链哈希 + 前驱连续性比对）。
    * @returns 完整性报告（空链恒 ok；载入时检出截断/断链则如实回报该状态）
    */
@@ -172,33 +221,99 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     if (this.broken !== undefined) {
       return this.broken;
     }
+    if (this.path === undefined) {
+      return this.verifyEntries(this.entries);
+    }
+    // 落盘模式：流式重算全链（内存 O(1)），避免为了校验把历史快照全部载入。
     let prev: string = HashChain.GENESIS;
-    for (const entry of this.entries) {
-      if (!DigestEquals.same(entry.prev, prev)) {
-        return {
-          ok: false,
-          count: this.entries.length,
-          brokenAt: entry.seq,
-          reason: KernelTexts.get('hashChainPromotionLedger.verify.reason.1', { arg0: String(entry.seq) }),
-        };
-      }
-      const expected = HashChain.hash(
-        prev,
-        HashChainPromotionLedger.canonicalOf(entry),
-        SEP,
-        this.hmacKey,
-      );
-      if (!DigestEquals.same(entry.hash, expected)) {
-        return {
-          ok: false,
-          count: this.entries.length,
-          brokenAt: entry.seq,
-          reason: KernelTexts.get('hashChainPromotionLedger.verify.reason.2', { arg0: String(entry.seq) }),
-        };
-      }
+    let count = 0;
+    let failure: PromotionLedgerVerifyReport | undefined;
+    try {
+      JsonlLines.forEach(this.path, (raw) => {
+        if (failure !== undefined || raw.trim() === '') return;
+        let entry: PromotionLedgerEntry;
+        try {
+          entry = JSON.parse(raw) as PromotionLedgerEntry;
+        } catch {
+          failure = {
+            ok: false,
+            count,
+            brokenAt: count,
+            reason: KernelTexts.get('hashChainPromotionLedger.load.reason.1', { arg0: String(count + 1) }),
+          };
+          return;
+        }
+        count += 1;
+        const report = HashChainPromotionLedger.checkEntry(entry, prev, count, this.hmacKey);
+        if (report !== undefined) {
+          failure = report;
+          return;
+        }
+        prev = entry.hash;
+      });
+    } catch (error) {
+      return {
+        ok: false,
+        count,
+        brokenAt: count,
+        reason: KernelTexts.get('hashChainPromotionLedger.load.reason.1', { arg0: String(count + 1) }),
+      };
+    }
+    return failure ?? { ok: true, count };
+  }
+
+  /**
+   * 校验内存条目集合（纯内存模式）。
+   * @param entries 条目集合。
+   * @returns 完整性报告。
+   */
+  private verifyEntries(entries: readonly PromotionLedgerEntry[]): PromotionLedgerVerifyReport {
+    let prev: string = HashChain.GENESIS;
+    for (const entry of entries) {
+      const report = HashChainPromotionLedger.checkEntry(entry, prev, entry.seq, this.hmacKey);
+      if (report !== undefined) return report;
       prev = entry.hash;
     }
-    return { ok: true, count: this.entries.length };
+    return { ok: true, count: entries.length };
+  }
+
+  /**
+   * 校验单条（prev 连续 + 哈希重算），两种模式共用。
+   * @param entry 条目。
+   * @param prev 期望前驱哈希。
+   * @param seq 期望序号（报告用）。
+   * @param hmacKey 可选 HMAC 密钥。
+   * @returns 失败报告；通过时 undefined。
+   */
+  private static checkEntry(
+    entry: PromotionLedgerEntry,
+    prev: string,
+    seq: number,
+    hmacKey: string | undefined,
+  ): PromotionLedgerVerifyReport | undefined {
+    if (!DigestEquals.same(entry.prev, prev)) {
+      return {
+        ok: false,
+        count: seq,
+        brokenAt: entry.seq,
+        reason: KernelTexts.get('hashChainPromotionLedger.verify.reason.1', { arg0: String(entry.seq) }),
+      };
+    }
+    const expected = HashChain.hash(
+      prev,
+      HashChainPromotionLedger.canonicalOf(entry),
+      SEP,
+      hmacKey,
+    );
+    if (!DigestEquals.same(entry.hash, expected)) {
+      return {
+        ok: false,
+        count: seq,
+        brokenAt: entry.seq,
+        reason: KernelTexts.get('hashChainPromotionLedger.verify.reason.2', { arg0: String(entry.seq) }),
+      };
+    }
+    return undefined;
   }
 
   /**
@@ -206,7 +321,25 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    * @returns 全链条目（按 seq 升序）
    */
   public list(): readonly PromotionLedgerEntry[] {
-    return [...this.entries];
+    if (this.path === undefined) {
+      return [...this.entries];
+    }
+    // 落盘模式：按请求流式读出全链（调用方明确要全量快照时才付这份内存）。
+    const all: PromotionLedgerEntry[] = [];
+    JsonlLines.forEach(this.path, (raw) => {
+      if (raw.trim() === '') return;
+      try {
+        all.push(JSON.parse(raw) as PromotionLedgerEntry);
+      } catch {
+        // 截断/手改：保留可解析前缀供取证；verify() 会红，写入已被 broken 拦截。
+      }
+    });
+    return all;
+  }
+
+  /** 内存中保留的条目数（落盘模式应恒 ≤ 热窗口；观测/判据用）。 */
+  public cachedCount(): number {
+    return this.entries.length;
   }
 
   /**
@@ -248,8 +381,8 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     if (this.broken !== undefined) {
       throw new Error(KernelTexts.get('hashChainPromotionLedger.emit.error.1', { arg0: String(this.broken.brokenAt) }));
     }
-    const seq = this.entries.length + 1;
-    const prev = this.entries.at(-1)?.hash ?? HashChain.GENESIS;
+    const seq = this.count + 1;
+    const prev = this.lastHashValue;
     const base: PromotionLedgerEntry = {
       seq,
       ts: draft.ts,
@@ -270,8 +403,14 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         this.hmacKey,
       ),
     };
-    this.entries.push(entry);
+    // 先落盘再推进内存链（写失败则链不前进，避免内存/磁盘分叉）。
     this.flush(entry);
+    this.entries.push(entry);
+    this.count = seq;
+    this.lastHashValue = entry.hash;
+    while (this.entries.length > HashChainPromotionLedger.HOT_WINDOW) {
+      this.entries.shift();
+    }
     this.notify('evolution.ledger.appended', { seq, action: entry.action });
     return seq;
   }
@@ -308,8 +447,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         closeSync(fd);
       }
     } catch (err) {
-      // 回滚内存镜像：未落盘成功的条目不得留在链上（内存/磁盘恒一致）。
-      this.entries.pop();
+      // 未推进内存态（emit 在 flush 成功后才 push/count），无需回滚。
       throw new Error(KernelTexts.get('hashChainPromotionLedger.flush.error.1', { arg0: String(err) }));
     }
   }
@@ -320,30 +458,50 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    * @returns 无返回值（void）
    */
   private load(path: string): void {
-    const lines = readFileSync(path, 'utf8')
-      .split('\n')
-      .filter((l) => l.trim().length > 0);
-    const loaded: PromotionLedgerEntry[] = [];
-    for (const line of lines) {
-      try {
-        loaded.push(JSON.parse(line) as PromotionLedgerEntry);
-      } catch {
-        // 截断/手改：保留可解析前缀（供取证），置 broken 后由 verify() 暴露、写入拦截——
-        // 绝不静默重置历史（那等于帮篡改者销账）。
-        this.broken = {
-          ok: false,
-          count: loaded.length,
-          brokenAt: loaded.at(-1)?.seq,
-          reason: KernelTexts.get('hashChainPromotionLedger.load.reason.1', { arg0: String(loaded.length + 1) }),
-        };
-        this.entries.push(...loaded);
-        return;
-      }
+    let prev: string = HashChain.GENESIS;
+    let count = 0;
+    let failure: PromotionLedgerVerifyReport | undefined;
+    try {
+      JsonlLines.forEach(path, (raw) => {
+        if (failure !== undefined || raw.trim() === '') return;
+        let entry: PromotionLedgerEntry;
+        try {
+          entry = JSON.parse(raw) as PromotionLedgerEntry;
+        } catch {
+          // 截断/手改：保留可解析前缀（热窗口），置 broken 后由 verify() 暴露、写入拦截——
+          // 绝不静默重置历史（那等于帮篡改者销账）。
+          failure = {
+            ok: false,
+            count,
+            brokenAt: this.entries.at(-1)?.seq,
+            reason: KernelTexts.get('hashChainPromotionLedger.load.reason.1', { arg0: String(count + 1) }),
+          };
+          return;
+        }
+        count += 1;
+        const report = HashChainPromotionLedger.checkEntry(entry, prev, count, this.hmacKey);
+        if (report !== undefined) {
+          failure = report;
+          return;
+        }
+        prev = entry.hash;
+        this.entries.push(entry);
+        while (this.entries.length > HashChainPromotionLedger.HOT_WINDOW) {
+          this.entries.shift();
+        }
+      });
+    } catch {
+      failure = {
+        ok: false,
+        count,
+        brokenAt: this.entries.at(-1)?.seq,
+        reason: KernelTexts.get('hashChainPromotionLedger.load.reason.1', { arg0: String(count + 1) }),
+      };
     }
-    this.entries.push(...loaded);
-    const report = this.verify();
-    if (!report.ok) {
-      this.broken = report;
+    this.count = count;
+    this.lastHashValue = prev;
+    if (failure !== undefined) {
+      this.broken = failure;
     }
   }
 }

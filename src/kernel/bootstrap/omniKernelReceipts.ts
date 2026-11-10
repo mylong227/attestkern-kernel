@@ -74,8 +74,12 @@ export class ReceiptAssembler {
       options.persist === undefined || options.persist === false
         ? undefined
         : ReceiptStore.paths(options.persist, workspaceRoot, issuerId);
-    const previous = paths === undefined ? [] : ReceiptStore.load(paths.receiptsPath);
-    const hasSignedHistory = previous.some((receipt) => receipt.signature !== null);
+    // 启动巡检与接管都**流式**读档（2026-11-10 峰值收尾）：不物化全链数组。
+    const history =
+      paths === undefined
+        ? { count: 0, hasSigned: false }
+        : ReceiptStore.inspect(paths.receiptsPath);
+    const hasSignedHistory = history.hasSigned;
     if (!sign && hasSignedHistory) {
       throw new Error(
         KernelTexts.get('omniKernelReceipts.build.error.5', { arg0: String(paths?.receiptsPath ?? KernelTexts.get('omniKernelReceipts.build.text.1')) }) +
@@ -94,18 +98,15 @@ export class ReceiptAssembler {
       ...(signer === undefined ? {} : { signer }),
       ...(options.anchor === undefined ? {} : { anchor: options.anchor }),
       ...(paths === undefined ? {} : { persistPath: paths.receiptsPath }),
-      ...(previous.length === 0 ? {} : { previous }),
+      ...(history.count === 0 ? {} : { previousPath: paths?.receiptsPath }),
     });
     const trustStore = ReceiptAssembler.trustStoreOf(signer);
     // 有信任根时对既有链做一次离线复核：签名被改/前驱断裂在这里就红，而不是等到导出后。
-    if (previous.length > 0 && Object.keys(trustStore).length > 0) {
-      const verdict = AuditPacks.verify(
-        { issuerId, exportedAt: new Date().toISOString(), receipts: previous },
-        trustStore,
-      );
+    if (history.count > 0 && Object.keys(trustStore).length > 0 && paths !== undefined) {
+      const verdict = AuditPacks.verifyFile(paths.receiptsPath, issuerId, trustStore);
       if (!verdict.ok) {
         throw new Error(
-          KernelTexts.get('omniKernelReceipts.build.error.7', { arg0: String(paths?.receiptsPath ?? KernelTexts.get('omniKernelReceipts.build.text.2')) }) +
+          KernelTexts.get('omniKernelReceipts.build.error.7', { arg0: String(paths.receiptsPath) }) +
             verdict.problems.map((problem) => `${problem.code}@${String(problem.seq)}`).join(' / '),
         );
       }

@@ -11,7 +11,6 @@ import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { ReceiptChain } from '../../src/kernel/receipts/receiptChain.ts';
-import { ReceiptStore } from '../../src/kernel/bootstrap/receiptPersistence.ts';
 
 test('回执链：内存热窗口有界，导出从存档重放全链且链序连续', async () => {
   const root = await mkdtemp(join(tmpdir(), 'omni-receipt-chain-'));
@@ -38,11 +37,11 @@ test('回执链：内存热窗口有界，导出从存档重放全链且链序�
     }
     assert.equal(chain.tailHash(), previous, '链尾必须与导出末条一致');
 
-    // 跨重启：从存档接管后仍只保留热窗口，且可继续追加。
+    // 跨重启：从存档**流式**接管（不物化全链数组）后仍只保留热窗口，且可继续追加。
     const reopened = new ReceiptChain({
       issuerId: 'bounded',
       persistPath: path,
-      previous: ReceiptStore.load(path),
+      previousPath: path,
       hotWindow: 10,
     });
     assert.equal(reopened.length(), 100);

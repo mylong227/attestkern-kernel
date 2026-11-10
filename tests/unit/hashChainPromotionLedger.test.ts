@@ -203,3 +203,26 @@ test('HMAC 链（P1-15）：持钥可验，错钥/无钥一律判红（不静默
   assert.notStrictEqual(HashChainPromotionLedger.hashOf(entry), entry.hash);
   assert.strictEqual(HashChainPromotionLedger.hashOf(entry, key), entry.hash);
 });
+
+test('落盘模式：内存只留热窗口，旧快照仍可 list / verify / rollback（信息不丢）', () => {
+  const dir = workspace();
+  const ledger = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
+  for (let i = 0; i < 30; i += 1) {
+    ledger.snapshotBefore([skillOf(`skill-${String(i)}`)]);
+    ledger.append({ name: `skill-${String(i)}`, source: 'test' });
+  }
+  assert.ok(ledger.cachedCount() <= 16, `热窗口必须有界（实际 ${String(ledger.cachedCount())}）`);
+  assert.equal(ledger.verify().ok, true);
+  assert.equal(ledger.list().length, 60, '全量 list 必须从存档完整读出');
+
+  const reopened = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
+  assert.ok(reopened.cachedCount() <= 16);
+  assert.equal(reopened.verify().ok, true);
+  assert.equal(reopened.list().length, 60);
+  // 旧快照（seq=1）已不在内存热窗口，仍可从存档定位并还原。
+  const plan = reopened.rollback(1);
+  assert.equal(plan.seq, 1);
+  assert.deepEqual(plan.skills.map((skill) => skill.name), ['skill-0']);
+  assert.equal(reopened.verify().ok, true);
+  assert.equal(reopened.list().length, 61, '回滚事件本身必须入链');
+});

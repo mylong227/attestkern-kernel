@@ -28,6 +28,8 @@ import { Jcs } from './jcs.ts';
 import { HashChain } from '../util/hashChain.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
+import { JsonlLines } from '../util/jsonlLines.ts';
+import { existsSync } from 'node:fs';
 
 /** 回执签发方端口：覆盖 payload 字节，产出签名块（无信任根的部署不注入本端口）。 */
 export interface ReceiptSigner {
@@ -80,9 +82,36 @@ export class ReceiptChain implements ReceiptChainPort {
     this.persistPath = options.persistPath;
     const window = options.hotWindow ?? ReceiptChain.DEFAULT_HOT_WINDOW;
     this.hotWindow = Number.isFinite(window) && window >= 1 ? Math.floor(window) : ReceiptChain.DEFAULT_HOT_WINDOW;
-    if (options.previous !== undefined && options.previous.length > 0) {
+    if (options.previousPath !== undefined) {
+      this.adoptPath(options.previousPath);
+    } else if (options.previous !== undefined && options.previous.length > 0) {
       this.adopt(options.previous);
     }
+  }
+
+  /**
+   * 从存档**流式**接管既有一条链（启动峰值 O(1)）：逐行解析并复用同一套逐条校验，
+   * 内存只保留热窗口。
+   * @param path 回执 JSONL 路径。
+   * @returns 无返回值。
+   * @throws Error 坏行、issuer/seq/前驱/重复 id 不满足时抛出。
+   */
+  private adoptPath(path: string): void {
+    if (!existsSync(path)) return;
+    const seen = new Set<string>();
+    let previousHash: string = ReceiptChain.GENESIS;
+    let index = 0;
+    JsonlLines.forEach(path, (raw) => {
+      if (raw.trim() === '') return;
+      let receipt: ActionReceipt;
+      try {
+        receipt = JSON.parse(raw) as ActionReceipt;
+      } catch {
+        throw new Error(KernelTexts.get('receiptChain.adopt.error.6', { arg0: String(index + 1) }));
+      }
+      index += 1;
+      previousHash = this.adoptOne(receipt, index, previousHash, seen);
+    });
   }
 
   /**
@@ -97,38 +126,56 @@ export class ReceiptChain implements ReceiptChainPort {
    */
   private adopt(receipts: readonly ActionReceipt[]): void {
     const seen = new Set<string>();
-    let previousHash = ReceiptChain.GENESIS;
+    let previousHash: string = ReceiptChain.GENESIS;
     for (const [index, receipt] of receipts.entries()) {
-      const payload = receipt.payload;
-      const expectedSeq = index + 1;
-      if (payload.issuerId !== this.options.issuerId) {
-        throw new Error(
-          KernelTexts.get('receiptChain.adopt.error.1', { arg0: String(payload.seq), arg1: String(payload.issuerId) }) +
-            KernelTexts.get('receiptChain.adopt.error.2', { arg0: String(this.options.issuerId) }),
-        );
-      }
-      if (payload.seq !== expectedSeq) {
-        throw new Error(
-          KernelTexts.get('receiptChain.adopt.error.3', { arg0: String(expectedSeq), arg1: String(payload.seq) }),
-        );
-      }
-      if (payload.previousReceiptHash !== previousHash) {
-        throw new Error(
-          KernelTexts.get('receiptChain.adopt.error.4', { arg0: String(payload.seq) }),
-        );
-      }
-      if (seen.has(payload.receiptId)) {
-        throw new Error(
-          KernelTexts.get('receiptChain.adopt.error.5', { arg0: String(payload.seq), arg1: String(payload.receiptId) }),
-        );
-      }
-      seen.add(payload.receiptId);
-      previousHash = ReceiptChain.hashOf(payload);
-      this.count = expectedSeq;
-      this.lastHash = previousHash;
-      this.receipts.push(structuredClone(receipt));
-      this.trimHotWindow();
+      previousHash = this.adoptOne(receipt, index + 1, previousHash, seen);
     }
+  }
+
+  /**
+   * 接管单条回执（`adopt` 与流式 `adoptPath` 共用同一套校验，防止两份口径漂移）。
+   * @param receipt 回执。
+   * @param expectedSeq 期望序号（1-based）。
+   * @param previousHash 前驱哈希。
+   * @param seen 已见 receiptId 集合（跨条去重）。
+   * @returns 本条 payload 哈希（下一条的前驱）。
+   * @throws Error issuer/seq/前驱/重复 id 任一不满足时抛出。
+   */
+  private adoptOne(
+    receipt: ActionReceipt,
+    expectedSeq: number,
+    previousHash: string,
+    seen: Set<string>,
+  ): string {
+    const payload = receipt.payload;
+    if (payload.issuerId !== this.options.issuerId) {
+      throw new Error(
+        KernelTexts.get('receiptChain.adopt.error.1', { arg0: String(payload.seq), arg1: String(payload.issuerId) }) +
+          KernelTexts.get('receiptChain.adopt.error.2', { arg0: String(this.options.issuerId) }),
+      );
+    }
+    if (payload.seq !== expectedSeq) {
+      throw new Error(
+        KernelTexts.get('receiptChain.adopt.error.3', { arg0: String(expectedSeq), arg1: String(payload.seq) }),
+      );
+    }
+    if (payload.previousReceiptHash !== previousHash) {
+      throw new Error(
+        KernelTexts.get('receiptChain.adopt.error.4', { arg0: String(payload.seq) }),
+      );
+    }
+    if (seen.has(payload.receiptId)) {
+      throw new Error(
+        KernelTexts.get('receiptChain.adopt.error.5', { arg0: String(payload.seq), arg1: String(payload.receiptId) }),
+      );
+    }
+    seen.add(payload.receiptId);
+    const hash = ReceiptChain.hashOf(payload);
+    this.count = expectedSeq;
+    this.lastHash = hash;
+    this.receipts.push(structuredClone(receipt));
+    this.trimHotWindow();
+    return hash;
   }
 
   /**
@@ -306,6 +353,13 @@ export interface ReceiptChainOptions {
    * 不满足即抛错（fail-closed）——审计链不接受「看起来能接上」的猜测。
    */
   readonly previous?: readonly ActionReceipt[] | undefined;
+  /**
+   * 既有链存档路径（可选；2026-11-10 启动峰值收尾）。
+   *
+   * 提供后从文件**逐行流式**接管，构造期内存峰值 O(1)（只保留热窗口）；
+   * 与 `previous` 二选一（优先本项）。校验口径与 `adopt` 完全一致。
+   */
+  readonly previousPath?: string | undefined;
   /**
    * 全链存档路径（可选；2026-11-10 信息保全）。
    *
