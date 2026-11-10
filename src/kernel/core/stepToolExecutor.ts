@@ -165,6 +165,34 @@ export class StepToolExecutor {
       // 先暂存（stage），批结束（调度器已按 model-order 收齐结果）后按该序 flush；
       // 同一调用的动作保持发生序。完成序降级为日志字段，不再决定事件物理顺序。
       for (const scheduled of results) {
+        // 2026-11-11 审计 P1（兜底圈半径）：authorize / recordDecision 等执行前环节
+        // 抛错时 safeExecute 转成 failed 结果，但此刻**没有任何暂存动作**——调用会
+        // 从事件流里无声消失（模型收不到结果、审计无痕迹）。这里对「失败且零暂存」
+        // 的调用兜底补录配对失败结果，保证「每个 tool_call 必有配对 tool_result」
+        // 的铁律在任何抛错点都成立。
+        if (!scheduled.result.ok && !this.stager.hasToolCall(scheduled.call.id)) {
+          log.warn('tool.pairing.sweep', { tool: scheduled.call.name, callId: scheduled.call.id });
+          this.stager.stage(scheduled.call.id, {
+            kind: 'toolCall',
+            run: () =>
+              this.deps.recorder.toolCall(
+                scheduled.call.id,
+                scheduled.call.name,
+                scheduled.call.arguments,
+                scheduled.call.thoughtSignature,
+              ),
+          });
+          this.stager.stage(scheduled.call.id, {
+            kind: 'toolResult',
+            run: () =>
+              this.deps.recorder.toolResult(
+                scheduled.call.id,
+                false,
+                undefined,
+                HarnessTexts.runtime('toolExecutionError', { message: scheduled.result.error ?? '' }),
+              ),
+          });
+        }
         this.stager.flush(
           scheduled.call,
           scheduled.result.ok ? 'success' : 'failure',
@@ -683,6 +711,9 @@ export class StepToolExecutor {
     await this.recordToolResult(call.name, nativeResult, context.sessionId);
     await this.runPostHookSafely(hookContext, call, nativeResult);
     this.maybeInvalidateRepoMap(call, nativeResult);
+    // 2026-11-11 审计 P2：native 路径与 JS 路径同为真实执行，毒工具连败口径必须一致
+    // （此前 native 失败不计数——接管路径的连败永远触发不了改道提示）。
+    this.poison.note(call.name, nativeResult.ok, nativeResult.error);
     return nativeResult.ok;
   }
 

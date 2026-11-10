@@ -29,6 +29,15 @@ export class SessionRecorder {
   private eventSeq = 1;
   /** 本回合起点在事件日志中的下标（#OBS-10）；0 = 未标记，等同全文起点。 */
   private turnStartIndex = 0;
+  /**
+   * 本回合的任务目标文本（markTurnStart 时从全日志倒扫捕获）。
+   *
+   * 2026-11-11 审计 P2：user 事件先于 `markTurnStart()` 落盘（agentTurnSetup →
+   * turnRunner），收窗后 `lastUserText` 倒扫窗口恒取不到本回合 prompt——reviewer
+   * 的 `goal` 长期落到兜底文案（VER-06 未达成）。收窗前捕获，作为窗口内无 user
+   * 事件时的回退口径。
+   */
+  private turnGoalText: string | undefined = undefined;
   /** 检索索引维护（只由事件派生，与落盘/广播解耦）。 */
   private readonly indexer: SessionRetrievalIndex;
 
@@ -216,6 +225,16 @@ export class SessionRecorder {
    * @returns 无返回值。
    */
   public markTurnStart(): void {
+    // 2026-11-11 审计 P2：收窗**前**先从全日志倒扫本回合任务文本——user 事件在
+    // markTurnStart 之前落盘，收窗后窗口内不再包含它。
+    const all = this.log.all();
+    for (let i = all.length - 1; i >= 0; i--) {
+      const event = ArrayAt.at(all, i);
+      if (event.type === 'user') {
+        this.turnGoalText = (event.payload as { content?: string }).content;
+        break;
+      }
+    }
     this.turnStartIndex = this.log.size();
   }
 
@@ -229,10 +248,13 @@ export class SessionRecorder {
 
   /**
    * 本回合最近一条用户指令（VER-06：reviewer 需要任务目标，但不读父历史全文）。
-   * @returns 用户消息正文；本回合没有用户消息时为 undefined。
+   *
+   * 窗口内无 user 事件（steering 未触发、prompt 在收窗前）时回退到收窗前捕获的
+   * 本回合任务文本——保证 reviewer 拿到的是任务目标而非兜底文案。
+   * @returns 用户消息正文；本回合没有任何用户文本时为 undefined。
    */
   public lastUserText(): string | undefined {
-    return this.lastTextOf('user');
+    return this.lastTextOf('user') ?? this.turnGoalText;
   }
 
   /**

@@ -218,6 +218,9 @@ export class TurnRunner {
         continue;
       }
       if (stepped.outcome === 'text') {
+        // 2026-11-11 审计 P2：文本步同样证明「模型有产出」——连续空响应计数必须
+        // 归零，否则 empty/text/empty/text 交错时会被误判成「连续空转」提前止损。
+        consecutiveEmpty = 0;
         // 用户刚插话：本步的「完成」不再可信，继续下一轮听用户的。
         if (steered) continue;
         const action = await this.completionJudge.judge(

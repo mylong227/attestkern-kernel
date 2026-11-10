@@ -80,7 +80,7 @@ export class SupervisorKernel implements SupervisorPort {
 
   /** 每工具滑动窗口统计（成败窗口、连续失败计数、最近错误）。 */
   private readonly stats = new Map<string, ToolStat>();
-  /** 当前监督模式（fail-closed：评估只单向收紧，回升必须走显式 attemptRecovery）。 */
+  /** 当前监督模式（F16 双向语义：评估可收紧也可放松回升，恢复失败再收紧——见文件头与 evaluate JSDoc）。 */
   private currentMode: SafeMode = 'nominal';
   /** 模式转移订阅者：降级或恢复的每次转移都回调 (from, to, snapshot)。 */
   private readonly listeners: Array<

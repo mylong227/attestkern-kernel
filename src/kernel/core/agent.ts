@@ -500,7 +500,11 @@ export class Agent implements AgentPort {
         steps: outcome.steps,
         hasText: outcome.finalText !== undefined,
       });
-      const persistenceFailure = persistenceError ?? opened?.entry.persister.failureReason();
+      // 2026-11-11 审计 P2：`persisted` 的口径 = **最终数据是否完整落盘**。finish 的
+      // flush 与收尾全量保存的结果（persistenceError）已是权威结论——回合中 write-behind
+      // 的一次失败若被收尾保存恢复，数据是完整的，不得再用 persister 的历史失败标记
+      // 误报 persisted:false（mid-turn 失败可见性由 persist.failed 告警承担）。
+      const persistenceFailure = persistenceError;
       return Agent.resultOf(sessionId, outcome, eventLog.all(), {
         persisted: persistenceFailure === undefined,
         ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { log } from '../util/logger.ts';
 import { promisify } from 'node:util';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { cpSync, mkdirSync, promises as fsp, writeFileSync } from 'node:fs';
 import { KernelTexts } from '../util/kernelTexts.ts';
@@ -118,12 +118,18 @@ export class WorktreeOps {
       mkdirSync(copyPath, { recursive: true });
       cpSync(repoRoot, copyPath, {
         recursive: true,
-        filter: (src) =>
-          !src.includes('.git') &&
-          !src.includes(WORKTREE_DIR) &&
-          !src.includes('.omni-storage') &&
-          !src.includes('node_modules') &&
-          !src.includes('dist'),
+        // 2026-11-11 审计 P2：按路径**段**（basename）匹配，不用子串——`.github`
+        // 曾被 `includes('.git')` 误伤整目录排除（`distribution` 同理误中 `dist`）。
+        filter: (src) => {
+          const base = basename(src);
+          return (
+            base !== '.git' &&
+            base !== WORKTREE_DIR &&
+            base !== '.omni-storage' &&
+            base !== 'node_modules' &&
+            base !== 'dist'
+          );
+        },
       });
       return {
         path: copyPath,

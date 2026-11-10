@@ -427,7 +427,7 @@ export class LoopGuard {
     if (typeof path === 'string' && path !== '') {
       return path;
     }
-    if (toolName !== 'apply_patch') {
+    if (toolName !== TOOL_NAMES.applyPatch) {
       return undefined;
     }
     // apply_patch 可能不给 path：从补丁头里取第一个 `+++ b/<target>`。

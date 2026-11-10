@@ -66,6 +66,8 @@ export class OpenAiCompatibleModel implements ModelPort {
   private readonly guard: ModelRequestGuard;
   /** 提示缓存命中量读取器（三家字段名不同，读取逻辑集中在 reader，本类只调用）。 */
   private readonly promptCache = new PromptCacheUsageReader();
+  /** 端点漏发 tool call id 时的合成 id 单调序号（实例级，跨步/跨响应唯一）。 */
+  private fallbackToolSeq = 0;
 
   public constructor(
     /** 适配器配置：兼容端点地址、API 密钥、模型标识与可选请求空闲超时。 */
@@ -189,14 +191,18 @@ export class OpenAiCompatibleModel implements ModelPort {
             const parsed = ToolArgumentParser.parseDetailed(block.partial);
             return {
               // 2026-11-07 审计 P1-39：端点漏发 id 时旧实现**整条丢弃**（工具调用于是消失）。
-              // 合成确定性 id（按流内顺序），既不丢调用，也能与后续 tool_result 配对。
-              id: block.id ?? `stream-tool-${String(index)}`,
+              // 合成 id，既不丢调用，也能与后续 tool_result 配对。
+              // 2026-11-11 审计 P1：流内下标跨步复用（每步第一条恒 stream-tool-0）——
+              // 单次授权台账按 `dec:<callId>` 签发，第二步起必然 duplicate。改为实例级
+              // 单调序号，跨步/跨响应唯一。
+              id: block.id ?? `stream-tool-${String(this.fallbackToolSeq + index)}`,
               name: block.name ?? '',
               arguments: parsed.arguments,
               ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
             };
           })
         : undefined;
+    this.fallbackToolSeq += blocks.length;
     return { text, reasoning, toolCalls, usage: state.usage, finishReason: state.finishReason };
   }
 

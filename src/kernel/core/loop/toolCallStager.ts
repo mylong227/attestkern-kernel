@@ -82,4 +82,13 @@ export class ToolCallStager {
   public hasToolResult(callId: string): boolean {
     return (this.staged.get(callId) ?? []).some((record) => record.kind === 'toolResult');
   }
+
+  /**
+   * 该调用是否已暂存过 tool_call（静默消失检出用）。
+   * @param callId 工具调用 id。
+   * @returns 已暂存 tool_call 时为 true。
+   */
+  public hasToolCall(callId: string): boolean {
+    return (this.staged.get(callId) ?? []).some((record) => record.kind === 'toolCall');
+  }
 }
