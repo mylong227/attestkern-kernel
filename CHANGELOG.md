@@ -121,7 +121,9 @@
 - **审计证据内存有界（信息不丢）**：`ReceiptChain` 持久化模式只留 256 条热回执，`append`
   先写 JSONL 再推进链尾，`export()` 从存档重放全量并用「条数 + 链尾哈希」双校验拒绝残缺包；
   `AuthorizationLedger` 流式重放并清理过期令牌（文件历史完整）；`memory_search` 无 `session`
-  时也逐会话扫描存档回退（索引淘汰不再漏召回）。
+  时也逐会话扫描存档回退（索引淘汰不再漏召回）；回执**启动接管/复核**改为
+  `previousPath` + `AuditPacks.verifyFile` 流式（峰值 O(1)）；`HashChainPromotionLedger`
+  落盘模式只留 16 条热条目，`list/verify/rollback` 流式读档（旧快照仍可还原）。
 - **其余内存预算（信息不丢）**：`Bm25MemoryIndex`（4096 条 / 8 MiB 双预算，活动会话保留 +
   指定会话存档回退 + resume 重放恢复）、`WorkbenchHub`（全局 20k 事件 + 256 会话 LRU，
   存档为事实源）、`WorkspaceFileCoordinator`（32 root LRU）、压缩摘要超 12K 字符时**全文外溢**

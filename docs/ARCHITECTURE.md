@@ -120,7 +120,7 @@ Agent.runTask(prompt)
 | -- | ---- | -- | ----- | ------ |
 | entry | 14 | 589 | 1 | 78 |
 | contracts | 365 | 11,434 | 18 | 0 |
-| kernel | 715 | 129,591 | 1861 | 124 |
+| kernel | 715 | 129,986 | 1865 | 124 |
 | protocols | 61 | 12,253 | 104 | 50 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
