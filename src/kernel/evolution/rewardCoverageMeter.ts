@@ -84,9 +84,10 @@ export interface CoverageSnapshot {
  * 覆盖率计量器：包装带明细的奖励探针，逐样本记账，随时出体检报告。
  */
 export class RewardCoverageMeter {
-  /** 已记录的样本判定明细（体检数据源）。 */
-  private readonly outcomes: RewardVerdict[] = [];
-
+  /** 已记录样本数（体检数据源；只累计计数，不保留逐条明细）。 */
+  private samples = 0;
+  /** 已记录的可验证样本数。 */
+  private verifiedSamples = 0;
   /**
    * 包装探针为普通数值奖励（记录明细，只透出数值；fail-closed 同原口径）。
    * @param probe 带判据明细的命令探针（或任何 InstrumentedReward 形状的对象）
@@ -125,7 +126,10 @@ export class RewardCoverageMeter {
    * @returns 无返回值（void）
    */
   public record(verdict: RewardVerdict): void {
-    this.outcomes.push(verdict);
+    // 只累计计数（2026-11-10 内存审计）：报告与 delta 只需要样本数/可验证数，
+    // 旧实现把每条 verdict 永久 append 进数组，长跑进程里随样本数无界增长。
+    this.samples += 1;
+    if (verdict.verifiable) this.verifiedSamples += 1;
   }
 
   /**
@@ -133,8 +137,7 @@ export class RewardCoverageMeter {
    * @returns 覆盖率报告值对象（含诚实表述 getter）
    */
   public report(): RewardCoverageReport {
-    const verified = this.outcomes.filter((o) => o.verifiable).length;
-    return new RewardCoverageReport(this.outcomes.length, verified);
+    return new RewardCoverageReport(this.samples, this.verifiedSamples);
   }
 
   /**
@@ -142,8 +145,7 @@ export class RewardCoverageMeter {
    * @returns 样本数 / 可验证数
    */
   public snapshot(): CoverageSnapshot {
-    const verified = this.outcomes.filter((o) => o.verifiable).length;
-    return { samples: this.outcomes.length, verified };
+    return { samples: this.samples, verified: this.verifiedSamples };
   }
 
   /**
@@ -164,7 +166,8 @@ export class RewardCoverageMeter {
    * @returns 无返回值（void）。
    */
   public reset(): void {
-    this.outcomes.length = 0;
+    this.samples = 0;
+    this.verifiedSamples = 0;
   }
 }
 

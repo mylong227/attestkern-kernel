@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { LspSymbol, LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_DOCUMENT_SYMBOLS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
+import { LspToolsShared } from './lspToolsShared.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { KernelTexts } from '../../../util/kernelTexts.ts';
 
@@ -43,10 +44,14 @@ export class LspDocumentSymbolsTool {
    * @param _context 工具执行上下文（本工具不依赖，保留签名兼容）。
    * @returns 符号清单（每行 `<kind> <name> — file:line:col`）；无符号返回提示；LSP 异常返回 ok:false。
    */
-  public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
+  public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const file = String(call.arguments['file'] ?? '').trim();
     if (file === '') {
       return { callId: call.id, ok: false, error: KernelTexts.get('lspDocumentSymbolsTool.handle.error.1') };
+    }
+    const outside = LspToolsShared.outsideWorkspace(file, context.workspaceRoot);
+    if (outside !== undefined) {
+      return { callId: call.id, ok: false, error: outside };
     }
     try {
       const symbols = await this.lsp.symbols?.(file);

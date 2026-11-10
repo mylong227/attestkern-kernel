@@ -33,6 +33,9 @@ export interface OtlpMetricsStats {
  * OTLP metrics 导出器：累计计数器 + 批量 flush。
  */
 export class OtlpMetricsExporter {
+  /** 指标序列（名称 + 属性组合）上限；超限的新序列计入 dropped（2026-11-10 内存审计）。 */
+  public static readonly MAX_SERIES = 2048;
+
   /** 导出器名。 */
   public readonly name = 'otlp-metrics';
   /** Collector metrics 端点。 */
@@ -72,6 +75,12 @@ export class OtlpMetricsExporter {
     const key = `${name}|${JSON.stringify(attributes)}`;
     const existing = this.counters.get(key);
     if (existing === undefined) {
+      // 基数上限（2026-11-10 内存审计）：属性组合若含高基数字段（callId/会话 id），
+      // counters 会随调用次数无界增长；超限丢弃并计数，不静默膨胀。
+      if (this.counters.size >= OtlpMetricsExporter.MAX_SERIES) {
+        this.dropped += 1;
+        return;
+      }
       this.counters.set(key, { name, attributes, value });
     } else {
       existing.value += value;

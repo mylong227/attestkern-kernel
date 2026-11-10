@@ -219,6 +219,23 @@ export class PluginWorkerSupervisor {
     });
     const rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
     rl.on('line', (line) => this.handleLine(line));
+    // readline 本身**不设行上限**：一条不含换行的巨行会先被它整行读进内存，事后的
+    // `line.length` 检查来不及（2026-11-10 内存审计）。这里旁路累计「未终止字节数」，
+    // 超帧上限立即 fail（fail 会销毁子进程与流，readline 缓冲随之释放）。
+    let unterminated = 0;
+    child.stdout.on('data', (chunk: Buffer) => {
+      for (const byte of chunk) {
+        if (byte === 0x0a) {
+          unterminated = 0;
+          continue;
+        }
+        unterminated += 1;
+        if (unterminated > PluginWorkerLimits.MAX_FRAME_BYTES) {
+          this.fail('FRAME_TOO_LARGE: ' + KernelTexts.get('pluginWorkerSupervisor.start.text.1'));
+          return;
+        }
+      }
+    });
     child.stderr.on('data', (chunk: Buffer) => {
       log.warn('plugin.worker.stderr', {
         plugin: this.options.pluginName,

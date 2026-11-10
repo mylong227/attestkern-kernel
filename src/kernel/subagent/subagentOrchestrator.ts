@@ -5,6 +5,7 @@ import { log } from '../util/logger.ts';
 import { Id } from '../util/id.ts';
 import { SubagentRunner } from './subagentRunner.ts';
 import { WorktreeOps, type Worktree } from './worktreeOps.ts';
+import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
 
 import type { SubagentOptions, SubagentRequest, SubagentResult } from './subagentTypes.ts';
 import {
@@ -28,6 +29,9 @@ import { KernelTexts } from '../util/kernelTexts.ts';
 export class SubagentOrchestrator {
   /** 父子关系表上限：跨长时运行进程可能累积海量会话，超出后淘汰最旧条目避免无界增长。 */
   private static readonly MAX_TREE_ENTRIES = 4096;
+
+  /** 单个父会话保留的子会话 id 上限（超出丢最旧）。 */
+  private static readonly MAX_CHILDREN_PER_PARENT = 256;
   private readonly limiter: ConcurrencyLimiter;
   private readonly tree = new Map<string, string[]>();
 
@@ -92,12 +96,26 @@ export class SubagentOrchestrator {
       }
       // 清理**之前**把改动取出来（看板 §8.1）：`cleanup()` 是 `worktree remove --force` + `branch -D`，
       // 不先采集就是静默丢弃。采集失败也必须**显式标记**（`writesUnrecoverable`），绝不静默。
-      const withWrites = await this.attachWrites(worktree, result);
-      // VER-04：子代轨迹持久化（cleanup 会删掉隔离树里的子代存储，必须在清理前落父存储）。
-      const withTrace = await this.persistTrace(withWrites);
-      // 无论成败（含父取消导致的失败）都释放隔离资源，避免工作树/目录泄漏。
-      await worktree.cleanup();
-      return withTrace;
+      // 2026-11-10 内存审计：采集/持久化/清理全部收进 try/finally——旧实现 cleanup 抛错
+      // （Windows 文件被占用时 `rm` 会 EPERM）会让本方法直接 reject（违背「不抛给调用方」
+      // 契约），且后续的协调器 forget 被跳过。
+      try {
+        const withWrites = await this.attachWrites(worktree, result);
+        // VER-04：子代轨迹持久化（cleanup 会删掉隔离树里的子代存储，必须在清理前落父存储）。
+        return await this.persistTrace(withWrites);
+      } finally {
+        try {
+          await worktree.cleanup();
+        } catch (error) {
+          log.warn('worktree.cleanup.failed', {
+            path: worktree.path,
+            error: ErrorMessage.of(error),
+          });
+        }
+        // 工作树已删除：进程级文件协调器也必须忘掉，否则每个子代理任务都永久留下一份
+        // 账本（含最多 16 MiB 基线正文）与锁表（2026-11-10 内存审计）。
+        WorkspaceFileCoordinator.forget(worktree.path);
+      }
     });
   }
 
@@ -217,7 +235,14 @@ export class SubagentOrchestrator {
    */
   private link(parentSessionId: string, childSessionId: string): void {
     const existing = this.tree.get(parentSessionId) ?? [];
-    this.tree.set(parentSessionId, [...existing, childSessionId]);
+    const next = [...existing, childSessionId];
+    // 单父的子数组也要有界（2026-11-10 内存审计）：MAX_TREE_ENTRIES 只限制键数量。
+    this.tree.set(
+      parentSessionId,
+      next.length > SubagentOrchestrator.MAX_CHILDREN_PER_PARENT
+        ? next.slice(-SubagentOrchestrator.MAX_CHILDREN_PER_PARENT)
+        : next,
+    );
     if (this.tree.size > SubagentOrchestrator.MAX_TREE_ENTRIES) {
       const oldest = this.tree.keys().next().value;
       if (oldest !== undefined) {

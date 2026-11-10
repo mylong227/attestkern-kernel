@@ -545,6 +545,13 @@ export class OmniKernel {
     } catch (error) {
       log.warn('embed.close.plugins_failed', { error: OmniKernelSupport.messageOf(error) });
     }
+    // 2026-11-10 内存审计：LSP 语言服务器是常驻子进程（tsserver 可达数百 MB），
+    // `LspProcessAdapter.shutdown()` 此前全仓零调用 ⇒ 每个内核实例泄漏一个子进程直到宿主退出。
+    try {
+      await this.config.lsp?.shutdown();
+    } catch (error) {
+      log.warn('embed.close.lsp_failed', { error: OmniKernelSupport.messageOf(error) });
+    }
     try {
       await this.receipts?.flush();
     } catch (error) {

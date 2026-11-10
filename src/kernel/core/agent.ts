@@ -409,24 +409,30 @@ export class Agent implements AgentPort {
         effectivePrompt,
       );
       // V2：会话级取消令牌（贯穿模型请求 fetch）+ 增量持久化器（write-behind）+ 回卷回调，按 sessionId 登记。
-      const opened = this.sessions.open(sessionId, recorder, eventLog);
-      const sessionEntry = opened.entry;
-      const persister = sessionEntry.persister;
-      const runner = this.buildTurnRunner(
-        recorder,
-        sessionEntry.cancel,
-        persister,
-        effort,
-        policySnapshotHash,
-        effectJournal,
-        authorizationLedger,
-      );
-      opened.bindRunner(runner);
       let outcome: TurnOutcome;
       let persistedAt = 0;
       /** 本回合最后一次落盘失败原因（P1-19：fail-soft 不得静默）。 */
       let persistenceError: string | undefined;
+      /**
+       * 2026-11-10 审计：`open()` 会登记三处进程级资源（liveEventSources / rewind / running），
+       * 而 `buildTurnRunner` 可能调用**注入端口**（`completionGateFactory` 等）抛错。旧实现把
+       * open + build 放在 try 之外 ⇒ 抛错时三处登记永不注销：会话在本进程内永久「已有回合在跑」
+       * （再也不能 resume），且 `liveEventSources` 的闭包钉住整份事件数组。现在两者都进 try，
+       * finally 统一走 `sessions.finish` 收尾（open 自身也已做成事务式，见 `AgentSessionRuntime`）。
+       */
+      let opened: ReturnType<AgentSessionRuntime['open']> | undefined;
       try {
+        opened = this.sessions.open(sessionId, recorder, eventLog);
+        const runner = this.buildTurnRunner(
+          recorder,
+          opened.entry.cancel,
+          opened.entry.persister,
+          effort,
+          policySnapshotHash,
+          effectJournal,
+          authorizationLedger,
+        );
+        opened.bindRunner(runner);
         outcome = await runner.run({
           sessionId,
           workspaceRoot: this.runtime.config.workspaceRoot,
@@ -448,7 +454,10 @@ export class Agent implements AgentPort {
         });
       } catch (error) {
         // 回合失败必须留痕（语义见 noteTurnFailure）；异常本身仍按原语义向上抛。
-        Agent.noteTurnFailure(sessionId, recorder, sessionEntry.cancel, error);
+        // open 之前的失败没有取消令牌，也就没有「回合」可留痕。
+        if (opened !== undefined) {
+          Agent.noteTurnFailure(sessionId, recorder, opened.entry.cancel, error);
+        }
         throw error;
       } finally {
         // 2026-11-08 审计 P1：失败回合的出口也必须释放共享 `turnDiff` 基线——`closeTurn`
@@ -457,9 +466,23 @@ export class Agent implements AgentPort {
         this.runtime.turnDiff?.reset();
         // 长时程进度：只 append 一行摘要（用户提示 / 工具失败 / verify 结论），不写回上下文。
         await this.longHorizon.finish(sessionId, recorder);
-        const finished = await this.sessions.finish(sessionId, sessionEntry, eventLog, persister);
-        persistedAt = finished.persistedAt;
-        persistenceError = finished.error;
+        // 只有真正登记成功的会话才需要（也才能）反登记；open 抛错时它已自行回滚。
+        if (opened !== undefined) {
+          const finished = await this.sessions.finish(
+            sessionId,
+            opened.entry,
+            eventLog,
+            opened.entry.persister,
+          );
+          persistedAt = finished.persistedAt;
+          persistenceError = finished.error;
+        }
+        // 回合结束仍未消费的 steering（含图片/附件）必须释放：旧实现只在 `take` 抽空时删键，
+        // 对未在跑会话 enqueue 的项会永久驻留（2026-11-10 内存审计）。丢弃要留痕，不静默。
+        const droppedSteering = this.steering.clear(sessionId);
+        if (droppedSteering > 0) {
+          log.warn('session.steering.dropped', { sessionId, count: droppedSteering });
+        }
       }
       // P1 进化闭环（可选、零破坏）：任务完成后若注入了 evolution 且 autoRun 开启，
       // 在 fail-closed 门禁下跑一轮 发现→评估→晋升。异常不影响主任务（fail-closed）。
@@ -473,7 +496,7 @@ export class Agent implements AgentPort {
         steps: outcome.steps,
         hasText: outcome.finalText !== undefined,
       });
-      const persistenceFailure = persistenceError ?? persister.failureReason();
+      const persistenceFailure = persistenceError ?? opened?.entry.persister.failureReason();
       return Agent.resultOf(sessionId, outcome, eventLog.all(), {
         persisted: persistenceFailure === undefined,
         ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),

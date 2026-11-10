@@ -59,8 +59,8 @@ export class LspCodeActionTool {
    * @param _context 工具执行上下文（本工具不依赖，保留签名兼容）。
    * @returns 操作清单文本；无操作返回提示；参数或 LSP 异常返回 ok:false。
    */
-  public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
-    const target = LspToolsShared.parseTarget(call);
+  public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
+    const target = LspToolsShared.parseTarget(call, context.workspaceRoot);
     if ('error' in target) {
       return { callId: call.id, ok: false, error: target.error };
     }

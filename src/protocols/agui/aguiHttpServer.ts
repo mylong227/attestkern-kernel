@@ -14,6 +14,14 @@ const DEFAULT_MAX_BODY_BYTES = 1_048_576;
 /** 读请求体超时（毫秒）。 */
 const READ_TIMEOUT_MS = 30_000;
 
+/**
+ * SSE 慢客户端积压上限（字节，8 MiB；2026-11-10 内存审计）。
+ *
+ * `res.write` 在慢/不读的客户端上把帧堆进 `ServerResponse` 内部缓冲且无上限；
+ * 与 `WorkbenchServer` 的 8 MiB 口径一致，超限即 abort run 并结束响应。
+ */
+const MAX_SSE_BACKLOG_BYTES = 8 * 1024 * 1024;
+
 /** 可接受的 AG-UI 运行路径（`/agui` 为简写，`/agui/run` 为规范式）。 */
 const RUN_PATHS: ReadonlySet<string> = new Set<string>(['/agui', '/agui/run']);
 
@@ -179,7 +187,12 @@ export class AgUiHttpServer {
     const runId = typeof input.runId === 'string' ? input.runId : Id.id('run');
     const controller = new AbortController();
     this.activeRuns.add(controller);
-    req.on('close', () => controller.abort());
+    // 2026-11-10 审计：`req` 的 'close' 在请求体读完时就已触发（本方法在 readBody 之后才注册），
+    // 监听永远不会因客户端断开而触发 ⇒ run 不取消、继续烧 token。响应对象的 'close' 才代表
+    // 连接终止（且未正常写完时才是「中断」）。
+    res.on('close', () => {
+      if (!res.writableEnded) controller.abort();
+    });
     res.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
       'cache-control': 'no-cache, no-transform',
@@ -204,6 +217,11 @@ export class AgUiHttpServer {
       const events = this.run(input, controller.signal);
       for await (const event of stream.run(events, controller.signal)) {
         AgUiHttpServer.writeSse(res, event);
+        if (res.writableLength > MAX_SSE_BACKLOG_BYTES) {
+          // 慢客户端：断开而不是无限缓冲（EventSource 会自动重连）。
+          controller.abort();
+          break;
+        }
       }
     } catch (error) {
       AgUiHttpServer.writeSse(res, {

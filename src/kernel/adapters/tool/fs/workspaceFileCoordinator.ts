@@ -98,6 +98,16 @@ export class WorkspaceFileCoordinator {
   /** 已建协调器（按归一化根缓存；跨 Runtime 重建仍共享锁与账本）。 */
   private static readonly coordinators = new Map<string, WorkspaceFileCoordinator>();
 
+  /**
+   * 进程内缓存的根数量上限（2026-11-10 内存审计）。
+   *
+   * 每个实例持有一份内容账本（最多 16 MiB 基线正文）与锁表；子代理每个任务用独立 worktree
+   * 作为根 ⇒ 不设上限时长驻服务的协调器 Map 随任务数单调增长。淘汰只针对**完全空闲**
+   * 的实例（无读者/写者/等待者/在飞读），活跃实例永不被替换——否则同一根会出现两个账本，
+   * 陈旧读守卫会被绕过（正确性优先于上限）。子代理收尾还会显式 `forget(worktree.path)`。
+   */
+  public static readonly MAX_CACHED_ROOTS = 32;
+
   /** 工作区根（绝对路径）。 */
   public readonly root: string;
   /** 该工作区共享的内容账本。 */
@@ -147,14 +157,61 @@ export class WorkspaceFileCoordinator {
     const absolute = resolve(root);
     const cacheKey = WorkspaceFilePath.keyOf(absolute);
     const existing = WorkspaceFileCoordinator.coordinators.get(cacheKey);
-    if (existing !== undefined) return existing;
+    if (existing !== undefined) {
+      // 命中即续命（Map 插入序即 LRU 顺序）。
+      WorkspaceFileCoordinator.coordinators.delete(cacheKey);
+      WorkspaceFileCoordinator.coordinators.set(cacheKey, existing);
+      return existing;
+    }
+    WorkspaceFileCoordinator.evictIdleIfNeeded();
     const created = new WorkspaceFileCoordinator(absolute, options);
     WorkspaceFileCoordinator.coordinators.set(cacheKey, created);
     return created;
   }
 
   /**
-   * 忘掉某个根的协调器（测试隔离用；生产不需要）。
+   * 超上限时淘汰最旧的**完全空闲**协调器（2026-11-10 内存审计）。
+   * @returns 无返回值。
+   */
+  private static evictIdleIfNeeded(): void {
+    while (WorkspaceFileCoordinator.coordinators.size >= WorkspaceFileCoordinator.MAX_CACHED_ROOTS) {
+      let victimKey: string | undefined;
+      for (const [key, coordinator] of WorkspaceFileCoordinator.coordinators) {
+        if (WorkspaceFileCoordinator.isIdle(coordinator)) {
+          victimKey = key;
+          break;
+        }
+      }
+      if (victimKey === undefined) return; // 全部活跃：宁可暂时超限，也不制造两个账本
+      WorkspaceFileCoordinator.coordinators.delete(victimKey);
+    }
+  }
+
+  /**
+   * 协调器是否完全空闲（无读者/写者/等待者/在飞读）。
+   * @param coordinator 协调器。
+   * @returns 空闲为 true。
+   */
+  private static isIdle(coordinator: WorkspaceFileCoordinator): boolean {
+    const locks = coordinator.locks.stats();
+    return (
+      locks.readers === 0 &&
+      locks.writers === 0 &&
+      locks.waiters === 0 &&
+      coordinator.inflightReads.size === 0
+    );
+  }
+
+  /**
+   * 进程内缓存的协调器数量（观测/判据用）。
+   * @returns 当前缓存条数。
+   */
+  public static cachedRootCount(): number {
+    return WorkspaceFileCoordinator.coordinators.size;
+  }
+
+  /**
+   * 忘掉某个根的协调器（测试隔离/子代理工作树收尾；生产按需调用）。
    * @param root 工作区根；缺省清空全部。
    * @returns 无返回值。
    */

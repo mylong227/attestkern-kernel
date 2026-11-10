@@ -16,6 +16,7 @@ import { LspSymbolNormalizer } from './lspSymbolNormalizer.ts';
 import { LspCodeActionNormalizer } from './lspCodeActionNormalizer.ts';
 import { LspResultNormalizer } from './lspResultNormalizer.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
+import { FileReadLimit } from '../../util/fileReadLimit.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 适配器可选项。 */
@@ -359,6 +360,9 @@ export class LspProcessAdapter implements LspPort {
     this.versions.set(file, 1);
     let text = '';
     try {
+      // 读前上限（2026-11-10 内存审计）：模型给的路径可能是 GB 级文件，整读会 OOM；
+      // 超限时按既有 fail-soft 语义发空文本，让服务器按磁盘自行解析。
+      await FileReadLimit.assertWithin(file);
       text = await readFile(file, 'utf8');
     } catch {
       // 读不到内容也照常发 didOpen（空文本），让服务器按磁盘文件自行解析。
@@ -391,6 +395,7 @@ export class LspProcessAdapter implements LspPort {
     this.versions.set(file, version);
     let text = '';
     try {
+      await FileReadLimit.assertWithin(file);
       text = await readFile(file, 'utf8');
     } catch {
       // 读不到内容时发空文本，交由服务器按磁盘状态判定。

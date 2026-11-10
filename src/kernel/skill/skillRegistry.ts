@@ -138,6 +138,9 @@ export class SkillRegistry implements SkillPort {
    * @returns 存在且已移除为 true；不存在为 false（幂等）。
    */
   public remove(name: string): boolean {
+    // lazy 加载器必须一起删（2026-11-10 审计）：否则被移除技能的闭包常驻，且同名重新
+    // register() 后 `resolve()` 仍会用旧 loader 的产物覆盖新正文。
+    this.lazy.delete(name);
     return this.skills.delete(name);
   }
 

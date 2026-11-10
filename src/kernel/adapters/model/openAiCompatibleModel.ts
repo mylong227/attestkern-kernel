@@ -50,6 +50,14 @@ export interface OpenAiCompatibleConfig {
 
 /** OpenAI 兼容 chat/completions 客户端（DeepSeek/OpenAI/任意兼容端点）。 */
 export class OpenAiCompatibleModel implements ModelPort {
+  /**
+   * 流式工具槽位上界（2026-11-10 内存审计）。
+   *
+   * wire 的 `index` 是不可信输入且被直接当数组下标；合法并行调用（≤ 几十个）远小于此值，
+   * 超过即按「不可信 index」回落 id/末块判定，避免 `toolBlocks` 变成上亿长度的稀疏数组。
+   */
+  private static readonly MAX_TOOL_SLOTS = 64;
+
   /** 适配器名（端口契约），取配置的模型标识（config.model）。 */
   public readonly name: string;
   /** 生效的请求空闲超时（毫秒，`<=0` 表示关闭）：构造期解析，见 `ModelRequestGuard`。 */
@@ -595,7 +603,16 @@ export class OpenAiCompatibleModel implements ModelPort {
    */
   private toolSlotOf(blocks: readonly (ToolStreamBlock | undefined)[], call: WireStreamToolCall): number {
     const index = call.index;
-    if (typeof index === 'number' && Number.isInteger(index) && index >= 0) {
+    // 上界（2026-11-10 内存审计）：index 直接当数组下标写，端点给 `index: 1e8` 会把
+    // `toolBlocks.length` 撑到上亿——后续 map/filter 对每个空洞做 HasProperty（秒级挂死），
+    // 紧凑存储引擎则直接巨量分配。合法并行调用远小于此上限；越界按「不可信 index」处理，
+    // 回落到 id / 末块判定（与省略 index 的兼容端点同一路径）。
+    if (
+      typeof index === 'number' &&
+      Number.isInteger(index) &&
+      index >= 0 &&
+      index < OpenAiCompatibleModel.MAX_TOOL_SLOTS
+    ) {
       return index;
     }
     // exactOptionalPropertyTypes：id 可能显式是 undefined，只认字符串形态。

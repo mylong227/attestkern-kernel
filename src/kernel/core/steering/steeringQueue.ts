@@ -30,6 +30,15 @@ export interface SteeringItem {
  * 2. **只入队，不即时注入**（消费点由 TurnRunner 在步边界调用 `take`）。
  */
 export class SteeringQueue {
+  /**
+   * 单会话待注入上限（2026-11-10 内存审计）。
+   *
+   * 队列项可携带图片/文件附件（base64 或整段正文），而旧实现只在 `take` 抽空时删键——
+   * 对已结束/未在跑的会话 enqueue 会永久驻留。上限 + 回合收尾显式 `clear` 双保险；
+   * 超限返回 false（调用方据此提示用户，不静默丢）。
+   */
+  public static readonly MAX_PENDING_PER_SESSION = 16;
+
   /** 每会话待注入项（插入序）。 */
   private readonly queues = new Map<string, SteeringItem[]>();
 
@@ -37,12 +46,13 @@ export class SteeringQueue {
    * 入队一条 steering。
    * @param sessionId 目标会话。
    * @param item 追加内容（文本 + 可选附件）；文本与附件同时为空时忽略。
-   * @returns 是否入队。
+   * @returns 是否入队（无内容或队列已满时为 false）。
    */
   public enqueue(sessionId: string, item: SteeringItem | string): boolean {
     const normalized = typeof item === 'string' ? { text: item } : item;
     if (!SteeringQueue.hasContent(normalized)) return false;
     const queue = this.queues.get(sessionId) ?? [];
+    if (queue.length >= SteeringQueue.MAX_PENDING_PER_SESSION) return false;
     queue.push(normalized);
     this.queues.set(sessionId, queue);
     return true;

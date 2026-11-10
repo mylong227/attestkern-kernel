@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { LspWorkspaceSymbol, LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_WORKSPACE_SYMBOLS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
+import { LspToolsShared } from './lspToolsShared.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { KernelTexts } from '../../../util/kernelTexts.ts';
 
@@ -61,7 +62,7 @@ export class LspWorkspaceSymbolsTool {
    * @returns 符号清单（每行 `<kind> <name> — file:line:col`，有容器名时标注 `[在 container 中]`）；
    *   无结果显示明确提示；参数或 LSP 异常返回 ok:false。
    */
-  public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
+  public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const query = String(call.arguments['query'] ?? '').trim();
     if (query === '') {
       return { callId: call.id, ok: false, error: KernelTexts.get('lspWorkspaceSymbolsTool.handle.error.1') };
@@ -71,6 +72,10 @@ export class LspWorkspaceSymbolsTool {
       return { callId: call.id, ok: false, error: KernelTexts.get('lspWorkspaceSymbolsTool.handle.error.2', { arg0: String(kind) }) };
     }
     const file = String(call.arguments['file'] ?? '').trim();
+    const outside = file === '' ? undefined : LspToolsShared.outsideWorkspace(file, context.workspaceRoot);
+    if (outside !== undefined) {
+      return { callId: call.id, ok: false, error: outside };
+    }
     try {
       const symbols = (await this.lsp.workspaceSymbols?.(query)) ?? [];
       const filtered = symbols.filter(

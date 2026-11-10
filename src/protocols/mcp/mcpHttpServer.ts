@@ -83,6 +83,9 @@ class McpHttpBodyError extends Error {
  * `close()` 幂等且会先优雅结束全部 `subscriptions/listen` 流再关 socket。
  */
 export class McpHttpServer {
+  /** SSE 慢客户端积压上限（字节）：超过即关闭该订阅流（2026-11-10 内存审计）。 */
+  private static readonly MAX_SSE_BACKLOG_BYTES = 8 * 1024 * 1024;
+
   /** 归一化监听配置。 */
   private readonly config: NormalizedHttpConfig;
   /** 对外上报的服务端信息（GET 健康与 McpServer 共用）。 */
@@ -526,6 +529,12 @@ export class McpHttpServer {
     this.transport.registerStream(id, (frame) => {
       if (finished || response.writableEnded) return;
       response.write(McpSseResponseTransport.encode(frame));
+      if (response.writableLength > McpHttpServer.MAX_SSE_BACKLOG_BYTES) {
+        // 慢/挂起的订阅者：断开而不是把通知帧无限堆进 ServerResponse 缓冲（2026-11-10 内存审计）。
+        log.warn('mcp.http.sse_backpressure', { requestId: String(id) });
+        finish();
+        return;
+      }
       const parsed = jsonRpc.parse(frame.data);
       if (parsed !== undefined && 'id' in parsed && !('method' in parsed)) {
         finish();

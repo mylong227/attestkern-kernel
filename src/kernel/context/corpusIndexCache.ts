@@ -23,7 +23,7 @@
 
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { ContextEngine, type IndexedCorpus } from './contextEngine.ts';
 import { CorpusFileParser } from './corpusFileParser.ts';
@@ -103,6 +103,9 @@ export interface CorpusIndexCacheOptions {
 
 
 export class CorpusIndexCache {
+  /** 单次增量复核允许的变更路径条数上限（超过即回落全量重建）。 */
+  public static readonly MAX_INCREMENTAL_PATHS = 512;
+
   /** 按 workspace 根路径缓存的语料（TTL 失效 / LRU 驱逐）。 */
   private readonly cache = new Map<string, CacheEntry>();
   /**
@@ -250,22 +253,32 @@ export class CorpusIndexCache {
     if (!this.watch.isActive(root) || !this.watch.isDirty(root)) return null;
     const paths = this.watch.changedPaths(root);
     if (paths === undefined || paths.size === 0) return null;
+    // 变更路径条数上限（2026-11-10 内存审计）：一次构建/测试可能产生数万条事件，
+    // 逐条读盘/哈希会把增量路径变成比全量更贵的放大器；超过即回落全量（正确性优先）。
+    if (paths.size > CorpusIndexCache.MAX_INCREMENTAL_PATHS) return null;
     const hashes = new Map<string, string>();
     for (const [rel, artifact] of existing.artifacts) hashes.set(rel, artifact.hash);
     let changed = false;
     for (const rel of paths) {
       const artifact = existing.artifacts.get(rel);
-      let bytes: Buffer;
+      // 非收录路径（构建产物 / 新文件）不读字节：文件集合变了，增量器本来就会返回 null，
+      // 直接回落全量即可（2026-11-10 内存审计：旧实现会对任意大文件先 readFileSync 再比 hash）。
+      if (artifact === undefined) return null;
+      const absolute = join(root, rel.split('/').join(sep));
+      let size: number;
       try {
-        bytes = readFileSync(join(root, rel.split('/').join(sep)));
+        size = statSync(absolute).size;
       } catch {
         // 删除/目录事件：让增量器判文件集合变化（它会返回 null，调用方回落全量）。
         hashes.delete(rel);
         changed = true;
         continue;
       }
+      // 单文件上限与遍历口径一致：读前判定，绝不为超限文件付整份内存。
+      if (size > ContextEngine.MAX_FILE_BYTES) return null;
+      const bytes = readFileSync(absolute);
       const hash = CorpusFileParser.hashOfBytes(bytes);
-      if (artifact?.hash !== hash) changed = true;
+      if (artifact.hash !== hash) changed = true;
       hashes.set(rel, hash);
     }
     if (!changed) {

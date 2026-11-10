@@ -56,6 +56,9 @@ export class ArchiveCurator {
   /** 候选名 → 已复核次数（复活重入后仍被拒即 +1；超限退役）。 */
   private readonly rechecks = new Map<string, number>();
 
+  /** 复核次数表上限（超出按插入序淘汰最旧；只影响「超限判定」的长期记忆）。 */
+  public static readonly MAX_RECHECK_ENTRIES = 8192;
+
   /**
    * @param opts 档案端口 / 重入通道 / 桶键派生 / 复核上限（缺省各取保守默认）
    */
@@ -96,6 +99,14 @@ export class ArchiveCurator {
           // 复核超限：留档停复活（如实申报 reason；档案状态归位为冻结，不进重入流）。
           this.archive.freeze(name, RETIRE_AFTER_RECHECKS);
           continue;
+        }
+        // 复核次数表有界（2026-11-10 内存审计）：候选名持续新增时 Map 只增不减。
+        if (
+          this.rechecks.size >= ArchiveCurator.MAX_RECHECK_ENTRIES &&
+          !this.rechecks.has(name)
+        ) {
+          const oldest = this.rechecks.keys().next().value;
+          if (oldest !== undefined) this.rechecks.delete(oldest);
         }
         this.rechecks.set(name, attempts + 1);
         requeue.push(entry.candidate);

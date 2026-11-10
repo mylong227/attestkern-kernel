@@ -56,6 +56,8 @@ export class ToolExecutionGuard {
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       try {
         // 看门狗（外层）× 取消竞速（内层）——取消仍即时穿透，挂死工具有墙钟上界。
+        // 竞速对象带 dispose：看门狗先到时也要摘掉挂在会话信号上的 abort 监听器
+        // （2026-11-10 审计：旧实现只在工具 promise 落定时移除，挂死工具会永久泄漏监听器）。
         return await ToolExecutionGuard.raceDeadline(
           ToolExecutionGuard.raceAbort(this.tools.execute(call, context), context.signal),
           this.watchdogMs(),
@@ -81,19 +83,19 @@ export class ToolExecutionGuard {
 
   /**
    * 工具执行与看门狗竞速：deadline 先到即放弃等待。
-   * @param promise 已与取消信号竞速的工具执行 promise。
+   * @param raced 已与取消信号竞速的工具执行（含清理函数）。
    * @param timeoutMs 看门狗毫秒（0 = 关闭）。
    * @param toolName 工具名（错误消息与日志用）。
    * @param callId 调用 id（日志用）。
    * @returns 工具结果；超时时抛 Error。
    */
   private static raceDeadline<T>(
-    promise: Promise<T>,
+    raced: { readonly promise: Promise<T>; readonly dispose: () => void },
     timeoutMs: number,
     toolName: string,
     callId: string,
   ): Promise<T> {
-    if (timeoutMs <= 0) return promise;
+    if (timeoutMs <= 0) return raced.promise;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const deadline = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
@@ -108,9 +110,11 @@ export class ToolExecutionGuard {
         );
       }, timeoutMs);
     });
-    void promise.catch(() => undefined);
-    return Promise.race([promise, deadline]).finally(() => {
+    void raced.promise.catch(() => undefined);
+    return Promise.race([raced.promise, deadline]).finally(() => {
       if (timer !== undefined) clearTimeout(timer);
+      // 无论谁先到都摘监听器：超时分支下工具 promise 可能永不落定。
+      raced.dispose();
     });
   }
 
@@ -118,22 +122,28 @@ export class ToolExecutionGuard {
    * 工具执行与取消信号竞速：先到者胜。
    * @param promise 工具执行 promise。
    * @param signal 会话取消信号（可能 undefined）。
-   * @returns 工具结果；取消先到时抛 CancelledError。
+   * @returns 竞速 promise + 幂等清理函数（摘 abort 监听器）。
    */
-  private static async raceAbort<T>(
+  private static raceAbort<T>(
     promise: Promise<T>,
     signal: AbortSignal | undefined,
-  ): Promise<T> {
-    if (signal === undefined) return promise;
+  ): { readonly promise: Promise<T>; readonly dispose: () => void } {
+    if (signal === undefined) {
+      return { promise, dispose: () => undefined };
+    }
     if (signal.aborted) {
       void promise.catch(() => undefined);
-      throw new CancelledError(CancelledError.reasonOf(signal));
-    }
-    return new Promise<T>((resolve, reject) => {
-      const onAbort = (): void => {
-        reject(new CancelledError(CancelledError.reasonOf(signal)));
+      return {
+        promise: Promise.reject(new CancelledError(CancelledError.reasonOf(signal))),
+        dispose: () => undefined,
       };
-      signal.addEventListener('abort', onAbort, { once: true });
+    }
+    let reject: (reason: Error) => void = () => undefined;
+    const onAbort = (): void => {
+      reject(new CancelledError(CancelledError.reasonOf(signal)));
+    };
+    const raced = new Promise<T>((resolve, rejectPromise) => {
+      reject = rejectPromise;
       promise.then(
         (value) => {
           signal.removeEventListener('abort', onAbort);
@@ -141,10 +151,17 @@ export class ToolExecutionGuard {
         },
         (error: unknown) => {
           signal.removeEventListener('abort', onAbort);
-          reject(error);
+          rejectPromise(error);
         },
       );
     });
+    signal.addEventListener('abort', onAbort, { once: true });
+    return {
+      promise: raced,
+      dispose: () => {
+        signal.removeEventListener('abort', onAbort);
+      },
+    };
   }
 
   /**

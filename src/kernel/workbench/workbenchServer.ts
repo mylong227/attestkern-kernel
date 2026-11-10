@@ -416,8 +416,10 @@ export class WorkbenchServer {
       if (closed) return;
       const id = event.seq;
       if (lastSent !== undefined && id !== undefined && id <= lastSent) return; // 续传去重
-      if (event.id !== '' && sentIds.has(event.id)) return; // 回放/缓冲去重（WB-3）
-      if (event.id !== '') sentIds.add(event.id);
+      // 去重集只在**回放期**需要（回放与直播缓冲可能含同一条）；直播阶段每条事件 id 都不同，
+      // 继续登记会让单条长连接的内存随事件数线性增长（2026-11-10 内存审计）。
+      if (!replayDone && event.id !== '' && sentIds.has(event.id)) return;
+      if (!replayDone && event.id !== '') sentIds.add(event.id);
       if (id !== undefined) lastSent = id;
       const idLine = id === undefined ? '' : `id: ${String(id)}\n`;
       const accepted = response.write(`${idLine}event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`);

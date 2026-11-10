@@ -2,6 +2,9 @@
 import { KernelTexts } from '../../util/kernelTexts.ts';/** 观测保留条数上限。 */
 const MAX_OBSERVATIONS = 80;
 
+/** 单条观测的字符上限（页面脚本可 `console.log(200MB 字符串)`，条数有界不等于内存有界）。 */
+const MAX_OBSERVATION_CHARS = 2_000;
+
 /**
  * 有界 console / 失败网络观测（2026-10-21 从 `BrowserSession` 拆出）。
  *
@@ -89,7 +92,11 @@ export class BrowserObservations {
    * @returns 无返回值。
    */
   private static pushBounded(list: string[], line: string): void {
-    list.push(line);
+    const bounded =
+      line.length > MAX_OBSERVATION_CHARS
+        ? `${line.slice(0, MAX_OBSERVATION_CHARS)}${KernelTexts.get('browserObservations.pushBounded.text.1')}`
+        : line;
+    list.push(bounded);
     if (list.length > MAX_OBSERVATIONS) list.shift();
   }
 }

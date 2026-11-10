@@ -17,7 +17,7 @@
  */
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { extname, resolve } from 'node:path';
 import type {
   ToolCall,
@@ -36,6 +36,15 @@ import { KernelTexts } from '../../../util/kernelTexts.ts';
 /** 单张图片的字节上限：5 MiB（base64 后约 6.7 MiB，是常见端点单图上限之内的保守值）。 */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
+/**
+ * 读前硬上限：64 MiB（2026-11-10 内存审计）。
+ *
+ * 原实现先 `readFile` 整读、之后才判 5 MiB——工作区里任意大的文件（模型自己刚写出的
+ * 日志/产物、伪装的 .png）会被整份读进内存后才拒绝，一次调用即可造成 GB 级尖峰/OOM。
+ * 正常图片远小于此；超过即读前拒绝（缩放端口也救不了 GB 级文件）。
+ */
+const MAX_IMAGE_READ_BYTES = 64 * 1024 * 1024;
+
 /** 图片长边上限（像素）：超限即缩放——大图全尺寸进上下文是纯 token 浪费，
  * 而主流视觉端点在 ~1500px 长边附近已无额外收益。仅在装配了缩放端口时生效。 */
 const MAX_LONG_EDGE = 1568;
@@ -44,6 +53,8 @@ const MAX_LONG_EDGE = 1568;
  * 图片读取工具：把工作区内的图片作为附件交给模型。
  */
 export class ViewImageTool {
+  /** 读前硬上限（字节）：公开为判据常量，测试与业务方共用同一口径。 */
+  public static readonly MAX_READ_BYTES = MAX_IMAGE_READ_BYTES;
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.viewImage,
@@ -87,6 +98,23 @@ export class ViewImageTool {
       };
     }
     const absolute = resolve(root, relative);
+    // 读前 stat：超大文件直接拒绝，绝不为「先读后判」付整份内存（2026-11-10 内存审计）。
+    try {
+      const size = (await stat(absolute)).size;
+      if (size > MAX_IMAGE_READ_BYTES) {
+        return {
+          callId: call.id,
+          ok: false,
+          error: KernelTexts.get('viewImageTool.handle.error.6', {
+            arg0: String(relative),
+            arg1: String(size),
+            arg2: String(MAX_IMAGE_READ_BYTES),
+          }),
+        };
+      }
+    } catch {
+      // stat 失败（不存在/不可读）：交给 readFile 报原始错误，保持既有错误语义。
+    }
     let bytes: Buffer;
     try {
       bytes = await readFile(absolute);

@@ -42,8 +42,8 @@ export class LspHoverTool {
    * @param _context 工具执行上下文（本工具不依赖，保留签名兼容）。
    * @returns 命中时返回文档文本；无文档返回提示；LSP 异常返回 ok:false。
    */
-  public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
-    const target = LspToolsShared.parseTarget(call);
+  public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
+    const target = LspToolsShared.parseTarget(call, context.workspaceRoot);
     if ('error' in target) {
       return { callId: call.id, ok: false, error: target.error };
     }

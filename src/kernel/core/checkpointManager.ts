@@ -153,10 +153,21 @@ export class CheckpointManager implements CheckpointManagerPort {
   }
 
   /**
+   * 每会话允许的**不同 label** 检查点上限（2026-11-10 内存审计）。
+   *
+   * 每个新 label 都在 storage 里写一份**完整事件数组**（合成键 `checkpoint:<sid>:<label>`），
+   * 而 label 由模型提供（语法白名单只限长度、不限个数）⇒ 一个回合一串新 label 就是 N 份
+   * 事件载荷常驻 + 随会话变长二次增长。`StoragePort` 没有 delete 通道，载荷无法回收，
+   * 故在入口 fail-closed：超过上限必须复用已有 label（同 label 语义本就是覆盖）。
+   */
+  public static readonly MAX_LABELS_PER_SESSION = 50;
+
+  /**
    * 为当前 session 打快照；返回 meta。已存在同 label 则覆盖。
    * @param sessionId 要打快照的会话 ID。
    * @param label 检查点标签（同 label 覆盖旧快照）。
    * @returns 本检查点的元信息（标签、时间、事件数、是否含文件快照）。
+   * @throws Error label 数量已达上限且不是复用既有 label 时。
    */
   public async snapshot(sessionId: string, label: string): Promise<CheckpointMeta> {
     // 入口即校验（fail-closed）：不能只在 `fileSnapshotPath` 里校验——那条路径仅在注入了
@@ -164,6 +175,17 @@ export class CheckpointManager implements CheckpointManagerPort {
     // 非法标识还会被写进 storage 的合成 key（`checkpoint:<sid>:<label>`），故此处必须拦。
     CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
     CheckpointManager.assertSafeCheckpointId(label, 'label');
+    const currentIndex = await this.loadIndex(sessionId);
+    if (
+      currentIndex.length >= CheckpointManager.MAX_LABELS_PER_SESSION &&
+      !currentIndex.some((entry) => entry.label === label)
+    ) {
+      throw new Error(
+        KernelTexts.get('checkpointManager.snapshot.error.2', {
+          arg0: String(CheckpointManager.MAX_LABELS_PER_SESSION),
+        }),
+      );
+    }
     // 有在跑会话的内存事件源就用它（权威）；否则回落到磁盘快照（跨进程/未开回合的形态）。
     // 静态表使**工具侧实例**也能看到 Agent 实例的登记（见 `liveEventSources` 的类注释）。
     const live = CheckpointManager.liveEventSources.get(sessionId)?.source;

@@ -246,6 +246,7 @@
   },
   "compaction": {
     "previousSection": "【前期摘要】\n{previous}",
+    "previousTruncated": "\n…[前段摘要省略 {count} 字]…\n",
     "goalSection": "【任务目标（用户原始请求）】\n{goal}",
     "historySection": "【历史经过】\n{history}",
     "emptyNote": "【折叠历史】该段没有用户请求或助手答复文本（仅系统/工具内容），工具台账见下。",

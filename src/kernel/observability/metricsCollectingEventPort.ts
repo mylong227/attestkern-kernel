@@ -40,11 +40,11 @@ export class MetricsCollectingEventPort implements EventPort {
       this.options.exporter.record('omniharness.tool.calls', 1, { tool: name });
     }
     if (event.type === 'tool_result') {
-      const payload = event.payload as { callId?: string; ok?: boolean };
+      const payload = event.payload as { ok?: boolean };
       if (payload.ok !== true) {
-        this.options.exporter.record('omniharness.tool.errors', 1, {
-          callId: payload.callId ?? '?',
-        });
+        // 不把 callId 作为指标属性（2026-11-10 内存审计）：callId 每次调用都唯一，
+        // 会让 counters 按调用次数无界增长；错误计数按全局聚合即可，工具维度由 tool.calls 提供。
+        this.options.exporter.record('omniharness.tool.errors', 1);
       }
     }
     if (event.type === 'model') {

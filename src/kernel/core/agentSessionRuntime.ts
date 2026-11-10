@@ -154,26 +154,42 @@ export class AgentSessionRuntime {
   ): AgentSessionOpen {
     // 预留 → 正式登记：两者之间没有 await，故不会出现「既不在预留表也不在跑表」的窗口。
     this.reservations.delete(sessionId);
-    // P1-20：检查点快照取内存事实源（write-behind 窗口内磁盘会落后）。
-    this.checkpoints.registerLiveEvents?.(sessionId, () => eventLog.all());
-    const live: { runner?: TurnRunner } = {};
-    const persister = new EventPersister(this.storage, sessionId, () => eventLog.all());
-    const entry: SessionRunEntry = {
-      cancel: new CancellationToken(),
-      persister,
-      // 检查点回滚的内存侧通路：没有它，rollback 只改磁盘，运行中会话的下一步
-      // write-behind 会把回滚原样覆盖回去。
-      rewinder: this.registerRewinder(sessionId, recorder, persister, () => live.runner),
-      // 只读消费者的实时事件源（与持久化器共用 eventLog，但不动盘、不广播）。
-      events: (): readonly SessionEvent[] => eventLog.all(),
-    };
-    this.running.set(sessionId, entry);
-    return {
-      entry,
-      bindRunner: (runner: TurnRunner): void => {
-        live.runner = runner;
-      },
-    };
+    // 事务式登记（2026-11-10 审计）：下面两步都会调用**注入端口/进程级注册表**，任何一步抛错
+    // 都必须把已登记的资源回滚，否则本会话会永久处于「在跑」状态且闭包钉住事件数组。
+    let liveRegistered = false;
+    let rewinder: ((size: number) => Promise<void>) | undefined;
+    try {
+      // P1-20：检查点快照取内存事实源（write-behind 窗口内磁盘会落后）。
+      this.checkpoints.registerLiveEvents?.(sessionId, () => eventLog.all());
+      liveRegistered = true;
+      const live: { runner?: TurnRunner } = {};
+      const persister = new EventPersister(this.storage, sessionId, () => eventLog.all());
+      rewinder = this.registerRewinder(sessionId, recorder, persister, () => live.runner);
+      const entry: SessionRunEntry = {
+        cancel: new CancellationToken(),
+        persister,
+        // 检查点回滚的内存侧通路：没有它，rollback 只改磁盘，运行中会话的下一步
+        // write-behind 会把回滚原样覆盖回去。
+        rewinder,
+        // 只读消费者的实时事件源（与持久化器共用 eventLog，但不动盘、不广播）。
+        events: (): readonly SessionEvent[] => eventLog.all(),
+      };
+      this.running.set(sessionId, entry);
+      return {
+        entry,
+        bindRunner: (runner: TurnRunner): void => {
+          live.runner = runner;
+        },
+      };
+    } catch (error) {
+      if (rewinder !== undefined) {
+        LiveSessionRewindRegistry.sharedRegistry().unregister(sessionId, rewinder);
+      }
+      if (liveRegistered) {
+        this.checkpoints.unregisterLiveEvents?.(sessionId);
+      }
+      throw error;
+    }
   }
 
   /**

@@ -203,6 +203,9 @@ export class AcpEventMapper {
     const content: readonly AcpToolCallContent[] =
       text === '' ? [] : [{ type: 'content', content: { type: 'text', text } }];
     const name = this.toolNames.get(callId) ?? '';
+    // 配对完成即释放登记（2026-11-10 内存审计）：旧实现只在 session/close 的 reset 清理，
+    // 单个长会话里该 Map 随工具调用次数无界增长。
+    this.toolNames.delete(callId);
     return [
       {
         sessionUpdate: 'tool_call_update',

@@ -5,7 +5,7 @@
  * `McpAuthProvider` 在 oauth 配置下按 resource 读取。文件里只有令牌与必要元数据，
  * 不含 client_secret；损坏/未知版本按空处理，不阻断启动。
  */
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { OmniHome } from '../../kernel/protocolsSupport.ts';
 
@@ -44,6 +44,9 @@ interface StoreFile {
  * 令牌存储（原子写、0600、容量有界）。
  */
 export class McpAuthTokenStore {
+  /** 令牌文件字节上限（1 MiB；超出按空处理，不整读）。 */
+  public static readonly MAX_FILE_BYTES = 1024 * 1024;
+
   /**
    * 缺省路径。
    * @returns 令牌文件绝对路径。
@@ -102,6 +105,9 @@ export class McpAuthTokenStore {
   private read(): Record<string, McpStoredToken> {
     if (!existsSync(this.path)) return {};
     try {
+      // 体积上限（2026-11-10 内存审计）：令牌文件是本机状态，正常 < 数十 KB；
+      // 先 stat 再读，超大/被污染文件不整块进内存。
+      if (statSync(this.path).size > McpAuthTokenStore.MAX_FILE_BYTES) return {};
       const raw = readFileSync(this.path, 'utf8').replace(/^\uFEFF/u, '');
       const parsed = JSON.parse(raw) as StoreFile;
       if (parsed.version !== 1 || typeof parsed.tokens !== 'object' || parsed.tokens === null) {

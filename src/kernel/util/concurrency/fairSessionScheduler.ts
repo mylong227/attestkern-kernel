@@ -94,6 +94,14 @@ export class FairSessionScheduler {
   /** 进程内共享调度器（按资源名缓存；跨 Runtime 重建仍对同一批会话公平）。 */
   private static readonly sharedSchedulers = new Map<string, FairSessionScheduler>();
 
+  /**
+   * 共享调度器数量上限（2026-11-10 内存审计）。
+   *
+   * key 含 workspace root（`shell:<root>`），子代理/临时工作树会不断产生新 root；
+   * 旧实现只增不减。超限只淘汰**完全空闲**的实例（无在跑/无排队），活跃实例保留。
+   */
+  public static readonly MAX_SHARED_SCHEDULERS = 32;
+
   /** 全局并发上限。 */
   private readonly limit: number;
   /** 单会话队列上限。 */
@@ -139,9 +147,28 @@ export class FairSessionScheduler {
   public static shared(key: string, options: FairSessionSchedulerOptions): FairSessionScheduler {
     const existing = FairSessionScheduler.sharedSchedulers.get(key);
     if (existing !== undefined) return existing;
+    FairSessionScheduler.evictIdleShared();
     const created = new FairSessionScheduler(options);
     FairSessionScheduler.sharedSchedulers.set(key, created);
     return created;
+  }
+
+  /**
+   * 超上限时淘汰最旧的空闲共享调度器。
+   * @returns 无返回值。
+   */
+  private static evictIdleShared(): void {
+    while (FairSessionScheduler.sharedSchedulers.size >= FairSessionScheduler.MAX_SHARED_SCHEDULERS) {
+      let victim: string | undefined;
+      for (const [key, scheduler] of FairSessionScheduler.sharedSchedulers) {
+        if (scheduler.active === 0 && scheduler.waiting === 0) {
+          victim = key;
+          break;
+        }
+      }
+      if (victim === undefined) return; // 全部活跃：宁可暂时超限，也不破坏公平性
+      FairSessionScheduler.sharedSchedulers.delete(victim);
+    }
   }
 
   /**

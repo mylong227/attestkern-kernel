@@ -27,7 +27,12 @@ export class AppendOnlyEventLog {
    * @returns 无返回值。
    */
   public hydrate(events: readonly SessionEvent[]): void {
-    this.events.push(...events);
+    // 逐条追加而不是 `push(...events)`（2026-11-10 审计）：展开实参受引擎调用栈/参数上限约束，
+    // 老存档到 ~12 万条时 resume/fork 会在这里抛 `RangeError: Maximum call stack size exceeded`，
+    // 且该存档在本进程内永久打不开。逐条 push 是 O(n) 且无上限。
+    for (const event of events) {
+      this.events.push(event);
+    }
     this.snapshotCache = undefined;
   }
 

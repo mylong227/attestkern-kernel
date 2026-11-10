@@ -19,6 +19,8 @@ import { ModelResponseFormats } from './modelResponseFormats.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
 import { SseFrames } from './sseFrames.ts';
+import { SseParser } from './sseParser.ts';
+import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
@@ -56,6 +58,9 @@ export interface LlamaCppConfig {
  * 本地模型（Ollama / llama.cpp 原生 `/api/chat`）适配器。
  */
 export class LlamaCppModel implements ModelPort {
+  /** 流式工具槽位上界（2026-11-10 内存审计）：wire 的 index 不可信，不得直接撑大数组。 */
+  private static readonly MAX_TOOL_SLOTS = 64;
+
   /** 适配器名（端口契约），取配置的模型标识（config.model）。 */
   public readonly name: string;
   /** 适配器配置：本地服务基址、模型名与可选鉴权。 */
@@ -152,6 +157,17 @@ export class LlamaCppModel implements ModelPort {
     for await (const piece of body) {
       guard?.touch();
       buffer += decoder.decode(piece, { stream: true });
+      // 行缓冲上限（2026-11-10 内存审计）：只有找到 `\n` 才切片，持续收到无换行字节时
+      // 字符串会单调增长；对照 SSE 通路已有同口径 16 MiB 上限。
+      if (buffer.length > SseParser.MAX_FRAME_BYTES) {
+        throw new ModelCallError(
+          KernelTexts.get('sseParser.assertFrameBudget.error.1', {
+            arg0: KernelTexts.get('llamaCppModel.streamRequest.text.2'),
+            arg1: String(SseParser.MAX_FRAME_BYTES),
+          }),
+          { retryable: false },
+        );
+      }
       let nl: number;
       while ((nl = buffer.indexOf('\n')) >= 0) {
         const line = buffer.slice(0, nl).trim();
@@ -498,7 +514,15 @@ export class LlamaCppModel implements ModelPort {
    */
   private mergeToolCalls(target: PipelineToolCall[], calls: readonly OllamaToolCall[]): void {
     for (const call of calls) {
-      const slot = call.index ?? this.indexOfName(target, call.function.name);
+      // 2026-11-10 内存审计：index 被直接当数组下标，端点给巨大值时会把列表撑成稀疏长数组。
+      const rawIndex = call.index;
+      const slot =
+        typeof rawIndex === 'number' &&
+        Number.isInteger(rawIndex) &&
+        rawIndex >= 0 &&
+        rawIndex < LlamaCppModel.MAX_TOOL_SLOTS
+          ? rawIndex
+          : this.indexOfName(target, call.function.name);
       const existing = target[slot];
       if (existing === undefined) {
         target[slot] = {

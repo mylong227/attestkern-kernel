@@ -11,6 +11,12 @@ export interface EmbeddingCacheStats {
   readonly entries: number;
 }
 
+/** 缓存选项。 */
+export interface EmbeddingCacheOptions {
+  /** 最多保留的条目数（缺省 {@link EmbeddingContentCache.DEFAULT_MAX_ENTRIES}）。 */
+  readonly maxEntries?: number;
+}
+
 /**
  * **嵌入内容缓存**：按「文本内容 + 角色」复用向量，跨语料版本有效。
  *
@@ -43,14 +49,35 @@ export interface EmbeddingCacheStats {
  * 既不会随编辑次数单调增长，也不会因为 LRU 太小而在下一次编辑时几乎全部未命中而退化。
  */
 export class EmbeddingContentCache {
+  /**
+   * 默认条目上限（2026-11-10 内存审计）。
+   *
+   * 查询向量同样写这张表（每个回合的 query 文本都不同），而「只读会话不触发重建」
+   * ⇒ 旧实现只靠代际清扫，查询条目随回合数单调增长。8192 条 × 单条约 3–8 KB ≈ 数十 MB
+   * 上界；淘汰只影响命中率，不影响正确性。
+   */
+  public static readonly DEFAULT_MAX_ENTRIES = 8192;
+
   /** 条目：向量 + 最近一次被使用的代际号。 */
   private readonly entries = new Map<string, { vector: Embedding; generation: number }>();
+  /** 条目上限（≤0 视为无上限，仅测试/特殊装配使用）。 */
+  private readonly maxEntries: number;
   /** 当前代际（每次 `beginGeneration` 递增）。 */
   private generation = 1;
   /** 命中次数（观测用，单调递增，不随清扫回退）。 */
   private hits = 0;
   /** 未命中次数（= 真实调用模型的文本条数；观测用，单调递增）。 */
   private misses = 0;
+
+  /**
+   * @param options 条目上限（缺省 {@link EmbeddingContentCache.DEFAULT_MAX_ENTRIES}）。
+   */
+  public constructor(options: EmbeddingCacheOptions = {}) {
+    this.maxEntries =
+      options.maxEntries !== undefined && Number.isFinite(options.maxEntries)
+        ? Math.floor(options.maxEntries)
+        : EmbeddingContentCache.DEFAULT_MAX_ENTRIES;
+  }
 
   /**
    * 查表。
@@ -67,6 +94,9 @@ export class EmbeddingContentCache {
       return undefined;
     }
     entry.generation = this.generation;
+    // LRU 续命（Map 插入序；淘汰只影响命中率）。
+    this.entries.delete(key);
+    this.entries.set(key, entry);
     this.hits += 1;
     return entry.vector;
   }
@@ -79,10 +109,19 @@ export class EmbeddingContentCache {
    * @returns 无返回值。
    */
   public store(text: string, role: string | undefined, vector: Embedding): void {
-    this.entries.set(EmbeddingContentCache.keyOf(text, role), {
+    const key = EmbeddingContentCache.keyOf(text, role);
+    this.entries.delete(key);
+    this.entries.set(key, {
       vector,
       generation: this.generation,
     });
+    if (this.maxEntries > 0) {
+      while (this.entries.size > this.maxEntries) {
+        const oldest = this.entries.keys().next();
+        if (oldest.done === true) return;
+        this.entries.delete(oldest.value);
+      }
+    }
   }
 
   /** 开始新一代（构建前调用）：此后被查到/写入的条目才算「本次构建用过」。
@@ -101,6 +140,23 @@ export class EmbeddingContentCache {
   public endGeneration(): void {
     for (const [key, entry] of [...this.entries]) {
       if (entry.generation !== this.generation) {
+        this.entries.delete(key);
+      }
+    }
+    this.generation += 1;
+  }
+
+  /**
+   * 放弃当前代际（**构建失败时调用**）：丢弃本代写入的全部条目并递增代际。
+   *
+   * 为什么必须显式放弃：旧实现只在成功路径 `endGeneration`，失败时已写入的部分向量
+   * 保留 `generation === 当前代`，只有「之后有一次成功构建」才会被清扫 ⇒ 持续失败
+   * （模型离线/维度不符）时每代都留下整批无人清扫的向量。
+   * @returns 无返回值。
+   */
+  public abortGeneration(): void {
+    for (const [key, entry] of [...this.entries]) {
+      if (entry.generation === this.generation) {
         this.entries.delete(key);
       }
     }

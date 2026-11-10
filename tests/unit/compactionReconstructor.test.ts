@@ -60,4 +60,21 @@ describe('CompactionReconstructor', () => {
     assert.ok(summary.includes('没有用户请求'));
     assert.notEqual(summary.trim(), '[历史已省略]');
   });
+
+  test('前置摘要种子有界：连续 40 轮增量重建不单调发散（2026-11-10 内存审计）', () => {
+    let summary = '【任务目标】把构建改成可复现的。' + 'old'.repeat(5_000);
+    assert.ok(summary.length > 12_000, '种子本身超过上限才进入裁剪路径');
+    for (let round = 0; round < 40; round += 1) {
+      summary = CompactionReconstructor.rebuild(
+        [msg('user', `第 ${String(round)} 轮补充约束 ${'y'.repeat(500)}`)],
+        summary,
+      );
+      assert.ok(
+        summary.length <= 20_000,
+        `第 ${String(round)} 轮摘要必须有界（实际 ${String(summary.length)}）`,
+      );
+    }
+    assert.match(summary, /前段摘要省略 \d+ 字/u, '裁剪必须如实标注省略量');
+    assert.match(summary, /任务目标/u, '头部（任务目标）必须保留');
+  });
 });

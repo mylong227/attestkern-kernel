@@ -7,6 +7,7 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_DIAGNOSTICS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
+import { LspToolsShared } from './lspToolsShared.ts';
 import { LspDiagnosticsRenderer } from './lspDiagnosticsRenderer.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { KernelTexts } from '../../../util/kernelTexts.ts';
@@ -50,10 +51,14 @@ export class LspDiagnosticsTool {
    * @param _context 工具执行上下文（本工具不依赖，保留签名兼容）。
    * @returns 命中时返回诊断清单；无诊断按新鲜度分别渲染；LSP 异常或能力缺失返回 ok:false。
    */
-  public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
+  public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const file = String(call.arguments['file'] ?? '').trim();
     if (file === '') {
       return { callId: call.id, ok: false, error: KernelTexts.get('lspDiagnosticsTool.handle.error.1') };
+    }
+    const outside = LspToolsShared.outsideWorkspace(file, context.workspaceRoot);
+    if (outside !== undefined) {
+      return { callId: call.id, ok: false, error: outside };
     }
     const diagnose = this.lsp.diagnostics;
     if (diagnose === undefined) {

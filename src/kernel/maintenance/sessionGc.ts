@@ -90,6 +90,11 @@ interface SessionGroup {
 /** 会话存档 GC（纯逻辑 + 受限 IO；serve 启动 / 周期维护 / `gc` 命令共用）。 */
 export class SessionGc {
   /**
+   * 扫描附件引用时单份会话日志的字节上限（64 MiB；2026-11-10 内存审计）。
+   * 超限文件不整读，而是保守视为「引用了全部候选」（宁可少删，不可误删）。
+   */
+  public static readonly MAX_SCAN_BYTES = 64 * 1024 * 1024;
+  /**
    * 缺省 keepNewest（`defaults/limits.json` 的 `maintenance.keepNewest`，出厂 50）。
    *
    * 2026-10-30 起不再写死在代码里：保留策略属**运维旋钮**（`limits.maintenance` 可覆盖；
@@ -284,8 +289,15 @@ export class SessionGc {
       for (const name of names) {
         if (!name.endsWith('.jsonl')) continue;
         let content: string;
+        const sessionFile = join(dir, name);
         try {
-          content = readFileSync(join(dir, name), 'utf8');
+          // 读前判限（2026-11-10 内存审计）：会话日志无单文件上限，GB 级文件整读即 OOM。
+          // 超限时保守认为它引用了所有候选（不删任何东西）。
+          if (statSync(sessionFile).size > SessionGc.MAX_SCAN_BYTES) {
+            for (const candidate of candidates) referenced.add(candidate.path);
+            continue;
+          }
+          content = readFileSync(sessionFile, 'utf8');
         } catch {
           continue; // 读不到（被锁/被删）就当它引用了一切之外的东西——保守，不删任何候选
         }

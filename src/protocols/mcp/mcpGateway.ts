@@ -194,13 +194,24 @@ export class McpGateway {
   }
 
   /**
-   * 连接失效：只标记（不反注册工具）。下一次调用走 {@link clientFor} 按需重连。
+   * 连接失效：关闭旧连接并摘除登记（**不反注册工具**，下一次调用按需重连）。
+   *
+   * 2026-11-10 审计：旧实现只删登记、不 `close()` 旧连接 ⇒ 旧子进程与 stdio 管道常驻，
+   * 下次 `clientFor` 重连又 spawn 一个，长驻服务里进程/句柄随失败次数增长。
    * @param name 服务器名。
    * @returns 无返回值。
    */
   private onServerExit(name: string): void {
+    const previous = this.connections.get(name);
     this.connections.delete(name);
     this.clients.delete(name);
+    if (previous !== undefined) {
+      try {
+        previous.close();
+      } catch {
+        // 连接可能已自行退出；关闭失败不阻断下一次重连。
+      }
+    }
     log.warn('mcp.server.exit', { server: name });
   }
 

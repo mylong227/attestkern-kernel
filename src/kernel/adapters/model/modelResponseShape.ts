@@ -31,6 +31,15 @@ export class ModelResponseShape {
   public static readonly MAX_BODY_CHARS = 2000;
 
   /**
+   * 非流式响应体的字节上限（2026-11-10 内存审计）。
+   *
+   * `response.text()` 会先把整份响应读进字符串；HTTP 200 的错误页/代理注入/被劫持端点
+   * 可以返回任意大的 body ⇒ 整读 + JSON.parse 双份内存尖峰。32 MiB 远大于任何真实
+   * 模型响应（含长工具参数），超限即按不可重试的结构错误拒绝。
+   */
+  public static readonly MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
+
+  /**
    * 读取并解析 2xx 响应体；JSON 畸形或携带错误信封时抛结构化错误。
    * @param response fetch 返回的 2xx 响应。
    * @param provider 协议/厂商名（错误归因，如 `OpenAI 兼容`）。
@@ -38,7 +47,7 @@ export class ModelResponseShape {
    * @throws ModelCallError 响应体不可读/不是合法 JSON/是错误信封（status=200、retryable=false）。
    */
   public static async read(response: Response, provider: string): Promise<ModelResponsePayload> {
-    const text = await response.text().catch(() => '<unreadable>');
+    const text = await ModelResponseShape.readText(response, provider);
     let body: unknown;
     try {
       body = JSON.parse(text) as unknown;
@@ -54,6 +63,50 @@ export class ModelResponseShape {
       throw ModelResponseShape.malformed(provider, KernelTexts.get('modelResponseShape.read.error.2', { arg0: String(envelope) }), text);
     }
     return { body, text };
+  }
+
+  /**
+   * 有界读取响应文本：边读边计字节，超限立即中止（不再调用 `response.text()`）。
+   * @param response 2xx 响应。
+   * @param provider 协议/厂商名（错误归因）。
+   * @returns 完整文本。
+   * @throws ModelCallError 超过 {@link ModelResponseShape.MAX_RESPONSE_BYTES}。
+   */
+  private static async readText(response: Response, provider: string): Promise<string> {
+    const body = response.body;
+    if (body === null) return '';
+    const reader = body.getReader();
+    const decoder = new TextDecoder();
+    let text = '';
+    let bytes = 0;
+    try {
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        bytes += chunk.value.byteLength;
+        if (bytes > ModelResponseShape.MAX_RESPONSE_BYTES) {
+          throw ModelResponseShape.malformed(
+            provider,
+            KernelTexts.get('modelResponseShape.read.error.3', {
+              arg0: String(ModelResponseShape.MAX_RESPONSE_BYTES),
+            }),
+            text,
+          );
+        }
+        text += decoder.decode(chunk.value, { stream: true });
+      }
+      return text + decoder.decode();
+    } catch (error) {
+      if (error instanceof ModelCallError) throw error;
+      // 读取层错误（对端重置等）：沿用既有 `'<unreadable>'` 语义，由 JSON.parse 归为畸形响应。
+      throw ModelResponseShape.malformed(
+        provider,
+        KernelTexts.get('modelResponseShape.read.error.1', { arg0: String(ErrorMessage.of(error)) }),
+        text,
+      );
+    } finally {
+      reader.releaseLock();
+    }
   }
 
   /**

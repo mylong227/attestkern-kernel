@@ -15,6 +15,7 @@ import { ShellProcessRunner } from '../shell/shellProcessRunner.ts';
 import { SelfVerifyPolicy } from '../verify/selfVerifyPolicy.ts';
 import { PatchApplier } from './patchApplier.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { FileReadLimit } from '../../../util/fileReadLimit.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { log } from '../../../util/logger.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
@@ -240,6 +241,11 @@ export class PatchCandidatesTool {
       if (!guard.isInside(target)) return KernelTexts.get('patchCandidatesTool.prepareCandidate.result.3', { arg0: String(target) });
       const absolute = resolve(root, target);
       try {
+        // 读前上限（2026-11-10 内存审计）：同族 edit/write/apply_patch 都已接 FileReadLimit，
+        // 本工具命中的目标文件大小不受补丁大小约束（可为 GB 级），必须先 stat 再读。
+        if (existsSync(absolute)) {
+          await FileReadLimit.assertWithin(absolute);
+        }
         originals.set(target, existsSync(absolute) ? await readFile(absolute, 'utf8') : undefined);
       } catch (error) {
         return KernelTexts.get('patchCandidatesTool.prepareCandidate.result.4', { arg0: String(target), arg1: String(ErrorMessage.of(error)) });

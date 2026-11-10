@@ -36,6 +36,22 @@ export class CompactionReconstructor {
   private static readonly MAX_USER_LINES = 5;
 
   /**
+   * 前置摘要种子的字符上限（2026-11-10 内存审计）。
+   *
+   * 增量重建把「上一代摘要」整段前置，而上一代又包含更早的摘要 ⇒ 每次压缩净增
+   * 「新摘录 + 台账」约 10–20K 字符，50 次压缩后摘要达百 KB 级：①每步作为 system
+   * 消息随请求发送，把上下文预算吃光；②事件日志留下 N 份越来越大的摘要拷贝（O(N²)）；
+   * ③摘要本身超过窗口后回合永久处于超窗状态。
+   *
+   * 现保留种子的**头**（任务目标通常在最前）与**尾**（最近一代的台账/结论），中间标注省略。
+   * 加上本次新摘录（≤2K×5 + 300×20）与台账（≤40 行），单份摘要恒定在 ~20K 字符量级。
+   */
+  private static readonly MAX_PREVIOUS_CHARS = 12_000;
+
+  /** 种子保留头部的比例（其余留给尾部）。 */
+  private static readonly PREVIOUS_HEAD_RATIO = 0.4;
+
+  /**
    * 从折叠段确定性重建摘要文本（同步、纯函数、零模型调用）。
    *
    * 产物结构（Markdown，供模型阅读）：
@@ -56,7 +72,11 @@ export class CompactionReconstructor {
     const sections: string[] = [];
     if (previous !== undefined && previous.trim() !== '') {
       // 种子是**已复核的**前缀摘要（写游标时的产物），原样前置——增量重建 = 旧事实 + 新事实。
-      sections.push(HarnessTexts.compaction('previousSection', { previous: previous.trim() }));
+      sections.push(
+        HarnessTexts.compaction('previousSection', {
+          previous: CompactionReconstructor.boundPrevious(previous.trim()),
+        }),
+      );
     }
     const userLines = CompactionReconstructor.userRequests(fresh);
     if (userLines.length > 0) {
@@ -130,6 +150,25 @@ export class CompactionReconstructor {
   /** 文本内容（`ModelMessage.content` 恒为 string；空串即无文本）。 */
   private static textContent(message: ModelMessage): string {
     return message.content;
+  }
+
+  /**
+   * 收紧前置摘要种子（保头 + 保尾，中间标注省略）。
+   * @param previous 上一代摘要。
+   * @returns 有界摘要文本。
+   */
+  private static boundPrevious(previous: string): string {
+    if (previous.length <= CompactionReconstructor.MAX_PREVIOUS_CHARS) return previous;
+    const headChars = Math.floor(
+      CompactionReconstructor.MAX_PREVIOUS_CHARS * CompactionReconstructor.PREVIOUS_HEAD_RATIO,
+    );
+    const tailChars = CompactionReconstructor.MAX_PREVIOUS_CHARS - headChars;
+    const omitted = previous.length - headChars - tailChars;
+    return (
+      previous.slice(0, headChars) +
+      HarnessTexts.compaction('previousTruncated', { count: String(omitted) }) +
+      previous.slice(-tailChars)
+    );
   }
 
   /** 截断并标注（超上限时以 `…[截断 N 字]` 结尾，事实可见性优先于完整性）。 */

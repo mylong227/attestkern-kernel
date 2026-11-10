@@ -2,7 +2,7 @@
  * 效果日志：intent/result 追加、跨重启对账、幂等/不可幂等分类与坏行 fail-closed。
  */
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
@@ -89,4 +89,16 @@ test('EffectJournal：重复 intent/result 与坏行均 fail-closed', async () =
   const broken = join(root, 'broken.jsonl');
   await writeFile(broken, '{not-json}\n', 'utf8');
   assert.throws(() => EffectJournal.open(broken), EffectJournalError);
+});
+
+test('日志超字节上限：open 在整读之前 fail-closed（2026-11-10 内存审计）', async () => {
+  const root = await workspace();
+  const huge = join(root, 'huge.jsonl');
+  await writeFile(huge, '', 'utf8');
+  await truncate(huge, EffectJournal.MAX_BYTES + 1);
+  assert.throws(
+    () => EffectJournal.open(huge),
+    (error: unknown) =>
+      error instanceof EffectJournalError && /too large/u.test(error.message),
+  );
 });

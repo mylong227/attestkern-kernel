@@ -109,6 +109,12 @@ export class ChromeProcess {
   /** stderr 累积缓冲（端点那行可能被分帧截断，必须按行缓冲）。 */
   private stderrBuffer = '';
 
+  /** 进程退出钩子（保存引用以便 kill() 对称摘除；2026-11-10 内存审计）。 */
+  private exitHook: (() => void) | undefined;
+
+  /** 未成行的 stderr 缓冲上限（字符）：异常启动器吐单条超长行时不得无界增长。 */
+  private static readonly MAX_STDERR_BUFFER_CHARS = 64 * 1024;
+
   /** 启动期间暂存的 stderr（端点未出现时用于报错，便于定位「为什么起不来」）。 */
   private readonly stderrTail: string[] = [];
 
@@ -154,7 +160,13 @@ export class ChromeProcess {
     ChromeProcess.detach(child);
     // 进程退出钩子：`unref` 之后 Node 可以正常退出，但那样浏览器会被抛在后台成为孤儿。
     // 两件事必须**成对**出现——只 unref 会漏进程，只挂钩子会让 CLI 永远不退出。
-    process.once('exit', () => this.kill());
+    // 2026-11-10 内存审计：钩子只注册一次并保存引用，kill() 里摘除——旧实现每次 launch
+    // 都 `process.once('exit', ...)` 且永不摘除，长驻进程里监听器与 ChromeProcess 实例
+    // 被闭包逐个钉住（>10 个即触发 MaxListenersExceededWarning）。
+    if (this.exitHook === undefined) {
+      this.exitHook = (): void => this.kill();
+      process.once('exit', this.exitHook);
+    }
     return result;
   }
 
@@ -177,6 +189,10 @@ export class ChromeProcess {
       return;
     }
     this.killed = true;
+    if (this.exitHook !== undefined) {
+      process.removeListener('exit', this.exitHook);
+      this.exitHook = undefined;
+    }
     const child = this.child;
     this.child = undefined;
     if (child !== undefined) {
@@ -224,6 +240,9 @@ export class ChromeProcess {
     let spawnError: Error | undefined;
     const onData = (chunk: Buffer): void => {
       this.stderrBuffer += chunk.toString('utf8');
+      if (this.stderrBuffer.length > ChromeProcess.MAX_STDERR_BUFFER_CHARS) {
+        this.stderrBuffer = this.stderrBuffer.slice(-ChromeProcess.MAX_STDERR_BUFFER_CHARS);
+      }
       const lines = this.stderrBuffer.split(/\r?\n/);
       this.stderrBuffer = lines.pop() ?? '';
       for (const line of lines) {

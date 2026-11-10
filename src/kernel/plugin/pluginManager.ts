@@ -187,6 +187,11 @@ export class PluginManager {
           (tools as ToolPort).unregister?.(name);
         }
       }
+      // 2026-11-10 审计：RPC 登记同样按归属回收，否则方法名被已卸载插件永久占用
+      // （修复后的同名插件再注册仍抛「已由已卸载插件注册」）。
+      for (const [method, entry] of [...this.pluginRpc]) {
+        if (entry.plugin === plugin.meta.name) this.pluginRpc.delete(method);
+      }
       throw error;
     } finally {
       this.starting.delete(plugin.meta.name);

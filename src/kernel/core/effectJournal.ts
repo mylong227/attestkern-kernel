@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  statSync,
 } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
@@ -37,8 +38,20 @@ export class EffectJournalError extends Error {
  * 同一 `effectId` 只允许一条 intent 与一条 result；重复写入即抛错（防重放/双写）。
  */
 export class EffectJournal {
+  /**
+   * 日志文件字节上限（2026-11-10 内存审计）。
+   *
+   * 每个回合 `open()` 都会整读并全量重放日志，而写入是纯 append、无轮转：
+   * 文件长到几十 MB 时一次 resume 就是数百 MB 的「文本 + 行数组 + 对象」瞬时峰值。
+   * 8 MiB 覆盖正常会话（每工具调用约 300 字节 ⇒ 2.8 万次调用），超限 fail-closed
+   * 而不是整读后再发现。
+   */
+  public static readonly MAX_BYTES = 8 * 1024 * 1024;
+
   private readonly intents = new Map<string, EffectIntent>();
   private readonly results = new Map<string, EffectResult>();
+  /** toolCallId → intent（对账 O(1)；旧实现每次 reconcile 全表线性 find）。 */
+  private readonly byToolCallId = new Map<string, EffectIntent>();
 
   private constructor(private readonly path: string) {}
 
@@ -46,11 +59,17 @@ export class EffectJournal {
    * 打开（或创建）效果日志。
    * @param path JSONL 路径。
    * @returns 日志实例（已载入既有条目）。
-   * @throws EffectJournalError 既有文件有坏行/重复条目。
+   * @throws EffectJournalError 既有文件超限/有坏行/重复条目。
    */
   public static open(path: string): EffectJournal {
     const journal = new EffectJournal(path);
     if (!existsSync(path)) return journal;
+    const size = statSync(path).size;
+    if (size > EffectJournal.MAX_BYTES) {
+      throw new EffectJournalError(
+        `effect journal too large (${String(size)} > ${String(EffectJournal.MAX_BYTES)}): ${path}`,
+      );
+    }
     const text = readFileSync(path, 'utf8');
     for (const line of text.split(/\r?\n/u)) {
       if (line.trim() === '') continue;
@@ -123,9 +142,7 @@ export class EffectJournal {
    * @returns 对账状态（intent/result 附带）。
    */
   public reconcile(toolCallId: string): EffectReconciliation {
-    const intent = [...this.intents.values()].find(
-      (candidate) => candidate.toolCallId === toolCallId,
-    );
+    const intent = this.byToolCallId.get(toolCallId);
     if (intent === undefined) return { state: 'none' };
     const result = this.results.get(intent.effectId);
     if (result !== undefined) return { state: 'completed', intent, result };
@@ -209,6 +226,9 @@ export class EffectJournal {
       throw new EffectJournalError(`duplicate intent in journal: ${intent.effectId}`);
     }
     this.intents.set(intent.effectId, intent);
+    if (!this.byToolCallId.has(intent.toolCallId)) {
+      this.byToolCallId.set(intent.toolCallId, intent);
+    }
   }
 
   private registerResult(result: EffectResult): void {

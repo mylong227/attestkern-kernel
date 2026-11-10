@@ -74,6 +74,16 @@ export class SemanticIndexCache {
   /** 内层端口 → 内容复用装饰器（按端口实例隔离，理由见 `cachedPortFor`）。 */
   private readonly cachedPorts = new WeakMap<EmbeddingPort, CachedEmbeddingPort>();
 
+  /**
+   * 构建串行队列（2026-11-10 内存审计）。
+   *
+   * 嵌入内容缓存用**代际清扫**回收未复用向量；代际是实例级单计数器，两次构建并发时
+   * 会互相清空（A begin→2、B begin→3、A end 删光自己的、B end 再删光自己的）。
+   * 串行化构建后「一代 = 一次构建」重新成立；代价只是不同 root 的冷构建排队（每 key
+   * 已有单飞，实际并发度很低）。
+   */
+  private buildQueue: Promise<void> = Promise.resolve();
+
   /** 缓存条目上限（超出即淘汰最早插入的一条；键含语料身份，故旧语料条目不会命中）。 */
   private static readonly MAX_ENTRIES = 16;
 
@@ -203,6 +213,27 @@ export class SemanticIndexCache {
     embedding: EmbeddingPort,
     knobs: RecallKnobs,
   ): Promise<SemanticIndex | null> {
+    const run = this.buildQueue.then(() => this.buildExclusive(corpus, embedding, knobs));
+    this.buildQueue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return await run;
+  }
+
+  /**
+   * 单次构建主体（由 {@link build} 串行化后调用）。
+   * @param corpus 已索引语料。
+   * @param embedding 嵌入端口。
+   * @param knobs 召回旋钮。
+   * @returns 语义索引；失败返回 null（调用方回落 BM25）。
+   */
+  private async buildExclusive(
+    corpus: IndexedCorpus,
+    embedding: EmbeddingPort,
+    knobs: RecallKnobs,
+  ): Promise<SemanticIndex | null> {
+    let generationBegun = false;
     try {
       const items: RecallItem[] = [];
       corpus.symbols.forEach((s, i) => {
@@ -228,8 +259,10 @@ export class SemanticIndexCache {
       // 嵌入内容缓存按代际清扫：构建**成功**后丢弃本次没碰过的向量（失败不清扫，
       // 否则会把上一代可用向量一并丢掉，下次重试又要从零嵌入）。见 `EmbeddingContentCache`。
       this.embeddingVectors.beginGeneration();
+      generationBegun = true;
       await idx.build(items);
       this.embeddingVectors.endGeneration();
+      generationBegun = false;
       // 构建后落盘（2026-10-03 修）：带落盘缓存的端口（`DiskCachedEmbeddingAdapter`）默认每
       // `flushThreshold`（512）条才自动落盘，**尾部不落**；其类文档称「装配层在关停时调用
       // flush()」，而仓内此前**没有任何调用点** ⇒ 每次构建最多 511 条向量静默丢失，重启后重付。
@@ -245,6 +278,11 @@ export class SemanticIndexCache {
       }
       return idx;
     } catch {
+      // 失败代际必须显式放弃：否则已写入的半批向量要等「下一次成功构建」才可能被清扫，
+      // 持续失败（模型离线/维度不符）时每代都留下整批无人回收的向量（2026-11-10 审计）。
+      if (generationBegun) {
+        this.embeddingVectors.abortGeneration();
+      }
       return null;
     }
   }
