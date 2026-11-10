@@ -89,6 +89,8 @@
 | M42 委托链工具层接线（ToolContext / config / subagent） | ✅ done | 10 h（已完成） | m42-delegation-wiring |
 | M43 边界收口（CTA 客户端发送 / 委托自动签发+预算 / 记忆自动治理+报告入 AAT/审计包） | ✅ done | 16 h（已完成） | m43-cta-client, m43-delegation-auto, m43-memory-auto |
 | M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理） | ✅ done | 12 h（已完成） | m44-delegation-trust, m44-cta-http, m44-aat-producers, m44-memory-default |
+| M45 校准自主性（共形风险控制放权层） | ✅ done | 10 h（已完成） | m45-calibrated-autonomy |
+| M46 GK01 全量分位数草图（严格 ε·n 秩误差界） | ✅ done | 6 h（已完成） | m46-gk-quantile |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -673,6 +675,36 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 判据 | `mcpStatelessClient`（`_meta.ctxIsolation`）、`delegationWiring`（scope + maxCalls）、`memoryGovernance`（自动治理）、`auditWiring`（AAT 报告）、`auditBundle`（包级报告）；`m43-*` 入 `plan:check` |
 
 > **保留边界**：直接构造 `FileLongTermMemory` 时自动准入默认关闭（显式开启）。
+
+### M45 校准自主性（共形风险控制放权层）✅
+
+**目标**：把「审批自动化」从静态策略推进到**带统计保证的自适应放权**——共形风险控制
+（Conformal Risk Control，可交换性下分布无关）：给定用户风险预算 α，自动放行阈值满足
+`E[新调用不利 ∧ 被自动放行] ≤ α`。设计底稿 [RESEARCH-2026-11E.md](RESEARCH-2026-11E.md)。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 数学核心 | `ConformalRiskCalibrator`（CRC 镜像公式：最大可满足网格点）；属性判据钉公式对拍 / α 单调 / MC 有效性 / fail-closed |
+| 放权点唯一 | `CalibratedApprovalPort`（ApprovalPort 装饰器）：校准充分且分数低于阈值直接放行并留结构化证据，其余逐字节透传内层；沙箱/计划/污点/委托/规则 deny 绝对面在 ToolGate 其他层永不放松 |
+| 特征与配置 | `ToolRiskScorer`（确定性分数，权重走 `defaults/kernel/riskScorer.json`）；`calibratedAutonomy` 段（缺省 off，出厂 α 在 `defaults/kernel/calibratedAutonomy.json`）+ 严格校验器 + KNOWN_KEYS 注册 |
+| 观测口径 | 审批拒绝与执行结果入校准集（结构性路径不入）；`CalibrationFeed` 契约 + `ResolvedConfig.calibratedApproval` 下发；`securityPosture.calibratedAutonomy` 如实报告 |
+| 判据 | `tests/property/conformalRisk.property.test.ts`（4 属性）+ `tests/unit/calibratedAutonomy.test.ts`（5 例）+ `m45-calibrated-autonomy` 机检 |
+
+> **诚实边界**：边际联合率保证（非逐调用正确）；分布漂移削弱可交换性前提（不做漂移检测）；
+> 「用户 deny 一定是正确判卷」不被证明；AAT decision 字段级扩展留待后续（R5 实施修正）。
+
+### M46 GK01 全量分位数草图（严格 ε·n 秩误差界）✅
+
+**目标**：清偿 `quantileSketch.ts` 自述的文档化欠账——从「工程变体（实测最坏秩误差
+0.18n 且不声称界）」升级为 Greenwald–Khanna 论文全量实现：**任意流任意查询秩误差 ≤ ⌊εn⌋**。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 严格实现 | 摆动余量插入（`Δ = g_后继 + Δ_后继 − 1`，`max(g+Δ) ≤ max(1,⌊2εn⌋)` 恒成立）+ 摊销压缩（右向左最大区间合并）+ 严格查询（最小 j 使 `r_max(v_j) > r+⌊εn⌋` 返回 `v_{j−1}`） |
+| 判据 | `tests/property/gkQuantile.property.test.ts`（6 族流逐秩对拍 / 确定性 / 2 万样本空间量级护栏）；MATH.md 矩阵 +1 行 |
+| merge 证伪 | 元组拉链与按 g 加权重插均被属性判据证伪（g 是秩空间记账非样本数，containment 必破）——按诚实纪律不进能力面，证伪记录入 MATH §4 + 实现头注「合并」节 |
+
+> **诚实边界**：ε·n 是秩误差界非数值误差界；merge 恢复路径 = 原始流重放或形式化并集算法。
 
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
