@@ -7,6 +7,7 @@
  * （resources.subscribe 谎报已删：2026-07-28 的订阅走 subscriptions/listen）。
  */
 import assert from 'node:assert/strict';
+import { request } from 'node:http';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -163,6 +164,67 @@ test('m6-mcp-capability-honest：注入 ResourcePort 时声明 listChanged 而�
       await server.close();
     }
     void resources;
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+});
+
+test('m6-mcp-server-origin-guard：未配置令牌也不得跳过 Host/Origin（DNS rebinding / 跨站页面）', async () => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-mcp-guard-'));
+  try {
+    const tools: ToolPort = {
+      name: 'guard-probe',
+      list: () => [
+        { name: 'probe_tool', description: '探针', parameters: { type: 'object', properties: {} } },
+      ],
+      execute: async (call) => ({ callId: call.id, ok: true, output: 'x' }),
+    };
+    const config = ConfigFactory.build({
+      workspaceRoot,
+      maxSteps: 2,
+      model: new MockModel(),
+      storage: new MemoryStorage(),
+      events: new SilentEventPort(),
+      approvals: new AutoApproval(),
+      sandbox: new PassthroughSandbox(),
+      tools,
+    });
+    const runtime = Runtime.createRuntime(config);
+    // 无令牌（默认形态）：bind 回环即可，Host/Origin 仍必须校验。
+    const server = McpHttpAssembly.create(runtime, {
+      workspaceRoot,
+      http: { host: '127.0.0.1', port: 0 },
+      tools,
+    });
+    const address = await server.listen();
+    try {
+      const status = await new Promise<number>((resolveStatus, rejectStatus) => {
+        const req = request(
+          {
+            host: '127.0.0.1',
+            port: address.port,
+            path: '/mcp',
+            method: 'POST',
+            headers: {
+              'content-type': 'application/json',
+              accept: 'application/json',
+              // 浏览器里 Host 恒为页面域名；evil.example 解析到 127.0.0.1 也不能被当成合法来源。
+              host: `evil.example:${String(address.port)}`,
+              origin: 'http://evil.example',
+            },
+          },
+          (res) => {
+            res.resume();
+            resolveStatus(res.statusCode ?? 0);
+          },
+        );
+        req.on('error', rejectStatus);
+        req.end(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }));
+      });
+      assert.equal(status, 401, '非回环 Host / 跨站 Origin 必须 401（旧实现无令牌时直接放行）');
+    } finally {
+      await server.close();
+    }
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });
   }

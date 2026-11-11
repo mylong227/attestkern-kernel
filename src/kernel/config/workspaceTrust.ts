@@ -142,6 +142,16 @@ const AUTHORITY_SUMMARIES: Readonly<Record<string, (value: unknown) => string>> 
   // 运维旋钮段（limits.*：超时/并发/输出上限/保留策略）。项目级能改它 ⇒ 可放大资源占用
   // （并发调爆、超时无限、清扫关闭），归权威键：未信任工作区忽略并提示，显式信任后生效。
   limits: () => ReportTexts.workspaceTrust('summaryLimits'),
+  // 插件栈（2026-11-11 审计 P0）：`plugin.enabled` 会让组合根 `import()` 工作区内的插件
+  // 代码（PluginLoader.loadInstalledPlugins）。未信任工作区若能开启它，"clone 一个仓库 →
+  // 启动"就等于执行仓库自带 JS。摘要不复制目录/权限清单（避免把攻击面原文回显给用户）。
+  plugin: () => ReportTexts.workspaceTrust('summaryPlugin'),
+  // 统计放权（2026-11-11 审计 P0）：`calibratedAutonomy.enabled` 是内核**唯一**的统计放权点，
+  // 校准达标后可不经内层审批直接放行升级；它必须和 approval/escalation 同级受信任闸约束。
+  calibratedAutonomy: () => ReportTexts.workspaceTrust('summaryCalibratedAutonomy'),
+  // 长期记忆准入（2026-11-11 审计 P0）：关掉它等于关掉记忆的准入/溯源，属放权语义。
+  longTermMemoryGovernance: (value) =>
+    ReportTexts.workspaceTrust('summaryLongTermMemoryGovernance', { value: String(value) }),
 };
 
 /** policy floor：即使信任工作区，这些「降权值」也只能由 CLI 显式给出。 */
@@ -169,6 +179,11 @@ const KEY_FAMILIES: Readonly<Record<string, readonly string[]>> = {
  * 这张表是「分类全覆盖」判据的另一半：`tests/unit/workspaceTrust.test.ts` 会拿
  * `ConfigError.knownKeys()` 逐键核对 `SAFE_KEYS ∪ AUTHORITY_SUMMARIES`，新增配置键
  * 若没归类就直接变红——避免「未来加了一个可执行键，信任闸不认识它」的静默绕过。
+ *
+ * 2026-11-11 审计 P0：这张表曾漏掉 `plugin` / `calibratedAutonomy` /
+ * `longTermMemoryGovernance` 三个权威键（注释还引用了一个不存在的判据文件），于是
+ * 未信任工作区的项目级配置能把插件栈打开（加载工作区 JS）并放松审批升级。三键已补进
+ * `AUTHORITY_SUMMARIES`，判据文件同时补上——**注释里承诺的判据必须真实存在**。
  */
 const SAFE_KEYS: ReadonlySet<string> = new Set([
   'modelAdapter',
@@ -182,6 +197,9 @@ const SAFE_KEYS: ReadonlySet<string> = new Set([
   // 属只读语义键；未信任工作区也允许应用，避免切换项目后设置被静默忽略。
   'chatMode',
   'extends',
+  // 插话（interjection：相关词/预算）：`InterjectionConfigValidator` 明确其为非敏感词表，
+  // 不触碰权限/沙箱/资源上限，属只读语义键（2026-11-11 审计：已知键里唯一有意免分类的）。
+  'interjection',
 ]);
 
 /**
@@ -259,14 +277,18 @@ export class WorkspaceTrust {
     // decision.ignored 仍保留为可读报告（键/来源/原因），但不作为安全性的唯一依据。
     const actual = layer as Record<string, unknown>;
     for (const [rawKey, value] of Object.entries(actual)) {
-      const key = ConfigKeyAliases.canonical(rawKey);
-      if (decision.mode === 'restricted' && key in AUTHORITY_SUMMARIES) {
-        keys.add(key);
+      const canonical = ConfigKeyAliases.canonical(rawKey);
+      if (decision.mode === 'restricted' && canonical in AUTHORITY_SUMMARIES) {
+        keys.add(canonical);
+        // 2026-11-11 审计 P1：层里可能用**别名**存储（`base_url` / bundle 补丁层），
+        // 只删规范键等于没删——别名形态会绕过信任闸。原键与规范键一起删。
+        keys.add(rawKey);
       }
       if (decision.mode === 'trusted') {
-        const floor = POLICY_FLOOR[key];
+        const floor = POLICY_FLOOR[canonical];
         if (floor !== undefined && floor.includes(String(value))) {
-          keys.add(key);
+          keys.add(canonical);
+          keys.add(rawKey);
         }
       }
     }

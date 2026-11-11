@@ -280,10 +280,19 @@ export class ShellProcessRunner {
   ): TerminationHandle {
     let giveUpTimer: ReturnType<typeof setTimeout> | undefined;
     let onGiveUp: (() => void) | undefined;
+    /**
+     * 本次执行是否已发起过树杀（2026-11-11 审计 P2）。
+     *
+     * 没有它时，「输出超限」的每一块后续数据都会再调一次 `terminate()`：Windows 上每次
+     * 都是一次 `taskkill.exe` 进程（10–20ms 进程表开销），10MB 洪泛 ≈ 150 次 spawn，
+     * 反而拖慢真正能止血的那次 kill；POSIX 上是重复 `kill(-pid)` + 日志刷屏。
+     */
+    let terminating = false;
     const terminate = (): void => {
-      if (state.settled) {
+      if (state.settled || terminating) {
         return;
       }
+      terminating = true;
       ProcessTreeKiller.kill(child);
       // 宽限期：树杀失败时 `close` 永不触发，到期强制收尾（见 `run` 内注释）。
       if (giveUpTimer === undefined) {
@@ -375,9 +384,15 @@ export class ShellProcessRunner {
     if (stream === null) {
       return;
     }
+    let overflowed = false;
     stream.on('data', (chunk: Buffer | string) => {
       const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+      if (overflowed) {
+        // 已超限：继续消费（丢弃）剩余数据，保证 `close` 能正常触发；但**只报一次**超限。
+        return;
+      }
       if (collector.bytes + buf.length > cap) {
+        overflowed = true;
         onOverflow();
         return;
       }

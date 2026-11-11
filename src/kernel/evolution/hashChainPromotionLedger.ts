@@ -269,8 +269,10 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    */
   private verifyEntries(entries: readonly PromotionLedgerEntry[]): PromotionLedgerVerifyReport {
     let prev: string = HashChain.GENESIS;
+    let count = 0;
     for (const entry of entries) {
-      const report = HashChainPromotionLedger.checkEntry(entry, prev, entry.seq, this.hmacKey);
+      count += 1;
+      const report = HashChainPromotionLedger.checkEntry(entry, prev, count, this.hmacKey);
       if (report !== undefined) return report;
       prev = entry.hash;
     }
@@ -291,6 +293,22 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     seq: number,
     hmacKey: string | undefined,
   ): PromotionLedgerVerifyReport | undefined {
+    // 2026-11-11 审计 P1：`seq` 不在 canonicalOf 的哈希正文里，而它正是 rollback 的定位锚点
+    // （`snapshotAtFile` 用 `entry.seq > seq` 过滤）。因此必须在这里核对「第几条记录就必须写
+    // 第几个 seq」——否则把某一行的 seq 改小，哈希仍逐条自洽、verify() 继续绿，而
+    // rollback(N) 会把更晚的（被改号的）快照当成 N 还原，审计记录却声称回到了 N。
+    // 连续性检查同时覆盖内存模式（verifyEntries 传运行序号）。
+    if (entry.seq !== seq) {
+      return {
+        ok: false,
+        count: seq,
+        brokenAt: entry.seq,
+        reason: KernelTexts.get('hashChainPromotionLedger.verify.reason.3', {
+          arg0: String(entry.seq),
+          arg1: String(seq),
+        }),
+      };
+    }
     if (!DigestEquals.same(entry.prev, prev)) {
       return {
         ok: false,

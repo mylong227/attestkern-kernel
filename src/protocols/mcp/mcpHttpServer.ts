@@ -213,9 +213,13 @@ export class McpHttpServer {
         this.respondOptions(response);
         return;
       }
-      // 令牌鉴权（2026-10-27 审计收口）：配置了令牌时实际请求（含 GET 健康）都要求
-      // Bearer/`?token=`；未配置令牌时仅回环绑定为默认形态（非回环已在 listen() 拒绝）。
-      if (this.guard.enabled && !this.guard.verify(request)) {
+      // 鉴权/来源校验（2026-11-11 审计 P0）：**无条件**调用 `guard.verify`——它内部在
+      // 「未配置令牌」时仍执行 Origin + Host 两道防线（DNS rebinding / 跨站页面），
+      // 只有令牌环节随 `enabled` 跳过。旧实现写成 `guard.enabled && guard.verify(...)`，
+      // 于是默认形态（无令牌、回环绑定）把两道防线一起短路：任意网页都能通过
+      // `evil.example` 的 Host 拿到工具列表/资源（配合宽松审批即本机执行）。
+      // 兄弟服务端 agui/workbench 都是无条件校验，这里必须一致。
+      if (!this.guard.verify(request)) {
         this.respondError(
           response,
           401,

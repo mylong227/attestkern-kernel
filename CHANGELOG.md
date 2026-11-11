@@ -2,6 +2,30 @@
 
 > 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
 
+### Fixed（2026-11-11：全分区独立复核，P0 3/3 + P1 3/6 + P2 6/16 + P3 2/2 已闭环，同版未发布）
+
+> 盘点与未闭环清单（含 file:line、修法、恢复路径）见 [docs/AUDIT-2026-11-11-R2.md](docs/AUDIT-2026-11-11-R2.md)。
+
+- **P0 MCP HTTP 来源校验**：无令牌时 `guard.enabled && guard.verify(...)` 把 Host/Origin 两道防线一起
+  短路（DNS rebinding / 任意网页可驱动本机 MCP）；改为恒调用 `verify`，令牌环节才看 `enabled`。
+- **P0 工作区信任闸分类缺口**：`plugin` / `calibratedAutonomy` / `longTermMemoryGovernance` 未进
+  `AUTHORITY_SUMMARIES` ⇒ 未信任仓库可开插件栈（加载工作区 JS）、开统计放权、关记忆准入；
+  三键补齐 + `interjection` 显式归入只读语义键 + 别名键连原键一起删 + 恢复被引用却不存在的
+  `tests/unit/workspaceTrust.test.ts`（已知键全覆盖判据）。
+- **P0 回滚后审计链断裂**：`AuditRecorder` 在事件日志被 `checkpoint rollback` 截断后仍用旧链尾
+  ⇒ 下一次 resume 必抛 `AUDIT_CHAIN_ERROR`（会话永久不可续）；记录器改为按事件总数探测漂移、
+  合法截断后重放自愈（坏链照旧 fail-closed）。
+- **P1 补丁应用器两处**：末尾终止换行被当成「空上下文行」⇒ 文件中间的 hunk 必然报上下文不匹配
+  （git 输出/模型默认补丁全中招）；新增行不继承目标文件行尾 ⇒ CRLF 文件被注入 LF 行、CRLF 补丁的
+  `+++` 头解析出带 `\r` 的路径。现按目标文件主流行尾写回并归一补丁行尾。
+- **P1 晋升台账 seq 不受保护**：`seq` 不在哈希正文且 verify 不比序号 ⇒ 改号后 `rollback(N)` 会还原
+  更晚的快照；`checkEntry` 增加序号连续性校验（不改哈希域，旧台账不失效）。
+- **P2**：Windows 大小写使 shell 改动失效逻辑恒不命中（陈旧读守卫失效）；崩溃半截行吞掉下一条
+  记忆；shell 输出超限后每块都再树杀（taskkill 风暴）；共形证据增量保留态平方放大（离线复核
+  DoS，加保留态预算）；畸形系谱证书抛 TypeError；`signatureChecked` 把「没查」说成「查过」；
+  warn 模式越预算后每次调用都回调；`style:check` 换 AST 口径并覆盖 tests/examples（修掉 3 处真实
+  `function` 声明，字符串/行尾注释不再误报）。
+
 ### Added（2026-11-11：M45 校准自主性 / M46 GK 严格界 / M47 共形决策自证——能力升级，同版未发布）
 
 - **M45 校准自主性（Conformal Risk Control 门禁层）**：`ConformalRiskCalibrator`（CRC 镜像公式，

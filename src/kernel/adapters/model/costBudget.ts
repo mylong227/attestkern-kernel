@@ -295,7 +295,10 @@ export class CostBudget implements CostBudgetPort {
       this.softFlag = true;
       this.onSoftExceed?.(this.snapshot());
     }
-    if (this.spentValue >= this.limitUsd) {
+    // 硬阈值同样只触发一次（2026-11-11 审计 P3）：'warn'（非阻断）模式下 ensureWithin
+    // 不再短路 record()，若只判断 `spent >= limit`，越过预算后的**每次**模型调用都会再
+    // 回调一次 ⇒ 每个调用一条 budget.exceeded 日志/事件（告警风暴），与「各自只触发一次」矛盾。
+    if (!this.exceededFlag && this.spentValue >= this.limitUsd) {
       this.exceededFlag = true;
       this.onExceed?.(this.snapshot());
     }

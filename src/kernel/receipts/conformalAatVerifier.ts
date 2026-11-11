@@ -64,10 +64,28 @@ const MAX_TOTAL_EVIDENCE_UNITS = 1_000_000;
 /** 单份 AAT 的校准单元事件条数上限（防海量空增量拖慢复核）。 */
 const MAX_UNITS_RECORDS = 16_384;
 
+/**
+ * 复核期**保留态**单元总量上限（跨快照累计）。
+ *
+ * 为什么不能只算「追加单元」（2026-11-11 审计 P2）：每条 `delta` 事件都会物化一份
+ * `base + appended` 的新数组并留在 `unitsBySnapshot` 里（决策要按快照 id 回查全类单元）。
+ * 于是一份 full(49k 单元) + 16k 条各 +1 的 delta，虽然「追加总量」和「单类长度」都在
+ * 上限内，保留态却是 Σ(49k+i) ≈ 9.4e8 个指针（≈7.5 GB）——5 MB 的恶意包就能把复核器
+ * OOM，而复核器处理的恰恰是不可信的交付物。
+ *
+ * 上限取「证据总量 × 8」：单份证据的保留态允许比它的纯单元数多（同一批单元会随快照
+ * 演进被物化多次），但必须是**线性**倍数而不是快照数的平方。
+ */
+const MAX_RETAINED_EVIDENCE_UNITS = MAX_TOTAL_EVIDENCE_UNITS * 8;
+
 /** 复核期累计预算（跨快照共享）。 */
 interface VerifyBudget {
+  /** 已读入的单元数（full + 各 delta 的追加量）。 */
   units: number;
+  /** 已读入的单元事件条数。 */
   unitsRecords: number;
+  /** 已保留（物化）的全类单元槽位总数——防增量链的平方级放大。 */
+  retained: number;
 }
 
 /** 效果类枚举（与校准器共享同一份类序）。 */
@@ -169,7 +187,7 @@ export class ConformalAatVerifier {
    */
   public static verify(records: readonly AatRecord[]): ConformalAatVerdict {
     const problems: ConformalAatProblem[] = [];
-    const budget: VerifyBudget = { units: 0, unitsRecords: 0 };
+    const budget: VerifyBudget = { units: 0, unitsRecords: 0, retained: 0 };
     const unitsBySnapshot = new Map<string, CalibrationUnitsByClass>();
     const snapshots = new Map<string, SnapshotMeta>();
     const verifiedSnapshots = new Map<string, VerifiedSnapshot>();
@@ -286,6 +304,11 @@ export class ConformalAatVerifier {
         });
         return;
       }
+      const reserved = ConformalAatVerifier.reserveRetained(budget, counted, record.recordId);
+      if (reserved !== undefined) {
+        problems.push(reserved);
+        return;
+      }
       unitsBySnapshot.set(payload.snapshot_id, units);
       return;
     }
@@ -321,6 +344,17 @@ export class ConformalAatVerifier {
         recordId: record.recordId,
         detail: `total units ${String(budget.units)} exceeds evidence budget`,
       });
+      return;
+    }
+    // 增量也要为**物化后的整份**单元占预算：否则「多份增量各自复制基线」会把保留态
+    // 放大成 O(快照数 × 基线大小)（见 MAX_RETAINED_EVIDENCE_UNITS 的推导）。
+    const reserved = ConformalAatVerifier.reserveRetained(
+      budget,
+      ConformalAatVerifier.countUnits(merged),
+      record.recordId,
+    );
+    if (reserved !== undefined) {
+      problems.push(reserved);
       return;
     }
     unitsBySnapshot.set(payload.snapshot_id, merged);
@@ -620,6 +654,27 @@ export class ConformalAatVerifier {
     const verified: VerifiedSnapshot = { meta, unitsByClass: units };
     verifiedSnapshots.set(meta.snapshotId, verified);
     return verified;
+  }
+
+  /**
+   * 为将要保留的全类单元占预算（防止增量链平方级放大保留态）。
+   * @param budget 预算（写）。
+   * @param units 本次要保留的单元槽位数（物化后整份长度）。
+   * @param recordId 记录 id（问题定位）。
+   * @returns 超限时的问题；未超限为 undefined。
+   */
+  private static reserveRetained(
+    budget: VerifyBudget,
+    units: number,
+    recordId: string,
+  ): ConformalAatProblem | undefined {
+    budget.retained += units;
+    if (budget.retained <= MAX_RETAINED_EVIDENCE_UNITS) return undefined;
+    return {
+      code: 'CONFORMAL_UNITS_INVALID',
+      recordId,
+      detail: `retained units ${String(budget.retained)} exceed bound ${String(MAX_RETAINED_EVIDENCE_UNITS)}`,
+    };
   }
 
   /**

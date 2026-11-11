@@ -85,3 +85,25 @@ test('CostBudget：NaN/负数计数字段按 0 累计且快照仍为纯有限数
     assert.equal(Number.isFinite(value), true);
   }
 });
+
+test('CostBudget：warn（非阻断）模式下越过硬预算后回调只触发一次（不刷告警）', () => {
+  let exceededCalls = 0;
+  const budget = new CostBudget(
+    1,
+    pricing,
+    { inputPer1M: 1, outputPer1M: 1 },
+    () => {
+      exceededCalls += 1;
+    },
+    false,
+  );
+  const huge = {
+    promptTokens: 1_000_000,
+    completionTokens: 1_000_000,
+    totalTokens: 2_000_000,
+  } as ModelUsage;
+  // 越限后继续调用：非阻断模式下 record 不再被 ensureWithin 短路，旧实现每次都再回调。
+  for (let index = 0; index < 5; index += 1) budget.record('measure-test', huge);
+  assert.equal(budget.exceeded, true);
+  assert.equal(exceededCalls, 1, '硬阈值回调必须只触发一次（否则每个调用一条 budget.exceeded 告警）');
+});

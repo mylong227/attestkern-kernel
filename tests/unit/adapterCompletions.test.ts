@@ -301,7 +301,7 @@ test('CompositeEventPort：flush 聚合有缓冲成员、无 flush 成员跳过�
 // ---------------------------------------------------------------------------
 
 /** 三后端行为对齐判据（同一脚本跑 memory/json-file/sqlite）。 */
-async function kvContractSweep(kv: MemoryKv | JsonFileKv | SqliteKv): Promise<void> {
+const kvContractSweep = async (kv: MemoryKv | JsonFileKv | SqliteKv): Promise<void> => {
   assert.equal(await kv.get('missing'), undefined);
   await kv.set('a', '1');
   await kv.set('b', '2');
@@ -320,7 +320,7 @@ async function kvContractSweep(kv: MemoryKv | JsonFileKv | SqliteKv): Promise<vo
   assert.equal(await kv.delete('a'), false);
   assert.equal(await kv.get('a'), undefined);
   await kv.close();
-}
+};
 
 test('MemoryKv：KvPort 契约全操作', async () => {
   await kvContractSweep(new MemoryKv());
@@ -964,7 +964,7 @@ class FakeLedger {
 }
 
 /** 构造一份已签名、含单个资产的包字节。 */
-function signedPackBytes(identity: Ed25519AgentIdentity, assetName: string, governance?: Record<string, unknown>): Buffer {
+const signedPackBytes = (identity: Ed25519AgentIdentity, assetName: string, governance?: Record<string, unknown>): Buffer => {
   const manifest = {
     format: 'omniharness-asset-pack' as const,
     version: 1 as const,
@@ -981,13 +981,13 @@ function signedPackBytes(identity: Ed25519AgentIdentity, assetName: string, gove
     ],
   };
   return AssetPackCodec.encode(AssetPackCodec.sign(manifest, identity));
-}
+};
 
 /** 断言失败报告并取出拒装原因（InstallReport 是扁平接口，ok 不构成判别收窄）。 */
-function reasonOf(report: { readonly ok: boolean; readonly rejectedReason?: string | undefined }): string {
+const reasonOf = (report: { readonly ok: boolean; readonly rejectedReason?: string | undefined }): string => {
   assert.equal(report.ok, false);
   return report.rejectedReason ?? '(missing rejectedReason)';
-}
+};
 
 test('AssetPackInstaller：五步流水线 happy path（验签→预检→入册→入账→报告）', async () => {
   const registry = new FakeRegistry();

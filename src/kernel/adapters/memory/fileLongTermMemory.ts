@@ -1,5 +1,5 @@
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import { existsSync, mkdirSync, readFileSync, appendFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, appendFileSync, openSync, readSync, statSync, writeSync, closeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type {
   LongTermMemoryPort,
@@ -171,11 +171,43 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     }
     try {
       mkdirSync(dirname(this.path), { recursive: true });
+      FileLongTermMemory.ensureTrailingNewline(this.path);
       appendFileSync(this.path, this.codec.encode(JSON.stringify(governed)) + '\n', 'utf8');
     } catch (error) {
       // 内存态保留（进程内仍可用），但**必须留痕**：旧实现静默吞掉，于是 remember() 照常返回、
       // 调用方以为事实已持久化，重启后却查无此条（2026-09-26 审计 S26）。
       this.reportPersistFailure('append', error);
+    }
+  }
+
+  /**
+   * 保证文件以换行结尾（追加前的修复步骤）。
+   *
+   * 为什么需要（2026-11-11 审计 P2）：上一次写入被崩溃/断电/ENOSPC 截断时，文件末尾会留一条
+   * 没有换行的半截 JSON；`load()` 把该行当损坏跳过，但**不会修复文件**，于是下一次 `remember`
+   * 的追加直接粘在这半截后面 ⇒ 新事实与垃圾拼成一行，重启后同样解码失败并被丢弃，
+   * 而 `remember()` 正常返回（写入系统调用没报错）——「记忆无声蒸发」。
+   *
+   * 只补换行、**不截断**：半截行可能其实是完整 JSON（外部工具写的文件可能本就没有尾换行），
+   * 截断会误删一条有效事实；补换行最坏只是把垃圾行隔离成单独一行（`load()` 已留痕）。
+   *
+   * @param path 事实文件路径（不存在或为空时不做事，由 append 自行创建）。
+   * @returns 无返回值。
+   */
+  private static ensureTrailingNewline(path: string): void {
+    if (!existsSync(path)) return;
+    const size = statSync(path).size;
+    if (size === 0) return;
+    const fd = openSync(path, 'r+');
+    try {
+      const tail = Buffer.alloc(1);
+      const read = readSync(fd, tail, 0, 1, size - 1);
+      if (read === 1 && tail[0] !== 0x0a) {
+        // `r+` 的文件位置在 0，**必须显式给偏移**：否则换行写到文件开头（把首字节覆盖掉）。
+        writeSync(fd, '\n', size);
+      }
+    } finally {
+      closeSync(fd);
     }
   }
 

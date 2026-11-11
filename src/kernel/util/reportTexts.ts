@@ -88,6 +88,9 @@ const reportTextsShape = Shape.objectOf({
     summaryModelCircuitBreakerThreshold: Shape.isString,
     summaryModelCircuitBreakerOpenMs: Shape.isString,
     summaryLongTermMemoryEncryption: Shape.isString,
+    summaryPlugin: Shape.isString,
+    summaryCalibratedAutonomy: Shape.isString,
+    summaryLongTermMemoryGovernance: Shape.isString,
     summaryLimits: Shape.isString,
   }),
   modelProbe: Shape.objectOf({

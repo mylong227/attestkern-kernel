@@ -193,15 +193,20 @@ export class FileContentLedger {
       return 0;
     }
     let forgotten = 0;
-    const root = workspaceRoot.replace(/[\\/]+$/, '');
+    // 2026-11-11 审计 P2：记账键已经过 `keyOf` 归一（Windows 转小写），根路径与命令文本
+    // 也必须过同一归一——否则 `D:\proj` 与键 `d:\proj\a.ts` 前缀比对必失败，失效逻辑在
+    // 主开发平台（Windows）恒为 0 命中，`read_file` → `shell` 改 → `write_file` 的陈旧
+    // 读守卫等于没有。
+    const root = FileContentLedger.keyOf(workspaceRoot.replace(/[\\/]+$/, ''));
+    const haystack = FileContentLedger.keyOf(command);
     for (const absolute of [...this.records.keys()]) {
       const relative = absolute.startsWith(root) ? absolute.slice(root.length + 1) : undefined;
       // 分隔符两种写法都要试：Windows 上记账键是 `a\b.ts`，而模型写的命令常见 `a/b.ts`。
       const forward = relative?.split('\\').join('/');
       const hit =
-        command.includes(absolute) ||
-        (relative !== undefined && relative !== '' && command.includes(relative)) ||
-        (forward !== undefined && forward !== '' && command.includes(forward));
+        haystack.includes(absolute) ||
+        (relative !== undefined && relative !== '' && haystack.includes(relative)) ||
+        (forward !== undefined && forward !== '' && haystack.includes(forward));
       if (hit) {
         this.records.delete(absolute);
         this.baselines.deletePath(absolute);

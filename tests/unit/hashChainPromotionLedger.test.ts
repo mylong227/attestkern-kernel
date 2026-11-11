@@ -104,6 +104,33 @@ test('S3 变异判据：改台账中间条目 ⇒ verify() 红（篡改检出）
   );
 });
 
+test('S3 变异判据（seq 改号）：把晚条目的 seq 改小 ⇒ verify() 红（rollback 锚点不可被重排）', () => {
+  const dir = workspace();
+  const ledger = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
+  ledger.snapshotBefore([skillOf('a')]); // seq=1
+  ledger.append({ name: 'x', source: 'twist:a+b' }); // seq=2
+  ledger.snapshotBefore([skillOf('a'), skillOf('x')]); // seq=3
+  const file = join(dir, 'ledger.jsonl');
+  const lines = readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((l) => l.trim().length > 0);
+  // 改号：seq=3 的快照伪装成 seq=1（seq 不在哈希正文里，哈希逐条仍自洽）。
+  const tampered = JSON.parse(lines[2]!) as { seq: number };
+  tampered.seq = 1;
+  lines[2] = JSON.stringify(tampered);
+  writeFileSync(file, lines.join('\n') + '\n', 'utf8');
+
+  const reloaded = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
+  const report = reloaded.verify();
+  assert.strictEqual(report.ok, false, 'seq 被改号 ⇒ 链必须红（否则 rollback(N) 会还原更晚的快照）');
+  assert.strictEqual(report.brokenAt, 1, '断裂处定位到被改号那条');
+  assert.throws(
+    () => reloaded.append({ name: 'z', source: 'twist:x' }),
+    /fail-closed/,
+    '断链上的一切写入必须抛错',
+  );
+});
+
 test('S3 fail-closed：rollback 非法 seq（链中无 ≤seq 快照）抛错，绝不静默空还原', () => {
   const ledger = new HashChainPromotionLedger({ now: FIXED_NOW });
   ledger.append({ name: 'x', source: 'twist:a+b' });

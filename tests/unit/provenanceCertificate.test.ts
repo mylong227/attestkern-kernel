@@ -212,6 +212,9 @@ test('H3 签名：信任根内验签通过 / 冒充者拒 / 无信任根只报"�
   });
   assert.strictEqual(forgedVerdict.ok, false);
   assert.match(forgedVerdict.problems.join('；'), /不在信任根内/);
+  // 2026-11-11 审计 P3：不在信任根内 ⇒ 根本没跑 Ed25519 验签，signatureChecked 必须如实 false
+  // （旧实现走 return true，把「没查」说成「查过」——本模块头部列为最贵的谎）。
+  assert.strictEqual(forgedVerdict.signatureChecked, false, '拒绝冒充者不等于验过签');
   // ④ 信任根里有它、但正文被改 ⇒ 验签失败。
   const tamperedSigned = structuredClone(signed) as ProvenanceCertificate;
   (tamperedSigned.pack as { name: string }).name = 'evil-pack';
@@ -292,6 +295,26 @@ test('H3 规范化：证书经 JCS 化通道往返后验签仍通过（2026-11-1
   });
   assert.strictEqual(verdict.ok, true, verdict.problems.join('；'));
   assert.strictEqual(verdict.signatureChecked, true);
+});
+
+test('H3 形状守卫：畸形证书只报 malformed-certificate，不抛 TypeError（复核端点不得 500）', () => {
+  const cases: unknown[] = [
+    {},
+    { pack: { name: 'p' }, chain: {}, assets: [] },
+    { pack: { name: 'p', issuedAt: 'x' }, chain: { verified: true, entries: 1, coverageAnchor: 'a' }, assets: [{ name: 'c', origin: 'unproven' }] },
+    JSON.parse('{"assets":[{"name":"c","origin":"unproven","verdicts":"not-an-array"}]}'),
+    null,
+    'not-a-certificate',
+  ];
+  for (const certificate of cases) {
+    const verdict = ProvenanceIssuer.verify(certificate as never);
+    assert.strictEqual(verdict.ok, false, `畸形输入必须判不合格：${JSON.stringify(certificate)}`);
+    assert.ok(
+      verdict.codes.includes('malformed-certificate'),
+      `畸形输入必须报机读码：${JSON.stringify(verdict.codes)}`,
+    );
+    assert.strictEqual(verdict.signatureChecked, false, '没进入验签环节不得声称已验签');
+  }
 });
 
 /** 判据内部使用的可变视图（`readonly` 只约束正常路径；篡改判据需要写入）。 */

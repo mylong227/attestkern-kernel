@@ -24,3 +24,16 @@ test('FileContentLedger：Windows 上大小写变体命同一条基线', () => {
     assert.equal(ledger.ownerCountOf('C:\\WORK\\a.txt'), 0, '未记 owner 时只推进全局版本');
   }
 });
+
+test('FileContentLedger：shell 改动失效在 Windows 大小写/分隔符混合下也命中（2026-11-11 审计 P2）', () => {
+  const ledger = new FileContentLedger();
+  const root = process.platform === 'win32' ? 'D:\\Proj\\Sub' : '/proj/sub';
+  const file = process.platform === 'win32' ? 'D:\\Proj\\Sub\\src\\A.TXT' : '/proj/sub/src/A.TXT';
+  ledger.observe(file, 'before', 'sess-1');
+  ledger.observe(file, 'before');
+  // 命令里的相对路径用正斜杠（模型常见写法）且大小写不同。
+  const command = process.platform === 'win32' ? 'echo x >> src/a.txt' : 'echo x >> src/A.TXT';
+  const forgotten = ledger.forgetMentionedIn(command, root);
+  assert.equal(forgotten, 1, '被 shell 改到的文件必须从账本失效（否则陈旧读守卫在 Windows 恒不生效）');
+  assert.equal(ledger.changedSince(file, 'before'), false, '记录已清 ⇒ 不再判「已变」');
+});

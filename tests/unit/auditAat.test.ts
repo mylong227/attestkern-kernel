@@ -141,6 +141,28 @@ test('AuditRecorder.fromSink：既有审计链坏了必须 fail-closed', () => {
   assert.throws(() => AuditRecorder.fromSink(recorder), AuditChainError);
 });
 
+test('AuditRecorder：事件日志回滚后同回合继续追加不得断链（checkpoint rollback 后的续跑）', () => {
+  const { recorder, audit } = setup();
+  recorder.sessionMeta('/workspace', 'mock');
+  audit.append({ kind: 'policy_snapshot', at: AT, snapshot });
+  const sizeAtCheckpoint = recorder.allEvents().length;
+  // 检查点之后写入的审计记录，会被 rollback 截断掉。
+  audit.append({ kind: 'heartbeat', at: AT });
+  recorder.rewindTo(sizeAtCheckpoint);
+  // 同回合继续写审计：旧实现仍用被截断的链尾作 prevHash ⇒ 下一次 fromSink 抛 AUDIT_CHAIN_BROKEN。
+  audit.append({ kind: 'heartbeat', at: AT });
+  const reloaded = AuditRecorder.fromSink(recorder);
+  const payloads = reloaded.records();
+  assert.equal(payloads.length, 2, '回滚掉的审计记录必须真的从链上消失');
+  assert.equal(payloads[1]?.prevHash, payloads[0]?.hash, '续写记录的 prevHash 必须接上回滚后的链尾');
+  const report = AatExporter.verify(AatExporter.build(recorder.allEvents(), {
+    agentId: 'urn:agent:test',
+    agentVersion: '0.1.0',
+    principal: 'user:alice',
+  }).records);
+  assert.equal(report.ok, true, `回滚后的 AAT 必须仍可复核：${JSON.stringify(report.problems)}`);
+});
+
 test('AatExporter：覆盖全部审计 kind 与原生事件映射', () => {
   const { log, recorder, audit } = setup();
   recorder.sessionMeta('/workspace', 'mock');

@@ -26,6 +26,7 @@ import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
+import { Shape } from '../util/shapeGuard.ts';
 
 /** 签发方身份（只要求两件；`Ed25519AgentIdentity` 直接满足）。 */
 export interface ProvenanceIssuerIdentity {
@@ -90,7 +91,8 @@ export type ProvenanceProblemCode =
   | 'anchor-mismatch'
   | 'untrusted-issuer'
   | 'signature-invalid'
-  | 'signature-unchecked';
+  | 'signature-unchecked'
+  | 'malformed-certificate';
 
 /** 观测回调（缺省写共享 logger）。 */
 export type ProvenanceObserver = (event: string, fields: Record<string, unknown>) => void;
@@ -133,6 +135,58 @@ export interface ProvenanceBuildRequest {
   /** 签发身份（缺省 = 未签名证书）。 */
   readonly identity?: ProvenanceIssuerIdentity | undefined;
 }
+
+/** 台账条目形状（只到复核实际取值/序列化的深度）。 */
+const ENTRY_SHAPE = Shape.objectOf({
+  seq: Shape.isNonNegativeInt,
+  ts: Shape.isString,
+  action: Shape.literal('snapshot', 'promote', 'rollback'),
+  skills: Shape.optional(Shape.arrayOf(Shape.isObject)),
+  promoted: Shape.optional(
+    Shape.objectOf({ name: Shape.isString, source: Shape.isString }),
+  ),
+  rollbackTo: Shape.optional(Shape.isNonNegativeInt),
+  prev: Shape.isString,
+  hash: Shape.isString,
+});
+
+/** 单条可重算证据形状。 */
+const EVIDENCE_SHAPE = Shape.objectOf({ entry: ENTRY_SHAPE, hash: Shape.isString });
+
+/** 单条资产系谱形状。 */
+const ASSET_SHAPE = Shape.objectOf({
+  name: Shape.isString,
+  origin: Shape.literal('ledger-promotion', 'unproven'),
+  source: Shape.optional(Shape.isString),
+  failureSignature: Shape.optional(Shape.isString),
+  verdicts: Shape.arrayOf(Shape.isString),
+  evidence: Shape.optional(EVIDENCE_SHAPE),
+  unprovenReason: Shape.optional(Shape.isString),
+});
+
+/**
+ * 证书形状（**外部交付物**：先守卫再取值）。
+ *
+ * 为什么必须（2026-11-11 审计 P2）：`verify` 的输入是收证方从网络/文件拿到的证书，
+ * 旧实现直接解引用 `certificate.chain.verified` / `asset.evidence.entry.prev`，
+ * 畸形输入会抛 `TypeError`（复核端点变成 500），而本仓其他复核器（AuditPacks /
+ * ConformalAatVerifier / WorkflowRunLog）都是「只报机读码、不抛裸异常」。
+ */
+const CERTIFICATE_SHAPE = Shape.objectOf({
+  version: Shape.literal(1),
+  pack: Shape.objectOf({ name: Shape.isString, issuedAt: Shape.isString }),
+  chain: Shape.objectOf({
+    verified: Shape.isBoolean,
+    entries: Shape.isNonNegativeInt,
+    coverageAnchor: Shape.isString,
+    brokenAt: Shape.optional(Shape.isNumber),
+    reason: Shape.optional(Shape.isString),
+  }),
+  assets: Shape.arrayOf(ASSET_SHAPE),
+  issuer: Shape.optional(
+    Shape.objectOf({ publicKeySsh: Shape.isString, signatureEd25519: Shape.isString }),
+  ),
+});
 
 /** 系谱签发器。 */
 export class ProvenanceIssuer {
@@ -186,6 +240,19 @@ export class ProvenanceIssuer {
       readonly hmacKey?: string | undefined;
     } = {},
   ): ProvenanceVerification {
+    // 形状守卫先行：证书是外部交付物，畸形输入只报机读码，不得抛 TypeError。
+    const raw: unknown = certificate;
+    if (!CERTIFICATE_SHAPE(raw)) {
+      const malformed: ProvenanceVerification = {
+        ok: false,
+        problems: [KernelTexts.get('provenanceIssuer.verify.malformed')],
+        codes: ['malformed-certificate'],
+        assets: [],
+        signatureChecked: false,
+      };
+      ProvenanceIssuer.emitOutcome(certificate, malformed, opts.observer);
+      return malformed;
+    }
     const problems: string[] = [];
     const codes: ProvenanceProblemCode[] = [];
     const assets: { name: string; origin: ProvenanceAsset['origin']; recomputed: boolean }[] = [];
@@ -215,18 +282,45 @@ export class ProvenanceIssuer {
     }
     const signatureChecked = ProvenanceIssuer.checkSignature(certificate, opts, problems, codes);
     const verdict = { ok: problems.length === 0, problems, codes, assets, signatureChecked };
-    // 结构化事件（§12.1-4）：复核是**出证链路**的判决点，通过与拒绝都要留痕。
+    ProvenanceIssuer.emitOutcome(certificate, verdict, opts.observer);
+    return verdict;
+  }
+
+  /**
+   * 发出结构化复核事件（§12.1-4）：通过与拒绝都留痕；观测回调抛错不影响判决。
+   * @param certificate 证书（只用来取包名；形状可能已不合法）
+   * @param verdict 复核结论
+   * @param observer 观测回调（缺省写共享 logger）
+   * @returns 无返回值
+   */
+  private static emitOutcome(
+    certificate: ProvenanceCertificate,
+    verdict: ProvenanceVerification,
+    observer: ProvenanceObserver | undefined,
+  ): void {
     const emit =
-      opts.observer ??
+      observer ??
       ((event: string, fields: Record<string, unknown>) => {
         log.warn(event, fields);
       });
     emit(verdict.ok ? 'provenance.verified' : 'provenance.verify.failed', {
-      pack: certificate.pack.name,
-      codes,
-      signatureChecked,
+      pack: ProvenanceIssuer.packNameOf(certificate),
+      codes: verdict.codes,
+      signatureChecked: verdict.signatureChecked,
     });
-    return verdict;
+  }
+
+  /**
+   * 尽力取出包名（畸形证书用 `(malformed)` 占位，绝不能因为事件字段而抛错）。
+   * @param certificate 证书
+   * @returns 包名
+   */
+  private static packNameOf(certificate: unknown): string {
+    if (!Shape.isObject(certificate)) return '(malformed)';
+    const pack = certificate['pack'];
+    if (!Shape.isObject(pack)) return '(malformed)';
+    const name = pack['name'];
+    return Shape.isString(name) ? name : '(malformed)';
   }
 
   /**
@@ -301,7 +395,10 @@ export class ProvenanceIssuer {
     if (!keyOk) {
       problems.push(KernelTexts.get('provenanceIssuer.checkSignature.text.3', { arg0: String(issuer.publicKeySsh.slice(0, 32)) }));
       codes.push('untrusted-issuer');
-      return true;
+      // 2026-11-11 审计 P3：签发方不在信任根内 ⇒ **没有**跑过 Ed25519 验签，
+      // `signatureChecked` 必须如实报 false（旧实现走 `return true`，把「没查」
+      // 说成「查过」——正是本模块头部列为最贵的谎）。
+      return false;
     }
     if (!Ed25519PublicKey.verify(payload, issuer.signatureEd25519, issuer.publicKeySsh)) {
       problems.push(KernelTexts.get('provenanceIssuer.checkSignature.text.4'));

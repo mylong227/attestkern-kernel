@@ -72,6 +72,9 @@
     "summaryModelCircuitBreakerThreshold": "熔断阈值：{value}",
     "summaryModelCircuitBreakerOpenMs": "熔断打开时长：{value}",
     "summaryLongTermMemoryEncryption": "长期记忆加密：{value}",
+    "summaryPlugin": "插件栈（可加载工作区内的插件代码）",
+    "summaryCalibratedAutonomy": "统计放权段（校准达标后自动放行审批升级）",
+    "summaryLongTermMemoryGovernance": "长期记忆准入：{value}",
     "summaryLimits": "运维旋钮段（超时/并发/上限/保留策略，可放大资源占用）"
   },
   "modelProbe": {

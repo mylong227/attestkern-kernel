@@ -626,3 +626,47 @@ test('m47：includeCalibrationUnits=false 如实报缺失；默认关闭面零�
   );
   assert.equal(ConformalAatVerifier.verify(off.decisions).ok, true);
 });
+
+test('m47：增量链的**保留态**受预算约束（防「小包 × 多增量」的平方级物化 OOM）', () => {
+  // 复现：full(4096 单元) + 1900 条各 +1 的 delta。追加总量（1900）与单类长度都远低于
+  // 既有上限，但每条 delta 都物化一份「基线 + 尾部」并常驻 ⇒ Σ(4096+i) ≈ 9.6M 槽位。
+  // 旧实现只按「追加量」记账 ⇒ 复核通过且内存随快照数平方增长；现在必须报 CONFORMAL_UNITS_INVALID。
+  const baseUnits = 4096;
+  const deltaCount = 1900;
+  const unit = { score: 0.1, adverse: 0 as const };
+  const recordOf = (recordId: string, actionDetail: Record<string, unknown>): AatRecord =>
+    ({ recordId, actionType: 'lifecycle', actionDetail }) as unknown as AatRecord;
+  const records: AatRecord[] = [
+    recordOf('units:0', {
+      event: 'calibration_units',
+      snapshot_id: 'snap-0',
+      base_snapshot_id: null,
+      mode: 'full',
+      units_by_class: {
+        READ_ONLY: Array.from({ length: baseUnits }, () => unit),
+        STATE_MUTATING: [],
+        PRIVILEGED_ACTUATE: [],
+      },
+    }),
+  ];
+  for (let index = 1; index <= deltaCount; index += 1) {
+    records.push(
+      recordOf(`units:${String(index)}`, {
+        event: 'calibration_units',
+        snapshot_id: `snap-${String(index)}`,
+        base_snapshot_id: `snap-${String(index - 1)}`,
+        mode: 'delta',
+        appended_by_class: { READ_ONLY: [unit] },
+      }),
+    );
+  }
+  const verdict = ConformalAatVerifier.verify(records);
+  assert.equal(verdict.ok, false, '保留态超预算必须 fail-closed');
+  assert.ok(
+    verdict.problems.some(
+      (problem) =>
+        problem.code === 'CONFORMAL_UNITS_INVALID' && problem.detail.includes('retained units'),
+    ),
+    JSON.stringify(verdict.problems),
+  );
+});

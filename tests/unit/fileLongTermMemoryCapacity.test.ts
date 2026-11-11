@@ -9,7 +9,7 @@
  * 判据：落盘结果必须与内存事实集逐条一致（条数、id 唯一性、淘汰优先级）。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, test } from 'vitest';
@@ -88,5 +88,24 @@ test('新事实本身被淘汰时：重启后不得复活', () => {
     reloaded.all().map((fact) => fact.id),
     ['keep'],
     '被淘汰的低重要度事实不得在重启后复活',
+  );
+});
+
+test('上次写入被截断（末行无换行）时：新事实另起一行，重启后可召回（2026-11-11 审计 P2）', () => {
+  const path = tempFile();
+  const memory = open(path, 10);
+  memory.remember(factOf('f0', 1));
+  // 模拟崩溃/断电留下的半截行：去掉最后一个换行并追加垃圾。
+  const torn = `${readFileSync(path, 'utf8').replace(/\n$/u, '')}JSON`;
+  writeFileSync(path, torn, 'utf8');
+  memory.remember(factOf('f1', 2));
+  const reloaded = open(path, 10);
+  const ids = reloaded.all().map((fact) => fact.id);
+  assert.ok(ids.includes('f1'), `崩溃后的新事实不得被粘到半截行上而丢失（读到 ${JSON.stringify(ids)}）`);
+  const lines = readFileSync(path, 'utf8').split('\n');
+  assert.equal(
+    lines.some((line) => line.includes('{"id":"f1"') && line.includes('JSON')),
+    false,
+    '新事实不得与半截垃圾行拼成一行',
   );
 });
