@@ -90,6 +90,17 @@ export type {
 } from './contracts/ports/receipts/auditRecord.ts';
 export type { CalibrationUnit } from './contracts/ports/security/calibrationUnit.ts';
 export type {
+  RiskFeatures,
+  ToolIntentKind,
+  ToolIntentRisk,
+} from './contracts/ports/security/toolIntent.ts';
+export type {
+  CalibrationUnitsByClass,
+  CalibrationUnitsDeltaEvidence,
+  CalibrationUnitsEvidence,
+  CalibrationUnitsFullEvidence,
+} from './contracts/ports/receipts/calibrationUnits.ts';
+export type {
   ConformalDecisionEvidence,
   ConformalEvidenceSource,
 } from './contracts/ports/security/conformalEvidence.ts';

@@ -1,21 +1,16 @@
 import { log } from '../util/logger.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type {
+  ToolIntentKind,
+  ToolIntentRisk,
+} from '../../contracts/ports/security/toolIntent.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 
-/** 工具意图类别（用于 per-action 授权；不是命令字符串黑白名单）。 */
-export type ToolIntentKind =
-  | 'read'
-  | 'write'
-  | 'delete'
-  | 'exec'
-  | 'network'
-  | 'external_tool'
-  | 'memory'
-  | 'state'
-  | 'unknown';
-
-/** 意图风险级。 */
-export type ToolIntentRisk = 'low' | 'medium' | 'high';
+/** 意图类型契约（M47 起住 contracts；此处再导出保持既有 import 面不变）。 */
+export type {
+  ToolIntentKind,
+  ToolIntentRisk,
+} from '../../contracts/ports/security/toolIntent.ts';
 
 /** 一次工具的意图判定。 */
 export interface ToolIntent {

@@ -715,18 +715,19 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 
 | 工作项 | 结果 |
 | ------ | ---- |
-| 决策证据 | `AuditDecisionRecord.conformal`：α / 阈值 / 风险分 / 效果类 / 全类摘要 / 单类摘要 / 快照 id / 单元数；AAT `decision.action_detail.conformal` 逐字段投影 |
-| 校准快照 | 放行时先写 `calibration_snapshot`：该效果类完整单元 + `minCalibration` + 单类摘要 + 全类摘要 + 阈值；快照 id = `SHA-256(JCS({effectClass, alpha, minCalibration, units, globalDigest}))` |
-| 唯一实现 | `ConformalEvidenceBuilder`（单类摘要 / 快照 id / 全类摘要收敛一处）；`AutonomyCalibrator.unitsOf/classDigestOf/minCalibrationOf` 供证据读取 |
-| 离线复核 | `ConformalAatVerifier`：重算单类摘要与 τ̂、核对 `riskScore < threshold`、核对决策字段与快照一致；8 个机读问题码 |
+| 决策证据 | `AuditDecisionRecord.conformal`：α / 阈值 / 风险分 / 效果类 / 全类摘要 / 单类摘要 / 快照 id / 单元数 / 风险特征向量 / 风险模型摘要 |
+| 单元 sidecar | 单元不进审计链：`calibration_units` 事件首个快照 `full`（三类全量），后续 `delta`（按类追加）；链上只留小快照元数据，每回合链重算成本与单元数解耦 |
+| 快照元数据 | `snapshotId/effectClass/alpha/minCalibration/unitCount/digest/globalDigest/threshold`；快照 id = `SHA-256(JCS({effectClass, alpha, minCalibration, units, globalDigest}))` |
+| 风险分重算 | `ToolRiskScorer.featuresOf/scoreOf/modelDigest`：AAT 保存 toolName/argKeys/intentKind/intentRisk/mutating + 权重摘要，复核器用同一公式重算 riskScore |
+| 全类摘要重算 | sidecar 带三类单元；复核器按固定类序重算 `globalDigest`，不再是不可复算元数据 |
+| 离线复核 | `ConformalAatVerifier`：还原 full/delta 单元 → 单类/全类摘要 + τ̂ + riskScore 重算；10 个机读问题码 |
 | 导出闭环 | `exportAat` 同时跑 `AatExporter.verify`（结构）与 `ConformalAatVerifier`（语义），任一失败即拒绝落盘 |
-| 判据 | `tests/unit/conformalAat.test.ts`（6 例）+ `tests/property/conformalAat.property.test.ts`（2 属性）+ `tests/contract/conformalAatWiring.test.ts`（一次接入导出重算）+ `m47-conformal-aat` 机检 |
+| 判据 | `tests/unit/conformalAat.test.ts`（7 例）+ `tests/property/conformalAat.property.test.ts`（2 属性）+ `tests/contract/conformalAatWiring.test.ts`（一次接入导出重算）+ `m47-conformal-aat` 机检 |
 
-> **诚实边界**：快照是证据不是保证本身；跨会话校准集写入进程级校准器，但快照捕获的是
-> **放行瞬间的真实单元集**，因此单条决策可自证；单条快照最坏体积 = `maxUnitsPerClass`（4096）
-> × 单元 JCS 体积；`includeCalibrationUnits=false` 时复核器如实报 `CONFORMAL_UNITS_MISSING`，
-> 不伪装通过。两轮独立 review 的 P2/P3 处置与「不修」边界见
-> [AUDIT-2026-11-11-M47.md](AUDIT-2026-11-11-M47.md)。
+> **诚实边界**：保证仍是可交换性下的边际联合率；原始 args 不进 AAT，记录的是风险分实际
+> 使用的特征向量（`requestDigest` 仍绑定 args）；权重变更后旧证据报
+> `CONFORMAL_RISK_MODEL_MISMATCH`（fail-closed）；sidecar 体积随观测数线性增长，单包有上限。
+> Review 处置见 [AUDIT-2026-11-11-M47.md](AUDIT-2026-11-11-M47.md)。
 
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
@@ -970,6 +971,7 @@ headless 示例只经公开入口。
 
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
+| 2026-11-11 | `m4-source-lines` 预算 155K → 158K | M47 三条边界闭环：`calibration_units` sidecar（全量/增量，审计链只留小元数据）+ 风险特征/权重摘要（riskScore 可重算）+ 三类单元（globalDigest 可重算），净 +0.8K；交换条件是每回合链重算与单元数解耦、AAT 包自足可复核，不以删证据换数字 |
 | 2026-11-10 | `m4-source-lines` 预算 154K → 155K | 启动峰值收尾：回执 `previousPath` + `AuditPacks.verifyFile` 流式接管、晋升台账流式 list/verify/rollback、共享 `JsonlLines`，净 +0.3K；交换条件是启动与稳态内存均与链长无关，不以删功能换数字 |
 | 2026-11-10 | `m4-source-lines` 预算 153K → 154K | 全量复核与内存审计：缺失的 `codeSandboxWorker` Worker 入口（209 行，P0 `run_code` 恒失败）＋读前上限/有界缓冲/对称清理的常量与注释，净 +0.5K；交换条件是全链路内存预算与生命周期闭环，不以删功能换数字 |
 | 2026-11-10 | `m4-source-lines` 预算 147.5K → 153K | AAT/CTA/单次授权/委托链/记忆治理/边界二轮（M44 跨 issuer/吊销/共享预算/approval+heartbeat 生产者）落地，约 +6K；与历次「+1K 合法新增预算」同一处置，不以删功能换数字 |

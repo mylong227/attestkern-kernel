@@ -26,6 +26,12 @@ export type EventType =
    * 审计记录（AAT / Rule Provenance，2026-11-09）：payload 为
    * `{ record, prevHash, hash }`，由 `AuditRecorder` 追加式落链；不投影进模型上下文、
    * 不进检索索引，只供审计导出/复核。`record.kind` 区分 policy_snapshot / decision /
-   * approval / delegation / heartbeat / tombstone。
+   * approval / delegation / heartbeat / tombstone / calibration_snapshot。
    */
-  | 'audit';
+  | 'audit'
+  /**
+   * 校准单元 sidecar（M47）：payload 为 `CalibrationUnitsEvidence`（full/delta）。
+   * 单元本体不放进审计链——链只留摘要/阈值/计数，避免每回合链重放被大数组拖慢；
+   * AAT 导出时投影为 lifecycle 记录，离线复核器按 base 引用还原完整单元。
+   */
+  | 'calibration_units';

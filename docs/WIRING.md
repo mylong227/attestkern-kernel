@@ -28,7 +28,7 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：20,314 行，保留给 `m4-unreachable-lines` 对照；
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：20,325 行，保留给 `m4-unreachable-lines` 对照；
 - `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,670 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
@@ -44,7 +44,7 @@
    **「src 内零入边」**，不排除它有独立判据；
 2. `package.json` 已无 `./*` 通配；显式 `exports` 里 324 条深路径**不承诺兼容**，
    因此「不可达」只相对**显式入口 / curated 子路径**有意义；
-3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,168 行固定偏差），
+3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,171 行固定偏差），
    阈值按同一口径标定，跨工具比较时需减 1/文件；
 4. 字面量 `import()` 之外（拼接路径、`require`）不在图内；当前 `src` 无此类用法。
 

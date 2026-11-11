@@ -20,6 +20,7 @@ import type { NativeToolRunner } from '../native/nativeBackend.ts';
 import type { ToolDiscoveryPort } from '../../contracts/ports/tool/toolDiscoveryPort.ts';
 import type { CalibrationFeed } from '../../contracts/ports/security/calibrationFeed.ts';
 import type { ConformalEvidenceSource } from '../../contracts/ports/security/conformalEvidence.ts';
+import type { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import type { ToolInputSink } from '../../contracts/ports/tool/toolInputSink.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
 import type { CtaMode, StepUpPort } from '../../contracts/ports/security/contextTaint.ts';
@@ -65,6 +66,11 @@ export interface StepRunnerDeps {
    * 取走证据并写入 AAT。缺省 undefined ⇒ 零开销跳过（M45 行为不变）。
    */
   readonly conformalEvidence?: ConformalEvidenceSource | undefined;
+  /**
+   * 校准单元 sidecar 增量规划器（M47，可选）：会话级持有，跨回合保留基线；
+   * 缺省 undefined ⇒ 每回合首个快照写全量（仍正确，只是少了增量优化）。
+   */
+  readonly calibrationUnitsJournal?: CalibrationUnitsJournal | undefined;
   /** 额外常驻系统片段（可选）。 */
   readonly fragments?: readonly string[] | undefined;
   /** 工具钩子运行器（可选）：pre/post 拦截与审计。 */

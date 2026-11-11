@@ -10,6 +10,7 @@ import type {
   AuditEventPayload,
   AuditPolicySnapshotRecord,
 } from '../../contracts/ports/receipts/auditRecord.ts';
+import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits.ts';
 import type {
   AatActionType,
   AatOutcome,
@@ -327,7 +328,9 @@ export class AatExporter {
       case 'session_meta':
         return AatExporter.projectSessionMeta(event);
       case 'audit':
-        return AatExporter.projectAudit(event, state);
+        return AatExporter.projectAudit(event);
+      case 'calibration_units':
+        return AatExporter.projectCalibrationUnits(event, state);
       case 'tool_call':
         return AatExporter.projectToolCall(event, state);
       case 'tool_result':
@@ -394,10 +397,9 @@ export class AatExporter {
   /**
    * `audit` 事件 → AAT 记录（decision / escalation / delegation / lifecycle）。
    * @param event audit 事件。
-   * @param state 投影期状态（M47：是否携带校准单元）。
    * @returns 投影。
    */
-  private static projectAudit(event: SessionEvent, state: ProjectState): ProjectedAat {
+  private static projectAudit(event: SessionEvent): ProjectedAat {
     const payload = event.payload as AuditEventPayload;
     const record = payload.record;
     switch (record.kind) {
@@ -430,7 +432,7 @@ export class AatExporter {
           recordPhase: 'post_execution',
         };
       case 'calibration_snapshot':
-        return AatExporter.projectCalibrationSnapshot(event, record, state);
+        return AatExporter.projectCalibrationSnapshot(event, record);
       case 'context_taint':
         return {
           timestamp: event.timestamp,
@@ -474,19 +476,49 @@ export class AatExporter {
   }
 
   /**
+   * `calibration_units` 会话事件 → AAT lifecycle 记录（M47 sidecar）。
+   *
+   * 全量事件携带 `units_by_class`；增量事件携带 `appended_by_class` 与
+   * `base_snapshot_id`。离线复核器按 base 引用还原，避免在链上重复大数组。
+   * `includeCalibrationUnits=false` 时整条记录省略（复核器如实报缺失）。
+   * @param event calibration_units 事件。
+   * @param state 投影期状态。
+   * @returns 投影；关闭单元导出时 undefined。
+   */
+  private static projectCalibrationUnits(
+    event: SessionEvent,
+    state: ProjectState,
+  ): ProjectedAat | undefined {
+    if (!state.includeCalibrationUnits) return undefined;
+    const payload = event.payload as CalibrationUnitsEvidence;
+    return {
+      timestamp: event.timestamp,
+      actionType: 'lifecycle',
+      actionDetail: {
+        event: 'calibration_units',
+        snapshot_id: payload.snapshotId,
+        base_snapshot_id: payload.baseSnapshotId,
+        mode: payload.mode,
+        ...(payload.mode === 'full'
+          ? { units_by_class: payload.unitsByClass }
+          : { appended_by_class: payload.appendedByClass }),
+      },
+      outcome: 'success',
+      recordPhase: 'pre_execution',
+    };
+  }
+
+  /**
    * `calibration_snapshot` 审计记录 → AAT lifecycle 记录（M47）。
    *
-   * 快照是「当时用了哪组校准单元」的证据本体；`includeCalibrationUnits` 为 true 时
-   * 携带完整单元，离线复核器才能重算阈值。false 时只写摘要与元数据（复核器如实报缺失）。
+   * 快照只记录元数据；单元本体在同快照 id 的 `calibration_units` 事件里。
    * @param event audit 事件。
    * @param record 校准快照记录。
-   * @param state 投影期状态。
    * @returns 投影。
    */
   private static projectCalibrationSnapshot(
     event: SessionEvent,
     record: AuditCalibrationSnapshotRecord,
-    state: ProjectState,
   ): ProjectedAat {
     return {
       timestamp: event.timestamp,
@@ -500,8 +532,7 @@ export class AatExporter {
         digest: record.digest,
         global_digest: record.globalDigest,
         threshold: record.threshold,
-        unit_count: record.units.length,
-        ...(state.includeCalibrationUnits ? { units: record.units } : {}),
+        unit_count: record.unitCount,
       },
       outcome: 'success',
       recordPhase: 'pre_execution',
@@ -540,6 +571,14 @@ export class AatExporter {
                 class_digest: record.conformal.classDigest,
                 calibration_snapshot_id: record.conformal.calibrationSnapshotId,
                 unit_count: record.conformal.unitCount,
+                risk_features: {
+                  tool_name: record.conformal.riskFeatures.toolName,
+                  arg_keys: record.conformal.riskFeatures.argKeys,
+                  intent_kind: record.conformal.riskFeatures.intentKind,
+                  intent_risk: record.conformal.riskFeatures.intentRisk,
+                  mutating: record.conformal.riskFeatures.mutating,
+                },
+                risk_model_digest: record.conformal.riskModelDigest,
               },
             }
           : {}),

@@ -132,6 +132,18 @@ export class AutonomyCalibrator {
   }
 
   /**
+   * 取三类校准单元副本（M47：全类摘要与类摘要都由它重算）。
+   * @returns 按 `CALIBRATION_CLASSES` 固定序的三类单元。
+   */
+  public unitsSnapshot(): Readonly<Record<CalibrationEffectClass, readonly CalibrationUnit[]>> {
+    const out = {} as Record<CalibrationEffectClass, readonly CalibrationUnit[]>;
+    for (const effectClass of CALIBRATION_CLASSES) {
+      out[effectClass] = [...(this.units.get(effectClass) ?? [])];
+    }
+    return out;
+  }
+
+  /**
    * 取某效果类的校准单元摘要（M47 单类重算口径）。
    * @param effectClass 效果类。
    * @returns `SHA-256(JCS(units))`；空类为 64 个 `0`。

@@ -20,12 +20,18 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
-import type { ToolIntentKind, ToolIntentRisk } from './toolIntentPolicy.ts';
+import type {
+  RiskFeatures,
+  ToolIntentKind,
+  ToolIntentRisk,
+} from '../../contracts/ports/security/toolIntent.ts';
 import { MUTATING_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { ToolIntentPolicy } from './toolIntentPolicy.ts';
+import { Jcs } from '../receipts/jcs.ts';
 
 /** 出厂权重（defaults/kernel/riskScorer.json 的形状）。 */
 interface RiskScorerWeights {
@@ -63,23 +69,58 @@ export class ToolRiskScorer {
    * @returns 共形分数。
    */
   public static score(request: ApprovalRequest): number {
+    return ToolRiskScorer.scoreOf(ToolRiskScorer.featuresOf(request));
+  }
+
+  /**
+   * 从审批请求提取风险特征（M47：AAT 保存这组输入，离线可重算分数）。
+   * @param request 审批请求（工具名 + 参数）。
+   * @returns 特征向量。
+   */
+  public static featuresOf(request: ApprovalRequest): RiskFeatures {
     const intent = ToolIntentPolicy.classify({
       id: 'risk-score',
       name: request.toolName,
       arguments: request.args ?? {},
     });
-    const kindWeight = WEIGHTS.kindWeights[intent.kind] ?? WEIGHTS.kindWeights['unknown']!;
-    const riskAdder = WEIGHTS.riskAdder[intent.risk] ?? WEIGHTS.riskAdder['medium']!;
-    // MUTATING_TOOL_NAMES 是 ToolName 严格联合集合；审批面的 toolName 是开放 string
-    // （插件/远端工具）——按字符串视图判定，未登记工具名自然不命中。
-    const mutating = (MUTATING_TOOL_NAMES as ReadonlySet<string>).has(request.toolName)
-      ? WEIGHTS.mutating
-      : 0;
     const argKeys = request.args === undefined ? 0 : Object.keys(request.args).length;
+    return {
+      toolName: request.toolName,
+      argKeys,
+      intentKind: intent.kind,
+      intentRisk: intent.risk,
+      // MUTATING_TOOL_NAMES 是 ToolName 严格联合集合；审批面的 toolName 是开放 string
+      // （插件/远端工具）——按字符串视图判定，未登记工具名自然不命中。
+      mutating: (MUTATING_TOOL_NAMES as ReadonlySet<string>).has(request.toolName),
+    };
+  }
+
+  /**
+   * 用同一权重公式把特征向量还原为风险分。
+   * @param features 特征向量（AAT 记录/内核运行时同源）。
+   * @returns 共形分数。
+   */
+  public static scoreOf(features: RiskFeatures): number {
+    const kindWeight =
+      WEIGHTS.kindWeights[features.intentKind] ?? WEIGHTS.kindWeights['unknown']!;
+    const riskAdder =
+      WEIGHTS.riskAdder[features.intentRisk] ?? WEIGHTS.riskAdder['medium']!;
+    const mutating = features.mutating ? WEIGHTS.mutating : 0;
     const breadth =
-      (Math.min(argKeys, WEIGHTS.argsBreadthMaxKeys) / WEIGHTS.argsBreadthMaxKeys) *
+      (Math.min(features.argKeys, WEIGHTS.argsBreadthMaxKeys) / WEIGHTS.argsBreadthMaxKeys) *
       WEIGHTS.argsBreadth;
     const score = WEIGHTS.base + kindWeight + riskAdder + mutating + breadth;
     return Math.min(1, Math.max(0, score));
+  }
+
+  /**
+   * 风险权重模型摘要：`SHA-256(JCS(WEIGHTS))`。
+   *
+   * 离线复核器比对它：权重文件变化后旧证据不再静默「重算通过」，
+   * 而是显式报 `CONFORMAL_RISK_MODEL_MISMATCH`（fail-closed）。
+   * @returns 小写十六进制摘要。
+   */
+  public static modelDigest(): string {
+    return createHash('sha256').update(Jcs.serialize(WEIGHTS), 'utf8').digest('hex');
   }
 }

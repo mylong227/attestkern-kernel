@@ -93,6 +93,18 @@ test('风险分：确定性 + 夹取 [0,1] + 权重来自 defaults', () => {
   assert.ok(shell >= 0 && shell <= 1);
 });
 
+test('风险特征：featuresOf/scoreOf 与 score 同源，模型摘要稳定', () => {
+  const request = requestOf('shell', { command: 'ls' });
+  const features = ToolRiskScorer.featuresOf(request);
+  assert.equal(features.toolName, 'shell');
+  assert.equal(features.argKeys, 1);
+  assert.equal(features.intentKind, 'exec');
+  assert.equal(features.mutating, true);
+  assert.equal(ToolRiskScorer.scoreOf(features), ToolRiskScorer.score(request));
+  assert.match(ToolRiskScorer.modelDigest(), /^[0-9a-f]{64}$/u);
+  assert.equal(ToolRiskScorer.modelDigest(), ToolRiskScorer.modelDigest(), '模型摘要确定性');
+});
+
 test('配置校验：未知键/α 越界/非法 minCalibration 拒绝；合法段通过；resolve 出厂回落', () => {
   const cfg = (section: unknown): unknown => ({ calibratedAutonomy: section });
   assert.match(

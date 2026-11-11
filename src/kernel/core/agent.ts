@@ -28,6 +28,7 @@ import type { CompletionGate } from '../../contracts/ports/runtime/completionGat
 import { AgentLimits } from './agentLimits.ts';
 import type { AgentPort, AgentResult } from '../../contracts/ports/runtime/agent.ts';
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
+import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import type { ReasoningEffort } from '../util/reasoningBudget.ts';
 import { AgentCompactor } from './agentCompactor.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
@@ -83,6 +84,8 @@ export class Agent implements AgentPort {
    * 估算 vs 实际）与 `ContextCompactor`（按 factor 修正自动窗口阈值）。
    */
   private readonly calibration = new TokenEstimatorCalibrator();
+  /** 校准单元 sidecar 增量状态（M47；会话级，跨回合保留基线）。 */
+  private readonly calibrationUnitsJournal = new CalibrationUnitsJournal();
   /**
    * 长时程协议协调器（P0-2/P1-2，2026-10-24）：复杂任务开场 ensure 状态件并注入极简 primer，
    * 回合末把进度追加到 `.omniharness/tasks/<slug>/progress.md`，完成闸门外层补一道收尾检查清单。
@@ -582,6 +585,7 @@ export class Agent implements AgentPort {
         ? {
             calibration: this.runtime.config.calibratedApproval,
             conformalEvidence: this.runtime.config.calibratedApproval,
+            calibrationUnitsJournal: this.calibrationUnitsJournal,
           }
         : {}),
       fragments: this.runtime.config.fragments,

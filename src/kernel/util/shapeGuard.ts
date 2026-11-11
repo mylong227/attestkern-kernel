@@ -46,6 +46,11 @@ export class Shape {
     return typeof value === 'number' && Number.isFinite(value);
   }
 
+  /** 布尔。 */
+  public static isBoolean(value: unknown): value is boolean {
+    return typeof value === 'boolean';
+  }
+
   /** 整数（类型 + 整性）。 */
   public static isInteger(value: unknown): value is number {
     return typeof value === 'number' && Number.isInteger(value);

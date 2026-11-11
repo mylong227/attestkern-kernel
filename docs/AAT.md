@@ -70,7 +70,8 @@ if (!structural.ok || !conformal.ok) console.error([...structural.problems, ...c
 | `audit.kind=decision` | `decision` | `pre_execution` | `decision_id`, `tool_name`, `request_digest`, `policy_ref`, `result` |
 | `audit.kind=approval` | `escalation` | `pre_execution` | `approval_id`, `phase`, `result`, `by` |
 | `audit.kind=delegation` | `delegation` | `pre_execution` | `parent_agent_id`, `child_agent_id`, `scope_digest` |
-| `audit.kind=calibration_snapshot` | `lifecycle` | `pre_execution` | `event=calibration_snapshot`, `snapshot_id`, `effect_class`, `alpha`, `min_calibration`, `digest`, `global_digest`, `threshold`, `unit_count`, `units` |
+| `calibration_units`（sidecar 事件） | `lifecycle` | `pre_execution` | `event=calibration_units`, `snapshot_id`, `base_snapshot_id`, `mode`, `units_by_class` / `appended_by_class` |
+| `audit.kind=calibration_snapshot` | `lifecycle` | `pre_execution` | `event=calibration_snapshot`, `snapshot_id`, `effect_class`, `alpha`, `min_calibration`, `digest`, `global_digest`, `threshold`, `unit_count` |
 | `tool_call` | `tool_call` | `pre_execution` | `tool_name`, `parameters_hash`, `authorization_record_id` |
 | `tool_result` | `tool_response` | `post_execution` | `response_hash`, `parent_call_id` |
 | `question` | `escalation` | `pre_execution` | `questions` |
@@ -104,38 +105,49 @@ tool_call / tool_result                                              ← 只有 
 
 ## 6. 共形放行证据（M47）
 
-M45 的统计放行（校准充分且风险分低于共形阈值）会在决策记录里留下 `conformal` 块，
-并在**它之前**追加一条 `calibration_snapshot`：
+M45 的统计放行（校准充分且风险分低于共形阈值）会留下三类证据：
 
 ```text
-audit.calibration_snapshot
-  { snapshot_id, effect_class, alpha, min_calibration, units[], digest,
-    global_digest, threshold }
+calibration_units（sidecar 事件，不进审计链）
+  full : { event, snapshot_id, base_snapshot_id: null, mode: 'full',
+           units_by_class: { READ_ONLY[], STATE_MUTATING[], PRIVILEGED_ACTUATE[] } }
+  delta: { event, snapshot_id, base_snapshot_id, mode: 'delta',
+           appended_by_class: { <class>: [...] } }
+audit.calibration_snapshot（小元数据）
+  { snapshot_id, effect_class, alpha, min_calibration, unit_count,
+    digest, global_digest, threshold }
 audit.decision (evaluator_id = tool-gate+conformal)
-  { ..., conformal: { alpha, threshold, risk_score, effect_class,
-                      calibration_digest, class_digest,
-                      calibration_snapshot_id, unit_count } }
+  { tool_name, conformal: { alpha, threshold, risk_score, effect_class,
+      calibration_digest, class_digest, calibration_snapshot_id, unit_count,
+      risk_features: { tool_name, arg_keys, intent_kind, intent_risk, mutating },
+      risk_model_digest } }
 ```
 
+- **为什么单元进 sidecar**：审计链每回合会被 `AuditRecorder.fromSink` 逐条重算；
+  内联大数组会让长会话的每回合成本随「快照数 × 单元数」增长。现在链上只有小元数据，
+  单元走 sidecar（首个全量 + 后续按类增量），总字节 O(基线 + 观测数)。
 - `conformal` 块只描述**审批层**的放行依据；最终结果仍看 `outcome`。若审批层被统计放行、
   随后沙箱/计划/污点拒绝，决策记录仍是 `denied` + 保留 `conformal` 块（如实记录两层语义）。
   共形放行的 `evaluator_id` 记为 `tool-gate+conformal`——表示**审批层**由共形装饰器放行，
   不是「最终执行也必然放行」；最终拒绝来源仍看 `result` / 工具结果。
 - **快照 id** = `SHA-256(JCS({effectClass, alpha, minCalibration, units, globalDigest}))`；
-  **单类摘要** = `SHA-256(JCS(units))`；`calibration_digest` 保留 M45 的全类合并摘要。
-- **离线复核**：`ConformalAatVerifier.verify(records)` 解析快照 → 重算单类摘要 →
-  用 `ConformalRiskCalibrator.threshold(units, alpha, minCalibration)` 重算 τ̂ →
-  核对 `risk_score < threshold` 与决策/快照字段一致。问题码：
+  **单类摘要** = `SHA-256(JCS(该类 units))`；`global_digest` = 三类按固定类序拼接后的
+  `SHA-256(JCS(allUnits))`——两者都可由 sidecar 单元重算。
+- **离线复核**：`ConformalAatVerifier.verify(records)` 先按 `base_snapshot_id` 还原
+  `units_by_class`，再重算单类/全类摘要、用
+  `ConformalRiskCalibrator.threshold(classUnits, alpha, minCalibration)` 重算 τ̂，
+  并用 `ToolRiskScorer.scoreOf(risk_features)` 重算 riskScore（同时比对
+  `risk_model_digest`）。问题码：
   `CONFORMAL_FIELD_INVALID` / `CONFORMAL_SNAPSHOT_MISSING` / `CONFORMAL_SNAPSHOT_MISMATCH` /
   `CONFORMAL_UNITS_MISSING` / `CONFORMAL_UNITS_INVALID` / `CONFORMAL_DIGEST_MISMATCH` /
-  `CONFORMAL_THRESHOLD_MISMATCH` / `CONFORMAL_RISK_ABOVE_THRESHOLD`。
-- **导出**：`AatExporter.build` 缺省携带快照的完整单元（包自足）；
-  `includeCalibrationUnits: false` 只写摘要（仅结构导出；复核器报 `CONFORMAL_UNITS_MISSING`）。
+  `CONFORMAL_THRESHOLD_MISMATCH` / `CONFORMAL_RISK_ABOVE_THRESHOLD` /
+  `CONFORMAL_RISK_SCORE_MISMATCH` / `CONFORMAL_RISK_MODEL_MISMATCH`。
+- **导出**：`AatExporter.build` 缺省携带 sidecar 单元（包自足）；
+  `includeCalibrationUnits: false` 省略 sidecar（仅结构导出；复核器报 `CONFORMAL_UNITS_MISSING`）。
   `kernel.exportAat` 恒携带单元并同时跑结构复核与共形复核，任一失败即拒绝落盘。
-- **边界**：快照证明「当时用了哪组单元、阈值算得对不对」，不证明可交换性前提本身；
-  `calibration_digest` / `global_digest` 是 M45 全类日志连续性的**元数据**，本复核器不重算
-  （单类 `class_digest` 才是可复算口径）；单条快照最坏体积 =
-  `AutonomyCalibrator.maxUnitsPerClass`（默认 4096）× 单元 JCS 体积。
+- **边界**：保证仍是可交换性下的边际联合率；原始 args 不进 AAT，记录的是风险分实际使用的
+  特征向量（`requestDigest` 仍绑定 args）；权重变更后旧证据报
+  `CONFORMAL_RISK_MODEL_MISMATCH`（fail-closed）；sidecar 体积随观测数线性增长，单包有上限。
 
 ## 7. 诚实边界
 **证明**：记录在执行前存在、链未被改、决策绑定策略快照、动作可回指决策；

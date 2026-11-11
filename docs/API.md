@@ -381,18 +381,20 @@ AatExporter.verify(aat.records, { requirePrincipal: true });
 - `records` 是 AAT -09 的可实现子集（decision / escalation / delegation / lifecycle / tool_call /
   tool_response），字段映射见 [AAT.md](AAT.md)。
 - **M47 共形证据**：M45 统计放行的 `decision.action_detail.conformal` 携带
-  α / 阈值 / 风险分 / 效果类 / 校准摘要 / 快照 id；链上先有一条
-  `lifecycle(event=calibration_snapshot)` 携带该类完整校准单元。离线复核：
+  α / 阈值 / 风险分 / 效果类 / 单类与全类摘要 / 快照 id / 风险特征 / 权重模型摘要。
+  链上先有一条 `lifecycle(event=calibration_snapshot)`（小元数据）；单元本体走
+  `lifecycle(event=calibration_units)` sidecar（首个全量 + 后续按类增量）。离线复核：
   ```ts
   import { ConformalAatVerifier } from '@omniharness/kernel/receipts';
-  const verdict = ConformalAatVerifier.verify(aat.records); // 重算 τ̂ + 核对 riskScore
+  const verdict = ConformalAatVerifier.verify(aat.records);
+  // 还原 unitsByClass → 重算单类/全类摘要 + τ̂ + ToolRiskScorer.scoreOf(risk_features)
   ```
-  `AatExporter.build(events, { includeCalibrationUnits: false })` 可只导出摘要
+  `AatExporter.build(events, { includeCalibrationUnits: false })` 可省略 sidecar
   （仅结构导出；复核器会如实报 `CONFORMAL_UNITS_MISSING`，`kernel.exportAat` 不接受该模式）。
   `kernel.exportAat` 已同时跑结构复核与共形复核，任一失败即拒绝落盘。
-- 诚实边界：覆盖 record phase / decision / principal / 链式哈希 / session hash；未覆盖
-  tombstone 内容擦除、后量子签名、硬件证明、闭源模型决策可复现；共形保证的可交换性前提
-  仍由 M45 边界承担（M47 只证明阈值可复算）。
+- 诚实边界：覆盖 record phase / decision / principal / 链式哈希 / session hash；
+  未覆盖 tombstone 内容擦除、后量子签名、硬件证明、闭源模型决策可复现；
+  共形保证的可交换性前提仍由 M45 边界承担（M47 让阈值/摘要/风险分可复算，不证明前提本身）。
 
 ### 1.14 CTA / 效果日志配置（M33 / M34）
 

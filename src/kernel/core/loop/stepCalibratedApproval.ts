@@ -77,7 +77,7 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
     });
     const calibrated = this.calibrator.thresholdFor(effectClass);
     if (calibrated.calibrated && riskScore < calibrated.threshold) {
-      const units = this.calibrator.unitsOf(effectClass);
+      const unitsByClass = this.calibrator.unitsSnapshot();
       const evidence: ConformalDecisionEvidence = {
         sessionId: request.sessionId,
         toolCallId: request.callId ?? '',
@@ -88,9 +88,11 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
         alpha: this.calibrator.alphaOf(effectClass),
         calibrationDigest: this.calibrator.snapshot().digest,
         classDigest: this.calibrator.classDigestOf(effectClass),
-        unitCount: units.length,
+        unitCount: unitsByClass[effectClass].length,
         minCalibration: this.calibrator.minCalibrationOf(),
-        units,
+        unitsByClass,
+        riskFeatures: ToolRiskScorer.featuresOf(request),
+        riskModelDigest: ToolRiskScorer.modelDigest(),
       };
       const remembered = this.remember(evidence);
       if (remembered === 'overflow') {

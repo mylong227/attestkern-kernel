@@ -9,6 +9,7 @@
  */
 import type { CalibrationUnit } from './calibrationUnit.ts';
 import type { ToolEffectClass } from './contextTaint.ts';
+import type { RiskFeatures } from './toolIntent.ts';
 
 /** 一次共形放行的完整证据（决策字段 + 可重算阈值所需的单元）。 */
 export interface ConformalDecisionEvidence {
@@ -34,8 +35,12 @@ export interface ConformalDecisionEvidence {
   readonly unitCount: number;
   /** 最少校准单元数（离线复核的下界）。 */
   readonly minCalibration: number;
-  /** 放行瞬间该类校准单元（快照本体）。 */
-  readonly units: readonly CalibrationUnit[];
+  /** 放行瞬间三类校准单元（全类摘要与类摘要都由它可重算）。 */
+  readonly unitsByClass: Readonly<Record<ToolEffectClass, readonly CalibrationUnit[]>>;
+  /** 风险分实际使用的特征向量（离线重算 riskScore）。 */
+  readonly riskFeatures: RiskFeatures;
+  /** 风险权重模型摘要（权重文件变化时旧证据不可复核，fail-closed）。 */
+  readonly riskModelDigest: string;
 }
 
 /**

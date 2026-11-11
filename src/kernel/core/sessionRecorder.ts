@@ -2,6 +2,7 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
+import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import type {
@@ -168,6 +169,15 @@ export class SessionRecorder {
    */
   public audit(payload: AuditEventPayload): SessionEvent {
     return this.record(eventFactory.audit(this.sid, payload));
+  }
+
+  /**
+   * 记录一条校准单元 sidecar 事件（M47）：全量/增量单元，不进模型上下文。
+   * @param payload 单元证据。
+   * @returns 落盘并广播后的 calibration_units 事件。
+   */
+  public calibrationUnits(payload: CalibrationUnitsEvidence): SessionEvent {
+    return this.record(eventFactory.calibrationUnits(this.sid, payload));
   }
 
   /**

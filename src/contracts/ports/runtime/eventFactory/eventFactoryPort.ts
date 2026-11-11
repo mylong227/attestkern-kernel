@@ -1,6 +1,7 @@
 import type { SessionEvent } from '../event.ts';
 import type { RunManifest } from '../runManifest.ts';
 import type { TodoSnapshotEntry } from './todoSnapshotEntry.ts';
+import type { CalibrationUnitsEvidence } from '../../receipts/calibrationUnits.ts';
 import type {
   ImageContent,
   FileAttachment,
@@ -71,5 +72,10 @@ export interface EventFactoryPort {
     workspace: string,
     model?: string,
     manifest?: RunManifest,
+  ): SessionEvent;
+  /** 校准单元 sidecar 事件（M47）。 */
+  calibrationUnits(
+    sessionId: string,
+    payload: CalibrationUnitsEvidence,
   ): SessionEvent;
 }

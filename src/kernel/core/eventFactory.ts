@@ -9,6 +9,7 @@ import type { EventFactoryPort } from '../../contracts/ports/runtime/eventFactor
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
 import type { TodoStatus } from '../../contracts/ports/runtime/todo.ts';
 import type { AuditEventPayload } from '../../contracts/ports/receipts/auditRecord.ts';
+import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits.ts';
 import { Id } from '../util/id.ts';
 
 /**
@@ -270,6 +271,21 @@ export class EventFactory implements EventFactoryPort {
    */
   public audit(sessionId: string, payload: AuditEventPayload): SessionEvent {
     return this.base(sessionId, 'audit', payload);
+  }
+
+  /**
+   * 构造一条校准单元 sidecar 事件（M47）。
+   *
+   * 不投影进模型上下文；只供 AAT 导出/离线复核解析快照单元。
+   * @param sessionId 事件归属的会话 ID。
+   * @param payload 全量/增量单元证据。
+   * @returns 结构完整的 calibration_units 事件。
+   */
+  public calibrationUnits(
+    sessionId: string,
+    payload: CalibrationUnitsEvidence,
+  ): SessionEvent {
+    return this.base(sessionId, 'calibration_units', payload);
   }
 
   /**

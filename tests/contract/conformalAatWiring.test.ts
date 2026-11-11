@@ -67,6 +67,7 @@ test('m47-wiring：共形放行进入 AAT，导出包可离线重算', async () 
   });
   try {
     const result = await kernel.runTask('先读一次高广度文件，再读一次普通文件');
+    const unitsIndex = result.events.findIndex((event) => event.type === 'calibration_units');
     const audits = result.events
       .filter((event) => event.type === 'audit')
       .map((event) => event.payload as AuditEventPayload);
@@ -75,14 +76,27 @@ test('m47-wiring：共形放行进入 AAT，导出包可离线重算', async () 
       (payload) =>
         payload.record.kind === 'decision' && payload.record.conformal !== undefined,
     );
+    assert.ok(unitsIndex >= 0, '应写 calibration_units sidecar 事件');
     assert.ok(snapshotIndex >= 0, '应写 calibration_snapshot 审计记录');
     assert.ok(decisionIndex > snapshotIndex, '快照必须先于共形决策');
+    const unitsEvent = result.events[unitsIndex]!.payload as {
+      mode: string;
+      unitsByClass?: { READ_ONLY?: readonly unknown[] };
+    };
+    assert.equal(unitsEvent.mode, 'full');
+    assert.equal(unitsEvent.unitsByClass?.READ_ONLY?.length, 1);
     const snapshot = audits[snapshotIndex]!.record;
     assert.equal(snapshot.kind, 'calibration_snapshot');
     if (snapshot.kind === 'calibration_snapshot') {
       assert.equal(snapshot.effectClass, 'READ_ONLY');
-      assert.equal(snapshot.units.length, 1);
+      assert.equal(snapshot.unitCount, 1);
       assert.equal(snapshot.alpha, 0.5);
+    }
+    const decision = audits[decisionIndex]!.record;
+    assert.equal(decision.kind, 'decision');
+    if (decision.kind === 'decision' && decision.conformal !== undefined) {
+      assert.equal(decision.conformal.riskFeatures.argKeys, 1);
+      assert.match(decision.conformal.riskModelDigest, /^[0-9a-f]{64}$/u);
     }
 
     const built = AatExporter.build(result.events, {

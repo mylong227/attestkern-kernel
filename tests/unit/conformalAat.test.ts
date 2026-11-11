@@ -19,6 +19,7 @@ import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroug
 import { CalibratedApprovalPort } from '../../src/kernel/core/loop/stepCalibratedApproval.ts';
 import { AutonomyCalibrator } from '../../src/kernel/security/autonomyCalibrator.ts';
 import { ConformalEvidenceBuilder } from '../../src/kernel/security/conformalEvidenceBuilder.ts';
+import { CalibrationUnitsJournal } from '../../src/kernel/security/calibrationUnitsJournal.ts';
 import { AatExporter } from '../../src/kernel/receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../../src/kernel/receipts/conformalAatVerifier.ts';
 import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
@@ -122,6 +123,15 @@ const snapshotRecord = (records: readonly AatRecord[]): AatRecord => {
   return record;
 };
 
+/** 找校准单元 sidecar 记录。 */
+const unitsRecord = (records: readonly AatRecord[]): AatRecord => {
+  const record = records.find(
+    (entry) => entry.actionType === 'lifecycle' && entry.actionDetail['event'] === 'calibration_units',
+  );
+  assert.ok(record !== undefined, '应有校准单元 sidecar 记录');
+  return record;
+};
+
 /** 深拷贝 AAT 记录（JSON 合法）。 */
 const cloneRecords = (records: readonly AatRecord[]): AatRecord[] =>
   JSON.parse(JSON.stringify(records)) as AatRecord[];
@@ -132,13 +142,23 @@ test('m47：放行先写快照后写决策，离线重算通过', async () => {
   const conformal = decision.actionDetail['conformal'] as Record<string, unknown>;
   const snapshot = snapshotRecord(decisions);
   const detail = snapshot.actionDetail;
+  const units = unitsRecord(decisions);
+  const unitsByClass = units.actionDetail['units_by_class'] as {
+    READ_ONLY: readonly unknown[];
+  };
 
   assert.equal(decision.actionDetail['evaluator_id'], 'tool-gate+conformal');
   assert.equal(conformal['effect_class'], 'READ_ONLY');
   assert.equal(conformal['unit_count'], 30);
   assert.equal(conformal['calibration_snapshot_id'], detail['snapshot_id']);
   assert.ok(Number(conformal['risk_score']) < Number(conformal['threshold']));
-  assert.equal((detail['units'] as readonly unknown[]).length, 30);
+  assert.equal(unitsByClass.READ_ONLY.length, 30);
+  assert.equal(units.actionDetail['snapshot_id'], detail['snapshot_id']);
+  assert.equal((conformal['risk_features'] as Record<string, unknown>)['arg_keys'], 1);
+  assert.match(String(conformal['risk_model_digest']), /^[0-9a-f]{64}$/u);
+  // 单元不内联进快照（审计链体积与每回合重算成本解耦）。
+  assert.equal(Object.hasOwn(detail, 'units'), false);
+  assert.equal(Object.hasOwn(detail, 'units_by_class'), false);
 
   const structural = AatExporter.verify(decisions);
   assert.equal(structural.ok, true, JSON.stringify(structural.problems));
@@ -147,10 +167,11 @@ test('m47：放行先写快照后写决策，离线重算通过', async () => {
   assert.equal(verdict.checkedDecisions, 1);
   assert.equal(verdict.snapshots, 1);
 
-  // 快照必须先于决策（链序即证据时序）。
+  // 单元 → 快照 → 决策（链序即证据时序）。
+  const unitsIndex = decisions.indexOf(units);
   const snapshotIndex = decisions.indexOf(snapshot);
   const decisionIndex = decisions.indexOf(decision);
-  assert.ok(snapshotIndex >= 0 && decisionIndex > snapshotIndex);
+  assert.ok(unitsIndex >= 0 && snapshotIndex > unitsIndex && decisionIndex > snapshotIndex);
   const events = (await runRelaxed()).events as readonly { type: string; payload: AuditEventPayload }[];
   const auditKinds = events
     .filter((event) => event.type === 'audit')
@@ -168,11 +189,16 @@ test('m47：篡改单元/摘要/阈值/α/风险分/删快照均可检出', asyn
   const snapshotIndex = decisions.findIndex(
     (record) => record.actionType === 'lifecycle' && record.actionDetail['event'] === 'calibration_snapshot',
   );
-  assert.ok(decisionIndex >= 0 && snapshotIndex >= 0);
+  const unitsIndex = decisions.findIndex(
+    (record) => record.actionType === 'lifecycle' && record.actionDetail['event'] === 'calibration_units',
+  );
+  assert.ok(decisionIndex >= 0 && snapshotIndex >= 0 && unitsIndex >= 0);
 
   const tamperSnapshotUnit = cloneRecords(decisions);
-  const units = tamperSnapshotUnit[snapshotIndex]!.actionDetail['units'] as { adverse: 0 | 1 }[];
-  units[0]!.adverse = 1;
+  const unitsByClass = tamperSnapshotUnit[unitsIndex]!.actionDetail['units_by_class'] as {
+    READ_ONLY: { adverse: 0 | 1 }[];
+  };
+  unitsByClass.READ_ONLY[0]!.adverse = 1;
   assert.ok(
     ConformalAatVerifier.verify(tamperSnapshotUnit).problems.some(
       (problem) => problem.code === 'CONFORMAL_DIGEST_MISMATCH',
@@ -227,7 +253,65 @@ test('m47：篡改单元/摘要/阈值/α/风险分/删快照均可检出', asyn
   };
   assert.ok(
     ConformalAatVerifier.verify(tamperRisk).problems.some(
+      (problem) => problem.code === 'CONFORMAL_RISK_SCORE_MISMATCH',
+    ),
+  );
+
+  // 特征与分数一致地改到阈值之上：复核通过算术核对，但必须报「风险分不低于阈值」。
+  const tamperAbove = cloneRecords(decisions);
+  const aboveDetail = tamperAbove[decisionIndex]!.actionDetail;
+  const aboveConformal = aboveDetail['conformal'] as Record<string, unknown>;
+  tamperAbove[decisionIndex] = {
+    ...tamperAbove[decisionIndex]!,
+    actionDetail: {
+      ...aboveDetail,
+      conformal: {
+        ...aboveConformal,
+        risk_score: 0.2,
+        risk_features: { ...(aboveConformal['risk_features'] as Record<string, unknown>), arg_keys: 16 },
+      },
+    },
+  };
+  assert.ok(
+    ConformalAatVerifier.verify(tamperAbove).problems.some(
       (problem) => problem.code === 'CONFORMAL_RISK_ABOVE_THRESHOLD',
+    ),
+  );
+
+  const tamperFeatures = cloneRecords(decisions);
+  const featuresDetail = tamperFeatures[decisionIndex]!.actionDetail;
+  const featuresConformal = featuresDetail['conformal'] as Record<string, unknown>;
+  tamperFeatures[decisionIndex] = {
+    ...tamperFeatures[decisionIndex]!,
+    actionDetail: {
+      ...featuresDetail,
+      conformal: {
+        ...featuresConformal,
+        risk_features: { ...(featuresConformal['risk_features'] as Record<string, unknown>), arg_keys: 16 },
+      },
+    },
+  };
+  assert.ok(
+    ConformalAatVerifier.verify(tamperFeatures).problems.some(
+      (problem) => problem.code === 'CONFORMAL_RISK_SCORE_MISMATCH',
+    ),
+  );
+
+  const tamperModel = cloneRecords(decisions);
+  const modelDetail = tamperModel[decisionIndex]!.actionDetail;
+  tamperModel[decisionIndex] = {
+    ...tamperModel[decisionIndex]!,
+    actionDetail: {
+      ...modelDetail,
+      conformal: {
+        ...(modelDetail['conformal'] as Record<string, unknown>),
+        risk_model_digest: 'f'.repeat(64),
+      },
+    },
+  };
+  assert.ok(
+    ConformalAatVerifier.verify(tamperModel).problems.some(
+      (problem) => problem.code === 'CONFORMAL_RISK_MODEL_MISMATCH',
     ),
   );
 
@@ -245,7 +329,10 @@ test('m47：非法形状/范围/越界/快照不匹配逐条报码', async () =>
   const snapshotIndex = decisions.findIndex(
     (record) => record.actionDetail['event'] === 'calibration_snapshot',
   );
-  assert.ok(decisionIndex >= 0 && snapshotIndex >= 0);
+  const unitsIndex = decisions.findIndex(
+    (record) => record.actionDetail['event'] === 'calibration_units',
+  );
+  assert.ok(decisionIndex >= 0 && snapshotIndex >= 0 && unitsIndex >= 0);
   const codesOf = (records: readonly AatRecord[]): readonly string[] =>
     ConformalAatVerifier.verify(records).problems.map((problem) => problem.code);
 
@@ -291,23 +378,31 @@ test('m47：非法形状/范围/越界/快照不匹配逐条报码', async () =>
   assert.ok(codesOf(badUnitCount).includes('CONFORMAL_UNITS_INVALID'));
 
   const badUnitScore = cloneRecords(decisions);
-  const badUnits = (badUnitScore[snapshotIndex]!.actionDetail['units'] as { score: number }[]).map(
-    (unit) => ({ ...unit }),
-  );
+  const badUnitsByClass = badUnitScore[unitsIndex]!.actionDetail['units_by_class'] as {
+    READ_ONLY: { score: number; adverse: 0 | 1 }[];
+  };
+  const badUnits = badUnitsByClass.READ_ONLY.map((unit) => ({ ...unit }));
   badUnits[0] = { ...badUnits[0]!, score: -1 };
-  badUnitScore[snapshotIndex] = {
-    ...badUnitScore[snapshotIndex]!,
-    actionDetail: { ...badUnitScore[snapshotIndex]!.actionDetail, units: badUnits },
+  badUnitScore[unitsIndex] = {
+    ...badUnitScore[unitsIndex]!,
+    actionDetail: {
+      ...badUnitScore[unitsIndex]!.actionDetail,
+      units_by_class: { ...badUnitsByClass, READ_ONLY: badUnits },
+    },
   };
   assert.ok(codesOf(badUnitScore).includes('CONFORMAL_UNITS_INVALID'));
 
   const oversizedUnits = cloneRecords(decisions);
-  oversizedUnits[snapshotIndex] = {
-    ...oversizedUnits[snapshotIndex]!,
+  const oversizedDetail = oversizedUnits[unitsIndex]!.actionDetail;
+  oversizedUnits[unitsIndex] = {
+    ...oversizedUnits[unitsIndex]!,
     actionDetail: {
-      ...oversizedUnits[snapshotIndex]!.actionDetail,
-      units: Array.from({ length: 65_537 }, () => ({ score: 0.1, adverse: 0 as const })),
-      unit_count: 65_537,
+      ...oversizedDetail,
+      units_by_class: {
+        READ_ONLY: Array.from({ length: 65_537 }, () => ({ score: 0.1, adverse: 0 as const })),
+        STATE_MUTATING: [],
+        PRIVILEGED_ACTUATE: [],
+      },
     },
   };
   assert.ok(codesOf(oversizedUnits).includes('CONFORMAL_UNITS_INVALID'));
@@ -320,9 +415,25 @@ test('m47：非法形状/范围/越界/快照不匹配逐条报码', async () =>
   assert.ok(codesOf(tooFewUnits).includes('CONFORMAL_FIELD_INVALID'));
 
   const badSnapshotId = cloneRecords(decisions);
+  const fakeId = 'f'.repeat(64);
   badSnapshotId[snapshotIndex] = {
     ...badSnapshotId[snapshotIndex]!,
-    actionDetail: { ...badSnapshotId[snapshotIndex]!.actionDetail, snapshot_id: 'f'.repeat(64) },
+    actionDetail: { ...badSnapshotId[snapshotIndex]!.actionDetail, snapshot_id: fakeId },
+  };
+  badSnapshotId[unitsIndex] = {
+    ...badSnapshotId[unitsIndex]!,
+    actionDetail: { ...badSnapshotId[unitsIndex]!.actionDetail, snapshot_id: fakeId },
+  };
+  const relabelDecision = badSnapshotId[decisionIndex]!.actionDetail;
+  badSnapshotId[decisionIndex] = {
+    ...badSnapshotId[decisionIndex]!,
+    actionDetail: {
+      ...relabelDecision,
+      conformal: {
+        ...(relabelDecision['conformal'] as Record<string, unknown>),
+        calibration_snapshot_id: fakeId,
+      },
+    },
   };
   assert.ok(codesOf(badSnapshotId).includes('CONFORMAL_SNAPSHOT_MISMATCH'));
 
@@ -372,6 +483,73 @@ test('m47：非法形状/范围/越界/快照不匹配逐条报码', async () =>
     },
   };
   assert.ok(codesOf(badClass).includes('CONFORMAL_SNAPSHOT_MISMATCH'));
+});
+
+test('m47：unit sidecar 全量+增量，全类摘要可重算', async () => {
+  const sessionId = 'sess-delta';
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), sessionId);
+  recorder.sessionMeta('/workspace', 'mock');
+  const inner = new CountingApproval('deny');
+  const calibrator = new AutonomyCalibrator(
+    { READ_ONLY: { alpha: 0.5 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
+    1,
+  );
+  const port = new CalibratedApprovalPort(inner, { calibrator });
+  seedReadOnly(port, 30);
+  // 另一类也有单元：全类摘要必须覆盖它，不能只算当前类。
+  port.observeCall({ id: 'shell-seed', name: 'shell', arguments: {} }, 0);
+  const journal = new CalibrationUnitsJournal();
+  const deps = {
+    approvals: port,
+    sandbox: new PassthroughSandbox(),
+    recorder,
+    sessionId,
+    auditRecords: true,
+    policySnapshotHash: 'a'.repeat(64),
+    tools: new ReadToolPort(),
+    calibration: port,
+    conformalEvidence: port,
+    calibrationUnitsJournal: journal,
+  } as unknown as StepRunnerDeps;
+  const executor = new StepToolExecutor(deps);
+  await executor.run(
+    [{ id: 'call-1', name: 'read_file', arguments: { path: 'a.txt' } }],
+    { sessionId, workspaceRoot: '' },
+  );
+  await executor.run(
+    [{ id: 'call-2', name: 'read_file', arguments: { path: 'a.txt' } }],
+    { sessionId, workspaceRoot: '' },
+  );
+
+  const built = AatExporter.build(recorder.allEvents(), {
+    agentId: 'urn:agent:test',
+    agentVersion: '0.1.0',
+    principal: 'user:alice',
+    trustLevel: 'L1',
+    idFactory: (() => {
+      let sequence = 0;
+      return () => `delta-${String(sequence++)}`;
+    })(),
+    now: new Date(Date.now() + 60_000),
+  });
+  const unitsEvents = built.records.filter(
+    (record) => record.actionDetail['event'] === 'calibration_units',
+  );
+  assert.equal(unitsEvents.length, 2);
+  assert.equal(unitsEvents[0]?.actionDetail['mode'], 'full');
+  assert.equal(unitsEvents[1]?.actionDetail['mode'], 'delta');
+  const fullUnits = unitsEvents[0]?.actionDetail['units_by_class'] as {
+    PRIVILEGED_ACTUATE: readonly unknown[];
+  };
+  assert.equal(fullUnits.PRIVILEGED_ACTUATE.length, 1);
+  const appended = unitsEvents[1]?.actionDetail['appended_by_class'] as {
+    READ_ONLY?: readonly unknown[];
+  };
+  assert.equal(appended.READ_ONLY?.length, 1);
+
+  const verdict = ConformalAatVerifier.verify(built.records);
+  assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
+  assert.equal(verdict.checkedDecisions, 2);
 });
 
 test('m47：快照 id 绑定全类摘要（跨类变化不得复用旧快照）', () => {

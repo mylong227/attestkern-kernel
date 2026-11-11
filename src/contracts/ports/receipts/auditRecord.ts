@@ -4,7 +4,7 @@ import type {
   TaintLevel,
   ToolEffectClass,
 } from '../security/contextTaint.ts';
-import type { CalibrationUnit } from '../security/calibrationUnit.ts';
+import type { RiskFeatures } from '../security/toolIntent.ts';
 
 /** 审计记录种类（本仓内部链；AAT 导出时映射为 action_type / lifecycle event）。 */
 export type AuditRecordKind =
@@ -56,9 +56,18 @@ export interface ConformalDecisionRecord {
   readonly calibrationSnapshotId: string;
   /** 该类校准单元数。 */
   readonly unitCount: number;
+  /** 风险分实际使用的特征向量（M47：离线重算 riskScore）。 */
+  readonly riskFeatures: RiskFeatures;
+  /** 风险权重模型摘要（权重文件变化时复核 fail-closed）。 */
+  readonly riskModelDigest: string;
 }
 
-/** 校准快照记录（M47）：放行瞬间该效果类的完整校准单元，供离线重算阈值。 */
+/**
+ * 校准快照记录（M47）：只放**小元数据**，单元本体在 `calibration_units` 会话事件里。
+ *
+ * 快照 id 绑定类单元 + α + 最小校准量 + 全类摘要；审计链不哈希单元数组，
+ * 因此每回合 `AuditRecorder.fromSink` 的成本与校准集大小无关。
+ */
 export interface AuditCalibrationSnapshotRecord {
   readonly kind: 'calibration_snapshot';
   readonly at: string;
@@ -68,11 +77,11 @@ export interface AuditCalibrationSnapshotRecord {
   readonly alpha: number;
   /** 最少校准单元数（复核下界）。 */
   readonly minCalibration: number;
-  /** 该类校准单元（顺序 = 吸收序）。 */
-  readonly units: readonly CalibrationUnit[];
-  /** 单元摘要 = SHA-256(JCS(units))。 */
+  /** 该类校准单元数（单元本体见 `calibration_units` 事件）。 */
+  readonly unitCount: number;
+  /** 该类单元摘要 = SHA-256(JCS(该类 units))。 */
   readonly digest: string;
-  /** 全类合并摘要 = `AutonomyCalibrator.snapshot().digest`。 */
+  /** 全类合并摘要 = `AutonomyCalibrator.snapshot().digest`（可由 unitsByClass 重算）。 */
   readonly globalDigest: string;
   /** 该快照算出的阈值（与决策阈值互相印证）。 */
   readonly threshold: number;
