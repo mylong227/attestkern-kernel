@@ -1,8 +1,20 @@
-## 0.1.0-alpha.16 — 2026-11-08（巡检闭环：AG-UI 公开 / 协议判据 / 账实收敛，未 npm publish）
+## 0.1.0-alpha.17 — 2026-11-11（复核闭环补丁：27 条发现全闭环 + 判据缺口清零，未 npm publish）
 
-> 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
+> 详见 [docs/AUDIT-2026-11-11-R2.md](docs/AUDIT-2026-11-11-R2.md)。本版不改变公共导出名
+> （cross-repo 承诺面仍 1,185），只改行为正确性、端口签名与判据；应用侧需按
+> `kernel:vendor` 重新 vendor（端口签名变化见下）。
 
-### Fixed（2026-11-11：全分区独立复核第二轮——剩余 14 条全部闭环，同版未发布）
+### Changed（端口签名，应用侧需同步）
+
+- `ToolGatePort.setApprovalObserver(sessionId, observer)`：按会话注册并返回反注册函数
+  （共享门禁不再串会话审批审计）；
+- `TurnDiffTrackerPort` 全部方法首参为 `sessionId`（runtime 级单实例按会话分区）；
+- `RbacPolicyOptions.toolCatalog` 支持 `() => readonly string[]` 提供器；
+- `ShellProcessRunner` 增加可选构造参数 `killTree`（缺省行为不变）；
+- `CompactionStateAudit` 的分段标记改为 `CompactionReconstructor` 同一真源
+  （删除已退役 8 段模板与对应 8 个文案键）。
+
+### Fixed（全分区独立复核第二轮——剩余 14 条全部闭环）
 
 > 台账见 [docs/AUDIT-2026-11-11-R2.md](docs/AUDIT-2026-11-11-R2.md)。
 
@@ -16,13 +28,10 @@
   profile 用户级查找跟随注入的 `userHomedir`；bundle 补丁别名键落规范键（不再静默丢弃）；
   空白数值 env 不再变 0 关掉 `maxSteps`（数值项只收十进制字面量，非法启动即报错）；
   SessionGc 跨目录不再提前 `break`（主目录超龄会话会真的删）+ 先删 sidecar（半删除不再留
-  不可见残骸）；压缩结构审计改用重建器分段标记（退役 8 段模板与 8 个死文案键删除，影子信号
-  不再每次误报）；子代理抛错仍保留真实 sessionId/轨迹并进父子树；`tool.errors` 不再把策略拒绝
-  与非零退出计成工具失败。
+  不可见残骸）；压缩结构审计改用重建器分段标记（影子信号不再每次误报）；子代理抛错仍保留
+  真实 sessionId/轨迹并进父子树；`tool.errors` 不再把策略拒绝与非零退出计成工具失败。
 
-### Fixed（2026-11-11：全分区独立复核，P0 3/3 + P1 3/6 + P2 6/16 + P3 2/2 已闭环，同版未发布）
-
-> 盘点与未闭环清单（含 file:line、修法、恢复路径）见 [docs/AUDIT-2026-11-11-R2.md](docs/AUDIT-2026-11-11-R2.md)。
+### Fixed（全分区独立复核，P0 3/3 + 高价值 P1/P2 闭环）
 
 - **P0 MCP HTTP 来源校验**：无令牌时 `guard.enabled && guard.verify(...)` 把 Host/Origin 两道防线一起
   短路（DNS rebinding / 任意网页可驱动本机 MCP）；改为恒调用 `verify`，令牌环节才看 `enabled`。
@@ -33,16 +42,18 @@
 - **P0 回滚后审计链断裂**：`AuditRecorder` 在事件日志被 `checkpoint rollback` 截断后仍用旧链尾
   ⇒ 下一次 resume 必抛 `AUDIT_CHAIN_ERROR`（会话永久不可续）；记录器改为按事件总数探测漂移、
   合法截断后重放自愈（坏链照旧 fail-closed）。
-- **P1 补丁应用器两处**：末尾终止换行被当成「空上下文行」⇒ 文件中间的 hunk 必然报上下文不匹配
-  （git 输出/模型默认补丁全中招）；新增行不继承目标文件行尾 ⇒ CRLF 文件被注入 LF 行、CRLF 补丁的
-  `+++` 头解析出带 `\r` 的路径。现按目标文件主流行尾写回并归一补丁行尾。
+- **P1 补丁应用器两处**：末尾终止换行被当成「空上下文行」⇒ 文件中间的 hunk 必然报上下文不匹配；
+  新增行不继承目标文件行尾 ⇒ CRLF 文件被注入 LF 行、CRLF 补丁的 `+++` 头解析出带 `\r` 的路径。
 - **P1 晋升台账 seq 不受保护**：`seq` 不在哈希正文且 verify 不比序号 ⇒ 改号后 `rollback(N)` 会还原
   更晚的快照；`checkEntry` 增加序号连续性校验（不改哈希域，旧台账不失效）。
-- **P2**：Windows 大小写使 shell 改动失效逻辑恒不命中（陈旧读守卫失效）；崩溃半截行吞掉下一条
-  记忆；shell 输出超限后每块都再树杀（taskkill 风暴）；共形证据增量保留态平方放大（离线复核
-  DoS，加保留态预算）；畸形系谱证书抛 TypeError；`signatureChecked` 把「没查」说成「查过」；
-  warn 模式越预算后每次调用都回调；`style:check` 换 AST 口径并覆盖 tests/examples（修掉 3 处真实
-  `function` 声明，字符串/行尾注释不再误报）。
+- **P2**：Windows 大小写使 shell 改动失效逻辑恒不命中；崩溃半截行吞掉下一条记忆；shell 输出超限
+  后每块都再树杀（taskkill 风暴）；共形证据增量保留态平方放大（离线复核 DoS）；畸形系谱证书抛
+  TypeError；`signatureChecked` 把「没查」说成「查过」；warn 模式越预算后每次调用都回调；
+  `style:check` 换 AST 口径并覆盖 tests/examples（修掉 3 处真实 `function` 声明）。
+
+## 0.1.0-alpha.16 — 2026-11-08（巡检闭环：AG-UI 公开 / 协议判据 / 账实收敛，未 npm publish）
+
+> 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
 
 ### Added（2026-11-11：M45 校准自主性 / M46 GK 严格界 / M47 共形决策自证——能力升级，同版未发布）
 
