@@ -2,6 +2,24 @@
 
 > 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
 
+### Fixed（2026-11-11：全分区独立复核第二轮——剩余 14 条全部闭环，同版未发布）
+
+> 台账见 [docs/AUDIT-2026-11-11-R2.md](docs/AUDIT-2026-11-11-R2.md)。
+
+- **P1 会话隔离三件套**：`ToolGatePort.setApprovalObserver` 改为按会话注册（共享门禁不再把 A 的
+  审批证据写进 B 的审计链）；`TurnDiffTrackerPort` 全部方法带 `sessionId`（并发会话不再互相
+  `reset` 基线/串 `turn_diff`）；`resume/fork` 占位期即持有取消令牌（加载存档时按 Stop 不再无效）。
+- **P1 取消边界**：`StepCancellation.throwIfCancelled` 收敛为单一实现，回合起点/步边界/护栏每次
+  尝试/门禁与 CTA 之后/scheduler 每次派发都会先验；取消后**不再启动工具、不再派发排队调用**，
+  兜底摘要阶段的取消也上抛（不再被吞成「正常截断」）。
+- **P2**：RBAC 工具目录支持提供器（MCP/插件晚注册工具立刻可用，不再永久 `tool-not-registered`）；
+  profile 用户级查找跟随注入的 `userHomedir`；bundle 补丁别名键落规范键（不再静默丢弃）；
+  空白数值 env 不再变 0 关掉 `maxSteps`（数值项只收十进制字面量，非法启动即报错）；
+  SessionGc 跨目录不再提前 `break`（主目录超龄会话会真的删）+ 先删 sidecar（半删除不再留
+  不可见残骸）；压缩结构审计改用重建器分段标记（退役 8 段模板与 8 个死文案键删除，影子信号
+  不再每次误报）；子代理抛错仍保留真实 sessionId/轨迹并进父子树；`tool.errors` 不再把策略拒绝
+  与非零退出计成工具失败。
+
 ### Fixed（2026-11-11：全分区独立复核，P0 3/3 + P1 3/6 + P2 6/16 + P3 2/2 已闭环，同版未发布）
 
 > 盘点与未闭环清单（含 file:line、修法、恢复路径）见 [docs/AUDIT-2026-11-11-R2.md](docs/AUDIT-2026-11-11-R2.md)。

@@ -55,9 +55,13 @@ export interface RoleSpec {
 export interface RbacPolicyOptions {
   /**
    * 工具清单（用于判定"是否已登记"与"哪些是写类"）。
-   * 缺省取 `TOOL_NAMES` 的全部登记项——**不读**运行时端口（策略不得依赖运行时状态）。
+   *
+   * 可以给静态数组，也可以给**提供器**（每次裁决时求值）。为什么需要提供器
+   * （2026-11-11 审计 P2）：MCP / 插件 / 宿主动态注册的工具在 `Runtime.createRuntime`
+   * **之后**才进注册表，构造期快照会把它们永久判成「未登记」（连 admin 的 `*` 也救不回）。
+   * 缺省取 `TOOL_NAMES` 的全部登记项（静态，不依赖运行时状态）。
    */
-  readonly toolCatalog?: readonly string[] | undefined;
+  readonly toolCatalog?: readonly string[] | (() => readonly string[]) | undefined;
   /** 角色表覆盖（缺省内建三角色；给出即**整体替换**，避免"半覆盖"产生难以推理的混合语义）。 */
   readonly roles?: Readonly<Record<RoleName, RoleSpec>> | undefined;
 }
@@ -79,8 +83,6 @@ const DEFAULT_ROLES: Readonly<Record<RoleName, RoleSpec>> = {
 
 /** RBAC-lite 策略引擎。 */
 export class RbacPolicy implements RolePolicyPort {
-  /** 已登记工具集合。 */
-  private readonly catalog: ReadonlySet<string>;
   /**
    * 写类工具集合（取自 `MUTATING_TOOL_NAMES`；**不另立一张表**——那是仓库对"写类"的唯一出处）。
    *
@@ -90,14 +92,36 @@ export class RbacPolicy implements RolePolicyPort {
   private readonly mutating: ReadonlySet<string>;
   /** 角色表。 */
   private readonly roles: Readonly<Record<RoleName, RoleSpec>>;
+  /** 工具清单取值器（静态数组或运行时提供器）。 */
+  private readonly catalogSource: () => readonly string[];
+  /** 上一次求值得到的清单集合（提供器返回同一数组时为快路径）。 */
+  private catalogCache: { readonly names: readonly string[]; readonly set: ReadonlySet<string> } | undefined;
 
   /**
    * @param opts 工具清单与角色表覆盖（缺省取内建三角色）
    */
   public constructor(opts: RbacPolicyOptions = {}) {
-    this.catalog = new Set(opts.toolCatalog ?? Object.values(TOOL_NAMES));
+    const source = opts.toolCatalog;
+    this.catalogSource =
+      typeof source === 'function'
+        ? source
+        : () => source ?? Object.values(TOOL_NAMES);
     this.mutating = new Set<string>(MUTATING_TOOL_NAMES);
     this.roles = opts.roles ?? DEFAULT_ROLES;
+  }
+
+  /**
+   * 当前已登记工具集合（提供器形态每次裁决重新求值；数组未变时复用缓存集合）。
+   * @returns 只读工具名集合。
+   */
+  private catalog(): ReadonlySet<string> {
+    const names = this.catalogSource();
+    if (this.catalogCache !== undefined && this.catalogCache.names === names) {
+      return this.catalogCache.set;
+    }
+    const set: ReadonlySet<string> = new Set(names);
+    this.catalogCache = { names, set };
+    return set;
   }
 
   /**
@@ -116,7 +140,7 @@ export class RbacPolicy implements RolePolicyPort {
         KernelTexts.get('rbacPolicy.decide.result.1', { arg0: String(role), arg1: String(Object.keys(this.roles).join(' / ')) }),
       );
     }
-    if (!this.catalog.has(call.name)) {
+    if (!this.catalog().has(call.name)) {
       return this.refuse(
         'tool-not-registered',
         role,

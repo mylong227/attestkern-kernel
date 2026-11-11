@@ -69,23 +69,23 @@ export class TurnDiffHooks {
         try {
           // 目录删除无法用单文件 diff 表达 ⇒ 宁可让本回合 diff 失效，也不给不完整差异。
           if (statSync(absolute).isDirectory()) {
-            this.tracker.invalidate();
+            this.tracker.invalidate(context.sessionId);
             return;
           }
         } catch {
           // 目标不存在：删除是 no-op；基线记 null，post 侧若仍不存在则无实质 diff。
-          this.tracker.recordBaseline(effect.path, null);
+          this.tracker.recordBaseline(context.sessionId, effect.path, null);
           return;
         }
-        this.tracker.recordBaseline(effect.path, await this.readText(absolute));
+        this.tracker.recordBaseline(context.sessionId, effect.path, await this.readText(absolute));
       }
       return;
     }
     const path = this.pathOf(context);
-    if (path === undefined || this.tracker.hasBaseline(path)) {
+    if (path === undefined || this.tracker.hasBaseline(context.sessionId, path)) {
       return;
     }
-    this.tracker.recordBaseline(path, await this.readText(this.absoluteOf(path)));
+    this.tracker.recordBaseline(context.sessionId, path, await this.readText(this.absoluteOf(path)));
   }
 
   /** 执行后：成功才记录；读不到新内容一律 invalidate（不给不完整的差异）。
@@ -102,16 +102,16 @@ export class TurnDiffHooks {
       const effect = TurnDiffHooks.classifyShell(String(context.args?.['command'] ?? ''));
       if (effect.kind === 'mutate') {
         // 无法精确追踪的 shell 变更（copy/move/重定向/脚本执行…）：整个回合 diff 失效。
-        this.tracker.invalidate();
+        this.tracker.invalidate(context.sessionId);
         return;
       }
       if (effect.kind === 'delete') {
         const after = await this.readText(this.absoluteOf(effect.path));
         if (after === null) {
           // 文件确实不在了 ⇒ 以「写空内容」表达删除，diff 会渲染成全量删除行。
-          this.tracker.noteWrite(effect.path, '');
+          this.tracker.noteWrite(context.sessionId, effect.path, '');
         } else {
-          this.tracker.invalidate();
+          this.tracker.invalidate(context.sessionId);
         }
       }
       return;
@@ -122,10 +122,10 @@ export class TurnDiffHooks {
     }
     const after = await this.afterOf(context, path);
     if (after === null) {
-      this.tracker.invalidate();
+      this.tracker.invalidate(context.sessionId);
       return;
     }
-    this.tracker.noteWrite(path, after);
+    this.tracker.noteWrite(context.sessionId, path, after);
   }
 
   /**

@@ -18,6 +18,7 @@ import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { MUTATING_TOOLS } from '../toolGate.ts';
 import { CancelledError } from './cancelledError.ts';
+import { StepCancellation } from './stepCancellation.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 工具调用执行器（StepRunner.runToolCall 的抽象，保持签名稳定）。 */
@@ -77,11 +78,13 @@ export class ToolScheduler {
    * 返回结果与输入同序（model-order），上层按序记录即可。
    * @param calls 模型本步发出的全部工具调用。
    * @param execute 单调用执行器（StepRunner.runToolCall 抽象）。
+   * @param signal 会话取消信号（可选）：取消后**不再派发**新调用（在飞调用自行收尾）。
    * @returns 与输入同序的调度结果数组（失败已转为 failed ToolResult）。
    */
   public async run(
     calls: readonly ToolCall[],
     execute: ToolExecutor,
+    signal?: AbortSignal | undefined,
   ): Promise<readonly ScheduledResult[]> {
     const results = new Array<ScheduledResult | undefined>(calls.length);
     let i = 0;
@@ -92,10 +95,11 @@ export class ToolScheduler {
         while (j < calls.length && this.parallelCapable(ArrayAt.at(calls, j).name)) {
           j += 1;
         }
-        await this.runParallelBatch(calls, i, j, execute, results);
+        await this.runParallelBatch(calls, i, j, execute, results, signal);
         i = j;
       } else {
         // 屏障：此刻必然没有在飞任务（并行批已在上方 await 排空），直接串行执行。
+        ToolScheduler.throwIfCancelled(signal);
         results[i] = {
           call: ArrayAt.at(calls, i),
           result: await ToolScheduler.safeExecute(ArrayAt.at(calls, i), execute),
@@ -127,6 +131,7 @@ export class ToolScheduler {
     to: number,
     execute: ToolExecutor,
     results: (ScheduledResult | undefined)[],
+    signal: AbortSignal | undefined,
   ): Promise<void> {
     let cursor = from;
     const workers: Promise<void>[] = [];
@@ -134,6 +139,9 @@ export class ToolScheduler {
       workers.push(
         (async () => {
           while (cursor < to) {
+            // 2026-11-11 审计 P2：批内一个调用被取消后，其余 worker 不得继续取活
+            // （旧实现 cursor 照推，排队中的读/网络调用仍会过门禁、拿审批、产生副作用）。
+            ToolScheduler.throwIfCancelled(signal);
             const idx = cursor;
             cursor += 1;
             results[idx] = {
@@ -172,6 +180,15 @@ export class ToolScheduler {
     }
     const lower = toolName.toLowerCase();
     return !SERIAL_PATTERNS.some((p) => lower.includes(p));
+  }
+
+  /**
+   * 取消断言：signal 已取消即抛结构化取消异常（与 `StepExecutionGuard` 共用同一实现）。
+   * @param signal 取消信号（可选）。
+   * @returns 无返回值；已取消时抛 CancelledError。
+   */
+  private static throwIfCancelled(signal: AbortSignal | undefined): void {
+    StepCancellation.throwIfCancelled(signal);
   }
 
   /**

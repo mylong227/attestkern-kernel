@@ -31,6 +31,20 @@ export interface AgentSessionFinish {
   readonly error: string | undefined;
 }
 
+/** 预留槽位：身份令牌 + 本回合取消令牌（2026-11-11 审计 P1：占位期也要可取消）。 */
+interface SessionReservation {
+  /** 身份令牌（释放/反登记只认自己）。 */
+  readonly token: object;
+  /**
+   * 本回合的取消令牌。
+   *
+   * 在**预留**时就创建、由 `open()` 收养：这样 `resume/fork` 在 `await storage.load(...)`
+   * 期间按 Stop（或 shutdown）也能取消——旧实现占位期没有令牌，`cancel()` 只查在跑表，
+   * 于是加载阶段取消是空操作，回合照常跑完（并把结果当成正常完成）。
+   */
+  readonly cancel: CancellationToken;
+}
+
 /**
  * Agent 会话运行时：在跑会话表、取消令牌、write-behind 持久化器、回卷登记的生命周期。
  *
@@ -51,10 +65,10 @@ export class AgentSessionRuntime {
    * 预留是同步完成的（无 await），第二路必然在第一个 await 之前失败；`open()` 把它转成
    * 正式登记，`reserve()` 返回的释放器在回合结束（含异常/构造抛错）时幂等归还。
    *
-   * 值为身份令牌（object）：释放只在自己仍是持有者时生效，避免先结束的回合清掉后启动
-   * 回合的预留（与 `SessionRunTable.deleteIf` 同一条隔离纪律）。
+   * 值为身份令牌 + 取消令牌：释放只在自己仍是持有者时生效，避免先结束的回合清掉后启动
+   * 回合的预留（与 `SessionRunTable.deleteIf` 同一条隔离纪律）；取消令牌让加载期可取消。
    */
-  private readonly reservations = new Map<string, object>();
+  private readonly reservations = new Map<string, SessionReservation>();
 
   /**
    * @param storage 存储端口（write-behind 与兜底落盘）。
@@ -79,10 +93,15 @@ export class AgentSessionRuntime {
   ): void {
     if (sessionId !== undefined) {
       this.running.get(sessionId)?.cancel.cancel(reason);
+      // 加载期（已预留、未登记）同样要能取消：否则按 Stop/shutdown 只对「已在跑」的会话生效。
+      this.reservations.get(sessionId)?.cancel.cancel(reason);
       return;
     }
     for (const session of this.running.all()) {
       session.cancel.cancel(reason);
+    }
+    for (const reservation of this.reservations.values()) {
+      reservation.cancel.cancel(reason);
     }
   }
 
@@ -118,10 +137,10 @@ export class AgentSessionRuntime {
     if (this.has(sessionId)) {
       throw new Error(KernelTexts.get('agentSessionRuntime.reserve.error.1', { arg0: String(sessionId) }));
     }
-    const token: object = {};
-    this.reservations.set(sessionId, token);
+    const reservation: SessionReservation = { token: {}, cancel: new CancellationToken() };
+    this.reservations.set(sessionId, reservation);
     return (): void => {
-      if (this.reservations.get(sessionId) === token) {
+      if (this.reservations.get(sessionId) === reservation) {
         this.reservations.delete(sessionId);
       }
     };
@@ -153,6 +172,8 @@ export class AgentSessionRuntime {
     eventLog: AppendOnlyEventLog,
   ): AgentSessionOpen {
     // 预留 → 正式登记：两者之间没有 await，故不会出现「既不在预留表也不在跑表」的窗口。
+    // 收养预留的取消令牌：加载期已按下的取消必须延续到回合里（不是换一个新令牌重新开始）。
+    const reservation = this.reservations.get(sessionId);
     this.reservations.delete(sessionId);
     // 事务式登记（2026-11-10 审计）：下面两步都会调用**注入端口/进程级注册表**，任何一步抛错
     // 都必须把已登记的资源回滚，否则本会话会永久处于「在跑」状态且闭包钉住事件数组。
@@ -166,7 +187,7 @@ export class AgentSessionRuntime {
       const persister = new EventPersister(this.storage, sessionId, () => eventLog.all());
       rewinder = this.registerRewinder(sessionId, recorder, persister, () => live.runner);
       const entry: SessionRunEntry = {
-        cancel: new CancellationToken(),
+        cancel: reservation?.cancel ?? new CancellationToken(),
         persister,
         // 检查点回滚的内存侧通路：没有它，rollback 只改磁盘，运行中会话的下一步
         // write-behind 会把回滚原样覆盖回去。

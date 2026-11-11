@@ -144,3 +144,16 @@ test('F3 可读摘要：describe 给出角色的允许模式与被拒集合（�
   assert.deepStrictEqual(admin, { allow: ['*'], deny: [] });
   assert.deepStrictEqual(policy.describe('nobody'), { allow: [], deny: [] }, '未知角色的摘要为空');
 });
+
+test('F3 运行时目录：晚注册的 MCP/插件工具立刻可见（不再永久 tool-not-registered）', () => {
+  let names: readonly string[] = [READ_TOOL];
+  const policy = new RbacPolicy({ toolCatalog: () => names });
+  const dynamic = 'mcp__remote__echo';
+  const before = policy.decide('admin', callOf(dynamic));
+  assert.ok(!before.allow, '注册前：判断不了是不是写类 ⇒ 默认不许（fail-closed 不变）');
+  assert.equal(before.code, 'tool-not-registered');
+  // 模拟 McpServersBridge / PluginStack 在 Runtime 构造之后注册工具。
+  names = [...names, dynamic];
+  assert.deepEqual(policy.decide('admin', callOf(dynamic)), { allow: true });
+  assert.deepEqual(policy.decide('viewer', callOf(dynamic)), { allow: true }, '非写类新工具对 viewer 自动可用');
+});

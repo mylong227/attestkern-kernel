@@ -1,6 +1,7 @@
 import type { ToolCall, ToolContext, ToolPort, ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import { CancelledError } from './cancelledError.ts';
+import { StepCancellation } from './stepCancellation.ts';
 import { log } from '../../util/logger.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 
@@ -54,6 +55,9 @@ export class ToolExecutionGuard {
     const attempts = ToolExecutionGuard.RETRYABLE_TOOLS.has(call.name) ? 2 : 1;
     let lastError: unknown;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      // 2026-11-11 审计 P2：取消已在排队时**不得再启动**工具。竞速只能让「等待」立刻结束，
+      // 副作用早已开始（旧实现先调 tools.execute 再检查 signal）。重试间隙同样要复查。
+      StepCancellation.throwIfCancelled(context.signal);
       try {
         // 看门狗（外层）× 取消竞速（内层）——取消仍即时穿透，挂死工具有墙钟上界。
         // 竞速对象带 dispose：看门狗先到时也要摘掉挂在会话信号上的 abort 监听器

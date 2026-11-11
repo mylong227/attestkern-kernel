@@ -17,6 +17,7 @@ import { StepToolExecutor } from './stepToolExecutor.ts';
 import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
 import type { LoopResultObservation } from './loop/loopGuard.ts';
 import { ToolCallPairs } from './toolCallPairs.ts';
+import { CancelledError } from './loop/cancelledError.ts';
 import { log } from '../util/logger.ts';
 
 /** 单步运行依赖（全部来自端口）。定义已迁至 `stepTypes.ts`，此处再导出以稳定公共 API。 */
@@ -220,6 +221,12 @@ export class StepRunner {
       this.deps.recorder.assistant(text, output.reasoning, output.reasoningSignature);
       return text;
     } catch (error) {
+      // 2026-11-11 审计 P2：取消发生在兜底摘要阶段时必须**上抛**——否则丢掉了取消语义，
+      // 回合以「正常但被截断」结束（调用方/UI 会把「用户按了 Stop」当成「跑完了」）。
+      // 与 ToolScheduler/runToolCall 同一条策略：取消永远向上传播，其余异常才吞并留痕。
+      if (CancelledError.is(error)) {
+        throw error;
+      }
       // 兜底收尾失败必须**留痕**：吞掉异常后本回合会以「没有任何输出」结束，用户与事后排障都
       // 看不到原因（本文件其他失败路径均有日志，唯独这里没有）。
       log.warn('step.finalize.failed', {

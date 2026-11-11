@@ -26,6 +26,17 @@ export interface ToolGatePort {
    * @returns 拒绝时为带原因的失败 ToolResult；放行时为 undefined。
    */
   gate(call: ToolCall, sessionId: string): Promise<ToolResult | undefined>;
-  /** 可选：注册审批观测器（AAT approval 记录生产者；实现可忽略）。 */
-  setApprovalObserver?(observer: (event: ToolApprovalEvent) => void): void;
+  /**
+   * 可选：注册**按会话**的审批观测器（AAT approval 记录生产者；实现可忽略）。
+   *
+   * 门禁实例在同一 runtime 内被所有会话共享，观测面必须按 sessionId 分桶——否则并发会话
+   * 会互相污染审计链（2026-11-11 审计 P1）。
+   * @param sessionId 会话 id（事件只投递给该会话的观察者）。
+   * @param observer 观测回调。
+   * @returns 幂等反注册函数（回合收尾必须调用）。
+   */
+  setApprovalObserver?(
+    sessionId: string,
+    observer: (event: ToolApprovalEvent) => void,
+  ): () => void;
 }

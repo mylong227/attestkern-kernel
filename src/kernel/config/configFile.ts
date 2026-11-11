@@ -166,7 +166,11 @@ export class ConfigFile {
     // 项目级：显式 --config 优先，否则向上查找。
     const projectPath = opts.configPath ?? this.find(opts.workspace);
     const profilePath =
-      opts.profile === undefined ? undefined : profileLoader.find(opts.workspace, opts.profile);
+      opts.profile === undefined
+        ? undefined
+        : // 2026-11-11 审计 P2：profile 的用户级查找必须与 `omniharness.json` 用同一个注入 home，
+          // 否则隔离实例（测试/宿主指定 userHomedir）会被机器级 profile 静默污染。
+          profileLoader.find(opts.workspace, opts.profile, opts.userHomedir);
     if (opts.profile !== undefined && profilePath === undefined) {
       throw new ConfigError(
         KernelTexts.get('configFile.loadLayered.error.1', { arg0: String(opts.profile) }),

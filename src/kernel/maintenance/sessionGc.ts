@@ -139,6 +139,8 @@ export class SessionGc {
 
     const deletedGroups: string[] = [];
     const skipped: string[] = [];
+    /** 已确定「该目录剩余组无需处理」的目录（同目录内 mtime 升序，后面的只会更年轻）。 */
+    const stoppedDirs = new Set<string>();
     let freedBytes = 0;
     let remainingBytes = totalBytes;
     // 硬保护只有一条：keepNewest（最新的 N 组绝不删）。**年龄不进硬保护**——总量封顶
@@ -148,10 +150,17 @@ export class SessionGc {
 
     for (const group of ordered) {
       if (isKept(group)) continue;
+      // 2026-11-11 审计 P2：`break` 不能跨目录用。`ordered` 是「archive 整组优先，再按 mtime」，
+      // 不是全局最老优先——archive 里第一条未超龄就会让 break 跳过 main 里真正超龄的旧会话
+      // （年龄淘汰对主目录永久失效，只剩字节封顶还在工作）。改为**按目录**判定可停：
+      // 同一目录内后面的组只会更年轻、且总量已满足时，该目录剩余组必然无需处理。
+      if (stoppedDirs.has(group.dir)) continue;
       const overAge = now - group.mtimeMs >= maxAgeMs;
       const overBytes = remainingBytes > maxBytes;
-      // ordered 是「最老优先」：最老的这组既不超龄、总量也未超 ⇒ 后面的只会更年轻且总量已满足，可停。
-      if (!overAge && !overBytes) break;
+      if (!overAge && !overBytes) {
+        stoppedDirs.add(group.dir);
+        continue;
+      }
       const error = SessionGc.deleteGroup(group, dryRun);
       if (error !== undefined) {
         skipped.push(error);
@@ -220,21 +229,31 @@ export class SessionGc {
   }
 
   /**
-   * 删除一个会话组（整组原子语义：任一文件失败就整组留下，避免删一半）。
+   * 删除一个会话组（**先 sidecar 后 jsonl**）。
+   *
+   * 为什么顺序有讲究（2026-11-11 审计 P2）：旧实现按「jsonl → sidecar」删，且在第一个失败处
+   * 返回——若 jsonl 删成功而 sidecar 失败（Windows 上 serve 正持有它），会留下**没有 jsonl 的
+   * sidecar**；而 `collectGroups` 只认 `.jsonl` ⇒ 该 sidecar 对后续每一轮 GC 都不可见（永久
+   * 泄漏 + 陈旧摘要）。现在先删 sidecar：即使 jsonl 删除失败，组仍可被下一轮发现并重试，
+   * 且尝试全部文件后才汇报失败（不漏删、也不留不可见的残骸）。
    * @param group 会话组。
    * @param dryRun true 只统计不动手。
-   * @returns 失败描述；成功返回 undefined。
+   * @returns 失败描述（首个失败）；全部成功返回 undefined。
    */
   private static deleteGroup(group: SessionGroup, dryRun: boolean): string | undefined {
     if (dryRun) return undefined;
-    for (const file of group.files) {
+    let failure: string | undefined;
+    // sidecar 先删；它删不掉就**不碰 jsonl**——留着主文件，下一轮 GC 还能再发现这一组。
+    for (const file of [...group.files].reverse()) {
+      const isSessionFile = file.endsWith('.jsonl');
       try {
         rmSync(file, { force: true });
       } catch (error) {
-        return KernelTexts.get('sessionGc.deleteGroup.result.1', { arg0: String(file), arg1: String(error) });
+        failure ??= KernelTexts.get('sessionGc.deleteGroup.result.1', { arg0: String(file), arg1: String(error) });
+        if (!isSessionFile) return failure;
       }
     }
-    return undefined;
+    return failure;
   }
 
   /**

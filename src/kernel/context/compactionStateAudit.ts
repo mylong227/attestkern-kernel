@@ -1,5 +1,6 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 
@@ -8,19 +9,25 @@ import { KernelTexts } from '../util/kernelTexts.ts';
  *
  * ## 为什么需要它
  *
- * 压缩摘要由模型生成——它可能丢掉「改过哪些文件、跑过哪些验证命令、还有哪些待办」。
- * 工具台账（`withToolLedger`）兜住了「做过什么」，但它是**聚合去重**的（同目标 ×N 合并、
- * 上限 40 行），且预算过小时整体不加；「下一步该做什么」则完全依赖摘要的「下一步」段。
+ * 压缩摘要可能丢掉「改过哪些文件、跑过哪些验证命令、还有哪些待办」。工具台账
+ * （`withToolLedger`）兜住了「做过什么」，但它是**聚合去重**的（同目标 ×N 合并、上限 40 行），
+ * 且预算过小时整体不加；「下一步该做什么」则完全依赖摘要的分段结构。
  * 此前这些丢失都是**静默**的：指标正常、不报错，长会话照着残缺摘要继续走——
  * 正是 CORE_CAPABILITY_UPGRADE §4 说的「最后一公里的静默失效」形态。
  *
  * ## 审计口径（全部确定性，无模型参与）
  *
- * 从被折叠的 head 里确定性提取四类关键状态，与**最终摘要文本（含台账）**做归一化子串比对：
+ * 从被折叠的 head 里确定性提取三类关键状态，与**最终摘要文本（含台账）**做归一化子串比对：
  *  1. **已改文件**：`write_file` / `edit` 的 `path` ⇒ 摘要或台账须出现该路径；
  *  2. **验证命令**：`shell` 的 `command` ⇒ 须出现该命令（截断到与台账同一 80 字符口径）；
  *  3. **未完成待办**：head 内**最后一次** `todo_write` 里 pending/in_progress 项的 `content`；
- *  4. **结构段**：8 段模板的小节名须在场（缺节 ⇒ 摘要模型没按模板输出）。
+ *  4. **结构段**：按 head 里实际存在的角色要求对应分段标记在场——
+ *     head 有用户消息 ⇒ 目标段；head 有助手消息 ⇒ 历史段。
+ *
+ * 2026-11-11 审计 P2：结构段此前核对的是**已退役的 8 段 LLM 模板**（`compactionSummarizer.ts`
+ * 早已删除，摘要改由 `CompactionReconstructor` 确定性重建），于是每次压缩都报「缺 7 段」、
+ * `stateAudit.ok` 恒 false——影子信号变成噪声。现要求的分段标记与重建器**同一真源**
+ * （`HarnessTexts.compaction`），模板再变也不会漂移。
  *
  * ## shadow 语义（刻意不改变行为）
  *
@@ -30,17 +37,13 @@ import { KernelTexts } from '../util/kernelTexts.ts';
  * 强制（例如重摘要一次）——现在升级就是把判断建立在噪声上。
  */
 export class CompactionStateAudit {
-  /** 8 段结构化摘要模板的小节名（与 `compactionSummarizer.ts` 的 SUMMARY_TEMPLATE 同源口径）。 */
-  public static readonly SECTIONS: readonly string[] = [
-    KernelTexts.get('compactionStateAudit.SECTIONS.text.1'),
-    KernelTexts.get('compactionStateAudit.SECTIONS.text.2'),
-    KernelTexts.get('compactionStateAudit.SECTIONS.text.3'),
-    KernelTexts.get('compactionStateAudit.SECTIONS.text.4'),
-    KernelTexts.get('compactionStateAudit.SECTIONS.text.5'),
-    KernelTexts.get('compactionStateAudit.SECTIONS.text.6'),
-    KernelTexts.get('compactionStateAudit.SECTIONS.text.7'),
-    KernelTexts.get('compactionStateAudit.SECTIONS.text.8'),
-  ];
+  /** 结构段：目标段标记（与 `CompactionReconstructor` 同一文案源）。 */
+  public static readonly GOAL_SECTION: string =
+    HarnessTexts.compaction('goalSection', { goal: '' }).split('\n')[0] ?? '';
+
+  /** 结构段：历史段标记（同上）。 */
+  public static readonly HISTORY_SECTION: string =
+    HarnessTexts.compaction('historySection', { history: '' }).split('\n')[0] ?? '';
 
   /** 缺失清单上限：超过只记数，避免一条 warn 刷屏（极端 head 可有上百个文件）。 */
   private static readonly MAX_REPORTED = 8;
@@ -71,9 +74,7 @@ export class CompactionStateAudit {
         missing.push(KernelTexts.get('compactionStateAudit.audit.text.3', { arg0: String(todo) }));
       }
     }
-    const sectionsMissing = CompactionStateAudit.SECTIONS.filter(
-      (section) => !haystack.includes(CompactionStateAudit.normalize(section)),
-    );
+    const sectionsMissing = CompactionStateAudit.missingSections(summary, head);
     if (sectionsMissing.length > 0) {
       missing.push(KernelTexts.get('compactionStateAudit.audit.text.4', { arg0: String(sectionsMissing.join(KernelTexts.get('common.separator.ideographicComma'))) }));
     }
@@ -108,6 +109,29 @@ export class CompactionStateAudit {
       });
     }
     return result;
+  }
+
+  /**
+   * 结构审计：按 head 里实际存在的角色，列出缺失的分段标记。
+   * @param summary 最终摘要文本（含台账）。
+   * @param head 被折叠的消息段。
+   * @returns 缺失的分段标记（空数组 = 结构完整）。
+   */
+  private static missingSections(
+    summary: string,
+    head: readonly ModelMessage[],
+  ): readonly string[] {
+    const haystack = CompactionStateAudit.normalize(summary);
+    const required: string[] = [];
+    if (head.some((message) => message.role === 'user')) {
+      required.push(CompactionStateAudit.GOAL_SECTION);
+    }
+    if (head.some((message) => message.role === 'assistant')) {
+      required.push(CompactionStateAudit.HISTORY_SECTION);
+    }
+    return required.filter(
+      (section) => section !== '' && !haystack.includes(CompactionStateAudit.normalize(section)),
+    );
   }
 
   /**

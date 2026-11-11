@@ -167,3 +167,23 @@ test('失败回合不泄漏预留槽位：异常出口后同会话仍可再次 r
   const recovered = await agent.resume(seed.sessionId, '再来一轮');
   assert.equal(recovered.finalText, '恢复完成', '槽位释放后同一会话可正常续跑');
 });
+
+test('加载期取消：resume 在 hydrate 等待中按 Stop 即生效（占位期也要有取消令牌）', async () => {
+  const storage = new LaggingSpyStorage();
+  const seed = await buildAgent(storage, instantModel).runTask('种子任务');
+  const agent = buildAgent(storage, instantModel);
+
+  const run = agent.resume(seed.sessionId, '加载期取消');
+  // 此刻回合仍在 `await storage.load`（30ms）：旧实现占位期无令牌，cancel 是空操作。
+  agent.cancelCurrentRun('user', seed.sessionId);
+  const settled = await Promise.allSettled([run]);
+
+  assert.equal(
+    settled[0]?.status,
+    'rejected',
+    '加载期取消必须让回合失败，而不是被静默忽略后照常完成',
+  );
+  const reason = String((settled[0] as PromiseRejectedResult).reason);
+  assert.match(reason, /取消|Cancelled/u, `必须是结构化取消错误（实际：${reason}）`);
+  assert.deepEqual(agent.runningSessionIds(), [], '取消出口必须释放槽位');
+});

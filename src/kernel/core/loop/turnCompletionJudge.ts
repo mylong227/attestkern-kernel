@@ -159,7 +159,7 @@ export class TurnCompletionJudge {
     // VER-06：reviewer 存在即跑一次；reviewBlock 只决定阻断还是 advisory。
     if (!claim.gated && !claim.reviewed && this.reviewer !== undefined) {
       claim.reviewed = true;
-      const review = await this.reviewDigest();
+      const review = await this.reviewDigest(sessionId);
       if (review !== undefined && review !== '') {
         if (this.reviewBlock) {
           claim.verificationState = 'failed';
@@ -194,7 +194,7 @@ export class TurnCompletionJudge {
     }
     const tracked = this.turnDiff;
     const mayHaveChanged =
-      (tracked?.changedCount ?? 0) > 0 || (tracked !== undefined && tracked.isValid === false);
+      (tracked?.changedCount(sessionId) ?? 0) > 0 || (tracked !== undefined && tracked.isValid?.(sessionId) === false);
     if (gate.kind === 'turn-end' && !mayHaveChanged) {
       return undefined;
     }
@@ -203,11 +203,12 @@ export class TurnCompletionJudge {
 
   /**
    * 对当前回合 diff 跑一次独立审查（VER-06）。
+   * @param sessionId 会话 id（变更追踪按会话分区）。
    * @returns 阻断级问题摘要；无 diff / 无阻断 / 审查失败时为 undefined。
    */
-  private async reviewDigest(): Promise<string | undefined> {
+  private async reviewDigest(sessionId: string): Promise<string | undefined> {
     if (this.reviewer === undefined) return undefined;
-    const diff = this.turnDiff?.getUnifiedDiff();
+    const diff = this.turnDiff?.getUnifiedDiff(sessionId);
     if (diff === undefined || diff.trim() === '') return undefined;
     try {
       const report = await this.reviewer.review({

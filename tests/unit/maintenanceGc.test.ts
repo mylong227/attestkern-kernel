@@ -134,3 +134,67 @@ test('session-gc: 保护最新会话组、按年龄淘汰旧组并回收孤儿�
     assert.ok(report.freedBytes > 0);
   });
 });
+
+test('session-gc: 归档里未超龄的组不得让主目录的超龄组漏删（跨目录不能提前 break）', () => {
+  withTempRoot((root) => {
+    const sessions = join(root, 'sessions');
+    const archive = join(sessions, 'archive');
+    mkdirSync(archive, { recursive: true });
+    const now = Date.now();
+    const day = 24 * HOUR_MS;
+    const oldMain = join(sessions, 'sess_old_main.jsonl');
+    const archiveFresh = join(archive, 'sess_archived_recent.jsonl');
+    writeFileSync(oldMain, '{"type":"user"}\n');
+    writeFileSync(archiveFresh, '{"type":"user"}\n');
+    touchAt(oldMain, now - 100 * day);
+    touchAt(archiveFresh, now - 80 * day);
+
+    const report = SessionGc.run({
+      sessionsDir: sessions,
+      keepNewest: 0,
+      maxAgeMs: 90 * day,
+      maxBytes: 1024 * 1024 * 1024,
+      now,
+    });
+
+    assert.throws(() => statSync(oldMain), '主目录里超龄的旧会话必须被删（不得被归档首条截断）');
+    assert.equal(statSync(archiveFresh).isFile(), true, '归档里未超龄的组仍须保留');
+    assert.ok(report.deletedGroups.some((path) => path.endsWith('sess_old_main.jsonl')));
+  });
+});
+
+test('session-gc: sidecar 删不掉时不删 jsonl（否则残留 sidecar 对后续 GC 永久不可见）', () => {
+  withTempRoot((root) => {
+    const sessions = join(root, 'sessions');
+    mkdirSync(sessions, { recursive: true });
+    const now = Date.now();
+    const day = 24 * HOUR_MS;
+    const session = join(sessions, 'sess_locked.jsonl');
+    writeFileSync(session, '{"type":"user"}\n');
+    // 用一个**目录**占住 sidecar 路径：rmSync(非空目录) 会抛 EISDIR/EPERM，模拟「被占用删不掉」。
+    const sidecarDir = `${session}.summary.json`;
+    mkdirSync(sidecarDir);
+    writeFileSync(join(sidecarDir, 'keep.txt'), 'x');
+    touchAt(session, now - 200 * day);
+    touchAt(sidecarDir, now - 200 * day);
+
+    const first = SessionGc.run({
+      sessionsDir: sessions,
+      keepNewest: 0,
+      maxAgeMs: 90 * day,
+      maxBytes: 1024 * 1024 * 1024,
+      now,
+    });
+    assert.ok(first.skipped.length > 0, '删不掉的组必须进 skipped（可见）');
+    assert.equal(statSync(session).isFile(), true, 'sidecar 没删掉就不得删 jsonl（否则余下 sidecar 不可见）');
+
+    const second = SessionGc.run({
+      sessionsDir: sessions,
+      keepNewest: 0,
+      maxAgeMs: 90 * day,
+      maxBytes: 1024 * 1024 * 1024,
+      now,
+    });
+    assert.ok(second.skipped.length > 0, '下一轮必须还能看见并在报告里暴露同一组（不是永久不可见）');
+  });
+});

@@ -364,22 +364,49 @@ export class ConfigError extends OmniError {
 
   /** 从环境变量读取配置层（OMNIHARNESS_* 映射为标准 key，数字字段做 coerce）。 */
   public static readEnvConfig(): Partial<FileConfig> {
-    const raw: Record<string, string> = {};
+    const coerced: Record<string, unknown> = {};
     for (const [envKey, stdKey] of Object.entries(ENV_MAP)) {
-      const value = process.env[envKey];
-      if (value !== undefined && value !== '') {
-        raw[stdKey] = value;
-      }
+      const rawValue = process.env[envKey];
+      if (rawValue === undefined) continue;
+      // 2026-11-11 审计 P2：空白值必须按「未设置」处理。旧实现只判 `!== ''`，
+      // `OMNIHARNESS_MAX_STEPS=" "` 会走 `Number(' ') === 0`，而 `maxSteps=0` 的语义是
+      // 「不限步数」——一个引号写歪的变量就把步数上限静默关掉了（env 还是最高层）。
+      const value = rawValue.trim();
+      if (value === '') continue;
+      coerced[stdKey] = NUMBER_FIELDS.has(stdKey)
+        ? ConfigError.parseEnvNumber(envKey, value)
+        : value;
     }
-    if (Object.keys(raw).length === 0) {
+    if (Object.keys(coerced).length === 0) {
       return {};
     }
-    // 环境变量值全是字符串，需先 coerce 数字字段再走 normalize。
-    const coerced: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(raw)) {
-      coerced[key] = NUMBER_FIELDS.has(key) ? Number(value) : value;
-    }
     return ConfigError.normalizeConfig(coerced);
+  }
+
+  /**
+   * 解析数值型环境变量（**拒绝非十进制字面量**）。
+   *
+   * `Number('0x20')` / `Number('Infinity')` 都会给出「看似合法」的值：前者静默改语义
+   * （十六进制），后者能穿过部分范围校验。数值 env 只接受十进制字面量（可带小数/指数），
+   * 其余一律 fail-closed 抛配置错误——配置错误必须在启动时可见，而不是变成运行期怪行为。
+   * @param envKey 环境变量名（报错点名）。
+   * @param value 已 trim 的原始值。
+   * @returns 解析后的有限数值。
+   * @throws ConfigError 不是十进制字面量或不是有限数时。
+   */
+  private static parseEnvNumber(envKey: string, value: string): number {
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u.test(value)) {
+      throw new ConfigError(
+        KernelTexts.get('configError.readEnvConfig.text.1', { arg0: envKey, arg1: value }),
+      );
+    }
+    const parsed = Number(value);
+    if (!Number.isFinite(parsed)) {
+      throw new ConfigError(
+        KernelTexts.get('configError.readEnvConfig.text.1', { arg0: envKey, arg1: value }),
+      );
+    }
+    return parsed;
   }
 
   /**
@@ -464,8 +491,12 @@ export class ConfigError extends OmniError {
         // 只剩"忽略非法配置项: x"，用户既不知道是拼错了键、还是类型/枚举不对，也拿不到合法键出口。
         // 现在把底层 `ConfigError` 的原文接上去（未知键那条已自带合法键清单）。
         try {
-          const single = ConfigError.normalizeConfig({ [patch.key]: patch.value });
-          out[patch.key] = (single as Record<string, unknown>)[patch.key];
+          // 2026-11-11 审计 P2：回写必须用**规范键**。校验走 `normalizeConfig` 会把别名
+          // （`base_url` ⇒ `baseUrl`）改成规范键，旧实现却用原键取值 ⇒ 取回 undefined、
+          // `mergeConfigs` 跳过 ⇒ 别名键补丁被静默丢弃（文件与启动日志都像已应用）。
+          const canonicalKey = ConfigKeyAliases.canonical(patch.key);
+          const single = ConfigError.normalizeConfig({ [canonicalKey]: patch.value });
+          out[canonicalKey] = (single as Record<string, unknown>)[canonicalKey];
         } catch (error) {
           const reason = ErrorMessage.of(error);
           process.stderr.write(

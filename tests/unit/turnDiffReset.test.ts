@@ -18,6 +18,9 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import type { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 
+/** 本文件的会话 id（变更追踪按会话分区，读写必须同键）。 */
+const SESSION = 'sess-turn-diff-reset';
+
 /**
  * 脚本化单步执行器：第 1 回合「写文件后抛错」，之后每回合只产出文本。
  *
@@ -41,8 +44,8 @@ class ScriptedStepRunner {
   public async run(): Promise<'text'> {
     this.calls += 1;
     if (this.calls === 1) {
-      this.turnDiff.recordBaseline('/ws/first-turn.ts', null);
-      this.turnDiff.noteWrite('/ws/first-turn.ts', 'export const firstTurn = 1;\n');
+      this.turnDiff.recordBaseline(SESSION, '/ws/first-turn.ts', null);
+      this.turnDiff.noteWrite(SESSION, '/ws/first-turn.ts', 'export const firstTurn = 1;\n');
       throw new Error('回合 1 崩了');
     }
     return 'text';
@@ -58,7 +61,7 @@ class ScriptedStepRunner {
 
 test('失败回合的写入基线不得泄漏：下一回合无写入时不得产出 turn_diff', async () => {
   const log = new AppendOnlyEventLog();
-  const recorder = new SessionRecorder(log, new SilentEventPort(), 'sess-turn-diff-reset');
+  const recorder = new SessionRecorder(log, new SilentEventPort(), SESSION);
   const turnDiff = new TurnDiffTracker();
   const step = new ScriptedStepRunner(turnDiff) as unknown as StepRunner;
   const runner = new TurnRunner({
@@ -69,15 +72,15 @@ test('失败回合的写入基线不得泄漏：下一回合无写入时不得�
   });
 
   await assert.rejects(
-    runner.run({ sessionId: 'sess-turn-diff-reset', workspaceRoot: '/ws' }),
+    runner.run({ sessionId: SESSION, workspaceRoot: '/ws' }),
     /回合 1 崩了/u,
     '第 1 回合异常必须按原语义上抛',
   );
   // 异常出口没有 closeTurn：旧实现会留下 '/ws/first-turn.ts' 的 current 快照。
-  const leaked = turnDiff.changedPaths();
+  const leaked = turnDiff.changedPaths(SESSION);
   assert.deepEqual(leaked, ['/ws/first-turn.ts'], '前提：失败回合确实留下了基线（否则测不到泄漏）');
 
-  const second = await runner.run({ sessionId: 'sess-turn-diff-reset', workspaceRoot: '/ws' });
+  const second = await runner.run({ sessionId: SESSION, workspaceRoot: '/ws' });
   assert.equal(second.steps, 1, '第 2 回合应正常收尾');
 
   const diffs = log.byType('turn_diff');
@@ -86,5 +89,5 @@ test('失败回合的写入基线不得泄漏：下一回合无写入时不得�
     0,
     '第 2 回合一个文件都没写，不得产出含有第 1 回合文件的 turn_diff（基线泄漏）',
   );
-  assert.equal(turnDiff.changedCount, 0, '收尾后追踪器必须回到空状态');
+  assert.equal(turnDiff.changedCount(SESSION), 0, '收尾后追踪器必须回到空状态');
 });

@@ -468,7 +468,7 @@ export class Agent implements AgentPort {
         // 2026-11-08 审计 P1：失败回合的出口也必须释放共享 `turnDiff` 基线——`closeTurn`
         // （`TurnRunner` 的正常收尾）在异常路径不会执行，留着会让下一回合误报 `turn_diff`。
         // 与 `TurnRunner.run` 的起点重置构成双保险（此处同时覆盖回合间窗口）。
-        this.runtime.turnDiff?.reset();
+        this.runtime.turnDiff?.reset(sessionId);
         // 长时程进度：只 append 一行摘要（用户提示 / 工具失败 / verify 结论），不写回上下文。
         await this.longHorizon.finish(sessionId, recorder);
         // 只有真正登记成功的会话才需要（也才能）反登记；open 抛错时它已自行回滚。

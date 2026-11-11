@@ -5,6 +5,8 @@ import { SubagentEventBridge } from './subagentEventBridge.ts';
 import { subagentRuntimeFactory } from './subagentRuntimeFactory.ts';
 import { ToolSubset } from './toolSubset.ts';
 import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { Id } from '../util/id.ts';
 
 import type { SubagentRequest, SubagentResult } from './subagentTypes.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
@@ -33,7 +35,7 @@ export class SubagentRunner {
     private readonly maxSteps: number,
   ) {}
 
-  /** 执行子任务（步数超限等致命错误向外抛，由编排层统一转失败结果）。 */
+  /** 执行子任务（致命错误转 `ok:false` 结果，**保留子代轨迹与真实 sessionId**）。 */
   public async run(request: SubagentRequest): Promise<SubagentResult> {
     const startedAt = Date.now();
     const bridge = new SubagentEventBridge();
@@ -52,8 +54,29 @@ export class SubagentRunner {
       // 取消传播：父会话取消 → 子代在飞模型请求中止（见 cancellableModel）。
       request.signal,
     );
-    const outcome = await new Agent(runtime).runTask(request.task);
-    return this.resultOf(request, outcome, bridge, startedAt);
+    try {
+      const outcome = await new Agent(runtime).runTask(request.task);
+      return this.resultOf(request, outcome, bridge, startedAt);
+    } catch (error) {
+      // 2026-11-11 审计 P2：子代理抛错原先一路冒泡到编排器，由 `failure()` 造一个**伪造**
+      // sessionId + 空轨迹的结果 ⇒ `persistTrace` 直接短路（events 为空），子代整条轨迹随
+      // worktree 一起删除，`trace read --session <child>` 永远查不到；`link()` 也被跳过，
+      // 父会话的 childrenOf 看不到失败子代。这里就地转失败结果，带上真实 sessionId
+      // （事件桥里的事件自带）与已收集事件，让编排层照常落轨迹/建父子关系。
+      const events = bridge.events();
+      return {
+        ok: false,
+        sessionId: events[0]?.sessionId ?? Id.id('sess'),
+        output: '',
+        steps: 0,
+        durationMs: Date.now() - startedAt,
+        depth: request.depth,
+        events,
+        error: ErrorMessage.of(error),
+        truncated: true,
+        aborted: request.signal?.aborted === true,
+      };
+    }
   }
 
   /**

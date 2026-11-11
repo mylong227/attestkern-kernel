@@ -22,6 +22,7 @@ import {
   type CompletionClaim,
 } from './loop/turnCompletionJudge.ts';
 import type { SteeringItem } from './steering/steeringQueue.ts';
+import { StepCancellation } from './loop/stepCancellation.ts';
 import { log } from '../util/logger.ts';
 
 // 完成闸门契约已下沉到 `ports/runtime/completionGate.ts`（2026-09-27，修架构违规：契约留在 core
@@ -168,17 +169,32 @@ export class TurnRunner {
         : new WorkflowMemoryRecorder(options.workflowMemory);
   }
 
+  /**
+   * 取消断言（回合起点/步边界的公共入口；实现收敛在 `StepCancellation`）。
+   * @param signal 取消信号（缺省视为未提供，不抛）。
+   * @returns 无返回值（未取消时静默返回）。
+   * @throws CancelledError signal 已取消时。
+   */
+  private static assertNotAborted(signal: AbortSignal | undefined): void {
+    StepCancellation.throwIfCancelled(signal);
+  }
+
   /** 运行一个回合。 */
 
   public async run(context: ToolContext): Promise<TurnOutcome> {
     log.debug('turn.start', { maxSteps: this.maxSteps });
+    // 2026-11-11 审计 P1：取消可能发生在** hydrate/构造阶段**（resume 在 `await storage.load`
+    // 时按 Stop、或进程 shutdown），此时令牌在回合开始前就已取消。旧实现只在模型/工具适配器
+    // 内部看 signal，而本地模型/mock 未必看 ⇒ 取消被静默吞掉、回合照常产出「完成」结果。
+    // 回合起点先验一次，把取消变成结构化 `CancelledError`（Agent 侧据此跳过「回合失败」留痕）。
+    TurnRunner.assertNotAborted(context.signal);
     // 2026-11-08 审计 P1（失败回合的基线泄漏）：`turnDiff` 经 `runtime.turnDiff` **跨回合共享**，
     // 而旧实现只在 `closeTurn`（：573）里重置——回合抛异常时那条路径根本不会执行。于是失败
     // 回合留下的 baseline/current 会带进下一回合：下一回合哪怕**一个文件都没写**，回合末也会
     // 产出一份属于上一回合的 `turn_diff`，`TurnCompletionJudge` 还会据此误判「本回合改过文件」
     // 而平白跑一次 turn-end 验证。重置移到回合**起点**：每回合的 diff 只描述本回合的写入；
     // `closeTurn` 里的重置保留（收尾即释放共享实例，与事件语义一致）。
-    this.turnDiff?.reset();
+    this.turnDiff?.reset(context.sessionId);
     const workflow = await this.prepareWorkflow();
     // 标记回合起点：finalText 只认本回合产出的 assistant，避免 resume 时串到历史答案（#OBS-10）。
     this.recorder.markTurnStart();
@@ -198,6 +214,8 @@ export class TurnRunner {
     const nudgedViolations = new Set<string>();
     // 不限步数（0/undefined/负数都按不限处理）：终止由「模型产出结论 / 预算 / 行为护栏 / 取消」决定。
     while (!(this.maxSteps > 0) || steps < this.maxSteps) {
+      // 步边界取消断言：上一步结束时按了 Stop 就不再发起下一步（不能指望模型适配器都看 signal）。
+      TurnRunner.assertNotAborted(context.signal);
       const stepped = await this.stepOnce(context, steps, usageTokens);
       if (stepped.budgetExceeded) break;
       steps += 1;
@@ -249,6 +267,7 @@ export class TurnRunner {
     // （步数耗尽 / 空转止损 / 失控熔断）都需要兜底；正常收敛不多花这一次调用。
     const finalText = await this.finalTextOf();
     const outcome = await this.closeTurn({
+      sessionId: context.sessionId,
       steps,
       usageTokens,
       aborted,
@@ -511,6 +530,8 @@ export class TurnRunner {
     /** 本回合的验证状态（G3-V2）；`unverified` 不得读成通过。 */
     readonly verificationState?: VerificationState | undefined;
     readonly finalText: string | undefined;
+    /** 本回合会话 id（变更追踪按会话分区，收尾必须带同一 id）。 */
+    readonly sessionId: string;
   }): Promise<TurnOutcome> {
     log.info('turn.end', {
       steps: summary.steps,
@@ -522,7 +543,7 @@ export class TurnRunner {
       await this.persister.flush();
       this.persister.dispose();
     }
-    this.emitTurnDiff();
+    this.emitTurnDiff(summary.sessionId);
     // 记忆蒸馏是 best-effort 后台任务（失败不致命，见 consolidateMemory 内部 try/catch）。
     // 异步化：不阻塞 turns.run 的 HTTP 响应——即便蒸馏因模型错误或挂起，也不影响
     // 任务结果（finalText/steps）正常返回，UI 不会卡在「处理中」。这是稳健性改进，
@@ -586,15 +607,15 @@ export class TurnRunner {
   /** 回合收尾：有差异则广播 turn_diff 事件，随后重置追踪器（每回合独立计数）。
    * @returns 无返回值。
    */
-  private emitTurnDiff(): void {
+  private emitTurnDiff(sessionId: string): void {
     if (this.turnDiff === undefined) {
       return;
     }
-    const diff = this.turnDiff.getUnifiedDiff();
+    const diff = this.turnDiff.getUnifiedDiff(sessionId);
     if (diff !== undefined) {
       this.recorder.turnDiff(diff);
     }
-    this.turnDiff.reset();
+    this.turnDiff.reset(sessionId);
   }
 
   /** 回合末自动沉淀（#S28）：把自上次蒸馏以来的事件蒸馏为跨会话持久事实。

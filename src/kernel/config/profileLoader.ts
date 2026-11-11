@@ -22,11 +22,21 @@ const MAX_EXTENDS_DEPTH = 8;
 
 /** Profile 文件加载器。 */
 export class ProfileLoader {
-  /** 在项目级与用户级 profiles 目录中查找名为 name 的 profile 文件。 */
-  public find(projectDir: string, name: string): string | undefined {
+  /**
+   * 在项目级与用户级 profiles 目录中查找名为 name 的 profile 文件。
+   *
+   * 2026-11-11 审计 P2：用户级目录必须跟随调用方注入的 `userHome`（测试/隔离实例用它把
+   * 用户层钉在临时目录）。旧实现硬读 `OmniHome.dir()`，于是 `omniharness.json` 层用注入
+   * home、profile 层读真实 home ⇒ 隔离实例被机器级 profile 静默污染。
+   * @param projectDir 项目根目录。
+   * @param name profile 名。
+   * @param userHome 用户级根目录（缺省取 `OmniHome.dir()`）。
+   * @returns 命中的 profile 文件绝对路径；找不到为 undefined。
+   */
+  public find(projectDir: string, name: string, userHome?: string | undefined): string | undefined {
     const candidates = [
       join(projectDir, 'profiles', `${name}.json`),
-      join(OmniHome.dir(), 'profiles', `${name}.json`),
+      join(OmniHome.dir(userHome), 'profiles', `${name}.json`),
     ];
     return candidates.find((candidate) => existsSync(candidate));
   }

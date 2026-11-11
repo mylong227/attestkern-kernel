@@ -205,13 +205,17 @@ export class Runtime {
    * 目录必须包含**运行时实际注册的工具**（MCP / 插件 / 动态工具），否则 RBAC 会把它们
    * 一律判成"未登记"并拒绝（连 admin 的 `*` 也救不回来）；内建常量仍并入，覆盖当前被
    * plan 模式过滤掉、但确实已登记的工具。
+   *
+   * 2026-11-11 审计 P2：本方法在 `Runtime.createRuntime` 里执行，早于 `pluginStack.loadInstalled()`
+   * 与 `McpServersBridge.startFromRuntime` —— 构造期快照必然看不到这些工具。故改为
+   * **提供器**（每次裁决重新求值）：注册表是同一个 `config.tools` 实例，晚注册的工具立刻可见。
    * @param config 已解析配置
    * @returns 策略实例或 undefined
    */
   private static rolePolicyOf(config: ResolvedConfig): RbacPolicy | undefined {
     if (config.rbac?.enabled !== true) return undefined;
     return new RbacPolicy({
-      toolCatalog: [
+      toolCatalog: () => [
         ...new Set([
           ...Object.values(TOOL_NAMES),
           ...config.tools.list().map((definition) => definition.name),

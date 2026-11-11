@@ -128,8 +128,15 @@ export class ToolGate implements ToolGatePort {
   private readonly rolePolicy: RolePolicyPort | undefined;
   /** 当前角色名（可选）。 */
   private readonly role: string | undefined;
-  /** 审批观测器（AAT approval 记录；可选）。 */
-  private approvalObserver: ((event: ToolApprovalEvent) => void) | undefined;
+  /**
+   * 审批观测器（AAT approval 记录生产者；**按会话**分桶）。
+   *
+   * 为什么必须分桶（2026-11-11 审计 P1）：本门禁是 runtime 级单实例，被同进程所有会话共享；
+   * 旧实现只有一个槽位，每个回合的 `StepToolExecutor` 构造时覆盖它。两个会话并发时，
+   * A 的审批事件会写进 B 的审计链（含 A 的工具名/目标路径/命令），而 A 自己的审计反而缺证据
+   * ——既是跨会话数据泄漏，也是审计伪证。键是会话 id：事件只投递给发起它的会话。
+   */
+  private readonly approvalObservers = new Map<string, (event: ToolApprovalEvent) => void>();
 
   /**
    * @param options 门禁装配项（审批 / 沙箱 / 计划 / 升级 / 监督 / 角色）。
@@ -147,12 +154,33 @@ export class ToolGate implements ToolGatePort {
   }
 
   /**
-   * 注册审批观测器（AAT approval 记录生产者）。
+   * 注册**按会话**的审批观测器（AAT approval 记录生产者）。
+   *
+   * 事件只投递给同 sessionId 的观察者；返回值用于回合收尾反注册（共享门禁不得钉住旧回合
+   * 的记录器闭包）。同会话重复注册以后者为准，先注册者的反注册函数不会误删后来者。
+   * @param sessionId 会话 id。
    * @param observer 观测回调。
+   * @returns 幂等反注册函数（只在自己仍是当前观察者时生效）。
+   */
+  public setApprovalObserver(
+    sessionId: string,
+    observer: (event: ToolApprovalEvent) => void,
+  ): () => void {
+    this.approvalObservers.set(sessionId, observer);
+    return (): void => {
+      if (this.approvalObservers.get(sessionId) === observer) {
+        this.approvalObservers.delete(sessionId);
+      }
+    };
+  }
+
+  /**
+   * 投递审批观测事件（只给该会话的观察者；无观察者时静默）。
+   * @param event 审批观测事件。
    * @returns 无返回值。
    */
-  public setApprovalObserver(observer: (event: ToolApprovalEvent) => void): void {
-    this.approvalObserver = observer;
+  private notifyApproval(event: ToolApprovalEvent): void {
+    this.approvalObservers.get(event.sessionId)?.(event);
   }
 
   /**
@@ -226,7 +254,7 @@ export class ToolGate implements ToolGatePort {
       }
     }
     const target = this.targetsOf(call).join(', ');
-    this.approvalObserver?.({
+    this.notifyApproval({
       phase: 'request',
       sessionId,
       callId: call.id,
@@ -243,7 +271,7 @@ export class ToolGate implements ToolGatePort {
       // 此前只有 toolName+target，用户在盲审（前端 args 渲染分支一直是死的）。载荷由桥截断。
       args: call.arguments,
     });
-    this.approvalObserver?.({
+    this.notifyApproval({
       phase: 'answer',
       sessionId,
       callId: call.id,

@@ -146,9 +146,6 @@ export class StepToolExecutor {
     this.effects = new StepEffectRecorder(deps.effectJournal);
     this.auth = new StepAuthorizationGate(deps.authorizationLedger);
     this.approvalAuditor = new StepApprovalAuditor(this.audit);
-    this.gate.setApprovalObserver?.((event) =>
-      this.approvalAuditor.note(event, this.approvalDigests.get(event.callId) ?? ''),
-    );
   }
 
   /**
@@ -174,6 +171,14 @@ export class StepToolExecutor {
     if (this.audit !== undefined) {
       this.audit.append({ kind: 'heartbeat', at: new Date().toISOString() });
     }
+    // 审批观测器**按会话**注册、只在本批存续（2026-11-11 审计 P1）：共享门禁上挂一个
+    // 全局槽位会让并发会话的审批事件写进彼此审计链；注册移到这里还保证回合结束后
+    // 不再钉住本回合的记录器闭包（finally 反注册）。
+    const unbindApprovalObserver = this.gate.setApprovalObserver?.(
+      context.sessionId,
+      (event) =>
+        this.approvalAuditor.note(event, this.approvalDigests.get(event.callId) ?? ''),
+    );
     // 已完成调用的结果（call.id → ok）：取消路径据此只 flush「副作用已落地」的那些调用。
     const completed = new Map<string, boolean>();
     try {
@@ -181,7 +186,7 @@ export class StepToolExecutor {
         const ok = await this.runToolCall(call, toolContext);
         completed.set(call.id, ok);
         return { callId: call.id, ok };
-      });
+      }, this.deps.signal);
       // 事件按模型调用序落盘（m6-replay-deterministic，2026-11-03 盘点 MAJOR 修复）：
       // 并行批内各调用的事件此前在完成瞬间落盘，物理顺序=完成序——同一步重放不可
       // 字节复现，审计面无法复核「模型给出的调用序」。现改为：执行中的全部记录动作
@@ -235,6 +240,7 @@ export class StepToolExecutor {
     } finally {
       // 异常安全：任何出口都不得把暂存动作泄漏到下一批（泄漏=事件重复落盘）。
       this.stager.clear();
+      unbindApprovalObserver?.();
     }
   }
 
@@ -507,6 +513,8 @@ export class StepToolExecutor {
    * @returns 该调用是否成功（门禁拒绝、执行失败、链路异常均为 false）。
    */
   private async runToolCall(call: ToolCall, context: ToolContext): Promise<boolean> {
+    // 2026-11-11 审计 P2：批次已取消就**不启动**调用（旧实现先执行后竞速，副作用照跑）。
+    StepCancellation.throwIfCancelled(context.signal);
     // 2026-10-28：模型给的参数 JSON 不可修复 ⇒ **在一切门禁之前拒绝**，并补配对失败结果。
     // 空参数继续执行 `write_file`/`shell` 是比"报错"危险得多的失败方向；让模型看到具体原因，
     // 下一轮自行重发合法参数。这一步不触发审批/沙箱/资源锁，也不产生任何副作用。
@@ -582,6 +590,9 @@ export class StepToolExecutor {
     if (ctaDenied !== undefined) {
       return this.rejectWithPairing(call, ctaDenied.error ?? '', 'tool.cta.denied');
     }
+    // 门禁/审批/CTA 都是 await 点：期间按下的 Stop 必须在**落事件与执行之前**生效，
+    // 否则会出现「已取消但仍产生 tool_call 事件 + 真实副作用」的错位（2026-11-11 审计 P2）。
+    StepCancellation.throwIfCancelled(context.signal);
     log.info('tool.call', { tool: call.name, callId: call.id });
     this.stager.stage(call.id, {
       kind: 'toolCall',
