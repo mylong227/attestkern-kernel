@@ -17,6 +17,8 @@ import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
 import type { StepRunner } from '../../src/kernel/core/stepRunner.ts';
+import { TurnDiffHooks } from '../../src/kernel/adapters/diff/turnDiffHooks.ts';
+import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 
 /** 本文件的会话 id（变更追踪按会话分区，读写必须同键）。 */
 const SESSION = 'sess-turn-diff-reset';
@@ -90,4 +92,30 @@ test('失败回合的写入基线不得泄漏：下一回合无写入时不得�
     '第 2 回合一个文件都没写，不得产出含有第 1 回合文件的 turn_diff（基线泄漏）',
   );
   assert.equal(turnDiff.changedCount(SESSION), 0, '收尾后追踪器必须回到空状态');
+});
+
+test('并发会话：hooks 按 sessionId 记账，另一会话的 reset 清不掉本会话的 diff', async () => {
+  const tracker = new TurnDiffTracker();
+  const hooks = new TurnDiffHooks(tracker, '/ws').hooks();
+  /** 造一个 write_file 钩子上下文（pre/post 同参）。 */
+  const contextOf = (sessionId: string, fileName: string) => ({
+    sessionId,
+    toolName: TOOL_NAMES.writeFile,
+    target: `/ws/${fileName}`,
+    args: { path: fileName, content: `content of ${fileName}` },
+  });
+  // 会话 A、B 各写一个文件（走真实钩子：pre 抓基线 → post 记写后内容）。
+  await hooks.pre?.(contextOf('sess-a', 'a.ts'));
+  await hooks.post?.(contextOf('sess-a', 'a.ts'), { callId: 'call-a', ok: true });
+  await hooks.pre?.(contextOf('sess-b', 'b.ts'));
+  await hooks.post?.(contextOf('sess-b', 'b.ts'), { callId: 'call-b', ok: true });
+
+  // 会话 B 进入新回合：reset 只清 B 的分区。
+  tracker.reset('sess-b');
+
+  assert.equal(tracker.changedCount('sess-a'), 1, 'A 的写入不得被 B 的 reset 清掉');
+  const diffA = tracker.getUnifiedDiff('sess-a') ?? '';
+  assert.match(diffA, /a\.ts/u, 'A 的 diff 必须包含自己的写入');
+  assert.doesNotMatch(diffA, /b\.ts/u, 'A 的 diff 不得混入 B 的文件（跨会话泄漏）');
+  assert.equal(tracker.getUnifiedDiff('sess-b'), undefined, 'B 的 reset 必须清掉自己的回合状态');
 });

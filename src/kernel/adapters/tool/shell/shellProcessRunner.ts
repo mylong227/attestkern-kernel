@@ -105,6 +105,17 @@ export class ShellProcessRunner {
   private static readonly TERMINATE_GRACE_MS = 3_000;
 
   /**
+   * @param killTree 进程树终止器（缺省 {@link ProcessTreeKiller.kill}）。
+   *
+   * 抽成构造参数是为了让判据能注入**计数包装**：输出超限必须只树杀一次——旧实现每块后续
+   * 数据都会再杀一次，Windows 上每块一次 `taskkill.exe`（10MB 洪泛 ≈150 次 spawn），
+   * 反而拖慢真正能止血的那次 kill（2026-11-11 审计 P2）。
+   */
+  public constructor(
+    private readonly killTree: (child: ChildProcess) => void = ProcessTreeKiller.kill,
+  ) {}
+
+  /**
    * STATUS_DLL_INIT_FAILED（`0xC0000142`）：受限令牌下 `CREATE_NO_WINDOW` / `CREATE_NEW_CONSOLE`
    * 子进程的典型死法。Node 在 Windows 上把退出码作为**有符号** 32 位回传（`-1073741502`），
    * 但不同 Node 版本/调用方也可能拿到无符号形态，故两种都认。
@@ -293,7 +304,7 @@ export class ShellProcessRunner {
         return;
       }
       terminating = true;
-      ProcessTreeKiller.kill(child);
+      this.killTree(child);
       // 宽限期：树杀失败时 `close` 永不触发，到期强制收尾（见 `run` 内注释）。
       if (giveUpTimer === undefined) {
         giveUpTimer = setTimeout(() => {
