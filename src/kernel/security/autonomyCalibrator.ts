@@ -19,16 +19,16 @@
  * 分布漂移（工具面变更、用户偏好变化）会削弱可交换性前提（显式不做漂移检测，记账）。
  */
 
-import { createHash } from 'node:crypto';
-import { Jcs } from '../receipts/jcs.ts';
 import {
   ConformalRiskCalibrator,
   type CalibrationResult,
   type CalibrationUnit,
 } from './conformalRiskCalibrator.ts';
+import { ConformalEvidenceBuilder } from './conformalEvidenceBuilder.ts';
+import type { ToolEffectClass } from '../../contracts/ports/security/contextTaint.ts';
 
 /** 校准的效果类（与 CTA 效果类同源；READ_ONLY 也进校准——只读工具同样可能被策略要求审批）。 */
-export type CalibrationEffectClass = 'READ_ONLY' | 'STATE_MUTATING' | 'PRIVILEGED_ACTUATE';
+export type CalibrationEffectClass = ToolEffectClass;
 
 /** 全部效果类（确定性序）。 */
 export const CALIBRATION_CLASSES: readonly CalibrationEffectClass[] = [
@@ -36,6 +36,9 @@ export const CALIBRATION_CLASSES: readonly CalibrationEffectClass[] = [
   'STATE_MUTATING',
   'PRIVILEGED_ACTUATE',
 ];
+
+/** 每类校准单元出厂上限（M47 复核器以此为基准留外部输入余量）。 */
+export const DEFAULT_MAX_UNITS_PER_CLASS = 4096;
 
 /** 每效果类配置。 */
 export interface ClassBudget {
@@ -73,7 +76,7 @@ export class AutonomyCalibrator {
   public constructor(
     budgets: Readonly<Record<CalibrationEffectClass, ClassBudget>>,
     minCalibration: number,
-    maxUnitsPerClass = 4096,
+    maxUnitsPerClass = DEFAULT_MAX_UNITS_PER_CLASS,
   ) {
     this.budgets = budgets;
     this.minCalibration = minCalibration;
@@ -97,7 +100,8 @@ export class AutonomyCalibrator {
       list.shift();
     }
     this.units.set(effectClass, list);
-    this.digests.set(effectClass, this.digestOf(list));
+    // 摘要与单元同步写入：此处必须直接重算，不能借 `classDigestOf`（它会优先读旧缓存）。
+    this.digests.set(effectClass, ConformalEvidenceBuilder.unitsDigest(list));
     this.cached.delete(effectClass);
   }
 
@@ -108,7 +112,7 @@ export class AutonomyCalibrator {
    */
   public thresholdFor(effectClass: CalibrationEffectClass): CalibrationResult {
     const list = this.units.get(effectClass) ?? [];
-    const digest = list.length === 0 ? '0'.repeat(64) : (this.digests.get(effectClass) ?? this.digestOf(list));
+    const digest = this.classDigestOf(effectClass);
     const hit = this.cached.get(effectClass);
     if (hit !== undefined && hit.digest === digest) {
       return hit.result;
@@ -116,6 +120,43 @@ export class AutonomyCalibrator {
     const result = ConformalRiskCalibrator.threshold(list, this.budgets[effectClass]!.alpha, this.minCalibration);
     this.cached.set(effectClass, { digest, result });
     return result;
+  }
+
+  /**
+   * 取某效果类的校准单元副本（M47 快照：放行瞬间的完整单元集）。
+   * @param effectClass 效果类。
+   * @returns 单元副本（顺序 = 吸收序；空类为空数组）。
+   */
+  public unitsOf(effectClass: CalibrationEffectClass): readonly CalibrationUnit[] {
+    return [...(this.units.get(effectClass) ?? [])];
+  }
+
+  /**
+   * 取某效果类的校准单元摘要（M47 单类重算口径）。
+   * @param effectClass 效果类。
+   * @returns `SHA-256(JCS(units))`；空类为 64 个 `0`。
+   */
+  public classDigestOf(effectClass: CalibrationEffectClass): string {
+    const list = this.units.get(effectClass) ?? [];
+    if (list.length === 0) return ConformalEvidenceBuilder.unitsDigest(list);
+    return this.digests.get(effectClass) ?? ConformalEvidenceBuilder.unitsDigest(list);
+  }
+
+  /**
+   * 最少校准单元数（M47 快照记录携带，供离线复核下界）。
+   * @returns 构造时注入的最小校准量。
+   */
+  public minCalibrationOf(): number {
+    return this.minCalibration;
+  }
+
+  /**
+   * 某效果类的风险预算 α（M47 证据只从校准器取，避免与 `alphaOf` 选项双源）。
+   * @param effectClass 效果类。
+   * @returns 该类 α（构造时注入）。
+   */
+  public alphaOf(effectClass: CalibrationEffectClass): number {
+    return this.budgets[effectClass]!.alpha;
   }
 
   /**
@@ -130,15 +171,6 @@ export class AutonomyCalibrator {
       counts[cls] = list.length;
       all.push(...list);
     }
-    return { counts, digest: all.length === 0 ? '0'.repeat(64) : this.digestOf(all) };
-  }
-
-  /**
-   * 校准集摘要：`SHA-256(JCS(units))`（顺序敏感——单元按吸收序，重放可得同序）。
-   * @param units 单元列表。
-   * @returns 64 位十六进制摘要。
-   */
-  private digestOf(units: readonly CalibrationUnit[]): string {
-    return createHash('sha256').update(Jcs.serialize(units), 'utf8').digest('hex');
+    return { counts, digest: ConformalEvidenceBuilder.unitsDigest(all) };
   }
 }

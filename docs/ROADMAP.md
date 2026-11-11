@@ -91,6 +91,7 @@
 | M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理） | ✅ done | 12 h（已完成） | m44-delegation-trust, m44-cta-http, m44-aat-producers, m44-memory-default |
 | M45 校准自主性（共形风险控制放权层） | ✅ done | 10 h（已完成） | m45-calibrated-autonomy |
 | M46 GK01 全量分位数草图（严格 ε·n 秩误差界） | ✅ done | 6 h（已完成） | m46-gk-quantile |
+| M47 AAT 共形决策自证（放行证据 + 离线重算） | ✅ done | 8 h（已完成） | m47-conformal-aat |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -691,7 +692,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 判据 | `tests/property/conformalRisk.property.test.ts`（4 属性）+ `tests/unit/calibratedAutonomy.test.ts`（5 例）+ `m45-calibrated-autonomy` 机检 |
 
 > **诚实边界**：边际联合率保证（非逐调用正确）；分布漂移削弱可交换性前提（不做漂移检测）；
-> 「用户 deny 一定是正确判卷」不被证明；AAT decision 字段级扩展留待后续（R5 实施修正）。
+> 「用户 deny 一定是正确判卷」不被证明；AAT decision 字段级扩展已由 M47 补齐（见下）。
 
 ### M46 GK01 全量分位数草图（严格 ε·n 秩误差界）✅
 
@@ -705,6 +706,27 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | merge 证伪 | 元组拉链与按 g 加权重插均被属性判据证伪（g 是秩空间记账非样本数，containment 必破）——按诚实纪律不进能力面，证伪记录入 MATH §4 + 实现头注「合并」节 |
 
 > **诚实边界**：ε·n 是秩误差界非数值误差界；merge 恢复路径 = 原始流重放或形式化并集算法。
+
+### M47 AAT 共形决策自证（放行证据 + 离线重算）✅
+
+**目标**：把 M45 的统计放行证据从「结构化日志」升级为 **AAT 包内可离线复算的证据**：
+收证方不运行内核，只用 `aat.json` 就能回答「这条 allow 是策略放行还是统计放行、
+当时用的哪组校准单元、阈值算得对不对」。设计见 [M47-CONFORMAL-AAT.md](M47-CONFORMAL-AAT.md)。
+
+| 工作项 | 结果 |
+| ------ | ---- |
+| 决策证据 | `AuditDecisionRecord.conformal`：α / 阈值 / 风险分 / 效果类 / 全类摘要 / 单类摘要 / 快照 id / 单元数；AAT `decision.action_detail.conformal` 逐字段投影 |
+| 校准快照 | 放行时先写 `calibration_snapshot`：该效果类完整单元 + `minCalibration` + 单类摘要 + 全类摘要 + 阈值；快照 id = `SHA-256(JCS({effectClass, alpha, minCalibration, units, globalDigest}))` |
+| 唯一实现 | `ConformalEvidenceBuilder`（单类摘要 / 快照 id / 全类摘要收敛一处）；`AutonomyCalibrator.unitsOf/classDigestOf/minCalibrationOf` 供证据读取 |
+| 离线复核 | `ConformalAatVerifier`：重算单类摘要与 τ̂、核对 `riskScore < threshold`、核对决策字段与快照一致；8 个机读问题码 |
+| 导出闭环 | `exportAat` 同时跑 `AatExporter.verify`（结构）与 `ConformalAatVerifier`（语义），任一失败即拒绝落盘 |
+| 判据 | `tests/unit/conformalAat.test.ts`（6 例）+ `tests/property/conformalAat.property.test.ts`（2 属性）+ `tests/contract/conformalAatWiring.test.ts`（一次接入导出重算）+ `m47-conformal-aat` 机检 |
+
+> **诚实边界**：快照是证据不是保证本身；跨会话校准集写入进程级校准器，但快照捕获的是
+> **放行瞬间的真实单元集**，因此单条决策可自证；单条快照最坏体积 = `maxUnitsPerClass`（4096）
+> × 单元 JCS 体积；`includeCalibrationUnits=false` 时复核器如实报 `CONFORMAL_UNITS_MISSING`，
+> 不伪装通过。两轮独立 review 的 P2/P3 处置与「不修」边界见
+> [AUDIT-2026-11-11-M47.md](AUDIT-2026-11-11-M47.md)。
 
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
@@ -876,6 +898,7 @@ headless 示例只经公开入口。
 | `m44-cta-http` | auto | CTA `mcp-ctx-isolation` HTTP 头合并/坏头拒绝 | `mcpHttpServer.ts` + `mcpMrtrWiring.test.ts` |
 | `m44-aat-producers` | auto | approval 请求/回答 + heartbeat 自动写入 | `toolGatePort.ts` + `toolGate.ts` + `stepApprovalAuditor.ts` + `auditWiring.test.ts` |
 | `m44-memory-default` | auto | `OmniKernel` 记忆治理默认开 | `memoryStackAssembler.ts` + `memoryGovernance.test.ts` |
+| `m47-conformal-aat` | auto | 共形快照/决策字段在位 + 离线重算 + 篡改问题码 + 一次接入导出复核 | `auditRecord.ts` + `aatExporter.ts` + `conformalAatVerifier.ts` + `conformalAat.test.ts` + `conformalAat.property.test.ts` + `conformalAatWiring.test.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
 | `m27-secret-redactor` | auto | SecretRedactor（递归打码 + maskKey）在位 + 判据 | `src/kernel/util/secretRedactor.ts` + `scripts/planCheck.mjs` |
 | `m27-alpha12` | auto | package.json 版本 = CHANGELOG 顶条（alpha.12） | `package.json` + `CHANGELOG.md` + `scripts/planCheck.mjs` |

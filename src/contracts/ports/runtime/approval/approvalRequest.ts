@@ -1,6 +1,11 @@
 /** 审批请求。 */
 export interface ApprovalRequest {
   readonly sessionId: string;
+  /**
+   * 工具调用 id（可选，M47）：共形放行证据按它归属到执行前决策记录。
+   * 旧调用方不传时，证据通道按「无 callId」处理（不产生 AAT 共形字段），行为不变。
+   */
+  readonly callId?: string | undefined;
   readonly toolName: string;
   readonly target: string;
   /**

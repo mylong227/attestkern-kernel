@@ -577,9 +577,12 @@ export class Agent implements AgentPort {
       sessionId: recorder.sessionId(),
       compactor: AgentCompactor.build(this.runtime, this.calibration),
       calibrator: this.calibration,
-      // M45 校准自主性观测口：enabled 时由组合根装配（ResolvedConfig.calibratedApproval）。
+      // M45 校准自主性观测口 + M47 共形证据源：enabled 时由组合根装配（同一实例）。
       ...(this.runtime.config.calibratedApproval !== undefined
-        ? { calibration: this.runtime.config.calibratedApproval }
+        ? {
+            calibration: this.runtime.config.calibratedApproval,
+            conformalEvidence: this.runtime.config.calibratedApproval,
+          }
         : {}),
       fragments: this.runtime.config.fragments,
       native: this.runtime.native,

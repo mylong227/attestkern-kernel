@@ -4,6 +4,7 @@ import type {
   TaintLevel,
   ToolEffectClass,
 } from '../security/contextTaint.ts';
+import type { CalibrationUnit } from '../security/calibrationUnit.ts';
 
 /** 审计记录种类（本仓内部链；AAT 导出时映射为 action_type / lifecycle event）。 */
 export type AuditRecordKind =
@@ -13,7 +14,8 @@ export type AuditRecordKind =
   | 'delegation'
   | 'heartbeat'
   | 'tombstone'
-  | 'context_taint';
+  | 'context_taint'
+  | 'calibration_snapshot';
 
 /** 门禁决策结果（与 AAT 的 evaluation result 对齐）。 */
 export type AuditDecisionResult =
@@ -29,6 +31,51 @@ export interface AuditPolicySnapshotRecord {
   /** ISO-8601 时间。 */
   readonly at: string;
   readonly snapshot: PolicySnapshot;
+}
+
+/**
+ * 共形放行证据（M47）：一次「审批升级被统计放行」的决策字段。
+ *
+ * 只描述**审批层**的放行依据；最终执行结果仍在 `AuditDecisionRecord.result` 里。
+ * 沙箱/计划/污点等绝对面即使随后拒绝，本块仍如实保留「审批层当时放行了」。
+ */
+export interface ConformalDecisionRecord {
+  /** 该类风险预算 α。 */
+  readonly alpha: number;
+  /** 放行阈值（判据 `riskScore < threshold`）。 */
+  readonly threshold: number;
+  /** 本次调用的确定性风险分。 */
+  readonly riskScore: number;
+  /** 效果类。 */
+  readonly effectClass: ToolEffectClass;
+  /** M45 全类合并校准集摘要（日志连续性）。 */
+  readonly calibrationDigest: string;
+  /** 该效果类校准单元摘要（离线重算口径）。 */
+  readonly classDigest: string;
+  /** 校准快照记录 id（同一链上前一条 `calibration_snapshot`）。 */
+  readonly calibrationSnapshotId: string;
+  /** 该类校准单元数。 */
+  readonly unitCount: number;
+}
+
+/** 校准快照记录（M47）：放行瞬间该效果类的完整校准单元，供离线重算阈值。 */
+export interface AuditCalibrationSnapshotRecord {
+  readonly kind: 'calibration_snapshot';
+  readonly at: string;
+  /** 快照 id = SHA-256(JCS({effectClass, alpha, minCalibration, units, globalDigest}))。 */
+  readonly snapshotId: string;
+  readonly effectClass: ToolEffectClass;
+  readonly alpha: number;
+  /** 最少校准单元数（复核下界）。 */
+  readonly minCalibration: number;
+  /** 该类校准单元（顺序 = 吸收序）。 */
+  readonly units: readonly CalibrationUnit[];
+  /** 单元摘要 = SHA-256(JCS(units))。 */
+  readonly digest: string;
+  /** 全类合并摘要 = `AutonomyCalibrator.snapshot().digest`。 */
+  readonly globalDigest: string;
+  /** 该快照算出的阈值（与决策阈值互相印证）。 */
+  readonly threshold: number;
 }
 
 /** 执行前决策记录：`StepToolExecutor` 在门禁裁决后、执行前写入。 */
@@ -54,6 +101,8 @@ export interface AuditDecisionRecord {
   readonly authorizationId?: string | undefined;
   /** 授权有效期（ISO；与令牌一致）。 */
   readonly validUntil?: string | undefined;
+  /** 共形放行证据（M47；仅统计放行的调用存在）。 */
+  readonly conformal?: ConformalDecisionRecord | undefined;
 }
 
 /** 审批请求/回答/覆盖记录（与决策分离，禁止事后合并）。 */
@@ -119,7 +168,8 @@ export type AuditRecord =
   | AuditDelegationRecord
   | AuditHeartbeatRecord
   | AuditTombstoneRecord
-  | AuditContextTaintRecord;
+  | AuditContextTaintRecord
+  | AuditCalibrationSnapshotRecord;
 
 /**
  * `audit` 事件载荷：记录 + 前序哈希 + 本记录哈希。

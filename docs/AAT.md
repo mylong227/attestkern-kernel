@@ -54,10 +54,11 @@ const aat = await kernel.exportAat(result.sessionId);
 离线复核：
 
 ```ts
-import { AatExporter } from '@omniharness/kernel/receipts';
+import { AatExporter, ConformalAatVerifier } from '@omniharness/kernel/receipts';
 
-const verdict = AatExporter.verify(records, { requirePrincipal: true });
-if (!verdict.ok) console.error(verdict.problems);
+const structural = AatExporter.verify(records, { requirePrincipal: true });
+const conformal = ConformalAatVerifier.verify(records); // M47：用包内校准单元重算阈值
+if (!structural.ok || !conformal.ok) console.error([...structural.problems, ...conformal.problems]);
 ```
 
 ## 4. 字段映射
@@ -69,6 +70,7 @@ if (!verdict.ok) console.error(verdict.problems);
 | `audit.kind=decision` | `decision` | `pre_execution` | `decision_id`, `tool_name`, `request_digest`, `policy_ref`, `result` |
 | `audit.kind=approval` | `escalation` | `pre_execution` | `approval_id`, `phase`, `result`, `by` |
 | `audit.kind=delegation` | `delegation` | `pre_execution` | `parent_agent_id`, `child_agent_id`, `scope_digest` |
+| `audit.kind=calibration_snapshot` | `lifecycle` | `pre_execution` | `event=calibration_snapshot`, `snapshot_id`, `effect_class`, `alpha`, `min_calibration`, `digest`, `global_digest`, `threshold`, `unit_count`, `units` |
 | `tool_call` | `tool_call` | `pre_execution` | `tool_name`, `parameters_hash`, `authorization_record_id` |
 | `tool_result` | `tool_response` | `post_execution` | `response_hash`, `parent_call_id` |
 | `question` | `escalation` | `pre_execution` | `questions` |
@@ -77,7 +79,8 @@ if (!verdict.ok) console.error(verdict.problems);
 
 > **生产者现状**：`decision` / `policy_snapshot` / `context_taint` / `delegation` / `approval` /
 > `heartbeat` 均由内核自动写入；`approval` 由 `ToolGate` 观测器产生（请求/回答两相），
-> `heartbeat` 每个工具批次写一条。
+> `heartbeat` 每个工具批次写一条；`calibration_snapshot` 仅在 M45 共形放行**实际发生**时
+> 由 `StepToolExecutor` 写入（先快照、后 decision）。
 
 ## 5. 单次授权（AAT §6.4）
 
@@ -99,15 +102,52 @@ tool_call / tool_result                                              ← 只有 
 - 诚实边界：令牌防的是「同一授权被重放/重复执行」；它不防「签发方整体重写台账」，
   后者需要外部 witness/锚定；台账文件本身可被有写权限者篡改，审计证据仍以回执链/证书为准。
 
-## 6. 诚实边界
-**证明**：记录在执行前存在、链未被改、决策绑定策略快照、动作可回指决策。
+## 6. 共形放行证据（M47）
+
+M45 的统计放行（校准充分且风险分低于共形阈值）会在决策记录里留下 `conformal` 块，
+并在**它之前**追加一条 `calibration_snapshot`：
+
+```text
+audit.calibration_snapshot
+  { snapshot_id, effect_class, alpha, min_calibration, units[], digest,
+    global_digest, threshold }
+audit.decision (evaluator_id = tool-gate+conformal)
+  { ..., conformal: { alpha, threshold, risk_score, effect_class,
+                      calibration_digest, class_digest,
+                      calibration_snapshot_id, unit_count } }
+```
+
+- `conformal` 块只描述**审批层**的放行依据；最终结果仍看 `outcome`。若审批层被统计放行、
+  随后沙箱/计划/污点拒绝，决策记录仍是 `denied` + 保留 `conformal` 块（如实记录两层语义）。
+  共形放行的 `evaluator_id` 记为 `tool-gate+conformal`——表示**审批层**由共形装饰器放行，
+  不是「最终执行也必然放行」；最终拒绝来源仍看 `result` / 工具结果。
+- **快照 id** = `SHA-256(JCS({effectClass, alpha, minCalibration, units, globalDigest}))`；
+  **单类摘要** = `SHA-256(JCS(units))`；`calibration_digest` 保留 M45 的全类合并摘要。
+- **离线复核**：`ConformalAatVerifier.verify(records)` 解析快照 → 重算单类摘要 →
+  用 `ConformalRiskCalibrator.threshold(units, alpha, minCalibration)` 重算 τ̂ →
+  核对 `risk_score < threshold` 与决策/快照字段一致。问题码：
+  `CONFORMAL_FIELD_INVALID` / `CONFORMAL_SNAPSHOT_MISSING` / `CONFORMAL_SNAPSHOT_MISMATCH` /
+  `CONFORMAL_UNITS_MISSING` / `CONFORMAL_UNITS_INVALID` / `CONFORMAL_DIGEST_MISMATCH` /
+  `CONFORMAL_THRESHOLD_MISMATCH` / `CONFORMAL_RISK_ABOVE_THRESHOLD`。
+- **导出**：`AatExporter.build` 缺省携带快照的完整单元（包自足）；
+  `includeCalibrationUnits: false` 只写摘要（仅结构导出；复核器报 `CONFORMAL_UNITS_MISSING`）。
+  `kernel.exportAat` 恒携带单元并同时跑结构复核与共形复核，任一失败即拒绝落盘。
+- **边界**：快照证明「当时用了哪组单元、阈值算得对不对」，不证明可交换性前提本身；
+  `calibration_digest` / `global_digest` 是 M45 全类日志连续性的**元数据**，本复核器不重算
+  （单类 `class_digest` 才是可复算口径）；单条快照最坏体积 =
+  `AutonomyCalibrator.maxUnitsPerClass`（默认 4096）× 单元 JCS 体积。
+
+## 7. 诚实边界
+**证明**：记录在执行前存在、链未被改、决策绑定策略快照、动作可回指决策；
+共形放行的阈值可由包内校准单元离线重算（M47）。
 
 **不证明**：
 
 - 模型输出为真；数据本身可信；
 - 签发方没有整体重写历史（无外部 witness 时）；
 - 闭源模型的「决策可复现」（AAT -09 §13 需要权重/分词器/引擎/数值环境摘要）；
-- 后量子签名、硬件证明、tombstone 内容擦除（本实现未做，字段保留但不伪造）。
+- 后量子签名、硬件证明、tombstone 内容擦除（本实现未做，字段保留但不伪造）；
+- 共形放行的**可交换性前提**本身（M47 只让阈值可复算；分布漂移仍可削弱保证）。
 
 这些边界与 `docs/RECEIPTS.md` 的「可审计不等于内容为真」同一口径；不要把 AAT 导出当成
 「合规认证」——它只是**可复核的证据格式**，合规定性仍需组织与外部审计。

@@ -10,6 +10,12 @@
 export { ReceiptChain } from './kernel/receipts/receiptChain.ts';
 export type { ReceiptSigner } from './kernel/receipts/receiptChain.ts';
 export { AatExporter } from './kernel/receipts/aatExporter.ts';
+export { ConformalAatVerifier } from './kernel/receipts/conformalAatVerifier.ts';
+export type {
+  ConformalAatProblem,
+  ConformalAatProblemCode,
+  ConformalAatVerdict,
+} from './contracts/ports/receipts/conformalAat.ts';
 export { AuditRecorder, AuditChainError } from './kernel/receipts/auditRecorder.ts';
 export {
   AuthorizationLedger,
@@ -68,6 +74,7 @@ export type {
 } from './contracts/ports/receipts/aat.ts';
 export type {
   AuditApprovalRecord,
+  AuditCalibrationSnapshotRecord,
   AuditContextTaintRecord,
   AuditDecisionRecord,
   AuditDecisionResult,
@@ -79,7 +86,13 @@ export type {
   AuditRecord,
   AuditRecordKind,
   AuditTombstoneRecord,
+  ConformalDecisionRecord,
 } from './contracts/ports/receipts/auditRecord.ts';
+export type { CalibrationUnit } from './contracts/ports/security/calibrationUnit.ts';
+export type {
+  ConformalDecisionEvidence,
+  ConformalEvidenceSource,
+} from './contracts/ports/security/conformalEvidence.ts';
 export { Jcs, JcsError } from './kernel/receipts/jcs.ts';
 export { JoseReceiptSigner } from './kernel/receipts/anchors/joseSigner.ts';
 export { Rfc3161Anchor } from './kernel/receipts/anchors/rfc3161Anchor.ts';

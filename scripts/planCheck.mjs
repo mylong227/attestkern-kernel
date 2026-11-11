@@ -248,7 +248,7 @@ const GATES = {
   },
   'm4-source-lines': {
     title:
-      '源码 ≤155,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）、+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）、+6K=2026-11-08 核心质量巡检（2xx/用量形状守卫、审计包签名与承诺校验、CommandPolicy/PathBoundary/ToolCallPairs/AtomicFileWriter 共享类、resume 单飞与取消事件回填、LoopGuard/TurnDiff/checkpoint 修复及审计注释）、+1K=2026-11-08 固定文案配置化（TextCatalog + tool-exposure / report-texts / tool-result-texts 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）、+1.5K=P0 AAT 决策级审计（audit 事件链 / PolicySnapshot / AatExporter / exportAat）、+1K=P0 CTA 上下文污点隔离（ContextTaint / TaintAttestationBuilder / enforceCta）、+1K=M36 单次授权（AuthorizationLedger / StepAuthorizationGate）、+1K=M40/M41 记忆治理与可靠性回执 / MCP CTA 服务端互操作、+1K=M44 跨 issuer/吊销/共享预算/approval+heartbeat 生产者、+1K=2026-11-10 全量复核与内存审计（缺失的 `codeSandboxWorker` 入口 209 行 + 读前上限/有界缓冲/对称清理的注释与常量，净 +0.5K）、+1K=2026-11-10 启动峰值收尾（回执 `previousPath`/`verifyFile` 流式接管 + 晋升台账流式 list/verify/rollback + 共享 `JsonlLines`，净 +0.3K；交换条件是启动/稳态内存均与链长无关）、+2K=2026-11-11 正确性复核与能力升级（M45 校准自主性 ~0.9K + M46 GK01 严格界净改 ~0.2K + 二轮审计 P1 修复的判据与注释 ~0.9K）——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
+      '源码 ≤155,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）、+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）、+6K=2026-11-08 核心质量巡检（2xx/用量形状守卫、审计包签名与承诺校验、CommandPolicy/PathBoundary/ToolCallPairs/AtomicFileWriter 共享类、resume 单飞与取消事件回填、LoopGuard/TurnDiff/checkpoint 修复及审计注释）、+1K=2026-11-08 固定文案配置化（TextCatalog + tool-exposure / report-texts / tool-result-texts 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）、+1.5K=P0 AAT 决策级审计（audit 事件链 / PolicySnapshot / AatExporter / exportAat）、+1K=P0 CTA 上下文污点隔离（ContextTaint / TaintAttestationBuilder / enforceCta）、+1K=M36 单次授权（AuthorizationLedger / StepAuthorizationGate）、+1K=M40/M41 记忆治理与可靠性回执 / MCP CTA 服务端互操作、+1K=M44 跨 issuer/吊销/共享预算/approval+heartbeat 生产者、+1K=2026-11-10 全量复核与内存审计（缺失的 `codeSandboxWorker` 入口 209 行 + 读前上限/有界缓冲/对称清理的注释与常量，净 +0.5K）、+1K=2026-11-10 启动峰值收尾（回执 `previousPath`/`verifyFile` 流式接管 + 晋升台账流式 list/verify/rollback + 共享 `JsonlLines`，净 +0.3K；交换条件是启动/稳态内存均与链长无关）、+2K=2026-11-11 正确性复核与能力升级（M45 校准自主性 ~0.9K + M46 GK01 严格界净改 ~0.2K + 二轮审计 P1 修复的判据与注释 ~0.9K）、+1K=M47 共形决策自证（快照/决策字段/离线复核器，净 +0.8K）——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
@@ -1958,6 +1958,35 @@ const GATES = {
           && property.includes('math.gkQuantile.bound')
           && mathDoc.includes('GK 分位数草图'),
         detail: '严格界实现 + 逐秩对拍判据 + MATH 矩阵 + merge 证伪入账',
+      };
+    },
+  },
+  'm47-conformal-aat': {
+    title: 'M47 AAT 共形决策自证（放行证据 + 离线重算）',
+    run() {
+      const record = read('src/contracts/ports/receipts/auditRecord.ts');
+      const exporter = read('src/kernel/receipts/aatExporter.ts');
+      const verifier = read('src/kernel/receipts/conformalAatVerifier.ts');
+      const unit = read('tests/unit/conformalAat.test.ts');
+      const property = read('tests/property/conformalAat.property.test.ts');
+      const wiring = read('tests/contract/conformalAatWiring.test.ts');
+      const builder = read('src/kernel/security/conformalEvidenceBuilder.ts');
+      const port = read('src/kernel/core/loop/stepCalibratedApproval.ts');
+      return {
+        ok: record.includes("kind: 'calibration_snapshot'")
+          && record.includes('ConformalDecisionRecord')
+          && exporter.includes('calibration_snapshot')
+          && exporter.includes('conformal')
+          && verifier.includes('CONFORMAL_THRESHOLD_MISMATCH')
+          && verifier.includes('ConformalRiskCalibrator.threshold')
+          && verifier.includes('MAX_EVIDENCE_UNITS')
+          && builder.includes('globalDigest: input.globalDigest')
+          && port.includes('discardSession')
+          && unit.includes('CONFORMAL_RISK_ABOVE_THRESHOLD')
+          && property.includes('ConformalAatVerifier')
+          && wiring.includes('exportAat')
+          && read('src/kernel/bootstrap/omniKernel.ts').includes('ConformalAatVerifier'),
+        detail: '快照/决策字段在位 + 离线重算 + 篡改问题码 + 一次接入导出复核',
       };
     },
   },

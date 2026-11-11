@@ -24,49 +24,35 @@ import { ToolRiskScorer } from '../../security/toolRiskScorer.ts';
 import {
   AutonomyCalibrator,
   type CalibrationEffectClass,
-  type CalibrationSnapshot,
 } from '../../security/autonomyCalibrator.ts';
 import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../../contracts/ports/runtime/approval.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
 import type { CalibrationFeed } from '../../../contracts/ports/security/calibrationFeed.ts';
+import type {
+  ConformalDecisionEvidence,
+  ConformalEvidenceSource,
+} from '../../../contracts/ports/security/conformalEvidence.ts';
 
-/** 一次校准放行的证据（结构化日志与离线复核的共同口径）。 */
-export interface ConformalRelaxationEvidence {
-  /** 会话 id。 */
-  readonly sessionId: string;
-  /** 工具名。 */
-  readonly toolName: string;
-  /** 效果类。 */
-  readonly effectClass: CalibrationEffectClass;
-  /** 风险分。 */
-  readonly riskScore: number;
-  /** 放行阈值（score < threshold）。 */
-  readonly threshold: number;
-  /** 该类风险预算 α。 */
-  readonly alpha: number;
-  /** 校准集摘要（阈值可由它离线重算）。 */
-  readonly calibrationDigest: string;
-}
+/** 单会话未消费证据上限（取走即删；正常一批工具调用远低于此值）。 */
+const MAX_PENDING_PER_SESSION = 64;
 
 /** 校准放行端口装配项。 */
 export interface CalibratedApprovalOptions {
-  /** 校准运行时（吸收单元 + 维护阈值）。 */
+  /** 校准运行时（吸收单元 + 维护阈值；α 也从它取，避免双源）。 */
   readonly calibrator: AutonomyCalibrator;
-  /** 各类 α 预算（证据里带回）。 */
-  readonly alphaOf: (effectClass: CalibrationEffectClass) => number;
   /** 放行证据回调（缺省只写结构化日志）。 */
-  readonly onRelax?: ((evidence: ConformalRelaxationEvidence) => void) | undefined;
+  readonly onRelax?: ((evidence: ConformalDecisionEvidence) => void) | undefined;
 }
 
-export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed {
+export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, ConformalEvidenceSource {
   /** 端口名（门禁日志归因用：内层名 + 校准放行标记）。 */
   public readonly name: string;
   /** 校准运行时。 */
   private readonly calibrator: AutonomyCalibrator;
-  /** 各类 α 预算。 */
-  private readonly alphaOf: (effectClass: CalibrationEffectClass) => number;
   /** 放行证据回调。 */
-  private readonly onRelax: ((evidence: ConformalRelaxationEvidence) => void) | undefined;
+  private readonly onRelax: ((evidence: ConformalDecisionEvidence) => void) | undefined;
+  /** 待执行器取走的放行证据（会话 → callId；取走即删；按会话隔离上限）。 */
+  private readonly pending = new Map<string, Map<string, ConformalDecisionEvidence>>();
 
   /**
    * @param inner 被装饰的审批端口。
@@ -78,7 +64,6 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed {
   ) {
     this.name = `${inner.name}+conformal`;
     this.calibrator = options.calibrator;
-    this.alphaOf = options.alphaOf;
     this.onRelax = options.onRelax;
   }
 
@@ -92,29 +77,86 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed {
     });
     const calibrated = this.calibrator.thresholdFor(effectClass);
     if (calibrated.calibrated && riskScore < calibrated.threshold) {
-      const snapshot: CalibrationSnapshot = this.calibrator.snapshot();
-      const evidence: ConformalRelaxationEvidence = {
+      const units = this.calibrator.unitsOf(effectClass);
+      const evidence: ConformalDecisionEvidence = {
         sessionId: request.sessionId,
+        toolCallId: request.callId ?? '',
         toolName: request.toolName,
         effectClass,
         riskScore,
         threshold: calibrated.threshold,
-        alpha: this.alphaOf(effectClass),
-        calibrationDigest: snapshot.digest,
+        alpha: this.calibrator.alphaOf(effectClass),
+        calibrationDigest: this.calibrator.snapshot().digest,
+        classDigest: this.calibrator.classDigestOf(effectClass),
+        unitCount: units.length,
+        minCalibration: this.calibrator.minCalibrationOf(),
+        units,
       };
+      const remembered = this.remember(evidence);
+      if (remembered === 'overflow') {
+        // 无法暂存证据就不放行：宁可退回审批，也不产生「没有证据的统计放行」。
+        log.warn('approval.conformal.evidence_overflow', {
+          sessionId: evidence.sessionId,
+          callId: evidence.toolCallId,
+        });
+        return this.inner.decide(request);
+      }
+      if (remembered === 'unavailable') {
+        // 旧调用方未提供 callId：M45 行为保持不变（仍放行），但 AAT 无法归因。
+        log.warn('approval.conformal.evidence_unavailable', {
+          sessionId: evidence.sessionId,
+          tool: evidence.toolName,
+        });
+      }
       log.info('approval.conformal.relaxed', {
         sessionId: evidence.sessionId,
         tool: evidence.toolName,
+        callId: evidence.toolCallId,
         class: evidence.effectClass,
         riskScore: evidence.riskScore,
         threshold: evidence.threshold,
         alpha: evidence.alpha,
+        unitCount: evidence.unitCount,
         calibrationDigest: evidence.calibrationDigest,
       });
       this.onRelax?.(evidence);
       return 'allow';
     }
     return this.inner.decide(request);
+  }
+
+  /** {@inheritdoc ConformalEvidenceSource.takeEvidence} */
+  public takeEvidence(sessionId: string, toolCallId: string): ConformalDecisionEvidence | undefined {
+    const bucket = this.pending.get(sessionId);
+    if (bucket === undefined) return undefined;
+    const evidence = bucket.get(toolCallId);
+    if (evidence === undefined) return undefined;
+    bucket.delete(toolCallId);
+    if (bucket.size === 0) this.pending.delete(sessionId);
+    return evidence;
+  }
+
+  /** {@inheritdoc ConformalEvidenceSource.discardSession} */
+  public discardSession(sessionId: string): void {
+    this.pending.delete(sessionId);
+  }
+
+  /**
+   * 暂存证据（按会话有界）。
+   * @param evidence 一次放行的完整证据。
+   * @returns `stored` 已暂存；`unavailable` 缺 callId（旧调用方）；`overflow` 会话桶满。
+   */
+  private remember(
+    evidence: ConformalDecisionEvidence,
+  ): 'stored' | 'unavailable' | 'overflow' {
+    if (evidence.toolCallId === '') return 'unavailable';
+    const bucket = this.pending.get(evidence.sessionId) ?? new Map<string, ConformalDecisionEvidence>();
+    // 同键已有在途证据：不覆盖（覆盖会把 A 的放行错配给 B），本次退回审批。
+    if (bucket.has(evidence.toolCallId)) return 'overflow';
+    if (bucket.size >= MAX_PENDING_PER_SESSION) return 'overflow';
+    bucket.set(evidence.toolCallId, evidence);
+    this.pending.set(evidence.sessionId, bucket);
+    return 'stored';
   }
 
   /**

@@ -28,6 +28,7 @@ import type { Agent } from '../core/agent.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate.ts';
 import { AuditBundles } from '../receipts/auditBundle.ts';
 import { AatExporter } from '../receipts/aatExporter.ts';
+import { ConformalAatVerifier } from '../receipts/conformalAatVerifier.ts';
 import { ReliabilityReports, type ReliabilityReport } from '../eval/reliabilityReport.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { API_VERSION } from '../../contracts/version.ts';
@@ -324,10 +325,12 @@ export class OmniKernel {
     const verdict = AatExporter.verify(built.records, {
       requirePrincipal: principal !== undefined,
     });
-    if (!verdict.ok) {
+    const conformal = ConformalAatVerifier.verify(built.records);
+    if (!verdict.ok || !conformal.ok) {
+      const codes = [...verdict.problems, ...conformal.problems].map((problem) => problem.code);
       throw new Error(
         KernelTexts.get('omniKernel.exportAat.error.2', {
-          arg0: verdict.problems.map((problem) => problem.code).join(','),
+          arg0: codes.join(','),
         }),
       );
     }

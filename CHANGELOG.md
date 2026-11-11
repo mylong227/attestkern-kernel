@@ -2,7 +2,7 @@
 
 > 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
 
-### Added（2026-11-11：M45 校准自主性 / M46 GK 严格界——能力升级，同版未发布）
+### Added（2026-11-11：M45 校准自主性 / M46 GK 严格界 / M47 共形决策自证——能力升级，同版未发布）
 
 - **M45 校准自主性（Conformal Risk Control 门禁层）**：`ConformalRiskCalibrator`（CRC 镜像公式，
   可交换性下分布无关保证 `E[不利 ∧ 自动放行] ≤ α`）、`ToolRiskScorer`（确定性共形分数，权重
@@ -18,6 +18,14 @@
   （此前实测最坏 0.18n 且不声称界）。merge 被属性判据证伪（g 是秩空间记账非样本数），
   按诚实纪律不进能力面、记录于 MATH §4。判据 `tests/property/gkQuantile.property.test.ts`
   （6 族流逐秩对拍 / 确定性 / 2 万样本空间量级）。
+- **M47 AAT 共形决策自证**：M45 统计放行的证据从结构化日志升级为 AAT 包内可离线复算——
+  `decision.conformal`（α / 阈值 / 风险分 / 效果类 / 全类摘要 / 单类摘要 / 快照 id / 单元数）
+  + 前置 `calibration_snapshot`（完整校准单元，快照 id = `SHA-256(JCS(...))`）；
+  `ConformalEvidenceBuilder` 收敛摘要/快照 id 唯一实现；`ConformalAatVerifier` 用包内单元
+  重算 τ̂ 并核对 `riskScore < threshold`（8 个机读问题码）；`exportAat` 同时跑结构复核与
+  共形复核（fail-closed）。判据 `tests/unit/conformalAat.test.ts`（6 例）+
+  `tests/property/conformalAat.property.test.ts`（2 属性）+
+  `tests/contract/conformalAatWiring.test.ts`（一次接入导出重算）；设计 [docs/M47-CONFORMAL-AAT.md](docs/M47-CONFORMAL-AAT.md)。
 - **M45/M46 配套审计修复**：授权台账过期重签不再破坏重放（seenIds 单口径）；ProvenanceIssuer
   签名域改走 Jcs（JCS 化通道往返后验签不再必挂）；AuditPacks 逐条核对 issuer 标签
   （`ISSUER_MISMATCH`）；任务断言缺省 ±5 分钟新鲜度窗；ReceiptPolicy 透传 TSA 信任输入；

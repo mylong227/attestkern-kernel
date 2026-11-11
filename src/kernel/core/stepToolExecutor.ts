@@ -4,7 +4,12 @@ import { KernelTexts } from '../util/kernelTexts.ts';
 import { createHash } from 'node:crypto';
 import { Jcs } from '../receipts/jcs.ts';
 import { AuditRecorder } from '../receipts/auditRecorder.ts';
-import type { AuditDecisionResult } from '../../contracts/ports/receipts/auditRecord.ts';
+import type {
+  AuditCalibrationSnapshotRecord,
+  AuditDecisionResult,
+} from '../../contracts/ports/receipts/auditRecord.ts';
+import type { ConformalDecisionEvidence, ConformalEvidenceSource } from '../../contracts/ports/security/conformalEvidence.ts';
+import { ConformalEvidenceBuilder } from '../security/conformalEvidenceBuilder.ts';
 import type { ToolContext, ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { ToolGate, MUTATING_TOOLS, REPO_MAP_INVALIDATING_TOOLS } from './toolGate.ts';
 import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
@@ -34,6 +39,9 @@ import { RuntimeFlags } from './runtimeFlags.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { log } from '../util/logger.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
+
+/** 快照 id 去重窗口（只需覆盖「同一批无新观测的连续放行」；超限 FIFO 淘汰防内存滞留）。 */
+const MAX_WRITTEN_SNAPSHOTS = 256;
 
 /**
  * 单步「工具执行」协作者（从 `StepRunner` 按职责缝抽出，P6.3 上帝类收口）。
@@ -78,6 +86,13 @@ export class StepToolExecutor {
   private readonly resultPipeline: ToolResultPipeline;
   /** 执行前审计记录器（AAT；`auditRecords !== true` 时 undefined）。 */
   private readonly audit: AuditRecorder | undefined;
+  /** 共形放行证据源（M47；未启用校准时 undefined）。 */
+  private readonly conformalEvidence: ConformalEvidenceSource | undefined;
+  /**
+   * 本执行器已写过的校准快照 id（跨回合重复写同一快照是可接受的：复核器取首个；
+   * 此集合只避免同批无新观测时重复落盘，FIFO 截断防止长会话滞留）。
+   */
+  private readonly writtenCalibrationSnapshots = new Set<string>();
   /** 上下文污点隔离执行器（CTA；`off` 档零成本）。 */
   private readonly cta: StepCtaEnforcer;
   /** 效果日志记录器（可选；有副作用工具执行前 intent / 执行后 result）。 */
@@ -116,6 +131,7 @@ export class StepToolExecutor {
     });
     this.audit =
       deps.auditRecords === true ? AuditRecorder.fromSink(deps.recorder) : undefined;
+    this.conformalEvidence = deps.conformalEvidence;
     this.cta = new StepCtaEnforcer({
       mode: deps.ctaMode ?? 'off',
       ...(this.audit !== undefined ? { audit: this.audit } : {}),
@@ -144,6 +160,8 @@ export class StepToolExecutor {
     // V2 取消传播：本会话取消令牌的 AbortSignal 必须随工具上下文下传，否则长任务工具
     // （subagent / run_workflow / run_goal）无从得知父已取消，会继续派生并烧 token。
     const toolContext = StepCancellation.withSignal(context, this.deps.signal);
+    // M47：批次边界清掉上一批未消费的共形证据，防止跨回合同 callId 错配。
+    this.conformalEvidence?.discardSession?.(context.sessionId);
     this.provenance = EnforcementModeResolver.observes(this.provenanceMode)
       ? ProvenanceTracker.fromEvents(this.deps.recorder.allEvents())
       : undefined;
@@ -321,6 +339,7 @@ export class StepToolExecutor {
    * @param decision 门禁结果。
    * @param requestDigest 本次请求摘要。
    * @param authorization 单次授权令牌（allow 时签发；可无）。
+   * @param conformal 共形放行证据（M47；仅统计放行的调用有）。
    * @returns 请求摘要（调用方复用）。
    */
   private recordDecision(
@@ -328,11 +347,26 @@ export class StepToolExecutor {
     decision: AuditDecisionResult,
     requestDigest: string,
     authorization?: AuthorizationToken | undefined,
+    conformal?: ConformalDecisionEvidence | undefined,
   ): string {
     if (this.audit === undefined) return requestDigest;
+    const at = new Date().toISOString();
+    const snapshotId =
+      conformal !== undefined
+        ? ConformalEvidenceBuilder.snapshotId({
+            effectClass: conformal.effectClass,
+            alpha: conformal.alpha,
+            minCalibration: conformal.minCalibration,
+            units: conformal.units,
+            globalDigest: conformal.calibrationDigest,
+          })
+        : undefined;
+    if (conformal !== undefined && snapshotId !== undefined) {
+      this.recordCalibrationSnapshot(at, conformal, snapshotId);
+    }
     const record = {
       kind: 'decision' as const,
-      at: new Date().toISOString(),
+      at,
       decisionId: `dec:${call.id}`,
       toolCallId: call.id,
       toolName: call.name,
@@ -341,7 +375,7 @@ export class StepToolExecutor {
       result: decision,
       defaultApplied: decision === 'allow' ? ('allow' as const) : ('deny' as const),
       failClosed: decision === 'unavailable',
-      evaluatorId: 'tool-gate',
+      evaluatorId: conformal !== undefined ? 'tool-gate+conformal' : 'tool-gate',
       ...(this.deps.auditPrincipal !== undefined
         ? { principal: this.deps.auditPrincipal }
         : {}),
@@ -351,9 +385,63 @@ export class StepToolExecutor {
             validUntil: authorization.validUntil,
           }
         : {}),
+      ...(conformal !== undefined
+        ? {
+            conformal: {
+              alpha: conformal.alpha,
+              threshold: conformal.threshold,
+              riskScore: conformal.riskScore,
+              effectClass: conformal.effectClass,
+              calibrationDigest: conformal.calibrationDigest,
+              classDigest: conformal.classDigest,
+              calibrationSnapshotId: snapshotId ?? '',
+              unitCount: conformal.unitCount,
+            },
+          }
+        : {}),
     };
     this.audit.append(record);
     return requestDigest;
+  }
+
+  /**
+   * 写校准快照（M47）：放行瞬间该类校准单元，供离线重算阈值。
+   *
+   * 必须在决策记录**之前**追加：AAT 链序是「快照 → 决策」，离线复核器据此判定
+   * 快照先于决策存在。同一快照 id 在本执行器内只写一次；id 含全类摘要，
+   * 因此校准集变化（含其他效果类吸收单元）必然产生新 id，不会复用旧快照。
+   *
+   * @param at 与决策记录同一时间戳（避免 AAT 时序回退）。
+   * @param evidence 共形放行证据。
+   * @param snapshotId 快照 id（与决策记录同一计算，避免二次哈希口径漂移）。
+   * @returns 无返回值。
+   */
+  private recordCalibrationSnapshot(
+    at: string,
+    evidence: ConformalDecisionEvidence,
+    snapshotId: string,
+  ): void {
+    if (this.audit === undefined) return;
+    if (this.writtenCalibrationSnapshots.has(snapshotId)) return;
+    const snapshot: AuditCalibrationSnapshotRecord = {
+      kind: 'calibration_snapshot',
+      at,
+      snapshotId,
+      effectClass: evidence.effectClass,
+      alpha: evidence.alpha,
+      minCalibration: evidence.minCalibration,
+      units: evidence.units,
+      digest: evidence.classDigest,
+      globalDigest: evidence.calibrationDigest,
+      threshold: evidence.threshold,
+    };
+    this.audit.append(snapshot);
+    this.writtenCalibrationSnapshots.add(snapshotId);
+    while (this.writtenCalibrationSnapshots.size > MAX_WRITTEN_SNAPSHOTS) {
+      const oldest = this.writtenCalibrationSnapshots.values().next().value;
+      if (oldest === undefined) break;
+      this.writtenCalibrationSnapshots.delete(oldest);
+    }
   }
 
   /**
@@ -426,13 +514,24 @@ export class StepToolExecutor {
     this.approvalDigests.set(call.id, requestDigest);
     const gated = await this.gateWithPairing(call, context.sessionId);
     this.approvalDigests.delete(call.id);
+    // M47：取走共形放行证据（无论审计是否开启都取走，避免证据在端口内滞留）。
+    const taken = this.conformalEvidence?.takeEvidence(context.sessionId, call.id);
+    if (taken !== undefined && taken.toolName !== call.name) {
+      // 同一 callId 被不同工具复用：宁可丢证据，也不把 A 的放行归因到 B。
+      log.warn('approval.conformal.evidence_mismatch', {
+        callId: call.id,
+        expected: call.name,
+        actual: taken.toolName,
+      });
+    }
+    const conformal = taken !== undefined && taken.toolName === call.name ? taken : undefined;
     const auth = this.auth.authorize(
       call,
       requestDigest,
       gated.decision,
       this.deps.policySnapshotHash ?? '',
     );
-    this.recordDecision(call, gated.decision, requestDigest, auth.token);
+    this.recordDecision(call, gated.decision, requestDigest, auth.token, conformal);
     const denied = gated.denial;
     if (denied !== undefined) {
       // M45 校准观测：审批拒绝 = 不利样本（分数/效果类由观测口内部计算）。

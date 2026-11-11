@@ -235,6 +235,7 @@ export class ToolGate implements ToolGatePort {
     });
     const approval = await this.approvals.decide({
       sessionId,
+      callId: call.id,
       toolName: call.name,
       // 多文件补丁必须把**全部**目标展示给审批；只显示首个会让用户以为只改一个文件。
       target,

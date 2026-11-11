@@ -4,6 +4,7 @@ import { API_VERSION } from '../../contracts/version.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type {
   AuditApprovalRecord,
+  AuditCalibrationSnapshotRecord,
   AuditDecisionRecord,
   AuditDelegationRecord,
   AuditEventPayload,
@@ -38,6 +39,8 @@ interface ProjectedAat {
 /** 投影期状态：只在一次 build 内有效。 */
 interface ProjectState {
   readonly toolNames: Map<string, string>;
+  /** 是否把校准快照的完整单元写进 AAT（M47；缺省 true）。 */
+  readonly includeCalibrationUnits: boolean;
 }
 
 /** AAT 导出/复核（纯静态、无 IO）。 */
@@ -85,7 +88,10 @@ export class AatExporter {
     const agentVersion = options.agentVersion ?? API_VERSION;
     const trustLevel: AatTrustLevel = options.trustLevel ?? 'L0';
     const idFactory = options.idFactory ?? randomUUID;
-    const state: ProjectState = { toolNames: new Map<string, string>() };
+    const state: ProjectState = {
+      toolNames: new Map<string, string>(),
+      includeCalibrationUnits: options.includeCalibrationUnits ?? true,
+    };
     const decisionRecordIdByCall = new Map<string, string>();
     const records: AatRecord[] = [];
     let prevHash: string | null = null;
@@ -321,7 +327,7 @@ export class AatExporter {
       case 'session_meta':
         return AatExporter.projectSessionMeta(event);
       case 'audit':
-        return AatExporter.projectAudit(event);
+        return AatExporter.projectAudit(event, state);
       case 'tool_call':
         return AatExporter.projectToolCall(event, state);
       case 'tool_result':
@@ -388,9 +394,10 @@ export class AatExporter {
   /**
    * `audit` 事件 → AAT 记录（decision / escalation / delegation / lifecycle）。
    * @param event audit 事件。
+   * @param state 投影期状态（M47：是否携带校准单元）。
    * @returns 投影。
    */
-  private static projectAudit(event: SessionEvent): ProjectedAat {
+  private static projectAudit(event: SessionEvent, state: ProjectState): ProjectedAat {
     const payload = event.payload as AuditEventPayload;
     const record = payload.record;
     switch (record.kind) {
@@ -422,6 +429,8 @@ export class AatExporter {
           outcome: 'success',
           recordPhase: 'post_execution',
         };
+      case 'calibration_snapshot':
+        return AatExporter.projectCalibrationSnapshot(event, record, state);
       case 'context_taint':
         return {
           timestamp: event.timestamp,
@@ -464,6 +473,41 @@ export class AatExporter {
     };
   }
 
+  /**
+   * `calibration_snapshot` 审计记录 → AAT lifecycle 记录（M47）。
+   *
+   * 快照是「当时用了哪组校准单元」的证据本体；`includeCalibrationUnits` 为 true 时
+   * 携带完整单元，离线复核器才能重算阈值。false 时只写摘要与元数据（复核器如实报缺失）。
+   * @param event audit 事件。
+   * @param record 校准快照记录。
+   * @param state 投影期状态。
+   * @returns 投影。
+   */
+  private static projectCalibrationSnapshot(
+    event: SessionEvent,
+    record: AuditCalibrationSnapshotRecord,
+    state: ProjectState,
+  ): ProjectedAat {
+    return {
+      timestamp: event.timestamp,
+      actionType: 'lifecycle',
+      actionDetail: {
+        event: 'calibration_snapshot',
+        snapshot_id: record.snapshotId,
+        effect_class: record.effectClass,
+        alpha: record.alpha,
+        min_calibration: record.minCalibration,
+        digest: record.digest,
+        global_digest: record.globalDigest,
+        threshold: record.threshold,
+        unit_count: record.units.length,
+        ...(state.includeCalibrationUnits ? { units: record.units } : {}),
+      },
+      outcome: 'success',
+      recordPhase: 'pre_execution',
+    };
+  }
+
   private static projectDecision(
     event: SessionEvent,
     record: AuditDecisionRecord,
@@ -485,6 +529,20 @@ export class AatExporter {
           ? { authorization_id: record.authorizationId }
           : {}),
         ...(record.validUntil !== undefined ? { valid_until: record.validUntil } : {}),
+        ...(record.conformal !== undefined
+          ? {
+              conformal: {
+                alpha: record.conformal.alpha,
+                threshold: record.conformal.threshold,
+                risk_score: record.conformal.riskScore,
+                effect_class: record.conformal.effectClass,
+                calibration_digest: record.conformal.calibrationDigest,
+                class_digest: record.conformal.classDigest,
+                calibration_snapshot_id: record.conformal.calibrationSnapshotId,
+                unit_count: record.conformal.unitCount,
+              },
+            }
+          : {}),
       },
       outcome: AatExporter.outcomeOfDecision(record),
       recordPhase: 'pre_execution',

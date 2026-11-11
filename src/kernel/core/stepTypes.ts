@@ -19,6 +19,7 @@ import type { SessionRecorder } from './sessionRecorder.ts';
 import type { NativeToolRunner } from '../native/nativeBackend.ts';
 import type { ToolDiscoveryPort } from '../../contracts/ports/tool/toolDiscoveryPort.ts';
 import type { CalibrationFeed } from '../../contracts/ports/security/calibrationFeed.ts';
+import type { ConformalEvidenceSource } from '../../contracts/ports/security/conformalEvidence.ts';
 import type { ToolInputSink } from '../../contracts/ports/tool/toolInputSink.ts';
 import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
 import type { CtaMode, StepUpPort } from '../../contracts/ports/security/contextTaint.ts';
@@ -59,6 +60,11 @@ export interface StepRunnerDeps {
    * （parse-error / 委托拒绝 / 取消等结构性路径不上报）。缺省 undefined ⇒ 零开销跳过。
    */
   readonly calibration?: CalibrationFeed | undefined;
+  /**
+   * 共形放行证据源（M47，可选）：与 `calibration` 同一实例，执行器在门禁返回后
+   * 取走证据并写入 AAT。缺省 undefined ⇒ 零开销跳过（M45 行为不变）。
+   */
+  readonly conformalEvidence?: ConformalEvidenceSource | undefined;
   /** 额外常驻系统片段（可选）。 */
   readonly fragments?: readonly string[] | undefined;
   /** 工具钩子运行器（可选）：pre/post 拦截与审计。 */

@@ -43,7 +43,6 @@ const calibratedPort = (
       { READ_ONLY: { alpha: 0.05 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
       units.length,
     ),
-    alphaOf: (cls) => ({ READ_ONLY: 0.05, STATE_MUTATING: 0.02, PRIVILEGED_ACTUATE: 0.01 })[cls],
   });
   for (const unit of units) port.observeCall({ id: 'u', name: 'read_file', arguments: { _s: unit.score, _a: unit.adverse } }, 0);
   return port;
@@ -57,7 +56,6 @@ test('校准放行：未校准/超阈逐字节透传内层；校准充分且低�
       { READ_ONLY: { alpha: 0.05 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
       30,
     ),
-    alphaOf: () => 0.05,
   });
   assert.equal(await cold.decide(requestOf('read_file')), 'allow');
   assert.equal(inner.calls, 1, '未校准必须咨询内层');
@@ -79,7 +77,6 @@ test('校准观测：审批拒绝与执行失败入集（adverse=1），完成�
       { READ_ONLY: { alpha: 0.05 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
       1,
     ),
-    alphaOf: () => 0.05,
   });
   port.observeCall(callOf('shell'), 1);
   port.observeCall(callOf('shell'), 0);

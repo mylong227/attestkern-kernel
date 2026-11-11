@@ -25,13 +25,10 @@
  * 全网格无 τ 满足预算）都返回「不校准」，绝不返回一个没有保证的阈值。
  */
 
-/** 一个校准单元（一次到达审批层的历史调用）。 */
-export interface CalibrationUnit {
-  /** 审批前算出的确定性风险分（[0,1]，越大越危险）。 */
-  readonly score: number;
-  /** 二元结果：1 = 不利（审批被拒/执行失败/下游拦截），0 = 完成。 */
-  readonly adverse: 0 | 1;
-}
+import type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
+
+/** 校准单元契约（M47 起住 contracts；此处再导出保持既有 import 面不变）。 */
+export type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
 
 /** 阈值计算结论。 */
 export interface CalibrationResult {
@@ -88,15 +85,28 @@ export class ConformalRiskCalibrator {
     }
     // 网格 = 校准分的有序去重（放行判据 score < τ；τ = 最大分值时放行全部严格低于它者）。
     const grid = [...new Set(units.map((unit) => unit.score))].sort((a, b) => a - b);
-    const adverseTotal = units.reduce((sum, unit) => sum + unit.adverse, 0);
-    let chosen: number | undefined;
-    // 预算点单调：L̂(τ) 随 τ 不减 ⇒ 条件一旦在 τ_k 满足，之后所有更大网格点也满足？
-    // 不——条件含 (n/(n+1))·L̂(τ) + 1/(n+1) ≤ α，L̂ 不减 ⇒ 条件满足集是网格的**上段**，
+    // 预算点单调：L̂(τ) 随 τ 不减 ⇒ 条件满足集是网格的**上段**，
     // 最大满足点 = 从最大网格点向下扫到的第一个满足点。
+    //
+    // 复杂度：先把单元按分数排序，再对每个网格点滚动累计「严格低于 τ 的不利数」，
+    // 从 O(n·grid) 降到 O(n log n + n)。adverse 是整数，累计无浮点漂移，
+    // 结果与逐点 reduce 的暴力实现逐位一致（属性判据对拍）。
+    const sorted = [...units].sort((a, b) => a.score - b.score);
+    const adverseBelowOf = new Array<number>(grid.length);
+    let cursor = 0;
+    let adverseSoFar = 0;
+    for (let index = 0; index < grid.length; index += 1) {
+      const tau = grid[index]!;
+      while (cursor < sorted.length && sorted[cursor]!.score < tau) {
+        adverseSoFar += sorted[cursor]!.adverse;
+        cursor += 1;
+      }
+      adverseBelowOf[index] = adverseSoFar;
+    }
+    let chosen: number | undefined;
     for (let index = grid.length - 1; index >= 0; index -= 1) {
       const tau = grid[index]!;
-      const adverseBelow = units.reduce((sum, unit) => sum + (unit.score < tau ? unit.adverse : 0), 0);
-      const empirical = adverseBelow / count;
+      const empirical = adverseBelowOf[index]! / count;
       if ((count / (count + 1)) * empirical + 1 / (count + 1) <= alpha) {
         chosen = tau;
         break;
@@ -104,7 +114,6 @@ export class ConformalRiskCalibrator {
     }
     if (chosen === undefined) {
       // 全网格（含最紧点 L̂=0 ⇒ 1/(n+1)）都不满足 ⇒ 该预算在此样本量下不可达。
-      void adverseTotal;
       return {
         threshold: 0,
         calibrated: false,

@@ -41,6 +41,11 @@ export class Shape {
     return typeof value === 'string';
   }
 
+  /** 有限数字（排除 NaN / ±Infinity；范围与跨字段语义留给复核器）。 */
+  public static isNumber(value: unknown): value is number {
+    return typeof value === 'number' && Number.isFinite(value);
+  }
+
   /** 整数（类型 + 整性）。 */
   public static isInteger(value: unknown): value is number {
     return typeof value === 'number' && Number.isInteger(value);

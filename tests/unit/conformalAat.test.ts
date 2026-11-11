@@ -1,0 +1,450 @@
+/**
+ * M47 共形决策自证：单元判据。
+ *
+ * 钉住：
+ *  1. 共形放行时**先**写 `calibration_snapshot`、**后**写带 `conformal` 的 decision；
+ *  2. 快照单元可离线重算阈值，`riskScore < threshold`，决策与快照字段一致；
+ *  3. 改单元/摘要/阈值/α/风险分/删快照各有独立问题码；
+ *  4. `includeCalibrationUnits=false` 时复核器如实报缺失，不静默通过；
+ *  5. 未开启共形放行时零新记录（M45 默认面不变）。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
+import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
+import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
+import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
+import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
+import { CalibratedApprovalPort } from '../../src/kernel/core/loop/stepCalibratedApproval.ts';
+import { AutonomyCalibrator } from '../../src/kernel/security/autonomyCalibrator.ts';
+import { ConformalEvidenceBuilder } from '../../src/kernel/security/conformalEvidenceBuilder.ts';
+import { AatExporter } from '../../src/kernel/receipts/aatExporter.ts';
+import { ConformalAatVerifier } from '../../src/kernel/receipts/conformalAatVerifier.ts';
+import type { ApprovalDecision, ApprovalPort, ApprovalRequest } from '../../src/contracts/ports/runtime/approval.ts';
+import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
+import type { ToolCall, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import type { AatRecord } from '../../src/contracts/ports/receipts/aat.ts';
+import type { AuditEventPayload } from '../../src/contracts/ports/receipts/auditRecord.ts';
+
+/** 记录调用次数的内层审批（共形放行时不应被咨询）。 */
+class CountingApproval implements ApprovalPort {
+  public readonly name = 'counting';
+  public calls = 0;
+  public constructor(private readonly answer: ApprovalDecision) {}
+  public async decide(_request: ApprovalRequest): Promise<ApprovalDecision> {
+    this.calls += 1;
+    return this.answer;
+  }
+}
+
+/** 成功返回的只读工具（数字段由测试控制）。 */
+class ReadToolPort implements ToolPort {
+  public readonly name = 'stub-tools';
+  public list(): readonly never[] {
+    return [];
+  }
+  public async execute(call: ToolCall): Promise<ToolResult> {
+    return { callId: call.id, ok: true, output: 'ok' };
+  }
+}
+
+/** 造一组 READ_ONLY 校准单元：16 个参数键 ⇒ 分数 0.2（只读 0.1 + 广度 0.1）。 */
+const seedReadOnly = (port: CalibratedApprovalPort, count: number): void => {
+  const args: Record<string, unknown> = { path: 'a.txt' };
+  for (let index = 0; index < 15; index += 1) args[`k${String(index)}`] = index;
+  const call: ToolCall = { id: 'seed', name: 'read_file', arguments: args };
+  for (let index = 0; index < count; index += 1) port.observeCall(call, 0);
+};
+
+/** 跑一次共形放行，返回事件与审计记录。 */
+const runRelaxed = async (
+  options: { readonly enabled: boolean } = { enabled: true },
+): Promise<{ readonly events: readonly unknown[]; readonly decisions: AatRecord[] }> => {
+  const sessionId = options.enabled ? 'sess-m47' : 'sess-off';
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), sessionId);
+  recorder.sessionMeta('/workspace', 'mock');
+  const inner = new CountingApproval('deny');
+  const calibrator = new AutonomyCalibrator(
+    { READ_ONLY: { alpha: 0.5 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
+    1,
+  );
+  const port = new CalibratedApprovalPort(inner, {
+    calibrator,
+  });
+  if (options.enabled) seedReadOnly(port, 30);
+  const deps = {
+    approvals: port,
+    sandbox: new PassthroughSandbox(),
+    recorder,
+    sessionId,
+    auditRecords: true,
+    policySnapshotHash: 'a'.repeat(64),
+    tools: new ReadToolPort(),
+    ...(options.enabled
+      ? { calibration: port, conformalEvidence: port }
+      : {}),
+  } as unknown as StepRunnerDeps;
+  const executor = new StepToolExecutor(deps);
+  await executor.run(
+    [{ id: 'call-1', name: 'read_file', arguments: { path: 'a.txt' } }],
+    { sessionId, workspaceRoot: '' },
+  );
+  const built = AatExporter.build(recorder.allEvents(), {
+    agentId: 'urn:agent:test',
+    agentVersion: '0.1.0',
+    principal: 'user:alice',
+    trustLevel: 'L1',
+    idFactory: (() => {
+      let sequence = 0;
+      return () => `rec-${String(sequence++)}`;
+    })(),
+    now: new Date(Date.now() + 60_000),
+  });
+  return { events: recorder.allEvents(), decisions: [...built.records] };
+};
+
+/** 找带共形块的决策记录。 */
+const conformalDecision = (records: readonly AatRecord[]): AatRecord => {
+  const record = records.find(
+    (entry) => entry.actionType === 'decision' && entry.actionDetail['conformal'] !== undefined,
+  );
+  assert.ok(record !== undefined, '应有带 conformal 的决策记录');
+  return record;
+};
+
+/** 找校准快照记录。 */
+const snapshotRecord = (records: readonly AatRecord[]): AatRecord => {
+  const record = records.find(
+    (entry) => entry.actionType === 'lifecycle' && entry.actionDetail['event'] === 'calibration_snapshot',
+  );
+  assert.ok(record !== undefined, '应有校准快照记录');
+  return record;
+};
+
+/** 深拷贝 AAT 记录（JSON 合法）。 */
+const cloneRecords = (records: readonly AatRecord[]): AatRecord[] =>
+  JSON.parse(JSON.stringify(records)) as AatRecord[];
+
+test('m47：放行先写快照后写决策，离线重算通过', async () => {
+  const { decisions } = await runRelaxed();
+  const decision = conformalDecision(decisions);
+  const conformal = decision.actionDetail['conformal'] as Record<string, unknown>;
+  const snapshot = snapshotRecord(decisions);
+  const detail = snapshot.actionDetail;
+
+  assert.equal(decision.actionDetail['evaluator_id'], 'tool-gate+conformal');
+  assert.equal(conformal['effect_class'], 'READ_ONLY');
+  assert.equal(conformal['unit_count'], 30);
+  assert.equal(conformal['calibration_snapshot_id'], detail['snapshot_id']);
+  assert.ok(Number(conformal['risk_score']) < Number(conformal['threshold']));
+  assert.equal((detail['units'] as readonly unknown[]).length, 30);
+
+  const structural = AatExporter.verify(decisions);
+  assert.equal(structural.ok, true, JSON.stringify(structural.problems));
+  const verdict = ConformalAatVerifier.verify(decisions);
+  assert.equal(verdict.ok, true, JSON.stringify(verdict.problems));
+  assert.equal(verdict.checkedDecisions, 1);
+  assert.equal(verdict.snapshots, 1);
+
+  // 快照必须先于决策（链序即证据时序）。
+  const snapshotIndex = decisions.indexOf(snapshot);
+  const decisionIndex = decisions.indexOf(decision);
+  assert.ok(snapshotIndex >= 0 && decisionIndex > snapshotIndex);
+  const events = (await runRelaxed()).events as readonly { type: string; payload: AuditEventPayload }[];
+  const auditKinds = events
+    .filter((event) => event.type === 'audit')
+    .map((event) => event.payload.record.kind);
+  const snapshotAt = auditKinds.indexOf('calibration_snapshot');
+  const decisionAt = auditKinds.indexOf('decision');
+  assert.ok(snapshotAt >= 0 && decisionAt > snapshotAt, '审计链中快照先于决策');
+});
+
+test('m47：篡改单元/摘要/阈值/α/风险分/删快照均可检出', async () => {
+  const { decisions } = await runRelaxed();
+  const decisionIndex = decisions.findIndex(
+    (record) => record.actionType === 'decision' && record.actionDetail['conformal'] !== undefined,
+  );
+  const snapshotIndex = decisions.findIndex(
+    (record) => record.actionType === 'lifecycle' && record.actionDetail['event'] === 'calibration_snapshot',
+  );
+  assert.ok(decisionIndex >= 0 && snapshotIndex >= 0);
+
+  const tamperSnapshotUnit = cloneRecords(decisions);
+  const units = tamperSnapshotUnit[snapshotIndex]!.actionDetail['units'] as { adverse: 0 | 1 }[];
+  units[0]!.adverse = 1;
+  assert.ok(
+    ConformalAatVerifier.verify(tamperSnapshotUnit).problems.some(
+      (problem) => problem.code === 'CONFORMAL_DIGEST_MISMATCH',
+    ),
+  );
+
+  const tamperThreshold = cloneRecords(decisions);
+  const tamperedSnapshotDetail = { ...tamperThreshold[snapshotIndex]!.actionDetail, threshold: 0.99 };
+  tamperThreshold[snapshotIndex] = { ...tamperThreshold[snapshotIndex]!, actionDetail: tamperedSnapshotDetail };
+  assert.ok(
+    ConformalAatVerifier.verify(tamperThreshold).problems.some(
+      (problem) => problem.code === 'CONFORMAL_THRESHOLD_MISMATCH',
+    ),
+  );
+
+  const tamperDecisionThreshold = cloneRecords(decisions);
+  const decisionDetail = tamperDecisionThreshold[decisionIndex]!.actionDetail;
+  tamperDecisionThreshold[decisionIndex] = {
+    ...tamperDecisionThreshold[decisionIndex]!,
+    actionDetail: {
+      ...decisionDetail,
+      conformal: { ...(decisionDetail['conformal'] as Record<string, unknown>), threshold: 0.99 },
+    },
+  };
+  assert.ok(
+    ConformalAatVerifier.verify(tamperDecisionThreshold).problems.some(
+      (problem) => problem.code === 'CONFORMAL_THRESHOLD_MISMATCH',
+    ),
+  );
+
+  const tamperAlpha = cloneRecords(decisions);
+  tamperAlpha[snapshotIndex] = {
+    ...tamperAlpha[snapshotIndex]!,
+    actionDetail: { ...tamperAlpha[snapshotIndex]!.actionDetail, alpha: 0.01 },
+  };
+  assert.ok(
+    ConformalAatVerifier.verify(tamperAlpha).problems.some(
+      (problem) =>
+        problem.code === 'CONFORMAL_THRESHOLD_MISMATCH' ||
+        problem.code === 'CONFORMAL_SNAPSHOT_MISMATCH',
+    ),
+  );
+
+  const tamperRisk = cloneRecords(decisions);
+  const riskDetail = tamperRisk[decisionIndex]!.actionDetail;
+  tamperRisk[decisionIndex] = {
+    ...tamperRisk[decisionIndex]!,
+    actionDetail: {
+      ...riskDetail,
+      conformal: { ...(riskDetail['conformal'] as Record<string, unknown>), risk_score: 0.99 },
+    },
+  };
+  assert.ok(
+    ConformalAatVerifier.verify(tamperRisk).problems.some(
+      (problem) => problem.code === 'CONFORMAL_RISK_ABOVE_THRESHOLD',
+    ),
+  );
+
+  const missingSnapshot = cloneRecords(decisions).filter((_, index) => index !== snapshotIndex);
+  assert.ok(
+    ConformalAatVerifier.verify(missingSnapshot).problems.some(
+      (problem) => problem.code === 'CONFORMAL_SNAPSHOT_MISSING',
+    ),
+  );
+});
+
+test('m47：非法形状/范围/越界/快照不匹配逐条报码', async () => {
+  const { decisions } = await runRelaxed();
+  const decisionIndex = decisions.findIndex((record) => record.actionDetail['conformal'] !== undefined);
+  const snapshotIndex = decisions.findIndex(
+    (record) => record.actionDetail['event'] === 'calibration_snapshot',
+  );
+  assert.ok(decisionIndex >= 0 && snapshotIndex >= 0);
+  const codesOf = (records: readonly AatRecord[]): readonly string[] =>
+    ConformalAatVerifier.verify(records).problems.map((problem) => problem.code);
+
+  const malformedRecord = [{ ...(decisions[0] as unknown as Record<string, unknown>), actionDetail: null }];
+  assert.ok(
+    ConformalAatVerifier.verify(malformedRecord as unknown as readonly AatRecord[]).problems.some(
+      (problem) => problem.code === 'CONFORMAL_FIELD_INVALID',
+    ),
+  );
+  const nullRecord = [null as unknown as AatRecord];
+  assert.ok(
+    ConformalAatVerifier.verify(nullRecord).problems.some(
+      (problem) => problem.code === 'CONFORMAL_FIELD_INVALID',
+    ),
+  );
+
+  const missingBlock = cloneRecords(decisions);
+  missingBlock[decisionIndex] = {
+    ...missingBlock[decisionIndex]!,
+    actionDetail: { ...missingBlock[decisionIndex]!.actionDetail, conformal: undefined },
+  };
+  assert.ok(codesOf(missingBlock).includes('CONFORMAL_FIELD_INVALID'));
+
+  const badSnapshotShape = cloneRecords(decisions);
+  badSnapshotShape[snapshotIndex] = {
+    ...badSnapshotShape[snapshotIndex]!,
+    actionDetail: { event: 'calibration_snapshot' },
+  };
+  assert.ok(codesOf(badSnapshotShape).includes('CONFORMAL_FIELD_INVALID'));
+
+  const badSnapshotAlpha = cloneRecords(decisions);
+  badSnapshotAlpha[snapshotIndex] = {
+    ...badSnapshotAlpha[snapshotIndex]!,
+    actionDetail: { ...badSnapshotAlpha[snapshotIndex]!.actionDetail, alpha: 0 },
+  };
+  assert.ok(codesOf(badSnapshotAlpha).includes('CONFORMAL_FIELD_INVALID'));
+
+  const badUnitCount = cloneRecords(decisions);
+  badUnitCount[snapshotIndex] = {
+    ...badUnitCount[snapshotIndex]!,
+    actionDetail: { ...badUnitCount[snapshotIndex]!.actionDetail, unit_count: 999 },
+  };
+  assert.ok(codesOf(badUnitCount).includes('CONFORMAL_UNITS_INVALID'));
+
+  const badUnitScore = cloneRecords(decisions);
+  const badUnits = (badUnitScore[snapshotIndex]!.actionDetail['units'] as { score: number }[]).map(
+    (unit) => ({ ...unit }),
+  );
+  badUnits[0] = { ...badUnits[0]!, score: -1 };
+  badUnitScore[snapshotIndex] = {
+    ...badUnitScore[snapshotIndex]!,
+    actionDetail: { ...badUnitScore[snapshotIndex]!.actionDetail, units: badUnits },
+  };
+  assert.ok(codesOf(badUnitScore).includes('CONFORMAL_UNITS_INVALID'));
+
+  const oversizedUnits = cloneRecords(decisions);
+  oversizedUnits[snapshotIndex] = {
+    ...oversizedUnits[snapshotIndex]!,
+    actionDetail: {
+      ...oversizedUnits[snapshotIndex]!.actionDetail,
+      units: Array.from({ length: 65_537 }, () => ({ score: 0.1, adverse: 0 as const })),
+      unit_count: 65_537,
+    },
+  };
+  assert.ok(codesOf(oversizedUnits).includes('CONFORMAL_UNITS_INVALID'));
+
+  const tooFewUnits = cloneRecords(decisions);
+  tooFewUnits[snapshotIndex] = {
+    ...tooFewUnits[snapshotIndex]!,
+    actionDetail: { ...tooFewUnits[snapshotIndex]!.actionDetail, unit_count: 0, min_calibration: 1 },
+  };
+  assert.ok(codesOf(tooFewUnits).includes('CONFORMAL_FIELD_INVALID'));
+
+  const badSnapshotId = cloneRecords(decisions);
+  badSnapshotId[snapshotIndex] = {
+    ...badSnapshotId[snapshotIndex]!,
+    actionDetail: { ...badSnapshotId[snapshotIndex]!.actionDetail, snapshot_id: 'f'.repeat(64) },
+  };
+  assert.ok(codesOf(badSnapshotId).includes('CONFORMAL_SNAPSHOT_MISMATCH'));
+
+  const badEvaluator = cloneRecords(decisions);
+  badEvaluator[decisionIndex] = {
+    ...badEvaluator[decisionIndex]!,
+    actionDetail: { ...badEvaluator[decisionIndex]!.actionDetail, evaluator_id: 'tool-gate' },
+  };
+  assert.ok(codesOf(badEvaluator).includes('CONFORMAL_FIELD_INVALID'));
+
+  const badDecisionShape = cloneRecords(decisions);
+  badDecisionShape[decisionIndex] = {
+    ...badDecisionShape[decisionIndex]!,
+    actionDetail: { ...badDecisionShape[decisionIndex]!.actionDetail, conformal: { alpha: 0.5 } },
+  };
+  assert.ok(codesOf(badDecisionShape).includes('CONFORMAL_FIELD_INVALID'));
+
+  const badDecisionAlpha = cloneRecords(decisions);
+  const decisionDetail = badDecisionAlpha[decisionIndex]!.actionDetail;
+  badDecisionAlpha[decisionIndex] = {
+    ...badDecisionAlpha[decisionIndex]!,
+    actionDetail: {
+      ...decisionDetail,
+      conformal: { ...(decisionDetail['conformal'] as Record<string, unknown>), alpha: 0 },
+    },
+  };
+  assert.ok(codesOf(badDecisionAlpha).includes('CONFORMAL_FIELD_INVALID'));
+
+  const badRisk = cloneRecords(decisions);
+  const riskDetail = badRisk[decisionIndex]!.actionDetail;
+  badRisk[decisionIndex] = {
+    ...badRisk[decisionIndex]!,
+    actionDetail: {
+      ...riskDetail,
+      conformal: { ...(riskDetail['conformal'] as Record<string, unknown>), risk_score: -1 },
+    },
+  };
+  assert.ok(codesOf(badRisk).includes('CONFORMAL_FIELD_INVALID'));
+
+  const badClass = cloneRecords(decisions);
+  const classDetail = badClass[decisionIndex]!.actionDetail;
+  badClass[decisionIndex] = {
+    ...badClass[decisionIndex]!,
+    actionDetail: {
+      ...classDetail,
+      conformal: { ...(classDetail['conformal'] as Record<string, unknown>), effect_class: 'STATE_MUTATING' },
+    },
+  };
+  assert.ok(codesOf(badClass).includes('CONFORMAL_SNAPSHOT_MISMATCH'));
+});
+
+test('m47：快照 id 绑定全类摘要（跨类变化不得复用旧快照）', () => {
+  const units = [{ score: 0.1, adverse: 0 as const }];
+  const base = {
+    effectClass: 'READ_ONLY' as const,
+    alpha: 0.5,
+    minCalibration: 1,
+    units,
+  };
+  const first = ConformalEvidenceBuilder.snapshotId({ ...base, globalDigest: 'a'.repeat(64) });
+  const second = ConformalEvidenceBuilder.snapshotId({ ...base, globalDigest: 'b'.repeat(64) });
+  assert.notEqual(first, second, '全类摘要变化必须产生新快照 id');
+});
+
+test('m47：批次边界丢弃未消费证据，不跨会话误清', async () => {
+  const port = new CalibratedApprovalPort(new CountingApproval('deny'), {
+    calibrator: new AutonomyCalibrator(
+      { READ_ONLY: { alpha: 0.5 }, STATE_MUTATING: { alpha: 0.02 }, PRIVILEGED_ACTUATE: { alpha: 0.01 } },
+      1,
+    ),
+  });
+  seedReadOnly(port, 30);
+  const requestOf = (sessionId: string, callId: string): ApprovalRequest => ({
+    sessionId,
+    callId,
+    toolName: 'read_file',
+    target: '',
+    args: { path: 'a.txt' },
+  });
+
+  assert.equal(await port.decide(requestOf('s-discard', 'c1')), 'allow');
+  assert.ok(port.takeEvidence('s-discard', 'c1') !== undefined, '未丢弃前可取到');
+  assert.equal(await port.decide(requestOf('s-discard', 'c2')), 'allow');
+  port.discardSession('s-discard');
+  assert.equal(port.takeEvidence('s-discard', 'c2'), undefined, '批次边界应清空本会话');
+
+  assert.equal(await port.decide(requestOf('s-keep', 'c3')), 'allow');
+  port.discardSession('s-discard');
+  assert.ok(port.takeEvidence('s-keep', 'c3') !== undefined, '不得误清其他会话');
+});
+
+test('m47：includeCalibrationUnits=false 如实报缺失；默认关闭面零新记录', async () => {
+  const { events } = await runRelaxed();
+  const withoutUnits = AatExporter.build(events as never, {
+    agentId: 'urn:agent:test',
+    agentVersion: '0.1.0',
+    principal: 'user:alice',
+    trustLevel: 'L1',
+    includeCalibrationUnits: false,
+    idFactory: (() => {
+      let sequence = 0;
+      return () => `no-units-${String(sequence++)}`;
+    })(),
+    now: new Date(Date.now() + 60_000),
+  });
+  const verdict = ConformalAatVerifier.verify(withoutUnits.records);
+  assert.equal(verdict.ok, false);
+  assert.ok(
+    verdict.problems.some((problem) => problem.code === 'CONFORMAL_UNITS_MISSING'),
+    JSON.stringify(verdict.problems),
+  );
+
+  const off = await runRelaxed({ enabled: false });
+  assert.ok(
+    !off.decisions.some(
+      (record) => record.actionDetail['event'] === 'calibration_snapshot',
+    ),
+    '未开启共形放行时不应有快照',
+  );
+  assert.ok(
+    !off.decisions.some((record) => record.actionDetail['conformal'] !== undefined),
+    '未开启共形放行时不应有 conformal 块',
+  );
+  assert.equal(ConformalAatVerifier.verify(off.decisions).ok, true);
+});

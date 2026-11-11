@@ -113,6 +113,13 @@ export interface BuildAatOptions {
   readonly now?: Date | undefined;
   /** 可靠性报告摘要（可选；追加入 AAT lifecycle 记录）。 */
   readonly reliability?: AatReliabilitySummary | undefined;
+  /**
+   * 是否把校准快照的**完整单元**写进 AAT（M47，缺省 true）。
+   *
+   * true ⇒ 导出包自足，`ConformalAatVerifier` 可离线重算阈值；
+   * false ⇒ 只写摘要与元数据，复核器报 `CONFORMAL_UNITS_MISSING`（不静默通过）。
+   */
+  readonly includeCalibrationUnits?: boolean | undefined;
 }
 
 /** 构建结果。 */

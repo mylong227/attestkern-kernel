@@ -22,7 +22,7 @@ import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarness
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { CorePorts } from '../../contracts/ports/config/corePorts.ts';
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
-import type { CalibrationFeed } from '../../contracts/ports/security/calibrationFeed.ts';
+import type { CalibratedAutonomyPort } from '../../contracts/ports/security/calibrationFeed.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
 import { CalibratedApprovalPort } from '../core/loop/stepCalibratedApproval.ts';
@@ -71,7 +71,6 @@ export class CorePortsAssembler {
             },
             calibrationConfig.minCalibration,
           ),
-          alphaOf: (effectClass) => calibrationConfig.alpha[effectClass],
         })
       : undefined;
     const effectiveApprovals: ApprovalPort = calibratedApproval ?? approvals;
@@ -197,6 +196,6 @@ const DEFAULT_READ_FILE_PREVIEW_BYTES = 8 * 1024;
 export interface CorePortsAssembly {
   /** 并入 `ResolvedConfig` 的端口切片。 */
   readonly ports: CorePorts;
-  /** 校准放行端口（M45，`calibratedAutonomy.enabled` 时装配；缺省 undefined = off）。 */
-  readonly calibratedApproval: CalibrationFeed | undefined;
+  /** 校准放行端口（M45 观测 + M47 证据；`calibratedAutonomy.enabled` 时装配；缺省 off）。 */
+  readonly calibratedApproval: CalibratedAutonomyPort | undefined;
 }
