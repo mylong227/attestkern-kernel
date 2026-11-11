@@ -92,6 +92,13 @@
 | M45 校准自主性（共形风险控制放权层） | ✅ done | 10 h（已完成） | m45-calibrated-autonomy |
 | M46 GK01 全量分位数草图（严格 ε·n 秩误差界） | ✅ done | 6 h（已完成） | m46-gk-quantile |
 | M47 AAT 共形决策自证（放行证据 + 离线重算） | ✅ done | 8 h（已完成） | m47-conformal-aat |
+| M48 账本可靠性基建（DurableJsonlAppender + PathLock） | ⏳ open | 12 h | m48-durable-appender |
+| M49 取消语义完整性（CancellationClassifier） | ⏳ open | 8 h | m49-cancellation |
+| M50 协议边界加固（形状守卫前置） | ⏳ open | 10 h | m50-protocol-boundary |
+| M51 模型适配器收敛（ToolCallIdAllocator） | ⏳ open | 8 h | m51-tool-call-ids |
+| M52 安全边界二轮（SSRF / 注入 / 诚实标记） | ⏳ open | 10 h | m52-security-hardening |
+| M53 核心正确性收敛（单一真源清偿） | ⏳ open | 10 h | m53-core-convergence |
+| M54 深度测试装置（压力/极限/边界三线） | ⏳ open | 8 h | m54-deep-tests |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -729,6 +736,102 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 > `CONFORMAL_RISK_MODEL_MISMATCH`（fail-closed）；sidecar 体积随观测数线性增长，单包有上限。
 > Review 处置见 [AUDIT-2026-11-11-M47.md](AUDIT-2026-11-11-M47.md)。
 
+### M48 账本可靠性基建（DurableJsonlAppender + PathLock）⏳
+
+**目标**：追加式账本获得崩溃一致性、读失败分类、进程内串行化与跨进程协调四项基建能力，
+并迁移全部账本写入方（回执链/授权台账/遥测/奖励账本族/便签）；撕裂尾行从「砖死」变为「有界恢复」。
+审查依据与完整设计：[PLAN-2026-11-R2.md](PLAN-2026-11-R2.md) §3-M48（发现：[AUDIT-2026-11-12.md](AUDIT-2026-11-12.md) 分区四/六/八）。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| DurableJsonlAppender | 尾行修复+tombstone / `flush:true` fsync / 进程内队列 + `mutate()` 串行读改写 / read 三分类（ENOENT=空，其它=上抛）/ `maxEntries` fail-closed 校验 |
+| 迁移-回执链 | `receiptChain.ts`、`authorizationLedger.ts` 走 Appender；adopt 撕裂尾行报 `LEDGER_TORN_TAIL` 并提供 tombstone 恢复 |
+| 迁移-遥测/账本族 | `jsonlRuntimeTelemetry` 尾行修复；`processRewardStore`/`workflowMemoryStore`/`failureReflectionStore`/`fileScratchpad` 改走 `mutate()` |
+| PathLock | 抽 `WorkflowRunLock` 模式为共享类；晋升台账 `emit()` 与 `applyPromotion` 持锁；`workflowRunner.resume()` 锁内重读 replay |
+| 记忆族 | `fileLongTermMemory` 载入形状守卫；`memoryExtractor` 单条隔离 + 游标必然推进 |
+| 判据 | `tests/unit/durableJsonlAppender.test.ts` + `tests/contract/ledgerTornTail.test.ts` + `tests/stress/ledger.stress.ts`；`m48-durable-appender` 机检 |
+
+### M49 取消语义完整性（CancellationClassifier）⏳
+
+**目标**：取消从「工具路径碰巧能用」变成全路径一等语义；取消不再被伪装成 policy-denial 或 RUN_ERROR。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 回合接线 | `agent.ts` continueSession 传 signal 进 `TurnRunner.run`（激活回合级 assertNotAborted） |
+| 门禁透传 | `stepToolExecutor.gateWithPairing` 对取消 rethrow（不再伪造审计决策） |
+| VRR 修复 | `TurnFailureLedger` 成功后清除签名（非连续失败不再误停） |
+| 协议出口 | `aguiEventStream` catch 先查 aborted ⇒ `CANCELLED`；ACP truncated 补 `max_tokens` 语义 |
+| 媒体/工具 | `spawnMediaProcessRunner` 取消路径 SIGTERM→SIGKILL→强制结算三段式；`patchCandidatesTool`/`gifFrameExtractor` 透传 signal |
+| 共享类 | `CancellationClassifier`（isCancellation 单一真源） |
+| 判据 | `tests/unit/turnCancellation.test.ts` + `tests/unit/cancellationClassifier.test.ts`；`m49-cancellation` 机检 |
+
+### M50 协议边界加固（形状守卫前置）⏳
+
+**目标**：协议载荷进决策前一律过白名单/形状守卫；行式传输生命周期（EOF/EPIPE/背压）统一。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| jsonRpc 严格化 | `parse` 要求 `jsonrpc==='2.0'` + string method + 合法 id |
+| ACP 决策白名单 | `decisionOf` 严格匹配已提供 optionId 集合；`askOne` 与 `askMulti` 同规则过滤 |
+| ACP 鉴权补全 | `closeSession`/`cancelSession` 补 `auth.require()` |
+| 生命周期统一 | `LineTransport` 补 EOF→onClose；`AcpStdioTransport` 补 EPIPE 守卫 + 坏帧 stderr + 出站背压上限 |
+| MCP 恢复 | 旧式握手后发 `notifications/initialized`；gateway 错误分类（JSON-RPC 错误/超时返回 ok:false 不杀进程）；`sdkMcpClientAdapter` 接 `onToolsChanged` |
+| 杂项 | AG-UI threadId 非空校验；ACP 会话数上限；requestPermission 对已关闭会话即时 deny |
+| 判据 | `tests/contract/protocolBoundary.test.ts` + `tests/unit/mcpInitialized.test.ts` + `tests/unit/mcpGatewayErrors.test.ts`；`m50-protocol-boundary` 机检 |
+
+### M51 模型适配器收敛（ToolCallIdAllocator）⏳
+
+**目标**：五条模型通路的工具调用 id、参数收窄、帧解析收敛到单一实现。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| ToolCallIdAllocator | 实例级单调序号共享类；五适配器（OpenAI 兼容流/非流、Anthropic、Ollama、Gemini、Responses）统一合成交 |
+| llamaCpp 修正 | `done:true` 终止外层循环并 cancel body；Ollama arguments/name 走共享收窄 |
+| 帧解析收口 | `geminiModel` 裸 JSON.parse → `SseFrames.parse` |
+| 路由健康回退 | `modelRouter` 非重试错误与已取消 signal 停止遍历 |
+| 判据 | `tests/unit/toolCallIdAllocator.test.ts` + `tests/contract/adapterToolIds.test.ts`（两步同工具 + 台账开启全适配器矩阵）；`m51-tool-call-ids` 机检 |
+
+### M52 安全边界二轮（SSRF / 注入 / 诚实标记）⏳
+
+**目标**：审查点名的 9 个安全面收口；「没查」一律如实报告。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| SSRF | `expandTrailingIpv4` 前导零拒绝；Playwright `screenshot` 补导航守卫；screenshot 回退走真 CDP 工厂 |
+| shell 策略 | `isCommandWord` 匹配命令替换尾；单 `&` 作分隔符；`NETWORK_PROGRAMS` 补全；`\s*\|\s*` 归一化 |
+| 沙箱/子进程 | `processTreeKiller` 非零退出回退；`codeInterpreter` 并发上限 + terminate 后守卫 |
+| 路径/原型 | 附件 containment 断言；`sketchWriteTool` `Object.hasOwn`；manifest.name 过 safeName；快照 restore 遏制；ledger sep 边界 |
+| 诚实标记 | TaintAttestation 无验证器报问题码；disclosurePack 补 `signatureChecked`；EnvelopeSignature 校验 alg；TSA nonce 闭环 + 响应上限 + OCSP unknown 如实 |
+| 其它 | delegationTrustRegistry 坏条目 fail-closed；guardianApproval 去 g 旗标；secretRedactor 短键全遮 |
+| 判据 | `tests/unit/ipAddress.v6tail.test.ts` + `tests/contract/shellPolicyBypass.test.ts` + `tests/contract/verifierHonesty.test.ts`；`m52-security-hardening` 机检 |
+
+### M53 核心正确性收敛（单一真源清偿）⏳
+
+**目标**：并行实现漂移清单清偿；组合点（合并后配置）复验。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 语料缓存 | 同步 revalidate 从构建期产物派生签名；`fileK` 单一真源；invalidate 文档改如实 |
+| 配置 | `mergeConfigs`/`loadWithChain` 合并后复验；显式 `--config` 缺失抛错；softRatio (0,1] fail-closed；skill 字段 trim |
+| 账本补偿 | `evolutionKernel` append 失败 ⇒ verdict 改 promoted:false + degraded；`assetPackInstaller.record` 失败 ⇒ 补偿回滚 |
+| 媒体 | `gifDecoder` 场景采样内存预算；`imageStreamSplitter` 切片从对齐签名起 |
+| 基元校验 | `retry` 入参 RangeError；`toolRoundSanitizer` 邻接构造；`circuitBreaker` 半开迟成功忽略；`jsonlBoundedLog` maxEntries；`arrayAt` 按 length 判界 |
+| 收编 | 四处手写 containment → WorkspaceGuard；diff 游走抽共享；两份 `loadDatabaseSync` → 共享加载器；manifest 读取器统一 |
+| 杂项 | `sessionRecorder.indexer` 隔离；`agent.replay` 逐事件隔离；模型链复用；`configRebase` 补 lsp/identity；`pluginWorkerSupervisor` exitPromise 重建；playwright 启动泄漏；longHorizon catch 加日志 |
+| 判据 | `tests/unit/retryInput.test.ts` + `tests/contract/mergedConfigRevalidate.test.ts` + `tests/property/toolRoundSanitizer.property.test.ts`；`m53-core-convergence` 机检 |
+
+### M54 深度测试装置（压力/极限/边界三线）⏳
+
+**目标**：行为零覆盖模块与错误码零断言族补齐；压力/极限/边界三线装置纳入 verify。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 边界线 | 委托链四升级码负测试；`UNAUTHORIZED_CAPABILITY`/`MALFORMED_GRAPH` 负测试；`sandboxManager` 档案映射 + 后端 dryRun 结构 |
+| 行为线 | `workflowRunner`（周期检测/guard/锁）；`stepAuthorizationGate`；`eventPersister` 崩溃持久化 |
+| 压力线 | `instances.stress.ts`（多 Runtime 共享 workspace）；`lifecycle.stress.ts`（重启循环无 fd 泄漏）；签名器中途抛错 |
+| 极限线 | 64 MiB 大载荷走 spill/compaction；GIF 帧数极限内存断言；hub churn soak |
+| 判据 | 对应 test 文件；`m54-deep-tests` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -900,6 +1003,13 @@ headless 示例只经公开入口。
 | `m44-aat-producers` | auto | approval 请求/回答 + heartbeat 自动写入 | `toolGatePort.ts` + `toolGate.ts` + `stepApprovalAuditor.ts` + `auditWiring.test.ts` |
 | `m44-memory-default` | auto | `OmniKernel` 记忆治理默认开 | `memoryStackAssembler.ts` + `memoryGovernance.test.ts` |
 | `m47-conformal-aat` | auto | 共形快照/决策字段在位 + 离线重算 + 篡改问题码 + 一次接入导出复核 | `auditRecord.ts` + `aatExporter.ts` + `conformalAatVerifier.ts` + `conformalAat.test.ts` + `conformalAat.property.test.ts` + `conformalAatWiring.test.ts` |
+| `m48-durable-appender` | auto | DurableJsonlAppender（tombstone/fsync/mutate/read 分类）+ 回执链/授权台账/遥测迁移 + PathLock + resume 锁内重读 + 记忆形状守卫 | `src/kernel/util/durableJsonlAppender.ts` + `src/kernel/util/pathLock.ts` + `receiptChain.ts` + `authorizationLedger.ts` + `jsonlRuntimeTelemetry.ts` + `workflowRunner.ts` + `fileLongTermMemory.ts` + 三判据文件 |
+| `m49-cancellation` | auto | 回合 signal 接线 + 门禁取消透传 + VRR 签名清除 + AG-UI CANCELLED + 媒体取消三段式 + CancellationClassifier | `agent.ts` + `turnRunner.ts` + `stepToolExecutor.ts` + `turnFailureLedger.ts` + `aguiEventStream.ts` + `spawnMediaProcessRunner.ts` + `cancellationClassifier.ts` + 两判据文件 |
+| `m50-protocol-boundary` | auto | jsonRpc 严格形状 + ACP optionId 白名单/鉴权补全 + LineTransport EOF + MCP initialized/gateway 错误分类/onToolsChanged | `jsonRpc.ts` + `acpValidation.ts` + `acpSessionLifecycle.ts` + `lineTransport.ts` + `acpStdioTransport.ts` + `mcpClient.ts` + `mcpGateway.ts` + `sdkMcpClientAdapter.ts` + 三判据文件 |
+| `m51-tool-call-ids` | auto | ToolCallIdAllocator 单一真源 + 五适配器合成交 + llamaCpp done 终止 + Gemini SseFrames 收口 + 路由非重试停止 | `src/kernel/adapters/model/toolCallIdAllocator.ts` + `openAiCompatibleModel.ts` + `anthropicModel.ts` + `llamaCppModel.ts` + `geminiWire.ts` + `responsesModel.ts` + `modelRouter.ts` + 两判据文件 |
+| `m52-security-hardening` | auto | IPv6 前导零拒绝 + screenshot 导航守卫/真 CDP 回退 + shell 替换/单 & 收口 + 验证器诚实标记矩阵 + TSA nonce 闭环 | `ipAddress.ts` + `playwrightBrowserSession.ts` + `browserScreenshotTool.ts` + `dangerousCommands.ts` + `shellCommandParser.ts` + `taintAttestationBuilder.ts` + `disclosurePack.ts` + `envelopeSignature.ts` + `rfc3161Anchor.ts` + 三判据文件 |
+| `m53-core-convergence` | auto | 语料签名构建期派生 + 合并后配置复验 + retry/circuitBreaker 入参校验 + 账本补偿 + WorkspaceGuard 收编 | `corpusIndexCache.ts` + `configFile.ts` + `configError.ts` + `retry.ts` + `circuitBreaker.ts` + `evolutionKernel.ts` + `assetPackInstaller.ts` + `workspaceGuard.ts` + 三判据文件 |
+| `m54-deep-tests` | auto | workflowRunner/sandboxManager/stepAuthorizationGate 行为测试 + 委托升级码负测试 + instances/lifecycle 压力装置 | `tests/unit/workflowRunner.test.ts` + `tests/unit/sandboxManager.test.ts` + `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
 | `m27-secret-redactor` | auto | SecretRedactor（递归打码 + maskKey）在位 + 判据 | `src/kernel/util/secretRedactor.ts` + `scripts/planCheck.mjs` |
 | `m27-alpha12` | auto | package.json 版本 = CHANGELOG 顶条（alpha.12） | `package.json` + `CHANGELOG.md` + `scripts/planCheck.mjs` |

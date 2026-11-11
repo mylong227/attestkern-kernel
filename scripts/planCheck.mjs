@@ -1995,6 +1995,203 @@ const GATES = {
       };
     },
   },
+  'm48-durable-appender': {
+    title: 'M48 账本可靠性基建（DurableJsonlAppender + PathLock）',
+    run() {
+      const appender = read('src/kernel/util/durableJsonlAppender.ts');
+      const lock = read('src/kernel/util/pathLock.ts');
+      const chain = read('src/kernel/receipts/receiptChain.ts');
+      const ledger = read('src/kernel/receipts/authorizationLedger.ts');
+      const telemetry = read('src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts');
+      const workflow = read('src/kernel/autonomy/workflowRunner.ts');
+      const memory = read('src/kernel/adapters/memory/fileLongTermMemory.ts');
+      const unit = read('tests/unit/durableJsonlAppender.test.ts');
+      const contract = read('tests/contract/ledgerTornTail.test.ts');
+      const stress = read('tests/stress/ledger.stress.ts');
+      return {
+        ok: appender.includes('tombstone')
+          && appender.includes('flush: true')
+          && appender.includes('mutate(')
+          && appender.includes('ENOENT')
+          && lock.includes('acquire')
+          && chain.includes('DurableJsonlAppender')
+          && ledger.includes('DurableJsonlAppender')
+          && telemetry.includes('DurableJsonlAppender')
+          && workflow.includes('PathLock')
+          && memory.includes('Shape')
+          && unit.includes('LEDGER_TORN_TAIL')
+          && contract.includes('LEDGER_TORN_TAIL')
+          && stress.includes('DurableJsonlAppender'),
+        detail: 'tombstone 恢复 + fsync + mutate 串行 + read 三分类 + 账本迁移 + 锁内 resume + 三判据',
+      };
+    },
+  },
+  'm49-cancellation': {
+    title: 'M49 取消语义完整性（CancellationClassifier）',
+    run() {
+      const agent = read('src/kernel/core/agent.ts');
+      const runner = read('src/kernel/core/turnRunner.ts');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const failureLedger = read('src/kernel/core/turnFailureLedger.ts');
+      const agui = read('src/protocols/agui/aguiEventStream.ts');
+      const media = read('src/kernel/adapters/media/spawnMediaProcessRunner.ts');
+      const classifier = read('src/kernel/util/cancellationClassifier.ts');
+      const unit = read('tests/unit/turnCancellation.test.ts');
+      const classifierTest = read('tests/unit/cancellationClassifier.test.ts');
+      return {
+        ok: agent.includes('toAbortSignal()')
+          && runner.includes('assertNotAborted')
+          && executor.includes('isCancellation')
+          && failureLedger.includes('clear')
+          && agui.includes("'CANCELLED'")
+          && media.includes('SIGKILL')
+          && classifier.includes('isCancellation')
+          && unit.includes('policy-denial')
+          && classifierTest.includes('CancellationClassifier'),
+        detail: 'signal 接线 + 门禁透传 + VRR 清除 + CANCELLED 分类 + 媒体三段式 + 共享分类器',
+      };
+    },
+  },
+  'm50-protocol-boundary': {
+    title: 'M50 协议边界加固（形状守卫前置）',
+    run() {
+      const rpc = read('src/kernel/rpc/jsonRpc.ts');
+      const validation = read('src/protocols/acp/acpValidation.ts');
+      const lifecycle = read('src/protocols/acp/acpSessionLifecycle.ts');
+      const line = read('src/kernel/transport/lineTransport.ts');
+      const stdio = read('src/protocols/acp/acpStdioTransport.ts');
+      const mcpClient = read('src/protocols/mcp/mcpClient.ts');
+      const gateway = read('src/protocols/mcp/mcpGateway.ts');
+      const sdk = read('src/kernel/adapters/mcp/sdkMcpClientAdapter.ts');
+      const contract = read('tests/contract/protocolBoundary.test.ts');
+      const initialized = read('tests/unit/mcpInitialized.test.ts');
+      const errors = read('tests/unit/mcpGatewayErrors.test.ts');
+      return {
+        ok: rpc.includes("'2.0'")
+          && validation.includes('optionId')
+          && lifecycle.includes('require()')
+          && line.includes('onClose')
+          && stdio.includes('EPIPE')
+          && mcpClient.includes('notifications/initialized')
+          && gateway.includes('callToolFailed')
+          && sdk.includes('onToolsChanged')
+          && contract.includes('optionId')
+          && initialized.includes('notifications/initialized')
+          && errors.includes('callToolFailed'),
+        detail: '严格形状 + optionId 白名单 + 鉴权补全 + EOF/EPIPE 生命周期 + MCP initialized/错误分类',
+      };
+    },
+  },
+  'm51-tool-call-ids': {
+    title: 'M51 模型适配器收敛（ToolCallIdAllocator）',
+    run() {
+      const allocator = read('src/kernel/adapters/model/toolCallIdAllocator.ts');
+      const openai = read('src/kernel/adapters/model/openAiCompatibleModel.ts');
+      const anthropic = read('src/kernel/adapters/model/anthropicModel.ts');
+      const llama = read('src/kernel/adapters/model/llamaCppModel.ts');
+      const geminiWire = read('src/kernel/adapters/model/geminiWire.ts');
+      const responses = read('src/kernel/adapters/model/responsesModel.ts');
+      const router = read('src/kernel/adapters/model/modelRouter.ts');
+      const unit = read('tests/unit/toolCallIdAllocator.test.ts');
+      const contract = read('tests/contract/adapterToolIds.test.ts');
+      return {
+        ok: allocator.includes('alloc(')
+          && openai.includes('ToolCallIdAllocator')
+          && anthropic.includes('ToolCallIdAllocator')
+          && llama.includes('ToolCallIdAllocator')
+          && geminiWire.includes('ToolCallIdAllocator')
+          && responses.includes('ToolCallIdAllocator')
+          && llama.includes('sawDone')
+          && router.includes('retryable')
+          && unit.includes('ToolCallIdAllocator')
+          && contract.includes('Ledger'),
+        detail: '实例级单调 id 分配器五通路统一 + done 终止 + 非重试停止 + 矩阵判据',
+      };
+    },
+  },
+  'm52-security-hardening': {
+    title: 'M52 安全边界二轮（SSRF / 注入 / 诚实标记）',
+    run() {
+      const ip = read('src/kernel/util/ipAddress.ts');
+      const playwright = read('src/kernel/adapters/browser/playwrightBrowserSession.ts');
+      const screenshot = read('src/kernel/adapters/tool/browser/browserScreenshotTool.ts');
+      const dangerous = read('src/kernel/adapters/sandbox/dangerousCommands.ts');
+      const parser = read('src/kernel/adapters/tool/shell/shellCommandParser.ts');
+      const taint = read('src/kernel/security/taintAttestationBuilder.ts');
+      const disclosure = read('src/kernel/receipts/disclosurePack.ts');
+      const envelope = read('src/kernel/receipts/envelopeSignature.ts');
+      const anchor = read('src/kernel/receipts/anchors/rfc3161Anchor.ts');
+      const ipTest = read('tests/unit/ipAddress.v6tail.test.ts');
+      const shellTest = read('tests/contract/shellPolicyBypass.test.ts');
+      const honestyTest = read('tests/contract/verifierHonesty.test.ts');
+      return {
+        ok: ip.includes('startsWith(\'0\')')
+          && playwright.includes('denyReasonOf')
+          && screenshot.includes('cdpSessionFactory')
+          && dangerous.includes('substitution')
+          && parser.includes('&')
+          && taint.includes('SIGNATURE_UNCHECKED')
+          && disclosure.includes('signatureChecked')
+          && envelope.includes("'EdDSA'")
+          && anchor.includes('expectedNonce')
+          && ipTest.includes('0177')
+          && shellTest.includes('$(rm')
+          && honestyTest.includes('SIGNATURE_UNCHECKED'),
+        detail: 'IPv6 八进制拒绝 + SSRF 守卫补全 + shell 替换收口 + 验证器诚实标记 + TSA nonce 闭环',
+      };
+    },
+  },
+  'm53-core-convergence': {
+    title: 'M53 核心正确性收敛（单一真源清偿）',
+    run() {
+      const corpus = read('src/kernel/context/corpusIndexCache.ts');
+      const config = read('src/kernel/config/configFile.ts');
+      const configError = read('src/kernel/config/configError.ts');
+      const retry = read('src/kernel/util/concurrency/retry.ts');
+      const breaker = read('src/kernel/util/concurrency/circuitBreaker.ts');
+      const evolution = read('src/kernel/evolution/evolutionKernel.ts');
+      const asset = read('src/kernel/asset/assetPackInstaller.ts');
+      const guard = read('src/kernel/util/workspaceGuard.ts');
+      const retryTest = read('tests/unit/retryInput.test.ts');
+      const mergedTest = read('tests/contract/mergedConfigRevalidate.test.ts');
+      const property = read('tests/property/toolRoundSanitizer.property.test.ts');
+      return {
+        ok: corpus.includes('signatureOfArtifacts')
+          && config.includes('validateConfig')
+          && configError.includes('mergeConfigs')
+          && retry.includes('RangeError')
+          && breaker.includes('halfOpenInFlight')
+          && evolution.includes('promoted: false')
+          && asset.includes('compensate')
+          && guard.includes('isInside')
+          && retryTest.includes('RangeError')
+          && mergedTest.includes('validateConfig')
+          && property.includes('toolRoundSanitizer'),
+        detail: '语料签名构建期派生 + 合并复验 + 基元入参校验 + 账本补偿 + containment 收编',
+      };
+    },
+  },
+  'm54-deep-tests': {
+    title: 'M54 深度测试装置（压力/极限/边界三线）',
+    run() {
+      const workflow = read('tests/unit/workflowRunner.test.ts');
+      const sandbox = read('tests/unit/sandboxManager.test.ts');
+      const escalation = read('tests/unit/delegationEscalation.test.ts');
+      const instances = read('tests/stress/instances.stress.ts');
+      const lifecycle = read('tests/stress/lifecycle.stress.ts');
+      const stressConfig = read('vitest.stress.config.ts');
+      return {
+        ok: workflow.includes('resume')
+          && sandbox.includes('profile')
+          && escalation.includes('SCOPE_ESCALATION')
+          && escalation.includes('DEPTH_EXCEEDED')
+          && instances.includes('createRuntime')
+          && lifecycle.includes('dispose')
+          && stressConfig.includes('instances.stress'),
+        detail: '行为零覆盖模块 + 错误码零断言族 + 多实例/重启循环压力装置入 stress 配置',
+      };
+    },
+  },
 };
 
 /**
