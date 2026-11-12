@@ -137,6 +137,12 @@ export namespace McpProtocol {
   export const NOTIFICATION_SUBSCRIPTIONS_ACKNOWLEDGED = 'notifications/subscriptions/acknowledged';
   /** 通知名：请求取消（客户端可用来结束 subscriptions/listen）。 */
   export const NOTIFICATION_CANCELLED = 'notifications/cancelled';
+  /** 通知名：初始化确认（客户端握手完成后、任何其它请求之前必须发送）。 */
+  export const NOTIFICATION_INITIALIZED = 'notifications/initialized';
+  /** 错误标记（机读）：JSON-RPC 应用层错误——连接健康，不得当传输失败杀进程。 */
+  export const CODE_JSONRPC_ERROR = 'MCP_JSONRPC_ERROR';
+  /** 错误标记（机读）：单次请求超时——连接可能健康（工具慢），不强制重连。 */
+  export const CODE_TIMEOUT = 'MCP_TIMEOUT';
   /** 方法名：列举资源。 */
   export const METHOD_RESOURCES_LIST = 'resources/list';
   /** 方法名：读取资源。 */

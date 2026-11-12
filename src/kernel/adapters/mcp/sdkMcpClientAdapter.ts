@@ -74,7 +74,23 @@ export class SdkMcpClientAdapter implements McpClientPort {
       capabilities: SdkMcpClientAdapter.capabilitiesOf(capabilities),
       serverInfo: SdkMcpClientAdapter.serverInfoOf(serverInfo),
     };
+    // 2026-11-12 审计 P2（M50）：接通 `notifications/tools/list_changed`——旧实现不实现
+    // onToolsChanged，SDK 路径（生产首选连接器）的工具注册表静默过期，而旧式手写客户端
+    // 有此通知。两个实现一份端口必须同语义（漂移收敛）。
+    client.setNotificationHandler(
+      SdkMcpClientAdapter.TOOLS_LIST_CHANGED,
+      () => {
+        this.toolsChanged?.();
+        return Promise.resolve();
+      },
+    );
   }
+
+  /** 通知名：服务端工具列表变化（SDK 常量缺省时用字面量兜底）。 */
+  private static readonly TOOLS_LIST_CHANGED = 'notifications/tools/list_changed';
+
+  /** 工具列表变化监听（`onToolsChanged` 注册；通知到达时触发）。 */
+  private toolsChanged: (() => void) | undefined;
 
   /**
    * 建立连接：创建 SDK 客户端 → 挂传输 → 完成协议协商。
@@ -250,6 +266,18 @@ export class SdkMcpClientAdapter implements McpClientPort {
     } catch {
       return false;
     }
+  }
+
+  /**
+   * 订阅工具列表变化（{@inheritdoc McpClientPort.onToolsChanged}）。
+   *
+   * 2026-11-12 审计（M50）：与手写客户端同语义——`notifications/tools/list_changed`
+   * 到达时触发唯一监听（重复注册以最后一次为准）。
+   * @param listener 变化回调。
+   * @returns 无返回值。
+   */
+  public onToolsChanged(listener: () => void): void {
+    this.toolsChanged = listener;
   }
 
   /**

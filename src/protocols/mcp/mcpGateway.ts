@@ -7,6 +7,7 @@ import { mcpConnector } from './mcpConnector.ts';
 import { mcpToolMapper } from './mcpToolMapper.ts';
 import { McpToolIntegrity } from './mcpToolIntegrity.ts';
 import type { McpCallToolResult, McpToolDescriptor } from './mcpProtocol.ts';
+import { McpProtocol } from './mcpProtocol.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
@@ -353,14 +354,39 @@ export class McpGateway {
       const result = await client.callTool(remoteName, args, context.ctxIsolation);
       return McpGateway.toToolResult(callId, result);
     } catch (error) {
-      // 调用可能已产生副作用 ⇒ 不重试；标记失效，下一次调用再重连。
-      this.onServerExit(server.name);
+      // 2026-11-12 审计 P1（M50）：错误分类——JSON-RPC 应用层错误（远端工具报错）与
+      // 单次超时**不是连接死亡**：连接保持，下次调用不强制重连（旧实现把两者都当传输失败，
+      // 杀子进程 + 强制 respawn + 完整 re-list + integrity 复核；远端把工具失败报成
+      // JSON-RPC 错误时每次调用都被杀一次，长超时工具每次都被掐断）。
+      // 只有传输/进程死亡（onExit 侧已处理）或本地发送失败才标记失效。
+      if (McpGateway.isTransportFailure(error)) {
+        this.onServerExit(server.name);
+      }
       return {
         callId,
         ok: false,
         error: KernelTexts.get('mcpGateway.invoke.error.2', { arg0: String(server.name), arg1: String(this.messageOf(error)) }),
       };
     }
+  }
+
+  /**
+   * 调用异常是否属于传输层失败（连接已死，须标记失效并重连）。
+   *
+   * 分类依据（2026-11-12 审计 M50，机读标记而非本地化文案）：
+   * - JSON-RPC error 响应：本仓 `McpClient.CODE_JSONRPC_ERROR`、SDK `McpError` 的
+   *   `code: number` ⇒ 应用层错误，连接健康；
+   * - 单次超时：`McpClient.CODE_TIMEOUT` ⇒ 连接可能健康（工具慢）；
+   * - 其余（传输 send 抛错 / 挂起请求被 close 拒绝 / EOF）⇒ 保守视为传输失败
+   *   （fail-closed：误杀只损失一次重连，误留死连接让后续调用全部超时）。
+   * @param error callTool 抛出的异常。
+   * @returns 属于传输失败为 true。
+   */
+  private static isTransportFailure(error: unknown): boolean {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === 'number') return false;
+    if (code === McpProtocol.CODE_JSONRPC_ERROR || code === McpProtocol.CODE_TIMEOUT) return false;
+    return true;
   }
 
   /**

@@ -189,6 +189,9 @@ export class AcpSessionLifecycle {
    * @returns 空对象。
    */
   public closeSession(params: unknown): unknown {
+    // 2026-11-12 审计 P1（M50）：破坏性操作不得比读操作更宽松——logout 只清身份不清
+    // 会话，未认证连接此后仍可关闭全部会话（分层倒置）。补齐 requireAuth。
+    this.auth.require();
     const record = AcpValidation.recordOf(params);
     const sessionId = AcpValidation.requireString(record, 'sessionId');
     const state = this.registry.close(sessionId, this.settlePermissions);

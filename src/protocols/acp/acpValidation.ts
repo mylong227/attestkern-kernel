@@ -108,12 +108,19 @@ export class AcpValidation {
 
   /**
    * 权限结果 → 审批决策（allow 系列放行；reject 系列与 cancelled 拒绝）。
+   *
+   * 2026-11-12 审计 P1（M50）：`optionId` 必须严格命中**本次提供的选项集合**——
+   * client 回传载荷是决策的最终输入，不验白名单等于协议载荷直通审批；
+   * 伪造 id（`allowEverything`）或本地化 id 一律 deny（fail-closed）。
    * @param outcome 权限结果。
+   * @param offered 本次请求实际提供的 optionId 集合。
    * @returns allow / deny。
    */
-  public static decisionOf(outcome: AcpPermissionOutcome): ApprovalDecision {
+  public static decisionOf(outcome: AcpPermissionOutcome, offered: readonly string[]): ApprovalDecision {
     if (outcome.outcome === 'selected') {
-      return outcome.optionId.startsWith('allow') ? 'allow' : 'deny';
+      return offered.includes(outcome.optionId) && outcome.optionId.startsWith('allow')
+        ? 'allow'
+        : 'deny';
     }
     return 'deny';
   }

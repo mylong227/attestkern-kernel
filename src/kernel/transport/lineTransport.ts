@@ -1,14 +1,26 @@
+import { jsonRpc, log } from '../protocolsSupport.ts';
 import type { RpcMessage } from '../../contracts/ports/server/rpcMessage.ts';
 import type { Transport } from '../../contracts/ports/server/transport.ts';
 
 export type { Transport } from '../../contracts/ports/server/transport.ts';
 
-/** 行式 JSON 传输（stdio / 管道通用）。 */
+/**
+ * 行式 JSON 传输（stdio / 管道通用）。
+ *
+ * 2026-11-12 审计 P1（M50 生命周期统一）：此前无 EOF/关闭语义——对端关闭 stdin 后
+ * 什么都不发生，挂起审批等满超时窗口、在跑回合继续跑；而 ACP 孪生传输有完整生命周期
+ * （EOF → onClose → fail-closed 结算）。两份行式传输必然漂移，现在对齐：
+ * `setOnAllClientsGone`（EOF 回调）+ 解析收敛到共享 `jsonRpc.parse`（严格形状）+ 坏帧留痕。
+ */
 export class LineTransport implements Transport {
   /** 订阅前的入站消息缓冲（onMessage 注册时回放）。 */
   private readonly queue: RpcMessage[] = [];
   /** 入站消息回调（AppServer 注册）。 */
   private callback: ((message: RpcMessage) => void) | undefined;
+  /** EOF（对端关闭读端）回调。 */
+  private clientsGoneHandler: (() => void) | undefined;
+  /** 是否已到达 EOF。 */
+  private closed = false;
 
   /** 构造传输（stdin/stdout 或可编程双端）。 */
   public constructor(
@@ -16,17 +28,27 @@ export class LineTransport implements Transport {
     readLine: (onLine: (line: string) => void) => void,
     /** 行写出目标（参数属性，实例字段 `writeLine`）。 */
     private readonly writeLine: (line: string) => void,
+    /** EOF 通知源（可选）：流关闭/读端结束时回调一次。 */
+    onClose?: (onClose: () => void) => void,
   ) {
     readLine((line) => {
-      const message = this.parseMessage(line);
-      if (message !== undefined) {
-        if (this.callback !== undefined) {
-          this.callback(message);
-        } else {
-          this.queue.push(message);
-        }
+      const trimmed = line.trim();
+      if (trimmed === '') return;
+      const message = jsonRpc.parse(trimmed);
+      if (message === undefined) {
+        // 2026-11-12 审计（M50）：坏帧留痕——静默吞掉让「对端混入 banner」变成无诊断的挂死。
+        log.warn('lineTransport.frame.malformed', { bytes: trimmed.length, head: trimmed.slice(0, 60) });
+        return;
+      }
+      if (this.callback !== undefined) {
+        this.callback(message);
+      } else {
+        this.queue.push(message);
       }
     });
+    if (onClose !== undefined) {
+      onClose(() => this.fireClientsGone());
+    }
   }
 
   /**
@@ -52,23 +74,22 @@ export class LineTransport implements Transport {
   }
 
   /**
-   * 解析一行消息。
-   * @param line 原始文本行。
-   * @returns 解析出的 RPC 消息；空行 / 非法 JSON / 非 RPC 结构返回 undefined。
+   * 订阅 EOF（对端关闭读端）：调用方据此 fail-closed 结算挂起审批/取消在跑回合。
+   * @param callback EOF 回调（已 EOF 时在下一次微任务立即回调）。
+   * @returns 无返回值。
    */
-  private parseMessage(line: string): RpcMessage | undefined {
-    const trimmed = line.trim();
-    if (trimmed === '') {
-      return undefined;
+  public setOnAllClientsGone(callback: () => void): void {
+    if (this.closed) {
+      queueMicrotask(callback);
+      return;
     }
-    try {
-      const parsed: unknown = JSON.parse(trimmed);
-      if (typeof parsed === 'object' && parsed !== null && 'jsonrpc' in parsed) {
-        return parsed as RpcMessage;
-      }
-      return undefined;
-    } catch {
-      return undefined;
-    }
+    this.clientsGoneHandler = callback;
+  }
+
+  /** 触发 EOF 回调（一次性）。 */
+  private fireClientsGone(): void {
+    if (this.closed) return;
+    this.closed = true;
+    this.clientsGoneHandler?.();
   }
 }

@@ -136,6 +136,9 @@ export class AcpQuestionUplink {
         this.deps.sendRequest(id, permission);
       });
       if (outcome.outcome !== 'selected' || outcome.optionId === '') return empty;
+      // 2026-11-12 审计 P1（M50）：单选与多选同一白名单口径——回传 optionId 必须命中
+      // 本次提供的选项标签（旧实现单选不过滤，伪造 id 直通记录为用户回答）。
+      if (!options.some((option) => option.label === outcome.optionId)) return empty;
       return { id: question.id, selected: [outcome.optionId] };
     } finally {
       this.deps.untrackPermission(sessionId, id);

@@ -1,5 +1,5 @@
 import { ErrorMessage, jsonRpc, log, PendingRequests } from '../../kernel/protocolsSupport.ts';
-import type { RpcMessage, RpcRequest, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage, RpcNotification, RpcRequest, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpContentBlocks } from './mcpContentBlocks.ts';
@@ -110,6 +110,14 @@ export class McpClient implements McpClientPort {
       capabilities,
       clientInfo,
     });
+    // 2026-11-12 审计 P1（M50）：MCP 规范要求 initialize 响应之后、任何其它请求之前
+    // 发 `notifications/initialized`。旧实现漏发——严格服务器（含官方 SDK server）会把
+    // `tools/list` 等后续请求挡到 10s 超时，旧式回退路径因此不可用。通知发送失败只告警
+    // （握手主体已成功；通知丢失由服务端对首个请求超时暴露，不在此重复超时语义）。
+    this.sendSafely({
+      jsonrpc: '2.0',
+      method: McpProtocol.NOTIFICATION_INITIALIZED,
+    } as RpcNotification);
     return result as McpInitializeResult;
   }
 
@@ -214,7 +222,12 @@ export class McpClient implements McpClientPort {
           ms: this.options.timeoutMs ?? 10000,
           onTimeout: (handlers) => {
             log.warn('mcp.request.timeout', { method, requestId });
-            handlers.reject?.(new Error(KernelTexts.get('mcpClient.response.text.1', { arg0: String(method) })));
+            handlers.reject?.(
+              Object.assign(
+                new Error(KernelTexts.get('mcpClient.response.text.1', { arg0: String(method) })),
+                { code: McpProtocol.CODE_TIMEOUT },
+              ),
+            );
           },
         },
       );
@@ -227,7 +240,13 @@ export class McpClient implements McpClientPort {
         code: response.error.code,
         message: response.error.message,
       });
-      throw new Error(KernelTexts.get('mcpClient.request.error.2', { arg0: String(response.error.code), arg1: String(response.error.message) }));
+      // 2026-11-12 审计（M50）：JSON-RPC 应用层错误必须带**机读标记**（code 字段）——
+      // 网关据此区分「远端工具报错」（连接健康，不杀进程）与「传输死亡」；文案本地化，
+      // 不能当分类锚点。
+      throw Object.assign(
+        new Error(KernelTexts.get('mcpClient.request.error.2', { arg0: String(response.error.code), arg1: String(response.error.message) })),
+        { code: McpProtocol.CODE_JSONRPC_ERROR },
+      );
     }
     return response.result;
   }

@@ -323,6 +323,9 @@ export class AcpServer {
    * @returns 无返回值。
    */
   private cancelSession(params: unknown): void {
+    // 2026-11-12 审计 P1（M50）：取消是破坏性操作（终止在跑回合 + 兑现挂起审批），
+    // 与 close 同一鉴权层；通知无响应，未认证时按忽略处理。
+    this.auth.require();
     const record = AcpValidation.recordOf(params);
     const sessionId = typeof record['sessionId'] === 'string' ? record['sessionId'] : '';
     const state = this.registry.get(sessionId);
@@ -499,6 +502,7 @@ export class AcpServer {
       ],
     };
     this.registry.addPermissionId(sessionId, id);
+    const offered = permission.options.map((option) => option.optionId);
     const outcome = await new Promise<AcpPermissionOutcome>((resolve) => {
       const timeout =
         this.deps.permissionTimeoutMs > 0
@@ -516,7 +520,10 @@ export class AcpServer {
       );
     });
     this.registry.removePermissionId(sessionId, id);
-    const decision = AcpValidation.decisionOf(outcome);
+    // 2026-11-12 审计 P1（M50）：client 回传的 optionId 必须严格命中本次提供的选项集合
+    // ——伪造/自定义 id 一律 fail-closed 拒绝（旧实现 startsWith('allow') 即放行，
+    // `allowEverything` 直通审批决策）。
+    const decision = AcpValidation.decisionOf(outcome, offered);
     if (state !== undefined && AcpValidation.isAlwaysOption(outcome)) {
       state.alwaysDecisions.set(request.toolName, decision);
     }

@@ -82,19 +82,39 @@ export class JsonRpc {
 
   /**
    * 解析消息（无效 JSON 或非 RPC 结构返回 undefined）。
+   *
+   * 2026-11-12 审计 P1（M50 形状守卫前置）：协议边界最外层此前只查「有 jsonrpc 键」，
+   * 版本降级帧（`"1.0"`）、缺 method 的调用帧、id 为对象/数组的帧全部放行到下游分发。
+   * 现按 JSON-RPC 2.0 严格形状守卫：`jsonrpc === '2.0'`、调用帧 `method: string`、
+   * `id: number|string|null`（通知无 id）。
    * @param raw 原始文本帧。
    * @returns 解析出的 RPC 消息；非法输入返回 undefined。
    */
   public parse(raw: string): RpcMessage | undefined {
+    let parsed: unknown;
     try {
-      const parsed: unknown = JSON.parse(raw);
-      if (typeof parsed === 'object' && parsed !== null && 'jsonrpc' in parsed) {
-        return parsed as RpcMessage;
-      }
-      return undefined;
+      parsed = JSON.parse(raw);
     } catch {
       return undefined;
     }
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+      return undefined;
+    }
+    const frame = parsed as { readonly jsonrpc?: unknown; readonly method?: unknown; readonly id?: unknown };
+    if (frame.jsonrpc !== '2.0') {
+      return undefined;
+    }
+    const validId =
+      typeof frame.id === 'number' || typeof frame.id === 'string' || frame.id === null;
+    // 有 method ⇒ 调用（请求须有合法 id；通知无 id）。
+    // 无 method ⇒ 只可能是响应：JSON-RPC 2.0 规范要求 result 或 error 至少一个。
+    if ('method' in frame) {
+      if (typeof frame.method !== 'string' || frame.method === '') return undefined;
+      if ('id' in frame && !validId) return undefined;
+    } else if (!validId || !('result' in frame || 'error' in frame)) {
+      return undefined;
+    }
+    return parsed as RpcMessage;
   }
 }
 
