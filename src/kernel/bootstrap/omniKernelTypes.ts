@@ -93,6 +93,16 @@ export interface OmniKernelAuditBundle {
   readonly digest: string;
   /** 已签名包（`verifyAuditBundle(signed, {trustStore})` 可直接复核）。 */
   readonly signed: SignedAuditBundle;
+  /** 自包含 HTML 时间线（M58，可选）：`options.timeline === true` 时生成（与机器 JSON 同源）。 */
+  readonly timelineHtml?: string | undefined;
+  /** 时间线落盘路径（`timeline.html`；timelineHtml 在位时同时写盘）。 */
+  readonly timelinePath?: string | undefined;
+}
+
+/** exportAuditBundle 的导出选项（M58）。 */
+export interface AuditBundleExportOptions {
+  /** 生成自包含 HTML 时间线（timeline.html；默认不生成——审计包体积敏感时保持关闭）。 */
+  readonly timeline?: boolean | undefined;
 }
 
 /** 披露选择：只交某会话的哪些事件（下标 0 起）。 */

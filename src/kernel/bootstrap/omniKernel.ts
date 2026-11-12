@@ -2,6 +2,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { KernelSentinel } from './kernelSentinel.ts';
+import { AuditTimelineHtml } from '../receipts/auditTimelineHtml.ts';
+import type { AuditBundleExportOptions } from './omniKernelTypes.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
@@ -195,6 +197,7 @@ export class OmniKernel {
     directory?: string,
     delivery?: AuditDeliveryOptions,
     reliability?: ReliabilityReport,
+    options?: AuditBundleExportOptions,
   ): Promise<OmniKernelAuditBundle> {
     const signer = this.certificateSigner;
     const receipts = this.receipts;
@@ -263,6 +266,27 @@ export class OmniKernel {
         mode: 0o600,
       });
       await writeFile(digestPath, `${digest}\n`, { encoding: 'utf8', mode: 0o600 });
+      const timelineHtml = options?.timeline === true ? AuditTimelineHtml.generate(signed) : undefined;
+      if (timelineHtml !== undefined) {
+        const timelinePath = join(target, 'timeline.html');
+        await writeFile(timelinePath, timelineHtml, { encoding: 'utf8', mode: 0o600 });
+        return {
+          directory: target,
+          manifestPath,
+          partPaths,
+          delivery: {
+            gzip: artifact.manifest.encoding.gzip,
+            encrypted: artifact.manifest.encoding.encrypted,
+            shards: artifact.manifest.parts.length,
+          },
+          trustPath,
+          digestPath,
+          digest,
+          signed,
+          timelineHtml,
+          timelinePath,
+        };
+      }
       return {
         directory: target,
         manifestPath,
@@ -288,6 +312,14 @@ export class OmniKernel {
       mode: 0o600,
     });
     await writeFile(digestPath, `${digest}\n`, { encoding: 'utf8', mode: 0o600 });
+    // M58 审计时间线：options.timeline 为 true 时产出自包含 HTML（零脚本、全转义），
+    // 与机器 JSON 同源（同一 signed 包渲染——不复制事实，只改视图）。
+    const timelineHtml = options?.timeline === true ? AuditTimelineHtml.generate(signed) : undefined;
+    if (timelineHtml !== undefined) {
+      const timelinePath = join(target, 'timeline.html');
+      await writeFile(timelinePath, timelineHtml, { encoding: 'utf8', mode: 0o600 });
+      return { directory: target, bundlePath, trustPath, digestPath, digest, signed, timelineHtml, timelinePath };
+    }
     return { directory: target, bundlePath, trustPath, digestPath, digest, signed };
   }
 
