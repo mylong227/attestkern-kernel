@@ -1,3 +1,4 @@
+import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import type {
   ModelResponseFormat,
@@ -131,21 +132,20 @@ export class GeminiWire {
   /**
    * 解析单个 `functionCall`。
    * @param call wire 层函数调用。
-   * @param counts 同名调用计数器（就地更新；用于在缺 id 时合成唯一 id）。
+   * @param allocator 合成 id 分配器（M51 单一真源：Gemini 无服务端 id，旧方案按
+   * **每响应**的同名计数合成 `name#n`，第二步撞授权台账 duplicate）。
    * @returns 统一工具调用；缺函数名时返回 undefined。
    */
   public static toolCallOf(
     call: GeminiFunctionCall,
-    counts: Map<string, number>,
+    allocator: ToolCallIdAllocator,
   ): ModelToolCallRef | undefined {
     const name = typeof call.name === 'string' ? call.name.trim() : '';
     if (name === '') {
       return undefined;
     }
-    const seen = counts.get(name) ?? 0;
-    counts.set(name, seen + 1);
     const explicitId = typeof call.id === 'string' ? call.id.trim() : '';
-    const id = explicitId !== '' ? explicitId : seen === 0 ? name : `${name}#${String(seen + 1)}`;
+    const id = explicitId !== '' ? explicitId : allocator.alloc('gemini-tool');
     const parsed = GeminiWire.argumentsOfDetailed(call.args);
     return {
       id,

@@ -21,6 +21,7 @@ import { ResponsesInput } from './responsesInput.ts';
 import { ResponsesStreamAccumulator } from './responsesStreamAccumulator.ts';
 import type { ResponsesOutputItem, ResponsesResponse } from './responsesTypes.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
+import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
@@ -67,6 +68,8 @@ export class ResponsesModel implements ModelPort {
   private readonly promptCache = new PromptCacheUsageReader();
   /** 请求空闲超时装配器（S2）：裸 fetch 在服务端不回包时会永不 settle ⇒ 必须收敛为有界等待。 */
   private readonly guard: ModelRequestGuard;
+  /** 端点漏发 call_id 时的合成 id 分配器（M51 单一真源，实例级单调）。 */
+  private readonly toolIds = new ToolCallIdAllocator();
 
   public constructor(
     /** 适配器配置：端点地址、API 密钥、模型标识与续接/存储选项。 */
@@ -406,7 +409,9 @@ export class ResponsesModel implements ModelPort {
     return items
       .filter((item) => item.type === 'function_call' && item.name !== undefined)
       .map((item) => ({
-        id: item.call_id ?? '',
+        // 2026-11-12 审计（M51）：缺失 id 走分配器合成——旧实现合成**空串**，
+        // function_call ⇄ function_call_output 配对断裂且多条调用非唯一。
+        id: item.call_id ?? this.toolIds.alloc('responses-tool'),
         name: item.name ?? '',
         // 2026-11-08 审计 P1-6：解析诊断（parseError）随调用一起回传，执行器据此 fail-closed。
         ...ResponsesModel.parseArguments(item.arguments),

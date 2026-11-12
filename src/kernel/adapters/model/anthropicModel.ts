@@ -32,6 +32,7 @@ import { StreamCompleteness } from './streamCompleteness.ts';
 import { ModelResponseFormats } from './modelResponseFormats.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
+import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** Anthropic 模型配置。 */
@@ -62,6 +63,8 @@ export class AnthropicModel implements ModelPort {
   private readonly cacheBreakpoints = new AnthropicCacheBreakpoints();
   /** 请求空闲超时装配器（S2）：裸 fetch 在服务端不回包时会永不 settle ⇒ 必须收敛为有界等待。 */
   private readonly guard: ModelRequestGuard;
+  /** 端点漏发 content_block.id 时的合成 id 分配器（M51 单一真源，实例级单调）。 */
+  private readonly toolIds = new ToolCallIdAllocator();
 
   public constructor(
     /** 适配器配置：端点、密钥、模型标识与输出上限。 */
@@ -174,7 +177,7 @@ export class AnthropicModel implements ModelPort {
       typeof usageState.stop_reason === 'string' ? usageState.stop_reason : undefined;
     // 2026-10-21 修（P0）：此前只返回 text/usage，累了一路的 `toolBlocks` 被整段丢弃 ⇒
     // 默认装配 live 非空时 StepRunner 必走 stream，Claude 永远只出文本、不调工具。
-    const streamed = AnthropicModel.toolCallsOfStream(toolBlocks, request.responseFormat);
+    const streamed = this.toolCallsOfStream(toolBlocks, request.responseFormat);
     const reasoning = reasoningChunks.join('');
     // 2026-11-08 审计 P2-9：空文本与 OpenAI 兼容通路对齐——没有文本增量时**省略 text**
     // 而不是给 `''`。两者在下游 `??`/`!== undefined` 判据下语义不同（`''` 会被当成
@@ -203,7 +206,7 @@ export class AnthropicModel implements ModelPort {
    * @param format 本次请求的结构化输出意图。
    * @returns `toolCalls` 与强制工具还原出的结构化文本（无则为空串）。
    */
-  private static toolCallsOfStream(
+  private toolCallsOfStream(
     blocks: readonly {
       index: number;
       id?: string | undefined;
@@ -222,7 +225,10 @@ export class AnthropicModel implements ModelPort {
       // `stream-tool-${index}`）。name 才是工具能否执行的关键；id 缺失时按块序合成确定性
       // id（与 tool_result 配对），只有 name 也缺失（真正无法执行）才跳过。
       if (block.name === undefined) continue;
-      const id = block.id ?? `anthropic-tool-${String(block.index)}`;
+      // 2026-11-12 审计（M51）：id 缺失时改走 ToolCallIdAllocator 实例级单调分配——
+      // 旧方案按**每响应**的块序合成（`anthropic-tool-1` 每次响应复现），第二步撞
+      // 会话级单次授权台账 duplicate（OpenAI 通路 2026-11-11 已修同型）。
+      const id = block.id ?? this.toolIds.alloc('anthropic-tool');
       const parsed = ToolArgumentParser.parseDetailed(block.partial);
       if (forcedName !== undefined && block.name === forcedName) {
         structuredText += JSON.stringify(parsed.arguments);

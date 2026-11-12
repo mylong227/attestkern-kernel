@@ -1,4 +1,5 @@
 import type { ModelMessage, ModelUsage } from '../../../contracts/ports/model/model.ts';
+import type { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 
 /**
  * Gemini 原生协议的 wire 类型（只描述本适配器实际读写的字段，避免把整份官方 schema 抄进来）。
@@ -143,8 +144,8 @@ export interface GeminiStreamState {
   reasoningChunks: string[];
   /** 工具调用（按 id 去重合并）。 */
   calls: GeminiStreamCall[];
-  /** 同名调用计数器（缺 id 时合成唯一 id）。 */
-  toolCounts: Map<string, number>;
+  /** 缺 id 时的合成 id 分配器（M51 单一真源，实例级单调）。 */
+  toolIds: ToolCallIdAllocator;
   /** 末帧用量（覆盖写）。 */
   usage?: ModelUsage | undefined;
   /** 结束原因（取最后一个非空值）。 */

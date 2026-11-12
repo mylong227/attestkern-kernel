@@ -10,6 +10,7 @@ import type {
 } from '../../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
 import { PromptCacheUsageReader } from './promptCacheUsageReader.ts';
+import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelResponseShape } from './modelResponseShape.ts';
 import { sseParser } from './sseParser.ts';
@@ -66,8 +67,11 @@ export class OpenAiCompatibleModel implements ModelPort {
   private readonly guard: ModelRequestGuard;
   /** 提示缓存命中量读取器（三家字段名不同，读取逻辑集中在 reader，本类只调用）。 */
   private readonly promptCache = new PromptCacheUsageReader();
-  /** 端点漏发 tool call id 时的合成 id 单调序号（实例级，跨步/跨响应唯一）。 */
-  private fallbackToolSeq = 0;
+  /**
+   * 端点漏发 tool call id 时的合成 id 分配器（M51 收敛到 ToolCallIdAllocator：
+   * 实例级单调，跨步/跨响应唯一——单次授权台账按 `dec:<callId>` 签发，重复 id 必拒）。
+   */
+  private readonly toolIds = new ToolCallIdAllocator();
 
   public constructor(
     /** 适配器配置：兼容端点地址、API 密钥、模型标识与可选请求空闲超时。 */
@@ -183,26 +187,25 @@ export class OpenAiCompatibleModel implements ModelPort {
     const text = state.chunks.length > 0 ? state.chunks.join('') : undefined;
     const reasoning = state.reasoningChunks.length > 0 ? state.reasoningChunks.join('') : undefined;
     const blocks = state.toolBlocks
-      .map((block, index) => ({ block, index }))
-      .filter((entry): entry is { block: ToolStreamBlock; index: number } => entry.block !== undefined);
+      .map((block) => ({ block }))
+      .filter((entry): entry is { block: ToolStreamBlock } => entry.block !== undefined);
     const toolCalls =
       blocks.length > 0
-        ? blocks.map(({ block, index }) => {
+        ? blocks.map(({ block }) => {
             const parsed = ToolArgumentParser.parseDetailed(block.partial);
             return {
               // 2026-11-07 审计 P1-39：端点漏发 id 时旧实现**整条丢弃**（工具调用于是消失）。
               // 合成 id，既不丢调用，也能与后续 tool_result 配对。
-              // 2026-11-11 审计 P1：流内下标跨步复用（每步第一条恒 stream-tool-0）——
-              // 单次授权台账按 `dec:<callId>` 签发，第二步起必然 duplicate。改为实例级
-              // 单调序号，跨步/跨响应唯一。
-              id: block.id ?? `stream-tool-${String(this.fallbackToolSeq + index)}`,
+              // 2026-11-12 审计（M51）：合成走 ToolCallIdAllocator 单一真源——旧实现
+              // `seq + slotIndex` 在稀疏槽位（{5,6} 后接 {3,4}）下跨步复现重复 id，
+              // 第二步撞授权台账 duplicate。
+              id: block.id ?? this.toolIds.alloc('stream-tool'),
               name: block.name ?? '',
               arguments: parsed.arguments,
               ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
             };
           })
         : undefined;
-    this.fallbackToolSeq += blocks.length;
     return { text, reasoning, toolCalls, usage: state.usage, finishReason: state.finishReason };
   }
 
@@ -499,7 +502,9 @@ export class OpenAiCompatibleModel implements ModelPort {
   private parseToolCall(call: WireToolCall): ModelToolCallRef {
     const parsed = ToolArgumentParser.parseDetailed(call.function.arguments);
     return {
-      id: call.id,
+      // 2026-11-12 审计（M51）：非流路径此前原样透传缺失 id（undefined）——流路径合成、
+      // 非流路径不合成是同适配器两条路径的双标；统一走分配器。
+      id: call.id ?? this.toolIds.alloc('openai-tool'),
       name: call.function.name,
       arguments: parsed.arguments,
       ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),

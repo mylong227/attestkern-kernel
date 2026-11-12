@@ -22,6 +22,7 @@ import { SseFrames } from './sseFrames.ts';
 import { SseParser } from './sseParser.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
+import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
@@ -67,6 +68,8 @@ export class LlamaCppModel implements ModelPort {
   private readonly config: LlamaCppConfig;
   /** 请求空闲超时装配器（S2）：本地服务卡死时裸 fetch 会永不 settle ⇒ 必须收敛为有界等待。 */
   private readonly guard: ModelRequestGuard;
+  /** Ollama 原生不返回 id——合成 id 分配器（M51 单一真源，实例级单调）。 */
+  private readonly toolIds = new ToolCallIdAllocator();
 
   public constructor(config: LlamaCppConfig) {
     this.config = config;
@@ -189,8 +192,17 @@ export class LlamaCppModel implements ModelPort {
         }
         if (obj.done === true) {
           sawDone = true;
+          // 2026-11-12 审计 P2（M51）：`done:true` 只 break 了内层行循环——外层
+          // `for await` 继续消费/解析后续块：done 后的帧被并进文本/工具/usage；
+          // keepalive 非法行抛错丢掉已完成的响应；服务器保持连接时 5 分钟 stall guard
+          // 把完整输出扔掉并触发重发。到 done 即终止外层消费并取消流。
           break;
         }
+      }
+      if (sawDone) {
+        // 显式释放底层流：连接不必等服务器自己关。
+        await body.cancel();
+        break;
       }
     }
     const tail = buffer.trim();
@@ -467,20 +479,29 @@ export class LlamaCppModel implements ModelPort {
    * @returns 统一工具调用引用数组（id 唯一；字符串参数经解析，非法回退空对象）。
    */
   private toToolCallRefs(calls: readonly OllamaToolCall[]): ModelToolCallRef[] {
-    const seen = new Map<string, number>();
     return calls.map((call) => {
       const name = call.function.name;
-      const count = seen.get(name) ?? 0;
-      seen.set(name, count + 1);
       const rawArgs = call.function.arguments;
       const parsed =
         typeof rawArgs === 'string' ? ToolArgumentParser.parseDetailed(rawArgs) : undefined;
-      const args: Record<string, unknown> =
-        parsed !== undefined ? parsed.arguments : (rawArgs as Record<string, unknown>);
+      // 2026-11-12 审计（M51）：id 改走 ToolCallIdAllocator 实例级单调分配——旧方案
+      // 「首个同名保持裸名、后续 `name#n`」按**每响应**重置，第二步再用同工具必然
+      // 撞会话级单次授权台账 duplicate（Ollama 原生不返回 id，这是主路径必踩）。
+      // arguments 收窄对齐 Anthropic/Gemini 的 fail-closed 口径：合法对象直落，
+      // 字符串走解析通道，null/undefined/其它形态回退空对象。
+      const narrowed: Record<string, unknown> =
+        parsed !== undefined
+          ? parsed.arguments
+          : rawArgs !== undefined &&
+              rawArgs !== null &&
+              typeof rawArgs === 'object' &&
+              !Array.isArray(rawArgs)
+            ? (rawArgs as Record<string, unknown>)
+            : {};
       return {
-        id: count === 0 ? name : `${name}#${String(count + 1)}`,
+        id: this.toolIds.alloc('ollama-tool'),
         name,
-        arguments: args,
+        arguments: narrowed,
         ...(parsed?.error !== undefined ? { parseError: parsed.error } : {}),
       };
     });
@@ -526,7 +547,9 @@ export class LlamaCppModel implements ModelPort {
       const existing = target[slot];
       if (existing === undefined) {
         target[slot] = {
-          id: this.uniqueId(target, call.function.name),
+          // 2026-11-12 审计（M51）：id 走 ToolCallIdAllocator 实例级单调分配（旧方案
+          // 同名计数在跨步场景复现同名裸 id，撞授权台账 duplicate）。
+          id: this.toolIds.alloc('ollama-tool'),
           name: call.function.name,
           arguments: {},
           ...(typeof call.function.arguments === 'string'
@@ -553,21 +576,6 @@ export class LlamaCppModel implements ModelPort {
   private indexOfName(target: readonly PipelineToolCall[], name: string): number {
     const index = target.findIndex((entry) => entry.name === name);
     return index >= 0 ? index : target.length;
-  }
-
-  /** 为一次调用合成**唯一** id（同名并行调用不得共用 id）。
-   *
-   * 为什么必须唯一：`id` 是 `tool_call` 与 `tool_result` 的配对键（见 `ModelToolCallRef.id`
-   * 的契约）。旧实现直接把函数名当 id ⇒ 两次 `read_file` 的调用与结果两两不可区分，
-   * 结果为 A 的报文可能被挂到 B 上。Ollama 原生不返回 id，故按「名字」+「第几次同名」合成，
-   * 确定性且可读（首个同名保持裸名，不改变单调用场景的既有外观）。
-   * @param target 已累积的调用列表（用于计同名次数）。
-   * @param name 函数名。
-   * @returns 唯一 id。
-   */
-  private uniqueId(target: readonly PipelineToolCall[], name: string): string {
-    const used = target.filter((entry) => entry.name === name).length;
-    return used === 0 ? name : `${name}#${String(used + 1)}`;
   }
 
   /** 收尾：把分片累积的 arguments 解析成形（每个槽位只解析一次）。

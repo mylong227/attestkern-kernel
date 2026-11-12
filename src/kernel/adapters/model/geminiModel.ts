@@ -15,8 +15,10 @@ import type { ModelResponsePayload } from './modelResponseShape.ts';
 import { ModelResponseShape } from './modelResponseShape.ts';
 import type { RequestStallGuard } from './requestStallGuard.ts';
 import { sseParser } from './sseParser.ts';
+import { SseFrames } from './sseFrames.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
 import { GeminiWire } from './geminiWire.ts';
+import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 import { endpointDefaults } from '../../util/endpointDefaults.ts';
 import type {
   GeminiContent,
@@ -85,6 +87,8 @@ export class GeminiModel implements ModelPort {
   private readonly reasoningEffort: string | undefined;
   /** 请求空闲超时装配器（与 OpenAI / Anthropic / Responses / llama.cpp 共用同一份语义）。 */
   private readonly guard: ModelRequestGuard;
+  /** 端点漏发 functionCall.id 时的合成 id 分配器（M51 单一真源，实例级单调）。 */
+  private readonly toolIds = new ToolCallIdAllocator();
 
   /**
    * @param config 适配器配置（Key / 基址 / 模型 / 超时 / 输出上限 / 推理档位）。
@@ -165,7 +169,7 @@ export class GeminiModel implements ModelPort {
         textChunks: [],
         reasoningChunks: [],
         calls: [],
-        toolCounts: new Map(),
+        toolIds: this.toolIds,
         usage: undefined,
         finishReason: undefined,
       };
@@ -514,7 +518,6 @@ export class GeminiModel implements ModelPort {
     const textChunks: string[] = [];
     const reasoningChunks: string[] = [];
     const calls: ModelToolCallRef[] = [];
-    const toolCounts = new Map<string, number>();
     for (const part of candidate?.content?.parts ?? []) {
       if (typeof part.text === 'string' && part.text !== '') {
         if (part.thought === true) {
@@ -524,7 +527,7 @@ export class GeminiModel implements ModelPort {
         }
       }
       if (part.functionCall !== undefined) {
-        const call = GeminiWire.toolCallOf(part.functionCall, toolCounts);
+        const call = GeminiWire.toolCallOf(part.functionCall, this.toolIds);
         if (call !== undefined) {
           calls.push(call);
         }
@@ -577,14 +580,10 @@ export class GeminiModel implements ModelPort {
     if (data === '[DONE]') {
       return true;
     }
-    let frame: GeminiStreamFrame;
-    try {
-      frame = JSON.parse(data) as GeminiStreamFrame;
-    } catch {
-      throw new ModelCallError(KernelTexts.get('geminiModel.handleStreamEvent.error.1'), {
-        retryable: false,
-      });
-    }
+    // 2026-11-12 审计 P2（M51）：第二份裸 JSON.parse 收口到 SseFrames.parse——
+    // 该工具存在的理由正是「三条通路各写一份裸 parse 必然漂移」，Gemini 的副本
+    // 漏掉了 provider 名与原始帧文本的诊断上下文。
+    const frame = SseFrames.parse(data, 'Gemini') as GeminiStreamFrame;
     if (frame.error !== undefined) {
       throw GeminiWire.streamErrorOf(frame.error);
     }
@@ -599,7 +598,7 @@ export class GeminiModel implements ModelPort {
         }
       }
       if (part.functionCall !== undefined) {
-        const call = GeminiWire.toolCallOf(part.functionCall, state.toolCounts);
+        const call = GeminiWire.toolCallOf(part.functionCall, state.toolIds);
         if (call !== undefined) {
           const existing = state.calls.find(
             (item) => item.id === call.id && item.name === call.name,

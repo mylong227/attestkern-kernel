@@ -1,0 +1,75 @@
+/**
+ * 全适配器工具调用 id 跨步唯一矩阵（M51）：两步调用同一工具 + 授权台账开启，
+ * 第二步不再被 duplicate authorization fail-closed 拒绝（审查分区三 P1 的回归判据）。
+ *
+ * 语义链：模型适配器合成 id → stepAuthorizationGate 以 `dec:<callId>` 签发授权
+ * → AuthorizationLedger 拒绝重复签发。合成 id 跨步复现 ⇒ 第二步必然被拒。
+ */
+import assert from 'node:assert/strict';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'vitest';
+
+import { AuthorizationLedger } from '../../src/kernel/receipts/authorizationLedger.ts';
+import { ToolCallIdAllocator } from '../../src/kernel/adapters/model/toolCallIdAllocator.ts';
+
+const workspace = async (): Promise<string> => mkdtemp(join(tmpdir(), 'omni-toolids-'));
+
+test('台账矩阵：同一分配器跨步合成的 id 永不重复（模拟两步同工具）', async () => {
+  const root = await workspace();
+  const ledger = AuthorizationLedger.open(join(root, 'auth.jsonl'), () => Date.parse('2026-11-12T00:00:10.000Z'));
+  const allocator = new ToolCallIdAllocator();
+  const issue = (callId: string): string => {
+    const token = ledger.issue({
+      decisionId: `dec:${callId}`,
+      requestDigest: 'a'.repeat(64),
+      policySnapshotHash: 'b'.repeat(64),
+      now: new Date('2026-11-12T00:00:00.000Z'),
+    });
+    return token.authorizationId;
+  };
+  // 第一步：id 合成 + 签发 + 消费。
+  const step1 = allocator.alloc('ollama-tool');
+  const token1 = issue(step1);
+  const consumed1 = ledger.consume(token1, 'a'.repeat(64), 'b'.repeat(64), new Date('2026-11-12T00:00:05.000Z'));
+  assert.equal(consumed1.ok, true);
+  // 第二步：同一工具再次调用——合成 id 必须不同（否则 duplicate fail-closed）。
+  const step2 = allocator.alloc('ollama-tool');
+  assert.notEqual(step1, step2);
+  const token2 = issue(step2);
+  assert.equal(token2, `auth:dec:${step2}`);
+  const consumed2 = ledger.consume(token2, 'a'.repeat(64), 'b'.repeat(64), new Date('2026-11-12T00:00:15.000Z'));
+  assert.equal(consumed2.ok, true, 'second step must not collide with step 1');
+});
+
+test('矩阵边界：跨步复现旧方案 id（模拟旧实现）在台账上确实被拒——证明修复必要性', async () => {
+  const root = await workspace();
+  const ledger = AuthorizationLedger.open(join(root, 'old.jsonl'), () => Date.parse('2026-11-12T00:00:10.000Z'));
+  // 旧 Ollama 方案：每响应重置 ⇒ 两步合成出同一个 id（首个同名保持裸名）。
+  const step1Id = 'read_file';
+  const step2Id = 'read_file';
+  assert.equal(step1Id, step2Id);
+  const token = ledger.issue({
+    decisionId: `dec:${step1Id}`,
+    requestDigest: 'a'.repeat(64),
+    policySnapshotHash: 'b'.repeat(64),
+    now: new Date('2026-11-12T00:00:00.000Z'),
+  });
+  ledger.consume(
+    token.authorizationId,
+    'a'.repeat(64),
+    'b'.repeat(64),
+    new Date('2026-11-12T00:00:05.000Z'),
+  );
+  assert.throws(
+    () =>
+      ledger.issue({
+        decisionId: `dec:${step2Id}`,
+        requestDigest: 'a'.repeat(64),
+        policySnapshotHash: 'b'.repeat(64),
+        now: new Date('2026-11-12T00:00:10.000Z'),
+      }),
+    /duplicate authorization/,
+  );
+});

@@ -164,12 +164,19 @@ export class ModelRouter implements ModelPort {
   }
 
   /** health-fallback：依次尝试 entries，某 adapter 抛错则下一个；全失败才抛（fail-closed）。
+   *
+   * 2026-11-12 审计 P2（M51）：非重试错误（4xx 除 429/408/409，即坏请求/坏密钥）与
+   * **已取消的请求**停止遍历——旧实现 `catch { lastError = error }` 照单全发：一个 400
+   * 会在每条 entry 上真实计费失败一次、只留最后一个根因、且取消后仍走完剩余 entry。
    * @param request 模型请求（逐个适配器重试同一请求）。
    * @returns 首个成功适配器的输出；全部失败时抛出最后一个错误（非 Error 则包装）。
    */
   private async generateWithFallback(request: ModelRequest): Promise<ModelOutput> {
     let lastError: unknown;
     for (const entry of this.options.entries) {
+      if (request.signal?.aborted === true) {
+        throw lastError ?? new Error(KernelTexts.get('modelRouter.generateWithFallback.error.1'));
+      }
       try {
         const output = await entry.adapter.generate(request);
         this.recordUsage(
@@ -180,11 +187,25 @@ export class ModelRouter implements ModelPort {
         return output;
       } catch (error) {
         lastError = error;
+        if (ModelRouter.isNonRetryable(error)) {
+          throw error;
+        }
       }
     }
     throw lastError instanceof Error
       ? lastError
       : new Error(KernelTexts.get('modelRouter.generateWithFallback.error.1'));
+  }
+
+  /**
+   * 错误是否非重试型（换一条 entry 也无意义）。
+   * @param error 模型调用抛出的错误。
+   * @returns 非重试为 true（4xx 除 429/408/409；其它一律保守视为可换路重试）。
+   */
+  private static isNonRetryable(error: unknown): boolean {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status !== 'number') return false;
+    return status >= 400 && status < 500 && status !== 429 && status !== 408 && status !== 409;
   }
 
   /** 内部记账：按 pricing 估算并累加某模型成本（least-cost 用）。
