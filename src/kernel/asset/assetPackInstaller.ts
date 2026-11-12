@@ -370,17 +370,35 @@ export class AssetPackInstaller implements AssetPackPort {
     installed: readonly string[],
   ): number | undefined {
     let first: number | undefined;
+    const recorded: string[] = [];
     for (const name of installed) {
       const item = prepared.find((p) => p.entry.name === name);
-      const seq = this.ledger?.append({
-        name,
-        source: `pack:${manifest.name}@${manifest.publisher.runtimeId}${
-          item === undefined ? '' : `/${item.trustTier}/${item.isolation}`
-        }`,
-        action: 'pack-install',
-      });
-      if (first === undefined) first = seq;
+      let seq: number | undefined;
+      try {
+        seq = this.ledger?.append({
+          name,
+          source: `pack:${manifest.name}@${manifest.publisher.runtimeId}${
+            item === undefined ? '' : `/${item.trustTier}/${item.isolation}`
+          }`,
+          action: 'pack-install',
+        });
+      } catch (err) {
+        // 2026-11-12 审计 P1（M53）：入账失败 ⇒ 补偿撤销本轮全部已入册资产（含已记过账的
+        // ——账与册必须同生死，「装了没账」的半截状态正是 S3 要防的形态），再原样上抛。
+        for (const done of installed) {
+          this.registry.remove(done);
+        }
+        throw new Error(
+          KernelTexts.get('assetPackInstaller.record.error.1', {
+            arg0: String(name),
+            arg1: String(ErrorMessage.of(err)),
+          }),
+        );
+      }
+      if (seq !== undefined && first === undefined) first = seq;
+      recorded.push(name);
     }
+    void recorded;
     return first;
   }
 

@@ -137,6 +137,10 @@ export class CircuitBreaker {
   }
 
   /** 记录一次成功：closed 清零连续失败；half-open 累计探测成功，达上限即复位为 closed。
+   *
+   * 2026-11-12 审计 P1（M53）：halfOpenMaxProbes > 1 的半开竞态——探测 A 失败转 open
+   * 后，在途探测 B 的迟到成功到达：旧实现走「防御性 open」分支**直接闭合**，绕过冷却
+   * 与「全部探测成功才复位」契约。迟到的成功一律忽略（结果属于已作废的探测代次）。
    * @returns 无返回值。
    */
   public recordSuccess(): void {
@@ -148,11 +152,11 @@ export class CircuitBreaker {
       }
       return;
     }
-    // closed（或防御性地在 open 上收到成功）：清零失败计数。
-    this.failures = 0;
     if (this.state === 'open') {
-      this.transition('closed');
+      return; // 迟到的半开探测成功：探测代次已因失败作废，忽略。
     }
+    // closed：清零失败计数。
+    this.failures = 0;
   }
 
   /** 记录一次失败：closed 累计到达阈值即开路；half-open 任一探测失败立即重新开路。

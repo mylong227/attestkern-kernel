@@ -294,10 +294,22 @@ export class EvolutionKernel implements EvolutionController {
         this.ledger.append({ name: verdict.candidate.skill.name, source: verdict.candidate.source });
         promoted++;
       } catch (err) {
+        // 2026-11-12 审计 P1（M53）：S3「无台账不生效」此前只防**缺失**台账，不防
+        // **追加失败**——append 在 onPromote 之后抛错（断链检出/磁盘失败）时技能表已变
+        // 而账上无记录，verdict 仍 promoted:true 与报告计数互相矛盾。如实翻转为
+        // promoted:false（与上方台账缺失路径同一裁决形状），保证 verdict 流与账一致。
         log.warn('evolution.kernel.promote.failed', {
           skill: verdict.candidate.skill.name,
           error: String(err),
         });
+        const index = verdicts.indexOf(verdict);
+        if (index >= 0) {
+          verdicts[index] = {
+            ...verdict,
+            promoted: false,
+            reason: `${KernelTexts.get('evolutionKernel.applyPromotion.reason.1', { arg0: String(err) })}`,
+          };
+        }
       }
     }
     return promoted;

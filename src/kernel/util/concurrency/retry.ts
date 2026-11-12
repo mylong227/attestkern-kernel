@@ -68,6 +68,23 @@ export class Retry {
       maxDelayMs: options.maxDelayMs ?? 5000,
       factor: options.factor ?? 2,
     };
+    // 2026-11-12 审计 P1（M53）：入参 fail-closed 校验（与 ConcurrencyLimiter 同一纪律）——
+    // `maxAttempts: 0`/NaN 会让循环体从不执行，最后 `throw lastError` 抛 **undefined**：
+    // 操作被跳过、调用方拿到既非结果也非错误的东西。NaN<=N 恒 false 是同族形态。
+    if (
+      !Number.isInteger(opts.maxAttempts) ||
+      opts.maxAttempts < 1 ||
+      !Number.isFinite(opts.baseDelayMs) ||
+      opts.baseDelayMs < 0 ||
+      !Number.isFinite(opts.maxDelayMs) ||
+      opts.maxDelayMs < opts.baseDelayMs ||
+      !Number.isFinite(opts.factor) ||
+      opts.factor < 1
+    ) {
+      throw new RangeError(
+        `Retry.withRetry options invalid: maxAttempts=${String(opts.maxAttempts)} (integer >= 1), baseDelayMs=${String(opts.baseDelayMs)} (>= 0), maxDelayMs=${String(opts.maxDelayMs)} (>= base), factor=${String(opts.factor)} (>= 1)`,
+      );
+    }
     const isRetryable = options.isRetryable ?? (() => true);
     const sleep = options.sleep ?? Retry.defaultSleep;
 

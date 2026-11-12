@@ -381,7 +381,10 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
     }
     try {
       // 旋钮一次性解析并冻结（快照语义），供索引构建与融合共用，避免散落的 env 读取。
-      const knobs = new RecallKnobs(opts);
+      // 2026-11-12 审计 P2（M53）：fileK 单一真源——hybrid/LSP 路径此前经 RecallKnobs
+      // 默认 20，纯 BM25 路径用实测默认 30（K20→K30 13胜0负 p=0.0002）：开语义召回
+      // 静默把文件预算降回 20。显式传同一默认，测得决策两条通路同享。
+      const knobs = new RecallKnobs({ ...opts, ...(opts.fileK === undefined ? { fileK: DEFAULT_FILE_K } : {}) });
       const idx = await this.semanticCache.get(root, corpus, embedding, knobs);
       const { bm25SymIds, bm25FileIds } = this.retrieveLexical(corpus, q);
       const semanticHits = await idx.search(q, SEMANTIC_CANDIDATES);
@@ -469,7 +472,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       return null;
     }
     try {
-      const knobs = new RecallKnobs(opts);
+      const knobs = new RecallKnobs({ ...opts, ...(opts.fileK === undefined ? { fileK: DEFAULT_FILE_K } : {}) });
       const { bm25SymIds, bm25FileIds } = this.retrieveLexical(corpus, q);
       const lspCands = await this.lspSource.candidatesFor(q, lsp, corpus, lspOptions);
       const ranked = this.ranker.rank({

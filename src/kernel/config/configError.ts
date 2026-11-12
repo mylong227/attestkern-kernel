@@ -428,7 +428,12 @@ export class ConfigError extends OmniError {
       }
       result = ConfigError.mergeLayer(result, layer as Record<string, unknown>);
     }
-    return result as FileConfig;
+    // 2026-11-12 审计 P1（M53）：跨字段守卫必须在**合并产物**上复验——各层逐个通过
+    // 验证不代表组合合法（user 层 sandbox=restricted + env 层 elevated=passthrough
+    // 正是 2026-11-08 P1 守卫要拒的组合，逐层验证挡不住）。合并后校验失败即抛。
+    const merged = result as FileConfig;
+    ConfigError.validateConfig(merged);
+    return merged;
   }
 
   /**
@@ -755,6 +760,14 @@ export class ConfigFieldGuard {
             ),
             arg2: String(value),
           }),
+        );
+      }
+      // 2026-11-12 审计 P2（M53）：比例字段必须落在 (0,1]——costBudgetSoftRatio=5
+      // 此前通过启动校验，再被 CostBudget.normalizeSoftRatio **静默压回 0.8**（钱安全
+      // 旋钮上的静默改值正是 fail-open 窗口）。
+      if (field === 'costBudgetSoftRatio' && value > 1) {
+        throw new ConfigError(
+          KernelTexts.get('configError.validateNumberFields.error.2', { arg0: String(value) }),
         );
       }
     }

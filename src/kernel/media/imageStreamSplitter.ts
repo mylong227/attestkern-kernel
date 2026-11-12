@@ -53,7 +53,10 @@ export class ImageStreamSplitter {
       if (next === undefined) {
         break;
       }
-      frames.push(bytes.subarray(offset, next.end));
+      // 2026-11-12 审计 P2（M53）：交付帧从**对齐后的签名**起切——旧实现从原始 offset
+      // 切，帧间的垃圾字节被拼进交付流（下游 PNG/JPEG 解码器看到非签名开头），
+      // 正是模块头自述要避免的「花屏图」形态。
+      frames.push(bytes.subarray(next.start, next.end));
       // 保证游标严格前进：签名损坏时也绝不会死循环。
       offset = next.end > offset ? next.end : offset + 1;
     }
@@ -72,13 +75,20 @@ export class ImageStreamSplitter {
     bytes: Buffer,
     offset: number,
     format: ImageStreamFormat,
-  ): { readonly end: number } | undefined {
+  ): { readonly start: number; readonly end: number } | undefined {
     if (format === 'png') {
       const start = ImageStreamSplitter.alignPng(bytes, offset);
-      return start === undefined ? undefined : ImageStreamSplitter.scanPng(bytes, start);
+      return start === undefined
+        ? undefined
+        : (() => {
+            const scanned = ImageStreamSplitter.scanPng(bytes, start);
+            return scanned === undefined ? undefined : { start, end: scanned.end };
+          })();
     }
     const start = ImageStreamSplitter.alignJpeg(bytes, offset);
-    return start === undefined ? undefined : ImageStreamSplitter.scanJpeg(bytes, start);
+    if (start === undefined) return undefined;
+    const scanned = ImageStreamSplitter.scanJpeg(bytes, start);
+    return scanned === undefined ? undefined : { start, end: scanned.end };
   }
 
   /**

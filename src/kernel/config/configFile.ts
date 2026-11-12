@@ -165,6 +165,13 @@ export class ConfigFile {
 
     // 项目级：显式 --config 优先，否则向上查找。
     const projectPath = opts.configPath ?? this.find(opts.workspace);
+    // 2026-11-12 审计 P1（M53）：显式路径是操作者的明确意图——不存在/typo 必须 fail-closed
+    // （与 --profile 的口径一致）；向上查找是「尽力而为」，缺失继续是既有语义。
+    if (opts.configPath !== undefined && !existsSync(opts.configPath)) {
+      throw new ConfigError(
+        KernelTexts.get('configFile.loadLayered.error.2', { arg0: String(opts.configPath) }),
+      );
+    }
     const profilePath =
       opts.profile === undefined
         ? undefined

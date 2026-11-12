@@ -414,13 +414,19 @@ export class CorpusIndexCache {
       return null;
     }
     this.sample(false);
+    // 2026-11-12 审计 P1（M53）：同步 revalidate 与 coldBuild 同一修法——contentSig 从
+    // **构建期产物哈希**派生，而不是构建完成后重走全树哈希磁盘。旧实现是 2026-11-11
+    // 异步路径已修 P1 的第二份手写：同步构建期间其它会话真实落盘 ⇒ 旧字节进索引而
+    // 「新」签名盖在上面 ⇒ revalidate 恒通过，语料静默陈旧。
+    const syncArtifactHashes = new Map<string, string>();
+    for (const [rel, artifact] of built.artifacts) syncArtifactHashes.set(rel, artifact.hash);
     this.put(
       root,
       CorpusIndexCache.makeEntry(
         built.corpus,
         built.artifacts,
         now,
-        CorpusIndexCache.contentSignature(root) ?? '',
+        CorpusIndexCache.signatureOf(syncArtifactHashes),
         this.watch.statSignature(root) ?? '',
         now,
       ),
@@ -745,16 +751,6 @@ export class CorpusIndexCache {
     for (const [rel, digest] of hashes) parts.push(`${rel}:${digest}`);
     parts.sort();
     return createHash('sha1').update(parts.join('\n')).digest('hex');
-  };
-
-/**
-   * 计算某 root 的整体内容签名。
-   * @param root workspace 根路径。
-   * @returns 签名串；不可枚举/不可读时 null。
-   */
-    private static contentSignature = (root: string): string | null => {
-    const hashes = CorpusIndexCache.contentHashes(root);
-    return hashes === null ? null : CorpusIndexCache.signatureOf(hashes);
   };
 
 /**

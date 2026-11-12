@@ -244,6 +244,11 @@ export class GifFrameExtractor implements MediaFrameExtractor {
     });
     const lastIndex = GifFrameExtractor.lastIndexWithin(structure.timeline, window.endMs);
     GifDecoder.decode(bytes, {
+      // 2026-11-12 审计 P1（M53）：retention 必须全权交给 onFrame——旧实现不传
+      // wantedIndices ⇒ 解码器把**每一帧**的全画布 RGBA 快照常驻 retained
+      //（4096² 上限 64 MiB/帧），几百帧 GIF 场景采样直接 OOM。
+      // 空集合 = 解码器零保留，selector 自己按 maxFrames 有界。
+      wantedIndices: new Set<number>(),
       onFrame: (frame) => {
         if (frame.timestampMs >= window.startMs && frame.timestampMs <= window.endMs) {
           selector.consider(frame);
