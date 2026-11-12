@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
+import { KernelSentinel } from './kernelSentinel.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
@@ -10,6 +11,7 @@ import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
+import type { KernelHealthReport } from '../../contracts/ports/composition/kernelHealth.ts';
 import type {
   OmniKernelAuditBundle,
   OmniKernelAatBundle,
@@ -521,6 +523,16 @@ export class OmniKernel {
    * 顺序理由：先断外部输入（取消），再断远端工具（MCP），最后才关事件出口——
    * 反过来的话，取消/工具结果会落在已经关闭的 SSE 上。
    */
+  /**
+   * 内核哨兵（M55）：一次调用产出六分区机读健康报告（fail-soft——探测失败 degraded + 问题码，
+   * 绝不静默也不崩诊断本身）。嵌入者可直接打日志或喂给监控。
+   * @returns 机读健康报告（含人读 summary）。
+   */
+  public diagnostics(): KernelHealthReport {
+    const sentinel = new KernelSentinel({ kernel: this });
+    return sentinel.report();
+  }
+
   public close(): Promise<void> {
     this.closed ??= this.closeOnce();
     return this.closed;
