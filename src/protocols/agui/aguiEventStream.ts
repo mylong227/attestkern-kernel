@@ -1,7 +1,7 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { AgUiEventMapper } from './aguiEventMapper.ts';
 import type { AgUiEvent } from './aguiProtocol.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
+import { CancellationClassifier, KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 事件流构造参数。 */
 export interface AgUiEventStreamOptions {
@@ -86,9 +86,13 @@ export class AgUiEventStream {
       yield this.mapper.runFinished();
     } catch (error) {
       yield this.mapper.step('finished', 'run');
+      // 2026-11-12 审计 P1：runner 以抛错表达 abort（AbortSignal 约定的 AbortError 等）
+      // 时必须归类 CANCELLED——分类单一真源 CancellationClassifier，与事件边界检查同口径；
+      // 旧实现一律 RUN_ERROR，客户端无法区分真实失败与用户取消。
+      const cancelled = CancellationClassifier.isCancelled(error, signal);
       yield this.mapper.runError(
         error instanceof Error ? error.message : String(error),
-        'RUN_ERROR',
+        cancelled ? 'CANCELLED' : 'RUN_ERROR',
       );
     }
   }

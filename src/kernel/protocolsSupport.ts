@@ -52,3 +52,6 @@ export { WsConnection } from './transport/wsConnection.ts';
 
 // ---- 统一文案（协议层只经本支撑面取用） ----
 export { KernelTexts } from './util/kernelTexts.ts';
+
+// ---- 取消分类（M49 取消语义单一真源；AG-UI/ACP 收尾分类共用） ----
+export { CancellationClassifier } from './util/cancellationClassifier.ts';

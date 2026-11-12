@@ -63,6 +63,19 @@ export class TurnFailureLedger {
       }
     }
   }
+
+  /**
+   * 清除本会话的失败签名（2026-11-12 审计 P1：闸门放行 ⇒ 打转链条已断）。
+   *
+   * 「连续重复失败」判据要求两次失败**相邻**：中间隔了一次闸门放行（verification 通过）
+   * 就不是原地打转。旧实现从不清除，任意两次同签名失败（哪怕隔了 N 次成功回合）都会
+   * 误触发 VRR-Stop，把本该给的修复重试砍掉。
+   * @param sessionId 会话 id。
+   * @returns 无返回值。
+   */
+  public clear(sessionId: string): void {
+    this.last.delete(sessionId);
+  }
 }
 
 /**

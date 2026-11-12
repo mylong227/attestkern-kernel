@@ -157,7 +157,7 @@ export class PatchCandidatesTool {
     const runs: CandidateRun[] = [];
     const deadline = Date.now() + MAX_TOTAL_TEST_MS;
     for (const candidate of parsed) {
-      runs.push(await this.runCandidate(root, candidate, command, timeoutMs, deadline));
+      runs.push(await this.runCandidate(root, candidate, command, timeoutMs, deadline, context.signal));
     }
     const chosen = await this.choose(parsed, runs);
     if (chosen === undefined) {
@@ -291,6 +291,7 @@ export class PatchCandidatesTool {
     command: SelfVerifyPolicy,
     timeoutMs: number,
     deadline: number,
+    signal: AbortSignal | undefined,
   ): Promise<CandidateRun> {
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
@@ -325,6 +326,9 @@ export class PatchCandidatesTool {
             env: ShellChildEnv.clean(),
             timeoutMs: effectiveTimeout,
             maxBufferBytes: command.maxOutputBytes,
+            // 2026-11-12 审计 P2：取消信号贯穿候选测试——否则取消后候选仍跑到总预算
+            // 600s，且全程持有目标文件写锁（阻塞其它会话）。
+            signal,
           });
           const passed =
             outcome.exitCode === 0 && !outcome.timedOut && !outcome.aborted && !outcome.overflowed;

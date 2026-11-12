@@ -40,6 +40,8 @@ export interface MediaProcessOutcome {
   readonly stderr: string;
   /** 是否因超时被杀。 */
   readonly timedOut: boolean;
+  /** 是否因取消信号被杀（2026-11-12 审计：取消与超时同构三段式，状态如实回传）。 */
+  readonly aborted?: boolean | undefined;
   /** stdout 是否被上限截断。 */
   readonly truncated: boolean;
   /** 启动失败原因（如 `ENOENT`）；正常启动后为 `undefined`。 */

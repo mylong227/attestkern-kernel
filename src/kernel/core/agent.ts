@@ -441,6 +441,10 @@ export class Agent implements AgentPort {
         outcome = await runner.run({
           sessionId,
           workspaceRoot: this.runtime.config.workspaceRoot,
+          // 2026-11-12 审计 P1：回合级取消断言此前是死代码——context.signal 从未被接线，
+          // signal 忽略型（本地/mock）模型的回合在 Stop 后照常产出「完成」结果。
+          // 现在把会话令牌的 AbortSignal 传入回合上下文，回合起点/步边界的 assertNotAborted 生效。
+          signal: opened.entry.cancel.toAbortSignal(),
           ...(this.runtime.config.delegation !== undefined
             ? { delegation: this.runtime.config.delegation }
             : {}),

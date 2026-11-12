@@ -156,6 +156,10 @@ export class TurnCompletionJudge {
       this.recorder.user(HarnessTexts.completion('gateBlocked', { digest }));
       return 'retry';
     }
+    // 2026-11-12 审计 P1：闸门未产出失败摘要（verification 通过/未跑）⇒ 打转链条已断，
+    // 清除上一次失败签名——「连续重复失败」要求两次失败**相邻**；旧实现从不清除，
+    // 隔了 N 次成功回合的两次同签名失败也会误触发 VRR-Stop。
+    this.failureLedger.clear(sessionId);
     // VER-06：reviewer 存在即跑一次；reviewBlock 只决定阻断还是 advisory。
     if (!claim.gated && !claim.reviewed && this.reviewer !== undefined) {
       claim.reviewed = true;

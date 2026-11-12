@@ -124,8 +124,29 @@ export class SpawnMediaProcessRunner implements MediaProcessRunner {
         }, KILL_GRACE_MS);
       }, request.timeoutMs);
       const onAbort = (): void => {
+        abortKillTimer = setTimeout(() => {
+          try {
+            child.kill('SIGKILL');
+          } catch {
+            // 进程已退出：kill 抛错无害
+          }
+          finish({
+            exitCode: null,
+            stdout: Buffer.concat(chunks),
+            stderr: Buffer.concat(stderrChunks).toString('utf8'),
+            timedOut,
+            truncated,
+            spawnError: undefined,
+            aborted: true,
+          });
+        }, KILL_GRACE_MS);
+        // 2026-11-12 审计 P1：取消路径与超时路径同构三段式（SIGTERM → SIGKILL 兜底 →
+        // 宽限后强制结算）——旧实现只有一次 SIGTERM，进程挂死时 promise 永不落定，
+        // 并发槽永不归还（4 次用户取消挂死 = 整支媒体栈永久死锁，与 2026-11-11 修掉的
+        // 超时死锁完全同型，只是换了触发路径）。结果如实带 aborted 标记。
         child.kill();
       };
+      let abortKillTimer: NodeJS.Timeout | undefined;
       request.signal?.addEventListener('abort', onAbort, { once: true });
       const finish = (outcome: MediaProcessOutcome): void => {
         if (settled) {
@@ -134,6 +155,7 @@ export class SpawnMediaProcessRunner implements MediaProcessRunner {
         settled = true;
         clearTimeout(timer);
         if (killTimer !== undefined) clearTimeout(killTimer);
+        if (abortKillTimer !== undefined) clearTimeout(abortKillTimer);
         request.signal?.removeEventListener('abort', onAbort);
         resolve(outcome);
       };

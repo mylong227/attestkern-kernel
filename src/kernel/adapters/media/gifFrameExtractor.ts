@@ -107,6 +107,23 @@ export class GifFrameExtractor implements MediaFrameExtractor {
       );
     }
     const bytes = await readFile(request.absolutePath);
+    // 2026-11-12 审计 P2：GIF 全路径此前完全忽略取消信号（视频路径有透传）——
+    // 大 GIF 解码期间取消无效，槽位空耗。decode 是同步 CPU 界无法中途中断，
+    // 但 await 边界必须尽早检查并如实返回取消。
+    if (request.signal?.aborted === true) {
+      const probe: MediaProbeInfo = {
+        kind: 'image',
+        container: 'gif',
+        codec: undefined,
+        width: undefined,
+        height: undefined,
+        frameCount: 0,
+        frameRate: 0,
+        animated: false,
+        durationMs: undefined,
+      };
+      return GifFrameExtractor.failure(probe, KernelTexts.get('gifFrameExtractor.extract.failure.cancelled'));
+    }
     const structure = GifDecoder.decode(bytes, {
       skipPixels: true,
       maxFrames: STRUCTURE_FRAME_CAP,

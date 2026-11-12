@@ -752,6 +752,7 @@
   "gifFrameExtractor.extract.failure.1": "无法读取 {arg0} 的文件信息",
   "gifFrameExtractor.extract.failure.2": "GIF 体积 {arg0} 字节，超过上限 {arg1} 字节。",
   "gifFrameExtractor.extract.failure.3": "GIF 必须整份读入内存解码；请先用 ffmpeg 转成视频再抽取，或调高 media.maxInputBytes。",
+  "gifFrameExtractor.extract.failure.cancelled": "GIF 抽帧在解码前被取消。",
   "gifFrameExtractor.extract.failure.4": "GIF 中没有图像帧（文件可能只含扩展块）",
   "gifFrameExtractor.extract.failure.5": "采样窗口为空（起点 {arg0}ms ≥ 终点 {arg1}ms，",
   "gifFrameExtractor.extract.failure.6": "总时长 {arg0}ms）",

@@ -1,4 +1,5 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
+import { CancellationClassifier } from '../util/cancellationClassifier.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 import { createHash } from 'node:crypto';
@@ -325,6 +326,13 @@ export class StepToolExecutor {
         ? { decision: 'allow' }
         : { denial, decision: 'deny' };
     } catch (error) {
+      // 2026-11-12 审计 P1：取消不是门禁异常——审批/沙箱因会话中止而抛出的取消必须原样
+      // 上抛。旧实现把它收敛成 fail-closed 的 policy-denial：伪造 tool_call+失败 tool_result
+      // +审计「决策」记录，把「用户停止」伪装成「工具出错」（违反本文件取消不变量，与
+      // acquireResourceDomains 的取消透传双标）。
+      if (CancellationClassifier.isCancelled(error)) {
+        throw error;
+      }
       const detail = ErrorMessage.of(error);
       log.warn('tool.gate.error', { tool: call.name, callId: call.id, error: detail });
       return {
@@ -732,7 +740,7 @@ export class StepToolExecutor {
       return await this.resourceGate.acquire(call.name, context.sessionId, context.signal);
     } catch (error) {
       // 取消（信号已 abort / LockError('aborted')）不是资源域失败：不得补录 tool_result。
-      if (ToolExecutionGuard.isCancellation(error) || context.signal?.aborted === true) {
+      if (CancellationClassifier.isCancelled(error, context.signal)) {
         throw new CancelledError(
           context.signal !== undefined
             ? CancelledError.reasonOf(context.signal)
