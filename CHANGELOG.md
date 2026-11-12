@@ -1,3 +1,28 @@
+## 0.1.0-alpha.18 — 2026-11-13（M48–M53：账本可靠性 + 取消语义 + 协议边界 + 适配器收敛 + 安全二轮 + 核心正确性，未 npm publish）
+
+> 对应提交 8d20955(m48) / 87ebdbd(m49) / 7f40efc(m50) / f170549(m51) / cbf1aa4(m52) / 598d153(m53)。
+> 公共导出面不变；契约增量：锚新增 `nonce?`（M52 起新锚携带，复核时作为期望值回验，
+> 请求/响应绑定闭环）+ 问题码新增 `ANCHOR_NONCE_MISMATCH` / `COMMITMENT_UNVERIFIED`。
+
+### Added
+
+- **M48 账本可靠性基建**：`DurableJsonlAppender`（崩溃半截行原子截断）+ `PathLock`
+  （跨进程账本互斥）+ 全账本迁移到同一 durable 口径。
+
+### Changed
+
+- **M51 模型适配器收敛**：`ToolCallIdAllocator` 单一真源；帧解析/路由收口。
+- **M52 安全边界二轮**：SSRF/注入收口；验证器诚实标记（「没查」不再报成「查过」）；
+  路径遏制；TSA 锚携带 nonce 并在复核时回验（`ANCHOR_NONCE_MISMATCH`）。
+- **M53 核心正确性收敛**：语料签名单一真源（`SIGNATURE_UNCHECKED` 诚实档）；
+  合并后配置复验；基元入参校验；账本补偿。
+
+### Fixed
+
+- **M49 取消语义完整性**：回合 signal 接线 + 门禁透传；`CancellationClassifier` 单一真源；
+  取消后不再启动工具、不再派发排队调用。
+- **M50 协议边界加固**：形状守卫前置；决策白名单；生命周期统一。
+
 ## 0.1.0-alpha.17 — 2026-11-11（复核闭环补丁：27 条发现全闭环 + 判据缺口清零，未 npm publish）
 
 > 详见 [docs/AUDIT-2026-11-11-R2.md](docs/AUDIT-2026-11-11-R2.md)。本版不改变公共导出名
