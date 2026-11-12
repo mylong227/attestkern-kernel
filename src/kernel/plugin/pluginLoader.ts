@@ -38,7 +38,13 @@ export class PluginLoader {
    */
   public static readManifest(manifestPath: string): Partial<PluginManifest> {
     try {
-      return JSON.parse(readFileSync(manifestPath, 'utf8')) as Partial<PluginManifest>;
+      // 2026-11-13 二轮审查：非对象 JSON（数组/标量）与坏 JSON 同一容错语义——
+      // 返回空对象让上游按「无清单」处理，`[1,2,3]` 不得穿透成 manifest。
+      const parsed: unknown = JSON.parse(readFileSync(manifestPath, 'utf8'));
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        return {};
+      }
+      return parsed as Partial<PluginManifest>;
     } catch {
       return {};
     }

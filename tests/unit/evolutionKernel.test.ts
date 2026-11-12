@@ -67,6 +67,31 @@ class FakeInner implements EvolutionController {
 }
 
 /** 假台账。 */
+class FailingAppendLedger implements PromotionLedgerPort {
+  public snapshots = 0;
+
+  public snapshotBefore(_skills: readonly Skill[]): number {
+    this.snapshots += 1;
+    return this.snapshots;
+  }
+
+  public append(_record: PromotionRecord): number {
+    throw new Error('台账追加失败：链已断（fail-closed）');
+  }
+
+  public rollback(seq: number): SkillRestorePlan {
+    return { seq, skills: [] };
+  }
+
+  public verify(): { readonly ok: boolean; readonly count: number } {
+    return { ok: false, count: 0 };
+  }
+
+  public list(): readonly [] {
+    return [];
+  }
+}
+
 class FakeLedger implements PromotionLedgerPort {
   public snapshots = 0;
   public readonly appends: PromotionRecord[] = [];
@@ -149,6 +174,31 @@ test('正常晋升：快照一次、逐条 append、先回调后记账', async (
   assert.deepEqual(calls, ['a', 'b']);
   assert.equal(kernel.report()?.promoted, 2);
   assert.equal(kernel.report()?.snapshotSeq, 1);
+});
+
+test('台账追加失败：verdict 如实翻转为未晋升（账实一致，M53 账本补偿）', async () => {
+  const inner = new FakeInner();
+  inner.batch = [verdict(candidate('a'), true), verdict(candidate('b'), true)];
+  const failing = new FailingAppendLedger();
+  const kernel = new EvolutionKernel({
+    inner,
+    ledger: failing,
+    skillsProvider: () => [],
+    onPromote: () => undefined,
+  });
+  const verdicts = await kernel.cycle();
+  // onPromote 已应用（技能表已变）后 append 抛错 ⇒ verdict 如实翻转 promoted:false，
+  // 报告计数不再计 promoted（verdict 流与账一致——S3 的「无台账不生效」覆盖失败台账）。
+  assert.deepEqual(verdicts.map((entry) => entry.promoted), [false, false]);
+  assert.match(verdicts[0]?.reason ?? '', /追加失败/u);
+  assert.equal(kernel.report()?.promoted, 0);
+});
+
+test('pluginRegistry.sanitizeName：非法 manifest 名回退安全占位（../ 逃逸 plugin-store 修复）', async () => {
+  const { PluginRegistry } = await import('../../src/kernel/plugin/pluginRegistry.ts');
+  assert.equal(PluginRegistry.sanitizeName('../evil'), 'plugin');
+  assert.equal(PluginRegistry.sanitizeName('../../x'), 'plugin');
+  assert.equal(PluginRegistry.sanitizeName('ok-name.1'), 'ok-name.1');
 });
 
 test('内层异常：返回空裁决流（不连累主任务）', async () => {
