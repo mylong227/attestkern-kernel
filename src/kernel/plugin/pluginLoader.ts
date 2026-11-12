@@ -5,6 +5,7 @@ import type { Plugin } from './plugin.ts';
 import type { PluginManifest } from './manifest.ts';
 import type { PluginManager } from './pluginManager.ts';
 import { RemotePlugin } from './worker/remotePlugin.ts';
+import { PluginRegistry } from './pluginRegistry.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
@@ -130,7 +131,9 @@ export class PluginLoader {
         const plugin: Plugin = trusted
           ? await PluginLoader.importPlugin(join(dir, entryFile))
           : new RemotePlugin({
-              name: manifest.name ?? entry,
+              // 2026-11-12 审计 P2（M52）：manifest.name 是不可信 JSON——不过 safeName 白名单
+              // 就进 plugin-store 路径（`../` 逃逸）；安装路径已有 safeName，此处对齐。
+              name: PluginRegistry.sanitizeName(manifest.name ?? entry),
               entryPath: join(dir, entryFile),
               ...(manifest.version !== undefined ? { version: manifest.version } : {}),
               ...(manifest.permissions !== undefined ? { permissions: manifest.permissions } : {}),

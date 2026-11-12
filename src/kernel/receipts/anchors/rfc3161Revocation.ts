@@ -236,7 +236,18 @@ export class Rfc3161Revocation {
         if (Rfc3161Revocation.hexOf(serialElement.content) !== serial) continue;
         matched = true;
         const certStatus = single.children[1];
-        if (certStatus !== undefined && certStatus.isContext(1)) revoked = true;
+        if (certStatus !== undefined && certStatus.isContext(1)) {
+          revoked = true;
+        } else if (certStatus !== undefined && certStatus.isContext(2)) {
+          // 2026-11-12 审计 P2（M52）：OCSP `unknown`（RFC 6960 [2]）不是「未吊销」
+          // ——「responder 不知道」绝不能说成「查过且未吊销」（本模块自己的军规）。
+          // 如实返回 checked:false，让复核方按「没查」处理。
+          return {
+            checked: false,
+            revoked: false,
+            detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.11', { arg0: String(serial) }),
+          };
+        }
         // 时间窗口：thisUpdate <= genTime <= nextUpdate（nextUpdate 可缺省）。
         const thisUpdate = Rfc3161Revocation.timeOf(single.children[2]);
         if (input.genTime.getTime() < thisUpdate.getTime()) {

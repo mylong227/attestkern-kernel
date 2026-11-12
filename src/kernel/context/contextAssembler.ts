@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { basename, isAbsolute, resolve } from 'node:path';
+import { basename, isAbsolute, resolve, sep } from 'node:path';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type {
   ImageContent,
@@ -432,6 +432,16 @@ export class ContextAssembler {
         : resolve(this.attachmentRoot, file.path);
     if (absolute === undefined) {
       return file;
+    }
+    // 2026-11-12 审计 P2（M52）：遏制断言——事件载荷里的 path 是不可信输入，`..` 段
+    // 会把任意文件读进模型上下文（摘要校验只覆盖内容寻址命名，旧档名不设防）。
+    if (
+      this.attachmentRoot !== undefined &&
+      !isAbsolute(file.path) &&
+      !(absolute === this.attachmentRoot || absolute.startsWith(this.attachmentRoot + sep))
+    ) {
+      log.warn('context.attachment.escaped', { path: file.path });
+      return undefined;
     }
     try {
       const bytes = readFileSync(absolute);

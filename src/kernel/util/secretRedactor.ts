@@ -180,7 +180,9 @@ export class SecretRedactor {
    * @returns 打码后的展示形态。
    */
   public static maskKey(key: string): string {
-    if (key.length <= 8) return '****';
+    // 2026-11-12 审计 P2（M52）：≤11 字符的键保留前后共 7 字符几乎不遮（2-4 字符被星号），
+    // 低熵短凭据一律全遮；≥12 才保留前 3 后 4 的可辨识形态。
+    if (key.length < 12) return '****';
     return `${key.slice(0, 3)}****${key.slice(-4)}`;
   }
 

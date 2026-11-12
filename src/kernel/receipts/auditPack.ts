@@ -371,7 +371,11 @@ export class AuditPacks {
       const verdict = Rfc3161Verifier.verify(
         anchor.token,
         payload,
-        anchorTrust === undefined ? {} : { trust: anchorTrust },
+        anchorTrust === undefined
+          ? anchor.nonce === undefined
+            ? {}
+            : { expectedNonce: anchor.nonce }
+          : { ...(anchor.nonce !== undefined ? { expectedNonce: anchor.nonce } : {}), trust: anchorTrust },
       );
       statuses.push(verdict.status);
       contains.push(verdict.imprintMatched);

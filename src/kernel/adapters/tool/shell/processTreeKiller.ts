@@ -132,9 +132,11 @@ export class ProcessTreeKiller {
         stdio: 'ignore',
         windowsHide: true,
       });
-      killer.on('error', (error: Error) => {
-        log.debug('shell.killTree.taskkillFailed', { pid, error: String(error) });
-        ProcessTreeKiller.fallbackKill(child);
+      killer.on('error', () => ProcessTreeKiller.fallbackKill(child));
+      // 2026-11-12 审计 P2（M52）：非零退出（权限不足/PID 复用错配）同样要回退 SIGKILL——
+      // 只挂 error 事件会让「taskkill 跑了但没杀掉」的进程树存活。
+      killer.on('exit', (code: number | null) => {
+        if (code !== 0) ProcessTreeKiller.fallbackKill(child);
       });
     } catch (error) {
       log.debug('shell.killTree.taskkillThrew', { pid, error: String(error) });

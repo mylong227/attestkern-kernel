@@ -199,6 +199,13 @@ export class DisclosurePacks {
       if (!verdict.ok) {
         problems.push({ code: verdict.code, detail: KernelTexts.get('disclosurePack.verify.detail.3', { arg0: String(verdict.detail) }) });
       }
+    } else {
+      // 2026-11-12 审计 P2（M52）：既无信封签名也无信任根 ⇒ 整包没有任何密码学检查，
+      // 与 AuditBundles 的诚实口径对齐——「没查必须说没查」，不得静默 ok:true。
+      problems.push({
+        code: 'COMMITMENT_UNVERIFIED',
+        detail: KernelTexts.get('disclosurePack.verify.detail.4'),
+      });
     }
     return { ok: problems.length === 0, problems };
   }

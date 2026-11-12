@@ -210,6 +210,19 @@ export class PluginRegistry {
   }
 
   /**
+   * 插件名清洗（公开版）：非法名回退到目录名形态的安全串——供 manifest.name 等
+   * 不可信输入进路径前做白名单收口（2026-11-12 审计 P2：`../` 逃逸 plugin-store）。
+   * @param name 不可信名字。
+   * @returns 合法名；非法时回退 `plugin`（中性占位，不抛）。
+   */
+  public static sanitizeName(name: string): string {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(name)) {
+      return 'plugin';
+    }
+    return name;
+  }
+
+  /**
    * 安装入口相对路径白名单：拒绝绝对路径、反斜杠与 `..`/`.` 段。
    * @param entry 清单 entry 字段
    * @returns 规范化后的相对路径

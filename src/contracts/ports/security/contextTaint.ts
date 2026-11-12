@@ -66,6 +66,7 @@ export type TaintProblemCode =
   | 'EXPIRED'
   | 'NOT_YET_VALID'
   | 'SIGNATURE_INVALID'
+  | 'SIGNATURE_UNCHECKED'
   | 'TAINTED_WITHOUT_STEP_UP'
   | 'EFFECT_CLASS_UNKNOWN';
 

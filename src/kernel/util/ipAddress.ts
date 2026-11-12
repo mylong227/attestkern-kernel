@@ -89,7 +89,14 @@ export class IpAddress {
     if (m === null) {
       return ip;
     }
-    const nums = [m[2], m[3], m[4], m[5]].map((x) => Number(x));
+    // 2026-11-12 审计 P1（M52）：前导零按十进制读会把八进制形字面量判成公网
+    // （`::ffff:0177.000.000.001` → 177.0.0.1 放行，真解析器按 inet_aton 语义是 127.0.0.1）
+    // ——与 ipv4ToInt 的同类修复（2026-11-11）口径一致：带前导零的多位八进制组一律拒绝。
+    const parts = [m[2] ?? '', m[3] ?? '', m[4] ?? '', m[5] ?? ''];
+    if (parts.some((part) => part.length > 1 && part.startsWith('0'))) {
+      return ip;
+    }
+    const nums = parts.map((x) => Number.parseInt(x, 10));
     if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
       return ip;
     }

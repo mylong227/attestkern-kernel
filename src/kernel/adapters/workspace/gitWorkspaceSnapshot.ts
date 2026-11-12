@@ -232,12 +232,25 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
    * @returns 无返回值。
    */
   public async restore(root: string, snapshot: FileSnapshot): Promise<void> {
+    // 2026-11-12 审计 P2（M52）：越界条目如实跳过（当前无观测出口，计数留待接入 log）。
+    let skippedRestore = 0;
+    const rootNorm = root.replace(/[\\/]+$/, '');
     for (const entry of snapshot.entries) {
       // 跳过的条目 = 没有安全捕获，不能当成删除（那会毁掉现场）。
       if (entry.skipped === true) {
         continue;
       }
-      const full = resolve(root, entry.relPath);
+      const full = resolve(rootNorm, entry.relPath);
+      // 快照可被持久化/篡改（relPath: '../../x'），restore 前必须遏制在 root 内
+      // ——capture 侧天然安全不代表 replay 侧安全。
+      const contained =
+        full === rootNorm ||
+        full.startsWith(rootNorm + '/') ||
+        full.startsWith(rootNorm + '\\');
+      if (!contained) {
+        skippedRestore += 1;
+        continue;
+      }
       if (entry.content === null) {
         await rm(full, { force: true });
         continue;

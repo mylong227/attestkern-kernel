@@ -74,8 +74,9 @@ export class SketchWriteTool {
     const content = typeof call.arguments['content'] === 'string' ? call.arguments['content'] : '';
     const rawFormat = call.arguments['format'];
     const format = typeof rawFormat === 'string' && rawFormat !== '' ? rawFormat : 'mermaid';
-    const extension = FORMAT_EXTENSIONS[format];
+    const extension = Object.hasOwn(FORMAT_EXTENSIONS, format) ? FORMAT_EXTENSIONS[format] : undefined;
     if (extension === undefined) {
+      // 2026-11-12 审计 P2（M52）：索引查找命中原型链（__proto__/constructor）⇒ 白名单失效；hasOwn 收口。
       return {
         callId: call.id,
         ok: false,

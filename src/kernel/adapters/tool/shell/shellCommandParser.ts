@@ -198,16 +198,17 @@ export class ShellCommandParser {
   /**
    * 判断当前位置是否为顶层分隔符。
    *
-   * @param command 命令文本。
-   * @param index 当前位置下标。
+   * 2026-11-12 审计 P1（M52）：单独 `&` 升级为分隔符——POSIX 语义是「前台任务 + 后台任务」
+   *（& 之后的仍是**新命令**），cmd.exe 语义是顺序执行。旧实现不计入 ⇒ enforce 档的
+   * 程序 deny/allow/网络名单只审第一个程序，`echo hi & del /s /q x` 一个字符绕过。
    * @param ch 当前字符。
-   * @returns 命中 `|` / `&&` / `;` / 换行 时为 true；单独 `&` 不计入（后台符不做契约承诺）。
+   * @returns 命中 `|` / `&&` / `&` / `;` / 换行 时为 true。
    */
-  private isSeparator(command: string, index: number, ch: string): boolean {
+  private isSeparator(_command: string, _index: number, ch: string): boolean {
     if (ch === '|' || ch === ';' || ch === '\n' || ch === '\r') {
       return true;
     }
-    return ch === '&' && command.charAt(index + 1) === '&';
+    return ch === '&';
   }
 
   /**
@@ -220,16 +221,21 @@ export class ShellCommandParser {
    * @returns 分隔符最后一个字符的下标。
    */
   private skipSeparator(command: string, index: number, ch: string, state: ScanState): number {
-    if (ch === '&') {
+    if (ch === '&' || ch === '|') {
       state.hasChaining = true;
-      return index + 1;
+      // 连续分隔字符（`&&` / `||` / 混排）整体吃掉：旧实现只吃第一个，第二个进 buffer
+      // 变成段首幽灵 token（`&& del` 的程序名被解析成 "&"，enforce 审计形同虚设）。
+      let last = index;
+      while (
+        last + 1 < command.length &&
+        (command.charAt(last + 1) === '&' || command.charAt(last + 1) === '|')
+      ) {
+        last += 1;
+      }
+      return last;
     }
     if (ch === ';') {
       state.hasChaining = true;
-    }
-    if (ch === '|' && command.charAt(index + 1) === '|') {
-      state.hasChaining = true;
-      return index + 1;
     }
     return index;
   }

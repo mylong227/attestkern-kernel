@@ -72,7 +72,8 @@ export type DisclosurePackProblemCode =
   | 'RECEIPTS_INVALID'
   | 'RECEIPT_BINDING_MISMATCH'
   | 'SIGNATURE_INVALID'
-  | 'UNPROVEN_ORIGIN';
+  | 'UNPROVEN_ORIGIN'
+  | 'COMMITMENT_UNVERIFIED';
 
 /** 单条复核问题。 */
 export interface DisclosurePackProblem {

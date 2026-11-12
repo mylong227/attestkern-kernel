@@ -113,6 +113,16 @@ export class TaintAttestationBuilder {
         });
       }
     }
+    // 2026-11-12 审计 P1（M52）：带签名但**没给验证器** ≠ 未签名——全仓其它验证器的
+    // 诚实口径是「没查必须说没查」（UNPROVEN_ORIGIN / signatureChecked:false）。旧实现
+    // 此处静默返回 ok:true + 零问题码：攻击者完全可控的 CTA 信封（污点等级/摘要）会被
+    // 消费者当成已证实。签名未被检查必须如实报告（fail-closed）。
+    if (attestation.signature !== undefined && options.signer === undefined) {
+      problems.push({
+        code: 'SIGNATURE_UNCHECKED',
+        detail: 'attestation is signed but no verifier was provided; origin unproven',
+      });
+    }
     return { ok: problems.length === 0, problems };
   }
 }

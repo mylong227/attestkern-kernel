@@ -15,6 +15,7 @@ import { ErrorMessage } from '../../util/errorMessage.ts';
 import { randomBytes } from 'node:crypto';
 import type { AnchorPort } from '../../../contracts/ports/receipts/anchorPort.ts';
 import type { ReceiptAnchor } from '../../../contracts/ports/receipts/actionReceipt.ts';
+import { Rfc3161TokenParser } from './rfc3161TokenParser.ts';
 import { log } from '../../util/logger.ts';
 
 /** RFC 3161 锚定选项。 */
@@ -53,13 +54,32 @@ export class Rfc3161Anchor implements AnchorPort {
 
   /** 构造最小 TimeStampReq（certReq=true）。 */
   public static timeStampRequest(payloadHashHex: string): Buffer {
+    return Rfc3161Anchor.timeStampRequestWithNonce(payloadHashHex).request;
+  }
+
+  /**
+   * 构造 TimeStampReq 并同时返回请求 nonce（hex）——2026-11-12 审计（M52）：
+   * nonce 此前生成后即丢弃，回验链在中间断开（重放的旧令牌无法检出）。
+   * @param payloadHashHex 载荷哈希（hex）。
+   * @returns 请求字节与本次请求的 nonce（hex）。
+   */
+  public static timeStampRequestWithNonce(payloadHashHex: string): {
+    readonly request: Buffer;
+    readonly nonce: string;
+    readonly nonceBytes: Buffer;
+  } {
     const hash = Buffer.from(payloadHashHex, 'hex');
-    const algoId = Rfc3161Anchor.tlv(0x30, Rfc3161Anchor.SHA256_OID); // SEQUENCE { OID }（无参数）
+    const algoId = Rfc3161Anchor.tlv(0x30, Rfc3161Anchor.SHA256_OID);
     const imprint = Rfc3161Anchor.tlv(0x30, Buffer.concat([algoId, Rfc3161Anchor.tlv(0x04, hash)]));
-    const version = Rfc3161Anchor.tlv(0x02, Buffer.from([0x01])); // INTEGER 1
-    const certReq = Rfc3161Anchor.tlv(0x01, Buffer.from([0xff])); // BOOLEAN TRUE
-    const nonce = Rfc3161Anchor.tlv(0x02, Buffer.from(randomBytes(8)));
-    return Rfc3161Anchor.tlv(0x30, Buffer.concat([version, imprint, nonce, certReq]));
+    const version = Rfc3161Anchor.tlv(0x02, Buffer.from([0x01]));
+    const certReq = Rfc3161Anchor.tlv(0x01, Buffer.from([0xff]));
+    const nonceBytes = randomBytes(8);
+    const nonce = Rfc3161Anchor.tlv(0x02, nonceBytes);
+    return {
+      request: Rfc3161Anchor.tlv(0x30, Buffer.concat([version, imprint, nonce, certReq])),
+      nonce: nonceBytes.toString('hex'),
+      nonceBytes,
+    };
   }
 
   private readonly fetchImpl: typeof fetch;
@@ -75,20 +95,37 @@ export class Rfc3161Anchor implements AnchorPort {
       return []; // 未配置 TSA：如实无锚（调用方口径见模块头）
     }
     try {
+      const { request, nonce, nonceBytes } = Rfc3161Anchor.timeStampRequestWithNonce(payloadHash);
       const response = await this.fetchImpl(url, {
         method: 'POST',
         headers: { 'content-type': 'application/timestamp-query' },
-        body: new Uint8Array(Rfc3161Anchor.timeStampRequest(payloadHash)),
+        body: new Uint8Array(request),
         signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000),
       });
       if (!response.ok) {
         log.warn('receipts.anchor.tsa_http_error', { status: response.status });
         return [];
       }
+      // 2026-11-12 审计（M52）：响应体必须有界——错配/被攻陷的 TSA（或中间人）回 1 GiB
+      // 就在审计链的写入路径上 OOM 宿主。
+      const contentLength = response.headers.get('content-length');
+      if (contentLength !== null && Number.parseInt(contentLength, 10) > Rfc3161TokenParser.MAX_TOKEN_BYTES) {
+        log.warn('receipts.anchor.tsa_token_too_large', { contentLength });
+        return [];
+      }
       const token = Buffer.from(await response.arrayBuffer());
+      if (token.length > Rfc3161TokenParser.MAX_TOKEN_BYTES) {
+        log.warn('receipts.anchor.tsa_token_too_large', { bytes: token.length });
+        return [];
+      }
       // 形态守卫：令牌必须内嵌**同一**载荷哈希（防错配的 TSA 响应混入链）。
       if (!token.includes(Buffer.from(payloadHash, 'hex'))) {
         log.warn('receipts.anchor.tsa_hash_mismatch', {});
+        return [];
+      }
+      // 形态守卫：令牌必须内嵌**本次请求**的 nonce（请求/响应绑定闭环）。
+      if (!token.includes(nonceBytes)) {
+        log.warn('receipts.anchor.tsa_nonce_mismatch', {});
         return [];
       }
       return [
@@ -96,6 +133,7 @@ export class Rfc3161Anchor implements AnchorPort {
           kind: 'rfc3161',
           anchoredAt: new Date().toISOString(),
           token: token.toString('base64'),
+          nonce,
         },
       ];
     } catch (error) {

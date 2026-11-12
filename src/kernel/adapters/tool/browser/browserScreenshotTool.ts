@@ -91,6 +91,8 @@ export type ScreenshotSessionFactory = () => ScreenshotSession;
 export interface BrowserScreenshotToolOptions {
   /** 会话工厂（缺省按引擎选择真实会话；测试注入假实现）。 */
   readonly factory?: ScreenshotSessionFactory | undefined;
+  /** CDP 回退工厂（Playwright 主会话失败后的显式降级；缺省构造真实 CDP 会话）。 */
+  readonly cdpSessionFactory?: ScreenshotSessionFactory | undefined;
   /** 图片缩放端口（缺省不缩放，交付原始 PNG）。 */
   readonly resizer?: ImageResizerPort | undefined;
   /** 浏览器限额（`limits.browser`；缺省取数据默认值）。 */
@@ -215,6 +217,26 @@ export class BrowserScreenshotTool {
       options.factory ??
       ((): ScreenshotSession =>
         BrowserScreenshotTool.defaultSession(options.limits, options.ssrf));
+    this.cdpFactory =
+      options.cdpSessionFactory ??
+      ((): ScreenshotSession => BrowserScreenshotTool.cdpSession(options.limits, options.ssrf));
+  }
+
+  /**
+   * 显式 CDP 会话（零依赖回退专用；与 `defaultSession` 的 cdp 分支同一构造口径）。
+   * @param limits 浏览器限额。
+   * @param ssrf SSRF 策略。
+   * @returns CDP 截图会话。
+   */
+  private static cdpSession(limits?: BrowserLimits, ssrf?: SsrfOptions): ScreenshotSession {
+    return new BrowserSession({
+      ...(limits?.commandTimeoutMs !== undefined ? { timeoutMs: limits.commandTimeoutMs } : {}),
+      ...(limits?.launchTimeoutMs !== undefined
+        ? { launchTimeoutMs: limits.launchTimeoutMs }
+        : {}),
+      ...(limits?.loadTimeoutMs !== undefined ? { loadTimeoutMs: limits.loadTimeoutMs } : {}),
+      ...(ssrf !== undefined ? { ssrf } : {}),
+    });
   }
 
   /** 生效的浏览器限额（空闲关闭、加载/动作超时）。 */
@@ -225,6 +247,9 @@ export class BrowserScreenshotTool {
 
   /** 生效的会话工厂（注入优先；缺省按引擎选择真实会话）。 */
   private readonly factory: ScreenshotSessionFactory;
+  /** CDP 回退会话工厂（2026-11-12 审计 P1：`factory()` 恒回当前引擎——Playwright 失败后
+   * 再造一个 Playwright 是死代码；真回退必须显式降级到零依赖 CDP 会话）。 */
+  private readonly cdpFactory: ScreenshotSessionFactory;
 
   /**
    * 默认引擎：Playwright（商用可靠性：actionability/自动等待），`OMNI_BROWSER_ENGINE=cdp` 可降级。
@@ -316,10 +341,10 @@ export class BrowserScreenshotTool {
         to: 'cdp',
         error: String(error),
       });
-      // 2026-11-11 审计 P2：回退会话必须与主会话同一构造——此前裸 `new BrowserSession()`
-      // 丢弃注入的 ssrf 策略与限额（Playwright 启动失败的机器上必然走到这里），
-      // 「配置声明了、装配层静默丢弃」家族。复用 factory 口径消除第二份手写。
-      this.session = this.factory();
+      // 2026-11-12 审计 P1（M52）：回退必须**真的换引擎**——旧实现 `this.factory()` 恒回
+      // 当前引擎（Playwright 失败后再造一个 Playwright，同样方式失败），日志谎报
+      // `to: 'cdp'`。显式 CDP 工厂（注入 ssrf/limits 同口径）才是可用的降级路径。
+      this.session = this.cdpFactory();
       try {
         return await this.session.screenshot(request);
       } catch (fallbackError) {

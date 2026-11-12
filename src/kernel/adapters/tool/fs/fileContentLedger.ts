@@ -200,7 +200,12 @@ export class FileContentLedger {
     const root = FileContentLedger.keyOf(workspaceRoot.replace(/[\\/]+$/, ''));
     const haystack = FileContentLedger.keyOf(command);
     for (const absolute of [...this.records.keys()]) {
-      const relative = absolute.startsWith(root) ? absolute.slice(root.length + 1) : undefined;
+      // 2026-11-12 审计 P2（M52）：前缀必须带分隔符边界——d:\proj 会命中 d:\proj2\a.ts
+      // （PathBoundary 的同一修法，第二处手写点收编）。
+      const relative =
+        absolute.startsWith(root + '\\') || absolute.startsWith(root + '/')
+          ? absolute.slice(root.length + 1)
+          : undefined;
       // 分隔符两种写法都要试：Windows 上记账键是 `a\b.ts`，而模型写的命令常见 `a/b.ts`。
       const forward = relative?.split('\\').join('/');
       const hit =

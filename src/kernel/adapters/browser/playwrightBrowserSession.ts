@@ -170,6 +170,13 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
    * @returns PNG + 实际尺寸 + 最终地址/标题。
    */
   public async screenshot(request: ScreenshotRequest): Promise<ScreenshotResult> {
+    // 2026-11-12 审计 P1（M52）：导航守卫必须覆盖 screenshot——旧实现只在该类的 goto
+    // 动作查 denyReasonOf，默认引擎的 screenshot 直读模型给的 URL（169.254.169.254
+    // 元数据读取经截图回传，正是 2026-11-07 为 goto/CDP 修掉的同一 P0 形态）。
+    const denied = await this.navigation.denyReasonOf(request.url);
+    if (denied !== undefined) {
+      throw new Error(denied);
+    }
     const page = await this.ensurePage();
     await page.setViewportSize({ width: request.width, height: request.height });
     await page.goto(request.url, {
@@ -224,13 +231,22 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
       headless: this.options.headless ?? true,
       args: ['--no-sandbox', '--disable-dev-shm-usage'],
     })) as PlaywrightBrowser;
-    this.context = await this.browser.newContext({ viewport: { width: 1280, height: 800 } });
-    const page = await this.context.newPage();
-    // 2026-11-08：页面内请求也过 egress 守卫（route 拦截子资源 / fetch / XHR）。
-    await this.requests.attachPlaywright(page as unknown as PlaywrightRouteCapablePage);
-    this.attachObservers(page);
-    this.page = page;
-    return page;
+    // 2026-11-12 审计 P2（M52）：newContext/newPage 失败必须关掉已启动的 browser——
+    // 否则每次失败泄漏一个孤儿 Chromium，下一次 ensurePage 再起第二个。
+    try {
+      this.context = await this.browser.newContext({ viewport: { width: 1280, height: 800 } });
+      const page = await this.context.newPage();
+      // 2026-11-08：页面内请求也过 egress 守卫（route 拦截子资源 / fetch / XHR）。
+      await this.requests.attachPlaywright(page as unknown as PlaywrightRouteCapablePage);
+      this.attachObservers(page);
+      this.page = page;
+      return page;
+    } catch (error) {
+      await this.browser.close().catch(() => undefined);
+      this.browser = undefined;
+      this.context = undefined;
+      throw error;
+    }
   }
 
   /**

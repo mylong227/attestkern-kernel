@@ -48,6 +48,13 @@ const NETWORK_PROGRAMS: ReadonlySet<string> = new Set([
   'invoke-webrequest',
   'iwr',
   'invoke-restmethod',
+  // 2026-11-12 审计 P2（M52）：宿主二进制别名（`powershell -c Invoke-RestMethod` 的
+  // 程序名是 powershell/pwsh，别名拦截抓不到）+ 同族滥用面。
+  'powershell',
+  'pwsh',
+  'mshta',
+  'rundll32',
+  'msbuild',
 ]);
 
 /**

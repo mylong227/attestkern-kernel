@@ -90,7 +90,10 @@ export class DangerousCommands {
     }
     const lowered = command.toLowerCase();
     const collapsed = lowered.split(/\s+/).join(' ');
-    return collapsed.replace(/ \| /g, '|');
+    // 2026-11-12 审计 P2（M52）：补管道邻接折叠（`a| sh` 旧实现不折叠 ⇒ 短语 `|sh` 漏检）。
+    // 语义边界：TS 侧比 Rust 共享真源**更严**（多拦不漏拦，安全侧偏差）；跨仓对账只锁
+    // patterns/flagSets 表，normalize 的此差异已在 docs/BOUNDARY.md 登记。
+    return collapsed.replace(/ \| /g, '|').replace(/\s*\|\s*/g, '|');
   }
 
   /**
@@ -184,12 +187,24 @@ export class DangerousCommands {
 
   /**
    * 是否为命令词：`rm` 本身，或带路径前缀的形态（`/bin/rm`、`C:\bin\rm`）。
+   *
+   * 2026-11-12 审计 P1（M52）：命令替换形态 `$(rm …)` / `` `rm …` `` 的命令词粘在
+   * 替换前缀里（token 是 `$(rm`），分段层切不开（`(` 不是分隔符）⇒ 结构层对
+   * `echo $(rm -f -r /)` 漏检；而短语层只枚举字面顺序，`rm -f -r` 正是结构层
+   * 存在的理由。收紧：token 以 `$(<cmd>` 结尾、或反引号包裹 `<cmd>` 结尾同样算命令词。
    * @param token 待检查 token（已小写）。
    * @param command 规则里的命令词（已小写）。
    * @returns 是命令词时为 true。
    */
   private static isCommandWord(token: string, command: string): boolean {
-    return token === command || token.endsWith(`/${command}`) || token.endsWith(`\\${command}`);
+    if (token === command || token.endsWith(`/${command}`) || token.endsWith(`\\${command}`)) {
+      return true;
+    }
+    return (
+      token.endsWith(`$(${command}`) ||
+      token.endsWith(`\`${command}`) ||
+      token.endsWith(`(${command}`)
+    );
   }
 
   /**

@@ -43,6 +43,16 @@ export class EnvelopeSignature {
     signature: ReceiptSignature,
     trustStore: TrustStore | undefined,
   ): EnvelopeSignatureVerdict {
+    // 2026-11-12 审计 P2（M52）：alg 标签不能形同虚设——本实现只产 Ed25519；声称
+    // ES256 等其它算法的信封字节哪怕恰好能验过，算法声明本身也是被篡改/混淆的面。
+    // 与 AuditPacks.verifyOne（2026-11-11 审计 P3）口径对齐，单一真源收口至此。
+    if (signature.alg !== 'EdDSA') {
+      return {
+        ok: false,
+        code: 'SIGNATURE_INVALID',
+        detail: KernelTexts.get('envelopeSignature.verify.detail.4', { arg0: String(signature.alg) }),
+      };
+    }
     const keyMaterial = trustStore?.[signature.kid];
     if (keyMaterial === undefined) {
       return {
