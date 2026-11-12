@@ -99,10 +99,10 @@
 | M52 安全边界二轮（SSRF / 注入 / 诚实标记） | ✅ done | 10 h | m52-security-hardening |
 | M53 核心正确性收敛（单一真源清偿） | ✅ done | 10 h | m53-core-convergence |
 | M54 深度测试装置（压力/极限/边界三线） | ✅ done | 8 h | m54-deep-tests |
-| M55 内核哨兵（kernel.diagnostics() 运行时健康报告） | ⏳ open | 6 h | m55-kernel-sentinel |
-| M56 确定性读缓存（workspace generation + CachedToolPort） | ⏳ open | 8 h | m56-deterministic-cache |
-| M57 回合成本信封（turnCostEnvelopeUsd） | ⏳ open | 6 h | m57-turn-envelope |
-| M58 审计时间线（timeline.html 自包含交付） | ⏳ open | 6 h | m58-audit-timeline |
+| M55 内核哨兵（kernel.diagnostics() 运行时健康报告） | ✅ done | 6 h | m55-kernel-sentinel |
+| M56 确定性读缓存（workspace generation + CachedToolPort） | ✅ done | 8 h | m56-deterministic-cache |
+| M57 回合成本信封（turnCostEnvelopeUsd） | ✅ done | 6 h | m57-turn-envelope |
+| M58 审计时间线（timeline.html 自包含交付） | ✅ done | 6 h | m58-audit-timeline |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -836,7 +836,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 极限线 | 64 MiB 大载荷走 spill/compaction；GIF 帧数极限内存断言；hub churn soak |
 | 判据 | 对应 test 文件；`m54-deep-tests` 机检 |
 
-### M55 内核哨兵（kernel.diagnostics() 运行时健康报告）⏳
+### M55 内核哨兵（kernel.diagnostics() 运行时健康报告） ✅
 
 **目标**：嵌入者一次调用拿到机读健康报告；每分区探测失败 ⇒ degraded + 问题码（fail-soft，不静默不崩诊断）。设计：[PLAN-2026-11-R3.md](PLAN-2026-11-R3.md) §3-M55。
 
@@ -847,7 +847,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 接线 | `OmniKernel.diagnostics()`（方法，不加导出符号） |
 | 判据 | `tests/unit/kernelSentinel.test.ts` + `m55-kernel-sentinel` 机检 |
 
-### M56 确定性读缓存（workspace generation + CachedToolPort）⏳
+### M56 确定性读缓存（workspace generation + CachedToolPort） ✅
 
 **目标**：`toolCache` 开启后白名单纯读工具按 (tool, argsDigest, generation) 记忆；写提交 bump generation 全量失效。
 
@@ -858,7 +858,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 接线 | config `toolCache` + 装配处包裹（审批语义不变——缓存层在审批门之后） |
 | 判据 | `tests/unit/cachedToolPort.test.ts` + `m56-deterministic-cache` 机检 |
 
-### M57 回合成本信封（turnCostEnvelopeUsd）⏳
+### M57 回合成本信封（turnCostEnvelopeUsd） ✅
 
 **目标**：回合以 BudgetedModel.spentUsd 基线差分，超信封 ⇒ 该回合停止（事件如实留痕），全局预算不受影响。
 
@@ -869,7 +869,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 联动 | M55 budget 分区报信封余量 |
 | 判据 | `tests/unit/turnCostEnvelope.test.ts` + `m57-turn-envelope` 机检 |
 
-### M58 审计时间线（timeline.html 自包含交付）⏳
+### M58 审计时间线（timeline.html 自包含交付） ✅
 
 **目标**：exportAuditBundle 可选产出自包含 HTML 时间线（内联样式、零脚本、全转义），与机器 JSON 同源。
 
@@ -1074,6 +1074,10 @@ headless 示例只经公开入口。
 
 | 日期 | 判据 | 证据 |
 | ---- | ---- | ---- |
+| 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
+| 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
+| 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |
+| 2026-11-13 | m58-audit-timeline | 提交 045e81b：AuditTimelineHtml（零脚本/全转义/无外链）+ exportAuditBundle timeline 选项；判据 auditTimelineHtml.test(4)——含注入转义用例 |
 | 2026-11-12 | m48-durable-appender | 提交 8d20955：DurableJsonlAppender（tombstone 自愈 + flush fsync + read 三分类）+ PathLock + 全账本迁移；判据 durableJsonlAppender.test(7)/ledgerTornTail.test(3)/ledger.stress(3，8 实例交错 80 条 seq 连续 + 20 写者 100 样本零丢失) |
 | 2026-11-12 | m49-cancellation | 提交 87ebdbd：signal 接线 + 门禁透传 + VRR 清除 + CancellationClassifier；判据 turnCancellation.test(2)/cancellationClassifier.test(4) |
 | 2026-11-12 | m50-protocol-boundary | 提交 7f40efc：jsonRpc 严格形状 + ACP 白名单/鉴权 + EOF/EPIPE + MCP initialized/错误分类/onToolsChanged；判据 protocolBoundary.test(3)/mcpInitialized.test(2)/mcpGatewayErrors.test(3) |

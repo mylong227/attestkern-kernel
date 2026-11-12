@@ -2238,7 +2238,7 @@ const GATES = {
     run() {
       const envelope = read('src/kernel/core/loop/turnCostEnvelope.ts');
       const runner = read('src/kernel/core/turnRunner.ts');
-      const config = read('src/kernel/config/configError.ts');
+      const config = read('src/kernel/config/configFieldSpecs.ts');
       const unit = read('tests/unit/turnCostEnvelope.test.ts');
       return {
         ok: envelope.includes('TurnCostEnvelope')
