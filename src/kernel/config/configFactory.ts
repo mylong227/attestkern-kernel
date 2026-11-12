@@ -133,6 +133,8 @@ export class ConfigFactory {
       maxSteps: partial.maxSteps ?? 0,
       allowWorkspaceSkills: partial.allowWorkspaceSkills,
       turnTokenBudget: partial.turnTokenBudget,
+      // M57 回合成本信封（USD/回合）：基线差分读数来自 costBudget 计量桥端口。
+      turnCostEnvelopeUsd: partial.turnCostEnvelopeUsd,
       reasoning: partial.reasoning,
       model,
       // M19-c：备用模型透传（声明未接线教训同款——此前 stepRunner 消费此字段却无任何装配点）。

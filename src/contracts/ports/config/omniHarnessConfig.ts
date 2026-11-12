@@ -235,6 +235,8 @@ export interface OmniHarnessConfig {
   readonly longTermMemoryKeyFile?: string | undefined;
   /** 成本硬预算（#S29，USD）：设正数后按路由定价累计模型花费，越上限即熔断（fail-closed 阻断后续调用）。0 / 不设为关闭。 */
   readonly costBudgetUsd?: number | undefined;
+  /** 回合成本信封（M57，USD）：设正数后**每个回合**独立记账（以全局预算计量的基线差分为准），回合内花费超信封即停止该回合（事件如实留痕），全局预算不受影响。0 / 不设为关闭。读数来自 costBudgetUsd 的计量桥端口——需同时配置 costBudgetUsd 才有读数。 */
+  readonly turnCostEnvelopeUsd?: number | undefined;
   /** 自定义路由定价表（#S29，USD / 百万 token）：键为模型名（精确或前缀匹配），叠在默认表之上。 */
   readonly routePricing?: Record<string, RoutePrice> | undefined;
   /** 预算耗尽行为（#S29，默认 'fail'）：'fail' 抛错阻断；'warn' 仅回调不阻断（软预算，仅观测）。 */

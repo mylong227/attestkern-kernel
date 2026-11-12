@@ -19,4 +19,8 @@ export interface BudgetDegradeSignal {
    * @returns 软阈值已越过且尚未硬熔断时为 true；无预算 / 未越软阈值 / 已硬熔断时为 false。
    */
   readonly shouldDegrade: boolean;
+  /** 已花费金额（USD；M57 回合信封的基线差分读数；未计量时为 undefined）。 */
+  readonly spentUsd?: number | undefined;
+  /** 配置的硬预算上限（USD；未配置为 undefined）。 */
+  readonly limitUsd?: number | undefined;
 }

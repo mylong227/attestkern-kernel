@@ -28,4 +28,14 @@ export class CostBudgetDegradeAdapter implements BudgetDegradeSignal {
   public get shouldDegrade(): boolean {
     return this.budget?.degradeSuggested ?? false;
   }
+
+  /** 已花费金额（USD；M57 回合信封基线差分读数；未计量时 undefined）。 */
+  public get spentUsd(): number | undefined {
+    return this.budget?.spentUsd;
+  }
+
+  /** 配置的硬预算上限（USD；未配置 undefined）。 */
+  public get limitUsd(): number | undefined {
+    return this.budget?.limitUsd;
+  }
 }

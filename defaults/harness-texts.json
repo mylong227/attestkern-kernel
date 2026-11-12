@@ -206,6 +206,7 @@
     "budgetExceededNotice": "【预算熔断】模型调用成本已达硬预算上限，本回合停止步进。",
     "stepRetryNotice": "【模型瞬时错误】{message}——模型层退避重试已耗尽，正在重试本步（{attempt}/{max}）。",
     "softBudgetNotice": "【预算提醒】本回合 token 用量（{usage}）已达软预算（{budget}）。请开始收尾：优先完成当前验证并总结，不要开启新的探索方向；若任务确实未完成，请在总结中明确剩余项与阻塞点。",
+    "turnEnvelopeExceeded": "【成本信封】本回合模型花费已达回合信封上限（{envelope} USD），停止步进（M57 回合成本信封；全局预算不受影响）。",
     "hardBudgetNotice": "【预算】本回合 token 用量（{usage}）已达预算上限（{budget}），停止步进。",
     "outputTruncatedNotice": "【输出截断】模型输出达到 token 上限，正在续写（{recoveries}/{max}）。",
     "continuationPrompt": "Output token limit hit. Resume directly from the exact point where you stopped. Do not repeat completed work and do not restate the plan; continue the same deliverable.",

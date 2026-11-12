@@ -35,6 +35,7 @@ import { RuntimeFlags } from './runtimeFlags.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import { LoopGuard } from './loop/loopGuard.ts';
+import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
 import { Id } from '../util/id.ts';
@@ -661,6 +662,18 @@ export class Agent implements AgentPort {
       persister,
       // V2.1 token 预算（B4）：config 优先，env OMNI_TURN_TOKEN_BUDGET 兜底，均缺省关闭。
       tokenBudget: AgentLimits.tokenBudget(this.runtime.config.turnTokenBudget),
+      // M57 回合成本信封：配置 turnCostEnvelopeUsd > 0 且预算计量桥端口在位（有 spentUsd
+      // 读数）才构造——二者缺一信封关闭（absent 如实，不假装拦截）。
+      ...(this.runtime.config.turnCostEnvelopeUsd !== undefined &&
+        this.runtime.config.turnCostEnvelopeUsd > 0 &&
+        this.runtime.budgetDegrade !== undefined
+        ? {
+            turnCostEnvelope: new TurnCostEnvelope(
+              this.runtime.budgetDegrade,
+              this.runtime.config.turnCostEnvelopeUsd,
+            ),
+          }
+        : {}),
       // 完成闸门（A1 收口）：实现由**组合根**经端口注入（`runtime.completionGateFactory`），
       // core 不认识任何具体闸门——写时自验证已启用则读它的结论；未启用则回合末尾现跑一次
       // （显式 enabled:false 才两者皆无）。缺省未注入＝不设闸门（旧行为）。

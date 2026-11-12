@@ -17,6 +17,7 @@ import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
 import { LoopGuard, type LoopDecision } from './loop/loopGuard.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import type { TurnFailureLedger } from './turnFailureLedger.ts';
+import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
 import {
   TurnCompletionJudge,
   type CompletionClaim,
@@ -79,6 +80,8 @@ export interface TurnRunnerOptions {
   readonly persister?: EventPersister | undefined;
   /** 回合 token 预算（V2.1，可选，0/缺省关闭）：累计 usage 超限即停止步进。 */
   readonly tokenBudget?: number | undefined;
+  /** 回合成本信封（M57，可选）：基线差分超限即停止步进（硬门，事件如实留痕）。 */
+  readonly turnCostEnvelope?: TurnCostEnvelope | undefined;
   /** 回合完成闸门（A1，可选）：模型声明完成时核验最近一次自验证（每回合至多一次）。 */
   readonly completionGate?: CompletionGate | undefined;
   /** Workflow Memory（P4，可选）：成功回合自动沉淀、下一回合按任务召回参考。 */
@@ -125,6 +128,8 @@ export class TurnRunner {
   private readonly persister: EventPersister | undefined;
   /** 回合 token 预算（0 = 关闭）。 */
   private readonly tokenBudget: number;
+  /** 回合成本信封（M57，可选；undefined = 关闭）。 */
+  private readonly turnCostEnvelope: TurnCostEnvelope | undefined;
   /** 自动检查点（可选）。 */
   private readonly autoCheckpoints: CheckpointManagerPort | undefined;
   /** 完成判定器（证据下限 / 闸门 / reviewer / 待办）。 */
@@ -151,6 +156,7 @@ export class TurnRunner {
     this.loopGuard = options.loopGuard;
     this.persister = options.persister;
     this.tokenBudget = options.tokenBudget ?? 0;
+    this.turnCostEnvelope = options.turnCostEnvelope;
     this.autoCheckpoints = options.autoCheckpoints;
     this.softTokenBudget = options.softTokenBudget ?? 0;
     this.steering = options.steering;
@@ -349,7 +355,27 @@ export class TurnRunner {
     this.persister?.schedule();
     // 软预算只提醒、硬预算才停止：两步都集中在一个方法里，避免 run() 继续膨胀。
     const budget = this.applyTokenBudgets(total, steps, softBudgetNudged);
-    return { usageTokens: total, softBudgetNudged: budget.softNudged, stop: budget.stop };
+    // M57 回合成本信封：基线差分超限即停（硬门；事件如实留痕，不与 token 预算混算）。
+    const envelopeStop = this.applyCostEnvelope();
+    return { usageTokens: total, softBudgetNudged: budget.softNudged, stop: budget.stop || envelopeStop };
+  }
+
+  /**
+   * 回合成本信封检查（M57）：差分超限 ⇒ 记录 `turn.envelope_exceeded` 事件并停步。
+   * 幂等：信封内部 stopped 标记保证同一回合只记一次。
+   * @returns 应停止为 true。
+   */
+  private applyCostEnvelope(): boolean {
+    const envelope = this.turnCostEnvelope;
+    if (envelope === undefined || !envelope.exceeded()) {
+      return false;
+    }
+    envelope.markStopped();
+    log.warn('turn.envelope_exceeded', { envelopeUsd: envelope.limit });
+    this.recorder.system(
+      HarnessTexts.runtime('turnEnvelopeExceeded', { envelope: String(envelope.limit) }),
+    );
+    return true;
   }
 
   /**

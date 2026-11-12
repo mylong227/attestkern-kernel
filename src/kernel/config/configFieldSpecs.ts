@@ -61,6 +61,7 @@ export const NUMBER_FIELDS: ReadonlySet<string> = new Set([
   'modelCircuitBreakerOpenMs',
   // P5：成本预算（USD）与软阈值比例（相对硬预算，0<r≤1）。
   'costBudgetUsd',
+  'turnCostEnvelopeUsd',
   'costBudgetSoftRatio',
 ]);
 
