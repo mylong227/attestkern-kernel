@@ -127,6 +127,8 @@ const AUTHORITY_SUMMARIES: Readonly<Record<string, (value: unknown) => string>> 
     }),
   costBudgetUsd: (value) =>
     ReportTexts.workspaceTrust('summaryCostBudgetUsd', { value: String(value) }),
+  turnCostEnvelopeUsd: (value) =>
+    ReportTexts.workspaceTrust('summaryTurnCostEnvelopeUsd', { value: String(value) }),
   costBudgetSoftRatio: (value) =>
     ReportTexts.workspaceTrust('summaryCostBudgetSoftRatio', { value: String(value) }),
   costBudgetOnExceed: (value) =>

@@ -82,6 +82,7 @@ const reportTextsShape = Shape.objectOf({
     summaryWorkspace: Shape.isString,
     summaryWorkspaces: Shape.isString,
     summaryCostBudgetUsd: Shape.isString,
+    summaryTurnCostEnvelopeUsd: Shape.isString,
     summaryCostBudgetSoftRatio: Shape.isString,
     summaryCostBudgetOnExceed: Shape.isString,
     summaryModelCircuitBreaker: Shape.isString,

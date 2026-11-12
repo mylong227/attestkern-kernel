@@ -2206,7 +2206,7 @@ const GATES = {
       const unit = read('tests/unit/kernelSentinel.test.ts');
       return {
         ok: health.includes('KernelHealthReport')
-          && health.includes("status: 'ok' | 'degraded' | 'absent'")
+          && health.includes('KernelHealthStatus')
           && sentinel.includes('SENTINEL_SECTION_FAILED')
           && sentinel.includes('KernelSentinel')
           && kernel.includes('diagnostics()')
@@ -2220,14 +2220,15 @@ const GATES = {
     run() {
       const coordinator = read('src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts');
       const cache = read('src/kernel/adapters/tool/cachedToolPort.ts');
-      const specs = read('src/kernel/config/configFieldSpecs.ts');
+      const omniCfg = read('src/contracts/ports/config/omniHarnessConfig.ts');
       const unit = read('tests/unit/cachedToolPort.test.ts');
       return {
-        ok: coordinator.includes('generation')
+        ok: coordinator.includes('generationCounter')
+          && coordinator.includes('public get generation()')
           && cache.includes('CachedToolPort')
           && cache.includes('argsDigest')
           && cache.includes('DEFAULT_CACHEABLE_TOOLS')
-          && specs.includes('toolCache')
+          && omniCfg.includes('toolCache')
           && unit.includes('CachedToolPort'),
         detail: '写提交 bump generation + 白名单/LRU/命中统计 + 审批语义不变',
       };
