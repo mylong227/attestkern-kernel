@@ -22,13 +22,15 @@ export class ToolRoundSanitizer {
    *    丢弃未被任何 assistant 紧邻认领的 orphan tool 消息。assistant 本体
    *    （含 reasoning_content / content）始终保留，OpenAI 校验也满足。
    *
-   * 计算合法 toolCallId 集合的算法：
-   *   顺序扫到 assistant+toolCalls 时，收集紧邻（中间无 user/system、id 属于
-   *   本轮）的 tool 响应 id；这些 id 才是合法的。其它 id 视为"被切走"或
-   *   "id 不匹配"，在 rebuild 阶段被从 assistant.toolCalls 中过滤掉。
+   * 计算与重建算法（2026-11-12 审计 P1/M53 修复）：
+   *   顺序扫到 assistant+toolCalls 时，先按旧口径收集**紧邻**（中间无 user/system、
+   *   id 属于本轮）的响应 id 作为合法集合；重建改为「assistant + 紧邻响应**成组消费**」
+   *   ——assistant 只保留本轮紧邻响应中实际存在的 id，并把那些响应**紧跟其后**重放，
+   *   不再全局按 id 过滤。旧实现只查「id 在集合」不查位置：复制的响应、隔了 user 的
+   *   响应都能存活，输出仍触发 400（恰好是本类要修的输入形态）。
    */
   public static sanitizeToolRounds(messages: readonly ModelMessage[]): ModelMessage[] {
-    // 1) 收集"合法 toolCallId"：必须紧邻某 assistant.tool_calls 出现
+    // 1) 计算「合法 toolCallId」：必须紧邻某 assistant.tool_calls 出现（旧口径保留）。
     const validIds = new Set<string>();
     for (let i = 0; i < messages.length; i++) {
       const m = ArrayAt.at(messages, i);
@@ -43,26 +45,41 @@ export class ToolRoundSanitizer {
       }
     }
 
-    // 2) 重建消息：tool 消息仅保留合法 id；assistant 仅保留合法 toolCalls。
+    // 2) 重建：assistant 与其紧邻响应成组消费。
     const out: ModelMessage[] = [];
-    for (const m of messages) {
+    for (let i = 0; i < messages.length; i++) {
+      const m = ArrayAt.at(messages, i);
       if (m.role === 'tool') {
-        if (m.toolCallId !== undefined && validIds.has(m.toolCallId)) out.push(m);
-        // 孤儿 tool：无 id 或 id 未被任何 assistant 紧邻认领 → 直接丢弃
+        // 非本轮成员的孤儿 tool（上一轮已消费的响应、隔了 user 的响应、无 id）→ 丢弃。
         continue;
       }
       if (m.role === 'assistant' && m.toolCalls !== undefined && m.toolCalls.length > 0) {
-        const kept = m.toolCalls.filter((tc) => validIds.has(tc.id));
+        // 收集本轮**紧邻** tool 消息（id ∈ 本轮 calls 且全局合法、每 id 至多一次）。
+        const expected = new Set(m.toolCalls.map((tc) => tc.id));
+        const adjacent: ModelMessage[] = [];
+        const consumedIds = new Set<string>();
+        for (let j = i + 1; j < messages.length; j++) {
+          const t = ArrayAt.at(messages, j);
+          if (t.role !== 'tool' || t.toolCallId === undefined) break;
+          if (!expected.has(t.toolCallId) || !validIds.has(t.toolCallId)) break;
+          if (consumedIds.has(t.toolCallId)) break;
+          consumedIds.add(t.toolCallId);
+          adjacent.push(t);
+        }
+        const kept = m.toolCalls.filter((tc) => consumedIds.has(tc.id));
         if (kept.length === m.toolCalls.length) {
           out.push(m);
         } else if (kept.length > 0) {
           out.push({ ...m, toolCalls: kept });
         } else {
-          // 该 assistant 的所有 toolCall 都缺响应，但 assistant 仍含 reasoning/text，
-          // 保留本体（去掉 toolCalls 字段），避免下游判定"assistant with tool_calls"触发
+          // 该 assistant 的所有 toolCall 都缺紧邻响应，但 assistant 仍含 reasoning/text，
+          // 保留本体（去掉 toolCalls 字段），避免下游判定 "assistant with tool_calls" 触发
           // "insufficient tool messages" 校验。
           out.push({ ...m, toolCalls: undefined });
         }
+        // 成组重放紧邻响应（顺序保持原文件序）。
+        for (const response of adjacent) out.push(response);
+        i += adjacent.length; // 跳过已消费区间。
         continue;
       }
       out.push(m);

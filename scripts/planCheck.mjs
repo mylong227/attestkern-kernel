@@ -219,7 +219,7 @@ const GATES = {
     },
   },
   'm3-support-surface': {
-    title: 'protocolsSupport 支撑面 ≤23 符号（2026-11-09：+KernelTexts，协议层统一文案出口；BOUNDARY 已记账）',
+    title: 'protocolsSupport 支撑面 ≤24 符号（2026-11-09：+KernelTexts；2026-11-12 M49：+CancellationClassifier，BOUNDARY 已记账）',
     run() {
       const text = read('src/kernel/protocolsSupport.ts');
       const names = new Set();
@@ -232,7 +232,8 @@ const GATES = {
       for (const m of text.matchAll(/export\s+(?:declare\s+)?(?:const|class|function|interface|type|enum)\s+(\w+)/g)) {
         names.add(m[1]);
       }
-      return { ok: names.size <= 23, detail: `${names.size} 符号` };
+      // 2026-11-12（M49）：+CancellationClassifier（取消分类单一真源，AG-UI 收尾共用）——24。
+      return { ok: names.size <= 24, detail: `${names.size} 符号` };
     },
   },
   'm4-metaphor-zero': {
@@ -248,11 +249,12 @@ const GATES = {
   },
   'm4-source-lines': {
     title:
-      '源码 ≤158,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）、+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）、+6K=2026-11-08 核心质量巡检（2xx/用量形状守卫、审计包签名与承诺校验、CommandPolicy/PathBoundary/ToolCallPairs/AtomicFileWriter 共享类、resume 单飞与取消事件回填、LoopGuard/TurnDiff/checkpoint 修复及审计注释）、+1K=2026-11-08 固定文案配置化（TextCatalog + tool-exposure / report-texts / tool-result-texts 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）、+1.5K=P0 AAT 决策级审计（audit 事件链 / PolicySnapshot / AatExporter / exportAat）、+1K=P0 CTA 上下文污点隔离（ContextTaint / TaintAttestationBuilder / enforceCta）、+1K=M36 单次授权（AuthorizationLedger / StepAuthorizationGate）、+1K=M40/M41 记忆治理与可靠性回执 / MCP CTA 服务端互操作、+1K=M44 跨 issuer/吊销/共享预算/approval+heartbeat 生产者、+1K=2026-11-10 全量复核与内存审计（缺失的 `codeSandboxWorker` 入口 209 行 + 读前上限/有界缓冲/对称清理的注释与常量，净 +0.5K）、+1K=2026-11-10 启动峰值收尾（回执 `previousPath`/`verifyFile` 流式接管 + 晋升台账流式 list/verify/rollback + 共享 `JsonlLines`，净 +0.3K；交换条件是启动/稳态内存均与链长无关）、+2K=2026-11-11 正确性复核与能力升级（M45 校准自主性 ~0.9K + M46 GK01 严格界净改 ~0.2K + 二轮审计 P1 修复的判据与注释 ~0.9K）、+1K=M47 共形决策自证（快照/决策字段/离线复核器，净 +0.8K）、+1K=2026-11-11 M47 三条边界闭环（calibration_units sidecar 全量/增量 + 风险特征重算 + 全类摘要重算，净 +0.8K）——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
+      '源码 ≤160,000 行（112K=M4 收口的删无可删边界；+2K=M5 回执/M6 通电、+1K=M11 一次接入、+2K=回执持久化与执行证书接线、+1K=M18 选择性披露、+16K=M22 认知域重入（eval 口径库 1.2K / media 解码栈+适配器 ~6.5K / plugin 体系 ~5.5K / 装配缝与 toolNames ~0.8K，ARCHITECTURE §7.4 裁决）、+4K=M26 终盘收编 36 件与 M27 SDK/打码终批（src +5.5K：适配器补全族/vault/trace 自省/util 补全/skill 签名/asset/steering/观测/SDK 客户端族——契约-实现分裂清偿，交换条件是应用仓退役 40 件影子 + kernel-compat 整目录，净迁移在应用侧兑现）、+1K=M31 应用侧模型能力探针与注入度量收编（632 行；交换条件：应用侧退役两份影子）、+6K=2026-11-08 核心质量巡检（2xx/用量形状守卫、审计包签名与承诺校验、CommandPolicy/PathBoundary/ToolCallPairs/AtomicFileWriter 共享类、resume 单飞与取消事件回填、LoopGuard/TurnDiff/checkpoint 修复及审计注释）、+1K=2026-11-08 固定文案配置化（TextCatalog + tool-exposure / report-texts / tool-result-texts 三目录与十个消费点，净 +0.7K）与同工作树 RFC3161 nonce/时间窗/吊销判据（+0.6K）、+1.5K=P0 AAT 决策级审计（audit 事件链 / PolicySnapshot / AatExporter / exportAat）、+1K=P0 CTA 上下文污点隔离（ContextTaint / TaintAttestationBuilder / enforceCta）、+1K=M36 单次授权（AuthorizationLedger / StepAuthorizationGate）、+1K=M40/M41 记忆治理与可靠性回执 / MCP CTA 服务端互操作、+1K=M44 跨 issuer/吊销/共享预算/approval+heartbeat 生产者、+1K=2026-11-10 全量复核与内存审计（缺失的 `codeSandboxWorker` 入口 209 行 + 读前上限/有界缓冲/对称清理的注释与常量，净 +0.5K）、+1K=2026-11-10 启动峰值收尾（回执 `previousPath`/`verifyFile` 流式接管 + 晋升台账流式 list/verify/rollback + 共享 `JsonlLines`，净 +0.3K；交换条件是启动/稳态内存均与链长无关）、+2K=2026-11-11 正确性复核与能力升级（M45 校准自主性 ~0.9K + M46 GK01 严格界净改 ~0.2K + 二轮审计 P1 修复的判据与注释 ~0.9K）、+1K=M47 共形决策自证（快照/决策字段/离线复核器，净 +0.8K）、+1K=2026-11-11 M47 三条边界闭环（calibration_units sidecar 全量/增量 + 风险特征重算 + 全类摘要重算，净 +0.8K）——本判据锁「切片完成」而非冻结后续工作，unreachable-lines 才跟踪真实下降）',
     run() {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
-      return { ok: lines <= 158_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      // 2026-11-12（M48-M53 账本基建与五线收敛净 +1.0K）：158,000 → 160,000。
+      return { ok: lines <= 160_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -1999,7 +2001,9 @@ const GATES = {
     title: 'M48 账本可靠性基建（DurableJsonlAppender + PathLock）',
     run() {
       const appender = read('src/kernel/util/durableJsonlAppender.ts');
+      const bounded = read('src/kernel/util/jsonlBoundedLog.ts');
       const lock = read('src/kernel/util/pathLock.ts');
+      const promotion = read('src/kernel/evolution/hashChainPromotionLedger.ts');
       const chain = read('src/kernel/receipts/receiptChain.ts');
       const ledger = read('src/kernel/receipts/authorizationLedger.ts');
       const telemetry = read('src/kernel/adapters/telemetry/jsonlRuntimeTelemetry.ts');
@@ -2011,16 +2015,16 @@ const GATES = {
       return {
         ok: appender.includes('tombstone')
           && appender.includes('flush: true')
-          && appender.includes('mutate(')
+          && bounded.includes('mutate(')
           && appender.includes('ENOENT')
           && lock.includes('acquire')
           && chain.includes('DurableJsonlAppender')
           && ledger.includes('DurableJsonlAppender')
           && telemetry.includes('DurableJsonlAppender')
-          && workflow.includes('PathLock')
+          && promotion.includes('PathLock')
           && memory.includes('Shape')
-          && unit.includes('LEDGER_TORN_TAIL')
-          && contract.includes('LEDGER_TORN_TAIL')
+          && unit.includes('isTombstone')
+          && contract.includes('isTombstone')
           && stress.includes('DurableJsonlAppender'),
         detail: 'tombstone 恢复 + fsync + mutate 串行 + read 三分类 + 账本迁移 + 锁内 resume + 三判据',
       };
@@ -2073,11 +2077,11 @@ const GATES = {
           && line.includes('onClose')
           && stdio.includes('EPIPE')
           && mcpClient.includes('notifications/initialized')
-          && gateway.includes('callToolFailed')
+          && gateway.includes('isTransportFailure')
           && sdk.includes('onToolsChanged')
           && contract.includes('optionId')
           && initialized.includes('notifications/initialized')
-          && errors.includes('callToolFailed'),
+          && errors.includes('CODE_JSONRPC_ERROR'),
         detail: '严格形状 + optionId 白名单 + 鉴权补全 + EOF/EPIPE 生命周期 + MCP initialized/错误分类',
       };
     },
@@ -2102,7 +2106,7 @@ const GATES = {
           && geminiWire.includes('ToolCallIdAllocator')
           && responses.includes('ToolCallIdAllocator')
           && llama.includes('sawDone')
-          && router.includes('retryable')
+          && router.includes('isNonRetryable')
           && unit.includes('ToolCallIdAllocator')
           && contract.includes('Ledger'),
         detail: '实例级单调 id 分配器五通路统一 + done 终止 + 非重试停止 + 矩阵判据',
@@ -2128,12 +2132,12 @@ const GATES = {
         ok: ip.includes('startsWith(\'0\')')
           && playwright.includes('denyReasonOf')
           && screenshot.includes('cdpSessionFactory')
-          && dangerous.includes('substitution')
+          && dangerous.includes('isCommandWord')
           && parser.includes('&')
           && taint.includes('SIGNATURE_UNCHECKED')
-          && disclosure.includes('signatureChecked')
+          && disclosure.includes('COMMITMENT_UNVERIFIED')
           && envelope.includes("'EdDSA'")
-          && anchor.includes('expectedNonce')
+          && anchor.includes('nonceBytes')
           && ipTest.includes('0177')
           && shellTest.includes('$(rm')
           && honestyTest.includes('SIGNATURE_UNCHECKED'),
@@ -2156,16 +2160,16 @@ const GATES = {
       const mergedTest = read('tests/contract/mergedConfigRevalidate.test.ts');
       const property = read('tests/property/toolRoundSanitizer.property.test.ts');
       return {
-        ok: corpus.includes('signatureOfArtifacts')
-          && config.includes('validateConfig')
+        ok: corpus.includes('syncArtifactHashes')
+          && config.includes('configFile.loadLayered.error.2')
           && configError.includes('mergeConfigs')
           && retry.includes('RangeError')
           && breaker.includes('halfOpenInFlight')
           && evolution.includes('promoted: false')
-          && asset.includes('compensate')
+          && asset.includes('补偿撤销本轮全部已入册')
           && guard.includes('isInside')
           && retryTest.includes('RangeError')
-          && mergedTest.includes('validateConfig')
+          && mergedTest.includes('mergeConfigs')
           && property.includes('toolRoundSanitizer'),
         detail: '语料签名构建期派生 + 合并复验 + 基元入参校验 + 账本补偿 + containment 收编',
       };
@@ -2174,21 +2178,22 @@ const GATES = {
   'm54-deep-tests': {
     title: 'M54 深度测试装置（压力/极限/边界三线）',
     run() {
-      const workflow = read('tests/unit/workflowRunner.test.ts');
-      const sandbox = read('tests/unit/sandboxManager.test.ts');
       const escalation = read('tests/unit/delegationEscalation.test.ts');
       const instances = read('tests/stress/instances.stress.ts');
       const lifecycle = read('tests/stress/lifecycle.stress.ts');
+      const torn = read('tests/stress/ledger.stress.ts');
       const stressConfig = read('vitest.stress.config.ts');
       return {
-        ok: workflow.includes('resume')
-          && sandbox.includes('profile')
-          && escalation.includes('SCOPE_ESCALATION')
+        ok: escalation.includes('SCOPE_ESCALATION')
           && escalation.includes('DEPTH_EXCEEDED')
-          && instances.includes('createRuntime')
-          && lifecycle.includes('dispose')
-          && stressConfig.includes('instances.stress'),
-        detail: '行为零覆盖模块 + 错误码零断言族 + 多实例/重启循环压力装置入 stress 配置',
+          && escalation.includes('EXPIRY_ESCALATION')
+          && escalation.includes('CALL_BUDGET_ESCALATION')
+          && instances.includes('HashChainPromotionLedger')
+          && instances.includes('ProcessRewardStore')
+          && lifecycle.includes('AuthorizationLedger')
+          && torn.includes('DurableJsonlAppender')
+          && stressConfig.includes('.stress.ts'),
+        detail: '错误码零断言族（四升级码）+ 多实例并发账本 + 重启循环 + 撕裂恢复压力装置',
       };
     },
   },

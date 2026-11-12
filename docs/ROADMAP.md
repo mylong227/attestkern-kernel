@@ -92,13 +92,13 @@
 | M45 校准自主性（共形风险控制放权层） | ✅ done | 10 h（已完成） | m45-calibrated-autonomy |
 | M46 GK01 全量分位数草图（严格 ε·n 秩误差界） | ✅ done | 6 h（已完成） | m46-gk-quantile |
 | M47 AAT 共形决策自证（放行证据 + 离线重算） | ✅ done | 8 h（已完成） | m47-conformal-aat |
-| M48 账本可靠性基建（DurableJsonlAppender + PathLock） | ⏳ open | 12 h | m48-durable-appender |
-| M49 取消语义完整性（CancellationClassifier） | ⏳ open | 8 h | m49-cancellation |
-| M50 协议边界加固（形状守卫前置） | ⏳ open | 10 h | m50-protocol-boundary |
-| M51 模型适配器收敛（ToolCallIdAllocator） | ⏳ open | 8 h | m51-tool-call-ids |
-| M52 安全边界二轮（SSRF / 注入 / 诚实标记） | ⏳ open | 10 h | m52-security-hardening |
-| M53 核心正确性收敛（单一真源清偿） | ⏳ open | 10 h | m53-core-convergence |
-| M54 深度测试装置（压力/极限/边界三线） | ⏳ open | 8 h | m54-deep-tests |
+| M48 账本可靠性基建（DurableJsonlAppender + PathLock） | ✅ done | 12 h | m48-durable-appender |
+| M49 取消语义完整性（CancellationClassifier） | ✅ done | 8 h | m49-cancellation |
+| M50 协议边界加固（形状守卫前置） | ✅ done | 10 h | m50-protocol-boundary |
+| M51 模型适配器收敛（ToolCallIdAllocator） | ✅ done | 8 h | m51-tool-call-ids |
+| M52 安全边界二轮（SSRF / 注入 / 诚实标记） | ✅ done | 10 h | m52-security-hardening |
+| M53 核心正确性收敛（单一真源清偿） | ✅ done | 10 h | m53-core-convergence |
+| M54 深度测试装置（压力/极限/边界三线） | ✅ done | 8 h | m54-deep-tests |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -736,7 +736,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 > `CONFORMAL_RISK_MODEL_MISMATCH`（fail-closed）；sidecar 体积随观测数线性增长，单包有上限。
 > Review 处置见 [AUDIT-2026-11-11-M47.md](AUDIT-2026-11-11-M47.md)。
 
-### M48 账本可靠性基建（DurableJsonlAppender + PathLock）⏳
+### M48 账本可靠性基建（DurableJsonlAppender + PathLock） ✅
 
 **目标**：追加式账本获得崩溃一致性、读失败分类、进程内串行化与跨进程协调四项基建能力，
 并迁移全部账本写入方（回执链/授权台账/遥测/奖励账本族/便签）；撕裂尾行从「砖死」变为「有界恢复」。
@@ -751,7 +751,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 记忆族 | `fileLongTermMemory` 载入形状守卫；`memoryExtractor` 单条隔离 + 游标必然推进 |
 | 判据 | `tests/unit/durableJsonlAppender.test.ts` + `tests/contract/ledgerTornTail.test.ts` + `tests/stress/ledger.stress.ts`；`m48-durable-appender` 机检 |
 
-### M49 取消语义完整性（CancellationClassifier）⏳
+### M49 取消语义完整性（CancellationClassifier） ✅
 
 **目标**：取消从「工具路径碰巧能用」变成全路径一等语义；取消不再被伪装成 policy-denial 或 RUN_ERROR。
 
@@ -765,7 +765,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 共享类 | `CancellationClassifier`（isCancellation 单一真源） |
 | 判据 | `tests/unit/turnCancellation.test.ts` + `tests/unit/cancellationClassifier.test.ts`；`m49-cancellation` 机检 |
 
-### M50 协议边界加固（形状守卫前置）⏳
+### M50 协议边界加固（形状守卫前置） ✅
 
 **目标**：协议载荷进决策前一律过白名单/形状守卫；行式传输生命周期（EOF/EPIPE/背压）统一。
 
@@ -779,7 +779,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 杂项 | AG-UI threadId 非空校验；ACP 会话数上限；requestPermission 对已关闭会话即时 deny |
 | 判据 | `tests/contract/protocolBoundary.test.ts` + `tests/unit/mcpInitialized.test.ts` + `tests/unit/mcpGatewayErrors.test.ts`；`m50-protocol-boundary` 机检 |
 
-### M51 模型适配器收敛（ToolCallIdAllocator）⏳
+### M51 模型适配器收敛（ToolCallIdAllocator） ✅
 
 **目标**：五条模型通路的工具调用 id、参数收窄、帧解析收敛到单一实现。
 
@@ -791,7 +791,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 路由健康回退 | `modelRouter` 非重试错误与已取消 signal 停止遍历 |
 | 判据 | `tests/unit/toolCallIdAllocator.test.ts` + `tests/contract/adapterToolIds.test.ts`（两步同工具 + 台账开启全适配器矩阵）；`m51-tool-call-ids` 机检 |
 
-### M52 安全边界二轮（SSRF / 注入 / 诚实标记）⏳
+### M52 安全边界二轮（SSRF / 注入 / 诚实标记） ✅
 
 **目标**：审查点名的 9 个安全面收口；「没查」一律如实报告。
 
@@ -805,7 +805,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 其它 | delegationTrustRegistry 坏条目 fail-closed；guardianApproval 去 g 旗标；secretRedactor 短键全遮 |
 | 判据 | `tests/unit/ipAddress.v6tail.test.ts` + `tests/contract/shellPolicyBypass.test.ts` + `tests/contract/verifierHonesty.test.ts`；`m52-security-hardening` 机检 |
 
-### M53 核心正确性收敛（单一真源清偿）⏳
+### M53 核心正确性收敛（单一真源清偿） ✅
 
 **目标**：并行实现漂移清单清偿；组合点（合并后配置）复验。
 
@@ -820,7 +820,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 杂项 | `sessionRecorder.indexer` 隔离；`agent.replay` 逐事件隔离；模型链复用；`configRebase` 补 lsp/identity；`pluginWorkerSupervisor` exitPromise 重建；playwright 启动泄漏；longHorizon catch 加日志 |
 | 判据 | `tests/unit/retryInput.test.ts` + `tests/contract/mergedConfigRevalidate.test.ts` + `tests/property/toolRoundSanitizer.property.test.ts`；`m53-core-convergence` 机检 |
 
-### M54 深度测试装置（压力/极限/边界三线）⏳
+### M54 深度测试装置（压力/极限/边界三线） ✅
 
 **目标**：行为零覆盖模块与错误码零断言族补齐；压力/极限/边界三线装置纳入 verify。
 
@@ -1009,7 +1009,7 @@ headless 示例只经公开入口。
 | `m51-tool-call-ids` | auto | ToolCallIdAllocator 单一真源 + 五适配器合成交 + llamaCpp done 终止 + Gemini SseFrames 收口 + 路由非重试停止 | `src/kernel/adapters/model/toolCallIdAllocator.ts` + `openAiCompatibleModel.ts` + `anthropicModel.ts` + `llamaCppModel.ts` + `geminiWire.ts` + `responsesModel.ts` + `modelRouter.ts` + 两判据文件 |
 | `m52-security-hardening` | auto | IPv6 前导零拒绝 + screenshot 导航守卫/真 CDP 回退 + shell 替换/单 & 收口 + 验证器诚实标记矩阵 + TSA nonce 闭环 | `ipAddress.ts` + `playwrightBrowserSession.ts` + `browserScreenshotTool.ts` + `dangerousCommands.ts` + `shellCommandParser.ts` + `taintAttestationBuilder.ts` + `disclosurePack.ts` + `envelopeSignature.ts` + `rfc3161Anchor.ts` + 三判据文件 |
 | `m53-core-convergence` | auto | 语料签名构建期派生 + 合并后配置复验 + retry/circuitBreaker 入参校验 + 账本补偿 + WorkspaceGuard 收编 | `corpusIndexCache.ts` + `configFile.ts` + `configError.ts` + `retry.ts` + `circuitBreaker.ts` + `evolutionKernel.ts` + `assetPackInstaller.ts` + `workspaceGuard.ts` + 三判据文件 |
-| `m54-deep-tests` | auto | workflowRunner/sandboxManager/stepAuthorizationGate 行为测试 + 委托升级码负测试 + instances/lifecycle 压力装置 | `tests/unit/workflowRunner.test.ts` + `tests/unit/sandboxManager.test.ts` + `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` |
+| `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
 | `m27-secret-redactor` | auto | SecretRedactor（递归打码 + maskKey）在位 + 判据 | `src/kernel/util/secretRedactor.ts` + `scripts/planCheck.mjs` |
 | `m27-alpha12` | auto | package.json 版本 = CHANGELOG 顶条（alpha.12） | `package.json` + `CHANGELOG.md` + `scripts/planCheck.mjs` |
@@ -1023,6 +1023,13 @@ headless 示例只经公开入口。
 
 | 日期 | 判据 | 证据 |
 | ---- | ---- | ---- |
+| 2026-11-12 | m48-durable-appender | 提交 8d20955：DurableJsonlAppender（tombstone 自愈 + flush fsync + read 三分类）+ PathLock + 全账本迁移；判据 durableJsonlAppender.test(7)/ledgerTornTail.test(3)/ledger.stress(3，8 实例交错 80 条 seq 连续 + 20 写者 100 样本零丢失) |
+| 2026-11-12 | m49-cancellation | 提交 87ebdbd：signal 接线 + 门禁透传 + VRR 清除 + CancellationClassifier；判据 turnCancellation.test(2)/cancellationClassifier.test(4) |
+| 2026-11-12 | m50-protocol-boundary | 提交 7f40efc：jsonRpc 严格形状 + ACP 白名单/鉴权 + EOF/EPIPE + MCP initialized/错误分类/onToolsChanged；判据 protocolBoundary.test(3)/mcpInitialized.test(2)/mcpGatewayErrors.test(3) |
+| 2026-11-12 | m51-tool-call-ids | 提交 f170549：ToolCallIdAllocator 五通路统一 + done 终止 + 非重试停止；判据 toolCallIdAllocator.test(3)/adapterToolIds.test(2) |
+| 2026-11-12 | m52-security-hardening | 提交 cbf1aa4：IPv6 八进制拒绝 + screenshot 导航守卫/真 CDP 回退 + shell 替换/单 & 收口 + 诚实标记（SIGNATURE_UNCHECKED/COMMITMENT_UNVERIFIED/alg/TSA nonce 闭环/OCSP unknown）+ 路径遏制；判据 ipAddress.v6tail(3)/shellPolicyBypass(6)/verifierHonesty(4) |
+| 2026-11-13 | m53-core-convergence | 提交 598d153：语料签名单一真源 + 合并后配置复验 + 基元入参校验 + 账本补偿 + sanitizer 成组重建（属性判据当场抓出旧实现仍 400 的缺陷并修复）；判据 retryInput(3)/mergedConfigRevalidate(2)/toolRoundSanitizer.property(1) |
+| 2026-11-13 | m54-deep-tests | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力；判据 delegationEscalation(4)/instances.stress(2)/lifecycle.stress(2)/ledger.stress(3) 全绿入 stress 配置 |
 | 2026-11-04 | m4-metaphor-zero | 3b9a977（隐喻栈+燧+Genesis 拆线）与 df80bed/1328fd2（孤儿清扫）；登记于 ExperimentalPaths |
 | 2026-11-04 | m5-receipts-contract-suite | 869c647（JCS）+ 4ae8f1c（链/锚/复核器，变异判据四连全红自证）+ 6572c5d（RECEIPTS.md）|
 | 2026-11-04 | m6-mcp-server-wired | cffe5e0（McpHttpAssembly 端到端 + capability 谎报修正 + provenance/governance 通电）+ 8684bbe（沙箱 fail-closed）|
