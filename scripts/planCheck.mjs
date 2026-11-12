@@ -2197,6 +2197,76 @@ const GATES = {
       };
     },
   },
+  'm55-kernel-sentinel': {
+    title: 'M55 内核哨兵（kernel.diagnostics() 运行时健康报告）',
+    run() {
+      const health = read('src/contracts/ports/composition/kernelHealth.ts');
+      const sentinel = read('src/kernel/bootstrap/kernelSentinel.ts');
+      const kernel = read('src/kernel/bootstrap/omniKernel.ts');
+      const unit = read('tests/unit/kernelSentinel.test.ts');
+      return {
+        ok: health.includes('KernelHealthReport')
+          && health.includes("status: 'ok' | 'degraded' | 'absent'")
+          && sentinel.includes('SENTINEL_SECTION_FAILED')
+          && sentinel.includes('KernelSentinel')
+          && kernel.includes('diagnostics()')
+          && unit.includes('KernelSentinel'),
+        detail: '六分区 fail-soft（探测失败 degraded + 问题码）+ absent 如实 + 一次调用报告',
+      };
+    },
+  },
+  'm56-deterministic-cache': {
+    title: 'M56 确定性读缓存（workspace generation + CachedToolPort）',
+    run() {
+      const coordinator = read('src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts');
+      const cache = read('src/kernel/adapters/tool/cachedToolPort.ts');
+      const specs = read('src/kernel/config/configFieldSpecs.ts');
+      const unit = read('tests/unit/cachedToolPort.test.ts');
+      return {
+        ok: coordinator.includes('generation')
+          && cache.includes('CachedToolPort')
+          && cache.includes('argsDigest')
+          && cache.includes('DEFAULT_CACHEABLE_TOOLS')
+          && specs.includes('toolCache')
+          && unit.includes('CachedToolPort'),
+        detail: '写提交 bump generation + 白名单/LRU/命中统计 + 审批语义不变',
+      };
+    },
+  },
+  'm57-turn-envelope': {
+    title: 'M57 回合成本信封（turnCostEnvelopeUsd）',
+    run() {
+      const envelope = read('src/kernel/core/loop/turnCostEnvelope.ts');
+      const runner = read('src/kernel/core/turnRunner.ts');
+      const config = read('src/kernel/config/configError.ts');
+      const unit = read('tests/unit/turnCostEnvelope.test.ts');
+      return {
+        ok: envelope.includes('TurnCostEnvelope')
+          && envelope.includes('spentUsd')
+          && runner.includes('envelope_exceeded')
+          && config.includes('turnCostEnvelopeUsd')
+          && unit.includes('TurnCostEnvelope'),
+        detail: '回合基线差分 + postStep 超限停 + 事件留痕 + 非法配置启动即拒',
+      };
+    },
+  },
+  'm58-audit-timeline': {
+    title: 'M58 审计时间线（timeline.html 自包含交付）',
+    run() {
+      const generator = read('src/kernel/receipts/auditTimelineHtml.ts');
+      const kernel = read('src/kernel/bootstrap/omniKernel.ts');
+      const unit = read('tests/unit/auditTimelineHtml.test.ts');
+      return {
+        ok: generator.includes('AuditTimelineHtml')
+          && generator.includes('escapeHtml')
+          && generator.includes('<style>')
+          && !generator.includes('<script')
+          && kernel.includes('timeline')
+          && unit.includes('AuditTimelineHtml'),
+        detail: '零脚本全转义自包含 HTML + export 选项触发 + 同源 bundle 事件流',
+      };
+    },
+  },
 };
 
 /**

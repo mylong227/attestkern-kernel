@@ -99,6 +99,10 @@
 | M52 安全边界二轮（SSRF / 注入 / 诚实标记） | ✅ done | 10 h | m52-security-hardening |
 | M53 核心正确性收敛（单一真源清偿） | ✅ done | 10 h | m53-core-convergence |
 | M54 深度测试装置（压力/极限/边界三线） | ✅ done | 8 h | m54-deep-tests |
+| M55 内核哨兵（kernel.diagnostics() 运行时健康报告） | ⏳ open | 6 h | m55-kernel-sentinel |
+| M56 确定性读缓存（workspace generation + CachedToolPort） | ⏳ open | 8 h | m56-deterministic-cache |
+| M57 回合成本信封（turnCostEnvelopeUsd） | ⏳ open | 6 h | m57-turn-envelope |
+| M58 审计时间线（timeline.html 自包含交付） | ⏳ open | 6 h | m58-audit-timeline |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -832,6 +836,49 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 极限线 | 64 MiB 大载荷走 spill/compaction；GIF 帧数极限内存断言；hub churn soak |
 | 判据 | 对应 test 文件；`m54-deep-tests` 机检 |
 
+### M55 内核哨兵（kernel.diagnostics() 运行时健康报告）⏳
+
+**目标**：嵌入者一次调用拿到机读健康报告；每分区探测失败 ⇒ degraded + 问题码（fail-soft，不静默不崩诊断）。设计：[PLAN-2026-11-R3.md](PLAN-2026-11-R3.md) §3-M55。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| contracts | `KernelHealthReport`（六分区 status/problems，absent ≠ degraded） |
+| sentinel | `KernelSentinel`：receipts 尾哈希/条数、telemetry verify、budget snapshot、sessions、plugins、sandbox |
+| 接线 | `OmniKernel.diagnostics()`（方法，不加导出符号） |
+| 判据 | `tests/unit/kernelSentinel.test.ts` + `m55-kernel-sentinel` 机检 |
+
+### M56 确定性读缓存（workspace generation + CachedToolPort）⏳
+
+**目标**：`toolCache` 开启后白名单纯读工具按 (tool, argsDigest, generation) 记忆；写提交 bump generation 全量失效。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 协调器 | `WorkspaceFileCoordinator.generation`（withWrite/withWriteMany 成功 +1，抛错不 bump） |
+| 装饰器 | `CachedToolPort`：白名单默认 read 族、仅 ok:true、LRU、命中统计 |
+| 接线 | config `toolCache` + 装配处包裹（审批语义不变——缓存层在审批门之后） |
+| 判据 | `tests/unit/cachedToolPort.test.ts` + `m56-deterministic-cache` 机检 |
+
+### M57 回合成本信封（turnCostEnvelopeUsd）⏳
+
+**目标**：回合以 BudgetedModel.spentUsd 基线差分，超信封 ⇒ 该回合停止（事件如实留痕），全局预算不受影响。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| config | `turnCostEnvelopeUsd`（>0 校验，非法启动即拒） |
+| core | `TurnCostEnvelope` 基线差分 + TurnRunner.postStep 检查 + `turn.envelope_exceeded` 事件 |
+| 联动 | M55 budget 分区报信封余量 |
+| 判据 | `tests/unit/turnCostEnvelope.test.ts` + `m57-turn-envelope` 机检 |
+
+### M58 审计时间线（timeline.html 自包含交付）⏳
+
+**目标**：exportAuditBundle 可选产出自包含 HTML 时间线（内联样式、零脚本、全转义），与机器 JSON 同源。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 生成器 | `AuditTimelineHtml.generate(bundle)`：会话分段/事件行/回执绑定标记/全转义 |
+| 选项 | exportAuditBundle 第 5 参 `{ timeline?: boolean }` ⇒ 结果附 timelineHtml |
+| 判据 | `tests/unit/auditTimelineHtml.test.ts`（含转义防注入用例）+ `m58-audit-timeline` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1009,6 +1056,10 @@ headless 示例只经公开入口。
 | `m51-tool-call-ids` | auto | ToolCallIdAllocator 单一真源 + 五适配器合成交 + llamaCpp done 终止 + Gemini SseFrames 收口 + 路由非重试停止 | `src/kernel/adapters/model/toolCallIdAllocator.ts` + `openAiCompatibleModel.ts` + `anthropicModel.ts` + `llamaCppModel.ts` + `geminiWire.ts` + `responsesModel.ts` + `modelRouter.ts` + 两判据文件 |
 | `m52-security-hardening` | auto | IPv6 前导零拒绝 + screenshot 导航守卫/真 CDP 回退 + shell 替换/单 & 收口 + 验证器诚实标记矩阵 + TSA nonce 闭环 | `ipAddress.ts` + `playwrightBrowserSession.ts` + `browserScreenshotTool.ts` + `dangerousCommands.ts` + `shellCommandParser.ts` + `taintAttestationBuilder.ts` + `disclosurePack.ts` + `envelopeSignature.ts` + `rfc3161Anchor.ts` + 三判据文件 |
 | `m53-core-convergence` | auto | 语料签名构建期派生 + 合并后配置复验 + retry/circuitBreaker 入参校验 + 账本补偿 + WorkspaceGuard 收编 | `corpusIndexCache.ts` + `configFile.ts` + `configError.ts` + `retry.ts` + `circuitBreaker.ts` + `evolutionKernel.ts` + `assetPackInstaller.ts` + `workspaceGuard.ts` + 三判据文件 |
+| `m55-kernel-sentinel` | auto | KernelSentinel 六分区 fail-soft + diagnostics() 接线 + 判据 | `src/kernel/bootstrap/kernelSentinel.ts` + `omniKernel.ts` + `src/contracts/ports/composition/kernelHealth.ts` + `tests/unit/kernelSentinel.test.ts` |
+| `m56-deterministic-cache` | auto | generation 计数 + CachedToolPort 白名单/LRU/失效 + config 透传 + 判据 | `workspaceFileCoordinator.ts` + `src/kernel/adapters/tool/cachedToolPort.ts` + `configFieldSpecs.ts` + `tests/unit/cachedToolPort.test.ts` |
+| `m57-turn-envelope` | auto | 回合基线差分 + postStep 超限停 + 事件留痕 + 判据 | `src/kernel/core/loop/turnCostEnvelope.ts` + `turnRunner.ts` + `configError.ts` + `tests/unit/turnCostEnvelope.test.ts` |
+| `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
 | `m27-secret-redactor` | auto | SecretRedactor（递归打码 + maskKey）在位 + 判据 | `src/kernel/util/secretRedactor.ts` + `scripts/planCheck.mjs` |
