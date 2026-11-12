@@ -5,6 +5,7 @@ import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { MemoryExtractorPort } from '../../../contracts/ports/memory/memoryExtractor.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { ReasoningBudget } from '../../util/reasoningBudget.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
 
@@ -152,7 +153,19 @@ export class MemoryExtractor implements MemoryExtractorPort {
           // 默认档（排除工具输出）下不设该字段：事实只源自 user/assistant 文本。
           ...(includeToolOutput ? { trust: 'untrusted' as const } : {}),
         };
-        this.store.remember(fact);
+        // 2026-11-12 审计 P1：单条写入隔离——治理拒绝（MEMORY_REJECTED）只丢这一条并留痕，
+        // 绝不让 `remember` 抛错中断 consolidate：否则游标停在旧值，下一回合对同一整段
+        // 历史重付一次模型抽取调用、再撞同一拒绝，永久循环（卡住且无日志）。
+        try {
+          this.store.remember(fact);
+        } catch (error) {
+          log.warn('memoryExtractor.consolidate.remember_failed', {
+            sessionId,
+            factId: fact.id,
+            error: ErrorMessage.of(error),
+          });
+          continue;
+        }
         known.push({ id: fact.id, ...next });
         if (superseded !== undefined) {
           // **不删除**旧事实：按端口既有语义置 `expiresAt`（到点后 `recall` 不再召回，历史仍可查）。

@@ -49,22 +49,23 @@ export class FailureReflectionStore implements FailureReflectionPort {
    * @returns 无返回值
    */
   public async remember(input: Omit<FailureReflection, 'id' | 'at'>): Promise<void> {
-    const entries = await this.read();
     const signature = FailureReflectionStore.signatureOf(input);
-    if (entries.some((entry) => FailureReflectionStore.signatureOf(entry) === signature)) {
-      return;
-    }
-    const entry: FailureReflection = {
-      id: randomUUID(),
-      toolName: input.toolName,
-      targets: [...input.targets],
-      command: input.command,
-      exitCode: input.exitCode,
-      digest: input.digest.slice(0, 2_000),
-      at: this.now().toISOString(),
-    };
-    const next = [...entries, entry].slice(-this.maxEntries);
-    await this.write(next);
+    // 2026-11-12 审计 P1：读-判-写走实例级串行队列（并发 remember 不再互相覆盖丢反思）。
+    await this.log.mutate(async (entries) => {
+      if (entries.some((entry) => FailureReflectionStore.signatureOf(entry) === signature)) {
+        return entries;
+      }
+      const entry: FailureReflection = {
+        id: randomUUID(),
+        toolName: input.toolName,
+        targets: [...input.targets],
+        command: input.command,
+        exitCode: input.exitCode,
+        digest: input.digest.slice(0, 2_000),
+        at: this.now().toISOString(),
+      };
+      return [...entries, entry];
+    });
   }
 
   /**
@@ -91,15 +92,6 @@ export class FailureReflectionStore implements FailureReflectionPort {
    */
   private async read(): Promise<readonly FailureReflection[]> {
     return this.log.read();
-  }
-
-  /**
-   * 原子写入（委托 {@link JsonlBoundedLog}）。
-   * @param entries 条目
-   * @returns 无返回值
-   */
-  private async write(entries: readonly FailureReflection[]): Promise<void> {
-    await this.log.write(entries);
   }
 
   /**

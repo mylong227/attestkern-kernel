@@ -1,8 +1,9 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { HashChain } from '../../util/hashChain.ts';
 import { DigestEquals } from '../../util/digestEquals.ts';
+import { DurableJsonlAppender } from '../../util/durableJsonlAppender.ts';
 import type {
   RuntimeObservation,
   RuntimeTelemetryInput,
@@ -47,6 +48,11 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
   private seq = 0;
   /** 上一条记录哈希。 */
   private prev = HashChain.GENESIS;
+  /**
+   * 追加写入器（2026-11-12 审计 P1：裸 `appendFileSync` 撕裂后下一行粘连成坏行 +
+   * 哈希链 verify 永久红；账本类追加统一走自愈写入器）。
+   */
+  private readonly appender: DurableJsonlAppender | undefined;
 
   /**
    * 构造遥测 sink：解析落盘目标（path 优先，其次 dir/runtime-telemetry.log）、
@@ -65,6 +71,9 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
       const dir = dirname(this.target);
       if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
       if (!existsSync(this.target)) writeFileSync(this.target, '', { flag: 'a' });
+      this.appender = new DurableJsonlAppender(this.target);
+      // 读路径前自愈：resumeChain 先于任何追加，残行不先修会粘连下一行。
+      this.appender.repairSync();
       this.resumeChain();
     }
   }
@@ -97,12 +106,13 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
       prev,
       hash,
     });
-    appendFileSync(this.target, line + '\n');
+    if (this.appender !== undefined) {
+      this.appender.appendSync(line);
+    }
     this.seq = seq;
     this.prev = hash;
     return seq;
   }
-
   /** 读取全部观测（坏行跳过，fail-closed）。
    * @returns 按文件行序解析出的观测列表；旁路模式或文件不存在时为空数组。
    */
@@ -113,6 +123,8 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
     for (const raw of content.split('\n')) {
       const line = raw.trim();
       if (line === '') continue;
+      // 撕裂尾行自愈标记：不是观测条目，跳过（否则污染链校验的 hasChain/seq 判定）。
+      if (DurableJsonlAppender.isTombstone(line)) continue;
       try {
         out.push(JSON.parse(line) as RuntimeObservation);
       } catch {

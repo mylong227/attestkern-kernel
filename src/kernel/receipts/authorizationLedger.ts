@@ -1,9 +1,10 @@
-import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type {
   AuthorizationToken,
   AuthorizationVerdict,
 } from '../../contracts/ports/receipts/authorizationToken.ts';
+import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 
 /** 授权台账损坏/重复写入（fail-closed）。 */
@@ -55,7 +56,14 @@ export class AuthorizationLedger {
   /** 每 N 次签发做一次过期清扫（摊还，避免每次 O(n) 扫描）。 */
   private issueSweepCount = 0;
 
-  private constructor(private readonly path: string) {}
+  /** 持久化写入器（2026-11-12 审计：追加式账本统一 fsync + 撕裂尾行自愈；其路径即台账路径）。 */
+  private readonly appender: DurableJsonlAppender;
+
+  private constructor(path: string) {
+    this.appender = new DurableJsonlAppender(path);
+    // 读路径前自愈：重放先于任何 append，残行不先修会在重放处 fail-closed 抛错。
+    this.appender.repairSync();
+  }
 
   /**
    * 打开（或创建）授权台账。
@@ -72,6 +80,8 @@ export class AuthorizationLedger {
     if (!existsSync(path)) return ledger;
     JsonlLines.forEach(path, (line) => {
       if (line.trim() === '') return;
+      // 撕裂尾行自愈标记：如实跳过，不当授权条目解析。
+      if (DurableJsonlAppender.isTombstone(line)) return;
       let entry: AuthorizationEntry;
       try {
         entry = JSON.parse(line) as AuthorizationEntry;
@@ -233,7 +243,6 @@ export class AuthorizationLedger {
   }
 
   private append(entry: AuthorizationEntry): void {
-    mkdirSync(dirname(this.path), { recursive: true });
-    appendFileSync(this.path, `${JSON.stringify(entry)}\n`, { encoding: 'utf8', mode: 0o600 });
+    this.appender.appendSync(JSON.stringify(entry));
   }
 }

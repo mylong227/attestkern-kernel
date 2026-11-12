@@ -188,6 +188,7 @@ export class WorkflowRunner {
    */
   public async resume(runId: string, expectedSpec?: WorkflowDef): Promise<WorkflowResult> {
     const log = new WorkflowRunLog(this.ports.workspaceRoot);
+    // 锁外只做一次预读（给出更早的规格/损坏错误）；权威状态在锁内重读（scheduleGuarded）。
     const replay = log.read(runId);
     const def = replay.header.spec;
     WorkflowGuard.validate(def.steps);
@@ -199,7 +200,7 @@ export class WorkflowRunner {
         KernelTexts.get('workflowRunner.resume.error.1', { arg0: String(runId) }),
       );
     }
-    return this.scheduleGuarded(def, runId, replay.header.maxConcurrency, log, replay);
+    return this.scheduleGuarded(def, runId, replay.header.maxConcurrency, log, expectedSpec);
   }
 
   /**
@@ -221,12 +222,24 @@ export class WorkflowRunner {
     runId: string,
     maxConcurrency: number,
     log: WorkflowRunLog,
-    replay: WorkflowRunReplay,
+    expectedSpec?: WorkflowDef,
   ): Promise<WorkflowResult> {
     const lock = new WorkflowRunLock(this.ports.workspaceRoot);
     lock.acquire(runId);
     try {
-      return await this.schedule(def, runId, maxConcurrency, log, replay);
+      // 2026-11-12 审计 P1：replay 必须在**锁内**读取——锁外读到的可能是另一进程
+      // 刚跑完之前的旧状态快照，随后两个进程先后拿锁，各按旧状态把全部未完成步骤
+      // 重跑一遍（副作用翻倍）。规格一致性校验同样复验锁内快照。
+      const fresh = log.read(runId);
+      if (
+        expectedSpec !== undefined &&
+        WorkflowRunLog.hashSpec(expectedSpec) !== fresh.header.specHash
+      ) {
+        throw new WorkflowSpecError(
+          KernelTexts.get('workflowRunner.resume.error.1', { arg0: String(runId) }),
+        );
+      }
+      return await this.schedule(def, runId, maxConcurrency, log, fresh);
     } finally {
       lock.release(runId);
     }

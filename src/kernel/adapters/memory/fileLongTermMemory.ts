@@ -124,7 +124,16 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       total += 1;
       try {
         const decoded = this.codec.decode(trimmed);
-        this.facts.push(JSON.parse(decoded) as MemoryFact);
+        const parsed: unknown = JSON.parse(decoded);
+        // 2026-11-12 审计 P1：载入必须过形状守卫——一条「合法 JSON 但缺 text」的行会
+        // 在 recall 派生索引处炸 `undefined.toLowerCase()`，让该实例的 recall 永久不可用
+        // （崩溃点远离损坏行，排查方向误导）。形状守卫 → 坏行计 failures，与解码失败同口径。
+        if (!FileLongTermMemory.isFactShape(parsed)) {
+          failures += 1;
+          sampleError ??= 'fact shape invalid (id/text/importance required)';
+          continue;
+        }
+        this.facts.push(parsed);
       } catch (error) {
         // 损坏行跳过不阻断启动，但**必须留痕**（2026-11-07 审计 P1-3）：
         // 密钥源变化会让整库行同时解不开，旧实现静默吞掉 ⇒「重启后记忆无声蒸发」。
@@ -194,6 +203,17 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @param path 事实文件路径（不存在或为空时不做事，由 append 自行创建）。
    * @returns 无返回值。
    */
+  /** {@inheritdoc MemoryFact} 可靠性前提的最小形状：recall 派生索引（tokenize）只依赖这三者。 */
+  private static isFactShape(value: unknown): value is MemoryFact {
+    if (typeof value !== 'object' || value === null) return false;
+    const fact = value as { readonly id?: unknown; readonly text?: unknown; readonly importance?: unknown };
+    return (
+      typeof fact.id === 'string' &&
+      typeof fact.text === 'string' &&
+      typeof fact.importance === 'number'
+    );
+  }
+
   private static ensureTrailingNewline(path: string): void {
     if (!existsSync(path)) return;
     const size = statSync(path).size;

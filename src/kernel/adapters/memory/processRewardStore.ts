@@ -40,17 +40,18 @@ export class ProcessRewardStore implements ProcessRewardPort {
 
   /**
    * 记录一条样本（坏样本不写；保持有界）。
+   *
+   * 2026-11-12 审计 P1：读-改-写走实例级串行队列（并发 record 不再互相覆盖丢样本），
+   * 读失败不再回空账覆盖（`JsonlBoundedLog.read` 三分类）。
    * @param sample 样本
    * @returns 无返回值
    */
   public async record(sample: StepRewardSample): Promise<void> {
-    const entries = [...(await this.read())];
-    entries.push({
+    await this.log.appendEntry({
       ...sample,
       targets: [...sample.targets],
       ...(sample.noul === undefined ? {} : { noul: sample.noul }),
     });
-    await this.write(entries.slice(-this.maxEntries));
   }
 
   /**
@@ -102,15 +103,6 @@ export class ProcessRewardStore implements ProcessRewardPort {
    */
   private async read(): Promise<readonly StepRewardSample[]> {
     return this.log.read();
-  }
-
-  /**
-   * 原子写入（委托 {@link JsonlBoundedLog}）。
-   * @param entries 条目
-   * @returns 无返回值
-   */
-  private async write(entries: readonly StepRewardSample[]): Promise<void> {
-    await this.log.write(entries);
   }
 
   /**

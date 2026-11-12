@@ -9,8 +9,7 @@
  * 或取锚失败 ⇒ `anchors: []`（如实），复核判 `anchored:false`。
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { readFileSync } from 'node:fs';
 import type { ActionReceipt, ReceiptAnchor, ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type {
   AnchorPort,
@@ -26,6 +25,7 @@ import type {
 } from '../../contracts/ports/receipts/receiptSummary.ts';
 import { Jcs } from './jcs.ts';
 import { HashChain } from '../util/hashChain.ts';
+import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
@@ -69,6 +69,11 @@ export class ReceiptChain implements ReceiptChainPort {
   /** 全链存档路径（可选；提供后内存有界、导出从存档重放）。 */
   private readonly persistPath: string | undefined;
   /**
+   * 持久化写入器（2026-11-12 审计 P1：裸 `appendFileSync` 无 fsync 且撕裂尾行会把链
+   * 永久砖死；追加式账本统一走 `DurableJsonlAppender`——尾行自愈 + flush + tombstone）。
+   */
+  private readonly appender: DurableJsonlAppender | undefined;
+  /**
    * 互斥队列的队尾（**必须可赋值**）：append 把新的 run 接到队尾后再把队尾前移。
    * 2026-11-06 修复：旧实现 `readonly queue` 只读不写，异步 signer/anchor 下
    * 8 个并发 append 全部读到同一 seq/prev，链分叉成 8 条（verifyAuditPack 报 SEQ_GAP）。
@@ -80,6 +85,9 @@ export class ReceiptChain implements ReceiptChainPort {
       throw new Error(KernelTexts.get('receiptChain.constructor.error.1'));
     }
     this.persistPath = options.persistPath;
+    this.appender = options.persistPath !== undefined ? new DurableJsonlAppender(options.persistPath) : undefined;
+    // 读路径前自愈：adopt 先于任何 append，残行不先修会在重放的 JSON.parse 处砖死。
+    this.appender?.repairSync();
     const window = options.hotWindow ?? ReceiptChain.DEFAULT_HOT_WINDOW;
     this.hotWindow = Number.isFinite(window) && window >= 1 ? Math.floor(window) : ReceiptChain.DEFAULT_HOT_WINDOW;
     if (options.previousPath !== undefined) {
@@ -103,6 +111,8 @@ export class ReceiptChain implements ReceiptChainPort {
     let index = 0;
     JsonlLines.forEach(path, (raw) => {
       if (raw.trim() === '') return;
+      // 撕裂尾行自愈标记（DurableJsonlAppender 落的 tombstone）：如实跳过，不当业务回执解析。
+      if (DurableJsonlAppender.isTombstone(raw)) return;
       let receipt: ActionReceipt;
       try {
         receipt = JSON.parse(raw) as ActionReceipt;
@@ -226,6 +236,8 @@ export class ReceiptChain implements ReceiptChainPort {
     const all: ActionReceipt[] = [];
     for (const line of text.split(/\r?\n/u)) {
       if (line.trim() === '') continue;
+      // tombstone（撕裂尾行自愈标记）不是业务回执：跳过且不计入条数校验。
+      if (DurableJsonlAppender.isTombstone(line)) continue;
       all.push(JSON.parse(line) as ActionReceipt);
     }
     if (all.length !== this.count) {
@@ -320,13 +332,9 @@ export class ReceiptChain implements ReceiptChainPort {
       anchors = await anchorPort.anchor(ReceiptChain.hashOf(payload));
     }
     const receipt: ActionReceipt = { payload, signature, anchors };
-    // 持久化模式：先落盘再推进内存链尾（写失败则链不前进，避免内存与存档分叉）。
-    if (this.persistPath !== undefined) {
-      mkdirSync(dirname(this.persistPath), { recursive: true });
-      appendFileSync(this.persistPath, `${JSON.stringify(receipt)}\n`, {
-        encoding: 'utf8',
-        mode: 0o600,
-      });
+    // 持久化模式：先落盘（fsync）再推进内存链尾（写失败则链不前进，避免内存与存档分叉）。
+    if (this.persistPath !== undefined && this.appender !== undefined) {
+      this.appender.appendSync(JSON.stringify(receipt));
     }
     this.receipts.push(receipt);
     this.count = seq;

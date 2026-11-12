@@ -53,23 +53,27 @@ export class WorkflowMemoryStore implements WorkflowMemoryPort {
       .filter((step) => step !== '')
       .slice(0, 50);
     if (normalizedTask === '' || normalizedSteps.length === 0) return;
-    const entries = [...(await this.read())];
-    if (
-      entries.some(
-        (entry) =>
-          entry.task === normalizedTask &&
-          WorkflowMemoryStore.sameSteps(entry.steps, normalizedSteps),
-      )
-    ) {
-      return;
-    }
-    entries.push({
-      id: randomUUID(),
-      task: normalizedTask,
-      steps: normalizedSteps,
-      at: this.now().toISOString(),
+    // 2026-11-12 审计 P1：读-判-写走实例级串行队列（并发 remember 不再互相覆盖丢条目）。
+    await this.log.mutate(async (entries) => {
+      if (
+        entries.some(
+          (entry) =>
+            entry.task === normalizedTask &&
+            WorkflowMemoryStore.sameSteps(entry.steps, normalizedSteps),
+        )
+      ) {
+        return entries;
+      }
+      return [
+        ...entries,
+        {
+          id: randomUUID(),
+          task: normalizedTask,
+          steps: normalizedSteps,
+          at: this.now().toISOString(),
+        },
+      ];
     });
-    await this.write(entries.slice(-this.maxEntries));
   }
 
   /**
@@ -102,15 +106,6 @@ export class WorkflowMemoryStore implements WorkflowMemoryPort {
    */
   private async read(): Promise<readonly WorkflowMemoryEntry[]> {
     return this.log.read();
-  }
-
-  /**
-   * 原子写入（委托 {@link JsonlBoundedLog}）。
-   * @param entries 条目
-   * @returns 无返回值
-   */
-  private async write(entries: readonly WorkflowMemoryEntry[]): Promise<void> {
-    await this.log.write(entries);
   }
 
   /**

@@ -23,15 +23,13 @@
  * @maturityEvidence tests/unit/hashChainPromotionLedger.test.ts
  */
 import {
-  closeSync,
   existsSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
-  writeSync,
+  statSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { HashChain } from '../util/hashChain.ts';
+import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
+import { PathLock } from '../util/pathLock.ts';
 import { DigestEquals } from '../util/digestEquals.ts';
 import { log } from '../util/logger.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
@@ -91,8 +89,8 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
   private readonly now: () => string;
   /** 观测回调（`evolution.ledger.*` 观测行的去向）。 */
   private readonly observe: LedgerObserver;
-  /** 内存镜像（落盘模式只保留最近 `HOT_WINDOW` 条；纯内存模式保留全链）。 */
-  private readonly entries: PromotionLedgerEntry[] = [];
+  /** 内存镜像（落盘模式只保留最近 `HOT_WINDOW` 条；纯内存模式保留全链；resync 时整体重放）。 */
+  private entries: PromotionLedgerEntry[] = [];
   /** 全链条数（落盘模式下不依赖内存数组长度）。 */
   private count = 0;
   /** 链尾哈希（下一个条目的 prev）。 */
@@ -108,6 +106,19 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
   private broken: PromotionLedgerVerifyReport | undefined;
   /** HMAC 密钥（undefined = 裸 SHA256 链；见选项说明）。 */
   private readonly hmacKey: string | undefined;
+  /**
+   * 持久化写入器（2026-11-12 审计 P1：追加式账本统一 fsync + 撕裂尾行自愈）。
+   * 内存路径（`path === undefined`）为 undefined。
+   */
+  private readonly appender: DurableJsonlAppender | undefined;
+  /**
+   * 跨进程写入锁（2026-11-12 审计：多进程并发 emit 会各自成链并在下次 verify 互相判死；
+   * emit 全程持锁 + 锁内检测文件增长并重放，两进程不再写出交错的假账）。
+   * 内存路径为 undefined。
+   */
+  private readonly emitLock: PathLock | undefined;
+  /** 上次 load 时的文件字节数（emit 时据此检测其他进程的追加并重放）。 */
+  private loadedSize = -1;
 
   /**
    * @param opts 落盘路径 / 目录 / 时间戳注入点 / 观测回调（缺省各取保守默认）
@@ -117,8 +128,14 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     this.observe = opts.observer ?? ((msg, fields) => log.info(msg, fields));
     this.hmacKey = opts.hmacKey;
     this.path = opts.path ?? (opts.dir !== undefined ? join(opts.dir, 'ledger.jsonl') : undefined);
-    if (this.path !== undefined && existsSync(this.path)) {
-      this.load(this.path);
+    if (this.path !== undefined) {
+      this.appender = new DurableJsonlAppender(this.path);
+      this.emitLock = new PathLock(this.path);
+      // 读路径前自愈：load 先于任何 append，残行不先修会被当坏行置 broken。
+      this.appender.repairSync();
+      if (existsSync(this.path)) {
+        this.load(this.path);
+      }
     }
   }
 
@@ -399,6 +416,45 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     if (this.broken !== undefined) {
       throw new Error(KernelTexts.get('hashChainPromotionLedger.emit.error.1', { arg0: String(this.broken.brokenAt) }));
     }
+    // 持久化路径全程持锁（跨进程）：锁内先检测文件增长（另一进程 append 过）并重放，
+    // 再算 seq/prev —— 否则两进程的内存链互相不知情，交错追加在下次 verify 互相判死。
+    if (this.emitLock === undefined) {
+      return this.emitUnlocked(draft);
+    }
+    this.emitLock.acquire();
+    try {
+      this.resyncIfGrew();
+      return this.emitUnlocked(draft);
+    } finally {
+      this.emitLock.release();
+    }
+  }
+
+  /**
+   * 文件比上次 load 时增长（另一进程追加过）⇒ 重放历史链后再继续。
+   * @returns 无返回值（void）
+   */
+  private resyncIfGrew(): void {
+    if (this.path === undefined || !existsSync(this.path)) return;
+    const size = statSync(this.path).size;
+    if (size === this.loadedSize) return;
+    this.entries = [];
+    this.broken = undefined;
+    // 锁内读路径：另一进程可能正撕裂（半截写入后崩溃）——重放前自愈。
+    this.appender?.repairSync();
+    this.load(this.path);
+  }
+
+  /**
+   * 无锁入链（emit 的锁内主体；内存路径直接调用）。
+   * @param draft 条目草稿
+   * @returns 该条目 seq
+   * @throws 链已断裂，或落盘失败时抛错（fail-closed：写不进盘的台账视为不可用）
+   */
+  private emitUnlocked(draft: EntryDraft): number {
+    if (this.broken !== undefined) {
+      throw new Error(KernelTexts.get('hashChainPromotionLedger.emit.error.1', { arg0: String(this.broken.brokenAt) }));
+    }
     const seq = this.count + 1;
     const prev = this.lastHashValue;
     const base: PromotionLedgerEntry = {
@@ -453,17 +509,11 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    * @returns 无返回值（void）
    */
   private flush(entry: PromotionLedgerEntry): void {
-    if (this.path === undefined) return;
+    if (this.path === undefined || this.appender === undefined) return;
     try {
-      mkdirSync(dirname(this.path), { recursive: true });
-      // 账本是不可重建的治理证据：追加后 fsync，掉电后不能留下"内存有、盘上没有"的链。
-      const fd = openSync(this.path, 'a');
-      try {
-        writeSync(fd, `${JSON.stringify(entry)}\n`);
-        fsyncSync(fd);
-      } finally {
-        closeSync(fd);
-      }
+      // 账本是不可重建的治理证据：追加后 fsync（DurableJsonlAppender 内建），掉电后不能
+      // 留下"内存有、盘上没有"的链；撕裂尾行由写入器自愈（tombstone + load 跳过）。
+      this.appender.appendSync(JSON.stringify(entry));
     } catch (err) {
       // 未推进内存态（emit 在 flush 成功后才 push/count），无需回滚。
       throw new Error(KernelTexts.get('hashChainPromotionLedger.flush.error.1', { arg0: String(err) }));
@@ -482,6 +532,8 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     try {
       JsonlLines.forEach(path, (raw) => {
         if (failure !== undefined || raw.trim() === '') return;
+        // 撕裂尾行自愈标记：如实跳过，不当台账条目解析。
+        if (DurableJsonlAppender.isTombstone(raw)) return;
         let entry: PromotionLedgerEntry;
         try {
           entry = JSON.parse(raw) as PromotionLedgerEntry;

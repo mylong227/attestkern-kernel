@@ -6,7 +6,8 @@
  * - workspaceRoot 以 getter 注入：支持运行时 `workspace.switch` 后写到正确的项目。
  */
 import { dirname, join } from 'node:path';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
 
 import type { ScratchpadNote, ScratchpadPort } from '../../../contracts/ports/memory/scratchpad.ts';
 
@@ -60,7 +61,9 @@ export class FileScratchpad implements ScratchpadPort {
     try {
       const file = this.filePath();
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, JSON.stringify(notes, null, 2) + '\n', 'utf8');
+      // 2026-11-12 审计 P2：裸 writeFileSync 半截写入后，下一次 append 的读失败会以
+      // 单条便签覆盖整份历史（fail-soft 读 + 非原子写叠加）；账本类写统一走原子写入器。
+      AtomicFileWriter.writeSync(file, `${JSON.stringify(notes, null, 2)}\n`);
     } catch {
       return undefined; // fail-soft：写失败丢这条，不阻断
     }
@@ -92,7 +95,7 @@ export class FileScratchpad implements ScratchpadPort {
     try {
       const file = this.filePath();
       mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, '[]\n', 'utf8');
+      AtomicFileWriter.writeSync(file, '[]\n');
     } catch {
       // fail-soft：清空失败视为未清空
     }
