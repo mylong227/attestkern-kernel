@@ -5,7 +5,7 @@
 > tombstone 口径 / SDK 超时重打机读标记 / M49 确定性判据 / 探测代次 / PathLock host 口径 /
 > 单 & 重定向豁免；M54 深度测试装置（9b40916）一并入本版。公共导出面不变。
 > 公共导出面不变；契约增量：锚新增 `nonce?`（M52 起新锚携带，复核时作为期望值回验，
-> 请求/响应绑定闭环）+ 问题码新增 `ANCHOR_NONCE_MISMATCH` / `COMMITMENT_UNVERIFIED`。
+> 请求/响应绑定闭环）+ 问题码新增 `ANCHOR_NONCE_MISMATCH`；DisclosurePackVerdict 新增 `signatureChecked`（诚实标记）。
 
 ### Added
 

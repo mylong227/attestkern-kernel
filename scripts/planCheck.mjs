@@ -2010,7 +2010,7 @@ const GATES = {
       const workflow = read('src/kernel/autonomy/workflowRunner.ts');
       const memory = read('src/kernel/adapters/memory/fileLongTermMemory.ts');
       const unit = read('tests/unit/durableJsonlAppender.test.ts');
-      const contract = read('tests/contract/ledgerTornTail.test.ts');
+      const contract = read('tests/unit/ledgerTornTail.test.ts');
       const stress = read('tests/stress/ledger.stress.ts');
       return {
         ok: appender.includes('tombstone')
@@ -2067,7 +2067,7 @@ const GATES = {
       const mcpClient = read('src/protocols/mcp/mcpClient.ts');
       const gateway = read('src/protocols/mcp/mcpGateway.ts');
       const sdk = read('src/kernel/adapters/mcp/sdkMcpClientAdapter.ts');
-      const contract = read('tests/contract/protocolBoundary.test.ts');
+      const contract = read('tests/unit/protocolBoundary.test.ts');
       const initialized = read('tests/unit/mcpInitialized.test.ts');
       const errors = read('tests/unit/mcpGatewayErrors.test.ts');
       return {
@@ -2097,7 +2097,7 @@ const GATES = {
       const responses = read('src/kernel/adapters/model/responsesModel.ts');
       const router = read('src/kernel/adapters/model/modelRouter.ts');
       const unit = read('tests/unit/toolCallIdAllocator.test.ts');
-      const contract = read('tests/contract/adapterToolIds.test.ts');
+      const contract = read('tests/unit/adapterToolIds.test.ts');
       return {
         ok: allocator.includes('alloc(')
           && openai.includes('ToolCallIdAllocator')
@@ -2126,8 +2126,8 @@ const GATES = {
       const envelope = read('src/kernel/receipts/envelopeSignature.ts');
       const anchor = read('src/kernel/receipts/anchors/rfc3161Anchor.ts');
       const ipTest = read('tests/unit/ipAddress.v6tail.test.ts');
-      const shellTest = read('tests/contract/shellPolicyBypass.test.ts');
-      const honestyTest = read('tests/contract/verifierHonesty.test.ts');
+      const shellTest = read('tests/unit/shellPolicyBypass.test.ts');
+      const honestyTest = read('tests/unit/verifierHonesty.test.ts');
       return {
         ok: ip.includes('startsWith(\'0\')')
           && playwright.includes('denyReasonOf')
@@ -2135,7 +2135,7 @@ const GATES = {
           && dangerous.includes('isCommandWord')
           && parser.includes("charAt(i - 1) === '>'")
           && taint.includes('SIGNATURE_UNCHECKED')
-          && disclosure.includes('COMMITMENT_UNVERIFIED')
+          && disclosure.includes('signatureChecked')
           && envelope.includes("'EdDSA'")
           && anchor.includes('nonceBytes')
           && ipTest.includes('0177')
@@ -2157,7 +2157,7 @@ const GATES = {
       const asset = read('src/kernel/asset/assetPackInstaller.ts');
       const guard = read('src/kernel/util/workspaceGuard.ts');
       const retryTest = read('tests/unit/retryInput.test.ts');
-      const mergedTest = read('tests/contract/mergedConfigRevalidate.test.ts');
+      const mergedTest = read('tests/unit/mergedConfigRevalidate.test.ts');
       const property = read('tests/property/toolRoundSanitizer.property.test.ts');
       return {
         ok: corpus.includes('syncArtifactHashes')

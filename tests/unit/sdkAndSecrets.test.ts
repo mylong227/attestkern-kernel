@@ -236,8 +236,12 @@ test('SecretRedactor：递归打码 / env·headers 只遮凭据名 / auth 整遮
   assert.equal((original.nested as { Authorization: string }).Authorization, 'Bearer x');
 
   // maskKey：长 Key 前 3 后 4，短 Key 全遮。
+  // 2026-11-12 审计 P2（M52）：口径收紧——<12 字符的键保留前后共 7 字符几乎不遮
+  // （9-11 字符键只遮 2-4 字符），低熵短凭据一律全遮。
   assert.equal(SecretRedactor.maskKey('sk-1234567890abcdef'), 'sk-****cdef');
   assert.equal(SecretRedactor.maskKey('short'), '****');
   assert.equal(SecretRedactor.maskKey('12345678'), '****');
-  assert.equal(SecretRedactor.maskKey('123456789'), '123****6789');
+  assert.equal(SecretRedactor.maskKey('123456789'), '****');
+  assert.equal(SecretRedactor.maskKey('123456789ab'), '****');
+  assert.equal(SecretRedactor.maskKey('123456789abc'), '123****9abc');
 });

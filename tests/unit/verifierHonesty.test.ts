@@ -41,7 +41,7 @@ test('TaintAttestationBuilder.verify：真正未签名的信封按原语义通�
   assert.equal(verdict.ok, true);
 });
 
-test('DisclosurePacks.verify：无信封签名无信任根 ⇒ COMMITMENT_UNVERIFIED（诚实降级）', () => {
+test('DisclosurePacks.verify：无信封签名 ⇒ ok:true（m18 结构复核）但 signatureChecked:false（诚实标记）', () => {
   const pack: DisclosurePack = {
     kind: 'disclosure-pack',
     version: 1,
@@ -55,8 +55,10 @@ test('DisclosurePacks.verify：无信封签名无信任根 ⇒ COMMITMENT_UNVERI
     ],
   } as unknown as DisclosurePack;
   const verdict = DisclosurePacks.verify(pack, { trustStore: undefined });
-  const codes = verdict.problems.map((problem: { readonly code: string }) => problem.code);
-  assert.ok(codes.includes('COMMITMENT_UNVERIFIED'), `codes: ${JSON.stringify(codes)}`);
+  // 2026-11-13 二轮修复语义：无签名包是 m18 文档化的结构复核模式（ok 语义不变），
+  // 诚实标记改为 verdict.signatureChecked=false——「没查」如实可见但不破坏公开契约。
+  assert.equal(verdict.ok, true, 'unsigned pack stays structurally verifiable (m18 contract)');
+  assert.equal(verdict.signatureChecked, false, 'honesty marker: no signature verification happened');
 });
 
 test('EnvelopeSignature.verify：alg 标签不是 EdDSA ⇒ 直接 SIGNATURE_INVALID（标签不再形同虚设）', () => {

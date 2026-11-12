@@ -181,7 +181,7 @@ export class DisclosurePacks {
   ): DisclosurePackVerdict {
     const pack = 'pack' in signed ? signed.pack : signed;
     if (!DisclosurePacks.isPackShape(pack)) {
-      return { ok: false, problems: [{ code: 'MALFORMED_PACK', detail: KernelTexts.get('disclosurePack.verify.detail.1') }] };
+      return { ok: false, problems: [{ code: 'MALFORMED_PACK', detail: KernelTexts.get('disclosurePack.verify.detail.1') }], signatureChecked: false };
     }
     const problems: DisclosurePackProblem[] = [];
     const seen = new Set<string>();
@@ -194,20 +194,19 @@ export class DisclosurePacks {
       DisclosurePacks.verifySession(session, problems);
     }
     DisclosurePacks.verifyReceiptPrefix(pack, options.trustStore, problems);
+    let signatureChecked = false;
     if ('signature' in signed) {
       const verdict = EnvelopeSignature.verify(pack, signed.signature, options.trustStore);
       if (!verdict.ok) {
         problems.push({ code: verdict.code, detail: KernelTexts.get('disclosurePack.verify.detail.3', { arg0: String(verdict.detail) }) });
+      } else {
+        // 只在「签名存在且验签通过」时才如实标记 checked（2026-11-13 二轮审查：
+        // 无签名包是 m18 文档化的结构复核模式，ok 语义不变，但必须诚实标注
+        // 「本包未做包级签名验证」，不得静默零标记）。
+        signatureChecked = true;
       }
-    } else {
-      // 2026-11-12 审计 P2（M52）：既无信封签名也无信任根 ⇒ 整包没有任何密码学检查，
-      // 与 AuditBundles 的诚实口径对齐——「没查必须说没查」，不得静默 ok:true。
-      problems.push({
-        code: 'COMMITMENT_UNVERIFIED',
-        detail: KernelTexts.get('disclosurePack.verify.detail.4'),
-      });
     }
-    return { ok: problems.length === 0, problems };
+    return { ok: problems.length === 0, problems, signatureChecked };
   }
 
   /** 单会话复核：证书自洽 + 每条披露事件的包含证明。 */

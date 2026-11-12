@@ -87,12 +87,15 @@ test('回合取消：signal-忽略型模型完成当前步后，步边界断言�
   const runPromise = agent.runTask('keep going', undefined, undefined, sessionId);
   await new Promise((resolve) => setTimeout(resolve, 50));
   agent.cancelCurrentRun('user', sessionId);
-  // 2026-11-12 M49 接线的本体验证：模型无视 signal 完成第一步后，**步边界断言**
-  // 必须把回合拦下（assertNotAborted ⇒ CancelledError ⇒ runTask 拒绝）。
-  // 删除 agent.ts 的 signal 接线（context.signal 恒 undefined）本测试必红。
+  // 2026-11-12 M49 接线的本体验证：模型无视 signal 完成第一步后，**取消必须把回合拦下**
+  //（runTask 拒绝而非产出「完成」结果）。拒绝形态两类皆可：步边界 CancelledError
+  //（assertNotAborted）或模型层 AbortError（signal 在请求边界被检查）——都是取消族；
+  // 删除 agent.ts 的 signal 接线（context.signal 恒 undefined）本测试必红
+  //（无 signal ⇒ 两种形态都不会发生，回合照常产出结果）。
   await assert.rejects(
     () => runPromise,
-    (error: unknown) => error instanceof CancelledError,
+    (error: unknown) =>
+      error instanceof Error && (error.name === 'CancelledError' || error.name === 'AbortError'),
   );
   // 取消发出（50ms）之后不得再有新工具执行（首步工具可能在取消前已执行 1 次）。
   await new Promise((resolve) => setTimeout(resolve, 200));

@@ -749,7 +749,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 迁移-遥测/账本族 | `jsonlRuntimeTelemetry` 尾行修复；`processRewardStore`/`workflowMemoryStore`/`failureReflectionStore`/`fileScratchpad` 改走 `mutate()` |
 | PathLock | 抽 `WorkflowRunLock` 模式为共享类；晋升台账 `emit()` 与 `applyPromotion` 持锁；`workflowRunner.resume()` 锁内重读 replay |
 | 记忆族 | `fileLongTermMemory` 载入形状守卫；`memoryExtractor` 单条隔离 + 游标必然推进 |
-| 判据 | `tests/unit/durableJsonlAppender.test.ts` + `tests/contract/ledgerTornTail.test.ts` + `tests/stress/ledger.stress.ts`；`m48-durable-appender` 机检 |
+| 判据 | `tests/unit/durableJsonlAppender.test.ts` + `tests/unit/ledgerTornTail.test.ts` + `tests/stress/ledger.stress.ts`；`m48-durable-appender` 机检 |
 
 ### M49 取消语义完整性（CancellationClassifier） ✅
 
@@ -777,7 +777,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 生命周期统一 | `LineTransport` 补 EOF→onClose；`AcpStdioTransport` 补 EPIPE 守卫 + 坏帧 stderr + 出站背压上限 |
 | MCP 恢复 | 旧式握手后发 `notifications/initialized`；gateway 错误分类（JSON-RPC 错误/超时返回 ok:false 不杀进程）；`sdkMcpClientAdapter` 接 `onToolsChanged` |
 | 杂项 | AG-UI threadId 非空校验；ACP 会话数上限；requestPermission 对已关闭会话即时 deny |
-| 判据 | `tests/contract/protocolBoundary.test.ts` + `tests/unit/mcpInitialized.test.ts` + `tests/unit/mcpGatewayErrors.test.ts`；`m50-protocol-boundary` 机检 |
+| 判据 | `tests/unit/protocolBoundary.test.ts` + `tests/unit/mcpInitialized.test.ts` + `tests/unit/mcpGatewayErrors.test.ts`；`m50-protocol-boundary` 机检 |
 
 ### M51 模型适配器收敛（ToolCallIdAllocator） ✅
 
@@ -789,7 +789,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | llamaCpp 修正 | `done:true` 终止外层循环并 cancel body；Ollama arguments/name 走共享收窄 |
 | 帧解析收口 | `geminiModel` 裸 JSON.parse → `SseFrames.parse` |
 | 路由健康回退 | `modelRouter` 非重试错误与已取消 signal 停止遍历 |
-| 判据 | `tests/unit/toolCallIdAllocator.test.ts` + `tests/contract/adapterToolIds.test.ts`（两步同工具 + 台账开启全适配器矩阵）；`m51-tool-call-ids` 机检 |
+| 判据 | `tests/unit/toolCallIdAllocator.test.ts` + `tests/unit/adapterToolIds.test.ts`（两步同工具 + 台账开启全适配器矩阵）；`m51-tool-call-ids` 机检 |
 
 ### M52 安全边界二轮（SSRF / 注入 / 诚实标记） ✅
 
@@ -803,7 +803,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 路径/原型 | 附件 containment 断言；`sketchWriteTool` `Object.hasOwn`；manifest.name 过 safeName；快照 restore 遏制；ledger sep 边界 |
 | 诚实标记 | TaintAttestation 无验证器报问题码；disclosurePack 补 `signatureChecked`；EnvelopeSignature 校验 alg；TSA nonce 闭环 + 响应上限 + OCSP unknown 如实 |
 | 其它 | delegationTrustRegistry 坏条目 fail-closed；guardianApproval 去 g 旗标；secretRedactor 短键全遮 |
-| 判据 | `tests/unit/ipAddress.v6tail.test.ts` + `tests/contract/shellPolicyBypass.test.ts` + `tests/contract/verifierHonesty.test.ts`；`m52-security-hardening` 机检 |
+| 判据 | `tests/unit/ipAddress.v6tail.test.ts` + `tests/unit/shellPolicyBypass.test.ts` + `tests/unit/verifierHonesty.test.ts`；`m52-security-hardening` 机检 |
 
 ### M53 核心正确性收敛（单一真源清偿） ✅
 
@@ -818,7 +818,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 基元校验 | `retry` 入参 RangeError；`toolRoundSanitizer` 邻接构造；`circuitBreaker` 半开迟成功忽略；`jsonlBoundedLog` maxEntries；`arrayAt` 按 length 判界 |
 | 收编 | 四处手写 containment → WorkspaceGuard；diff 游走抽共享；两份 `loadDatabaseSync` → 共享加载器；manifest 读取器统一 |
 | 杂项 | `sessionRecorder.indexer` 隔离；`agent.replay` 逐事件隔离；模型链复用；`configRebase` 补 lsp/identity；`pluginWorkerSupervisor` exitPromise 重建；playwright 启动泄漏；longHorizon catch 加日志 |
-| 判据 | `tests/unit/retryInput.test.ts` + `tests/contract/mergedConfigRevalidate.test.ts` + `tests/property/toolRoundSanitizer.property.test.ts`；`m53-core-convergence` 机检 |
+| 判据 | `tests/unit/retryInput.test.ts` + `tests/unit/mergedConfigRevalidate.test.ts` + `tests/property/toolRoundSanitizer.property.test.ts`；`m53-core-convergence` 机检 |
 
 ### M54 深度测试装置（压力/极限/边界三线） ✅
 

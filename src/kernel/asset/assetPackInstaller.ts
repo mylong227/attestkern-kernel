@@ -400,7 +400,9 @@ export class AssetPackInstaller implements AssetPackPort {
             arg1:
               String(ErrorMessage.of(err)) +
               (failedRemovals.length > 0
-                ? `；补偿撤销失败：${failedRemovals.join('；')}`
+                ? KernelTexts.get('assetPackInstaller.record.error.2', {
+                    arg0: failedRemovals.join('；'),
+                  })
                 : ''),
           }),
         );
