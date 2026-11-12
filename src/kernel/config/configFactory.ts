@@ -26,6 +26,8 @@ import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdent
 
 import { configBuilder } from './configBuilder.ts';
 import { ConfigToolRegistry } from './configToolRegistry.ts';
+import { CachedToolPort } from '../adapters/tool/cachedToolPort.ts';
+import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
 import { BuiltinDefaults } from '../util/builtinDefaults.ts';
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -535,7 +537,21 @@ export class ConfigFactory {
     // M22 插件切片：挂在**裸注册表**上（注册-只读视图），未开启即 undefined。
     const pluginStack =
       wired.registry === undefined ? undefined : PluginStackAssembler.assemble(partial, wired.registry);
-    return { tools: wired.port, registry: wired.registry, pluginStack };
+    // M56 确定性读缓存：toolCache.enabled 才包装饰器（失效锚点 = 协调器写代次；
+    // 白名单默认读族，审批语义不变——缓存层在审批门之后的注册表出口）。
+    let tools: ToolPort = wired.port;
+    if (partial.toolCache?.enabled === true && typeof partial.workspaceRoot === 'string') {
+      tools = new CachedToolPort(
+        wired.port,
+        () => WorkspaceFileCoordinator.of(partial.workspaceRoot as string).generation,
+        {
+          ...(partial.toolCache.maxEntries !== undefined
+            ? { maxEntries: partial.toolCache.maxEntries }
+            : {}),
+        },
+      );
+    }
+    return { tools, registry: wired.registry, pluginStack };
   }
 
   /**

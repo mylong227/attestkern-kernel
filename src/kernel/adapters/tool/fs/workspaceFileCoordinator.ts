@@ -125,6 +125,11 @@ export class WorkspaceFileCoordinator {
   private readonly limits: CoordinatorLimits;
   /** 累计写次数。 */
   private writes = 0;
+  /**
+   * 工作区写代次（M56）：每次写临界区**任务成功**后 +1（任务抛错不 bump——失败写没有
+   * 改变工作区事实）。确定性读缓存的失效锚点：generation 变了 ⇒ 全部缓存条目作废。
+   */
+  private generationCounter = 0;
   /** 累计等待次数。 */
   private waits = 0;
 
@@ -307,7 +312,10 @@ export class WorkspaceFileCoordinator {
       const lock = await this.acquireProcessLock(absolute, options.signal);
       try {
         this.writes += 1;
-        return await task(new FileWriteLeaseHandle(absolute, lock));
+        const result = await task(new FileWriteLeaseHandle(absolute, lock));
+        // M56：任务成功（未抛）⇒ 工作区事实已变 ⇒ 代次推进（缓存全量失效锚点）。
+        this.generationCounter += 1;
+        return result;
       } finally {
         lock.release();
       }
@@ -343,7 +351,10 @@ export class WorkspaceFileCoordinator {
         leases.set(path, new FileWriteLeaseHandle(path, lock));
       }
       this.writes += 1;
-      return await task(leases);
+      const result = await task(leases);
+      // M56：批量写任务成功 ⇒ 代次推进（与 withWrite 同锚点语义）。
+      this.generationCounter += 1;
+      return result;
     } finally {
       for (const lock of [...process].reverse()) lock.release();
       for (const release of [...local].reverse()) release();
@@ -354,6 +365,14 @@ export class WorkspaceFileCoordinator {
    * 观测快照（诊断用）。
    * @returns 锁/读/写计数。
    */
+  /**
+   * 当前工作区写代次（M56）：只读观测；CachedToolPort 的失效锚点。
+   * @returns 单调递增计数（无写发生时恒定）。
+   */
+  public get generation(): number {
+    return this.generationCounter;
+  }
+
   public stats(): WorkspaceFileCoordinatorStats {
     return {
       locks: this.locks.stats(),
