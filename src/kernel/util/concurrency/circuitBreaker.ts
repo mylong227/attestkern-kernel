@@ -88,6 +88,10 @@ export class CircuitBreaker {
   private halfOpenInFlight = 0;
   /** 半开已成功的探测数。 */
   private halfOpenSuccesses = 0;
+  /** 探测代次（open→half-open 每次翻转递增）：跨代次的迟到结果一律作废
+   * （2026-11-13 二轮审查 P2：冷却翻转后旧探测的迟到成功会被当新探测计成功——
+   * halfOpenMaxProbes=1 时零真探测即闭合）。 */
+  private probeGeneration = 0;
 
   /**
    * @param name 熔断器名（用于错误信息与上报定位）。
@@ -165,6 +169,8 @@ export class CircuitBreaker {
   public recordFailure(): void {
     if (this.state === 'half-open') {
       this.halfOpenInFlight = Math.max(0, this.halfOpenInFlight - 1);
+      // 失败 ⇒ 重新开路并推进探测代次（本代在途结果作废，见 execute 的记账代次检查）。
+      this.probeGeneration += 1;
       this.transition('open');
       return;
     }
@@ -194,8 +200,15 @@ export class CircuitBreaker {
       });
     }
     try {
+      const generation = this.probeGeneration;
       const result = await fn();
-      this.recordSuccess();
+      // 2026-11-13 二轮审查 P2：记账带代次——探测慢于冷却窗口时，迟到结果属于已作废的
+      // 上一代，不得计入新代（halfOpenMaxProbes=1 下零真探测即闭合的竞态）。
+      if (generation === this.probeGeneration) {
+        this.recordSuccess();
+      } else if (this.state === 'half-open') {
+        this.releaseHalfOpenSlot();
+      }
       return result;
     } catch (error) {
       // 用户取消不是模型健康度信号（2026-10-03 修，审计 D6）：AbortError 是调用方取消/
@@ -257,6 +270,9 @@ export class CircuitBreaker {
       return;
     }
     if (this.now() - this.openedAt >= this.openMs) {
+      // 2026-11-13 二轮审查 P2：进入新一代探测——上一代在途结果全部作废
+      //（迟到成功不得被当新探测计成功，halfOpenMaxProbes=1 时零真探测即闭合）。
+      this.probeGeneration += 1;
       this.transition('half-open');
     }
   }

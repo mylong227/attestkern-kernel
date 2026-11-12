@@ -218,6 +218,9 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     let snapshot: PromotionLedgerEntry | undefined;
     JsonlLines.forEach(this.path!, (raw) => {
       if (raw.trim() === '') return;
+      // 2026-11-13 二轮审查 P1：撕裂自愈标记必须与 load() 同口径跳过（第二个读者
+      // 不跳会让 verify()/rollback 永久红——正是 M48 要消灭的形态）。
+      if (DurableJsonlAppender.isTombstone(raw)) return;
       let entry: PromotionLedgerEntry;
       try {
         entry = JSON.parse(raw) as PromotionLedgerEntry;
@@ -248,6 +251,8 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     try {
       JsonlLines.forEach(this.path, (raw) => {
         if (failure !== undefined || raw.trim() === '') return;
+        // 撕裂自愈标记与 load() 同口径跳过（二轮审查 P1）。
+        if (DurableJsonlAppender.isTombstone(raw)) return;
         let entry: PromotionLedgerEntry;
         try {
           entry = JSON.parse(raw) as PromotionLedgerEntry;
@@ -363,6 +368,8 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     const all: PromotionLedgerEntry[] = [];
     JsonlLines.forEach(this.path, (raw) => {
       if (raw.trim() === '') return;
+      // 撕裂自愈标记与 load() 同口径跳过（二轮审查 P1），不得当业务条目返回。
+      if (DurableJsonlAppender.isTombstone(raw)) return;
       try {
         all.push(JSON.parse(raw) as PromotionLedgerEntry);
       } catch {
@@ -570,6 +577,13 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     }
     this.count = count;
     this.lastHashValue = prev;
+    // 2026-11-13 二轮审查 P2：记录载入时刻文件大小——resyncIfGrew 据此判定「另一进程
+    // 追加过」，避免每次 emit 全量重放（O(n²) 性能悬崖）。
+    try {
+      this.loadedSize = statSync(path).size;
+    } catch {
+      this.loadedSize = -1;
+    }
     if (failure !== undefined) {
       this.broken = failure;
     }

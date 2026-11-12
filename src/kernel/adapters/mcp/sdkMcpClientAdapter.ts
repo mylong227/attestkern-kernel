@@ -39,6 +39,7 @@ import { McpContentBlocks } from '../../../protocols/mcp/mcpContentBlocks.ts';
 import { CtaRequestContext } from '../../security/ctaRequestContext.ts';
 import { log } from '../../util/logger.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 
 /** 客户端适配器选项。 */
 export interface SdkMcpClientOptions {
@@ -88,6 +89,13 @@ export class SdkMcpClientAdapter implements McpClientPort {
 
   /** 通知名：服务端工具列表变化（SDK 常量缺省时用字面量兜底）。 */
   private static readonly TOOLS_LIST_CHANGED = 'notifications/tools/list_changed';
+
+  /** SDK 错误码：请求超时（连接健康，工具慢——2026-11-13 二轮审查 P1 重打标记的依据）。 */
+  private static readonly SDK_REQUEST_TIMEOUT = 'REQUEST_TIMEOUT';
+  /** SDK 错误码：未连接（启动失败/传输断开——同样不判传输死亡以外的语义）。 */
+  private static readonly SDK_NOT_CONNECTED = 'NOT_CONNECTED';
+  /** SDK 错误码：连接关闭（真正的传输死亡，保守分类触发重连）。 */
+  private static readonly SDK_CONNECTION_CLOSED = 'CONNECTION_CLOSED';
 
   /** 工具列表变化监听（`onToolsChanged` 注册；通知到达时触发）。 */
   private toolsChanged: (() => void) | undefined;
@@ -304,7 +312,26 @@ export class SdkMcpClientAdapter implements McpClientPort {
     if (this.closed) {
       throw new Error(KernelTexts.get('sdkMcpClientAdapter.request.error.1'));
     }
-    return await call();
+    try {
+      return await call();
+    } catch (error) {
+      // 2026-11-13 二轮审查 P1（M50 闭环）：SDK 错误必须在**适配器边界**重打机读标记
+      // ——SDK 2.4 的超时 reject 是 `SdkError("REQUEST_TIMEOUT")`（code 为字符串，与本仓
+      // 两个常量都不匹配），网关的分类会把它当传输死亡杀子进程：长超时工具每次都被掐断，
+      // 正是 M50 声称修掉的病理。此处按 SDK 错误码转译为本仓机读标记。
+      const code = (error as { code?: unknown }).code;
+      if (
+        code === SdkMcpClientAdapter.SDK_REQUEST_TIMEOUT ||
+        code === SdkMcpClientAdapter.SDK_NOT_CONNECTED
+      ) {
+        throw Object.assign(new Error(ErrorMessage.of(error)), { code: McpProtocol.CODE_TIMEOUT });
+      }
+      if (code === SdkMcpClientAdapter.SDK_CONNECTION_CLOSED) {
+        // 真正的连接死亡：保持无标记（网关保守分类为传输失败，触发重连）。
+        throw error;
+      }
+      throw error;
+    }
   }
 
   /**

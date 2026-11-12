@@ -1,6 +1,7 @@
 /**
- * 回合级取消语义（M49 取消语义完整性）：
- *  A. 会话取消后 signal-忽略型模型的回合不再产出「完成」结果（回合起点/步边界断言生效）；
+ * 回合级取消语义（M49 取消语义完整性，确定性版）：
+ *  A. signal-忽略型模型在取消后完成当前步 ⇒ **步边界断言**必须拦截（M49 接线的本体验证），
+ *     回合以 CancelledError 拒绝——绝不产出「完成」结果；
  *  B. 门禁在取消时抛出的 CancelledError 原样透传——不伪造 policy-denial 审计、不补录失败 tool_result。
  */
 import assert from 'node:assert/strict';
@@ -23,21 +24,25 @@ process.env.OMNI_REPO_MAP = '0';
 
 const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-cancel-'));
 
-/** 忽略 signal 的模型（本地/mock 形态）：每个请求返回一个工具调用，文本永不收敛。 */
+const toolCallOutput = (): ModelOutput =>
+  ({
+    text: '',
+    toolCalls: [{ id: `call-${String(Math.random())}`, name: 'shell.run', arguments: { cmd: 'echo hi' } }],
+    finishReason: 'tool_calls',
+    usageTokens: 10,
+  }) as unknown as ModelOutput;
+
+/** signal-忽略型模型（本地/mock 形态）：每步都返回工具调用，从不收敛。 */
 class SignalIgnoringModel implements ModelPort {
   public readonly name = 'signal-ignoring';
-  private count = 0;
+  /** 首步挂起时长（毫秒）：给取消留出确定性落点。 */
+  public constructor(private readonly firstStepDelayMs: number = 0) {}
 
   public async generate(_request: ModelRequest): Promise<ModelOutput> {
-    this.count += 1;
-    return {
-      text: '',
-      toolCalls: [
-        { id: `call-${String(this.count)}`, name: 'shell.run', arguments: { cmd: 'echo hi' } },
-      ],
-      finishReason: 'tool_calls',
-      usageTokens: 10,
-    } as unknown as ModelOutput;
+    if (this.firstStepDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, this.firstStepDelayMs));
+    }
+    return toolCallOutput();
   }
 }
 
@@ -50,7 +55,7 @@ const buildAgent = (
 ): Agent => {
   const config = ConfigFactory.build({
     workspaceRoot: WS_ROOT,
-    maxSteps: 5,
+    maxSteps: 20,
     model,
     storage,
     tools,
@@ -61,26 +66,37 @@ const buildAgent = (
   return new Agent(Runtime.createRuntime(config));
 };
 
-test('回合取消：Stop 后 signal-忽略型模型不再产出「完成」回合', async () => {
+test('回合取消：signal-忽略型模型完成当前步后，步边界断言拦截（不产出「完成」回合）', async () => {
+  let toolExecutions = 0;
   const agent = buildAgent(
     new MemoryStorage(),
-    new SignalIgnoringModel(),
+    // 首步挂 120ms：取消（50ms 时发出）确定性落在**回合进行中**。
+    new SignalIgnoringModel(120),
     {
       name: 'slow-tools',
       list: () => [{ name: 'shell.run', description: 'run', parameters: { type: 'object', properties: {} } }],
-      execute: async (c) => ({ callId: c.id, ok: true, output: 'ok' }),
+      execute: async (c) => {
+        toolExecutions += 1;
+        return { callId: c.id, ok: true, output: 'ok' };
+      },
     },
     new AutoApproval(),
     new PassthroughSandbox(),
   );
   const sessionId = 'sess-cancel-turn';
   const runPromise = agent.runTask('keep going', undefined, undefined, sessionId);
-  // 第一步工具启动后取消会话（回合仍在跑）。
   await new Promise((resolve) => setTimeout(resolve, 50));
   agent.cancelCurrentRun('user', sessionId);
-  const result = await runPromise;
-  // 2026-11-11 修复点复活验证：回合不得报告「正常完成且收敛」。
-  assert.notEqual(result.aborted, false, 'cancelled turn must be reported as aborted');
+  // 2026-11-12 M49 接线的本体验证：模型无视 signal 完成第一步后，**步边界断言**
+  // 必须把回合拦下（assertNotAborted ⇒ CancelledError ⇒ runTask 拒绝）。
+  // 删除 agent.ts 的 signal 接线（context.signal 恒 undefined）本测试必红。
+  await assert.rejects(
+    () => runPromise,
+    (error: unknown) => error instanceof CancelledError,
+  );
+  // 取消发出（50ms）之后不得再有新工具执行（首步工具可能在取消前已执行 1 次）。
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  assert.ok(toolExecutions <= 1, `no tool execution after cancel: ${String(toolExecutions)}`);
 });
 
 test('门禁取消透传：取消在审批门内发生时不伪造 policy-denial 审计', async () => {
@@ -88,7 +104,6 @@ test('门禁取消透传：取消在审批门内发生时不伪造 policy-denial
   const cancelledApproval: ApprovalPort = {
     name: 'cancelled-approval',
     decide: async () => {
-      // 审批等待中会话被 Stop 的形态：门禁以结构化取消表达中止。
       throw new CancelledError('user');
     },
   };
@@ -107,19 +122,17 @@ test('门禁取消透传：取消在审批门内发生时不伪造 policy-denial
     cancelledApproval,
     new PassthroughSandbox(),
   );
-  const sessionId = 'sess-cancel-gate';
-  const runPromise = agent.runTask('try', undefined, undefined, sessionId).then(
-    (result) => ({ kind: 'result' as const, result }),
-    (error: unknown) => ({ kind: 'error' as const, error }),
-  );
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  agent.cancelCurrentRun('user', sessionId);
-  const outcome = await runPromise;
-  // 回合以取消收尾（结果 aborted 或抛 CancelledError——绝不伪装成 policy-denial 工具失败）。
+  const outcome = await agent
+    .runTask('try', undefined, undefined, 'sess-cancel-gate')
+    .then(
+      (result) => ({ kind: 'result' as const, result }),
+      (error: unknown) => ({ kind: 'error' as const, error: error as { name?: string } }),
+    );
+  // 门禁取消必须以取消形态出回合（结果 aborted 或抛 CancelledError——绝不伪装工具失败）。
   if (outcome.kind === 'result') {
-    assert.notEqual(outcome.result.aborted, false);
+    assert.equal(outcome.result.aborted, true);
   } else {
-    assert.equal((outcome.error as { name?: string }).name, 'CancelledError');
+    assert.equal(outcome.error.name, 'CancelledError');
   }
   // 工具从未执行。
   assert.equal(executed, false);

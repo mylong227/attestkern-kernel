@@ -127,15 +127,25 @@ export class DurableJsonlAppender {
     const fd = openSync(this.path, 'r');
     let lastNewline = -1;
     try {
-      // 从尾部向前扫最后一个 `\n`（只读尾部一小窗，避免整读大账本）。
-      const window = Buffer.alloc(Math.min(size, 4096));
-      const start = size - window.length;
-      const read = readSync(fd, window, 0, window.length, start);
-      for (let i = read - 1; i >= 0; i -= 1) {
-        if (window[i] === 0x0a) {
-          lastNewline = start + i;
-          break;
+      // 从尾部向前扫最后一个 `\n`：**扩展窗口**（首窗 4 KiB，找不到就倍增前扩）——
+      // 2026-11-13 二轮审查 P1：固定 4096 窗口在「合法长行被撕裂」时 lastNewline
+      // 停在 -1，截断到 0 会把**整本账**销毁（回执 payload / 遥测 metrics / 快照
+      // 全技能表都轻松超 4 KiB）。倍增扫到 BOF：只有真无换行的文件才 keep=0。
+      let windowBytes = 4096;
+      for (;;) {
+        const window = Buffer.alloc(Math.min(size, windowBytes));
+        const start = size - window.length;
+        const read = readSync(fd, window, 0, window.length, start);
+        for (let i = read - 1; i >= 0; i -= 1) {
+          if (window[i] === 0x0a) {
+            lastNewline = start + i;
+            break;
+          }
         }
+        if (lastNewline >= 0 || start <= 0) {
+          break; // 找到换行，或已扫到文件头（真·全文件无换行）。
+        }
+        windowBytes *= 4;
       }
     } finally {
       closeSync(fd);

@@ -18,6 +18,7 @@
  */
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { createInterface } from 'node:readline';
+import { log } from '../../util/logger.ts';
 import { McpServer, type McpServerOptions } from '../../../protocols/mcp/mcpServer.ts';
 import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import { LineTransport } from '../../transport/lineTransport.ts';
@@ -252,7 +253,20 @@ export class McpServeRunner {
         readline.on('line', onLine);
       },
       (line) => process.stdout.write(`${line}\n`),
+      // 2026-11-13 二轮审查 P2：EOF 接线——宿主关闭 stdin 即服务生命周期结束
+      //（stdio 服务端契约）；旧实现 EOF 后进程静默滞留，挂起请求等满超时窗口。
+      (onClose) => {
+        if (process.stdin.readable) {
+          process.stdin.on('end', onClose);
+          process.stdin.on('close', onClose);
+        }
+      },
     );
+    transport.setOnAllClientsGone?.(() => {
+      log.info('mcp.serve.eof', {});
+      // stdio 服务端：对端死了就收场（挂起请求随进程退出被终结，不需要逐个结算）。
+      process.exit(0);
+    });
     new McpServer({
       transport,
       tools: normalized.fallbackTools ?? normalized.tools,

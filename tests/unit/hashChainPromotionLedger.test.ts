@@ -161,14 +161,29 @@ test('S3 重启续链：新进程构造后 seq 续接、链完整', () => {
   assert.strictEqual(second.verify().ok, true);
 });
 
-test('S3 载入容错：截断/非 JSON 行 ⇒ verify 红且定位（不静默重置历史）', () => {
+test('S3 载入容错：撕裂残行自愈（tombstone）而哈希断链仍红（不静默重置历史）', () => {
   const dir = workspace();
   const ledger = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
   ledger.snapshotBefore([skillOf('a')]);
   const file = join(dir, 'ledger.jsonl');
+  // 2026-11-12 M48 语义更新：**非 JSON 残行** = 掉电撕裂 ⇒ DurableJsonlAppender 自愈为
+  // tombstone（如实记账后跳过），verify 不再永久红——这正是 M48 要消灭的「砖死」形态。
   writeFileSync(file, readFileSync(file, 'utf8') + '{"broken": tru', 'utf8');
   const reloaded = new HashChainPromotionLedger({ dir, now: FIXED_NOW });
-  assert.strictEqual(reloaded.verify().ok, false, '截断文件必须判红（不得静默丢弃）');
+  assert.strictEqual(reloaded.verify().ok, true, 'torn tail must self-heal via tombstone');
+  // 对照：**完整 JSON 但哈希断链**（篡改/删中间条目）仍必须红——自愈只针对行完整性。
+  const dir3 = workspace();
+  const ledger3 = new HashChainPromotionLedger({ dir: dir3, now: FIXED_NOW });
+  ledger3.snapshotBefore([skillOf('b')]);
+  ledger3.append({ name: 'mid', source: 'evolution' });
+  ledger3.snapshotBefore([skillOf('c')]);
+  const chainFile = join(dir3, 'ledger.jsonl');
+  const chainLines = readFileSync(chainFile, 'utf8').split('\n').filter((line) => line !== '');
+  assert.equal(chainLines.length, 3);
+  // 删中间一条完整行 ⇒ 第三条的前驱指针指向被删条目 ⇒ 断链红。
+  writeFileSync(chainFile, [chainLines[0] ?? '', chainLines[2] ?? ''].join('\n') + '\n', 'utf8');
+  const tampered = new HashChainPromotionLedger({ dir: dir3, now: FIXED_NOW });
+  assert.strictEqual(tampered.verify().ok, false, 'chain break must stay red');
 });
 
 test('S3 观测行接线：spec 声明的 evolution.ledger.appended / .rollback 如实发出（声明必须接线）', () => {

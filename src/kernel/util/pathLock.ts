@@ -94,13 +94,16 @@ export class PathLock {
   }
 
   /**
-   * 释放锁（幂等；只删自己的锁）。
+   * 释放锁（幂等；只删**本机本进程**自己的锁）。
+   *
+   * 2026-11-13 二轮审查 P2：release 此前只比 pid——跨主机共享目录上 PID 回收会让
+   * 另一台主机的无关进程持有相同 pid，release 会误删**别人的活锁**；host 一并比对。
    * @returns 无返回值。
    */
   public release(): void {
     const holder = this.readHolder();
-    if (holder !== undefined && holder.pid !== process.pid) {
-      return; // 已被他人接管：不越权删除。
+    if (holder !== undefined && (holder.pid !== process.pid || holder.host !== hostname())) {
+      return; // 已被他人（或他机同名 pid）接管：不越权删除。
     }
     this.remove();
   }
@@ -170,7 +173,14 @@ export class PathLock {
     } catch {
       return true; // 文件已消失（竞态）：视为陈旧，让调用方重试创建。
     }
-    if (holder.host !== hostname() || holder.pid <= 0) {
+    // 2026-11-13 二轮审查 P2：半截写入（持锁进程死在 openSync(wx) 与 writeSync 之间）的
+    // 哨兵（pid=-1）此前要等满 6h 年龄上限才能接管——违背「崩溃一次不永久锁死」。
+    // 空文件/不可解析内容不可能属于活写者：立即判定陈旧。
+    if (holder.pid <= 0) {
+      return true;
+    }
+    // 只有同主机才能用 PID 判活：跨主机时 PID 无意义（可能是完全无关的进程）。
+    if (holder.host !== hostname()) {
       return false;
     }
     return !PathLock.isAlive(holder.pid);

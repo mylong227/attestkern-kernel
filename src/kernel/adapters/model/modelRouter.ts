@@ -10,6 +10,7 @@ import { ArrayAt } from '../../util/arrayAt.ts';
 import type { ModelRouterOptions } from '../../../contracts/ports/model/modelRouterOptions.ts';
 import { Ucb1Bandit } from '../../util/concurrency/ucb1Bandit.ts';
 import { KernelTexts } from '../../util/kernelTexts.ts';
+import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 
 export type { RouterEntry } from '../../../contracts/ports/model/routerEntry.ts';
 export type { RouterStrategy } from '../../../contracts/ports/model/routerStrategy.ts';
@@ -199,10 +200,18 @@ export class ModelRouter implements ModelPort {
 
   /**
    * 错误是否非重试型（换一条 entry 也无意义）。
+   *
+   * 2026-11-13 二轮审查 P2：**优先认 `ModelCallError.retryable`**（已封策的单一真源：
+   * retryability 分类在 ModelCallError 构造处集中判定）——status 启发式只兜底外族错误。
+   * 旧实现从 status 重新手推同一规则（第二份手写必漂移），包装过的 4xx（无 status）
+   * 会被全条目重试烧钱。
    * @param error 模型调用抛出的错误。
-   * @returns 非重试为 true（4xx 除 429/408/409；其它一律保守视为可换路重试）。
+   * @returns 非重试为 true。
    */
   private static isNonRetryable(error: unknown): boolean {
+    if (error instanceof ModelCallError) {
+      return error.retryable !== true;
+    }
     const status = (error as { status?: unknown }).status;
     if (typeof status !== 'number') return false;
     return status >= 400 && status < 500 && status !== 429 && status !== 408 && status !== 409;

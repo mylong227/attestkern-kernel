@@ -163,6 +163,13 @@ export class ShellCommandParser {
         state.buffer += ch;
         continue;
       }
+      // 2026-11-13 二轮审查 P2：`&` 处于重定向复合符（`2>&1` / `&>` / `>&`）内不是分隔符
+      // ——否则每个良性 Windows `2>&1` 都会造出幽灵程序（`1`、`>`）把 allowlist 档
+      // 打成全拒绝。重定向字符相邻的 `&` 直接进 buffer（重定向语义已由 hasRedirection 承载）。
+      if (parenDepth === 0 && ch === '&' && (command.charAt(i - 1) === '>' || command.charAt(i + 1) === '>')) {
+        state.buffer += ch;
+        continue;
+      }
       if (parenDepth === 0 && this.isSeparator(command, i, ch)) {
         const closed = this.finishSegment(state, false);
         if (typeof closed === 'string') {

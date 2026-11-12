@@ -370,7 +370,6 @@ export class AssetPackInstaller implements AssetPackPort {
     installed: readonly string[],
   ): number | undefined {
     let first: number | undefined;
-    const recorded: string[] = [];
     for (const name of installed) {
       const item = prepared.find((p) => p.entry.name === name);
       let seq: number | undefined;
@@ -383,22 +382,31 @@ export class AssetPackInstaller implements AssetPackPort {
           action: 'pack-install',
         });
       } catch (err) {
-        // 2026-11-12 审计 P1（M53）：入账失败 ⇒ 补偿撤销本轮全部已入册资产（含已记过账的
-        // ——账与册必须同生死，「装了没账」的半截状态正是 S3 要防的形态），再原样上抛。
+        // 2026-11-12 审计 P1（M53）：入账失败 ⇒ 补偿撤销本轮全部已入册资产——账与册
+        // 必须同生死，「装了没账」的半截状态正是 S3 要防的形态。
+        // 2026-11-13 二轮审查 P2：补偿循环自身必须守卫——remove 失败不能中断剩余补偿、
+        // 也不能吞掉原始 err；补偿失败的资产如实进错误消息（不静默丢上下文）。
+        const failedRemovals: string[] = [];
         for (const done of installed) {
-          this.registry.remove(done);
+          try {
+            this.registry.remove(done);
+          } catch (removeErr) {
+            failedRemovals.push(`${done}: ${ErrorMessage.of(removeErr)}`);
+          }
         }
         throw new Error(
           KernelTexts.get('assetPackInstaller.record.error.1', {
             arg0: String(name),
-            arg1: String(ErrorMessage.of(err)),
+            arg1:
+              String(ErrorMessage.of(err)) +
+              (failedRemovals.length > 0
+                ? `；补偿撤销失败：${failedRemovals.join('；')}`
+                : ''),
           }),
         );
       }
       if (seq !== undefined && first === undefined) first = seq;
-      recorded.push(name);
     }
-    void recorded;
     return first;
   }
 

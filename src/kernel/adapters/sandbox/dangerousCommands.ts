@@ -93,7 +93,8 @@ export class DangerousCommands {
     // 2026-11-12 审计 P2（M52）：补管道邻接折叠（`a| sh` 旧实现不折叠 ⇒ 短语 `|sh` 漏检）。
     // 语义边界：TS 侧比 Rust 共享真源**更严**（多拦不漏拦，安全侧偏差）；跨仓对账只锁
     // patterns/flagSets 表，normalize 的此差异已在 docs/BOUNDARY.md 登记。
-    return collapsed.replace(/ \| /g, '|').replace(/\s*\|\s*/g, '|');
+    // 2026-11-13 二轮审查 P3：单个 `\s*\|\s*` 折叠已覆盖 ` | `（双 replace 冗余删）。
+    return collapsed.replace(/\s*\|\s*/g, '|');
   }
 
   /**

@@ -57,6 +57,31 @@ test('DurableJsonlAppender：整文件都是残行（无换行）→ 全量截�
   assert.equal(lines[1], '{"ok":1}');
 });
 
+test('DurableJsonlAppender：撕裂长行（>4KiB 尾窗）→ 只丢残行、完好历史保留（二轮审查 P1 回归）', async () => {
+  const root = await workspace();
+  const path = join(root, 'long-line.jsonl');
+  // 100 条完好短行 + 一条 16 KiB 的合法长行（尾窗 4096 看不到任何历史换行之外的东西之外
+  // 的场景被修复前会 truncate 到 0 销毁整本账）。
+  const appender = new DurableJsonlAppender(path);
+  for (let i = 0; i < 100; i += 1) {
+    appender.appendSync(JSON.stringify({ n: i }));
+  }
+  const longLine = JSON.stringify({ big: 'x'.repeat(16 * 1024) });
+  appender.appendSync(longLine);
+  const healthy = await readFile(path, 'utf8');
+  await writeFile(path, healthy.slice(0, -40), 'utf8'); // 长行被撕掉尾部 40 字节。
+  const healed = new DurableJsonlAppender(path);
+  const report = healed.appendSync('{"final":true}');
+  assert.equal(report.repaired, true);
+  const lines = healed.readSync();
+  const tombstones = lines.filter((line) => DurableJsonlAppender.isTombstone(line)).length;
+  // 二轮修复前：4096 尾窗无换行 ⇒ truncate(0) 销毁全部 101 行。
+  assert.equal(tombstones, 1, 'exactly one tombstone replaces the torn long line');
+  assert.ok(lines.length >= 102, `history must survive: ${String(lines.length)} lines`);
+  assert.equal(JSON.parse(lines[0] ?? '{}').n, 0, 'first record intact');
+  assert.equal(lines.at(-1), '{"final":true}');
+});
+
 test('DurableJsonlAppender：读三分类——ENOENT 为空账、EBUSY 类错误上抛、正常读出行', async () => {
   const root = await workspace();
   const missing = new DurableJsonlAppender(join(root, 'absent.jsonl'));
