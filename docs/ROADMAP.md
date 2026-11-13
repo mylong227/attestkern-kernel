@@ -103,6 +103,7 @@
 | M56 确定性读缓存（workspace generation + CachedToolPort） | ✅ done | 8 h | m56-deterministic-cache |
 | M57 回合成本信封（turnCostEnvelopeUsd） | ✅ done | 6 h | m57-turn-envelope |
 | M58 审计时间线（timeline.html 自包含交付） | ✅ done | 6 h | m58-audit-timeline |
+| M59 能力数据流防火墙（CapFlow，CaMeL 式结构化来源追踪） | ⏳ open | 10 h | m59-capflow |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -879,6 +880,22 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 选项 | exportAuditBundle 第 5 参 `{ timeline?: boolean }` ⇒ 结果附 timelineHtml |
 | 判据 | `tests/unit/auditTimelineHtml.test.ts`（含转义防注入用例）+ `m58-audit-timeline` 机检 |
 
+### M59 能力数据流防火墙（CapFlow，CaMeL 式结构化来源追踪）⏳
+
+**目标**：把 SEC-03 `ProvenanceTracker` 的「字符串片段匹配下限」（自述会漏会误报、默认关）
+升级为**调用级结构化能力数据流**：工具结果按来源信任级授能力（会话级累积），声明式策略
+对「来源 → sink」组合裁决（deny/shadow）；模型对内容的任何改写/编码无法绕过来源标记。
+前沿依据与诚实边界：[PLAN-2026-11-R4.md](PLAN-2026-11-R4.md)。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| contracts | `SourceCapability` / `CapFlowRule` / `CapFlowDecision` / 端口 |
+| ledger | `CapabilityLedger`：`ToolOutputTrust.fromToolName` → external/unknown ⇒ `untrusted-external`，file/memory ⇒ `untrusted-content`，local 不授 |
+| policy | 默认 `defaults/capflow-policy.json`（external→mutating→deny）；`policyPath` 可覆盖；Shape 校验 fail-closed |
+| 集成 | `runToolCall` 执行前 assess（enforce 拒 `CAPFLOW_DENIED` / shadow 留证）+ 执行成功后 observe |
+| 配置 | `capflow: { mode }`（off 缺省 / shadow / enforce；resolver 未知值抛错） |
+| 判据 | `tests/unit/capflow.test.ts` + `tests/unit/capflowWiring.test.ts` + `m59-capflow` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1059,6 +1076,7 @@ headless 示例只经公开入口。
 | `m55-kernel-sentinel` | auto | KernelSentinel 六分区 fail-soft + diagnostics() 接线 + 判据 | `src/kernel/bootstrap/kernelSentinel.ts` + `omniKernel.ts` + `src/contracts/ports/composition/kernelHealth.ts` + `tests/unit/kernelSentinel.test.ts` |
 | `m56-deterministic-cache` | auto | generation 计数 + CachedToolPort 白名单/LRU/失效 + config 透传 + 判据 | `workspaceFileCoordinator.ts` + `src/kernel/adapters/tool/cachedToolPort.ts` + `configFieldSpecs.ts` + `tests/unit/cachedToolPort.test.ts` |
 | `m57-turn-envelope` | auto | 回合基线差分 + postStep 超限停 + 事件留痕 + 判据 | `src/kernel/core/loop/turnCostEnvelope.ts` + `turnRunner.ts` + `configError.ts` + `tests/unit/turnCostEnvelope.test.ts` |
+| `m59-capflow` | auto | 能力 ledger（tier 授能力矩阵）+ 声明式策略（fail-closed 加载 + external→mutating 默认 deny）+ 执行前 assess（enforce/shadow）+ 装配接线 + 判据 | `src/contracts/ports/security/capflow.ts` + `src/kernel/security/capabilityLedger.ts` + `src/kernel/security/capflowPolicy.ts` + `defaults/capflow-policy.json` + `stepToolExecutor.ts` + `tests/unit/capflow.test.ts` + `tests/unit/capflowWiring.test.ts` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |

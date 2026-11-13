@@ -2268,6 +2268,33 @@ const GATES = {
       };
     },
   },
+  'm59-capflow': {
+    title: 'M59 能力数据流防火墙（CapFlow，CaMeL 式结构化来源追踪）',
+    run() {
+      const contracts = read('src/contracts/ports/security/capflow.ts');
+      const ledger = read('src/kernel/security/capabilityLedger.ts');
+      const policy = read('src/kernel/security/capflowPolicy.ts');
+      const defaultsJson = read('defaults/capflow-policy.json');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const unit = read('tests/unit/capflow.test.ts');
+      const wiring = read('tests/unit/capflowWiring.test.ts');
+      return {
+        ok: contracts.includes('SourceCapability')
+          && contracts.includes('CapFlowDecision')
+          && ledger.includes('CapabilityLedger')
+          && ledger.includes('untrusted-external')
+          && ledger.includes('ToolOutputTrust')
+          && policy.includes('CapFlowPolicy')
+          && policy.includes('capflow-policy.json')
+          && defaultsJson.includes('untrusted-external')
+          && executor.includes('CAPFLOW_DENIED')
+          && executor.includes('capflow')
+          && unit.includes('CapabilityLedger')
+          && wiring.includes('CAPFLOW_DENIED'),
+        detail: 'tier 授能力 ledger + 声明式策略（fail-closed 加载 + external→mutating 默认 deny）+ 执行前 assess（enforce/shadow）+ 装配接线',
+      };
+    },
+  },
 };
 
 /**
