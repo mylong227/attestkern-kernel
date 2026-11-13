@@ -1,0 +1,55 @@
+
+/**
+ * 来源能力枚举（M59 CapFlow）：由工具来源信任级（`ToolOutputTrust`）推导的**会话级能力**。
+ *
+ * - `untrusted-external`：外部网络类工具（web_fetch/web_search/mcp_ 前缀等）与未登记工具的
+ *   结果——注入攻击的标准入口；
+ * - `untrusted-content`：文件/记忆类工具的结果——内容可能含外部污染或用户之外的第二事实源。
+ */
+export type SourceCapability = 'untrusted-external' | 'untrusted-content';
+
+/** 策略动作（v1 落地 deny；require-approval 枚举预留——升级路径见 PLAN-2026-11-R4 §2.1）。 */
+export type CapFlowAction = 'deny' | 'require-approval';
+
+/** 一条声明式规则：来源能力命中 + sink 工具命中 ⇒ 动作。 */
+export interface CapFlowRule {
+  /** 来源能力（规则命中的必要条件之一）。 */
+  readonly source: SourceCapability;
+  /** sink 工具名集合（精确名；`mcp_` 前缀按前缀通配）。 */
+  readonly sinks: readonly string[];
+  /** 命中动作。 */
+  readonly action: CapFlowAction;
+}
+
+/** 一次评估的结论（机读；拒绝时 detail 含规则 id 与来源集）。 */
+export interface CapFlowDecision {
+  /** true = 策略要求拦截（enforce 档拒绝；shadow 档留证放行）。 */
+  readonly blocked: boolean;
+  /** 命中的规则 id（命中时必填）。 */
+  readonly ruleId?: string | undefined;
+  /** 命中的来源能力。 */
+  readonly source?: SourceCapability | undefined;
+  /** 人读细节（已脱敏）。 */
+  readonly detail?: string | undefined;
+}
+
+/** 评估入参（执行器在一切门禁之前调用）。 */
+export interface CapFlowAssessInput {
+  /** 待执行工具名。 */
+  readonly name: string;
+}
+
+/**
+ * CapFlow 评估端口：执行前查询「当前来源能力集 × 该工具」的策略裁决；执行成功后回授观察。
+ *
+ * 实现纪律（见 kernel/security/capflowPolicy.ts / capabilityLedger.ts）：
+ * - 评估必须**纯同步只读**（在一切 await 门禁之前）；
+ * - observe 只增不减（能力跨回合累积——会话事实源）；
+ * - 实现不得抛错（assess 内部 fail-soft：策略实现异常按放行 + 告警处理，诊断不崩执行）。
+ */
+export interface CapFlowPort {
+  /** 执行前评估。 */
+  assess(input: CapFlowAssessInput): CapFlowDecision;
+  /** 工具执行成功后回授（按来源信任级授能力）。 */
+  observe(toolName: string): void;
+}

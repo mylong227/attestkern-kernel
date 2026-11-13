@@ -42,6 +42,7 @@ import { RuntimeFlags } from './runtimeFlags.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { log } from '../util/logger.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
+import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 
 /** 快照 id 去重窗口（只需覆盖「同一批无新观测的连续放行」；超限 FIFO 淘汰防内存滞留）。 */
 const MAX_WRITTEN_SNAPSHOTS = 256;
@@ -108,6 +109,8 @@ export class StepToolExecutor {
   private readonly approvalDigests = new Map<string, string>();
   /** approval 审计记录生产者。 */
   private readonly approvalAuditor: StepApprovalAuditor;
+  /** 能力数据流防火墙（M59，可选）。 */
+  private readonly capflow: CapFlowPort | undefined;
 
   /**
    * @param deps 单步依赖契约（此处消费门禁相关字段：gate / approvals / sandbox / escalation /
@@ -134,6 +137,8 @@ export class StepToolExecutor {
       promptInjectionGuardWeakPolicy: deps.promptInjectionGuardWeakPolicy,
       promptInjectionGuardThresholds: deps.promptInjectionGuardThresholds,
     });
+    /** 能力数据流防火墙（M59，可选）：undefined = off（零行为变更）。 */
+    this.capflow = deps.capflow;
     this.audit =
       deps.auditRecords === true ? AuditRecorder.fromSink(deps.recorder) : undefined;
     this.conformalEvidence = deps.conformalEvidence;
@@ -294,6 +299,40 @@ export class StepToolExecutor {
     }
     const reason = HarnessTexts.runtime('provenanceGuardReject');
     log.warn('tool.provenance.blocked', { tool: call.name, callId: call.id });
+    this.stager.stage(call.id, {
+      kind: 'toolCall',
+      run: () =>
+        this.deps.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
+    });
+    this.stager.stage(call.id, {
+      kind: 'toolResult',
+      run: () => this.deps.recorder.toolResult(call.id, false, undefined, reason),
+    });
+    return true;
+  }
+
+  /**
+   * 能力数据流评估（M59）：enforce 命中 ⇒ staged 配对拒绝（CAPFLOW_DENIED）并返回 true；
+   * shadow 命中 ⇒ log 留证并放行；未命中/异常 ⇒ 放行。
+   * @param call 待执行调用。
+   * @returns 已拒绝为 true（调用方直接返回 false，不再走后续门禁）。
+   */
+  private assessCapflow(call: ToolCall): boolean {
+    let decision;
+    try {
+      decision = this.capflow?.assess({ name: call.name });
+    } catch (error) {
+      log.warn('tool.capflow.assess_failed', { tool: call.name, error: String(error) });
+      return false;
+    }
+    if (decision === undefined || !decision.blocked) {
+      if (decision?.ruleId !== undefined) {
+        log.warn('tool.capflow.shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
+      }
+      return false;
+    }
+    const reason = HarnessTexts.runtime('capflowDenied', { detail: decision.detail ?? decision.ruleId ?? '' });
+    log.warn('tool.capflow.blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
     this.stager.stage(call.id, {
       kind: 'toolCall',
       run: () =>
@@ -542,6 +581,12 @@ export class StepToolExecutor {
     }
     // SEC-03：不可信来源片段进入写类工具参数 ⇒ enforce 时 fail-closed（shadow 只记录）。
     if (this.blockedByProvenance(call)) return false;
+    // M59 能力数据流防火墙：结构层来源裁决先于一切门禁（enforce 拒 / shadow 留证放行）。
+    // fail-soft：assess 实现异常按放行处理（告警留痕），诊断不崩执行——不可判定的闸门
+    // 不能假装拦住了，花费上界由既有防线（注入护栏/片段层/审批）兜底。
+    if (this.capflow !== undefined) {
+      if (this.assessCapflow(call)) return false;
+    }
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
     const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage, context.delegationTrust, context.delegationRevocations);
     if (delegationDenial !== undefined) return this.rejectWithPairing(call, StepDelegationGate.messageOf(delegationDenial, call.name), delegationDenial);
@@ -634,6 +679,8 @@ export class StepToolExecutor {
       const nativeOutcome = await this.runNativeIfEquivalent(call, executionContext, hookContext);
       if (nativeOutcome !== undefined) {
         this.effects.finish(effectId, nativeOutcome);
+        // M59：native 路径成功同样回授来源能力（与 JS 路径同锚点语义）。
+        this.capflow?.observe(call.name);
         return nativeOutcome;
       }
       const result = await this.execution.execute(call, executionContext);
@@ -641,6 +688,10 @@ export class StepToolExecutor {
       // M45 校准观测：真实执行结果入校准集（parse-error / 门禁拒绝 / 委托拒绝等
       // 结构性路径在更早分支返回，不经过这里——口径与 AutonomyCalibrator 头注一致）。
       this.deps.calibration?.observeCall(call, result.ok ? 0 : 1);
+      // M59：执行成功 ⇒ 按来源信任级授能力（结构性事实源；失败不授——没有新事实进上下文）。
+      if (result.ok) {
+        this.capflow?.observe(call.name);
+      }
       // 先记录真实结果、再跑 post 钩子（2026-10-01 审计，与 native 路径对齐）：
       // 写类/副作用类工具走到这里时**副作用已经落地**（文件已写、命令已跑）；
       // 若 post 钩子抛错走下方 catch，模型会看到「工具执行异常」并以过时假设重试，

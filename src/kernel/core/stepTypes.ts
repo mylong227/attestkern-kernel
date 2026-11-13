@@ -1,4 +1,5 @@
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
+import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
@@ -214,6 +215,11 @@ export interface StepRunnerDeps {
   readonly effectJournal?: EffectJournal | undefined;
   /** 单次授权台账（可选；auditRecords 开启时由 Agent 注入）。 */
   readonly authorizationLedger?: AuthorizationLedger | undefined;
+  /**
+   * 能力数据流防火墙（M59，可选）：执行前 assess（enforce 拒 / shadow 留证）+
+   * 执行成功后 observe（按来源信任级授能力）；缺省 undefined = off（零行为变更）。
+   */
+  readonly capflow?: CapFlowPort | undefined;
 }
 
 /** 单步结果类型：产出了文本 / 发起了工具调用 / 空响应。 */

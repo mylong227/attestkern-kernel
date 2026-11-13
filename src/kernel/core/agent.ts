@@ -36,6 +36,9 @@ import { HarnessTexts } from '../util/harnessTexts.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import { LoopGuard } from './loop/loopGuard.ts';
 import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
+import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
+import { CapabilityLedger } from '../security/capabilityLedger.ts';
+import { CapFlowPolicy } from '../security/capflowPolicy.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
 import { Id } from '../util/id.ts';
@@ -95,6 +98,11 @@ export class Agent implements AgentPort {
   private readonly longHorizon: LongHorizonCoordinator;
   /** 委托调用预算（每个 Agent 一份；无 token 时 undefined）。 */
   private readonly delegationUsage: DelegationUsage | undefined;
+  /**
+   * 能力数据流防火墙（M59，每个 Agent 一份台账 + 一份策略）：`capflow.mode` 配置且非 off
+   * 时构造；off/未配置为 undefined（零行为变更）。台账跨回合累积（会话事实源）。
+   */
+  private readonly capflowAssessor: CapFlowPort | undefined;
 
   public constructor(
     /** 运行时组合根：提供模型、工具、审批、沙箱、存储、事件总线等全部依赖。 */
@@ -130,6 +138,18 @@ export class Agent implements AgentPort {
               ? { maxCalls: runtime.config.delegation.authority.maxCalls }
               : {}),
           });
+    // M59 能力数据流防火墙：capflow.mode 配置且非 off 才构造（台账 + 策略一起）；
+    // 策略文件（默认 defaults/capflow-policy.json 或 policyPath）不合 Schema 构造即抛
+    // ——fail-closed 在启动期暴露，绝不静默回落宽松策略。
+    const capflowMode = runtime.config.capflow?.mode;
+    if (capflowMode !== undefined && capflowMode !== 'off') {
+      const ledger = new CapabilityLedger();
+      this.capflowAssessor = new CapFlowPolicy(
+        capflowMode,
+        runtime.config.capflow?.policyPath,
+        ledger,
+      );
+    }
   }
 
   /**
@@ -575,6 +595,10 @@ export class Agent implements AgentPort {
   ): TurnRunner {
     const step = new StepRunner({
       model: this.runtime.model,
+      // M59 能力数据流防火墙：Agent 持有的 assessor（off/未配置为 undefined，零行为变更）。
+      // 归 StepRunnerDeps——执行器在审批门之前读它（放错进 TurnRunner 字面量的教训见
+      // PLAN-2026-11-R4 实施记录：spread 透传绕过了 TS 超属性检查，机检后才暴露）。
+      ...(this.capflowAssessor !== undefined ? { capflow: this.capflowAssessor } : {}),
       tools: this.runtime.tools,
       approvals: this.runtime.approvals,
       sandbox: this.runtime.sandbox,

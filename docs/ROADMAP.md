@@ -103,7 +103,7 @@
 | M56 确定性读缓存（workspace generation + CachedToolPort） | ✅ done | 8 h | m56-deterministic-cache |
 | M57 回合成本信封（turnCostEnvelopeUsd） | ✅ done | 6 h | m57-turn-envelope |
 | M58 审计时间线（timeline.html 自包含交付） | ✅ done | 6 h | m58-audit-timeline |
-| M59 能力数据流防火墙（CapFlow，CaMeL 式结构化来源追踪） | ⏳ open | 10 h | m59-capflow |
+| M59 能力数据流防火墙（CapFlow，CaMeL 式结构化来源追踪） | ✅ done | 10 h | m59-capflow |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -880,7 +880,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 选项 | exportAuditBundle 第 5 参 `{ timeline?: boolean }` ⇒ 结果附 timelineHtml |
 | 判据 | `tests/unit/auditTimelineHtml.test.ts`（含转义防注入用例）+ `m58-audit-timeline` 机检 |
 
-### M59 能力数据流防火墙（CapFlow，CaMeL 式结构化来源追踪）⏳
+### M59 能力数据流防火墙（CapFlow，CaMeL 式结构化来源追踪）✅
 
 **目标**：把 SEC-03 `ProvenanceTracker` 的「字符串片段匹配下限」（自述会漏会误报、默认关）
 升级为**调用级结构化能力数据流**：工具结果按来源信任级授能力（会话级累积），声明式策略
@@ -1092,6 +1092,7 @@ headless 示例只经公开入口。
 
 | 日期 | 判据 | 证据 |
 | ---- | ---- | ---- |
+| 2026-11-14 | m59-capflow | 提交（本 commit）：CapabilityLedger（tier 授能力矩阵）+ CapFlowPolicy（声明式 fail-closed 加载 + external→mutating 默认 deny + mcp_ 前缀通配）+ runToolCall 执行前 assess（enforce 拒 CAPFLOW_DENIED / shadow 留证）+ observe 回授 + config capflow.mode；判据 capflow.test(5)/capflowWiring.test(3)——含 enforce 端到端拒绝与 shadow/off 零行为 |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |

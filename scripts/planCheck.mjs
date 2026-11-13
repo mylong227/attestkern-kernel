@@ -254,7 +254,8 @@ const GATES = {
       let lines = 0;
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
       // 2026-11-12（M48-M53 账本基建与五线收敛净 +1.0K）：158,000 → 160,000。
-      return { ok: lines <= 160_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      // 2026-11-14（M55-M59 能力批次净 +1.2K）：160,000 → 162,000。
+      return { ok: lines <= 162_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {

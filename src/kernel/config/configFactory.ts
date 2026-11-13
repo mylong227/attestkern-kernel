@@ -137,6 +137,8 @@ export class ConfigFactory {
       turnTokenBudget: partial.turnTokenBudget,
       // M57 回合成本信封（USD/回合）：基线差分读数来自 costBudget 计量桥端口。
       turnCostEnvelopeUsd: partial.turnCostEnvelopeUsd,
+      // M59 能力数据流防火墙：模式与策略路径声明式透传（Agent 构造期 fail-closed 校验）。
+      capflow: partial.capflow,
       reasoning: partial.reasoning,
       model,
       // M19-c：备用模型透传（声明未接线教训同款——此前 stepRunner 消费此字段却无任何装配点）。

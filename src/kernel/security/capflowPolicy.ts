@@ -1,0 +1,169 @@
+import { readFileSync } from 'node:fs';
+import type { CapFlowAction, CapFlowDecision, SourceCapability } from '../../contracts/ports/security/capflow.ts';
+import type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
+import { EnforcementModeResolver } from './enforcementModeResolver.ts';
+import { Shape } from '../util/shapeGuard.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
+
+/** 默认策略文件名（`defaults/capflow-policy.json`；加载器为 `BuiltinDefaults`）。 */
+const DEFAULT_POLICY_FILE = 'capflow-policy';
+
+/** 策略文档 Shape（声明式校验：不合 Schema 构造即抛，绝不静默回落宽松）。 */
+const POLICY_SHAPE = Shape.objectOf({
+  version: Shape.literal(1),
+  rules: Shape.arrayOf(
+    Shape.objectOf({
+      source: Shape.literal('untrusted-external', 'untrusted-content'),
+      sinks: Shape.arrayOf(Shape.matching(/^[A-Za-z0-9_.-]{1,80}$/u)),
+      action: Shape.literal('deny', 'require-approval'),
+    }),
+  ),
+  defaultAction: Shape.literal('deny', 'allow'),
+});
+
+/** 单条策略的运行期形状（校验后收窄）。 */
+interface LoadedRule {
+  readonly source: SourceCapability;
+  readonly sinks: readonly string[];
+  readonly action: CapFlowAction;
+}
+
+/** sink 工具名前缀通配：`mcp_` 开头的插件/外部服务工具命中任意 `mcp_` 前缀 sink 规则。 */
+const MCP_PREFIX = 'mcp_';
+
+/**
+ * CapFlow 策略与评估器（M59）：声明式「来源能力 → sink 工具 → 动作」裁决表。
+ *
+ * ## 三条纪律
+ *
+ * 1. **fail-closed 加载**：默认表（`defaults/capflow-policy.json`）或自定义文件不合
+ *    Shape（version/枚举/形状）⇒ 构造即抛——绝不静默回落宽松策略；
+ * 2. **评估纯同步只读**：首条命中规则生效（source ∈ 会话能力集 且 toolName ∈ sinks）；
+ *    `mcp_` 前缀工具命中任何 `mcp_` 前缀 sink 规则；未命中 ⇒ defaultAction；
+ * 3. **模式语义**（`EnforcementModeResolver` 同源）：`off` 恒放行零成本；
+ *    `shadow` 命中只留证放行（`blocked:false` + ruleId——调用方据 ruleId 记录证据）；
+ *    `enforce` 命中即 `blocked:true`。
+ *
+ * require-approval 动作 v1 按 deny 落地（枚举预留升级路径，见 PLAN-2026-11-R4 §2.1）。
+ */
+export class CapFlowPolicy {
+  /** 已校验规则（加载序）。 */
+  private readonly rules: readonly LoadedRule[];
+  /** 未命中规则时的兜底动作。 */
+  private readonly fallback: CapFlowAction;
+  /** 生效模式。 */
+  private readonly mode: EnforcementMode;
+  /** 规则 id 计数（规则无显式 id ⇒ 生成 `rule-<序号>`；评估结果引用之）。 */
+  private readonly ids = new WeakMap<LoadedRule, string>();
+  /** 已生成 id 数（WeakMap 无 size；id 序号独立计数）。 */
+  private idCount = 0;
+
+  /**
+   * @param mode 生效模式（off/shadow/enforce；未知字符串由 resolver 抛错——fail-closed）。
+   * @param policyPath 自定义策略文件路径（可选；缺省用 `defaults/capflow-policy.json`）。
+   * @param ledger 当前会话能力台账（评估的来源事实源）。
+   * @throws Error 策略文件缺失/非法 JSON/不合 Shape 时抛出（fail-closed）。
+   */
+  public constructor(
+    mode: EnforcementMode,
+    policyPath: string | undefined,
+    private readonly ledger: { readonly caps: () => readonly SourceCapability[]; readonly observe: (toolName: string) => void },
+  ) {
+    this.mode = EnforcementModeResolver.modeOf(mode);
+    const raw: unknown =
+      policyPath !== undefined
+        ? JSON.parse(readFileSync(policyPath, 'utf8'))
+        : JSON.parse(
+            readFileSync(
+              new URL(`../../../defaults/${DEFAULT_POLICY_FILE}.json`, import.meta.url),
+              'utf8',
+            ),
+          );
+    const checked = POLICY_SHAPE(raw);
+    if (!checked) {
+      throw new Error(KernelTexts.get('capflowPolicy.constructor.error.1'));
+    }
+    const doc = raw as {
+      rules: readonly { source: SourceCapability; sinks: readonly string[]; action: CapFlowAction }[];
+      defaultAction: CapFlowAction;
+    };
+    this.rules = doc.rules.map((rule) => ({ source: rule.source, sinks: [...rule.sinks], action: rule.action }));
+    this.fallback = doc.defaultAction;
+  }
+
+  /**
+   * 工具执行成功后回授（委托台账授能力——CapFlowPort 全量实现）。
+   * @param toolName 工具名。
+   * @returns 无返回值。
+   */
+  public observe(toolName: string): void {
+    this.ledger.observe(toolName);
+  }
+
+  /**
+   * 执行前评估（纯同步只读）。
+   * @param input 待执行工具名。
+   * @returns 决策（off 恒放行；shadow 命中留证放行；enforce 命中拦截）。
+   */
+  public assess(input: { readonly name: string }): CapFlowDecision {
+    if (this.mode === 'off') {
+      return { blocked: false };
+    }
+    const caps = new Set(this.ledger.caps());
+    for (const rule of this.rules) {
+      if (!caps.has(rule.source) || !CapFlowPolicy.sinkMatches(rule.sinks, input.name)) {
+        continue;
+      }
+      const ruleId = this.idOf(rule);
+      const blocked = this.mode === 'enforce' && rule.action === 'deny';
+      return {
+        blocked,
+        ruleId,
+        source: rule.source,
+        detail: KernelTexts.get('capflowPolicy.assess.hit', {
+          arg0: ruleId,
+          arg1: rule.source,
+          arg2: String(this.mode),
+        }),
+      };
+    }
+    if (this.fallback === 'deny') {
+      return {
+        blocked: this.mode === 'enforce',
+        ruleId: 'default',
+        detail: KernelTexts.get('capflowPolicy.assess.defaultDeny'),
+      };
+    }
+    return { blocked: false };
+  }
+
+  /**
+   * sink 匹配：精确名相等，或（规则 sink 与工具名均为 `mcp_` 前缀时）前缀通配。
+   * @param sinks 规则 sink 集合。
+   * @param toolName 待执行工具名。
+   * @returns 命中为 true。
+   */
+  private static sinkMatches(sinks: readonly string[], toolName: string): boolean {
+    for (const sink of sinks) {
+      if (sink === toolName) {
+        return true;
+      }
+      if (sink.startsWith(MCP_PREFIX) && toolName.startsWith(MCP_PREFIX)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** 规则 id（首次访问时按规则对象生成稳定序号）。 */
+  private idOf(rule: LoadedRule): string {
+    const hit = this.ids.get(rule);
+    if (hit !== undefined) {
+      return hit;
+    }
+    this.idCount += 1;
+    const id = `rule-${String(this.idCount)}`;
+    this.ids.set(rule, id);
+    return id;
+  }
+}
