@@ -78,6 +78,8 @@ export class OmniKernel {
   private readonly events: EventPort;
   /** close 的幂等缓存。 */
   private closed: Promise<void> | undefined;
+  /** 内核哨兵（M55，惰性单例）：随内核构造一次，uptimeMs = 内核存活时长。 */
+  private sentinel: KernelSentinel | undefined;
 
   public constructor(parts: OmniKernelParts) {
     this.workspaceRoot = parts.workspaceRoot;
@@ -561,8 +563,34 @@ export class OmniKernel {
    * @returns 机读健康报告（含人读 summary）。
    */
   public diagnostics(): KernelHealthReport {
-    const sentinel = new KernelSentinel({ kernel: this });
-    return sentinel.report();
+    // 哨兵实例随内核构造一次（uptimeMs = 内核存活时长，而非本次调用瞬间——二轮自查）；
+    // budgetSnapshot 从 budgetDegrade 只读端口桥出（有 costBudget 计量才有 spentUsd 读数；
+    // remaining/exceeded 由 limitUsd 推导——端口不重复暴露）。读取器用箭头函数捕获
+    // runtime 引用（对象字面量 getter 的 this 不指向内核实例）。
+    const runtime = this.runtime;
+    this.sentinel ??= new KernelSentinel({
+      kernel: this,
+      ...(runtime.budgetDegrade !== undefined
+        ? {
+            budgetSnapshot: {
+              get spentUsd(): number | undefined {
+                return runtime.budgetDegrade?.spentUsd;
+              },
+              get remainingUsd(): number | undefined {
+                const spent = runtime.budgetDegrade?.spentUsd;
+                const limit = runtime.budgetDegrade?.limitUsd;
+                return spent === undefined || limit === undefined ? undefined : limit - spent;
+              },
+              get exceeded(): boolean {
+                const spent = runtime.budgetDegrade?.spentUsd;
+                const limit = runtime.budgetDegrade?.limitUsd;
+                return spent !== undefined && limit !== undefined && spent >= limit;
+              },
+            },
+          }
+        : {}),
+    });
+    return this.sentinel.report();
   }
 
   public close(): Promise<void> {

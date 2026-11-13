@@ -27,7 +27,7 @@ import type { OmniKernel } from './omniKernel.ts';
 export interface KernelSentinelInput {
   readonly kernel: OmniKernel;
   /** 预算快照注入缝（M57 回合信封装配后提供；缺省只报配置面）。 */
-  readonly budgetSnapshot?: { readonly spentUsd: number; readonly remainingUsd: number; readonly exceeded: boolean } | undefined;
+  readonly budgetSnapshot?: { readonly spentUsd: number | undefined; readonly remainingUsd: number | undefined; readonly exceeded: boolean | undefined } | undefined;
 }
 
 /** 单分区探测结论（内部形状）。 */

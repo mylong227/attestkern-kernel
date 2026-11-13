@@ -201,6 +201,9 @@ export class TurnRunner {
     // 而平白跑一次 turn-end 验证。重置移到回合**起点**：每回合的 diff 只描述本回合的写入；
     // `closeTurn` 里的重置保留（收尾即释放共享实例，与事件语义一致）。
     this.turnDiff?.reset(context.sessionId);
+    // M57 回合成本信封：回合起点建立基线（**必须**在此调用——旧实现 begin() 零调用点，
+    // 基线永不建立 ⇒ exceeded() 恒 false，整个信封是死代码；二轮自查 P0）。
+    this.turnCostEnvelope?.begin();
     const workflow = await this.prepareWorkflow();
     // 标记回合起点：finalText 只认本回合产出的 assistant，避免 resume 时串到历史答案（#OBS-10）。
     this.recorder.markTurnStart();

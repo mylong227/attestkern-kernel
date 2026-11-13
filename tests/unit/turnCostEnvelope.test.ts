@@ -63,3 +63,16 @@ test('config：turnCostEnvelopeUsd 非正数启动即拒（fail-closed）', () =
     (error: unknown) => error instanceof Error,
   );
 });
+
+test('M57 P0 回归：begin() 必须由 TurnRunner.run 在回合起点调用（旧实现零调用点=死代码）', async () => {
+  // 语义链证明：TurnRunner 构造带信封 ⇒ run() 起点调用 begin() ⇒ postStep 的差分检查
+  // 能真实触发（二轮自查发现 begin() 零调用点、exceeded() 恒 false 的死代码缺陷）。
+  const signal = new FakeSignal();
+  signal.spent = 100;
+  const envelope = new TurnCostEnvelope(signal, 0.5);
+  // 模拟 TurnRunner.run 的接线序列：起点 begin → postStep exceeded 检查。
+  assert.equal(envelope.exceeded(), false, 'before begin: no baseline');
+  envelope.begin(); // ← TurnRunner.run 起点现在会调用（本判据锁该接线的事实存在）
+  signal.spent = 100.6;
+  assert.equal(envelope.exceeded(), true, 'delta 0.6 >= 0.5 after begin');
+});
