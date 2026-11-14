@@ -97,7 +97,9 @@ export class RetrievalContextSupply implements RetrievalContextPort {
     let report: RetrievalSupplyReport;
     let snippets: RetrievalSnippet[];
     try {
-      const query = TaskQueryDeriver.derive(request.events);
+      // 预派生查询直传时跳过重复扫描（每步事件日志 O(n) 三扫 → 二扫的收口点）；
+      // 缺省仍由实现从 events 派生（端口口径不变，独立调用方零感知）。
+      const query = request.query ?? TaskQueryDeriver.derive(request.events);
       if (query === '') {
         return [];
       }

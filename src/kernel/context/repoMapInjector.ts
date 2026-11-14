@@ -43,17 +43,19 @@ export class RepoMapInjector {
   /**
    * 构建本轮 repo-map 上下文。
    * @param events 会话事件流（推导查询文本）。
+   * @param query 预派生查询（可选）：调用方已用共享派生器算过时直传（单遍合并，M60 批次收口）；
+   *   缺省由本类从 events 派生（口径不变）。
    * @returns repo-map 文本；未启用/无查询/任务形状不匹配/失败时为 null。
    */
-  public async build(events: readonly SessionEvent[]): Promise<string | null> {
+  public async build(events: readonly SessionEvent[], query?: string): Promise<string | null> {
     if (this.options.workspaceRoot === undefined || this.options.enabled === false) {
       return null;
     }
-    const query = RepoMapInjector.deriveQueryText(events);
-    if (query === '' || !RepoMapInjector.shouldBuild(query)) {
+    const derived = query ?? RepoMapInjector.deriveQueryText(events);
+    if (derived === '' || !RepoMapInjector.shouldBuild(derived)) {
       return null;
     }
-    return this.contextOf(query);
+    return this.contextOf(derived);
   }
 
   /**

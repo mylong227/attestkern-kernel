@@ -6,6 +6,7 @@ import { ContextShapers } from '../context/contextShapers.ts';
 import { ContextPrefixMeter } from '../context/contextPrefixMeter.ts';
 import { RepoMapInjector } from '../context/repoMapInjector.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
+import { TaskQueryDeriver } from '../context/taskQueryDeriver.ts';
 import { ProjectInstructions } from '../context/projectInstructions.ts';
 import type { CompactionState } from '../context/contextCompactor.ts';
 import type { RequestOverhead } from '../context/contextCompactor.ts';
@@ -100,15 +101,18 @@ export class StepContextBuilder {
     const events = this.deps.recorder.allEvents();
     // 常驻指令（静态）放头部，构成稳定前缀缓存锚点；读取失败 fail-closed（返回空）。
     const frontFragments = await this.projectInstructionFragments();
+    // 查询派生单遍化（M60 批次收口）：本方法内 repo-map 与检索供给共享一次派生
+    // （此前各扫一遍事件日志；effectiveTools 是另一调用时点，见该方法内注释）。
+    const taskQuery = TaskQueryDeriver.derive(events);
     // U2：repo-map 是逐轮变化的动态段（查询派生），先计算、后置于消息尾部——见方法 JSDoc 排序说明。
-    // 查询推导 / 任务形状闸 / 混合检索 / 降档统一由 RepoMapInjector 负责；失败 fail-closed 返回 null。
-    const repoMap = await this.repoMap.build(events);
+    // 任务形状闸 / 混合检索 / 降档统一由 RepoMapInjector 负责；失败 fail-closed 返回 null。
+    const repoMap = await this.repoMap.build(events, taskQuery);
     // M60 检索供给：推入式会话历史片段（off ⇒ deps 缺省 undefined ⇒ 本段整体跳过，字节级不变）。
     // 守卫扫描/预算裁剪/降档/审计留证由 RetrievalContextSupply 负责；此处只负责并入唯一尾消息。
     const retrievalSnippets =
       this.deps.retrievalContext === undefined
         ? []
-        : await this.deps.retrievalContext.supply({ events });
+        : await this.deps.retrievalContext.supply({ events, query: taskQuery });
     const retrievalText = RetrievalContextSupply.renderTail(retrievalSnippets);
     // M63 降档阶梯：第 2 级（shapers 激进裁剪）与第 3 级（强制压缩）随降档启用；
     // 缺省两级全关 = 当前行为快照（等价判据钉住）。第 1 级（供给减半 + repo-map degrade）

@@ -181,6 +181,26 @@ test('m60-retrieval-context: 审计回调 fail-soft——回调抛错不连累�
   );
 });
 
+test('m60-retrieval-context: 预派生查询直传——跳过事件扫描，后端收到同一查询口径', async () => {
+  // 单遍合并（M60 批次收口）：调用方共享派生时直传 query；假后端捕获实参验证口径一致。
+  const seen: string[] = [];
+  const capture = (hits: readonly RetrievalHit[]): RetrievalPort =>
+    ({
+      name: 'fake',
+      index: () => {},
+      search: (query: string, limit: number) => {
+        seen.push(query);
+        return [...hits].sort((a, b) => b.score - a.score).slice(0, limit);
+      },
+    }) as unknown as RetrievalPort;
+  const events = [userEvent('事件里的任务')];
+  const supply = makeSupply(capture([hit('d1', 1.0, '片段')]));
+  await supply.supply({ events, query: '预派生的任务' });
+  assert.deepEqual(seen, ['预派生的任务']); // 直传 query 生效，未再从事件派生
+  await supply.supply({ events }); // 缺省仍从事件派生（口径不变）
+  assert.equal(seen[1], '事件里的任务');
+});
+
 test('m60-retrieval-context: resolve 白名单复核——非法 mode fail-closed 回落出厂 off', () => {
   assert.equal(
     RetrievalContextConfigValidator.resolve({ mode: 'bogus' as 'bm25' }).mode,
