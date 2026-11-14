@@ -20,6 +20,7 @@ import type {
   SessionsHealthDetail,
   TelemetryHealthDetail,
 } from '../../contracts/ports/composition/kernelHealth.ts';
+import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
@@ -30,6 +31,8 @@ export interface KernelSentinelInput {
   readonly kernel: OmniKernel;
   /** 预算快照注入缝（M57 回合信封装配后提供；缺省只报配置面）。 */
   readonly budgetSnapshot?: { readonly spentUsd: number | undefined; readonly remainingUsd: number | undefined; readonly exceeded: boolean | undefined } | undefined;
+  /** 上下文缓存读数注入缝（M64；缺省 context 分区不呈现缓存读数——absent）。 */
+  readonly cacheReadout?: (() => ContextCacheReadout | undefined) | undefined;
 }
 
 /** 单分区探测结论（内部形状）。 */
@@ -179,16 +182,21 @@ export class KernelSentinel {
   }
 
   /**
-   * context 分区（M61）：语义召回诚实标记——requested（配置/env）与 active（嵌入端口在位）
-   * 分开呈现；requested && !active ⇒ degraded + `SEMANTIC_RECALL_DEGRADED`（BM25-only 降档，
-   * 不静默假装语义在位）。absent ≠ degraded：没请求语义召回不是病。
+   * context 分区（M61 引入，M64 扩展）：语义召回诚实标记 + prompt cache 读数。
+   * requested（配置/env）与 active（嵌入端口在位）分开呈现；requested && !active ⇒
+   * degraded + `SEMANTIC_RECALL_DEGRADED`（BM25-only 降档，不静默假装语义在位）。
+   * 缓存读数为 detail 级信息（absent ≠ degraded：没有观测不是病）。
    */
   private contextSection(): SectionResult {
     const requested = SemanticRecallConfigValidator.requested(
       this.input.kernel.config.semanticRecall,
     );
     const active = this.input.kernel.runtime.embedding !== undefined;
-    const detail: ContextHealthDetail = { semanticRecall: { requested, active } };
+    const cache = this.input.cacheReadout?.();
+    const detail: ContextHealthDetail = {
+      semanticRecall: { requested, active },
+      ...(cache !== undefined ? { cache } : {}),
+    };
     if (requested && !active) {
       return {
         status: 'degraded',
@@ -201,7 +209,7 @@ export class KernelSentinel {
         detail,
       };
     }
-    if (!requested && !active) {
+    if (!requested && !active && cache === undefined) {
       return { status: 'absent', problems: [], detail };
     }
     return { status: 'ok', problems: [], detail };

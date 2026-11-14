@@ -80,6 +80,13 @@ export interface SandboxHealthDetail extends Record<string, unknown> {
 export interface ContextHealthDetail extends Record<string, unknown> {
   /** 语义召回：requested=配置/env 请求；active=嵌入端口实际在位。requested&&!active ⇒ SEMANTIC_RECALL_DEGRADED。 */
   readonly semanticRecall: { readonly requested: boolean; readonly active: boolean };
+  /** 最近一次 prompt cache 读数（M64；从未观测为缺省——absent ≠ degraded）。 */
+  readonly cache?: {
+    readonly recordedAtMs: number;
+    readonly prefixReuseRatio?: number | undefined;
+    readonly promptTokens?: number | undefined;
+    readonly cachedPromptTokens?: number | undefined;
+  } | undefined;
 }
 
 /** 内核哨兵健康报告（`kernel.diagnostics()` 的返回值）。 */

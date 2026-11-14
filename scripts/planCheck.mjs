@@ -2394,6 +2394,32 @@ const GATES = {
       };
     },
   },
+  'm64-prompt-cache-evidence': {
+    title: 'M64 prompt cache 一等公民（内核级读数台账 + 哨兵 context 分区呈现）',
+    run() {
+      const readout = read('src/contracts/ports/composition/contextCacheReadout.ts');
+      const ledger = read('src/kernel/observability/contextCacheReadoutLedger.ts');
+      const runtime = read('src/kernel/composition/runtime.ts');
+      const turnRunner = read('src/kernel/core/turnRunner.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      const sentinel = read('src/kernel/bootstrap/kernelSentinel.ts');
+      const omniKernel = read('src/kernel/bootstrap/omniKernel.ts');
+      const unit = read('tests/unit/contextCacheReadout.test.ts');
+      return {
+        ok: readout.includes('ContextCacheReadout')
+          && readout.includes('ContextCacheReadoutStore')
+          && ledger.includes('ContextCacheReadoutLedger')
+          && runtime.includes('ContextCacheReadoutLedger')
+          && turnRunner.includes('contextReadoutOf')
+          && agent.includes('contextCacheReadout?.record')
+          && sentinel.includes('cacheReadout')
+          && sentinel.includes('cache')
+          && omniKernel.includes('cacheReadout: () => runtime.contextCacheReadout?.latest()')
+          && unit.includes('m64-prompt-cache-evidence'),
+        detail: '契约（单槽台账）+ Runtime 装配 + TurnRunner 读数组装 + Agent 收尾记录 + 哨兵 context 分区 cache 字段（absent≠degraded）+ 判据同行',
+      };
+    },
+  },
 };
 
 /**

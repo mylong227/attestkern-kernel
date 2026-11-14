@@ -594,6 +594,10 @@ export class OmniKernel {
             },
           }
         : {}),
+      // M64 prompt cache 读数桥：runtime 台账的 latest()（Agent 回合收尾写入；无观测时 undefined）。
+      ...(runtime.contextCacheReadout !== undefined
+        ? { cacheReadout: () => runtime.contextCacheReadout?.latest() }
+        : {}),
     });
     return this.sentinel.report();
   }

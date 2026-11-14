@@ -108,6 +108,7 @@
 | M61 语义召回扶正（semanticRecall 配置段 + 降档链 + 哨兵 context 分区） | ✅ done | 10 h | m61-semantic-recall-config |
 | M62 检索质量与性能基准（bench 探针 + LongMemEval 注入模式 + 冷索引停顿补测） | ✅ done | 8 h | m62-retrieval-bench |
 | M63 上下文工程策略面（contextPolicy 降档阶梯声明式化） | ✅ done | 12 h | m63-context-policy |
+| M64 prompt cache 一等公民（内核级读数台账 + 哨兵 context 分区呈现） | ✅ done | 6 h | m64-prompt-cache-evidence |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -960,6 +961,22 @@ bench 自 M8 后无人重跑，已带伤两轮。
 | 装配 | `Agent.buildTurnRunner` 经 `ContextPolicyConfigValidator.resolve` 注入（校验与解析同源） |
 | 判据 | `contextPolicyConfig.test(3)` / `contextPolicyEquivalence.test(3)`（缺省等价 + 显式快照字节级一致 + forceCompaction 直通）/ `contextPolicyDegrade.test(3)`（阶梯两/三级启用、独立启用、降档未置位不自发）+ `m63-context-policy` 机检 |
 
+### M64 prompt cache 一等公民（内核级读数台账 + 哨兵 context 分区呈现）✅
+
+**目标**：把 prompt cache 命中率从被动测量升为**有反馈回路的一等观测面**——事件流面
+（usage 事件已带 `cachedPromptTokens` + `ModelContextSnapshot.prefixReuseRatio`，M8 起即一等）
+之上补**内核级最近读数**：`Agent` 回合收尾记录 → `ContextCacheReadoutLedger` 单槽台账 →
+哨兵 context 分区 `cache` 字段呈现（absent ≠ degraded）。按读数裁决的优化项另立候选
+（本轮不预设行为变更）。**诚实边界**：AAT 决策记录不加 cache 字段——缓存读数是回合级
+遥测，塞进逐调用决策记录会污染决策语义（单一真源：事件流面已可复算命中率）。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 契约 | `ContextCacheReadout` / `ContextCacheReadoutStore`（composition）+ `ContextHealthDetail.cache` 可选字段 |
+| 实现 | `ContextCacheReadoutLedger`（单槽覆盖式、浅拷贝入账）+ `TurnRunner.contextReadoutOf`（缺字段不臆造）+ `Agent` 收尾记录（runtime 未注入台账时零开销跳过） |
+| 哨兵 | `KernelSentinelInput.cacheReadout` 注入缝 + context 分区 `cache` 呈现 + `OmniKernel.diagnostics()` 桥接 |
+| 判据 | `tests/unit/contextCacheReadout.test.ts`（台账覆盖/浅拷贝 + 哨兵两态）+ `m64-prompt-cache-evidence` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1145,6 +1162,7 @@ headless 示例只经公开入口。
 | `m61-semantic-recall-config` | auto | 语义召回配置段（单一真源 requested：显式 mode 恒优先 + env 别名）+ 构造失败降档 + 哨兵 context 分区（SEMANTIC_RECALL_DEGRADED，absent≠degraded）+ 判据 | `src/contracts/ports/config/semanticRecallConfig.ts` + `src/kernel/config/semanticRecallConfigValidator.ts` + `src/kernel/config/configFactory.ts` + `src/kernel/bootstrap/kernelSentinel.ts` + `src/contracts/ports/composition/kernelHealth.ts` + `defaults/kernel/semantic-recall.json` + `tests/unit/semanticRecallConfig.test.ts` |
 | `m62-retrieval-bench` | auto | bench 检索探针 + 冷索引 TTL 停顿隔离（数据裁决回填 RESEARCH §5）+ LongMemEval 注入模式 + 判据 | `scripts/bench/run.mjs` + `scripts/bench/coldIndexStall.mjs` + `src/kernel/eval/longMemEval.ts` + `tests/unit/longMemEvalInjection.test.ts` + `docs/RESEARCH-2026-11.md` |
 | `m63-context-policy` | auto | 降档阶梯契约（两级）+ 严格校验器 + 出厂缺省（全 false 快照）+ StepContextBuilder 阶梯消费 + Agent 装配 + 等价/降档判据 | `src/contracts/ports/config/contextPolicyConfig.ts` + `src/kernel/config/contextPolicyConfigValidator.ts` + `defaults/kernel/context-policy.json` + `src/kernel/core/stepContextBuilder.ts` + `src/kernel/core/agent.ts` + `tests/unit/contextPolicyConfig.test.ts` + `tests/unit/contextPolicyEquivalence.test.ts` + `tests/unit/contextPolicyDegrade.test.ts` |
+| `m64-prompt-cache-evidence` | auto | 内核级缓存读数契约 + 单槽台账 + Runtime 装配 + TurnRunner 读数组装 + Agent 收尾记录 + 哨兵 context 分区呈现 + 判据 | `src/contracts/ports/composition/contextCacheReadout.ts` + `src/kernel/observability/contextCacheReadoutLedger.ts` + `src/kernel/composition/runtime.ts` + `src/kernel/core/turnRunner.ts` + `src/kernel/core/agent.ts` + `src/kernel/bootstrap/kernelSentinel.ts` + `src/kernel/bootstrap/omniKernel.ts` + `tests/unit/contextCacheReadout.test.ts` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
@@ -1165,6 +1183,7 @@ headless 示例只经公开入口。
 | 2026-11-14 | m61-semantic-recall-config | 提交（本 commit）：SemanticRecallConfig（mode off/on）+ 严格校验器 + 单一真源 requested（显式 mode 恒优先，env 为段缺省别名）+ buildEmbeddingPort 读配置段（构造失败 fail-closed 降档 + 告警）+ 哨兵 context 分区（requested/active 两态 + SEMANTIC_RECALL_DEGRADED）+ capabilities 诚实标记 + workspaceTrust SAFE_KEYS；判据 semanticRecallConfig.test(4)——含降档三态与 env 等价；kernelSentinel.test 六分区→七分区同步 |
 | 2026-11-14 | m62-retrieval-bench | 提交（本 commit）：bench 探针 6 retrievalSupply（0.1845 ms/次 @600 文档）+ 探针 1/2 陈旧 API 修复（appendUser→eventFactory.append / headFingerprint→CompactionStateCodec——bench 自 M8 后带伤两轮的休眠债）+ coldIndexStall.mjs（400 文件 36ms / 1200 文件 88ms ⇒ 维持 P3 不做裁决，回填 RESEARCH §5）+ LongMemEval.scoreInjection（独立索引 + 预算档位）；判据 longMemEvalInjection.test(3)——recall 计算/预算裁剪/case 隔离 |
 | 2026-11-14 | m63-context-policy | 提交（本 commit）：ContextPolicyConfig.degradeLadder（两级）+ 严格校验器（段/阶梯两层）+ defaults/kernel/context-policy.json（全 false = 当前行为显式快照）+ StepContextBuilder 阶梯消费（aggressive/compactForce = forceCompaction ∨ 降档∧级）+ Agent 装配（resolve 同源）+ KNOWN_KEYS + workspaceTrust SAFE_KEYS；判据 contextPolicyConfig.test(3)/contextPolicyEquivalence.test(3)/contextPolicyDegrade.test(3)——缺省字节级等价、LR-03 逃生口直通、两级独立启用 |
+| 2026-11-14 | m64-prompt-cache-evidence | 提交（本 commit）：ContextCacheReadout/Store 契约 + ContextCacheReadoutLedger（单槽覆盖式）+ Runtime 装配 + TurnRunner.contextReadoutOf（缺字段不臆造）+ Agent 收尾记录（零开销跳过）+ 哨兵 context 分区 cache 呈现（absent≠degraded）+ diagnostics 桥接；AAT 决策记录不加 cache 字段（回合级遥测不进逐调用决策——诚实边界）；判据 contextCacheReadout.test(2)——台账覆盖/浅拷贝 + 哨兵两态 |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |

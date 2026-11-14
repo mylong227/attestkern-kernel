@@ -1,0 +1,60 @@
+/**
+ * prompt cache 读数台账判据（M64）：台账覆盖式单槽、TurnRunner 读数组装（缺字段不臆造）、
+ * 哨兵 context 分区缓存读数呈现（absent ≠ degraded）。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import { ContextCacheReadoutLedger } from '../../src/kernel/observability/contextCacheReadoutLedger.ts';
+import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';
+import type { OmniKernel } from '../../src/index.ts';
+import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth.ts';
+
+/** 哨兵替身内核：context 分区探测所需只读面（无语义召回、有/无缓存读数两态）。 */
+const fakeKernel = (): OmniKernel =>
+  ({
+    config: {},
+    runtime: { sandbox: { name: 'fake' }, embedding: undefined },
+    receipts: undefined,
+    telemetry: undefined,
+    agent: { runningSessionIds: () => [] as readonly string[] },
+  }) as unknown as OmniKernel;
+
+const contextOf = (kernel: OmniKernel, cacheReadout?: () => unknown): KernelHealthSection =>
+  new KernelSentinel({ kernel, ...(cacheReadout !== undefined ? { cacheReadout: cacheReadout as () => undefined } : {}) })
+    .report()
+    .sections.find((section) => section.name === 'context')!;
+
+test('m64-prompt-cache-evidence: 台账覆盖式单槽——record 覆盖旧值，latest 未记录为 undefined', () => {
+  const ledger = new ContextCacheReadoutLedger();
+  assert.equal(ledger.latest(), undefined);
+  ledger.record({ recordedAtMs: 1, prefixReuseRatio: 0.5, promptTokens: 100, cachedPromptTokens: 40 });
+  ledger.record({ recordedAtMs: 2, prefixReuseRatio: 0.8, promptTokens: 100, cachedPromptTokens: 90 });
+  const latest = ledger.latest();
+  assert.equal(latest?.recordedAtMs, 2);
+  assert.equal(latest?.cachedPromptTokens, 90);
+  // 浅拷贝入账：不持有调用方对象引用。
+  const source = { recordedAtMs: 3 };
+  ledger.record(source);
+  source.recordedAtMs = 999;
+  assert.equal(ledger.latest()?.recordedAtMs, 3);
+});
+
+test('m64-prompt-cache-evidence: 哨兵呈现——有读数 ⇒ ok + cache 字段；无读数 ⇒ absent（absent≠degraded）', () => {
+  // 无读数：语义召回未请求 + 无缓存观测 ⇒ absent。
+  const absent = contextOf(fakeKernel());
+  assert.equal(absent.status, 'absent');
+  assert.equal(absent.detail === undefined || (absent.detail as Record<string, unknown>)['cache'] === undefined, true);
+  // 有读数：context 分区 ok，cache 读数如实呈现。
+  const withReadout = contextOf(fakeKernel(), () => ({
+    recordedAtMs: 42,
+    prefixReuseRatio: 0.81,
+    promptTokens: 1200,
+    cachedPromptTokens: 900,
+  }));
+  assert.equal(withReadout.status, 'ok');
+  const cache = (withReadout.detail as Record<string, unknown>)['cache'] as Record<string, unknown>;
+  assert.equal(cache['prefixReuseRatio'], 0.81);
+  assert.equal(cache['cachedPromptTokens'], 900);
+  assert.equal(cache['recordedAtMs'], 42);
+});

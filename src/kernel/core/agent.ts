@@ -485,6 +485,13 @@ export class Agent implements AgentPort {
             ? { delegationRevocations: this.runtime.config.delegationRevocations }
             : {}),
         });
+        // M64 prompt cache 一等公民：回合收尾把最近一步缓存读数记录进内核级台账
+        // （哨兵 context 分区呈现；runtime 未注入台账时零开销跳过）。截断/预算熔断的
+        // 正常返回（非抛错）同样记录——观测面不做成功偏采样。
+        const cacheReadout = runner.contextReadoutOf;
+        if (cacheReadout !== undefined) {
+          this.runtime.contextCacheReadout?.record(cacheReadout);
+        }
       } catch (error) {
         // 回合失败必须留痕（语义见 noteTurnFailure）；异常本身仍按原语义向上抛。
         // open 之前的失败没有取消令牌，也就没有「回合」可留痕。

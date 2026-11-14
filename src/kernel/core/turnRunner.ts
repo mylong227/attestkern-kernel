@@ -24,6 +24,7 @@ import {
 } from './loop/turnCompletionJudge.ts';
 import type { SteeringItem } from './steering/steeringQueue.ts';
 import { StepCancellation } from './loop/stepCancellation.ts';
+import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
 import { log } from '../util/logger.ts';
 
 // 完成闸门契约已下沉到 `ports/runtime/completionGate.ts`（2026-09-27，修架构违规：契约留在 core
@@ -114,6 +115,28 @@ export class TurnRunner {
   private readonly stepRunner: StepRunner;
   /** 会话记录器。 */
   private readonly recorder: SessionRecorder;
+
+  /**
+   * 最近一步的上下文缓存读数（M64）：前缀复用率 + provider 缓存命中 token。
+   * `Agent` 在回合收尾（正常完成路径）取走并记录进内核级台账（哨兵 context 分区呈现）。
+   * 本步未发请求（无快照）时为 undefined——「没测到」如实呈现，不臆造 0。
+   */
+  public get contextReadoutOf(): ContextCacheReadout | undefined {
+    const context = this.stepRunner.contextOfLastStep;
+    const usage = this.stepRunner.usageOfLastStep;
+    if (context === undefined && usage === undefined) {
+      return undefined;
+    }
+    return {
+      recordedAtMs: Date.now(),
+      ...(context?.prefixReuseRatio !== undefined ? { prefixReuseRatio: context.prefixReuseRatio } : {}),
+      ...(usage?.promptTokens !== undefined ? { promptTokens: usage.promptTokens } : {}),
+      ...(usage?.cachedPromptTokens !== undefined
+        ? { cachedPromptTokens: usage.cachedPromptTokens }
+        : {}),
+    };
+  }
+
   /** 步数上限。 */
   private readonly maxSteps: number;
   /** 回合级变更追踪器（可选）。 */
