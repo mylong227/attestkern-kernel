@@ -42,6 +42,7 @@ import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 import type { InterjectionConfig } from './interjectionConfig.ts';
 import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
 import type { RetrievalContextConfig } from './retrievalContextConfig.ts';
+import type { SemanticRecallConfig } from './semanticRecallConfig.ts';
 
 /**
  * （P3）自验证回环配置：写源码后自动跑受限测试并回灌失败摘要。
@@ -277,6 +278,12 @@ export interface OmniHarnessConfig {
    * 出厂值在 `defaults/kernel/retrieval-context.json`；严格校验见 `config/retrievalContextConfigValidator`。
    */
   readonly retrievalContext?: RetrievalContextConfig | undefined;
+  /**
+   * 语义召回段（M61）：`mode` 缺省 off（纯 BM25 零开销）；on 构造嵌入适配器并启用混合检索。
+   * 嵌入器缺失/失败 ⇒ BM25-only 降档 + `SEMANTIC_RECALL_DEGRADED` 入诊断（不静默假装在位）。
+   * 出厂值在 `defaults/kernel/semantic-recall.json`；严格校验见 `config/semanticRecallConfigValidator`。
+   */
+  readonly semanticRecall?: SemanticRecallConfig | undefined;
   /**
    * 注入护栏弱证据处置策略（P4 升档旋钮，可选）：`enforce` 档下弱规则命中（`severity: 'weak'`）
    * 按本策略决定——`'block'` 隔离、`'observe'` 仅记录不隔离（降误伤）。缺省 undefined 视作 `'block'`，

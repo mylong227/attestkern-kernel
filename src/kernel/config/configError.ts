@@ -30,6 +30,7 @@ import { pluginConfigValidator } from './pluginConfigValidator.ts';
 import { interjectionConfigValidator } from './interjectionConfigValidator.ts';
 import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
 import { RetrievalContextConfigValidator } from './retrievalContextConfigValidator.ts';
+import { SemanticRecallConfigValidator } from './semanticRecallConfigValidator.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { McpAuthConfigValidator } from './mcpAuthConfigValidator.ts';
 import { TextBom } from '../util/textBom.ts';
@@ -550,6 +551,8 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'calibratedAutonomy',
   // 检索供给段（M60）：推入式会话历史检索供给。缺省 off（新增注意力面，显式开启）。
   'retrievalContext',
+  // 语义召回段（M61）：嵌入适配器构造开关。缺省 off（可选依赖 + 本地 ONNX 权重，显式开启）。
+  'semanticRecall',
   // 2026-11-11 审计 P1：`rbac` / `plugin` 在 FileConfig **声明**、两侧校验器**注册**、
   // 组合根与信任闸**消费**，却唯独不在 KNOWN_KEYS——文件层白名单把它们当未知键整体
   // 拒绝（「声明支持、校验拒绝」，与 plan/llamacpp 同型事故复发）。
@@ -683,6 +686,12 @@ const fieldValidators = (): ReadonlyArray<(cfg: FileConfig) => void> => [
   // 预算上界写错等于「以为有界实际无界」，与 calibratedAutonomy 同档严格。
   (cfg: FileConfig): void => {
     const message = RetrievalContextConfigValidator.validate(cfg);
+    if (message !== undefined) throw new ConfigError(message);
+  },
+  // semanticRecall 段（M61）：嵌入适配器开关。非法键/枚举一律拒绝——开关写错等于
+  // 「以为混合检索在位实际 BM25-only」，降档必须在诊断里如实呈现而非靠运气。
+  (cfg: FileConfig): void => {
+    const message = SemanticRecallConfigValidator.validate(cfg);
     if (message !== undefined) throw new ConfigError(message);
   },
 ];

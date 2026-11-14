@@ -105,6 +105,7 @@
 | M58 审计时间线（timeline.html 自包含交付） | ✅ done | 6 h | m58-audit-timeline |
 | M59 能力数据流防火墙（CapFlow，CaMeL 式结构化来源追踪） | ✅ done | 10 h | m59-capflow |
 | M60 检索供给编排（推入式会话历史检索，RetrievalContextPort） | ✅ done | 16 h | m60-retrieval-context |
+| M61 语义召回扶正（semanticRecall 配置段 + 降档链 + 哨兵 context 分区） | ✅ done | 10 h | m61-semantic-recall-config |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -912,6 +913,20 @@ token 预算裁剪 → 并入**唯一 system 尾消息**（前缀缓存不变量
 | 配置 | `retrievalContext: { mode, maxSnippets, maxTokens }`（缺省 off）+ KNOWN_KEYS + 严格校验器 + `defaults/kernel/retrieval-context.json` |
 | 判据 | `tests/unit/retrievalContextSupply.test.ts` + `tests/unit/repoMapInjectorQuery.test.ts` + `tests/unit/stepContextBuilderRetrieval.test.ts` + `m60-retrieval-context` 机检 |
 
+### M61 语义召回扶正（semanticRecall 配置段 + 降档链 + 哨兵 context 分区）✅
+
+**目标**：把语义召回从 `OMNI_SEMANTIC_RECALL=1` env 门升级为配置能力：`semanticRecall.mode`
+（缺省 off 零行为变更，env 保留为段缺省时的兼容别名，显式 `mode` 恒优先）；开启后嵌入适配器
+构造失败 ⇒ BM25-only 降档 + `SEMANTIC_RECALL_DEGRADED` 入哨兵 context 分区（absent ≠ degraded，
+不静默假装语义在位）。单一真源：`SemanticRecallConfigValidator.requested`（装配与诊断同源）。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 配置 | `semanticRecall: { mode }` + KNOWN_KEYS + 严格校验器 + `defaults/kernel/semantic-recall.json` + workspaceTrust SAFE_KEYS（只读语义键） |
+| 装配 | `ConfigFactory.buildEmbeddingPort(config)`：读配置段（env 为别名）；构造失败 fail-closed 降档（BM25-only + 告警，不再让装配崩） |
+| 诊断 | 哨兵新增 context 分区：`ContextHealthDetail.semanticRecall { requested, active }`；requested && !active ⇒ degraded + `SEMANTIC_RECALL_DEGRADED`；`capabilities().semanticRecall` 诚实标记同步 |
+| 判据 | `tests/unit/semanticRecallConfig.test.ts`（非法值拒绝 / env 等价 / off 零构造 / 降档三态）+ `m61-semantic-recall-config` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1094,6 +1109,7 @@ headless 示例只经公开入口。
 | `m57-turn-envelope` | auto | 回合基线差分 + postStep 超限停 + 事件留痕 + 判据 | `src/kernel/core/loop/turnCostEnvelope.ts` + `turnRunner.ts` + `configError.ts` + `tests/unit/turnCostEnvelope.test.ts` |
 | `m59-capflow` | auto | 能力 ledger（tier 授能力矩阵）+ 声明式策略（fail-closed 加载 + external→mutating 默认 deny）+ 执行前 assess（enforce/shadow）+ 装配接线 + 判据 | `src/contracts/ports/security/capflow.ts` + `src/kernel/security/capabilityLedger.ts` + `src/kernel/security/capflowPolicy.ts` + `defaults/capflow-policy.json` + `stepToolExecutor.ts` + `tests/unit/capflow.test.ts` + `tests/unit/capflowWiring.test.ts` |
 | `m60-retrieval-context` | auto | 推入式检索供给：端口/编排（守卫扫描 + 预算裁剪 + 降档 + 审计编码）+ StepContextBuilder 唯一尾消息接线（off 字节级不变）+ 配置段/出厂缺省 + 判据 | `src/contracts/ports/context/retrievalContextPort.ts` + `src/kernel/context/retrievalContextSupply.ts` + `src/kernel/context/taskQueryDeriver.ts` + `src/kernel/config/retrievalContextConfigValidator.ts` + `defaults/kernel/retrieval-context.json` + `stepContextBuilder.ts` + `tests/unit/retrievalContextSupply.test.ts` + `tests/unit/stepContextBuilderRetrieval.test.ts` |
+| `m61-semantic-recall-config` | auto | 语义召回配置段（单一真源 requested：显式 mode 恒优先 + env 别名）+ 构造失败降档 + 哨兵 context 分区（SEMANTIC_RECALL_DEGRADED，absent≠degraded）+ 判据 | `src/contracts/ports/config/semanticRecallConfig.ts` + `src/kernel/config/semanticRecallConfigValidator.ts` + `src/kernel/config/configFactory.ts` + `src/kernel/bootstrap/kernelSentinel.ts` + `src/contracts/ports/composition/kernelHealth.ts` + `defaults/kernel/semantic-recall.json` + `tests/unit/semanticRecallConfig.test.ts` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
@@ -1111,6 +1127,7 @@ headless 示例只经公开入口。
 | ---- | ---- | ---- |
 | 2026-11-14 | m59-capflow | 提交（本 commit）：CapabilityLedger（tier 授能力矩阵）+ CapFlowPolicy（声明式 fail-closed 加载 + external→mutating 默认 deny + mcp_ 前缀通配）+ runToolCall 执行前 assess（enforce 拒 CAPFLOW_DENIED / shadow 留证）+ observe 回授 + config capflow.mode；判据 capflow.test(5)/capflowWiring.test(3)——含 enforce 端到端拒绝与 shadow/off 零行为 |
 | 2026-11-14 | m60-retrieval-context | 提交（本 commit）：RetrievalContextPort/RetrievalSnippet（contracts）+ RetrievalContextSupply（守卫扫描 memory 档 / 预算裁剪不截半文 / 降档减半 / 审计编码）+ TaskQueryDeriver 共享查询真源（RepoMapInjector 委托）+ StepContextBuilder 唯一尾消息合并（off 字节级不变）+ Agent 装配（off=undefined）+ 投影剔除 OMNI_RETRIEVAL_V1 + config retrievalContext 段 + defaults/kernel/retrieval-context.json；判据 retrievalContextSupply.test(6)/repoMapInjectorQuery.test(2)/stepContextBuilderRetrieval.test(3)——含 off 字节级不变与审计不进模型两态 |
+| 2026-11-14 | m61-semantic-recall-config | 提交（本 commit）：SemanticRecallConfig（mode off/on）+ 严格校验器 + 单一真源 requested（显式 mode 恒优先，env 为段缺省别名）+ buildEmbeddingPort 读配置段（构造失败 fail-closed 降档 + 告警）+ 哨兵 context 分区（requested/active 两态 + SEMANTIC_RECALL_DEGRADED）+ capabilities 诚实标记 + workspaceTrust SAFE_KEYS；判据 semanticRecallConfig.test(4)——含降档三态与 env 等价；kernelSentinel.test 六分区→七分区同步 |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |

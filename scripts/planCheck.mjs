@@ -2324,6 +2324,30 @@ const GATES = {
       };
     },
   },
+  'm61-semantic-recall-config': {
+    title: 'M61 语义召回扶正（配置段 + 降档链 + 哨兵诚实标记）',
+    run() {
+      const contract = read('src/contracts/ports/config/semanticRecallConfig.ts');
+      const validator = read('src/kernel/config/semanticRecallConfigValidator.ts');
+      const factory = read('src/kernel/config/configFactory.ts');
+      const sentinel = read('src/kernel/bootstrap/kernelSentinel.ts');
+      const health = read('src/contracts/ports/composition/kernelHealth.ts');
+      const defaultsJson = read('defaults/kernel/semantic-recall.json');
+      const unit = read('tests/unit/semanticRecallConfig.test.ts');
+      return {
+        ok: contract.includes('SemanticRecallConfig')
+          && validator.includes('SemanticRecallConfigValidator')
+          && validator.includes('requested')
+          && factory.includes('buildEmbeddingPort(config?: SemanticRecallConfig)')
+          && sentinel.includes('SEMANTIC_RECALL_DEGRADED')
+          && sentinel.includes('contextSection')
+          && health.includes('ContextHealthDetail')
+          && defaultsJson.includes('"mode": "off"')
+          && unit.includes('m61-semantic-recall-config'),
+        detail: '配置段+单一真源 requested（显式 mode 恒优先，env 为段缺省别名）+ 构造失败降档 + 哨兵 context 分区（absent≠degraded）+ 判据同行',
+      };
+    },
+  },
 };
 
 /**

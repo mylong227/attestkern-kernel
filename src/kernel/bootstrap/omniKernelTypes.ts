@@ -296,6 +296,8 @@ export interface OmniKernelCapabilities {
       }
     | undefined;
   readonly embedding: boolean;
+  /** 语义召回诚实标记（M61）：requested=配置/env 请求；active=嵌入端口实际在位。requested&&!active ⇒ SEMANTIC_RECALL_DEGRADED（BM25-only 降档）。 */
+  readonly semanticRecall: { readonly requested: boolean; readonly active: boolean };
   /** (M23) 媒体抽帧栈（view_image / view_media 的地基，恒装配）。 */
   readonly mediaStack: boolean;
   /** (M23) 插件体系切片（`plugin.enabled` 门控）。 */

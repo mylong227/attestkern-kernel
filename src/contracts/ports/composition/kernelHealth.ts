@@ -76,6 +76,12 @@ export interface SandboxHealthDetail extends Record<string, unknown> {
   readonly name: string;
 }
 
+/** context 分区（M61 引入，M64 扩展）：语义召回诚实标记 + prompt cache 读数。 */
+export interface ContextHealthDetail extends Record<string, unknown> {
+  /** 语义召回：requested=配置/env 请求；active=嵌入端口实际在位。requested&&!active ⇒ SEMANTIC_RECALL_DEGRADED。 */
+  readonly semanticRecall: { readonly requested: boolean; readonly active: boolean };
+}
+
 /** 内核哨兵健康报告（`kernel.diagnostics()` 的返回值）。 */
 export interface KernelHealthReport {
   /** 生成时刻（ISO）。 */
@@ -84,7 +90,7 @@ export interface KernelHealthReport {
   readonly version: string;
   /** 进程存活时长（毫秒）。 */
   readonly uptimeMs: number;
-  /** 六分区（固定序：receipts/telemetry/budget/sessions/plugins/sandbox）。 */
+  /** 分区（固定序：receipts/telemetry/budget/sessions/plugins/sandbox/context）。 */
   readonly sections: readonly KernelHealthSection[];
   /** 一行人读摘要（`ok` / `degraded(分区:码,…)`），嵌入者可直接打日志。 */
   readonly summary: string;

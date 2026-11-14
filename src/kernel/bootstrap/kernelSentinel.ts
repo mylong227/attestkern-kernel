@@ -9,6 +9,7 @@
  */
 import type {
   BudgetHealthDetail,
+  ContextHealthDetail,
   KernelHealthProblem,
   KernelHealthReport,
   KernelHealthSection,
@@ -21,6 +22,7 @@ import type {
 } from '../../contracts/ports/composition/kernelHealth.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
 import { API_VERSION } from '../../contracts/version.ts';
+import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
 import type { OmniKernel } from './omniKernel.ts';
 
 /** 哨兵构造输入：从 OmniKernel 摘取的只读探测面（全部可选——分区按在位性报 absent）。 */
@@ -58,6 +60,7 @@ export class KernelSentinel {
       this.toSection('sessions', () => this.sessionsSection()),
       this.toSection('plugins', () => this.pluginsSection()),
       this.toSection('sandbox', () => this.sandboxSection()),
+      this.toSection('context', () => this.contextSection()),
     ];
     return {
       generatedAt: new Date().toISOString(),
@@ -172,6 +175,35 @@ export class KernelSentinel {
   /** sandbox 分区：沙箱名（总有——fail-closed 默认档也是实name）。 */
   private sandboxSection(): SectionResult {
     const detail: SandboxHealthDetail = { name: this.input.kernel.runtime.sandbox.name };
+    return { status: 'ok', problems: [], detail };
+  }
+
+  /**
+   * context 分区（M61）：语义召回诚实标记——requested（配置/env）与 active（嵌入端口在位）
+   * 分开呈现；requested && !active ⇒ degraded + `SEMANTIC_RECALL_DEGRADED`（BM25-only 降档，
+   * 不静默假装语义在位）。absent ≠ degraded：没请求语义召回不是病。
+   */
+  private contextSection(): SectionResult {
+    const requested = SemanticRecallConfigValidator.requested(
+      this.input.kernel.config.semanticRecall,
+    );
+    const active = this.input.kernel.runtime.embedding !== undefined;
+    const detail: ContextHealthDetail = { semanticRecall: { requested, active } };
+    if (requested && !active) {
+      return {
+        status: 'degraded',
+        problems: [
+          {
+            code: 'SEMANTIC_RECALL_DEGRADED',
+            detail: 'semanticRecall requested=on but embedding port absent (BM25-only fallback)',
+          },
+        ],
+        detail,
+      };
+    }
+    if (!requested && !active) {
+      return { status: 'absent', problems: [], detail };
+    }
     return { status: 'ok', problems: [], detail };
   }
 

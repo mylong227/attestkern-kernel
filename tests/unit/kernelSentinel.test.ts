@@ -17,7 +17,7 @@ test('KernelSentinel：未配置能力如实 absent（receipts/telemetry/plugins
   });
   try {
     const report = kernel.diagnostics();
-    assert.equal(report.sections.length, 6, 'six fixed sections');
+    assert.equal(report.sections.length, 7, 'seven fixed sections（M61 起含 context）');
     const byName = new Map(report.sections.map((section) => [section.name, section]));
     assert.equal(byName.get('receipts')?.status, 'absent', 'no receipts handle ⇒ absent');
     assert.equal(byName.get('telemetry')?.status, 'absent', 'no telemetry ⇒ absent');
@@ -81,7 +81,7 @@ test('KernelSentinel：子探测抛错 ⇒ 该分区 degraded + SENTINEL_SECTION
   })();
   const sentinel = new KernelSentinel({ kernel: bomb as never });
   const report = sentinel.report();
-  assert.equal(report.sections.length, 6, 'all sections still present');
+  assert.equal(report.sections.length, 7, 'all sections still present（M61 起含 context）');
   const receipts = report.sections.find((section) => section.name === 'receipts');
   assert.equal(receipts?.status, 'degraded');
   assert.equal(receipts?.problems[0]?.code, 'SENTINEL_SECTION_FAILED');

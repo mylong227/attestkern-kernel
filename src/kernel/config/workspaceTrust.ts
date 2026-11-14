@@ -205,6 +205,9 @@ const SAFE_KEYS: ReadonlySet<string> = new Set([
   // 检索供给（M60）：mode/预算只影响「每步注入多少会话历史回忆」，不触碰权限/沙箱/资源上限
   // （注入内容恒过注入守卫并标 untrusted-content），属只读语义键。
   'retrievalContext',
+  // 语义召回（M61）：嵌入适配器开关只影响检索路形态（BM25/混合），不触碰权限/沙箱/资源上限，
+  // 属只读语义键（降档在诊断如实呈现）。
+  'semanticRecall',
 ]);
 
 /**

@@ -10,9 +10,11 @@ import { ConsoleLiveView } from '../adapters/live/consoleLiveView.ts';
 import { CompositeLiveView } from '../adapters/live/compositeLiveView.ts';
 import { TransformersEmbeddingAdapter } from '../adapters/embedding/transformersEmbeddingAdapter.ts';
 import { DiskCachedEmbeddingAdapter } from '../adapters/embedding/diskCachedEmbeddingAdapter.ts';
+import { SemanticRecallConfigValidator } from './semanticRecallConfigValidator.ts';
 import { SessionAttachmentSpiller } from '../adapters/storage/sessionAttachmentSpiller.ts';
 
 import type { EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
+import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
 import type { RegistryToolPort } from '../adapters/tool/registryToolPort.ts';
@@ -216,8 +218,8 @@ export class ConfigFactory {
       fragments: partial.fragments,
       native: partial.native,
       live: partial.live ?? new CompositeLiveView([new ConsoleLiveView()]),
-      // 语义嵌入端口：`OMNI_SEMANTIC_RECALL=1` 才构造（见 buildEmbeddingPort；L5 预热默认关）。
-      embedding: ConfigFactory.buildEmbeddingPort(),
+      // 语义嵌入端口：semanticRecall 段（或 env 别名）请求才构造（见 buildEmbeddingPort；L5 预热默认关）。
+      embedding: ConfigFactory.buildEmbeddingPort(partial.semanticRecall),
       evolution: partial.evolution,
       // (U4) RLVR 进化闭环：该字段曾被本装配字面量**漏透传**（只在 `OmniHarnessConfig` 上声明），
       // 调用方设了 `evolutionRlvr` 也被静默丢弃 ⇒「默认关、端到端未开」的机械根因；此处显式透传。
@@ -726,22 +728,35 @@ export class ConfigFactory {
    * 而它最贵的部分就是嵌入编码；把向量落盘后，进程重启、换旋钮都不会重付整份编码成本
    * （符号文本逐字不变 ⇒ 直接命中）。缓存不可写时降级为纯内存，**绝不让缓存问题变成功能故障**。
    *
-   * @returns 嵌入端口；`OMNI_SEMANTIC_RECALL !== '1'` 时为 `undefined`（纯 BM25、零开销）。
+   * @param config 语义召回段（M61）：显式 `mode` 恒优先；段缺省时 env `OMNI_SEMANTIC_RECALL=1`
+   *   为兼容别名；判定单一真源在 `SemanticRecallConfigValidator.requested`。
+   * @returns 嵌入端口；未请求时为 `undefined`（纯 BM25、零开销）。
    */
-  public static buildEmbeddingPort(): EmbeddingPort | undefined {
-    if (process.env.OMNI_SEMANTIC_RECALL !== '1') {
+  public static buildEmbeddingPort(config?: SemanticRecallConfig): EmbeddingPort | undefined {
+    if (!SemanticRecallConfigValidator.requested(config)) {
       return undefined;
     }
-    const adapter = new TransformersEmbeddingAdapter({
-      cacheDir: process.env.OMNI_EMBEDDING_CACHE_DIR ?? ConfigFactory.defaultModelCacheDir(),
-      localFilesOnly: process.env.OMNI_EMBEDDING_OFFLINE === '1',
-      // 模型下载源：`OMNI_HF_ENDPOINT` 优先、回落 `HF_ENDPOINT`（见 resolveRemoteHostFromEnv）。
-      // 此前**只有评测脚本**（evals/recall-*-real.mjs）自行设 `env.remoteHost`，生产装配路径
-      // 没有任何旋钮 ⇒ 无法直连 huggingface.co 的网络上语义检索**必然不可达**——典型的
-      // 「基准脚本绕过装配层给假绿灯」（缺陷形态④）。此处补齐生产入口，使该能力可真正部署。
-      // 未配置时为 undefined ⇒ 沿用该库默认源，零行为变更。
-      remoteHost: TransformersEmbeddingAdapter.resolveRemoteHostFromEnv(),
-    });
+    let adapter: TransformersEmbeddingAdapter;
+    try {
+      adapter = new TransformersEmbeddingAdapter({
+        cacheDir: process.env.OMNI_EMBEDDING_CACHE_DIR ?? ConfigFactory.defaultModelCacheDir(),
+        localFilesOnly: process.env.OMNI_EMBEDDING_OFFLINE === '1',
+        // 模型下载源：`OMNI_HF_ENDPOINT` 优先、回落 `HF_ENDPOINT`（见 resolveRemoteHostFromEnv）。
+        // 此前**只有评测脚本**（evals/recall-*-real.mjs）自行设 `env.remoteHost`，生产装配路径
+        // 没有任何旋钮 ⇒ 无法直连 huggingface.co 的网络上语义检索**必然不可达**——典型的
+        // 「基准脚本绕过装配层给假绿灯」（缺陷形态④）。此处补齐生产入口，使该能力可真正部署。
+        // 未配置时为 undefined ⇒ 沿用该库默认源，零行为变更。
+        remoteHost: TransformersEmbeddingAdapter.resolveRemoteHostFromEnv(),
+      });
+    } catch (error) {
+      // M61 降档链：构造失败 ⇒ BM25-only 照常 + 告警；哨兵 context 分区如实报
+      // SEMANTIC_RECALL_DEGRADED（requested && !active），不静默假装语义在位。
+      log.warn('embedding.adapter.constructFailed', {
+        reason: KernelTexts.get('semanticRecall.build.warn.1'),
+        detail: ErrorMessage.of(error),
+      });
+      return undefined;
+    }
     if (TransformersEmbeddingAdapter.shouldPreloadEmbedding()) {
       // L5 预热：把冷启动成本从「首个用户查询」提前到「启动后、接流量前」。
       // **刻意不 await**：装配是同步路径，预热不得阻塞启动；失败由 preload() 自身兜成

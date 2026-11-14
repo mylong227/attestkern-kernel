@@ -40,6 +40,7 @@ import { AuditDeliveries, type AuditDeliveryOptions } from '../receipts/auditDel
 import { DisclosurePacks } from '../receipts/disclosurePack.ts';
 import { OmniKernelAssembler } from './omniKernelAssembler.ts';
 import { OmniKernelSupport } from './omniKernelSupport.ts';
+import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
 import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
@@ -528,6 +529,10 @@ export class OmniKernel {
               count: receipts.chain.length(),
             },
       embedding: this.runtime.embedding !== undefined,
+      semanticRecall: {
+        requested: SemanticRecallConfigValidator.requested(this.config.semanticRecall),
+        active: this.runtime.embedding !== undefined,
+      },
       mediaStack: this.config.mediaStack !== undefined,
       pluginStack: this.config.pluginStack !== undefined,
       capabilityStack: this.config.capabilityStack !== undefined,
