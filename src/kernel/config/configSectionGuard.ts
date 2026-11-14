@@ -19,15 +19,13 @@ export type SectionFieldType =
   | { readonly kind: 'enum'; readonly values: readonly string[] }
   | { readonly kind: 'positiveInt' }
   | { readonly kind: 'openInterval01' }
-  | { readonly kind: 'nestedObject'; readonly keys: readonly string[]; readonly fields: Readonly<Record<string, SectionFieldType>> };
+  | { readonly kind: 'nestedObject'; readonly fields: Readonly<Record<string, SectionFieldType>> };
 
-/** 段规格：段名 + 允许 key 全集 + 字段规格表。 */
+/** 段规格：段名 + 字段规格表（允许 key 全集由 `Object.keys(fields)` **派生**——单一来源，防漂移）。 */
 export interface SectionSpec {
   /** 段名（错误文案路径前缀，如 `retrievalContext`）。 */
   readonly name: string;
-  /** 段允许的 key 全集。 */
-  readonly keys: readonly string[];
-  /** 字段规格表。 */
+  /** 字段规格表（键即允许 key 全集；review-r6 P2-7：keys 不再单独维护）。 */
   readonly fields: Readonly<Record<string, SectionFieldType>>;
 }
 
@@ -49,12 +47,13 @@ export class ConfigSectionGuard {
       return KernelTexts.get('configSectionGuard.result.notObject', { arg0: spec.name });
     }
     const section = raw as Record<string, unknown>;
+    const allowedKeys = Object.keys(spec.fields);
     for (const key of Object.keys(section)) {
-      if (!spec.keys.includes(key)) {
+      if (!allowedKeys.includes(key)) {
         return KernelTexts.get('configSectionGuard.result.unknownKey', {
           arg0: spec.name,
           arg1: key,
-          arg2: spec.keys.join(' / '),
+          arg2: allowedKeys.join(' / '),
         });
       }
     }
@@ -100,7 +99,7 @@ export class ConfigSectionGuard {
         : KernelTexts.get('configSectionGuard.result.mustBeOpenInterval01', { arg0: path });
     }
     // nestedObject：子段结构与段结构同构（未知 key + 字段分派），复用同一套模板。
-    const subSpec: SectionSpec = { name: path, keys: type.keys, fields: type.fields };
+    const subSpec: SectionSpec = { name: path, fields: type.fields };
     return ConfigSectionGuard.validate(subSpec, value);
   }
 }

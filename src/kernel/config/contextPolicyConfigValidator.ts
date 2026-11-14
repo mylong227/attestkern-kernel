@@ -39,16 +39,13 @@ const FACTORY = (() => {
 /** 段规格（声明式；嵌套段 `degradeLadder` 由组合子递归，路径 `contextPolicy.degradeLadder.*`）。 */
 const SPEC: SectionSpec = {
   name: 'contextPolicy',
-  keys: ['degradeLadder', 'cacheGuard'],
   fields: {
     degradeLadder: {
       kind: 'nestedObject',
-      keys: ['shapersAggressive', 'compactionForce'],
       fields: { shapersAggressive: { kind: 'boolean' }, compactionForce: { kind: 'boolean' } },
     },
     cacheGuard: {
       kind: 'nestedObject',
-      keys: ['hitRateFloor'],
       fields: { hitRateFloor: { kind: 'openInterval01' } },
     },
   },

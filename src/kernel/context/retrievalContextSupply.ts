@@ -119,12 +119,14 @@ export class RetrievalContextSupply implements RetrievalContextPort {
       if (derived === '') {
         return [];
       }
-      // M66 查询改写（可选）：语义级重写为自足查询；端口实现保证 fail-closed 回退原查询。
-      const rewrite = this.options.rewriter === undefined
-        ? { query: derived, source: 'skipped' as const }
-        : await this.options.rewriter.rewrite({ query: derived, events: request.events });
-      const query = rewrite.query;
       const degraded = this.options.budgetDegrade?.shouldDegrade === true;
+      // M66 查询改写（可选）：语义级重写为自足查询；端口实现保证 fail-closed 回退原查询。
+      // 降档时跳过（P2-4 联动口径一致：降档语义是收敛预算，改写与精排同为一次模型调用）。
+      const rewrite =
+        this.options.rewriter === undefined || degraded
+          ? { query: derived, source: 'skipped' as const }
+          : await this.options.rewriter.rewrite({ query: derived, events: request.events });
+      const query = rewrite.query;
       const limit = degraded ? Math.max(1, Math.floor(policy.maxSnippets / 2)) : policy.maxSnippets;
       const hits = this.options.retrieval.search(query, limit);
       // 查询回声/审计行排除（review-r5 P2-3）：查询派生自最近 user 消息，而它们自身已被
@@ -152,7 +154,12 @@ export class RetrievalContextSupply implements RetrievalContextPort {
         mode: policy.mode,
         queryChars: query.length,
         rewritten: rewrite.source === 'model' && query !== derived,
-        reranked: this.options.reranker !== undefined && !degraded,
+        // reranked 口径（review-r6 P2-2）：**序确实变化**才 true——精排器被调用但回退原序
+        // （不可解析/单候选直通）不算「被精排」。
+        reranked:
+          this.options.reranker !== undefined &&
+          !degraded &&
+          ranked.some((hit, index) => hit !== guarded.kept[index]),
         searched: hits.length,
         injected: snippets.map((snippet) => ({ sourceDocId: snippet.sourceDocId, score: snippet.score })),
         droppedByGuard: guarded.dropped,

@@ -35,12 +35,10 @@ const FACTORY = (() => {
 /** 段规格（声明式；嵌套段 `alpha` 由组合子递归，路径 `calibratedAutonomy.alpha.*`）。 */
 const SPEC: SectionSpec = {
   name: 'calibratedAutonomy',
-  keys: ['enabled', 'alpha', 'minCalibration'],
   fields: {
     enabled: { kind: 'boolean' },
     alpha: {
       kind: 'nestedObject',
-      keys: ['readOnly', 'stateMutating', 'privilegedActuate'],
       fields: {
         readOnly: { kind: 'openInterval01' },
         stateMutating: { kind: 'openInterval01' },

@@ -97,7 +97,7 @@ export class AgentStepAssembler {
             ...(deps.runtime.config.promptInjectionGuardThresholds !== undefined
               ? { thresholds: deps.runtime.config.promptInjectionGuardThresholds }
               : {}),
-            // M66 查询改写：rewriter=model 且主模型在位才接（off 缺省零行为）。
+            // M66 查询改写：rewriter=model 才接（off 缺省零行为）。
             ...(retrievalPolicy.rewriter === 'model'
               ? { rewriter: new ModelQueryRewriter(deps.runtime.model) }
               : {}),

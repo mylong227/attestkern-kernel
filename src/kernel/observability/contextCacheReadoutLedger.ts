@@ -55,6 +55,6 @@ export class ContextCacheReadoutLedger implements ContextCacheReadoutStore {
    * @returns 累计；从未记录带 token 的读数为 undefined。
    */
   public totals(): ContextCacheReadoutTotals | undefined {
-    return this.totalsSnapshot;
+    return this.totalsSnapshot === undefined ? undefined : { ...this.totalsSnapshot };
   }
 }
