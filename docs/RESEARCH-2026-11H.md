@@ -46,3 +46,66 @@
 ## 6. 参考来源
 
 同 [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §6（缓存评测 / 混合检索管线 / agentic 架构 shift-left）；本轮无新增外部调研（结构收敛为主，无新外部面）。
+
+## 7. R8 应用侧推进记录（M73–M75，2026-11-14）
+
+> 本节回答 §4 之后的三个「超出内核范围（§8）、需应用侧驱动」项：**对照数字真实回填**、
+> **SSE/Web 对接面**、**多模型路由质量对照**。三项都按「内核只给端口/数据面，宿主侧补齐
+> 体验与评测」定位落地：零新增内核导出、零 `src/` 行数、零公开面变化。
+
+### 7.1 M73 检索对照真实回填（commit 1a0ab05）
+
+`eval:inject` 从「mock-only 跑批」升级为双档：
+
+- **mock 档（缺省）**：确定性适配器，质量数字饱和（20/20、MRR 1.000）——这是 case 池对
+  BM25 的天花板，不是模型结论。回执新增 `modelCalls`：baseline 0 / +rewriter 20 /
+  +reranker 20 / +both 40，证明两个端口真的接在供给链路上。
+- **real 档**：`--provider deepseek|openai|anthropic|ollama`，端点/默认模型/凭据 env 名
+  来自 `scripts/eval/models.json`；缺凭据 `MODEL_API_KEY_MISSING`、端点不可达先探活
+  `MODEL_UNREACHABLE`，两条都退出码 2，**绝不回退 mock 冒充真实数字**。
+
+回填槽位与命令见 [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7。诚实边界：本机无模型
+凭据，真实 provider 行仍为空；填数字只需一条命令，不需要改代码。
+
+### 7.2 M74 SSE/Web 对接面（commit 51cdcd2）
+
+内核已有 `WorkbenchServer`（SSE / state / answers / audit），缺的是宿主侧两件事：**静态 UI**
+与**启动任务入口**。`examples/web/` 补齐：
+
+- `POST /api/tasks` → `agent.runTask(prompt, sessionId)`；同宿主串行（并发 409）；
+- 浏览器 `EventSource` 订阅 `/api/sessions/:id/events?token=`（命名事件 = 事件类型）；
+- `state` 投影出现 `pendingAsk` → UI POST answers → 模型继续；
+- 无头冒烟 `scripts/webSseSmoke.mjs`：**SSE 6 帧**（assistant / question / session_meta /
+  tool_call / tool_result / user），最终回复「完成：已按用户选择 A 部署。」，并验证并发 409。
+
+诚实边界：演示用脚本模型 + `AutoApproval` + `PassthroughSandbox` 只适合本机；生产宿主必须
+换真实 `ModelPort` 与 fail-closed 审批/沙箱。UI 是示例，不是内核体验层。
+
+### 7.3 M75 多模型路由质量对照（本批）
+
+`route:compare`：12 任务（code / reason / general 各 4）× 三档 mock（cheap 0.45@2ms、
+mid 0.80@6ms、premium 0.97@14ms 且每 4 次失败一次）× 七种策略：
+
+| 策略 | 质量 | 正确/任务 | 成本 USD | 失败 | 调用分布 |
+| ---- | ---- | --------- | -------- | ---- | -------- |
+| round-robin | 0.750 | 9/12 | 0.00026340 | 1 | cheap:4 mid:4 premium:4 |
+| least-cost | 0.667 | 8/12 | 0.00010600 | 0 | cheap:9 mid:2 premium:1 |
+| by-task | 0.750 | 9/12 | 0.00013270 | 0 | cheap:6 mid:5 premium:1 |
+| by-context | 0.500 | 6/12 | 0.00001760 | 0 | cheap:12 |
+| by-role | 0.583 | 7/12 | 0.00027160 | 1 | cheap:4 mid:4 premium:4 |
+| ucb1 | 0.667–0.750 | 8–9/12 | ≈0.0001326 | 1 | cheap:5 mid:5 premium:2 |
+| health-fallback | 0.917 | 11/12 | 0.00069700 | 3 | mid:3 premium:12 |
+
+读法：质量-成本权衡是可见的——`by-context` 最便宜但只有 0.500；`health-fallback` 以
+约 40× 成本换到 0.917，代价是 3 次回退；`least-cost` 的「累计成本最低」语义会让它在
+多档之间轮转（不是永远 cheapest unit price）。**mock 质量是构造参数**，用于验证策略按声明
+的权衡工作；真实质量用 `--real-config`（多 provider）回填。
+
+诚实边界：UCB1 奖励含真实延迟，调度抖动会让选择在少数任务间变化（用例只断言至少探索
+两个档位）；`MeteredModel` 成本 = entry 单价 × 实际 usage，不含缓存折扣与阶梯计价。
+
+### 7.4 明确不做（延续 §5 / ROADMAP §8）
+
+- 不在内核内置 Web UI / 第二套 CLI：示例是宿主侧代码，不进 `src/`。
+- 不在内核内置模型评测结论：mock 档只验证机制，真实数字必须带 provider/凭据/回执。
+- 不把路由对照做成在线自动调参：`ucb1` 已在生产路由里，本脚本只做离线对照。

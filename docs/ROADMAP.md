@@ -119,6 +119,7 @@
 | M72 VectorStorePort 可选适配器对齐面（广度） | ✅ done | 12 h | m72-vector-port |
 | M73 检索对照真实回填（eval:inject 真实模型档 + §7 落账） | ✅ done | 4 h | m73-eval-real-backfill |
 | M74 SSE/Web 对接面（宿主侧最小 UI + 起任务入口 + 无头冒烟） | ✅ done | 6 h | m74-web-sse-surface |
+| M75 多模型路由质量对照（七策略 × 质量/延迟/成本） | ✅ done | 5 h | m75-route-quality-compare |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -1118,6 +1119,21 @@ shadow 留证，off 零行为）。
 | 冒烟 | `scripts/webSseSmoke.mjs`（`npm run web:sse:smoke`）：静态 UI → config → 起任务 → SSE 回放/直播 → pendingAsk → answers → 最终 state；含并发 409 断言 |
 | 判据 | `tests/contract/webSseHost.test.ts` + `m74-web-sse-surface` 机检 |
 
+### M75 多模型路由质量对照（七策略 × 质量/延迟/成本）✅
+
+**目标**：把 `ModelRouter` 从「单测证明选了谁」升级为**跨策略质量-成本对照面**：
+同一任务集 × 同一组候选模型 × 七种策略（round-robin / least-cost / by-task /
+by-context / by-role / ucb1 / health-fallback），输出质量、延迟、成本、失败、调用分布。
+mock 档用于验证「策略确实按声明的权衡工作」；真实档留给多模型部署回填。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 脚本 | `scripts/modelRouteCompare.mjs`：12 任务（code/reason/general 各 4）+ 三档 mock（质量/延迟/单价/失败节律显式）+ 七策略跑批 + `--out` 回执（schema `omni-route-compare/v1`） |
+| 真实档 | `--real-config <json>`：`{entries:[{provider, model?, pricing?}]}` 经 `ModelPortFactory` 构造并逐个探活；缺凭据/坏配置/不可达 fail-closed；示例 `scripts/eval/route-models.example.json` |
+| 计量 | `MeteredModel` 装饰器按 entry 单价 × 实际 usage 记成本；`health-fallback` 回退追加调用单独计数 |
+| 接线 | `package.json.route:compare` |
+| 判据 | `tests/contract/modelRouteCompareCli.test.ts`（七策略/成本/回退失败/真实档 fail-closed）+ `m75-route-quality-compare` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1314,6 +1330,7 @@ headless 示例只经公开入口。
 | `m72-vector-port` | auto | 端口契约（upsert/search/remove?）+ mock 语义判据 | `src/contracts/ports/context/vectorStorePort.ts` + `tests/unit/vectorStorePort.test.ts` |
 | `m73-eval-real-backfill` | auto | 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed）+ 回执 schema + §7 实测落账 + CLI 判据 | `scripts/evalInject.mjs` + `scripts/lib/modelPortFactory.mjs` + `scripts/eval/models.json` + `tests/contract/evalInjectCli.test.ts` + `docs/RESEARCH-2026-11G.md` |
 | `m74-web-sse-surface` | auto | 宿主侧静态 UI + 起任务入口 + 内嵌 workbench（SSE/state/answers）+ 无头冒烟（含并发 409） | `examples/web/hostServer.mjs` + `examples/web/public/` + `scripts/webSseSmoke.mjs` + `tests/contract/webSseHost.test.ts` |
+| `m75-route-quality-compare` | auto | 七策略 × 12 任务质量/延迟/成本对照 + 三档 mock（可用性节律）+ 真实档探活/fail-closed + `MeteredModel` 成本计量 | `scripts/modelRouteCompare.mjs` + `scripts/eval/route-models.example.json` + `tests/contract/modelRouteCompareCli.test.ts` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
@@ -1345,6 +1362,7 @@ headless 示例只经公开入口。
 | 2026-11-14 | m72-vector-port | 提交（本 commit）：VectorStorePort 契约（upsert/search/remove? 对齐面——内核不内置向量库）+ mock 语义判据（幂等写入/降序/删除/可选 remove 缺省路径）；判据 vectorStorePort.test(2) |
 | 2026-11-14 | m73-eval-real-backfill | 提交（本 commit）：evalInject 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed + `--out` 回执 schema omni-eval-inject/v1）+ modelCalls 机制证据 + RESEARCH-G §7 mock 实测基线/真实槽位；判据 evalInjectCli.test(3)——四组落盘/缺凭据/端点不可达 |
 | 2026-11-14 | m74-web-sse-surface | 提交（本 commit）：宿主侧 SSE/Web 面（examples/web：静态 UI + `POST /api/tasks` + 内嵌 WorkbenchServer 回环/令牌/CORS loopback + 串行 409 + 幂等 close）+ EventSource 命名事件/state 投影/pendingAsk 回答 + 无头冒烟 webSseSmoke（SSE 6 帧：assistant/question/session_meta/tool_call/tool_result/user）；判据 webSseHost.test(1) |
+| 2026-11-14 | m75-route-quality-compare | 提交（本 commit）：modelRouteCompare 七策略 × 12 任务（code/reason/general）+ 三档 mock（质量/延迟/单价/失败节律）+ MeteredModel 成本/调用分布 + health-fallback 回退计数 + 真实档 --real-config 探活 fail-closed；mock 实测：health-fallback 11/12@$0.000697 vs by-context 6/12@$0.0000176（质量-成本权衡可见）；判据 modelRouteCompareCli.test(2) |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |

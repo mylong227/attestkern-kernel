@@ -383,6 +383,7 @@
     "eval:inject": "npm run build && node scripts/evalInject.mjs",
     "web:sse": "npm run build && node examples/web/server.mjs",
     "web:sse:smoke": "npm run build && node scripts/webSseSmoke.mjs",
+    "route:compare": "npm run build && node scripts/modelRouteCompare.mjs",
     "api:check": "node scripts/apiSurface.mjs --check",
     "boundary:check": "node scripts/boundaryCheck.mjs",
     "plan:check": "node scripts/planCheck.mjs",

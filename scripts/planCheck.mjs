@@ -2586,6 +2586,29 @@ const GATES = {
       };
     },
   },
+  'm75-route-quality-compare': {
+    title: 'M75 多模型路由质量对照（七策略 × 质量/延迟/成本 + 真实档探活）',
+    run() {
+      const script = read('scripts/modelRouteCompare.mjs');
+      const example = read('scripts/eval/route-models.example.json');
+      const unit = read('tests/contract/modelRouteCompareCli.test.ts');
+      const pkg = JSON.parse(read('package.json'));
+      return {
+        ok: script.includes('ModelRouter')
+          && script.includes('health-fallback')
+          && script.includes('by-context')
+          && script.includes('MeteredModel')
+          && script.includes('omni-route-compare/v1')
+          && script.includes('MODEL_UNREACHABLE')
+          && example.includes('"provider"')
+          && typeof pkg.scripts['route:compare'] === 'string'
+          && unit.includes('M75')
+          && unit.includes('health-fallback')
+          && unit.includes('MODEL_API_KEY_MISSING'),
+        detail: '七策略跑批 + 三档 mock + MeteredModel 成本/调用分布 + 真实档探活 fail-closed + 回执 schema + 判据',
+      };
+    },
+  },
   'm74-web-sse-surface': {
     title: 'M74 SSE/Web 对接面（宿主侧静态 UI + 起任务入口 + 内嵌 workbench + 无头冒烟）',
     run() {

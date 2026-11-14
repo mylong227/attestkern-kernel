@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "provider": "deepseek",
+      "model": "deepseek-v4-flash",
+      "pricing": { "inputPer1M": 0.3, "outputPer1M": 1.2 }
+    },
+    {
+      "provider": "openai",
+      "model": "gpt-4o-mini",
+      "pricing": { "inputPer1M": 0.15, "outputPer1M": 0.6 }
+    }
+  ]
+}
