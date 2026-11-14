@@ -188,5 +188,7 @@ signature = Sign(JCS(bundle))   // 可选整包签名
 实现：[auditBundle.ts](../src/kernel/receipts/auditBundle.ts)；判据
 `tests/contract/auditBundle.test.ts`。
 
-**取舍**：未实现压缩/加密/分片传输；大包（10k+ 事件）体积可达数十 MB，适合归档/取证，
+**取舍**：当时未实现压缩/加密/分片传输；大包（10k+ 事件）体积可达数十 MB，适合归档/取证，
 不适合每步传输。`auditBundleDigest` 可先行公告，包体后补。
+> **后续闭合（M20）**：审计交付已补 gzip / 口令加密 / 分片（`AuditDelivery` + `verifyBundle.mjs`），
+> 见 [RECEIPTS.md](RECEIPTS.md) §1.5；本节保留当时取舍。

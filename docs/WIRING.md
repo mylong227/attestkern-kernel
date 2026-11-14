@@ -183,17 +183,19 @@ npm run plan:check                # m9-wiring-audit 判据（含本文件小节�
 
 ---
 
-## 6. 待办（未在 M9/M10 内）
+## 6. 已知边界（原「待办」已分类）
 
-1. 摘要分发通道：`signSummary()` 已能签发、`AuditPacks.verify` 已能验签并检出尾篡改；
-   还缺「随审计包一起怎么发布/交换这份摘要」的产品决定（文件、公告、锚定绑定三选一）；
-2. 行数口径（每文件 +1）与测试导入者不计入零入边：属于工具口径问题，改动会同时影响
-   `m4-source-lines` 的标定，留到下一次测量层重构；
-3. 交互式 OAuth：`auth` 的 bearer/oauth 令牌已被消费；浏览器授权码回环仍由宿主显式
-   跑 `mcp auth`（`mcpAuthFlow` 是可用实现，内核不在启动时自动开回调）。
+| 项 | 状态 | 说明 |
+| -- | ---- | ---- |
+| 摘要分发通道 | **宿主产品决定** | `signSummary()` 能签发、`AuditPacks.verify` 能验签并检出尾篡改，三件套已写 `summary.json`；用文件/公告/锚定绑定哪种渠道由部署方选（[RESIDUAL.md](RESIDUAL.md) H4） |
+| 行数口径（每文件 +1 / 测试导入者） | **工具债（非功能）** | 改动会同时影响 `m4-source-lines` 的历史可比性，留到下一次测量层重构（[RESIDUAL.md](RESIDUAL.md) H7） |
+| 交互式 OAuth | **宿主职责** | `auth` 的 bearer/oauth 令牌已被消费；浏览器授权码回环仍由宿主显式跑 `mcp auth`（`mcpAuthFlow` 是可用实现，内核不在启动时自动开回调；[RESIDUAL.md](RESIDUAL.md) H1） |
 
 > 2026-11-08 闭环：原「通配导出 `./*` 收窄 / ACP/AGUI 桶裁决」已落地——通配在 M21 删除，
 > AG-UI 提升为 `./agui`，ACP 保留显式深路径 `./protocols/acp/index.js` 并由
 > `tests/unit/acpServer.test.ts` 钉住。
+>
+> 2026-11-14 收尾：原「待办」三条不再悬空——逐条归入宿主职责/工具债，并登记总账
+> [RESIDUAL.md](RESIDUAL.md)；本文件不再重复维护状态。
 
 

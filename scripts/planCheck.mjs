@@ -2609,6 +2609,47 @@ const GATES = {
       };
     },
   },
+  'm76-residual-ledger': {
+    title: 'M76 残余工作台账与过期表述收尾（外部阻塞/宿主职责/明确不做/本轮关闭）',
+    run() {
+      const residual = read('docs/RESIDUAL.md');
+      const delegation = read('docs/DELEGATION.md');
+      const researchH = read('docs/RESEARCH-2026-11H.md');
+      const researchB = read('docs/RESEARCH-2026-11B.md');
+      const receipts = read('docs/RECEIPTS.md');
+      const wiring = read('docs/WIRING.md');
+      const roadmap = read('docs/ROADMAP.md');
+      const routeScript = read('scripts/modelRouteCompare.mjs');
+      const routeUnit = read('tests/contract/modelRouteCompareCli.test.ts');
+      return {
+        ok: residual.includes('## 1. 外部阻塞')
+          && residual.includes('## 2. 宿主职责')
+          && residual.includes('## 3. 明确不做')
+          && residual.includes('## 4. 本轮已关闭的过期表述')
+          && residual.includes('R1')
+          && residual.includes('H1')
+          && residual.includes('N1')
+          && residual.includes('N13')
+          && residual.includes('DEEPSEEK_API_KEY')
+          && residual.includes('npm publish --tag alpha')
+          && delegation.includes('已接入 `SubagentRunner`')
+          && researchH.includes('已落地（M71）')
+          && researchH.includes('M69–M75')
+          && researchB.includes('后续闭合（M20）')
+          && receipts.includes('已接 `--tsa-trust`')
+          && !receipts.includes('尚未接入该验证器')
+          && wiring.includes('## 6. 已知边界')
+          && wiring.includes('RESIDUAL.md')
+          && roadmap.includes('已由 M44 补齐')
+          && !roadmap.includes('| 未做 |')
+          && !roadmap.includes('| 未做 | 跨 issuer 信任根/吊销列表；子令牌预算不共享父计数器 |')
+          && routeScript.includes('baseUrl: entry.baseUrl')
+          && routeScript.includes('apiKeyEnv: entry.apiKeyEnv')
+          && routeUnit.includes('每条 entry 覆盖端点'),
+        detail: '总账四类分节 + 过期表述已消（DELEGATION/H/M42/WIRING）+ route:compare 真实档 per-entry 覆盖 + 判据',
+      };
+    },
+  },
   'm74-web-sse-surface': {
     title: 'M74 SSE/Web 对接面（宿主侧静态 UI + 起任务入口 + 内嵌 workbench + 无头冒烟）',
     run() {

@@ -8,7 +8,7 @@
 1. **R6 批次二手审查（8 commit 全量 diff + 干净检出编译复核）**：P0×1（M66/M67 契约字段漏提交——干净检出不可编译，暴露「字符串存在性 gate 对编译缺口零检出力」的机检盲区）+ P1×1（台账累计口径把「未上报 cached」按 0 命中混入——命中率告警系统性失真）+ P2×10。全部清偿（b9c325a / 3f59148 / 本批），**纪律增补：改 contracts 必须进同 commit 显式 add 清单首行**。
 2. **上帝类收口**：`god:report` 三 [类>700] 全部消除——Agent 803→604（`AgentTurnFinalizer` + `AgentStepAssembler`）、ConfigFactory 727→668（`EmbeddingStackAssembly`）、CorpusIndexCache 715→627（`CorpusIndexFactory` + CacheEntry 归属工厂消类型环）。装配体逐字搬迁，1514 测试全绿。
 3. **固定文本配置化审计结论**：中文文案门禁（`kernelTexts.test` 反硬编码扫描）已覆盖全部 src；本轮新增 prompt（queryRewritePrompt/rerankPrompt）全部外置 harness-texts 且 Shape 同步；ASCII 问题码/诊断 detail 属机读面（不属文案域）。**无残留清偿项**——文案域治理闭环成立。
-4. **R8 前向候选**（须用户裁决）：见 §4。
+4. **R8 前向候选已裁决并落地**：M69–M72（R7 批次）+ M73–M75（应用侧收尾：真实回填/SSE-Web/路由对照），见 §4/§7。
 
 ## 1. R7 实施记录（账实）
 
@@ -27,9 +27,12 @@
 
 ## 3. 机检盲区与增补（P0-1 的教训）
 
-字符串存在性 gate（`includes` 判据）对「契约字段漏提交」这类编译缺口零检出力——脏工作树上 verify 全绿 ≠ 干净检出绿。增补：①contracts 修改进 commit add 清单首行（纪律）；②后续可选机检增强：CI 干净检出编译步（worktree `tsc --noEmit`），裁决权在用户（CI 面改动，§8 触发条件讨论）。
+字符串存在性 gate（`includes` 判据）对「契约字段漏提交」这类编译缺口零检出力——脏工作树上 verify 全绿 ≠ 干净检出绿。增补：①contracts 修改进 commit add 清单首行（纪律）；②**已落地（M71）**：`npm run clean:tsc` 在临时 worktree 的 HEAD 干净检出上跑双配置 `tsc --noEmit` 并接入 verify 链；CI 直接复用 `npm run verify`，不再需要单独裁决。
 
-## 4. R8 前向候选（做深做精 + 广度，按价值排序）
+## 4. R8 前向候选（已裁决并落地：M69–M75）
+
+> **状态（2026-11-14）**：M69–M72 已由 R7 批次落地；M73–M75 为应用侧收尾
+> （检索真实回填 / SSE-Web 对接面 / 多模型路由质量对照），见 §7。下表保留当初的候选与判据草案。
 
 | 候选 | 内容 | 预算 | 判据草案 |
 | ---- | ---- | ---- | ---- |
@@ -99,7 +102,8 @@ mid 0.80@6ms、premium 0.97@14ms 且每 4 次失败一次）× 七种策略：
 读法：质量-成本权衡是可见的——`by-context` 最便宜但只有 0.500；`health-fallback` 以
 约 40× 成本换到 0.917，代价是 3 次回退；`least-cost` 的「累计成本最低」语义会让它在
 多档之间轮转（不是永远 cheapest unit price）。**mock 质量是构造参数**，用于验证策略按声明
-的权衡工作；真实质量用 `--real-config`（多 provider）回填。
+的权衡工作；真实质量用 `--real-config`（多 provider；每条 entry 可覆盖 `baseUrl` /
+`apiKeyEnv` / `maxContextTokens`）回填，真实档已用本地假端点端到端跑通七策略。
 
 诚实边界：UCB1 奖励含真实延迟，调度抖动会让选择在少数任务间变化（用例只断言至少探索
 两个档位）；`MeteredModel` 成本 = entry 单价 × 实际 usage，不含缓存折扣与阶梯计价。
@@ -109,3 +113,5 @@ mid 0.80@6ms、premium 0.97@14ms 且每 4 次失败一次）× 七种策略：
 - 不在内核内置 Web UI / 第二套 CLI：示例是宿主侧代码，不进 `src/`。
 - 不在内核内置模型评测结论：mock 档只验证机制，真实数字必须带 provider/凭据/回执。
 - 不把路由对照做成在线自动调参：`ucb1` 已在生产路由里，本脚本只做离线对照。
+
+> 剩余项总账（外部阻塞 / 宿主职责 / 明确不做 / 本轮关闭）见 [RESIDUAL.md](RESIDUAL.md)。

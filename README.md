@@ -109,7 +109,8 @@ M11 把顶层第 60 位给了 `OmniKernel.create()`（`AgentFactory` 下沉为�
 [docs/ROADMAP.md](docs/ROADMAP.md)（唯一规划源，`npm run plan:check` 对账）；
 **代码怎么分层、依赖往哪走**见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；
 **每个目录属于哪个职能组、负责什么、通没通电**见同文件 §7「组织架构图谱」；
-**算法不变量与覆盖边界**见 [docs/MATH.md](docs/MATH.md)。
+**算法不变量与覆盖边界**见 [docs/MATH.md](docs/MATH.md)；
+**还剩什么没做（外部阻塞/宿主职责/明确不做）**见 [docs/RESIDUAL.md](docs/RESIDUAL.md)。
 
 ## 开发
 
@@ -128,7 +129,7 @@ npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **339 文件 / 1512 用例**（alpha.18，M75 后实测）（数字以 `npm test` 尾部输出为准；2026-11-13 全量语义审查 2026-11-12（M48–M54）与二轮审查闭环后复测对齐），锁契约面：事件顺序、
+`npm test` 当前 **339 文件 / 1513 用例**（alpha.18，M76 后实测）（数字以 `npm test` 尾部输出为准；2026-11-13 全量语义审查 2026-11-12（M48–M54）与二轮审查闭环后复测对齐），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。

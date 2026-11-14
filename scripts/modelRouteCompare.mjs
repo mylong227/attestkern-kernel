@@ -425,19 +425,45 @@ class RouteCompareCli {
    * @returns {Promise<{profiles: object[], descriptions: object[]}>} 端口与脱敏描述。
    */
   static async loadRealProfiles(configPath) {
-    const raw = JSON.parse(readFileSync(configPath, 'utf8'));
+    const { Shape } = await importDist('kernel/util/shapeGuard.js');
+    const pricingShape = Shape.objectOf({
+      inputPer1M: Shape.isNumber,
+      outputPer1M: Shape.isNumber,
+    });
+    const entryShape = Shape.objectOf({
+      provider: Shape.isString,
+      model: Shape.optional(Shape.isString),
+      baseUrl: Shape.optional(Shape.isString),
+      apiKeyEnv: Shape.optional(Shape.isString),
+      pricing: Shape.optional(pricingShape),
+      maxContextTokens: Shape.optional(Shape.isInteger),
+    });
+    let raw;
+    try {
+      raw = JSON.parse(readFileSync(configPath, 'utf8'));
+    } catch (error) {
+      throw new ModelSpecError(
+        'ROUTE_CONFIG_INVALID',
+        `实模配置不可读或非法 JSON：${configPath}（${error instanceof Error ? error.message : String(error)}）`,
+      );
+    }
     if (!Array.isArray(raw.entries) || raw.entries.length === 0) {
       throw new ModelSpecError('ROUTE_CONFIG_INVALID', '实模配置需要非空 entries 数组');
     }
+    if (!Shape.arrayOf(entryShape)(raw.entries)) {
+      throw new ModelSpecError(
+        'ROUTE_CONFIG_INVALID',
+        'entries 形状不合法：每项需 {provider, model?, baseUrl?, apiKeyEnv?, pricing?, maxContextTokens?}',
+      );
+    }
     const profiles = [];
     const descriptions = [];
-    for (const [index, entry] of raw.entries.entries()) {
-      if (typeof entry?.provider !== 'string') {
-        throw new ModelSpecError('ROUTE_CONFIG_INVALID', `entries[${String(index)}] 缺少 provider`);
-      }
+    for (const entry of raw.entries) {
       const spec = await ModelPortFactory.resolve({
         provider: entry.provider,
         model: entry.model,
+        baseUrl: entry.baseUrl,
+        apiKeyEnv: entry.apiKeyEnv,
       });
       const port = await ModelPortFactory.createPort(spec);
       try {
@@ -451,13 +477,19 @@ class RouteCompareCli {
         );
       }
       const pricing = entry.pricing ?? { inputPer1M: 1, outputPer1M: 3 };
-      profiles.push(new MeteredModel(port, spec.model, pricing));
+      const profile = new MeteredModel(port, spec.model, pricing);
+      // 可选窗口随 entry 带入，供 by-context 策略使用（mock 档由 profile 自带）。
+      profile.maxContextTokens = entry.maxContextTokens;
+      profiles.push(profile);
       descriptions.push({
         provider: spec.provider,
         model: spec.model,
         adapter: spec.adapter,
         baseUrl: spec.baseUrl,
         pricing,
+        ...(entry.maxContextTokens !== undefined
+          ? { maxContextTokens: entry.maxContextTokens }
+          : {}),
       });
     }
     return { profiles, descriptions };
@@ -507,9 +539,10 @@ class RouteCompareCli {
 用法：
   node scripts/modelRouteCompare.mjs [--out <path>] [--real-config <path>]
 
-缺省安装三个 mock 档位（cheap/mid/premium）跑六种策略；
---real-config 指向 {entries:[{provider, model?, pricing?}]} 的 JSON，经共享模型工厂
-构造真实端口并逐个探活（缺凭据/不可达 fail-closed）。
+缺省安装三个 mock 档位（cheap/mid/premium）跑七种策略；
+--real-config 指向 {entries:[{provider, model?, baseUrl?, apiKeyEnv?, pricing?, maxContextTokens?}]}
+的 JSON：每条 entry 可覆盖端点/凭据环境变量名/上下文窗口，经共享模型工厂构造真实端口并
+逐个探活（缺凭据/不可达 fail-closed）。
 
 示例：
   npm run route:compare -- --out .tmp/route-compare-mock.json

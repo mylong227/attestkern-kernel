@@ -120,6 +120,7 @@
 | M73 检索对照真实回填（eval:inject 真实模型档 + §7 落账） | ✅ done | 4 h | m73-eval-real-backfill |
 | M74 SSE/Web 对接面（宿主侧最小 UI + 起任务入口 + 无头冒烟） | ✅ done | 6 h | m74-web-sse-surface |
 | M75 多模型路由质量对照（七策略 × 质量/延迟/成本） | ✅ done | 5 h | m75-route-quality-compare |
+| M76 残余工作台账与过期表述收尾（R8 收尾） | ✅ done | 3 h | m76-residual-ledger |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -155,8 +156,8 @@
 | `config.mcpServers` 装配 | 字段进入 `OmniHarnessConfig`/`ResolvedConfig` 并由 `ConfigFactory` 透传；新增 `startMcpServers(runtime)`（`mcp` 子路径）用 `SdkMcpConnector`（stdio/远端 + auth）逐台连接，经 `McpGateway` 把远端工具注册进工具面，`close()` 反注册；`auth` 的 bearer/oauth 令牌由 `McpAuthProvider` 真正变成 `Authorization` 头 |
 
 > M10 复盘：三项缺口的共同形态都是「信号/配置到了，消费者没到」——取消信号已下传却没人竞速、
-> 摘要参数已支持却没人签发、`mcpServers` 已校验却没人读取。补完后，WIRING §6 只剩「通配桥收窄 /
-> 行数口径」两项测量层待办，以及「摘要分发通道」这一产品决策。
+> 摘要参数已支持却没人签发、`mcpServers` 已校验却没人读取。补完后，WIRING §6 的三条已分类：
+> H1（交互式 OAuth）/ H4（摘要分发渠道）/ H7（行数口径），见 [RESIDUAL.md](RESIDUAL.md)。
 
 ### M11 一次接入收口 ✅
 
@@ -372,7 +373,7 @@ qec.repair 损坏数据）。20 个长任务合成 fixture 未随档幸存，如
 > M22 复盘：①「迁移源不是 app master 而是本仓 attic tag」是本项目最重要的省力决策——attic
 > 形态已类化达标（宪法 B 阶段前的代码已符合「纯静态类」），全部适配收缩为路径口径/旧家
 > import/被删依赖三小类；②fixture 遗漏如实记账：20 个长任务合成任务未随档，`longTaskCatalog`
-> 的自检/沙箱/验证逻辑照常可判据（自检不依赖 fixture 数据），数据重建显式列为待办；③4 件
+> 的自检/沙箱/验证逻辑照常可判据（自检不依赖 fixture 数据），数据重建显式列为待办（已由 M24 重建清零）；③4 件
 > `@maturity L1` 因原判据文件未随档降级 `L0-unverified` + 恢复路径在案（maturity:check 把关）；
 > ④plan:check 双向对账再次收口「做完不记账」——三 gate 全绿当场逼翻账。
 
@@ -583,7 +584,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 序列化 | `serialize` 输出上述字段；JSON 流式映射是合法 YAML，往返一致 |
 | 安全边界 | `allowed-tools` 只是**建议**，不自动授权；仍须 ToolGate/审批；`.agents/skills` 已由 `OMNI_AGENTS_SKILLS=1` 门控（默认关，避免 coding-style 误注入） |
 | 判据 | `tests/unit/skillMdCodec.test.ts`（6 例，含规范字段往返）；`m35-skills-spec` 入 `plan:check`；[STANDARDS.md](STANDARDS.md) 状态更新 |
-| 未做 | `scripts/` / `references/` / `assets/` 的渐进披露 |
+| 边界 | `scripts/` / `references/` / `assets/` 的渐进披露不做（MCP/Agent Skills 子集承诺，见 [RESIDUAL.md](RESIDUAL.md) N9） |
 
 ### M36 AAT 单次授权（issue / consume / 复用拒绝）✅
 
@@ -627,10 +628,10 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 方法 | `skills/list`（只元数据：name/description/tags/license/compatibility/metadata/allowedTools）+ `skills/get`（含 instructions） |
 | 能力 | `server/discover` 的 `capabilities.extensions['io.modelcontextprotocol/skills']` 仅在注入时出现 |
 | 接线 | `McpHttpAssembly` 从 `runtime.config.skillRegistry` 注入（`OmniKernel.mcpServe` 自动获得）；stdio `McpServeRunner` 支持 `skills` 选项 |
-| 未做 | `scripts/` / `references/` / `assets/` 的渐进披露 |
+| 边界 | `scripts/` / `references/` / `assets/` 的渐进披露不做（MCP/Agent Skills 子集承诺，见 [RESIDUAL.md](RESIDUAL.md) N9） |
 | 判据 | `tests/unit/mcpSkills.test.ts`（2 例：list/get + 能力声明/未注入不声明）；`m38-mcp-skills` 入 `plan:check`；[STANDARDS.md](STANDARDS.md) 状态更新 |
 
-> **诚实边界**：本里程碑只覆盖 Skills 扩展的发现/读取；`scripts/references/assets` 渐进披露未做。
+> **诚实边界**：本里程碑只覆盖 Skills 扩展的发现/读取；`scripts/references/assets` 渐进披露明确不做（见 [RESIDUAL.md](RESIDUAL.md) N9）。
 
 ### M39 MCP Tasks 扩展（task handle / get / update / cancel）✅
 
@@ -643,7 +644,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 能力 | `server/discover` 仅注入时声明 `io.modelcontextprotocol/tasks`；未注入 `tasks/*` 不存在、`tools/call` 保持同步 |
 | 接线 | `McpHttpAssemblyOptions.tasks` + `OmniHarnessConfig.mcpTasks`（`OmniKernel.mcpServe` 自动注入）+ `McpServeOptions.tasks`（stdio fallback） |
 | 判据 | `tests/unit/mcpTasks.test.ts`（2 例：异步 task/get/update/cancel/能力；未注入同步 + 404）；`m39-mcp-tasks` 入 `plan:check`；文档 [MCP-TASKS.md](MCP-TASKS.md) |
-| 未做 | `run_goal`/`run_workflow` 自动映射为 task；任务持久化/崩溃恢复由宿主端口负责 |
+| 边界 | task 持久化/恢复/幂等由宿主端口负责；`run_goal`/`run_workflow` 自动映射未立项（见 [RESIDUAL.md](RESIDUAL.md) H2/H8） |
 
 > **诚实边界**：内核只做协议形状与门禁前置；task 的持久化/恢复/幂等由宿主实现；取消是协作式，
 > 不承诺强杀后台工作。
@@ -659,7 +660,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 墓碑 | `FileLongTermMemory.tombstone`：recall 跳过、all/get 保留、跨重启持久；物理删除仍走 `delete` |
 | 可靠性回执 | `ReliabilityReports.build/sign/verify`：pass@1 / pass^k / passAllK / tokensPerSolved + 注入/记忆/失败分类；`EnvelopeSignature` 签名与 TrustStore 复核；`exportAat`/`exportAuditBundle` 可带报告摘要 |
 | 判据 | `tests/unit/memoryGovernance.test.ts`（3 例）+ `tests/unit/reliabilityReport.test.ts`（2 例）+ `auditWiring`/`auditBundle` 报告断言；`m40-memory-governance` 入 `plan:check`；文档 [MEMORY-GOVERNANCE.md](MEMORY-GOVERNANCE.md) |
-| 未做 | LongMemEval 回归门禁 |
+| 边界 | 不设 LongMemEval CI 门禁：mock case 池对 BM25 饱和、无区分度；真实门禁需数据集/凭据（见 [RESIDUAL.md](RESIDUAL.md) R1/N10） |
 
 > **诚实边界**：准入是保守下限（不做语义事实校验）；报告只汇总传入 run，样本小就写小；
 > 签名只证明报告未被改，不证明 run 本身没有作弊。
@@ -673,7 +674,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 端口 | `McpCtaPort.verify({attestation, toolName, arguments}) -> {ok, code?}`；`McpServerOptions.cta` 可选 |
 | 协议 | `tools/call` 读 `_meta['io.modelcontextprotocol/ctxIsolation']`；`ok:false` → `-32602`，不执行工具；未注入端口不检查 |
 | 接线 | `McpHttpAssemblyOptions.cta` + `OmniHarnessConfig.mcpCta`（`OmniKernel.mcpServe` 自动注入）+ `McpServeOptions.cta`（stdio fallback） |
-| 未做 | `scripts/`/`references/` 渐进披露；跨 issuer 委托信任根 |
+| 边界 | `scripts/`/`references/` 渐进披露不做（N9）；跨 issuer 委托信任根已由 M44 补齐 |
 | 判据 | `tests/unit/mcpCta.test.ts`（2 例：缺失/污染拒绝 + 可信放行；未注入零行为）+ `mcpStatelessClient` 客户端 `_meta` 用例；`m41-mcp-cta` / `m43-cta-client` 入 `plan:check`；[CTA.md](CTA.md) §5 |
 
 > **诚实边界**：服务端接收/校验与客户端主动发送均已接线；主机端口负责签名/污点策略本身。
@@ -688,7 +689,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 子代理 | `SubagentRequest.delegation` → `SubagentPortsShape.delegation` → 子代 `ResolvedConfig` → 子代 `ToolContext` |
 | 执行前 | `StepToolExecutor` 在门禁前校验**验签/有效期 + `call.name ⊆ authority.scopes` + `maxCalls`**；不通过 → `invalid/denied/exhausted` + `tool_result` |
 | 判据 | `tests/contract/delegationWiring.test.ts`（scope 拒绝 + maxCalls 扣减 + delegation 审计）；`m42-delegation-wiring` / `m43-delegation-auto` 入 `plan:check`；[DELEGATION.md](DELEGATION.md) §5 |
-| 未做 | 跨 issuer 信任根/吊销列表；子令牌预算不共享父计数器 |
+| 后续 | 跨 issuer 信任根/吊销列表与共享预算已由 M44 补齐（`DelegationTrustRegistry` / `DelegationRevocationPort` / `DelegationUsage`）；本里程碑当时只做同 issuer |
 
 > **诚实边界**：`SubagentRunner` 已能自动签发/衰减；自动签发要求父子同一 `delegationSigner`。
 
@@ -1129,10 +1130,23 @@ mock 档用于验证「策略确实按声明的权衡工作」；真实档留给
 | 工作项 | 内容 |
 | ------ | ---- |
 | 脚本 | `scripts/modelRouteCompare.mjs`：12 任务（code/reason/general 各 4）+ 三档 mock（质量/延迟/单价/失败节律显式）+ 七策略跑批 + `--out` 回执（schema `omni-route-compare/v1`） |
-| 真实档 | `--real-config <json>`：`{entries:[{provider, model?, pricing?}]}` 经 `ModelPortFactory` 构造并逐个探活；缺凭据/坏配置/不可达 fail-closed；示例 `scripts/eval/route-models.example.json` |
+| 真实档 | `--real-config <json>`：`{entries:[{provider, model?, baseUrl?, apiKeyEnv?, pricing?, maxContextTokens?}]}` 每条可覆盖端点/凭据环境变量名/窗口，经 `ModelPortFactory` 构造并逐个探活；缺凭据/坏配置/不可达 fail-closed；示例 `scripts/eval/route-models.example.json` |
 | 计量 | `MeteredModel` 装饰器按 entry 单价 × 实际 usage 记成本；`health-fallback` 回退追加调用单独计数 |
 | 接线 | `package.json.route:compare` |
 | 判据 | `tests/contract/modelRouteCompareCli.test.ts`（七策略/成本/回退失败/真实档 fail-closed）+ `m75-route-quality-compare` 机检 |
+
+### M76 残余工作台账与过期表述收尾（R8 收尾）✅
+
+**目标**：把散落在里程碑/调研/API/WIRING/RECEIPTS 的「未做 / 尚未 / 待 / 缺口」收敛为
+**一份可核对总账** [RESIDUAL.md](RESIDUAL.md)，并清除「已经做完却还写未做」的过期表述。
+剩余项只允许三类：外部阻塞（凭据/外部主体）、宿主职责（内核刻意不做）、明确不做（有触发条件）。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 总账 | [RESIDUAL.md](RESIDUAL.md)：R1–R4 外部阻塞 / H1–H8 宿主职责 / N1–N12 明确不做 / §4 本轮关闭项 |
+| 过期表述 | `DELEGATION`（已接入 SubagentRunner）、`RESEARCH-H §1/§3/§4`（M71 已落地、R8 已裁决）、`RESEARCH-G §1`（M65–M68 已闭合）、`ROADMAP M39/M40/M42`（宿主边界/M44 已补齐）、`WIRING §6`（三条待办分类）、`API §1.7` / `RECEIPTS §3` / `STANDARDS`（指向总账） |
+| 代码侧收尾 | `route:compare` 真实档支持 per-entry `baseUrl` / `apiKeyEnv` / `maxContextTokens` 覆盖，并用本地假端点端到端跑通七策略 |
+| 判据 | `tests/contract/modelRouteCompareCli.test.ts`（真实档 per-entry 覆盖）+ `m76-residual-ledger` 机检（总账分节 + 过期表述已消） |
 
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
@@ -1331,6 +1345,7 @@ headless 示例只经公开入口。
 | `m73-eval-real-backfill` | auto | 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed）+ 回执 schema + §7 实测落账 + CLI 判据 | `scripts/evalInject.mjs` + `scripts/lib/modelPortFactory.mjs` + `scripts/eval/models.json` + `tests/contract/evalInjectCli.test.ts` + `docs/RESEARCH-2026-11G.md` |
 | `m74-web-sse-surface` | auto | 宿主侧静态 UI + 起任务入口 + 内嵌 workbench（SSE/state/answers）+ 无头冒烟（含并发 409） | `examples/web/hostServer.mjs` + `examples/web/public/` + `scripts/webSseSmoke.mjs` + `tests/contract/webSseHost.test.ts` |
 | `m75-route-quality-compare` | auto | 七策略 × 12 任务质量/延迟/成本对照 + 三档 mock（可用性节律）+ 真实档探活/fail-closed + `MeteredModel` 成本计量 | `scripts/modelRouteCompare.mjs` + `scripts/eval/route-models.example.json` + `tests/contract/modelRouteCompareCli.test.ts` |
+| `m76-residual-ledger` | auto | 残余总账四类分节（外部阻塞/宿主职责/明确不做/本轮关闭）+ 过期表述已消（DELEGATION/H §3/M42/WIRING §6） | `docs/RESIDUAL.md` + `docs/DELEGATION.md` + `docs/RESEARCH-2026-11H.md` + `docs/WIRING.md` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
@@ -1363,6 +1378,7 @@ headless 示例只经公开入口。
 | 2026-11-14 | m73-eval-real-backfill | 提交（本 commit）：evalInject 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed + `--out` 回执 schema omni-eval-inject/v1）+ modelCalls 机制证据 + RESEARCH-G §7 mock 实测基线/真实槽位；判据 evalInjectCli.test(4)——四组落盘/本地假端点真跑通/缺凭据/端点不可达 |
 | 2026-11-14 | m74-web-sse-surface | 提交（本 commit）：宿主侧 SSE/Web 面（examples/web：静态 UI + `POST /api/tasks` + 内嵌 WorkbenchServer 回环/令牌/CORS loopback + 串行 409 + 幂等 close）+ EventSource 命名事件/state 投影/pendingAsk 回答 + 无头冒烟 webSseSmoke（SSE 6 帧：assistant/question/session_meta/tool_call/tool_result/user）；判据 webSseHost.test(1) |
 | 2026-11-14 | m75-route-quality-compare | 提交（本 commit）：modelRouteCompare 七策略 × 12 任务（code/reason/general）+ 三档 mock（质量/延迟/单价/失败节律）+ MeteredModel 成本/调用分布 + health-fallback 回退计数 + 真实档 --real-config 探活 fail-closed；mock 实测：health-fallback 11/12@$0.000697 vs by-context 6/12@$0.0000176（质量-成本权衡可见）；判据 modelRouteCompareCli.test(2) |
+| 2026-11-14 | m76-residual-ledger | 提交（本 commit）：RESIDUAL.md 总账（R1–R4 外部阻塞 / H1–H8 宿主职责 / N1–N12 明确不做 / §4 本轮关闭）+ 过期表述收尾（DELEGATION 已接线、H §3 M71 已落地、H §1/§4 R8 已裁决、G §1 M65–M68 已闭合、M42 由 M44 补齐、WIRING §6 分类、API/RECEIPTS/STANDARDS 指向总账）+ route:compare 真实档 per-entry 端点覆盖与端到端判据 |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |

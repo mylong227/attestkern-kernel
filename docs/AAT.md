@@ -158,7 +158,7 @@ audit.decision (evaluator_id = tool-gate+conformal)
 - 模型输出为真；数据本身可信；
 - 签发方没有整体重写历史（无外部 witness 时）；
 - 闭源模型的「决策可复现」（AAT -09 §13 需要权重/分词器/引擎/数值环境摘要）；
-- 后量子签名、硬件证明、tombstone 内容擦除（本实现未做，字段保留但不伪造）；
+- 后量子签名、硬件证明、tombstone 内容擦除（本实现未做，字段保留但不伪造；见 [RESIDUAL.md](RESIDUAL.md) N5）；
 - 共形放行的**可交换性前提**本身（M47 只让阈值可复算；分布漂移仍可削弱保证）。
 
 这些边界与 `docs/RECEIPTS.md` 的「可审计不等于内容为真」同一口径；不要把 AAT 导出当成

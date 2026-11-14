@@ -19,7 +19,7 @@
 两份实现均核对：seq 连续、前驱链接、payload 规范形态（JCS 幂等）、
 签名（仅当提供 trustStore——没查如实报 signatureChecked:false）、
 锚定（kernel 侧解析 TSTInfo.messageImprint、按需验 CMS 签名，见 §1.7；
-      scripts 侧目前仍只核 anchors 非空——见 §3 未实现项）。
+      scripts 侧支持 `--tsa-trust` 走同一验签，未给信任输入时才只核 anchors 非空——见 §3）。
 ```
 
 ### 1.1 签发侧持久化（M11 闭环）
@@ -146,13 +146,14 @@ ECDSA）⇒ `ANCHOR_UNSUPPORTED_HASH`，没给信任输入 ⇒ `ANCHOR_UNTRUSTED
 有效期 / EKU id-kp-timeStamping 且 critical / keyUsage / 可选 policy 名单 / 叶子非 CA），
 信任根必须由复核方**显式固定**（	rustedRoots），令牌自带的自签根不算数。
 
-**仍不验证**（如实清单）：CRL / OCSP 吊销查询（离线复核器不出网）；完整 RFC 5280
-证书策略链；nonce 回验与时间精度声明。
+**仍不验证**（如实清单）：完整 RFC 5280 证书策略链/名称约束、CRL 分发点发现、
+OCSP nonce 与 responder 授权链。离线 CRL/OCSP 本身已实现（`Rfc3161Revocation` +
+`--tsa-crl`/`--tsa-ocsp`，见 §3）。
 
 用 spki / certificate 两种单证书输入时保持原语义：只证明「该密钥签了这份
 TSTInfo」，不证明该密钥属于合规 TSA——要做链校验请用 kind:'chain'。
-独立 CLI（`scripts/verifyReceipts.mjs`）尚未接入该验证器，仍把非空 anchors 记为
-`anchored`——以 kernel 复核器为准（见 §3）。
+独立 CLI（`scripts/verifyReceipts.mjs`）已接 `--tsa-trust` 的 CMS 验签；未给信任输入时
+才把非空 anchors 记为 `anchored`（以 kernel 复核器为准，见 §3）。
 
 ## 2. 逐字段映射
 
@@ -180,10 +181,14 @@ TSTInfo」，不证明该密钥属于合规 TSA——要做链校验请用 kind:
 | **法律合规声明** | — | **有意不做** | 见头部措辞纪律 |
 | `payloadHash` 显式字段 | 草案信封含 payload 哈希字段 | 由复核器重算（不落盘，避免「声称值 vs 实算值」双源漂移） | 若草案强制要求字段，加 `payloadHash` 并以重算比对 |
 
+> 未做项的残余裁决统一登记 [RESIDUAL.md](RESIDUAL.md)：N6（SCITT）、N8（RFC 5280 策略链等）、
+> H4（摘要分发渠道）；本表只保留回执域自身的能力边界。
+
 ## 4. 与本仓其他审计机制的关系
 
 - **会话事件日志**：`SessionEvent` JSONL（模型所见的事实源）。M5 回执链是**对事件的
-  推论层**（动作 → 回执），事件日志上链仍未做（README 的表述已在收尾修正）。
+  推论层**（动作 → 回执），事件日志逐条上链仍未做（执行证书已用事件 Merkle 根绑定；
+  见 [RESIDUAL.md](RESIDUAL.md) N13）。
 - **provenanceIssuer**（governance/）：出处证书的诚实纪律（覆盖锚点防删头、收证方独立
   重算、unproven 申报、signatureChecked）由本实现**逐条继承**；M6 将把它接上回执链并提公开面。
 - **遥测与晋升台账**：`HashChain`（NUL 分隔链）与 `HashChainPromotionLedger` 是本实现的

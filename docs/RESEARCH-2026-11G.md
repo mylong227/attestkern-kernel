@@ -13,6 +13,9 @@
 
 ## 1. 仓内现状（R5 收口后的事实）
 
+> **后续闭合（2026-11-14）**：本表四类缺口已由 M65–M68 闭合（缓存守卫观测 / 查询改写 /
+> 模型精排 / 注入面 CapFlow enforce）；检索对照的真实数字回填见 §7。
+
 | 面 | 已有 | 缺口 |
 | ---- | ---- | ---- |
 | 检索供给 | M60 编排 + 守卫 + 预算 + 审计；混合检索 RRF（M61/U3）；ContextEngine 五级流水 | 查询改写（多轮漂移）；模型精排（现有 `fileReranker` 是启发式非 cross-encoder） |
@@ -113,3 +116,6 @@ DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek \
 
 > 回填纪律：真实档跑完后把 `--out` JSON 与本表同 commit 提交（或把 JSON 关键字段抄入本表），
 > 并在「回执」列写 JSON 路径。**没有回执路径的数字不进本表**——与回执链「无证据不上账」同一纪律。
+>
+> 外部阻塞总账：[RESIDUAL.md](RESIDUAL.md) R1（真实模型凭据）；真实档的 fail-closed 与本地假端点
+> 端到端路径已由 `tests/contract/evalInjectCli.test.ts` 钉住。

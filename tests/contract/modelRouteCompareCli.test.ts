@@ -10,12 +10,15 @@
  * 「至少用过两个档位」，不钉具体分布（这是自适应策略的语义，不是不确定性缺陷）。
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { test } from 'vitest';
+
+import { FakeOpenAiServer } from './support/fakeOpenAi.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SCRIPT = join(ROOT, 'scripts/modelRouteCompare.mjs');
@@ -46,8 +49,7 @@ const runCli = (
   }
 };
 
-test('route:compare mock 档：七策略 × 12 任务，质量/成本/调用分布可机读', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'omni-route-compare-'));
+test('route:compare mock 档：七策略 × 12 任务，质量/成本/调用分布可机读', () => {  const dir = mkdtempSync(join(tmpdir(), 'omni-route-compare-'));
   try {
     const outPath = join(dir, 'receipt.json');
     const result = runCli(['--out', outPath]);
@@ -102,6 +104,83 @@ test('route:compare mock 档：七策略 × 12 任务，质量/成本/调用分�
     );
     assert.equal(readFileSync(outPath, 'utf8').includes('apiKey'), false);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+/** 异步跑 CLI（假端点与测试同进程时，execFileSync 会阻塞事件循环）。 */
+const runCliAsync = async (
+  args: readonly string[],
+  env: NodeJS.ProcessEnv = sanitizedEnv(),
+): Promise<{ code: number; stderr: string; stdout: string }> => {
+  try {
+    const { stdout, stderr } = await promisify(execFile)(process.execPath, [SCRIPT, ...args], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      env,
+      timeout: 60_000,
+    });
+    return { code: 0, stderr, stdout };
+  } catch (error) {
+    const failure = error as { code?: number; stderr?: string; stdout?: string };
+    return {
+      code: typeof failure.code === 'number' ? failure.code : 1,
+      stderr: failure.stderr ?? '',
+      stdout: failure.stdout ?? '',
+    };
+  }
+};
+
+test('route:compare 真实档：每条 entry 覆盖端点，七策略全跑通', async () => {
+  const fake = await FakeOpenAiServer.start();
+  const dir = mkdtempSync(join(tmpdir(), 'omni-route-real-'));
+  try {
+    const configPath = join(dir, 'real.json');
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        entries: [
+          {
+            provider: 'ollama',
+            model: 'fake-a',
+            baseUrl: fake.baseUrl,
+            pricing: { inputPer1M: 0.1, outputPer1M: 0.2 },
+            maxContextTokens: 8_000,
+          },
+          {
+            provider: 'ollama',
+            model: 'fake-b',
+            baseUrl: fake.baseUrl,
+            pricing: { inputPer1M: 0.5, outputPer1M: 1.5 },
+            maxContextTokens: 32_000,
+          },
+        ],
+      }),
+      'utf8',
+    );
+    const outPath = join(dir, 'real-out.json');
+    const result = await runCliAsync(['--real-config', configPath, '--out', outPath]);
+    assert.equal(result.code, 0, `真实档假端点应通过：${result.stderr}`);
+    const receipt = JSON.parse(readFileSync(outPath, 'utf8')) as {
+      meta: { runMode: string; models: { model: string; baseUrl: string }[] };
+      rows: { strategy: string; quality: number; costUsd: number; callsByModel: Record<string, number> }[];
+    };
+    assert.equal(receipt.meta.runMode, 'real');
+    assert.equal(receipt.meta.models.length, 2);
+    assert.equal(receipt.meta.models[0]?.baseUrl, fake.baseUrl);
+    assert.equal(receipt.meta.models[0]?.model, 'fake-a');
+    assert.equal(receipt.rows.length, 7);
+    for (const row of receipt.rows) {
+      assert.equal(row.quality, 1, `${row.strategy} 的假端点应命中全部任务`);
+      assert.ok(row.costUsd > 0, `${row.strategy} 应按 usage 记成本`);
+      assert.equal(
+        Object.values(row.callsByModel).reduce((sum, count) => sum + count, 0),
+        12,
+        `${row.strategy} 每次任务一次调用`,
+      );
+    }
+  } finally {
+    await fake.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

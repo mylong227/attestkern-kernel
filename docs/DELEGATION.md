@@ -4,7 +4,8 @@
 > `draft-asor-wimse-agent-delegation-chain` 的可实现子集：父 → 子委托时 scope 必须收窄、
 > 主体不变、过期不晚于父、深度不超限，整链可离线验签。
 > **判据**：`tests/unit/delegationChain.test.ts`。
-> **诚实边界**：尚未接入 `SubagentRunner` 的工具执行门禁（见 §5）。
+> **接线状态**：已接入 `SubagentRunner` 的工具执行门禁（M42/M43，见 §5）；
+> 未接的是宿主侧信任根分发与完整 OAuth/WIMSE（§7），已登记 [RESIDUAL.md](RESIDUAL.md) H3/N7。
 
 ## 1. 令牌
 

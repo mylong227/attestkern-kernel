@@ -11,12 +11,13 @@
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { test } from 'vitest';
+
+import { FakeOpenAiServer } from './support/fakeOpenAi.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SCRIPT = join(ROOT, 'scripts/evalInject.mjs');
@@ -106,47 +107,8 @@ test('eval:inject mock 档：四组落盘 + modelCalls 证明改写/精排被调
   }
 });
 
-/** 起一个本地假 OpenAI 兼容端点（证明 real 档代码路径可跑通，不依赖外部凭据）。 */
-const startFakeOpenAi = async (): Promise<{ server: Server; baseUrl: string }> => {
-  const server = createServer((request, response) => {
-    const chunks: Buffer[] = [];
-    request.on('data', (chunk: Buffer) => chunks.push(chunk));
-    request.on('end', () => {
-      const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
-        messages?: { content: string }[];
-      };
-      const content = body.messages?.at(-1)?.content ?? '';
-      const candidates = content.split('\n').filter((line) => /^\s*\d+\.\s/u.test(line)).length;
-      const query = /当前查询：([\s\S]+)$/u.exec(content)?.[1]?.trim();
-      const text =
-        candidates > 0
-          ? Array.from({ length: candidates }, (_, index) => String(index + 1)).join(' ')
-          : (query ?? 'ok');
-      response.writeHead(200, { 'content-type': 'application/json' });
-      response.end(
-        JSON.stringify({
-          id: 'fake-completion',
-          object: 'chat.completion',
-          created: 0,
-          model: 'fake-local',
-          choices: [
-            { index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' },
-          ],
-          usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15 },
-        }),
-      );
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  if (address === null || typeof address === 'string') {
-    throw new Error('假端点未拿到端口');
-  }
-  return { server, baseUrl: `http://127.0.0.1:${String(address.port)}/v1` };
-};
-
 test('eval:inject 真实档：本地 OpenAI 兼容端点可跑通（runMode=real + 调用计数）', async () => {
-  const { server, baseUrl } = await startFakeOpenAi();
+  const fake = await FakeOpenAiServer.start();
   const dir = mkdtempSync(join(tmpdir(), 'omni-eval-inject-real-'));
   try {
     const outPath = join(dir, 'real.json');
@@ -156,7 +118,7 @@ test('eval:inject 真实档：本地 OpenAI 兼容端点可跑通（runMode=real
       '--model',
       'fake-local',
       '--base-url',
-      baseUrl,
+      fake.baseUrl,
       '--cases',
       '2',
       '--out',
@@ -177,10 +139,7 @@ test('eval:inject 真实档：本地 OpenAI 兼容端点可跑通（runMode=real
       '真实档的改写/精排也必须真的打到端点（不是回退 baseline）',
     );
   } finally {
-    server.closeAllConnections();
-    await new Promise<void>((resolve, reject) => {
-      server.close((error) => (error ? reject(error) : resolve()));
-    });
+    await fake.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });
