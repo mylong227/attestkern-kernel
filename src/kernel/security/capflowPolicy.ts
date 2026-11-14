@@ -13,7 +13,7 @@ const POLICY_SHAPE = Shape.objectOf({
   version: Shape.literal(1),
   rules: Shape.arrayOf(
     Shape.objectOf({
-      source: Shape.literal('untrusted-external', 'untrusted-content'),
+      source: Shape.literal('untrusted-external', 'untrusted-content', 'injected-untrusted'),
       sinks: Shape.arrayOf(Shape.matching(/^[A-Za-z0-9_.-]{1,80}$/u)),
       action: Shape.literal('deny', 'require-approval'),
     }),
@@ -67,7 +67,11 @@ export class CapFlowPolicy {
   public constructor(
     mode: EnforcementMode,
     policyPath: string | undefined,
-    private readonly ledger: { readonly caps: () => readonly SourceCapability[]; readonly observe: (toolName: string) => void },
+    private readonly ledger: {
+      readonly caps: () => readonly SourceCapability[];
+      readonly observe: (toolName: string) => void;
+      readonly observeInjection?: () => void;
+    },
   ) {
     this.mode = EnforcementModeResolver.modeOf(mode);
     const raw: unknown =
@@ -98,6 +102,16 @@ export class CapFlowPolicy {
    */
   public observe(toolName: string): void {
     this.ledger.observe(toolName);
+  }
+
+  /**
+   * 注入面回授（M68，CapFlowPort 可选方法实现）：委托台账授予 `injected-untrusted`
+   * 能力——检索供给注入片段时调用（独立于工具执行来源）。台账未实现注入面观测
+   * （旧第三方台账）时零操作。
+   * @returns 无返回值。
+   */
+  public observeInjection(): void {
+    this.ledger.observeInjection?.();
   }
 
   /**

@@ -2498,6 +2498,30 @@ const GATES = {
       };
     },
   },
+  'm68-capflow-injection-enforce': {
+    title: 'M68 注入面 CapFlow enforce（injected-untrusted 能力维度 + M60 标记升级）',
+    run() {
+      const capflow = read('src/contracts/ports/security/capflow.ts');
+      const ledger = read('src/kernel/security/capabilityLedger.ts');
+      const policy = read('src/kernel/security/capflowPolicy.ts');
+      const supply = read('src/kernel/context/retrievalContextSupply.ts');
+      const defaultsJson = read('defaults/capflow-policy.json');
+      const agent = read('src/kernel/core/agent.ts');
+      const unit = read('tests/unit/capflow.test.ts');
+      return {
+        ok: capflow.includes('injected-untrusted')
+          && capflow.includes('observeInjection?()')
+          && ledger.includes('observeInjection')
+          && policy.includes("Shape.literal('untrusted-external', 'untrusted-content', 'injected-untrusted')")
+          && policy.includes('observeInjection')
+          && supply.includes("'injected-untrusted'")
+          && defaultsJson.includes('"injected-untrusted"')
+          && agent.includes('observeInjection')
+          && unit.includes('m68-capflow-injection-enforce'),
+        detail: '能力枚举 +injected-untrusted + 台账注入面回授（幂等）+ 策略维度/默认规则 + M60 片段标记升级 + Agent 审计回调回授 + 判据同行',
+      };
+    },
+  },
 };
 
 /**

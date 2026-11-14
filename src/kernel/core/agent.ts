@@ -662,7 +662,14 @@ export class Agent implements AgentPort {
             ...(retrievalPolicy.rerank === 'model'
               ? { reranker: new ModelReranker(this.runtime.model) }
               : {}),
-            audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
+            audit: (report) => {
+              recorder.system(RetrievalContextSupply.encodeReport(report));
+              // M68 注入面回授：有片段注入上下文 ⇒ 台账授予 injected-untrusted 能力
+              // （独立于工具执行来源；幂等）。丢弃/跳过不算注入（内容未进注意力）。
+              if (report.injected.length > 0) {
+                this.capflowAssessor?.observeInjection?.();
+              }
+            },
           });
     // M63 上下文工程策略：解析降档阶梯（缺省两级全关 = 当前行为快照；解析与校验同源）。
     const contextPolicy = ContextPolicyConfigValidator.resolve(this.runtime.config.contextPolicy);

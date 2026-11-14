@@ -146,7 +146,7 @@ export class RetrievalContextSupply implements RetrievalContextPort {
         sourceDocId: hit.doc.id,
         score: hit.score,
         text: hit.doc.text,
-        sourceCapability: 'untrusted-content' as const,
+        sourceCapability: 'injected-untrusted' as const,
       }));
       report = {
         mode: policy.mode,

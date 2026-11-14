@@ -50,6 +50,27 @@ test('CapFlowPolicy：off 恒放行；shadow 命中留证但不拦', () => {
   assert.equal(decision.ruleId, 'rule-1', 'rule id present for evidence');
 });
 
+test('m68-capflow-injection-enforce: observeInjection 授 injected-untrusted——enforce 拒 mutating / shadow 留证 / off 恒放行', () => {
+  const ledger = new CapabilityLedger();
+  const policyForGrant = new CapFlowPolicy('shadow', undefined, ledger);
+  policyForGrant.observeInjection(); // 走策略委托路径（覆盖 observeInjection 方法本体）
+  assert.ok(ledger.caps().includes('injected-untrusted'), '注入面能力独立于工具执行来源');
+  const enforce = new CapFlowPolicy('enforce', undefined, ledger);
+  const denied = enforce.assess({ name: 'shell.run' });
+  assert.equal(denied.blocked, true);
+  assert.equal(denied.source, 'injected-untrusted');
+  assert.match(denied.ruleId ?? '', /^rule-\d+$/u); // idOf 是首中懒编号（非数组位次）
+  assert.equal(enforce.assess({ name: 'read_file' }).blocked, false); // 非 sink 放行
+  const shadow = new CapFlowPolicy('shadow', undefined, ledger);
+  const shadowDecision = shadow.assess({ name: 'shell.run' });
+  assert.equal(shadowDecision.blocked, false, 'shadow 留证放行');
+  assert.equal(shadowDecision.source, 'injected-untrusted');
+  const off = new CapFlowPolicy('off', undefined, ledger);
+  assert.equal(off.assess({ name: 'shell.run' }).blocked, false);
+  ledger.observeInjection(); // 幂等（集合语义）
+  assert.ok(ledger.caps().includes('injected-untrusted'));
+});
+
 test('CapFlowPolicy：自定义 policyPath 覆盖 + mcp_ 前缀通配', () => {
   const dir = mkdtempSync(join(tmpdir(), 'omni-capflow-'));
   const policyPath = join(dir, 'custom-policy.json');

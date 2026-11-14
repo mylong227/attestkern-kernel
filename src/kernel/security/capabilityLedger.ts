@@ -47,6 +47,15 @@ export class CapabilityLedger {
   }
 
   /**
+   * 注入面回授（M68）：检索供给（M60）注入片段时授予 `injected-untrusted` 能力。
+   * 独立于工具执行来源——片段在**本轮工具执行前**就已进入注意力；幂等（集合语义）。
+   * @returns 无返回值。
+   */
+  public observeInjection(): void {
+    this.capSet.add('injected-untrusted');
+  }
+
+  /**
    * 清空能力（显式策略重置入口；执行器不调用）。
    * @returns 无返回值。
    */

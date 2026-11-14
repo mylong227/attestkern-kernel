@@ -5,6 +5,11 @@
       "source": "untrusted-external",
       "sinks": ["shell.run", "write_file", "edit", "apply_patch", "delete_file", "move_path"],
       "action": "deny"
+    },
+    {
+      "source": "injected-untrusted",
+      "sinks": ["shell.run", "write_file", "edit", "apply_patch", "delete_file", "move_path"],
+      "action": "deny"
     }
   ],
   "defaultAction": "allow"

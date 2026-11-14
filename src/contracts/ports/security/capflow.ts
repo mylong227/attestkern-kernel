@@ -6,7 +6,16 @@
  *   结果——注入攻击的标准入口；
  * - `untrusted-content`：文件/记忆类工具的结果——内容可能含外部污染或用户之外的第二事实源。
  */
-export type SourceCapability = 'untrusted-external' | 'untrusted-content';
+/**
+ * 来源能力枚举（M59 CapFlow）：推导自工具来源信任级与检索注入面的**会话级能力**。
+ *
+ * - `untrusted-external`：外部网络类工具（web_fetch/web_search/mcp_ 前缀等）与未登记工具的
+ *   结果——注入攻击的标准入口；
+ * - `untrusted-content`：文件/记忆类工具的结果——内容可能含外部污染或用户之外的第二事实源；
+ * - `injected-untrusted`（M68）：**检索供给注入面**（M60）注入上下文的片段——内容来自
+ *   会话历史/语料，未经本轮工具执行就已进入注意力，独立于工具来源授能力。
+ */
+export type SourceCapability = 'untrusted-external' | 'untrusted-content' | 'injected-untrusted';
 
 /** 策略动作（v1 落地 deny；require-approval 枚举预留——升级路径见 PLAN-2026-11-R4 §2.1）。 */
 export type CapFlowAction = 'deny' | 'require-approval';
@@ -52,4 +61,10 @@ export interface CapFlowPort {
   assess(input: CapFlowAssessInput): CapFlowDecision;
   /** 工具执行成功后回授（按来源信任级授能力）。 */
   observe(toolName: string): void;
+  /**
+   * 注入面回授（M68，可选）：检索供给（M60）向上下文注入片段时授予
+   * `injected-untrusted` 能力——独立于工具执行来源。可选方法：不支持注入面
+   * 观测的既有第三方实现可省略（行为退化为 v1 只按工具来源授能力）。
+   */
+  observeInjection?(): void;
 }
