@@ -1,0 +1,65 @@
+# 发布手册（alpha 通道）
+
+> 目的：把「发布一次」从口头流程变成可执行清单。**当前唯一阻塞是 npm 凭据**（见 §0），
+> 其余步骤都已验证过。机检入口：`npm run publish:check`。
+
+## 0. 当前状态（2026-11-15 实测）
+
+| 项 | 结果 |
+| ---- | ---- |
+| 打包 | `npm pack` 3.9 MB / 3,671 文件（`@omniharness/kernel@0.1.0-alpha.19`） |
+| 空目录安装 | 83 个依赖装齐，`import '@omniharness/kernel/embed'` 正常 |
+| 安装后冒烟 | `OmniKernel.create()` → `runTask()` 2 步完成、37 工具、回执 signed=true、工作台回环地址就绪 |
+| publish 预检 | `npm run publish:check` **红**：`npm token 被 registry 拒绝（HTTP 401）` |
+| 解除条件 | 一枚有 `@omniharness` scope publish 权限的 npm token（必要时先创建 scope/组织） |
+
+## 1. 发布前
+
+1. `npm run verify` —— 16 道门禁全绿（typecheck×2 / clean:tsc / boundary / arch / style /
+   maturity / wiring / build / coverage / doc / stress / api / view / plan / cross）。
+2. `npm run publish:check` —— 必须转绿（token 验真 + `publishConfig` + 版本冲突）。
+3. **版本与 tag 对齐**：若 HEAD 已领先 `v*` tag（用 `git describe --tags` 看），先走 §4 的
+   版本收尾，避免「包内容 ≠ tag」。
+4. 打包含烟（可选但推荐）：`npm pack --pack-destination .tmp` → 空目录
+   `npm install <tgz>` → `OmniKernel.create()` + `runTask()` 跑通。
+
+## 2. 发布
+
+```bash
+npm run verify
+npm run publish:check
+npm publish --tag alpha        # publishConfig 已钉 access=public + tag=alpha
+npm view @omniharness/kernel@<version> version   # 回读确认
+```
+
+> 纪律：`publish` 成功后才把 ROADMAP §7 的「发布就绪」改成「已发布（带 registry 回读）」；
+> 失败不记账。
+
+## 3. 应用侧升级（本仓之外）
+
+```bash
+cd ../omniharness-app
+npm run kernel:vendor -- <tgz>     # 重建 vendor 依赖 + 生成对接面
+# 钉版本：package.json @omniharness/kernel → file:vendor/...
+npm run verify                     # kernel:check + typecheck×3 + web:test + build + smoke + desktop
+```
+
+回归通过后：app 仓一个 commit → 本仓 ROADMAP §6 追加一行 `m2-consumer`（日期 / app commit /
+kernel:check 数字 / 用例数）→ §7 该版本行补「app 已 vendored 升级」。
+
+## 4. 版本收尾（发布前后一致）
+
+1. `package.json` / `package-lock.json` 版本号 +1；
+2. `CHANGELOG.md` 顶部加同版本段（只写已发生的事）；
+3. `git commit -m "chore(release): 0.1.0-alpha.N"`；
+4. `git tag -a v0.1.0-alpha.N -m "..."`；
+5. 跑 `npm run doc:check`（README/BOUNDARY 计数）与 `npm run plan:check`（账实一致）。
+
+## 5. 失败处置
+
+| 症状 | 含义 | 动作 |
+| ---- | ---- | ---- |
+| `HTTP 401`（publish:check） | token 失效/撤销 | `npm login` 或换 token 后重跑 |
+| `E404 PUT`（publish） | scope 无发布权限 / scope 不存在 | 在 npm 创建 `@omniharness` 组织并把账号加入；token 勾选 publish |
+| `publishConfig` 红 | 被误改（tag/access） | 恢复 `access: public` + `tag: alpha` |
+| 版本冲突 | 该版本已存在 | 按 §4 升版本；**不要**强推覆盖 |

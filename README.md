@@ -110,7 +110,8 @@ M11 把顶层第 60 位给了 `OmniKernel.create()`（`AgentFactory` 下沉为�
 **代码怎么分层、依赖往哪走**见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；
 **每个目录属于哪个职能组、负责什么、通没通电**见同文件 §7「组织架构图谱」；
 **算法不变量与覆盖边界**见 [docs/MATH.md](docs/MATH.md)；
-**还剩什么没做（外部阻塞/宿主职责/明确不做）**见 [docs/RESIDUAL.md](docs/RESIDUAL.md)。
+**还剩什么没做（外部阻塞/宿主职责/明确不做）**见 [docs/RESIDUAL.md](docs/RESIDUAL.md)；
+**发布一次怎么走**见 [docs/RELEASE.md](docs/RELEASE.md)（含 `npm run publish:check` 前置自检）。
 
 ## 开发
 
