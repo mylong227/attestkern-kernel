@@ -83,7 +83,7 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 | `tests/` | 纯内核测试（无 CLI / Web 夹具），`npm test`；压力套件 `tests/stress` 经 `npm run stress` |
 | `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁）、`boundaryCheck.mjs`（分层边界机检）、`archCheck.mjs`（架构图谱：运行时无环/跨层边/快照）、`wiringCheck.mjs`（接线审计：公开入口/零入边/文档落账）、`workbenchViewCheck.mjs`（浏览器安全子路径产物门禁） |
 | `defaults/` | 随包发布的策略 / 厂商 / 限制数据（改数据不改代码） |
-| `examples/` | embed（一次接入）/ headless（手动接线）/ workbench / audit-pack 示例 |
+| `examples/` | embed（一次接入）/ headless（手动接线）/ workbench / audit-pack 示例；`examples/web/` 是宿主侧 SSE/Web 最小对接面（`npm run web:sse`） |
 
 ## 公开 API
 
@@ -128,7 +128,7 @@ npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **337 文件 / 1508 用例**（alpha.18，M73 后实测）（数字以 `npm test` 尾部输出为准；2026-11-13 全量语义审查 2026-11-12（M48–M54）与二轮审查闭环后复测对齐），锁契约面：事件顺序、
+`npm test` 当前 **338 文件 / 1509 用例**（alpha.18，M74 后实测）（数字以 `npm test` 尾部输出为准；2026-11-13 全量语义审查 2026-11-12（M48–M54）与二轮审查闭环后复测对齐），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。

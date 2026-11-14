@@ -6,6 +6,7 @@
 > 端到端可运行示例：[examples/embed.mjs](../examples/embed.mjs)（一次接入全部能力）、
 > [examples/headless.mjs](../examples/headless.mjs)（手动接线）、
 > [examples/workbench.mjs](../examples/workbench.mjs)（工作台全流程）、
+> [examples/web/](../examples/web/README.md)（宿主侧 SSE/Web 最小对接面：静态 UI + 起任务入口）、
 > [examples/audit-pack.mjs](../examples/audit-pack.mjs)（回执/审计）。
 
 ---

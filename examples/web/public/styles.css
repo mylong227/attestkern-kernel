@@ -1,0 +1,39 @@
+:root {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --panel: #171a21;
+  --line: #2a2f3a;
+  --text: #e6e9ef;
+  --muted: #9aa4b2;
+  --accent: #5aa9ff;
+  --ok: #4ec9a4;
+  --warn: #f2c14e;
+  font-family: ui-sans-serif, system-ui, "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+.shell { max-width: 900px; margin: 0 auto; padding: 28px 20px 60px; }
+.bar { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 14px; margin: 0 0 10px; color: var(--muted); font-weight: 600; }
+.sub { margin: 0; color: var(--muted); font-size: 13px; }
+.status { font-size: 12px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+.status.live { color: var(--ok); border-color: #265345; }
+.status.error { color: #ff8b8b; border-color: #5a2a2a; }
+.composer, .panel { margin-top: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+textarea { width: 100%; resize: vertical; background: #10131a; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; }
+.row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+button { background: var(--accent); color: #07101c; border: 0; border-radius: 8px; padding: 9px 16px; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: progress; }
+.hint { color: var(--muted); font-size: 12px; }
+.messages { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.messages li { border-left: 3px solid var(--line); padding: 6px 10px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.messages li.user { border-color: var(--accent); }
+.messages li.assistant { border-color: var(--ok); }
+.messages li.tool { border-color: var(--warn); }
+.messages li .who { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+.ask { border-color: #4b3f1f; }
+.ask .question { font-size: 14px; margin-bottom: 10px; }
+.ask .options { display: flex; flex-wrap: wrap; gap: 8px; }
+.ask .options button { background: #2a3342; color: var(--text); }

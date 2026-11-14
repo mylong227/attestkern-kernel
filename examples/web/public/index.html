@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OmniKernel 工作台 · SSE 最小对接</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="bar">
+        <div>
+          <h1>OmniKernel 工作台</h1>
+          <p class="sub">宿主侧最小 UI：内核只提供 SSE / state / answers，本页只做呈现。</p>
+        </div>
+        <span id="status" class="status">连接中…</span>
+      </header>
+
+      <section class="composer">
+        <label for="prompt">任务</label>
+        <textarea id="prompt" rows="3" placeholder="例如：请先问我部署环境，然后汇报。"></textarea>
+        <div class="row">
+          <button id="run" type="button">运行任务</button>
+          <span id="hint" class="hint">SSE 会从流首回放，断线可用 Last-Event-ID 续传。</span>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>消息</h2>
+        <ol id="messages" class="messages"></ol>
+      </section>
+
+      <section id="ask" class="panel ask" hidden>
+        <h2>待回答</h2>
+        <div id="ask-body"></div>
+      </section>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

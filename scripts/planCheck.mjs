@@ -2586,6 +2586,34 @@ const GATES = {
       };
     },
   },
+  'm74-web-sse-surface': {
+    title: 'M74 SSE/Web 对接面（宿主侧静态 UI + 起任务入口 + 内嵌 workbench + 无头冒烟）',
+    run() {
+      const host = read('examples/web/hostServer.mjs');
+      const entry = read('examples/web/server.mjs');
+      const client = read('examples/web/public/app.js');
+      const smoke = read('scripts/webSseSmoke.mjs');
+      const unit = read('tests/contract/webSseHost.test.ts');
+      const pkg = JSON.parse(read('package.json'));
+      return {
+        ok: host.includes('WorkbenchServer')
+          && host.includes('startTask')
+          && host.includes('/api/tasks')
+          && host.includes('corsOrigin')
+          && host.includes('closePromise')
+          && entry.includes('WebDemoHost')
+          && client.includes('EventSource')
+          && client.includes('pendingAsk')
+          && smoke.includes('pendingAsk')
+          && smoke.includes('tool_result')
+          && typeof pkg.scripts['web:sse'] === 'string'
+          && typeof pkg.scripts['web:sse:smoke'] === 'string'
+          && unit.includes('M74')
+          && unit.includes('webSseSmoke'),
+        detail: '静态 UI + /api/tasks + 内嵌 workbench（SSE/state/answers）+ EventSource 客户端 + 无头冒烟 + 两条 npm script + 判据',
+      };
+    },
+  },
   'm68-capflow-injection-enforce': {
     title: 'M68 注入面 CapFlow enforce（injected-untrusted 能力维度 + M60 标记升级）',
     run() {
