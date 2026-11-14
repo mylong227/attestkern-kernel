@@ -13,7 +13,7 @@ import { BootstrapTexts } from './bootstrapTexts.ts';
  * 结果在每次调用后回灌），分开后改一处不会误伤另一处。
  *
  * 不收录：机器码（`ToolErrorCode`）、拼进诊断的动态细节（路径/行号/原始异常）——那些随
- * 检测点保留，见 `docs/APP-SHADOW-AUDIT-2026-11-08.md` §4.1 的分层裁决。
+ * 检测点保留（分层裁决记录入 CHANGELOG 2026-11-08 条目，审计底稿已归档）。
  */
 export class ToolResultTexts {
   private constructor() {}

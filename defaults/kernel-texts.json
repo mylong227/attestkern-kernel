@@ -660,7 +660,7 @@
   "experimentalPaths.PATHS.text.1": "（已删除：resonantField / memoryAnnealing / qec / immuneMonitoring / belief / skillEditing / capabilityCrystallization / insightEtching / elementComposer / symmetryBreaking / confinement / vortexRing / genesis 全部配置段与装配；spark / web / crystallizer 等注入面随 SparkController 一并移除）",
   "experimentalPaths.PATHS.text.1_2": "G19（2026-10-03）",
   "experimentalPaths.PATHS.text.2": "src/contracts/ports/intelligence/（retrieval.ts 除外，迁至 src/contracts/ports/retrieval.ts）",
-  "experimentalPaths.PATHS.text.3": "M4 切片（2026-11-04，AUDIT-2026-11 §4.5 / PLAN §9）",
+  "experimentalPaths.PATHS.text.3": "M4 切片（2026-11-04，创世提案 §9 裁决，底稿已归档）",
   "experimentalPaths.PATHS.text.4": "（已删除：`ContextEngine.query` 的 `lsa` 选项与 `OMNI_*` 开关一并移除）",
   "experimentalPaths.PATHS.text.5": "`ContextEngine.query({ graph: true })` / `{ layered: true }` / `OMNI_GRAPH_SIGNAL=1`（生产恒关；light 模式连图都不建）",
   "experimentalPaths.PATHS.text.6": "语料 `symbolSpectra`（light 模式跳过不建）；`SeedFusion` 内固定权重 0.4",

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 迁移桥显式化（M21 Phase 2，设计见 docs/RESEARCH-2026-11C.md）：
+ * 迁移桥显式化（M21 Phase 2，设计底稿 RESEARCH-2026-11C 已归档）：
  * 把 `package.json#exports` 的 `"./*"` 通配桥替换为**应用实际消费的显式闭包清单**。
  *
  * ## 为什么在内核仓

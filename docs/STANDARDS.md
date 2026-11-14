@@ -41,7 +41,7 @@
 | EU AI Act Art. 12 自动日志 | 事件流 append-only、回执链、执行证书、AAT 导出 | 记录内容/格式的最终合规性需组织确认 |
 | EU AI Act Art. 14 人类监督 | 审批端口、`ask_user`、决策/审批记录 | 审批 UI 反社会工程、审批疲劳度量 |
 | ISO/IEC 42001 记录控制 | 审计包 / 选择披露 / 交付编码 | 组织级流程不在内核 |
-| OWASP Agentic Top 10 | 见 `docs/RESEARCH-2026-11D.md` §4.1 | ASI03/06/07 仍弱 |
+| OWASP Agentic Top 10 (2026) | 对照结论沉淀于 ROADMAP §3 已完成里程碑（M33/M40/M52/M59 等） | ASI03/06/07 仍弱 |
 
 ## 5. 复核触发条件
 

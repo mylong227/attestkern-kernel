@@ -68,9 +68,9 @@
 | M18 选择性披露（最小披露仍可验） | ✅ done | 8 h | m18-selective-disclosure |
 | M19 核心循环韧性（任务解决能力一大步） | ✅ done | 10 h | m19-loop-resilience |
 | M20 审计交付编码（压缩 / 口令加密 / 分片） | ✅ done | 8 h | m20-audit-delivery |
-| M21 迁移桥显式化（通配 → 承诺闭包，底稿 [RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)） | ✅ done | 12 h | m21-explicit-exports, m21-generator-source |
+| M21 迁移桥显式化（通配 → 承诺闭包，底稿 RESEARCH-2026-11C 已归档） | ✅ done | 12 h | m21-explicit-exports, m21-generator-source |
 | M22 认知域重入（plugin / eval / media 迁回，裁决见 ARCHITECTURE §7.4） | ✅ done | 20 h | m22-eval, m22-media, m22-plugin |
-| M23 断线清偿（盘点 6 缺失 + 5 畸形，审计在案） | ✅ done | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
+| M23 断线清偿（盘点 6 缺失 + 5 畸形，审计记录入 CHANGELOG 历史） | ✅ done | 12 h | m23-ssrf-wired, m23-plugin-capabilities, m23-toolface-consistency |
 | M24 评测闭环与收尾（fixture 重建 / 漂移清偿 / 文档账实） | ✅ done | 10 h | m24-fixtures-rebuilt, m24-drift-cleaned, m24-docs-truth |
 | M26 应用侧终盘收编（kernel-compat 通用件 + 影子清偿，盘点 2026-11-07） | ✅ done | 14 h | m26-shadow-clearing, m26-adapters, m26-vault, m26-trace, m26-util-completion, m26-skill-asset, m26-steering-cache |
 | M27 兼容层清零（kernel-compat 退役 + SDK/打码终批收编 + alpha.12） | ✅ done | 12 h | m27-sdk-client, m27-secret-redactor, m27-alpha12, m27-compat-zero |
@@ -321,7 +321,7 @@
 ### M21 迁移桥显式化（通配 → 承诺闭包）✅
 
 **目标**：兑现 BOUNDARY 的「删 `"./*"` 通配」承诺——内部路径不再自动公开，承诺面
-收窄为显式清单。设计定稿：[RESEARCH-2026-11C.md](RESEARCH-2026-11C.md)。
+收窄为显式清单。设计定稿：RESEARCH-2026-11C（底稿已归档）。
 
 | 工作项 | 状态 |
 | ------ | ---- |
@@ -693,7 +693,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 
 **目标**：把「审批自动化」从静态策略推进到**带统计保证的自适应放权**——共形风险控制
 （Conformal Risk Control，可交换性下分布无关）：给定用户风险预算 α，自动放行阈值满足
-`E[新调用不利 ∧ 被自动放行] ≤ α`。设计底稿 [RESEARCH-2026-11E.md](RESEARCH-2026-11E.md)。
+`E[新调用不利 ∧ 被自动放行] ≤ α`。设计底稿 RESEARCH-2026-11E（已归档）。
 
 | 工作项 | 结果 |
 | ------ | ---- |
@@ -723,7 +723,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 
 **目标**：把 M45 的统计放行证据从「结构化日志」升级为 **AAT 包内可离线复算的证据**：
 收证方不运行内核，只用 `aat.json` 就能回答「这条 allow 是策略放行还是统计放行、
-当时用的哪组校准单元、阈值算得对不对」。设计见 [M47-CONFORMAL-AAT.md](M47-CONFORMAL-AAT.md)。
+当时用的哪组校准单元、阈值算得对不对」。设计见 M47-CONFORMAL-AAT（底稿已归档）。
 
 | 工作项 | 结果 |
 | ------ | ---- |
@@ -739,13 +739,13 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 > **诚实边界**：保证仍是可交换性下的边际联合率；原始 args 不进 AAT，记录的是风险分实际
 > 使用的特征向量（`requestDigest` 仍绑定 args）；权重变更后旧证据报
 > `CONFORMAL_RISK_MODEL_MISMATCH`（fail-closed）；sidecar 体积随观测数线性增长，单包有上限。
-> Review 处置见 [AUDIT-2026-11-11-M47.md](AUDIT-2026-11-11-M47.md)。
+> Review 处置记录入 CHANGELOG 历史（审计底稿已归档）。
 
 ### M48 账本可靠性基建（DurableJsonlAppender + PathLock） ✅
 
 **目标**：追加式账本获得崩溃一致性、读失败分类、进程内串行化与跨进程协调四项基建能力，
 并迁移全部账本写入方（回执链/授权台账/遥测/奖励账本族/便签）；撕裂尾行从「砖死」变为「有界恢复」。
-审查依据与完整设计：[PLAN-2026-11-R2.md](PLAN-2026-11-R2.md) §3-M48（发现：[AUDIT-2026-11-12.md](AUDIT-2026-11-12.md) 分区四/六/八）。
+审查依据与完整设计：PLAN-2026-11-R2 §3-M48（发现：AUDIT-2026-11-12 分区四/六/八；两底稿已归档）。
 
 | 工作项 | 内容 |
 | ------ | ---- |
@@ -839,7 +839,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 
 ### M55 内核哨兵（kernel.diagnostics() 运行时健康报告） ✅
 
-**目标**：嵌入者一次调用拿到机读健康报告；每分区探测失败 ⇒ degraded + 问题码（fail-soft，不静默不崩诊断）。设计：[PLAN-2026-11-R3.md](PLAN-2026-11-R3.md) §3-M55。
+**目标**：嵌入者一次调用拿到机读健康报告；每分区探测失败 ⇒ degraded + 问题码（fail-soft，不静默不崩诊断）。设计：PLAN-2026-11-R3 §3-M55（底稿已归档）。
 
 | 工作项 | 内容 |
 | ------ | ---- |
@@ -957,7 +957,7 @@ headless 示例只经公开入口。
 - **应用接入已推进到分支**：OmniHarness 的 `migration/kernel-package` 分支完成 6,529 处导入重写、
   删除 1,914 个文件 / **143,883 行**内嵌副本；`tsc`（含 web）、`build`、`arch:gate` 全绿。
   **未合并**：75 个测试文件 / 93 例失败待分流（内核源码级不变量测试回迁内核、CLI 子进程测试按新布局
-  调整、`check.mjs` 导入铁律放行包路径）。顺序与判据见 [M2_APP_MIGRATION.md](M2_APP_MIGRATION.md)。
+  调整、`check.mjs` 导入铁律放行包路径）。顺序与判据见 M2_APP_MIGRATION 测绘底稿（已归档）。
 
 工作项（按顺序，不并行）：
 
