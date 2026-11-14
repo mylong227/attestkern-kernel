@@ -23,17 +23,20 @@ export class ContextCacheReadoutLedger implements ContextCacheReadoutStore {
 
   /**
    * 记录一次读数（覆盖式 + 累计；浅拷贝入账，不持有调用方对象引用）。
+   *
+   * 累计口径（review-r6 P1-1）：只累计**同时上报** promptTokens 与 cachedPromptTokens
+   * 的读数——「端点未上报缓存字段」不得按 0 命中混入 Σ，否则部分上报端点的命中率被
+   * 系统性稀释 ⇒ 假坍塌告警（`CacheHitRateWatch` 保守口径第 1 条同源）。
    * @param readout 读数。
    * @returns 无返回值。
    */
   public record(readout: ContextCacheReadout): void {
     this.latestReadout = { ...readout };
-    if (readout.promptTokens !== undefined) {
+    if (readout.promptTokens !== undefined && readout.cachedPromptTokens !== undefined) {
       const previous = this.totalsSnapshot;
       this.totalsSnapshot = {
         promptTokens: (previous?.promptTokens ?? 0) + readout.promptTokens,
-        cachedPromptTokens:
-          (previous?.cachedPromptTokens ?? 0) + (readout.cachedPromptTokens ?? 0),
+        cachedPromptTokens: (previous?.cachedPromptTokens ?? 0) + readout.cachedPromptTokens,
         calls: (previous?.calls ?? 0) + 1,
       };
     }

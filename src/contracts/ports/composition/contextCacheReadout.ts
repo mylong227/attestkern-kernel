@@ -37,6 +37,6 @@ export interface ContextCacheReadoutTotals {
   readonly promptTokens: number;
   /** Σ 缓存命中 token。 */
   readonly cachedPromptTokens: number;
-  /** 上报了 token 的读数次数（`CacheHitRateWatch` 的 calls 口径）。 */
+  /** 同时上报了 promptTokens 与 cachedPromptTokens 的读数次数（`CacheHitRateWatch` 的 calls 口径——"未上报"≠"0 命中"）。 */
   readonly calls: number;
 }

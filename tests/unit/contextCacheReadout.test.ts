@@ -41,12 +41,13 @@ test('m64-prompt-cache-evidence: 台账覆盖式单槽——record 覆盖旧值�
   assert.equal(ledger.latest()?.recordedAtMs, 3);
 });
 
-test('m65-cache-aware-tail: 累计面——Σ/Σ 口径与容量统计服务一致；无 token 读数不计次数', () => {
+test('m65-cache-aware-tail: 累计面——Σ/Σ 只收同时上报 prompt+cached 的读数（review-r6 P1-1）', () => {
   const ledger = new ContextCacheReadoutLedger();
   assert.equal(ledger.totals(), undefined);
   ledger.record({ recordedAtMs: 1, promptTokens: 100, cachedPromptTokens: 40 });
-  ledger.record({ recordedAtMs: 2, prefixReuseRatio: 0.9 }); // 无 token：不计入累计
-  for (let i = 2; i < 6; i++) {
+  ledger.record({ recordedAtMs: 2, prefixReuseRatio: 0.9 }); // 未上报 cached：不计入累计
+  ledger.record({ recordedAtMs: 3, promptTokens: 100 }); // 有 prompt 无 cached：同上
+  for (let i = 4; i < 8; i++) {
     ledger.record({ recordedAtMs: i, promptTokens: 100, cachedPromptTokens: 77.5 });
   }
   const totals = ledger.totals();
@@ -55,6 +56,7 @@ test('m65-cache-aware-tail: 累计面——Σ/Σ 口径与容量统计服务一�
   const sample = {
     promptTokens: totals!.promptTokens,
     cachedPromptTokens: totals!.cachedPromptTokens,
+    cachedPromptTokensReported: totals!.cachedPromptTokens,
     calls: totals!.calls,
     hitRate: Math.round((totals!.cachedPromptTokens / totals!.promptTokens) * 1000) / 10,
   };

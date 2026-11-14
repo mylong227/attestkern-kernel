@@ -85,6 +85,9 @@ export class AgentTurnFinalizer {
       this.cacheWatch.inspect({
         promptTokens: cacheTotals.promptTokens,
         cachedPromptTokens: cacheTotals.cachedPromptTokens,
+        // review-r6 P1-1：累计面只收「已上报」的读数 ⇒ cached 字段必为真实上报
+        // （分因不得再判 not-reported——"没读数"与"没命中"语义分离）。
+        cachedPromptTokensReported: cacheTotals.cachedPromptTokens,
         calls: cacheTotals.calls,
         hitRate:
           cacheTotals.promptTokens > 0
