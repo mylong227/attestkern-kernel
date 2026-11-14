@@ -20,8 +20,8 @@ export interface RetrievalSnippet {
   readonly text: string;
   /**
    * 来源能力（沿用 M59 `SourceCapability` 语义）。
-   * 会话历史混合了工具输出与文件内容 ⇒ 一律 `untrusted-content`（保守标记：
-   * 注入面不授能力，CapFlow 的 mutating 拦截由既有 sink 评估保证）。
+   * 检索片段在**本轮工具执行前**就进入注意力 ⇒ M68 起一律 `injected-untrusted`
+   * （独立授能力——CapFlow 策略可对「注入面 × mutating sink」结构化裁决）。
    */
   readonly sourceCapability: SourceCapability;
 }
@@ -34,6 +34,10 @@ export interface RetrievalContextPolicy {
   readonly maxSnippets: number;
   /** 注入 token 上界（共享 TokenEstimator 口径估算）。 */
   readonly maxTokens: number;
+  /** 查询改写器（M66）：off = 不改写（缺省）；model = ModelPort 语义改写。 */
+  readonly rewriter: 'off' | 'model';
+  /** 检索精排器（M67）：off = 不精排（缺省）；model = ModelPort 语义精排（降档跳过）。 */
+  readonly rerank: 'off' | 'model';
 }
 
 /** 一次供给请求。 */

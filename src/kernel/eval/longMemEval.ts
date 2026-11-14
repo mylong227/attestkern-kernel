@@ -10,6 +10,8 @@
  * 拉取式口径（`score`）不动；注入口径衡量「预算内供给的召回质量」。
  */
 import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
+import type { QueryRewriterPort } from '../../contracts/ports/context/queryRewriterPort.ts';
+import type { RerankPort } from '../../contracts/ports/context/rerankPort.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import { eventFactory } from '../core/eventFactory.ts';
 
@@ -129,6 +131,8 @@ export class LongMemEval {
     maxSnippets: number,
     maxTokens: number,
     estimatorOf: (text: string) => number = (text) => Math.ceil(text.length / 4),
+    rewriter?: QueryRewriterPort,
+    reranker?: RerankPort,
   ): Promise<LongMemEvalInjectionReport> {
     const results: LongMemEvalCaseResult[] = [];
     for (const testCase of cases) {
@@ -145,8 +149,16 @@ export class LongMemEval {
       });
       const supply = new RetrievalContextSupply({
         retrieval,
-        policy: { mode: 'bm25', maxSnippets, maxTokens },
+        policy: {
+          mode: 'bm25',
+          maxSnippets,
+          maxTokens,
+          rewriter: rewriter !== undefined ? 'model' : 'off',
+          rerank: reranker !== undefined ? 'model' : 'off',
+        },
         estimatorOf,
+        ...(rewriter !== undefined ? { rewriter } : {}),
+        ...(reranker !== undefined ? { reranker } : {}),
       });
       // 供给查询派生自「最近真实 user 消息」：经 eventFactory 单一真源构造（review-r5 P2-9，
       // 不再手拼事件形状）。

@@ -106,8 +106,8 @@ test('m60-retrieval-context: 注入守卫丢弃——强规则命中整条丢弃
   );
   assert.ok(report !== undefined);
   assert.equal(report.droppedByGuard, 1);
-  // 片段一律标 untrusted-content（会话历史混合工具输出与文件内容，保守标记）。
-  assert.equal(snippets[0]?.sourceCapability, 'untrusted-content');
+  // 片段一律标 injected-untrusted（M68：本轮工具执行前进入注意力，独立授能力）。
+  assert.equal(snippets[0]?.sourceCapability, 'injected-untrusted');
 });
 
 test('m60-retrieval-context: 降档减半——budgetDegrade 置位时 maxSnippets 减半（4→2）', async () => {
@@ -234,6 +234,6 @@ test('m60-retrieval-context: 审计编码——MARKER 前缀 + JSON；空转不�
     ['d1'],
   );
   assert.ok(RetrievalContextSupply.renderTail(
-    [{ sourceDocId: 'd1', score: 0.5, text: '多行\n文本', sourceCapability: 'untrusted-content' }],
+    [{ sourceDocId: 'd1', score: 0.5, text: '多行\n文本', sourceCapability: 'injected-untrusted' }],
   )!.includes('多行 文本'));
 });
