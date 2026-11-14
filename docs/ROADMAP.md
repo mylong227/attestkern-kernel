@@ -113,6 +113,7 @@
 | M66 查询改写（ModelPort 语义级可插拔，规则版裁撤） | ✅ done | 8 h | m66-query-rewriting |
 | M67 检索精排（ModelPort 序数判定可插拔，降档跳过联动） | ✅ done | 12 h | m67-cross-encoder-rerank |
 | M68 注入面 CapFlow enforce（injected-untrusted 能力维度 + M60 标记升级） | ✅ done | 10 h | m68-capflow-injection-enforce |
+| M71 干净检出编译机检（worktree tsc 双配置，P0-1 制度化修复） | ✅ done | 3 h | m71-clean-checkout-tsc |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -1037,6 +1038,19 @@ shadow 留证，off 零行为）。
 | 实现 | `CapabilityLedger.observeInjection()`（幂等集合语义）+ `CapFlowPolicy.observeInjection` 委托 + 策略 Shape/默认规则 + M60 片段标记升级（untrusted-content → injected-untrusted）+ Agent 审计回调回授（有片段注入才授，丢弃/跳过不算） |
 | 判据 | `tests/unit/capflow.test.ts`（授能力/三态矩阵/幂等）+ `m68-capflow-injection-enforce` 机检 |
 
+### M71 干净检出编译机检（worktree tsc 双配置）✅
+
+**目标**：P0-1（三个 commit 干净检出 16 个 tsc 错而脏树 verify 全绿）的制度化修复——
+`npm run clean:tsc` 在临时 worktree（HEAD 干净检出）+ junction/symlink node_modules 上跑
+`tsc --noEmit`（主配置 + 测试配置各一次），fail-closed：任何非零退出即门禁红。接入 verify 链第 3 道。
+依据：[RESEARCH-2026-11H.md](RESEARCH-2026-11H.md) §3（机检盲区增补）。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 实现 | `scripts/cleanCheckoutTsc.mjs`：worktree add --detach + junction/symlink node_modules + 双 tsc + finally 清理（链接先删、worktree remove --force）；gitBin 解析（Win32 Git Bash 会话的 POSIX PATH 继承会损坏 CreateProcess 环境 block ⇒ 连绝对路径 spawn 都报 ENOENT——探测常见安装位取原生路径） |
+| 配置 | `package.json.clean:tsc` + verify 链插入（typecheck:tests 后） |
+| 判据 | `m71-clean-checkout-tsc` 机检（脚本事实 + script/verify 接线） |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1227,6 +1241,7 @@ headless 示例只经公开入口。
 | `m66-query-rewriting` | auto | 改写端口（fail-closed 契约）+ 模型适配器 + rewriter 枚举配置（缺省 off）+ 供给集成与审计标记 + 评测面 + 判据 | `src/contracts/ports/context/queryRewriterPort.ts` + `src/kernel/context/modelQueryRewriter.ts` + `src/kernel/context/retrievalContextSupply.ts` + `src/contracts/ports/config/retrievalContextConfig.ts` + `src/kernel/config/retrievalContextConfigValidator.ts` + `src/kernel/core/agent.ts` + `defaults/kernel/retrieval-context.json` + `tests/unit/queryRewrite.test.ts` |
 | `m67-cross-encoder-rerank` | auto | 精排端口（保序保集 + fail-closed）+ 序数解析适配器 + rerank 枚举配置（缺省 off）+ 供给集成（降档跳过 = M63 联动）+ 审计 reranked 标记 + 判据 | `src/contracts/ports/context/rerankPort.ts` + `src/kernel/context/modelReranker.ts` + `src/kernel/context/retrievalContextSupply.ts` + `src/contracts/ports/config/retrievalContextConfig.ts` + `src/kernel/config/retrievalContextConfigValidator.ts` + `src/kernel/core/agent.ts` + `defaults/kernel/retrieval-context.json` + `tests/unit/queryRerank.test.ts` |
 | `m68-capflow-injection-enforce` | auto | 能力枚举 +injected-untrusted + 台账注入面回授 + 策略维度/默认规则 + M60 片段标记升级 + Agent 回授 + 判据 | `src/contracts/ports/security/capflow.ts` + `src/kernel/security/capabilityLedger.ts` + `src/kernel/security/capflowPolicy.ts` + `src/kernel/context/retrievalContextSupply.ts` + `defaults/capflow-policy.json` + `src/kernel/core/agent.ts` + `tests/unit/capflow.test.ts` |
+| `m71-clean-checkout-tsc` | auto | worktree 干净检出 + junction node_modules + tsc 双配置 + verify 接线 | `scripts/cleanCheckoutTsc.mjs` + `package.json` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |

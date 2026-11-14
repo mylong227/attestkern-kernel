@@ -2499,6 +2499,22 @@ const GATES = {
       };
     },
   },
+  'm71-clean-checkout-tsc': {
+    title: 'M71 干净检出编译机检（worktree tsc 双配置，P0-1 制度化修复）',
+    run() {
+      const script = read('scripts/cleanCheckoutTsc.mjs');
+      const pkg = JSON.parse(read('package.json'));
+      return {
+        ok: script.includes('worktree')
+          && script.includes('tsconfig.json')
+          && script.includes('tsconfig.test.json')
+          && script.includes('fail-closed')
+          && typeof pkg.scripts['clean:tsc'] === 'string'
+          && pkg.scripts.verify.includes('npm run clean:tsc &&'),
+        detail: 'worktree 干净检出 + junction node_modules + tsc 双配置 + verify 链第 3 道（typecheck:tests 后）',
+      };
+    },
+  },
   'm68-capflow-injection-enforce': {
     title: 'M68 注入面 CapFlow enforce（injected-untrusted 能力维度 + M60 标记升级）',
     run() {
