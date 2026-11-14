@@ -49,7 +49,7 @@ const makeSupply = (
 ): RetrievalContextSupply =>
   new RetrievalContextSupply({
     retrieval,
-    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 50 },
+    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 50, rewriter: 'off' },
     estimatorOf,
     ...(overrides.degrade === true
       ? { budgetDegrade: { shouldDegrade: true } as BudgetDegradeSignal }
@@ -125,7 +125,7 @@ test('m60-retrieval-context: 降档减半——budgetDegrade 置位时 maxSnippe
 test('m60-retrieval-context: off 恒空且不回调审计——零行为变更的机检锚点', async () => {
   const supply = new RetrievalContextSupply({
     retrieval: fakeRetrieval([hit('d1', 1, 'x')]),
-    policy: { mode: 'off', maxSnippets: 4, maxTokens: 50 },
+    policy: { mode: 'off', maxSnippets: 4, maxTokens: 50, rewriter: 'off' },
     estimatorOf,
   });
   const snippets = await supply.supply({ events: [userEvent('任务')] });
@@ -153,7 +153,7 @@ test('m60-retrieval-context: 阈值覆盖透传——装配层配置与内置基
   const hits = [hit('weak', 1.0, weak)];
   const lenient = new RetrievalContextSupply({
     retrieval: fakeRetrieval(hits),
-    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500 },
+    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'off' },
     estimatorOf,
     thresholds: { memory: 99 },
   });
@@ -168,7 +168,7 @@ test('m60-retrieval-context: 审计回调 fail-soft——回调抛错不连累�
   const hits = [hit('d1', 1.0, '正常片段')];
   const supply = new RetrievalContextSupply({
     retrieval: fakeRetrieval(hits),
-    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500 },
+    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'off' },
     estimatorOf,
     audit: () => {
       throw new Error('recorder exploded');
@@ -217,6 +217,7 @@ test('m60-retrieval-context: 审计编码——MARKER 前缀 + JSON；空转不�
   const encoded = RetrievalContextSupply.encodeReport({
     mode: 'bm25',
     queryChars: 2,
+    rewritten: false,
     searched: 1,
     injected: [{ sourceDocId: 'd1', score: 1 }],
     droppedByGuard: 0,

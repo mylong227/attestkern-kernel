@@ -40,7 +40,7 @@ SemEval-2026 Task 8 的训练自由管线（arXiv 2026-06）：dense+sparse 混�
 | 候选 | 内容 | 预算 | 判据草案 |
 | ---- | ---- | ---- | ---- |
 | M65 缓存感知观测闭环（读数联动 + 机制修正） | M64 读数接 `CacheHitRateWatch` **活告警**（`hitRateFloor` 门限可配，缺省 off = 当前行为快照）；尾段内容变更频率计数入 M60 审计报告（`tailChanged` 布尔），为压缩频率调优留数据；**不做**尾段节流器（机制修正见 §2.3——尾字节稳定不延长 provider 可缓存前缀） | 5 h | `m65-cache-aware-tail` |
-| M66 查询改写（multi-turn 漂移修正） | `QueryRewriterPort`（ModelPort 可插拔，off 缺省）：最近 user 消息 + 会话摘要 → 改写查询（确定性规则版内置：指代消解启发式；模型版可选）；fail-closed 回退原查询；LongMemEval 注入模式对照基线（改写前后 recall@k） | 12 h | `m66-query-rewriting` |
+| M66 查询改写（multi-turn 漂移修正） | `QueryRewriterPort`（off 缺省）+ `ModelQueryRewriter`（ModelPort 可插拔）；**规则版裁撤**（实施前诚实复核：`TaskQueryDeriver` 已拼接最近 ≤3 条 user 消息，指代回填与既有派生功能冗余——价值只在语义级模型改写）；fail-closed 回退原查询；LongMemEval 注入模式对照（scoreInjection 接受改写器，对照结论留真实模型部署时回填） | 8 h | `m66-query-rewriting` |
 | M67 检索精排（cross-encoder 可插拔） | `RerankPort`（ModelPort 可插拔，off 缺省）：supply 候选 top-2k → 模型精排 → top-k；`fileReranker` 启发式版作为无模型降档；预算联动（降档时跳过精排） | 12 h | `m67-cross-encoder-rerank` |
 | M68 注入面 CapFlow enforce 升级 | 检索片段来源标记 → sink 裁决：`untrusted-content` 来源的数据流入 mutating 工具时 enforce 档拒绝（策略数据沿用 M59 `CapFlowRule`，新增 source=注入面规则维度）；v1 留证面已有，本项补 enforce 语义 + 影子档迁移 | 10 h | `m68-capflow-injection-enforce` |
 

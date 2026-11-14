@@ -9,6 +9,7 @@ import type { RetrievalHit } from '../../contracts/ports/retrieval/retrievalHit.
 import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade.ts';
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
+import type { QueryRewriterPort } from '../../contracts/ports/context/queryRewriterPort.ts';
 import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
 import { log } from '../util/logger.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
@@ -21,6 +22,8 @@ export interface RetrievalSupplyReport {
   readonly mode: 'off' | 'bm25';
   /** 派生查询字符数（0 = 无真实 user 文本，未检索）。 */
   readonly queryChars: number;
+  /** 本步查询是否被改写器重写（M66；缺省 false）。 */
+  readonly rewritten: boolean;
   /** 检索返回的命中数。 */
   readonly searched: number;
   /** 实际注入的片段（id + 得分；文本不落审计——正文已在事件历史里）。 */
@@ -43,6 +46,11 @@ export interface RetrievalContextSupplyOptions {
   readonly estimatorOf: (text: string) => number;
   /** 预算降档信号（可选）：越软阈值时 maxSnippets 减半。 */
   readonly budgetDegrade?: BudgetDegradeSignal | undefined;
+  /**
+   * 查询改写器（M66，可选）：检索前把多轮查询重写为自足查询（语义级）；
+   * 缺省 undefined = 不改写（off）。失败回退由端口实现保证（fail-closed）。
+   */
+  readonly rewriter?: QueryRewriterPort | undefined;
   /**
    * 注入守卫弱证据阈值覆盖（可选，M40/工具面同款口径）：缺省用 `ToolOutputTrust` 内置
    * `memory` 档基线（=1）。装配层透传 `config.promptInjectionGuardThresholds`，
@@ -99,16 +107,21 @@ export class RetrievalContextSupply implements RetrievalContextPort {
     try {
       // 预派生查询直传时跳过重复扫描（每步事件日志 O(n) 三扫 → 二扫的收口点）；
       // 缺省仍由实现从 events 派生（端口口径不变，独立调用方零感知）。
-      const query = request.query ?? TaskQueryDeriver.derive(request.events);
-      if (query === '') {
+      const derived = request.query ?? TaskQueryDeriver.derive(request.events);
+      if (derived === '') {
         return [];
       }
+      // M66 查询改写（可选）：语义级重写为自足查询；端口实现保证 fail-closed 回退原查询。
+      const rewrite = this.options.rewriter === undefined
+        ? { query: derived, source: 'skipped' as const }
+        : await this.options.rewriter.rewrite({ query: derived, events: request.events });
+      const query = rewrite.query;
       const degraded = this.options.budgetDegrade?.shouldDegrade === true;
       const limit = degraded ? Math.max(1, Math.floor(policy.maxSnippets / 2)) : policy.maxSnippets;
       const hits = this.options.retrieval.search(query, limit);
       // 查询回声/审计行排除（review-r5 P2-3）：查询派生自最近 user 消息，而它们自身已被
       // 索引——不过滤时用户刚说的话大概率占据 Top-1，白耗预算；M60 审计 JSON 行同理。
-      const usable = RetrievalContextSupply.excludeEcho(hits, query);
+      const usable = RetrievalContextSupply.excludeEcho(hits, derived);
       const guarded = RetrievalContextSupply.dropFlagged(usable, this.options.thresholds);
       const clipped = RetrievalContextSupply.clipByBudget(
         guarded.kept,
@@ -124,6 +137,7 @@ export class RetrievalContextSupply implements RetrievalContextPort {
       report = {
         mode: policy.mode,
         queryChars: query.length,
+        rewritten: rewrite.source === 'model' && query !== derived,
         searched: hits.length,
         injected: snippets.map((snippet) => ({ sourceDocId: snippet.sourceDocId, score: snippet.score })),
         droppedByGuard: guarded.dropped,

@@ -2444,6 +2444,32 @@ const GATES = {
       };
     },
   },
+  'm66-query-rewriting': {
+    title: 'M66 查询改写（ModelPort 语义级可插拔，规则版裁撤——诚实边界）',
+    run() {
+      const port = read('src/contracts/ports/context/queryRewriterPort.ts');
+      const rewriter = read('src/kernel/context/modelQueryRewriter.ts');
+      const supply = read('src/kernel/context/retrievalContextSupply.ts');
+      const config = read('src/contracts/ports/config/retrievalContextConfig.ts');
+      const validator = read('src/kernel/config/retrievalContextConfigValidator.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      const defaultsJson = read('defaults/kernel/retrieval-context.json');
+      const unit = read('tests/unit/queryRewrite.test.ts');
+      return {
+        ok: port.includes('QueryRewriterPort')
+          && port.includes('fail-closed')
+          && rewriter.includes('ModelQueryRewriter')
+          && supply.includes('rewriter')
+          && supply.includes('rewritten')
+          && config.includes("rewriter?: 'off' | 'model'")
+          && validator.includes("values: ['off', 'model']")
+          && agent.includes('new ModelQueryRewriter(this.runtime.model)')
+          && defaultsJson.includes('"rewriter": "off"')
+          && unit.includes('m66-query-rewriting'),
+        detail: '端口（fail-closed 回退契约）+ 模型适配器 + rewriter 枚举配置（缺省 off）+ 供给集成与审计 rewritten 标记 + 评测面（scoreInjection rewriter 参数）+ 判据同行',
+      };
+    },
+  },
 };
 
 /**

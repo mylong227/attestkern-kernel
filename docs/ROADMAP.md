@@ -110,6 +110,7 @@
 | M63 上下文工程策略面（contextPolicy 降档阶梯声明式化） | ✅ done | 12 h | m63-context-policy |
 | M64 prompt cache 一等公民（内核级读数台账 + 哨兵 context 分区呈现） | ✅ done | 6 h | m64-prompt-cache-evidence |
 | M65 缓存守卫观测闭环（命中率门限联动 + 机制修正后不做节流器） | ✅ done | 5 h | m65-cache-aware-tail |
+| M66 查询改写（ModelPort 语义级可插拔，规则版裁撤） | ✅ done | 8 h | m66-query-rewriting |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -992,6 +993,19 @@ bench 自 M8 后无人重跑，已带伤两轮。
 | 实现 | 台账累计（只累计带 token 读数）+ `Agent` 构造期按门限建 `CacheHitRateWatch`（×100 换算）+ 回合收尾**新读数到达才判定**（不重复告警同一累计值） |
 | 判据 | `tests/unit/contextCacheReadout.test.ts`（累计口径 + 组合判定两态）+ `contextPolicyConfig.test.ts`（门限校验/resolve 透传）+ `m65-cache-aware-tail` 机检 |
 
+### M66 查询改写（ModelPort 语义级可插拔）✅
+
+**目标**：多轮会话「接着改」「刚才那个文件」类查询经模型重写为**自足检索查询**。
+**实施前修正（诚实边界）**：规则版裁撤——`TaskQueryDeriver` 已拼接最近 ≤3 条 user 消息，
+指代回填与既有派生冗余；价值在语义级模型改写（off 缺省），对照结论留真实模型部署时
+经 `scoreInjection` 的 rewriter 参数回填。依据：[RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §3。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 契约 | `QueryRewriterPort`（fail-closed 契约：异常/空结果回退原查询）+ `retrievalContext.rewriter: 'off' \| 'model'` 配置 |
+| 实现 | `ModelQueryRewriter`（ModelPort 精简 prompt，上文口径与检索派生同源）；`RetrievalContextSupply` 可选改写 + 审计报告 `rewritten` 标记 |
+| 判据 | `tests/unit/queryRewrite.test.ts`（三态 fail-closed / 配置校验 / 供给集成含无改写器基线对照 / 评测面）+ `m66-query-rewriting` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1179,6 +1193,7 @@ headless 示例只经公开入口。
 | `m63-context-policy` | auto | 降档阶梯契约（两级）+ 严格校验器 + 出厂缺省（全 false 快照）+ StepContextBuilder 阶梯消费 + Agent 装配 + 等价/降档判据 | `src/contracts/ports/config/contextPolicyConfig.ts` + `src/kernel/config/contextPolicyConfigValidator.ts` + `defaults/kernel/context-policy.json` + `src/kernel/core/stepContextBuilder.ts` + `src/kernel/core/agent.ts` + `tests/unit/contextPolicyConfig.test.ts` + `tests/unit/contextPolicyEquivalence.test.ts` + `tests/unit/contextPolicyDegrade.test.ts` |
 | `m64-prompt-cache-evidence` | auto | 内核级缓存读数契约 + 单槽台账 + Runtime 装配 + TurnRunner 读数组装 + Agent 收尾记录 + 哨兵 context 分区呈现 + 判据 | `src/contracts/ports/composition/contextCacheReadout.ts` + `src/kernel/observability/contextCacheReadoutLedger.ts` + `src/kernel/composition/runtime.ts` + `src/kernel/core/turnRunner.ts` + `src/kernel/core/agent.ts` + `src/kernel/bootstrap/kernelSentinel.ts` + `src/kernel/bootstrap/omniKernel.ts` + `tests/unit/contextCacheReadout.test.ts` |
 | `m65-cache-aware-tail` | auto | 台账累计面（Σ/Σ）+ cacheGuard 门限契约（0,1 开区间）+ Agent 收尾活判定（CacheHitRateWatch 只告警不阻断）+ 判据 | `src/contracts/ports/composition/contextCacheReadout.ts` + `src/kernel/observability/contextCacheReadoutLedger.ts` + `src/contracts/ports/config/contextPolicyConfig.ts` + `src/kernel/config/contextPolicyConfigValidator.ts` + `src/kernel/core/agent.ts` + `tests/unit/contextCacheReadout.test.ts` + `tests/unit/contextPolicyConfig.test.ts` |
+| `m66-query-rewriting` | auto | 改写端口（fail-closed 契约）+ 模型适配器 + rewriter 枚举配置（缺省 off）+ 供给集成与审计标记 + 评测面 + 判据 | `src/contracts/ports/context/queryRewriterPort.ts` + `src/kernel/context/modelQueryRewriter.ts` + `src/kernel/context/retrievalContextSupply.ts` + `src/contracts/ports/config/retrievalContextConfig.ts` + `src/kernel/config/retrievalContextConfigValidator.ts` + `src/kernel/core/agent.ts` + `defaults/kernel/retrieval-context.json` + `tests/unit/queryRewrite.test.ts` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
@@ -1202,6 +1217,7 @@ headless 示例只经公开入口。
 | 2026-11-14 | m64-prompt-cache-evidence | 提交（本 commit）：ContextCacheReadout/Store 契约 + ContextCacheReadoutLedger（单槽覆盖式）+ Runtime 装配 + TurnRunner.contextReadoutOf（缺字段不臆造）+ Agent 收尾记录（零开销跳过）+ 哨兵 context 分区 cache 呈现（absent≠degraded）+ diagnostics 桥接；AAT 决策记录不加 cache 字段（回合级遥测不进逐调用决策——诚实边界）；判据 contextCacheReadout.test(2)——台账覆盖/浅拷贝 + 哨兵两态 |
 | 2026-11-14 | review-r5 自查 | 二手审查（b953b9f..659331c 全量 diff）结论可合入、无 P0；本 commit 清偿 P1-1（workbench 投影剔除 OMNI_RETRIEVAL_V1——契约自述的双层剔除账实对齐）+ P2-2/3/4/9/10（审计回调移出 try fail-soft / 查询回声与审计行排除 / 阈值覆盖透传同源 / longMemEval 走 eventFactory / resolve 白名单复核）+ P2-5/6（单尾消息 repo-map 在位变体 + off→装配 undefined 判据）+ P2-8（3 处 env-only 陈旧注释）；**择机收敛**：P2-7（段校验器家族 4+ 份，收敛为 Shape/共享段组合子——同类逻辑第二份信号已现，另立工作项）→ **已清偿**（2026-11-14 ConfigSectionGuard 组合子，R5 三校验器迁移为规格数据；calibratedAutonomy 随 R6 附带减法收官）。测试 +5 用例（回声排除/阈值透传/审计 fail-soft/resolve 白名单/单尾消息 repo-map 变体），投影测试补 M60 审计行剔除断言 |
 | 2026-11-14 | m65-cache-aware-tail | 提交（本 commit）：ContextCacheReadoutTotals 累计面（Σ/Σ 与容量统计服务同源）+ contextPolicy.cacheGuard 门限（0,1 开区间）+ Agent 构造期按门限建 CacheHitRateWatch + 回合收尾新读数才判定；**机制修正**：裁撤原拟「尾段指纹节流」（尾字节稳定不延长 provider 可缓存前缀——RESEARCH-G §2.3 诚实边界），预算 10h→5h；判据 contextCacheReadout.test 累计口径/组合判定 + contextPolicyConfig.test 门限校验/resolve 透传 |
+| 2026-11-14 | m66-query-rewriting | 提交（本 commit）：QueryRewriterPort（fail-closed 回退契约）+ ModelQueryRewriter（ModelPort 精简 prompt，上文口径与派生器同源）+ retrievalContext.rewriter 枚举（缺省 off）+ 供给集成（审计报告 rewritten 标记）+ scoreInjection 改写器参数（对照面）；**实施前修正**：规则版裁撤（派生器消息拼接冗余——RESEARCH-G §3）；判据 queryRewrite.test(4)——三态 fail-closed/配置校验/供给集成含基线对照/评测面 |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |

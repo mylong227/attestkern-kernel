@@ -1,5 +1,6 @@
 {
   "mode": "off",
   "maxSnippets": 4,
-  "maxTokens": 600
+  "maxTokens": 600,
+  "rewriter": "off"
 }

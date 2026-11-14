@@ -42,6 +42,7 @@ import { CapFlowPolicy } from '../security/capflowPolicy.ts';
 import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
 import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
+import { ModelQueryRewriter } from '../context/modelQueryRewriter.ts';
 import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
@@ -651,6 +652,10 @@ export class Agent implements AgentPort {
             // M40/工具面同款口径：弱证据阈值覆盖透传（review-r5 P2-4），供给面不另设基线。
             ...(this.runtime.config.promptInjectionGuardThresholds !== undefined
               ? { thresholds: this.runtime.config.promptInjectionGuardThresholds }
+              : {}),
+            // M66 查询改写：rewriter=model 且主模型在位才接（off 缺省零行为）。
+            ...(retrievalPolicy.rewriter === 'model'
+              ? { rewriter: new ModelQueryRewriter(this.runtime.model) }
               : {}),
             audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
           });

@@ -12,4 +12,10 @@ export interface RetrievalContextConfig {
   readonly maxSnippets?: number | undefined;
   /** 注入 token 上界（正整数；出厂 600）。 */
   readonly maxTokens?: number | undefined;
+  /**
+   * 查询改写器（M66，可选）：`model` = 每步经 ModelPort 把多轮查询重写为自足查询
+   * （语义级指代/省略修正）；缺省 off——规则版已裁撤（与派生器的消息拼接功能冗余，
+   * 见 RESEARCH-2026-11G §3），质量对照经 LongMemEval 注入模式回填。
+   */
+  readonly rewriter?: 'off' | 'model' | undefined;
 }
