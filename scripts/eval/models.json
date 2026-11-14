@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "providers": {
+    "deepseek": {
+      "adapter": "openai",
+      "baseUrl": "https://api.deepseek.com",
+      "model": "deepseek-v4-flash",
+      "apiKeyEnv": "DEEPSEEK_API_KEY",
+      "requiresApiKey": true
+    },
+    "openai": {
+      "adapter": "openai",
+      "baseUrl": "https://api.openai.com/v1",
+      "model": "gpt-4o-mini",
+      "apiKeyEnv": "OPENAI_API_KEY",
+      "requiresApiKey": true
+    },
+    "anthropic": {
+      "adapter": "anthropic",
+      "baseUrl": "https://api.anthropic.com",
+      "model": "claude-3-5-haiku-20241022",
+      "apiKeyEnv": "ANTHROPIC_API_KEY",
+      "requiresApiKey": true
+    },
+    "ollama": {
+      "adapter": "openai",
+      "baseUrl": "http://127.0.0.1:11434/v1",
+      "model": "qwen3:8b",
+      "apiKeyEnv": "OLLAMA_API_KEY",
+      "requiresApiKey": false
+    }
+  }
+}

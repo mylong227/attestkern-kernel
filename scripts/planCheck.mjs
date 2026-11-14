@@ -2556,6 +2556,36 @@ const GATES = {
       };
     },
   },
+  'm73-eval-real-backfill': {
+    title: 'M73 检索对照真实回填（eval:inject 真实模型档 + 探活 fail-closed + §7 落账）',
+    run() {
+      const script = read('scripts/evalInject.mjs');
+      const factory = read('scripts/lib/modelPortFactory.mjs');
+      const models = JSON.parse(read('scripts/eval/models.json'));
+      const unit = read('tests/contract/evalInjectCli.test.ts');
+      const research = read('docs/RESEARCH-2026-11G.md');
+      const pkg = JSON.parse(read('package.json'));
+      const providers = Object.keys(models.providers ?? {});
+      return {
+        ok: script.includes('MODEL_API_KEY_MISSING')
+          && script.includes('MODEL_UNREACHABLE')
+          && script.includes('omni-eval-inject/v1')
+          && script.includes('modelCalls')
+          && factory.includes('ModelPortFactory')
+          && factory.includes('OpenAiCompatibleModel')
+          && factory.includes('AnthropicModel')
+          && providers.length >= 3
+          && providers.includes('deepseek')
+          && typeof pkg.scripts['eval:inject'] === 'string'
+          && unit.includes('MODEL_UNREACHABLE')
+          && unit.includes('modelCalls')
+          && research.includes('## 7. 检索对照数字回填')
+          && research.includes('MODEL_API_KEY_MISSING')
+          && research.includes('MODEL_UNREACHABLE'),
+        detail: 'provider 数据文件 + 凭据 env 解析 + 探活 fail-closed + 回执 schema（含 modelCalls）+ §7 实测落账 + CLI 判据',
+      };
+    },
+  },
   'm68-capflow-injection-enforce': {
     title: 'M68 注入面 CapFlow enforce（injected-untrusted 能力维度 + M60 标记升级）',
     run() {

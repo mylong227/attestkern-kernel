@@ -62,3 +62,54 @@ SemEval-2026 Task 8 的训练自由管线（arXiv 2026-06）：dense+sparse 混�
 - A Reference Architecture for Agentic Hybrid Retrieval（2026-03）——shift-left 索引投资判断。
 
 > 本文不直接改 ROADMAP——候选编号（M65–M68）经用户裁决后，按 [PLAN-2026-11-R6.md](PLAN-2026-11-R6.md) 并入状态账并同步 `planCheck.mjs` GATES。
+
+## 7. 检索对照数字回填（M73，2026-11-14）
+
+> **口径**：本节是 §3 四条候选「对照结论留真实模型部署时回填」的落账处。数字必须可复现：
+> 同一命令、同一 case 池（20 case × BM25）、四组（off/off、+rewriter、+reranker、+both）。
+> 回执 schema `omni-eval-inject/v1` 由 `scripts/evalInject.mjs --out` 落盘。
+
+### 7.1 实测基线（mock 档：机制闭环，**不是**模型质量结论）
+
+运行（2026-11-14，`win32` / Node `v22.20.0` / 提交 `23e029b`）：
+
+```bash
+npm run eval:inject -- --out .tmp/eval-inject-mock.json
+```
+
+| 组 | recall@k | MRR | hits/cases | 模型调用 | 墙钟 |
+| -- | -------- | --- | ---------- | -------- | ---- |
+| baseline（off/off） | 1.000 | 1.000 | 20/20 | 0 | 17 ms |
+| +rewriter | 1.000 | 1.000 | 20/20 | 20 | 6 ms |
+| +reranker | 1.000 | 1.000 | 20/20 | 20 | 8 ms |
+| +both | 1.000 | 1.000 | 20/20 | 40 | 5 ms |
+
+**诚实结论**：该确定性 case 池对 BM25 是天花板（答案事实是唯一含 `entity-i` 的文档），
+四组召回指标饱和，**不能**据此判断改写/精排是否提升质量。`模型调用` 列是第二维机制证据：
+`+rewriter` 每 case 恰调 1 次、`+reranker` 每 case 恰调 1 次、`+both` 2 次——证明两个端口
+确实接在供给链路上，而不是「配置开了但没人调用」。质量数字留给 §7.2 的真实模型档。
+
+### 7.2 真实模型档回填槽位
+
+脚本已支持真实档（`--provider deepseek|openai|anthropic|ollama`，端点/默认模型/凭据环境
+变量名来自 `scripts/eval/models.json`；也可用 `--base-url` / `--model` / `--api-key-env`
+覆盖）：
+
+```bash
+# 有凭据时一条命令回填（示例：DeepSeek）
+DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek \
+  --out .tmp/eval-inject-deepseek.json
+```
+
+两条 fail-closed 保证「回填表里不会出现假真实数字」：
+
+1. **缺凭据** → 退出码 2 + `MODEL_API_KEY_MISSING`，绝不回退 mock；
+2. **端点不可达** → 先做一次最小探活，失败即退出码 2 + `MODEL_UNREACHABLE`。没有这道探活，
+   改写/精排端口会按自身契约静默回退原序，四组数字退化成 baseline——看起来像真实结果。
+
+| 日期 | provider / model | recall@k（baseline → +both） | MRR（baseline → +both） | 回执 |
+| ---- | ---------------- | --------------------------- | ---------------------- | ---- |
+| —（未回填） | — | — | — | 本机无模型凭据；机制与 fail-closed 已由 `tests/contract/evalInjectCli.test.ts` 钉住 |
+
+> 回填纪律：真实档跑完后把 `--out` JSON 与本表同 commit 提交（或把 JSON 关键字段抄入本表），
+> 并在「回执」列写 JSON 路径。**没有回执路径的数字不进本表**——与回执链「无证据不上账」同一纪律。

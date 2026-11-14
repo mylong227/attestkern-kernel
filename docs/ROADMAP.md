@@ -117,6 +117,7 @@
 | M69 检索质量对照自动化（eval:inject 跑批） | ✅ done | 6 h | m69-eval-automation |
 | M70 多会话检索供给压力（隔离 + 有界延迟） | ✅ done | 8 h | m70-supply-stress |
 | M72 VectorStorePort 可选适配器对齐面（广度） | ✅ done | 12 h | m72-vector-port |
+| M73 检索对照真实回填（eval:inject 真实模型档 + §7 落账） | ✅ done | 4 h | m73-eval-real-backfill |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -1087,6 +1088,21 @@ shadow 留证，off 零行为）。
 | 契约 | `contracts/ports/context/vectorStorePort.ts`：`VectorRecord` / `VectorSearchHit` / `VectorStorePort` |
 | 判据 | `tests/unit/vectorStorePort.test.ts`（mock 语义判据：幂等写入/降序/删除）+ `m72-vector-port` 机检 |
 
+### M73 检索对照真实回填（eval:inject 真实模型档 + §7 落账）✅
+
+**目标**：把 M69 的「回填机制」升级为**可执行的真实模型档**，并把实测数字写进
+[RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7。两条诚实边界：① mock 数字只证机制闭环
+（case 池对 BM25 饱和），质量结论必须来自真实模型；② 缺凭据/端点不可达一律 fail-closed，
+绝不静默回退 mock 冒充真实数字。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 脚本 | `scripts/evalInject.mjs`：`--provider deepseek\|openai\|anthropic\|ollama`（端点/默认模型/凭据 env 名来自数据文件）+ `--model/--base-url/--api-key-env` 覆盖 + `--out` 回执（schema `omni-eval-inject/v1`，含 `runMode` / `modelCalls` / git SHA） |
+| 共享件 | `scripts/lib/modelPortFactory.mjs`：provider 配置声明式形状校验 + 动态构造 `OpenAiCompatibleModel` / `AnthropicModel`（M75 复用） |
+| fail-closed | 缺凭据 → `MODEL_API_KEY_MISSING`；端点不可达先探活 → `MODEL_UNREACHABLE`（否则改写/精排静默回退 baseline，数字失去对照意义） |
+| 回填 | [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7：mock 实测基线 + 真实档槽位 + 一条命令回填程序 |
+| 判据 | `tests/contract/evalInjectCli.test.ts`（四组落盘 + modelCalls + 两条 fail-closed）+ `m73-eval-real-backfill` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1281,6 +1297,7 @@ headless 示例只经公开入口。
 | `m69-eval-automation` | auto | scoreInjection 四组对照（off/rewriter/reranker/both）+ package script 接线 | `scripts/evalInject.mjs` + `package.json` |
 | `m70-supply-stress` | auto | 8 会话并发供给 × BM25 + 隔离断言 + p95 延迟护栏 | `tests/stress/supply.stress.ts` |
 | `m72-vector-port` | auto | 端口契约（upsert/search/remove?）+ mock 语义判据 | `src/contracts/ports/context/vectorStorePort.ts` + `tests/unit/vectorStorePort.test.ts` |
+| `m73-eval-real-backfill` | auto | 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed）+ 回执 schema + §7 实测落账 + CLI 判据 | `scripts/evalInject.mjs` + `scripts/lib/modelPortFactory.mjs` + `scripts/eval/models.json` + `tests/contract/evalInjectCli.test.ts` + `docs/RESEARCH-2026-11G.md` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
@@ -1310,6 +1327,7 @@ headless 示例只经公开入口。
 | 2026-11-14 | m69-eval-automation | 提交（本 commit）：evalInject.mjs 四组对照（off/rewriter/reranker/both）× 20 case BM25 → recall@k/MRR 对比表 + JSON --out；mock 适配器（数字只证机制闭环——真实模型回填留 adapter 切换）；判据 evalInject 脚本事实 + script 接线 |
 | 2026-11-14 | m70-supply-stress | 提交（本 commit）：supply.stress.ts 8 会话并发 × 25 步 × 50 文档独立索引——跨会话漏召回断言 + p95 < 50ms + 墙钟 < 10s；判据 supply.stress 事实（隔离断言 + p95 护栏）|
 | 2026-11-14 | m72-vector-port | 提交（本 commit）：VectorStorePort 契约（upsert/search/remove? 对齐面——内核不内置向量库）+ mock 语义判据（幂等写入/降序/删除/可选 remove 缺省路径）；判据 vectorStorePort.test(2) |
+| 2026-11-14 | m73-eval-real-backfill | 提交（本 commit）：evalInject 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed + `--out` 回执 schema omni-eval-inject/v1）+ modelCalls 机制证据 + RESEARCH-G §7 mock 实测基线/真实槽位；判据 evalInjectCli.test(3)——四组落盘/缺凭据/端点不可达 |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |
