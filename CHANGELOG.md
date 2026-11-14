@@ -25,6 +25,10 @@
 
 - **R7 上帝类收口**：`Agent` / `ConfigFactory` / `CorpusIndexCache` 拆分协作者，装配体逐字搬迁、
   行为不变（`god:report` 三个 [类>700] 清零）。
+- **2026-11-14 上帝类收尾**：`StepToolExecutor`（923 行）拆出 `ToolCallAuditTrail`（审计轨迹）/
+  `ToolCallPairing`（暂存+配对）/ `ToolResultRecorder`（结果落地）；`AatExporter` 拆出
+  `AatHashing` / `AatVerifier`（链哈希与结构复核单一真源）；`Agent.continueSession` 拆出
+  `runSessionTurn`——`god:report` 超预算清零（类 ≤700 / 方法 ≤20 / 单方法 ≤150）。
 - **R6/R7 审查闭环**：缓存台账累计口径、检索供给口径、配置段校验组合子、浅拷贝与审计注等修正。
 
 ### Fixed
