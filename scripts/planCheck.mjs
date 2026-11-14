@@ -1507,11 +1507,13 @@ const GATES = {
       if (missing.length > 0) return { ok: false, detail: `缺 ${missing.join(', ')}` };
       const eventType = read('src/contracts/ports/runtime/event/eventType.ts');
       const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const trail = read('src/kernel/core/loop/toolCallAuditTrail.ts');
       const agent = read('src/kernel/core/agent.ts');
       return {
         ok: eventType.includes("'audit'")
-          && executor.includes('recordDecision')
-          && executor.includes('audit.append')
+          && executor.includes('auditTrail')
+          && trail.includes('recordDecision')
+          && trail.includes('audit.append')
           && agent.includes('PolicySnapshotBuilder.build')
           && agent.includes('AuditRecorder.fromSink'),
         detail: 'audit 事件 + 链式记录器 + 策略快照 + 执行前决策均在位',
@@ -1909,7 +1911,7 @@ const GATES = {
       return {
         ok: gate.includes('setApprovalObserver')
           && auditor.includes("kind: 'approval'")
-          && read('src/kernel/core/stepToolExecutor.ts').includes("kind: 'heartbeat'")
+          && read('src/kernel/core/loop/toolCallAuditTrail.ts').includes("kind: 'heartbeat'")
           && test.includes('approval')
           && test.includes('heartbeat'),
         detail: 'approval/heartbeat 生产者判据在位',
@@ -1990,7 +1992,7 @@ const GATES = {
           && read('src/contracts/ports/receipts/calibrationUnits.ts').includes("mode: 'delta'")
           && read('src/kernel/security/calibrationUnitsJournal.ts').includes('isPrefix')
           && read('src/kernel/security/toolRiskScorer.ts').includes('scoreOf')
-          && read('src/kernel/core/stepToolExecutor.ts').includes('calibrationUnits')
+          && read('src/kernel/core/loop/toolCallAuditTrail.ts').includes('calibrationUnits')
           && unit.includes('CONFORMAL_RISK_SCORE_MISMATCH')
           && property.includes('ConformalAatVerifier')
           && wiring.includes('exportAat')
