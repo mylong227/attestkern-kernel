@@ -18,6 +18,7 @@ export type SectionFieldType =
   | { readonly kind: 'boolean' }
   | { readonly kind: 'enum'; readonly values: readonly string[] }
   | { readonly kind: 'positiveInt' }
+  | { readonly kind: 'openInterval01' }
   | { readonly kind: 'nestedObject'; readonly keys: readonly string[]; readonly fields: Readonly<Record<string, SectionFieldType>> };
 
 /** 段规格：段名 + 允许 key 全集 + 字段规格表。 */
@@ -92,6 +93,11 @@ export class ConfigSectionGuard {
       return typeof value === 'number' && Number.isInteger(value) && value >= 1
         ? undefined
         : KernelTexts.get('configSectionGuard.result.mustBePositiveInt', { arg0: path });
+    }
+    if (type.kind === 'openInterval01') {
+      return typeof value === 'number' && Number.isFinite(value) && value > 0 && value < 1
+        ? undefined
+        : KernelTexts.get('configSectionGuard.result.mustBeOpenInterval01', { arg0: path });
     }
     // nestedObject：子段结构与段结构同构（未知 key + 字段分派），复用同一套模板。
     const subSpec: SectionSpec = { name: path, keys: type.keys, fields: type.fields };
