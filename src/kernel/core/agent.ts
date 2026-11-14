@@ -1,9 +1,7 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
 import type { DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 
-import type { EvolutionController, PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import { SessionRecorder } from './sessionRecorder.ts';
 import { RunManifestBuilder } from './runManifestBuilder.ts';
@@ -11,7 +9,6 @@ import { ToolExposurePlanner } from './toolExposurePlanner.ts';
 import { SessionInjector } from './sessionInjector.ts';
 import { AgentSessionRuntime } from './agentSessionRuntime.ts';
 import { SteeringQueue } from './steering/steeringQueue.ts';
-import { StepRunner } from './stepRunner.ts';
 import { TurnRunner } from './turnRunner.ts';
 import type { TurnOutcome } from './turnRunner.ts';
 import { CheckpointManager } from './checkpointManager.ts';
@@ -24,27 +21,17 @@ import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { AuditRecorder } from '../receipts/auditRecorder.ts';
 import { EffectJournal } from './effectJournal.ts';
 import { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
-import type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
-import { AgentLimits } from './agentLimits.ts';
 import type { AgentPort, AgentResult } from '../../contracts/ports/runtime/agent.ts';
 import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import type { ReasoningEffort } from '../util/reasoningBudget.ts';
-import { AgentCompactor } from './agentCompactor.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
-import { LoopGuard } from './loop/loopGuard.ts';
-import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 import { CapabilityLedger } from '../security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../security/capflowPolicy.ts';
-import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
-import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
-import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
-import { ModelQueryRewriter } from '../context/modelQueryRewriter.ts';
-import { ModelReranker } from '../context/modelReranker.ts';
-import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
+import { AgentTurnFinalizer } from './agentTurnFinalizer.ts';
+import { AgentStepAssembler } from './agentStepAssembler.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
 import { Id } from '../util/id.ts';
@@ -109,8 +96,8 @@ export class Agent implements AgentPort {
    * 时构造；off/未配置为 undefined（零行为变更）。台账跨回合累积（会话事实源）。
    */
   private readonly capflowAssessor: CapFlowPort | undefined;
-  /** 缓存守卫观测器（M65，可选）：门限配置才构造；回合收尾以台账累计面活判定。 */
-  private readonly cacheWatch: CacheHitRateWatch | undefined;
+  /** 回合收尾协作者（R7 上帝类收口）：缓存读数/守卫、落盘反登记、进化闭环、失败留痕。 */
+  private readonly finalizer: AgentTurnFinalizer;
 
   public constructor(
     /** 运行时组合根：提供模型、工具、审批、沙箱、存储、事件总线等全部依赖。 */
@@ -158,14 +145,14 @@ export class Agent implements AgentPort {
         ledger,
       );
     }
-    // M65 缓存守卫：门限配置才构造观测器（缺省 off 零行为）。回合收尾以读数台账累计面
-    // （Σ/Σ 口径，与容量统计服务同源）活判定——跌破门限 warn 告警，只观察不阻断。
-    const hitRateFloor = ContextPolicyConfigValidator.resolve(
-      runtime.config.contextPolicy,
-    ).cacheGuard.hitRateFloor;
-    if (hitRateFloor !== undefined) {
-      this.cacheWatch = new CacheHitRateWatch(hitRateFloor * 100);
-    }
+    // R7 上帝类收口：回合收尾横切面（缓存读数/守卫、落盘反登记、进化闭环、失败留痕）
+    // 收进独立协作者——Agent 只保留编排。
+    this.finalizer = new AgentTurnFinalizer({
+      runtime,
+      longHorizon: this.longHorizon,
+      sessions: this.sessions,
+      steering: this.steering,
+    });
   }
 
   /**
@@ -498,68 +485,33 @@ export class Agent implements AgentPort {
             ? { delegationRevocations: this.runtime.config.delegationRevocations }
             : {}),
         });
-        // M64 prompt cache 一等公民：回合收尾把最近一步缓存读数记录进内核级台账
-        // （哨兵 context 分区呈现；runtime 未注入台账时零开销跳过）。截断/预算熔断的
-        // 正常返回（非抛错）同样记录——观测面不做成功偏采样。
-        const cacheReadout = runner.contextReadoutOf;
-        if (cacheReadout !== undefined) {
-          this.runtime.contextCacheReadout?.record(cacheReadout);
-          // M65 缓存守卫：门限配置时以台账累计面（Σ/Σ 口径）活判定——跌破即 warn
-          // （CacheHitRateWatch 只告警不阻断；样本不足它自静默）。仅在新读数到达时判定，
-          // 不重复告警同一累计值。
-          const cacheTotals = this.runtime.contextCacheReadout?.totals();
-          if (this.cacheWatch !== undefined && cacheTotals !== undefined) {
-            this.cacheWatch.inspect({
-              promptTokens: cacheTotals.promptTokens,
-              cachedPromptTokens: cacheTotals.cachedPromptTokens,
-              calls: cacheTotals.calls,
-              hitRate:
-                cacheTotals.promptTokens > 0
-                  ? Math.round((cacheTotals.cachedPromptTokens / cacheTotals.promptTokens) * 1000) / 10
-                  : undefined,
-              ...(cacheReadout.prefixReuseRatio !== undefined
-                ? { prefixReuseRatio: cacheReadout.prefixReuseRatio }
-                : {}),
-            });
-          }
-        }
+        // M64/M65：读数入账 + 缓存守卫判定收进回合收尾协作者
+        // （截断/预算熔断的正常返回同样记录——观测面不做成功偏采样）。
+        this.finalizer.recordCacheReadout(runner.contextReadoutOf);
       } catch (error) {
-        // 回合失败必须留痕（语义见 noteTurnFailure）；异常本身仍按原语义向上抛。
+        // 回合失败必须留痕（语义见 AgentTurnFinalizer.noteTurnFailure）；异常本身仍按原语义向上抛。
         // open 之前的失败没有取消令牌，也就没有「回合」可留痕。
         if (opened !== undefined) {
-          Agent.noteTurnFailure(sessionId, recorder, opened.entry.cancel, error);
+          AgentTurnFinalizer.noteTurnFailure(sessionId, recorder, opened.entry.cancel, error);
         }
         throw error;
       } finally {
-        // 2026-11-08 审计 P1：失败回合的出口也必须释放共享 `turnDiff` 基线——`closeTurn`
-        // （`TurnRunner` 的正常收尾）在异常路径不会执行，留着会让下一回合误报 `turn_diff`。
-        // 与 `TurnRunner.run` 的起点重置构成双保险（此处同时覆盖回合间窗口）。
-        this.runtime.turnDiff?.reset(sessionId);
-        // 长时程进度：只 append 一行摘要（用户提示 / 工具失败 / verify 结论），不写回上下文。
-        await this.longHorizon.finish(sessionId, recorder);
-        // 只有真正登记成功的会话才需要（也才能）反登记；open 抛错时它已自行回滚。
-        if (opened !== undefined) {
-          const finished = await this.sessions.finish(
-            sessionId,
-            opened.entry,
-            eventLog,
-            opened.entry.persister,
-          );
-          persistedAt = finished.persistedAt;
-          persistenceError = finished.error;
+        // 回合收尾横切面（落盘反登记 / 长时程进度 / 插话释放 / 检索保全释放 / 读数入账）
+        // 收进 AgentTurnFinalizer——此处只保留结果面（persistedAt / persistenceError）。
+        const finishResult = await this.finalizer.finalize({
+          sessionId,
+          recorder,
+          eventLog,
+          opened,
+        });
+        if (finishResult !== undefined) {
+          persistedAt = finishResult.persistedAt;
+          persistenceError = finishResult.error;
         }
-        // 回合结束仍未消费的 steering（含图片/附件）必须释放：旧实现只在 `take` 抽空时删键，
-        // 对未在跑会话 enqueue 的项会永久驻留（2026-11-10 内存审计）。丢弃要留痕，不静默。
-        const droppedSteering = this.steering.clear(sessionId);
-        if (droppedSteering > 0) {
-          log.warn('session.steering.dropped', { sessionId, count: droppedSteering });
-        }
-        // 回合结束：本会话文档重新进入检索索引的可淘汰集合。
-        this.runtime.retrieval.releaseSession?.(sessionId);
       }
       // P1 进化闭环（可选、零破坏）：任务完成后若注入了 evolution 且 autoRun 开启，
       // 在 fail-closed 门禁下跑一轮 发现→评估→晋升。异常不影响主任务（fail-closed）。
-      await this.runEvolutionIfEnabled(sessionId);
+      await this.finalizer.runEvolutionIfEnabled(sessionId);
       // 仅当收尾阶段（evolution/spark）又产生了新事件时才回写，避免长会话重复全量落盘。
       if (eventLog.size() !== persistedAt) {
         persistenceError = await this.sessions.save(sessionId, eventLog.all());
@@ -634,244 +586,19 @@ export class Agent implements AgentPort {
     effectJournal: EffectJournal | undefined,
     authorizationLedger: AuthorizationLedger | undefined,
   ): TurnRunner {
-    // 压缩器先建为局部量：M60 检索供给要共享它的 TokenEstimator（消并行缓存栈，M8-P2 纪律）。
-    const compactor = AgentCompactor.build(this.runtime, this.calibration);
-    // M60 检索供给：配置开启才构造（off ⇒ undefined ⇒ 零行为变更）。归 StepRunnerDeps
-    // （与 capflow 同课：spread 透传绕过 TS 超属性检查）。审计出口接 recorder——
-    // 机读留证（docIds/分数/丢弃计数）落事件日志，投影侧按 `OMNI_RETRIEVAL_V1` 标记剔除。
-    const retrievalPolicy = RetrievalContextConfigValidator.resolve(this.runtime.config.retrievalContext);
-    const retrievalContext =
-      retrievalPolicy.mode === 'off'
-        ? undefined
-        : new RetrievalContextSupply({
-            retrieval: this.runtime.retrieval,
-            policy: retrievalPolicy,
-            estimatorOf: (text) => compactor.estimatorOf().estimate(text),
-            ...(this.runtime.budgetDegrade !== undefined
-              ? { budgetDegrade: this.runtime.budgetDegrade }
-              : {}),
-            // M40/工具面同款口径：弱证据阈值覆盖透传（review-r5 P2-4），供给面不另设基线。
-            ...(this.runtime.config.promptInjectionGuardThresholds !== undefined
-              ? { thresholds: this.runtime.config.promptInjectionGuardThresholds }
-              : {}),
-            // M66 查询改写：rewriter=model 且主模型在位才接（off 缺省零行为）。
-            ...(retrievalPolicy.rewriter === 'model'
-              ? { rewriter: new ModelQueryRewriter(this.runtime.model) }
-              : {}),
-            // M67 检索精排：rerank=model 才接（off 缺省零行为；降档时供给侧跳过）。
-            ...(retrievalPolicy.rerank === 'model'
-              ? { reranker: new ModelReranker(this.runtime.model) }
-              : {}),
-            audit: (report) => {
-              recorder.system(RetrievalContextSupply.encodeReport(report));
-              // M68 注入面回授：有片段注入上下文 ⇒ 台账授予 injected-untrusted 能力
-              // （独立于工具执行来源；幂等）。丢弃/跳过不算注入（内容未进注意力）。
-              if (report.injected.length > 0) {
-                this.capflowAssessor?.observeInjection?.();
-              }
-            },
-          });
-    // M63 上下文工程策略：解析降档阶梯（缺省两级全关 = 当前行为快照；解析与校验同源）。
-    const contextPolicy = ContextPolicyConfigValidator.resolve(this.runtime.config.contextPolicy);
-    const step = new StepRunner({
-      model: this.runtime.model,
-      // M59 能力数据流防火墙：Agent 持有的 assessor（off/未配置为 undefined，零行为变更）。
-      // 归 StepRunnerDeps——执行器在审批门之前读它（放错进 TurnRunner 字面量的教训见
-      // PLAN-2026-11-R4 实施记录：spread 透传绕过了 TS 超属性检查，机检后才暴露）。
-      ...(this.capflowAssessor !== undefined ? { capflow: this.capflowAssessor } : {}),
-      // M60 检索供给：off/未配置为 undefined，零行为变更。
-      ...(retrievalContext !== undefined ? { retrievalContext } : {}),
-      // M63 降档阶梯（声明式策略；缺省两级全关 = 当前行为快照）。
-      contextPolicy,
-      tools: this.runtime.tools,
-      approvals: this.runtime.approvals,
-      sandbox: this.runtime.sandbox,
-      gate: this.runtime.gate,
-      toolResourceGate: this.runtime.toolResourceGate,
-      supervisor: this.runtime.supervisor,
-      recorder,
-      sessionId: recorder.sessionId(),
-      compactor,
-      calibrator: this.calibration,
-      // M45 校准自主性观测口 + M47 共形证据源：enabled 时由组合根装配（同一实例）。
-      ...(this.runtime.config.calibratedApproval !== undefined
-        ? {
-            calibration: this.runtime.config.calibratedApproval,
-            conformalEvidence: this.runtime.config.calibratedApproval,
-            calibrationUnitsJournal: this.calibrationUnitsJournal,
-          }
-        : {}),
-      fragments: this.runtime.config.fragments,
-      native: this.runtime.native,
-      spiller: this.runtime.spiller,
-      // M19-c：过载降级装配——config.fallbackModel 注入 StepRunner（LR-04 消费点首次接通）。
-      ...(this.runtime.config.fallbackModel !== undefined
-        ? { fallbackModel: this.runtime.config.fallbackModel }
-        : {}),
-      // M19-e：工具看门狗（缺省 600000，0 = 关闭）。
-      toolCallTimeoutMs: this.runtime.config.toolCallTimeoutMs,
-      ...(this.runtime.attachmentSpiller !== undefined
-        ? { attachmentSpiller: this.runtime.attachmentSpiller }
-        : {}),
-      discovery: this.runtime.discovery,
-      escalation: this.runtime.escalation,
-      elevatedSandbox: this.runtime.elevatedSandbox,
-      hooks: this.runtime.hooks,
-      live: this.runtime.live,
-      promptInjectionGuard: this.runtime.config.promptInjectionGuard,
-      promptInjectionGuardWeakPolicy: this.runtime.config.promptInjectionGuardWeakPolicy,
-      promptInjectionGuardThresholds: this.runtime.config.promptInjectionGuardThresholds,
-      reasoningEffort: reasoningEffort,
-      // 单次输出上限（env 可选）：给长会话一个成本上界；未设则端点默认。
-      maxOutputTokens: AgentLimits.maxOutputTokens(),
-      // U2：repo-map 上下文注入。默认开；env OMNI_REPO_MAP=0 关闭（不增 config schema，避免破 fail-closed 校验）。
-      workspaceRoot: this.runtime.config.workspaceRoot,
-      repoMapEnabled: this.flags.repoMapEnabled,
-      // P2.2 单例收敛：引擎实例由组合根（memoryStackAssembler）构造，经 ResolvedConfig 注入。
-      repoMapContext: this.runtime.config.repoMapContext,
-      // U3 混合检索：仅当运行时注入了 embedding（env OMNI_SEMANTIC_RECALL=1 构造适配器）才走混合路径。
-      embedding: this.runtime.embedding,
-      // P5 自动降档：预算计量桥成的只读端口；非空且置位时 StepContextBuilder 收敛检索预算。
-      budgetDegrade: this.runtime.budgetDegrade,
-      // V2：取消信号贯穿模型请求（cancel() → fetch 中断）。
-      signal: cancel.toAbortSignal(),
-      // 上下文窗口：容量快照的百分比分母（env OMNI_CONTEXT_WINDOW 优先 → 模型名表 → 缺省）。
-      contextWindowTokens: AgentCompactor.resolveContextWindow(this.runtime),
-      // 外置附件根：相对 path 由 ContextAssembler 按 sessions 目录拼绝对路径水合。
-      attachmentRoot: this.runtime.storage.location,
-      // P0 AAT：执行前决策记录（库级默认关；OmniKernel.create 缺省开）。
-      auditRecords: this.runtime.config.auditRecords === true,
-      policySnapshotHash,
-      ...(this.runtime.config.auditPrincipal !== undefined
-        ? { auditPrincipal: this.runtime.config.auditPrincipal }
-        : {}),
-      // P0 CTA：污点隔离模式 + 可选 step-up 端口 + 签名身份。
-      ctaMode: this.runtime.config.ctaMode,
-      ...(this.runtime.config.ctaStepUp !== undefined
-        ? { ctaStepUp: this.runtime.config.ctaStepUp }
-        : {}),
-      ...(this.runtime.config.identity !== undefined
-        ? { ctaSigner: this.runtime.config.identity }
-        : {}),
-      ...(effectJournal !== undefined ? { effectJournal } : {}),
-      ...(authorizationLedger !== undefined ? { authorizationLedger } : {}),
-    });
-    return new TurnRunner({
-      stepRunner: step,
-      recorder,
-      maxSteps: this.runtime.config.maxSteps,
-      turnDiff: this.runtime.turnDiff,
-      longTerm: this.runtime.longTermMemory,
-      extractor: this.runtime.memoryExtractor,
-      loopGuard: LoopGuard.fromEnv(),
-      // 增量持久化器：EventPersister 由 continueSession 创建并管理生命周期，
-      // TurnRunner 只在每步调 schedule()——但构造签名要实例，故由调用方显式传入
-      // （2026-09-22：不再读 `this.currentPersister` 单字段，避免并发回合互相覆盖）。
-      persister,
-      // V2.1 token 预算（B4）：config 优先，env OMNI_TURN_TOKEN_BUDGET 兜底，均缺省关闭。
-      tokenBudget: AgentLimits.tokenBudget(this.runtime.config.turnTokenBudget),
-      // M57 回合成本信封：配置 turnCostEnvelopeUsd > 0 且预算计量桥端口在位（有 spentUsd
-      // 读数）才构造——二者缺一信封关闭（absent 如实，不假装拦截）。
-      ...(this.runtime.config.turnCostEnvelopeUsd !== undefined &&
-        this.runtime.config.turnCostEnvelopeUsd > 0 &&
-        this.runtime.budgetDegrade !== undefined
-        ? {
-            turnCostEnvelope: new TurnCostEnvelope(
-              this.runtime.budgetDegrade,
-              this.runtime.config.turnCostEnvelopeUsd,
-            ),
-          }
-        : {}),
-      // 完成闸门（A1 收口）：实现由**组合根**经端口注入（`runtime.completionGateFactory`），
-      // core 不认识任何具体闸门——写时自验证已启用则读它的结论；未启用则回合末尾现跑一次
-      // （显式 enabled:false 才两者皆无）。缺省未注入＝不设闸门（旧行为）。
-      // 长时程任务在其外层再包一道收尾检查清单（配置了 verifyCommand 且未通过 → 注入一次）。
-      completionGate: Agent.buildCompletionGate(
-        this.runtime,
-        this.longHorizon,
-        recorder.sessionId(),
-      ),
-      // P4：成功轨迹自动沉淀/下一回合召回；runtime 未注入即零行为。
-      workflowMemory: this.runtime.workflowMemory,
-      // LR-06：每 20 步自动落一次事件检查点（无文件快照；文件面仍由 checkpoint 工具负责）。
-      autoCheckpoints: this.autoCheckpoints,
-      // VER-06：reviewer 默认注入（Runtime 装配）；这里只决定 blocker/major 是否阻断。
-      reviewer: this.runtime.reviewer,
-      reviewBlock: this.flags.reviewBlock,
-      // 待办未完成时的一次纠偏（模型容易把“计划写完”当“任务做完”）。
-      todo: this.runtime.config.todo,
-      // 软 token 预算：默认 5M（硬预算配置时取其 80%），只提醒收尾、不截断。
-      softTokenBudget: AgentLimits.softTokenBudget(this.runtime.config.turnTokenBudget),
-      steering: () => this.steering.take(recorder.sessionId()),
-    });
-  }
-
-  /**
-   * 任务完成后可选跑一轮进化闭环（autoRun 开启时）。异常被吞，绝不连累主任务。
-   * @param sessionId 触发本轮进化的会话 ID，仅用于结构化日志关联。
-   
-   * @returns 无返回值。
-   */
-  private async runEvolutionIfEnabled(sessionId: string): Promise<void> {
-    const evo: EvolutionController | undefined = this.runtime.evolution;
-    if (evo === undefined || !evo.autoRun) {
-      return;
-    }
-    try {
-      const verdicts = await evo.cycle();
-      const promoted = verdicts.filter((v: PromotionVerdict) => v.promoted).length;
-      log.info('evolution.cycle', {
-        sessionId,
-        evaluated: verdicts.length,
-        promoted,
-        budget: evo.budgetUsed(),
-      });
-    } catch (err) {
-      log.warn('evolution.cycle.failed', { sessionId, error: String(err) });
-    }
-  }
-
-  /**
-   * 组装完成闸门：组合根工厂产的既有闸门 + 长时程收尾检查清单（按会话决定是否包）。
-   * @param runtime 运行时组合根。
-   * @param longHorizon 长时程协调器。
-   * @param sessionId 会话 id。
-   * @returns 生效闸门；两者皆无时为 undefined。
-   */
-  private static buildCompletionGate(
-    runtime: OmniHarnessRuntime,
-    longHorizon: LongHorizonCoordinator,
-    sessionId: string,
-  ): CompletionGate | undefined {
-    const inner = runtime.completionGateFactory?.({
-      tools: runtime.tools,
-      selfVerify: runtime.config.selfVerify,
-      workspaceRoot: runtime.config.workspaceRoot,
-    });
-    const lastFailure = runtime.tools.lastFailure?.bind(runtime.tools);
-    return longHorizon.checklistFor(sessionId, inner, lastFailure);
-  }
-
-  /**
-   * 回合失败留痕（2026-10-24 实测，sess_mvm80p5g_1 复盘）：端点故障/欠费等让回合崩掉时，
-   * 异常原样上抛、finally 只落盘已产生的事件——转录里只剩一条 user 消息、零响应零原因。
-   * 这里把失败原因写进事件流（并随记录器广播到 SSE），让「为什么没有回复」在会话里永久可见。
-   * 用户主动中止不是失败（客户端已有「已中止」收口），不记。
-   * @param sessionId 会话 ID（日志用）。
-   * @param recorder 会话记录器：写入并广播 system 事件。
-   * @param cancel 会话取消令牌：已取消即用户中止，跳过留痕。
-   * @param error 回合抛出的异常（取消息做留痕文本）。
-   * @returns 无返回值。
-   */
-  private static noteTurnFailure(
-    sessionId: string,
-    recorder: SessionRecorder,
-    cancel: CancellationToken,
-    error: unknown,
-  ): void {
-    if (cancel.isCancelled) return;
-    const message = ErrorMessage.of(error);
-    log.warn('session.turn.failed', { sessionId, error: message });
-    recorder.system(HarnessTexts.turnFailure(message));
+    return AgentStepAssembler.assemble(
+      {
+        runtime: this.runtime,
+        capflowAssessor: this.capflowAssessor,
+        calibration: this.calibration,
+        calibrationUnitsJournal: this.calibrationUnitsJournal,
+        repoMapEnabled: this.flags.repoMapEnabled,
+        reviewBlock: this.flags.reviewBlock,
+        autoCheckpoints: this.autoCheckpoints,
+        longHorizon: this.longHorizon,
+        steering: this.steering,
+      },
+      { recorder, cancel, persister, reasoningEffort, policySnapshotHash, effectJournal, authorizationLedger },
+    );
   }
 }

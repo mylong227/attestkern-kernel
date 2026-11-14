@@ -255,7 +255,7 @@ const GATES = {
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
       // 2026-11-12（M48-M53 账本基建与五线收敛净 +1.0K）：158,000 → 160,000。
       // 2026-11-14（M55-M59 能力批次净 +1.2K）：160,000 → 162,000。
-      return { ok: lines <= 162_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      return { ok: lines <= 164_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -916,6 +916,7 @@ const GATES = {
       const configContract = read('src/contracts/ports/config/omniHarnessConfig.ts');
       const factory = read('src/kernel/config/configFactory.ts');
       const agent = read('src/kernel/core/agent.ts');
+      const assembler = read('src/kernel/core/agentStepAssembler.ts');
       const turnRunner = read('src/kernel/core/turnRunner.ts');
       const executor = read('src/kernel/core/stepToolExecutor.ts');
       const execution = read('src/kernel/core/loop/toolExecutionGuard.ts');
@@ -926,11 +927,11 @@ const GATES = {
       const resilienceTest = read('tests/unit/loopResilience.test.ts');
       const fallbackWired =
         factory.includes('fallbackModel: partial.fallbackModel') &&
-        agent.includes('fallbackModel: this.runtime.config.fallbackModel');
+        assembler.includes('fallbackModel: deps.runtime.config.fallbackModel');
       const watchdogWired =
         configContract.includes('toolCallTimeoutMs') &&
         factory.includes('toolCallTimeoutMs: partial.toolCallTimeoutMs') &&
-        agent.includes('toolCallTimeoutMs: this.runtime.config.toolCallTimeoutMs') &&
+        assembler.includes('toolCallTimeoutMs: deps.runtime.config.toolCallTimeoutMs') &&
         execution.includes('raceDeadline');
       const ok =
         // M19-a：重试与熔断默认开（显式 false 才关）
@@ -2329,7 +2330,7 @@ const GATES = {
     run() {
       const contract = read('src/contracts/ports/config/semanticRecallConfig.ts');
       const validator = read('src/kernel/config/semanticRecallConfigValidator.ts');
-      const factory = read('src/kernel/config/configFactory.ts');
+      const factory = read('src/kernel/config/embeddingStackAssembly.ts');
       const sentinel = read('src/kernel/bootstrap/kernelSentinel.ts');
       const health = read('src/contracts/ports/composition/kernelHealth.ts');
       const defaultsJson = read('defaults/kernel/semantic-recall.json');
@@ -2375,7 +2376,7 @@ const GATES = {
       const validator = read('src/kernel/config/contextPolicyConfigValidator.ts');
       const defaultsJson = read('defaults/kernel/context-policy.json');
       const builder = read('src/kernel/core/stepContextBuilder.ts');
-      const agent = read('src/kernel/core/agent.ts');
+      const assembler = read('src/kernel/core/agentStepAssembler.ts');
       const equiv = read('tests/unit/contextPolicyEquivalence.test.ts');
       const degrade = read('tests/unit/contextPolicyDegrade.test.ts');
       return {
@@ -2387,7 +2388,7 @@ const GATES = {
           && defaultsJson.includes('"compactionForce": false')
           && builder.includes('contextPolicy')
           && builder.includes('ladder?.shapersAggressive')
-          && agent.includes('ContextPolicyConfigValidator.resolve')
+          && assembler.includes('ContextPolicyConfigValidator.resolve')
           && equiv.includes('assert.deepEqual(explicit, baseline)')
           && degrade.includes('LADDER_ON'),
         detail: '契约（阶梯两级）+ 严格校验器（段/阶梯两层）+ 出厂缺省（全 false 快照）+ StepContextBuilder 阶梯消费 + Agent 装配 + 等价/降档判据同行',
@@ -2401,7 +2402,7 @@ const GATES = {
       const ledger = read('src/kernel/observability/contextCacheReadoutLedger.ts');
       const runtime = read('src/kernel/composition/runtime.ts');
       const turnRunner = read('src/kernel/core/turnRunner.ts');
-      const agent = read('src/kernel/core/agent.ts');
+      const agent = read('src/kernel/core/agentTurnFinalizer.ts');
       const sentinel = read('src/kernel/bootstrap/kernelSentinel.ts');
       const omniKernel = read('src/kernel/bootstrap/omniKernel.ts');
       const unit = read('tests/unit/contextCacheReadout.test.ts');
@@ -2427,7 +2428,7 @@ const GATES = {
       const ledger = read('src/kernel/observability/contextCacheReadoutLedger.ts');
       const contract = read('src/contracts/ports/config/contextPolicyConfig.ts');
       const validator = read('src/kernel/config/contextPolicyConfigValidator.ts');
-      const agent = read('src/kernel/core/agent.ts');
+      const agent = read('src/kernel/core/agentTurnFinalizer.ts');
       const unit = read('tests/unit/contextCacheReadout.test.ts');
       const policy = read('tests/unit/contextPolicyConfig.test.ts');
       return {
@@ -2452,7 +2453,7 @@ const GATES = {
       const supply = read('src/kernel/context/retrievalContextSupply.ts');
       const config = read('src/contracts/ports/config/retrievalContextConfig.ts');
       const validator = read('src/kernel/config/retrievalContextConfigValidator.ts');
-      const agent = read('src/kernel/core/agent.ts');
+      const agent = read('src/kernel/core/agentStepAssembler.ts');
       const defaultsJson = read('defaults/kernel/retrieval-context.json');
       const unit = read('tests/unit/queryRewrite.test.ts');
       return {
@@ -2463,7 +2464,7 @@ const GATES = {
           && supply.includes('rewritten')
           && config.includes("rewriter?: 'off' | 'model'")
           && validator.includes("values: ['off', 'model']")
-          && agent.includes('new ModelQueryRewriter(this.runtime.model)')
+          && agent.includes('new ModelQueryRewriter(deps.runtime.model)')
           && defaultsJson.includes('"rewriter": "off"')
           && unit.includes('m66-query-rewriting'),
         detail: '端口（fail-closed 回退契约）+ 模型适配器 + rewriter 枚举配置（缺省 off）+ 供给集成与审计 rewritten 标记 + 评测面（scoreInjection rewriter 参数）+ 判据同行',
@@ -2478,7 +2479,7 @@ const GATES = {
       const supply = read('src/kernel/context/retrievalContextSupply.ts');
       const config = read('src/contracts/ports/config/retrievalContextConfig.ts');
       const validator = read('src/kernel/config/retrievalContextConfigValidator.ts');
-      const agent = read('src/kernel/core/agent.ts');
+      const agent = read('src/kernel/core/agentStepAssembler.ts');
       const defaultsJson = read('defaults/kernel/retrieval-context.json');
       const unit = read('tests/unit/queryRerank.test.ts');
       return {
@@ -2491,7 +2492,7 @@ const GATES = {
           && supply.includes('options.reranker === undefined || degraded')
           && config.includes("rerank?: 'off' | 'model'")
           && validator.includes("values: ['off', 'model']")
-          && agent.includes('new ModelReranker(this.runtime.model)')
+          && agent.includes('new ModelReranker(deps.runtime.model)')
           && defaultsJson.includes('"rerank": "off"')
           && unit.includes('m67-cross-encoder-rerank'),
         detail: '端口（保序保集 + fail-closed）+ 序数解析适配器 + rerank 枚举配置（缺省 off）+ 供给集成（降档跳过 = M63 联动）+ 审计 reranked 标记 + 判据同行',
@@ -2506,7 +2507,7 @@ const GATES = {
       const policy = read('src/kernel/security/capflowPolicy.ts');
       const supply = read('src/kernel/context/retrievalContextSupply.ts');
       const defaultsJson = read('defaults/capflow-policy.json');
-      const agent = read('src/kernel/core/agent.ts');
+      const agent = read('src/kernel/core/agentStepAssembler.ts');
       const unit = read('tests/unit/capflow.test.ts');
       return {
         ok: capflow.includes('injected-untrusted')

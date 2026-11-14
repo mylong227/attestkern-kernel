@@ -22,50 +22,21 @@
  */
 
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { createHash } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { ContextEngine, type IndexedCorpus } from './contextEngine.ts';
+import { CorpusIndexFactory, type CacheEntry } from './corpusIndexFactory.ts';
 import { CorpusFileParser } from './corpusFileParser.ts';
 import { CorpusIncrementalUpdater } from './corpusIncrementalUpdater.ts';
-import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
 import { CorpusWatchRegistry } from './corpusWatchRegistry.ts';
 import { log } from '../util/logger.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 缓存条目：语料 + 索引时间戳 + 文件内容签名（用于 TTL 失效与内容增量复用）。 */
-interface CacheEntry {
-  /** 已构建的语料索引。 */
-  readonly corpus: IndexedCorpus;
-  /** 索引完成时刻（Date.now()）。 */
-  readonly indexedAt: number;
-  /** 最近一次命中时刻（空闲淘汰用）。 */
-  readonly lastAccess: number;
-  /**
-   * 索引时各参与文件（rel 路径）与其**内容哈希**拼成的有序签名；TTL 到期时比对以决定是否复用。
-   * 文件集合或任一文件内容变化 ⇒ 签名变化 ⇒ 重建。
-   */
-  readonly contentSig: string;
-  /**
-   * 逐文件 `rel:mtimeMs:size` 的轻量签名（2026-10-23）。
-   *
-   * 只在 `fs.watch` 可用且未收到变更事件时作为**无需读文件**的快速复核；
-   * 不看 mtime 单独下结论（watcher 不可用/有事件 ⇒ 仍走内容哈希）。
-   */
-  readonly statSig: string;
-  /**
-   * 逐文件解析产物（rel → 产物），供 `CorpusIncrementalUpdater` 按内容哈希复用。
-   * 生命期与本条目一致（LRU 驱逐即释放）；首次全量索引时由 `artifactSink` 写入。
-   */
-  readonly artifacts: ReadonlyMap<string, CorpusFileArtifact>;
-  /** 估算堆占用（字节；用于 `maxBytes` 预算，不是精确 RSS）。 */
-  readonly estimatedBytes: number;
-}
+
 
 /** 默认最多缓存的工作区数量（多 workspace 会话防内存无限增长）。 */
 const DEFAULT_MAX_ENTRIES = 2;
 /** 默认索引 TTL（毫秒）：超过则下次查询触发重索引。 */
-const DEFAULT_TTL_MS = 30_000;
 /**
  * 默认总字节预算（256 MiB）。
  *
@@ -141,10 +112,10 @@ export class CorpusIndexCache {
    */
   public constructor(options: CorpusIndexCacheOptions = {}) {
     this.limits = {
-      maxEntries: CorpusIndexCache.positiveOr(options.maxEntries, DEFAULT_MAX_ENTRIES),
-      maxBytes: CorpusIndexCache.positiveOr(options.maxBytes, DEFAULT_MAX_BYTES),
+      maxEntries: CorpusIndexFactory.positiveOr(options.maxEntries, DEFAULT_MAX_ENTRIES),
+      maxBytes: CorpusIndexFactory.positiveOr(options.maxBytes, DEFAULT_MAX_BYTES),
     };
-    this.idleMs = CorpusIndexCache.nonNegativeOr(options.idleMs, DEFAULT_IDLE_MS);
+    this.idleMs = CorpusIndexFactory.nonNegativeOr(options.idleMs, DEFAULT_IDLE_MS);
     this.ttlOverride =
       options.ttlMs !== undefined && Number.isFinite(options.ttlMs) && options.ttlMs >= 0
         ? Math.floor(options.ttlMs)
@@ -215,7 +186,7 @@ export class CorpusIndexCache {
       this.watch.noteStatReuse();
       this.put(
         root,
-        CorpusIndexCache.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, '', now),
+        CorpusIndexFactory.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, '', now),
       );
       this.sample(true);
       return true;
@@ -225,7 +196,7 @@ export class CorpusIndexCache {
     this.watch.noteStatReuse();
     this.put(
       root,
-      CorpusIndexCache.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, statSig, now),
+      CorpusIndexFactory.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, statSig, now),
     );
     this.sample(true);
     return true;
@@ -286,17 +257,17 @@ export class CorpusIndexCache {
       this.watch.clearDirty(root);
       this.put(
         root,
-        CorpusIndexCache.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, '', now),
+        CorpusIndexFactory.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, '', now),
       );
       this.sample(true);
       return existing.corpus;
     }
-    const sig = CorpusIndexCache.signatureOf(hashes);
+    const sig = CorpusIndexFactory.signatureOf(hashes);
     const updated = this.incremental.update(root, existing.corpus, existing.artifacts, hashes);
     if (updated === null) return null;
     this.watch.notePathReuse();
     this.watch.clearDirty(root);
-    this.put(root, CorpusIndexCache.makeEntry(updated.corpus, updated.artifacts, now, sig, '', now));
+    this.put(root, CorpusIndexFactory.makeEntry(updated.corpus, updated.artifacts, now, sig, '', now));
     this.sample(updated.reparsed === 0);
     return updated.corpus;
   }
@@ -318,7 +289,7 @@ export class CorpusIndexCache {
     const existing = this.cache.get(root);
     if (
       existing !== undefined &&
-      now - existing.indexedAt < CorpusIndexCache.ttlMs(this.ttlOverride)
+      now - existing.indexedAt < CorpusIndexFactory.ttlMs(this.ttlOverride)
     ) {
       this.cache.set(root, { ...existing, lastAccess: now });
       this.sample(true);
@@ -361,7 +332,7 @@ export class CorpusIndexCache {
     const now = Date.now();
     this.sweepIdle(now);
     const existing = this.cache.get(root);
-    if (existing !== undefined && now - existing.indexedAt < CorpusIndexCache.ttlMs(this.ttlOverride)) {
+    if (existing !== undefined && now - existing.indexedAt < CorpusIndexFactory.ttlMs(this.ttlOverride)) {
       this.cache.set(root, { ...existing, lastAccess: now });
       this.sample(true);
       return existing.corpus;
@@ -380,14 +351,14 @@ export class CorpusIndexCache {
     // 若未变则直接复用既有语料（跳过 8.6s 级全量重建），并把这份哈希交给增量重建器复用，
     // 使「真的变了」的情形也不必二次读盘——见 `CorpusIncrementalUpdater`。
     if (existing !== undefined) this.watch.noteFullHash();
-    const hashes = existing === undefined ? null : CorpusIndexCache.contentHashes(root);
+    const hashes = existing === undefined ? null : CorpusIndexFactory.contentHashes(root);
     if (existing !== undefined && hashes !== null) {
-      const sig = CorpusIndexCache.signatureOf(hashes);
+      const sig = CorpusIndexFactory.signatureOf(hashes);
       const statSig = this.watch.statSignature(root) ?? '';
       if (sig === existing.contentSig) {
         this.put(
           root,
-          CorpusIndexCache.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, statSig, now),
+          CorpusIndexFactory.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, statSig, now),
         );
         this.sample(true);
         return existing.corpus;
@@ -401,15 +372,15 @@ export class CorpusIndexCache {
           // 脱钩时每 TTL 都白付一次全树哈希且永不收敛）。
           this.put(
             root,
-            CorpusIndexCache.makeEntry(updated.corpus, updated.artifacts, now, sig, statSig, now),
+            CorpusIndexFactory.makeEntry(updated.corpus, updated.artifacts, now, sig, statSig, now),
           );
           return updated.corpus;
         }
-        this.put(root, CorpusIndexCache.makeEntry(updated.corpus, updated.artifacts, now, sig, statSig, now));
+        this.put(root, CorpusIndexFactory.makeEntry(updated.corpus, updated.artifacts, now, sig, statSig, now));
         return updated.corpus;
       }
     }
-    const built = CorpusIndexCache.buildFresh(root);
+    const built = CorpusIndexFactory.buildFresh(root);
     if (built === null) {
       return null;
     }
@@ -422,11 +393,11 @@ export class CorpusIndexCache {
     for (const [rel, artifact] of built.artifacts) syncArtifactHashes.set(rel, artifact.hash);
     this.put(
       root,
-      CorpusIndexCache.makeEntry(
+      CorpusIndexFactory.makeEntry(
         built.corpus,
         built.artifacts,
         now,
-        CorpusIndexCache.signatureOf(syncArtifactHashes),
+        CorpusIndexFactory.signatureOf(syncArtifactHashes),
         this.watch.statSignature(root) ?? '',
         now,
       ),
@@ -481,7 +452,7 @@ export class CorpusIndexCache {
    * @returns 可查询语料；构建失败为 null。
    */
   private async coldBuild(root: string): Promise<IndexedCorpus | null> {
-    const built = await CorpusIndexCache.buildFreshAsync(root);
+    const built = await CorpusIndexFactory.buildFreshAsync(root);
     if (built === null) {
       // 构建失败 ⇒ fail-closed 返回 null（告警已由 buildFreshAsync 记录）。
       return null;
@@ -496,11 +467,11 @@ export class CorpusIndexCache {
     for (const [rel, artifact] of built.artifacts) artifactHashes.set(rel, artifact.hash);
     this.put(
       root,
-      CorpusIndexCache.makeEntry(
+      CorpusIndexFactory.makeEntry(
         built.corpus,
         built.artifacts,
         now,
-        CorpusIndexCache.signatureOf(artifactHashes),
+        CorpusIndexFactory.signatureOf(artifactHashes),
         this.watch.statSignature(root) ?? '',
         now,
       ),
@@ -625,195 +596,4 @@ export class CorpusIndexCache {
     }
   }
 
-  /** 归一化正数选项（非法/非正回落默认）。
-   * @param value 输入值。
-   * @param fallback 默认值。
-   * @returns 正数。
-   */
-  private static positiveOr(value: number | undefined, fallback: number): number {
-    return value !== undefined && Number.isFinite(value) && value > 0
-      ? Math.floor(value)
-      : fallback;
-  }
-
-  /** 归一化非负数选项（非法/负数回落默认；0 合法关闭）。
-   * @param value 输入值。
-   * @param fallback 默认值。
-   * @returns 非负数。
-   */
-  private static nonNegativeOr(value: number | undefined, fallback: number): number {
-    return value !== undefined && Number.isFinite(value) && value >= 0
-      ? Math.floor(value)
-      : fallback;
-  }
-
-
-/**
-   * 构造缓存条目（统一计算估算字节，避免各写入点漏算）。
-   * @param corpus 语料。
-   * @param artifacts 逐文件产物。
-   * @param indexedAt 索引时刻。
-   * @param contentSig 内容签名。
-   * @param statSig 轻量 stat 签名。
-   * @param lastAccess 最近访问时刻（缺省同索引时刻）。
-   * @returns 缓存条目。
-   */
-    private static makeEntry = (
-    corpus: IndexedCorpus,
-    artifacts: ReadonlyMap<string, CorpusFileArtifact>,
-    indexedAt: number,
-    contentSig: string,
-    statSig: string,
-    lastAccess: number = indexedAt,
-  ): CacheEntry => ({
-    corpus,
-    indexedAt,
-    lastAccess,
-    contentSig,
-    statSig,
-    artifacts,
-    estimatedBytes: CorpusIndexCache.estimateBytes(corpus, artifacts),
-  });
-
-/**
-   * 估算条目堆占用（**近似值**，用于相对预算而非 RSS 承诺）。
-   *
-   * 口径：文件正文 UTF-16 字符 ×2；两套 BM25 文档 token 按 48 字节/词估算（typed 文档 +
-   * packed 倒排的摊销）；artifacts 已改「单串编码」，按字符 ×2；符号节点按 128 字节/个；
-   * 另加 1 MiB 固定开销。2026-10-23 压缩后实测 `src/` 63.6 MB、全仓 108.9 MB（RSS 280.8 MB），
-   * 估算用于相对预算，不作为 RSS 承诺。
-   * @param corpus 语料。
-   * @param artifacts 逐文件产物。
-   * @returns 估算字节数。
-   */
-    private static estimateBytes = (
-    corpus: IndexedCorpus,
-    artifacts: ReadonlyMap<string, CorpusFileArtifact>,
-  ): number => {
-    let chars = 0;
-    for (const text of corpus.fileText.values()) chars += text.length;
-    let artifactChars = 0;
-    for (const artifact of artifacts.values()) {
-      artifactChars += artifact.fileDoc.length;
-      for (const doc of artifact.symbolDocs) artifactChars += doc.length;
-    }
-    const docTokens = corpus.symbolIndex.tokenCount + corpus.fileIndex.tokenCount;
-    return 1024 * 1024 + chars * 2 + docTokens * 48 + artifactChars * 2 + corpus.symbols.length * 128;
-  };
-
-/**
-   * 索引 TTL（毫秒）：显式选项 > env > 默认。
-   * @param override 显式 TTL（undefined = 读 env/default）。
-   * @returns TTL 毫秒数。
-   */
-    private static ttlMs = (override: number | undefined): number => {
-    if (override !== undefined) return override;
-    const raw = Number(process.env.OMNI_REPO_MAP_TTL_MS);
-    return Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_TTL_MS;
-  };
-
-/**
-   * 计算某 root 下「参与索引的文件集合 + 各自内容哈希」签名。
-   *
-   * 用 `ContextEngine.walk`（与 `indexCorpus` 同一套忽略清单与三道上限）枚举文件，
-   * 再逐个读取文件内容并哈希。签名相等 ⇒ 语料无需重建。内容哈希而非 mtime：
-   * mtime 同毫秒/被保留时会假阴性，touch/git 回写时会假阳性；内容本身才是判据。
-   * @param root workspace 根路径。
-   * @returns `rel → sha1`；根不可枚举或任一文件不可读时返回 null。
-   */
-    private static contentHashes = (root: string): ReadonlyMap<string, string> | null => {
-    try {
-      const rels: string[] = [];
-      ContextEngine.walk(root, root, rels, {
-        maxFiles: ContextEngine.MAX_FILES,
-        maxTotalBytes: ContextEngine.MAX_TOTAL_BYTES,
-        maxFileBytes: ContextEngine.MAX_FILE_BYTES,
-      });
-      const hashes = new Map<string, string>();
-      for (const rel of rels) {
-        // 按原始字节哈希（不先转 utf8）：与 indexCorpus 读同一份磁盘字节。
-        const bytes = readFileSync(join(root, rel.split('/').join(sep)));
-        hashes.set(rel, CorpusFileParser.hashOfBytes(bytes));
-      }
-      return hashes;
-    } catch {
-      return null;
-    }
-  };
-
-/**
-   * 由逐文件哈希表算出整体签名（`rel:hash` 排序后连接再哈希）。
-   * @param hashes 逐文件哈希表。
-   * @returns 内容签名串。
-   */
-    private static signatureOf = (hashes: ReadonlyMap<string, string>): string => {
-    const parts: string[] = [];
-    for (const [rel, digest] of hashes) parts.push(`${rel}:${digest}`);
-    parts.sort();
-    return createHash('sha1').update(parts.join('\n')).digest('hex');
-  };
-
-/**
-   * 全量建索引（同时产出逐文件产物表）。
-   * @param root workspace 根路径。
-   * @returns 语料与产物表；失败返回 null（fail-closed）。
-   */
-    private static buildFresh = (
-    root: string,
-  ): {
-    readonly corpus: IndexedCorpus;
-    readonly artifacts: Map<string, CorpusFileArtifact>;
-  } | null => {
-    const artifacts = new Map<string, CorpusFileArtifact>();
-    try {
-      return {
-        corpus: ContextEngine.indexCorpus(root, {
-          morph: true,
-          light: true,
-          artifactSink: artifacts,
-        }),
-        artifacts,
-      };
-    } catch (error) {
-      const stack = error instanceof Error ? error.stack : undefined;
-      log.warn(KernelTexts.get('corpusIndexCache.buildFresh.text.1'), {
-        root,
-        error: ErrorMessage.of(error),
-        ...(stack !== undefined ? { stack } : {}),
-      });
-      return null;
-    }
-  };
-
-/**
-   * 分块（可让出事件循环）的全量重建：与 `buildFresh` 同产物、同 fail-closed 语义。
-   * @param root workspace 根路径。
-   * @returns 语料与产物表；失败时为 null。
-   */
-    private static buildFreshAsync = async (
-    root: string,
-  ): Promise<{
-    readonly corpus: IndexedCorpus;
-    readonly artifacts: Map<string, CorpusFileArtifact>;
-  } | null> => {
-    const artifacts = new Map<string, CorpusFileArtifact>();
-    try {
-      return {
-        corpus: await ContextEngine.indexCorpusAsync(root, {
-          morph: true,
-          light: true,
-          artifactSink: artifacts,
-        }),
-        artifacts,
-      };
-    } catch (error) {
-      const stack = error instanceof Error ? error.stack : undefined;
-      log.warn(KernelTexts.get('corpusIndexCache.buildFreshAsync.text.1'), {
-        root,
-        error: ErrorMessage.of(error),
-        ...(stack !== undefined ? { stack } : {}),
-      });
-      return null;
-    }
-  };
 }

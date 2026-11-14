@@ -1,0 +1,178 @@
+import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
+import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
+import type { SessionRecorder } from './sessionRecorder.ts';
+import type { AgentSessionOpen, AgentSessionFinish } from './agentSessionRuntime.ts';
+import type { AgentSessionRuntime } from './agentSessionRuntime.ts';
+import type { CancellationToken } from './loop/cancellationToken.ts';
+import type { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
+import { SteeringQueue } from './steering/steeringQueue.ts';
+import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
+import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
+import type { EvolutionController } from '../../contracts/ports/runtime/evolution.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
+import { log } from '../util/logger.ts';
+
+/** 回合收尾结果（透传 `AgentSessionRuntime.finish` 的落盘口径）。 */
+export type TurnFinalizeResult = AgentSessionFinish | undefined;
+
+/** 收尾协作者装配项（Agent 构造期注入）。 */
+export interface AgentTurnFinalizerOptions {
+  /** 运行时组合根（turnDiff / retrieval / contextCacheReadout 读数）。 */
+  readonly runtime: OmniHarnessRuntime;
+  /** 长时程协议协调器（回合末 append 进度行）。 */
+  readonly longHorizon: LongHorizonCoordinator;
+  /** 会话资源运行时（落盘与反登记）。 */
+  readonly sessions: AgentSessionRuntime;
+  /** 插话队列（回合结束释放未消费项）。 */
+  readonly steering: SteeringQueue;
+}
+
+/**
+ * 回合收尾协作者（R7 上帝类收口，从 `Agent` 按职责缝抽出）：
+ * 一次接入「回合结束」的全部横切收尾——缓存读数入账与守卫判定、落盘反登记、
+ * 长时程进度、插话释放、检索索引保全释放、失败留痕、进化闭环。
+ *
+ * 职责单一：只做「回合边界之后」的事，不做回合本身（`TurnRunner`）与装配
+ * （`Agent.buildTurnRunner`）。全部方法 fail-soft 口径与抽取前逐字一致
+ * （纯机械搬迁，行为不变——既有测试为准）。
+ */
+export class AgentTurnFinalizer {
+  /** 预算降级等运行时读数（只读子集）。 */
+  private readonly runtime: OmniHarnessRuntime;
+  /** 长时程协议协调器。 */
+  private readonly longHorizon: LongHorizonCoordinator;
+  /** 会话资源运行时。 */
+  private readonly sessions: AgentSessionRuntime;
+  /** 插话队列。 */
+  private readonly steering: SteeringQueue;
+  /** 缓存守卫观测器（M65，可选）：门限配置才构造。 */
+  private readonly cacheWatch: CacheHitRateWatch | undefined;
+
+  /**
+   * @param options 收尾协作者装配项。
+   */
+  public constructor(options: AgentTurnFinalizerOptions) {
+    this.runtime = options.runtime;
+    this.longHorizon = options.longHorizon;
+    this.sessions = options.sessions;
+    this.steering = options.steering;
+    // M65 缓存守卫：门限配置才构造观测器（缺省 off 零行为）。
+    const hitRateFloor = ContextPolicyConfigValidator.resolve(
+      options.runtime.config.contextPolicy,
+    ).cacheGuard.hitRateFloor;
+    if (hitRateFloor !== undefined) {
+      this.cacheWatch = new CacheHitRateWatch(hitRateFloor * 100);
+    }
+  }
+
+  /**
+   * M64/M65：最近一步缓存读数入账 + 门限活判定。
+   *
+   * 截断/预算熔断的正常返回（非抛错）同样记录——观测面不做成功偏采样；
+   * 仅在新读数到达时判定，不重复告警同一累计值。
+   * @param readout 回合执行器产出的最近一步读数（undefined = 本步未发请求）。
+   * @returns 无返回值。
+   */
+  public recordCacheReadout(readout: ContextCacheReadout | undefined): void {
+    if (readout === undefined) {
+      return;
+    }
+    this.runtime.contextCacheReadout?.record(readout);
+    const cacheTotals = this.runtime.contextCacheReadout?.totals();
+    if (this.cacheWatch !== undefined && cacheTotals !== undefined) {
+      this.cacheWatch.inspect({
+        promptTokens: cacheTotals.promptTokens,
+        cachedPromptTokens: cacheTotals.cachedPromptTokens,
+        calls: cacheTotals.calls,
+        hitRate:
+          cacheTotals.promptTokens > 0
+            ? Math.round((cacheTotals.cachedPromptTokens / cacheTotals.promptTokens) * 1000) / 10
+            : undefined,
+        ...(readout.prefixReuseRatio !== undefined
+          ? { prefixReuseRatio: readout.prefixReuseRatio }
+          : {}),
+      });
+    }
+  }
+
+  /**
+   * 回合收尾（`continueSession` 的 finally 主体）：失败留痕由调用方 catch 负责，
+   * 本方法只做「无论成败都要做」的横切收尾。
+   * @param args 收尾输入（会话 id、记录器、事件日志、登记项）。
+   * @returns 落盘结果（open 抛错未登记时 undefined）。
+   */
+  public async finalize(args: {
+    readonly sessionId: string;
+    readonly recorder: SessionRecorder;
+    readonly eventLog: AppendOnlyEventLog;
+    readonly opened: AgentSessionOpen | undefined;
+  }): Promise<TurnFinalizeResult> {
+    const { sessionId, recorder, eventLog, opened } = args;
+    // 2026-11-08 审计 P1：失败回合的出口也必须释放共享 `turnDiff` 基线——`closeTurn`
+    // （`TurnRunner` 的正常收尾）在异常路径不会执行，留着会让下一回合误报 `turn_diff`。
+    // 与 `TurnRunner.run` 的起点重置构成双保险（此处同时覆盖回合间窗口）。
+    this.runtime.turnDiff?.reset(sessionId);
+    // 长时程进度：只 append 一行摘要（用户提示 / 工具失败 / verify 结论），不写回上下文。
+    await this.longHorizon.finish(sessionId, recorder);
+    // 只有真正登记成功的会话才需要（也才能）反登记；open 抛错时它已自行回滚。
+    let finished: AgentSessionFinish | undefined;
+    if (opened !== undefined) {
+      finished = await this.sessions.finish(sessionId, opened.entry, eventLog, opened.entry.persister);
+    }
+    // 回合结束仍未消费的 steering（含图片/附件）必须释放：旧实现只在 `take` 抽空时删键，
+    // 对未在跑会话 enqueue 的项会永久驻留（2026-11-10 内存审计）。丢弃要留痕，不静默。
+    const droppedSteering = this.steering.clear(sessionId);
+    if (droppedSteering > 0) {
+      log.warn('session.steering.dropped', { sessionId, count: droppedSteering });
+    }
+    // 回合结束：本会话文档重新进入检索索引的可淘汰集合。
+    this.runtime.retrieval.releaseSession?.(sessionId);
+    return finished;
+  }
+
+  /**
+   * 任务完成后可选跑一轮进化闭环（autoRun 开启时）。异常被吞，绝不连累主任务。
+   * @param sessionId 触发本轮进化的会话 ID，仅用于结构化日志关联。
+   * @returns 无返回值。
+   */
+  public async runEvolutionIfEnabled(sessionId: string): Promise<void> {
+    const evo: EvolutionController | undefined = this.runtime.evolution;
+    if (evo === undefined || !evo.autoRun) {
+      return;
+    }
+    try {
+      const verdicts = await evo.cycle();
+      const promoted = verdicts.filter((v) => v.promoted).length;
+      log.info('evolution.cycle', {
+        sessionId,
+        evaluated: verdicts.length,
+        promoted,
+        budget: evo.budgetUsed(),
+      });
+    } catch (err) {
+      log.warn('evolution.cycle.failed', { sessionId, error: String(err) });
+    }
+  }
+
+  /**
+   * 回合失败留痕（静态：无状态）。
+   * @param sessionId 会话 ID。
+   * @param recorder 会话记录器（system 事件留痕）。
+   * @param cancel 取消令牌（已取消则不留痕——取消是正常路径）。
+   * @param error 回合异常。
+   * @returns 无返回值。
+   */
+  public static noteTurnFailure(
+    sessionId: string,
+    recorder: SessionRecorder,
+    cancel: CancellationToken,
+    error: unknown,
+  ): void {
+    if (cancel.isCancelled) return;
+    const message = ErrorMessage.of(error);
+    log.warn('session.turn.failed', { sessionId, error: message });
+    recorder.system(HarnessTexts.turnFailure(message));
+  }
+}
