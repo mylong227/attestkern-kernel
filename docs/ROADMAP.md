@@ -1103,7 +1103,7 @@ shadow 留证，off 零行为）。
 | 共享件 | `scripts/lib/modelPortFactory.mjs`：provider 配置声明式形状校验 + 动态构造 `OpenAiCompatibleModel` / `AnthropicModel`（M75 复用） |
 | fail-closed | 缺凭据 → `MODEL_API_KEY_MISSING`；端点不可达先探活 → `MODEL_UNREACHABLE`（否则改写/精排静默回退 baseline，数字失去对照意义） |
 | 回填 | [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7：mock 实测基线 + 真实档槽位 + 一条命令回填程序 |
-| 判据 | `tests/contract/evalInjectCli.test.ts`（四组落盘 + modelCalls + 两条 fail-closed）+ `m73-eval-real-backfill` 机检 |
+| 判据 | `tests/contract/evalInjectCli.test.ts`（四组落盘 + modelCalls + 本地假端点真跑通 + 两条 fail-closed）+ `m73-eval-real-backfill` 机检 |
 
 ### M74 SSE/Web 对接面（宿主侧最小 UI + 起任务入口 + 无头冒烟）✅
 
@@ -1360,7 +1360,7 @@ headless 示例只经公开入口。
 | 2026-11-14 | m69-eval-automation | 提交（本 commit）：evalInject.mjs 四组对照（off/rewriter/reranker/both）× 20 case BM25 → recall@k/MRR 对比表 + JSON --out；mock 适配器（数字只证机制闭环——真实模型回填留 adapter 切换）；判据 evalInject 脚本事实 + script 接线 |
 | 2026-11-14 | m70-supply-stress | 提交（本 commit）：supply.stress.ts 8 会话并发 × 25 步 × 50 文档独立索引——跨会话漏召回断言 + p95 < 50ms + 墙钟 < 10s；判据 supply.stress 事实（隔离断言 + p95 护栏）|
 | 2026-11-14 | m72-vector-port | 提交（本 commit）：VectorStorePort 契约（upsert/search/remove? 对齐面——内核不内置向量库）+ mock 语义判据（幂等写入/降序/删除/可选 remove 缺省路径）；判据 vectorStorePort.test(2) |
-| 2026-11-14 | m73-eval-real-backfill | 提交（本 commit）：evalInject 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed + `--out` 回执 schema omni-eval-inject/v1）+ modelCalls 机制证据 + RESEARCH-G §7 mock 实测基线/真实槽位；判据 evalInjectCli.test(3)——四组落盘/缺凭据/端点不可达 |
+| 2026-11-14 | m73-eval-real-backfill | 提交（本 commit）：evalInject 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed + `--out` 回执 schema omni-eval-inject/v1）+ modelCalls 机制证据 + RESEARCH-G §7 mock 实测基线/真实槽位；判据 evalInjectCli.test(4)——四组落盘/本地假端点真跑通/缺凭据/端点不可达 |
 | 2026-11-14 | m74-web-sse-surface | 提交（本 commit）：宿主侧 SSE/Web 面（examples/web：静态 UI + `POST /api/tasks` + 内嵌 WorkbenchServer 回环/令牌/CORS loopback + 串行 409 + 幂等 close）+ EventSource 命名事件/state 投影/pendingAsk 回答 + 无头冒烟 webSseSmoke（SSE 6 帧：assistant/question/session_meta/tool_call/tool_result/user）；判据 webSseHost.test(1) |
 | 2026-11-14 | m75-route-quality-compare | 提交（本 commit）：modelRouteCompare 七策略 × 12 任务（code/reason/general）+ 三档 mock（质量/延迟/单价/失败节律）+ MeteredModel 成本/调用分布 + health-fallback 回退计数 + 真实档 --real-config 探活 fail-closed；mock 实测：health-fallback 11/12@$0.000697 vs by-context 6/12@$0.0000176（质量-成本权衡可见）；判据 modelRouteCompareCli.test(2) |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
