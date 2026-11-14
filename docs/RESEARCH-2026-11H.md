@@ -67,8 +67,10 @@
   来自 `scripts/eval/models.json`；缺凭据 `MODEL_API_KEY_MISSING`、端点不可达先探活
   `MODEL_UNREACHABLE`，两条都退出码 2，**绝不回退 mock 冒充真实数字**。
 
-回填槽位与命令见 [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7。诚实边界：本机无模型
-凭据，真实 provider 行仍为空；填数字只需一条命令，不需要改代码。
+回填槽位与命令见 [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7。2026-11-14 已用宿主配置的
+DeepSeek 凭据跑真实档（`deepseek-v4-flash`，20 case × 四组，`modelCalls` 0/20/20/40）：四组
+recall@k 与 MRR 均为 1.000——与 mock 同样饱和，说明该 case 池对 BM25 无区分度；本次只解除
+「真实 provider 行仍为空」，检索质量结论仍待有区分度的数据集（N10）。详见 G §7.3。
 
 ### 7.2 M74 SSE/Web 对接面（commit 51cdcd2）
 
@@ -107,6 +109,33 @@ mid 0.80@6ms、premium 0.97@14ms 且每 4 次失败一次）× 七种策略：
 
 诚实边界：UCB1 奖励含真实延迟，调度抖动会让选择在少数任务间变化（用例只断言至少探索
 两个档位）；`MeteredModel` 成本 = entry 单价 × 实际 usage，不含缓存折扣与阶梯计价。
+
+#### 7.3.1 真实模型实测（2026-11-14，宿主配置凭据）
+
+配置：`{entries:[deepseek-v4-flash(0.3/1.2), deepseek-v4-pro(1.32/3.96)]}`；凭据取自宿主
+配置 `providerKeysDpapi.deepseek`（内核 `DpapiConfig` 解密后注入，不回显/不落盘）。
+七策略 × 12 任务 = 84 次真实调用（含 health-fallback 回退追加），回执
+`.tmp/route-real-result.json`（schema `omni-route-compare/v1`）。
+
+| 策略 | 质量 | 正确/任务 | 平均延迟 | p50 | 成本 USD | 失败 | 调用分布 |
+| ---- | ---- | --------- | -------- | --- | -------- | ---- | -------- |
+| round-robin | 0.000 | 0/12 | 16,551 ms | 8,101 ms | 0.048765 | 0 | flash:6 pro:6 |
+| least-cost | 0.000 | 0/12 | 6,565 ms | 5,036 ms | 0.016067 | 0 | flash:10 pro:2 |
+| by-task | 0.000 | 0/12 | 15,767 ms | 5,734 ms | 0.046557 | 0 | flash:6 pro:6 |
+| by-context | 0.000 | 0/12 | 5,177 ms | 4,325 ms | 0.010475 | 0 | flash:12 pro:0 |
+| by-role | 0.000 | 0/12 | 24,542 ms | 32,679 ms | 0.078801 | 0 | flash:4 pro:8 |
+| ucb1 | 0.000 | 0/12 | 15,669 ms | 5,249 ms | 0.051067 | 0 | flash:7 pro:5 |
+| health-fallback | 0.000 | 0/12 | 22,782 ms | 28,338 ms | 0.077013 | 0 | flash:0 pro:12 |
+
+**可用的结论**：七策略全部真跑通；成本与延迟的权衡可见——`by-context` 最便宜
+（$0.0105，12 次全走 flash），`by-role` / `health-fallback` 最贵（$0.0788 / $0.0770，
+pro 占多数），pro 的 p50 延迟 ~28–33 s、flash ~4–8 s。失败列 0。
+
+**口径伪影（必须如实标注）**：质量列 0.000 **不是模型质量**。12 条任务的期望子串是
+`ANSWER-<i>`，但 prompt 从未要求模型输出该串——mock 档与测试假端点按构造返回它，真实
+模型不可能猜到。因此真实档当前只能支持「延迟 / 成本 / 失败 / 分布」四列，不支持质量
+结论。修复项已登记 [RESIDUAL.md](RESIDUAL.md) R2（可判分任务集：prompt 内给出可验证答案
+或显式输出格式，并同步 mock / 假端点 / 判据）；完成后同一命令重跑即可回填质量列。
 
 ### 7.4 明确不做（延续 §5 / ROADMAP §8）
 

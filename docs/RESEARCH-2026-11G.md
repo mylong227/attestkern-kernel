@@ -112,10 +112,33 @@ DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek \
 
 | 日期 | provider / model | recall@k（baseline → +both） | MRR（baseline → +both） | 回执 |
 | ---- | ---------------- | --------------------------- | ---------------------- | ---- |
-| —（未回填） | — | — | — | 本机无模型凭据；机制与 fail-closed 已由 `tests/contract/evalInjectCli.test.ts` 钉住 |
+| 2026-11-14 | deepseek / `deepseek-v4-flash`（openai 兼容） | 1.000 → 1.000 | 1.000 → 1.000 | `.tmp/eval-deepseek.json`（关键字段见 §7.3） |
 
 > 回填纪律：真实档跑完后把 `--out` JSON 与本表同 commit 提交（或把 JSON 关键字段抄入本表），
 > 并在「回执」列写 JSON 路径。**没有回执路径的数字不进本表**——与回执链「无证据不上账」同一纪律。
+
+### 7.3 真实模型实测（2026-11-14，宿主配置凭据）
+
+运行（提交 `f384ece` / `win32` / Node `v22.20.0`）。凭据取自宿主配置
+`~/omniharness.json` 的 `providerKeysDpapi.deepseek`，由内核 `DpapiConfig.open` 在进程内解密
+后经环境变量交给脚本；**密钥不回显、不落盘**（`--out` 回执只含脱敏 meta）。
+
+| 组 | recall@k | MRR | hits/cases | 模型调用 | 墙钟 |
+| -- | -------- | --- | ---------- | -------- | ---- |
+| baseline（off/off） | 1.000 | 1.000 | 20/20 | 0 | 60 ms |
+| +rewriter | 1.000 | 1.000 | 20/20 | 20 | 24,683 ms |
+| +reranker | 1.000 | 1.000 | 20/20 | 20 | 52,511 ms |
+| +both | 1.000 | 1.000 | 20/20 | 40 | 73,793 ms |
+
+**诚实结论**：真实档与 mock 档同样是**饱和**结果——该 20 case 池的答案事实是唯一含
+`entity-i` 的文档，BM25 无需改写或精排即可命中。因此本表证明的是：①真实模型链路（探活 +
+四组调用）确实跑通；②`modelCalls` 口径为 0/20/20/40，两个端口真的接在供给链路上。
+它**不**证明改写/精排带来质量提升——那需要换有区分度的数据集（§4 N10 的裁决不变）。
+本次回填解除的是 RESIDUAL R1 的「真实 provider 行仍为空」，不是「检索质量结论」。
+
+回执关键字段（schema `omni-eval-inject/v1`）：`runMode=real` / `provider=deepseek` /
+`adapter=openai` / `model=deepseek-v4-flash` / `cases=20` / `budget={maxSnippets:4,maxTokens:600}`
+/ `gitCommit=f384ece` / 四组 `modelCalls=0,20,20,40`。
 >
 > 外部阻塞总账：[RESIDUAL.md](RESIDUAL.md) R1（真实模型凭据）；真实档的 fail-closed 与本地假端点
 > 端到端路径已由 `tests/contract/evalInjectCli.test.ts` 钉住。

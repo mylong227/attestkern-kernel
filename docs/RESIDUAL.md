@@ -20,9 +20,9 @@
 
 | ID | 事项 | 现状 | 解除条件 / 命令 | 证据 |
 | -- | ---- | ---- | --------------- | ---- |
-| R1 | 检索对照**真实模型**数字回填 | mock 基线与真实档管线已就绪；真实 provider 行仍为空 | `DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --out .tmp/eval-deepseek.json`，把回执数字抄入 §7.2 | [RESEARCH-2026-11G.md §7](RESEARCH-2026-11G.md)、[evalInject.mjs](../scripts/evalInject.mjs) |
-| R2 | 多模型路由**真实模型**质量对照 | mock 七策略对照已跑通；真实档有探活与 per-entry 端点覆盖，但无凭据跑真实数字 | `npm run route:compare -- --real-config scripts/eval/route-models.example.json`（按需填 key） | [RESEARCH-2026-11H.md §7.3](RESEARCH-2026-11H.md)、[modelRouteCompare.mjs](../scripts/modelRouteCompare.mjs) |
-| R3 | `npm publish --tag alpha` | 发布「就绪」但未执行：本机无 npm token | 有凭据时一条命令（`publishConfig` 已钉 `access: public` + `tag: alpha`） | [ROADMAP.md §7](ROADMAP.md) |
+| R1 | 检索对照**真实模型**数字回填 | **2026-11-14 已回填**（`deepseek-v4-flash`，20 case × 四组）：recall@k 与 MRR 四组均 1.000——池对 BM25 饱和，机制闭环（`modelCalls` 0/20/20/40）已证；质量结论仍待有区分度数据集（N10） | 换有区分度的检索数据集后重跑：`DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --out .tmp/eval-deepseek.json`，数字进 §7.3 | [RESEARCH-2026-11G.md §7.3](RESEARCH-2026-11G.md)、[evalInject.mjs](../scripts/evalInject.mjs) |
+| R2 | 多模型路由**真实模型**质量对照 | **2026-11-14 真实调用已跑通**（deepseek-v4-flash + v4-pro，七策略 × 12 任务）：成本/延迟/失败/分布可对照；**质量列 0.000 是任务池口径伪影**（期望子串 `ANSWER-i` 未写进 prompt，仅 mock/假端点按构造产生），质量结论仍待可判分任务集 | 任务池改为可判分（prompt 内含可验证答案或显式输出格式）+ mock/假端点/判据同步后重跑同命令 | [RESEARCH-2026-11H.md §7.3.1](RESEARCH-2026-11H.md)、[modelRouteCompare.mjs](../scripts/modelRouteCompare.mjs) |
+| R3 | `npm publish --tag alpha` | 发布「就绪」但未执行：`~/.npmrc` 里的 `npm_…` token（40 字符）已被 registry 拒绝（`npm whoami` → 401），需重新签发 | 有有效凭据时一条命令（`publishConfig` 已钉 `access: public` + `tag: alpha`） | [ROADMAP.md §7](ROADMAP.md) |
 | R4 | D90（2027-02-01）≥1 个外部安装/使用反馈 | 0（尚未发布到 npm） | 发布 + 外部消费者实际安装/开 issue | [ROADMAP.md §2](ROADMAP.md) |
 
 > 纪律：R1/R2 的数字**没有回执不进文档**；不许用 mock 数字冒充真实模型质量（脚本已 fail-closed）。
