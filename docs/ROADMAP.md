@@ -114,6 +114,9 @@
 | M67 检索精排（ModelPort 序数判定可插拔，降档跳过联动） | ✅ done | 12 h | m67-cross-encoder-rerank |
 | M68 注入面 CapFlow enforce（injected-untrusted 能力维度 + M60 标记升级） | ✅ done | 10 h | m68-capflow-injection-enforce |
 | M71 干净检出编译机检（worktree tsc 双配置，P0-1 制度化修复） | ✅ done | 3 h | m71-clean-checkout-tsc |
+| M69 检索质量对照自动化（eval:inject 跑批） | ✅ done | 6 h | m69-eval-automation |
+| M70 多会话检索供给压力（隔离 + 有界延迟） | ✅ done | 8 h | m70-supply-stress |
+| M72 VectorStorePort 可选适配器对齐面（广度） | ✅ done | 12 h | m72-vector-port |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -1051,6 +1054,39 @@ shadow 留证，off 零行为）。
 | 配置 | `package.json.clean:tsc` + verify 链插入（typecheck:tests 后） |
 | 判据 | `m71-clean-checkout-tsc` 机检（脚本事实 + script/verify 接线） |
 
+### M69 检索质量对照自动化（eval:inject 跑批）✅
+
+**目标**：LongMemEval 注入模式的**一键对照面**——同一确定性 case 池，改写/精排 on/off
+四组跑批（baseline / +rewriter / +reranker / +both）→ recall@k / MRR 对比表 + JSON --out 落盘。
+真实模型部署时的**回填机制**——把 mock 适配器换成真实模型后跑本脚本，数字回填
+[RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 脚本 | `scripts/evalInject.mjs`：确定性 case 池（20 case × BM25）× 四组对照 + `package.json.eval:inject` |
+| 判据 | `m69-eval-automation` 机检（脚本事实 + script 接线） |
+
+### M70 多会话检索供给压力（隔离 + 有界延迟）✅
+
+**目标**：8 会话并发 × 检索供给 on × BM25 索引——会话隔离（snippet 不跨会话漏召回）、
+有界延迟（p95 < 50ms）、总墙钟护栏（< 10s）。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 压力 | `tests/stress/supply.stress.ts`：8 会话并发 × 25 步 × 50 文档独立索引；供给端口隔离语义 = 独立后端（snippet docId 前缀断言） |
+| 判据 | `m70-supply-stress` 机检（隔离断言 + p95 护栏） |
+
+### M72 VectorStorePort 可选适配器对齐面（广度）✅
+
+**目标**：外部向量库经端口接入内核的**对齐面**——内核只认端口，不内置任何向量库实现
+（R5/R6 裁决延续）。契约 `upsert/search/remove?`（同 `RetrievalPort` 形态——幂等写入 +
+降序命中 + 可选删除）；嵌入编码归 `EmbeddingPort`，两步管线由调用方编排。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 契约 | `contracts/ports/context/vectorStorePort.ts`：`VectorRecord` / `VectorSearchHit` / `VectorStorePort` |
+| 判据 | `tests/unit/vectorStorePort.test.ts`（mock 语义判据：幂等写入/降序/删除）+ `m72-vector-port` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1242,6 +1278,9 @@ headless 示例只经公开入口。
 | `m67-cross-encoder-rerank` | auto | 精排端口（保序保集 + fail-closed）+ 序数解析适配器 + rerank 枚举配置（缺省 off）+ 供给集成（降档跳过 = M63 联动）+ 审计 reranked 标记 + 判据 | `src/contracts/ports/context/rerankPort.ts` + `src/kernel/context/modelReranker.ts` + `src/kernel/context/retrievalContextSupply.ts` + `src/contracts/ports/config/retrievalContextConfig.ts` + `src/kernel/config/retrievalContextConfigValidator.ts` + `src/kernel/core/agent.ts` + `defaults/kernel/retrieval-context.json` + `tests/unit/queryRerank.test.ts` |
 | `m68-capflow-injection-enforce` | auto | 能力枚举 +injected-untrusted + 台账注入面回授 + 策略维度/默认规则 + M60 片段标记升级 + Agent 回授 + 判据 | `src/contracts/ports/security/capflow.ts` + `src/kernel/security/capabilityLedger.ts` + `src/kernel/security/capflowPolicy.ts` + `src/kernel/context/retrievalContextSupply.ts` + `defaults/capflow-policy.json` + `src/kernel/core/agent.ts` + `tests/unit/capflow.test.ts` |
 | `m71-clean-checkout-tsc` | auto | worktree 干净检出 + junction node_modules + tsc 双配置 + verify 接线 | `scripts/cleanCheckoutTsc.mjs` + `package.json` |
+| `m69-eval-automation` | auto | scoreInjection 四组对照（off/rewriter/reranker/both）+ package script 接线 | `scripts/evalInject.mjs` + `package.json` |
+| `m70-supply-stress` | auto | 8 会话并发供给 × BM25 + 隔离断言 + p95 延迟护栏 | `tests/stress/supply.stress.ts` |
+| `m72-vector-port` | auto | 端口契约（upsert/search/remove?）+ mock 语义判据 | `src/contracts/ports/context/vectorStorePort.ts` + `tests/unit/vectorStorePort.test.ts` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
@@ -1268,6 +1307,9 @@ headless 示例只经公开入口。
 | 2026-11-14 | m66-query-rewriting | 提交（本 commit）：QueryRewriterPort（fail-closed 回退契约）+ ModelQueryRewriter（ModelPort 精简 prompt，上文口径与派生器同源）+ retrievalContext.rewriter 枚举（缺省 off）+ 供给集成（审计报告 rewritten 标记）+ scoreInjection 改写器参数（对照面）；**实施前修正**：规则版裁撤（派生器消息拼接冗余——RESEARCH-G §3）；判据 queryRewrite.test(4)——三态 fail-closed/配置校验/供给集成含基线对照/评测面 |
 | 2026-11-14 | m67-cross-encoder-rerank | 提交（本 commit）：RerankPort（保序保集 + fail-closed）+ ModelReranker（LLM-as-judge 序数判定——编号候选 prompt → 容错解析「3, 1, 2」/覆盖不全回退）+ retrievalContext.rerank 枚举（缺省 off）+ 供给集成（降档跳过 = M63 阶梯联动 + 审计 reranked 标记）+ scoreInjection reranker 参数；判据 queryRerank.test(4)——重排生效/三态回退/供给集成含单候选直通/降档跳过 |
 | 2026-11-14 | m68-capflow-injection-enforce | 提交（本 commit）：SourceCapability +injected-untrusted（注入面独立授能力——片段本轮工具执行前进入注意力）+ CapabilityLedger.observeInjection（幂等）+ CapFlowPolicy 观测委托 + 策略 Shape/默认规则（注入面 → mutating → deny，shadow 留证）+ M60 片段标记升级 + Agent 审计回调回授（有注入才授）；判据 capflow.test 注入面矩阵（授能力/三态/幂等）|
+| 2026-11-14 | m69-eval-automation | 提交（本 commit）：evalInject.mjs 四组对照（off/rewriter/reranker/both）× 20 case BM25 → recall@k/MRR 对比表 + JSON --out；mock 适配器（数字只证机制闭环——真实模型回填留 adapter 切换）；判据 evalInject 脚本事实 + script 接线 |
+| 2026-11-14 | m70-supply-stress | 提交（本 commit）：supply.stress.ts 8 会话并发 × 25 步 × 50 文档独立索引——跨会话漏召回断言 + p95 < 50ms + 墙钟 < 10s；判据 supply.stress 事实（隔离断言 + p95 护栏）|
+| 2026-11-14 | m72-vector-port | 提交（本 commit）：VectorStorePort 契约（upsert/search/remove? 对齐面——内核不内置向量库）+ mock 语义判据（幂等写入/降序/删除/可选 remove 缺省路径）；判据 vectorStorePort.test(2) |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |

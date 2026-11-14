@@ -2515,6 +2515,47 @@ const GATES = {
       };
     },
   },
+  'm69-eval-automation': {
+    title: 'M69 检索质量对照自动化（eval:inject 跑批脚本）',
+    run() {
+      const script = read('scripts/evalInject.mjs');
+      const pkg = JSON.parse(read('package.json'));
+      return {
+        ok: script.includes('scoreInjection')
+          && script.includes('rewriter')
+          && script.includes('reranker')
+          && typeof pkg.scripts['eval:inject'] === 'string',
+        detail: 'scoreInjection 四组对照（off/rewriter/reranker/both）+ package script 接线',
+      };
+    },
+  },
+  'm70-supply-stress': {
+    title: 'M70 多会话检索供给压力（隔离 + 有界延迟 + 无异常逃逸）',
+    run() {
+      const stress = read('tests/stress/supply.stress.ts');
+      return {
+        ok: stress.includes('RetrievalContextSupply')
+          && stress.includes('跨会话漏召回')
+          && stress.includes('p95'),
+        detail: '8 会话并发供给 × BM25 + 隔离断言 + p95 延迟护栏',
+      };
+    },
+  },
+  'm72-vector-port': {
+    title: 'M72 VectorStorePort 可选适配器对齐面（广度）',
+    run() {
+      const port = read('src/contracts/ports/context/vectorStorePort.ts');
+      const unit = read('tests/unit/vectorStorePort.test.ts');
+      return {
+        ok: port.includes('VectorStorePort')
+          && port.includes('upsert')
+          && port.includes('search')
+          && port.includes('remove?')
+          && unit.includes('m72-vector-port'),
+        detail: '端口契约（upsert/search/remove?）+ mock 语义判据',
+      };
+    },
+  },
   'm68-capflow-injection-enforce': {
     title: 'M68 注入面 CapFlow enforce（injected-untrusted 能力维度 + M60 标记升级）',
     run() {

@@ -28,8 +28,8 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,498 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,762 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行；2026-11-14 R7 上帝类拆分后复测不变（agent/configFactory 装配体逐字搬迁）；1,203 行固定偏差（口径：totalFiles 计数对齐；M55-M68 + R7 拆分新增协作者文件——finalizer/assembler/embeddingAssembly + 检索供给与语义召回等前述文件所致）。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,557 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,821 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行；2026-11-14 R7 上帝类拆分后复测不变（agent/configFactory 装配体逐字搬迁）；1,204 行固定偏差（口径：totalFiles 计数对齐；M55-M68 + R7 拆分新增协作者文件——finalizer/assembler/embeddingAssembly + 检索供给与语义召回等前述文件所致）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
@@ -123,6 +123,7 @@
 | `src/kernel/plugin/packGrader.ts` | **内部保留（宿主驱动库面）** | 技能包 A–C 分级（静态扫描 + 沙箱腿 + 差异腿）；原消费者是应用侧 `bundle`/`profile` CLI 命令，内核经 `PluginStackAssembler` 装配的装载路径不经过它——宿主按需调用 |
 | `src/kernel/plugin/privateSkillSource.ts` | **内部保留（宿主驱动库面）** | 私有技能包源（严格档签名/信任根校验）；同上，宿主 CLI 消费面 |
 | `src/kernel/plugin/sandbox.ts` | **内部保留（宿主驱动库面）** | node:vm 自包含插件沙箱（远程插件的纵深防御层，强隔离在 Worker）；`PluginLoader` 远程路径与 `PackGrader` 沙箱腿按需调用 |
+| `src/contracts/ports/context/vectorStorePort.ts` | **端口契约（M72 广度对齐面）** | `VectorStorePort` 外部向量库对齐面——内核只认端口，不内置实现；宿主/第三方实现经 `OmniHarnessRuntime.vectorStore?` 注入 |
 
 ### M9 删除（零引用、零判据、注释指向已删模块）
 
