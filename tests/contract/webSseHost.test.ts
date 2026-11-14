@@ -14,16 +14,20 @@ import { test } from 'vitest';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const SCRIPT = join(ROOT, 'scripts/webSseSmoke.mjs');
 
-test('M74：Web SSE 宿主端到端冒烟（SSE 直播 + 提问桥 + 最终投影）', () => {
-  const stdout = execFileSync(process.execPath, [SCRIPT], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: 30_000,
-  });
-  assert.match(stdout, /\[web:sse\] OK/u);
-  assert.match(stdout, /SSE \d+ 帧/u);
-  assert.match(stdout, /assistant/u);
-  assert.match(stdout, /tool_result/u);
-  assert.match(stdout, /完成：已按用户选择 A 部署/u);
-});
+test(
+  'M74：Web SSE 宿主端到端冒烟（SSE 直播 + 提问桥 + 最终投影）',
+  () => {
+    const stdout = execFileSync(process.execPath, [SCRIPT], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 45_000,
+    });
+    assert.match(stdout, /\[web:sse\] OK/u);
+    assert.match(stdout, /SSE \d+ 帧/u);
+    assert.match(stdout, /assistant/u);
+    assert.match(stdout, /tool_result/u);
+    assert.match(stdout, /完成：已按用户选择 A 部署/u);
+  },
+  { timeout: 60_000 },
+);

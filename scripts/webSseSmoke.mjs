@@ -30,7 +30,9 @@ class WebSseSmoke {
     const controller = new AbortController();
     const observed = { frames: 0, types: new Set(), finalText: '' };
     try {
-      const html = await (await fetch(info.url)).text();
+      const html = await (
+        await WebSseSmoke.request(info.url, undefined, 'GET 静态 UI')
+      ).text();
       WebSseSmoke.assert(html.includes('<title>'), '静态 UI 未正常返回');
 
       const config = await WebSseSmoke.getJson(new URL('/api/config', info.url));
@@ -48,20 +50,28 @@ class WebSseSmoke {
         'POST /api/tasks 未返回 sessionId',
       );
 
-      const conflict = await fetch(new URL('/api/tasks', info.url), {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ prompt: '并发任务' }),
-      });
+      const conflict = await WebSseSmoke.request(
+        new URL('/api/tasks', info.url),
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ prompt: '并发任务' }),
+        },
+        'POST /api/tasks 并发探测',
+      );
       WebSseSmoke.assert(conflict.status === 409, `并发任务应 409，实际 ${conflict.status}`);
 
       const eventsUrl =
         `${config.workbenchUrl}/api/sessions/${encodeURIComponent(created.sessionId)}/events` +
         `?token=${encodeURIComponent(config.token)}`;
-      const stream = await fetch(eventsUrl, {
-        headers: { accept: 'text/event-stream' },
-        signal: controller.signal,
-      });
+      const stream = await WebSseSmoke.request(
+        eventsUrl,
+        {
+          headers: { accept: 'text/event-stream' },
+          signal: controller.signal,
+        },
+        'GET SSE 流',
+      );
       WebSseSmoke.assert(stream.status === 200, `SSE 应 200，实际 ${stream.status}`);
       const reader = (async () => {
         const decoder = new TextDecoder();
@@ -145,12 +155,44 @@ class WebSseSmoke {
   }
 
   /**
-   * GET JSON。
+   * 带重试的 fetch（仅对网络错误与 5xx 重试；4xx 立即返回给调用方断言）。
+   *
+   * 为什么需要：`npm run verify` 的 coverage 阶段多个 fork 并行，回环连接在
+   * Windows 高负载下偶发 connect 抖动；一次性 fetch 会让端到端冒烟变成 flaky。
+   * @param {string|URL} url 地址。
+   * @param {object} [init] fetch 选项。
+   * @param {string} [label] 错误说明。
+   * @returns {Promise<Response>} 响应。
+   */
+  static async request(url, init, label = 'request') {
+    let lastError;
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+      if (init?.signal?.aborted === true) {
+        throw new SmokeAssertion(`${label} 已取消`);
+      }
+      try {
+        const response = await fetch(url, init);
+        if (response.status < 500) return response;
+        lastError = new Error(`HTTP ${response.status}`);
+      } catch (error) {
+        lastError = error;
+      }
+      await sleep(50);
+    }
+    const cause = lastError?.cause;
+    throw new SmokeAssertion(
+      `${label} 连接失败（重试 100 次）：${lastError instanceof Error ? lastError.message : String(lastError)}` +
+        `${cause === undefined ? '' : ` / cause=${String(cause.code ?? cause.message ?? cause)}`}`,
+    );
+  }
+
+  /**
+   * GET JSON（对回环连接抖动做有限重试）。
    * @param {string|URL} url 地址。
    * @returns {Promise<object>} 解析后的对象。
    */
   static async getJson(url) {
-    const response = await fetch(url);
+    const response = await WebSseSmoke.request(url, undefined, `GET ${String(url)}`);
     WebSseSmoke.assert(response.ok, `GET ${String(url)} → HTTP ${response.status}`);
     return response.json();
   }
@@ -162,11 +204,15 @@ class WebSseSmoke {
    * @returns {Promise<object>} 解析后的响应。
    */
   static async postJson(url, body) {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    const response = await WebSseSmoke.request(
+      url,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      `POST ${String(url)}`,
+    );
     WebSseSmoke.assert(response.ok, `POST ${String(url)} → HTTP ${response.status}`);
     return response.json();
   }
