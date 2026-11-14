@@ -11,6 +11,7 @@
  * 只经公开子路径（`src/workbench.ts`）与公开入口导入。
  */
 import assert from 'node:assert/strict';
+import { request, type IncomingMessage } from 'node:http';
 import { test } from 'vitest';
 
 import type { SessionEvent } from '../../src/index.ts';
@@ -230,16 +231,29 @@ test('加固：活跃 SSE 不挂死 close()——优雅结束长连接', async (
   const storage = new MemoryStorage();
   const server = WorkbenchServer.create({ storage, http: { host: '127.0.0.1', port: 0 } });
   const address = await server.listen();
-  // 打开 SSE 并**保持**（不 cancel——模拟真实 UI 常驻连接）
-  const kept = await fetch(`http://127.0.0.1:${String(address.port)}/api/sessions/s1/events`, {
-    headers: { accept: 'text/event-stream' },
+  // 打开 SSE 并**保持**（不 cancel——模拟真实 UI 常驻连接）。
+  // 用原生 http.request 而非 fetch：端口 0 可能随机分到 Fetch 禁用端口（如 6000），
+  // fetch 会直接抛 `bad port` 造成与业务无关的假红；原生 http 没有这份黑名单。
+  const kept = await new Promise<IncomingMessage>((resolve, reject) => {
+    const req = request(
+      {
+        host: '127.0.0.1',
+        port: address.port,
+        path: '/api/sessions/s1/events',
+        headers: { accept: 'text/event-stream' },
+      },
+      resolve,
+    );
+    req.once('error', reject);
+    req.end();
   });
-  assert.equal(kept.status, 200);
-  void kept.body;
+  assert.equal(kept.statusCode, 200);
+  kept.resume();
   const outcome = await Promise.race([
     server.close().then(() => 'closed'),
     new Promise((r) => setTimeout(() => r('hung'), 2_000)),
   ]);
+  kept.destroy();
   assert.equal(outcome, 'closed', '活跃 SSE 必须被优雅结束——close 挂死 = 上线必修');
 });
 
