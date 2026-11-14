@@ -47,7 +47,6 @@ const FACTORY = (() => {
 /** 段规格（声明式；错误文案由组合子通用模板产出，路径 `retrievalContext.*`）。 */
 const SPEC: SectionSpec = {
   name: 'retrievalContext',
-  keys: ['mode', 'maxSnippets', 'maxTokens', 'rewriter', 'rerank'],
   fields: {
     mode: { kind: 'enum', values: ['off', 'bm25'] },
     maxSnippets: { kind: 'positiveInt' },

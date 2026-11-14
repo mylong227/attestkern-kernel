@@ -9,7 +9,7 @@ import type { FileConfig } from '../../src/kernel/config/configFile.ts';
 import type { OmniKernel } from '../../src/index.ts';
 import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth.ts';
 import { SemanticRecallConfigValidator } from '../../src/kernel/config/semanticRecallConfigValidator.ts';
-import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
+import { EmbeddingStackAssembly } from '../../src/kernel/config/embeddingStackAssembly.ts';
 import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';
 
 const ENV_KEY = 'OMNI_SEMANTIC_RECALL';
@@ -68,8 +68,8 @@ test('m61-semantic-recall-config: env 别名等价——段缺省时 env=1 生�
 
 test('m61-semantic-recall-config: off 零构造——buildEmbeddingPort 不请求即 undefined', () => {
   delete process.env[ENV_KEY];
-  assert.equal(ConfigFactory.buildEmbeddingPort({ mode: 'off' }), undefined);
-  assert.equal(ConfigFactory.buildEmbeddingPort(undefined), undefined);
+  assert.equal(EmbeddingStackAssembly.buildEmbeddingPort({ mode: 'off' }), undefined);
+  assert.equal(EmbeddingStackAssembly.buildEmbeddingPort(undefined), undefined);
 });
 
 test('m61-semantic-recall-config: 降档标记——requested && !active ⇒ SEMANTIC_RECALL_DEGRADED', () => {
