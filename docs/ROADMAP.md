@@ -1361,6 +1361,7 @@ headless 示例只经公开入口。
 
 | 日期 | 判据 | 证据 |
 | ---- | ---- | ---- |
+| 2026-11-14 | m2-consumer | alpha.19 vendored 升级：OmniHarness-app（`feat/kernel-package` f183573）钉 `vendor/omniharness-kernel-0.1.0-alpha.19.tgz`（内核 tag `v0.1.0-alpha.19`，5.4 MB / 3657 文件，含 native）；app `kernel:check` 九条复绿（282 源文件 / 288 导入 / 19 域零变化）+ typecheck×3 + web 198 文件 / 905 用例 + build/build:web + smoke 8 条 + desktop 38 条；内核 `cross:check`：app 钉 0.1.0-alpha.19 / 1185 承诺导出名一致 |
 | 2026-11-14 | m59-capflow | 提交（本 commit）：CapabilityLedger（tier 授能力矩阵）+ CapFlowPolicy（声明式 fail-closed 加载 + external→mutating 默认 deny + mcp_ 前缀通配）+ runToolCall 执行前 assess（enforce 拒 CAPFLOW_DENIED / shadow 留证）+ observe 回授 + config capflow.mode；判据 capflow.test(5)/capflowWiring.test(3)——含 enforce 端到端拒绝与 shadow/off 零行为 |
 | 2026-11-14 | m60-retrieval-context | 提交（本 commit）：RetrievalContextPort/RetrievalSnippet（contracts）+ RetrievalContextSupply（守卫扫描 memory 档 / 预算裁剪不截半文 / 降档减半 / 审计编码）+ TaskQueryDeriver 共享查询真源（RepoMapInjector 委托）+ StepContextBuilder 唯一尾消息合并（off 字节级不变）+ Agent 装配（off=undefined）+ 投影剔除 OMNI_RETRIEVAL_V1 + config retrievalContext 段 + defaults/kernel/retrieval-context.json；判据 retrievalContextSupply.test(6)/repoMapInjectorQuery.test(2)/stepContextBuilderRetrieval.test(3)——含 off 字节级不变与审计不进模型两态 |
 | 2026-11-14 | m61-semantic-recall-config | 提交（本 commit）：SemanticRecallConfig（mode off/on）+ 严格校验器 + 单一真源 requested（显式 mode 恒优先，env 为段缺省别名）+ buildEmbeddingPort 读配置段（构造失败 fail-closed 降档 + 告警）+ 哨兵 context 分区（requested/active 两态 + SEMANTIC_RECALL_DEGRADED）+ capabilities 诚实标记 + workspaceTrust SAFE_KEYS；判据 semanticRecallConfig.test(4)——含降档三态与 env 等价；kernelSentinel.test 六分区→七分区同步 |
@@ -1407,6 +1408,16 @@ headless 示例只经公开入口。
 
 | 版本 | 日期 | 动作 | 证据 |
 | ---- | ---- | ---- | ---- |
+| 0.1.0-alpha.19 | 2026-11-14 | 发布**就绪**（未 `npm publish`，无凭据）；app 已完成 vendored 升级 | `npm pack` 5.4 MB / 3657 文件（M55–M76 入版；含 native/omni_napi.node）；app `kernel:check` 九条复绿 + typecheck×3 + web 198/905 + build/smoke/desktop 38；内核 `cross:check` 一致（app 钉 0.1.0-alpha.19 / 1185 承诺导出名）；app 提交 f183573 |
+| 0.1.0-alpha.18 | 2026-11-13 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.18` = ae09198；M48–M54 入版（账本可靠性 / 取消语义 / 协议边界 / 适配器收敛 / 安全二轮 / 核心正确性 / 深度测试装置）；CHANGELOG alpha.18 段；公共导出面不变 |
+| 0.1.0-alpha.17 | 2026-11-11 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.17` = e8b8420；二轮复核 27 条发现全闭环（台账底稿已随 2026-11-14 清理删除，摘要保留在 CHANGELOG alpha.17 段）；cross-repo 承诺面仍 1,185；端口签名变化要求应用侧重新 vendor |
+| 0.1.0-alpha.16 | 2026-11-09 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.16` = e6352d3；巡检闭环（AG-UI 公开 / 协议判据 / 账实收敛）+ M45–M47（校准自主性 / GK01 严格界 / 共形决策自证）同版 |
+| 0.1.0-alpha.15 | 2026-11-08 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.15` = 44218e6；**合并 alpha.14 内容**；P1 信任边界（交互式沙箱包装 / RFC3161 证书链 / 页面内请求拦截）+ 16 件 `L0-unverified` 清零 + MCP 客户端反向请求 + 覆盖率二次收紧 |
+| 0.1.0-alpha.14 | 2026-11-08 | 发布**就绪**（未单独成版，内容并入 alpha.15） | tag `v0.1.0-alpha.14` = b4eb0a5；补提交被 `*.log` 忽略的评测夹具输入（CI 缺 `data/*.log` 导致 M24 红） |
+| 0.1.0-alpha.13 | 2026-11-07 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.13` = 78773b3；M29 审计 canonical 单一真源（auditCanonical → 内核 Jcs，golden 逐字节对齐）；应用 vendored 升级与回归见 §6 m29-jcs-audit |
+| 0.1.0-alpha.12 | 2026-11-07 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.12` = 5729be2；M26+M27+M28 入版；应用钉 vendored（4,569 KiB / 3,145 文件，kernel-compat 整目录退役），见 §6 m27-compat-zero |
+| 0.1.0-alpha.11 | 2026-11-07 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.11` = 311882f；M24 评测闭环与收尾（长任务 23 fixture 四件套 self-check 23/23）+ 消费侧字面量漂移清偿 |
+| 0.1.0-alpha.10 | 2026-11-07 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.10` = 91a52b8；M21 Phase 3 域生成器解析源对齐承诺清单（承诺面 251→252，`Runtime` 新家入列）；黄标实战闭环见 §6 m21-generator-source |
 | 0.1.0-alpha.9 | 2026-11-07 | 发布**就绪**（未 `npm publish`，无凭据） | **BREAKING：exports 通配删除 → 251 条显式深路径闭包**（M21 Phase 2）；空目录安装 + headless 冒烟跑通；verify 全绿（108 文件 / 601 用例 + 压力 9 + 公开面 60/60 + `plan:check` 21 里程碑 / 61 判据，`m21-explicit-exports` 首次转绿） |
 | 0.1.0-alpha.8 | 2026-11-07 | 发布**就绪**（未 `npm publish`，无凭据） | `npm pack` 2.74 MB / 2695 文件（M19 核心循环韧性 + M20 交付编码 + receipts OOP Phase A 首次入版）；空目录安装 + headless 冒烟跑通；verify 全绿（108 文件 / 601 用例 + 压力 9 + 公开面 60/60 + `plan:check` 20 里程碑 / 59 判据） |
 | 0.1.0-alpha.7 | 2026-11-07 | 发布**就绪**（未 `npm publish`，无凭据） | `npm pack` 2.72 MB / 2692 文件（M8–M18 首次入版）；空目录安装 + headless 冒烟跑通；`verify` 全绿（106 文件 / 580 用例 + 压力 9 + 公开面 60/60 + `plan:check` 18 里程碑 / 57 判据） |
