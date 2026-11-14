@@ -2368,6 +2368,32 @@ const GATES = {
       };
     },
   },
+  'm63-context-policy': {
+    title: 'M63 上下文工程策略面（降档阶梯声明式化，缺省 = 当前行为显式快照）',
+    run() {
+      const contract = read('src/contracts/ports/config/contextPolicyConfig.ts');
+      const validator = read('src/kernel/config/contextPolicyConfigValidator.ts');
+      const defaultsJson = read('defaults/kernel/context-policy.json');
+      const builder = read('src/kernel/core/stepContextBuilder.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      const equiv = read('tests/unit/contextPolicyEquivalence.test.ts');
+      const degrade = read('tests/unit/contextPolicyDegrade.test.ts');
+      return {
+        ok: contract.includes('ContextPolicyConfig')
+          && contract.includes('DegradeLadderConfig')
+          && validator.includes('ContextPolicyConfigValidator')
+          && validator.includes('resolve')
+          && defaultsJson.includes('"shapersAggressive": false')
+          && defaultsJson.includes('"compactionForce": false')
+          && builder.includes('contextPolicy')
+          && builder.includes('ladder?.shapersAggressive')
+          && agent.includes('ContextPolicyConfigValidator.resolve')
+          && equiv.includes('assert.deepEqual(explicit, baseline)')
+          && degrade.includes('LADDER_ON'),
+        detail: '契约（阶梯两级）+ 严格校验器（段/阶梯两层）+ 出厂缺省（全 false 快照）+ StepContextBuilder 阶梯消费 + Agent 装配 + 等价/降档判据同行',
+      };
+    },
+  },
 };
 
 /**

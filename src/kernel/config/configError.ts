@@ -31,6 +31,7 @@ import { interjectionConfigValidator } from './interjectionConfigValidator.ts';
 import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
 import { RetrievalContextConfigValidator } from './retrievalContextConfigValidator.ts';
 import { SemanticRecallConfigValidator } from './semanticRecallConfigValidator.ts';
+import { ContextPolicyConfigValidator } from './contextPolicyConfigValidator.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { McpAuthConfigValidator } from './mcpAuthConfigValidator.ts';
 import { TextBom } from '../util/textBom.ts';
@@ -553,6 +554,8 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'retrievalContext',
   // 语义召回段（M61）：嵌入适配器构造开关。缺省 off（可选依赖 + 本地 ONNX 权重，显式开启）。
   'semanticRecall',
+  // 上下文工程策略段（M63）：降档阶梯声明式面。缺省两级全关（当前行为显式快照）。
+  'contextPolicy',
   // 2026-11-11 审计 P1：`rbac` / `plugin` 在 FileConfig **声明**、两侧校验器**注册**、
   // 组合根与信任闸**消费**，却唯独不在 KNOWN_KEYS——文件层白名单把它们当未知键整体
   // 拒绝（「声明支持、校验拒绝」，与 plan/llamacpp 同型事故复发）。
@@ -692,6 +695,12 @@ const fieldValidators = (): ReadonlyArray<(cfg: FileConfig) => void> => [
   // 「以为混合检索在位实际 BM25-only」，降档必须在诊断里如实呈现而非靠运气。
   (cfg: FileConfig): void => {
     const message = SemanticRecallConfigValidator.validate(cfg);
+    if (message !== undefined) throw new ConfigError(message);
+  },
+  // contextPolicy 段（M63）：降档阶梯。非法键/非布尔一律拒绝——阶梯写错等于
+  // 「以为降档会收紧实际没有」，放权/收紧面与 calibratedAutonomy 同档严格。
+  (cfg: FileConfig): void => {
+    const message = ContextPolicyConfigValidator.validate(cfg);
     if (message !== undefined) throw new ConfigError(message);
   },
 ];

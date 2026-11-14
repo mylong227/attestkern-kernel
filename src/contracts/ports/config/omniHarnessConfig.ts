@@ -43,6 +43,7 @@ import type { InterjectionConfig } from './interjectionConfig.ts';
 import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
 import type { RetrievalContextConfig } from './retrievalContextConfig.ts';
 import type { SemanticRecallConfig } from './semanticRecallConfig.ts';
+import type { ContextPolicyConfig } from './contextPolicyConfig.ts';
 
 /**
  * （P3）自验证回环配置：写源码后自动跑受限测试并回灌失败摘要。
@@ -284,6 +285,13 @@ export interface OmniHarnessConfig {
    * 出厂值在 `defaults/kernel/semantic-recall.json`；严格校验见 `config/semanticRecallConfigValidator`。
    */
   readonly semanticRecall?: SemanticRecallConfig | undefined;
+  /**
+   * 上下文工程策略段（M63）：降档阶梯的声明式面（缺省两级全关 = 当前行为显式快照）。
+   * 各轴既有配置键（compaction 系 / retrievalContext / memoryConsolidate）不重复；本段只补
+   * 「软预算越档时逐级收紧」的组合编排。出厂值在 `defaults/kernel/context-policy.json`；
+   * 严格校验见 `config/contextPolicyConfigValidator`。
+   */
+  readonly contextPolicy?: ContextPolicyConfig | undefined;
   /**
    * 注入护栏弱证据处置策略（P4 升档旋钮，可选）：`enforce` 档下弱规则命中（`severity: 'weak'`）
    * 按本策略决定——`'block'` 隔离、`'observe'` 仅记录不隔离（降误伤）。缺省 undefined 视作 `'block'`，

@@ -1,0 +1,6 @@
+{
+  "degradeLadder": {
+    "shapersAggressive": false,
+    "compactionForce": false
+  }
+}

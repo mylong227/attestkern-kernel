@@ -110,8 +110,15 @@ export class StepContextBuilder {
         ? []
         : await this.deps.retrievalContext.supply({ events });
     const retrievalText = RetrievalContextSupply.renderTail(retrievalSnippets);
+    // M63 降档阶梯：第 2 级（shapers 激进裁剪）与第 3 级（强制压缩）随降档启用；
+    // 缺省两级全关 = 当前行为快照（等价判据钉住）。第 1 级（供给减半 + repo-map degrade）
+    // 在各消费点既有实现里，不在此处。
+    const degraded = this.deps.budgetDegrade?.shouldDegrade === true;
+    const ladder = this.deps.contextPolicy?.degradeLadder;
+    const aggressive = forceCompaction || (degraded && ladder?.shapersAggressive === true);
+    const compactForce = forceCompaction || (degraded && ladder?.compactionForce === true);
     const projected = this.assembler.build(events, frontFragments);
-    const projectedForModel = this.shapeIfEnabled(projected, forceCompaction);
+    const projectedForModel = this.shapeIfEnabled(projected, aggressive);
     const compactor = this.deps.compactor;
     let messages: ModelMessage[];
     if (compactor === undefined) {
@@ -134,7 +141,7 @@ export class StepContextBuilder {
         projectedForModel,
         previous,
         requestOverhead,
-        forceCompaction,
+        compactForce,
         this.deps.sessionId,
       );
       if (result.state !== undefined) {

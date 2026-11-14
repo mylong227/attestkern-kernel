@@ -17,6 +17,7 @@ import type { InterjectionConfig } from './interjectionConfig.ts';
 import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
 import type { RetrievalContextConfig } from './retrievalContextConfig.ts';
 import type { SemanticRecallConfig } from './semanticRecallConfig.ts';
+import type { ContextPolicyConfig } from './contextPolicyConfig.ts';
 
 /**
  * 配置文件内容（omniharness.json，端口选择）。
@@ -92,6 +93,8 @@ export interface FileConfig {
   readonly retrievalContext?: RetrievalContextConfig;
   /** 语义召回段（M61）：严格校验见 `config/semanticRecallConfigValidator`。 */
   readonly semanticRecall?: SemanticRecallConfig;
+  /** 上下文工程策略段（M63）：严格校验见 `config/contextPolicyConfigValidator`。 */
+  readonly contextPolicy?: ContextPolicyConfig;
   /**
    * (F3 RBAC-lite) 角色门禁：`{ enabled, role, roles? }`；缺省关（零行为变更）。
    * 严格校验见 `config/rbacConfigValidator`（未知子键 / 类型不符 / 开了却没给角色都拒绝）。

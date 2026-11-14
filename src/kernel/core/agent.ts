@@ -40,6 +40,7 @@ import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 import { CapabilityLedger } from '../security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../security/capflowPolicy.ts';
 import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
+import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
@@ -613,6 +614,8 @@ export class Agent implements AgentPort {
               : {}),
             audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
           });
+    // M63 上下文工程策略：解析降档阶梯（缺省两级全关 = 当前行为快照；解析与校验同源）。
+    const contextPolicy = ContextPolicyConfigValidator.resolve(this.runtime.config.contextPolicy);
     const step = new StepRunner({
       model: this.runtime.model,
       // M59 能力数据流防火墙：Agent 持有的 assessor（off/未配置为 undefined，零行为变更）。
@@ -621,6 +624,8 @@ export class Agent implements AgentPort {
       ...(this.capflowAssessor !== undefined ? { capflow: this.capflowAssessor } : {}),
       // M60 检索供给：off/未配置为 undefined，零行为变更。
       ...(retrievalContext !== undefined ? { retrievalContext } : {}),
+      // M63 降档阶梯（声明式策略；缺省两级全关 = 当前行为快照）。
+      contextPolicy,
       tools: this.runtime.tools,
       approvals: this.runtime.approvals,
       sandbox: this.runtime.sandbox,

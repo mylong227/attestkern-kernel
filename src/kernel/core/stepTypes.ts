@@ -10,6 +10,7 @@ import type { EnforcementMode } from '../security/enforcementModeResolver.ts';
 import type { ContentTrustTier } from '../security/toolOutputTrust.ts';
 import type { RepoMapContextEnginePort } from '../../contracts/ports/context/repoMapContextEnginePort.ts';
 import type { RetrievalContextPort } from '../../contracts/ports/context/retrievalContextPort.ts';
+import type { ResolvedContextPolicy } from '../config/contextPolicyConfigValidator.ts';
 import type { ToolResultSpillerPort } from '../../contracts/ports/context/toolResultSpillerPort.ts';
 import type { AttachmentSpillPort } from '../../contracts/ports/context/attachmentSpillPort.ts';
 import type { ContextCompactor } from '../context/contextCompactor.ts';
@@ -226,6 +227,11 @@ export interface StepRunnerDeps {
    * （推入式，片段并入唯一 system 尾消息）；缺省 undefined = off（零行为变更）。
    */
   readonly retrievalContext?: RetrievalContextPort | undefined;
+  /**
+   * 上下文工程策略（M63，可选）：降档阶梯的声明式面。缺省 undefined = 两级全关
+   * （当前行为快照，零行为变更——等价判据钉住）。
+   */
+  readonly contextPolicy?: ResolvedContextPolicy | undefined;
 }
 
 /** 单步结果类型：产出了文本 / 发起了工具调用 / 空响应。 */
