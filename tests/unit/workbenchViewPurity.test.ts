@@ -48,9 +48,11 @@ test('workbench-view 子路径浏览器安全：**运行时** re-export 图零 n
   const graph = runtimeGraph('src/workbench-view.ts');
   const rel = graph.map((file) => file.replaceAll('\\', '/').split('/src/')[1] ?? file).sort();
   // 图里只允许纯投影与纯常量契约：任何服务器模块（node:http / hub / server）被拖进来都会
-  // 让浏览器打包器失败。`compactionMarker` 是压缩游标前缀的单一来源（纯字符串常量）。
+  // 让浏览器打包器失败。`compactionMarker` / `retrievalContextPort` 都是纯常量+类型契约
+  // （后者 M60：检索供给审计标记的单一来源）。
   assert.deepEqual(rel, [
     'contracts/ports/context/compactionMarker.ts',
+    'contracts/ports/context/retrievalContextPort.ts',
     'kernel/workbench/projectSession.ts',
     'workbench-view.ts',
   ]);

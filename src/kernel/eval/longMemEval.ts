@@ -11,7 +11,7 @@
  */
 import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import { eventFactory } from '../core/eventFactory.ts';
 
 export interface LongMemEvalFact {
   /** 事实文本。 */
@@ -148,15 +148,9 @@ export class LongMemEval {
         policy: { mode: 'bm25', maxSnippets, maxTokens },
         estimatorOf,
       });
-      // 供给查询派生自「最近真实 user 消息」：合成一条 user 事件即问题文本。
-      const events = [
-        {
-          id: `${testCase.id}-q`,
-          ts: '1970-01-01T00:00:00.000Z',
-          type: 'user',
-          payload: { content: testCase.question },
-        } as unknown as SessionEvent,
-      ];
+      // 供给查询派生自「最近真实 user 消息」：经 eventFactory 单一真源构造（review-r5 P2-9，
+      // 不再手拼事件形状）。
+      const events = [eventFactory.user(testCase.id, testCase.question)];
       const snippets = await supply.supply({ events });
       const answer = LongMemEval.normalize(testCase.answer);
       const rankIndex = snippets.findIndex((snippet) =>

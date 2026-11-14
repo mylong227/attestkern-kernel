@@ -104,7 +104,7 @@ export class Runtime {
       // serve 模式下 CLI 再注入 WebLiveView 广播给 Web UI，实现同一份增量多端呈现。
       // config.live 非空则优先（用户自定义则仅用其，绕过内置组合）。
       live: config.live,
-      // U3 混合检索：env OMNI_SEMANTIC_RECALL=1 时由 ConfigFactory 构造本地 ONNX 嵌入适配器
+      // U3 混合检索：semanticRecall 段（或 env 别名）请求时由 ConfigFactory 构造本地 ONNX 嵌入适配器
       // （懒加载，首次 embed 才下载模型），结果经 config.embedding 注入。缺省 undefined → 纯 BM25，零破坏、零开销。
       embedding: config.embedding,
       evolution: evolutionController,

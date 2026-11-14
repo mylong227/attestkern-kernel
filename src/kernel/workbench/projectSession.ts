@@ -10,10 +10,12 @@
  *  - `tool_call` 只登记 callId→工具名；`tool_result` 出结果时合成 tool 消息（带 ok / 文件名）；
  *  - `question` → 提示性 notice（live 的 pendingAsk 由 hub 提供，事件流里不推断）；
  *  - `todo` / `plan` / `model`(用量) / `turn_diff` / `rollback` → 各自的聚合字段；
- *  - 压缩游标（`OMNI_COMPACTION_V1` 前缀的 system）是内部记账，投影剔除——与模型面同一处理。
+ *  - 压缩游标（`OMNI_COMPACTION_V1` 前缀的 system）是内部记账，投影剔除——与模型面同一处理；
+ *    检索供给审计（`OMNI_RETRIEVAL_V1`，M60）同型剔除。
  */
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { COMPACTION_MARKER } from '../../contracts/ports/context/compactionMarker.ts';
+import { RETRIEVAL_SUPPLY_MARKER } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type { PendingAsk } from './workbenchHub.ts';
 
 /** 投影后的单条消息（kind 区分对话消息 / 工具结果 / 系统提示）。 */
@@ -146,6 +148,7 @@ export class SessionProjector {
         case 'system': {
           const content = SessionProjector.contentOf(event);
           if (content.startsWith(COMPACTION_MARKER)) break; // 内部记账不进人面
+          if (content.startsWith(RETRIEVAL_SUPPLY_MARKER)) break; // 检索供给审计（M60）同型：机读留证不进人面
           pushMessage({ seq, kind: 'message', role: 'system', content, timestamp: event.timestamp });
           break;
         }

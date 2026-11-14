@@ -65,13 +65,14 @@ describe('SessionProjector.project', () => {
     const state = SessionProjector.project([
       ev('system', { content: 'OMNI_COMPACTION_V1 upTo=3 hash=abc' }, 1),
       ev('system', { content: '环境说明' }, 2),
-      ev('todo', { todos: [{ content: 'x', status: 'pending' }] }, 3),
-      ev('plan', { steps: ['a'] }, 4),
-      ev('turn_diff', { diff: '--- a\n+++ b' }, 5),
-      ev('model', { usage: { totalTokens: 10 } }, 6),
-      ev('rollback', { ok: true, note: '已回滚到检查点 cp1' }, 7),
+      ev('system', { content: 'OMNI_RETRIEVAL_V1 {"mode":"bm25","injected":[]}' }, 3),
+      ev('todo', { todos: [{ content: 'x', status: 'pending' }] }, 4),
+      ev('plan', { steps: ['a'] }, 5),
+      ev('turn_diff', { diff: '--- a\n+++ b' }, 6),
+      ev('model', { usage: { totalTokens: 10 } }, 7),
+      ev('rollback', { ok: true, note: '已回滚到检查点 cp1' }, 8),
     ]);
-    assert.equal(state.messages.filter((m) => m.role === 'system').length, 1, '压缩游标不得进人面');
+    assert.equal(state.messages.filter((m) => m.role === 'system').length, 1, '压缩游标与检索供给审计（review-r5 P1）不得进人面');
     assert.deepEqual(state.todos, [{ content: 'x', status: 'pending' }]);
     assert.deepEqual(state.plan, { steps: ['a'] });
     assert.deepEqual(state.turnDiffs, ['--- a\n+++ b']);

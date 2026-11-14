@@ -46,7 +46,7 @@
  *  - `getRepoMapContext` 保持同步、纯 BM25（零破坏、既有测试不变）。
  *  - `getHybridRepoMapContext` 在传入 EmbeddingPort 时启用：BM25 命中 ∪ 语义向量召回，
  *    经 RRF 融合后产出上下文。模型缺失/离线/嵌入抛错 → 回落纯 BM25（fail-closed）。
- *  - 默认关：仅当运行时注入 embedding（env OMNI_SEMANTIC_RECALL=1 构造适配器）才走混合路径，
+ *  - 默认关：仅当运行时注入 embedding（semanticRecall 段或 env 别名构造适配器）才走混合路径，
  *    不增 config schema，也避免默认加载 80MB 模型拖累每个 step。
  *
  * 架构（OOP 收敛，2026-09-11）：本类现为**薄编排门面**，把四类职责委派给独立协作者（各有专属文件、

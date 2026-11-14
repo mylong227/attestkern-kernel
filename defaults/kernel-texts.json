@@ -821,6 +821,7 @@
   "retrievalContextConfigValidator.factory.error.1": "defaults/kernel/retrieval-context.json 缺失（安全默认档不允许静默降级）",
   "retrievalContextConfigValidator.factory.error.2": "defaults/kernel/retrieval-context.json 形状非法（需要 mode/maxSnippets/maxTokens）",
   "retrievalContextSupply.supply.warn.1": "检索供给失败，本步跳过（fail-closed，不阻断主流程）",
+  "retrievalContextSupply.supply.warn.2": "检索供给审计回调失败（fail-soft，片段不受影响）",
   "semanticRecallConfigValidator.validate.result.1": "semanticRecall 应为对象",
   "semanticRecallConfigValidator.validate.result.2": "semanticRecall 含未知配置项 \"{arg0}\"（允许：{arg1}）",
   "semanticRecallConfigValidator.validate.result.3": "semanticRecall.mode 必须为 'off' 或 'on'",

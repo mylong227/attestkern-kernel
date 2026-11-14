@@ -88,11 +88,13 @@ export class RetrievalContextConfigValidator {
 
   /**
    * 解析段为运行时形状（与 validate 同源；用户键逐键覆盖出厂缺省）。
+   * mode 做**白名单复核**（review-r5 P2-10）：直构 `Agent` 绕过文件层校验时，非法值
+   * fail-closed 回落出厂缺省（off），绝不把未知枚举当 bm25 放行。
    * @param config 用户段（可 undefined = 全默认 + off）。
    * @returns 组装直用的解析结论。
    */
   public static resolve(config?: RetrievalContextConfig): RetrievalContextPolicy {
-    const mode = config?.mode ?? FACTORY.mode;
+    const mode = config?.mode === 'bm25' || config?.mode === 'off' ? config.mode : FACTORY.mode;
     return {
       mode,
       maxSnippets: config?.maxSnippets ?? FACTORY.maxSnippets,

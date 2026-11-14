@@ -108,3 +108,15 @@ Anthropic 2025-11～2026-03 的工程口径：长跑 agent 的上下文管理三
 - Harness 能力面：[Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview)；[How the agent loop works](https://code.claude.com/docs/en/agent-sdk/agent-loop)；[Subagents & Managed Agents](https://code.claude.com/blog/claude-code-agent-sdk-subagents-managed-agents)；Agent Harness Engineering（AddyOsmani, 2026-04）。
 
 > 本文不直接改 ROADMAP——候选编号（M60–M64）经用户裁决后，按 [PLAN-2026-11-R5.md](PLAN-2026-11-R5.md) 并入状态账并同步 `planCheck.mjs` GATES。
+
+## 7. 落地对照（2026-11-14 收口回填：M60–M64 vs §3/§4 判定）
+
+| §3 差距 | 落地里程碑 | 关键数字（`npm run bench` / 冷索引探针实测，2026-11-14） |
+| ---- | ---- | ---- |
+| G1 推入式检索供给无编排端口 | M60 `RetrievalContextPort` | 供给端到端 **0.1845 ms/次**（600 篇 BM25、注入 4 条；off 档字节级零成本）；守卫丢弃 / 预算裁剪 / 审计留证全链判据钉住 |
+| G2 语义召回 env 门 → 配置 | M61 `semanticRecall` 段 | 缺省 off 零行为变更；显式 mode 恒优先（env 为段缺省别名）；构造失败降档 + `SEMANTIC_RECALL_DEGRADED` 入哨兵（absent ≠ degraded） |
+| G3 注入检索无评测无基准 | M62 bench 探针 + 注入模式 + 冷索引补测 | `retrievalSupply` 探针入列；`LongMemEval.scoreInjection`（独立索引 + 预算档位）；冷索引 TTL 停顿 **400 文件 36ms / 1200 文件 88ms**（摊销 ~1–3ms/s）——**维持 M8-P3「不做」裁决，首次有数字背书**；顺带清偿 bench 探针 1/2 休眠 API 债 |
+| G4 上下文工程组合隐式 | M63 `contextPolicy` 降档阶梯 | 第 1 级恒开（既有）+ 第 2/3 级缺省全关（当前行为显式快照，字节级等价判据钉住）；LR-03 逃生口直通 |
+| G5 prompt cache 非一等 | M64 内核级读数台账 | `ContextCacheReadoutLedger` 单槽 + 哨兵 context 分区 `cache` 字段；事件流面（usage 已带 cachedPromptTokens）保持单一真源，AAT 决策记录不加回合级遥测（诚实边界） |
+
+**§0 一页结论逐条回看**：①「半支持」→ 推入式编排契约已落地（M60），语义召回扶正（M61）；②三条路线组合成立，外部向量库仍不进内核（§5 明确不做未被推翻）；③主循环单件全在位的判定经实施期代码盘点复核成立，缺口两处组合编排均已闭合（M63/M64）；④「检索供给落地后检索路径必须进 bench 与评测」已兑现（M62）。基准环境同 §1（win32-x64 / node v22.20.0）。

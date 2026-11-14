@@ -99,6 +99,43 @@ test('m60-retrieval-context: on 档唯一尾消息——前缀不变、片段并
   assert.ok(tailTwo.content.indexOf('第一条') < tailTwo.content.indexOf('第二条'));
 });
 
+test('m60-retrieval-context: 单尾消息不变量（repo-map 在位）——system 尾消息恰好 1 条且并含两段', async () => {
+  // review-r5 P2-5：无 repo-map 场景区分不出「并入单条」与「另起一条」——补 repo-map 在位变体。
+  const log = new AppendOnlyEventLog();
+  log.hydrate([userEvent('任务甲')]);
+  const recorder = new SessionRecorder(log, new SilentEventPort(), 'sess');
+  const fakeEngine = {
+    getRepoMapContext: async () => 'REPO_MAP_FIXTURE',
+    getHybridRepoMapContext: async () => 'REPO_MAP_FIXTURE',
+  };
+  const supply = new RetrievalContextSupply({
+    retrieval: fakeRetrieval([hit('d1', 0.9, '检索片段内容')]),
+    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500 },
+    estimatorOf: (text) => Math.ceil(text.length / 4),
+    audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
+  });
+  const deps = {
+    model: { name: 'fake', generate: async () => ({ text: 'x' }) },
+    tools: { name: 'fake-tools', list: () => [], execute: async () => ({ callId: '', ok: true }) },
+    approvals: {},
+    sandbox: {},
+    recorder,
+    sessionId: 'sess',
+    workspaceRoot: '/tmp/fake-root',
+    repoMapContext: fakeEngine,
+    retrievalContext: supply,
+  } as unknown as StepRunnerDeps;
+  const messages = await new StepContextBuilder(deps).buildMessages();
+  const systemMessages = messages.filter((m) => m.role === 'system');
+  assert.equal(systemMessages.length, 1); // 唯一尾消息：repo-map 与检索片段不得各占一条
+  const tail = systemMessages[0];
+  assert.ok(tail !== undefined && typeof tail.content === 'string');
+  assert.ok(tail.content.includes('REPO_MAP_FIXTURE'));
+  assert.ok(tail.content.includes('检索片段内容'));
+  // 尾消息在最后（前缀缓存不变量：动态段后置）。
+  assert.equal(messages.indexOf(tail), messages.length - 1);
+});
+
 test('m60-retrieval-context: 审计事件落日志但不进模型——第二次组装投影剔除 MARKER', async () => {
   const { builder, log } = makeBuilder(
     [userEvent('任务甲')],

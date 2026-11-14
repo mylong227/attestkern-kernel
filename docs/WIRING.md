@@ -28,8 +28,8 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,871 行，保留给 `m4-unreachable-lines` 对照；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,756 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行；2026-11-14 M64 后复测不变（+86 行 = `longMemEval.ts` 注入模式新增行——`scoreInjection` 仅测试/bench 消费，src 静态图无入口入边；1,194 行固定偏差（口径：totalFiles 计数对齐；M55-M64 新增哨兵/缓存/信封/时间线/CapFlow + M60 检索供给 5 文件 + M61 语义召回 2 文件 + M63 策略面 2 文件 + M64 读数台账 2 文件所致）。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,865 行，保留给 `m4-unreachable-lines` 对照；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,750 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行；2026-11-14 review-r5 后复测（−6 行 = `longMemEval.ts` 改走 eventFactory 单一真源）；1,194 行固定偏差（口径：totalFiles 计数对齐；M55-M64 新增哨兵/缓存/信封/时间线/CapFlow + M60 检索供给 5 文件 + M61 语义召回 2 文件 + M63 策略面 2 文件 + M64 读数台账 2 文件所致）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /

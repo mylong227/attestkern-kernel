@@ -619,6 +619,10 @@ export class Agent implements AgentPort {
             ...(this.runtime.budgetDegrade !== undefined
               ? { budgetDegrade: this.runtime.budgetDegrade }
               : {}),
+            // M40/工具面同款口径：弱证据阈值覆盖透传（review-r5 P2-4），供给面不另设基线。
+            ...(this.runtime.config.promptInjectionGuardThresholds !== undefined
+              ? { thresholds: this.runtime.config.promptInjectionGuardThresholds }
+              : {}),
             audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
           });
     // M63 上下文工程策略：解析降档阶梯（缺省两级全关 = 当前行为快照；解析与校验同源）。

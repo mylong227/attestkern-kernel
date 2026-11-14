@@ -8,6 +8,7 @@ import { RETRIEVAL_SUPPLY_MARKER } from '../../contracts/ports/context/retrieval
 import type { RetrievalHit } from '../../contracts/ports/retrieval/retrievalHit.ts';
 import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade.ts';
+import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
 import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
 import { log } from '../util/logger.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
@@ -43,8 +44,15 @@ export interface RetrievalContextSupplyOptions {
   /** 预算降档信号（可选）：越软阈值时 maxSnippets 减半。 */
   readonly budgetDegrade?: BudgetDegradeSignal | undefined;
   /**
+   * 注入守卫弱证据阈值覆盖（可选，M40/工具面同款口径）：缺省用 `ToolOutputTrust` 内置
+   * `memory` 档基线（=1）。装配层透传 `config.promptInjectionGuardThresholds`，
+   * 保证「供给面」与「工具输出面」的弱证据灵敏度不漂移。
+   */
+  readonly thresholds?: Readonly<Partial<Record<ContentTrustTier, number>>> | undefined;
+  /**
    * 审计出口（可选）：本步发生了可审计事件（有注入 / 有丢弃 / 有预算跳过）时回调一次；
    * 装配层接到 `recorder.system(encodeReport(report))`。off / 空转不回调（不写噪声事件）。
+   * 回调失败 fail-soft（记日志，不连累已产出的片段）。
    */
   readonly audit?: ((report: RetrievalSupplyReport) => void) | undefined;
 }
@@ -86,6 +94,8 @@ export class RetrievalContextSupply implements RetrievalContextPort {
     if (policy.mode === 'off') {
       return [];
     }
+    let report: RetrievalSupplyReport;
+    let snippets: RetrievalSnippet[];
     try {
       const query = TaskQueryDeriver.derive(request.events);
       if (query === '') {
@@ -94,19 +104,22 @@ export class RetrievalContextSupply implements RetrievalContextPort {
       const degraded = this.options.budgetDegrade?.shouldDegrade === true;
       const limit = degraded ? Math.max(1, Math.floor(policy.maxSnippets / 2)) : policy.maxSnippets;
       const hits = this.options.retrieval.search(query, limit);
-      const guarded = RetrievalContextSupply.dropFlagged(hits);
+      // 查询回声/审计行排除（review-r5 P2-3）：查询派生自最近 user 消息，而它们自身已被
+      // 索引——不过滤时用户刚说的话大概率占据 Top-1，白耗预算；M60 审计 JSON 行同理。
+      const usable = RetrievalContextSupply.excludeEcho(hits, query);
+      const guarded = RetrievalContextSupply.dropFlagged(usable, this.options.thresholds);
       const clipped = RetrievalContextSupply.clipByBudget(
         guarded.kept,
         policy.maxTokens,
         this.options.estimatorOf,
       );
-      const snippets = clipped.kept.map((hit) => ({
+      snippets = clipped.kept.map((hit) => ({
         sourceDocId: hit.doc.id,
         score: hit.score,
         text: hit.doc.text,
         sourceCapability: 'untrusted-content' as const,
       }));
-      const report: RetrievalSupplyReport = {
+      report = {
         mode: policy.mode,
         queryChars: query.length,
         searched: hits.length,
@@ -115,10 +128,6 @@ export class RetrievalContextSupply implements RetrievalContextPort {
         skippedByBudget: clipped.skipped,
         degraded,
       };
-      if (snippets.length > 0 || guarded.dropped > 0 || clipped.skipped > 0) {
-        this.options.audit?.(report);
-      }
-      return snippets;
     } catch (error) {
       log.warn('context.retrievalSupply.fail', {
         reason: KernelTexts.get('retrievalContextSupply.supply.warn.1'),
@@ -126,6 +135,18 @@ export class RetrievalContextSupply implements RetrievalContextPort {
       });
       return [];
     }
+    // 审计出口在 try 外（review-r5 P2-2）：回调异常不得连累已产出的片段（fail-soft 记日志）。
+    if (snippets.length > 0 || report.droppedByGuard > 0 || report.skippedByBudget > 0) {
+      try {
+        this.options.audit?.(report);
+      } catch (error) {
+        log.warn('context.retrievalSupply.auditFail', {
+          reason: KernelTexts.get('retrievalContextSupply.supply.warn.2'),
+          detail: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    return snippets;
   }
 
   /**
@@ -156,18 +177,46 @@ export class RetrievalContextSupply implements RetrievalContextPort {
   }
 
   /**
-   * 注入守卫扫描：命中即丢弃并计数（fail-closed，与 M40 记忆准入同型）。
+   * 查询回声/审计行排除：文档正文就是查询来源行（用户刚说的话）或 M60 审计 JSON 行时剔除。
    * @param hits 检索命中。
+   * @param query 派生查询文本（`\n` 拼接的 user 消息）。
+   * @returns 非回声命中（保序）。
+   */
+  private static excludeEcho(hits: readonly RetrievalHit[], query: string): readonly RetrievalHit[] {
+    const queryLines = new Set(
+      query
+        .split('\n')
+        .map((line) => line.toLowerCase().replace(/\s+/gu, ' ').trim())
+        .filter((line) => line !== ''),
+    );
+    return hits.filter((hit) => {
+      const text = hit.doc.text;
+      if (text.startsWith(RETRIEVAL_SUPPLY_MARKER)) {
+        return false;
+      }
+      const normalized = text.toLowerCase().replace(/\s+/gu, ' ').trim();
+      return !queryLines.has(normalized);
+    });
+  }
+
+  /**
+   * 注入守卫扫描：命中即丢弃并计数（fail-closed，与 M40 记忆准入同型）。
+   * 阈值覆盖透传装配层配置（review-r5 P2-4）：供给面与工具输出面的弱证据灵敏度同源。
+   * @param hits 检索命中。
+   * @param thresholds 弱证据阈值覆盖（可 undefined = 内置基线）。
    * @returns 通过扫描的命中与丢弃计数。
    */
-  private static dropFlagged(hits: readonly RetrievalHit[]): {
+  private static dropFlagged(
+    hits: readonly RetrievalHit[],
+    thresholds?: Readonly<Partial<Record<ContentTrustTier, number>>> | undefined,
+  ): {
     readonly kept: readonly RetrievalHit[];
     readonly dropped: number;
   } {
     const kept: RetrievalHit[] = [];
     let dropped = 0;
     for (const hit of hits) {
-      const scan = PromptInjectionGuard.scanForInjection(hit.doc.text, 'memory');
+      const scan = PromptInjectionGuard.scanForInjection(hit.doc.text, 'memory', thresholds);
       if (scan.blocked) {
         dropped += 1;
         continue;

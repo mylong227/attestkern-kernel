@@ -94,7 +94,8 @@ export interface OmniHarnessRuntime {
   readonly live?: ToolInputSink | undefined;
   /**
    * 语义嵌入端口（U3 混合检索，可选）：注入后 repo-map 走「BM25 ∪ 语义向量 RRF」混合路径。
-   * 由 ConfigFactory 在 env OMNI_SEMANTIC_RECALL=1 时构造并注入；默认 undefined（纯 BM25、零开销）。
+   * 由 ConfigFactory 在 semanticRecall 段（或 env OMNI_SEMANTIC_RECALL=1 别名）请求时构造并注入；
+   * 默认 undefined（纯 BM25、零开销）。
    */
   readonly embedding?: EmbeddingPort | undefined;
   /** 进化闭环控制器（P1，可选）：注入后 Agent 任务完成后可在 fail-closed 门禁下跑发现→评估→晋升；缺省 undefined，零破坏。 */
