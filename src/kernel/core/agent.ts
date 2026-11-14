@@ -43,6 +43,7 @@ import { RetrievalContextConfigValidator } from '../config/retrievalContextConfi
 import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import { ModelQueryRewriter } from '../context/modelQueryRewriter.ts';
+import { ModelReranker } from '../context/modelReranker.ts';
 import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
@@ -656,6 +657,10 @@ export class Agent implements AgentPort {
             // M66 查询改写：rewriter=model 且主模型在位才接（off 缺省零行为）。
             ...(retrievalPolicy.rewriter === 'model'
               ? { rewriter: new ModelQueryRewriter(this.runtime.model) }
+              : {}),
+            // M67 检索精排：rerank=model 才接（off 缺省零行为；降档时供给侧跳过）。
+            ...(retrievalPolicy.rerank === 'model'
+              ? { reranker: new ModelReranker(this.runtime.model) }
               : {}),
             audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
           });

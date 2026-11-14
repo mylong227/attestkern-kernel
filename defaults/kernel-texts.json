@@ -818,6 +818,7 @@
   "retrievalContextConfigValidator.factory.error.2": "defaults/kernel/retrieval-context.json 形状非法（需要 mode/maxSnippets/maxTokens）",
   "retrievalContextSupply.supply.warn.1": "检索供给失败，本步跳过（fail-closed，不阻断主流程）",
   "retrievalContextSupply.supply.warn.2": "检索供给审计回调失败（fail-soft，片段不受影响）",
+  "modelReranker.rerank.warn.1": "模型精排失败，回退原序（fail-closed，检索不受影响）",
   "semanticRecallConfigValidator.factory.error.1": "defaults/kernel/semantic-recall.json 缺失（安全默认档不允许静默降级）",
   "semanticRecallConfigValidator.factory.error.2": "defaults/kernel/semantic-recall.json 形状非法（需要 mode: 'off' | 'on'）",
   "semanticRecall.build.warn.1": "语义召回嵌入适配器构造失败，降档为 BM25-only（哨兵 context 分区如实呈现）",

@@ -2470,6 +2470,34 @@ const GATES = {
       };
     },
   },
+  'm67-cross-encoder-rerank': {
+    title: 'M67 检索精排（ModelPort 序数判定可插拔，降档跳过——M63 联动）',
+    run() {
+      const port = read('src/contracts/ports/context/rerankPort.ts');
+      const reranker = read('src/kernel/context/modelReranker.ts');
+      const supply = read('src/kernel/context/retrievalContextSupply.ts');
+      const config = read('src/contracts/ports/config/retrievalContextConfig.ts');
+      const validator = read('src/kernel/config/retrievalContextConfigValidator.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      const defaultsJson = read('defaults/kernel/retrieval-context.json');
+      const unit = read('tests/unit/queryRerank.test.ts');
+      return {
+        ok: port.includes('RerankPort')
+          && port.includes('保序保集')
+          && reranker.includes('ModelReranker')
+          && reranker.includes('parseOrder')
+          && supply.includes('reranker')
+          && supply.includes('reranked')
+          && supply.includes('options.reranker === undefined || degraded')
+          && config.includes("rerank?: 'off' | 'model'")
+          && validator.includes("values: ['off', 'model']")
+          && agent.includes('new ModelReranker(this.runtime.model)')
+          && defaultsJson.includes('"rerank": "off"')
+          && unit.includes('m67-cross-encoder-rerank'),
+        detail: '端口（保序保集 + fail-closed）+ 序数解析适配器 + rerank 枚举配置（缺省 off）+ 供给集成（降档跳过 = M63 联动）+ 审计 reranked 标记 + 判据同行',
+      };
+    },
+  },
 };
 
 /**

@@ -18,4 +18,9 @@ export interface RetrievalContextConfig {
    * 见 RESEARCH-2026-11G §3），质量对照经 LongMemEval 注入模式回填。
    */
   readonly rewriter?: 'off' | 'model' | undefined;
+  /**
+   * 检索精排器（M67，可选）：`model` = 守卫后候选经 ModelPort 语义精排再进预算裁剪
+   * （LLM-as-judge 序数判定，零新增依赖）；缺省 off；预算降档时跳过（M63 阶梯联动）。
+   */
+  readonly rerank?: 'off' | 'model' | undefined;
 }

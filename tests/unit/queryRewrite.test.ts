@@ -100,7 +100,7 @@ test('m66-query-rewriting: 供给集成——改写查询生效检索，审计 r
   let report: RetrievalSupplyReport | undefined;
   const supply = new RetrievalContextSupply({
     retrieval: fakeRetrieval(hits),
-    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'model' },
+    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'model', rerank: 'off' },
     estimatorOf: (text) => Math.ceil(text.length / 4),
     rewriter: new ModelQueryRewriter(fakeModel('ok')),
     audit: (r) => (report = r),
@@ -112,7 +112,7 @@ test('m66-query-rewriting: 供给集成——改写查询生效检索，审计 r
   // 无改写器：同输入不命中（fail-closed 基线对照）。
   const plain = new RetrievalContextSupply({
     retrieval: fakeRetrieval(hits),
-    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'off' },
+    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'off', rerank: 'off' },
     estimatorOf: (text) => Math.ceil(text.length / 4),
   });
   assert.equal((await plain.supply({ events: [userEvent('刚才那个文件有问题'), userEvent('修好它')] })).length, 0);

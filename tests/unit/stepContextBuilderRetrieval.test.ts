@@ -53,7 +53,7 @@ const makeBuilder = (
       ? undefined
       : new RetrievalContextSupply({
           retrieval,
-          policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'off' },
+          policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'off', rerank: 'off' },
           estimatorOf: (text) => Math.ceil(text.length / 4),
           audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
         });
@@ -110,7 +110,7 @@ test('m60-retrieval-context: 单尾消息不变量（repo-map 在位）——sys
   };
   const supply = new RetrievalContextSupply({
     retrieval: fakeRetrieval([hit('d1', 0.9, '检索片段内容')]),
-    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'off' },
+    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 500, rewriter: 'off', rerank: 'off' },
     estimatorOf: (text) => Math.ceil(text.length / 4),
     audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
   });

@@ -10,6 +10,7 @@ import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade.ts';
 import type { ContentTrustTier } from '../../contracts/ports/security/trustTier.ts';
 import type { QueryRewriterPort } from '../../contracts/ports/context/queryRewriterPort.ts';
+import type { RerankPort } from '../../contracts/ports/context/rerankPort.ts';
 import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
 import { log } from '../util/logger.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
@@ -24,6 +25,8 @@ export interface RetrievalSupplyReport {
   readonly queryChars: number;
   /** 本步查询是否被改写器重写（M66；缺省 false）。 */
   readonly rewritten: boolean;
+  /** 本步候选是否被精排器重排（M67；缺省 false；降档/关闭时 false）。 */
+  readonly reranked: boolean;
   /** 检索返回的命中数。 */
   readonly searched: number;
   /** 实际注入的片段（id + 得分；文本不落审计——正文已在事件历史里）。 */
@@ -51,6 +54,11 @@ export interface RetrievalContextSupplyOptions {
    * 缺省 undefined = 不改写（off）。失败回退由端口实现保证（fail-closed）。
    */
   readonly rewriter?: QueryRewriterPort | undefined;
+  /**
+   * 检索精排器（M67，可选）：守卫后候选语义精排再进预算裁剪；缺省 undefined = 不精排
+   * （off）。失败回退原序由端口实现保证；预算降档时调用方语义 = 跳过精排（M63 联动）。
+   */
+  readonly reranker?: RerankPort | undefined;
   /**
    * 注入守卫弱证据阈值覆盖（可选，M40/工具面同款口径）：缺省用 `ToolOutputTrust` 内置
    * `memory` 档基线（=1）。装配层透传 `config.promptInjectionGuardThresholds`，
@@ -123,8 +131,14 @@ export class RetrievalContextSupply implements RetrievalContextPort {
       // 索引——不过滤时用户刚说的话大概率占据 Top-1，白耗预算；M60 审计 JSON 行同理。
       const usable = RetrievalContextSupply.excludeEcho(hits, derived);
       const guarded = RetrievalContextSupply.dropFlagged(usable, this.options.thresholds);
+      // M67 精排（可选）：守卫后语义精排再进预算裁剪；降档时跳过（M63 阶梯联动——
+      // 降档语义是收敛预算，精排是一次模型调用，与降档方向相反）。
+      const ranked =
+        this.options.reranker === undefined || degraded
+          ? guarded.kept
+          : await this.options.reranker.rerank({ query, hits: guarded.kept });
       const clipped = RetrievalContextSupply.clipByBudget(
-        guarded.kept,
+        ranked,
         policy.maxTokens,
         this.options.estimatorOf,
       );
@@ -138,6 +152,7 @@ export class RetrievalContextSupply implements RetrievalContextPort {
         mode: policy.mode,
         queryChars: query.length,
         rewritten: rewrite.source === 'model' && query !== derived,
+        reranked: this.options.reranker !== undefined && !degraded,
         searched: hits.length,
         injected: snippets.map((snippet) => ({ sourceDocId: snippet.sourceDocId, score: snippet.score })),
         droppedByGuard: guarded.dropped,

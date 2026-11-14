@@ -20,6 +20,7 @@ interface FactoryDefaults {
   readonly maxSnippets: number;
   readonly maxTokens: number;
   readonly rewriter: 'off' | 'model';
+  readonly rerank: 'off' | 'model';
 }
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
@@ -46,12 +47,13 @@ const FACTORY = (() => {
 /** 段规格（声明式；错误文案由组合子通用模板产出，路径 `retrievalContext.*`）。 */
 const SPEC: SectionSpec = {
   name: 'retrievalContext',
-  keys: ['mode', 'maxSnippets', 'maxTokens', 'rewriter'],
+  keys: ['mode', 'maxSnippets', 'maxTokens', 'rewriter', 'rerank'],
   fields: {
     mode: { kind: 'enum', values: ['off', 'bm25'] },
     maxSnippets: { kind: 'positiveInt' },
     maxTokens: { kind: 'positiveInt' },
     rewriter: { kind: 'enum', values: ['off', 'model'] },
+    rerank: { kind: 'enum', values: ['off', 'model'] },
   },
 };
 
@@ -79,9 +81,12 @@ export class RetrievalContextConfigValidator {
     const mode = config?.mode === 'bm25' || config?.mode === 'off' ? config.mode : FACTORY.mode;
     const rewriter =
       config?.rewriter === 'model' || config?.rewriter === 'off' ? config.rewriter : FACTORY.rewriter;
+    const rerank =
+      config?.rerank === 'model' || config?.rerank === 'off' ? config.rerank : FACTORY.rerank;
     return {
       mode,
       rewriter,
+      rerank,
       maxSnippets: config?.maxSnippets ?? FACTORY.maxSnippets,
       maxTokens: config?.maxTokens ?? FACTORY.maxTokens,
     };
