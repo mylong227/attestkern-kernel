@@ -380,6 +380,7 @@
     "sandbox:canary": "node scripts/sandboxCanary.mjs --real",
     "cross:check": "node scripts/crossRepoCheck.mjs",
     "bench": "npm run build && node --expose-gc scripts/bench/run.mjs",
+    "eval:inject": "npm run build && node scripts/evalInject.mjs",
     "api:check": "node scripts/apiSurface.mjs --check",
     "boundary:check": "node scripts/boundaryCheck.mjs",
     "plan:check": "node scripts/planCheck.mjs",
