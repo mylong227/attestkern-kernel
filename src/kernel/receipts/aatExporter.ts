@@ -1,5 +1,6 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { Jcs } from './jcs.ts';
+import { randomUUID } from 'node:crypto';
+import { AatHashing } from './aatHashing.ts';
+import { AatVerifier } from './aatVerifier.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type {
@@ -14,7 +15,6 @@ import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/ca
 import type {
   AatActionType,
   AatOutcome,
-  AatProblem,
   AatRecord,
   AatRecordPhase,
   AatTrustLevel,
@@ -46,32 +46,6 @@ interface ProjectState {
 
 /** AAT 导出/复核（纯静态、无 IO）。 */
 export class AatExporter {
-  private static readonly ACTION_TYPES: ReadonlySet<string> = new Set<AatActionType>([
-    'tool_call',
-    'tool_response',
-    'decision',
-    'delegation',
-    'escalation',
-    'error',
-    'lifecycle',
-  ]);
-
-  private static readonly OUTCOMES: ReadonlySet<string> = new Set<AatOutcome>([
-    'success',
-    'failure',
-    'timeout',
-    'denied',
-    'escalated',
-  ]);
-
-  private static readonly TRUST_LEVELS: ReadonlySet<string> = new Set<AatTrustLevel>([
-    'L0',
-    'L1',
-    'L2',
-    'L3',
-    'L4',
-  ]);
-
   private constructor() {}
 
   /**
@@ -181,122 +155,7 @@ export class AatExporter {
     records: readonly AatRecord[],
     options: { readonly requirePrincipal?: boolean | undefined } = {},
   ): AatVerdict {
-    const problems: AatProblem[] = [];
-    const seen = new Set<string>();
-    const decisionIds = new Set<string>();
-    const authorizationIds = new Set<string>();
-    let priorTimestamp = Number.NEGATIVE_INFINITY;
-    for (let index = 0; index < records.length; index += 1) {
-      const record = records[index];
-      if (record === undefined) {
-        problems.push({ code: 'MISSING_FIELD', detail: `record at index ${String(index)} is missing` });
-        continue;
-      }
-      const where = record.recordId;
-      AatExporter.requireString(record.recordId, 'recordId', where, problems);
-      AatExporter.requireString(record.timestamp, 'timestamp', where, problems);
-      AatExporter.requireString(record.agentId, 'agentId', where, problems);
-      AatExporter.requireString(record.agentVersion, 'agentVersion', where, problems);
-      AatExporter.requireString(record.sessionId, 'sessionId', where, problems);
-      if (!AatExporter.ACTION_TYPES.has(record.actionType)) {
-        problems.push({
-          code: 'UNKNOWN_ACTION_TYPE',
-          recordId: where,
-          detail: `unknown actionType: ${String(record.actionType)}`,
-        });
-      }
-      if (!AatExporter.OUTCOMES.has(record.outcome)) {
-        problems.push({
-          code: 'UNKNOWN_ACTION_TYPE',
-          recordId: where,
-          detail: `unknown outcome: ${String(record.outcome)}`,
-        });
-      }
-      if (!AatExporter.TRUST_LEVELS.has(record.trustLevel)) {
-        problems.push({
-          code: 'MISSING_FIELD',
-          recordId: where,
-          detail: `unknown trustLevel: ${String(record.trustLevel)}`,
-        });
-      }
-      if (seen.has(record.recordId)) {
-        problems.push({
-          code: 'DUPLICATE_RECORD_ID',
-          recordId: where,
-          detail: 'recordId repeated',
-        });
-      }
-      seen.add(record.recordId);
-      if (record.sessionId !== records[0]?.sessionId) {
-        problems.push({
-          code: 'SESSION_MISMATCH',
-          recordId: where,
-          detail: `sessionId ${record.sessionId} != ${String(records[0]?.sessionId)}`,
-        });
-      }
-      AatExporter.verifyChain(record, index, records, problems);
-      const parsed = Date.parse(record.timestamp);
-      if (Number.isFinite(parsed)) {
-        if (parsed < priorTimestamp) {
-          problems.push({
-            code: 'TIMESTAMP_REGRESSION',
-            recordId: where,
-            detail: 'timestamp regressed',
-          });
-        }
-        priorTimestamp = parsed;
-      }
-      if (record.sequenceNumber !== undefined) {
-        if (record.sequenceNumber !== index) {
-          problems.push({
-            code: 'SEQUENCE_GAP',
-            recordId: where,
-            detail: `sequenceNumber expected ${String(index)}, got ${String(record.sequenceNumber)}`,
-          });
-        }
-      }
-      if (
-        record.actionType === 'decision' &&
-        (record.outcome === 'denied' || record.outcome === 'escalated') &&
-        record.recordPhase !== 'pre_execution'
-      ) {
-        problems.push({
-          code: 'PRE_EXECUTION_REQUIRED',
-          recordId: where,
-          detail: 'denied/escalated decision must be pre_execution',
-        });
-      }
-      if (record.actionType === 'delegation' && record.outcome === 'denied' && record.recordPhase !== 'pre_execution') {
-        problems.push({
-          code: 'PRE_EXECUTION_REQUIRED',
-          recordId: where,
-          detail: 'denied delegation must be pre_execution',
-        });
-      }
-      if (record.actionType === 'decision') decisionIds.add(record.recordId);
-      if (record.actionType === 'decision') {
-        const reused = AatExporter.authorizationReuse(record, authorizationIds);
-        if (reused !== undefined) problems.push(reused);
-      }
-      if (record.authorizationRecordId !== undefined && !decisionIds.has(record.authorizationRecordId)) {
-        problems.push({
-          code: 'CHAIN_BROKEN',
-          recordId: where,
-          detail: `authorizationRecordId ${record.authorizationRecordId} does not resolve to an earlier decision`,
-        });
-      }
-      if (options.requirePrincipal === true && record.principal === undefined) {
-        problems.push({
-          code: 'PRINCIPAL_MISSING',
-          recordId: where,
-          detail: 'principal is required',
-        });
-      }
-    }
-    const detail = records.at(-1)?.actionDetail['session_hash'];
-    const sessionHash =
-      typeof detail === 'string' ? detail : AatExporter.hashOfRecords(records);
-    return { ok: problems.length === 0, problems, sessionHash };
+    return AatVerifier.verify(records, options);
   }
 
   /**
@@ -305,7 +164,7 @@ export class AatExporter {
    * @returns 小写十六进制哈希。
    */
   public static hashOf(record: AatRecord): string {
-    return AatExporter.sha256Jcs(record);
+    return AatHashing.hashOf(record);
   }
 
   /**
@@ -314,7 +173,7 @@ export class AatExporter {
    * @returns 小写十六进制哈希。
    */
   public static hashOfRecords(records: readonly AatRecord[]): string {
-    return AatExporter.sha256Jcs(records);
+    return AatHashing.hashOfRecords(records);
   }
 
   /**
@@ -654,7 +513,7 @@ export class AatExporter {
       actionType: 'tool_call',
       actionDetail: {
         tool_name: name,
-        parameters_hash: AatExporter.sha256Jcs(payload.args ?? null),
+        parameters_hash: AatHashing.sha256Jcs(payload.args ?? null),
       },
       outcome: 'success',
       recordPhase: 'pre_execution',
@@ -678,7 +537,7 @@ export class AatExporter {
       actionType: 'tool_response',
       actionDetail: {
         tool_name: state.toolNames.get(callId) ?? 'unknown',
-        response_hash: AatExporter.sha256Jcs({
+        response_hash: AatHashing.sha256Jcs({
           ok: payload.ok === true,
           output: typeof payload.output === 'string' ? payload.output : '',
           error: typeof payload.error === 'string' ? payload.error : '',
@@ -698,98 +557,6 @@ export class AatExporter {
       return record.defaultApplied === 'allow' ? 'success' : 'denied';
     }
     return record.failClosed ? 'denied' : 'success';
-  }
-
-  /**
-   * 链完整性/父子绑定复核（genesis 与逐条 prevHash）。
-   * @param record 当前记录。
-   * @param index 下标。
-   * @param records 全部记录。
-   * @param problems 问题收集器。
-   * @returns 无返回值。
-   */
-  private static verifyChain(
-    record: AatRecord,
-    index: number,
-    records: readonly AatRecord[],
-    problems: AatProblem[],
-  ): void {
-    if (index === 0) {
-      if (record.prevHash !== null) {
-        problems.push({
-          code: 'CHAIN_BROKEN',
-          recordId: record.recordId,
-          detail: 'genesis prevHash must be null',
-        });
-      }
-      if (record.parentRecordId !== null) {
-        problems.push({
-          code: 'CHAIN_BROKEN',
-          recordId: record.recordId,
-          detail: 'genesis parentRecordId must be null',
-        });
-      }
-      return;
-    }
-    const prior = records[index - 1];
-    if (prior === undefined) return;
-    const expected = AatExporter.hashOf(prior);
-    if (record.prevHash !== expected) {
-      problems.push({
-        code: 'CHAIN_BROKEN',
-        recordId: record.recordId,
-        detail: `prevHash expected ${expected}`,
-      });
-    }
-    if (record.parentRecordId !== prior.recordId) {
-      problems.push({
-        code: 'CHAIN_BROKEN',
-        recordId: record.recordId,
-        detail: `parentRecordId expected ${prior.recordId}`,
-      });
-    }
-  }
-
-  /**
-   * 单次授权复用检查（AAT §6.4）。
-   * @param record 当前决策记录。
-   * @param seen 已出现过的 authorizationId。
-   * @returns 复用问题；首次出现返回 undefined。
-   */
-  private static authorizationReuse(
-    record: AatRecord,
-    seen: Set<string>,
-  ): AatProblem | undefined {
-    const authorizationId = record.actionDetail['authorization_id'];
-    if (typeof authorizationId !== 'string' || authorizationId === '') return undefined;
-    if (seen.has(authorizationId)) {
-      return {
-        code: 'AUTHORIZATION_REUSED',
-        recordId: record.recordId,
-        detail: `authorization ${authorizationId} reused`,
-      };
-    }
-    seen.add(authorizationId);
-    return undefined;
-  }
-
-  private static requireString(
-    value: unknown,
-    field: string,
-    recordId: string,
-    problems: AatProblem[],
-  ): void {
-    if (typeof value !== 'string' || value.length === 0) {
-      problems.push({
-        code: 'MISSING_FIELD',
-        recordId,
-        detail: `${field} is required`,
-      });
-    }
-  }
-
-  private static sha256Jcs(value: unknown): string {
-    return createHash('sha256').update(Jcs.serialize(value), 'utf8').digest('hex');
   }
 
   /**

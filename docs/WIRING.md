@@ -29,7 +29,7 @@
 两套数字并列，**不混用**：
 
 - `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,557 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,821 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行；2026-11-14 R7 上帝类拆分后复测不变（agent/configFactory 装配体逐字搬迁）；1,204 行固定偏差（口径：totalFiles 计数对齐；M55-M68 + R7 拆分新增协作者文件——finalizer/assembler/embeddingAssembly + 检索供给与语义召回等前述文件所致）。
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,821 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行；2026-11-14 R7 上帝类拆分后复测不变（agent/configFactory 装配体逐字搬迁）；1,209 行固定偏差（口径：totalFiles 计数对齐；M55–M76 与 2026-11-14 上帝类收口新增协作者文件所致）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
@@ -44,7 +44,7 @@
    **「src 内零入边」**，不排除它有独立判据；
 2. `package.json` 已无 `./*` 通配；显式 `exports` 里 324 条深路径**不承诺兼容**，
    因此「不可达」只相对**显式入口 / curated 子路径**有意义；
-3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（1,171 行固定偏差），
+3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（偏差数 = 文件总数，见 §1 头条），
    阈值按同一口径标定，跨工具比较时需减 1/文件；
 4. 字面量 `import()` 之外（拼接路径、`require`）不在图内；当前 `src` 无此类用法。
 

@@ -55,6 +55,23 @@ import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniH
 // AgentResult 契约已上移至 ports/agent.ts（端口契约），此处 re-export 以保公开 API 稳定。
 export type { AgentResult };
 
+/** 回合主体执行的输入（把 continueSession 的局部依赖收敛成对象，避免长参数表）。 */
+interface SessionTurnInput {
+  readonly sessionId: string;
+  readonly recorder: SessionRecorder;
+  readonly eventLog: AppendOnlyEventLog;
+  readonly effort: ReasoningEffort | undefined;
+  readonly policySnapshotHash: string;
+  readonly effectJournal?: EffectJournal | undefined;
+  readonly authorizationLedger?: AuthorizationLedger | undefined;
+}
+
+/** 回合主体的结果面（persisted 口径 = 最终数据是否完整落盘）。 */
+interface SessionTurnFinish {
+  readonly outcome: TurnOutcome;
+  readonly persistenceError: string | undefined;
+}
+
 /**
  * @beta
  * Agent：事件溯源式回合执行器（模型 → 工具 → 审批 → 沙箱 → 回灌 → 收敛）。
@@ -436,86 +453,19 @@ export class Agent implements AgentPort {
         effectivePrompt,
       );
       // V2：会话级取消令牌（贯穿模型请求 fetch）+ 增量持久化器（write-behind）+ 回卷回调，按 sessionId 登记。
-      let outcome: TurnOutcome;
-      let persistedAt = 0;
-      /** 本回合最后一次落盘失败原因（P1-19：fail-soft 不得静默）。 */
-      let persistenceError: string | undefined;
-      /**
-       * 2026-11-10 审计：`open()` 会登记三处进程级资源（liveEventSources / rewind / running），
-       * 而 `buildTurnRunner` 可能调用**注入端口**（`completionGateFactory` 等）抛错。旧实现把
-       * open + build 放在 try 之外 ⇒ 抛错时三处登记永不注销：会话在本进程内永久「已有回合在跑」
-       * （再也不能 resume），且 `liveEventSources` 的闭包钉住整份事件数组。现在两者都进 try，
-       * finally 统一走 `sessions.finish` 收尾（open 自身也已做成事务式，见 `AgentSessionRuntime`）。
-       */
-      let opened: ReturnType<AgentSessionRuntime['open']> | undefined;
-      try {
-        opened = this.sessions.open(sessionId, recorder, eventLog);
-        // 信息保全：本回合的历史文档不参与检索索引淘汰（会话结束才释放）。
-        this.runtime.retrieval.retainSession?.(sessionId);
-        const runner = this.buildTurnRunner(
-          recorder,
-          opened.entry.cancel,
-          opened.entry.persister,
-          effort,
-          policySnapshotHash,
-          effectJournal,
-          authorizationLedger,
-        );
-        opened.bindRunner(runner);
-        outcome = await runner.run({
-          sessionId,
-          workspaceRoot: this.runtime.config.workspaceRoot,
-          // 2026-11-12 审计 P1：回合级取消断言此前是死代码——context.signal 从未被接线，
-          // signal 忽略型（本地/mock）模型的回合在 Stop 后照常产出「完成」结果。
-          // 现在把会话令牌的 AbortSignal 传入回合上下文，回合起点/步边界的 assertNotAborted 生效。
-          signal: opened.entry.cancel.toAbortSignal(),
-          ...(this.runtime.config.delegation !== undefined
-            ? { delegation: this.runtime.config.delegation }
-            : {}),
-          ...(this.runtime.config.delegationSigner !== undefined
-            ? { delegationSigner: this.runtime.config.delegationSigner }
-            : {}),
-          ...(this.delegationUsage !== undefined
-            ? { delegationUsage: this.delegationUsage }
-            : {}),
-          ...(this.runtime.config.delegationTrust !== undefined
-            ? { delegationTrust: this.runtime.config.delegationTrust }
-            : {}),
-          ...(this.runtime.config.delegationRevocations !== undefined
-            ? { delegationRevocations: this.runtime.config.delegationRevocations }
-            : {}),
-        });
-        // M64/M65：读数入账 + 缓存守卫判定收进回合收尾协作者
-        // （截断/预算熔断的正常返回同样记录——观测面不做成功偏采样）。
-        this.finalizer.recordCacheReadout(runner.contextReadoutOf);
-      } catch (error) {
-        // 回合失败必须留痕（语义见 AgentTurnFinalizer.noteTurnFailure）；异常本身仍按原语义向上抛。
-        // open 之前的失败没有取消令牌，也就没有「回合」可留痕。
-        if (opened !== undefined) {
-          AgentTurnFinalizer.noteTurnFailure(sessionId, recorder, opened.entry.cancel, error);
-        }
-        throw error;
-      } finally {
-        // 回合收尾横切面（落盘反登记 / 长时程进度 / 插话释放 / 检索保全释放 / 读数入账）
-        // 收进 AgentTurnFinalizer——此处只保留结果面（persistedAt / persistenceError）。
-        const finishResult = await this.finalizer.finalize({
-          sessionId,
-          recorder,
-          eventLog,
-          opened,
-        });
-        if (finishResult !== undefined) {
-          persistedAt = finishResult.persistedAt;
-          persistenceError = finishResult.error;
-        }
-      }
-      // P1 进化闭环（可选、零破坏）：任务完成后若注入了 evolution 且 autoRun 开启，
-      // 在 fail-closed 门禁下跑一轮 发现→评估→晋升。异常不影响主任务（fail-closed）。
-      await this.finalizer.runEvolutionIfEnabled(sessionId);
-      // 仅当收尾阶段（evolution/spark）又产生了新事件时才回写，避免长会话重复全量落盘。
-      if (eventLog.size() !== persistedAt) {
-        persistenceError = await this.sessions.save(sessionId, eventLog.all());
-      }
+      // 回合主体（open → run → finalize → 进化闭环 → 收尾保存）收进 runSessionTurn，
+      // 让本方法只保留「开场 → 跑回合 → 结果面」三段，避免单方法越过行数预算。
+      const finished = await this.runSessionTurn({
+        sessionId,
+        recorder,
+        eventLog,
+        effort,
+        policySnapshotHash,
+        ...(effectJournal !== undefined ? { effectJournal } : {}),
+        ...(authorizationLedger !== undefined ? { authorizationLedger } : {}),
+      });
+      const outcome = finished.outcome;
+      const persistenceError = finished.persistenceError;
       log.info('session.end', {
         sessionId,
         steps: outcome.steps,
@@ -531,6 +481,103 @@ export class Agent implements AgentPort {
         ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),
       });
     }).finally(releaseSlot);
+  }
+
+  /**
+   * 回合主体：open → build → run → finalize → 进化闭环 → 收尾保存。
+   *
+   * 从 `continueSession` 抽出（2026-11-14 上帝类收口：单方法行数回到预算内）。
+   * 行为逐字保留——尤其是 2026-11-10 审计的「open 与 build 都进 try、finally 统一 finish」
+   * 与「evolution 之后再按事件增量决定是否回写」两条。
+   * @param input 会话/记录器/回合参数与可选副作用日志。
+   * @returns 回合产出与最终落盘结论。
+   */
+  private async runSessionTurn(input: SessionTurnInput): Promise<SessionTurnFinish> {
+    let outcome: TurnOutcome | undefined;
+    let persistedAt = 0;
+    /** 本回合最后一次落盘失败原因（P1-19：fail-soft 不得静默）。 */
+    let persistenceError: string | undefined;
+    /**
+     * 2026-11-10 审计：`open()` 会登记三处进程级资源（liveEventSources / rewind / running），
+     * 而 `buildTurnRunner` 可能调用**注入端口**（`completionGateFactory` 等）抛错。旧实现把
+     * open + build 放在 try 之外 ⇒ 抛错时三处登记永不注销：会话在本进程内永久「已有回合在跑」
+     * （再也不能 resume），且 `liveEventSources` 的闭包钉住整份事件数组。现在两者都进 try，
+     * finally 统一走 `sessions.finish` 收尾（open 自身也已做成事务式，见 `AgentSessionRuntime`）。
+     */
+    let opened: ReturnType<AgentSessionRuntime['open']> | undefined;
+    try {
+      opened = this.sessions.open(input.sessionId, input.recorder, input.eventLog);
+      // 信息保全：本回合的历史文档不参与检索索引淘汰（会话结束才释放）。
+      this.runtime.retrieval.retainSession?.(input.sessionId);
+      const runner = this.buildTurnRunner(
+        input.recorder,
+        opened.entry.cancel,
+        opened.entry.persister,
+        input.effort,
+        input.policySnapshotHash,
+        input.effectJournal,
+        input.authorizationLedger,
+      );
+      opened.bindRunner(runner);
+      outcome = await runner.run({
+        sessionId: input.sessionId,
+        workspaceRoot: this.runtime.config.workspaceRoot,
+        // 2026-11-12 审计 P1：回合级取消断言此前是死代码——context.signal 从未被接线，
+        // signal 忽略型（本地/mock）模型的回合在 Stop 后照常产出「完成」结果。
+        // 现在把会话令牌的 AbortSignal 传入回合上下文，回合起点/步边界的 assertNotAborted 生效。
+        signal: opened.entry.cancel.toAbortSignal(),
+        ...(this.runtime.config.delegation !== undefined
+          ? { delegation: this.runtime.config.delegation }
+          : {}),
+        ...(this.runtime.config.delegationSigner !== undefined
+          ? { delegationSigner: this.runtime.config.delegationSigner }
+          : {}),
+        ...(this.delegationUsage !== undefined
+          ? { delegationUsage: this.delegationUsage }
+          : {}),
+        ...(this.runtime.config.delegationTrust !== undefined
+          ? { delegationTrust: this.runtime.config.delegationTrust }
+          : {}),
+        ...(this.runtime.config.delegationRevocations !== undefined
+          ? { delegationRevocations: this.runtime.config.delegationRevocations }
+          : {}),
+      });
+      // M64/M65：读数入账 + 缓存守卫判定收进回合收尾协作者
+      // （截断/预算熔断的正常返回同样记录——观测面不做成功偏采样）。
+      this.finalizer.recordCacheReadout(runner.contextReadoutOf);
+    } catch (error) {
+      // 回合失败必须留痕（语义见 AgentTurnFinalizer.noteTurnFailure）；异常本身仍按原语义向上抛。
+      // open 之前的失败没有取消令牌，也就没有「回合」可留痕。
+      if (opened !== undefined) {
+        AgentTurnFinalizer.noteTurnFailure(input.sessionId, input.recorder, opened.entry.cancel, error);
+      }
+      throw error;
+    } finally {
+      // 回合收尾横切面（落盘反登记 / 长时程进度 / 插话释放 / 检索保全释放 / 读数入账）
+      // 收进 AgentTurnFinalizer——此处只保留结果面（persistedAt / persistenceError）。
+      const finishResult = await this.finalizer.finalize({
+        sessionId: input.sessionId,
+        recorder: input.recorder,
+        eventLog: input.eventLog,
+        opened,
+      });
+      if (finishResult !== undefined) {
+        persistedAt = finishResult.persistedAt;
+        persistenceError = finishResult.error;
+      }
+    }
+    // P1 进化闭环（可选、零破坏）：任务完成后若注入了 evolution 且 autoRun 开启，
+    // 在 fail-closed 门禁下跑一轮 发现→评估→晋升。异常不影响主任务（fail-closed）。
+    await this.finalizer.runEvolutionIfEnabled(input.sessionId);
+    // 仅当收尾阶段（evolution/spark）又产生了新事件时才回写，避免长会话重复全量落盘。
+    if (input.eventLog.size() !== persistedAt) {
+      persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all());
+    }
+    if (outcome === undefined) {
+      // 不可达：runner.run 正常返回必有 outcome；异常路径已在上方重抛。
+      throw new Error('AGENT_TURN_OUTCOME_MISSING');
+    }
+    return { outcome, persistenceError };
   }
 
   /**
