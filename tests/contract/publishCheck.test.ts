@@ -1,0 +1,135 @@
+/**
+ * `PublishCheck` 的判据（2026-11-15，R3 辅助）：把 `npm publish` 的 401/404 拆成可执行的前置条件。
+ *
+ * 用注入的 fetch / auth 证明四类事实：token 有效且版本未发布 ⇒ 绿；registry 回 401 ⇒ 红且
+ * 如实报 HTTP 状态；publishConfig 未钉 public/alpha ⇒ 红；同名版本已存在 ⇒ 红。测试不触网。
+ */
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { test } from 'vitest';
+
+import { GateScriptLoader } from '../unit/gateScriptLoader.ts';
+
+const REPO = fileURLToPath(new URL('../..', import.meta.url));
+
+interface FetchResponse {
+  status: number;
+  json: () => Promise<unknown>;
+}
+
+interface PublishCheckLike {
+  evaluate(
+    root: string,
+    options?: {
+      auth?: { registry: string; token: string | null };
+      fetchImpl?: (url: string, init?: { headers?: Record<string, string> }) => Promise<FetchResponse>;
+    },
+  ): Promise<{
+    ok: boolean;
+    problems: string[];
+    facts: { name: string; version: string; whoami: string | null; published: string | null };
+  }>;
+}
+
+const loadCheck = async (): Promise<PublishCheckLike> => {
+  const module = await GateScriptLoader.load<{ PublishCheck: PublishCheckLike }>(
+    REPO,
+    'scripts/publishCheck.mjs',
+  );
+  return module.PublishCheck;
+};
+
+/** 夹具：一个 publishConfig 齐全的项目根。 */
+const fixture = (pkg: Record<string, unknown>): string => {
+  const root = mkdtempSync(join(tmpdir(), 'omni-publish-check-'));
+  writeFileSync(join(root, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
+  return root;
+};
+
+const AUTH = { registry: 'https://registry.test', token: 'npm_test_token' };
+
+/** 最小 fetch 桩：whoami 与 package 文档各一条响应。 */
+const fakeFetch =
+  (whoami: FetchResponse, pkg: FetchResponse) =>
+  async (url: string): Promise<FetchResponse> =>
+    url.endsWith('/-/whoami') ? whoami : pkg;
+
+const GOOD_PKG = {
+  name: '@omniharness/kernel',
+  version: '0.1.0-alpha.19',
+  publishConfig: { access: 'public', tag: 'alpha' },
+  scripts: { prepack: 'npm run build && node scripts/exportsClosure.mjs' },
+};
+
+test('PublishCheck：token 有效 + 未发布 ⇒ 绿；401 / 配置缺失 / 版本已存在 ⇒ 红', async () => {
+  const check = await loadCheck();
+
+  const fresh = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(fresh, {
+      auth: AUTH,
+      fetchImpl: fakeFetch(
+        { status: 200, json: async () => ({ username: 'mylong227' }) },
+        { status: 404, json: async () => ({}) },
+      ),
+    });
+    assert.equal(result.ok, true, `应通过：${result.problems.join(' / ')}`);
+    assert.equal(result.facts.whoami, 'mylong227');
+    assert.equal(result.facts.published, null);
+  } finally {
+    rmSync(fresh, { recursive: true, force: true });
+  }
+
+  const unauthorized = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(unauthorized, {
+      auth: AUTH,
+      fetchImpl: fakeFetch(
+        { status: 401, json: async () => ({}) },
+        { status: 404, json: async () => ({}) },
+      ),
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('HTTP 401')));
+  } finally {
+    rmSync(unauthorized, { recursive: true, force: true });
+  }
+
+  const configless = fixture({
+    name: '@omniharness/kernel',
+    version: '0.1.0-alpha.19',
+    scripts: { prepack: 'npm run build' },
+  });
+  try {
+    const result = await check.evaluate(configless, {
+      auth: AUTH,
+      fetchImpl: fakeFetch(
+        { status: 200, json: async () => ({ username: 'mylong227' }) },
+        { status: 404, json: async () => ({}) },
+      ),
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('publishConfig.access')));
+    assert.ok(result.problems.some((problem) => problem.includes('publishConfig.tag')));
+  } finally {
+    rmSync(configless, { recursive: true, force: true });
+  }
+
+  const alreadyPublished = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(alreadyPublished, {
+      auth: AUTH,
+      fetchImpl: fakeFetch(
+        { status: 200, json: async () => ({ username: 'mylong227' }) },
+        { status: 200, json: async () => ({ versions: { '0.1.0-alpha.19': {} } }) },
+      ),
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('已存在')));
+  } finally {
+    rmSync(alreadyPublished, { recursive: true, force: true });
+  }
+});

@@ -21,7 +21,7 @@
 | ID | 事项 | 现状 | 解除条件 / 命令 | 证据 |
 | -- | ---- | ---- | --------------- | ---- |
 | R1 | 检索对照**真实模型**数字回填 | **2026-11-14 已回填**（`deepseek-v4-flash`，20 case × 四组）：recall@k 与 MRR 四组均 1.000——池对 BM25 饱和，机制闭环（`modelCalls` 0/20/20/40）已证；质量结论仍待有区分度数据集（N10） | 换有区分度的检索数据集后重跑：`DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --out .tmp/eval-deepseek.json`，数字进 §7.3 | [RESEARCH-2026-11G.md §7.3](RESEARCH-2026-11G.md)、[evalInject.mjs](../scripts/evalInject.mjs) |
-| R3 | `npm publish --tag alpha` | 发布「就绪」但未执行：2026-11-14 实试 `npm publish --tag alpha`，打包成功（3.9 MB / 3,671 文件）但上传被拒——`npm whoami` 401，PUT 返回 404（`@omniharness/kernel` 不在 registry，token 失效或无 `@omniharness` scope 的发布权限） | 签发有 `@omniharness` scope publish 权限的 npm token（必要时先创建 scope/组织）后重跑一条命令（`publishConfig` 已钉 `access: public` + `tag: alpha`） | [ROADMAP.md §7](ROADMAP.md) |
+| R3 | `npm publish --tag alpha` | 发布「就绪」但未执行：2026-11-14 实试 `npm publish --tag alpha`，打包成功（3.9 MB / 3,671 文件）但上传被拒——`npm whoami` 401，PUT 返回 404（`@omniharness/kernel` 不在 registry，token 失效或无 `@omniharness` scope 的发布权限）。2026-11-15 加 `npm run publish:check` 前置自检：直连 registry 验 token，当前如实报 HTTP 401 | 签发有 `@omniharness` scope publish 权限的 npm token（必要时先创建 scope/组织）→ `npm run publish:check` 转绿 → `npm publish --tag alpha` | [ROADMAP.md §7](ROADMAP.md) |
 | R4 | D90（2027-02-01）≥1 个外部安装/使用反馈 | 0（尚未发布到 npm） | 发布 + 外部消费者实际安装/开 issue | [ROADMAP.md §2](ROADMAP.md) |
 
 > 纪律：R1 的数字**没有回执不进文档**；不许用 mock 数字冒充真实模型质量（脚本已 fail-closed）。

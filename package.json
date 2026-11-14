@@ -387,6 +387,7 @@
     "api:check": "node scripts/apiSurface.mjs --check",
     "boundary:check": "node scripts/boundaryCheck.mjs",
     "plan:check": "node scripts/planCheck.mjs",
+    "publish:check": "node scripts/publishCheck.mjs",
     "view:check": "node scripts/workbenchViewCheck.mjs",
     "wiring:check": "node scripts/wiringCheck.mjs",
     "arch:check": "node scripts/archCheck.mjs",
