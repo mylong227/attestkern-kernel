@@ -62,7 +62,7 @@
 
 ## 0.1.0-alpha.17 — 2026-11-11（复核闭环补丁：27 条发现全闭环 + 判据缺口清零，未 npm publish）
 
-> 详见 [docs/AUDIT-2026-11-11-R2.md](docs/AUDIT-2026-11-11-R2.md)。本版不改变公共导出名
+> 详见 `docs/AUDIT-2026-11-11-R2.md`。本版不改变公共导出名
 > （cross-repo 承诺面仍 1,185），只改行为正确性、端口签名与判据；应用侧需按
 > `kernel:vendor` 重新 vendor（端口签名变化见下）。
 
@@ -78,7 +78,7 @@
 
 ### Fixed（全分区独立复核第二轮——剩余 14 条全部闭环）
 
-> 台账见 [docs/AUDIT-2026-11-11-R2.md](docs/AUDIT-2026-11-11-R2.md)。
+> 台账见 `docs/AUDIT-2026-11-11-R2.md`。
 
 - **P1 会话隔离三件套**：`ToolGatePort.setApprovalObserver` 改为按会话注册（共享门禁不再把 A 的
   审批证据写进 B 的审计链）；`TurnDiffTrackerPort` 全部方法带 `sessionId`（并发会话不再互相
@@ -115,7 +115,7 @@
 
 ## 0.1.0-alpha.16 — 2026-11-08（巡检闭环：AG-UI 公开 / 协议判据 / 账实收敛，未 npm publish）
 
-> 详见 [docs/AUDIT-2026-11-08-CLOSURE.md](docs/AUDIT-2026-11-08-CLOSURE.md)。
+> 详见 `docs/AUDIT-2026-11-08-CLOSURE.md`。
 
 ### Added（2026-11-11：M45 校准自主性 / M46 GK 严格界 / M47 共形决策自证——能力升级，同版未发布）
 
@@ -127,7 +127,7 @@
   `calibratedAutonomy`（缺省 off，`defaults/kernel/calibratedAutonomy.json` 出厂 α 预算），
   `capabilities().securityPosture.calibratedAutonomy` 如实报告。判据
   `tests/property/conformalRisk.property.test.ts`（公式对拍 / α 单调 / MC 有效性 / fail-closed）
-  + `tests/unit/calibratedAutonomy.test.ts`（5 例）；设计底稿 [docs/RESEARCH-2026-11E.md](docs/RESEARCH-2026-11E.md)。
+  + `tests/unit/calibratedAutonomy.test.ts`（5 例）；设计底稿 `docs/RESEARCH-2026-11E.md`。
 - **M46 GK01 全量分位数草图**：`quantileSketch.ts` 从工程变体升级为严格实现——摆动余量插入
   维持 `max(g+Δ) ≤ 2εn` 不变式、摊销压缩、严格查询；**任意流任意查询秩误差 ≤ ⌊εn⌋**
   （此前实测最坏 0.18n 且不声称界）。merge 被属性判据证伪（g 是秩空间记账非样本数），
@@ -141,7 +141,7 @@
   单元、重算单类/全类摘要、τ̂、riskScore（10 个机读问题码）；`exportAat` 结构 + 语义双复核
   （fail-closed）。判据 `tests/unit/conformalAat.test.ts`（7 例）+
   `tests/property/conformalAat.property.test.ts`（2 属性）+
-  `tests/contract/conformalAatWiring.test.ts`（一次接入导出重算）；设计 [docs/M47-CONFORMAL-AAT.md](docs/M47-CONFORMAL-AAT.md)。
+  `tests/contract/conformalAatWiring.test.ts`（一次接入导出重算）；设计 `docs/M47-CONFORMAL-AAT.md`。
 - **M45/M46 配套审计修复**：授权台账过期重签不再破坏重放（seenIds 单口径）；ProvenanceIssuer
   签名域改走 Jcs（JCS 化通道往返后验签不再必挂）；AuditPacks 逐条核对 issuer 标签
   （`ISSUER_MISMATCH`）；任务断言缺省 ±5 分钟新鲜度窗；ReceiptPolicy 透传 TSA 信任输入；
@@ -239,7 +239,7 @@
   标签改由宿主注入 `ProjectSessionLabels`。判据：`kernelTexts.test.ts` 全仓扫描
   **1,122 文件 / 0 残留**（`src/**` 已无任何中文字符串字面量）；`reportTexts` /
   `toolExposureLexicon` / `toolResultTexts` 渲染逐字。复审口径见
-  [docs/AUDIT-2026-11-08-TEXTS.md](docs/AUDIT-2026-11-08-TEXTS.md)。
+  `docs/AUDIT-2026-11-08-TEXTS.md`。
 - **上帝类重构（两轮，闭环到 0 超预算）**：`ContextCompactor`→`CompactionStateCodec`（825→704 行、
   21→16 方法）；`ConfigError`→`ConfigFieldGuard` + `configFieldSpecs`（23→12 方法）；
   `LongHorizonProtocol`→`LongHorizonStateStore`（25→16）；`Rfc3161Verifier`→`Rfc3161TokenParser` +
@@ -251,7 +251,7 @@
   压缩标记收敛到 `contracts/ports/context/compactionMarker.ts` 单一来源；AST 去重
   `String(String(x))` 361 处 / 117 文件。`npm run god:report -- --check`：**744 类 0 超预算**
   （唯一白名单是纯文案 facade `HarnessTexts`），见
-  [docs/AUDIT-2026-11-09-GOD-CLASSES.md](docs/AUDIT-2026-11-09-GOD-CLASSES.md)。
+  `docs/AUDIT-2026-11-09-GOD-CLASSES.md`。
 
 ### Fixed
 
@@ -261,7 +261,7 @@
 - **README 沙箱措辞**：明确「非 strict 落 `PolicySandbox` + warn，`OMNI_SANDBOX_STRICT=1` 才启动失败」，
   不再让读者把缺省读成 OS 级隔离。
 
-### Fixed（2026-11-10 全量复核与内存审计，详见 [docs/AUDIT-2026-11-10.md](docs/AUDIT-2026-11-10.md)）
+### Fixed（2026-11-10 全量复核与内存审计，详见 `docs/AUDIT-2026-11-10.md`）
 
 - **P0 `run_code` 恒失败**：补齐缺失的 Worker 入口 `codeSandboxWorker`（call/log/console 协议 +
   双层日志/输出预算）；`tests/unit/codeInterpreter.test.ts` 真跑程序与工具桥。
@@ -680,7 +680,7 @@
   dist 产物；应用侧（kernel:check）实际导入必须 ⊆ 显式清单——内核删条目 / 应用新消费
   未列条目，都在 install/CI 期红。
 - 兼容性：直接深路径消费本就不承诺兼容（alpha 纪律）；已知消费者仅本应用，已全量
-  回归验证。设计见 [RESEARCH-2026-11C.md](docs/RESEARCH-2026-11C.md)（Phase 3 生成器
+  回归验证。设计见 `docs/RESEARCH-2026-11C.md`（Phase 3 生成器
   解析源对齐仍 open）。
 
 ## 0.1.0-alpha.8 — 2026-11-07
@@ -986,8 +986,8 @@
 
 ## 0.1.0-alpha.5 — 2026-11-04
 
-> 执行 [PLAN-2026-11.md](docs/PLAN-2026-11.md)：M4 切片 → M5 立信 → M6 通电。
-> 依据 [AUDIT-2026-11.md](docs/AUDIT-2026-11.md) 的盘点事实。完整归档：git tag `attic/2026-11-03`。
+> 执行 `docs/PLAN-2026-11.md`：M4 切片 → M5 立信 → M6 通电。
+> 依据 `docs/AUDIT-2026-11.md` 的盘点事实。完整归档：git tag `attic/2026-11-03`。
 
 ### Added（M5 立信）
 

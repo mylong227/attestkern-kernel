@@ -36,8 +36,15 @@ const loadGate = async (): Promise<DocCountsCheckLike> => {
   return module.DocCountsCheck;
 };
 
+/** 夹具的 BOUNDARY 缺省内容：测试声明与三行层行数（夹具无 src，故三层都是 0.0K）。 */
+const BOUNDARY_OK =
+  '| 测试 | ✅ 2 文件 / 3 用例全绿 | `npm test` |\n' +
+  '| `src/contracts` | 0.0K | 契约 |\n' +
+  '| `src/kernel` | 0.0K | 内核 |\n' +
+  '| `src/protocols` | 0.0K | 协议 |\n';
+
 /** 夹具：2 个 .test.ts / 3 条 test( 或 it( 声明。 */
-const fixture = (readme: string): string => {
+const fixture = (readme: string, boundary: string | null = BOUNDARY_OK): string => {
   const root = mkdtempSync(join(tmpdir(), 'omni-doc-counts-'));
   mkdirSync(join(root, 'tests', 'unit'), { recursive: true });
   writeFileSync(
@@ -46,6 +53,10 @@ const fixture = (readme: string): string => {
   );
   writeFileSync(join(root, 'tests', 'unit', 'b.test.ts'), "test('c', () => {});\n");
   writeFileSync(join(root, 'README.md'), readme);
+  if (boundary !== null) {
+    mkdirSync(join(root, 'docs'), { recursive: true });
+    writeFileSync(join(root, 'docs', 'BOUNDARY.md'), boundary);
+  }
   return root;
 };
 
@@ -114,6 +125,51 @@ test('DocCountsCheck：README 声明一致 ⇒ 绿；文件数漂移 / 用例数
     assert.equal(result.ok, false, '无声明也必须红（fail-closed）');
   } finally {
     rmSync(silent, { recursive: true, force: true });
+  }
+});
+
+test('DocCountsCheck：BOUNDARY 的测试计数与三行层行数同样可证伪', async () => {
+  const gate = await loadGate();
+  const readme = '`npm test` 当前 **2 文件 / 3 用例**。\n';
+
+  // 测试计数漂移：BOUNDARY 写 1 文件（实际 2）⇒ 红且点名文档。
+  const staleTest = fixture(readme, BOUNDARY_OK.replace('2 文件 / 3 用例', '1 文件 / 3 用例'));
+  try {
+    const result = gate.evaluate(staleTest);
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('docs/BOUNDARY.md')));
+  } finally {
+    rmSync(staleTest, { recursive: true, force: true });
+  }
+
+  // 层行数漂移：声明 9.9K，夹具实际 0.0K ⇒ 红。
+  const staleLines = fixture(readme, BOUNDARY_OK.replace('| `src/kernel` | 0.0K | 内核 |', '| `src/kernel` | 9.9K | 内核 |'));
+  try {
+    const result = gate.evaluate(staleLines);
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('实测 0.0K')));
+  } finally {
+    rmSync(staleLines, { recursive: true, force: true });
+  }
+
+  // 缺行：三层必须齐全（删一行即红，防止「删掉数字绕过门禁」）。
+  const missingRow = fixture(readme, BOUNDARY_OK.replace('| `src/protocols` | 0.0K | 协议 |\n', ''));
+  try {
+    const result = gate.evaluate(missingRow);
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('缺少 `src/protocols`')));
+  } finally {
+    rmSync(missingRow, { recursive: true, force: true });
+  }
+
+  // 整个 BOUNDARY 缺失：fail-closed（「读不到」不等于「一致」）。
+  const noBoundary = fixture(readme, null);
+  try {
+    const result = gate.evaluate(noBoundary);
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('缺少 docs/BOUNDARY.md')));
+  } finally {
+    rmSync(noBoundary, { recursive: true, force: true });
   }
 });
 
