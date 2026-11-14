@@ -1,9 +1,9 @@
 /**
  * `semanticRecall` 配置段严格校验（M61，fail-closed）。
  *
- * 与 `retrievalContextConfigValidator` 同形：独立类 + `configError` 注册项；返回**错误消息
- * 字符串**（合法则 undefined）。`requested` 是「是否应构造嵌入适配器」的**单一真源**——
- * 配置层（`ConfigFactory.buildEmbeddingPort`）与诊断层（`KernelSentinel` / `capabilities`）
+ * 校验逻辑收敛到 {@link ConfigSectionGuard}（P2-7：段校验器家族去重——规格即数据）；
+ * 本类保留三件事：段规格、`configError` 注册项、`requested` 单一真源——装配层
+ * （`ConfigFactory.buildEmbeddingPort`）与诊断层（`KernelSentinel` / `capabilities`）
  * 共用同一判定，杜绝「装配开、诊断报 off」的双口径。
  */
 
@@ -11,10 +11,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { FileConfig } from './configFile.ts';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
+import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
-
-/** 段允许的 key 全集。 */
-const KNOWN_SECTION_KEYS: ReadonlySet<string> = new Set(['mode']);
 
 /** 出厂缺省（defaults/kernel/semantic-recall.json 的形状）。 */
 interface FactoryDefaults {
@@ -34,6 +32,13 @@ const FACTORY = (() => {
   return raw as FactoryDefaults;
 })();
 
+/** 段规格（声明式；错误文案由组合子通用模板产出，路径 `semanticRecall.*`）。 */
+const SPEC: SectionSpec = {
+  name: 'semanticRecall',
+  keys: ['mode'],
+  fields: { mode: { kind: 'enum', values: ['off', 'on'] } },
+};
+
 /** 语义召回配置校验器（无状态，可并发复用）。 */
 export class SemanticRecallConfigValidator {
   private constructor() {}
@@ -44,27 +49,7 @@ export class SemanticRecallConfigValidator {
    * @returns 首个错误消息；全部合法时 undefined。
    */
   public static validate(cfg: FileConfig): string | undefined {
-    const raw = (cfg as Record<string, unknown>).semanticRecall;
-    if (raw === undefined) return undefined;
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return KernelTexts.get('semanticRecallConfigValidator.validate.result.1');
-    }
-    const section = raw as Record<string, unknown>;
-    for (const key of Object.keys(section)) {
-      if (!KNOWN_SECTION_KEYS.has(key)) {
-        return KernelTexts.get('semanticRecallConfigValidator.validate.result.2', {
-          arg0: key,
-          arg1: [...KNOWN_SECTION_KEYS].join(' / '),
-        });
-      }
-    }
-    if (
-      section['mode'] !== undefined &&
-      (typeof section['mode'] !== 'string' || (section['mode'] !== 'off' && section['mode'] !== 'on'))
-    ) {
-      return KernelTexts.get('semanticRecallConfigValidator.validate.result.3');
-    }
-    return undefined;
+    return ConfigSectionGuard.validate(SPEC, (cfg as Record<string, unknown>).semanticRecall);
   }
 
   /**

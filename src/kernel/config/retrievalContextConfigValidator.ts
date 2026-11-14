@@ -1,9 +1,9 @@
 /**
  * `retrievalContext` 配置段严格校验（M60，fail-closed）。
  *
- * 与 `calibratedAutonomyConfigValidator` 同形：独立类 + `configError` 注册项；返回**错误消息
- * 字符串**（合法则 undefined）而非抛 `ConfigError`，从根上避免循环依赖。
- * 校验与运行时解析**同源**（`resolve` 静态方法同处一类）：配置层说合法、运行时必须同样合法。
+ * 校验逻辑收敛到 {@link ConfigSectionGuard}（P2-7：段校验器家族去重——规格即数据）；
+ * 本类保留段规格、`configError` 注册项与 `resolve`（校验与解析同源：配置层说合法、
+ * 运行时必须同样合法）。
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -11,13 +11,8 @@ import { fileURLToPath } from 'node:url';
 import type { FileConfig } from './configFile.ts';
 import type { RetrievalContextConfig } from '../../contracts/ports/config/retrievalContextConfig.ts';
 import type { RetrievalContextPolicy } from '../../contracts/ports/context/retrievalContextPort.ts';
+import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
-
-/** 段允许的 key 全集。 */
-const KNOWN_SECTION_KEYS: ReadonlySet<string> = new Set(['mode', 'maxSnippets', 'maxTokens']);
-
-/** mode 合法值（与契约字面量一一对应）。 */
-const KNOWN_MODES: ReadonlySet<string> = new Set(['off', 'bm25']);
 
 /** 出厂缺省（defaults/kernel/retrieval-context.json 的形状）。 */
 interface FactoryDefaults {
@@ -47,6 +42,17 @@ const FACTORY = (() => {
   return raw as FactoryDefaults;
 })();
 
+/** 段规格（声明式；错误文案由组合子通用模板产出，路径 `retrievalContext.*`）。 */
+const SPEC: SectionSpec = {
+  name: 'retrievalContext',
+  keys: ['mode', 'maxSnippets', 'maxTokens'],
+  fields: {
+    mode: { kind: 'enum', values: ['off', 'bm25'] },
+    maxSnippets: { kind: 'positiveInt' },
+    maxTokens: { kind: 'positiveInt' },
+  },
+};
+
 /** 检索供给配置校验器（无状态，可并发复用）。 */
 export class RetrievalContextConfigValidator {
   private constructor() {}
@@ -57,33 +63,7 @@ export class RetrievalContextConfigValidator {
    * @returns 首个错误消息；全部合法时 undefined。
    */
   public static validate(cfg: FileConfig): string | undefined {
-    const raw = (cfg as Record<string, unknown>).retrievalContext;
-    if (raw === undefined) return undefined;
-    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return KernelTexts.get('retrievalContextConfigValidator.validate.result.1');
-    }
-    const section = raw as Record<string, unknown>;
-    for (const key of Object.keys(section)) {
-      if (!KNOWN_SECTION_KEYS.has(key)) {
-        return KernelTexts.get('retrievalContextConfigValidator.validate.result.2', {
-          arg0: key,
-          arg1: [...KNOWN_SECTION_KEYS].join(' / '),
-        });
-      }
-    }
-    if (
-      section['mode'] !== undefined &&
-      (typeof section['mode'] !== 'string' || !KNOWN_MODES.has(section['mode']))
-    ) {
-      return KernelTexts.get('retrievalContextConfigValidator.validate.result.3');
-    }
-    for (const key of ['maxSnippets', 'maxTokens'] as const) {
-      const value = section[key];
-      if (value !== undefined && (typeof value !== 'number' || !Number.isInteger(value) || value < 1)) {
-        return KernelTexts.get('retrievalContextConfigValidator.validate.result.4', { arg0: key });
-      }
-    }
-    return undefined;
+    return ConfigSectionGuard.validate(SPEC, (cfg as Record<string, unknown>).retrievalContext);
   }
 
   /**
