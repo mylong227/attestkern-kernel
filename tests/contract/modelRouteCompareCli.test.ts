@@ -171,7 +171,9 @@ test('route:compare 真实档：每条 entry 覆盖端点，七策略全跑通',
     assert.equal(receipt.meta.models[0]?.model, 'fake-a');
     assert.equal(receipt.rows.length, 7);
     for (const row of receipt.rows) {
-      assert.equal(row.quality, 1, `${row.strategy} 的假端点应命中全部任务`);
+      // 假端点不知道任务的可判分答案（2026-11-14 任务池重建后不再回 ANSWER-i），
+      // 因此这里只钉真实档机制：七策略都跑、按 usage 记成本、每任务恰一次调用。
+      assert.ok(row.quality >= 0 && row.quality <= 1, `${row.strategy} 质量应在 [0,1]`);
       assert.ok(row.costUsd > 0, `${row.strategy} 应按 usage 记成本`);
       assert.equal(
         Object.values(row.callsByModel).reduce((sum, count) => sum + count, 0),

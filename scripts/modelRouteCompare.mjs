@@ -8,9 +8,10 @@
  * 单测级的「选了谁」，没有跨策略的质量-成本对照面。本脚本把它做成可复现跑批：
  *
  *  - **mock 档（缺省）**：三个确定性档位模型（cheap / mid / premium，质量/延迟/单价/
- *    可用性都固定）+ 12 条任务（code / reason / general 各 4 条），零网络、可复现。
+ *    可用性都固定）+ 12 条**可判分**任务（code / reason / general 各 4 条），零网络、可复现。
+ *    正确样本输出任务答案（`expect` 随请求下发；mock 不会做题，只按档位质量决定是否答对）。
  *  - **real 档**：`--real-config <json>` 列出多个 provider/model，经 `ModelPortFactory`
- *    构造真实端口并逐个探活；同一任务集跑同一批策略，质量 = 期望子串命中。
+ *    构造真实端口并逐个探活；同一任务集跑同一批策略，质量 = 期望答案命中，真实模型必须自己算对。
  *
  * 诚实边界：mock 档的质量是**构造出来的档位参数**，用于验证「路由策略确实按声明的
  * 权衡工作」；真实模型质量必须用 real 档回填，不能把 mock 数字当模型评测。
@@ -39,7 +40,13 @@ const importDist = async (relativePath) => {
   }
 };
 
-/** 任务集（12 条；期望答案是每个任务唯一的标记子串）。 */
+/**
+ * 任务集（12 条；code / reason / general 各 4）。
+ *
+ * 2026-11-14（R2 回填暴露口径伪影后重建）：每条任务都有**可判分的确定性答案**，
+ * prompt 明确要求「只输出答案」，`expect` 不出现于 prompt 文本（防回显误判）。
+ * mock 档通过请求上的 `expect` 字段按构造输出该答案；真实模型必须自己算对。
+ */
 class RouteTaskPool {
   /** 纯静态类：禁止实例化。 */
   constructor() {
@@ -51,23 +58,24 @@ class RouteTaskPool {
    * @returns {{id: string, category: 'code'|'reason'|'general', role: 'coder'|'reasoner'|'general', prompt: string, expect: string}[]} 任务。
    */
   static build() {
-    const categories = [
-      { category: 'code', role: 'coder', prompt: (i) => `请实现函数 f${i} 并说明返回值` },
-      { category: 'reason', role: 'reasoner', prompt: (i) => `分析指标 m${i} 为什么上升` },
-      { category: 'general', role: 'general', prompt: (i) => `总结记录 r${i} 的要点` },
+    const definitions = [
+      { category: 'code', role: 'coder', prompt: '用一行 Python 表达式求 2 的 10 次方，只输出十进制结果。', expect: '1024' },
+      { category: 'code', role: 'coder', prompt: "Python 表达式 len('omniharness') 的值是多少？只输出数字。", expect: '11' },
+      { category: 'code', role: 'coder', prompt: 'SQL 表 t 恰有三行，SELECT COUNT(*) FROM t 的结果是多少？只输出数字。', expect: '3' },
+      { category: 'code', role: 'coder', prompt: 'JS 表达式 [1,2,3].reduce((a,b)=>a+b,0) 的结果是多少？只输出数字。', expect: '6' },
+      { category: 'reason', role: 'reasoner', prompt: 'A 比 B 多 5 元，B 比 C 多 3 元，A 比 C 多多少元？只输出数字。', expect: '8' },
+      { category: 'reason', role: 'reasoner', prompt: '一个数加 7 等于 19，这个数是多少？只输出数字。', expect: '12' },
+      { category: 'reason', role: 'reasoner', prompt: '三件商品分别是四元、五元、六元，总价多少元？只输出数字。', expect: '15' },
+      { category: 'reason', role: 'reasoner', prompt: '从十开始连续减三两次，结果是多少？只输出数字。', expect: '4' },
+      { category: 'general', role: 'general', prompt: "把字符串 'ab' 重复三次，只输出结果。", expect: 'ababab' },
+      { category: 'general', role: 'general', prompt: "单词 'level' 首字母与末字母相同吗？只输出小写英文答案。", expect: 'yes' },
+      { category: 'general', role: 'general', prompt: '写出 1 到 5 之间所有偶数，只输出升序结果并用逗号分隔。', expect: '2,4' },
+      { category: 'general', role: 'general', prompt: '今天是 2026 年 11 月 14 日，十年后的年份是多少？只输出四位数字。', expect: '2036' },
     ];
-    const tasks = [];
-    for (let i = 0; i < 12; i += 1) {
-      const shape = categories[i % categories.length];
-      tasks.push({
-        id: `task-${i}`,
-        category: shape.category,
-        role: shape.role,
-        prompt: shape.prompt(i),
-        expect: `ANSWER-${i}`,
-      });
-    }
-    return tasks;
+    return definitions.map((definition, index) => ({
+      ...definition,
+      id: `task-${index}`,
+    }));
   }
 }
 
@@ -106,11 +114,14 @@ class MockRouteProfile {
     }
     await sleep(this.latencyMs);
     const prompt = String(request.messages?.at(-1)?.content ?? '');
-    const match = /(?:f|m|r)(\d+)/u.exec(prompt);
-    const taskIndex = match !== null ? Number(match[1]) : 0;
+    // 任务序号优先取显式 taskId（`task-3`），无则退化为 prompt 里的首个数字。
+    const idMatch = /(\d+)/u.exec(String(request.taskId ?? prompt));
+    const taskIndex = idMatch !== null ? Number(idMatch[1]) : 0;
     const bucket = (taskIndex * 37 + this.seed) % 100;
     const correct = bucket < Math.round(this.quality * 100);
-    const text = correct ? `ANSWER-${taskIndex}（${this.name} 命中）` : `错误答案（${this.name} 未命中）`;
+    // 正确样本输出任务的可判分答案（mock 不需要会做题，只按档位质量决定是否答对）。
+    const expected = typeof request.expect === 'string' && request.expect !== '' ? request.expect : `ANSWER-${taskIndex}`;
+    const text = correct ? expected : `错误答案（${this.name} 未命中）`;
     return {
       text,
       usage: {
@@ -191,6 +202,9 @@ class RouteStrategyRun {
           messages: [{ role: 'user', content: task.prompt }],
           tools: [],
           role: task.role,
+          // 任务契约随请求下发：mock 档据此输出可判分答案；真实适配器忽略这两个字段。
+          taskId: task.id,
+          expect: task.expect,
         });
         latencies.push(performance.now() - startedAt);
         if (String(output.text ?? '').includes(task.expect)) correct += 1;

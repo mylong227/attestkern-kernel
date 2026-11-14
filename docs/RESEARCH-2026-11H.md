@@ -88,24 +88,29 @@ recall@k 与 MRR 均为 1.000——与 mock 同样饱和，说明该 case 池对
 
 ### 7.3 M75 多模型路由质量对照（本批）
 
-`route:compare`：12 任务（code / reason / general 各 4）× 三档 mock（cheap 0.45@2ms、
-mid 0.80@6ms、premium 0.97@14ms 且每 4 次失败一次）× 七种策略：
+`route:compare`：12 条**可判分**任务（code / reason / general 各 4；prompt 只要求输出确定性
+答案，`expect` 不出现于 prompt 文本以防回显误判）× 三档 mock（cheap 0.45@2ms、mid 0.80@6ms、
+premium 0.97@14ms 且每 4 次失败一次）× 七种策略。2026-11-14 任务池重建后实测：
 
 | 策略 | 质量 | 正确/任务 | 成本 USD | 失败 | 调用分布 |
 | ---- | ---- | --------- | -------- | ---- | -------- |
-| round-robin | 0.750 | 9/12 | 0.00026340 | 1 | cheap:4 mid:4 premium:4 |
-| least-cost | 0.667 | 8/12 | 0.00010600 | 0 | cheap:9 mid:2 premium:1 |
-| by-task | 0.750 | 9/12 | 0.00013270 | 0 | cheap:6 mid:5 premium:1 |
-| by-context | 0.500 | 6/12 | 0.00001760 | 0 | cheap:12 |
-| by-role | 0.583 | 7/12 | 0.00027160 | 1 | cheap:4 mid:4 premium:4 |
-| ucb1 | 0.667–0.750 | 8–9/12 | ≈0.0001326 | 1 | cheap:5 mid:5 premium:2 |
-| health-fallback | 0.917 | 11/12 | 0.00069700 | 3 | mid:3 premium:12 |
+| round-robin | 0.750 | 9/12 | 0.00015450 | 1 | cheap:4 mid:4 premium:4 |
+| least-cost | 0.667 | 8/12 | 0.00007780 | 0 | cheap:9 mid:2 premium:1 |
+| by-task | 0.750 | 9/12 | 0.00011000 | 1 | cheap:6 mid:3 premium:3 |
+| by-context | 0.500 | 6/12 | 0.00001830 | 0 | cheap:12 |
+| by-role | 0.750 | 9/12 | 0.00015850 | 1 | cheap:4 mid:4 premium:4 |
+| ucb1 | 0.750 | 9/12 | 0.00015450 | 1 | cheap:4 mid:4 premium:4 |
+| health-fallback | 0.917 | 11/12 | 0.00035500 | 3 | mid:3 premium:12 |
 
-读法：质量-成本权衡是可见的——`by-context` 最便宜但只有 0.500；`health-fallback` 以
-约 40× 成本换到 0.917，代价是 3 次回退；`least-cost` 的「累计成本最低」语义会让它在
-多档之间轮转（不是永远 cheapest unit price）。**mock 质量是构造参数**，用于验证策略按声明
-的权衡工作；真实质量用 `--real-config`（多 provider；每条 entry 可覆盖 `baseUrl` /
-`apiKeyEnv` / `maxContextTokens`）回填，真实档已用本地假端点端到端跑通七策略。
+读法：质量-成本权衡可见——`by-context` 最便宜（0.0000183）但只有 0.500；`health-fallback`
+以约 19× 成本换到 0.917，代价是 3 次回退；`least-cost` 累计成本最低（0.0000778），但它的
+语义是「累计成本最低」而非永远选最便宜单价。**mock 质量是构造参数**，用于验证策略按声明
+的权衡工作。
+
+> 任务池重建（2026-11-14）：旧池的期望子串是 `ANSWER-i` 且从未写进 prompt——mock / 假端点
+> 按构造返回它，真实模型不可能命中，真实档质量因此恒为 0.000（口径伪影）。新池每条任务都有
+> 可判分的确定性答案，mock 通过请求上的 `expect` 字段按档位质量决定是否答对；真实模型必须
+> 自己算对。真实档已用本地假端点与真实 provider 分别跑通七策略。
 
 诚实边界：UCB1 奖励含真实延迟，调度抖动会让选择在少数任务间变化（用例只断言至少探索
 两个档位）；`MeteredModel` 成本 = entry 单价 × 实际 usage，不含缓存折扣与阶梯计价。
@@ -115,27 +120,33 @@ mid 0.80@6ms、premium 0.97@14ms 且每 4 次失败一次）× 七种策略：
 配置：`{entries:[deepseek-v4-flash(0.3/1.2), deepseek-v4-pro(1.32/3.96)]}`；凭据取自宿主
 配置 `providerKeysDpapi.deepseek`（内核 `DpapiConfig` 解密后注入，不回显/不落盘）。
 七策略 × 12 任务 = 84 次真实调用（含 health-fallback 回退追加），回执
-`.tmp/route-real-result.json`（schema `omni-route-compare/v1`）。
+`.tmp/route-real-result2.json`（schema `omni-route-compare/v1`）。
 
 | 策略 | 质量 | 正确/任务 | 平均延迟 | p50 | 成本 USD | 失败 | 调用分布 |
 | ---- | ---- | --------- | -------- | --- | -------- | ---- | -------- |
-| round-robin | 0.000 | 0/12 | 16,551 ms | 8,101 ms | 0.048765 | 0 | flash:6 pro:6 |
-| least-cost | 0.000 | 0/12 | 6,565 ms | 5,036 ms | 0.016067 | 0 | flash:10 pro:2 |
-| by-task | 0.000 | 0/12 | 15,767 ms | 5,734 ms | 0.046557 | 0 | flash:6 pro:6 |
-| by-context | 0.000 | 0/12 | 5,177 ms | 4,325 ms | 0.010475 | 0 | flash:12 pro:0 |
-| by-role | 0.000 | 0/12 | 24,542 ms | 32,679 ms | 0.078801 | 0 | flash:4 pro:8 |
-| ucb1 | 0.000 | 0/12 | 15,669 ms | 5,249 ms | 0.051067 | 0 | flash:7 pro:5 |
-| health-fallback | 0.000 | 0/12 | 22,782 ms | 28,338 ms | 0.077013 | 0 | flash:0 pro:12 |
+| round-robin | 1.000 | 12/12 | 3,768 ms | 5,736 ms | 0.003183 | 0 | flash:6 pro:6 |
+| least-cost | 1.000 | 12/12 | 1,638 ms | 840 ms | 0.001656 | 0 | flash:10 pro:2 |
+| by-task | 1.000 | 12/12 | 3,001 ms | 1,253 ms | 0.002930 | 0 | flash:7 pro:5 |
+| by-context | 1.000 | 12/12 | 948 ms | 969 ms | 0.001186 | 0 | flash:12 pro:0 |
+| by-role | 0.917 | 11/12 | 4,506 ms | 3,766 ms | 0.008994 | 0 | flash:4 pro:8 |
+| ucb1 | 1.000 | 12/12 | 1,688 ms | 1,119 ms | 0.002561 | 0 | flash:8 pro:4 |
+| health-fallback | 0.917 | 11/12 | 2,596 ms | 2,469 ms | 0.005821 | 0 | flash:0 pro:12 |
 
-**可用的结论**：七策略全部真跑通；成本与延迟的权衡可见——`by-context` 最便宜
-（$0.0105，12 次全走 flash），`by-role` / `health-fallback` 最贵（$0.0788 / $0.0770，
-pro 占多数），pro 的 p50 延迟 ~28–33 s、flash ~4–8 s。失败列 0。
+**结论**：七策略全部真跑通，质量列现在**可判分**（每条任务都有确定性答案）。5/7 策略
+12/12；`by-role`（pro 占 8 次）与 `health-fallback`（全 pro）各失手 1 题——汇总口径无法
+区分是答错还是格式未命中（期望子串按 `includes` 命中），因此**不能**据此断言 pro 弱于
+flash；只能说「pro 占比高的两条路径没有拿到满分」。
 
-**口径伪影（必须如实标注）**：质量列 0.000 **不是模型质量**。12 条任务的期望子串是
-`ANSWER-<i>`，但 prompt 从未要求模型输出该串——mock 档与测试假端点按构造返回它，真实
-模型不可能猜到。因此真实档当前只能支持「延迟 / 成本 / 失败 / 分布」四列，不支持质量
-结论。修复项已登记 [RESIDUAL.md](RESIDUAL.md) R2（可判分任务集：prompt 内给出可验证答案
-或显式输出格式，并同步 mock / 假端点 / 判据）；完成后同一命令重跑即可回填质量列。
+成本-延迟：`by-context` 最便宜也最快（$0.00119，avg 0.95 s，12 次全 flash）；`by-role` 最贵
+（$0.00899，avg 4.51 s，pro 占多数）；健康降级 12 次全 pro（$0.00582）且失手 1 题——「先试
+最好、失败再降级」在这里没有换来质量优势。失败列 0。
+
+诚实边界：任务集偏易（5/7 满分），质量列对强模型饱和；要区分模型质量需要更难题集——
+这是数据集边界，不是口径缺陷。
+
+> 教训（同日修复）：任务池重建前，期望子串 `ANSWER-i` 从未写进 prompt，真实档质量恒为
+> 0.000（口径伪影）。2026-11-14 已重建为可判分任务（`expect` 不出现在 prompt 文本里），
+> mock 通过请求上的 `expect` 字段按档位质量作答；同一命令重跑即得上表。
 
 ### 7.4 明确不做（延续 §5 / ROADMAP §8）
 
