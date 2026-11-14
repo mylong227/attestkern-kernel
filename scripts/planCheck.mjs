@@ -2348,6 +2348,26 @@ const GATES = {
       };
     },
   },
+  'm62-retrieval-bench': {
+    title: 'M62 检索质量与性能基准（bench 检索探针 + LongMemEval 注入模式 + 冷索引停顿隔离）',
+    run() {
+      const bench = read('scripts/bench/run.mjs');
+      const stall = read('scripts/bench/coldIndexStall.mjs');
+      const evalDoc = read('src/kernel/eval/longMemEval.ts');
+      const unit = read('tests/unit/longMemEvalInjection.test.ts');
+      const research = read('docs/RESEARCH-2026-11.md');
+      return {
+        ok: bench.includes('retrievalSupply')
+          && stall.includes('revalidate')
+          && stall.includes('verdict')
+          && evalDoc.includes('scoreInjection')
+          && evalDoc.includes('LongMemEvalInjectionReport')
+          && unit.includes('m62-retrieval-bench')
+          && research.includes('M62 冷索引停顿隔离探针'),
+        detail: 'bench 探针 retrievalSupply + 冷索引 TTL 停顿隔离（数据裁决回填 RESEARCH §5）+ 注入模式评测 + 判据同行',
+      };
+    },
+  },
 };
 
 /**

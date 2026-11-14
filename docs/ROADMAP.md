@@ -106,6 +106,7 @@
 | M59 能力数据流防火墙（CapFlow，CaMeL 式结构化来源追踪） | ✅ done | 10 h | m59-capflow |
 | M60 检索供给编排（推入式会话历史检索，RetrievalContextPort） | ✅ done | 16 h | m60-retrieval-context |
 | M61 语义召回扶正（semanticRecall 配置段 + 降档链 + 哨兵 context 分区） | ✅ done | 10 h | m61-semantic-recall-config |
+| M62 检索质量与性能基准（bench 探针 + LongMemEval 注入模式 + 冷索引停顿补测） | ✅ done | 8 h | m62-retrieval-bench |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -927,6 +928,22 @@ token 预算裁剪 → 并入**唯一 system 尾消息**（前缀缓存不变量
 | 诊断 | 哨兵新增 context 分区：`ContextHealthDetail.semanticRecall { requested, active }`；requested && !active ⇒ degraded + `SEMANTIC_RECALL_DEGRADED`；`capabilities().semanticRecall` 诚实标记同步 |
 | 判据 | `tests/unit/semanticRecallConfig.test.ts`（非法值拒绝 / env 等价 / off 零构造 / 降档三态）+ `m61-semantic-recall-config` 机检 |
 
+### M62 检索质量与性能基准（bench 探针 + LongMemEval 注入模式 + 冷索引停顿补测）✅
+
+**目标**：检索供给落地前后**数字说话**（先测量纪律）：bench 新增 `retrievalSupply` 探针
+（冷索引 + 供给编排端到端）；LongMemEval 增**注入模式**（事实索进独立检索后端 → 按 M60
+预算供给 → 断言答案可及，recall@k / MRR）；`coldIndexStall.mjs` 隔离冷索引 TTL 停顿形态
+（M8-P3 遗留补测，数据裁决回填 [RESEARCH-2026-11.md](RESEARCH-2026-11.md) §5）。
+顺带清偿：bench 探针 1/2 的陈旧 API（`appendUser` / `headFingerprint` 已迁移）修复——
+bench 自 M8 后无人重跑，已带伤两轮。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| bench | 探针 6 `retrievalSupply`（600 篇 BM25 冷索引 13.7ms；供给端到端 **0.1845 ms/次**，注入 4 条）；探针 1/2 陈旧 API 修复 |
+| 评测 | `LongMemEval.scoreInjection`（独立索引杜绝 case 串扰 + 预算档位随报告返回）；拉取式 `score` 口径不动 |
+| 裁决 | 冷索引 TTL 停顿：400 文件 36ms / 1200 文件 88ms（摊销 ~1–3ms/s）——**维持 M8-P3「不做」**，首次有数字背书 |
+| 判据 | `tests/unit/longMemEvalInjection.test.ts`（recall 计算 / 预算裁剪 / case 隔离）+ `m62-retrieval-bench` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1110,6 +1127,7 @@ headless 示例只经公开入口。
 | `m59-capflow` | auto | 能力 ledger（tier 授能力矩阵）+ 声明式策略（fail-closed 加载 + external→mutating 默认 deny）+ 执行前 assess（enforce/shadow）+ 装配接线 + 判据 | `src/contracts/ports/security/capflow.ts` + `src/kernel/security/capabilityLedger.ts` + `src/kernel/security/capflowPolicy.ts` + `defaults/capflow-policy.json` + `stepToolExecutor.ts` + `tests/unit/capflow.test.ts` + `tests/unit/capflowWiring.test.ts` |
 | `m60-retrieval-context` | auto | 推入式检索供给：端口/编排（守卫扫描 + 预算裁剪 + 降档 + 审计编码）+ StepContextBuilder 唯一尾消息接线（off 字节级不变）+ 配置段/出厂缺省 + 判据 | `src/contracts/ports/context/retrievalContextPort.ts` + `src/kernel/context/retrievalContextSupply.ts` + `src/kernel/context/taskQueryDeriver.ts` + `src/kernel/config/retrievalContextConfigValidator.ts` + `defaults/kernel/retrieval-context.json` + `stepContextBuilder.ts` + `tests/unit/retrievalContextSupply.test.ts` + `tests/unit/stepContextBuilderRetrieval.test.ts` |
 | `m61-semantic-recall-config` | auto | 语义召回配置段（单一真源 requested：显式 mode 恒优先 + env 别名）+ 构造失败降档 + 哨兵 context 分区（SEMANTIC_RECALL_DEGRADED，absent≠degraded）+ 判据 | `src/contracts/ports/config/semanticRecallConfig.ts` + `src/kernel/config/semanticRecallConfigValidator.ts` + `src/kernel/config/configFactory.ts` + `src/kernel/bootstrap/kernelSentinel.ts` + `src/contracts/ports/composition/kernelHealth.ts` + `defaults/kernel/semantic-recall.json` + `tests/unit/semanticRecallConfig.test.ts` |
+| `m62-retrieval-bench` | auto | bench 检索探针 + 冷索引 TTL 停顿隔离（数据裁决回填 RESEARCH §5）+ LongMemEval 注入模式 + 判据 | `scripts/bench/run.mjs` + `scripts/bench/coldIndexStall.mjs` + `src/kernel/eval/longMemEval.ts` + `tests/unit/longMemEvalInjection.test.ts` + `docs/RESEARCH-2026-11.md` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
@@ -1128,6 +1146,7 @@ headless 示例只经公开入口。
 | 2026-11-14 | m59-capflow | 提交（本 commit）：CapabilityLedger（tier 授能力矩阵）+ CapFlowPolicy（声明式 fail-closed 加载 + external→mutating 默认 deny + mcp_ 前缀通配）+ runToolCall 执行前 assess（enforce 拒 CAPFLOW_DENIED / shadow 留证）+ observe 回授 + config capflow.mode；判据 capflow.test(5)/capflowWiring.test(3)——含 enforce 端到端拒绝与 shadow/off 零行为 |
 | 2026-11-14 | m60-retrieval-context | 提交（本 commit）：RetrievalContextPort/RetrievalSnippet（contracts）+ RetrievalContextSupply（守卫扫描 memory 档 / 预算裁剪不截半文 / 降档减半 / 审计编码）+ TaskQueryDeriver 共享查询真源（RepoMapInjector 委托）+ StepContextBuilder 唯一尾消息合并（off 字节级不变）+ Agent 装配（off=undefined）+ 投影剔除 OMNI_RETRIEVAL_V1 + config retrievalContext 段 + defaults/kernel/retrieval-context.json；判据 retrievalContextSupply.test(6)/repoMapInjectorQuery.test(2)/stepContextBuilderRetrieval.test(3)——含 off 字节级不变与审计不进模型两态 |
 | 2026-11-14 | m61-semantic-recall-config | 提交（本 commit）：SemanticRecallConfig（mode off/on）+ 严格校验器 + 单一真源 requested（显式 mode 恒优先，env 为段缺省别名）+ buildEmbeddingPort 读配置段（构造失败 fail-closed 降档 + 告警）+ 哨兵 context 分区（requested/active 两态 + SEMANTIC_RECALL_DEGRADED）+ capabilities 诚实标记 + workspaceTrust SAFE_KEYS；判据 semanticRecallConfig.test(4)——含降档三态与 env 等价；kernelSentinel.test 六分区→七分区同步 |
+| 2026-11-14 | m62-retrieval-bench | 提交（本 commit）：bench 探针 6 retrievalSupply（0.1845 ms/次 @600 文档）+ 探针 1/2 陈旧 API 修复（appendUser→eventFactory.append / headFingerprint→CompactionStateCodec——bench 自 M8 后带伤两轮的休眠债）+ coldIndexStall.mjs（400 文件 36ms / 1200 文件 88ms ⇒ 维持 P3 不做裁决，回填 RESEARCH §5）+ LongMemEval.scoreInjection（独立索引 + 预算档位）；判据 longMemEvalInjection.test(3)——recall 计算/预算裁剪/case 隔离 |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |

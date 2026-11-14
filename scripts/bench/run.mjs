@@ -42,7 +42,10 @@ if (typeof global.gc !== 'function') {
 const { AppendOnlyEventLog } = await importDist('kernel/core/appendOnlyEventLog.js');
 const { eventFactory } = await importDist('kernel/core/eventFactory.js');
 const { ContextCompactor } = await importDist('kernel/context/contextCompactor.js');
+const { CompactionStateCodec } = await importDist('kernel/context/compactionStateCodec.js');
 const { ToolExposurePlanner } = await importDist('kernel/core/toolExposurePlanner.js');
+const { Bm25MemoryIndex } = await importDist('kernel/adapters/retrieval/bm25MemoryIndex.js');
+const { RetrievalContextSupply } = await importDist('kernel/context/retrievalContextSupply.js');
 const {
   Agent,
   AutoApproval,
@@ -192,9 +195,9 @@ const probeEventLogAll = () => {
   const log = new AppendOnlyEventLog();
   const rng = makeRng(7);
   for (let i = 0; i < 2000; i++) {
-    log.appendUser('bench', fill(80, rng));
-    log.appendToolCall('bench', `c${i}`, 'bench_echo', { n: i, text: fill(ARG_CHARS, rng) });
-    log.appendToolResult('bench', `c${i}`, true, `echo#${i} ${fill(RESULT_CHARS, rng)}`);
+    log.append(eventFactory.user('bench', fill(80, rng)));
+    log.append(eventFactory.toolCall('bench', `c${i}`, 'bench_echo', { n: i, text: fill(ARG_CHARS, rng) }));
+    log.append(eventFactory.toolResult('bench', `c${i}`, true, `echo#${i} ${fill(RESULT_CHARS, rng)}`));
   }
   const eventCount = log.size();
   // 预热 20 次（JIT），正式测 100 次——稳态成本，即每步 allEvents() 消费的真实开销。
@@ -243,10 +246,11 @@ const probeHeadFingerprint = () => {
   }
   // 稳态：同一消息数组每步被重新指纹（压缩游标复用时 tryReuseState/resolveSummarySeed 都走这里）。
   // 修复前：每轮对每条带 toolCalls 的消息无条件 JSON.stringify；修复后：WeakMap 命中即短路。
-  for (let i = 0; i < 5; i++) ContextCompactor.headFingerprint(messages);
+  // 2026-11-14 修：指纹计算已从 ContextCompactor 迁至 CompactionStateCodec（纯计算拆分）。
+  for (let i = 0; i < 5; i++) CompactionStateCodec.headFingerprint(messages);
   const rounds = 100;
   const t0 = performance.now();
-  for (let i = 0; i < rounds; i++) ContextCompactor.headFingerprint(messages);
+  for (let i = 0; i < rounds; i++) CompactionStateCodec.headFingerprint(messages);
   const ms = performance.now() - t0;
   return { messageCount: messages.length, rounds, msPerRound: +(ms / rounds).toFixed(4) };
 }
@@ -387,6 +391,53 @@ const probeE2eRetention = async () => {
 }
 
 // ---------------------------------------------------------------------------
+// 探针 6（M62）：检索供给端到端 —— 冷索引构建 + 供给编排稳态（派生→检索→守卫→预算裁剪）。
+// ---------------------------------------------------------------------------
+
+const probeRetrievalSupply = async () => {
+  const rng = makeRng(19);
+  const docCount = 600;
+  const docChars = 400;
+  // 冷：600 篇会话文档建 BM25 索引（会话历史检索供给的典型规模）。
+  const t0 = performance.now();
+  const retrieval = new Bm25MemoryIndex();
+  for (let i = 0; i < docCount; i++) {
+    retrieval.index({
+      id: `doc-${i}`,
+      sessionId: 'bench',
+      seq: i,
+      role: i % 2 === 0 ? 'user' : 'assistant',
+      text: fill(docChars, rng),
+      ts: '2026-11-14T00:00:00.000Z',
+    });
+  }
+  const indexMs = +(performance.now() - t0).toFixed(1);
+  // 热：供给编排端到端（查询派生 + search + 注入守卫 + 预算裁剪），稳态每步成本。
+  const log = new AppendOnlyEventLog();
+  log.append(eventFactory.user('bench', `bench 供给查询 ${fill(60, rng)}`));
+  const events = log.all();
+  const supply = new RetrievalContextSupply({
+    retrieval,
+    policy: { mode: 'bm25', maxSnippets: 4, maxTokens: 600 },
+    estimatorOf: (text) => Math.ceil(text.length / 4),
+  });
+  for (let i = 0; i < 20; i++) await supply.supply({ events });
+  const calls = 200;
+  const t1 = performance.now();
+  let injected = 0;
+  for (let i = 0; i < calls; i++) injected += (await supply.supply({ events })).length;
+  const ms = performance.now() - t1;
+  return {
+    docCount,
+    docChars,
+    indexMs,
+    supplyCalls: calls,
+    supplyMsPerCall: +(ms / calls).toFixed(4),
+    snippetsPerCall: +(injected / calls).toFixed(2),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // 运行器：跑全部探针 → 表格 + JSON（--out 落盘）。
 // ---------------------------------------------------------------------------
 
@@ -412,6 +463,7 @@ const probes = [
   ['schemaStringify', probeSchemaStringify],
   ['e2ePerStep', probeE2ePerStep],
   ['e2eRetention', probeE2eRetention],
+  ['retrievalSupply', probeRetrievalSupply],
 ];
 
 for (const [name, fn] of probes) {
