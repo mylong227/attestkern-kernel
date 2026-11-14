@@ -15,6 +15,7 @@ import type { DecisionEngineConfig } from './decisionEngineConfig.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 import type { InterjectionConfig } from './interjectionConfig.ts';
 import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
+import type { RetrievalContextConfig } from './retrievalContextConfig.ts';
 
 /**
  * 配置文件内容（omniharness.json，端口选择）。
@@ -86,6 +87,8 @@ export interface FileConfig {
   readonly interjection?: InterjectionConfig;
   /** 校准自主性段（M45）：严格校验见 `config/calibratedAutonomyConfigValidator`。 */
   readonly calibratedAutonomy?: CalibratedAutonomyConfig;
+  /** 检索供给段（M60）：严格校验见 `config/retrievalContextConfigValidator`。 */
+  readonly retrievalContext?: RetrievalContextConfig;
   /**
    * (F3 RBAC-lite) 角色门禁：`{ enabled, role, roles? }`；缺省关（零行为变更）。
    * 严格校验见 `config/rbacConfigValidator`（未知子键 / 类型不符 / 开了却没给角色都拒绝）。

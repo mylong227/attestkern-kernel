@@ -8,6 +8,7 @@ import type {
   ModelToolCallRef,
 } from '../../contracts/ports/model/model.ts';
 import { COMPACTION_MARKER } from '../../contracts/ports/context/compactionMarker.ts';
+import { RETRIEVAL_SUPPLY_MARKER } from '../../contracts/ports/context/retrievalContextPort.ts';
 import { ContextImageBudget } from './contextImageBudget.ts';
 import { AttachmentContentAddress } from './attachmentContentAddress.ts';
 import { SyntheticUserMessages } from './syntheticUserMessages.ts';
@@ -187,7 +188,8 @@ export class ContextAssembler {
         // 不是给模型的内容：投影时剔除。不剔除的实害有两层——模型每步多读一份与摘要正文
         // 重复的副本（游标正文就是全文摘要），并读到 `OMNI_COMPACTION_V1 upTo=… hash=…`
         // 这类内部标记（纯噪声 + 暴露内部实现）。事件本身仍留在日志里，恢复逻辑不受影响。
-        if (!content.startsWith(COMPACTION_MARKER)) {
+        // 检索供给审计（M60 `OMNI_RETRIEVAL_V1`）同理：机读留证，不进模型上下文。
+        if (!content.startsWith(COMPACTION_MARKER) && !content.startsWith(RETRIEVAL_SUPPLY_MARKER)) {
           messages.push({ role: 'system', content });
         }
         break;

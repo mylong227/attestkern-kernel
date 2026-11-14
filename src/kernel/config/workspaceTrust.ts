@@ -202,6 +202,9 @@ const SAFE_KEYS: ReadonlySet<string> = new Set([
   // 插话（interjection：相关词/预算）：`InterjectionConfigValidator` 明确其为非敏感词表，
   // 不触碰权限/沙箱/资源上限，属只读语义键（2026-11-11 审计：已知键里唯一有意免分类的）。
   'interjection',
+  // 检索供给（M60）：mode/预算只影响「每步注入多少会话历史回忆」，不触碰权限/沙箱/资源上限
+  // （注入内容恒过注入守卫并标 untrusted-content），属只读语义键。
+  'retrievalContext',
 ]);
 
 /**

@@ -104,6 +104,7 @@
 | M57 回合成本信封（turnCostEnvelopeUsd） | ✅ done | 6 h | m57-turn-envelope |
 | M58 审计时间线（timeline.html 自包含交付） | ✅ done | 6 h | m58-audit-timeline |
 | M59 能力数据流防火墙（CapFlow，CaMeL 式结构化来源追踪） | ✅ done | 10 h | m59-capflow |
+| M60 检索供给编排（推入式会话历史检索，RetrievalContextPort） | ✅ done | 16 h | m60-retrieval-context |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -896,6 +897,21 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 配置 | `capflow: { mode }`（off 缺省 / shadow / enforce；resolver 未知值抛错） |
 | 判据 | `tests/unit/capflow.test.ts` + `tests/unit/capflowWiring.test.ts` + `m59-capflow` 机检 |
 
+### M60 检索供给编排（推入式会话历史检索，RetrievalContextPort）✅
+
+**目标**：把会话历史检索从「模型主动拉取」升级为「内核按预算推入」——每步上下文组装时
+派生查询（与 repo-map/工具暴露同一口径）→ BM25 检索 → 注入守卫扫描（fail-closed 丢弃）→
+token 预算裁剪 → 并入**唯一 system 尾消息**（前缀缓存不变量）；片段一律标 `untrusted-content`
+（M59 CapFlow 语义），审计留证落事件日志但不进模型上下文。调研依据：[RESEARCH-2026-11F.md](RESEARCH-2026-11F.md)。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| contracts | `RetrievalSnippet` / `RetrievalContextPolicy` / `RetrievalContextPort` / `OMNI_RETRIEVAL_V1` 标记 + `RetrievalContextConfig` 配置段 |
+| 实现 | `RetrievalContextSupply`（查询派生委托共享 `TaskQueryDeriver`；守卫扫描；预算裁剪不截半文；降档减半；审计编码） |
+| 接线 | `StepContextBuilder` 尾消息合并（off 档字节级不变）+ `Agent` 装配（off/未配置 = undefined）+ 投影剔除审计标记 |
+| 配置 | `retrievalContext: { mode, maxSnippets, maxTokens }`（缺省 off）+ KNOWN_KEYS + 严格校验器 + `defaults/kernel/retrieval-context.json` |
+| 判据 | `tests/unit/retrievalContextSupply.test.ts` + `tests/unit/repoMapInjectorQuery.test.ts` + `tests/unit/stepContextBuilderRetrieval.test.ts` + `m60-retrieval-context` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1077,6 +1093,7 @@ headless 示例只经公开入口。
 | `m56-deterministic-cache` | auto | generation 计数 + CachedToolPort 白名单/LRU/失效 + config 透传 + 判据 | `workspaceFileCoordinator.ts` + `src/kernel/adapters/tool/cachedToolPort.ts` + `configFieldSpecs.ts` + `tests/unit/cachedToolPort.test.ts` |
 | `m57-turn-envelope` | auto | 回合基线差分 + postStep 超限停 + 事件留痕 + 判据 | `src/kernel/core/loop/turnCostEnvelope.ts` + `turnRunner.ts` + `configError.ts` + `tests/unit/turnCostEnvelope.test.ts` |
 | `m59-capflow` | auto | 能力 ledger（tier 授能力矩阵）+ 声明式策略（fail-closed 加载 + external→mutating 默认 deny）+ 执行前 assess（enforce/shadow）+ 装配接线 + 判据 | `src/contracts/ports/security/capflow.ts` + `src/kernel/security/capabilityLedger.ts` + `src/kernel/security/capflowPolicy.ts` + `defaults/capflow-policy.json` + `stepToolExecutor.ts` + `tests/unit/capflow.test.ts` + `tests/unit/capflowWiring.test.ts` |
+| `m60-retrieval-context` | auto | 推入式检索供给：端口/编排（守卫扫描 + 预算裁剪 + 降档 + 审计编码）+ StepContextBuilder 唯一尾消息接线（off 字节级不变）+ 配置段/出厂缺省 + 判据 | `src/contracts/ports/context/retrievalContextPort.ts` + `src/kernel/context/retrievalContextSupply.ts` + `src/kernel/context/taskQueryDeriver.ts` + `src/kernel/config/retrievalContextConfigValidator.ts` + `defaults/kernel/retrieval-context.json` + `stepContextBuilder.ts` + `tests/unit/retrievalContextSupply.test.ts` + `tests/unit/stepContextBuilderRetrieval.test.ts` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
@@ -1093,6 +1110,7 @@ headless 示例只经公开入口。
 | 日期 | 判据 | 证据 |
 | ---- | ---- | ---- |
 | 2026-11-14 | m59-capflow | 提交（本 commit）：CapabilityLedger（tier 授能力矩阵）+ CapFlowPolicy（声明式 fail-closed 加载 + external→mutating 默认 deny + mcp_ 前缀通配）+ runToolCall 执行前 assess（enforce 拒 CAPFLOW_DENIED / shadow 留证）+ observe 回授 + config capflow.mode；判据 capflow.test(5)/capflowWiring.test(3)——含 enforce 端到端拒绝与 shadow/off 零行为 |
+| 2026-11-14 | m60-retrieval-context | 提交（本 commit）：RetrievalContextPort/RetrievalSnippet（contracts）+ RetrievalContextSupply（守卫扫描 memory 档 / 预算裁剪不截半文 / 降档减半 / 审计编码）+ TaskQueryDeriver 共享查询真源（RepoMapInjector 委托）+ StepContextBuilder 唯一尾消息合并（off 字节级不变）+ Agent 装配（off=undefined）+ 投影剔除 OMNI_RETRIEVAL_V1 + config retrievalContext 段 + defaults/kernel/retrieval-context.json；判据 retrievalContextSupply.test(6)/repoMapInjectorQuery.test(2)/stepContextBuilderRetrieval.test(3)——含 off 字节级不变与审计不进模型两态 |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |

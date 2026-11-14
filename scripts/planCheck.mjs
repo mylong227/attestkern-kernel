@@ -2296,6 +2296,34 @@ const GATES = {
       };
     },
   },
+  'm60-retrieval-context': {
+    title: 'M60 检索供给编排（推入式会话历史检索，预算内注入唯一尾消息）',
+    run() {
+      const port = read('src/contracts/ports/context/retrievalContextPort.ts');
+      const supply = read('src/kernel/context/retrievalContextSupply.ts');
+      const builder = read('src/kernel/core/stepContextBuilder.ts');
+      const deps = read('src/kernel/core/stepTypes.ts');
+      const defaultsJson = read('defaults/kernel/retrieval-context.json');
+      const validator = read('src/kernel/config/retrievalContextConfigValidator.ts');
+      const unit = read('tests/unit/retrievalContextSupply.test.ts');
+      const wiring = read('tests/unit/stepContextBuilderRetrieval.test.ts');
+      return {
+        ok: port.includes('RetrievalSnippet')
+          && port.includes('RetrievalContextPort')
+          && port.includes('RETRIEVAL_SUPPLY_MARKER')
+          && supply.includes('RetrievalContextSupply')
+          && supply.includes('scanForInjection')
+          && supply.includes('renderTail')
+          && builder.includes('retrievalContext')
+          && deps.includes('retrievalContext?')
+          && defaultsJson.includes('"mode"')
+          && validator.includes('RetrievalContextConfigValidator')
+          && unit.includes('m60-retrieval-context')
+          && wiring.includes('deepEqual(on.slice(0, on.length - 1), off)'),
+        detail: '端口+编排（守卫扫描/预算裁剪/降档/审计编码）+ StepContextBuilder 唯一尾消息接线（off 字节级不变）+ 配置段/出厂缺省 + 判据同行',
+      };
+    },
+  },
 };
 
 /**

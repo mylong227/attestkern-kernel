@@ -106,6 +106,7 @@ const harnessTextsShape = Shape.objectOf({
     softBudgetNotice: Shape.isString,
     turnEnvelopeExceeded: Shape.isString,
     capflowDenied: Shape.isString,
+    retrievalSupplyHeader: Shape.isString,
     hardBudgetNotice: Shape.isString,
     outputTruncatedNotice: Shape.isString,
     continuationPrompt: Shape.isString,

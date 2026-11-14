@@ -39,6 +39,8 @@ import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 import { CapabilityLedger } from '../security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../security/capflowPolicy.ts';
+import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
+import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
 import { Id } from '../util/id.ts';
@@ -593,12 +595,32 @@ export class Agent implements AgentPort {
     effectJournal: EffectJournal | undefined,
     authorizationLedger: AuthorizationLedger | undefined,
   ): TurnRunner {
+    // 压缩器先建为局部量：M60 检索供给要共享它的 TokenEstimator（消并行缓存栈，M8-P2 纪律）。
+    const compactor = AgentCompactor.build(this.runtime, this.calibration);
+    // M60 检索供给：配置开启才构造（off ⇒ undefined ⇒ 零行为变更）。归 StepRunnerDeps
+    // （与 capflow 同课：spread 透传绕过 TS 超属性检查）。审计出口接 recorder——
+    // 机读留证（docIds/分数/丢弃计数）落事件日志，投影侧按 `OMNI_RETRIEVAL_V1` 标记剔除。
+    const retrievalPolicy = RetrievalContextConfigValidator.resolve(this.runtime.config.retrievalContext);
+    const retrievalContext =
+      retrievalPolicy.mode === 'off'
+        ? undefined
+        : new RetrievalContextSupply({
+            retrieval: this.runtime.retrieval,
+            policy: retrievalPolicy,
+            estimatorOf: (text) => compactor.estimatorOf().estimate(text),
+            ...(this.runtime.budgetDegrade !== undefined
+              ? { budgetDegrade: this.runtime.budgetDegrade }
+              : {}),
+            audit: (report) => recorder.system(RetrievalContextSupply.encodeReport(report)),
+          });
     const step = new StepRunner({
       model: this.runtime.model,
       // M59 能力数据流防火墙：Agent 持有的 assessor（off/未配置为 undefined，零行为变更）。
       // 归 StepRunnerDeps——执行器在审批门之前读它（放错进 TurnRunner 字面量的教训见
       // PLAN-2026-11-R4 实施记录：spread 透传绕过了 TS 超属性检查，机检后才暴露）。
       ...(this.capflowAssessor !== undefined ? { capflow: this.capflowAssessor } : {}),
+      // M60 检索供给：off/未配置为 undefined，零行为变更。
+      ...(retrievalContext !== undefined ? { retrievalContext } : {}),
       tools: this.runtime.tools,
       approvals: this.runtime.approvals,
       sandbox: this.runtime.sandbox,
@@ -607,7 +629,7 @@ export class Agent implements AgentPort {
       supervisor: this.runtime.supervisor,
       recorder,
       sessionId: recorder.sessionId(),
-      compactor: AgentCompactor.build(this.runtime, this.calibration),
+      compactor,
       calibrator: this.calibration,
       // M45 校准自主性观测口 + M47 共形证据源：enabled 时由组合根装配（同一实例）。
       ...(this.runtime.config.calibratedApproval !== undefined

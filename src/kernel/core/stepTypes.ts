@@ -9,6 +9,7 @@ import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegr
 import type { EnforcementMode } from '../security/enforcementModeResolver.ts';
 import type { ContentTrustTier } from '../security/toolOutputTrust.ts';
 import type { RepoMapContextEnginePort } from '../../contracts/ports/context/repoMapContextEnginePort.ts';
+import type { RetrievalContextPort } from '../../contracts/ports/context/retrievalContextPort.ts';
 import type { ToolResultSpillerPort } from '../../contracts/ports/context/toolResultSpillerPort.ts';
 import type { AttachmentSpillPort } from '../../contracts/ports/context/attachmentSpillPort.ts';
 import type { ContextCompactor } from '../context/contextCompactor.ts';
@@ -220,6 +221,11 @@ export interface StepRunnerDeps {
    * 执行成功后 observe（按来源信任级授能力）；缺省 undefined = off（零行为变更）。
    */
   readonly capflow?: CapFlowPort | undefined;
+  /**
+   * 检索供给编排（M60，可选）：每步上下文组装时按预算注入会话历史检索片段
+   * （推入式，片段并入唯一 system 尾消息）；缺省 undefined = off（零行为变更）。
+   */
+  readonly retrievalContext?: RetrievalContextPort | undefined;
 }
 
 /** 单步结果类型：产出了文本 / 发起了工具调用 / 空响应。 */

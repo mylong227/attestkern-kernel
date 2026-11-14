@@ -119,8 +119,8 @@ Agent.runTask(prompt)
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 14 | 613 | 1 | 79 |
-| contracts | 374 | 12,026 | 18 | 0 |
-| kernel | 734 | 135,367 | 1941 | 128 |
+| contracts | 376 | 12,117 | 18 | 0 |
+| kernel | 737 | 135,767 | 1952 | 130 |
 | protocols | 61 | 12,373 | 105 | 50 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -131,13 +131,13 @@ Agent.runTask(prompt)
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/kernel/util/kernelTexts.ts` | 340 |
+| `src/kernel/util/kernelTexts.ts` | 342 |
 | `src/kernel/util/errorMessage.ts` | 116 |
-| `src/kernel/util/logger.ts` | 96 |
+| `src/kernel/util/logger.ts` | 97 |
 | `src/contracts/ports/tool/toolNames.ts` | 78 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/protocolsSupport.ts` | 42 |
-| `src/kernel/util/harnessTexts.ts` | 35 |
+| `src/kernel/util/harnessTexts.ts` | 36 |
 | `src/kernel/receipts/jcs.ts` | 24 |
 | `src/kernel/util/arrayAt.ts` | 22 |
 | `src/protocols/mcp/mcpProtocol.ts` | 21 |

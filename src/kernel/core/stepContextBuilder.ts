@@ -5,6 +5,7 @@ import { ContextAssembler } from '../context/contextAssembler.ts';
 import { ContextShapers } from '../context/contextShapers.ts';
 import { ContextPrefixMeter } from '../context/contextPrefixMeter.ts';
 import { RepoMapInjector } from '../context/repoMapInjector.ts';
+import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import { ProjectInstructions } from '../context/projectInstructions.ts';
 import type { CompactionState } from '../context/contextCompactor.ts';
 import type { RequestOverhead } from '../context/contextCompactor.ts';
@@ -102,6 +103,13 @@ export class StepContextBuilder {
     // U2：repo-map 是逐轮变化的动态段（查询派生），先计算、后置于消息尾部——见方法 JSDoc 排序说明。
     // 查询推导 / 任务形状闸 / 混合检索 / 降档统一由 RepoMapInjector 负责；失败 fail-closed 返回 null。
     const repoMap = await this.repoMap.build(events);
+    // M60 检索供给：推入式会话历史片段（off ⇒ deps 缺省 undefined ⇒ 本段整体跳过，字节级不变）。
+    // 守卫扫描/预算裁剪/降档/审计留证由 RetrievalContextSupply 负责；此处只负责并入唯一尾消息。
+    const retrievalSnippets =
+      this.deps.retrievalContext === undefined
+        ? []
+        : await this.deps.retrievalContext.supply({ events });
+    const retrievalText = RetrievalContextSupply.renderTail(retrievalSnippets);
     const projected = this.assembler.build(events, frontFragments);
     const projectedForModel = this.shapeIfEnabled(projected, forceCompaction);
     const compactor = this.deps.compactor;
@@ -115,10 +123,12 @@ export class StepContextBuilder {
         this.compactionState = this.restoreCompactionState(events);
       }
       const previous = this.compactionState;
-      // 固定开销与消息共用同一份预算（工具 schema + **尚未拼入**的 repo-map 尾段）。
+      // 固定开销与消息共用同一份预算（工具 schema + **尚未拼入**的尾段：repo-map + 检索供给）。
       const requestOverhead: RequestOverhead = {
         ...(overhead?.tools !== undefined ? { tools: overhead.tools } : {}),
-        ...(repoMap !== null ? { trailingText: repoMap } : {}),
+        ...(repoMap !== null || retrievalText !== null
+          ? { trailingText: [repoMap, retrievalText].filter((part) => part !== null).join('\n\n') }
+          : {}),
       };
       const result = await compactor.compact(
         projectedForModel,
@@ -160,9 +170,9 @@ export class StepContextBuilder {
       // 故删除该分支。
       messages = [...result.messages];
     }
-    // 动态段合并为**一条** system 尾消息：repo-map 与延迟工具清单若各占一条，会让
-    // “上一条请求的尾部”有两个可变元素，前缀复用判据/真实缓存都多断一次。
-    this.appendDynamicTail(messages, repoMap, overhead?.tools !== undefined, notices);
+    // 动态段合并为**一条** system 尾消息：repo-map / 检索供给 / 延迟工具清单若各占一条，
+    // 会让“上一条请求的尾部”有多个可变元素，前缀复用判据/真实缓存都多断几次。
+    this.appendDynamicTail(messages, repoMap, retrievalText, overhead?.tools !== undefined, notices);
     this.prefixMeter.measure(messages);
     return messages;
   }
@@ -199,20 +209,24 @@ export class StepContextBuilder {
   }
 
   /**
-   * 追加唯一的动态尾部：repo-map 与延迟工具清单合并，保证相邻请求只改**一条**尾消息。
+   * 追加唯一的动态尾部：repo-map、检索供给与延迟工具清单合并，保证相邻请求只改**一条**尾消息。
    * @param messages 当前消息列表（就地追加）。
    * @param repoMap repo-map 文本或 null。
+   * @param retrievalText 检索供给尾段文本或 null（M60；顺序固定在 repo-map 之后）。
    * @param hasTools 本轮是否传了工具集（finalize 的 tools:[] 不列延迟工具）。
    * @returns 无返回值。
    */
   private appendDynamicTail(
     messages: ModelMessage[],
     repoMap: string | null,
+    retrievalText: string | null,
     hasTools: boolean,
     notices: readonly string[] = [],
   ): void {
     const tail: string[] = [];
     if (repoMap !== null) tail.push(repoMap);
+    // M60：检索供给段固定在 repo-map 之后、notices 之前（「回忆参考」语义，优先级低于警示）。
+    if (retrievalText !== null) tail.push(retrievalText);
     // M19-d：毒工具诊断提示（上一贴士步骤积累的连败信号）并入同一尾消息，不再多断一次前缀。
     for (const notice of notices) tail.push(notice);
     if (this.lastDeferredTools.length > 0 && hasTools) {

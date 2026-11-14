@@ -4,6 +4,7 @@ import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegr
 import type { RepoMapContextEnginePort } from '../../contracts/ports/context/repoMapContextEnginePort.ts';
 import { log } from '../util/logger.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
+import { TaskQueryDeriver } from './taskQueryDeriver.ts';
 
 /** 自动降档时的载荷形态：只保留 Top-1 的完整符号大纲。 */
 const DEGRADE_PAYLOAD_SHAPE = 'degrade' as const;
@@ -57,27 +58,14 @@ export class RepoMapInjector {
 
   /**
    * 从事件日志推导 repo-map 查询文本：最近最多 3 条**真实** user 消息。
+   *
+   * M60 起委托 {@link TaskQueryDeriver}（共享单一真源）：同一回合内 repo-map、工具暴露
+   * 与检索供给看到**同一个**查询口径。
    * @param events 会话事件日志（倒序扫描）。
    * @returns 按时间正序拼接的查询文本；无 user 文本时为空串。
    */
   public static deriveQueryText(events: readonly SessionEvent[]): string {
-    const texts: string[] = [];
-    for (let i = events.length - 1; i >= 0 && texts.length < 3; i--) {
-      const event = events[i];
-      if (event === undefined || event.type !== 'user') {
-        continue;
-      }
-      const payload = event.payload as { content?: string; synthetic?: boolean };
-      // harness 注入的 nudge 不是用户意图：算进任务文本会让工具表 / repo-map 中途漂移。
-      if (payload.synthetic === true) {
-        continue;
-      }
-      const content = payload.content;
-      if (content !== undefined && content.trim() !== '') {
-        texts.push(content.trim());
-      }
-    }
-    return texts.reverse().join('\n');
+    return TaskQueryDeriver.derive(events);
   }
 
   /**

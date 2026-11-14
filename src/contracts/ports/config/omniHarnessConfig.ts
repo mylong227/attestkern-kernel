@@ -41,6 +41,7 @@ import type { ModelRouterConfig } from './modelRouterConfig.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 import type { InterjectionConfig } from './interjectionConfig.ts';
 import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
+import type { RetrievalContextConfig } from './retrievalContextConfig.ts';
 
 /**
  * （P3）自验证回环配置：写源码后自动跑受限测试并回灌失败摘要。
@@ -270,6 +271,12 @@ export interface OmniHarnessConfig {
   readonly promptInjectionGuard?: boolean | EnforcementMode | undefined;
   /** 能力数据流防火墙（M59，CapFlow）：`mode` 缺省 off（零行为变更）；shadow 留证放行、enforce 拒绝。策略默认 `defaults/capflow-policy.json`（external→mutating→deny），`policyPath` 可指向自定义文件（不合 Schema 启动即抛）。读数说明见 docs/PLAN-2026-11-R4.md。 */
   readonly capflow?: { readonly mode?: EnforcementMode | undefined; readonly policyPath?: string | undefined } | undefined;
+  /**
+   * 检索供给段（M60）：推入式会话历史检索供给。`mode` 缺省 off（零行为变更）；
+   * 开启后每步按 `maxSnippets`/`maxTokens` 预算注入唯一 system 尾消息。
+   * 出厂值在 `defaults/kernel/retrieval-context.json`；严格校验见 `config/retrievalContextConfigValidator`。
+   */
+  readonly retrievalContext?: RetrievalContextConfig | undefined;
   /**
    * 注入护栏弱证据处置策略（P4 升档旋钮，可选）：`enforce` 档下弱规则命中（`severity: 'weak'`）
    * 按本策略决定——`'block'` 隔离、`'observe'` 仅记录不隔离（降误伤）。缺省 undefined 视作 `'block'`，
