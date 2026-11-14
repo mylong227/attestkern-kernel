@@ -42,6 +42,7 @@ import { CapFlowPolicy } from '../security/capflowPolicy.ts';
 import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
 import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
+import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
 import { Id } from '../util/id.ts';
@@ -106,6 +107,8 @@ export class Agent implements AgentPort {
    * 时构造；off/未配置为 undefined（零行为变更）。台账跨回合累积（会话事实源）。
    */
   private readonly capflowAssessor: CapFlowPort | undefined;
+  /** 缓存守卫观测器（M65，可选）：门限配置才构造；回合收尾以台账累计面活判定。 */
+  private readonly cacheWatch: CacheHitRateWatch | undefined;
 
   public constructor(
     /** 运行时组合根：提供模型、工具、审批、沙箱、存储、事件总线等全部依赖。 */
@@ -152,6 +155,14 @@ export class Agent implements AgentPort {
         runtime.config.capflow?.policyPath,
         ledger,
       );
+    }
+    // M65 缓存守卫：门限配置才构造观测器（缺省 off 零行为）。回合收尾以读数台账累计面
+    // （Σ/Σ 口径，与容量统计服务同源）活判定——跌破门限 warn 告警，只观察不阻断。
+    const hitRateFloor = ContextPolicyConfigValidator.resolve(
+      runtime.config.contextPolicy,
+    ).cacheGuard.hitRateFloor;
+    if (hitRateFloor !== undefined) {
+      this.cacheWatch = new CacheHitRateWatch(hitRateFloor * 100);
     }
   }
 
@@ -491,6 +502,24 @@ export class Agent implements AgentPort {
         const cacheReadout = runner.contextReadoutOf;
         if (cacheReadout !== undefined) {
           this.runtime.contextCacheReadout?.record(cacheReadout);
+          // M65 缓存守卫：门限配置时以台账累计面（Σ/Σ 口径）活判定——跌破即 warn
+          // （CacheHitRateWatch 只告警不阻断；样本不足它自静默）。仅在新读数到达时判定，
+          // 不重复告警同一累计值。
+          const cacheTotals = this.runtime.contextCacheReadout?.totals();
+          if (this.cacheWatch !== undefined && cacheTotals !== undefined) {
+            this.cacheWatch.inspect({
+              promptTokens: cacheTotals.promptTokens,
+              cachedPromptTokens: cacheTotals.cachedPromptTokens,
+              calls: cacheTotals.calls,
+              hitRate:
+                cacheTotals.promptTokens > 0
+                  ? Math.round((cacheTotals.cachedPromptTokens / cacheTotals.promptTokens) * 1000) / 10
+                  : undefined,
+              ...(cacheReadout.prefixReuseRatio !== undefined
+                ? { prefixReuseRatio: cacheReadout.prefixReuseRatio }
+                : {}),
+            });
+          }
         }
       } catch (error) {
         // 回合失败必须留痕（语义见 noteTurnFailure）；异常本身仍按原语义向上抛。

@@ -2420,6 +2420,30 @@ const GATES = {
       };
     },
   },
+  'm65-cache-aware-tail': {
+    title: 'M65 缓存守卫观测闭环（命中率门限联动 + 机制修正后不做节流器）',
+    run() {
+      const readout = read('src/contracts/ports/composition/contextCacheReadout.ts');
+      const ledger = read('src/kernel/observability/contextCacheReadoutLedger.ts');
+      const contract = read('src/contracts/ports/config/contextPolicyConfig.ts');
+      const validator = read('src/kernel/config/contextPolicyConfigValidator.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      const unit = read('tests/unit/contextCacheReadout.test.ts');
+      const policy = read('tests/unit/contextPolicyConfig.test.ts');
+      return {
+        ok: readout.includes('ContextCacheReadoutTotals')
+          && readout.includes('totals()')
+          && ledger.includes('totalsSnapshot')
+          && contract.includes('CacheGuardConfig')
+          && validator.includes('hitRateFloor')
+          && agent.includes('CacheHitRateWatch')
+          && agent.includes('cacheWatch.inspect')
+          && unit.includes('m65-cache-aware-tail')
+          && policy.includes('hitRateFloor'),
+        detail: '台账累计面（Σ/Σ 口径）+ contextPolicy.cacheGuard 门限（0,1 开区间）+ Agent 收尾活判定（CacheHitRateWatch 只告警不阻断、新读数才判定）+ 判据同行',
+      };
+    },
+  },
 };
 
 /**

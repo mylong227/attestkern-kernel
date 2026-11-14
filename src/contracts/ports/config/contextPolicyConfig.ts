@@ -19,6 +19,17 @@
 export interface ContextPolicyConfig {
   /** 降档阶梯（缺省全关 = 当前行为快照）。 */
   readonly degradeLadder?: DegradeLadderConfig | undefined;
+  /**
+   * 缓存守卫（M65，可选）：prompt cache 命中率门限联动——跌破门限时经
+   * `CacheHitRateWatch` 既有纪律（只告警不阻断）活告警。缺省无门限 = off。
+   */
+  readonly cacheGuard?: CacheGuardConfig | undefined;
+}
+
+/** 缓存守卫配置（样本源 = M64 读数台账累计面，Σ/Σ 口径与容量统计服务一致）。 */
+export interface CacheGuardConfig {
+  /** 命中率下限（0,1 开区间；累计命中率低于它即告警；缺省 undefined = off）。 */
+  readonly hitRateFloor?: number | undefined;
 }
 
 /** 降档阶梯配置（第 2/3 级；第 1 级恒开、不可配置——它是既有行为）。 */

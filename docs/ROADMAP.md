@@ -109,6 +109,7 @@
 | M62 检索质量与性能基准（bench 探针 + LongMemEval 注入模式 + 冷索引停顿补测） | ✅ done | 8 h | m62-retrieval-bench |
 | M63 上下文工程策略面（contextPolicy 降档阶梯声明式化） | ✅ done | 12 h | m63-context-policy |
 | M64 prompt cache 一等公民（内核级读数台账 + 哨兵 context 分区呈现） | ✅ done | 6 h | m64-prompt-cache-evidence |
+| M65 缓存守卫观测闭环（命中率门限联动 + 机制修正后不做节流器） | ✅ done | 5 h | m65-cache-aware-tail |
 
 > M8 复盘（2026-11-06）：调研先行两次修正了直觉——内存「4-6 份转录副本」被加固后的
 > 仪器证伪大半（真值 2.04×，首版 5.1× 是首跑混入语料索引的仪器污染）；效率大头不在每步
@@ -977,6 +978,20 @@ bench 自 M8 后无人重跑，已带伤两轮。
 | 哨兵 | `KernelSentinelInput.cacheReadout` 注入缝 + context 分区 `cache` 呈现 + `OmniKernel.diagnostics()` 桥接 |
 | 判据 | `tests/unit/contextCacheReadout.test.ts`（台账覆盖/浅拷贝 + 哨兵两态）+ `m64-prompt-cache-evidence` 机检 |
 
+### M65 缓存守卫观测闭环（命中率门限联动）✅
+
+**目标**：M64 读数的**联动闭环**——命中率跌破门限时经 `CacheHitRateWatch` 既有纪律
+（只告警不阻断、样本不足自静默）活告警。**实施前机制修正（诚实边界）**：原拟「尾段
+指纹节流延长 provider 缓存」不成立——尾消息恒在新增历史之后，尾字节稳定不延长可缓存
+前缀（内核 54%→81% 收益来自「动态内容后置」位置学且已实现）；裁撤节流器与 tailChanged
+计数（与 `ContextPrefixMeter` 重复）。依据：[RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §2.3。
+
+| 工作项 | 内容 |
+| ------ | ---- |
+| 契约 | `contextPolicy.cacheGuard { hitRateFloor }`（0,1 开区间，缺省 undefined = off）+ `ContextCacheReadoutTotals` 累计面（Σ/Σ 口径与容量统计服务一致） |
+| 实现 | 台账累计（只累计带 token 读数）+ `Agent` 构造期按门限建 `CacheHitRateWatch`（×100 换算）+ 回合收尾**新读数到达才判定**（不重复告警同一累计值） |
+| 判据 | `tests/unit/contextCacheReadout.test.ts`（累计口径 + 组合判定两态）+ `contextPolicyConfig.test.ts`（门限校验/resolve 透传）+ `m65-cache-aware-tail` 机检 |
+
 ### M44 边界二轮（跨 issuer/吊销/共享预算 / CTA HTTP 头 / approval+heartbeat 生产者 / 记忆默认治理）✅
 
 | 工作项 | 结果 |
@@ -1163,6 +1178,7 @@ headless 示例只经公开入口。
 | `m62-retrieval-bench` | auto | bench 检索探针 + 冷索引 TTL 停顿隔离（数据裁决回填 RESEARCH §5）+ LongMemEval 注入模式 + 判据 | `scripts/bench/run.mjs` + `scripts/bench/coldIndexStall.mjs` + `src/kernel/eval/longMemEval.ts` + `tests/unit/longMemEvalInjection.test.ts` + `docs/RESEARCH-2026-11.md` |
 | `m63-context-policy` | auto | 降档阶梯契约（两级）+ 严格校验器 + 出厂缺省（全 false 快照）+ StepContextBuilder 阶梯消费 + Agent 装配 + 等价/降档判据 | `src/contracts/ports/config/contextPolicyConfig.ts` + `src/kernel/config/contextPolicyConfigValidator.ts` + `defaults/kernel/context-policy.json` + `src/kernel/core/stepContextBuilder.ts` + `src/kernel/core/agent.ts` + `tests/unit/contextPolicyConfig.test.ts` + `tests/unit/contextPolicyEquivalence.test.ts` + `tests/unit/contextPolicyDegrade.test.ts` |
 | `m64-prompt-cache-evidence` | auto | 内核级缓存读数契约 + 单槽台账 + Runtime 装配 + TurnRunner 读数组装 + Agent 收尾记录 + 哨兵 context 分区呈现 + 判据 | `src/contracts/ports/composition/contextCacheReadout.ts` + `src/kernel/observability/contextCacheReadoutLedger.ts` + `src/kernel/composition/runtime.ts` + `src/kernel/core/turnRunner.ts` + `src/kernel/core/agent.ts` + `src/kernel/bootstrap/kernelSentinel.ts` + `src/kernel/bootstrap/omniKernel.ts` + `tests/unit/contextCacheReadout.test.ts` |
+| `m65-cache-aware-tail` | auto | 台账累计面（Σ/Σ）+ cacheGuard 门限契约（0,1 开区间）+ Agent 收尾活判定（CacheHitRateWatch 只告警不阻断）+ 判据 | `src/contracts/ports/composition/contextCacheReadout.ts` + `src/kernel/observability/contextCacheReadoutLedger.ts` + `src/contracts/ports/config/contextPolicyConfig.ts` + `src/kernel/config/contextPolicyConfigValidator.ts` + `src/kernel/core/agent.ts` + `tests/unit/contextCacheReadout.test.ts` + `tests/unit/contextPolicyConfig.test.ts` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
 | `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
@@ -1184,7 +1200,8 @@ headless 示例只经公开入口。
 | 2026-11-14 | m62-retrieval-bench | 提交（本 commit）：bench 探针 6 retrievalSupply（0.1845 ms/次 @600 文档）+ 探针 1/2 陈旧 API 修复（appendUser→eventFactory.append / headFingerprint→CompactionStateCodec——bench 自 M8 后带伤两轮的休眠债）+ coldIndexStall.mjs（400 文件 36ms / 1200 文件 88ms ⇒ 维持 P3 不做裁决，回填 RESEARCH §5）+ LongMemEval.scoreInjection（独立索引 + 预算档位）；判据 longMemEvalInjection.test(3)——recall 计算/预算裁剪/case 隔离 |
 | 2026-11-14 | m63-context-policy | 提交（本 commit）：ContextPolicyConfig.degradeLadder（两级）+ 严格校验器（段/阶梯两层）+ defaults/kernel/context-policy.json（全 false = 当前行为显式快照）+ StepContextBuilder 阶梯消费（aggressive/compactForce = forceCompaction ∨ 降档∧级）+ Agent 装配（resolve 同源）+ KNOWN_KEYS + workspaceTrust SAFE_KEYS；判据 contextPolicyConfig.test(3)/contextPolicyEquivalence.test(3)/contextPolicyDegrade.test(3)——缺省字节级等价、LR-03 逃生口直通、两级独立启用 |
 | 2026-11-14 | m64-prompt-cache-evidence | 提交（本 commit）：ContextCacheReadout/Store 契约 + ContextCacheReadoutLedger（单槽覆盖式）+ Runtime 装配 + TurnRunner.contextReadoutOf（缺字段不臆造）+ Agent 收尾记录（零开销跳过）+ 哨兵 context 分区 cache 呈现（absent≠degraded）+ diagnostics 桥接；AAT 决策记录不加 cache 字段（回合级遥测不进逐调用决策——诚实边界）；判据 contextCacheReadout.test(2)——台账覆盖/浅拷贝 + 哨兵两态 |
-| 2026-11-14 | review-r5 自查 | 二手审查（b953b9f..659331c 全量 diff）结论可合入、无 P0；本 commit 清偿 P1-1（workbench 投影剔除 OMNI_RETRIEVAL_V1——契约自述的双层剔除账实对齐）+ P2-2/3/4/9/10（审计回调移出 try fail-soft / 查询回声与审计行排除 / 阈值覆盖透传同源 / longMemEval 走 eventFactory / resolve 白名单复核）+ P2-5/6（单尾消息 repo-map 在位变体 + off→装配 undefined 判据）+ P2-8（3 处 env-only 陈旧注释）；**择机收敛**：P2-7（段校验器家族 4+ 份，收敛为 Shape/共享段组合子——同类逻辑第二份信号已现，另立工作项）→ **已清偿**（2026-11-14 ConfigSectionGuard 组合子，R5 三校验器迁移为规格数据）。测试 +5 用例（回声排除/阈值透传/审计 fail-soft/resolve 白名单/单尾消息 repo-map 变体），投影测试补 M60 审计行剔除断言 |
+| 2026-11-14 | review-r5 自查 | 二手审查（b953b9f..659331c 全量 diff）结论可合入、无 P0；本 commit 清偿 P1-1（workbench 投影剔除 OMNI_RETRIEVAL_V1——契约自述的双层剔除账实对齐）+ P2-2/3/4/9/10（审计回调移出 try fail-soft / 查询回声与审计行排除 / 阈值覆盖透传同源 / longMemEval 走 eventFactory / resolve 白名单复核）+ P2-5/6（单尾消息 repo-map 在位变体 + off→装配 undefined 判据）+ P2-8（3 处 env-only 陈旧注释）；**择机收敛**：P2-7（段校验器家族 4+ 份，收敛为 Shape/共享段组合子——同类逻辑第二份信号已现，另立工作项）→ **已清偿**（2026-11-14 ConfigSectionGuard 组合子，R5 三校验器迁移为规格数据；calibratedAutonomy 随 R6 附带减法收官）。测试 +5 用例（回声排除/阈值透传/审计 fail-soft/resolve 白名单/单尾消息 repo-map 变体），投影测试补 M60 审计行剔除断言 |
+| 2026-11-14 | m65-cache-aware-tail | 提交（本 commit）：ContextCacheReadoutTotals 累计面（Σ/Σ 与容量统计服务同源）+ contextPolicy.cacheGuard 门限（0,1 开区间）+ Agent 构造期按门限建 CacheHitRateWatch + 回合收尾新读数才判定；**机制修正**：裁撤原拟「尾段指纹节流」（尾字节稳定不延长 provider 可缓存前缀——RESEARCH-G §2.3 诚实边界），预算 10h→5h；判据 contextCacheReadout.test 累计口径/组合判定 + contextPolicyConfig.test 门限校验/resolve 透传 |
 | 2026-11-13 | m55-kernel-sentinel | 提交 e23e6a2：KernelSentinel 六分区 fail-soft（absent ≠ degraded）+ diagnostics() 接线；判据 kernelSentinel.test(3)——absent 形态/遥测在位/子探测抛错隔离 |
 | 2026-11-13 | m56-deterministic-cache | 提交 b671d42：generation 计数 + CachedToolPort（白名单/LRU/callId 重写/失效统计）+ config toolCache；判据 cachedToolPort.test(6) |
 | 2026-11-13 | m57-turn-envelope | 提交 53e920f：TurnCostEnvelope 基线差分（读数缺失 fail-open，全局预算兜底）+ postStep 超限停 + turn.envelope_exceeded 事件；判据 turnCostEnvelope.test(4) |
@@ -1255,6 +1272,7 @@ headless 示例只经公开入口。
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
 | 2026-11-14 | `m4-source-lines` 预算账补记：155K → 162K（两次上调当时未入账，本条补记）+ R5 批次净增至 161,316 | M54 深度测试装置 158→160（压力/极限/边界三线测试代码，不改生产路径）；M59 CapFlow 160→162（能力 ledger/声明式策略/执行前 assess）；R5（M60–M64）检索供给/语义召回/评测/策略面/读数台账净 +2.6K（off 档零行为变更、等价判据钉住）。实测 161,316 / 上限 162,000，余量 684 行——**下一轮新增必须随 commit 记账**；交换条件：P2-7 段校验器组合子收敛目标净减行数，不以删功能换数字 |
+| 2026-11-14 | `m4-source-lines` 收口批次记账：161,316 → 161,616（+300） | R6 收口批次净 +300：账补记 docs −4 / P2-7 组合子收敛 +38（组合子 +214 − 三校验器瘦身）/ 查询单遍合并 +37 / 附带减法（calibratedAutonomy 迁移）−26 / M65 缓存守卫（台账累计面 + 门限联动 + 配置段）+255。交换条件：M65 裁撤「尾段节流」伪机制（实施前修正，RESEARCH-G §2.3）；后续 M66–M68 每 commit 续记 |
 | 2026-11-11 | `m4-source-lines` 预算 155K → 158K | M47 三条边界闭环：`calibration_units` sidecar（全量/增量，审计链只留小元数据）+ 风险特征/权重摘要（riskScore 可重算）+ 三类单元（globalDigest 可重算），净 +0.8K；交换条件是每回合链重算与单元数解耦、AAT 包自足可复核，不以删证据换数字 |
 | 2026-11-10 | `m4-source-lines` 预算 154K → 155K | 启动峰值收尾：回执 `previousPath` + `AuditPacks.verifyFile` 流式接管、晋升台账流式 list/verify/rollback、共享 `JsonlLines`，净 +0.3K；交换条件是启动与稳态内存均与链长无关，不以删功能换数字 |
 | 2026-11-10 | `m4-source-lines` 预算 153K → 154K | 全量复核与内存审计：缺失的 `codeSandboxWorker` Worker 入口（209 行，P0 `run_code` 恒失败）＋读前上限/有界缓冲/对称清理的常量与注释，净 +0.5K；交换条件是全链路内存预算与生命周期闭环，不以删功能换数字 |

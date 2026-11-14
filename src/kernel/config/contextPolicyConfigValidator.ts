@@ -39,12 +39,17 @@ const FACTORY = (() => {
 /** 段规格（声明式；嵌套段 `degradeLadder` 由组合子递归，路径 `contextPolicy.degradeLadder.*`）。 */
 const SPEC: SectionSpec = {
   name: 'contextPolicy',
-  keys: ['degradeLadder'],
+  keys: ['degradeLadder', 'cacheGuard'],
   fields: {
     degradeLadder: {
       kind: 'nestedObject',
       keys: ['shapersAggressive', 'compactionForce'],
       fields: { shapersAggressive: { kind: 'boolean' }, compactionForce: { kind: 'boolean' } },
+    },
+    cacheGuard: {
+      kind: 'nestedObject',
+      keys: ['hitRateFloor'],
+      fields: { hitRateFloor: { kind: 'openInterval01' } },
     },
   },
 };
@@ -73,11 +78,16 @@ export class ContextPolicyConfigValidator {
         shapersAggressive: config?.degradeLadder?.shapersAggressive ?? FACTORY.degradeLadder.shapersAggressive,
         compactionForce: config?.degradeLadder?.compactionForce ?? FACTORY.degradeLadder.compactionForce,
       },
+      cacheGuard: {
+        hitRateFloor: config?.cacheGuard?.hitRateFloor,
+      },
     };
   }
 }
 
-/** 解析结论（StepContextBuilder 消费的运行时形状；两级全 false = 当前行为快照）。 */
+/** 解析结论（StepContextBuilder / Agent 消费的运行时形状；阶梯两级全 false + 无门限 = 当前行为快照）。 */
 export interface ResolvedContextPolicy {
   readonly degradeLadder: { readonly shapersAggressive: boolean; readonly compactionForce: boolean };
+  /** 缓存守卫：命中率门限（0,1 开区间；undefined = off）。 */
+  readonly cacheGuard: { readonly hitRateFloor: number | undefined };
 }

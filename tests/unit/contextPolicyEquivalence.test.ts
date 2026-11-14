@@ -70,6 +70,7 @@ test('m63-context-policy: 缺省等价——降档置位但策略缺省（两级
 test('m63-context-policy: 策略全关显式注入 + 降档 ⇒ 与策略未注入字节级一致（消息面）', async () => {
   const offPolicy: ResolvedContextPolicy = {
     degradeLadder: { shapersAggressive: false, compactionForce: false },
+    cacheGuard: { hitRateFloor: undefined },
   };
   const baseline = await makeBuilder({ degrade: true }).builder.buildMessages();
   const explicit = await makeBuilder({ degrade: true, policy: offPolicy }).builder.buildMessages();

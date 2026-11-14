@@ -6,7 +6,7 @@
 
 ## 0. 一页结论
 
-1. **prompt cache 命中率是 agent 的第一成本指标**：业界实测 agent 输入输出 token 比约 **100:1**，复用前缀主导账单（Manus 口径）；prompt caching 对长程 agent 负载降本 **41–80%**、首 token 延迟改善 **13–31%**（arXiv 2026-01 评测）。头部 coding agent 的命中率：Claude Code **92%** / OpenCode 89% / 落后者 46%——差距就是账单差距。内核 M64 已把命中率变成一等读数，但**还没有以读数为输入的策略**（反馈回路缺右半边）。
+1. **prompt cache 命中率是 agent 的第一成本指标**：业界实测 agent 输入输出 token 比约 **100:1**，复用前缀主导账单（Manus 口径）；prompt caching 对长程 agent 负载降本 **41–80%**、首 token 延迟改善 **13–31%**（arXiv 2026-01 评测）。头部 coding agent 的命中率：Claude Code **92%** / OpenCode 89% / 落后 46%——差距就是账单差距。内核 M64 已把命中率变成一等读数，但**还没有以读数为输入的联动**（反馈回路缺右半边）。
 2. **检索质量的下一步是「精排」与「改写」**：2026 共识管线 = 查询改写（多轮会话查询漂移修正）→ 混合检索（BM25 精确符号 + 语义）→ RRF 融合 → **cross-encoder 精排**。内核已有混合 + RRF（M61/U3），缺改写与模型精排；且 agentic 参考架构给出 **shift-left** 判断：离线把索引建好，比在线迭代改写便宜——与内核 ContextEngine 五级流水（BM25+PRF/symbolFusion/graphFusion）方向一致，应继续投资离线面。
 3. **注入面的 CapFlow enforce 升级已有锚点**：M59/M60 v1 只留证 + 守卫丢弃；「检索内容流入 mutating sink」的结构化裁决是安全面的自然下一步（业界 RAG 安全仍是检测式，本仓是结构式——保持独有优势的纵深）。
 4. 内核本地每步开销已非瓶颈（0.74–0.86 ms + 供给 0.18 ms），**性能叙事继续收敛到端到端三件事：命中率、检索质量、成本信封联动**。
@@ -30,16 +30,16 @@ arXiv 2026-01 对长程 agentic 负载的缓存评测：**41–80% 成本降低�
 
 SemEval-2026 Task 8 的训练自由管线（arXiv 2026-06）：dense+sparse 混合 + 受控查询改写，面向多轮会话；2026 参考架构共识：BM25（精确标识符/过滤）∪ 语义（意图）→ RRF → **cross-encoder 精排 top-k**；agentic 架构的 **shift-left** 判断：离线索引质量投资优先于在线改写迭代（与内核 ContextEngine 既有方向一致）。
 
-### 2.3 对内核的含义
+### 2.3 对内核的含义（含 2026-11-14 实施前机制修正）
 
-- 命中率策略面：M64 读数已有，策略是「**尾段节流**」——检索供给/repo-map 内容按变更冻结（内容未变不重写尾消息 ⇒ 尾消息字节不变 ⇒ provider 尾部缓存段不失效）；这一刀与「唯一尾消息」不变量兼容（不变量约束的是**结构**，节流约束的是**内容变化频率**）。
+- **~~尾段节流~~（修正）**：原拟「尾段按内容指纹节流以延长 provider 缓存」——**机制不成立**：尾消息恒位于新增历史之后，即使尾字节稳定，新增历史已在它之前切断可缓存前缀；内核的 54%→81% 收益来自「动态内容后置」这一**位置学**（`StepContextBuilder` JSDoc 有受控对照记载），已实现且不可再增益。诚实结论：命中率的可行联动是**观测闭环**——M64 读数接 `CacheHitRateWatch` 活告警（命中率跌破门限即时呈现）+ 尾段内容变更频率入审计（为后续压缩频率调优留数据），不做伪节流器。
 - 改写/精排必须走 `ModelPort` 可插拔（off 缺省、零行为变更、fail-closed 回退直查），并把 LongMemEval 注入模式作为对照基线（改写前 vs 改写后 recall@k）。
 
 ## 3. 升级候选（M65–M68 草案，裁决后进 ROADMAP）
 
 | 候选 | 内容 | 预算 | 判据草案 |
 | ---- | ---- | ---- | ---- |
-| M65 缓存感知尾段节流（读数反馈回路落地） | 检索供给尾段与 repo-map 尾段按**内容指纹**节流：内容未变不重写尾消息（字节不变 ⇒ 前缀+尾缓存双稳定）；节流窗与命中率门限可配（缺省 off = 当前行为快照）；M64 读数入 `CacheHitRateWatch` 联动告警 | 10 h | `m65-cache-aware-tail` |
+| M65 缓存感知观测闭环（读数联动 + 机制修正） | M64 读数接 `CacheHitRateWatch` **活告警**（`hitRateFloor` 门限可配，缺省 off = 当前行为快照）；尾段内容变更频率计数入 M60 审计报告（`tailChanged` 布尔），为压缩频率调优留数据；**不做**尾段节流器（机制修正见 §2.3——尾字节稳定不延长 provider 可缓存前缀） | 5 h | `m65-cache-aware-tail` |
 | M66 查询改写（multi-turn 漂移修正） | `QueryRewriterPort`（ModelPort 可插拔，off 缺省）：最近 user 消息 + 会话摘要 → 改写查询（确定性规则版内置：指代消解启发式；模型版可选）；fail-closed 回退原查询；LongMemEval 注入模式对照基线（改写前后 recall@k） | 12 h | `m66-query-rewriting` |
 | M67 检索精排（cross-encoder 可插拔） | `RerankPort`（ModelPort 可插拔，off 缺省）：supply 候选 top-2k → 模型精排 → top-k；`fileReranker` 启发式版作为无模型降档；预算联动（降档时跳过精排） | 12 h | `m67-cross-encoder-rerank` |
 | M68 注入面 CapFlow enforce 升级 | 检索片段来源标记 → sink 裁决：`untrusted-content` 来源的数据流入 mutating 工具时 enforce 档拒绝（策略数据沿用 M59 `CapFlowRule`，新增 source=注入面规则维度）；v1 留证面已有，本项补 enforce 语义 + 影子档迁移 | 10 h | `m68-capflow-injection-enforce` |

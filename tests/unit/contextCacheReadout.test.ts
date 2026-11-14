@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { ContextCacheReadoutLedger } from '../../src/kernel/observability/contextCacheReadoutLedger.ts';
+import { CacheHitRateWatch } from '../../src/kernel/observability/cacheHitRateWatch.ts';
 import { KernelSentinel } from '../../src/kernel/bootstrap/kernelSentinel.ts';
 import type { OmniKernel } from '../../src/index.ts';
 import type { KernelHealthSection } from '../../src/contracts/ports/composition/kernelHealth.ts';
@@ -38,6 +39,28 @@ test('m64-prompt-cache-evidence: 台账覆盖式单槽——record 覆盖旧值�
   ledger.record(source);
   source.recordedAtMs = 999;
   assert.equal(ledger.latest()?.recordedAtMs, 3);
+});
+
+test('m65-cache-aware-tail: 累计面——Σ/Σ 口径与容量统计服务一致；无 token 读数不计次数', () => {
+  const ledger = new ContextCacheReadoutLedger();
+  assert.equal(ledger.totals(), undefined);
+  ledger.record({ recordedAtMs: 1, promptTokens: 100, cachedPromptTokens: 40 });
+  ledger.record({ recordedAtMs: 2, prefixReuseRatio: 0.9 }); // 无 token：不计入累计
+  for (let i = 2; i < 6; i++) {
+    ledger.record({ recordedAtMs: i, promptTokens: 100, cachedPromptTokens: 77.5 });
+  }
+  const totals = ledger.totals();
+  assert.deepEqual(totals, { promptTokens: 500, cachedPromptTokens: 350, calls: 5 });
+  // 组合判定：Σ/Σ = 70% 高于门限 50% ⇒ 不告警；门限 90% ⇒ 告警（calls=5 达保守判定下限）。
+  const sample = {
+    promptTokens: totals!.promptTokens,
+    cachedPromptTokens: totals!.cachedPromptTokens,
+    calls: totals!.calls,
+    hitRate: Math.round((totals!.cachedPromptTokens / totals!.promptTokens) * 1000) / 10,
+  };
+  assert.equal(new CacheHitRateWatch(50).inspect(sample), undefined);
+  const breach = new CacheHitRateWatch(90).inspect(sample);
+  assert.ok(breach !== undefined && breach.hitRate === 70);
 });
 
 test('m64-prompt-cache-evidence: 哨兵呈现——有读数 ⇒ ok + cache 字段；无读数 ⇒ absent（absent≠degraded）', () => {

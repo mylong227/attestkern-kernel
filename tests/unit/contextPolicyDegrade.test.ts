@@ -51,6 +51,7 @@ const makeBuilder = (
 
 const LADDER_ON: ResolvedContextPolicy = {
   degradeLadder: { shapersAggressive: true, compactionForce: true },
+  cacheGuard: { hitRateFloor: undefined },
 };
 
 test('m63-context-policy: 第 2/3 级——降档 + 阶梯启用 ⇒ aggressive 裁剪 + 强制压缩同时生效', async () => {
@@ -75,7 +76,10 @@ test('m63-context-policy: 两级可独立启用——只开第 3 级 ⇒ 压缩�
   const shapersSpy = vi.spyOn(ContextShapers, 'apply');
   const { builder, compact } = makeBuilder({
     degrade: true,
-    policy: { degradeLadder: { shapersAggressive: false, compactionForce: true } },
+    policy: {
+      degradeLadder: { shapersAggressive: false, compactionForce: true },
+      cacheGuard: { hitRateFloor: undefined },
+    },
   });
   await builder.buildMessages();
   assert.equal(shapersSpy.mock.calls.at(-1)?.[1]?.aggressive, false);
