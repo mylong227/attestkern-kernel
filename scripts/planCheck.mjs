@@ -2612,6 +2612,25 @@ const GATES = {
       };
     },
   },
+  'm79-compaction-fidelity': {
+    title: 'M79 压缩保真：用户指令摘录 + 助手摘录收紧（探针保留 30→67/120）',
+    run() {
+      const reconstructor = read('src/kernel/context/compactionReconstructor.ts');
+      const texts = read('src/kernel/util/harnessTexts.ts');
+      const defaults = read('defaults/harness-texts.json');
+      const test = read('tests/unit/compactionSynthetic.test.ts');
+      return {
+        ok: reconstructor.includes('userStatements')
+          && reconstructor.includes('USER_STATEMENT_MAX_INPUT')
+          && reconstructor.includes('MAX_ASSISTANT_LINES = 8')
+          && texts.includes('statementsSection')
+          && defaults.includes('statementsSection')
+          && test.includes('指令摘录')
+          && exists('scripts/eval/compactionFidelity.mjs'),
+        detail: '指令摘录段（去重/预算/短行优先）+ 助手摘录收紧 + 文本键 + 判据 + 探针',
+      };
+    },
+  },
   'm77-agent-eval-runner': {
     title: 'M77 长任务 agent 端到端跑分（注入 runner + 回合预算生效 + 规格可解）',
     run() {

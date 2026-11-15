@@ -29,11 +29,24 @@ export class CompactionReconstructor {
   /** 单条 user 请求摘录上限（字符）：任务目标必须完整可见，但防超长请求撑爆预算。 */
   private static readonly USER_REQUEST_CAP = 2_000;
   /** 单条 assistant 文本摘录上限（字符）。 */
-  private static readonly ASSISTANT_LINE_CAP = 300;
+  private static readonly ASSISTANT_LINE_CAP = 200;
   /** 最多摘录的 assistant 文本条数（更早的让位给工具台账与最近轮次）。 */
-  private static readonly MAX_ASSISTANT_LINES = 20;
+  private static readonly MAX_ASSISTANT_LINES = 8;
   /** 最多摘录的 user 请求条数（多轮任务时保最新，最多 5 条）。 */
   private static readonly MAX_USER_LINES = 5;
+  /** 用户指令摘录：单条上限（字符）。 */
+  private static readonly USER_STATEMENT_CAP = 160;
+  /**
+   * 用户指令摘录：过长首行的跳过阈值（字符）。
+   *
+   * 短消息通常是「指令/约束」，长消息通常是粘贴内容或冗长续写；摘录只收短的，
+   * 避免 160 字截断后的噪声把 1,000 字预算吃光（2026-11-15 实测：不设阈值只保住 8 条）。
+   */
+  private static readonly USER_STATEMENT_MAX_INPUT = 240;
+  /** 用户指令摘录：总字符预算（由助手摘录让出的空间支出，避免摘要净膨胀）。 */
+  private static readonly USER_STATEMENT_BUDGET = 1_000;
+  /** 用户指令摘录：最多条数。 */
+  private static readonly MAX_USER_STATEMENTS = 30;
 
   /**
    * 从折叠段确定性重建摘要文本（同步、纯函数、零模型调用）。
@@ -66,6 +79,12 @@ export class CompactionReconstructor {
         HarnessTexts.compaction('goalSection', { goal: userLines.join('\n---\n') }),
       );
     }
+    const statements = CompactionReconstructor.userStatements(fresh);
+    if (statements.length > 0) {
+      sections.push(
+        HarnessTexts.compaction('statementsSection', { statements: statements.join('\n') }),
+      );
+    }
     const assistantLines = CompactionReconstructor.assistantExcerpts(fresh);
     if (assistantLines.length > 0) {
       sections.push(
@@ -77,6 +96,38 @@ export class CompactionReconstructor {
       return HarnessTexts.compaction('emptyNote');
     }
     return sections.join('\n\n');
+  }
+
+  /**
+   * 摘录折叠段的 user **指令首行**（截至 {@link USER_STATEMENT_BUDGET} 字符）。
+   *
+   * 存在理由（2026-11-15 R9/M79 实测）：只保留「最早 1 条 + 最新 4 条」时，60 轮转录里
+   * 早期约束/事实被整段折叠掉（植入事实保留 4/60）。此处从**每条**真实 user 消息取首个
+   * 非空行（压缩为单行、上限 160 字、按出现顺序去重），总字符预算 1,000——用助手摘录
+   * 让出的空间保住「用户到底说过什么」，不新增净预算压力。
+   * @param fresh 折叠段。
+   * @returns 摘录行数组（为空时调用方不加该节）。
+   */
+  private static userStatements(fresh: readonly ModelMessage[]): string[] {
+    const seen = new Set<string>();
+    const lines: string[] = [];
+    let chars = 0;
+    for (const message of fresh) {
+      if (message.role !== 'user') continue;
+      const text = CompactionReconstructor.textContent(message);
+      if (text === '') continue;
+      if (SyntheticUserMessages.isSynthetic(text)) continue;
+      const first = text.split(/\r?\n/u, 1)[0]?.replace(/\s+/gu, ' ').trim() ?? '';
+      if (first === '' || first.length > CompactionReconstructor.USER_STATEMENT_MAX_INPUT) continue;
+      if (seen.has(first)) continue;
+      seen.add(first);
+      const line = `- ${CompactionReconstructor.truncate(first, CompactionReconstructor.USER_STATEMENT_CAP)}`;
+      if (chars + line.length > CompactionReconstructor.USER_STATEMENT_BUDGET) break;
+      lines.push(line);
+      chars += line.length;
+      if (lines.length >= CompactionReconstructor.MAX_USER_STATEMENTS) break;
+    }
+    return lines;
   }
 
   /**

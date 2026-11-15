@@ -48,7 +48,7 @@ describe('CompactionReconstructor：合成 user 消息（2026-11-08 审计 P1）
     assert.ok(!summary.includes('会话已回滚到检查点'));
   });
 
-  test('超过 5 条真实请求时保留最早一条 + 最新 4 条', () => {
+  test('超过 5 条真实请求时：目标段保最早+最新 4 条，短约束摘录不丢中间条目', () => {
     const fresh: ModelMessage[] = [
       msg('user', '最早任务目标-保留'),
       ...Array.from({ length: 6 }, (_, index) =>
@@ -59,7 +59,8 @@ describe('CompactionReconstructor：合成 user 消息（2026-11-08 审计 P1）
     assert.ok(summary.includes('最早任务目标-保留'), '最早一条必须保留');
     assert.ok(summary.includes('后续补充-6-约束'), '最新一条必须保留');
     assert.ok(summary.includes('后续补充-3-约束'), '最新 4 条（3..6）必须保留');
-    assert.ok(!summary.includes('后续补充-1-约束'), '中间较旧条目让位给最早 + 最新');
-    assert.ok(!summary.includes('后续补充-2-约束'));
+    // 2026-11-15 M79：中间短约束由「用户指令摘录」保留（此前会被折叠掉，实测事实保留 4/60）。
+    assert.ok(summary.includes('后续补充-1-约束'), '中间短约束应由指令摘录保留');
+    assert.ok(summary.includes('后续补充-2-约束'));
   });
 });

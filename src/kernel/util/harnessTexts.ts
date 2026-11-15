@@ -150,6 +150,7 @@ const harnessTextsShape = Shape.objectOf({
   compaction: Shape.objectOf({
     previousSection: Shape.isString,
     goalSection: Shape.isString,
+    statementsSection: Shape.isString,
     historySection: Shape.isString,
     emptyNote: Shape.isString,
     excerptPrefix: Shape.isString,
