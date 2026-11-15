@@ -105,6 +105,8 @@ const AUTHORITY_SUMMARIES: Readonly<Record<string, (value: unknown) => string>> 
   permission: () => ReportTexts.workspaceTrust('summaryPermission'),
   ssrfPolicy: () => ReportTexts.workspaceTrust('summarySsrfPolicy'),
   rbac: () => ReportTexts.workspaceTrust('summaryRbac'),
+  // 能力数据流防火墙（M59）：mode=off 会关闭执行前能力裁决 ⇒ 属权威键（未信任工作区不得降档）。
+  capflow: (value) => String(value),
   pluginProfile: (value) => String(value),
   capability: () => ReportTexts.workspaceTrust('summaryCapability'),
   skills: (value) =>
@@ -211,6 +213,9 @@ const SAFE_KEYS: ReadonlySet<string> = new Set([
   // 上下文工程策略（M63）：降档阶梯只影响「降档时收紧多深」，不触碰权限/沙箱，属只读语义键
   // （收紧方向只会更省，不会放大资源占用）。
   'contextPolicy',
+  // 确定性读缓存（M56）：只影响读路径命中/失效，不授予权限、不改变门禁；缓存 key 含
+  // workspace generation，不会跨写入复用旧读。
+  'toolCache',
 ]);
 
 /**
