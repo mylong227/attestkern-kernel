@@ -220,8 +220,9 @@ Agent.runTask(prompt)
 | 基础 | `kernel/maintenance` | 组员 | 会话保留策略 / 临时产物清扫 / 会话目录单一事实源 | 宿主经 `./maintenance` 调用（serve 启动 / 周期维护 / `gc`） | L1 |
 
 > 薄区诚实披露：`observability` 多数文件靠协议/观测用例间接覆盖（`cacheHitRateWatch` 有专项
-> 断言，其余无专属文件）；`transport` / `rpc` / `worker` 已有专属判据
-> （`wsFrameConformance` 等 / `jsonRpcParse` / `workerRegistry`）。扩 observability 时先补判据。
+> 断言、`traceSpanBuilder` 有专属判据；OTLP 导出器与 semconv 之外的文件仍无专属判据）；
+> `transport` / `rpc` / `worker` 已有专属判据（`wsFrameConformance` 等 / `jsonRpcParse` /
+> `workerRegistry`）。扩 observability 时先补判据。
 
 ### 7.3 认知概念 ↔ 实现落点
 
