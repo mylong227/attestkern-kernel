@@ -1408,6 +1408,7 @@ headless 示例只经公开入口。
 
 | 版本 | 日期 | 动作 | 证据 |
 | ---- | ---- | ---- | ---- |
+| 0.1.0-alpha.20 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据）；alpha.19 后的收尾基线 | 13 个提交（f384ece..d44b656）；公开面仍 60/60；`god:report` 超预算 0；新增 `publish:check` + `docs/RELEASE.md`；app 仍钉 alpha.19（功能等价，下次升级 vendor 本版）；verify 全绿（340 文件 / 1526 用例 + 压力 23 + `plan:check` 73 里程碑 / 138 判据） |
 | 0.1.0-alpha.19 | 2026-11-14 | 发布**就绪**（未 `npm publish`，无凭据）；app 已完成 vendored 升级 | 内核 `npm pack` 3.9 MB / 3,671 文件（M55–M76 入版，**不含 native**——native 由宿主 `vendorKernel` 构建注入）；app vendored tgz 5.4 MB / 3,657 文件（含 native/omni_napi.node）；app `kernel:check` 九条复绿 + typecheck×3 + web 198/905 + build/smoke/desktop 38；内核 `cross:check` 一致（app 钉 0.1.0-alpha.19 / 1185 承诺导出名）；app 提交 f183573 |
 | 0.1.0-alpha.18 | 2026-11-13 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.18` = ae09198；M48–M54 入版（账本可靠性 / 取消语义 / 协议边界 / 适配器收敛 / 安全二轮 / 核心正确性 / 深度测试装置）；CHANGELOG alpha.18 段；公共导出面不变 |
 | 0.1.0-alpha.17 | 2026-11-11 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.17` = e8b8420；二轮复核 27 条发现全闭环（台账底稿已随 2026-11-14 清理删除，摘要保留在 CHANGELOG alpha.17 段）；cross-repo 承诺面仍 1,185；端口签名变化要求应用侧重新 vendor |

@@ -1,3 +1,26 @@
+## 0.1.0-alpha.20 — 2026-11-15（alpha.19 后的收尾基线：上帝类清零 + 文档账实 + 发布自检 + 评测可判分，未 npm publish）
+
+> 对应提交 f384ece..d44b656（13 个提交）。公共导出面仍 **60/60**，未新增/删除导出；
+> 行为面无变化（上帝类拆分逐字搬迁），本版把 alpha.19 之后的收尾固化为可发布基线；
+> app 侧仍钉 alpha.19（功能等价），下次升级再 vendor 本版。
+
+### Changed
+
+- **上帝类收尾**：`StepToolExecutor` 拆出 `ToolCallAuditTrail` / `ToolCallPairing` /
+  `ToolResultRecorder`，`AatExporter` 拆出 `AatHashing` / `AatVerifier`，`Agent.continueSession`
+  拆出 `runSessionTurn`；`god:report` 超预算 0（类 ≤700 / 方法 ≤20 / 单方法 ≤150）。
+- **发布自检**：新增 `npm run publish:check`（registry 验 token、`publishConfig` 与版本冲突；
+  401 如实报 HTTP 状态）与 `docs/RELEASE.md` 发布手册。
+- **路由对照可判分**：12 条任务改为确定性答案（R2 关闭），真实档质量列可用。
+- **压力用例**：供给 p95 断言单轮超界重跑一次，区分机器瞬时负载与真实变慢。
+
+### Fixed
+
+- **文档账实**：BOUNDARY 计数纳入 `doc:check`（测试数 + 三行层行数），11 处悬空链接清偿；
+  alpha.19 工件口径修正（内核 `npm pack` 3.9 MB / 3,671 文件不含 native；native 由宿主
+  `vendorKernel` 注入后 5.4 MB / 3,657 文件）。
+- **测试稳定性**：workbench SSE 加固用例改原生 `http.request`，避开端口 0 的 Fetch 黑名单假红。
+
 ## 0.1.0-alpha.19 — 2026-11-14（M55–M76：观测/缓存/成本 + 检索供给与质量 + 上下文策略 + 安全纵深 + 评测与应用侧收尾，未 npm publish）
 
 > 对应提交 8f6ffe7..225bcfc（50 个提交；M55–M76）。公共导出面仍 **60/60**（golden 不变），
