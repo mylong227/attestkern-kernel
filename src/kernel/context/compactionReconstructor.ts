@@ -127,7 +127,7 @@ export class CompactionReconstructor {
       const candidates =
         first.length <= CompactionReconstructor.USER_STATEMENT_MAX_INPUT
           ? [first]
-          : CompactionReconstructor.statementSentences(first);
+          : CompactionReconstructor.statementSentences(text);
       for (const candidate of candidates) {
         if (candidate.length > CompactionReconstructor.USER_STATEMENT_MAX_INPUT) continue;
         if (seen.has(candidate)) continue;
@@ -146,14 +146,15 @@ export class CompactionReconstructor {
    * 长 user 消息按句切分（只扫前 600 字符，最多 3 句）。
    *
    * 为什么：真实约束常写成一段（「生产库只读。禁止 DELETE。必须审计。」）——首行超过 240 字时
-   * 直接跳过会连短约束句一起丢；按中文/英文句末切分后，短句仍能被摘录，无标点的长粘贴自然被滤掉。
-   * @param text 长消息首行。
+   * 直接跳过会连短约束句一起丢；按中文/英文句末与换行切分后，短句仍能被摘录，无标点的长粘贴
+   * 自然被滤掉。传入**整条消息**（而非首行）是为了让后续行里的约束也进入扫描窗口。
+   * @param text 长消息正文（只扫前 600 字）。
    * @returns 候选短句（已去空白，长度 ≥4）。
    */
   private static statementSentences(text: string): string[] {
     const scan = text.slice(0, CompactionReconstructor.USER_STATEMENT_SCAN_CHARS);
     return scan
-      .split(/(?<=[。；;!?！？])/u)
+      .split(/(?<=[。；;!?！？\n\r])/u)
       .map((part) => part.replace(/\s+/gu, ' ').trim())
       .filter((part) => part.length >= 4)
       .slice(0, CompactionReconstructor.MAX_USER_STATEMENT_SENTENCES);

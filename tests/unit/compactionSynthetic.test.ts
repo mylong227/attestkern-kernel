@@ -49,7 +49,7 @@ describe('CompactionReconstructor：合成 user 消息（2026-11-08 审计 P1）
   });
 
   test('长消息按句切分：中间轮次长段落里的短约束句仍被摘录', () => {
-    const long = `${'很长的背景说明'.repeat(40)}。禁止 DELETE。必须记录审计。`;
+    const long = `${'很长的背景说明'.repeat(40)}。\n第二段：部署窗口为周五。\n禁止导出密钥。`;
     const fresh: ModelMessage[] = [
       msg('user', '任务目标-保留'),
       msg('assistant', '收到'),
@@ -59,8 +59,8 @@ describe('CompactionReconstructor：合成 user 消息（2026-11-08 审计 P1）
       ...Array.from({ length: 4 }, (_, index) => msg('user', `尾部-${String(index)}`)),
     ];
     const summary = CompactionReconstructor.rebuild(fresh, undefined);
-    assert.ok(summary.includes('禁止 DELETE'), '长段落中的短约束句应进入摘录');
-    assert.ok(summary.includes('必须记录审计'));
+    assert.ok(summary.includes('部署窗口为周五'), '长消息后续行里的短句也应进入扫描窗口');
+    assert.ok(summary.includes('禁止导出密钥'), '后续行的约束句应被摘录');
   });
 
   test('超过 5 条真实请求时：目标段保最早+最新 4 条，短约束摘录不丢中间条目', () => {
