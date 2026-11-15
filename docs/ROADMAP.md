@@ -1423,6 +1423,7 @@ headless 示例只经公开入口。
 
 | 版本 | 日期 | 动作 | 证据 |
 | ---- | ---- | ---- | ---- |
+| 0.1.0-alpha.23 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据）；app 待重新 vendor | tag `v0.1.0-alpha.23` = 7925a17；M77–M83 与 R10 review 修正入版；verify 全绿（352 文件 / 1,585 用例，plan 80 里程碑 / 145 判据）；`npm pack` 3.7 MB / 3,704 文件（不含 native）；cross 提示 app 仍钉 alpha.22 |
 | 0.1.0-alpha.22 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据）；app 已 vendored 该版 | tag `v0.1.0-alpha.22` = 6f2f0e1；内容 = alpha.21 + WorkspaceTrust 分类修复（`capflow` 权威 / `toolCache` 安全）；`cross:check` 钉定 = 内核 = 0.1.0-alpha.22 |
 | 0.1.0-alpha.21 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.21` = 53732a0；应用侧三项适配（toolCache/capflow 配置面、SubagentTree 注入、压缩证据持久化）；公共根导出面 60/60；**该 tag 的 WorkspaceTrust 新键分类缺口由 alpha.22 修复**。注：CHANGELOG 该段的 M77/M78 是应用侧编号，与 ROADMAP 的 M77（评测跑分）/M79（压缩保真）不同源 |
 | 0.1.0-alpha.20 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据）；alpha.19 后的收尾基线；app 已 vendored 升级（`bf65d4c`） | 14 个提交（f384ece..c1d50e9）；公开面仍 60/60；`god:report` 超预算 0；新增 `publish:check` + `docs/RELEASE.md`；app `kernel:check` 284/288 + typecheck + web 201/926；verify 全绿（343 文件 / 1533 用例 + 压力 23 + `plan:check` 73 里程碑 / 138 判据） |

@@ -7,10 +7,10 @@
 
 | 项 | 结果 |
 | ---- | ---- |
-| 打包（tag 基线） | 从 `v0.1.0-alpha.22`（`6f2f0e1`）干净 worktree 重建：**3.7 MB / 3,692 文件**（不含 native；dist 3,650 / defaults 23 / examples 10 / docs 4）；app vendored tgz 5,436,468 B（注入 native 后） |
+| 打包（tag 基线） | 从 `v0.1.0-alpha.23`（`7925a17`）干净 worktree 重建：**3.7 MB / 3,704 文件**（不含 native）；app 仍 vendored alpha.22（5,436,468 B），发版后需重新 vendor |
 | 安装/冒烟 | app 已安装该 vendored tgz，`kernel:check` 通过（284 源文件 / 290 导入 / integrity 一致 / 原生实载）；空目录安装（83 依赖）+ `runTask` 2 步冒烟在 alpha.20 基线实测过 |
-| publish 预检 | 在 tag `v0.1.0-alpha.22` 干净检出上：HEAD=tag、`publishConfig` 合法、版本未冲突，**仅 401**；在 master（领先 tag 14 个提交）上则同时报 HEAD≠tag |
-| 解除条件 | ① 一枚有 `@omniharness` scope publish 权限的 npm token；② 版本选择（只发 alpha.22，或先准备含 M77–M80 的 alpha.23） |
+| publish 预检 | 在 tag `v0.1.0-alpha.23` 干净检出上：HEAD=tag、`publishConfig` 合法、版本未冲突，**仅 401**；在 master（领先 tag 14 个提交）上则同时报 HEAD≠tag |
+| 解除条件 | ① 一枚有 `@omniharness` scope publish 权限的 npm token；② 版本选择（alpha.22 = 与 app 已 vendor 一致；alpha.23 tag 已就绪，含 M77–M83，需重新 vendor app） |
 
 > 集成冒烟（2026-11-15）：`examples/headless.mjs`、`examples/embed.mjs`（工作台经 `SafePort`
 > 选端口）、`npm run web:sse:smoke`（SSE 6 帧：assistant/question/session_meta/tool_call/
@@ -40,7 +40,7 @@ npm view @omniharness/kernel@<version> version   # 回读确认
 > 纪律：`publish` 成功后才把 ROADMAP §7 的「发布就绪」改成「已发布（带 registry 回读）」；
 > 失败不记账。
 
-> **当前只有两条合法路径（2026-11-15，master 领先 tag 19 个提交）**：
+> **当前只有两条合法路径（2026-11-15，alpha.23 tag 已就绪）**：
 >
 > - **只发 alpha.22**：`git checkout v0.1.0-alpha.22` → `npm ci` → `npm run verify` →
 >   `npm run publish:check`（应只剩 token 401）→ `npm publish --tag alpha` → `npm view` 回读。
@@ -77,3 +77,7 @@ kernel:check 数字 / 用例数）→ §7 该版本行补「app 已 vendored 升
 | `E404 PUT`（publish） | scope 无发布权限 / scope 不存在 | 在 npm 创建 `@omniharness` 组织并把账号加入；token 勾选 publish |
 | `publishConfig` 红 | 被误改（tag/access） | 恢复 `access: public` + `tag: alpha` |
 | 版本冲突 | 该版本已存在 | 按 §4 升版本；**不要**强推覆盖 |
+
+
+
+
