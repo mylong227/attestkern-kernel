@@ -1,3 +1,29 @@
+## 0.1.0-alpha.21 — 2026-11-15（应用侧深度适配三项：配置文件面补齐 / 子代理父子树注入 / 压缩证据持久化，未 npm publish）
+
+> 对应 alpha.20 后的适配提交。公共根导出面仍 **60/60**；新增能力走显式深路径
+> （`kernel/subagent/subagentTree.js`、`contracts/ports/subagent/subagentTreePort.js`、
+> `contracts/ports/config/{toolCache,capflow}Config.js`），未改顶层稳定面。
+
+### Added
+
+- **配置文件面补齐（M56/M59）**：`FileConfig` 新增 `toolCache`（enabled/maxEntries）与
+  `capflow`（mode/policyPath）两段，`KNOWN_KEYS` 收编，校验走 `ConfigSectionGuard`
+  （未知键 / 类型 / 枚举一律 fail-closed）。此前两段只有编程入口，配置文件与设置页写不进去。
+- **子代理父子树注入（M77）**：新增 `SubagentTreePort` 与默认实现 `SubagentTree`；
+  `OmniHarnessConfig.subagentTree` / `SubagentPortSeed.tree` 注入后，`SubagentOrchestrator`
+  把「父 → 子 / 调用 → 子」写入宿主实例；`SubagentRequest` 增加可选 `callId`（由
+  `SubagentTool` 传入）。宿主编队面无需等 `tool_result` 即可拿到运行中子会话 id。
+- **压缩证据持久化（M78）**：`CompactionState` 增加可选 `audit` / `signals`；
+  `CompactionStateCodec` 以 ` evidence=<base64url-json>` 附在 `OMNI_COMPACTION_V1` header，
+  旧游标兼容，坏证据 fail-soft（保摘要）。`ContextCompactor` 在写回游标时挂上
+  `stateAudit` 与 `triggerSignals`——shadow 语义不变，只留证不改压缩产物/时机。
+
+### Tests
+
+- `compactionEvidence`（4）：往返 / 旧格式 / 坏证据 / 形状不符；
+- `subagentTree`（3）：父子与调用映射 / 单父上限 / 无 callId；
+- `configEvidenceSections`（4）：两段合法/非法/缺省零行为。
+
 ## 0.1.0-alpha.20 — 2026-11-15（alpha.19 后的收尾基线：上帝类清零 + 文档账实 + 发布自检 + 评测可判分 + 回环端口修复，未 npm publish）
 
 > 对应提交 f384ece..c1d50e9（14 个提交）。公共导出面仍 **60/60**，未新增/删除导出；

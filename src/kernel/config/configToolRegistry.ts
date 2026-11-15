@@ -302,7 +302,7 @@ export class ConfigToolRegistry {
     discovery: ToolDiscoveryPort,
     retrieval: RetrievalPort,
   ): ToolIndex {
-    const { subagent: subagentOptions, ...ports } = seed;
+    const { subagent: subagentOptions, tree, ...ports } = seed;
     // 三条子代路径（subagent / run_goal / run_workflow）共用同一份子代步数预算：
     // 此前 run_goal / run_workflow 直接读 `ports.maxSteps`（主会话步数），`--subagent-max-steps`
     // 只对 subagent 生效——同一个旋钮三条路两种口径，等于声明支持却半程失效。
@@ -313,7 +313,7 @@ export class ConfigToolRegistry {
       tools: registry,
       maxSteps: subagentOptions.maxSteps ?? DEFAULT_SUBAGENT_MAX_STEPS,
     };
-    const spawner = new SubagentTool(new SubagentOrchestrator(childPorts, subagentOptions));
+    const spawner = new SubagentTool(new SubagentOrchestrator(childPorts, subagentOptions, tree));
     // #S30 自主目标循环：run_goal 派生进程内目标循环完成子目标（复用主循环 + 达成度判定）。
     // 经 AgentFactory（组合根注入）取得 Agent，避免 runGoalTool 直接依赖 core。
     const goalRunner = new RunGoalTool(

@@ -57,6 +57,7 @@ export class SubagentTool {
       task,
       parentSessionId: context.sessionId,
       depth: ROOT_DEPTH,
+      callId: call.id,
       tools: this.toolsOf(call),
       ...(context.delegationUsage !== undefined
         ? { delegationUsage: context.delegationUsage }

@@ -623,15 +623,61 @@ export class ContextCompactor {
       shrunkBytes: tail.report?.savedBytes ?? 0,
       extraDroppedMessages: composed.dropped,
     });
+    const state =
+      folded.newState === undefined
+        ? undefined
+        : ContextCompactor.withEvidence(folded.newState, folded.stateAudit, signals);
     return {
       messages: final,
       compacted: true,
       summary: folded.summary,
-      ...(folded.newState !== undefined ? { state: folded.newState } : {}),
+      ...(state !== undefined ? { state } : {}),
       ...(folded.degraded ? { degraded: true } : {}),
       ...(folded.stateAudit !== undefined ? { stateAudit: folded.stateAudit } : {}),
       signals,
       ...(tail.report !== undefined ? { shrink: tail.report } : {}),
+    };
+  }
+
+  /**
+   * 把压缩时的 shadow 证据挂到写回游标上（alpha.21）：状态审计与触发信号随
+   * `OMNI_COMPACTION_V1` 事件持久化，上下文面板无需重算即可如实呈现。
+   *
+   * shadow 语义不变——证据只存不改，压缩产物/时机零变化。审计/信号缺省时原样返回。
+   * @param state 新游标
+   * @param audit 状态审计结论（可缺省）
+   * @param signals 触发信号（可缺省）
+   * @returns 带证据的游标（不修改入参）
+   */
+  private static withEvidence(
+    state: CompactionState,
+    audit: CompactionStateAuditResult | undefined,
+    signals: CompactionTriggerSignalsResult | undefined,
+  ): CompactionState {
+    return {
+      compactedUpTo: state.compactedUpTo,
+      headHash: state.headHash,
+      summary: state.summary,
+      ...(audit !== undefined
+        ? {
+            audit: {
+              ok: audit.ok,
+              missing: [...audit.missing],
+              checked: { ...audit.checked },
+            },
+          }
+        : {}),
+      ...(signals !== undefined
+        ? {
+            signals: {
+              budgetRatio: signals.budgetRatio,
+              turns: signals.turns,
+              toolResultShare: signals.toolResultShare,
+              repetitionRate: signals.repetitionRate,
+              combinedWouldTrigger: signals.combinedWouldTrigger,
+            },
+          }
+        : {}),
     };
   }
 

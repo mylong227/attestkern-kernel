@@ -43,6 +43,8 @@ export interface SubagentRequest {
   readonly task: string;
   readonly parentSessionId: string;
   readonly depth: number;
+  /** 触发派生的工具调用 id（alpha.21；编队可用它把运行中车道映射到子会话）。 */
+  readonly callId?: string | undefined;
   /** 授权给子智能体的工具名；不传则继承父工具集（自动剔除 subagent）。 */
   readonly tools?: readonly string[] | undefined;
   /**

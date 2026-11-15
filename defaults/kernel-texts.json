@@ -812,6 +812,7 @@
   "configSectionGuard.result.mustBeBoolean": "{arg0} 必须是布尔值",
   "configSectionGuard.result.mustBeEnum": "{arg0} 必须为 {arg1}",
   "configSectionGuard.result.mustBePositiveInt": "{arg0} 必须是正整数",
+  "configSectionGuard.result.mustBeString": "{arg0} 必须是非空字符串",
   "configSectionGuard.result.mustBeOpenInterval01": "{arg0} 必须是 (0,1) 开区间内的数值",
   "configSectionGuard.enum.joiner": " 或 ",
   "retrievalContextConfigValidator.factory.error.1": "defaults/kernel/retrieval-context.json 缺失（安全默认档不允许静默降级）",

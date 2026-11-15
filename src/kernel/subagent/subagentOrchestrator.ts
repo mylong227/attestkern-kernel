@@ -15,6 +15,8 @@ import {
   DEFAULT_SUBAGENT_MAX_STEPS,
 } from './subagentTypes.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
+import type { SubagentTreePort } from '../../contracts/ports/subagent/subagentTreePort.ts';
+import { SubagentTree } from './subagentTree.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
@@ -27,18 +29,17 @@ import { KernelTexts } from '../util/kernelTexts.ts';
  * - 父子树：失败与耗时可追溯到具体子会话，否则子智能体是黑盒。
  */
 export class SubagentOrchestrator {
-  /** 父子关系表上限：跨长时运行进程可能累积海量会话，超出后淘汰最旧条目避免无界增长。 */
-  private static readonly MAX_TREE_ENTRIES = 4096;
-
-  /** 单个父会话保留的子会话 id 上限（超出丢最旧）。 */
-  private static readonly MAX_CHILDREN_PER_PARENT = 256;
   private readonly limiter: ConcurrencyLimiter;
-  private readonly tree = new Map<string, string[]>();
+
+  /** 父子树（alpha.21：可注入宿主实现，缺省内核 `SubagentTree`）。 */
+  private readonly tree: SubagentTreePort;
 
   public constructor(
     private readonly ports: SubagentPortsShape,
     private readonly options: SubagentOptions = {},
+    tree?: SubagentTreePort,
   ) {
+    this.tree = tree ?? new SubagentTree();
     // 非法并发上限 fail-closed（`--subagent-concurrency 0` 会让闸门永不放行 ⇒ 每个子代理永久挂起）。
     this.limiter = new ConcurrencyLimiter(
       ConcurrencyLimiter.requireConcurrencyLimit(
@@ -87,7 +88,7 @@ export class SubagentOrchestrator {
               )
             : request;
         result = await new SubagentRunner(isolatedPorts, this.maxSteps()).run(effective);
-        this.link(request.parentSessionId, result.sessionId);
+        this.tree.link(request.parentSessionId, result.sessionId, request.callId);
         if (worktree.isolated === 'copy') {
           result = { ...result, writesForbidden: true };
         }
@@ -212,7 +213,7 @@ export class SubagentOrchestrator {
 
   /** 某会话直接派生的子会话 ID（父子树，观测/审计用）。 */
   public childrenOf(parentSessionId: string): readonly string[] {
-    return this.tree.get(parentSessionId) ?? [];
+    return this.tree.childrenOf(parentSessionId);
   }
 
   /** 当前并发上限。 */
@@ -228,27 +229,6 @@ export class SubagentOrchestrator {
   /** 单个子智能体的步数上限。 */
   public maxSteps(): number {
     return this.options.maxSteps ?? DEFAULT_SUBAGENT_MAX_STEPS;
-  }
-
-  /** 记录父子关系（超出上限淘汰最旧条目，避免跨长时进程无界增长）。
-   * @returns 无返回值。
-   */
-  private link(parentSessionId: string, childSessionId: string): void {
-    const existing = this.tree.get(parentSessionId) ?? [];
-    const next = [...existing, childSessionId];
-    // 单父的子数组也要有界（2026-11-10 内存审计）：MAX_TREE_ENTRIES 只限制键数量。
-    this.tree.set(
-      parentSessionId,
-      next.length > SubagentOrchestrator.MAX_CHILDREN_PER_PARENT
-        ? next.slice(-SubagentOrchestrator.MAX_CHILDREN_PER_PARENT)
-        : next,
-    );
-    if (this.tree.size > SubagentOrchestrator.MAX_TREE_ENTRIES) {
-      const oldest = this.tree.keys().next().value;
-      if (oldest !== undefined) {
-        this.tree.delete(oldest);
-      }
-    }
   }
 
   /** 构造失败结果（保留深度与父子关系，便于定位）。 */

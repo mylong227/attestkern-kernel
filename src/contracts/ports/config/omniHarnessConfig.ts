@@ -44,6 +44,9 @@ import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
 import type { RetrievalContextConfig } from './retrievalContextConfig.ts';
 import type { SemanticRecallConfig } from './semanticRecallConfig.ts';
 import type { ContextPolicyConfig } from './contextPolicyConfig.ts';
+import type { SubagentTreePort } from '../subagent/subagentTreePort.ts';
+import type { ToolCacheConfig } from './toolCacheConfig.ts';
+import type { CapFlowConfig } from './capflowConfig.ts';
 
 /**
  * （P3）自验证回环配置：写源码后自动跑受限测试并回灌失败摘要。
@@ -132,6 +135,12 @@ export interface OmniHarnessConfig {
   readonly subagentConcurrency?: number | undefined;
   /** 单个子智能体的步数上限（默认 12）。 */
   readonly subagentMaxSteps?: number | undefined;
+  /**
+   * 子代理父子树（alpha.21，可选）：宿主注入后，编排器把「父 → 子 / 调用 → 子」
+   * 写入同一实例；编队面无需等 `tool_result` 即可读到运行中子会话 id。
+   * 缺省 = 编排器内部自建（外部不可见，零行为变更）。
+   */
+  readonly subagentTree?: SubagentTreePort | undefined;
   readonly fragments?: readonly string[] | undefined;
   /** 启用 FFI 原生后端（#66）：工具执行路由到 Rust 内核 in-process；内核不可用时静默回退 TS。 */
   readonly native?: boolean | undefined;
@@ -239,7 +248,7 @@ export interface OmniHarnessConfig {
   /** 成本硬预算（#S29，USD）：设正数后按路由定价累计模型花费，越上限即熔断（fail-closed 阻断后续调用）。0 / 不设为关闭。 */
   readonly costBudgetUsd?: number | undefined;
   /** 确定性读缓存（M56）：开启后白名单内纯读工具（read_file/glob/grep/list_dir）按 (tool, args, 工作区写代次) 记忆命中；任何写提交全量失效。作用于内核内置工具注册表（宿主自备端口不包）。 */
-  readonly toolCache?: { readonly enabled?: boolean | undefined; readonly maxEntries?: number | undefined } | undefined;
+  readonly toolCache?: ToolCacheConfig | undefined;
   /** 回合成本信封（M57，USD）：设正数后**每个回合**独立记账（以全局预算计量的基线差分为准），回合内花费超信封即停止该回合（事件如实留痕），全局预算不受影响。0 / 不设为关闭。读数来自 costBudgetUsd 的计量桥端口——需同时配置 costBudgetUsd 才有读数。 */
   readonly turnCostEnvelopeUsd?: number | undefined;
   /** 自定义路由定价表（#S29，USD / 百万 token）：键为模型名（精确或前缀匹配），叠在默认表之上。 */
@@ -272,7 +281,7 @@ export interface OmniHarnessConfig {
    */
   readonly promptInjectionGuard?: boolean | EnforcementMode | undefined;
   /** 能力数据流防火墙（M59，CapFlow）：`mode` 缺省 off（零行为变更）；shadow 留证放行、enforce 拒绝。策略默认 `defaults/capflow-policy.json`（external→mutating→deny），`policyPath` 可指向自定义文件（不合 Schema 启动即抛）。读数说明见 docs/PLAN-2026-11-R4.md。 */
-  readonly capflow?: { readonly mode?: EnforcementMode | undefined; readonly policyPath?: string | undefined } | undefined;
+  readonly capflow?: CapFlowConfig | undefined;
   /**
    * 检索供给段（M60）：推入式会话历史检索供给。`mode` 缺省 off（零行为变更）；
    * 开启后每步按 `maxSnippets`/`maxTokens` 预算注入唯一 system 尾消息。

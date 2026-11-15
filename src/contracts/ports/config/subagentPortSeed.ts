@@ -12,6 +12,7 @@ import type { SubagentOptions } from '../subagent/subagentOptions.ts';
 import type { MediaStack } from '../media/mediaStack.ts';
 import type { SsrfOptions } from '../security/ssrfOptions.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
+import type { SubagentTreePort } from '../subagent/subagentTreePort.ts';
 
 /** 子智能体端口种子（缺 tools，待注册表构造完成后回填）。 */
 export type SubagentPortSeed = Omit<SubagentPortsShape, 'tools'> & {
@@ -37,4 +38,9 @@ export type SubagentPortSeed = Omit<SubagentPortsShape, 'tools'> & {
    * `web_fetch` 出站校验消费；缺省 undefined = 内置默认档，零行为变更）。
    */
   readonly ssrf?: SsrfOptions | undefined;
+  /**
+   * 父子树（alpha.21）：宿主注入后，编排器把「父 → 子 / 调用 → 子」写入同一实例，
+   * 编队面无需等 `tool_result` 即可拿到运行中子会话 id。
+   */
+  readonly tree?: SubagentTreePort | undefined;
 };

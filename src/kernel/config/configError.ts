@@ -32,6 +32,8 @@ import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigVal
 import { RetrievalContextConfigValidator } from './retrievalContextConfigValidator.ts';
 import { SemanticRecallConfigValidator } from './semanticRecallConfigValidator.ts';
 import { ContextPolicyConfigValidator } from './contextPolicyConfigValidator.ts';
+import { ToolCacheConfigValidator } from './toolCacheConfigValidator.ts';
+import { CapFlowConfigValidator } from './capflowConfigValidator.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { McpAuthConfigValidator } from './mcpAuthConfigValidator.ts';
 import { TextBom } from '../util/textBom.ts';
@@ -556,6 +558,10 @@ const KNOWN_KEYS: ReadonlySet<string> = new Set<string>([
   'semanticRecall',
   // 上下文工程策略段（M63）：降档阶梯声明式面。缺省两级全关（当前行为显式快照）。
   'contextPolicy',
+  // 确定性读缓存段（M56 文件面补齐，alpha.21）：此前只有编程入口。
+  'toolCache',
+  // 能力数据流防火墙段（M59 文件面补齐，alpha.21）：此前只有编程入口。
+  'capflow',
   // 2026-11-11 审计 P1：`rbac` / `plugin` 在 FileConfig **声明**、两侧校验器**注册**、
   // 组合根与信任闸**消费**，却唯独不在 KNOWN_KEYS——文件层白名单把它们当未知键整体
   // 拒绝（「声明支持、校验拒绝」，与 plan/llamacpp 同型事故复发）。
@@ -701,6 +707,18 @@ const fieldValidators = (): ReadonlyArray<(cfg: FileConfig) => void> => [
   // 「以为降档会收紧实际没有」，放权/收紧面与 calibratedAutonomy 同档严格。
   (cfg: FileConfig): void => {
     const message = ContextPolicyConfigValidator.validate(cfg);
+    if (message !== undefined) throw new ConfigError(message);
+  },
+  // toolCache 段（M56 文件面补齐，alpha.21）：读缓存开关与 LRU 上限。非法键/类型一律拒绝——
+  // 缓存开关写错会让「以为在读缓存实际每次落盘」或反之，属行为面配置，与其余段同档严格。
+  (cfg: FileConfig): void => {
+    const message = ToolCacheConfigValidator.validate(cfg);
+    if (message !== undefined) throw new ConfigError(message);
+  },
+  // capflow 段（M59 文件面补齐，alpha.21）：三态模式与自定义策略路径。枚举/类型写错一律拒绝——
+  // 把 enforce 写成原样放行 = 安全面静默失效，必须 fail-closed。
+  (cfg: FileConfig): void => {
+    const message = CapFlowConfigValidator.validate(cfg);
     if (message !== undefined) throw new ConfigError(message);
   },
 ];

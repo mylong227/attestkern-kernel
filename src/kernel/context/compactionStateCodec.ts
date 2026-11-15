@@ -83,7 +83,23 @@ export class CompactionStateCodec {
    * @returns 事件日志文本。
    */
   public static encode(state: CompactionState): string {
-    return `${COMPACTION_MARKER} upTo=${String(state.compactedUpTo)} hash=${state.headHash}\n${state.summary}`;
+    const evidence = CompactionStateCodec.encodeEvidence(state);
+    const suffix = evidence === undefined ? '' : ` evidence=${evidence}`;
+    return `${COMPACTION_MARKER} upTo=${String(state.compactedUpTo)} hash=${state.headHash}${suffix}\n${state.summary}`;
+  }
+
+  /**
+   * 证据编码（alpha.21）：审计/信号以 base64url JSON 附在 header 尾部，摘要正文格式不变
+   * （旧读取方忽略未知 header 字段即可，新读取方缺省字段 = 旧游标）。
+   * @param state 压缩游标
+   * @returns base64url 字符串；无证据时 undefined
+   */
+  private static encodeEvidence(state: CompactionState): string | undefined {
+    if (state.audit === undefined && state.signals === undefined) return undefined;
+    const payload: Record<string, unknown> = {};
+    if (state.audit !== undefined) payload['audit'] = state.audit;
+    if (state.signals !== undefined) payload['signals'] = state.signals;
+    return Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   }
 
   /**
@@ -97,7 +113,7 @@ export class CompactionStateCodec {
       return undefined;
     }
     const header = text.slice(0, nl);
-    const m = /^OMNI_COMPACTION_V1 upTo=(\d+) hash=([0-9a-f]+)$/u.exec(header);
+    const m = /^OMNI_COMPACTION_V1 upTo=(\d+) hash=([0-9a-f]+)(?: evidence=(\S+))?$/u.exec(header);
     if (m === null) {
       return undefined;
     }
@@ -105,10 +121,90 @@ export class CompactionStateCodec {
     if (summary === '') {
       return undefined;
     }
+    const evidence = m[3] === undefined ? undefined : CompactionStateCodec.decodeEvidence(m[3]);
     return {
       compactedUpTo: Number(m[1]),
       headHash: m[2] ?? '',
       summary,
+      ...(evidence?.audit !== undefined ? { audit: evidence.audit } : {}),
+      ...(evidence?.signals !== undefined ? { signals: evidence.signals } : {}),
+    };
+  }
+
+  /**
+   * 证据解码：形状不符时**只丢证据**、保留摘要游标（可选字段损坏不得让整段压缩历史失忆）。
+   * @param encoded base64url JSON
+   * @returns 审计/信号（可缺省）；不可解析为 undefined
+   */
+  private static decodeEvidence(
+    encoded: string,
+  ): { readonly audit?: CompactionState['audit']; readonly signals?: CompactionState['signals'] } | undefined {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
+    } catch {
+      return undefined;
+    }
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+    const source = raw as Record<string, unknown>;
+    const audit = CompactionStateCodec.auditOf(source['audit']);
+    const signals = CompactionStateCodec.signalsOf(source['signals']);
+    if (audit === undefined && signals === undefined) return undefined;
+    return { ...(audit !== undefined ? { audit } : {}), ...(signals !== undefined ? { signals } : {}) };
+  }
+
+  /**
+   * 审计证据形状校验（fail-soft：坏形状 ⇒ undefined）。
+   * @param raw 原始值
+   * @returns 合法证据或 undefined
+   */
+  private static auditOf(raw: unknown): CompactionState['audit'] | undefined {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+    const value = raw as Record<string, unknown>;
+    const checked = value['checked'];
+    if (typeof checked !== 'object' || checked === null || Array.isArray(checked)) return undefined;
+    const counts = checked as Record<string, unknown>;
+    const missing = value['missing'];
+    if (
+      typeof value['ok'] !== 'boolean' ||
+      !Array.isArray(missing) ||
+      !missing.every((item) => typeof item === 'string') ||
+      !Number.isInteger(counts['editedFiles']) ||
+      !Number.isInteger(counts['commands']) ||
+      !Number.isInteger(counts['openTodos'])
+    ) {
+      return undefined;
+    }
+    return {
+      ok: value['ok'],
+      missing: missing as readonly string[],
+      checked: {
+        editedFiles: counts['editedFiles'] as number,
+        commands: counts['commands'] as number,
+        openTodos: counts['openTodos'] as number,
+      },
+    };
+  }
+
+  /**
+   * 信号证据形状校验（fail-soft：坏形状 ⇒ undefined）。
+   * @param raw 原始值
+   * @returns 合法证据或 undefined
+   */
+  private static signalsOf(raw: unknown): CompactionState['signals'] | undefined {
+    if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return undefined;
+    const value = raw as Record<string, unknown>;
+    const numbers = ['budgetRatio', 'turns', 'toolResultShare', 'repetitionRate'] as const;
+    if (!numbers.every((key) => typeof value[key] === 'number' && Number.isFinite(value[key]))) {
+      return undefined;
+    }
+    if (typeof value['combinedWouldTrigger'] !== 'boolean') return undefined;
+    return {
+      budgetRatio: value['budgetRatio'] as number,
+      turns: value['turns'] as number,
+      toolResultShare: value['toolResultShare'] as number,
+      repetitionRate: value['repetitionRate'] as number,
+      combinedWouldTrigger: value['combinedWouldTrigger'],
     };
   }
 

@@ -16,6 +16,7 @@ import { KernelTexts } from '../util/kernelTexts.ts';
 /** 字段类型规格（声明式；组合子按 kind 分派校验）。 */
 export type SectionFieldType =
   | { readonly kind: 'boolean' }
+  | { readonly kind: 'string' }
   | { readonly kind: 'enum'; readonly values: readonly string[] }
   | { readonly kind: 'positiveInt' }
   | { readonly kind: 'openInterval01' }
@@ -81,6 +82,11 @@ export class ConfigSectionGuard {
       return typeof value === 'boolean'
         ? undefined
         : KernelTexts.get('configSectionGuard.result.mustBeBoolean', { arg0: path });
+    }
+    if (type.kind === 'string') {
+      return typeof value === 'string' && value.trim() !== ''
+        ? undefined
+        : KernelTexts.get('configSectionGuard.result.mustBeString', { arg0: path });
     }
     if (type.kind === 'enum') {
       const allowed = type.values.map((entry) => `'${entry}'`).join(KernelTexts.get('configSectionGuard.enum.joiner'));

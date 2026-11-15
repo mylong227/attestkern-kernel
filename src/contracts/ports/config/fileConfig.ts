@@ -18,6 +18,8 @@ import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
 import type { RetrievalContextConfig } from './retrievalContextConfig.ts';
 import type { SemanticRecallConfig } from './semanticRecallConfig.ts';
 import type { ContextPolicyConfig } from './contextPolicyConfig.ts';
+import type { ToolCacheConfig } from './toolCacheConfig.ts';
+import type { CapFlowConfig } from './capflowConfig.ts';
 
 /**
  * 配置文件内容（omniharness.json，端口选择）。
@@ -95,6 +97,10 @@ export interface FileConfig {
   readonly semanticRecall?: SemanticRecallConfig;
   /** 上下文工程策略段（M63）：严格校验见 `config/contextPolicyConfigValidator`。 */
   readonly contextPolicy?: ContextPolicyConfig;
+  /** 确定性读缓存段（M56，alpha.21 补文件面）：严格校验见 `config/toolCacheConfigValidator`。 */
+  readonly toolCache?: ToolCacheConfig;
+  /** 能力数据流防火墙段（M59，alpha.21 补文件面）：严格校验见 `config/capflowConfigValidator`。 */
+  readonly capflow?: CapFlowConfig;
   /**
    * (F3 RBAC-lite) 角色门禁：`{ enabled, role, roles? }`；缺省关（零行为变更）。
    * 严格校验见 `config/rbacConfigValidator`（未知子键 / 类型不符 / 开了却没给角色都拒绝）。
