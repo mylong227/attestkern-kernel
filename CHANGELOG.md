@@ -1,3 +1,38 @@
+## 0.1.0-alpha.23 — 2026-11-15（R9/R10 能力批次：端到端评测、压缩保真、请求哈希回溯、引用检查、拆分基准，未 npm publish）
+
+> 内容 = alpha.22 + M77–M83 与 R10 review 修正；公共根导出面仍 **60/60**；深路径导出名
+> **1,190**（新增 contracts 的 `FILE_WRITE_TOOL_NAMES`）。全量 `verify`：352 文件 / 1,585 用例。
+
+### Added
+
+- **长任务 agent 端到端跑分（M77）**：`LongTaskAgentRunner` + `npm run eval:longtasks`——
+  物化隔离仓 → 注入 agent → 机械验收（`verifyCommand` + 产物）→ pass@1/pass@k + 失败拆解；
+  回合 token 预算生效；纯代码任务允许空 `expectedFiles`（修复 11 个未声明 `out/selftest.json`
+  的不可解任务）。
+- **评测统计与预算画像（M78）**：任务级 `summary`、`--budget` 覆盖、`completedOverBudget`
+  与真正失败分离；实测 30K 4/5 → 60K 5/5（4/5 仍越线）。
+- **模型请求哈希与回滚等价（M82/D1）**：`ModelRequestHash`（messages+tools 规范串 sha256）+
+  `model` 事件可选 `requestHash`（记录最后一次实际请求）；回滚重放逐字节等价判据含变异自证。
+- **收尾结论引用检查（M83/A2）**：`CitationChecker` + `FILE_WRITE_TOOL_NAMES`（含
+  `patch_candidates`）+ `turnDiff.changedCount` 第二触发（覆盖 shell 落盘）；文件写类成功而
+  结论零引用 ⇒ `unverified`（不阻断）；兜底总结路径同样检查。
+- **问题拆分质量基准（M81/B1）**：coverage/redundancy/order 纯函数 + 11 份夹具（含真实命名
+  `aliases`）+ `npm run eval:decomposition` + `--plan` 外部输入。
+
+### Changed
+
+- **压缩保真（M79）**：摘要新增「用户指令摘录」（短行优先、去重、1,000 字预算、长段落按句切分），
+  助手摘录 20×300 → 8×200；探针实测植入事实保留 **30→67/120（25%→56%）**，摘要仅 +36%。
+
+### Fixed
+
+- **工具参数修复安全（M80）**：尾逗号修复改为字符串感知（不再篡改字符串内容）；括号类型不匹配
+  fail-closed；括号/截断补全保留。
+- `WorkspaceTrust` 分类补齐 `capflow`（权威）/`toolCache`（安全）（alpha.22 已含，此版延续）。
+- 引用检查的误判面收窄：`Node.js` / `example.com` / `R10.A2` 不再当引用；结果 id 只认
+  `spill/job/call/checkpoint/ckpt/patch` 前缀或 ≥8 位十六进制。
+- 写类工具名单收敛：`loopGuard` 复用 `FILE_WRITE_TOOL_NAMES`，`turnDiffHooks` 由其派生。
+
 ## 0.1.0-alpha.22 — 2026-11-15（alpha.21 信任闸修复，未 npm publish）
 
 > 内容等同 alpha.21 + 一处信任闸分类修复；公共根导出面仍 60/60。alpha.21 的应用侧三项
