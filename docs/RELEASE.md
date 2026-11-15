@@ -20,7 +20,7 @@
 
 1. `npm run verify` —— 16 道门禁全绿（typecheck×2 / clean:tsc / boundary / arch / style /
    maturity / wiring / build / coverage / doc / stress / api / view / plan / cross）。
-2. `npm run publish:check` —— 必须转绿（token 验真 + `publishConfig` + 版本冲突 +
+2. `npm run publish:check` —— 必须转绿（token 验真 + `publishConfig` + CHANGELOG 本版本段 + 版本冲突 +
    **HEAD 与 `v<version>` tag 一致**）。tag 冻结在宿主 `vendorKernel` 实际消费的提交；
    HEAD 若只多出发布后记账提交，按提示 `git checkout <tag>` 再发布。
 3. **版本与 tag 对齐**：若 HEAD 已领先 `v*` tag（用 `git describe --tags` 看），先走 §4 的
@@ -77,6 +77,7 @@ kernel:check 数字 / 用例数）→ §7 该版本行补「app 已 vendored 升
 | `E404 PUT`（publish） | scope 无发布权限 / scope 不存在 | 在 npm 创建 `@omniharness` 组织并把账号加入；token 勾选 publish |
 | `publishConfig` 红 | 被误改（tag/access） | 恢复 `access: public` + `tag: alpha` |
 | 版本冲突 | 该版本已存在 | 按 §4 升版本；**不要**强推覆盖 |
+
 
 
 

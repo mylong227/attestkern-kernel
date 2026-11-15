@@ -56,6 +56,16 @@ export class PublishCheck {
     if (typeof pkg.scripts?.prepack !== 'string' || pkg.scripts.prepack.trim() === '') {
       problems.push('package.json 缺少 prepack（发布包必须先构建并跑 exports 闭包）');
     }
+    // 发布记录守卫：CHANGELOG 必须有本版本段——否则「发了包却查不到改了什么」。
+    // 无 CHANGELOG 的测试夹具不强制（只在文件存在时校验）。
+    try {
+      const changelog = readFileSync(resolve(root, 'CHANGELOG.md'), 'utf8');
+      if (!changelog.includes(`## ${String(pkg.version)} — `)) {
+        problems.push(`CHANGELOG.md 缺少本版本段（## ${String(pkg.version)} — <日期>）`);
+      }
+    } catch {
+      // 没有 CHANGELOG.md：不阻断（打包/夹具场景）。
+    }
 
     // 发布基线：HEAD 必须与 `v<version>` tag 的提交一致——否则 registry 产物与 tag / 宿主
     // vendored 包对不上（2026-11-15 实测踩过两次：tag 冻结在 app vendor 的提交，HEAD 又前进了）。

@@ -117,6 +117,42 @@ test('PublishCheck：HEAD 必须与 v<version> tag 一致（否则发布产物�
   }
 });
 
+test('PublishCheck：CHANGELOG 必须有本版本段（发布记录守卫）', async () => {
+  const check = await loadCheck();
+  const sha = 'a'.repeat(40);
+  const fetchOk = fakeFetch(
+    { status: 200, json: async () => ({ username: 'mylong227' }) },
+    { status: 404, json: async () => ({}) },
+  );
+
+  const withSection = fixture(GOOD_PKG);
+  try {
+    writeFileSync(join(withSection, 'CHANGELOG.md'), '## 0.1.0-alpha.19 — 2026-11-15\n\n- 变更\n', 'utf8');
+    const result = await check.evaluate(withSection, {
+      auth: AUTH,
+      fetchImpl: fetchOk,
+      git: gitAt(sha, sha),
+    });
+    assert.equal(result.ok, true, `应通过：${result.problems.join(' / ')}`);
+  } finally {
+    rmSync(withSection, { recursive: true, force: true });
+  }
+
+  const stale = fixture(GOOD_PKG);
+  try {
+    writeFileSync(join(stale, 'CHANGELOG.md'), '## 0.1.0-alpha.18 — 2026-11-14\n', 'utf8');
+    const result = await check.evaluate(stale, {
+      auth: AUTH,
+      fetchImpl: fetchOk,
+      git: gitAt(sha, sha),
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('CHANGELOG')));
+  } finally {
+    rmSync(stale, { recursive: true, force: true });
+  }
+});
+
 test('PublishCheck：token 有效 + 未发布 ⇒ 绿；401 / 配置缺失 / 版本已存在 ⇒ 红', async () => {
   const check = await loadCheck();
 
