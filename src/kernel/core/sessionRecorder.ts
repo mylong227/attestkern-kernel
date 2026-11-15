@@ -103,17 +103,21 @@ export class SessionRecorder {
   /**
    * 记录模型调用用量（#S29 / live 跑分成本计量）；modelName 用于按模型统计。
    * context 可选：本次请求的上下文占用快照（实测），供 UI 容量面板免重算读取。
+   * requestHash 可选：本步首个请求的 prompt 稳定哈希（R10/D1），作为「回滚后请求等价」
+   * 的可观测事实随该事件一起落盘。
    * @param usage 本次模型调用的 token 用量与成本计量。
    * @param modelName 产生该用量的模型名（路由/多模型时区分归属）。
    * @param context 可选的上下文占用快照（输入 token 实测口径）。
+   * @param requestHash 可选的请求 prompt 哈希（见 `ModelRequestHash`）。
    * @returns 落盘并广播后的 model 事件。
    */
   public usage(
     usage: ModelUsage,
     modelName?: string,
     context?: ModelContextSnapshot,
+    requestHash?: string,
   ): SessionEvent {
-    return this.record(eventFactory.model(this.sid, usage, modelName, context));
+    return this.record(eventFactory.model(this.sid, usage, modelName, context, requestHash));
   }
 
   /**

@@ -18,6 +18,7 @@ import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
 import type { LoopResultObservation } from './loop/loopGuard.ts';
 import { ToolCallPairs } from './toolCallPairs.ts';
 import { CancelledError } from './loop/cancelledError.ts';
+import { ModelRequestHash } from './modelRequestHash.ts';
 import { log } from '../util/logger.ts';
 
 /** 单步运行依赖（全部来自端口）。定义已迁至 `stepTypes.ts`，此处再导出以稳定公共 API。 */
@@ -49,6 +50,15 @@ export class StepRunner {
   private lastUsage: ModelUsage | undefined;
   /** 本步实际送出上下文的占用快照（随 model 事件落日志，UI 容量面板读实测值）。 */
   private lastContext: ModelContextSnapshot | undefined;
+  /**
+   * 本步**首个**模型请求的 prompt 稳定哈希（R10/D1，见 {@link ModelRequestHash}）。
+   *
+   * 口径：只认本步第一个请求——续写 / 溢出压缩重试 / 过载降级都会从派生上下文再发请求，
+   * 若让它们覆盖，回滚判据就会拿「一条派生请求」去比历史，等价性失去意义（`invoke` 用
+   * `??=` 保证首请求口径，`requestModel` 每步开头清空）。
+   * 落点：随本步 `model` 事件 payload 的 `requestHash` 成为可观测事实。
+   */
+  private lastRequestHash: string | undefined;
   /** 本步实际使用的模型名（fallback 时可能不同于主模型；LR-04）。 */
   private lastModelName: string;
 
@@ -140,7 +150,9 @@ export class StepRunner {
     // 重复计入预算（提前熔断/多计费）。
     this.lastUsage = output.usage;
     if (output.usage !== undefined) {
-      this.deps.recorder.usage(output.usage, this.lastModelName, this.lastContext);
+      // requestHash（R10/D1）：本步首个请求的 prompt 指纹，与 usage / context 同事件落盘。
+      // 只是 payload 多一个可选字段——事件类型、顺序与既有语义都不变。
+      this.deps.recorder.usage(output.usage, this.lastModelName, this.lastContext, this.lastRequestHash);
     }
     if (output.toolCalls !== undefined && output.toolCalls.length > 0) {
       // 2026-10-28：同一 step 既有文本又有工具调用时，**文本不能丢**。模型的计划/判断
@@ -207,6 +219,8 @@ export class StepRunner {
         signal: this.deps.signal,
         role: 'executor' as const,
       };
+      // 兜底摘要同样是一次发给模型的请求：它的 prompt 指纹一并留证（R10/D1）。
+      const requestHash = ModelRequestHash.of(request);
       log.info('step.finalize', { messageCount: messages.length });
       const stream = this.deps.model.stream;
       const output =
@@ -214,7 +228,7 @@ export class StepRunner {
           ? await stream.call(this.deps.model, request, { onText: () => {} })
           : await this.deps.model.generate(request);
       if (output.usage !== undefined) {
-        this.deps.recorder.usage(output.usage, this.deps.model.name);
+        this.deps.recorder.usage(output.usage, this.deps.model.name, undefined, requestHash);
       }
       const text = output.text;
       if (text === undefined || text.trim() === '') return undefined;
@@ -244,6 +258,8 @@ export class StepRunner {
    * @returns 模型输出（推理 / 文本 / 工具调用 / 用量）。
    */
   private async requestModel(): Promise<ModelOutput> {
+    // R10/D1：本步的 prompt 指纹从「本步首个请求」重新取（派生请求不覆盖，见 `lastRequestHash`）。
+    this.lastRequestHash = undefined;
     // 先算工具集再组装消息：`buildMessages` 要拿它当**每请求固定开销**（工具 schema 与
     // 消息共用同一 token 预算），否则压缩判据看不到 schema 占用，长会话会越过真实窗口才压缩。
     // 两件事互不依赖（工具集只读注册表/发现寄存器，不读事件），调序无行为差异。
@@ -376,6 +392,8 @@ export class StepRunner {
       signal: this.deps.signal,
       role: 'executor' as const,
     };
+    // R10/D1：记录**首个**请求的 prompt 指纹（`??=`；续写/压缩重试/降级不覆盖）。
+    this.lastRequestHash ??= ModelRequestHash.of(request);
     const stream = model.stream;
     if (this.deps.live !== undefined && stream !== undefined) {
       return stream.call(model, request, {

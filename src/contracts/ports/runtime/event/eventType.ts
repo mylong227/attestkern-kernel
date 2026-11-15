@@ -11,7 +11,11 @@ export type EventType =
   | 'question'
   /** 回合级变更（#M5）：本回合写类工具造成的 unified diff，回合结束时广播一次。 */
   | 'turn_diff'
-  /** 模型调用用量（#S29 / live 跑分成本计量）：payload 为 { usage }。 */
+  /**
+   * 模型调用用量（#S29 / live 跑分成本计量）：payload 为
+   * `{ usage, model?, context?, requestHash? }`。`requestHash` 是本步首个请求的 prompt
+   * 稳定哈希（R10/D1），供「回滚到检查点后下一次请求与当时那次等价」的机检判据直接读。
+   */
   | 'model'
   /**
    * 检查点回滚墓碑（2026-11-03，盘点 BLOCKER 修复）：payload 为

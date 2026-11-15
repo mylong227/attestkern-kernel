@@ -216,10 +216,13 @@ export class EventFactory implements EventFactoryPort {
    * modelName 可选：带上后 UI 的 token 统计表可按真实模型名分组（缺省归入 unknown）。
    * context 可选：本次请求的上下文占用快照（实测），供 UI 容量面板读取——
    * 不传则 payload 无 context 字段，读取侧退回投影重算（标为估算）。
+   * requestHash 可选：本步首个模型请求的 prompt 稳定哈希（R10/D1）——「回滚到检查点后
+   * 下一次请求与当时那次等价」的可机检事实；不传则 payload 无该字段（旧存档/旧调用零变更）。
    * @param sessionId 事件归属的会话 ID。
    * @param usage 本次模型调用的 token 用量与成本计量。
    * @param modelName 产生该用量的模型名（缺省归入 unknown）。
    * @param context 可选的上下文占用快照（实测口径，供 UI 容量面板直读）。
+   * @param requestHash 可选的请求 prompt 哈希（见 `ModelRequestHash`）。
    * @returns 结构完整的 model 事件。
    */
   public model(
@@ -227,10 +230,14 @@ export class EventFactory implements EventFactoryPort {
     usage: ModelUsage,
     modelName?: string,
     context?: ModelContextSnapshot,
+    requestHash?: string,
   ): SessionEvent {
     const payload: Record<string, unknown> = { usage, model: modelName };
     if (context !== undefined) {
       payload['context'] = context;
+    }
+    if (requestHash !== undefined && requestHash !== '') {
+      payload['requestHash'] = requestHash;
     }
     return this.base(sessionId, 'model', payload);
   }
