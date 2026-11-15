@@ -51,7 +51,7 @@ export class StepRunner {
   /** 本步实际送出上下文的占用快照（随 model 事件落日志，UI 容量面板读实测值）。 */
   private lastContext: ModelContextSnapshot | undefined;
   /**
-   * 本步**首个**模型请求的 prompt 稳定哈希（R10/D1，见 {@link ModelRequestHash}）。
+   * 本步**最后一次实际请求**的 prompt 稳定哈希（R10/D1，见 {@link ModelRequestHash}）。
    *
    * 口径：只认本步第一个请求——续写 / 溢出压缩重试 / 过载降级都会从派生上下文再发请求，
    * 若让它们覆盖，回滚判据就会拿「一条派生请求」去比历史，等价性失去意义（`invoke` 用
@@ -393,8 +393,9 @@ export class StepRunner {
       signal: this.deps.signal,
       role: 'executor' as const,
     };
-    // R10/D1：记录**首个**请求的 prompt 指纹（`??=`；续写/压缩重试/降级不覆盖）。
-    this.lastRequestHash ??= ModelRequestHash.of(request);
+    // R10/D1：记录本步**最后一次实际请求**的 prompt 指纹（覆盖写：压缩重试/降级后
+    // 模型真正看到的是最后一条请求；首次尝试的指纹不是最终事实）。
+    this.lastRequestHash = ModelRequestHash.of(request);
     const stream = model.stream;
     if (this.deps.live !== undefined && stream !== undefined) {
       return stream.call(model, request, {
@@ -547,3 +548,4 @@ export class StepRunner {
     this.contextBuilder.rewindCompactionState();
   }
 }
+

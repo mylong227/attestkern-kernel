@@ -40,6 +40,13 @@ export interface CitationInput {
   readonly finalText: string | undefined;
   /** 本回合成功的工具结果（调用方按 `ok === true` 且能配对到具名调用筛出）。 */
   readonly successes: readonly CitationSuccess[];
+  /**
+   * 本回合工作区是否发生了可精确记账的变更（`TurnDiffTracker.changedCount > 0`）。
+   *
+   * 补的是「经 `shell` 落盘（`sed -i` / `git apply`）」这条路径：文件写类名单看不到它，
+   * 但 turnDiff 能看到结果。只在本回合有成功工具时参与触发，避免无关变更误伤纯问答。
+   */
+  readonly workspaceChanged?: boolean | undefined;
 }
 
 /** 引用检查结果。 */
@@ -103,19 +110,35 @@ export class CitationChecker {
       return { ok: true };
     }
     const writers = CitationChecker.fileWriteTools(input.successes);
-    if (writers.length === 0) {
-      // 纯问答 / 只读 / 非落盘工具（shell 等）：引用不是义务，不触发检查。
+    const changedByOtherTool = input.workspaceChanged === true && input.successes.length > 0;
+    if (writers.length === 0 && !changedByOtherTool) {
+      // 纯问答 / 只读 / 非落盘工具（shell 且工作区无变更）：引用不是义务，不触发检查。
       return { ok: true };
     }
     if (CitationChecker.hasCitation(text, input.successes)) {
       return { ok: true };
     }
+    const triggerNames =
+      writers.length > 0 ? writers : CitationChecker.distinctNames(input.successes);
     return {
       ok: false,
       reason: KernelTexts.get('citationChecker.check.reason.1', {
-        arg0: writers.join(', '),
+        arg0: triggerNames.join(', '),
       }),
     };
+  }
+
+  /**
+   * 去重后的成功工具名（保持出现顺序，最多 5 个）。
+   * @param successes 成功工具结果视图。
+   * @returns 工具名数组。
+   */
+  private static distinctNames(successes: readonly CitationSuccess[]): readonly string[] {
+    const names: string[] = [];
+    for (const success of successes) {
+      if (!names.includes(success.toolName)) names.push(success.toolName);
+    }
+    return names.slice(0, 5);
   }
 
   /**

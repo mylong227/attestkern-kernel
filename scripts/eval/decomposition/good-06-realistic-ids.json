@@ -1,0 +1,14 @@
+{
+  "id": "good-06-realistic-ids",
+  "kind": "good",
+  "criteria": [],
+  "plan": {
+    "steps": [
+      { "id": "1-读取配置", "title": "读取现有配置与入口" },
+      { "id": "2-定义模式", "title": "定义 schema 与校验", "dependsOn": ["1-读取配置"] },
+      { "id": "3-实现加载器", "title": "实现加载器", "dependsOn": ["2-定义模式"] },
+      { "id": "4-补测试", "title": "补回归测试", "dependsOn": ["3-实现加载器"] },
+      { "id": "5-复核", "title": "复核变更与证据", "dependsOn": ["3-实现加载器"] }
+    ]
+  }
+}

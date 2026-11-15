@@ -135,7 +135,7 @@ node scripts/eval/compactionFidelity.mjs  # 压缩保真探针（确定性、零
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **352 文件 / 1582 用例**（alpha.22，M77 后实测）（数字以 `npm test` 尾部输出为准；2026-11-13 全量语义审查 2026-11-12（M48–M54）与二轮审查闭环后复测对齐），锁契约面：事件顺序、
+`npm test` 当前 **352 文件 / 1585 用例**（alpha.22，M77 后实测）（数字以 `npm test` 尾部输出为准；2026-11-13 全量语义审查 2026-11-12（M48–M54）与二轮审查闭环后复测对齐），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。
@@ -203,6 +203,8 @@ OmniHarness (应用)  ──依赖──▶  OmniKernel (本项目)
 ## License
 
 Apache-2.0。见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)。
+
+
 
 
 

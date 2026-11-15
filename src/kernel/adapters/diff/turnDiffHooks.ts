@@ -4,14 +4,16 @@ import { resolve } from 'node:path';
 import type { ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolHookContext, ToolHooks } from '../../../contracts/ports/tool/toolHook.ts';
 import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker.ts';
-import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 
-/** 参与变更追踪的写类工具：参数带 `path`，可精确定位目标文件。 */
-export const TRACKED_WRITE_TOOLS: ReadonlySet<string> = new Set([
-  TOOL_NAMES.writeFile,
-  TOOL_NAMES.edit,
-  TOOL_NAMES.applyPatch,
-]);
+/**
+ * 参与变更追踪的写类工具：参数带**单个** `path`，可精确定位目标文件。
+ *
+ * 从 `FILE_WRITE_TOOL_NAMES` 派生（单一来源），只排除多候选补丁（多路径，无法用单基线追踪）。
+ */
+export const TRACKED_WRITE_TOOLS: ReadonlySet<string> = new Set<string>(
+  [...FILE_WRITE_TOOL_NAMES].filter((name) => name !== TOOL_NAMES.patchCandidates),
+);
 
 /** shell 命令对工作区的影响分类（变更追踪用）。 */
 type ShellEffect =

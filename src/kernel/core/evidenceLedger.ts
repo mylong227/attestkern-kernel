@@ -83,9 +83,16 @@ export class EvidenceLedger {
   public static citationVerdictOf(
     events: readonly SessionEvent[],
     finalText: string | undefined,
+    options: { readonly workspaceChanged?: boolean | undefined } = {},
   ): CitationVerdict {
     const pairs = ToolCallPairs.of(events);
-    return CitationChecker.check({ finalText, successes: EvidenceLedger.successesOf(pairs) });
+    return CitationChecker.check({
+      finalText,
+      successes: EvidenceLedger.successesOf(pairs),
+      ...(options.workspaceChanged !== undefined
+        ? { workspaceChanged: options.workspaceChanged }
+        : {}),
+    });
   }
 
   /**

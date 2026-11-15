@@ -385,6 +385,7 @@
     "cross:check": "node scripts/crossRepoCheck.mjs",
     "bench": "npm run build && node --expose-gc scripts/bench/run.mjs",
     "eval:inject": "npm run build && node scripts/evalInject.mjs",
+    "eval:decomposition": "node scripts/eval/decompositionBench.mjs",
     "eval:longtasks": "npm run build && node scripts/eval/longTasksRun.mjs",
     "web:sse": "npm run build && node examples/web/server.mjs",
     "web:sse:smoke": "npm run build && node scripts/webSseSmoke.mjs",

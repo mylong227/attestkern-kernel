@@ -28,8 +28,8 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：20,153 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,413 行，`wiring:check` 的预算 ≤ 12,000 行；1,220 行固定偏差（口径：totalFiles 计数对齐）。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：20,198 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,458 行，`wiring:check` 的预算 ≤ 12,000 行；1,220 行固定偏差（口径：totalFiles 计数对齐）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
@@ -199,6 +199,7 @@ npm run plan:check                # m9-wiring-audit 判据（含本文件小节�
 >
 > 2026-11-14 收尾：原「待办」三条不再悬空——逐条归入宿主职责/工具债，并登记总账
 > [RESIDUAL.md](RESIDUAL.md)；本文件不再重复维护状态。
+
 
 
 

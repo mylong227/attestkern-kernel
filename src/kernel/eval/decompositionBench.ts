@@ -50,12 +50,19 @@ export interface DependencyEdge {
 
 /** 拆分规格（评测基准的期望值）。 */
 export interface DecompositionSpec {
-  /** 必须覆盖的步骤 key（与 `step.id` 精确匹配）。 */
+  /** 必须覆盖的步骤 key（与 `step.id` 精确匹配，或经 `aliases` 映射到真实 id）。 */
   readonly requiredKeys: readonly string[];
-  /** 必须满足的依赖边（`from` 先于 `to`）。 */
+  /** 必须满足的依赖边（`from` 先于 `to`；端点可写 key 或真实 id）。 */
   readonly dependencyEdges: readonly DependencyEdge[];
   /** 允许的最大步骤数（超出部分计为冗余）。 */
   readonly maxSteps: number;
+  /**
+   * 真实命名兼容：逻辑 key → 可接受的步骤 id 列表。
+   *
+   * 计划常用 `1-读取配置` / `impl-loader` 这类真实 id，而规格 key 是抽象名；
+   * 没有别名时 coverage 只能按 id 精确匹配，会把合法计划判成 0 覆盖（R10 review P1）。
+   */
+  readonly aliases?: Readonly<Record<string, readonly string[]>> | undefined;
 }
 
 /** 机读问题码：结构不合法、语义不合法（均 fail-closed）。 */
@@ -155,6 +162,7 @@ export class DecompositionBench {
     requiredKeys: Shape.arrayOf(Shape.isString),
     dependencyEdges: Shape.arrayOf(DecompositionBench.EDGE_SHAPE),
     maxSteps: Shape.isNonNegativeInt,
+    aliases: Shape.optional(Shape.recordOf(Shape.arrayOf(Shape.isString))),
   });
 
   /** 纯静态类：禁止实例化。 */
@@ -192,8 +200,13 @@ export class DecompositionBench {
     if (issues.length > 0) return DecompositionBench.rejected(issues);
 
     const position = DecompositionBench.positionOf(plan);
-    const coveredKeys = spec.requiredKeys.filter((key) => position.has(key));
-    const missingKeys = spec.requiredKeys.filter((key) => !position.has(key));
+    const aliases = DecompositionBench.aliasesOf(spec);
+    const coveredKeys = spec.requiredKeys.filter(
+      (key) => DecompositionBench.resolveId(key, position, aliases) !== undefined,
+    );
+    const missingKeys = spec.requiredKeys.filter(
+      (key) => DecompositionBench.resolveId(key, position, aliases) === undefined,
+    );
 
     const excess = Math.max(0, plan.steps.length - spec.maxSteps);
     const excessStepIds = plan.steps.slice(spec.maxSteps).map((step) => step.id);
@@ -202,8 +215,10 @@ export class DecompositionBench {
     const unmetEdges: DependencyEdge[] = [];
     const orderViolationEdges: DependencyEdge[] = [];
     for (const edge of edges) {
-      const fromPosition = position.get(edge.from);
-      const toPosition = position.get(edge.to);
+      const fromId = DecompositionBench.resolveId(edge.from, position, aliases) ?? edge.from;
+      const toId = DecompositionBench.resolveId(edge.to, position, aliases) ?? edge.to;
+      const fromPosition = position.get(fromId);
+      const toPosition = position.get(toId);
       if (fromPosition === undefined || toPosition === undefined) {
         unmetEdges.push(edge);
       } else if (fromPosition > toPosition) {
@@ -323,6 +338,36 @@ export class DecompositionBench {
       if (step !== undefined) position.set(step.id, index);
     }
     return position;
+  }
+
+  /**
+   * 规格别名（缺省空表）。
+   * @param spec 规格。
+   * @returns 逻辑 key → 可接受 id 列表。
+   */
+  private static aliasesOf(
+    spec: DecompositionSpec,
+  ): Readonly<Record<string, readonly string[]>> {
+    return spec.aliases ?? {};
+  }
+
+  /**
+   * 把逻辑 key 解析为计划里真实存在的步骤 id（先精确匹配，再按别名顺序取第一个存在者）。
+   * @param key 逻辑 key 或真实 id。
+   * @param position 计划 id → 位置。
+   * @param aliases 别名表。
+   * @returns 真实 id；不存在时为 undefined。
+   */
+  private static resolveId(
+    key: string,
+    position: ReadonlyMap<string, number>,
+    aliases: Readonly<Record<string, readonly string[]>>,
+  ): string | undefined {
+    if (position.has(key)) return key;
+    for (const candidate of aliases[key] ?? []) {
+      if (position.has(candidate)) return candidate;
+    }
+    return undefined;
   }
 
   /**

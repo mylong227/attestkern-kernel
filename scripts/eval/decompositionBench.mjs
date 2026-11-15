@@ -46,9 +46,22 @@ class DecompositionBenchCli {
    */
   static parseArgs(argv) {
     let outPath;
+    /** 外部计划文件（可选）：给了就只评这一份，不跑夹具。 */
+    let planPath;
     for (let index = 0; index < argv.length; index += 1) {
       const token = argv[index];
-      if (token === '--out') {
+      if (token === '--plan') {
+        const next = argv[index + 1];
+        if (next === undefined || next.startsWith('--')) {
+          throw new Error('--plan 需要一个 JSON 路径参数');
+        }
+        planPath = resolve(next);
+        index += 1;
+      } else if (token.startsWith('--plan=')) {
+        const inline = token.slice('--plan='.length);
+        if (inline.length === 0) throw new Error('--plan= 后需要路径');
+        planPath = resolve(inline);
+      } else if (token === '--out') {
         const next = argv[index + 1];
         if (next === undefined || next.startsWith('--')) {
           throw new Error('--out 需要一个路径参数');
@@ -63,7 +76,7 @@ class DecompositionBenchCli {
         throw new Error(`未知参数：${token}`);
       }
     }
-    return { outPath };
+    return { outPath, planPath };
   }
 
   /**
@@ -77,6 +90,14 @@ class DecompositionBenchCli {
     const target = existsSync(distPath) ? distPath : sourcePath;
     if (!existsSync(target)) {
       throw new Error(`找不到评分器：${target}（先执行 npm run build）`);
+    }
+    if (target === sourcePath) {
+      const [major, minor] = process.versions.node.split('.').map(Number);
+      if (major < 22 || (major === 22 && (minor ?? 0) < 18)) {
+        throw new Error(
+          `无 dist 时回退源码导入需要 Node >= 22.18（当前 ${process.version}）；请先 npm run build`,
+        );
+      }
     }
     const module = await import(pathToFileURL(target).href);
     return module.DecompositionBench;
@@ -243,6 +264,13 @@ class DecompositionBenchCli {
   static async main(argv) {
     const options = DecompositionBenchCli.parseArgs(argv);
     const bench = await DecompositionBenchCli.loadBench();
+    if (options.planPath !== undefined) {
+      const plan = DecompositionBenchCli.loadJson(options.planPath);
+      const spec = DecompositionBenchCli.loadJson(SPEC_FILE);
+      const verdict = bench.score(plan, spec);
+      console.log(JSON.stringify({ schema: RECEIPT_SCHEMA, plan: options.planPath, verdict }, null, 2));
+      return verdict.details.ok ? 0 : 2;
+    }
     const { spec, fixtures } = DecompositionBenchCli.loadFixtures();
     const rows = fixtures.map((fixture) =>
       DecompositionBenchCli.evaluate(bench, spec, fixture),
@@ -257,7 +285,6 @@ class DecompositionBenchCli {
     const receipt = {
       schema: RECEIPT_SCHEMA,
       meta: {
-        generatedAt: new Date().toISOString(),
         fixtureCount: rows.length,
         goodCount: rows.filter((row) => row.kind === 'good').length,
         badCount: rows.filter((row) => row.kind === 'bad').length,

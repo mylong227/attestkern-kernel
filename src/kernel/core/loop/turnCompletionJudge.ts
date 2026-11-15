@@ -144,6 +144,7 @@ export class TurnCompletionJudge {
       const verdict = EvidenceLedger.citationVerdictOf(
         this.recorder.eventsSinceTurnStart(),
         this.recorder.lastAssistantText(),
+        { workspaceChanged: (this.turnDiff?.changedCount(sessionId) ?? 0) > 0 },
       );
       if (!verdict.ok) {
         claim.verificationState = 'unverified';

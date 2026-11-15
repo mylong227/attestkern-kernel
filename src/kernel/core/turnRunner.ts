@@ -306,6 +306,7 @@ export class TurnRunner {
       const verdict = EvidenceLedger.citationVerdictOf(
         this.recorder.eventsSinceTurnStart(),
         finalText,
+        { workspaceChanged: (this.turnDiff?.changedCount(context.sessionId) ?? 0) > 0 },
       );
       if (!verdict.ok) {
         claim.verificationState = 'unverified';

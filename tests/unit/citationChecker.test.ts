@@ -231,6 +231,29 @@ test('证据账本投影：本回合只有 shell 成功 ⇒ 不触发引用检�
   );
 });
 
+test('shell 落盘（workspaceChanged）⇒ 触发引用检查；无变更时放行', () => {
+  const shell = [{ toolName: TOOL_NAMES.shell, output: 'applied patch' }] as const;
+  assert.equal(
+    CitationChecker.check({ finalText: 'done', successes: shell, workspaceChanged: true }).ok,
+    false,
+    'turnDiff 证明工作区变了但结论零引用 ⇒ 判负',
+  );
+  assert.equal(
+    CitationChecker.check({ finalText: 'done', successes: shell, workspaceChanged: false }).ok,
+    true,
+    '工作区无变更（例如只跑 git status）⇒ 不触发',
+  );
+  assert.equal(
+    CitationChecker.check({
+      finalText: '已用 sed 更新 src/a.ts:12',
+      successes: shell,
+      workspaceChanged: true,
+    }).ok,
+    true,
+    '有引用则放行',
+  );
+});
+
 test('接线路：写类成功 + done ⇒ 收尾状态 unverified（流程仍收尾）', async () => {
   const outcome = await runTurn('write-ok', 'done');
   assert.equal(outcome.finalText, 'done', '判定不得改写收尾文本');

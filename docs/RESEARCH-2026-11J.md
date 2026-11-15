@@ -207,17 +207,27 @@
 **边界**：A2 只覆盖文件写类（`write_file` / `edit` / `apply_patch` / `patch_candidates`）；
 经 `shell` 落盘（`sed -i` 等）的回合不覆盖——这是方案 1 的语义边界，换方案 2
 （`turnDiff.changedCount>0`）才能覆盖，已记录待裁决。
-D1 的 `requestHash` 只覆盖 `messages + tools` 的第一个主请求，采样参数变化仍判等价（刻意口径）。
+D1 的 `requestHash` 只覆盖 `messages + tools` 的最后一次实际请求（重试/降级会覆盖），采样参数变化仍判等价（刻意口径）。
 
 **review 后修正（同日）**：
 1. D1：`finalize` 不再把兜底摘要请求的哈希写进同名 `requestHash`（消除「本步请求 vs 兜底请求」歧义）；
-   测试头改为如实声明「只覆盖首请求，派生请求不在探针内」。
+   `invoke` 改为**覆盖写**，记录最后一次实际请求，压缩重试/降级自动覆盖；测试头同步口径。
 2. A2：触发面补 `patch_candidates`；裸文件名规则收窄为**根级固定文件**（README/CHANGELOG/
    LICENSE/AGENTS/NOTICE/package.json），`Node.js` / `example.com` / `R10.A2` 不再误判；结果 id
-   只认 `spill/job/call/checkpoint/ckpt/patch` 前缀或 ≥8 位十六进制。
-3. 已补：A2 兜底路径（`TurnRunner` 在 `finalTextOf` 后对截断收尾补一次引用检查）。保留缺口（下一批）：`loopGuard`/
-   `turnDiffHooks` 仍有各自的写类名单（未与 `FILE_WRITE_TOOL_NAMES` 收敛）；B1 的「缺 key 同时
-   计 coverage 与 order」是刻意重罚（夹具期望已固化，不视为缺陷）。
+   只认 `spill/job/call/checkpoint/ckpt/patch` 前缀或 ≥8 位十六进制；兜底路径（`TurnRunner`
+   在 `finalTextOf` 后）补一次引用检查。
+3. 写类名单收敛：`loopGuard` 直接复用 `FILE_WRITE_TOOL_NAMES`；`turnDiffHooks` 由其派生、仅排除
+   `patch_candidates`（多路径无法用单基线追踪），不再各写一份字面量。
+4. A2 覆盖 shell 落盘：判据增加 `workspaceChanged`（`TurnDiffTracker.changedCount > 0`）作为
+   第二触发条件；只跑 `git status`（无变更）不触发。
+5. B1：新增 `aliases`（逻辑 key → 真实步骤 id），补 `good-06-realistic-ids` 真实命名夹具；
+   脚本加 `--plan` 外部输入与 `npm run eval:decomposition` 入口，回执去掉时间戳，源码回退前
+   校验 Node ≥22.18。
+6. 明确延后（P2，决策入账）：`model` 事件 payload 的类型契约（改 `EventFactoryPort` 会影响宿主
+   实现与深路径导出，需单独版本）；citation 的「write + shell + 测试通过」验证证据规则（需语义
+   判断，与「只检引用、不猜结论」冲突，保持保守误判但不阻断）；D1 的 overflow 重试探针（代码
+   已覆盖最后请求，补探针成本高且对 MockModel 行为脆弱）。B1 的「缺 key 同时计 coverage 与
+   order」是刻意重罚（夹具期望已固化，不视为缺陷）。
 
 ## 9. 参考（仓内）
 

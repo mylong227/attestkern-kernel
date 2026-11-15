@@ -202,4 +202,33 @@ describe('DecompositionBench.score：fail-closed', () => {
       'SPEC_REQUIRED_KEYS_EMPTY',
     );
   });
+
+  it('aliases：真实命名（1-读取配置 / 2-定义模式）经别名映射后覆盖与顺序仍为满分', () => {
+    const aliased: DecompositionSpec = {
+      requiredKeys: ['spec', 'impl'],
+      dependencyEdges: [{ from: 'spec', to: 'impl' }],
+      maxSteps: 3,
+      aliases: { spec: ['1-读取配置'], impl: ['2-定义模式'] },
+    };
+    const plan: DecompositionPlan = {
+      steps: [step('1-读取配置'), step('2-定义模式', ['1-读取配置'])],
+    };
+    const verdict = DecompositionBench.score(plan, aliased);
+    expect(verdict.details.ok).toBe(true);
+    expect(verdict.coverage).toBe(1);
+    expect(verdict.score).toBe(1);
+    expect(verdict.orderViolations).toBe(0);
+  });
+
+  it('aliases 不匹配时仍按缺失处理（不会把任意 id 当覆盖）', () => {
+    const aliased: DecompositionSpec = {
+      requiredKeys: ['impl'],
+      dependencyEdges: [],
+      maxSteps: 3,
+      aliases: { impl: ['2-定义模式'] },
+    };
+    const verdict = DecompositionBench.score({ steps: [step('随意步骤')] }, aliased);
+    expect(verdict.coverage).toBe(0);
+    expect(verdict.details.missingKeys).toEqual(['impl']);
+  });
 });

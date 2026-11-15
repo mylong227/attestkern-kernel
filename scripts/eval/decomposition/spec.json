@@ -6,5 +6,12 @@
     { "from": "impl", "to": "tests" },
     { "from": "impl", "to": "review" }
   ],
-  "maxSteps": 6
+  "maxSteps": 6,
+  "aliases": {
+    "spec": ["1-读取配置"],
+    "schema": ["2-定义模式"],
+    "impl": ["3-实现加载器"],
+    "tests": ["4-补测试"],
+    "review": ["5-复核"]
+  }
 }
