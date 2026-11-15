@@ -14,6 +14,7 @@ import type { MemoryExtractorPort } from '../../contracts/ports/memory/memoryExt
 import type { WorkflowMemoryPort } from '../../contracts/ports/memory/workflowMemory.ts';
 import type { TodoPort } from '../../contracts/ports/runtime/todo.ts';
 import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
+import { EvidenceLedger } from './evidenceLedger.ts';
 import { LoopGuard, type LoopDecision } from './loop/loopGuard.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import type { TurnFailureLedger } from './turnFailureLedger.ts';
@@ -298,6 +299,19 @@ export class TurnRunner {
     // 「转了很久没有结果」。判据是「本回合没有文本」而非退出路径——三种退出路径
     // （步数耗尽 / 空转止损 / 失控熔断）都需要兜底；正常收敛不多花这一次调用。
     const finalText = await this.finalTextOf();
+    // R10/A2（review P1）：兜底总结（步数耗尽 / 空转 / 失控）不经过
+    // `CompletionJudge.handleClaim`，引用检查要在这里补一次：有文件写类成功 + 文本零引用
+    // ⇒ unverified。只从 `not-run` 升级，不覆盖既有的 failed/gated 结论。
+    if (finalText !== undefined && finalText.trim() !== '' && claim.verificationState === 'not-run') {
+      const verdict = EvidenceLedger.citationVerdictOf(
+        this.recorder.eventsSinceTurnStart(),
+        finalText,
+      );
+      if (!verdict.ok) {
+        claim.verificationState = 'unverified';
+        log.warn('turn.citation.missing', { reason: verdict.reason ?? 'no-citation' });
+      }
+    }
     const outcome = await this.closeTurn({
       sessionId: context.sessionId,
       steps,

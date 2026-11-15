@@ -247,3 +247,49 @@ test('接线路：纯问答（零工具）⇒ 不误判 unverified', async () =>
   const outcome = await runTurn('no-tool', 'done');
   assert.equal(outcome.verificationState, 'not-run', '纯问答不得被引用检查误伤');
 });
+
+test('接线路：步数耗尽后的兜底文本同样受引用检查', async () => {
+  const recorder = recorderOf();
+  const stepRunner = new ExhaustedStepRunner(recorder) as unknown as StepRunner;
+  const runner = new TurnRunner({ stepRunner, recorder, maxSteps: 2 });
+  const outcome = await runner.run({ sessionId: SESSION, workspaceRoot: '/ws' });
+  assert.equal(outcome.finalText, 'done', '兜底总结仍然产出文本');
+  assert.equal(outcome.truncated, true, '步数耗尽是截断收尾');
+  assert.equal(outcome.verificationState, 'unverified', '兜底文本零引用同样判 unverified');
+});
+
+/** 步数耗尽的脚本执行器：只写文件、不产文本，最后靠 `finalize()` 兜底。 */
+class ExhaustedStepRunner {
+  public readonly toolCallsOfLastStep: readonly never[] = [];
+  public readonly toolResultsOfLastStep: readonly never[] = [];
+  public readonly usageOfLastStep: undefined = undefined;
+  private steps = 0;
+
+  /**
+   * @param recorder 事件出口。
+   */
+  public constructor(private readonly recorder: SessionRecorder) {}
+
+  /**
+   * @returns 第 1 步写文件，之后一直空响应。
+   */
+  public async run(): Promise<StepOutcome> {
+    this.steps += 1;
+    if (this.steps === 1) {
+      this.recorder.toolCall('call-exhaust-1', TOOL_NAMES.writeFile, {
+        path: 'src/a.ts',
+        content: 'export const a = 1;\n',
+      });
+      this.recorder.toolResult('call-exhaust-1', true, 'Wrote src/a.ts (1 lines)');
+      return 'tool';
+    }
+    return 'empty';
+  }
+
+  /**
+   * @returns 兜底总结（零引用）。
+   */
+  public async finalize(): Promise<string | undefined> {
+    return 'done';
+  }
+}

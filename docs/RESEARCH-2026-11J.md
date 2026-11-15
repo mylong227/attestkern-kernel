@@ -215,7 +215,7 @@ D1 的 `requestHash` 只覆盖 `messages + tools` 的第一个主请求，采样
 2. A2：触发面补 `patch_candidates`；裸文件名规则收窄为**根级固定文件**（README/CHANGELOG/
    LICENSE/AGENTS/NOTICE/package.json），`Node.js` / `example.com` / `R10.A2` 不再误判；结果 id
    只认 `spill/job/call/checkpoint/ckpt/patch` 前缀或 ≥8 位十六进制。
-3. 保留的已知缺口（下一批）：A2 未覆盖 `finalize` 兜底文本（步数耗尽路径）；`loopGuard`/
+3. 已补：A2 兜底路径（`TurnRunner` 在 `finalTextOf` 后对截断收尾补一次引用检查）。保留缺口（下一批）：`loopGuard`/
    `turnDiffHooks` 仍有各自的写类名单（未与 `FILE_WRITE_TOOL_NAMES` 收敛）；B1 的「缺 key 同时
    计 coverage 与 order」是刻意重罚（夹具期望已固化，不视为缺陷）。
 
@@ -230,3 +230,4 @@ D1 的 `requestHash` 只覆盖 `messages + tools` 的第一个主请求，采样
   `src/kernel/subagent/subagentOrchestrator.ts`、`src/kernel/core/evidenceLedger.ts`、
   `src/kernel/adapters/tool/verify/selfVerifyingToolPort.ts`。
 - 评测：`docs/RESEARCH-2026-11I.md`（M77/M78 实测）、`scripts/eval/longTasksRun.mjs`。
+
