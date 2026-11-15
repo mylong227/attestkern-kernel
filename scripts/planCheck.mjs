@@ -2612,6 +2612,21 @@ const GATES = {
       };
     },
   },
+  'm80-tool-argument-repair': {
+    title: 'M80 工具参数修复安全：字符串感知 + 括号不匹配 fail-closed',
+    run() {
+      const parser = read('src/kernel/adapters/model/toolArgumentParser.ts');
+      const test = read('tests/unit/toolArgumentParser.test.ts');
+      return {
+        ok: parser.includes('dropTrailingCommas')
+          && parser.includes('string | undefined')
+          && parser.includes('括号**类型不匹配**')
+          && test.includes('字符串内的 ", }" 不被尾逗号修复篡改')
+          && test.includes('括号类型不匹配'),
+        detail: '结构层修复 + 字符串内容保真 + 不匹配 fail-closed + 6 条判据',
+      };
+    },
+  },
   'm79-compaction-fidelity': {
     title: 'M79 压缩保真：用户指令摘录 + 助手摘录收紧（探针保留 30→67/120）',
     run() {

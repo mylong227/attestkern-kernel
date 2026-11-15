@@ -120,6 +120,7 @@
 | M73 检索对照真实回填（eval:inject 真实模型档 + §7 落账） | ✅ done | 4 h | m73-eval-real-backfill |
 | M74 SSE/Web 对接面（宿主侧最小 UI + 起任务入口 + 无头冒烟） | ✅ done | 6 h | m74-web-sse-surface |
 | M75 多模型路由质量对照（七策略 × 质量/延迟/成本） | ✅ done | 5 h | m75-route-quality-compare |
+| M80 工具参数修复安全（字符串感知 + fail-closed） | ✅ done | 6 h | m80-tool-argument-repair |
 | M79 压缩保真：用户指令摘录 + 助手摘录收紧 | ✅ done | 8 h | m79-compaction-fidelity |
 | M77 长任务 agent 端到端跑分（注入 runner + 回合预算 + 规格可解） | ✅ done | 10 h | m77-agent-eval-runner |
 | M76 残余工作台账与过期表述收尾（R8 收尾） | ✅ done | 3 h | m76-residual-ledger |
@@ -1347,6 +1348,7 @@ headless 示例只经公开入口。
 | `m73-eval-real-backfill` | auto | 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed）+ 回执 schema + §7 实测落账 + CLI 判据 | `scripts/evalInject.mjs` + `scripts/lib/modelPortFactory.mjs` + `scripts/eval/models.json` + `tests/contract/evalInjectCli.test.ts` + `docs/RESEARCH-2026-11G.md` |
 | `m74-web-sse-surface` | auto | 宿主侧静态 UI + 起任务入口 + 内嵌 workbench（SSE/state/answers）+ 无头冒烟（含并发 409） | `examples/web/hostServer.mjs` + `examples/web/public/` + `scripts/webSseSmoke.mjs` + `tests/contract/webSseHost.test.ts` |
 | `m75-route-quality-compare` | auto | 七策略 × 12 任务质量/延迟/成本对照 + 三档 mock（可用性节律）+ 真实档探活/fail-closed + `MeteredModel` 成本计量 | `scripts/modelRouteCompare.mjs` + `scripts/eval/route-models.example.json` + `tests/contract/modelRouteCompareCli.test.ts` |
+| `m80-tool-argument-repair` | auto | 尾逗号修复改为字符串感知逐字符扫描（`{"text":"a, }b",}` 不再被改成 `"a }b"`）+ 括号类型不匹配 fail-closed（不再拼「看起来合法」的对象）+ 6 条判据 | `src/kernel/adapters/model/toolArgumentParser.ts` + `tests/unit/toolArgumentParser.test.ts` |
 | `m79-compaction-fidelity` | auto | 摘要「用户指令摘录」段（每条 user 首个非空行、≤160 字、跳过 >240 字的粘贴/续写、去重、1,000 字预算）+ 助手摘录 20×300 → 8×200；探针实测保留 30→67/120（56%），摘要 +36% | `src/kernel/context/compactionReconstructor.ts` + `src/kernel/util/harnessTexts.ts` + `defaults/harness-texts.json` + `tests/unit/compactionSynthetic.test.ts` |
 | `m77-agent-eval-runner` | auto | 注入式 runner（物化隔离仓 → agent → 机械验收 → pass@1/失败拆解）+ 回合 token 预算生效 + 纯代码任务允许空 expectedFiles + 一键入口 `eval:longtasks` | `src/kernel/eval/longTaskAgentRunner.ts` + `scripts/eval/longTasksRun.mjs` + `src/kernel/eval/longTaskCatalog.ts` + `tests/unit/longTaskAgentRunner.test.ts` + `package.json` |
 | `m76-residual-ledger` | auto | 残余总账四类分节（外部阻塞/宿主职责/明确不做/本轮关闭）+ 过期表述已消（DELEGATION/H §3/M42/WIRING §6） | `docs/RESIDUAL.md` + `docs/DELEGATION.md` + `docs/RESEARCH-2026-11H.md` + `docs/WIRING.md` |

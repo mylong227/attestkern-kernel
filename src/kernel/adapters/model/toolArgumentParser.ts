@@ -97,16 +97,58 @@ export class ToolArgumentParser {
     if (text === '') return text;
     // 只在完全没有双引号时把单引号转双引号，避免破坏合法字符串里的撇号。
     if (!text.includes('"')) text = text.replace(/'/gu, '"');
-    text = text.replace(/,\s*([}\]])/gu, '$1').replace(/,\s*$/u, '');
-    return ToolArgumentParser.closeUnbalanced(text);
+    text = ToolArgumentParser.dropTrailingCommas(text);
+    return ToolArgumentParser.closeUnbalanced(text) ?? text;
+  }
+
+  /**
+   * 删除**字符串之外**的尾逗号（`{"a":1,}` → `{"a":1}`）。
+   *
+   * 为什么不用正则（2026-11-15 M80）：旧实现 `/,\s*([}\]])/` 会改到字符串内容
+   * （`{"text":"a, }b",}` 被改成 `"a }b"`）——修复本身静默篡改参数，比不修更危险。
+   * 这里逐字符扫描并跟踪字符串/转义状态，只动结构层的逗号。
+   * @param text 待修复文本。
+   * @returns 去掉结构层尾逗号后的文本。
+   */
+  private static dropTrailingCommas(text: string): string {
+    let out = '';
+    let inString = false;
+    let escaped = false;
+    for (let index = 0; index < text.length; index += 1) {
+      const char = text[index] ?? '';
+      if (inString) {
+        out += char;
+        if (escaped) escaped = false;
+        else if (char === '\\') escaped = true;
+        else if (char === '"') inString = false;
+        continue;
+      }
+      if (char === '"') {
+        inString = true;
+        out += char;
+        continue;
+      }
+      if (char === ',') {
+        let next = index + 1;
+        while (next < text.length && /\s/u.test(text[next] ?? '')) next += 1;
+        const following = text[next];
+        // 后面紧跟闭括号或已到结尾（截断）都属结构层尾逗号。
+        if (following === '}' || following === ']' || following === undefined) continue;
+      }
+      out += char;
+    }
+    return out;
   }
 
   /**
    * 补全未闭合的字符串与括号（简单栈，不处理转义外的语义修复）。
+   *
+   * 括号**类型不匹配**（`{"a":1]`）时返回 undefined：宁可判为不可修复交给执行器拒绝，
+   * 也不拼出一个「看起来合法」的对象（2026-11-15 M80）。
    * @param text 待补全文本。
-   * @returns 补全后的文本。
+   * @returns 补全后的文本；括号不匹配时为 undefined。
    */
-  private static closeUnbalanced(text: string): string {
+  private static closeUnbalanced(text: string): string | undefined {
     const stack: string[] = [];
     let inString = false;
     let escaped = false;
@@ -120,7 +162,9 @@ export class ToolArgumentParser {
       if (char === '"') inString = true;
       else if (char === '{') stack.push('}');
       else if (char === '[') stack.push(']');
-      else if (char === '}' || char === ']') stack.pop();
+      else if (char === '}' || char === ']') {
+        if (stack.pop() !== char) return undefined;
+      }
     }
     let out = text;
     if (inString) out += '"';
