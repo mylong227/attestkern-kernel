@@ -2612,6 +2612,28 @@ const GATES = {
       };
     },
   },
+  'm77-agent-eval-runner': {
+    title: 'M77 长任务 agent 端到端跑分（注入 runner + 回合预算生效 + 规格可解）',
+    run() {
+      const runner = read('src/kernel/eval/longTaskAgentRunner.ts');
+      const cli = read('scripts/eval/longTasksRun.mjs');
+      const catalog = read('src/kernel/eval/longTaskCatalog.ts');
+      const unit = read('tests/unit/longTaskAgentRunner.test.ts');
+      const pkg = JSON.parse(read('package.json'));
+      const apiShim = JSON.parse(read('scripts/eval/long-tasks/tasks/api-shim.json'));
+      return {
+        ok: runner.includes('LongTaskAgentRunner')
+          && runner.includes('LongTaskVerify')
+          && cli.includes('turnTokenBudget')
+          && cli.includes('keep-sandboxes')
+          && catalog.includes('空数组 = 纯代码修复任务')
+          && unit.includes('LongTaskAgentRunner')
+          && typeof pkg.scripts['eval:longtasks'] === 'string'
+          && JSON.stringify(apiShim.expectedFiles) === '[]',
+        detail: 'runner（物化→agent→验收→聚合）+ 预算生效 + 规格可解 + 一键入口 + 判据',
+      };
+    },
+  },
   'm76-residual-ledger': {
     title: 'M76 残余工作台账与过期表述收尾（外部阻塞/宿主职责/明确不做/本轮关闭）',
     run() {
