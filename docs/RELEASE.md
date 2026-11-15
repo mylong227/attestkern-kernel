@@ -7,11 +7,10 @@
 
 | 项 | 结果 |
 | ---- | ---- |
-| 打包（tag 基线） | 从 `v0.1.0-alpha.20`（`061808b`）干净 worktree 重建：内核 `npm pack` **3.9 MB / 3,674 文件**（**不含 native**）；宿主 vendored tgz 5.4 MB / 3,675 文件（应用 `vendorKernel` 注入 `native/omni_napi.node` 后） |
-| 空目录安装 | 83 个依赖装齐，`import '@omniharness/kernel/embed'` 正常（用 tag 基线 tgz 实测） |
-| 安装后冒烟 | `OmniKernel.create()` → `runTask()` 2 步完成、37 工具、回执 signed=true、工作台回环地址就绪 |
-| publish 预检 | `npm run publish:check` **红**：`HEAD 与 tag 不一致`（按提示 checkout tag）+ `npm token 被 registry 拒绝（HTTP 401）` |
-| 解除条件 | 一枚有 `@omniharness` scope publish 权限的 npm token（必要时先创建 scope/组织） |
+| 打包（tag 基线） | 从 `v0.1.0-alpha.22`（`6f2f0e1`）干净 worktree 重建：**3.7 MB / 3,692 文件**（不含 native；dist 3,650 / defaults 23 / examples 10 / docs 4）；app vendored tgz 5,436,468 B（注入 native 后） |
+| 安装/冒烟 | app 已安装该 vendored tgz，`kernel:check` 通过（284 源文件 / 290 导入 / integrity 一致 / 原生实载）；空目录安装（83 依赖）+ `runTask` 2 步冒烟在 alpha.20 基线实测过 |
+| publish 预检 | 在 tag `v0.1.0-alpha.22` 干净检出上：HEAD=tag、`publishConfig` 合法、版本未冲突，**仅 401**；在 master（领先 tag 14 个提交）上则同时报 HEAD≠tag |
+| 解除条件 | ① 一枚有 `@omniharness` scope publish 权限的 npm token；② 版本选择（只发 alpha.22，或先准备含 M77–M80 的 alpha.23） |
 
 > 集成冒烟（2026-11-15）：`examples/headless.mjs`、`examples/embed.mjs`（工作台经 `SafePort`
 > 选端口）、`npm run web:sse:smoke`（SSE 6 帧：assistant/question/session_meta/tool_call/
