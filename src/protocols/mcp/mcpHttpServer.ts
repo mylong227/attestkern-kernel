@@ -26,7 +26,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
-import { jsonRpc, ServerAuthGuard, log, runtimeLimits } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc, ServerAuthGuard, log, runtimeLimits, SafePort } from '../../kernel/protocolsSupport.ts';
 import type { RpcMessage, RpcRequest } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpServer, type McpServerOptions } from './mcpServer.ts';
@@ -148,6 +148,8 @@ export class McpHttpServer {
     if (this.http.listening) {
       return Promise.resolve(McpHttp.listenAddressOf(this.http, this.config.host));
     }
+    // 端口 0：先取 Fetch 可连接的临时端口（浏览器/Node 客户端对 6000 等坏端口直接拒绝）。
+    const port = this.config.port === 0 ? await SafePort.acquire(this.config.host) : this.config.port;
     return new Promise<McpHttpListenAddress>((resolve, reject) => {
       const cleanup = (): void => {
         this.http.off('error', onError);
@@ -164,7 +166,7 @@ export class McpHttpServer {
       this.http.once('error', onError);
       this.http.once('listening', onListening);
       try {
-        this.http.listen(this.config.port, this.config.host);
+        this.http.listen(port, this.config.host);
       } catch (error) {
         cleanup();
         reject(McpHttp.listenFailureOf(this.config, error));

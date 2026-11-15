@@ -219,7 +219,7 @@ const GATES = {
     },
   },
   'm3-support-surface': {
-    title: 'protocolsSupport 支撑面 ≤24 符号（2026-11-09：+KernelTexts；2026-11-12 M49：+CancellationClassifier，BOUNDARY 已记账）',
+    title: 'protocolsSupport 支撑面 ≤25 符号（2026-11-09：+KernelTexts；2026-11-12 M49：+CancellationClassifier；2026-11-15：+SafePort（回环端口避开 Fetch 坏端口），BOUNDARY 已记账）',
     run() {
       const text = read('src/kernel/protocolsSupport.ts');
       const names = new Set();
@@ -233,7 +233,8 @@ const GATES = {
         names.add(m[1]);
       }
       // 2026-11-12（M49）：+CancellationClassifier（取消分类单一真源，AG-UI 收尾共用）——24。
-      return { ok: names.size <= 24, detail: `${names.size} 符号` };
+      // 2026-11-15：+SafePort（回环端口避开 Fetch 坏端口）——25。
+      return { ok: names.size <= 25, detail: `${names.size} 符号` };
     },
   },
   'm4-metaphor-zero': {

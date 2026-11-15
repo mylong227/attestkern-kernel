@@ -11,7 +11,7 @@
  * ## 纪律
  *
  * - **纯 re-export，零逻辑**：任何实现都不该住这里；
- * - **只导出 protocols 实际消费的符号**（现 22 个 = 16 值 + 6 类型）——每新增一个导出都在
+ * - **只导出 protocols 实际消费的符号**（现 25 个 = 19 值 + 6 类型）——每新增一个导出都在
  *   扩大协议层对内核的感知面，须在 `docs/BOUNDARY.md` 记账；
  * - 应用层不得使用本文件（`src/index.ts` 才是应用唯一入口）。
  *
@@ -39,6 +39,7 @@ export { ConcurrencyLimiter } from './util/concurrency/concurrencyLimiter.ts';
 export { LimitEnv } from './util/limitEnv.ts';
 export { runtimeLimits } from './util/runtimeLimits.ts';
 export { OmniHome } from './util/omniHome.ts';
+export { SafePort } from './util/safePort.ts';
 export { Canonical } from './context/canonical.ts';
 export { ProcessTreeKiller } from './adapters/tool/shell/processTreeKiller.ts';
 

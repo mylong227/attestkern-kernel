@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { Id, ServerAuthGuard, runtimeLimits } from '../../kernel/protocolsSupport.ts';
+import { Id, ServerAuthGuard, runtimeLimits, SafePort } from '../../kernel/protocolsSupport.ts';
 import { AgUiEventStream } from './aguiEventStream.ts';
 import type {
   AgUiAgentRunner,
@@ -81,6 +81,8 @@ export class AgUiHttpServer {
    */
   public async listen(port: number): Promise<number> {
     ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
+    // 端口 0：先取 Fetch 可连接的临时端口（避免落到 6000 等坏端口）。
+    const safePort = port === 0 ? await SafePort.acquire(this.host) : port;
     const server = http.createServer((req, res) => {
       res.on('error', () => {
         // 客户端提前断开（RST/半关闭）时写响应会触发 'error'；Node 22 默认会把无监听的
@@ -96,10 +98,10 @@ export class AgUiHttpServer {
         reject(error);
       };
       server.once('error', onError);
-      server.listen(port, this.host, () => {
+      server.listen(safePort, this.host, () => {
         server.off('error', onError);
         const address = server.address();
-        resolve(typeof address === 'object' && address !== null ? address.port : port);
+        resolve(typeof address === 'object' && address !== null ? address.port : safePort);
       });
     });
   }

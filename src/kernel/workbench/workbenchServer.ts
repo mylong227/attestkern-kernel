@@ -21,6 +21,7 @@
  * 不结束 SSE 服务器永远关不掉）；请求体 1 MiB 上限（413）；坏 JSON 400（不落 500）。
  */
 import { ErrorMessage } from '../util/errorMessage.ts';
+import { SafePort } from '../util/safePort.ts';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { ServerAuthGuard } from '../security/serverAuthGuard.ts';
 import { AuditPacks } from '../receipts/auditPack.ts';
@@ -140,9 +141,11 @@ export class WorkbenchServer {
    */
   public async listen(): Promise<WorkbenchListenAddress> {
     ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
+    // 端口 0：先取一个 Fetch 可连接的临时端口（避免落到 6000 等坏端口，浏览器 SSE 连不上）。
+    const port = this.requestedPort === 0 ? await SafePort.acquire(this.host) : this.requestedPort;
     return new Promise((resolve, reject) => {
       this.http.once('error', reject);
-      this.http.listen(this.requestedPort, this.host, () => {
+      this.http.listen(port, this.host, () => {
         const address = this.http.address();
         if (address === null || typeof address === 'string') {
           reject(new Error(KernelTexts.get('workbenchServer.listen.result.1')));

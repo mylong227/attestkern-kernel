@@ -7,10 +7,11 @@
  * 响应策略（按 prompt 形态分派）：
  *  - 精排 prompt（含编号候选）→ 原序 `1 2 3`；
  *  - 改写 prompt（含 `当前查询：`）→ 回显查询；
- *  - 路由任务 prompt（`fN` / `mN` / `rN`）→ `ANSWER-N`（命中期望子串）；
- *  - 探活/其它 → `ok`。
+ *  - 其余（含路由任务 prompt）→ `ok`（假端点不伪造可判分答案；质量判据由 mock 档负责）。
  */
 import { createServer, type Server } from 'node:http';
+
+import { SafePort } from '../../../src/kernel/util/safePort.ts';
 
 /** 假端点：`start()` 后从 `baseUrl` 取 OpenAI 兼容根。 */
 export class FakeOpenAiServer {
@@ -49,12 +50,9 @@ export class FakeOpenAiServer {
         );
       });
     });
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const address = server.address();
-    if (address === null || typeof address === 'string') {
-      throw new Error('假端点未拿到端口');
-    }
-    return new FakeOpenAiServer(server, `http://127.0.0.1:${String(address.port)}/v1`);
+    const port = await SafePort.acquire('127.0.0.1');
+    await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
+    return new FakeOpenAiServer(server, `http://127.0.0.1:${String(port)}/v1`);
   }
 
   /**

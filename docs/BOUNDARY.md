@@ -108,6 +108,9 @@ apps ──▶ kernel ──▶ contracts
 
 穿透已收口（2026-11-03）：`protocols` 的 76 条散点 kernel import 收敛为唯一支撑面
 `kernel/protocolsSupport.ts`（30 个文件改走该边；纯 re-export、零逻辑；`npm run boundary:check` 把守）。
+2026-11-15 支撑面 +`SafePort`（25 符号）：本地回环服务（工作台 / MCP HTTP / AG-UI / OAuth 回调）
+在 `port: 0` 时避开 Fetch 规范坏端口（6000/5060/6665…）——此前系统可能分配坏端口，服务能起来
+但浏览器/Node `fetch` 客户端直接报 `bad port`（2026-11-15 实测两次假红后修复）。
 支撑面已收窄（同日）：协议桥符号（`Agent` / `subagentRuntimeFactory` / `SubagentPorts` /
 `FilteredToolPort` / `MUTATING_TOOLS` / `RegistryToolPort`）移出支撑面——生产默认挪到
 `kernel/composition/a2aBridge.ts`（经 a2aTaskExecutor 的 `buildSubagent` / `runTask` /

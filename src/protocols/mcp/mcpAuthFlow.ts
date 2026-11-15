@@ -9,7 +9,7 @@ import { McpOAuthPkce, type OAuthCallback } from './mcpOAuthPkce.ts';
 import { McpOAuthTokenClient } from './mcpOAuthTokenClient.ts';
 import { McpAuthTokenStore, type McpStoredToken } from './mcpAuthTokenStore.ts';
 import { McpCimd } from './mcpCimd.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
+import { KernelTexts, SafePort } from '../../kernel/protocolsSupport.ts';
 
 /** 流程选项。 */
 export interface McpAuthFlowOptions {
@@ -117,9 +117,11 @@ export class McpAuthFlow {
    * @returns 实际端口。
    */
   private static async listen(server: Server, port: number): Promise<number> {
+    // 端口 0：先取 Fetch 可连接的临时端口（OAuth 回调由浏览器访问，坏端口会直接打不开）。
+    const safePort = port === 0 ? await SafePort.acquire('127.0.0.1') : port;
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
-      server.listen(port, '127.0.0.1', () => {
+      server.listen(safePort, '127.0.0.1', () => {
         server.off('error', reject);
         resolve();
       });

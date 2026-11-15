@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { test } from 'vitest';
 
 import { CtaRequestContext } from '../../src/kernel/security/ctaRequestContext.ts';
+import { SafePort } from '../../src/kernel/util/safePort.ts';
 import { MCP_CTX_ISOLATION_HEADER } from '../../src/contracts/ports/mcp/mcpProtocolTypes.ts';
 
 test('CtaRequestContext：并发 async 上下文互不串台', async () => {
@@ -29,11 +30,10 @@ test('CtaRequestContext.fetch：自动附加 mcp-ctx-isolation 头', async () =>
     response.statusCode = 204;
     response.end();
   });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const port = await SafePort.acquire('127.0.0.1');
+  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
   try {
-    const address = server.address();
-    assert.ok(address !== null && typeof address === 'object');
-    const url = `http://127.0.0.1:${String(address.port)}/`;
+    const url = `http://127.0.0.1:${String(port)}/`;
     const attestation = { ctaVersion: '1.0', taintLatticeLevel: 'TRUSTED_ONLY' };
     const response = await CtaRequestContext.run(attestation, () =>
       CtaRequestContext.fetch(url),

@@ -28,8 +28,8 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,557 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,821 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行；2026-11-14 R7 上帝类拆分后复测不变（agent/configFactory 装配体逐字搬迁）；1,209 行固定偏差（口径：totalFiles 计数对齐；M55–M76 与 2026-11-14 上帝类收口新增协作者文件所致）。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,561 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,821 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行；2026-11-14 R7 上帝类拆分后复测不变（agent/configFactory 装配体逐字搬迁）；1,210 行固定偏差（口径：totalFiles 计数对齐；2026-11-15 `SafePort` 新增后复测）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
