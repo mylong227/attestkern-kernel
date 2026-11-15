@@ -79,6 +79,8 @@ export interface LongTaskAgentRunnerOptions {
   readonly k?: number;
   /** 超时倍率（缺省 1）。 */
   readonly timeoutScale?: number;
+  /** 覆盖任务声明的回合 token 预算（预算敏感性实验用；缺省用 `spec.maxTokens`）。 */
+  readonly maxTokensOverride?: number | undefined;
   /** 保留隔离仓（排障用；缺省清理）。 */
   readonly keepSandboxes?: boolean;
   /** 逐次运行回调（进度/日志用）。 */
@@ -123,6 +125,7 @@ export class LongTaskAgentRunner {
           rootDir: options.rootDir,
           agent: options.agent,
           timeoutScale: scale,
+          maxTokensOverride: options.maxTokensOverride,
           keepSandboxes: options.keepSandboxes === true,
         });
         runs.push(run);
@@ -149,6 +152,7 @@ export class LongTaskAgentRunner {
     readonly rootDir: string;
     readonly agent: LongTaskAgent;
     readonly timeoutScale: number;
+    readonly maxTokensOverride?: number | undefined;
     readonly keepSandboxes: boolean;
   }): Promise<LongTaskRun> {
     const sandbox = LongTaskSandbox.materialize({
@@ -168,7 +172,7 @@ export class LongTaskAgentRunner {
         workspaceRoot: sandbox.dir,
         prompt: deps.spec.prompt,
         timeoutMs: Math.max(1, Math.round(deps.spec.timeoutMs * deps.timeoutScale)),
-        maxTokens: deps.spec.maxTokens,
+        maxTokens: deps.maxTokensOverride ?? deps.spec.maxTokens,
       });
     } catch (error) {
       outcome = {

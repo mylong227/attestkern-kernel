@@ -60,6 +60,22 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
     assert.equal(passing.tasks[0]?.runs[0]?.tokens, 10);
     assert.equal(passing.tasks[0]?.summary.passAt1, 1, '任务级结算随报告返回');
 
+    let seenBudget = 0;
+    const overridden = await LongTaskAgentRunner.run({
+      specs: [spec],
+      tasksDir,
+      rootDir: join(root, 'runs'),
+      maxTokensOverride: 1_234,
+      agent: async (input) => {
+        seenBudget = input.maxTokens;
+        mkdirSync(join(input.workspaceRoot, 'out'), { recursive: true });
+        writeFileSync(join(input.workspaceRoot, 'out', 'ok.txt'), 'ok');
+        return { exitCode: 0, timedOut: false, tokens: 1, wallMs: 1, transcript: 'ok' };
+      },
+    });
+    assert.equal(seenBudget, 1_234, '预算覆盖应传给 agent');
+    assert.equal(overridden.aggregate.passAt1, 1);
+
     const missing = await LongTaskAgentRunner.run({
       specs: [spec],
       tasksDir,

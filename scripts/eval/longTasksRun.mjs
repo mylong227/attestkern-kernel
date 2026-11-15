@@ -85,6 +85,7 @@ class LongTaskRunCli {
       baseUrl: values.get('base-url'),
       apiKeyEnv: values.get('api-key-env'),
       maxSteps: positiveInt('max-steps', 40),
+      budget: values.has('budget') ? positiveInt('budget', 0) : undefined,
       timeoutScale: Number(values.get('timeout-scale') ?? '1'),
       keepSandboxes: values.has('keep-sandboxes'),
       json: values.has('json'),
@@ -156,6 +157,7 @@ class LongTaskRunCli {
         rootDir,
         k: args.k,
         timeoutScale: args.timeoutScale,
+        ...(args.budget !== undefined ? { maxTokensOverride: args.budget } : {}),
         keepSandboxes: args.keepSandboxes,
         agent: LongTaskRunCli.agentRunner(kernel, model, args.maxSteps),
         onRun: (info) => {
@@ -173,6 +175,7 @@ class LongTaskRunCli {
           k: args.k,
           maxSteps: args.maxSteps,
           timeoutScale: args.timeoutScale,
+          budgetOverride: args.budget ?? null,
           wallMs: Math.round(performance.now() - started),
           node: process.version,
           platform: process.platform,
@@ -191,6 +194,7 @@ class LongTaskRunCli {
             timedOut: run.timedOut,
             verifyOk: run.verifyOk,
             missingFiles: run.missingFiles,
+            completedOverBudget: run.ok && run.exitCode !== 0,
           })),
         })),
       };
@@ -327,6 +331,7 @@ class LongTaskRunCli {
   --base-url <url>      覆盖端点
   --api-key-env <ENV>   覆盖凭据环境变量名
   --max-steps <n>       回合步数上限（缺省 40）
+  --budget <n>          覆盖任务声明的回合 token 预算（预算敏感性实验）
   --timeout-scale <x>   超时倍率（缺省 1）
   --keep-sandboxes      保留隔离仓（排障）
   --json                输出机读 JSON
