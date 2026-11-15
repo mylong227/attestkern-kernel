@@ -13,6 +13,10 @@
 | publish 预检 | `npm run publish:check` **红**：`HEAD 与 tag 不一致`（按提示 checkout tag）+ `npm token 被 registry 拒绝（HTTP 401）` |
 | 解除条件 | 一枚有 `@omniharness` scope publish 权限的 npm token（必要时先创建 scope/组织） |
 
+> 集成冒烟（2026-11-15）：`examples/headless.mjs`、`examples/embed.mjs`（工作台经 `SafePort`
+> 选端口）、`npm run web:sse:smoke`（SSE 6 帧：assistant/question/session_meta/tool_call/
+> tool_result/user）全部通过；Markdown 相对链接 27 文件 0 悬空、30 个 npm script 的文件目标 0 缺失。
+
 ## 1. 发布前
 
 1. `npm run verify` —— 16 道门禁全绿（typecheck×2 / clean:tsc / boundary / arch / style /
