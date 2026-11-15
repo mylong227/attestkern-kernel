@@ -7,7 +7,7 @@
 
 | 项 | 结果 |
 | ---- | ---- |
-| 打包 | `npm pack` 3.9 MB / 3,671 文件（`@omniharness/kernel@0.1.0-alpha.19`） |
+| 打包 | 内核 `npm pack` 3.9 MB / 3,671 文件（**不含 native**）；宿主 vendored tgz 5.4 MB / 3,657 文件（应用 `vendorKernel` 注入 `native/omni_napi.node` 后） |
 | 空目录安装 | 83 个依赖装齐，`import '@omniharness/kernel/embed'` 正常 |
 | 安装后冒烟 | `OmniKernel.create()` → `runTask()` 2 步完成、37 工具、回执 signed=true、工作台回环地址就绪 |
 | publish 预检 | `npm run publish:check` **红**：`npm token 被 registry 拒绝（HTTP 401）` |
