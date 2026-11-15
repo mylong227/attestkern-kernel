@@ -219,9 +219,9 @@ Agent.runTask(prompt)
 | 基础 | `kernel/util` | 跨组 | logger / arrayAt / runtimeLimits / workspaceGuard 等基础件 | 全组共用 | L1 |
 | 基础 | `kernel/maintenance` | 组员 | 会话保留策略 / 临时产物清扫 / 会话目录单一事实源 | 宿主经 `./maintenance` 调用（serve 启动 / 周期维护 / `gc`） | L1 |
 
-> 薄区诚实披露：`observability` / `rpc` / `transport` 目前无专门测试文件，
-> 靠组合根契约测试间接覆盖；`worker` 已有 `WorkerRegistry` fail-closed 判据
-> （`tests/unit/workerRegistry.test.ts`）。扩这几个域时先补判据。
+> 薄区诚实披露：`observability` 多数文件靠协议/观测用例间接覆盖（`cacheHitRateWatch` 有专项
+> 断言，其余无专属文件）；`transport` / `rpc` / `worker` 已有专属判据
+> （`wsFrameConformance` 等 / `jsonRpcParse` / `workerRegistry`）。扩 observability 时先补判据。
 
 ### 7.3 认知概念 ↔ 实现落点
 
