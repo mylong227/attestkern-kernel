@@ -137,7 +137,7 @@ pass@1 1.000）**，5–6 步、32–38K token、6–8 s；三次都在 30K 预�
 
 | 候选 | 内容 | 预算 | 判据草案 |
 | ---- | ---- | ---- | ---- |
-| M78 跑分统计与成本画像 | `--k` 重复（已有）+ pass@k/pass^k、tokens/solved、失败归因分桶进回执 | 4 h | `m78-eval-statistics` |
+| M78 跑分统计与成本画像 | ✅ 已落地：任务级 `summary`、`--budget` 覆盖、`completedOverBudget` 分类；曲线 30K 4/5 → 60K 5/5（4/5 仍越线） | 4 h | `m78-eval-statistics` |
 | M79 压缩保真 | 植入事实/承诺的长转录 + 压缩后「保留率 + 后续可答性」对照；透明压缩改进（基线已测：30/120 = 25%） | 12 h | `m79-compaction-fidelity` |
 | M80 工具调用鲁棒性 | 跨模型（flash/pro）错误率与修复率；schema 约束/重提示 | 10 h | `m80-tool-call-robustness` |
 

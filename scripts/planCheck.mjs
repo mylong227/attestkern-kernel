@@ -2646,6 +2646,22 @@ const GATES = {
       };
     },
   },
+  'm78-eval-statistics': {
+    title: 'M78 评测统计与预算画像（任务级结算 + 预算覆盖 + 越线分类）',
+    run() {
+      const runner = read('src/kernel/eval/longTaskAgentRunner.ts');
+      const cli = read('scripts/eval/longTasksRun.mjs');
+      const test = read('tests/unit/longTaskAgentRunner.test.ts');
+      return {
+        ok: runner.includes('readonly summary: AbSummary')
+          && runner.includes('maxTokensOverride')
+          && cli.includes('budgetOverride')
+          && cli.includes('completedOverBudget')
+          && test.includes('预算覆盖应传给 agent'),
+        detail: '任务级 summary + --budget 覆盖 + completedOverBudget + 判据',
+      };
+    },
+  },
   'm77-agent-eval-runner': {
     title: 'M77 长任务 agent 端到端跑分（注入 runner + 回合预算生效 + 规格可解）',
     run() {
