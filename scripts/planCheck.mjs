@@ -2691,7 +2691,8 @@ const GATES = {
           && test.includes('snapshot-value')
           && test.includes('无 snapshotter')
           && replay.includes('GitWorkspaceSnapshot')
-          && replay.includes('同一次回滚里文件也要恢复'),
+          && replay.includes('同一次回滚里文件也要恢复')
+          && test.includes('restore boom'),
         detail: '文件逐字节恢复 + 快照外边界 + 同回滚双等价',
       };
     },

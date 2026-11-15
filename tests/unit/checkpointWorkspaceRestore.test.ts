@@ -12,15 +12,34 @@ import { test } from 'vitest';
 import { GitWorkspaceSnapshot } from '../../src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 
 /** 跑一条 git 命令（固定身份/禁签名/禁 hooks，避免依赖全局配置）。 */
 const git = (cwd: string, args: readonly string[]): void => {
   execFileSync(
     'git',
     ['-c', 'user.email=test@omni.local', '-c', 'user.name=omni-test', '-c', 'commit.gpgsign=false', ...args],
-    { cwd, stdio: 'ignore' },
+    {
+      cwd,
+      stdio: 'ignore',
+      env: {
+        ...process.env,
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
+      },
+    },
   );
 };
+
+/** git 不可用（极简环境）时跳过依赖 git 的判据，而不是红。 */
+const gitAvailable = ((): boolean => {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
 
 /** 造一个临时 git 仓库 + 基线提交。 */
 const repo = (): string => {
@@ -32,7 +51,7 @@ const repo = (): string => {
   return root;
 };
 
-test('快照内文件：回滚恢复内容（与事件回滚同一次操作）', async () => {
+test.skipIf(!gitAvailable)('快照内文件：回滚恢复内容（与事件回滚同一次操作）', async () => {
   const root = repo();
   const stateDir = mkdtempSync(join(tmpdir(), 'omni-ckpt-state-'));
   try {
@@ -70,7 +89,7 @@ test('无 snapshotter：只回滚事件，不改文件（诚实边界）', async
   }
 });
 
-test('快照外文件：快照时干净的文件、快照后新建的文件不恢复（已知边界）', async () => {
+test.skipIf(!gitAvailable)('快照外文件：快照时干净的文件、快照后新建的文件不恢复（已知边界）', async () => {
   const root = repo();
   const stateDir = mkdtempSync(join(tmpdir(), 'omni-ckpt-state-'));
   try {
@@ -96,3 +115,37 @@ test('快照外文件：快照时干净的文件、快照后新建的文件不�
     rmSync(stateDir, { recursive: true, force: true });
   }
 });
+
+test('restore 失败：事件流不被写回（不产生半回滚）', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'omni-ckpt-fail-'));
+  const stateDir = mkdtempSync(join(tmpdir(), 'omni-ckpt-state-'));
+  try {
+    const storage = new MemoryStorage();
+    let saves = 0;
+    const originalSave = storage.save.bind(storage);
+    storage.save = async (sessionId: string, events: readonly SessionEvent[]): Promise<void> => {
+      saves += 1;
+      await originalSave(sessionId, events);
+    };
+    const failingSnapshotter = {
+      name: 'failing',
+      capture: async (workspaceRoot: string) => ({ root: workspaceRoot, entries: [] }),
+      restore: async (): Promise<void> => {
+        throw new Error('restore boom');
+      },
+    };
+    const manager = new CheckpointManager(storage, {
+      workspaceRoot: root,
+      snapshotter: failingSnapshotter as never,
+      stateDir,
+    });
+    await manager.snapshot('s1', 'cp');
+    saves = 0;
+    await assert.rejects(manager.rollback('s1', 'cp'), /restore boom/u);
+    assert.equal(saves, 0, '文件恢复失败时不得写回事件（避免对话已回滚、文件未恢复）');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(stateDir, { recursive: true, force: true });
+  }
+});
+

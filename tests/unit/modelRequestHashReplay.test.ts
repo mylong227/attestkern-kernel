@@ -50,6 +50,16 @@ import {
 } from '../../src/index.ts';
 import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
 import { GitWorkspaceSnapshot } from '../../src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts';
+
+/** git 不可用时跳过依赖 git 的判据（不把环境缺失当成红）。 */
+const gitAvailable = ((): boolean => {
+  try {
+    execFileSync('git', ['--version'], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+})();
 import { ModelRequestHash } from '../../src/kernel/core/modelRequestHash.ts';
 import { AgentStepAssembler } from '../../src/kernel/core/agentStepAssembler.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
@@ -254,7 +264,7 @@ const replayRolledBackStep = async (
   persister.dispose();
 };
 
-test('回滚到检查点后重跑同一步：新 requestHash 与历史逐字节等价（R10/D1）', async () => {
+test.skipIf(!gitAvailable)('回滚到检查点后重跑同一步：新 requestHash 与历史逐字节等价（R10/D1）', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-request-hash-'));
   const checkpointState = mkdtempSync(join(tmpdir(), 'omni-request-hash-state-'));
   try {
@@ -263,7 +273,15 @@ test('回滚到检查点后重跑同一步：新 requestHash 与历史逐字节�
       execFileSync(
         'git',
         ['-c', 'user.email=test@omni.local', '-c', 'user.name=omni-test', '-c', 'commit.gpgsign=false', ...args],
-        { cwd: workspaceRoot, stdio: 'ignore' },
+        {
+          cwd: workspaceRoot,
+          stdio: 'ignore',
+          env: {
+            ...process.env,
+            GIT_CONFIG_NOSYSTEM: '1',
+            GIT_CONFIG_GLOBAL: process.platform === 'win32' ? 'NUL' : '/dev/null',
+          },
+        },
       );
     };
     git(['init', '-q']);
@@ -436,3 +454,4 @@ test('ModelRequestHash：键序/实例无关、易变旋钮不入哈希、tools 
   };
   assert.equal(ModelRequestHash.same(request, mutatedTool), false, '工具描述改一个字必须判不等');
 });
+

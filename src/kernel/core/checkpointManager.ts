@@ -383,14 +383,16 @@ export class CheckpointManager implements CheckpointManagerPort {
           KernelTexts.get('checkpointManager.rollback.error.4', { arg0: String(events.length) }),
       );
     }
+    // 文件恢复放在事件写回**之前**（R11 收口）：restore 失败时事件流保持原样，不会出现
+    // 「对话已回滚、文件没恢复」的半回滚。反之（save 成功、restore 失败）是最坏形态。
+    if (target.hasFileSnapshot && this.snapshotter !== undefined) {
+      await this.restoreFiles(sessionId, target.label);
+    }
     await this.storage.save(sessionId, events);
     // 内存侧对齐（2026-10-03 修 P1）：**必须**在磁盘写回之后紧接执行，否则运行中会话的
     // write-behind 会把刚写好的回滚覆盖回全量（旧行为：用户看到「已回滚」而历史没变）。
     // 未命中在跑会话（false）是合法形态——离线/服务端回滚本就没有内存态要同步，不视为失败。
     await this.rewind.rewind(sessionId, events.length);
-    if (target.hasFileSnapshot && this.snapshotter !== undefined) {
-      await this.restoreFiles(sessionId, target.label);
-    }
     return target;
   }
 
