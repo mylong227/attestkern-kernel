@@ -194,6 +194,8 @@ class RouteStrategyRun {
    */
   async run(router) {
     const latencies = [];
+    /** 未命中的任务 id（2026-11-15：聚合行无法定因，逐题明细进回执）。 */
+    const misses = [];
     let correct = 0;
     for (const task of this.tasks) {
       const startedAt = performance.now();
@@ -207,9 +209,14 @@ class RouteStrategyRun {
           expect: task.expect,
         });
         latencies.push(performance.now() - startedAt);
-        if (String(output.text ?? '').includes(task.expect)) correct += 1;
+        if (String(output.text ?? '').includes(task.expect)) {
+          correct += 1;
+        } else {
+          misses.push(task.id);
+        }
       } catch {
         latencies.push(performance.now() - startedAt);
+        misses.push(task.id);
       }
     }
     const sorted = [...latencies].sort((left, right) => left - right);
@@ -222,6 +229,7 @@ class RouteStrategyRun {
       quality: Number((correct / this.tasks.length).toFixed(3)),
       correct,
       tasks: this.tasks.length,
+      misses,
       avgLatencyMs: Number((latencies.reduce((sum, value) => sum + value, 0) / latencies.length).toFixed(2)),
       p50LatencyMs: Number((p50 ?? 0).toFixed(2)),
       costUsd: Number(this.metered.reduce((sum, model) => sum + model.costUsd, 0).toFixed(8)),
@@ -531,6 +539,11 @@ class RouteCompareCli {
     console.log(
       '\n读取口径：质量 = 期望子串命中率；成本按每条 entry 的单价 × 实际 usage；失败 = 适配器抛错次数。',
     );
+    for (const row of receipt.rows) {
+      if (Array.isArray(row.misses) && row.misses.length > 0) {
+        console.log(`未命中：${row.strategy} → ${row.misses.join(', ')}`);
+      }
+    }
   }
 
   /** 当前 git 短提交（无 git 时为 null）。 */

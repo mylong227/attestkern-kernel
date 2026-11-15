@@ -62,6 +62,7 @@ test('route:compare mock 档：七策略 × 12 任务，质量/成本/调用分�
         quality: number;
         correct: number;
         tasks: number;
+        misses: string[];
         costUsd: number;
         failures: number;
         callsByModel: Record<string, number>;
@@ -79,6 +80,8 @@ test('route:compare mock 档：七策略 × 12 任务，质量/成本/调用分�
       assert.equal(row.tasks, 12);
       assert.ok(row.quality >= 0 && row.quality <= 1);
       assert.ok(row.costUsd >= 0);
+      // 逐题明细与聚合口径必须自洽（2026-11-15：加 misses 后钉住这条不变量）。
+      assert.equal(row.misses.length, row.tasks - row.correct, `${row.strategy} 的 misses 与 correct 不自洽`);
       const totalCalls = Object.values(row.callsByModel).reduce((sum, count) => sum + count, 0);
       if (row.strategy === 'health-fallback') {
         assert.ok(totalCalls >= 12, '健康度降级至少每任务一次尝试（回退会追加调用）');
