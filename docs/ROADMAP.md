@@ -1381,6 +1381,7 @@ headless 示例只经公开入口。
 
 | 日期 | 判据 | 证据 |
 | ---- | ---- | ---- |
+| 2026-11-15 | m2-consumer | alpha.24 vendored 升级：OmniHarness-app（`feat/kernel-package` 775ae66）钉 `vendor/omniharness-kernel-0.1.0-alpha.24.tgz`（内核 tag `v0.1.0-alpha.24`，5,343 KiB / 3,708 文件，含 native）；app `kernel:check` 284 源文件 / 290 导入全命中 / integrity 一致 / 原生实载 / 生成面一致 + typecheck 通过；app 工作树干净（并行 WIP 已由会话自行提交，未混入本次 vendor 提交）；内核 `cross:check`：钉定 = 内核 = 0.1.0-alpha.24 / 1,190 承诺导出名 |
 | 2026-11-15 | m2-consumer | alpha.20 vendored 升级：OmniHarness-app（`feat/kernel-package` bf65d4c）钉 `vendor/omniharness-kernel-0.1.0-alpha.20.tgz`（内核 tag `v0.1.0-alpha.20`，5.4 MB / 3,675 文件，含 native）；app `kernel:check` 284 源文件 / 288 导入全命中 + typecheck + web 201 文件 / 926 用例通过（app 仓 54 个桌面/设置 WIP 未纳入本次提交）；内核 `cross:check`：钉定 = 内核 = 0.1.0-alpha.20 / 1185 承诺导出名 |
 | 2026-11-14 | m2-consumer | alpha.19 vendored 升级：OmniHarness-app（`feat/kernel-package` f183573）钉 `vendor/omniharness-kernel-0.1.0-alpha.19.tgz`（内核 tag `v0.1.0-alpha.19`，5.4 MB / 3657 文件，含 native）；app `kernel:check` 九条复绿（282 源文件 / 288 导入 / 19 域零变化）+ typecheck×3 + web 198 文件 / 905 用例 + build/build:web + smoke 8 条 + desktop 38 条；内核 `cross:check`：app 钉 0.1.0-alpha.19 / 1185 承诺导出名一致 |
 | 2026-11-14 | m59-capflow | 提交（本 commit）：CapabilityLedger（tier 授能力矩阵）+ CapFlowPolicy（声明式 fail-closed 加载 + external→mutating 默认 deny + mcp_ 前缀通配）+ runToolCall 执行前 assess（enforce 拒 CAPFLOW_DENIED / shadow 留证）+ observe 回授 + config capflow.mode；判据 capflow.test(5)/capflowWiring.test(3)——含 enforce 端到端拒绝与 shadow/off 零行为 |
@@ -1429,6 +1430,7 @@ headless 示例只经公开入口。
 
 | 版本 | 日期 | 动作 | 证据 |
 | ---- | ---- | ---- | ---- |
+| 0.1.0-alpha.24 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据）；app 已 vendored 升级（`775ae66`） | tag `v0.1.0-alpha.24` = 282dd98；M84–M86 与回滚原子性入版；verify 全绿（354 文件 / 1,595 用例，plan 83/148）；`npm pack` 3.74 MB / 3,707 文件（不含 native）；app tgz 5,343 KiB / 3,708 文件（含 native）；app `kernel:check` 284/290 + typecheck；cross 钉定 = 内核 = alpha.24 |
 | 0.1.0-alpha.23 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据）；app 待重新 vendor | tag `v0.1.0-alpha.23` = 7925a17；M77–M83 与 R10 review 修正入版；verify 全绿（352 文件 / 1,585 用例，plan 80 里程碑 / 145 判据）；`npm pack` 3.7 MB / 3,704 文件（不含 native）；cross 提示 app 仍钉 alpha.22 |
 | 0.1.0-alpha.22 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据）；app 已 vendored 该版 | tag `v0.1.0-alpha.22` = 6f2f0e1；内容 = alpha.21 + WorkspaceTrust 分类修复（`capflow` 权威 / `toolCache` 安全）；`cross:check` 钉定 = 内核 = 0.1.0-alpha.22 |
 | 0.1.0-alpha.21 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.21` = 53732a0；应用侧三项适配（toolCache/capflow 配置面、SubagentTree 注入、压缩证据持久化）；公共根导出面 60/60；**该 tag 的 WorkspaceTrust 新键分类缺口由 alpha.22 修复**。注：CHANGELOG 该段的 M77/M78 是应用侧编号，与 ROADMAP 的 M77（评测跑分）/M79（压缩保真）不同源 |
