@@ -40,6 +40,15 @@ npm view @omniharness/kernel@<version> version   # 回读确认
 > 纪律：`publish` 成功后才把 ROADMAP §7 的「发布就绪」改成「已发布（带 registry 回读）」；
 > 失败不记账。
 
+> **当前只有两条合法路径（2026-11-15，master 领先 tag 19 个提交）**：
+>
+> - **只发 alpha.22**：`git checkout v0.1.0-alpha.22` → `npm ci` → `npm run verify` →
+>   `npm run publish:check`（应只剩 token 401）→ `npm publish --tag alpha` → `npm view` 回读。
+>   **不要**在 master 上发布（内容 ≠ tag）。
+> - **发 alpha.23（含 M77–M80）**：在 master 先走 §4 版本收尾（bump + CHANGELOG + tag）→
+>   `npm run verify` → `npm run publish:check` → `npm publish --tag alpha` → 回读 → app
+>   `npm run kernel:vendor -- <tgz>` 并回归 → §6/§7 记账。
+
 ## 3. 应用侧升级（本仓之外）
 
 ```bash
