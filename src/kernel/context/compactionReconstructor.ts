@@ -47,6 +47,10 @@ export class CompactionReconstructor {
   private static readonly USER_STATEMENT_BUDGET = 1_000;
   /** 用户指令摘录：最多条数。 */
   private static readonly MAX_USER_STATEMENTS = 30;
+  /** 长消息按句切分时最多取几句（只扫前 {@link USER_STATEMENT_SCAN_CHARS} 字符）。 */
+  private static readonly MAX_USER_STATEMENT_SENTENCES = 3;
+  /** 长消息按句切分时的扫描上限（字符）。 */
+  private static readonly USER_STATEMENT_SCAN_CHARS = 600;
 
   /**
    * 从折叠段确定性重建摘要文本（同步、纯函数、零模型调用）。
@@ -118,16 +122,41 @@ export class CompactionReconstructor {
       if (text === '') continue;
       if (SyntheticUserMessages.isSynthetic(text)) continue;
       const first = text.split(/\r?\n/u, 1)[0]?.replace(/\s+/gu, ' ').trim() ?? '';
-      if (first === '' || first.length > CompactionReconstructor.USER_STATEMENT_MAX_INPUT) continue;
-      if (seen.has(first)) continue;
-      seen.add(first);
-      const line = `- ${CompactionReconstructor.truncate(first, CompactionReconstructor.USER_STATEMENT_CAP)}`;
-      if (chars + line.length > CompactionReconstructor.USER_STATEMENT_BUDGET) break;
-      lines.push(line);
-      chars += line.length;
-      if (lines.length >= CompactionReconstructor.MAX_USER_STATEMENTS) break;
+      if (first === '') continue;
+      // 短消息整条入选；长消息按句切分，避免整段粘贴把预算吃光，同时不丢掉其中的短约束句。
+      const candidates =
+        first.length <= CompactionReconstructor.USER_STATEMENT_MAX_INPUT
+          ? [first]
+          : CompactionReconstructor.statementSentences(first);
+      for (const candidate of candidates) {
+        if (candidate.length > CompactionReconstructor.USER_STATEMENT_MAX_INPUT) continue;
+        if (seen.has(candidate)) continue;
+        seen.add(candidate);
+        const line = `- ${CompactionReconstructor.truncate(candidate, CompactionReconstructor.USER_STATEMENT_CAP)}`;
+        if (chars + line.length > CompactionReconstructor.USER_STATEMENT_BUDGET) return lines;
+        lines.push(line);
+        chars += line.length;
+        if (lines.length >= CompactionReconstructor.MAX_USER_STATEMENTS) return lines;
+      }
     }
     return lines;
+  }
+
+  /**
+   * 长 user 消息按句切分（只扫前 600 字符，最多 3 句）。
+   *
+   * 为什么：真实约束常写成一段（「生产库只读。禁止 DELETE。必须审计。」）——首行超过 240 字时
+   * 直接跳过会连短约束句一起丢；按中文/英文句末切分后，短句仍能被摘录，无标点的长粘贴自然被滤掉。
+   * @param text 长消息首行。
+   * @returns 候选短句（已去空白，长度 ≥4）。
+   */
+  private static statementSentences(text: string): string[] {
+    const scan = text.slice(0, CompactionReconstructor.USER_STATEMENT_SCAN_CHARS);
+    return scan
+      .split(/(?<=[。；;!?！？])/u)
+      .map((part) => part.replace(/\s+/gu, ' ').trim())
+      .filter((part) => part.length >= 4)
+      .slice(0, CompactionReconstructor.MAX_USER_STATEMENT_SENTENCES);
   }
 
   /**
