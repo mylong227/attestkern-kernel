@@ -48,9 +48,9 @@ export class CompactionReconstructor {
   /** 用户指令摘录：最多条数。 */
   private static readonly MAX_USER_STATEMENTS = 30;
   /** 长消息按句切分时最多取几句（只扫前 {@link USER_STATEMENT_SCAN_CHARS} 字符）。 */
-  private static readonly MAX_USER_STATEMENT_SENTENCES = 3;
+  private static readonly MAX_USER_STATEMENT_SENTENCES = 6;
   /** 长消息按句切分时的扫描上限（字符）。 */
-  private static readonly USER_STATEMENT_SCAN_CHARS = 600;
+  private static readonly USER_STATEMENT_SCAN_CHARS = 2_000;
 
   /**
    * 从折叠段确定性重建摘要文本（同步、纯函数、零模型调用）。

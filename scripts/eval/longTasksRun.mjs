@@ -85,7 +85,12 @@ class LongTaskRunCli {
       baseUrl: values.get('base-url'),
       apiKeyEnv: values.get('api-key-env'),
       maxSteps: positiveInt('max-steps', 40),
-      budget: values.has('budget') ? positiveInt('budget', 0) : undefined,
+      budget: values.has('budget')
+        ? positiveInt('budget', 0)
+        : values.has('pilot')
+          ? 200_000
+          : undefined,
+      pilot: values.has('pilot'),
       timeoutScale: Number(values.get('timeout-scale') ?? '1'),
       keepSandboxes: values.has('keep-sandboxes'),
       json: values.has('json'),
@@ -118,6 +123,7 @@ class LongTaskRunCli {
     const kernel = await importDist('index.js');
     const { LongTaskCatalog } = await importDist('kernel/eval/longTaskCatalog.js');
     const { LongTaskAgentRunner } = await importDist('kernel/eval/longTaskAgentRunner.js');
+    const { BudgetPolicy } = await importDist('kernel/eval/budgetPolicy.js');
     let specs;
     try {
       specs = LongTaskCatalog.filter(LongTaskCatalog.load(args.tasksDir), args.only);
@@ -164,6 +170,21 @@ class LongTaskRunCli {
           console.error(`[long-tasks] ${info.id} run${info.runIndex + 1}: ${info.ok ? 'PASS' : 'FAIL'}`);
         },
       });
+      // R11/B1：仅在 --pilot 时给预算建议。样本只收「未被预算截断」的成功运行
+      // （exitCode === 0）——被 maxTokens 截断但验收通过的 token 是删失值，会把 p95 低估。
+      const specById = new Map(specs.map((item) => [item.id, item]));
+      const budgetSuggestions = args.pilot
+        ? Object.fromEntries(
+            report.tasks.map((task) => [
+              task.id,
+              BudgetPolicy.recommend(
+                task.runs
+                  .filter((run) => run.ok && run.exitCode === 0)
+                  .map((run) => run.tokens),
+              ) ?? null,
+            ]),
+          )
+        : undefined;
       const receipt = {
         schema: 'omni-long-task-run/v1',
         meta: {
@@ -176,14 +197,17 @@ class LongTaskRunCli {
           maxSteps: args.maxSteps,
           timeoutScale: args.timeoutScale,
           budgetOverride: args.budget ?? null,
+          pilot: args.pilot,
           wallMs: Math.round(performance.now() - started),
           node: process.version,
           platform: process.platform,
         },
         aggregate: report.aggregate,
         breakdown: report.breakdown,
+        ...(budgetSuggestions !== undefined ? { budgetSuggestions } : {}),
         tasks: report.tasks.map((task) => ({
           id: task.id,
+          effectiveMaxTokens: args.budget ?? specById.get(task.id)?.maxTokens ?? null,
           summary: task.summary,
           runs: task.runs.map((run) => ({
             ok: run.ok,
@@ -314,6 +338,17 @@ class LongTaskRunCli {
       `失败拆解：failed=${String(b.failed)}  timeout=${String(b.timedOut)}  verifyFail=${String(b.verifyFailed)}  ` +
         `missingFiles=${String(b.missingFiles)}  nonzeroExit=${String(b.nonzeroExit)}`,
     );
+    const suggestions = receipt.budgetSuggestions ?? {};
+    if (receipt.meta.pilot && Object.keys(suggestions).length > 0) {
+      console.log('\n预算建议（成功运行 p95 × 1.2，向上取整 10K）：');
+      for (const [id, suggestion] of Object.entries(suggestions)) {
+        console.log(
+          suggestion === null
+            ? `- ${id}: 无成功样本（保持原值）`
+            : `- ${id}: p95=${String(suggestion.p95)} → 建议 maxTokens=${String(suggestion.budget)}（${String(suggestion.samples)} 样本）`,
+        );
+      }
+    }
   }
 
   /** 打印用法。 */
@@ -332,6 +367,7 @@ class LongTaskRunCli {
   --api-key-env <ENV>   覆盖凭据环境变量名
   --max-steps <n>       回合步数上限（缺省 40）
   --budget <n>          覆盖任务声明的回合 token 预算（预算敏感性实验）
+  --pilot               高预算（200K）跑批并输出每任务 p95 预算建议
   --timeout-scale <x>   超时倍率（缺省 1）
   --keep-sandboxes      保留隔离仓（排障）
   --json                输出机读 JSON

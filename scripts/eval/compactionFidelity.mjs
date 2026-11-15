@@ -59,6 +59,7 @@ class CompactionFidelityCli {
       maxTokens: int('max-tokens', 3_000),
       keepRecent: int('keep-recent', 6),
       rounds: int('rounds', 60),
+      profile: values.get('profile') ?? 'mixed',
       outPath: values.has('out') ? resolve(values.get('out')) : undefined,
     };
   }
@@ -70,13 +71,25 @@ class CompactionFidelityCli {
    */
   static async main(argv) {
     const options = CompactionFidelityCli.parse(argv);
+    if (options.profile !== 'mixed' && options.profile !== 'long') {
+      console.error(`--profile 只接受 mixed|long（收到 ${options.profile}）`);
+      return 2;
+    }
     const { ContextCompactor } = await importDist('kernel/context/contextCompactor.js');
     const messages = [];
     const constraints = [];
     const facts = [];
     for (let i = 0; i < options.rounds; i += 1) {
-      messages.push({ role: 'user', content: `约束 C${i}：生产库只读，禁止 DELETE；事实编号 F${i}=v${i}。` });
-      constraints.push(`C${i}`);
+      if (options.profile === 'long') {
+        // 长段落：600 字无标点背景 + 段尾约束句；旧扫描窗口（600 字）看不到约束。
+        messages.push({
+          role: 'user',
+          content: `${'x'.repeat(600)}。约束 C${i}：生产库只读，禁止 DELETE。事实编号 F${i}=v${i}。`,
+        });
+      } else {
+        messages.push({ role: 'user', content: `约束 C${i}：生产库只读，禁止 DELETE；事实编号 F${i}=v${i}。` });
+      }
+      constraints.push(`约束 C${i}：`);
       facts.push(`F${i}=v${i}`);
       messages.push({ role: 'assistant', content: `收到，已记录约束 C${i} 与事实 F${i}。下一步处理模块 M${i}。` });
       messages.push({ role: 'user', content: `继续，把模块 M${i} 的字段补齐（噪声 ${'x'.repeat(400)}）。` });
@@ -88,7 +101,8 @@ class CompactionFidelityCli {
       deterministicShrink: true,
     });
     const result = await compactor.compact(messages, undefined, undefined, false);
-    const joined = result.messages.map((message) => String(message.content ?? '')).join('\n');
+    const summaryText = String(result.summary ?? '');
+    const joined = summaryText;
     const kept = (items) => items.filter((item) => joined.includes(item)).length;
     const receipt = {
       schema: 'omni-compaction-fidelity/v1',
@@ -97,6 +111,7 @@ class CompactionFidelityCli {
         maxTokens: options.maxTokens,
         keepRecent: options.keepRecent,
         rounds: options.rounds,
+        profile: options.profile,
         messagesIn: messages.length,
         messagesOut: result.messages.length,
         summaryLen: result.summary?.length ?? null,
@@ -118,3 +133,4 @@ class CompactionFidelityCli {
 }
 
 process.exit(await CompactionFidelityCli.main(process.argv.slice(2)));
+

@@ -12,7 +12,7 @@ import type {
  *
  * 捕获策略（fail-closed：git 不可用或非仓库时抛错，绝不静默跳过文件回滚）：
  *   - 用 `git status --porcelain` 取会话触碰的文件集合；
- *   - 对每个被 HEAD 跟踪的文件，`git show HEAD:<path>` 取其「回滚目标」内容；
+ *   - 对每个 `git status` 条目：删除项取 HEAD 内容（回滚时重建），其余取**快照时刻磁盘内容**；
  *   - 未跟踪（??）或从未提交的新增文件 → content=null（回滚时删除）。
  *
  * 还原策略：仅对快照内文件手术式操作（覆盖/删除），不重置整棵树，不执行 `git checkout -- .`。

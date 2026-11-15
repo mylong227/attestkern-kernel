@@ -120,6 +120,9 @@
 | M73 检索对照真实回填（eval:inject 真实模型档 + §7 落账） | ✅ done | 4 h | m73-eval-real-backfill |
 | M74 SSE/Web 对接面（宿主侧最小 UI + 起任务入口 + 无头冒烟） | ✅ done | 6 h | m74-web-sse-surface |
 | M75 多模型路由质量对照（七策略 × 质量/延迟/成本） | ✅ done | 5 h | m75-route-quality-compare |
+| M86 回溯文件态（checkpoint 文件快照恢复判据） | ✅ done | 4 h | m86-checkpoint-file-restore |
+| M85 压缩长段落（扫描 2,000 字 + long profile，约束保留 3→17/30） | ✅ done | 6 h | m85-compaction-long-paragraph |
+| M84 预算策略（p95×1.2 + pilot 工具；60K 5/5 vs 200K 约 2× token） | ✅ done | 8 h | m84-budget-policy |
 | M83 收尾结论引用检查（R10/A2，文件写类触发） | ✅ done | 6 h | m83-citation-check |
 | M82 模型请求哈希与回滚等价判据（R10/D1） | ✅ done | 8 h | m82-request-hash-replay |
 | M81 问题拆分质量基准（R10/B1） | ✅ done | 8 h | m81-decomposition-bench |
@@ -1352,11 +1355,14 @@ headless 示例只经公开入口。
 | `m73-eval-real-backfill` | auto | 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed）+ 回执 schema + §7 实测落账 + CLI 判据 | `scripts/evalInject.mjs` + `scripts/lib/modelPortFactory.mjs` + `scripts/eval/models.json` + `tests/contract/evalInjectCli.test.ts` + `docs/RESEARCH-2026-11G.md` |
 | `m74-web-sse-surface` | auto | 宿主侧静态 UI + 起任务入口 + 内嵌 workbench（SSE/state/answers）+ 无头冒烟（含并发 409） | `examples/web/hostServer.mjs` + `examples/web/public/` + `scripts/webSseSmoke.mjs` + `tests/contract/webSseHost.test.ts` |
 | `m75-route-quality-compare` | auto | 七策略 × 12 任务质量/延迟/成本对照 + 三档 mock（可用性节律）+ 真实档探活/fail-closed + `MeteredModel` 成本计量 | `scripts/modelRouteCompare.mjs` + `scripts/eval/route-models.example.json` + `tests/contract/modelRouteCompareCli.test.ts` |
+| `m86-checkpoint-file-restore` | auto | checkpoint 注入 `GitWorkspaceSnapshot`：快照内文件逐字节恢复；快照外文件不恢复（诚实边界）；无 snapshotter 时不假装恢复 | `tests/unit/checkpointWorkspaceRestore.test.ts` + `src/kernel/core/checkpointManager.ts` |
+| `m85-compaction-long-paragraph` | auto | 指令摘录扫描 600→2,000 字、句子配额 3→6；long profile 约束/事实保留各 3→17/30（summary-only 唯一 token），摘要 +20%，mixed 58/120 不退化 | `src/kernel/context/compactionReconstructor.ts` + `scripts/eval/compactionFidelity.mjs` |
+| `m84-budget-policy` | auto | `BudgetPolicy`（p95×1.2、10K 取整、30K 下限）+ `--pilot` 输出建议；实测宽松预算约 2× token/步数，不自动改任务默认 | `src/kernel/eval/budgetPolicy.ts` + `scripts/eval/longTasksRun.mjs` + `tests/unit/budgetPolicy.test.ts` |
 | `m83-citation-check` | auto | 收尾引用检查（文件写类成功 + finalText 零引用 ⇒ `unverified`；`shell`/`remember` 不触发；12 例规则 + 接线回归） | `src/kernel/core/citationChecker.ts` + `src/kernel/core/evidenceLedger.ts` + `src/kernel/core/loop/turnCompletionJudge.ts` + `tests/unit/citationChecker.test.ts` |
 | `m82-request-hash-replay` | auto | `ModelRequestHash`（messages+tools 规范串 sha256）+ `model` 事件可选 `requestHash` + 回滚重放逐字节等价判据（含变异变红） | `src/kernel/core/modelRequestHash.ts` + `src/kernel/core/stepRunner.ts` + `tests/contract/modelRequestHashReplay.test.ts` |
 | `m81-decomposition-bench` | auto | 拆分质量纯函数（coverage/redundancy/order）+ 5 好/5 坏夹具 10/10 + `--out` 回执 | `src/kernel/eval/decompositionBench.ts` + `scripts/eval/decompositionBench.mjs` + `tests/unit/decompositionBench.test.ts` |
 | `m80-tool-argument-repair` | auto | 尾逗号修复改为字符串感知逐字符扫描（`{"text":"a, }b",}` 不再被改成 `"a }b"`）+ 括号类型不匹配 fail-closed（不再拼「看起来合法」的对象）+ 6 条判据 | `src/kernel/adapters/model/toolArgumentParser.ts` + `tests/unit/toolArgumentParser.test.ts` |
-| `m79-compaction-fidelity` | auto | 摘要「用户指令摘录」段（每条 user 首个非空行、≤160 字、跳过 >240 字的粘贴/续写、去重、1,000 字预算）+ 助手摘录 20×300 → 8×200；探针实测保留 30→67/120（56%），摘要 +36% | `src/kernel/context/compactionReconstructor.ts` + `src/kernel/util/harnessTexts.ts` + `defaults/harness-texts.json` + `tests/unit/compactionSynthetic.test.ts` |
+| `m79-compaction-fidelity` | auto | 摘要「用户指令摘录」段（每条 user 首个非空行、≤160 字、跳过 >240 字的粘贴/续写、去重、1,000 字预算）+ 助手摘录 20×300 → 8×200；探针口径修正后实测 **6→58/120**（summary-only、唯一 token），摘要 +74% | `src/kernel/context/compactionReconstructor.ts` + `src/kernel/util/harnessTexts.ts` + `defaults/harness-texts.json` + `tests/unit/compactionSynthetic.test.ts` |
 | `m78-eval-statistics` | auto | 任务级 `summary`（pass@1/pass@k/pass^k/tokens）+ `--budget` 覆盖 + `completedOverBudget`（验收通过但越线）分类；实测 30K 4/5 → 60K 5/5（4/5 仍越线），tokens/solved≈56K | `src/kernel/eval/longTaskAgentRunner.ts` + `scripts/eval/longTasksRun.mjs` + `tests/unit/longTaskAgentRunner.test.ts` |
 | `m77-agent-eval-runner` | auto | 注入式 runner（物化隔离仓 → agent → 机械验收 → pass@1/失败拆解）+ 回合 token 预算生效 + 纯代码任务允许空 expectedFiles + 一键入口 `eval:longtasks` | `src/kernel/eval/longTaskAgentRunner.ts` + `scripts/eval/longTasksRun.mjs` + `src/kernel/eval/longTaskCatalog.ts` + `tests/unit/longTaskAgentRunner.test.ts` + `package.json` |
 | `m76-residual-ledger` | auto | 残余总账四类分节（外部阻塞/宿主职责/明确不做/本轮关闭）+ 过期表述已消（DELEGATION/H §3/M42/WIRING §6） | `docs/RESIDUAL.md` + `docs/DELEGATION.md` + `docs/RESEARCH-2026-11H.md` + `docs/WIRING.md` |
@@ -1514,4 +1520,5 @@ headless 示例只经公开入口。
 - **每轮结束（10 min）**：判据证据 + 翻状态 + CHANGELOG（若对外可见）+ 同一 commit。
 - **每月**：复核 §2 北极星；连续两轮无进展就砍范围，不延期。
 - **每个 alpha**：应用侧升一次依赖并跑全量回归，回归结果记入 §6。
+
 

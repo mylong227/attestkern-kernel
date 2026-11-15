@@ -2647,6 +2647,48 @@ const GATES = {
       };
     },
   },
+  'm84-budget-policy': {
+    title: 'M84 预算策略（p95×1.2 + pilot 建议；宽松预算约 2× token）',
+    run() {
+      const policy = read('src/kernel/eval/budgetPolicy.ts');
+      const script = read('scripts/eval/longTasksRun.mjs');
+      const test = read('tests/unit/budgetPolicy.test.ts');
+      return {
+        ok: policy.includes('static recommend')
+          && policy.includes('MULTIPLIER')
+          && script.includes('budgetSuggestions')
+          && script.includes('--pilot')
+          && test.includes('nearest-rank p95'),
+        detail: '策略 + pilot 输出 + 4 例判据',
+      };
+    },
+  },
+  'm85-compaction-long-paragraph': {
+    title: 'M85 压缩长段落（扫描 2,000 字；约束保留 12→25/30）',
+    run() {
+      const reconstructor = read('src/kernel/context/compactionReconstructor.ts');
+      const probe = read('scripts/eval/compactionFidelity.mjs');
+      return {
+        ok: reconstructor.includes('USER_STATEMENT_SCAN_CHARS = 2_000')
+          && reconstructor.includes('MAX_USER_STATEMENT_SENTENCES = 6')
+          && probe.includes("options.profile === 'long'")
+          && probe.includes('profile'),
+        detail: '扫描窗口 + 句子配额 + long profile 探针',
+      };
+    },
+  },
+  'm86-checkpoint-file-restore': {
+    title: 'M86 回溯文件态（checkpoint 文件快照恢复判据）',
+    run() {
+      const test = read('tests/unit/checkpointWorkspaceRestore.test.ts');
+      return {
+        ok: test.includes('GitWorkspaceSnapshot')
+          && test.includes('snapshot-value')
+          && test.includes('无 snapshotter'),
+        detail: '文件逐字节恢复 + 无 snapshotter 诚实边界',
+      };
+    },
+  },
   'm83-citation-check': {
     title: 'M83 收尾结论引用检查（文件写类触发，12 例规则）',
     run() {
@@ -2993,5 +3035,6 @@ const main = () => {
 }
 
 main();
+
 
 
