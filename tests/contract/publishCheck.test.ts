@@ -26,6 +26,7 @@ interface PublishCheckLike {
     options?: {
       auth?: { registry: string; token: string | null };
       fetchImpl?: (url: string, init?: { headers?: Record<string, string> }) => Promise<FetchResponse>;
+      git?: (args: readonly string[]) => string;
     },
   ): Promise<{
     ok: boolean;
@@ -63,6 +64,58 @@ const GOOD_PKG = {
   publishConfig: { access: 'public', tag: 'alpha' },
   scripts: { prepack: 'npm run build && node scripts/exportsClosure.mjs' },
 };
+
+/** git 桩：HEAD 与 tag 各返回一个提交号（tag 为 null 时模拟 tag 不存在）。 */
+const gitAt =
+  (head: string, tag: string | null) =>
+  (args: readonly string[]): string => {
+    if (args[0] === 'rev-parse' && args[1] === 'HEAD') return `${head}\n`;
+    if (args[0] === 'rev-parse' && args[1] === '--verify') {
+      if (tag === null) throw new Error('fatal: Needed a single revision');
+      return `${tag}\n`;
+    }
+    throw new Error(`unexpected git args: ${args.join(' ')}`);
+  };
+
+test('PublishCheck：HEAD 必须与 v<version> tag 一致（否则发布产物与 tag / 宿主 vendor 对不上）', async () => {
+  const check = await loadCheck();
+  const auth = AUTH;
+  const fetchOk = fakeFetch(
+    { status: 200, json: async () => ({ username: 'mylong227' }) },
+    { status: 404, json: async () => ({}) },
+  );
+  const sha = 'a'.repeat(40);
+
+  const matched = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(matched, { auth, fetchImpl: fetchOk, git: gitAt(sha, sha) });
+    assert.equal(result.ok, true, `应通过：${result.problems.join(' / ')}`);
+  } finally {
+    rmSync(matched, { recursive: true, force: true });
+  }
+
+  const drifted = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(drifted, {
+      auth,
+      fetchImpl: fetchOk,
+      git: gitAt(sha, 'b'.repeat(40)),
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('不一致')));
+  } finally {
+    rmSync(drifted, { recursive: true, force: true });
+  }
+
+  const untagged = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(untagged, { auth, fetchImpl: fetchOk, git: gitAt(sha, null) });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('不存在')));
+  } finally {
+    rmSync(untagged, { recursive: true, force: true });
+  }
+});
 
 test('PublishCheck：token 有效 + 未发布 ⇒ 绿；401 / 配置缺失 / 版本已存在 ⇒ 红', async () => {
   const check = await loadCheck();

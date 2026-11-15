@@ -16,6 +16,7 @@
  * 用法：`npm run publish:check`（人读）/ `npm run publish:check -- --json`（机读）。
  * 退出码：0 通过 / 2 凭据或配置未就绪 / 1 其它失败。
  */
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -39,7 +40,8 @@ export class PublishCheck {
    * @param {object} [options] 注入项（测试用）。
    * @param {{registry: string, token: string | null}} [options.auth] 覆盖凭据读取。
    * @param {FetchLike} [options.fetchImpl] 覆盖 fetch。
-   * @returns {Promise<{ok: boolean, problems: string[], facts: {name: string, version: string, whoami: string | null, published: string | null}}>} 结论。
+   * @param {(args: readonly string[]) => string} [options.git] 覆盖 git 执行（测试注入）。
+   * @returns {Promise<{ok: boolean, problems: string[], facts: {name: string, version: string, whoami: string | null, published: string | null, head: string | null, tagCommit: string | null}}>} 结论。
    */
   static async evaluate(root, options = {}) {
     const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
@@ -53,6 +55,31 @@ export class PublishCheck {
     }
     if (typeof pkg.scripts?.prepack !== 'string' || pkg.scripts.prepack.trim() === '') {
       problems.push('package.json 缺少 prepack（发布包必须先构建并跑 exports 闭包）');
+    }
+
+    // 发布基线：HEAD 必须与 `v<version>` tag 的提交一致——否则 registry 产物与 tag / 宿主
+    // vendored 包对不上（2026-11-15 实测踩过两次：tag 冻结在 app vendor 的提交，HEAD 又前进了）。
+    const git = options.git ?? ((args) => PublishCheck.runGit(root, args));
+    const tagName = `v${String(pkg.version)}`;
+    let head = null;
+    let tagCommit = null;
+    try {
+      head = git(['rev-parse', 'HEAD']).trim();
+      try {
+        tagCommit = git(['rev-parse', '--verify', `refs/tags/${tagName}^{commit}`]).trim();
+      } catch {
+        problems.push(`tag ${tagName} 不存在：发布基线未打 tag（先 git tag -a ${tagName}）`);
+      }
+      if (tagCommit !== null && head !== tagCommit) {
+        problems.push(
+          `HEAD (${head.slice(0, 7)}) 与 tag ${tagName} (${tagCommit.slice(0, 7)}) 不一致：` +
+            `发布前 git checkout ${tagName}，或先把 tag 对齐到 HEAD`,
+        );
+      }
+    } catch {
+      // 非 git 仓库 / 无 git：跳过基线核对（打包/安装后的使用场景）。
+      head = null;
+      tagCommit = null;
     }
 
     const auth = options.auth ?? PublishCheck.readAuth();
@@ -103,8 +130,24 @@ export class PublishCheck {
         version: String(pkg.version),
         whoami,
         published,
+        head,
+        tagCommit,
       },
     };
+  }
+
+  /**
+   * 默认 git 执行器（`git -C <root> ...`，stdout 返回；失败抛错）。
+   * @param {string} root 项目根。
+   * @param {readonly string[]} args git 参数。
+   * @returns {string} stdout。
+   */
+  static runGit(root, args) {
+    return execFileSync('git', ['-C', root, ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
   }
 
   /**
@@ -162,6 +205,11 @@ export class PublishCheck {
       console.log(`package：${result.facts.name}@${result.facts.version}`);
       console.log(`npm 身份：${result.facts.whoami ?? '（未认证）'}`);
       console.log(`registry 上该版本：${result.facts.published ?? '不存在（首发布）'}`);
+      if (result.facts.head !== null) {
+        const head = String(result.facts.head).slice(0, 7);
+        const tag = result.facts.tagCommit === null ? '缺失' : String(result.facts.tagCommit).slice(0, 7);
+        console.log(`发布基线：HEAD ${head} / tag v${result.facts.version} ${tag}`);
+      }
       if (result.problems.length > 0) {
         console.error('[publish:check] 未就绪：');
         for (const problem of result.problems) console.error(`  - ${problem}`);

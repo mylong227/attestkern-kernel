@@ -17,7 +17,9 @@
 
 1. `npm run verify` —— 16 道门禁全绿（typecheck×2 / clean:tsc / boundary / arch / style /
    maturity / wiring / build / coverage / doc / stress / api / view / plan / cross）。
-2. `npm run publish:check` —— 必须转绿（token 验真 + `publishConfig` + 版本冲突）。
+2. `npm run publish:check` —— 必须转绿（token 验真 + `publishConfig` + 版本冲突 +
+   **HEAD 与 `v<version>` tag 一致**）。tag 冻结在宿主 `vendorKernel` 实际消费的提交；
+   HEAD 若只多出发布后记账提交，按提示 `git checkout <tag>` 再发布。
 3. **版本与 tag 对齐**：若 HEAD 已领先 `v*` tag（用 `git describe --tags` 看），先走 §4 的
    版本收尾，避免「包内容 ≠ tag」。
 4. 打包含烟（可选但推荐）：`npm pack --pack-destination .tmp` → 空目录
