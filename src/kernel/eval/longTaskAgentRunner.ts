@@ -184,11 +184,11 @@ export class LongTaskAgentRunner {
     }));
     const missingFiles = deps.spec.expectedFiles.filter((file) => !existsSync(join(sandbox.dir, file)));
     const run: LongTaskRun = {
-      ok:
-        !outcome.timedOut &&
-        outcome.exitCode === 0 &&
-        verify.ok &&
-        missingFiles.length === 0,
+      // 任务成功 = **机械验收通过且声明产物在位**。退出码/预算截断属于成本与限制信号：
+      // 2026-11-15 实测 batch-rename 第 2 次运行已通过 verify、产物齐全，却因 token 预算
+      // 截断（exitCode=1）被记 FAIL——把「花超了」误判成「没做成」。两者分开记，
+      // 失败拆解里的 nonzeroExit 仍保留预算/异常信号。
+      ok: !outcome.timedOut && verify.ok && missingFiles.length === 0,
       tokens: outcome.tokens,
       wallMs: outcome.wallMs,
       steps: outcome.steps,

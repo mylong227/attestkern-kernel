@@ -69,6 +69,20 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
     assert.equal(missing.breakdown.verifyFailed, 1, '验收失败应计入 verifyFailed');
     assert.equal(missing.breakdown.missingFiles, 1, '缺期望文件应计入 missingFiles');
 
+    // 预算/限制导致的非零退出不再否定「机械验收已通过」：成功看验收 + 产物，成本信号单列。
+    const overBudget = await LongTaskAgentRunner.run({
+      specs: [spec],
+      tasksDir,
+      rootDir: join(root, 'runs'),
+      agent: async (input) => {
+        mkdirSync(join(input.workspaceRoot, 'out'), { recursive: true });
+        writeFileSync(join(input.workspaceRoot, 'out', 'ok.txt'), 'ok');
+        return { exitCode: 1, timedOut: false, tokens: 99, wallMs: 5, transcript: 'budget cut', steps: 6 };
+      },
+    });
+    assert.equal(overBudget.aggregate.passAt1, 1, '验收通过 + 产物在位 = 成功');
+    assert.equal(overBudget.breakdown.nonzeroExit, 1, '预算/异常信号仍单列');
+
     const thrown = await LongTaskAgentRunner.run({
       specs: [spec],
       tasksDir,
