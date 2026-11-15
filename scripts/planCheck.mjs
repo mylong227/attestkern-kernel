@@ -2648,7 +2648,7 @@ const GATES = {
     },
   },
   'm84-budget-policy': {
-    title: 'M84 预算策略（p95×1.2 + pilot 建议；宽松预算约 2× token）',
+    title: 'M84 预算策略（p95×1.2 + pilot；30K 4/5 → 60K 5/5 → 96K 5/5）',
     run() {
       const policy = read('src/kernel/eval/budgetPolicy.ts');
       const script = read('scripts/eval/longTasksRun.mjs');
@@ -2658,34 +2658,41 @@ const GATES = {
           && policy.includes('MULTIPLIER')
           && script.includes('budgetSuggestions')
           && script.includes('--pilot')
+          && script.includes('exitCode === 0')
           && test.includes('nearest-rank p95'),
-        detail: '策略 + pilot 输出 + 4 例判据',
+        detail: '策略 + pilot（排除截断样本）+ 4 例判据',
       };
     },
   },
   'm85-compaction-long-paragraph': {
-    title: 'M85 压缩长段落（扫描 2,000 字；约束保留 12→25/30）',
+    title: 'M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/mid/multi 29/30）',
     run() {
       const reconstructor = read('src/kernel/context/compactionReconstructor.ts');
       const probe = read('scripts/eval/compactionFidelity.mjs');
       return {
-        ok: reconstructor.includes('USER_STATEMENT_SCAN_CHARS = 2_000')
+        ok: reconstructor.includes('USER_STATEMENT_SCAN_CHARS = 4_000')
           && reconstructor.includes('MAX_USER_STATEMENT_SENTENCES = 6')
-          && probe.includes("options.profile === 'long'")
-          && probe.includes('profile'),
-        detail: '扫描窗口 + 句子配额 + long profile 探针',
+          && reconstructor.includes('MAX_USER_STATEMENTS = 60')
+          && reconstructor.includes('statementSentences(body)')
+          && reconstructor.includes('ranked')
+          && probe.includes("options.profile === 'long-multi'")
+          && probe.includes("options.profile === 'long-mid'"),
+        detail: '正文扫描 + 全局按句长 + 三种长 profile 探针',
       };
     },
   },
   'm86-checkpoint-file-restore': {
-    title: 'M86 回溯文件态（checkpoint 文件快照恢复判据）',
+    title: 'M86 回溯文件态（快照内文件恢复 + 同回滚 requestHash 双等价）',
     run() {
       const test = read('tests/unit/checkpointWorkspaceRestore.test.ts');
+      const replay = read('tests/unit/modelRequestHashReplay.test.ts');
       return {
         ok: test.includes('GitWorkspaceSnapshot')
           && test.includes('snapshot-value')
-          && test.includes('无 snapshotter'),
-        detail: '文件逐字节恢复 + 无 snapshotter 诚实边界',
+          && test.includes('无 snapshotter')
+          && replay.includes('GitWorkspaceSnapshot')
+          && replay.includes('同一次回滚里文件也要恢复'),
+        detail: '文件逐字节恢复 + 快照外边界 + 同回滚双等价',
       };
     },
   },

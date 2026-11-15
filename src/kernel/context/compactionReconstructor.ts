@@ -46,11 +46,11 @@ export class CompactionReconstructor {
   /** 用户指令摘录：总字符预算（由助手摘录让出的空间支出，避免摘要净膨胀）。 */
   private static readonly USER_STATEMENT_BUDGET = 1_000;
   /** 用户指令摘录：最多条数。 */
-  private static readonly MAX_USER_STATEMENTS = 30;
+  private static readonly MAX_USER_STATEMENTS = 60;
   /** 长消息按句切分时最多取几句（只扫前 {@link USER_STATEMENT_SCAN_CHARS} 字符）。 */
   private static readonly MAX_USER_STATEMENT_SENTENCES = 6;
   /** 长消息按句切分时的扫描上限（字符）。 */
-  private static readonly USER_STATEMENT_SCAN_CHARS = 2_000;
+  private static readonly USER_STATEMENT_SCAN_CHARS = 4_000;
 
   /**
    * 从折叠段确定性重建摘要文本（同步、纯函数、零模型调用）。
@@ -114,50 +114,84 @@ export class CompactionReconstructor {
    */
   private static userStatements(fresh: readonly ModelMessage[]): string[] {
     const seen = new Set<string>();
-    const lines: string[] = [];
-    let chars = 0;
+    const entries: { readonly text: string; readonly order: number }[] = [];
+    let order = 0;
     for (const message of fresh) {
       if (message.role !== 'user') continue;
       const text = CompactionReconstructor.textContent(message);
       if (text === '') continue;
       if (SyntheticUserMessages.isSynthetic(text)) continue;
-      const first = text.split(/\r?\n/u, 1)[0]?.replace(/\s+/gu, ' ').trim() ?? '';
-      if (first === '') continue;
-      // 短消息整条入选；长消息按句切分，避免整段粘贴把预算吃光，同时不丢掉其中的短约束句。
-      const candidates =
-        first.length <= CompactionReconstructor.USER_STATEMENT_MAX_INPUT
-          ? [first]
-          : CompactionReconstructor.statementSentences(text);
+      const textLines = text.split(/\r?\n/u);
+      const first = textLines[0]?.replace(/\s+/gu, ' ').trim() ?? '';
+      const body = textLines.slice(1).join('\n').trim();
+      // 候选：正文一定要扫（约束常写在「短首行 + 多段正文」里）。短正文保首行（任务目标），
+      // 长正文不再让「第 i 轮。」这类短首行白占语句配额（R11 review：30 条配额被首行吃掉 10 条）。
+      const candidates: string[] = [];
+      if (body === '') {
+        if (first !== '') {
+          if (first.length <= CompactionReconstructor.USER_STATEMENT_MAX_INPUT) {
+            candidates.push(first);
+          } else {
+            // 单行长消息（无换行）：正文就是首行本身，按句切分整段。
+            candidates.push(...CompactionReconstructor.statementSentences(first));
+          }
+        }
+      } else {
+        if (first !== '' && body.length <= 500) candidates.push(first);
+        candidates.push(...CompactionReconstructor.statementSentences(body));
+      }
       for (const candidate of candidates) {
         if (candidate.length > CompactionReconstructor.USER_STATEMENT_MAX_INPUT) continue;
         if (seen.has(candidate)) continue;
         seen.add(candidate);
-        const line = `- ${CompactionReconstructor.truncate(candidate, CompactionReconstructor.USER_STATEMENT_CAP)}`;
-        if (chars + line.length > CompactionReconstructor.USER_STATEMENT_BUDGET) return lines;
-        lines.push(line);
-        chars += line.length;
-        if (lines.length >= CompactionReconstructor.MAX_USER_STATEMENTS) return lines;
+        entries.push({ text: candidate, order });
+        order += 1;
       }
     }
-    return lines;
+    // 全局按句长降序挑选，最后按原文顺序输出：约束/事实通常比填充句长，能跨轮稳定入选；
+    // 只按「先到先得」会让前几轮吃满配额（R11 review：long-mid 正文贡献 0）。
+    const picked: { text: string; order: number; line: string }[] = [];
+    let chars = 0;
+    const ranked = [...entries].sort(
+      (left, right) => right.text.length - left.text.length || left.order - right.order,
+    );
+    for (const entry of ranked) {
+      const line = `- ${CompactionReconstructor.truncate(entry.text, CompactionReconstructor.USER_STATEMENT_CAP)}`;
+      if (chars + line.length > CompactionReconstructor.USER_STATEMENT_BUDGET) continue;
+      picked.push({ ...entry, line });
+      chars += line.length;
+      if (picked.length >= CompactionReconstructor.MAX_USER_STATEMENTS) break;
+    }
+    return picked.sort((left, right) => left.order - right.order).map((entry) => entry.line);
   }
 
   /**
-   * 长 user 消息按句切分（只扫前 600 字符，最多 3 句）。
+   * 长 user 消息正文按句切分（只扫前 {@link USER_STATEMENT_SCAN_CHARS} 字符，最多
+   * {@link MAX_USER_STATEMENT_SENTENCES} 句）。
    *
-   * 为什么：真实约束常写成一段（「生产库只读。禁止 DELETE。必须审计。」）——首行超过 240 字时
-   * 直接跳过会连短约束句一起丢；按中文/英文句末与换行切分后，短句仍能被摘录，无标点的长粘贴
-   * 自然被滤掉。传入**整条消息**（而非首行）是为了让后续行里的约束也进入扫描窗口。
-   * @param text 长消息正文（只扫前 600 字）。
+   * 为什么：真实约束常写成一段（「生产库只读。禁止 DELETE。必须审计。」）——只取首行会整段丢；
+   * 按中文/英文句末与换行切分后，短句仍能被摘录，无标点的长粘贴自然被滤掉。
+   *
+   * 超额时的选择：**按句长降序取前 N，再按原文顺序返回**。约束/事实句通常比「背景。」这类
+   * 填充句长，长度优先能稳定抓到它们；首尾取样会系统性漏掉中段（R11 review 实测 long-mid
+   * 正文贡献 0）。
+   * @param text 消息正文（首行之后的部分；只扫前 4,000 字）。
    * @returns 候选短句（已去空白，长度 ≥4）。
    */
   private static statementSentences(text: string): string[] {
     const scan = text.slice(0, CompactionReconstructor.USER_STATEMENT_SCAN_CHARS);
-    return scan
+    const parts = scan
       .split(/(?<=[。；;!?！？\n\r])/u)
       .map((part) => part.replace(/\s+/gu, ' ').trim())
-      .filter((part) => part.length >= 4)
-      .slice(0, CompactionReconstructor.MAX_USER_STATEMENT_SENTENCES);
+      .filter((part) => part.length >= 4);
+    const max = CompactionReconstructor.MAX_USER_STATEMENT_SENTENCES;
+    if (parts.length <= max) return parts;
+    return parts
+      .map((sentence, index) => ({ sentence, index }))
+      .sort((left, right) => right.sentence.length - left.sentence.length || left.index - right.index)
+      .slice(0, max)
+      .sort((left, right) => left.index - right.index)
+      .map((entry) => entry.sentence);
   }
 
   /**

@@ -71,8 +71,8 @@ class CompactionFidelityCli {
    */
   static async main(argv) {
     const options = CompactionFidelityCli.parse(argv);
-    if (options.profile !== 'mixed' && options.profile !== 'long') {
-      console.error(`--profile 只接受 mixed|long（收到 ${options.profile}）`);
+    if (options.profile !== 'mixed' && options.profile !== 'long' && options.profile !== 'long-multi' && options.profile !== 'long-mid') {
+      console.error(`--profile 只接受 mixed|long|long-multi|long-mid（收到 ${options.profile}）`);
       return 2;
     }
     const { ContextCompactor } = await importDist('kernel/context/contextCompactor.js');
@@ -85,6 +85,28 @@ class CompactionFidelityCli {
         messages.push({
           role: 'user',
           content: `${'x'.repeat(600)}。约束 C${i}：生产库只读，禁止 DELETE。事实编号 F${i}=v${i}。`,
+        });
+      } else if (options.profile === 'long-multi') {
+        // 多段落：短首行 + 约 2,300 字正文，约束在正文末尾（旧「只取首行」必漏）。
+        messages.push({
+          role: 'user',
+          content:
+            `第${i}轮。\n` +
+            `${'背景段落。'.repeat(300)}\n` +
+            `${'y'.repeat(800)}\n` +
+            `约束 C${i}：生产库只读，禁止 DELETE。事实编号 F${i}=v${i}。`,
+        });
+      } else if (options.profile === 'long-mid') {
+        // 多段落：短首行 + 唯一边界句 ×120 + 约束在**中段** + 边界句 ×120（旧首尾取样必漏）。
+        const before = Array.from({ length: 120 }, (_, k) => `边界${i}-${k}。`).join('');
+        const after = Array.from({ length: 120 }, (_, k) => `尾句${i}-${k}。`).join('');
+        messages.push({
+          role: 'user',
+          content:
+            `第${i}轮。\n` +
+            before +
+            `约束 C${i}：生产库只读，禁止 DELETE。事实编号 F${i}=v${i}。` +
+            after,
         });
       } else {
         messages.push({ role: 'user', content: `约束 C${i}：生产库只读，禁止 DELETE；事实编号 F${i}=v${i}。` });
@@ -133,4 +155,3 @@ class CompactionFidelityCli {
 }
 
 process.exit(await CompactionFidelityCli.main(process.argv.slice(2)));
-

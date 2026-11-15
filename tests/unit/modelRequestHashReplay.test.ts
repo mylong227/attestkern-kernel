@@ -21,7 +21,8 @@
  * 这是 D1 的已知边界，不是判据失效。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
@@ -48,6 +49,7 @@ import {
   SilentEventPort,
 } from '../../src/index.ts';
 import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
+import { GitWorkspaceSnapshot } from '../../src/kernel/adapters/workspace/gitWorkspaceSnapshot.ts';
 import { ModelRequestHash } from '../../src/kernel/core/modelRequestHash.ts';
 import { AgentStepAssembler } from '../../src/kernel/core/agentStepAssembler.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
@@ -254,9 +256,28 @@ const replayRolledBackStep = async (
 
 test('回滚到检查点后重跑同一步：新 requestHash 与历史逐字节等价（R10/D1）', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-request-hash-'));
+  const checkpointState = mkdtempSync(join(tmpdir(), 'omni-request-hash-state-'));
   try {
+    // R11/B3 双等价：同一回滚里文件与请求都要恢复，因此工作区必须是 git 仓库。
+    const git = (args: readonly string[]): void => {
+      execFileSync(
+        'git',
+        ['-c', 'user.email=test@omni.local', '-c', 'user.name=omni-test', '-c', 'commit.gpgsign=false', ...args],
+        { cwd: workspaceRoot, stdio: 'ignore' },
+      );
+    };
+    git(['init', '-q']);
+    writeFileSync(join(workspaceRoot, 'artifact.txt'), 'base', 'utf8');
+    git(['add', '-A']);
+    git(['commit', '-q', '--no-verify', '-m', 'base']);
+    writeFileSync(join(workspaceRoot, 'artifact.txt'), 'snapshot-value', 'utf8');
+
     const storage = new MemoryStorage();
-    const checkpoints = new CheckpointManager(storage, { workspaceRoot });
+    const checkpoints = new CheckpointManager(storage, {
+      workspaceRoot,
+      snapshotter: new GitWorkspaceSnapshot(),
+      stateDir: checkpointState,
+    });
     const probe = new ProbeModel(async (_request, index) => {
       // 第一步结束、第二步请求发出前：事件流已含该步全部事实（model 用量 + tool_call +
       // tool_result），正是「下一次请求」的上下文基座——检查点必须落在这一刻。
@@ -296,8 +317,14 @@ test('回滚到检查点后重跑同一步：新 requestHash 与历史逐字节�
     );
 
     // 2) 回到第一步之后的检查点：磁盘事件流被截断到快照。
+    writeFileSync(join(workspaceRoot, 'artifact.txt'), 'corrupted-after-checkpoint', 'utf8');
     const meta = await checkpoints.rollback(SESSION_ID, CHECKPOINT_LABEL);
     assert.equal(meta.label, CHECKPOINT_LABEL);
+    assert.equal(
+      readFileSync(join(workspaceRoot, 'artifact.txt'), 'utf8'),
+      'snapshot-value',
+      '同一次回滚里文件也要恢复到快照时刻',
+    );
     const rolledBack = await storage.load(SESSION_ID);
     assert.equal(
       rolledBack.length,
@@ -348,6 +375,7 @@ test('回滚到检查点后重跑同一步：新 requestHash 与历史逐字节�
     );
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });
+    rmSync(checkpointState, { recursive: true, force: true });
   }
 });
 

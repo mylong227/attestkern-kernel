@@ -48,6 +48,17 @@ describe('CompactionReconstructor：合成 user 消息（2026-11-08 审计 P1）
     assert.ok(!summary.includes('会话已回滚到检查点'));
   });
 
+  test('短首行 + 长正文：中段约束仍被摘录（全局按句长选择）', () => {
+    const long =
+      '第1轮。\n' +
+      `${'边界句。'.repeat(150)}\n` +
+      '约束 C1：禁止导出密钥。事实 F1=v1。\n' +
+      `${'尾句。'.repeat(150)}`;
+    const summary = CompactionReconstructor.rebuild([msg('user', long), msg('assistant', '收到')], undefined);
+    assert.ok(summary.includes('禁止导出密钥'), '中段约束句应被摘录');
+    assert.ok(summary.includes('F1=v1'), '中段事实应被摘录');
+  });
+
   test('长消息按句切分：中间轮次长段落里的短约束句仍被摘录', () => {
     const long = `${'很长的背景说明'.repeat(40)}。\n第二段：部署窗口为周五。\n禁止导出密钥。`;
     const fresh: ModelMessage[] = [
