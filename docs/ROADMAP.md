@@ -1361,6 +1361,7 @@ headless 示例只经公开入口。
 
 | 日期 | 判据 | 证据 |
 | ---- | ---- | ---- |
+| 2026-11-15 | m2-consumer | alpha.20 vendored 升级：OmniHarness-app（`feat/kernel-package` bf65d4c）钉 `vendor/omniharness-kernel-0.1.0-alpha.20.tgz`（内核 tag `v0.1.0-alpha.20`，5.4 MB / 3,675 文件，含 native）；app `kernel:check` 284 源文件 / 288 导入全命中 + typecheck + web 201 文件 / 926 用例通过（app 仓 54 个桌面/设置 WIP 未纳入本次提交）；内核 `cross:check`：钉定 = 内核 = 0.1.0-alpha.20 / 1185 承诺导出名 |
 | 2026-11-14 | m2-consumer | alpha.19 vendored 升级：OmniHarness-app（`feat/kernel-package` f183573）钉 `vendor/omniharness-kernel-0.1.0-alpha.19.tgz`（内核 tag `v0.1.0-alpha.19`，5.4 MB / 3657 文件，含 native）；app `kernel:check` 九条复绿（282 源文件 / 288 导入 / 19 域零变化）+ typecheck×3 + web 198 文件 / 905 用例 + build/build:web + smoke 8 条 + desktop 38 条；内核 `cross:check`：app 钉 0.1.0-alpha.19 / 1185 承诺导出名一致 |
 | 2026-11-14 | m59-capflow | 提交（本 commit）：CapabilityLedger（tier 授能力矩阵）+ CapFlowPolicy（声明式 fail-closed 加载 + external→mutating 默认 deny + mcp_ 前缀通配）+ runToolCall 执行前 assess（enforce 拒 CAPFLOW_DENIED / shadow 留证）+ observe 回授 + config capflow.mode；判据 capflow.test(5)/capflowWiring.test(3)——含 enforce 端到端拒绝与 shadow/off 零行为 |
 | 2026-11-14 | m60-retrieval-context | 提交（本 commit）：RetrievalContextPort/RetrievalSnippet（contracts）+ RetrievalContextSupply（守卫扫描 memory 档 / 预算裁剪不截半文 / 降档减半 / 审计编码）+ TaskQueryDeriver 共享查询真源（RepoMapInjector 委托）+ StepContextBuilder 唯一尾消息合并（off 字节级不变）+ Agent 装配（off=undefined）+ 投影剔除 OMNI_RETRIEVAL_V1 + config retrievalContext 段 + defaults/kernel/retrieval-context.json；判据 retrievalContextSupply.test(6)/repoMapInjectorQuery.test(2)/stepContextBuilderRetrieval.test(3)——含 off 字节级不变与审计不进模型两态 |
@@ -1408,7 +1409,7 @@ headless 示例只经公开入口。
 
 | 版本 | 日期 | 动作 | 证据 |
 | ---- | ---- | ---- | ---- |
-| 0.1.0-alpha.20 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据）；alpha.19 后的收尾基线 | 13 个提交（f384ece..d44b656）；公开面仍 60/60；`god:report` 超预算 0；新增 `publish:check` + `docs/RELEASE.md`；app 仍钉 alpha.19（功能等价，下次升级 vendor 本版）；verify 全绿（340 文件 / 1526 用例 + 压力 23 + `plan:check` 73 里程碑 / 138 判据） |
+| 0.1.0-alpha.20 | 2026-11-15 | 发布**就绪**（未 `npm publish`，无凭据）；alpha.19 后的收尾基线；app 已 vendored 升级（`bf65d4c`） | 14 个提交（f384ece..c1d50e9）；公开面仍 60/60；`god:report` 超预算 0；新增 `publish:check` + `docs/RELEASE.md`；app `kernel:check` 284/288 + typecheck + web 201/926；verify 全绿（343 文件 / 1533 用例 + 压力 23 + `plan:check` 73 里程碑 / 138 判据） |
 | 0.1.0-alpha.19 | 2026-11-14 | 发布**就绪**（未 `npm publish`，无凭据）；app 已完成 vendored 升级 | 内核 `npm pack` 3.9 MB / 3,671 文件（M55–M76 入版，**不含 native**——native 由宿主 `vendorKernel` 构建注入）；app vendored tgz 5.4 MB / 3,657 文件（含 native/omni_napi.node）；app `kernel:check` 九条复绿 + typecheck×3 + web 198/905 + build/smoke/desktop 38；内核 `cross:check` 一致（app 钉 0.1.0-alpha.19 / 1185 承诺导出名）；app 提交 f183573 |
 | 0.1.0-alpha.18 | 2026-11-13 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.18` = ae09198；M48–M54 入版（账本可靠性 / 取消语义 / 协议边界 / 适配器收敛 / 安全二轮 / 核心正确性 / 深度测试装置）；CHANGELOG alpha.18 段；公共导出面不变 |
 | 0.1.0-alpha.17 | 2026-11-11 | 发布**就绪**（未 `npm publish`，无凭据） | tag `v0.1.0-alpha.17` = e8b8420；二轮复核 27 条发现全闭环（台账底稿已随 2026-11-14 清理删除，摘要保留在 CHANGELOG alpha.17 段）；cross-repo 承诺面仍 1,185；端口签名变化要求应用侧重新 vendor |
