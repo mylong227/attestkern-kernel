@@ -1,0 +1,10 @@
+{
+  "requiredKeys": ["spec", "schema", "impl", "tests", "review"],
+  "dependencyEdges": [
+    { "from": "spec", "to": "schema" },
+    { "from": "schema", "to": "impl" },
+    { "from": "impl", "to": "tests" },
+    { "from": "impl", "to": "review" }
+  ],
+  "maxSteps": 6
+}

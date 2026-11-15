@@ -1,0 +1,15 @@
+{
+  "id": "good-05-docs-early",
+  "kind": "good",
+  "note": "Docs immediately after spec (6 steps, still within maxSteps); all required edges hold.",
+  "plan": {
+    "steps": [
+      { "id": "spec", "title": "Write acceptance spec" },
+      { "id": "docs", "title": "Document config", "dependsOn": ["spec"] },
+      { "id": "schema", "title": "Define config schema", "dependsOn": ["spec"] },
+      { "id": "impl", "title": "Implement loader", "dependsOn": ["schema"] },
+      { "id": "review", "title": "Review failure paths", "dependsOn": ["impl"] },
+      { "id": "tests", "title": "Add unit tests", "dependsOn": ["impl"] }
+    ]
+  }
+}

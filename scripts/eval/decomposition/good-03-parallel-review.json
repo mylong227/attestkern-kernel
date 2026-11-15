@@ -1,0 +1,15 @@
+{
+  "id": "good-03-parallel-review",
+  "kind": "good",
+  "note": "Review and docs forked after impl; tests still last. Dependencies hold under reordering.",
+  "plan": {
+    "steps": [
+      { "id": "spec", "title": "Write acceptance spec" },
+      { "id": "schema", "title": "Define config schema", "dependsOn": ["spec"] },
+      { "id": "impl", "title": "Implement loader", "dependsOn": ["schema"] },
+      { "id": "review", "title": "Review failure paths", "dependsOn": ["impl"] },
+      { "id": "docs", "title": "Document config", "dependsOn": ["spec"] },
+      { "id": "tests", "title": "Add unit tests", "dependsOn": ["impl"] }
+    ]
+  }
+}

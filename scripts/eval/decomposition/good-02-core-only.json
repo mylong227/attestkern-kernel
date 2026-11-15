@@ -1,0 +1,14 @@
+{
+  "id": "good-02-core-only",
+  "kind": "good",
+  "note": "Minimal plan: exactly the five required keys, no optional extras.",
+  "plan": {
+    "steps": [
+      { "id": "spec", "title": "Write acceptance spec" },
+      { "id": "schema", "title": "Define config schema", "dependsOn": ["spec"] },
+      { "id": "impl", "title": "Implement loader", "dependsOn": ["schema"] },
+      { "id": "tests", "title": "Add unit tests", "dependsOn": ["impl"] },
+      { "id": "review", "title": "Review failure paths", "dependsOn": ["impl"] }
+    ]
+  }
+}

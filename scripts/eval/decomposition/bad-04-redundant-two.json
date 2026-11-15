@@ -1,0 +1,18 @@
+{
+  "id": "bad-04-redundant-two",
+  "kind": "bad",
+  "criteria": ["redundancy"],
+  "note": "Eight steps for maxSteps=6: polish and audit are both over budget.",
+  "plan": {
+    "steps": [
+      { "id": "spec", "title": "Write acceptance spec" },
+      { "id": "schema", "title": "Define config schema", "dependsOn": ["spec"] },
+      { "id": "impl", "title": "Implement loader", "dependsOn": ["schema"] },
+      { "id": "tests", "title": "Add unit tests", "dependsOn": ["impl"] },
+      { "id": "review", "title": "Review failure paths", "dependsOn": ["impl"] },
+      { "id": "docs", "title": "Document config", "dependsOn": ["spec"] },
+      { "id": "polish", "title": "Polish error copy", "dependsOn": ["review"] },
+      { "id": "audit", "title": "Audit logs", "dependsOn": ["review"] }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "bad-05-order-inverted",
+  "kind": "bad",
+  "criteria": ["order"],
+  "note": "All keys covered, but impl runs before schema, inverting schema -> impl.",
+  "plan": {
+    "steps": [
+      { "id": "spec", "title": "Write acceptance spec" },
+      { "id": "impl", "title": "Implement loader", "dependsOn": ["schema"] },
+      { "id": "schema", "title": "Define config schema", "dependsOn": ["spec"] },
+      { "id": "tests", "title": "Add unit tests", "dependsOn": ["impl"] },
+      { "id": "review", "title": "Review failure paths", "dependsOn": ["impl"] }
+    ]
+  }
+}

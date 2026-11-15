@@ -1,0 +1,15 @@
+{
+  "id": "good-01-linear",
+  "kind": "good",
+  "note": "Straight-line plan: every required key once, dependencies in order, one optional docs step.",
+  "plan": {
+    "steps": [
+      { "id": "spec", "title": "Write acceptance spec" },
+      { "id": "schema", "title": "Define config schema", "dependsOn": ["spec"] },
+      { "id": "impl", "title": "Implement loader", "dependsOn": ["schema"] },
+      { "id": "tests", "title": "Add unit tests", "dependsOn": ["impl"] },
+      { "id": "review", "title": "Review failure paths", "dependsOn": ["impl"] },
+      { "id": "docs", "title": "Document config", "dependsOn": ["spec"] }
+    ]
+  }
+}

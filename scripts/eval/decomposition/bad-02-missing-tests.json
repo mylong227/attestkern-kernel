@@ -1,0 +1,14 @@
+{
+  "id": "bad-02-missing-tests",
+  "kind": "bad",
+  "criteria": ["coverage", "order"],
+  "note": "Drops the required tests key; impl -> tests edge is left unmet.",
+  "plan": {
+    "steps": [
+      { "id": "spec", "title": "Write acceptance spec" },
+      { "id": "schema", "title": "Define config schema", "dependsOn": ["spec"] },
+      { "id": "impl", "title": "Implement loader", "dependsOn": ["schema"] },
+      { "id": "review", "title": "Review failure paths", "dependsOn": ["impl"] }
+    ]
+  }
+}

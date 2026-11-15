@@ -1,0 +1,14 @@
+{
+  "id": "bad-01-missing-review",
+  "kind": "bad",
+  "criteria": ["coverage", "order"],
+  "note": "Drops the required review key; impl -> review edge is left unmet.",
+  "plan": {
+    "steps": [
+      { "id": "spec", "title": "Write acceptance spec" },
+      { "id": "schema", "title": "Define config schema", "dependsOn": ["spec"] },
+      { "id": "impl", "title": "Implement loader", "dependsOn": ["schema"] },
+      { "id": "tests", "title": "Add unit tests", "dependsOn": ["impl"] }
+    ]
+  }
+}
