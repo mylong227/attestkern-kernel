@@ -128,6 +128,10 @@ npm run coverage       # 覆盖率门禁（verify 内使用；v8 地板：60/60/
 npm run sandbox:canary # 真实沙箱 canary（无 docker 时明确 SKIP；CI ubuntu 以 REQUIRED=1 跑 --real）
 npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
 npm run publish:check  # 发布前置自检：token 验真 / publishConfig / 版本冲突（当前会红：npm 凭据 401）
+npm run eval:inject    # 检索注入对照（缺省 mock；真实档需 provider 凭据，缺凭据 fail-closed）
+npm run route:compare  # 多模型路由质量对照（同上）
+npm run eval:longtasks # 长任务 agent 端到端跑分（真实 provider；--k/--only/--budget/--max-steps）
+node scripts/eval/compactionFidelity.mjs  # 压缩保真探针（确定性、零模型、零凭据）
 npm pack               # 打包冒烟
 ```
 
@@ -138,6 +142,11 @@ npm pack               # 打包冒烟
 
 `@maturity` 成熟度元数据由 `maturity:check` 机检：每条 `@maturityEvidence` 必须指向真实存在的
 判据文件；L1+ 主张必须带证据；无法在本仓验证的主张降级 `L0-unverified` 并注明恢复路径。
+
+评测补充（R9）：`eval:longtasks` 把隔离 fixture 跑成真实 agent 回合，按任务自带
+`verifyCommand` + 声明产物机械验收（`--k` 重复、`--budget` 覆盖预算档位）；成功口径是
+「验收通过 + 产物在位」，token 越线只作成本信号。`compactionFidelity` 用植入事实测压缩保真
+（当前 60 轮实测保留 30→67/120）。两者都不改主循环、不加顶层导出。
 
 规划闭环的规则只有一条：**文档里的 ✅ 必须由判据证明，判据过了也不许不记账**。
 `plan:check` 双向对账，因此「改状态」永远等于「跑一次命令」。里程碑、判据与决策日志见
