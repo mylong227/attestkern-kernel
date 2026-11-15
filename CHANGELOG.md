@@ -1,3 +1,28 @@
+## 0.1.0-alpha.24 — 2026-11-15（R11 深挖收口：预算策略 / 压缩长段落 / 回溯文件态 / 回滚原子性，未 npm publish）
+
+> 内容 = alpha.23 + M84–M86 与 review 修正；公共根导出面仍 **60/60**；深路径导出名 **1,190**。
+> 全量 `verify`：354 文件 / 1,595 用例。
+
+### Added
+
+- **预算策略（M84）**：`BudgetPolicy`（成功运行 p95 × 1.2、10K 取整、30K 下限）+
+  `eval:longtasks --pilot`（只打印建议、样本排除预算截断）。k=2 实测：60K 4/4、62.7K
+  tokens/solved、全越线；96K 4/4、81.3K、1/4 越线——按「效率优先 60K / 不越线优先 96K」选择。
+- **压缩长段落（M85）**：正文扫描 4,000 字、全局按句长取 60 条、短首行不再占配额；
+  新增 `long-multi` / `long-mid` 探针。实测 long / long-multi / long-mid 约束保留均
+  **0–3 → 29/30**，mixed 58/120 不退化。
+- **回溯文件态（M86）**：checkpoint 文件快照恢复判据（快照内逐字节恢复、快照外不恢复、
+  无 snapshotter 不假装恢复）；D1 测试扩展为**同一次回滚里文件 + requestHash 双等价**。
+
+### Fixed
+
+- **回滚半恢复**：`CheckpointManager.rollback` 把文件恢复移到事件写回**之前**——restore 失败时
+  事件流保持原样（判据：失败 snapshotter + 计数 storage，`saves === 0`）。
+- 压缩探针口径：summary-only + 唯一 token（废弃 all-message/子串口径）；`--profile` 未知值
+  fail-closed；目标段截断实验证伪后回滚（tail 受限是最近消息本身，不是摘要）。
+- git 依赖测试 hermetic：`--version` skip、`GIT_CONFIG_NOSYSTEM` / `GIT_CONFIG_GLOBAL` 隔离、
+  禁签名与 hooks。
+
 ## 0.1.0-alpha.23 — 2026-11-15（R9/R10 能力批次：端到端评测、压缩保真、请求哈希回溯、引用检查、拆分基准，未 npm publish）
 
 > 内容 = alpha.22 + M77–M83 与 R10 review 修正；公共根导出面仍 **60/60**；深路径导出名
