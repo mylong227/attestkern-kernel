@@ -119,8 +119,8 @@ Agent.runTask(prompt)
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 14 | 613 | 1 | 79 |
-| contracts | 385 | 12,559 | 18 | 0 |
-| kernel | 758 | 137,960 | 2014 | 132 |
+| contracts | 385 | 12,574 | 18 | 0 |
+| kernel | 760 | 138,573 | 2017 | 133 |
 | protocols | 61 | 12,379 | 105 | 50 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -131,10 +131,10 @@ Agent.runTask(prompt)
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/kernel/util/kernelTexts.ts` | 347 |
+| `src/kernel/util/kernelTexts.ts` | 348 |
 | `src/kernel/util/errorMessage.ts` | 119 |
 | `src/kernel/util/logger.ts` | 104 |
-| `src/contracts/ports/tool/toolNames.ts` | 78 |
+| `src/contracts/ports/tool/toolNames.ts` | 79 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/protocolsSupport.ts` | 42 |
 | `src/kernel/util/harnessTexts.ts` | 39 |

@@ -256,7 +256,8 @@ const GATES = {
       for (const f of walk('src', '.ts')) lines += read(f).split('\n').length;
       // 2026-11-12（M48-M53 账本基建与五线收敛净 +1.0K）：158,000 → 160,000。
       // 2026-11-14（M55-M59 能力批次净 +1.2K）：160,000 → 162,000。
-      return { ok: lines <= 164_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      // 2026-11-15（R10 能力深挖净 +1.1K）：164,000 → 165,000（拆分基准 372 / 请求哈希 ~260 / 引用检查 ~510）。
+      return { ok: lines <= 165_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -2612,6 +2613,57 @@ const GATES = {
       };
     },
   },
+  'm81-decomposition-bench': {
+    title: 'M81 问题拆分质量基准（coverage/redundancy/order，5 好 + 5 坏夹具）',
+    run() {
+      const bench = read('src/kernel/eval/decompositionBench.ts');
+      const script = read('scripts/eval/decompositionBench.mjs');
+      const test = read('tests/unit/decompositionBench.test.ts');
+      return {
+        ok: bench.includes('DecompositionBench')
+          && bench.includes('orderViolations')
+          && script.includes('omni-decomposition-bench/v1')
+          && test.includes('score')
+          && exists('scripts/eval/decomposition/spec.json'),
+        detail: '纯函数基准 + 夹具 + 回执 schema + 判据',
+      };
+    },
+  },
+  'm82-request-hash-replay': {
+    title: 'M82 模型请求哈希与回滚等价判据（含变异变红）',
+    run() {
+      const hash = read('src/kernel/core/modelRequestHash.ts');
+      const step = read('src/kernel/core/stepRunner.ts');
+      const event = read('src/kernel/core/eventFactory.ts');
+      const test = read('tests/unit/modelRequestHashReplay.test.ts');
+      return {
+        ok: hash.includes('stableStringify')
+          && hash.includes('canonicalOf')
+          && step.includes('requestHash')
+          && event.includes('requestHash')
+          && test.includes('same')
+          && test.includes('rollback'),
+        detail: '规范串哈希 + model 事件留证 + 回滚重放等价 + 变异判据',
+      };
+    },
+  },
+  'm83-citation-check': {
+    title: 'M83 收尾结论引用检查（文件写类触发，12 例规则）',
+    run() {
+      const checker = read('src/kernel/core/citationChecker.ts');
+      const names = read('src/contracts/ports/tool/toolNames.ts');
+      const judge = read('src/kernel/core/loop/turnCompletionJudge.ts');
+      const test = read('tests/unit/citationChecker.test.ts');
+      return {
+        ok: checker.includes('FILE_WRITE_TOOL_NAMES')
+          && names.includes('FILE_WRITE_TOOL_NAMES')
+          && judge.includes('citation')
+          && test.includes('shell')
+          && test.includes('unverified'),
+        detail: '文件写类单一口径 + 收尾接线 + shell 不误伤 + 12 例',
+      };
+    },
+  },
   'm80-tool-argument-repair': {
     title: 'M80 工具参数修复安全：字符串感知 + 括号不匹配 fail-closed',
     run() {
@@ -2941,4 +2993,5 @@ const main = () => {
 }
 
 main();
+
 

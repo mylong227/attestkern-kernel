@@ -28,8 +28,8 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,781 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,041 行，`wiring:check` 的预算 ≤ 12,000 行；1,217 行固定偏差（口径：totalFiles 计数对齐）。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：20,153 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,413 行，`wiring:check` 的预算 ≤ 12,000 行；1,220 行固定偏差（口径：totalFiles 计数对齐）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
@@ -81,6 +81,7 @@
 | `src/protocols/mcp/mcpAuthFlow.ts` | 210 | **内部保留（交互式 OAuth 回环流程）** | 配置里的 `auth` 已由 `McpAuthProvider` 消费成 Authorization 头（M10）；浏览器授权码流仍需宿主显式跑 `mcp auth`，内核不自动开回调 |
 | `src/protocols/acp/index.ts` | 88 | **公开深路径（`./protocols/acp/index.js`）** | ACP 协议桶；`package.json` 已显式声明该深路径（无 curated `./acp`）。ACP 服务端由编辑器宿主直接装配，内核不自动启动；判据见 `tests/unit/acpServer.test.ts` |
 | `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | 209 | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl.resolve(import.meta.url, 'codeSandboxWorker')` 拉起；静态图看不见 `new Worker(URL)`，故零入边。判据：`tests/unit/codeInterpreter.test.ts` 真跑程序/工具桥/预算 |
+| `src/kernel/eval/decompositionBench.ts` | 372 | **内部保留（评测基准，纯逻辑）** | 由 `scripts/eval/decompositionBench.mjs` 经 dist 深路径 import；不进公开面。判据：`tests/unit/decompositionBench.test.ts` |
 | `src/kernel/eval/longTaskAgentRunner.ts` | 209 | **内部保留（评测执行器）** | 由 `scripts/eval/longTasksRun.mjs` 经 dist 深路径动态 import；不进公开面，`eval:longtasks` 的一键入口。判据：`tests/unit/longTaskAgentRunner.test.ts` |
 | `src/omniError.ts` | 9 | **内部保留（兼容再导出）** | 实现已迁 `src/contracts/errors/omniError.ts`；应用经显式深路径 `@omniharness/kernel/omniError.js` 取 `OmniError`/`ErrorCode`（首个消费者在其 kernel 对接面），故不能删。顶层仍从契约层导出同一实现 |
 
@@ -198,6 +199,7 @@ npm run plan:check                # m9-wiring-audit 判据（含本文件小节�
 >
 > 2026-11-14 收尾：原「待办」三条不再悬空——逐条归入宿主职责/工具债，并登记总账
 > [RESIDUAL.md](RESIDUAL.md)；本文件不再重复维护状态。
+
 
 
 

@@ -120,6 +120,9 @@
 | M73 检索对照真实回填（eval:inject 真实模型档 + §7 落账） | ✅ done | 4 h | m73-eval-real-backfill |
 | M74 SSE/Web 对接面（宿主侧最小 UI + 起任务入口 + 无头冒烟） | ✅ done | 6 h | m74-web-sse-surface |
 | M75 多模型路由质量对照（七策略 × 质量/延迟/成本） | ✅ done | 5 h | m75-route-quality-compare |
+| M83 收尾结论引用检查（R10/A2，文件写类触发） | ✅ done | 6 h | m83-citation-check |
+| M82 模型请求哈希与回滚等价判据（R10/D1） | ✅ done | 8 h | m82-request-hash-replay |
+| M81 问题拆分质量基准（R10/B1） | ✅ done | 8 h | m81-decomposition-bench |
 | M80 工具参数修复安全（字符串感知 + fail-closed） | ✅ done | 6 h | m80-tool-argument-repair |
 | M79 压缩保真：用户指令摘录 + 助手摘录收紧 | ✅ done | 8 h | m79-compaction-fidelity |
 | M78 评测统计与预算画像（任务级结算 + completedOverBudget + 预算覆盖） | ✅ done | 4 h | m78-eval-statistics |
@@ -1349,6 +1352,9 @@ headless 示例只经公开入口。
 | `m73-eval-real-backfill` | auto | 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed）+ 回执 schema + §7 实测落账 + CLI 判据 | `scripts/evalInject.mjs` + `scripts/lib/modelPortFactory.mjs` + `scripts/eval/models.json` + `tests/contract/evalInjectCli.test.ts` + `docs/RESEARCH-2026-11G.md` |
 | `m74-web-sse-surface` | auto | 宿主侧静态 UI + 起任务入口 + 内嵌 workbench（SSE/state/answers）+ 无头冒烟（含并发 409） | `examples/web/hostServer.mjs` + `examples/web/public/` + `scripts/webSseSmoke.mjs` + `tests/contract/webSseHost.test.ts` |
 | `m75-route-quality-compare` | auto | 七策略 × 12 任务质量/延迟/成本对照 + 三档 mock（可用性节律）+ 真实档探活/fail-closed + `MeteredModel` 成本计量 | `scripts/modelRouteCompare.mjs` + `scripts/eval/route-models.example.json` + `tests/contract/modelRouteCompareCli.test.ts` |
+| `m83-citation-check` | auto | 收尾引用检查（文件写类成功 + finalText 零引用 ⇒ `unverified`；`shell`/`remember` 不触发；12 例规则 + 接线回归） | `src/kernel/core/citationChecker.ts` + `src/kernel/core/evidenceLedger.ts` + `src/kernel/core/loop/turnCompletionJudge.ts` + `tests/unit/citationChecker.test.ts` |
+| `m82-request-hash-replay` | auto | `ModelRequestHash`（messages+tools 规范串 sha256）+ `model` 事件可选 `requestHash` + 回滚重放逐字节等价判据（含变异变红） | `src/kernel/core/modelRequestHash.ts` + `src/kernel/core/stepRunner.ts` + `tests/contract/modelRequestHashReplay.test.ts` |
+| `m81-decomposition-bench` | auto | 拆分质量纯函数（coverage/redundancy/order）+ 5 好/5 坏夹具 10/10 + `--out` 回执 | `src/kernel/eval/decompositionBench.ts` + `scripts/eval/decompositionBench.mjs` + `tests/unit/decompositionBench.test.ts` |
 | `m80-tool-argument-repair` | auto | 尾逗号修复改为字符串感知逐字符扫描（`{"text":"a, }b",}` 不再被改成 `"a }b"`）+ 括号类型不匹配 fail-closed（不再拼「看起来合法」的对象）+ 6 条判据 | `src/kernel/adapters/model/toolArgumentParser.ts` + `tests/unit/toolArgumentParser.test.ts` |
 | `m79-compaction-fidelity` | auto | 摘要「用户指令摘录」段（每条 user 首个非空行、≤160 字、跳过 >240 字的粘贴/续写、去重、1,000 字预算）+ 助手摘录 20×300 → 8×200；探针实测保留 30→67/120（56%），摘要 +36% | `src/kernel/context/compactionReconstructor.ts` + `src/kernel/util/harnessTexts.ts` + `defaults/harness-texts.json` + `tests/unit/compactionSynthetic.test.ts` |
 | `m78-eval-statistics` | auto | 任务级 `summary`（pass@1/pass@k/pass^k/tokens）+ `--budget` 覆盖 + `completedOverBudget`（验收通过但越线）分类；实测 30K 4/5 → 60K 5/5（4/5 仍越线），tokens/solved≈56K | `src/kernel/eval/longTaskAgentRunner.ts` + `scripts/eval/longTasksRun.mjs` + `tests/unit/longTaskAgentRunner.test.ts` |
@@ -1471,6 +1477,7 @@ headless 示例只经公开入口。
 
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
+| 2026-11-15 | `m4-source-lines` 预算 164K → 165K（R10 能力深挖） | R10/B1 拆分质量基准 372 行 + R10/D1 请求哈希与判据 ~260 行 + R10/A2 引用检查与接线 ~510 行（净 +1.1K，实测 164,139）；交换条件：三条能力都有专属判据（10/10 夹具、回滚等价+变异、12 例引用规则），不删功能换数字；后续新增随 commit 记账 |
 | 2026-11-14 | `m4-source-lines` 预算 162K → 164K（R7 上帝类拆分） | 三个超预算类（Agent 803→604 / ConfigFactory 727→668 / CorpusIndexCache 715→拆分中）拆出 `AgentTurnFinalizer` / `AgentStepAssembler` / `EmbeddingStackAssembly` /（CorpusIndexLoader）四个协作者——装配体逐字搬迁、行为不变；新增为文件头注/接口声明的结构性成本（实测拆分后 162,160，调账至 164K 余 ~1.8K）。交换条件：拆分不改任何行为（既有测试逐字过）、`god:report` 三个 [类>700] 标记消除；不以删功能换数字 |
 | 2026-11-14 | `m4-source-lines` 预算账补记：155K → 162K（两次上调当时未入账，本条补记）+ R5 批次净增至 161,316 | M54 深度测试装置 158→160（压力/极限/边界三线测试代码，不改生产路径）；M59 CapFlow 160→162（能力 ledger/声明式策略/执行前 assess）；R5（M60–M64）检索供给/语义召回/评测/策略面/读数台账净 +2.6K（off 档零行为变更、等价判据钉住）。实测 161,316 / 上限 162,000，余量 684 行——**下一轮新增必须随 commit 记账**；交换条件：P2-7 段校验器组合子收敛目标净减行数，不以删功能换数字 |
 | 2026-11-14 | `m4-source-lines` M66–M68 补记账：161,616 → 161,944（+328） | M66 改写（端口/适配器/配置）+ M67 精排（同型）+ M68 注入面（能力维度/策略规则）净 +328，**三 commit 均未随 commit 记账（P2-3，本条补记）**；余量 56 行告急。交换条件：R7 上帝类拆分为机械搬迁（净行数中性），后续新增随 commit 记账；不以删功能换数字 |

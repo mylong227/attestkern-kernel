@@ -196,6 +196,18 @@
 - **不做**：把「任务成功率 100%」写进任何对外材料；用同一套 prompt 重放去证明模型行为一致；
   在没有 D1 判据前宣称「回溯无损」。
 
+## 10. 落地记录（2026-11-15，M81–M83）
+
+| 流 | 落地 | 证据 |
+| ---- | ---- | ---- |
+| B1 | M81 `DecompositionBench`：coverage / redundancy / order 三类度量，5 好 + 5 坏夹具 | `node scripts/eval/decompositionBench.mjs` → **10/10**；`tests/unit/decompositionBench.test.ts` 10 例；好计划 1.000，坏计划 0.680–0.900 |
+| D1 | M82 `ModelRequestHash`（messages+tools 规范串）+ `model` 事件可选 `requestHash`；回滚重放逐字节等价 | `tests/contract/modelRequestHashReplay.test.ts` 2 例（含变异 `same=false`）；反证：不回滚重跑必红 |
+| A2 | M83 `CitationChecker`：文件写类成功 + finalText 零引用 ⇒ `unverified`；`shell`/`remember` 不触发 | `tests/unit/citationChecker.test.ts` 12 例 + 接线 3 例；`FILE_WRITE_TOOL_NAMES` 单一口径进 contracts |
+
+**边界**：A2 只覆盖文件写类（`write_file` / `edit` / `apply_patch`）；经 `shell` 落盘（`sed -i` 等）
+的回合不覆盖——这是方案 1 的语义边界，换方案 2（`turnDiff.changedCount>0`）才能覆盖，已记录待裁决。
+D1 的 `requestHash` 只覆盖 `messages + tools`，采样参数变化仍判等价（刻意口径）。
+
 ## 9. 参考（仓内）
 
 - 回放/回滚：`tests/contract/replayDeterminism.test.ts`、`compactionDeterminism.test.ts`、
