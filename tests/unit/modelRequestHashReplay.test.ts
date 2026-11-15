@@ -14,9 +14,11 @@
  *  4. 变异：把重放请求的一条消息改一个字，`same` 必须为 false——证明判据能抓到
  *     「回滚后被改动」，而不是一张永远为真的空头支票。
  *
- * 自证（变异判据）：把 `StepRunner` 里 `lastRequestHash` 换成「派生请求覆盖首请求」，
- * 或把 `ModelRequestHash` 的口径从 `messages + tools` 改成只哈希 `messages`，
- * 第 1/3 条断言即变红（第 2 条钉住 `tools` 必须入哈希）。
+ * 自证范围（诚实边界）：本脚本每步只有一个主请求，因此只证明「首请求口径 + 回滚等价」；
+ * 续写 / 400 重试 / 降级请求不在探针内（`requestHash` 的口径固定为「本步首个主请求」，
+ * 派生请求不写该字段）。测试在 pin 住的注入面开关下运行（repo-map / 工具暴露 / review /
+ * planning guard / long-horizon）——默认配置下注入面若本身非确定，判据会合法地不一致，
+ * 这是 D1 的已知边界，不是判据失效。
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';

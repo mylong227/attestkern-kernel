@@ -174,12 +174,15 @@ test('空 / 空白收尾文本 ⇒ 交给既有逻辑，不重复惩罚', () => 
   );
 });
 
-test('引用形态：URL / 裸文件名 / 真实结果 id 算引用，编造的 id 不算', () => {
+test('引用形态：URL / 根级固定文件 / 真实结果 id 算引用，编造的 id 不算', () => {
   const cited = (finalText: string): boolean =>
     CitationChecker.check({ finalText, successes: [WRITE_SUCCESS] }).ok;
   assert.equal(cited('结果见 https://example.com/report 的结论段。'), true, 'URL 是引用');
-  assert.equal(cited('同步更新了 package.json。'), true, '裸文件名是引用');
+  assert.equal(cited('同步更新了 package.json。'), true, '根级固定文件是引用');
   assert.equal(cited('产物已落盘，id=spill_ab12cd34。'), false, '未在工具输出出现过的 id 不算引用');
+  assert.equal(cited('用 Node.js 实现。'), false, '库名不是引用（R10 review 负例）');
+  assert.equal(cited('example.com 的接口已改。'), false, '域名不是引用');
+  assert.equal(cited('R10.A2 已完成。'), false, '版本/里程碑号不是引用');
   assert.equal(
     CitationChecker.check({
       finalText: '产物已落盘，id=spill_ab12cd34。',
@@ -205,14 +208,14 @@ test('证据账本投影：成功 write_file + done ⇒ 判负；只读 / shell 
   assert.equal(EvidenceLedger.citationVerdictOf(events, '已更新 src/a.ts:1').ok, true);
 });
 
-test('触发面名单：文件写类 ⊆ 写类安全口径，且只含三个落盘工具', () => {
+test('触发面名单：文件写类 ⊆ 写类安全口径，且只含落盘工具（含多候选补丁）', () => {
   for (const name of FILE_WRITE_TOOL_NAMES) {
     assert.equal(MUTATING_TOOL_NAMES.has(name), true, `${name} 必须在写类安全口径内`);
   }
   assert.deepEqual(
     [...FILE_WRITE_TOOL_NAMES].sort(),
-    [TOOL_NAMES.applyPatch, TOOL_NAMES.edit, TOOL_NAMES.writeFile].sort(),
-    '触发面 = write_file / edit / apply_patch（shell、run_code、remember 不在内）',
+    [TOOL_NAMES.applyPatch, TOOL_NAMES.edit, TOOL_NAMES.writeFile, TOOL_NAMES.patchCandidates].sort(),
+    '触发面 = write_file / edit / apply_patch / patch_candidates（shell、run_code、remember 不在内）',
   );
   assert.equal(FILE_WRITE_TOOL_NAMES.has(TOOL_NAMES.shell), false);
 });

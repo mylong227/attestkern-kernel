@@ -219,8 +219,9 @@ export class StepRunner {
         signal: this.deps.signal,
         role: 'executor' as const,
       };
-      // 兜底摘要同样是一次发给模型的请求：它的 prompt 指纹一并留证（R10/D1）。
-      const requestHash = ModelRequestHash.of(request);
+      // 兜底摘要同样是发给模型的请求，但它**不是本步的主请求**：把它的哈希写进同名
+      // `requestHash` 会让消费方无法区分「本步请求」与「兜底摘要请求」（R10 review P1）。
+      // 因此这里不留 `requestHash`；`requestHash` 的语义固定为「本步首个主请求」。
       log.info('step.finalize', { messageCount: messages.length });
       const stream = this.deps.model.stream;
       const output =
@@ -228,7 +229,7 @@ export class StepRunner {
           ? await stream.call(this.deps.model, request, { onText: () => {} })
           : await this.deps.model.generate(request);
       if (output.usage !== undefined) {
-        this.deps.recorder.usage(output.usage, this.deps.model.name, undefined, requestHash);
+        this.deps.recorder.usage(output.usage, this.deps.model.name, undefined, undefined);
       }
       const text = output.text;
       if (text === undefined || text.trim() === '') return undefined;

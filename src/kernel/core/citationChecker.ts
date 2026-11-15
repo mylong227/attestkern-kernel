@@ -62,8 +62,9 @@ const CITATION_PATTERNS: readonly RegExp[] = [
   /https?:\/\/[^\s<>"'`]+/u,
   // 带目录的路径：`src/a.ts` / `.\a.ts` / `C:\ws\a.ts`（扩展名 ≥ 2 字符）。
   /[\w@.~+-]+(?:[\\/][\w@.~+-]+)*[\\/][\w@.~+-]*\.[A-Za-z][A-Za-z0-9]{1,9}/u,
-  // 裸文件名：`package.json` / `README.md`（扩展名 ≥ 2 字符，排除 `e.g` / `i.e`）。
-  /\b[\w@~+-]+\.[A-Za-z][A-Za-z0-9]{1,9}\b/u,
+  // 仓库根级固定文件：`README.md` / `package.json` 这类无目录的产物。
+  // 不再用泛化的「任意 a.b」裸文件名：那会把 `Node.js` / `example.com` 误判成引用（R10 review）。
+  /\b(?:README|CHANGELOG|LICENSE|AGENTS|NOTICE)\.(?:md|txt)\b|\bpackage\.json\b/u,
   // `file:line[:col]`：覆盖 `a.c:12` 这类 1 字符扩展名。
   /\b[\w@.~+-]+\.[A-Za-z][A-Za-z0-9]{0,9}:\d+(?::\d+)?/u,
 ];
@@ -75,7 +76,8 @@ const CITATION_PATTERNS: readonly RegExp[] = [
  * 该类 token **不能单独**作为引用证据：必须能在成功工具输出里找到同一 token 才算数
  * （见 `CitationChecker.quotesKnownResultId`）。
  */
-const RESULT_ID_PATTERN = /\b(?:[A-Za-z][A-Za-z0-9]{1,}_[A-Za-z0-9]{2,}|[0-9a-f]{8,})\b/gu;
+const RESULT_ID_PATTERN =
+  /\b(?:spill|job|call|checkpoint|ckpt|patch)_[A-Za-z0-9]{2,}\b|\b[0-9a-f]{8,}\b/gu;
 
 /**
  * 结论引用检查器（纯静态：无状态、无 I/O、同输入同输出）。

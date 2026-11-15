@@ -209,6 +209,8 @@ export const FILE_WRITE_TOOL_NAMES: ReadonlySet<ToolName> = new Set<ToolName>([
   TOOL_NAMES.writeFile,
   TOOL_NAMES.edit,
   TOOL_NAMES.applyPatch,
+  // 多候选补丁会把最优候选写回工作区文件（R10 review：与 apply_patch 同级落盘）。
+  TOOL_NAMES.patchCandidates,
 ]);
 
 /**
