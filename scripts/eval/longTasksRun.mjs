@@ -181,6 +181,7 @@ class LongTaskRunCli {
         breakdown: report.breakdown,
         tasks: report.tasks.map((task) => ({
           id: task.id,
+          summary: task.summary,
           runs: task.runs.map((run) => ({
             ok: run.ok,
             steps: run.steps ?? null,

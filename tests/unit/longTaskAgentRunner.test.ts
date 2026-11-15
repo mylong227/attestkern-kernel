@@ -58,6 +58,7 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
     assert.equal(passing.aggregate.passAt1, 1);
     assert.equal(passing.breakdown.failed, 0);
     assert.equal(passing.tasks[0]?.runs[0]?.tokens, 10);
+    assert.equal(passing.tasks[0]?.summary.passAt1, 1, '任务级结算随报告返回');
 
     const missing = await LongTaskAgentRunner.run({
       specs: [spec],
