@@ -11,16 +11,17 @@
  * 让装饰器不再依赖「调用方恰好按某种写法传参」。
  */
 import { PatchApplier } from '../fs/patchApplier.ts';
-import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 
 /** 会改动工作区文件的工具（与 `core/toolGate.ts` 的 `MUTATING_TOOLS` 语义不同：此处只含落盘工具）。 */
 export class MutationTargets {
-  /** 落盘类工具名集合。 */
-  public static readonly WRITE_TOOLS: ReadonlySet<string> = new Set([
-    TOOL_NAMES.writeFile,
-    TOOL_NAMES.edit,
-    TOOL_NAMES.applyPatch,
-  ]);
+  /**
+   * 落盘类工具名集合（`ReadonlySet<string>` 视图）。
+   *
+   * 名单本体在 contracts 的 `FILE_WRITE_TOOL_NAMES`（单一口径）：本类只做 string 视图，
+   * 不再手写一份——新增落盘工具时只改 contracts 一处，解析与「结论引用检查」同时生效。
+   */
+  public static readonly WRITE_TOOLS: ReadonlySet<string> = new Set<string>(FILE_WRITE_TOOL_NAMES);
 
   /**
    * 解析本次调用会改动的目标路径（去重、保持出现顺序）。

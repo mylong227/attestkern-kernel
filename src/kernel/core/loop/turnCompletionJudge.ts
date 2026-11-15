@@ -137,6 +137,23 @@ export class TurnCompletionJudge {
       claim.verificationState = 'unverified';
       log.warn('turn.evidence.missing', { steps, sessionId });
     }
+    // R10/A2：结论引用检查——写类工具成功、收尾文本却零引用 ⇒ 假完成，记 unverified。
+    // 只改验证状态、不阻断收尾（CompletionGate 语义与重试次数不变）：引用缺失是质量信号，
+    // 不是安全边界；空文本 / 纯问答在 CitationChecker 内部已放行，不与 VER-02 重复惩罚。
+    if (!claim.gated && claim.verificationState === 'not-run') {
+      const verdict = EvidenceLedger.citationVerdictOf(
+        this.recorder.eventsSinceTurnStart(),
+        this.recorder.lastAssistantText(),
+      );
+      if (!verdict.ok) {
+        claim.verificationState = 'unverified';
+        log.warn('turn.citation.missing', {
+          steps,
+          sessionId,
+          reason: verdict.reason ?? '',
+        });
+      }
+    }
     const digest = claim.gated ? undefined : await this.completionDigest(sessionId);
     if (digest !== undefined && digest !== '') {
       // U2-2 VRR-Stop：与上一轮完全相同的失败签名说明 verify-repair 在原地打转，

@@ -360,6 +360,7 @@
   "chromeProcess.launch.error.1": "浏览器已在启动中",
   "chromeProcess.tailOf.result.1": "(空)",
   "circuitBreaker.execute.error.1": "熔断器 \"{arg0}\" 已开路，本次调用被拒绝（fail-closed）",
+  "citationChecker.check.reason.1": "本回合文件写类工具（{arg0}）已成功，但收尾文本没有任何可复核引用（文件路径 / file:line / 结果 id / URL），完成状态记为 unverified",
   "codeExecutorTool.executeGated.error.1": "run_code 不得调用治理/递归入口 \"{arg0}\"（请显式调用，以保留审批与台账）",
   "codeExecutorTool.handle.error.1": "run_code 执行失败（无输出）",
   "codeInterpreter.handleCall.error.1": "工具 {arg0} 失败: {arg1}",

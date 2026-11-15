@@ -197,6 +197,21 @@ export const MUTATING_TOOL_NAMES: ReadonlySet<ToolName> = new Set<ToolName>([
 ]);
 
 /**
+ * **文件写类工具**（落盘口径，`MUTATING_TOOL_NAMES` 的严格子集）。
+ *
+ * 与写类**安全**口径的区别：`MUTATING_TOOL_NAMES` 为了「plan 拦截 / safe 否决 / 串行屏障」
+ * 宁可多收，含 `shell` / `run_code` / `remember` 这类「可能写、但未必产出工作区文件」的工具；
+ * 本集合只收**确定会写工作区文件**的工具，供「必须以产物为依据」的判据使用：
+ * 变更目标解析（`MutationTargets.WRITE_TOOLS`）与结论引用检查（`CitationChecker`）。
+ * 新增落盘工具时只改这一处，两处消费者同步生效（不另立名单）。
+ */
+export const FILE_WRITE_TOOL_NAMES: ReadonlySet<ToolName> = new Set<ToolName>([
+  TOOL_NAMES.writeFile,
+  TOOL_NAMES.edit,
+  TOOL_NAMES.applyPatch,
+]);
+
+/**
  * 再派生入口（递归防护口径的**单一来源**，2026-11-01 收口）。
  *
  * 这些工具每一个都能再起真 Agent 回合（进程内递归 / 工作流 / 目标循环 / todo 计划执行 /
