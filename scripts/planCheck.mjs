@@ -2699,7 +2699,8 @@ const GATES = {
           && compactor.includes('leadingSystemMessages')
           && compactor.includes('estimateMessages(composed.messages)')
           && regression.includes('R11/L 反例回归')
-          && regression.includes('estimateMessages'),
+          && regression.includes('estimateMessages')
+          && read('src/kernel/eval/binomialBound.ts').includes('wilsonUpper'),
         detail: 'seeded 生成器 + 三属性 + head/system 分支覆盖 + 摘要预算守卫 + 固定回归',
       };
     },
@@ -3066,6 +3067,7 @@ const main = () => {
 }
 
 main();
+
 
 
 

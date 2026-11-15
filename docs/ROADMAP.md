@@ -1356,7 +1356,7 @@ headless 示例只经公开入口。
 | `m73-eval-real-backfill` | auto | 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed）+ 回执 schema + §7 实测落账 + CLI 判据 | `scripts/evalInject.mjs` + `scripts/lib/modelPortFactory.mjs` + `scripts/eval/models.json` + `tests/contract/evalInjectCli.test.ts` + `docs/RESEARCH-2026-11G.md` |
 | `m74-web-sse-surface` | auto | 宿主侧静态 UI + 起任务入口 + 内嵌 workbench（SSE/state/answers）+ 无头冒烟（含并发 409） | `examples/web/hostServer.mjs` + `examples/web/public/` + `scripts/webSseSmoke.mjs` + `tests/contract/webSseHost.test.ts` |
 | `m75-route-quality-compare` | auto | 七策略 × 12 任务质量/延迟/成本对照 + 三档 mock（可用性节律）+ 真实档探活/fail-closed + `MeteredModel` 成本计量 | `scripts/modelRouteCompare.mjs` + `scripts/eval/route-models.example.json` + `tests/contract/modelRouteCompareCli.test.ts` |
-| `m87-property-invariants` | auto | seeded 属性测试（P1/P2 500 例、P3 2,000 变异，0 违反）+ 反例修复（no-head 重建首请求摘要；前导 system 作 pinned；摘要超预算折半）+ head/system 分支覆盖 + 固定回归 | `tests/property/kernelInvariants.property.test.ts` + `tests/property/support/seededRandom.ts` + `src/kernel/context/contextCompactor.ts` + `tests/unit/compactionInvariant.test.ts` |
+| `m87-property-invariants` | auto | seeded 属性测试（P1/P2 500 例、P3 2,000 变异，0 违反）+ 反例修复（no-head 重建首请求摘要；前导 system 作 pinned；摘要超预算折半）+ head/system 分支覆盖 + 固定回归 + Wilson 上界（`BinomialBound`） | `tests/property/kernelInvariants.property.test.ts` + `tests/property/support/seededRandom.ts` + `src/kernel/context/contextCompactor.ts` + `tests/unit/compactionInvariant.test.ts` |
 | `m86-checkpoint-file-restore` | auto | checkpoint 注入 `GitWorkspaceSnapshot`：快照内文件逐字节恢复；restore 先于事件写回（失败不半回滚）；D1 测试同一次回滚里文件 + requestHash 双等价 | `tests/unit/checkpointWorkspaceRestore.test.ts` + `tests/unit/modelRequestHashReplay.test.ts` + `src/kernel/core/checkpointManager.ts` |
 | `m85-compaction-long-paragraph` | auto | 指令摘录正文扫描 4,000 字、全局按句长取 60 条；long/long-multi/long-mid 约束 0–3→29/30，mixed 58/120 不退化；长摘要会触发 over_budget（如实记录） | `src/kernel/context/compactionReconstructor.ts` + `scripts/eval/compactionFidelity.mjs` |
 | `m84-budget-policy` | auto | `BudgetPolicy`（p95×1.2、10K 取整、30K 下限）+ `--pilot` 输出建议；实测宽松预算约 2× token/步数，不自动改任务默认 | `src/kernel/eval/budgetPolicy.ts` + `scripts/eval/longTasksRun.mjs` + `tests/unit/budgetPolicy.test.ts` |
@@ -1524,6 +1524,7 @@ headless 示例只经公开入口。
 - **每轮结束（10 min）**：判据证据 + 翻状态 + CHANGELOG（若对外可见）+ 同一 commit。
 - **每月**：复核 §2 北极星；连续两轮无进展就砍范围，不延期。
 - **每个 alpha**：应用侧升一次依赖并跑全量回归，回归结果记入 §6。
+
 
 
 
