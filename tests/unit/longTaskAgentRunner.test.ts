@@ -1,0 +1,95 @@
+/**
+ * `LongTaskAgentRunner` 判据（2026-11-15，R9/M77）：长任务端到端跑批的编排语义。
+ *
+ * 用假 runner（不调模型）钉住四件事：验收/期望文件决定 ok；失败模式拆解计数正确；
+ * k 次重复与 pass@1 口径一致；agent 抛错/超时不被读成成功。
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'vitest';
+
+import { LongTaskAgentRunner } from '../../src/kernel/eval/longTaskAgentRunner.ts';
+import type { LongTaskSpec } from '../../src/kernel/eval/longTaskCatalog.ts';
+
+/** 夹具：一个 fixture 仓库 + 一个验证器（检查 out/ok.txt）。 */
+const fixtureRoot = (): { root: string; tasksDir: string; spec: LongTaskSpec } => {
+  const root = mkdtempSync(join(tmpdir(), 'omni-longtask-agent-'));
+  const tasksDir = join(root, 'tasks');
+  const repoDir = join(tasksDir, 'fixtures', 'r');
+  const verifierDir = join(tasksDir, 'verifiers');
+  mkdirSync(repoDir, { recursive: true });
+  mkdirSync(verifierDir, { recursive: true });
+  writeFileSync(join(repoDir, 'README.md'), 'fixture\n', 'utf8');
+  writeFileSync(
+    join(verifierDir, 't.mjs'),
+    "import { existsSync } from 'node:fs';\nif (!existsSync('out/ok.txt')) throw new Error('missing out/ok.txt');\nconsole.log('ok');\n",
+    'utf8',
+  );
+  return {
+    root,
+    tasksDir,
+    spec: {
+      id: 't',
+      prompt: 'write out/ok.txt',
+      repo: 'r',
+      verifyCommand: 'node verify.mjs',
+      expectedFiles: ['out/ok.txt'],
+      timeoutMs: 5_000,
+      maxTokens: 1_000,
+    },
+  };
+};
+
+test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解', async () => {
+  const { root, tasksDir, spec } = fixtureRoot();
+  try {
+    const passing = await LongTaskAgentRunner.run({
+      specs: [spec],
+      tasksDir,
+      rootDir: join(root, 'runs'),
+      agent: async (input) => {
+        mkdirSync(join(input.workspaceRoot, 'out'), { recursive: true });
+        writeFileSync(join(input.workspaceRoot, 'out', 'ok.txt'), 'ok');
+        return { exitCode: 0, timedOut: false, tokens: 10, wallMs: 5, transcript: 'done', steps: 2 };
+      },
+    });
+    assert.equal(passing.aggregate.passAt1, 1);
+    assert.equal(passing.breakdown.failed, 0);
+    assert.equal(passing.tasks[0]?.runs[0]?.tokens, 10);
+
+    const missing = await LongTaskAgentRunner.run({
+      specs: [spec],
+      tasksDir,
+      rootDir: join(root, 'runs'),
+      agent: async () => ({ exitCode: 0, timedOut: false, tokens: 7, wallMs: 5, transcript: 'did nothing' }),
+    });
+    assert.equal(missing.aggregate.passAt1, 0);
+    assert.equal(missing.breakdown.verifyFailed, 1, '验收失败应计入 verifyFailed');
+    assert.equal(missing.breakdown.missingFiles, 1, '缺期望文件应计入 missingFiles');
+
+    const thrown = await LongTaskAgentRunner.run({
+      specs: [spec],
+      tasksDir,
+      rootDir: join(root, 'runs'),
+      agent: async () => {
+        throw new Error('boom');
+      },
+    });
+    assert.equal(thrown.breakdown.nonzeroExit, 1, 'agent 抛错按非零退出计');
+
+    const timedOut = await LongTaskAgentRunner.run({
+      specs: [spec],
+      tasksDir,
+      rootDir: join(root, 'runs'),
+      k: 2,
+      agent: async () => ({ exitCode: null, timedOut: true, tokens: 0, wallMs: 5, transcript: 'timeout' }),
+    });
+    assert.equal(timedOut.aggregate.runs, 2, 'k=2 应跑两次');
+    assert.equal(timedOut.aggregate.passAt1, 0);
+    assert.equal(timedOut.breakdown.timedOut, 2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

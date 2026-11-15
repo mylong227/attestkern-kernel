@@ -322,10 +322,14 @@ export class LongTaskCatalog {
    * @returns 规范化后的文件列表；非法时为空数组。
    */
   private static expectedFilesOf(raw: unknown, errors: string[]): readonly string[] {
-    if (!Array.isArray(raw) || raw.length === 0) {
+    if (!Array.isArray(raw)) {
       errors.push(KernelTexts.get('longTaskCatalog.expectedFilesOf.text.1'));
       return [];
     }
+    // 空数组 = 纯代码修复任务（交付物由 verifyCommand 判定，没有可推导的产物文件）。
+    // 2026-11-15（R9）：此前空数组被拒，迫使 12 个代码修复任务声明 `out/selftest.json`
+    // ——而提示词从未要求该文件（只有参考解在 require 时写它），任务在规格上不可解。
+    if (raw.length === 0) return [];
     const out: string[] = [];
     for (const item of raw) {
       if (typeof item !== 'string' || item.trim() === '') {

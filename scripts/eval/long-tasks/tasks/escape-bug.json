@@ -3,9 +3,7 @@
   "prompt": "src/index.js 的 htmlEscape 应转义五个字符 & < > \" '，当前漏了引号（会被属性注入）。修复它（& 必须最先转义避免双重转义）。",
   "repo": "escape-bug",
   "verifyCommand": "node verify.mjs",
-  "expectedFiles": [
-    "out/selftest.json"
-  ],
+  "expectedFiles": [],
   "timeoutMs": 120000,
   "maxTokens": 30000
 }

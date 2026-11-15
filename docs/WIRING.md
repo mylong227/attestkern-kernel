@@ -28,8 +28,8 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,561 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：1,821 行（6 文件），`wiring:check` 的预算 ≤ 12,000 行；2026-11-14 R7 上帝类拆分后复测不变（agent/configFactory 装配体逐字搬迁）；1,210 行固定偏差（口径：totalFiles 计数对齐；2026-11-15 `SafePort` 新增后复测）。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：19,774 行，保留给 `m4-unreachable-lines` 对照（P2-7/R6：组合子收敛 −379 与精排/改写增量相抵）；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,034 行，`wiring:check` 的预算 ≤ 12,000 行；1,217 行固定偏差（口径：totalFiles 计数对齐）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
@@ -73,7 +73,7 @@
 
 ## 3. 零入边处置
 
-> 判定 = `src` 内零导入者 **且** 从全部显式公开入口（当前 336 个）不可达。每条必须在这里给出去向；
+> 判定 = `src` 内零导入者 **且** 从全部显式公开入口（当前 340 个）不可达。每条必须在这里给出去向；
 > `wiring:check` 逐条核对（文档引用的路径必须真实存在，防旧账悬空）。
 
 | 路径 | 行数 | 处置 | 依据 |
@@ -81,6 +81,7 @@
 | `src/protocols/mcp/mcpAuthFlow.ts` | 210 | **内部保留（交互式 OAuth 回环流程）** | 配置里的 `auth` 已由 `McpAuthProvider` 消费成 Authorization 头（M10）；浏览器授权码流仍需宿主显式跑 `mcp auth`，内核不自动开回调 |
 | `src/protocols/acp/index.ts` | 88 | **公开深路径（`./protocols/acp/index.js`）** | ACP 协议桶；`package.json` 已显式声明该深路径（无 curated `./acp`）。ACP 服务端由编辑器宿主直接装配，内核不自动启动；判据见 `tests/unit/acpServer.test.ts` |
 | `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | 209 | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl.resolve(import.meta.url, 'codeSandboxWorker')` 拉起；静态图看不见 `new Worker(URL)`，故零入边。判据：`tests/unit/codeInterpreter.test.ts` 真跑程序/工具桥/预算 |
+| `src/kernel/eval/longTaskAgentRunner.ts` | 209 | **内部保留（评测执行器）** | 由 `scripts/eval/longTasksRun.mjs` 经 dist 深路径动态 import；不进公开面，`eval:longtasks` 的一键入口。判据：`tests/unit/longTaskAgentRunner.test.ts` |
 | `src/omniError.ts` | 9 | **内部保留（兼容再导出）** | 实现已迁 `src/contracts/errors/omniError.ts`；应用经显式深路径 `@omniharness/kernel/omniError.js` 取 `OmniError`/`ErrorCode`（首个消费者在其 kernel 对接面），故不能删。顶层仍从契约层导出同一实现 |
 
 其余零入边都是**公开入口本身**（`src/index.ts`、`src/embed.ts`、`src/tools.ts`、`src/receipts.ts`、

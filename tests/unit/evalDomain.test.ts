@@ -108,6 +108,18 @@ test('LongTaskCatalog.validate：合法 spec 通过；坏 id / 越界路径 / �
     maxTokens: 50_000,
   });
   assert.ok(good.ok && good.spec !== undefined);
+  // 纯代码修复任务：没有可推导的产物文件（交付物由 verifyCommand 判定）。
+  const noDeliverable = LongTaskCatalog.validate({
+    id: 'task-2',
+    prompt: '修掉 off-by-one',
+    repo: 'repo-2',
+    verifyCommand: 'node verify.mjs',
+    expectedFiles: [],
+    timeoutMs: 180_000,
+    maxTokens: 50_000,
+  });
+  assert.ok(noDeliverable.ok && noDeliverable.spec !== undefined);
+  assert.equal(noDeliverable.spec.expectedFiles.length, 0);
   const bad = LongTaskCatalog.validate({
     id: 'BAD_ID',
     prompt: '',
