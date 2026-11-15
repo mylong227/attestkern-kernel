@@ -18,6 +18,7 @@ import { test } from 'vitest';
 
 import type { ModelMessage } from '../../src/index.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
+import { TokenEstimator } from '../../src/kernel/context/tokenEstimator.ts';
 
 /** 去掉全部空白字符（「不删字符级事实」的判据基线）。 */
 const stripWs = (s: string): string => s.replace(/\s+/g, '');
@@ -109,3 +110,51 @@ test('折叠保持工具轮配对并钉住前导 system', async () => {
   }
   assert.equal(pending.size, 0, '存在没有响应的 tool_calls');
 });
+
+test('R11/L 反例回归：keepRecent 覆盖全部消息时，被丢的最早用户请求进入摘要', async () => {
+  const compactor = new ContextCompactor({
+    maxTokens: 300,
+    keepRecent: 6,
+    deterministicShrink: true,
+  });
+  const messages: readonly ModelMessage[] = [
+    { role: 'user', content: `任务目标-0 342 ${'x'.repeat(900)}` },
+    { role: 'assistant', content: `答复-0 ${'y'.repeat(120)}` },
+    { role: 'user', content: `任务目标-1 371 ${'x'.repeat(900)}` },
+    { role: 'assistant', content: `答复-1 ${'y'.repeat(120)}` },
+    { role: 'user', content: `任务目标-2 120 ${'x'.repeat(900)}` },
+    { role: 'assistant', content: `答复-2 ${'y'.repeat(120)}` },
+  ];
+  const result = await compactor.compact(messages, undefined, undefined, false);
+  assert.equal(result.compacted, true, '预算 539 必须触发压缩');
+  const visible = JSON.stringify(result.messages);
+  assert.ok(visible.includes('任务目标-0'), '首个用户请求必须经摘要存活（旧实现只留占位）');
+  assert.equal(result.summary?.includes('任务目标-0'), true, '摘要字段同样保留首个请求');
+});
+
+test('R11/L P0 回归：no-head + 前导 system 时，常驻指令与首请求都保留且不超预算', async () => {
+  const compactor = new ContextCompactor({
+    maxTokens: 150,
+    keepRecent: 10,
+    deterministicShrink: true,
+  });
+  const messages: readonly ModelMessage[] = [
+    { role: 'system', content: '常驻指令：必须引用证据，不得省略。' },
+    { role: 'user', content: `任务目标-0 ${'x'.repeat(160)}` },
+    { role: 'assistant', content: `答复-0 ${'y'.repeat(80)}` },
+    { role: 'user', content: `任务目标-1 ${'x'.repeat(160)}` },
+    { role: 'assistant', content: `答复-1 ${'y'.repeat(80)}` },
+    { role: 'user', content: `任务目标-2 ${'x'.repeat(160)}` },
+    { role: 'assistant', content: `答复-2 ${'y'.repeat(80)}` },
+  ];
+  const result = await compactor.compact(messages, undefined, undefined, false);
+  assert.equal(result.compacted, true);
+  const visible = JSON.stringify(result.messages);
+  assert.equal(result.messages[0]?.role, 'system', '前导 system 必须仍在最前面');
+  assert.ok(visible.includes('常驻指令'), '常驻指令不得被丢');
+  assert.ok(visible.includes('任务目标-0'), '首个用户请求不得被丢');
+  const estimator = new TokenEstimator();
+  const estimated = estimator.estimateMessages(result.messages);
+  assert.ok(estimated <= 150, `no-head 回退不得超预算：实测 ${String(estimated)} > 150`);
+});
+

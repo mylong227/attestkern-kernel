@@ -708,16 +708,51 @@ export class ContextCompactor {
   ): CompactionResult {
     const all = this.shrink(ToolRoundSanitizer.sanitizeToolRounds(messages));
     const bounded = CompactionComposer.dropOldest(all.messages, budget, this.estimator);
+    // R11/L 属性测试反例：head 为空（keepRecent 覆盖全部消息）时，旧实现只丢最旧消息、
+    // 只留「最早 N 条已省略」占位——首个用户请求会彻底消失。修复分两步：
+    //  1. 前导 system（常驻指令）单独作为 pinned，绝不进摘要、绝不被 tail 丢弃；
+    //  2. 对被丢的 **body 前缀**做最小重建（只保首个用户请求的短摘录），再用 compose 组装，
+    //     摘要本身有界，避免「保住请求却让整段摘要超预算」。
+    const pinned = CompactionComposer.leadingSystemMessages(all.messages);
+    const body = all.messages.slice(pinned.length);
+    const keptBody = bounded.messages.slice(pinned.length);
+    const dropped = body.slice(0, Math.max(0, body.length - keptBody.length));
+    const firstUser = dropped.find((message) => message.role === 'user');
+    let preserved =
+      firstUser !== undefined
+        ? CompactionReconstructor.rebuild(
+            [{ role: 'user', content: firstUser.content.slice(0, 240) }],
+            undefined,
+          )
+        : undefined;
+    let composed =
+      preserved !== undefined
+        ? CompactionComposer.compose(preserved, keptBody, budget, pinned, this.estimator)
+        : undefined;
+    // 摘要本身也要服从预算：超预算时确定性折半，直到「摘要 + pinned + 最近消息」装得下。
+    let guard = 0;
+    while (
+      preserved !== undefined &&
+      composed !== undefined &&
+      this.estimator.estimateMessages(composed.messages) > budget &&
+      preserved.length > 40 &&
+      guard < 8
+    ) {
+      preserved = preserved.slice(0, Math.max(40, Math.floor(preserved.length / 2)));
+      composed = CompactionComposer.compose(preserved, keptBody, budget, pinned, this.estimator);
+      guard += 1;
+    }
+    const finalMessages = composed !== undefined ? composed.messages : bounded.messages;
     log.info('compaction.done', {
-      keepRecent: bounded.messages.length,
+      keepRecent: finalMessages.length - pinned.length,
       droppedMessages: bounded.dropped,
-      summaryLen: 0,
+      summaryLen: preserved?.length ?? 0,
       headWithoutConversation: head.length > 0,
     });
     return {
-      messages: bounded.messages,
+      messages: finalMessages,
       compacted: bounded.dropped > 0,
-      ...(bounded.dropped > 0 ? { summary: KernelTexts.get('contextCompactor.compactWithoutHead.summary.1', { arg0: String(bounded.dropped) }) } : {}),
+      ...(preserved !== undefined ? { summary: preserved } : {}),
       ...(all.report !== undefined ? { shrink: all.report } : {}),
     };
   }

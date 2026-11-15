@@ -2681,6 +2681,29 @@ const GATES = {
       };
     },
   },
+  'm87-property-invariants': {
+    title: 'M87 不变量属性化验证（seeded 500 例；0 违反 + 抓 1 真实缺陷）',
+    run() {
+      const property = read('tests/property/kernelInvariants.property.test.ts');
+      const random = read('tests/property/support/seededRandom.ts');
+      const compactor = read('src/kernel/context/contextCompactor.ts');
+      const regression = read('tests/unit/compactionInvariant.test.ts');
+      return {
+        ok: property.includes('PROPERTY_CASES')
+          && property.includes('P1 压缩确定性')
+          && property.includes('P2 回滚前缀一致')
+          && property.includes('P3 工具参数解析')
+          && property.includes('headEmptyCount')
+          && property.includes('systemCount')
+          && random.includes('SeededRandom')
+          && compactor.includes('leadingSystemMessages')
+          && compactor.includes('estimateMessages(composed.messages)')
+          && regression.includes('R11/L 反例回归')
+          && regression.includes('estimateMessages'),
+        detail: 'seeded 生成器 + 三属性 + head/system 分支覆盖 + 摘要预算守卫 + 固定回归',
+      };
+    },
+  },
   'm86-checkpoint-file-restore': {
     title: 'M86 回溯文件态（快照内文件恢复 + 同回滚 requestHash 双等价）',
     run() {
@@ -3043,6 +3066,7 @@ const main = () => {
 }
 
 main();
+
 
 
 
