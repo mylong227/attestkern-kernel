@@ -3,11 +3,11 @@
 > 目的：把「发布一次」从口头流程变成可执行清单。**当前唯一阻塞是 npm 凭据**（见 §0），
 > 其余步骤都已验证过。机检入口：`npm run publish:check`。
 
-## 0. 当前状态（2026-11-15 实测）
+## 0. 当前状态（2026-11-17 实测，alpha.25）
 
 | 项 | 结果 |
 | ---- | ---- |
-| 打包（tag 基线） | 从 `v0.1.0-alpha.24`（`282dd98`）干净 worktree 重建：**3.74 MB / 3,707 文件**（不含 native）；app 已 vendored alpha.24（5,343 KiB / 3,708 文件，含 native） |
+| 打包（master 基线） | `1f83503`（R12 第一批 M88–M92 + 二轮收口）实测：**3.9 MB / 3,713 文件**（`.tmp/release/omniharness-kernel-0.1.0-alpha.25.tgz`）；app 尚钉 alpha.24——**发版后需重新 vendor alpha.25**（cross:check 已提示） |
 | 安装/冒烟 | app 已安装该 vendored tgz，`kernel:check` 通过（284 源文件 / 290 导入 / integrity 一致 / 原生实载）；空目录安装（83 依赖）+ `runTask` 2 步冒烟在 alpha.20 基线实测过 |
 | publish 预检 | 在 tag `v0.1.0-alpha.24` 干净检出上：HEAD=tag、`publishConfig` 合法、版本未冲突，**仅 401**；在 master（领先 tag 14 个提交）上则同时报 HEAD≠tag |
 | 解除条件 | ① 一枚有 `@omniharness` scope publish 权限的 npm token；② 版本选择（alpha.22 = 与 app 已 vendor 一致；alpha.23 tag 已就绪，含 M77–M83，需重新 vendor app） |
