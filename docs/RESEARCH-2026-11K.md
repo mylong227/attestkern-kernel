@@ -57,7 +57,8 @@ p95 在小样本（k=1–2）上不稳；因此 `--pilot` 只给建议、不写�
 
 ### 2.3 设计
 
-- `USER_STATEMENT_SCAN_CHARS` 600 → 2,000；`MAX_USER_STATEMENT_SENTENCES` 3 → 6；
+- `USER_STATEMENT_SCAN_CHARS` 600 → 4,000；`MAX_USER_STATEMENT_SENTENCES` 3 → 6；
+  （2026-11-17 校对注：本节为实施前旧稿，落地值为 4,000——见 §6.2 与 ROADMAP M85；同批把 2.2 节口径一致化。）
 - 句子切分保持「句末 + 换行」，仍受 1,000 字总预算与去重约束；
 - `compactionFidelity` 增 `--profile long`：每轮 user 消息是 600–900 字长段落，约束句放在段尾；
   统计约束/事实保留。
@@ -162,14 +163,16 @@ p95 在小样本（k=1–2）上不稳；因此 `--pilot` 只给建议、不写�
 
 新增/扩展判据：
 
-- `tests/unit/checkpointWorkspaceRestore.test.ts`（3 条）：快照内文件逐字节恢复；快照时干净 /
-  快照后新建的文件不恢复（诚实边界）；无 snapshotter 不假装恢复；
+- `tests/unit/checkpointWorkspaceRestore.test.ts`（4 条，2026-11-17 校对注：M86 review 追加
+  「restore 失败：事件流不被写回」后为 4 条）：快照内文件逐字节恢复；快照时干净 /
+  快照后新建的文件不恢复（诚实边界）；无 snapshotter 不假装恢复；restore 失败不半回滚；
 - `tests/unit/modelRequestHashReplay.test.ts` 已扩展为**同一次回滚双等价**：注入
   `GitWorkspaceSnapshot` + `stateDir`，回滚后文件恢复为快照值，且重放请求的 `requestHash`
   与历史逐字节等价。
 
 ### 6.4 状态
 
-- 新增测试文件 2 个（预算策略 / 文件恢复），共 +6 例；
-- 全量 verify 与 review 在收口时执行；外部项（npm token、app vendor）不做。
+- 新增测试文件 2 个（预算策略 / 文件恢复），共 +6 例（后经 M86 review 增至 +7 例）；
+- 全量 verify 与 review 已在收口时执行完毕（R11 三件全部入版 alpha.24）；
+  外部项（npm token、app vendor）不做。
 

@@ -2415,13 +2415,15 @@ const GATES = {
           && readout.includes('ContextCacheReadoutStore')
           && ledger.includes('ContextCacheReadoutLedger')
           && runtime.includes('ContextCacheReadoutLedger')
-          && turnRunner.includes('contextReadoutOf')
+          && turnRunner.includes('readoutsOfTurn')
+          && turnRunner.includes('captureStepReadout')
           && agent.includes('contextCacheReadout?.record')
+          && agent.includes('recordCacheReadouts')
           && sentinel.includes('cacheReadout')
           && sentinel.includes('cache')
           && omniKernel.includes('cacheReadout: () => runtime.contextCacheReadout?.latest()')
           && unit.includes('m64-prompt-cache-evidence'),
-        detail: '契约（单槽台账）+ Runtime 装配 + TurnRunner 读数组装 + Agent 收尾记录 + 哨兵 context 分区 cache 字段（absent≠degraded）+ 判据同行',
+        detail: '契约（单槽台账）+ Runtime 装配 + TurnRunner 逐步读数捕获（M88 readoutsOfTurn）+ Agent 收尾批量冲账（recordCacheReadouts）+ 哨兵 context 分区 cache 字段（absent≠degraded）+ 判据同行',
       };
     },
   },

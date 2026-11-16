@@ -28,7 +28,7 @@ resume 时按 `toolCallId` 对账：
 | 工具 | 效果类 | 理由 |
 | --- | --- | --- |
 | `read_file` / `list_dir` / `grep` / `recall` | `pure` | 无副作用，不写日志 |
-| `write_file` / `edit_file` / `apply_patch` | `idempotent` | 同参数同内容；带幂等键 |
+| `write_file` / `edit` / `apply_patch` | `idempotent` | 同参数同内容；带幂等键 |
 | `shell` / `run_code` / 网络 / 删除 | `at_most_once` | 外部副作用不可撤销，默认不重试 |
 | 其他未知工具 | `at_most_once` | 保守 |
 

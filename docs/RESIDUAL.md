@@ -38,6 +38,7 @@
 | H6 | Web 演示的生产化 | 演示用脚本模型 + `AutoApproval` + `PassthroughSandbox`；生产宿主必须换真实模型与 fail-closed 审批/沙箱 | [examples/web/README.md](../examples/web/README.md) |
 | H7 | 行数测量口径（每文件 +1 / 测试导入者） | 属工具口径重构，会同时改变历史可比性；不是功能缺陷 | [WIRING.md §6](WIRING.md) |
 | H8 | `run_goal` / `run_workflow` 自动映射为 MCP task | 映射语义（一工具调用一 task？子任务树？）需产品裁决 | [ROADMAP.md M39](ROADMAP.md) |
+| H9 | 属性套件双 RNG 收敛（`tests/property/support/seededRandom.ts` vs `tests/property/harness.ts` 的 rng） | 两套 `int` 语义不同（max-exclusive vs inclusive）；统一属测试基建重构，会改历史可比性（2026-11-17 登记，来自 PLAN-L 校对） | [PLAN-2026-11-L.md](PLAN-2026-11-L.md) |
 
 ## 3. 明确不做（有触发条件；不是欠账）
 

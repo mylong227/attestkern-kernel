@@ -83,4 +83,6 @@ ReliabilityReports.verify(signed, trustStore);   // ok / SIGNATURE_INVALID / UNP
 
 ## 4. 未完成
 
-- 召回质量回归门禁（LongMemEval 已在 `kernel/eval`，未并入本报告）。
+- （无内核侧未完成项。）召回质量回归门禁不做的裁决见 `RESIDUAL.md` N10：
+  mock 池对 BM25 饱和无区分度，真实门禁需数据集/凭据（并入 RESIDUAL R1）。
+  （2026-11-17 校对注：本节旧表述「未并入本报告」与 N10 裁决冲突，已对齐。）

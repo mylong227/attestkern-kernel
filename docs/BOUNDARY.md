@@ -13,7 +13,7 @@ OmniHarness 是它的第一个消费者。
 | `src/compat` 清零 | ✅ 目录已删除 | `Test-Path src/compat` → False |
 | 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
-| 测试 | ✅ 356 文件 / 1603 用例全绿（契约只经公开入口；门禁变异自证 5 例）。上游 `@maturityEvidence` 判据已全部回迁：`L0-unverified` **0 件**（16 件补齐本仓判据后升 L1，历史裁决入 CHANGELOG 2026-11-08 条目） | `npm test` |
+| 测试 | ✅ 360 文件 / 1620 用例全绿（契约只经公开入口；门禁变异自证 5 例）。上游 `@maturityEvidence` 判据已全部回迁：`L0-unverified` **0 件**（16 件补齐本仓判据后升 L1，历史裁决入 CHANGELOG 2026-11-08 条目） | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
 | 公开面 ≤60 | ✅ 60 / 60（M11 用 `createOmniKernel` 换下 `AgentFactory`，未超上限） | `npm run api:check` |
@@ -31,7 +31,7 @@ OmniHarness 是它的第一个消费者。
 | 目录 | 行数（约） | 说明 |
 | ---- | ---------- | ---- |
 | `src/contracts` | 12.4K | ports / schema / errors / sdk —— 类型与端口为主 |
-| `src/kernel` | 138.8K | 主循环、上下文、工具、门禁、审计、存储、编排、组合根 |
+| `src/kernel` | 139.1K | 主循环、上下文、工具、门禁、审计、存储、编排、组合根 |
 | `src/protocols` | 12.4K | ACP / MCP / AG-UI（A2A 协议树已于 2026-11-04 删除，历史见 §迁移记录） |
 | `tests/` | — | 从应用仓库筛出的纯内核用例（无 CLI / Web 夹具） |
 | `scripts/` | — | `build.mjs`（tsc + 资产复制）、`apiSurface.mjs`（公开面门禁） |
@@ -180,7 +180,7 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 - 深路径条目是**生成产物**：应用消费变化时跑 `OMNI_APP_ROOT=… node scripts/exportsClosure.mjs`
   重新生成；手工增删无效（下次生成即对账）；
 - 逐域 barrel 化是**可选优化**（不设时间表）：某域深路径数量过阈值且语义稳定时逐域评估
-  （RESEARCH-2026-11C，底稿已归档）；
+  （RESEARCH-2026-11C，底稿随 80fc340 清理出 `docs/`，追溯：`git show 80fc340^:docs/RESEARCH-2026-11C.md`）；
 - 历史：分支迁移路径的「75 个测试文件待分流」工作项随 vendored 路径收口而消失
   （应用 tests 对内核深路径导入实测为 0，2026-11-07 全量扫描）。
 - **curated 子路径是稳定入口**（2026-11-08 补充）：`./sandbox` / `./mcp` / `./agui` /
