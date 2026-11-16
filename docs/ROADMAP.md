@@ -121,6 +121,11 @@
 | M74 SSE/Web 对接面（宿主侧最小 UI + 起任务入口 + 无头冒烟） | ✅ done | 6 h | m74-web-sse-surface |
 | M75 多模型路由质量对照（七策略 × 质量/延迟/成本） | ✅ done | 5 h | m75-route-quality-compare |
 | M87 不变量属性化验证（生成器覆盖域内 500 例 0 违反；抓 2 真实缺陷） | ✅ done | 10 h | m87-property-invariants |
+| M88 prompt cache 前缀稳定面（finalize 工具前缀保留 + tools 复用测量 + 读数逐步入账 + gapMs 分因） | ✅ done | 8 h | m88-finalize-tools-prefix, m88-tools-prefix-meter, m88-cache-readout-per-step |
+| M89 内部缓存一致性（嵌入代际保留窗 / 语义索引 LRU 续命 / 硬清 onEvict 联动） | ✅ done | 4 h | m89-embedding-keep-window, m89-semantic-lru, m89-corpus-onEvict |
+| M90 内存上界收口（磁盘嵌入镜像预算 / watcher 峰值哨兵 / race 定时器 / 单会话 soak） | ✅ done | 5 h | m90-diskcached-window, m90-watch-sentinel, m90-single-session-soak |
+| M91 文档准确度清偿（研究链账实尾部漂移 9 处 + 机检同步） | ✅ done | 3 h | m91-doc-accuracy |
+| M92 会话级前缀计量器 + 前缀稳定性实测探针（跨回合口径 + 基线数字 + 前向候选） | ✅ done | 6 h | m92-session-prefix-meter, m92-prefix-probe |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |
 | M84 预算策略（p95×1.2 + pilot；k=2：60K 62.7K tokens/solved 全越线、96K 81.3K 1/4 越线） | ✅ done | 8 h | m84-budget-policy |
@@ -1358,6 +1363,18 @@ headless 示例只经公开入口。
 | `m74-web-sse-surface` | auto | 宿主侧静态 UI + 起任务入口 + 内嵌 workbench（SSE/state/answers）+ 无头冒烟（含并发 409） | `examples/web/hostServer.mjs` + `examples/web/public/` + `scripts/webSseSmoke.mjs` + `tests/contract/webSseHost.test.ts` |
 | `m75-route-quality-compare` | auto | 七策略 × 12 任务质量/延迟/成本对照 + 三档 mock（可用性节律）+ 真实档探活/fail-closed + `MeteredModel` 成本计量 | `scripts/modelRouteCompare.mjs` + `scripts/eval/route-models.example.json` + `tests/contract/modelRouteCompareCli.test.ts` |
 | `m87-property-invariants` | auto | seeded 属性测试（P1/P2 500 例、P3 2,000 变异，0 违反）+ 反例修复（no-head 重建首请求摘要；前导 system 作 pinned；摘要超预算折半）+ head/system 分支覆盖 + 固定回归 + Wilson 上界（`BinomialBound`） | `tests/property/kernelInvariants.property.test.ts` + `tests/property/support/seededRandom.ts` + `src/kernel/context/contextCompactor.ts` + `tests/unit/compactionInvariant.test.ts` |
+| `m88-finalize-tools-prefix` | auto | `finalize` 沿用主请求 tools（lastRequestTools），模型仍调工具时两段式回退（tools:[] 重试一次，两次用量入账）；无主请求历史保持原形态 | `src/kernel/core/stepRunner.ts` + `tests/unit/stepFinalizeTools.test.ts` |
+| `m88-tools-prefix-meter` | auto | `ContextPrefixMeasureTools`（tools 相邻前缀复用率，与消息分开输出）+ `ModelContextSnapshot.toolsPrefixReuseRatio` + buildMessages 传 overhead.tools | `src/kernel/context/contextPrefixMeter.ts` + `src/kernel/core/stepContextBuilder.ts` + `src/contracts/ports/model/modelContextSnapshot.ts` + `tests/unit/contextPrefixMeter.test.ts` |
+| `m88-cache-readout-per-step` | auto | `TurnRunner` 逐步捕获（`completedRequests` 闸门防半途重复入账）+ `readoutsOfTurn` + `AgentTurnFinalizer.recordCacheReadouts` 批量冲账 + `Agent` catch 路径冲账 + `gapMs` 分因（相邻请求完成间隔） | `src/kernel/core/turnRunner.ts` + `src/kernel/core/agent.ts` + `src/kernel/core/agentTurnFinalizer.ts` + `src/kernel/core/stepRunner.ts` + `tests/unit/cacheReadoutPerStep.test.ts` |
+| `m89-embedding-keep-window` | auto | `endGeneration` 保留窗「本构建 + 上一构建」（`generation < current-2` 才清扫）+ 跨 root 交替构建互不误扫判据 | `src/kernel/context/embeddingContentCache.ts` + `tests/unit/embeddingContentCache.test.ts` |
+| `m89-semantic-lru` | auto | `SemanticIndexCache.get` 命中 delete+set 续命（LRU 口径对齐）+ 驱逐仍发生判据 | `src/kernel/context/semanticIndexCache.ts` + `tests/unit/internalCacheConsistency.test.ts` |
+| `m89-corpus-onEvict` | auto | `CorpusIndexCache.clear`（root/全量）同步通知 `onEvict`（与 sweepIdle/evict 同口径） | `src/kernel/context/corpusIndexCache.ts` + `tests/unit/internalCacheConsistency.test.ts` |
+| `m90-diskcached-window` | auto | `maxMemoryBytes`（缺省 256 MiB）超预算先落盘再淘汰最旧一半（copyWithin 原地压缩）+ 保留窗淘汰判据 | `src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts` + `tests/unit/diskCachedEmbedding.test.ts` |
+| `m90-watch-sentinel` | auto | watcher 变更路径超 `MAX_PENDING_CHANGES`(1024) 收敛空串哨兵（全量复核语义既有）+ 正常量级不受影响 | `src/kernel/context/corpusWatchRegistry.ts` + `tests/unit/internalCacheConsistency.test.ts` |
+| `m90-single-session-soak` | auto | 单会话 60 回合 resume 形态压测：吞吐线性（<25s）+ gc 后堆增长与历史同数量级 + 终态登记全释放 + 同会话可续 | `tests/stress/singleSessionSoak.stress.ts` |
+| `m91-doc-accuracy` | auto | RESEARCH-K §2.3 落地值校对注（4,000）+ §6.3/6.4 状态行 + MEMORY-GOVERNANCE §4 与 N10 对齐 + EFFECTS `edit` 实名 + RESIDUAL H9 + 归档追溯命令 | `docs/RESEARCH-2026-11K.md` + `docs/MEMORY-GOVERNANCE.md` + `docs/EFFECTS.md` + `docs/RESIDUAL.md` |
+| `m92-session-prefix-meter` | auto | `SessionPrefixMeterRegistry`（sessionId 键控 LRU 64）+ `StepContextBuilder` 注入（跨回合/续跑复用）+ 跨 StepRunner 基准继承判据 | `src/kernel/context/sessionPrefixMeterRegistry.ts` + `src/kernel/core/stepContextBuilder.ts` + `tests/unit/sessionPrefixMeter.test.ts` |
+| `m92-prefix-probe` | auto | 探针脚本（意图稳定 vs 类别切换 × tools/消息复用率 × 台账低估因子）+ RESEARCH-K §7 基线落账（切换 tools 均值 0.8422 / 最差步 0.001 / 低估 1.99×） | `scripts/eval/prefixStabilityProbe.mjs` + `docs/RESEARCH-2026-11K.md` |
 | `m86-checkpoint-file-restore` | auto | checkpoint 注入 `GitWorkspaceSnapshot`：快照内文件逐字节恢复；restore 先于事件写回（失败不半回滚）；D1 测试同一次回滚里文件 + requestHash 双等价 | `tests/unit/checkpointWorkspaceRestore.test.ts` + `tests/unit/modelRequestHashReplay.test.ts` + `src/kernel/core/checkpointManager.ts` |
 | `m85-compaction-long-paragraph` | auto | 指令摘录正文扫描 4,000 字、全局按句长取 60 条；long/long-multi/long-mid 约束 0–3→29/30，mixed 58/120 不退化；长摘要会触发 over_budget（如实记录） | `src/kernel/context/compactionReconstructor.ts` + `scripts/eval/compactionFidelity.mjs` |
 | `m84-budget-policy` | auto | `BudgetPolicy`（p95×1.2、10K 取整、30K 下限）+ `--pilot` 输出建议；实测宽松预算约 2× token/步数，不自动改任务默认 | `src/kernel/eval/budgetPolicy.ts` + `scripts/eval/longTasksRun.mjs` + `tests/unit/budgetPolicy.test.ts` |

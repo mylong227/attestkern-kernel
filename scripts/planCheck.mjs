@@ -2707,6 +2707,192 @@ const GATES = {
       };
     },
   },
+  'm88-finalize-tools-prefix': {
+    title: 'M88 finalize 兜底保留主请求工具前缀（两段式回退）',
+    run() {
+      const stepRunner = read('src/kernel/core/stepRunner.ts');
+      const unit = read('tests/unit/stepFinalizeTools.test.ts');
+      return {
+        ok: stepRunner.includes('lastRequestTools')
+          && stepRunner.includes('this.lastRequestTools = tools')
+          && stepRunner.includes('tools: [] as readonly ToolDefinition[]')
+          && unit.includes('兜底摘要沿用主请求的 tools 数组')
+          && unit.includes('无工具回退一次并拿到文本')
+          && unit.includes('lastRequestTools 缺省'),
+        detail: 'finalize 沿用 lastRequestTools + 两段式回退 + 三态判据（沿用/回退/缺省）',
+      };
+    },
+  },
+  'm88-tools-prefix-meter': {
+    title: 'M88 tools 前缀复用测量（与消息分开输出）',
+    run() {
+      const meter = read('src/kernel/context/contextPrefixMeter.ts');
+      const snapshot = read('src/contracts/ports/model/modelContextSnapshot.ts');
+      const builder = read('src/kernel/core/stepContextBuilder.ts');
+      const unit = read('tests/unit/contextPrefixMeter.test.ts');
+      return {
+        ok: meter.includes('measureTools')
+          && meter.includes('toolsRatio')
+          && snapshot.includes('toolsPrefixReuseRatio')
+          && builder.includes('this.prefixMeter.measure(messages, overhead?.tools)')
+          && unit.includes('m88-tools-prefix-meter')
+          && unit.includes('中段变更'),
+        detail: 'meter tools 面 + 快照字段 + 请求路径接线 + 五态判据',
+      };
+    },
+  },
+  'm88-cache-readout-per-step': {
+    title: 'M88 缓存读数逐步入账（闸门 + 失败冲账 + gapMs）',
+    run() {
+      const turnRunner = read('src/kernel/core/turnRunner.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      const finalizer = read('src/kernel/core/agentTurnFinalizer.ts');
+      const stepRunner = read('src/kernel/core/stepRunner.ts');
+      const unit = read('tests/unit/cacheReadoutPerStep.test.ts');
+      return {
+        ok: turnRunner.includes('captureStepReadout')
+          && turnRunner.includes('readoutsOfTurn')
+          && turnRunner.includes('completed === this.capturedRequestCount')
+          && agent.includes('recordCacheReadouts(runner.readoutsOfTurn)')
+          && agent.includes('runner !== undefined')
+          && finalizer.includes('recordCacheReadouts')
+          && stepRunner.includes('lastRequestCompletedAtMs')
+          && stepRunner.includes('completedRequestCount += 1')
+          && unit.includes('m88-cache-readout-per-step')
+          && unit.includes('recordCacheReadouts 批量冲账'),
+        detail: '逐步捕获 + 序号闸门 + 失败冲账 + gapMs 生产者 + 四态判据',
+      };
+    },
+  },
+  'm89-embedding-keep-window': {
+    title: 'M89 嵌入缓存代际保留窗（跨 root 交替不互扫）',
+    run() {
+      const cache = read('src/kernel/context/embeddingContentCache.ts');
+      const unit = read('tests/unit/embeddingContentCache.test.ts');
+      return {
+        ok: cache.includes('keepFrom = this.generation - 2')
+          && unit.includes('跨 root 交替构建互不误扫')
+          && unit.includes('两次构建未碰的向量应被清扫'),
+        detail: '保留窗公式 + 交替构建/回收边界判据',
+      };
+    },
+  },
+  'm89-semantic-lru': {
+    title: 'M89 语义索引缓存命中续命（LRU 口径对齐）',
+    run() {
+      const cache = read('src/kernel/context/semanticIndexCache.ts');
+      const unit = read('tests/unit/internalCacheConsistency.test.ts');
+      return {
+        ok: cache.includes('this.cache.delete(key);\n        this.cache.set(key, existing);')
+          && unit.includes('m89-semantic-lru')
+          && unit.includes('驱逐仍然发生'),
+        detail: '命中续命 + 续命不破坏驱逐判据',
+      };
+    },
+  },
+  'm89-corpus-onEvict': {
+    title: 'M89 语料缓存硬清联动 onEvict',
+    run() {
+      const cache = read('src/kernel/context/corpusIndexCache.ts');
+      const unit = read('tests/unit/internalCacheConsistency.test.ts');
+      return {
+        ok: cache.includes('this.onEvict?.(root);')
+          && cache.includes('for (const cachedRoot of [...this.cache.keys()])')
+          && unit.includes('m89-corpus-onEvict'),
+        detail: 'root/全量两态硬清通知 + 判据',
+      };
+    },
+  },
+  'm90-diskcached-window': {
+    title: 'M90 磁盘嵌入镜像字节预算（保留窗压缩）',
+    run() {
+      const adapter = read('src/kernel/adapters/embedding/diskCachedEmbeddingAdapter.ts');
+      const unit = read('tests/unit/diskCachedEmbedding.test.ts');
+      return {
+        ok: adapter.includes('maxMemoryBytes')
+          && adapter.includes('DEFAULT_MAX_MEMORY_BYTES = 256 * 1024 * 1024')
+          && adapter.includes('compactIfNeeded')
+          && adapter.includes('copyWithin')
+          && unit.includes('内存镜像超预算'),
+        detail: '字节预算 + 淘汰前落盘 + 原地压缩 + 判据',
+      };
+    },
+  },
+  'm90-watch-sentinel': {
+    title: 'M90 watcher 变更路径峰值哨兵',
+    run() {
+      const registry = read('src/kernel/context/corpusWatchRegistry.ts');
+      const unit = read('tests/unit/internalCacheConsistency.test.ts');
+      return {
+        ok: registry.includes('MAX_PENDING_CHANGES = 1024')
+          && registry.includes("new Set([''])")
+          && unit.includes('m89-watch-sentinel'),
+        detail: '上限哨兵（全量复核语义）+ 两态判据',
+      };
+    },
+  },
+  'm90-single-session-soak': {
+    title: 'M90 单会话超长 soak 压测',
+    run() {
+      const stress = read('tests/stress/singleSessionSoak.stress.ts');
+      return {
+        ok: stress.includes('stress.single-session-soak')
+          && stress.includes('agent.resume(SESSION, prompt)')
+          && stress.includes('O(n²)')
+          && stress.includes('runningSessionIds'),
+        detail: 'resume 长会话 + 吞吐线性 + 堆驻留 + 终态判据',
+      };
+    },
+  },
+  'm91-doc-accuracy': {
+    title: 'M91 文档准确度清偿（研究链尾部漂移 9 处）',
+    run() {
+      const k = read('docs/RESEARCH-2026-11K.md');
+      const memGov = read('docs/MEMORY-GOVERNANCE.md');
+      const effects = read('docs/EFFECTS.md');
+      const residual = read('docs/RESIDUAL.md');
+      return {
+        ok: k.includes('600 → 4,000')
+          && k.includes('2026-11-17 校对注')
+          && memGov.includes('RESIDUAL.md` N10')
+          && effects.includes('`write_file` / `edit` / `apply_patch`')
+          && residual.includes('H9')
+          && read('docs/PLAN-2026-11-L.md').includes('已实测回填'),
+        detail: 'K 落地值/状态行 + 治理冲突对齐 + 工具名 + H9 登记 + PLAN-L 回填标题',
+      };
+    },
+  },
+  'm92-session-prefix-meter': {
+    title: 'M92 会话级前缀计量器（跨回合口径）',
+    run() {
+      const registry = read('src/kernel/context/sessionPrefixMeterRegistry.ts');
+      const builder = read('src/kernel/core/stepContextBuilder.ts');
+      const unit = read('tests/unit/sessionPrefixMeter.test.ts');
+      return {
+        ok: registry.includes('MAX_SESSIONS = 64')
+          && registry.includes('meterOf')
+          && builder.includes('SessionPrefixMeterRegistry.meterOf(deps.sessionId)')
+          && unit.includes('m92-session-prefix-meter')
+          && unit.includes('跨回合首请求必须继承上一回合基准'),
+        detail: 'sessionId 键控 LRU + builder 注入 + 跨 StepRunner 基准继承判据',
+      };
+    },
+  },
+  'm92-prefix-probe': {
+    title: 'M92 前缀稳定性实测探针（基线落账）',
+    run() {
+      const probe = read('scripts/eval/prefixStabilityProbe.mjs');
+      const k = read('docs/RESEARCH-2026-11K.md');
+      return {
+        ok: probe.includes('prefixStabilityProbe')
+          && probe.includes('toolsPrefixReuseRatio')
+          && k.includes('0.8422')
+          && k.includes('1.99×')
+          && k.includes('并集效应'),
+        detail: '探针脚本 + RESEARCH-K §7 基线数字落账',
+      };
+    },
+  },
   'm86-checkpoint-file-restore': {
     title: 'M86 回溯文件态（快照内文件恢复 + 同回滚 requestHash 双等价）',
     run() {
