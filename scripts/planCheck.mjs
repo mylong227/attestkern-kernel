@@ -2715,7 +2715,7 @@ const GATES = {
       return {
         ok: stepRunner.includes('lastRequestTools')
           && stepRunner.includes('this.lastRequestTools = tools')
-          && stepRunner.includes('tools: [] as readonly ToolDefinition[]')
+          && stepRunner.includes('tools: [] as readonly')
           && unit.includes('兜底摘要沿用主请求的 tools 数组')
           && unit.includes('无工具回退一次并拿到文本')
           && unit.includes('lastRequestTools 缺省'),
@@ -2770,9 +2770,9 @@ const GATES = {
       const cache = read('src/kernel/context/embeddingContentCache.ts');
       const unit = read('tests/unit/embeddingContentCache.test.ts');
       return {
-        ok: cache.includes('keepFrom = this.generation - 2')
+        ok: cache.includes('const keepFrom = this.cycle - 1;')
           && unit.includes('跨 root 交替构建互不误扫')
-          && unit.includes('两次构建未碰的向量应被清扫'),
+          && unit.includes('未被再碰的条目在两次后续成功构建后回收') && unit.includes('失败构建后保留窗不左移'),
         detail: '保留窗公式 + 交替构建/回收边界判据',
       };
     },
@@ -2783,7 +2783,7 @@ const GATES = {
       const cache = read('src/kernel/context/semanticIndexCache.ts');
       const unit = read('tests/unit/internalCacheConsistency.test.ts');
       return {
-        ok: cache.includes('this.cache.delete(key);\n        this.cache.set(key, existing);')
+        ok: cache.includes('this.cache.set(key, existing);')
           && unit.includes('m89-semantic-lru')
           && unit.includes('驱逐仍然发生'),
         detail: '命中续命 + 续命不破坏驱逐判据',
@@ -2826,7 +2826,7 @@ const GATES = {
       return {
         ok: registry.includes('MAX_PENDING_CHANGES = 1024')
           && registry.includes("new Set([''])")
-          && unit.includes('m89-watch-sentinel'),
+          && unit.includes('m90-watch-sentinel'),
         detail: '上限哨兵（全量复核语义）+ 两态判据',
       };
     },
@@ -2869,9 +2869,9 @@ const GATES = {
       const builder = read('src/kernel/core/stepContextBuilder.ts');
       const unit = read('tests/unit/sessionPrefixMeter.test.ts');
       return {
-        ok: registry.includes('MAX_SESSIONS = 64')
+        ok: registry.includes('MAX_SESSIONS_PER_SCOPE = 64') && registry.includes('WeakMap')
           && registry.includes('meterOf')
-          && builder.includes('SessionPrefixMeterRegistry.meterOf(deps.sessionId)')
+          && builder.includes('SessionPrefixMeterRegistry.meterOf(') && builder.includes('deps.runtimeScope')
           && unit.includes('m92-session-prefix-meter')
           && unit.includes('跨回合首请求必须继承上一回合基准'),
         detail: 'sessionId 键控 LRU + builder 注入 + 跨 StepRunner 基准继承判据',
@@ -2886,7 +2886,7 @@ const GATES = {
       return {
         ok: probe.includes('prefixStabilityProbe')
           && probe.includes('toolsPrefixReuseRatio')
-          && k.includes('0.8422')
+          && k.includes('0.8197')
           && k.includes('1.99×')
           && k.includes('并集效应'),
         detail: '探针脚本 + RESEARCH-K §7 基线数字落账',

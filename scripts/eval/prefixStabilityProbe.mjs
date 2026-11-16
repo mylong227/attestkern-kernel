@@ -111,8 +111,9 @@ const nopTool = {
   handler: async (call) => ({ callId: call.id, ok: true, output: 'ok' }),
 };
 
-/** 跑一个多回合场景并从 model 事件读测量面。 */
-const runScenario = async (dist, prompts, workspaceRoot) => {
+/** 跑一个多回合场景并从 model 事件读测量面（二轮 P3-3：每场景独立 sessionId——静态
+ * 注册表下共用 id 会让切换场景的首请求基准被稳定场景尾请求种子化，场景隔离靠巧合）。 */
+const runScenario = async (dist, prompts, workspaceRoot, sessionId) => {
   const model = new ProbeModel();
   const config = dist.ConfigFactory.build({
     workspaceRoot,
@@ -125,7 +126,6 @@ const runScenario = async (dist, prompts, workspaceRoot) => {
     extraTools: [nopTool],
   });
   const agent = new dist.Agent(dist.Runtime.createRuntime(config));
-  const sessionId = 'probe-prefix';
   let lastSteps = 0;
   let turnIndex = 0;
   for (const prompt of prompts) {
@@ -191,12 +191,14 @@ const main = async () => {
       dist,
       Array.from({ length: options.turns }, () => INTENTS.files),
       workspaceRoot,
+      'probe-stable',
     );
-    // 场景 2：类别切换（files → web → exec → … 循环）。
+    // 场景 2：类别切换（files → web → exec → … 循环）；独立 sessionId 隔离基准种子。
     const switching = await runScenario(
       dist,
       Array.from({ length: options.turns }, (_v, i) => INTENTS[INTENT_ORDER[i % INTENT_ORDER.length]]),
       workspaceRoot,
+      'probe-switching',
     );
     const stableSummary = summarize(stable.readings, stable.turns);
     const switchingSummary = summarize(switching.readings, switching.turns);

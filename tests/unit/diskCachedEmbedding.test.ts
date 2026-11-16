@@ -223,3 +223,37 @@ test('DiskCachedEmbeddingAdapter: 内存镜像超预算 ⇒ 淘汰最旧一半�
   await adapter.embed(['text-19'], { role: 'document' });
   assert.strictEqual(inner.calls, callsMid, '最新保留窗内的行必须命中');
 });
+
+test('DiskCachedEmbeddingAdapter: 重启加载超预算文件 ⇒ 构造尾部即收进保留窗（M92 二轮 P2-3）', async () => {
+  const dir = cacheDir();
+  try {
+    // 第一实例用无上界预算写 20 行并落盘（模拟 alpha.24 时代的大缓存文件）。
+    const writer = new DiskCachedEmbeddingAdapter({
+      inner: new FakeEmbedding(),
+      cacheDir: dir,
+      cacheName: 'c-load',
+      maxMemoryBytes: 0,
+    });
+    const texts = Array.from({ length: 20 }, (_v, i) => `load-${String(i)}`);
+    await writer.embed(texts, { role: 'document' });
+    writer.flush();
+    // 第二实例小预算加载：构造尾部必须已压缩（entries ≤ 10 行窗）。
+    const reader = new DiskCachedEmbeddingAdapter({
+      inner: new FakeEmbedding(),
+      cacheDir: dir,
+      cacheName: 'c-load',
+      maxMemoryBytes: 160,
+    });
+    assert.ok(
+      reader.stats().entries <= 10,
+      `加载后必须立即收进预算窗（实测 ${String(reader.stats().entries)}）`,
+    );
+    assert.deepEqual(
+      await reader.embed(['load-19'], { role: 'document' }),
+      [[7, 7, 7, 7]],
+      '保留窗内最新向量仍命中',
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

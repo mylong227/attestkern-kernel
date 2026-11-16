@@ -116,8 +116,8 @@ export class TurnRunner {
   private readonly stepRunner: StepRunner;
   /** 会话记录器。 */
   private readonly recorder: SessionRecorder;
-  /** 本回合逐步捕获的缓存读数（M88 逐步入账；run 起点清空）。 */
-  private turnReadouts: readonly ContextCacheReadout[] = [];
+  /** 本回合逐步捕获的缓存读数（M88 逐步入账；run 起点清空；可变数组 + 读时快照——二轮 P3-4 消除逐步展开拷贝）。 */
+  private readonly turnReadouts: ContextCacheReadout[] = [];
   /** 已捕获读数对应的完成请求序号（捕获闸门：半途返回不得重复入账上一步读数）。 */
   private capturedRequestCount = 0;
 
@@ -129,7 +129,7 @@ export class TurnRunner {
    * （含失败路径）统一冲账进内核级台账。
    */
   public get readoutsOfTurn(): readonly ContextCacheReadout[] {
-    return this.turnReadouts;
+    return this.turnReadouts.slice();
   }
 
   /**
@@ -149,23 +149,20 @@ export class TurnRunner {
       return;
     }
     const gapMs = this.stepRunner.gapOfLastStep;
-    this.turnReadouts = [
-      ...this.turnReadouts,
-      {
-        recordedAtMs: Date.now(),
-        ...(context?.prefixReuseRatio !== undefined
-          ? { prefixReuseRatio: context.prefixReuseRatio }
-          : {}),
-        ...(context?.toolsPrefixReuseRatio !== undefined
-          ? { toolsPrefixReuseRatio: context.toolsPrefixReuseRatio }
-          : {}),
-        ...(usage?.promptTokens !== undefined ? { promptTokens: usage.promptTokens } : {}),
-        ...(usage?.cachedPromptTokens !== undefined
-          ? { cachedPromptTokens: usage.cachedPromptTokens }
-          : {}),
-        ...(gapMs !== undefined ? { gapMs } : {}),
-      },
-    ];
+    this.turnReadouts.push({
+      recordedAtMs: Date.now(),
+      ...(context?.prefixReuseRatio !== undefined
+        ? { prefixReuseRatio: context.prefixReuseRatio }
+        : {}),
+      ...(context?.toolsPrefixReuseRatio !== undefined
+        ? { toolsPrefixReuseRatio: context.toolsPrefixReuseRatio }
+        : {}),
+      ...(usage?.promptTokens !== undefined ? { promptTokens: usage.promptTokens } : {}),
+      ...(usage?.cachedPromptTokens !== undefined
+        ? { cachedPromptTokens: usage.cachedPromptTokens }
+        : {}),
+      ...(gapMs !== undefined ? { gapMs } : {}),
+    });
   }
 
   /** 步数上限。 */
@@ -259,7 +256,7 @@ export class TurnRunner {
     // 基线永不建立 ⇒ exceeded() 恒 false，整个信封是死代码；二轮自查 P0）。
     this.turnCostEnvelope?.begin();
     // M88 逐步入账：本回合读数从零捕获（TurnRunner 实例虽每回合新建，这里仍是防御性复位）。
-    this.turnReadouts = [];
+    this.turnReadouts.length = 0;
     this.capturedRequestCount = 0;
     const workflow = await this.prepareWorkflow();
     // 标记回合起点：finalText 只认本回合产出的 assistant，避免 resume 时串到历史答案（#OBS-10）。
@@ -279,7 +276,8 @@ export class TurnRunner {
     /** 本回合已发过的 nudge 类型（同一违规每回合至多提醒一次，见 P1-22）。 */
     const nudgedViolations = new Set<string>();
     // 不限步数（0/undefined/负数都按不限处理）：终止由「模型产出结论 / 预算 / 行为护栏 / 取消」决定。
-    while (!(this.maxSteps > 0) || steps < this.maxSteps) {
+    try {
+      while (!(this.maxSteps > 0) || steps < this.maxSteps) {
       // 步边界取消断言：上一步结束时按了 Stop 就不再发起下一步（不能指望模型适配器都看 signal）。
       TurnRunner.assertNotAborted(context.signal);
       const stepped = await this.stepOnce(context, steps, usageTokens);
@@ -328,12 +326,25 @@ export class TurnRunner {
       if (this.emptyStallReached(consecutiveEmpty, steps)) {
         break;
       }
+      }
+    } finally {
+      // M92 二轮 P2-5：「请求完成但步后段抛错」（工具取消/审批路径）的读数经闸门补捕获——
+      // 正常路径此处 serial 已一致（循环内已捕获）⇒ no-op；异常路径 serial 前进 ⇒ 补上。
+      this.captureStepReadout();
     }
     // #OBS-9：本回合未产出任何文本时（模型一直在调工具、或连续空响应、或失控熔断），
     // 做一次「无工具」兜底调用强制总结。否则 finalText 为 undefined，用户侧就是
     // 「转了很久没有结果」。判据是「本回合没有文本」而非退出路径——三种退出路径
     // （步数耗尽 / 空转止损 / 失控熔断）都需要兜底；正常收敛不多花这一次调用。
-    const finalText = await this.finalTextOf();
+    let finalText: string | undefined;
+    try {
+      finalText = await this.finalTextOf();
+    } finally {
+      // M92 二轮 P2-1：finalize 兜底请求（含两段式回退）的读数经闸门补捕获——
+      // finalize 完成后已写 lastContext/lastUsage/gap（completedRequests 推进）；
+      // finalize 异常（取消上抛）时已完成段同样入账。
+      this.captureStepReadout();
+    }
     // R10/A2（review P1）：兜底总结（步数耗尽 / 空转 / 失控）不经过
     // `CompletionJudge.handleClaim`，引用检查要在这里补一次：有文件写类成功 + 文本零引用
     // ⇒ unverified。只从 `not-run` 升级，不覆盖既有的 failed/gated 结论。

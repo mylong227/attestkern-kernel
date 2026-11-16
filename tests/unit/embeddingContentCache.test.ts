@@ -45,21 +45,50 @@ test('失败代际显式放弃：abortGeneration 只丢本代条目，保留上�
   );
 });
 
-test('成功代际清扫：保留窗 = 本代 + 上一构建，未被再碰的两次构建后回收', () => {
+test('成功代际清扫：保留窗 = 本轮 + 上一成功构建，未被再碰的两次构建后回收', () => {
   const cache = new EmbeddingContentCache({ maxEntries: 10 });
   cache.store('old', 'document', vec(1));
   cache.beginGeneration();
   cache.store('new', 'document', vec(2));
   cache.endGeneration();
-  // 用条目数断言（lookup 会刷新代际，不能在这里探测 'old'）。
-  assert.equal(cache.stats().entries, 2, '上一构建的向量保留一代（old+new 都在）');
-  // 第二次构建不碰 'old' ⇒ 两次构建后回收。
+  // 用条目数断言（lookup 会刷新轮次，不能在这里探测 'old'）。
+  assert.equal(cache.stats().entries, 2, 'old+new 都在保留窗');
+  // 第二次构建不碰 'old'/'new' ⇒ 仍在保留窗；第三次构建后回收。
   cache.beginGeneration();
   cache.store('newest', 'document', vec(3));
   cache.endGeneration();
-  assert.equal(cache.stats().entries, 2, 'old 被清扫（new+newest 保留）');
-  assert.equal(cache.lookup('old', 'document', 3), undefined, '两次构建未碰的向量应被清扫');
-  assert.deepEqual(cache.lookup('new', 'document', 3), vec(2), '上次构建碰过的向量仍在保留窗内');
+  assert.equal(cache.stats().entries, 3, 'old/new/newest 都在保留窗（轮次只在成功构建后推进）');
+  cache.beginGeneration();
+  cache.endGeneration();
+  assert.equal(cache.stats().entries, 1, '未被再碰的条目在两次后续成功构建后回收（只剩 newest）');
+  assert.equal(cache.lookup('old', 'document', 3), undefined, 'old 被清扫');
+  assert.equal(cache.lookup('new', 'document', 3), undefined, 'new 被清扫');
+  assert.deepEqual(cache.lookup('newest', 'document', 3), vec(3), '最新构建的向量保留');
+});
+
+test('失败构建后保留窗不左移（M92 二轮 P2-2）：上一代命中续用不被 abort 误删', () => {
+  const cache = new EmbeddingContentCache({ maxEntries: 10 });
+  // root A 构建成功。
+  cache.beginGeneration();
+  cache.store('doc-a', 'document', vec(1));
+  cache.endGeneration();
+  // root B 构建失败：abort 只回收本轮写入，轮次不推进。
+  cache.beginGeneration();
+  cache.store('half-written', 'document', vec(2));
+  cache.abortGeneration();
+  assert.deepEqual(cache.lookup('doc-a', 'document', 3), vec(1), '失败构建不得清上一代向量');
+  assert.equal(cache.lookup('half-written', 'document', 3), undefined, '失败代写入必须被回收');
+  // B 重试成功：A 的向量必须仍在保留窗（不因失败空转而左移被扫）。
+  cache.beginGeneration();
+  cache.store('doc-b', 'document', vec(3));
+  cache.endGeneration();
+  assert.deepEqual(cache.lookup('doc-a', 'document', 3), vec(1), '失败+重试后 A 的向量必须存活');
+  assert.deepEqual(cache.lookup('doc-b', 'document', 3), vec(3));
+  // A 再构建（重触 doc-a，不碰 doc-b）⇒ doc-b 仍保留。
+  cache.beginGeneration();
+  cache.store('doc-a', 'document', vec(1));
+  cache.endGeneration();
+  assert.deepEqual(cache.lookup('doc-b', 'document', 3), vec(3), '交替判据在失败序列后仍成立');
 });
 
 test('跨 root 交替构建互不误扫（M89 保留窗）：A/B 交替各保留自己的向量', () => {

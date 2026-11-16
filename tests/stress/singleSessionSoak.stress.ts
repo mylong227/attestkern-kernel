@@ -102,7 +102,7 @@ test('stress.single-session-soak：单会话 60 回合（含工具步），吞�
       growth < Math.max(64 * 1024 * 1024, historyChars * 64),
       `堆增长 ${String(Math.round(growth / 1024 / 1024))}MB 相对历史 ${String(Math.round(historyChars / 1024))}KB 异常`,
     );
-    // C. 终态干净：登记释放、历史可读、同会话可继续。
+    // C. 终态干净：登记释放、历史可读、同会话可继续（runTask 带既有 sessionId = 追加回合）。
     assert.equal(agent.runningSessionIds().length, 0, '会话收尾必须释放登记');
     assert.ok(
       events.length > TURNS * 2,

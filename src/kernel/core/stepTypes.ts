@@ -52,6 +52,11 @@ export interface StepRunnerDeps {
   readonly recorder: SessionRecorder;
   /** 会话 id（透传给门禁与工具上下文）。 */
   readonly sessionId: string;
+  /**
+   * 前缀计量器作用域（M92，可选）：runtime 组合根对象——同进程多 Runtime 实例的计量器
+   * 互相隔离（WeakMap 外层键）。缺省归入共享桶（直接构造 StepRunner 的测试装配）。
+   */
+  readonly runtimeScope?: object | undefined;
   /** 上下文压缩器（可选）：超预算时折叠较早历史。 */
   readonly compactor?: ContextCompactor | undefined;
   /**

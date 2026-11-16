@@ -147,7 +147,7 @@ test('m89-corpus-onEvict: clear() 全量清空逐 root 通知 onEvict', async ()
   assert.ok(evicted.includes(rootA) && evicted.includes(rootB));
 });
 
-test('m89-watch-sentinel: 变更路径超上限收敛为哨兵（瞬时峰值不再无界）', () => {
+test('m90-watch-sentinel: 变更路径超上限收敛为哨兵（瞬时峰值不再无界）', () => {
   const registry = new CorpusWatchRegistry(false);
   const root = '/ws-sentinel';
   // 超过 MAX_PENDING_CHANGES 条后：集合收敛为空串哨兵（读取方全量复核），不再增长。
@@ -166,7 +166,7 @@ test('m89-watch-sentinel: 变更路径超上限收敛为哨兵（瞬时峰值不
   assert.ok(paths !== undefined && paths.size === 1, '清哨兵后恢复正常路径收集');
 });
 
-test('m89-watch-sentinel: 正常量级下路径收集不受影响', () => {
+test('m90-watch-sentinel: 正常量级下路径收集不受影响', () => {
   const registry = new CorpusWatchRegistry(false);
   const root = '/ws-normal';
   for (let i = 0; i < 8; i += 1) {

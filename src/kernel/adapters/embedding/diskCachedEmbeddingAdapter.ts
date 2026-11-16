@@ -152,6 +152,10 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     this.keysPath = `${prefix}.keys`;
     this.vectorsPath = `${prefix}.f32`;
     this.load();
+    // M92 二轮 P2-3：load 是全量读盘——旧缓存文件可远超预算（alpha.24 前 flush 无上限），
+    // 预算只在 append 路径生效会让重启加载即超预算。构造尾部立即收进保留窗
+    //（flush 是 no-op：刚 load 完 pending=0，磁盘全量不受影响）。
+    this.compactIfNeeded();
   }
 
   /** 解析出的模型身份（键的组成部分，键不含它会导致跨模型静默错答案）。 */

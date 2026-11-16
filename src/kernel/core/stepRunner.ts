@@ -259,11 +259,19 @@ export class StepRunner {
       // `requestHash` 会让消费方无法区分「本步请求」与「兜底摘要请求」（R10 review P1）。
       // 因此这里不留 `requestHash`；`requestHash` 的语义固定为「本步首个主请求」。
       log.info('step.finalize', { messageCount: messages.length });
+      // M92 二轮 P2-1：兜底请求同样进读数 Σ——发起时算间隔（与 requestModel 同型），
+      // 完成后写 lastContext/lastUsage（两段式两段用量合并），`TurnRunner` 的捕获闸门
+      // 按 `completedRequests` 推进补捕获（跑满步数/空转止损/失控熔断的回合不再偏样）。
+      this.lastStepGapMs =
+        this.lastRequestCompletedAtMs === undefined
+          ? undefined
+          : Date.now() - this.lastRequestCompletedAtMs;
       const stream = this.deps.model.stream;
       let output =
         stream !== undefined
           ? await stream.call(this.deps.model, request, { onText: () => {} })
           : await this.deps.model.generate(request);
+      let usageTotal = output.usage;
       if (output.usage !== undefined) {
         this.deps.recorder.usage(output.usage, this.deps.model.name, undefined, undefined);
       }
@@ -274,11 +282,17 @@ export class StepRunner {
         output.toolCalls !== undefined &&
         output.toolCalls.length > 0
       ) {
+        // P3-5：第一段的违规工具调用留痕（此前静默丢弃，排障看不到「模型曾试图调工具」）。
+        log.warn('step.finalize.tool_call_fallback', {
+          toolCalls: output.toolCalls.length,
+          names: output.toolCalls.map((call) => call.name).join(','),
+        });
         const fallback = { ...request, tools: [] as readonly ToolDefinition[] };
         output =
           stream !== undefined
             ? await stream.call(this.deps.model, fallback, { onText: () => {} })
             : await this.deps.model.generate(fallback);
+        usageTotal = StepRunner.mergeUsage(usageTotal, output.usage);
         if (output.usage !== undefined) {
           this.deps.recorder.usage(output.usage, this.deps.model.name, undefined, undefined);
         }
@@ -287,6 +301,9 @@ export class StepRunner {
       // 兜底请求同样是真实模型调用：完成时刻更新为下一间隔的基准（M88 gapMs）。
       this.lastRequestCompletedAtMs = Date.now();
       this.completedRequestCount += 1;
+      // M92 二轮 P2-1：兜底读数入账的数据面——lastContext/lastUsage 此前只有主请求写。
+      this.lastContext = this.snapshotOf(messages, tools);
+      this.lastUsage = usageTotal;
       if (text === undefined || text.trim() === '') return undefined;
       this.deps.recorder.assistant(text, output.reasoning, output.reasoningSignature);
       return text;

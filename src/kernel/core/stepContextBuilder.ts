@@ -33,6 +33,8 @@ import { ArrayAt } from '../util/arrayAt.ts';
 export class StepContextBuilder {
   /** 工具 schema 的软 token 预算（超出时非恒可见工具降为 deferred，可经 tool_search 找回）。 */
   private static readonly TOOL_SCHEMA_BUDGET_TOKENS = 12_000;
+  /** 无 runtimeScope 时的共享计量器桶（直接构造 StepRunner 的测试装配）。 */
+  private static readonly DEFAULT_SCOPE: object = {};
   /** 消息投影器：把事件日志按角色投影为模型消息列表（注入额外 system 片段）。 */
   private readonly assembler: ContextAssembler;
   /**
@@ -63,10 +65,14 @@ export class StepContextBuilder {
    *   workspaceRoot / repoMapEnabled / embedding / projectInstructionsEnabled）。
    */
   public constructor(private readonly deps: StepRunnerDeps) {
-    // M92：计量器按会话注册（跨回合/跨 StepRunner 复用同一实例）——「相邻请求」口径才真正
-    // 覆盖 provider 缓存的主要命中面（跨回合）。旧实现每回合新建 ⇒ 每回合首请求无基准，
-    // 跨回合复用率从未被测量（scripts/eval/prefixStabilityProbe.mjs 实测证据）。
-    this.prefixMeter = SessionPrefixMeterRegistry.meterOf(deps.sessionId);
+    // M92：计量器按 (runtime 作用域, sessionId) 注册（跨回合/跨 StepRunner 复用同一实例）——
+    // 「相邻请求」口径才真正覆盖 provider 缓存的主要命中面（跨回合）。旧实现每回合新建
+    // ⇒ 每回合首请求无基准，跨回合复用率从未被测量（探针实测证据）。二轮 review：
+    // WeakMap 作用域键隔离同进程多 Runtime；缺省共享桶容纳直接构造的测试装配。
+    this.prefixMeter = SessionPrefixMeterRegistry.meterOf(
+      deps.runtimeScope ?? StepContextBuilder.DEFAULT_SCOPE,
+      deps.sessionId,
+    );
     this.assembler = new ContextAssembler(
       deps.fragments,
       deps.attachmentRoot,

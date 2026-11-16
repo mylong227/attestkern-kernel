@@ -134,6 +134,8 @@ export class AgentStepAssembler {
       supervisor: deps.runtime.supervisor,
       recorder,
       sessionId: recorder.sessionId(),
+      // M92：前缀计量器作用域 = runtime 组合根（同进程多 Runtime 隔离；WeakMap 自动回收）。
+      runtimeScope: deps.runtime,
       compactor,
       calibrator: deps.calibration,
       // M45 校准自主性观测口 + M47 共形证据源：enabled 时由组合根装配（同一实例）。

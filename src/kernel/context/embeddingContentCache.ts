@@ -58,12 +58,14 @@ export class EmbeddingContentCache {
    */
   public static readonly DEFAULT_MAX_ENTRIES = 8192;
 
-  /** 条目：向量 + 最近一次被使用的代际号。 */
-  private readonly entries = new Map<string, { vector: Embedding; generation: number }>();
+  /** 条目：向量 + 最近一次被使用的成功构建轮次。 */
+  private readonly entries = new Map<string, { vector: Embedding; cycle: number }>();
   /** 条目上限（≤0 视为无上限，仅测试/特殊装配使用）。 */
   private readonly maxEntries: number;
-  /** 当前代际（每次 `beginGeneration` 递增）。 */
-  private generation = 1;
+  /** 当前成功构建轮次（`endGeneration` 成功后 +1；**失败不推进**——保留窗不左移）。 */
+  private cycle = 0;
+  /** 本轮（begin 至 end/abort 之间）写入的键（abort 只回收这批——上一代的命中续用不被误删）。 */
+  private readonly currentWrites = new Set<string>();
   /** 命中次数（观测用，单调递增，不随清扫回退）。 */
   private hits = 0;
   /** 未命中次数（= 真实调用模型的文本条数；观测用，单调递增）。 */
@@ -93,7 +95,7 @@ export class EmbeddingContentCache {
       this.misses += 1;
       return undefined;
     }
-    entry.generation = this.generation;
+    entry.cycle = this.cycle;
     // LRU 续命（Map 插入序；淘汰只影响命中率）。
     this.entries.delete(key);
     this.entries.set(key, entry);
@@ -113,8 +115,9 @@ export class EmbeddingContentCache {
     this.entries.delete(key);
     this.entries.set(key, {
       vector,
-      generation: this.generation,
+      cycle: this.cycle,
     });
+    this.currentWrites.add(key);
     if (this.maxEntries > 0) {
       while (this.entries.size > this.maxEntries) {
         const oldest = this.entries.keys().next();
@@ -124,51 +127,54 @@ export class EmbeddingContentCache {
     }
   }
 
-  /** 开始新一代（构建前调用）：此后被查到/写入的条目才算「本次构建用过」。
+  /** 开始新一轮构建（构建前调用）：重置本代写入跟踪（此后 store 的键由 abort 精确回收）。
    * @returns 无返回值。
    */
   public beginGeneration(): void {
-    this.generation += 1;
+    this.currentWrites.clear();
   }
 
-  /** 结束一代（**构建成功后**调用）：保留窗 = 本代 + 上一构建的条目，更早的清扫。
+  /** 结束一轮（**构建成功后**调用）：保留窗 = 本轮 + 上一成功构建的条目，更早的清扫。
    *
    * 为什么只在成功后清扫：构建失败（模型离线/维度不符抛错）时只写入了部分条目，
-   * 此时清扫会把上一代的可用向量一并丢掉，下次重试要从零开始嵌入。
+   * 此时清扫会把上一轮的可用向量一并丢掉，下次重试要从零开始嵌入。
    *
    * M89 保留窗（原为「只保留本代」）：`SemanticIndexCache` 一个实例服务多 workspace root，
    * A root 的构建会把 B root 上一次构建的全部文档向量扫掉 ⇒ B 下次重建整仓重嵌入
-   * （嵌入是分钟级成本）。保留一代即可让交替构建互不误伤；未被再碰的条目在两次
-   * 构建后照常回收，总量仍受 `maxEntries` LRU 上界约束。
+   * （嵌入是分钟级成本）。保留一窗即可让交替构建互不误伤；未被再碰的条目在其后
+   * **两次成功构建**内回收，总量仍受 `maxEntries` LRU 上界约束。
+   *
+   * M92 二轮（cycle 语义替换原双步进 generation）：轮次只在**成功**构建后推进——
+   * 失败构建（abort）不再让计数空转，交替/失败混合序列下保留窗不左移。
    * @returns 无返回值。
    */
   public endGeneration(): void {
-    // 代际每构建推进 2（begin +1、end +1）：构建 k 的条目 stamp = 2k。保留窗
-    // 「本构建 + 上一构建」= 删除 generation < current-2（即更早构建的条目回收）。
-    const keepFrom = this.generation - 2;
+    // 保留窗「本轮 + 上一成功构建」：清扫 cycle < 当前-1（本轮条目 stamp = 当前）。
+    const keepFrom = this.cycle - 1;
     for (const [key, entry] of [...this.entries]) {
-      if (entry.generation < keepFrom) {
+      if (entry.cycle < keepFrom) {
         this.entries.delete(key);
       }
     }
-    this.generation += 1;
+    this.cycle += 1;
+    this.currentWrites.clear();
   }
 
   /**
-   * 放弃当前代际（**构建失败时调用**）：丢弃本代写入的全部条目并递增代际。
+   * 放弃本轮（**构建失败时调用**）：只回收**本轮写入**的条目，轮次不推进。
    *
-   * 为什么必须显式放弃：旧实现只在成功路径 `endGeneration`，失败时已写入的部分向量
-   * 保留 `generation === 当前代`，只有「之后有一次成功构建」才会被清扫 ⇒ 持续失败
-   * （模型离线/维度不符）时每代都留下整批无人清扫的向量。
+   * 为什么只删写入键、不动轮次（M92 二轮 P2-2）：旧实现按「stamp === 当前代」删——
+   * 构建期间被 lookup 命中续用的上一代向量会被重盖章成当前代，连带误删；且失败让
+   * 代数空转一格，重试成功后保留窗整体左移，交替构建的「不互扫」承诺失效。
+   * 写入键跟踪让 abort 精确回收「本代写入」，上一代命中续用与保留窗序列都不受影响；
+   * 持续失败也不会留无人清扫的向量（写入键每轮重置）。
    * @returns 无返回值。
    */
   public abortGeneration(): void {
-    for (const [key, entry] of [...this.entries]) {
-      if (entry.generation === this.generation) {
-        this.entries.delete(key);
-      }
+    for (const key of this.currentWrites) {
+      this.entries.delete(key);
     }
-    this.generation += 1;
+    this.currentWrites.clear();
   }
 
   /** 清空（`SemanticIndexCache.clear(root)` 时一并调用，保持两类缓存一致）。

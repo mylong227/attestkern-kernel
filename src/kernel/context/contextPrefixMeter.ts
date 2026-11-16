@@ -100,15 +100,26 @@ export class ContextPrefixMeter {
 
   /**
    * 取单条消息的 JSON 片段（同一对象只序列化一次）。
+   *
+   * M92 二轮 review：**剥离 `images` / `files` 字段**——它们的 base64 体量可达单张数 MB，
+   * 计量器按会话常驻（`SessionPrefixMeterRegistry`），64 会话 × 多模态消息会造成数百 MB
+   * 级驻留（与 M90「所有缓存有上界」纪律冲突）。前缀比对只需文本面：剥离后复用率是
+   * 「文本面前缀复用」代理指标（多模态体的稳定性本就由 base64 逐字节决定，文本面变化
+   * 是唯一可归因的本机信号）。口径注记：与真实请求字节的对应在多模态消息处不逐字节，
+   * 纯文本会话不受影响。
    * @param message 单条模型消息。
-   * @returns `JSON.stringify(message)`。
+   * @returns 剥离多模态负载后的 `JSON.stringify(message)`。
    */
   private serialize(message: ModelMessage): string {
     const cached = this.serialized.get(message);
     if (cached !== undefined) {
       return cached;
     }
-    const json = JSON.stringify(message);
+    const { images: _images, files: _files, ...textOnly } = message as ModelMessage & {
+      images?: unknown;
+      files?: unknown;
+    };
+    const json = JSON.stringify(textOnly);
     this.serialized.set(message, json);
     return json;
   }
