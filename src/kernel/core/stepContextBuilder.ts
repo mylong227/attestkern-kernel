@@ -4,6 +4,7 @@ import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import { ContextAssembler } from '../context/contextAssembler.ts';
 import { ContextShapers } from '../context/contextShapers.ts';
 import { ContextPrefixMeter } from '../context/contextPrefixMeter.ts';
+import { SessionPrefixMeterRegistry } from '../context/sessionPrefixMeterRegistry.ts';
 import { RepoMapInjector } from '../context/repoMapInjector.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import { TaskQueryDeriver } from '../context/taskQueryDeriver.ts';
@@ -41,8 +42,8 @@ export class StepContextBuilder {
   private compactionState: CompactionState | undefined;
   /** 是否已尝试从事件日志恢复压缩游标（懒恢复，只做一次）。 */
   private stateRestored = false;
-  /** 相邻请求前缀复用率测量器（只测、只记，不改消息）。 */
-  private readonly prefixMeter = new ContextPrefixMeter();
+  /** 相邻请求前缀复用率测量器（M92 起会话级：跨回合复用同一实例，见 SessionPrefixMeterRegistry）。 */
+  private readonly prefixMeter: ContextPrefixMeter;
   /** repo-map 注入器（查询推导 / 任务形状闸 / 混合检索 / 降档）。 */
   private readonly repoMap: RepoMapInjector;
   /** 核心运维开关。 */
@@ -62,6 +63,10 @@ export class StepContextBuilder {
    *   workspaceRoot / repoMapEnabled / embedding / projectInstructionsEnabled）。
    */
   public constructor(private readonly deps: StepRunnerDeps) {
+    // M92：计量器按会话注册（跨回合/跨 StepRunner 复用同一实例）——「相邻请求」口径才真正
+    // 覆盖 provider 缓存的主要命中面（跨回合）。旧实现每回合新建 ⇒ 每回合首请求无基准，
+    // 跨回合复用率从未被测量（scripts/eval/prefixStabilityProbe.mjs 实测证据）。
+    this.prefixMeter = SessionPrefixMeterRegistry.meterOf(deps.sessionId);
     this.assembler = new ContextAssembler(
       deps.fragments,
       deps.attachmentRoot,
