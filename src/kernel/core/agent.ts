@@ -505,11 +505,13 @@ export class Agent implements AgentPort {
      * finally 统一走 `sessions.finish` 收尾（open 自身也已做成事务式，见 `AgentSessionRuntime`）。
      */
     let opened: ReturnType<AgentSessionRuntime['open']> | undefined;
+    // M88 逐步入账：回合失败（catch）也要冲账已完成步骤的读数——runner 声明提到 try 外。
+    let runner: TurnRunner | undefined;
     try {
       opened = this.sessions.open(input.sessionId, input.recorder, input.eventLog);
       // 信息保全：本回合的历史文档不参与检索索引淘汰（会话结束才释放）。
       this.runtime.retrieval.retainSession?.(input.sessionId);
-      const runner = this.buildTurnRunner(
+      runner = this.buildTurnRunner(
         input.recorder,
         opened.entry.cancel,
         opened.entry.persister,
@@ -542,14 +544,18 @@ export class Agent implements AgentPort {
           ? { delegationRevocations: this.runtime.config.delegationRevocations }
           : {}),
       });
-      // M64/M65：读数入账 + 缓存守卫判定收进回合收尾协作者
-      // （截断/预算熔断的正常返回同样记录——观测面不做成功偏采样）。
-      this.finalizer.recordCacheReadout(runner.contextReadoutOf);
+      // M64/M65/M88：读数入账 + 缓存守卫判定收进回合收尾协作者。
+      // M88 逐步入账：本回合**全部**请求的读数进 Σ（旧口径只记最后一步）。
+      this.finalizer.recordCacheReadouts(runner.readoutsOfTurn);
     } catch (error) {
       // 回合失败必须留痕（语义见 AgentTurnFinalizer.noteTurnFailure）；异常本身仍按原语义向上抛。
       // open 之前的失败没有取消令牌，也就没有「回合」可留痕。
       if (opened !== undefined) {
         AgentTurnFinalizer.noteTurnFailure(input.sessionId, input.recorder, opened.entry.cancel, error);
+      }
+      // M88 逐步入账：失败回合已完成步骤的读数同样冲账（观测面不做成功偏采样）。
+      if (runner !== undefined) {
+        this.finalizer.recordCacheReadouts(runner.readoutsOfTurn);
       }
       throw error;
     } finally {

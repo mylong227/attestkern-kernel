@@ -68,6 +68,12 @@ export class StepRunner {
    * （同字节 ⇒ 前缀逐字节连续），模型仍试图调工具时按原口径回退一次（见 `finalize`）。
    */
   private lastRequestTools: readonly ToolDefinition[] | undefined;
+  /** 上一条请求完成时刻（M88 gapMs 分因面：本步请求发起时据此算间隔）。 */
+  private lastRequestCompletedAtMs: number | undefined;
+  /** 本步请求发起时距上一条请求完成的间隔（首条请求为 undefined；随读数落分因面）。 */
+  private lastStepGapMs: number | undefined;
+  /** 本实例累计完成的模型请求数（M88 逐步入账的捕获闸门：预算熔断等半途路径不误捕获旧读数）。 */
+  private completedRequestCount = 0;
   /** 本步实际使用的模型名（fallback 时可能不同于主模型；LR-04）。 */
   private lastModelName: string;
 
@@ -89,6 +95,23 @@ export class StepRunner {
   /** 最近一步的工具结果（LoopGuard 冗余取回检测；无工具步为空数组）。 */
   public get toolResultsOfLastStep(): readonly LoopResultObservation[] {
     return this.lastToolResults;
+  }
+
+  /**
+   * 本步请求发起时距上一条请求完成的间隔（M88 gapMs 分因面；首条请求为 undefined）。
+   * 读数（`ContextCacheReadout.gapMs`）与 `CacheHitRateWatch` 的 TTL 归因读它。
+   */
+  public get gapOfLastStep(): number | undefined {
+    return this.lastStepGapMs;
+  }
+
+  /**
+   * 本实例累计完成的模型请求数（M88 逐步入账的捕获闸门）：主请求完成 +1（续写/恢复算一次），
+   * 兜底摘要完成 +1。`TurnRunner` 据此判断「本步是否真的发过请求」——预算熔断等半途
+   * 返回不能拿上一步的读数重复入账。
+   */
+  public get completedRequests(): number {
+    return this.completedRequestCount;
   }
 
   /**
@@ -261,6 +284,9 @@ export class StepRunner {
         }
       }
       const text = output.text;
+      // 兜底请求同样是真实模型调用：完成时刻更新为下一间隔的基准（M88 gapMs）。
+      this.lastRequestCompletedAtMs = Date.now();
+      this.completedRequestCount += 1;
       if (text === undefined || text.trim() === '') return undefined;
       this.deps.recorder.assistant(text, output.reasoning, output.reasoningSignature);
       return text;
@@ -303,6 +329,13 @@ export class StepRunner {
       this.toolExecutor.poisonToolNotices(),
     );
     this.lastContext = this.snapshotOf(messages, tools);
+    // M88 gapMs 分因面：本步请求发起时距上一条请求完成的间隔（首条请求无基准 ⇒ undefined，
+    // 与「0 间隔」语义分开）。provider 缓存 TTL 归因（`CacheMissAttributionAnalyst`）此前
+    // 因无生产者恒不可达，这是它的第一个数据源。
+    this.lastStepGapMs =
+      this.lastRequestCompletedAtMs === undefined
+        ? undefined
+        : Date.now() - this.lastRequestCompletedAtMs;
     let output = await this.invokeWithRecovery(messages, tools);
     // CTX-02（2026-10-21）：首次请求的 usage 与 `lastContext` 同源，喂给校准器。
     // 续写/回退后的多次调用**不重复喂**（merged usage 的 promptTokens 会累加，
@@ -352,6 +385,10 @@ export class StepRunner {
       this.deps.recorder.system(HarnessTexts.runtime('outputTruncatedExhausted'));
       output = { ...output, toolCalls: undefined };
     }
+    // M88 gapMs：主请求（含续写/恢复）完成，作为下一间隔的基准。失败路径不更新——
+    // 失败的请求没有完成，下一次成功请求的间隔从上一条**完成**的请求起算。
+    this.lastRequestCompletedAtMs = Date.now();
+    this.completedRequestCount += 1;
     return {
       ...output,
       ...(text !== undefined ? { text } : {}),
@@ -557,7 +594,13 @@ export class StepRunner {
     // 前缀复用率随快照一起落日志：它是"缓存为什么没命中"在**本机可控面**上的唯一信号
     // （容量面板的分因读它）。首次请求没有基准 ⇒ 字段缺省，读取侧必须把"未知"与"0"分开。
     const reuse = this.contextBuilder.prefixReuseRatioOfLastBuild;
-    return reuse === undefined ? snapshot : { ...snapshot, prefixReuseRatio: reuse };
+    const toolsReuse = this.contextBuilder.toolsPrefixReuseRatioOfLastBuild;
+    if (reuse === undefined && toolsReuse === undefined) return snapshot;
+    return {
+      ...snapshot,
+      ...(reuse !== undefined ? { prefixReuseRatio: reuse } : {}),
+      ...(toolsReuse !== undefined ? { toolsPrefixReuseRatio: toolsReuse } : {}),
+    };
   }
 
   /**

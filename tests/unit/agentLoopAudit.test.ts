@@ -26,6 +26,7 @@ import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { ToolHookRunner } from '../../src/kernel/core/toolHookRunner.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelPort, ModelOutput, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ApprovalPort } from '../../src/contracts/ports/runtime/approval.ts';
@@ -75,10 +76,16 @@ const recorderFor = (sid: string): SessionRecorder => {
 }
 
 /** 恒返回空输出的模型（既无 text 也无 toolCalls）。 */
+// M88 起兜底摘要请求沿用主请求的 tools（保 provider 前缀缓存），不能再按 tools.length 判别；
+// 改按「末条 user 消息是兜底交接指令」判别。
 const emptyModel: ModelPort = {
   name: 'empty',
-  generate: async (req: ModelRequest): Promise<ModelOutput> =>
-    req.tools.length === 0 ? { text: '【兜底总结】' } : {},
+  generate: async (req: ModelRequest): Promise<ModelOutput> => {
+    const last = req.messages[req.messages.length - 1];
+    return last?.role === 'user' && last.content === HarnessTexts.runtime('finalizeHandoffPrompt')
+      ? { text: '【兜底总结】' }
+      : {};
+  },
 };
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -184,7 +184,9 @@ export class StepContextBuilder {
     // 动态段合并为**一条** system 尾消息：repo-map / 检索供给 / 延迟工具清单若各占一条，
     // 会让“上一条请求的尾部”有多个可变元素，前缀复用判据/真实缓存都多断几次。
     this.appendDynamicTail(messages, repoMap, retrievalText, overhead?.tools !== undefined, notices);
-    this.prefixMeter.measure(messages);
+    // M88：tools 也进前缀测量（provider 前缀以 tools 开头——tools 抖动会让消息复用率
+    // 照样报高值而 provider 真实命中坍塌，旧口径看不见这类失效）。
+    this.prefixMeter.measure(messages, overhead?.tools);
     return messages;
   }
 
@@ -280,6 +282,15 @@ export class StepContextBuilder {
    */
   public get prefixReuseRatioOfLastBuild(): number | undefined {
     return this.prefixMeter.ratio;
+  }
+
+  /**
+   * 最近一次组装的 tools 前缀复用率（M88）：`prefixReuseRatioOfLastBuild` 的 tools 侧孪生信号。
+   * **只读**：不改任何行为，读取方拿不到就是"没测到"，不得当成 0。
+   * @returns 复用率；tools 未参与测量（首次请求/未带 tools）时为 undefined。
+   */
+  public get toolsPrefixReuseRatioOfLastBuild(): number | undefined {
+    return this.prefixMeter.toolsRatio;
   }
 
   /**

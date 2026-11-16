@@ -116,26 +116,56 @@ export class TurnRunner {
   private readonly stepRunner: StepRunner;
   /** 会话记录器。 */
   private readonly recorder: SessionRecorder;
+  /** 本回合逐步捕获的缓存读数（M88 逐步入账；run 起点清空）。 */
+  private turnReadouts: readonly ContextCacheReadout[] = [];
+  /** 已捕获读数对应的完成请求序号（捕获闸门：半途返回不得重复入账上一步读数）。 */
+  private capturedRequestCount = 0;
 
   /**
-   * 最近一步的上下文缓存读数（M64）：前缀复用率 + provider 缓存命中 token。
-   * `Agent` 在回合收尾（正常完成路径）取走并记录进内核级台账（哨兵 context 分区呈现）。
-   * 本步未发请求（无快照）时为 undefined——「没测到」如实呈现，不臆造 0。
+   * 本回合逐步捕获的缓存读数（M88 逐步入账）。
+   *
+   * 旧口径（M64）只记**回合最后一步**——20 步回合的前 19 个请求（长会话命中率主体）
+   * 完全不入 Σ；失败回合（异常上抛）整体不入账。现在每步完成即捕获，`Agent` 在收尾
+   * （含失败路径）统一冲账进内核级台账。
    */
-  public get contextReadoutOf(): ContextCacheReadout | undefined {
+  public get readoutsOfTurn(): readonly ContextCacheReadout[] {
+    return this.turnReadouts;
+  }
+
+  /**
+   * 捕获本步缓存读数：只在**确有新请求完成**时入列（`stepRunner.completedRequests` 闸门）——
+   * 预算熔断等半途返回时 `usageOfLastStep`/`contextOfLastStep` 仍是上一步的值，
+   * 直接捕获会重复入账虚增 Σ。消息/工具/间隔信号有则带上，「没测到」如实缺省、不臆造 0。
+   */
+  private captureStepReadout(): void {
+    const completed = this.stepRunner.completedRequests;
+    if (completed === this.capturedRequestCount) {
+      return;
+    }
+    this.capturedRequestCount = completed;
     const context = this.stepRunner.contextOfLastStep;
     const usage = this.stepRunner.usageOfLastStep;
     if (context === undefined && usage === undefined) {
-      return undefined;
+      return;
     }
-    return {
-      recordedAtMs: Date.now(),
-      ...(context?.prefixReuseRatio !== undefined ? { prefixReuseRatio: context.prefixReuseRatio } : {}),
-      ...(usage?.promptTokens !== undefined ? { promptTokens: usage.promptTokens } : {}),
-      ...(usage?.cachedPromptTokens !== undefined
-        ? { cachedPromptTokens: usage.cachedPromptTokens }
-        : {}),
-    };
+    const gapMs = this.stepRunner.gapOfLastStep;
+    this.turnReadouts = [
+      ...this.turnReadouts,
+      {
+        recordedAtMs: Date.now(),
+        ...(context?.prefixReuseRatio !== undefined
+          ? { prefixReuseRatio: context.prefixReuseRatio }
+          : {}),
+        ...(context?.toolsPrefixReuseRatio !== undefined
+          ? { toolsPrefixReuseRatio: context.toolsPrefixReuseRatio }
+          : {}),
+        ...(usage?.promptTokens !== undefined ? { promptTokens: usage.promptTokens } : {}),
+        ...(usage?.cachedPromptTokens !== undefined
+          ? { cachedPromptTokens: usage.cachedPromptTokens }
+          : {}),
+        ...(gapMs !== undefined ? { gapMs } : {}),
+      },
+    ];
   }
 
   /** 步数上限。 */
@@ -228,6 +258,9 @@ export class TurnRunner {
     // M57 回合成本信封：回合起点建立基线（**必须**在此调用——旧实现 begin() 零调用点，
     // 基线永不建立 ⇒ exceeded() 恒 false，整个信封是死代码；二轮自查 P0）。
     this.turnCostEnvelope?.begin();
+    // M88 逐步入账：本回合读数从零捕获（TurnRunner 实例虽每回合新建，这里仍是防御性复位）。
+    this.turnReadouts = [];
+    this.capturedRequestCount = 0;
     const workflow = await this.prepareWorkflow();
     // 标记回合起点：finalText 只认本回合产出的 assistant，避免 resume 时串到历史答案（#OBS-10）。
     this.recorder.markTurnStart();
@@ -250,6 +283,8 @@ export class TurnRunner {
       // 步边界取消断言：上一步结束时按了 Stop 就不再发起下一步（不能指望模型适配器都看 signal）。
       TurnRunner.assertNotAborted(context.signal);
       const stepped = await this.stepOnce(context, steps, usageTokens);
+      // M88 逐步入账：本步一旦确有请求完成就捕获读数（预算熔断的半途返回被闸门挡住）。
+      this.captureStepReadout();
       if (stepped.budgetExceeded) break;
       steps += 1;
       const post = await this.postStep(steps, context, usageTokens, softBudgetNudged);

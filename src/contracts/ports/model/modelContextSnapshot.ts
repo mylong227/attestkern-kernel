@@ -28,4 +28,10 @@ export interface ModelContextSnapshot {
    * 读取侧必须把"未知"与"复用率 0"分开处理。
    */
   readonly prefixReuseRatio?: number;
+  /**
+   * tools 数组的相邻前缀复用率（M88，0–1）：provider 前缀以 tools 开头，tools 抖动会让
+   * provider 真实命中坍塌而 `prefixReuseRatio` 照样报高值——本字段把这类失效变成可归因信号。
+   * 缺省 = tools 未参与测量（首次请求/未带 tools），读取侧不得当成 0。
+   */
+  readonly toolsPrefixReuseRatio?: number;
 }

@@ -68,36 +68,45 @@ export class AgentTurnFinalizer {
   }
 
   /**
-   * M64/M65：最近一步缓存读数入账 + 门限活判定。
+   * M64/M65/M88：本回合全部缓存读数入账 + 门限活判定。
    *
-   * 截断/预算熔断的正常返回（非抛错）同样记录——观测面不做成功偏采样；
-   * 仅在新读数到达时判定，不重复告警同一累计值。
-   * @param readout 回合执行器产出的最近一步读数（undefined = 本步未发请求）。
+   * M88 起逐步入账：`TurnRunner` 每步捕获（`readoutsOfTurn`），本方法统一冲账——20 步回合
+   * 的全部请求都进 Σ（旧口径只记最后一步，长会话命中率被系统性低估）；失败回合由 `Agent`
+   * catch 路径冲同一条列（观测面不做成功偏采样）。守卫判定每回合只做一次（累计值判定，
+   * 不重复告警）。
+   * @param readouts 回合执行器逐步捕获的读数（空数组 = 本回合未发请求）。
    * @returns 无返回值。
    */
-  public recordCacheReadout(readout: ContextCacheReadout | undefined): void {
-    if (readout === undefined) {
+  public recordCacheReadouts(readouts: readonly ContextCacheReadout[]): void {
+    if (readouts.length === 0) {
       return;
     }
-    this.runtime.contextCacheReadout?.record(readout);
-    const cacheTotals = this.runtime.contextCacheReadout?.totals();
-    if (this.cacheWatch !== undefined && cacheTotals !== undefined) {
-      this.cacheWatch.inspect({
-        promptTokens: cacheTotals.promptTokens,
-        cachedPromptTokens: cacheTotals.cachedPromptTokens,
-        // review-r6 P1-1：累计面只收「已上报」的读数 ⇒ cached 字段必为真实上报
-        // （分因不得再判 not-reported——"没读数"与"没命中"语义分离）。
-        cachedPromptTokensReported: cacheTotals.cachedPromptTokens,
-        calls: cacheTotals.calls,
-        hitRate:
-          cacheTotals.promptTokens > 0
-            ? Math.round((cacheTotals.cachedPromptTokens / cacheTotals.promptTokens) * 1000) / 10
-            : undefined,
-        ...(readout.prefixReuseRatio !== undefined
-          ? { prefixReuseRatio: readout.prefixReuseRatio }
-          : {}),
-      });
+    for (const readout of readouts) {
+      this.runtime.contextCacheReadout?.record(readout);
     }
+    const cacheTotals = this.runtime.contextCacheReadout?.totals();
+    if (this.cacheWatch === undefined || cacheTotals === undefined) {
+      return;
+    }
+    // 分因信号取最后一读数（最新请求最接近告警时刻的成因）。
+    const last = readouts[readouts.length - 1];
+    if (last === undefined) {
+      return;
+    }
+    this.cacheWatch.inspect({
+      promptTokens: cacheTotals.promptTokens,
+      cachedPromptTokens: cacheTotals.cachedPromptTokens,
+      // review-r6 P1-1：累计面只收「已上报」的读数 ⇒ cached 字段必为真实上报
+      // （分因不得再判 not-reported——"没读数"与"没命中"语义分离）。
+      cachedPromptTokensReported: cacheTotals.cachedPromptTokens,
+      calls: cacheTotals.calls,
+      hitRate:
+        cacheTotals.promptTokens > 0
+          ? Math.round((cacheTotals.cachedPromptTokens / cacheTotals.promptTokens) * 1000) / 10
+          : undefined,
+      ...(last.prefixReuseRatio !== undefined ? { prefixReuseRatio: last.prefixReuseRatio } : {}),
+      ...(last.gapMs !== undefined ? { gapMs: last.gapMs } : {}),
+    });
   }
 
   /**
