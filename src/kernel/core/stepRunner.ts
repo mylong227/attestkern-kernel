@@ -59,6 +59,15 @@ export class StepRunner {
    * 落点：随本步 `model` 事件 payload 的 `requestHash` 成为可观测事实。
    */
   private lastRequestHash: string | undefined;
+  /**
+   * 本步主请求实际送出的工具数组（M88：兜底摘要沿用同一数组）。
+   *
+   * provider 的序列化 prompt 中 **tools 位于 system 与全部消息之前**——tools 变一个字节，
+   * 可复用前缀就从 0 算起。`finalize` 兜底请求是整个会话最大的 prompt（全部历史 + 交接指令），
+   * 若在这里传 `tools: []`，tools+system+历史全段按全价重算。沿用主请求的同一数组
+   * （同字节 ⇒ 前缀逐字节连续），模型仍试图调工具时按原口径回退一次（见 `finalize`）。
+   */
+  private lastRequestTools: readonly ToolDefinition[] | undefined;
   /** 本步实际使用的模型名（fallback 时可能不同于主模型；LR-04）。 */
   private lastModelName: string;
 
@@ -212,9 +221,13 @@ export class StepRunner {
       // 取消信号透传：`finalize` 是「跑满 maxSteps」时的必然路径，恰恰是已经烧完一整轮 token、
       // 用户最想中断的时刻。原先这里拿不到 signal，也无法经 `RequestStallGuard` 转发外部信号
       // （2026-10-01 审计），于是「停止」按钮在收尾阶段形同虚设。
+      // M88 前缀缓存：tools 沿用本步主请求的同一数组（同字节 ⇒ provider 可复用
+      // tools+system+全部历史的缓存前缀；`tools: []` 会让整个会话按全价重算）。
+      // 交接指令已明示「不要再调用工具」；模型仍试图调工具时按原口径（无工具）回退一次。
+      const tools = this.lastRequestTools ?? [];
       const request = {
         messages,
-        tools: [],
+        tools,
         reasoningEffort: this.deps.reasoningEffort,
         signal: this.deps.signal,
         role: 'executor' as const,
@@ -224,12 +237,28 @@ export class StepRunner {
       // 因此这里不留 `requestHash`；`requestHash` 的语义固定为「本步首个主请求」。
       log.info('step.finalize', { messageCount: messages.length });
       const stream = this.deps.model.stream;
-      const output =
+      let output =
         stream !== undefined
           ? await stream.call(this.deps.model, request, { onText: () => {} })
           : await this.deps.model.generate(request);
       if (output.usage !== undefined) {
         this.deps.recorder.usage(output.usage, this.deps.model.name, undefined, undefined);
+      }
+      // 两段式回退（M88）：模型无视交接指令仍发起工具调用且无文本时，按原兜底语义
+      // （`tools: []`，模型无法再调工具、只能输出文本）重试一次；两次用量都如实入账。
+      if (
+        (output.text === undefined || output.text.trim() === '') &&
+        output.toolCalls !== undefined &&
+        output.toolCalls.length > 0
+      ) {
+        const fallback = { ...request, tools: [] as readonly ToolDefinition[] };
+        output =
+          stream !== undefined
+            ? await stream.call(this.deps.model, fallback, { onText: () => {} })
+            : await this.deps.model.generate(fallback);
+        if (output.usage !== undefined) {
+          this.deps.recorder.usage(output.usage, this.deps.model.name, undefined, undefined);
+        }
       }
       const text = output.text;
       if (text === undefined || text.trim() === '') return undefined;
@@ -265,6 +294,8 @@ export class StepRunner {
     // 消息共用同一 token 预算），否则压缩判据看不到 schema 占用，长会话会越过真实窗口才压缩。
     // 两件事互不依赖（工具集只读注册表/发现寄存器，不读事件），调序无行为差异。
     const tools = this.contextBuilder.effectiveTools();
+    // M88：记下本步主请求的工具数组，`finalize` 兜底沿用同一数组（保住 provider 前缀缓存）。
+    this.lastRequestTools = tools;
     // M19-d：毒工具诊断提示（此前步骤的连败信号）注入下一步上下文动态尾段。
     let messages = await this.contextBuilder.buildMessages(
       { tools },

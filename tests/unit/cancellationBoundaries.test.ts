@@ -21,6 +21,7 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
+import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
 import { ToolExecutionGuard } from '../../src/kernel/core/loop/toolExecutionGuard.ts';
 import { ToolScheduler } from '../../src/kernel/core/loop/toolScheduler.ts';
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
@@ -128,11 +129,18 @@ test('StepRunner.finalize：兜底摘要阶段的取消必须上抛（不得当�
   const controller = new AbortController();
   const recorder = recorderOf(sessionId);
   let finalizeStarted = false;
+  // M88 起兜底摘要请求沿用主请求的 tools（保前缀缓存），不能再按 tools.length 判别请求
+  // 形态；改按「末条消息是兜底交接指令」判别。
+  const handoff = HarnessTexts.runtime('finalizeHandoffPrompt');
+  const isFinalize = (request: { readonly messages: ReadonlyArray<{ readonly role: string; readonly content: unknown }> }): boolean => {
+    const last = request.messages[request.messages.length - 1];
+    return last?.role === 'user' && last.content === handoff;
+  };
   const model: ModelPort = {
     name: 'finalize-hang',
     generate: async (request): Promise<ModelOutput> => {
-      // 兜底摘要的请求不带工具（StepRunner.finalize 的固定形态）。
-      if (request.tools.length > 0) return {};
+      // 主步请求：空响应，跑满 maxSteps 后进入兜底摘要。
+      if (!isFinalize(request)) return {};
       finalizeStarted = true;
       const signal = request.signal;
       if (signal === undefined) throw new Error('兜底摘要必须带取消信号');
