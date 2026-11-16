@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, test } from 'vitest';
 
-import { ContextEngine } from '../../src/kernel/context/contextEngine.ts';
 import { CorpusIndexCache } from '../../src/kernel/context/corpusIndexCache.ts';
+import { CorpusWatchRegistry } from '../../src/kernel/context/corpusWatchRegistry.ts';
 import { SemanticIndexCache } from '../../src/kernel/context/semanticIndexCache.ts';
 import { RecallKnobs } from '../../src/kernel/context/recallKnobs.ts';
 import type { IndexedCorpus } from '../../src/kernel/context/contextEngine.ts';
@@ -145,4 +145,33 @@ test('m89-corpus-onEvict: clear() 全量清空逐 root 通知 onEvict', async ()
   cache.clear();
   assert.equal(evicted.length, 2, '全量清空必须逐 root 通知');
   assert.ok(evicted.includes(rootA) && evicted.includes(rootB));
+});
+
+test('m89-watch-sentinel: 变更路径超上限收敛为哨兵（瞬时峰值不再无界）', () => {
+  const registry = new CorpusWatchRegistry(false);
+  const root = '/ws-sentinel';
+  // 超过 MAX_PENDING_CHANGES 条后：集合收敛为空串哨兵（读取方全量复核），不再增长。
+  for (let i = 0; i <= CorpusWatchRegistry.MAX_PENDING_CHANGES + 1; i += 1) {
+    registry.markChanged(root, `src/file-${String(i)}.ts`);
+  }
+  assert.equal(
+    registry.changedPaths(root),
+    undefined,
+    '超上限后必须返回 undefined（含哨兵 ⇒ 全量复核语义）',
+  );
+  // 恢复正常量级：新事件重新入列（哨兵被 clearDirty 前的普通复核路径重置）。
+  registry.clearDirty(root);
+  registry.markChanged(root, 'src/only-one.ts');
+  const paths = registry.changedPaths(root);
+  assert.ok(paths !== undefined && paths.size === 1, '清哨兵后恢复正常路径收集');
+});
+
+test('m89-watch-sentinel: 正常量级下路径收集不受影响', () => {
+  const registry = new CorpusWatchRegistry(false);
+  const root = '/ws-normal';
+  for (let i = 0; i < 8; i += 1) {
+    registry.markChanged(root, `src/f${String(i)}.ts`);
+  }
+  const paths = registry.changedPaths(root);
+  assert.ok(paths !== undefined && paths.size === 8, '正常量级照常收集具体路径');
 });

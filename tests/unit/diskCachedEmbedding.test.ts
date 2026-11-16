@@ -206,3 +206,20 @@ test('DiskCachedEmbeddingAdapter: 空输入不触发任何编码，返回空数�
   assert.deepEqual(await adapter.embed([]), []);
   assert.strictEqual(inner.calls, 0);
 });
+
+test('DiskCachedEmbeddingAdapter: 内存镜像超预算 ⇒ 淘汰最旧一半，最新向量仍命中（M90 保留窗）', async () => {
+  const inner = new FakeEmbedding();
+  // dim=4 ⇒ 每行 16 字节；预算 160 字节 = 10 行。
+  const adapter = new DiskCachedEmbeddingAdapter({ inner, maxMemoryBytes: 160 });
+  const texts = Array.from({ length: 20 }, (_v, i) => `text-${String(i)}`);
+  await adapter.embed(texts, { role: 'document' });
+  assert.ok(adapter.stats().entries <= 10, `条目必须收进保留窗（实测 ${String(adapter.stats().entries)}）`);
+  // 最旧的被淘汰：再次请求 text-0 必须回源（inner.calls 增加）。
+  const callsBefore = inner.calls;
+  await adapter.embed(['text-0'], { role: 'document' });
+  assert.ok(inner.calls > callsBefore, '被淘汰的最旧行必须回源重编码');
+  // 最新的仍在窗口内：text-19 命中。
+  const callsMid = inner.calls;
+  await adapter.embed(['text-19'], { role: 'document' });
+  assert.strictEqual(inner.calls, callsMid, '最新保留窗内的行必须命中');
+});

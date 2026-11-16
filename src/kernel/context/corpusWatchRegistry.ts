@@ -23,6 +23,14 @@ export interface CorpusWatchStats {
  * watcher 不可用或有事件时绝不单信 mtime。
  */
 export class CorpusWatchRegistry {
+  /**
+   * 待复核变更路径的单 workspace 上限（M90 瞬时峰值哨兵）：一次 `npm install` / 构建
+   * 可产生数万条 watcher 事件，路径集合一直累积到下次复核才清——超过上限即收敛为
+   * 空串哨兵（「只知道脏、不知道哪条路径」，读取方 {@link changedPaths} 必须全量复核），
+   * 集合不再无界增长。
+   */
+  public static readonly MAX_PENDING_CHANGES = 1024;
+
   /** 每个 workspace 的 watcher。 */
   private readonly watchers = new Map<string, FSWatcher>();
   /** 收到变更事件、待下次复核的 workspace。 */
@@ -131,6 +139,11 @@ export class CorpusWatchRegistry {
     this.dirty.add(root);
     const rel = CorpusWatchRegistry.normalizeChanged(filename);
     const set = this.changes.get(root) ?? new Set<string>();
+    // M90 瞬时峰值哨兵：超过上限即收敛为「只知道脏」（读取方全量复核），集合有界。
+    if (rel !== '' && set.size >= CorpusWatchRegistry.MAX_PENDING_CHANGES) {
+      this.changes.set(root, new Set(['']));
+      return;
+    }
     set.add(rel);
     this.changes.set(root, set);
   }

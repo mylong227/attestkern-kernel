@@ -67,6 +67,16 @@ export interface DiskCachedEmbeddingOptions {
   readonly batchSize?: number | undefined;
   /** 脏条目累计到多少条才自动落盘（缺省 512；越小越安全、越大越省 IO）。 */
   readonly flushThreshold?: number | undefined;
+  /**
+   * 内存镜像字节预算（M90，缺省 256 MiB，与 `CorpusIndexCache.maxBytes` 同口径；0 = 无上界）。
+   *
+   * 为什么必须有：磁盘文件是完整事实源，但内存镜像（键表 + 索引 + Float32Array）此前
+   * **没有任何上限**——大语料长期运行进程下随唯一文本数无界增长（其它嵌入缓存
+   * `EmbeddingContentCache` 8192 条 / `CorpusIndexCache` 256MiB 均有界，唯独这里漏了）。
+   * 超预算即淘汰**最旧一半**（磁盘在下次 flush 前仍保留全量历史）；被淘汰行未及落盘的
+   * 向量在重启后回源重编码（缓存只是加速层，不构成正确性问题）。
+   */
+  readonly maxMemoryBytes?: number | undefined;
 }
 
 /** 缓存键与向量的查看统计（观测用）。 */
@@ -87,6 +97,9 @@ export interface DiskCachedEmbeddingStats {
  * 磁盘缓存嵌入适配器：包装任意 {@link EmbeddingPort}，按文本粒度持久化向量。
  */
 export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
+  /** 内存镜像字节预算缺省值（256 MiB，与 `CorpusIndexCache.maxBytes` 同口径）。 */
+  public static readonly DEFAULT_MAX_MEMORY_BYTES = 256 * 1024 * 1024;
+
   /** 输出向量维度（透传内层，用于缓存文件的行布局与维度校验）。 */
   public readonly dim: number;
   /** 内层真实嵌入端口。 */
@@ -99,6 +112,8 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
   private readonly batchSize: number;
   /** 自动落盘的脏条目阈值。 */
   private readonly flushThreshold: number;
+  /** 内存镜像行数上限（由 `maxMemoryBytes` 换算；正无穷 = 显式关闭保留窗）。 */
+  private readonly maxMemoryRows: number;
 
   /** 已缓存文本的键（与 `data` 的行一一对应）。 */
   private readonly keys: string[] = [];
@@ -123,6 +138,11 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     this.dim = options.inner.dim;
     this.batchSize = Math.max(1, Math.floor(options.batchSize ?? 64));
     this.flushThreshold = Math.max(1, Math.floor(options.flushThreshold ?? 512));
+    const budgetBytes = options.maxMemoryBytes ?? DiskCachedEmbeddingAdapter.DEFAULT_MAX_MEMORY_BYTES;
+    this.maxMemoryRows =
+      Number.isFinite(budgetBytes) && budgetBytes > 0
+        ? Math.max(1, Math.floor(budgetBytes / (this.dim * 4)))
+        : Number.POSITIVE_INFINITY;
     if (options.cacheDir === undefined || options.cacheDir.trim() === '') {
       this.keysPath = undefined;
       this.vectorsPath = undefined;
@@ -220,12 +240,13 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     this.data = grown;
   }
 
-  /** 追加一条向量到内存缓存。
+  /** 追加一条向量到内存缓存（预算超限先压缩保留窗）。
    * @param key 缓存键。
    * @param vector 向量（长度不足时补 0）。
    * @returns 无返回值。
    */
   private append(key: string, vector: Embedding): void {
+    this.compactIfNeeded();
     this.ensureCapacity(this.count + 1);
     const base = this.count * this.dim;
     for (let i = 0; i < this.dim; i++) {
@@ -234,6 +255,44 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     this.index.set(key, this.count);
     this.keys.push(key);
     this.count += 1;
+  }
+
+  /**
+   * 内存镜像超预算即压缩保留窗（M90）：淘汰**最旧一半**，保留最新一半。
+   *
+   * 淘汰前先尽力落盘一次（未及落盘的向量尽量先到磁盘）；失败不阻断——缓存是加速层。
+   * 磁盘文件在**下次 flush** 时随之重写为保留窗内容；被淘汰行此后回源重编码
+   * （重启后的暖启动仍可用磁盘里尚未被重写的历史）。
+   * @returns 无返回值。
+   */
+  private compactIfNeeded(): void {
+    if (this.count + 1 <= this.maxMemoryRows) {
+      return;
+    }
+    this.flush();
+    const keep = Math.max(1, Math.floor(this.maxMemoryRows / 2));
+    const drop = this.count - keep;
+    if (drop <= 0) {
+      return;
+    }
+    const retainedKeys = this.keys.slice(drop);
+    this.data.copyWithin(0, drop * this.dim, this.count * this.dim);
+    this.keys.length = 0;
+    this.index.clear();
+    for (let i = 0; i < retainedKeys.length; i++) {
+      const key = retainedKeys[i];
+      if (key === undefined) {
+        continue;
+      }
+      this.index.set(key, i);
+      this.keys.push(key);
+    }
+    this.count = retainedKeys.length;
+    log.info('diskCachedEmbedding.compacted', {
+      dropped: drop,
+      retained: this.count,
+      maxRows: this.maxMemoryRows,
+    });
   }
 
   /**

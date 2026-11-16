@@ -99,15 +99,24 @@ export class Sandbox {
         } catch (error) {
           throw new Error(Sandbox.describeApplyFailure(error, applyTimeoutMs));
         }
-        await Promise.race([
-          Promise.resolve(pending).then(() => undefined),
-          new Promise<void>((_, reject) => {
-            setTimeout(
-              () => reject(new Error(KernelTexts.get('sandbox.apply.text.1', { arg0: String(applyTimeoutMs) }))),
-              applyTimeoutMs,
-            );
-          }),
-        ]);
+        // M90：race 落定即清定时器——旧实现成功路径的 loser timer 挂满 applyTimeoutMs
+        // 才自然到点（对已 settle 的 promise reject 是 no-op，只是句柄驻留 + 拖住进程退出）。
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            Promise.resolve(pending).then(() => undefined),
+            new Promise<void>((_, reject) => {
+              timer = setTimeout(
+                () => reject(new Error(KernelTexts.get('sandbox.apply.text.1', { arg0: String(applyTimeoutMs) }))),
+                applyTimeoutMs,
+              );
+            }),
+          ]);
+        } finally {
+          if (timer !== undefined) {
+            clearTimeout(timer);
+          }
+        }
       },
     };
     return wrapped;
