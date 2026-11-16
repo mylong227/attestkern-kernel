@@ -491,12 +491,18 @@ export class CorpusIndexCache {
    * @returns 无返回值。
    */
   public clear(root?: string): void {
+    // M89：硬清同步通知 onEvict（与 sweepIdle/evictIfNeeded 同口径）——硬清后旧语料的
+    // 语义索引条目（键含旧 corpusId，永不可命中）若不清，会继续占语义缓存槽位直到被挤出。
     if (root === undefined) {
+      for (const cachedRoot of [...this.cache.keys()]) {
+        this.onEvict?.(cachedRoot);
+      }
       this.cache.clear();
       this.watch.closeAll();
     } else {
       this.cache.delete(root);
       this.watch.close(root);
+      this.onEvict?.(root);
     }
   }
 

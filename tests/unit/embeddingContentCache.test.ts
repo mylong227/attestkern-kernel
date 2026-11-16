@@ -45,12 +45,46 @@ test('失败代际显式放弃：abortGeneration 只丢本代条目，保留上�
   );
 });
 
-test('成功代际清扫：只保留本次构建碰过的向量', () => {
+test('成功代际清扫：保留窗 = 本代 + 上一构建，未被再碰的两次构建后回收', () => {
   const cache = new EmbeddingContentCache({ maxEntries: 10 });
   cache.store('old', 'document', vec(1));
   cache.beginGeneration();
   cache.store('new', 'document', vec(2));
   cache.endGeneration();
-  assert.equal(cache.lookup('old', 'document', 3), undefined, '未复用向量应被清扫');
-  assert.deepEqual(cache.lookup('new', 'document', 3), vec(2));
+  // 用条目数断言（lookup 会刷新代际，不能在这里探测 'old'）。
+  assert.equal(cache.stats().entries, 2, '上一构建的向量保留一代（old+new 都在）');
+  // 第二次构建不碰 'old' ⇒ 两次构建后回收。
+  cache.beginGeneration();
+  cache.store('newest', 'document', vec(3));
+  cache.endGeneration();
+  assert.equal(cache.stats().entries, 2, 'old 被清扫（new+newest 保留）');
+  assert.equal(cache.lookup('old', 'document', 3), undefined, '两次构建未碰的向量应被清扫');
+  assert.deepEqual(cache.lookup('new', 'document', 3), vec(2), '上次构建碰过的向量仍在保留窗内');
+});
+
+test('跨 root 交替构建互不误扫（M89 保留窗）：A/B 交替各保留自己的向量', () => {
+  const cache = new EmbeddingContentCache({ maxEntries: 10 });
+  // root A 构建。
+  cache.beginGeneration();
+  cache.store('doc-a', 'document', vec(1));
+  cache.endGeneration();
+  // root B 构建（旧语义会把 doc-a 扫掉 ⇒ B/A 交替时整仓重嵌入）。
+  cache.beginGeneration();
+  cache.store('doc-b', 'document', vec(2));
+  cache.endGeneration();
+  assert.deepEqual(cache.lookup('doc-a', 'document', 3), vec(1), 'A 的向量必须撑过 B 的构建');
+  assert.deepEqual(cache.lookup('doc-b', 'document', 3), vec(2));
+  // root A 再构建（重触 doc-a + 新增 doc-a2，不碰 doc-b）。
+  cache.beginGeneration();
+  cache.store('doc-a', 'document', vec(1));
+  cache.store('doc-a2', 'document', vec(3));
+  cache.endGeneration();
+  assert.deepEqual(cache.lookup('doc-b', 'document', 3), vec(2), 'B 的向量必须撑过 A 的下一次构建');
+  assert.deepEqual(cache.lookup('doc-a', 'document', 3), vec(1), 'A 刚碰过的向量保留');
+  // root B 再构建（重触 doc-b，不碰 A 的向量）⇒ A 的向量仍保留。
+  cache.beginGeneration();
+  cache.store('doc-b', 'document', vec(2));
+  cache.endGeneration();
+  assert.deepEqual(cache.lookup('doc-a', 'document', 3), vec(1), 'A 的向量必须撑过 B 的下一次构建');
+  assert.deepEqual(cache.lookup('doc-a2', 'document', 3), vec(3), 'A 上一构建的新向量仍在保留窗');
 });

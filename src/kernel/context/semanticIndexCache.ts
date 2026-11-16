@@ -107,6 +107,10 @@ export class SemanticIndexCache {
     if (existing !== undefined) {
       const idx = await existing;
       if (idx !== null) {
+        // M89 LRU 续命（Map 插入序）：热点 root 的索引不再被 FIFO 逐出
+        // （与 CorpusIndexCache / EmbeddingContentCache 的 lastAccess 口径对齐）。
+        this.cache.delete(key);
+        this.cache.set(key, existing);
         this.sample(true);
         return idx;
       }

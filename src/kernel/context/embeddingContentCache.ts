@@ -131,15 +131,23 @@ export class EmbeddingContentCache {
     this.generation += 1;
   }
 
-  /** 结束一代（**构建成功后**调用）：丢弃本次构建没碰过的条目。
+  /** 结束一代（**构建成功后**调用）：保留窗 = 本代 + 上一构建的条目，更早的清扫。
    *
    * 为什么只在成功后清扫：构建失败（模型离线/维度不符抛错）时只写入了部分条目，
    * 此时清扫会把上一代的可用向量一并丢掉，下次重试要从零开始嵌入。
+   *
+   * M89 保留窗（原为「只保留本代」）：`SemanticIndexCache` 一个实例服务多 workspace root，
+   * A root 的构建会把 B root 上一次构建的全部文档向量扫掉 ⇒ B 下次重建整仓重嵌入
+   * （嵌入是分钟级成本）。保留一代即可让交替构建互不误伤；未被再碰的条目在两次
+   * 构建后照常回收，总量仍受 `maxEntries` LRU 上界约束。
    * @returns 无返回值。
    */
   public endGeneration(): void {
+    // 代际每构建推进 2（begin +1、end +1）：构建 k 的条目 stamp = 2k。保留窗
+    // 「本构建 + 上一构建」= 删除 generation < current-2（即更早构建的条目回收）。
+    const keepFrom = this.generation - 2;
     for (const [key, entry] of [...this.entries]) {
-      if (entry.generation !== this.generation) {
+      if (entry.generation < keepFrom) {
         this.entries.delete(key);
       }
     }
