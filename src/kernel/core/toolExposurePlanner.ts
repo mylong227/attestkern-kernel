@@ -34,6 +34,7 @@
  * 其价值由 `evals/tool-exposure-ab.mjs` 的 token 对照数字度量，**不宣称能力提升**。
  */
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import { ToolExposureLexicon } from './toolExposureLexicon.ts';
 import type { ToolCategory } from './toolExposureLexicon.ts';
 
@@ -78,8 +79,11 @@ export interface ToolExposurePlan {
   readonly reason: string;
 }
 
-/** 工具暴露模式：`off` 不干预（默认）；`plan` 按类别相关性规划。 */
-export type ToolExposureMode = 'off' | 'plan';
+/**
+ * 工具暴露模式：`off` 不干预（逃生口）；`plan` 按类别相关性规划（默认）；
+ * `monotonic` 稳定杠杆（M93）：规划语义 + **可见集只增不减**——详见 {@link ToolExposurePlanner.planStable}。
+ */
+export type ToolExposureMode = 'off' | 'plan' | 'monotonic';
 
 /**
  * 预编译后的类别（避免在**热路径**上重复构造正则）。
@@ -174,13 +178,22 @@ export class ToolExposurePlanner {
    * **回退通道（逃生口，不是「默认关」）**：`OMNI_TOOL_EXPOSURE=off` 显式关闭，逐字回到
    * 「全量直载」的历史行为（该路径由单测钉住零行为变更）。
    *
+   * **`monotonic`（M93 稳定杠杆，缺省不启用）**：plan 语义 + 可见集跨回合**只增不减**
+   * （预算压力才整组重置）——意图乒乓（A→B→A）场景下 provider 前缀从「每回合断裂」
+   * 收敛为「新增类别时断裂一次」，tools 段前缀缓存复用显著提升（探针 A/B 实测见
+   * RESEARCH-K §7.4）。与 fail-safe 方向同构：只增 = 宁多给不少给。
+   *
    * @param env 环境变量表（缺省 `process.env`；注入以便单测）。
-   * @returns `'off'` 仅当显式取值 `off`（大小写/空白不敏感）；其余一律 `'plan'`。
+   * @returns `'off'` 仅当显式取值 `off`；`'monotonic'` 仅当显式取值 `monotonic`
+   *   （大小写/空白不敏感）；其余一律 `'plan'`。
    */
   public static modeFromEnv(
     env: Record<string, string | undefined> = process.env,
   ): ToolExposureMode {
-    return env['OMNI_TOOL_EXPOSURE']?.trim().toLowerCase() === 'off' ? 'off' : 'plan';
+    const raw = env['OMNI_TOOL_EXPOSURE']?.trim().toLowerCase();
+    if (raw === 'off') return 'off';
+    if (raw === 'monotonic') return 'monotonic';
+    return 'plan';
   }
 
   /**
@@ -304,6 +317,87 @@ export class ToolExposurePlanner {
       used += cost;
     }
     return { visible, deferred };
+  }
+
+  /**
+   * 稳定杠杆合并（M93，`OMNI_TOOL_EXPOSURE=monotonic`）：上一稳定可见序 ∪ 本回合规划，
+   * **只增不减**；合并集超出 schema 预算时整组重置为本回合规划。
+   *
+   * ## 为什么「只增」是对的方向
+   *
+   * provider 前缀以 tools 开头——tools 数组任何字节变化（增/删/移位）都会让其后的
+   * system+全部历史失去缓存复用。plan 模式下意图乒乓（A→B→A）每回合都双向改集；
+   * monotonic 把变化收敛为「新类别首次进入派生窗时新增一次」，此后集合不变 =
+   * 字节不变（可见序 = 名字升序，集合的纯函数）。方向与 fail-safe 同构：只增 =
+   * 宁多给不少给，最坏情形只是多付被并入工具的 schema token（受预算兜底）。
+   *
+   * ## 重置条件（唯一的减法时机）
+   *
+   * 合并集预算溢出（`boundBySchemaBudget` 出现非恒可见 deferred）⇒ 整组重置为本回合
+   * 规划的预算内可见集——一次断裂对齐到「当前回合相关集」，避免反复裁剪式断裂。
+   * 陈旧名（插件热卸载后不在 live 目录）在合并前剔除，不占预算。
+   *
+   * ## 序选择：追加序（尾追加），不是升序（探针 A/B 实测校准，M93）
+   *
+   * 升序把新增工具插进数组**中段**（断裂深，A/B 实测 0.5874）；追加序把新增块放数组
+   * **尾部**——provider 前缀 = 最长公共字节前缀，尾追加使字节分歧点尽量靠后，前缀复用
+   * 显著更高。集合不变 ⇔ 序不变仍成立（追加序只随集合增长变化）；追加块内部保持
+   * plan 输出的升序（块内确定性）。
+   *
+   * @param input.previousOrder 上一稳定可见序（追加序；跨回合由会话槽位注册表驻留）。
+   * @param input.fresh 本回合 `plan()` 结果（可见名升序，仅作集合作输入）。
+   * @param input.direct 全量直载定义（取定义 + 判 live）。
+   * @param input.budgetTokens schema 软预算（与 `exposeByRelevance` 同源）。
+   * @returns `visible` 本步送出的定义数组（追加序）；`deferredNames` 被延迟的工具名（升序）；
+   *   `stableOrder` 新的稳定可见序（重置时 = 本回合可见集）；`reset` 是否发生了重置。
+   */
+  public static planStable(input: {
+    readonly previousOrder: readonly string[];
+    readonly fresh: ToolExposurePlan;
+    readonly direct: readonly ToolDefinition[];
+    readonly budgetTokens: number;
+  }): {
+    readonly visible: readonly ToolDefinition[];
+    readonly deferredNames: readonly string[];
+    readonly stableOrder: readonly string[];
+    readonly reset: boolean;
+  } {
+    const live = new Set(input.direct.map((tool) => tool.name));
+    const byName = new Map(input.direct.map((tool) => [tool.name, tool]));
+    // 陈旧名剔除：上一稳定序中已不在 live 目录的（插件热卸载）不参与合并。
+    const previousLive = input.previousOrder.filter((name) => live.has(name));
+    // 追加序：上一稳定序在前，本回合新进名（不在上一序中的）按 plan 输出序追加在尾。
+    const added = input.fresh.visible.filter((name) => !previousLive.includes(name) && live.has(name));
+    const orderedNames = [...previousLive, ...added];
+    const ordered = orderedNames
+      .map((name) => byName.get(name))
+      .filter((tool): tool is ToolDefinition => tool !== undefined);
+    const bounded = ToolExposurePlanner.boundBySchemaBudget(ordered, input.budgetTokens);
+    if (bounded.deferred.length > 0) {
+      // 预算压力 ⇒ 整组重置为本回合规划的预算内可见集（一次断裂对齐当前回合相关集）。
+      const freshOrdered = input.fresh.visible
+        .map((name) => byName.get(name))
+        .filter((tool): tool is ToolDefinition => tool !== undefined);
+      const freshBounded = ToolExposurePlanner.boundBySchemaBudget(freshOrdered, input.budgetTokens);
+      const visibleNames = new Set(freshBounded.visible.map((tool) => tool.name));
+      return {
+        visible: freshBounded.visible,
+        deferredNames: ToolExposurePlanner.sorted(
+          input.direct.filter((tool) => !visibleNames.has(tool.name)).map((tool) => tool.name),
+        ),
+        stableOrder: freshBounded.visible.map((tool) => tool.name),
+        reset: true,
+      };
+    }
+    const visibleNames = new Set(orderedNames);
+    return {
+      visible: bounded.visible,
+      deferredNames: ToolExposurePlanner.sorted(
+        input.direct.filter((tool) => !visibleNames.has(tool.name)).map((tool) => tool.name),
+      ),
+      stableOrder: orderedNames,
+      reset: false,
+    };
   }
 
   /** BM25 检索缺省保留名额。 */

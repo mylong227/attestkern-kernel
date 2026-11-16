@@ -4,7 +4,7 @@ import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import { ContextAssembler } from '../context/contextAssembler.ts';
 import { ContextShapers } from '../context/contextShapers.ts';
 import { ContextPrefixMeter } from '../context/contextPrefixMeter.ts';
-import { SessionPrefixMeterRegistry } from '../context/sessionPrefixMeterRegistry.ts';
+import { SessionSlotRegistry } from './sessionSlotRegistry.ts';
 import { RepoMapInjector } from '../context/repoMapInjector.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import { TaskQueryDeriver } from '../context/taskQueryDeriver.ts';
@@ -44,8 +44,10 @@ export class StepContextBuilder {
   private compactionState: CompactionState | undefined;
   /** 是否已尝试从事件日志恢复压缩游标（懒恢复，只做一次）。 */
   private stateRestored = false;
-  /** 相邻请求前缀复用率测量器（M92 起会话级：跨回合复用同一实例，见 SessionPrefixMeterRegistry）。 */
+  /** 相邻请求前缀复用率测量器（M92 起会话级：跨回合复用同一实例，见 `SessionSlotRegistry`）。 */
   private readonly prefixMeter: ContextPrefixMeter;
+  /** 稳定可见序槽位（M93 `monotonic` 模式：跨回合只增的工具暴露状态；plan/off 模式不消费）。 */
+  private readonly toolPlanState: { orderedVisible: string[] };
   /** repo-map 注入器（查询推导 / 任务形状闸 / 混合检索 / 降档）。 */
   private readonly repoMap: RepoMapInjector;
   /** 核心运维开关。 */
@@ -65,13 +67,22 @@ export class StepContextBuilder {
    *   workspaceRoot / repoMapEnabled / embedding / projectInstructionsEnabled）。
    */
   public constructor(private readonly deps: StepRunnerDeps) {
-    // M92：计量器按 (runtime 作用域, sessionId) 注册（跨回合/跨 StepRunner 复用同一实例）——
-    // 「相邻请求」口径才真正覆盖 provider 缓存的主要命中面（跨回合）。旧实现每回合新建
-    // ⇒ 每回合首请求无基准，跨回合复用率从未被测量（探针实测证据）。二轮 review：
-    // WeakMap 作用域键隔离同进程多 Runtime；缺省共享桶容纳直接构造的测试装配。
-    this.prefixMeter = SessionPrefixMeterRegistry.meterOf(
-      deps.runtimeScope ?? StepContextBuilder.DEFAULT_SCOPE,
+    // M92/M93：跨回合状态按 (runtime 作用域, sessionId) 驻留（`SessionSlotRegistry`）——
+    // 「相邻请求」口径与稳定可见集才真正覆盖 provider 缓存的主要命中面（跨回合）。
+    // 旧实现每回合新建 ⇒ 每回合首请求无基准、可见集每回合重算（探针实测证据）。
+    // 二轮 review：WeakMap 作用域键隔离同进程多 Runtime；缺省共享桶容纳直接构造的测试装配。
+    const scope = deps.runtimeScope ?? StepContextBuilder.DEFAULT_SCOPE;
+    this.prefixMeter = SessionSlotRegistry.slotOf(
+      scope,
       deps.sessionId,
+      SessionSlotRegistry.SLOT_PREFIX_METER,
+      () => new ContextPrefixMeter(),
+    );
+    this.toolPlanState = SessionSlotRegistry.slotOf(
+      scope,
+      deps.sessionId,
+      SessionSlotRegistry.SLOT_TOOL_PLAN,
+      () => ({ orderedVisible: [] as string[] }),
     );
     this.assembler = new ContextAssembler(
       deps.fragments,
@@ -366,7 +377,8 @@ export class StepContextBuilder {
    * @returns 裁剪后的工具定义列表（`off` 时与入参同一数组，零成本）。
    */
   private exposeByRelevance(direct: readonly ToolDefinition[]): readonly ToolDefinition[] {
-    if (ToolExposurePlanner.modeFromEnv() !== 'plan') {
+    const mode = ToolExposurePlanner.modeFromEnv();
+    if (mode === 'off') {
       this.lastDeferredTools = [];
       return direct;
     }
@@ -384,6 +396,19 @@ export class StepContextBuilder {
       tools: direct.map((tool) => tool.name),
       toolTexts,
     });
+    // M93 `monotonic` 稳定杠杆：可见集跨回合只增（预算压力才整组重置）——意图乒乓
+    // 不再逐回合双向改集，tools 段前缀缓存复用收敛。`plan` 模式走原语义（缺省行为快照）。
+    if (mode === 'monotonic') {
+      const stable = ToolExposurePlanner.planStable({
+        previousOrder: this.toolPlanState.orderedVisible,
+        fresh: plan,
+        direct,
+        budgetTokens: StepContextBuilder.TOOL_SCHEMA_BUDGET_TOKENS,
+      });
+      this.toolPlanState.orderedVisible = [...stable.stableOrder];
+      this.lastDeferredTools = [...stable.deferredNames];
+      return stable.visible;
+    }
     this.lastDeferredTools = [...plan.deferred];
     const keep = new Set(plan.visible);
     const matched = direct.filter((tool) => keep.has(tool.name));

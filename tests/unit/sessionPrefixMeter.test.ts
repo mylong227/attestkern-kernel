@@ -8,7 +8,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { SessionPrefixMeterRegistry } from '../../src/kernel/context/sessionPrefixMeterRegistry.ts';
+import { SessionSlotRegistry } from '../../src/kernel/core/sessionSlotRegistry.ts';
+import { ContextPrefixMeter } from '../../src/kernel/context/contextPrefixMeter.ts';
 import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
@@ -17,6 +18,9 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
+
+/** meter 槽位工厂（注册表测试通用）。 */
+const meterOf = (): ContextPrefixMeter => new ContextPrefixMeter();
 
 const SESSION = 's-prefix-meter-cross-turn';
 
@@ -41,28 +45,28 @@ const runnerOf = (sessionId: string, runtimeScope?: object): StepRunner =>
 
 test('m92-session-prefix-meter: 注册表生命周期——同会话同实例 / 会话隔离 / 命中续命', () => {
   const scopeA: object = { scope: 'a' };
-  const first = SessionPrefixMeterRegistry.meterOf(scopeA, SESSION);
-  assert.equal(SessionPrefixMeterRegistry.meterOf(scopeA, SESSION), first, '同会话必须取同一实例');
+  const first = SessionSlotRegistry.slotOf(scopeA, SESSION, SessionSlotRegistry.SLOT_PREFIX_METER, meterOf);
+  assert.equal(SessionSlotRegistry.slotOf(scopeA, SESSION, SessionSlotRegistry.SLOT_PREFIX_METER, meterOf), first, '同会话必须取同一实例');
   assert.notEqual(
-    SessionPrefixMeterRegistry.meterOf(scopeA, 'other'),
+    SessionSlotRegistry.slotOf(scopeA, 'other', SessionSlotRegistry.SLOT_PREFIX_METER, meterOf),
     first,
     '不同会话必须不同实例',
   );
-  assert.equal(SessionPrefixMeterRegistry.meterOf(scopeA, SESSION), first, '命中续命后仍是同一实例');
-  assert.equal(SessionPrefixMeterRegistry.sizeOf(scopeA), 2, '观测出口如实计数');
+  assert.equal(SessionSlotRegistry.slotOf(scopeA, SESSION, SessionSlotRegistry.SLOT_PREFIX_METER, meterOf), first, '命中续命后仍是同一实例');
+  assert.equal(SessionSlotRegistry.sizeOf(scopeA), 2, '观测出口如实计数');
 });
 
 test('m92-session-prefix-meter: runtime 作用域隔离——同 sessionId 跨 Runtime 不串读数', () => {
   const scopeA: object = { scope: 'a' };
   const scopeB: object = { scope: 'b' };
   assert.notEqual(
-    SessionPrefixMeterRegistry.meterOf(scopeA, SESSION),
-    SessionPrefixMeterRegistry.meterOf(scopeB, SESSION),
+    SessionSlotRegistry.slotOf(scopeA, SESSION, SessionSlotRegistry.SLOT_PREFIX_METER, meterOf),
+    SessionSlotRegistry.slotOf(scopeB, SESSION, SessionSlotRegistry.SLOT_PREFIX_METER, meterOf),
     '同 sessionId 跨作用域必须不同实例（二轮 review P2-4）',
   );
-  SessionPrefixMeterRegistry.meterOf(scopeA, SESSION);
+  SessionSlotRegistry.slotOf(scopeA, SESSION, SessionSlotRegistry.SLOT_PREFIX_METER, meterOf);
   assert.equal(
-    SessionPrefixMeterRegistry.sizeOf(scopeB),
+    SessionSlotRegistry.sizeOf(scopeB),
     1,
     '作用域内计数互不污染',
   );
@@ -71,22 +75,22 @@ test('m92-session-prefix-meter: runtime 作用域隔离——同 sessionId 跨 R
 test('m92-session-prefix-meter: LRU 上限——超限恰好驱逐一个最旧项、续命项保留（僵尸会话兜底）', () => {
   const scope: object = { scope: 'lru' };
   // 装满上限（s0 最旧）。
-  for (let i = 0; i < SessionPrefixMeterRegistry.MAX_SESSIONS_PER_SCOPE; i += 1) {
-    SessionPrefixMeterRegistry.meterOf(scope, `/lru-${String(i)}`);
+  for (let i = 0; i < SessionSlotRegistry.MAX_SESSIONS_PER_SCOPE; i += 1) {
+    SessionSlotRegistry.slotOf(scope, `/lru-${String(i)}`, SessionSlotRegistry.SLOT_PREFIX_METER, meterOf);
   }
-  assert.equal(SessionPrefixMeterRegistry.sizeOf(scope), SessionPrefixMeterRegistry.MAX_SESSIONS_PER_SCOPE);
+  assert.equal(SessionSlotRegistry.sizeOf(scope), SessionSlotRegistry.MAX_SESSIONS_PER_SCOPE);
   // 访问 s0（续命到队尾；此时最旧变为 s1——meterOf 语义即续命，此处顺带取实例）。
-  const s0Captured = SessionPrefixMeterRegistry.meterOf(scope, '/lru-0');
-  assert.equal(SessionPrefixMeterRegistry.sizeOf(scope), SessionPrefixMeterRegistry.MAX_SESSIONS_PER_SCOPE);
+  const s0Captured = SessionSlotRegistry.slotOf(scope, '/lru-0', SessionSlotRegistry.SLOT_PREFIX_METER, meterOf);
+  assert.equal(SessionSlotRegistry.sizeOf(scope), SessionSlotRegistry.MAX_SESSIONS_PER_SCOPE);
   // 再进一个新会话：必须恰好驱逐一个（容量恒定），且被驱逐的是未续命的 s1（不是刚续命的 s0）。
-  SessionPrefixMeterRegistry.meterOf(scope, '/lru-new');
+  SessionSlotRegistry.slotOf(scope, '/lru-new', SessionSlotRegistry.SLOT_PREFIX_METER, meterOf);
   assert.equal(
-    SessionPrefixMeterRegistry.sizeOf(scope),
-    SessionPrefixMeterRegistry.MAX_SESSIONS_PER_SCOPE,
+    SessionSlotRegistry.sizeOf(scope),
+    SessionSlotRegistry.MAX_SESSIONS_PER_SCOPE,
     '超限后容量必须恒定（恰好驱逐一个）',
   );
   assert.equal(
-    SessionPrefixMeterRegistry.meterOf(scope, '/lru-0'),
+    SessionSlotRegistry.slotOf(scope, '/lru-0', SessionSlotRegistry.SLOT_PREFIX_METER, meterOf),
     s0Captured,
     '刚续命的会话必须保留原实例（驱逐的是最旧未续命项）',
   );

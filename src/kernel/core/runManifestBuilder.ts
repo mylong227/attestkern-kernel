@@ -19,7 +19,7 @@ export interface BuildRunManifestInput {
   /** 是否只读计划模式。 */
   readonly planMode: boolean;
   /** 工具暴露规划模式（`off` / `plan`）。 */
-  readonly exposureMode: 'off' | 'plan';
+  readonly exposureMode: 'off' | 'plan' | 'monotonic';
   /** 本回合可见工具名（调用方传入未排序清单即可）。 */
   readonly tools: readonly string[];
   /** 用户提示原文（只哈希，不存）。 */

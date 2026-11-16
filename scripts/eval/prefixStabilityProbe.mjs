@@ -113,7 +113,17 @@ const nopTool = {
 
 /** 跑一个多回合场景并从 model 事件读测量面（二轮 P3-3：每场景独立 sessionId——静态
  * 注册表下共用 id 会让切换场景的首请求基准被稳定场景尾请求种子化，场景隔离靠巧合）。 */
-const runScenario = async (dist, prompts, workspaceRoot, sessionId) => {
+const runScenario = async (dist, prompts, workspaceRoot, sessionId, exposure = 'plan') => {
+  const savedExposure = process.env['OMNI_TOOL_EXPOSURE'];
+  process.env['OMNI_TOOL_EXPOSURE'] = exposure;
+  try {
+    return await runScenarioInner(dist, prompts, workspaceRoot, sessionId);
+  } finally {
+    process.env['OMNI_TOOL_EXPOSURE'] = savedExposure;
+  }
+};
+
+const runScenarioInner = async (dist, prompts, workspaceRoot, sessionId) => {
   const model = new ProbeModel();
   const config = dist.ConfigFactory.build({
     workspaceRoot,
@@ -200,6 +210,23 @@ const main = async () => {
       workspaceRoot,
       'probe-switching',
     );
+    // 场景 3/4（M93 A/B）：窗口退出形状（files→web→web→web）——第 4 回合的派生窗
+   // （最近 ≤3 条 user）不再含 files ⇒ plan 模式收缩集合（第二次断裂）；monotonic
+   // 只增不收缩。同一 prompt 序列、唯一一变量是暴露模式。
+    const pingpongPrompts = [
+      INTENTS.files,
+      INTENTS.web,
+      INTENTS.web,
+      INTENTS.web,
+    ];
+    const pingpongPlan = await runScenario(dist, pingpongPrompts, workspaceRoot, 'probe-pingpong-plan', 'plan');
+    const pingpongMonotonic = await runScenario(
+      dist,
+      pingpongPrompts,
+      workspaceRoot,
+      'probe-pingpong-monotonic',
+      'monotonic',
+    );
     const stableSummary = summarize(stable.readings, stable.turns);
     const switchingSummary = summarize(switching.readings, switching.turns);
     const report = {
@@ -210,6 +237,11 @@ const main = async () => {
         readings: switching.readings,
         toolSignatures: switching.toolSignatures,
         toolCountsPerRequest: switching.toolCountsPerRequest,
+      },
+      lever: {
+        pingpongPlan: { ...summarize(pingpongPlan.readings, pingpongPlan.turns), readings: pingpongPlan.readings, sigs: pingpongPlan.toolSignatures },
+        pingpongMonotonic: { ...summarize(pingpongMonotonic.readings, pingpongMonotonic.turns), readings: pingpongMonotonic.readings, sigs: pingpongMonotonic.toolSignatures },
+        note: 'A/B 唯一变量 = 暴露模式。monotonic 预期：签名数收敛、tools 复用率显著高于 plan。',
       },
       a1Evidence: {
         toolsReuseStable: stableSummary.toolsReuseAvg,

@@ -20,8 +20,8 @@ export interface RunManifest {
   readonly reasoning?: string | undefined;
   /** 是否只读计划模式。 */
   readonly planMode: boolean;
-  /** 工具暴露规划模式（`off` 全量 / `plan` 按需）。 */
-  readonly exposureMode: 'off' | 'plan';
+  /** 工具暴露规划模式（`off` 全量 / `plan` 按需 / `monotonic` 稳定杠杆，M93）。 */
+  readonly exposureMode: 'off' | 'plan' | 'monotonic';
   /** 本回合注册工具数（含 deferred；工具暴露规划在请求期生效，故不是"最终可见数"）。 */
   readonly toolCount: number;
   /** 工具名排序后的 sha256（跨机器可比；不泄漏参数）。 */

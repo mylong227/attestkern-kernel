@@ -2865,16 +2865,55 @@ const GATES = {
   'm92-session-prefix-meter': {
     title: 'M92 会话级前缀计量器（跨回合口径）',
     run() {
-      const registry = read('src/kernel/context/sessionPrefixMeterRegistry.ts');
+      const registry = read('src/kernel/core/sessionSlotRegistry.ts');
       const builder = read('src/kernel/core/stepContextBuilder.ts');
       const unit = read('tests/unit/sessionPrefixMeter.test.ts');
       return {
         ok: registry.includes('MAX_SESSIONS_PER_SCOPE = 64') && registry.includes('WeakMap')
-          && registry.includes('meterOf')
-          && builder.includes('SessionPrefixMeterRegistry.meterOf(') && builder.includes('deps.runtimeScope')
+          && registry.includes('slotOf')
+          && registry.includes('SLOT_PREFIX_METER')
+          && builder.includes('SessionSlotRegistry.slotOf(') && builder.includes('deps.runtimeScope')
           && unit.includes('m92-session-prefix-meter')
           && unit.includes('跨回合首请求必须继承上一回合基准'),
         detail: 'sessionId 键控 LRU + builder 注入 + 跨 StepRunner 基准继承判据',
+      };
+    },
+  },
+  'm93-tool-exposure-monotonic': {
+    title: 'M93 工具暴露稳定杠杆（monotonic 只增模式）',
+    run() {
+      const planner = read('src/kernel/core/toolExposurePlanner.ts');
+      const builder = read('src/kernel/core/stepContextBuilder.ts');
+      const registry = read('src/kernel/core/sessionSlotRegistry.ts');
+      const unit = read('tests/unit/toolExposureStable.test.ts');
+      return {
+        ok: planner.includes("'off' | 'plan' | 'monotonic'")
+          && planner.includes('public static planStable(')
+          && planner.includes('const orderedNames = [...previousLive, ...added];')
+          && planner.includes('bounded.deferred.length > 0')
+          && builder.includes("mode === 'monotonic'")
+          && builder.includes('SLOT_TOOL_PLAN')
+          && registry.includes('SLOT_TOOL_PLAN')
+          && unit.includes('m93-monotonic')
+          && unit.includes('端到端乒乓——跨回合只增不反转，集合稳定后字节不变'),
+        detail: '第三模式 + planStable 纯函数（追加序/剔除/重置）+ 槽位驻留 + 乒乓端到端判据',
+      };
+    },
+  },
+  'm93-tool-plan-ab-probe': {
+    title: 'M93 探针 A/B（窗口退出形状 + §7.4 落账）',
+    run() {
+      const probe = read('scripts/eval/prefixStabilityProbe.mjs');
+      const k = read('docs/RESEARCH-2026-11K.md');
+      return {
+        ok: probe.includes('pingpongPlan')
+          && probe.includes('pingpongMonotonic')
+          && probe.includes('probe-pingpong-monotonic')
+          && k.includes('0.8197')
+          && k.includes('0.9999')
+          && k.includes('追加序优于升序')
+          && k.includes('并集效应已覆盖窗口混合期'),
+        detail: 'A/B 场景 + §7.4 基线与机制修正落账',
       };
     },
   },
