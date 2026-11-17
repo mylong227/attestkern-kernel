@@ -1,3 +1,50 @@
+## 0.1.0-alpha.27 — 2026-11-18（R13：预算观测面 + tail 整形收口 + 指纹 JCS 化 + 区分性检索集 + RNG 收敛，未 npm publish）
+
+> 内容 = M94–M98（RESEARCH-L 裁决：外部前沿对照 18 检索 + 5 一手抓取）+ 深度 review
+> 收口（P0×0 / P1×2 / P2×7 / P3×8 全处置）；公共根导出面仍 **60/60**；全量 `verify`
+> 16 门禁全绿（366 文件 / 1,654 用例 + 压力 9 文件 / 24 用例）；src 净 +536 行
+> （165,575 / 预算 166,000，随 commit 记账）。
+
+### Added
+
+- **统一工具结果预算读数（M94）**：`ToolResultBudgetReadout` 契约（单槽最新 + Σ 累计，
+  照 `ContextCacheReadout` 形状）+ 回合级 `ToolResultBudgetMeter` + 哨兵 context 分区
+  `budget` 字段——spill（字节，落盘时）与 trim/snip（字符，构建时）三处分散决策首次
+  有了统一账目；**不叠加口径**（同一内容不重复处理）由组装期语义复核背书
+  （`SPILL_PREVIEW_BYTES_CEILING` = trim 阈值 24,000，超限 ConfigError fail-closed）。
+- **tail 侧整形收口（M95）**：`compose.over_budget` 从「只记不治」到**预算内确定性整形**
+  ——丢弃循环救不回时（tail 消息本身超预算，RESEARCH-K §6.2 根因），对超单条上限
+  （min(预算×0.6, 预算−prefix 占用)）的消息做头尾整形（共享 `HeadTailTrimmer`，第二份
+  手写即收敛）；整形后仍超才如实留痕（带 `shaped` 字段）。退化守卫：上限 < 80 字符
+  跳过整形（不把内容清成纯占位符）。确定性：同输入逐字节一致、跨步形状稳定。
+- **区分性检索对照池（M97 / A3）**：`--pool discriminating` 三级难度（easy 饱和确认 /
+  medium 同模板噪声 / hard 交叉引用污染 + 别名释义）；**hard 档 baseline recall 0.8 <
+  1.000**（缺省池四组恒 1.000 的饱和假象打破），mock 精排价值首次可测（MRR 0.3→0.8）；
+  池纯度自检判据（答案不重复 / 非档案不提目标 id / 邻居不泄漏目标别名）+ 显式超限
+  fail-closed。真实模型档仍 fail-closed 等凭据（R1）。
+
+### Changed
+
+- **MCP 工具指纹 JCS 化（M96）**：rug-pull 闸（`McpToolIntegrity`，2026-10-24）的指纹
+  序列化从 `JSON.stringify`（键序敏感）改为 `Canonical.stableStringify`（key 字典序 +
+  剔除 undefined，数组保序）——服务端重排同一 schema 键序不再误触 fail-closed 闸
+  （假阳曾把正常工具掐到进程重启）；只有**语义内容**变化才算漂移。实施前机制修正：
+  网关完整性闸已覆盖全部客户端实现，原设计的适配器级 pin 无直接消费者——裁撤。
+- **属性套件双 RNG 收敛（M98）**：`tests/property/support/seededRandom.ts` 删除（H9
+  清偿），唯一用户迁移 harness `rng()`（int 双端含）；500 例深度基线重录 3/3、
+  属性套件 53/53；M87 判据同步全链。
+- 文档计数随新增判据刷新（366 文件 / 1,654 用例；contracts 12.7K / kernel 139.9K）。
+
+### Fixed
+
+- review 收口（独立审查代理，逐 commit + 全文上下文）：**P0×0 / P1×2 / P2×7 / P3×8**。
+  P1：①M94「不叠加·恒成立」缺校验背书 → 组装期语义复核 + 判据；②M97 池别名泄漏
+  （idf 标定失真）→ 显式避让 + 自检。P2：池 id 撞车/自引用避让、整形退化守卫、
+  构建次数口径写明、at 双端含意图声明、`--cases` 显式超限 fail-closed。P3：haystack
+  数字勘误、嵌套键序测试、meter 幂等快照（结构防双消费者）、m97 门补行为断言、
+  契约覆盖面清单、RESIDUAL R1/N10 随 M97 回改。登记不修：M96 `check()` 布尔旗标
+  （2026-10-24 旧账）、M95 ceiling 跨步稳定边界（已如实注释）。
+
 ## 0.1.0-alpha.26 — 2026-11-17（R12 第二批：工具暴露稳定杠杆 monotonic + A/B 实测闭环，未 npm publish）
 
 > 内容 = M93（RESEARCH-K §7.3 候选 1 落地）；公共根导出面仍 **60/60**；全量 `verify`
