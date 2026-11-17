@@ -22,6 +22,14 @@ export type {
   ReliabilityReport,
   SignedReliabilityReport,
 } from './kernel/eval/reliabilityReport.ts';
+export { TraceFold, TrajectoryRules } from './kernel/eval/trajectoryScorer.ts';
+export type {
+  Trajectory,
+  TrajectoryCall,
+  TrajectoryFinding,
+  TrajectoryRulesOptions,
+  TrajectoryVerdict,
+} from './kernel/eval/trajectoryScorer.ts';
 export { InjectionSnapshotAggregator } from './kernel/eval/injectionSnapshotAggregator.ts';
 export type {
   CaseOutcome,
