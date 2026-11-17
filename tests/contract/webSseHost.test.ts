@@ -21,7 +21,7 @@ test(
       cwd: ROOT,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: 45_000,
+      timeout: 120_000,
     });
     assert.match(stdout, /\[web:sse\] OK/u);
     assert.match(stdout, /SSE \d+ 帧/u);

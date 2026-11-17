@@ -112,7 +112,9 @@ test('Sandbox：VM 隔离加载自包含插件；import/require/module 拒绝；
     '  apply(context) { void context; },',
     '};',
   ].join('\n');
-  const plugin = Sandbox.loadPluginCodeInSandbox(code, 'sandboxed.js', 1_000);
+  // R14：合法编译/工厂预算从 1s 放宽到缺省 10s——全量并行负载下 VM 编译可超 1s（负载性假红）；
+  // 死循环用例保持 200ms 不变（任何预算都会被死循环命中）。
+  const plugin = Sandbox.loadPluginCodeInSandbox(code, 'sandboxed.js', 10_000);
   assert.equal(plugin.meta.name, 'sandboxed');
   await plugin.apply(makeContext());
   assert.throws(

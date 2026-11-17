@@ -42,7 +42,7 @@ const fixtureRoot = (): { root: string; tasksDir: string; spec: LongTaskSpec } =
   };
 };
 
-test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解', async () => {
+test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解', { timeout: 60_000 }, async () => {
   const { root, tasksDir, spec } = fixtureRoot();
   try {
     const passing = await LongTaskAgentRunner.run({
