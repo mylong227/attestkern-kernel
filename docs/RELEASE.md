@@ -7,7 +7,7 @@
 
 | 项 | 结果 |
 | ---- | ---- |
-| 打包（master 基线） | `1f83503`（R12 第一批 M88–M92 + 二轮收口）实测：**3.9 MB / 3,713 文件**（`.tmp/release/omniharness-kernel-0.1.0-alpha.25.tgz`）；app 尚钉 alpha.24——**发版后需重新 vendor alpha.25**（cross:check 已提示） |
+| 打包（master 基线） | `31e82e9`（R12 第二批 M93 + 三轮收口）实测：**3.9 MB / 3,713+ 文件**（`.tmp/release/omniharness-kernel-0.1.0-alpha.26.tgz`）；app 尚钉 alpha.24——**发版后需重新 vendor alpha.26**（cross:check 已提示） |
 | 安装/冒烟 | app 已安装该 vendored tgz，`kernel:check` 通过（284 源文件 / 290 导入 / integrity 一致 / 原生实载）；空目录安装（83 依赖）+ `runTask` 2 步冒烟在 alpha.20 基线实测过 |
 | publish 预检 | 在 tag `v0.1.0-alpha.24` 干净检出上：HEAD=tag、`publishConfig` 合法、版本未冲突，**仅 401**；在 master（领先 tag 14 个提交）上则同时报 HEAD≠tag |
 | 解除条件 | ① 一枚有 `@omniharness` scope publish 权限的 npm token；② 版本选择（alpha.22 = 与 app 已 vendor 一致；alpha.23 tag 已就绪，含 M77–M83，需重新 vendor app） |
