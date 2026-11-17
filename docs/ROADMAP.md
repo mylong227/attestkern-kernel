@@ -127,6 +127,11 @@
 | M91 文档准确度清偿（研究链账实尾部漂移 9 处 + 机检同步） | ✅ done | 3 h | m91-doc-accuracy |
 | M92 会话级前缀计量器 + 前缀稳定性实测探针（跨回合口径 + 基线数字 + 前向候选） | ✅ done | 6 h | m92-session-prefix-meter, m92-prefix-probe |
 | M93 工具暴露稳定杠杆（`monotonic` 只增模式 + 会话槽位注册表泛化 + 探针窗口退出 A/B：tools 均值 0.8197→1，消除 0.001 灾难性重写） | ✅ done | 6 h | m93-tool-exposure-monotonic, m93-tool-plan-ab-probe |
+| M94 统一工具结果预算读数（ToolResultBudgetReadout 回合台账 + 哨兵 context 分区 + spill/trim 不叠加口径钉住） | ⏳ open | 6 h | m94-tool-result-budget-readout |
+| M95 tail 侧整形收口（compose.over_budget 从只记不治到预算内确定性整形；共享 HeadTailTrimmer） | ⏳ open | 5 h | m95-tail-shaping |
+| M96 工具定义 hash pin（MCP rug pull fail-closed 侦测：JCS+SHA-256 会话内钉住，漂移剔除） | ⏳ open | 4 h | m96-tool-definition-pin |
+| M97 区分性检索数据集（A3：easy/medium/hard 分级池 + 词面干扰 + 多跳；hard 档区分度可机检） | ⏳ open | 6 h | m97-discriminating-pool |
+| M98 属性套件双 RNG 收敛（H9 清偿：唯一 harness rng + seed 基线重录） | ⏳ open | 2 h | m98-rng-convergence |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |
 | M84 预算策略（p95×1.2 + pilot；k=2：60K 62.7K tokens/solved 全越线、96K 81.3K 1/4 越线） | ✅ done | 8 h | m84-budget-policy |
@@ -1378,6 +1383,11 @@ headless 示例只经公开入口。
 | `m92-prefix-probe` | auto | 探针脚本（意图稳定 vs 类别切换 × tools/消息复用率 × 台账低估因子）+ RESEARCH-K §7 基线落账（切换 tools 均值 0.8197 / 最差步 0.001 / 低估 1.99×） | `scripts/eval/prefixStabilityProbe.mjs` + `docs/RESEARCH-2026-11K.md` |
 | `m93-tool-exposure-monotonic` | auto | `modeFromEnv` 第三模式（显式 `monotonic`）+ `planStable` 纯函数（追加序只增 / 陈旧名剔除 / 预算压力整组重置）+ 会话槽位驻留（`SessionSlotRegistry` 三级键）+ 端到端乒乓判据（集合稳定后字节不变） | `src/kernel/core/toolExposurePlanner.ts` + `src/kernel/core/stepContextBuilder.ts` + `src/kernel/core/sessionSlotRegistry.ts` + `tests/unit/toolExposureStable.test.ts` |
 | `m93-tool-plan-ab-probe` | auto | 探针 A/B（窗口退出形状，唯一变量=暴露模式）：mono tools 均值 1 vs plan 0.8197、窗口退出不收缩（plan 0.001 灾难性重写）+ §7.4 落账（含两处实施前机制修正） | `scripts/eval/prefixStabilityProbe.mjs` + `docs/RESEARCH-2026-11K.md` |
+| `m94-tool-result-budget-readout` | auto | 预算读数契约/台账/管线与 shapers 双埋点/收尾冲账/哨兵分区 + spill 与 trim 不叠加口径 | `src/contracts/ports/composition/toolResultBudgetReadout.ts` + `src/kernel/observability/toolResultBudgetLedger.ts` + `tests/unit/toolResultBudgetReadout.test.ts` |
+| `m95-tail-shaping` | auto | 共享 HeadTailTrimmer + compose 预算内确定性整形（pinned/摘要/最新一条不动；同输入逐字节一致） | `src/kernel/context/headTailTrimmer.ts` + `src/kernel/context/compactionComposer.ts` + `tests/unit/compactionTailShaping.test.ts` |
+| `m96-tool-definition-pin` | auto | MCP 工具定义 JCS+SHA-256 会话内 pin；漂移 fail-closed 剔除 + 结构化告警 | `src/kernel/mcp/mcpToolDefinitionPinner.ts` + `src/kernel/adapters/mcp/sdkMcpClientAdapter.ts` + `tests/unit/mcpToolDefinitionPinner.test.ts` |
+| `m97-discriminating-pool` | auto | 分级检索对照池（easy/medium/hard）+ `--pool` 接线 + hard 档区分度数字入 RESEARCH-L §5 | `scripts/eval/fixtures/discriminatingPool.mjs` + `scripts/evalInject.mjs` + `docs/RESEARCH-2026-11L.md` |
+| `m98-rng-convergence` | auto | seededRandom.ts 删除 + 唯一用户迁移 harness rng + RESIDUAL H9 留痕 | `tests/property/kernelInvariants.property.test.ts` + `docs/RESIDUAL.md` |
 | `m86-checkpoint-file-restore` | auto | checkpoint 注入 `GitWorkspaceSnapshot`：快照内文件逐字节恢复；restore 先于事件写回（失败不半回滚）；D1 测试同一次回滚里文件 + requestHash 双等价 | `tests/unit/checkpointWorkspaceRestore.test.ts` + `tests/unit/modelRequestHashReplay.test.ts` + `src/kernel/core/checkpointManager.ts` |
 | `m85-compaction-long-paragraph` | auto | 指令摘录正文扫描 4,000 字、全局按句长取 60 条；long/long-multi/long-mid 约束 0–3→29/30，mixed 58/120 不退化；长摘要会触发 over_budget（如实记录） | `src/kernel/context/compactionReconstructor.ts` + `scripts/eval/compactionFidelity.mjs` |
 | `m84-budget-policy` | auto | `BudgetPolicy`（p95×1.2、10K 取整、30K 下限）+ `--pilot` 输出建议；实测宽松预算约 2× token/步数，不自动改任务默认 | `src/kernel/eval/budgetPolicy.ts` + `scripts/eval/longTasksRun.mjs` + `tests/unit/budgetPolicy.test.ts` |

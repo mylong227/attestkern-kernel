@@ -2917,6 +2917,98 @@ const GATES = {
       };
     },
   },
+  'm94-tool-result-budget-readout': {
+    title: 'M94 统一工具结果预算读数（回合台账 + 哨兵分区 + 不叠加口径）',
+    run() {
+      const contract = read('src/contracts/ports/composition/toolResultBudgetReadout.ts');
+      const ledger = read('src/kernel/observability/toolResultBudgetLedger.ts');
+      const pipeline = read('src/kernel/core/loop/toolResultPipeline.ts');
+      const builder = read('src/kernel/core/stepContextBuilder.ts');
+      const finalizer = read('src/kernel/core/agentTurnFinalizer.ts');
+      const sentinel = read('src/kernel/bootstrap/kernelSentinel.ts');
+      const unit = read('tests/unit/toolResultBudgetReadout.test.ts');
+      return {
+        ok: contract.includes('ToolResultBudgetReadout')
+          && contract.includes('ToolResultBudgetReadoutTotals')
+          && ledger.includes('只累计带节省值的读数')
+          && pipeline.includes('budgetMeter')
+          && builder.includes('budgetMeter')
+          && finalizer.includes('ToolResultBudgetReadout')
+          && sentinel.includes('budgetReadout')
+          && unit.includes('m94-budget-readout')
+          && unit.includes('spill 后不再 trim')
+          && unit.includes('只累计带节省值的读数'),
+        detail: '契约 + 台账 + 管线/shapers 双埋点 + 收尾冲账 + 哨兵分区 + 不叠加判据',
+      };
+    },
+  },
+  'm95-tail-shaping': {
+    title: 'M95 tail 侧整形收口（over_budget 预算内确定性整形 + 共享 HeadTailTrimmer）',
+    run() {
+      const trimmer = read('src/kernel/context/headTailTrimmer.ts');
+      const composer = read('src/kernel/context/compactionComposer.ts');
+      const shapers = read('src/kernel/context/contextShapers.ts');
+      const unit = read('tests/unit/compactionTailShaping.test.ts');
+      return {
+        ok: trimmer.includes('export class HeadTailTrimmer')
+          && composer.includes('HeadTailTrimmer')
+          && composer.includes('shapedMessages')
+          && shapers.includes('HeadTailTrimmer')
+          && unit.includes('m95-tail-shaping')
+          && unit.includes('整形后落回预算')
+          && unit.includes('逐字节一致'),
+        detail: '共享裁剪器 + compose 预算内整形 + 确定性/兜底/跨步稳定判据',
+      };
+    },
+  },
+  'm96-tool-definition-pin': {
+    title: 'M96 工具定义 hash pin（MCP rug pull fail-closed 侦测）',
+    run() {
+      const pinner = read('src/kernel/mcp/mcpToolDefinitionPinner.ts');
+      const adapter = read('src/kernel/adapters/mcp/sdkMcpClientAdapter.ts');
+      const unit = read('tests/unit/mcpToolDefinitionPinner.test.ts');
+      return {
+        ok: pinner.includes('export class McpToolDefinitionPinner')
+          && pinner.includes('drifted')
+          && adapter.includes('McpToolDefinitionPinner')
+          && adapter.includes("log.warn('mcp.tool.drift'")
+          && unit.includes('m96-tool-pin')
+          && unit.includes('漂移剔除'),
+        detail: '纯逻辑 pin/verify + 适配器接线剔除 + 漂移/新增/重连同 hash 判据',
+      };
+    },
+  },
+  'm97-discriminating-pool': {
+    title: 'M97 区分性检索数据集（A3 分级池 + hard 档区分度可机检）',
+    run() {
+      const pool = read('scripts/eval/fixtures/discriminatingPool.mjs');
+      const script = read('scripts/evalInject.mjs');
+      const k = read('docs/RESEARCH-2026-11L.md');
+      return {
+        ok: pool.includes('discriminatingPool')
+          && pool.includes("tier: 'hard'")
+          && script.includes("--pool")
+          && script.includes('discriminating')
+          && k.includes('hard 档 baseline recall'),
+        detail: '分级池 + --pool 接线 + hard 档区分度数字落账',
+      };
+    },
+  },
+  'm98-rng-convergence': {
+    title: 'M98 属性套件双 RNG 收敛（H9 清偿：唯一 harness rng）',
+    run() {
+      const gone = !exists('tests/property/support/seededRandom.ts');
+      const invariants = read('tests/property/kernelInvariants.property.test.ts');
+      const residual = read('docs/RESIDUAL.md');
+      return {
+        ok: gone
+          && invariants.includes("from './harness.ts'")
+          && !invariants.includes('support/seededRandom')
+          && residual.includes('H9 已关闭'),
+        detail: 'seededRandom 删除 + 唯一用户迁移 harness rng + RESIDUAL 留痕',
+      };
+    },
+  },
   'm92-prefix-probe': {
     title: 'M92 前缀稳定性实测探针（基线落账）',
     run() {
