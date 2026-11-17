@@ -11,6 +11,7 @@ import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts'
 import type { LongTermMemoryPort } from '../memory/longTermMemory.ts';
 import type { PlanPort } from '../runtime/plan.ts';
 import type { SupervisorPort } from '../runtime/supervisor.ts';
+import type { CapFlowPort } from '../security/capflow.ts';
 import type { ToolResourceGatePort } from '../runtime/toolResourceGatePort.ts';
 import type { TodoPort } from '../runtime/todo.ts';
 import type { UserResponder } from '../runtime/userResponder.ts';
@@ -62,6 +63,12 @@ export interface SubagentPortsShape {
    * 导致 safe/locked 模式下子代工具失败既不进健康监控、也不受确定性否决约束。
    */
   readonly supervisor?: SupervisorPort | undefined;
+  /**
+   * 能力数据流防火墙评估器（M100，可选）：父级构造的**共享实例**（含树级能力台账）——
+   * 子代复用同一实例 ⇒ 父能力集对子可见（污点跨边界传播）、子 observe 写同一台账
+   (感染双向）。缺省 undefined = capflow 未配置（子代执法面外，零行为变更）。
+   */
+  readonly capflowAssessor?: CapFlowPort | undefined;
   /**
    * 工具级资源域闸（可选，2026-10-28 BLOCKERS §5）：**必须透传父级的进程级单例**——
    * 子代理与父会话并发调 browser 工具时的跨会话互斥依赖共享锁表；不透传则子代自建

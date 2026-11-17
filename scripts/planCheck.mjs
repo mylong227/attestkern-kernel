@@ -3045,9 +3045,9 @@ const GATES = {
   'm100-capflow-delegation': {
     title: 'M100 污点跨委托传播（CapFlow 执法面闭合进子代理树）',
     run() {
-      const runtime = read('src/contracts/ports/composition/omniHarnessRuntime.ts');
+      const runtime = read('src/contracts/ports/config/resolvedConfig.ts');
       const factory = read('src/kernel/config/configFactory.ts');
-      const seed = read('src/contracts/ports/config/subagentPortSeed.ts');
+      const seed = read('src/contracts/ports/subagent/subagentPortsShape.ts');
       const subFactory = read('src/kernel/subagent/subagentRuntimeFactory.ts');
       const agent = read('src/kernel/core/agent.ts');
       const unit = read('tests/unit/capflowDelegation.test.ts');
@@ -3056,7 +3056,7 @@ const GATES = {
           && factory.includes('capflowAssessor')
           && seed.includes('capflowAssessor')
           && subFactory.includes('capflowAssessor')
-          && agent.includes('runtime.capflowAssessor')
+          && agent.includes('runtime.config.capflowAssessor')
           && unit.includes('m100-capflow-delegation')
           && unit.includes('父能力集对子可见')
           && unit.includes('子 observe 感染整树'),

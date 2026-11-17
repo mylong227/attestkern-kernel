@@ -32,6 +32,7 @@ import type { PluginStackHandle } from '../plugin/pluginStack.ts';
 import type { MediaStack } from '../media/mediaStack.ts';
 import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
 import type { CalibratedAutonomyPort } from '../security/calibrationFeed.ts';
+import type { CapFlowPort } from '../security/capflow.ts';
 
 /**
  * 已解析配置契约（端口注入版）。
@@ -50,6 +51,12 @@ export interface ResolvedConfig extends OmniHarnessConfig {
    * 缺省 undefined（off）——执行层据此零开销跳过观测上报。
    */
   readonly calibratedApproval?: CalibratedAutonomyPort | undefined;
+  /**
+   * 能力数据流防火墙评估器（M100，可选）：装配点**单点构造**的共享实例（含树级能力
+   * 台账）——Agent 优先复用它（父/子/孙同实例 = 污点双向传播），不再各自从
+   * config.capflow 重建。缺省 undefined = capflow 未配置或旧装配路径（Agent 自建，行为不变）。
+   */
+  readonly capflowAssessor?: CapFlowPort | undefined;
   /** 沙箱端口（命令执行隔离）。 */
   readonly sandbox: SandboxPort;
   /** 事件总线端口（跨组件事件广播，如回合级变更事件）。 */

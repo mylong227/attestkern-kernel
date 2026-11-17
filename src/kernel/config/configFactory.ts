@@ -36,6 +36,8 @@ import { CapabilityStackAssembler } from './capabilityStackAssembler.ts';
 import { MediaStackAssembler } from './mediaStackAssembler.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { SsrfPolicy } from '../security/ssrfPolicy.ts';
+import { CapabilityLedger } from '../security/capabilityLedger.ts';
+import { CapFlowPolicy } from '../security/capflowPolicy.ts';
 import { PluginStackAssembler } from './pluginStackAssembler.ts';
 import { CapabilityMetadataTool } from '../adapters/tool/capability/capabilityMetadataTool.ts';
 import { CapabilityMetadataToolPort } from './capabilityMetadataToolPort.ts';
@@ -92,6 +94,14 @@ export class ConfigFactory {
     // M23 断线清偿：SSRF 策略表此前声明/校验/透传三层齐全但运行时只喂默认档——
     // 组合根解析一次随种子下发，`web_fetch` 出站校验据此核对用户配置。
     const ssrfOptions = { policy: SsrfPolicy.resolveSsrfPolicy(partial.ssrfPolicy) };
+    // M100 污点跨委托传播：CapFlow assessor 在装配点**单点构造**（含树级能力台账）——
+    // 同一实例进 config（Agent 复用）与 seed（子代理工厂透传），父/子/孙共享同一台账：
+    // 父能力集对子可见（injected-untrusted 跨边界传播）、子 observe 感染整树（双向）。
+    // off/未配置 ⇒ undefined（全链零行为变更）。
+    const capflowAssessor =
+      partial.capflow?.mode !== undefined && partial.capflow.mode !== 'off'
+        ? new CapFlowPolicy(partial.capflow.mode, partial.capflow.policyPath, new CapabilityLedger())
+        : undefined;
     const seed: SubagentPortSeed = {
       ...configBuilder.seedOf(
         partial,
@@ -111,6 +121,7 @@ export class ConfigFactory {
       ),
       media: mediaStack,
       ssrf: ssrfOptions,
+      ...(capflowAssessor !== undefined ? { capflowAssessor } : {}),
     };
     const toolStack = ConfigFactory.buildToolStack(
       partial,
@@ -133,6 +144,8 @@ export class ConfigFactory {
       turnCostEnvelopeUsd: partial.turnCostEnvelopeUsd,
       // M59 能力数据流防火墙：模式与策略路径声明式透传（Agent 构造期 fail-closed 校验）。
       capflow: partial.capflow,
+      // M100：共享 assessor 实例（树级台账）——Agent 优先复用，不再各自重建。
+      ...(capflowAssessor !== undefined ? { capflowAssessor } : {}),
       reasoning: partial.reasoning,
       model,
       // M19-c：备用模型透传（声明未接线教训同款——此前 stepRunner 消费此字段却无任何装配点）。

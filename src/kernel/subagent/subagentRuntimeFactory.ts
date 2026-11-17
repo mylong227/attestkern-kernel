@@ -100,6 +100,10 @@ export class SubagentRuntimeFactory {
       ...(ports.delegationUsage !== undefined
         ? { delegationUsage: ports.delegationUsage }
         : {}),
+      // M100 污点跨委托传播：父级 capflow assessor（共享实例含树级台账）透传给子代——
+      // 子代 Agent 复用同一实例（父能力集对子可见、子 observe 感染整树）。缺省 undefined
+      // = capflow 未配置，零行为变更。
+      ...(ports.capflowAssessor !== undefined ? { capflowAssessor: ports.capflowAssessor } : {}),
     };
     return {
       config,

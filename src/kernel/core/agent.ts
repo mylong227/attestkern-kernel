@@ -153,8 +153,13 @@ export class Agent implements AgentPort {
     // M59 能力数据流防火墙：capflow.mode 配置且非 off 才构造（台账 + 策略一起）；
     // 策略文件（默认 defaults/capflow-policy.json 或 policyPath）不合 Schema 构造即抛
     // ——fail-closed 在启动期暴露，绝不静默回落宽松策略。
+    // M100 污点跨委托传播：装配点（configFactory）单点构造的共享实例优先——树级台账
+    // （父/子/孙同实例）= 父能力集对子可见、子 observe 感染整树；本处自建仅为旧装配
+    // 路径（直接构造 Agent 且 config.capflow 配置）兜底，行为不变。
     const capflowMode = runtime.config.capflow?.mode;
-    if (capflowMode !== undefined && capflowMode !== 'off') {
+    if (runtime.config.capflowAssessor !== undefined) {
+      this.capflowAssessor = runtime.config.capflowAssessor;
+    } else if (capflowMode !== undefined && capflowMode !== 'off') {
       const ledger = new CapabilityLedger();
       this.capflowAssessor = new CapFlowPolicy(
         capflowMode,

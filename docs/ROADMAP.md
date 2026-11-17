@@ -133,7 +133,7 @@
 | M97 区分性检索数据集（A3：easy/medium/hard 分级池 + 交叉引用污染 + 别名释义；hard 档 baseline recall 0.8 < 1.000，reranker 价值首次可测 MRR 0.3→0.8） | ✅ done | 6 h | m97-discriminating-pool |
 | M98 属性套件双 RNG 收敛（H9 清偿：唯一 harness rng + 500 例深度基线重录 3/3、属性套件 53/53） | ✅ done | 2 h | m98-rng-convergence |
 | M99 CapFlow 确认门（require-approval 从枚举预留按 deny 到真确认门：三态裁决 + ApprovalPort + 裁决绑定摘要入链） | ✅ done | 6 h | m99-capflow-confirm-gate |
-| M100 污点跨委托传播（CapFlow 执法面闭合进子代理树：configFactory 单点构造共享台账，父能力集对子可见、子 observe 感染整树） | ⏳ open | 5 h | m100-capflow-delegation |
+| M100 污点跨委托传播（CapFlow 执法面闭合进子代理树：configFactory 单点构造共享台账，父能力集对子可见、子 observe 感染整树） | ✅ done | 5 h | m100-capflow-delegation |
 | M101 确定性轨迹评测器（eval:trace：事件流 fold + 步数/白名单/调用指纹循环/错误率四件套，{key,score,comment} schema，零凭据） | ⏳ open | 6 h | m101-trace-eval |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |
@@ -1391,6 +1391,8 @@ headless 示例只经公开入口。
 | `m96-tool-definition-pin` | auto | MCP 工具指纹键序不敏感（Canonical.stableStringify）——键序重排不误判漂移、语义修改仍 fail-closed、纯增删放行、运维放行档生效 + 机制修正落账 | `src/protocols/mcp/mcpToolIntegrity.ts` + `tests/unit/mcpToolIntegrityJcs.test.ts` + `docs/RESEARCH-2026-11L.md` |
 | `m97-discriminating-pool` | auto | 分级检索对照池（easy/medium/hard）+ `--pool` 接线 + hard 档区分度数字入 RESEARCH-L §5 | `scripts/eval/fixtures/discriminatingPool.mjs` + `scripts/evalInject.mjs` + `docs/RESEARCH-2026-11L.md` |
 | `m98-rng-convergence` | auto | seededRandom.ts 删除 + 唯一用户迁移 harness rng + RESIDUAL H9 留痕 | `tests/property/kernelInvariants.property.test.ts` + `docs/RESIDUAL.md` |
+| `m99-capflow-confirm-gate` | auto | require-approval 三态裁决（契约/策略/执行器）+ ApprovalPort 路由 + 裁决绑定摘要入链 | `src/contracts/ports/security/capflow.ts` + `src/kernel/core/stepToolExecutor.ts` + `tests/unit/capflowConfirmGate.test.ts` |
+| `m100-capflow-delegation` | auto | 装配点单点构造共享 assessor + seed/工厂/Agent 四点透传 + 树级台账（父对子可见/子感染整树） | `src/kernel/config/configFactory.ts` + `src/kernel/subagent/subagentRuntimeFactory.ts` + `tests/unit/capflowDelegation.test.ts` |
 | `m86-checkpoint-file-restore` | auto | checkpoint 注入 `GitWorkspaceSnapshot`：快照内文件逐字节恢复；restore 先于事件写回（失败不半回滚）；D1 测试同一次回滚里文件 + requestHash 双等价 | `tests/unit/checkpointWorkspaceRestore.test.ts` + `tests/unit/modelRequestHashReplay.test.ts` + `src/kernel/core/checkpointManager.ts` |
 | `m85-compaction-long-paragraph` | auto | 指令摘录正文扫描 4,000 字、全局按句长取 60 条；long/long-multi/long-mid 约束 0–3→29/30，mixed 58/120 不退化；长摘要会触发 over_budget（如实记录） | `src/kernel/context/compactionReconstructor.ts` + `scripts/eval/compactionFidelity.mjs` |
 | `m84-budget-policy` | auto | `BudgetPolicy`（p95×1.2、10K 取整、30K 下限）+ `--pilot` 输出建议；实测宽松预算约 2× token/步数，不自动改任务默认 | `src/kernel/eval/budgetPolicy.ts` + `scripts/eval/longTasksRun.mjs` + `tests/unit/budgetPolicy.test.ts` |
