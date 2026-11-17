@@ -364,6 +364,12 @@ export class StepContextBuilder {
         byName.set(tool.name, current);
       }
     }
+    // M93 三轮 P3-6：找回路径已把 tool_search 发现的工具并回表内——延迟通知不再误报
+    // 「本轮未给 X」（否则尾通知说没给、表里却有，消费者无法对账）。
+    const finalNames = new Set(byName.keys());
+    if (this.lastDeferredTools.some((name) => finalNames.has(name))) {
+      this.lastDeferredTools = this.lastDeferredTools.filter((name) => !finalNames.has(name));
+    }
     return [...byName.values()];
   }
 
@@ -379,6 +385,8 @@ export class StepContextBuilder {
   private exposeByRelevance(direct: readonly ToolDefinition[]): readonly ToolDefinition[] {
     const mode = ToolExposurePlanner.modeFromEnv();
     if (mode === 'off') {
+      // M93 三轮 P3-1：off 同时清稳定集——mono→off→mono 从零起算，不复活 off 前的集合。
+      this.toolPlanState.orderedVisible = [];
       this.lastDeferredTools = [];
       return direct;
     }
@@ -399,11 +407,20 @@ export class StepContextBuilder {
     // M93 `monotonic` 稳定杠杆：可见集跨回合只增（预算压力才整组重置）——意图乒乓
     // 不再逐回合双向改集，tools 段前缀缓存复用收敛。`plan` 模式走原语义（缺省行为快照）。
     if (mode === 'monotonic') {
+      // M93 三轮 P2-1：fail-safe 回合（窗口内无真实 user 意图，如全是注入 nudge）不并入
+      // 稳定集——否则「只增」会把整个目录永久吸收，一次退化回合抵消整段裁剪。
+      // 该请求仍按 fail-safe 全量送出（宁多给不少给），稳定集保持。
+      if (plan.matchedCategories.length === 0) {
+        this.lastDeferredTools = [];
+        return direct;
+      }
       const stable = ToolExposurePlanner.planStable({
         previousOrder: this.toolPlanState.orderedVisible,
         fresh: plan,
         direct,
         budgetTokens: StepContextBuilder.TOOL_SCHEMA_BUDGET_TOKENS,
+        // M93 三轮 P2-3：判据可复现通道（缺省 append = A/B 优选；asc 作被证伪对照基线）。
+        order: RuntimeFlags.fromProcess().toolPlanOrder,
       });
       this.toolPlanState.orderedVisible = [...stable.stableOrder];
       this.lastDeferredTools = [...stable.deferredNames];

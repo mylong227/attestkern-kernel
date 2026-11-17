@@ -328,7 +328,7 @@ export class ToolExposurePlanner {
    * provider 前缀以 tools 开头——tools 数组任何字节变化（增/删/移位）都会让其后的
    * system+全部历史失去缓存复用。plan 模式下意图乒乓（A→B→A）每回合都双向改集；
    * monotonic 把变化收敛为「新类别首次进入派生窗时新增一次」，此后集合不变 =
-   * 字节不变（可见序 = 名字升序，集合的纯函数）。方向与 fail-safe 同构：只增 =
+   * 字节不变（可见序 = 追加序，只随集合增长变化）。方向与 fail-safe 同构：只增 =
    * 宁多给不少给，最坏情形只是多付被并入工具的 schema token（受预算兜底）。
    *
    * ## 重置条件（唯一的减法时机）
@@ -336,6 +336,15 @@ export class ToolExposurePlanner {
    * 合并集预算溢出（`boundBySchemaBudget` 出现非恒可见 deferred）⇒ 整组重置为本回合
    * 规划的预算内可见集——一次断裂对齐到「当前回合相关集」，避免反复裁剪式断裂。
    * 陈旧名（插件热卸载后不在 live 目录）在合并前剔除，不占预算。
+   *
+   * **fail-safe 回合不并入**（M93 二轮 P2-1，由 `exposeByRelevance` 在调用前拦截）：
+   * 无类别命中（窗口内全是 harness 注入 nudge 等退化情形）时 plan 全量放行——若并入，
+   * 「只增」会把整个目录永久吸收进稳定集，一次退化回合抵消整段会话的相关性裁剪。
+   * 该请求仍按 fail-safe 全量送出，稳定集保持。
+   *
+   * **已知边界（如实登记，未做迟滞）**：派生窗在两个大不相交意图间逐回合交替且合并集
+   * 恒超预算时，每回合都会走重置（比「一次断裂」差一个量级）。33 工具缺省目录远低于
+   * 12K 预算不触发；大 MCP 目录（数百工具）才可能进入该工况，届时优先收紧派生窗。
    *
    * ## 序选择：追加序（尾追加），不是升序（探针 A/B 实测校准，M93）
    *
@@ -356,6 +365,8 @@ export class ToolExposurePlanner {
     readonly fresh: ToolExposurePlan;
     readonly direct: readonly ToolDefinition[];
     readonly budgetTokens: number;
+    /** 序选择（M93 二轮 P2-3：判据可复现通道）；缺省 `append`（追加序，A/B 优选）。 */
+    readonly order?: 'append' | 'asc' | undefined;
   }): {
     readonly visible: readonly ToolDefinition[];
     readonly deferredNames: readonly string[];
@@ -365,10 +376,15 @@ export class ToolExposurePlanner {
     const live = new Set(input.direct.map((tool) => tool.name));
     const byName = new Map(input.direct.map((tool) => [tool.name, tool]));
     // 陈旧名剔除：上一稳定序中已不在 live 目录的（插件热卸载）不参与合并。
-    const previousLive = input.previousOrder.filter((name) => live.has(name));
+    const previousSet = new Set(input.previousOrder.filter((name) => live.has(name)));
     // 追加序：上一稳定序在前，本回合新进名（不在上一序中的）按 plan 输出序追加在尾。
-    const added = input.fresh.visible.filter((name) => !previousLive.includes(name) && live.has(name));
-    const orderedNames = [...previousLive, ...added];
+    const added = input.fresh.visible.filter((name) => !previousSet.has(name) && live.has(name));
+    // M93 二轮 P2-3：order 通道让「追加序 vs 升序」的 A/B 数字在仓内可复现
+    //（缺省 append = A/B 优选；asc 保留被证伪方案作对照基线）。
+    const orderedNames =
+      input.order === 'asc'
+        ? ToolExposurePlanner.sorted([...previousSet, ...input.fresh.visible])
+        : [...previousSet, ...added];
     const ordered = orderedNames
       .map((name) => byName.get(name))
       .filter((tool): tool is ToolDefinition => tool !== undefined);

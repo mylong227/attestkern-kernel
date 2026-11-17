@@ -59,6 +59,14 @@ export class RuntimeFlags {
     return this.env['OMNI_REVIEW_BLOCK'] === '1';
   }
 
+  /**
+   * 稳定可见序选择（M93 二轮 P2-3 判据可复现通道；缺省 `append` = A/B 优选）。
+   * `OMNI_TOOL_PLAN_ORDER=asc` 切换被证伪的升序方案作对照基线——生产路径不要设置。
+   */
+  public get toolPlanOrder(): 'append' | 'asc' {
+    return this.env['OMNI_TOOL_PLAN_ORDER'] === 'asc' ? 'asc' : 'append';
+  }
+
   /** 上下文削减（缺省开；`OMNI_CONTEXT_SHAPERS=0` 关）。 */
   public get contextShapersEnabled(): boolean {
     return this.env['OMNI_CONTEXT_SHAPERS'] !== '0';

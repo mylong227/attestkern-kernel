@@ -295,7 +295,10 @@ export class TraceSpanBuilder {
       typeof record['toolCount'] !== 'number' ||
       !Number.isFinite(record['toolCount']) ||
       typeof record['planMode'] !== 'boolean' ||
-      (record['exposureMode'] !== 'off' && record['exposureMode'] !== 'plan')
+      // M93 校对：exposureMode 放宽为字符串白名单会随模式演化漂移（monotonic 曾被
+      // 这里静默丢掉整个 invoke_agent span——fail-silent）。语义面只要求「是字符串」，
+      // 枚举合法性由 `ToolExposurePlanner.modeFromEnv` 单一真源在生产路径保证。
+      typeof record['exposureMode'] !== 'string'
     ) {
       return;
     }

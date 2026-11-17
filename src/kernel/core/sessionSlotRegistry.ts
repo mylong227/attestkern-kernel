@@ -26,6 +26,8 @@
  *   images/files base64）；稳定工具集是名字数组。二者与请求量同阶，64 会话 × 单会话
  *   少量槽位的驻留是有界成本。
  */
+import { log } from '../util/logger.ts';
+
 export class SessionSlotRegistry {
   /** 单个 runtime 作用域内的会话槽位上限（LRU 驱逐最旧会话的全部槽位）。 */
   public static readonly MAX_SESSIONS_PER_SCOPE = 64;
@@ -99,6 +101,9 @@ export class SessionSlotRegistry {
       if (oldest.done === true) {
         return;
       }
+      // M93 三轮 P3-7：驱逐让该会话的计量基准/稳定集从零起算（杠杆本要消灭的断裂
+      // 形态）——留一条可观测日志，避免静默重置无从归因。
+      log.debug('sessionSlot.evicted', { sessionId: oldest.value });
       bySession.delete(oldest.value);
     }
   }

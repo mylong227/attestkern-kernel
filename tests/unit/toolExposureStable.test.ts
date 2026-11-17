@@ -3,8 +3,7 @@
  *
  * 背景：provider 前缀以 tools 开头——tools 数组任何字节变化都会让其后的 system+全部
  * 历史失去缓存复用。plan 模式下意图乒乓（A→B→A）每回合双向改集；monotonic 把变化
- * 收敛为「新类别首次进入派生窗时新增一次」，此后集合不变 = 字节不变（可见序 = 名字
- * 升序，集合的纯函数）。方向与 fail-safe 同构：只增 = 宁多给不少给。
+ * 收敛为「新类别首次进入派生窗时新增一次」，此后集合不变 = 字节不变（可见序 = 追加序，只随集合增长变化）。方向与 fail-safe 同构：只增 = 宁多给不少给。
  */
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'vitest';
@@ -176,7 +175,6 @@ test('m93-monotonic: 端到端乒乓——跨回合只增不反转，集合稳�
   await turnOf('再读一个文件。');
   const filesAgain = captured[2] ?? [];
 
-  console.error('CAPTURED=' + JSON.stringify(captured));
   assert.ok(filesTurn.includes('read_file'), 'files 意图必须给文件工具');
   assert.ok(!filesTurn.includes('web_fetch'), '本回合不给 web 工具（plan 语义裁剪）');
   assert.ok(webTurn.includes('web_fetch'), 'web 意图必须并入 web 工具');

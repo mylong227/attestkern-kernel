@@ -117,3 +117,31 @@ test('TraceSpanBuilder：缺 model/usage 时不臆造（unknown + 0）', () => {
   assert.equal(attrOf(model, GEN_AI_KEYS.requestModel).stringValue, 'unknown');
   assert.equal(attrOf(model, GEN_AI_KEYS.usageInputTokens).intValue, '0');
 });
+
+test('TraceSpanBuilder：session_meta manifest 三种 exposureMode 都产出 invoke_agent span（M93 校对）', () => {
+  for (const exposureMode of ['off', 'plan', 'monotonic']) {
+    const builder = builderWith();
+    const manifest = {
+      model: 'm',
+      toolHash: 'h',
+      promptHash: 'p',
+      toolCount: 1,
+      planMode: false,
+      exposureMode,
+      tools: ['read_file'],
+      prompt: '任务',
+      policySnapshotHash: 's',
+    };
+    builder.consume(eventOf('session_meta', { workspace: '/w', manifest }, T0));
+    builder.consume(eventOf('tool_call', { callId: 'c1', name: 'read_file' }, T0));
+    builder.consume(eventOf('tool_result', { callId: 'c1', ok: true }, T1));
+    const spans = builder.drain();
+    const agent = spans.find((span) => span.name === 'invoke_agent');
+    assert.ok(
+      agent !== undefined,
+      `exposureMode=${exposureMode} 必须产出 invoke_agent span（枚举硬编码曾把 monotonic 静默丢掉）：${spans.map((s) => s.name).join(', ')}`,
+    );
+    const found = agent.attributes?.find((attribute) => attribute.key === 'harness.manifest.exposure_mode');
+    assert.ok(found?.value.stringValue === exposureMode, 'invoke_agent 应带 exposure_mode 属性且值一致');
+  }
+});

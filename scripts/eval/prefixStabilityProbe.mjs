@@ -119,7 +119,8 @@ const runScenario = async (dist, prompts, workspaceRoot, sessionId, exposure = '
   try {
     return await runScenarioInner(dist, prompts, workspaceRoot, sessionId);
   } finally {
-    process.env['OMNI_TOOL_EXPOSURE'] = savedExposure;
+    if (savedExposure === undefined) delete process.env['OMNI_TOOL_EXPOSURE'];
+    else process.env['OMNI_TOOL_EXPOSURE'] = savedExposure;
   }
 };
 
@@ -227,6 +228,22 @@ const main = async () => {
       'probe-pingpong-monotonic',
       'monotonic',
     );
+    // M93 三轮 P2-3：升序对照（被证伪方案，判据可复现通道）——同 env 走 `OMNI_TOOL_PLAN_ORDER=asc`。
+    const savedOrder = process.env['OMNI_TOOL_PLAN_ORDER'];
+    process.env['OMNI_TOOL_PLAN_ORDER'] = 'asc';
+    let pingpongMonotonicAsc;
+    try {
+      pingpongMonotonicAsc = await runScenario(
+        dist,
+        pingpongPrompts,
+        workspaceRoot,
+        'probe-pingpong-monotonic-asc',
+        'monotonic',
+      );
+    } finally {
+      if (savedOrder === undefined) delete process.env['OMNI_TOOL_PLAN_ORDER'];
+      else process.env['OMNI_TOOL_PLAN_ORDER'] = savedOrder;
+    }
     const stableSummary = summarize(stable.readings, stable.turns);
     const switchingSummary = summarize(switching.readings, switching.turns);
     const report = {
@@ -239,8 +256,14 @@ const main = async () => {
         toolCountsPerRequest: switching.toolCountsPerRequest,
       },
       lever: {
-        pingpongPlan: { ...summarize(pingpongPlan.readings, pingpongPlan.turns), readings: pingpongPlan.readings, sigs: pingpongPlan.toolSignatures },
-        pingpongMonotonic: { ...summarize(pingpongMonotonic.readings, pingpongMonotonic.turns), readings: pingpongMonotonic.readings, sigs: pingpongMonotonic.toolSignatures },
+        pingpongPlan: { exposure: 'plan', ...summarize(pingpongPlan.readings, pingpongPlan.turns), readings: pingpongPlan.readings, sigs: pingpongPlan.toolSignatures },
+        pingpongMonotonic: { exposure: 'monotonic', ...summarize(pingpongMonotonic.readings, pingpongMonotonic.turns), readings: pingpongMonotonic.readings, sigs: pingpongMonotonic.toolSignatures },
+        pingpongMonotonicAsc: {
+          exposure: 'monotonic + OMNI_TOOL_PLAN_ORDER=asc',
+          ...summarize(pingpongMonotonicAsc.readings, pingpongMonotonicAsc.turns),
+          readings: pingpongMonotonicAsc.readings,
+          sigs: pingpongMonotonicAsc.toolSignatures,
+        },
         note: 'A/B 唯一变量 = 暴露模式。monotonic 预期：签名数收敛、tools 复用率显著高于 plan。',
       },
       a1Evidence: {

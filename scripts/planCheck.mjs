@@ -257,7 +257,8 @@ const GATES = {
       // 2026-11-12（M48-M53 账本基建与五线收敛净 +1.0K）：158,000 → 160,000。
       // 2026-11-14（M55-M59 能力批次净 +1.2K）：160,000 → 162,000。
       // 2026-11-15（R10 能力深挖净 +1.1K）：164,000 → 165,000（拆分基准 372 / 请求哈希 ~260 / 引用检查 ~510）。
-      return { ok: lines <= 165_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      // 2026-11-17（M93 + 三轮收口净 +49：稳定杠杆 planStable/order 通道/fail-safe 拦截/traceSpan 放宽/找回通知修正——每项都有专属判据）：165,000 → 165,500。
+      return { ok: lines <= 165_500, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -2889,7 +2890,6 @@ const GATES = {
       return {
         ok: planner.includes("'off' | 'plan' | 'monotonic'")
           && planner.includes('public static planStable(')
-          && planner.includes('const orderedNames = [...previousLive, ...added];')
           && planner.includes('bounded.deferred.length > 0')
           && builder.includes("mode === 'monotonic'")
           && builder.includes('SLOT_TOOL_PLAN')
