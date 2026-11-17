@@ -1,3 +1,45 @@
+## 0.1.0-alpha.28 — 2026-11-18（R14：CapFlow 确认门 + 污点跨委托传播 + 确定性轨迹评测，未 npm publish）
+
+> 内容 = M99–M101（RESEARCH-M 裁决：外部前沿对照 24 检索/抓取）+ 深度 review 收口
+> （P0×0 / P1×3 / P2×9 / P3×11 全处置）；公共根导出面仍 **60/60**（eval 子路径新增
+> TraceFold/TrajectoryRules）；全量 `verify` 16 门禁全绿（369 文件 / 1,668 用例 + 压力
+> 9 文件 / 24 用例）；src 净 +416 行（165,991 / 预算 167,000，随 commit 记账）。
+
+### Added
+
+- **CapFlow 确认门（M99）**：`require-approval` 动作从「枚举预留按 deny」落地为
+  **真确认门**——三态裁决（deny 直拒 / require-approval 走 `ApprovalPort` 取人工/策略
+  确认 / 放行），确认请求用与门禁同口径的**真实 target**（共享 `ToolTargets` 单一真源）
+  + `source: 'capflow-confirm'` 标注（CachedApproval 组合下旁路缓存，per-call 确认不退化
+  为 per-rule 一劳永逸放行）+ callId/请求摘要绑定入审计（GhostJacking TOCTOU 防御复用）；
+  无审批人/端口异常一律 fail-closed 拒绝（CAPFLOW_APPROVAL_DENIED）。
+- **污点跨委托传播（M100）**：CapFlow 执法面闭合进子代理树——装配点（configFactory）
+  **单点构造**共享 assessor（含树级能力台账），同一实例经 seed → 工厂 → 子代 Agent：
+  父能力集对子可见（injected-untrusted 跨边界传播，Multi-CaMeL boundary laundering 的
+  执法面防御）、子 observe 感染整树（双向）；off/未配置全链 undefined 零行为变更。
+- **确定性轨迹评测器（M101）**：`npm run eval:trace`——事件流 fold（`TraceFold`：
+  有序调用投影 + 参数 JCS 摘要）+ 规则四件套（步数上界/工具白名单/**调用指纹循环
+  检测**/错误率上界），`{key,score,comment}` schema（agentevals 同构）；零凭据零模型
+  调用（规则型 100% 确定性层，LLM-judge 抽样留给宿主）；demo 探针指纹循环命中退出码 1，
+  空轨迹评测无效退出码 2（fail-open 收口）。
+
+### Changed
+
+- **决策观测面（review-r14 P1-3）**：`CapFlowDecision` 增 `action` 字段（两档都带）——
+  shadow 档可回答「若切 enforce 的确认/拦截量」，容量/疲劳度信号不丢失。
+- **审批契约**：`ApprovalRequest` 增 `source` 标注（capflow-confirm 缓存旁路 + UI 区分
+  两类弹框）；`ToolTargets` 共享类（第二份手写即收敛，目标口径单一真源）。
+- 测试基建：三处长测试（webSseHost/longTaskAgentRunner/pluginDomain）并行负载余量放宽
+  （墙钟预算问题，非语义放宽；死循环用例 200ms 不变）。
+
+### Fixed
+
+- review 收口（独立审查代理逐 commit 全文审）：**P0×0 / P1×3 / P2×9 / P3×11**。
+  P1：①确认门 target 语义错位（策略句令 RuleApproval 失配 → 用户 allow 清单被静默
+  否决）；②审批缓存把 per-call 确认退化为 per-rule 放行；③shadow 确认信号丢失 +
+  三方口径矛盾（action 字段解决）。登记不修：确认门在委托门禁之前（M59 结构层先行的
+  既定 doctrine）、双审批叠加（文档化为防御纵深语义）。
+
 ## 0.1.0-alpha.27 — 2026-11-18（R13：预算观测面 + tail 整形收口 + 指纹 JCS 化 + 区分性检索集 + RNG 收敛，未 npm publish）
 
 > 内容 = M94–M98（RESEARCH-L 裁决：外部前沿对照 18 检索 + 5 一手抓取）+ 深度 review
