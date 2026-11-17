@@ -1,6 +1,7 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
+import { HeadTailTrimmer } from './headTailTrimmer.ts';
 
 /** 分层削减选项（CTX-01）。 */
 export interface ContextShaperOptions {
@@ -125,16 +126,19 @@ export class ContextShapers {
     let count = 0;
     const out = messages.map((message) => {
       if (message.role !== 'user' && message.role !== 'assistant') return message;
-      if (message.content.length <= maxChars) return message;
+      const split = HeadTailTrimmer.split(message.content, {
+        maxChars,
+        headRatio: 0.6,
+        tailRatio: 0.3,
+      });
+      if (split === undefined) return message;
       count += 1;
-      const head = message.content.slice(0, Math.floor(maxChars * 0.6));
-      const tail = message.content.slice(-Math.floor(maxChars * 0.3));
       return {
         ...message,
         content: HarnessTexts.context('messageTrimmed', {
-          head,
-          count: String(message.content.length - head.length - tail.length),
-          tail,
+          head: split.head,
+          count: String(split.removedChars),
+          tail: split.tail,
         }),
       };
     });
@@ -154,15 +158,19 @@ export class ContextShapers {
     let count = 0;
     const out = messages.map((message) => {
       if (message.role !== 'tool' || message.content.length <= maxChars) return message;
+      const split = HeadTailTrimmer.split(message.content, {
+        maxChars,
+        headRatio: 0.7,
+        tailRatio: 0.2,
+      });
+      if (split === undefined) return message;
       count += 1;
-      const head = message.content.slice(0, Math.floor(maxChars * 0.7));
-      const tail = message.content.slice(-Math.floor(maxChars * 0.2));
       return {
         ...message,
         content: HarnessTexts.context('toolResultTrimmed', {
-          head,
-          count: String(message.content.length - head.length - tail.length),
-          tail,
+          head: split.head,
+          count: String(split.removedChars),
+          tail: split.tail,
         }),
       };
     });

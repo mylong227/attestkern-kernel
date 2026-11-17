@@ -198,6 +198,7 @@
   "context": {
     "messageTrimmed": "{head}\n…（单条消息过长，中段已裁剪 {count} 字符；如需全文请重新读取源文件/分段发送）…\n{tail}",
     "toolResultTrimmed": "{head}\n…（工具结果中段已裁剪 {count} 字符）…\n{tail}",
+    "tailMessageShaped": "{head}\n…（本条超出单条消息预算，中段已整形 {count} 字符；全文在会话事件流中可回查）…\n{tail}",
     "rollbackFallbackNote": "会话已回滚到检查点",
     "diffTruncated": "{diff}\n…（diff 已截断，共 {length} 字符）",
     "spillNotice": "{preview}\n…（已省略 {hidden} 字节，完整内容外溢至 spill://{spillId}，用 spill_read 工具传 id 读回）"

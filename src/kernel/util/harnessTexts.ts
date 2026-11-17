@@ -96,6 +96,7 @@ const harnessTextsShape = Shape.objectOf({
   context: Shape.objectOf({
     messageTrimmed: Shape.isString,
     toolResultTrimmed: Shape.isString,
+    tailMessageShaped: Shape.isString,
     rollbackFallbackNote: Shape.isString,
     diffTruncated: Shape.isString,
     spillNotice: Shape.isString,

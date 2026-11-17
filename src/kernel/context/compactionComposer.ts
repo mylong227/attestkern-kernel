@@ -1,7 +1,9 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import { log } from '../util/logger.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import type { TokenEstimator } from './tokenEstimator.ts';
+import { HeadTailTrimmer } from './headTailTrimmer.ts';
 
 /**
  * 压缩结果的预算组装器（2026-10-21 从 `ContextCompactor` 拆出）。
@@ -12,17 +14,28 @@ import type { TokenEstimator } from './tokenEstimator.ts';
  */
 export class CompactionComposer {
   /**
+   * tail 侧整形的单条上限 = 消息预算 × 该比例（M95）。
+   *
+   * 为什么 0.6：K §6.2 根因实锤——long-mid 场景最近消息每条 ~2.3K 字 vs 3K 总预算，
+   * 丢弃循环救不回（只剩一条也超）。上限取预算的六成：留出 pinned/摘要的份额，
+   * 又不把一条正常长消息（如刚粘贴的日志）拦腰截断到不可用。
+   */
+  private static readonly TAIL_MESSAGE_TOKEN_RATIO = 0.6;
+
+  /**
    * 组装「pinned system + 摘要 + 最近消息」并保证落入预算。
    *
    * 结构固定为 `[pinned..., summary, ...tail]`：pinned 是常驻指令（world_state / AGENTS.md /
    * 技能），摘要排在它之后，模型先看到不可违反的规则再看到历史摘要。
-   * 超预算时只从 tail 的**最旧**一端丢，pinned 与摘要本身永不参与。
+   * 超预算时只从 tail 的**最旧**一端丢，pinned 与摘要本身永不参与；
+   * 丢弃救不回时（tail 消息本身超预算，K §6.2 根因）对超限消息做**预算内确定性整形**，
+   * 整形后仍超才如实留痕（不再无条件照发超预算请求）。
    * @param summary 摘要文本。
    * @param tail 最近消息（已收缩并消毒）。
    * @param budget 可用消息预算。
    * @param pinned 前导 system 段（原样保留；缺省为空，兼容旧调用）。
    * @param estimator token 估算器。
-   * @returns 预算内的消息数组与丢弃条数。
+   * @returns 预算内的消息数组、丢弃条数与整形条数。
    */
   public static compose(
     summary: string,
@@ -30,10 +43,16 @@ export class CompactionComposer {
     budget: number,
     pinned: readonly ModelMessage[],
     estimator: TokenEstimator,
-  ): { readonly messages: readonly ModelMessage[]; readonly dropped: number } {
+  ): {
+    readonly messages: readonly ModelMessage[];
+    readonly dropped: number;
+    readonly shaped: number;
+  } {
     const prefix: readonly ModelMessage[] = [...pinned, { role: 'system', content: summary }];
     let final: readonly ModelMessage[] = [...prefix, ...tail];
     let dropped = 0;
+    let shaped = 0;
+    // 第一层：整轮丢弃（最旧一端，与摘要/pinned 无关）。
     while (final.length > prefix.length + 1 && estimator.estimateMessages(final) > budget) {
       const step = CompactionComposer.dropOldestTurn(final.slice(prefix.length));
       if (step.dropped === 0) break;
@@ -41,14 +60,87 @@ export class CompactionComposer {
       dropped += step.dropped;
     }
     if (estimator.estimateMessages(final) > budget) {
-      // 只剩 pinned + 摘要 + 最新一条仍超预算：不再牺牲常驻指令与最新事实，如实留痕。
+      // 第二层（M95）：tail 消息本身超预算（丢弃救不回）——对超单条上限的消息做
+      // **一遍**确定性整形（整形后长度恒 ≤ 上限份额，不会触发第二轮，天然有界）。
+      const step = CompactionComposer.shapeTail(
+        final.slice(prefix.length),
+        budget,
+        estimator,
+        estimator.estimateMessages(prefix),
+      );
+      shaped = step.shaped;
+      final = [...prefix, ...step.body];
+      // 整形缩小了消息体：再给丢弃循环一次机会（剩余超预算时还能整轮丢）。
+      while (final.length > prefix.length + 1 && estimator.estimateMessages(final) > budget) {
+        const step = CompactionComposer.dropOldestTurn(final.slice(prefix.length));
+        if (step.dropped === 0) break;
+        final = [...prefix, ...step.body];
+        dropped += step.dropped;
+      }
+    }
+    if (estimator.estimateMessages(final) > budget) {
+      // pinned + 摘要 + 最新一条在整形后仍超预算：不再牺牲常驻指令与最新事实，如实留痕。
       log.warn('compaction.compose.over_budget', {
         pinnedMessages: pinned.length,
         messages: final.length,
         budget,
+        shaped,
       });
     }
-    return { messages: final, dropped };
+    return { messages: final, dropped, shaped };
+  }
+
+  /**
+   * tail 侧整形（M95）：对每条超「单条上限」（预算 × {@link TAIL_MESSAGE_TOKEN_RATIO}）的
+   * 消息做头尾切分（保留头 60% + 尾 30% 的上限份额），中段替换为留痕占位符。
+   *
+   * 确定性：切分只依赖消息内容与上限——同一条消息跨步形状稳定（不回滚字节），
+   * L2 压缩确定性判据（同会话两次运行投影逐字节一致）不受影响。
+   * @param body tail 消息体（按时间顺序）。
+   * @param budget 消息预算（token）。
+   * @param estimator token 估算器。
+   * @param prefixEstimate prefix（pinned + 摘要）的 token 估算——上限须扣除它，否则
+   *   prefix 大时整形后仍超预算（整形白做）。
+   * @returns 整形后的消息体与本轮整形条数。
+   */
+  private static shapeTail(
+    body: readonly ModelMessage[],
+    budget: number,
+    estimator: TokenEstimator,
+    prefixEstimate: number,
+  ): { readonly body: readonly ModelMessage[]; readonly shaped: number } {
+    // 上限 = min(预算 × 比例, 预算 − prefix 占用)。
+    const ceiling = Math.max(
+      1,
+      Math.min(
+        Math.floor(budget * CompactionComposer.TAIL_MESSAGE_TOKEN_RATIO),
+        Math.max(1, Math.floor(budget - prefixEstimate)),
+      ),
+    );
+    let shaped = 0;
+    const out = body.map((message) => {
+      if (estimator.estimateMessage(message) <= ceiling) {
+        return message;
+      }
+      const split = HeadTailTrimmer.split(message.content, {
+        maxChars: ceiling,
+        headRatio: 0.6,
+        tailRatio: 0.3,
+      });
+      if (split === undefined) {
+        return message;
+      }
+      shaped += 1;
+      return {
+        ...message,
+        content: HarnessTexts.context('tailMessageShaped', {
+          head: split.head,
+          count: String(split.removedChars),
+          tail: split.tail,
+        }),
+      };
+    });
+    return { body: out, shaped };
   }
 
   /**

@@ -258,7 +258,8 @@ const GATES = {
       // 2026-11-14（M55-M59 能力批次净 +1.2K）：160,000 → 162,000。
       // 2026-11-15（R10 能力深挖净 +1.1K）：164,000 → 165,000（拆分基准 372 / 请求哈希 ~260 / 引用检查 ~510）。
       // 2026-11-17（M93 + 三轮收口净 +49：稳定杠杆 planStable/order 通道/fail-safe 拦截/traceSpan 放宽/找回通知修正——每项都有专属判据）：165,000 → 165,500。
-      return { ok: lines <= 165_500, detail: `${lines.toLocaleString('en-US')} 行` };
+      // 2026-11-17（R13：M94 统一预算读数 +317 / M95 tail 整形 +155 / M96 hash pin 计入 / M98 RNG 收敛回吐——每项有专属判据）：165,500 → 166,000。
+      return { ok: lines <= 166_000, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -2952,7 +2953,8 @@ const GATES = {
       return {
         ok: trimmer.includes('export class HeadTailTrimmer')
           && composer.includes('HeadTailTrimmer')
-          && composer.includes('shapedMessages')
+          && composer.includes('shapeTail')
+          && composer.includes('shaped')
           && shapers.includes('HeadTailTrimmer')
           && unit.includes('m95-tail-shaping')
           && unit.includes('整形后落回预算')
