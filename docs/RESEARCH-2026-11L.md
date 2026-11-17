@@ -163,19 +163,24 @@
 - **风险**：改 `compose` 输出会动 L2 压缩确定性判据——整形是内容确定性纯函数，重放等价
   保持；既有 compactionDeterminism 测试全绿为准。
 
-### 4.3 M96 工具定义 hash pin
+### 4.3 M96 工具指纹 JCS 化（实施前机制修正）
 
 - **证据**：外部（Invariant Labs rug pull + CSA 指南）；本仓 `notifications/tools/list_changed`
-  已接线（M50），但「审批后定义变更」无侦测面。
-- **设计**：`McpToolDefinitionPinner`（kernel/mcp，纯逻辑类）：pin = JCS canonical
-  `{name, description, inputSchema}` 的 SHA-256；`verify(descriptors)` 逐名比对 →
-  `{drifted, removed, added}`；`SdkMcpClientAdapter.listTools` 刷新时逐名钉住，**会话内漂移
-  ⇒ 该工具从暴露集剔除（fail-closed）+ 结构化告警**；重连（新会话）重置 pins。诚实边界：
-  合法的服务端更新在本仓语义下也是「漂移」——宿主重连即恢复（拒绝窗口 = 会话生命周期），
-  这是 rug pull（审批后偷改）的准确威胁模型。
-- **验收**：`m96-tool-definition-pin`——漂移剔除 + 新增放行 + 重连同 hash 放行 + 纯逻辑单测
-  （无 IO）。
-- **风险**：MCP SDK 类型面——pin 只消费已解析的 `McpToolDescriptor`，不触 SDK 内部。
+  已接线（M50）。
+- **实施前机制修正（重要）**：深查发现网关 `McpGateway.assertToolIntegrity`（McpToolIntegrity，
+  2026-10-24）**已实现 rug-pull 闸**——按 server 记录 name+description+inputSchema 的
+  SHA-256 指纹，同名工具语义变化 fail-closed 拒绝、纯增删放行并重基线、
+  `OMNI_MCP_ALLOW_TOOL_CHANGES=1` 运维放行档；网关两处 `listTools` 消费点**全部**过闸，
+  客户端实现（SDK/手写/无状态）全覆盖。原设计的「适配器级 pin」**无直接消费者
+  （listTools 只被网关调用）——属冗余，实施前裁撤**。
+- **真实缺口（本轮修复）**：指纹序列化用 `JSON.stringify`（**键序敏感**）——服务端重排
+  同一 schema 的键序（重启/重序列化常见形态）即指纹「变」，误触 rug-pull 闸把正常工具
+  掐到进程重启（假阳）。修复：`Canonical.stableStringify`（key 字典序 + 剔除 undefined，
+  数组保序）——键序不敏感后只有**语义内容**变化才算漂移。
+- **验收**：`m96-tool-definition-pin`——键序重排不触发漂移（假阳关闭）；同名工具描述/
+  schema 语义修改仍 fail-closed（rug-pull 本体）；纯增删放行并重基线；运维放行档生效。
+- **风险**：指纹值变化（旧指纹不兼容）——指纹只在内存中（重启即重学习），无持久化兼容
+  问题；诚实边界不变：跨重启固定属宿主职责（原类 JSDoc 已登记）。
 
 ### 4.4 M97 区分性检索数据集（A3）
 

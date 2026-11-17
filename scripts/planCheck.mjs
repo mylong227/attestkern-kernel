@@ -2964,19 +2964,20 @@ const GATES = {
     },
   },
   'm96-tool-definition-pin': {
-    title: 'M96 工具定义 hash pin（MCP rug pull fail-closed 侦测）',
+    title: 'M96 工具指纹 JCS 化（rug-pull 闸防假阳：键序不敏感 canonical）',
     run() {
-      const pinner = read('src/kernel/mcp/mcpToolDefinitionPinner.ts');
-      const adapter = read('src/kernel/adapters/mcp/sdkMcpClientAdapter.ts');
-      const unit = read('tests/unit/mcpToolDefinitionPinner.test.ts');
+      const integrity = read('src/protocols/mcp/mcpToolIntegrity.ts');
+      const unit = read('tests/unit/mcpToolIntegrityJcs.test.ts');
+      const research = read('docs/RESEARCH-2026-11L.md');
       return {
-        ok: pinner.includes('export class McpToolDefinitionPinner')
-          && pinner.includes('drifted')
-          && adapter.includes('McpToolDefinitionPinner')
-          && adapter.includes("log.warn('mcp.tool.drift'")
+        ok: integrity.includes('Canonical.stableStringify')
+          && integrity.includes('键序不敏感')
+          && integrity.includes('McpToolIntegrity.sha256')
           && unit.includes('m96-tool-pin')
-          && unit.includes('漂移剔除'),
-        detail: '纯逻辑 pin/verify + 适配器接线剔除 + 漂移/新增/重连同 hash 判据',
+          && unit.includes('键序重排不触发漂移')
+          && unit.includes('同名工具描述/schema 语义修改仍 fail-closed')
+          && research.includes('实施前裁撤'),
+        detail: '指纹口径键序不敏感 + 假阳/本体/增删/放行档判据 + 机制修正落账',
       };
     },
   },

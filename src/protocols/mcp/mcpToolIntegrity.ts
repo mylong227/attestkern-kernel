@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { log } from '../../kernel/protocolsSupport.ts';
+import { log, Canonical } from '../../kernel/protocolsSupport.ts';
 import type { McpToolDescriptor } from './mcpProtocol.ts';
 
 /** 一次完整性检查结果。 */
@@ -98,6 +98,11 @@ export class McpToolIntegrity {
 
   /**
    * 计算工具清单的规范化指纹（排序后逐项 name/description/inputSchema）。
+   *
+   * 序列化口径（M96）：`Canonical.stableStringify`（对象 key 字典序 + 剔除 undefined）
+   * ——此前 `JSON.stringify` 按插入序序列化，服务端重排同一 schema 的键序就会把指纹
+   * 「变」，误触 rug-pull 闸（假阳把正常工具掐到进程重启）。键序不敏感后，只有
+   * **语义内容**变化才算漂移；工具数组仍保序（顺序即语义，与 Canonical 定律一致）。
    * @param tools 工具描述列表。
    * @returns SHA-256 hex。
    */
@@ -109,7 +114,7 @@ export class McpToolIntegrity {
         inputSchema: tool.inputSchema ?? null,
       }))
       .sort((left, right) => (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
-    return createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+    return McpToolIntegrity.sha256(Canonical.stableStringify(canonical));
   }
 
   /**
@@ -122,12 +127,21 @@ export class McpToolIntegrity {
     for (const tool of tools) {
       out.set(
         tool.name,
-        createHash('sha256')
-          .update(JSON.stringify([tool.name, tool.description ?? '', tool.inputSchema ?? null]))
-          .digest('hex'),
+        McpToolIntegrity.sha256(
+          Canonical.stableStringify([tool.name, tool.description ?? '', tool.inputSchema ?? null]),
+        ),
       );
     }
     return out;
+  }
+
+  /**
+   * SHA-256 hex 摘要（本类三处共用一条实现，不散落 createHash 调用）。
+   * @param text 待摘要文本。
+   * @returns 小写十六进制。
+   */
+  private static sha256(text: string): string {
+    return createHash('sha256').update(text, 'utf8').digest('hex');
   }
 
   /**

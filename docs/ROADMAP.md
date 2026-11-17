@@ -129,7 +129,7 @@
 | M93 工具暴露稳定杠杆（`monotonic` 只增模式 + 会话槽位注册表泛化 + 探针窗口退出 A/B：tools 均值 0.8197→1，消除 0.001 灾难性重写） | ✅ done | 6 h | m93-tool-exposure-monotonic, m93-tool-plan-ab-probe |
 | M94 统一工具结果预算读数（ToolResultBudgetReadout 回合台账 + 哨兵 context 分区 + spill/trim 不叠加口径钉住） | ✅ done | 6 h | m94-tool-result-budget-readout |
 | M95 tail 侧整形收口（compose.over_budget 从只记不治到预算内确定性整形；共享 HeadTailTrimmer） | ✅ done | 5 h | m95-tail-shaping |
-| M96 工具定义 hash pin（MCP rug pull fail-closed 侦测：JCS+SHA-256 会话内钉住，漂移剔除） | ⏳ open | 4 h | m96-tool-definition-pin |
+| M96 工具指纹 JCS 化（rug-pull 闸防假阳：键序不敏感 canonical；机制修正——网关完整性闸已存在，适配器级 pin 裁撤） | ✅ done | 4 h | m96-tool-definition-pin |
 | M97 区分性检索数据集（A3：easy/medium/hard 分级池 + 词面干扰 + 多跳；hard 档区分度可机检） | ⏳ open | 6 h | m97-discriminating-pool |
 | M98 属性套件双 RNG 收敛（H9 清偿：唯一 harness rng + seed 基线重录） | ⏳ open | 2 h | m98-rng-convergence |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
@@ -1385,7 +1385,7 @@ headless 示例只经公开入口。
 | `m93-tool-plan-ab-probe` | auto | 探针 A/B（窗口退出形状，唯一变量=暴露模式）：mono tools 均值 1 vs plan 0.8197、窗口退出不收缩（plan 0.001 灾难性重写）+ §7.4 落账（含两处实施前机制修正） | `scripts/eval/prefixStabilityProbe.mjs` + `docs/RESEARCH-2026-11K.md` |
 | `m94-tool-result-budget-readout` | auto | 预算读数契约/台账/管线与 shapers 双埋点/收尾冲账/哨兵分区 + spill 与 trim 不叠加口径 | `src/contracts/ports/composition/toolResultBudgetReadout.ts` + `src/kernel/observability/toolResultBudgetLedger.ts` + `tests/unit/toolResultBudgetReadout.test.ts` |
 | `m95-tail-shaping` | auto | 共享 HeadTailTrimmer + compose 预算内确定性整形（pinned/摘要/最新一条不动；同输入逐字节一致） | `src/kernel/context/headTailTrimmer.ts` + `src/kernel/context/compactionComposer.ts` + `tests/unit/compactionTailShaping.test.ts` |
-| `m96-tool-definition-pin` | auto | MCP 工具定义 JCS+SHA-256 会话内 pin；漂移 fail-closed 剔除 + 结构化告警 | `src/kernel/mcp/mcpToolDefinitionPinner.ts` + `src/kernel/adapters/mcp/sdkMcpClientAdapter.ts` + `tests/unit/mcpToolDefinitionPinner.test.ts` |
+| `m96-tool-definition-pin` | auto | MCP 工具指纹键序不敏感（Canonical.stableStringify）——键序重排不误判漂移、语义修改仍 fail-closed、纯增删放行、运维放行档生效 + 机制修正落账 | `src/protocols/mcp/mcpToolIntegrity.ts` + `tests/unit/mcpToolIntegrityJcs.test.ts` + `docs/RESEARCH-2026-11L.md` |
 | `m97-discriminating-pool` | auto | 分级检索对照池（easy/medium/hard）+ `--pool` 接线 + hard 档区分度数字入 RESEARCH-L §5 | `scripts/eval/fixtures/discriminatingPool.mjs` + `scripts/evalInject.mjs` + `docs/RESEARCH-2026-11L.md` |
 | `m98-rng-convergence` | auto | seededRandom.ts 删除 + 唯一用户迁移 harness rng + RESIDUAL H9 留痕 | `tests/property/kernelInvariants.property.test.ts` + `docs/RESIDUAL.md` |
 | `m86-checkpoint-file-restore` | auto | checkpoint 注入 `GitWorkspaceSnapshot`：快照内文件逐字节恢复；restore 先于事件写回（失败不半回滚）；D1 测试同一次回滚里文件 + requestHash 双等价 | `tests/unit/checkpointWorkspaceRestore.test.ts` + `tests/unit/modelRequestHashReplay.test.ts` + `src/kernel/core/checkpointManager.ts` |
