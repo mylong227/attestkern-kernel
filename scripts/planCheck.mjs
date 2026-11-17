@@ -3021,6 +3021,68 @@ const GATES = {
       };
     },
   },
+  'm99-capflow-confirm-gate': {
+    title: 'M99 CapFlow 确认门（require-approval 三态 + ApprovalPort 路由）',
+    run() {
+      const contract = read('src/contracts/ports/security/capflow.ts');
+      const policy = read('src/kernel/security/capflowPolicy.ts');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const unit = read('tests/unit/capflowConfirmGate.test.ts');
+      return {
+        ok: contract.includes('requireApproval')
+          && policy.includes('requireApproval: true')
+          && executor.includes('requireApproval')
+          && executor.includes('CAPFLOW_APPROVAL_DENIED')
+          && executor.includes('approvals.decide')
+          && unit.includes('m99-capflow-confirm-gate')
+          && unit.includes('allow 放行且审批入审计')
+          && unit.includes('无审批人 fail-closed'),
+        detail: '三态裁决 + 审批路由 + 裁决绑定摘要入链判据',
+      };
+    },
+  },
+  'm100-capflow-delegation': {
+    title: 'M100 污点跨委托传播（CapFlow 执法面闭合进子代理树）',
+    run() {
+      const runtime = read('src/contracts/ports/composition/omniHarnessRuntime.ts');
+      const factory = read('src/kernel/config/configFactory.ts');
+      const seed = read('src/contracts/ports/config/subagentPortSeed.ts');
+      const subFactory = read('src/kernel/subagent/subagentRuntimeFactory.ts');
+      const agent = read('src/kernel/core/agent.ts');
+      const unit = read('tests/unit/capflowDelegation.test.ts');
+      return {
+        ok: runtime.includes('capflowAssessor')
+          && factory.includes('capflowAssessor')
+          && seed.includes('capflowAssessor')
+          && subFactory.includes('capflowAssessor')
+          && agent.includes('runtime.capflowAssessor')
+          && unit.includes('m100-capflow-delegation')
+          && unit.includes('父能力集对子可见')
+          && unit.includes('子 observe 感染整树'),
+        detail: '单点构造 + seed/工厂/Agent 四点透传 + 树级台账判据',
+      };
+    },
+  },
+  'm101-trace-eval': {
+    title: 'M101 确定性轨迹评测器（eval:trace 事件流 fold + 规则四件套）',
+    run() {
+      const scorer = read('src/kernel/eval/trajectoryScorer.ts');
+      const script = read('scripts/evalTrace.mjs');
+      const pkg = read('package.json');
+      const unit = read('tests/unit/trajectoryScorer.test.ts');
+      return {
+        ok: scorer.includes('TraceFold')
+          && scorer.includes('TrajectoryRules')
+          && scorer.includes('调用指纹循环')
+          && script.includes('--log')
+          && pkg.includes('eval:trace')
+          && unit.includes('m101-trace-eval')
+          && unit.includes('指纹循环命中')
+          && unit.includes('干净轨迹 0 findings'),
+        detail: 'fold + 四件套规则 + 脚本接线 + 判据',
+      };
+    },
+  },
   'm92-prefix-probe': {
     title: 'M92 前缀稳定性实测探针（基线落账）',
     run() {

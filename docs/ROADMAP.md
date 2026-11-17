@@ -132,6 +132,9 @@
 | M96 工具指纹 JCS 化（rug-pull 闸防假阳：键序不敏感 canonical；机制修正——网关完整性闸已存在，适配器级 pin 裁撤） | ✅ done | 4 h | m96-tool-definition-pin |
 | M97 区分性检索数据集（A3：easy/medium/hard 分级池 + 交叉引用污染 + 别名释义；hard 档 baseline recall 0.8 < 1.000，reranker 价值首次可测 MRR 0.3→0.8） | ✅ done | 6 h | m97-discriminating-pool |
 | M98 属性套件双 RNG 收敛（H9 清偿：唯一 harness rng + 500 例深度基线重录 3/3、属性套件 53/53） | ✅ done | 2 h | m98-rng-convergence |
+| M99 CapFlow 确认门（require-approval 从枚举预留按 deny 到真确认门：三态裁决 + ApprovalPort + 裁决绑定摘要入链） | ⏳ open | 6 h | m99-capflow-confirm-gate |
+| M100 污点跨委托传播（CapFlow 执法面闭合进子代理树：configFactory 单点构造共享台账，父能力集对子可见、子 observe 感染整树） | ⏳ open | 5 h | m100-capflow-delegation |
+| M101 确定性轨迹评测器（eval:trace：事件流 fold + 步数/白名单/调用指纹循环/错误率四件套，{key,score,comment} schema，零凭据） | ⏳ open | 6 h | m101-trace-eval |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |
 | M84 预算策略（p95×1.2 + pilot；k=2：60K 62.7K tokens/solved 全越线、96K 81.3K 1/4 越线） | ✅ done | 8 h | m84-budget-policy |
