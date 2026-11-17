@@ -28,7 +28,7 @@ import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { log } from '../util/logger.ts';
 import type { ToolContext, ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
-import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
+import type { CapFlowPort, CapFlowDecision } from '../../contracts/ports/security/capflow.ts';
 
 /**
  * 单步「工具执行」协作者（从 `StepRunner` 按职责缝抽出，P6.3 上帝类收口）。
@@ -234,12 +234,17 @@ export class StepToolExecutor {
   }
 
   /**
-   * 能力数据流评估（M59）：enforce 命中 ⇒ staged 配对拒绝（CAPFLOW_DENIED）并返回 true；
-   * shadow 命中 ⇒ log 留证并放行；未命中/异常 ⇒ 放行。
+   * 能力数据流评估（M59/M99）：三态——
+   *  - deny 规则命中（enforce）⇒ staged 配对拒绝（CAPFLOW_DENIED）并返回 true；
+   *  - require-approval 规则命中（enforce，M99 确认门）⇒ 走审批端口：allow 放行 /
+   *    deny staged 拒绝（CAPFLOW_APPROVAL_DENIED）；审批端口异常同样 fail-closed 拒绝
+   *    （确认门不能因端口故障静默放行）；
+   *  - shadow 命中 ⇒ log 留证并放行；未命中/异常 ⇒ 放行。
    * @param call 待执行调用。
+   * @param sessionId 会话 id（审批请求与摘要绑定用）。
    * @returns 已拒绝为 true（调用方直接返回 false，不再走后续门禁）。
    */
-  private assessCapflow(call: ToolCall): boolean {
+  private async assessCapflow(call: ToolCall, sessionId: string): Promise<boolean> {
     let decision;
     try {
       decision = this.capflow?.assess({ name: call.name });
@@ -247,14 +252,86 @@ export class StepToolExecutor {
       log.warn('tool.capflow.assess_failed', { tool: call.name, error: String(error) });
       return false;
     }
-    if (decision === undefined || !decision.blocked) {
-      if (decision?.ruleId !== undefined) {
+    if (decision === undefined) {
+      return false;
+    }
+    // M99 确认门：require-approval ⇒ 审批端口裁决（裁决与执行按 callId + 请求摘要绑定，
+    // 复用审批审计通道——防「批准 A、执行 B」的 TOCTOU 劫持）。
+    if (decision.requireApproval === true) {
+      return await this.confirmCapflow(call, sessionId, decision);
+    }
+    if (!decision.blocked) {
+      if (decision.ruleId !== undefined) {
         log.warn('tool.capflow.shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
       }
       return false;
     }
     const reason = HarnessTexts.runtime('capflowDenied', { detail: decision.detail ?? decision.ruleId ?? '' });
     log.warn('tool.capflow.blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
+    this.pairing.stageCall(call);
+    this.pairing.stageFailure(call, reason);
+    return true;
+  }
+
+  /**
+   * M99 确认门执行：审批请求（callId/args 随上行）→ allow 放行 / deny 或端口异常拒绝。
+   * 请求/答复都经 `ToolApprovalEvent` 通道进审批审计（摘要前置 rememberDigest 绑定）。
+   * @param call 待执行调用。
+   * @param sessionId 会话 id。
+   * @param decision capflow 命中决策（ruleId/detail 进审批 target）。
+   * @returns 已拒绝为 true。
+   */
+  private async confirmCapflow(
+    call: ToolCall,
+    sessionId: string,
+    decision: CapFlowDecision,
+  ): Promise<boolean> {
+    const observer = this.auditTrail.approvalObserver();
+    const target = decision.detail ?? decision.ruleId ?? 'capflow';
+    this.auditTrail.rememberDigest(call.id, this.auditTrail.digestOf(call, sessionId));
+    if (observer !== undefined) {
+      observer({ phase: 'request', sessionId, callId: call.id, toolName: call.name, target });
+    }
+    let approved: boolean;
+    try {
+      const verdict = await this.deps.approvals.decide({
+        sessionId,
+        callId: call.id,
+        toolName: call.name,
+        target,
+        args: call.arguments,
+      });
+      approved = verdict === 'allow';
+    } catch (error) {
+      // fail-closed：确认门的审批端口故障按拒绝（不静默放行）。
+      log.warn('tool.capflow.approval_failed', {
+        tool: call.name,
+        callId: call.id,
+        rule: decision.ruleId,
+        error: String(error),
+      });
+      approved = false;
+    }
+    if (observer !== undefined) {
+      observer({
+        phase: 'answer',
+        sessionId,
+        callId: call.id,
+        toolName: call.name,
+        target,
+        approved,
+        reason: decision.ruleId,
+      });
+    }
+    this.auditTrail.forgetDigest(call.id);
+    if (approved) {
+      log.warn('tool.capflow.approved', { tool: call.name, callId: call.id, rule: decision.ruleId });
+      return false;
+    }
+    const reason = HarnessTexts.runtime('capflowApprovalDenied', {
+      detail: decision.detail ?? decision.ruleId ?? '',
+    });
+    log.warn('tool.capflow.approval_denied', { tool: call.name, callId: call.id, rule: decision.ruleId });
     this.pairing.stageCall(call);
     this.pairing.stageFailure(call, reason);
     return true;
@@ -349,7 +426,7 @@ export class StepToolExecutor {
     // fail-soft：assess 实现异常按放行处理（告警留痕），诊断不崩执行——不可判定的闸门
     // 不能假装拦住了，花费上界由既有防线（注入护栏/片段层/审批）兜底。
     if (this.capflow !== undefined) {
-      if (this.assessCapflow(call)) return false;
+      if (await this.assessCapflow(call, context.sessionId)) return false;
     }
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
     const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage, context.delegationTrust, context.delegationRevocations);

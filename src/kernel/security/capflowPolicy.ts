@@ -44,7 +44,8 @@ const MCP_PREFIX = 'mcp_';
  *    `shadow` 命中只留证放行（`blocked:false` + ruleId——调用方据 ruleId 记录证据）；
  *    `enforce` 命中即 `blocked:true`。
  *
- * require-approval 动作 v1 按 deny 落地（枚举预留升级路径，见 PLAN-2026-11-R4 §2.1）。
+ * require-approval 动作（M99）：enforce 档命中 ⇒ 决策 `requireApproval:true`，调用方
+ * 走 `ApprovalPort` 取确认（无审批人 = fail-closed 拒绝）；shadow 档留证放行。
  */
 export class CapFlowPolicy {
   /** 已校验规则（加载序）。 */
@@ -129,9 +130,14 @@ export class CapFlowPolicy {
         continue;
       }
       const ruleId = this.idOf(rule);
+      // M99 确认门：require-approval 规则 enforce 档 ⇒ requireApproval:true（调用方走
+      // 审批端口确认）；shadow 档保持留证放行（shadow = 只观察）；blocked 与
+      // requireApproval 互斥（首条命中规则生效）。
+      const requireApproval = this.mode === 'enforce' && rule.action === 'require-approval';
       const blocked = this.mode === 'enforce' && rule.action === 'deny';
       return {
         blocked,
+        ...(requireApproval ? { requireApproval: true } : {}),
         ruleId,
         source: rule.source,
         detail: KernelTexts.get('capflowPolicy.assess.hit', {

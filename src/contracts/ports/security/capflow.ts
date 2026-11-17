@@ -34,6 +34,13 @@ export interface CapFlowRule {
 export interface CapFlowDecision {
   /** true = 策略要求拦截（enforce 档拒绝；shadow 档留证放行）。 */
   readonly blocked: boolean;
+  /**
+   * true = 确认门（M99）：命中 `require-approval` 规则且 enforce 档——调用方应走
+   * 审批端口（`ApprovalPort.decide`）取得人工/策略确认，allow 放行 / deny 拒绝；
+   * shadow 档恒 false（shadow = 只观察不改行为）。与 `blocked` 互斥（同一次评估
+   * 只会命中一条规则）。
+   */
+  readonly requireApproval?: boolean | undefined;
   /** 命中的规则 id（命中时必填）。 */
   readonly ruleId?: string | undefined;
   /** 命中的来源能力。 */
