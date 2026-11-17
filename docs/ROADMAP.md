@@ -130,7 +130,7 @@
 | M94 统一工具结果预算读数（ToolResultBudgetReadout 回合台账 + 哨兵 context 分区 + spill/trim 不叠加口径钉住） | ✅ done | 6 h | m94-tool-result-budget-readout |
 | M95 tail 侧整形收口（compose.over_budget 从只记不治到预算内确定性整形；共享 HeadTailTrimmer） | ✅ done | 5 h | m95-tail-shaping |
 | M96 工具指纹 JCS 化（rug-pull 闸防假阳：键序不敏感 canonical；机制修正——网关完整性闸已存在，适配器级 pin 裁撤） | ✅ done | 4 h | m96-tool-definition-pin |
-| M97 区分性检索数据集（A3：easy/medium/hard 分级池 + 词面干扰 + 多跳；hard 档区分度可机检） | ⏳ open | 6 h | m97-discriminating-pool |
+| M97 区分性检索数据集（A3：easy/medium/hard 分级池 + 交叉引用污染 + 别名释义；hard 档 baseline recall 0.8 < 1.000，reranker 价值首次可测 MRR 0.3→0.8） | ✅ done | 6 h | m97-discriminating-pool |
 | M98 属性套件双 RNG 收敛（H9 清偿：唯一 harness rng + seed 基线重录） | ⏳ open | 2 h | m98-rng-convergence |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |

@@ -280,7 +280,22 @@ class EvalInjectCli {
       cases: positiveInt('cases', 20),
       maxSnippets: positiveInt('max-snippets', 4),
       maxTokens: positiveInt('max-tokens', 600),
+      pool: EvalInjectCli.poolOf(values.get('pool')),
     };
+  }
+
+  /**
+   * 解析 case 池选项（M97：缺省池 / 区分性三级池；非法值 fail-closed）。
+   * @param {string | undefined} raw 原始参数。
+   * @returns {'default' | 'discriminating'} 池标识。
+   */
+  static poolOf(raw) {
+    if (raw === undefined || raw === 'default') return 'default';
+    if (raw === 'discriminating') return 'discriminating';
+    throw new ModelSpecError(
+      'EVAL_ARGUMENT_INVALID',
+      `--pool 只接受 default | discriminating，读到「${String(raw)}」`,
+    );
   }
 
   /**
@@ -319,16 +334,27 @@ class EvalInjectCli {
       const probe = await EvalInjectCli.probe(model, spec);
       if (probe !== null) return probe;
     }
-    const cases = InjectionCasePool.build(args.cases);
-    const comparison = new InjectionComparison({
-      model,
-      cases,
-      maxSnippets: args.maxSnippets,
-      maxTokens: args.maxTokens,
-    });
+    // M97：case 池选择——缺省池（单 bundle）或区分性三级池（easy/medium/hard 各一 bundle）。
+    const bundles =
+      args.pool === 'discriminating'
+        ? (await import('./eval/fixtures/discriminatingPool.mjs')).DiscriminatingPool.build(
+            Math.min(args.cases, 10),
+          )
+        : [{ tier: 'default', cases: InjectionCasePool.build(args.cases) }];
     let rows;
     try {
-      rows = await comparison.run();
+      rows = [];
+      for (const bundle of bundles) {
+        const comparison = new InjectionComparison({
+          model,
+          cases: bundle.cases,
+          maxSnippets: args.maxSnippets,
+          maxTokens: args.maxTokens,
+        });
+        for (const row of await comparison.run()) {
+          rows.push({ tier: bundle.tier, ...row });
+        }
+      }
     } catch (error) {
       console.error(`[eval:inject] 跑批失败：${error instanceof Error ? error.message : String(error)}`);
       return 1;
@@ -343,7 +369,8 @@ class EvalInjectCli {
         adapter: spec.adapter ?? 'deterministic',
         model: spec.model,
         baseUrl: spec.baseUrl ?? null,
-        cases: cases.length,
+        pool: args.pool,
+        cases: bundles.reduce((sum, bundle) => sum + bundle.cases.length, 0),
         budget: { maxSnippets: args.maxSnippets, maxTokens: args.maxTokens },
         gitCommit: EvalInjectCli.gitCommit(),
         node: process.version,
@@ -398,12 +425,12 @@ class EvalInjectCli {
       meta.runMode === 'mock'
         ? 'mock 适配器——数字只证明对照机制闭环'
         : `真实模型 ${meta.provider}/${meta.model}`;
-    console.log(`检索质量对照（M73 回填档；${modeLabel}）\n`);
-    console.log('| 组 | recall@k | MRR | hits/cases | 模型调用 | 墙钟 |');
-    console.log('| -- | -------- | --- | ---------- | -------- | ---- |');
+    console.log(`检索质量对照（M73 回填档；${modeLabel}；pool=${meta.pool}）\n`);
+    console.log('| 池 | 组 | recall@k | MRR | hits/cases | 模型调用 | 墙钟 |');
+    console.log('| -- | -- | -------- | --- | ---------- | -------- | ---- |');
     for (const row of rows) {
       console.log(
-        `| ${row.label} | ${row.recallAtK} | ${row.mrr} | ${row.hits}/${row.cases} | ${row.modelCalls} | ${row.wallMs}ms |`,
+        `| ${row.tier} | ${row.label} | ${row.recallAtK} | ${row.mrr} | ${row.hits}/${row.cases} | ${row.modelCalls} | ${row.wallMs}ms |`,
       );
     }
     console.log(
@@ -442,7 +469,8 @@ class EvalInjectCli {
   --model <name>       覆盖模型名
   --base-url <url>     覆盖端点
   --api-key-env <ENV>  覆盖凭据环境变量名
-  --cases <n>          case 数（缺省 20）
+  --cases <n>          case 数（缺省 20；区分性池为每级条数，上限 10）
+  --pool <id>          case 池：default（缺省池，饱和档）| discriminating（M97 三级：easy/medium/hard——hard 档含交叉引用污染与别名释义，对 BM25 有区分度）
   --max-snippets <n>   供给条数上界（缺省 4）
   --max-tokens <n>     供给 token 上界（缺省 600）
   --out <path>         JSON 落盘路径

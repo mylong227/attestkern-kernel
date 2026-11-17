@@ -2988,11 +2988,11 @@ const GATES = {
       const script = read('scripts/evalInject.mjs');
       const k = read('docs/RESEARCH-2026-11L.md');
       return {
-        ok: pool.includes('discriminatingPool')
+        ok: pool.includes('DiscriminatingPool')
           && pool.includes("tier: 'hard'")
-          && script.includes("--pool")
+          && script.includes('--pool')
           && script.includes('discriminating')
-          && k.includes('hard 档 baseline recall'),
+          && k.includes('hard 档 baseline recall 0.8'),
         detail: '分级池 + --pool 接线 + hard 档区分度数字落账',
       };
     },
