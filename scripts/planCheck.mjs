@@ -2689,7 +2689,7 @@ const GATES = {
     title: 'M87 不变量属性化验证（seeded 500 例；0 违反 + 抓 1 真实缺陷）',
     run() {
       const property = read('tests/property/kernelInvariants.property.test.ts');
-      const random = read('tests/property/support/seededRandom.ts');
+      const random = read('tests/property/harness.ts');
       const compactor = read('src/kernel/context/contextCompactor.ts');
       const regression = read('tests/unit/compactionInvariant.test.ts');
       return {
@@ -2699,13 +2699,15 @@ const GATES = {
           && property.includes('P3 工具参数解析')
           && property.includes('headEmptyCount')
           && property.includes('systemCount')
-          && random.includes('SeededRandom')
+          // M98 后唯一 RNG = harness rng()（SeededRandom 已删除，判据同步全链）。
+          && random.includes('export const rng =')
+          && property.includes("from './harness.ts'")
           && compactor.includes('leadingSystemMessages')
           && compactor.includes('estimateMessages(composed.messages)')
           && regression.includes('R11/L 反例回归')
           && regression.includes('estimateMessages')
           && read('src/kernel/eval/binomialBound.ts').includes('wilsonUpper'),
-        detail: 'seeded 生成器 + 三属性 + head/system 分支覆盖 + 摘要预算守卫 + 固定回归',
+        detail: 'seeded 生成器（唯一 harness rng）+ 三属性 + head/system 分支覆盖 + 摘要预算守卫 + 固定回归',
       };
     },
   },

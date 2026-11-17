@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { SeededRandom } from './support/seededRandom.ts';
+import { rng, type Random } from './harness.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
 import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
@@ -36,11 +36,12 @@ if (!Number.isInteger(rawSeed)) {
 }
 const SEED = rawSeed;
 
+// M98：唯一 RNG = harness `rng()`（int 双端含）；调用点已按 max-exclusive → 双端含换算，seed 基线随之重录（RESIDUAL §4 留痕）。
 /** 造一条随机文本（长/短混合，覆盖压缩触发与不触发两态）。 */
-const randomText = (random: SeededRandom, prefix: string): string => {
+const randomText = (random: Random, prefix: string): string => {
   const long = random.bool();
-  const noise = long ? 'x'.repeat(random.int(50, 900)) : 'y'.repeat(random.int(0, 40));
-  return `${prefix} ${random.int(0, 1000)} ${noise}`;
+  const noise = long ? 'x'.repeat(random.int(50, 899)) : 'y'.repeat(random.int(0, 39));
+  return `${prefix} ${random.int(0, 999)} ${noise}`;
 };
 
 test('P1 压缩确定性：随机转录两次压缩逐字节一致，且首个用户请求不消失', async () => {
@@ -50,10 +51,10 @@ test('P1 压缩确定性：随机转录两次压缩逐字节一致，且首个�
   let compactedCount = 0;
   let systemCount = 0;
   for (let index = 0; index < CASES; index += 1) {
-    const random = new SeededRandom(SEED + index);
-    const rounds = random.int(2, 12);
+    const random = rng((SEED + index) >>> 0);
+    const rounds = random.int(2, 11);
     const messages: ModelMessage[] = [];
-    const hasSystem = random.int(0, 4) === 0;
+    const hasSystem = random.int(0, 3) === 0;
     if (hasSystem) {
       systemCount += 1;
       messages.push({ role: 'system', content: '常驻指令：必须引用证据，不得省略。' });
@@ -68,9 +69,9 @@ test('P1 压缩确定性：随机转录两次压缩逐字节一致，且首个�
     // 显式覆盖「head 为空」分支：一半样本让 keepRecent 覆盖全部消息（旧缺陷所在）。
     const forceHeadEmpty = random.bool();
     if (forceHeadEmpty) headEmptyCount += 1;
-    const keepRecent = forceHeadEmpty ? messages.length + random.int(0, 2) : random.int(2, 9);
+    const keepRecent = forceHeadEmpty ? messages.length + random.int(0, 1) : random.int(2, 8);
     const compactor = new ContextCompactor({
-      maxTokens: random.int(300, 3000),
+      maxTokens: random.int(300, 2999),
       keepRecent,
       deterministicShrink: true,
     });
@@ -120,9 +121,9 @@ test('P2 回滚前缀一致：随机快照点回滚后事件流严格等于快�
   let violations = 0;
   let detail = '';
   for (let index = 0; index < CASES; index += 1) {
-    const random = new SeededRandom(SEED + 10_000 + index);
-    const total = random.int(3, 40);
-    const snapshotAt = random.int(1, total + 1);
+    const random = rng((SEED + 10_000 + index) >>> 0);
+    const total = random.int(3, 39);
+    const snapshotAt = random.int(1, total);
     const events = Array.from({ length: total }, (_, position) =>
       eventOf(position, position % 2 === 0 ? 'user' : 'assistant'),
     );
@@ -163,16 +164,16 @@ test('P3 工具参数解析：随机变异不抛错、成功解析必为对象�
   let control = 0;
   let detail = '';
   for (let index = 0; index < CASES * 4; index += 1) {
-    const random = new SeededRandom(SEED + 20_000 + index);
+    const random = rng((SEED + 20_000 + index) >>> 0);
     const source = {
-      path: `src/f-${String(random.int(0, 100))}.ts`,
-      line: random.int(1, 500),
+      path: `src/f-${String(random.int(0, 99))}.ts`,
+      line: random.int(1, 499),
       ok: random.bool(),
-      text: random.bool() ? `内容 ${String(random.int(0, 1000))}` : 'plain',
+      text: random.bool() ? `内容 ${String(random.int(0, 999))}` : 'plain',
     };
     const valid = JSON.stringify(source);
     let mutated = valid;
-    const operation = random.int(0, 5);
+    const operation = random.int(0, 4);
     const at = random.int(0, mutated.length);
     if (operation === 0 && mutated.length > 2) {
       mutated = mutated.slice(0, at) + mutated.slice(at + 1);

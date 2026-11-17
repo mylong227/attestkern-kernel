@@ -38,7 +38,6 @@
 | H6 | Web 演示的生产化 | 演示用脚本模型 + `AutoApproval` + `PassthroughSandbox`；生产宿主必须换真实模型与 fail-closed 审批/沙箱 | [examples/web/README.md](../examples/web/README.md) |
 | H7 | 行数测量口径（每文件 +1 / 测试导入者） | 属工具口径重构，会同时改变历史可比性；不是功能缺陷 | [WIRING.md §6](WIRING.md) |
 | H8 | `run_goal` / `run_workflow` 自动映射为 MCP task | 映射语义（一工具调用一 task？子任务树？）需产品裁决 | [ROADMAP.md M39](ROADMAP.md) |
-| H9 | 属性套件双 RNG 收敛（`tests/property/support/seededRandom.ts` vs `tests/property/harness.ts` 的 rng） | 两套 `int` 语义不同（max-exclusive vs inclusive）；统一属测试基建重构，会改历史可比性（2026-11-17 登记，来自 PLAN-L 校对） | [PLAN-2026-11-L.md](PLAN-2026-11-L.md) |
 
 ## 3. 明确不做（有触发条件；不是欠账）
 
@@ -62,6 +61,7 @@
 
 | 原表述 | 为什么过期 | 现在 |
 | ------ | ---------- | ---- |
+| `RESIDUAL §2 H9`「属性套件双 RNG」 | **H9 已关闭**（2026-11-18，M98）：`seededRandom.ts` 删除，唯一用户 `kernelInvariants.property.test.ts` 迁移到 harness `rng()`（int 双端含语义，调用点逐一换算）；500 例深度基线重录（seed 20261115，3/3 通过）、全量属性套件 53/53 | 唯一 RNG = [harness.ts](../tests/property/harness.ts) 的 `rng()`；历史可比性口径见 RESEARCH-L §4.5 |
 | `RESIDUAL §1 R2`「真实路由质量对照缺真实数字」 | 2026-11-14 任务池重建为可判分 + 真实 flash/pro 七策略跑通，质量列可用 | [RESEARCH-H §7.3.1](RESEARCH-2026-11H.md)：5/7 策略 12/12，by-role / health-fallback 各 11/12；任务集偏易的边界同节 |
 | `DELEGATION.md` 抬头「尚未接入 SubagentRunner 的工具执行门禁」 | M42/M43 已接线并判据化 | 抬头改为「已接入」，§5 为准 |
 | `RESEARCH-H §3`「后续可选：CI 干净检出编译步」 | M71 已把 `clean:tsc` 接入 verify，CI 直接跑 verify | 标为已落地 |
