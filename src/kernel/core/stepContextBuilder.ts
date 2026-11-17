@@ -240,6 +240,8 @@ export class StepContextBuilder {
     if (shaped.report.trimmedToolResults > 0 || shaped.report.snippedToolResults > 0) {
       log.debug('context.shapers', { ...shaped.report });
     }
+    // M94：构建期削减入回合预算账（spill 侧由管线记录；meter 缺省 = 不计量）。
+    this.deps.budgetMeter?.recordShaperReport(shaped.report);
     return shaped.messages;
   }
 

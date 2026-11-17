@@ -26,6 +26,7 @@ import {
 import type { SteeringItem } from './steering/steeringQueue.ts';
 import { StepCancellation } from './loop/stepCancellation.ts';
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
+import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import { log } from '../util/logger.ts';
 
 // 完成闸门契约已下沉到 `ports/runtime/completionGate.ts`（2026-09-27，修架构违规：契约留在 core
@@ -130,6 +131,15 @@ export class TurnRunner {
    */
   public get readoutsOfTurn(): readonly ContextCacheReadout[] {
     return this.turnReadouts.slice();
+  }
+
+  /**
+   * 本回合工具结果预算读数（M94）：`StepRunner.budgetReadoutOfTurn` 的透传（计量器随
+   * StepRunner 逐回合新建，spill/trim/snip 在回合执行途中累入）。`Agent` 收尾冲账一次
+   * （成功与失败路径都要）——单消费者，不要读两次。
+   */
+  public get budgetReadoutOfTurn(): ToolResultBudgetReadout | undefined {
+    return this.stepRunner.budgetReadoutOfTurn;
   }
 
   /**

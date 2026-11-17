@@ -127,7 +127,7 @@
 | M91 文档准确度清偿（研究链账实尾部漂移 9 处 + 机检同步） | ✅ done | 3 h | m91-doc-accuracy |
 | M92 会话级前缀计量器 + 前缀稳定性实测探针（跨回合口径 + 基线数字 + 前向候选） | ✅ done | 6 h | m92-session-prefix-meter, m92-prefix-probe |
 | M93 工具暴露稳定杠杆（`monotonic` 只增模式 + 会话槽位注册表泛化 + 探针窗口退出 A/B：tools 均值 0.8197→1，消除 0.001 灾难性重写） | ✅ done | 6 h | m93-tool-exposure-monotonic, m93-tool-plan-ab-probe |
-| M94 统一工具结果预算读数（ToolResultBudgetReadout 回合台账 + 哨兵 context 分区 + spill/trim 不叠加口径钉住） | ⏳ open | 6 h | m94-tool-result-budget-readout |
+| M94 统一工具结果预算读数（ToolResultBudgetReadout 回合台账 + 哨兵 context 分区 + spill/trim 不叠加口径钉住） | ✅ done | 6 h | m94-tool-result-budget-readout |
 | M95 tail 侧整形收口（compose.over_budget 从只记不治到预算内确定性整形；共享 HeadTailTrimmer） | ⏳ open | 5 h | m95-tail-shaping |
 | M96 工具定义 hash pin（MCP rug pull fail-closed 侦测：JCS+SHA-256 会话内钉住，漂移剔除） | ⏳ open | 4 h | m96-tool-definition-pin |
 | M97 区分性检索数据集（A3：easy/medium/hard 分级池 + 词面干扰 + 多跳；hard 档区分度可机检） | ⏳ open | 6 h | m97-discriminating-pool |

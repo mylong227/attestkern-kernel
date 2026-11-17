@@ -23,6 +23,7 @@ import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValid
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import { ModelQueryRewriter } from '../context/modelQueryRewriter.ts';
 import { ModelReranker } from '../context/modelReranker.ts';
+import { ToolResultBudgetMeter } from '../observability/toolResultBudgetMeter.ts';
 
 /** 装配依赖束（Agent 侧协作者单例；`this.*` 的显式形态）。 */
 export interface AgentStepAssemblerDeps {
@@ -134,6 +135,8 @@ export class AgentStepAssembler {
       supervisor: deps.runtime.supervisor,
       recorder,
       sessionId: recorder.sessionId(),
+      // M94：回合级预算计量器（spill + trim/snip 统一账目）——每回合新建，随 StepRunner 生命周期回收。
+      budgetMeter: new ToolResultBudgetMeter(),
       // M92：前缀计量器作用域 = runtime 组合根（同进程多 Runtime 隔离；WeakMap 自动回收）。
       runtimeScope: deps.runtime,
       compactor,

@@ -30,6 +30,7 @@ import type { CtaMode, StepUpPort } from '../../contracts/ports/security/context
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
 import type { EffectJournal } from './effectJournal.ts';
 import type { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
+import type { ToolResultBudgetMeter } from '../observability/toolResultBudgetMeter.ts';
 
 /**
  * 单步运行依赖（全部来自端口）。
@@ -40,6 +41,12 @@ import type { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
  * `stepRunner.ts` 仍以 `export type` 原样再导出，公共 API 面不变。
  */
 export interface StepRunnerDeps {
+  /**
+   * 工具结果预算计量器（M94，可选）：回合级累加器（spill + trim/snip 统一账目），
+   * `AgentStepAssembler` 每回合新建、`StepRunner.budgetReadoutOfTurn` 收尾快照。
+   * 缺省 undefined = 不计量（直接构造 StepRunner 的旧测试装配，零行为变更）。
+   */
+  readonly budgetMeter?: ToolResultBudgetMeter | undefined;
   /** 模型端口（generate / 可选 stream）。 */
   readonly model: ModelPort;
   /** 工具端口（列举 + 执行）。 */

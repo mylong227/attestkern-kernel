@@ -21,6 +21,7 @@ import type {
   TelemetryHealthDetail,
 } from '../../contracts/ports/composition/kernelHealth.ts';
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
+import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
@@ -33,6 +34,8 @@ export interface KernelSentinelInput {
   readonly budgetSnapshot?: { readonly spentUsd: number | undefined; readonly remainingUsd: number | undefined; readonly exceeded: boolean | undefined } | undefined;
   /** 上下文缓存读数注入缝（M64；缺省 context 分区不呈现缓存读数——absent）。 */
   readonly cacheReadout?: (() => ContextCacheReadout | undefined) | undefined;
+  /** 工具结果预算读数注入缝（M94；缺省 context 分区不呈现预算读数——absent）。 */
+  readonly budgetReadout?: (() => ToolResultBudgetReadout | undefined) | undefined;
 }
 
 /** 单分区探测结论（内部形状）。 */
@@ -193,9 +196,11 @@ export class KernelSentinel {
     );
     const active = this.input.kernel.runtime.embedding !== undefined;
     const cache = this.input.cacheReadout?.();
+    const budget = this.input.budgetReadout?.();
     const detail: ContextHealthDetail = {
       semanticRecall: { requested, active },
       ...(cache !== undefined ? { cache } : {}),
+      ...(budget !== undefined ? { budget } : {}),
     };
     if (requested && !active) {
       return {

@@ -4,6 +4,7 @@ import type { FileAttachment } from '../../../contracts/ports/model/model.ts';
 import type { ToolResultSpillerPort } from '../../../contracts/ports/context/toolResultSpillerPort.ts';
 import type { AttachmentSpillPort } from '../../../contracts/ports/context/attachmentSpillPort.ts';
 import type { SupervisorPort } from '../../../contracts/ports/runtime/supervisor.ts';
+import type { ToolResultBudgetMeter } from '../../observability/toolResultBudgetMeter.ts';
 import {
   EnforcementModeResolver,
   type EnforcementMode,
@@ -31,6 +32,8 @@ export interface ToolResultPipelineOptions {
   readonly promptInjectionGuardWeakPolicy?: 'block' | 'observe' | undefined;
   /** 各信任级的弱证据阈值覆盖（缺省用内置基线）。 */
   readonly promptInjectionGuardThresholds?: Partial<Record<ContentTrustTier, number>> | undefined;
+  /** 工具结果预算计量器（M94，可选）：外溢事件入回合账；缺省 undefined = 不计量。 */
+  readonly budgetMeter?: ToolResultBudgetMeter | undefined;
 }
 
 /** 经脱敏/外溢/注入隔离/附件外置处理后的结果。 */
@@ -65,6 +68,8 @@ export class ToolResultPipeline {
   private readonly weakPolicy: 'block' | 'observe' | undefined;
   /** 弱证据阈值覆盖。 */
   private readonly thresholds: Partial<Record<ContentTrustTier, number>> | undefined;
+  /** 工具结果预算计量器（M94，可选）。 */
+  private readonly budgetMeter: ToolResultBudgetMeter | undefined;
 
   /**
    * @param options 管线装配项（外溢 / 附件 / 监督 / 注入护栏配置）。
@@ -76,6 +81,7 @@ export class ToolResultPipeline {
     this.guardMode = EnforcementModeResolver.modeOf(options.promptInjectionGuard);
     this.weakPolicy = options.promptInjectionGuardWeakPolicy;
     this.thresholds = options.promptInjectionGuardThresholds;
+    this.budgetMeter = options.budgetMeter;
   }
 
   /**
@@ -125,6 +131,16 @@ export class ToolResultPipeline {
     }
     try {
       const stored = await this.spiller.apply(toolName, result, sessionId);
+      // M94：确实发生了替换（引用变化）才计入账——外溢节省 = 原文字节 − 预览字节。
+      if (stored !== result && this.budgetMeter !== undefined) {
+        const before = ToolResultPipeline.replacedTextOf(result);
+        const after = ToolResultPipeline.replacedTextOf(stored);
+        if (before !== undefined && after !== undefined) {
+          this.budgetMeter.recordSpill(
+            Buffer.byteLength(before, 'utf8') - Buffer.byteLength(after, 'utf8'),
+          );
+        }
+      }
       log.debug('tool.spilled', { tool: toolName, ok: result.ok });
       return stored;
     } catch (error) {
@@ -135,6 +151,19 @@ export class ToolResultPipeline {
       });
       return result;
     }
+  }
+
+  /**
+   * 取「模型真正读到的那个字段」的文本（与 `ToolResultSpiller.replace` 的字段选择同源：
+   * ok=false 替换 error，否则替换 output）。Meter 归因用，不改变结果。
+   * @param result 工具结果。
+   * @returns 被替换字段的文本；两字段皆空为 undefined。
+   */
+  private static replacedTextOf(result: ToolResult): string | undefined {
+    if (!result.ok && result.error !== undefined) {
+      return result.error;
+    }
+    return result.output ?? result.error;
   }
 
   /**

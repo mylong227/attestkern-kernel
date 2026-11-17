@@ -112,6 +112,8 @@ export class StepToolExecutor {
       promptInjectionGuard: deps.promptInjectionGuard,
       promptInjectionGuardWeakPolicy: deps.promptInjectionGuardWeakPolicy,
       promptInjectionGuardThresholds: deps.promptInjectionGuardThresholds,
+      // M94：外溢事件入回合预算账（meter 缺省 = 不计量）。
+      budgetMeter: deps.budgetMeter,
     });
     this.auditTrail = new ToolCallAuditTrail(deps);
     this.pairing = new ToolCallPairing(deps.recorder);

@@ -1,5 +1,6 @@
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
+import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
 import type { SessionRecorder } from './sessionRecorder.ts';
 import type { AgentSessionOpen, AgentSessionFinish } from './agentSessionRuntime.ts';
@@ -107,6 +108,19 @@ export class AgentTurnFinalizer {
       ...(last.prefixReuseRatio !== undefined ? { prefixReuseRatio: last.prefixReuseRatio } : {}),
       ...(last.gapMs !== undefined ? { gapMs: last.gapMs } : {}),
     });
+  }
+
+  /**
+   * M94：本回合工具结果预算读数入账（单消费者——`StepRunner.budgetReadoutOfTurn`
+   * 每回合只读一次）。失败回合同样入账（观测面不做成功偏采样）。
+   * @param readout 回合级预算读数（零事件回合为 undefined——absent 不入账）。
+   * @returns 无返回值。
+   */
+  public recordBudgetReadout(readout: ToolResultBudgetReadout | undefined): void {
+    if (readout === undefined) {
+      return;
+    }
+    this.runtime.toolResultBudgetReadout?.record(readout);
   }
 
   /**

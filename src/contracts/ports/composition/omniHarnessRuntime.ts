@@ -1,5 +1,6 @@
 import type { ResolvedConfig } from '../config/resolvedConfig.ts';
 import type { ContextCacheReadoutStore } from './contextCacheReadout.ts';
+import type { ToolResultBudgetReadoutStore } from './toolResultBudgetReadout.ts';
 
 import type { ModelPort } from '../model/model.ts';
 import type { ToolPort } from '../tool/tool.ts';
@@ -110,6 +111,12 @@ export interface OmniHarnessRuntime {
    * `KernelSentinel` context 分区读。缺省 undefined = 哨兵不呈现缓存读数（absent）。
    */
   readonly contextCacheReadout?: ContextCacheReadoutStore | undefined;
+  /**
+   * 工具结果预算读数台账（M94，可选）：`Agent` 回合收尾写最近一次回合级预算读数
+   * （spill/trim/snip 三面统一账目），`KernelSentinel` context 分区读。
+   * 缺省 undefined = 哨兵不呈现预算读数（absent）。
+   */
+  readonly toolResultBudgetReadout?: ToolResultBudgetReadoutStore | undefined;
   /**
    * 回合完成闸门工厂（A1 收口，可选）：由组合根注入实现（核心只认端口），`Agent` 每个回合调用一次
    * 决定本回合用哪种闸门。缺省 undefined＝不设闸门（旧行为；子代理运行时即如此）。

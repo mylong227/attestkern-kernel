@@ -2930,14 +2930,14 @@ const GATES = {
       return {
         ok: contract.includes('ToolResultBudgetReadout')
           && contract.includes('ToolResultBudgetReadoutTotals')
-          && ledger.includes('只累计带节省值的读数')
+          && ledger.includes('只累计带观测值的读数')
           && pipeline.includes('budgetMeter')
           && builder.includes('budgetMeter')
           && finalizer.includes('ToolResultBudgetReadout')
           && sentinel.includes('budgetReadout')
           && unit.includes('m94-budget-readout')
           && unit.includes('spill 后不再 trim')
-          && unit.includes('只累计带节省值的读数'),
+          && unit.includes('只累计带观测值的读数'),
         detail: '契约 + 台账 + 管线/shapers 双埋点 + 收尾冲账 + 哨兵分区 + 不叠加判据',
       };
     },

@@ -15,6 +15,7 @@ import { TokenEstimator } from '../context/tokenEstimator.ts';
 import { StepContextBuilder } from './stepContextBuilder.ts';
 import { StepToolExecutor } from './stepToolExecutor.ts';
 import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
+import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { LoopResultObservation } from './loop/loopGuard.ts';
 import { ToolCallPairs } from './toolCallPairs.ts';
 import { CancelledError } from './loop/cancelledError.ts';
@@ -112,6 +113,16 @@ export class StepRunner {
    */
   public get completedRequests(): number {
     return this.completedRequestCount;
+  }
+
+  /**
+   * 本回合工具结果预算读数（M94）：计量器随本 Runner 逐回合新建（`AgentStepAssembler`），
+   * spill（管线）与 trim/snip（shapers）在回合执行途中累入，`Agent` 收尾（成功与失败路径
+   * 都要）经 `AgentTurnFinalizer.recordBudgetReadout` 冲账一次。
+   * @returns 读数；本回合零事件为 undefined（absent ≠ 0，单消费者纪律——不要读两次）。
+   */
+  public get budgetReadoutOfTurn(): ToolResultBudgetReadout | undefined {
+    return this.deps.budgetMeter?.readout();
   }
 
   /**

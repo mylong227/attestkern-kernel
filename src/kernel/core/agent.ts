@@ -547,6 +547,8 @@ export class Agent implements AgentPort {
       // M64/M65/M88：读数入账 + 缓存守卫判定收进回合收尾协作者。
       // M88 逐步入账：本回合**全部**请求的读数进 Σ（旧口径只记最后一步）。
       this.finalizer.recordCacheReadouts(runner.readoutsOfTurn);
+      // M94：回合级工具结果预算读数入账（spill/trim/snip 统一账目）。
+      this.finalizer.recordBudgetReadout(runner.budgetReadoutOfTurn);
     } catch (error) {
       // 回合失败必须留痕（语义见 AgentTurnFinalizer.noteTurnFailure）；异常本身仍按原语义向上抛。
       // open 之前的失败没有取消令牌，也就没有「回合」可留痕。
@@ -556,6 +558,7 @@ export class Agent implements AgentPort {
       // M88 逐步入账：失败回合已完成步骤的读数同样冲账（观测面不做成功偏采样）。
       if (runner !== undefined) {
         this.finalizer.recordCacheReadouts(runner.readoutsOfTurn);
+        this.finalizer.recordBudgetReadout(runner.budgetReadoutOfTurn);
       }
       throw error;
     } finally {

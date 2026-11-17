@@ -598,6 +598,10 @@ export class OmniKernel {
       ...(runtime.contextCacheReadout !== undefined
         ? { cacheReadout: () => runtime.contextCacheReadout?.latest() }
         : {}),
+      // M94 工具结果预算读数桥：runtime 台账的 latest()（Agent 回合收尾写入；无观测时 undefined）。
+      ...(runtime.toolResultBudgetReadout !== undefined
+        ? { budgetReadout: () => runtime.toolResultBudgetReadout?.latest() }
+        : {}),
     });
     return this.sentinel.report();
   }

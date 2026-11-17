@@ -9,6 +9,7 @@ import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts
 import type { EvolutionController } from '../../contracts/ports/runtime/evolution.ts';
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutLedger.ts';
+import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
 import { Container } from '../core/container.ts';
 import { RlvrController } from '../evolution/rlvrController.ts';
@@ -112,6 +113,8 @@ export class Runtime {
       budgetDegrade: config.budgetDegrade,
       // M64 prompt cache 一等公民：内核级读数台账（Agent 回合收尾写、哨兵 context 分区读）。
       contextCacheReadout: new ContextCacheReadoutLedger(),
+      // M94 统一工具结果预算读数：回合级台账（Agent 回合收尾写、哨兵 context 分区读）。
+      toolResultBudgetReadout: new ToolResultBudgetLedger(),
       // A1 回合完成闸门：组合根注入实现（core 只认端口 `CompletionGateFactory`），口径见其模块头。
       completionGateFactory: (ctx) => TurnCompletionGateFactory.of(ctx),
       // VER-06（2026-10-21）：reviewer 默认注入，完成声明且有 diff 时跑一次干净上下文审查。
