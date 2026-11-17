@@ -116,6 +116,26 @@ test('m94-budget-readout: spill 后不再 trim——同一内容不重复处理�
   assert.ok(policy.byteLength(preview) < 24_000);
 });
 
+test('m94-budget-readout: 装配期语义复核——previewBytes 超 trim 阈值即 ConfigError（review-r13 P1-1）', async () => {
+  // 跨字段 fail-closed：宿主把 spillPreviewBytes 配到 24,000（trim 阈值）以上时，
+  // 外溢预览可能被构建期二次裁剪——组装器必须在装配点拒绝，而非静默放过。
+  const { CorePortsAssembler } = await import('../../src/kernel/config/corePortsAssembler.ts');
+  const { ConfigError } = await import('../../src/kernel/config/configError.ts');
+  const { mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-spill-ceiling-'));
+  const partial = { workspaceRoot, spillPreviewBytes: 24_001 } as never;
+  const withinCeiling = { workspaceRoot, spillPreviewBytes: 24_000 } as never;
+  assert.throws(
+    () => CorePortsAssembler.assembleCorePorts(partial),
+    (error: unknown) => error instanceof ConfigError && error.message.includes('spillPreviewBytes'),
+    'previewBytes 超上限必须装配失败',
+  );
+  // 边界内（= 阈值）合法通过：预览字符 ≤ 阈值，不变量仍成立。
+  assert.doesNotThrow(() => CorePortsAssembler.assembleCorePorts(withinCeiling));
+});
+
 test('m94-budget-readout: 哨兵 context 分区呈现预算读数（absent ≠ degraded）', () => {
   const ledger = new ToolResultBudgetLedger();
   const without = contextOf(fakeKernel());

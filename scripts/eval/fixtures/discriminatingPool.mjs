@@ -27,6 +27,39 @@ const ALIASES = [
  */
 export class DiscriminatingPool {
   /**
+   * 池纯度自检（review-r13 P1-2/P2-1/P2-2 的机检背书，随判据跑）：
+   *  - 邻居/混淆事实的实体 id 恒不等于目标 id（答案文本不在 haystack 中重复）；
+   *  - 「对比纪要」邻居事实恒不含目标别名（目标 token idf 标定成立）。
+   * @param {number} count 每级条数（与跑批一致）。
+   * @returns {string[]} 违规明细（空数组 = 纯度成立）。
+   */
+  static selfCheck(count = 10) {
+    const violations = [];
+    for (const { tier, cases } of DiscriminatingPool.build(count)) {
+      for (const testCase of cases) {
+        const targetId = Number(testCase.id.split('-')[1]);
+        const targetAlias = tier === 'hard' ? testCase.question.split('路线')[0] : undefined;
+        const duplicates = testCase.facts.filter((fact) => fact.text === testCase.answer).length;
+        if (duplicates > 1) {
+          violations.push(`${tier}/${testCase.id}：答案文本在 haystack 重复 ${String(duplicates)} 次`);
+        }
+        for (const fact of testCase.facts) {
+          if (tier !== 'hard' || fact.text === testCase.answer) continue;
+          for (const id of fact.text.match(/entity-(\d+)/g) ?? []) {
+            if (Number(id.slice('entity-'.length)) === targetId && !fact.text.includes('实体档案')) {
+              violations.push(`${tier}/${testCase.id}：非档案事实提及目标实体 id`);
+            }
+          }
+          if (targetAlias !== undefined && fact.text.includes(targetAlias) && !fact.text.includes('交叉引用') && !fact.text.includes('实体档案')) {
+            violations.push(`${tier}/${testCase.id}：邻居事实泄漏目标别名`);
+          }
+        }
+      }
+    }
+    return violations;
+  }
+
+  /**
    * 构造三级池（每级 count 条）。
    * @param {number} count 每级条数（1–50）。
    * @returns {{tier: string, cases: object[]}[]} 三级池（easy / medium / hard）。
@@ -69,7 +102,7 @@ export class DiscriminatingPool {
       const facts = [];
       for (let j = 0; j < 8; j += 1) {
         facts.push({
-          text: `验证报告：实体 entity-${(i * 8 + j + 1) % 64} 的验证结论是 value-${(i * 8 + j + 1) % 64}，方案要点与风险评估齐备`,
+          text: `验证报告：实体 entity-${DiscriminatingPool.siblingIdOf(i * 8 + j + 1, i, 64)} 的验证结论是 value-${DiscriminatingPool.siblingIdOf(i * 8 + j + 1, i, 64)}，方案要点与风险评估齐备`,
         });
       }
       const answer = `验证报告：实体 entity-${i} 的验证结论是 value-${i}，方案要点与风险评估齐备`;
@@ -80,19 +113,35 @@ export class DiscriminatingPool {
   }
 
   /**
+   * 邻居实体 id 生成：候选撞目标 id 时 +1 避让（review-r13 P2-1/P2-2——撞车会把答案
+   * 文本复制进 haystack（medium）或让混淆事实自引用（hard），破坏用例纯度）。
+   * @param {number} candidate 候选 id。
+   * @param {number} target 目标实体 id。
+   * @param {number} modulus id 取值域。
+   * @returns {number} 不等于 target 的邻居 id。
+   */
+  static siblingIdOf(candidate, target, modulus) {
+    const base = ((candidate % modulus) + modulus) % modulus;
+    return base === target ? (base + 1) % modulus : base;
+  }
+
+  /**
    * hard 档：混淆事实 + 别名释义。
    *
-   * 6 条**混淆事实**提及目标别名（2×tf）且查询词全覆盖（路线/复核/结论），每一项
-   * 严格 ≥ 答案事实（alias 1×）⇒ BM25 把它们排在答案事实之前；k=4 时答案事实被挤出
-   * top-k ⇒ 真实区分度（预期 baseline recall < 1.000）。其余邻居事实只提**邻居别名**
-   * （目标别名 idf 保持高位）。haystack 48 条。
+   * 逐案可变（1–4 条）**混淆事实**提及目标别名（2×tf）且查询词全覆盖（路线/复核/结论），
+   * 严格压过答案事实（alias 1×）⇒ BM25 把它们排在答案事实之前；可变条数把 hard 档压进
+   * 「部分降级」区间（混淆 ≤3 条时答案仍在 top-4 内、=4 条时被挤出）——给改写/精排留
+   * 可测的改善空间，也不打到地板。邻居事实的别名映射**显式避让目标别名**（撞上即 +1，
+   * review-r13 P1-2：原 `(sibling+3)%20` 映射每案有 1–2 条泄漏目标别名，idf 标定失真）。
+   * haystack 41–44 条（1 档案 + 1–4 混淆 + 37 邻居 + 1 答案）。
    * @param {number} count 条数。
    * @returns {object[]} 用例。
    */
   static buildHard(count) {
     const cases = [];
     for (let i = 0; i < count; i += 1) {
-      const alias = ALIASES[i % ALIASES.length];
+      const aliasIndex = i % ALIASES.length;
+      const alias = ALIASES[aliasIndex];
       // 答案事实带附加说明（拉长文本，抵消 BM25 长度归一化对短文本的加成）。
       const answer = `结论记录：${alias}路线的复核结论是 value-${i}（由 lead-${i} 签认，复核过程与样本明细见验证附录与对照台账）`;
       const facts = [{ text: `实体档案：entity-${i} 采用${alias}路线，负责人 lead-${i}` }];
@@ -101,15 +150,19 @@ export class DiscriminatingPool {
       // =4 条时被挤出）——给改写/精排留可测的改善空间，也不打到地板。
       const confusers = (i % 4) + 1;
       for (let c = 0; c < confusers; c += 1) {
-        const sibling = (i * 10 + c + 1) % 40;
+        const sibling = DiscriminatingPool.siblingIdOf(i * 10 + c + 1, i, 40);
         facts.push({
           text: `交叉引用：${alias}路线的复核结论见 entity-${sibling} 的 value-${sibling}（${alias}样本 ${c}）`,
         });
       }
-      // 37 条邻居噪声：只提邻居别名，不提目标别名（保住目标 token 的 idf）。
+      // 37 条邻居噪声：别名映射避让目标别名（review-r13 P1-2——保住目标 token 的 idf）。
       for (let j = 0; j < 37; j += 1) {
-        const sibling = (i * 7 + j + 7) % 40;
-        const siblingAlias = ALIASES[(sibling + 3) % ALIASES.length];
+        const sibling = DiscriminatingPool.siblingIdOf(i * 7 + j + 7, i, 40);
+        let aliasChoice = (sibling + 3) % ALIASES.length;
+        if (aliasChoice === aliasIndex) {
+          aliasChoice = (aliasChoice + 1) % ALIASES.length;
+        }
+        const siblingAlias = ALIASES[aliasChoice];
         facts.push({
           text: `对比纪要：${siblingAlias}路线的验证结论是 value-${sibling}（对照样本 ${j}，方案要点与风险评估齐备）`,
         });

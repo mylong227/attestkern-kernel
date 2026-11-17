@@ -269,6 +269,7 @@ class EvalInjectCli {
       }
       return parsed;
     };
+    const explicitCases = values.get('cases');
     return {
       help: values.has('help'),
       provider: values.get('provider') ?? 'mock',
@@ -278,6 +279,7 @@ class EvalInjectCli {
       ...(values.has('api-key-env') ? { apiKeyEnv: values.get('api-key-env') } : {}),
       ...(values.has('out') ? { outPath: resolve(values.get('out')) } : {}),
       cases: positiveInt('cases', 20),
+      ...(explicitCases !== undefined ? { explicitCases: true } : {}),
       maxSnippets: positiveInt('max-snippets', 4),
       maxTokens: positiveInt('max-tokens', 600),
       pool: EvalInjectCli.poolOf(values.get('pool')),
@@ -335,10 +337,16 @@ class EvalInjectCli {
       if (probe !== null) return probe;
     }
     // M97：case 池选择——缺省池（单 bundle）或区分性三级池（easy/medium/hard 各一 bundle）。
+    // 区分性池每级条数标定域 ≤10（别名表 20 / id 域 40）；**显式**超限 fail-closed
+    // （静默钳制会让 receipt 与请求对不上账——review-r13 P2-7），未指定时用标定域缺省 10。
+    if (args.pool === 'discriminating' && args.explicitCases === true && args.cases > 10) {
+      console.error('[eval:inject] EVAL_ARGUMENT_INVALID：--pool discriminating 时 --cases ≤ 10（池标定域），读到「' + String(args.cases) + '」');
+      return 2;
+    }
     const bundles =
       args.pool === 'discriminating'
         ? (await import('./eval/fixtures/discriminatingPool.mjs')).DiscriminatingPool.build(
-            Math.min(args.cases, 10),
+            args.explicitCases === true ? args.cases : 10,
           )
         : [{ tier: 'default', cases: InjectionCasePool.build(args.cases) }];
     let rows;

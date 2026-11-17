@@ -23,6 +23,12 @@ export class CompactionComposer {
   private static readonly TAIL_MESSAGE_TOKEN_RATIO = 0.6;
 
   /**
+   * 整形下限（字符，review-r13 P2-4）：低于此值整形产物 ≈ 纯占位符（head/tail 切分
+   * 全为 0），毫无信息量——该情形直接跳过整形，走 over_budget 如实留痕。
+   */
+  private static readonly MIN_SHAPE_CEILING_CHARS = 80;
+
+  /**
    * 组装「pinned system + 摘要 + 最近消息」并保证落入预算。
    *
    * 结构固定为 `[pinned..., summary, ...tail]`：pinned 是常驻指令（world_state / AGENTS.md /
@@ -110,6 +116,9 @@ export class CompactionComposer {
     prefixEstimate: number,
   ): { readonly body: readonly ModelMessage[]; readonly shaped: number } {
     // 上限 = min(预算 × 比例, 预算 − prefix 占用)。
+    // 单位口径（review-r13 P2-3）：`maxChars` 传给 HeadTailTrimmer 的是**字符**，ceiling 是
+    // **token**——按 CJK ≈1 token/字符标定（本探针/判据场景的主语种）；ASCII 消息实际
+    // 可容纳 token 只有上限的 ~1/4，方向安全（恒不超预算）但偏保守，属诚实边界。
     const ceiling = Math.max(
       1,
       Math.min(
@@ -117,6 +126,11 @@ export class CompactionComposer {
         Math.max(1, Math.floor(budget - prefixEstimate)),
       ),
     );
+    // 退化守卫（review-r13 P2-4）：上限低于整形占位符自身长度时，整形只会把内容清成
+    // 占位符（head/tail 均 0 切分）——跳过整形，走 over_budget 如实留痕（不假装治过）。
+    if (ceiling < CompactionComposer.MIN_SHAPE_CEILING_CHARS) {
+      return { body, shaped: 0 };
+    }
     let shaped = 0;
     const out = body.map((message) => {
       if (estimator.estimateMessage(message) <= ceiling) {

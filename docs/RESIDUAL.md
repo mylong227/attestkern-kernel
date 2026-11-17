@@ -20,7 +20,7 @@
 
 | ID | 事项 | 现状 | 解除条件 / 命令 | 证据 |
 | -- | ---- | ---- | --------------- | ---- |
-| R1 | 检索对照**真实模型**数字回填 | **2026-11-14 已回填**（`deepseek-v4-flash`，20 case × 四组）：recall@k 与 MRR 四组均 1.000——池对 BM25 饱和，机制闭环（`modelCalls` 0/20/20/40）已证；质量结论仍待有区分度数据集（N10） | 换有区分度的检索数据集后重跑：`DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --out .tmp/eval-deepseek.json`，数字进 §7.3 | [RESEARCH-2026-11G.md §7.3](RESEARCH-2026-11G.md)、[evalInject.mjs](../scripts/evalInject.mjs) |
+| R1 | 检索对照**真实模型**数字回填 | **2026-11-14 已回填**（`deepseek-v4-flash`，20 case × 四组）：recall@k 与 MRR 四组均 1.000——缺省池对 BM25 饱和，机制闭环（`modelCalls` 0/20/20/40）已证；**区分度数据集已就绪（M97）**——`--pool discriminating`（hard 档 baseline recall 0.8 < 1.000），质量结论待真实模型跑该池 | 用区分度池重跑：`DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --pool discriminating --out .tmp/eval-deepseek-discriminating.json`，数字进 RESEARCH-L §5：`DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --out .tmp/eval-deepseek.json`，数字进 §7.3 | [RESEARCH-2026-11G.md §7.3](RESEARCH-2026-11G.md)、[evalInject.mjs](../scripts/evalInject.mjs) |
 | R3 | `npm publish --tag alpha` | 发布「就绪」但未执行：2026-11-14 实试 `npm publish --tag alpha`，打包成功（3.9 MB / 3,671 文件）但上传被拒——`npm whoami` 401，PUT 返回 404（`@omniharness/kernel` 不在 registry，token 失效或无 `@omniharness` scope 的发布权限）。2026-11-15 加 `npm run publish:check` 前置自检（直连 registry 验 token，当前如实报 HTTP 401）+ `docs/RELEASE.md` 发布手册 + 空目录安装冒烟通过 | 签发有 `@omniharness` scope publish 权限的 npm token（必要时先创建 scope/组织）→ `npm run publish:check` 转绿 → 按 [RELEASE.md](RELEASE.md) §1–§2 发布 | [ROADMAP.md §7](ROADMAP.md)、[RELEASE.md](RELEASE.md) |
 | R4 | D90（2027-02-01）≥1 个外部安装/使用反馈 | 0（尚未发布到 npm） | 发布 + 外部消费者实际安装/开 issue | [ROADMAP.md §2](ROADMAP.md) |
 
@@ -52,7 +52,7 @@
 | N7 | WIMSE `par_hash` / DPoP / 授权服务器全链 | 外部草案未定；已实现可衰减子集，[STANDARDS.md](STANDARDS.md) |
 | N8 | RFC 5280 完整策略链 / 名称约束 / CRL 分发点 / OCSP nonce | 属外部信任材料与策略，按调用方带外输入；[RECEIPTS.md §3](RECEIPTS.md) |
 | N9 | Skills `scripts/references/assets` 渐进披露 | 需要客户端协议扩展 + 资源授权模型；当前只承诺发现/读取子集 |
-| N10 | LongMemEval CI 回归门禁 | mock case 池对 BM25 饱和、无区分度；真实门禁需数据集/凭据（并入 R1） |
+| N10 | LongMemEval CI 回归门禁 | 缺省池对 BM25 饱和（真实门禁需凭据，并入 R1）；区分度数据集已就绪（M97 `--pool discriminating`，hard 档 baseline 0.8），CI 门禁仍等真实模型档 |
 | N11 | 第二套 CLI / Web / TUI | 内核不做体验层；应用需要时在宿主实现（示例已证明对接形状） |
 | N12 | 新增顶层导出 / 自动发布流水线 | 公开面先回到 ≤55 再谈；发布先有 ≥2 次人工记录且事故为 0 |
 | N13 | 事件日志逐条上链 | 回执是动作推论层；执行证书已用事件 Merkle 根绑定，逐条上链会重复且放大体积；[RECEIPTS.md §4](RECEIPTS.md) |
@@ -61,6 +61,7 @@
 
 | 原表述 | 为什么过期 | 现在 |
 | ------ | ---------- | ---- |
+| `RESIDUAL §1 R1/§3 N10`「无区分度数据集」 | M97（2026-11-18）已建区分性三级池（`--pool discriminating`，hard 档 baseline recall 0.8 < 1.000，reranker MRR 0.3→0.8）——数据集半句过期；真实模型回填仍等凭据（R1 不变） | R1/N10 行已改指 RESEARCH-L §5 |
 | `RESIDUAL §2 H9`「属性套件双 RNG」 | **H9 已关闭**（2026-11-18，M98）：`seededRandom.ts` 删除，唯一用户 `kernelInvariants.property.test.ts` 迁移到 harness `rng()`（int 双端含语义，调用点逐一换算）；500 例深度基线重录（seed 20261115，3/3 通过）、全量属性套件 53/53 | 唯一 RNG = [harness.ts](../tests/property/harness.ts) 的 `rng()`；历史可比性口径见 RESEARCH-L §4.5 |
 | `RESIDUAL §1 R2`「真实路由质量对照缺真实数字」 | 2026-11-14 任务池重建为可判分 + 真实 flash/pro 七策略跑通，质量列可用 | [RESEARCH-H §7.3.1](RESEARCH-2026-11H.md)：5/7 策略 12/12，by-role / health-fallback 各 11/12；任务集偏易的边界同节 |
 | `DELEGATION.md` 抬头「尚未接入 SubagentRunner 的工具执行门禁」 | M42/M43 已接线并判据化 | 抬头改为「已接入」，§5 为准 |

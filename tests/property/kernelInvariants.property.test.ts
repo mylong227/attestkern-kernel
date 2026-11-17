@@ -174,6 +174,9 @@ test('P3 工具参数解析：随机变异不抛错、成功解析必为对象�
     const valid = JSON.stringify(source);
     let mutated = valid;
     const operation = random.int(0, 4);
+    // at 有意保留双端含语义（0..len 含 len）：覆盖「变异点 = 串尾」的追加路径
+    // （review-r13 P2-6——旧 SeededRandom 为 max-exclusive，此处不做 −1 换算是保留扩展
+    // 而非遗漏；op0/op3 在 at=len 时为 no-op，属合法变异分布的一部分）。
     const at = random.int(0, mutated.length);
     if (operation === 0 && mutated.length > 2) {
       mutated = mutated.slice(0, at) + mutated.slice(at + 1);

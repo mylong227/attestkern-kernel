@@ -70,6 +70,32 @@ test('m96-tool-pin: 纯增删是 list_changed 正常形态——放行并重基�
   assert.equal(integrity.check('srv', afterRemove).changed, false);
 });
 
+test('m96-tool-pin: 嵌套键序重排不触发漂移——properties 内层对象键序变化同指纹', () => {
+  const integrity = new McpToolIntegrity();
+  // 嵌套 schema：内层 properties 的键序翻转（Canonical.canonicalize 递归排序保证）。
+  const first = [
+    tool('edit_file', '编辑文件', {
+      type: 'object',
+      properties: { path: { type: 'string' }, content: { type: 'string', maxLength: 100 } },
+    }),
+  ];
+  const reordered = [
+    tool('edit_file', '编辑文件', {
+      properties: { content: { maxLength: 100, type: 'string' }, path: { type: 'string' } },
+      type: 'object',
+    }),
+  ];
+  assert.equal(
+    McpToolIntegrity.fingerprintOf(first),
+    McpToolIntegrity.fingerprintOf(reordered),
+    '嵌套键序不敏感（review-r13 P3-2：假阳类锁全）',
+  );
+  assert.equal(integrity.check('srv', first).ok, true);
+  const verdict = integrity.check('srv', reordered);
+  assert.equal(verdict.ok, true);
+  assert.equal(verdict.changed, false, '嵌套键序重排不得判漂移');
+});
+
 test('m96-tool-pin: 运维显式放行档——OMNI_MCP_ALLOW_TOOL_CHANGES=1 时修改放行', () => {
   const integrity = new McpToolIntegrity();
   const before = [tool('a', '旧描述', { type: 'object' })];

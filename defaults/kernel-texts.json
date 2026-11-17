@@ -483,6 +483,7 @@
   "contextImageBudget.retainRecent.content.2": "{arg0}；图片仍在工作区，需要时用 view_image 重新查看",
   "contextImageBudget.retainRecent.text.1": "：{arg0}",
   "corePortsAssembler.probeDefaultSandbox.error.1": "OMNI_SANDBOX_STRICT=1 但本机探测不到可用 OS 级隔离",
+  "corePortsAssembler.spillPreviewCeiling.error.1": "spillPreviewBytes={arg0} 超过装配上限 {arg1}（= 构建期 trim 阈值 24,000 字符）：超限时外溢预览会被构建期二次裁剪，破坏「同一内容不重复处理」口径——请调低 spillPreviewBytes",
   "corePortsAssembler.probeDefaultSandbox.error.2": "（Landlock 不可用）",
   "corePortsAssembler.probeDefaultSandbox.error.3": "（sandbox-exec 不可用）",
   "corePortsAssembler.probeDefaultSandbox.error.4": "（omni-cli 内核不在位）",

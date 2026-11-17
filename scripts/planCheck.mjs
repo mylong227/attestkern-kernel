@@ -2989,13 +2989,20 @@ const GATES = {
       const pool = read('scripts/eval/fixtures/discriminatingPool.mjs');
       const script = read('scripts/evalInject.mjs');
       const k = read('docs/RESEARCH-2026-11L.md');
+      const selfCheck = read('tests/unit/discriminatingPoolSelfCheck.test.ts');
       return {
         ok: pool.includes('DiscriminatingPool')
           && pool.includes("tier: 'hard'")
+          // review-r13 P1-2/P2-1/P2-2：邻居/混淆 id 与别名避让 + 纯度自检（行为断言，
+          // 字符串门检不出「声明与实现脱节」类问题，故加测试文件锁）。
+          && pool.includes('siblingIdOf')
+          && pool.includes('selfCheck')
+          && selfCheck.includes('m97-pool-self-check')
           && script.includes('--pool')
           && script.includes('discriminating')
+          && script.includes('EVAL_ARGUMENT_INVALID')
           && k.includes('hard 档 baseline recall 0.8'),
-        detail: '分级池 + --pool 接线 + hard 档区分度数字落账',
+        detail: '分级池 + --pool 接线 + hard 档区分度数字落账 + 池纯度自检判据',
       };
     },
   },

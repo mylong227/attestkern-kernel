@@ -23,6 +23,9 @@ export class ToolResultBudgetMeter {
   /** Σ 构建期节省字符。 */
   private trimmedCharsSaved = 0;
 
+  /** 最新快照（首次 readout() 固化——幂等快照，review-r13 P3-3：防第二个消费者双入 Σ）。 */
+  private snapshot: ToolResultBudgetReadout | undefined | null = null;
+
   /** 纯实例类（有状态），无静态成员。 */
   public constructor() {}
 
@@ -55,32 +58,35 @@ export class ToolResultBudgetMeter {
   }
 
   /**
-   * 回合快照（**不重置**——单消费者纪律：`AgentTurnFinalizer` 回合收尾读一次，
-   * 读多份会虚增 Σ；meter 随回合结束被回收，无需 reset）。
+   * 回合快照（**幂等**——首次调用固化结果，重复调用返回同一对象；单消费者纪律由
+   * 结构保证而非约定，review-r13 P3-3。meter 随回合结束被回收，无需 reset）。
    * @returns 读数；本回合零事件为 undefined（absent ≠ 0，与缓存读数同口径）。
    */
   public readout(): ToolResultBudgetReadout | undefined {
+    if (this.snapshot !== null) {
+      return this.snapshot;
+    }
     const hasEvents =
       this.spilledResults > 0 ||
       this.trimmedToolResults > 0 ||
       this.trimmedMessages > 0 ||
       this.snippedToolResults > 0;
-    if (!hasEvents) {
-      return undefined;
-    }
-    return {
-      recordedAtMs: Date.now(),
-      ...(this.spilledResults > 0
-        ? { spilledResults: this.spilledResults, spilledBytesSaved: this.spilledBytesSaved }
-        : {}),
-      ...(this.trimmedToolResults > 0 || this.trimmedMessages > 0 || this.snippedToolResults > 0
-        ? {
-            trimmedToolResults: this.trimmedToolResults,
-            trimmedMessages: this.trimmedMessages,
-            snippedToolResults: this.snippedToolResults,
-            trimmedCharsSaved: this.trimmedCharsSaved,
-          }
-        : {}),
-    };
+    this.snapshot = hasEvents
+      ? {
+          recordedAtMs: Date.now(),
+          ...(this.spilledResults > 0
+            ? { spilledResults: this.spilledResults, spilledBytesSaved: this.spilledBytesSaved }
+            : {}),
+          ...(this.trimmedToolResults > 0 || this.trimmedMessages > 0 || this.snippedToolResults > 0
+            ? {
+                trimmedToolResults: this.trimmedToolResults,
+                trimmedMessages: this.trimmedMessages,
+                snippedToolResults: this.snippedToolResults,
+                trimmedCharsSaved: this.trimmedCharsSaved,
+              }
+            : {}),
+        }
+      : undefined;
+    return this.snapshot;
   }
 }

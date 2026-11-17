@@ -74,10 +74,24 @@ export class CorePortsAssembler {
         })
       : undefined;
     const effectiveApprovals: ApprovalPort = calibratedApproval ?? approvals;
+    // M94「spill 与 trim 不叠加」的语义复核（review-r13 P1-1，跨字段 fail-closed）：
+    // 构建期 trim 阈值 = `ContextShapers.DEFAULT_MAX_TOOL_CHARS`（24,000 字符，触发条件
+    // 是**大于**它）；UTF-8 每字符 ≥ 1 字节 ⇒ 预览字符数 ≤ previewBytes，故
+    // previewBytes ≤ 该阈值即可保证外溢预览恒不被构建期二次裁剪（同一内容不重复处理）。
+    // 宿主覆盖超限即拒绝装配（ConfigError），不做静默钳制。
+    const previewBytes = partial.spillPreviewBytes ?? DEFAULT_SPILL_PREVIEW_BYTES;
+    if (previewBytes > SPILL_PREVIEW_BYTES_CEILING) {
+      throw new ConfigError(
+        KernelTexts.get('corePortsAssembler.spillPreviewCeiling.error.1', {
+          arg0: String(previewBytes),
+          arg1: String(SPILL_PREVIEW_BYTES_CEILING),
+        }),
+      );
+    }
     const spill = configBuilder.buildSpill(partial);
     const spiller = new ToolResultSpiller(spill, {
       maxInlineBytes: partial.spillMaxInlineBytes ?? DEFAULT_SPILL_MAX_INLINE_BYTES,
-      previewBytes: partial.spillPreviewBytes ?? DEFAULT_SPILL_PREVIEW_BYTES,
+      previewBytes,
       // `read_file` 的正文是模型要改的代码：16 KiB 外溢 + 2 KiB 预览会把 30 KiB 文件压成
       // 约 50 行。给它更宽的 48 KiB/8 KiB；shell/grep 仍用 16 KiB/2 KiB 的错误优先预览。
       // 可用 `--spill-bytes` / `--spill-preview` 全局覆盖，此处只对未显式覆盖的 read_file 生效。
@@ -187,6 +201,13 @@ export class CorePortsAssembler {
 /** Spill 默认参数（#74：超大工具输出外溢，避免撑爆上下文）。 */
 const DEFAULT_SPILL_MAX_INLINE_BYTES = 16384;
 const DEFAULT_SPILL_PREVIEW_BYTES = 2048;
+
+/**
+ * 外溢预览字节上限（M94 不叠加口径的装配期守卫，review-r13 P1-1）：
+ * = `ContextShapers.DEFAULT_MAX_TOOL_CHARS`（24,000 字符，构建期 trim 触发阈值）。
+ * previewBytes ≤ 它 ⇒ 预览字符 ≤ 阈值 ⇒ 已外溢内容恒不被构建期二次裁剪。
+ */
+const SPILL_PREVIEW_BYTES_CEILING = 24_000;
 
 /** `read_file` 专用外溢参数：正文是模型要改的代码，阈值比 shell/grep 宽。 */
 const DEFAULT_READ_FILE_MAX_INLINE_BYTES = 48 * 1024;
