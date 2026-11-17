@@ -129,6 +129,7 @@ npm run sandbox:canary # 真实沙箱 canary（无 docker 时明确 SKIP；CI ub
 npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
 npm run publish:check  # 发布前置自检：token 验真 / publishConfig / 版本冲突（当前会红：npm 凭据 401）
 npm run eval:inject    # 检索注入对照（缺省 mock；真实档需 provider 凭据，缺凭据 fail-closed）
+npm run eval:trace     # 确定性轨迹评测（M101：事件流 fold + 规则四件套，零凭据）
 npm run route:compare  # 多模型路由质量对照（同上）
 npm run eval:longtasks # 长任务 agent 端到端跑分（真实 provider；--k/--only/--budget/--max-steps）
 node scripts/eval/compactionFidelity.mjs  # 压缩保真探针（确定性、零模型、零凭据）

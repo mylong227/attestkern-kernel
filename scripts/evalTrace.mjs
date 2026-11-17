@@ -16,8 +16,9 @@
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const REPO_ROOT = resolve(dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** 动态加载 dist 产物（先 npm run build）。 */
 const importDist = async (relativePath) => {
@@ -79,6 +80,7 @@ class EvalTraceCli {
         values.get('whitelist') === undefined
           ? undefined
           : values.get('whitelist').split(',').map((name) => name.trim()).filter(Boolean),
+      allowEmpty: values.get('allow-empty') === 'true',
       outPath: values.get('out') === undefined ? undefined : resolve(values.get('out')),
     };
   }
@@ -140,6 +142,12 @@ class EvalTraceCli {
     const { TraceFold, TrajectoryRules } = await importDist('kernel/eval/trajectoryScorer.js');
     const events = args.demo === true ? EvalTraceCli.demoEvents() : EvalTraceCli.loadEvents(args.logPath);
     const trajectory = TraceFold.fold(events);
+    // P2-7：空轨迹 fail-open 收口——--log 模式解析不出任何工具调用（空文件/全畸形行/
+    // 路径错行）时评测无效，退出码 2（区别于「违规=1」）；--allow-empty 显式放行。
+    if (args.demo !== true && trajectory.calls.length === 0 && args.allowEmpty !== true) {
+      console.error('[eval:trace] EVAL_EMPTY：事件流中没有任何 tool_call（空文件/全畸形行/路径错行）——评测无效。确认日志格式，或用 --allow-empty 显式接受空轨迹。');
+      return 2;
+    }
     const verdict = TrajectoryRules.apply(trajectory, {
       maxSteps: args.maxSteps,
       ...(args.whitelist !== undefined ? { toolWhitelist: args.whitelist } : {}),
@@ -200,6 +208,7 @@ class EvalTraceCli {
   --loop-threshold <n>   调用指纹循环阈值（缺省 3）
   --max-error-rate <r>   错误率上界 0–1（缺省 1 = 不生效）
   --whitelist <t1,t2>    工具白名单（逗号分隔；缺省不检查）
+  --allow-empty          显式接受空轨迹（缺省空轨迹 = 评测无效，退出码 2）
   --out <path>           JSON 落盘路径
   --help                 显示本帮助`);
   }

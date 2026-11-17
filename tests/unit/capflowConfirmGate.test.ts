@@ -154,10 +154,16 @@ test('m99-capflow-confirm-gate: allow 放行且审批入审计——审批请求
   const result = await lastResultOf(agent, sessionId);
   assert.equal(result?.ok, true, '审批 allow ⇒ 调用执行');
   // 审批请求绑定 callId 与 args（TOCTOU 防御面：裁决与执行按同一 callId 关联）。
-  const confirmRequest = approvals.requests.find((request) => request.toolName === 'shell.run');
-  assert.ok(confirmRequest !== undefined);
-  assert.equal(confirmRequest.callId, 'call-shell');
-  assert.deepEqual(confirmRequest.args, { command: 'echo hi' });
+  // review-r14 P2-1/P2-5 双请求语义钉板：confirm（source=capflow-confirm，真实 target）
+  // + 门禁审批（无 source）各一次——确认与审批叠加是既定语义（防御纵深）。
+  const shellRequests = approvals.requests.filter((request) => request.toolName === 'shell.run');
+  assert.equal(shellRequests.length, 2, 'confirm + 门禁审批各一次');
+  const confirmRequest = shellRequests[0];
+  assert.equal(confirmRequest?.source, 'capflow-confirm', '确认请求带来源标注（缓存旁路依据）');
+  assert.equal(confirmRequest?.callId, 'call-shell');
+  assert.equal(confirmRequest?.target, 'echo hi', '真实命令 target（RuleApproval 命令条件规则可命中）');
+  assert.deepEqual(confirmRequest?.args, { command: 'echo hi' });
+  assert.equal(shellRequests[1]?.source, undefined, '第二次 = 门禁审批（无来源标注）');
 });
 
 test('m99-capflow-confirm-gate: deny 拒绝——staged 失败 CAPFLOW_APPROVAL_DENIED，不执行', async () => {
@@ -167,9 +173,6 @@ test('m99-capflow-confirm-gate: deny 拒绝——staged 失败 CAPFLOW_APPROVAL_
   const sessionId = 'confirm-deny';
   await agent.runTask('跑确认门', undefined, undefined, sessionId);
   const result = await lastResultOf(agent, sessionId);
-  const allEvents = await agent.eventsOf(sessionId);
-  console.log('DEBUG-EVENTS:', JSON.stringify(allEvents.filter((e) => e.type === 'tool_call' || e.type === 'tool_result'), null, 1).slice(0, 3000));
-  console.log('DEBUG-REQUESTS:', JSON.stringify(approvals.requests));
   assert.equal(result?.ok, false);
   assert.ok(result?.error?.includes('CAPFLOW_APPROVAL_DENIED'), `实际：${result?.error ?? ''}`);
 });

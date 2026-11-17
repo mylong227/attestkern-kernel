@@ -11,7 +11,7 @@
 | ---- | ---- | ---- | ---- | ---- |
 | 1 | **CapFlow `require-approval` 确认门落地** | `CapFlowPolicy` **已是** source∧sink 声明式裁决表（M59），但 `require-approval` 动作 v1 按 deny 落地（枚举预留，PLAN-R4 §2.1）；消费点 `StepToolExecutor.assessCapflow` 只有二态 | OpenAI Safe Url（confirm-or-redirect 二选一）；Microsoft RequestPort 式 HITL；GhostJacking（裁决须与执行原子绑定入链） | **M99 做**：三态裁决 + 走既有 ApprovalPort（callId 归属 AAT）；「挂起/事件重放」全量 deferred 语义列 R15 |
 | 2 | **污点跨委托传播（capflow 进子代理）** | 子代理层（`src/kernel/subagent/*` + `SubagentPortsShape`）**零 capflow 引用**——委托边界完全在执法面外；父台账不继承（Agent 构造私有） | Multi-CaMeL boundary laundering（MultiAgentDojo ASR 12.9%→0%）；Anthropic 编排层最薄弱；感染曲线度量（Bhuiyan 逐跳衰减） | **M100 做**：configFactory 单点构造共享 assessor（树级台账=污点双向传播）→ seed → 工厂透传 → Agent 复用；「每跳 ASR 曲线」与双通道契约列 R15 |
-| 3 | **确定性轨迹评测器（eval:trace）** | 事件流已是 trace 源（event sourcing）；`reliabilityReport` 只有 run 级（pass^k）；eval:longtasks 只测任务成败不测过程质量 | LangSmith run/trace/thread 三层 + agentevals `TrajectoryMatchEvaluator`（TS 开源蓝本）；业界共识：规则型 100% 确定性 + LLM-judge 抽样 | **M101 做**：`TraceFold`（事件流→轨迹投影）+ `TrajectoryRules`（步数上界/工具白名单/调用指纹循环检测/顺序断言，`{key,score,comment}` 统一 schema）；LLM-judge 抽样与 OTel 投影列 R15 |
+| 3 | **确定性轨迹评测器（eval:trace）** | 事件流已是 trace 源（event sourcing）；`reliabilityReport` 只有 run 级（pass^k）；eval:longtasks 只测任务成败不测过程质量 | LangSmith run/trace/thread 三层 + agentevals `TrajectoryMatchEvaluator`（TS 开源蓝本）；业界共识：规则型 100% 确定性 + LLM-judge 抽样 | **M101 做**：`TraceFold`（事件流→轨迹投影）+ `TrajectoryRules`（步数上界/工具白名单/调用指纹循环检测/错误率上界，`{key,score,comment}` 统一 schema）；参考轨迹匹配组合子、LLM-judge 抽样与 OTel 投影列 R15 |
 
 **明确不做（本轮，登记 R15 候选）**：
 - **MCP 2026-07-28 增量**（`input_required` MRTR / `Mcp-Method`+`Mcp-Name` 头路由 /
@@ -66,7 +66,7 @@
 | 感染曲线度量 | 无 | ❌ R15 |
 | 双通道子代理契约 | 无（子代理单信道） | ❌ R15 |
 | run/trace/thread 轨迹评测 | reliabilityReport 只 run 级 | ❌ trace 级 → M101 |
-| 轨迹匹配四档组合子 | 无 | ❌ → M101 |
+| 轨迹匹配四档组合子 | 无 | ❌ R15（M101 只做规则四件套） |
 | 调用指纹循环检测 | LoopGuard（exact-repeat 语义已有，针对步级） | ◐ 轨迹级指纹 → M101 |
 | MCP input_required / 头路由 / CacheableResult | 2025-06-18 双栈 + 无状态协商探针 | ◐ R15 |
 | OTel GenAI 投影 | 无 | R15 |
@@ -77,14 +77,23 @@
 
 - **证据**：`CapFlowPolicy` 枚举预留 `require-approval`（PLAN-R4 §2.1 升级路径）但按
   deny 落地；外部三方（OpenAI/Invariant/MS HITL）共同指向 confirm 三态。
-- **设计**：`CapFlowDecision` 增 `requireApproval?: boolean`（shadow/enforce 模式下命中
-  require-approval 规则时置位；off 恒 false）；`StepToolExecutor.assessCapflow` 三态——
-  require-approval 时构造 `ApprovalRequest`（callId/toolName/args，capflow 上下文入
-  target 描述）走 `deps.approvals.decide`：allow ⇒ 放行（既有 approvalObserver 落审计）、
-  deny ⇒ staged 拒绝（CAPFLOW_APPROVAL_DENIED）。**裁决-执行绑定**：复用 `rememberDigest`
-  把请求摘要与审批记录按 callId 关联（GhostJacking 防御 = 既有机制复用，非新增）。
-- **验收**：`m99-capflow-confirm-gate`——三态机检 + 单测（require-approval×allow 放行且
-  审批入审计 / ×deny 拒绝 / deny 规则仍直拒 / shadow 只留证 / off 零行为）。
+- **设计**：`CapFlowDecision` 增 `requireApproval?: boolean`（**enforce 档**命中
+  require-approval 规则时置位；off/shadow 不置位——review-r14 P1-3 裁决：实现与本文
+  初稿「shadow 也置位」矛盾，最终口径 = 行为面 enforce-only + **观测面新增
+  `action?: CapFlowAction` 字段两档都带**（shadow 据此可回答「若切 enforce 的确认/
+  拦截量」，信号不丢且零行为影响））；`StepToolExecutor.assessCapflow` 三态——
+  require-approval 时构造 `ApprovalRequest`（**真实 target**（`ToolTargets.of`，与门禁
+  同口径——review-r14 P1-1：策略句会让 RuleApproval 命令条件规则系统性失配）、callId、
+  args、`source: 'capflow-confirm'`（旁路 CachedApproval——review-r14 P1-2：否则
+  per-call 确认被缓存退化为 per-rule 一劳永逸放行））走 `deps.approvals.decide`：
+  allow ⇒ 放行（既有 approvalObserver 落审计）、deny ⇒ staged 拒绝
+  （CAPFLOW_APPROVAL_DENIED）。**裁决-执行绑定**：rememberDigest/forgetDigest 用
+  try/finally 配对 + observer 调用包 try/catch（review-r14 P2-2）。**双审批语义**
+  （review-r14 P2-1 钉板）：确认放行后调用继续走门禁审批（各问一次）= 防御纵深既定
+  语义。
+- **验收**：`m99-capflow-confirm-gate`——三态机检 + 单测（5 例 e2e：策略级三态 / allow
+  放行且审批带 callId+args+真实 target 入链（双请求钉板）/ deny 拒绝 / 审批端口异常
+  fail-closed / AutoApproval 自动放行）。
 - **风险**：审批端口在 headless 缺省 DenyApproval ⇒ require-approval 在缺省装配下拒绝
   （fail-closed 语义正确：无审批人 ⇒ 不放行）。
 
@@ -122,9 +131,11 @@
 - **风险**：事件流形状——`SessionEvent` 的 tool_call 事件含 name 与 callId，参数在
   payload？需要核（fold 只消费稳定字段）。
 
-## 4. 实测与数字回填（实施后回填本节）
+## 4. 实测与数字回填（M101，2026-11-18）
 
-（M101 探针在夹具上的 findings 数字随实施 commit 回填。）
+`npm run eval:trace -- --demo`（内嵌含指纹循环的 mock 事件流，零凭据）：calls=5，steps ✅（5/50）、**loop-fingerprint ❌（shell.run#…×4 > 阈值 3）**、error-rate ✅（0.80 上界内）——退出码 1（违规语义）。指纹循环检测在合成轨迹上按预期命中。
+
+**review-r14 P3-10 诚实登记**：M100 把策略文件加载校验从 Agent 构造期前移到 ConfigFactory.build 期——无效 policyPath 现在建配置时即抛（更 fail-closed，方向正确），属未声明的行为微变，随本轮修正声明。
 
 ## 5. 来源清单
 

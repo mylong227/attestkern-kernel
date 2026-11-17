@@ -131,12 +131,13 @@ export class CapFlowPolicy {
       }
       const ruleId = this.idOf(rule);
       // M99 确认门：require-approval 规则 enforce 档 ⇒ requireApproval:true（调用方走
-      // 审批端口确认）；shadow 档保持留证放行（shadow = 只观察）；blocked 与
-      // requireApproval 互斥（首条命中规则生效）。
+      // 审批端口确认）；shadow 档保持留证放行（shadow = 只观察）。action 两档都带
+      // （review-r14 P1-3：shadow 观测面据此回答「若切 enforce 的确认/拦截量」）。
       const requireApproval = this.mode === 'enforce' && rule.action === 'require-approval';
       const blocked = this.mode === 'enforce' && rule.action === 'deny';
       return {
         blocked,
+        action: rule.action,
         ...(requireApproval ? { requireApproval: true } : {}),
         ruleId,
         source: rule.source,

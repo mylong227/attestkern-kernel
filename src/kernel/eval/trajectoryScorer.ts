@@ -178,6 +178,8 @@ export class TrajectoryRules {
       });
     }
     if (options.maxErrorRate !== undefined) {
+      // 分母口径（review-r14 P3-9）：只数有配对结果的调用——流截断/取消时未配对调用
+      // 不计入，分母缩小、单条失败即高错误率（偏保守方向，实测数字如实呈现于 comment）。
       const results = trajectory.calls.filter((call) => call.ok !== undefined);
       const failures = results.filter((call) => call.ok === false).length;
       const rate = results.length === 0 ? 0 : failures / results.length;

@@ -66,7 +66,7 @@ export interface SubagentPortsShape {
   /**
    * 能力数据流防火墙评估器（M100，可选）：父级构造的**共享实例**（含树级能力台账）——
    * 子代复用同一实例 ⇒ 父能力集对子可见（污点跨边界传播）、子 observe 写同一台账
-   (感染双向）。缺省 undefined = capflow 未配置（子代执法面外，零行为变更）。
+   * （感染双向）。缺省 undefined = capflow 未配置（子代执法面外，零行为变更）。
    */
   readonly capflowAssessor?: CapFlowPort | undefined;
   /**

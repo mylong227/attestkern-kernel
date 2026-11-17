@@ -14,4 +14,11 @@ export interface ApprovalRequest {
    * 载荷体积由服务端桥截断（serverEventBridge 的 argsPayloadOf，8KiB 上限）。
    */
   readonly args?: Record<string, unknown> | undefined;
+  /**
+   * 裁决来源标注（可选，M99 review-r14 P1-2）：`'capflow-confirm'` = CapFlow 确认门
+   * 发起的裁决——CachedApproval 组合下**旁路缓存**（per-call 确认不得退化为一劳永逸的
+   * per-rule 放行），宿主 UI 可据此区分「门禁审批」与「确认门」两类弹框。
+   * 缺省 undefined = 普通门禁审批（缓存语义不变）。
+   */
+  readonly source?: string | undefined;
 }

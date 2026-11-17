@@ -40,8 +40,22 @@ test('m101-trace-eval: fold——有序调用投影 + 结果按 callId 配对回
   );
   assert.equal(trajectory.calls[0]?.ok, true);
   assert.equal(trajectory.calls[1]?.ok, false);
-  // 同参数摘要 = 同指纹；不同参数 = 不同指纹（JCS 规范化）。
-  assert.equal(trajectory.calls[0]?.argsDigest, trajectory.calls[0]?.argsDigest);
+  // P2-8：真实指纹断言——同参数同指纹、异参数异指纹；payload 兄弟字段
+  // （thoughtSignature 等）不污染摘要；重复 callId 的结果 last-wins。
+  const sameTwice = TraceFold.fold([
+    call(1, 'x1', 'shell.run', { command: 'echo hi' }),
+    call(2, 'x2', 'shell.run', { command: 'echo hi' }),
+    call(3, 'x3', 'shell.run', { command: 'echo different' }),
+    { ...event(4, 'tool_call', { callId: 'x4', name: 'shell.run', args: { command: 'echo hi' }, thoughtSignature: 'sig' }) },
+    result(5, 'x1', true),
+    result(6, 'x1', false),
+  ]);
+  const digests = sameTwice.calls.map((c) => c.argsDigest);
+  assert.equal(digests[0], digests[1], '同参数 ⇒ 同指纹');
+  assert.equal(digests[2] === digests[0], false, '异参数 ⇒ 异指纹');
+  assert.equal(digests[3], digests[0], 'payload 兄弟字段（thoughtSignature）不污染摘要');
+  const results = sameTwice.calls.filter((c) => c.callId === 'x1').map((c) => c.ok);
+  assert.deepEqual(results, [false], '重复 callId 的结果 last-wins');
 });
 
 test('m101-trace-eval: 指纹循环命中——同 name+同参数重复超过阈值', () => {

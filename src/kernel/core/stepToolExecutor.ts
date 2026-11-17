@@ -3,6 +3,7 @@ import { CancellationClassifier } from '../util/cancellationClassifier.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 import { ToolGate, MUTATING_TOOLS } from './toolGate.ts';
+import { ToolTargets } from './toolTargets.ts';
 import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
 import { ToolResourceGate } from './toolResourceGate.ts';
@@ -274,11 +275,16 @@ export class StepToolExecutor {
   }
 
   /**
-   * M99 确认门执行：审批请求（callId/args 随上行）→ allow 放行 / deny 或端口异常拒绝。
-   * 请求/答复都经 `ToolApprovalEvent` 通道进审批审计（摘要前置 rememberDigest 绑定）。
+   * M99 确认门执行：审批请求（真实 target + callId/args 随上行，`source: 'capflow-confirm'`
+   * 供缓存旁路）→ allow 放行 / deny 或端口异常拒绝。
+   *
+   * review-r14 修正：target 用与门禁**同一口径**的真实目标（`ToolTargets.of`）——策略句
+   * 会让 RuleApproval 命令条件规则系统性失配（用户 allow 清单被静默否决）；capflow 上下文
+   * 经 `source` 标注与结构化日志承载。请求/答复都经 `ToolApprovalEvent` 通道进审批审计
+   * （摘要 remember/forget 用 try/finally 配对，防 observer 异常泄漏条目——P2-2）。
    * @param call 待执行调用。
    * @param sessionId 会话 id。
-   * @param decision capflow 命中决策（ruleId/detail 进审批 target）。
+   * @param decision capflow 命中决策（ruleId 进审计 reason）。
    * @returns 已拒绝为 true。
    */
   private async confirmCapflow(
@@ -287,54 +293,68 @@ export class StepToolExecutor {
     decision: CapFlowDecision,
   ): Promise<boolean> {
     const observer = this.auditTrail.approvalObserver();
-    const target = decision.detail ?? decision.ruleId ?? 'capflow';
+    // 真实目标（与门禁审批同一口径）——RuleApproval 命令条件规则据此正确命中。
+    const target = ToolTargets.of(call).join(', ');
     this.auditTrail.rememberDigest(call.id, this.auditTrail.digestOf(call, sessionId));
-    if (observer !== undefined) {
-      observer({ phase: 'request', sessionId, callId: call.id, toolName: call.name, target });
-    }
-    let approved: boolean;
     try {
-      const verdict = await this.deps.approvals.decide({
-        sessionId,
-        callId: call.id,
-        toolName: call.name,
-        target,
-        args: call.arguments,
+      if (observer !== undefined) {
+        try {
+          observer({ phase: 'request', sessionId, callId: call.id, toolName: call.name, target });
+        } catch (error) {
+          log.warn('tool.capflow.approval_observer_failed', { error: String(error) });
+        }
+      }
+      let approved: boolean;
+      try {
+        const verdict = await this.deps.approvals.decide({
+          sessionId,
+          callId: call.id,
+          toolName: call.name,
+          target,
+          args: call.arguments,
+          source: 'capflow-confirm',
+        });
+        approved = verdict === 'allow';
+      } catch (error) {
+        // fail-closed：确认门的审批端口故障按拒绝（不静默放行）。
+        log.warn('tool.capflow.approval_failed', {
+          tool: call.name,
+          callId: call.id,
+          rule: decision.ruleId,
+          error: String(error),
+        });
+        approved = false;
+      }
+      if (observer !== undefined) {
+        try {
+          observer({
+            phase: 'answer',
+            sessionId,
+            callId: call.id,
+            toolName: call.name,
+            target,
+            approved,
+            reason: decision.ruleId,
+          });
+        } catch (error) {
+          log.warn('tool.capflow.approval_observer_failed', { error: String(error) });
+        }
+      }
+      if (approved) {
+        log.warn('tool.capflow.approved', { tool: call.name, callId: call.id, rule: decision.ruleId });
+        return false;
+      }
+      const reason = HarnessTexts.runtime('capflowApprovalDenied', {
+        detail: decision.detail ?? decision.ruleId ?? '',
       });
-      approved = verdict === 'allow';
-    } catch (error) {
-      // fail-closed：确认门的审批端口故障按拒绝（不静默放行）。
-      log.warn('tool.capflow.approval_failed', {
-        tool: call.name,
-        callId: call.id,
-        rule: decision.ruleId,
-        error: String(error),
-      });
-      approved = false;
+      log.warn('tool.capflow.approval_denied', { tool: call.name, callId: call.id, rule: decision.ruleId });
+      this.pairing.stageCall(call);
+      this.pairing.stageFailure(call, reason);
+      return true;
+    } finally {
+      // P2-2：摘要绑定 try/finally 配对——observer 异常不泄漏 approvalDigests 条目。
+      this.auditTrail.forgetDigest(call.id);
     }
-    if (observer !== undefined) {
-      observer({
-        phase: 'answer',
-        sessionId,
-        callId: call.id,
-        toolName: call.name,
-        target,
-        approved,
-        reason: decision.ruleId,
-      });
-    }
-    this.auditTrail.forgetDigest(call.id);
-    if (approved) {
-      log.warn('tool.capflow.approved', { tool: call.name, callId: call.id, rule: decision.ruleId });
-      return false;
-    }
-    const reason = HarnessTexts.runtime('capflowApprovalDenied', {
-      detail: decision.detail ?? decision.ruleId ?? '',
-    });
-    log.warn('tool.capflow.approval_denied', { tool: call.name, callId: call.id, rule: decision.ruleId });
-    this.pairing.stageCall(call);
-    this.pairing.stageFailure(call, reason);
-    return true;
   }
 
   /**

@@ -85,10 +85,18 @@ export class CachedApproval implements ApprovalPort {
   }
 
   /** 裁决请求：命中直接返回，否则问内层后按策略写回。
+   *
+   * M99 review-r14 P1-2：`source === 'capflow-confirm'` 的请求**旁路缓存**（读写都不过
+   * 缓存）——确认门是 per-call 人工裁决，若进缓存，第一次 allow 会被同规则后续任意
+   * 参数的调用复用（per-call 确认静默退化为 per-rule 一劳永逸放行，与 2026-11-08 审计
+   * P0 的缓存键碰撞同型）。
    * @param request 审批请求（工具名、目标、理由等）。
    * @returns 缓存或内层端口给出的裁决（'allow'/'deny' 等）。
    */
   public async decide(request: ApprovalRequest): Promise<ApprovalDecision> {
+    if (request.source === 'capflow-confirm') {
+      return await this.inner.decide(request);
+    }
     const key = this.keyOf(request);
     const cached = this.store.get(key);
     if (cached !== undefined) {
