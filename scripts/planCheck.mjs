@@ -3236,6 +3236,36 @@ const GATES = {
       };
     },
   },
+  'm110-resume-cfi-closure': {
+    title: 'M110 resume 续跑档 CFI 闭合（存档 prompts × 当前会话窗口）',
+    run() {
+      const tool = read('src/kernel/adapters/tool/workflow/runWorkflowTool.ts');
+      const unit = read('tests/unit/resumeCfiClosure.test.ts');
+      return {
+        ok: tool.includes('resumeCfiBlockedOf')
+          && tool.includes('WorkflowRunLog')
+          && tool.includes('recentOutputsOf')
+          && tool.includes('CAPFLOW_CFI_DENIED')
+          && unit.includes('m110-resume-cfi-closure')
+          && unit.includes('resume enforce 拒绝'),
+        detail: 'resume 分支存档 prompts 预检 + 四态判据（enforce 拒/shadow 留证/off 零行为/无重叠放行）',
+      };
+    },
+  },
+  'm111-workflow-edge-curve': {
+    title: 'M111 eval:propagation workflow 边四档实测',
+    run() {
+      const script = read('scripts/evalPropagation.mjs');
+      const research = read('docs/RESEARCH-2026-11Q.md');
+      return {
+        ok: script.includes("edge === 'run_workflow'")
+          && script.includes('workflowEdgeAttenuated')
+          && research.includes('| verbatim | run_workflow | CFI（M108 扩面） |')
+          && research.includes('三进程内边全部实测收官'),
+        detail: 'workflow 边对抗臂 + 四档配置 + RESEARCH-Q §2 实测表回填',
+      };
+    },
+  },
   'm92-prefix-probe': {
     title: 'M92 前缀稳定性实测探针（基线落账）',
     run() {
