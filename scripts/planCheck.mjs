@@ -3165,14 +3165,19 @@ const GATES = {
     run() {
       const policy = read('src/kernel/security/capflowPolicy.ts');
       const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const config = read('src/contracts/ports/config/resolvedConfig.ts');
+      const factory = read('src/kernel/subagent/subagentRuntimeFactory.ts');
       const unit = read('tests/unit/inheritedCfiWindow.test.ts');
       return {
         ok: policy.includes('inheritedSources')
           && policy.includes("caps.has('inherited-untrusted')")
+          && executor.includes('capflowInheritedTask')
           && executor.includes('inheritedSources')
-          && executor.includes("event.type === 'user'")
-          && unit.includes('m106-inherited-cfi-window'),
-        detail: 'policy 信任门消费 + executor 取 user 事件文本 + 判据测试',
+          && config.includes('capflowInheritedTask')
+          && factory.includes('capflowInheritedTask')
+          && unit.includes('m106-inherited-cfi-window')
+          && unit.includes('链式懒转发'),
+        detail: '委托边显式携带 capflowInheritedTask + policy 信任门消费 + 判据测试',
       };
     },
   },

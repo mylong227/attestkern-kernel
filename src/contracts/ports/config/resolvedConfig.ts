@@ -57,6 +57,13 @@ export interface ResolvedConfig extends OmniHarnessConfig {
    * config.capflow 重建。缺省 undefined = capflow 未配置或旧装配路径（Agent 自建，行为不变）。
    */
   readonly capflowAssessor?: CapFlowPort | undefined;
+  /**
+   * 继承指令信道原文（M106，可选）：父代经委托边显式携带的 task 原文（subagentRunner
+   * 装配时注入）——子代 CFI 的洗白源之一（仅当台账携带 `inherited-untrusted` 时消费，
+   * 信任方向：父代合成的指令信道非可信主 voices）。根会话恒 undefined（顶层 user 是
+   * 可信主，永不入源——共享台账整树感染也不误伤根上合法转发）。
+   */
+  readonly capflowInheritedTask?: string | undefined;
   /** 沙箱端口（命令执行隔离）。 */
   readonly sandbox: SandboxPort;
   /** 事件总线端口（跨组件事件广播，如回合级变更事件）。 */

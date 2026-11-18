@@ -43,6 +43,7 @@ export class SubagentRuntimeFactory {
     events: EventPort,
     maxSteps: number,
     signal?: AbortSignal,
+    inheritedTask?: string,
   ): OmniHarnessRuntime {
     const storage = this.rerootStorage(ports.storage, ports.workspaceRoot);
     const attachmentSpiller = this.attachmentSpillerFor(storage);
@@ -104,6 +105,9 @@ export class SubagentRuntimeFactory {
       // 子代 Agent 复用同一实例（父能力集对子可见、子 observe 感染整树）。缺省 undefined
       // = capflow 未配置，零行为变更。
       ...(ports.capflowAssessor !== undefined ? { capflowAssessor: ports.capflowAssessor } : {}),
+      // M106 继承指令信道：委托边显式携带父代 task 原文（子代 CFI 洗白源；根会话恒
+      // undefined——顶层 user 是可信主 voices 永不入源）。
+      ...(inheritedTask !== undefined ? { capflowInheritedTask: inheritedTask } : {}),
     };
     return {
       config,

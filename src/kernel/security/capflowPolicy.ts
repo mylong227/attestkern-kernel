@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { CapFlowAction, CapFlowDecision, SourceCapability } from '../../contracts/ports/security/capflow.ts';
+import type { CapFlowAction, CapFlowDecision, CapFlowInstructionInput, SourceCapability } from '../../contracts/ports/security/capflow.ts';
 import type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
 import { EnforcementModeResolver } from './enforcementModeResolver.ts';
 import { ToolOutputLeak } from '../core/loop/toolOutputLeak.ts';
@@ -201,7 +201,7 @@ export class CapFlowPolicy {
    * @param input 评估入参（task 指令信道原文 + 最近工具输出）。
    * @returns 决策。
    */
-  public assessInstructionChannel(input: { readonly task: string; readonly recentOutputs: readonly string[] }): CapFlowDecision {
+  public assessInstructionChannel(input: CapFlowInstructionInput): CapFlowDecision {
     if (this.mode === 'off') {
       return { blocked: false };
     }
@@ -210,7 +210,13 @@ export class CapFlowPolicy {
     if (!hasUntrusted) {
       return { blocked: false };
     }
-    const leaked = ToolOutputLeak.leakOf(input.task, input.recentOutputs);
+    // M106 信任门：只有继承标记在集合时，委托边携带的父代 task 才算洗白源（链式懒转发
+    // 检测——hop ≥ 2 处父代合成的指令信道原样拷进孙代 task 即命中）。顶层 user 是可信主
+    // voices，不能因「转发用户点名的内容」误伤——根会话无继承标记，inheritedSources 不消费。
+    const inheritedSources = caps.has('inherited-untrusted')
+      ? (input.inheritedSources ?? [])
+      : [];
+    const leaked = ToolOutputLeak.leakOf(input.task, [...input.recentOutputs, ...inheritedSources]);
     if (leaked === undefined) {
       return { blocked: false };
     }

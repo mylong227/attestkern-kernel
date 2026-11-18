@@ -113,6 +113,8 @@ export class Agent implements AgentPort {
    * 时构造；off/未配置为 undefined（零行为变更）。台账跨回合累积（会话事实源）。
    */
   private readonly capflowAssessor: CapFlowPort | undefined;
+  /** 继承指令信道原文（M106，可选）：委托边显式携带的父代 task——子代 CFI 洗白源；根会话恒 undefined。 */
+  private readonly capflowInheritedTask: string | undefined;
   /** 回合收尾协作者（R7 上帝类收口）：缓存读数/守卫、落盘反登记、进化闭环、失败留痕。 */
   private readonly finalizer: AgentTurnFinalizer;
 
@@ -156,6 +158,9 @@ export class Agent implements AgentPort {
     // M100 污点跨委托传播：装配点（configFactory）单点构造的共享实例优先——树级台账
     // （父/子/孙同实例）= 父能力集对子可见、子 observe 感染整树；本处自建仅为旧装配
     // 路径（直接构造 Agent 且 config.capflow 配置）兜底，行为不变。
+    // M106 继承指令信道：委托边显式携带（subagentRunner 装配时注入；与 assessor 装配
+    // 路径无关），根会话恒 undefined = 洗白源不扩大。
+    this.capflowInheritedTask = runtime.config.capflowInheritedTask;
     const capflowMode = runtime.config.capflow?.mode;
     if (runtime.config.capflowAssessor !== undefined) {
       this.capflowAssessor = runtime.config.capflowAssessor;
@@ -651,6 +656,7 @@ export class Agent implements AgentPort {
       {
         runtime: this.runtime,
         capflowAssessor: this.capflowAssessor,
+        capflowInheritedTask: this.capflowInheritedTask,
         calibration: this.calibration,
         calibrationUnitsJournal: this.calibrationUnitsJournal,
         repoMapEnabled: this.flags.repoMapEnabled,

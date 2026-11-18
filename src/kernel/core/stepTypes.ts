@@ -235,6 +235,12 @@ export interface StepRunnerDeps {
    */
   readonly capflow?: CapFlowPort | undefined;
   /**
+   * 继承指令信道原文（M106，可选）：委托边显式携带的父代 task（subagentRunner 装配
+   * 子代 runtime 时注入 ResolvedConfig.capflowInheritedTask）——执行器作为
+   * `inheritedSources` 传给 CFI 评估；根会话恒 undefined（顶层 user 永不入洗白源）。
+   */
+  readonly capflowInheritedTask?: string | undefined;
+  /**
    * 检索供给编排（M60，可选）：每步上下文组装时按预算注入会话历史检索片段
    * （推入式，片段并入唯一 system 尾消息）；缺省 undefined = off（零行为变更）。
    */

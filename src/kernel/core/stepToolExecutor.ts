@@ -289,6 +289,11 @@ export class StepToolExecutor {
       const decision = this.capflow?.assessInstructionChannel?.({
         task: typeof call.arguments['task'] === 'string' ? (call.arguments['task'] as string) : '',
         recentOutputs: outputs,
+        // M106：委托边显式携带的父代 task 入洗白源（策略侧按 inherited-untrusted 信任门
+        // 消费——根会话 undefined，顶层 user 永不入源）。
+        ...(this.deps.capflowInheritedTask !== undefined
+          ? { inheritedSources: [this.deps.capflowInheritedTask] }
+          : {}),
       });
       if (decision === undefined || !decision.blocked) {
         if (decision?.ruleId !== undefined) {

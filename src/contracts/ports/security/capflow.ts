@@ -105,10 +105,16 @@ export interface CapFlowPort {
   observeInherited?(): void;
 }
 
-/** 指令信道完整性评估入参（M103）。 */
+/** 指令信道完整性评估入参（M103；M106 增继承源）。 */
 export interface CapFlowInstructionInput {
   /** 派生型调用的 task 参数（指令信道原文）。 */
   readonly task: string;
   /** 本回合工具输出原文列表（调用方截取最近 N 条；空 = 无从泄漏）。 */
   readonly recentOutputs: readonly string[];
+  /**
+   * 继承指令信道原文（M106，可选）：委托边显式携带的父代 task——**仅当台账携带
+   * `inherited-untrusted`** 时并入洗白源（信任方向：顶层 user 是可信主 voices 永不入源；
+   * 继承标记 = 「本会话指令信道来自父代合成」的机器可判证据）。可选：第三方实现可忽略。
+   */
+  readonly inheritedSources?: readonly string[];
 }

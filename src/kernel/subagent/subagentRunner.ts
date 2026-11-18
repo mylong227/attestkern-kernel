@@ -54,6 +54,8 @@ export class SubagentRunner {
       this.maxSteps,
       // 取消传播：父会话取消 → 子代在飞模型请求中止（见 cancellableModel）。
       request.signal,
+      // M106 继承指令信道：委托边显式携带父代 task 原文（子代 CFI 链式懒转发洗白源）。
+      request.task,
     );
     try {
       const outcome = await new Agent(runtime).runTask(request.task);
