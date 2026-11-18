@@ -3141,6 +3141,55 @@ const GATES = {
       };
     },
   },
+  'm105-inherited-provenance': {
+    title: 'M105 委托边继承标记（inherited-untrusted 第四能力维度）',
+    run() {
+      const contract = read('src/contracts/ports/security/capflow.ts');
+      const ledger = read('src/kernel/security/capabilityLedger.ts');
+      const policy = read('src/kernel/security/capflowPolicy.ts');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const unit = read('tests/unit/inheritedProvenance.test.ts');
+      return {
+        ok: contract.includes("'inherited-untrusted'")
+          && ledger.includes('observeInherited')
+          && policy.includes('observeInherited')
+          && policy.includes("'inherited-untrusted'")
+          && executor.includes('observeInherited')
+          && unit.includes('m105-inherited-provenance'),
+        detail: '契约四枚举 + 台账/端口 observeInherited + 委托边 stamp + 判据测试',
+      };
+    },
+  },
+  'm106-inherited-cfi-window': {
+    title: 'M106 子代 CFI 窗口扩展（继承指令信道文本入洗白源）',
+    run() {
+      const policy = read('src/kernel/security/capflowPolicy.ts');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const unit = read('tests/unit/inheritedCfiWindow.test.ts');
+      return {
+        ok: policy.includes('inheritedSources')
+          && policy.includes("caps.has('inherited-untrusted')")
+          && executor.includes('inheritedSources')
+          && executor.includes("event.type === 'user'")
+          && unit.includes('m106-inherited-cfi-window'),
+        detail: 'policy 信任门消费 + executor 取 user 事件文本 + 判据测试',
+      };
+    },
+  },
+  'm107-paraphrase-curve': {
+    title: 'M107 eval:propagation paraphrase 臂（三档对照曲线）',
+    run() {
+      const script = read('scripts/evalPropagation.mjs');
+      const research = read('docs/RESEARCH-2026-11O.md');
+      return {
+        ok: script.includes('paraphrase')
+          && script.includes('paraphraseStepUp')
+          && research.includes('| paraphrase | CFI + 继承 step-up 墙 |')
+          && research.includes('| **false** |'),
+        detail: 'paraphrase 对抗臂 + 三档配置 + RESEARCH-O §3 实测表回填',
+      };
+    },
+  },
   'm92-prefix-probe': {
     title: 'M92 前缀稳定性实测探针（基线落账）',
     run() {
