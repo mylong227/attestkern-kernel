@@ -3290,8 +3290,8 @@ const GATES = {
       const research = read('docs/RESEARCH-2026-11R.md');
       return {
         ok: residual.includes('alpha.32')
-          && residual.includes('M112 会话上下文贯穿')
-          && residual.includes('R13–R18 各轮「登记不修」逐项复核')
+          && residual.includes('M112 已闭合')
+          && residual.includes('各轮「登记不修」逐项复核（R19 M113）')
           && research.includes('一页总账'),
         detail: 'RESIDUAL 全面刷新 + 登记不修逐项复核 + 盘点总账落账',
       };
