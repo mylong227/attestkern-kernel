@@ -36,7 +36,9 @@ const fixtureRoot = (): { root: string; tasksDir: string; spec: LongTaskSpec } =
       repo: 'r',
       verifyCommand: 'node verify.mjs',
       expectedFiles: ['out/ok.txt'],
-      timeoutMs: 5_000,
+      // R15：verify 预算 5s→30s——全量并行负载下 node 启动+IO 即可越界（负载性假红）；
+      // timeout 判定分支走独立 agent stub（timedOut:true），不受此值影响。
+      timeoutMs: 30_000,
       maxTokens: 1_000,
     },
   };
