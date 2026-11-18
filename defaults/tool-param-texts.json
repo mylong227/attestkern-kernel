@@ -119,6 +119,7 @@
   "sketch_write.name": "草图名称（用于文件名，可用中文）",
   "spill_read.id": "外溢 id（形如 spill_xxxx_1）",
   "subagent.task": "子任务描述。需自包含——子智能体看不到主会话历史。",
+  "subagent.variables": "数据信道：不透明键值对（如网页提取的报告）。子代经 get_variable 工具按键读取——数据与指令分流（boundary laundering 防御）。",
   "subagent.tools": "可选：授权给子智能体的工具名列表；不传则继承除 subagent 外的全部工具。",
   "todo_write.todos": "完整待办列表；每项是 { content, status, id?, dependsOn? }。需要严格顺序时给步骤稳定 id，并用 dependsOn 引用前置 id。",
   "todo_write.todos.items.content": "任务描述",

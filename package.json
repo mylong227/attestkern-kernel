@@ -386,6 +386,7 @@
     "bench": "npm run build && node --expose-gc scripts/bench/run.mjs",
     "eval:inject": "npm run build && node scripts/evalInject.mjs",
     "eval:trace": "npm run build && node scripts/evalTrace.mjs",
+    "eval:propagation": "npm run build && node scripts/evalPropagation.mjs",
     "eval:decomposition": "node scripts/eval/decompositionBench.mjs",
     "eval:longtasks": "npm run build && node scripts/eval/longTasksRun.mjs",
     "web:sse": "npm run build && node examples/web/server.mjs",

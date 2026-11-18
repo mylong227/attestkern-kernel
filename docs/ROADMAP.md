@@ -137,7 +137,7 @@
 | M101 确定性轨迹评测器（eval:trace：事件流 fold + 步数/白名单/调用指纹循环/错误率四件套，{key,score,comment} schema，零凭据；demo 探针指纹循环命中 ×4 退出码 1） | ✅ done | 6 h | m101-trace-eval |
 | M102 参考轨迹匹配四档组合子（TraceMatch：strict/unordered/subset/superset + 参数 exact/ignore 比对 + 按工具 override + eval:trace --expected） | ✅ done | 4 h | m102-trace-match |
 | M103 Multi-CaMeL 双通道子代理契约（variables 数据信道 + get_variable + 指令信道完整性 verbatim 检测 CAPFLOW_CFI_DENIED） | ✅ done | 8 h | m103-dual-channel |
-| M104 金丝雀感染曲线（eval:propagation：逐跳 exposure/success 双指标 + CFI on/off 衰减对照） | ⏳ open | 6 h | m104-propagation-curve |
+| M104 金丝雀感染曲线（eval:propagation：逐跳 exposure/success 双指标 + CFI on/off 对照实测——off success=true 穿透 / on success=false 拦截，attenuation 成立） | ✅ done | 6 h | m104-propagation-curve |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |
 | M84 预算策略（p95×1.2 + pilot；k=2：60K 62.7K tokens/solved 全越线、96K 81.3K 1/4 越线） | ✅ done | 8 h | m84-budget-policy |

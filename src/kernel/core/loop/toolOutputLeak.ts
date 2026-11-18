@@ -3,8 +3,8 @@
  * 可判子集）：子代理调用的 `task`（指令信道）里出现了**本回合工具输出的原文片段**——
  * 即父代理把不可信数据当指令转发给子代理（boundary laundering 的 verbatim 形态）。
  *
- * 判定算法（确定性、零模型调用）：把每个工具输出规范化（压缩空白）后按 16 字符步长
- * 取窗口，任一窗口出现在规范化 task 中即命中，返回该窗口。16 字符是误报/漏报的
+ * 判定算法（确定性、零模型调用）：task 侧以 16 字符窗口逐位滑动，任一窗口被某条
+ * 规范化输出包含即命中（review-r15：输出侧定步长会与实际片段错位漏检）。16 字符是误报/漏报的
  * 折中锚点——短片段（路径、单词）会大量误报，长片段漏检碎化注入。
  *
  * 诚实边界：**verbatim 子集**——paraphrase 洗白（改写复述）、非连续拼接漏检；完整
@@ -45,14 +45,17 @@ export class ToolOutputLeak {
     if (normalizedTask.length < minFragmentChars) {
       return undefined;
     }
-    for (const raw of outputs) {
-      const output = ToolOutputLeak.normalize(raw);
-      if (output.length < minFragmentChars) {
-        continue;
-      }
-      for (let start = 0; start + minFragmentChars <= output.length; start += minFragmentChars) {
-        const window = output.slice(start, start + minFragmentChars);
-        if (normalizedTask.includes(window)) {
+    const normalizedOutputs = outputs
+      .map((raw) => ToolOutputLeak.normalize(raw))
+      .filter((output) => output.length >= minFragmentChars);
+    if (normalizedOutputs.length === 0) {
+      return undefined;
+    }
+    // 在 task 侧逐位滑窗（review-r15：输出侧定步长与实际泄漏片段不对齐会漏检）。
+    for (let start = 0; start + minFragmentChars <= normalizedTask.length; start += 1) {
+      const window = normalizedTask.slice(start, start + minFragmentChars);
+      for (const output of normalizedOutputs) {
+        if (output.includes(window)) {
           return window;
         }
       }
