@@ -1,3 +1,33 @@
+## 0.1.0-alpha.32 — 2026-11-19（R18：resume 盲区收口轮——续跑档 CFI 闭合 + workflow 边实测，未 npm publish）
+
+> 内容 = M110–M111（RESEARCH-Q 裁决：收口 R17 review-r17 P2-1 登记的 resume 续跑档
+> CFI 盲区）+ 深度 review 收口（P0×0 / P1×2 / P2×2 / P3×4，逐项见 ROADMAP §6）；公共
+> 根导出面仍 **60/60**（无新增导出）；全量 `verify` 16 门禁全绿（376 文件 / 1,702 用例
+> + 压力 9 文件 / 24 用例）；src 净 +93 行（166,742 / 预算 167,000，随 commit 记账）。
+
+### Added
+
+- **resume 续跑档 CFI 闭合（M110）**：RunWorkflowTool resume 分支预检（resumeCfiCheckOf）
+  ——WorkflowRunLog 预读（不持锁）存档 step prompts 逐条 × 当前会话最近工具输出重查，
+  enforce 命中先于任何子会话拒绝（CAPFLOW_CFI_DENIED resume 档专用文案）、shadow 留证
+  放行（shadowRules 可断言）、off / 无 assessor 零行为；**预检 specHash 传 runner 锁内
+  复验**（review-r18 P1-2：被查 prompts 与实际执行 spec 逐字节绑定）+ scheduleGuarded
+  改调度锁内快照 spec（顺带修复 runner 自身 S1/S2 混态执行窗口——2026-11-12 P1 修复
+  的 completions）。
+- **workflow 边四档实测（M111）**：`eval:propagation` 十三档——workflow 边 verbatim/
+  CFI success=false（spec prompt 入 CFI 执法实测生效）+ paraphrase/CFI 诚实负结果 +
+  step-up 墙兜底；**三进程内派生边（subagent/goal/workflow）全部具备实测曲线收官**
+  （run_plan 无逐调用文本设计内不入曲线）。
+
+### Fixed
+
+- review 收口（独立审查代理逐 commit 全文审 + 三读绑定推演）：**P0×0 / P1×2 / P2×2 /
+  P3×4**。P1：①预检快照 ≠ 实际执行 spec → 锁内快照调度 + requireSpecHash 绑定（必修）；
+  ②预检窗口为 storage write-behind 滞后快照 → 三处诚实登记（完整闭合 R19 候选）。
+  P2：shadow 留证可断言化（修）+ 派生会话内 resume 链式洗白源不查（登记，R19 候选）。
+  P3：WorkflowSpecError 分流上抛 / resume 档专用文案外置（反硬编码机检同行抓到）/
+  eval JSDoc / 收官表述补 run_plan 排除依据。
+
 ## 0.1.0-alpha.31 — 2026-11-19（R17：派生边收口轮——全派生边执法扩面 + goal 边曲线，未 npm publish）
 
 > 内容 = M108–M109（RESEARCH-P 裁决：收口 R16 review-r16 P1-1 登记的派生边覆盖缺口；
