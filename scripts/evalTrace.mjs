@@ -81,6 +81,9 @@ class EvalTraceCli {
           ? undefined
           : values.get('whitelist').split(',').map((name) => name.trim()).filter(Boolean),
       allowEmpty: values.get('allow-empty') === 'true',
+      expectedPath: values.get('expected') === undefined ? undefined : resolve(values.get('expected')),
+      matchMode: values.get('match-mode') ?? 'strict',
+      argsMatch: values.get('args-match') ?? 'ignore',
       outPath: values.get('out') === undefined ? undefined : resolve(values.get('out')),
     };
   }
@@ -139,7 +142,7 @@ class EvalTraceCli {
       console.error(`[eval:trace] 参数错误：${error instanceof Error ? error.message : String(error)}`);
       return 2;
     }
-    const { TraceFold, TrajectoryRules } = await importDist('kernel/eval/trajectoryScorer.js');
+    const { TraceFold, TrajectoryRules, TraceMatch } = await importDist('kernel/eval/trajectoryScorer.js');
     const events = args.demo === true ? EvalTraceCli.demoEvents() : EvalTraceCli.loadEvents(args.logPath);
     const trajectory = TraceFold.fold(events);
     // P2-7：空轨迹 fail-open 收口——--log 模式解析不出任何工具调用（空文件/全畸形行/
@@ -154,6 +157,17 @@ class EvalTraceCli {
       loopRepeatThreshold: args.loopThreshold,
       maxErrorRate: args.maxErrorRate,
     });
+    const findings = [...verdict.findings];
+    // M102：参考轨迹匹配（--expected 参考轨迹 JSON + --match-mode 四档 + --args-match 参数比对）。
+    if (args.expectedPath !== undefined) {
+      const expected = JSON.parse(readFileSync(args.expectedPath, 'utf8'));
+      findings.push(TraceMatch.evaluate(trajectory, expected, { mode: args.matchMode, argsMatch: args.argsMatch }));
+    }
+    const finalVerdict = {
+      ...verdict,
+      findings,
+      passed: findings.every((finding) => finding.score === 1),
+    };
     const receipt = {
       schema: 'omni-eval-trace/v1',
       meta: {
@@ -165,9 +179,11 @@ class EvalTraceCli {
           loopThreshold: args.loopThreshold,
           maxErrorRate: args.maxErrorRate,
           whitelist: args.whitelist ?? null,
+          expected: args.expectedPath ?? null,
+          matchMode: args.expectedPath !== undefined ? args.matchMode : null,
         },
       },
-      verdict,
+      verdict: finalVerdict,
       calls: trajectory.calls,
     };
     EvalTraceCli.print(receipt);
@@ -176,7 +192,7 @@ class EvalTraceCli {
       writeFileSync(args.outPath, `${JSON.stringify(receipt, null, 2)}\n`);
       console.log(`\nJSON 已落盘：${args.outPath}`);
     }
-    return verdict.passed ? 0 : 1;
+    return finalVerdict.passed ? 0 : 1;
   }
 
   static print(receipt) {
@@ -209,6 +225,9 @@ class EvalTraceCli {
   --max-error-rate <r>   错误率上界 0–1（缺省 1 = 不生效）
   --whitelist <t1,t2>    工具白名单（逗号分隔；缺省不检查）
   --allow-empty          显式接受空轨迹（缺省空轨迹 = 评测无效，退出码 2）
+  --expected <path>      参考轨迹 JSON（{ calls: [{name, args?}] }，M102）
+  --match-mode <mode>    匹配档位：strict（缺省）/ unordered / subset / superset
+  --args-match <mode>    参数比对：ignore（缺省，只比工具名）/ exact（参数 JCS 摘要相等）
   --out <path>           JSON 落盘路径
   --help                 显示本帮助`);
   }

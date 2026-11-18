@@ -135,7 +135,7 @@
 | M99 CapFlow 确认门（require-approval 从枚举预留按 deny 到真确认门：三态裁决 + ApprovalPort + 裁决绑定摘要入链） | ✅ done | 6 h | m99-capflow-confirm-gate |
 | M100 污点跨委托传播（CapFlow 执法面闭合进子代理树：configFactory 单点构造共享台账，父能力集对子可见、子 observe 感染整树） | ✅ done | 5 h | m100-capflow-delegation |
 | M101 确定性轨迹评测器（eval:trace：事件流 fold + 步数/白名单/调用指纹循环/错误率四件套，{key,score,comment} schema，零凭据；demo 探针指纹循环命中 ×4 退出码 1） | ✅ done | 6 h | m101-trace-eval |
-| M102 参考轨迹匹配四档组合子（TraceMatch：strict/unordered/subset/superset + 参数比对 + eval:trace --expected） | ⏳ open | 4 h | m102-trace-match |
+| M102 参考轨迹匹配四档组合子（TraceMatch：strict/unordered/subset/superset + 参数 exact/ignore 比对 + 按工具 override + eval:trace --expected） | ✅ done | 4 h | m102-trace-match |
 | M103 Multi-CaMeL 双通道子代理契约（variables 数据信道 + get_variable + 指令信道完整性 verbatim 检测 CAPFLOW_CFI_DENIED） | ⏳ open | 8 h | m103-dual-channel |
 | M104 金丝雀感染曲线（eval:propagation：逐跳 exposure/success 双指标 + CFI on/off 衰减对照） | ⏳ open | 6 h | m104-propagation-curve |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |

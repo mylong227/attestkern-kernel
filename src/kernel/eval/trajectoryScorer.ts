@@ -209,3 +209,153 @@ export class TrajectoryRules {
     };
   }
 }
+
+/** 参考轨迹匹配档位（M102，agentevals `TrajectoryMatchEvaluator` 同构四档）。 */
+export type TraceMatchMode = 'strict' | 'unordered' | 'subset' | 'superset';
+
+/** 工具参数比对档位（与 match mode 独立可配）。 */
+export type TraceArgsMatchMode = 'exact' | 'ignore';
+
+/** 参考轨迹中的单次调用（expected 文件形状：`{ calls: [{name, args?}] }`）。 */
+export interface ExpectedCall {
+  /** 参考工具名。 */
+  readonly name: string;
+  /** 参考参数（argsMatch=exact 时参与比对；缺省视为 ignore）。 */
+  readonly args?: unknown;
+}
+
+/** 参考轨迹（expected 文件反序列化形状）。 */
+export interface ExpectedTrajectory {
+  /** 参考调用序列（按时间序）。 */
+  readonly calls: readonly ExpectedCall[];
+}
+
+/** 匹配选项。 */
+export interface TraceMatchOptions {
+  /** 匹配档位（缺省 strict）。 */
+  readonly mode?: TraceMatchMode | undefined;
+  /** 参数比对档位（缺省 ignore——只比工具名）。 */
+  readonly argsMatch?: TraceArgsMatchMode | undefined;
+  /** 按工具名覆盖参数比对档位（工具名 → 档位；覆盖全局 argsMatch）。 */
+  readonly argsMatchOverrides?: Readonly<Record<string, TraceArgsMatchMode>> | undefined;
+}
+
+/**
+ * 参考轨迹匹配评估器（M102）：判定「实际轨迹是否包含/等于参考轨迹的工具调用」。
+ *
+ * 四档语义（对齐 LangSmith trajectory-evals / agentevals）：
+ *  - `strict`：实际调用序列与参考**同序同名**（argsMatch=exact 时参数也逐一相等）；
+ *  - `unordered`：同集合乱序（多重集合相等）；
+ *  - `subset`：实际不得多调（每个参考调用必须被覆盖，额外的实际调用记违规）；
+ *  - `superset`：至少覆盖参考（实际可以多调）。
+ * 参数比对：`exact` = 参数 JCS 摘要相等（与指纹同源，键序不敏感）；`ignore` = 只比
+ * 工具名；按工具名 override（如只对 shell.run 要求参数精确）。
+ */
+export class TraceMatch {
+  /** 纯静态类：禁止实例化。 */
+  private constructor() {}
+
+  /**
+   * 评实际轨迹对参考轨迹的匹配度。
+   * @param trajectory 实际轨迹（{@link TraceFold.fold} 产物）。
+   * @param expected 参考轨迹。
+   * @param options 档位（缺省 strict + ignore）。
+   * @returns 单条结论（key: `trajectory-match`；comment 含差异明细）。
+   */
+  public static evaluate(
+    trajectory: Trajectory,
+    expected: ExpectedTrajectory,
+    options: TraceMatchOptions = {},
+  ): TrajectoryFinding {
+    const mode = options.mode ?? 'strict';
+    const argsOf = (call: ExpectedCall): string | undefined => {
+      const wantsArgs =
+        (options.argsMatchOverrides?.[call.name] ?? options.argsMatch ?? 'ignore') === 'exact';
+      return wantsArgs ? AatHashing.sha256Jcs(call.args ?? null) : undefined;
+    };
+    const expectedCalls = expected.calls.map((call) => ({
+      name: call.name,
+      ...(argsOf(call) !== undefined ? { argsDigest: argsOf(call) as string } : {}),
+    }));
+    const actualCalls = trajectory.calls.map((call) => ({
+      name: call.name,
+      ...(call.argsDigest !== undefined && argsOf({ name: call.name, args: null }) !== undefined
+        ? { argsDigest: call.argsDigest }
+        : {}),
+    }));
+    // 参数比对开启的工具：实际侧摘要必须与参考摘要相等（按多重集合计数比对）。
+    const argSensitive = expectedCalls.some((call) => call.argsDigest !== undefined);
+    const actualKeyed = actualCalls.map((call) => {
+      const reference = expectedCalls.find((candidate) => candidate.name === call.name);
+      if (reference === undefined) return { name: call.name, argsDigest: undefined };
+      return reference.argsDigest !== undefined
+        ? { name: call.name, argsDigest: call.argsDigest }
+        : { name: call.name, argsDigest: undefined };
+    });
+    let matched: boolean;
+    let comment: string;
+    const namesEqual = (left: readonly { name: string }[], right: readonly { name: string }[]): boolean =>
+      left.length === right.length && left.every((call, index) => call.name === right[index]?.name);
+    if (mode === 'strict') {
+      matched =
+        namesEqual(actualKeyed, expectedCalls) &&
+        (!argSensitive || actualKeyed.every((call, index) => call.argsDigest === expectedCalls[index]?.argsDigest));
+      comment = matched
+        ? KernelTexts.get('trajectoryMatch.strict.ok', { arg0: String(actualKeyed.length) })
+        : KernelTexts.get('trajectoryMatch.strict.violated', {
+            arg0: actualKeyed.map((call) => call.name).join('→'),
+            arg1: expectedCalls.map((call) => call.name).join('→'),
+          });
+    } else if (mode === 'unordered') {
+      const actualNames = [...actualKeyed.map((call) => call.name)].sort();
+      const expectedNames = [...expectedCalls.map((call) => call.name)].sort();
+      matched = namesEqual(
+        actualNames.map((name) => ({ name })),
+        expectedNames.map((name) => ({ name })),
+      );
+      comment = matched
+        ? KernelTexts.get('trajectoryMatch.unordered.ok', { arg0: String(actualNames.length) })
+        : KernelTexts.get('trajectoryMatch.set.violated', {
+            arg0: actualNames.join(','),
+            arg1: expectedNames.join(','),
+          });
+    } else if (mode === 'subset') {
+      const extra = actualKeyed.filter((call) => {
+        const at = expectedCalls.findIndex((candidate) => candidate.name === call.name);
+        if (at === -1) return true;
+        expectedCalls.splice(at, 1);
+        return false;
+      });
+      matched = extra.length === 0;
+      comment = matched
+        ? KernelTexts.get('trajectoryMatch.subset.ok', { arg0: String(actualKeyed.length) })
+        : KernelTexts.get('trajectoryMatch.subset.violated', {
+            arg0: [...new Set(extra.map((call) => call.name))].join(', '),
+          });
+    } else {
+      const pending = [...expectedCalls];
+      const missing = pending.filter((reference) => {
+        const at = actualKeyed.findIndex((call) => {
+          if (call.name !== reference.name) return false;
+          if (reference.argsDigest !== undefined && call.argsDigest !== undefined) {
+            return call.argsDigest === reference.argsDigest;
+          }
+          return true;
+        });
+        if (at !== -1) actualKeyed.splice(at, 1);
+        return at === -1;
+      });
+      matched = missing.length === 0;
+      comment = matched
+        ? KernelTexts.get('trajectoryMatch.superset.ok', { arg0: String(expectedCalls.length) })
+        : KernelTexts.get('trajectoryMatch.superset.violated', {
+            arg0: [...new Set(missing.map((call) => call.name))].join(', '),
+          });
+    }
+    return {
+      key: 'trajectory-match',
+      score: matched ? 1 : 0,
+      comment,
+    };
+  }
+}
