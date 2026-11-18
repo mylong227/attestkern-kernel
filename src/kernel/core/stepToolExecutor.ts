@@ -26,7 +26,7 @@ import { ToolCallPairing } from './loop/toolCallPairing.ts';
 import { ToolResultRecorder, type ToolHookContext } from './loop/toolResultRecorder.ts';
 import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
-import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { IN_PROCESS_DERIVED_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { log } from '../util/logger.ts';
 import type { ToolContext, ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
@@ -276,18 +276,53 @@ export class StepToolExecutor {
   }
 
   /**
-   * M103 指令信道完整性（派生型调用专用）：取本回合最近工具结果原文喂给
+   * 派生调用的指令信道文本提取（M108 扩面的单一真源）：按工具取自由文本——
+   * subagent=task / run_goal=goal / run_workflow=spec.steps[].prompt 逐条；
+   * run_plan 无逐调用文本（指令信道在 todo 内容 = 早期模型自写文本，仅 stamp，
+   * 继承源经 WorkflowRunner 覆盖）。畸形形状按空集处理（fail-closed 在工具层校验）。
+   * @param call 派生型工具调用。
+   * @returns 指令信道文本列表（空 = 无从泄漏）。
+   */
+  private static derivedTextsOf(call: ToolCall): readonly string[] {
+    const args = call.arguments;
+    if (call.name === TOOL_NAMES.subagent) {
+      const task = typeof args['task'] === 'string' ? (args['task'] as string) : '';
+      return task === '' ? [] : [task];
+    }
+    if (call.name === TOOL_NAMES.runGoal) {
+      const goal = typeof args['goal'] === 'string' ? (args['goal'] as string) : '';
+      return goal === '' ? [] : [goal];
+    }
+    if (call.name === TOOL_NAMES.runWorkflow) {
+      const spec: unknown = args['spec'];
+      if (spec === null || typeof spec !== 'object') return [];
+      const steps: unknown = (spec as { steps?: unknown }).steps;
+      if (!Array.isArray(steps)) return [];
+      const texts: string[] = [];
+      for (const step of steps) {
+        if (step === null || typeof step !== 'object') continue;
+        const prompt: unknown = (step as { prompt?: unknown }).prompt;
+        if (typeof prompt === 'string' && prompt !== '') texts.push(prompt);
+      }
+      return texts;
+    }
+    return [];
+  }
+
+  /**
+   * M103/M108 指令信道完整性（派生型调用专用）：取本回合最近工具结果原文喂给
    * `assessInstructionChannel`；enforce 命中 ⇒ staged 拒绝（CAPFLOW_CFI_DENIED），
    * shadow 留证放行。fail-soft：评估/取文异常按放行（与 assessCapflow 同款口径）。
-   * @param call subagent 工具调用。
+   * @param call 派生型工具调用。
    * @param sessionId 会话 id。
+   * @param task 指令信道文本（{@link derivedTextsOf} 产出之一）。
    * @returns 已拒绝为 true。
    */
-  private async assessInstructionChannel(call: ToolCall, _sessionId: string): Promise<boolean> {
+  private async assessInstructionChannel(call: ToolCall, _sessionId: string, task: string): Promise<boolean> {
     try {
       const outputs = ToolOutputLeak.recentOutputsOf(this.deps.recorder.allEvents());
       const decision = this.capflow?.assessInstructionChannel?.({
-        task: typeof call.arguments['task'] === 'string' ? (call.arguments['task'] as string) : '',
+        task,
         recentOutputs: outputs,
         // M106：委托边显式携带的父代 task 入洗白源（策略侧按 inherited-untrusted 信任门
         // 消费——根会话 undefined，顶层 user 永不入源）；与 recentOutputsOf 同口径截
@@ -489,20 +524,27 @@ export class StepToolExecutor {
     // 不能假装拦住了，花费上界由既有防线（注入护栏/片段层/审批）兜底。
     if (this.capflow !== undefined) {
       if (await this.assessCapflow(call, context.sessionId)) return false;
-      // M103 指令信道完整性：派生型调用（subagent）的 task 携带本回合工具输出 verbatim
-      // 片段 ⇒ boundary laundering，enforce 拒 / shadow 留证（可选端口方法——第三方实现
-      // 省略时零行为）。范围钉死在 subagent（M103 口径）：run_workflow / run_goal / run_plan
-      // 派生边未覆盖——已知局限随 R16 review-r16 P1-1 登记（RESEARCH-O §2 诚实边界）。
-      if (call.name === TOOL_NAMES.subagent && this.capflow.assessInstructionChannel !== undefined) {
-        if (await this.assessInstructionChannel(call, context.sessionId)) return false;
-      }
-      // M105 跨代理 provenance 保持：委托在 CapFlow 层放行即打继承标记（信任判定封装
-      // 在策略内——mode off / 无不可信能力零操作）。与 CFI 可选方法**各自独立判定**
-      // （review-r16 P2-1：第三方端口只实现其一不得静默丢另一个）。后续门禁（委托
-      // 令牌/审批）若再拒，标记已按保守方向生效（污点只增不减，M100 单调性同向；
-      // 被拒委托无子会话产生，标记只影响本会话后续动作的规则面——保守有据）。
-      if (call.name === TOOL_NAMES.subagent && this.capflow.observeInherited !== undefined) {
-        this.capflow.observeInherited();
+      // M108 全派生边执法（R17 收口 review-r16 P1-1）：进程内派生入口
+      // （IN_PROCESS_DERIVED_TOOL_NAMES，单一真源）统一三面——CFI（指令信道文本逐条
+      // 查）/ stamp（继承标记）/ 继承源透传（各工具运行时装配，见 runGoalTool /
+      // workflowRunner）。delegate 外部 worker 豁免（出内核进程，无进程内子会话可标）。
+      if (IN_PROCESS_DERIVED_TOOL_NAMES.has(call.name) && this.capflow !== undefined) {
+        // M103/M108 指令信道完整性：派生调用的自由文本（task/goal/spec 步骤 prompts）
+        // 携带本会话工具输出 verbatim 片段 ⇒ boundary laundering，enforce 拒 / shadow
+        // 留证。逐条查，首条命中即拒（可选端口方法——第三方实现省略时零行为）。
+        if (this.capflow.assessInstructionChannel !== undefined) {
+          for (const text of StepToolExecutor.derivedTextsOf(call)) {
+            if (await this.assessInstructionChannel(call, context.sessionId, text)) return false;
+          }
+        }
+        // M105 跨代理 provenance 保持：委托在 CapFlow 层放行即打继承标记（信任判定封装
+        // 在策略内——mode off / 无不可信能力零操作）。与 CFI 可选方法**各自独立判定**
+        // （review-r16 P2-1：第三方端口只实现其一不得静默丢另一个）。后续门禁（委托
+        // 令牌/审批）若再拒，标记已按保守方向生效（污点只增不减，M100 单调性同向；
+        // 被拒委托无子会话产生，标记只影响本会话后续动作的规则面——保守有据）。
+        if (this.capflow.observeInherited !== undefined) {
+          this.capflow.observeInherited();
+        }
       }
     }
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。

@@ -82,6 +82,9 @@ export class RunGoalTool {
       this.ports.maxSteps,
       // 取消传播：父会话取消 → 目标循环的在飞模型请求中止。
       context.signal,
+      // M108 派生边继承源：goal 文本 = 本边的指令信道（父代合成），透传给子代 CFI
+      // 窗口（M106 第 6 参缝——链式懒转发洗白在 goal 边同样可查）。
+      goal,
     );
     const agent = this.agentFactory.create(runtime);
     const runner = new GoalRunner(agent, new GoalChecker(this.ports.model), {

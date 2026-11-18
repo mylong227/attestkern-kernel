@@ -608,6 +608,10 @@ export class WorkflowRunner {
           : undefined;
       try {
         const bridge = new SubagentEventBridge();
+        // M108 派生边继承源：promptFor 合成文本（step.prompt + 已消毒上游）= 本步的指令
+        // 信道（父代合成），透传给子代 CFI 窗口（M106 第 6 参缝）；run_plan 经
+        // RunPlanTool 构造 steps 走同一路径自动覆盖。
+        const stepPrompt = this.promptFor(step, blackboard);
         const runtime = subagentRuntimeFactory.build(
           this.ports,
           this.toolViewOf(step),
@@ -615,8 +619,9 @@ export class WorkflowRunner {
           this.ports.maxSteps,
           // 取消传播：父会话取消或本步超时都经同一信号中止子代在飞模型请求。
           controller.signal,
+          stepPrompt,
         );
-        const outcome = await new Agent(runtime).runTask(this.promptFor(step, blackboard));
+        const outcome = await new Agent(runtime).runTask(stepPrompt);
         if (timedOut) {
           throw new Error(KernelTexts.get('workflowRunner.execute.error.1', { arg0: String(step.timeoutMs) }));
         }

@@ -215,6 +215,20 @@ export const FILE_WRITE_TOOL_NAMES: ReadonlySet<ToolName> = new Set<ToolName>([
 ]);
 
 /**
+ * 进程内派生入口（R17 M108 跨代理 provenance 保持口径的**单一真源**）。
+ *
+ * 每个工具都在内核进程内再起真 Agent 回合——子会话可打继承污点标记（M105）、指令信道
+ * 可查（M103/M108）、继承源可透传（M106）。与 {@link RECURSION_TOOL_NAMES} 的差异 =
+ * 后者含 delegate（外部 worker：出内核进程，无进程内子会话可标，provenance 豁免）。
+ */
+export const IN_PROCESS_DERIVED_TOOL_NAMES: ReadonlySet<string> = new Set<ToolName>([
+  TOOL_NAMES.subagent,
+  TOOL_NAMES.runWorkflow,
+  TOOL_NAMES.runGoal,
+  TOOL_NAMES.runPlan,
+]);
+
+/**
  * 再派生入口（递归防护口径的**单一来源**，2026-11-01 收口）。
  *
  * 这些工具每一个都能再起真 Agent 回合（进程内递归 / 工作流 / 目标循环 / todo 计划执行 /
@@ -222,10 +236,7 @@ export const FILE_WRITE_TOOL_NAMES: ReadonlySet<ToolName> = new Set<ToolName>([
  * `RunGoalTool` 各只剔 2~3 个 ⇒ 子代仍可经 `run_plan` / `delegate` / `a2a_delegate` 无限派生，
  * `maxDepth` 形同虚设。三处必须共用本集合，新增派生入口时只改这里。
  */
-export const RECURSION_TOOL_NAMES: ReadonlySet<string> = new Set<ToolName>([
-  TOOL_NAMES.subagent,
-  TOOL_NAMES.runWorkflow,
-  TOOL_NAMES.runGoal,
-  TOOL_NAMES.runPlan,
+export const RECURSION_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
+  ...IN_PROCESS_DERIVED_TOOL_NAMES,
   TOOL_NAMES.delegate,
 ]);
