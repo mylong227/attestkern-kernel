@@ -3266,6 +3266,52 @@ const GATES = {
       };
     },
   },
+  'm112-session-context-threading': {
+    title: 'M112 会话上下文贯穿（ToolContext 实时闭包）',
+    run() {
+      const contract = read('src/contracts/ports/tool/tool/toolContext.ts');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const tool = read('src/kernel/adapters/tool/workflow/runWorkflowTool.ts');
+      const unit = read('tests/unit/sessionContextThreading.test.ts');
+      return {
+        ok: contract.includes('capflowSessionContext')
+          && executor.includes('capflowSessionContext')
+          && tool.includes('capflowSessionContext')
+          && tool.includes('inheritedSources')
+          && unit.includes('m112-session-context-threading'),
+        detail: '契约实时闭包 + 执行器注入 + 预检消费（滞后归零 + 继承源闭合）+ 判据测试',
+      };
+    },
+  },
+  'm113-residual-refresh': {
+    title: 'M113 遗留台账总收口（RESIDUAL 刷新到 alpha.32 现状）',
+    run() {
+      const residual = read('docs/RESIDUAL.md');
+      const research = read('docs/RESEARCH-2026-11R.md');
+      return {
+        ok: residual.includes('alpha.32')
+          && residual.includes('M112 会话上下文贯穿')
+          && residual.includes('R13–R18 各轮「登记不修」逐项复核')
+          && research.includes('一页总账'),
+        detail: 'RESIDUAL 全面刷新 + 登记不修逐项复核 + 盘点总账落账',
+      };
+    },
+  },
+  'm114-eol-hygiene': {
+    title: 'M114 EOL 卫生收口（.gitattributes + 代码文件归一）',
+    run() {
+      const attrs = read('.gitattributes');
+      const research = read('docs/RESEARCH-2026-11R.md');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      return {
+        ok: attrs.includes('*.ts text eol=lf')
+          && attrs.includes('*.mjs text eol=lf')
+          && !executor.includes('\r\n')
+          && research.includes('EOL 卫生收口'),
+        detail: 'gitattributes 钉未来 + 代码文件零 CRLF 残留 + 盘点落账',
+      };
+    },
+  },
   'm92-prefix-probe': {
     title: 'M92 前缀稳定性实测探针（基线落账）',
     run() {
