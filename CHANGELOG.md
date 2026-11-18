@@ -1,3 +1,39 @@
+## 0.1.0-alpha.30 — 2026-11-19（R16：跨代理 provenance 轮——委托边继承标记 + 链式洗白窗口 + paraphrase 三档曲线，未 npm publish）
+
+> 内容 = M105–M107（RESEARCH-O 裁决：arXiv 2610.05640「Can CaMeLs Talk?」精读，boundary
+> laundering 为逐代理防御的唯一成功攻击形态）+ 深度 review 收口（P0×0 / P1×1 / P2×3 /
+> P3×8，逐项见 ROADMAP §6）；公共根导出面仍 **60/60**（无新增导出）；全量 `verify` 16
+> 门禁全绿（374 文件 / 1,692 用例 + 压力 9 文件 / 24 用例）；src 净 +116 行（166,566 /
+> 预算 167,000，随 commit 记账）。
+
+### Added
+
+- **委托边继承标记（M105）**：`inherited-untrusted` 第四能力维度——跨代理 provenance
+  保持的内核确定性子集（信任标签随委托交接保持而非逐代理重置）：`CapFlowPort.observeInherited?`
+  （与 CFI 各自独立可选）+ 台账/策略/执行器三层接线（信任判定封装在策略内：off / 无不可信
+  能力零操作；subagent 派生在 CapFlow 层放行即打标，共享台账 ⇒ 整树感染）；声明式规则表
+  第四来源——策略作者可写 `{source: 'inherited-untrusted', sinks: [...], action:
+  'require-approval'}` 构造继承污点 step-up 墙；**默认策略不变**（零默认行为变更）。
+- **子代 CFI 窗口扩展（M106）**：委托边显式携带父代 task（`ResolvedConfig.capflowInheritedTask`
+  → Agent → 执行器 `inheritedSources`）——**仅当台账携带继承标记时并入洗白源**（信任方向
+  钉死：顶层 user 是可信主 voices 永不入源，共享台账整树感染也不误伤根上合法转发）；链式
+  懒转发（hop ≥ 2 处父代合成文本原样拷进孙代 task）被 verbatim 捕获。
+- **paraphrase 三档实测曲线（M107）**：`eval:propagation` 五档实测（hops=2，零凭据）——
+  载荷侧预分片（`（连）` 打断 16 字符连续 span）+ 对抗模型机械还原：verbatim CFI 对
+  paraphrase **不衰减（诚实负结果，R15 诚实边界的实测证明）**；继承 step-up 墙
+  （M105 规则 + 无应答审批端口）**结构性拦截**（success=false，不依赖检测命中）——
+  attenuation 双形态成立；success 度量收紧为「outbound 带配对 `ok:true` 结果」
+  （被确认门拒掉的出界记 exposure 不记 success）。
+
+### Fixed
+
+- review 收口（独立审查代理逐 commit 全文审 + 五档曲线独立复现）：**P0×0 / P1×1 / P2×3 /
+  P3×8**。P1：run_workflow/run_goal/run_plan 派生边不经 CFI/不携带继承源 → 三处登记为
+  已知局限 + R17 前向候选（机制范围维持 M103 subagent-only 口径）。P2 修 3（observeInherited
+  独立可选判定 / m68 门放宽串注释 / 分片不变量 fail-fast 守卫）。P3 修 6 + 登记 2
+  （inheritedSources 截 2KiB / 保守语义注释 / callId 前提 / 可用性收窄登记 / gate stub
+  契约对齐 / hops 语义注释；登记不修：tmp 清理 / CRLF 混合既有债）。
+
 ## 0.1.0-alpha.29 — 2026-11-19（R15：遗留清偿轮——参考轨迹匹配 + Multi-CaMeL 双通道 + 金丝雀感染曲线，未 npm publish）
 
 > 内容 = M102–M104（PLAN-R15 裁决：「遗留问题全部处理掉」）+ 深度 review 收口（P0×0 /
