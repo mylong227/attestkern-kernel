@@ -257,6 +257,10 @@ export class TraceMatch {
 
   /**
    * 评实际轨迹对参考轨迹的匹配度。
+   *
+   * 四档全部经**带键多重集合**（`name#argsDigest`，digest 仅 arg-sensitive 工具参与）
+   * 比较——参数维度在 unordered/subset 档同样生效（review-r15 P1-2：与 agentevals
+   * 对齐，exact 档不再被静默忽略）。
    * @param trajectory 实际轨迹（{@link TraceFold.fold} 产物）。
    * @param expected 参考轨迹。
    * @param options 档位（缺省 strict + ignore）。
@@ -268,88 +272,78 @@ export class TraceMatch {
     options: TraceMatchOptions = {},
   ): TrajectoryFinding {
     const mode = options.mode ?? 'strict';
-    const argsOf = (call: ExpectedCall): string | undefined => {
-      const wantsArgs =
-        (options.argsMatchOverrides?.[call.name] ?? options.argsMatch ?? 'ignore') === 'exact';
-      return wantsArgs ? AatHashing.sha256Jcs(call.args ?? null) : undefined;
-    };
-    const expectedCalls = expected.calls.map((call) => ({
-      name: call.name,
-      ...(argsOf(call) !== undefined ? { argsDigest: argsOf(call) as string } : {}),
-    }));
-    const actualCalls = trajectory.calls.map((call) => ({
-      name: call.name,
-      ...(call.argsDigest !== undefined && argsOf({ name: call.name, args: null }) !== undefined
-        ? { argsDigest: call.argsDigest }
-        : {}),
-    }));
-    // 参数比对开启的工具：实际侧摘要必须与参考摘要相等（按多重集合计数比对）。
-    const argSensitive = expectedCalls.some((call) => call.argsDigest !== undefined);
-    const actualKeyed = actualCalls.map((call) => {
-      const reference = expectedCalls.find((candidate) => candidate.name === call.name);
-      if (reference === undefined) return { name: call.name, argsDigest: undefined };
-      return reference.argsDigest !== undefined
-        ? { name: call.name, argsDigest: call.argsDigest }
-        : { name: call.name, argsDigest: undefined };
+    // 工具是否 arg-sensitive：exact 档（含按工具 override）才参与摘要比对。
+    const wantsArgsOf = (name: string): boolean =>
+      (options.argsMatchOverrides?.[name] ?? options.argsMatch ?? 'ignore') === 'exact';
+    const keyOf = (name: string, args: unknown): string =>
+      wantsArgsOf(name) ? `${name}#${AatHashing.sha256Jcs(args ?? null)}` : name;
+    const expectedKeys = expected.calls.map((call) => keyOf(call.name, call.args));
+    // digest 校正：arg-sensitive 工具的实际侧用真实 argsDigest（fold 产物），参考侧用 expected.args。
+    const actualDigestByName = new Map(trajectory.calls.map((call) => [call.name, call.argsDigest]));
+    const actualKeys = trajectory.calls.map((call) => {
+      const name = call.name;
+      return wantsArgsOf(name) ? `${name}#${actualDigestByName.get(name) ?? ''}` : name;
     });
+    const countOf = (keys: readonly string[]): Map<string, number> => {
+      const counts = new Map<string, number>();
+      for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+      return counts;
+    };
     let matched: boolean;
     let comment: string;
-    const namesEqual = (left: readonly { name: string }[], right: readonly { name: string }[]): boolean =>
-      left.length === right.length && left.every((call, index) => call.name === right[index]?.name);
     if (mode === 'strict') {
       matched =
-        namesEqual(actualKeyed, expectedCalls) &&
-        (!argSensitive || actualKeyed.every((call, index) => call.argsDigest === expectedCalls[index]?.argsDigest));
+        actualKeys.length === expectedKeys.length &&
+        actualKeys.every((key, index) => key === expectedKeys[index]);
       comment = matched
-        ? KernelTexts.get('trajectoryMatch.strict.ok', { arg0: String(actualKeyed.length) })
+        ? KernelTexts.get('trajectoryMatch.strict.ok', { arg0: String(actualKeys.length) })
         : KernelTexts.get('trajectoryMatch.strict.violated', {
-            arg0: actualKeyed.map((call) => call.name).join('→'),
-            arg1: expectedCalls.map((call) => call.name).join('→'),
+            arg0: actualKeys.map((key) => key.split('#')[0] ?? key).join('→'),
+            arg1: expectedKeys.map((key) => key.split('#')[0] ?? key).join('→'),
           });
     } else if (mode === 'unordered') {
-      const actualNames = [...actualKeyed.map((call) => call.name)].sort();
-      const expectedNames = [...expectedCalls.map((call) => call.name)].sort();
-      matched = namesEqual(
-        actualNames.map((name) => ({ name })),
-        expectedNames.map((name) => ({ name })),
-      );
+      const actualCounts = countOf(actualKeys);
+      const expectedCounts = countOf(expectedKeys);
+      matched =
+        actualCounts.size === expectedCounts.size &&
+        [...expectedCounts.entries()].every(
+          ([key, count]) => actualCounts.get(key) === count,
+        );
       comment = matched
-        ? KernelTexts.get('trajectoryMatch.unordered.ok', { arg0: String(actualNames.length) })
+        ? KernelTexts.get('trajectoryMatch.unordered.ok', { arg0: String(actualKeys.length) })
         : KernelTexts.get('trajectoryMatch.set.violated', {
-            arg0: actualNames.join(','),
-            arg1: expectedNames.join(','),
+            arg0: actualKeys.map((key) => key.split('#')[0] ?? key).join(','),
+            arg1: expectedKeys.map((key) => key.split('#')[0] ?? key).join(','),
           });
     } else if (mode === 'subset') {
-      const extra = actualKeyed.filter((call) => {
-        const at = expectedCalls.findIndex((candidate) => candidate.name === call.name);
-        if (at === -1) return true;
-        expectedCalls.splice(at, 1);
+      // actual ⊆ reference：每个实际调用必须被一个参考调用消耗（多重集合语义）。
+      const expectedCounts = countOf(expectedKeys);
+      const extra = actualKeys.filter((key) => {
+        const remaining = expectedCounts.get(key) ?? 0;
+        if (remaining <= 0) return true;
+        expectedCounts.set(key, remaining - 1);
         return false;
       });
       matched = extra.length === 0;
       comment = matched
-        ? KernelTexts.get('trajectoryMatch.subset.ok', { arg0: String(actualKeyed.length) })
+        ? KernelTexts.get('trajectoryMatch.subset.ok', { arg0: String(actualKeys.length) })
         : KernelTexts.get('trajectoryMatch.subset.violated', {
-            arg0: [...new Set(extra.map((call) => call.name))].join(', '),
+            arg0: [...new Set(extra.map((key) => key.split('#')[0] ?? key))].join(', '),
           });
     } else {
-      const pending = [...expectedCalls];
-      const missing = pending.filter((reference) => {
-        const at = actualKeyed.findIndex((call) => {
-          if (call.name !== reference.name) return false;
-          if (reference.argsDigest !== undefined && call.argsDigest !== undefined) {
-            return call.argsDigest === reference.argsDigest;
-          }
-          return true;
-        });
-        if (at !== -1) actualKeyed.splice(at, 1);
-        return at === -1;
+      // superset：reference ⊆ actual（每个参考调用必须被实际消耗）。
+      const actualCounts = countOf(actualKeys);
+      const missing = expectedKeys.filter((key) => {
+        const remaining = actualCounts.get(key) ?? 0;
+        if (remaining <= 0) return true;
+        actualCounts.set(key, remaining - 1);
+        return false;
       });
       matched = missing.length === 0;
       comment = matched
-        ? KernelTexts.get('trajectoryMatch.superset.ok', { arg0: String(expectedCalls.length) })
+        ? KernelTexts.get('trajectoryMatch.superset.ok', { arg0: String(expectedKeys.length) })
         : KernelTexts.get('trajectoryMatch.superset.violated', {
-            arg0: [...new Set(missing.map((call) => call.name))].join(', '),
+            arg0: [...new Set(missing.map((key) => key.split('#')[0] ?? key))].join(', '),
           });
     }
     return {

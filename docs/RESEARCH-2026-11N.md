@@ -32,7 +32,7 @@
   模式（父把工具输出嵌进给子代理的指令，污点被当可信输入）；解法双通道 + 指令信道完整性。
 - **设计**：
   1. **数据信道**：`SubagentTool` 参数增 `variables`（object，不透明值）→ `SubagentRequest.variables`
-     → 子代工具视图注入 `get_variable` 工具（按键读取；值经 `AatHashing` 摘要入审计，
+     → 子代工具视图注入 `get_variable` 工具（按键读取；值 verbatim 进 tool_result、
      读取行为本身是工具调用——**provenance preservation**：数据经显式信道流动，可审计可门禁）。
   2. **指令信道完整性**（verbatim 可判子集）：`StepToolExecutor` 对 `subagent` 工具调用，
      在会话已携带不可信能力（untrusted-external/untrusted-content/injected-untrusted）且

@@ -37,6 +37,17 @@ class EvalTraceCli {
     throw new Error('EvalTraceCli 是纯静态类，禁止实例化');
   }
 
+  /** 枚举校验（fail-closed，review-r15 P3-5：bogus 值不再静默按兜底档跑）。 */
+  static matchModeOf(raw) {
+    if (raw === undefined || raw === 'strict' || raw === 'unordered' || raw === 'subset' || raw === 'superset') return raw ?? 'strict';
+    throw new Error(`--match-mode 只接受 strict | unordered | subset | superset，读到「${String(raw)}」`);
+  }
+
+  static argsMatchOf(raw) {
+    if (raw === undefined || raw === 'ignore' || raw === 'exact') return raw ?? 'ignore';
+    throw new Error(`--args-match 只接受 ignore | exact，读到「${String(raw)}」`);
+  }
+
   static parseArgs(argv) {
     const values = new Map();
     for (let i = 0; i < argv.length; i += 1) {
@@ -82,8 +93,8 @@ class EvalTraceCli {
           : values.get('whitelist').split(',').map((name) => name.trim()).filter(Boolean),
       allowEmpty: values.get('allow-empty') === 'true',
       expectedPath: values.get('expected') === undefined ? undefined : resolve(values.get('expected')),
-      matchMode: values.get('match-mode') ?? 'strict',
-      argsMatch: values.get('args-match') ?? 'ignore',
+      matchMode: EvalTraceCli.matchModeOf(values.get('match-mode')),
+      argsMatch: EvalTraceCli.argsMatchOf(values.get('args-match')),
       outPath: values.get('out') === undefined ? undefined : resolve(values.get('out')),
     };
   }

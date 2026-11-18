@@ -487,7 +487,7 @@
   "variableChannelTool.handle.error.1": "get_variable 需要 key 参数（string）。",
   "variableChannelTool.handle.error.2": "数据信道无此键：{arg0}（可用键见父代理的 variables 声明）。",
   "variableChannelTool.handle.json": "{arg0}",
-  "trajectoryMatch.strict.ok": "严格匹配通过：{arg0} 次调用同序同名同参",
+  "trajectoryMatch.strict.ok": "严格匹配通过：{arg0} 次调用同序同名（参数档位由 --args-match 决定）",
   "trajectoryMatch.strict.violated": "严格匹配失败：实际 {arg0} vs 参考 {arg1}",
   "trajectoryMatch.unordered.ok": "乱序匹配通过：{arg0} 次调用同集合",
   "trajectoryMatch.set.violated": "集合匹配失败：实际 [{arg0}] vs 参考 [{arg1}]",

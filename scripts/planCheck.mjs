@@ -3114,7 +3114,8 @@ const GATES = {
       return {
         ok: tool.includes('variables')
           && types.includes('variables')
-          && executor.includes('CAPFLOW_CFI_DENIED')
+          && read('defaults/harness-texts.json').includes('CAPFLOW_CFI_DENIED')
+          && executor.includes("runtime('capflowCfiDenied'")
           && executor.includes('ToolOutputLeak')
           && unit.includes('m103-dual-channel')
           && unit.includes('父传 variables 子代读回')

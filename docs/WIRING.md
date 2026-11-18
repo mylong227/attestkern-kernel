@@ -28,7 +28,7 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：20,670 行，保留给 `m4-unreachable-lines` 对照（2026-11-18 随 R15 增量更新）；
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：20,669 行，保留给 `m4-unreachable-lines` 对照（2026-11-18 随 R15 增量更新）；
 - `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,560 行，`wiring:check` 的预算 ≤ 12,000 行；1,231 行固定偏差（口径：totalFiles 计数对齐；2026-11-18 随 R15 增量——新增双通道工具与 leakOf 检测器）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /

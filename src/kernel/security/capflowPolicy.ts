@@ -29,6 +29,13 @@ interface LoadedRule {
   readonly action: CapFlowAction;
 }
 
+/** 不可信能力三枚举（review-r15 P3-7 单一来源；与 SourceCapability 逐一对应）。 */
+const UNTRUSTED_CAPS = [
+  'untrusted-external',
+  'untrusted-content',
+  'injected-untrusted',
+] as const satisfies readonly SourceCapability[];
+
 /** sink 工具名前缀通配：`mcp_` 开头的插件/外部服务工具命中任意 `mcp_` 前缀 sink 规则。 */
 const MCP_PREFIX = 'mcp_';
 
@@ -172,8 +179,7 @@ export class CapFlowPolicy {
       return { blocked: false };
     }
     const caps = new Set(this.ledger.caps());
-    const hasUntrusted =
-      caps.has('untrusted-external') || caps.has('untrusted-content') || caps.has('injected-untrusted');
+    const hasUntrusted = UNTRUSTED_CAPS.some((cap) => caps.has(cap));
     if (!hasUntrusted) {
       return { blocked: false };
     }
