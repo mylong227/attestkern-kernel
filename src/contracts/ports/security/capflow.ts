@@ -13,9 +13,17 @@
  *   结果——注入攻击的标准入口；
  * - `untrusted-content`：文件/记忆类工具的结果——内容可能含外部污染或用户之外的第二事实源；
  * - `injected-untrusted`（M68）：**检索供给注入面**（M60）注入上下文的片段——内容来自
- *   会话历史/语料，未经本轮工具执行就已进入注意力，独立于工具来源授能力。
+ *   会话历史/语料，未经本轮工具执行就已进入注意力，独立于工具来源授能力；
+ * - `inherited-untrusted`（M105）：**委托边继承标记**（跨代理 provenance 保持，
+ *   arXiv 2610.05640）——subagent 派生放行时若父会话携带不可信能力，子树即被标记
+ *   「本会话指令信道来自父代合成，可能内嵌工具衍生内容」；标签随委托链保持而非逐
+ *   代理重置（信任标签单调只增）。
  */
-export type SourceCapability = 'untrusted-external' | 'untrusted-content' | 'injected-untrusted';
+export type SourceCapability =
+  | 'untrusted-external'
+  | 'untrusted-content'
+  | 'injected-untrusted'
+  | 'inherited-untrusted';
 
 /** 策略动作（M99 起 `require-approval` 落地为真确认门：enforce 档走 ApprovalPort 取人工/策略确认）。 */
 export type CapFlowAction = 'deny' | 'require-approval';
@@ -88,6 +96,13 @@ export interface CapFlowPort {
    * 可选方法：既有第三方实现可省略（子代理派生不做 CFI 检查，行为不变）。
    */
   assessInstructionChannel?(input: CapFlowInstructionInput): CapFlowDecision;
+  /**
+   * 委托边继承标记（M105，可选，跨代理 provenance 保持）：subagent 调用在 CapFlow
+   * 层放行时调用——若当前会话携带任一不可信能力，台账授予 `inherited-untrusted`
+   * （信任标签随委托链保持而非逐代理重置）。可选方法：既有第三方实现可省略
+   * （继承标记维度缺席，行为退化为 M100 时的能力传播面）。
+   */
+  observeInherited?(): void;
 }
 
 /** 指令信道完整性评估入参（M103）。 */

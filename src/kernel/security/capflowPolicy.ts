@@ -14,7 +14,12 @@ const POLICY_SHAPE = Shape.objectOf({
   version: Shape.literal(1),
   rules: Shape.arrayOf(
     Shape.objectOf({
-      source: Shape.literal('untrusted-external', 'untrusted-content', 'injected-untrusted'),
+      source: Shape.literal(
+        'untrusted-external',
+        'untrusted-content',
+        'injected-untrusted',
+        'inherited-untrusted',
+      ),
       sinks: Shape.arrayOf(Shape.matching(/^[A-Za-z0-9_.-]{1,80}$/u)),
       action: Shape.literal('deny', 'require-approval'),
     }),
@@ -29,11 +34,12 @@ interface LoadedRule {
   readonly action: CapFlowAction;
 }
 
-/** 不可信能力三枚举（review-r15 P3-7 单一来源；与 SourceCapability 逐一对应）。 */
+/** 不可信能力四枚举（review-r15 P3-7 单一来源 + M105 继承维度；与 SourceCapability 逐一对应）。 */
 const UNTRUSTED_CAPS = [
   'untrusted-external',
   'untrusted-content',
   'injected-untrusted',
+  'inherited-untrusted',
 ] as const satisfies readonly SourceCapability[];
 
 /** sink 工具名前缀通配：`mcp_` 开头的插件/外部服务工具命中任意 `mcp_` 前缀 sink 规则。 */
@@ -80,6 +86,7 @@ export class CapFlowPolicy {
       readonly caps: () => readonly SourceCapability[];
       readonly observe: (toolName: string) => void;
       readonly observeInjection?: () => void;
+      readonly observeInherited?: () => void;
     },
   ) {
     this.mode = EnforcementModeResolver.modeOf(mode);
@@ -121,6 +128,26 @@ export class CapFlowPolicy {
    */
   public observeInjection(): void {
     this.ledger.observeInjection?.();
+  }
+
+  /**
+   * 委托边继承标记（M105，CapFlowPort 可选方法实现）：subagent 派生在 CapFlow 层
+   * 放行时调用——当前会话携带任一不可信能力 ⇒ 台账授予 `inherited-untrusted`
+   * （跨代理 provenance 保持，arXiv 2610.05640：信任标签随交接保持而非逐代理重置）。
+   * 信任判定封装在此（调用方不重复判）：mode off 零操作；无不可信能力零操作（干净
+   * 委托不感染）。共享台账（M100 装配纪律）⇒ 整树感染，与 observe 单调性同向；
+   * 幂等（集合语义）。台账未实现继承观测（旧第三方台账）时零操作。
+   * @returns 无返回值。
+   */
+  public observeInherited(): void {
+    if (this.mode === 'off') {
+      return;
+    }
+    const caps = new Set(this.ledger.caps());
+    if (!UNTRUSTED_CAPS.some((cap) => caps.has(cap))) {
+      return;
+    }
+    this.ledger.observeInherited?.();
   }
 
   /**

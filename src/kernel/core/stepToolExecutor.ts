@@ -488,6 +488,10 @@ export class StepToolExecutor {
       // 省略时零行为）。
       if (call.name === TOOL_NAMES.subagent && this.capflow.assessInstructionChannel !== undefined) {
         if (await this.assessInstructionChannel(call, context.sessionId)) return false;
+        // M105 跨代理 provenance 保持：委托在 CapFlow 层放行即打继承标记（信任判定封装
+        // 在策略内——mode off / 无不可信能力零操作）。后续门禁（委托令牌/审批）若再拒，
+        // 标记已按保守方向生效（污点只增不减，M100 单调性同向）。
+        this.capflow.observeInherited?.();
       }
     }
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。

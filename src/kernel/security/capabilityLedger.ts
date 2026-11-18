@@ -56,6 +56,16 @@ export class CapabilityLedger {
   }
 
   /**
+   * 委托边继承标记（M105）：subagent 派生放行时授予 `inherited-untrusted` 能力
+   * （跨代理 provenance 保持——信任标签随委托链保持而非逐代理重置；共享台账 ⇒
+   * 整树感染，与 {@link observe} 单调性同向）；幂等（集合语义）。
+   * @returns 无返回值。
+   */
+  public observeInherited(): void {
+    this.capSet.add('inherited-untrusted');
+  }
+
+  /**
    * 清空能力（显式策略重置入口；执行器不调用）。
    * @returns 无返回值。
    */

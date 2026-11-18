@@ -138,7 +138,7 @@
 | M102 参考轨迹匹配四档组合子（TraceMatch：strict/unordered/subset/superset + 参数 exact/ignore 比对 + 按工具 override + eval:trace --expected） | ✅ done | 4 h | m102-trace-match |
 | M103 Multi-CaMeL 双通道子代理契约（variables 数据信道 + get_variable + 指令信道完整性 verbatim 检测 CAPFLOW_CFI_DENIED） | ✅ done | 8 h | m103-dual-channel |
 | M104 金丝雀感染曲线（eval:propagation：逐跳 exposure/success 双指标 + CFI on/off 对照实测——off success=true 穿透 / on success=false 拦截，attenuation 成立） | ✅ done | 6 h | m104-propagation-curve |
-| M105 委托边继承标记（跨代理 provenance 保持：`inherited-untrusted` 第四能力维度 + 委托边 stamp + 共享台账整树感染） | ⏳ open | 4 h | m105-inherited-provenance |
+| M105 委托边继承标记（跨代理 provenance 保持：`inherited-untrusted` 第四能力维度 + 委托边 stamp + 共享台账整树感染） | ✅ done | 4 h | m105-inherited-provenance |
 | M106 子代 CFI 窗口扩展（继承指令信道文本入洗白源——信任门 = inherited-untrusted，顶层 user 永不入源） | ⏳ open | 3 h | m106-inherited-cfi-window |
 | M107 eval:propagation paraphrase 臂（三档对照曲线——off 穿透 / verbatim 诚实负结果 / step-up 墙拦截） | ⏳ open | 4 h | m107-paraphrase-curve |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
