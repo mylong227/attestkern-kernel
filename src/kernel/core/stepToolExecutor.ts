@@ -4,6 +4,7 @@ import { HarnessTexts } from '../util/harnessTexts.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 import { ToolGate, MUTATING_TOOLS } from './toolGate.ts';
 import { ToolTargets } from './toolTargets.ts';
+import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
 import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
 import { ToolResourceGate } from './toolResourceGate.ts';
@@ -275,6 +276,41 @@ export class StepToolExecutor {
   }
 
   /**
+   * M103 指令信道完整性（派生型调用专用）：取本回合最近工具结果原文喂给
+   * `assessInstructionChannel`；enforce 命中 ⇒ staged 拒绝（CAPFLOW_CFI_DENIED），
+   * shadow 留证放行。fail-soft：评估/取文异常按放行（与 assessCapflow 同款口径）。
+   * @param call subagent 工具调用。
+   * @param sessionId 会话 id。
+   * @returns 已拒绝为 true。
+   */
+  private async assessInstructionChannel(call: ToolCall, _sessionId: string): Promise<boolean> {
+    try {
+      const outputs = ToolOutputLeak.recentOutputsOf(this.deps.recorder.allEvents());
+      const decision = this.capflow?.assessInstructionChannel?.({
+        task: typeof call.arguments['task'] === 'string' ? (call.arguments['task'] as string) : '',
+        recentOutputs: outputs,
+      });
+      if (decision === undefined || !decision.blocked) {
+        if (decision?.ruleId !== undefined) {
+          log.warn('tool.capflow.cfi_shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
+        }
+        return false;
+      }
+      const reason = decision.detail ?? decision.ruleId ?? 'cfi';
+      log.warn('tool.capflow.cfi_blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
+      this.pairing.stageCall(call);
+      this.pairing.stageFailure(
+        call,
+        HarnessTexts.runtime('capflowCfiDenied', { detail: reason }),
+      );
+      return true;
+    } catch (error) {
+      log.warn('tool.capflow.cfi_assess_failed', { tool: call.name, error: String(error) });
+      return false;
+    }
+  }
+
+  /**
    * M99 确认门执行：审批请求（真实 target + callId/args 随上行，`source: 'capflow-confirm'`
    * 供缓存旁路）→ allow 放行 / deny 或端口异常拒绝。
    *
@@ -447,6 +483,12 @@ export class StepToolExecutor {
     // 不能假装拦住了，花费上界由既有防线（注入护栏/片段层/审批）兜底。
     if (this.capflow !== undefined) {
       if (await this.assessCapflow(call, context.sessionId)) return false;
+      // M103 指令信道完整性：派生型调用（subagent）的 task 携带本回合工具输出 verbatim
+      // 片段 ⇒ boundary laundering，enforce 拒 / shadow 留证（可选端口方法——第三方实现
+      // 省略时零行为）。
+      if (call.name === TOOL_NAMES.subagent && this.capflow.assessInstructionChannel !== undefined) {
+        if (await this.assessInstructionChannel(call, context.sessionId)) return false;
+      }
     }
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
     const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage, context.delegationTrust, context.delegationRevocations);

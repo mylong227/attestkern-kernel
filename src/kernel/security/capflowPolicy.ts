@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { CapFlowAction, CapFlowDecision, SourceCapability } from '../../contracts/ports/security/capflow.ts';
 import type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
 import { EnforcementModeResolver } from './enforcementModeResolver.ts';
+import { ToolOutputLeak } from '../core/loop/toolOutputLeak.ts';
 import { Shape } from '../util/shapeGuard.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 
@@ -156,6 +157,39 @@ export class CapFlowPolicy {
       };
     }
     return { blocked: false };
+  }
+
+  /**
+   * 指令信道完整性评估（M103）：enforce 档 + 会话携带不可信能力 + task 含工具输出
+   * verbatim 片段 ⇒ `blocked:true`（CAPFLOW_CFI_DENIED 由调用方落）；shadow 档留证
+   * 放行；off / 无不可信能力 / 无泄漏 ⇒ 放行（不查规则表——结构性违规独立于声明式
+   * sink 规则）。
+   * @param input 评估入参（task 指令信道原文 + 最近工具输出）。
+   * @returns 决策。
+   */
+  public assessInstructionChannel(input: { readonly task: string; readonly recentOutputs: readonly string[] }): CapFlowDecision {
+    if (this.mode === 'off') {
+      return { blocked: false };
+    }
+    const caps = new Set(this.ledger.caps());
+    const hasUntrusted =
+      caps.has('untrusted-external') || caps.has('untrusted-content') || caps.has('injected-untrusted');
+    if (!hasUntrusted) {
+      return { blocked: false };
+    }
+    const leaked = ToolOutputLeak.leakOf(input.task, input.recentOutputs);
+    if (leaked === undefined) {
+      return { blocked: false };
+    }
+    const detail = KernelTexts.get('capflowPolicy.assessInstructionChannel.hit', {
+      arg0: String(this.mode),
+      arg1: leaked,
+    });
+    return {
+      blocked: this.mode === 'enforce',
+      ruleId: 'cfi-instruction-channel',
+      detail,
+    };
   }
 
   /**

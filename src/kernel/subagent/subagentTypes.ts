@@ -56,6 +56,12 @@ export interface SubagentRequest {
   readonly delegation?: DelegationToken | undefined;
   /** 共享父调用预算（子代与父消耗同一计数器）。 */
   readonly delegationUsage?: DelegationUsage | undefined;
+  /**
+   * 数据信道（M103 双通道，可选）：父代理传给子代的**不透明值**——子代经 `get_variable`
+   * 工具按键读取（读取即工具调用，落事件流过门禁可审计）。与 `task` 指令信道分流
+   * （Multi-CaMeL boundary laundering 防御）。缺省 undefined = 不注入信道工具（零行为变更）。
+   */
+  readonly variables?: Readonly<Record<string, unknown>> | undefined;
 }
 
 export type { SubagentOptions } from '../../contracts/ports/subagent/subagentOptions.ts';

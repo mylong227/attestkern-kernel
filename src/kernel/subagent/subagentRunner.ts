@@ -5,6 +5,7 @@ import { SubagentEventBridge } from './subagentEventBridge.ts';
 import { subagentRuntimeFactory } from './subagentRuntimeFactory.ts';
 import { ToolSubset } from './toolSubset.ts';
 import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { VariableChannelCompose, VariableChannelTool } from './variableChannelTool.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { Id } from '../util/id.ts';
 
@@ -127,11 +128,19 @@ export class SubagentRunner {
    * `run_workflow` / `run_goal` —— 二者各自会起真 Agent 回合，于是
    * `主会话 → subagent → run_goal → agent → run_workflow → 子步` 可以走到 4 层 Agent，
    * 与「maxDepth=2」的声明不符（深度上限在生产路径上形同虚设）。
+   *
+   * M103 双通道：request.variables 在位时并列注入 `get_variable` 数据信道工具——
+   * 子代只能经显式工具调用读取父传数据（provenance preservation）。
    */
   private toolViewOf(request: SubagentRequest): ToolPort {
     const names = request.tools ?? this.ports.tools.list().map((definition) => definition.name);
     const allowed = new Set(names.filter((name) => !SubagentRunner.RECURSION_TOOLS.has(name)));
-    return new ToolSubset(this.ports.tools, allowed);
+    const base = new ToolSubset(this.ports.tools, allowed);
+    if (request.variables === undefined) {
+      return base;
+    }
+    const channel = new VariableChannelTool(request.variables).asPort();
+    return VariableChannelCompose.compose(base, channel);
   }
 
   /** 汇总执行结果（含耗时与完整轨迹，**并如实带上「是否做完」**）。 */

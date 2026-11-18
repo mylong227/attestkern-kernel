@@ -33,6 +33,10 @@ export class SubagentTool {
           type: 'array',
           description: ToolTexts.parameter(TOOL_NAMES.subagent, 'tools'),
         },
+        variables: {
+          type: 'object',
+          description: ToolTexts.parameter(TOOL_NAMES.subagent, 'variables'),
+        },
       },
       required: ['task'],
     },
@@ -44,7 +48,7 @@ export class SubagentTool {
   public constructor(private readonly orchestrator: SubagentOrchestrator) {}
 
   /** 派生并执行子任务。
-   * @param call 工具调用（实参含 task，可选 tools）。
+   * @param call 工具调用（实参含 task，可选 tools / variables）。
    * @param context 工具上下文（取 sessionId 作为父会话；signal 为父会话取消信号）。
    * @returns 执行结果：成功附子智能体输出与元信息；缺 task、父已取消或子执行失败返回失败。
    */
@@ -53,12 +57,20 @@ export class SubagentTool {
     if (task === '') {
       return { callId: call.id, ok: false, error: KernelTexts.get('subagentTool.handle.error.1') };
     }
+    // M103 双通道：variables 是**数据信道**（不透明值，子代经 get_variable 按键读取）——
+    // 数据与指令分流（Multi-CaMeL boundary laundering 防御：工具输出不进 task 指令流）。
+    const rawVariables = call.arguments['variables'];
+    const variables =
+      rawVariables !== undefined && rawVariables !== null && typeof rawVariables === 'object' && !Array.isArray(rawVariables)
+        ? (rawVariables as Record<string, unknown>)
+        : undefined;
     const result = await this.orchestrator.run({
       task,
       parentSessionId: context.sessionId,
       depth: ROOT_DEPTH,
       callId: call.id,
       tools: this.toolsOf(call),
+      ...(variables !== undefined ? { variables } : {}),
       ...(context.delegationUsage !== undefined
         ? { delegationUsage: context.delegationUsage }
         : {}),

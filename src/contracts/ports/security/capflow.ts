@@ -80,4 +80,20 @@ export interface CapFlowPort {
    * 观测的既有第三方实现可省略（行为退化为 v1 只按工具来源授能力）。
    */
   observeInjection?(): void;
+  /**
+   * 指令信道完整性评估（M103，可选，Multi-CaMeL `instruction-channel integrity`
+   * verbatim 可判子集）：对**派生型工具调用**（subagent）检测 task 参数是否携带
+   * 本回合工具输出的 verbatim 片段（boundary laundering）。enforce 档命中 ⇒
+   * `blocked:true` 决策；shadow 档留证放行；off / 无不可信能力 ⇒ 放行。
+   * 可选方法：既有第三方实现可省略（子代理派生不做 CFI 检查，行为不变）。
+   */
+  assessInstructionChannel?(input: CapFlowInstructionInput): CapFlowDecision;
+}
+
+/** 指令信道完整性评估入参（M103）。 */
+export interface CapFlowInstructionInput {
+  /** 派生型调用的 task 参数（指令信道原文）。 */
+  readonly task: string;
+  /** 本回合工具输出原文列表（调用方截取最近 N 条；空 = 无从泄漏）。 */
+  readonly recentOutputs: readonly string[];
 }

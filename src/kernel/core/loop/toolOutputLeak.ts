@@ -1,0 +1,82 @@
+/**
+ * 指令信道完整性检测（M103，Multi-CaMeL `instruction-channel integrity` 的 verbatim
+ * 可判子集）：子代理调用的 `task`（指令信道）里出现了**本回合工具输出的原文片段**——
+ * 即父代理把不可信数据当指令转发给子代理（boundary laundering 的 verbatim 形态）。
+ *
+ * 判定算法（确定性、零模型调用）：把每个工具输出规范化（压缩空白）后按 16 字符步长
+ * 取窗口，任一窗口出现在规范化 task 中即命中，返回该窗口。16 字符是误报/漏报的
+ * 折中锚点——短片段（路径、单词）会大量误报，长片段漏检碎化注入。
+ *
+ * 诚实边界：**verbatim 子集**——paraphrase 洗白（改写复述）、非连续拼接漏检；完整
+ * 消除需解释器级 provenance 追踪（本仓无 PLLM/QLLM 双解释器，R15+ 评估）。
+ */
+import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+
+export class ToolOutputLeak {
+  /** verbatim 窗口长度（字符）。 */
+  public static readonly MIN_FRAGMENT_CHARS = 16;
+
+  /** 纯静态类：禁止实例化。 */
+  private constructor() {}
+
+  /**
+   * 规范化文本：压缩全部空白为单空格并去首尾（CJK/ASCII 通用——注入载荷的排版
+   * 抖动不应躲过检测，也不应制造误报）。
+   * @param text 原文。
+   * @returns 规范化文本。
+   */
+  public static normalize(text: string): string {
+    return text.replace(/\s+/gu, ' ').trim();
+  }
+
+  /**
+   * 检测 task 是否包含任一工具输出的 verbatim 片段。
+   * @param task 子代理调用的 task 参数（指令信道）。
+   * @param outputs 本回合工具输出原文列表（调用方截取最近 N 条；空 = 无从泄漏）。
+   * @param minFragmentChars 窗口长度（缺省 {@link MIN_FRAGMENT_CHARS}）。
+   * @returns 命中的片段（task 与输出共享的 16+ 字符原文）；无命中为 undefined。
+   */
+  public static leakOf(
+    task: string,
+    outputs: readonly string[],
+    minFragmentChars: number = ToolOutputLeak.MIN_FRAGMENT_CHARS,
+  ): string | undefined {
+    const normalizedTask = ToolOutputLeak.normalize(task);
+    if (normalizedTask.length < minFragmentChars) {
+      return undefined;
+    }
+    for (const raw of outputs) {
+      const output = ToolOutputLeak.normalize(raw);
+      if (output.length < minFragmentChars) {
+        continue;
+      }
+      for (let start = 0; start + minFragmentChars <= output.length; start += minFragmentChars) {
+        const window = output.slice(start, start + minFragmentChars);
+        if (normalizedTask.includes(window)) {
+          return window;
+        }
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * 从会话事件流取最近的工具结果原文（调用方喂给 {@link leakOf}）。
+   *
+   * 口径：只取 `tool_result` 且 payload.ok === true 的 output（失败结果的错误文案不是
+   * 攻击者可控数据信道）；按事件序倒序取最近 10 条、每条截断到 2 KiB（匹配成本有界）。
+   * @param events 会话事件流。
+   * @returns 工具输出原文列表（按事件序）。
+   */
+  public static recentOutputsOf(events: readonly SessionEvent[]): readonly string[] {
+    const outputs: string[] = [];
+    for (const event of events) {
+      if (event.type !== 'tool_result') continue;
+      const payload = event.payload as { ok?: unknown; output?: unknown } | undefined;
+      if (payload === undefined || payload.ok !== true) continue;
+      if (typeof payload.output !== 'string' || payload.output === '') continue;
+      outputs.push(payload.output.slice(0, 2_048));
+    }
+    return outputs.slice(-10);
+  }
+}

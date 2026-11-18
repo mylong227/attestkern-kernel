@@ -58,6 +58,7 @@ export const TOOL_NAMES = {
   delegate: 'delegate',
   /** 派生子智能体。 */
   subagent: 'subagent',
+  getVariable: 'get_variable',
   /** 网页截图落盘。 */
   browserScreenshot: 'browser_screenshot',
   /** 浏览器交互动作（点击/输入/滚动/ARIA/console；ACT-01）。 */
