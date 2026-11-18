@@ -146,7 +146,18 @@ export class StepToolExecutor {
   public async run(calls: readonly ToolCall[], context: ToolContext): Promise<void> {
     // V2 取消传播：本会话取消令牌的 AbortSignal 必须随工具上下文下传，否则长任务工具
     // （subagent / run_workflow / run_goal）无从得知父已取消，会继续派生并烧 token。
-    const toolContext = StepCancellation.withSignal(context, this.deps.signal);
+    // M112 会话 CapFlow 上下文：实时闭包（本执行器 recorder 同源、读时求值）——派生型
+    // 工具（run_workflow resume 预检）据此消除 storage write-behind 滞后（review-r18
+    // P1-1）并贯通派生会话继承源（P2-1，M106 deps 经装配链在位）。
+    const toolContext: ToolContext = {
+      ...StepCancellation.withSignal(context, this.deps.signal),
+      capflowSessionContext: () => ({
+        recentOutputs: ToolOutputLeak.recentOutputsOf(this.deps.recorder.allEvents()),
+        ...(this.deps.capflowInheritedTask !== undefined
+          ? { inheritedSources: [this.deps.capflowInheritedTask.slice(0, 2_048)] }
+          : {}),
+      }),
+    };
     // M47：批次边界清掉上一批未消费的共形证据，防止跨回合同 callId 错配；并写 heartbeat。
     this.auditTrail.beginBatch(context.sessionId);
     this.provenance = EnforcementModeResolver.observes(this.provenanceMode)

@@ -145,7 +145,7 @@
 | M109 eval:propagation goal 边四档实测（off 穿透 / CFI 扩面后拦截 / paraphrase 诚实负结果 / step-up 墙——扩面机制端到端实测） | ✅ done | 3 h | m109-derived-edge-curve |
 | M110 resume 续跑档 CFI 闭合（RunWorkflowTool resume 分支存档 prompts × 当前会话窗口重查——review-r17 P2-1 盲区收口） | ✅ done | 3 h | m110-resume-cfi-closure |
 | M111 eval:propagation workflow 边四档实测（off 穿透 / CFI 拦截 / paraphrase 诚实负结果 / 墙兜底——三进程内边全部实测收官） | ✅ done | 2 h | m111-workflow-edge-curve |
-| M112 会话上下文贯穿（ToolContext 实时闭包——resume 预检窗口实时化 + 派生会话继承源闭合，review-r18 P1-1/P2-1 双收口） | ⏳ open | 3 h | m112-session-context-threading |
+| M112 会话上下文贯穿（ToolContext 实时闭包——resume 预检窗口实时化 + 派生会话继承源闭合，review-r18 P1-1/P2-1 双收口） | ✅ done | 3 h | m112-session-context-threading |
 | M113 遗留台账总收口（RESIDUAL 全面刷新到 alpha.32 现状 + R13–R18 登记不修逐项复核） | ⏳ open | 2 h | m113-residual-refresh |
 | M114 EOL 卫生收口（.gitattributes 钉未来 + 149 文件 CRLF→LF 归一，docs 锚敏感区不动） | ⏳ open | 2 h | m114-eol-hygiene |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |

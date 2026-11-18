@@ -64,17 +64,18 @@ export class RunWorkflowTool {
    * × 当前会话最近工具输出重查。enforce 命中 ⇒ denied 文案（先于任何子会话产生）；
    * shadow 命中 ⇒ 留证告警放行；off / 无 assessor / 无不可信能力 / 无命中 ⇒ 放行。
    *
-   * 诚实边界（review-r18 P1-1）：窗口读自 storage（write-behind 滞后快照，≥200ms 且
-   * 按步边界落盘）——与本步/同批工具的**最新**输出可能存在时差；执行器级检查用实时
-   * recorder 无此滞后。完整闭合需会话级只读端口贯穿（R19 候选）。
+   * 诚实边界（review-r18 P1-1 → M112 闭合）：模型面路径（经执行器）用实时闭包
+   * （recorder 同源、零滞后）——滞后仅存于直连 API 形态（无执行器上下文，回退 storage
+   * 快照；宿主职责口径维持登记）。
    *
    * fail-soft：评估/取文异常按放行（与执行器 assessCapflow 同款口径）；**存档缺失/
    * 损坏（WorkflowSpecError）原样上抛**——由 handle 的既有 catch 转为工具错误，绝不
    * 静默放行一个读不出来的存档（review-r18 P3-1 分流）。
    * @param runId 续跑运行 id。
-   * @param context 工具上下文（取 sessionId 读会话事件窗口）。
+   * @param context 工具上下文（实时闭包优先；回退 storage 快照）。
    * @returns denied = 拒绝文案（enforce 命中）；requireSpecHash = 预检所读快照的
-   *   specHash（review-r18 P1-2：传 runner 锁内复验，绑定被查 prompts 与执行 spec）。
+   *   specHash（review-r18 P1-2：传 runner 锁内复验，绑定被查 prompts 与执行 spec）；
+   *   shadowRules = 影子档命中 ruleId（留证可断言）。
    */
   private async resumeCfiCheckOf(
     runId: string,
@@ -87,13 +88,22 @@ export class RunWorkflowTool {
       if (assessor?.assessInstructionChannel === undefined) {
         return { requireSpecHash, shadowRules: [] };
       }
-      const events = await this.ports.storage.load(context.sessionId);
-      const recentOutputs = ToolOutputLeak.recentOutputsOf(events);
+      // M112：实时闭包优先（执行器 recorder 同源——同批/本步输出即刻可见）；直连 API
+      // 无闭包时回退 storage 快照（write-behind 滞后边界维持登记）。
+      const live = context.capflowSessionContext?.();
+      const recentOutputs =
+        live?.recentOutputs ??
+        ToolOutputLeak.recentOutputsOf(await this.ports.storage.load(context.sessionId));
+      const inheritedSources = live?.inheritedSources;
       const shadowRules: string[] = [];
       for (const step of replay.header.spec.steps) {
         const prompt = String(step.prompt ?? '').trim();
         if (prompt === '') continue;
-        const decision = assessor.assessInstructionChannel({ task: prompt, recentOutputs });
+        const decision = assessor.assessInstructionChannel({
+          task: prompt,
+          recentOutputs,
+          ...(inheritedSources !== undefined ? { inheritedSources } : {}),
+        });
         if (decision.blocked) {
           return {
             denied: HarnessTexts.runtime('capflowCfiDeniedResume', {

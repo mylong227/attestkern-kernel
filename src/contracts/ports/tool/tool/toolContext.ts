@@ -30,4 +30,18 @@ export interface ToolContext {
    * `_meta.ctxIsolation` 透传给外部服务端。
    */
   readonly ctxIsolation?: TaintAttestation | undefined;
+  /**
+   * 会话 CapFlow 上下文供给（M112，可选）：内核执行器注入的**实时**闭包——返回本会话
+   * 最近工具输出（recorder 同源，零滞后）与继承指令信道（派生会话经装配链携带）。
+   * 长任务派生型工具（run_workflow resume 预检）据此做 CFI 检查：消除 storage
+   * write-behind 滞后快照的时差（review-r18 P1-1）并贯通派生会话继承源（P2-1）。
+   * 缺省 undefined = 调用方未接（直连 API 形态——工具层回退 storage 快照，滞后边界
+   * 维持登记）。
+   */
+  readonly capflowSessionContext?:
+    | (() => {
+        readonly recentOutputs: readonly string[];
+        readonly inheritedSources?: readonly string[] | undefined;
+      })
+    | undefined;
 }
