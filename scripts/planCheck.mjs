@@ -3258,7 +3258,7 @@ const GATES = {
       const script = read('scripts/evalPropagation.mjs');
       const research = read('docs/RESEARCH-2026-11Q.md');
       return {
-        ok: script.includes("edge === 'run_workflow'")
+        ok: script.includes("edgeTool === 'run_workflow'")
           && script.includes('workflowEdgeAttenuated')
           && research.includes('| verbatim | run_workflow | CFI（M108 扩面） |')
           && research.includes('三进程内边全部实测收官'),
