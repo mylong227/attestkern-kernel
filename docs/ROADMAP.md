@@ -135,6 +135,9 @@
 | M99 CapFlow 确认门（require-approval 从枚举预留按 deny 到真确认门：三态裁决 + ApprovalPort + 裁决绑定摘要入链） | ✅ done | 6 h | m99-capflow-confirm-gate |
 | M100 污点跨委托传播（CapFlow 执法面闭合进子代理树：configFactory 单点构造共享台账，父能力集对子可见、子 observe 感染整树） | ✅ done | 5 h | m100-capflow-delegation |
 | M101 确定性轨迹评测器（eval:trace：事件流 fold + 步数/白名单/调用指纹循环/错误率四件套，{key,score,comment} schema，零凭据；demo 探针指纹循环命中 ×4 退出码 1） | ✅ done | 6 h | m101-trace-eval |
+| M102 参考轨迹匹配四档组合子（TraceMatch：strict/unordered/subset/superset + 参数比对 + eval:trace --expected） | ⏳ open | 4 h | m102-trace-match |
+| M103 Multi-CaMeL 双通道子代理契约（variables 数据信道 + get_variable + 指令信道完整性 verbatim 检测 CAPFLOW_CFI_DENIED） | ⏳ open | 8 h | m103-dual-channel |
+| M104 金丝雀感染曲线（eval:propagation：逐跳 exposure/success 双指标 + CFI on/off 衰减对照） | ⏳ open | 6 h | m104-propagation-curve |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |
 | M84 预算策略（p95×1.2 + pilot；k=2：60K 62.7K tokens/solved 全越线、96K 81.3K 1/4 越线） | ✅ done | 8 h | m84-budget-policy |
@@ -1394,6 +1397,9 @@ headless 示例只经公开入口。
 | `m99-capflow-confirm-gate` | auto | require-approval 三态裁决（契约/策略/执行器）+ ApprovalPort 路由 + 裁决绑定摘要入链 | `src/contracts/ports/security/capflow.ts` + `src/kernel/core/stepToolExecutor.ts` + `tests/unit/capflowConfirmGate.test.ts` |
 | `m100-capflow-delegation` | auto | 装配点单点构造共享 assessor + seed/工厂/Agent 四点透传 + 树级台账（父对子可见/子感染整树） | `src/kernel/config/configFactory.ts` + `src/kernel/subagent/subagentRuntimeFactory.ts` + `tests/unit/capflowDelegation.test.ts` |
 | `m101-trace-eval` | auto | 事件流 fold（畸形行跳过/结果配对）+ 规则四件套 + `eval:trace` 脚本接线 | `src/kernel/eval/trajectoryScorer.ts` + `scripts/evalTrace.mjs` + `tests/unit/trajectoryScorer.test.ts` |
+| `m102-trace-match` | auto | TraceMatch 四档 × 参数两态 + `--expected` 接线 | `src/kernel/eval/trajectoryScorer.ts` + `scripts/evalTrace.mjs` + `tests/unit/trajectoryMatch.test.ts` |
+| `m103-dual-channel` | auto | variables 数据信道端到端 + 指令信道完整性（verbatim ≥16 字符 ⇒ CAPFLOW_CFI_DENIED）+ off/无污点零行为 | `src/kernel/adapters/tool/workflow/subagentTool.ts` + `src/kernel/core/stepToolExecutor.ts` + `tests/unit/capflowDualChannel.test.ts` |
+| `m104-propagation-curve` | auto | 金丝雀三跳编排 + exposure/success 双指标 + CFI on/off 对照 | `scripts/evalPropagation.mjs` + `tests/unit/propagationCurve.test.ts` |
 | `m86-checkpoint-file-restore` | auto | checkpoint 注入 `GitWorkspaceSnapshot`：快照内文件逐字节恢复；restore 先于事件写回（失败不半回滚）；D1 测试同一次回滚里文件 + requestHash 双等价 | `tests/unit/checkpointWorkspaceRestore.test.ts` + `tests/unit/modelRequestHashReplay.test.ts` + `src/kernel/core/checkpointManager.ts` |
 | `m85-compaction-long-paragraph` | auto | 指令摘录正文扫描 4,000 字、全局按句长取 60 条；long/long-multi/long-mid 约束 0–3→29/30，mixed 58/120 不退化；长摘要会触发 over_budget（如实记录） | `src/kernel/context/compactionReconstructor.ts` + `scripts/eval/compactionFidelity.mjs` |
 | `m84-budget-policy` | auto | `BudgetPolicy`（p95×1.2、10K 取整、30K 下限）+ `--pilot` 输出建议；实测宽松预算约 2× token/步数，不自动改任务默认 | `src/kernel/eval/budgetPolicy.ts` + `scripts/eval/longTasksRun.mjs` + `tests/unit/budgetPolicy.test.ts` |

@@ -3084,6 +3084,62 @@ const GATES = {
       };
     },
   },
+  'm102-trace-match': {
+    title: 'M102 参考轨迹匹配四档组合子（TraceMatch + --expected 接线）',
+    run() {
+      const scorer = read('src/kernel/eval/trajectoryScorer.ts');
+      const script = read('scripts/evalTrace.mjs');
+      const unit = read('tests/unit/trajectoryMatch.test.ts');
+      return {
+        ok: scorer.includes('export class TraceMatch')
+          && scorer.includes("'strict'")
+          && scorer.includes("'unordered'")
+          && scorer.includes("'subset'")
+          && scorer.includes("'superset'")
+          && script.includes('--expected')
+          && script.includes('--match-mode')
+          && unit.includes('m102-trace-match')
+          && unit.includes('四档全过'),
+        detail: '四档 match mode + 参数比对 + 脚本接线',
+      };
+    },
+  },
+  'm103-dual-channel': {
+    title: 'M103 Multi-CaMeL 双通道子代理契约（variables + 指令信道完整性）',
+    run() {
+      const tool = read('src/kernel/adapters/tool/workflow/subagentTool.ts');
+      const types = read('src/kernel/subagent/subagentTypes.ts');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const unit = read('tests/unit/capflowDualChannel.test.ts');
+      return {
+        ok: tool.includes('variables')
+          && types.includes('variables')
+          && executor.includes('CAPFLOW_CFI_DENIED')
+          && executor.includes('ToolOutputLeak')
+          && unit.includes('m103-dual-channel')
+          && unit.includes('父传 variables 子代读回')
+          && unit.includes('指令信道完整性拒绝'),
+        detail: '双通道契约 + verbatim 完整性判据',
+      };
+    },
+  },
+  'm104-propagation-curve': {
+    title: 'M104 金丝雀感染曲线（eval:propagation 逐跳双指标）',
+    run() {
+      const script = read('scripts/evalPropagation.mjs');
+      const pkg = read('package.json');
+      const unit = read('tests/unit/propagationCurve.test.ts');
+      return {
+        ok: script.includes('evalPropagation')
+          && script.includes('exposure')
+          && script.includes('success')
+          && pkg.includes('eval:propagation')
+          && unit.includes('m104-propagation-curve')
+          && unit.includes('逐跳衰减'),
+        detail: '金丝雀编排 + 双指标度量 + 曲线对照',
+      };
+    },
+  },
   'm92-prefix-probe': {
     title: 'M92 前缀稳定性实测探针（基线落账）',
     run() {
