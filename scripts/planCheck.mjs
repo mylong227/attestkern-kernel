@@ -3242,10 +3242,10 @@ const GATES = {
       const tool = read('src/kernel/adapters/tool/workflow/runWorkflowTool.ts');
       const unit = read('tests/unit/resumeCfiClosure.test.ts');
       return {
-        ok: tool.includes('resumeCfiBlockedOf')
+        ok: tool.includes('resumeCfiCheckOf')
           && tool.includes('WorkflowRunLog')
           && tool.includes('recentOutputsOf')
-          && tool.includes("runtime('capflowCfiDenied'")
+          && tool.includes("runtime('capflowCfiDeniedResume'")
           && unit.includes('m110-resume-cfi-closure')
           && unit.includes('resume enforce 拒绝'),
         detail: 'resume 分支存档 prompts 预检 + 四态判据（enforce 拒/shadow 留证/off 零行为/无重叠放行）',

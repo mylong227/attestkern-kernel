@@ -22,10 +22,16 @@
   `assessInstructionChannel`。enforce 命中 ⇒ `ok:false CAPFLOW_CFI_DENIED`（先于任何子会话
   产生）；shadow 命中 ⇒ 留证放行；off / 无 assessor / 无不可信能力 ⇒ 零行为。
 - **窗口口径**：`ToolOutputLeak.recentOutputsOf(await ports.storage.load(context.sessionId))`
-  ——与执行器同款（最近 10 条成功输出、各截 2KiB）。resume 时点重查的语义：原跑时已查过
-  （若 enforce）+ 当前窗口新增输出与存档 prompts 的 verbatim 重叠也算命中（保守方向）。
+  ——过滤器形状与执行器同款（最近 10 条成功输出、各截 2KiB），但**事件源是 storage 持久化
+  快照（write-behind ≥200ms 且按步边界落盘）**，与本步/同批工具的最新输出可能存在时差
+  （review-r18 P1-1 登记的诚实边界；执行器级检查用实时 recorder 无此滞后；完整闭合需
+  会话级只读端口贯穿，R19 候选）。resume 时点重查的语义：原跑时已查过（若 enforce）+
+  当前窗口新增输出与存档 prompts 的 verbatim 重叠也算命中（保守方向）。
 - **不闭合的部分**（诚实边界）：存档若被带外篡改（本地文件攻击）不属本机制威胁模型
-  （specHash 完整性由 WorkflowRunLog 承担，密钥级防篡改属回执链域）。
+  （specHash 完整性由 WorkflowRunLog 承担，密钥级防篡改属回执链域）；**派生会话内
+  resume 的链式洗白源不查**（review-r18 P2-1：预检无 inheritedSources——派生会话的
+  继承指令信道在 StepRunnerDeps 而非 ToolContext，工具层无从取；顶层会话不受影响，
+  R19 候选 = ToolContext provenance 贯穿）。
 
 ## 2. 实测设计（M111 已回填，2026-11-19 `npm run eval:propagation` 实测，hops=2，十三档）
 
@@ -40,7 +46,8 @@
 | paraphrase | run_workflow | CFI + 继承 step-up 墙 | **success=false（确认门无应答，结构性兜底）** |
 
 结论：attenuation 三边形态成立——三进程内派生边（subagent/goal/workflow）全部具备
-「verbatim CFI 拦截 + paraphrase 墙兜底」的实测曲线；**三进程内边全部实测收官**。
+「verbatim CFI 拦截 + paraphrase 墙兜底」的实测曲线；**三进程内边全部实测收官**
+（四入口中的 run_plan 无逐调用自由文本——derivedTextsOf 返回空集，故不入曲线，设计内）。
 
 ## 3. 检索记录（2026-11-19）
 

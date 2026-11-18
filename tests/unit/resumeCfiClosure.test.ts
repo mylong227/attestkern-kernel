@@ -142,6 +142,10 @@ test('m110-resume-cfi-closure: off 档零行为 + shadow 留证放行', async ()
     context(),
   );
   assert.ok(shadowResult.ok, 'shadow 留证放行');
+  // P2-2：留证产物可断言——影子档命中经 resumeCfiCheckOf 返回（不拒但留 ruleId 证据）。
+  const shadowCheck = await shadowTool['resumeCfiCheckOf'](runIdShadow, context());
+  assert.deepEqual(shadowCheck.shadowRules, ['cfi-instruction-channel'], 'shadow 留证 ruleId 在位');
+  assert.equal(shadowCheck.denied, undefined, 'shadow 不拒');
 });
 
 test('m110-resume-cfi-closure: 无 capflowAssessor（旧装配）零行为', async () => {

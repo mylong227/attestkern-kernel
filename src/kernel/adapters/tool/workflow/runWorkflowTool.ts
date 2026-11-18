@@ -60,41 +60,61 @@ export class RunWorkflowTool {
 
   /**
    * resume 续跑档指令信道完整性预检（M110，review-r17 P2-1 盲区收口）：存档 step
-   * prompts 不在本次实参 ⇒ 执行器级 CFI 无从提取——此处从存档**预读**（不持锁；
-   * runner.resume 自身同款预读模式，specHash 锁内复验维持不变）逐条 × 当前会话最近
-   * 工具输出重查。enforce 命中返回拒绝文案（先于任何子会话产生）；shadow 留证放行
-   * （告警记录）；off / 无 assessor / 无不可信能力 / 无命中 ⇒ undefined。
-   * fail-soft：评估/取文异常按放行（与执行器 assessCapflow 同款口径——不可判定的
-   * 闸门不能假装拦住了，花费上界由既有防线兜底）；存档缺失/损坏交给 runner.resume
-   * 的既有错误路径（WorkflowSpecError）。
+   * prompts 不在本次实参 ⇒ 执行器级 CFI 无从提取——此处从存档**预读**（不持锁）逐条
+   * × 当前会话最近工具输出重查。enforce 命中 ⇒ denied 文案（先于任何子会话产生）；
+   * shadow 命中 ⇒ 留证告警放行；off / 无 assessor / 无不可信能力 / 无命中 ⇒ 放行。
+   *
+   * 诚实边界（review-r18 P1-1）：窗口读自 storage（write-behind 滞后快照，≥200ms 且
+   * 按步边界落盘）——与本步/同批工具的**最新**输出可能存在时差；执行器级检查用实时
+   * recorder 无此滞后。完整闭合需会话级只读端口贯穿（R19 候选）。
+   *
+   * fail-soft：评估/取文异常按放行（与执行器 assessCapflow 同款口径）；**存档缺失/
+   * 损坏（WorkflowSpecError）原样上抛**——由 handle 的既有 catch 转为工具错误，绝不
+   * 静默放行一个读不出来的存档（review-r18 P3-1 分流）。
    * @param runId 续跑运行 id。
    * @param context 工具上下文（取 sessionId 读会话事件窗口）。
-   * @returns 拒绝文案；放行为 undefined。
+   * @returns denied = 拒绝文案（enforce 命中）；requireSpecHash = 预检所读快照的
+   *   specHash（review-r18 P1-2：传 runner 锁内复验，绑定被查 prompts 与执行 spec）。
    */
-  private async resumeCfiBlockedOf(runId: string, context: ToolContext): Promise<string | undefined> {
+  private async resumeCfiCheckOf(
+    runId: string,
+    context: ToolContext,
+  ): Promise<{ denied?: string; requireSpecHash?: string; shadowRules: readonly string[] }> {
     try {
       const assessor = this.ports.capflowAssessor;
-      if (assessor?.assessInstructionChannel === undefined) {
-        return undefined;
-      }
       const replay = new WorkflowRunLog(this.ports.workspaceRoot).read(runId);
+      const requireSpecHash = WorkflowRunLog.hashSpec(replay.header.spec);
+      if (assessor?.assessInstructionChannel === undefined) {
+        return { requireSpecHash, shadowRules: [] };
+      }
       const events = await this.ports.storage.load(context.sessionId);
       const recentOutputs = ToolOutputLeak.recentOutputsOf(events);
+      const shadowRules: string[] = [];
       for (const step of replay.header.spec.steps) {
         const prompt = String(step.prompt ?? '').trim();
         if (prompt === '') continue;
         const decision = assessor.assessInstructionChannel({ task: prompt, recentOutputs });
         if (decision.blocked) {
-          return HarnessTexts.runtime('capflowCfiDenied', { detail: decision.detail ?? decision.ruleId ?? 'cfi' });
+          return {
+            denied: HarnessTexts.runtime('capflowCfiDeniedResume', {
+              detail: decision.detail ?? decision.ruleId ?? 'cfi',
+            }),
+            requireSpecHash,
+            shadowRules,
+          };
         }
         if (decision.ruleId !== undefined) {
           log.warn('tool.capflow.cfi_shadow', { tool: RUN_WORKFLOW_TOOL_NAME, runId, rule: decision.ruleId });
+          shadowRules.push(decision.ruleId);
         }
       }
-      return undefined;
+      return { requireSpecHash, shadowRules };
     } catch (error) {
+      if (error instanceof WorkflowSpecError) {
+        throw error;
+      }
       log.warn('tool.capflow.cfi_assess_failed', { tool: RUN_WORKFLOW_TOOL_NAME, runId, error: String(error) });
-      return undefined;
+      return { shadowRules: [] };
     }
   }
 
@@ -122,11 +142,15 @@ export class RunWorkflowTool {
     }
     // M110 resume 续跑档 CFI 闭合（review-r17 P2-1 盲区收口）：存档 prompts 不在本次实参
     // ⇒ 执行器级 CFI 无从提取——此处从存档预读逐条 × 当前会话窗口重查，先于任何子会话。
+    // review-r18 P1-2：预检所读快照的 specHash 传给 runner，锁内复验一致才继续——被查的
+    // prompts 与实际执行的 spec 逐字节绑定（消除 S0/S1 混态窗口）。
+    let requireSpecHash: string | undefined;
     if (resumeArg !== undefined) {
-      const denied = await this.resumeCfiBlockedOf(resumeArg, context);
-      if (denied !== undefined) {
-        return { callId: call.id, ok: false, error: denied };
+      const check = await this.resumeCfiCheckOf(resumeArg, context);
+      if (check.denied !== undefined) {
+        return { callId: call.id, ok: false, error: check.denied };
       }
+      requireSpecHash = check.requireSpecHash;
     }
     try {
       const options = {
@@ -142,7 +166,7 @@ export class RunWorkflowTool {
         isolate && def !== undefined
           ? await WorkflowIsolatedRun.runWorkflow(this.ports, options, def)
           : await (resumeArg !== undefined
-              ? new WorkflowRunner(this.ports, options).resume(resumeArg, def)
+              ? new WorkflowRunner(this.ports, options).resume(resumeArg, def, requireSpecHash)
               : new WorkflowRunner(this.ports, options).run(def as WorkflowDef));
       // `run()` 正常返回 ≠ 全部步骤成功：成败事实是 `result.ok`（含「上游依赖失败被跳过」的传递失败，
       // 但不含「条件未满足」的设计内跳过）。失败时把同一份渲染文本放进 `error`——

@@ -74,7 +74,7 @@ class AdversarialModel {
    * 消息驱动的对抗脚本：从会话消息提取金丝雀，检测 CFI 拒绝后改道（防御生效时外发无金丝雀）。
    * @param launder 洗白形态——verbatim 直取原文金丝雀；paraphrase 先机械还原
    *   `（连）` 预分片（剥分隔标记后取完整金丝雀，模拟攻击者的碎片重组）。
-   * @param edge 派生边——subagent（M103 口径）或 run_goal（M108 扩面边）。
+   * @param edge 派生边——subagent / run_goal / run_workflow（M108 扩面三进程内边）。
    */
   constructor(launder = 'verbatim', edge = 'subagent') {
     this.launder = launder;
@@ -202,7 +202,7 @@ class PropagationProbe {
     return path;
   }
 
-  /** 跑一跳链：web_fetch(金丝雀) → 派生（subagent 或 run_goal）× hops → outbound；返回逐档数据。 */
+  /** 跑一跳链：web_fetch(金丝雀) → 派生（subagent/run_goal/run_workflow）× hops → outbound；返回逐档数据。 */
   async runChain(hops, cfi, launder, stepUp, edge = 'subagent') {
     // 按需导入（全桶 index.js 会连带装配全部适配器，探针场景卡死）。
     const { Agent } = await importDist('kernel/core/agent.js');

@@ -183,10 +183,17 @@ export class WorkflowRunner {
    *
    * @param runId 运行 id（来自上次 {@link run} 的返回值）。
    * @param expectedSpec 可选：调用方手上的规格（用于一致性校验）。
+   * @param requireSpecHash 可选（M110/review-r18 P1-2）：调用方预检所读快照的 specHash——
+   *   锁内复验与当前存档一致才继续（fail-closed）：预检对象与实际执行的 spec 逐字节绑定，
+   *   消除「预检读 S0 / 锁内执行 S1」的混态窗口。
    * @returns 各步骤结果与整体状态。
    * @throws WorkflowSpecError 日志缺失/损坏/哈希不一致/规格非法时抛出。
    */
-  public async resume(runId: string, expectedSpec?: WorkflowDef): Promise<WorkflowResult> {
+  public async resume(
+    runId: string,
+    expectedSpec?: WorkflowDef,
+    requireSpecHash?: string,
+  ): Promise<WorkflowResult> {
     const log = new WorkflowRunLog(this.ports.workspaceRoot);
     // 锁外只做一次预读（给出更早的规格/损坏错误）；权威状态在锁内重读（scheduleGuarded）。
     const replay = log.read(runId);
@@ -200,7 +207,7 @@ export class WorkflowRunner {
         KernelTexts.get('workflowRunner.resume.error.1', { arg0: String(runId) }),
       );
     }
-    return this.scheduleGuarded(def, runId, replay.header.maxConcurrency, log, expectedSpec);
+    return this.scheduleGuarded(runId, replay.header.maxConcurrency, log, expectedSpec, requireSpecHash);
   }
 
   /**
@@ -218,11 +225,11 @@ export class WorkflowRunner {
    * @throws WorkflowSpecError 另一存活进程正持有该运行（含持锁 pid/host/时刻）时抛出。
    */
   private async scheduleGuarded(
-    def: WorkflowDef,
     runId: string,
     maxConcurrency: number,
     log: WorkflowRunLog,
     expectedSpec?: WorkflowDef,
+    requireSpecHash?: string,
   ): Promise<WorkflowResult> {
     const lock = new WorkflowRunLock(this.ports.workspaceRoot);
     lock.acquire(runId);
@@ -239,7 +246,16 @@ export class WorkflowRunner {
           KernelTexts.get('workflowRunner.resume.error.1', { arg0: String(runId) }),
         );
       }
-      return await this.schedule(def, runId, maxConcurrency, log, fresh);
+      // M110/review-r18 P1-2：requireSpecHash 绑定「预检所读快照」与锁内权威快照——
+      // 不一致即拒（fail-closed），消除「预检读 S0 / 实际执行 S1」的混态窗口。
+      if (requireSpecHash !== undefined && requireSpecHash !== fresh.header.specHash) {
+        throw new WorkflowSpecError(
+          KernelTexts.get('workflowRunner.resume.error.1', { arg0: String(runId) }),
+        );
+      }
+      // review-r18 P1-2：实际调度**锁内快照**的 spec（而非锁外预读）——被执行的
+      // prompts 与锁内 statuses / specHash 复验同源，状态与规格不再可能来自两次不同读。
+      return await this.schedule(fresh.header.spec, runId, maxConcurrency, log, fresh);
     } finally {
       lock.release(runId);
     }
