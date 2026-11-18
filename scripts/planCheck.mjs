@@ -3130,7 +3130,7 @@ const GATES = {
       const pkg = read('package.json');
       const unit = read('tests/unit/propagationCurve.test.ts');
       return {
-        ok: script.includes('evalPropagation')
+        ok: script.includes('[eval:propagation]')
           && script.includes('exposure')
           && script.includes('success')
           && pkg.includes('eval:propagation')
