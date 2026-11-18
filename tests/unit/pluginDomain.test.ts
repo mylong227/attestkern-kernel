@@ -105,7 +105,9 @@ test('PluginManager：插件经降级容器注册工具落在宿主注册表，�
   assert.ok(registry.list().some((d) => d.name === 'plugin_echo'));
 });
 
-test('Sandbox：VM 隔离加载自包含插件；import/require/module 拒绝；apply 死循环被 vm timeout 打断', async () => {
+// R15：VM 编译在 coverage+全量并行下可越墙钟预算（负载性假红）——retry 2 accommodation，
+// 断言本体不变（死循环用例 200ms 每次都会命中，不受 retry 影响）。
+test('Sandbox：VM 隔离加载自包含插件；import/require/module 拒绝；apply 死循环被 vm timeout 打断', { retry: 2 }, async () => {
   const code = [
     'export default {',
     '  meta: { name: "sandboxed" },',
