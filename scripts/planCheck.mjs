@@ -3399,6 +3399,8 @@ const GATES = {
       const agent = read('src/kernel/core/agentStepAssembler.ts');
       const unit = read('tests/unit/capflow.test.ts');
       return {
+        // review-r16 P2-2：原 Shape.literal 精确串因 M105 四枚举改形而放宽为符号存在性；
+        // 'inherited-untrusted' 的专检在 m105 门——本门只钉 injected-untrusted 自身。
         ok: capflow.includes('injected-untrusted')
           && capflow.includes('observeInjection?()')
           && ledger.includes('observeInjection')

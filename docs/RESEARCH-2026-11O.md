@@ -56,9 +56,17 @@
 3. **三档曲线（M107）**：对抗模型 paraphrase 臂（保 canary 种子、破 16 字符载荷 span）
    × 三配置（off / verbatim-CFI / verbatim+step-up）——诚实呈现：verbatim CFI 对
    paraphrase **不衰减**（success=true），step-up 墙拦住（success=false）。
-4. **诚实边界**（继承 R15 并收窄）：paraphrase-every-hop 洗白仍可穿透 verbatim 层——
-   完整消除需解释器级 per-value 追踪（论文的解释器；内核模型中立不持有）；step-up 墙是
-   **结构性兜底**（不依赖检测命中）。隐式流 / 分支转向维持论文同等局限声明。
+4. **诚实边界**（继承 R15 并收窄；review-r16 P1-1/P3-4 登记）：
+   - paraphrase-every-hop 洗白仍可穿透 verbatim 层——完整消除需解释器级 per-value 追踪
+     （论文的解释器；内核模型中立不持有）；step-up 墙是**结构性兜底**（不依赖检测命中）。
+   - **派生边覆盖缺口**：CFI/stamp/继承源只覆盖 `subagent` 派生边（M103 口径）；
+     `run_workflow` / `run_goal` / `run_plan` 进程内派生边的自由文本 task 既不经 CFI
+     也不携带继承源——inherited-untrusted step-up 墙对该边免疫。扩面 = R17 前向候选
+     （需同步透传继承源进 workflow/goal 子运行时，机制面更大）。
+   - **中链 quoting 可用性收窄**：继承标记会话引用父代 task ≥16 字符原文即
+     `CAPFLOW_CFI_DENIED`（enforce）——设计取向宁严勿漏，但中链合法转述的可用性成本
+     由策略作者自担（capflow 模式可配 off/shadow 观测）。
+   - 隐式流 / 分支转向维持论文同等局限声明。
 
 ## 3. 实测曲线（M107 已回填，2026-11-19 `npm run eval:propagation` 实测，hops=2）
 

@@ -290,9 +290,10 @@ export class StepToolExecutor {
         task: typeof call.arguments['task'] === 'string' ? (call.arguments['task'] as string) : '',
         recentOutputs: outputs,
         // M106：委托边显式携带的父代 task 入洗白源（策略侧按 inherited-untrusted 信任门
-        // 消费——根会话 undefined，顶层 user 永不入源）。
+        // 消费——根会话 undefined，顶层 user 永不入源）；与 recentOutputsOf 同口径截
+        // 2KiB（review-r16 P3-1：匹配成本有界）。
         ...(this.deps.capflowInheritedTask !== undefined
-          ? { inheritedSources: [this.deps.capflowInheritedTask] }
+          ? { inheritedSources: [this.deps.capflowInheritedTask.slice(0, 2_048)] }
           : {}),
       });
       if (decision === undefined || !decision.blocked) {
@@ -490,13 +491,18 @@ export class StepToolExecutor {
       if (await this.assessCapflow(call, context.sessionId)) return false;
       // M103 指令信道完整性：派生型调用（subagent）的 task 携带本回合工具输出 verbatim
       // 片段 ⇒ boundary laundering，enforce 拒 / shadow 留证（可选端口方法——第三方实现
-      // 省略时零行为）。
+      // 省略时零行为）。范围钉死在 subagent（M103 口径）：run_workflow / run_goal / run_plan
+      // 派生边未覆盖——已知局限随 R16 review-r16 P1-1 登记（RESEARCH-O §2 诚实边界）。
       if (call.name === TOOL_NAMES.subagent && this.capflow.assessInstructionChannel !== undefined) {
         if (await this.assessInstructionChannel(call, context.sessionId)) return false;
-        // M105 跨代理 provenance 保持：委托在 CapFlow 层放行即打继承标记（信任判定封装
-        // 在策略内——mode off / 无不可信能力零操作）。后续门禁（委托令牌/审批）若再拒，
-        // 标记已按保守方向生效（污点只增不减，M100 单调性同向）。
-        this.capflow.observeInherited?.();
+      }
+      // M105 跨代理 provenance 保持：委托在 CapFlow 层放行即打继承标记（信任判定封装
+      // 在策略内——mode off / 无不可信能力零操作）。与 CFI 可选方法**各自独立判定**
+      // （review-r16 P2-1：第三方端口只实现其一不得静默丢另一个）。后续门禁（委托
+      // 令牌/审批）若再拒，标记已按保守方向生效（污点只增不减，M100 单调性同向；
+      // 被拒委托无子会话产生，标记只影响本会话后续动作的规则面——保守有据）。
+      if (call.name === TOOL_NAMES.subagent && this.capflow.observeInherited !== undefined) {
+        this.capflow.observeInherited();
       }
     }
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。

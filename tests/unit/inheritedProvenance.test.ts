@@ -91,7 +91,9 @@ test('m105-inherited-provenance: 执行器委托边 stamp 端到端——CFI 放
     events: new SilentEventPort(),
     recorder,
     capflow: new CapFlowPolicy('enforce', undefined, ledger),
-    gate: { gate: async () => ({ status: 'approved' as const }) },
+    // ToolGatePort 契约：gate 返回 undefined = 放行（review-r16 P3-5：stub 与真实门禁
+    // 契约对齐——返回对象会被当 denial）。
+    gate: { gate: async () => undefined },
   } as unknown as StepRunnerDeps;
   const executor = new StepToolExecutor(deps);
   await executor.run(

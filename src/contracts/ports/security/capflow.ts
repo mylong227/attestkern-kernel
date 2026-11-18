@@ -99,8 +99,11 @@ export interface CapFlowPort {
   /**
    * 委托边继承标记（M105，可选，跨代理 provenance 保持）：subagent 调用在 CapFlow
    * 层放行时调用——若当前会话携带任一不可信能力，台账授予 `inherited-untrusted`
-   * （信任标签随委托链保持而非逐代理重置）。可选方法：既有第三方实现可省略
-   * （继承标记维度缺席，行为退化为 M100 时的能力传播面）。
+   * （信任标签随委托链保持而非逐代理重置）。与 {@link assessInstructionChannel} 各自
+   * 独立可选（review-r16 P2-1：只实现其一不得静默丢另一个）。后续门禁再拒时标记仍
+   * 生效——污点单调只增（M100 同向），被拒委托无子会话，标记只收敛本会话后续动作的
+   * 规则面（保守有据）。可选方法：既有第三方实现可省略（继承标记维度缺席，行为退化
+   * 为 M100 时的能力传播面）。
    */
   observeInherited?(): void;
 }
@@ -115,6 +118,9 @@ export interface CapFlowInstructionInput {
    * 继承指令信道原文（M106，可选）：委托边显式携带的父代 task——**仅当台账携带
    * `inherited-untrusted`** 时并入洗白源（信任方向：顶层 user 是可信主 voices 永不入源；
    * 继承标记 = 「本会话指令信道来自父代合成」的机器可判证据）。可选：第三方实现可忽略。
+   * 范围注记（review-r16 P1-1）：CFI/stamp 只覆盖 subagent 派生边（M103 口径）；
+   * run_workflow / run_goal / run_plan 进程内派生边未覆盖（task 自由文本不经 CFI、
+   * 不携带继承源）——已知局限，扩面前向候选。
    */
   readonly inheritedSources?: readonly string[];
 }
