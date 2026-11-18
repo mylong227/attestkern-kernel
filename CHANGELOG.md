@@ -1,3 +1,32 @@
+## 0.1.0-alpha.31 — 2026-11-19（R17：派生边收口轮——全派生边执法扩面 + goal 边曲线，未 npm publish）
+
+> 内容 = M108–M109（RESEARCH-P 裁决：收口 R16 review-r16 P1-1 登记的派生边覆盖缺口；
+> FIDES / Agent-ZTA 印证「污点标签随委托链保持」方向）+ 深度 review 收口（P0×0 / P1×1 /
+> P2×4 / P3×9，逐项见 ROADMAP §6）；公共根导出面仍 **60/60**（无新增导出）；全量
+> `verify` 16 门禁全绿（375 文件 / 1,698 用例 + 压力 9 文件 / 24 用例）；src 净 +83 行
+> （166,649 / 预算 167,000，随 commit 记账）。
+
+### Added
+
+- **全派生边执法扩面（M108）**：跨代理 provenance 保持覆盖全部进程内派生入口——
+  `IN_PROCESS_DERIVED_TOOL_NAMES` 单一真源（subagent/run_workflow/run_goal/run_plan；
+  delegate 外部 worker 出内核进程豁免）；CFI 扩面（指令信道文本按工具提取：task/goal/
+  spec.steps[].prompt 逐条，**提取器强转镜像工具层**——review-r17 P1-1 收口）+ stamp
+  扩面（四边统一打 `inherited-untrusted`）+ 继承源透传（runGoalTool 传 goal /
+  workflowRunner 传 promptFor 合成文本——run_plan 经同路径自动覆盖）。
+- **goal 边三档实测曲线（M109）**：`eval:propagation` 九档实测（subagent 臂 5 档基线
+  维持 + goal 边 4 档）——verbatim/CFI **success=false（M108 扩面执法端到端实测生效）**/
+  paraphrase/CFI 诚实负结果 / step-up 墙兜底 success=false——**attenuation 三形态成立**；
+  探针装配 RunGoalTool 真装配 + listSessions 统一收集 + OMNI_TOOL_EXPOSURE 固定 off。
+
+### Fixed
+
+- review 收口（独立审查代理逐 commit 全文审 + 黑盒绕过实验）：**P0×0 / P1×1 / P2×4 /
+  P3×9**。P1：derivedTextsOf 严格 typeof-string 与工具层强转不一致 ⇒ 非字符串实参整段
+  绕过 CFI → 提取器强转镜像必修。P2 修 4（resume 续跑档 CFI 盲区三处登记 R18 候选 /
+  goal 边继承源注入型判据补交付 / goalEdgeAttenuated 补 exposure 前置 / 契约注释四处
+  同步）。P3 修 7 + 注记 2（详见 ROADMAP §6）。
+
 ## 0.1.0-alpha.30 — 2026-11-19（R16：跨代理 provenance 轮——委托边继承标记 + 链式洗白窗口 + paraphrase 三档曲线，未 npm publish）
 
 > 内容 = M105–M107（RESEARCH-O 裁决：arXiv 2610.05640「Can CaMeLs Talk?」精读，boundary
