@@ -1,3 +1,43 @@
+## 0.1.0-alpha.29 — 2026-11-19（R15：遗留清偿轮——参考轨迹匹配 + Multi-CaMeL 双通道 + 金丝雀感染曲线，未 npm publish）
+
+> 内容 = M102–M104（PLAN-R15 裁决：「遗留问题全部处理掉」）+ 深度 review 收口（P0×0 /
+> P1×2 / P2×9 / P3×11，逐项见 ROADMAP §6）+ MCP 2026-07-28 伪候选清账（RESEARCH-N §3）；
+> 公共根导出面仍 **60/60**（./eval 子路径新增 TraceMatch + 4 类型）；全量 `verify` 16
+> 门禁全绿（372 文件 / 1,669 用例 + 压力 9 文件 / 24 用例）；src 净 +459 行（166,450 /
+> 预算 167,000，随 commit 记账）。
+
+### Added
+
+- **参考轨迹匹配四档组合子（M102）**：`TraceMatch`——strict / unordered / subset /
+  superset 四档（**带键多重集合**统一实现：`name#argsDigest` 键，参数维度在全部档位
+  生效，对齐 agentevals `TrajectoryMatchEvaluator`；review-r15 P1-2 重写收口）+ 参数
+  exact/ignore 独立比对档 + 按工具名 override；`eval:trace --expected <file>` 接线
+  （match-mode/args-match 枚举校验 fail-closed）；`./eval` 子路径导出 TraceMatch + 类型。
+- **Multi-CaMeL 双通道子代理契约（M103）**：variables **数据信道**（父传 → 子代
+  `get_variable` 按键读取，读取即工具调用落事件流可审计；缺键如实报错不臆造）+
+  **指令信道完整性**（capflow enforce 下 subagent 的 task 含会话内成功工具输出的 ≥16
+  字符 verbatim 片段 ⇒ `CAPFLOW_CFI_DENIED` staged 拒绝——`ToolOutputLeak` task 侧
+  逐位滑窗 + 输出侧 16-gram 预热线性化；窗口=全会话最近 10 条成功输出、各截 2KiB）；
+  嵌套委托经 `VariableChannelCompose` 组合去重（listDirect 透传 + 基座 get_variable 去重）。
+- **金丝雀感染曲线（M104）**：`npm run eval:propagation`——Bhuiyan「Attenuation, Not
+  Amplification」协议内核级实现：父会话工具输出注入唯一金丝雀 → 脚本化对抗模型逐跳派生
+  → outbound 度量**双指标**（exposure 暴露率 / success 危害达成率，Exposure Before
+  Success 拆分口径）；CFI on/off 对照实测 **off success=true 穿透 / on success=false
+  拦截，attenuation 成立**；attenuated 自证含 exposure 前置（注入失败不冒充拦截）；
+  度量函数导出单源（判据测试 import 真实现，零凭据零模型调用）。
+
+### Fixed
+
+- review 收口（独立审查代理逐 commit 全文审）：**P0×0 / P1×2 / P2×9 / P3×11**。
+  P1：①R15 feat commit 带 doc:check 红 → README/BOUNDARY 计数刷新；②TraceMatch
+  unordered/subset 静默丢弃参数维度 → 带键多重集合统一重写。P2 修 8（compose 透传
+  listDirect / get_variable Object.hasOwn / 嵌套去重 / leakOf 线性化 / ./eval 导出 /
+  attenuated exposure 前置 / 度量单源化 / 窗口口径钉死）。P3 修 6 + 登记 2（match-mode
+  枚举 fail-closed / m103 门双查 / UNTRUSTED_CAPS 单源；登记不修：探针 outbound 计数
+  差异 attenuated 只消费布尔 / executor 放行路径纯函数已覆盖四档）。
+- 测试基建：longTask 夹具 verify 预算 5s→30s、pluginDomain VM 编译测试 retry 2——全量
+  并行负载下墙钟假红余量放宽（断言本体与超时判定分支不变，非语义放宽）。
+
 ## 0.1.0-alpha.28 — 2026-11-18（R14：CapFlow 确认门 + 污点跨委托传播 + 确定性轨迹评测，未 npm publish）
 
 > 内容 = M99–M101（RESEARCH-M 裁决：外部前沿对照 24 检索/抓取）+ 深度 review 收口
