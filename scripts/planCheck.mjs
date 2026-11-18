@@ -3199,6 +3199,41 @@ const GATES = {
       };
     },
   },
+  'm108-derived-edge-coverage': {
+    title: 'M108 全派生边执法扩面（CFI/stamp/继承源三面）',
+    run() {
+      const names = read('src/contracts/ports/tool/toolNames.ts');
+      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      const goal = read('src/kernel/adapters/tool/workflow/runGoalTool.ts');
+      const workflow = read('src/kernel/autonomy/workflowRunner.ts');
+      const unit = read('tests/unit/derivedEdgeCoverage.test.ts');
+      return {
+        ok: names.includes('IN_PROCESS_DERIVED_TOOL_NAMES')
+          && executor.includes('IN_PROCESS_DERIVED_TOOL_NAMES')
+          && executor.includes("arguments['goal']")
+          && executor.includes('run_workflow')
+          && goal.includes('capflowInheritedTask')
+          && workflow.includes('capflowInheritedTask')
+          && unit.includes('m108-derived-edge-coverage'),
+        detail: '单一真源集合 + 执行器三面扩面 + goal/workflow 继承源透传 + 判据测试',
+      };
+    },
+  },
+  'm109-derived-edge-curve': {
+    title: 'M109 eval:propagation goal 边三档臂',
+    run() {
+      const script = read('scripts/evalPropagation.mjs');
+      const research = read('docs/RESEARCH-2026-11P.md');
+      return {
+        ok: script.includes('run_goal')
+          && script.includes('goalEdge')
+          && script.includes('goalEdgeAttenuated')
+          && research.includes('| paraphrase | run_goal | CFI（扩面后） |')
+          && research.includes('端到端实测'),
+        detail: 'goal 边对抗臂 + 三档配置 + RESEARCH-P §2 实测表回填',
+      };
+    },
+  },
   'm92-prefix-probe': {
     title: 'M92 前缀稳定性实测探针（基线落账）',
     run() {
