@@ -143,7 +143,7 @@
 | M107 eval:propagation paraphrase 臂（三档对照曲线——off 穿透 / verbatim 诚实负结果 / step-up 墙拦截） | ✅ done | 4 h | m107-paraphrase-curve |
 | M108 全派生边执法扩面（CFI/stamp/继承源三面扩到 IN_PROCESS_DERIVED_TOOL_NAMES 四入口；delegate 外部 worker 豁免） | ✅ done | 5 h | m108-derived-edge-coverage |
 | M109 eval:propagation goal 边四档实测（off 穿透 / CFI 扩面后拦截 / paraphrase 诚实负结果 / step-up 墙——扩面机制端到端实测） | ✅ done | 3 h | m109-derived-edge-curve |
-| M110 resume 续跑档 CFI 闭合（RunWorkflowTool resume 分支存档 prompts × 当前会话窗口重查——review-r17 P2-1 盲区收口） | ⏳ open | 3 h | m110-resume-cfi-closure |
+| M110 resume 续跑档 CFI 闭合（RunWorkflowTool resume 分支存档 prompts × 当前会话窗口重查——review-r17 P2-1 盲区收口） | ✅ done | 3 h | m110-resume-cfi-closure |
 | M111 eval:propagation workflow 边四档实测（off 穿透 / CFI 拦截 / paraphrase 诚实负结果 / 墙兜底——三进程内边全部实测收官） | ⏳ open | 2 h | m111-workflow-edge-curve |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |

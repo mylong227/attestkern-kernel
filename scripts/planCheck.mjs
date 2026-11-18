@@ -3245,7 +3245,7 @@ const GATES = {
         ok: tool.includes('resumeCfiBlockedOf')
           && tool.includes('WorkflowRunLog')
           && tool.includes('recentOutputsOf')
-          && tool.includes('CAPFLOW_CFI_DENIED')
+          && tool.includes("runtime('capflowCfiDenied'")
           && unit.includes('m110-resume-cfi-closure')
           && unit.includes('resume enforce 拒绝'),
         detail: 'resume 分支存档 prompts 预检 + 四态判据（enforce 拒/shadow 留证/off 零行为/无重叠放行）',

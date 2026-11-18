@@ -12,13 +12,17 @@ import {
   WorkflowCycleError,
   WorkflowSpecError,
 } from '../../../autonomy/workflowRunner.ts';
+import { WorkflowRunLog } from '../../../autonomy/workflowRunLog.ts';
 import { WorkflowStepStatuses } from '../../../autonomy/workflowTypes.ts';
 import type { WorkflowDef, WorkflowResult } from '../../../autonomy/workflowTypes.ts';
 import { RUN_WORKFLOW_TOOL_NAME } from '../../../autonomy/workflowToolNames.ts';
 import { WorkflowIsolatedRun } from '../../../autonomy/workflowIsolatedRun.ts';
 import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
+import { ToolOutputLeak } from '../../../core/loop/toolOutputLeak.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { KernelTexts } from '../../../util/kernelTexts.ts';
+import { HarnessTexts } from '../../../util/harnessTexts.ts';
+import { log } from '../../../util/logger.ts';
 
 /** 模型面 run_workflow 工具：派生一次进程内 DAG 工作流（多步依赖编排 + 受控条件 + 断点续跑）。 */
 export class RunWorkflowTool {
@@ -54,6 +58,46 @@ export class RunWorkflowTool {
    */
   public constructor(private readonly ports: SubagentPortsShape) {}
 
+  /**
+   * resume 续跑档指令信道完整性预检（M110，review-r17 P2-1 盲区收口）：存档 step
+   * prompts 不在本次实参 ⇒ 执行器级 CFI 无从提取——此处从存档**预读**（不持锁；
+   * runner.resume 自身同款预读模式，specHash 锁内复验维持不变）逐条 × 当前会话最近
+   * 工具输出重查。enforce 命中返回拒绝文案（先于任何子会话产生）；shadow 留证放行
+   * （告警记录）；off / 无 assessor / 无不可信能力 / 无命中 ⇒ undefined。
+   * fail-soft：评估/取文异常按放行（与执行器 assessCapflow 同款口径——不可判定的
+   * 闸门不能假装拦住了，花费上界由既有防线兜底）；存档缺失/损坏交给 runner.resume
+   * 的既有错误路径（WorkflowSpecError）。
+   * @param runId 续跑运行 id。
+   * @param context 工具上下文（取 sessionId 读会话事件窗口）。
+   * @returns 拒绝文案；放行为 undefined。
+   */
+  private async resumeCfiBlockedOf(runId: string, context: ToolContext): Promise<string | undefined> {
+    try {
+      const assessor = this.ports.capflowAssessor;
+      if (assessor?.assessInstructionChannel === undefined) {
+        return undefined;
+      }
+      const replay = new WorkflowRunLog(this.ports.workspaceRoot).read(runId);
+      const events = await this.ports.storage.load(context.sessionId);
+      const recentOutputs = ToolOutputLeak.recentOutputsOf(events);
+      for (const step of replay.header.spec.steps) {
+        const prompt = String(step.prompt ?? '').trim();
+        if (prompt === '') continue;
+        const decision = assessor.assessInstructionChannel({ task: prompt, recentOutputs });
+        if (decision.blocked) {
+          return HarnessTexts.runtime('capflowCfiDenied', { detail: decision.detail ?? decision.ruleId ?? 'cfi' });
+        }
+        if (decision.ruleId !== undefined) {
+          log.warn('tool.capflow.cfi_shadow', { tool: RUN_WORKFLOW_TOOL_NAME, runId, rule: decision.ruleId });
+        }
+      }
+      return undefined;
+    } catch (error) {
+      log.warn('tool.capflow.cfi_assess_failed', { tool: RUN_WORKFLOW_TOOL_NAME, runId, error: String(error) });
+      return undefined;
+    }
+  }
+
   /** 校验并运行（或续跑）工作流。
    * @param call 工具调用（实参含 spec 工作流定义，或 resume＝续跑的 runId）。
    * @param context 工具上下文（本工具读其 signal：父会话取消信号，用于下传子步）。
@@ -75,6 +119,14 @@ export class RunWorkflowTool {
     const isolate = call.arguments['isolate'] === true;
     if (isolate && resumeArg !== undefined) {
       return { callId: call.id, ok: false, error: KernelTexts.get('runWorkflowTool.handle.error.4') };
+    }
+    // M110 resume 续跑档 CFI 闭合（review-r17 P2-1 盲区收口）：存档 prompts 不在本次实参
+    // ⇒ 执行器级 CFI 无从提取——此处从存档预读逐条 × 当前会话窗口重查，先于任何子会话。
+    if (resumeArg !== undefined) {
+      const denied = await this.resumeCfiBlockedOf(resumeArg, context);
+      if (denied !== undefined) {
+        return { callId: call.id, ok: false, error: denied };
+      }
     }
     try {
       const options = {
