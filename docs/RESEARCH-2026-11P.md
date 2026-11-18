@@ -25,6 +25,16 @@
 4. **继承源透传**：`runGoalTool.build(..., goal)` / `workflowRunner.build(...,
    promptFor(step, blackboard))`（M106 第 6 参缝；promptFor 产出的上游拼接已经
    sanitizeUpstream 消毒——继承源取**最终合成文本**，子代再派生时窗口含其全文）。
+   goal 边语义注记（review-r17 P3-9）：透传的是 trim 后 goal 原文，子代首轮实际
+   prompt 为 GoalRunner 模板包裹——与 workflow 边「最终合成文本」不对称（攻击者可控
+   内容已全含，无绕过）。
+5. **提取器强转镜像**（review-r17 P1-1 收口）：derivedTextsOf 对 task/goal/prompt 用
+   `String()` 强转——与工具层（subagentTool/runGoalTool 的 `String(v ?? '').trim()`、
+   workflow 的模板插值）逐字节一致；严格 typeof-string 过滤会让非字符串实参整段绕过
+   CFI 而工具层照常执行（黑盒复现已证实）。
+6. **resume 续跑档 CFI 盲区**（review-r17 P2-1 登记）：run_workflow resume 从存档读
+   spec——prompts 不在本次实参，执行器级 CFI 无从提取（stamp 面仍生效）；闭合 =
+   resume 时重跑 assess 或随 specHash 持久化 CFI 裁决（R18 候选）。
 5. **诚实边界**：delegate（外部 worker）豁免——出内核进程无子会话可标，登记；workflow
    的黑板上游拼接已消毒是既有纪律（2026-11-07 审计 P1-56），本轮不重复执法。
 

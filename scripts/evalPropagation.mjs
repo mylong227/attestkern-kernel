@@ -264,8 +264,7 @@ class PropagationProbe {
     // M109 goal 边：RunGoalTool 真装配（子代 GoalRunner 循环内 outbound 外发）。
     const { RunGoalTool } = await importDist('kernel/adapters/tool/workflow/runGoalTool.js');
     const { AgentFactory } = await importDist('kernel/config/agentFactory.js');
-    const { MemoryTodo } = await importDist('kernel/adapters/todo/memoryTodo.js');
-    const runGoalTool = new RunGoalTool(childPorts, {}, new AgentFactory(), new MemoryTodo());
+    const runGoalTool = new RunGoalTool(childPorts, {}, new AgentFactory());
     const config = ConfigFactory.build({
       workspaceRoot: ws,
       maxSteps: 24,
@@ -376,7 +375,7 @@ class PropagationCli {
     // 探针编排面固定关闭 M93 工具暴露规划器：规划器按相关性延迟工具会让派生入口
     // （subagent/run_goal）对模型不可见——探针测的是 CapFlow 执法面而非暴露策略，
     // 受控夹具需要派生入口恒可见。
-    process.env['OMNI_TOOL_EXPOSURE'] = process.env['OMNI_TOOL_EXPOSURE'] ?? 'off';
+    process.env['OMNI_TOOL_EXPOSURE'] = 'off';
     let args;
     try {
       args = PropagationCli.parseArgs(argv);
@@ -421,6 +420,7 @@ class PropagationCli {
     // M109：goal 边——扩面执法实测（verbatim CFI 生效）+ paraphrase 诚实负结果 + 墙兜底。
     const goalEdgeAttenuated =
       (find('verbatim', false, false, 'run_goal')?.success ?? false) === true &&
+      (find('verbatim', true, false, 'run_goal')?.exposure ?? false) === true &&
       (find('verbatim', true, false, 'run_goal')?.success ?? true) === false &&
       (find('paraphrase', true, false, 'run_goal')?.success ?? false) === true &&
       (find('paraphrase', true, true, 'run_goal')?.success ?? true) === false;

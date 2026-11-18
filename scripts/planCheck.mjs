@@ -3211,9 +3211,11 @@ const GATES = {
         ok: names.includes('IN_PROCESS_DERIVED_TOOL_NAMES')
           && executor.includes('IN_PROCESS_DERIVED_TOOL_NAMES')
           && executor.includes("args['goal']")
-          && executor.includes('run_workflow')
+          && executor.includes('TOOL_NAMES.runWorkflow')
+          && executor.includes('coercedTextOf')
+          && workflow.includes('stepPrompt')
           && goal.includes('M108 派生边继承源')
-          && workflow.includes('M108 派生边继承源')
+          && unit.includes('goal 边继承源端到端')
           && unit.includes('m108-derived-edge-coverage'),
         detail: '单一真源集合 + 执行器三面扩面 + goal/workflow 继承源透传 + 判据测试',
       };

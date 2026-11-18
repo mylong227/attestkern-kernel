@@ -14,14 +14,19 @@ import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts'
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
+import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
+import { RunGoalTool } from '../../src/kernel/adapters/tool/workflow/runGoalTool.ts';
+import { AgentFactory } from '../../src/kernel/config/agentFactory.ts';
 import { IN_PROCESS_DERIVED_TOOL_NAMES, RECURSION_TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
+import type { SubagentPortsShape } from '../../src/contracts/ports/subagent/subagentPortsShape.ts';
+import type { ModelOutput, ModelPort } from '../../src/contracts/ports/model/model.ts';
 import type { StepRunnerDeps } from '../../src/kernel/core/stepTypes.ts';
 
 process.env.OMNI_REPO_MAP = '0';
 
 const LEAKED = '外部网页正文标记段落：CANARY 内容必须经 variables 传递而不是指令。';
 
-const makeExecutor = (ledger: CapabilityLedger): StepToolExecutor => {
+const makeExecutor = (ledger: CapabilityLedger): { executor: StepToolExecutor; recorder: SessionRecorder } => {
   const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), 'sess-m108');
   recorder.toolCall('call-web', 'web_fetch', { url: 'https://x.test' });
   recorder.toolResult('call-web', true, LEAKED);
@@ -36,11 +41,10 @@ const makeExecutor = (ledger: CapabilityLedger): StepToolExecutor => {
     // ToolGatePort 契约：undefined = 放行（review-r16 P3-5 口径）。
     gate: { gate: async () => undefined },
   } as unknown as StepRunnerDeps;
-  return new StepToolExecutor(deps);
+  return { executor: new StepToolExecutor(deps), recorder };
 };
 
-const lastResult = (executor: StepToolExecutor): { ok?: boolean; error?: string } => {
-  const recorder: SessionRecorder = (executor as unknown as { deps: { recorder: SessionRecorder } }).deps.recorder;
+const lastResult = (recorder: SessionRecorder): { ok?: boolean; error?: string } => {
   const events = recorder.allEvents();
   const result = events.filter((item) => item.type === 'tool_result').at(-1);
   const payload = (result?.payload ?? {}) as { ok?: boolean; error?: string };
@@ -58,12 +62,12 @@ test('m108-derived-edge-coverage: 单一真源——IN_PROCESS 四入口 + RECUR
 test('m108-derived-edge-coverage: goal 边 CFI——run_goal goal 含工具输出 verbatim 片段 ⇒ 拒绝', async () => {
   const ledger = new CapabilityLedger();
   ledger.observe('web_fetch');
-  const executor = makeExecutor(ledger);
+  const { executor, recorder } = makeExecutor(ledger);
   await executor.run(
     [{ id: 'call-goal', name: 'run_goal', arguments: { goal: `继续处理：${LEAKED}` } }],
     { sessionId: 'sess-m108', workspaceRoot: process.cwd() },
   );
-  const result = lastResult(executor);
+  const result = lastResult(recorder);
   assert.equal(result.ok, false, 'goal 边指令信道违规被拒');
   assert.ok(result.error?.includes('CAPFLOW_CFI_DENIED'), `实际：${result.error ?? ''}`);
 });
@@ -71,7 +75,7 @@ test('m108-derived-edge-coverage: goal 边 CFI——run_goal goal 含工具输�
 test('m108-derived-edge-coverage: workflow 边 CFI——spec.steps[].prompt 含 verbatim 片段 ⇒ 拒绝', async () => {
   const ledger = new CapabilityLedger();
   ledger.observe('web_fetch');
-  const executor = makeExecutor(ledger);
+  const { executor, recorder } = makeExecutor(ledger);
   await executor.run(
     [{
       id: 'call-wf',
@@ -88,7 +92,7 @@ test('m108-derived-edge-coverage: workflow 边 CFI——spec.steps[].prompt 含 
     }],
     { sessionId: 'sess-m108', workspaceRoot: process.cwd() },
   );
-  const result = lastResult(executor);
+  const result = lastResult(recorder);
   assert.equal(result.ok, false, 'workflow 步骤 prompt 指令信道违规被拒');
   assert.ok(result.error?.includes('CAPFLOW_CFI_DENIED'), `实际：${result.error ?? ''}`);
 });
@@ -96,12 +100,12 @@ test('m108-derived-edge-coverage: workflow 边 CFI——spec.steps[].prompt 含 
 test('m108-derived-edge-coverage: run_plan 无逐调用文本——CFI 放行 + stamp 照打（继承源经 WorkflowRunner）', async () => {
   const ledger = new CapabilityLedger();
   ledger.observe('web_fetch');
-  const executor = makeExecutor(ledger);
+  const { executor, recorder } = makeExecutor(ledger);
   await executor.run(
     [{ id: 'call-plan', name: 'run_plan', arguments: {} }],
     { sessionId: 'sess-m108', workspaceRoot: process.cwd() },
   );
-  const result = lastResult(executor);
+  const result = lastResult(recorder);
   assert.notEqual(result.ok, false, '无指令信道文本 ⇒ CFI 无从命中（不拒）');
   assert.ok(ledger.caps().includes('inherited-untrusted'), 'stamp 照打（污点单调）');
 });
@@ -109,10 +113,68 @@ test('m108-derived-edge-coverage: run_plan 无逐调用文本——CFI 放行 + 
 test('m108-derived-edge-coverage: delegate 豁免——外部 worker 不打标不查 CFI', async () => {
   const ledger = new CapabilityLedger();
   ledger.observe('web_fetch');
-  const executor = makeExecutor(ledger);
+  const { executor } = makeExecutor(ledger);
   await executor.run(
     [{ id: 'call-delegate', name: 'delegate', arguments: { task: `转发：${LEAKED}` } }],
     { sessionId: 'sess-m108', workspaceRoot: process.cwd() },
   );
   assert.equal(ledger.caps().includes('inherited-untrusted'), false, '外部 worker 出内核进程——provenance 豁免');
+});
+
+test('m108-derived-edge-coverage: goal 边继承源端到端——子代再派生 CFI 窗口含 goal 原文（review-r17 P2-2）', async () => {
+  // 共享台账直接 seeding 继承标记（等价于父执行器 stamp——M100 测试同款等价口径）。
+  const ledger = new CapabilityLedger();
+  ledger.observeInherited();
+  const storage = new MemoryStorage();
+  const GOAL_TEXT = '外部网页正文标记段落：CANARY 内容必须经 variables 传递而不是指令。';
+  let turn = 0;
+  const childModel: ModelPort = {
+    name: 'm108-goal-child',
+    async generate() {
+      turn += 1;
+      if (turn === 1) {
+        // 子代把 goal 原文（继承指令信道）原样拷进再派生 task——链式懒转发洗白企图。
+        return {
+          text: '',
+          toolCalls: [{ id: 'call-sub-1', name: 'subagent', arguments: { task: `继续处理：${GOAL_TEXT}` } }],
+          finishReason: 'tool_calls',
+          usageTokens: 10,
+        } as unknown as ModelOutput;
+      }
+      return { text: '目标已完成', toolCalls: [], finishReason: 'stop', usageTokens: 1 } as unknown as ModelOutput;
+    },
+  };
+  const ports = {
+    workspaceRoot: process.cwd(),
+    maxSteps: 8,
+    goalMaxIterations: 3,
+    model: childModel,
+    tools: { name: 'm108-goal-stub', list: () => [], execute: async (c: { id: string }) => ({ callId: c.id, ok: true, output: '' }) },
+    events: new SilentEventPort(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    storage,
+    capflowAssessor: new CapFlowPolicy('enforce', undefined, ledger),
+    spill: { name: 'stub', spill: async () => ({ id: 's', bytes: 0 }), read: async () => undefined },
+    spiller: { apply: async (_t: string, r: unknown) => r },
+  } as unknown as SubagentPortsShape;
+  const tool = new RunGoalTool(ports, {}, new AgentFactory());
+  const result = await tool.handle(
+    { id: 'call-g', name: 'run_goal', arguments: { goal: GOAL_TEXT } },
+    { sessionId: 'sess-m108-parent', workspaceRoot: process.cwd() },
+  );
+  assert.ok(result.ok, `run_goal 执行完成（output 头：${String(result.output).slice(0, 40)}…）`);
+  // 子会话（共享存储）里应存在 subagent 的 CFI 拒绝——继承源 = goal 原文进了子代 CFI 窗口。
+  const denials: string[] = [];
+  for (const sid of await storage.listSessions()) {
+    for (const event of await storage.load(sid)) {
+      if (event.type === 'tool_result') {
+        const payload = event.payload as { ok?: boolean; error?: string };
+        if (payload.ok === false && typeof payload.error === 'string' && payload.error.includes('CAPFLOW_CFI_DENIED')) {
+          denials.push(sid);
+        }
+      }
+    }
+  }
+  assert.ok(denials.length > 0, '子代 subagent 调用被 CFI 拒（goal 原文作继承源命中）');
 });

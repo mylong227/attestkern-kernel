@@ -1601,7 +1601,7 @@
   "auditTimeline.receipt.signed": "[回执 seq={arg0} 已签名({arg1})]",
   "auditTimeline.receipt.unsigned": "[回执 seq={arg0} 未签名]",
   "auditTimeline.unserializable": "[不可序列化载荷]",
-  "capflowPolicy.assessInstructionChannel.hit": "指令信道完整性违规（模式 {arg0}）：task 参数携带本回合工具输出的 verbatim 片段「{arg1}…」——不可信数据被当作给子代理的指令转发（boundary laundering）。请把数据改经 variables 数据信道传递，或由用户显式确认。",
+  "capflowPolicy.assessInstructionChannel.hit": "指令信道完整性违规（模式 {arg0}）：派生调用的指令信道文本携带本会话工具输出的 verbatim 片段「{arg1}…」——不可信数据被当作给下游代理的指令转发（boundary laundering）。请把数据改经 variables 数据信道传递，或由用户显式确认。",
   "capflowPolicy.assess.hit": "来源能力 {arg1} 命中规则 {arg0}（模式 {arg2}）：该工具属受限 sink，来源内容不可信。",
   "capflowPolicy.assess.defaultDeny": "默认策略拒绝（defaultAction=deny）：当前来源能力集命中受限面。",
   "capflowPolicy.constructor.error.1": "capflow 策略不合 Schema（version/source/action/sinks 形状或枚举非法）——fail-closed 拒绝宽松回落。",

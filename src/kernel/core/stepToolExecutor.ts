@@ -278,20 +278,25 @@ export class StepToolExecutor {
   /**
    * 派生调用的指令信道文本提取（M108 扩面的单一真源）：按工具取自由文本——
    * subagent=task / run_goal=goal / run_workflow=spec.steps[].prompt 逐条；
-   * run_plan 无逐调用文本（指令信道在 todo 内容 = 早期模型自写文本，仅 stamp，
-   * 继承源经 WorkflowRunner 覆盖）。畸形形状按空集处理（fail-closed 在工具层校验）。
+   * run_plan 无逐调用文本（执行器层无逐调用自由文本可查，仅 stamp，继承源经
+   * WorkflowRunner 覆盖；resume 续跑档 prompts 在存档内不在本次实参，CFI 盲区
+   * 已登记 review-r17 P2-1）。
+   *
+   * 强转语义**必须镜像工具层**（review-r17 P1-1）：工具层对 task/goal 用 `String()`
+   * 强转、workflow 的 prompt 经模板插值同型强转——提取器若按 typeof-string 严格过滤，
+   * 非字符串实参（数组/数字）会整段绕过 CFI 而工具层照常执行。
    * @param call 派生型工具调用。
    * @returns 指令信道文本列表（空 = 无从泄漏）。
    */
   private static derivedTextsOf(call: ToolCall): readonly string[] {
     const args = call.arguments;
     if (call.name === TOOL_NAMES.subagent) {
-      const task = typeof args['task'] === 'string' ? (args['task'] as string) : '';
-      return task === '' ? [] : [task];
+      const task = StepToolExecutor.coercedTextOf(args['task'])?.trim();
+      return task === undefined || task === '' ? [] : [task];
     }
     if (call.name === TOOL_NAMES.runGoal) {
-      const goal = typeof args['goal'] === 'string' ? (args['goal'] as string) : '';
-      return goal === '' ? [] : [goal];
+      const goal = StepToolExecutor.coercedTextOf(args['goal'])?.trim();
+      return goal === undefined || goal === '' ? [] : [goal];
     }
     if (call.name === TOOL_NAMES.runWorkflow) {
       const spec: unknown = args['spec'];
@@ -301,12 +306,24 @@ export class StepToolExecutor {
       const texts: string[] = [];
       for (const step of steps) {
         if (step === null || typeof step !== 'object') continue;
-        const prompt: unknown = (step as { prompt?: unknown }).prompt;
-        if (typeof prompt === 'string' && prompt !== '') texts.push(prompt);
+        const prompt = StepToolExecutor.coercedTextOf((step as { prompt?: unknown }).prompt);
+        if (prompt !== undefined && prompt !== '') texts.push(prompt);
       }
       return texts;
     }
     return [];
+  }
+
+  /**
+   * 工具层同款字符串强转（review-r17 P1-1）：`undefined`/`null` ⇒ 无文本（不查）；
+   * 其余（字符串/数组/数字/对象）⇒ `String()` 强转——与 subagentTool/runGoalTool/
+   * workflowRunner 模板插值的实际执行文本逐字节一致。
+   * @param value 实参原值。
+   * @returns 强转文本；无实参为 undefined。
+   */
+  private static coercedTextOf(value: unknown): string | undefined {
+    if (value === undefined || value === null) return undefined;
+    return String(value);
   }
 
   /**
@@ -528,7 +545,7 @@ export class StepToolExecutor {
       // （IN_PROCESS_DERIVED_TOOL_NAMES，单一真源）统一三面——CFI（指令信道文本逐条
       // 查）/ stamp（继承标记）/ 继承源透传（各工具运行时装配，见 runGoalTool /
       // workflowRunner）。delegate 外部 worker 豁免（出内核进程，无进程内子会话可标）。
-      if (IN_PROCESS_DERIVED_TOOL_NAMES.has(call.name) && this.capflow !== undefined) {
+      if (IN_PROCESS_DERIVED_TOOL_NAMES.has(call.name)) {
         // M103/M108 指令信道完整性：派生调用的自由文本（task/goal/spec 步骤 prompts）
         // 携带本会话工具输出 verbatim 片段 ⇒ boundary laundering，enforce 拒 / shadow
         // 留证。逐条查，首条命中即拒（可选端口方法——第三方实现省略时零行为）。
