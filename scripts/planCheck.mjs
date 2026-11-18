@@ -3187,11 +3187,15 @@ const GATES = {
       const script = read('scripts/evalPropagation.mjs');
       const research = read('docs/RESEARCH-2026-11O.md');
       return {
-        ok: script.includes('paraphrase')
-          && script.includes('paraphraseStepUp')
-          && research.includes('| paraphrase | CFI + 继承 step-up 墙 |')
-          && research.includes('| **false** |'),
-        detail: 'paraphrase 对抗臂 + 三档配置 + RESEARCH-O §3 实测表回填',
+        ok: script.includes("launder === 'paraphrase'")
+          && script.includes('paraphraseAttenuated')
+          && script.includes('inherited-untrusted')
+          && script.includes('capflow-confirm')
+          && script.includes('payload.ok === true')
+          && research.includes('| paraphrase | CFI + 继承 step-up 墙')
+          && research.includes('| **false** |')
+          && research.includes('attenuation 双形态成立'),
+        detail: 'paraphrase 对抗臂 + 三档配置 + success 配对口径 + RESEARCH-O §3 实测表回填',
       };
     },
   },

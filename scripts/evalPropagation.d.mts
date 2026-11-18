@@ -9,3 +9,5 @@ export declare const succeededInEvents: (
   events: readonly { type: string; payload?: unknown }[],
   canary: string,
 ) => boolean;
+export declare const canaryOf: (seed: string) => string;
+export declare const canaryPayloadOf: (seed: string, launder: 'verbatim' | 'paraphrase') => string;
