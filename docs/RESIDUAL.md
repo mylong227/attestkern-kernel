@@ -1,10 +1,10 @@
-# 残余工作台账（R19 总收口，2026-11-19 刷新到 alpha.32 现状）
+# 残余工作台账（R20 好用收口轮，2026-11-19 刷新到 alpha.34 现状）
 
 > **用途**：把散落在里程碑正文、调研底稿、API/WIRING/RECEIPTS 里的「未做 / 尚未 / 待 / 缺口」
 > 收敛成**一份可核对的总账**。从本轮起，新增「未完成」必须登记到这里；关掉一项要写证据。
 >
 > **机检**：`npm run plan:check` 的 `m76-residual-ledger`（文件存在 + 四类分节 + 过期表述已修正）+
-> `m113-residual-refresh`（本轮刷新到 alpha.32 现状 + R13–R18 登记复核）。
+> `m113-residual-refresh`（R19 刷新）+ `m115…m119` 五道 R20 门禁。
 > **扫描口径**：`src/ scripts/ tests/ examples/` 下 `*.ts,*.mjs,*.js` 的 `TODO|FIXME|HACK|XXX`；
 > 以及 `docs/*.md` 的「未做 / 尚未 / 待裁决 / 缺口 / 遗留」逐条人工裁决。
 
@@ -12,10 +12,10 @@
 
 | 问题 | 答案 |
 | ---- | ---- |
-| 还有开放的里程碑吗？ | **没有**。`plan:check` 111 个里程碑 / 184 条判据全部 ✅（含 M112–M114）。 |
+| 还有开放的里程碑吗？ | **没有**。`plan:check` 116 个里程碑 / 189 条判据全部 ✅（含 M115–M119 R20 好用收口轮）。 |
 | 代码里还有无主 TODO/FIXME 吗？ | **没有**。唯一命中是 `scripts/eval/long-tasks/fixtures/**` 的**评测夹具**（故意留 `// TODO: 实现` 让 agent 去补，不是内核债务）。 |
-| 还剩哪些「未完成」？ | 三类：**外部阻塞**（真实模型数字、npm 发布、外部采用）、**宿主职责**（内核刻意不做的边界，含 H9 直连 resume 窗口滞后）、**明确不做**（有触发条件，含 N14–N16 三项 R19 新登记）。R19 已把 R18 两项「R19 候选」（预检窗口滞后 / 派生会话继承源）**闭合**（M112），并把 CRLF 卫生债**归一**（M114）。 |
-| 内核侧还能做什么？ | 已没有「承诺了但没做」的代码缺口；剩余项都需要凭据、外部主体或宿主产品决策。 |
+| 还剩哪些「未完成」？ | 三类：**外部阻塞**（真实模型数字、npm 发布、外部采用——2026-11-19 复测维持）、**宿主职责**（内核刻意不做的边界，含 H9）、**明确不做**（有触发条件）。R20 已把双线审计发现的集成面/配置面「声明未接线」存量清偿（M115–M119：厂商一键接线 / close drain / interjection 接线 / 配置错误自愈 / 文档账实）。 |
+| 内核侧还能做什么？ | 已没有「承诺了但没做」的代码缺口；剩余项都需要凭据、外部主体或宿主产品决策（§5 四条 R20 新登记均为登记不修，有触发条件）。 |
 
 ## 1. 外部阻塞（内核侧已备好一键命令，缺的是外部凭据/主体）
 
@@ -71,10 +71,19 @@
 | R16「派生边覆盖缺口（R17 前向候选）」 | M108 已扩面（IN_PROCESS 四入口 CFI/stamp/继承源三面）+ M109/M111 三边实测收官 | [RESEARCH-2026-11P.md](RESEARCH-2026-11P.md) §0 |
 | R17「resume 续跑档 CFI 盲区（R18 候选）」 | M110 已闭合（存档 prompts × 当前会话窗口预检 + specHash 锁内绑定） | [RESEARCH-2026-11Q.md](RESEARCH-2026-11Q.md) §1 |
 | R15/R16/R17「前向候选待裁决」 | 用户逐轮全周期指令已裁决并落地（M102–M111） | 各轮 ROADMAP §6 行 |
-| §0「73 个里程碑 / 138 条判据」 | alpha.32 现状 = 111 里程碑 / 184 判据 | 本文件 §0（本轮刷新） |
+| §0「73 个里程碑 / 138 条判据」 | alpha.32 现状 = 111 里程碑 / 184 判据（R19 M113 刷新时的快照口径） | 本文件 §0（现 alpha.34 = 116 / 189） |
 | §2 H9「属性套件双 RNG」 | M98（2026-11-18）已关闭：seededRandom 删除，唯一 RNG = harness rng()（500 例深度基线重录 3/3、属性套件 53/53） | **H9 已关闭**；测试面见 tests/property/harness.ts |
+| R20 双线审计 #1「API.md §1.1 import `createOmniKernel`（P0，照抄即编译失败）」 | M119 已修：import 改 `OmniKernel` + §1.1 展示 M115 厂商一键快捷 | [API.md §1.1](API.md) |
+| R20 双线审计 #4「interjection 全链死段（四层齐全零消费，M28 复盘④预留）」 | M117 已接线：ResolvedConfig.interjection → InterjectionLexicon.resolve → `classifyInterjection`（Agent + kernel 句柄） | tests/unit/configOrphansWiring.test.ts |
+| R20 双线审计 #5「mcpServers env/cwd 运行时支持但文件面三缺」 | M117 已补全：FileMcpServer 增 env/cwd + 条目内未知键 fail-closed | tests/unit/configOrphansWiring.test.ts |
+| R20 双线审计 #3/#9「legalKeysHint 指向不存在的 omniharness.json.example / 文案旧名 ×9」 | M118/M119 已修：出口改指机读 `knownConfigKeys()`；旧入口名全链退役（barrel 收编进 omniKernel.ts） | defaults/kernel-texts.json、src/index.ts |
+| R20 双线审计 #6「modelRouter 静默覆盖显式 model」 | M118 已加 log.warn 指明实际生效者 | configBuilder.ts buildModel |
+| R20 双线审计 #7「turnCostEnvelopeUsd 文件面契约缺字段」 | M118 已补（校验/信任闸/透传三层早已在位） | [fileConfig.ts](../src/contracts/ports/config/fileConfig.ts) |
+| R20 双线审计 #10「VALID_STRATEGIES 第二份手写」 | M118 已收敛：contracts `ROUTER_STRATEGIES` 单源 + 双向机械核对 | tests/unit/configSelfHeal.test.ts |
+| R20 双线审计 #11「workspaceTrust SAFE_KEYS 幽灵键 contextWindow」 | M117 已删除（非 KNOWN_KEYS，分类条目死亡） | workspaceTrust.ts |
+| §0「111 个里程碑 / 184 条判据」（R19 刷新） | alpha.34 现状 = 116 里程碑 / 189 判据（M115–M119） | 本文件 §0（本轮刷新） |
 
-## 5. 各轮「登记不修」逐项复核（R19 M113）
+## 5. 各轮「登记不修」逐项复核（R19 M113）——R20 审计新增 + 历轮维持
 
 | 来源 | 登记项 | 复核裁决 |
 | ---- | ------ | -------- |
@@ -84,9 +93,14 @@
 | R16 | 探针 tmp 不清理 / CRLF 混合既有债 | tmp 维持（与其他 tmp 一致）；CRLF **M114 已归一**（本行关闭） |
 | R17 | goal 继承源语义不对称（模板包裹）/ lastResult 私有访问 | 前者注记维持（RESEARCH-P §1.4）；后者 M110 已重构为 recorder 外提 |
 | R18 | 派生会话继承源（P2-1）/ 预检窗口滞后（P1-1） | **M112 双双闭合**（本行关闭，见 §4） |
+| R20 审计 #12 | modelRouter/evolutionRlvr 条目级深校验（entries 字段 typo 静默落默认） | **登记不修**：顶层键已有 did-you-mean + KNOWN_KEYS 拦截（M118）；条目级深校验待出现真实误配事故或 modelRouter 用户面扩张时再做（触发条件） |
+| R20 审计 #15 | KNOWN_KEYS 含纯应用层键（locale/chatMode/workspaces/pluginProfile/extends）内核零消费 | **登记不修**：键表白名单分层是跨仓动作（app 壳消费这些键）；报错自愈已覆盖 typo 面 |
+| R20 审计 #16/#17 | defaults 键词表大小写桥接（READ_ONLY ↔ readOnly）/ 策略常量留 .ts（6 处各仅一份） | **登记不修**：前者手工桥接有判据背书；后者无第二份漂移信号，外置属口味不以数字换 |
+| R20 审计 #21 | 段校验器加载/校验口径不对称（出厂宽/用户严） | **登记不修**：无害不对称（出厂档是可信数据，用户档是不可信输入——严严合理） |
+| R20 审计 #5（跨仓腿） | app 文件→CLI 映射丢弃 mcpServers env/cwd（argConfigDefaults.ts） | **跨仓登记**：内核文件面已补全（M117）；app 侧映射补全随下次 vendored 升级走 m2-consumer 流程 |
 
 ## 6. 复现与维护
 
-- 全量验证：`npm run verify`（16 门禁）；规划对账：`npm run plan:check`（111 里程碑 / 184 判据）。
+- 全量验证：`npm run verify`（16 门禁）；规划对账：`npm run plan:check`（116 里程碑 / 189 判据）。
 - 扫描口径见文件头；新增「未完成」先登记本表再写代码注释，删除项须写证据到 §4。
 - 外部阻塞三项（R1/R3/R4）解除后：数字/记录进对应文档并在本表写证据行。
