@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { KernelSentinel } from './kernelSentinel.ts';
 import { AuditTimelineHtml } from '../receipts/auditTimelineHtml.ts';
 import type { AuditBundleExportOptions, OmniKernelCloseOptions } from './omniKernelTypes.ts';
+import type { InterjectionDecision } from '../core/steering/interjectionClassifier.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
@@ -141,6 +142,19 @@ export class OmniKernel {
   /** 取消在跑回合（缺省全部会话）。 */
   public cancel(reason: 'user' | 'timeout' | 'shutdown' = 'user', sessionId?: string): void {
     this.agent.cancelCurrentRun(reason, sessionId);
+  }
+
+  /**
+   * 插话相关性判定（M117）：一条新消息与某会话当前话题是否相关（词表来自
+   * `omniharness.json` 的 interjection 段——出厂词表逐键覆盖）。宿主拿判定结果
+   * 自决「并入当前任务 vs 新任务」：相关消息可经 `kernel.agent.steering.enqueue`
+   * 在步边界注入当前回合。
+   * @param sessionId 会话 id（取该会话事件流作话题上下文）。
+   * @param text 新消息文本。
+   * @returns 判定结果（related / reason / score）；会话无事件时 undefined。
+   */
+  public classifyInterjection(sessionId: string, text: string): Promise<InterjectionDecision | undefined> {
+    return this.agent.classifyInterjection(sessionId, text);
   }
 
   /**

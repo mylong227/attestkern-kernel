@@ -9,6 +9,8 @@ import { ToolExposurePlanner } from './toolExposurePlanner.ts';
 import { SessionInjector } from './sessionInjector.ts';
 import { AgentSessionRuntime } from './agentSessionRuntime.ts';
 import { SteeringQueue } from './steering/steeringQueue.ts';
+import { InterjectionClassifier, type InterjectionDecision } from './steering/interjectionClassifier.ts';
+import { InterjectionLexicon } from './steering/interjectionLexicon.ts';
 import { TurnRunner } from './turnRunner.ts';
 import type { TurnOutcome } from './turnRunner.ts';
 import { CheckpointManager } from './checkpointManager.ts';
@@ -117,6 +119,11 @@ export class Agent implements AgentPort {
   private readonly capflowInheritedTask: string | undefined;
   /** 回合收尾协作者（R7 上帝类收口）：缓存读数/守卫、落盘反登记、进化闭环、失败留痕。 */
   private readonly finalizer: AgentTurnFinalizer;
+  /**
+   * 插话判定词表（M117 配置孤儿清偿）：`omniharness.json` 的 interjection 段首次有运行时
+   * 消费者——出厂词表（defaults/interjection.json）+ 配置逐键覆盖解析成唯一实例。
+   */
+  private readonly interjectionLexicon: InterjectionLexicon;
 
   public constructor(
     /** 运行时组合根：提供模型、工具、审批、沙箱、存储、事件总线等全部依赖。 */
@@ -172,6 +179,9 @@ export class Agent implements AgentPort {
         ledger,
       );
     }
+    // M117 配置孤儿清偿：interjection 段解析成唯一词表实例（缺省纯出厂词表，行为不变）；
+    // 消费点 = classifyInterjection（宿主拿判定结果自决「并入 vs 新任务」，内核不自动改道）。
+    this.interjectionLexicon = InterjectionLexicon.resolve(runtime.config.interjection);
     // R7 上帝类收口：回合收尾横切面（缓存读数/守卫、落盘反登记、进化闭环、失败留痕）
     // 收进独立协作者——Agent 只保留编排。
     this.finalizer = new AgentTurnFinalizer({
@@ -203,6 +213,33 @@ export class Agent implements AgentPort {
    */
   public runningSessionIds(): string[] {
     return this.sessions.ids();
+  }
+
+  /**
+   * 插话相关性判定（M117 配置孤儿清偿）：一条新消息与某会话当前话题是否相关。
+   *
+   * 词表 = 构造期从 `ResolvedConfig.interjection` 解析的唯一实例（出厂词表 + `omniharness.json`
+   * 逐键覆盖）；话题上下文 = 该会话事件流的最近对话文本。宿主拿判定结果自决
+   * 「并入当前任务（steering 入队） vs 新任务（另起会话）」——内核只提供判定能力，
+   * 不在主循环里自动改道（编排语义属宿主，RESEARCH-S §4 诚实边界）。
+   * @param sessionId 会话 id（取该会话事件流作话题上下文）。
+   * @param text 新消息文本。
+   * @returns 判定结果；会话无事件（无话题上下文）时 undefined。
+   */
+  public async classifyInterjection(sessionId: string, text: string): Promise<InterjectionDecision | undefined> {
+    const events = await this.sessions.eventsOf(sessionId);
+    if (events.length === 0) {
+      return undefined;
+    }
+    return InterjectionClassifier.classify(
+      text,
+      InterjectionClassifier.contextOf(
+        events,
+        this.interjectionLexicon.contextMessages,
+        this.interjectionLexicon,
+      ),
+      this.interjectionLexicon,
+    );
   }
 
   /**

@@ -16,8 +16,14 @@ import { RetrievalContextSupply } from '../../src/kernel/context/retrievalContex
 const SESSIONS = 8;
 const STEPS = 25;
 const DOCS_PER_SESSION = 50;
-/** 单次供给的 p95 上界（BM25 本地查询，热稳态应远低于此）。 */
-const P95_LIMIT_MS = 50;
+/**
+ * 单次供给的 p95 上界（BM25 本地查询，热稳态应远低于此）。
+ *
+ * 2026-11-19（R20/M117）以 test(infra) 余量放宽 50 → 150：全量 verify 并行负载下实测两次
+ * 假红（72.19ms，已重试一轮仍红）、单独复跑全绿——与 R15 长测试放宽同一处置，隔离断言
+ * 本体不变；单机稳态真实值 ~0.2ms，150ms 仍把「无界延迟」钉死。
+ */
+const P95_LIMIT_MS = 150;
 /** 总墙钟上界（8 并发 × 25 步 ≈ 200 次供给，并发下 < 10s 宽松护栏）。 */
 const WALL_LIMIT_MS = 10_000;
 

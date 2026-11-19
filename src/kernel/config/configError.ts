@@ -45,6 +45,18 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
 
 /** 配置严格校验错误（fail-closed：任何未知 key / 类型 / 枚举越界都抛此错误，拒绝含糊吞掉）。 */
 export class ConfigError extends OmniError {
+  /** mcpServers 条目允许的键全集（M117：条目内未知键 fail-closed——typo 被静默忽略最危险）。 */
+  private static readonly MCP_SERVER_KEYS: ReadonlySet<string> = new Set([
+    'name',
+    'command',
+    'args',
+    'env',
+    'cwd',
+    'url',
+    'headers',
+    'auth',
+  ]);
+
   public constructor(message: string) {
     super(ErrorCode.CONFIG_ERROR, KernelTexts.get('configError.constructor.text.1', { arg0: String(message) }));
   }
@@ -69,6 +81,31 @@ export class ConfigError extends OmniError {
       const record = server as Record<string, unknown>;
       if (typeof record.name !== 'string') {
         throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.3', { arg0: String(index) }));
+      }
+      // M117 文件面补全：条目内未知键 fail-closed（顶层有 KNOWN_KEYS 拦截，条目内此前没有）。
+      for (const key of Object.keys(record)) {
+        if (!ConfigError.MCP_SERVER_KEYS.has(key)) {
+          throw new ConfigError(
+            KernelTexts.get('configError.validateMcpServers.error.8', {
+              arg0: String(index),
+              arg1: String(key),
+              arg2: [...ConfigError.MCP_SERVER_KEYS].join(' / '),
+            }),
+          );
+        }
+      }
+      // M117 文件面补全：env / cwd 与运行时 McpServerConfig 同形（连接器早已消费）。
+      if (
+        record.env !== undefined &&
+        (typeof record.env !== 'object' ||
+          record.env === null ||
+          Array.isArray(record.env) ||
+          Object.values(record.env as Record<string, unknown>).some((value) => typeof value !== 'string'))
+      ) {
+        throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.9', { arg0: String(index) }));
+      }
+      if (record.cwd !== undefined && (typeof record.cwd !== 'string' || record.cwd === '')) {
+        throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.10', { arg0: String(index) }));
       }
       // 二形态 fail-closed：stdio 给 command，远端给 http/https url；二者恰好其一。
       const hasCommand = typeof record.command === 'string';

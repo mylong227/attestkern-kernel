@@ -195,7 +195,8 @@ const SAFE_KEYS: ReadonlySet<string> = new Set([
   'reasoning',
   'storageAdapter',
   'maxSteps',
-  'contextWindow',
+  // 2026-11-19（M117 配置孤儿清偿）：`contextWindow` 幽灵键删除——非 KNOWN_KEYS，
+  // 文件层先拒绝，本分类条目死亡（分类全覆盖判据按 knownConfigKeys 逐键核对，本键永不入集）。
   'locale',
   // 聊天模式（Web UI 偏好，2026-10-31）：只影响「任务中再发消息怎么处理」，不触碰权限/沙箱，
   // 属只读语义键；未信任工作区也允许应用，避免切换项目后设置被静默忽略。

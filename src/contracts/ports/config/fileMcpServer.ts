@@ -12,6 +12,13 @@ export interface FileMcpServer {
   /** 本地子进程命令（stdio 形态必填；url 形态可省略）。 */
   readonly command?: string;
   readonly args?: readonly string[];
+  /**
+   * 本地子进程的额外环境变量（M117 文件面补全：连接器早已消费——此前「声明-校验-接线」
+   * 三缺，用户写了静默失效）。
+   */
+  readonly env?: Record<string, string>;
+  /** 本地子进程的工作目录（M117 文件面补全；缺省继承宿主进程 cwd）。 */
+  readonly cwd?: string;
   /** 远端服务器地址（http/https；stdio 形态可省略）。 */
   readonly url?: string;
   /** 额外请求头（远端形态）。 */

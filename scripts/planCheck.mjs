@@ -3376,7 +3376,7 @@ const GATES = {
           && kernel.includes('classifyInterjection')
           && fileMcp.includes('env')
           && fileMcp.includes('cwd')
-          && validator.includes('mcpServer.unknownKey')
+          && validator.includes('validateMcpServers.error.8')
           && !trust.includes("'contextWindow'")
           && unit.includes('m117-config-orphans'),
         detail: '判定器接线（配置词表生效）+ embed 透出 + 文件面补全 + 未知键 fail-closed + 幽灵键零残留 + 判据测试',
