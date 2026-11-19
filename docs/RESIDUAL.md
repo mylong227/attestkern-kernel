@@ -1,4 +1,4 @@
-# 残余工作台账（R20 好用收口轮，2026-11-19 刷新到 alpha.34 现状）
+# 残余工作台账（R21 性能升级轮，2026-11-20 刷新到 alpha.35 现状）
 
 > **用途**：把散落在里程碑正文、调研底稿、API/WIRING/RECEIPTS 里的「未做 / 尚未 / 待 / 缺口」
 > 收敛成**一份可核对的总账**。从本轮起，新增「未完成」必须登记到这里；关掉一项要写证据。
@@ -12,16 +12,16 @@
 
 | 问题 | 答案 |
 | ---- | ---- |
-| 还有开放的里程碑吗？ | **没有**。`plan:check` 116 个里程碑 / 189 条判据全部 ✅（含 M115–M119 R20 好用收口轮）。 |
+| 还有开放的里程碑吗？ | **没有**。`plan:check` 120 个里程碑 / 193 条判据全部 ✅（含 M120–M123 R21 性能升级轮）。 |
 | 代码里还有无主 TODO/FIXME 吗？ | **没有**。唯一命中是 `scripts/eval/long-tasks/fixtures/**` 的**评测夹具**（故意留 `// TODO: 实现` 让 agent 去补，不是内核债务）。 |
-| 还剩哪些「未完成」？ | 三类：**外部阻塞**（真实模型数字、npm 发布、外部采用——2026-11-19 复测维持）、**宿主职责**（内核刻意不做的边界，含 H9）、**明确不做**（有触发条件）。R20 已把双线审计发现的集成面/配置面「声明未接线」存量清偿（M115–M119：厂商一键接线 / close drain / interjection 接线 / 配置错误自愈 / 文档账实）。 |
-| 内核侧还能做什么？ | 已没有「承诺了但没做」的代码缺口；剩余项都需要凭据、外部主体或宿主产品决策（§5 四条 R20 新登记均为登记不修，有触发条件）。 |
+| 还剩哪些「未完成」？ | 三类：**外部阻塞**（真实模型数字、npm 发布、外部采用——2026-11-19 复测维持）、**宿主职责**（内核刻意不做的边界，含 H9）、**明确不做**（有触发条件）。R21 已把实测驱动的热路径线性劣化收口（M120 三处全史扫描有界化——CTA 增量 30µs vs 3042µs）+ 检索复核哨兵收敛（M121，163ms→<5ms）+ hybrid 冷启动降档（M122，6.06s→降档即时）+ 活文档符号对账机检（M123，「文档说 X 代码是 Y」变门禁）。 |
+| 内核侧还能做什么？ | 已没有「承诺了但没做」的代码缺口；剩余项都需要凭据、外部主体或宿主产品决策（§5 登记不修均有触发条件，R21 复核全部维持原判）。 |
 
 ## 1. 外部阻塞（内核侧已备好一键命令，缺的是外部凭据/主体）
 
 | ID | 事项 | 现状 | 解除条件 / 命令 | 证据 |
 | -- | ---- | ---- | --------------- | ---- |
-| R1 | 检索对照**真实模型**数字回填 | 缺省池四组 1.000 已回填（2026-11-14，flash 20 case）；**区分度池（M97 hard 档 baseline 0.8 < 1.000）质量结论待真实模型跑**。2026-11-19 复测：`DEEPSEEK_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` 全 UNSET（真实档按设计 fail-closed） | `DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --pool discriminating --out .tmp/eval-deepseek-discriminating.json`，数字进 RESEARCH-L §5 | [RESEARCH-2026-11G.md §7.3](RESEARCH-2026-11G.md)、[evalInject.mjs](../scripts/evalInject.mjs) |
+| R1 | 检索对照**真实模型**数字回填 | 缺省池四组 1.000 已回填（2026-11-14，flash 20 case）；**区分度池（M97 hard 档 baseline 0.8 < 1.000）质量结论待真实模型跑**。2026-11-19 复测：`DEEPSEEK_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` 全 UNSET（真实档按设计 fail-closed；R21 起点复测同值） | `DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --pool discriminating --out .tmp/eval-deepseek-discriminating.json`，数字进 RESEARCH-L §5 | [RESEARCH-2026-11G.md §7.3](RESEARCH-2026-11G.md)、[evalInject.mjs](../scripts/evalInject.mjs) |
 | R3 | `npm publish --tag alpha` | 发布「就绪」但未执行。2026-11-19 复测：`npm whoami` 仍 401（token 失效或无 `@omniharness` scope 发布权限）；`publish:check` 前置自检就绪 | 签发有 `@omniharness` scope publish 权限的 npm token → `npm run publish:check` 转绿 → 按 [RELEASE.md](RELEASE.md) §1–§2 发布 | [ROADMAP.md §7](ROADMAP.md)、[RELEASE.md](RELEASE.md) |
 | R4 | D90（2027-02-01）≥1 个外部安装/使用反馈 | 0（尚未发布到 npm——依赖 R3） | 发布 + 外部消费者实际安装/开 issue | [ROADMAP.md §2](ROADMAP.md) |
 
@@ -58,7 +58,7 @@
 | N11 | 第二套 CLI / Web / TUI | 内核不做体验层；应用需要时在宿主实现（示例已证明对接形状） |
 | N12 | 新增顶层导出 / 自动发布流水线 | 公开面先回到 ≤55 再谈；发布先有 ≥2 次人工记录且事故为 0 |
 | N13 | 事件日志逐条上链 | 回执是动作推论层；执行证书已用事件 Merkle 根绑定 |
-| N14 | OTEL GenAI span 投影 | 2026-11 仍 Development/RC 过渡（三次登记再列后）；触发 = semconv 到 RC——绑定未稳定规范 = 漂移债（[RESEARCH-2026-11Q.md](RESEARCH-2026-11Q.md) §0） |
+| N14 | OTEL GenAI span 投影 | 2026-11-20 R21 复查仍 **Development**（63 个 gen_ai 属性无一进 RC；v1.42.0 起迁入独立 GenAI semconv 仓用 Weaver 管理——[opentelemetry.io/docs/specs/semconv/gen-ai](https://opentelemetry.io/docs/specs/semconv/gen-ai)）；触发 = semconv 到 RC |
 | N15 | INFUSE IPI 基准引入 | 基准不是机制；内核 eval 面已自成体系（trace/propagation/inject）；触发 = 需要外部基准对标时（[RESEARCH-2026-11P.md](RESEARCH-2026-11P.md) §0） |
 | N16 | 解释器级 per-value provenance（PLLM/QLLM 双解释器） | 内核模型中立不持有模型；R16 起 kernel 侧确定性子集已闭环（M103/M105/M108/M110/M112）；完整消除属宿主模型编排层（[RESEARCH-2026-11O.md](RESEARCH-2026-11O.md) §2 诚实边界） |
 
@@ -83,6 +83,10 @@
 | R20 双线审计 #11「workspaceTrust SAFE_KEYS 幽灵键 contextWindow」 | M117 已删除（非 KNOWN_KEYS，分类条目死亡） | workspaceTrust.ts |
 | §0「111 个里程碑 / 184 条判据」（R19 刷新） | alpha.34 现状 = 116 里程碑 / 189 判据（M115–M119） | 本文件 §0（本轮刷新） |
 
+| R21 性能审计 #1「每工具步全史扫描三连线性劣化（600 步 warm 15.1ms/步 vs 150 步 7.7ms/步）」 | M120 已收口：collectToolResults 逆序早停 + CTA 污点增量折叠（ContextTaintAccumulator，折叠语义单源）+ recentOutputsOf 逆序早停——探针实测 CTA 3042µs/批 → 30µs/批、recentOutputsOf 4µs/次 | [RESEARCH-2026-11T.md](RESEARCH-2026-11T.md) §1、scripts/bench/stepScanProbe.mjs |
+| R21 性能审计 #2「TTL 复核哨兵不收敛（安静仓库 163ms/次白付全树 walk）」 | M121 已收口：stat 复核命中写空哨兵 + 10×TTL 周期硬核验（hardVerifyState 对账防丢事件） | tests/unit/ttlSentinelConverge.test.ts |
+| R21 性能审计 #3「hybrid 首查内联冷等 6.06s」 | M122 已收口：两处 hybrid/LSP 消费点切 stale-while-revalidate 降档（BM25 同型，首查诚实降档 + 后台恢复） | tests/unit/hybridColdDegrade.test.ts |
+| R21 文档审计 #4/#5「七处文档漂移 + 符号-文档对账零门禁」 | M123 已收口：docCountsCheck 扩展（符号对账 + 退役名黑名单 + WIRING 行数容差）+ 七处漂移逐条清偿 | scripts/docCountsCheck.mjs、tests 由 doc:check 门禁承载 |
 ## 5. 各轮「登记不修」逐项复核（R19 M113）——R20 审计新增 + 历轮维持
 
 | 来源 | 登记项 | 复核裁决 |
@@ -97,10 +101,10 @@
 | R20 审计 #15 | KNOWN_KEYS 含纯应用层键（locale/chatMode/workspaces/pluginProfile/extends）内核零消费 | **登记不修**：键表白名单分层是跨仓动作（app 壳消费这些键）；报错自愈已覆盖 typo 面 |
 | R20 审计 #16/#17 | defaults 键词表大小写桥接（READ_ONLY ↔ readOnly）/ 策略常量留 .ts（6 处各仅一份） | **登记不修**：前者手工桥接有判据背书；后者无第二份漂移信号，外置属口味不以数字换 |
 | R20 审计 #21 | 段校验器加载/校验口径不对称（出厂宽/用户严） | **登记不修**：无害不对称（出厂档是可信数据，用户档是不可信输入——严严合理） |
-| R20 审计 #5（跨仓腿） | app 文件→CLI 映射丢弃 mcpServers env/cwd（argConfigDefaults.ts） | **跨仓登记**：内核文件面已补全（M117）；app 侧映射补全随下次 vendored 升级走 m2-consumer 流程 |
+| R20 审计 #5（跨仓腿） | app 文件→CLI 映射丢弃 mcpServers env/cwd（argConfigDefaults.ts） | **已闭环（2026-11-20）**：app e3514fe 补全映射 + tests/configSectionWiring.test.ts 判据（vendored alpha.34 契约就位后并行会话兑现） |
 
 ## 6. 复现与维护
 
-- 全量验证：`npm run verify`（16 门禁）；规划对账：`npm run plan:check`（116 里程碑 / 189 判据）。
+- 全量验证：`npm run verify`（16 门禁）；规划对账：`npm run plan:check`（120 里程碑 / 193 判据）。
 - 扫描口径见文件头；新增「未完成」先登记本表再写代码注释，删除项须写证据到 §4。
 - 外部阻塞三项（R1/R3/R4）解除后：数字/记录进对应文档并在本表写证据行。
