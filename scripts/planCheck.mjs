@@ -3352,8 +3352,8 @@ const GATES = {
       return {
         ok: kernel.includes('drainRunningTurns')
           && kernel.includes('runningSessionIds')
-          && kernel.includes('kernelClosed')
-          && texts.includes('omniKernel.closed.error')
+          && kernel.includes('guardClosed')
+          && texts.includes('omniKernel.closed.error.1')
           && unit.includes('m116-close-drain'),
         detail: 'drain 有界等待 + closed 守卫 + fail-closed 文案 + 判据测试',
       };

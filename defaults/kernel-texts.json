@@ -1306,6 +1306,7 @@
   "omniKernel.certificate.error.1": "createOmniKernel: 执行证书需要回执签名器（receipts 开启且未设 sign:false）——",
   "omniKernel.certificate.error.2": "未签名证书无法证明来源，故不产出",
   "omniKernel.certificate.error.3": "createOmniKernel: 会话 {arg0} 没有事件，无法签发执行证书",
+  "omniKernel.closed.error.1": "内核已关闭（close 已调用）——不能再发起 runTask/resume/fork；请重建内核实例（OmniKernel.create）",
   "omniKernel.exportAuditBundle.error.1": "createOmniKernel: 审计包需要回执签名器（receipts 开启且未设 sign:false）",
   "omniKernel.exportAuditBundle.error.2": "createOmniKernel: exportAuditBundle 需要至少一个 sessionId",
   "omniKernel.exportAuditBundle.error.3": "createOmniKernel: 会话 {arg0} 没有事件，无法打包",

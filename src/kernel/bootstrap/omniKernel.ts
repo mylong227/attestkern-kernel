@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { KernelSentinel } from './kernelSentinel.ts';
 import { AuditTimelineHtml } from '../receipts/auditTimelineHtml.ts';
-import type { AuditBundleExportOptions } from './omniKernelTypes.ts';
+import type { AuditBundleExportOptions, OmniKernelCloseOptions } from './omniKernelTypes.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
@@ -106,6 +106,7 @@ export class OmniKernel {
     files?: readonly FileAttachment[],
     sessionId?: string,
   ): Promise<AgentResult> {
+    this.guardClosed();
     const result = await this.agent.runTask(prompt, images, files, sessionId);
     await this.issueCertificate(result.sessionId);
     return result;
@@ -118,6 +119,7 @@ export class OmniKernel {
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
+    this.guardClosed();
     const result = await this.agent.resume(sessionId, prompt, images, files);
     await this.issueCertificate(result.sessionId);
     return result;
@@ -130,6 +132,7 @@ export class OmniKernel {
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
+    this.guardClosed();
     const result = await this.agent.fork(sourceSessionId, prompt, images, files);
     await this.issueCertificate(result.sessionId);
     return result;
@@ -557,12 +560,6 @@ export class OmniKernel {
   }
 
   /**
-   * 收尾（幂等）：取消在跑回合 → 关 MCP 连接 → 落完回执 → 冲刷事件 → 关工作台。
-   *
-   * 顺序理由：先断外部输入（取消），再断远端工具（MCP），最后才关事件出口——
-   * 反过来的话，取消/工具结果会落在已经关闭的 SSE 上。
-   */
-  /**
    * 内核哨兵（M55）：一次调用产出六分区机读健康报告（fail-soft——探测失败 degraded + 问题码，
    * 绝不静默也不崩诊断本身）。嵌入者可直接打日志或喂给监控。
    * @returns 机读健康报告（含人读 summary）。
@@ -606,17 +603,61 @@ export class OmniKernel {
     return this.sentinel.report();
   }
 
-  public close(): Promise<void> {
-    this.closed ??= this.closeOnce();
+  /**
+   * 收尾（幂等）：取消在跑回合 → **drain（有界等待回合收尾，M116）** → 关 MCP 连接 →
+   * 落完回执 → 冲刷事件 → 关工作台。
+   *
+   * 顺序理由：先断外部输入（取消），再等在跑回合把尾部事件/回执落完——此前 cancel 后
+   * 立即关出口，`await close(); process.exit()` 会截断尾部持久化；然后才断远端工具（MCP），
+   * 最后才关事件出口——反过来的话，取消/工具结果会落在已经关闭的 SSE 上。
+   * drain 是**有界等待**（缺省 10s，`drainTimeoutMs` 可调）：超时落 warn 继续收口，
+   * 挂死回合由工具看门狗兜底——close 的契约是「尽力收尾」，不是「无限等」。
+   * @param options 收口选项（drain 上限；缺省 10,000ms）。
+   * @returns 全部资源释放完成。
+   */
+  public close(options: OmniKernelCloseOptions = {}): Promise<void> {
+    this.closed ??= this.closeOnce(options);
     return this.closed;
+  }
+
+  /** drain 有界等待缺省上限（毫秒）：挂死回合的兜底是工具看门狗，close 不做第二套长等待。 */
+  private static readonly DRAIN_TIMEOUT_MS_DEFAULT = 10_000;
+
+  /** drain 轮询间隔（毫秒）：取消收尾是异步协作式，轮询 runningSessionIds 清空即可。 */
+  private static readonly DRAIN_POLL_MS = 50;
+
+  /**
+   * drain：等在跑回合收尾（有界，M116）。cancel 信号到回合真正收尾之间有一段异步松绑期，
+   * 此前的 close 在松绑完成前就 flush/关出口，尾部持久化会被截断。
+   * @param timeoutMs 等待上限（毫秒）；超时落 warn 并继续收口（不无限等）。
+   * @returns 全部在跑会话已收尾（或超时放弃）。
+   */
+  private async drainRunningTurns(timeoutMs: number): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    while (this.agent.runningSessionIds().length > 0) {
+      if (Date.now() >= deadline) {
+        log.warn('embed.close.drain_timeout', { sessions: this.agent.runningSessionIds().length });
+        return;
+      }
+      await new Promise<void>((resolve) => setTimeout(resolve, OmniKernel.DRAIN_POLL_MS));
+    }
+  }
+
+  /** closed 后拒绝新回合（M116）：报错点名「内核已关闭」与重建出口，不落半初始化回合。 */
+  private guardClosed(): void {
+    if (this.closed !== undefined) {
+      throw new Error(KernelTexts.get('omniKernel.closed.error.1'));
+    }
   }
 
   /**
    * close 的实际动作（只执行一次）。
+   * @param options 收口选项（drain 上限）。
    * @returns 全部资源释放完成。
    */
-  private async closeOnce(): Promise<void> {
+  private async closeOnce(options: OmniKernelCloseOptions): Promise<void> {
     this.agent.cancelCurrentRun('shutdown');
+    await this.drainRunningTurns(options.drainTimeoutMs ?? OmniKernel.DRAIN_TIMEOUT_MS_DEFAULT);
     try {
       this.mcp?.bridge.close();
     } catch (error) {
