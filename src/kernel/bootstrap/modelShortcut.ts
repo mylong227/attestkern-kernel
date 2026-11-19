@@ -1,0 +1,94 @@
+import { providerPresets } from '../config/providerPresets.ts';
+import { modelAdapterRegistry } from '../adapters/model/modelAdapterRegistry.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
+import type { ModelPort } from '../../contracts/ports/model/model.ts';
+import type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
+
+/** 快捷串解析的中间结果（厂商预设 + 生效模型名）。 */
+interface ShortcutTarget {
+  readonly preset: ProviderPresetConfig;
+  readonly modelId: string;
+}
+
+/**
+ * 厂商一键接线解析器（M115，R20 好用收口轮）。
+ *
+ * `OmniKernel.create({ model: 'deepseek' })` / `{ model: 'deepseek:deepseek-v4-flash' }`：
+ * 字符串快捷 = 「厂商预设 id（可选 `:模型名` 覆盖）」，解析链全部复用既有单一真源——
+ * 预设数据 `defaults/providers.json`（{@link providerPresets} 单例，应用 UI/CLI 同源）、
+ * 适配器构造 `modelAdapterRegistry`（唯一允许 `new` 各适配器的表）、
+ * 凭据 env 命名 `<厂商 id 大写>_API_KEY`（`DEEPSEEK_API_KEY` 等业界惯例）。
+ *
+ * 自定义网关 / 完整适配器参数仍走 `ModelPort` 直接构造——快捷串只覆盖
+ * 「预设 + env 凭据」主流形状，不承载 `requestTimeoutMs` 等细粒度选项
+ * （那是端口构造器的职责，见 RESEARCH-2026-11S §4 诚实边界）。
+ */
+export class ModelShortcutResolver {
+  private constructor() {}
+
+  /**
+   * 把 `model` 快捷串解析为模型端口。
+   * @param shortcut `'厂商id'` 或 `'厂商id:模型名'`（模型名可含冒号，如 ollama 的 `qwen3:8b`——按**第一个**冒号切分）。
+   * @param overrides 厂商预设覆盖（`omniharness.json` 的 `providerPresets` 同形；同 id 整条替换，新 id 追加）。
+   * @returns 就绪的模型端口（未发起任何网络请求——连通性由首次调用时判）。
+   * @throws Error 未知厂商（列出可用 id）/ 需钥厂商缺 env（点名环境变量）/ 快捷串为空。
+   */
+  public static resolve(shortcut: string, overrides?: readonly ProviderPresetConfig[]): ModelPort {
+    const target = ModelShortcutResolver.targetOf(shortcut, overrides);
+    const spec = modelAdapterRegistry.get(target.preset.adapter);
+    if (spec === undefined) {
+      throw new Error(
+        KernelTexts.get('modelShortcut.resolve.error.4', { arg0: String(target.preset.adapter), arg1: String(target.preset.id) }),
+      );
+    }
+    return spec.create({
+      baseUrl: target.preset.baseUrl,
+      model: target.modelId,
+      ...(target.preset.needsKey ? { apiKey: ModelShortcutResolver.apiKeyOf(target.preset) } : {}),
+    });
+  }
+
+  /**
+   * 切分快捷串并查预设：`'deepseek'` → 预设缺省模型；`'deepseek:x'` → 覆盖模型。
+   * @param shortcut 原始快捷串。
+   * @param overrides 厂商预设覆盖（可缺省）。
+   * @returns 命中的预设与生效模型名。
+   * @throws Error 快捷串为空 / 未知厂商（报错列出全部可用 id）。
+   */
+  private static targetOf(shortcut: string, overrides?: readonly ProviderPresetConfig[]): ShortcutTarget {
+    if (shortcut.trim() === '') {
+      throw new Error(KernelTexts.get('modelShortcut.resolve.error.3'));
+    }
+    const sep = shortcut.indexOf(':');
+    const providerId = sep === -1 ? shortcut : shortcut.slice(0, sep);
+    const modelOverride = sep === -1 ? undefined : shortcut.slice(sep + 1);
+    const preset = providerPresets.byId(providerId, overrides);
+    if (preset === undefined) {
+      throw new Error(
+        KernelTexts.get('modelShortcut.resolve.error.1', {
+          arg0: providerId,
+          arg1: providerPresets.resolve(overrides).map((entry) => entry.id).join(' / '),
+        }),
+      );
+    }
+    return {
+      preset,
+      modelId: modelOverride !== undefined && modelOverride !== '' ? modelOverride : preset.defaultModel,
+    };
+  }
+
+  /**
+   * 解析需钥厂商的凭据：env `<厂商 id 大写>_API_KEY`（缺 Key fail-closed，点名变量名）。
+   * @param preset 命中的厂商预设。
+   * @returns env 中的 API 密钥。
+   * @throws Error 环境变量未设置或为空。
+   */
+  private static apiKeyOf(preset: ProviderPresetConfig): string {
+    const envName = `${preset.id.toUpperCase()}_API_KEY`;
+    const value = process.env[envName];
+    if (typeof value !== 'string' || value === '') {
+      throw new Error(KernelTexts.get('modelShortcut.resolve.error.2', { arg0: envName, arg1: preset.id }));
+    }
+    return value;
+  }
+}

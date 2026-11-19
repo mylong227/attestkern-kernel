@@ -1,5 +1,6 @@
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
+import type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
@@ -180,8 +181,17 @@ export interface OmniKernelTelemetryOptions {
 export interface OmniKernelInput {
   /** 工作区根（缺省 `process.cwd()`；工具工作区 + 沙箱白名单根）。 */
   readonly workspaceRoot?: string | undefined;
-  /** 模型端口（缺省 `MockModel`；真实宿主必须显式给）。 */
-  readonly model?: ModelPort | undefined;
+  /**
+   * 模型端口（缺省 `MockModel`；真实宿主必须显式给）。
+   *
+   * M115 起接受**字符串快捷**：`'厂商id'`（预设缺省模型）或 `'厂商id:模型名'`（覆盖模型，
+   * 模型名可含冒号——按第一个冒号切分）。解析链：`defaults/providers.json` 预设 →
+   * env `<厂商id大写>_API_KEY`（需钥厂商缺 env 即 fail-closed 报错点名）→
+   * `modelAdapterRegistry` 构造。自定义网关 / 细粒度参数仍传 `ModelPort` 实例。
+   */
+  readonly model?: ModelPort | string | undefined;
+  /** 厂商预设覆盖（`omniharness.json` 的 `providerPresets` 同形；同 id 整条替换，新 id 追加）。 */
+  readonly providerPresets?: readonly ProviderPresetConfig[] | undefined;
   /** 存储端口（缺省 `JsonlStorage`，落在 `<workspace>/.omniharness/sessions`）。 */
   readonly storage?: StoragePort | undefined;
   /** 审批端口（缺省 `DenyApproval`，fail-closed）。 */

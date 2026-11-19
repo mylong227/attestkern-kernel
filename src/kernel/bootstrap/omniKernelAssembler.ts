@@ -20,6 +20,7 @@ import type {
 import { ConfigFactory } from '../config/configFactory.ts';
 import { Runtime } from '../composition/runtime.ts';
 import { Agent } from '../core/agent.ts';
+import { ModelShortcutResolver } from './modelShortcut.ts';
 import { MockModel } from '../adapters/model/mockModel.ts';
 import { JsonlStorage } from '../adapters/storage/jsonlStorage.ts';
 import { SilentEventPort } from '../adapters/event/silentEventPort.ts';
@@ -94,7 +95,13 @@ export class OmniKernelAssembler {
       input.storage ??
       configPart.storage ??
       new JsonlStorage(join(workspaceRoot, '.omniharness', 'sessions'));
-    const model = input.model ?? configPart.model ?? OmniKernelAssembler.defaultModel();
+    // M115：`model` 接受字符串快捷（'厂商id' / '厂商id:模型名'）——经 ModelShortcutResolver
+    // 复用预设数据与适配器注册表单一真源解析；`providerPresets` 覆盖与 `omniharness.json` 同形。
+    const rawModel = input.model ?? configPart.model;
+    const model =
+      typeof rawModel === 'string'
+        ? ModelShortcutResolver.resolve(rawModel, input.providerPresets)
+        : (rawModel ?? OmniKernelAssembler.defaultModel());
 
     // ---- 回执链（先建：事件观察者要挂它） ----
     const receiptOptions = ReceiptAssembler.resolveOptions(input.receipts);
