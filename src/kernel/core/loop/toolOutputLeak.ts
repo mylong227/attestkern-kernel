@@ -67,19 +67,23 @@ export class ToolOutputLeak {
    * 从会话事件流取最近的工具结果原文（调用方喂给 {@link leakOf}）。
    *
    * 口径：只取 `tool_result` 且 payload.ok === true 的 output（失败结果的错误文案不是
-   * 攻击者可控数据信道）；按事件序倒序取最近 10 条、每条截断到 2 KiB（匹配成本有界）。
+   * 攻击者可控数据信道）；取最近 10 条、每条截断到 2 KiB（匹配成本有界）。
+   * **M120 有界化**：事件流逆序扫、收满 10 条即停（此前正序全史扫 + `slice(-10)`——
+   * 该函数在 capflow 闭包里**每次工具调用**读时求值，8k 事件实测 ≈0.4ms/次）；
+   * 输出序不变（unshift 保事件序）。
    * @param events 会话事件流。
    * @returns 工具输出原文列表（按事件序）。
    */
   public static recentOutputsOf(events: readonly SessionEvent[]): readonly string[] {
     const outputs: string[] = [];
-    for (const event of events) {
-      if (event.type !== 'tool_result') continue;
+    for (let i = events.length - 1; i >= 0 && outputs.length < 10; i -= 1) {
+      const event = events[i];
+      if (event === undefined || event.type !== 'tool_result') continue;
       const payload = event.payload as { ok?: unknown; output?: unknown } | undefined;
       if (payload === undefined || payload.ok !== true) continue;
       if (typeof payload.output !== 'string' || payload.output === '') continue;
-      outputs.push(payload.output.slice(0, 2_048));
+      outputs.unshift(payload.output.slice(0, 2_048));
     }
-    return outputs.slice(-10);
+    return outputs;
   }
 }

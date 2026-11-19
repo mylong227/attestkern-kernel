@@ -17,7 +17,6 @@ import { StepToolExecutor } from './stepToolExecutor.ts';
 import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { LoopResultObservation } from './loop/loopGuard.ts';
-import { ToolCallPairs } from './toolCallPairs.ts';
 import { CancelledError } from './loop/cancelledError.ts';
 import { ModelRequestHash } from './modelRequestHash.ts';
 import { log } from '../util/logger.ts';
@@ -130,12 +129,14 @@ export class StepRunner {
    *
    * 为什么不改 `StepToolExecutor.run` 的返回值：工具结果在**执行时**已由执行器记录，
    * 这里只做一次「按 callId 对齐」的尾部扫描——不侵入审批/沙箱/钩子那条链路，
-   * 也不改变执行器「记录即配对」的既有不变量。索引建成后只在结果序列上逆序走，
-   * 收满 `calls.length` 条即停；索引本身是一次 O(事件数) 扫描（与旧实现的**最坏**复杂度同阶，
-   * 每步本就有多次同阶全量读，见 `AppendOnlyEventLog.snapshot` 的说明）。
+   * 也不改变执行器「记录即配对」的既有不变量。**M120 有界化**：不再全量建
+   * {@link ToolCallPairs} 索引（8k 事件实测 ≈3ms/步、随回合长度线性劣化），改为
+   * 事件流**逆序直扫**、命中本步 callId 即收、收满 `calls.length` 条即停——
+   * 结果语义逐位一致（原实现的 `results()` 保留全部结果事件、逆序取每 callId 首条；
+   * ok/output 归一口径照 `ToolResultEntry` 镜像）。
    *
-   * 2026-11-08 审计 P2：配对索引改由 {@link ToolCallPairs} 统一提供（此前是四处手写副本之一）。
-   * 本方法保留自己的语义——**整段历史**、按事件**逆序**取、只认本步 callId、首条命中即止；
+   * 2026-11-08 审计 P2 的配对收敛在其余三处消费点保持；本方法保留自己的语义——
+   * **整段历史**、按事件**逆序**取、只认本步 callId、首条命中即止；
    * 名字来自本步调用表（不是事件里的名字），缺省 `'?'`。
    *
    * @param calls 本步的模型工具调用。
@@ -144,19 +145,20 @@ export class StepRunner {
   private collectToolResults(calls: readonly ToolCall[]): LoopResultObservation[] {
     if (calls.length === 0) return [];
     const names = new Map(calls.map((call) => [call.id, call.name]));
-    const events = ToolCallPairs.of(this.deps.recorder.allEvents()).results();
+    const events = this.deps.recorder.allEvents();
     const seen = new Set<string>();
     const results: LoopResultObservation[] = [];
     for (let i = events.length - 1; i >= 0 && results.length < calls.length; i -= 1) {
       const event = events[i];
-      if (event === undefined) continue;
-      const callId = event.callId;
+      if (event === undefined || event.type !== 'tool_result') continue;
+      const payload = event.payload as { callId?: unknown; ok?: unknown; output?: unknown } | undefined;
+      const callId = typeof payload?.callId === 'string' ? payload.callId : undefined;
       if (callId === undefined || !names.has(callId) || seen.has(callId)) continue;
       seen.add(callId);
       results.push({
         name: names.get(callId) ?? '?',
-        ok: event.ok,
-        output: event.output,
+        ok: payload?.ok === true,
+        output: typeof payload?.output === 'string' ? payload.output : '',
       });
     }
     return results;

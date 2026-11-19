@@ -40,6 +40,11 @@ export class StepCtaEnforcer {
   private readonly stepUp: StepUpPort | undefined;
   private readonly signer: AgentIdentityPort | undefined;
   private taint: ContextTaint | undefined;
+  /**
+   * 会话级增量折叠器（M120）：本类随 StepToolExecutor 每回合新建、recorder 单会话单流——
+   * 每批只折新事件（此前 `ContextTaint.fromEvents(全史)` 每批重建，8k 事件实测 ≈3ms/批）。
+   */
+  private readonly taintAccumulator = ContextTaint.accumulator();
   /** 本步每个调用的 CTA 信封（并发工具调用必须按 callId 隔离，不能只留最后一条）。 */
   private readonly attestations = new Map<string, TaintAttestation>();
 
@@ -54,12 +59,12 @@ export class StepCtaEnforcer {
   }
 
   /**
-   * 每批工具执行前从事件流派生污点（`off` 档零成本）。
+   * 每批工具执行前从事件流增量折叠污点（M120；`off` 档零成本，事件流收缩由累积器全量重折）。
    * @param events 会话事件（按发生序）。
    * @returns 无返回值。
    */
   public prepare(events: readonly SessionEvent[]): void {
-    this.taint = this.mode === 'off' ? undefined : ContextTaint.fromEvents(events);
+    this.taint = this.mode === 'off' ? undefined : this.taintAccumulator.apply(events);
     this.attestations.clear();
   }
 

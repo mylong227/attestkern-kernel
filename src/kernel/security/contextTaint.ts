@@ -42,33 +42,28 @@ export class ContextTaint {
    * @returns 新实例（不复用，避免跨会话泄漏）。
    */
   public static fromEvents(events: readonly SessionEvent[]): ContextTaint {
-    const taint = new ContextTaint();
-    const names = new Map<string, string>();
-    for (const event of events) {
-      if (event.type === 'tool_call') {
-        const payload = event.payload as { callId?: unknown; name?: unknown };
-        if (typeof payload.callId === 'string' && typeof payload.name === 'string') {
-          names.set(payload.callId, payload.name);
-        }
-        continue;
-      }
-      if (event.type === 'system') {
-        const payload = event.payload as { content?: unknown };
-        if (typeof payload.content === 'string') taint.systemParts.push(payload.content);
-        continue;
-      }
-      if (event.type !== 'tool_result') continue;
-      const payload = event.payload as {
-        callId?: unknown;
-        ok?: unknown;
-        output?: unknown;
-      };
-      if (payload.ok !== true || typeof payload.output !== 'string') continue;
-      const name = typeof payload.callId === 'string' ? names.get(payload.callId) : undefined;
-      if (name === undefined) continue;
-      taint.observe(payload.output, ToolOutputTrust.fromToolName(name));
-    }
-    return taint;
+    return ContextTaint.accumulator().apply(events);
+  }
+
+  /**
+   * 会话级**增量**折叠器工厂（M120：全史重建 → 只折新事件）。
+   *
+   * 每工具步全史重建在长回合下线性劣化（实测 8k 事件 ≈3ms/步）；折叠是 append-only 纯函数，
+   * 持有游标后每批只折新事件即可逐位等价。事件流收缩（M86 回滚）⇒ 全量重折（保守方向）。
+   * 折叠语义**单源**：{@link fromEvents} 与增量路径共用同一 fold 实现。
+   * @returns 就绪的累积器（内部污点实例从 TRUSTED_ONLY 起步）。
+   */
+  public static accumulator(): ContextTaintAccumulator {
+    return new ContextTaintAccumulator(new ContextTaint(), () => new ContextTaint());
+  }
+
+  /**
+   * 摄入一段系统提示内容（事件流 `system` 事件的折叠入口）。
+   * @param content 系统提示文本（原样入 systemParts——与折叠语义逐字一致，不过滤）。
+   * @returns 无返回值。
+   */
+  public observeSystem(content: string): void {
+    this.systemParts.push(content);
   }
 
   /** 当前污点级。 */
@@ -145,6 +140,75 @@ export class ContextTaint {
     const current = ContextTaint.LEVEL_ORDER.indexOf(this.levelValue);
     const incoming = ContextTaint.LEVEL_ORDER.indexOf(next);
     if (incoming > current) this.levelValue = next;
+  }
+}
+
+/**
+ * 会话级污点增量累积器（M120）。
+ *
+ * 折叠语义与 {@link ContextTaint.fromEvents} **同一实现**（fromEvents = 新累积器全量路径）：
+ * `tool_call` 记名 → `system` 入 systemParts → `tool_result` 按 `ToolOutputTrust` 分级 observe。
+ * 持有游标后每批只折新事件；事件流收缩（M86 回滚写墓碑 + 截断重放）⇒ 全量重折——
+ * 保守方向，结果与全史重建恒等。
+ */
+export class ContextTaintAccumulator {
+  /** callId → 工具名（结果侧分级查这个名字；跨批次累积）。 */
+  private readonly names = new Map<string, string>();
+  /** 当前污点状态（收缩重置时整体换新）。 */
+  private taint: ContextTaint;
+  /** 已折事件数（= 下一批的起始下标）。 */
+  private cursor = 0;
+
+  /**
+   * @param initial 初始污点实例（由 {@link ContextTaint.accumulator} 私有构造注入——
+   *   污点类构造器私有，外部拿不到裸实例，本类是唯一消费方）。
+   * @param fresh 收缩重置用的污点工厂（同上）。
+   */
+  public constructor(
+    initial: ContextTaint,
+    private readonly fresh: () => ContextTaint,
+  ) {
+    this.taint = initial;
+  }
+
+  /**
+   * 折叠事件流的新增尾部（幂等于游标：重复喂同一前缀零成本）。
+   * @param events 会话事件（按发生序，恒为全量流）。
+   * @returns 当前污点状态（内部实例——调用方只读消费，勿跨会话复用）。
+   */
+  public apply(events: readonly SessionEvent[]): ContextTaint {
+    if (events.length < this.cursor) {
+      this.taint = this.fresh();
+      this.names.clear();
+      this.cursor = 0;
+    }
+    for (; this.cursor < events.length; this.cursor += 1) {
+      const event = events[this.cursor];
+      if (event === undefined) continue;
+      if (event.type === 'tool_call') {
+        const payload = event.payload as { callId?: unknown; name?: unknown };
+        if (typeof payload.callId === 'string' && typeof payload.name === 'string') {
+          this.names.set(payload.callId, payload.name);
+        }
+        continue;
+      }
+      if (event.type === 'system') {
+        const payload = event.payload as { content?: unknown };
+        if (typeof payload.content === 'string') this.taint.observeSystem(payload.content);
+        continue;
+      }
+      if (event.type !== 'tool_result') continue;
+      const payload = event.payload as {
+        callId?: unknown;
+        ok?: unknown;
+        output?: unknown;
+      };
+      if (payload.ok !== true || typeof payload.output !== 'string') continue;
+      const name = typeof payload.callId === 'string' ? this.names.get(payload.callId) : undefined;
+      if (name === undefined) continue;
+      this.taint.observe(payload.output, ToolOutputTrust.fromToolName(name));
+    }
+    return this.taint;
   }
 }
 
