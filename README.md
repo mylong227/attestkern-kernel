@@ -96,7 +96,7 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
   `SilentEventPort`、`AutoApproval`、`DenyApproval`、`RuleApproval`、`PassthroughSandbox`、`PolicySandbox`
 - **回执/审计（顶层核心）**：`ReceiptChain`、`verifyAuditPack`、`JoseReceiptSigner`
 - **子路径**：`OmniKernel` / 选项 / 句柄类型经 `@omniharness/kernel/embed`；
-  `payloadHashOf` / `GENESIS_HASH` / `jcs` 等完整面经 `@omniharness/kernel/receipts`；
+  `ReceiptChain.hashOf` / `ReceiptChain.GENESIS` / `Jcs` 等完整面经 `@omniharness/kernel/receipts`；
   6 个内置演示工具经 `@omniharness/kernel/tools`；浏览器投影经 `@omniharness/kernel/workbench-view`；
   MCP 服务端/客户端装配经 `@omniharness/kernel/mcp`；AG-UI HTTP/SSE 适配经 `@omniharness/kernel/agui`；
   宿主维护（会话保留 / 临时产物清扫）经 `@omniharness/kernel/maintenance`；

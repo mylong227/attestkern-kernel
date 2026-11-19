@@ -18,7 +18,7 @@ import { OmniKernel } from '@omniharness/kernel';  // 顶层：稳定面（60 �
 import type { OmniKernelInput } from '@omniharness/kernel/embed'; // 完整选项/句柄类型（同一实现的类型面）
 import { ... } from '@omniharness/kernel/workbench';     // 工作台服务器（宿主进程，依赖 node:http）
 import { ... } from '@omniharness/kernel/workbench-view'; // 纯投影（浏览器安全，零 node:）
-import { ... } from '@omniharness/kernel/receipts';      // 回执链完整面（含 jcs / TrustStore / ReceiptChain.hashOf）
+import { ... } from '@omniharness/kernel/receipts';      // 回执链完整面（含 Jcs / TrustStore / ReceiptChain.hashOf）
 import { ... } from '@omniharness/kernel/sandbox';       // OS 级沙箱族 + 能力探测表
 import { ... } from '@omniharness/kernel/governance';    // 出处出证（ProvenanceIssuer）
 import { ... } from '@omniharness/kernel/mcp';           // MCP 服务端装配（HTTP + stdio runner）

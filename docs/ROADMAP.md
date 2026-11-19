@@ -156,7 +156,7 @@
 | M120 每工具步扫描有界化（collectToolResults 逆序早停 / CTA 污点增量折叠 / recentOutputsOf 逆序——600 步会话线性劣化 2× 收口，R21 性能轮） | ✅ done | 5 h | m120-step-scan-bounded |
 | M121 检索复核哨兵收敛（stat 复核命中写空哨兵 + 10×TTL 周期硬核验——安静仓库 revalidate 163ms → <5ms） | ✅ done | 3 h | m121-ttl-sentinel-converge |
 | M122 hybrid 冷启动降档（首查不等冷建 + 后台恢复——BM25 同型，首查 6.06s → 降档即时） | ✅ done | 3 h | m122-hybrid-cold-degrade |
-| M123 活文档符号对账机检（docCountsCheck 扩展：符号-文档对账 + 退役名黑名单 + WIRING 行数容差）+ 七处漂移清偿 | ⏳ open | 5 h | m123-docs-symbol-audit |
+| M123 活文档符号对账机检（docCountsCheck 扩展：符号-文档对账 + 退役名黑名单 + WIRING 行数容差）+ 七处漂移清偿 | ✅ done | 5 h | m123-docs-symbol-audit |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |
 | M84 预算策略（p95×1.2 + pilot；k=2：60K 62.7K tokens/solved 全越线、96K 81.3K 1/4 越线） | ✅ done | 8 h | m84-budget-policy |
@@ -815,7 +815,7 @@ frontmatter，而不是只认本仓的 `name/description/tags/resources/exclusiv
 | 工作项 | 内容 |
 | ------ | ---- |
 | DurableJsonlAppender | 尾行修复+tombstone / `flush:true` fsync / 进程内队列 + `mutate()` 串行读改写 / read 三分类（ENOENT=空，其它=上抛）/ `maxEntries` fail-closed 校验 |
-| 迁移-回执链 | `receiptChain.ts`、`authorizationLedger.ts` 走 Appender；adopt 撕裂尾行报 `LEDGER_TORN_TAIL` 并提供 tombstone 恢复 |
+| 迁移-回执链 | `receiptChain.ts`、`authorizationLedger.ts` 走 Appender；adopt 撕裂尾行经 tombstone `kind:"torn"` 修复 + `adopt` 校验红灯（M121 终态注记：`LEDGER_TORN_TAIL` 问题码未实现，真实机制即此） |
 | 迁移-遥测/账本族 | `jsonlRuntimeTelemetry` 尾行修复；`processRewardStore`/`workflowMemoryStore`/`failureReflectionStore`/`fileScratchpad` 改走 `mutate()` |
 | PathLock | 抽 `WorkflowRunLock` 模式为共享类；晋升台账 `emit()` 与 `applyPromotion` 持锁；`workflowRunner.resume()` 锁内重读 replay |
 | 记忆族 | `fileLongTermMemory` 载入形状守卫；`memoryExtractor` 单条隔离 + 游标必然推进 |
@@ -1328,7 +1328,7 @@ headless 示例只经公开入口。
 | `m14-execution-certificate` | auto | 执行证书：Merkle 完整性/包含证明/回执绑定/签名复核 + 研究底稿 | `src/kernel/receipts/executionCertificate.ts` + `tests/contract/executionCertificate.test.ts` |
 | `m15-execution-graph` | auto | 执行图谱系：节点证书/委派锚定/单根无环/图签名 | `src/kernel/receipts/executionGraph.ts` + `tests/contract/executionGraph.test.ts` |
 | `m16-audit-bundle` | auto | 审计包：事件证书/回执链/执行图/整包签名一次复核 + CLI | `src/kernel/receipts/auditBundle.ts` + `tests/contract/auditBundle.test.ts` |
-| `m17-runtime-audit-bundle` | auto | 运行时闭环：`kernel.exportAuditBundle` 产出 bundle/trust/digest，第三方 CLI 可复核 | `src/kernel/bootstrap/createOmniKernel.ts` + `tests/contract/embedOneCall.test.ts` |
+| `m17-runtime-audit-bundle` | auto | 运行时闭环：`kernel.exportAuditBundle` 产出 bundle/trust/digest，第三方 CLI 可复核 | `src/kernel/bootstrap/omniKernel.ts` + `tests/contract/embedOneCall.test.ts` |
 | `m18-selective-disclosure` | auto | 选择性披露：子集事件 + 包含证明 + 必需前缀可离线复核，未选事件不出包 | `src/kernel/receipts/disclosurePack.ts` + `tests/contract/disclosurePack.test.ts` |
 | `m19-loop-resilience` | auto | 核心循环韧性：重试/熔断默认开 + 步级恢复 + 过载降级装配 + 毒工具反馈 + 工具看门狗 + LoopGuard/Scheduler/RetryingModel 回归网 | `src/kernel/core/turnRunner.ts` + `src/kernel/core/stepToolExecutor.ts` + `tests/unit/agentLoopAudit.test.ts` + `tests/unit/loopResilience.test.ts` |
 | `m20-audit-delivery` | auto | 审计交付编码：gzip / scrypt+AES-256-GCM 口令加密 / 分片 manifest + 运行时与 CLI 接通 + 传输级篡改与口令错误 fail-closed | `src/kernel/receipts/auditDelivery.ts` + `tests/contract/auditDelivery.test.ts` + `scripts/verifyBundle.mjs` |

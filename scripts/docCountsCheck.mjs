@@ -43,6 +43,65 @@ const LAYER_TOLERANCE_K = 0.2;
 /** 必须出现在 BOUNDARY 目录表里的三层。 */
 const REQUIRED_LAYERS = ['src/contracts', 'src/kernel', 'src/protocols'];
 
+// ---------------------------------------------------------------------------
+// 符号-文档对账（M123，RESEARCH-T #5）：活文档里的反引号标识符必须能在 src 找到——
+// 「文档说 X 代码是 Y」从人工抽查变门禁。R21 前盘点实测 458 个标识符候选零误报口径；
+// 白名单只收 env 变量名 / scripts 侧符号 / 外部标识 / 大写缩写词。
+// ---------------------------------------------------------------------------
+
+/** 参与符号对账的**活文档**（ROADMAP 与 PLAN、RESEARCH 两个系列是历史记录区，不扫——历史表述合法保留）。 */
+const ACTIVE_DOCS = [
+  'README.md',
+  'docs/ARCHITECTURE.md',
+  'docs/BOUNDARY.md',
+  'docs/WIRING.md',
+  'docs/RECEIPTS.md',
+  'docs/STANDARDS.md',
+  'docs/DELEGATION.md',
+  'docs/EFFECTS.md',
+  'docs/CTA.md',
+  'docs/AAT.md',
+  'docs/MATH.md',
+  'docs/MCP-TASKS.md',
+  'docs/MEMORY-GOVERNANCE.md',
+  'docs/API.md',
+  'docs/RELEASE.md',
+];
+
+/** 退役符号黑名单（出现即红）：拦 R20「旧入口名全链退役后活文档漏改」全类复发。
+ * 豁免 `createOmniKernel.ts`（文件名的历史事实引用——WIRING lineBias 注记记录的是哪个 barrel 被收编）。 */
+const RETIRED_NAMES = [/createOmniKernel(?!\.ts)/g];
+
+/** 反引号 span 模式与 span 内标识符模式（剥围栏代码块后只取行内 code span）。 */
+const INLINE_SPAN = /`[^`\n]*`/g;
+/** 标识符 = 完整 token（前不接标识符字符、后不接小写/数字/下划线——camelCase 复合词中段不误报）。 */
+const IDENTIFIER_IN_SPAN = /(?<![A-Za-z0-9_])[A-Z][A-Za-z0-9_]{3,}(?![a-z0-9_])/g;
+
+/** 符号对账白名单：env 变量名 / scripts 侧符号 / 外部标识 / 大写缩写词（逐条复核过）。 */
+const DOC_SYMBOL_WHITELIST = new Set([
+  'AAT', 'AGUI', 'AGENTS', 'AG_UI', 'ANSWER', 'API_VERSION', 'ARCHITECTURE', 'ASCII', 'ASSERT',
+  'BKDR', 'BM25', 'BOUNDARY', 'BUG', 'CHANGELOG', 'CLI', 'CONFIG', 'CPP', 'CPU', 'CR', 'CRLF',
+  'CSP', 'CTA', 'DELTA', 'DPAPI', 'DPI', 'E2E', 'EOF', 'EPIPE', 'ENV', 'ESM', 'EIGEN', 'ERR',
+  'FAIL', 'GIF', 'GZIP', 'HEX', 'HTTP', 'HTTPS', 'IETF', 'INFUSE', 'JSON', 'JSONL', 'JCS',
+  'JWT', 'KB', 'LF', 'LLM', 'LRU', 'MATH', 'MAX', 'MCP', 'MEM', 'MIME', 'MIN', 'MSVC', 'NULL',
+  'OAuth', 'OKHTTP', 'OMNIHARNESS', 'OMNI_CONTEXT_WINDOW', 'OMNI_LOG_LEVEL', 'OMNI_RERANK',
+  'OMNI_REPO_MAP_TTL_MS', 'OMNI_SANDBOX_STRICT', 'OMNI_SERVE_TOKEN', 'OMNI_MODEL_REQUEST_TIMEOUT_MS',
+  'OMNI_APP_REPO', 'OTEL', 'PATH', 'PDF', 'PNG', 'PR', 'RAG', 'RFC', 'RRF', 'SCITT', 'SDK',
+  'SEON', 'SHA', 'SSE', 'SSRF', 'STDIN', 'STDOUT', 'TLDR', 'TLS', 'TODO', 'TS', 'TUI', 'UCB',
+  'UCB1', 'UI', 'URL', 'UTF', 'UUID', 'WASM', 'WIMSE', 'XML', 'YAML', 'Zod', 'ZZZZ',
+  // 历史记录区符号（迁移记录里「已删除」的如实记名——BOUNDARY §迁移记录 A2A 段）。
+  'TaskHandler', 'A2aServerPort', 'A2aClientPort',
+  // 跨仓契约 env / 外部标识（BOUNDARY 跨仓契约段——app 仓侧变量）。
+  'OMNI_APP_ROOT', 'OMNI_CROSS_REPO_REQUIRED', 'OMNI_APP_CONTRACT_REQUIRED', 'APP_REPO_TOKEN',
+  // 文档名 / npm 错误码（MEMORY-GOVERNANCE 引台账名 / RELEASE 引 npm publish 错误码）。
+  'RESIDUAL', 'E404',
+]);
+
+/** WIRING 零入边处置表行：`| \`src/...\` | N |`（行数列允许 ±5 容差核对）。 */
+const WIRING_ROW = /^\|\s*`(src\/[^`]+)`\s*\|\s*(\d+)\s*\|/gm;
+/** WIRING 行数容差（行；文档行数声明与实测的「约」边界）。 */
+const WIRING_ROW_TOLERANCE = 5;
+
 export class DocCountsCheck {
   /** 纯静态类：禁止实例化。 */
   constructor() {
@@ -176,6 +235,73 @@ export class DocCountsCheck {
   }
 
   /**
+   * 符号-文档对账（M123）：活文档反引号标识符逐一要求 src 提及 + 退役名黑名单。
+   *
+   * 围栏代码块先剥离（示例代码里 import 路径/包名不参与对账）；行内 span 提取
+   * `[A-Z][A-Za-z0-9_]{3,}` 标识符，白名单外逐一在 src 全文里找。
+   *
+   * @param {string} root 项目根。
+   * @returns {string[]} 问题列表（空 = 通过）。
+   */
+  static auditSymbols(root) {
+    const problems = [];
+    const srcDir = join(root, 'src');
+    if (!existsSync(srcDir)) return problems;
+    const srcBlob = [...SourceGraph.walkSources(srcDir, {
+      extensions: ['.ts'],
+      skipDeclarationFiles: false,
+      sorted: true,
+    })].map((path) => readFileSync(path, 'utf8')).join('\n');
+    for (const doc of ACTIVE_DOCS) {
+      const docPath = join(root, doc);
+      if (!existsSync(docPath)) continue;
+      const text = readFileSync(docPath, 'utf8');
+      for (const retired of RETIRED_NAMES) {
+        if ((text.match(retired) ?? []).length > 0) {
+          problems.push(`${doc} 出现退役符号「${String(retired)}」（RETIRED_NAMES 黑名单）——旧入口名全链退役后活文档漏改`);
+        }
+      }
+      const withoutFences = text.replace(/```[\s\S]*?```/g, '');
+      const identifiers = new Set();
+      for (const span of withoutFences.match(INLINE_SPAN) ?? []) {
+        for (const identifier of span.match(IDENTIFIER_IN_SPAN) ?? []) identifiers.add(identifier);
+      }
+      for (const identifier of identifiers) {
+        if (DOC_SYMBOL_WHITELIST.has(identifier)) continue;
+        if (!srcBlob.includes(identifier)) {
+          problems.push(`${doc} 引用符号「${identifier}」在 src 零命中（幽灵符号——改真名、删除或进 DOC_SYMBOL_WHITELIST）`);
+        }
+      }
+    }
+    return problems;
+  }
+
+  /**
+   * WIRING 零入边处置表行数核对（M123）：行数列 ±5 容差（防「路径在、数字过期」）。
+   * @param {string} root 项目根。
+   * @returns {string[]} 问题列表（空 = 通过）。
+   */
+  static auditWiringRows(root) {
+    const problems = [];
+    const wiringPath = join(root, 'docs', 'WIRING.md');
+    if (!existsSync(wiringPath)) return problems;
+    const text = readFileSync(wiringPath, 'utf8');
+    for (const match of text.matchAll(WIRING_ROW)) {
+      const declared = Number.parseInt(match[2], 10);
+      const sourcePath = join(root, match[1]);
+      if (!existsSync(sourcePath)) continue;
+      const actual = DocCountsCheck.physicalLines(readFileSync(sourcePath, 'utf8'));
+      if (Math.abs(actual - declared) > WIRING_ROW_TOLERANCE) {
+        problems.push(
+          `docs/WIRING.md 处置表 \`${match[1]}\` 声称 ${String(declared)} 行：实测 ${String(actual)} 行` +
+            `（允许 ±${String(WIRING_ROW_TOLERANCE)}）`,
+        );
+      }
+    }
+    return problems;
+  }
+
+  /**
    * 对账 README + BOUNDARY 声明与实测计数。
    *
    * @param {string} root 项目根。
@@ -230,6 +356,10 @@ export class DocCountsCheck {
         }
       }
     }
+
+    // M123 符号-文档对账 + WIRING 行数容差（「文档说 X 代码是 Y」从抽查变门禁）。
+    problems.push(...DocCountsCheck.auditSymbols(root));
+    problems.push(...DocCountsCheck.auditWiringRows(root));
 
     return { ok: problems.length === 0, actual, claims, problems };
   }

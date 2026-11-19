@@ -29,12 +29,12 @@
 两套数字并列，**不混用**：
 
 - `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：20,528 行，保留给 `m4-unreachable-lines` 对照（2026-11-19 随 R20 增量更新）；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,560 行，`wiring:check` 的预算 ≤ 12,000 行；1,231 行固定偏差（口径：totalFiles 计数对齐；2026-11-19 随 R20 增量——M115 厂商一键接线解析器 + M119 收编 createOmniKernel barrel 后回落 1）；。
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,560 行，`wiring:check` 的预算 ≤ 12,000 行；1,231 行固定偏差（口径：totalFiles 计数对齐；2026-11-19 随 R20 增量——M115 厂商一键接线解析器 + M119 收编 createOmniKernel.ts barrel 后回落 1）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
 5,017 行；2026-11-08 复测 14 文件 / 3,280 行；同日 AG-UI 提升为 `./agui` 后
-**5 文件 / 1,461 行**）。M11 顶层新增 `createOmniKernel` 后可达面
+**5 文件 / 1,461 行**）。M11 顶层新增 `OmniKernel.create` 后可达面
 **152,692 行**（2026-11-10 实测；顶层从此可达工作台/MCP/回执/遥测整棵）；`embed` 只承载类型面，
 不引入新的死代码（少量变化来自同期错误目录重排与回执/执行证书接线，零入边已逐条落账）。
 
@@ -42,7 +42,7 @@
 
 1. 零入边只由 `src` 内导入边计算——测试文件不算导入者，所以「零入边」的准确读法是
    **「src 内零入边」**，不排除它有独立判据；
-2. `package.json` 已无 `./*` 通配；显式 `exports` 里 324 条深路径**不承诺兼容**，
+2. `package.json` 已无 `./*` 通配；显式 `exports` 341 条导出目标（M123 实测 package.json keys）**不承诺兼容**，
    因此「不可达」只相对**显式入口 / curated 子路径**有意义；
 3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（偏差数 = 文件总数，见 §1 头条），
    阈值按同一口径标定，跨工具比较时需减 1/文件；
@@ -50,12 +50,12 @@
 
 ---
 
-## 2. 公开入口可达性（2026-11-10 复测：6 文件 / 1,670 行不可达；基线数字见 §1）
+## 2. 公开入口可达性（2026-11-20 口径：unreachableLines 20,528 / 全入口口径 2,560 行不可达；详见 §1）
 
 | 入口 | 可达行 | 结论 |
 | ---- | ------ | ---- |
 | `.` | 125,726 | ✅ |
-| `./embed` | 125,339 | ✅（类型面：同一 `createOmniKernel` 的选项/句柄声明） |
+| `./embed` | 125,339 | ✅（类型面：同一 `OmniKernel.create` 的选项/句柄声明） |
 | `./tools` | 9,781 | ✅ |
 | `./receipts` | 7,675 | ✅ |
 | `./sandbox` | 6,156 | ✅ |
@@ -78,13 +78,13 @@
 
 | 路径 | 行数 | 处置 | 依据 |
 | ---- | ---- | ---- | ---- |
-| `src/protocols/mcp/mcpAuthFlow.ts` | 210 | **内部保留（交互式 OAuth 回环流程）** | 配置里的 `auth` 已由 `McpAuthProvider` 消费成 Authorization 头（M10）；浏览器授权码流仍需宿主显式跑 `mcp auth`，内核不自动开回调 |
+| `src/protocols/mcp/mcpAuthFlow.ts` | 212 | **内部保留（交互式 OAuth 回环流程）** | 配置里的 `auth` 已由 `McpAuthProvider` 消费成 Authorization 头（M10）；浏览器授权码流仍需宿主显式跑 `mcp auth`，内核不自动开回调 |
 | `src/protocols/acp/index.ts` | 88 | **公开深路径（`./protocols/acp/index.js`）** | ACP 协议桶；`package.json` 已显式声明该深路径（无 curated `./acp`）。ACP 服务端由编辑器宿主直接装配，内核不自动启动；判据见 `tests/unit/acpServer.test.ts` |
 | `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | 209 | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl.resolve(import.meta.url, 'codeSandboxWorker')` 拉起；静态图看不见 `new Worker(URL)`，故零入边。判据：`tests/unit/codeInterpreter.test.ts` 真跑程序/工具桥/预算 |
 | `src/kernel/eval/budgetPolicy.ts` | 44 | **内部保留（评测预算策略，纯逻辑）** | 由 `scripts/eval/longTasksRun.mjs` 经 dist 深路径 import；不进公开面。判据：`tests/unit/budgetPolicy.test.ts` |
 | `src/kernel/eval/binomialBound.ts` | 48 | **内部保留（评测统计，纯逻辑）** | 属性测试与研究报告用的 Wilson 上界；只被测试/文档引用，不进公开面。判据：`tests/unit/binomialBound.test.ts` |
-| `src/kernel/eval/decompositionBench.ts` | 372 | **内部保留（评测基准，纯逻辑）** | 由 `scripts/eval/decompositionBench.mjs` 经 dist 深路径 import；不进公开面。判据：`tests/unit/decompositionBench.test.ts` |
-| `src/kernel/eval/longTaskAgentRunner.ts` | 209 | **内部保留（评测执行器）** | 由 `scripts/eval/longTasksRun.mjs` 经 dist 深路径动态 import；不进公开面，`eval:longtasks` 的一键入口。判据：`tests/unit/longTaskAgentRunner.test.ts` |
+| `src/kernel/eval/decompositionBench.ts` | 416 | **内部保留（评测基准，纯逻辑）** | 由 `scripts/eval/decompositionBench.mjs` 经 dist 深路径 import；不进公开面。判据：`tests/unit/decompositionBench.test.ts` |
+| `src/kernel/eval/longTaskAgentRunner.ts` | 215 | **内部保留（评测执行器）** | 由 `scripts/eval/longTasksRun.mjs` 经 dist 深路径动态 import；不进公开面，`eval:longtasks` 的一键入口。判据：`tests/unit/longTaskAgentRunner.test.ts` |
 | `src/omniError.ts` | 9 | **内部保留（兼容再导出）** | 实现已迁 `src/contracts/errors/omniError.ts`；应用经显式深路径 `@omniharness/kernel/omniError.js` 取 `OmniError`/`ErrorCode`（首个消费者在其 kernel 对接面），故不能删。顶层仍从契约层导出同一实现 |
 
 其余零入边都是**公开入口本身**（`src/index.ts`、`src/embed.ts`、`src/tools.ts`、`src/receipts.ts`、
@@ -163,7 +163,7 @@
 | 取消可协作（`AgentPort.cancelCurrentRun` 语义） | `StepToolExecutor.raceAbort` / `WorkbenchHub.cancelPending` | 主循环 + `workbench` 子路径 | `tests/contract/cancellationPropagation.test.ts` |
 | 回执尾条可复核（`AuditPacks.verify` 第三参） | `ReceiptChain.signSummary()` | `receipts` 子路径 | `tests/contract/receiptSummary.test.ts` |
 | MCP 客户端服务器（`config.mcpServers`） | `McpServersBridge` / `SdkPreferredMcpConnector` | `mcp` 子路径 | `tests/contract/mcpServersWiring.test.ts`、`tests/unit/sdkPreferredMcpConnector.test.ts`、`tests/unit/mcpAuthProvider.test.ts` |
-| 一次接入全部宿主侧能力（README 快速开始 / API §1） | `createOmniKernel` | 顶层 + `embed` 类型面（自动装配工作台 / MCP 客户端 / 可选 MCP 服务端 / 回执） | `tests/contract/embedOneCall.test.ts` |
+| 一次接入全部宿主侧能力（README 快速开始 / API §1） | `OmniKernel.create` | 顶层 + `embed` 类型面（自动装配工作台 / MCP 客户端 / 可选 MCP 服务端 / 回执） | `tests/contract/embedOneCall.test.ts` |
 | 浏览器安全投影（README「workbench-view」） | `projectSession` / `mergeEvents` | `workbench-view` 子路径 | `tests/unit/workbenchViewPurity.test.ts`、`view:check` |
 | 内置工具面（README「tools」） | `ShellTool` / 文件工具等 | `tools` 子路径 | `tests/unit/workspaceFileCoordinator.test.ts` |
 

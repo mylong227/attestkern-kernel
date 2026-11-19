@@ -102,9 +102,9 @@ apps ──▶ kernel ──▶ contracts
   解析器与 fail-closed 语义（`RuntimeLimits.resolve`）留内核；
 - **Spectrum**：契约唯一声明本就在 `contracts/ports/util/spectrum.ts`，3 个 memory 端口改直引，
   删除 `eigenspectrum.ts` 的再导出别名（单一引入路径）；
-- **A2A**：`a2aProtocol.ts`（纯类型 + 方法名/错误码常量）与 `TaskHandler` 移入 `contracts/ports/a2a/`，
-  新增 `A2aServerPort` / `A2aClientPort` 端口——`OmniHarnessRuntime.a2a` 只认端口，
-  实现类（`A2aServer` / `A2aClient`）在 protocols 侧 `implements`。
+- **A2A**：`a2aProtocol.ts`（纯类型 + 方法名/错误码常量）与 `TaskHandler` 曾移入 `contracts/ports/a2a/`，
+  新增 `A2aServerPort` / `A2aClientPort` 端口——**（M123 终态注记）A2A 协议树已于 2026-11-04 整体删除**：
+  上述端口/实现类/`OmniHarnessRuntime.a2a` 均不复存在，不在边界承诺内（历史见下方 2026-11-04 注记与 §迁移记录）。
 
 穿透已收口（2026-11-03）：`protocols` 的 76 条散点 kernel import 收敛为唯一支撑面
 `kernel/protocolsSupport.ts`（30 个文件改走该边；纯 re-export、零逻辑；`npm run boundary:check` 把守）。
