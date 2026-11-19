@@ -260,7 +260,8 @@ const GATES = {
       // 2026-11-17（M93 + 三轮收口净 +49：稳定杠杆 planStable/order 通道/fail-safe 拦截/traceSpan 放宽/找回通知修正——每项都有专属判据）：165,000 → 165,500。
       // 2026-11-17（R13：M94 统一预算读数 +317 / M95 tail 整形 +155 / M96 hash pin 计入 / M98 RNG 收敛回吐——每项有专属判据）：165,500 → 166,000。
       // 2026-11-18（R14：M99 确认门 +91 / M100 污点跨委托 +42 / M101 轨迹评测 +217——每项有专属判据）：166,000 → 167,000。
-      return { ok: lines <= 167_000, detail: `${lines.toLocaleString('en-US')} 行` };
+      // 2026-11-19（R20：M115-M119 好用收口轮预估净 +290——厂商一键接线/close drain/配置孤儿清偿/错误自愈/文档账实，每项有专属判据）：167,000 → 167,500。
+      return { ok: lines <= 167_500, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {
@@ -3320,6 +3321,111 @@ const GATES = {
           && crlfLeft === 0
           && research.includes('EOL 卫生收口'),
         detail: 'gitattributes 钉未来 + 代码文件零 CRLF 残留 + 盘点落账',
+      };
+    },
+  },
+  'm115-model-shortcut': {
+    title: 'M115 厂商一键接线（model 字符串快捷 → 预设/env/providerKeys fail-closed 解析）',
+    run() {
+      const resolver = read('src/kernel/bootstrap/modelShortcut.ts');
+      const options = read('src/kernel/bootstrap/omniKernelTypes.ts');
+      const texts = read('defaults/kernel-texts.json');
+      const unit = read('tests/unit/modelShortcut.test.ts');
+      const example = exists('examples/model-shortcut.mjs');
+      return {
+        ok: resolver.includes('ModelShortcutResolver')
+          && resolver.includes('needsKey')
+          && options.includes('ModelPort | string')
+          && texts.includes('modelShortcut')
+          && unit.includes('m115-model-shortcut')
+          && example,
+        detail: '解析器 + 选项联合类型 + fail-closed 文案 + 判据测试 + 示例',
+      };
+    },
+  },
+  'm116-close-drain': {
+    title: 'M116 close 生命周期收口（cancel → drain 有界等待 → flush + closed 守卫）',
+    run() {
+      const kernel = read('src/kernel/bootstrap/omniKernel.ts');
+      const texts = read('defaults/kernel-texts.json');
+      const unit = read('tests/unit/closeLifecycle.test.ts');
+      return {
+        ok: kernel.includes('drainRunningTurns')
+          && kernel.includes('runningSessionIds')
+          && kernel.includes('kernelClosed')
+          && texts.includes('omniKernel.closed.error')
+          && unit.includes('m116-close-drain'),
+        detail: 'drain 有界等待 + closed 守卫 + fail-closed 文案 + 判据测试',
+      };
+    },
+  },
+  'm117-config-orphans': {
+    title: 'M117 配置孤儿清偿（interjection 接线 / mcpServers env+cwd 文件面 / 幽灵键删除）',
+    run() {
+      const agent = read('src/kernel/core/agent.ts');
+      const lexicon = read('src/kernel/core/steering/interjectionLexicon.ts');
+      const kernel = read('src/kernel/bootstrap/omniKernel.ts');
+      const fileMcp = read('src/contracts/ports/config/fileMcpServer.ts');
+      const validator = read('src/kernel/config/configError.ts');
+      const trust = read('src/kernel/config/workspaceTrust.ts');
+      const unit = read('tests/unit/configOrphansWiring.test.ts');
+      return {
+        ok: agent.includes('classifyInterjection')
+          && agent.includes('InterjectionLexicon.resolve')
+          && lexicon.includes('public static resolve')
+          && kernel.includes('classifyInterjection')
+          && fileMcp.includes('env')
+          && fileMcp.includes('cwd')
+          && validator.includes('mcpServer.unknownKey')
+          && !trust.includes("'contextWindow'")
+          && unit.includes('m117-config-orphans'),
+        detail: '判定器接线（配置词表生效）+ embed 透出 + 文件面补全 + 未知键 fail-closed + 幽灵键零残留 + 判据测试',
+      };
+    },
+  },
+  'm118-config-selfheal': {
+    title: 'M118 配置错误自愈（did-you-mean / 机读出口 / FileConfig 补全 / ROUTER_STRATEGIES 单源 / 覆盖告警）',
+    run() {
+      const configError = read('src/kernel/config/configError.ts');
+      const texts = read('defaults/kernel-texts.json');
+      const strategy = read('src/contracts/ports/model/routerStrategy.ts');
+      const builder = read('src/kernel/config/configBuilder.ts');
+      const fileConfig = read('src/contracts/ports/config/fileConfig.ts');
+      const unit = read('tests/unit/configSelfHeal.test.ts');
+      const inlineStrategySet = builder.includes("'least-cost'\n") && builder.includes("new Set<string>");
+      return {
+        ok: configError.includes('didYouMean')
+          && texts.includes('configError.didYouMean')
+          && !texts.includes('omniharness.json.example')
+          && strategy.includes('ROUTER_STRATEGIES')
+          && builder.includes('ROUTER_STRATEGIES')
+          && !inlineStrategySet
+          && fileConfig.includes('calibratedAutonomy')
+          && fileConfig.includes('turnCostEnvelopeUsd')
+          && unit.includes('m118-config-selfheal'),
+        detail: '近似键建议 + 机读出口指引 + 策略常量单源 + 覆盖告警 + 文件面类型补全 + 判据测试',
+      };
+    },
+  },
+  'm119-docs-truth': {
+    title: 'M119 文档账实清偿（API.md 坏 import/形状漂移/诚实边界 + 文案旧名 + 示例）',
+    run() {
+      const api = read('docs/API.md');
+      const texts = read('defaults/kernel-texts.json');
+      const example = read('examples/model-shortcut.mjs');
+      // `createOmniKernel.ts` barrel 是稳定导入路径（文件头注释保留旧名说明）——src 侧只锁导出面。
+      const indexExports = read('src/index.ts') + read('src/embed.ts');
+      const defaultsHit = walk('defaults', '.json').some((f) => read(f).includes('createOmniKernel'));
+      return {
+        ok: !api.includes('createOmniKernel')
+          && !texts.includes('createOmniKernel')
+          && !indexExports.includes('createOmniKernel')
+          && !defaultsHit
+          && api.includes('classifyInterjection')
+          && api.includes('diagnostics()')
+          && api.includes('configFile')
+          && example.includes('OmniKernel.create'),
+        detail: '旧入口名零残留（API/defaults/导出面/文案）+ capabilities 与 handle 形状补齐 + 配置文件边界明示 + 示例在位',
       };
     },
   },

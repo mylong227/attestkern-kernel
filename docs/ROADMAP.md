@@ -148,6 +148,11 @@
 | M112 会话上下文贯穿（ToolContext 实时闭包——resume 预检窗口实时化 + 派生会话继承源闭合，review-r18 P1-1/P2-1 双收口） | ✅ done | 3 h | m112-session-context-threading |
 | M113 遗留台账总收口（RESIDUAL 全面刷新到 alpha.32 现状 + R13–R18 登记不修逐项复核） | ✅ done | 2 h | m113-residual-refresh |
 | M114 EOL 卫生收口（.gitattributes 钉未来 + 149 文件 CRLF→LF 归一，docs 锚敏感区不动） | ✅ done | 2 h | m114-eol-hygiene |
+| M115 厂商一键接线（`model` 字符串快捷 → 预设/env/providerKeys fail-closed 解析，R20 好用收口轮） | ⏳ open | 4 h | m115-model-shortcut |
+| M116 close 生命周期收口（cancel → drain 有界等待 → flush + closed 守卫） | ⏳ open | 3 h | m116-close-drain |
+| M117 配置孤儿清偿（interjection 判定器接线 / mcpServers env+cwd 文件面 / 幽灵键删除） | ⏳ open | 5 h | m117-config-orphans |
+| M118 配置错误自愈（did-you-mean / 机读出口 / FileConfig 补全 / ROUTER_STRATEGIES 单源 / 覆盖告警） | ⏳ open | 4 h | m118-config-selfheal |
+| M119 文档账实清偿（API.md §1 坏 import/形状漂移/诚实边界 + 文案旧名 ×4 + 示例） | ⏳ open | 3 h | m119-docs-truth |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |
 | M84 预算策略（p95×1.2 + pilot；k=2：60K 62.7K tokens/solved 全越线、96K 81.3K 1/4 越线） | ✅ done | 8 h | m84-budget-policy |
@@ -1556,6 +1561,7 @@ headless 示例只经公开入口。
 
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
+| 2026-11-19 | `m4-source-lines` 预算 167K → 167.5K（R20 好用收口轮） | M115–M119 预估净 +290（厂商一键接线 ~90 / close drain ~45 / 配置孤儿清偿 ~80 / 错误自愈 ~60 / 文档账实 ~15）；双线审计（集成面 DX + 可配置面）22 条发现取证在案（RESEARCH-2026-11S §0）；交换条件：五项全有专属判据 + 孤儿接线消「声明未接线」存量，不以删功能换数字 |
 | 2026-11-15 | `m4-source-lines` 预算 164K → 165K（R10 能力深挖） | R10/B1 拆分质量基准 372 行 + R10/D1 请求哈希与判据 ~260 行 + R10/A2 引用检查与接线 ~510 行（净 +1.1K，实测 164,139）；交换条件：三条能力都有专属判据（10/10 夹具、回滚等价+变异、12 例引用规则），不删功能换数字；后续新增随 commit 记账 |
 | 2026-11-14 | `m4-source-lines` 预算 162K → 164K（R7 上帝类拆分） | 三个超预算类（Agent 803→604 / ConfigFactory 727→668 / CorpusIndexCache 715→拆分中）拆出 `AgentTurnFinalizer` / `AgentStepAssembler` / `EmbeddingStackAssembly` /（CorpusIndexLoader）四个协作者——装配体逐字搬迁、行为不变；新增为文件头注/接口声明的结构性成本（实测拆分后 162,160，调账至 164K 余 ~1.8K）。交换条件：拆分不改任何行为（既有测试逐字过）、`god:report` 三个 [类>700] 标记消除；不以删功能换数字 |
 | 2026-11-14 | `m4-source-lines` 预算账补记：155K → 162K（两次上调当时未入账，本条补记）+ R5 批次净增至 161,316 | M54 深度测试装置 158→160（压力/极限/边界三线测试代码，不改生产路径）；M59 CapFlow 160→162（能力 ledger/声明式策略/执行前 assess）；R5（M60–M64）检索供给/语义召回/评测/策略面/读数台账净 +2.6K（off 档零行为变更、等价判据钉住）。实测 161,316 / 上限 162,000，余量 684 行——**下一轮新增必须随 commit 记账**；交换条件：P2-7 段校验器组合子收敛目标净减行数，不以删功能换数字 |
