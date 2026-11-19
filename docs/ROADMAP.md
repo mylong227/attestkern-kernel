@@ -154,7 +154,7 @@
 | M118 配置错误自愈（did-you-mean / 机读出口 / FileConfig 补全 / ROUTER_STRATEGIES 单源 / 覆盖告警） | ✅ done | 4 h | m118-config-selfheal |
 | M119 文档账实清偿（API.md §1 坏 import/形状漂移/诚实边界 + 文案旧名 ×4 + 示例） | ✅ done | 3 h | m119-docs-truth |
 | M120 每工具步扫描有界化（collectToolResults 逆序早停 / CTA 污点增量折叠 / recentOutputsOf 逆序——600 步会话线性劣化 2× 收口，R21 性能轮） | ✅ done | 5 h | m120-step-scan-bounded |
-| M121 检索复核哨兵收敛（stat 复核命中写空哨兵 + 10×TTL 周期硬核验——安静仓库 revalidate 163ms → <5ms） | ⏳ open | 3 h | m121-ttl-sentinel-converge |
+| M121 检索复核哨兵收敛（stat 复核命中写空哨兵 + 10×TTL 周期硬核验——安静仓库 revalidate 163ms → <5ms） | ✅ done | 3 h | m121-ttl-sentinel-converge |
 | M122 hybrid 冷启动降档（首查不等冷建 + 后台恢复——BM25 同型，首查 6.06s → 降档即时） | ⏳ open | 3 h | m122-hybrid-cold-degrade |
 | M123 活文档符号对账机检（docCountsCheck 扩展：符号-文档对账 + 退役名黑名单 + WIRING 行数容差）+ 七处漂移清偿 | ⏳ open | 5 h | m123-docs-symbol-audit |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |

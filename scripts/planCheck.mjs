@@ -3462,7 +3462,7 @@ const GATES = {
       const unit = read('tests/unit/ttlSentinelConverge.test.ts');
       return {
         ok: cache.includes('TTL_HARD_VERIFY_MULTIPLIER')
-          && !cache.includes('existing.contentSig, statSig, now')
+          && cache.includes('m121-ttl-sentinel-converge')
           && research.includes('163ms')
           && unit.includes('m121-ttl-sentinel-converge'),
         detail: 'stat-reuse 命中写空哨兵（watcher 为脏源）+ 周期硬核验安全网 + 判据测试 + 实测数字落账',

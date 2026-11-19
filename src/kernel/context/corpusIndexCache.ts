@@ -106,6 +106,10 @@ export class CorpusIndexCache {
   private readonly warming = new Set<string>();
   /** 冷启动单飞表（root → 在飞重建 Promise）。 */
   private readonly coldBuilds = new Map<string, Promise<IndexedCorpus | null>>();
+  /** 硬核验周期倍数（M121）：每 10×TTL 强制真 stat 全树一次——防 watcher 丢事件静默陈旧的安全网。 */
+  private static readonly TTL_HARD_VERIFY_MULTIPLIER = 10;
+  /** 硬核验状态：root → 最近一次真 stat 全树的时刻与签名（对账基准；哨兵态周期的兜底依据）。 */
+  private readonly hardVerifyState = new Map<string, { at: number; sig: string }>();
 
   /**
    * @param options 上限、驱逐回调与命中率上报回调（均可缺省）。
@@ -146,6 +150,7 @@ export class CorpusIndexCache {
     for (const [root, entry] of [...this.cache]) {
       if (now - entry.lastAccess > this.idleMs) {
         this.cache.delete(root);
+        this.hardVerifyState.delete(root);
         this.watch.close(root);
         this.onEvict?.(root);
         removed += 1;
@@ -172,7 +177,13 @@ export class CorpusIndexCache {
   }
 
   /**
-   * stat 快速复核：watcher 可用、未脏、stat 签名相同 ⇒ 复用条目且不读文件。
+   * stat 快速复核：watcher 可用、未脏 ⇒ 复用条目且不读文件（M121 哨兵收敛 + 10×TTL 硬核验）。
+   *
+   * m121-ttl-sentinel-converge：stat 复核命中**写空哨兵**（watcher 为脏源，语义与
+   * changedPaths 路径同口径）——旧实现回写非空 statSig，安静仓库每 TTL 白付一次全树
+   * walk（实测 1675 文件 163ms/次，2400 文件 220ms，~0.09ms/文件线性）。安全网：
+   * 每 10×TTL 强制真 walk 一次并与上次签名对账——watcher 丢事件时检出（回落内容
+   * 哈希重建，正确性优先）。
    * @param root 工作区根。
    * @param existing 既有条目。
    * @param now 当前时刻。
@@ -181,22 +192,26 @@ export class CorpusIndexCache {
   private tryStatReuse(root: string, existing: CacheEntry, now: number): boolean {
     this.watch.ensure(root);
     if (!this.watch.isActive(root) || this.watch.isDirty(root)) return false;
-    // 变更路径复核后写入的哨兵：watcher 干净即"自上次复核以来无变更"，无需再走 0.8s 的 stat 全树。
-    if (existing.statSig === '') {
-      this.watch.noteStatReuse();
-      this.put(
-        root,
-        CorpusIndexFactory.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, '', now),
-      );
-      this.sample(true);
-      return true;
+    const hardVerify = this.hardVerifyState.get(root);
+    const hardVerifyDue =
+      now - (hardVerify?.at ?? 0) >=
+      CorpusIndexFactory.ttlMs(this.ttlOverride) * CorpusIndexCache.TTL_HARD_VERIFY_MULTIPLIER;
+    if (existing.statSig !== '') {
+      // 非空 statSig（冷建/全量重建后首验）：真 walk 对账——签名不符即有 watcher 漏报的变更。
+      const statSig = this.watch.statSignature(root);
+      if (statSig === null || statSig !== existing.statSig) return false;
+      this.hardVerifyState.set(root, { at: now, sig: statSig });
+    } else if (hardVerifyDue) {
+      // 哨兵态 + 硬核验到期：强制 walk 对账（watcher 干净但按周期兜底）。
+      const statSig = this.watch.statSignature(root);
+      if (statSig === null) return false;
+      if (hardVerify !== undefined && hardVerify.sig !== statSig) return false;
+      this.hardVerifyState.set(root, { at: now, sig: statSig });
     }
-    const statSig = this.watch.statSignature(root);
-    if (statSig === null || statSig !== existing.statSig) return false;
     this.watch.noteStatReuse();
     this.put(
       root,
-      CorpusIndexFactory.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, statSig, now),
+      CorpusIndexFactory.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, '', now),
     );
     this.sample(true);
     return true;
@@ -542,6 +557,25 @@ export class CorpusIndexCache {
    */
   public stats(): { readonly hits: number; readonly misses: number; readonly entries: number } {
     return { hits: this.hits, misses: this.misses, entries: this.cache.size };
+  }
+
+  /**
+   * 条目的 stat 哨兵读数（M121 判据/诊断用）：`''` = 哨兵态（watcher 干净即免全树 walk），
+   * 非空 = 冷建/全量重建后的待首验签名。
+   * @param root 工作区根。
+   * @returns 哨兵读数；无条目时 undefined。
+   */
+  public statSigFor(root: string): string | undefined {
+    return this.cache.get(root)?.statSig;
+  }
+
+  /**
+   * 硬核验状态读数（M121 判据/诊断用）：最近一次真 stat 全树的签名（对账基准）。
+   * @param root 工作区根。
+   * @returns 签名；未走过硬核验时 undefined。
+   */
+  public hardVerifySigFor(root: string): string | undefined {
+    return this.hardVerifyState.get(root)?.sig;
   }
 
   /** 上报一次命中判定（同时累加自有计数）。
