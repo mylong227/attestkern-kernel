@@ -375,7 +375,10 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
     }
     // G8（2026-10-03）：语料取用走**可让出事件循环**的异步档——冷启动的全量重建（本仓实测
     // `src/` 919 文件 ≈ 1.4 s）改为分块执行，不再把服务端事件循环冻住这么久。
-    const corpus = await this.corpusCache.getAsync(root);
+    // m122-hybrid-cold-degrade（R21）：改走与 BM25 路同型的 **stale-while-revalidate 降档**——
+    // 此前 `getAsync` 内联等冷建（本仓 1675 文件实测 6.06s 阻塞首查）；现首查缺失/过期时
+    // 立即返回旧语料或 null（本步诚实降档），`get` 内部调度后台重建，建完自动恢复。
+    const corpus = this.corpusCache.get(root);
     if (corpus === null) {
       return null;
     }
@@ -467,7 +470,9 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       return null;
     }
     // G8：同 `getHybridRepoMapContext`——冷启动重建分块让出，避免阻塞事件循环。
-    const corpus = await this.corpusCache.getAsync(root);
+    // m122-hybrid-cold-degrade（R21）：同 hybrid 主路——stale-while-revalidate 降档，
+    // 首查不等冷建（内联 6.06s → 降档即时），后台重建建完自动恢复。
+    const corpus = this.corpusCache.get(root);
     if (corpus === null) {
       return null;
     }

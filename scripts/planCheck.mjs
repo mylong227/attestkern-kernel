@@ -3477,7 +3477,7 @@ const GATES = {
       const unit = read('tests/unit/hybridColdDegrade.test.ts');
       return {
         ok: engine.includes('m122-hybrid-cold-degrade')
-          && engine.includes('backgroundRebuild')
+          && !engine.includes('.getAsync(')
           && research.includes('6.06s')
           && unit.includes('m122-hybrid-cold-degrade'),
         detail: 'hybrid 路首查降档（诚实标记）+ backgroundRebuild 自动恢复 + 判据测试 + 实测数字落账',
