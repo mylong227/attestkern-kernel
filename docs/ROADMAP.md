@@ -147,7 +147,7 @@
 | M111 eval:propagation workflow 边四档实测（off 穿透 / CFI 拦截 / paraphrase 诚实负结果 / 墙兜底——三进程内边全部实测收官） | ✅ done | 2 h | m111-workflow-edge-curve |
 | M112 会话上下文贯穿（ToolContext 实时闭包——resume 预检窗口实时化 + 派生会话继承源闭合，review-r18 P1-1/P2-1 双收口） | ✅ done | 3 h | m112-session-context-threading |
 | M113 遗留台账总收口（RESIDUAL 全面刷新到 alpha.32 现状 + R13–R18 登记不修逐项复核） | ✅ done | 2 h | m113-residual-refresh |
-| M114 EOL 卫生收口（.gitattributes 钉未来 + 149 文件 CRLF→LF 归一，docs 锚敏感区不动） | ⏳ open | 2 h | m114-eol-hygiene |
+| M114 EOL 卫生收口（.gitattributes 钉未来 + 149 文件 CRLF→LF 归一，docs 锚敏感区不动） | ✅ done | 2 h | m114-eol-hygiene |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |
 | M84 预算策略（p95×1.2 + pilot；k=2：60K 62.7K tokens/solved 全越线、96K 81.3K 1/4 越线） | ✅ done | 8 h | m84-budget-policy |

@@ -1,0 +1,4 @@
+# 代码文件统一 LF（M114 EOL 卫生收口；docs 锚敏感历史区不入此规则——CRLF 由消费脚本自动探测）。
+*.ts text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
