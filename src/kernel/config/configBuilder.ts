@@ -20,7 +20,6 @@ import { DefaultPromptFragments } from './defaultPromptFragments.ts';
 import type { ModelRouterConfig } from './configFile.ts';
 import { endpointDefaults } from '../util/endpointDefaults.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
-import { log } from '../util/logger.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
 import type { EscalationPort } from '../../contracts/ports/runtime/escalation.ts';
 import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
@@ -102,14 +101,8 @@ export class ConfigBuilder {
   public buildModel(partial: OmniHarnessConfig, budget: CostBudget | undefined): ModelPort {
     let inner: ModelPort;
     if (partial.modelRouter !== undefined) {
-      // M118 可行动告警：modelRouter 存在时**覆盖**显式 model——此前静默丢弃（双重误导：
-      // 装配器还会按 model 缺省打「使用 MockModel」warn）。指明实际生效者。
-      if (partial.model !== undefined) {
-        log.warn('configBuilder.modelRouter_overrides_model', {
-          strategy: partial.modelRouter.strategy,
-          entries: partial.modelRouter.entries.length,
-        });
-      }
+      // modelRouter 存在时**覆盖**显式 model——可行动告警在 omniKernelAssembler（那里才知道
+      // model 是显式传入还是装配器缺省填充；review-r20 P3：本层无法区分，warn 会误响）。
       inner = this.buildRouter(partial.modelRouter);
     } else {
       inner = partial.model;

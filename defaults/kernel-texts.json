@@ -420,6 +420,7 @@
   "configError.validateMcpServers.error.8": "mcpServers[{arg0}] 含未知键 \"{arg1}\"（允许：{arg2}）——拼错的字段会被静默忽略，故 fail-closed",
   "configError.validateMcpServers.error.9": "mcpServers[{arg0}].env 必须是字符串键值对象",
   "configError.validateMcpServers.error.10": "mcpServers[{arg0}].cwd 必须是非空字符串",
+  "configError.validateMcpServers.error.11": "mcpServers[{arg0}]（{arg1}）的 env/cwd 仅适用于本地 command 形态——远端 url 服务器没有子进程，写了也会被静默忽略，故 fail-closed",
   "configError.validateModelRouter.error.1": "modelRouter 需含字符串 strategy 与数组 entries",
   "configError.validateModelRouter.error.2": "modelRouter.roles 必须是「角色 → 模型名」对象",
   "configError.validateModelRouter.error.3": "modelRouter.roles[\"{arg0}\"] 必须是非空字符串",

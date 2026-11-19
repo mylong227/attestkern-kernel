@@ -37,6 +37,12 @@ test('m118-config-selfheal: did-you-mean 给出编辑距离 ≤2 的最接近合
     () => ConfigError.normalizeConfig({ modle: new MockModel() } as never),
     (error: Error) => error.message.includes('想写的是「model」'),
   );
+  // review-r20 P0-1 钉板：真距 3 的键**不给建议**（DP 删除/插入分支的 +1 任一丢失都会塌缩成 0——
+  // 'modelRoutersss' 距 modelRouter 恰 3，距 model 为 7；塌缩实现会给出错误建议）。
+  assert.throws(
+    () => ConfigError.normalizeConfig({ modelRoutersss: 1 } as never),
+    (error: Error) => !error.message.includes('想写的是'),
+  );
   // 远键不给建议（不画蛇添足）。
   assert.throws(
     () => ConfigError.normalizeConfig({ zzzzzz: 1 } as never),

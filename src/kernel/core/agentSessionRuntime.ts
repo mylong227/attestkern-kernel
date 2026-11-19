@@ -147,6 +147,15 @@ export class AgentSessionRuntime {
   }
 
   /**
+   * 已预留未登记的会话 id（review-r20 P2-4：reserve→open 之间含 hydrate await——close 的
+   * drain 只看 running 表会漏掉这段窗口，双表轮询才能等到「回合真正收尾或退出」）。
+   * @returns 预留中的会话 id 数组。
+   */
+  public reservedIds(): string[] {
+    return [...this.reservations.keys()];
+  }
+
+  /**
    * 读会话事件（纯读、零副作用）：在跑会话读内存事实源，否则读存档。
    * @param sessionId 会话 id。
    * @returns 事件数组；不存在的会话为空数组。

@@ -624,8 +624,10 @@ export class OmniKernel {
    * 顺序理由：先断外部输入（取消），再等在跑回合把尾部事件/回执落完——此前 cancel 后
    * 立即关出口，`await close(); process.exit()` 会截断尾部持久化；然后才断远端工具（MCP），
    * 最后才关事件出口——反过来的话，取消/工具结果会落在已经关闭的 SSE 上。
-   * drain 是**有界等待**（缺省 10s，`drainTimeoutMs` 可调）：超时落 warn 继续收口，
+   * drain 是**有界等待**（缺省 10s，`drainTimeoutMs` 可调，负值按 0）：超时落 warn 继续收口，
    * 挂死回合由工具看门狗兜底——close 的契约是「尽力收尾」，不是「无限等」。
+   * 幂等语义（review-r20 P3）：同一实例多次 close 返回**同一个**收尾 promise——首次调用
+   * 的 options 恒生效，后续调用的 options 被忽略（想改 drain 上限请在首次 close 给）。
    * @param options 收口选项（drain 上限；缺省 10,000ms）。
    * @returns 全部资源释放完成。
    */
@@ -643,14 +645,18 @@ export class OmniKernel {
   /**
    * drain：等在跑回合收尾（有界，M116）。cancel 信号到回合真正收尾之间有一段异步松绑期，
    * 此前的 close 在松绑完成前就 flush/关出口，尾部持久化会被截断。
-   * @param timeoutMs 等待上限（毫秒）；超时落 warn 并继续收口（不无限等）。
-   * @returns 全部在跑会话已收尾（或超时放弃）。
+   * review-r20 P2-4：双表轮询——running 之外还要等 reserve→open 的加载窗口
+   * （含 hydrate await，agentSessionRuntime.reservedIds），否则并发 runTask 的存档
+   * 加载期回合会在 flush 之后才落尾。
+   * @param timeoutMs 等待上限（毫秒，负值按 0 处理）；超时落 warn 并继续收口（不无限等）。
+   * @returns 全部在跑/预留会话已收尾（或超时放弃）。
    */
   private async drainRunningTurns(timeoutMs: number): Promise<void> {
-    const deadline = Date.now() + timeoutMs;
-    while (this.agent.runningSessionIds().length > 0) {
+    const deadline = Date.now() + Math.max(0, timeoutMs);
+    const inFlight = (): number => this.agent.runningSessionIds().length + this.agent.reservedSessionIds().length;
+    while (inFlight() > 0) {
       if (Date.now() >= deadline) {
-        log.warn('embed.close.drain_timeout', { sessions: this.agent.runningSessionIds().length });
+        log.warn('embed.close.drain_timeout', { sessions: inFlight() });
         return;
       }
       await new Promise<void>((resolve) => setTimeout(resolve, OmniKernel.DRAIN_POLL_MS));

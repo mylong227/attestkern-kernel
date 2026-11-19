@@ -37,7 +37,7 @@ contracts（端口 / 类型 / 错误 / schema / 版本常量；零实现、零 n
 
 ```text
 宿主
- └─ createOmniKernel({ workspaceRoot, model, ... })        // @omniharness/kernel/embed
+ └─ OmniKernel.create({ workspaceRoot, model, ... })        // @omniharness/kernel/embed
      ├─ ReceiptChain（可选）：工具回合自动签回执 + 链尾摘要
      ├─ WorkbenchHub / WorkbenchServer（可选）：SSE 直播 / 状态投影 / 提问桥
      ├─ ConfigFactory.build(...)                            // 端口 → ResolvedConfig
@@ -46,7 +46,7 @@ contracts（端口 / 类型 / 错误 / schema / 版本常量；零实现、零 n
      └─ startMcpServers(runtime)（可选）：连接 config.mcpServers 并注册工具
 ```
 
-- `createOmniKernel` 是**组合根之上的组合根**：把工作台、MCP 客户端、回执这些可选且重的能力
+- `OmniKernel.create()` 是**组合根之上的组合根**：把工作台、MCP 客户端、回执这些可选且重的能力
   一次装好；`kernel.runtime` 是逃生口，未被句柄代理的能力仍可按端口直接使用。
 - 不用 `embed` 的宿主仍可走 `ConfigFactory.build` + `Runtime.createRuntime` + `Agent`
   三步（`examples/headless.mjs` 即此路径）。
@@ -82,12 +82,12 @@ Agent.runTask(prompt)
 
 | 想扩展 | 实现端口 | 注入点 |
 | ------ | -------- | ------ |
-| 模型厂商 | `ModelPort` | `ConfigFactory.build({ model })` / `createOmniKernel({ model })` |
+| 模型厂商 | `ModelPort` | `ConfigFactory.build({ model })` / `OmniKernel.create({ model })` |
 | 工具 | `ToolPort` / `ExtraTool` | `build({ tools })` / `extraTools` |
 | 存储 | `StoragePort` | `build({ storage })`；可选 `append` 通道 |
 | 审批 / 沙箱 | `ApprovalPort` / `SandboxPort` | `build({ approvals, sandbox })` |
 | 事件 / UI | `EventPort` / `UserResponder` | `build({ events, userResponder })` |
-| MCP 客户端 | `McpConnectorPort` | `createOmniKernel({ mcp: { connector } })` |
+| MCP 客户端 | `McpConnectorPort` | `OmniKernel.create({ mcp: { connector } })` |
 | 检索 | `RetrievalPort` / `EmbeddingPort` | `build({ retrieval, embedding })` |
 | 取消 / 生命周期 | `Agent.cancelCurrentRun` / `OmniKernel.close` | 句柄 |
 
@@ -120,7 +120,7 @@ Agent.runTask(prompt)
 | -- | ---- | -- | ----- | ------ |
 | entry | 14 | 626 | 1 | 80 |
 | contracts | 386 | 12,813 | 18 | 0 |
-| kernel | 770 | 141,325 | 2045 | 136 |
+| kernel | 770 | 141,360 | 2044 | 136 |
 | protocols | 61 | 12,393 | 105 | 50 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -133,7 +133,7 @@ Agent.runTask(prompt)
 | ---- | ---- |
 | `src/kernel/util/kernelTexts.ts` | 351 |
 | `src/kernel/util/errorMessage.ts` | 119 |
-| `src/kernel/util/logger.ts` | 107 |
+| `src/kernel/util/logger.ts` | 106 |
 | `src/contracts/ports/tool/toolNames.ts` | 81 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/protocolsSupport.ts` | 42 |
@@ -167,7 +167,7 @@ Agent.runTask(prompt)
 > 大脑（`ModelPort`，可插拔）负责想；中枢负责把「所见」准确组装给大脑、把「所动」管成
 > 可审计事件、把「想错的」拦在完成闸门外；壳（CLI / Web / Desktop，不在本仓）只做呈现。
 > 任何人拿本内核做套壳 UI 或魔改发行版，能力面都收在顶层 60 符号与子路径里。
-> 「通电」指 `createOmniKernel` / 组合根的装配事实（运行时查 `kernel.capabilities()`）；
+> 「通电」指 `OmniKernel.create()` / 组合根的装配事实（运行时查 `kernel.capabilities()`）；
 > 成熟度 L0/L1/L2 由 `maturity:check` 机检。
 
 ### 7.1 三层组织
@@ -210,7 +210,7 @@ Agent.runTask(prompt)
 | 接入 | `kernel/plugin` | 组员（M22 迁回） | 插件体系：manifest / 权限门禁 / 注册表 / node:vm 沙箱 / 技能包分级 / Worker 隔离 | 门控 `plugin.enabled`（缺省关：加载外部代码 opt-in）；权限白名单缺省 denyAll；`pluginStack` 切片入 `ResolvedConfig` | L0/L1 |
 | 接入 | `kernel/composition` | 组长 | Runtime 组合根与跨端口装配 | 组合根本体 | — |
 | 接入 | `kernel/config` | 组员 | ConfigFactory / 各 stack assembler / 工具注册表 | 装配必经 | — |
-| 接入 | `kernel/bootstrap` | 组员 | `createOmniKernel` 一次接入 | 组合根之上的组合根 | L1 |
+| 接入 | `kernel/bootstrap` | 组员 | `OmniKernel.create()` 一次接入 | 组合根之上的组合根 | L1 |
 | 接入 | `src/protocols` | 组员 | MCP / ACP / AG-UI 协议实现与桥 | MCP 客户端 `config.mcpServers` 非空自动连；`mcpServe:true` 作服务端 | L1 |
 | 接入 | `kernel/transport` | 组员 | Line / WS 帧传输 | 仅 protocolsSupport 与 mcpServe(stdio) 消费，**无组合根默认件** | 薄区 |
 | 接入 | `kernel/rpc` | 组员 | JSON-RPC | 组合根内消费 | 薄区 |

@@ -16,7 +16,7 @@ OmniHarness 是它的第一个消费者。
 | 测试 | ✅ 381 文件 / 1725 用例全绿（契约只经公开入口；门禁变异自证 5 例）。上游 `@maturityEvidence` 判据已全部回迁：`L0-unverified` **0 件**（16 件补齐本仓判据后升 L1，历史裁决入 CHANGELOG 2026-11-08 条目） | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
-| 公开面 ≤60 | ✅ 60 / 60（M11 用 `createOmniKernel` 换下 `AgentFactory`，未超上限） | `npm run api:check` |
+| 公开面 ≤60 | ✅ 60 / 60（M11 用 `OmniKernel.create` 换下 `AgentFactory`，未超上限） | `npm run api:check` |
 | headless 可跑 | ✅ 只用公开入口 | `node examples/headless.mjs` |
 | `npm pack` 冒烟 | ✅ 空目录安装并跑通 | 见 §5 |
 | 规划闭环 | ✅ 状态账与代码事实一致 | `npm run plan:check` |
@@ -147,11 +147,11 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 `src/index.ts` 是唯一稳定入口，只 re-export 两个桶：
 
 - `src/contracts/index.ts`：30 个端口 / 类型 / 错误（零实现，新增 `RuntimeLimitsConfig`）；
-- `src/kernel/index.ts`：26 个组合根、主循环、默认适配器；另有 `createOmniKernel`（M11）与
+- `src/kernel/index.ts`：26 个组合根、主循环、默认适配器；另有 `OmniKernel.create`（M11）与
   3 个回执运行时符号从 `src/index.ts` 直接导出。`AgentFactory` 于 M11 下沉为内部件
-  （构造 `Agent` 直接 `new Agent(runtime)` 即可），为 `createOmniKernel` 腾出第 60 个符号位。
+  （构造 `Agent` 直接 `new Agent(runtime)` 即可），为 `OmniKernel.create` 腾出第 60 个符号位。
 
-需要「一次装好全部能力」时用顶层 `createOmniKernel`；`@omniharness/kernel/embed` 只承载
+需要「一次装好全部能力」时用顶层 `OmniKernel.create`；`@omniharness/kernel/embed` 只承载
 它的完整选项/句柄**类型**（同一实现），不另算顶层符号。`wiring:check` 把两者都作为显式入口。
 
 `npm run api:check` 用 TypeScript AST 统计 `export *` 展开后的真实符号数，超 60 即红。

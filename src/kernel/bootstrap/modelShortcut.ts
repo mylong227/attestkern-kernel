@@ -56,12 +56,13 @@ export class ModelShortcutResolver {
    * @throws Error 快捷串为空 / 未知厂商（报错列出全部可用 id）。
    */
   private static targetOf(shortcut: string, overrides?: readonly ProviderPresetConfig[]): ShortcutTarget {
-    if (shortcut.trim() === '') {
+    const normalized = shortcut.trim();
+    if (normalized === '') {
       throw new Error(KernelTexts.get('modelShortcut.resolve.error.3'));
     }
-    const sep = shortcut.indexOf(':');
-    const providerId = sep === -1 ? shortcut : shortcut.slice(0, sep);
-    const modelOverride = sep === -1 ? undefined : shortcut.slice(sep + 1);
+    const sep = normalized.indexOf(':');
+    const providerId = sep === -1 ? normalized : normalized.slice(0, sep);
+    const modelOverride = sep === -1 ? undefined : normalized.slice(sep + 1);
     const preset = providerPresets.byId(providerId, overrides);
     if (preset === undefined) {
       throw new Error(

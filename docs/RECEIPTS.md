@@ -24,7 +24,7 @@
 
 ### 1.1 签发侧持久化（M11 闭环）
 
-`createOmniKernel({ receipts: { persist: true, issuerId } })` 把链落到：
+`OmniKernel.create({ receipts: { persist: true, issuerId } })` 把链落到：
 
 ```text
 <workspace>/.omniharness/receipts/<issuerId>.jsonl          # 一行一条 ActionReceipt（append-only）
@@ -42,7 +42,7 @@
 
 ### 1.2 运行级执行证书（M14 接入）
 
-`createOmniKernel({ receipts: { certificates: true } })` 在每次 `runTask/resume/fork` 结束后
+`OmniKernel.create({ receipts: { certificates: true } })` 在每次 `runTask/resume/fork` 结束后
 自动签发并落盘 `<证书目录>/<sessionId>.json`：
 
 ```text

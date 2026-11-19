@@ -122,6 +122,13 @@ export class ConfigError extends OmniError {
           KernelTexts.get('configError.validateMcpServers.error.6', { arg0: String(index), arg1: String(record.name) }),
         );
       }
+      // review-r20 P2-5：env/cwd 仅适用于 stdio command 形态——url 形态带这两键此前被
+      // 静默忽略（正是 M117 自称堵掉的「声明-校验-接线」缺口在同一形态上的残留）。
+      if (!hasCommand && (record.env !== undefined || record.cwd !== undefined)) {
+        throw new ConfigError(
+          KernelTexts.get('configError.validateMcpServers.error.11', { arg0: String(index), arg1: String(record.name) }),
+        );
+      }
       if (record.headers !== undefined) {
         if (
           typeof record.headers !== 'object' ||
@@ -337,10 +344,11 @@ export class ConfigError extends OmniError {
       const current = [i];
       for (let j = 1; j <= right.length; j += 1) {
         // noUncheckedIndexedAccess：DP 行内取值显式兜底（越界只在键长为 0 的退化态出现，恒 INFINITY 不参与最小化）。
-        // 三分支 = 删除（上一行同列 +1）/ 插入（本行左邻 +1）/ 替换（对角 + 代价）——左邻的 +1 不可省，
-        // 否则首个对角 0 会沿行塌缩（R20 review 前自测探针当场抓获）。
+        // 三分支 = 删除（上一行同列 +1）/ 插入（本行左邻 +1）/ 替换（对角 + 代价）——**两个 +1 都不可省**：
+        // review-r20 P0-1 实测「删 +1 ⇒ editDistanceOf('ab','a')=0、超距键照样建议」——TS strictness
+        // 改写时 `a + 1` 变 `a ?? INF` 极易丢运算符，这里逐字钉死。
         const substitute = (previous[j - 1] ?? Number.POSITIVE_INFINITY) + (left[i - 1] === right[j - 1] ? 0 : 1);
-        current.push(Math.min(previous[j] ?? Number.POSITIVE_INFINITY, (current[j - 1] ?? Number.POSITIVE_INFINITY) + 1, substitute));
+        current.push(Math.min((previous[j] ?? Number.POSITIVE_INFINITY) + 1, (current[j - 1] ?? Number.POSITIVE_INFINITY) + 1, substitute));
       }
       previous = current;
     }

@@ -3325,7 +3325,7 @@ const GATES = {
     },
   },
   'm115-model-shortcut': {
-    title: 'M115 厂商一键接线（model 字符串快捷 → 预设/env/providerKeys fail-closed 解析）',
+    title: 'M115 厂商一键接线（model 字符串快捷 → 预设/env fail-closed 解析）',
     run() {
       const resolver = read('src/kernel/bootstrap/modelShortcut.ts');
       const options = read('src/kernel/bootstrap/omniKernelTypes.ts');
@@ -3400,7 +3400,6 @@ const GATES = {
           && strategy.includes('ROUTER_STRATEGIES')
           && builder.includes('ROUTER_STRATEGIES')
           && !inlineStrategySet
-          && fileConfig.includes('calibratedAutonomy')
           && fileConfig.includes('turnCostEnvelopeUsd')
           && unit.includes('m118-config-selfheal'),
         detail: '近似键建议 + 机读出口指引 + 策略常量单源 + 覆盖告警 + 文件面类型补全 + 判据测试',
@@ -3413,19 +3412,21 @@ const GATES = {
       const api = read('docs/API.md');
       const texts = read('defaults/kernel-texts.json');
       const example = read('examples/model-shortcut.mjs');
-      // `createOmniKernel.ts` barrel 是稳定导入路径（文件头注释保留旧名说明）——src 侧只锁导出面。
+      // review-r20 P1-2：旧入口名退役扩到全部**活文档**（barrel 已删除，导出面检查只锁 index/embed）。
       const indexExports = read('src/index.ts') + read('src/embed.ts');
       const defaultsHit = walk('defaults', '.json').some((f) => read(f).includes('createOmniKernel'));
+      const liveDocs = read('docs/ARCHITECTURE.md') + read('docs/BOUNDARY.md') + read('docs/RECEIPTS.md');
       return {
         ok: !api.includes('createOmniKernel')
           && !texts.includes('createOmniKernel')
           && !indexExports.includes('createOmniKernel')
           && !defaultsHit
+          && !liveDocs.includes('createOmniKernel')
           && api.includes('classifyInterjection')
           && api.includes('diagnostics()')
           && api.includes('不读** `omniharness.json`')
           && example.includes('OmniKernel.create'),
-        detail: '旧入口名零残留（API/defaults/导出面/文案）+ capabilities 与 handle 形状补齐 + 配置文件边界明示 + 示例在位',
+        detail: '旧入口名零残留（API/defaults/导出面/文案/三份活文档）+ capabilities 与 handle 形状补齐 + 配置文件边界明示 + 示例在位',
       };
     },
   },

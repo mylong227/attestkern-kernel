@@ -216,6 +216,15 @@ export class Agent implements AgentPort {
   }
 
   /**
+   * 已预留未登记的会话 id（review-r20 P2-4）：reserve→open 之间含 hydrate await（存档加载），
+   * close 的 drain 双表轮询用——只看 running 表会漏掉「回合正在加载存档」的窗口。
+   * @returns 预留中的会话 id 数组
+   */
+  public reservedSessionIds(): string[] {
+    return this.sessions.reservedIds();
+  }
+
+  /**
    * 插话相关性判定（M117 配置孤儿清偿）：一条新消息与某会话当前话题是否相关。
    *
    * 词表 = 构造期从 `ResolvedConfig.interjection` 解析的唯一实例（出厂词表 + `omniharness.json`

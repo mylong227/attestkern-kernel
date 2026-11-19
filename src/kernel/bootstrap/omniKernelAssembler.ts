@@ -102,6 +102,15 @@ export class OmniKernelAssembler {
       typeof rawModel === 'string'
         ? ModelShortcutResolver.resolve(rawModel, input.providerPresets)
         : (rawModel ?? OmniKernelAssembler.defaultModel());
+    // review-r20 P3：modelRouter 覆盖显式 model 的可行动告警放**这里**——只有本层知道
+    // model 是显式传入（rawModel !== undefined）还是下面 defaultModel() 兜底填充的；
+    // 放 configBuilder 会与「使用 MockModel」缺省 warn 双响（误响）。
+    if (rawModel !== undefined && configPart.modelRouter !== undefined) {
+      log.warn('omniKernelAssembler.modelRouter_overrides_model', {
+        strategy: configPart.modelRouter.strategy,
+        entries: configPart.modelRouter.entries.length,
+      });
+    }
 
     // ---- 回执链（先建：事件观察者要挂它） ----
     const receiptOptions = ReceiptAssembler.resolveOptions(input.receipts);

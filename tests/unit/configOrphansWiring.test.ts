@@ -134,4 +134,12 @@ test('m117-config-orphans: mcpServers 文件面 env/cwd 放行；未知键 / 坏
       } as unknown as FileConfig),
     (error: Error) => error.message.includes('cwd 必须是非空字符串'),
   );
+  // review-r20 P2-5：url 形态带 env/cwd 拒绝（远端服务器没有子进程——此前静默忽略）。
+  assert.throws(
+    () =>
+      ConfigError.validateMcpServers({
+        mcpServers: [{ name: 'remote', url: 'https://mcp.example.test', env: { A: 'b' } }],
+      } as unknown as FileConfig),
+    (error: Error) => error.message.includes('env/cwd 仅适用于本地 command 形态'),
+  );
 });

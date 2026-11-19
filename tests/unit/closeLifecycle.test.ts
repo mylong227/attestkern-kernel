@@ -18,6 +18,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OmniKernel } from '../../src/kernel/bootstrap/omniKernel.ts';
 import type { OmniKernelCloseOptions } from '../../src/kernel/bootstrap/omniKernelTypes.ts';
+import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 import type {
   ModelOutput,
   ModelPort,
@@ -61,14 +63,31 @@ const until = async (condition: () => boolean, timeoutMs = 2_000): Promise<void>
   }
 };
 
+/** 延迟 N 毫秒再透传的存储（压测 review-r20 P2-4 的 reserve→open 加载窗口）。 */
+class SlowLoadStorage extends MemoryStorage {
+  private readonly delayMs: number;
+  public constructor(delayMs: number) {
+    super();
+    this.delayMs = delayMs;
+  }
+  public override async load(sessionId: string): Promise<readonly SessionEvent[]> {
+    await new Promise<void>((resolve) => setTimeout(resolve, this.delayMs));
+    return super.load(sessionId);
+  }
+}
+
 /** 建一个轻量内核（无工作台/回执/效果日志——只测生命周期本身）。 */
-const buildKernel = async (model: ModelPort): Promise<{ kernel: OmniKernel; workspaceRoot: string }> => {
+const buildKernel = async (
+  model: ModelPort,
+  storage?: InstanceType<typeof MemoryStorage>,
+): Promise<{ kernel: OmniKernel; workspaceRoot: string }> => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-close-'));
   const kernel = await OmniKernel.create({
     workspaceRoot,
     model,
     workbench: false,
     receipts: false,
+    ...(storage === undefined ? {} : { storage: storage as never }),
     config: { effectJournal: false, auditRecords: false, events: new SilentEventPort() },
   });
   return { kernel, workspaceRoot };
@@ -80,24 +99,53 @@ afterEach(() => {
   cleanups.length = 0;
 });
 
-test('m116-close-drain: close 等在跑回合收尾（close 返回时回合已 settle）', async () => {
+/** 在飞判据：drain 契约的语义面——close 解析时刻，running 与 reserve 两表必须都空。 */
+const inFlightNow = (kernel: OmniKernel): number =>
+  kernel.agent.runningSessionIds().length + kernel.agent.reservedSessionIds().length;
+
+test('m116-close-drain: close 等在跑回合收尾（契约钉板：close 解析时在飞表必空）', async () => {
   const model = new GatedModel();
   const { kernel, workspaceRoot } = await buildKernel(model);
   cleanups.push(() => rmSync(workspaceRoot, { recursive: true, force: true }));
-  let runSettled = false;
-  const run = kernel
-    .runTask('慢慢想', undefined, undefined, 'close-drain-s')
-    .catch(() => undefined)
-    .finally(() => {
-      runSettled = true;
-    });
+  // review-r20 P1-3：旧写法「独立 await runSettled 再 await closing」删掉 drain 仍绿。
+  // 序钉板在并行负载下有固有竞态（「表清空」与「promise settle」之间是微任务间隙，drain 的
+  // 50ms 轮询可以合法落在其间）——故钉 drain 的**语义不变量**：close 解析时刻在飞表必空。
+  let closeResolvedInFlight = -1;
+  const run = kernel.runTask('慢慢想', undefined, undefined, 'close-drain-s').catch(() => undefined);
   await until(() => model.entered);
-  const closing = kernel.close();
-  // 放行模型：回合随后以取消收尾 → drain 观察到 runningSessionIds 清空 → close 才返回。
+  const closing = kernel.close().then(() => {
+    closeResolvedInFlight = inFlightNow(kernel);
+  });
+  // 放行模型：回合随后以取消收尾 → drain 观察到在飞清空 → close 才返回。
   model.release();
-  await until(() => runSettled);
-  await closing;
   await run;
+  await closing;
+  assert.equal(closeResolvedInFlight, 0);
+});
+
+test('m116-close-drain: drain 双表轮询——reserve→open 加载窗口也在等待范围（review-r20 P2-4）', async () => {
+  const model = new GatedModel();
+  const storage = new SlowLoadStorage(120);
+  const { kernel, workspaceRoot } = await buildKernel(model, storage);
+  cleanups.push(() => rmSync(workspaceRoot, { recursive: true, force: true }));
+  // 先落一个有历史的会话（resume 才走 hydrate——run 模式不加载存档，窗口不可观测）；
+  // 首回合走 GatedModel——进入后放行，别让它挂死。
+  const first = kernel.runTask('初次', undefined, undefined, 'close-reserve-s').catch(() => undefined);
+  await until(() => model.entered);
+  model.release();
+  await first;
+  const resumed = kernel.resume('close-reserve-s', '再想想').catch(() => undefined);
+  // 此刻回合处于 reserve→open 的存档加载窗口（SlowLoadStorage.load 挂 120ms）——
+  // close 立刻发起：drain 必须把这段窗口算进在飞（否则 close 先于回合收尾返回）。
+  await until(() => kernel.agent.reservedSessionIds().length > 0);
+  let closeResolvedInFlight = -1;
+  const closing = kernel.close().then(() => {
+    closeResolvedInFlight = inFlightNow(kernel);
+  });
+  model.release();
+  await resumed;
+  await closing;
+  assert.equal(closeResolvedInFlight, 0);
 });
 
 test('m116-close-drain: drain 有界等待——超限落 warn 继续收口，不无限等挂死回合', async () => {
