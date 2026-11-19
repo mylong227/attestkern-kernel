@@ -2,3 +2,6 @@
 *.ts text eol=lf
 *.mjs text eol=lf
 *.json text eol=lf
+*.mts text eol=lf
+*.cts text eol=lf
+*.yml text eol=lf

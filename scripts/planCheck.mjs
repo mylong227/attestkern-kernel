@@ -11,7 +11,7 @@
  *
  * 用法：`npm run plan:check`（`npm run verify` 已包含；需在 build 之后跑，m1-dist 依赖 dist）。
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { isAbsolute, join, relative } from 'node:path';
 import { MAX_PUBLIC_SYMBOLS, ROOT, computePublicSymbols } from './publicSurface.mjs';
@@ -3302,11 +3302,22 @@ const GATES = {
     run() {
       const attrs = read('.gitattributes');
       const research = read('docs/RESEARCH-2026-11R.md');
-      const executor = read('src/kernel/core/stepToolExecutor.ts');
+      // review-r19 P3-2：全目录零 CRLF 扫描（单文件哨兵对 corpusIndexFactory 残留零检出力）。
+      const walk = (dir, acc = []) => {
+        for (const name of readdirSync(dir)) {
+          const p = join(dir, name);
+          if (statSync(p).isDirectory()) walk(p, acc);
+          else acc.push(p);
+        }
+        return acc;
+      };
+      const crlfLeft = walk('src').concat(walk('scripts'), walk('tests'))
+        .filter((f) => f.endsWith('.ts') || f.endsWith('.mjs') || f.endsWith('.json'))
+        .filter((f) => read(f).includes(String.fromCharCode(13))).length;
       return {
         ok: attrs.includes('*.ts text eol=lf')
           && attrs.includes('*.mjs text eol=lf')
-          && !executor.includes('\r\n')
+          && crlfLeft === 0
           && research.includes('EOL 卫生收口'),
         detail: 'gitattributes 钉未来 + 代码文件零 CRLF 残留 + 盘点落账',
       };

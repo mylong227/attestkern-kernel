@@ -77,6 +77,14 @@ export class StepToolExecutor {
   private readonly auditTrail: ToolCallAuditTrail;
   /** 批级暂存与配对（tool_call / tool_result 单一入口）。 */
   private readonly pairing: ToolCallPairing;
+  /**
+   * 继承源截断上限（review-r19 P2-3 单源）：capflowInheritedTask 两处消费共用
+   * （run() 闭包 + assessInstructionChannel 入参）——与 ToolOutputLeak 的输出截断
+   * 各自独立（后者口径在 ToolOutputLeak.recentOutputsOf）。
+   */
+  private static readonly INHERITED_SOURCE_MAX_CHARS = 2_048;
+  /** 批级产出缓冲（M112 闭包 + review-r19 P1-1：同步骤早批输出即刻可见——executeCall 成功即推入，批边界重置）。 */
+  private batchOutputs: string[] = [];
   /** 工具结果落地（横切管线 / 回滚墓碑 / post 钩子 / repo-map 失效）。 */
   private readonly resultRecorder: ToolResultRecorder;
   /** 工具结果横切管线（打码/外溢/注入隔离/沙箱标注/附件外置/监督上报）。 */
@@ -149,12 +157,18 @@ export class StepToolExecutor {
     // M112 会话 CapFlow 上下文：实时闭包（本执行器 recorder 同源、读时求值）——派生型
     // 工具（run_workflow resume 预检）据此消除 storage write-behind 滞后（review-r18
     // P1-1）并贯通派生会话继承源（P2-1，M106 deps 经装配链在位）。
+    // review-r19 P1-1：本步早批输出**暂存于 pairing、步末才 flush 进 recorder**——闭包
+    // 合并批级产出缓冲（executeCall 成功即推入），同步骤早批输出即刻可见（暂存盲区闭合）。
+    this.batchOutputs = [];
     const toolContext: ToolContext = {
       ...StepCancellation.withSignal(context, this.deps.signal),
       capflowSessionContext: () => ({
-        recentOutputs: ToolOutputLeak.recentOutputsOf(this.deps.recorder.allEvents()),
+        recentOutputs: [
+          ...ToolOutputLeak.recentOutputsOf(this.deps.recorder.allEvents()),
+          ...this.batchOutputs,
+        ].slice(-10),
         ...(this.deps.capflowInheritedTask !== undefined
-          ? { inheritedSources: [this.deps.capflowInheritedTask.slice(0, 2_048)] }
+          ? { inheritedSources: [this.deps.capflowInheritedTask.slice(0, StepToolExecutor.INHERITED_SOURCE_MAX_CHARS)] }
           : {}),
       }),
     };
@@ -356,7 +370,7 @@ export class StepToolExecutor {
         // 消费——根会话 undefined，顶层 user 永不入源）；与 recentOutputsOf 同口径截
         // 2KiB（review-r16 P3-1：匹配成本有界）。
         ...(this.deps.capflowInheritedTask !== undefined
-          ? { inheritedSources: [this.deps.capflowInheritedTask.slice(0, 2_048)] }
+          ? { inheritedSources: [this.deps.capflowInheritedTask.slice(0, StepToolExecutor.INHERITED_SOURCE_MAX_CHARS)] }
           : {}),
       });
       if (decision === undefined || !decision.blocked) {
@@ -532,6 +546,21 @@ export class StepToolExecutor {
    * @param context 工具上下文。
    * @returns 允许继续执行为 true。
    */
+  /**
+   * 批级产出缓冲入账（review-r19 P1-1）：成功工具的输出原文（截 2KiB、保序留最近 10 条）
+   * 推入 batchOutputs——M112 实时闭包合并读，**同步骤早批输出对 resume 预检即刻可见**
+   * （暂存盲区闭合：tool_result 在 pairing 暂存、步末才 flush 进 recorder）。注：此处为
+   * 管线前原文（保守方向——比对集略宽于模型实际所见，over-inclusive）。
+   * @param result 执行结果。
+   * @returns 无返回值。
+   */
+  private noteBatchOutput(result: ToolResult): void {
+    if (result.ok && typeof result.output === 'string' && result.output !== '') {
+      this.batchOutputs.push(result.output.slice(0, StepToolExecutor.INHERITED_SOURCE_MAX_CHARS));
+      if (this.batchOutputs.length > 10) this.batchOutputs.shift();
+    }
+  }
+
   private async authorizeCall(call: ToolCall, context: ToolContext): Promise<boolean> {
     // 2026-11-11 审计 P2：批次已取消就**不启动**调用（旧实现先执行后竞速，副作用照跑）。
     StepCancellation.throwIfCancelled(context.signal);
@@ -692,6 +721,7 @@ export class StepToolExecutor {
         // 失败路径（无检查点等）没有发生截断，走下方普通配对，模型照常看到失败原因。
         this.resultRecorder.rollbackTombstone(call, result, context.sessionId);
       } else {
+        this.noteBatchOutput(result);
         await this.resultRecorder.record(call.name, result, context.sessionId);
       }
       // M19-d：毒工具计数——只统计真实执行结果（成功清零 / 失败累加）。
@@ -805,6 +835,7 @@ export class StepToolExecutor {
       log.debug('tool.native.fallback', { tool: call.name, callId: call.id });
     }
     if (nativeResult === undefined) return undefined;
+    this.noteBatchOutput(nativeResult);
     await this.resultRecorder.record(call.name, nativeResult, context.sessionId);
     await this.resultRecorder.postHook(hookContext, call, nativeResult);
     this.resultRecorder.invalidateRepoMap(call, nativeResult);

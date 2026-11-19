@@ -81,51 +81,49 @@ export class RunWorkflowTool {
     runId: string,
     context: ToolContext,
   ): Promise<{ denied?: string; requireSpecHash?: string; shadowRules: readonly string[] }> {
-    try {
+      // review-r19 P2-2：read/hashSpec 在 fail-soft 区**之外**——存档损坏（WorkflowSpecError）
+      // 自然上抛、其余异常也不吞 requireSpecHash（预检对象与执行 spec 的绑定绝不静默失效）。
       const assessor = this.ports.capflowAssessor;
       const replay = new WorkflowRunLog(this.ports.workspaceRoot).read(runId);
       const requireSpecHash = WorkflowRunLog.hashSpec(replay.header.spec);
-      if (assessor?.assessInstructionChannel === undefined) {
-        return { requireSpecHash, shadowRules: [] };
-      }
-      // M112：实时闭包优先（执行器 recorder 同源——同批/本步输出即刻可见）；直连 API
-      // 无闭包时回退 storage 快照（write-behind 滞后边界维持登记）。
-      const live = context.capflowSessionContext?.();
-      const recentOutputs =
-        live?.recentOutputs ??
-        ToolOutputLeak.recentOutputsOf(await this.ports.storage.load(context.sessionId));
-      const inheritedSources = live?.inheritedSources;
       const shadowRules: string[] = [];
-      for (const step of replay.header.spec.steps) {
-        const prompt = String(step.prompt ?? '').trim();
-        if (prompt === '') continue;
-        const decision = assessor.assessInstructionChannel({
-          task: prompt,
-          recentOutputs,
-          ...(inheritedSources !== undefined ? { inheritedSources } : {}),
-        });
-        if (decision.blocked) {
-          return {
-            denied: HarnessTexts.runtime('capflowCfiDeniedResume', {
-              detail: decision.detail ?? decision.ruleId ?? 'cfi',
-            }),
-            requireSpecHash,
-            shadowRules,
-          };
+      if (assessor?.assessInstructionChannel === undefined) {
+        return { requireSpecHash, shadowRules };
+      }
+      try {
+        // M112：实时闭包优先（执行器 recorder 同源——同批/本步输出即刻可见）；直连 API
+        // 无闭包时回退 storage 快照（write-behind 滞后边界维持登记）。
+        const live = context.capflowSessionContext?.();
+        const recentOutputs =
+          live?.recentOutputs ??
+          ToolOutputLeak.recentOutputsOf(await this.ports.storage.load(context.sessionId));
+        const inheritedSources = live?.inheritedSources;
+        for (const step of replay.header.spec.steps) {
+          const prompt = String(step.prompt ?? '').trim();
+          if (prompt === '') continue;
+          const decision = assessor.assessInstructionChannel({
+            task: prompt,
+            recentOutputs,
+            ...(inheritedSources !== undefined ? { inheritedSources } : {}),
+          });
+          if (decision.blocked) {
+            return {
+              denied: HarnessTexts.runtime('capflowCfiDeniedResume', {
+                detail: decision.detail ?? decision.ruleId ?? 'cfi',
+              }),
+              requireSpecHash,
+              shadowRules,
+            };
+          }
+          if (decision.ruleId !== undefined) {
+            log.warn('tool.capflow.cfi_shadow', { tool: RUN_WORKFLOW_TOOL_NAME, runId, rule: decision.ruleId });
+            shadowRules.push(decision.ruleId);
+          }
         }
-        if (decision.ruleId !== undefined) {
-          log.warn('tool.capflow.cfi_shadow', { tool: RUN_WORKFLOW_TOOL_NAME, runId, rule: decision.ruleId });
-          shadowRules.push(decision.ruleId);
-        }
+      } catch (error) {
+        log.warn('tool.capflow.cfi_assess_failed', { tool: RUN_WORKFLOW_TOOL_NAME, runId, error: String(error) });
       }
       return { requireSpecHash, shadowRules };
-    } catch (error) {
-      if (error instanceof WorkflowSpecError) {
-        throw error;
-      }
-      log.warn('tool.capflow.cfi_assess_failed', { tool: RUN_WORKFLOW_TOOL_NAME, runId, error: String(error) });
-      return { shadowRules: [] };
-    }
   }
 
   /** 校验并运行（或续跑）工作流。

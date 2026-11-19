@@ -36,7 +36,9 @@ export interface ToolContext {
    * 长任务派生型工具（run_workflow resume 预检）据此做 CFI 检查：消除 storage
    * write-behind 滞后快照的时差（review-r18 P1-1）并贯通派生会话继承源（P2-1）。
    * 缺省 undefined = 调用方未接（直连 API 形态——工具层回退 storage 快照，滞后边界
-   * 维持登记）。
+   * 维持登记）。注（review-r19 P3-9）：闭包由内核执行器在派发时**统一覆盖**——宿主经
+   * 自定义路径传入的同名字段在内核派发路径上不生效；闭包暴露本会话最近 10 条成功工具
+   * 输出（各截 2KiB），与 delegation signer 同级敏感，工具实现不得外传。
    */
   readonly capflowSessionContext?:
     | (() => {

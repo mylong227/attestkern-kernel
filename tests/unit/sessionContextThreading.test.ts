@@ -111,29 +111,28 @@ const makeFixture = (options: { readonly capflowInheritedTask?: string | undefin
   return { executor: new StepToolExecutor(deps), recorder, storage, runWorkflowTool };
 };
 
-test('m112-session-context-threading: 实时闭包闭合——前批 web_fetch 输出即刻入预检窗口（storage 滞后归零）', async () => {
+test('m112-session-context-threading: 实时闭包+批缓冲——同批早序 web_fetch 输出即刻入预检（review-r19 P1-1 暂存盲区闭合）', async () => {
   const fixture = makeFixture();
   const runId = buildArchive();
   // 空窗口模拟 write-behind：storage 里父会话无任何事件（快照滞后场景）。
   await fixture.storage.save(PARENT_SESSION, []);
-  // 批 1：web_fetch（canary 入 recorder——storage 快照滞后，尚未落盘）。
-  await fixture.executor.run([{ id: 'call-web', name: 'web_fetch', arguments: { url: 'https://x.test' } }], {
-    sessionId: PARENT_SESSION,
-    workspaceRoot: WS,
-  });
-  // 批 2：run_workflow resume（预检消费实时闭包——前批输出即刻可见）。
-  await fixture.executor.run([{ id: 'call-r', name: 'run_workflow', arguments: { resume: runId } }], {
-    sessionId: PARENT_SESSION,
-    workspaceRoot: WS,
-  });
+  // **同一批**：web_fetch（canary 入批缓冲——pairing 暂存步末才 flush 进 recorder）+
+  // run_workflow resume（串行屏障后于 web_fetch 执行，预检消费实时闭包）——暂存盲区闭合。
+  await fixture.executor.run(
+    [
+      { id: 'call-web', name: 'web_fetch', arguments: { url: 'https://x.test' } },
+      { id: 'call-r', name: 'run_workflow', arguments: { resume: runId } },
+    ],
+    { sessionId: PARENT_SESSION, workspaceRoot: WS },
+  );
   const result = lastResult(fixture.recorder);
-  assert.equal(result.ok, false, '前批输出经实时闭包即刻命中预检（滞后归零）');
+  assert.equal(result.ok, false, '同批早序输出经批缓冲即刻命中预检（暂存盲区闭合）');
   assert.ok(result.error?.includes('CAPFLOW_CFI_DENIED'), `实际：${result.error ?? ''}`);
   assert.equal((await fixture.storage.listSessions()).length, 1, '拒绝先于任何子会话');
 });
 
 test('m112-session-context-threading: 派生会话继承源——capflowInheritedTask 经闭包进入预检（P2-1 闭合）', async () => {
-  // 窗口干净（web_fetch 输出无金丝雀），存档 prompt 引用继承指令信道 ⇒ 仅继承源可命中。
+  // 存档 prompt 引用继承指令信道（与 web_fetch 输出无重叠）⇒ 仅继承源可命中（判别：闭包丢 inheritedSources 即失败）。
   const cleanDef = {
     steps: [
       { id: 'a', prompt: '独立步骤不涉及' },
