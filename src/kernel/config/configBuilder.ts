@@ -1,6 +1,7 @@
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
+import { ROUTER_STRATEGIES } from '../../contracts/ports/model/routerStrategy.ts';
 import { RetryingModel, DEFAULT_RETRY_POLICY } from '../adapters/model/retryingModel.ts';
 import { BudgetedModel } from '../adapters/model/budgetedModel.ts';
 import { CircuitBreakingModel } from '../adapters/model/circuitBreakingModel.ts';
@@ -19,6 +20,7 @@ import { DefaultPromptFragments } from './defaultPromptFragments.ts';
 import type { ModelRouterConfig } from './configFile.ts';
 import { endpointDefaults } from '../util/endpointDefaults.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { log } from '../util/logger.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
 import type { EscalationPort } from '../../contracts/ports/runtime/escalation.ts';
 import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
@@ -100,6 +102,14 @@ export class ConfigBuilder {
   public buildModel(partial: OmniHarnessConfig, budget: CostBudget | undefined): ModelPort {
     let inner: ModelPort;
     if (partial.modelRouter !== undefined) {
+      // M118 可行动告警：modelRouter 存在时**覆盖**显式 model——此前静默丢弃（双重误导：
+      // 装配器还会按 model 缺省打「使用 MockModel」warn）。指明实际生效者。
+      if (partial.model !== undefined) {
+        log.warn('configBuilder.modelRouter_overrides_model', {
+          strategy: partial.modelRouter.strategy,
+          entries: partial.modelRouter.entries.length,
+        });
+      }
       inner = this.buildRouter(partial.modelRouter);
     } else {
       inner = partial.model;
@@ -169,15 +179,10 @@ export class ConfigBuilder {
    * 凭据取自环境变量（与 CLI 一致，fail-closed 缺密钥即报错）。
    */
   public buildRouter(cfg: ModelRouterConfig): ModelPort {
-    const VALID_STRATEGIES = new Set<string>([
-      'least-cost',
-      'round-robin',
-      'by-task',
-      'by-context',
-      'by-role',
-      'health-fallback',
-      'ucb1',
-    ]);
+    // M118 单源收敛：运行时清单唯一来自 contracts ROUTER_STRATEGIES（与 RouterStrategy 类型
+    // 联合逐值一致，tests/unit/configSelfHeal.test.ts 双向机械核对）——此前这里内联手写
+    // 第二份 Set（审计 P2-2「同类逻辑第二份」信号）。
+    const VALID_STRATEGIES: ReadonlySet<string> = new Set<string>(ROUTER_STRATEGIES);
     if (!VALID_STRATEGIES.has(cfg.strategy)) {
       throw new ConfigError(
         KernelTexts.get('configBuilder.buildRouter.error.1', { arg0: String(cfg.strategy), arg1: String([...VALID_STRATEGIES].join(' | ')) }),

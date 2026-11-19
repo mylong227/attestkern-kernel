@@ -151,7 +151,7 @@
 | M115 厂商一键接线（`model` 字符串快捷 → 预设/env/providerKeys fail-closed 解析，R20 好用收口轮） | ✅ done | 4 h | m115-model-shortcut |
 | M116 close 生命周期收口（cancel → drain 有界等待 → flush + closed 守卫） | ✅ done | 3 h | m116-close-drain |
 | M117 配置孤儿清偿（interjection 判定器接线 / mcpServers env+cwd 文件面 / 幽灵键删除） | ✅ done | 5 h | m117-config-orphans |
-| M118 配置错误自愈（did-you-mean / 机读出口 / FileConfig 补全 / ROUTER_STRATEGIES 单源 / 覆盖告警） | ⏳ open | 4 h | m118-config-selfheal |
+| M118 配置错误自愈（did-you-mean / 机读出口 / FileConfig 补全 / ROUTER_STRATEGIES 单源 / 覆盖告警） | ✅ done | 4 h | m118-config-selfheal |
 | M119 文档账实清偿（API.md §1 坏 import/形状漂移/诚实边界 + 文案旧名 ×4 + 示例） | ⏳ open | 3 h | m119-docs-truth |
 | M86 回溯文件态（快照恢复 + 同回滚请求等价 + restore 失败不半回滚） | ✅ done | 5 h | m86-checkpoint-file-restore |
 | M85 压缩长段落（正文扫描 4,000 字 + 全局按句长；long/long-multi/long-mid 均 0–3→29/30） | ✅ done | 6 h | m85-compaction-long-paragraph |

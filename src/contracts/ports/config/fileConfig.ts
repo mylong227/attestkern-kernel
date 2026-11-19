@@ -159,6 +159,11 @@ export interface FileConfig {
   /** (P5) 软阈值比例（相对硬预算，0<r≤1，默认 0.8）：达该比例即置位「建议降级」信号。 */
   readonly costBudgetSoftRatio?: number;
   /**
+   * (M57) 回合成本信封（USD）：回合级预算差分停步（M57 起程序面在位；M118 补齐文件面类型——
+   * 校验/信任闸/透传三层早已在位，类型缺口让文件层消费无法类型安全）。缺省关。
+   */
+  readonly turnCostEnvelopeUsd?: number;
+  /**
    * (U4) RLVR 进化闭环：启用后运行时构造「可验证门禁 + RLVR sample-filter-replay」控制器——
    * 每个过门禁的候选再跑一轮 StarPO 采样→可验证奖励（候选代码真实编译/测试绿度）打分→
    * 绿样本进回放缓冲，仅「绿」样本才晋升。缺省关，零破坏。

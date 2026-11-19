@@ -292,15 +292,59 @@ export class ConfigError extends OmniError {
    * 合法键的**有界**提示文案（供报错与告警复用）。
    *
    * 有界的原因：键表有数十项，塞进一行启动告警会淹掉真正有用的那句。故只列前
-   * {@link LEGAL_KEY_HINT_LIMIT} 项 + 总数 + 一个**真能跑**的出口（仓库内那份示例配置
-   * 逐键合法，已被判据钉住：示例里的每个键都必须被 `normalizeConfig` 接受）。
-   * @returns 单行提示（形如 `可用：a / b / …（共 N 项，完整清单见 omniharness.json.example）`）。
+   * {@link LEGAL_KEY_HINT_LIMIT} 项 + 总数 + 一个**真能跑**的出口（M118：机读清单
+   * `ConfigError.knownConfigKeys()`——内核仓并无 omniharness.json.example，旧文案指鹿为马）。
+   * @returns 单行提示（形如 `可用：a / b / …（共 N 项，机读完整清单：ConfigError.knownConfigKeys()）`）。
    */
   private static legalKeysHint(): string {
     const keys = ConfigError.knownConfigKeys();
     const head = keys.slice(0, LEGAL_KEY_HINT_LIMIT).join(' / ');
     const more = keys.length > LEGAL_KEY_HINT_LIMIT ? ' / …' : '';
     return KernelTexts.get('configError.legalKeysHint.result.1', { arg0: String(head), arg1: String(more), arg2: String(keys.length) });
+  }
+
+  /** did-you-mean 的编辑距离上界（≤2 覆盖单字符增删改 + 相邻换位；再远就是另一个词了）。 */
+  private static readonly DID_YOU_MEAN_MAX_DISTANCE = 2;
+
+  /**
+   * 在合法键里找与拼错键最接近的一个（M118 配置错误自愈；建议文案键 `configError.didYouMean.result.1`）。
+   * @param candidate 拼错的键（别名映射后仍不认识的）。
+   * @returns 编辑距离 ≤ {@link DID_YOU_MEAN_MAX_DISTANCE} 的最接近合法键（并列取字典序首个）；无近似时 undefined。
+   */
+  private static closestKnownKey(candidate: string): string | undefined {
+    let best: string | undefined = undefined;
+    let bestDistance = ConfigError.DID_YOU_MEAN_MAX_DISTANCE + 1;
+    for (const known of ConfigError.knownConfigKeys()) {
+      const distance = ConfigError.editDistanceOf(candidate, known);
+      if (distance <= ConfigError.DID_YOU_MEAN_MAX_DISTANCE && distance < bestDistance) {
+        bestDistance = distance;
+        best = known;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * 两个小写键的 Levenshtein 编辑距离（滚动数组 DP；键表 ≤60 项，成本可忽略）。
+   * @param left 左词。
+   * @param right 右词。
+   * @returns 最小编辑距离。
+   */
+  private static editDistanceOf(left: string, right: string): number {
+    let previous: number[] = [];
+    for (let j = 0; j <= right.length; j += 1) previous.push(j);
+    for (let i = 1; i <= left.length; i += 1) {
+      const current = [i];
+      for (let j = 1; j <= right.length; j += 1) {
+        // noUncheckedIndexedAccess：DP 行内取值显式兜底（越界只在键长为 0 的退化态出现，恒 INFINITY 不参与最小化）。
+        // 三分支 = 删除（上一行同列 +1）/ 插入（本行左邻 +1）/ 替换（对角 + 代价）——左邻的 +1 不可省，
+        // 否则首个对角 0 会沿行塌缩（R20 review 前自测探针当场抓获）。
+        const substitute = (previous[j - 1] ?? Number.POSITIVE_INFINITY) + (left[i - 1] === right[j - 1] ? 0 : 1);
+        current.push(Math.min(previous[j] ?? Number.POSITIVE_INFINITY, (current[j - 1] ?? Number.POSITIVE_INFINITY) + 1, substitute));
+      }
+      previous = current;
+    }
+    return previous[right.length] ?? Number.POSITIVE_INFINITY;
   }
 
   /** 把任意层原始对象归一化为标准 FileConfig（别名映射 + 类型/枚举校验 + 未知 key 拦截）。 */
@@ -312,9 +356,12 @@ export class ConfigError extends OmniError {
       }
       const key = ConfigKeyAliases.canonical(rawKey);
       if (!KNOWN_KEYS.has(key)) {
-        // 报错必须**可行动**：点名非法键 + 给出合法键出口（此前只有前半句，用户无处可查）。
+        // 报错必须**可行动**：点名非法键 + 给出合法键出口（此前只有前半句，用户无处可查）；
+        // M118 起再附 did-you-mean（编辑距离 ≤2 的最接近合法键——typo 一眼可修）。
+        const suggestion = ConfigError.closestKnownKey(key);
         throw new ConfigError(
-          KernelTexts.get('configError.normalizeConfig.error.1', { arg0: String(rawKey), arg1: String(key), arg2: String(ConfigError.legalKeysHint()) }),
+          KernelTexts.get('configError.normalizeConfig.error.1', { arg0: String(rawKey), arg1: String(key), arg2: String(ConfigError.legalKeysHint()) }) +
+            (suggestion === undefined ? '' : KernelTexts.get('configError.didYouMean.result.1', { arg0: suggestion })),
         );
       }
       out[key] = value;
