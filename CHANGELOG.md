@@ -1,3 +1,36 @@
+## 0.1.0-alpha.33 — 2026-11-19（R19：遗留总清偿轮——会话上下文贯穿 + 台账总收口 + EOL 卫生，未 npm publish）
+
+> 内容 = M112–M114（RESEARCH-R 九项盘点总账裁决：两项 R19 候选闭合 + CRLF 债归一 +
+> RESIDUAL 总收口；三项再列后维持触发登记 + 三项外部阻塞复测维持）+ 深度 review 收口
+> （P0×0 / P1×1 / P2×3 / P3×9，逐项见 ROADMAP §6）；公共根导出面仍 **60/60**（无新增
+> 导出）；全量 `verify` 16 门禁全绿（377 文件 / 1,705 用例 + 压力 9 文件 / 24 用例）；
+> src 净 +38 行（166,780 / 预算 167,000，随 commit 记账）。
+
+### Added
+
+- **会话上下文贯穿（M112）**：`ToolContext` 增可选 `capflowSessionContext` 实时闭包
+  （执行器注入——recorder 同源零滞后 + 继承指令信道 capflowInheritedTask）：
+  RunWorkflowTool resume 预检优先消费——review-r18 P1-1（窗口滞后）+ P2-1（派生会话
+  继承源）双收口；storage 快照降级为直连 API 回退（滞后边界移入 H9 登记）。
+- **遗留台账总收口（M113）**：RESIDUAL.md 从「R8 收尾」时代全面刷新——外部阻塞复测
+  （npm 401 / 三 key UNSET 实测）/ 宿主职责增 H9 / 明确不做增 N14–N16（OTEL Development /
+  INFUSE / 解释器级 provenance，触发条件可判）/ §4 六条清偿记录（R15–R19 候选逐条）/
+  §5 各轮「登记不修」逐项复核表（R13–R18，六行裁决有据）。
+- **EOL 卫生收口（M114）**：`.gitattributes` 钉未来（ts/mjs/json/mts/cts/yml = LF）+
+  149 代码文件 CRLF→LF 归一（review-r19 P2-1 更正：corpusIndexFactory 的「非行尾 CR」
+  经 blob 取证为双 CR 行尾伪影一并归一）——src/scripts/tests **零 CRLF 残留**（m114 门
+  全目录扫描生效）；docs 锚敏感历史区不动。
+
+### Fixed
+
+- review 收口（独立审查代理逐 commit 全文审 + blob 级字节取证）：**P0×0 / P1×1 / P2×3 /
+  P3×9**。P1：M112「滞后归零」声明超出实际覆盖——真实边界是 pairing **暂存**（同步骤
+  早批输出步末才 flush 进 recorder；派生型工具恒屏障串行，「竞速」登记失真）→ **批级
+  产出缓冲真闭合**（同批强断言直接证明）+ 判据描述修正。P2：corpusIndexFactory 排除
+  依据错误声明更正并归一 / resumeCfiCheckOf fail-soft 吞 requireSpecHash（read/hashSpec
+  移出 fail-soft 区，绑定绝不静默失效）/ 2KiB 截断常量单源。P3 修 5 + 登记 3（详见
+  ROADMAP §6）。
+
 ## 0.1.0-alpha.32 — 2026-11-19（R18：resume 盲区收口轮——续跑档 CFI 闭合 + workflow 边实测，未 npm publish）
 
 > 内容 = M110–M111（RESEARCH-Q 裁决：收口 R17 review-r17 P2-1 登记的 resume 续跑档
