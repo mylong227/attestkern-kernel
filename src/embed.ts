@@ -14,7 +14,7 @@
  * await kernel.close();
  * ```
  */
-export { OmniKernel } from './kernel/bootstrap/createOmniKernel.ts';
+export { OmniKernel } from './kernel/bootstrap/omniKernel.ts';
 export type {
   OmniKernelCapabilities,
   OmniKernelAuditBundle,
@@ -32,4 +32,4 @@ export type {
   OmniKernelWorkbenchHandle,
   OmniKernelWorkbenchOptions,
   ReceiptPersistOptions,
-} from './kernel/bootstrap/createOmniKernel.ts';
+} from './kernel/bootstrap/omniKernel.ts';

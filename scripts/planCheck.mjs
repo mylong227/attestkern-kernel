@@ -1135,7 +1135,7 @@ const GATES = {
     },
   },
   'm23-plugin-capabilities': {
-    title: 'M23 plugin 端到端 + capabilities 真实：createOmniKernel 触发装载、三栈入能力清单、plugin/capability 入透传',
+    title: 'M23 plugin 端到端 + capabilities 真实：OmniKernel.create 触发装载、三栈入能力清单、plugin/capability 入透传',
     run() {
       const boot = readBootstrap();
       const factory = read('src/kernel/config/configFactory.ts');
@@ -1156,7 +1156,7 @@ const GATES = {
         && test.includes('mediaStack');
       return {
         ok,
-        detail: 'createOmniKernel 装载触发 + capabilities 三栈 + passthroughSections 两段 + 判据',
+        detail: 'OmniKernel.create 装载触发 + capabilities 三栈 + passthroughSections 两段 + 判据',
       };
     },
   },
@@ -3423,7 +3423,7 @@ const GATES = {
           && !defaultsHit
           && api.includes('classifyInterjection')
           && api.includes('diagnostics()')
-          && api.includes('configFile')
+          && api.includes('不读** `omniharness.json`')
           && example.includes('OmniKernel.create'),
         detail: '旧入口名零残留（API/defaults/导出面/文案）+ capabilities 与 handle 形状补齐 + 配置文件边界明示 + 示例在位',
       };

@@ -46,15 +46,13 @@ import { ... } from '@omniharness/kernel/tools';         // 6 个内置演示工
 ### 1.1 六行跑通（推荐）
 
 ```ts
-import { createOmniKernel, OpenAiCompatibleModel } from '@omniharness/kernel';
+import { OmniKernel, OpenAiCompatibleModel } from '@omniharness/kernel';
 
+// M115 厂商一键：`model` 传字符串即可——'厂商id'（预设缺省模型）或 '厂商id:模型名'（覆盖模型）。
+// 解析链：defaults/providers.json 预设 → env <ID>_API_KEY（缺钥 fail-closed 点名环境变量）→ 适配器注册表。
 const kernel = await OmniKernel.create({
   workspaceRoot: process.cwd(),
-  model: new OpenAiCompatibleModel({
-    baseUrl: 'https://api.deepseek.com',
-    apiKey: process.env.DEEPSEEK_API_KEY ?? '',
-    model: 'deepseek-v4-flash',
-  }),
+  model: 'deepseek', // 等价于 'deepseek:deepseek-v4-flash'；ollama 免 Key 可直接 'ollama'
   maxSteps: 12,
 });
 try {
@@ -62,12 +60,25 @@ try {
   console.log(result.finalText);
   console.log(kernel.capabilities()); // 哪些能力真的开了：工具数 / 工作台地址 / 回执数 / MCP 工具…
 } finally {
-  await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 → 关工作台
+  await kernel.close(); // 幂等：取消在跑回合 → drain（有界等待收尾，M116）→ 关 MCP → 落回执 → 关工作台
 }
 ```
 
-把 `model` 换成任意 `ModelPort` 即接任意厂商；缺省不传则是 `MockModel`（零凭据演示，
-会打一条 `embed.model.default_mock` warn，**不会**静默读取本机凭据）。
+自定义网关 / 细粒度参数（超时、模型覆盖清单）传完整 `ModelPort` 实例：
+
+```ts
+import { OmniKernel, OpenAiCompatibleModel } from '@omniharness/kernel';
+
+const model = new OpenAiCompatibleModel({
+  baseUrl: 'https://api.deepseek.com',
+  apiKey: process.env.DEEPSEEK_API_KEY ?? '',
+  model: 'deepseek-v4-flash',
+});
+// OmniKernel.create({ model, ... })——其余同上
+```
+
+缺省不传则是 `MockModel`（零凭据演示，会打一条 `embed.model.default_mock` warn，
+**不会**静默读取本机凭据）。
 
 ### 1.2 缺省装配了什么
 
@@ -112,7 +123,8 @@ console.log(kernel.mcpServe?.url); // http://127.0.0.1:<port>/mcp
 | 字段 | 类型 | 说明 |
 | ---- | ---- | ---- |
 | `workspaceRoot` | `string` | 工具工作区 / 沙箱白名单根，缺省 `process.cwd()` |
-| `model` | `ModelPort` | 缺省 `MockModel`（零凭据演示） |
+| `model` | `ModelPort \| string` | 缺省 `MockModel`（零凭据演示）；字符串 = M115 厂商一键 `'厂商id'` / `'厂商id:模型名'`（预设 + env `<ID>_API_KEY` fail-closed） |
+| `providerPresets` | `readonly ProviderPresetConfig[]` | 厂商预设覆盖（`omniharness.json` 的 `providerPresets` 同形：同 id 整条替换，新 id 追加） |
 | `storage` | `StoragePort` | 缺省 `JsonlStorage`（落 `<workspace>/.omniharness/sessions`） |
 | `approvals` | `ApprovalPort` | 缺省 `DenyApproval`（fail-closed） |
 | `sandbox` | `SandboxPort` | 缺省探测 OS 级隔离（探测不到落 `PolicySandbox` + warn） |
@@ -156,16 +168,19 @@ interface OmniKernel {
   resume(sessionId, prompt, images?, files?): Promise<AgentResult>;
   fork(sourceSessionId, prompt, images?, files?): Promise<AgentResult>;
   cancel(reason?, sessionId?): void;
+  classifyInterjection(sessionId, text): Promise<InterjectionDecision | undefined>;  // M117 插话判定（词表来自 config.interjection）
   capabilities(): OmniKernelCapabilities;
-  close(): Promise<void>;          // 幂等
+  diagnostics(): KernelHealthReport;   // M55 内核哨兵：六分区机读健康报告（fail-soft）
+  close(options?: { drainTimeoutMs?: number }): Promise<void>;  // 幂等；drain 有界等待在跑回合收尾（M116，缺省 10s）
 }
 ```
 
 `capabilities()` 的外形：`{ workspaceRoot, model, storage, tools, skills, longTermMemory, planMode,
-approvals, sandbox, workbench?, mcp?, mcpServe?, receipts?, embedding, evolution, native, telemetry,
-securityPosture }`；`receipts` 内含 `{issuerId, signed, anchored, persisted, certificates, count}`；
-`securityPosture` 如实报告 `{promptInjectionGuard, provenanceGuard, intentPolicy, ctaMode, approval,
-sandbox, rbac, selfVerify, receiptsSigned}`。
+approvals, sandbox, workbench?, mcp?, mcpServe?, receipts?, embedding, semanticRecall, mediaStack,
+pluginStack, capabilityStack, evolution, native, telemetry, securityPosture }`；`receipts` 内含
+`{issuerId, signed, anchored, persisted, certificates, count}`；`semanticRecall` 为
+`{requested, active}` 两态（M61）；`securityPosture` 如实报告 `{promptInjectionGuard, provenanceGuard,
+intentPolicy, ctaMode, calibratedAutonomy, approval, sandbox, rbac, selfVerify, receiptsSigned}`。
 它回答的是「这台内核此刻**真的**有哪些能力」，而不是「配置里写了什么」。
 
 ### 1.5 手动接线（完全控制端口）
@@ -209,6 +224,19 @@ runTask(
   该 id 的存档——看起来像「续跑」，实际是丢历史。要续跑就走 `resume`。
 - `result.sessionId` 用于后续 `storage.load(sessionId)` 与工作台端点；`result.finalText` / `steps` /
   `events` / `truncated` / `aborted` 均在 `AgentResult` 上如实返回（`truncated=true` 不等于任务完成）。
+- 手动接线的运行时释放走 `runtime.dispose()`（LSP 等常驻子进程；幂等）——`OmniKernel.close()`
+  已内置同一步，手动路径需要宿主自己调。
+- 插话判定（M117）：`agent.classifyInterjection(sessionId, text)` /
+  `kernel.classifyInterjection` 用 `config.interjection` 解析后的词表判「新消息与当前话题是否相关」，
+  宿主自决并入（`agent.steering.enqueue`）或另起新任务。
+
+### 1.5.1 配置文件（omniharness.json）与一次接入的关系（诚实边界）
+
+`OmniKernel.create()` 是**纯程序面**：它**不读** `omniharness.json` / `OMNIHARNESS_*` 环境变量——
+这是有意设计（内核不悄悄依赖宿主文件；文件层属应用壳职责，OmniHarness CLI/Web 已实现分层加载
++ 工作区信任闸）。嵌入方要复用文件配置时把解析出的值**显式传进** `config` 段（顶层便利字段 >
+`config` 同名字段 > 内核缺省）；配置键的机读完整清单见 `ConfigError.knownConfigKeys()`，
+未知键报错自带 did-you-mean 建议（M118）。
 
 ### 1.6 接入成本（可机检）
 

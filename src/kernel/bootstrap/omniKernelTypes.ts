@@ -188,7 +188,7 @@ export interface OmniKernelTelemetryOptions {
 }
 
 /**
- * `createOmniKernel` 入参。
+ * `OmniKernel.create()` 入参。
  *
  * 顶层字段是高频旋钮；其余全部经 `config`（`Partial<OmniHarnessConfig>`）透传——
  * 这样新增内核能力时**不需要同步改本接口**，也就不会出现「字段声明了但装配没接」。

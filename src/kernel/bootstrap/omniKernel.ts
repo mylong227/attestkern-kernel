@@ -721,3 +721,25 @@ export class OmniKernel {
     return OmniKernelAssembler.assemble(input, (parts) => new OmniKernel(parts));
   }
 }
+
+// 稳定导入路径（原 `createOmniKernel.ts` barrel 已收编进本文件——M119 文档账实清偿：
+// 旧入口名 `createOmniKernel` 全链退役，句柄类与全部选项/句柄类型由本模块一并再导出）：
+export type {
+  OmniKernelAuditBundle,
+  OmniKernelAatBundle,
+  OmniKernelCapabilities,
+  OmniKernelDisclosurePack,
+  OmniKernelDisclosureSelection,
+  OmniKernelInput,
+  OmniKernelMcpHandle,
+  OmniKernelMcpOptions,
+  OmniKernelMcpServeHandle,
+  OmniKernelMcpServeOptions,
+  OmniKernelReceiptBundle,
+  OmniKernelReceiptOptions,
+  OmniKernelReceiptsHandle,
+  OmniKernelTelemetryOptions,
+  OmniKernelWorkbenchHandle,
+  OmniKernelWorkbenchOptions,
+  ReceiptPersistOptions,
+} from './omniKernelTypes.ts';
