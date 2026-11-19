@@ -3430,6 +3430,80 @@ const GATES = {
       };
     },
   },
+  'm120-step-scan-bounded': {
+    title: 'M120 每工具步扫描有界化（collectToolResults 逆序早停 / CTA 污点增量折叠 / recentOutputsOf 逆序）',
+    run() {
+      const stepRunner = read('src/kernel/core/stepRunner.ts');
+      const taint = read('src/kernel/security/contextTaint.ts');
+      const enforcer = read('src/kernel/core/loop/stepCtaEnforcer.ts');
+      const leak = read('src/kernel/core/loop/toolOutputLeak.ts');
+      const probe = exists('scripts/bench/stepScanProbe.mjs');
+      const research = read('docs/RESEARCH-2026-11T.md');
+      const unit = read('tests/unit/stepScanBounded.test.ts');
+      return {
+        ok: !stepRunner.includes('ToolCallPairs.of(this.deps.recorder.allEvents())')
+          && stepRunner.includes('results.length < calls.length')
+          && taint.includes('ContextTaintAccumulator')
+          && taint.includes('public observeSystem')
+          && enforcer.includes('.apply(')
+          && !leak.includes('.slice(-10)')
+          && probe
+          && research.includes('6.5ms')
+          && unit.includes('m120-step-scan-bounded'),
+        detail: '三处全史消费点有界化（逆序早停/增量折叠）+ 折叠单源收敛 + 属性等价测试 + bench 探针 + 数字落账',
+      };
+    },
+  },
+  'm121-ttl-sentinel-converge': {
+    title: 'M121 检索复核哨兵收敛（stat 复核命中写空哨兵 + 10×TTL 周期硬核验）',
+    run() {
+      const cache = read('src/kernel/context/corpusIndexCache.ts');
+      const research = read('docs/RESEARCH-2026-11T.md');
+      const unit = read('tests/unit/ttlSentinelConverge.test.ts');
+      return {
+        ok: cache.includes('TTL_HARD_VERIFY_MULTIPLIER')
+          && !cache.includes('existing.contentSig, statSig, now')
+          && research.includes('163ms')
+          && unit.includes('m121-ttl-sentinel-converge'),
+        detail: 'stat-reuse 命中写空哨兵（watcher 为脏源）+ 周期硬核验安全网 + 判据测试 + 实测数字落账',
+      };
+    },
+  },
+  'm122-hybrid-cold-degrade': {
+    title: 'M122 hybrid 冷启动降档（首查不等冷建 + 后台恢复——BM25 同型）',
+    run() {
+      const engine = read('src/kernel/context/repoMap/repoMapContextEngine.ts');
+      const research = read('docs/RESEARCH-2026-11T.md');
+      const unit = read('tests/unit/hybridColdDegrade.test.ts');
+      return {
+        ok: engine.includes('m122-hybrid-cold-degrade')
+          && engine.includes('backgroundRebuild')
+          && research.includes('6.06s')
+          && unit.includes('m122-hybrid-cold-degrade'),
+        detail: 'hybrid 路首查降档（诚实标记）+ backgroundRebuild 自动恢复 + 判据测试 + 实测数字落账',
+      };
+    },
+  },
+  'm123-docs-symbol-audit': {
+    title: 'M123 活文档符号对账机检（符号-文档对账 + 退役名黑名单 + WIRING 行数容差）',
+    run() {
+      const docCheck = read('scripts/docCountsCheck.mjs');
+      const research = read('docs/RESEARCH-2026-11T.md');
+      const boundary = read('docs/BOUNDARY.md');
+      const readme = read('README.md');
+      const wiring = read('docs/WIRING.md');
+      return {
+        ok: docCheck.includes('DOC_SYMBOL_AUDIT')
+          && docCheck.includes('RETIRED_NAMES')
+          && !boundary.includes('A2aServerPort')
+          && !readme.includes('payloadHashOf')
+          && !wiring.includes('createOmniKernel')
+          && readme.includes('Jcs')
+          && research.includes('符号对账'),
+        detail: '符号对账 + 退役名黑名单 + 行数容差在位；A2A 幽灵段/幽灵符号/旧入口名/大小写漂移清偿',
+      };
+    },
+  },
   'm92-prefix-probe': {
     title: 'M92 前缀稳定性实测探针（基线落账）',
     run() {
