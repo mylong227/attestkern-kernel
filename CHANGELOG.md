@@ -1,4 +1,52 @@
-## 0.1.0-alpha.33 — 2026-11-19（R19：遗留总清偿轮——会话上下文贯穿 + 台账总收口 + EOL 卫生，未 npm publish）
+## 0.1.0-alpha.34 — 2026-11-20（R20：好用收口轮——厂商一键接线 + close 生命周期 + 配置孤儿清偿 + 错误自愈 + 文档账实，未 npm publish）
+
+> 内容 = M115–M119（RESEARCH-S 双线审计 22 条发现全取证：P0×1 / P1×5 / P2×7 / P3×9——
+> 集成面 DX + 可配置面两条独立审查线；升级路线押「接入摩擦 = 外部采用的瓶颈」）+
+> 独立 review 收口（P0×1 / P1×2 / P2×3 / P3×4，逐项见 ROADMAP §6）；公共根导出面仍
+> **60/60**（无新增顶层导出；`OmniKernelCloseOptions` 走 embed 类型面）；全量 `verify`
+> 16 门禁全绿（381 文件 / 1,726 用例 + 压力 9 文件 / 24 用例）；src 净 +412 行
+> （167,192 / 预算 167,500——cap +500 随注册 commit 记账，决策日志在案）。
+
+### Added
+
+- **厂商一键接线（M115）**：`OmniKernel.create({ model: 'deepseek' })`——`model` 接受
+  字符串快捷 `'厂商id'` / `'厂商id:模型名'`（按第一个冒号切分，兼容 ollama `qwen3:8b`
+  形态）。解析链全部复用单一真源：`defaults/providers.json` 预设（`providerPresets`
+  单例）→ env `<厂商id大写>_API_KEY`（缺钥 fail-closed 点名环境变量）→
+  `modelAdapterRegistry` 一张表构造；`providerPresets` 覆盖与 `omniharness.json` 同语义
+  （同 id 整条替换）。示例 `examples/model-shortcut.mjs`。
+- **close 生命周期收口（M116）**：`closeOnce` 重排为 cancel → **drain（有界等待回合收尾）**
+  → 关 MCP → 落回执 → 冲刷事件 → 关工作台——修复「cancel 后立即关出口，
+  `await close(); process.exit()` 截断尾部持久化」。`close(options?: OmniKernelCloseOptions)`
+  增 `drainTimeoutMs`（缺省 10s；超时落 warn 继续收口，挂死回合兜底仍是工具看门狗）；
+  close 后 `runTask/resume/fork` 明确报错「内核已关闭」。
+- **配置孤儿清偿（M117）**：interjection 全链死段闭合（M28 复盘④预留的核心循环接线）——
+  `Agent.classifyInterjection` / `kernel.classifyInterjection`（词表来自
+  `omniharness.json` interjection 段，宿主拿判定自决并入/新任务）；mcpServers 文件面
+  补 `env`/`cwd`（连接器早已消费）+ 条目内未知键 fail-closed；workspaceTrust 幽灵键
+  `contextWindow` 删除。
+- **配置错误自愈（M118）**：未知键报错附编辑距离 ≤2 的最接近合法键建议（did-you-mean）；
+  合法键出口改指机读 `ConfigError.knownConfigKeys()`（旧文案指向内核仓不存在的
+  `omniharness.json.example`）；`ROUTER_STRATEGIES` 运行时清单入 contracts（与类型联合
+  双向机械核对，configBuilder 内联第二份 Set 删除）；modelRouter 覆盖显式 model 时
+  log.warn 指明实际生效者；`FileConfig` 补 `turnCostEnvelopeUsd`。
+
+### Fixed
+
+- **文档账实清偿（M119）**：API.md §1.1 坏 import 修复（`createOmniKernel` 照抄即编译
+  失败的 P0）+ §1.4 capabilities/句柄形状补齐（semanticRecall/mediaStack/pluginStack/
+  capabilityStack/calibratedAutonomy/diagnostics()/classifyInterjection/close 选项）+
+  §1.5.1 配置文件诚实边界明示；旧入口名 `createOmniKernel` 全链退役（kernel-texts ×9 +
+  三份活文档 ×12 + `createOmniKernel.ts` barrel 收编进 `omniKernel.ts`，m119 门禁扩面锁死）。
+- **review 收口**（独立审查代理逐 commit 全文审 + 真实模块黑盒实测）：**P0×1 / P1×2 /
+  P2×3 / P3×4**。P0：did-you-mean DP **删除分支丢 +1**（TS strictness 改写同型失误，
+  `editDistanceOf('ab','a')` 实测 0、超距键照样建议）→ 两分支 +1 恢复 + 「真距 3 不建议」
+  钉板。P1：旧入口名退役漏三份活文档（门禁扩面）；close 测试序钉板有固有竞态 → 改钉
+  drain 语义不变量（close 解析时刻在飞表必空）。P2：drain 补 **reserve→open 加载窗口**
+  双表轮询（hydrate 期回合此前会在 flush 后才落尾）/ mcpServers url 形态带 env/cwd
+  fail-closed / m118 门禁串去噪。P3：modelRouter 覆盖告警移到装配器（区分显式/缺省
+  model）/ close 幂等语义 JSDoc / drainTimeoutMs 负值钳 0 / m115 门禁措辞对齐。
+
 
 > 内容 = M112–M114（RESEARCH-R 九项盘点总账裁决：两项 R19 候选闭合 + CRLF 债归一 +
 > RESIDUAL 总收口；三项再列后维持触发登记 + 三项外部阻塞复测维持）+ 深度 review 收口
