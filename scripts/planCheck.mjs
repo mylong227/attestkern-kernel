@@ -3480,7 +3480,7 @@ const GATES = {
           && !engine.includes('.getAsync(')
           && research.includes('6.06s')
           && unit.includes('m122-hybrid-cold-degrade'),
-        detail: 'hybrid 路首查降档（诚实标记）+ backgroundRebuild 自动恢复 + 判据测试 + 实测数字落账',
+        detail: 'hybrid 路首查降档（诚实标记）+ getAsync 零残留（stale-while-revalidate 同型）+ 判据测试 + 实测数字落账',
       };
     },
   },
@@ -3489,16 +3489,12 @@ const GATES = {
     run() {
       const docCheck = read('scripts/docCountsCheck.mjs');
       const research = read('docs/RESEARCH-2026-11T.md');
-      const boundary = read('docs/BOUNDARY.md');
       const readme = read('README.md');
-      const wiring = read('docs/WIRING.md');
       return {
-        ok: docCheck.includes('DOC_SYMBOL_AUDIT')
-          && docCheck.includes('RETIRED_NAMES')
-          && !boundary.includes('A2aServerPort')
+        ok: docCheck.includes('RETIRED_NAMES') && docCheck.includes('DOC_SYMBOL_WHITELIST')
+          && docCheck.includes('auditSymbols') && docCheck.includes('auditWiringRows')
           && !readme.includes('payloadHashOf')
-          && !wiring.includes('createOmniKernel')
-          && readme.includes('Jcs')
+          && readme.includes('ReceiptChain.hashOf')
           && research.includes('符号对账'),
         detail: '符号对账 + 退役名黑名单 + 行数容差在位；A2A 幽灵段/幽灵符号/旧入口名/大小写漂移清偿',
       };

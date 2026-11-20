@@ -94,7 +94,8 @@ test('m121-ttl-sentinel-converge: 内容变更检测不变（改盘后复核产�
   try {
     const first = await cache.getAsync(root);
     assert.ok(first !== null);
-    // 真实改盘（watcher 应标脏；即便 fs.watch 丢事件，硬核验/内容哈希兜底）。
+    // 真实改盘（watcher 应标脏走 changedPaths 路径；ttlMs=20 时硬核验 200ms 未到期，
+    // fs.watch 丢事件的兜底由 ttlMs=1 的第 2 例确定性覆盖——此处不重复声称）。
     writeFileSync(join(root, 'src/delta.ts'), 'export const DELTA = "delta-answer";', 'utf8');
     await wait(60);
     const updated = await cache.getAsync(root);

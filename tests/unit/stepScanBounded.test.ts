@@ -12,9 +12,9 @@
  * ② 事件流收缩（M86 回滚形态）⇒ 累积器全量重折，仍与全史重建等价（保守方向）；
  * ③ recentOutputsOf 逆序早停与「正序全扫 + slice(-10)」参考实现**输出逐位一致**
  *   （含不足 10 条 / 全不合格 / 恰好 10 条边界）；
- * ④ collectToolResults 的归一口径镜像（ok 严格 `=== true` / 非串 output 归 ''）由
- *   既有 loopResilience 套件背书（毒工具反馈语义不变）——此处只钉 recentOutputsOf
- *   参考实现对照。
+ * ④ collectToolResults 的归一口径镜像（ok 严格 `=== true` / 非串 output 归 ''）与
+ *   ToolResultEntry 文档逐条人工对照（loopResilience 走自有 harness 不经本路径，
+ *   无直接回归——等价性由行为不变 + 既有套件全绿共同背书，如实登记）。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';

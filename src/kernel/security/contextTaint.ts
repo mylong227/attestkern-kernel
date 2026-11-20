@@ -186,15 +186,15 @@ export class ContextTaintAccumulator {
       const event = events[this.cursor];
       if (event === undefined) continue;
       if (event.type === 'tool_call') {
-        const payload = event.payload as { callId?: unknown; name?: unknown };
-        if (typeof payload.callId === 'string' && typeof payload.name === 'string') {
+        const payload = event.payload as { callId?: unknown; name?: unknown } | undefined;
+        if (typeof payload?.callId === 'string' && typeof payload?.name === 'string') {
           this.names.set(payload.callId, payload.name);
         }
         continue;
       }
       if (event.type === 'system') {
-        const payload = event.payload as { content?: unknown };
-        if (typeof payload.content === 'string') this.taint.observeSystem(payload.content);
+        const payload = event.payload as { content?: unknown } | undefined;
+        if (typeof payload?.content === 'string') this.taint.observeSystem(payload.content);
         continue;
       }
       if (event.type !== 'tool_result') continue;
@@ -202,9 +202,9 @@ export class ContextTaintAccumulator {
         callId?: unknown;
         ok?: unknown;
         output?: unknown;
-      };
-      if (payload.ok !== true || typeof payload.output !== 'string') continue;
-      const name = typeof payload.callId === 'string' ? this.names.get(payload.callId) : undefined;
+      } | undefined;
+      if (payload?.ok !== true || typeof payload?.output !== 'string') continue;
+      const name = typeof payload?.callId === 'string' ? this.names.get(payload.callId) : undefined;
       if (name === undefined) continue;
       this.taint.observe(payload.output, ToolOutputTrust.fromToolName(name));
     }

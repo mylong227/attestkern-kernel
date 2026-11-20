@@ -270,6 +270,9 @@ export class CorpusIndexCache {
     if (!changed) {
       this.watch.notePathReuse();
       this.watch.clearDirty(root);
+      // review-r21 P2-1：watcher 合法捕获的变更（含纯 touch）已由路径复核消化——清硬核验基线，
+      // 下次 10×TTL 重立（否则基线签名已过期，硬核验必失配 ⇒ 白付一次全量内容哈希）。
+      this.hardVerifyState.delete(root);
       this.put(
         root,
         CorpusIndexFactory.makeEntry(existing.corpus, existing.artifacts, now, existing.contentSig, '', now),
@@ -282,6 +285,7 @@ export class CorpusIndexCache {
     if (updated === null) return null;
     this.watch.notePathReuse();
     this.watch.clearDirty(root);
+    this.hardVerifyState.delete(root); // review-r21 P2-1：同上（增量更新后重立基准）。
     this.put(root, CorpusIndexFactory.makeEntry(updated.corpus, updated.artifacts, now, sig, '', now));
     this.sample(updated.reparsed === 0);
     return updated.corpus;
@@ -631,6 +635,7 @@ export class CorpusIndexCache {
         return;
       }
       this.cache.delete(oldestKey);
+      this.hardVerifyState.delete(oldestKey); // review-r21 P3：LRU 驱逐同步清硬核验基线（防孤儿泄漏）。
       this.watch.close(oldestKey);
       this.onEvict?.(oldestKey);
     }
