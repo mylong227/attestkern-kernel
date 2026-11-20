@@ -1,4 +1,44 @@
-## 0.1.0-alpha.34 — 2026-11-20（R20：好用收口轮——厂商一键接线 + close 生命周期 + 配置孤儿清偿 + 错误自愈 + 文档账实，未 npm publish）
+## 0.1.0-alpha.35 — 2026-11-20（R21：性能升级轮——每工具步扫描有界化 + 检索复核哨兵收敛 + hybrid 冷启动降档 + 活文档符号对账机检，未 npm publish）
+
+> 内容 = M120–M123（RESEARCH-T 双线审计实测驱动：性能面 P0 线性劣化 + 遗留/文档面机检
+> 盲区）+ 独立 review 收口（P0×0 / P1×0 / P2×1 / P3×8，逐项见 ROADMAP §6）；公共根导出
+> 面仍 **60/60**（无新增顶层导出）；全量 `verify` 16 门禁全绿（384 文件 / 1,734 用例 +
+> 压力 9 文件 / 24 用例）；src 净 +119 行（167,311 / 预算 167,500，余量 189——不动 cap）。
+
+### Added
+
+- **每工具步扫描有界化（M120，P0）**：三处「全史扫描」随回合长度线性劣化收口——
+  ① `collectToolResults` 逆序直扫本步 callId（删 `ToolCallPairs.of(allEvents())` 全量
+  索引）② CTA 污点会话级增量折叠（`ContextTaintAccumulator`——折叠语义单源，
+  `fromEvents` 收敛为全量路径；事件流收缩全量重折保守方向）③ `recentOutputsOf`
+  逆序早停。探针实测 @8k 事件：CTA 全史重建 3042µs/批 → 增量 **30µs/批**（100×）、
+  `recentOutputsOf` **4µs/次**；600 步会话省 ≈4s 且消除劣化斜率。
+  属性级等价测试钉住（随机流 × 随机批次 ⇒ level/merkle/digest 逐位一致）。
+- **检索复核哨兵收敛（M121）**：`tryStatReuse` stat 复核命中写空哨兵（watcher 为脏源）——
+  安静仓库每 TTL 白付全树 walk 收口（实测 1675 文件 163ms/次 → <5ms）；安全网 =
+  10×TTL 周期硬核验（`hardVerifyState` 对账，watcher 丢事件检出回落内容哈希重建）。
+- **hybrid 冷启动降档（M122）**：`getHybridRepoMapContext` / LSP 路语料取用切 BM25 同型
+  stale-while-revalidate——首查不等冷建（本仓 1675 文件实测 6.06s → 降档即时），后台建完
+  自动恢复。
+- **活文档符号对账机检（M123）**：`doc:check` 扩展——15 份活文档反引号标识符逐一要求
+  src 提及（完整 token 词边界，458 候选零误报口径）+ 退役名黑名单（`createOmniKernel`，
+  豁免 `.ts` 文件名历史引用）+ WIRING 零入边行数 ±5 容差——「文档说 X 代码是 Y」从抽查
+  变门禁。
+
+### Fixed
+
+- **文档漂移七处清偿**（R21 审计）：BOUNDARY A2A 段补「已整体删除」终态注记 /
+  README 幽灵符号 ×3 改真名 / WIRING 旧入口名 ×3 + 深路径 324→341 + §2 头部口径 +
+  零入边行数 ×3 / ROADMAP 幽灵问题码 `LEDGER_TORN_TAIL` 终态注记 + m17 判据路径 /
+  API.md `Jcs` 大小写。
+- **review 收口**（独立审查代理逐 commit 全文审 + 行为等价推演）：P0×0 / P1×0 /
+  **P2×1 / P3×8**。P2：`changedPaths` 复用成功清 `hardVerifyState` 基线（watcher 合法
+  变更后旧基线必失配 ⇒ 每 10×TTL 白付一次全量内容哈希的自伤型误报）。P3：LRU 驱逐
+  清硬核验状态 / 累积器 payload 防御统一 / 门禁文案与注释如实 ×3。审查登记不修：
+  ProvenanceTracker 第四处全史（缺省关，前向候选）/ RETIRED `.tsx` 理论绕过面 /
+  ACTIVE_DOCS 手工清单缩 scope 风险。
+
+
 
 > 内容 = M115–M119（RESEARCH-S 双线审计 22 条发现全取证：P0×1 / P1×5 / P2×7 / P3×9——
 > 集成面 DX + 可配置面两条独立审查线；升级路线押「接入摩擦 = 外部采用的瓶颈」）+
@@ -78,6 +118,8 @@
   依据错误声明更正并归一 / resumeCfiCheckOf fail-soft 吞 requireSpecHash（read/hashSpec
   移出 fail-soft 区，绑定绝不静默失效）/ 2KiB 截断常量单源。P3 修 5 + 登记 3（详见
   ROADMAP §6）。
+
+## 0.1.0-alpha.34 — 2026-11-20（R20：好用收口轮——厂商一键接线 + close 生命周期 + 配置孤儿清偿 + 错误自愈 + 文档账实，未 npm publish）
 
 ## 0.1.0-alpha.32 — 2026-11-19（R18：resume 盲区收口轮——续跑档 CFI 闭合 + workflow 边实测，未 npm publish）
 
