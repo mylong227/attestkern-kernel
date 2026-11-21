@@ -1,4 +1,44 @@
-## 0.1.0-alpha.35 — 2026-11-20（R21：性能升级轮——每工具步扫描有界化 + 检索复核哨兵收敛 + hybrid 冷启动降档 + 活文档符号对账机检，未 npm publish）
+## 0.1.0-alpha.36 — 2026-11-21（R22–R24：文档清偿 + 分类处理 + 语言统一评估落地，未 npm publish）
+
+> 三轮合并发布：**R22 文档清偿轮**（删 20 份无机检依赖历史稿，docs/ 46→28，零 fallout）+
+> **R23 分类处理轮**（eval 七文件 2 迁 5 留 + M22 重裁 + 三份弱机检文档事实门）+
+> **R24 语言统一评估轮**（.mjs 67 份版图评估 → checkJs 类型门落地为 verify 第 17 门）。
+> 公共根导出面仍 **60/60**；全量 `verify` **17 门**全绿（384 文件 / 1,734 用例 + 压力 9/24，
+> plan 120 里程碑 / 193 判据）；src 净 −91 行（167,220 / 167,500）。
+
+### Changed
+
+- **文档清偿（R22）**：删除 20 份无机检依赖历史稿（PLAN-R4/R5/R6/R10/R13-R21、
+  RESEARCH-F/I/J/M/N/S、M60-M64-DESIGN——逐份引用图取证，git 历史可溯：
+  `git show 2ab1215^:docs/<file>`）；悬空引用全链 anchor 化（保留文档 8 处 + src 注释 4 处）；
+  `auditSymbols` 活文档缺失改 fail-closed（删文档不再静默缩对账范围）。
+- **eval 域分类（R23，M22 重裁）**：`budgetPolicy` / `binomialBound` 外迁
+  `scripts/eval/lib/*.mjs`（零 import 独立执行件，91 行出 src）；其余 5 文件 value-import
+  内核运行时件留 src（裁定依据细化为「与内核运行时共享单一真源者留 src，零依赖执行件
+  归 scripts」，决策日志在案）。`dist` 不再包含这两份深路径产物（零消费方已验证）。
+
+### Added
+
+- **三份弱机检文档事实门（R23）**：`doc:check` 增 `DOC_FACT_AUDIT`——RELEASE 引用的
+  npm 脚本在 package.json 验真 / MCP-TASKS `McpTaskPort` / STANDARDS 四个实现锚在 src
+  验真——28 份文档全部达到「专属事实门或门禁链等价」强度。
+- **scripts 类型门（R24，verify 第 17 门）**：`tsconfig.scripts.json`（checkJs 镜像项目
+  模块选项）+ `typecheck:scripts` 并入 verify——43 份脚本 / 15,104 行纳入与 src 同一的
+  tsc 类型视图（checkJs 全绿）；沙箱夹具 24 份保持 .mjs（模拟用户代码语义）。
+
+### Fixed
+
+- **bench/certificate 休眠脚本复活（R24 真实 bug）**：该脚本引用 dist 已不存在的 7 个
+  导出（M14 时代 API 更名后失修，import 即崩）——改用现行类 API（`EventMerkle` /
+  `ExecutionCertificates`）并实跑验证（篡改矩阵 5 项检出 + 回执绑定失配检出全过）。
+- **文档漂移七处清偿**（R22 审计）：BOUNDARY A2A 段终态注记 / README 幽灵符号 ×3 改
+  真名 / WIRING 旧入口名 ×3 + 深路径数 + 零入边行数 / ROADMAP 幽灵问题码
+  `LEDGER_TORN_TAIL` + m17 判据路径 / API.md `Jcs` 大小写。
+- **review 收口**：R22（P0×0 / P1×3 / P2×3 / P3×3——src 注释悬空引用 ×4 审查补网、
+  RESIDUAL 孤儿表修复、auditSymbols fail-closed）+ R24（67 处 checkJs 存量错误修复，
+  含 hostServer JSDoc `import()` 类型、spawnSync encoding 宽化、篡改矩阵元组注解）。
+
+
 
 > 内容 = M120–M123（RESEARCH-T 双线审计实测驱动：性能面 P0 线性劣化 + 遗留/文档面机检
 > 盲区）+ 独立 review 收口（P0×0 / P1×0 / P2×1 / P3×8，逐项见 ROADMAP §6）；公共根导出
