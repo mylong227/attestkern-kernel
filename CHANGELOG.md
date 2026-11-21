@@ -25,7 +25,7 @@
   exports 承诺 **./kernel/context/compactionStateCodec.js**（OmniHarness-app 登记 41 天的
   CompactionMarkerReader 登记件由此获得清偿解）；判据 21 用例补齐（原三件零专属判据）+ 文案 13 条外置
   kernel-texts；evalPropagation 类型导入修正（dcd660c 遗留 clean:tsc 缺口）；startup 补 env/home 注入缝。
-  跨仓交换：应用侧退役三件 790 行 + 登记件 192 行（OmniHarness-app K2 接收轮兑现）。
+  跨仓交换：应用侧退役三件 790 行 + 登记件 192 行（OmniHarness-app K2 接收轮工作树已就位；接收提交待应用仓收口）。
   src 净 +788（168,008 / 168,500，发布态实测）。
 - **文档清偿（R22）**：删除 20 份无机检依赖历史稿（PLAN-R4/R5/R6/R10/R13-R21、
   RESEARCH-F/I/J/M/N/S、M60-M64-DESIGN——逐份引用图取证，git 历史可溯：
