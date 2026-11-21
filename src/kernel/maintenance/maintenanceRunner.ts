@@ -310,13 +310,21 @@ export class MaintenanceRunner {
    * 「真清了东西才打印一行」（避免每次启动刷屏）；全 best-effort——巡检失败绝不挡 serve 起来。
    * @param stderr 进程 stderr（判据注入用；缺省 `process.stderr`）。
    * @param limits `limits.maintenance`（2026-10-30 数据化；缺省 = env + 数据默认值）。
+   * @param overrides 判据注入缝（R26 收编时补，serve 生产路径零变化）：
+   *   `env` 环境变量源（`OMNI_MAINTENANCE` 停用旋钮 / 周期间隔），`home` 归属根重定向
+   *   （tmp 根 / pid 记录目录 / 会话目录一并重定向 ⇒ 判据 hermetic）。缺省 = process.env。
    * @returns 无返回值。
    */
   public static startup(
     stderr: { write: (chunk: string) => void } = process.stderr,
     limits?: Partial<MaintenanceLimits>,
+    overrides?: { readonly env?: NodeJS.ProcessEnv; readonly home?: string },
   ): void {
-    const runOptions: MaintenanceOptions = limits !== undefined ? { limits } : {};
+    const runOptions: MaintenanceOptions = {
+      ...(limits !== undefined ? { limits } : {}),
+      ...(overrides?.env !== undefined ? { env: overrides.env } : {}),
+      ...(overrides?.home !== undefined ? { home: overrides.home } : {}),
+    };
     const maintenance = MaintenanceRunner.run(runOptions);
     if (!maintenance.enabled) return;
     const removed =
@@ -329,7 +337,7 @@ export class MaintenanceRunner {
     }
     MaintenanceRunner.schedule(
       () => MaintenanceRunner.run(runOptions),
-      process.env,
+      overrides?.env ?? process.env,
       limits?.intervalHours,
     );
   }

@@ -261,7 +261,8 @@ const GATES = {
       // 2026-11-17（R13：M94 统一预算读数 +317 / M95 tail 整形 +155 / M96 hash pin 计入 / M98 RNG 收敛回吐——每项有专属判据）：165,500 → 166,000。
       // 2026-11-18（R14：M99 确认门 +91 / M100 污点跨委托 +42 / M101 轨迹评测 +217——每项有专属判据）：166,000 → 167,000。
       // 2026-11-19（R20：M115-M119 好用收口轮预估净 +290——厂商一键接线/close drain/配置孤儿清偿/错误自愈/文档账实，每项有专属判据）：167,000 → 167,500。
-      return { ok: lines <= 167_500, detail: `${lines.toLocaleString('en-US')} 行` };
+      // 2026-11-21（R26 应用侧收编轮 +780——ServeInstance/MaintenanceRunner/GraphStore/GraphSummary 自应用仓 extensions 原样收编进 maintenance/autonomy 域；交换条件：应用侧退役三件 790 行 + CompactionMarkerReader 登记件 192 行 + 桶./maintenance 导出五能力，跨仓净迁移在应用侧兑现，随 commit 记账）：167,500 → 168,500。
+      return { ok: lines <= 168_500, detail: `${lines.toLocaleString('en-US')} 行` };
     },
   },
   'm4-unreachable-lines': {

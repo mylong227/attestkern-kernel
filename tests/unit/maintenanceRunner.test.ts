@@ -148,3 +148,49 @@ test('schedule：配置段 intervalHours 高于 env / unref 不挡退出', () =>
     globalThis.setInterval = originalSetInterval;
   }
 });
+
+test('startup：真清了东西才打印一行 + 挂周期定时器；停用时不打印不挂（OMNI_HOME 注入 ⇒ hermetic）', () => {
+  const writes: string[] = [];
+  const stderr = { write: (chunk: string): void => {
+    writes.push(chunk);
+  } };
+  const intervals: number[] = [];
+  const originalSetInterval = globalThis.setInterval;
+  globalThis.setInterval = ((handler: () => void, ms: number) => {
+    intervals.push(ms);
+    handler();
+    return { unref: (): void => undefined } as unknown as NodeJS.Timeout;
+  }) as typeof setInterval;
+  try {
+    // ① 停用（OMNI_MAINTENANCE=off）：不打印、不挂定时器。
+    MaintenanceRunner.startup(stderr, undefined, {
+      env: envOf({ OMNI_MAINTENANCE: 'off' }),
+      home: newHome(),
+    });
+    assert.equal(writes.length, 0, '停用 ⇒ 静默');
+    assert.equal(intervals.length, 0, '停用 ⇒ 不挂周期');
+    // ② 有东西可清：死进程记录（注入 home 内）⇒ 打印摘要 + 挂定时器（数据默认间隔 6h）。
+    const dir = newHome();
+    const record = {
+      pid: 424242,
+      host: '127.0.0.1',
+      port: 8787,
+      startedAt: '2026-11-21T00:00:00.000Z',
+      workspace: '/tmp/ws',
+      version: 'test',
+    };
+    writeFileSync(join(dir, '.omniharness', 'serve-8787.pid'), JSON.stringify(record), 'utf8');
+    MaintenanceRunner.startup(stderr, undefined, { home: dir });
+    assert.equal(writes.length, 1, '真清了东西才打印');
+    assert.match(writes[0] ?? '', /维护巡检：/u);
+    assert.match(writes[0] ?? '', /陈旧实例记录 1/u);
+    assert.equal(intervals.length, 1);
+    assert.equal(intervals[0], 6 * 60 * 60 * 1000, '数据默认间隔 6 小时');
+    // ③ 干净 home：无东西可清 ⇒ 不打印（避免每次启动刷屏），但仍挂周期。
+    MaintenanceRunner.startup(stderr, undefined, { home: newHome() });
+    assert.equal(writes.length, 1, '无东西可清 ⇒ 静默');
+    assert.equal(intervals.length, 2, '周期照挂');
+  } finally {
+    globalThis.setInterval = originalSetInterval;
+  }
+});

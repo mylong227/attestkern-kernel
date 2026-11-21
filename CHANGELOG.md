@@ -8,6 +8,16 @@
 
 ### Changed
 
+- **R26 应用侧收编轮（2026-11-21）**：OmniHarness-app extensions 三件收编进内核——
+  `ServeInstance`（229 行，serve 实例记录：pid 判活 EPERM=存活 / fail-closed 脏记录 / 只删自己的 /
+  sweepAll 全量自愈）与 `MaintenanceRunner`（~390 行，四件维护 best-effort 统一编排）上 **maintenance 域**
+  （桶 ./maintenance 增至五能力），`GraphStore`（150 行，图定义持久化：保存期拓扑预检 + 4MB 有界读）
+  上 **autonomy 域**（新深路径 ./kernel/autonomy/graphStore.js，GraphSummary 契约落 contracts/ports/autonomy/）；
+  exports 承诺 **./kernel/context/compactionStateCodec.js**（OmniHarness-app 登记 41 天的
+  CompactionMarkerReader 登记件由此获得清偿解）；判据 21 用例补齐（原三件零专属判据）+ 文案 13 条外置
+  kernel-texts；evalPropagation 类型导入修正（dcd660c 遗留 clean:tsc 缺口）；startup 补 env/home 注入缝。
+  跨仓交换：应用侧退役三件 790 行 + 登记件 192 行（OmniHarness-app K2 接收轮兑现）。
+  src 净 +780（168,000 / 168,500）。
 - **文档清偿（R22）**：删除 20 份无机检依赖历史稿（PLAN-R4/R5/R6/R10/R13-R21、
   RESEARCH-F/I/J/M/N/S、M60-M64-DESIGN——逐份引用图取证，git 历史可溯：
   `git show 2ab1215^:docs/<file>`）；悬空引用全链 anchor 化（保留文档 8 处 + src 注释 4 处）；
