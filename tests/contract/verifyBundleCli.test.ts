@@ -1,5 +1,5 @@
 /**
- * `scripts/verifyBundle.mjs` 的 CLI 级回归（2026-11-10 机检收尾）。
+ * `scripts/verifyBundle.ts` 的 CLI 级回归（2026-11-10 机检收尾）。
  *
  * 旧防护只有静态门禁 + 人工复核：分片名路径穿越、坏输入这类问题只有真正执行 CLI
  * 才能证明被拦住。本文件 spawn 真脚本，钉住：
@@ -21,7 +21,7 @@ import { AuditBundles, ReceiptChain } from '../../src/receipts.ts';
 import type { SessionEvent } from '../../src/index.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const SCRIPT = join(ROOT, 'scripts/verifyBundle.mjs');
+const SCRIPT = join(ROOT, 'scripts/verifyBundle.ts');
 
 /** 跑 CLI，返回退出码与 stderr（不抛）。 */
 const runCli = (args: readonly string[]): { code: number; stderr: string; stdout: string } => {

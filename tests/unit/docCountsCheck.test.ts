@@ -31,7 +31,7 @@ interface DocCountsCheckLike {
 const loadGate = async (): Promise<DocCountsCheckLike> => {
   const module = await GateScriptLoader.load<{ DocCountsCheck: DocCountsCheckLike }>(
     REPO,
-    'scripts/docCountsCheck.mjs',
+    'scripts/docCountsCheck.ts',
   );
   return module.DocCountsCheck;
 };

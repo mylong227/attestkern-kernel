@@ -2,13 +2,13 @@
 
 > **一句话**：这份文档回答「文档声明的东西，代码里到底接没接」。
 > 机检：`npm run wiring:check`（已并入 `npm run verify` 与 `plan:check` 的 `m9-wiring-audit`）。
-> 复现：`node scripts/reachability.mjs .` 打印摘要；`--write` 才落 `.audit/reach.json`（门禁不读该文件）。
+> 复现：`node scripts/reachability.ts .` 打印摘要；`--write` 才落 `.audit/reach.json`（门禁不读该文件）。
 
 ---
 
 ## 1. 口径（这个审计到底怎么算）
 
-模块图由 `scripts/reachability.mjs` 从 `src/**/*.ts` 的静态 `import` / `export ... from` /
+模块图由 `scripts/reachability.ts` 从 `src/**/*.ts` 的静态 `import` / `export ... from` /
 字面量 `import()` 构建；**根 = `package.json` exports 的全部显式键**（含深路径承诺；本文只列顶层语义入口）：
 
 | specifier | 源文件 |
@@ -81,8 +81,8 @@
 | `src/protocols/mcp/mcpAuthFlow.ts` | 212 | **内部保留（交互式 OAuth 回环流程）** | 配置里的 `auth` 已由 `McpAuthProvider` 消费成 Authorization 头（M10）；浏览器授权码流仍需宿主显式跑 `mcp auth`，内核不自动开回调 |
 | `src/protocols/acp/index.ts` | 88 | **公开深路径（`./protocols/acp/index.js`）** | ACP 协议桶；`package.json` 已显式声明该深路径（无 curated `./acp`）。ACP 服务端由编辑器宿主直接装配，内核不自动启动；判据见 `tests/unit/acpServer.test.ts` |
 | `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | 209 | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl.resolve(import.meta.url, 'codeSandboxWorker')` 拉起；静态图看不见 `new Worker(URL)`，故零入边。判据：`tests/unit/codeInterpreter.test.ts` 真跑程序/工具桥/预算 |
-| `src/kernel/eval/decompositionBench.ts` | 416 | **内部保留（评测基准，纯逻辑）** | 由 `scripts/eval/decompositionBench.mjs` 经 dist 深路径 import；不进公开面。判据：`tests/unit/decompositionBench.test.ts` |
-| `src/kernel/eval/longTaskAgentRunner.ts` | 215 | **内部保留（评测执行器）** | 由 `scripts/eval/longTasksRun.mjs` 经 dist 深路径动态 import；不进公开面，`eval:longtasks` 的一键入口。判据：`tests/unit/longTaskAgentRunner.test.ts` |
+| `src/kernel/eval/decompositionBench.ts` | 416 | **内部保留（评测基准，纯逻辑）** | 由 `scripts/eval/decompositionBench.ts` 经 dist 深路径 import；不进公开面。判据：`tests/unit/decompositionBench.test.ts` |
+| `src/kernel/eval/longTaskAgentRunner.ts` | 215 | **内部保留（评测执行器）** | 由 `scripts/eval/longTasksRun.ts` 经 dist 深路径动态 import；不进公开面，`eval:longtasks` 的一键入口。判据：`tests/unit/longTaskAgentRunner.test.ts` |
 | `src/omniError.ts` | 9 | **内部保留（兼容再导出）** | 实现已迁 `src/contracts/errors/omniError.ts`；应用经显式深路径 `@omniharness/kernel/omniError.js` 取 `OmniError`/`ErrorCode`（首个消费者在其 kernel 对接面），故不能删。顶层仍从契约层导出同一实现 |
 
 其余零入边都是**公开入口本身**（`src/index.ts`、`src/embed.ts`、`src/tools.ts`、`src/receipts.ts`、
@@ -117,9 +117,9 @@
 
 | 路径 | 处置 | 说明 |
 | ---- | ---- | ---- |
-| `src/kernel/eval/abMetrics.ts` | **内部保留（评测口径库）** | A/B 纯统计口径（pass@k / pass^k / 配对 bootstrap，M22 迁回）；消费方是 `scripts/eval/longTasks.mjs` 与上游工具链——src 内零入边是库形态的正常样子 |
+| `src/kernel/eval/abMetrics.ts` | **内部保留（评测口径库）** | A/B 纯统计口径（pass@k / pass^k / 配对 bootstrap，M22 迁回）；消费方是 `scripts/eval/longTasks.ts` 与上游工具链——src 内零入边是库形态的正常样子 |
 | `src/kernel/eval/longMemEval.ts` | **内部保留（评测口径库）** | LongMemEval-S 本地检索命中代理（recall@k / MRR）；给记忆域当检索质量判据，直连 `LongTermMemoryPort` |
-| `src/kernel/eval/longTaskCatalog.ts` | **内部保留（评测口径库）** | 长任务契约（校验/隔离沙箱/验证执行/自检）；执行入口 `scripts/eval/longTasks.mjs`，任务 fixture 待重建 |
+| `src/kernel/eval/longTaskCatalog.ts` | **内部保留（评测口径库）** | 长任务契约（校验/隔离沙箱/验证执行/自检）；执行入口 `scripts/eval/longTasks.ts`，任务 fixture 待重建 |
 | `src/kernel/eval/tracePatchPlanner.ts` | **内部保留（评测口径库）** | trace→patch 提案器：失败信号转可复核补丁计划，不自动落补丁 |
 | `src/kernel/adapters/media/sharpImageResizer.ts` | **内部保留（可选缩放适配器）** | sharp 第三方依赖的 `ImageResizerPort` 实现（M22 迁回）；`ViewImageTool` 构造器第二参显式注入才生效——内核零第三方依赖纪律下不默认装配，需要缩放时由宿主注入 |
 | `src/kernel/plugin/packGrader.ts` | **内部保留（宿主驱动库面）** | 技能包 A–C 分级（静态扫描 + 沙箱腿 + 差异腿）；原消费者是应用侧 `bundle`/`profile` CLI 命令，内核经 `PluginStackAssembler` 装配的装载路径不经过它——宿主按需调用 |
@@ -175,7 +175,7 @@
 ## 5. 复现
 
 ```bash
-node scripts/reachability.mjs . --write   # 显式落 .audit/reach.json（默认只打印摘要，两套口径都在摘要里）
+node scripts/reachability.ts . --write   # 显式落 .audit/reach.json（默认只打印摘要，两套口径都在摘要里）
 npm run wiring:check              # 入口完整 / 预算 / 零入边落账 / 文档不悬空
 npm run plan:check                # m9-wiring-audit 判据（含本文件小节检查）
 ```

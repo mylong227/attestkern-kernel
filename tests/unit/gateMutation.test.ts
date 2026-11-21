@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { computePublicSymbols } from '../../scripts/publicSurface.mjs';
+import { computePublicSymbols } from '../../scripts/publicSurface.ts';
 
 const REPO = process.cwd();
 
@@ -30,7 +30,7 @@ const expectBoundaryRed = (root: string, keyword: string): void => {
   let code = 0;
   let stderr = '';
   try {
-    execFileSync(process.execPath, [join(REPO, 'scripts', 'boundaryCheck.mjs')], {
+    execFileSync(process.execPath, [join(REPO, 'scripts', 'boundaryCheck.ts')], {
       cwd: root,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -128,7 +128,7 @@ test('绕过#5 变异：状态账 done 但章节标题 ⏳ ⇒ plan:check 红', 
     try {
       execFileSync(
         process.execPath,
-        [join(REPO, 'scripts', 'planCheck.mjs'), join(root, 'roadmap.md')],
+        [join(REPO, 'scripts', 'planCheck.ts'), join(root, 'roadmap.md')],
         { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
       );
     } catch (err) {
@@ -177,7 +177,7 @@ test('绕过#4 变异：§6 之外的人工记录行 / 不存在的判据 id ⇒
     try {
       execFileSync(
         process.execPath,
-        [join(REPO, 'scripts', 'planCheck.mjs'), join(root, 'roadmap.md')],
+        [join(REPO, 'scripts', 'planCheck.ts'), join(root, 'roadmap.md')],
         { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
       );
     } catch (err) {

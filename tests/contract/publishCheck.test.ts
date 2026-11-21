@@ -38,7 +38,7 @@ interface PublishCheckLike {
 const loadCheck = async (): Promise<PublishCheckLike> => {
   const module = await GateScriptLoader.load<{ PublishCheck: PublishCheckLike }>(
     REPO,
-    'scripts/publishCheck.mjs',
+    'scripts/publishCheck.ts',
   );
   return module.PublishCheck;
 };
@@ -62,7 +62,7 @@ const GOOD_PKG = {
   name: '@omniharness/kernel',
   version: '0.1.0-alpha.19',
   publishConfig: { access: 'public', tag: 'alpha' },
-  scripts: { prepack: 'npm run build && node scripts/exportsClosure.mjs' },
+  scripts: { prepack: 'npm run build && node scripts/exportsClosure.ts' },
 };
 
 /** git 桩：HEAD 与 tag 各返回一个提交号（tag 为 null 时模拟 tag 不存在）。 */

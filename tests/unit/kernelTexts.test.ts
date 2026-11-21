@@ -35,7 +35,7 @@ test('kernel-texts：目录非空、键值非空且缺键 fail-closed', () => {
 test('反硬编码：src 全目录不存在未外置的中文文案', async () => {
   const scan = await GateScriptLoader.load<{
     TextLiteralScan: { scan(root: string): { rows: ScanRow[]; scanned: number } };
-  }>(REPO, 'scripts/lib/textLiteralScan.mjs');
+  }>(REPO, 'scripts/lib/textLiteralScan.ts');
   const result = scan.TextLiteralScan.scan(REPO);
   assert.ok(result.scanned > 1_000, `扫描文件过少：${String(result.scanned)}`);
   const offenders = result.rows

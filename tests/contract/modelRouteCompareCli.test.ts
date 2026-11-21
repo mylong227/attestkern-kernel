@@ -21,7 +21,7 @@ import { test } from 'vitest';
 import { FakeOpenAiServer } from './support/fakeOpenAi.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const SCRIPT = join(ROOT, 'scripts/modelRouteCompare.mjs');
+const SCRIPT = join(ROOT, 'scripts/modelRouteCompare.ts');
 
 /** 去掉模型凭据，保证「缺凭据」用例的环境语义。 */
 const sanitizedEnv = (): NodeJS.ProcessEnv => {

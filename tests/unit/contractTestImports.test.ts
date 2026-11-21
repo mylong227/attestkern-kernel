@@ -21,14 +21,14 @@ import { test } from 'vitest';
 const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const CONTRACT_DIR = join(REPO, 'tests', 'contract');
 
-/** `scripts/lib/sourceGraph.mjs` 的最小类型面（JS 门禁脚本无 .d.ts，动态 import 取结构）。 */
+/** `scripts/lib/sourceGraph.ts` 的最小类型面（JS 门禁脚本无 .d.ts，动态 import 取结构）。 */
 interface SourceGraphLike {
   importSpecifiers(text: string): readonly string[];
 }
 
 /** 动态加载共享扫描器（scripts/ 不在 tsconfig.test 的 include 内，走运行时 import）。 */
 const loadSourceGraph = async (): Promise<SourceGraphLike> => {
-  const url = pathToFileURL(join(REPO, 'scripts', 'lib', 'sourceGraph.mjs')).href;
+  const url = pathToFileURL(join(REPO, 'scripts', 'lib', 'sourceGraph.ts')).href;
   const module = (await import(url)) as { SourceGraph: SourceGraphLike };
   return module.SourceGraph;
 };

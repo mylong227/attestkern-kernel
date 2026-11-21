@@ -134,7 +134,7 @@ test('反硬编码：memoryExtractor 的文案只在 defaults/harness-texts.json
   const source = readFileSync(`${repo}/src/kernel/adapters/memory/memoryExtractor.ts`, 'utf8');
   const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
     repo,
-    'scripts/styleCheck.mjs',
+    'scripts/styleCheck.ts',
   );
   const code = gate.StyleCheck.stripComments(source);
   for (const literal of [

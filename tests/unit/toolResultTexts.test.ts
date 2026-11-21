@@ -32,7 +32,7 @@ test('反硬编码：plan_present 的交互文案只在 defaults/tool-result-tex
   const source = readFileSync(`${REPO}/src/kernel/adapters/tool/plan/planPresentTool.ts`, 'utf8');
   const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
     REPO,
-    'scripts/styleCheck.mjs',
+    'scripts/styleCheck.ts',
   );
   const code = gate.StyleCheck.stripComments(source);
   for (const literal of [

@@ -58,7 +58,7 @@ test('反硬编码：词表与理由只在 defaults/tool-exposure.json 里', asy
   const source = readFileSync(`${REPO}/src/kernel/core/toolExposurePlanner.ts`, 'utf8');
   const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
     REPO,
-    'scripts/styleCheck.mjs',
+    'scripts/styleCheck.ts',
   );
   const code = gate.StyleCheck.stripComments(source);
   for (const literal of ['工作区文件读写', '无类别命中', '命中类别 [', '可经 tool_search 找回']) {

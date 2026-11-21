@@ -81,7 +81,7 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 | `src/kernel` | 主循环、上下文、工具、门禁、审计、存储、编排、组合根、一次接入 |
 | `src/protocols` | ACP / MCP / AG-UI（取用内核能力只经 `kernel/protocolsSupport.ts` 单一支撑面） |
 | `tests/` | 纯内核测试（无 CLI / Web 夹具），`npm test`；压力套件 `tests/stress` 经 `npm run stress` |
-| `scripts/` | `build.mjs`（tsc + 运行时资产复制）、`apiSurface.mjs`（公开面门禁）、`boundaryCheck.mjs`（分层边界机检）、`archCheck.mjs`（架构图谱：运行时无环/跨层边/快照）、`wiringCheck.mjs`（接线审计：公开入口/零入边/文档落账）、`workbenchViewCheck.mjs`（浏览器安全子路径产物门禁） |
+| `scripts/` | `build.ts`（tsc + 运行时资产复制）、`apiSurface.ts`（公开面门禁）、`boundaryCheck.ts`（分层边界机检）、`archCheck.ts`（架构图谱：运行时无环/跨层边/快照）、`wiringCheck.ts`（接线审计：公开入口/零入边/文档落账）、`workbenchViewCheck.ts`（浏览器安全子路径产物门禁） |
 | `defaults/` | 随包发布的策略 / 厂商 / 限制数据（改数据不改代码） |
 | `examples/` | embed（一次接入）/ headless（手动接线）/ workbench / audit-pack 示例；`examples/web/` 是宿主侧 SSE/Web 最小对接面（`npm run web:sse`） |
 
@@ -132,7 +132,7 @@ npm run eval:inject    # 检索注入对照（缺省 mock；真实档需 provide
 npm run eval:trace     # 确定性轨迹评测（M101：事件流 fold + 规则四件套，零凭据）
 npm run route:compare  # 多模型路由质量对照（同上）
 npm run eval:longtasks # 长任务 agent 端到端跑分（真实 provider；--k/--only/--budget/--max-steps）
-node scripts/eval/compactionFidelity.mjs  # 压缩保真探针（确定性、零模型、零凭据）
+node scripts/eval/compactionFidelity.ts  # 压缩保真探针（确定性、零模型、零凭据）
 npm pack               # 打包冒烟
 ```
 

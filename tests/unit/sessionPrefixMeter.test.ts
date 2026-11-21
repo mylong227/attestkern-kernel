@@ -1,7 +1,7 @@
 /**
  * M92 会话级前缀计量器判据：跨回合（含 resume）复用同一计量器——「相邻请求」口径真正
  * 覆盖 provider 缓存的主要命中面。旧实现计量器每回合新建 ⇒ 每回合首请求无基准，
- * 跨回合复用率从未被测量（scripts/eval/prefixStabilityProbe.mjs 实测：逐请求读数
+ * 跨回合复用率从未被测量（scripts/eval/prefixStabilityProbe.ts 实测：逐请求读数
  * null→值→null→值 交替）。二轮 review 收口：runtime 作用域（WeakMap）隔离同进程
  * 多 Runtime 实例。
  */

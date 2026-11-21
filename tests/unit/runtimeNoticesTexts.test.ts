@@ -21,7 +21,7 @@ const REPO = fileURLToPath(new URL('../..', import.meta.url));
 const codeOf = async (relativePath: string): Promise<string> => {
   const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
     REPO,
-    'scripts/styleCheck.mjs',
+    'scripts/styleCheck.ts',
   );
   return gate.StyleCheck.stripComments(readFileSync(`${REPO}/${relativePath}`, 'utf8'));
 };

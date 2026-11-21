@@ -21,7 +21,7 @@ interface GateMutationAuditLike {
 const loadAudit = async (): Promise<GateMutationAuditLike> => {
   const module = await GateScriptLoader.load<{ GateMutationAudit: GateMutationAuditLike }>(
     REPO,
-    'scripts/lib/gateMutationAudit.mjs',
+    'scripts/lib/gateMutationAudit.ts',
   );
   return module.GateMutationAudit;
 };

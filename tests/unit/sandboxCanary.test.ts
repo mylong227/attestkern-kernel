@@ -14,13 +14,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
-import { SandboxCanary } from '../../scripts/sandboxCanary.mjs';
+import { SandboxCanary } from '../../scripts/sandboxCanary.ts';
 import type {
   SandboxCanaryAvailability,
   SandboxCanaryOptions,
   SandboxCanaryResult,
   SandboxCanaryRunContext,
-} from '../../scripts/sandboxCanary.mjs';
+} from '../../scripts/sandboxCanary.ts';
 
 /** 构造一条成功结果（stdout 可注入 canary 标记）。 */
 const resultOf = (stdout = 'ok'): SandboxCanaryResult => ({
@@ -69,7 +69,7 @@ test('canary：宿主出现标记文件 ⇒ FAIL', () => {
       probe: available,
       env: {},
       runner: (_wrapped: string, context: SandboxCanaryRunContext): SandboxCanaryResult => {
-        writeFileSync(context.markerPath, 'PWNED');
+        writeFileSync(context.markerPath as string, 'PWNED');
         return resultOf();
       },
     },
@@ -191,7 +191,7 @@ test('canary：windows-native 真实模式干净执行 ⇒ PASS；标记文件 �
         probeWindowsNative: available,
         env: {},
         runner: (_wrapped: string, context: SandboxCanaryRunContext): SandboxCanaryResult => {
-          writeFileSync(context.markerPath, 'PWNED');
+          writeFileSync(context.markerPath as string, 'PWNED');
           return resultOf();
         },
       },

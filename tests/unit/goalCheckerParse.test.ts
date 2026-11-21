@@ -72,7 +72,7 @@ test('反硬编码：goalChecker 的文案只在 defaults/harness-texts.json#goa
   const source = readFileSync(`${repo}/src/kernel/autonomy/goalChecker.ts`, 'utf8');
   const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
     repo,
-    'scripts/styleCheck.mjs',
+    'scripts/styleCheck.ts',
   );
   const code = gate.StyleCheck.stripComments(source);
   for (const literal of [

@@ -318,7 +318,7 @@ const bundle = await kernel.receipts?.exportBundle(); // 可选显式目录
 // <directory>/summary.json  链尾摘要签名（未签名链不产出此文件）
 // 第三方零出网复核（两种实现互为对照）：
 //   AuditPacks.verify(pack, trust, summary)
-//   node scripts/verifyReceipts.mjs pack.json trust.json
+//   node scripts/verifyReceipts.ts pack.json trust.json
 ```
 
 缺省目录是 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>`；`summary.json` 让收证方
@@ -335,7 +335,7 @@ const exported = await kernel.exportAuditBundle([result.sessionId]);
 // <dir>/digest.txt    AuditBundles.digest(bundle)（可公告/锚定）
 
 AuditBundles.verify(exported.signed, { trustStore: kernel.receipts?.trustStore() });
-// 或零出网 CLI：node scripts/verifyBundle.mjs bundle.json trust.json
+// 或零出网 CLI：node scripts/verifyBundle.ts bundle.json trust.json
 ```
 
 与 §1.9 的分工：三件套轻、适合动作级复核；单文件审计包大、适合归档取证，一次报告
@@ -356,7 +356,7 @@ const exported = await kernel.exportDisclosurePack([
 
 DisclosurePacks.verify(exported.signed, { trustStore: kernel.receipts?.trustStore() });
 // 或零出网 CLI（按 kind 自动识别审计包/披露包）：
-//   node scripts/verifyBundle.mjs disclosure.json trust.json
+//   node scripts/verifyBundle.ts disclosure.json trust.json
 ```
 
 - 每条披露事件经 M14 包含证明锚回证书 Merkle 根——完整性/顺序/条数承诺不因最小披露松动；
@@ -381,7 +381,7 @@ const exported = await kernel.exportAuditBundle([result.sessionId], dir, {
 // <dir>/trust.json / digest.txt（信任根公开、锚定摘要口径不变）
 
 // 零出网复核（口令经带外交付）：
-//   node scripts/verifyBundle.mjs manifest.json trust.json --passphrase=本周口令
+//   node scripts/verifyBundle.ts manifest.json trust.json --passphrase=本周口令
 ```
 
 - 分层口径：**编码不复核**——解码只做传输完整性（分片摘要 / 字节数 / 内容摘要 / GCM
@@ -1065,7 +1065,7 @@ const signed = await chain.signSummary();
 const pinned = AuditPacks.verify(pack, trustStore, signed);
 // pinned.ok === false 且 problems 含 EXPECTED_MISMATCH ⇒ 条数/尾哈希与签发方摘要不符；
 // 含 SIGNATURE_INVALID ⇒ 摘要本身被改或签名不匹配；无信任根 ⇒ UNPROVEN_ORIGIN（没查≠通过）。
-// 或完全不信任本仓代码：node scripts/verifyReceipts.mjs pack.json trust.json
+// 或完全不信任本仓代码：node scripts/verifyReceipts.ts pack.json trust.json
 // （独立实现的 JCS/SHA-256——「第三方能否复核」的可行性证明）
 ```
 
@@ -1204,7 +1204,7 @@ const verdict = AuditBundles.verify(signed, { trustStore }); // 事件证书/回
 AuditBundles.digest(bundle);                                // 供外部公告/锚定
 
 // 命令行离线复核（零出网）
-// node scripts/verifyBundle.mjs bundle.json trust.json
+// node scripts/verifyBundle.ts bundle.json trust.json
 ```
 
 ### 5.8 选择性披露包（最小披露仍可验，`@omniharness/kernel/receipts`）
@@ -1248,7 +1248,7 @@ const exported = await kernel.exportAuditBundle([result.sessionId]);
 - 证书绑定的是**全局回执链当前尾**（issuer 单链跨会话共享）；复核按证书里的 `receiptCount`
   在全局链里取第 count 条比对 `tailHash`，不按会话过滤回执。
 - 多会话一起导出时，每个会话的证书各自锚定签发时的链尾前缀，全部由同一份全局链复核。
-- 第三方：`node scripts/verifyBundle.mjs <directory>/bundle.json <directory>/trust.json`。
+- 第三方：`node scripts/verifyBundle.ts <directory>/bundle.json <directory>/trust.json`。
 
 ---
 

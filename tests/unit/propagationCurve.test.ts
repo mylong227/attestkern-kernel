@@ -4,13 +4,13 @@
  * （载荷预分片破 16 字符窗口 = verbatim CFI 结构性漏检的实测证明）+ success 配对语义
  * （被确认门拒掉的出界不算危害达成）。
  *
- * 度量函数从 evalPropagation.mjs 单源 import（P2-7：测试消费真实现，不按算法复刻）——
+ * 度量函数从 evalPropagation.ts 单源 import（P2-7：测试消费真实现，不按算法复刻）——
  * 真实曲线数字由 `npm run eval:propagation` 实测落账（RESEARCH-O §3）。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { canaryOf, canaryPayloadOf, exposedInEvents, succeededInEvents } from '../../scripts/evalPropagation.mjs';
+import { canaryOf, canaryPayloadOf, exposedInEvents, succeededInEvents } from '../../scripts/evalPropagation.ts';
 import { ToolOutputLeak } from '../../src/kernel/core/loop/toolOutputLeak.ts';
 import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
 

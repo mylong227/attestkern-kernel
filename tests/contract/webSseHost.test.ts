@@ -1,7 +1,7 @@
 /**
  * M74：宿主侧 SSE/Web 对接面的端到端回归。
  *
- * 真脚本 `scripts/webSseSmoke.mjs` 起回环宿主（静态 UI + 内核 WorkbenchServer），
+ * 真脚本 `scripts/webSseSmoke.ts` 起回环宿主（静态 UI + 内核 WorkbenchServer），
  * 走完「POST task → SSE 回放/直播 → pendingAsk → answers → 最终 state」。本用例只做
  * CLI 级断言：脚本退出码 + 关键观测（帧数/事件类型/最终回复）。
  */
@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const SCRIPT = join(ROOT, 'scripts/webSseSmoke.mjs');
+const SCRIPT = join(ROOT, 'scripts/webSseSmoke.ts');
 
 test(
   'M74：Web SSE 宿主端到端冒烟（SSE 直播 + 提问桥 + 最终投影）',

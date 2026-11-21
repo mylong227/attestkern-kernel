@@ -1,5 +1,5 @@
 /**
- * `scripts/lib/sourceGraph.mjs` 的判据：三种 import 形态、specifier 解析、目录遍历。
+ * `scripts/lib/sourceGraph.ts` 的判据：三种 import 形态、specifier 解析、目录遍历。
  *
  * 这是六个门禁共用的一份实现（2026-11-08 审计 P2 抽取），所以它的漏检会同时放大到
  * reachability / arch / boundary / maturity / view 五道门——必须有自己的红灯。
@@ -35,7 +35,7 @@ interface SourceGraphLike {
 const loadSourceGraph = async (): Promise<SourceGraphLike> => {
   const module = await GateScriptLoader.load<{ SourceGraph: SourceGraphLike }>(
     REPO,
-    'scripts/lib/sourceGraph.mjs',
+    'scripts/lib/sourceGraph.ts',
   );
   return module.SourceGraph;
 };

@@ -1,6 +1,6 @@
 // 独立复核器 CLI 的可执行性判据（M5 立信交付物 4）。
 //
-// 2026-11-07 审计 P0：`scripts/verifyReceipts.mjs` 定义的是 `const jcs = ser`，却调用
+// 2026-11-07 审计 P0：`scripts/verifyReceipts.ts` 定义的是 `const jcs = ser`，却调用
 // `Jcs.serialize` ⇒ 任何**非空**审计包都会抛 `Jcs is not defined`。空包侥幸通过，
 // 而既有测试只做文本 grep、从不真正执行它，于是门禁全绿。本文件 spawn 真脚本，
 // 用最小但**非空**的包证明离线复核链路可跑通。
@@ -19,7 +19,7 @@ import { TstFixture } from '../unit/rfc3161Fixture.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
-test('verifyReceipts.mjs：--tsa-trust 走真实 CMS 验签 ⇒ anchored:true（不再 ANCHOR_UNVERIFIED）', () => {
+test('verifyReceipts.ts：--tsa-trust 走真实 CMS 验签 ⇒ anchored:true（不再 ANCHOR_UNVERIFIED）', () => {
   const payload = {
     seq: 1,
     previousReceiptHash: ReceiptChain.GENESIS,
@@ -53,7 +53,7 @@ test('verifyReceipts.mjs：--tsa-trust 走真实 CMS 验签 ⇒ anchored:true（
     writeFileSync(trustPath, leaf.pem, 'utf8');
     const stdout = execFileSync(
       process.execPath,
-      [join(ROOT, 'scripts/verifyReceipts.mjs'), packPath, '--tsa-trust', trustPath],
+      [join(ROOT, 'scripts/verifyReceipts.ts'), packPath, '--tsa-trust', trustPath],
       { encoding: 'utf8' },
     );
     const result = JSON.parse(stdout) as {
@@ -72,7 +72,7 @@ test('verifyReceipts.mjs：--tsa-trust 走真实 CMS 验签 ⇒ anchored:true（
   }
 });
 
-test('verifyReceipts.mjs：非空审计包离线复核通过（P0 回归：Jcs is not defined）', () => {
+test('verifyReceipts.ts：非空审计包离线复核通过（P0 回归：Jcs is not defined）', () => {
   const payload = {
     seq: 1,
     previousReceiptHash: ReceiptChain.GENESIS,
@@ -103,7 +103,7 @@ test('verifyReceipts.mjs：非空审计包离线复核通过（P0 回归：Jcs i
     writeFileSync(packPath, `${JSON.stringify(pack, null, 2)}\n`, 'utf8');
     const stdout = execFileSync(
       process.execPath,
-      [join(ROOT, 'scripts/verifyReceipts.mjs'), packPath],
+      [join(ROOT, 'scripts/verifyReceipts.ts'), packPath],
       { encoding: 'utf8' },
     );
     const result = JSON.parse(stdout) as {

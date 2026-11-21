@@ -15,7 +15,7 @@
 四条纪律，每条都可执行、可复核：
 
 1. **状态只有两种**：`✅ done` / `⏳ open`。「做到一半」一律记 `open`，不发明第三种状态。
-2. **双向对账**（`scripts/planCheck.mjs`）：
+2. **双向对账**（`scripts/planCheck.ts`）：
    - 标 `done` ⇒ 该里程碑判据**全部**通过（禁止提前记账）；
    - 标 `open` ⇒ 判据**至少一条不通过**（禁止做完不记账）。
 3. **判据分两类**：`auto` 由脚本读仓库事实（文件 / 数字 / 边界机检）；`manual` 必须在
@@ -232,7 +232,7 @@
 
 | 工作项 | 结果 |
 | ------ | ---- |
-| 架构机检 | 新增 `npm run arch:check`（`scripts/archCheck.mjs`）：运行时依赖图 Tarjan SCC 无环、跨层边规则（contracts 叶子 / protocols 单一支撑面 / kernel→protocols 仅声明例外）、[ARCHITECTURE.md](ARCHITECTURE.md) 依赖快照与代码一致；`arch:update` 重新生成快照 |
+| 架构机检 | 新增 `npm run arch:check`（`scripts/archCheck.ts`）：运行时依赖图 Tarjan SCC 无环、跨层边规则（contracts 叶子 / protocols 单一支撑面 / kernel→protocols 仅声明例外）、[ARCHITECTURE.md](ARCHITECTURE.md) 依赖快照与代码一致；`arch:update` 重新生成快照 |
 | 契约层收口 | `OmniError`/`ErrorCode` 与 `API_VERSION` 从根实现迁到 `contracts/`（根文件保留兼容再导出），消除 `contracts → 根入口` 回指；kernel→根入口的同类边归零（只余版本兼容路径） |
 | 数学覆盖 | 新增确定性属性测试骨架 `tests/property/harness.ts`（mulberry32 + 固定 seed + seed/trial 失败定位）；5 文件 / 20 属性覆盖 JCS、0/1 背包、UCB1、BM25、哈希链、事件日志；[MATH.md](MATH.md) 记录覆盖矩阵、诚实边界（属性测试 ≠ 证明）与未覆盖项 |
 | 判据 | `m12-arch-graph`（archCheck 全绿 + 快照一致 + 并入 verify）、`m12-math-invariants`（≥4 文件 / ≥12 属性 + 覆盖矩阵在位） |
@@ -301,7 +301,7 @@
 | ------ | ---- |
 | 打包 | `AuditBundles.build({runs, graph?, exportedAt})`：逐会话生成/复用执行证书，回执链自动绑定链尾 |
 | 复核 | `AuditBundles.verify`：事件证书 → 回执链（含绑定比对/验签）→ 执行图 → 整包签名，一次报告全部问题码 |
-| 交付 | 可选整包签名；`AuditBundles.digest` 供公告/锚定；`scripts/verifyBundle.mjs bundle.json trust.json` 零出网复核 |
+| 交付 | 可选整包签名；`AuditBundles.digest` 供公告/锚定；`scripts/verifyBundle.ts bundle.json trust.json` 零出网复核 |
 | 判据 | `m16-audit-bundle`：契约 4 例（roundtrip/事件篡改/回执篡改/图缺失/签名伪造） |
 
 > M16 复盘：证书/图再强，收证方不会拼装就没有价值。审计包把「先验哪一层、缺哪份事件流」
@@ -335,7 +335,7 @@
 | 披露包契约 | `DisclosurePack`：会话 = 证书 + `disclosed[]`（事件 + 包含证明）；包级回执链**必需前缀**（第 1 条到最大绑定条数）；`kind: 'disclosure-pack'` 供 CLI 判别 |
 | 构建 | `DisclosurePacks.build({runs, receipts})`：全量流只做证明源不出包；下标升序去重；回执按绑定裁剪（绑定超出链长即抛）；无绑定时回执整项省略 |
 | 复核 | `DisclosurePacks.verify`：形状 → 证书自洽 → 逐条包含证明（叶子重算 + 根/条数比对）→ 前缀链 → 绑定比对 → 整包签名；绑定存在而前缀缺失即红（悬空承诺） |
-| 内核导出 | `kernel.exportDisclosurePack([{sessionId, indices}], directory?)` 产出 `disclosure.json + trust.json + digest.txt`；CLI `verifyBundle.mjs` 按 `kind` 自动识别审计包/披露包 |
+| 内核导出 | `kernel.exportDisclosurePack([{sessionId, indices}], directory?)` 产出 `disclosure.json + trust.json + digest.txt`；CLI `verifyBundle.ts` 按 `kind` 自动识别审计包/披露包 |
 | 判据 | `m18-selective-disclosure`：契约 6 例（roundtrip/最小化/篡改矩阵 7 项/回执前缀/签名/叶子不变式）+ embed 内核级 1 例 + 属性 2 条 |
 
 > 诚实边界：包含证明不证明「未披露事件存在/不存在」——收证方只知道证书承诺了
@@ -373,7 +373,7 @@
 | 编码层 | `AuditDeliveries.encode/decode`（receipts 子路径，不占顶层 60 位）：JCS → gzip（缺省开，重复性事件流实测 >50% 收缩）→ 口令加密（scrypt N=2^15/r=8/p=1 + AES-256-GCM 认证加密，参数随 manifest 记录）→ 分片（每片独立 sha256）→ `manifest.json(kind=audit-delivery) + part-*.bin` |
 | 分层口径 | **编码不复核**：decode 只做传输完整性（分片摘要/字节数/内容摘要/GCM 认证，问题码 `AUDIT_DELIVERY_*`），语义复核仍走 `AuditBundles/DisclosurePacks.verify` 同一路径；两个摘要口径分开写（`digest.txt` 对外锚定不受编码影响；manifest `contentDigest` 是含签名信封的传输级完整性锚） |
 | 运行时接通 | `kernel.exportAuditBundle(sessionIds, dir?, delivery?)` 交付模式直出 manifest+分片（不再写裸 bundle.json），trust/digest 照常；embed 契约钉住落盘形态 |
-| CLI 接通 | `verifyBundle.mjs` 新增 manifest（`--passphrase`）与 gzip 魔数两条路径，退出码语义不变；口令经带外交付 |
+| CLI 接通 | `verifyBundle.ts` 新增 manifest（`--passphrase`）与 gzip 魔数两条路径，退出码语义不变；口令经带外交付 |
 | 判据 | `m20-audit-delivery`：编码三要素 + 问题码 + barrel/kernel/CLI 接线 + 契约 6 例（roundtrip 摘要不变 / 分片篡改 / 口令错误与缺失 / 压缩真实收益 / 裸包语义 / CLI 两形态）+ embed 1 例，全部机检 |
 
 > M20 复盘：诚实边界与 M14 同风格——加密护**机密性**，完整性与来源仍由签名 + 信任根
@@ -389,7 +389,7 @@
 
 | 工作项 | 状态 |
 | ------ | ---- |
-| Phase 2a 通配 → 显式闭包 | ✅（2026-11-07）：`exportsClosure.mjs` 从应用源码生成 **251 条显式深路径 + 10 条 curated**，通配删除（alpha.9）；首跑曾扫到应用 `.tmp` 迁移暂存树（706 条 / 180 缺失）被 `m21-explicit-exports` fail-closed 拦截，扫描规则修正为跳过全部点目录——判据按设计接住了带病清单 |
+| Phase 2a 通配 → 显式闭包 | ✅（2026-11-07）：`exportsClosure.ts` 从应用源码生成 **251 条显式深路径 + 10 条 curated**，通配删除（alpha.9）；首跑曾扫到应用 `.tmp` 迁移暂存树（706 条 / 180 缺失）被 `m21-explicit-exports` fail-closed 拦截，扫描规则修正为跳过全部点目录——判据按设计接住了带病清单 |
 | Phase 2b 应用侧机检 | ✅（2026-11-07）：app `kernel:check` 新增「实际导入 ⊆ 内核承诺清单」——309 处导入全部命中清单；内核删条目 / 应用新消费未列条目都在 install/CI 期红 |
 | Phase 3 生成器解析源对齐 | ✅（2026-11-07，alpha.10）：app `kernelSurface.mjs` 解析源改为「内核承诺清单第一优先 + dist 回退黄标」——现有映射与索引候选都先过承诺过滤，stale 自续在生成期暴露；**黄标实战首秀即闭环**：B1 给 `Runtime` 的新家（`kernel/composition/runtime.js`）未入 alpha.9 清单 → 黄标 → kernel:check 红 → 倒逼内核扩承诺面（251 → 252，alpha.10）→ 应用复绿，全链按设计走完 |
 | 判据 | `m21-explicit-exports` ✅ auto（无通配 + 252 条全部指向存在 dist 产物）；`m21-generator-source` ✅ manual（§6 记录：解析源对齐实现 + 黄标实战闭环 + 应用回归 748/748） |
@@ -412,7 +412,7 @@ qec.repair 损坏数据）。20 个长任务合成 fixture 未随档幸存，如
 
 | 工作项 | 状态 |
 | ------ | ---- |
-| eval 域：口径库四模块（AbMetrics / LongMemEval / LongTaskCatalog / TracePatchPlanner）+ `scripts/eval/longTasks.mjs` 执行入口 + 判据 | ✅（65deb24）：attic 逻辑保真迁回，类化已达标零改动；路径口径 tools/eval → scripts/eval；判据 10 例 |
+| eval 域：口径库四模块（AbMetrics / LongMemEval / LongTaskCatalog / TracePatchPlanner）+ `scripts/eval/longTasks.ts` 执行入口 + 判据 | ✅（65deb24）：attic 逻辑保真迁回，类化已达标零改动；路径口径 tools/eval → scripts/eval；判据 10 例 |
 | media 域：契约 16 件 + 解码栈 19 件 + 适配器 12 件 + `view_media`/`view_image` 工具 + config 三件 + toolNames + 装配 + 判据 | ✅（690d5b3）：MediaStack 随 SubagentPortSeed 下行（恢复种子注释「含媒体抽帧栈」原设计）；栈恒装配（GIF 零外部依赖）；RuntimeLimits 声明式补 media 段（processConcurrency=4，attic 原值）；configError 接入 mediaConfigValidator；判据 5 例 |
 | plugin 域：契约 8 件 + 实现 31 件（含 worker 进程隔离）+ config 装配缝 + 判据 | ✅：attic 31+8 文件迁回（tsc 仅 1 错——SafeFs 已退役，broker 内联 readCapped 保留双重越界校验语义）；新缝 `PluginStackAssembler`（`plugin.enabled!==true` ⇒ undefined，fail-closed；权限白名单缺省 denyAll；`defaultTools` 返回值增加裸注册表供注册-只读视图挂载）；判据 9 例 |
 | 收口：§7.2/§7.4 状态回写 + CHANGELOG + 里程碑翻账 | ✅（本 commit） |
@@ -451,7 +451,7 @@ qec.repair 损坏数据）。20 个长任务合成 fixture 未随档幸存，如
 
 | 工作项 | 状态 |
 | ------ | ---- |
-| fixture 重建：规格驱动生成器 `scripts/eval/materialize-fixtures.mjs` + 23 个合成任务（tasks/fixtures/verifiers/solutions 四件套，超原 20 计划） | ✅（本 commit）：四族覆盖（结构化进度×5 / 库实现×5 / 修 bug×5 / 跨文件状态×8）；fixture 自带 `package.json {"type":"commonjs"}`（防沙箱被宿主 "type":"module" 波及）；**self-check 23/23 全绿**（参考解全部过机械验收）；dry-run 可用 |
+| fixture 重建：规格驱动生成器 `scripts/eval/materialize-fixtures.ts` + 23 个合成任务（tasks/fixtures/verifiers/solutions 四件套，超原 20 计划） | ✅（本 commit）：四族覆盖（结构化进度×5 / 库实现×5 / 修 bug×5 / 跨文件状态×8）；fixture 自带 `package.json {"type":"commonjs"}`（防沙箱被宿主 "type":"module" 波及）；**self-check 23/23 全绿**（参考解全部过机械验收）；dry-run 可用 |
 | 消费侧字面量漂移清偿 | ✅：toolResultSpiller（DEFAULT_EXEMPT/COMPRESSED_TOOLS）、provenanceTracker（UNTRUSTED_TOOLS）、subagentTypes（SUBAGENT_TOOL_NAME）、acpQuestionUplink（ask_user 上行）全部收敛 TOOL_NAMES——gate `m24-drift-cleaned` 永久把守 |
 | 文档账实 | ✅：README「createOmniKernel 符号不存在」核实为**审计误报**（M21 后 README 已用真名），gate `m24-docs-truth` 锁定 README↔代码符号一致 |
 
@@ -994,7 +994,7 @@ token 预算裁剪 → 并入**唯一 system 尾消息**（前缀缓存不变量
 
 **目标**：检索供给落地前后**数字说话**（先测量纪律）：bench 新增 `retrievalSupply` 探针
 （冷索引 + 供给编排端到端）；LongMemEval 增**注入模式**（事实索进独立检索后端 → 按 M60
-预算供给 → 断言答案可及，recall@k / MRR）；`coldIndexStall.mjs` 隔离冷索引 TTL 停顿形态
+预算供给 → 断言答案可及，recall@k / MRR）；`coldIndexStall.ts` 隔离冷索引 TTL 停顿形态
 （M8-P3 遗留补测，数据裁决回填 [RESEARCH-2026-11.md](RESEARCH-2026-11.md) §5）。
 顺带清偿：bench 探针 1/2 的陈旧 API（`appendUser` / `headFingerprint` 已迁移）修复——
 bench 自 M8 后无人重跑，已带伤两轮。
@@ -1102,7 +1102,7 @@ shadow 留证，off 零行为）。
 
 | 工作项 | 内容 |
 | ------ | ---- |
-| 实现 | `scripts/cleanCheckoutTsc.mjs`：worktree add --detach + junction/symlink node_modules + 双 tsc + finally 清理（链接先删、worktree remove --force）；gitBin 解析（Win32 Git Bash 会话的 POSIX PATH 继承会损坏 CreateProcess 环境 block ⇒ 连绝对路径 spawn 都报 ENOENT——探测常见安装位取原生路径） |
+| 实现 | `scripts/cleanCheckoutTsc.ts`：worktree add --detach + junction/symlink node_modules + 双 tsc + finally 清理（链接先删、worktree remove --force）；gitBin 解析（Win32 Git Bash 会话的 POSIX PATH 继承会损坏 CreateProcess 环境 block ⇒ 连绝对路径 spawn 都报 ENOENT——探测常见安装位取原生路径） |
 | 配置 | `package.json.clean:tsc` + verify 链插入（typecheck:tests 后） |
 | 判据 | `m71-clean-checkout-tsc` 机检（脚本事实 + script/verify 接线） |
 
@@ -1115,7 +1115,7 @@ shadow 留证，off 零行为）。
 
 | 工作项 | 内容 |
 | ------ | ---- |
-| 脚本 | `scripts/evalInject.mjs`：确定性 case 池（20 case × BM25）× 四组对照 + `package.json.eval:inject` |
+| 脚本 | `scripts/evalInject.ts`：确定性 case 池（20 case × BM25）× 四组对照 + `package.json.eval:inject` |
 | 判据 | `m69-eval-automation` 机检（脚本事实 + script 接线） |
 
 ### M70 多会话检索供给压力（隔离 + 有界延迟）✅
@@ -1148,8 +1148,8 @@ shadow 留证，off 零行为）。
 
 | 工作项 | 内容 |
 | ------ | ---- |
-| 脚本 | `scripts/evalInject.mjs`：`--provider deepseek\|openai\|anthropic\|ollama`（端点/默认模型/凭据 env 名来自数据文件）+ `--model/--base-url/--api-key-env` 覆盖 + `--out` 回执（schema `omni-eval-inject/v1`，含 `runMode` / `modelCalls` / git SHA） |
-| 共享件 | `scripts/lib/modelPortFactory.mjs`：provider 配置声明式形状校验 + 动态构造 `OpenAiCompatibleModel` / `AnthropicModel`（M75 复用） |
+| 脚本 | `scripts/evalInject.ts`：`--provider deepseek\|openai\|anthropic\|ollama`（端点/默认模型/凭据 env 名来自数据文件）+ `--model/--base-url/--api-key-env` 覆盖 + `--out` 回执（schema `omni-eval-inject/v1`，含 `runMode` / `modelCalls` / git SHA） |
+| 共享件 | `scripts/lib/modelPortFactory.ts`：provider 配置声明式形状校验 + 动态构造 `OpenAiCompatibleModel` / `AnthropicModel`（M75 复用） |
 | fail-closed | 缺凭据 → `MODEL_API_KEY_MISSING`；端点不可达先探活 → `MODEL_UNREACHABLE`（否则改写/精排静默回退 baseline，数字失去对照意义） |
 | 回填 | [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7：mock 实测基线 + 真实档槽位 + 一条命令回填程序 |
 | 判据 | `tests/contract/evalInjectCli.test.ts`（四组落盘 + modelCalls + 本地假端点真跑通 + 两条 fail-closed）+ `m73-eval-real-backfill` 机检 |
@@ -1165,7 +1165,7 @@ shadow 留证，off 零行为）。
 | 宿主 | `examples/web/hostServer.mjs`：静态 UI + `GET /api/config` + `POST /api/tasks`（串行 409）+ 内嵌 workbench（回环、随机令牌、CORS loopback）+ 幂等 `close()` |
 | UI | `examples/web/public/`：`index.html` / `app.js`（EventSource 命名事件 + state 投影 + pendingAsk 选项）/ `styles.css` |
 | 入口 | `examples/web/server.mjs`（`npm run web:sse`）+ `examples/web/README.md`（数据流与诚实边界） |
-| 冒烟 | `scripts/webSseSmoke.mjs`（`npm run web:sse:smoke`）：静态 UI → config → 起任务 → SSE 回放/直播 → pendingAsk → answers → 最终 state；含并发 409 断言 |
+| 冒烟 | `scripts/webSseSmoke.ts`（`npm run web:sse:smoke`）：静态 UI → config → 起任务 → SSE 回放/直播 → pendingAsk → answers → 最终 state；含并发 409 断言 |
 | 判据 | `tests/contract/webSseHost.test.ts` + `m74-web-sse-surface` 机检 |
 
 ### M75 多模型路由质量对照（七策略 × 质量/延迟/成本）✅
@@ -1177,7 +1177,7 @@ mock 档用于验证「策略确实按声明的权衡工作」；真实档留给
 
 | 工作项 | 内容 |
 | ------ | ---- |
-| 脚本 | `scripts/modelRouteCompare.mjs`：12 任务（code/reason/general 各 4）+ 三档 mock（质量/延迟/单价/失败节律显式）+ 七策略跑批 + `--out` 回执（schema `omni-route-compare/v1`） |
+| 脚本 | `scripts/modelRouteCompare.ts`：12 任务（code/reason/general 各 4）+ 三档 mock（质量/延迟/单价/失败节律显式）+ 七策略跑批 + `--out` 回执（schema `omni-route-compare/v1`） |
 | 真实档 | `--real-config <json>`：`{entries:[{provider, model?, baseUrl?, apiKeyEnv?, pricing?, maxContextTokens?}]}` 每条可覆盖端点/凭据环境变量名/窗口，经 `ModelPortFactory` 构造并逐个探活；缺凭据/坏配置/不可达 fail-closed；示例 `scripts/eval/route-models.example.json` |
 | 计量 | `MeteredModel` 装饰器按 entry 单价 × 实际 usage 记成本；`health-fallback` 回退追加调用单独计数 |
 | 接线 | `package.json.route:compare` |
@@ -1225,7 +1225,7 @@ headless 示例只经公开入口。
 
 | 工作项 | 产出 |
 | ------ | ---- |
-| 规划闭环 | 本文件 + `scripts/planCheck.mjs` + `npm run plan:check` 并入 `verify` |
+| 规划闭环 | 本文件 + `scripts/planCheck.ts` + `npm run plan:check` 并入 `verify` |
 | 发布元数据 | `private: false`、`publishConfig.access: public`、`files[]` 覆盖路线图 |
 | 版本纪律 | 版本 `0.1.0-alpha.1`；CHANGELOG 顶条与 `package.json` 同版本 |
 | 使用者入口 | README 首屏即可跑通；四不变量 + 快速开始 + 指向本路线图 |
@@ -1288,41 +1288,41 @@ headless 示例只经公开入口。
 
 | 判据 id | 类别 | 判什么 | 实现在哪 |
 | ------- | ---- | ------ | -------- |
-| `m0-boundary` | auto | 五条分层规则 | `scripts/boundaryCheck.mjs` |
-| `m0-no-compat` | auto | `src/compat` 不存在 | `scripts/planCheck.mjs` |
-| `m0-public-cap` | auto | 公开面 ≤60 | `scripts/publicSurface.mjs` |
-| `m0-tests` | auto | ≥20 测试文件 / ≥100 用例 | `scripts/planCheck.mjs` |
-| `m0-headless-imports` | auto | 示例只 import 公开入口 | `scripts/planCheck.mjs` |
-| `m1-publishable` | auto | 非 private + public access + engines | `scripts/planCheck.mjs` |
-| `m1-files` | auto | `files[]` 每项存在 | `scripts/planCheck.mjs` |
-| `m1-changelog` | auto | CHANGELOG 顶条 = 包版本 | `scripts/planCheck.mjs` |
-| `m1-readme` | auto | 四不变量 + 快速开始 + 指向本文件 | `scripts/planCheck.mjs` |
-| `m1-ci` | auto | 工作流跑 `npm run verify` | `scripts/planCheck.mjs` |
-| `m1-dist` | auto | `dist` 入口与声明可加载 | `scripts/planCheck.mjs` |
+| `m0-boundary` | auto | 五条分层规则 | `scripts/boundaryCheck.ts` |
+| `m0-no-compat` | auto | `src/compat` 不存在 | `scripts/planCheck.ts` |
+| `m0-public-cap` | auto | 公开面 ≤60 | `scripts/publicSurface.ts` |
+| `m0-tests` | auto | ≥20 测试文件 / ≥100 用例 | `scripts/planCheck.ts` |
+| `m0-headless-imports` | auto | 示例只 import 公开入口 | `scripts/planCheck.ts` |
+| `m1-publishable` | auto | 非 private + public access + engines | `scripts/planCheck.ts` |
+| `m1-files` | auto | `files[]` 每项存在 | `scripts/planCheck.ts` |
+| `m1-changelog` | auto | CHANGELOG 顶条 = 包版本 | `scripts/planCheck.ts` |
+| `m1-readme` | auto | 四不变量 + 快速开始 + 指向本文件 | `scripts/planCheck.ts` |
+| `m1-ci` | auto | 工作流跑 `npm run verify` | `scripts/planCheck.ts` |
+| `m1-dist` | auto | `dist` 入口与声明可加载 | `scripts/planCheck.ts` |
 | `m2-consumer` | manual | 应用钉版本 + 全量回归 | 本文件 §6 |
-| `m3-laya-migrated` | auto | `adapters/laya` 已移出 | `scripts/planCheck.mjs` |
-| `m3-adapters-beta-marked` | auto | 三组 9 文件带裁决标记 | `scripts/planCheck.mjs` |
-| `m3-support-surface` | auto | 支撑面 ≤22 符号 | `scripts/planCheck.mjs` |
-| `m3-contract-coverage` | auto | `tests/contract` 用例 ≥30 | `scripts/planCheck.mjs` |
-| `m8-bench-harness` | auto | bench 脚本在位且 `npm run bench` 带 `--expose-gc` | `scripts/planCheck.mjs` |
-| `m8-research-doc` | auto | 调研底稿在位（基线数字 + retention 口径 + 前后对照表） | `scripts/planCheck.mjs` |
-| `m8-memory-multipliers` | auto | TokenEstimator 单例共享（压缩器 ↔ 容量分解器） | `scripts/planCheck.mjs` |
-| `m8-serialization-shortcircuit` | auto | 游标/指纹/schema 三处每步序列化短路（行为测试同行） | `scripts/planCheck.mjs` |
-| `m8-eventlog-snapshot` | auto | 事件日志读路径走失效即重建快照 | `scripts/planCheck.mjs` |
-| `m9-wiring-audit` | auto | 8 个公开入口为根、可达预算、零入边逐条落账（[WIRING.md](WIRING.md)） | `scripts/wiringCheck.mjs` |
+| `m3-laya-migrated` | auto | `adapters/laya` 已移出 | `scripts/planCheck.ts` |
+| `m3-adapters-beta-marked` | auto | 三组 9 文件带裁决标记 | `scripts/planCheck.ts` |
+| `m3-support-surface` | auto | 支撑面 ≤22 符号 | `scripts/planCheck.ts` |
+| `m3-contract-coverage` | auto | `tests/contract` 用例 ≥30 | `scripts/planCheck.ts` |
+| `m8-bench-harness` | auto | bench 脚本在位且 `npm run bench` 带 `--expose-gc` | `scripts/planCheck.ts` |
+| `m8-research-doc` | auto | 调研底稿在位（基线数字 + retention 口径 + 前后对照表） | `scripts/planCheck.ts` |
+| `m8-memory-multipliers` | auto | TokenEstimator 单例共享（压缩器 ↔ 容量分解器） | `scripts/planCheck.ts` |
+| `m8-serialization-shortcircuit` | auto | 游标/指纹/schema 三处每步序列化短路（行为测试同行） | `scripts/planCheck.ts` |
+| `m8-eventlog-snapshot` | auto | 事件日志读路径走失效即重建快照 | `scripts/planCheck.ts` |
+| `m9-wiring-audit` | auto | 8 个公开入口为根、可达预算、零入边逐条落账（[WIRING.md](WIRING.md)） | `scripts/wiringCheck.ts` |
 | `m9-polish` | auto | 毛边判据 ≥12 条，每条有回归用例 | `tests/contract/hardeningPolish.test.ts` |
 | `m9-stress` | auto | 压力套件在位（≥3 文件 / ≥8 用例）且 `npm run stress` 并入 verify | `tests/stress/` + `vitest.stress.config.ts` |
 | `m10-cancel-propagation` | auto | 工具执行/ask_user 等待与取消竞速，Hub 清理挂起提问 | `StepToolExecutor` / `WorkbenchHub` + `tests/contract/cancellationPropagation.test.ts` |
 | `m10-signed-summary` | auto | 链尾摘要签发 + 复核器验签/比对（尾篡改可检出） | `ReceiptChain.signSummary` + `tests/contract/receiptSummary.test.ts` |
 | `m10-mcp-servers-wired` | auto | `config.mcpServers` 透传并真正连接/注册（auth 生效） | `mcpServersBridge` + `tests/contract/mcpServersWiring.test.ts` |
-| `m11-embed-entry` | auto | 顶层 `OmniKernel.create()` + `./embed` 类型面 + 示例/README 使用 + 公开面仍 ≤60 | `scripts/planCheck.mjs` |
+| `m11-embed-entry` | auto | 顶层 `OmniKernel.create()` + `./embed` 类型面 + 示例/README 使用 + 公开面仍 ≤60 | `scripts/planCheck.ts` |
 | `m11-embed-evidence` | auto | 一次接入的证据：工具回合 / 工作台投影 / 审计包验签 / MCP 双向 / 事件扇出 / 未签名语义 / config 透传由同一契约测试钉住 | `tests/contract/embedOneCall.test.ts` |
-| `m11-embed-minimal` | auto | 最小接入可机检：示例只经顶层、非注释代码 ≤60 行、只调一次 `OmniKernel.create()` | `scripts/planCheck.mjs` |
+| `m11-embed-minimal` | auto | 最小接入可机检：示例只经顶层、非注释代码 ≤60 行、只调一次 `OmniKernel.create()` | `scripts/planCheck.ts` |
 | `m11-embed-receipts-persist` | auto | 回执闭环：持久化跨重启续链 / 密钥复用 / 存档篡改与丢钥 fail-closed（两条判据同行） | `tests/contract/embedOneCall.test.ts` |
 | `m11-embed-execution-certificate` | auto | 运行级执行证书接入：自动落盘 / 显式签发 / 离线复核 / 事件篡改检出（判据同行） | `tests/contract/embedOneCall.test.ts` |
 | `m11-embed-audit-bundle` | auto | 审计分发：pack + trust + summary 三件套导出并离线复核（尾条改/删可检出） | `tests/contract/embedOneCall.test.ts` |
 | `m11-embed-full-audit-bundle` | auto | 单文件审计包：事件 + 证书 + 回执 + 整包签名，`AuditBundles.verify` 复核/篡改检出 | `tests/contract/embedOneCall.test.ts` |
-| `m12-arch-graph` | auto | 运行时依赖无环 + 跨层边合法 + [ARCHITECTURE.md](ARCHITECTURE.md) 快照一致 | `scripts/archCheck.mjs` |
+| `m12-arch-graph` | auto | 运行时依赖无环 + 跨层边合法 + [ARCHITECTURE.md](ARCHITECTURE.md) 快照一致 | `scripts/archCheck.ts` |
 | `m12-math-invariants` | auto | 属性测试 ≥4 文件 / ≥12 属性 + 覆盖矩阵与诚实边界在案 | `tests/property/` + [MATH.md](MATH.md) |
 | `m13-math-expansion` | auto | 属性测试 ≥8 文件 / ≥28 属性，调度/估算/覆盖率/回执并发四套件在矩阵中 | `tests/property/` + [MATH.md](MATH.md) |
 | `m14-execution-certificate` | auto | 执行证书：Merkle 完整性/包含证明/回执绑定/签名复核 + 研究底稿 | `src/kernel/receipts/executionCertificate.ts` + `tests/contract/executionCertificate.test.ts` |
@@ -1331,18 +1331,18 @@ headless 示例只经公开入口。
 | `m17-runtime-audit-bundle` | auto | 运行时闭环：`kernel.exportAuditBundle` 产出 bundle/trust/digest，第三方 CLI 可复核 | `src/kernel/bootstrap/omniKernel.ts` + `tests/contract/embedOneCall.test.ts` |
 | `m18-selective-disclosure` | auto | 选择性披露：子集事件 + 包含证明 + 必需前缀可离线复核，未选事件不出包 | `src/kernel/receipts/disclosurePack.ts` + `tests/contract/disclosurePack.test.ts` |
 | `m19-loop-resilience` | auto | 核心循环韧性：重试/熔断默认开 + 步级恢复 + 过载降级装配 + 毒工具反馈 + 工具看门狗 + LoopGuard/Scheduler/RetryingModel 回归网 | `src/kernel/core/turnRunner.ts` + `src/kernel/core/stepToolExecutor.ts` + `tests/unit/agentLoopAudit.test.ts` + `tests/unit/loopResilience.test.ts` |
-| `m20-audit-delivery` | auto | 审计交付编码：gzip / scrypt+AES-256-GCM 口令加密 / 分片 manifest + 运行时与 CLI 接通 + 传输级篡改与口令错误 fail-closed | `src/kernel/receipts/auditDelivery.ts` + `tests/contract/auditDelivery.test.ts` + `scripts/verifyBundle.mjs` |
-| `m21-explicit-exports` | auto | 迁移桥显式化：`exports` 无 `"./*"` 通配、每条深路径导出指向存在的 dist 文件 | `package.json` + `scripts/planCheck.mjs` |
+| `m20-audit-delivery` | auto | 审计交付编码：gzip / scrypt+AES-256-GCM 口令加密 / 分片 manifest + 运行时与 CLI 接通 + 传输级篡改与口令错误 fail-closed | `src/kernel/receipts/auditDelivery.ts` + `tests/contract/auditDelivery.test.ts` + `scripts/verifyBundle.ts` |
+| `m21-explicit-exports` | auto | 迁移桥显式化：`exports` 无 `"./*"` 通配、每条深路径导出指向存在的 dist 文件 | `package.json` + `scripts/planCheck.ts` |
 | `m21-generator-source` | manual | 域生成器（app 侧）解析源对齐内核承诺清单：exports 清单第一优先 + 回退黄标 + 17 域文件再生成一致 | 本文件 §6 |
-| `m26-shadow-clearing` | auto | rpc/transport 四件套入承诺闭包且 dist 产物存在 | `package.json#exports` + `scripts/planCheck.mjs` |
-| `m26-adapters` | auto | 适配器补全族十锚点在位 + `tests/unit/adapterCompletions.test.ts` 覆盖 | `src/kernel/adapters/{approval,escalation,event,kv}/` + `scripts/planCheck.mjs` |
-| `m26-vault` | auto | VaultPort 契约 + CryptoVault/EnvVault + credentialResolver 在位 + 判据 | `src/contracts/ports/memory/vault.ts` + `src/kernel/adapters/vault/` + `scripts/planCheck.mjs` |
-| `m26-trace` | auto | 只读自省契约 + trace/会话事件读取器在位 + 判据 | `src/contracts/ports/telemetry/` + `src/kernel/adapters/telemetry/` + `scripts/planCheck.mjs` |
-| `m26-util-completion` | auto | util/config 补全七锚点在位 + 判据 | `src/kernel/util/` + `src/kernel/config/configRebase.ts` + `scripts/planCheck.mjs` |
-| `m26-skill-asset` | auto | skillManifestSigner + assetPackCodec/assetPackInstaller 在位 + 判据 | `src/kernel/skill/skillManifestSigner.ts` + `src/kernel/asset/` + `scripts/planCheck.mjs` |
-| `m26-steering-cache` | auto | 插话分类器 + 缓存观测双件在位 + 判据 | `src/kernel/core/steering/interjectionClassifier.ts` + `src/kernel/observability/` + `scripts/planCheck.mjs` |
-| `m28-interjection-config` | auto | 插话词表配置化四锚点在位（数据 / 解析器 / 校验器 / 契约）+ 逐字钉住 / fail-closed / 覆盖语义 / 透传接线 / 反硬编码判据 | `defaults/interjection.json` + `src/kernel/core/steering/interjectionLexicon.ts` + `src/kernel/config/interjectionConfigValidator.ts` + `src/contracts/ports/config/interjectionConfig.ts` + `tests/unit/interjectionConfig.test.ts` + `scripts/planCheck.mjs` |
-| `m29-jcs-audit` | auto | Jcs 深度护栏（MAX_DEPTH=64）+ 审计语义逐字 golden + fail-closed 矩阵 + exports 承诺在位 | `src/kernel/receipts/jcs.ts` + `tests/unit/jcsAuditAlignment.test.ts` + `scripts/planCheck.mjs` |
+| `m26-shadow-clearing` | auto | rpc/transport 四件套入承诺闭包且 dist 产物存在 | `package.json#exports` + `scripts/planCheck.ts` |
+| `m26-adapters` | auto | 适配器补全族十锚点在位 + `tests/unit/adapterCompletions.test.ts` 覆盖 | `src/kernel/adapters/{approval,escalation,event,kv}/` + `scripts/planCheck.ts` |
+| `m26-vault` | auto | VaultPort 契约 + CryptoVault/EnvVault + credentialResolver 在位 + 判据 | `src/contracts/ports/memory/vault.ts` + `src/kernel/adapters/vault/` + `scripts/planCheck.ts` |
+| `m26-trace` | auto | 只读自省契约 + trace/会话事件读取器在位 + 判据 | `src/contracts/ports/telemetry/` + `src/kernel/adapters/telemetry/` + `scripts/planCheck.ts` |
+| `m26-util-completion` | auto | util/config 补全七锚点在位 + 判据 | `src/kernel/util/` + `src/kernel/config/configRebase.ts` + `scripts/planCheck.ts` |
+| `m26-skill-asset` | auto | skillManifestSigner + assetPackCodec/assetPackInstaller 在位 + 判据 | `src/kernel/skill/skillManifestSigner.ts` + `src/kernel/asset/` + `scripts/planCheck.ts` |
+| `m26-steering-cache` | auto | 插话分类器 + 缓存观测双件在位 + 判据 | `src/kernel/core/steering/interjectionClassifier.ts` + `src/kernel/observability/` + `scripts/planCheck.ts` |
+| `m28-interjection-config` | auto | 插话词表配置化四锚点在位（数据 / 解析器 / 校验器 / 契约）+ 逐字钉住 / fail-closed / 覆盖语义 / 透传接线 / 反硬编码判据 | `defaults/interjection.json` + `src/kernel/core/steering/interjectionLexicon.ts` + `src/kernel/config/interjectionConfigValidator.ts` + `src/contracts/ports/config/interjectionConfig.ts` + `tests/unit/interjectionConfig.test.ts` + `scripts/planCheck.ts` |
+| `m29-jcs-audit` | auto | Jcs 深度护栏（MAX_DEPTH=64）+ 审计语义逐字 golden + fail-closed 矩阵 + exports 承诺在位 | `src/kernel/receipts/jcs.ts` + `tests/unit/jcsAuditAlignment.test.ts` + `scripts/planCheck.ts` |
 | `m32-aat-records` | auto | `audit` 事件 + `AuditRecorder` 链 + `PolicySnapshot` + 执行前 `decision` 均在位 | `eventType.ts` + `auditRecorder.ts` + `policySnapshotBuilder.ts` + `stepToolExecutor.ts` + `agent.ts` |
 | `m32-aat-export` | auto | `AatExporter.build/verify` + `kernel.exportAat` + 篡改矩阵判据 | `aatExporter.ts` + `omniKernel.ts` + `docs/AAT.md` + `tests/{unit,contract}/audit*.test.ts` |
 | `m32-aat-wiring` | auto | 一次接入缺省 `auditRecords` + config 透传 + `securityPosture` 如实报告 | `omniKernelAssembler.ts` + `configFactory.ts` + `omniKernel.ts` + `auditWiring.test.ts` |
@@ -1379,20 +1379,20 @@ headless 示例只经公开入口。
 | `m59-capflow` | auto | 能力 ledger（tier 授能力矩阵）+ 声明式策略（fail-closed 加载 + external→mutating 默认 deny）+ 执行前 assess（enforce/shadow）+ 装配接线 + 判据 | `src/contracts/ports/security/capflow.ts` + `src/kernel/security/capabilityLedger.ts` + `src/kernel/security/capflowPolicy.ts` + `defaults/capflow-policy.json` + `stepToolExecutor.ts` + `tests/unit/capflow.test.ts` + `tests/unit/capflowWiring.test.ts` |
 | `m60-retrieval-context` | auto | 推入式检索供给：端口/编排（守卫扫描 + 预算裁剪 + 降档 + 审计编码）+ StepContextBuilder 唯一尾消息接线（off 字节级不变）+ 配置段/出厂缺省 + 判据 | `src/contracts/ports/context/retrievalContextPort.ts` + `src/kernel/context/retrievalContextSupply.ts` + `src/kernel/context/taskQueryDeriver.ts` + `src/kernel/config/retrievalContextConfigValidator.ts` + `defaults/kernel/retrieval-context.json` + `stepContextBuilder.ts` + `tests/unit/retrievalContextSupply.test.ts` + `tests/unit/stepContextBuilderRetrieval.test.ts` |
 | `m61-semantic-recall-config` | auto | 语义召回配置段（单一真源 requested：显式 mode 恒优先 + env 别名）+ 构造失败降档 + 哨兵 context 分区（SEMANTIC_RECALL_DEGRADED，absent≠degraded）+ 判据 | `src/contracts/ports/config/semanticRecallConfig.ts` + `src/kernel/config/semanticRecallConfigValidator.ts` + `src/kernel/config/configFactory.ts` + `src/kernel/bootstrap/kernelSentinel.ts` + `src/contracts/ports/composition/kernelHealth.ts` + `defaults/kernel/semantic-recall.json` + `tests/unit/semanticRecallConfig.test.ts` |
-| `m62-retrieval-bench` | auto | bench 检索探针 + 冷索引 TTL 停顿隔离（数据裁决回填 RESEARCH §5）+ LongMemEval 注入模式 + 判据 | `scripts/bench/run.mjs` + `scripts/bench/coldIndexStall.mjs` + `src/kernel/eval/longMemEval.ts` + `tests/unit/longMemEvalInjection.test.ts` + `docs/RESEARCH-2026-11.md` |
+| `m62-retrieval-bench` | auto | bench 检索探针 + 冷索引 TTL 停顿隔离（数据裁决回填 RESEARCH §5）+ LongMemEval 注入模式 + 判据 | `scripts/bench/run.ts` + `scripts/bench/coldIndexStall.ts` + `src/kernel/eval/longMemEval.ts` + `tests/unit/longMemEvalInjection.test.ts` + `docs/RESEARCH-2026-11.md` |
 | `m63-context-policy` | auto | 降档阶梯契约（两级）+ 严格校验器 + 出厂缺省（全 false 快照）+ StepContextBuilder 阶梯消费 + Agent 装配 + 等价/降档判据 | `src/contracts/ports/config/contextPolicyConfig.ts` + `src/kernel/config/contextPolicyConfigValidator.ts` + `defaults/kernel/context-policy.json` + `src/kernel/core/stepContextBuilder.ts` + `src/kernel/core/agent.ts` + `tests/unit/contextPolicyConfig.test.ts` + `tests/unit/contextPolicyEquivalence.test.ts` + `tests/unit/contextPolicyDegrade.test.ts` |
 | `m64-prompt-cache-evidence` | auto | 内核级缓存读数契约 + 单槽台账 + Runtime 装配 + TurnRunner 读数组装 + Agent 收尾记录 + 哨兵 context 分区呈现 + 判据 | `src/contracts/ports/composition/contextCacheReadout.ts` + `src/kernel/observability/contextCacheReadoutLedger.ts` + `src/kernel/composition/runtime.ts` + `src/kernel/core/turnRunner.ts` + `src/kernel/core/agent.ts` + `src/kernel/bootstrap/kernelSentinel.ts` + `src/kernel/bootstrap/omniKernel.ts` + `tests/unit/contextCacheReadout.test.ts` |
 | `m65-cache-aware-tail` | auto | 台账累计面（Σ/Σ）+ cacheGuard 门限契约（0,1 开区间）+ Agent 收尾活判定（CacheHitRateWatch 只告警不阻断）+ 判据 | `src/contracts/ports/composition/contextCacheReadout.ts` + `src/kernel/observability/contextCacheReadoutLedger.ts` + `src/contracts/ports/config/contextPolicyConfig.ts` + `src/kernel/config/contextPolicyConfigValidator.ts` + `src/kernel/core/agent.ts` + `tests/unit/contextCacheReadout.test.ts` + `tests/unit/contextPolicyConfig.test.ts` |
 | `m66-query-rewriting` | auto | 改写端口（fail-closed 契约）+ 模型适配器 + rewriter 枚举配置（缺省 off）+ 供给集成与审计标记 + 评测面 + 判据 | `src/contracts/ports/context/queryRewriterPort.ts` + `src/kernel/context/modelQueryRewriter.ts` + `src/kernel/context/retrievalContextSupply.ts` + `src/contracts/ports/config/retrievalContextConfig.ts` + `src/kernel/config/retrievalContextConfigValidator.ts` + `src/kernel/core/agent.ts` + `defaults/kernel/retrieval-context.json` + `tests/unit/queryRewrite.test.ts` |
 | `m67-cross-encoder-rerank` | auto | 精排端口（保序保集 + fail-closed）+ 序数解析适配器 + rerank 枚举配置（缺省 off）+ 供给集成（降档跳过 = M63 联动）+ 审计 reranked 标记 + 判据 | `src/contracts/ports/context/rerankPort.ts` + `src/kernel/context/modelReranker.ts` + `src/kernel/context/retrievalContextSupply.ts` + `src/contracts/ports/config/retrievalContextConfig.ts` + `src/kernel/config/retrievalContextConfigValidator.ts` + `src/kernel/core/agent.ts` + `defaults/kernel/retrieval-context.json` + `tests/unit/queryRerank.test.ts` |
 | `m68-capflow-injection-enforce` | auto | 能力枚举 +injected-untrusted + 台账注入面回授 + 策略维度/默认规则 + M60 片段标记升级 + Agent 回授 + 判据 | `src/contracts/ports/security/capflow.ts` + `src/kernel/security/capabilityLedger.ts` + `src/kernel/security/capflowPolicy.ts` + `src/kernel/context/retrievalContextSupply.ts` + `defaults/capflow-policy.json` + `src/kernel/core/agent.ts` + `tests/unit/capflow.test.ts` |
-| `m71-clean-checkout-tsc` | auto | worktree 干净检出 + junction node_modules + tsc 双配置 + verify 接线 | `scripts/cleanCheckoutTsc.mjs` + `package.json` |
-| `m69-eval-automation` | auto | scoreInjection 四组对照（off/rewriter/reranker/both）+ package script 接线 | `scripts/evalInject.mjs` + `package.json` |
+| `m71-clean-checkout-tsc` | auto | worktree 干净检出 + junction node_modules + tsc 双配置 + verify 接线 | `scripts/cleanCheckoutTsc.ts` + `package.json` |
+| `m69-eval-automation` | auto | scoreInjection 四组对照（off/rewriter/reranker/both）+ package script 接线 | `scripts/evalInject.ts` + `package.json` |
 | `m70-supply-stress` | auto | 8 会话并发供给 × BM25 + 隔离断言 + p95 延迟护栏 | `tests/stress/supply.stress.ts` |
 | `m72-vector-port` | auto | 端口契约（upsert/search/remove?）+ mock 语义判据 | `src/contracts/ports/context/vectorStorePort.ts` + `tests/unit/vectorStorePort.test.ts` |
-| `m73-eval-real-backfill` | auto | 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed）+ 回执 schema + §7 实测落账 + CLI 判据 | `scripts/evalInject.mjs` + `scripts/lib/modelPortFactory.mjs` + `scripts/eval/models.json` + `tests/contract/evalInjectCli.test.ts` + `docs/RESEARCH-2026-11G.md` |
-| `m74-web-sse-surface` | auto | 宿主侧静态 UI + 起任务入口 + 内嵌 workbench（SSE/state/answers）+ 无头冒烟（含并发 409） | `examples/web/hostServer.mjs` + `examples/web/public/` + `scripts/webSseSmoke.mjs` + `tests/contract/webSseHost.test.ts` |
-| `m75-route-quality-compare` | auto | 七策略 × 12 任务质量/延迟/成本对照 + 三档 mock（可用性节律）+ 真实档探活/fail-closed + `MeteredModel` 成本计量 | `scripts/modelRouteCompare.mjs` + `scripts/eval/route-models.example.json` + `tests/contract/modelRouteCompareCli.test.ts` |
+| `m73-eval-real-backfill` | auto | 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed）+ 回执 schema + §7 实测落账 + CLI 判据 | `scripts/evalInject.ts` + `scripts/lib/modelPortFactory.ts` + `scripts/eval/models.json` + `tests/contract/evalInjectCli.test.ts` + `docs/RESEARCH-2026-11G.md` |
+| `m74-web-sse-surface` | auto | 宿主侧静态 UI + 起任务入口 + 内嵌 workbench（SSE/state/answers）+ 无头冒烟（含并发 409） | `examples/web/hostServer.mjs` + `examples/web/public/` + `scripts/webSseSmoke.ts` + `tests/contract/webSseHost.test.ts` |
+| `m75-route-quality-compare` | auto | 七策略 × 12 任务质量/延迟/成本对照 + 三档 mock（可用性节律）+ 真实档探活/fail-closed + `MeteredModel` 成本计量 | `scripts/modelRouteCompare.ts` + `scripts/eval/route-models.example.json` + `tests/contract/modelRouteCompareCli.test.ts` |
 | `m87-property-invariants` | auto | seeded 属性测试（P1/P2 500 例、P3 2,000 变异，0 违反）+ 反例修复（no-head 重建首请求摘要；前导 system 作 pinned；摘要超预算折半）+ head/system 分支覆盖 + 固定回归 + Wilson 上界（`BinomialBound`） | `tests/property/kernelInvariants.property.test.ts` + `tests/property/support/seededRandom.ts` + `src/kernel/context/contextCompactor.ts` + `tests/unit/compactionInvariant.test.ts` |
 | `m88-finalize-tools-prefix` | auto | `finalize` 沿用主请求 tools（lastRequestTools），模型仍调工具时两段式回退（tools:[] 重试一次，两次用量入账）；无主请求历史保持原形态 | `src/kernel/core/stepRunner.ts` + `tests/unit/stepFinalizeTools.test.ts` |
 | `m88-tools-prefix-meter` | auto | `ContextPrefixMeter.measureTools`（tools 相邻前缀复用率，与消息分开输出）+ `ModelContextSnapshot.toolsPrefixReuseRatio` + buildMessages 传 overhead.tools | `src/kernel/context/contextPrefixMeter.ts` + `src/kernel/core/stepContextBuilder.ts` + `src/contracts/ports/model/modelContextSnapshot.ts` + `tests/unit/contextPrefixMeter.test.ts` |
@@ -1405,36 +1405,36 @@ headless 示例只经公开入口。
 | `m90-single-session-soak` | auto | 单会话 60 回合 resume 形态压测：吞吐线性（<25s）+ gc 后堆增长与历史同数量级 + 终态登记全释放 + 同会话可续 | `tests/stress/singleSessionSoak.stress.ts` |
 | `m91-doc-accuracy` | auto | RESEARCH-K §2.3 落地值校对注（4,000）+ §6.3/6.4 状态行 + MEMORY-GOVERNANCE §4 与 N10 对齐 + EFFECTS `edit` 实名 + RESIDUAL H9 + 归档追溯命令 | `docs/RESEARCH-2026-11K.md` + `docs/MEMORY-GOVERNANCE.md` + `docs/EFFECTS.md` + `docs/RESIDUAL.md` |
 | `m92-session-prefix-meter` | auto | `SessionPrefixMeterRegistry`（sessionId 键控 LRU 64）+ `StepContextBuilder` 注入（跨回合/续跑复用）+ 跨 StepRunner 基准继承判据 | `src/kernel/context/sessionPrefixMeterRegistry.ts` + `src/kernel/core/stepContextBuilder.ts` + `tests/unit/sessionPrefixMeter.test.ts` |
-| `m92-prefix-probe` | auto | 探针脚本（意图稳定 vs 类别切换 × tools/消息复用率 × 台账低估因子）+ RESEARCH-K §7 基线落账（切换 tools 均值 0.8197 / 最差步 0.001 / 低估 1.99×） | `scripts/eval/prefixStabilityProbe.mjs` + `docs/RESEARCH-2026-11K.md` |
+| `m92-prefix-probe` | auto | 探针脚本（意图稳定 vs 类别切换 × tools/消息复用率 × 台账低估因子）+ RESEARCH-K §7 基线落账（切换 tools 均值 0.8197 / 最差步 0.001 / 低估 1.99×） | `scripts/eval/prefixStabilityProbe.ts` + `docs/RESEARCH-2026-11K.md` |
 | `m93-tool-exposure-monotonic` | auto | `modeFromEnv` 第三模式（显式 `monotonic`）+ `planStable` 纯函数（追加序只增 / 陈旧名剔除 / 预算压力整组重置）+ 会话槽位驻留（`SessionSlotRegistry` 三级键）+ 端到端乒乓判据（集合稳定后字节不变） | `src/kernel/core/toolExposurePlanner.ts` + `src/kernel/core/stepContextBuilder.ts` + `src/kernel/core/sessionSlotRegistry.ts` + `tests/unit/toolExposureStable.test.ts` |
-| `m93-tool-plan-ab-probe` | auto | 探针 A/B（窗口退出形状，唯一变量=暴露模式）：mono tools 均值 1 vs plan 0.8197、窗口退出不收缩（plan 0.001 灾难性重写）+ §7.4 落账（含两处实施前机制修正） | `scripts/eval/prefixStabilityProbe.mjs` + `docs/RESEARCH-2026-11K.md` |
+| `m93-tool-plan-ab-probe` | auto | 探针 A/B（窗口退出形状，唯一变量=暴露模式）：mono tools 均值 1 vs plan 0.8197、窗口退出不收缩（plan 0.001 灾难性重写）+ §7.4 落账（含两处实施前机制修正） | `scripts/eval/prefixStabilityProbe.ts` + `docs/RESEARCH-2026-11K.md` |
 | `m94-tool-result-budget-readout` | auto | 预算读数契约/台账/管线与 shapers 双埋点/收尾冲账/哨兵分区 + spill 与 trim 不叠加口径 | `src/contracts/ports/composition/toolResultBudgetReadout.ts` + `src/kernel/observability/toolResultBudgetLedger.ts` + `tests/unit/toolResultBudgetReadout.test.ts` |
 | `m95-tail-shaping` | auto | 共享 HeadTailTrimmer + compose 预算内确定性整形（pinned/摘要/最新一条不动；同输入逐字节一致） | `src/kernel/context/headTailTrimmer.ts` + `src/kernel/context/compactionComposer.ts` + `tests/unit/compactionTailShaping.test.ts` |
 | `m96-tool-definition-pin` | auto | MCP 工具指纹键序不敏感（Canonical.stableStringify）——键序重排不误判漂移、语义修改仍 fail-closed、纯增删放行、运维放行档生效 + 机制修正落账 | `src/protocols/mcp/mcpToolIntegrity.ts` + `tests/unit/mcpToolIntegrityJcs.test.ts` + `docs/RESEARCH-2026-11L.md` |
-| `m97-discriminating-pool` | auto | 分级检索对照池（easy/medium/hard）+ `--pool` 接线 + hard 档区分度数字入 RESEARCH-L §5 | `scripts/eval/fixtures/discriminatingPool.mjs` + `scripts/evalInject.mjs` + `docs/RESEARCH-2026-11L.md` |
+| `m97-discriminating-pool` | auto | 分级检索对照池（easy/medium/hard）+ `--pool` 接线 + hard 档区分度数字入 RESEARCH-L §5 | `scripts/eval/fixtures/discriminatingPool.mjs` + `scripts/evalInject.ts` + `docs/RESEARCH-2026-11L.md` |
 | `m98-rng-convergence` | auto | seededRandom.ts 删除 + 唯一用户迁移 harness rng + RESIDUAL H9 留痕 | `tests/property/kernelInvariants.property.test.ts` + `docs/RESIDUAL.md` |
 | `m99-capflow-confirm-gate` | auto | require-approval 三态裁决（契约/策略/执行器）+ ApprovalPort 路由 + 裁决绑定摘要入链 | `src/contracts/ports/security/capflow.ts` + `src/kernel/core/stepToolExecutor.ts` + `tests/unit/capflowConfirmGate.test.ts` |
 | `m100-capflow-delegation` | auto | 装配点单点构造共享 assessor + seed/工厂/Agent 四点透传 + 树级台账（父对子可见/子感染整树） | `src/kernel/config/configFactory.ts` + `src/kernel/subagent/subagentRuntimeFactory.ts` + `tests/unit/capflowDelegation.test.ts` |
-| `m101-trace-eval` | auto | 事件流 fold（畸形行跳过/结果配对）+ 规则四件套 + `eval:trace` 脚本接线 | `src/kernel/eval/trajectoryScorer.ts` + `scripts/evalTrace.mjs` + `tests/unit/trajectoryScorer.test.ts` |
-| `m102-trace-match` | auto | TraceMatch 四档 × 参数两态 + `--expected` 接线 | `src/kernel/eval/trajectoryScorer.ts` + `scripts/evalTrace.mjs` + `tests/unit/trajectoryMatch.test.ts` |
+| `m101-trace-eval` | auto | 事件流 fold（畸形行跳过/结果配对）+ 规则四件套 + `eval:trace` 脚本接线 | `src/kernel/eval/trajectoryScorer.ts` + `scripts/evalTrace.ts` + `tests/unit/trajectoryScorer.test.ts` |
+| `m102-trace-match` | auto | TraceMatch 四档 × 参数两态 + `--expected` 接线 | `src/kernel/eval/trajectoryScorer.ts` + `scripts/evalTrace.ts` + `tests/unit/trajectoryMatch.test.ts` |
 | `m103-dual-channel` | auto | variables 数据信道端到端 + 指令信道完整性（verbatim ≥16 字符 ⇒ CAPFLOW_CFI_DENIED）+ off/无污点零行为 | `src/kernel/adapters/tool/workflow/subagentTool.ts` + `src/kernel/core/stepToolExecutor.ts` + `tests/unit/capflowDualChannel.test.ts` |
-| `m104-propagation-curve` | auto | 金丝雀三跳编排 + exposure/success 双指标 + CFI on/off 对照 | `scripts/evalPropagation.mjs` + `tests/unit/propagationCurve.test.ts` |
+| `m104-propagation-curve` | auto | 金丝雀三跳编排 + exposure/success 双指标 + CFI on/off 对照 | `scripts/evalPropagation.ts` + `tests/unit/propagationCurve.test.ts` |
 | `m86-checkpoint-file-restore` | auto | checkpoint 注入 `GitWorkspaceSnapshot`：快照内文件逐字节恢复；restore 先于事件写回（失败不半回滚）；D1 测试同一次回滚里文件 + requestHash 双等价 | `tests/unit/checkpointWorkspaceRestore.test.ts` + `tests/unit/modelRequestHashReplay.test.ts` + `src/kernel/core/checkpointManager.ts` |
-| `m85-compaction-long-paragraph` | auto | 指令摘录正文扫描 4,000 字、全局按句长取 60 条；long/long-multi/long-mid 约束 0–3→29/30，mixed 58/120 不退化；长摘要会触发 over_budget（如实记录） | `src/kernel/context/compactionReconstructor.ts` + `scripts/eval/compactionFidelity.mjs` |
-| `m84-budget-policy` | auto | `BudgetPolicy`（p95×1.2、10K 取整、30K 下限）+ `--pilot` 输出建议；实测宽松预算约 2× token/步数，不自动改任务默认 | `src/kernel/eval/budgetPolicy.ts` + `scripts/eval/longTasksRun.mjs` + `tests/unit/budgetPolicy.test.ts` |
+| `m85-compaction-long-paragraph` | auto | 指令摘录正文扫描 4,000 字、全局按句长取 60 条；long/long-multi/long-mid 约束 0–3→29/30，mixed 58/120 不退化；长摘要会触发 over_budget（如实记录） | `src/kernel/context/compactionReconstructor.ts` + `scripts/eval/compactionFidelity.ts` |
+| `m84-budget-policy` | auto | `BudgetPolicy`（p95×1.2、10K 取整、30K 下限）+ `--pilot` 输出建议；实测宽松预算约 2× token/步数，不自动改任务默认 | `src/kernel/eval/budgetPolicy.ts` + `scripts/eval/longTasksRun.ts` + `tests/unit/budgetPolicy.test.ts` |
 | `m83-citation-check` | auto | 收尾引用检查（文件写类成功 + finalText 零引用 ⇒ `unverified`；`shell`/`remember` 不触发；12 例规则 + 接线回归） | `src/kernel/core/citationChecker.ts` + `src/kernel/core/evidenceLedger.ts` + `src/kernel/core/loop/turnCompletionJudge.ts` + `tests/unit/citationChecker.test.ts` |
 | `m82-request-hash-replay` | auto | `ModelRequestHash`（messages+tools 规范串 sha256）+ `model` 事件可选 `requestHash` + 回滚重放逐字节等价判据（含变异变红） | `src/kernel/core/modelRequestHash.ts` + `src/kernel/core/stepRunner.ts` + `tests/contract/modelRequestHashReplay.test.ts` |
-| `m81-decomposition-bench` | auto | 拆分质量纯函数（coverage/redundancy/order）+ 5 好/5 坏夹具 10/10 + `--out` 回执 | `src/kernel/eval/decompositionBench.ts` + `scripts/eval/decompositionBench.mjs` + `tests/unit/decompositionBench.test.ts` |
+| `m81-decomposition-bench` | auto | 拆分质量纯函数（coverage/redundancy/order）+ 5 好/5 坏夹具 10/10 + `--out` 回执 | `src/kernel/eval/decompositionBench.ts` + `scripts/eval/decompositionBench.ts` + `tests/unit/decompositionBench.test.ts` |
 | `m80-tool-argument-repair` | auto | 尾逗号修复改为字符串感知逐字符扫描（`{"text":"a, }b",}` 不再被改成 `"a }b"`）+ 括号类型不匹配 fail-closed（不再拼「看起来合法」的对象）+ 6 条判据 | `src/kernel/adapters/model/toolArgumentParser.ts` + `tests/unit/toolArgumentParser.test.ts` |
 | `m79-compaction-fidelity` | auto | 摘要「用户指令摘录」段（每条 user 首个非空行、≤160 字、跳过 >240 字的粘贴/续写、去重、1,000 字预算）+ 助手摘录 20×300 → 8×200；探针口径修正后实测 **6→58/120**（summary-only、唯一 token），摘要 +74% | `src/kernel/context/compactionReconstructor.ts` + `src/kernel/util/harnessTexts.ts` + `defaults/harness-texts.json` + `tests/unit/compactionSynthetic.test.ts` |
-| `m78-eval-statistics` | auto | 任务级 `summary`（pass@1/pass@k/pass^k/tokens）+ `--budget` 覆盖 + `completedOverBudget`（验收通过但越线）分类；实测 30K 4/5 → 60K 5/5（4/5 仍越线），tokens/solved≈56K | `src/kernel/eval/longTaskAgentRunner.ts` + `scripts/eval/longTasksRun.mjs` + `tests/unit/longTaskAgentRunner.test.ts` |
-| `m77-agent-eval-runner` | auto | 注入式 runner（物化隔离仓 → agent → 机械验收 → pass@1/失败拆解）+ 回合 token 预算生效 + 纯代码任务允许空 expectedFiles + 一键入口 `eval:longtasks` | `src/kernel/eval/longTaskAgentRunner.ts` + `scripts/eval/longTasksRun.mjs` + `src/kernel/eval/longTaskCatalog.ts` + `tests/unit/longTaskAgentRunner.test.ts` + `package.json` |
+| `m78-eval-statistics` | auto | 任务级 `summary`（pass@1/pass@k/pass^k/tokens）+ `--budget` 覆盖 + `completedOverBudget`（验收通过但越线）分类；实测 30K 4/5 → 60K 5/5（4/5 仍越线），tokens/solved≈56K | `src/kernel/eval/longTaskAgentRunner.ts` + `scripts/eval/longTasksRun.ts` + `tests/unit/longTaskAgentRunner.test.ts` |
+| `m77-agent-eval-runner` | auto | 注入式 runner（物化隔离仓 → agent → 机械验收 → pass@1/失败拆解）+ 回合 token 预算生效 + 纯代码任务允许空 expectedFiles + 一键入口 `eval:longtasks` | `src/kernel/eval/longTaskAgentRunner.ts` + `scripts/eval/longTasksRun.ts` + `src/kernel/eval/longTaskCatalog.ts` + `tests/unit/longTaskAgentRunner.test.ts` + `package.json` |
 | `m76-residual-ledger` | auto | 残余总账四类分节（外部阻塞/宿主职责/明确不做/本轮关闭）+ 过期表述已消（DELEGATION/H §3/M42/WIRING §6） | `docs/RESIDUAL.md` + `docs/DELEGATION.md` + `docs/RESEARCH-2026-11H.md` + `docs/WIRING.md` |
 | `m58-audit-timeline` | auto | 自包含 HTML（零脚本全转义）+ export 选项 + 判据 | `src/kernel/receipts/auditTimelineHtml.ts` + `omniKernel.ts` + `tests/unit/auditTimelineHtml.test.ts` |
 | `m54-deep-tests` | auto | 委托四升级码负测试 + 多实例并发账本压力 + 重启循环 + 撕裂恢复压力装置 | `tests/unit/delegationEscalation.test.ts` + `tests/stress/instances.stress.ts` + `tests/stress/lifecycle.stress.ts` + `tests/stress/ledger.stress.ts` |
-| `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.mjs` |
-| `m27-secret-redactor` | auto | SecretRedactor（递归打码 + maskKey）在位 + 判据 | `src/kernel/util/secretRedactor.ts` + `scripts/planCheck.mjs` |
-| `m27-alpha12` | auto | package.json 版本 = CHANGELOG 顶条（alpha.12） | `package.json` + `CHANGELOG.md` + `scripts/planCheck.mjs` |
+| `m27-sdk-client` | auto | SdkSocket 契约 + SdkClient + WebSocketSdkSocket 在位 + 判据 | `src/kernel/rpc/sdkClient.ts` + `src/kernel/transport/webSocketSdkSocket.ts` + `scripts/planCheck.ts` |
+| `m27-secret-redactor` | auto | SecretRedactor（递归打码 + maskKey）在位 + 判据 | `src/kernel/util/secretRedactor.ts` + `scripts/planCheck.ts` |
+| `m27-alpha12` | auto | package.json 版本 = CHANGELOG 顶条（alpha.12） | `package.json` + `CHANGELOG.md` + `scripts/planCheck.ts` |
 | `m27-compat-zero` | manual | 应用 kernel-compat 目录删除 + 影子退役 + 全量回归绿 | 本文件 §6 |
 
 ---
@@ -1466,7 +1466,7 @@ headless 示例只经公开入口。
 | 2026-11-14 | m59-capflow | 提交（本 commit）：CapabilityLedger（tier 授能力矩阵）+ CapFlowPolicy（声明式 fail-closed 加载 + external→mutating 默认 deny + mcp_ 前缀通配）+ runToolCall 执行前 assess（enforce 拒 CAPFLOW_DENIED / shadow 留证）+ observe 回授 + config capflow.mode；判据 capflow.test(5)/capflowWiring.test(3)——含 enforce 端到端拒绝与 shadow/off 零行为 |
 | 2026-11-14 | m60-retrieval-context | 提交（本 commit）：RetrievalContextPort/RetrievalSnippet（contracts）+ RetrievalContextSupply（守卫扫描 memory 档 / 预算裁剪不截半文 / 降档减半 / 审计编码）+ TaskQueryDeriver 共享查询真源（RepoMapInjector 委托）+ StepContextBuilder 唯一尾消息合并（off 字节级不变）+ Agent 装配（off=undefined）+ 投影剔除 OMNI_RETRIEVAL_V1 + config retrievalContext 段 + defaults/kernel/retrieval-context.json；判据 retrievalContextSupply.test(6)/repoMapInjectorQuery.test(2)/stepContextBuilderRetrieval.test(3)——含 off 字节级不变与审计不进模型两态 |
 | 2026-11-14 | m61-semantic-recall-config | 提交（本 commit）：SemanticRecallConfig（mode off/on）+ 严格校验器 + 单一真源 requested（显式 mode 恒优先，env 为段缺省别名）+ buildEmbeddingPort 读配置段（构造失败 fail-closed 降档 + 告警）+ 哨兵 context 分区（requested/active 两态 + SEMANTIC_RECALL_DEGRADED）+ capabilities 诚实标记 + workspaceTrust SAFE_KEYS；判据 semanticRecallConfig.test(4)——含降档三态与 env 等价；kernelSentinel.test 六分区→七分区同步 |
-| 2026-11-14 | m62-retrieval-bench | 提交（本 commit）：bench 探针 6 retrievalSupply（0.1845 ms/次 @600 文档）+ 探针 1/2 陈旧 API 修复（appendUser→eventFactory.append / headFingerprint→CompactionStateCodec——bench 自 M8 后带伤两轮的休眠债）+ coldIndexStall.mjs（400 文件 36ms / 1200 文件 88ms ⇒ 维持 P3 不做裁决，回填 RESEARCH §5）+ LongMemEval.scoreInjection（独立索引 + 预算档位）；判据 longMemEvalInjection.test(3)——recall 计算/预算裁剪/case 隔离 |
+| 2026-11-14 | m62-retrieval-bench | 提交（本 commit）：bench 探针 6 retrievalSupply（0.1845 ms/次 @600 文档）+ 探针 1/2 陈旧 API 修复（appendUser→eventFactory.append / headFingerprint→CompactionStateCodec——bench 自 M8 后带伤两轮的休眠债）+ coldIndexStall.ts（400 文件 36ms / 1200 文件 88ms ⇒ 维持 P3 不做裁决，回填 RESEARCH §5）+ LongMemEval.scoreInjection（独立索引 + 预算档位）；判据 longMemEvalInjection.test(3)——recall 计算/预算裁剪/case 隔离 |
 | 2026-11-14 | m63-context-policy | 提交（本 commit）：ContextPolicyConfig.degradeLadder（两级）+ 严格校验器（段/阶梯两层）+ defaults/kernel/context-policy.json（全 false = 当前行为显式快照）+ StepContextBuilder 阶梯消费（aggressive/compactForce = forceCompaction ∨ 降档∧级）+ Agent 装配（resolve 同源）+ KNOWN_KEYS + workspaceTrust SAFE_KEYS；判据 contextPolicyConfig.test(3)/contextPolicyEquivalence.test(3)/contextPolicyDegrade.test(3)——缺省字节级等价、LR-03 逃生口直通、两级独立启用 |
 | 2026-11-14 | m64-prompt-cache-evidence | 提交（本 commit）：ContextCacheReadout/Store 契约 + ContextCacheReadoutLedger（单槽覆盖式）+ Runtime 装配 + TurnRunner.contextReadoutOf（缺字段不臆造）+ Agent 收尾记录（零开销跳过）+ 哨兵 context 分区 cache 呈现（absent≠degraded）+ diagnostics 桥接；AAT 决策记录不加 cache 字段（回合级遥测不进逐调用决策——诚实边界）；判据 contextCacheReadout.test(2)——台账覆盖/浅拷贝 + 哨兵两态 |
 | 2026-11-14 | review-r5 自查 | 二手审查（b953b9f..659331c 全量 diff）结论可合入、无 P0；本 commit 清偿 P1-1（workbench 投影剔除 OMNI_RETRIEVAL_V1——契约自述的双层剔除账实对齐）+ P2-2/3/4/9/10（审计回调移出 try fail-soft / 查询回声与审计行排除 / 阈值覆盖透传同源 / longMemEval 走 eventFactory / resolve 白名单复核）+ P2-5/6（单尾消息 repo-map 在位变体 + off→装配 undefined 判据）+ P2-8（3 处 env-only 陈旧注释）；**择机收敛**：P2-7（段校验器家族 4+ 份，收敛为 Shape/共享段组合子——同类逻辑第二份信号已现，另立工作项）→ **已清偿**（2026-11-14 ConfigSectionGuard 组合子，R5 三校验器迁移为规格数据；calibratedAutonomy 随 R6 附带减法收官）。测试 +5 用例（回声排除/阈值透传/审计 fail-soft/resolve 白名单/单尾消息 repo-map 变体），投影测试补 M60 审计行剔除断言 |
@@ -1474,7 +1474,7 @@ headless 示例只经公开入口。
 | 2026-11-14 | m66-query-rewriting | 提交（本 commit）：QueryRewriterPort（fail-closed 回退契约）+ ModelQueryRewriter（ModelPort 精简 prompt，上文口径与派生器同源）+ retrievalContext.rewriter 枚举（缺省 off）+ 供给集成（审计报告 rewritten 标记）+ scoreInjection 改写器参数（对照面）；**实施前修正**：规则版裁撤（派生器消息拼接冗余——RESEARCH-G §3）；判据 queryRewrite.test(4)——三态 fail-closed/配置校验/供给集成含基线对照/评测面 |
 | 2026-11-14 | m67-cross-encoder-rerank | 提交（本 commit）：RerankPort（保序保集 + fail-closed）+ ModelReranker（LLM-as-judge 序数判定——编号候选 prompt → 容错解析「3, 1, 2」/覆盖不全回退）+ retrievalContext.rerank 枚举（缺省 off）+ 供给集成（降档跳过 = M63 阶梯联动 + 审计 reranked 标记）+ scoreInjection reranker 参数；判据 queryRerank.test(4)——重排生效/三态回退/供给集成含单候选直通/降档跳过 |
 | 2026-11-14 | m68-capflow-injection-enforce | 提交（本 commit）：SourceCapability +injected-untrusted（注入面独立授能力——片段本轮工具执行前进入注意力）+ CapabilityLedger.observeInjection（幂等）+ CapFlowPolicy 观测委托 + 策略 Shape/默认规则（注入面 → mutating → deny，shadow 留证）+ M60 片段标记升级 + Agent 审计回调回授（有注入才授）；判据 capflow.test 注入面矩阵（授能力/三态/幂等）|
-| 2026-11-14 | m69-eval-automation | 提交（本 commit）：evalInject.mjs 四组对照（off/rewriter/reranker/both）× 20 case BM25 → recall@k/MRR 对比表 + JSON --out；mock 适配器（数字只证机制闭环——真实模型回填留 adapter 切换）；判据 evalInject 脚本事实 + script 接线 |
+| 2026-11-14 | m69-eval-automation | 提交（本 commit）：evalInject.ts 四组对照（off/rewriter/reranker/both）× 20 case BM25 → recall@k/MRR 对比表 + JSON --out；mock 适配器（数字只证机制闭环——真实模型回填留 adapter 切换）；判据 evalInject 脚本事实 + script 接线 |
 | 2026-11-14 | m70-supply-stress | 提交（本 commit）：supply.stress.ts 8 会话并发 × 25 步 × 50 文档独立索引——跨会话漏召回断言 + p95 < 50ms + 墙钟 < 10s；判据 supply.stress 事实（隔离断言 + p95 护栏）|
 | 2026-11-14 | m72-vector-port | 提交（本 commit）：VectorStorePort 契约（upsert/search/remove? 对齐面——内核不内置向量库）+ mock 语义判据（幂等写入/降序/删除/可选 remove 缺省路径）；判据 vectorStorePort.test(2) |
 | 2026-11-14 | m73-eval-real-backfill | 提交（本 commit）：evalInject 真实模型档（provider 数据文件 + 凭据 env 解析 + 探活 fail-closed + `--out` 回执 schema omni-eval-inject/v1）+ modelCalls 机制证据 + RESEARCH-G §7 mock 实测基线/真实槽位；判据 evalInjectCli.test(4)——四组落盘/本地假端点真跑通/缺凭据/端点不可达 |

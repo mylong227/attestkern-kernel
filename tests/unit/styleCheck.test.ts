@@ -37,7 +37,7 @@ interface StyleCheckLike {
 const loadGate = async (): Promise<StyleCheckLike> => {
   const module = await GateScriptLoader.load<{ StyleCheck: StyleCheckLike }>(
     REPO,
-    'scripts/styleCheck.mjs',
+    'scripts/styleCheck.ts',
   );
   return module.StyleCheck;
 };

@@ -5,14 +5,13 @@
     "moduleResolution": "NodeNext",
     "lib": ["ES2024"],
     "strict": false,
-    "allowJs": true,
-    "checkJs": true,
     "noEmit": true,
     "skipLibCheck": true,
     "types": ["node"],
+    "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["scripts/**/*.mjs"],
+  "include": ["scripts/**/*.ts"],
   "exclude": ["scripts/eval/long-tasks/**", "scripts/eval/fixtures/**"]
 }

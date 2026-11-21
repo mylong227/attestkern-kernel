@@ -1,7 +1,7 @@
 /**
  * `ReachabilityAudit.build(root)` 的判据（2026-11-08 审计 P0 回归）。
  *
- * 背景：`wiring:check` / `plan:check` 过去靠 spawn `reachability.mjs` + 读 `.audit/reach.json`
+ * 背景：`wiring:check` / `plan:check` 过去靠 spawn `reachability.ts` + 读 `.audit/reach.json`
  * 取数，禁止命名管道的沙箱里 spawn 直接 EPERM。现在两个门禁 in-process 调本类；本判据
  * 用一个最小 fixture 钉住报告字段与两套口径，防止「抽类时把语义抽丢」。
  */
@@ -42,7 +42,7 @@ interface ReachabilityModule {
 }
 
 const loadReachability = async (): Promise<ReachabilityModule['ReachabilityAudit']> => {
-  const module = await GateScriptLoader.load<ReachabilityModule>(REPO, 'scripts/reachability.mjs');
+  const module = await GateScriptLoader.load<ReachabilityModule>(REPO, 'scripts/reachability.ts');
   return module.ReachabilityAudit;
 };
 

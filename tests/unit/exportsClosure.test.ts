@@ -1,7 +1,7 @@
 /**
  * `ExportsClosure.verify` 的判据（2026-11-08 审计 P1）：发布承诺必须可机检。
  *
- * 该检查是 `scripts/build.mjs`（构建末尾）与 `scripts/exportsClosure.mjs`（prepack）的
+ * 该检查是 `scripts/build.ts`（构建末尾）与 `scripts/exportsClosure.ts`（prepack）的
  * **同一份实现**——构建路径复用 CLI 的 verify，避免出现第三份手写清单检查。
  */
 import assert from 'node:assert/strict';
@@ -29,7 +29,7 @@ interface ExportsClosureLike {
 const loadGate = async (): Promise<ExportsClosureLike> => {
   const module = await GateScriptLoader.load<{ ExportsClosure: ExportsClosureLike }>(
     REPO,
-    'scripts/exportsClosure.mjs',
+    'scripts/exportsClosure.ts',
   );
   return module.ExportsClosure;
 };

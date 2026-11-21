@@ -35,7 +35,7 @@ interface CrossRepoCheckLike {
 const loadGate = async (): Promise<CrossRepoCheckLike> => {
   const module = await GateScriptLoader.load<{ CrossRepoCheck: CrossRepoCheckLike }>(
     REPO,
-    'scripts/crossRepoCheck.mjs',
+    'scripts/crossRepoCheck.ts',
   );
   return module.CrossRepoCheck;
 };

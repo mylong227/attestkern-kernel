@@ -98,7 +98,7 @@ test('反硬编码：reviewDiffTool 的文案只在 defaults/harness-texts.json#
   const source = readFileSync(`${repo}/src/kernel/adapters/tool/verify/reviewDiffTool.ts`, 'utf8');
   const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
     repo,
-    'scripts/styleCheck.mjs',
+    'scripts/styleCheck.ts',
   );
   const code = gate.StyleCheck.stripComments(source);
   for (const literal of [

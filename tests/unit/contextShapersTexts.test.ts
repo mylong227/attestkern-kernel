@@ -47,7 +47,7 @@ test('反硬编码：contextShapers 的裁剪标记只在 defaults/harness-texts
   const source = readFileSync(`${repo}/src/kernel/context/contextShapers.ts`, 'utf8');
   const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
     repo,
-    'scripts/styleCheck.mjs',
+    'scripts/styleCheck.ts',
   );
   const code = gate.StyleCheck.stripComments(source);
   for (const literal of ['单条消息过长', '工具结果中段已裁剪', '如需全文请重新读取源文件']) {

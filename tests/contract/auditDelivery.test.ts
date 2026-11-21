@@ -173,7 +173,7 @@ test('m20-delivery-cli：manifest+分片（口令）与 .gz 单文件两种形�
     const ok = execFileSync(
       process.execPath,
       [
-        'scripts/verifyBundle.mjs',
+        'scripts/verifyBundle.ts',
         join(dir, 'manifest.json'),
         join(dir, 'trust.json'),
         '--passphrase=cli-passphrase',
@@ -190,7 +190,7 @@ test('m20-delivery-cli：manifest+分片（口令）与 .gz 单文件两种形�
     }
     const ok2 = execFileSync(
       process.execPath,
-      ['scripts/verifyBundle.mjs', join(dir, 'manifest2.json'), join(dir, 'trust.json')],
+      ['scripts/verifyBundle.ts', join(dir, 'manifest2.json'), join(dir, 'trust.json')],
       { encoding: 'utf8', cwd: process.cwd() },
     );
     assert.match(ok2, /复核通过/);
@@ -201,7 +201,7 @@ test('m20-delivery-cli：manifest+分片（口令）与 .gz 单文件两种形�
       execFileSync(
         process.execPath,
         [
-          'scripts/verifyBundle.mjs',
+          'scripts/verifyBundle.ts',
           join(dir, 'manifest.json'),
           join(dir, 'trust.json'),
           '--passphrase=nope',

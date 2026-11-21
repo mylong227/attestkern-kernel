@@ -13,7 +13,7 @@ export class GateScriptLoader {
    * 加载门禁脚本模块。
    *
    * @param root 仓库根（绝对路径）。
-   * @param relativePath 相对仓库根的脚本路径，如 `scripts/lib/sourceGraph.mjs`。
+   * @param relativePath 相对仓库根的脚本路径，如 `scripts/lib/sourceGraph.ts`。
    * @returns 模块命名空间（由调用方用最小接口断言）。
    */
   public static async load<T>(root: string, relativePath: string): Promise<T> {

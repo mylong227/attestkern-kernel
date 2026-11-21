@@ -800,7 +800,7 @@ test('m20-embed-audit-delivery：exportAuditBundle 交付模式（gzip+口令+�
     const out = execFileSync(
       process.execPath,
       [
-        'scripts/verifyBundle.mjs',
+        'scripts/verifyBundle.ts',
         exported.manifestPath as string,
         exported.trustPath,
         '--passphrase=embed-passphrase',

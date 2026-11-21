@@ -24,7 +24,7 @@ interface ApiSurfaceGateLike {
 const loadGate = async (): Promise<ApiSurfaceGateLike> => {
   const module = await GateScriptLoader.load<{ ApiSurfaceGate: ApiSurfaceGateLike }>(
     REPO,
-    'scripts/apiSurface.mjs',
+    'scripts/apiSurface.ts',
   );
   return module.ApiSurfaceGate;
 };

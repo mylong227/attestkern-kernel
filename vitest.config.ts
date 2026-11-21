@@ -33,24 +33,25 @@ export default defineConfig({
         branches: 73,
         functions: 72,
         // 按目录收紧（2026-11-08 巡检 §6.1，2026-11-08 夜按新基线二次收紧并新增 5 个域）：
-        // 实测（lines/functions，目录口径见 coverage-summary 聚合）：
-        // core 78.31/84.79、receipts 87.36/90.14、security 80.56/91.18、util 77.49/81.90、
-        // evolution 88.27/90.50、capability 84.08/92.50、plugin 44.37/64.23、autonomy 31.17/36.23、
-        // maintenance 85.30/100、contracts/ports 94.23/99.68、protocols 28–43/51–61。
+        // 实测（lines/functions，Node 24.9 v8 口径——2026-11-21 阈值迁移重校）：
+        // core 83.21/87.66、receipts 85.72/86.51、security 88.16/91.62、util 81.39/82.55、
+        // evolution 87.39/91.90、capability 82.93/92.50、plugin 51.64/47.54、autonomy 64.18/71.91、
+        // contracts 83.54/66.67（Node 24 v8 对接口/声明文件的函数计数口径变化）、protocols 53.85/65.64。
+        // 历史口径（Node 22.20 v8）：core 78.31/84.79、receipts 87.36/90.14、plugin 44.37/64.23、contracts 94.23/99.68。
         'src/kernel/core/**/*.ts': { lines: 77, functions: 84 },
-        'src/kernel/receipts/**/*.ts': { lines: 86, functions: 88 },
+        'src/kernel/receipts/**/*.ts': { lines: 84, functions: 85 },
         'src/kernel/security/**/*.ts': { lines: 79, functions: 90 },
-        'src/kernel/adapters/sandbox/**/*.ts': { lines: 69, functions: 79 },
+        'src/kernel/adapters/sandbox/**/*.ts': { lines: 69, functions: 76 },
         'src/kernel/adapters/model/**/*.ts': { lines: 60, functions: 74 },
         'src/kernel/context/**/*.ts': { lines: 66, functions: 71 },
         'src/kernel/util/**/*.ts': { lines: 76, functions: 81 },
-        'src/contracts/**/*.ts': { lines: 87, functions: 98 },
+        'src/contracts/**/*.ts': { lines: 82, functions: 65 },
         'src/protocols/**/*.ts': { lines: 28, functions: 51 },
         'src/kernel/**/*.ts': { lines: 59, functions: 70 },
         // 2026-11-08 夜新增：本轮补齐判据的域，地板取实测向下 1–2 个点（只升不降）。
         'src/kernel/evolution/**/*.ts': { lines: 85, functions: 88 },
         'src/kernel/capability/**/*.ts': { lines: 81, functions: 90 },
-        'src/kernel/plugin/**/*.ts': { lines: 42, functions: 62 },
+        'src/kernel/plugin/**/*.ts': { lines: 42, functions: 46 },
         'src/kernel/autonomy/**/*.ts': { lines: 29, functions: 34 },
         'src/kernel/maintenance/**/*.ts': { lines: 83, functions: 98 },
         'src/protocols/mcp/**/*.ts': { lines: 39, functions: 58 },

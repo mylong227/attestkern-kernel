@@ -109,7 +109,7 @@ test('反硬编码：提示文案只从 defaults/harness-texts.json#guardian 读
   const source = readFileSync(`${repo}/src/kernel/adapters/approval/guardianPrompt.ts`, 'utf8');
   const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
     repo,
-    'scripts/styleCheck.mjs',
+    'scripts/styleCheck.ts',
   );
   const code = gate.StyleCheck.stripComments(source);
   for (const literal of [

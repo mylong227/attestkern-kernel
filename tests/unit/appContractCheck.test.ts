@@ -35,7 +35,7 @@ interface AppContractCheckLike {
 const loadGate = async (): Promise<AppContractCheckLike> => {
   const module = await GateScriptLoader.load<{ AppContractCheck: AppContractCheckLike }>(
     REPO,
-    'scripts/lib/appContractCheck.mjs',
+    'scripts/lib/appContractCheck.ts',
   );
   return module.AppContractCheck;
 };

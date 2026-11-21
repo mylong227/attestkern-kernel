@@ -170,7 +170,7 @@ test('m5-no-network-in-verify：复核器与独立 CLI 的 import 白名单（�
     !/from\s+['"][^'"]*(http|https|net|tls|dns)/.test(verifier),
     '复核器不得 import 网络设施',
   );
-  const cli = readFileSync('scripts/verifyReceipts.mjs', 'utf8').replace(/^\s*\*.*$/gm, '');
+  const cli = readFileSync('scripts/verifyReceipts.ts', 'utf8').replace(/^\s*\*.*$/gm, '');
   assert.ok(!/\bfetch\b/.test(cli), '独立复核 CLI 代码不得出现 fetch（注释里的禁令说明不算）');
   assert.ok(!/import\s[^;]*(http|net|tls)/.test(cli), '独立复核 CLI 零出网');
 });

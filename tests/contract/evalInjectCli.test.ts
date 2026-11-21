@@ -20,7 +20,7 @@ import { test } from 'vitest';
 import { FakeOpenAiServer } from './support/fakeOpenAi.ts';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const SCRIPT = join(ROOT, 'scripts/evalInject.mjs');
+const SCRIPT = join(ROOT, 'scripts/evalInject.ts');
 
 /** 去掉模型凭据，保证用例在「无密钥」环境语义下运行。 */
 const sanitizedEnv = (): NodeJS.ProcessEnv => {
