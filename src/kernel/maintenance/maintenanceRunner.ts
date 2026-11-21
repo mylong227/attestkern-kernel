@@ -29,6 +29,7 @@
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { OmniHome } from '../util/omniHome.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 import { SessionGc, type SessionGcOptions, type SessionGcReport } from './sessionGc.ts';
 import { SessionStorageLocation } from './sessionStorageLocation.ts';
 import { TmpSweep, type TmpSweepReport } from './tmpSweep.ts';
@@ -270,11 +271,15 @@ export class MaintenanceRunner {
    * @returns 一行摘要。
    */
   public static summarize(report: MaintenanceReport): string {
-    if (!report.enabled) return `维护巡检已停用（${report.reason ?? ''}）`;
+    if (!report.enabled) {
+      return KernelTexts.get('maintenanceRunner.summarize.text.1', { arg0: report.reason ?? '' });
+    }
     const tmpRemoved = report.tmp.reduce((sum, entry) => sum + entry.removed, 0);
     const parts = [
-      `临时条目 ${String(tmpRemoved)}`,
-      `陈旧实例记录 ${String(report.pidSwept.length)}`,
+      KernelTexts.get('maintenanceRunner.summarize.text.2', { arg0: String(tmpRemoved) }),
+      KernelTexts.get('maintenanceRunner.summarize.text.3', {
+        arg0: String(report.pidSwept.length),
+      }),
     ];
     if (report.sessions !== null) {
       // 删除清单是文件级（.jsonl + sidecar），会话组按「去后缀的基路径」去重计数。
@@ -287,13 +292,16 @@ export class MaintenanceRunner {
         }),
       ).size;
       parts.push(
-        `会话组 ${String(groupCount)}`,
-        `孤儿附件 ${String(report.sessions.deletedAttachments.length)}`,
+        KernelTexts.get('maintenanceRunner.summarize.text.4', { arg0: String(groupCount) }),
+        KernelTexts.get('maintenanceRunner.summarize.text.5', {
+          arg0: String(report.sessions.deletedAttachments.length),
+        }),
       );
     }
-    return `维护巡检：${parts.join('，')}，释放 ${MaintenanceRunner.formatBytes(
-      report.sessions?.freedBytes ?? 0,
-    )}（不含临时条目）`;
+    return KernelTexts.get('maintenanceRunner.summarize.text.6', {
+      arg0: parts.join('，'),
+      arg1: MaintenanceRunner.formatBytes(report.sessions?.freedBytes ?? 0),
+    });
   }
 
   /**

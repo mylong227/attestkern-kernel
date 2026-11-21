@@ -28,8 +28,8 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：2,467 行不可达（头条取现行报告）；历史口径 unreachableLines 20,435 行保留给 `m4-unreachable-lines` 对照（2026-11-19 随 R20 增量更新）；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,467 行，`wiring:check` 的预算 ≤ 12,000 行；1,229 行固定偏差（口径：totalFiles 计数对齐；2026-11-21 随 R21/R22 增量——M120-M122 + 文档清偿删 20 份 + R22.5 评测件外迁）。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：**21,217 行**不可达（2026-11-21 R26 现行报告头条；历史口径 unreachableLines 20,435 行保留给 `m4-unreachable-lines` 对照，2026-11-19 随 R20 增量更新）；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,467 行，`wiring:check` 的预算 ≤ 12,000 行；entries **342 个**；1,233 行固定偏差（口径：totalFiles 计数对齐；2026-11-21 随 R26 增量 +4 文件——maintenance 域收编 serveInstance/maintenanceRunner + autonomy 域 graphStore + graphSummary 契约）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
@@ -50,7 +50,7 @@
 
 ---
 
-## 2. 公开入口可达性（2026-11-20 口径：unreachableLines 20,528 / 全入口口径 2,560 行不可达；详见 §1）
+## 2. 公开入口可达性（2026-11-21 R26 口径：unreachableLines 21,217 / 全入口口径 2,467 行不可达；详见 §1）
 
 | 入口 | 可达行 | 结论 |
 | ---- | ------ | ---- |

@@ -24,14 +24,14 @@ afterEach(() => {
 });
 
 /** 开一个新临时工作区。 */
-function newWorkspace(): string {
+const newWorkspace = (): string => {
   const dir = mkdtempSync(join(tmpdir(), 'omni-k-graphs-'));
   roots.push(dir);
   return dir;
 }
 
 /** 造一条两步线性定义。 */
-function linearDef(name: string): WorkflowDef {
+const linearDef = (name: string): WorkflowDef => {
   return {
     name,
     steps: [
@@ -96,7 +96,7 @@ test('文件体积上限：超大图文件拒整读（fail-closed，不 OOM）',
 });
 
 /** 造出存储目录（借 save 的 mkdir；超大文件直接写盘绕过 save 校验）。 */
-function mkdirViaSave(dir: string): void {
+const mkdirViaSave = (dir: string): void => {
   // save 会 mkdir；这里只为拿到目录——写一个合法小图再覆盖测试即可。
   const store = new GraphStore(join(dir, '..', '..'));
   try {

@@ -22,14 +22,14 @@ afterEach(() => {
 });
 
 /** 开一个新临时 home（隔离各用例）。 */
-function newHome(): string {
+const newHome = (): string => {
   const dir = mkdtempSync(join(tmpdir(), 'omni-k-serve-'));
   homes.push(dir);
   return dir;
 }
 
 /** 造一条合法记录。 */
-function record(port: number, pid = process.pid) {
+const record = (port: number, pid = process.pid) => {
   return {
     pid,
     host: '127.0.0.1',

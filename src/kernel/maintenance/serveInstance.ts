@@ -33,6 +33,7 @@ import {
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { OmniHome } from '../util/omniHome.ts';
+import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 一条 serve 实例记录（自描述：足以让人判断"这是谁、什么时候、在哪儿"）。 */
 export interface ServeInstanceRecord {
@@ -221,9 +222,13 @@ export class ServeInstance {
    */
   public static describe(record: ServeInstanceRecord): string {
     const parts = [`pid=${String(record.pid)}`];
-    if (record.startedAt !== '') parts.push(`启动于 ${record.startedAt}`);
-    if (record.workspace !== '') parts.push(`工作区 ${record.workspace}`);
-    parts.push(`记录文件 serve-${String(record.port)}.pid`);
+    if (record.startedAt !== '') {
+      parts.push(KernelTexts.get('serveInstance.describe.text.1', { arg0: record.startedAt }));
+    }
+    if (record.workspace !== '') {
+      parts.push(KernelTexts.get('serveInstance.describe.text.2', { arg0: record.workspace }));
+    }
+    parts.push(KernelTexts.get('serveInstance.describe.text.3', { arg0: String(record.port) }));
     return parts.join(' ');
   }
 }

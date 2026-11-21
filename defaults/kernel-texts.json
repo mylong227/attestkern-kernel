@@ -2366,4 +2366,18 @@
   "zip.unzip.error.5": "zip 中央目录条目越界（第 {arg0} 条的名字/扩展字段）",
   "zip.unzip.error.6": "zip 本地文件头偏移越界（{arg0}）",
   "zip.unzip.error.7": "zip 条目数据越界（{arg0}：期望 {arg1} 字节）"
+,
+  "graphStore.readBounded.error.1": "图文件过大（{arg0} 字节 > 上限 {arg1}），拒绝整文件读入内存",
+  "graphStore.save.error.1": "图定义缺少 name（保存的图必须有可读名）",
+  "graphStore.save.error.2": "图定义至少需要一个步骤",
+  "graphStore.save.error.3": "name 归一化后为空，请使用字母/数字/下划线/连字符",
+  "maintenanceRunner.summarize.text.1": "维护巡检已停用（{arg0}）",
+  "maintenanceRunner.summarize.text.2": "临时条目 {arg0}",
+  "maintenanceRunner.summarize.text.3": "陈旧实例记录 {arg0}",
+  "maintenanceRunner.summarize.text.4": "会话组 {arg0}",
+  "maintenanceRunner.summarize.text.5": "孤儿附件 {arg0}",
+  "maintenanceRunner.summarize.text.6": "维护巡检：{arg0}，释放 {arg1}（不含临时条目）",
+  "serveInstance.describe.text.1": "启动于 {arg0}",
+  "serveInstance.describe.text.2": "工作区 {arg0}",
+  "serveInstance.describe.text.3": "记录文件 serve-{arg0}.pid"
 }

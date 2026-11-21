@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 /** 开一个新临时 home（隔离各用例；OmniHome.dir(home) 解析为 home 下的 .omniharness）。 */
-function newHome(): string {
+const newHome = (): string => {
   const dir = mkdtempSync(join(tmpdir(), 'omni-k-maint-'));
   homes.push(dir);
   mkdirSync(join(dir, '.omniharness', 'tmp'), { recursive: true });
@@ -31,7 +31,7 @@ function newHome(): string {
 }
 
 /** 注入 env（缺省无旋钮）。 */
-function envOf(extra: Record<string, string> = {}): NodeJS.ProcessEnv {
+const envOf = (extra: Record<string, string> = {}): NodeJS.ProcessEnv => {
   return { ...extra };
 }
 
