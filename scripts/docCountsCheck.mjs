@@ -102,6 +102,33 @@ const WIRING_ROW = /^\|\s*`(src\/[^`]+)`\s*\|\s*(\d+)\s*\|/gm;
 /** WIRING 行数容差（行；文档行数声明与实测的「约」边界）。 */
 const WIRING_ROW_TOLERANCE = 5;
 
+// ---------------------------------------------------------------------------
+// 文档事实门（R23，MCP-TASKS/STANDARDS/RELEASE 机检补强）：三份文档此前只有符号扫描
+// 兜底（无专属事实门）——现把文档声明的**关键事实**逐一与代码/脚本对账。
+// ---------------------------------------------------------------------------
+
+/** 事实门清单：每份弱机检文档声明的事实锚（pattern 必须在 target 里命中）。 */
+const DOC_FACT_AUDIT = [
+  {
+    doc: 'docs/RELEASE.md',
+    /** 文档引用的 npm 脚本必须真实存在（发布流程的可执行性）。 */
+    kind: 'package-scripts',
+    patterns: ['npm run verify', 'npm run publish:check'],
+  },
+  {
+    doc: 'docs/MCP-TASKS.md',
+    /** 文档声明的端口契约必须在 src 存在（协议形状文档不悬空）。 */
+    kind: 'src-anchor',
+    patterns: ['McpTaskPort'],
+  },
+  {
+    doc: 'docs/STANDARDS.md',
+    /** 文档声明「子集实现」的标准，其实现锚必须在 src 存在。 */
+    kind: 'src-anchor',
+    patterns: ['AatExporter', 'AnchorPort', 'PolicySnapshot', 'McpStatelessClient'],
+  },
+];
+
 export class DocCountsCheck {
   /** 纯静态类：禁止实例化。 */
   constructor() {
@@ -364,8 +391,54 @@ export class DocCountsCheck {
     // M123 符号-文档对账 + WIRING 行数容差（「文档说 X 代码是 Y」从抽查变门禁）。
     problems.push(...DocCountsCheck.auditSymbols(root));
     problems.push(...DocCountsCheck.auditWiringRows(root));
+    // R23 文档事实门：弱机检文档（MCP-TASKS/STANDARDS/RELEASE）声明的事实与代码/脚本对账。
+    problems.push(...DocCountsCheck.auditDocFacts(root));
 
     return { ok: problems.length === 0, actual, claims, problems };
+  }
+
+  /**
+   * 文档事实门（R23）：弱机检文档声明的关键事实逐一与目标对账。
+   *
+   * `package-scripts`：文档引用的 `npm run X` 必须在 package.json scripts 里真实存在；
+   * `src-anchor`：文档声明的实现锚（端口/类/诚实标记）必须在 src 里找到。
+   * @param {string} root 项目根。
+   * @returns {string[]} 问题列表（空 = 通过）。
+   */
+  static auditDocFacts(root) {
+    const problems = [];
+    const srcDir = join(root, 'src');
+    const srcBlob = existsSync(srcDir)
+      ? [...SourceGraph.walkSources(srcDir, { extensions: ['.ts'], skipDeclarationFiles: false, sorted: true })]
+          .map((path) => readFileSync(path, 'utf8'))
+          .join('\n')
+      : '';
+    const pkgPath = join(root, 'package.json');
+    const scripts = existsSync(pkgPath) ? (JSON.parse(readFileSync(pkgPath, 'utf8')).scripts ?? {}) : {};
+    for (const fact of DOC_FACT_AUDIT) {
+      const docPath = join(root, fact.doc);
+      if (!existsSync(docPath)) {
+        // 与 auditSymbols 同口径：清单内文档缺失即红（不静默缩 scope）。
+        problems.push(`${fact.doc} 缺失（文档事实门清单内的文件不得删除）`);
+        continue;
+      }
+      const text = readFileSync(docPath, 'utf8');
+      for (const pattern of fact.patterns) {
+        if (fact.kind === 'package-scripts') {
+          const scriptName = pattern.replace('npm run ', '');
+          if (!text.includes(pattern)) {
+            problems.push(`${fact.doc} 未引用事实锚「${pattern}」（文档内容与事实门清单漂移——更新文档或清单）`);
+          } else if (scripts[scriptName] === undefined) {
+            problems.push(`${fact.doc} 引用的脚本「${pattern}」在 package.json 不存在（发布流程可执行性破坏）`);
+          }
+        } else if (!text.includes(pattern)) {
+          problems.push(`${fact.doc} 未引用事实锚「${pattern}」（文档内容与事实门清单漂移——更新文档或清单）`);
+        } else if (!srcBlob.includes(pattern)) {
+          problems.push(`${fact.doc} 声明的实现锚「${pattern}」在 src 零命中（协议/标准文档悬空）`);
+        }
+      }
+    }
+    return problems;
   }
 
   /**

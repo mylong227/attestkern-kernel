@@ -2656,7 +2656,7 @@ const GATES = {
   'm84-budget-policy': {
     title: 'M84 预算策略（p95×1.2 + pilot；30K 4/5 → 60K 5/5 → 96K 5/5）',
     run() {
-      const policy = read('src/kernel/eval/budgetPolicy.ts');
+      const policy = read('scripts/eval/lib/budgetPolicy.mjs');
       const script = read('scripts/eval/longTasksRun.mjs');
       const test = read('tests/unit/budgetPolicy.test.ts');
       return {
@@ -2708,7 +2708,7 @@ const GATES = {
           && compactor.includes('estimateMessages(composed.messages)')
           && regression.includes('R11/L 反例回归')
           && regression.includes('estimateMessages')
-          && read('src/kernel/eval/binomialBound.ts').includes('wilsonUpper'),
+          && read('scripts/eval/lib/binomialBound.mjs').includes('wilsonUpper'),
         detail: 'seeded 生成器（唯一 harness rng）+ 三属性 + head/system 分支覆盖 + 摘要预算守卫 + 固定回归',
       };
     },

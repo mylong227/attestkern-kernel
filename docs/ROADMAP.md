@@ -1571,6 +1571,7 @@ headless 示例只经公开入口。
 
 | 日期 | 决策 | 理由 |
 | ---- | ---- | ---- |
+| 2026-11-21 | M22 重裁：eval 域分类处理——budgetPolicy/binomialBound 外迁 scripts/eval/lib（零 import 独立执行件，.mjs 直接进脚本侧）；其余 5 文件留 src | R21 审计「1.9K 可外迁」前提不成立：5 文件 value-import 内核运行时件（longTaskCatalog→ErrorMessage/VerifyCommandRunner/KernelTexts/AbMetrics、decompositionBench→Shape、longMemEval→RetrievalContextSupply/eventFactory、tracePatchPlanner→KernelTexts）——独立编译需复制单一真源（违宪）或连编译整个 src（迁移失去意义）；M22「中枢 = 完整能力集」的裁定依据细化为「与内核运行时共享单一真源者留 src，零依赖执行件归 scripts」；src 净 −91（167,220 / 167,500） |
 | 2026-11-19 | `m4-source-lines` 预算 167K → 167.5K（R20 好用收口轮） | M115–M119 预估净 +290（厂商一键接线 ~90 / close drain ~45 / 配置孤儿清偿 ~80 / 错误自愈 ~60 / 文档账实 ~15）；双线审计（集成面 DX + 可配置面）22 条发现取证在案（原 RESEARCH-2026-11S.md §0，随 R22 文档清偿退役；取回配方：git show 2ab1215^:docs/RESEARCH-2026-11S.md）；交换条件：五项全有专属判据 + 孤儿接线消「声明未接线」存量，不以删功能换数字 |
 | 2026-11-15 | `m4-source-lines` 预算 164K → 165K（R10 能力深挖） | R10/B1 拆分质量基准 372 行 + R10/D1 请求哈希与判据 ~260 行 + R10/A2 引用检查与接线 ~510 行（净 +1.1K，实测 164,139）；交换条件：三条能力都有专属判据（10/10 夹具、回滚等价+变异、12 例引用规则），不删功能换数字；后续新增随 commit 记账 |
 | 2026-11-14 | `m4-source-lines` 预算 162K → 164K（R7 上帝类拆分） | 三个超预算类（Agent 803→604 / ConfigFactory 727→668 / CorpusIndexCache 715→拆分中）拆出 `AgentTurnFinalizer` / `AgentStepAssembler` / `EmbeddingStackAssembly` /（CorpusIndexLoader）四个协作者——装配体逐字搬迁、行为不变；新增为文件头注/接口声明的结构性成本（实测拆分后 162,160，调账至 164K 余 ~1.8K）。交换条件：拆分不改任何行为（既有测试逐字过）、`god:report` 三个 [类>700] 标记消除；不以删功能换数字 |

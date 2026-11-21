@@ -87,6 +87,8 @@
 | R21 性能审计 #3「hybrid 首查内联冷等 6.06s」 | M122 已收口：两处 hybrid/LSP 消费点切 stale-while-revalidate 降档（BM25 同型，首查诚实降档 + 后台恢复） | tests/unit/hybridColdDegrade.test.ts |
 | R21 文档审计 #4/#5「七处文档漂移 + 符号-文档对账零门禁」 | M123 已收口：docCountsCheck 扩展（符号对账 + 退役名黑名单 + WIRING 行数容差）+ 七处漂移逐条清偿 | scripts/docCountsCheck.mjs、tests 由 doc:check 门禁承载 |
 | R22 用户指令「把全部文档删除」（口径裁决：清偿历史归档——机检支柱保留） | 已清偿：删 20 份无机检依赖历史稿（PLAN-R4/R5/R6/R10/R13-R21、RESEARCH-F/I/J/M/N/S、M60-M64-DESIGN——逐份引用图取证，docs/ 46→28）+ 悬空引用全链 anchor 化（保留文档 8 处 + src 注释 4 处，取回配方 git show 2ab1215^:docs/<file>）+ auditSymbols 活文档缺失改 fail-closed；独立审查 P0×0/P1×3/P2×3/P3×3 全处置，20 份删除零 fallout（planCheck 23 个 docs 读取点核对 + 无动态扫描） | 本文件 §0、commit 2ab1215 |
+| R22 遗留提示「MCP-TASKS/STANDARDS/RELEASE.md 机检覆盖最弱」+「kernel/eval 评测面外迁 1.9K」 | R23 分类处理已清偿：①三份弱机检文档补事实门（DOC_FACT_AUDIT——RELEASE 引用的 npm 脚本在 package.json 验真 / McpTaskPort / AatExporter+AnchorPort+PolicySnapshot+McpStatelessClient 实现锚在 src 验真）②eval 七文件逐份清点：budgetPolicy/binomialBound 外迁 scripts/eval/lib（91 行出 src），5 文件 value-coupled 留 src（M22 重裁，决策日志在案） | scripts/docCountsCheck.mjs DOC_FACT_AUDIT、scripts/eval/lib/、ROADMAP §10 |
+
 
 
 ## 5. 各轮「登记不修」逐项复核（R19 M113）——R20 审计新增 + 历轮维持

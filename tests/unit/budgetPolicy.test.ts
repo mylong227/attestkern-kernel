@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { BudgetPolicy } from '../../src/kernel/eval/budgetPolicy.ts';
+import { BudgetPolicy } from '../../scripts/eval/lib/budgetPolicy.mjs';
 
 test('nearest-rank p95 + 20% 余量 + 向上取整到 10K', () => {
   // 5 个样本：p95 rank = ceil(0.95*5) = 5 ⇒ 取最大值 65,000；×1.2 = 78,000 ⇒ 80,000。

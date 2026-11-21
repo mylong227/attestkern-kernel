@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { BinomialBound } from '../../src/kernel/eval/binomialBound.ts';
+import { BinomialBound } from '../../scripts/eval/lib/binomialBound.mjs';
 
 test('Wilson 上界：0/500 约 0.76%，0/50 约 7.1%', () => {
   const big = BinomialBound.wilsonUpper(0, 500);

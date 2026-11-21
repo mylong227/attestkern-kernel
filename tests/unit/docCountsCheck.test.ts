@@ -56,6 +56,34 @@ const fixture = (readme: string, boundary: string | null = BOUNDARY_OK): string 
   if (boundary !== null) {
     mkdirSync(join(root, 'docs'), { recursive: true });
     writeFileSync(join(root, 'docs', 'BOUNDARY.md'), boundary);
+    // R23 文档事实门：事实门清单内的三份活文档进入 fail-closed——夹具必须提供
+    // （内容含事实锚：RELEASE 引用 npm 脚本 / MCP-TASKS 声明 McpTaskPort / STANDARDS 声明实现锚）。
+    writeFileSync(
+      join(root, 'docs', 'RELEASE.md'),
+      '发布：`npm run verify` → `npm run publish:check`。\n',
+    );
+    writeFileSync(join(root, 'docs', 'MCP-TASKS.md'), '任务执行由宿主 `McpTaskPort` 负责。\n');
+    writeFileSync(
+      join(root, 'docs', 'STANDARDS.md'),
+      'AAT 子集实现见 `AatExporter`；SCITT 留 `AnchorPort`；规则快照 `PolicySnapshot`；客户端 `McpStatelessClient`。\n',
+    );
+    // auditSymbols fail-closed：ACTIVE_DOCS 其余 10 份也必须存在（空桩 = 无符号 span，合法）。
+    for (const stub of [
+      'ARCHITECTURE.md', 'WIRING.md', 'RECEIPTS.md', 'DELEGATION.md', 'EFFECTS.md',
+      'CTA.md', 'AAT.md', 'MATH.md', 'MEMORY-GOVERNANCE.md', 'API.md',
+    ]) {
+      writeFileSync(join(root, 'docs', stub), '# stub\n');
+    }
+    // 事实锚的宿主：package.json scripts + src 实现（事实门对账目标）。
+    writeFileSync(
+      join(root, 'package.json'),
+      JSON.stringify({ scripts: { verify: 'node verify.mjs', 'publish:check': 'node pc.mjs' } }),
+    );
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(
+      join(root, 'src', 'anchor.ts'),
+      'export class McpTaskPort {}\nexport class AatExporter {}\nexport class AnchorPort {}\nexport class PolicySnapshot {}\nexport class McpStatelessClient {}\n',
+    );
   }
   return root;
 };

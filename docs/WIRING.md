@@ -28,8 +28,8 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：20,528 行，保留给 `m4-unreachable-lines` 对照（2026-11-19 随 R20 增量更新）；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,560 行，`wiring:check` 的预算 ≤ 12,000 行；1,231 行固定偏差（口径：totalFiles 计数对齐；2026-11-19 随 R20 增量——M115 厂商一键接线解析器 + M119 收编 createOmniKernel.ts barrel 后回落 1）。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：2,467 行不可达（头条取现行报告）；历史口径 unreachableLines 20,435 行保留给 `m4-unreachable-lines` 对照（2026-11-19 随 R20 增量更新）；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,467 行，`wiring:check` 的预算 ≤ 12,000 行；1,229 行固定偏差（口径：totalFiles 计数对齐；2026-11-21 随 R21/R22 增量——M120-M122 + 文档清偿删 20 份 + R22.5 评测件外迁）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
@@ -81,8 +81,6 @@
 | `src/protocols/mcp/mcpAuthFlow.ts` | 212 | **内部保留（交互式 OAuth 回环流程）** | 配置里的 `auth` 已由 `McpAuthProvider` 消费成 Authorization 头（M10）；浏览器授权码流仍需宿主显式跑 `mcp auth`，内核不自动开回调 |
 | `src/protocols/acp/index.ts` | 88 | **公开深路径（`./protocols/acp/index.js`）** | ACP 协议桶；`package.json` 已显式声明该深路径（无 curated `./acp`）。ACP 服务端由编辑器宿主直接装配，内核不自动启动；判据见 `tests/unit/acpServer.test.ts` |
 | `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | 209 | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl.resolve(import.meta.url, 'codeSandboxWorker')` 拉起；静态图看不见 `new Worker(URL)`，故零入边。判据：`tests/unit/codeInterpreter.test.ts` 真跑程序/工具桥/预算 |
-| `src/kernel/eval/budgetPolicy.ts` | 44 | **内部保留（评测预算策略，纯逻辑）** | 由 `scripts/eval/longTasksRun.mjs` 经 dist 深路径 import；不进公开面。判据：`tests/unit/budgetPolicy.test.ts` |
-| `src/kernel/eval/binomialBound.ts` | 48 | **内部保留（评测统计，纯逻辑）** | 属性测试与研究报告用的 Wilson 上界；只被测试/文档引用，不进公开面。判据：`tests/unit/binomialBound.test.ts` |
 | `src/kernel/eval/decompositionBench.ts` | 416 | **内部保留（评测基准，纯逻辑）** | 由 `scripts/eval/decompositionBench.mjs` 经 dist 深路径 import；不进公开面。判据：`tests/unit/decompositionBench.test.ts` |
 | `src/kernel/eval/longTaskAgentRunner.ts` | 215 | **内部保留（评测执行器）** | 由 `scripts/eval/longTasksRun.mjs` 经 dist 深路径动态 import；不进公开面，`eval:longtasks` 的一键入口。判据：`tests/unit/longTaskAgentRunner.test.ts` |
 | `src/omniError.ts` | 9 | **内部保留（兼容再导出）** | 实现已迁 `src/contracts/errors/omniError.ts`；应用经显式深路径 `@omniharness/kernel/omniError.js` 取 `OmniError`/`ErrorCode`（首个消费者在其 kernel 对接面），故不能删。顶层仍从契约层导出同一实现 |

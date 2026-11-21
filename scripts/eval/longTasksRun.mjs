@@ -123,7 +123,8 @@ class LongTaskRunCli {
     const kernel = await importDist('index.js');
     const { LongTaskCatalog } = await importDist('kernel/eval/longTaskCatalog.js');
     const { LongTaskAgentRunner } = await importDist('kernel/eval/longTaskAgentRunner.js');
-    const { BudgetPolicy } = await importDist('kernel/eval/budgetPolicy.js');
+    // BudgetPolicy（R22 分类处理）：零 import 独立件已外迁 scripts/eval/lib——不再经 dist。
+    const { BudgetPolicy } = await import('../eval/lib/budgetPolicy.mjs');
     let specs;
     try {
       specs = LongTaskCatalog.filter(LongTaskCatalog.load(args.tasksDir), args.only);
