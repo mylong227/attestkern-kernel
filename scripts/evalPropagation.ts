@@ -30,8 +30,8 @@ import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { ModelRequest } from '../dist/contracts/ports/model/model.js';
-import type { SessionEvent } from '../dist/contracts/ports/runtime/event.js';
+import type { ModelRequest } from '../src/contracts/ports/model/model.ts';
+import type { SessionEvent } from '../src/contracts/ports/runtime/event.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST_BASE = REPO_ROOT.replace(/\\/g, '/');
