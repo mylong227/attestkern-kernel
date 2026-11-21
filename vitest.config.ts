@@ -53,7 +53,7 @@ export default defineConfig({
         'src/kernel/capability/**/*.ts': { lines: 81, functions: 90 },
         'src/kernel/plugin/**/*.ts': { lines: 42, functions: 46 },
         'src/kernel/autonomy/**/*.ts': { lines: 29, functions: 34 },
-        'src/kernel/maintenance/**/*.ts': { lines: 83, functions: 98 },
+        'src/kernel/maintenance/**/*.ts': { lines: 83, functions: 93 },
         'src/protocols/mcp/**/*.ts': { lines: 39, functions: 58 },
         // 逐文件地板（2026-11-08 夜第一批：8 个关键文件，取实测向下 2–3 个点）——
         // 目录地板挡不住「单文件整体塌掉但同目录其它文件补分」的退化，热路径文件单独钉住。

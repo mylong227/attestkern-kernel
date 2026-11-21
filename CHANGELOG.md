@@ -1,4 +1,7 @@
-## 0.1.0-alpha.36 — 2026-11-21（R22–R24：文档清偿 + 分类处理 + 语言统一评估落地，未 npm publish）
+## 0.1.0-alpha.37 — 2026-11-21（R26：应用侧收编轮——ServeInstance/MaintenanceRunner/GraphStore 上内核 + compactionStateCodec 承诺，未 npm publish）
+
+> R26 内容 = ServeInstance / MaintenanceRunner / GraphStore 三件应用侧能力收编进内核 + compactionStateCodec 承诺面扩张（详见下方 R26 条目与 §6 R26 行）。发版号随 R26 轮提升至 alpha.37。
+
 
 > 三轮合并发布：**R22 文档清偿轮**（删 20 份无机检依赖历史稿，docs/ 46→28，零 fallout）+
 > **R23 分类处理轮**（eval 七文件 2 迁 5 留 + M22 重裁 + 三份弱机检文档事实门）+
