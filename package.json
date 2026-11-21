@@ -1,6 +1,6 @@
 {
   "name": "@omniharness/kernel",
-  "version": "0.1.0-alpha.36",
+  "version": "0.1.0-alpha.37",
   "private": false,
   "description": "OmniKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
   "type": "module",
@@ -185,6 +185,7 @@
     "./kernel/adapters/user/defaultUserResponder.js": "./dist/kernel/adapters/user/defaultUserResponder.js",
     "./kernel/adapters/workspace/gitWorkspaceSnapshot.js": "./dist/kernel/adapters/workspace/gitWorkspaceSnapshot.js",
     "./kernel/autonomy/goalChecker.js": "./dist/kernel/autonomy/goalChecker.js",
+    "./contracts/ports/autonomy/graphSummary.js": "./dist/contracts/ports/autonomy/graphSummary.js",
     "./kernel/autonomy/graphStore.js": "./dist/kernel/autonomy/graphStore.js",
     "./kernel/autonomy/goalRunner.js": "./dist/kernel/autonomy/goalRunner.js",
     "./kernel/autonomy/goalToolNames.js": "./dist/kernel/autonomy/goalToolNames.js",
