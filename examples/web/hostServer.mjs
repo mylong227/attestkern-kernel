@@ -98,6 +98,7 @@ export class WebDemoHost {
    */
   constructor(options = {}) {
     this.workspaceRoot = options.workspaceRoot ?? process.cwd();
+    /** @type {number} */
     this.requestedPort = options.port ?? 0;
     this.token = randomBytes(24).toString('base64url');
     this.model = new ScriptedAskModel();
@@ -214,13 +215,15 @@ export class WebDemoHost {
         this.sendJson(response, status, { error: error instanceof Error ? error.message : String(error) });
       });
     });
-    await new Promise((resolve) => this.http.listen(this.requestedPort, '127.0.0.1', resolve));
+    await new Promise((resolve) => {
+      this.http.listen(this.requestedPort, '127.0.0.1', () => resolve());
+    });
   }
 
   /**
    * 路由分发。
-   * @param {IncomingMessage} request 请求。
-   * @param {ServerResponse} response 响应。
+   * @param {import("node:http").IncomingMessage} request 请求。
+   * @param {import("node:http").ServerResponse} response 响应。
    * @returns {Promise<void>} 响应写完。
    */
   async handle(request, response) {
@@ -244,8 +247,8 @@ export class WebDemoHost {
       return;
     }
     if (request.method === 'POST' && url.pathname === '/api/tasks') {
-      const body = await WebDemoHost.readJsonBody(request);
-      const sessionId = this.startTask(body.prompt);
+      const body = /** @type {{ prompt?: string }} */ (await WebDemoHost.readJsonBody(request));
+      const sessionId = this.startTask(/** @type {string} */ (body.prompt));
       this.sendJson(response, 202, { sessionId });
       return;
     }
@@ -259,7 +262,7 @@ export class WebDemoHost {
   /**
    * 服务静态资源（仅 public 目录内固定三文件；路径穿越一律 404）。
    * @param {string} pathname 请求路径。
-   * @param {ServerResponse} response 响应。
+   * @param {import("node:http").ServerResponse} response 响应。
    * @returns {Promise<void>} 响应写完。
    */
   async serveStatic(pathname, response) {
@@ -280,7 +283,7 @@ export class WebDemoHost {
 
   /**
    * 读 JSON 请求体（1 MiB 上限，坏 JSON 400）。
-   * @param {IncomingMessage} request 请求。
+   * @param {import("node:http").IncomingMessage} request 请求。
    * @returns {Promise<Record<string, unknown>>} 解析后的对象。
    */
   static async readJsonBody(request) {
@@ -302,7 +305,7 @@ export class WebDemoHost {
 
   /**
    * 发送 JSON 响应。
-   * @param {ServerResponse} response 响应。
+   * @param {import("node:http").ServerResponse} response 响应。
    * @param {number} status 状态码。
    * @param {unknown} value 载荷。
    * @returns {void}

@@ -42,7 +42,7 @@ class DecompositionBenchCli {
    * 解析 CLI（未知参数即失败，避免拼错参数被静默忽略）。
    *
    * @param {readonly string[]} argv 参数（不含 node 与脚本路径）。
-   * @returns {{outPath: string | undefined}} 选项。
+   * @returns {{outPath: string | undefined, planPath: string | undefined}} 选项。
    */
   static parseArgs(argv) {
     let outPath;

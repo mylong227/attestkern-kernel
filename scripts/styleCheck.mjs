@@ -60,7 +60,7 @@ export class StyleCheck {
    * @param {object} [rules] 启用的规则。
    * @param {boolean} [rules.functionDeclaration=true] 是否禁函数声明/函数表达式。
    * @param {boolean} [rules.consoleLog=false] 是否禁 `console.log(`。
-   * @param {string} [scriptKind] TypeScript 的 ScriptKind；省略时按 TS 解析。
+   * @param {import("typescript").ScriptKind} [scriptKind] TypeScript 的 ScriptKind；省略时按 TS 解析。
    * @returns {{line: number, rule: string, snippet: string}[]} 违规列表（按源码顺序）。
    */
   static scanText(text, rules = {}, scriptKind = ts.ScriptKind.TS) {

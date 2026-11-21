@@ -8,7 +8,7 @@
  *   2. CTA 污点：fromEvents 全史重建（旧 prepare 形态）→ 增量累积器按步喂新事件（新）；
  *   3. collectToolResults 的代理形态：ToolCallPairs 全量索引（旧）→ 逆序直扫（新，含于 1 的口径）。
  *
- * 数据裁决口径（回填 docs/RESEARCH-2026-11T.md §1）：三分量合计 @8k 事件从 ≈6.5ms/步
+ * 数据裁决口径（回填 docs/RESEARCH-2026-11T.md §1）：三分量合计 8k 事件从 ≈6.5ms/步
  * 收敛到 <0.5ms/步——600 步会话省 ≈4s 且消除线性劣化斜率。
  *
  * 运行：`node scripts/bench/stepScanProbe.mjs [事件数]`（需先 npm run build；零依赖）。

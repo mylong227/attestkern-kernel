@@ -6,24 +6,22 @@
  */
 import { performance } from 'node:perf_hooks';
 
-import {
-  buildEventMerkle,
-  buildExecutionCertificate,
-  eventLeafHash,
-  proveLeafInclusion,
-  verifyEventInclusion,
-  verifyExecutionCertificate,
-  verifyInclusion,
-} from '../../dist/receipts.js';
+import { EventMerkle } from '../../dist/kernel/receipts/eventMerkle.js';
+import { ExecutionCertificates } from '../../dist/kernel/receipts/executionCertificate.js';
 
 const COUNT = Math.max(1, Number(process.argv[2] ?? 10_000));
 
+/**
+ * @param {number} seq
+ * @returns {import('../../dist/contracts/ports/runtime/event.js').SessionEvent}
+ */
 const eventOf = (seq) => {
   const sizes = [80, 600, 1024];
   const size = sizes[seq % sizes.length];
+  const type = /** @type {'assistant' | 'user'} */ (seq % 2 === 0 ? 'assistant' : 'user');
   return {
     id: `e${seq}`,
-    type: seq % 2 === 0 ? 'assistant' : 'user',
+    type,
     sessionId: 'bench-cert',
     timestamp: '2026-11-06T00:00:00.000Z',
     seq,
@@ -74,6 +72,7 @@ for (let run = 0; run < 100; run += 1) {
   if (!ok) throw new Error(`包含证明失败：index=${index}`);
 }
 
+/** @type {Array<[string, (list: import('../../dist/contracts/ports/runtime/event.js').SessionEvent[]) => import('../../dist/contracts/ports/runtime/event.js').SessionEvent[]]>} */
 const tamperChecks = [
   ['改内容', (list) => list.map((event, index) => (index === 3 ? { ...event, payload: { content: 'evil' } } : event))],
   ['删中间', (list) => [...list.slice(0, 5), ...list.slice(6)]],
@@ -83,7 +82,8 @@ const tamperChecks = [
 ];
 const detected = [];
 for (const [name, mutate] of tamperChecks) {
-  const verdict = ExecutionCertificates.verify(mutate(events), certificate);
+  const mutated = /** @type {import('../../dist/contracts/ports/runtime/event.js').SessionEvent[]} */ (mutate(events));
+  const verdict = /** @type {import('../../dist/contracts/ports/receipts/executionCertificate.js').ExecutionCertificateVerdict} */ (ExecutionCertificates.verify(mutated, certificate));
   detected.push([name, verdict.ok === false, verdict.problems.map((problem) => problem.code).join(',')]);
 }
 const boundCertificate = ExecutionCertificates.build({

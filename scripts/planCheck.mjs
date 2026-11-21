@@ -67,7 +67,7 @@ const runScript = (segments, args = [], options = {}) =>
  * @returns {string} 单行失败原因。
  */
 const spawnFailure = (label, result) => {
-  const code = result.error?.code ?? result.signal ?? result.status ?? 'unknown';
+  const code = (/** @type {NodeJS.ErrnoException} */ (result.error))?.code ?? result.signal ?? result.status ?? 'unknown';
   const tail = [result.stderr, result.stdout]
     .map((stream) => (stream ?? '').trim())
     .filter((stream) => stream !== '')

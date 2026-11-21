@@ -32,7 +32,7 @@ class CompactionFidelityCli {
 
   /**
    * @param {readonly string[]} argv 参数。
-   * @returns {{maxTokens: number, keepRecent: number, rounds: number, outPath: string | undefined}} 选项。
+   * @returns {{maxTokens: number, keepRecent: number, rounds: number, profile: string, outPath: string | undefined}} 选项。
    */
   static parse(argv) {
     const values = new Map();

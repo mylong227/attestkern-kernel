@@ -457,6 +457,7 @@ const report = {
   probes: {},
 };
 
+/** @type {Array<[string, () => object | Promise<object>]>} */
 const probes = [
   ['eventLogAll', probeEventLogAll],
   ['headFingerprint', probeHeadFingerprint],

@@ -69,7 +69,7 @@ export class ExportsClosure {
     let explicit = 0;
     for (const [key, value] of Object.entries(exportsMap ?? {})) {
       if (key.includes('*')) continue;
-      const target = typeof value === 'string' ? value : value?.default;
+      const target = typeof value === 'string' ? value : (/** @type {{ default?: string }} */ (value))?.default;
       if (typeof target !== 'string' || !target.startsWith('./dist/')) continue;
       explicit += 1;
       if (!existsSync(join(root, target.slice(2)))) {

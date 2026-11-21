@@ -34,7 +34,7 @@ export class ModelSpecError extends Error {
 /** 解析 `dist/<相对路径>` 的 file URL（与既有 eval 脚本同一口径）。 */
 const distUrl = (relativePath) => {
   const base = REPO_ROOT.replace(/\\/g, '/');
-  return new URL(`file:///${base}/dist/${relativePath}`);
+  return new URL(`file:///${base}/dist/${relativePath}`).href;
 };
 
 /** 已解析的模型规格（密钥只在内存里，`describe` 永不回显它）。 */
@@ -131,7 +131,7 @@ export class ModelPortFactory {
   /**
    * 构造真实 ModelPort（动态 import dist 适配器；仅 `kind:'real'` 可调用）。
    * @param {object} spec {@link ModelPortFactory.resolve} 的返回值。
-   * @returns {Promise<import('../dist/contracts/ports/model/model.d.ts').ModelPort>} 模型端口。
+   * @returns {Promise<import('../../dist/contracts/ports/model/model.js').ModelPort>} 模型端口。
    * @throws {ModelSpecError} mock 规格或适配器不受支持时抛错。
    */
   static async createPort(spec) {

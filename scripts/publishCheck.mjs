@@ -103,7 +103,7 @@ export class PublishCheck {
           headers: { authorization: `Bearer ${auth.token}` },
         });
         if (response.status === 200) {
-          const body = await response.json();
+          const body = /** @type {{ username?: string }} */ (await response.json());
           whoami = typeof body?.username === 'string' ? body.username : null;
           if (whoami === null) problems.push('registry 认了 token 但未返回用户名');
         } else {
@@ -119,7 +119,7 @@ export class PublishCheck {
       const encoded = encodeURIComponent(String(pkg.name)).replace('%40', '@');
       const response = await fetchImpl(`${auth.registry}/${encoded}`);
       if (response.status === 200) {
-        const body = await response.json();
+        const body = /** @type {{ versions?: Record<string, unknown> }} */ (await response.json());
         const versions = body?.versions ?? {};
         if (Object.prototype.hasOwnProperty.call(versions, String(pkg.version))) {
           published = String(pkg.version);
@@ -189,7 +189,7 @@ export class PublishCheck {
    */
   static messageOf(error) {
     if (typeof error === 'object' && error !== null) {
-      const message = String(error.message ?? '');
+      const message = String((/** @type {{ message?: string }} */ (error)).message ?? '');
       if (message !== '') return message.split('\n')[0].trim();
     }
     return String(error);

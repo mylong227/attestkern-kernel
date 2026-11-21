@@ -77,6 +77,7 @@ export class SandboxCanary {
    */
   constructor(options = {}) {
     this.platform = options.platform ?? process.platform;
+    /** @type {NodeJS.ProcessEnv} */
     this.env = options.env ?? process.env;
     this.runner = options.runner ?? SandboxCanary.runHostCommand;
     this.probe = options.probe ?? SandboxCanary.probeDocker;
@@ -148,7 +149,13 @@ export class SandboxCanary {
    * @returns {{status: number | null, signal: string | null, stdout: string, stderr: string,
    *   error: Error | undefined}} 执行结果。
    */
+  /**
+   * @param {string} wrapped 包装后的宿主命令。
+   * @param {{ platform: string, env: NodeJS.ProcessEnv }} context 执行上下文。
+   * @returns {{ status: number | null, signal: string | null, stdout: string, stderr: string, error?: Error }} 结果。
+   */
   static runHostCommand(wrapped, context) {
+    /** @type {import("node:child_process").SpawnSyncOptionsWithStringEncoding} */
     const spawnOptions = {
       timeout: RUN_TIMEOUT_MS,
       encoding: 'utf8',

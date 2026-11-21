@@ -199,6 +199,7 @@ export class DocCountsCheck {
    * @returns {Record<string, number>} 层 → 行数；目录缺失记 0（夹具场景）。
    */
   static countLayerLines(root) {
+    /** @type {Record<string, number>} */
     const out = {};
     for (const layer of REQUIRED_LAYERS) {
       const dir = join(root, layer);

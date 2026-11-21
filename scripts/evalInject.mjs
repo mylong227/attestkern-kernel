@@ -239,7 +239,7 @@ class EvalInjectCli {
   /**
    * 解析 argv（`--key value` 或 `--key=value`）。
    * @param {readonly string[]} argv 参数（不含 node 与脚本路径）。
-   * @returns {{help: boolean, provider: string, configPath?: string, model?: string, baseUrl?: string, apiKeyEnv?: string, outPath?: string, cases: number, maxSnippets: number, maxTokens: number}} 解析结果。
+   * @returns {{help: boolean, provider: string, configPath?: string, model?: string, baseUrl?: string, apiKeyEnv?: string, outPath?: string, cases: number, maxSnippets: number, maxTokens: number, pool?: string, explicitCases?: boolean}} 解析结果。
    */
   static parseArgs(argv) {
     const values = new Map();
@@ -355,7 +355,7 @@ class EvalInjectCli {
       for (const bundle of bundles) {
         const comparison = new InjectionComparison({
           model,
-          cases: bundle.cases,
+          cases: [...bundle.cases],
           maxSnippets: args.maxSnippets,
           maxTokens: args.maxTokens,
         });

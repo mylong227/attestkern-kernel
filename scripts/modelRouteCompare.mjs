@@ -58,6 +58,7 @@ class RouteTaskPool {
    * @returns {{id: string, category: 'code'|'reason'|'general', role: 'coder'|'reasoner'|'general', prompt: string, expect: string}[]} 任务。
    */
   static build() {
+    /** @type {Array<{category: 'code' | 'reason' | 'general', role: 'coder' | 'reasoner' | 'general', prompt: string, expect: string}>} */
     const definitions = [
       { category: 'code', role: 'coder', prompt: '用一行 Python 表达式求 2 的 10 次方，只输出十进制结果。', expect: '1024' },
       { category: 'code', role: 'coder', prompt: "Python 表达式 len('omniharness') 的值是多少？只输出数字。", expect: '11' },
@@ -501,7 +502,7 @@ class RouteCompareCli {
       const pricing = entry.pricing ?? { inputPer1M: 1, outputPer1M: 3 };
       const profile = new MeteredModel(port, spec.model, pricing);
       // 可选窗口随 entry 带入，供 by-context 策略使用（mock 档由 profile 自带）。
-      profile.maxContextTokens = entry.maxContextTokens;
+      (/** @type {{ maxContextTokens?: number }} */ (profile)).maxContextTokens = entry.maxContextTokens;
       profiles.push(profile);
       descriptions.push({
         provider: spec.provider,
