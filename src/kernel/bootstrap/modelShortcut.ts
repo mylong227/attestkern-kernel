@@ -21,7 +21,7 @@ interface ShortcutTarget {
  *
  * 自定义网关 / 完整适配器参数仍走 `ModelPort` 直接构造——快捷串只覆盖
  * 「预设 + env 凭据」主流形状，不承载 `requestTimeoutMs` 等细粒度选项
- * （那是端口构造器的职责，见 RESEARCH-2026-11S §4 诚实边界）。
+ * （那是端口构造器的职责，见原 RESEARCH-2026-11S.md §4 诚实边界（随 R22 文档清偿退役——git 历史可溯））。
  */
 export class ModelShortcutResolver {
   private constructor() {}

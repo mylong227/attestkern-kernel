@@ -123,7 +123,7 @@ export class AgentStepAssembler {
       model: deps.runtime.model,
       // M59 能力数据流防火墙：Agent 持有的 assessor（off/未配置为 undefined，零行为变更）。
       // 归 StepRunnerDeps——执行器在审批门之前读它（放错进 TurnRunner 字面量的教训见
-      // PLAN-2026-11-R4 实施记录：spread 透传绕过了 TS 超属性检查，机检后才暴露）。
+      // 原 PLAN-2026-11-R4 实施记录（随 R22 文档清偿退役——git 历史可溯）：spread 透传绕过了 TS 超属性检查，机检后才暴露）。
       ...(deps.capflowAssessor !== undefined ? { capflow: deps.capflowAssessor } : {}),
       // M106 继承指令信道：委托边显式携带的父代 task（根会话 undefined = 不传，零行为）。
       ...(deps.capflowInheritedTask !== undefined

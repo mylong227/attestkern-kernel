@@ -280,7 +280,7 @@ export interface OmniHarnessConfig {
    * 原样放行以守住「不改行为」契约；`off` 档根本不跑。旧注释写「失败开放」与实现不符。
    */
   readonly promptInjectionGuard?: boolean | EnforcementMode | undefined;
-  /** 能力数据流防火墙（M59，CapFlow）：`mode` 缺省 off（零行为变更）；shadow 留证放行、enforce 拒绝。策略默认 `defaults/capflow-policy.json`（external→mutating→deny），`policyPath` 可指向自定义文件（不合 Schema 启动即抛）。读数说明见 docs/PLAN-2026-11-R4.md。 */
+  /** 能力数据流防火墙（M59，CapFlow）：`mode` 缺省 off（零行为变更）；shadow 留证放行、enforce 拒绝。策略默认 `defaults/capflow-policy.json`（external→mutating→deny），`policyPath` 可指向自定义文件（不合 Schema 启动即抛）。读数说明见原 docs/PLAN-2026-11-R4.md（随 R22 文档清偿退役——git 历史可溯）。 */
   readonly capflow?: CapFlowConfig | undefined;
   /**
    * 检索供给段（M60）：推入式会话历史检索供给。`mode` 缺省 off（零行为变更）；

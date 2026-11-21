@@ -254,7 +254,11 @@ export class DocCountsCheck {
     })].map((path) => readFileSync(path, 'utf8')).join('\n');
     for (const doc of ACTIVE_DOCS) {
       const docPath = join(root, doc);
-      if (!existsSync(docPath)) continue;
+      if (!existsSync(docPath)) {
+        // review-r22 P3-8：活文档缺失改 fail-closed（此前静默跳过 = 删文档静默缩对账 scope）。
+        problems.push(`${doc} 缺失（ACTIVE_DOCS 活文档清单内的文件不得删除）`);
+        continue;
+      }
       const text = readFileSync(docPath, 'utf8');
       for (const retired of RETIRED_NAMES) {
         if ((text.match(retired) ?? []).length > 0) {

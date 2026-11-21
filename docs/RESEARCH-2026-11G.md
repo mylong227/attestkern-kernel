@@ -2,7 +2,7 @@
 
 > **性质**：调研底稿，不是路线图。候选里程碑须经用户裁决，才进 [ROADMAP.md](ROADMAP.md) 状态账。
 > **时点**：2026-11-14；基线 `0.1.0-alpha.18` + R5 收口批次（M60–M64 已落地，HEAD 见 git log）。
-> **前置**：[RESEARCH-2026-11F.md](RESEARCH-2026-11F.md)（R5 底稿）已闭环——推入式检索供给/语义召回扶正/基准/策略面/读数台账全部落地并有判据。本轮回答「下一层优化在哪里」。
+> **前置**：原 RESEARCH-2026-11F.md（R5 底稿，随 R22 文档清偿退役——git 历史可溯）已闭环——推入式检索供给/语义召回扶正/基准/策略面/读数台账全部落地并有判据。本轮回答「下一层优化在哪里」。
 
 ## 0. 一页结论
 
@@ -64,7 +64,7 @@ SemEval-2026 Task 8 的训练自由管线（arXiv 2026-06）：dense+sparse 混�
 - [7 Hybrid Retrieval Techniques (Towards AI, 2026-02)](https://pub.towardsai.net/7-hybrid-retrieval-techniques-that-separate-professional-rag-from-a-naive-one-a50d8010e6eb)——BM25/密集/RRF/精排分工。
 - A Reference Architecture for Agentic Hybrid Retrieval（2026-03）——shift-left 索引投资判断。
 
-> 本文不直接改 ROADMAP——候选编号（M65–M68）经用户裁决后，按 [PLAN-2026-11-R6.md](PLAN-2026-11-R6.md) 并入状态账并同步 `planCheck.mjs` GATES。
+> 本文不直接改 ROADMAP——候选编号（M65–M68）经用户裁决后，按原 PLAN-2026-11-R6.md（随 R22 文档清偿退役——git 历史可溯）并入状态账并同步 `planCheck.mjs` GATES。
 
 ## 7. 检索对照数字回填（M73，2026-11-14）
 
