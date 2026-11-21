@@ -21,7 +21,7 @@
 
 | ID | 事项 | 现状 | 解除条件 / 命令 | 证据 |
 | -- | ---- | ---- | --------------- | ---- |
-| R1 | 检索对照**真实模型**数字回填 | 缺省池四组 1.000 已回填（2026-11-14，flash 20 case）；**区分度池（M97 hard 档 baseline 0.8 < 1.000）质量结论待真实模型跑**。2026-11-19 复测：`DEEPSEEK_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` 全 UNSET（真实档按设计 fail-closed；R21 起点复测同值） | `DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --pool discriminating --out .tmp/eval-deepseek-discriminating.json`，数字进 RESEARCH-L §5 | [RESEARCH-2026-11G.md §7.3](RESEARCH-2026-11G.md)、[evalInject.mjs](../scripts/evalInject.mjs) |
+| R1 | ~~检索对照**真实模型**数字回填~~ **已关闭（2026-11-21，本地真实模型口径）** | M97 区分性池 30 case × 4 组对照已在**真实模型**下跑通并回填（本地 `Qwen2.5-3B-Instruct` CPU 推理，llama-server OpenAI 兼容端点 127.0.0.1:11434——零凭据、零外发；**诚实口径：本地 3B 弱模型，非云端旗舰**）：hard 档 reranker MRR 0.300 → 0.450（+50%）、rewriter 无增益如实、easy/medium 饱和——M97 质量结论闭合 | [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7.2/§7.4、`.tmp/eval-ollama-discriminating.json`（schema `omni-eval-inject/v1` 回执） |
 | R3 | `npm publish --tag alpha` | 发布「就绪」但未执行。2026-11-19 复测：`npm whoami` 仍 401（token 失效或无 `@omniharness` scope 发布权限）；`publish:check` 前置自检就绪 | 签发有 `@omniharness` scope publish 权限的 npm token → `npm run publish:check` 转绿 → 按 [RELEASE.md](RELEASE.md) §1–§2 发布 | [ROADMAP.md §7](ROADMAP.md)、[RELEASE.md](RELEASE.md) |
 | R4 | D90（2027-02-01）≥1 个外部安装/使用反馈 | 0（尚未发布到 npm——依赖 R3） | 发布 + 外部消费者实际安装/开 issue | [ROADMAP.md §2](ROADMAP.md) |
 

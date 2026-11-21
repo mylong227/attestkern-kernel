@@ -113,9 +113,41 @@ DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek \
 | 日期 | provider / model | recall@k（baseline → +both） | MRR（baseline → +both） | 回执 |
 | ---- | ---------------- | --------------------------- | ---------------------- | ---- |
 | 2026-11-14 | deepseek / `deepseek-v4-flash`（openai 兼容） | 1.000 → 1.000 | 1.000 → 1.000 | `.tmp/eval-deepseek.json`（关键字段见 §7.3） |
+| 2026-11-21 | ollama 形状 / 本地 `Qwen2.5-3B-Instruct`（llama-server b12603 OpenAI 兼容 @127.0.0.1:11434，CPU 推理） | **easy 1.000 → 1.000 / medium 1.000 → 1.000 / hard 0.800 → 0.800** | **easy 1.000 → 1.000 / medium 0.950 → 0.950 / hard 0.300 → 0.450（reranker +50%）** | `.tmp/eval-ollama-discriminating.json`（区分性池 30 case × 4 组；关键结论见 §7.4） |
 
 > 回填纪律：真实档跑完后把 `--out` JSON 与本表同 commit 提交（或把 JSON 关键字段抄入本表），
 > 并在「回执」列写 JSON 路径。**没有回执路径的数字不进本表**——与回执链「无证据不上账」同一纪律。
+
+### 7.4 区分性池真实模型实测（2026-11-21，本地 Qwen2.5-3B CPU）
+
+**R1 关闭跑**：M97 区分性池（easy/medium/hard × 10 case）× 4 组对照（off / rewriter / reranker / both），
+真实模型 = 本地 `Qwen2.5-3B-Instruct`（llama.cpp b12603 `llama-server` 起 OpenAI 兼容端点
+`http://127.0.0.1:11434/v1`，CPU 推理，别名 `qwen3:8b` 对齐 models.json；零凭据、零外发）。
+回执：`.tmp/eval-ollama-discriminating.json`（schema `omni-eval-inject/v1`）。
+
+| 档 | 组 | recall@k | MRR | hits/cases | 模型调用 | 墙钟 |
+| -- | -- | -------- | --- | ---------- | -------- | ---- |
+| easy | off/off | 1.000 | 1.000 | 10/10 | 0 | 20 ms |
+| easy | +rewriter | 1.000 | 1.000 | 10/10 | 10 | 29,487 ms |
+| easy | +reranker | 1.000 | 1.000 | 10/10 | 10 | 59,002 ms |
+| easy | +both | 1.000 | 1.000 | 10/10 | 20 | 33,302 ms |
+| medium | off/off | 1.000 | 0.950 | 10/10 | 0 | 16 ms |
+| medium | +rewriter | 1.000 | 0.950 | 10/10 | 10 | 28,868 ms |
+| medium | +reranker | 1.000 | 0.950 | 10/10 | 10 | 92,718 ms |
+| medium | +both | 1.000 | 0.950 | 10/10 | 20 | 36,340 ms |
+| hard | off/off | 0.800 | 0.300 | 8/10 | 0 | 35 ms |
+| hard | +rewriter | 0.800 | 0.300 | 10 | 33,744 ms |
+| hard | +reranker | 0.800 | 0.450 | 8/10 | 10 | 111,982 ms |
+| hard | +both | 0.800 | 0.450 | 8/10 | 20 | 43,950 ms |
+
+**质量结论**（诚实口径——本地 3B CPU 模型，非云端旗舰）：
+1. **reranker 价值在真实模型下成立**：hard 档 MRR 0.300 → 0.450（+50%）——精排把「命中但排序差」
+   的 case 前移；recall@k 不变（0.8，rerank 只能重排不能新增命中——机制边界如实）。
+2. **rewriter 无增益**（hard recall/MRR 持平）：改写对三级池的别名/释义困难 case 无增量——
+   与 M66 落地时的诚实边界一致（改写收益依赖 query 失真场景）。
+3. **easy/medium 饱和不受模型强度影响**：供给质量结论在弱模型下同样成立（供给扛住了）。
+4. **M97 质量结论闭合**：R21 审计待办「区分性池质量结论待真实模型跑」——真实模型（本地口径）
+   下 reranker MRR +50% 增益可复算，rewriter 无增益如实。
 
 ### 7.3 真实模型实测（2026-11-14，宿主配置凭据）
 
