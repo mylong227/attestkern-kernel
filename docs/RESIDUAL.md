@@ -39,7 +39,7 @@
 | H6 | Web 演示的生产化 | 演示用脚本模型 + `AutoApproval` + `PassthroughSandbox`；生产宿主必须换真实模型与 fail-closed 审批/沙箱 | [examples/web/README.md](../examples/web/README.md) |
 | H7 | 行数测量口径（每文件 +1 / 测试导入者） | 属工具口径重构，会同时改变历史可比性；不是功能缺陷 | [WIRING.md §6](WIRING.md) |
 | H8 | `run_goal` / `run_workflow` 自动映射为 MCP task | 映射语义（一工具调用一 task？子任务树？）需产品裁决 | [ROADMAP.md M39](ROADMAP.md) |
-| H9 | 直连 API 调 `WorkflowRunner.resume` 的预检窗口滞后 | 直连形态无执行器上下文（无实时闭包）——storage 快照滞后维持登记；模型面路径经 M112 已实时化 | 原 PLAN-2026-11-R19.md §3（随 R22 文档清偿退役——git 历史可溯） |
+| H9 | 直连 API 调 `WorkflowRunner.resume` 的预检窗口滞后 | 直连形态无执行器上下文（无实时闭包）——storage 快照滞后维持登记；模型面路径经 M112 已实时化 | 原 PLAN-2026-11-R19.md §3（随 R22 文档清偿退役；取回配方：git show 2ab1215^:docs/PLAN-2026-11-R19.md） |
 
 ## 3. 明确不做（有触发条件；不是欠账）
 
@@ -66,7 +66,7 @@
 
 | 原表述 | 为什么过期 | 现在 |
 | ------ | ---------- | ---- |
-| R18 两处「会话级只读端口贯穿（R19 候选）/ ToolContext provenance 贯穿（R19 候选）」 | M112 已闭合：ToolContext 实时闭包（recorder 同源零滞后）+ 继承源贯通（P1-1/P2-1 双收口）；直连 API 回退路径移入 H9 | 原 PLAN-2026-11-R19.md §1（随 R22 文档清偿退役——git 历史可溯） |
+| R18 两处「会话级只读端口贯穿（R19 候选）/ ToolContext provenance 贯穿（R19 候选）」 | M112 已闭合：ToolContext 实时闭包（recorder 同源零滞后）+ 继承源贯通（P1-1/P2-1 双收口）；直连 API 回退路径移入 H9 | 原 PLAN-2026-11-R19.md §1（随 R22 文档清偿退役；取回配方：git show 2ab1215^:docs/PLAN-2026-11-R19.md） |
 | R17 三处「CRLF 混合既有债（review-r17 P3-7）」 | M114 已归一：`.gitattributes` 钉未来（ts/mjs/json = LF）+ 149 代码文件归一；docs 锚敏感历史区维持原状 | `.gitattributes`、[RESEARCH-2026-11R.md](RESEARCH-2026-11R.md) §3 |
 | R16「派生边覆盖缺口（R17 前向候选）」 | M108 已扩面（IN_PROCESS 四入口 CFI/stamp/继承源三面）+ M109/M111 三边实测收官 | [RESEARCH-2026-11P.md](RESEARCH-2026-11P.md) §0 |
 | R17「resume 续跑档 CFI 盲区（R18 候选）」 | M110 已闭合（存档 prompts × 当前会话窗口预检 + specHash 锁内绑定） | [RESEARCH-2026-11Q.md](RESEARCH-2026-11Q.md) §1 |
@@ -86,6 +86,8 @@
 | R21 性能审计 #2「TTL 复核哨兵不收敛（安静仓库 163ms/次白付全树 walk）」 | M121 已收口：stat 复核命中写空哨兵 + 10×TTL 周期硬核验（hardVerifyState 对账防丢事件） | tests/unit/ttlSentinelConverge.test.ts |
 | R21 性能审计 #3「hybrid 首查内联冷等 6.06s」 | M122 已收口：两处 hybrid/LSP 消费点切 stale-while-revalidate 降档（BM25 同型，首查诚实降档 + 后台恢复） | tests/unit/hybridColdDegrade.test.ts |
 | R21 文档审计 #4/#5「七处文档漂移 + 符号-文档对账零门禁」 | M123 已收口：docCountsCheck 扩展（符号对账 + 退役名黑名单 + WIRING 行数容差）+ 七处漂移逐条清偿 | scripts/docCountsCheck.mjs、tests 由 doc:check 门禁承载 |
+| R22 用户指令「把全部文档删除」（口径裁决：清偿历史归档——机检支柱保留） | 已清偿：删 20 份无机检依赖历史稿（PLAN-R4/R5/R6/R10/R13-R21、RESEARCH-F/I/J/M/N/S、M60-M64-DESIGN——逐份引用图取证，docs/ 46→28）+ 悬空引用全链 anchor 化（保留文档 8 处 + src 注释 4 处，取回配方 git show 2ab1215^:docs/<file>）+ auditSymbols 活文档缺失改 fail-closed；独立审查 P0×0/P1×3/P2×3/P3×3 全处置，20 份删除零 fallout（planCheck 23 个 docs 读取点核对 + 无动态扫描） | 本文件 §0、commit 2ab1215 |
+
 
 ## 5. 各轮「登记不修」逐项复核（R19 M113）——R20 审计新增 + 历轮维持
 
@@ -106,5 +108,5 @@
 ## 6. 复现与维护
 
 - 全量验证：`npm run verify`（16 门禁）；规划对账：`npm run plan:check`（120 里程碑 / 193 判据）。
-- 扫描口径见文件头；新增「未完成」先登记本表再写代码注释，删除项须写证据到 §4。
+- 扫描口径见文件头；新增「未完成」先登记本表再写代码注释，删除项须写证据到 §4。文档删除纪律（R22）：删前逐份引用图取证（scripts/*.mjs 读取点 + 保留文档链接）+ 删除 commit 后统一补取回配方。
 - 外部阻塞三项（R1/R3/R4）解除后：数字/记录进对应文档并在本表写证据行。
