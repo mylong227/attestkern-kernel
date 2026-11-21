@@ -5,8 +5,8 @@
 >
 > **发布口径（2026-11-22）**：外部 npm scope 权限仍阻塞 `npm publish`（R3 的外部阻塞项），本版只打**本地 tag**
 > `v0.1.0-alpha.38`；应用侧以 `file:vendor/omniharness-kernel-0.1.0-alpha.38.tgz` 本地 vendor，不走 registry。
-> 发版提交即最终 verify 提交（`cross:check` 唯一预期红：应用侧 worker 三件影子仍在，OmniHarness-app 接收轮
-> 紧随其后删除即复绿——与 R26 同一时序，见 §6 R27 行）。
+> 发版提交即最终 verify 提交（`cross:check` 当时唯一预期红：应用侧 worker 三件影子仍在；OmniHarness-app
+> 接收提交 `cbe5a85` 已删除影子并复绿——与 R26 同一时序，见 §6 R27 行）。
 > 发布态实测：verify **16/17 门**绿（`cross:check` 预期红如上）；390 文件 / 1,776 用例；src 168,580 / 169,000。
 
 ### Changed
@@ -59,7 +59,7 @@
   exports 承诺 **./kernel/context/compactionStateCodec.js**（OmniHarness-app 登记 41 天的
   CompactionMarkerReader 登记件由此获得清偿解）；判据 21 用例补齐（原三件零专属判据）+ 文案 13 条外置
   kernel-texts；evalPropagation 类型导入修正（dcd660c 遗留 clean:tsc 缺口）；startup 补 env/home 注入缝。
-  跨仓交换：应用侧退役三件 790 行 + 登记件 192 行（OmniHarness-app K2 接收轮工作树已就位；接收提交待应用仓收口）。
+  跨仓交换：应用侧退役三件 790 行 + 登记件 192 行（OmniHarness-app 接收提交 `b477365` 已入库；cross:check 复绿）。
   src 净 +788（168,008 / 168,500，发布态实测）。
 - **文档清偿（R22）**：删除 20 份无机检依赖历史稿（PLAN-R4/R5/R6/R10/R13-R21、
   RESEARCH-F/I/J/M/N/S、M60-M64-DESIGN——逐份引用图取证，git 历史可溯：
