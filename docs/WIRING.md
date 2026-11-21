@@ -28,8 +28,8 @@
 
 两套数字并列，**不混用**：
 
-- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：**21,225 行**不可达（2026-11-21 R26 现行报告头条；历史口径 unreachableLines 20,435 行保留给 `m4-unreachable-lines` 对照，2026-11-19 随 R20 增量更新）；
-- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,467 行，`wiring:check` 的预算 ≤ 12,000 行；entries **342 个**；1,233 行固定偏差（口径：totalFiles 计数对齐；2026-11-21 随 R26 增量 +4 文件——maintenance 域收编 serveInstance/maintenanceRunner + autonomy 域 graphStore + graphSummary 契约）。
+- `unreachableLines`（历史口径，只从 `src/index.ts` 起算）：**21,797 行**不可达（2026-11-22 R27 现行报告头条；历史口径 unreachableLines 20,435 行保留给 `m4-unreachable-lines` 对照，2026-11-19 随 R20 增量更新）；
+- `unreachableFromEntriesLines`（正确口径，全部显式入口）：2,467 行，`wiring:check` 的预算 ≤ 12,000 行；entries **346 个**；1,236 行固定偏差（口径：totalFiles 计数对齐；2026-11-22 随 R27 增量 +3 文件——worker 域收编 cliWorker/externalCliWorker/windowsShim）。
 
 旧实现只从 `src/index.ts` 起算，把 7 个公开子路径入口整棵判成死代码（M9 修正时 127 文件 /
 19,858 行 → 42 文件 / 8,303 行；M10 接通 `mcpServers`/客户端栈后进一步降到 24 文件 /
@@ -42,7 +42,7 @@
 
 1. 零入边只由 `src` 内导入边计算——测试文件不算导入者，所以「零入边」的准确读法是
    **「src 内零入边」**，不排除它有独立判据；
-2. `package.json` 已无 `./*` 通配；显式 `exports` 343 个（entries，R26 实测 package.json keys）**不承诺兼容**，
+2. `package.json` 已无 `./*` 通配；显式 `exports` 346 个（entries，R27 实测 package.json keys）**不承诺兼容**，
    因此「不可达」只相对**显式入口 / curated 子路径**有意义；
 3. 行数按 `split('\n').length` 计，每个文件比 wc -l 多 1（偏差数 = 文件总数，见 §1 头条），
    阈值按同一口径标定，跨工具比较时需减 1/文件；
@@ -50,7 +50,7 @@
 
 ---
 
-## 2. 公开入口可达性（2026-11-21 R26 口径：unreachableLines 21,217 / 全入口口径 2,467 行不可达；详见 §1）
+## 2. 公开入口可达性（2026-11-22 R27 口径：unreachableLines 21,797 / 全入口口径 2,467 行不可达；详见 §1）
 
 | 入口 | 可达行 | 结论 |
 | ---- | ------ | ---- |

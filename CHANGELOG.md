@@ -1,3 +1,37 @@
+## 0.1.0-alpha.38 — 2026-11-22（R27：worker 域收编轮——CliWorker/ExternalCliWorker/WindowsShim 上内核；本地 tag 发布，npm publish 待 @omniharness scope 权限）
+
+> R27 内容 = 应用侧 worker 三件收编进内核 worker 域 + 三条 worker 深路径承诺面（详见下方 R27 条目与 §6 R27 行）。
+> 发版号随 R27 轮提升至 alpha.38。
+>
+> **发布口径（2026-11-22）**：外部 npm scope 权限仍阻塞 `npm publish`（R3 的外部阻塞项），本版只打**本地 tag**
+> `v0.1.0-alpha.38`；应用侧以 `file:vendor/omniharness-kernel-0.1.0-alpha.38.tgz` 本地 vendor，不走 registry。
+> 发版提交即最终 verify 提交（`cross:check` 唯一预期红：应用侧 worker 三件影子仍在，OmniHarness-app 接收轮
+> 紧随其后删除即复绿——与 R26 同一时序，见 §6 R27 行）。
+> 发布态实测：verify **16/17 门**绿（`cross:check` 预期红如上）；390 文件 / 1,776 用例；src 168,580 / 169,000。
+
+### Changed
+
+- **R27 worker 域收编轮（2026-11-22）**：OmniHarness-app `extensions/kernel/worker` 三件逐字节行为等价收编进内核
+  **worker 域**——`CliWorker`（212 行：任意 harness CLI 的 spawn worker；超时 / 会话取消 / 输出超限三条终止路径
+  都终止整棵进程树，Windows 上把 npm `.cmd` 垫片解析为 `node <entry.js>` 以杜绝 `&` 注入面）、
+  `ExternalCliWorker`（120 行：`NAME=COMMAND LINE` 纯分词解析 + worker 构造，不展开变量 / 不做 glob / 不调 shell）、
+  `WindowsShim`（170 行：`.cmd`/`.bat` 垫片解析与 `isBatch` fail-closed 判据）。三件互相依赖全部改指内核内部实现：
+  `ProcessTreeKiller` ← `src/kernel/adapters/tool/shell/processTreeKiller.ts`，`Worker`/`WorkerRequest`/`WorkerResult`
+  ← `src/contracts/ports/worker/worker.ts`。用户可见文案 **9 条**外置 `defaults/kernel-texts.json`。
+  跨仓交换：应用侧退役三件 **483 行**（OmniHarness-app 接收轮兑现，跨仓净迁移在应用侧记账）。
+  src 净 +572（168,580 / 169,000）。
+- **三条 worker 深路径承诺**：`package.json#exports` 追加 `./kernel/worker/cliWorker.js`、
+  `./kernel/worker/externalCliWorker.js`、`./kernel/worker/windowsShim.js`（与既有 worker 条目同序）。
+  应用侧 `cliBuildConfig.ts` / `cliFlagTable.ts` / `cliArgs.ts` 的 import 在接收轮改指这三条内核深路径，
+  随后即可删除应用侧三件。
+
+### Added
+
+- **判据 23 用例**：`tests/unit/cliWorker.test.ts`（10）覆盖正常输出 / stderr 合并 / 非零退出 / 超时终止进程树 /
+  运行中与预取消 / 输出超上限 / spawn ENOENT / 非法超时值回落 / Windows 垫片成功解析 / 不可解析批处理 fail-closed /
+  原生 `.exe` 直连；`tests/unit/externalCliWorker.test.ts`（5）覆盖 parse 合法与非法形态、引号与反斜杠分词、create；
+  `tests/unit/windowsShim.test.ts`（8）覆盖 resolve / isBatch / where 定位 / 缓存 / 认不出的垫片。
+
 ## 0.1.0-alpha.37 — 2026-11-21（R26：应用侧收编轮——ServeInstance/MaintenanceRunner/GraphStore 上内核 + compactionStateCodec 承诺；已 npm publish）
 
 > R26 内容 = ServeInstance / MaintenanceRunner / GraphStore 三件应用侧能力收编进内核 + compactionStateCodec 承诺面扩张（详见下方 R26 条目与 §6 R26 行）。发版号随 R26 轮提升至 alpha.37。

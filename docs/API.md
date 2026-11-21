@@ -1262,6 +1262,7 @@ const exported = await kernel.exportAuditBundle([result.sessionId]);
 | `mcp` | `McpHttpAssembly.create(runtime, {workspaceRoot, http, inputRequired?})`——外部 MCP 调用与本地同过审批/沙箱门禁；`inputRequired` 注入 `McpCompositeInputHandler([McpAskUserInputHandler, McpApprovalInputHandler])` 后启用 MRTR 往返（缺省不产生 `input_required`）；`startMcpServers(runtime)` 按 `config.mcpServers` 连接远端 MCP 服务器并把工具注册进工具面（`auth` 生效，`close()` 反注册）；`McpServeRunner` 为 stdio serve 入口 | `tests/contract/mcpServeWiring.test.ts`、`mcpMrtrWiring.test.ts`、`mcpServersWiring.test.ts` |
 | `agui` | `AgUiHttpServer`（`POST /agui` / `/agui/run`、`GET /agui/health`；默认回环 + 令牌鉴权）；`AgUiEventMapper` / `AgUiEventStream`（`SessionEvent` → AG-UI 事件）；runner 由宿主注入 | `tests/contract/aguiServeWiring.test.ts`、`tests/unit/protocolSystemEvents.test.ts` |
 | `tools` | `ShellTool` / `ReadFileTool` / `WriteFileTool` / `EditFileTool` / `GlobTool` / `GrepTool` | `tests/unit/workspaceFileCoordinator.test.ts` |
+| `kernel/worker/*`（深路径） | `CliWorker` + `CliWorkerOptions`（spawn 任意外部 harness CLI：超时 / 取消 / 输出超限三条终止路径都终止整棵进程树；Windows 上 `.cmd` 垫片解析为 `node <entry.js>`，任务文本不进 cmd 解析）；`ExternalCliWorker` + `ExternalCliWorkerSpec`（`NAME=COMMAND LINE` 纯分词解析 + `create`）；`WindowsShim` + `WindowsShimCommand`（`resolve` / `isBatch`） | `tests/unit/cliWorker.test.ts`、`tests/unit/externalCliWorker.test.ts`、`tests/unit/windowsShim.test.ts` |
 
 ---
 
