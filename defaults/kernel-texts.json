@@ -2379,5 +2379,14 @@
   "maintenanceRunner.summarize.text.6": "维护巡检：{arg0}，释放 {arg1}（不含临时条目）",
   "serveInstance.describe.text.1": "启动于 {arg0}",
   "serveInstance.describe.text.2": "工作区 {arg0}",
-  "serveInstance.describe.text.3": "记录文件 serve-{arg0}.pid"
+  "serveInstance.describe.text.3": "记录文件 serve-{arg0}.pid",
+  "cliWorker.collect.error.1": "worker {arg0} 输出超过上限 {arg1} 字节",
+  "cliWorker.spawnOutput.error.1": "worker {arg0} 超时（{arg1}ms）",
+  "cliWorker.spawnOutput.error.2": "worker {arg0} 已被取消",
+  "cliWorker.spawnOutput.error.3": "worker {arg0} 退出码 {arg1}",
+  "cliWorker.spawnSpec.error.1": "无法安全解析 Windows 批处理命令（拒绝把 task 交给 cmd 解析）：{arg0}",
+  "externalCliWorker.parse.error.1": "--worker-external 需要 NAME=COMMAND 形式，收到：{arg0}",
+  "externalCliWorker.parse.error.2": "--worker-external 名字只能含字母/数字/下划线/连字符：{arg0}",
+  "externalCliWorker.parse.error.3": "--worker-external 的命令不能为空：{arg0}",
+  "externalCliWorker.tokenize.error.1": "--worker-external 命令行的引号未闭合：{arg0}"
 }
