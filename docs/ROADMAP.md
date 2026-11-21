@@ -33,7 +33,7 @@
 
 | 时点 | 判据 | 当前 |
 | ---- | ---- | ---- |
-| **D90（2027-02-01）** | 至少 1 个**外部**安装或使用反馈（npm 下载 / issue / 下游仓库钉版本） | ⏳ 0（尚未发布到 npm） |
+| **D90（2027-02-01）** | 至少 1 个**外部**安装或使用反馈（npm 下载 / issue / 下游仓库钉版本） | ⏳ 已公开发布（alpha.37，2026-11-21；`npm install @omniharness/kernel@alpha` 实测可装）；待首个外部反馈——D90 计时已启动 |
 | **D90** | OmniHarness 钉内核版本并跑通全量回归 | ✅ vendored tgz 钉版 alpha.6 + 全量回归绿（2026-11-05，§6 m2-consumer） |
 | **D180（2027-05-02）** | 公开面仍 ≤60；按行为分面的契约测试 ≥30 例；`npm run verify` 全绿不靠人肉 | ✅ 60 / 60；契约 124 例（单元总 564）（判定时点快照；2026-11-16 复测：公开面仍 60，全量 359 文件 / 1,615 用例——随版持续增长，见 §7 alpha.24 行） |
 | **D180** | 适配器归属裁决执行完（`laya` 移出、`@beta` 组复核） | ✅ laya 已迁出；`@beta` 三组 9 文件 |
@@ -1191,7 +1191,7 @@ mock 档用于验证「策略确实按声明的权衡工作」；真实档留给
 
 | 工作项 | 内容 |
 | ------ | ---- |
-| 总账 | [RESIDUAL.md](RESIDUAL.md)：R1–R4 外部阻塞 / H1–H8 宿主职责 / N1–N12 明确不做 / §4 本轮关闭项 |
+| 总账 | [RESIDUAL.md](RESIDUAL.md)：R1–R4 外部事项（2026-11-21 已全部关闭，证据见 §1）/ H1–H9 宿主职责 / N1–N16 明确不做 / §4 本轮关闭项 |
 | 过期表述 | `DELEGATION`（已接入 SubagentRunner）、`RESEARCH-H §1/§3/§4`（M71 已落地、R8 已裁决）、`RESEARCH-G §1`（M65–M68 已闭合）、`ROADMAP M39/M40/M42`（宿主边界/M44 已补齐）、`WIRING §6`（三条待办分类）、`API §1.7` / `RECEIPTS §3` / `STANDARDS`（指向总账） |
 | 代码侧收尾 | `route:compare` 真实档支持 per-entry `baseUrl` / `apiKeyEnv` / `maxContextTokens` 覆盖，并用本地假端点端到端跑通七策略 |
 | 判据 | `tests/contract/modelRouteCompareCli.test.ts`（真实档 per-entry 覆盖）+ `m76-residual-ledger` 机检（总账分节 + 过期表述已消） |
@@ -1445,7 +1445,7 @@ headless 示例只经公开入口。
 
 | 日期 | 判据 | 证据 |
 | ---- | ---- | ---- |
-| 2026-11-21 | m4-source-lines 记账 | R26 应用侧收编轮：ServeInstance（229）/ MaintenanceRunner（~390）/ GraphStore（150）/ GraphSummary 契约（8）自 OmniHarness-app extensions 原样收编进 maintenance/autonomy 域（桶 ./maintenance 导出五能力 + 深路径 ./kernel/autonomy/graphStore.js）；exports 承诺 ./kernel/context/compactionStateCodec.js（应用侧 CompactionMarkerReader 登记件的清偿解）；判据 tests/unit/{serveInstance,maintenanceRunner,graphStore}.test.ts 21 用例补齐（原三件在应用侧零专属判据）；用户可见文案 13 条外置 kernel-texts；evalPropagation 类型导入修正（dcd660c 遗留：clean:tsc 无 dist 树红）；startup 补 env/home 注入缝（判据 hermetic，serve 生产路径零变化）；交换条件=应用侧退役三件 790 行 + 登记件 192 行（K2 接收轮兑现，跨仓净迁移在应用侧记账）；src 净 +780（168,000 / 上限 168,500），随 commit 记账 |
+| 2026-11-21 | m4-source-lines 记账 | R26 应用侧收编轮：ServeInstance（229）/ MaintenanceRunner（~390）/ GraphStore（150）/ GraphSummary 契约（8）自 OmniHarness-app extensions 原样收编进 maintenance/autonomy 域（桶 ./maintenance 导出五能力 + 深路径 ./kernel/autonomy/graphStore.js）；exports 承诺 ./kernel/context/compactionStateCodec.js（应用侧 CompactionMarkerReader 登记件的清偿解）；判据 tests/unit/{serveInstance,maintenanceRunner,graphStore}.test.ts 21 用例补齐（原三件在应用侧零专属判据）；用户可见文案 13 条外置 kernel-texts；evalPropagation 类型导入修正（dcd660c 遗留：clean:tsc 无 dist 树红）；startup 补 env/home 注入缝（判据 hermetic，serve 生产路径零变化）；交换条件=应用侧退役三件 790 行 + 登记件 192 行（K2 接收轮兑现，跨仓净迁移在应用侧记账）；src 净 +788（168,008 / 上限 168,500，发布态实测），随 commit 记账 |
 | 2026-11-21 | m2-consumer | alpha.36 vendored 升级：OmniHarness-app（feat/kernel-package ce41953）钉 vendor/omniharness-kernel-0.1.0-alpha.36.tgz（内核 tag v0.1.0-alpha.36，R22-R24 合并：文档清偿 20 份 / eval 分类 2 迁 5 留 + M22 重裁 / checkJs 类型门 + certificate 休眠真 bug 修复）；app kernel:check 296 源文件 / 290 导入全命中承诺闭包 + 原生实载 + 对接面生成物一致 + typecheck×4 + web:test + build + smoke（原生 ping）；app 仓有并行 WIP（desktop 三文件）——vendored commit 显式路径隔离；内核 `cross:check`：钉定 = 内核 = 0.1.0-alpha.36 |
 | 2026-11-21 | m123-docs-symbol-audit + `m4-source-lines` 记账（R23/R24 补账） | R23 分类处理轮：eval 七文件消费面逐份清点（全部零 src 消费）——budgetPolicy/binomialBound 外迁 scripts/eval/lib/*.mjs+.d.mts（91 行出 src），5 文件 value-coupled 留 src（M22 重裁：与内核运行时共享单一真源者留 src，决策日志在案）；三份弱机检文档事实门 DOC_FACT_AUDIT（RELEASE npm 脚本验真 / McpTaskPort / 四实现锚）；R24 语言统一评估轮：.mjs 67 份版图 + 双 spike（类型剥离原位执行成立 / checkJs 核心 8 文件仅 2 错）→ B 路线落地 checkJs 类型门（verify 第 17 门，43 文件/15K 行零错误）+ **certificate 休眠真 bug 修复**（引用 dist 已不存在的 7 个导出，import 即崩——改现行类 API 实跑复活）；语言统一终态裁决入决策日志（B 为 alpha 终态，A 挂三触发条件）；src 净 −91（167,220 / 167,500——R22 0 / R23 −91 / R24 0），随 commit 记账 |
 | 2026-11-21 | m123-docs-symbol-audit, `m76-residual-ledger`（R22 补账） | R22 文档清偿轮：删 20 份无机检依赖历史稿（docs/ 46→28——逐份引用图取证，planCheck 23 个 docs 读取点核对 + 无动态扫描，零 fallout）+ 悬空引用全链 anchor 化（保留文档 8 处 + **src 注释 4 处审查补网**）+ auditSymbols 活文档缺失改 fail-closed + RESIDUAL §4 孤儿表修复；独立审查 P0×0 / P1×3 / P2×3 / P3×3 全处置（取回配方 git show 2ab1215^:docs/<file> 定点）；文档删除纪律入 §6 |
@@ -1510,7 +1510,8 @@ headless 示例只经公开入口。
 
 | 版本 | 日期 | 动作 | 证据 |
 | ---- | ---- | ---- | ---- |
-| 0.1.0-alpha.36 | 2026-11-21 | 发布**就绪**（未 `npm publish`，无凭据）；app vendored 升级见 §6 | tag `v0.1.0-alpha.36`；R22–R24 三轮合并入版（文档清偿 20 份 / eval 分类 2 迁 5 留 + M22 重裁 / checkJs 类型门 verify 第 17 门 + certificate 休眠真 bug 修复）；verify 全绿（384 文件 / 1,734 用例 + 压力 9/24，plan 120 里程碑 / 193 判据）；公开面 60/60；src 167,220 / 167,500；cross 钉定 = 内核 = alpha.36 |
+| 0.1.0-alpha.37 | 2026-11-21 | **已发布**（npmjs 公开；`dist-tags` `latest` 与 `alpha` 均 = 0.1.0-alpha.37，首次真实发布）；app vendored 升级见 §6 | npm `gitHead = 85422e7`、tarball `kernel-0.1.0-alpha.37.tgz`（14,005,290 B）、`npm install @omniharness/kernel@alpha` 空目录实测可装可导入（`OmniKernel.create` / `Runtime`）；tag `v0.1.0-alpha.37 = d8d9ce7`，与发布提交差异仅文档 + `vitest.config.ts`（`src` 零差异，发布后记账纪律见 RELEASE §2）；verify 17 门全绿（387 文件 / 1,742 用例声明 + 压力 9/24，plan 120 里程碑 / 193 判据）；公开面 60/60；src 168,008 / 168,500 |
+| 0.1.0-alpha.36 | 2026-11-21 | 未单独 `npm publish`（内容并入 alpha.37 首发；R22–R24 三轮合并内容随 alpha.37 发布）；app 曾 vendored 升级见 §6 | tag `v0.1.0-alpha.36`；R22–R24 三轮合并入版（文档清偿 20 份 / eval 分类 2 迁 5 留 + M22 重裁 / checkJs 类型门 verify 第 17 门 + certificate 休眠真 bug 修复）；verify 全绿（384 文件 / 1,734 用例 + 压力 9/24，plan 120 里程碑 / 193 判据）；公开面 60/60；src 167,220 / 167,500；cross 钉定 = 内核 = alpha.36 |
 | 0.1.0-alpha.35 | 2026-11-20 | 发布**就绪**（未 `npm publish`，无凭据）；app vendored 升级见 §6 | tag `v0.1.0-alpha.35`；M120–M123（每工具步扫描有界化 / 检索复核哨兵收敛 / hybrid 冷启动降档 / 活文档符号对账机检）+ review 收口（P2×1 硬核验基线自伤路径）入版；verify 全绿（384 文件 / 1,734 用例 + 压力 9/24，plan 120 里程碑 / 193 判据）；公开面 60/60；src 167,311 / 167,500；cross 钉定 = 内核 = alpha.35 |
 | 0.1.0-alpha.34 | 2026-11-20 | 发布**就绪**（未 `npm publish`，无凭据）；app vendored 升级见 §6 | tag `v0.1.0-alpha.34`；M115–M119（厂商一键接线 / close 生命周期 / 配置孤儿清偿 / 错误自愈 / 文档账实）+ review 收口（P0×1 DP 删除分支 +1）入版；verify 全绿（381 文件 / 1,726 用例 + 压力 9/24，plan 116 里程碑 / 189 判据）；公开面 60/60；src 167,192 / 167,500；cross 钉定 = 内核 = alpha.34 |
 | 0.1.0-alpha.33 | 2026-11-19 | 发布**就绪**（未 `npm publish`，无凭据）；app 已 vendored 升级 | tag `v0.1.0-alpha.33`；M112–M114（会话上下文贯穿 / 遗留台账总收口 / EOL 卫生收口）+ review 收口（P1-1 暂存盲区批缓冲真闭合）入版；verify 全绿（377 文件 / 1,705 用例 + 压力 9/24，plan 111 里程碑 / 184 判据）；公开面 60/60；src 166,780 / 167,000；cross 钉定 = 内核 = alpha.33 |

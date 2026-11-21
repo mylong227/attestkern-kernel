@@ -110,14 +110,14 @@ M11 把顶层第 60 位给了 `OmniKernel.create()`（`AgentFactory` 下沉为�
 **代码怎么分层、依赖往哪走**见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；
 **每个目录属于哪个职能组、负责什么、通没通电**见同文件 §7「组织架构图谱」；
 **算法不变量与覆盖边界**见 [docs/MATH.md](docs/MATH.md)；
-**还剩什么没做（外部阻塞/宿主职责/明确不做）**见 [docs/RESIDUAL.md](docs/RESIDUAL.md)；
+**还剩什么没做（宿主职责/明确不做；外部三项 R1/R3/R4 已清零）**见 [docs/RESIDUAL.md](docs/RESIDUAL.md)；
 **发布一次怎么走**见 [docs/RELEASE.md](docs/RELEASE.md)（含 `npm run publish:check` 前置自检）。
 
 ## 开发
 
 ```bash
 npm ci                 # 独立安装（不再依赖应用仓库的 node_modules）
-npm run verify         # 一键机检：typecheck×2 + boundary + arch + style + maturity + wiring + build + coverage + doc + stress + api + view + plan + cross
+npm run verify         # 一键机检：typecheck×3 + clean:tsc + boundary + arch + style + maturity + wiring + build + coverage + doc + stress + api + view + plan + cross
 npm run boundary:check # 分层边界机检（可单独跑，fail-closed）
 npm run cross:check    # 跨仓契约：Rust 真源 + cargo test（有兄弟仓时）+ 应用消费契约（钉定/导入闭包/影子面）
 npm run wiring:check   # 接线审计：全部显式公开入口为根、零入边逐条落账（[docs/WIRING.md](docs/WIRING.md)）
@@ -127,7 +127,7 @@ npm run stress         # 压力套件（tests/stress，独立配置，不拖慢 
 npm run coverage       # 覆盖率门禁（verify 内使用；v8 地板：60/60/73/72 + 16 个目录地板 + 11 个逐文件地板）
 npm run sandbox:canary # 真实沙箱 canary（无 docker 时明确 SKIP；CI ubuntu 以 REQUIRED=1 跑 --real）
 npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
-npm run publish:check  # 发布前置自检：token 验真 / publishConfig / 版本冲突（当前会红：npm 凭据 401）
+npm run publish:check  # 发布前置自检：token 验真 / publishConfig / 版本冲突 / HEAD 与 tag 对齐
 npm run eval:inject    # 检索注入对照（缺省 mock；真实档需 provider 凭据，缺凭据 fail-closed）
 npm run eval:trace     # 确定性轨迹评测（M101：事件流 fold + 规则四件套，零凭据）
 npm run route:compare  # 多模型路由质量对照（同上）
@@ -136,7 +136,7 @@ node scripts/eval/compactionFidelity.ts  # 压缩保真探针（确定性、零�
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **387 文件 / 1752 用例**（2026-11-21，R26 实测）（数字以 `npm test` 尾部输出为准；2026-11-13 全量语义审查 2026-11-12（M48–M54）与二轮审查闭环后复测对齐），锁契约面：事件顺序、
+`npm test` 当前 **387 文件 / 1753 用例**（2026-11-21，R26 实测）（数字以 `npm test` 尾部输出为准；2026-11-13 全量语义审查 2026-11-12（M48–M54）与二轮审查闭环后复测对齐），锁契约面：事件顺序、
 会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
 门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
 且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。

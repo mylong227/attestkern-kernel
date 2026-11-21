@@ -1,16 +1,18 @@
 # 发布手册（alpha 通道）
 
-> 目的：把「发布一次」从口头流程变成可执行清单。**当前唯一阻塞是 npm 凭据**（见 §0），
-> 其余步骤都已验证过。机检入口：`npm run publish:check`。
+> 目的：把「发布一次」从口头流程变成可执行清单。**alpha.37 已公开发布（见 §0）**；
+> 后续版本按 §1→§2 执行。机检入口：`npm run publish:check`。
 
-## 0. 当前状态（2026-11-17 实测，alpha.25）
+## 0. 当前状态（2026-11-21，alpha.37 已发布）
 
 | 项 | 结果 |
 | ---- | ---- |
-| 打包（master 基线） | `31e82e9`（R12 第二批 M93 + 三轮收口）实测：**3.9 MB / 3,713+ 文件**（`.tmp/release/omniharness-kernel-0.1.0-alpha.26.tgz`）；app 尚钉 alpha.24——**发版后需重新 vendor alpha.26**（cross:check 已提示） |
-| 安装/冒烟 | app 已安装该 vendored tgz，`kernel:check` 通过（284 源文件 / 290 导入 / integrity 一致 / 原生实载）；空目录安装（83 依赖）+ `runTask` 2 步冒烟在 alpha.20 基线实测过 |
-| publish 预检 | 在 tag `v0.1.0-alpha.24` 干净检出上：HEAD=tag、`publishConfig` 合法、版本未冲突，**仅 401**；在 master（领先 tag 14 个提交）上则同时报 HEAD≠tag |
-| 解除条件 | ① 一枚有 `@omniharness` scope publish 权限的 npm token；② 版本选择（alpha.22 = 与 app 已 vendor 一致；alpha.23 tag 已就绪，含 M77–M83，需重新 vendor app） |
+| 包 | `@omniharness/kernel@0.1.0-alpha.37` —— npmjs 公开，`dist-tags` `latest` 与 `alpha` 均指向该版本 |
+| registry 回读 | `npm view @omniharness/kernel dist-tags`；npm `gitHead = 85422e7`；tarball `kernel-0.1.0-alpha.37.tgz`（14,005,290 B） |
+| 安装/冒烟 | 空目录 `npm install @omniharness/kernel@alpha` 实测（107 包）+ `OmniKernel.create` / `Runtime` 导入通过 |
+| 门禁 | `verify` 17 门全绿（387 文件 / 1,742 用例声明 + 压力 9/24；plan 120 里程碑 / 193 判据）；公开面 60/60；src 168,008 / 168,500 |
+| tag 口径 | `v0.1.0-alpha.37 = d8d9ce7`（发版提交）；发布时 HEAD = `85422e7`——差异仅文档 + `vitest.config.ts`，`src` 零差异。**下次发布先 `git checkout v<version>` 再 build/publish** |
+| 发布流程 | npmjs 账号 `mylong228` → org `omniharness` → Granular Token（Read/Write + Bypass 2FA）→ `npm publish --tag alpha` |
 
 > 集成冒烟（2026-11-15）：`examples/headless.mjs`、`examples/embed.mjs`（工作台经 `SafePort`
 > 选端口）、`npm run web:sse:smoke`（SSE 6 帧：assistant/question/session_meta/tool_call/
@@ -18,8 +20,8 @@
 
 ## 1. 发布前
 
-1. `npm run verify` —— 16 道门禁全绿（typecheck×2 / clean:tsc / boundary / arch / style /
-   maturity / wiring / build / coverage / doc / stress / api / view / plan / cross）。
+1. `npm run verify` —— 17 道门禁全绿（typecheck / typecheck:tests / clean:tsc / boundary / arch /
+   style / maturity / wiring / build / coverage / doc / typecheck:scripts / stress / api / view / plan / cross）。
 2. `npm run publish:check` —— 必须转绿（token 验真 + `publishConfig` + CHANGELOG 本版本段 + 版本冲突 +
    **HEAD 与 `v<version>` tag 一致**）。tag 冻结在宿主 `vendorKernel` 实际消费的提交；
    HEAD 若只多出发布后记账提交，按提示 `git checkout <tag>` 再发布。
@@ -40,14 +42,11 @@ npm view @omniharness/kernel@<version> version   # 回读确认
 > 纪律：`publish` 成功后才把 ROADMAP §7 的「发布就绪」改成「已发布（带 registry 回读）」；
 > 失败不记账。
 
-> **当前只有两条合法路径（2026-11-15，alpha.24 tag 已就绪）**：
->
-> - **只发 alpha.22**：`git checkout v0.1.0-alpha.22` → `npm ci` → `npm run verify` →
->   `npm run publish:check`（应只剩 token 401）→ `npm publish --tag alpha` → `npm view` 回读。
->   **不要**在 master 上发布（内容 ≠ tag）。
-> - **发 alpha.23（含 M77–M80）**：在 master 先走 §4 版本收尾（bump + CHANGELOG + tag）→
->   `npm run verify` → `npm run publish:check` → `npm publish --tag alpha` → 回读 → app
->   `npm run kernel:vendor -- <tgz>` 并回归 → §6/§7 记账。
+> **发布前必须让 HEAD = tag（2026-11-21 实测教训）**：alpha.37 发布时 HEAD 已领先
+> `v0.1.0-alpha.37` 4 个提交（仅文档 + `vitest.config.ts`，`src` 零差异），npm `gitHead`
+> 因此指向 `85422e7` 而非 tag 提交 `d8d9ce7`——本次已如实记账（§0 / ROADMAP §7），
+> **后续不再例外**：`git checkout v<version>`（或 `git describe --tags --exact-match` 确认）
+> 后再 build/publish。
 
 ## 3. 应用侧升级（本仓之外）
 
@@ -67,7 +66,8 @@ kernel:check 数字 / 用例数）→ §7 该版本行补「app 已 vendored 升
 2. `CHANGELOG.md` 顶部加同版本段（只写已发生的事）；
 3. `git commit -m "chore(release): 0.1.0-alpha.N"`；
 4. `git tag -a v0.1.0-alpha.N -m "..."`；
-5. 跑 `npm run doc:check`（README/BOUNDARY 计数）与 `npm run plan:check`（账实一致）。
+5. 跑 `npm run doc:check`（README/BOUNDARY 计数）与 `npm run plan:check`（账实一致）；
+6. 发布后 `npm view` 回读并把版本行/证据补进 ROADMAP §7（「已发布（带 registry 回读）」）。
 
 ## 5. 失败处置
 

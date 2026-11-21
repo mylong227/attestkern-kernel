@@ -1,9 +1,15 @@
-## 0.1.0-alpha.37 — 2026-11-21（R26：应用侧收编轮——ServeInstance/MaintenanceRunner/GraphStore 上内核 + compactionStateCodec 承诺，未 npm publish）
+## 0.1.0-alpha.37 — 2026-11-21（R26：应用侧收编轮——ServeInstance/MaintenanceRunner/GraphStore 上内核 + compactionStateCodec 承诺；已 npm publish）
 
 > R26 内容 = ServeInstance / MaintenanceRunner / GraphStore 三件应用侧能力收编进内核 + compactionStateCodec 承诺面扩张（详见下方 R26 条目与 §6 R26 行）。发版号随 R26 轮提升至 alpha.37。
+>
+> **发布回执（2026-11-21 22:57 +08）**：`npm publish --tag alpha` 成功——`npm view @omniharness/kernel dist-tags` 回读
+> `latest = alpha = 0.1.0-alpha.37`；npm `gitHead = 85422e7`，tarball `kernel-0.1.0-alpha.37.tgz`
+> （14,005,290 B）。tag `v0.1.0-alpha.37 = d8d9ce7` 与发布提交差异仅文档 + `vitest.config.ts`（`src` 零差异）。
+> 发布态实测：verify **17 门**全绿（387 文件 / 1,742 用例声明 + 压力 9/24；plan 120 里程碑 / 193 判据）；
+> 公开面 60/60；src 168,008 / 168,500。
 
 
-> 三轮合并发布：**R22 文档清偿轮**（删 20 份无机检依赖历史稿，docs/ 46→28，零 fallout）+
+> 本版并入 alpha.36 的三轮合并内容：**R22 文档清偿轮**（删 20 份无机检依赖历史稿，docs/ 46→28，零 fallout）+
 > **R23 分类处理轮**（eval 七文件 2 迁 5 留 + M22 重裁 + 三份弱机检文档事实门）+
 > **R24 语言统一评估轮**（.mjs 67 份版图评估 → checkJs 类型门落地为 verify 第 17 门）。
 > 公共根导出面仍 **60/60**；全量 `verify` **17 门**全绿（384 文件 / 1,734 用例 + 压力 9/24，
@@ -20,7 +26,7 @@
   CompactionMarkerReader 登记件由此获得清偿解）；判据 21 用例补齐（原三件零专属判据）+ 文案 13 条外置
   kernel-texts；evalPropagation 类型导入修正（dcd660c 遗留 clean:tsc 缺口）；startup 补 env/home 注入缝。
   跨仓交换：应用侧退役三件 790 行 + 登记件 192 行（OmniHarness-app K2 接收轮兑现）。
-  src 净 +780（168,000 / 168,500）。
+  src 净 +788（168,008 / 168,500，发布态实测）。
 - **文档清偿（R22）**：删除 20 份无机检依赖历史稿（PLAN-R4/R5/R6/R10/R13-R21、
   RESEARCH-F/I/J/M/N/S、M60-M64-DESIGN——逐份引用图取证，git 历史可溯：
   `git show 2ab1215^:docs/<file>`）；悬空引用全链 anchor 化（保留文档 8 处 + src 注释 4 处）；

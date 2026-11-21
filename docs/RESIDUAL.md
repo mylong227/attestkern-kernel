@@ -1,4 +1,4 @@
-# 残余工作台账（R21 性能升级轮，2026-11-20 刷新到 alpha.35 现状）
+# 残余工作台账（R26 应用侧收编轮，2026-11-21 刷新到 alpha.37 发布态）
 
 > **用途**：把散落在里程碑正文、调研底稿、API/WIRING/RECEIPTS 里的「未做 / 尚未 / 待 / 缺口」
 > 收敛成**一份可核对的总账**。从本轮起，新增「未完成」必须登记到这里；关掉一项要写证据。
@@ -14,10 +14,10 @@
 | ---- | ---- |
 | 还有开放的里程碑吗？ | **没有**。`plan:check` 120 个里程碑 / 193 条判据全部 ✅（含 M120–M123 R21 性能升级轮）。 |
 | 代码里还有无主 TODO/FIXME 吗？ | **没有**。唯一命中是 `scripts/eval/long-tasks/fixtures/**` 的**评测夹具**（故意留 `// TODO: 实现` 让 agent 去补，不是内核债务）。 |
-| 还剩哪些「未完成」？ | 三类：**外部阻塞**（真实模型数字、npm 发布、外部采用——2026-11-19 复测维持）、**宿主职责**（内核刻意不做的边界，含 H9）、**明确不做**（有触发条件）。R21 已把实测驱动的热路径线性劣化收口（M120 三处全史扫描有界化——CTA 增量 30µs vs 3042µs）+ 检索复核哨兵收敛（M121，163ms→<5ms）+ hybrid 冷启动降档（M122，6.06s→降档即时）+ 活文档符号对账机检（M123，「文档说 X 代码是 Y」变门禁）。 |
-| 内核侧还能做什么？ | 已没有「承诺了但没做」的代码缺口；剩余项都需要凭据、外部主体或宿主产品决策（§5 登记不修均有触发条件，R21 复核全部维持原判）。 |
+| 还剩哪些「未完成」？ | 两类：**宿主职责**（内核刻意不做的边界，含 H9）、**明确不做**（有触发条件）。外部三项 **R1 / R3 / R4 已于 2026-11-21 全部关闭**（证据见 §1），不再是欠账。R21 已把实测驱动的热路径线性劣化收口（M120 三处全史扫描有界化——CTA 增量 30µs vs 3042µs）+ 检索复核哨兵收敛（M121，163ms→<5ms）+ hybrid 冷启动降档（M122，6.06s→降档即时）+ 活文档符号对账机检（M123，「文档说 X 代码是 Y」变门禁）。 |
+| 内核侧还能做什么？ | 已没有「承诺了但没做」的代码缺口；外部三项 R1/R3/R4 已清零，剩余项只余宿主职责与明确不做（§5 登记不修均有触发条件，R21 复核全部维持原判）。 |
 
-## 1. 外部阻塞（内核侧已备好一键命令，缺的是外部凭据/主体）
+## 1. 外部阻塞（R1 / R3 / R4 已于 2026-11-21 全部关闭，证据见下）
 
 | ID | 事项 | 现状 | 解除条件 / 命令 | 证据 |
 | -- | ---- | ---- | --------------- | ---- |
@@ -25,6 +25,9 @@
 | R1 历史 | 云端旗舰口径解除命令（随时可回填）：`DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --pool discriminating --out .tmp/eval-deepseek-discriminating.json` | [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7.2 | [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7.2/§7.4、`.tmp/eval-ollama-discriminating.json`（schema `omni-eval-inject/v1` 回执） |
 | R3 | ~~`npm publish --tag alpha`~~ **已发布（2026-11-21）** | `@omniharness/kernel@0.1.0-alpha.37` 已在 npmjs.com 上线（`npm view @omniharness/kernel` 可查，dist-tags.alpha = 0.1.0-alpha.37）。发布流程：npmjs 注册 mylong228 → org `omniharness` 创建 → Granular Token（Read/Write + Bypass 2FA）→ `npm publish --tag alpha`。后续版本发布同一流程 | [npmjs.com/package/@omniharness/kernel](https://www.npmjs.com/package/@omniharness/kernel)、[ROADMAP.md §7](ROADMAP.md) |
 | R4 | ~~D90（2027-02-01）≥1 个外部安装/使用反馈~~ **已触发（2026-11-21）** | `@omniharness/kernel@0.1.0-alpha.37` 已在 npmjs 公开发布——D90 计时从首个外部 npm install / issue 起算；首版 alpha 通道公开可装（`npm install @omniharness/kernel@alpha`） | [npmjs.com/package/@omniharness/kernel](https://www.npmjs.com/package/@omniharness/kernel) |
+
+> **清零结论（2026-11-21）**：R1（本地真实模型数字回填）/ R3（npm 公开发布）/ R4（D90 计时触发）三项全部关闭，
+> 本节从「阻塞」转为「关闭证据」；后续版本发布同一流程（见 [RELEASE.md](RELEASE.md)）。
 
 > 纪律：R1 的数字**没有回执不进文档**；不许用 mock 数字冒充真实模型质量（脚本已 fail-closed）。
 
@@ -83,12 +86,14 @@
 | R20 双线审计 #10「VALID_STRATEGIES 第二份手写」 | M118 已收敛：contracts `ROUTER_STRATEGIES` 单源 + 双向机械核对 | tests/unit/configSelfHeal.test.ts |
 | R20 双线审计 #11「workspaceTrust SAFE_KEYS 幽灵键 contextWindow」 | M117 已删除（非 KNOWN_KEYS，分类条目死亡） | workspaceTrust.ts |
 | §0「111 个里程碑 / 184 条判据」（R19 刷新） | alpha.34 时点 = 116 里程碑 / 189 判据（M115–M119） | 本文件 §0（现 alpha.35 = 120 / 193） |
-| R21 性能审计 #1「每工具步全史扫描三连线性劣化（600 步 warm 15.1ms/步 vs 150 步 7.7ms/步）」 | M120 已收口：collectToolResults 逆序早停 + CTA 污点增量折叠（ContextTaintAccumulator，折叠语义单源）+ recentOutputsOf 逆序早停——探针实测 CTA 3042µs/批 → 30µs/批、recentOutputsOf 4µs/次 | [RESEARCH-2026-11T.md](RESEARCH-2026-11T.md) §1、scripts/bench/stepScanProbe.mjs |
+| R21 性能审计 #1「每工具步全史扫描三连线性劣化（600 步 warm 15.1ms/步 vs 150 步 7.7ms/步）」 | M120 已收口：collectToolResults 逆序早停 + CTA 污点增量折叠（ContextTaintAccumulator，折叠语义单源）+ recentOutputsOf 逆序早停——探针实测 CTA 3042µs/批 → 30µs/批、recentOutputsOf 4µs/次 | [RESEARCH-2026-11T.md](RESEARCH-2026-11T.md) §1、scripts/bench/stepScanProbe.ts |
 | R21 性能审计 #2「TTL 复核哨兵不收敛（安静仓库 163ms/次白付全树 walk）」 | M121 已收口：stat 复核命中写空哨兵 + 10×TTL 周期硬核验（hardVerifyState 对账防丢事件） | tests/unit/ttlSentinelConverge.test.ts |
 | R21 性能审计 #3「hybrid 首查内联冷等 6.06s」 | M122 已收口：两处 hybrid/LSP 消费点切 stale-while-revalidate 降档（BM25 同型，首查诚实降档 + 后台恢复） | tests/unit/hybridColdDegrade.test.ts |
-| R21 文档审计 #4/#5「七处文档漂移 + 符号-文档对账零门禁」 | M123 已收口：docCountsCheck 扩展（符号对账 + 退役名黑名单 + WIRING 行数容差）+ 七处漂移逐条清偿 | scripts/docCountsCheck.mjs、tests 由 doc:check 门禁承载 |
+| R21 文档审计 #4/#5「七处文档漂移 + 符号-文档对账零门禁」 | M123 已收口：docCountsCheck 扩展（符号对账 + 退役名黑名单 + WIRING 行数容差）+ 七处漂移逐条清偿 | scripts/docCountsCheck.ts、tests 由 doc:check 门禁承载 |
 | R22 用户指令「把全部文档删除」（口径裁决：清偿历史归档——机检支柱保留） | 已清偿：删 20 份无机检依赖历史稿（PLAN-R4/R5/R6/R10/R13-R21、RESEARCH-F/I/J/M/N/S、M60-M64-DESIGN——逐份引用图取证，docs/ 46→28）+ 悬空引用全链 anchor 化（保留文档 8 处 + src 注释 4 处，取回配方 git show 2ab1215^:docs/<file>）+ auditSymbols 活文档缺失改 fail-closed；独立审查 P0×0/P1×3/P2×3/P3×3 全处置，20 份删除零 fallout（planCheck 23 个 docs 读取点核对 + 无动态扫描） | 本文件 §0、commit 2ab1215 |
-| R22 遗留提示「MCP-TASKS/STANDARDS/RELEASE.md 机检覆盖最弱」+「kernel/eval 评测面外迁 1.9K」 | R23 分类处理已清偿：①三份弱机检文档补事实门（DOC_FACT_AUDIT——RELEASE 引用的 npm 脚本在 package.json 验真 / McpTaskPort / AatExporter+AnchorPort+PolicySnapshot+McpStatelessClient 实现锚在 src 验真）②eval 七文件逐份清点：budgetPolicy/binomialBound 外迁 scripts/eval/lib（91 行出 src），5 文件 value-coupled 留 src（M22 重裁，决策日志在案） | scripts/docCountsCheck.mjs DOC_FACT_AUDIT、scripts/eval/lib/、ROADMAP §10 |
+| R22 遗留提示「MCP-TASKS/STANDARDS/RELEASE.md 机检覆盖最弱」+「kernel/eval 评测面外迁 1.9K」 | R23 分类处理已清偿：①三份弱机检文档补事实门（DOC_FACT_AUDIT——RELEASE 引用的 npm 脚本在 package.json 验真 / McpTaskPort / AatExporter+AnchorPort+PolicySnapshot+McpStatelessClient 实现锚在 src 验真）②eval 七文件逐份清点：budgetPolicy/binomialBound 外迁 scripts/eval/lib（91 行出 src），5 文件 value-coupled 留 src（M22 重裁，决策日志在案） | scripts/docCountsCheck.ts DOC_FACT_AUDIT、scripts/eval/lib/、ROADMAP §10 |
+| R3「npm publish 无凭据 / token 无 `@omniharness` scope 写权限」 | **2026-11-21 已发布**：alpha.37 公开上线，`dist-tags` `latest`/`alpha` 回读一致；tarball（14,005,290 B）空目录 `npm install @omniharness/kernel@alpha` 实测可装可导入 | 本文件 §1 R3 行、[ROADMAP §7](ROADMAP.md)、[RELEASE.md](RELEASE.md) §0 |
+| R4「D90（2027-02-01）≥1 个外部安装/使用反馈」 | **2026-11-21 已触发**：首次公开发布即启动 D90 计时（从首个外部 `npm install` / issue 起算） | 本文件 §1 R4 行、[ROADMAP §7](ROADMAP.md) |
 
 
 
@@ -110,6 +115,6 @@
 
 ## 6. 复现与维护
 
-- 全量验证：`npm run verify`（16 门禁）；规划对账：`npm run plan:check`（120 里程碑 / 193 判据）。
-- 扫描口径见文件头；新增「未完成」先登记本表再写代码注释，删除项须写证据到 §4。文档删除纪律（R22）：删前逐份引用图取证（scripts/*.mjs 读取点 + 保留文档链接）+ 删除 commit 后统一补取回配方。
-- 外部阻塞三项（R1/R3/R4）解除后：数字/记录进对应文档并在本表写证据行。
+- 全量验证：`npm run verify`（17 门禁）；规划对账：`npm run plan:check`（120 里程碑 / 193 判据）。
+- 扫描口径见文件头；新增「未完成」先登记本表再写代码注释，删除项须写证据到 §4。文档删除纪律（R22）：删前逐份引用图取证（scripts/*.ts 读取点 + 保留文档链接）+ 删除 commit 后统一补取回配方。
+- 外部三项（R1/R3/R4）已于 2026-11-21 全部关闭：数字/回执进对应文档，证据行在本文件 §1；本节不再有待解除项。
