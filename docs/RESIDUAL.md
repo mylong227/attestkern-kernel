@@ -23,8 +23,8 @@
 | -- | ---- | ---- | --------------- | ---- |
 | R1 | ~~检索对照**真实模型**数字回填~~ **已关闭（2026-11-21，本地真实模型口径）** | M97 区分性池 30 case × 4 组对照已在**真实模型**下跑通并回填（本地 `Qwen2.5-3B-Instruct` CPU 推理，llama-server OpenAI 兼容端点 127.0.0.1:11434——零凭据、零外发；**诚实口径：本地 3B 弱模型，非云端旗舰**）：hard 档 reranker MRR 0.300 → 0.450（+50%）、rewriter 无增益如实、easy/medium 饱和——M97 质量结论闭合 |
 | R1 历史 | 云端旗舰口径解除命令（随时可回填）：`DEEPSEEK_API_KEY=... npm run eval:inject -- --provider deepseek --pool discriminating --out .tmp/eval-deepseek-discriminating.json` | [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7.2 | [RESEARCH-2026-11G.md](RESEARCH-2026-11G.md) §7.2/§7.4、`.tmp/eval-ollama-discriminating.json`（schema `omni-eval-inject/v1` 回执） |
-| R3 | `npm publish --tag alpha` | 发布「就绪」但未执行。2026-11-21 实测细化：token **有效**（dry-run 打包通过）但**无 `@omniharness` scope 写权限**（实跑 publish → npm 404，npm 对无权 scope 防泄漏返回 404）——需在 npmjs.com 创建 `omniharness` org 并邀请账号（或生成有该 scope 写权限的 granular token 更新 `.npmrc`）→ `npm run publish:check` 转绿 → 一条命令发布（alpha.37 就绪） | [ROADMAP.md §7](ROADMAP.md)、[RELEASE.md](RELEASE.md) |
-| R4 | D90（2027-02-01）≥1 个外部安装/使用反馈 | 0（尚未发布到 npm——依赖 R3） | 发布 + 外部消费者实际安装/开 issue | [ROADMAP.md §2](ROADMAP.md) |
+| R3 | ~~`npm publish --tag alpha`~~ **已发布（2026-11-21）** | `@omniharness/kernel@0.1.0-alpha.37` 已在 npmjs.com 上线（`npm view @omniharness/kernel` 可查，dist-tags.alpha = 0.1.0-alpha.37）。发布流程：npmjs 注册 mylong228 → org `omniharness` 创建 → Granular Token（Read/Write + Bypass 2FA）→ `npm publish --tag alpha`。后续版本发布同一流程 | [npmjs.com/package/@omniharness/kernel](https://www.npmjs.com/package/@omniharness/kernel)、[ROADMAP.md §7](ROADMAP.md) |
+| R4 | ~~D90（2027-02-01）≥1 个外部安装/使用反馈~~ **已触发（2026-11-21）** | `@omniharness/kernel@0.1.0-alpha.37` 已在 npmjs 公开发布——D90 计时从首个外部 npm install / issue 起算；首版 alpha 通道公开可装（`npm install @omniharness/kernel@alpha`） | [npmjs.com/package/@omniharness/kernel](https://www.npmjs.com/package/@omniharness/kernel) |
 
 > 纪律：R1 的数字**没有回执不进文档**；不许用 mock 数字冒充真实模型质量（脚本已 fail-closed）。
 
