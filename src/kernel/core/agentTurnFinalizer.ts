@@ -1,3 +1,4 @@
+import { ConfigSections } from '../config/configSections.ts';
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
@@ -61,7 +62,7 @@ export class AgentTurnFinalizer {
     this.steering = options.steering;
     // M65 缓存守卫：门限配置才构造观测器（缺省 off 零行为）。
     const hitRateFloor = ContextPolicyConfigValidator.resolve(
-      options.runtime.config.contextPolicy,
+      ConfigSections.of(options.runtime.config, 'tools').contextPolicy,
     ).cacheGuard.hitRateFloor;
     if (hitRateFloor !== undefined) {
       this.cacheWatch = new CacheHitRateWatch(hitRateFloor * 100);

@@ -17,11 +17,24 @@ import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig
 
 /** 分区 → 字段白名单（顺序即视图键序）。 */
 export const CONFIG_SECTION_KEYS = {
-  model: ['model', 'reasoning', 'turnTokenBudget', 'turnCostEnvelopeUsd'],
+  model: [
+    'model',
+    'reasoning',
+    'fallbackModel',
+    'turnTokenBudget',
+    'turnCostEnvelopeUsd',
+  ],
   workspace: ['workspaceRoot', 'planMode', 'auditRecords', 'auditPrincipal'],
   tools: [
     'tools',
     'interjection',
+    'retrievalContext',
+    'contextPolicy',
+    'toolCallTimeoutMs',
+    'promptInjectionGuardWeakPolicy',
+    'repoMapContext',
+    'todo',
+    'maxSteps',
     'promptInjectionGuard',
     'promptInjectionGuardThresholds',
     'selfVerify',
@@ -39,6 +52,7 @@ export const CONFIG_SECTION_KEYS = {
     'capflow',
     'capflowAssessor',
     'capflowInheritedTask',
+    'calibratedApproval',
     'effectJournal',
     'sandbox',
     'elevatedSandbox',
@@ -46,6 +60,7 @@ export const CONFIG_SECTION_KEYS = {
     'capflow',
     'capflowAssessor',
     'ctaStepUp',
+    'ctaMode',
   ],
   memory: [
     'longTermMemory',
@@ -59,6 +74,9 @@ export const CONFIG_SECTION_KEYS = {
     'skillRegistry',
     'mcpServers',
     'identity',
+    'mcpTasks',
+    'mcpCta',
+    'fragments',
     'calibratedApproval',
     'skillRegistry',
     'mediaStack',

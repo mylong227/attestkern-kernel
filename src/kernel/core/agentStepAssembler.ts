@@ -17,6 +17,7 @@ import { TurnRunner, type TurnCompletionServices, type TurnServices } from './tu
 import { TurnPolicy } from './turn/turnPolicy.ts';
 import { AgentCompactor } from './agentCompactor.ts';
 import { AgentLimits } from './agentLimits.ts';
+import { ConfigSections } from '../config/configSections.ts';
 import { LoopGuard } from './loop/loopGuard.ts';
 import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
 import { RetrievalContextConfigValidator } from '../config/retrievalContextConfigValidator.ts';
@@ -85,12 +86,14 @@ export class AgentStepAssembler {
   ): TurnRunner {
     const { recorder, cancel, persister, reasoningEffort, policySnapshotHash, effectJournal, authorizationLedger } = turn;
     const sessionState = turn.sessionState ?? new SessionScopedState();
+    /** 配置七分区视图（一次构造；本方法内所有读取走分区，不再裸读 runtime.config）。 */
+    const sections = ConfigSections.view(deps.runtime.config);
     // 压缩器先建为局部量：M60 检索供给要共享它的 TokenEstimator（消并行缓存栈，M8-P2 纪律）。
     const compactor = AgentCompactor.build(deps.runtime, deps.calibration);
     // M60 检索供给：配置开启才构造（off ⇒ undefined ⇒ 零行为变更）。归 StepRunnerDeps
     // （与 capflow 同课：spread 透传绕过 TS 超属性检查）。审计出口接 recorder——
     // 机读留证（docIds/分数/丢弃计数）落事件日志，投影侧按 `OMNI_RETRIEVAL_V1` 标记剔除。
-    const retrievalPolicy = RetrievalContextConfigValidator.resolve(deps.runtime.config.retrievalContext);
+    const retrievalPolicy = RetrievalContextConfigValidator.resolve(sections.tools.retrievalContext);
     const retrievalContext =
       retrievalPolicy.mode === 'off'
         ? undefined
@@ -102,8 +105,8 @@ export class AgentStepAssembler {
               ? { budgetDegrade: deps.runtime.budgetDegrade }
               : {}),
             // M40/工具面同款口径：弱证据阈值覆盖透传（review-r5 P2-4），供给面不另设基线。
-            ...(deps.runtime.config.promptInjectionGuardThresholds !== undefined
-              ? { thresholds: deps.runtime.config.promptInjectionGuardThresholds }
+            ...(sections.tools.promptInjectionGuardThresholds !== undefined
+              ? { thresholds: sections.tools.promptInjectionGuardThresholds }
               : {}),
             // M66 查询改写：rewriter=model 才接（off 缺省零行为）。
             ...(retrievalPolicy.rewriter === 'model'
@@ -123,7 +126,7 @@ export class AgentStepAssembler {
             },
           });
     // M63 上下文工程策略：解析降档阶梯（缺省两级全关 = 当前行为快照；解析与校验同源）。
-    const contextPolicy = ContextPolicyConfigValidator.resolve(deps.runtime.config.contextPolicy);
+    const contextPolicy = ContextPolicyConfigValidator.resolve(sections.tools.contextPolicy);
     const step = new StepRunner({
       model: deps.runtime.model,
       // M59 能力数据流防火墙：Agent 持有的 assessor（off/未配置为 undefined，零行为变更）。
@@ -153,22 +156,22 @@ export class AgentStepAssembler {
       compactor,
       calibrator: deps.calibration,
       // M45 校准自主性观测口 + M47 共形证据源：enabled 时由组合根装配（同一实例）。
-      ...(deps.runtime.config.calibratedApproval !== undefined
+      ...(sections.security.calibratedApproval !== undefined
         ? {
-            calibration: deps.runtime.config.calibratedApproval,
-            conformalEvidence: deps.runtime.config.calibratedApproval,
+            calibration: sections.security.calibratedApproval,
+            conformalEvidence: sections.security.calibratedApproval,
             calibrationUnitsJournal: deps.calibrationUnitsJournal,
           }
         : {}),
-      fragments: deps.runtime.config.fragments,
+      fragments: sections.platform.fragments,
       native: deps.runtime.native,
       spiller: deps.runtime.spiller,
       // M19-c：过载降级装配——config.fallbackModel 注入 StepRunner（LR-04 消费点首次接通）。
-      ...(deps.runtime.config.fallbackModel !== undefined
-        ? { fallbackModel: deps.runtime.config.fallbackModel }
+      ...(sections.model.fallbackModel !== undefined
+        ? { fallbackModel: sections.model.fallbackModel }
         : {}),
       // M19-e：工具看门狗（缺省 600000，0 = 关闭）。
-      toolCallTimeoutMs: deps.runtime.config.toolCallTimeoutMs,
+      toolCallTimeoutMs: sections.tools.toolCallTimeoutMs,
       ...(deps.runtime.attachmentSpiller !== undefined
         ? { attachmentSpiller: deps.runtime.attachmentSpiller }
         : {}),
@@ -177,17 +180,17 @@ export class AgentStepAssembler {
       elevatedSandbox: deps.runtime.elevatedSandbox,
       hooks: deps.runtime.hooks,
       live: deps.runtime.live,
-      promptInjectionGuard: deps.runtime.config.promptInjectionGuard,
-      promptInjectionGuardWeakPolicy: deps.runtime.config.promptInjectionGuardWeakPolicy,
-      promptInjectionGuardThresholds: deps.runtime.config.promptInjectionGuardThresholds,
+      promptInjectionGuard: sections.tools.promptInjectionGuard,
+      promptInjectionGuardWeakPolicy: sections.tools.promptInjectionGuardWeakPolicy,
+      promptInjectionGuardThresholds: sections.tools.promptInjectionGuardThresholds,
       reasoningEffort,
       // 单次输出上限（env 可选）：给长会话一个成本上界；未设则端点默认。
       maxOutputTokens: AgentLimits.maxOutputTokens(),
       // U2：repo-map 上下文注入。默认开；env OMNI_REPO_MAP=0 关闭（不增 config schema，避免破 fail-closed 校验）。
-      workspaceRoot: deps.runtime.config.workspaceRoot,
+      workspaceRoot: sections.workspace.workspaceRoot,
       repoMapEnabled: deps.repoMapEnabled,
       // P2.2 单例收敛：引擎实例由组合根（memoryStackAssembler）构造，经 ResolvedConfig 注入。
-      repoMapContext: deps.runtime.config.repoMapContext,
+      repoMapContext: sections.tools.repoMapContext,
       // U3 混合检索：仅当运行时注入了 embedding（semanticRecall 段或 env 别名构造适配器）才走混合路径。
       embedding: deps.runtime.embedding,
       // P5 自动降档：预算计量桥成的只读端口；非空且置位时 StepContextBuilder 收敛检索预算。
@@ -199,35 +202,35 @@ export class AgentStepAssembler {
       // 外置附件根：相对 path 由 ContextAssembler 按 sessions 目录拼绝对路径水合。
       attachmentRoot: deps.runtime.storage.location,
       // P0 AAT：执行前决策记录（库级默认关；OmniKernel.create 缺省开）。
-      auditRecords: deps.runtime.config.auditRecords === true,
+      auditRecords: sections.workspace.auditRecords === true,
       policySnapshotHash,
-      ...(deps.runtime.config.auditPrincipal !== undefined
-        ? { auditPrincipal: deps.runtime.config.auditPrincipal }
+      ...(sections.workspace.auditPrincipal !== undefined
+        ? { auditPrincipal: sections.workspace.auditPrincipal }
         : {}),
       // P0 CTA：污点隔离模式 + 可选 step-up 端口 + 签名身份。
-      ctaMode: deps.runtime.config.ctaMode,
-      ...(deps.runtime.config.ctaStepUp !== undefined
-        ? { ctaStepUp: deps.runtime.config.ctaStepUp }
+      ctaMode: sections.security.ctaMode,
+      ...(sections.security.ctaStepUp !== undefined
+        ? { ctaStepUp: sections.security.ctaStepUp }
         : {}),
-      ...(deps.runtime.config.identity !== undefined
-        ? { ctaSigner: deps.runtime.config.identity }
+      ...(sections.platform.identity !== undefined
+        ? { ctaSigner: sections.platform.identity }
         : {}),
       ...(effectJournal !== undefined ? { effectJournal } : {}),
       ...(authorizationLedger !== undefined ? { authorizationLedger } : {}),
     });
     const turnCostEnvelope =
-      deps.runtime.config.turnCostEnvelopeUsd !== undefined &&
-      deps.runtime.config.turnCostEnvelopeUsd > 0 &&
+      sections.model.turnCostEnvelopeUsd !== undefined &&
+      sections.model.turnCostEnvelopeUsd > 0 &&
       deps.runtime.budgetDegrade !== undefined
         ? new TurnCostEnvelope(
             deps.runtime.budgetDegrade,
-            deps.runtime.config.turnCostEnvelopeUsd,
+            sections.model.turnCostEnvelopeUsd,
           )
         : undefined;
     const policy = TurnPolicy.of({
-      maxSteps: deps.runtime.config.maxSteps,
-      tokenBudget: AgentLimits.tokenBudget(deps.runtime.config.turnTokenBudget),
-      softTokenBudget: AgentLimits.softTokenBudget(deps.runtime.config.turnTokenBudget),
+      maxSteps: sections.tools.maxSteps,
+      tokenBudget: AgentLimits.tokenBudget(sections.model.turnTokenBudget),
+      softTokenBudget: AgentLimits.softTokenBudget(sections.model.turnTokenBudget),
       loopGuard: LoopGuard.fromEnv(),
       ...(turnCostEnvelope !== undefined ? { turnCostEnvelope } : {}),
     });
@@ -254,7 +257,7 @@ export class AgentStepAssembler {
       ...(completionGate !== undefined ? { gate: completionGate } : {}),
       ...(deps.runtime.reviewer !== undefined ? { reviewer: deps.runtime.reviewer } : {}),
       reviewBlock: deps.reviewBlock,
-      ...(deps.runtime.config.todo !== undefined ? { todo: deps.runtime.config.todo } : {}),
+      ...(sections.tools.todo !== undefined ? { todo: sections.tools.todo } : {}),
     };
     return new TurnRunner({
       stepRunner: step,

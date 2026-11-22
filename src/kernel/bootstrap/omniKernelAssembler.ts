@@ -5,6 +5,7 @@ import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
+import { ConfigSections } from '../config/configSections.ts';
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack.ts';
 import type {
@@ -322,12 +323,12 @@ export class OmniKernelAssembler {
           ? {}
           : { readTimeoutMs: options.readTimeoutMs }),
       },
-      skills: input.runtime.config.skillRegistry,
-      ...(input.runtime.config.mcpTasks !== undefined
-        ? { tasks: input.runtime.config.mcpTasks }
+      skills: ConfigSections.of(input.runtime.config, 'platform').skillRegistry,
+      ...(ConfigSections.of(input.runtime.config, 'platform').mcpTasks !== undefined
+        ? { tasks: ConfigSections.of(input.runtime.config, 'platform').mcpTasks }
         : {}),
-      ...(input.runtime.config.mcpCta !== undefined
-        ? { cta: input.runtime.config.mcpCta }
+      ...(ConfigSections.of(input.runtime.config, 'platform').mcpCta !== undefined
+        ? { cta: ConfigSections.of(input.runtime.config, 'platform').mcpCta }
         : {}),
     });
     try {

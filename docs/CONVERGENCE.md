@@ -48,7 +48,7 @@
 | 2 | 修三条副作用旁路 | ✅ | 长时程验证 / workflow 隔离提交 / `plan_present` 全部过门禁且可取消 |
 | 3 | `Session` 聚合根 | ✅ | `SessionSlotRegistry` 已删除；`SessionStateStore` 存 `Session` 聚合（身份 / 回合计数 / close），LRU 驱逐真正关闭 |
 | 4 | `TurnPolicy` + `Executor` | ✅ 双入口 | `TurnRunnerOptions` 6；工具走 `ToolExecutionGate`，非工具走 `EffectExecutor`；`spawn` 白名单规则 7 |
-| 5 | 配置单源 | 🟡 部分 | env 读取单入口（`process.env` 1 处）；73 个登记名；140 字段已有 7 个只读分区视图；Agent 的 27 处已迁移，剩余裸 `runtime.config` 由 `config.bareReads` 棘轮只降不升；字段总数到 60 仍需产品取舍 |
+| 5 | 配置单源 | 🟡 字段瘦身 | env 单入口（`process.env` 1 处）；140 字段 7 分区视图；`runtime.config` 裸读 **0**（boundary 规则 9）；字段总数到 60 仍需产品取舍 |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
 | 7 | 子路径收敛 | 🟡 局部最小 | 258 条（应用消费闭包 + curated，新增 `./contracts` 语义桶）；`consumer:check` 钉 248 条应用导入只降不升；≤10 需应用仓 codemod |
 | 8 | 行为基准 | 🟡 基建就位 | fixture 摘要 + 参考解自检基线（`bench/behavior-baseline.json`，CI 跑）；真实模型 pass@1 / 成本 / 步数待凭据跑分 |
