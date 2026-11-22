@@ -12,6 +12,12 @@
  */
 import { SessionScopedState } from './sessionScopedState.ts';
 
+/** 会话回合租约（运行时登记项的聚合侧视图；Session 只持有引用，不解释资源）。 */
+export interface SessionTurnLease {
+  readonly cancel: unknown;
+  readonly persister: unknown;
+}
+
 /** 会话快照（观测/测试出口；不含可变引用）。 */
 export interface SessionSnapshot {
   readonly id: string;
@@ -19,6 +25,7 @@ export interface SessionSnapshot {
   readonly createdAt: number;
   readonly lastUsedAt: number;
   readonly closed: boolean;
+  readonly running: boolean;
 }
 
 /** 会话聚合：身份 + 跨回合状态 + 生命周期计数。 */
@@ -35,6 +42,8 @@ export class Session {
   private turnsValue = 0;
   /** 是否已关闭（关闭后不得再开回合）。 */
   private closedValue = false;
+  /** 当前回合租约（一个会话同一时刻只允许一个回合）。 */
+  private activeLeaseValue: SessionTurnLease | undefined;
 
   /**
    * @param id 会话 id。
@@ -60,6 +69,16 @@ export class Session {
   /** 是否已关闭。 */
   public get closed(): boolean {
     return this.closedValue;
+  }
+
+  /** 当前是否有回合在跑。 */
+  public get running(): boolean {
+    return this.activeLeaseValue !== undefined;
+  }
+
+  /** 当前回合租约（无回合时 undefined）。 */
+  public get activeLease(): SessionTurnLease | undefined {
+    return this.activeLeaseValue;
   }
 
   /**
@@ -96,11 +115,38 @@ export class Session {
   }
 
   /**
-   * 关闭会话：释放状态引用并标记 closed（幂等）。
+   * 附加当前回合租约（一个会话同一时刻只允许一个回合）。
+   *
+   * @param lease 运行时登记项（Session 只持有引用，不解释取消/持久化语义）。
+   * @returns 无返回值。
+   * @throws Error 会话已关闭或已有回合在跑。
+   */
+  public attachTurn(lease: SessionTurnLease): void {
+    if (this.closedValue) throw new Error(`会话 ${this.id} 已关闭，不能附加回合`);
+    if (this.activeLeaseValue !== undefined) {
+      throw new Error(`会话 ${this.id} 已有回合在跑，不能并发附加`);
+    }
+    this.activeLeaseValue = lease;
+  }
+
+  /**
+   * 解除当前回合租约（只认同一租约，幂等）。
+   *
+   * @param lease 运行时登记项。
+   * @returns 本次是否解除。
+   */
+  public detachTurn(lease: SessionTurnLease): boolean {
+    if (this.activeLeaseValue !== lease) return false;
+    this.activeLeaseValue = undefined;
+    return true;
+  }
+
+  /**
+   * 关闭会话：有回合在跑时拒绝（避免把运行中的资源从聚合里摘掉）。
    * @returns 本次是否从「未关闭」变为「关闭」。
    */
   public close(): boolean {
-    if (this.closedValue) return false;
+    if (this.closedValue || this.activeLeaseValue !== undefined) return false;
     this.closedValue = true;
     return true;
   }
@@ -116,6 +162,7 @@ export class Session {
       createdAt: this.createdAt,
       lastUsedAt: this.lastUsedAtValue,
       closed: this.closedValue,
+      running: this.activeLeaseValue !== undefined,
     };
   }
 }

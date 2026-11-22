@@ -578,10 +578,10 @@ export class Agent implements AgentPort {
     /** 本回合所属会话聚合（回合计数/关闭状态；收尾在 finally 结束回合）。 */
     let session: Session | undefined;
     try {
-      opened = this.sessions.open(input.sessionId, input.recorder, input.eventLog);
+      session = this.sessionStates.sessionOf(input.sessionId);
+      opened = this.sessions.open(input.sessionId, input.recorder, input.eventLog, session);
       // 信息保全：本回合的历史文档不参与检索索引淘汰（会话结束才释放）。
       this.runtime.retrieval.retainSession?.(input.sessionId);
-      session = this.sessionStates.sessionOf(input.sessionId);
       session.beginTurn();
       const sessionState = session.state;
       runner = this.buildTurnRunner(

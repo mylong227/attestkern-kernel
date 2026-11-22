@@ -23,7 +23,20 @@ test('Session：beginTurn 自增并续命；endTurn 只续命；快照不可变'
     createdAt: 1000,
     lastUsedAt: 4000,
     closed: false,
+    running: false,
   });
+});
+
+test('Session：回合租约 attach/detach；运行中拒绝 close', () => {
+  const session = new Session('s1');
+  const lease = { cancel: {}, persister: {} };
+  session.attachTurn(lease);
+  assert.equal(session.running, true);
+  assert.equal(session.snapshot().running, true);
+  assert.equal(session.close(), false, '运行中不得关闭');
+  assert.equal(session.detachTurn(lease), true);
+  assert.equal(session.running, false);
+  assert.equal(session.detachTurn(lease), false);
 });
 
 test('Session：close 幂等；关闭后 beginTurn fail-closed', () => {

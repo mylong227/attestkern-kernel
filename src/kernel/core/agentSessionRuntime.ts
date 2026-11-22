@@ -10,6 +10,7 @@ import { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
 import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 import type { TurnRunner } from './turnRunner.ts';
+import type { Session } from './session/session.ts';
 import { log } from '../util/logger.ts';
 
 /** 会话资源登记结果：登记项 + 回合执行器延迟绑定器。 */
@@ -178,6 +179,7 @@ export class AgentSessionRuntime {
     sessionId: string,
     recorder: SessionRecorder,
     eventLog: AppendOnlyEventLog,
+    session?: Session,
   ): AgentSessionOpen {
     // 预留 → 正式登记：两者之间没有 await，故不会出现「既不在预留表也不在跑表」的窗口。
     // 收养预留的取消令牌：加载期已按下的取消必须延续到回合里（不是换一个新令牌重新开始）。
@@ -202,7 +204,9 @@ export class AgentSessionRuntime {
         rewinder,
         // 只读消费者的实时事件源（与持久化器共用 eventLog，但不动盘、不广播）。
         events: (): readonly SessionEvent[] => eventLog.all(),
+        ...(session === undefined ? {} : { session }),
       };
+      session?.attachTurn(entry);
       this.running.set(sessionId, entry);
       return {
         entry,
@@ -239,6 +243,7 @@ export class AgentSessionRuntime {
     eventLog: AppendOnlyEventLog,
     persister: EventPersister,
   ): Promise<AgentSessionFinish> {
+    entry.session?.detachTurn(entry);
     this.checkpoints.unregisterLiveEvents?.(sessionId);
     this.running.deleteIf(sessionId, entry);
     LiveSessionRewindRegistry.sharedRegistry().unregister(sessionId, entry.rewinder);
