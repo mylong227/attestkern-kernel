@@ -3,6 +3,7 @@ import { WorkflowIsolation } from './workflowIsolation.ts';
 import { WorkflowRunner, type WorkflowRunnerOptions } from './workflowRunner.ts';
 import type { WorkflowDef, WorkflowResult } from './workflowTypes.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
+import { EffectExecutor } from '../core/effects/effectExecutor.ts';
 
 /** 隔离运行选项（禁布尔旗标参数：隔离/主仓/提交门禁各就各位）。 */
 export interface WorkflowIsolatedRunOptions {
@@ -37,17 +38,12 @@ export class WorkflowIsolatedRun {
       throw new Error(`workflow 隔离暂不支持 persist（运行日志写在工作区外会丢失）`);
     }
     const guard = async (paths: readonly string[]): Promise<void> => {
-      for (const path of paths) {
-        const decision = await ports.sandbox.check({
-          kind: 'file_write',
-          target: join(ports.workspaceRoot, path),
-        });
-        if (!decision.allowed) {
-          throw new Error(
-            `隔离改动被沙箱拒绝，未应用回主工作区：${path}（${decision.reason ?? String(decision.category ?? '')}）`,
-          );
-        }
-      }
+      const effects = new EffectExecutor({ sandbox: ports.sandbox });
+      await effects.writeFiles(
+        paths.map((path) => join(ports.workspaceRoot, path)),
+        'workflow 隔离提交',
+        async () => undefined,
+      );
     };
     return await WorkflowIsolatedRun.run(
       { isolate: true, repoRoot: ports.workspaceRoot, guard },

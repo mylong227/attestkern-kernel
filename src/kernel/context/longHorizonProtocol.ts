@@ -33,6 +33,7 @@ import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCo
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { LongHorizonStateStore, PROGRESS_FILE } from './longHorizonStateStore.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
+import { EffectDeniedError, EffectExecutor } from '../core/effects/effectExecutor.ts';
 
 /** 功能清单里的一项。 */
 export interface LongHorizonFeature {
@@ -218,6 +219,8 @@ export class LongHorizonProtocol {
   private readonly options: LongHorizonProtocolOptions;
   /** 状态件存储（文件 IO 与协议语义分离）。 */
   private readonly store: LongHorizonStateStore;
+  /** 副作用门面：验证命令的「裁决 → 审计 → 执行」统一入口。 */
+  private readonly effects: EffectExecutor;
   /** 最近一次验证结果（回合内复用，避免同一命令跑两次）。 */
   private lastVerify: LongHorizonVerifyResult | undefined;
   /** 最近一次验证的时间戳（毫秒）。 */
@@ -237,6 +240,9 @@ export class LongHorizonProtocol {
       valid: this.valid,
       slug: this.slug,
       options,
+    });
+    this.effects = new EffectExecutor({
+      ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     });
   }
 
@@ -440,10 +446,24 @@ export class LongHorizonProtocol {
       return this.lastVerify;
     }
     // 验证命令是任意 shell：与工具执行同一条门禁，不允许成为「可审计」承诺之外的旁路。
-    const sandbox = this.options.sandbox;
-    if (sandbox !== undefined) {
-      const decision = await sandbox.check({ kind: 'command', target: state.verifyCommand });
-      if (!decision.allowed) {
+    let outcome: VerifyCommandOutcome;
+    try {
+      outcome = await this.effects.runCommand(
+        {
+          kind: 'command',
+          target: state.verifyCommand,
+          purpose: '长时程验证命令',
+        },
+        async () =>
+          await VerifyCommandRunner.run(
+            state.verifyCommand ?? '',
+            this.workspaceRoot,
+            this.options.verifyTimeoutMs ?? VerifyCommandRunner.DEFAULT_TIMEOUT_MS,
+            this.options.verifyMaxOutputBytes ?? VerifyCommandRunner.DEFAULT_MAX_OUTPUT_BYTES,
+          ),
+      );
+    } catch (error) {
+      if (error instanceof EffectDeniedError) {
         return {
           command: state.verifyCommand,
           ran: false,
@@ -452,16 +472,11 @@ export class LongHorizonProtocol {
           output: '',
           timedOut: false,
           truncated: false,
-          error: `验证命令被沙箱拒绝：${decision.reason ?? String(decision.category ?? '')}`,
+          error: `验证命令被沙箱拒绝：${error.reason}`,
         };
       }
+      throw error;
     }
-    const outcome = await VerifyCommandRunner.run(
-      state.verifyCommand,
-      this.workspaceRoot,
-      this.options.verifyTimeoutMs ?? VerifyCommandRunner.DEFAULT_TIMEOUT_MS,
-      this.options.verifyMaxOutputBytes ?? VerifyCommandRunner.DEFAULT_MAX_OUTPUT_BYTES,
-    );
     const result: LongHorizonVerifyResult = { ...outcome, command: state.verifyCommand };
     this.lastVerify = result;
     this.lastVerifyAt = now;

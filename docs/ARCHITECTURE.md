@@ -33,6 +33,18 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
 （Tarjan SCC 找运行时环、跨层边是否落在声明例外里、`import type` 不计运行时边）。两者都是 fail-closed：
 违规即退出码 1。
 
+## 1.1 三个横切入口
+
+| 入口 | 类 / 位置 | 纪律 |
+| ---- | --------- | ---- |
+| 配置 | `KernelEnv` + `ENV`（`src/kernel/config/kernelEnv.ts`） | 全仓唯一可读 `process.env` 的类；变量名经 `ENV` 登记表类型检查；`boundary:check` 规则 8 |
+| 工具副作用 | `ToolExecutionGate`（`src/kernel/core/stepToolExecutor.ts`） | 审批 → 沙箱 → 授权 → CTA 一条链；`ShellTool` 不重复裁决 |
+| 非工具副作用 | `EffectExecutor`（`src/kernel/core/effects/effectExecutor.ts`） | 长时程验证 / workflow 隔离提交统一走“裁决 → 审计 → 执行”；拒绝抛 `EffectDeniedError` |
+| 会话 | `Session` + `SessionStateStore`（`src/kernel/core/session/`） | 身份 / 跨回合状态 / 回合计数 / close 生命周期由 Agent 持有，无静态可变状态 |
+
+工具路径与非工具路径**不互相包一层**：前者已由 ToolExecutionGate 统一门禁，后者走 EffectExecutor；
+重复裁决会让“同一副作用两次 check”成为新的不一致源。
+
 ## 2. 组合根链路
 
 ```text
@@ -146,7 +158,7 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 | -- | ---- | -- | ----- | ------ |
 | entry | 14 | 635 | 1 | 82 |
 | contracts | 387 | 12,823 | 18 | 0 |
-| kernel | 776 | 142,112 | 1771 | 136 |
+| kernel | 777 | 142,291 | 1774 | 136 |
 | protocols | 61 | 12,370 | 105 | 31 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -158,7 +170,7 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 | 模块 | 入边 |
 | ---- | ---- |
 | `src/kernel/util/errorMessage.ts` | 119 |
-| `src/kernel/util/logger.ts` | 106 |
+| `src/kernel/util/logger.ts` | 107 |
 | `src/contracts/ports/tool/toolNames.ts` | 81 |
 | `src/kernel/config/kernelEnv.ts` | 63 |
 | `src/kernel/util/toolTexts.ts` | 52 |

@@ -9,7 +9,7 @@
   源码文本测试 / 文档体积 / 门禁数量 / 不可达行），`--update` 只降不升。
 - **行为基准** `npm run bench:behavior`：23 个 long-task fixture 的内容摘要 + 参考解自检基线；
   `bench/behavior-baseline.json` 由 CI 比对（不测模型质量，真实 pass@1 由 `eval:longtasks` 在凭据环境跑）。
-- **应用导入棘轮** `npm run consumer:check`：应用仓 248 条深路径导入基线，只降不升。
+- **应用导入棘轮** `npm run consumer:check`：应用仓 248 条深路径导入基线，只降不升。\n- **非工具副作用门面** `EffectExecutor`：长时程验证 / workflow 隔离提交统一走\n  “沙箱裁决 → 审计 → 执行”，拒绝抛 `EffectDeniedError`。
 - **副作用出口白名单** `boundary:check` 规则 7：新增 `spawn`/`execFile` 调用点必须登记理由。
 
 ### Changed
