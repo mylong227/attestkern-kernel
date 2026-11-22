@@ -106,6 +106,7 @@ Agent.runTask
 npm ci
 npm run verify          # 一键机检（15 道门禁，见 package.json）
 npm run drift:check     # 漂移预算：13 项结构指标只降不升
+npm run bench:behavior  # 行为基准：23 个 fixture 摘要 + 参考解自检（CI 跑；不测模型质量）
 npm run boundary:check  # 分层边界（contracts 叶子 / protocols 单一支撑面）
 npm run arch:check      # 依赖图：零运行时环 + 跨层边合法 + 文档快照一致
 npm run wiring:check    # 接线审计：入口完整 / 零入边落账 / 文档路径不悬空

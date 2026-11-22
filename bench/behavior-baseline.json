@@ -1,0 +1,12 @@
+{
+  "schema": "omni-behavior-baseline/v1",
+  "fixtures": {
+    "count": 23,
+    "digest": "19e01ab1bb9da40f81e8ea9a544ea18d8feef0a5fdbd96984544c2df03124239"
+  },
+  "selfCheck": {
+    "ok": true,
+    "passed": 23,
+    "failed": 0
+  }
+}

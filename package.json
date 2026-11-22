@@ -406,6 +406,8 @@
     "boundary:check": "node scripts/boundaryCheck.ts",
     "drift:check": "node scripts/convergenceCheck.ts",
     "drift:update": "node scripts/convergenceCheck.ts --update",
+    "bench:behavior": "node scripts/behaviorBench.ts --check",
+    "bench:behavior:update": "node scripts/behaviorBench.ts --update",
     "publish:check": "node scripts/publishCheck.ts",
     "view:check": "node scripts/workbenchViewCheck.ts",
     "wiring:check": "node scripts/wiringCheck.ts",
