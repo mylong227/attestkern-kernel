@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /**
  * Windows DPAPI 加解密封装（2026-10-21）。
@@ -92,6 +93,31 @@ export class Dpapi {
   }
 
   /**
+   * 纯函数：把 Windows PowerShell 5.1 内置模块目录放到 `PSModulePath` 首位。
+   *
+   * 从 PowerShell 7 终端启动本进程时，`PSModulePath` 前部是 PS7 模块目录；5.1 会先在
+   * 那里命中不兼容的 `Microsoft.PowerShell.Security`，导致 `ConvertTo-SecureString`
+   * 无法加载，DPAPI 解密直接失败。此处做环境变量归一化（大小写不敏感去重），
+   * 不吞任何解密错误。
+   *
+   * @param current 现有 `PSModulePath`（`;` 分隔）。
+   * @param systemRoot Windows 系统根（缺省从环境读取，最后回落 `C:\Windows`）。
+   * @returns 5.1 模块目录在首位的路径列表。
+   */
+  public static modulePathWithWindowsPowerShellFirst(
+    current: string,
+    systemRoot = KernelEnv.current()['SystemRoot'] ?? KernelEnv.current()['windir'] ?? 'C:\\Windows',
+  ): string {
+    const first = `${systemRoot}\\System32\\WindowsPowerShell\\v1.0\\Modules`;
+    const target = first.toLowerCase();
+    const parts = current
+      .split(';')
+      .map((part) => part.trim())
+      .filter((part) => part !== '' && part.toLowerCase() !== target);
+    return [first, ...parts].join(';');
+  }
+
+  /**
    * 调 PowerShell 执行脚本（stdin 传入载荷）。
    * @param script PowerShell 脚本。
    * @param input 写入 stdin 的文本。
@@ -102,11 +128,17 @@ export class Dpapi {
     if (!Dpapi.available()) {
       throw new Error(`DPAPI 仅在 Windows 可用`);
     }
+    const source = KernelEnv.current();
+    const env: NodeJS.ProcessEnv = {
+      ...source,
+      PSModulePath: Dpapi.modulePathWithWindowsPowerShellFirst(source['PSModulePath'] ?? ''),
+    };
     const result = spawnSync(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],
       {
         input,
+        env,
         encoding: 'utf8',
         windowsHide: true,
         maxBuffer: 8 * 1024 * 1024,

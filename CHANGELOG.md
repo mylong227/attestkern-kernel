@@ -1,3 +1,17 @@
+## 0.1.0-alpha.40 — 2026-11-22（DPAPI 修复 + 真实模型基线）
+
+### Added
+
+- **真实模型长任务基线**：`bench/longtask-model-baseline.json`（deepseek/deepseek-flash，
+  23 任务 k=1）：pass@1 **0.783**（18/23），757,292 tokens，5 个 verify fail；
+  失败拆解与逐任务读数随档落盘，CI/评审可复跑。
+
+### Fixed
+
+- **DPAPI 在 PowerShell 7 终端下解密失败**：`Dpapi.run` 给 `powershell.exe` 5.1 注入的
+  `PSModulePath` 现在把 5.1 内置模块目录提到首位，避免先命中 PS7 不兼容的
+  `Microsoft.PowerShell.Security` 导致 `ConvertTo-SecureString` 无法加载。
+  新增 `dpapiModulePath.test`。
 ## 0.1.0-alpha.39 — 2026-11-22（架构收敛收口）
 
 > 按 2026-11-22 架构评审结论做的一轮**减法**：清死代码、去伪门禁、文本内联、会话状态收口、

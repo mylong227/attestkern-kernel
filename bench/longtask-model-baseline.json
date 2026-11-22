@@ -1,0 +1,664 @@
+{
+  "schema": "omni-long-task-run/v1",
+  "meta": {
+    "generatedAt": "2026-11-22T14:18:50.088Z",
+    "provider": "deepseek",
+    "model": "deepseek-flash",
+    "baseUrl": "https://api.deepseek.com",
+    "tasks": 23,
+    "k": 1,
+    "maxSteps": 40,
+    "timeoutScale": 1,
+    "budgetOverride": null,
+    "pilot": false,
+    "wallMs": 236721,
+    "node": "v24.9.0",
+    "platform": "win32"
+  },
+  "aggregate": {
+    "tasks": 23,
+    "runs": 23,
+    "successes": 18,
+    "passAt1": 0.782608695652174,
+    "passAtK": 0.782608695652174,
+    "passAllK": 0.782608695652174,
+    "tokens": 757292,
+    "tokensPerSolved": 42071.77777777778,
+    "wallMs": 222451
+  },
+  "breakdown": {
+    "runs": 23,
+    "failed": 5,
+    "timedOut": 0,
+    "verifyFailed": 5,
+    "missingFiles": 2,
+    "nonzeroExit": 23
+  },
+  "tasks": [
+    {
+      "id": "api-shim",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 33656,
+        "wallMs": 9303,
+        "tokensPerSolved": 33656
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 7,
+          "tokens": 33656,
+          "wallMs": 9303,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "async-race",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 33437,
+        "wallMs": 5897,
+        "tokensPerSolved": 33437
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 33437,
+          "wallMs": 5897,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "batch-rename",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 31948,
+        "wallMs": 7994,
+        "tokensPerSolved": 31948
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 31948,
+          "wallMs": 7994,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "config-merge",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 31118,
+        "wallMs": 6770,
+        "tokensPerSolved": 31118
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 31118,
+          "wallMs": 6770,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "csv-report",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 37865,
+        "wallMs": 6642,
+        "tokensPerSolved": 37865
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 37865,
+          "wallMs": 6642,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "deep-clone-bug",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 30366,
+        "wallMs": 3342,
+        "tokensPerSolved": 30366
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 4,
+          "tokens": 30366,
+          "wallMs": 3342,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "dep-order",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 0,
+        "passAt1": 0,
+        "passAtK": false,
+        "passAllK": false,
+        "tokens": 30224,
+        "wallMs": 26369,
+        "tokensPerSolved": null
+      },
+      "runs": [
+        {
+          "ok": false,
+          "steps": 5,
+          "tokens": 30224,
+          "wallMs": 26369,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": false,
+          "missingFiles": [],
+          "completedOverBudget": false
+        }
+      ]
+    },
+    {
+      "id": "error-codes",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 33421,
+        "wallMs": 8764,
+        "tokensPerSolved": 33421
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 33421,
+          "wallMs": 8764,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "escape-bug",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 30524,
+        "wallMs": 5155,
+        "tokensPerSolved": 30524
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 4,
+          "tokens": 30524,
+          "wallMs": 5155,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "event-emitter",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 30705,
+        "wallMs": 12262,
+        "tokensPerSolved": 30705
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 30705,
+          "wallMs": 12262,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "feature-flags",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 30369,
+        "wallMs": 6988,
+        "tokensPerSolved": 30369
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 30369,
+          "wallMs": 6988,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "final-audit",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 0,
+        "passAt1": 0,
+        "passAtK": false,
+        "passAllK": false,
+        "tokens": 35906,
+        "wallMs": 7068,
+        "tokensPerSolved": null
+      },
+      "runs": [
+        {
+          "ok": false,
+          "steps": 6,
+          "tokens": 35906,
+          "wallMs": 7068,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": false,
+          "missingFiles": [
+            "out/audit-report.json"
+          ],
+          "completedOverBudget": false
+        }
+      ]
+    },
+    {
+      "id": "ini-config",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 0,
+        "passAt1": 0,
+        "passAtK": false,
+        "passAllK": false,
+        "tokens": 33724,
+        "wallMs": 10859,
+        "tokensPerSolved": null
+      },
+      "runs": [
+        {
+          "ok": false,
+          "steps": 6,
+          "tokens": 33724,
+          "wallMs": 10859,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": false,
+          "missingFiles": [
+            "out/config.json"
+          ],
+          "completedOverBudget": false
+        }
+      ]
+    },
+    {
+      "id": "json-patch",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 37852,
+        "wallMs": 14461,
+        "tokensPerSolved": 37852
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 37852,
+          "wallMs": 14461,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "log-filter-stats",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 0,
+        "passAt1": 0,
+        "passAtK": false,
+        "passAllK": false,
+        "tokens": 30062,
+        "wallMs": 8914,
+        "tokensPerSolved": null
+      },
+      "runs": [
+        {
+          "ok": false,
+          "steps": 4,
+          "tokens": 30062,
+          "wallMs": 8914,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": false,
+          "missingFiles": [],
+          "completedOverBudget": false
+        }
+      ]
+    },
+    {
+      "id": "log-split",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 32552,
+        "wallMs": 7603,
+        "tokensPerSolved": 32552
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 32552,
+          "wallMs": 7603,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "lru-cache",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 33326,
+        "wallMs": 9811,
+        "tokensPerSolved": 33326
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 7,
+          "tokens": 33326,
+          "wallMs": 9811,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "markdown-toc",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 31957,
+        "wallMs": 8922,
+        "tokensPerSolved": 31957
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 31957,
+          "wallMs": 8922,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "migration-chain",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 30484,
+        "wallMs": 9474,
+        "tokensPerSolved": 30484
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 30484,
+          "wallMs": 9474,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "off-by-one",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 37214,
+        "wallMs": 7895,
+        "tokensPerSolved": 37214
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 5,
+          "tokens": 37214,
+          "wallMs": 7895,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "retry-until",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 0,
+        "passAt1": 0,
+        "passAtK": false,
+        "passAllK": false,
+        "tokens": 37406,
+        "wallMs": 8169,
+        "tokensPerSolved": null
+      },
+      "runs": [
+        {
+          "ok": false,
+          "steps": 5,
+          "tokens": 37406,
+          "wallMs": 8169,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": false,
+          "missingFiles": [],
+          "completedOverBudget": false
+        }
+      ]
+    },
+    {
+      "id": "sort-stability",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 31590,
+        "wallMs": 13034,
+        "tokensPerSolved": 31590
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 31590,
+          "wallMs": 13034,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    },
+    {
+      "id": "template-render",
+      "effectiveMaxTokens": 30000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 31586,
+        "wallMs": 16755,
+        "tokensPerSolved": 31586
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 5,
+          "tokens": 31586,
+          "wallMs": 16755,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "missingFiles": [],
+          "completedOverBudget": true
+        }
+      ]
+    }
+  ]
+}
