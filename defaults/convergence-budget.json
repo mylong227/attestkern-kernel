@@ -3,15 +3,15 @@
   "updatedAt": "2026-11-22",
   "metrics": {
     "src.lines": {
-      "max": 168580,
+      "max": 167898,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {
-      "max": 1236,
+      "max": 1234,
       "note": "源码文件数；与行数一起防「拆文件绕过行数上限」"
     },
     "src.exportClasses": {
-      "max": 828,
+      "max": 826,
       "note": "导出类；防拆分上帝类之后表面积继续膨胀"
     },
     "pkg.subpaths": {
@@ -23,7 +23,7 @@
       "note": "唯一 OMNI_* 名；配置面宽度"
     },
     "config.envSites": {
-      "max": 159,
+      "max": 158,
       "note": "process.env 直读点；「配置统一入口」的反向指标"
     },
     "config.fields": {

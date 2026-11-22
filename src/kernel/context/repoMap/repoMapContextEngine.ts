@@ -63,7 +63,6 @@ import { RepoMapPayload, type RepoMapPayloadPlan } from './repoMapPayload.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
 import type { RecallItem } from '../semanticIndex.ts';
 import { CodeReferenceGraph } from '../codeReferenceGraph.ts';
-import { ExperimentalPaths } from '../experimentalPaths.ts';
 import type { EmbeddingPort } from '../../../contracts/ports/model/embedding.ts';
 import { RecallKnobs } from '../recallKnobs.ts';
 import type { RepoMapContextOptions } from '../../../contracts/ports/context/repoMapContextOptions.ts';
@@ -73,8 +72,6 @@ import { SemanticIndexCache } from '../semanticIndexCache.ts';
 import { HybridRanker, type RankedRepoMap } from '../hybridRanker.ts';
 import { FileReranker } from '../fileReranker.ts';
 import { RepoMapMemo } from './repoMapMemo.ts';
-import { LspCandidateSource, type LspCandidateSourceOptions } from '../lspCandidateSource.ts';
-import type { LspPort } from '../../../contracts/ports/tool/lsp.ts';
 import {
   CacheHitRateCollector,
   type CacheHitStats,
@@ -152,11 +149,6 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
    */
   private readonly memo = new RepoMapMemo((hit) => this.cacheHits.record('RepoMapMemo', hit));
   /**
-   * LSP 候选源（opt-in 第四路，仅 `getRepoMapContextWithLsp` 使用；默认同步 BM25 路径完全不触达）。
-   * 无状态、可复用；其 fail-closed 行为见 {@link LspCandidateSource}。
-   */
-  private readonly lspSource = new LspCandidateSource();
-  /**
    * 语义路 fail-closed 回落的累计次数（0 = 从未回落）。
    *
    * 为什么需要它：`getHybridRepoMapContext` 对嵌入/索引异常**静默**回落纯 BM25（设计如此，绝不拖垮主流程），
@@ -227,16 +219,6 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       plan: RepoMapContextEngine.payloadPlanOf(opts.payloadShape),
     };
     const key = RepoMapContextEngine.memoKey(root, q, knobs);
-    // G19（2026-10-03）：有人开启**实验档**检索路径时如实告警（哪一条 + 本仓实测结论）。
-    // 不是禁止开启，而是不让"已被自己证伪的路径"被静默当成生产能力——本仓最贵的教训是
-    // "叙事跑在验证前面"。清单与证据见 `src/kernel/context/experimentalPaths.ts`（有判据兜底）。
-    if (knobs.layered || opts.graphSignal === true) {
-      const enabled: string[] = [];
-      if (knobs.layered || opts.graphSignal === true) enabled.push('graph-family');
-      for (const line of ExperimentalPaths.warningsFor(enabled)) {
-        log.warn(line, { event: 'experimental_retrieval_path', query: q });
-      }
-    }
     const memoized = this.memo.lookup(key, corpus);
     if (memoized.hit) {
       return memoized.text;
@@ -439,75 +421,6 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       } else {
         log.debug(line, { event: 'semantic_fallback', query: q });
       }
-      return this.getRepoMapContext(root, q, opts);
-    }
-  }
-
-  /**
-   * LSP 增强版 repo-map 上下文（BM25 ∪ LSP 引用/定义扩展，opt-in 第四路）。
-   *
-   * 仅在调用方显式传入有效 `LspPort` 时启用；任意 LSP 扩展异常 → 回落纯 BM25（fail-closed），
-   * 绝不因 LSP 层失败拖垮主流程或丢上下文。默认 repo-map（同步 BM25）路径完全不触达本方法
-   * （见文件头「架构」节：编排门面只暴露能力，是否接线由组合根决定）。
-   * @param root workspace 根路径。
-   * @param q 查询文本。
-   * @param lsp 已配置并可达的 LSP 端口（调用方保证其生命周期）。
-   * @param opts 选项（enabled=false 直接跳过）。
-   * @param lspOptions LSP 候选源旋钮（seed 上限 / 超时）。
-   * @returns 上下文文本，或 null（空查询 / 索引失败 / LSP 回落后仍失败）。
-   */
-  public async getRepoMapContextWithLsp(
-    root: string,
-    q: string,
-    lsp: LspPort,
-    opts: RepoMapContextOptions = {},
-    lspOptions: LspCandidateSourceOptions = {},
-  ): Promise<string | null> {
-    if (opts.enabled === false) {
-      return null;
-    }
-    if (root === '' || q.trim() === '') {
-      return null;
-    }
-    // G8：同 `getHybridRepoMapContext`——冷启动重建分块让出，避免阻塞事件循环。
-    // m122-hybrid-cold-degrade（R21）：同 hybrid 主路——stale-while-revalidate 降档，
-    // 首查不等冷建（内联 6.06s → 降档即时），后台重建建完自动恢复。
-    const corpus = this.corpusCache.get(root);
-    if (corpus === null) {
-      return null;
-    }
-    try {
-      const knobs = new RecallKnobs({ ...opts, ...(opts.fileK === undefined ? { fileK: DEFAULT_FILE_K } : {}) });
-      const { bm25SymIds, bm25FileIds } = this.retrieveLexical(corpus, q);
-      const lspCands = await this.lspSource.candidatesFor(q, lsp, corpus, lspOptions);
-      const ranked = this.ranker.rank({
-        root,
-        corpus,
-        knobs,
-        bm25SymIds: [...bm25SymIds, ...lspCands.symIds],
-        bm25FileIds: [...bm25FileIds, ...lspCands.fileIds],
-        semanticHits: [],
-      });
-      const useRerank = opts.rerank ?? process.env.OMNI_RERANK === '1';
-      const files = useRerank
-        ? this.fileReranker.rerank({
-            corpus,
-            query: q,
-            candidates: ranked.allFiles,
-            fileK: knobs.fileK,
-            ...(knobs.rerankFloor !== undefined ? { floor: knobs.rerankFloor } : {}),
-          }).files
-        : ranked.files;
-      return this.formatContext(
-        { files, allFiles: ranked.allFiles, symbols: ranked.symbols },
-        corpus,
-        q,
-        RepoMapContextEngine.payloadPlanOf(knobs.payloadShape),
-      );
-    } catch (error) {
-      // fail-closed：LSP 扩展失败 → 回落纯 BM25 上下文（与 getHybridRepoMapContext 同口径）。
-      const detail = ErrorMessage.of(error);
-      log.debug(KernelTexts.get('repoMapContextEngine.getRepoMapContextWithLsp.text.1', { arg0: String(detail) }), { event: 'lsp_candidate_fallback', query: q });
       return this.getRepoMapContext(root, q, opts);
     }
   }
