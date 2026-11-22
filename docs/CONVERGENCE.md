@@ -46,8 +46,8 @@
 | - | ---- | ---- | -------- |
 | 1 | 删除死代码与未接线栈 | ✅ 第一波 | `src.*` 预算下降；零入边台账不悬空；跨仓消费的子路径保留 |
 | 2 | 修三条副作用旁路 | ✅ | 长时程验证 / workflow 隔离提交 / `plan_present` 全部过门禁且可取消 |
-| 3 | `Session` 聚合根 | ✅ | `SessionSlotRegistry` 已删除；跨回合状态由 Agent 的 `SessionStateStore` 持有 |
-| 4 | `TurnPolicy` + `Executor` | 🟡 部分 | `TurnRunnerOptions` 6；副作用出口白名单（规则 7）已就位；统一 Executor 类仍待做 |
+| 3 | `Session` 聚合根 | ✅ | `SessionSlotRegistry` 已删除；`SessionStateStore` 存 `Session` 聚合（身份 / 回合计数 / close），LRU 驱逐真正关闭 |
+| 4 | `TurnPolicy` + `Executor` | ✅ 双入口 | `TurnRunnerOptions` 6；工具走 `ToolExecutionGate`，非工具走 `EffectExecutor`；`spawn` 白名单规则 7 |
 | 5 | 配置单源 | 🟡 部分 | env 读取单入口（`process.env` 1 处）；73 个登记名；140 字段已有 7 个只读分区视图；字段总数到 60 仍需产品取舍 |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
 | 7 | 子路径收敛 | 🟡 局部最小 | 258 条（应用消费闭包 + curated，新增 `./contracts` 语义桶）；`consumer:check` 钉 248 条应用导入只降不升；≤10 需应用仓 codemod |

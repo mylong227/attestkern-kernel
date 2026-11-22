@@ -34,7 +34,7 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 | `contracts` → `kernel` / `protocols` 反向依赖：0 | `npm run boundary:check` |
 | 运行时依赖环：0；跨层违规：0 | `npm run arch:check` |
 | 顶层公开符号：60 / 60，且与 golden 快照逐字一致 | `npm run api:check` |
-| `exports` 子路径：257 条（只降不升） | `npm run drift:check`（`pkg.subpaths`） |
+| `exports` 子路径：258 条（只降不升） | `npm run drift:check`（`pkg.subpaths`） |
 | 测试套件：全绿；**规模以 `npm test` 尾部输出为准**（文档不写死用例数） | `npm test` |
 | 打包后独立可用：见 §4 冒烟步骤 | 手工 / 发布前 |
 | 全量门禁：15 道串联，任一红即整体红 | `npm run verify` |
