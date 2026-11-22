@@ -24,6 +24,7 @@ import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import { ModelQueryRewriter } from '../context/modelQueryRewriter.ts';
 import { ModelReranker } from '../context/modelReranker.ts';
 import { ToolResultBudgetMeter } from '../observability/toolResultBudgetMeter.ts';
+import { SessionScopedState } from './session/sessionScopedState.ts';
 
 /** 装配依赖束（Agent 侧协作者单例；`this.*` 的显式形态）。 */
 export interface AgentStepAssemblerDeps {
@@ -77,9 +78,12 @@ export class AgentStepAssembler {
       readonly policySnapshotHash: string;
       readonly effectJournal: EffectJournal | undefined;
       readonly authorizationLedger: AuthorizationLedger | undefined;
+      /** 会话级跨回合状态（缺省自建；直接构造装配的测试形态零行为变更）。 */
+      readonly sessionState?: SessionScopedState | undefined;
     },
   ): TurnRunner {
     const { recorder, cancel, persister, reasoningEffort, policySnapshotHash, effectJournal, authorizationLedger } = turn;
+    const sessionState = turn.sessionState ?? new SessionScopedState();
     // 压缩器先建为局部量：M60 检索供给要共享它的 TokenEstimator（消并行缓存栈，M8-P2 纪律）。
     const compactor = AgentCompactor.build(deps.runtime, deps.calibration);
     // M60 检索供给：配置开启才构造（off ⇒ undefined ⇒ 零行为变更）。归 StepRunnerDeps
@@ -143,8 +147,8 @@ export class AgentStepAssembler {
       sessionId: recorder.sessionId(),
       // M94：回合级预算计量器（spill + trim/snip 统一账目）——每回合新建，随 StepRunner 生命周期回收。
       budgetMeter: new ToolResultBudgetMeter(),
-      // M92：前缀计量器作用域 = runtime 组合根（同进程多 Runtime 隔离；WeakMap 自动回收）。
-      runtimeScope: deps.runtime,
+      // M92：会话级状态由 Agent 的 SessionStateStore 持有（无静态注册表；Agent 间隔离）。
+      sessionState,
       compactor,
       calibrator: deps.calibration,
       // M45 校准自主性观测口 + M47 共形证据源：enabled 时由组合根装配（同一实例）。

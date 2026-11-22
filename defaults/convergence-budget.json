@@ -3,15 +3,15 @@
   "updatedAt": "2026-11-22",
   "metrics": {
     "src.lines": {
-      "max": 168019,
+      "max": 168017,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {
-      "max": 1235,
+      "max": 1236,
       "note": "源码文件数；与行数一起防「拆文件绕过行数上限」"
     },
     "src.exportClasses": {
-      "max": 827,
+      "max": 828,
       "note": "导出类；防拆分上帝类之后表面积继续膨胀"
     },
     "pkg.subpaths": {

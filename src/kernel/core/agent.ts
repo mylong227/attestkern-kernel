@@ -34,6 +34,8 @@ import { CapabilityLedger } from '../security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../security/capflowPolicy.ts';
 import { AgentTurnFinalizer } from './agentTurnFinalizer.ts';
 import { AgentStepAssembler } from './agentStepAssembler.ts';
+import { SessionStateStore } from './session/sessionStateStore.ts';
+import type { SessionScopedState } from './session/sessionScopedState.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
 import { Id } from '../util/id.ts';
@@ -83,6 +85,11 @@ export class Agent implements AgentPort {
   private readonly flags = RuntimeFlags.fromProcess();
   /** 在跑会话运行时（登记 / 取消 / write-behind / 回卷生命周期，按 sessionId 隔离）。 */
   private readonly sessions: AgentSessionRuntime;
+  /**
+   * 会话级跨回合状态（前缀计量 / 工具稳定集）。Agent 实例持有，无进程级静态状态；
+   * Runtime 之间、Agent 之间天然隔离。
+   */
+  private readonly sessionStates = new SessionStateStore();
   /** 回合中 steering 队列（A8）：只入队，TurnRunner 在步边界消费。 */
   public readonly steering = new SteeringQueue();
   /**
@@ -568,6 +575,7 @@ export class Agent implements AgentPort {
       opened = this.sessions.open(input.sessionId, input.recorder, input.eventLog);
       // 信息保全：本回合的历史文档不参与检索索引淘汰（会话结束才释放）。
       this.runtime.retrieval.retainSession?.(input.sessionId);
+      const sessionState = this.sessionStates.of(input.sessionId);
       runner = this.buildTurnRunner(
         input.recorder,
         opened.entry.cancel,
@@ -576,6 +584,7 @@ export class Agent implements AgentPort {
         input.policySnapshotHash,
         input.effectJournal,
         input.authorizationLedger,
+        sessionState,
       );
       opened.bindRunner(runner);
       outcome = await runner.run({
@@ -688,6 +697,7 @@ export class Agent implements AgentPort {
    * @param policySnapshotHash 本会话策略快照哈希（审计决策记录绑定用）。
    * @param effectJournal 效果日志（崩溃恢复对账；未启用时 undefined）。
    * @param authorizationLedger 单次授权台账（AAT §6.4；未启用时 undefined）。
+   * @param sessionState 会话级跨回合状态（前缀计量 / 工具稳定集）。
    * @returns 装配好的 TurnRunner，负责驱动 step 循环直到任务完成或熔断。
    */
   private buildTurnRunner(
@@ -698,6 +708,7 @@ export class Agent implements AgentPort {
     policySnapshotHash: string,
     effectJournal: EffectJournal | undefined,
     authorizationLedger: AuthorizationLedger | undefined,
+    sessionState: SessionScopedState,
   ): TurnRunner {
     return AgentStepAssembler.assemble(
       {
@@ -712,7 +723,16 @@ export class Agent implements AgentPort {
         longHorizon: this.longHorizon,
         steering: this.steering,
       },
-      { recorder, cancel, persister, reasoningEffort, policySnapshotHash, effectJournal, authorizationLedger },
+      {
+        recorder,
+        cancel,
+        persister,
+        reasoningEffort,
+        policySnapshotHash,
+        effectJournal,
+        authorizationLedger,
+        sessionState,
+      },
     );
   }
 }

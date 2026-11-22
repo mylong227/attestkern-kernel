@@ -4,7 +4,7 @@ import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import { ContextAssembler } from '../context/contextAssembler.ts';
 import { ContextShapers } from '../context/contextShapers.ts';
 import { ContextPrefixMeter } from '../context/contextPrefixMeter.ts';
-import { SessionSlotRegistry } from './sessionSlotRegistry.ts';
+import { SessionScopedState } from './session/sessionScopedState.ts';
 import { RepoMapInjector } from '../context/repoMapInjector.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import { TaskQueryDeriver } from '../context/taskQueryDeriver.ts';
@@ -33,8 +33,6 @@ import { ArrayAt } from '../util/arrayAt.ts';
 export class StepContextBuilder {
   /** 工具 schema 的软 token 预算（超出时非恒可见工具降为 deferred，可经 tool_search 找回）。 */
   private static readonly TOOL_SCHEMA_BUDGET_TOKENS = 12_000;
-  /** 无 runtimeScope 时的共享计量器桶（直接构造 StepRunner 的测试装配）。 */
-  private static readonly DEFAULT_SCOPE: object = {};
   /** 消息投影器：把事件日志按角色投影为模型消息列表（注入额外 system 片段）。 */
   private readonly assembler: ContextAssembler;
   /**
@@ -44,7 +42,7 @@ export class StepContextBuilder {
   private compactionState: CompactionState | undefined;
   /** 是否已尝试从事件日志恢复压缩游标（懒恢复，只做一次）。 */
   private stateRestored = false;
-  /** 相邻请求前缀复用率测量器（M92 起会话级：跨回合复用同一实例，见 `SessionSlotRegistry`）。 */
+  /** 相邻请求前缀复用率测量器（会话级：由 `SessionScopedState` 提供，跨回合复用同一实例）。 */
   private readonly prefixMeter: ContextPrefixMeter;
   /** 稳定可见序槽位（M93 `monotonic` 模式：跨回合只增的工具暴露状态；plan/off 模式不消费）。 */
   private readonly toolPlanState: { orderedVisible: string[] };
@@ -67,23 +65,11 @@ export class StepContextBuilder {
    *   workspaceRoot / repoMapEnabled / embedding / projectInstructionsEnabled）。
    */
   public constructor(private readonly deps: StepRunnerDeps) {
-    // M92/M93：跨回合状态按 (runtime 作用域, sessionId) 驻留（`SessionSlotRegistry`）——
-    // 「相邻请求」口径与稳定可见集才真正覆盖 provider 缓存的主要命中面（跨回合）。
-    // 旧实现每回合新建 ⇒ 每回合首请求无基准、可见集每回合重算（探针实测证据）。
-    // 二轮 review：WeakMap 作用域键隔离同进程多 Runtime；缺省共享桶容纳直接构造的测试装配。
-    const scope = deps.runtimeScope ?? StepContextBuilder.DEFAULT_SCOPE;
-    this.prefixMeter = SessionSlotRegistry.slotOf(
-      scope,
-      deps.sessionId,
-      SessionSlotRegistry.SLOT_PREFIX_METER,
-      () => new ContextPrefixMeter(),
-    );
-    this.toolPlanState = SessionSlotRegistry.slotOf(
-      scope,
-      deps.sessionId,
-      SessionSlotRegistry.SLOT_TOOL_PLAN,
-      () => ({ orderedVisible: [] as string[] }),
-    );
+    // 跨回合状态由 Agent 的 `SessionStateStore` 持有（无静态注册表、无 WeakMap）；
+    // 直接构造 StepRunner 的测试装配缺省自建，等价于单回合。
+    const sessionState = deps.sessionState ?? new SessionScopedState();
+    this.prefixMeter = sessionState.prefixMeter;
+    this.toolPlanState = sessionState.toolPlan;
     this.assembler = new ContextAssembler(
       deps.fragments,
       deps.attachmentRoot,

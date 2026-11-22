@@ -16,6 +16,7 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts';
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
+import { SessionStateStore } from '../../src/kernel/core/session/sessionStateStore.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ToolCall, ToolDefinition, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
 
@@ -135,7 +136,7 @@ class CatalogTools implements ToolPort {
 test('m93-monotonic: 端到端乒乓——跨回合只增不反转，集合稳定后字节不变', async () => {
   process.env[ENV_KEY] = 'monotonic';
   process.env.OMNI_REPO_MAP = '0';
-  const scope: object = { scope: 'm93-e2e' };
+  const sessionStates = new SessionStateStore();
   const SESSION = 's-m93-pingpong';
   /** 每回合首个主请求收到的工具名序列（主循环节拍：工具步 → 文本步收敛）。 */
   const captured: string[][] = [];
@@ -164,7 +165,7 @@ test('m93-monotonic: 端到端乒乓——跨回合只增不反转，集合稳�
       repoMapContext: new RepoMapContextEngine(),
       recorder,
       sessionId: SESSION,
-      runtimeScope: scope,
+      sessionState: sessionStates.of(SESSION),
     });
     await runner.run({ sessionId: SESSION, workspaceRoot: process.cwd() });
   };

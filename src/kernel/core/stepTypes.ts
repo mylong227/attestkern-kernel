@@ -31,6 +31,7 @@ import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdent
 import type { EffectJournal } from './effectJournal.ts';
 import type { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
 import type { ToolResultBudgetMeter } from '../observability/toolResultBudgetMeter.ts';
+import type { SessionScopedState } from './session/sessionScopedState.ts';
 
 /**
  * 单步运行依赖（全部来自端口）。
@@ -60,10 +61,10 @@ export interface StepRunnerDeps {
   /** 会话 id（透传给门禁与工具上下文）。 */
   readonly sessionId: string;
   /**
-   * 前缀计量器作用域（M92，可选）：runtime 组合根对象——同进程多 Runtime 实例的计量器
-   * 互相隔离（WeakMap 外层键）。缺省归入共享桶（直接构造 StepRunner 的测试装配）。
+   * 会话级跨回合状态（M92/M93）：由 Agent 的 `SessionStateStore` 按 sessionId 提供。
+   * 缺省（直接构造 StepRunner 的测试装配）⇒ 本实例自建，行为等价于单回合。
    */
-  readonly runtimeScope?: object | undefined;
+  readonly sessionState?: SessionScopedState | undefined;
   /** 上下文压缩器（可选）：超预算时折叠较早历史。 */
   readonly compactor?: ContextCompactor | undefined;
   /**
