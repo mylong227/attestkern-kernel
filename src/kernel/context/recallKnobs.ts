@@ -12,6 +12,7 @@
  */
 
 import type { RepoMapContextOptions } from '../../contracts/ports/context/repoMapContextOptions.ts';
+import { ContextEnv } from './contextEnv.ts';
 
 /** 原 RepoMapContextOptions 声明已搬入 ports/context（G25 收尾）；此处桶再导出保持公共 API 面不变。 */
 export type { RepoMapContextOptions } from '../../contracts/ports/context/repoMapContextOptions.ts';
@@ -48,44 +49,24 @@ export class RecallKnobs {
   /**
    * 解析并冻结全部旋钮（三级：opts > env > 默认）。
    * @param opts 调用方显式选项（优先级最高）；缺省用 env / 默认。
+   * @param env 环境旋钮快照（缺省读进程环境；组合根可显式传入以复用一次解析）。
    */
-  public constructor(opts: RepoMapContextOptions = {}) {
+  public constructor(opts: RepoMapContextOptions = {}, env: ContextEnv = ContextEnv.fromProcess()) {
     // 预算默认 20（2026-09-17 两轮决策：10→14→20）。第二轮扩档由梯度投送「买单」，见 fileK 的 JSDoc。
     this.fileK = opts.fileK ?? 20;
     this.symK = opts.symK ?? 24;
-    this.rrfK = this.numeric(opts.rrfK, process.env.OMNI_RRF_K, 60, 1);
-    this.semWeight = this.numeric(opts.semWeight, process.env.OMNI_SEM_WEIGHT, 1, 0);
-    this.bm25Floor = this.numeric(opts.bm25Floor, process.env.OMNI_BM25_FLOOR, 0, 0);
-    this.mergeSymbols = opts.mergeSymbols ?? process.env.OMNI_MERGE_SYMBOLS !== '0';
-    this.chunkRecall = opts.chunkRecall ?? process.env.OMNI_CHUNK_RECALL === '1';
-    this.fullFileDoc = opts.fullFileDoc ?? process.env.OMNI_FULL_FILE_DOC === '1';
-    this.docMode = opts.docMode ?? (process.env.OMNI_DOC_MODE === 'id' ? 'id' : 'snip');
-    this.graphSignal = opts.graphSignal ?? process.env.OMNI_GRAPH_SIGNAL === '1';
-    this.graphWeight = this.numeric(opts.graphWeight, process.env.OMNI_GRAPH_WEIGHT, 1, 0);
+    this.rrfK = opts.rrfK ?? env.rrfK;
+    this.semWeight = opts.semWeight ?? env.semWeight;
+    this.bm25Floor = opts.bm25Floor ?? env.bm25Floor;
+    this.mergeSymbols = opts.mergeSymbols ?? env.mergeSymbols;
+    this.chunkRecall = opts.chunkRecall ?? env.chunkRecall;
+    this.fullFileDoc = opts.fullFileDoc ?? env.fullFileDoc;
+    this.docMode = opts.docMode ?? env.docMode;
+    this.graphSignal = opts.graphSignal ?? env.graphSignal;
+    this.graphWeight = opts.graphWeight ?? env.graphWeight;
     // 载荷投送默认 tiered（梯度）；env OMNI_PAYLOAD=full 全局回退到历史全大纲口径。
-    this.payloadShape =
-      opts.payloadShape ?? (process.env.OMNI_PAYLOAD === 'full' ? 'full' : 'tiered');
+    this.payloadShape = opts.payloadShape ?? env.payload;
     // 重排地板：显式给出才生效（缺省不设地板，见字段 JSDoc）。
     this.rerankFloor = opts.rerankFloor;
-  }
-
-  /**
-   * 数值旋钮解析：opts > env > 默认；非法值（空串 / NaN / 小于下界）回落默认。
-   * 注意 0 是合法取值（如 semWeight=0），故不能用 `||` 兜底。
-   * @param optsVal 调用方显式值（可为 undefined）。
-   * @param envVal 环境变量原始字符串（可为 undefined）。
-   * @param dflt 默认值。
-   * @param min 允许的最小值（含）。
-   * @returns 解析后的有限数值，或 dflt。
-   */
-  private numeric(
-    optsVal: number | undefined,
-    envVal: string | undefined,
-    dflt: number,
-    min: number,
-  ): number {
-    const fromEnv = envVal !== undefined && envVal.trim() !== '' ? Number(envVal) : Number.NaN;
-    const raw = optsVal ?? fromEnv;
-    return Number.isFinite(raw) && raw >= min ? raw : dflt;
   }
 }

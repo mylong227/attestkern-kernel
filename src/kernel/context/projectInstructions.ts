@@ -1,4 +1,5 @@
 import { readFile, stat } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { OmniHome } from '../util/omniHome.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
@@ -76,7 +77,7 @@ export class ProjectInstructions {
   }
 
   /**
-   * 取 `home` 目录：优先显式参数，其次环境变量，最后 os.homedir()。
+   * 取 `home` 目录：优先显式参数，其次系统用户目录（`os.homedir()`）。
    * @param {string | undefined} explicit - explicit
    * @returns {string | undefined} - result
    */
@@ -84,8 +85,8 @@ export class ProjectInstructions {
     if (explicit !== undefined && explicit !== '') {
       return explicit;
     }
-    const fromEnv = process.env['HOME'] ?? process.env['USERPROFILE'];
-    return fromEnv !== undefined && fromEnv !== '' ? fromEnv : undefined;
+    const home = homedir();
+    return home !== '' ? home : undefined;
   }
 
   /**

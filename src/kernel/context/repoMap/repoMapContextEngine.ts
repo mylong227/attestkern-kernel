@@ -59,6 +59,7 @@
 
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { ContextEngine, type IndexedCorpus } from '../contextEngine.ts';
+import { ContextEnv } from '../contextEnv.ts';
 import { RepoMapPayload, type RepoMapPayloadPlan } from './repoMapPayload.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
 import type { RecallItem } from '../semanticIndex.ts';
@@ -122,6 +123,15 @@ interface ResolvedRepoMapKnobs {
  * 并把「语料缓存驱逐」与「语义缓存失效」通过回调解耦地连起来。进程级共享单例见文件底部。
  */
 export class RepoMapContextEngine implements RepoMapContextEnginePort {
+  /** 环境旋钮快照（一次解析；组合根可注入，避免每查询读 process.env）。 */
+  private readonly env: ContextEnv;
+
+  /**
+   * @param env 检索环境旋钮（缺省读进程环境；组合根可复用同一快照）。
+   */
+  public constructor(env: ContextEnv = ContextEnv.fromProcess()) {
+    this.env = env;
+  }
   /**
    * 缓存命中率聚合器（2026-10-02 补齐：此前全仓 20 处缓存仅 prompt cache 一处有度量）。
    * **必须先于**下面三个缓存字段声明——TS 字段按声明顺序初始化，它们的 `onSample` 闭包引用本字段。
@@ -177,10 +187,10 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
    * @param shape 调用方显式形态；缺省时读 env `OMNI_PAYLOAD`（`full` 才回退）
    * @returns 档位计划；`null` 表示历史全大纲口径（逐字复现）
    */
-  private static payloadPlanOf(
+  private payloadPlanOf(
     shape: 'full' | 'tiered' | 'degrade' | undefined,
   ): RepoMapPayloadPlan | null {
-    const resolved = shape ?? (process.env.OMNI_PAYLOAD === 'full' ? 'full' : 'tiered');
+    const resolved = shape ?? this.env.payload;
     if (resolved === 'full') return null;
     return resolved === 'degrade' ? RepoMapPayload.DEGRADE_PLAN : RepoMapPayload.DEFAULT_PLAN;
   }
@@ -214,9 +224,9 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       layered: opts.layered === true,
       fileK: opts.fileK ?? DEFAULT_FILE_K,
       symK: opts.symK ?? 24,
-      rerank: opts.rerank ?? process.env.OMNI_RERANK === '1',
-      prf: opts.prf ?? process.env.OMNI_RM3 === '1',
-      plan: RepoMapContextEngine.payloadPlanOf(opts.payloadShape),
+      rerank: opts.rerank ?? this.env.rerank,
+      prf: opts.prf ?? this.env.prf,
+      plan: this.payloadPlanOf(opts.payloadShape),
     };
     const key = RepoMapContextEngine.memoKey(root, q, knobs);
     const memoized = this.memo.lookup(key, corpus);
@@ -369,7 +379,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       // 2026-11-12 审计 P2（M53）：fileK 单一真源——hybrid/LSP 路径此前经 RecallKnobs
       // 默认 20，纯 BM25 路径用实测默认 30（K20→K30 13胜0负 p=0.0002）：开语义召回
       // 静默把文件预算降回 20。显式传同一默认，测得决策两条通路同享。
-      const knobs = new RecallKnobs({ ...opts, ...(opts.fileK === undefined ? { fileK: DEFAULT_FILE_K } : {}) });
+      const knobs = new RecallKnobs({ ...opts, ...(opts.fileK === undefined ? { fileK: DEFAULT_FILE_K } : {}) }, this.env);
       const idx = await this.semanticCache.get(root, corpus, embedding, knobs);
       const { bm25SymIds, bm25FileIds } = this.retrieveLexical(corpus, q);
       const semanticHits = await idx.search(q, SEMANTIC_CANDIDATES);
@@ -389,7 +399,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       // 注意候选池必须用 `ranked.allFiles`（**未截断**的完整融合排名），而不是 `ranked.files`：
       // 重排只能在入池候选里换位，池子先截到 fileK 会让重排无余地（实测该口径差 9.1pp）。
       // 开启：`opts.rerank = true` 或 env `OMNI_RERANK=1`（与纯 BM25 路径同一解析口径；默认关）。
-      const useRerank = opts.rerank ?? process.env.OMNI_RERANK === '1';
+      const useRerank = opts.rerank ?? this.env.rerank;
       const files = useRerank
         ? this.fileReranker.rerank({
             corpus,
@@ -405,7 +415,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
         { files, allFiles: ranked.allFiles, symbols: ranked.symbols },
         corpus,
         q,
-        RepoMapContextEngine.payloadPlanOf(knobs.payloadShape),
+        this.payloadPlanOf(knobs.payloadShape),
       );
     } catch (error) {
       // fail-closed：语义层失败 → 回落纯 BM25 上下文。
