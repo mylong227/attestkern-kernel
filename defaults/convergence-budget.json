@@ -3,7 +3,7 @@
   "updatedAt": "2026-11-22",
   "metrics": {
     "src.lines": {
-      "max": 167587,
+      "max": 167550,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {
@@ -19,11 +19,11 @@
       "note": "exports 子路径；这才是真实 API 面，不是 60 顶层符号的故事"
     },
     "config.envNames": {
-      "max": 86,
+      "max": 73,
       "note": "唯一 OMNI_* 名；配置面宽度"
     },
     "config.envSites": {
-      "max": 144,
+      "max": 140,
       "note": "process.env 直读点；「配置统一入口」的反向指标"
     },
     "config.fields": {
@@ -39,7 +39,7 @@
       "note": "读源码文本作断言的测试文件；lint 与测试的分界（目标 0）"
     },
     "docs.bytes": {
-      "max": 93161,
+      "max": 93150,
       "note": "活文档体积；会随代码变化的数字不写进文档"
     },
     "scripts.lines": {

@@ -11,7 +11,7 @@
  *    （`FileReranker`：符号名 IDF 加权覆盖率 + 第一段倒数秩）。**2026-09-17 起默认开；
  *    2026-09-25 起默认回关（opt-in）**——51 条新查询经第二方复核修正后，`evals/rerank-ab.mjs`
  *    改接全量 84 条复跑，基准档 CI 下界 −1.59pp ⇒ 两关未过（见模块头「第三轮」）。
- *    开启：`opts.rerank = true` 或 env `OMNI_RERANK=1`。
+ *    开启：`opts.rerank = true` 或 `opts.rerank=true`。
  *    **同日混合（语义）路径也接上了第二段**：旧注释曾写「语义路需嵌入模型，离线无法度量，
  *    按『不报未测数字』纪律留给可测时再定」。模型通道打通后实测：纯混合 **75.8%** →
  *    混合+精排 **81.8%**（33 条对抗锚点，2 条捞回 / 0 条丢失），注入 token 反降 16.8%。
@@ -32,7 +32,7 @@
  *    20 个文件的注入压到 **1496 token（−69.4%）**——**比原来的 K=14 全大纲（3703）还少 59.6%**，
  *    而命中率由 69.7% 升到 **75.8% [60.6, 87.9]**。即「扩覆盖」与「降成本」同时达成。
  *  - **构造性保证**：梯度投送**不改变文件集合**（33/33 查询逐字相同），故 `hitRate@K` 必然不降；
- *    它改变的是注入的**字面信息量**。回退：`opts.payloadShape='full'` 或 env `OMNI_PAYLOAD=full`。
+ *    它改变的是注入的**字面信息量**。回退：`opts.payloadShape='full'` 或 `opts.payloadShape='full'`。
  *  - **口径边界（诚实登记）**：75.8% 是**对抗口径**——那批查询刻意避开锚点字面词。
  *    同批锚点在**自然口径**（用户直接说出符号名）下命中率 **97% [90.9, 100]**（`evals/spider-final-ab.mjs`），
  *    即生产现实下检索已近饱和；对抗口径的剩余差距主体是**语义鸿沟**，无第三方依赖手段已系统性证伪（见
@@ -128,7 +128,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
   /**
    * @param env 检索环境旋钮（缺省读进程环境；组合根可复用同一快照）。
    */
-  public constructor(env: ContextEnv = ContextEnv.fromProcess()) {
+  public constructor(env: ContextEnv = ContextEnv.defaults()) {
     this.env = env;
   }
   /**
@@ -183,7 +183,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
 
   /**
    * 解析载荷档位计划（三级：opts > env > 默认 tiered）。
-   * @param shape 调用方显式形态；缺省时读 env `OMNI_PAYLOAD`（`full` 才回退）
+   * @param shape 调用方显式形态；缺省时读 `opts.payloadShape`（`full` 才回退）
    * @returns 档位计划；`null` 表示历史全大纲口径（逐字复现）
    */
   private payloadPlanOf(
@@ -218,7 +218,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       return null;
     }
     // 生效旋钮先解析成局部量（含 env 覆盖），再用它们构造 memo 键——
-    // 这样 env（OMNI_RERANK / OMNI_RM3 / OMNI_PAYLOAD）在运行期变化也不会命中旧键的缓存。
+    // 这样 显式 opts在运行期变化也不会命中旧键的缓存。
     const knobs: ResolvedRepoMapKnobs = {
       layered: opts.layered === true,
       fileK: opts.fileK ?? DEFAULT_FILE_K,
@@ -285,14 +285,14 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
         //   · fileK=10（旧默认）：26.9%→33.2% 召回，CI95 [−0.45, 14.74]pp 下界跨 0 ⇒ 未过阈值；
         //   · fileK=14（新默认）：33 条对抗锚点查询命中率 51.5%→69.7%，CI95 [54.5, 84.8] 下界超基线 ⇒ 两关全过。
         // 即：此前不翻默认不是「重排器不行」，而是**预算太浅让重排施展不开**（rerank-ab 报告结论）。
-        // 关闭/开启：`opts.rerank` 显式值优先；env `OMNI_RERANK=1` 显式开（用 === '1' 而非 !== '0'：
+        // 关闭/开启：`opts.rerank` 显式值优先；`opts.rerank=true` 显式开（用 === '1' 而非 !== '0'：
         // 2026-09-25 复核后全量复跑未过两关 ⇒ 默认回关，见模块头「第三轮」）。
         rerank: knobs.rerank,
         // 伪相关反馈（PRF / RM3 风格查询扩展）：**默认关（opt-in）**——突破纯词法召回天花板。
         // 实测（`evals/recall-precision.mjs`，33 条锚点查询）fileK=5/10 档提升准确度 +0.9~4.3pp、
         // 召回 +2.8~7.9pp、命中率持平；仅 fileK=14 命中率略降。命中率未过两关阈值、K=14 略回退 ⇒ 不翻默认。
         // 与 P5 预算降档（fileK=5）天然互补：降档后 token 更紧，PRF 精度/召回增益最显著。
-        // 开启：`opts.prf = true` 或 env `OMNI_RM3=1`；显式 `false` / `OMNI_RM3=0` 关闭（?? 非 ||）。
+        // 开启：`opts.prf = true` （显式 `false` 可关闭，`??` 非 `||`）。
         prf: knobs.prf,
       });
       // 载荷投送（RepoMapPayload）：命中哪些文件由**排序**决定，注入多少字由**呈现**决定。
@@ -397,7 +397,7 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       //   且注入 token 更低（1191 vs 1431，−16.8%）。
       // 注意候选池必须用 `ranked.allFiles`（**未截断**的完整融合排名），而不是 `ranked.files`：
       // 重排只能在入池候选里换位，池子先截到 fileK 会让重排无余地（实测该口径差 9.1pp）。
-      // 开启：`opts.rerank = true` 或 env `OMNI_RERANK=1`（与纯 BM25 路径同一解析口径；默认关）。
+      // 开启：`opts.rerank = true` 或 `opts.rerank=true`（与纯 BM25 路径同一解析口径；默认关）。
       const useRerank = opts.rerank ?? this.env.rerank;
       const files = useRerank
         ? this.fileReranker.rerank({

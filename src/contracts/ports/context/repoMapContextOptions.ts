@@ -25,7 +25,7 @@ export interface RepoMapContextOptions {
    *    tiered 下 fileK 5→10 的 token 只差 34，而命中率差 18.1pp。
    *  - `'full'`：历史口径（全量符号大纲），零行为变更回退。
    *
-   * env `OMNI_PAYLOAD=full` 全局回退。诚实边界：本档降低的是**注入字面信息量**，
+   * `opts.payloadShape='full'` 全局回退。诚实边界：本档降低的是**注入字面信息量**，
    * 下游任务完成率是否同步不变**待 P6 端到端基准验证**，本仓库不对此作承诺。
    */
   readonly payloadShape?: 'full' | 'tiered' | 'degrade';
@@ -34,7 +34,7 @@ export interface RepoMapContextOptions {
   /**
    * RRF 融合常数 k（默认 60）。越小排名越「尖锐」——头部命中权重越高。
    * 实测 k=20/40/60 之间结果几乎无差异（语义路质量才是主因），保留旋钮以备换模型后重调。
-   * env OMNI_RRF_K 覆盖。
+   * `opts.rrfK` 覆盖。
    */
   readonly rrfK?: number;
   /**
@@ -42,48 +42,48 @@ export interface RepoMapContextOptions {
    * 历史教训：曾据小样本把它调到 0.5，误判「语义噪声稀释 BM25」；真病根是文件语义文档只取正文
    * 前 600 字符（≈import 样板）。把符号名加进文档后天花板由 44.6% 升到 50.7%，此时 33 条查询扫描
    * 显示 **w=1.0 → +7.7pp，w=0.5 仅 +2.3pp**——降权是在给坏表示打补丁，表示修好后等权即最优。
-   * env OMNI_SEM_WEIGHT 覆盖。
+   * `opts.semWeight` 覆盖。
    */
   readonly semWeight?: number;
   /**
    * BM25 保护位：融合后强制保留 BM25 自己的前 N 个文件（默认 0 = 关闭）。
    * 只钉 BM25 **头部**命中，救不了中段命中；要完全消除需 floor=fileK（退化为纯 BM25）。
-   * 属可选风险封顶，非万能。env OMNI_BM25_FLOOR 覆盖。
+   * 属可选风险封顶，非万能。`opts.bm25Floor` 覆盖。
    */
   readonly bm25Floor?: number;
   /**
    * 符号→文件融合：把语义命中的**符号**映射回其所属文件，并入文件排名。
    * 默认 true（实测净增益 +5pp：33 条查询 ↑10 / ↓2 / =21；符号命中经 RRF 双重加权把共指文件顶进 Top-K）。
-   * 可用 opts.mergeSymbols=false 或 env OMNI_MERGE_SYMBOLS=0 关闭。
+   * 可用 opts.mergeSymbols=false 或 `opts.mergeSymbols=false` 关闭。
    */
   readonly mergeSymbols?: boolean;
   /**
    * 分块语义检索（表示层破天花板的核心一刀）：把每个符号的**函数体**切成独立 chunk 作为额外语义路。
-   * 默认 **false（关）**；env OMNI_CHUNK_RECALL=1 或 opts.chunkRecall=true 可开。
+   * 默认 **false（关）**；`opts.chunkRecall=true` 或 opts.chunkRecall=true 可开。
    * 消融证明它对召回是噪声（minilm +0.2pp）/ 有害（e5-large −0.8pp），却使构建耗时约 3–4 倍，属纯延迟税。
    */
   readonly chunkRecall?: boolean;
   /**
    * 全文文件文档（实验 1：Late Chunking 表示层破天花板）。把文件语义文档换成「路径 + 全文」。
    * 需配合长上下文代码嵌入模型（如 jina 8K）才有效——minilm(256 ctx) 喂全文会被静默截断反更差。
-   * 默认 **false**；env OMNI_FULL_FILE_DOC=1 或 opts.fullFileDoc=true 可开。
+   * 默认 **false**；`opts.fullFileDoc=true` 或 opts.fullFileDoc=true 可开。
    */
   readonly fullFileDoc?: boolean;
   /**
    * 文件文档表示模式（实验 1b：浓缩身份 vs 原始代码噪声）。
    * - 'snip'（GetRepoMapContext 历史默认）：rel + 符号名 + 前 600 字符原始代码。
    * - 'id'：rel + 符号名 + 各符号签名（浓缩「这个文件定义什么」身份，丢弃原始代码噪声）。
-   * env OMNI_DOC_MODE=id 或 opts.docMode='id' 切换。
+   * `opts.docMode='id'` 或 opts.docMode='id' 切换。
    */
   readonly docMode?: 'snip' | 'id';
   /**
    * P5 图/结构信号第四路：以查询命中符号为 seed，沿稀疏引用图扩散 1 跳，按文件中心性排成第四路。
-   * 默认 **false（关）**；env OMNI_GRAPH_SIGNAL=1 可开。保留为实验旋钮，不作默认/不作破天花板杠杆。
+   * 默认 **false（关）**；`opts.graphSignal=true` 可开。保留为实验旋钮，不作默认/不作破天花板杠杆。
    * 受控消融（2026-09-05）：单跳易查询 +0.5pp 微弱正，多跳难查询 **−2.6pp 净负**（↓6/↑3/=11），
    * 且出现 40pp 重挫实例。本地词法引用图 ≠ GraphRAG 真知识图谱，多跳增益假设证伪。
    */
   readonly graphSignal?: boolean;
-  /** P5 第四路在 RRF 中的权重（BM25 路恒为 1，语义路 semWeight）。默认 **1.0**；env OMNI_GRAPH_WEIGHT 覆盖。 */
+  /** P5 第四路在 RRF 中的权重（BM25 路恒为 1，语义路 semWeight）。默认 **1.0**；`opts.graphWeight` 覆盖。 */
   readonly graphWeight?: number;
   /**
    * E4 深化：层化图软融合（第三路，非替换 BM25）。把层化图扩散分并入 fileScore 的 max，
@@ -101,7 +101,7 @@ export interface RepoMapContextOptions {
    * 历史（2026-09-17 起默认开的依据）：33 条对抗锚点查询命中率 51.5%（K=10 无精排）→
    * 54.5%（K=10+精排）→ **69.7%（K=14+精排）**，bootstrap 95% CI **[54.5, 84.8]**，两关全过；
    * 扩评测集后全量口径未能复现该稳健性，故回关。
-   * 开启：`opts.rerank = true` 或 env `OMNI_RERANK=1`（用 `??` 传递，false 是合法显式值）。
+   * 开启：`opts.rerank = true` 或 `opts.rerank=true`（用 `??` 传递，false 是合法显式值）。
    * 报告：`evals/rerank-ab.report.json`、`evals/spider-pool-ab.report.json`。
    */
   readonly rerank?: boolean;
@@ -121,7 +121,7 @@ export interface RepoMapContextOptions {
    * 实测（`evals/recall-precision.mjs`，33 条锚点查询，真实 `src/` 语料）在 fileK=5/10
    * 档提升**准确度(precision)** +0.9~4.3pp、**召回** +2.8~7.9pp，命中率(hitRate)持平；
    * 仅 fileK=14（非默认判定档）命中率略降（60.6%→54.5%）。因命中率未过两关阈值、且
-   * K=14 略回退，按本仓库纪律**不翻默认**；开启：`opts.prf = true` 或 env `OMNI_RM3=1`。
+   * K=14 略回退，按本仓库纪律**不翻默认**；开启：`opts.prf = true` 或 `opts.prf=true`。
    * 与 P5 预算降档（fileK=5）天然互补：降档后 token 更紧，PRF 的精度/召回增益最显著。
    */
   readonly prf?: boolean;

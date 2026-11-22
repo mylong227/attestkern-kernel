@@ -51,7 +51,7 @@ export class RecallKnobs {
    * @param opts 调用方显式选项（优先级最高）；缺省用 env / 默认。
    * @param env 环境旋钮快照（缺省读进程环境；组合根可显式传入以复用一次解析）。
    */
-  public constructor(opts: RepoMapContextOptions = {}, env: ContextEnv = ContextEnv.fromProcess()) {
+  public constructor(opts: RepoMapContextOptions = {}, env: ContextEnv = ContextEnv.defaults()) {
     // 预算默认 20（2026-09-17 两轮决策：10→14→20）。第二轮扩档由梯度投送「买单」，见 fileK 的 JSDoc。
     this.fileK = opts.fileK ?? 20;
     this.symK = opts.symK ?? 24;
@@ -64,7 +64,7 @@ export class RecallKnobs {
     this.docMode = opts.docMode ?? env.docMode;
     this.graphSignal = opts.graphSignal ?? env.graphSignal;
     this.graphWeight = opts.graphWeight ?? env.graphWeight;
-    // 载荷投送默认 tiered（梯度）；env OMNI_PAYLOAD=full 全局回退到历史全大纲口径。
+    // 载荷投送默认 tiered（梯度）；`opts.payloadShape='full'` 全局回退到历史全大纲口径。
     this.payloadShape = opts.payloadShape ?? env.payload;
     // 重排地板：显式给出才生效（缺省不设地板，见字段 JSDoc）。
     this.rerankFloor = opts.rerankFloor;

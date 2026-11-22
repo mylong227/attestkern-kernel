@@ -68,7 +68,7 @@ curl -sN "http://127.0.0.1:<port>/api/sessions/<id>/events?token=<t>&from=0"
 | 回执链坏/丢钥 | 启动抛 `SIGNATURE_INVALID@seq`/`CHAIN_BREAK@seq`，或「有签名历史但密钥缺失」 | 别删档；用 `trust.json` 离线复核；丢钥只能换 `issuerId` 重建 |
 | 存储 ENOSPC | `session.persist.failed` warn、`append` 回退全量 | 先 `MaintenanceRunner.run({dryRun:true})`；扩盘或 `OMNI_HOME` 搬盘 |
 | 工作台端口占用 | `listen` 抛 EADDRINUSE，装配失败并回收 | 用 `port: 0`，读 `capabilities().workbench.url` |
-| MCP 连接失败 | 启动不抛；`bridge.results()` 带 error，`mcp.tools` 偏少 | 核对 `command`/`url` 二选一、`env` 仅 stdio、`OMNI_MCP_ALLOW` |
+| MCP 连接失败 | `bridge.results()` 带 error，`mcp.tools` 偏少 | 核对 `command`/`url` 二选一、`env` 仅 stdio、`OMNI_MCP_ALLOWLIST` |
 | 插件加载失败 | `plugin.load.failed` warn；`pluginStack=false` 即未开 | 查 `plugin.dir`/manifest/权限白名单；远程需 `OMNI_ALLOW_REMOTE_PLUGINS=1` |
 
 ## 6 维护与回收

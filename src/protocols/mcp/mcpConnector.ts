@@ -38,7 +38,7 @@ export class McpConnector implements McpConnectorPort {
   /**
    * server 是否在允许清单内（SEC-04）。
    *
-   * `OMNI_MCP_ALLOW` / `OMNI_MCP_ALLOWLIST` 为空/未设 ⇒ 不启用白名单（兼容既有配置）；设置后只允许
+   * `OMNI_MCP_ALLOWLIST` 为空/未设 ⇒ 不启用白名单（兼容既有配置）；设置后只允许
    * 逗号分隔的 server 名，未登记一律拒连（fail-closed，而不是“先连上再问”）。
    * 两个环境变量名是历史分叉（连接器用前者、网关用后者）：2026-10-21 起**互为回退**，
    * 避免「只设了一个名字，另一条路径不生效」。
@@ -47,7 +47,7 @@ export class McpConnector implements McpConnectorPort {
    * @returns 允许时为 true。
    */
   public static isAllowed(name: string, env: NodeJS.ProcessEnv = process.env): boolean {
-    const raw = env['OMNI_MCP_ALLOW'] ?? env['OMNI_MCP_ALLOWLIST'];
+    const raw = env['OMNI_MCP_ALLOWLIST'];
     if (raw === undefined || raw.trim() === '') return true;
     return raw
       .split(',')
@@ -68,7 +68,7 @@ export class McpConnector implements McpConnectorPort {
   ): Promise<McpConnection> {
     if (!McpConnector.isAllowed(server.name)) {
       throw new Error(
-        `MCP server "${String(server.name)}" 不在 OMNI_MCP_ALLOW 白名单内（SEC-04 fail-closed）`,
+        `MCP server "${String(server.name)}" 不在 OMNI_MCP_ALLOWLIST 白名单内（SEC-04 fail-closed）`,
       );
     }
     if (server.url !== undefined) {

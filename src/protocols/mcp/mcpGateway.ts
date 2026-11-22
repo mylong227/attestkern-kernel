@@ -82,8 +82,8 @@ export class McpGateway {
   private readonly integrity = new McpToolIntegrity();
 
   public constructor(private readonly options: McpGatewayOptions) {
-    // 选项优先，其次 env（两个历史名字互为回退）；为空串/未设置则回落为「全部允许」。
-    const envRaw = process.env.OMNI_MCP_ALLOWLIST ?? process.env.OMNI_MCP_ALLOW;
+    // 选项优先，其次 env；为空串/未设置则回落为「全部允许」。
+    const envRaw = process.env.OMNI_MCP_ALLOWLIST;
     const envAllow = envRaw
       ?.split(',')
       .map((s) => s.trim())

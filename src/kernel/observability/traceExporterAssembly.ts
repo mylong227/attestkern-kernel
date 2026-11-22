@@ -2,7 +2,7 @@
  * trace 导出器的**装配层**：按环境把事件端口包上 OTLP 收集器。
  *
  * 为什么放在这里而不是配置 schema 里：可观测性是可选增强，端点缺失时必须**零行为变更**。
- * 本仓既有先例（`OMNI_REPO_MAP` / `OMNI_RERANK` / `OMNI_SEMANTIC_RECALL`）也是「env 驱动的
+ * 本仓既有先例（`OMNI_REPO_MAP` / `OMNI_SEMANTIC_RECALL`）也是「env 驱动的
  * 可选能力不增 config schema」，以免破坏配置的 fail-closed 校验与接线完整性门禁。
  *
  * 环境变量：

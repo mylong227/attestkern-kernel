@@ -22,7 +22,7 @@
  * mergedFile（仅含邻居文件，seed 自身文件已在 BM25/语义路中，避免重复加权）。
  *
  * 全程 fail-closed：图构建/扩散/邻域提取任一异常 → 调用方跳过第四路，不崩主流程。
- * 默认关（opt-in）：`graphSignal: true` / env OMNI_GRAPH_SIGNAL=1。
+ * 默认关（opt-in）：`graphSignal: true` / `opts.graphSignal=true`。
  *
  * @maturity L1 — 幂迭代存在；44 万边实测零增益。注：早期注释把根因写成「谱隙→0 收敛到均匀」，
  *   方向写反且已被实测证伪（谱隙 0.31、稳态远非均匀）；真机理是查询不敏感型常量偏置
