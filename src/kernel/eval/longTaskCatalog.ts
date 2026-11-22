@@ -30,6 +30,7 @@ import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { AbMetrics, type AbRun, type AbSummary } from './abMetrics.ts';
 import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCommandRunner.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 一个长任务定义（对应 `scripts/eval/long-tasks/tasks/<id>.json`）。 */
 export interface LongTaskSpec {
@@ -676,7 +677,7 @@ export class LongTaskRunPlan {
    * @param env 进程环境（缺省 `process.env`）。
    * @returns skip 理由；有 key 时 undefined。
    */
-  public static skipReason(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  public static skipReason(env: NodeJS.ProcessEnv = KernelEnv.current()): string | undefined {
     const key = env['OMNIHARNESS_API_KEY'];
     if (typeof key === 'string' && key.trim() !== '') return undefined;
     return `OMNIHARNESS_API_KEY 未设置（显式 skipped，不用 mock 冒充真实长任务跑分）`;

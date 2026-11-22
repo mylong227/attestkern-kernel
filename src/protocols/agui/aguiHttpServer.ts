@@ -7,6 +7,7 @@ import type {
   AgUiHttpServerOptions,
   AgUiRunInput,
 } from './aguiProtocol.ts';
+import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 
 /** 默认请求体上限（1 MiB）。 */
 const DEFAULT_MAX_BODY_BYTES = 1_048_576;
@@ -67,7 +68,7 @@ export class AgUiHttpServer {
     this.run = options.run;
     this.host = options.host ?? '127.0.0.1';
     this.maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
-    const token = (options.token ?? process.env[ServerAuthGuard.TOKEN_ENV] ?? '').trim();
+    const token = (options.token ?? KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '').trim();
     // DNS rebinding 防线：Host 白名单跟随实际绑定地址（通配绑定交给 `'*'`）。
     this.guard = new ServerAuthGuard(token, [], ServerAuthGuard.bindHostAllowList(this.host));
   }

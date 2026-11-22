@@ -1,5 +1,6 @@
 import type { MediaAnalysisConfig } from '../../contracts/ports/media/mediaAnalysisConfig.ts';
 import type { ResolvedMediaOptions } from '../../contracts/ports/media/resolvedMediaOptions.ts';
+import { KernelEnv } from './kernelEnv.ts';
 
 export type { MediaAnalysisConfig } from '../../contracts/ports/media/mediaAnalysisConfig.ts';
 
@@ -62,7 +63,7 @@ export class MediaConfigResolver {
    */
   public static resolve(
     config: MediaAnalysisConfig | undefined,
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): ResolvedMediaOptions {
     const maxFrames = MediaConfigResolver.integer(
       config?.maxFrames,

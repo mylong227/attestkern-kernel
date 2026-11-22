@@ -1,4 +1,4 @@
-/**
+import { KernelEnv } from '../../../config/kernelEnv.ts';/**
  * 子进程环境构造：清理外部工具注入的 `NODE_OPTIONS` shim。
  *
  * 为什么需要：WorkBuddy / CodeBuddy 一类宿主会通过 `NODE_OPTIONS` 注入
@@ -15,7 +15,7 @@ export class ShellChildEnv {
    * @returns 清理后的 `process.env` 副本（不修改进程环境）
    */
   public static clean(): NodeJS.ProcessEnv {
-    const rawNodeOptions = process.env['NODE_OPTIONS'] ?? '';
+    const rawNodeOptions = KernelEnv.current()['NODE_OPTIONS'] ?? '';
     const parts = rawNodeOptions.split(/\s+/).filter((opt) => opt !== '');
     const kept: string[] = [];
     for (let index = 0; index < parts.length; index += 1) {
@@ -37,6 +37,6 @@ export class ShellChildEnv {
       }
       kept.push(opt);
     }
-    return { ...process.env, NODE_OPTIONS: kept.join(' ') };
+    return { ...KernelEnv.current(), NODE_OPTIONS: kept.join(' ') };
   }
 }

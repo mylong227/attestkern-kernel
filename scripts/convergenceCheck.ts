@@ -34,6 +34,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CommentStripper } from './lib/commentStripper.ts';
 import { SourceGraph } from './lib/sourceGraph.ts';
 import { ReachabilityAudit } from './reachability.ts';
 
@@ -121,7 +122,7 @@ export class ConvergenceCheck {
       unit: '处',
       measure: (root) =>
         [...ConvergenceCheck.srcTextsOf(root).texts.values()].reduce(
-          (total, text) => total + (text.match(/process\.env/g) ?? []).length,
+          (total, text) => total + (CommentStripper.strip(text).match(/process\.env/g) ?? []).length,
           0,
         ),
     },
@@ -450,11 +451,16 @@ export class ConvergenceCheck {
   private static envNamesOf(root: string): string[] {
     const names = new Set<string>();
     for (const text of ConvergenceCheck.srcTextsOf(root).texts.values()) {
-      for (const line of text.split('\n')) {
+      for (const line of CommentStripper.strip(text).split('\n')) {
         // 真实 env 访问：process.env / xxx.env / env[...] / env.xxx / ENV_ 常量表。
         if (!/(?:process\.env|\benv\[|\benv\.|ENV_)/.test(line)) continue;
         for (const match of line.matchAll(/\bOMNI_[A-Z0-9_]+\b/g)) names.add(match[0]);
       }
+    }
+    // 登记表本身是单一来源：即使某变量暂时没有读取点，也计入配置面（新增必须显式登记）。
+    const registry = readFileSync(join(root, 'src/kernel/config/kernelEnv.ts'), 'utf8');
+    for (const match of CommentStripper.strip(registry).matchAll(/\bOMNI_[A-Z0-9_]+\b/g)) {
+      names.add(match[0]);
     }
     return [...names].sort((left, right) => left.localeCompare(right));
   }

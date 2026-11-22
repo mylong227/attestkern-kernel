@@ -6,6 +6,7 @@ import type { PluginManifest } from './manifest.ts';
 import type { PluginManager } from './pluginManager.ts';
 import { RemotePlugin } from './worker/remotePlugin.ts';
 import { PluginRegistry } from './pluginRegistry.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /**
  * PluginLoader — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -67,7 +68,7 @@ export class PluginLoader {
    * @param env 环境变量（测试可注入）。
    * @returns 允许远程插件时为 true。
    */
-  public static remotePluginsAllowed(env: NodeJS.ProcessEnv = process.env): boolean {
+  public static remotePluginsAllowed(env: NodeJS.ProcessEnv = KernelEnv.current()): boolean {
     return env['OMNI_ALLOW_REMOTE_PLUGINS'] === '1';
   }
 

@@ -10,6 +10,7 @@ import { McpOAuthTokenClient } from './mcpOAuthTokenClient.ts';
 import { McpAuthTokenStore, type McpStoredToken } from './mcpAuthTokenStore.ts';
 import { McpCimd } from './mcpCimd.ts';
 import { SafePort } from '../../kernel/protocolsSupport.ts';
+import { KernelEnv, ENV } from '../../kernel/protocolsSupport.ts';
 
 /** 流程选项。 */
 export interface McpAuthFlowOptions {
@@ -102,7 +103,7 @@ export class McpAuthFlow {
       };
       (
         options.tokenStore ??
-        new McpAuthTokenStore(process.env.OMNI_MCP_TOKENS_FILE ?? McpAuthTokenStore.defaultPath())
+        new McpAuthTokenStore(KernelEnv.raw(ENV.mcpTokensFile) ?? McpAuthTokenStore.defaultPath())
       ).set(stored);
       return stored;
     } finally {

@@ -10,6 +10,7 @@ import type { EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
+import { KernelEnv, ENV } from './kernelEnv.ts';
 
 /**
  * 嵌入栈装配（R7 上帝类收口，从 `ConfigFactory` 按职责缝外移）：语义召回的
@@ -49,8 +50,8 @@ export class EmbeddingStackAssembly {
     let adapter: TransformersEmbeddingAdapter;
     try {
       adapter = new TransformersEmbeddingAdapter({
-        cacheDir: process.env.OMNI_EMBEDDING_CACHE_DIR ?? EmbeddingStackAssembly.defaultModelCacheDir(),
-        localFilesOnly: process.env.OMNI_EMBEDDING_OFFLINE === '1',
+        cacheDir: KernelEnv.raw(ENV.embeddingCacheDir) ?? EmbeddingStackAssembly.defaultModelCacheDir(),
+        localFilesOnly: KernelEnv.raw(ENV.embeddingOffline) === '1',
         // 模型下载源：`OMNI_HF_ENDPOINT` 优先、回落 `HF_ENDPOINT`（见 resolveRemoteHostFromEnv）。
         // 此前**只有评测脚本**（evals/recall-*-real.mjs）自行设 `env.remoteHost`，生产装配路径
         // 没有任何旋钮 ⇒ 无法直连 huggingface.co 的网络上语义检索**必然不可达**——典型的
@@ -138,7 +139,7 @@ export class EmbeddingStackAssembly {
    * @returns 可写目录绝对路径；两者都不可用时为 `undefined`（退化为纯内存缓存）。
    */
   private static resolveVectorCacheDir(): string | undefined {
-    const configured = process.env.OMNI_VEC_CACHE;
+    const configured = KernelEnv.raw(ENV.vecCache);
     if (configured !== undefined && configured.trim() !== '') {
       try {
         mkdirSync(configured, { recursive: true });

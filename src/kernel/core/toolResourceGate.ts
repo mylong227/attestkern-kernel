@@ -24,6 +24,7 @@ import {
   type ToolResourceDomainBinding,
 } from '../../contracts/ports/tool/toolResourceDomains.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 空释放函数（闸关闭/无可声明域时返回）。 */
 const noopRelease: LockRelease = (): void => {};
@@ -49,7 +50,7 @@ export class ToolResourceGate implements ToolResourceGatePort {
   /**
    * @param env 环境变量源（测试注入；缺省 process.env）。
    */
-  public constructor(env: NodeJS.ProcessEnv = process.env) {
+  public constructor(env: NodeJS.ProcessEnv = KernelEnv.current()) {
     this.enabled = env['OMNI_TOOL_DOMAIN_LOCKS'] !== '0';
   }
 

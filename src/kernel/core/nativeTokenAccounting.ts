@@ -1,4 +1,4 @@
-/**
+import { KernelEnv } from '../config/kernelEnv.ts';/**
  * **token 记账路径**的选择器（G8，2026-10-03）。
  *
  * ## 存在的理由
@@ -29,7 +29,7 @@ export class NativeTokenAccounting {
    */
   public static enabled(
     configured: boolean | undefined,
-    env: (name: string) => string | undefined = (name) => process.env[name],
+    env: (name: string) => string | undefined = (name) => KernelEnv.current()[name],
   ): boolean {
     if (configured !== undefined) {
       return configured;

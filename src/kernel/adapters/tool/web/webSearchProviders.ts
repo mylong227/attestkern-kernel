@@ -1,6 +1,7 @@
 import type { WebSearchProvider, WebSearchResult } from '../../../../contracts/ports/tool/webSearchProvider.ts';
 import { WebSearchTool } from './webSearchTool.ts';
 import { endpointDefaults } from '../../../util/endpointDefaults.ts';
+import { KernelEnv } from '../../../config/kernelEnv.ts';
 
 /** 搜索请求超时（毫秒）。 */
 const SEARCH_TIMEOUT_MS = 15_000;
@@ -23,7 +24,7 @@ export class WebSearchProviders {
    * @returns 搜索工具；无 key 时为 undefined。
    */
   public static fromEnv(
-    env: NodeJS.ProcessEnv = process.env,
+    env: NodeJS.ProcessEnv = KernelEnv.current(),
     fetchImpl: typeof fetch = fetch,
   ): WebSearchTool | undefined {
     const brave = env['BRAVE_API_KEY'];

@@ -37,6 +37,7 @@ import { CapFlowConfigValidator } from './capflowConfigValidator.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { McpAuthConfigValidator } from './mcpAuthConfigValidator.ts';
 import { TextBom } from '../util/textBom.ts';
+import { KernelEnv } from './kernelEnv.ts';
 
 /** 普通对象判定（配置合并用）。 */
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -458,7 +459,7 @@ export class ConfigError extends OmniError {
   public static readEnvConfig(): Partial<FileConfig> {
     const coerced: Record<string, unknown> = {};
     for (const [envKey, stdKey] of Object.entries(ENV_MAP)) {
-      const rawValue = process.env[envKey];
+      const rawValue = KernelEnv.current()[envKey];
       if (rawValue === undefined) continue;
       // 2026-11-11 审计 P2：空白值必须按「未设置」处理。旧实现只判 `!== ''`，
       // `OMNIHARNESS_MAX_STEPS=" "` 会走 `Number(' ') === 0`，而 `maxSteps=0` 的语义是

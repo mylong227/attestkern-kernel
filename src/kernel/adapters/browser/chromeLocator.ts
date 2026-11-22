@@ -8,6 +8,7 @@
  */
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 
 /** 定位结果：命中给路径，未命中给「查过哪里」。 */
 export interface ChromeLookup {
@@ -59,7 +60,7 @@ export class ChromeLocator {
    * @returns 去重后的候选路径列表。
    */
   public static candidates(options: ChromeLocatorOptions = {}): readonly string[] {
-    const env = options.env ?? process.env;
+    const env = options.env ?? KernelEnv.current();
     const platform = options.platform ?? process.platform;
     const out: string[] = [];
 

@@ -5,6 +5,7 @@ import type { KvPort } from '../../../contracts/ports/memory/kv.ts';
 import type { VaultPort } from '../../../contracts/ports/memory/vault.ts';
 import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
 import { log } from '../../util/logger.ts';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 
 /**
  * 加密凭据适配器：AES-256-GCM 加密后写入底层 KV，主密钥按级联解析：
@@ -78,7 +79,7 @@ export class CryptoVault implements VaultPort {
     if (this.key !== undefined) {
       return this.key;
     }
-    const fromEnv = process.env[this.envVar];
+    const fromEnv = KernelEnv.current()[this.envVar];
     if (fromEnv !== undefined && fromEnv.length > 0) {
       return this.assignKey(fromEnv);
     }

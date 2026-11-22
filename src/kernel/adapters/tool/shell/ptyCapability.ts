@@ -22,6 +22,7 @@
 import { existsSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { ShellInvocation } from './shellInvocation.ts';
+import { KernelEnv } from '../../../config/kernelEnv.ts';
 
 /** PTY 能力等级（按优先级从高到低）。 */
 export type PtyMode = 'pty-wrapper' | 'inherit' | 'unavailable';
@@ -165,7 +166,7 @@ export class PtyCapability {
    * @returns 候选目录列表。
    */
   private static defaultSearchDirs(
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): readonly string[] {
     const fromPath = (env['PATH'] ?? '').split(delimiter).filter((dir) => dir !== '');
     return [...fromPath, ...PtyCapability.FALLBACK_DIRS];

@@ -19,6 +19,7 @@ import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelEnv, ENV } from '../../../config/kernelEnv.ts';
 
 /** 缺省空闲关闭毫秒数（`defaults/limits.json` 的 `browser.idleCloseMs`）。 */
 const DEFAULT_IDLE_CLOSE_MS = runtimeLimits.defaults().browser.idleCloseMs;
@@ -180,7 +181,7 @@ export class BrowserActTool {
    */
   private async run(request: BrowserActionRequest): Promise<BrowserActionResult> {
     // 显式降级：`OMNI_BROWSER_ENGINE=cdp` 直接在 CDP 上跑，不先尝试 Playwright。
-    if (this.options.session === undefined && process.env.OMNI_BROWSER_ENGINE === 'cdp') {
+    if (this.options.session === undefined && KernelEnv.raw(ENV.browserEngine) === 'cdp') {
       this.usingCdp = true;
     }
     if (this.usingCdp) {

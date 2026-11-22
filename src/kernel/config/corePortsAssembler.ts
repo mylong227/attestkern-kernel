@@ -26,6 +26,7 @@ import type { CalibratedAutonomyPort } from '../../contracts/ports/security/cali
 import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
 import { CalibratedApprovalPort } from '../core/loop/stepCalibratedApproval.ts';
 import { AutonomyCalibrator } from '../security/autonomyCalibrator.ts';
+import { KernelEnv, ENV } from './kernelEnv.ts';
 
 /** 原 `CorePorts` 声明已搬入 `ports/config/corePorts.ts`（G25 收尾，契约归 ports）；此处桶再导出保持公共 API 面不变。 */
 export type { CorePorts } from '../../contracts/ports/config/corePorts.ts';
@@ -176,7 +177,7 @@ export class CorePortsAssembler {
         return seatbelt;
       }
     }
-    if (process.env['OMNI_SANDBOX_STRICT'] === '1') {
+    if (KernelEnv.raw(ENV.sandboxStrict) === '1') {
       throw new ConfigError(
         `OMNI_SANDBOX_STRICT=1 但本机探测不到可用 OS 级隔离` +
           (platform === 'linux'

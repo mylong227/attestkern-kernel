@@ -23,6 +23,7 @@ import { PreCompletionChecklist } from './preCompletionChecklist.ts';
 import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';
 import { ToolCallPairs } from './toolCallPairs.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 协调器构造参数。 */
 export interface LongHorizonCoordinatorOptions {
@@ -78,7 +79,7 @@ export class LongHorizonCoordinator {
   public constructor(options: LongHorizonCoordinatorOptions) {
     this.workspaceRoot = options.workspaceRoot;
     this.sandbox = options.sandbox;
-    this.env = options.env ?? process.env;
+    this.env = options.env ?? KernelEnv.current();
     this.now = options.now;
   }
 
@@ -88,7 +89,7 @@ export class LongHorizonCoordinator {
    * @param env 进程环境（缺省 `process.env`）。
    * @returns 启用为 true。
    */
-  public static enabled(prompt: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  public static enabled(prompt: string, env: NodeJS.ProcessEnv = KernelEnv.current()): boolean {
     const flag = env['OMNI_LONG_HORIZON'];
     if (flag === '1') return true;
     if (flag === '0') return false;

@@ -6,6 +6,7 @@ import { CorpusFileParser } from './corpusFileParser.ts';
 import { log } from '../util/logger.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
+import { KernelEnv, ENV } from '../config/kernelEnv.ts';
 
 /**
  * 语料索引条目工厂（R7 上帝类收口，从 `CorpusIndexCache` 尾部纯静态块整体外移）：
@@ -102,7 +103,7 @@ export class CorpusIndexFactory {
    */
     public static ttlMs = (override: number | undefined): number => {
     if (override !== undefined) return override;
-    const raw = Number(process.env.OMNI_REPO_MAP_TTL_MS);
+    const raw = Number(KernelEnv.raw(ENV.repoMapTtlMs));
     return Number.isFinite(raw) && raw >= 0 ? raw : DEFAULT_TTL_MS;
   };
 

@@ -9,6 +9,7 @@ import { McpToolIntegrity } from './mcpToolIntegrity.ts';
 import type { McpCallToolResult, McpToolDescriptor } from './mcpProtocol.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
+import { KernelEnv, ENV } from '../../kernel/protocolsSupport.ts';
 
 export type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 
@@ -83,7 +84,7 @@ export class McpGateway {
 
   public constructor(private readonly options: McpGatewayOptions) {
     // 选项优先，其次 env；为空串/未设置则回落为「全部允许」。
-    const envRaw = process.env.OMNI_MCP_ALLOWLIST;
+    const envRaw = KernelEnv.raw(ENV.mcpAllowlist);
     const envAllow = envRaw
       ?.split(',')
       .map((s) => s.trim())

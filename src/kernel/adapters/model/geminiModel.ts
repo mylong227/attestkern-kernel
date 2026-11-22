@@ -29,6 +29,7 @@ import type {
   GeminiWirePart,
   MessageWithAttachments,
 } from './geminiTypes.ts';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 
 /** Gemini 官方 v1beta 基址（配置缺省时使用；CLI 路径由 `defaults/endpoints.json` 提供同值）。 */
 const DEFAULT_BASE_URL = endpointDefaults.urlOf('geminiBase');
@@ -94,7 +95,7 @@ export class GeminiModel implements ModelPort {
    * @throws Error API Key 缺失时抛出（消息列出两个环境变量与 `--api-key` 出口）。
    */
   public constructor(config: GeminiModelConfig) {
-    const envKey = API_KEY_ENV_KEYS.map((key) => (process.env[key] ?? '').trim()).find(
+    const envKey = API_KEY_ENV_KEYS.map((key) => (KernelEnv.current()[key] ?? '').trim()).find(
       (value) => value !== '',
     );
     const apiKey = (config.apiKey ?? '').trim() || envKey || '';
@@ -107,11 +108,11 @@ export class GeminiModel implements ModelPort {
     this.apiKey = apiKey;
     const rawBase =
       (config.baseUrl ?? '').trim() ||
-      (process.env['GEMINI_BASE_URL'] ?? '').trim() ||
+      (KernelEnv.current()['GEMINI_BASE_URL'] ?? '').trim() ||
       DEFAULT_BASE_URL;
     this.baseUrl = rawBase.replace(/\/+$/u, '');
     const configuredModel = config.model.trim();
-    const envModel = (process.env['GEMINI_MODEL'] ?? '').trim();
+    const envModel = (KernelEnv.current()['GEMINI_MODEL'] ?? '').trim();
     this.model =
       configuredModel !== '' ? configuredModel : envModel !== '' ? envModel : DEFAULT_MODEL;
     this.maxOutputTokens = GeminiWire.positiveInt(config.maxOutputTokens);

@@ -12,6 +12,7 @@
 
 import type { Embedding, EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
+import { KernelEnv, ENV } from '../config/kernelEnv.ts';
 
 /** 可嵌入的文档单元（符号或文件）。 */
 export interface RecallItem {
@@ -117,7 +118,7 @@ export class SemanticIndex {
 
   /** 解析批大小：env OMNI_EMBED_BATCH（应急/调参）> 按维度推算。非法值回落推算值，不产出 NaN。 */
   public static resolveEmbedBatchSize(dim: number): number {
-    const raw = process.env.OMNI_EMBED_BATCH;
+    const raw = KernelEnv.raw(ENV.embedBatch);
     if (raw !== undefined && raw.trim() !== '') {
       const n = Number(raw);
       if (Number.isFinite(n) && n >= 1) {

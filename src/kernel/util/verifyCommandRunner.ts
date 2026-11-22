@@ -14,6 +14,7 @@
 import { ErrorMessage } from './errorMessage.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 单次验证执行结果（全部状态显式回传，不靠异常表达）。 */
 export interface VerifyCommandOutcome {
@@ -75,7 +76,7 @@ export class VerifyCommandRunner {
       try {
         child = spawn(command, {
           cwd,
-          env: process.env,
+          env: KernelEnv.current(),
           shell: true,
           stdio: ['ignore', 'pipe', 'pipe'],
           detached: process.platform !== 'win32',

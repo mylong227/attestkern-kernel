@@ -1,4 +1,5 @@
 import type { VaultPort } from '../../contracts/ports/memory/vault.ts';
+import { KernelEnv } from './kernelEnv.ts';
 
 /**
  * 凭据解析器：把「进程环境变量」与「加密凭据保险库」接成统一的凭据解析链。
@@ -42,12 +43,12 @@ export class CredentialResolver {
     }
     const filled: string[] = [];
     for (const name of names) {
-      if (process.env[name] !== undefined) {
+      if (KernelEnv.current()[name] !== undefined) {
         continue;
       }
       const value = await this.vault.getSecret(name);
       if (value !== undefined && value.length > 0) {
-        process.env[name] = value;
+        KernelEnv.current()[name] = value;
         filled.push(name);
       }
     }
@@ -60,7 +61,7 @@ export class CredentialResolver {
    * @returns 环境变量优先，其次保险库；两者皆无返回 undefined（由调用方决定是否 fail-closed）。
    */
   public async resolve(name: string): Promise<string | undefined> {
-    const fromEnv = process.env[name];
+    const fromEnv = KernelEnv.current()[name];
     if (fromEnv !== undefined) {
       return fromEnv;
     }

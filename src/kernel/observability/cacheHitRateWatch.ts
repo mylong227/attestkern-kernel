@@ -24,6 +24,7 @@
 
 import { log } from '../util/logger.ts';
 import { CacheMissAttributionAnalyst, type CacheMissCause } from './cacheMissAttributionAnalyst.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 判定缓存命中率坍塌所需的**最少**调用数（低于此数不判定，避免小样本噪声）。 */
 export const MIN_CALLS_FOR_JUDGEMENT = 5;
@@ -105,7 +106,7 @@ export class CacheHitRateWatch {
    * @returns 生效阈值（0–100）。
    */
   public static thresholdFromEnv(): number {
-    const raw = process.env[LOW_HIT_RATE_ENV_KEY];
+    const raw = KernelEnv.current()[LOW_HIT_RATE_ENV_KEY];
     if (raw === undefined) return DEFAULT_LOW_HIT_RATE_THRESHOLD;
     const trimmed = raw.trim();
     if (trimmed === '') return DEFAULT_LOW_HIT_RATE_THRESHOLD;

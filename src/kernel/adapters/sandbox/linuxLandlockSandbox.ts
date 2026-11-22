@@ -25,6 +25,7 @@ import { release } from 'node:os';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 
 /** Landlock 探测结论（能力自述的原始依据）。 */
 export interface LandlockProbeReport {
@@ -302,7 +303,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
    * @returns 绝对路径或 null。
    */
   private static defaultHelperPath(): string | null {
-    const raw = process.env[LinuxLandlockSandbox.HELPER_ENV] ?? '';
+    const raw = KernelEnv.current()[LinuxLandlockSandbox.HELPER_ENV] ?? '';
     const trimmed = raw.trim();
     return trimmed === '' ? null : trimmed;
   }

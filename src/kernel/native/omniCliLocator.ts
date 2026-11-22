@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /**
  * `omni-cli` 原生二进制定位器。
@@ -20,7 +21,7 @@ export class OmniCliLocator {
    * @returns 二进制绝对路径或 undefined。
    */
   public static tryLocate(): string | undefined {
-    const explicit = process.env[OmniCliLocator.ENV_KEY];
+    const explicit = KernelEnv.current()[OmniCliLocator.ENV_KEY];
     if (explicit !== undefined && explicit !== '' && existsSync(explicit)) {
       return explicit;
     }
@@ -31,7 +32,7 @@ export class OmniCliLocator {
     ]) {
       if (existsSync(candidate)) return candidate;
     }
-    const path = process.env['PATH'] ?? '';
+    const path = KernelEnv.current()['PATH'] ?? '';
     for (const dir of path.split(delimiter)) {
       if (dir === '') continue;
       const candidate = join(dir, OmniCliLocator.BINARY_NAME);

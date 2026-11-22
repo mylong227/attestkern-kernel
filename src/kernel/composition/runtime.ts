@@ -28,6 +28,7 @@ import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletio
 import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
 import { ServiceKeys } from './serviceKeys.ts';
 import { log } from '../util/logger.ts';
+import { KernelEnv, ENV } from '../config/kernelEnv.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -199,7 +200,7 @@ export class Runtime {
   private static reviewerField(
     config: ResolvedConfig,
   ): Pick<OmniHarnessRuntime, 'reviewer'> | Record<string, never> {
-    const value = process.env.OMNI_REVIEW;
+    const value = KernelEnv.raw(ENV.review);
     if (value === 'off' || value === '0') return {};
     return { reviewer: new ReviewDiffTool(config.reviewerModel ?? config.model) };
   }

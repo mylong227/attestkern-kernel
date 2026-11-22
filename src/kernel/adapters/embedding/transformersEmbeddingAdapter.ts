@@ -29,6 +29,7 @@ import type {
 } from '../../../contracts/ports/model/embedding.ts';
 import type { FeatureExtractionPipeline } from '@huggingface/transformers';
 import { log } from '../../util/logger.ts';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 
 /** 模型前缀模式：决定 embed 时是否、如何注入查询/文档不对称前缀。 */
 type PrefixMode = 'none' | 'e5';
@@ -419,7 +420,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
    * @returns 归一化后的镜像 host，或 `undefined`。
    */
   public static resolveRemoteHostFromEnv(
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): string | undefined {
     return TransformersEmbeddingAdapter.normalizeRemoteHost(
       env.OMNI_HF_ENDPOINT ?? env.HF_ENDPOINT,
@@ -437,7 +438,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
    * @returns 显式取值 `1` 时为 true，其余一律 false。
    */
   public static shouldPreloadEmbedding(
-    env: Record<string, string | undefined> = process.env,
+    env: Record<string, string | undefined> = KernelEnv.current(),
   ): boolean {
     return env.OMNI_EMBED_PRELOAD === '1';
   }

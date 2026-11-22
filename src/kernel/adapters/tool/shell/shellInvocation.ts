@@ -1,4 +1,4 @@
-
+import { KernelEnv } from '../../../config/kernelEnv.ts';
 /**
  * shell 调用形态的唯一来源：`shell` 工具与后台作业注册表**共用**同一套
  * 「用哪个解释器、怎么把命令文本传进去」的判定，避免两份实现各自漂移。
@@ -18,10 +18,10 @@ export class ShellInvocation {
    */
   public static path(): string {
     if (process.platform === 'win32') {
-      const comspec = process.env['ComSpec'];
+      const comspec = KernelEnv.current()['ComSpec'];
       return comspec !== undefined && comspec !== '' ? comspec : 'cmd.exe';
     }
-    const shell = process.env['SHELL'];
+    const shell = KernelEnv.current()['SHELL'];
     return shell !== undefined && shell !== '' ? shell : '/bin/sh';
   }
 

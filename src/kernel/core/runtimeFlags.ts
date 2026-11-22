@@ -3,6 +3,7 @@ import {
   type EnforcementMode,
 } from '../security/enforcementModeResolver.ts';
 import { log } from '../util/logger.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -17,7 +18,7 @@ export class RuntimeFlags {
   private constructor(private readonly env: NodeJS.ProcessEnv) {}
 
   /** 进程环境快照引用（唯一读取点）。 */
-  private static readonly PROCESS_ENV: NodeJS.ProcessEnv = process.env;
+  private static readonly PROCESS_ENV: NodeJS.ProcessEnv = KernelEnv.current();
 
   /**
    * 从进程环境构造（测试可注入独立环境表）。

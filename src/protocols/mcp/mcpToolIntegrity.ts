@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { log, Canonical } from '../../kernel/protocolsSupport.ts';
 import type { McpToolDescriptor } from './mcpProtocol.ts';
+import { KernelEnv, ENV } from '../../kernel/protocolsSupport.ts';
 
 /** 一次完整性检查结果。 */
 export interface McpToolIntegrityResult {
@@ -48,7 +49,7 @@ export class McpToolIntegrity {
   public check(
     server: string,
     tools: readonly McpToolDescriptor[],
-    allowChanges: boolean = process.env.OMNI_MCP_ALLOW_TOOL_CHANGES === '1',
+    allowChanges: boolean = KernelEnv.raw(ENV.mcpAllowToolChanges) === '1',
   ): McpToolIntegrityResult {
     const current = McpToolIntegrity.fingerprintOf(tools);
     const previous = this.fingerprints.get(server);

@@ -20,6 +20,7 @@ import {
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { log } from '../../util/logger.ts';
 import { MemoryGovernance } from './memoryGovernance.ts';
+import { KernelEnv, ENV } from '../../config/kernelEnv.ts';
 
 /**
  * @beta
@@ -96,12 +97,12 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     options: FileLongTermMemoryOptions = {},
   ) {
     this.graph = temporalGraph ? new TemporalFactGraph() : undefined;
-    this.spacing = process.env['OMNI_MEMORY_FORGETTING'] === '1';
+    this.spacing = KernelEnv.raw(ENV.memoryForgetting) === '1';
     this.maxFacts = Math.max(0, Math.floor(options.maxFacts ?? 2_000));
     this.maxRecallTokens = Math.max(0, Math.floor(options.maxRecallTokens ?? 4_000));
     this.governance =
       options.governance ??
-      (process.env['OMNI_MEMORY_GOVERNANCE'] === '0' ? false : true);
+      (KernelEnv.raw(ENV.memoryGovernance) === '0' ? false : true);
     this.load();
   }
 

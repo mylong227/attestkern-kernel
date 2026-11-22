@@ -2,6 +2,7 @@ import { providerPresets } from '../config/providerPresets.ts';
 import { modelAdapterRegistry } from '../adapters/model/modelAdapterRegistry.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 快捷串解析的中间结果（厂商预设 + 生效模型名）。 */
 interface ShortcutTarget {
@@ -82,7 +83,7 @@ export class ModelShortcutResolver {
    */
   private static apiKeyOf(preset: ProviderPresetConfig): string {
     const envName = `${preset.id.toUpperCase()}_API_KEY`;
-    const value = process.env[envName];
+    const value = KernelEnv.current()[envName];
     if (typeof value !== 'string' || value === '') {
       throw new Error(`厂商「${preset.id}」需要 API 密钥——设置环境变量 ${envName} 后重试（自定义凭据请直接构造 ModelPort 传入 model）`);
     }

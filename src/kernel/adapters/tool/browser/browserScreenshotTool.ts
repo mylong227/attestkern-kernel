@@ -64,6 +64,7 @@ import type {
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { KernelEnv, ENV } from '../../../config/kernelEnv.ts';
 
 /** 会话接缝：只暴露本工具要用的两个方法，便于测试注入假实现（不真起浏览器）。 */
 export interface ScreenshotSession {
@@ -257,7 +258,7 @@ export class BrowserScreenshotTool {
    * @returns 截图会话。
    */
   private static defaultSession(limits?: BrowserLimits, ssrf?: SsrfOptions): ScreenshotSession {
-    if (process.env.OMNI_BROWSER_ENGINE === 'cdp') {
+    if (KernelEnv.raw(ENV.browserEngine) === 'cdp') {
       return new BrowserSession({
         ...(limits?.commandTimeoutMs !== undefined ? { timeoutMs: limits.commandTimeoutMs } : {}),
         ...(limits?.launchTimeoutMs !== undefined

@@ -12,6 +12,7 @@
 import { SsrfGuard, type SsrfOptions } from './ssrfGuard.ts';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 出站判定。 */
 export type EgressVerdict =
@@ -38,7 +39,7 @@ export class EgressPolicy {
    * @returns 允许或拒绝原因。
    */
   public static check(rawUrl: string, options: EgressPolicyOptions = {}): EgressVerdict {
-    const env = options.env ?? process.env;
+    const env = options.env ?? KernelEnv.current();
     const url = EgressPolicy.parse(rawUrl);
     if (url === undefined) return { blocked: true, reason: `非法 URL（${String(rawUrl)}）` };
     if (url.username !== '' || url.password !== '') {
@@ -94,7 +95,7 @@ export class EgressPolicy {
     } catch {
       return { blocked: true, reason: `DNS 解析失败（fail-closed）: ${String(host)}` };
     }
-    const env = options.env ?? process.env;
+    const env = options.env ?? KernelEnv.current();
     const ssrfOptions: SsrfOptions = options.ssrf ?? {
       allowPrivate: env['OMNI_EGRESS_ALLOW_PRIVATE'] === '1',
       allowMetadata: false,

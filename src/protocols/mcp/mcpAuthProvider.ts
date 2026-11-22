@@ -15,6 +15,7 @@ import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
 import { McpAuthTokenStore } from './mcpAuthTokenStore.ts';
 import { McpSecretGuard } from './mcpSecretGuard.ts';
 import { log } from '../../kernel/protocolsSupport.ts';
+import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 
 /** 认证头缺失时抛出的可行动错误前缀。 */
 export const MCP_AUTH_UNAVAILABLE = 'MCP_AUTH_UNAVAILABLE';
@@ -34,7 +35,7 @@ export class McpAuthProvider {
    */
   public static async headersOf(
     server: McpServerConfig,
-    env: Record<string, string | undefined> = process.env,
+    env: Record<string, string | undefined> = KernelEnv.current(),
     now: number = Date.now(),
     fetchImpl: typeof fetch = fetch,
   ): Promise<Record<string, string>> {

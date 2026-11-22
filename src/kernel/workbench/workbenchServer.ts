@@ -33,6 +33,7 @@ import { WorkbenchHub } from './workbenchHub.ts';
 import { SessionProjector, type ProjectSessionLabels } from './projectSession.ts';
 import { Shape } from '../util/shapeGuard.ts';
 import { log } from '../util/logger.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 
 /** 服务器选项。 */
@@ -130,7 +131,7 @@ export class WorkbenchServer {
    * @returns 服务器实例（`.hub` 供内核配置注入 `events` 与 `userResponder`）。
    */
   public static create(options: WorkbenchServerOptions): WorkbenchServer {
-    const token = options.http.token ?? process.env[ServerAuthGuard.TOKEN_ENV] ?? '';
+    const token = options.http.token ?? KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '';
     return new WorkbenchServer(options, options.hub ?? new WorkbenchHub(), token);
   }
 

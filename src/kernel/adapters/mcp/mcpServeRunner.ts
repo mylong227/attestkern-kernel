@@ -30,6 +30,7 @@ import type { McpCtaPort } from '../../../contracts/ports/mcp/mcpCtaPort.ts';
 import { GatedToolPort, type ToolGateLike } from './gatedToolPort.ts';
 import { McpSdkProbe, type McpSdkProbeResult } from './mcpSdkProbe.ts';
 import { SdkMcpServerAdapter, type SdkServerInfo } from './sdkMcpServerAdapter.ts';
+import { KernelEnv, ENV } from '../../config/kernelEnv.ts';
 
 /** 手写回退服务器的门禁类型（与手写 `McpServerOptions.gate` 同源，避免适配器反向依赖 core）。 */
 type FallbackGate = McpServerOptions['gate'];
@@ -301,7 +302,7 @@ export class McpServeRunner {
 
   private static choiceOf(explicit: McpServeProtocolChoice | undefined): McpServeProtocolChoice {
     if (explicit !== undefined) return explicit;
-    const raw = process.env['OMNI_MCP_SERVE_PROTOCOL']?.trim().toLowerCase();
+    const raw = KernelEnv.raw(ENV.mcpServeProtocol)?.trim().toLowerCase();
     return raw === 'sdk' || raw === 'v2' ? raw : 'auto';
   }
 

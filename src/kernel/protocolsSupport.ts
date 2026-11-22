@@ -1,3 +1,4 @@
+export { KernelEnv, ENV, type EnvName } from './config/kernelEnv.ts';
 /**
  * protocols 专用支撑面 —— **协议层取用内核能力的唯一合法边**。
  *

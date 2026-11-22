@@ -1,5 +1,6 @@
 import type { ModelRole } from '../../contracts/ports/model/modelRole.ts';
 import type { ReasoningEffort } from '../../contracts/ports/model/reasoningEffort.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 推理强度合法档位（统一来源见 contracts/ports/model/reasoningEffort.ts）。 */
 export type { ReasoningEffort };
@@ -42,7 +43,7 @@ export class ReasoningBudget {
   public static executor(
     configured: ReasoningEffort | undefined,
     complex: boolean,
-    env: Record<string, string | undefined> = process.env,
+    env: Record<string, string | undefined> = KernelEnv.current(),
   ): ReasoningEffort | undefined {
     if (!ReasoningBudget.enabled(env)) {
       return configured;
@@ -63,7 +64,7 @@ export class ReasoningBudget {
   public static auxiliary(
     role: ModelRole,
     configured: ReasoningEffort | undefined,
-    env: Record<string, string | undefined> = process.env,
+    env: Record<string, string | undefined> = KernelEnv.current(),
   ): ReasoningEffort | undefined {
     if (!ReasoningBudget.enabled(env)) {
       return configured;
@@ -78,7 +79,7 @@ export class ReasoningBudget {
    * @param env 环境变量表。
    * @returns 非 `off` 即启用（大小写/空白不敏感）。
    */
-  public static enabled(env: Record<string, string | undefined> = process.env): boolean {
+  public static enabled(env: Record<string, string | undefined> = KernelEnv.current()): boolean {
     return env[ReasoningBudget.ENV]?.trim().toLowerCase() !== 'off';
   }
 }

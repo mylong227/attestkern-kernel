@@ -14,6 +14,7 @@
 import type { ShellCommandPlan } from './shellCommandParser.ts';
 import { ShellCommandParser } from './shellCommandParser.ts';
 import { log } from '../../../util/logger.ts';
+import { KernelEnv, ENV } from '../../../config/kernelEnv.ts';
 
 /** 裁决模式。 */
 export type ShellPolicyMode = 'audit' | 'enforce';
@@ -75,7 +76,7 @@ export class ShellCommandPolicy {
    * @param options 策略选项（模式/替换开关/程序名单，全有安全默认）。
    */
   public constructor(options: ShellCommandPolicyOptions = {}) {
-    this.mode = options.mode ?? (process.env.OMNI_SHELL_POLICY === 'enforce' ? 'enforce' : 'audit');
+    this.mode = options.mode ?? (KernelEnv.raw(ENV.shellPolicy) === 'enforce' ? 'enforce' : 'audit');
     this.denySubstitution = options.denySubstitution ?? true;
     this.denyPrograms = new Set((options.denyPrograms ?? []).map((p) => this.normalize(p)));
     this.allowPrograms =
@@ -112,7 +113,7 @@ export class ShellCommandPolicy {
     for (const program of plan.programs) {
       const name = this.normalize(program);
       // SEC-02：一旦配置了网络白名单，shell 子进程的带外通道必须一起收口（不能只包 fetch）。
-      if (process.env['OMNI_NETWORK_ALLOW'] !== undefined && NETWORK_PROGRAMS.has(name)) {
+      if (KernelEnv.raw(ENV.networkAllow) !== undefined && NETWORK_PROGRAMS.has(name)) {
         return (
           `命令被工具层策略拒绝：\`${String(program)}\` 属带外网络通道，不在 fetch 守卫覆盖范围内；` +
           `请在白名单内使用受管 fetch，或改用 wget/curl 之外的工具。`

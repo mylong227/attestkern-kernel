@@ -4,6 +4,7 @@ import { LineTransport, ProcessTreeKiller, log } from '../../kernel/protocolsSup
 import type { Transport } from '../../kernel/protocolsSupport.ts';
 
 import type { McpStdioServerOptions } from '../../contracts/ports/mcp/mcpStdioServerOptions.ts';
+import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 export type { McpStdioServerOptions };
 
 /**
@@ -30,7 +31,7 @@ export class McpStdioTransport {
     const child = spawn(options.command, [...(options.args ?? [])], {
       stdio: ['pipe', 'pipe', 'pipe'],
       cwd: options.cwd,
-      env: { ...process.env, ...(options.env ?? {}) },
+      env: { ...KernelEnv.current(), ...(options.env ?? {}) },
     });
     const stdout = child.stdout;
     const stdin = child.stdin;

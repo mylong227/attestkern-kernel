@@ -22,6 +22,7 @@
  */
 import { resolve } from 'node:path';
 import { OmniHome } from '../util/omniHome.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 会话落盘位置解析（无状态）。 */
 export class SessionStorageLocation {
@@ -34,7 +35,7 @@ export class SessionStorageLocation {
    * @returns 绝对路径。
    */
   public static defaultDir(): string {
-    const configured = process.env[SessionStorageLocation.ENV_DIR];
+    const configured = KernelEnv.current()[SessionStorageLocation.ENV_DIR];
     if (configured !== undefined && configured.trim() !== '') return configured;
     return OmniHome.sessionsDir();
   }

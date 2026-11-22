@@ -30,6 +30,7 @@
  */
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** OmniHarness 用户级归属根解析（无状态）。 */
 export class OmniHome {
@@ -47,7 +48,7 @@ export class OmniHome {
    */
   public static dir(
     explicitHome: string | undefined = undefined,
-    env: NodeJS.ProcessEnv = process.env,
+    env: NodeJS.ProcessEnv = KernelEnv.current(),
   ): string {
     if (explicitHome !== undefined && explicitHome.trim() !== '') {
       return join(explicitHome, '.omniharness');
@@ -65,7 +66,7 @@ export class OmniHome {
    */
   public static sessionsDir(
     explicitHome: string | undefined = undefined,
-    env: NodeJS.ProcessEnv = process.env,
+    env: NodeJS.ProcessEnv = KernelEnv.current(),
   ): string {
     return join(OmniHome.dir(explicitHome, env), 'sessions');
   }
@@ -83,7 +84,7 @@ export class OmniHome {
    */
   public static tmpRoot(
     explicitHome: string | undefined = undefined,
-    env: NodeJS.ProcessEnv = process.env,
+    env: NodeJS.ProcessEnv = KernelEnv.current(),
   ): string {
     const configured = env[OmniHome.ENV_TMP];
     if (configured !== undefined && configured.trim() !== '') return resolve(configured.trim());

@@ -1,4 +1,5 @@
 import { McpProtocol } from './mcpProtocol.ts';
+import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 
 /** 协商结果：显式 legacy / 显式 stateless-v2 / 默认自动探测。 */
 export type McpProtocolChoice = 'legacy' | 'stateless-v2' | 'auto';
@@ -20,7 +21,7 @@ export class McpProtocolNegotiator {
    * @param env 环境变量（测试可注入）。
    * @returns 协议选择（缺省 auto）。
    */
-  public static select(env: NodeJS.ProcessEnv = process.env): McpProtocolChoice {
+  public static select(env: NodeJS.ProcessEnv = KernelEnv.current()): McpProtocolChoice {
     const raw = env['OMNI_MCP_PROTOCOL']?.trim();
     if (raw === McpProtocolNegotiator.V2) return 'stateless-v2';
     if (raw === 'legacy') return 'legacy';

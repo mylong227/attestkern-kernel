@@ -16,6 +16,7 @@ import type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
 export type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { KernelEnv } from './kernelEnv.ts';
 
 /** 二进制定位验证超时（毫秒）：`-version` 是毫秒级动作，10s 已是极宽松上界。 */
 const VERIFY_TIMEOUT_MS = 10_000;
@@ -57,7 +58,7 @@ export class MediaStackAssembler {
    */
   public static assemble(
     config: MediaAnalysisConfig | undefined,
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
     processConcurrency?: number,
   ): MediaStack {
     const options = MediaConfigResolver.resolve(config, env);

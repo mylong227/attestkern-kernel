@@ -3,6 +3,7 @@ import { lookup } from 'node:dns/promises';
 import { IpAddress } from '../util/ipAddress.ts';
 import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from './ssrfPolicy.ts';
 import type { SsrfOptions } from '../../contracts/ports/security/ssrfOptions.ts';
+import { KernelEnv, ENV } from '../config/kernelEnv.ts';
 
 /**
  * SSRF 防护：拦截私有/保留网段与云元数据端点的访问。
@@ -68,7 +69,7 @@ export class SsrfGuard {
    *   严格模式下连「域名→内网 IP」一并拦住；残余的 rebinding 风险已在端口层如实登记。
    */
   public defaultOptions(): SsrfOptions {
-    const strict = process.env['OMNI_SSRF_STRICT'] === '1';
+    const strict = KernelEnv.raw(ENV.ssrfStrict) === '1';
     return { allowPrivate: !strict, allowMetadata: false, resolveDns: true };
   }
 

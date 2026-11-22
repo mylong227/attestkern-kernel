@@ -7,6 +7,7 @@ import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/s
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
 import { HostCommandBuilder } from './hostCommandBuilder.ts';
+import { KernelEnv, ENV } from '../../config/kernelEnv.ts';
 
 /** 默认镜像（推荐 Node 工具链齐备的 alpine 变体；可用 `OMNI_CONTAINER_IMAGE` 覆盖）。 */
 const DEFAULT_IMAGE = 'node:22-alpine';
@@ -267,7 +268,7 @@ export class ContainerSandbox implements SandboxPort {
    * @returns 镜像名。
    */
   private static imageFromEnv(): string {
-    const configured = process.env['OMNI_CONTAINER_IMAGE'];
+    const configured = KernelEnv.raw(ENV.containerImage);
     return configured !== undefined && configured.trim() !== '' ? configured : DEFAULT_IMAGE;
   }
 
@@ -279,7 +280,7 @@ export class ContainerSandbox implements SandboxPort {
    * @returns 运行时命令名（找不到任何候选时仍返回 `docker`，让后续探测给出可行动失败）。
    */
   private static resolveDockerBin(): string {
-    const configured = process.env['OMNI_CONTAINER_BIN'];
+    const configured = KernelEnv.raw(ENV.containerBin);
     if (configured !== undefined && configured.trim() !== '') {
       return configured;
     }
@@ -300,7 +301,7 @@ export class ContainerSandbox implements SandboxPort {
    */
   private static commandOnPath(
     command: string,
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): boolean {
     const dirs = (env['PATH'] ?? '').split(delimiter).filter((dir) => dir !== '');
     const suffixes = process.platform === 'win32' ? ['', '.exe', '.cmd', '.bat'] : [''];

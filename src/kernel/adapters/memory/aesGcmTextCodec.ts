@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 
 /**
  * @beta
@@ -56,7 +57,7 @@ export class AesGcmTextCodec implements TextCodec {
     if (this.key !== undefined) {
       return this.key;
     }
-    const fromEnv = process.env[this.envVar];
+    const fromEnv = KernelEnv.current()[this.envVar];
     if (fromEnv !== undefined && fromEnv.length > 0) {
       return this.assignKey(fromEnv);
     }

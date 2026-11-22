@@ -1,6 +1,7 @@
 import { dirname } from 'node:path';
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
+import { KernelEnv, ENV } from '../../config/kernelEnv.ts';
 
 /** Worker 进程启动参数。 */
 export interface WorkerSpawnSpec {
@@ -42,7 +43,7 @@ export class WorkerSpawnSpecBuilder {
    */
   public static build(options: WorkerSpawnSpecOptions): WorkerSpawnSpec {
     const permissionArgs =
-      process.env['OMNI_PLUGIN_WORKER_PERMISSION'] === '0'
+      KernelEnv.raw(ENV.pluginWorkerPermission) === '0'
         ? []
         : [
             '--permission',
@@ -55,10 +56,10 @@ export class WorkerSpawnSpecBuilder {
       OMNI_PLUGIN_ENTRY: options.entryPath,
       OMNI_PLUGIN_NAME: options.pluginName,
       OMNI_PLUGIN_WORKER_MAX_FRAME_BYTES: String(PluginWorkerLimits.MAX_FRAME_BYTES),
-      SYSTEMROOT: process.env['SystemRoot'] ?? '',
-      TEMP: process.env['TEMP'] ?? '',
-      TMP: process.env['TMP'] ?? '',
-      PATH: process.env['PATH'] ?? '',
+      SYSTEMROOT: KernelEnv.current()['SystemRoot'] ?? '',
+      TEMP: KernelEnv.current()['TEMP'] ?? '',
+      TMP: KernelEnv.current()['TMP'] ?? '',
+      PATH: KernelEnv.current()['PATH'] ?? '',
     };
     const wrapped = WorkerSpawnSpecBuilder.wrap(options, args);
     return { ...wrapped, env, verbatim: wrapped.verbatim };
@@ -93,7 +94,7 @@ export class WorkerSpawnSpecBuilder {
       const command = sandbox.wrapCommand(inner, dirname(options.entryPath));
       if (process.platform === 'win32') {
         return {
-          bin: process.env['ComSpec'] ?? 'cmd.exe',
+          bin: KernelEnv.current()['ComSpec'] ?? 'cmd.exe',
           args: ['/d', '/s', '/c', command],
           verbatim: true,
         };

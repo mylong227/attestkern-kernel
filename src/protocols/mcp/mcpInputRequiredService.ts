@@ -22,6 +22,7 @@ import { McpError } from './mcpError.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { McpRequestStateCodec } from './mcpRequestStateCodec.ts';
+import { KernelEnv, ENV } from '../../kernel/protocolsSupport.ts';
 
 /**
  * MRTR 服务：裁决 → 中间结果 / 重试状态。
@@ -43,7 +44,7 @@ export class McpInputRequiredService {
     this.serverInfo = serverInfo;
     this.requestState = new McpRequestStateCodec(
       options.requestStateSecret ??
-        process.env['OMNI_MCP_REQUEST_STATE_SECRET'] ??
+        KernelEnv.raw(ENV.mcpRequestStateSecret) ??
         randomBytes(32).toString('hex'),
       options.requestStateTtlMs ?? McpRequestStateCodec.DEFAULT_TTL_MS,
     );

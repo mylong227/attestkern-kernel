@@ -14,6 +14,7 @@ import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
 import { join } from 'node:path';
 import { PluginWorkerSupervisor } from './pluginWorkerSupervisor.ts';
 import { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';
+import { KernelEnv, ENV } from '../../config/kernelEnv.ts';
 
 /** 带注册能力的工具端口（与 `RegistryToolPort` 的结构子集一致）。 */
 type RegistrarToolPort = ToolPort & {
@@ -110,7 +111,7 @@ export class RemotePlugin implements Plugin {
         ? context.services.get<SandboxPort>('port.sandbox')
         : undefined);
     const requireSandbox =
-      this.options.requireOsSandbox ?? process.env['OMNI_PLUGIN_REQUIRE_OS_SANDBOX'] !== '0';
+      this.options.requireOsSandbox ?? KernelEnv.raw(ENV.pluginRequireOsSandbox) !== '0';
     if (requireSandbox && sandbox?.wrapArgv === undefined && sandbox?.wrapCommand === undefined) {
       throw new Error(
         'SANDBOX_UNAVAILABLE: ' + `远程插件必须配置 OS 沙箱（wrapArgv/wrapCommand）；` +

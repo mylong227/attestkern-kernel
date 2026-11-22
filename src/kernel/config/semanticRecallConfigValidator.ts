@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import type { FileConfig } from './configFile.ts';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
+import { KernelEnv, ENV } from './kernelEnv.ts';
 
 /** 出厂缺省（defaults/kernel/semantic-recall.json 的形状）。 */
 interface FactoryDefaults {
@@ -60,7 +61,7 @@ export class SemanticRecallConfigValidator {
     if (config?.mode !== undefined) {
       return config.mode === 'on';
     }
-    if (process.env.OMNI_SEMANTIC_RECALL === '1') {
+    if (KernelEnv.raw(ENV.semanticRecall) === '1') {
       return true;
     }
     return FACTORY.mode === 'on';

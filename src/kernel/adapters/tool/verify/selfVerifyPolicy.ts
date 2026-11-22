@@ -20,6 +20,7 @@
 import { extname } from 'node:path';
 import { SelfVerifyCommandDetector } from './selfVerifyCommandDetector.ts';
 import { TestCommandNarrower } from './testCommandNarrower.ts';
+import { KernelEnv } from '../../../config/kernelEnv.ts';
 
 /** 策略的可选覆盖项（缺省取保守默认值）。 */
 export interface SelfVerifyPolicyOptions {
@@ -154,7 +155,7 @@ export class SelfVerifyPolicy {
    * @returns 生效的超时毫秒数（严格正有限数，否则默认）。
    */
   public static resolveTimeoutMs(): number {
-    const raw = process.env[SelfVerifyPolicy.TIMEOUT_ENV_KEY];
+    const raw = KernelEnv.current()[SelfVerifyPolicy.TIMEOUT_ENV_KEY];
     if (raw !== undefined && raw.trim() !== '') {
       const parsed = Number(raw);
       if (Number.isFinite(parsed) && parsed > 0) {

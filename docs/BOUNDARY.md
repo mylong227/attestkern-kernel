@@ -15,9 +15,10 @@
 | 5 | **契约纯净**：`contracts` 内只许相对路径导入，零第三方包、零实现符号 | `boundaryCheck` 规则 5 |
 | 6 | **动态 import 禁模板插值**：含 `${` 的 import specifier 无法静态复核目标，一律拒绝 | `boundaryCheck` 动态 import 检查（fail-closed） |
 | 7 | **副作用出口白名单**：`spawn` / `spawnSync` / `execFile` / `execFileSync` / `execSync` 调用点必须在 `defaults/effect-allowlist.json`（前缀或精确文件）内；新增调用点必须走统一 Executor 或登记理由，列表只减不增 | `boundaryCheck` 规则 7 |
+| 8 | **env 单入口**：`src` 内只有 `src/kernel/config/kernelEnv.ts` 可以直接读 `process.env`；其余模块必须 `KernelEnv.raw/text/int/bool(ENV.xxx)`，变量名经 `ENV` 登记表类型检查 | `boundaryCheck` 规则 8 |
 
 ```bash
-npm run boundary:check   # 七条文本规则；任何违规即退出码 1
+npm run boundary:check   # 八条文本规则；任何违规即退出码 1
 npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖快照一致
 ```
 

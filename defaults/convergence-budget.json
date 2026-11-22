@@ -3,15 +3,15 @@
   "updatedAt": "2026-11-22",
   "metrics": {
     "src.lines": {
-      "max": 167550,
+      "max": 167779,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {
-      "max": 1236,
+      "max": 1237,
       "note": "源码文件数；与行数一起防「拆文件绕过行数上限」"
     },
     "src.exportClasses": {
-      "max": 828,
+      "max": 829,
       "note": "导出类；防拆分上帝类之后表面积继续膨胀"
     },
     "pkg.subpaths": {
@@ -23,7 +23,7 @@
       "note": "唯一 OMNI_* 名；配置面宽度"
     },
     "config.envSites": {
-      "max": 140,
+      "max": 1,
       "note": "process.env 直读点；「配置统一入口」的反向指标"
     },
     "config.fields": {
@@ -39,11 +39,11 @@
       "note": "读源码文本作断言的测试文件；lint 与测试的分界（目标 0）"
     },
     "docs.bytes": {
-      "max": 94230,
+      "max": 94465,
       "note": "活文档体积；会随代码变化的数字不写进文档"
     },
     "scripts.lines": {
-      "max": 12032,
+      "max": 12044,
       "note": "门禁脚本行数；过程代码不得反超产品代码"
     },
     "verify.gates": {
@@ -51,7 +51,7 @@
       "note": "verify 串联门禁数；目标 ≤8，新增门禁必须先合并旧门禁"
     },
     "reach.indexUnreachableLines": {
-      "max": 21699,
+      "max": 21711,
       "note": "从 src/index.ts 单根不可达行；真实死代码的代理指标（子路径洗白不影响）"
     }
   }

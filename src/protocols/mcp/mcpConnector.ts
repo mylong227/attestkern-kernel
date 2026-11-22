@@ -5,6 +5,7 @@ import { mcpStdioTransport, type McpStdioServerOptions } from './mcpStdioTranspo
 import type { McpConnectionHandle, McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 import { log } from '../../kernel/protocolsSupport.ts';
+import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 
 /**
  * @beta
@@ -46,7 +47,7 @@ export class McpConnector implements McpConnectorPort {
    * @param env 环境变量（测试可注入）。
    * @returns 允许时为 true。
    */
-  public static isAllowed(name: string, env: NodeJS.ProcessEnv = process.env): boolean {
+  public static isAllowed(name: string, env: NodeJS.ProcessEnv = KernelEnv.current()): boolean {
     const raw = env['OMNI_MCP_ALLOWLIST'];
     if (raw === undefined || raw.trim() === '') return true;
     return raw

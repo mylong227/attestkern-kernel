@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import { ProcessTreeKiller } from '../adapters/tool/shell/processTreeKiller.ts';
 import type { Worker, WorkerRequest, WorkerResult } from '../../contracts/ports/worker/worker.ts';
 import { WindowsShim } from './windowsShim.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /**
  * @beta
@@ -169,7 +170,7 @@ export class CliWorker implements Worker {
     const direct = (): SpawnSpec => ({
       command: this.options.command,
       args: [...args],
-      env: process.env,
+      env: KernelEnv.current(),
       shell: false,
       cleanup: (): void => undefined,
     });
@@ -183,7 +184,7 @@ export class CliWorker implements Worker {
       return {
         command: shim.command,
         args: [...shim.argsPrefix, ...args],
-        env: process.env,
+        env: KernelEnv.current(),
         shell: false,
         cleanup: (): void => undefined,
       };

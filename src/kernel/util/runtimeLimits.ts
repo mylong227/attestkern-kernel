@@ -18,6 +18,7 @@ import type {
   RuntimeLimitsConfig,
   ToolsLimits,
 } from '../../contracts/ports/config/runtimeLimits.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /**
  * 运维限制（**超时 / 连接数 / 体积上限**）的数据化解析器。
@@ -77,7 +78,7 @@ export class RuntimeLimits {
    */
   public resolve(
     config?: RuntimeLimitsConfig,
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): ResolvedRuntimeLimits {
     return {
       http: this.resolveHttp(config?.http, env),

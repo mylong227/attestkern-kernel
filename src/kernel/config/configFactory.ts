@@ -52,6 +52,7 @@ import type { SkillRegistry } from '../skill/skillRegistry.ts';
 export type { ResolvedConfig };
 export type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
+import { KernelEnv, ENV } from './kernelEnv.ts';
 
 /**
  * 配置装配器（组合根）：填默认端口，未注入的用内置实现。
@@ -85,7 +86,7 @@ export class ConfigFactory {
     // 随种子交给工具装配层；`view_image` / `view_media` 据此注册。
     const mediaStack = MediaStackAssembler.assemble(
       partial.media,
-      process.env,
+      KernelEnv.current(),
       // 2026-11-07 审计 P1-42：`limits.media.processConcurrency` 此前校验+解析齐全但**没接线**，
       // 「配了但从不生效」。此处把已解析值显式传入（优先级：配置 > 环境变量 > 数据默认）。
       runtimeLimits.resolve(partial.limits).media.processConcurrency,
@@ -648,7 +649,7 @@ export class ConfigFactory {
    * @returns 审查模型；未配置/未命中时为 undefined。
    */
   private static buildReviewerModel(partial: OmniHarnessConfig): ModelPort | undefined {
-    const requested = process.env.OMNI_REVIEW_MODEL?.trim();
+    const requested = KernelEnv.raw(ENV.reviewModel)?.trim();
     if (requested === undefined || requested === '') return undefined;
     const entry = partial.modelRouter?.entries.find((candidate) => candidate.model === requested);
     if (entry === undefined) {

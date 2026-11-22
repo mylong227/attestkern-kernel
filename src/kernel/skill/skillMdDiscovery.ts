@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { SkillEntry } from '../../contracts/ports/skill/skillEntry.ts';
 import { SkillMdCodec } from './skillMdCodec.ts';
 import { log } from '../util/logger.ts';
+import { KernelEnv, ENV } from '../config/kernelEnv.ts';
 
 /** 技能元数据（阶段一发现，不含正文）。 */
 export interface SkillMetadata {
@@ -84,7 +85,7 @@ export class SkillMdDiscovery {
    */
   private static findFile(workspaceRoot: string, name: string): string | undefined {
     const dirs = [...SkillMdDiscovery.DIRS];
-    if (process.env.OMNI_AGENTS_SKILLS === '1') dirs.push(SkillMdDiscovery.AGENTS_DIR);
+    if (KernelEnv.raw(ENV.agentsSkills) === '1') dirs.push(SkillMdDiscovery.AGENTS_DIR);
     for (const relative of dirs) {
       const file = join(workspaceRoot, relative, name, 'SKILL.md');
       if (existsSync(file)) return file;
@@ -99,7 +100,7 @@ export class SkillMdDiscovery {
    */
   public static discover(workspaceRoot: string): SkillEntry[] {
     const dirs = [...SkillMdDiscovery.DIRS];
-    if (process.env.OMNI_AGENTS_SKILLS === '1') {
+    if (KernelEnv.raw(ENV.agentsSkills) === '1') {
       dirs.push(SkillMdDiscovery.AGENTS_DIR);
     }
     const found = new Map<string, SkillEntry>();

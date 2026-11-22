@@ -4,6 +4,7 @@ import type {
   ToolIntentKind,
   ToolIntentRisk,
 } from '../../contracts/ports/security/toolIntent.ts';
+import { KernelEnv, ENV } from '../config/kernelEnv.ts';
 
 /** 意图类型契约（M47 起住 contracts；此处再导出保持既有 import 面不变）。 */
 export type {
@@ -64,7 +65,7 @@ export class ToolIntentPolicy {
    * @returns 模式。
    */
   public static modeFromEnv(): ToolIntentMode {
-    const raw = process.env.OMNI_INTENT_POLICY;
+    const raw = KernelEnv.raw(ENV.intentPolicy);
     if (raw === 'off' || raw === 'shadow' || raw === 'enforce') return raw;
     return 'shadow';
   }

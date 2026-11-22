@@ -19,6 +19,7 @@ import { TraceCollectingEventPort } from './traceCollectingEventPort.ts';
 import { TraceSpanBuilder } from './traceSpanBuilder.ts';
 import { OtlpMetricsExporter } from './otlpMetricsExporter.ts';
 import { MetricsCollectingEventPort } from './metricsCollectingEventPort.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** trace 装配器（纯静态）。 */
 export class TraceExporterAssembly {
@@ -42,7 +43,7 @@ export class TraceExporterAssembly {
    */
   public static wrap(
     port: EventPort,
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): EventPort {
     let wrapped = port;
     const traceEndpoint = (env[TraceExporterAssembly.ENDPOINT_ENV] ?? '').trim();
@@ -76,7 +77,7 @@ export class TraceExporterAssembly {
    */
   public static exporterFor(
     endpoint: string,
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): TraceExporterPort {
     const trimmed = endpoint.trim();
     if (trimmed === '') {
@@ -95,7 +96,7 @@ export class TraceExporterAssembly {
    * @param env 环境变量表。
    * @returns 启用时为 true。
    */
-  public static enabled(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  public static enabled(env: Readonly<Record<string, string | undefined>> = KernelEnv.current()): boolean {
     return (
       (env[TraceExporterAssembly.ENDPOINT_ENV] ?? '').trim() !== '' ||
       (env[TraceExporterAssembly.METRICS_ENDPOINT_ENV] ?? '').trim() !== ''

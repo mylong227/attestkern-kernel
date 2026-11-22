@@ -36,6 +36,7 @@ import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
 import { ServeInstance, type ServeInstanceRecord } from './serveInstance.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import type { MaintenanceLimits } from '../../contracts/ports/config/runtimeLimits.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 一天的毫秒数（数据里按"天"表达保留年龄，运行时按毫秒计算）。 */
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -129,7 +130,7 @@ export class MaintenanceRunner {
    * @returns 报告。
    */
   public static run(options: MaintenanceOptions = {}): MaintenanceReport {
-    const env = options.env ?? process.env;
+    const env = options.env ?? KernelEnv.current();
     const disabled = /^(off|0|false)$/i.test((env['OMNI_MAINTENANCE'] ?? '').trim());
     const empty: MaintenanceReport = {
       enabled: false,
@@ -329,7 +330,7 @@ export class MaintenanceRunner {
     }
     MaintenanceRunner.schedule(
       () => MaintenanceRunner.run(runOptions),
-      overrides?.env ?? process.env,
+      overrides?.env ?? KernelEnv.current(),
       limits?.intervalHours,
     );
   }
@@ -343,7 +344,7 @@ export class MaintenanceRunner {
    */
   public static schedule(
     run: () => MaintenanceReport,
-    env: NodeJS.ProcessEnv = process.env,
+    env: NodeJS.ProcessEnv = KernelEnv.current(),
     intervalHours?: number,
   ): NodeJS.Timeout {
     const fromEnv = Number(env['OMNI_MAINTENANCE_INTERVAL_HOURS']);

@@ -1,6 +1,7 @@
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { PluginManifest } from './manifest.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 带可选 Ed25519 签名字段插件清单（清单来自外部 JSON，类型上允许额外字段）。 */
 type SignedPluginManifest = PluginManifest & {
@@ -59,7 +60,7 @@ export class PluginSignature {
    * @param env 环境变量（测试可注入）。
    * @returns 强制时为 true。
    */
-  public static required(env: NodeJS.ProcessEnv = process.env): boolean {
+  public static required(env: NodeJS.ProcessEnv = KernelEnv.current()): boolean {
     return env['OMNI_PLUGIN_REQUIRE_SIGNATURE'] === '1';
   }
 }

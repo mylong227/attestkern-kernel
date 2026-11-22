@@ -37,6 +37,7 @@ import {
   type McpHttpServerConfig,
   type NormalizedHttpConfig,
 } from './mcpHttpSupport.ts';
+import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 
 /**
  * HTTP 服务端选项：与 {@link McpServerOptions} 相同，只是 `transport` 由本类装配。
@@ -112,7 +113,7 @@ export class McpHttpServer {
     // 令牌的环境回落只在构造期解析一次；McpHttp.normalizeHttpConfig 保持纯函数。
     this.config = McpHttp.normalizeHttpConfig({
       ...config,
-      token: config.token ?? process.env[ServerAuthGuard.TOKEN_ENV] ?? '',
+      token: config.token ?? KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '',
     });
     this.info = options.serverInfo ?? { name: 'omniharness', version: '0.1.0' };
     this.guard = new ServerAuthGuard(

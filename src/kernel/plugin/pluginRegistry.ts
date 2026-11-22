@@ -13,6 +13,7 @@ import {
   FileRegistrySource,
   RemoteHttpSource,
 } from './registrySources.ts';
+import { KernelEnv, ENV } from '../config/kernelEnv.ts';
 
 export * from './registrySources.ts';
 
@@ -55,7 +56,7 @@ export class PluginRegistry {
     // registryUrl 缺省时落回「env 覆盖后的默认值」：env > DEFAULT_REGISTRY_URL。
     // 固化回 options，便于调用方与测试核对解析结果（接口字段为 readonly，此处做一次规范化赋值）。
     const resolvedRegistryUrl =
-      options.registryUrl ?? process.env.OMNI_REGISTRY_URL ?? DEFAULT_REGISTRY_URL;
+      options.registryUrl ?? KernelEnv.raw(ENV.registryUrl) ?? DEFAULT_REGISTRY_URL;
     (options as { registryUrl: string }).registryUrl = resolvedRegistryUrl;
 
     this.sources = options.sources ?? [

@@ -1,5 +1,6 @@
 import { builtinDefaults } from './builtinDefaults.ts';
 import type { ResolvedAdapterDefaults } from '../../contracts/ports/util/resolvedAdapterDefaults.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
 
 /** 单个模型适配器的兜底端点与凭据来源（`defaults/endpoints.json` 的记录形状）。 */
 export interface ModelAdapterDefaults {
@@ -109,7 +110,7 @@ export class EndpointDefaults {
    */
   public resolveAdapter(
     id: string,
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): ResolvedAdapterDefaults | undefined {
     const record = this.adapters.get(id);
     if (record === undefined) {
@@ -134,7 +135,7 @@ export class EndpointDefaults {
    */
   public urlOf(
     id: string,
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): string {
     const record = this.services.get(id);
     if (record === undefined) {

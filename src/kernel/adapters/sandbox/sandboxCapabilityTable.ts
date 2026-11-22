@@ -23,6 +23,7 @@ import type { SandboxProfile } from '../../../contracts/ports/runtime/sandbox/sa
 import type { SandboxCapabilityEntry } from '../../../contracts/ports/runtime/sandbox/sandboxCapabilityEntry.ts';
 import { OmniCliLocator } from '../../native/omniCliLocator.ts';
 import { ReportTexts } from '../../util/reportTexts.ts';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 
 export type { SandboxCapabilityEntry } from '../../../contracts/ports/runtime/sandbox/sandboxCapabilityEntry.ts';
 
@@ -339,7 +340,7 @@ export class SandboxCapabilityTable {
   private static commandOnPath(
     command: string,
     platform: string,
-    env: Readonly<Record<string, string | undefined>> = process.env,
+    env: Readonly<Record<string, string | undefined>> = KernelEnv.current(),
   ): boolean {
     const dirs = (env['PATH'] ?? '').split(delimiter).filter((dir) => dir !== '');
     const suffixes = platform === 'win32' ? ['', '.exe', '.cmd', '.bat'] : [''];
