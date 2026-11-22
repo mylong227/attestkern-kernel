@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
+import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { TurnDiffTracker } from '../../src/kernel/core/turnDiffTracker.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
@@ -69,8 +70,8 @@ test('失败回合的写入基线不得泄漏：下一回合无写入时不得�
   const runner = new TurnRunner({
     stepRunner: step,
     recorder,
-    maxSteps: 2,
-    turnDiff,
+    policy: TurnPolicy.of({ maxSteps: 2 }),
+    services: { turnDiff },
   });
 
   await assert.rejects(

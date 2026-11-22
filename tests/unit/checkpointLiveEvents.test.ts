@@ -18,6 +18,7 @@ import { CheckpointManager } from '../../src/kernel/core/checkpointManager.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
+import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -110,8 +111,8 @@ test('60 步自动检查点：滚动键 auto，60 步只保留 1 个检查点键
   const runner = new TurnRunner({
     stepRunner,
     recorder,
-    maxSteps: 60,
-    autoCheckpoints: manager,
+    policy: TurnPolicy.of({ maxSteps: 60 }),
+    services: { autoCheckpoints: manager },
   });
 
   const outcome = await runner.run({ sessionId, workspaceRoot: WS_ROOT });

@@ -12,6 +12,7 @@ import { test } from 'vitest';
 
 import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
+import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -104,7 +105,7 @@ const rigOf = (
     recorder,
     sessionId: 's-finalize-tools',
   });
-  const runner = new TurnRunner({ stepRunner, recorder, maxSteps: 2 });
+  const runner = new TurnRunner({ stepRunner, recorder, policy: TurnPolicy.of({ maxSteps: 2 }) });
   return {
     runner,
     running: runner.run({ sessionId: 's-finalize-tools', workspaceRoot: process.cwd() }),

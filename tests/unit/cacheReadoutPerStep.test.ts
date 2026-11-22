@@ -10,6 +10,7 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
+import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 import { AgentTurnFinalizer } from '../../src/kernel/core/agentTurnFinalizer.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
@@ -91,7 +92,7 @@ const rigOf = (step: ScriptedMeteredRunner): TurnRunner =>
   new TurnRunner({
     stepRunner: step as unknown as StepRunner,
     recorder: new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), SESSION),
-    maxSteps: 4,
+    policy: TurnPolicy.of({ maxSteps: 4 }),
   });
 
 test('m88-cache-readout-per-step: 每步完成即捕获——工具步+文本步产出两条读数', async () => {

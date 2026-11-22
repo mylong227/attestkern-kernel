@@ -23,6 +23,7 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
+import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { ToolHookRunner } from '../../src/kernel/core/toolHookRunner.ts';
@@ -120,7 +121,7 @@ test('B. 模型持续空输出时，应重试/兜底而非一步即终止', asyn
     recorder,
     sessionId: 's-audit-b',
   });
-  const tr = new TurnRunner({ stepRunner: sr, recorder, maxSteps: 3 });
+  const tr = new TurnRunner({ stepRunner: sr, recorder, policy: TurnPolicy.of({ maxSteps: 3 }) });
   const outcome = await tr.run({ sessionId: 's-audit-b', workspaceRoot: '/tmp' });
 
   assert.ok(
@@ -165,7 +166,7 @@ test('C. native（FFI）路径：pre 钩子必须先于工具执行', async () =
     hooks,
     native,
   });
-  await new TurnRunner({ stepRunner: sr, recorder, maxSteps: 4 }).run({
+  await new TurnRunner({ stepRunner: sr, recorder, policy: TurnPolicy.of({ maxSteps: 4 }) }).run({
     sessionId: 's-audit-c',
     workspaceRoot: '/tmp',
   });

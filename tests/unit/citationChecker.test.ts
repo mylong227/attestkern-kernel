@@ -18,6 +18,7 @@ import { EvidenceLedger } from '../../src/kernel/core/evidenceLedger.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
+import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import type { TurnOutcome } from '../../src/kernel/core/turnRunner.ts';
 import type { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 import type { StepOutcome } from '../../src/kernel/core/stepTypes.ts';
@@ -100,7 +101,7 @@ class ScriptedStepRunner {
 const runTurn = async (step1: ScriptedStepArgs['step1'], answer: string): Promise<TurnOutcome> => {
   const recorder = recorderOf();
   const stepRunner = new ScriptedStepRunner({ recorder, answer, step1 }) as unknown as StepRunner;
-  const runner = new TurnRunner({ stepRunner, recorder, maxSteps: 3 });
+  const runner = new TurnRunner({ stepRunner, recorder, policy: TurnPolicy.of({ maxSteps: 3 }) });
   return await runner.run({ sessionId: SESSION, workspaceRoot: '/ws' });
 };
 
@@ -274,7 +275,7 @@ test('接线路：纯问答（零工具）⇒ 不误判 unverified', async () =>
 test('接线路：步数耗尽后的兜底文本同样受引用检查', async () => {
   const recorder = recorderOf();
   const stepRunner = new ExhaustedStepRunner(recorder) as unknown as StepRunner;
-  const runner = new TurnRunner({ stepRunner, recorder, maxSteps: 2 });
+  const runner = new TurnRunner({ stepRunner, recorder, policy: TurnPolicy.of({ maxSteps: 2 }) });
   const outcome = await runner.run({ sessionId: SESSION, workspaceRoot: '/ws' });
   assert.equal(outcome.finalText, 'done', '兜底总结仍然产出文本');
   assert.equal(outcome.truncated, true, '步数耗尽是截断收尾');

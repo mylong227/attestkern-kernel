@@ -13,7 +13,8 @@ import type { EffectJournal } from './effectJournal.ts';
 import type { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
 import type { SteeringQueue } from './steering/steeringQueue.ts';
 import { StepRunner } from './stepRunner.ts';
-import { TurnRunner } from './turnRunner.ts';
+import { TurnRunner, type TurnCompletionServices, type TurnServices } from './turnRunner.ts';
+import { TurnPolicy } from './turn/turnPolicy.ts';
 import { AgentCompactor } from './agentCompactor.ts';
 import { AgentLimits } from './agentLimits.ts';
 import { LoopGuard } from './loop/loopGuard.ts';
@@ -214,52 +215,53 @@ export class AgentStepAssembler {
       ...(effectJournal !== undefined ? { effectJournal } : {}),
       ...(authorizationLedger !== undefined ? { authorizationLedger } : {}),
     });
+    const turnCostEnvelope =
+      deps.runtime.config.turnCostEnvelopeUsd !== undefined &&
+      deps.runtime.config.turnCostEnvelopeUsd > 0 &&
+      deps.runtime.budgetDegrade !== undefined
+        ? new TurnCostEnvelope(
+            deps.runtime.budgetDegrade,
+            deps.runtime.config.turnCostEnvelopeUsd,
+          )
+        : undefined;
+    const policy = TurnPolicy.of({
+      maxSteps: deps.runtime.config.maxSteps,
+      tokenBudget: AgentLimits.tokenBudget(deps.runtime.config.turnTokenBudget),
+      softTokenBudget: AgentLimits.softTokenBudget(deps.runtime.config.turnTokenBudget),
+      loopGuard: LoopGuard.fromEnv(),
+      ...(turnCostEnvelope !== undefined ? { turnCostEnvelope } : {}),
+    });
+    const services: TurnServices = {
+      persister,
+      ...(deps.runtime.turnDiff !== undefined ? { turnDiff: deps.runtime.turnDiff } : {}),
+      autoCheckpoints: deps.autoCheckpoints,
+      ...(deps.runtime.longTermMemory !== undefined
+        ? { longTerm: deps.runtime.longTermMemory }
+        : {}),
+      ...(deps.runtime.memoryExtractor !== undefined
+        ? { extractor: deps.runtime.memoryExtractor }
+        : {}),
+      ...(deps.runtime.workflowMemory !== undefined
+        ? { workflowMemory: deps.runtime.workflowMemory }
+        : {}),
+    };
+    const completionGate = AgentStepAssembler.buildCompletionGate(
+      deps.runtime,
+      deps.longHorizon,
+      recorder.sessionId(),
+    );
+    const completion: TurnCompletionServices = {
+      ...(completionGate !== undefined ? { gate: completionGate } : {}),
+      ...(deps.runtime.reviewer !== undefined ? { reviewer: deps.runtime.reviewer } : {}),
+      reviewBlock: deps.reviewBlock,
+      ...(deps.runtime.config.todo !== undefined ? { todo: deps.runtime.config.todo } : {}),
+    };
     return new TurnRunner({
       stepRunner: step,
       recorder,
-      maxSteps: deps.runtime.config.maxSteps,
-      turnDiff: deps.runtime.turnDiff,
-      longTerm: deps.runtime.longTermMemory,
-      extractor: deps.runtime.memoryExtractor,
-      loopGuard: LoopGuard.fromEnv(),
-      // 增量持久化器：EventPersister 由 continueSession 创建并管理生命周期，
-      // TurnRunner 只在每步调 schedule()——但构造签名要实例，故由调用方显式传入
-      // （2026-09-22：不再读 `this.currentPersister` 单字段，避免并发回合互相覆盖）。
-      persister,
-      // V2.1 token 预算（B4）：config 优先，env OMNI_TURN_TOKEN_BUDGET 兜底，均缺省关闭。
-      tokenBudget: AgentLimits.tokenBudget(deps.runtime.config.turnTokenBudget),
-      // M57 回合成本信封：配置 turnCostEnvelopeUsd > 0 且预算计量桥端口在位（有 spentUsd
-      // 读数）才构造——二者缺一信封关闭（absent 如实，不假装拦截）。
-      ...(deps.runtime.config.turnCostEnvelopeUsd !== undefined &&
-        deps.runtime.config.turnCostEnvelopeUsd > 0 &&
-        deps.runtime.budgetDegrade !== undefined
-        ? {
-            turnCostEnvelope: new TurnCostEnvelope(
-              deps.runtime.budgetDegrade,
-              deps.runtime.config.turnCostEnvelopeUsd,
-            ),
-          }
-        : {}),
-      // 完成闸门（A1 收口）：实现由**组合根**经端口注入（`runtime.completionGateFactory`），
-      // core 不认识任何具体闸门——写时自验证已启用则读它的结论；未启用则回合末尾现跑一次
-      // （显式 enabled:false 才两者皆无）。缺省未注入＝不设闸门（旧行为）。
-      // 长时程任务在其外层再包一道收尾检查清单（配置了 verifyCommand 且未通过 → 注入一次）。
-      completionGate: AgentStepAssembler.buildCompletionGate(
-        deps.runtime,
-        deps.longHorizon,
-        recorder.sessionId(),
-      ),
-      // P4：成功轨迹自动沉淀/下一回合召回；runtime 未注入即零行为。
-      workflowMemory: deps.runtime.workflowMemory,
-      // LR-06：每 20 步自动落一次事件检查点（无文件快照；文件面仍由 checkpoint 工具负责）。
-      autoCheckpoints: deps.autoCheckpoints,
-      // VER-06：reviewer 默认注入（Runtime 装配）；这里只决定 blocker/major 是否阻断。
-      reviewer: deps.runtime.reviewer,
-      reviewBlock: deps.reviewBlock,
-      // 待办未完成时的一次纠偏（模型容易把“计划写完”当“任务做完”）。
-      todo: deps.runtime.config.todo,
-      // 软 token 预算：默认 5M（硬预算配置时取其 80%），只提醒收尾、不截断。
-      softTokenBudget: AgentLimits.softTokenBudget(deps.runtime.config.turnTokenBudget),
+      policy,
+      services,
+      completion,
       steering: () => deps.steering.take(recorder.sessionId()),
     });
   }

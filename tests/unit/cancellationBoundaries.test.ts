@@ -15,6 +15,7 @@ import { test } from 'vitest';
 import { StepToolExecutor } from '../../src/kernel/core/stepToolExecutor.ts';
 import { StepRunner } from '../../src/kernel/core/stepRunner.ts';
 import { TurnRunner } from '../../src/kernel/core/turnRunner.ts';
+import { TurnPolicy } from '../../src/kernel/core/turn/turnPolicy.ts';
 import { SessionRecorder } from '../../src/kernel/core/sessionRecorder.ts';
 import { AppendOnlyEventLog } from '../../src/kernel/core/appendOnlyEventLog.ts';
 import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort.ts';
@@ -165,7 +166,7 @@ test('StepRunner.finalize：兜底摘要阶段的取消必须上抛（不得当�
     sessionId,
     signal: controller.signal,
   });
-  const turn = new TurnRunner({ stepRunner, recorder, maxSteps: 2 });
+  const turn = new TurnRunner({ stepRunner, recorder, policy: TurnPolicy.of({ maxSteps: 2 }) });
   const running = turn.run({ sessionId, workspaceRoot: process.cwd(), signal: controller.signal });
   for (let index = 0; index < 300 && !finalizeStarted; index += 1) {
     await new Promise((resolve) => setTimeout(resolve, 5));

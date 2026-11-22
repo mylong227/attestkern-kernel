@@ -27,6 +27,7 @@ import type { SteeringItem } from './steering/steeringQueue.ts';
 import { StepCancellation } from './loop/stepCancellation.ts';
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
+import type { TurnPolicy } from './turn/turnPolicy.ts';
 import { log } from '../util/logger.ts';
 
 // 完成闸门契约已下沉到 `ports/runtime/completionGate.ts`（2026-09-27，修架构违规：契约留在 core
@@ -60,49 +61,56 @@ export interface TurnOutcome {
 const MAX_CONSECUTIVE_EMPTY = 3;
 
 
-/** 回合执行器装配项（显式命名；13 项协作者不再以位置参数传递）。 */
-export interface TurnRunnerOptions {
-  /** 单步执行器（模型请求 + 工具执行的编排入口）。 */
-  readonly stepRunner: StepRunner;
-  /** 会话记录器（事件流事实源与广播出口）。 */
-  readonly recorder: SessionRecorder;
-  /** 步数上限；0/负数表示不限（终止由收敛/预算/护栏/取消决定）。 */
-  readonly maxSteps: number;
+/** 本回合可用的协作对象（持久化 / 变更 / 检查点 / 记忆）。 */
+export interface TurnServices {
+  /** 增量持久化器（V2，可选）：每步 write-behind 落盘，回合末强 flush。 */
+  readonly persister?: EventPersister | undefined;
   /** 回合级变更追踪器（#M5，可选）：回合结束时产出 unified diff 并广播。 */
   readonly turnDiff?: TurnDiffTrackerPort | undefined;
+  /** 自动检查点（LR-06，可选）：每 20 步落一次事件检查点；失败只告警。 */
+  readonly autoCheckpoints?: CheckpointManagerPort | undefined;
   /** 长期记忆端口（#S28，可选）：回合末蒸馏沉淀的目的地。 */
   readonly longTerm?: LongTermMemoryPort | undefined;
   /** 长期记忆蒸馏器（#S28，可选）：回合末把自上次以来的事件蒸馏为持久事实。 */
   readonly extractor?: MemoryExtractorPort | undefined;
-  /**
-   * 失控检测器（V2，可选）：同调用重复/循环模式/wall-clock 检测。
-   * 首次触发注入纠偏 user 消息，连续触达上限才熔断退出——不误杀长任务。
-   */
-  readonly loopGuard?: LoopGuard | undefined;
-  /** 增量持久化器（V2，可选）：每步 write-behind 落盘，回合末强 flush。 */
-  readonly persister?: EventPersister | undefined;
-  /** 回合 token 预算（V2.1，可选，0/缺省关闭）：累计 usage 超限即停止步进。 */
-  readonly tokenBudget?: number | undefined;
-  /** 回合成本信封（M57，可选）：基线差分超限即停止步进（硬门，事件如实留痕）。 */
-  readonly turnCostEnvelope?: TurnCostEnvelope | undefined;
-  /** 回合完成闸门（A1，可选）：模型声明完成时核验最近一次自验证（每回合至多一次）。 */
-  readonly completionGate?: CompletionGate | undefined;
   /** Workflow Memory（P4，可选）：成功回合自动沉淀、下一回合按任务召回参考。 */
   readonly workflowMemory?: WorkflowMemoryPort | undefined;
-  /** 自动检查点（LR-06，可选）：每 20 步落一次事件检查点；失败只告警。 */
-  readonly autoCheckpoints?: CheckpointManagerPort | undefined;
+}
+
+/** 完成判定相关端口（闸门 / 审查 / 待办 / 失败台账）。 */
+export interface TurnCompletionServices {
+  /** 回合完成闸门（A1，可选）：模型声明完成时核验最近一次自验证（每回合至多一次）。 */
+  readonly gate?: CompletionGate | undefined;
   /** 独立审查端口（VER-06，可选）：完成声明时跑一次干净上下文审查。 */
   readonly reviewer?: ReviewPort | undefined;
   /** 是否把 reviewer 的 blocker/major 当阻断（默认 false = advisory）。 */
   readonly reviewBlock?: boolean | undefined;
   /** 待办端口（可选）：宣告完成时仍有 pending/in_progress 则注入一次纠偏。 */
   readonly todo?: TodoPort | undefined;
-  /** 软 token 预算（可选，0 = 关闭）：只提醒收尾，不停止步进。 */
-  readonly softTokenBudget?: number | undefined;
-  /** 回合中 steering 队列（A8，可选）：只在步边界消费一条用户追加指令。 */
-  readonly steering?: (() => SteeringItem | undefined) | undefined;
   /** 验证失败签名台账（U2-2 VRR-Stop）：缺省取跨回合共享单例。 */
   readonly failureLedger?: TurnFailureLedger | undefined;
+}
+
+/**
+ * 回合执行器装配项：**6 项**（执行器 / 记录器 / 策略 / 服务 / 完成判定 / 插话）。
+ *
+ * 2026-11-22 收敛：旧接口有 19 个可选协作者，回合行为是它们的笛卡尔积。
+ * 现在按「策略 / 服务 / 完成判定」分组，新增能力优先进组内端口或中间件，
+ * 不再往顶层加字段（`drift:check` 的 `core.turnRunnerOptions` 锁定上限）。
+ */
+export interface TurnRunnerOptions {
+  /** 单步执行器（模型请求 + 工具执行的编排入口）。 */
+  readonly stepRunner: StepRunner;
+  /** 会话记录器（事件流事实源与广播出口）。 */
+  readonly recorder: SessionRecorder;
+  /** 回合策略（步数 / 预算 / 成本信封 / 失控护栏）。 */
+  readonly policy: TurnPolicy;
+  /** 本回合协作对象（缺省空对象 = 全部关闭）。 */
+  readonly services?: TurnServices | undefined;
+  /** 完成判定端口（缺省空对象 = 无闸门/审查/待办）。 */
+  readonly completion?: TurnCompletionServices | undefined;
+  /** 回合中 steering 队列（A8，可选）：只在步边界消费一条用户追加指令。 */
+  readonly steering?: (() => SteeringItem | undefined) | undefined;
 }
 
 /** 回合执行器：0..n 步，直到模型输出文本（任务完成）；`maxSteps > 0` 时才额外受步数上限约束。 */
@@ -208,32 +216,34 @@ export class TurnRunner {
    * @param options 回合执行器装配项（协作者、预算、闸门、持久化与记忆端口）。
    */
   public constructor(options: TurnRunnerOptions) {
+    const services = options.services ?? {};
+    const completion = options.completion ?? {};
     this.stepRunner = options.stepRunner;
     this.recorder = options.recorder;
-    this.maxSteps = options.maxSteps;
-    this.turnDiff = options.turnDiff;
-    this.longTerm = options.longTerm;
-    this.extractor = options.extractor;
-    this.loopGuard = options.loopGuard;
-    this.persister = options.persister;
-    this.tokenBudget = options.tokenBudget ?? 0;
-    this.turnCostEnvelope = options.turnCostEnvelope;
-    this.autoCheckpoints = options.autoCheckpoints;
-    this.softTokenBudget = options.softTokenBudget ?? 0;
+    this.maxSteps = options.policy.maxSteps;
+    this.tokenBudget = options.policy.tokenBudget;
+    this.softTokenBudget = options.policy.softTokenBudget;
+    this.turnCostEnvelope = options.policy.turnCostEnvelope;
+    this.loopGuard = options.policy.loopGuard;
+    this.turnDiff = services.turnDiff;
+    this.longTerm = services.longTerm;
+    this.extractor = services.extractor;
+    this.persister = services.persister;
+    this.autoCheckpoints = services.autoCheckpoints;
     this.steering = options.steering;
     this.completionJudge = new TurnCompletionJudge({
       recorder: options.recorder,
-      completionGate: options.completionGate,
-      turnDiff: options.turnDiff,
-      reviewer: options.reviewer,
-      reviewBlock: options.reviewBlock,
-      todo: options.todo,
-      failureLedger: options.failureLedger,
+      completionGate: completion.gate,
+      turnDiff: services.turnDiff,
+      reviewer: completion.reviewer,
+      reviewBlock: completion.reviewBlock,
+      todo: completion.todo,
+      failureLedger: completion.failureLedger,
     });
     this.workflowRecorder =
-      options.workflowMemory === undefined
+      services.workflowMemory === undefined
         ? undefined
-        : new WorkflowMemoryRecorder(options.workflowMemory);
+        : new WorkflowMemoryRecorder(services.workflowMemory);
   }
 
   /**
