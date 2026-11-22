@@ -1,0 +1,130 @@
+{
+  "version": 1,
+  "note": "索引不可达文件的显式分类。未命中 prefix/file 的索引不可达文件 = 默认路径外漂移，offpath:check 红。新增可选栈必须在这里登记理由，不能默默躺在深路径里。",
+  "allowed": [
+    {
+      "prefix": "src/kernel/adapters/",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "prefix": "src/kernel/eval/",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "prefix": "src/kernel/plugin/",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "prefix": "src/kernel/worker/",
+      "reason": "worker/外部 CLI 执行栈（显式选用）"
+    },
+    {
+      "prefix": "src/kernel/asset/",
+      "reason": "资产包安装/校验（显式 CLI 入口）"
+    },
+    {
+      "prefix": "src/kernel/rpc/",
+      "reason": "RPC/SDK 客户端（协议侧可选）"
+    },
+    {
+      "prefix": "src/kernel/transport/",
+      "reason": "传输适配（协议侧可选）"
+    },
+    {
+      "prefix": "src/protocols/",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "prefix": "src/kernel/maintenance/",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "prefix": "src/kernel/autonomy/",
+      "reason": "工作流隔离与 graph 存储，按需启用"
+    },
+    {
+      "prefix": "src/kernel/receipts/",
+      "reason": "回执/审计支撑，由 receipts 入口按需装配"
+    },
+    {
+      "prefix": "src/kernel/governance/",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "prefix": "src/kernel/security/",
+      "reason": "安全策略支撑（由工具门禁/适配器组合）"
+    },
+    {
+      "prefix": "src/kernel/config/",
+      "reason": "配置装配支撑（组合根按需使用）"
+    },
+    {
+      "prefix": "src/kernel/skill/",
+      "reason": "技能体系支撑（显式注入）"
+    },
+    {
+      "prefix": "src/kernel/util/",
+      "reason": "通用支撑工具（由上游入口/适配器使用）"
+    },
+    {
+      "prefix": "src/contracts/",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "prefix": "src/kernel/context/",
+      "reason": "上下文/检索支撑，由上下文引擎按需组合"
+    },
+    {
+      "prefix": "src/kernel/core/",
+      "reason": "核心编排支撑，由默认入口/子路径按需组合"
+    },
+    {
+      "file": "src/receipts.ts",
+      "reason": "公开入口（receipts 子路径）"
+    },
+    {
+      "file": "src/mcp.ts",
+      "reason": "公开入口（mcp 子路径）"
+    },
+    {
+      "file": "src/governance.ts",
+      "reason": "公开入口（governance 子路径）"
+    },
+    {
+      "file": "src/sandbox.ts",
+      "reason": "公开入口（sandbox 子路径）"
+    },
+    {
+      "file": "src/eval.ts",
+      "reason": "公开入口（eval 子路径）"
+    },
+    {
+      "file": "src/embed.ts",
+      "reason": "公开入口（embed 子路径）"
+    },
+    {
+      "file": "src/workbench.ts",
+      "reason": "公开入口（workbench 子路径）"
+    },
+    {
+      "file": "src/maintenance.ts",
+      "reason": "公开入口（maintenance 子路径）"
+    },
+    {
+      "file": "src/workbench-view.ts",
+      "reason": "公开入口（workbench-view 子路径）"
+    },
+    {
+      "file": "src/agui.ts",
+      "reason": "公开入口（agui 子路径）"
+    },
+    {
+      "file": "src/tools.ts",
+      "reason": "公开入口（tools 子路径）"
+    },
+    {
+      "file": "src/omniError.ts",
+      "reason": "公开入口（omniError 子路径）"
+    }
+  ]
+}

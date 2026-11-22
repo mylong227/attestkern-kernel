@@ -51,7 +51,7 @@
 | 5 | 配置单源 | 🟡 字段瘦身 | env 单入口（`process.env` 1 处）；140 字段 7 分区视图；`runtime.config` 裸读 **0**（boundary 规则 9）；字段总数到 60 仍需产品取舍 |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
 | 7 | 子路径收敛 | 🟡 局部最小 | 258 条（应用消费闭包 + curated，新增 `./contracts` 语义桶）；`consumer:check` 钉 248 条应用导入只降不升；≤10 需应用仓 codemod |
-| 8 | 行为基准 | 🟡 基建就位 | fixture 摘要 + 参考解自检基线（`bench/behavior-baseline.json`，CI 跑）；真实模型 pass@1 / 成本 / 步数待凭据跑分 |
+| 8 | 行为基准 | 🟡 基建就位 | fixture 摘要 + 参考解自检基线（`bench/behavior-baseline.json`，CI 跑）；真实模型 pass@1 / 成本 / 步数待凭据跑分 |\n| 9 | 默认路径外代码 | ✅ | 135 个索引不可达文件全部由 `offpath-policy.json` 分类（可选适配器 / 离线评测 / 协议 / 类型 / 公开入口）；未分类即红 |
 
 **残余（需要外部输入，不是代码欠账）**：配置到 30 需产品决定删哪些开关；子路径到 10 需应用仓
 codemod；真实模型 pass@1 需模型凭据。三者都已加棘轮/基线，不会在等待期间回涨。
@@ -82,7 +82,7 @@ codemod；真实模型 pass@1 需模型凭据。三者都已加棘轮/基线，�
 ## 5. 验收命令
 
 ```bash
-npm run verify           # 15 道门禁（含 drift / boundary / arch / wiring / api / cross）
+npm run verify           # 16 道门禁（含 offpath / drift / boundary / arch / wiring / api / cross）
 npm run drift:check      # 13 项结构预算（只降不升）
 npm run bench:behavior   # 23 fixture 摘要 + 参考解自检（CI 跑）
 npm run consumer:check   # 应用深路径导入棘轮（有应用仓时；只降不升）
