@@ -48,7 +48,7 @@
 | 2 | 修三条副作用旁路 | ✅ | 长时程验证 / workflow 隔离提交 / `plan_present` 全部过门禁且可取消 |
 | 3 | `Session` 聚合根 | ✅ | `SessionSlotRegistry` 已删除；跨回合状态由 Agent 的 `SessionStateStore` 持有 |
 | 4 | `TurnPolicy` + `Executor` | 🟡 部分 | `TurnRunnerOptions` 6；副作用出口白名单（规则 7）已就位；统一 Executor 类仍待做 |
-| 5 | 配置单源 | 🟡 部分 | env 名 114→73、直读 159→140；到 30 需删除实验/运营开关（产品取舍） |
+| 5 | 配置单源 | 🟡 部分 | env 读取单入口（`process.env` 1 处）；73 个登记名；140 字段已有 7 个只读分区视图；字段总数到 60 仍需产品取舍 |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
 | 7 | 子路径收敛 | 🟡 局部最小 | 257 条（应用消费闭包 + curated）；`consumer:check` 钉 248 条应用导入只降不升；≤10 需应用仓 codemod |
 | 8 | 行为基准 | 🟡 基建就位 | fixture 摘要 + 参考解自检基线（`bench/behavior-baseline.json`，CI 跑）；真实模型 pass@1 / 成本 / 步数待凭据跑分 |

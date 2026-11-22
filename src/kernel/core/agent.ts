@@ -28,6 +28,7 @@ import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import type { ReasoningEffort } from '../util/reasoningBudget.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
+import { ConfigSections } from '../config/configSections.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 import { CapabilityLedger } from '../security/capabilityLedger.ts';
@@ -283,7 +284,11 @@ export class Agent implements AgentPort {
     mode: 'run' | 'resume' | 'fork',
   ): string {
     this.injector.open(recorder, eventLog, prompt, sessionId);
-    const rbac = this.runtime.config.rbac;
+    const security = ConfigSections.of(this.runtime.config, 'security');
+    const tools = ConfigSections.of(this.runtime.config, 'tools');
+    const workspace = ConfigSections.of(this.runtime.config, 'workspace');
+    const model = ConfigSections.of(this.runtime.config, 'model');
+    const rbac = security.rbac;
     const policySnapshot = PolicySnapshotBuilder.build({
       approval: this.runtime.approvals.name,
       sandbox: this.runtime.sandbox.name,
@@ -293,15 +298,15 @@ export class Agent implements AgentPort {
         ...(rbac?.roles !== undefined ? { roles: rbac.roles } : {}),
       },
       promptInjectionGuard: EnforcementModeResolver.modeOf(
-        this.runtime.config.promptInjectionGuard,
+        tools.promptInjectionGuard,
       ),
       provenanceGuard: this.flags.provenanceGuard,
       intentPolicy: ToolIntentPolicy.modeFromEnv(),
-      selfVerify: this.runtime.config.selfVerify?.enabled === true,
+      selfVerify: tools.selfVerify?.enabled === true,
       memoryTrustedOnly: this.flags.trustedMemoryOnly,
-      planMode: this.runtime.config.planMode === true,
+      planMode: workspace.planMode === true,
       exposureMode: ToolExposurePlanner.modeFromEnv(),
-      tools: this.runtime.config.tools.list().map((tool) => tool.name),
+      tools: tools.tools.list().map((tool) => tool.name),
     });
     const hasMeta = eventLog.all().some((event) => event.type === 'session_meta');
     if (mode === 'run' || !hasMeta) {
@@ -309,25 +314,23 @@ export class Agent implements AgentPort {
       // `D:\x` / `D:/x` / 跑测子目录三种拼写，导致侧栏按项目归类失准（2026-10-07 用户报）。
       // 同时记模型名：`mock` 会话必须能在列表/统计里被识别出来（本机 152 个会话里 144 个是 mock）。
       const manifest = RunManifestBuilder.build({
-        workspace: WorkspaceIdentity.normalize(this.runtime.config.workspaceRoot),
+        workspace: WorkspaceIdentity.normalize(workspace.workspaceRoot),
         model: this.runtime.model.name,
-        ...(this.runtime.config.reasoning !== undefined
-          ? { reasoning: this.runtime.config.reasoning }
-          : {}),
-        planMode: this.runtime.config.planMode === true,
+        ...(model.reasoning !== undefined ? { reasoning: model.reasoning } : {}),
+        planMode: workspace.planMode === true,
         exposureMode: ToolExposurePlanner.modeFromEnv(),
-        tools: this.runtime.config.tools.list().map((tool) => tool.name),
+        tools: tools.tools.list().map((tool) => tool.name),
         prompt,
         policySnapshotHash: policySnapshot.snapshotHash,
       });
       recorder.sessionMeta(
-        WorkspaceIdentity.normalize(this.runtime.config.workspaceRoot),
+        WorkspaceIdentity.normalize(workspace.workspaceRoot),
         this.runtime.model.name,
         manifest,
       );
     }
     // P0 AAT：策略快照进审计链（执行前决策记录据此绑定；策略变化时每回合追加一条）。
-    if (this.runtime.config.auditRecords === true) {
+    if (workspace.auditRecords === true) {
       AuditRecorder.fromSink(recorder).append({
         kind: 'policy_snapshot',
         at: new Date().toISOString(),
