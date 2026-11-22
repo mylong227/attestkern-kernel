@@ -1,0 +1,155 @@
+#!/usr/bin/env node
+/**
+ * 应用导入迁移计划（`npm run consumer:plan`）。
+ *
+ * 只读扫描应用仓，把 `@omniharness/kernel/<spec>` 分成：
+ *  - contracts 且已被 `src/contracts/public.ts` 覆盖 → 可直接迁到 `@omniharness/kernel/contracts`；
+ *  - contracts 未覆盖 → 先补桶；
+ *  - adapters / protocols / kernel 内部 → 需要新增语义桶或保留深路径（consumer:check 棘轮）。
+ *
+ * 不修改应用仓：输出迁移批次，供应用侧 codemod/评审使用。
+ */
+import { existsSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { SourceGraph } from './lib/sourceGraph.ts';
+
+/** 包名前缀。 */
+const PACKAGE_NAME = '@omniharness/kernel';
+/** 导入正则。 */
+const IMPORT_RE = new RegExp(`${PACKAGE_NAME}/([A-Za-z0-9_./-]+)`, 'g');
+
+/** 迁移分类计数。 */
+interface PlanCounts {
+  readonly contractsCovered: readonly string[];
+  readonly contractsUncovered: readonly string[];
+  readonly adapters: readonly string[];
+  readonly protocols: readonly string[];
+  readonly other: readonly string[];
+}
+
+/** 应用导入迁移计划。 */
+class ConsumerPlan {
+  private constructor() {}
+
+  /**
+   * 解析应用仓根。
+   *
+   * @param kernelRoot 内核仓根。
+   * @returns 应用仓根；找不到 undefined。
+   */
+  private static resolveAppRoot(kernelRoot: string): string | undefined {
+    const explicit = process.env['OMNI_APP_REPO'];
+    if (explicit !== undefined && explicit !== '') {
+      return existsSync(join(explicit, 'src')) ? resolve(explicit) : undefined;
+    }
+    const sibling = resolve(kernelRoot, '..', 'omniharness-app');
+    return existsSync(join(sibling, 'src')) ? sibling : undefined;
+  }
+
+  /**
+   * 扫描应用导入（去重排序）。
+   *
+   * @param appRoot 应用仓根。
+   * @returns spec 列表。
+   */
+  private static collectSpecs(appRoot: string): string[] {
+    const specs = new Set<string>();
+    for (const file of SourceGraph.walkSources(join(appRoot, 'src'), {
+      extensions: ['.ts', '.tsx'],
+      skipDeclarationFiles: true,
+    })) {
+      const text = readFileSync(file, 'utf8');
+      for (const match of text.matchAll(IMPORT_RE)) {
+        const spec = match[1];
+        if (spec !== undefined && spec !== '') specs.add(spec);
+      }
+    }
+    return [...specs].sort((left, right) => left.localeCompare(right));
+  }
+
+  /**
+   * 读取 contracts 桶覆盖的模块（相对 contracts 根，去 `.ts`）。
+   *
+   * @param kernelRoot 内核仓根。
+   * @returns 模块路径集合。
+   */
+  private static coveredModules(kernelRoot: string): Set<string> {
+    const text = readFileSync(join(kernelRoot, 'src', 'contracts', 'public.ts'), 'utf8');
+    const covered = new Set<string>();
+    for (const match of text.matchAll(/from '\.\/([^']+)\.ts'/g)) {
+      const module = match[1];
+      if (module !== undefined) covered.add(module);
+    }
+    return covered;
+  }
+
+  /**
+   * 分类导入。
+   *
+   * @param specs 导入 spec。
+   * @param covered 桶覆盖模块。
+   * @returns 分类计数。
+   */
+  private static classify(specs: readonly string[], covered: ReadonlySet<string>): PlanCounts {
+    const contractsCovered: string[] = [];
+    const contractsUncovered: string[] = [];
+    const adapters: string[] = [];
+    const protocols: string[] = [];
+    const other: string[] = [];
+    for (const spec of specs) {
+      if (spec.startsWith('contracts/')) {
+        const module = spec.slice('contracts/'.length).replace(/\.js$/, '');
+        (covered.has(module) ? contractsCovered : contractsUncovered).push(spec);
+        continue;
+      }
+      if (spec.startsWith('kernel/adapters/')) {
+        adapters.push(spec);
+        continue;
+      }
+      if (spec.startsWith('protocols/')) {
+        protocols.push(spec);
+        continue;
+      }
+      other.push(spec);
+    }
+    return { contractsCovered, contractsUncovered, adapters, protocols, other };
+  }
+
+  /**
+   * CLI 入口。
+   *
+   * @param argv 参数（可选内核根）。
+   * @returns 退出码。
+   */
+  public static run(argv: readonly string[]): number {
+    const positional = argv.find((argument) => !argument.startsWith('--'));
+    const kernelRoot = resolve(positional ?? '.');
+    const appRoot = ConsumerPlan.resolveAppRoot(kernelRoot);
+    if (appRoot === undefined) {
+      console.log('[consumer:plan] SKIP —— 未找到应用仓（OMNI_APP_REPO 或兄弟目录）');
+      return 0;
+    }
+    const specs = ConsumerPlan.collectSpecs(appRoot);
+    const plan = ConsumerPlan.classify(specs, ConsumerPlan.coveredModules(kernelRoot));
+    console.log(`[consumer:plan] 应用深路径导入 ${String(specs.length)} 条：`);
+    console.log(`  可立即迁移到 ./contracts：${String(plan.contractsCovered.length)} 条`);
+    console.log(`  contracts 未覆盖（先补桶）：${String(plan.contractsUncovered.length)} 条`);
+    console.log(`  kernel/adapters（需新增语义桶）：${String(plan.adapters.length)} 条`);
+    console.log(`  protocols（协议侧可选）：${String(plan.protocols.length)} 条`);
+    console.log(`  其他 kernel 内部：${String(plan.other.length)} 条`);
+    if (plan.contractsUncovered.length > 0) {
+      console.log('\n未覆盖 contracts：');
+      for (const spec of plan.contractsUncovered) console.log(`  - ${spec}`);
+    }
+    return 0;
+  }
+}
+
+if (process.argv[1] !== undefined) {
+  const entry = resolve(process.argv[1]);
+  const self = resolve(fileURLToPath(import.meta.url));
+  if (entry.toLowerCase() === self.toLowerCase()) {
+    process.exit(ConsumerPlan.run(process.argv.slice(2)));
+  }
+}
