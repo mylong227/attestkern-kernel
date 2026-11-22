@@ -35,6 +35,7 @@ import { CapFlowPolicy } from '../security/capflowPolicy.ts';
 import { AgentTurnFinalizer } from './agentTurnFinalizer.ts';
 import { AgentStepAssembler } from './agentStepAssembler.ts';
 import { SessionStateStore } from './session/sessionStateStore.ts';
+import type { Session } from './session/session.ts';
 import type { SessionScopedState } from './session/sessionScopedState.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { CancellationToken } from './loop/cancellationToken.ts';
@@ -571,11 +572,15 @@ export class Agent implements AgentPort {
     let opened: ReturnType<AgentSessionRuntime['open']> | undefined;
     // M88 逐步入账：回合失败（catch）也要冲账已完成步骤的读数——runner 声明提到 try 外。
     let runner: TurnRunner | undefined;
+    /** 本回合所属会话聚合（回合计数/关闭状态；收尾在 finally 结束回合）。 */
+    let session: Session | undefined;
     try {
       opened = this.sessions.open(input.sessionId, input.recorder, input.eventLog);
       // 信息保全：本回合的历史文档不参与检索索引淘汰（会话结束才释放）。
       this.runtime.retrieval.retainSession?.(input.sessionId);
-      const sessionState = this.sessionStates.of(input.sessionId);
+      session = this.sessionStates.sessionOf(input.sessionId);
+      session.beginTurn();
+      const sessionState = session.state;
       runner = this.buildTurnRunner(
         input.recorder,
         opened.entry.cancel,
@@ -628,6 +633,7 @@ export class Agent implements AgentPort {
       }
       throw error;
     } finally {
+      session?.endTurn();
       // 回合收尾横切面（落盘反登记 / 长时程进度 / 插话释放 / 检索保全释放 / 读数入账）
       // 收进 AgentTurnFinalizer——此处只保留结果面（persistedAt / persistenceError）。
       const finishResult = await this.finalizer.finalize({
