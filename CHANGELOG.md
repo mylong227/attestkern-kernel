@@ -1,3 +1,14 @@
+## 0.1.0-alpha.41 — 2026-11-22（配置文件 schema 合并）
+
+### Changed
+
+- **`omniharness.json` 50 个扁平键 → 19 个语义段**：`model` / `storage` / `workspace` /
+  `profile` / `approval` / `sandbox` / `tools` / `context` / `memory` / `cost` / `mcp` /
+  `plugins` / `skills` / `media` / `evolution` / `decision` / `capflow` / `ui` / `agent`。
+  - `ConfigFile.load` 展平为内部 `FileConfig`（内核/应用代码零改动）；
+  - `ConfigFile.save` 一律写嵌套；旧扁平键仍可读（迁移兼容）；
+  - `npm run config:migrate` 备份后把旧文件转成嵌套；用户级配置已迁移；
+  - 未知段/未知键/混用旧扁平与新嵌套 fail-closed（`ConfigFileCodec`）。
 ## 0.1.0-alpha.40 — 2026-11-22（DPAPI 修复 + 真实模型基线）
 
 ### Added

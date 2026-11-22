@@ -11,6 +11,7 @@
 
 落点：`configFieldSpecs.ts`（字段规格）｜`configError.ts`（键白名单/别名/域校验/合并/env 层）｜`defaults/*.json`（缺或坏即启动失败）｜`OMNI_*`（运维旋钮，不进 schema）。
 
+- 配置文件 schema（2026-11-22 合并）：`omniharness.json` 使用 **19 个语义段**——`model` / `storage` / `workspace` / `profile` / `approval` / `sandbox` / `tools` / `context` / `memory` / `cost` / `mcp` / `plugins` / `skills` / `media` / `evolution` / `decision` / `capflow` / `ui` / `agent`。`ConfigFile.load` 展平为内部 `FileConfig`，`save` 一律写嵌套；旧扁平键仍可读（迁移兼容），`npm run config:migrate` 会把用户级文件备份后转成嵌套。
 - 未知键/类型/枚举/env 非十进制/跨字段矛盾一律 `ConfigError`，带合法键提示与 did-you-mean（`ConfigError.knownConfigKeys()`）；合并对普通对象递归、数组/标量替换并复验。
 - 优先级：嵌入方 显式注入 > 宿主加载的配置文件 > env 兜底 > `defaults/*.json`；`loadLayered` 内部 用户级 → 项目级 → profile → `bundle-patches` → `OMNIHARNESS_*` env（层内最高）。
 - 信任：项目配置、工作区内 profile、bundle 补丁是工作区输入；未信任只应用 `SAFE_KEYS`，权威键（`mcpServers`/`approval`/`sandbox`/`escalation`/`baseUrl`/`providerKeys`/`plugin`/`calibratedAutonomy`）记入 `ignored`；`auto`/`passthrough` 这类降权值只能命令行给；信任存 `~/.omniharness/trust.json`（realpath + 指纹，改动需重授）。

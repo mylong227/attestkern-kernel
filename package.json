@@ -1,6 +1,6 @@
 {
   "name": "@omniharness/kernel",
-  "version": "0.1.0-alpha.40",
+  "version": "0.1.0-alpha.41",
   "private": false,
   "description": "OmniKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
   "type": "module",
@@ -81,6 +81,7 @@
     "bench:behavior:update": "node scripts/behaviorBench.ts --update",
     "consumer:check": "node scripts/consumerImportRatchet.ts",
     "consumer:plan": "node scripts/consumerPlan.ts",
+    "config:migrate": "node scripts/migrateConfig.ts",
     "publish:check": "node scripts/publishCheck.ts",
     "view:check": "node scripts/workbenchViewCheck.ts",
     "wiring:check": "node scripts/wiringCheck.ts",

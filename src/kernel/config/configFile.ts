@@ -14,6 +14,7 @@ import { profileLoader } from './profileLoader.ts';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicy.ts';
 import { ConfigError } from './configError.ts';
 import { DpapiConfig } from './dpapiConfig.ts';
+import { ConfigFileCodec } from './configFileCodec.ts';
 import { WorkspaceTrust } from './workspaceTrust.ts';
 import type { WorkspaceTrustDecision } from '../../contracts/ports/config/workspaceTrust.ts';
 import { TextBom } from '../util/textBom.ts';
@@ -112,7 +113,12 @@ export class ConfigFile {
     }
     try {
       const raw = TextBom.strip(readFileSync(filePath, 'utf8'));
-      return DpapiConfig.open(JSON.parse(raw) as FileConfig);
+      const parsed: unknown = JSON.parse(raw);
+      if (typeof parsed !== 'object' || parsed === null) {
+        throw new Error('顶层应为对象');
+      }
+      const flat = ConfigFileCodec.flatten(parsed as Record<string, unknown>, String(filePath));
+      return DpapiConfig.open(flat);
     } catch (error) {
       const reason = ErrorMessage.of(error);
       throw new ConfigError(`配置文件解析失败: ${String(filePath)} —— ${String(reason)}`);
@@ -133,9 +139,10 @@ export class ConfigFile {
     const normalized = ConfigError.normalizeConfig(
       DpapiConfig.seal(cfg) as Record<string, unknown>,
     );
+    const nested = ConfigFileCodec.nest(normalized);
     // 配置文件可能含 apiKey / providerKeys：POSIX 下按 0600 落盘，且对**已存在**文件补 chmod
     //（writeFileSync 的 mode 只在创建时生效）。Windows 上 chmod 语义有限，失败忽略。
-    writeFileSync(filePath, JSON.stringify(normalized, null, 2) + '\n', {
+    writeFileSync(filePath, JSON.stringify(nested, null, 2) + '\n', {
       encoding: 'utf8',
       mode: 0o600,
     });
@@ -292,7 +299,8 @@ export class ConfigFile {
     if (typeof parsed !== 'object' || parsed === null) {
       throw new ConfigError(`配置文件 ${String(filePath)} 顶层应为对象`);
     }
-    const normalized = ConfigError.normalizeConfig(parsed as Record<string, unknown>);
+    const flat = ConfigFileCodec.flatten(parsed as Record<string, unknown>, String(filePath));
+    const normalized = ConfigError.normalizeConfig(flat as Record<string, unknown>);
     try {
       return DpapiConfig.open(normalized);
     } catch (error) {
