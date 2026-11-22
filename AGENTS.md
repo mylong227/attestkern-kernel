@@ -15,7 +15,7 @@ export class Xxx {                          // 文件名 = 类名的 kebab-case
 
 1. **禁 `function` 关键字**（含 export/async/嵌套）：领域逻辑 → 类方法；确无领域归属的一次性闭包 → const 箭头。
 2. **成员修饰符全显式**：public/private/protected/static/readonly 一律写出，public 不许省略。
-3. 导出符号改名必须同步全链：子路径导出、planCheck 判据字符串、tests、scripts、docs，一处不落。
+3. 导出符号改名必须同步全链：子路径导出、`drift:check` 预算、tests、scripts、docs，一处不落。
 
 ## 设计
 
@@ -26,9 +26,10 @@ export class Xxx {                          // 文件名 = 类名的 kebab-case
 
 ## 纪律
 
-8. 每项工作一个 conventional commit；提交前 `npm run verify` 全绿并看完整尾部输出；`plan:check` 双向对账，翻状态同 commit 带证据。
+8. 每项工作一个 conventional commit；提交前 `npm run verify` 全绿并看完整尾部输出；`drift:check` 预算**只降不升**——确需上调，必须在提交说明写清「为什么旧值不可达」。
 9. Win32/Git Bash：写文件用 Write 工具；复杂替换写脚本文件再 node 执行（禁 node -e 内联转义）；管道输出防 CRLF 污染。
+10. **禁止用叙事代替机检**：不得再把「里程碑/判据/提额理由」写进门禁标题；要防的每一种漂移，必须是 `drift:check` 里一个可实测指标。
 
 ## 提交前自检
 
-无 function？成员修饰符显式？同类逻辑有没有第二份？硬编码/shim/循环依赖？verify 全绿？
+无 function？成员修饰符显式？同类逻辑有没有第二份？硬编码/shim/循环依赖？新增开关/子路径/可选依赖是否抬高了 drift 预算？verify 全绿？

@@ -10,7 +10,7 @@
 | 包 | `@omniharness/kernel@0.1.0-alpha.37` —— npmjs 公开，`dist-tags` `latest` 与 `alpha` 均指向该版本 |
 | registry 回读 | `npm view @omniharness/kernel dist-tags`；npm `gitHead = 85422e7`；tarball `kernel-0.1.0-alpha.37.tgz`（14,005,290 B） |
 | 安装/冒烟 | 空目录 `npm install @omniharness/kernel@alpha` 实测（107 包）+ `OmniKernel.create` / `Runtime` 导入通过 |
-| 门禁 | `verify` 17 门全绿（387 文件 / 1,742 用例声明 + 压力 9/24；plan 120 里程碑 / 193 判据）；公开面 60/60；src 168,008 / 168,500 |
+| 门禁 | `verify` 全绿（含 `drift:check` 预算）；公开面 60/60 |
 | tag 口径 | `v0.1.0-alpha.37 = d8d9ce7`（发版提交）；发布时 HEAD = `85422e7`——差异仅文档 + `vitest.config.ts`，`src` 零差异。**下次发布先 `git checkout v<version>` 再 build/publish** |
 | 发布流程 | npmjs 账号 `mylong228` → org `omniharness` → Granular Token（Read/Write + Bypass 2FA）→ `npm publish --tag alpha` |
 
@@ -20,14 +20,15 @@
 
 ## 1. 发布前
 
-1. `npm run verify` —— 17 道门禁全绿（typecheck / typecheck:tests / clean:tsc / boundary / arch /
-   style / maturity / wiring / build / coverage / doc / typecheck:scripts / stress / api / view / plan / cross）。
-2. `npm run publish:check` —— 必须转绿（token 验真 + `publishConfig` + CHANGELOG 本版本段 + 版本冲突 +
+1. `npm run verify` —— 全量门禁绿灯（typecheck / typecheck:tests / boundary / arch / style / maturity /
+   wiring / drift / build / coverage / typecheck:scripts / stress / api / view / cross）。
+2. `npm run typecheck:clean` —— 干净检出编译（HEAD 快照；只在发布前跑，不进日常 verify）。
+3. `npm run publish:check` —— 必须转绿（token 验真 + `publishConfig` + CHANGELOG 本版本段 + 版本冲突 +
    **HEAD 与 `v<version>` tag 一致**）。tag 冻结在宿主 `vendorKernel` 实际消费的提交；
    HEAD 若只多出发布后记账提交，按提示 `git checkout <tag>` 再发布。
-3. **版本与 tag 对齐**：若 HEAD 已领先 `v*` tag（用 `git describe --tags` 看），先走 §4 的
+4. **版本与 tag 对齐**：若 HEAD 已领先 `v*` tag（用 `git describe --tags` 看），先走 §4 的
    版本收尾，避免「包内容 ≠ tag」。
-4. 打包含烟（可选但推荐）：`npm pack --pack-destination .tmp` → 空目录
+5. 打包含烟（可选但推荐）：`npm pack --pack-destination .tmp` → 空目录
    `npm install <tgz>` → `OmniKernel.create()` + `runTask()` 跑通。
 
 ## 2. 发布
@@ -66,8 +67,8 @@ kernel:check 数字 / 用例数）→ §7 该版本行补「app 已 vendored 升
 2. `CHANGELOG.md` 顶部加同版本段（只写已发生的事）；
 3. `git commit -m "chore(release): 0.1.0-alpha.N"`；
 4. `git tag -a v0.1.0-alpha.N -m "..."`；
-5. 跑 `npm run doc:check`（README/BOUNDARY 计数）与 `npm run plan:check`（账实一致）；
-6. 发布后 `npm view` 回读并把版本行/证据补进 ROADMAP §7（「已发布（带 registry 回读）」）。
+5. 跑 `npm run verify`（含 `drift:check`：预算只降不升）；发布说明只写已发生的事，不补账本；
+6. 发布后 `npm view` 回读，把版本与 registry 证据补进 `CHANGELOG.md`。
 
 ## 5. 失败处置
 

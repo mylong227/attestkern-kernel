@@ -106,7 +106,8 @@ await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 �
 M11 把顶层第 60 位给了 `OmniKernel.create()`（`AgentFactory` 下沉为内部件，经 `Runtime`/`Agent`
 直接构造），更细的选项/句柄类型走 `@omniharness/kernel/embed`。
 边界事实见 [docs/BOUNDARY.md](docs/BOUNDARY.md)；**下一版做什么、凭什么算做完**见
-[docs/ROADMAP.md](docs/ROADMAP.md)（唯一规划源，`npm run plan:check` 对账）；
+[docs/ROADMAP.md](docs/ROADMAP.md)（历史归档，不再作为门禁；防漂移靠 `npm run drift:check`）；
+**当前收敛基线与 90 天目标**见 [docs/CONVERGENCE.md](docs/CONVERGENCE.md)；
 **代码怎么分层、依赖往哪走**见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)；
 **每个目录属于哪个职能组、负责什么、通没通电**见同文件 §7「组织架构图谱」；
 **算法不变量与覆盖边界**见 [docs/MATH.md](docs/MATH.md)；
@@ -117,7 +118,8 @@ M11 把顶层第 60 位给了 `OmniKernel.create()`（`AgentFactory` 下沉为�
 
 ```bash
 npm ci                 # 独立安装（不再依赖应用仓库的 node_modules）
-npm run verify         # 一键机检：typecheck×3 + clean:tsc + boundary + arch + style + maturity + wiring + build + coverage + doc + stress + api + view + plan + cross
+npm run verify         # 一键机检：typecheck×3 + boundary + arch + style + maturity + wiring + drift + build + coverage + stress + api + view + cross
+npm run typecheck:clean # 干净检出编译（发布前跑；日常 verify 不跑，省 10+ 分钟）
 npm run boundary:check # 分层边界机检（可单独跑，fail-closed）
 npm run cross:check    # 跨仓契约：Rust 真源 + cargo test（有兄弟仓时）+ 应用消费契约（钉定/导入闭包/影子面）
 npm run wiring:check   # 接线审计：全部显式公开入口为根、零入边逐条落账（[docs/WIRING.md](docs/WIRING.md)）
@@ -126,7 +128,7 @@ npm run arch:update    # 重新生成架构快照（改依赖后运行）
 npm run stress         # 压力套件（tests/stress，独立配置，不拖慢 npm test）
 npm run coverage       # 覆盖率门禁（verify 内使用；v8 地板：60/60/73/72 + 16 个目录地板 + 11 个逐文件地板）
 npm run sandbox:canary # 真实沙箱 canary（无 docker 时明确 SKIP；CI ubuntu 以 REQUIRED=1 跑 --real）
-npm run plan:check     # 规划对账：ROADMAP 状态账 ↔ 代码事实（需先 build）
+npm run drift:check    # 漂移预算：13 项结构指标只降不升
 npm run publish:check  # 发布前置自检：token 验真 / publishConfig / 版本冲突 / HEAD 与 tag 对齐
 npm run eval:inject    # 检索注入对照（缺省 mock；真实档需 provider 凭据，缺凭据 fail-closed）
 npm run eval:trace     # 确定性轨迹评测（M101：事件流 fold + 规则四件套，零凭据）
@@ -136,10 +138,11 @@ node scripts/eval/compactionFidelity.ts  # 压缩保真探针（确定性、零�
 npm pack               # 打包冒烟
 ```
 
-`npm test` 当前 **390 文件 / 1776 用例**（2026-11-22，R27 实测）（数字以 `npm test` 尾部输出为准；2026-11-13 全量语义审查 2026-11-12（M48–M54）与二轮审查闭环后复测对齐），锁契约面：事件顺序、
-会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、回执链与篡改检测、MCP HTTP 端到端、
-门禁变异自证（`tests/contract/` 只经公开入口）；`boundary:check` 守六条规则——契约零反向依赖
-且纯净零 `node:` 内建、protocols 单一支撑面（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。
+`npm test` 锁契约面：事件顺序、会话落盘回放、压缩确定性、审批/沙箱语义、门禁接线、
+回执链与篡改检测、MCP HTTP 端到端、门禁变异自证（`tests/contract/` 只经公开入口）；
+**测试规模不写进文档**（会随每次改动过期）——以 `npm test` 尾部输出为准。
+`boundary:check` 守六条规则——契约零反向依赖且纯净零 `node:` 内建、protocols 单一支撑面
+（精确匹配）、组合根 / MCP 桥已声明例外、src 零 apps 引用。
 
 `@maturity` 成熟度元数据由 `maturity:check` 机检：每条 `@maturityEvidence` 必须指向真实存在的
 判据文件；L1+ 主张必须带证据；无法在本仓验证的主张降级 `L0-unverified` 并注明恢复路径。
@@ -149,9 +152,9 @@ npm pack               # 打包冒烟
 「验收通过 + 产物在位」，token 越线只作成本信号。`compactionFidelity` 用植入事实测压缩保真
 （当前 60 轮实测保留 30→67/120）。两者都不改主循环、不加顶层导出。
 
-规划闭环的规则只有一条：**文档里的 ✅ 必须由判据证明，判据过了也不许不记账**。
-`plan:check` 双向对账，因此「改状态」永远等于「跑一次命令」。里程碑、判据与决策日志见
-[docs/ROADMAP.md](docs/ROADMAP.md)。
+规划闭环的规则只有一条：**新增能力不得抬高 `drift:check` 的预算，且不得让行为基准退步**。
+预算只降不升；上调必须在提交说明里证明旧值不可达。里程碑与历史判据已归档在
+[docs/ROADMAP.md](docs/ROADMAP.md)，不再作为合并门禁。
 
 要求 Node.js ≥ 22.14（用到 `node:sqlite`）。
 

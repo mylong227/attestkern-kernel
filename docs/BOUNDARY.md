@@ -13,18 +13,19 @@ OmniHarness 是它的第一个消费者。
 | `src/compat` 清零 | ✅ 目录已删除 | `Test-Path src/compat` → False |
 | 内核不依赖应用层 | ✅ `src` 内零 `apps/` import | `rg "apps/" src` |
 | 独立安装 | ✅ 实体 `node_modules` + `package-lock.json` | `npm ci` |
-| 测试 | ✅ 390 文件 / 1776 用例全绿（契约只经公开入口；门禁变异自证 5 例）。上游 `@maturityEvidence` 判据已全部回迁：`L0-unverified` **0 件**（16 件补齐本仓判据后升 L1，历史裁决入 CHANGELOG 2026-11-08 条目） | `npm test` |
+| 测试 | ✅ 全绿（契约只经公开入口；门禁变异自证）。测试规模以 `npm test` 尾部输出为准，**不写进文档** | `npm test` |
 | 契约零反向依赖 | ✅ 规则 1 归零 | `rg "from '\..*(kernel\|protocols)/" src/contracts` |
 | 协议穿透收口 | ✅ 单一支撑面 | `npm run boundary:check` |
 | 公开面 ≤60 | ✅ 60 / 60（M11 用 `OmniKernel.create` 换下 `AgentFactory`，未超上限） | `npm run api:check` |
 | headless 可跑 | ✅ 只用公开入口 | `node examples/headless.mjs` |
 | `npm pack` 冒烟 | ✅ 空目录安装并跑通 | 见 §5 |
-| 规划闭环 | ✅ 状态账与代码事实一致 | `npm run plan:check` |
+| 防漂移 | ✅ 13 项结构预算只降不升 | `npm run drift:check` |
 
 > 这张表就是「切成功」的机检（原方案 §8）：删掉应用层后，内核仍能独立安装、启动、跑测试。
-> **一键复现：`npm run verify`**（typecheck ×2 + boundary + arch + style + maturity + wiring + build +
-> coverage + doc + stress + api + view + plan）。
-> 本表只记**边界事实**；「下一版做什么、凭什么算做完」见 [ROADMAP.md](ROADMAP.md)（唯一规划源）。
+> **一键复现：`npm run verify`**（typecheck ×2 + boundary + arch + style + maturity + wiring +
+> drift + build + coverage + stress + api + view）。
+> 本表只记**边界事实**；「下一版做什么」不再由文档账本承担，见 [README](../README.md) 的
+> `drift:check` 与行为基准说明。
 
 ## 目录
 
@@ -160,12 +161,12 @@ contracts 端口（`AgentPort` 扩展 `eventsOf` / `cancelCurrentRun` / 可选 `
 ## 迁移桥（2026-11-03 起；alpha.9 起**通配已删、改为显式闭包**；alpha.10 起**生成器解析源 = 承诺面**）
 
 > 状态（2026-11-07，M21 全部落地 / M26 终盘收编）：`"./*.js"` / `"./*"` 通配已删除——内部路径不再自动
-> 公开。现状：`exports` 显式列出 **324 条深路径闭包** + **11 个 curated 子路径**（唯一已知消费者
-> OmniHarness-app 的全部实际导入 + M26 预置承诺，由 `scripts/exportsClosure.mjs` 从应用源码生成，
+> 公开。现状：`exports` 显式列出深路径闭包 + 11 个 curated 子路径（唯一已知消费者
+> OmniHarness-app 的全部实际导入 + M26 预置承诺，由 `scripts/exportsClosure.ts` 从应用源码生成，
 > curated 子路径保留；M26 起「应用消费点改写前置」成为常态——内核先把迁移能力的深路径列入
 > 承诺，应用升级时改写导入）。
-> 双向机检防漂移：内核侧每条导出必须指向存在的 dist 产物（`plan:check`
-> `m21-explicit-exports`）；应用侧实际导入 ⊆ 显式清单（app `kernel:check`）——新增消费
+> 双向机检防漂移：内核侧每条导出必须指向存在的 dist 产物（`scripts/build.ts` 内
+> `ExportsClosure.verify`）；应用侧实际导入 ⊆ 显式清单（app `kernel:check`）——新增消费
 > 未列条目或内核删条目，都在 install/CI 期红。应用域生成器解析源 = 本承诺清单
 > （exports 第一优先 + dist 回退黄标，M21 Phase 3）。
 

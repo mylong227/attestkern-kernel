@@ -65,9 +65,10 @@ export class Envelope {
 12. **声明式优先**：校验/结构/区间 = 数据 + 组合子（`Shape.objectOf` schema、`runtimeLimitsSchema.ts`）；禁止手写 typeof 链、嵌套 `.every` + 重复 cast。
 13. **fail-closed 分层**：形状守卫（结构）→ 语义复核（跨字段/验签）；问题码机读，不抛裸异常。
 14. **无硬编码/无冗余/解耦**：类型住 contracts、实现住 kernel；默认值走 defaults/*.json；跨层走端口接口（ISP）；不留别名 shim。
-15. 导出符号改名必须同步全链：子路径导出、planCheck 判据字符串、tests、scripts、docs，一处不落。
-16. 每项工作一个 conventional commit；提交前 `npm run verify` 全绿并看完整尾部输出；`plan:check` 双向对账，翻状态同 commit 带证据。
+15. 导出符号改名必须同步全链：子路径导出、`drift:check` 预算、tests、scripts、docs，一处不落。
+16. 每项工作一个 conventional commit；提交前 `npm run verify` 全绿并看完整尾部输出；`drift:check` 预算**只降不升**——确需上调，必须在提交说明写清「为什么旧值不可达」。
 17. Win32/Git Bash：写文件用 Write 工具；复杂替换写脚本文件再 node 执行（禁 node -e 内联转义）；管道输出防 CRLF 污染。
+18. **禁止用叙事代替机检**：不得再把「里程碑/判据/提额理由」写进门禁标题；要防的每一种漂移，必须是 `drift:check` 里一个可实测指标。
 
 # 提交前自检
 

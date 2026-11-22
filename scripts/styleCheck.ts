@@ -141,7 +141,7 @@ export class StyleCheck {
     const projectRoot = resolve(root);
     const srcFiles = SourceGraph.walkSources(join(projectRoot, 'src'));
     const scriptFiles = SourceGraph.walkSources(join(projectRoot, 'scripts'), {
-      extensions: ['.mjs'],
+      extensions: ['.ts', '.mjs'],
       skipDeclarationFiles: true,
     }).filter((file) => !relative(projectRoot, file).split('\\').join('/').startsWith('scripts/eval/'));
     const testFiles = SourceGraph.walkSources(join(projectRoot, 'tests'));

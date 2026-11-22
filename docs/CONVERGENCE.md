@@ -1,0 +1,73 @@
+# 收敛基线（2026-11-22）
+
+> **一句话**：这份文件取代「里程碑账本」，回答一个问题——**系统有没有在变胖，凭什么说没有**。
+> 机检：`npm run drift:check`；预算：`defaults/convergence-budget.json`（单一来源）；
+> 历史账本归档在 [ROADMAP.md](ROADMAP.md) 与 [RESIDUAL.md](RESIDUAL.md)，不再作为门禁。
+
+---
+
+## 1. 五条不可协商的结构规则
+
+1. **一个副作用出口**：shell / fs / git / browser / verify / subprocess 全部经同一 `Executor`，
+   强制携带 `{ signal, auditSink, sandbox, sessionId }`；任何绕过它的 spawn 视为缺陷。
+2. **一个会话聚合根**：跨回合状态（前缀计量 / 工具稳定集 / 压缩游标 / 校准 / 预算）
+   挂在 `Session` 上；禁止模块级 `WeakMap` 或每回合重建关键状态。
+3. **一个回合策略对象**：`TurnPolicy` 收拢步数 / 预算 / 时限 / 完成口径；
+   新增能力优先做中间件，不新增 `TurnRunnerOptions` 字段。
+4. **一份配置 schema**：zod 单源生成类型、默认值、校验、文档；env 只作覆盖层。
+5. **一条行为基准**：真实任务的成功率 / 成本 / 步数 / 时延，是「做完了」的唯一证据。
+
+---
+
+## 2. 漂移预算（只降不升）
+
+`npm run drift:check` 实测 13 项指标，任何一项超预算即红。完整口径见
+`defaults/convergence-budget.json` 的 `note` 字段；摘要：
+
+| 维度 | 指标 | 为什么测它 |
+| ---- | ---- | ---------- |
+| 体量 | `src.lines` / `src.files` / `src.exportClasses` | 防「拆文件 / 拆类」绕过行数上限 |
+| 公开面 | `pkg.subpaths` | 真实 API 是 347 条深路径，不是顶层 60 符号 |
+| 配置 | `config.envNames` / `config.envSites` / `config.fields` | 配置面宽度与直读点 |
+| 回合 | `core.turnRunnerOptions` | 回合 = 19 个可选协作者的笛卡尔积 |
+| 测试 | `tests.sourceText` | 用 lint 冒充测试的文件数 |
+| 过程 | `scripts.lines` / `verify.gates` | 门禁不得反超产品代码 |
+| 死代码 | `reach.indexUnreachableLines` | 子路径导出洗白不了的不可达行 |
+| 文档 | `docs.bytes` | 会过期的数字不许写进文档 |
+
+**上调流程**：`drift:check --update` 只下调；确需上调必须 `--force` 并在提交说明写清
+「旧值为什么不可达」。禁止再把「提额理由」写进判据标题。
+
+---
+
+## 3. 迁移顺序（未完成项，按依赖排序）
+
+| # | 事项 | 完成判据 |
+| - | ---- | -------- |
+| 1 | 删除死代码与未接线栈 | `src.*` / `pkg.subpaths` 预算连续下降；`wiring:check` 零入边清零 |
+| 2 | 修三条副作用旁路 | 长时程验证 / workflow 隔离提交 / `plan_present` 全部过门禁且可取消 |
+| 3 | `Session` 聚合根 | `SessionSlotRegistry` 删除；跨回合状态只经 `Session` |
+| 4 | `TurnPolicy` + `Executor` | `TurnRunnerOptions` ≤6；副作用无审计即测试红 |
+| 5 | 配置单源 | `OMNI_*` ≤30；`process.env` 直读 ≤20（只留启动层） |
+| 6 | 文本回归 TS | `KernelTexts.get` 调用点 ≤200；错误信息在调用点可读 |
+| 7 | 子路径收敛 | `pkg.subpaths` ≤10（应用仓迁移后）；`pkg.subpaths` 预算同步下降 |
+| 8 | 行为基准 | 30 个真实任务可一键复跑；pass@1 / 成本 / 步数入库 |
+
+---
+
+## 4. 目标（与 `drift:check` 同口径）
+
+| 指标 | 当前 | 90 天目标 |
+| ---- | ---- | --------- |
+| `src.lines` | 168,580 | ≤90,000 |
+| `src.files` | 1,236 | ≤350 |
+| `pkg.subpaths` | 347 | ≤10 |
+| `config.envNames` | 114 | ≤30 |
+| `config.envSites` | 159 | ≤20 |
+| `config.fields` | 140 | ≤60 |
+| `core.turnRunnerOptions` | 19 | ≤6 |
+| `tests.sourceText` | 33 | 0 |
+| `verify.gates` | 15 | ≤8 |
+| `reach.indexUnreachableLines` | 21,797 | ≤2,000 |
+
+顶层公开符号 **60** 不变：这是对外承诺，也是减法中唯一不能动的东西。

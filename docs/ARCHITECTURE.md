@@ -21,7 +21,7 @@ protocols（MCP / ACP / AG-UI 协议实现）
 contracts（端口 / 类型 / 错误 / schema / 版本常量；零实现、零 node: 内建）
 ```
 
-三条硬规则（`scripts/boundaryCheck.mjs` 查文本、`scripts/archCheck.mjs` 查图）：
+三条硬规则（`scripts/boundaryCheck.ts` 查文本、`scripts/archCheck.ts` 查图）：
 
 1. **contracts 是叶子**：只能依赖 contracts；不允许回指 kernel/protocols/根入口。
 2. **protocols 只走单一支撑面**：取用内核能力只能经 `kernel/protocolsSupport.ts`。
@@ -95,8 +95,8 @@ Agent.runTask(prompt)
 
 1. 先定端口（`contracts/ports/`），再写实现（`kernel/` 或 `protocols/`）；
 2. 新增公开符号必须直接进子路径，顶层只留稳定面（`api:check` 锁 60）；
-3. 新增能力必须同时有判据（`tests/`）+ 状态账条目（ROADMAP）+ 接线落账（WIRING）；
-4. 跑 `npm run verify`（含 `arch:check` / `wiring:check` / `plan:check`）。
+3. 新增能力必须同时有判据（`tests/`）、接线落账（WIRING）与**不抬高 `drift:check` 预算**；
+4. 跑 `npm run verify`（含 `arch:check` / `wiring:check` / `drift:check`）。
 
 ---
 
