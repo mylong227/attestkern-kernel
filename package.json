@@ -22,6 +22,8 @@
     "./package.json": "./package.json",
     "./contracts": "./dist/contracts/public.js",
     "./adapters": "./dist/adapters-public.js",
+    "./runtime": "./dist/runtime-public.js",
+    "./protocols": "./dist/protocols-public.js",
     "./embed": "./dist/embed.js",
     "./tools": "./dist/tools.js",
     "./receipts": "./dist/receipts.js",

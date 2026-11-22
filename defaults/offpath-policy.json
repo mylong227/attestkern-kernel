@@ -123,6 +123,14 @@
       "reason": "公开入口（adapters 子路径）"
     },
     {
+      "file": "src/runtime-public.ts",
+      "reason": "公开入口（runtime 子路径）"
+    },
+    {
+      "file": "src/protocols-public.ts",
+      "reason": "公开入口（adapters 子路径）"
+    },
+    {
       "file": "src/tools.ts",
       "reason": "公开入口（tools 子路径）"
     },

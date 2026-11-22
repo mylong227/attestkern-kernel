@@ -1,0 +1,16 @@
+/**\n * 协议语义桶（`@omniharness/kernel/protocols`）。\n *\n * 覆盖应用当前消费的 MCP / ACP / AG-UI 协议模块；只做再导出。\n */
+export * from './protocols/acp/index.ts';
+export * from './protocols/mcp/mcpApprovalInputHandler.ts';
+export * from './protocols/mcp/mcpAskUserInputHandler.ts';
+export * from './protocols/mcp/mcpAuthFlow.ts';
+export * from './protocols/mcp/mcpClient.ts';
+export * from './protocols/mcp/mcpCompositeInputHandler.ts';
+export * from './protocols/mcp/mcpConnector.ts';
+export * from './protocols/mcp/mcpGateway.ts';
+export * from './protocols/mcp/mcpHttpServer.ts';
+export * from './protocols/mcp/mcpProtocol.ts';
+export * from './protocols/mcp/mcpServer.ts';
+export * from './protocols/mcp/mcpSseResponseTransport.ts';
+export * from './protocols/mcp/mcpStatelessClient.ts';
+export * from './protocols/mcp/mcpStdioTransport.ts';
+export * from './protocols/mcp/mcpToolMapper.ts';

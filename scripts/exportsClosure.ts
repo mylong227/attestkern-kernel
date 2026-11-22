@@ -36,6 +36,8 @@ export class ExportsClosure {
     './package.json',
     './contracts',
     './adapters',
+    './runtime',
+    './protocols',
     './embed',
     './tools',
     './receipts',

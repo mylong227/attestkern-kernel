@@ -19,14 +19,38 @@ const PACKAGE_NAME = '@omniharness/kernel';
 /** 导入正则。 */
 const IMPORT_RE = new RegExp(`${PACKAGE_NAME}/([A-Za-z0-9_./-]+)`, 'g');
 
+/** curated 语义入口（不需要迁移）。 */
+const CURATED_ENTRIES = new Set([
+  'contracts',
+  'adapters',
+  'runtime',
+  'protocols',
+  'embed',
+  'tools',
+  'receipts',
+  'sandbox',
+  'governance',
+  'mcp',
+  'agui',
+  'workbench',
+  'workbench-view',
+  'maintenance',
+  'eval',
+  'omniError',
+  'package.json',
+]);
+
 /** 迁移分类计数。 */
 interface PlanCounts {
   readonly contractsCovered: readonly string[];
   readonly contractsUncovered: readonly string[];
   readonly adaptersCovered: readonly string[];
   readonly adaptersUncovered: readonly string[];
-  readonly protocols: readonly string[];
-  readonly other: readonly string[];
+  readonly protocolsCovered: readonly string[];
+  readonly protocolsUncovered: readonly string[];
+  readonly runtimeCovered: readonly string[];
+  readonly runtimeUncovered: readonly string[];
+  readonly curated: readonly string[];
 }
 
 /** 应用导入迁移计划。 */
@@ -102,24 +126,63 @@ class ConsumerPlan {
   }
 
   /**
+   * 读取 protocols 桶覆盖的模块。
+   *
+   * @param kernelRoot 内核仓根。
+   * @returns 模块路径集合。
+   */
+  private static coveredProtocols(kernelRoot: string): Set<string> {
+    const text = readFileSync(join(kernelRoot, 'src', 'protocols-public.ts'), 'utf8');
+    const covered = new Set<string>();
+    for (const match of text.matchAll(/from '\.\/([^']+)\.ts'/g)) {
+      const module = match[1];
+      if (module !== undefined) covered.add(module);
+    }
+    return covered;
+  }
+
+  /**
+   * 读取 runtime 桶覆盖的模块。
+   *
+   * @param kernelRoot 内核仓根。
+   * @returns 模块路径集合。
+   */
+  private static coveredRuntime(kernelRoot: string): Set<string> {
+    const text = readFileSync(join(kernelRoot, 'src', 'runtime-public.ts'), 'utf8');
+    const covered = new Set<string>();
+    for (const match of text.matchAll(/from '\.\/([^']+)\.ts'/g)) {
+      const module = match[1];
+      if (module !== undefined) covered.add(module);
+    }
+    return covered;
+  }
+
+  /**
    * 分类导入。
    *
    * @param specs 导入 spec。
    * @param covered contracts 桶覆盖模块。
    * @param adapters adapters 桶覆盖模块。
+   * @param protocols protocols 桶覆盖模块。
+   * @param runtime runtime 桶覆盖模块。
    * @returns 分类计数。
    */
   private static classify(
     specs: readonly string[],
     covered: ReadonlySet<string>,
     adapters: ReadonlySet<string>,
+    protocols: ReadonlySet<string>,
+    runtime: ReadonlySet<string>,
   ): PlanCounts {
     const contractsCovered: string[] = [];
     const contractsUncovered: string[] = [];
     const adaptersCovered: string[] = [];
     const adaptersUncovered: string[] = [];
-    const protocols: string[] = [];
-    const other: string[] = [];
+    const protocolsCovered: string[] = [];
+    const protocolsUncovered: string[] = [];
+    const runtimeCovered: string[] = [];
+    const runtimeUncovered: string[] = [];
+    const curated: string[] = [];
     for (const spec of specs) {
       if (spec.startsWith('contracts/')) {
         const module = spec.slice('contracts/'.length).replace(/\.js$/, '');
@@ -131,13 +194,27 @@ class ConsumerPlan {
         (adapters.has(module) ? adaptersCovered : adaptersUncovered).push(spec);
         continue;
       }
-      if (spec.startsWith('protocols/')) {
-        protocols.push(spec);
+      if (CURATED_ENTRIES.has(spec.replace(/\.js$/, ''))) {
+        curated.push(spec);
         continue;
       }
-      other.push(spec);
+      if (spec.startsWith('protocols/')) {
+        (protocols.has(spec.replace(/\.js$/, '')) ? protocolsCovered : protocolsUncovered).push(spec);
+        continue;
+      }
+      (runtime.has(spec.replace(/\.js$/, '')) ? runtimeCovered : runtimeUncovered).push(spec);
     }
-    return { contractsCovered, contractsUncovered, adaptersCovered, adaptersUncovered, protocols, other };
+    return {
+      contractsCovered,
+      contractsUncovered,
+      adaptersCovered,
+      adaptersUncovered,
+      protocolsCovered,
+      protocolsUncovered,
+      runtimeCovered,
+      runtimeUncovered,
+      curated,
+    };
   }
 
   /**
@@ -159,14 +236,19 @@ class ConsumerPlan {
       specs,
       ConsumerPlan.coveredModules(kernelRoot),
       ConsumerPlan.coveredAdapters(kernelRoot),
+      ConsumerPlan.coveredProtocols(kernelRoot),
+      ConsumerPlan.coveredRuntime(kernelRoot),
     );
     console.log(`[consumer:plan] 应用深路径导入 ${String(specs.length)} 条：`);
     console.log(`  可立即迁移到 ./contracts：${String(plan.contractsCovered.length)} 条`);
     console.log(`  contracts 未覆盖（先补桶）：${String(plan.contractsUncovered.length)} 条`);
     console.log(`  可立即迁移到 ./adapters：${String(plan.adaptersCovered.length)} 条`);
-    console.log(`  kernel/adapters 未覆盖（先补桶）：${String(plan.adaptersUncovered.length)} 条`);
-    console.log(`  protocols（协议侧可选）：${String(plan.protocols.length)} 条`);
-    console.log(`  其他 kernel 内部：${String(plan.other.length)} 条`);
+    console.log(`  adapters 未覆盖（先补桶）：${String(plan.adaptersUncovered.length)} 条`);
+    console.log(`  可立即迁移到 ./protocols：${String(plan.protocolsCovered.length)} 条`);
+    console.log(`  protocols 未覆盖（先补桶）：${String(plan.protocolsUncovered.length)} 条`);
+    console.log(`  可立即迁移到 ./runtime：${String(plan.runtimeCovered.length)} 条`);
+    console.log(`  runtime 未覆盖（先补桶）：${String(plan.runtimeUncovered.length)} 条`);
+    console.log(`  已是 curated 入口（无需迁移）：${String(plan.curated.length)} 条`);
     if (plan.contractsUncovered.length > 0) {
       console.log('\n未覆盖 contracts：');
       for (const spec of plan.contractsUncovered) console.log(`  - ${spec}`);
