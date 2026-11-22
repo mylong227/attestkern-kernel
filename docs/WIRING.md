@@ -10,7 +10,7 @@
 ## 1. 口径
 
 模块图由 `scripts/reachability.ts` 从 `src/**/*.ts` 的静态 `import` / `export ... from` /
-字面量 `import()` 构建；**根 = `package.json` exports 的全部显式键**（含深路径闭包）。
+字面量 `import()` 构建；**根 = `package.json` exports 的 18 条显式键**（2 根 + 16 curated；深路径闭包 0）。
 
 - 行数按 `split('\n').length` 计（每文件比 `wc -l` 多 1）；
 - 零入边只由 `src` 内导入边计算：**「零入边」= src 内没有导入者**，不排除它有独立判据；
@@ -27,11 +27,11 @@
 | 路径 | 处置 | 依据 |
 | ---- | ---- | ---- |
 | `src/protocols/mcp/mcpAuthFlow.ts` | **内部保留（交互式 OAuth 回环）** | `auth` 已由 `McpAuthProvider` 消费成 Authorization 头；浏览器授权码流需宿主显式跑 `mcp auth` |
-| `src/protocols/acp/index.ts` | **公开深路径** | ACP 协议桶；由编辑器宿主直接装配，内核不自动启动；判据 `tests/unit/acpServer.test.ts` |
+| `src/protocols/acp/index.ts` | **协议桶成员** | 经 `@omniharness/kernel/protocols` 语义桶导出；由编辑器宿主直接装配，内核不自动启动；判据 `tests/unit/acpServer.test.ts` |
 | `src/kernel/adapters/tool/code/codeSandboxWorker.ts` | **Worker 入口（运行时加载）** | `CodeInterpreter.run` 经 `WorkerEntryUrl` 拉起；静态图看不见 `new Worker(URL)` |
-| `src/kernel/eval/decompositionBench.ts` | **内部保留（评测基准）** | 由 `scripts/eval/decompositionBench.ts` 经 dist 深路径 import |
+| `src/kernel/eval/decompositionBench.ts` | **内部保留（评测基准）** | 由 `scripts/eval/decompositionBench.ts` 直接读 dist 文件（不经包 exports） |
 | `src/kernel/eval/longTaskAgentRunner.ts` | **内部保留（评测执行器）** | 由 `scripts/eval/longTasksRun.ts` 动态 import；`eval:longtasks` 的入口 |
-| `src/omniError.ts` | **内部保留（兼容再导出）** | 应用经显式深路径取 `OmniError` / `ErrorCode`；实现已迁 `src/contracts/errors/omniError.ts` |
+| `src/omniError.ts` | **公开入口（omniError 子路径）** | 应用经 `@omniharness/kernel/omniError.js` 或顶层取 `OmniError` / `ErrorCode`；实现已迁 `src/contracts/errors/omniError.ts` |
 | `src/kernel/adapters/media/sharpImageResizer.ts` | **内部保留（可选适配器）** | sharp 的 `ImageResizerPort` 实现；`ViewImageTool` 构造器显式注入才生效，内核不默认装配第三方依赖 |
 | `src/kernel/eval/longMemEval.ts` | **内部保留（评测口径库）** | LongMemEval-S 检索命中代理；由评测脚本消费，不进公开面 |
 | `src/kernel/eval/tracePatchPlanner.ts` | **内部保留（评测口径库）** | trace→patch 提案器；纯逻辑，由评测脚本消费 |

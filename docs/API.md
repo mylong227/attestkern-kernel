@@ -86,8 +86,9 @@ console.log(result.finalText);
 | `@omniharness/kernel/workbench` | 工作台 HTTP/WS 服务 |
 | `@omniharness/kernel/workbench-view` | 浏览器安全投影层（零 node:） |
 
-深路径（`contracts/*` / `kernel/*` / `protocols/*`）仍是当前消费面，但**不是稳定承诺**；
-`npm run consumer:check` 把应用深路径导入钉成只降不升的基线。
+深路径闭包已移除：`exports` 只剩 18 条（2 根 + 16 curated）；应用 248 条导入已全部迁到
+`contracts` / `adapters` / `runtime` / `protocols` 四个语义桶。`npm run consumer:check` 钉住
+剩余 9 条导入（4 桶 + 5 curated），只降不升。
 
 ## 2.2 顶层公开面（60 符号）
 
@@ -250,9 +251,9 @@ interface RetrievalPort { // @beta
 }
 ```
 
-`UserResponder` 类型经 `@omniharness/kernel/contracts/ports/runtime/userResponder.js` 取；`RetrievalPort`
+`UserResponder` 类型经 `@omniharness/kernel/contracts` 取；`RetrievalPort`
 未开 deep export，只能按结构化对象注入 `config.retrieval`（`{ name, index, search }`）。配套类型
-（`SandboxAction` / `SandboxDecision`）在 `contracts/ports/*` 深路径。
+（`SandboxAction` / `SandboxDecision`）在 `@omniharness/kernel/contracts`。
 
 ## 6. 错误与取消
 
@@ -335,7 +336,6 @@ exportDisclosurePack(selections: readonly { sessionId: string; indices: readonly
 
 - **顶层 60 符号不变**：新增 / 删除 / 改名都要显式 `node scripts/apiSurface.ts --update-golden` 并记
   CHANGELOG；`npm run api:check` 比对 golden 快照，超限或漂移即红。
-- **子路径**：根入口是唯一兼容承诺面，11 条 curated 子路径是公开入口但不承诺兼容；深闭包（`exports` 里逐模块
-  的深路径）当前是**应用消费面**，其新增 / 删除 / 改名走 `npm run cross:check`（应用仓只能经 `src/host/kernel/`
-  对接面导入，门禁核对钉定形态、安装一致与导入闭包）。
+- **子路径**：根入口是唯一兼容承诺面；16 条 curated 子路径是公开语义入口（不承诺内部实现兼容），
+  深路径闭包为 0。应用只能经 `src/host/kernel/` 对接面导入，`cross:check` 核对钉定形态、安装一致与导入闭包。
 - `exports` 子路径条数被 `npm run drift:check` 的 `pkg.subpaths` 指标计量，预算只降不升；端口只增可选方法（`?`）以保持既有实现可用，新增**必选**方法属于破坏性变更。

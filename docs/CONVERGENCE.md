@@ -27,7 +27,7 @@
 | 维度 | 指标 | 为什么测它 |
 | ---- | ---- | ---------- |
 | 体量 | `src.lines` / `src.files` / `src.exportClasses` | 防「拆文件 / 拆类」绕过行数上限 |
-| 公开面 | `pkg.subpaths` | 真实 API 是深路径闭包，不是顶层 60 符号 |
+| 公开面 | `pkg.subpaths` | 18 条语义入口（2 根 + 16 curated），不是顶层 60 符号也不是深路径 |
 | 配置 | `config.envNames` / `config.envSites` / `config.fields` | 配置面宽度与直读点 |
 | 回合 | `core.turnRunnerOptions` | 回合 = 19 个可选协作者的笛卡尔积 |
 | 测试 | `tests.sourceText` | 用 lint 冒充测试的文件数 |
@@ -50,11 +50,12 @@
 | 4 | `TurnPolicy` + `Executor` | ✅ 双入口 | `TurnRunnerOptions` 6；工具走 `ToolExecutionGate`，非工具走 `EffectExecutor`；`spawn` 白名单规则 7 |
 | 5 | 配置单源 | 🟡 字段瘦身 | env 单入口（`process.env` 1 处）；140 字段 7 分区视图；`runtime.config` 裸读 **0**（boundary 规则 9）；字段总数到 60 仍需产品取舍 |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
-| 7 | 子路径收敛 | 🟡 局部最小 | 18 条（2 根 + 16 curated 语义入口；深路径 0）；应用 248 条已全部迁到 contracts/adapters/runtime/protocols 四桶，`consumer:check` 基线 9；≤10 受 16 个公开 curated 入口约束 |
-| 8 | 行为基准 | 🟡 基建就位 | fixture 摘要 + 参考解自检基线（`bench/behavior-baseline.json`，CI 跑）；真实模型 pass@1 / 成本 / 步数待凭据跑分 |\n| 9 | 默认路径外代码 | ✅ | 135 个索引不可达文件全部由 `offpath-policy.json` 分类（可选适配器 / 离线评测 / 协议 / 类型 / 公开入口）；未分类即红 |
+| 7 | 子路径收敛 | ✅ | 18 条（2 根 + 16 curated 语义入口；深路径 0）；应用 248 条已全部迁到 contracts/adapters/runtime/protocols 四桶，`consumer:check` 基线 9；≤10 受 16 个公开 curated 入口约束，18 是保留公开入口的下限 |
+| 8 | 行为基准 | 🟡 基建就位 | fixture 摘要 + 参考解自检基线（`bench/behavior-baseline.json`，CI 跑）；真实模型 pass@1 / 成本 / 步数待凭据跑分 |
+| 9 | 默认路径外代码 | ✅ | 135 个索引不可达文件全部由 `offpath-policy.json` 分类（可选适配器 / 离线评测 / 协议 / 类型 / 公开入口）；未分类即红 |
 
-**残余（需要外部输入，不是代码欠账）**：配置到 30 需产品决定删哪些开关；子路径到 10 需应用仓
-codemod；真实模型 pass@1 需模型凭据。三者都已加棘轮/基线，不会在等待期间回涨。
+**残余（需要外部输入，不是代码欠账）**：配置到 30 需产品决定删哪些开关；真实模型 pass@1
+需模型凭据。两者都已加棘轮/基线，不会在等待期间回涨。
 
 ---
 
@@ -66,7 +67,7 @@ codemod；真实模型 pass@1 需模型凭据。三者都已加棘轮/基线，�
 | ---- | --------- |
 | `src.lines` | ≤90,000 |
 | `src.files` | ≤350 |
-| `pkg.subpaths` | ≤10 |
+| `pkg.subpaths` | ≤18（16 curated + 2 根） |
 | `config.envNames` | ≤30 |
 | `config.envSites` | ≤20 |
 | `config.fields` | ≤60 |
