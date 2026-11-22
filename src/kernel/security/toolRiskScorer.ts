@@ -23,7 +23,6 @@ import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import type {
   RiskFeatures,
   ToolIntentKind,
@@ -55,7 +54,7 @@ const WEIGHTS = (() => {
     raw.kindWeights === undefined ||
     raw.riskAdder === undefined
   ) {
-    throw new Error(KernelTexts.get('toolRiskScorer.factory.error.1'));
+    throw new Error(`defaults/kernel/riskScorer.json 形状非法（需要 base/mutating/argsBreadth/argsBreadthMaxKeys/kindWeights/riskAdder）`);
   }
   return raw;
 })();

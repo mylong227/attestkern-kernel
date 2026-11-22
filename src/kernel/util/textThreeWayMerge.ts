@@ -20,7 +20,6 @@
  */
 import { TextCharacterMerge } from './textCharacterMerge.ts';
 import { LcsTable } from './lcsTable.ts';
-import { KernelTexts } from './kernelTexts.ts';
 
 /** 合并冲突（base 行号 0 起；对外文案时转 1 起）。 */
 export interface TextMergeConflict {
@@ -253,8 +252,8 @@ export class TextThreeWayMerge {
         conflicts.push({
           baseStart: start,
           baseEnd: end,
-          ours: KernelTexts.get('textThreeWayMerge.mergeHunks.text.1'),
-          theirs: KernelTexts.get('textThreeWayMerge.mergeHunks.text.2'),
+          ours: `（区间重叠）`,
+          theirs: `（区间重叠）`,
         });
         continue;
       }

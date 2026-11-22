@@ -1,4 +1,3 @@
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 配置段守卫组合子（P2-7 收敛）：把「未知 key 拒绝 + 字段类型分派」从手写 typeof 链
@@ -45,17 +44,13 @@ export class ConfigSectionGuard {
       return undefined;
     }
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return KernelTexts.get('configSectionGuard.result.notObject', { arg0: spec.name });
+      return `${spec.name} 应为对象`;
     }
     const section = raw as Record<string, unknown>;
     const allowedKeys = Object.keys(spec.fields);
     for (const key of Object.keys(section)) {
       if (!allowedKeys.includes(key)) {
-        return KernelTexts.get('configSectionGuard.result.unknownKey', {
-          arg0: spec.name,
-          arg1: key,
-          arg2: allowedKeys.join(' / '),
-        });
+        return `${spec.name} 含未知配置项 "${key}"（允许：${allowedKeys.join(' / ')}）`;
       }
     }
     for (const [key, fieldType] of Object.entries(spec.fields)) {
@@ -81,28 +76,28 @@ export class ConfigSectionGuard {
     if (type.kind === 'boolean') {
       return typeof value === 'boolean'
         ? undefined
-        : KernelTexts.get('configSectionGuard.result.mustBeBoolean', { arg0: path });
+        : `${path} 必须是布尔值`;
     }
     if (type.kind === 'string') {
       return typeof value === 'string' && value.trim() !== ''
         ? undefined
-        : KernelTexts.get('configSectionGuard.result.mustBeString', { arg0: path });
+        : `${path} 必须是非空字符串`;
     }
     if (type.kind === 'enum') {
-      const allowed = type.values.map((entry) => `'${entry}'`).join(KernelTexts.get('configSectionGuard.enum.joiner'));
+      const allowed = type.values.map((entry) => `'${entry}'`).join(` 或 `);
       return typeof value === 'string' && type.values.includes(value)
         ? undefined
-        : KernelTexts.get('configSectionGuard.result.mustBeEnum', { arg0: path, arg1: allowed });
+        : `${path} 必须为 ${allowed}`;
     }
     if (type.kind === 'positiveInt') {
       return typeof value === 'number' && Number.isInteger(value) && value >= 1
         ? undefined
-        : KernelTexts.get('configSectionGuard.result.mustBePositiveInt', { arg0: path });
+        : `${path} 必须是正整数`;
     }
     if (type.kind === 'openInterval01') {
       return typeof value === 'number' && Number.isFinite(value) && value > 0 && value < 1
         ? undefined
-        : KernelTexts.get('configSectionGuard.result.mustBeOpenInterval01', { arg0: path });
+        : `${path} 必须是 (0,1) 开区间内的数值`;
     }
     // nestedObject：子段结构与段结构同构（未知 key + 字段分派），复用同一套模板。
     const subSpec: SectionSpec = { name: path, fields: type.fields };

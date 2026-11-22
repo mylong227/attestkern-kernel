@@ -9,7 +9,6 @@
  */
 
 import { spawn, type SpawnOptions } from 'node:child_process';
-import { KernelTexts } from './kernelTexts.ts';
 
 /** 进程运行选项：透传 `SpawnOptions`，并允许 `encoding`（控制 stdout/stderr 合并为字符串还是 Buffer）。 */
 export interface RunProcessOptions extends SpawnOptions {
@@ -123,7 +122,7 @@ export class AsyncChildProcess {
           signal: null,
           stdout: AsyncChildProcess.mergeChunks(out, useUtf8),
           stderr: AsyncChildProcess.mergeChunks(err, useUtf8),
-          error: new Error(KernelTexts.get('asyncChildProcess.overflow.error.1', { arg0: String(stream), arg1: String(maxBufferBytes) })),
+          error: new Error(`${String(stream)} 超过 maxBufferBytes=${String(maxBufferBytes)}`),
         });
       };
       proc.stdout?.on('data', (chunk: Buffer | string) => {

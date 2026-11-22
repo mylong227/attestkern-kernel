@@ -11,7 +11,6 @@
 import type { McpCacheableResult } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpCacheOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
 import { McpProtocol } from './mcpProtocol.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 单个方法的缓存字段。 */
 type CacheFields = McpCacheableResult;
@@ -73,7 +72,7 @@ export class McpCachePolicy {
   public fieldsFor(method: string): CacheFields {
     const fields = this.methods.get(method);
     if (fields === undefined) {
-      throw new Error(KernelTexts.get('mcpCachePolicy.fieldsFor.error.1', { arg0: String(method) }));
+      throw new Error(`MCP 方法 ${String(method)} 不是 CacheableResult 方法`);
     }
     return { ...fields };
   }

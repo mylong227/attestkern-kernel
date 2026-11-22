@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../util/kernelTexts.ts';/**
+/**
  * MCP 认证配置校验（2026-10-22）。
  *
  * 从 `configError.ts` 外移：该文件已到 810 行铁律上限；校验逻辑独立成类，
@@ -18,12 +18,12 @@ export class McpAuthConfigValidator {
    */
   public static validate(raw: unknown, where: string): string | undefined {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return KernelTexts.get('mcpAuthConfigValidator.validate.result.1', { arg0: String(where) });
+      return `${String(where)} 必须是对象`;
     }
     const auth = raw as Record<string, unknown>;
     const type = auth['type'];
     if (type !== 'none' && type !== 'bearer' && type !== 'oauth') {
-      return KernelTexts.get('mcpAuthConfigValidator.validate.result.2', { arg0: String(where) });
+      return `${String(where)}.type 必须是 none/bearer/oauth`;
     }
     const allowed: Readonly<Record<'none' | 'bearer' | 'oauth', ReadonlySet<string>>> = {
       none: new Set(['type']),
@@ -43,7 +43,7 @@ export class McpAuthConfigValidator {
     };
     for (const key of Object.keys(auth)) {
       if (!allowed[type].has(key)) {
-        return KernelTexts.get('mcpAuthConfigValidator.validate.result.3', { arg0: String(where), arg1: String(key), arg2: String(type) });
+        return `${String(where)}.${String(key)} 不适用于 ${String(type)} 认证（拒绝跨类型/未知键，避免静默忽略）`;
       }
     }
     for (const key of [
@@ -58,7 +58,7 @@ export class McpAuthConfigValidator {
       'clientSecretEnv',
     ]) {
       if (auth[key] !== undefined && typeof auth[key] !== 'string') {
-        return KernelTexts.get('mcpAuthConfigValidator.validate.result.4', { arg0: String(where), arg1: String(key) });
+        return `${String(where)}.${String(key)} 必须是字符串`;
       }
     }
     if (auth['scopes'] !== undefined) {
@@ -66,7 +66,7 @@ export class McpAuthConfigValidator {
         !Array.isArray(auth['scopes']) ||
         auth['scopes'].some((scope) => typeof scope !== 'string')
       ) {
-        return KernelTexts.get('mcpAuthConfigValidator.validate.result.5', { arg0: String(where) });
+        return `${String(where)}.scopes 必须是字符串数组`;
       }
     }
     return undefined;

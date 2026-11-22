@@ -10,7 +10,6 @@ import type {
   MediaFrameExtractor,
 } from '../../../contracts/ports/media/frameExtractor.ts';
 import type { MediaFrame, MediaKind, MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 结构扫描的帧数硬上限：病态/恶意 GIF 不得把扫描变成无限循环。 */
 const STRUCTURE_FRAME_CAP = 100_000;
@@ -96,14 +95,14 @@ export class GifFrameExtractor implements MediaFrameExtractor {
     if (size === undefined) {
       return GifFrameExtractor.failure(
         request.probe,
-        KernelTexts.get('gifFrameExtractor.extract.failure.1', { arg0: String(request.absolutePath) }),
+        `无法读取 ${String(request.absolutePath)} 的文件信息`,
       );
     }
     if (size > this.maxInputBytes) {
       return GifFrameExtractor.failure(
         request.probe,
-        KernelTexts.get('gifFrameExtractor.extract.failure.2', { arg0: String(size), arg1: String(this.maxInputBytes) }) +
-          KernelTexts.get('gifFrameExtractor.extract.failure.3'),
+        `GIF 体积 ${String(size)} 字节，超过上限 ${String(this.maxInputBytes)} 字节。` +
+          `GIF 必须整份读入内存解码；请先用 ffmpeg 转成视频再抽取，或调高 media.maxInputBytes。`,
       );
     }
     const bytes = await readFile(request.absolutePath);
@@ -122,7 +121,7 @@ export class GifFrameExtractor implements MediaFrameExtractor {
         animated: false,
         durationMs: undefined,
       };
-      return GifFrameExtractor.failure(probe, KernelTexts.get('gifFrameExtractor.extract.failure.cancelled'));
+      return GifFrameExtractor.failure(probe, `GIF 抽帧在解码前被取消。`);
     }
     const structure = GifDecoder.decode(bytes, {
       skipPixels: true,
@@ -130,14 +129,14 @@ export class GifFrameExtractor implements MediaFrameExtractor {
     });
     const probe = GifFrameExtractor.probeOf(structure);
     if (structure.frameCount === 0) {
-      return GifFrameExtractor.failure(probe, KernelTexts.get('gifFrameExtractor.extract.failure.4'));
+      return GifFrameExtractor.failure(probe, `GIF 中没有图像帧（文件可能只含扩展块）`);
     }
     const window = GifFrameExtractor.resolveWindow(structure, request);
     if (window.endMs <= window.startMs && structure.frameCount > 1) {
       return GifFrameExtractor.failure(
         probe,
-        KernelTexts.get('gifFrameExtractor.extract.failure.5', { arg0: String(window.startMs), arg1: String(window.endMs) }) +
-          KernelTexts.get('gifFrameExtractor.extract.failure.6', { arg0: String(structure.totalDurationMs) }),
+        `采样窗口为空（起点 ${String(window.startMs)}ms ≥ 终点 ${String(window.endMs)}ms，` +
+          `总时长 ${String(structure.totalDurationMs)}ms）`,
       );
     }
     const source =
@@ -147,20 +146,20 @@ export class GifFrameExtractor implements MediaFrameExtractor {
     if (source.length === 0) {
       return GifFrameExtractor.failure(
         probe,
-        KernelTexts.get('gifFrameExtractor.extract.failure.7', { arg0: String(window.startMs), arg1: String(window.endMs) }),
+        `采样窗口 [${String(window.startMs)}ms, ${String(window.endMs)}ms] 内没有可用帧`,
       );
     }
     const frames = await this.encodeFrames(source, request, notes);
     const budget = MediaFrameBudget.trim(frames, request.selection.maxTotalBytes);
     if (budget.dropped > 0) {
       notes.push(
-        KernelTexts.get('gifFrameExtractor.extract.text.1', { arg0: String(request.selection.maxTotalBytes) }) +
-          KernelTexts.get('gifFrameExtractor.extract.text.2', { arg0: String(budget.frames.length), arg1: String(budget.dropped) }),
+        `总字节超出上限 ${String(request.selection.maxTotalBytes)}：` +
+          `已按时间均匀保留 ${String(budget.frames.length)} 帧、丢弃 ${String(budget.dropped)} 帧`,
       );
     }
     if (structure.damagedFrameCount > 0) {
       notes.push(
-        KernelTexts.get('gifFrameExtractor.extract.text.3', { arg0: String(structure.damagedFrameCount) }),
+        `源中有 ${String(structure.damagedFrameCount)} 帧压缩数据不完整（已按容错语义还原，可能有色块缺失）`,
       );
     }
     return {
@@ -259,13 +258,13 @@ export class GifFrameExtractor implements MediaFrameExtractor {
     const chosen = selector.selected;
     if (structure.frameCount > 1 && chosen.length < 2) {
       notes.push(
-        KernelTexts.get('gifFrameExtractor.sceneFrames.text.1', { arg0: String(request.selection.sceneThreshold), arg1: String(chosen.length) }) +
-          KernelTexts.get('gifFrameExtractor.sceneFrames.text.2'),
+        `场景检测在阈值 ${String(request.selection.sceneThreshold)} 下只命中 ${String(chosen.length)} 帧：` +
+          `画面变化不足以支撑场景采样，已回退为均匀采样`,
       );
       return GifFrameExtractor.uniformFrames(bytes, structure, request, window);
     }
     notes.push(
-      KernelTexts.get('gifFrameExtractor.sceneFrames.text.3', { arg0: String(request.selection.sceneThreshold), arg1: String(chosen.length) }),
+      `场景采样：按变化像素占比阈值 ${String(request.selection.sceneThreshold)} 选出 ${String(chosen.length)} 帧`,
     );
     return chosen.map((frame) => ({
       sourceIndex: frame.sourceIndex,
@@ -302,7 +301,7 @@ export class GifFrameExtractor implements MediaFrameExtractor {
       if (!outcome.ok || outcome.bytes === undefined) {
         dropped += 1;
         notes.push(
-          KernelTexts.get('gifFrameExtractor.encodeFrames.text.1', { arg0: String(item.sourceIndex), arg1: String(item.timestampMs), arg2: String(outcome.reason) }),
+          `第 ${String(item.sourceIndex)} 帧（t=${String(item.timestampMs)}ms）未交付：${String(outcome.reason)}`,
         );
         continue;
       }
@@ -321,12 +320,12 @@ export class GifFrameExtractor implements MediaFrameExtractor {
     }
     if (shrunk > 0) {
       notes.push(
-        KernelTexts.get('gifFrameExtractor.encodeFrames.text.2', { arg0: String(shrunk), arg1: String(request.selection.maxDimension) }) +
-          KernelTexts.get('gifFrameExtractor.encodeFrames.text.3'),
+        `${String(shrunk)} 帧因超过长边上限 ${String(request.selection.maxDimension)}px ` +
+          `或单帧字节上限已等比缩小`,
       );
     }
     if (dropped > 0) {
-      notes.push(KernelTexts.get('gifFrameExtractor.encodeFrames.text.4', { arg0: String(dropped) }));
+      notes.push(`${String(dropped)} 帧未交付（原因见上）`);
     }
     return frames;
   }

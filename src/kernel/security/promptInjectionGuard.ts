@@ -19,7 +19,6 @@
 import type { ToolResult } from '../../contracts/ports/tool/tool.ts';
 import type { EnforcementMode } from './enforcementModeResolver.ts';
 import { ToolOutputTrust, type ContentTrustTier } from './toolOutputTrust.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * PromptInjectionGuard —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -96,7 +95,7 @@ export class PromptInjectionGuard {
     }
     return {
       ...result,
-      output: KernelTexts.get('promptInjectionGuard.guardToolResult.output.1', { arg0: String(ToolOutputTrust.labelOf(tier)), arg1: String(scan.hits.length) }),
+      output: `[提示注入拦截] 工具结果疑似含指令注入（来源 ${String(ToolOutputTrust.labelOf(tier))}，命中 ${String(scan.hits.length)} 处），已隔离，未进入模型上下文。`,
       blocked: true,
       hits: scan.hits,
       tier,
@@ -123,7 +122,7 @@ export class PromptInjectionGuard {
     }
     return {
       ...result,
-      output: KernelTexts.get('promptInjectionGuard.guardFailureResult.output.1'),
+      output: `[提示注入拦截] 护栏扫描器异常，按 fail-closed 隔离该结果，未进入模型上下文。`,
     };
   }
 }

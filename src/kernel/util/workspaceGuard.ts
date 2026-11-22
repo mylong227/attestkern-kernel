@@ -1,7 +1,6 @@
 import { PathTraversalError } from './pathTraversalError.ts';
 import { realpathSync, existsSync } from 'node:fs';
 import { resolve, sep, dirname } from 'node:path';
-import { KernelTexts } from './kernelTexts.ts';
 
 /** 路径越界 / 符号链接逃逸错误。 */
 
@@ -46,7 +45,7 @@ export class WorkspaceGuard {
       lexical !== this.base &&
       !WorkspaceGuard.hasPrefix(lexical, this.base, this.caseInsensitive)
     ) {
-      throw new PathTraversalError(KernelTexts.get('workspaceGuard.resolveSafe.error.1', { arg0: String(relativePath) }));
+      throw new PathTraversalError(`路径词法越界: ${String(relativePath)}`);
     }
     // 2) 真实路径校验：仅当工作区根真实存在时才做——symlink 逃逸需要真实 fs 才能解析。
     //    根不存在（测试夹具 / 尚未初始化）时无真实逃逸面，退回词法判定已足够。
@@ -61,7 +60,7 @@ export class WorkspaceGuard {
       realChild !== realBase &&
       !WorkspaceGuard.hasPrefix(realChild, realBase, this.caseInsensitive)
     ) {
-      throw new PathTraversalError(KernelTexts.get('workspaceGuard.resolveSafe.error.2', { arg0: String(relativePath) }));
+      throw new PathTraversalError(`路径经符号链接逃逸出工作区: ${String(relativePath)}`);
     }
     return lexical;
   }

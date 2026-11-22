@@ -21,7 +21,6 @@ import { IpAddress } from '../../util/ipAddress.ts';
 import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from '../../security/ssrfPolicy.ts';
 import { SsrfGuard } from '../../security/ssrfGuard.ts';
 import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 export type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
 
@@ -49,8 +48,8 @@ export class NetworkEgressGuard {
     shellSubprocessGuarded: false,
     /** 依据（可复核）。 */
     basis:
-      KernelTexts.get('networkEgressGuard.COVERAGE.basis.1') +
-      KernelTexts.get('networkEgressGuard.COVERAGE.basis.2'),
+      `实现为包一层 globalThis.fetch；shell 子进程（curl/certutil/原生 socket）不经此咽喉，` +
+      `故不得声称"已阻断 shell 出网"`,
   } as const;
 
   /** 白名单主机集（已规整为小写主机，按后缀匹配）。 */
@@ -93,7 +92,7 @@ export class NetworkEgressGuard {
       // SSRF 优先：私有/链路本地地址（云元数据 169.254.169.254 等）无论白名单一律拒绝。
       if (this.blockPrivate && this.isPrivateHost(host)) {
         throw new EgressBlockedError(
-          KernelTexts.get('networkEgressGuard.assertAllowed.error.1', { arg0: String(text) }),
+          `网络外联被 SSRF 策略拒绝（私有/链路本地地址）: ${String(text)}`,
           text,
         );
       }
@@ -101,7 +100,7 @@ export class NetworkEgressGuard {
         return;
       }
     }
-    throw new EgressBlockedError(KernelTexts.get('networkEgressGuard.assertAllowed.error.2', { arg0: String(text) }), text);
+    throw new EgressBlockedError(`网络外联被策略拒绝（不在白名单）: ${String(text)}`, text);
   }
 
   public async assertAllowedResolved(url: string | URL): Promise<void> {
@@ -121,7 +120,7 @@ export class NetworkEgressGuard {
     } catch (error) {
       const detail = ErrorMessage.of(error);
       throw new EgressBlockedError(
-        KernelTexts.get('networkEgressGuard.assertAllowedResolved.error.1', { arg0: String(text), arg1: String(detail) }),
+        `网络外联被 SSRF 策略拒绝（域名解析命中私网/元数据）: ${String(text)} —— ${String(detail)}`,
         text,
       );
     }

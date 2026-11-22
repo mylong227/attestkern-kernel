@@ -18,7 +18,6 @@ import type { FileContentLedger } from '../fs/fileContentLedger.ts';
 import type { FairSessionScheduler } from '../../../util/concurrency/fairSessionScheduler.ts';
 import { SHELL_DEFAULT_MAX_TIMEOUT_MS, SHELL_MIN_TIMEOUT_MS } from './shellTimeouts.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** shell 工具可选项。 */
 export interface ShellToolOptions {
@@ -219,10 +218,10 @@ export class ShellTool {
   private async execute(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const command = String(call.arguments['command'] ?? '').trim();
     if (command === '') {
-      return this.failure(call.id, KernelTexts.get('shellTool.execute.failure.1'));
+      return this.failure(call.id, `命令为空`);
     }
     if (command.length > this.maxCommandLength) {
-      return this.failure(call.id, KernelTexts.get('shellTool.execute.failure.2', { arg0: String(command.length), arg1: String(this.maxCommandLength) }));
+      return this.failure(call.id, `命令过长（${String(command.length)} > ${String(this.maxCommandLength)} 字符）`);
     }
 
     const denied = this.policy.decide(command);
@@ -239,7 +238,7 @@ export class ShellTool {
     if (cwd === undefined) {
       log.warn('shell.noWorkspaceRoot', {
         sessionId: context.sessionId,
-        hint: KernelTexts.get('shellTool.execute.hint.1'),
+        hint: `未注入 workspaceRoot，命令将继承进程工作目录`,
       });
     }
 
@@ -306,7 +305,7 @@ export class ShellTool {
    */
   private startBackground(callId: string, command: string): ToolResult {
     if (this.jobs === undefined) {
-      return this.failure(callId, KernelTexts.get('shellTool.startBackground.failure.1'));
+      return this.failure(callId, `后台执行未启用（组合根未注入 BackgroundJobRegistry）`);
     }
     try {
       const job = this.jobs.start(command, ShellChildEnv.clean());
@@ -314,9 +313,9 @@ export class ShellTool {
         callId,
         ok: true,
         output:
-          KernelTexts.get('shellTool.startBackground.output.1', { arg0: String(job.id), arg1: String(job.pid === undefined ? '?' : String(job.pid)) }) +
-          KernelTexts.get('shellTool.startBackground.output.2', { arg0: String(job.id) }) +
-          KernelTexts.get('shellTool.startBackground.output.3', { arg0: String(job.logFile) }),
+          `已在后台启动：${String(job.id)}（pid ${String(job.pid === undefined ? '?' : String(job.pid))}）。\n` +
+          `用 shell_job {action:"output", id:"${String(job.id)}"} 取输出，{action:"status"} 看是否结束，` +
+          `{action:"kill"} 终止。日志：${String(job.logFile)}`,
       };
     } catch (error) {
       return this.failure(callId, error);
@@ -359,30 +358,30 @@ export class ShellTool {
       // 而不是让调用方以为它只跑了一次。
       log.warn('shell.consoleFallback', {
         reason:
-          KernelTexts.get('shellTool.toResult.reason.1'),
+          `CREATE_NO_WINDOW 子进程在受限令牌下 DLL 初始化失败（0xC0000142），已改用继承控制台启动`,
       });
-      output = KernelTexts.get('shellTool.toResult.text.1', { arg0: String(output) });
+      output = `${String(output)}\n[omniharness] 首次启动在 DLL 初始化阶段失败（0xC0000142），已改用继承控制台的方式重新执行`;
     }
     if (outcome.aborted) {
-      return this.exitFailure(callId, KernelTexts.get('shellTool.toResult.result.1'), output);
+      return this.exitFailure(callId, `命令被会话取消（已终止整棵进程树）`, output);
     }
     if (outcome.timedOut) {
-      return this.exitFailure(callId, KernelTexts.get('shellTool.toResult.result.2', { arg0: String(timeoutMs) }), output);
+      return this.exitFailure(callId, `命令超时（${String(timeoutMs)}ms）`, output);
     }
     if (outcome.overflowed) {
       return this.exitFailure(
         callId,
-        KernelTexts.get('shellTool.toResult.result.3', { arg0: String(this.maxBufferBytes) }),
+        `输出超出上限（${String(this.maxBufferBytes)} 字节），已终止命令`,
         output,
       );
     }
     if (outcome.signal !== null && outcome.exitCode === null) {
-      return this.exitFailure(callId, KernelTexts.get('shellTool.toResult.result.4', { arg0: String(outcome.signal) }), output);
+      return this.exitFailure(callId, `命令被信号终止：${String(outcome.signal)}`, output);
     }
     if (outcome.exitCode !== 0) {
       return this.exitFailure(
         callId,
-        KernelTexts.get('shellTool.toResult.result.5', { arg0: String(outcome.exitCode ?? 'unknown') }),
+        `命令退出码 ${String(outcome.exitCode ?? 'unknown')}`,
         output,
         outcome.exitCode ?? undefined,
       );
@@ -457,6 +456,6 @@ export class ShellTool {
       return '';
     }
     const locations = StackFrameParser.locate(output, ShellTool.MAX_FRAME_HINTS);
-    return locations.length === 0 ? '' : KernelTexts.get('shellTool.frameHint.result.1', { arg0: String(locations.join(KernelTexts.get('common.separator.ideographicComma'))) });
+    return locations.length === 0 ? '' : `位置候选（文件:行）：${String(locations.join(`、`))}`;
   }
 }

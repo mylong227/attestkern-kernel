@@ -17,7 +17,7 @@ const FILE = fileURLToPath(new URL('../../../defaults/bootstrap-texts.json', imp
  *  - 文件本身读不到时只抛**机器可读**的 `bootstrap-texts unreadable: <path> (<node error>)`，
  *    不再硬编码人话——此时任何翻译都可能掩盖真正的问题。
  *
- * 仅配置加载层使用；业务文案一律走 `KernelTexts` / `HarnessTexts` 等分域目录。
+ * 仅配置加载层使用；业务文案直接写在调用点（TS 模板字面量），不再经通用键目录。
  */
 export class BootstrapTexts {
   private constructor() {}

@@ -146,8 +146,8 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 | -- | ---- | -- | ----- | ------ |
 | entry | 14 | 635 | 1 | 82 |
 | contracts | 387 | 12,823 | 18 | 0 |
-| kernel | 776 | 142,331 | 2066 | 136 |
-| protocols | 61 | 12,393 | 105 | 50 |
+| kernel | 775 | 141,780 | 1708 | 136 |
+| protocols | 61 | 12,360 | 105 | 30 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
@@ -157,14 +157,14 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/kernel/util/kernelTexts.ts` | 355 |
 | `src/kernel/util/errorMessage.ts` | 119 |
 | `src/kernel/util/logger.ts` | 106 |
 | `src/contracts/ports/tool/toolNames.ts` | 81 |
 | `src/kernel/util/toolTexts.ts` | 52 |
-| `src/kernel/protocolsSupport.ts` | 42 |
 | `src/kernel/util/harnessTexts.ts` | 41 |
 | `src/kernel/receipts/jcs.ts` | 24 |
+| `src/kernel/protocolsSupport.ts` | 22 |
 | `src/kernel/util/arrayAt.ts` | 22 |
 | `src/protocols/mcp/mcpProtocol.ts` | 21 |
+| `src/kernel/util/runtimeLimits.ts` | 19 |
 <!-- arch:report:end -->

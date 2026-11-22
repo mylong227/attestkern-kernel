@@ -456,11 +456,15 @@ export class ConvergenceCheck {
     return lines;
   }
 
-  /** 唯一 `OMNI_*` 环境变量名（源码文本内出现即计，含注释）。 */
+  /** 唯一 `OMNI_*` 环境变量名（只统计 env 访问上下文，避免用户文案里的提及虚增）。 */
   private static envNamesOf(root: string): string[] {
     const names = new Set<string>();
     for (const text of ConvergenceCheck.srcTextsOf(root).texts.values()) {
-      for (const match of text.matchAll(/\bOMNI_[A-Z0-9_]+\b/g)) names.add(match[0]);
+      for (const line of text.split('\n')) {
+        // 真实 env 访问：process.env / xxx.env / env[...] / env.xxx / ENV_ 常量表。
+        if (!/(?:process\.env|\benv\[|\benv\.|ENV_)/.test(line)) continue;
+        for (const match of line.matchAll(/\bOMNI_[A-Z0-9_]+\b/g)) names.add(match[0]);
+      }
     }
     return [...names].sort((left, right) => left.localeCompare(right));
   }

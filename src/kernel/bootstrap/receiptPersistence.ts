@@ -19,7 +19,6 @@ import { createPrivateKey, generateKeyPairSync, type KeyObject } from 'node:cryp
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 
 /** 持久化选项（`receipts.persist` 的对象形态）。 */
@@ -110,22 +109,19 @@ export class ReceiptStore {
           parsed = JSON.parse(line);
         } catch (error) {
           throw new Error(
-            KernelTexts.get('receiptPersistence.load.error.2', { arg0: String(path), arg1: String(lineNo), arg2: String(ErrorMessage.of(error)) }) +
-              KernelTexts.get('receiptPersistence.load.error.3'),
+            `回执存档损坏: ${String(path)} 第 ${String(lineNo)} 行不是合法 JSON（${String(ErrorMessage.of(error))}）——` +
+              `审计链拒绝跳过坏行`,
           );
         }
         if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-          throw new Error(KernelTexts.get('receiptPersistence.load.error.4', { arg0: String(path), arg1: String(lineNo) }));
+          throw new Error(`回执存档损坏: ${String(path)} 第 ${String(lineNo)} 行不是回执对象`);
         }
         onReceipt(parsed as ActionReceipt);
       });
     } catch (error) {
       if (error instanceof Error && error.message.includes(path)) throw error;
       throw new Error(
-        KernelTexts.get('receiptPersistence.load.error.1', {
-          arg0: String(path),
-          arg1: String(ErrorMessage.of(error)),
-        }),
+        `读取回执存档失败: ${String(path)}（${String(ErrorMessage.of(error))}）`,
       );
     }
   }
@@ -158,12 +154,12 @@ export class ReceiptStore {
     pem = readFileSync(path, 'utf8');
   } catch (error) {
     if (ReceiptStore.isNotFound(error)) return undefined;
-    throw new Error(KernelTexts.get('receiptPersistence.readKey.error.1', { arg0: String(path), arg1: String(ErrorMessage.of(error)) }));
+    throw new Error(`读取回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
   try {
     return createPrivateKey(pem);
   } catch (error) {
-    throw new Error(KernelTexts.get('receiptPersistence.readKey.error.2', { arg0: String(path), arg1: String(ErrorMessage.of(error)) }));
+    throw new Error(`回执签名密钥不可解析: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
   }
 
@@ -187,7 +183,7 @@ export class ReceiptStore {
       if (existing === undefined) throw error;
       return existing;
     }
-    throw new Error(KernelTexts.get('receiptPersistence.createKey.error.1', { arg0: String(path), arg1: String(ErrorMessage.of(error)) }));
+    throw new Error(`写入回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
   try {
     chmodSync(path, 0o600);

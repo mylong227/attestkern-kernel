@@ -7,7 +7,6 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { CostBudget } from '../../model/costBudget.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * 成本预算状态工具（#S29 / P5）：让模型随时自查当前花费 / 剩余 / token 累计 / 缓存折抵 /
@@ -60,12 +59,12 @@ export class BudgetStatusTool {
           unmeasuredModels: snap.unmeasuredModels ?? [],
           pricingNote:
             snap.unpricedModels.length === 0
-              ? KernelTexts.get('budgetStatusTool.handle.text.1')
-              : KernelTexts.get('budgetStatusTool.handle.text.2', { arg0: String(snap.unpricedModels.join(', ')) }),
+              ? `全部调用命中价目表，花费按已知单价累计。`
+              : `这些模型没有价目，花费按兜底价（1.0/3.0 USD per 1M）估算，可能与真实账单差数倍：${String(snap.unpricedModels.join(', '))}`,
           usageNote:
             (snap.unmeasuredModels ?? []).length === 0
-              ? KernelTexts.get('budgetStatusTool.handle.text.3')
-              : KernelTexts.get('budgetStatusTool.handle.text.4', { arg0: String((snap.unmeasuredModels ?? []).join(', ')) }),
+              ? `全部调用的 token 用量均来自端点回传。`
+              : `这些模型的用量字段缺失/非法，已按 0 记账（花费可能被低估，不要据此认为预算充裕）：${String((snap.unmeasuredModels ?? []).join(', '))}`,
         },
         null,
         2,

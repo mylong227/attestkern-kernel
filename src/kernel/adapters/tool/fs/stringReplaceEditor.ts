@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../../../util/kernelTexts.ts';/**
+/**
  * 字符串替换编辑原语（无第三方依赖，纯逻辑）：`edit` 工具的判定内核。
  *
  * 为什么需要它：本仓原有的「改代码」只有两条路——整文件 `write_file`（重写全文件，token 贵且易丢失无关内容）
@@ -82,7 +82,7 @@ export class StringReplaceEditor {
    */
   public replace(original: string, request: StringReplaceRequest): StringReplaceOutcome {
     if (request.oldText === '') {
-      return { ok: false, error: KernelTexts.get('stringReplaceEditor.replace.error.1') };
+      return { ok: false, error: `old_string 不能为空（如需整文件覆盖请改用 write_file）` };
     }
     const replaceAll = request.replaceAll === true;
     const exact = StringReplaceEditor.rangesOf(original, request.oldText);
@@ -93,7 +93,7 @@ export class StringReplaceEditor {
       return { ok: false, error: StringReplaceEditor.ambiguity(exact.length) };
     }
     if (request.fuzzy === false) {
-      return { ok: false, error: KernelTexts.get('stringReplaceEditor.replace.error.2') };
+      return { ok: false, error: `未找到 old_string（已禁用模糊匹配，要求逐字符精确命中）` };
     }
     return this.replaceFuzzy(original, request, replaceAll);
   }
@@ -129,8 +129,8 @@ export class StringReplaceEditor {
     return {
       ok: false,
       error:
-        KernelTexts.get('stringReplaceEditor.replaceFuzzy.error.1') +
-        KernelTexts.get('stringReplaceEditor.replaceFuzzy.error.2'),
+        `未找到 old_string（已尝试空白折叠与行号前缀剥离两级模糊匹配）。` +
+        `请用 read_file 复核目标片段的确切内容后重试。`,
     };
   }
 
@@ -346,9 +346,9 @@ export class StringReplaceEditor {
    */
   private static ambiguity(count: number): string {
     return (
-      KernelTexts.get('stringReplaceEditor.ambiguity.result.1', { arg0: String(count) }) +
-      KernelTexts.get('stringReplaceEditor.ambiguity.result.2') +
-      KernelTexts.get('stringReplaceEditor.ambiguity.result.3')
+      `old_string 在文件中出现 ${String(count)} 次，无法确定要改哪一处：` +
+      `请在 old_string 中带上相邻的上下文（前后各一到两行）使其唯一，` +
+      `或显式设置 replace_all=true 表示全部替换。`
     );
   }
 }

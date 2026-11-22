@@ -48,7 +48,6 @@ import {
   ACP_METHOD_SESSION_UPDATE,
   ACP_PROTOCOL_VERSION,
 } from './acpProtocol.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 默认权限请求等待上限（毫秒）：超时按拒绝兑现（fail-closed）。 */
 const DEFAULT_PERMISSION_TIMEOUT_MS = 120_000;
@@ -251,7 +250,7 @@ export class AcpServer {
       case ACP_METHOD_SESSION_PROMPT:
         return await this.promptSession(params);
       default:
-        throw new AcpRequestError(KernelTexts.get('acpServer.dispatch.error.1', { arg0: String(method) }), ACP_ERROR_METHOD_NOT_FOUND);
+        throw new AcpRequestError(`未知方法: ${String(method)}`, ACP_ERROR_METHOD_NOT_FOUND);
     }
   }
 
@@ -264,7 +263,7 @@ export class AcpServer {
     const record = AcpValidation.recordOf(params);
     const version = record['protocolVersion'];
     if (typeof version !== 'number' || !Number.isInteger(version)) {
-      throw new AcpRequestError(KernelTexts.get('acpServer.initialize.error.1'), ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(`initialize 缺少整数 protocolVersion`, ACP_ERROR_INVALID_PARAMS);
     }
     this.state.clientCapabilities = AcpValidation.recordOf(record['clientCapabilities']);
     const capabilities: AcpAgentCapabilities = {
@@ -293,7 +292,7 @@ export class AcpServer {
     const sessionId = AcpValidation.requireString(record, 'sessionId');
     const state = this.registry.require(sessionId);
     if (state.busy) {
-      throw new AcpRequestError(KernelTexts.get('acpServer.promptSession.error.1', { arg0: String(state.id) }), ACP_ERROR_INVALID_REQUEST);
+      throw new AcpRequestError(`会话 ${String(state.id)} 已有回合在跑`, ACP_ERROR_INVALID_REQUEST);
     }
     const prompt = AcpValidation.promptTextOf(record['prompt']);
     const firstLine = prompt.split('\n', 1)[0] ?? '';
@@ -495,10 +494,10 @@ export class AcpServer {
         status: 'pending',
       },
       options: [
-        { optionId: 'allow-once', name: KernelTexts.get('acpServer.permission.text.1'), kind: 'allow_once' },
-        { optionId: 'allow-always', name: KernelTexts.get('acpServer.permission.text.2'), kind: 'allow_always' },
-        { optionId: 'reject-once', name: KernelTexts.get('acpServer.permission.text.3'), kind: 'reject_once' },
-        { optionId: 'reject-always', name: KernelTexts.get('acpServer.permission.text.4'), kind: 'reject_always' },
+        { optionId: 'allow-once', name: `允许一次`, kind: 'allow_once' },
+        { optionId: 'allow-always', name: `总是允许`, kind: 'allow_always' },
+        { optionId: 'reject-once', name: `拒绝`, kind: 'reject_once' },
+        { optionId: 'reject-always', name: `总是拒绝`, kind: 'reject_always' },
       ],
     };
     this.registry.addPermissionId(sessionId, id);

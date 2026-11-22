@@ -13,7 +13,6 @@ import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ReDoSScreen } from '../../../util/reDoSScreen.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 输出模式。 */
 type OutputMode = 'content' | 'files_with_matches' | 'count';
@@ -125,7 +124,7 @@ export class GrepTool {
   public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const pattern = String(call.arguments['pattern'] ?? '');
     if (pattern === '') {
-      return { callId: call.id, ok: false, error: KernelTexts.get('grepTool.handle.error.1') };
+      return { callId: call.id, ok: false, error: `pattern 不能为空` };
     }
     const regex = GrepTool.compile(pattern, {
       literal: call.arguments['literal'] === true,
@@ -153,8 +152,8 @@ export class GrepTool {
         callId: call.id,
         ok: false,
         error:
-          KernelTexts.get('grepTool.handle.error.2') +
-          KernelTexts.get('grepTool.handle.error.3'),
+          `文件遍历被上限截断，本次范围内一个候选文件都没走到 ⇒ "0 命中"不可信。` +
+          `请用更具体的 path / glob 缩小范围（可先 list_dir 确认路径）。`,
       };
     }
     const outcome = await this.scan(
@@ -274,7 +273,7 @@ export class GrepTool {
     options: RenderOptions,
   ): string {
     if (options.mode === 'files_with_matches') {
-      return KernelTexts.get('grepTool.renderFile.result.1', { arg0: String(file), arg1: String(matched.length) });
+      return `${String(file)} (${String(matched.length)} 处命中)`;
     }
     if (options.mode === 'count') {
       return `${file}: ${matched.length}`;
@@ -305,13 +304,13 @@ export class GrepTool {
    */
   private static render(outcome: GrepOutcome, walkTruncated: boolean): string {
     const notes = [
-      KernelTexts.get('grepTool.notes.text.1', { arg0: String(outcome.scanned), arg1: String(outcome.hits) }),
-      outcome.skipped > 0 ? KernelTexts.get('grepTool.notes.text.2', { arg0: String(outcome.skipped) }) : '',
-      outcome.hits >= outcome.limit ? KernelTexts.get('grepTool.notes.text.3', { arg0: String(outcome.limit) }) : '',
-      walkTruncated ? KernelTexts.get('grepTool.notes.text.4') : '',
+      `扫描 ${String(outcome.scanned)} 个文件，命中 ${String(outcome.hits)} 处`,
+      outcome.skipped > 0 ? `跳过 ${String(outcome.skipped)} 个（二进制/超大/不可读）` : '',
+      outcome.hits >= outcome.limit ? `已达上限 ${String(outcome.limit)}，结果可能不完整` : '',
+      walkTruncated ? `文件遍历被上限截断` : '',
     ].filter((note) => note !== '');
-    const body = outcome.blocks.length > 0 ? `${outcome.blocks.join('\n')}\n` : KernelTexts.get('grepTool.body.text.1');
-    return `${body}[grep: ${notes.join(KernelTexts.get('common.separator.semicolon'))}]`;
+    const body = outcome.blocks.length > 0 ? `${outcome.blocks.join('\n')}\n` : `（无命中）\n`;
+    return `${body}[grep: ${notes.join(`；`)}]`;
   }
 
   /**
@@ -349,7 +348,7 @@ export class GrepTool {
     }
     const guard = new WorkspaceGuard(root);
     if (!guard.isInside(trimmed)) {
-      return { ok: false, error: KernelTexts.get('grepTool.resolveScope.error.1', { arg0: String(raw) }) };
+      return { ok: false, error: `路径越界: "${String(raw)}" 不在工作区内` };
     }
     try {
       const info = await stat(resolve(root, trimmed));
@@ -357,7 +356,7 @@ export class GrepTool {
         ? { ok: true, root, singleFile: trimmed }
         : { ok: true, root, subdir: trimmed };
     } catch {
-      return { ok: false, error: KernelTexts.get('grepTool.resolveScope.error.2', { arg0: String(raw) }) };
+      return { ok: false, error: `路径不存在: ${String(raw)}` };
     }
   }
 
@@ -393,16 +392,16 @@ export class GrepTool {
       if (!options.literal) {
         const screen = ReDoSScreen.inspect(source);
         if (!screen.safe) {
-          return { ok: false, error: KernelTexts.get('grepTool.compile.error.1', { arg0: String(screen.reason) }) };
+          return { ok: false, error: `正则被安全策略拒绝：${String(screen.reason)}` };
         }
       }
       return { ok: true, value: new RegExp(source, flags) };
     } catch (error) {
       const detail = ErrorMessage.of(error);
       const hint = /\(\?[imsx-]/u.test(pattern)
-        ? KernelTexts.get('grepTool.hint.text.1')
+        ? `；提示：JS 正则不支持内联 (?i) 等修饰符，请用 case_insensitive=true（或把 (?i) 放在模式开头）`
         : '';
-      return { ok: false, error: KernelTexts.get('grepTool.compile.error.2', { arg0: String(detail), arg1: String(hint) }) };
+      return { ok: false, error: `正则表达式非法: ${String(detail)}${String(hint)}` };
     }
   }
 

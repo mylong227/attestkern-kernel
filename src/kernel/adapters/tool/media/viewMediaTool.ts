@@ -21,7 +21,6 @@ import type { ResolvedMediaOptions } from '../../../config/mediaConfigResolver.t
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 嗅探所需的文件头字节数（足以覆盖所有魔数与图片头）。 */
 const HEAD_BYTES = 64 * 1024;
@@ -105,8 +104,8 @@ export class ViewMediaTool {
         callId: call.id,
         ok: false,
         error:
-          KernelTexts.get('viewMediaTool.handle.error.1', { arg0: String(relative), arg1: String(root) }) +
-          KernelTexts.get('viewMediaTool.handle.error.2'),
+          `路径越界: "${String(relative)}" 不在工作区内。工作区根目录为 ${String(root)}，` +
+          `请改用相对此根目录的路径。`,
       };
     }
     const absolute = guard.resolveSafe(relative);
@@ -115,12 +114,12 @@ export class ViewMediaTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('viewMediaTool.handle.error.3', { arg0: String(relative) }),
+        error: `${String(relative)} 不存在或不可读（请先用 glob/list_dir 确认路径）`,
       };
     }
     const head = await ViewMediaTool.readHead(absolute);
     if (head === undefined) {
-      return { callId: call.id, ok: false, error: KernelTexts.get('viewMediaTool.handle.error.4', { arg0: String(relative) }) };
+      return { callId: call.id, ok: false, error: `${String(relative)} 读取失败（前 64KB 未能读出）` };
     }
     const probe = MediaSniffer.sniff(head, extname(relative).toLowerCase());
     const selection = this.selectionOf(call);
@@ -198,20 +197,20 @@ export class ViewMediaTool {
   ): string {
     const size =
       probe.width === undefined || probe.height === undefined
-        ? KernelTexts.get('viewMediaTool.size.text.1')
+        ? `尺寸未知`
         : `${String(probe.width)}×${String(probe.height)}`;
     const header =
-      KernelTexts.get('viewMediaTool.header.text.1', { arg0: String(relative), arg1: String(probe.kind), arg2: String(probe.container), arg3: String(probe.codec === undefined ? '' : KernelTexts.get('viewMediaTool.header.text.1_3', { arg0: String(probe.codec) })) }) +
-      KernelTexts.get('viewMediaTool.header.text.2', { arg0: String(size), arg1: String(bytes) }) +
-      KernelTexts.get('viewMediaTool.header.text.3', { arg0: String(ViewMediaTool.seconds(probe.durationMs)), arg1: String(probe.frameCount === undefined ? KernelTexts.get('viewMediaTool.header.text.1_2') : String(probe.frameCount)) }) +
-      KernelTexts.get('viewMediaTool.header.text.4', { arg0: String(probe.frameRate === undefined ? KernelTexts.get('viewMediaTool.header.text.2_2') : probe.frameRate.toFixed(2)) }) +
-      KernelTexts.get('viewMediaTool.header.text.5', { arg0: String(selection.strategy === 'uniform' ? KernelTexts.get('viewMediaTool.header.text.3_2') : KernelTexts.get('viewMediaTool.header.text.4_2', { arg0: String(selection.sceneThreshold) })) }) +
-      KernelTexts.get('viewMediaTool.header.text.6', { arg0: String(selection.startMs), arg1: String(selection.maxFrames) }) +
-      KernelTexts.get('viewMediaTool.header.text.7', { arg0: String(selection.maxDimension) });
+      `已抽帧读取 ${String(relative)}（${String(probe.kind)}/${String(probe.container)}${String(probe.codec === undefined ? '' : `，${String(probe.codec)}`)}，` +
+      `${String(size)}，${String(bytes)} 字节）\n` +
+      `源信息：时长 ${String(ViewMediaTool.seconds(probe.durationMs))}，帧数 ${String(probe.frameCount === undefined ? `未知` : String(probe.frameCount))}，` +
+      `帧率 ${String(probe.frameRate === undefined ? `未知` : probe.frameRate.toFixed(2))}\n` +
+      `采样：${String(selection.strategy === 'uniform' ? `等时间间隔` : `场景变化（阈值 ${String(selection.sceneThreshold)}）`)}` +
+      `，起点 ${String(selection.startMs)}ms，帧数上限 ${String(selection.maxFrames)}，` +
+      `单帧长边上限 ${String(selection.maxDimension)}px\n`;
     const rows = frames
       .map((frame) => {
         const duration =
-          frame.durationMs === undefined ? '' : KernelTexts.get('viewMediaTool.duration.text.1', { arg0: String(frame.durationMs) });
+          frame.durationMs === undefined ? '' : ` 时长 ${String(frame.durationMs)}ms`;
         return (
           `  #${String(frame.index)} t=${(frame.timestampMs / 1000).toFixed(3)}s ` +
           `${String(frame.width)}×${String(frame.height)} ${String(frame.bytes.byteLength)}B${duration}`
@@ -220,12 +219,12 @@ export class ViewMediaTool {
       .join('\n');
     const total = frames.reduce((sum, frame) => sum + frame.bytes.byteLength, 0);
     const notesText =
-      notes.length === 0 ? '' : KernelTexts.get('viewMediaTool.notesText.text.1', { arg0: String(notes.map((note) => `  - ${note}`).join('\n')) });
+      notes.length === 0 ? '' : `\n过程说明：\n${String(notes.map((note) => `  - ${note}`).join('\n'))}`;
     return (
-      KernelTexts.get('viewMediaTool.describe.result.1', { arg0: String(header), arg1: String(frames.length), arg2: String(total), arg3: String(frames.length - 1) }) +
+      `${String(header)}共交付 ${String(frames.length)} 帧（合计 ${String(total)} 字节），按时间升序编号 #0…#${String(frames.length - 1)}：\n` +
       `${rows}\n` +
-      KernelTexts.get('viewMediaTool.describe.result.2') +
-      KernelTexts.get('viewMediaTool.describe.result.3') +
+      `帧图片已作为附件随本轮工具结果送入模型（文件名含序号与时间点）；` +
+      `若当前模型不支持图像输入，则只能看到本行文字。请结合每帧的时间点描述发生的过程与变化。` +
       notesText
     );
   }
@@ -269,8 +268,8 @@ export class ViewMediaTool {
     const reason =
       notes.length === 0
         ? RoutingFrameExtractor.explain(probe.kind, probe.container)
-        : notes.join(KernelTexts.get('common.separator.semicolon'));
-    return KernelTexts.get('viewMediaTool.failureText.result.1', { arg0: String(relative), arg1: String(reason) });
+        : notes.join(`；`);
+    return `${String(relative)} 未能抽出任何帧：${String(reason)}`;
   }
 
   /**
@@ -322,7 +321,7 @@ export class ViewMediaTool {
    * @returns 展示文本。
    */
   private static seconds(ms: number | undefined): string {
-    return ms === undefined ? KernelTexts.get('viewMediaTool.seconds.result.1') : `${(ms / 1000).toFixed(3)}s`;
+    return ms === undefined ? `未知` : `${(ms / 1000).toFixed(3)}s`;
   }
 
   /**

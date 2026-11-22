@@ -3,7 +3,6 @@ import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts'
 import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
 import type { WebSearchProvider } from '../../../../contracts/ports/tool/webSearchProvider.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 网络搜索工具选项（注入真实搜索实现，保持无第三方依赖）。 */
 export interface WebSearchToolOptions {
@@ -45,7 +44,7 @@ export class WebSearchTool {
       try {
         const results = await provider.search(query);
         if (results.length === 0) {
-          return { callId: call.id, ok: true, output: KernelTexts.get('webSearchTool.handle.output.1') };
+          return { callId: call.id, ok: true, output: `（没有搜索结果）` };
         }
         return {
           callId: call.id,
@@ -67,7 +66,7 @@ export class WebSearchTool {
     }
     const search = this.options.search;
     if (search === undefined) {
-      return { callId: call.id, ok: false, error: KernelTexts.get('webSearchTool.handle.error.1') };
+      return { callId: call.id, ok: false, error: `未配置搜索服务（构造时注入 search 实现）` };
     }
     try {
       const output = await search(query);

@@ -4,7 +4,6 @@ import { promisify } from 'node:util';
 import { basename, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { cpSync, mkdirSync, promises as fsp, writeFileSync } from 'node:fs';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * WorktreeOps 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
@@ -279,7 +278,7 @@ export class WorktreeOps {
     const body =
       `${changes.patch}\n` +
       (changes.truncated
-        ? KernelTexts.get('worktreeOps.body.text.1')
+        ? `# [omni] patch 因超过上限被截断（上方为前一段），完整改动请查子会话轨迹\n`
         : '');
     writeFileSync(abs, body, 'utf8');
     return {

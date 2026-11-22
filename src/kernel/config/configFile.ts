@@ -34,7 +34,6 @@ export type { InterjectionConfig };
 export type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
 
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 export type { FileConfig };
 
 export type { ModelRouterEntryConfig } from '../../contracts/ports/config/modelRouterEntryConfig.ts';
@@ -116,7 +115,7 @@ export class ConfigFile {
       return DpapiConfig.open(JSON.parse(raw) as FileConfig);
     } catch (error) {
       const reason = ErrorMessage.of(error);
-      throw new ConfigError(KernelTexts.get('configFile.load.error.1', { arg0: String(filePath), arg1: String(reason) }));
+      throw new ConfigError(`配置文件解析失败: ${String(filePath)} —— ${String(reason)}`);
     }
   }
 
@@ -169,7 +168,7 @@ export class ConfigFile {
     // （与 --profile 的口径一致）；向上查找是「尽力而为」，缺失继续是既有语义。
     if (opts.configPath !== undefined && !existsSync(opts.configPath)) {
       throw new ConfigError(
-        KernelTexts.get('configFile.loadLayered.error.2', { arg0: String(opts.configPath) }),
+        `显式指定的配置文件不存在：${String(opts.configPath)}（--config 是明确意图，路径写错必须启动失败，而不是静默跳过）`,
       );
     }
     const profilePath =
@@ -180,7 +179,7 @@ export class ConfigFile {
           profileLoader.find(opts.workspace, opts.profile, opts.userHomedir);
     if (opts.profile !== undefined && profilePath === undefined) {
       throw new ConfigError(
-        KernelTexts.get('configFile.loadLayered.error.1', { arg0: String(opts.profile) }),
+        `未找到 profile "${String(opts.profile)}"（查找 ./profiles/<name>.json 与 ~/.omniharness/profiles/<name>.json）`,
       );
     }
     const profileInWorkspace =
@@ -282,23 +281,23 @@ export class ConfigFile {
       // 与 ConfigFile.load 同一条 BOM 例外（两层入口必须一致，否则「单文件能读、分层读不了」）。
       raw = TextBom.strip(readFileSync(filePath, 'utf8'));
     } catch (err) {
-      throw new ConfigError(KernelTexts.get('configFile.readStrict.error.1', { arg0: String(filePath), arg1: String((err as Error).message) }));
+      throw new ConfigError(`无法读取配置文件 ${String(filePath)}: ${String((err as Error).message)}`);
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(raw);
     } catch (err) {
-      throw new ConfigError(KernelTexts.get('configFile.readStrict.error.2', { arg0: String(filePath), arg1: String((err as Error).message) }));
+      throw new ConfigError(`配置文件 ${String(filePath)} 不是合法 JSON: ${String((err as Error).message)}`);
     }
     if (typeof parsed !== 'object' || parsed === null) {
-      throw new ConfigError(KernelTexts.get('configFile.readStrict.error.3', { arg0: String(filePath) }));
+      throw new ConfigError(`配置文件 ${String(filePath)} 顶层应为对象`);
     }
     const normalized = ConfigError.normalizeConfig(parsed as Record<string, unknown>);
     try {
       return DpapiConfig.open(normalized);
     } catch (error) {
       const reason = ErrorMessage.of(error);
-      throw new ConfigError(KernelTexts.get('configFile.readStrict.error.4', { arg0: String(filePath), arg1: String(reason) }));
+      throw new ConfigError(`配置文件 ${String(filePath)} 凭据解密失败: ${String(reason)}`);
     }
   }
 }

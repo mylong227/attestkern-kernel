@@ -1,6 +1,5 @@
 import type { PluginPermission } from './permission.ts';
 import { OmniError, ErrorCode } from '../../contracts/errors/omniError.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 export class PermissionDeniedError extends OmniError {
   public constructor(
@@ -9,7 +8,7 @@ export class PermissionDeniedError extends OmniError {
   ) {
     super(
       ErrorCode.PERMISSION_DENIED,
-      KernelTexts.get('permissionDeniedError.constructor.text.1', { arg0: String(pluginName), arg1: String(missing.join(', ')) }),
+      `插件 "${String(pluginName)}" 权限未在白名单内，已拒绝: ${String(missing.join(', '))}`,
     );
   }
 }

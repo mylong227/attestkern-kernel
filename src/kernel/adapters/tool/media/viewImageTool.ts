@@ -31,7 +31,6 @@ import { ImageProbe } from '../../../util/imageProbe.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 单张图片的字节上限：5 MiB（base64 后约 6.7 MiB，是常见端点单图上限之内的保守值）。 */
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -93,8 +92,8 @@ export class ViewImageTool {
         callId: call.id,
         ok: false,
         error:
-          KernelTexts.get('viewImageTool.handle.error.1', { arg0: String(relative), arg1: String(root) }) +
-          KernelTexts.get('viewImageTool.handle.error.2'),
+          `路径越界: "${String(relative)}" 不在工作区内。工作区根目录为 ${String(root)}，` +
+          `请改用相对此根目录的路径。`,
       };
     }
     const absolute = resolve(root, relative);
@@ -105,11 +104,7 @@ export class ViewImageTool {
         return {
           callId: call.id,
           ok: false,
-          error: KernelTexts.get('viewImageTool.handle.error.6', {
-            arg0: String(relative),
-            arg1: String(size),
-            arg2: String(MAX_IMAGE_READ_BYTES),
-          }),
+          error: `${String(relative)} 体积 ${String(size)} 字节，超过可读取上限 ${String(MAX_IMAGE_READ_BYTES)} 字节；请先裁剪或转换后再读。`,
         };
       }
     } catch {
@@ -130,7 +125,7 @@ export class ViewImageTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('viewImageTool.handle.error.3', { arg0: String(relative) }),
+        error: `${String(relative)} 不是可识别的图片（仅支持 png/jpg/gif/webp/bmp/svg/ico）`,
       };
     }
     // 缩放通道（可选能力）：有缩放端口且成功 ⇒ 交付收敛后的图（resized 如实告知）；
@@ -150,8 +145,8 @@ export class ViewImageTool {
           callId: call.id,
           ok: false,
           error:
-            KernelTexts.get('viewImageTool.handle.error.4', { arg0: String(relative), arg1: String(bytes.byteLength), arg2: String(MAX_IMAGE_BYTES) }) +
-            KernelTexts.get('viewImageTool.handle.error.5'),
+            `${String(relative)} 体积 ${String(bytes.byteLength)} 字节，超过单张上限 ${String(MAX_IMAGE_BYTES)} 字节。` +
+            `请先裁剪或缩小该图片再读取（当前装配无图像缩放能力，无法自动压缩）。`,
         };
       }
       return ViewImageTool.deliver(call, relative, info.mediaType, info.width, info.height, bytes);
@@ -223,12 +218,12 @@ export class ViewImageTool {
   ): string {
     const original =
       originalWidth === undefined || originalHeight === undefined
-        ? KernelTexts.get('viewImageTool.original.text.1', { arg0: String(originalBytes) })
-        : KernelTexts.get('viewImageTool.original.text.2', { arg0: String(originalWidth), arg1: String(originalHeight), arg2: String(originalBytes) });
+        ? `${String(originalBytes)} 字节`
+        : `${String(originalWidth)}×${String(originalHeight)}、${String(originalBytes)} 字节`;
     return (
-      KernelTexts.get('viewImageTool.shrinkNote.result.1', { arg0: String(original), arg1: String(outcome.width) }) +
-      KernelTexts.get('viewImageTool.shrinkNote.result.2', { arg0: String(outcome.height), arg1: String(outcome.bytes.byteLength) }) +
-      KernelTexts.get('viewImageTool.shrinkNote.result.3', { arg0: String(outcome.mediaType) })
+      ` 注意：原图（${String(original)}）已收敛为 ${String(outcome.width)}×` +
+      `${String(outcome.height)}、${String(outcome.bytes.byteLength)} 字节的 ` +
+      `${String(outcome.mediaType)} 版本交付，细节密度低于原图。`
     );
   }
 
@@ -251,11 +246,11 @@ export class ViewImageTool {
   ): string {
     const size =
       width === undefined || height === undefined
-        ? KernelTexts.get('viewImageTool.size.text.1')
+        ? `尺寸未知`
         : `${String(width)}×${String(height)}`;
     return (
-      KernelTexts.get('viewImageTool.describe.result.1', { arg0: String(relative), arg1: String(mediaType), arg2: String(size), arg3: String(bytes) }) +
-      KernelTexts.get('viewImageTool.describe.result.2')
+      `已读取图片 ${String(relative)}（${String(mediaType)}，${String(size)}，${String(bytes)} 字节）。` +
+      `图片已作为附件随本轮工具结果送入模型；若当前模型不支持图像输入，则只能看到本行说明。`
     );
   }
 
@@ -269,7 +264,7 @@ export class ViewImageTool {
   private static readError(relative: string, error: unknown): string {
     const detail = ErrorMessage.of(error);
     if (/ENOENT|no such file/i.test(detail)) {
-      return KernelTexts.get('viewImageTool.readError.result.1', { arg0: String(relative) });
+      return `${String(relative)} 不存在或不可读（请先确认路径，或用 glob 查找图片文件）`;
     }
     return detail;
   }

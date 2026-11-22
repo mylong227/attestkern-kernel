@@ -20,7 +20,6 @@ import { PatchApplier } from './patchApplier.ts';
 import type { FilePatch } from './patchApplier.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * 应用补丁工具：unified diff 写入工作区文件。
@@ -68,13 +67,13 @@ export class ApplyPatchTool {
    * 给一段 6 行示例，比任何形容词都省一轮调用。
    */
   private static readonly FORMAT_HINT =
-    KernelTexts.get('applyPatchTool.FORMAT_HINT.text.1') +
+    `需要标准 unified diff（必须带 \`+++\` 文件头与 \`@@ -旧起点,旧行数 +新起点,新行数 @@\`）。示例：\n` +
     '--- a/file.txt\n' +
     '+++ b/file.txt\n' +
     '@@ -1,2 +1,2 @@\n' +
-    KernelTexts.get('applyPatchTool.FORMAT_HINT.text.2') +
-    KernelTexts.get('applyPatchTool.FORMAT_HINT.text.3') +
-    KernelTexts.get('applyPatchTool.FORMAT_HINT.text.4');
+    `-旧的一行\n` +
+    `+新的一行\n` +
+    ` 未改动的上下文行`;
 
   /**
    * @param workspaceRoot 工作区根目录（补丁目标必须落在其内，越界即拒绝）。
@@ -107,7 +106,7 @@ export class ApplyPatchTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('applyPatchTool.handle.error.1'),
+        error: `patch 缺少目标文件（请提供 path 参数或 +++ 头）`,
       };
     }
     const root = ToolWorkspaceRoot.of(this.workspaceRoot, context);
@@ -119,7 +118,7 @@ export class ApplyPatchTool {
     const absolutes: string[] = [];
     for (const target of targets) {
       if (!guard.isInside(target)) {
-        return { callId: call.id, ok: false, error: KernelTexts.get('applyPatchTool.handle.error.2', { arg0: String(target) }) };
+        return { callId: call.id, ok: false, error: `路径越界: ${String(target)}` };
       }
       const absolute = resolve(root, target);
       try {
@@ -215,18 +214,18 @@ export class ApplyPatchTool {
         const detail = changed
           .map(
             (target) =>
-              KernelTexts.get('applyPatchTool.detail.text.1_2', { arg0: String(target), arg1: String(TextDiffSummary.of(originals.get(target) ?? '', currents.get(target) ?? '')) }),
+              `${String(target)}：${String(TextDiffSummary.of(originals.get(target) ?? '', currents.get(target) ?? ''))}`,
           )
-          .join(KernelTexts.get('common.separator.semicolon'));
+          .join(`；`);
         return {
           callId: call.id,
           ok: false,
           error:
-            KernelTexts.get('applyPatchTool.applyWithin.error.1', { arg0: String(detail) }) +
-            KernelTexts.get('applyPatchTool.applyWithin.error.2'),
+            `补丁未应用：等待写锁期间目标被其他会话/进程修改（${String(detail)}），且补丁已无法在当前内容上应用。` +
+            `为避免改错位置，本次一个字节都未写入；请 read_file 重读后重发补丁。`,
         };
       }
-      return { callId: call.id, ok: false, error: KernelTexts.get('applyPatchTool.applyWithin.error.3', { arg0: String(result.error) }) };
+      return { callId: call.id, ok: false, error: `补丁应用失败: ${String(result.error)}` };
     }
     return this.writeAll(
       call.id,
@@ -300,7 +299,7 @@ export class ApplyPatchTool {
               target,
               currents.get(target) ?? '',
               owner,
-            ) ?? KernelTexts.get('applyPatchTool.mergeWithBaselines.error.1', { arg0: String(baseResult.error) }),
+            ) ?? `补丁无法应用到会话基线: ${String(baseResult.error)}`,
         };
       }
       return undefined;
@@ -320,7 +319,7 @@ export class ApplyPatchTool {
         if (result.reason === 'too-large') return undefined;
         return {
           ok: false,
-          error: TextMergeConflictMessage.format(output.targetFile, KernelTexts.get('applyPatchTool.mergeWithBaselines.error.2'), result.conflicts),
+          error: TextMergeConflictMessage.format(output.targetFile, `应用补丁`, result.conflicts),
         };
       }
       outputs.push({ targetFile: output.targetFile, content: result.content });
@@ -348,9 +347,9 @@ export class ApplyPatchTool {
   ): string | undefined {
     const baseline = ledger.baselineOf(absolute, owner);
     if (baseline === undefined || !ledger.changedSince(absolute, content, owner)) return undefined;
-    const detail = KernelTexts.get('applyPatchTool.detail.text.1', { arg0: String(FileContentLedger.shortHash(baseline)), arg1: String(FileContentLedger.shortHash(
+    const detail = `你的基线 ${String(FileContentLedger.shortHash(baseline))}，当前 ${String(FileContentLedger.shortHash(
       FileContentLedger.hashOf(content),
-    )) });
+    ))}`;
     return FileContentLedger.conflictMessage(target, detail);
   }
 
@@ -441,13 +440,13 @@ export class ApplyPatchTool {
     try {
       await this.prepare(pending, existing, leases, root);
     } catch (error) {
-      return { callId, ok: false, error: KernelTexts.get('applyPatchTool.writeAll.error.1', { arg0: String(ErrorMessage.of(error)) }) };
+      return { callId, ok: false, error: `补丁未落盘（准备阶段失败）: ${String(ErrorMessage.of(error))}` };
     }
     const written: string[] = [];
     for (const output of pending) {
       const lease = leases.get(resolve(root, output.targetFile));
       if (lease === undefined) {
-        return { callId, ok: false, error: KernelTexts.get('applyPatchTool.writeAll.error.2', { arg0: String(output.targetFile) }) };
+        return { callId, ok: false, error: `补丁目标未持锁: ${String(output.targetFile)}` };
       }
       try {
         await lease.write(output.content);
@@ -466,8 +465,8 @@ export class ApplyPatchTool {
           callId,
           ok: false,
           error:
-            KernelTexts.get('applyPatchTool.writeAll.error.3', { arg0: String(ErrorMessage.of(error)) }) +
-            KernelTexts.get('applyPatchTool.writeAll.error.4', { arg0: String(rolled) }),
+            `补丁落盘失败: ${String(ErrorMessage.of(error))}` +
+            `（已回滚 ${String(rolled)} 个文件，工作区保持补丁前状态）`,
         };
       }
     }
@@ -481,7 +480,7 @@ export class ApplyPatchTool {
         ApplyPatchTool.describe(
           pending.map((output) => output.targetFile),
           unchanged,
-        ) + (merged ? KernelTexts.get('applyPatchTool.writeAll.output.1') : ''),
+        ) + (merged ? `\n［自动合并：目标在等锁期间被其他会话改动，补丁已应用到最新内容］` : ''),
     };
   }
 
@@ -502,7 +501,7 @@ export class ApplyPatchTool {
     for (const output of pending) {
       if (!existing.has(output.targetFile)) continue;
       const lease = leases.get(resolve(root, output.targetFile));
-      if (lease === undefined) throw new Error(KernelTexts.get('applyPatchTool.prepare.error.1', { arg0: String(output.targetFile) }));
+      if (lease === undefined) throw new Error(`补丁目标未持锁: ${String(output.targetFile)}`);
       await lease.backup();
     }
   }
@@ -531,7 +530,7 @@ export class ApplyPatchTool {
       const absolute = resolve(root, target);
       const lease = leases.get(absolute);
       try {
-        if (lease === undefined) throw new Error(KernelTexts.get('applyPatchTool.rollback.error.1', { arg0: String(target) }));
+        if (lease === undefined) throw new Error(`补丁目标未持锁: ${String(target)}`);
         if (existing.has(target)) {
           await lease.write(originals.get(target) ?? '');
         } else {
@@ -564,14 +563,14 @@ export class ApplyPatchTool {
   private static describe(changed: readonly string[], unchanged: readonly string[]): string {
     if (changed.length === 0) {
       return (
-        KernelTexts.get('applyPatchTool.describe.result.1', { arg0: String(unchanged.join(', ')) }) +
-        KernelTexts.get('applyPatchTool.describe.result.2')
+        `补丁已解析，但**未改变任何文件**（${String(unchanged.join(', '))}）：hunk 可能只含上下文行，` +
+        `或改动已存在。请核对补丁内容后重发。`
       );
     }
-    const head = KernelTexts.get('applyPatchTool.head.text.1', { arg0: String(changed.length), arg1: String(changed.join(', ')) });
+    const head = `补丁已应用，变更 ${String(changed.length)} 个文件: ${String(changed.join(', '))}`;
     return unchanged.length === 0
       ? head
-      : KernelTexts.get('applyPatchTool.describe.result.3', { arg0: String(head), arg1: String(unchanged.length), arg2: String(unchanged.join(', ')) });
+      : `${String(head)}；另有 ${String(unchanged.length)} 个文件无变化（${String(unchanged.join(', '))}）`;
   }
 
   /**
@@ -596,7 +595,7 @@ export class ApplyPatchTool {
       if (ApplyPatchTool.isMissing(error)) {
         return { content: '', existed: false };
       }
-      throw new Error(KernelTexts.get('applyPatchTool.readExisting.error.1', { arg0: String(target), arg1: String(ErrorMessage.of(error)) }));
+      throw new Error(`读取 ${String(target)} 失败: ${String(ErrorMessage.of(error))}`);
     }
   }
 

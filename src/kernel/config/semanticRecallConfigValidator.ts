@@ -12,7 +12,6 @@ import { fileURLToPath } from 'node:url';
 import type { FileConfig } from './configFile.ts';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 出厂缺省（defaults/kernel/semantic-recall.json 的形状）。 */
 interface FactoryDefaults {
@@ -23,11 +22,11 @@ interface FactoryDefaults {
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/semantic-recall.json', import.meta.url));
   if (!existsSync(file)) {
-    throw new Error(KernelTexts.get('semanticRecallConfigValidator.factory.error.1'));
+    throw new Error(`defaults/kernel/semantic-recall.json 缺失（安全默认档不允许静默降级）`);
   }
   const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
   if (raw.mode !== 'off' && raw.mode !== 'on') {
-    throw new Error(KernelTexts.get('semanticRecallConfigValidator.factory.error.2'));
+    throw new Error(`defaults/kernel/semantic-recall.json 形状非法（需要 mode: 'off' | 'on'）`);
   }
   return raw as FactoryDefaults;
 })();

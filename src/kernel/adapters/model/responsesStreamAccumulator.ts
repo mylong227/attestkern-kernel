@@ -1,6 +1,5 @@
 import type { StreamCallbacks } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import type { SseEvent } from './sseParser.ts';
 import { SseFrames } from './sseFrames.ts';
@@ -196,7 +195,7 @@ export class ResponsesStreamAccumulator {
     const record = ResponsesStreamAccumulator.recordOf(parsed);
     if (record === undefined) {
       throw new ModelCallError(
-        KernelTexts.get('responsesModel.parseFrame.error.1', { arg0: String(data.slice(0, 200)) }),
+        `Responses 流帧不是 JSON 对象：${String(data.slice(0, 200))}`,
         { retryable: false },
       );
     }

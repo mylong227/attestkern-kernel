@@ -30,7 +30,6 @@ import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { AbMetrics, type AbRun, type AbSummary } from './abMetrics.ts';
 import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCommandRunner.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 一个长任务定义（对应 `scripts/eval/long-tasks/tasks/<id>.json`）。 */
 export interface LongTaskSpec {
@@ -202,7 +201,7 @@ export class LongTaskCatalog {
    */
   public static validate(raw: unknown): LongTaskValidation {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return { ok: false, errors: [KernelTexts.get('longTaskCatalog.validate.text.1')], spec: undefined };
+      return { ok: false, errors: [`任务必须是 JSON 对象`], spec: undefined };
     }
     const record = raw as Record<string, unknown>;
     const errors: string[] = [];
@@ -214,25 +213,25 @@ export class LongTaskCatalog {
     const timeoutMs = record['timeoutMs'];
     const maxTokens = record['maxTokens'];
     if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
-      errors.push(KernelTexts.get('longTaskCatalog.validate.text.2'));
+      errors.push(`id 必须是 ^[a-z0-9][a-z0-9-]{0,63}$ 的字符串`);
     }
-    if (typeof prompt !== 'string' || prompt.trim() === '') errors.push(KernelTexts.get('longTaskCatalog.validate.text.3'));
+    if (typeof prompt !== 'string' || prompt.trim() === '') errors.push(`prompt 必须是非空字符串`);
     if (typeof repo !== 'string' || !ID_PATTERN.test(repo)) {
-      errors.push(KernelTexts.get('longTaskCatalog.validate.text.4'));
+      errors.push(`repo 必须是 fixture 目录名（^[a-z0-9][a-z0-9-]{0,63}$）`);
     }
     if (typeof verifyCommand !== 'string' || verifyCommand.trim() === '') {
-      errors.push(KernelTexts.get('longTaskCatalog.validate.text.5'));
+      errors.push(`verifyCommand 必须是非空字符串（没有机械验收不算成功）`);
     }
     const files = LongTaskCatalog.expectedFilesOf(expectedFiles, errors);
     if (typeof timeoutMs !== 'number' || !Number.isInteger(timeoutMs)) {
-      errors.push(KernelTexts.get('longTaskCatalog.validate.text.6'));
+      errors.push(`timeoutMs 必须是整数毫秒`);
     } else if (timeoutMs < MIN_TIMEOUT_MS || timeoutMs > MAX_TIMEOUT_MS) {
-      errors.push(KernelTexts.get('longTaskCatalog.validate.text.7', { arg0: String(MIN_TIMEOUT_MS), arg1: String(MAX_TIMEOUT_MS) }));
+      errors.push(`timeoutMs 必须在 ${String(MIN_TIMEOUT_MS)}..${String(MAX_TIMEOUT_MS)} 之间`);
     }
     if (typeof maxTokens !== 'number' || !Number.isInteger(maxTokens)) {
-      errors.push(KernelTexts.get('longTaskCatalog.validate.text.8'));
+      errors.push(`maxTokens 必须是整数`);
     } else if (maxTokens < MIN_MAX_TOKENS || maxTokens > MAX_MAX_TOKENS) {
-      errors.push(KernelTexts.get('longTaskCatalog.validate.text.9', { arg0: String(MIN_MAX_TOKENS), arg1: String(MAX_MAX_TOKENS) }));
+      errors.push(`maxTokens 必须在 ${String(MIN_MAX_TOKENS)}..${String(MAX_MAX_TOKENS)} 之间`);
     }
     if (errors.length > 0) {
       return { ok: false, errors, spec: undefined };
@@ -260,13 +259,13 @@ export class LongTaskCatalog {
   public static load(tasksDir: string): readonly LongTaskSpec[] {
     const dir = resolve(tasksDir, 'tasks');
     if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-      throw new Error(KernelTexts.get('longTaskCatalog.load.error.1', { arg0: String(dir) }));
+      throw new Error(`任务目录不存在：${String(dir)}`);
     }
     const files = readdirSync(dir)
       .filter((name) => name.endsWith('.json'))
       .sort();
     if (files.length === 0) {
-      throw new Error(KernelTexts.get('longTaskCatalog.load.error.2', { arg0: String(dir) }));
+      throw new Error(`任务目录没有 JSON：${String(dir)}`);
     }
     const specs: LongTaskSpec[] = [];
     const errors: string[] = [];
@@ -276,7 +275,7 @@ export class LongTaskCatalog {
       try {
         parsed = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/u, ''));
       } catch (error) {
-        errors.push(KernelTexts.get('longTaskCatalog.load.text.1', { arg0: String(name), arg1: String(error instanceof Error ? error.message : KernelTexts.get('longTaskCatalog.load.text.1_2')) }));
+        errors.push(`${String(name)}: JSON 解析失败（${String(error instanceof Error ? error.message : `未知`)}）`);
         continue;
       }
       const result = LongTaskCatalog.validate(parsed);
@@ -288,11 +287,11 @@ export class LongTaskCatalog {
     }
     const seen = new Set<string>();
     for (const spec of specs) {
-      if (seen.has(spec.id)) errors.push(KernelTexts.get('longTaskCatalog.load.text.2', { arg0: String(spec.id) }));
+      if (seen.has(spec.id)) errors.push(`重复任务 id：${String(spec.id)}`);
       seen.add(spec.id);
     }
     if (errors.length > 0) {
-      throw new Error(KernelTexts.get('longTaskCatalog.load.error.3', { arg0: String(errors.length), arg1: String(errors.join('\n')) }));
+      throw new Error(`任务清单非法（${String(errors.length)} 项）：\n${String(errors.join('\n'))}`);
     }
     return specs;
   }
@@ -310,7 +309,7 @@ export class LongTaskCatalog {
     if (only === undefined || only.length === 0) return specs;
     const known = new Set(specs.map((spec) => spec.id));
     const unknown = only.filter((id) => !known.has(id));
-    if (unknown.length > 0) throw new Error(KernelTexts.get('longTaskCatalog.filter.error.1', { arg0: String(unknown.join(', ')) }));
+    if (unknown.length > 0) throw new Error(`--only 含未知任务 id：${String(unknown.join(', '))}`);
     const keep = new Set(only);
     return specs.filter((spec) => keep.has(spec.id));
   }
@@ -323,7 +322,7 @@ export class LongTaskCatalog {
    */
   private static expectedFilesOf(raw: unknown, errors: string[]): readonly string[] {
     if (!Array.isArray(raw)) {
-      errors.push(KernelTexts.get('longTaskCatalog.expectedFilesOf.text.1'));
+      errors.push(`expectedFiles 必须是非空数组`);
       return [];
     }
     // 空数组 = 纯代码修复任务（交付物由 verifyCommand 判定，没有可推导的产物文件）。
@@ -333,7 +332,7 @@ export class LongTaskCatalog {
     const out: string[] = [];
     for (const item of raw) {
       if (typeof item !== 'string' || item.trim() === '') {
-        errors.push(KernelTexts.get('longTaskCatalog.expectedFilesOf.text.2'));
+        errors.push(`expectedFiles 的每一项必须是非空字符串`);
         continue;
       }
       const path = item.trim().replace(/\\/gu, '/');
@@ -343,7 +342,7 @@ export class LongTaskCatalog {
         /^[A-Za-z]:/u.test(path) ||
         segments.some((segment) => segment === '..' || segment === '')
       ) {
-        errors.push(KernelTexts.get('longTaskCatalog.expectedFilesOf.text.3', { arg0: String(item) }));
+        errors.push(`expectedFiles 含越界/绝对路径：${String(item)}`);
         continue;
       }
       if (!out.includes(path)) out.push(path);
@@ -483,7 +482,7 @@ export class LongTaskSandbox {
   public static materialize(options: LongTaskSandboxOptions): LongTaskSandbox {
     const fixture = join(options.fixturesRoot, options.spec.repo);
     if (!existsSync(fixture) || !statSync(fixture).isDirectory()) {
-      throw new Error(KernelTexts.get('longTaskCatalog.materialize.error.1', { arg0: String(fixture) }));
+      throw new Error(`fixture 不存在：${String(fixture)}`);
     }
     mkdirSync(options.rootDir, { recursive: true });
     const dir = mkdtempSync(join(options.rootDir, `${options.spec.id}-`));
@@ -510,7 +509,7 @@ export class LongTaskSandbox {
       });
       if (result.status !== 0) {
         const detail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
-        throw new Error(KernelTexts.get('longTaskCatalog.run.error.1', { arg0: String(args.join(' ')), arg1: String(detail) }));
+        throw new Error(`git ${String(args.join(' '))} 失败（隔离仓库没建起来）：${String(detail)}`);
       }
     };
     run(['init', '-q']);
@@ -632,7 +631,7 @@ export class LongTaskRunPlan {
       const value = (): string => {
         if (inline !== undefined) return inline;
         const next = argv[i + 1];
-        if (next === undefined) throw new Error(KernelTexts.get('longTaskCatalog.value.error.1', { arg0: String(flag) }));
+        if (next === undefined) throw new Error(`${String(flag)} 需要取值`);
         i += 1;
         return next;
       };
@@ -649,14 +648,14 @@ export class LongTaskRunPlan {
         only = value()
           .split(',')
           .map((part) => part.trim());
-      else throw new Error(KernelTexts.get('longTaskCatalog.parseArgs.error.1', { arg0: String(token) }));
+      else throw new Error(`未知参数：${String(token)}`);
     }
-    if (!Number.isInteger(k) || k < 1) throw new Error(KernelTexts.get('longTaskCatalog.parseArgs.error.2'));
+    if (!Number.isInteger(k) || k < 1) throw new Error(`--k 必须是正整数`);
     if (!Number.isFinite(timeoutScale) || timeoutScale <= 0 || timeoutScale > 10) {
-      throw new Error(KernelTexts.get('longTaskCatalog.parseArgs.error.3'));
+      throw new Error(`--timeout-scale 必须是 (0, 10] 内的数`);
     }
     if (only !== undefined && (only.length === 0 || only.some((id) => id === ''))) {
-      throw new Error(KernelTexts.get('longTaskCatalog.parseArgs.error.4'));
+      throw new Error(`--only 必须是非空 id 列表`);
     }
     return {
       k,
@@ -680,7 +679,7 @@ export class LongTaskRunPlan {
   public static skipReason(env: NodeJS.ProcessEnv = process.env): string | undefined {
     const key = env['OMNIHARNESS_API_KEY'];
     if (typeof key === 'string' && key.trim() !== '') return undefined;
-    return KernelTexts.get('longTaskCatalog.skipReason.result.1');
+    return `OMNIHARNESS_API_KEY 未设置（显式 skipped，不用 mock 冒充真实长任务跑分）`;
   }
 
   /**
@@ -767,7 +766,7 @@ export class LongTaskSelfCheck {
     const solution = join(tasksDir, 'solutions', `${spec.id}.js`);
     const readme = join(tasksDir, 'solutions', `${spec.id}.README.md`);
     if (!existsSync(solution) || !existsSync(readme)) {
-      return { id: spec.id, ok: false, detail: KernelTexts.get('longTaskCatalog.checkOne.detail.1') };
+      return { id: spec.id, ok: false, detail: `缺少参考解/参考 README（无法自检）` };
     }
     try {
       const sandbox = LongTaskSandbox.materialize({
@@ -785,14 +784,14 @@ export class LongTaskSelfCheck {
         return {
           id: spec.id,
           ok: false,
-          detail: KernelTexts.get('longTaskCatalog.checkOne.detail.2', { arg0: String(verify.exitCode), arg1: String(verify.output.slice(-400)) }),
+          detail: `参考解未通过验证器（exit=${String(verify.exitCode)}）：${String(verify.output.slice(-400))}`,
         };
       }
       const missing = spec.expectedFiles.filter((file) => !existsSync(join(sandbox.dir, file)));
       return {
         id: spec.id,
         ok: missing.length === 0,
-        detail: missing.length === 0 ? 'ok' : KernelTexts.get('longTaskCatalog.checkOne.detail.3', { arg0: String(missing.join(', ')) }),
+        detail: missing.length === 0 ? 'ok' : `缺少文件：${String(missing.join(', '))}`,
       };
     } catch (error) {
       return {

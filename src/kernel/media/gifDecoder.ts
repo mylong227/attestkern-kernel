@@ -20,7 +20,6 @@ import type {
   GifFrameTiming,
   GifImageSpec,
 } from './gifTypes.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 块标记：扩展块。 */
 const MARKER_EXTENSION = 0x21;
@@ -105,16 +104,16 @@ export class GifDecoder {
     this.options = options;
     const signature = this.reader.readString(6);
     if (signature !== 'GIF87a' && signature !== 'GIF89a') {
-      throw new MediaFormatError(KernelTexts.get('gifDecoder.constructor.error.1', { arg0: String(signature) }));
+      throw new MediaFormatError(`不是 GIF 文件：文件头为 "${String(signature)}"`);
     }
     const width = this.reader.readUInt16LE();
     const height = this.reader.readUInt16LE();
     if (width === 0 || height === 0) {
-      throw new MediaFormatError(KernelTexts.get('gifDecoder.constructor.error.2', { arg0: String(width), arg1: String(height) }));
+      throw new MediaFormatError(`GIF 逻辑屏尺寸非法: ${String(width)}×${String(height)}`);
     }
     if (width * height > GifLimits.MAX_CANVAS_PIXELS) {
       throw new MediaFormatError(
-        KernelTexts.get('gifDecoder.constructor.error.3', { arg0: String(width), arg1: String(height), arg2: String(GifLimits.MAX_CANVAS_PIXELS) }),
+        `GIF 逻辑屏过大: ${String(width)}×${String(height)}（上限 ${String(GifLimits.MAX_CANVAS_PIXELS)} 像素）`,
       );
     }
     const packed = this.reader.readUInt8();
@@ -216,9 +215,9 @@ export class GifDecoder {
       return this.readImageBlock();
     }
     throw new MediaFormatError(
-      KernelTexts.get('gifDecoder.readBlock.error.1', { arg0: String(this.reader.position - 1), arg1: String(marker
+      `GIF 块结构损坏：偏移 ${String(this.reader.position - 1)} 处出现未知标记 0x${String(marker
         .toString(16)
-        .padStart(2, '0')) }),
+        .padStart(2, '0'))}`,
       this.reader.position - 1,
     );
   }
@@ -297,11 +296,11 @@ export class GifDecoder {
     const width = this.reader.readUInt16LE();
     const height = this.reader.readUInt16LE();
     if (width === 0 || height === 0) {
-      throw new MediaFormatError(KernelTexts.get('gifDecoder.readImageBlock.error.1', { arg0: String(width), arg1: String(height) }));
+      throw new MediaFormatError(`GIF 帧尺寸非法: ${String(width)}×${String(height)}`);
     }
     if (width * height > GifLimits.MAX_FRAME_PIXELS) {
       throw new GifLimitExceededError(
-        KernelTexts.get('gifDecoder.readImageBlock.error.2', { arg0: String(width), arg1: String(height), arg2: String(GifLimits.MAX_FRAME_PIXELS) }),
+        `GIF 帧过大: ${String(width)}×${String(height)}（上限 ${String(GifLimits.MAX_FRAME_PIXELS)} 像素）`,
       );
     }
     const packed = this.reader.readUInt8();
@@ -363,7 +362,7 @@ export class GifDecoder {
     }
     const table = raw.localColorTable ?? this.globalColorTable;
     if (table === undefined) {
-      throw new MediaFormatError(KernelTexts.get('gifDecoder.composite.error.1'));
+      throw new MediaFormatError(`GIF 帧既无局部颜色表也无全局颜色表，无法还原像素`);
     }
     this.compositor.draw(spec, table, decoded.indices);
     const frame: GifDecodedFrame = {

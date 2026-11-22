@@ -23,7 +23,6 @@ import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxP
 import type { CorePorts } from '../../contracts/ports/config/corePorts.ts';
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
 import type { CalibratedAutonomyPort } from '../../contracts/ports/security/calibrationFeed.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
 import { CalibratedApprovalPort } from '../core/loop/stepCalibratedApproval.ts';
 import { AutonomyCalibrator } from '../security/autonomyCalibrator.ts';
@@ -82,10 +81,7 @@ export class CorePortsAssembler {
     const previewBytes = partial.spillPreviewBytes ?? DEFAULT_SPILL_PREVIEW_BYTES;
     if (previewBytes > SPILL_PREVIEW_BYTES_CEILING) {
       throw new ConfigError(
-        KernelTexts.get('corePortsAssembler.spillPreviewCeiling.error.1', {
-          arg0: String(previewBytes),
-          arg1: String(SPILL_PREVIEW_BYTES_CEILING),
-        }),
+        `spillPreviewBytes=${String(previewBytes)} 超过装配上限 ${String(SPILL_PREVIEW_BYTES_CEILING)}（= 构建期 trim 阈值 24,000 字符）：超限时外溢预览会被构建期二次裁剪，破坏「同一内容不重复处理」口径——请调低 spillPreviewBytes`,
       );
     }
     const spill = configBuilder.buildSpill(partial);
@@ -182,17 +178,17 @@ export class CorePortsAssembler {
     }
     if (process.env['OMNI_SANDBOX_STRICT'] === '1') {
       throw new ConfigError(
-        KernelTexts.get('corePortsAssembler.probeDefaultSandbox.error.1') +
+        `OMNI_SANDBOX_STRICT=1 但本机探测不到可用 OS 级隔离` +
           (platform === 'linux'
-            ? KernelTexts.get('corePortsAssembler.probeDefaultSandbox.error.2')
+            ? `（Landlock 不可用）`
             : platform === 'darwin'
-              ? KernelTexts.get('corePortsAssembler.probeDefaultSandbox.error.3')
-              : KernelTexts.get('corePortsAssembler.probeDefaultSandbox.error.4')) +
-          KernelTexts.get('corePortsAssembler.probeDefaultSandbox.error.5'),
+              ? `（sandbox-exec 不可用）`
+              : `（omni-cli 内核不在位）`) +
+          `——fail-closed：显式注入 SandboxPort 或关闭 strict 后再启动`,
       );
     }
     log.warn('sandbox.default.fallback_policy', {
-      note: KernelTexts.get('corePortsAssembler.probeDefaultSandbox.note.1'),
+      note: `未注入 sandbox 且无 OS 级隔离：落到 PolicySandbox（危险命令黑名单 + 工作区白名单）——这是策略层，不是隔离；未列举的命令会被放行。要真隔离请注入 LinuxLandlockSandbox / WindowsNativeSandbox / ContainerSandbox。`,
     });
     return new PolicySandbox({ workspaceRoot });
   }

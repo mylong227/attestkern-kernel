@@ -33,7 +33,7 @@ import { WorkbenchHub } from './workbenchHub.ts';
 import { SessionProjector, type ProjectSessionLabels } from './projectSession.ts';
 import { Shape } from '../util/shapeGuard.ts';
 import { log } from '../util/logger.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
+
 
 /** 服务器选项。 */
 export interface WorkbenchServerOptions {
@@ -148,7 +148,7 @@ export class WorkbenchServer {
       this.http.listen(port, this.host, () => {
         const address = this.http.address();
         if (address === null || typeof address === 'string') {
-          reject(new Error(KernelTexts.get('workbenchServer.listen.result.1')));
+          reject(new Error(`工作台服务器监听地址异常`));
           return;
         }
         resolve({
@@ -227,7 +227,7 @@ export class WorkbenchServer {
     try {
       url = new URL(request.url ?? '/', 'http://localhost');
     } catch {
-      this.json(response, 400, { error: KernelTexts.get('workbenchServer.handle.error.1') });
+      this.json(response, 400, { error: `非法请求 URL` });
       return;
     }
     const path = url.pathname;
@@ -242,7 +242,7 @@ export class WorkbenchServer {
         return;
       }
       if (!this.guard.verify(request)) {
-        this.json(response, 401, { error: KernelTexts.get('workbenchServer.handle.error.2') });
+        this.json(response, 401, { error: `未授权（Bearer / ?token= / cookie）` });
         return;
       }
       if (request.method === 'GET' && path === '/api/sessions') {
@@ -255,7 +255,7 @@ export class WorkbenchServer {
         try {
           sessionId = decodeURIComponent(sessionMatch[1] ?? '');
         } catch {
-          throw new HttpError(400, KernelTexts.get('workbenchServer.handle.error.3'));
+          throw new HttpError(400, `会话 id 不是合法的 URL 编码`);
         }
         const sub = sessionMatch[3];
         if (sub === undefined && request.method === 'GET') {
@@ -291,15 +291,15 @@ export class WorkbenchServer {
         if (sub === 'answers' && request.method === 'POST') {
           const body = await WorkbenchServer.readJson(request);
           if (!Shape.isObject(body) || !Array.isArray(body['answers'])) {
-            throw new HttpError(400, KernelTexts.get('workbenchServer.handle.error.4'));
+            throw new HttpError(400, `body 必须是 {answers: AskAnswer[]}`);
           }
           const answers = body['answers'];
           if (!answers.every((answer) => WorkbenchServer.isAskAnswer(answer))) {
-            throw new HttpError(400, KernelTexts.get('workbenchServer.handle.error.5'));
+            throw new HttpError(400, `answers 的每一项必须是 {id, selected[], custom?}`);
           }
           const pending = this.hub.pendingAsk(sessionId);
           if (pending === undefined) {
-            this.json(response, 409, { error: KernelTexts.get('workbenchServer.handle.error.6') });
+            this.json(response, 409, { error: `该会话没有挂起提问` });
             return;
           }
           // 回答必须**恰好**覆盖当前挂起问题：错位/过期/重复一律 409（文档承诺，且防把旧答案喂给模型）。
@@ -310,22 +310,22 @@ export class WorkbenchServer {
             new Set(given).size === given.length &&
             given.every((id) => expected.has(id));
           if (!exact) {
-            throw new HttpError(409, KernelTexts.get('workbenchServer.handle.error.7'));
+            throw new HttpError(409, `回答与当前挂起提问不匹配（错位 / 过期 / 重复）`);
           }
           if (!this.hub.answer(sessionId, answers)) {
-            this.json(response, 409, { error: KernelTexts.get('workbenchServer.handle.error.8') });
+            this.json(response, 409, { error: `该会话没有挂起提问` });
             return;
           }
           this.json(response, 200, { ok: true });
           return;
         }
         // 路径命中但方法不对：405（而不是误导性的 404）。
-        throw new HttpError(405, KernelTexts.get('workbenchServer.handle.error.9', { arg0: String(request.method), arg1: String(path) }));
+        throw new HttpError(405, `${String(request.method)} 不适用于 ${String(path)}`);
       }
       if (request.method === 'POST' && path === '/api/audit/verify') {
         const body = await WorkbenchServer.readJson(request);
         if (!Shape.isObject(body) || !WorkbenchServer.isAuditPack(body['pack'])) {
-          throw new HttpError(400, KernelTexts.get('workbenchServer.handle.error.10'));
+          throw new HttpError(400, `body 必须是 {pack, trustStore?}（pack.receipts 必须是数组）`);
         }
         const verdict: AuditPackVerdict = AuditPacks.verify(
           body['pack'],
@@ -334,7 +334,7 @@ export class WorkbenchServer {
         this.json(response, 200, verdict);
         return;
       }
-      this.json(response, 404, { error: KernelTexts.get('workbenchServer.handle.error.11', { arg0: String(path) }) });
+      this.json(response, 404, { error: `未知端点 ${String(path)}` });
     } catch (error) {
       const status = error instanceof HttpError ? error.status : 500;
       const message = ErrorMessage.of(error);
@@ -477,14 +477,14 @@ export class WorkbenchServer {
     response.end(JSON.stringify(body));
   }
 
-  /** 投影层 UI 标签（服务端从 KernelTexts 取，浏览器 bundle 不内置文案）。 */
+  /** 投影层 UI 标签（服务端内联；浏览器 bundle 不内置文案）。 */
   private static projectionLabels(): ProjectSessionLabels {
     return {
-      unknownTool: KernelTexts.get('workbenchServer.projection.unknownTool'),
-      modelQuestion: KernelTexts.get('workbenchServer.projection.modelQuestion'),
-      rollbackDefault: KernelTexts.get('workbenchServer.projection.rollbackDefault'),
-      rollbackFailed: KernelTexts.get('workbenchServer.projection.rollbackFailed'),
-      rollbackSucceeded: KernelTexts.get('workbenchServer.projection.rollbackSucceeded'),
+      unknownTool: `(未知工具)`,
+      modelQuestion: `[模型提问] 详见挂起提问或后续工具结果`,
+      rollbackDefault: `会话已回滚`,
+      rollbackFailed: `回滚失败`,
+      rollbackSucceeded: `回滚成功`,
     };
   }
 
@@ -498,7 +498,7 @@ export class WorkbenchServer {
       if (total > BODY_LIMIT_BYTES) {
         // drain 余下数据再回 413：destroy 会连响应一起带走，客户端只见 socket error。
         request.resume();
-        throw new HttpError(413, KernelTexts.get('workbenchServer.readJson.error.1', { arg0: String(BODY_LIMIT_BYTES) }));
+        throw new HttpError(413, `请求体超过 ${String(BODY_LIMIT_BYTES)} 字节上限`);
       }
       chunks.push(buf);
     }
@@ -507,7 +507,7 @@ export class WorkbenchServer {
     try {
       return JSON.parse(text) as unknown;
     } catch {
-      throw new HttpError(400, KernelTexts.get('workbenchServer.readJson.error.2'));
+      throw new HttpError(400, `body 不是合法 JSON`);
     }
   }
 

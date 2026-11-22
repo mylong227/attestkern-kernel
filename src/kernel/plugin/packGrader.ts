@@ -30,7 +30,6 @@
 import { log } from '../util/logger.ts';
 import { PackStaticScanner } from './packStaticScanner.ts';
 import type { PackCapability, PackFinding, PackScanReport } from './packStaticScanner.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 评级拒因的**可机读码**（§12.1-4）。 */
 export type PackGradeCode =
@@ -147,15 +146,15 @@ export class PackGrader {
       // 一个包可以同时"验不动"且"未声明能力"，两个事实都该如实出现
       // （否则运维会以为只差一件事，改完声明却发现还是 C）。
       const label =
-        input.sandbox.minimalAuthority === true ? KernelTexts.get('packGrader.label.text.1') : KernelTexts.get('packGrader.label.text.2');
-      reasons.push(KernelTexts.get('packGrader.grade.text.1_2', { arg0: String(label), arg1: String(input.sandbox.reason ?? KernelTexts.get('packGrader.grade.text.1')) }));
+        input.sandbox.minimalAuthority === true ? `动态验证不完整（最小权限模式）` : `沙箱未跑通`;
+      reasons.push(`${String(label)}：${String(input.sandbox.reason ?? `未提供沙箱结论`)}`);
     }
     if (undeclared.length > 0) {
-      reasons.push(KernelTexts.get('packGrader.grade.text.2', { arg0: String(undeclared.join(', ')) }));
+      reasons.push(`存在未声明能力：${String(undeclared.join(', '))}（声明与实做不一致）`);
     }
     if (critical.length > 0) {
       reasons.push(
-        KernelTexts.get('packGrader.grade.text.3', { arg0: String([...new Set(critical.map((f) => f.capability))].join(', ')) }),
+        `存在致命能力证据：${String([...new Set(critical.map((f) => f.capability))].join(', '))}（静态扫描不可覆盖其行为）`,
       );
     }
 
@@ -178,7 +177,7 @@ export class PackGrader {
       if (high.length > 0) {
         codes.push('declared-high-risk');
         reasons.push(
-          KernelTexts.get('packGrader.grade.text.4', { arg0: String([...new Set(high.map((f) => f.capability))].join(', ')) }),
+          `已声明的高危能力：${String([...new Set(high.map((f) => f.capability))].join(', '))}（需声明授权，默认受限运行）`,
         );
       }
       return PackGrader.finish('B', true, evidence, reasons, codes, input.observer);
@@ -186,11 +185,11 @@ export class PackGrader {
     // A：扫不到高危 + 沙箱跑通 + 声明一致（三条缺一不可）。
     reasons.push(
       scan.findings.length === 0
-        ? KernelTexts.get('packGrader.grade.text.5')
-        : KernelTexts.get('packGrader.grade.text.6', { arg0: String([...new Set(scan.findings.map((f) => f.capability))].join(', ')) }),
+        ? `未扫出危险能力证据，沙箱跑通，声明与实做一致`
+        : `仅有中危证据（${String([...new Set(scan.findings.map((f) => f.capability))].join(', '))}），沙箱跑通，声明与实做一致`,
     );
     if (declaredUnused.length > 0) {
-      reasons.push(KernelTexts.get('packGrader.grade.text.7', { arg0: String(declaredUnused.join(', ')) }));
+      reasons.push(`声明了但未扫到（保守声明，不影响评级）：${String(declaredUnused.join(', '))}`);
     }
     return PackGrader.finish('A', true, evidence, reasons, ['clean'], input.observer);
   }

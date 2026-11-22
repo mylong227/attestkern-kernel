@@ -1,5 +1,5 @@
 
-import { KernelTexts } from './kernelTexts.ts';/**
+/**
  * 会话摘要（`sessions.list` 需要的轻量字段）与**纯事件遍历构建器**。
  *
  * ## 为什么单独成模块
@@ -112,7 +112,7 @@ export class SessionSummaryBuilder {
       if (typeof callId === 'string' && callId.startsWith('mock_call_')) this.mock = true;
     } else if (event.type === 'assistant') {
       const content = payload?.['content'];
-      if (typeof content === 'string' && content.includes(KernelTexts.get('sessionSummaryBuilder.add.text.1'))) {
+      if (typeof content === 'string' && content.includes(`模拟模型适配器输出`)) {
         this.mock = true;
       }
     } else if (event.type === 'model' && this.model === undefined) {

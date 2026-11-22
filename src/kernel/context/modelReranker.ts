@@ -2,7 +2,6 @@ import type { RerankPort, RerankRequest } from '../../contracts/ports/context/re
 import type { RetrievalHit } from '../../contracts/ports/retrieval/retrievalHit.ts';
 import type { ModelPort } from '../../contracts/ports/model/modelPort.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { log } from '../util/logger.ts';
 
 /** 精排输入的候选文本上限（每条；超长截断——精排只需相关性信号，不需全文）。 */
@@ -60,7 +59,7 @@ export class ModelReranker implements RerankPort {
       return order.map((index) => request.hits[index]).filter((hit) => hit !== undefined);
     } catch (error) {
       log.warn('context.rerank.fail', {
-        reason: KernelTexts.get('modelReranker.rerank.warn.1'),
+        reason: `模型精排失败，回退原序（fail-closed，检索不受影响）`,
         detail: error instanceof Error ? error.message : String(error),
       });
       return request.hits;

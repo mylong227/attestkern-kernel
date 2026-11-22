@@ -1,5 +1,4 @@
 import type { McpContentBlock } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * MCP 内容块的**归一化**（G10/T3，2026-10-03 第十五轮）。
@@ -40,30 +39,30 @@ export class McpContentBlocks {
       readonly resource?: unknown;
     };
     const type = typeof rich.type === 'string' ? rich.type : '';
-    const mime = typeof rich.mimeType === 'string' ? rich.mimeType : KernelTexts.get('mcpContentBlocks.mime.text.1');
+    const mime = typeof rich.mimeType === 'string' ? rich.mimeType : `未知类型`;
     switch (type) {
       case 'image':
       case 'audio': {
         const bytes =
           typeof rich.data === 'string'
-            ? KernelTexts.get('mcpContentBlocks.bytes.text.1', { arg0: String(Math.ceil(rich.data.length / 4) * 3) })
-            : KernelTexts.get('mcpContentBlocks.bytes.text.2');
-        const label = type === 'image' ? KernelTexts.get('mcpContentBlocks.label.text.1') : KernelTexts.get('mcpContentBlocks.label.text.2');
+            ? `${String(Math.ceil(rich.data.length / 4) * 3)} 字节 base64`
+            : `无内联数据`;
+        const label = type === 'image' ? `图片` : `音频`;
         return {
           type,
-          text: KernelTexts.get('mcpContentBlocks.normalize.text.1', { arg0: String(label), arg1: String(mime), arg2: String(bytes) }),
+          text: `[${String(label)}：${String(mime)}，${String(bytes)}（本仓工具结果通道只承载文本，原始块已保留）]`,
           raw: entry,
         };
       }
       case 'resource_link': {
-        const uri = typeof rich.uri === 'string' ? rich.uri : KernelTexts.get('mcpContentBlocks.uri.text.1');
+        const uri = typeof rich.uri === 'string' ? rich.uri : `(无 URI)`;
         const name = typeof rich.name === 'string' ? `${rich.name} ` : '';
-        return { type: 'resource_link', text: KernelTexts.get('mcpContentBlocks.normalize.text.2', { arg0: String(name), arg1: String(uri) }), raw: entry };
+        return { type: 'resource_link', text: `[资源链接：${String(name)}${String(uri)}]`, raw: entry };
       }
       case 'resource': {
         const inner = rich.resource as { uri?: unknown } | undefined;
-        const uri = typeof inner?.uri === 'string' ? inner.uri : KernelTexts.get('mcpContentBlocks.uri.text.2');
-        return { type: 'resource', text: KernelTexts.get('mcpContentBlocks.normalize.text.3', { arg0: String(uri) }), raw: entry };
+        const uri = typeof inner?.uri === 'string' ? inner.uri : `(内嵌资源)`;
+        return { type: 'resource', text: `[内嵌资源：${String(uri)}]`, raw: entry };
       }
       default: {
         let summary: string;
@@ -72,10 +71,10 @@ export class McpContentBlocks {
         } catch {
           summary = String(entry);
         }
-        const suffix = type === '' ? '' : KernelTexts.get('mcpContentBlocks.suffix.text.1', { arg0: String(type) });
+        const suffix = type === '' ? '' : `（${String(type)}）`;
         return {
           type: 'unknown',
-          text: KernelTexts.get('mcpContentBlocks.normalize.text.4', { arg0: String(suffix), arg1: String(summary.slice(0, 200)) }),
+          text: `[未建模内容块${String(suffix)}：${String(summary.slice(0, 200))}]`,
           raw: entry,
         };
       }

@@ -30,7 +30,6 @@ import { ReceiptChain, type ReceiptSigner } from './receiptChain.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
 import { Shape } from '../util/shapeGuard.ts';
 import type { Rfc3161TrustInput } from './anchors/rfc3161Verifier.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 单个会话输入（构建包用）。 */
 export interface AuditBundleRun {
@@ -183,8 +182,8 @@ export class AuditBundles {
         });
       if (receipt !== undefined && certificate.receipt === undefined) {
         throw new Error(
-          KernelTexts.get('auditBundle.sessions.error.1', { arg0: String(certificate.sessionId) }) +
-            KernelTexts.get('auditBundle.sessions.error.2'),
+          `会话 ${String(certificate.sessionId)} 带回了回执链，但证书没有绑定链尾——` +
+            `请用 ExecutionCertificates.build({receipt}) 重建证书，或不要传 certificate`,
         );
       }
       return {
@@ -239,7 +238,7 @@ export class AuditBundles {
     if (!AuditBundles.isBundleShape(bundle)) {
       return {
         ok: false,
-        problems: [{ code: 'MALFORMED_BUNDLE', detail: KernelTexts.get('auditBundle.verify.detail.1') }],
+        problems: [{ code: 'MALFORMED_BUNDLE', detail: `审计包形状非法` }],
         signatureChecked: false,
         commitmentChecked: false,
       };
@@ -249,7 +248,7 @@ export class AuditBundles {
     if (bundle.sessions.length === 0) {
       problems.push({
         code: 'EMPTY_BUNDLE',
-        detail: KernelTexts.get('auditBundle.verify.detail.2'),
+        detail: `审计包 sessions 为空：没有任何可复核会话，空真值不得判 ok`,
       });
     }
     const seen = new Set<string>();
@@ -257,7 +256,7 @@ export class AuditBundles {
     let certificateChecked = 0;
     for (const session of bundle.sessions) {
       if (seen.has(session.sessionId)) {
-        problems.push({ code: 'DUPLICATE_SESSION', detail: KernelTexts.get('auditBundle.verify.detail.3', { arg0: String(session.sessionId) }) });
+        problems.push({ code: 'DUPLICATE_SESSION', detail: `重复会话：${String(session.sessionId)}` });
         continue;
       }
       seen.add(session.sessionId);
@@ -276,7 +275,7 @@ export class AuditBundles {
       }
       const verdict = EnvelopeSignature.verify(bundle, signed.signature, options.trustStore);
       if (!verdict.ok) {
-        problems.push({ code: verdict.code, detail: KernelTexts.get('auditBundle.verify.detail.4', { arg0: String(verdict.detail) }) });
+        problems.push({ code: verdict.code, detail: `审计包${String(verdict.detail)}` });
       }
     }
     const claims = certificateClaims + envelopeClaims;
@@ -320,8 +319,8 @@ export class AuditBundles {
         problems.push({
           code: 'COMMITMENT_UNVERIFIED',
           detail:
-            KernelTexts.get('auditBundle.verifyCommitment.detail.1') +
-            KernelTexts.get('auditBundle.verifyCommitment.detail.2'),
+            `未提供带外承诺（expected）且没有任何被验证的签名：本次只完成结构/链自洽复核——` +
+            `尾条改写、尾截断与「截断后重算证书」的整体重写都不可检出（ok:true 仅表示结构自洽）`,
         });
       }
       return false;
@@ -330,7 +329,7 @@ export class AuditBundles {
     if (expected.receiptCount !== undefined && receipts.length !== expected.receiptCount) {
       problems.push({
         code: 'COMMITMENT_MISMATCH',
-        detail: KernelTexts.get('auditBundle.verifyCommitment.detail.3', { arg0: String(expected.receiptCount), arg1: String(receipts.length) }),
+        detail: `回执条数与带外承诺不符：承诺 ${String(expected.receiptCount)}，实际 ${String(receipts.length)}（尾截断/追加）`,
       });
     }
     const actualTail =
@@ -340,7 +339,7 @@ export class AuditBundles {
     if (expected.tailHash !== undefined && actualTail !== expected.tailHash) {
       problems.push({
         code: 'COMMITMENT_MISMATCH',
-        detail: KernelTexts.get('auditBundle.verifyCommitment.detail.4', { arg0: String(expected.tailHash.slice(0, 12)), arg1: String(actualTail.slice(0, 12)) }),
+        detail: `尾条 payloadHash 与带外承诺不符：承诺 ${String(expected.tailHash.slice(0, 12))}…，实际 ${String(actualTail.slice(0, 12))}…（尾条被改）`,
       });
     }
     if (expected.sessionEventCounts !== undefined) {
@@ -348,7 +347,7 @@ export class AuditBundles {
       if (committed.length !== bundle.sessions.length) {
         problems.push({
           code: 'COMMITMENT_MISMATCH',
-          detail: KernelTexts.get('auditBundle.verifyCommitment.detail.5', { arg0: String(committed.length), arg1: String(bundle.sessions.length) }),
+          detail: `会话集合与带外承诺不符：承诺 ${String(committed.length)} 个会话，实际 ${String(bundle.sessions.length)} 个`,
         });
       }
       for (const [sessionId, count] of committed) {
@@ -356,14 +355,14 @@ export class AuditBundles {
         if (session === undefined) {
           problems.push({
             code: 'COMMITMENT_MISMATCH',
-            detail: KernelTexts.get('auditBundle.verifyCommitment.detail.6', { arg0: String(sessionId) }),
+            detail: `承诺中的会话 ${String(sessionId)} 不在包内（会话被删除/改名）`,
           });
           continue;
         }
         if (session.events.length !== count) {
           problems.push({
             code: 'COMMITMENT_MISMATCH',
-            detail: KernelTexts.get('auditBundle.verifyCommitment.detail.7', { arg0: String(sessionId), arg1: String(count), arg2: String(session.events.length) }),
+            detail: `会话 ${String(sessionId)} 事件条数与带外承诺不符：承诺 ${String(count)}，实际 ${String(session.events.length)}（事件被截断/追加）`,
           });
         }
       }
@@ -389,7 +388,7 @@ export class AuditBundles {
     if (session.events.some((event) => event.sessionId !== session.sessionId)) {
       problems.push({
         code: 'SESSION_MISMATCH',
-        detail: KernelTexts.get('auditBundle.verifySession.detail.1', { arg0: String(session.sessionId) }),
+        detail: `会话 ${String(session.sessionId)} 的事件流含其它会话事件`,
       });
     }
     const material = AuditBundles.certificateMaterialOf(session.certificate);
@@ -410,15 +409,15 @@ export class AuditBundles {
         // 包内声称证书签名，但信任根没有对应 kid ⇒ 来源未证明，整包不 ok（2026-11-08）。
         problems.push({
           code: 'UNPROVEN_ORIGIN',
-          detail: KernelTexts.get('auditBundle.verifySession.detail.2', { arg0: String(session.sessionId) }),
+          detail: `会话 ${String(session.sessionId)} 证书签名存在但信任根缺公钥——来源未证明`,
         });
       }
       if (structural.length > 0) {
         problems.push({
           code: 'CERTIFICATE_INVALID',
-          detail: KernelTexts.get('auditBundle.verifySession.detail.3', { arg0: String(session.sessionId), arg1: String(structural
+          detail: `会话 ${String(session.sessionId)} 证书复核失败：${String(structural
             .map((problem) => problem.code)
-            .join(',')) }),
+            .join(','))}`,
         });
       }
     }
@@ -457,7 +456,7 @@ export class AuditBundles {
     if (binding === undefined || certificate.receipt === undefined) {
       problems.push({
         code: 'RECEIPT_BINDING_MISMATCH',
-        detail: KernelTexts.get('auditBundle.verifySessionReceipts.detail.1', { arg0: String(sessionId) }),
+        detail: `会话 ${String(sessionId)} 带回执但证书未绑定链尾`,
       });
     } else if (
       binding.issuerId !== certificate.receipt.issuerId ||
@@ -466,7 +465,7 @@ export class AuditBundles {
     ) {
       problems.push({
         code: 'RECEIPT_BINDING_MISMATCH',
-        detail: KernelTexts.get('auditBundle.verifySessionReceipts.detail.2', { arg0: String(sessionId) }),
+        detail: `会话 ${String(sessionId)} 的回执链尾与证书绑定不一致`,
       });
     }
     const pack: AuditPack = {
@@ -483,9 +482,9 @@ export class AuditBundles {
     if (!receiptVerdict.ok) {
       problems.push({
         code: 'RECEIPTS_INVALID',
-        detail: KernelTexts.get('auditBundle.verifySessionReceipts.detail.3', { arg0: String(sessionId), arg1: String(receiptVerdict.problems
+        detail: `会话 ${String(sessionId)} 回执链复核失败：${String(receiptVerdict.problems
           .map((problem) => problem.code)
-          .join(',')) }),
+          .join(','))}`,
       });
     }
   }
@@ -503,13 +502,13 @@ export class AuditBundles {
     if (bound.receiptCount < 0 || bound.receiptCount > chain.length) {
       problems.push({
         code: 'RECEIPT_BINDING_MISMATCH',
-        detail: KernelTexts.get('auditBundle.verifyGlobalBinding.detail.1', { arg0: String(sessionId), arg1: String(bound.receiptCount), arg2: String(chain.length) }),
+        detail: `会话 ${String(sessionId)} 的证书绑定条数 ${String(bound.receiptCount)} 超出全局链长度 ${String(chain.length)}`,
       });
     } else if (bound.receiptCount === 0) {
       if (chain.length !== 0) {
         problems.push({
           code: 'RECEIPT_BINDING_MISMATCH',
-          detail: KernelTexts.get('auditBundle.verifyGlobalBinding.detail.2', { arg0: String(sessionId), arg1: String(chain.length) }),
+          detail: `会话 ${String(sessionId)} 的证书绑定空链，但全局链有 ${String(chain.length)} 条`,
         });
       }
     } else {
@@ -520,7 +519,7 @@ export class AuditBundles {
       ) {
         problems.push({
           code: 'RECEIPT_BINDING_MISMATCH',
-          detail: KernelTexts.get('auditBundle.verifyGlobalBinding.detail.3', { arg0: String(sessionId), arg1: String(bound.receiptCount) }),
+          detail: `会话 ${String(sessionId)} 的证书链尾前缀与全局链第 ${String(bound.receiptCount)} 条不一致`,
         });
       }
     }
@@ -544,9 +543,9 @@ export class AuditBundles {
     if (!receiptVerdict.ok) {
       problems.push({
         code: 'RECEIPTS_INVALID',
-        detail: KernelTexts.get('auditBundle.verifyGlobalReceipts.detail.1', { arg0: String(receiptVerdict.problems
+        detail: `全局回执链复核失败：${String(receiptVerdict.problems
           .map((problem) => problem.code)
-          .join(',')) }),
+          .join(','))}`,
       });
     }
   }
@@ -564,7 +563,7 @@ export class AuditBundles {
     if (missing.length > 0) {
       problems.push({
         code: 'GRAPH_INVALID',
-        detail: KernelTexts.get('auditBundle.verifyGraph.detail.1', { arg0: String(missing.join(', ')) }),
+        detail: `执行图引用了审计包中不存在的会话：${String(missing.join(', '))}`,
       });
     }
     const graphVerdict = ExecutionGraphs.verify(
@@ -575,7 +574,7 @@ export class AuditBundles {
     if (!graphVerdict.ok) {
       problems.push({
         code: 'GRAPH_INVALID',
-        detail: KernelTexts.get('auditBundle.verifyGraph.detail.2', { arg0: String(graphVerdict.problems.map((problem) => problem.code).join(',')) }),
+        detail: `执行图复核失败：${String(graphVerdict.problems.map((problem) => problem.code).join(','))}`,
       });
     }
   }

@@ -5,7 +5,6 @@ import type {
   ModelRequest,
   ModelResponseFormat,
 } from '../../../contracts/ports/model/model.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 演示用模型适配器：第一步返回工具调用，后续返回最终文本（无需 API Key）。 */
 export class MockModel implements ModelPort {
@@ -35,12 +34,12 @@ export class MockModel implements ModelPort {
           {
             id: 'mock_call_1',
             name: TOOL_NAMES.shell,
-            arguments: { command: KernelTexts.get('mockModel.generate.text.1') },
+            arguments: { command: `echo OmniHarness运行中` },
           },
         ],
       };
     }
-    return { text: KernelTexts.get('mockModel.generate.text.2') };
+    return { text: `任务完成（模拟模型适配器输出）` };
   }
 
   /**

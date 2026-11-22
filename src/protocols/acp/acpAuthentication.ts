@@ -4,7 +4,6 @@ import type { AcpAuthIdentity, AcpAuthMethod } from './acpProtocol.ts';
 import { AcpRequestError } from './acpRequestError.ts';
 import type { AcpSessionRegistry } from './acpSessionRegistry.ts';
 import { AcpValidation } from './acpValidation.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * ACP 认证状态（**单连接**）：认证方式通告、authenticate/logout 与 `requireAuth` 门禁。
@@ -76,7 +75,7 @@ export class AcpAuthentication {
     const methodId = AcpValidation.requireString(record, 'methodId');
     const authenticator = this.authenticator;
     if (authenticator === undefined || !this.hasMethod(methodId)) {
-      throw new AcpRequestError(KernelTexts.get('acpAuthentication.authenticate.error.1', { arg0: String(methodId) }), ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(`未知认证方式: ${String(methodId)}`, ACP_ERROR_INVALID_PARAMS);
     }
     const rawToken = record['token'];
     const token = typeof rawToken === 'string' && rawToken !== '' ? rawToken : undefined;
@@ -85,7 +84,7 @@ export class AcpAuthentication {
       ...(token !== undefined ? { token } : {}),
     });
     if (identity === undefined) {
-      throw new AcpRequestError(KernelTexts.get('acpAuthentication.authenticate.error.2'), ACP_ERROR_AUTH_REQUIRED);
+      throw new AcpRequestError(`认证失败：method/token 无效`, ACP_ERROR_AUTH_REQUIRED);
     }
     this.identity = identity;
     this.registry.applyIdentity(identity);
@@ -109,7 +108,7 @@ export class AcpAuthentication {
    */
   public require(): void {
     if (!this.requireAuth || this.identity !== undefined) return;
-    throw new AcpRequestError(KernelTexts.get('acpAuthentication.require.error.1'), ACP_ERROR_AUTH_REQUIRED);
+    throw new AcpRequestError(`需要先 authenticate`, ACP_ERROR_AUTH_REQUIRED);
   }
 
   /**

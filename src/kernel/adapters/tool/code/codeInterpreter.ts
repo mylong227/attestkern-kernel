@@ -2,7 +2,6 @@ import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { Worker } from 'node:worker_threads';
 import { WorkerEntryUrl } from '../../../util/concurrency/workerEntryUrl.ts';
 import type { ToolCall, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -107,14 +106,14 @@ export class CodeInterpreter {
         });
       });
       worker.on('error', (error: Error) => {
-        finish(false, KernelTexts.get('codeInterpreter.run.result.1', { arg0: String(error.message) }));
+        finish(false, `执行错误: ${String(error.message)}`);
       });
       worker.on('exit', () => {
         if (timedOut) {
           finish(
             false,
             logsFromWorker
-              .concat([KernelTexts.get('codeInterpreter.run.result.2', { arg0: String(timeoutMs) })])
+              .concat([`执行超时：已强制终止（上限 ${String(timeoutMs)}ms）`])
               .join('\n'),
           );
           return;
@@ -146,7 +145,7 @@ export class CodeInterpreter {
           kind: 'result',
           seq: message.seq,
           ok: false,
-          error: KernelTexts.get('codeInterpreter.handleCall.error.1', { arg0: String(message.name), arg1: String(result.error ?? KernelTexts.get('codeInterpreter.handleCall.text.1')) }),
+          error: `工具 ${String(message.name)} 失败: ${String(result.error ?? `未知错误`)}`,
         };
       }
       return { kind: 'result', seq: message.seq, ok: true, output: result.output ?? '' };
@@ -155,7 +154,7 @@ export class CodeInterpreter {
         kind: 'result',
         seq: message.seq,
         ok: false,
-        error: KernelTexts.get('codeInterpreter.handleCall.error.2', { arg0: String(message.name), arg1: String(ErrorMessage.of(error)) }),
+        error: `工具 ${String(message.name)} 失败: ${String(ErrorMessage.of(error))}`,
       };
     }
   }

@@ -9,7 +9,6 @@ import { DiskCachedEmbeddingAdapter } from '../adapters/embedding/diskCachedEmbe
 import type { EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { log } from '../util/logger.ts';
 
 /**
@@ -63,7 +62,7 @@ export class EmbeddingStackAssembly {
       // M61 降档链：构造失败 ⇒ BM25-only 照常 + 告警；哨兵 context 分区如实报
       // SEMANTIC_RECALL_DEGRADED（requested && !active），不静默假装语义在位。
       log.warn('embedding.adapter.constructFailed', {
-        reason: KernelTexts.get('semanticRecall.build.warn.1'),
+        reason: `语义召回嵌入适配器构造失败，降档为 BM25-only（哨兵 context 分区如实呈现）`,
         detail: ErrorMessage.of(error),
       });
       return undefined;

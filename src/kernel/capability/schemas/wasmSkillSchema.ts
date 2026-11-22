@@ -25,7 +25,6 @@ import type {
   EvalContext,
   SchemaValidation,
 } from '../../../contracts/ports/capability.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** wasm 技能资产体。 */
 export interface WasmSkillAsset {
@@ -79,17 +78,17 @@ export class WasmSkillSchema implements CapabilitySchema {
    */
   public validate(asset: unknown): SchemaValidation {
     if (typeof asset !== 'object' || asset === null) {
-      return { ok: false, reason: KernelTexts.get('wasmSkillSchema.validate.reason.1') };
+      return { ok: false, reason: `wasm 技能资产必须是对象` };
     }
     const record = asset as Partial<WasmSkillAsset>;
     for (const field of ['name', 'description'] as const) {
       const value = record[field];
       if (typeof value !== 'string' || value.trim() === '') {
-        return { ok: false, reason: KernelTexts.get('wasmSkillSchema.validate.reason.2', { arg0: String(field) }) };
+        return { ok: false, reason: `wasm 技能字段 ${String(field)} 缺失或为空` };
       }
     }
     if (typeof record.moduleBase64 !== 'string' || record.moduleBase64.trim() === '') {
-      return { ok: false, reason: KernelTexts.get('wasmSkillSchema.validate.reason.3') };
+      return { ok: false, reason: `wasm 技能缺 moduleBase64（模块字节不得为空）` };
     }
     // 解码前先按 base64 长度估算（2026-11-10 内存审计）：先 `Buffer.from(...,'base64')`
     // 再判 16MiB 意味着恶意资产可以在被拒绝前先分配同等大小的内存。
@@ -99,38 +98,38 @@ export class WasmSkillSchema implements CapabilitySchema {
       return {
         ok: false,
         reason:
-          KernelTexts.get('wasmSkillSchema.validate.reason.6', { arg0: String(estimatedBytes), arg1: String(MAX_WASM_SKILL_MODULE_BYTES) }) +
-          KernelTexts.get('wasmSkillSchema.validate.reason.7'),
+          `模块字节超限（${String(estimatedBytes)} > ${String(MAX_WASM_SKILL_MODULE_BYTES)}）：` +
+          `上限见 MAX_WASM_SKILL_MODULE_BYTES（与执行期同值）`,
       };
     }
     let bytes: Buffer;
     try {
       bytes = Buffer.from(record.moduleBase64, 'base64');
     } catch {
-      return { ok: false, reason: KernelTexts.get('wasmSkillSchema.validate.reason.4') };
+      return { ok: false, reason: `moduleBase64 不是合法 base64` };
     }
     if (bytes.length < 8 || !WASM_MAGIC.every((byte, index) => bytes[index] === byte)) {
-      return { ok: false, reason: KernelTexts.get('wasmSkillSchema.validate.reason.5') };
+      return { ok: false, reason: `moduleBase64 解出的字节不是 wasm 模块（魔数不符）` };
     }
     if (bytes.length > MAX_WASM_SKILL_MODULE_BYTES) {
       return {
         ok: false,
         reason:
-          KernelTexts.get('wasmSkillSchema.validate.reason.6', { arg0: String(bytes.length), arg1: String(MAX_WASM_SKILL_MODULE_BYTES) }) +
-          KernelTexts.get('wasmSkillSchema.validate.reason.7'),
+          `模块字节超限（${String(bytes.length)} > ${String(MAX_WASM_SKILL_MODULE_BYTES)}）：` +
+          `上限见 MAX_WASM_SKILL_MODULE_BYTES（与执行期同值）`,
       };
     }
     if (
       record.entry !== undefined &&
       (typeof record.entry !== 'string' || record.entry.trim() === '')
     ) {
-      return { ok: false, reason: KernelTexts.get('wasmSkillSchema.validate.reason.8') };
+      return { ok: false, reason: `entry 若给出必须是非空字符串（C-ABI 入口名）` };
     }
     if (record.input !== undefined && typeof record.input !== 'string') {
-      return { ok: false, reason: KernelTexts.get('wasmSkillSchema.validate.reason.9') };
+      return { ok: false, reason: `input 若给出必须是字符串（传给入口的正文）` };
     }
     if (record.fuel !== undefined && (typeof record.fuel !== 'number' || record.fuel <= 0)) {
-      return { ok: false, reason: KernelTexts.get('wasmSkillSchema.validate.reason.10') };
+      return { ok: false, reason: `fuel 若给出必须是正数（本档不做无预算执行）` };
     }
     return { ok: true };
   }

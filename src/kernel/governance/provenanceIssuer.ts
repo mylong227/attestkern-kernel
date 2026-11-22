@@ -25,7 +25,6 @@ import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { Shape } from '../util/shapeGuard.ts';
 
 /** 签发方身份（只要求两件；`Ed25519AgentIdentity` 直接满足）。 */
@@ -245,7 +244,7 @@ export class ProvenanceIssuer {
     if (!CERTIFICATE_SHAPE(raw)) {
       const malformed: ProvenanceVerification = {
         ok: false,
-        problems: [KernelTexts.get('provenanceIssuer.verify.malformed')],
+        problems: [`证书形状不合法（缺字段/类型错误）：无法进入逐条复核，按不合格处理`],
         codes: ['malformed-certificate'],
         assets: [],
         signatureChecked: false,
@@ -258,7 +257,7 @@ export class ProvenanceIssuer {
     const assets: { name: string; origin: ProvenanceAsset['origin']; recomputed: boolean }[] = [];
     if (!certificate.chain.verified) {
       problems.push(
-        KernelTexts.get('provenanceIssuer.verify.text.1', { arg0: String(certificate.chain.brokenAt ?? '?'), arg1: String(certificate.chain.reason ?? KernelTexts.get('provenanceIssuer.verify.text.1_2')) }),
+        `台账链未通过完整性校验（断裂于 seq=${String(certificate.chain.brokenAt ?? '?')}：${String(certificate.chain.reason ?? `未说明`)}）`,
       );
       codes.push('chain-broken');
     }
@@ -272,7 +271,7 @@ export class ProvenanceIssuer {
         asset.evidence.entry.prev !== certificate.chain.coverageAnchor
       ) {
         problems.push(
-          KernelTexts.get('provenanceIssuer.verify.text.2', { arg0: String(asset.evidence.entry.prev.slice(0, 12)), arg1: String(certificate.chain.coverageAnchor.slice(0, 12)) }),
+          `证据起点与证书锚点不一致（首条证据 prev ${String(asset.evidence.entry.prev.slice(0, 12))}… ≠ 锚点 ${String(certificate.chain.coverageAnchor.slice(0, 12))}…：条目被删或被换）`,
         );
         codes.push('anchor-mismatch');
       }
@@ -342,20 +341,20 @@ export class ProvenanceIssuer {
       return false;
     }
     if (asset.evidence === undefined) {
-      problems.push(KernelTexts.get('provenanceIssuer.recompute.text.1', { arg0: String(asset.name) }));
+      problems.push(`资产 ${String(asset.name)} 标为已证但缺证据载荷（证书不完整）`);
       codes.push('evidence-missing');
       return false;
     }
     const expected = HashChainPromotionLedger.hashOf(asset.evidence.entry, hmacKey);
     if (expected !== asset.evidence.hash) {
       problems.push(
-        KernelTexts.get('provenanceIssuer.recompute.text.2', { arg0: String(asset.name), arg1: String(expected.slice(0, 12)), arg2: String(asset.evidence.hash.slice(0, 12)) }),
+        `资产 ${String(asset.name)} 的证据哈希对不上（自算 ${String(expected.slice(0, 12))}… ≠ 证书 ${String(asset.evidence.hash.slice(0, 12))}…）`,
       );
       codes.push('hash-mismatch');
       return false;
     }
     if (previousHash !== undefined && asset.evidence.entry.prev !== previousHash) {
-      problems.push(KernelTexts.get('provenanceIssuer.recompute.text.3', { arg0: String(asset.name) }));
+      problems.push(`资产 ${String(asset.name)} 的证据未接上上一条（断链或删条）`);
       codes.push('chain-link-broken');
       return false;
     }
@@ -378,14 +377,14 @@ export class ProvenanceIssuer {
     const issuer = certificate.issuer;
     if (issuer === undefined) {
       // 2026-11-07 审计 P1-15：无签名 = 来源未证明，不是「合格」。
-      problems.push(KernelTexts.get('provenanceIssuer.checkSignature.text.1'));
+      problems.push(`证书未签名：任何人都能自造一条自洽的哈希链，来源未证明`);
       codes.push('signature-unchecked');
       return false;
     }
     const trusted = opts.trustedPublicKeys ?? [];
     if (trusted.length === 0) {
       // 有签名但没信任根：如实报「未检查」，且不得判合格。
-      problems.push(KernelTexts.get('provenanceIssuer.checkSignature.text.2'));
+      problems.push(`证书有签名但复核方未提供信任根：签名未检查，来源未证明`);
       codes.push('signature-unchecked');
       return false;
     }
@@ -393,7 +392,7 @@ export class ProvenanceIssuer {
     const payload = ProvenanceIssuer.canonical(unsigned as ProvenanceCertificate);
     const keyOk = trusted.some((key) => ProvenanceIssuer.sameKey(key, issuer.publicKeySsh));
     if (!keyOk) {
-      problems.push(KernelTexts.get('provenanceIssuer.checkSignature.text.3', { arg0: String(issuer.publicKeySsh.slice(0, 32)) }));
+      problems.push(`签发方公钥不在信任根内（${String(issuer.publicKeySsh.slice(0, 32))}…）`);
       codes.push('untrusted-issuer');
       // 2026-11-11 审计 P3：签发方不在信任根内 ⇒ **没有**跑过 Ed25519 验签，
       // `signatureChecked` 必须如实报 false（旧实现走 `return true`，把「没查」
@@ -401,7 +400,7 @@ export class ProvenanceIssuer {
       return false;
     }
     if (!Ed25519PublicKey.verify(payload, issuer.signatureEd25519, issuer.publicKeySsh)) {
-      problems.push(KernelTexts.get('provenanceIssuer.checkSignature.text.4'));
+      problems.push(`证书验签未通过（正文被改或签名不匹配）`);
       codes.push('signature-invalid');
       return true;
     }
@@ -481,7 +480,7 @@ export class ProvenanceIssuer {
         ...base,
         origin: 'unproven',
         verdicts: [],
-        unprovenReason: KernelTexts.get('provenanceIssuer.assetOf.text.1', { arg0: String(entries.length) }),
+        unprovenReason: `台账中无该资产的晋升条目（本台账共 ${String(entries.length)} 条）——本证书不为它作证`,
       };
     }
     // 门禁裁决记录：晋升条目本身 + 其前最近一次的快照锚点（"从哪个状态晋升上来"）。
@@ -489,10 +488,10 @@ export class ProvenanceIssuer {
       .filter((entry) => entry.action === 'snapshot' && entry.seq < hit.seq)
       .pop();
     const verdicts = [
-      KernelTexts.get('provenanceIssuer.verdicts.text.1_2', { arg0: String(hit.seq), arg1: String(asset.name), arg2: String(hit.promoted?.source ?? '?'), arg3: String(hit.hash.slice(0, 12)), arg4: String(hit.prev.slice(0, 12)), arg5: String(hit.ts) }),
+      `seq=${String(hit.seq)} promote ${String(asset.name)} ← ${String(hit.promoted?.source ?? '?')}（hash ${String(hit.hash.slice(0, 12))}…，prev ${String(hit.prev.slice(0, 12))}…，ts ${String(hit.ts)}）`,
       snapshot === undefined
-        ? KernelTexts.get('provenanceIssuer.verdicts.text.1')
-        : KernelTexts.get('provenanceIssuer.verdicts.text.2', { arg0: String(snapshot.seq), arg1: String(snapshot.skills?.length ?? 0), arg2: String(snapshot.ts) }),
+        ? `无前置快照锚点（该晋升之前没有落过快照）`
+        : `前置快照 seq=${String(snapshot.seq)}（${String(snapshot.skills?.length ?? 0)} 技能，ts ${String(snapshot.ts)}）`,
     ];
     return {
       ...base,

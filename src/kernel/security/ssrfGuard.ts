@@ -3,7 +3,6 @@ import { lookup } from 'node:dns/promises';
 import { IpAddress } from '../util/ipAddress.ts';
 import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from './ssrfPolicy.ts';
 import type { SsrfOptions } from '../../contracts/ports/security/ssrfOptions.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * SSRF 防护：拦截私有/保留网段与云元数据端点的访问。
@@ -80,7 +79,7 @@ export class SsrfGuard {
       .replace(/^\[|\]$/g, '')
       .replace(/\.$/u, '');
     if (lower === '') {
-      return { blocked: true, reason: KernelTexts.get('ssrfGuard.inspectHost.reason.1') };
+      return { blocked: true, reason: `空主机名` };
     }
     // 策略表：调用方未注入时回落默认档（与历史行为逐字一致）。
     const policy = options.policy ?? DEFAULT_SSRF_POLICY;
@@ -104,10 +103,10 @@ export class SsrfGuard {
       (metadataKeys.has(metadataKeyOf(lower)) ||
         (embedded !== null && metadataKeys.has(embedded)))
     ) {
-      return { blocked: true, reason: KernelTexts.get('ssrfGuard.inspectHost.reason.2', { arg0: String(host) }) };
+      return { blocked: true, reason: `云元数据地址被拦截: ${String(host)}` };
     }
     if (lower === 'localhost' || policy.internalSuffixes.some((s) => lower.endsWith(s))) {
-      return { blocked: true, reason: KernelTexts.get('ssrfGuard.inspectHost.reason.3', { arg0: String(host) }) };
+      return { blocked: true, reason: `本机/内网域名被拦截: ${String(host)}` };
     }
     const version = isIP(lower);
     if (version === 4) {
@@ -115,7 +114,7 @@ export class SsrfGuard {
         return { blocked: false };
       }
       return IpAddress.isPrivateIpv4(lower, policy.ipv4Blocks)
-        ? { blocked: true, reason: KernelTexts.get('ssrfGuard.inspectHost.reason.4', { arg0: String(host) }) }
+        ? { blocked: true, reason: `私有/保留 IPv4 被拦截: ${String(host)}` }
         : { blocked: false };
     }
     if (version === 6) {
@@ -123,13 +122,13 @@ export class SsrfGuard {
         return { blocked: false };
       }
       return IpAddress.isPrivateIpv6(lower, policy.ipv4Blocks)
-        ? { blocked: true, reason: KernelTexts.get('ssrfGuard.inspectHost.reason.5', { arg0: String(host) }) }
+        ? { blocked: true, reason: `本机/保留 IPv6 被拦截: ${String(host)}` }
         : { blocked: false };
     }
     // 纯数字点分串（如 "1.2.3"、"999.1.1.1"）：不是合法 IPv4，但极可能是内网主机名的
     // 简写形式，且无法用网段规则判定 → fail-closed 拦截，避免被 DNS 解析进内网。
     if (/^[0-9.]+$/.test(lower)) {
-      return { blocked: true, reason: KernelTexts.get('ssrfGuard.inspectHost.reason.6', { arg0: String(host) }) };
+      return { blocked: true, reason: `非法 IPv4 字面量: ${String(host)}` };
     }
     // 域名：字面量无法判定，交给可选 DNS 解析。
     return { blocked: false };
@@ -144,10 +143,10 @@ export class SsrfGuard {
     try {
       url = new URL(rawUrl);
     } catch {
-      return { blocked: true, reason: KernelTexts.get('ssrfGuard.inspectUrl.reason.1', { arg0: String(rawUrl) }) };
+      return { blocked: true, reason: `非法 URL（${String(rawUrl)}）` };
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      return { blocked: true, reason: KernelTexts.get('ssrfGuard.inspectUrl.reason.2', { arg0: String(url.protocol) }) };
+      return { blocked: true, reason: `非 HTTP(S) 协议（${String(url.protocol)}）` };
     }
     return this.inspectHost(url.hostname, options);
   }
@@ -163,15 +162,15 @@ export class SsrfGuard {
     try {
       url = new URL(rawUrl);
     } catch {
-      throw new Error(KernelTexts.get('ssrfGuard.assertNotSsrf.error.1', { arg0: String(rawUrl) }));
+      throw new Error(`SSRF 拦截: 非法 URL（${String(rawUrl)}）`);
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      throw new Error(KernelTexts.get('ssrfGuard.assertNotSsrf.error.2', { arg0: String(url.protocol) }));
+      throw new Error(`SSRF 拦截: 非 HTTP(S) 协议（${String(url.protocol)}）`);
     }
 
     const verdict = this.inspectHost(url.hostname, options);
     if (verdict.blocked) {
-      throw new Error(KernelTexts.get('ssrfGuard.assertNotSsrf.error.3', { arg0: String(verdict.reason) }));
+      throw new Error(`SSRF 拦截: ${String(verdict.reason)}`);
     }
 
     if (options.resolveDns === true && isIP(url.hostname) === 0) {
@@ -181,16 +180,16 @@ export class SsrfGuard {
           const hostVerdict = this.inspectHost(entry.address, options);
           if (hostVerdict.blocked) {
             throw new Error(
-              KernelTexts.get('ssrfGuard.assertNotSsrf.error.4', { arg0: String(url.hostname), arg1: String(entry.address), arg2: String(hostVerdict.reason) }),
+              `SSRF 拦截: ${String(url.hostname)} 解析到 ${String(entry.address)}（${String(hostVerdict.reason)}）`,
             );
           }
         }
       } catch (error) {
         // 解析失败按拦截处理（fail-closed）：无法证明安全即拒绝。
-        if (error instanceof Error && error.message.startsWith(KernelTexts.get('ssrfGuard.assertNotSsrf.text.1'))) {
+        if (error instanceof Error && error.message.startsWith(`SSRF 拦截`)) {
           throw error;
         }
-        throw new Error(KernelTexts.get('ssrfGuard.assertNotSsrf.error.5', { arg0: String(url.hostname) }));
+        throw new Error(`SSRF 拦截: DNS 解析失败（${String(url.hostname)}）`);
       }
     }
   }

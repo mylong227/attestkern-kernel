@@ -14,7 +14,6 @@ import { FileLineWindow } from './fileLineWindow.ts';
 import type { LineWindowResult } from './fileLineWindow.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 读入内存的字节硬上限（64 MiB；2026-10-03 修，审计 T1）：此前 readFile 无任何上界，
  *  模型对巨型日志/构建产物调 read_file 可能把数 GB 灌进内存（OOM）。与 grepTool 的
@@ -73,8 +72,8 @@ export class ReadFileTool {
         callId: call.id,
         ok: false,
         error:
-          KernelTexts.get('readFileTool.handle.error.1', { arg0: String(relative), arg1: String(context.workspaceRoot) }) +
-          KernelTexts.get('readFileTool.handle.error.2'),
+          `路径越界: "${String(relative)}" 不在工作区内。工作区根目录为 ${String(context.workspaceRoot)}，` +
+          `请改用相对此根目录的路径。`,
       };
     }
     const absolute = resolve(context.workspaceRoot, relative);
@@ -119,7 +118,7 @@ export class ReadFileTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('readFileTool.readWithin.error.1', { arg0: String(relative) }),
+        error: `不是常规文件: ${String(relative)}（目录/设备等请用 list_dir / shell）`,
       };
     }
     if (info.size > MAX_READ_FILE_BYTES) {
@@ -127,9 +126,9 @@ export class ReadFileTool {
         callId: call.id,
         ok: false,
         error:
-          KernelTexts.get('readFileTool.readWithin.error.2', { arg0: String(relative), arg1: String(Math.round(info.size / 1048576)) }) +
-          KernelTexts.get('readFileTool.readWithin.error.3', { arg0: String(Math.round(MAX_READ_FILE_BYTES / 1048576)) }) +
-          KernelTexts.get('readFileTool.readWithin.error.4'),
+          `文件过大: ${String(relative)} 共 ${String(Math.round(info.size / 1048576))} MiB，` +
+          `超过读取上限 ${String(Math.round(MAX_READ_FILE_BYTES / 1048576))} MiB。` +
+          `请改用 grep 定位关键内容，或用 shell（如 head/dd/split）按需取片段。`,
       };
     }
     const content = await lease.readText(MAX_READ_FILE_BYTES);
@@ -140,8 +139,8 @@ export class ReadFileTool {
         callId: call.id,
         ok: false,
         error:
-          KernelTexts.get('readFileTool.readWithin.error.5', { arg0: String(relative) }) +
-          KernelTexts.get('readFileTool.readWithin.error.6'),
+          `疑似二进制文件: ${String(relative)}（前 8 KiB 含 NUL 字节）。` +
+          `图片请用 view_image；确需查看内容请用 shell（如 file/hexdump/strings）。`,
       };
     }
     // S1：记录该会话看到的版本，让后续写类工具能发现「本会话读取之后」的外部改动。
@@ -155,7 +154,7 @@ export class ReadFileTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('readFileTool.readWithin.error.7', { arg0: String(window.startLine), arg1: String(relative), arg2: String(window.totalLines) }),
+        error: `offset=${String(window.startLine)} 已越过文件末尾（${String(relative)} 共 ${String(window.totalLines)} 行）`,
       };
     }
     return { callId: call.id, ok: true, output: this.render(relative, window) };
@@ -170,10 +169,10 @@ export class ReadFileTool {
    */
   private render(relative: string, window: LineWindowResult): string {
     if (window.totalLines === 0) {
-      return KernelTexts.get('readFileTool.render.result.1', { arg0: String(window.text), arg1: String(relative) });
+      return `${String(window.text)}[${String(relative)} 是空文件（共 0 行）]`;
     }
-    const more = window.truncated ? KernelTexts.get('readFileTool.more.text.1', { arg0: String(window.totalLines - window.endLine) }) : '';
-    return KernelTexts.get('readFileTool.render.result.2', { arg0: String(window.text), arg1: String(relative), arg2: String(window.totalLines), arg3: String(window.startLine), arg4: String(window.endLine), arg5: String(more) });
+    const more = window.truncated ? `；还有 ${String(window.totalLines - window.endLine)} 行未返回` : '';
+    return `${String(window.text)}\n[${String(relative)} 共 ${String(window.totalLines)} 行；本次返回 ${String(window.startLine)}-${String(window.endLine)}${String(more)}]`;
   }
 
   /** 构造失败结果。
@@ -195,16 +194,16 @@ export class ReadFileTool {
         callId,
         ok: false,
         error:
-          KernelTexts.get('readFileTool.failure.error.1', { arg0: String(relative) }) +
-          KernelTexts.get('readFileTool.failure.error.2') +
-          KernelTexts.get('readFileTool.failure.error.3'),
+          `文件不存在: ${String(relative)}（工作区内没有这个文件）。` +
+          `可用 list_dir 或 glob 确认实际文件名（注意大小写与扩展名）；` +
+          `若是新文件请先用 write_file 创建。`,
       };
     }
     if (/EACCES|EPERM|permission denied/i.test(detail)) {
       return {
         callId,
         ok: false,
-        error: KernelTexts.get('readFileTool.failure.error.4', { arg0: String(relative) }),
+        error: `无权限读取: ${String(relative)}（操作系统拒绝访问）。可尝试用 shell 确认文件属性。`,
       };
     }
     return { callId, ok: false, error: detail };

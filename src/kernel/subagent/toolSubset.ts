@@ -5,7 +5,6 @@ import type {
   ToolPort,
   ToolResult,
 } from '../../contracts/ports/tool/tool.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -36,7 +35,7 @@ export class ToolSubset implements ToolPort {
   /** 执行（白名单次校验）。 */
   public async execute(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     if (!this.allowed.has(call.name)) {
-      return { callId: call.id, ok: false, error: KernelTexts.get('toolSubset.execute.error.1', { arg0: String(call.name) }) };
+      return { callId: call.id, ok: false, error: `子智能体未被授权调用工具: ${String(call.name)}` };
     }
     return this.inner.execute(call, context);
   }

@@ -12,7 +12,6 @@ import type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
 import { jsonRpc, type RpcMessage, type RpcResponse } from './jsonRpc.ts';
 import { PendingRequests } from '../util/concurrency/pendingRequests.ts';
 import { log } from '../util/logger.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** SDK 客户端选项。 */
 export interface SdkClientOptions {
@@ -67,7 +66,7 @@ export class SdkClient {
         { resolve, reject },
         {
           ms: this.options.timeoutMs ?? 30000,
-          onTimeout: (handlers) => handlers.reject?.(new Error(KernelTexts.get('sdkClient.response.text.1', { arg0: String(method) }))),
+          onTimeout: (handlers) => handlers.reject?.(new Error(`SDK 请求超时: ${String(method)}`)),
         },
       );
       // 2026-11-11 审计 P3：send 同步抛出时 pending 条目要立即摘除（否则滞留到超时）。
@@ -79,7 +78,7 @@ export class SdkClient {
       }
     });
     if (response.error !== undefined) {
-      throw new Error(KernelTexts.get('sdkClient.call.error.1', { arg0: String(response.error.code), arg1: String(response.error.message) }));
+      throw new Error(`RPC 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
     }
     return response.result as T;
   }
@@ -104,7 +103,7 @@ export class SdkClient {
    * @returns 无返回值。
    */
   public close(): void {
-    this.pending.failAll(new Error(KernelTexts.get('sdkClient.close.text.1')));
+    this.pending.failAll(new Error(`SDK 连接已关闭`));
     this.handlers.clear();
     this.options.socket.close();
   }
@@ -132,8 +131,8 @@ export class SdkClient {
       // 生效」语义——若此处与挂起清理分两次注册，后者会覆盖前者，S14 的「close 兑现
       // opened」静默失效（应用侧原实现即带此病，判据首跑挂起 30s 当场暴露）。
       socket.onClose(() => {
-        settle(new Error(KernelTexts.get('sdkClient.opened.text.1')));
-        this.pending.failAll(new Error(KernelTexts.get('sdkClient.opened.text.2')));
+        settle(new Error(`SDK 连接在就绪前关闭`));
+        this.pending.failAll(new Error(`SDK 连接已关闭`));
       });
       socket.onMessage((text) => this.handleMessage(text));
     });

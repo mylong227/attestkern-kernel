@@ -8,7 +8,6 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import { CodeInterpreter } from './codeInterpreter.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -82,7 +81,7 @@ export class CodeExecutorTool {
           callId: call.id,
           ok: false,
           output: result.output,
-          error: result.output || KernelTexts.get('codeExecutorTool.handle.error.1'),
+          error: result.output || `run_code 执行失败（无输出）`,
         };
   }
 
@@ -97,7 +96,7 @@ export class CodeExecutorTool {
       return {
         callId: inner.id,
         ok: false,
-        error: KernelTexts.get('codeExecutorTool.executeGated.error.1', { arg0: String(inner.name) }),
+        error: `run_code 不得调用治理/递归入口 "${String(inner.name)}"（请显式调用，以保留审批与台账）`,
       };
     }
     const denied = await this.options.gate.gate(inner, context.sessionId);

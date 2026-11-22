@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 import type { FileConfig } from './configFile.ts';
 import type { CalibratedAutonomyConfig } from '../../contracts/ports/config/calibratedAutonomyConfig.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 出厂缺省（defaults/kernel/calibratedAutonomy.json 的形状）。 */
 interface FactoryDefaults {
@@ -23,11 +22,11 @@ interface FactoryDefaults {
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/calibratedAutonomy.json', import.meta.url));
   if (!existsSync(file)) {
-    throw new Error(KernelTexts.get('calibratedAutonomyConfigValidator.factory.error.1'));
+    throw new Error(`defaults/kernel/calibratedAutonomy.json 缺失（安全默认档不允许静默降级）`);
   }
   const raw = JSON.parse(readFileSync(file, 'utf8')) as FactoryDefaults;
   if (raw.alpha === undefined || typeof raw.minCalibration !== 'number') {
-    throw new Error(KernelTexts.get('calibratedAutonomyConfigValidator.factory.error.2'));
+    throw new Error(`defaults/kernel/calibratedAutonomy.json 形状非法（需要 alpha 与 minCalibration）`);
   }
   return raw;
 })();

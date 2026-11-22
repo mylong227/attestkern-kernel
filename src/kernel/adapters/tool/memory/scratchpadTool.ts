@@ -2,7 +2,6 @@ import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { ToolCall, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
 import type { ScratchpadPort } from '../../../../contracts/ports/memory/scratchpad.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** read 动作缺省取的条数（与 ScratchpadPort.recent 的端口缺省一致）。 */
 const DEFAULT_READ_K = 10;
@@ -72,7 +71,7 @@ export class ScratchpadTool {
     if (action === 'write') {
       const text = call.arguments['text'];
       if (typeof text !== 'string' || text.trim() === '') {
-        return { callId: call.id, ok: false, error: KernelTexts.get('scratchpadTool.handle.error.1') };
+        return { callId: call.id, ok: false, error: `write 需要 text（便签正文）` };
       }
       const rawTags = call.arguments['tags'];
       const tags = Array.isArray(rawTags)
@@ -83,10 +82,10 @@ export class ScratchpadTool {
         return {
           callId: call.id,
           ok: false,
-          error: KernelTexts.get('scratchpadTool.handle.error.2'),
+          error: `便签写盘失败（fail-soft，请重试或检查工作区可写性）`,
         };
       }
-      return { callId: call.id, ok: true, output: KernelTexts.get('scratchpadTool.handle.output.1', { arg0: String(note.id) }) };
+      return { callId: call.id, ok: true, output: `已记录便签 ${String(note.id)}` };
     }
     if (action === 'read') {
       const rawK = call.arguments['k'];
@@ -96,7 +95,7 @@ export class ScratchpadTool {
           : DEFAULT_READ_K;
       const notes = this.scratchpad.recent(k);
       if (notes.length === 0) {
-        return { callId: call.id, ok: true, output: KernelTexts.get('scratchpadTool.handle.output.2') };
+        return { callId: call.id, ok: true, output: `（暂无便签）` };
       }
       const lines = notes.map((note) => {
         const tags =
@@ -107,8 +106,8 @@ export class ScratchpadTool {
     }
     if (action === 'clear') {
       this.scratchpad.clear();
-      return { callId: call.id, ok: true, output: KernelTexts.get('scratchpadTool.handle.output.3') };
+      return { callId: call.id, ok: true, output: `已清空便签（新任务开编）` };
     }
-    return { callId: call.id, ok: false, error: KernelTexts.get('scratchpadTool.handle.error.3') };
+    return { callId: call.id, ok: false, error: `action 必须是 write | read | clear` };
   }
 }

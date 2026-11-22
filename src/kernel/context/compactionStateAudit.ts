@@ -2,7 +2,6 @@ import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 压缩后**状态审计**（U2-1，2026-10-30）：摘要生成后，确定性地核对「关键工作状态是否还在」。
@@ -61,22 +60,22 @@ export class CompactionStateAudit {
 
     for (const file of state.editedFiles.slice(0, CompactionStateAudit.MAX_REPORTED)) {
       if (!haystack.includes(CompactionStateAudit.normalize(file))) {
-        missing.push(KernelTexts.get('compactionStateAudit.audit.text.1', { arg0: String(file) }));
+        missing.push(`已改文件未进摘要/台账：${String(file)}`);
       }
     }
     for (const command of state.commands.slice(0, CompactionStateAudit.MAX_REPORTED)) {
       if (!haystack.includes(CompactionStateAudit.normalize(command))) {
-        missing.push(KernelTexts.get('compactionStateAudit.audit.text.2', { arg0: String(command) }));
+        missing.push(`验证命令未进摘要/台账：${String(command)}`);
       }
     }
     for (const todo of state.openTodos.slice(0, CompactionStateAudit.MAX_REPORTED)) {
       if (!haystack.includes(CompactionStateAudit.normalize(todo))) {
-        missing.push(KernelTexts.get('compactionStateAudit.audit.text.3', { arg0: String(todo) }));
+        missing.push(`未完成待办未进摘要「下一步」：${String(todo)}`);
       }
     }
     const sectionsMissing = CompactionStateAudit.missingSections(summary, head);
     if (sectionsMissing.length > 0) {
-      missing.push(KernelTexts.get('compactionStateAudit.audit.text.4', { arg0: String(sectionsMissing.join(KernelTexts.get('common.separator.ideographicComma'))) }));
+      missing.push(`摘要缺结构段：${String(sectionsMissing.join(`、`))}`);
     }
     return {
       ok: missing.length === 0,

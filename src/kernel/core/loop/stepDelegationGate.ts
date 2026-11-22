@@ -9,7 +9,6 @@ import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentId
 import type { AuditDelegationRecord } from '../../../contracts/ports/receipts/auditRecord.ts';
 import { DelegationChain } from '../../security/delegationChain.ts';
 import { Jcs } from '../../receipts/jcs.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 工具层委托 scope 判定（从 `StepToolExecutor` 抽出，控制类行数与方法行数预算）。
@@ -69,13 +68,13 @@ export class StepDelegationGate {
    * @returns 本地化文案。
    */
   public static messageOf(code: string, toolName: string): string {
-    const key =
-      code === 'tool.delegation.exhausted'
-        ? 'delegation.deny.text.2'
-        : code === 'tool.delegation.invalid'
-          ? 'delegation.deny.text.3'
-          : 'delegation.deny.text.1';
-    return KernelTexts.get(key, { arg0: toolName });
+    if (code === 'tool.delegation.exhausted') {
+      return `当前委托令牌的调用预算已耗尽（maxCalls），工具 ${toolName} 已拒绝。`;
+    }
+    if (code === 'tool.delegation.invalid') {
+      return `当前委托令牌验签/有效期校验失败，工具 ${toolName} 已拒绝（fail-closed）。`;
+    }
+    return `工具 ${toolName} 不在当前委托令牌的 authority.scopes 内，已拒绝（委托链收窄）。`;
   }
 
   /**

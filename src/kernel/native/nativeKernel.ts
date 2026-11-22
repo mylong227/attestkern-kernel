@@ -10,7 +10,6 @@ import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -88,7 +87,7 @@ export class NativeKernel {
   public call(method: string, params?: Record<string, unknown>): Record<string, unknown> {
     const parsed = this.rawCall(method, params);
     if (parsed.ok !== true) {
-      throw new Error(String(parsed.error ?? KernelTexts.get('nativeKernel.call.error.1')));
+      throw new Error(String(parsed.error ?? `原生内核调用失败`));
     }
     return parsed;
   }
@@ -103,7 +102,7 @@ export class NativeKernel {
     const mod = this.mod;
     if (mod === undefined) {
       throw new NativeKernelUnavailableError(
-        KernelTexts.get('nativeKernel.rawCall.error.1', { arg0: String(this.pluginPath) }),
+        `原生内核未加载（${String(this.pluginPath)}）——请先运行 npm run native:build`,
       );
     }
     const raw = mod.call(JSON.stringify({ method, params }));

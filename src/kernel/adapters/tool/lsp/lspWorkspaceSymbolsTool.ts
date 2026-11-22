@@ -9,7 +9,6 @@ import type { LspWorkspaceSymbol, LspPort } from '../../../../contracts/ports/to
 import { LSP_WORKSPACE_SYMBOLS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 未知种类在归一化后的名字形态（`symbol#12`）与其家族前缀。 */
 const UNKNOWN_KIND_PREFIX = 'symbol#';
@@ -65,11 +64,11 @@ export class LspWorkspaceSymbolsTool {
   public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const query = String(call.arguments['query'] ?? '').trim();
     if (query === '') {
-      return { callId: call.id, ok: false, error: KernelTexts.get('lspWorkspaceSymbolsTool.handle.error.1') };
+      return { callId: call.id, ok: false, error: `缺少查询参数: query` };
     }
     const kind = String(call.arguments['kind'] ?? '').trim();
     if (kind !== '' && !LspWorkspaceSymbolsTool.validKind(kind)) {
-      return { callId: call.id, ok: false, error: KernelTexts.get('lspWorkspaceSymbolsTool.handle.error.2', { arg0: String(kind) }) };
+      return { callId: call.id, ok: false, error: `kind 过滤取值非法: ${String(kind)}` };
     }
     const file = String(call.arguments['file'] ?? '').trim();
     const outside = file === '' ? undefined : LspToolsShared.outsideWorkspace(file, context.workspaceRoot);
@@ -95,7 +94,7 @@ export class LspWorkspaceSymbolsTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('lspWorkspaceSymbolsTool.handle.error.3', { arg0: String(ErrorMessage.of(error)) }),
+        error: `LSP 全局符号查询失败: ${String(ErrorMessage.of(error))}`,
       };
     }
   }
@@ -211,7 +210,7 @@ export class LspWorkspaceSymbolsTool {
       )
       .map((symbol) => {
         const { start } = symbol.range;
-        const container = symbol.container !== undefined ? KernelTexts.get('lspWorkspaceSymbolsTool.container.result.1', { arg0: String(symbol.container) }) : '';
+        const container = symbol.container !== undefined ? ` [在 ${String(symbol.container)} 中]` : '';
         return `${symbol.kind} ${symbol.name}${container} — ${symbol.file}:${start.line}:${start.character}`;
       })
       .join('\n');
@@ -228,6 +227,6 @@ export class LspWorkspaceSymbolsTool {
    * @returns 单行提示文本。
    */
   private static emptyText(query: string, file: string): string {
-    return file === '' ? KernelTexts.get('lspWorkspaceSymbolsTool.emptyText.result.1', { arg0: String(query) }) : KernelTexts.get('lspWorkspaceSymbolsTool.emptyText.result.2', { arg0: String(query), arg1: String(file) });
+    return file === '' ? `未找到符号: ${String(query)}` : `未找到符号: ${String(query)}（已按路径过滤: ${String(file)}）`;
   }
 }

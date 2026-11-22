@@ -1,6 +1,5 @@
 import type { ToolCall } from '../../../../contracts/ports/tool/tool.ts';
 import type { LspLocation } from '../../../../contracts/ports/tool/lsp.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 
 /**
@@ -25,10 +24,7 @@ export class LspToolsShared {
   public static outsideWorkspace(file: string, workspaceRoot: string | undefined): string | undefined {
     if (workspaceRoot === undefined || workspaceRoot.trim() === '') return undefined;
     if (new WorkspaceGuard(workspaceRoot).isInside(file)) return undefined;
-    return KernelTexts.get('lspToolsShared.parseTarget.error.4', {
-      arg0: file,
-      arg1: workspaceRoot,
-    });
+    return `路径越界: "${file}" 不在工作区 ${workspaceRoot} 内（LSP 工具只允许工作区内文件）`;
   }
 
   /** 校验并提取 file / line / character（1-based 编辑器坐标）。 */
@@ -38,7 +34,7 @@ export class LspToolsShared {
   ): { file: string; line: number; character: number } | { readonly error: string } {
     const file = String(call.arguments['file'] ?? '').trim();
     if (file === '') {
-      return { error: KernelTexts.get('lspToolsShared.parseTarget.error.1') };
+      return { error: `缺少文件参数: file` };
     }
     const outside = LspToolsShared.outsideWorkspace(file, workspaceRoot);
     if (outside !== undefined) {
@@ -47,10 +43,10 @@ export class LspToolsShared {
     const line = Number(call.arguments['line']);
     const character = Number(call.arguments['character']);
     if (!Number.isInteger(line) || line < 1) {
-      return { error: KernelTexts.get('lspToolsShared.parseTarget.error.2') };
+      return { error: `line 必须是 >=1 的整数（编辑器行号）` };
     }
     if (!Number.isInteger(character) || character < 1) {
-      return { error: KernelTexts.get('lspToolsShared.parseTarget.error.3') };
+      return { error: `character 必须是 >=1 的整数（编辑器列号）` };
     }
     return { file, line, character };
   }

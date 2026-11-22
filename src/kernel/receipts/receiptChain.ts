@@ -27,7 +27,6 @@ import { Jcs } from './jcs.ts';
 import { HashChain } from '../util/hashChain.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 import { existsSync } from 'node:fs';
 
@@ -82,7 +81,7 @@ export class ReceiptChain implements ReceiptChainPort {
 
   public constructor(private readonly options: ReceiptChainOptions) {
     if (options.issuerId.trim() === '') {
-      throw new Error(KernelTexts.get('receiptChain.constructor.error.1'));
+      throw new Error(`ReceiptChain 需要非空 issuerId（单 issuer 线性链的身份）`);
     }
     this.persistPath = options.persistPath;
     this.appender = options.persistPath !== undefined ? new DurableJsonlAppender(options.persistPath) : undefined;
@@ -117,7 +116,7 @@ export class ReceiptChain implements ReceiptChainPort {
       try {
         receipt = JSON.parse(raw) as ActionReceipt;
       } catch {
-        throw new Error(KernelTexts.get('receiptChain.adopt.error.6', { arg0: String(index + 1) }));
+        throw new Error(`ReceiptChain 存档第 ${String(index + 1)} 行不是合法 JSON`);
       }
       index += 1;
       previousHash = this.adoptOne(receipt, index, previousHash, seen);
@@ -160,23 +159,23 @@ export class ReceiptChain implements ReceiptChainPort {
     const payload = receipt.payload;
     if (payload.issuerId !== this.options.issuerId) {
       throw new Error(
-        KernelTexts.get('receiptChain.adopt.error.1', { arg0: String(payload.seq), arg1: String(payload.issuerId) }) +
-          KernelTexts.get('receiptChain.adopt.error.2', { arg0: String(this.options.issuerId) }),
+        `ReceiptChain 续链失败 @seq ${String(payload.seq)}：issuerId "${String(payload.issuerId)}" ` +
+          `≠ 当前链 "${String(this.options.issuerId)}"（单 issuer 单链，不混链）`,
       );
     }
     if (payload.seq !== expectedSeq) {
       throw new Error(
-        KernelTexts.get('receiptChain.adopt.error.3', { arg0: String(expectedSeq), arg1: String(payload.seq) }),
+        `ReceiptChain 续链失败：第 ${String(expectedSeq)} 条回执 seq=${String(payload.seq)}（必须从 1 连续）`,
       );
     }
     if (payload.previousReceiptHash !== previousHash) {
       throw new Error(
-        KernelTexts.get('receiptChain.adopt.error.4', { arg0: String(payload.seq) }),
+        `ReceiptChain 续链失败 @seq ${String(payload.seq)}：previousReceiptHash 与上一条 payloadHash 不相接`,
       );
     }
     if (seen.has(payload.receiptId)) {
       throw new Error(
-        KernelTexts.get('receiptChain.adopt.error.5', { arg0: String(payload.seq), arg1: String(payload.receiptId) }),
+        `ReceiptChain 续链失败 @seq ${String(payload.seq)}：receiptId 重复（${String(payload.receiptId)}）`,
       );
     }
     seen.add(payload.receiptId);
@@ -242,15 +241,12 @@ export class ReceiptChain implements ReceiptChainPort {
     }
     if (all.length !== this.count) {
       throw new Error(
-        KernelTexts.get('receiptChain.export.error.1', {
-          arg0: String(all.length),
-          arg1: String(this.count),
-        }),
+        `回执存档条数（${String(all.length)}）与链内存记账（${String(this.count)}）不一致：拒绝导出残缺审计包`,
       );
     }
     const last = all[all.length - 1];
     if (last === undefined || ReceiptChain.hashOf(last.payload) !== this.lastHash) {
-      throw new Error(KernelTexts.get('receiptChain.export.error.2'));
+      throw new Error(`回执存档链尾哈希与内存链尾不一致：拒绝导出被截断/改写的审计包`);
     }
     return all;
   }
@@ -288,8 +284,8 @@ export class ReceiptChain implements ReceiptChainPort {
     const signer = this.options.signer;
     if (signer === undefined) {
       throw new Error(
-        KernelTexts.get('receiptChain.signSummary.error.1') +
-          KernelTexts.get('receiptChain.signSummary.error.2'),
+        `ReceiptChain.signSummary 需要注入 signer：无签名私钥时无法签发可信摘要` +
+          `（可改用 summary() 走自己的带外通道）`,
       );
     }
     const summary = this.summary();

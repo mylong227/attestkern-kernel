@@ -6,7 +6,6 @@ import {
 } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { DerError } from './derError.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 import type { Rfc3161SignatureAlgorithm } from './rfc3161Oids.ts';
 import type { Rfc3161TrustInput } from './rfc3161Verifier.ts';
 
@@ -38,14 +37,14 @@ export class Rfc3161TrustResolver {
   public static resolveTrust(trust: Rfc3161TrustInput): TrustMaterial {
     if (trust.kind === 'spki') {
       if (trust.publicKeyPem.trim() === '') {
-        throw new DerError(KernelTexts.get('rfc3161Verifier.resolveTrust.error.1'));
+        throw new DerError(`SPKI 信任输入为空`);
       }
       const key = createPublicKey({ key: trust.publicKeyPem, format: 'pem' });
       return { key, fingerprint: Rfc3161TrustResolver.fingerprintOf(key) };
     }
     if (trust.kind === 'certificate') {
       if (trust.certificatePem.trim() === '') {
-        throw new DerError(KernelTexts.get('rfc3161Verifier.resolveTrust.error.2'));
+        throw new DerError(`证书信任输入为空`);
       }
       const certificate = new X509Certificate(trust.certificatePem);
       return {
@@ -53,7 +52,7 @@ export class Rfc3161TrustResolver {
         fingerprint: Rfc3161TrustResolver.fingerprintOf(certificate.publicKey),
       };
     }
-    throw new DerError(KernelTexts.get('rfc3161Verifier.resolveTrust.error.3'));
+    throw new DerError(`未知的 TSA 信任输入类型`);
   }
 
 

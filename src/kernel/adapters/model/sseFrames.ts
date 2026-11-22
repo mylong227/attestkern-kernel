@@ -1,6 +1,5 @@
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 模型流式帧的安全 JSON 解析（跨协议共享）。
@@ -29,7 +28,7 @@ export class SseFrames {
       return JSON.parse(data) as unknown;
     } catch (error) {
       const detail = ErrorMessage.of(error);
-      throw new ModelCallError(KernelTexts.get('sseFrames.parse.error.1', { arg0: String(provider), arg1: String(detail) }), {
+      throw new ModelCallError(`${String(provider)} 流帧不是合法 JSON：${String(detail)}`, {
         retryable: false,
       });
     }

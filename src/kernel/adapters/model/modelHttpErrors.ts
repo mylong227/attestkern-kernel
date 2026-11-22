@@ -2,7 +2,6 @@ import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import type { ModelRequest } from '../../../contracts/ports/model/model.ts';
 import { log } from '../../util/logger.ts';
 import { ModelResponseShape } from './modelResponseShape.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 非流式/流式 HTTP 错误 → 结构化 `ModelCallError` 的共享映射器（2026-10-03 修，审计 D1/D3）。
@@ -138,7 +137,7 @@ export class ModelHttpErrors {
           ? 504
           : 500;
     return new ModelCallError(
-      KernelTexts.get('modelHttpErrors.streamError.result.1', { arg0: String(provider), arg1: String(errorType), arg2: String(message === '' ? '' : `: ${message}`) }),
+      `${String(provider)} 流中错误: ${String(errorType)}${String(message === '' ? '' : `: ${message}`)}`,
       {
         status,
         retryable: ModelHttpErrors.retryableOf(status),

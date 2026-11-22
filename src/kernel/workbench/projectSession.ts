@@ -96,7 +96,7 @@ export class SessionProjector {
    * 把会话事件流投影为 UI 状态。
    * @param events 会话事件（按事件序；storage.load 或 hub.eventsOf 皆可）。
    * @param pendingAsk live 挂起提问（hub.pendingAsk(sessionId)；无则 undefined）。
-   * @param labels 宿主注入的 UI 标签（缺省中性空串；`workbenchServer` 从 KernelTexts 取）。
+   * @param labels 宿主注入的 UI 标签（缺省中性空串；`workbenchServer` 提供）。
    * @returns 确定性的视图状态。
    */
   public static project(

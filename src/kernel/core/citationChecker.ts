@@ -24,7 +24,7 @@
  * string 视图，不另立名单。
  */
 import { FILE_WRITE_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
+
 
 /** 一条成功工具结果的证据视图（工具名 + 输出）。 */
 export interface CitationSuccess {
@@ -53,7 +53,7 @@ export interface CitationInput {
 export interface CitationVerdict {
   /** 是否放行：纯问答 / 无文本 / 有引用 均为 true。 */
   readonly ok: boolean;
-  /** 未通过原因（`ok === false` 时给出；运行时文案走 `KernelTexts`）。 */
+  /** 未通过原因（`ok === false` 时给出；文案在调用点内联）。 */
   readonly reason?: string | undefined;
 }
 
@@ -122,9 +122,7 @@ export class CitationChecker {
       writers.length > 0 ? writers : CitationChecker.distinctNames(input.successes);
     return {
       ok: false,
-      reason: KernelTexts.get('citationChecker.check.reason.1', {
-        arg0: triggerNames.join(', '),
-      }),
+      reason: `本回合文件写类工具（${triggerNames.join(', ')}）已成功，但收尾文本没有任何可复核引用（文件路径 / file:line / 结果 id / URL），完成状态记为 unverified`,
     };
   }
 

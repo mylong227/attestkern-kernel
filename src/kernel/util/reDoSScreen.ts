@@ -1,5 +1,5 @@
 
-import { KernelTexts } from './kernelTexts.ts';/**
+/**
  * 正则「灾难性回溯」预筛（2026-11-07 审计 P1-30）。
  *
  * ## 为什么需要
@@ -31,28 +31,28 @@ export class ReDoSScreen {
     if (source.length > ReDoSScreen.MAX_PATTERN_LENGTH) {
       return {
         safe: false,
-        reason: KernelTexts.get('reDoSScreen.inspect.reason.1', { arg0: String(source.length), arg1: String(ReDoSScreen.MAX_PATTERN_LENGTH) }),
+        reason: `正则过长（${String(source.length)} > ${String(ReDoSScreen.MAX_PATTERN_LENGTH)} 字符）：请缩小匹配范围`,
       };
     }
     // 量词套量词：一个分组内含 `+ * {n,}`，分组本身又被 `+ * {n,}` 量词化。
     if (/\((?:\\.|[^()])*[+*{][^()]*\)[+*{]/u.test(source)) {
       return {
         safe: false,
-        reason: KernelTexts.get('reDoSScreen.inspect.reason.2'),
+        reason: `检测到「量词套量词」（如 (a+)+）：可能触发灾难性回溯，请改写为不含嵌套量词的模式`,
       };
     }
     // 量词化的或分支：`(a|aa)+`。
     if (/\((?:\\.|[^()])*\|[^()]*\)[+*{]/u.test(source)) {
       return {
         safe: false,
-        reason: KernelTexts.get('reDoSScreen.inspect.reason.3'),
+        reason: `检测到「量词化的或分支」（如 (a|aa)+）：可能触发指数回溯，请改写模式`,
       };
     }
     // 量词化反向引用：`(\w+)\1*`。
     if (/\\\d[+*{]/u.test(source)) {
       return {
         safe: false,
-        reason: KernelTexts.get('reDoSScreen.inspect.reason.4'),
+        reason: `检测到「量词化反向引用」（如 (\\w+)\\1+）：可能触发灾难性回溯，请改写模式`,
       };
     }
     return { safe: true };

@@ -21,7 +21,6 @@
  */
 
 import { ArrayAt } from '../util/arrayAt.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -219,7 +218,7 @@ export class Bm25Index {
   public setDocument(slot: number, tokens: readonly string[]): void {
     if (!Number.isInteger(slot) || slot < 0 || slot > this.documents.length) {
       throw new Error(
-        KernelTexts.get('bm25Index.setDocument.error.1', { arg0: String(slot), arg1: String(this.documents.length) }),
+        `BM25 槽位越界：${String(slot)}（合法范围 0..${String(this.documents.length)}）`,
       );
     }
     if (slot === this.documents.length) {

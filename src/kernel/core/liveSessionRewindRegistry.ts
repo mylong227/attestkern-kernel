@@ -1,7 +1,6 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSessionRewindPort.ts';
 import { log } from '../util/logger.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 在跑会话的事件流回卷登记表（进程级）。
@@ -101,7 +100,7 @@ export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
         error: ErrorMessage.of(error),
       });
       throw new Error(
-        KernelTexts.get('liveSessionRewindRegistry.rewind.error.1', { arg0: String(ErrorMessage.of(error)) }),
+        `会话在跑但内存回卷失败（拒绝把回滚报告为成功）：${String(ErrorMessage.of(error))}`,
       );
     }
   }

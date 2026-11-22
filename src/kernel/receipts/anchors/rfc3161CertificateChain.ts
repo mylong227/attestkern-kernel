@@ -33,7 +33,6 @@ import { createHash, X509Certificate } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
 import { DerElement } from './derElement.ts';
 import { DerError } from './derError.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** EKU：id-kp-timeStamping（RFC 3161 §2.3）。 */
 const EKU_TIME_STAMPING = '1.3.6.1.5.5.7.3.8';
@@ -123,25 +122,25 @@ export class Rfc3161CertificateChain {
       detail,
     });
     if (Number.isNaN(at.getTime())) {
-      return fail(KernelTexts.get('rfc3161CertificateChain.validate.result.1'));
+      return fail(`genTime 无法解析为时刻，证书有效期不可判定`);
     }
     if (input.trustedRoots.length === 0) {
-      return fail(KernelTexts.get('rfc3161CertificateChain.validate.result.2'));
+      return fail(`trustedRoots 为空：时间戳链校验必须显式固定信任根（不接受令牌自带自签根）`);
     }
     let leaf: ParsedCertificate;
     let candidates: ParsedCertificate[];
     let roots: ParsedCertificate[];
     try {
-      leaf = Rfc3161CertificateChain.parsePem(input.certificatePem, KernelTexts.get('rfc3161CertificateChain.validate.text.1'));
+      leaf = Rfc3161CertificateChain.parsePem(input.certificatePem, `叶子证书`);
       candidates = input.chainPem.map((pem, index) =>
-        Rfc3161CertificateChain.parsePem(pem, KernelTexts.get('rfc3161CertificateChain.validate.text.2', { arg0: String(index) })),
+        Rfc3161CertificateChain.parsePem(pem, `中间证书[${String(index)}]`),
       );
       roots = input.trustedRoots.map((pem, index) =>
-        Rfc3161CertificateChain.parsePem(pem, KernelTexts.get('rfc3161CertificateChain.validate.text.3', { arg0: String(index) })),
+        Rfc3161CertificateChain.parsePem(pem, `信任根[${String(index)}]`),
       );
     } catch (error) {
       return fail(
-        KernelTexts.get('rfc3161CertificateChain.validate.result.3', { arg0: String(error instanceof Error ? error.message : String(error)) }),
+        `证书无法解析：${String(error instanceof Error ? error.message : String(error))}`,
       );
     }
     const trustedFingerprints = new Set(roots.map((root) => root.derFingerprint));
@@ -162,27 +161,27 @@ export class Rfc3161CertificateChain {
       );
       if (issuer === undefined) {
         return fail(
-          KernelTexts.get('rfc3161CertificateChain.validate.result.4', { arg0: String(current.certificate.subject) }) +
-            KernelTexts.get('rfc3161CertificateChain.validate.result.5'),
+          `证书链在「${String(current.certificate.subject)}」处断开：找不到可验签的签发者，` +
+            `或链未终止于固定信任根`,
         );
       }
       path.push(issuer);
       current = issuer;
     }
     if (root === undefined) {
-      return fail(KernelTexts.get('rfc3161CertificateChain.validate.result.6', { arg0: String(MAX_CHAIN_LENGTH) }));
+      return fail(`证书链超过 ${String(MAX_CHAIN_LENGTH)} 层或未终止于信任根`);
     }
 
     for (const item of path) {
       const notBefore = Date.parse(item.certificate.validFrom);
       const notAfter = Date.parse(item.certificate.validTo);
       if (Number.isNaN(notBefore) || Number.isNaN(notAfter)) {
-        return fail(KernelTexts.get('rfc3161CertificateChain.validate.result.7', { arg0: String(item.certificate.subject) }));
+        return fail(`证书有效期无法解析（subject=${String(item.certificate.subject)}）`);
       }
       if (at.getTime() < notBefore || at.getTime() > notAfter) {
         return fail(
-          KernelTexts.get('rfc3161CertificateChain.validate.result.8', { arg0: String(item.certificate.subject) }) +
-            KernelTexts.get('rfc3161CertificateChain.validate.result.1_2', { arg0: String(item.certificate.validFrom), arg1: String(item.certificate.validTo) }),
+          `证书在 genTime 时刻无效（subject=${String(item.certificate.subject)}，` +
+            `validFrom=${String(item.certificate.validFrom)}，validTo=${String(item.certificate.validTo)}）`,
         );
       }
     }
@@ -192,33 +191,33 @@ export class Rfc3161CertificateChain {
       extensions = Rfc3161CertificateChain.extensionsOf(leaf.der);
     } catch (error) {
       return fail(
-        KernelTexts.get('rfc3161CertificateChain.validate.result.9', { arg0: String(error instanceof Error ? error.message : String(error)) }),
+        `叶子证书扩展无法解析：${String(error instanceof Error ? error.message : String(error))}`,
       );
     }
     if (extensions.basicConstraintsCa) {
       return fail(
-        KernelTexts.get('rfc3161CertificateChain.validate.result.10'),
+        `叶子证书是 CA 证书（basicConstraints.cA=true）——RFC 3161 要求时间戳证书非 CA`,
       );
     }
     if (!extensions.extKeyUsage.includes(EKU_TIME_STAMPING)) {
       return fail(
-        KernelTexts.get('rfc3161CertificateChain.validate.result.11'),
+        `叶子证书缺少 id-kp-timeStamping EKU（1.3.6.1.5.5.7.3.8）——不是 TSA 专用证书`,
       );
     }
     if (!extensions.extKeyUsageCritical) {
-      return fail(KernelTexts.get('rfc3161CertificateChain.validate.result.12'));
+      return fail(`叶子证书的 EKU 扩展必须标记为 critical（RFC 3161 §2.3）`);
     }
     if (extensions.keyUsage === undefined) {
-      return fail(KernelTexts.get('rfc3161CertificateChain.validate.result.13'));
+      return fail(`叶子证书缺少 keyUsage 扩展（RFC 3161 §2.3 要求 digitalSignature / nonRepudiation）`);
     }
     const usage = Rfc3161CertificateChain.keyUsageBits(extensions.keyUsage);
     if (!usage.digitalSignature && !usage.nonRepudiation) {
-      return fail(KernelTexts.get('rfc3161CertificateChain.validate.result.14'));
+      return fail(`叶子证书 keyUsage 未置 digitalSignature / nonRepudiation（不能用于签名时间戳）`);
     }
     if (input.policies !== undefined && input.policies.length > 0) {
       if (policyOid === undefined || !input.policies.includes(policyOid)) {
         return fail(
-          KernelTexts.get('rfc3161CertificateChain.validate.result.15', { arg0: String(policyOid ?? KernelTexts.get('rfc3161CertificateChain.validate.text.1_2')), arg1: String(input.policies.join(', ')) }),
+          `TSTInfo.policy（${String(policyOid ?? `缺失`)}）不在允许名单内（${String(input.policies.join(', '))}）`,
         );
       }
     }
@@ -243,7 +242,7 @@ export class Rfc3161CertificateChain {
    * @returns 解析结果。
    */
   private static parsePem(pem: string, label: string): ParsedCertificate {
-    if (pem.trim() === '') throw new Error(KernelTexts.get('rfc3161CertificateChain.parsePem.error.1', { arg0: String(label) }));
+    if (pem.trim() === '') throw new Error(`${String(label)} PEM 为空`);
     const certificate = new X509Certificate(pem);
     const der = certificate.raw;
     return {
@@ -340,7 +339,7 @@ export class Rfc3161CertificateChain {
     DerElement.expect(sequence, 0x30, 'BasicConstraints');
     const first = sequence.children[0];
     if (first === undefined || first.tag !== 0x01) return false;
-    if (first.constructed) throw new DerError(KernelTexts.get('rfc3161CertificateChain.basicConstraintsCaOf.error.1'));
+    if (first.constructed) throw new DerError(`BasicConstraints.cA 不能是构造型编码`);
     return first.content.length > 0 && first.content[0] !== 0x00;
   }
 
@@ -356,8 +355,8 @@ export class Rfc3161CertificateChain {
   } {
     const element = DerElement.parseSingle(bitString, 'KeyUsage');
     DerElement.expect(element, 0x03, 'KeyUsage');
-    if (element.constructed) throw new DerError(KernelTexts.get('rfc3161CertificateChain.keyUsageBits.error.1'));
-    if (element.content.length < 2) throw new DerError(KernelTexts.get('rfc3161CertificateChain.keyUsageBits.error.2'));
+    if (element.constructed) throw new DerError(`KeyUsage 不能是构造型编码`);
+    if (element.content.length < 2) throw new DerError(`KeyUsage 内容不足（至少 2 字节）`);
     const bits = element.content[1]!;
     return {
       digitalSignature: (bits & 0x80) !== 0,

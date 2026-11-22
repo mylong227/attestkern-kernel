@@ -9,7 +9,6 @@ import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_HOVER_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -49,12 +48,12 @@ export class LspHoverTool {
     }
     try {
       const doc = await this.lsp.hover(target.file, target.line, target.character);
-      return { callId: call.id, ok: true, output: doc ?? KernelTexts.get('lspHoverTool.handle.output.1') };
+      return { callId: call.id, ok: true, output: doc ?? `无悬停文档` };
     } catch (error) {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('lspHoverTool.handle.error.1', { arg0: String(ErrorMessage.of(error)) }),
+        error: `LSP 悬停失败: ${String(ErrorMessage.of(error))}`,
       };
     }
   }

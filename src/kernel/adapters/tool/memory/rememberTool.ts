@@ -9,7 +9,6 @@ import type {
 import type { LongTermMemoryPort } from '../../../../contracts/ports/memory/longTermMemory.ts';
 import { MemoryValueSlot } from '../../memory/memoryValueSlot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * 长期记忆写入工具（#S28）：模型显式沉淀一条跨会话持久的 durable fact
@@ -55,7 +54,7 @@ export class RememberTool {
   public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const factText = String(call.arguments['fact'] ?? '').trim();
     if (factText === '') {
-      return { callId: call.id, ok: false, error: KernelTexts.get('rememberTool.handle.error.1') };
+      return { callId: call.id, ok: false, error: `fact 不能为空` };
     }
     const topic =
       typeof call.arguments['topic'] === 'string' ? (call.arguments['topic'] as string) : undefined;
@@ -82,7 +81,7 @@ export class RememberTool {
             duplicateOf: duplicate.id,
             id: duplicate.id,
             count: this.memory.count,
-            note: KernelTexts.get('rememberTool.handle.note.1'),
+            note: `同内容事实已存在，未重复写入`,
           },
           null,
           2,

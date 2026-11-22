@@ -17,7 +17,6 @@
  * 缺的正是把两者**合成一句可行动结论**的这一层。判定优先级见 {@link CacheMissAttributionAnalyst.attribute}。
  */
 import { PrefixStability } from '../context/prefixStability.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 缓存未命中的分因。
@@ -108,8 +107,8 @@ export class CacheMissAttributionAnalyst {
       return {
         cause: 'not-reported',
         reason: none
-          ? KernelTexts.get('cacheMissAttributionAnalyst.attribute.reason.1')
-          : KernelTexts.get('cacheMissAttributionAnalyst.attribute.reason.2'),
+          ? `本会话尚无任何上报缓存的模型调用（0 次）⇒ 显示 0% 是假读数，先确认端点是否上报该字段`
+          : `端点未上报缓存字段（cachedPromptTokens 缺省）⇒ 显示 0% 是假读数，先确认端点/字段`,
         evidence,
       };
     }
@@ -117,7 +116,7 @@ export class CacheMissAttributionAnalyst {
     if (cachedPromptTokens > 0) {
       return {
         cause: 'hit',
-        reason: KernelTexts.get('cacheMissAttributionAnalyst.attribute.reason.3', { arg0: String(cachedPromptTokens), arg1: String(promptTokens) }),
+        reason: `命中 ${String(cachedPromptTokens)}/${String(promptTokens)} token`,
         evidence,
       };
     }
@@ -127,7 +126,7 @@ export class CacheMissAttributionAnalyst {
     if (!hasPrevious) {
       return {
         cause: 'cold-start',
-        reason: KernelTexts.get('cacheMissAttributionAnalyst.attribute.reason.4'),
+        reason: `本会话第一次请求（无前序前缀可复用）⇒ 0% 属正常，不必处置`,
         evidence,
       };
     }
@@ -139,8 +138,8 @@ export class CacheMissAttributionAnalyst {
       return {
         cause: 'prefix-rewrite',
         reason:
-          KernelTexts.get('cacheMissAttributionAnalyst.attribute.reason.5', { arg0: String(prefixReuseRatio.toFixed(3)), arg1: String(CacheMissAttributionAnalyst.PREFIX_REUSE_FLOOR) }) +
-          KernelTexts.get('cacheMissAttributionAnalyst.attribute.reason.6'),
+          `相邻请求公共前缀占比 ${String(prefixReuseRatio.toFixed(3))} < ${String(CacheMissAttributionAnalyst.PREFIX_REUSE_FLOOR)}` +
+          ` ⇒ 前缀在字节级被改写（查 PrefixStability / canonical 的稳定性）`,
         evidence,
       };
     }
@@ -148,25 +147,25 @@ export class CacheMissAttributionAnalyst {
     if (gapMs !== undefined && gapMs > ttlMs) {
       return {
         cause: 'ttl-expired',
-        reason: KernelTexts.get('cacheMissAttributionAnalyst.attribute.reason.7', { arg0: String(gapMs), arg1: String(ttlMs) }),
+        reason: `距上次请求 ${String(gapMs)}ms > TTL ${String(ttlMs)}ms ⇒ 缓存条目已过期（外部条件）`,
         evidence,
       };
     }
     // ⑥ 有上报、但**信号不全**时不得冒充"前缀稳定"（那会把"没测到"说成"查过了"）。
     const missing: string[] = [];
-    if (prefixReuseRatio === undefined) missing.push(KernelTexts.get('cacheMissAttributionAnalyst.attribute.text.1'));
-    if (gapMs === undefined) missing.push(KernelTexts.get('cacheMissAttributionAnalyst.attribute.text.2'));
+    if (prefixReuseRatio === undefined) missing.push(`前缀占比`);
+    if (gapMs === undefined) missing.push(`请求间隔`);
     if (missing.length > 0) {
       return {
         cause: 'unknown',
-        reason: KernelTexts.get('cacheMissAttributionAnalyst.attribute.reason.8', { arg0: String(missing.join(KernelTexts.get('common.conjunction.and'))) }),
+        reason: `有上报但缺${String(missing.join(`与`))}信号 ⇒ 无法归因（不是"没问题"，是"没测到"；旧会话快照不含前缀占比）`,
         evidence,
       };
     }
     // ⑦ 前缀稳定、间隔也在 TTL 内：原因不在本机可控面。
     return {
       cause: 'unknown',
-      reason: KernelTexts.get('cacheMissAttributionAnalyst.attribute.reason.9'),
+      reason: `有上报且前缀稳定、间隔在 TTL 内 ⇒ 原因不在本机可控面（端点行为/容量/配额）`,
       evidence,
     };
   }

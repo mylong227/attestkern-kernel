@@ -1,5 +1,4 @@
 import type { RoutePrice } from '../../../contracts/ports/model/model.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -241,18 +240,18 @@ export const UNPRICED_DEFAULT_FAMILIES: Readonly<Record<string, string>> = {
   // kimi-k2.6 / kimi-k2.7-code / kimi-k3，三者都有厂商直连单价）。"不定价"的前提是没有现役型号，
   // 而不是给一个已下线的名字留一条理由——留着会让判据③（登记项必须被出货模型命中）失真。
   'glm-4-plus':
-    KernelTexts.get('routePricing.UNPRICED_DEFAULT_FAMILIES.text.1') +
-    KernelTexts.get('routePricing.UNPRICED_DEFAULT_FAMILIES.text.2') +
-    KernelTexts.get('routePricing.UNPRICED_DEFAULT_FAMILIES.text.3') +
-    KernelTexts.get('routePricing.UNPRICED_DEFAULT_FAMILIES.text.4'),
+    `智谱 GLM-4-plus：① 官方模型概览页的**现役 9 款核心模型**里没有它（现役为 GLM-5.3 / 5.3-Flash / ` +
+    `5.3-FlashX / 5.2 等），属上一代；② 官方 GLM-4 文档页虽给出「5 元 / 百万 Tokens」，但那是**人民币**` +
+    `且是**单档数字**，而本表口径是 **USD / 百万 token 且分输入与输出**——两者不可直接换算（要引入汇率` +
+    `假设，且缺输出价）⇒ 不猜数字。`,
   'qwen3-coder-plus':
-    KernelTexts.get('routePricing.UNPRICED_DEFAULT_FAMILIES.text.5') +
-    KernelTexts.get('routePricing.UNPRICED_DEFAULT_FAMILIES.text.6') +
-    KernelTexts.get('routePricing.UNPRICED_DEFAULT_FAMILIES.text.7'),
+    `通义 qwen3-coder-plus：聚合价目库（坐标见 PRICE_SOURCES）里**有条目但成本字段为空**` +
+    `（\`dashscope/qwen3-coder-plus\` 与 \`...-2025-07-22\` 两条的 in/out 均无值；同一批的 ` +
+    `\`qwen3-coder-flash\` 亦然）⇒ 库侧没有可用数字，官方 dashscope 计费页为 JS 渲染、本机取不到正文 ⇒ 不猜。`,
   qwen:
-    KernelTexts.get('routePricing.UNPRICED_DEFAULT_FAMILIES.text.8') +
-    KernelTexts.get('routePricing.UNPRICED_DEFAULT_FAMILIES.text.9') +
-    KernelTexts.get('routePricing.UNPRICED_DEFAULT_FAMILIES.text.10'),
+    `裸前缀 qwen：同名模型既可能跑在 dashscope（付费）也可能跑在本地 ollama（边际成本≈0），` +
+    `模型名区分不了计费方 ⇒ **不按 0 计**（宁高勿低）。注意：明确档位（qwen-max / qwen-plus /` +
+    `qwen-turbo）已有真实单价并落在价目表；本键只兜住「只写了 qwen 且无法定档」的名字。`,
 };
 
 /**
@@ -286,31 +285,31 @@ export const PRICE_SOURCES: Readonly<
     //   https://api.github.com/repos/BerriAI/litellm/git/blobs/780adab42ab7e028f2e04faf8b68b67af4dc3813
     ref: 'repo:BerriAI/litellm@780adab42ab7e028f2e04faf8b68b67af4dc3813#path=model_prices_and_context_window.json',
     note:
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.1') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.1_2') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.2_2') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.3_2') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.4_2') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.5_2') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.6_2') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.2'),
+      `LiteLLM model_prices_and_context_window.json（4042 条）。取厂商直连条目：` +
+      `deepseek(flash 0.30/1.20 cache 0.006；pro 1.32/3.96 cache 0.044)、` +
+      `moonshot(moonshot-v1 8k/32k/128k = 0.20/2.00、1.00/3.00、2.00/5.00)、` +
+      `zai(glm-4.5 0.60/2.20；air 0.20/1.10；flash 0/0)、` +
+      `dashscope(qwen-max 1.60/6.40；plus 0.40/1.20；turbo 0.05/0.20)、` +
+      `gemini(2.5-pro 1.25/10 cache 0.125；flash 0.30/2.50 cache 0.03；` +
+      `flash-lite 0.10/0.40 cache 0.01)、openai(gpt-4.1 2.00/8.00 cache 0.50)、` +
+      `bedrock(claude-3-5-haiku 0.80/4.00 cache 0.08 —— 见上方「例外一处」)。`,
   },
   '2026-10-15-litellm-snapshot': {
     // 取回方式（地址写在注释里：`src/**` 的**代码行**不得出现硬编码地址）：
     //   https://api.github.com/repos/BerriAI/litellm/git/blobs/1cdad96a076fcf035ce39184a42835ff3ba8fe98
     ref: 'repo:BerriAI/litellm@1cdad96a076fcf035ce39184a42835ff3ba8fe98#path=model_prices_and_context_window.json',
     note:
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.3') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.4') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.7_2') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.8_2') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.9_2') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.5') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.6') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.10') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.7') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.8') +
-      KernelTexts.get('routePricing.PRICE_SOURCES.note.9'),
+      `LiteLLM model_prices_and_context_window.json（4125 条；源提交 71e508b65dc4246f059777836f8ebe12f6ecf3a7）。` +
+      `**厂商直连复核**：2026-10-11 那批 17 个键逐项重查，**数值与旧快照完全一致**（deepseek-v4 flash 0.30/1.20 ` +
+      `cache 0.006、pro 1.32/3.96 cache 0.044；moonshot-v1 8k/32k/128k = 0.20/2.00、1.00/3.00、2.00/5.00；` +
+      `zai glm-4.5 0.60/2.20、air 0.20/1.10、flash 0/0；dashscope qwen-max 1.60/6.40、plus 0.40/1.20、` +
+      `turbo 0.05/0.20；gemini 2.5-pro 1.25/10 cache 0.125、flash 0.30/2.50 cache 0.03、flash-lite 0.10/0.40 ` +
+      `cache 0.01；gpt-4.1 2.00/8.00 cache 0.50），故旧条目仍有效、本条目是**复核与新增**。` +
+      `新增三个 Moonshot 现役型号的厂商直连价（\`moonshot/*\`）：kimi-k2.6 0.95/4.00 cache 0.16、` +
+      `kimi-k2.7-code 0.95/4.00 cache 0.19、kimi-k3 3.00/15.00 cache 0.30。` +
+      `**边界一处**：\`kimi-k2.7-code-highspeed\` 无厂商直连条目（仅转售档）⇒ 不进预设、不单独定价，` +
+      `它会**前缀命中** kimi-k2.7-code 那一行（真价约 1.90/8.00，故仍属偏低但比兜底价更接近）。` +
+      `**唯一例外仍是 3.5 Haiku**（旧条目已注明：库里无 anthropic 直连条目，取 bedrock 同型号档）。`,
   },
 };
 

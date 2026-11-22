@@ -1,5 +1,4 @@
 import type { PluginManifest } from './manifest.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -23,7 +22,7 @@ export const BUNDLED_PLUGINS: readonly BundledPlugin[] = [
   {
     name: 'github-tools',
     version: '0.1.0',
-    description: KernelTexts.get('bundledRegistry.BUNDLED_PLUGINS.description.1'),
+    description: `GitHub 仓库/Issue 检索（声明 net.connect）`,
     author: 'OmniHarness Samples',
     permissions: ['net.connect'],
     entry: 'index.js',
@@ -33,7 +32,7 @@ export const BUNDLED_PLUGINS: readonly BundledPlugin[] = [
   {
     name: 'web-fetch',
     version: '0.1.0',
-    description: KernelTexts.get('bundledRegistry.BUNDLED_PLUGINS.description.2'),
+    description: `抓取网页并抽取正文文本（声明 net.connect）`,
     author: 'OmniHarness Samples',
     permissions: ['net.connect'],
     entry: 'index.js',
@@ -43,7 +42,7 @@ export const BUNDLED_PLUGINS: readonly BundledPlugin[] = [
   {
     name: 'pdf-read',
     version: '0.1.0',
-    description: KernelTexts.get('bundledRegistry.BUNDLED_PLUGINS.description.3'),
+    description: `读取本地 PDF 抽取文本（声明 fs.read）`,
     author: 'OmniHarness Samples',
     permissions: ['fs.read'],
     entry: 'index.js',
@@ -53,7 +52,7 @@ export const BUNDLED_PLUGINS: readonly BundledPlugin[] = [
   {
     name: 'hello-tool',
     version: '0.1.0',
-    description: KernelTexts.get('bundledRegistry.BUNDLED_PLUGINS.description.4'),
+    description: `示例工具插件：注册 hello 工具验证插件闭环（无敏感权限）`,
     author: 'OmniHarness Samples',
     permissions: [],
     entry: 'index.js',

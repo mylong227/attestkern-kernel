@@ -1,6 +1,5 @@
 import { closeSync, openSync, readSync } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
-import { KernelTexts } from './kernelTexts.ts';
 
 /**
  * JSONL 同步流式行读取（单一实现，2026-11-10 信息保全）。
@@ -48,10 +47,7 @@ export class JsonlLines {
         }
         if (Buffer.byteLength(carry, 'utf8') > maxLineBytes) {
           throw new Error(
-            KernelTexts.get('jsonlLines.forEach.error.1', {
-              arg0: String(maxLineBytes),
-              arg1: path,
-            }),
+            `JSONL 单行超过上限 ${String(maxLineBytes)} 字节：${path}`,
           );
         }
       }

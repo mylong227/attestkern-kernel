@@ -29,7 +29,6 @@ import type {
   GeminiWirePart,
   MessageWithAttachments,
 } from './geminiTypes.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** Gemini 官方 v1beta 基址（配置缺省时使用；CLI 路径由 `defaults/endpoints.json` 提供同值）。 */
 const DEFAULT_BASE_URL = endpointDefaults.urlOf('geminiBase');
@@ -101,8 +100,8 @@ export class GeminiModel implements ModelPort {
     const apiKey = (config.apiKey ?? '').trim() || envKey || '';
     if (apiKey === '') {
       throw new Error(
-        KernelTexts.get('geminiModel.constructor.error.1') +
-          KernelTexts.get('geminiModel.constructor.error.2'),
+        `Gemini 适配器需要 API Key：请设置 GEMINI_API_KEY 或 GOOGLE_API_KEY 环境变量，` +
+          `或通过 --api-key / omniharness.json 的 apiKey 传入（fail-closed，不会发出无凭据请求）`,
       );
     }
     this.apiKey = apiKey;
@@ -132,12 +131,12 @@ export class GeminiModel implements ModelPort {
       // 响应头到达即算「有进展」：为紧随其后的响应体读取续期。
       guard?.touch();
       if (!response.ok) {
-        throw await ModelHttpErrors.from(response, KernelTexts.get('geminiModel.generate.error.1'));
+        throw await ModelHttpErrors.from(response, `Gemini 请求失败`);
       }
       const payload = await ModelResponseShape.read(response, 'Gemini');
       return this.parseOutput(this.responseOf(payload));
     } catch (error) {
-      throw this.guard.wrap(error, guard, KernelTexts.get('geminiModel.generate.error.2'));
+      throw this.guard.wrap(error, guard, `Gemini 模型请求`);
     } finally {
       guard?.dispose();
     }
@@ -156,12 +155,12 @@ export class GeminiModel implements ModelPort {
       const response = await fetch(this.endpoint(true), this.buildRequest(request, guard, true));
       guard?.touch();
       if (!response.ok) {
-        throw await ModelHttpErrors.from(response, KernelTexts.get('geminiModel.stream.error.1'));
+        throw await ModelHttpErrors.from(response, `Gemini 流式请求失败`);
       }
       const body = response.body;
       if (body === null) {
         // 明确 fail-closed：没有响应体就无法区分「空回复」与「传输被截断」。
-        throw new ModelCallError(KernelTexts.get('geminiModel.stream.error.2'), {
+        throw new ModelCallError(`Gemini 流式响应缺少响应体（fail-closed）`, {
           retryable: false,
         });
       }
@@ -194,7 +193,7 @@ export class GeminiModel implements ModelPort {
         ...(state.finishReason !== undefined ? { finishReason: state.finishReason } : {}),
       };
     } catch (error) {
-      throw this.guard.wrap(error, guard, KernelTexts.get('geminiModel.stream.error.3'));
+      throw this.guard.wrap(error, guard, `Gemini 模型流式请求`);
     } finally {
       guard?.dispose();
     }
@@ -259,7 +258,7 @@ export class GeminiModel implements ModelPort {
   private bodyOf(request: ModelRequest): Record<string, unknown> {
     const { system, contents } = this.contentsOf(request.messages);
     if (contents.length === 0) {
-      throw new Error(KernelTexts.get('geminiModel.bodyOf.error.1'));
+      throw new Error(`Gemini 请求缺少可发送的 messages（contents 为空，fail-closed）`);
     }
     const body: Record<string, unknown> = { contents };
     if (system !== undefined) {
@@ -364,7 +363,7 @@ export class GeminiModel implements ModelPort {
         ];
       }
       // 兜底（正常链路已被 sanitizeToolRounds 过滤）：无法配对的结果降级为文本，绝不伪造配对。
-      return [{ text: KernelTexts.get('geminiModel.partsOf.text.1', { arg0: String(message.content) }) }];
+      return [{ text: `[工具结果] ${String(message.content)}` }];
     }
     const parts: GeminiWirePart[] = [];
     if (message.content !== '') {
@@ -388,7 +387,7 @@ export class GeminiModel implements ModelPort {
       const inline = GeminiWire.inlineDataOf(image.url, image.data, image.mediaType);
       parts.push(
         inline === undefined
-          ? { text: KernelTexts.get('geminiModel.attachmentParts.text.1') }
+          ? { text: `[图片不可用] 仅支持内联 base64；请重新附加或上传到 Gemini Files API。` }
           : { inlineData: inline },
       );
     }
@@ -398,14 +397,14 @@ export class GeminiModel implements ModelPort {
         parts.push(
           inline === undefined
             ? {
-                text: KernelTexts.get('geminiModel.attachmentParts.text.2', { arg0: String(file.name), arg1: String(file.mediaType) }),
+                text: `[附件不可用] ${String(file.name)}（${String(file.mediaType)}）：仅支持内联 base64。`,
               }
             : { inlineData: inline },
         );
         continue;
       }
       // 非视觉文件无法作为 Gemini 原生输入：保留文件名 + MIME 的文本说明，上下文不丢。
-      parts.push({ text: KernelTexts.get('geminiModel.attachmentParts.text.3', { arg0: String(file.name), arg1: String(file.mediaType) }) });
+      parts.push({ text: `[附件] ${String(file.name)}（${String(file.mediaType)}）` });
     }
     return parts;
   }
@@ -456,7 +455,7 @@ export class GeminiModel implements ModelPort {
   private responseOf(payload: ModelResponsePayload): GeminiResponse {
     const blockReason = GeminiModel.blockReasonOf(payload.body);
     if (blockReason !== undefined) {
-      throw new ModelCallError(KernelTexts.get('geminiModel.responseOf.error.1', { arg0: String(blockReason) }), {
+      throw new ModelCallError(`Gemini 响应被安全策略拦截: ${String(blockReason)}`, {
         status: 200,
         retryable: false,
         responseBody: payload.text.slice(0, ModelResponseShape.MAX_BODY_CHARS),
@@ -465,7 +464,7 @@ export class GeminiModel implements ModelPort {
     if (!GeminiModel.hasCandidates(payload.body)) {
       throw ModelResponseShape.malformed(
         'Gemini',
-        KernelTexts.get('geminiModel.responseOf.error.2'),
+        `缺少候选回答 candidates（缺失 / 为空数组 / null，且无 promptFeedback.blockReason）`,
         payload.text,
       );
     }

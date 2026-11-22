@@ -9,7 +9,6 @@ import { createPublicKey, sign as signSync, verify as verifySync } from 'node:cr
 import type { KeyObject } from 'node:crypto';
 import { generateKeyPair } from 'jose';
 import type { ReceiptSigner } from '../receiptChain.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** EdDSA 签名器选项。 */
 export interface JoseReceiptSignerOptions {
@@ -55,7 +54,7 @@ export class JoseReceiptSigner implements ReceiptSigner {
       return createPublicKey(this.privateKey as never).export({ type: 'spki', format: 'pem' }).toString();
     } catch (error) {
       throw new Error(
-        KernelTexts.get('joseSigner.publicSpki.error.1', { arg0: String(ErrorMessage.of(error)) }),
+        `publicSpki() 无法从当前私钥形态导出公钥：${String(ErrorMessage.of(error))}`,
       );
     }
   }

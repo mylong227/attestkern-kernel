@@ -16,7 +16,6 @@
  */
 
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** `decisionEngine` 段允许的 key 全集（新增配置项必须同时加到 `DecisionEngineConfig` 与本表）。 */
 const DECISION_KEYS: ReadonlySet<string> = new Set([
@@ -52,27 +51,27 @@ export class DecisionEngineConfigValidator {
       return undefined;
     }
     if (!DecisionEngineConfigValidator.isPlainObject(raw)) {
-      return KernelTexts.get('decisionEngineConfigValidator.validate.result.1');
+      return `decisionEngine 应为对象（字段：mode / repo / pythonPath / modelDir / warm / timeoutMs / trace）`;
     }
     for (const key of Object.keys(raw)) {
       if (!DECISION_KEYS.has(key)) {
-        return KernelTexts.get('decisionEngineConfigValidator.validate.result.2', { arg0: String(key), arg1: String([...DECISION_KEYS].join(' / ')) });
+        return `decisionEngine 含未知 key '${String(key)}'（允许：${String([...DECISION_KEYS].join(' / '))}）`;
       }
     }
     const mode = raw['mode'];
     if (mode !== undefined && !MODES.includes(mode as string)) {
-      return KernelTexts.get('decisionEngineConfigValidator.validate.result.3', { arg0: String(MODES.join(' / ')), arg1: String(DecisionEngineConfigValidator.describe(mode)) });
+      return `decisionEngine.mode 只能是 ${String(MODES.join(' / '))}（收到 ${String(DecisionEngineConfigValidator.describe(mode))}）`;
     }
     for (const key of STRING_KEYS) {
       const value = raw[key];
       if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
-        return KernelTexts.get('decisionEngineConfigValidator.validate.result.4', { arg0: String(key), arg1: String(DecisionEngineConfigValidator.describe(value)) });
+        return `decisionEngine.${String(key)} 应为非空字符串（收到 ${String(DecisionEngineConfigValidator.describe(value))}）`;
       }
     }
     for (const key of BOOLEAN_KEYS) {
       const value = raw[key];
       if (value !== undefined && typeof value !== 'boolean') {
-        return KernelTexts.get('decisionEngineConfigValidator.validate.result.5', { arg0: String(key), arg1: String(DecisionEngineConfigValidator.describe(value)) });
+        return `decisionEngine.${String(key)} 应为布尔值（收到 ${String(DecisionEngineConfigValidator.describe(value))}）`;
       }
     }
     const timeout = raw['timeoutMs'];
@@ -80,7 +79,7 @@ export class DecisionEngineConfigValidator {
       timeout !== undefined &&
       (typeof timeout !== 'number' || !Number.isFinite(timeout) || timeout <= 0)
     ) {
-      return KernelTexts.get('decisionEngineConfigValidator.validate.result.6', { arg0: String(DecisionEngineConfigValidator.describe(timeout)) });
+      return `decisionEngine.timeoutMs 应为正有限数（毫秒，收到 ${String(DecisionEngineConfigValidator.describe(timeout))}）`;
     }
     return undefined;
   }

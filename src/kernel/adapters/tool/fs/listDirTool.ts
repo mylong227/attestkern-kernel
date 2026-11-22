@@ -11,7 +11,6 @@ import type {
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 列目录工具：仅限工作区内，列出条目（名称 + 类型）。 */
 export class ListDirTool {
@@ -42,7 +41,7 @@ export class ListDirTool {
     const root = ToolWorkspaceRoot.of(this.workspaceRoot, context);
     const guard = new WorkspaceGuard(root);
     if (!guard.isInside(relative)) {
-      return { callId: call.id, ok: false, error: KernelTexts.get('listDirTool.handle.error.1', { arg0: String(relative) }) };
+      return { callId: call.id, ok: false, error: `路径越界: ${String(relative)}` };
     }
     try {
       const entries = await readdir(resolve(root, relative), { withFileTypes: true });
@@ -55,8 +54,8 @@ export class ListDirTool {
           callId: call.id,
           ok: false,
           error:
-            KernelTexts.get('listDirTool.handle.error.2', { arg0: String(relative), arg1: String(root) }) +
-            KernelTexts.get('listDirTool.handle.error.3'),
+            `目录不存在: ${String(relative)}（工作区根：${String(root)}）。` +
+            `可用 list_dir 查看上级目录，或用 glob 按路径查找；注意大小写与路径分隔符。`,
         };
       }
       return { callId: call.id, ok: false, error: detail };

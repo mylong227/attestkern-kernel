@@ -17,7 +17,6 @@ import { LspCodeActionNormalizer } from './lspCodeActionNormalizer.ts';
 import { LspResultNormalizer } from './lspResultNormalizer.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { FileReadLimit } from '../../util/fileReadLimit.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 适配器可选项。 */
 export interface LspProcessAdapterOptions {
@@ -178,7 +177,7 @@ export class LspProcessAdapter implements LspPort {
   public async workspaceSymbols(query: string): Promise<readonly LspWorkspaceSymbol[]> {
     await this.ensureStarted();
     const result = await this.requireConn().request('workspace/symbol', { query });
-    return LspSymbolNormalizer.normalizeWorkspace(result, KernelTexts.get('lspProcessAdapter.workspaceSymbols.result.1', { arg0: String(query) }));
+    return LspSymbolNormalizer.normalizeWorkspace(result, `(工作区查询: ${String(query)})`);
   }
 
   /**
@@ -276,7 +275,7 @@ export class LspProcessAdapter implements LspPort {
    */
   private requireConn(): LspJsonRpcConnection {
     if (this.conn === undefined) {
-      throw new Error(KernelTexts.get('lspProcessAdapter.requireConn.error.1'));
+      throw new Error(`LSP 连接尚未建立`);
     }
     return this.conn;
   }
@@ -293,7 +292,7 @@ export class LspProcessAdapter implements LspPort {
     }
     if (this.conn !== undefined) {
       if (this.conn.isDead) {
-        throw new Error(KernelTexts.get('lspProcessAdapter.ensureStarted.error.1'));
+        throw new Error(`LSP 会话已终止（进程异常退出），请重建适配器`);
       }
       return;
     }

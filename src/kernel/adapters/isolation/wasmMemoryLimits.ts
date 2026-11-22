@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../../util/kernelTexts.ts';/**
+/**
  * wasm 模块的内存声明解析（**资源硬上限**的前置检查；`BuiltinWasmRunner` 的资源面判据依赖它）。
  *
  * ## 为什么必须自己解析
@@ -49,10 +49,10 @@ export class WasmMemoryLimits {
    * @returns 各内存声明；畸形模块给可读原因
    */
   public static scan(bytes: Uint8Array): WasmMemoryScan {
-    if (bytes.length < 8) return { ok: false, reason: KernelTexts.get('wasmMemoryLimits.scan.reason.1') };
+    if (bytes.length < 8) return { ok: false, reason: `模块字节过短（不足 wasm 头）` };
     const magic = [0x00, 0x61, 0x73, 0x6d];
     for (let i = 0; i < magic.length; i += 1) {
-      if (bytes[i] !== magic[i]) return { ok: false, reason: KernelTexts.get('wasmMemoryLimits.scan.reason.2') };
+      if (bytes[i] !== magic[i]) return { ok: false, reason: `不是 wasm 模块（魔数不符）` };
     }
     let offset = 8;
     while (offset < bytes.length) {
@@ -62,7 +62,7 @@ export class WasmMemoryLimits {
       const payloadStart = sizeRead.next;
       const payloadEnd = payloadStart + sizeRead.value;
       if (payloadEnd > bytes.length) {
-        return { ok: false, reason: KernelTexts.get('wasmMemoryLimits.scan.reason.3', { arg0: String(id) }) };
+        return { ok: false, reason: `段 ${String(id)} 长度越界（模块被截断）` };
       }
       if (id === MEMORY_SECTION_ID) {
         return WasmMemoryLimits.parseMemories(bytes, payloadStart, payloadEnd);
@@ -88,7 +88,7 @@ export class WasmMemoryLimits {
     for (let index = 0; index < countRead.value; index += 1) {
       const flags = bytes[cursor];
       if (flags === undefined || cursor >= end) {
-        return { ok: false, reason: KernelTexts.get('wasmMemoryLimits.parseMemories.reason.1') };
+        return { ok: false, reason: `memory 段被截断（缺 limits 声明）` };
       }
       cursor += 1;
       const minRead = WasmMemoryLimits.readLeb(bytes, cursor);
@@ -101,7 +101,7 @@ export class WasmMemoryLimits {
         if (maxRead.value < minRead.value) {
           return {
             ok: false,
-            reason: KernelTexts.get('wasmMemoryLimits.parseMemories.reason.2', { arg0: String(maxRead.value), arg1: String(minRead.value) }),
+            reason: `memory 段非法：max(${String(maxRead.value)}) < min(${String(minRead.value)})`,
           };
         }
         maxPages = maxRead.value;
@@ -134,8 +134,8 @@ export class WasmMemoryLimits {
       if ((byte & 0x80) === 0) return { ok: true, value: result >>> 0, next: cursor };
       shift += 7;
       // 32 位 LEB128 最多 5 字节（规范上限）：超出即畸形，按可读原因拒。
-      if (shift > 28) return { ok: false, reason: KernelTexts.get('wasmMemoryLimits.readLeb.reason.1') };
+      if (shift > 28) return { ok: false, reason: `LEB128 整数超长（模块畸形）` };
     }
-    return { ok: false, reason: KernelTexts.get('wasmMemoryLimits.readLeb.reason.2') };
+    return { ok: false, reason: `LEB128 整数未终止（模块被截断）` };
   }
 }

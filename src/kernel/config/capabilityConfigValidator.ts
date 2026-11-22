@@ -10,7 +10,6 @@
  */
 import { ISOLATION_LEVEL_ORDER, TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 允许的 `capability` 子键（拼错即报错）。 */
 const CAPABILITY_KEYS: ReadonlySet<string> = new Set(['enabled', 'sources', 'isolationDefaults']);
@@ -31,23 +30,23 @@ export class CapabilityConfigValidator {
     const section = (file as { readonly capability?: unknown }).capability;
     if (section === undefined) return undefined;
     if (typeof section !== 'object' || section === null || Array.isArray(section)) {
-      return KernelTexts.get('capabilityConfigValidator.validate.result.1');
+      return `capability 段必须是对象`;
     }
     const record = section as Record<string, unknown>;
     for (const key of Object.keys(record)) {
       if (!CAPABILITY_KEYS.has(key)) {
-        return KernelTexts.get('capabilityConfigValidator.validate.result.2', { arg0: String(key), arg1: String([...CAPABILITY_KEYS].join(' / ')) });
+        return `capability 段未知配置项 "${String(key)}"（可用：${String([...CAPABILITY_KEYS].join(' / '))}）`;
       }
     }
     if (record['enabled'] !== undefined && typeof record['enabled'] !== 'boolean') {
-      return KernelTexts.get('capabilityConfigValidator.validate.result.3');
+      return `capability.enabled 必须是布尔值`;
     }
     const sources = record['sources'];
     if (
       sources !== undefined &&
       (!Array.isArray(sources) || sources.some((entry) => typeof entry !== 'string'))
     ) {
-      return KernelTexts.get('capabilityConfigValidator.validate.result.4');
+      return `capability.sources 必须是字符串数组（资产来源路径；Wave D 消费）`;
     }
     return CapabilityConfigValidator.validateIsolationDefaults(record['isolationDefaults']);
   }
@@ -60,21 +59,21 @@ export class CapabilityConfigValidator {
   private static validateIsolationDefaults(section: unknown): string | undefined {
     if (section === undefined) return undefined;
     if (typeof section !== 'object' || section === null || Array.isArray(section)) {
-      return KernelTexts.get('capabilityConfigValidator.validateIsolationDefaults.result.1');
+      return `capability.isolationDefaults 必须是对象`;
     }
     const record = section as Record<string, unknown>;
     for (const key of Object.keys(record)) {
       if (!ISOLATION_DEFAULT_KEYS.has(key)) {
-        return KernelTexts.get('capabilityConfigValidator.validateIsolationDefaults.result.2', { arg0: String(key), arg1: String([...ISOLATION_DEFAULT_KEYS].join(' / ')) });
+        return `capability.isolationDefaults 段未知配置项 "${String(key)}"（可用：${String([...ISOLATION_DEFAULT_KEYS].join(' / '))}）`;
       }
     }
     const trust = record['trustTier'];
     if (trust !== undefined && !TRUST_TIER_ORDER.includes(trust as never)) {
-      return KernelTexts.get('capabilityConfigValidator.validateIsolationDefaults.result.3', { arg0: String(trust), arg1: String(TRUST_TIER_ORDER.join(' / ')) });
+      return `capability.isolationDefaults.trustTier 取值非法："${String(trust)}"（可用：${String(TRUST_TIER_ORDER.join(' / '))}）`;
     }
     const isolation = record['isolation'];
     if (isolation !== undefined && !ISOLATION_LEVEL_ORDER.includes(isolation as never)) {
-      return KernelTexts.get('capabilityConfigValidator.validateIsolationDefaults.result.4', { arg0: String(isolation), arg1: String(ISOLATION_LEVEL_ORDER.join(' / ')) });
+      return `capability.isolationDefaults.isolation 取值非法："${String(isolation)}"（可用：${String(ISOLATION_LEVEL_ORDER.join(' / '))}）`;
     }
     return undefined;
   }

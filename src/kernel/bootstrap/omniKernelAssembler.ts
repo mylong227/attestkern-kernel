@@ -35,7 +35,6 @@ import {
   TeeEventPort,
 } from './omniKernelEventPorts.ts';
 import { log } from '../util/logger.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 启动失败时要回收的已获资源（未获得的传 undefined）。 */
 interface StartedResources {
@@ -406,7 +405,7 @@ export class OmniKernelAssembler {
    */
   private static defaultModel(): ModelPort {
     log.warn('embed.model.default_mock', {
-      note: KernelTexts.get('omniKernelAssembler.defaultModel.note.1'),
+      note: `未注入 model：使用 MockModel（零凭据演示）。真实接入请传 ModelPort（如 OpenAiCompatibleModel / AnthropicModel）。`,
     });
     return new MockModel();
   }

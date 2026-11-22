@@ -16,7 +16,6 @@ import type {
   McpInputRequiredPort,
 } from '../../contracts/ports/mcp/mcpInputRequiredPort.ts';
 import { McpElicitation } from './mcpElicitation.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 审批 MRTR handler 选项。 */
 export interface McpApprovalInputHandlerOptions {
@@ -47,7 +46,7 @@ export class McpApprovalInputHandler implements McpInputRequiredPort {
     this.approval = approval;
     this.toolNames = options.toolNames;
     this.messageOf =
-      options.messageOf ?? ((call) => KernelTexts.get('mcpApprovalInputHandler.constructor.text.1', { arg0: String(call.name) }));
+      options.messageOf ?? ((call) => `工具 ${String(call.name)} 需要人工审批；本次调用是否允许？`);
   }
 
   /**
@@ -62,8 +61,8 @@ export class McpApprovalInputHandler implements McpInputRequiredPort {
       return {
         kind: 'deny',
         message:
-          KernelTexts.get('mcpApprovalInputHandler.evaluate.message.1') +
-          KernelTexts.get('mcpApprovalInputHandler.evaluate.message.2'),
+          `客户端未声明 elicitation 能力，审批无法按 MRTR 完成（fail-closed）；` +
+          `请在 clientCapabilities 中声明 elicitation`,
       };
     }
     if (context.inputResponses === undefined) {
@@ -84,7 +83,7 @@ export class McpApprovalInputHandler implements McpInputRequiredPort {
         {
           decision: {
             type: 'string',
-            title: KernelTexts.get('mcpApprovalInputHandler.requests.title.1'),
+            title: `审批结果`,
             enum: ['allow', 'deny'],
           },
         },
@@ -95,7 +94,7 @@ export class McpApprovalInputHandler implements McpInputRequiredPort {
       kind: 'input_required',
       inputRequests: requests,
       state: { tool: call.name },
-      reason: KernelTexts.get('mcpApprovalInputHandler.ask.reason.1'),
+      reason: `审批型工具需要人工确认`,
     };
   }
 
@@ -109,7 +108,7 @@ export class McpApprovalInputHandler implements McpInputRequiredPort {
     const answer = McpElicitation.answerOf(raw);
     const choice = McpElicitation.stringOf(answer, 'decision');
     if (answer.action !== 'accept' || choice !== 'allow') {
-      return { kind: 'deny', message: KernelTexts.get('mcpApprovalInputHandler.decide.message.1', { arg0: String(context.call.name) }) };
+      return { kind: 'deny', message: `用户未批准工具 ${String(context.call.name)}（fail-closed）` };
     }
     const decision = await this.approval.decide({
       sessionId: context.sessionId,
@@ -118,7 +117,7 @@ export class McpApprovalInputHandler implements McpInputRequiredPort {
     });
     return decision === 'allow'
       ? { kind: 'allow' }
-      : { kind: 'deny', message: KernelTexts.get('mcpApprovalInputHandler.decide.message.2', { arg0: String(context.call.name) }) };
+      : { kind: 'deny', message: `审批策略拒绝工具 ${String(context.call.name)}（fail-closed）` };
   }
 
   /**

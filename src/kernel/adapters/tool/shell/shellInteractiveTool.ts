@@ -39,7 +39,6 @@ import {
   SHELL_INTERACTIVE_MAX_TIMEOUT_MS,
   SHELL_MIN_TIMEOUT_MS,
 } from './shellTimeouts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** `shell_interactive` 工具选项。 */
 export interface ShellInteractiveToolOptions {
@@ -152,10 +151,10 @@ export class ShellInteractiveTool {
   public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const command = String(call.arguments['command'] ?? '').trim();
     if (command === '') {
-      return this.failure(call.id, KernelTexts.get('shellInteractiveTool.handle.failure.1'));
+      return this.failure(call.id, `命令为空`);
     }
     if (command.length > this.maxCommandLength) {
-      return this.failure(call.id, KernelTexts.get('shellInteractiveTool.handle.failure.2', { arg0: String(command.length), arg1: String(this.maxCommandLength) }));
+      return this.failure(call.id, `命令过长（${String(command.length)} > ${String(this.maxCommandLength)} 字符）`);
     }
     const denied = this.policy.decide(command);
     if (denied !== undefined) {
@@ -171,7 +170,7 @@ export class ShellInteractiveTool {
     if (cwd === undefined) {
       log.warn('shellInteractive.noWorkspaceRoot', {
         sessionId: context.sessionId,
-        hint: KernelTexts.get('shellInteractiveTool.handle.hint.1'),
+        hint: `未注入 workspaceRoot，命令将继承进程工作目录`,
       });
     }
     // 顺序与 shell 工具一致：先按**原始命令**过策略/裁决，再把通过的文本包进 OS 沙箱。
@@ -219,24 +218,24 @@ export class ShellInteractiveTool {
       return {
         callId,
         ok: false,
-        error: KernelTexts.get('shellInteractiveTool.toResult.error.1', { arg0: String(timeoutMs), arg1: String(where) }),
+        error: `交互式命令超时（${String(timeoutMs)}ms，${String(where)}），已终止子进程（输出直接写在终端上，未回灌上下文）`,
       };
     }
     if (outcome.signal !== null && outcome.exitCode === null) {
-      return { callId, ok: false, error: KernelTexts.get('shellInteractiveTool.toResult.error.2', { arg0: String(outcome.signal), arg1: String(where) }) };
+      return { callId, ok: false, error: `交互式命令被信号终止：${String(outcome.signal)}（${String(where)}）` };
     }
     if (outcome.exitCode !== 0) {
       return {
         callId,
         ok: false,
         exitCode: outcome.exitCode ?? undefined,
-        error: KernelTexts.get('shellInteractiveTool.toResult.error.3', { arg0: String(outcome.exitCode ?? 'unknown'), arg1: String(where) }),
+        error: `交互式命令退出码 ${String(outcome.exitCode ?? 'unknown')}（${String(where)}）`,
       };
     }
     return {
       callId,
       ok: true,
-      output: KernelTexts.get('shellInteractiveTool.toResult.output.1', { arg0: String(where) }),
+      output: `交互式命令执行完成，退出码 0（${String(where)}；输出直接写在用户终端上，未回灌上下文）。`,
     };
   }
 
@@ -248,8 +247,8 @@ export class ShellInteractiveTool {
    */
   private static describeMode(report: PtyReport): string {
     return report.mode === 'pty-wrapper'
-      ? KernelTexts.get('shellInteractiveTool.describeMode.result.1')
-      : KernelTexts.get('shellInteractiveTool.describeMode.result.2');
+      ? `GNU script 伪终端`
+      : `继承的父进程终端（stdio: inherit）`;
   }
 
   /**

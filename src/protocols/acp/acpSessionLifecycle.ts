@@ -6,7 +6,6 @@ import type { AcpSessionUpdate } from './acpProtocol.ts';
 import { AcpRequestError } from './acpRequestError.ts';
 import type { AcpSessionRegistry, AcpSessionState } from './acpSessionRegistry.ts';
 import { AcpValidation } from './acpValidation.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 会话生命周期处理器依赖。 */
 export interface AcpSessionLifecycleOptions {
@@ -83,7 +82,7 @@ export class AcpSessionLifecycle {
     const existing = this.registry.get(sessionId);
     if (existing !== undefined && existing.cwd !== cwd) {
       throw new AcpRequestError(
-        KernelTexts.get('acpSessionLifecycle.loadSession.error.1', { arg0: String(sessionId), arg1: String(cwd) }),
+        `会话 ${String(sessionId)} 的 cwd 不匹配: ${String(cwd)}`,
         ACP_ERROR_INVALID_PARAMS,
       );
     }
@@ -118,7 +117,7 @@ export class AcpSessionLifecycle {
       const index = all.findIndex((session) => session.sessionId === cursor);
       if (index < 0) {
         throw new AcpRequestError(
-          KernelTexts.get('acpSessionLifecycle.listSessions.error.1', { arg0: String(cursor) }),
+          `session/list cursor 不存在: ${String(cursor)}`,
           ACP_ERROR_INVALID_PARAMS,
         );
       }
@@ -149,13 +148,13 @@ export class AcpSessionLifecycle {
     const sessionId = AcpValidation.requireString(record, 'sessionId');
     const cwd = AcpValidation.requireAbsoluteCwd(record);
     if (this.registry.wasClosed(sessionId)) {
-      throw new AcpRequestError(KernelTexts.get('acpSessionLifecycle.resumeSession.error.1', { arg0: String(sessionId) }), ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(`会话已关闭: ${String(sessionId)}`, ACP_ERROR_INVALID_PARAMS);
     }
     const existing = this.registry.get(sessionId);
     if (existing !== undefined) {
       if (existing.cwd !== cwd) {
         throw new AcpRequestError(
-          KernelTexts.get('acpSessionLifecycle.resumeSession.error.2', { arg0: String(sessionId), arg1: String(cwd) }),
+          `会话 ${String(sessionId)} 的 cwd 不匹配: ${String(cwd)}`,
           ACP_ERROR_INVALID_PARAMS,
         );
       }
@@ -173,11 +172,11 @@ export class AcpSessionLifecycle {
     if (this.registry.wasClosed(sessionId)) {
       // 并发的 session/close 在 load 期间生效：不得把已关闭的会话当作恢复成功。
       this.registry.close(sessionId, this.settlePermissions);
-      throw new AcpRequestError(KernelTexts.get('acpSessionLifecycle.resumeSession.error.3', { arg0: String(sessionId) }), ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(`会话已关闭: ${String(sessionId)}`, ACP_ERROR_INVALID_PARAMS);
     }
     if (events.length === 0) {
       this.registry.close(sessionId, this.settlePermissions);
-      throw new AcpRequestError(KernelTexts.get('acpSessionLifecycle.resumeSession.error.4', { arg0: String(sessionId) }), ACP_ERROR_INVALID_PARAMS);
+      throw new AcpRequestError(`未知会话: ${String(sessionId)}`, ACP_ERROR_INVALID_PARAMS);
     }
     this.registry.touch(state);
     return {};
@@ -197,7 +196,7 @@ export class AcpSessionLifecycle {
     const state = this.registry.close(sessionId, this.settlePermissions);
     if (state !== undefined) return {};
     if (this.registry.wasClosed(sessionId)) return {};
-    throw new AcpRequestError(KernelTexts.get('acpSessionLifecycle.closeSession.error.1', { arg0: String(sessionId) }), ACP_ERROR_INVALID_PARAMS);
+    throw new AcpRequestError(`未知会话: ${String(sessionId)}`, ACP_ERROR_INVALID_PARAMS);
   }
 
   /**

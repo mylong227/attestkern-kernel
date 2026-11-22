@@ -1,7 +1,6 @@
 import { DerElement } from './derElement.ts';
 import { DerError } from './derError.ts';
 import { Rfc3161Oids } from './rfc3161Oids.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 
 
@@ -85,28 +84,28 @@ export class Rfc3161TokenParser {
   public static decodeToken(tokenBase64: string): Buffer {
     const text = tokenBase64.trim();
     if (text.length === 0) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.decodeToken.error.1'));
+      throw new DerError(`令牌为空：没有可解析的 RFC 3161 响应`);
     }
     const maxBase64Length = Math.ceil((Rfc3161TokenParser.MAX_TOKEN_BYTES * 4) / 3) + 4;
     if (text.length > maxBase64Length) {
       throw new DerError(
-        KernelTexts.get('rfc3161Verifier.decodeToken.error.2', { arg0: String(text.length), arg1: String(Rfc3161TokenParser.MAX_TOKEN_BYTES) }),
+        `令牌 base64 长度 ${String(text.length)} 超过 ${String(Rfc3161TokenParser.MAX_TOKEN_BYTES)} 字节上限`,
       );
     }
     if (text.length % 4 !== 0 || !Rfc3161TokenParser.BASE64_PATTERN.test(text)) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.decodeToken.error.3'));
+      throw new DerError(`令牌不是规范 base64（长度必须是 4 的倍数，字符集/填充非法）`);
     }
     const bytes = Buffer.from(text, 'base64');
     if (bytes.length === 0) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.decodeToken.error.4'));
+      throw new DerError(`令牌 base64 解码为空`);
     }
     if (bytes.length > Rfc3161TokenParser.MAX_TOKEN_BYTES) {
       throw new DerError(
-        KernelTexts.get('rfc3161Verifier.decodeToken.error.5', { arg0: String(bytes.length), arg1: String(Rfc3161TokenParser.MAX_TOKEN_BYTES) }),
+        `令牌 ${String(bytes.length)} 字节超过 ${String(Rfc3161TokenParser.MAX_TOKEN_BYTES)} 字节上限`,
       );
     }
     if (bytes.toString('base64') !== text) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.decodeToken.error.6'));
+      throw new DerError(`令牌 base64 不是规范编码（非零填充位/冗余字符）`);
     }
     return bytes;
   }
@@ -123,10 +122,10 @@ export class Rfc3161TokenParser {
     const response = DerElement.parseSingle(bytes, 'TimeStampResp');
     DerElement.expect(response, 0x30, 'TimeStampResp');
     if (response.children.length === 0) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseResponse.error.1'));
+      throw new DerError(`TimeStampResp 缺少 PKIStatusInfo`);
     }
     if (response.children.length > 2) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseResponse.error.2'));
+      throw new DerError(`TimeStampResp 尾部有多余元素（至多 PKIStatusInfo + timeStampToken）`);
     }
     const statusInfo = DerElement.expect(response.children[0], 0x30, 'PKIStatusInfo');
     const status = DerElement.expect(statusInfo.children[0], 0x02, 'PKIStatusInfo.status').integer();
@@ -148,7 +147,7 @@ export class Rfc3161TokenParser {
   public static parseSignedData(token: DerElement): ParsedSignedData {
     const contentInfo = DerElement.expect(token, 0x30, 'ContentInfo');
     if (contentInfo.children.length !== 2) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignedData.error.1'));
+      throw new DerError(`ContentInfo 必须恰好包含 contentType 与 [0] content`);
     }
     const contentType = DerElement.expect(
       contentInfo.children[0],
@@ -156,16 +155,16 @@ export class Rfc3161TokenParser {
       'ContentInfo.contentType',
     ).oid();
     if (contentType !== Rfc3161Oids.SIGNED_DATA) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignedData.error.2', { arg0: String(contentType) }));
+      throw new DerError(`TimeStampToken 不是 CMS SignedData（contentType=${String(contentType)}）`);
     }
     const explicit = contentInfo.children[1];
     if (explicit === undefined || !explicit.isContext(0) || !explicit.constructed) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignedData.error.3'));
+      throw new DerError(`ContentInfo 缺少 [0] 显式包裹的 SignedData`);
     }
     const signedData = DerElement.expect(explicit.children[0], 0x30, 'SignedData');
     const fields = signedData.children;
     if (fields.length < 4) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignedData.error.4'));
+      throw new DerError(`SignedData 字段不足（至少 version/digestAlgorithms/encapContentInfo/signerInfos）`);
     }
     DerElement.expect(fields[0], 0x02, 'SignedData.version');
     DerElement.expect(fields[1], 0x31, 'SignedData.digestAlgorithms');
@@ -175,11 +174,11 @@ export class Rfc3161TokenParser {
     if (fields[cursor] !== undefined && fields[cursor]!.isContext(1)) cursor += 1; // crls
     const signerInfos = DerElement.expect(fields[cursor], 0x31, 'SignedData.signerInfos');
     if (cursor !== fields.length - 1) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignedData.error.5'));
+      throw new DerError(`SignedData 尾部有多余元素`);
     }
     if (signerInfos.children.length !== 1) {
       throw new DerError(
-        KernelTexts.get('rfc3161Verifier.parseSignedData.error.6', { arg0: String(signerInfos.children.length) }),
+        `SignedData.signerInfos 必须恰有 1 条（读到 ${String(signerInfos.children.length)} 条）`,
       );
     }
     const eContent = Rfc3161TokenParser.parseEncapContent(encap);
@@ -197,7 +196,7 @@ export class Rfc3161TokenParser {
    */
   private static parseEncapContent(encap: DerElement): Buffer {
     if (encap.children.length !== 2) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseEncapContent.error.1'));
+      throw new DerError(`EncapsulatedContentInfo 必须恰好包含 eContentType 与 eContent`);
     }
     const eContentType = DerElement.expect(
       encap.children[0],
@@ -205,11 +204,11 @@ export class Rfc3161TokenParser {
       'EncapsulatedContentInfo.eContentType',
     ).oid();
     if (eContentType !== Rfc3161Oids.TST_INFO) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseEncapContent.error.2', { arg0: String(eContentType) }));
+      throw new DerError(`eContentType 不是 id-ct-TSTInfo（${String(eContentType)}）`);
     }
     const wrapper = encap.children[1]!;
     if (!wrapper.isContext(0) || !wrapper.constructed || wrapper.children.length !== 1) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseEncapContent.error.3'));
+      throw new DerError(`eContent 必须是 [0] 显式包裹的单一 OCTET STRING`);
     }
     return DerElement.expect(wrapper.children[0], 0x04, 'eContent').octetString();
   }
@@ -228,12 +227,12 @@ export class Rfc3161TokenParser {
     DerElement.expect(fields[cursor], 0x02, 'SignerInfo.version');
     cursor += 1;
     const sid = fields[cursor];
-    if (sid === undefined) throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignerInfo.error.1'));
+    if (sid === undefined) throw new DerError(`SignerInfo.sid 缺失`);
     if (sid.tag !== 0x30 && !sid.isContext(0)) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignerInfo.error.2'));
+      throw new DerError(`SignerInfo.sid 必须是 issuerAndSerialNumber 或 subjectKeyIdentifier`);
     }
     if (sid.tag === 0x30 && sid.children.length !== 2) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignerInfo.error.3'));
+      throw new DerError(`issuerAndSerialNumber 必须恰好包含 issuer 与 serialNumber`);
     }
     cursor += 1;
     const digest = DerElement.expect(fields[cursor], 0x30, 'SignerInfo.digestAlgorithm');
@@ -263,7 +262,7 @@ export class Rfc3161TokenParser {
     cursor += 1;
     if (fields[cursor] !== undefined && fields[cursor]!.isContext(1)) cursor += 1; // unsignedAttrs
     if (cursor !== fields.length) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseSignerInfo.error.4'));
+      throw new DerError(`SignerInfo 尾部有多余元素（unsignedAttrs 之后不应再有字段）`);
     }
     return {
       digestAlgorithmOid,
@@ -286,17 +285,17 @@ export class Rfc3161TokenParser {
     DerElement.expect(tstInfo, 0x30, 'TSTInfo');
     if (tstInfo.children.length < 5) {
       throw new DerError(
-        KernelTexts.get('rfc3161Verifier.parseTstInfo.error.1'),
+        `TSTInfo 字段不足（至少 version/policy/messageImprint/serialNumber/genTime）`,
       );
     }
     const version = DerElement.expect(tstInfo.children[0], 0x02, 'TSTInfo.version').integer();
     if (version !== 1) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseTstInfo.error.2', { arg0: String(version) }));
+      throw new DerError(`TSTInfo.version 必须为 1（读到 ${String(version)}）`);
     }
     const policyOid = DerElement.expect(tstInfo.children[1], 0x06, 'TSTInfo.policy').oid();
     const imprint = DerElement.expect(tstInfo.children[2], 0x30, 'TSTInfo.messageImprint');
     if (imprint.children.length !== 2) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.parseTstInfo.error.3'));
+      throw new DerError(`messageImprint 必须恰好包含 hashAlgorithm 与 hashedMessage`);
     }
     const algorithm = DerElement.expect(
       imprint.children[0],
@@ -362,18 +361,18 @@ export class Rfc3161TokenParser {
    */
   public static messageDigestOf(signedAttrs: DerElement): Buffer {
     if (!signedAttrs.isContext(0) || !signedAttrs.constructed) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.messageDigestOf.error.1'));
+      throw new DerError(`signedAttrs 不是 [0] 构造集`);
     }
     for (const attribute of signedAttrs.children) {
       const type = DerElement.expect(attribute.children[0], 0x06, 'Attribute.attrType').oid();
       if (type !== Rfc3161Oids.MESSAGE_DIGEST) continue;
       const values = DerElement.expect(attribute.children[1], 0x31, 'Attribute.attrValues');
       if (values.children.length !== 1) {
-        throw new DerError(KernelTexts.get('rfc3161Verifier.messageDigestOf.error.2'));
+        throw new DerError(`messageDigest 属性必须恰有一个值`);
       }
       return DerElement.expect(values.children[0], 0x04, 'messageDigest').octetString();
     }
-    throw new DerError(KernelTexts.get('rfc3161Verifier.messageDigestOf.error.3'));
+    throw new DerError(`signedAttrs 缺少 messageDigest 属性（CMS 要求）`);
   }
 
 
@@ -389,7 +388,7 @@ export class Rfc3161TokenParser {
    */
   public static signedAttrsBytes(signedAttrs: DerElement): Buffer {
     if (!signedAttrs.isContext(0) || !signedAttrs.constructed) {
-      throw new DerError(KernelTexts.get('rfc3161Verifier.signedAttrsBytes.error.1'));
+      throw new DerError(`signedAttrs 不是 [0] 构造集`);
     }
     return Buffer.concat([
       Buffer.from([0x31]),

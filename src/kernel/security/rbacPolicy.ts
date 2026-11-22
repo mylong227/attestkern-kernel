@@ -39,7 +39,6 @@ import type {
   RoleName,
   RolePolicyPort,
 } from '../../contracts/ports/security/rolePolicy.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 角色规格（可被配置覆盖/扩展）。 */
 export interface RoleSpec {
@@ -137,7 +136,7 @@ export class RbacPolicy implements RolePolicyPort {
         'unknown-role',
         role,
         call.name,
-        KernelTexts.get('rbacPolicy.decide.result.1', { arg0: String(role), arg1: String(Object.keys(this.roles).join(' / ')) }),
+        `未知角色 "${String(role)}"（可用角色：${String(Object.keys(this.roles).join(' / '))}）`,
       );
     }
     if (!this.catalog().has(call.name)) {
@@ -145,7 +144,7 @@ export class RbacPolicy implements RolePolicyPort {
         'tool-not-registered',
         role,
         call.name,
-        KernelTexts.get('rbacPolicy.decide.result.2', { arg0: String(call.name), arg1: String(role) }),
+        `工具 "${String(call.name)}" 未登记（角色 ${String(role)} 不得调用未登记工具——先登记再授权）`,
       );
     }
     // 拒绝优先：治理类与显式 deny 先判，避免"allow: ['*'] 顺手放行"。
@@ -154,7 +153,7 @@ export class RbacPolicy implements RolePolicyPort {
         'governance-tool',
         role,
         call.name,
-        KernelTexts.get('rbacPolicy.decide.result.3', { arg0: String(role), arg1: String(call.name) }),
+        `角色 ${String(role)} 无权调用治理类工具 "${String(call.name)}"（仅 admin 可执行：它改的是治理状态本身）`,
       );
     }
     if (spec.mutating === false && this.mutating.has(call.name)) {
@@ -162,7 +161,7 @@ export class RbacPolicy implements RolePolicyPort {
         'mutating-denied',
         role,
         call.name,
-        KernelTexts.get('rbacPolicy.decide.result.4', { arg0: String(role), arg1: String(call.name) }),
+        `角色 ${String(role)} 无写权限（"${String(call.name)}" 属写类工具：会落盘/改事件流/持久化记忆）`,
       );
     }
     if (!RbacPolicy.matchesAny(spec.allow, call.name)) {
@@ -170,7 +169,7 @@ export class RbacPolicy implements RolePolicyPort {
         'not-in-allowlist',
         role,
         call.name,
-        KernelTexts.get('rbacPolicy.decide.result.5', { arg0: String(role), arg1: String(call.name), arg2: String(spec.allow.join(', ')) }),
+        `角色 ${String(role)} 的允许清单不含 "${String(call.name)}"（允许：${String(spec.allow.join(', '))}）`,
       );
     }
     return { allow: true };
@@ -188,7 +187,7 @@ export class RbacPolicy implements RolePolicyPort {
    */
   private refuse(code: RoleDenialCode, role: RoleName, tool: string, reason: string): RoleDecision {
     log.warn('rbac.denied', { code, role, tool });
-    return { allow: false, code, reason: KernelTexts.get('rbacPolicy.refuse.reason.1', { arg0: String(reason) }) };
+    return { allow: false, code, reason: `RBAC：${String(reason)}` };
   }
 
   /**

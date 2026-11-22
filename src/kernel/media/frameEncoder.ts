@@ -2,7 +2,6 @@ import type { MediaFrame } from '../../contracts/ports/media/mediaTypes.ts';
 import type { RasterImage } from './rasterTypes.ts';
 import { PngEncoder } from './pngEncoder.ts';
 import { RasterScaler } from './rasterScaler.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 单帧缩放的最小长边：再小就已经看不清内容，宁可丢弃并如实告知。 */
 const MIN_DIMENSION = 96;
@@ -96,9 +95,9 @@ export class FrameEncoder {
       height: current.height,
       shrunk,
       reason:
-        KernelTexts.get('frameEncoder.encode.reason.1', { arg0: String(lastBytes) }) +
-        KernelTexts.get('frameEncoder.encode.reason.2', { arg0: String(this.maxFrameBytes), arg1: String(current.width) }) +
-        KernelTexts.get('frameEncoder.encode.reason.3', { arg0: String(current.height) }),
+        `单帧编码后 ${String(lastBytes)} 字节，超过单帧上限 ` +
+        `${String(this.maxFrameBytes)} 字节，且已缩到 ${String(current.width)}×` +
+        `${String(current.height)} 仍不达标`,
     };
   }
 }

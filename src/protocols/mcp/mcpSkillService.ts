@@ -2,7 +2,6 @@ import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistr
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
 import { McpError } from './mcpError.ts';
 import { McpProtocol } from './mcpProtocol.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * MCP Skills 扩展处理器（从 `McpMethodService` 抽出，控制方法数预算）。
@@ -24,7 +23,7 @@ export class McpSkillService {
     if (this.skills === undefined) {
       throw new McpError(
         McpProtocol.ERROR_METHOD_NOT_FOUND,
-        KernelTexts.get('mcpMethodService.listSkills.error.1'),
+        `MCP 服务端未注入技能后端，skills/list 不可用`,
       );
     }
     return { skills: this.skills.list().map((skill) => McpSkillService.descriptor(skill)) };
@@ -40,14 +39,14 @@ export class McpSkillService {
     if (typeof name !== 'string' || name === '') {
       throw new McpError(
         McpProtocol.ERROR_INVALID_PARAMS,
-        KernelTexts.get('mcpMethodService.getSkill.error.1'),
+        `skills/get 需要非空 name`,
       );
     }
     const skill = this.skills?.get(name);
     if (skill === undefined) {
       throw new McpError(
         McpProtocol.ERROR_INVALID_PARAMS,
-        KernelTexts.get('mcpMethodService.getSkill.error.2', { arg0: name }),
+        `技能不存在：${name}`,
       );
     }
     return { ...McpSkillService.descriptor(skill), instructions: skill.instructions };

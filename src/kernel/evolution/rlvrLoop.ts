@@ -25,7 +25,6 @@ export type { RlvrSampleContext } from '../../contracts/ports/runtime/evolution/
 // `inMemoryReplayBuffer.ts` 反向 import 它 ⇒ 2 成员环（`rlvrLoop ↔ inMemoryReplayBuffer`）。
 // 端口契约见 `ports/runtime/evolution/replayBuffer.ts`；此处导入供本文件使用并再导出（API 面不变）。
 import type { ReplayBuffer } from '../../contracts/ports/runtime/evolution/replayBuffer.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 export type { ReplayBuffer } from '../../contracts/ports/runtime/evolution/replayBuffer.ts';
 
 /** 采样器：对给定 prompt 产出第 index 个候选（返回 undefined = 采样池耗尽）。 */
@@ -70,7 +69,7 @@ export interface RlvrLoopOptions {
  */
 export class RlvrLoop {
   /** 回填段标题（判据按**字面量**断言它；改标题即改口径）。 */
-  public static readonly FAILURE_HINT_HEADER = KernelTexts.get('rlvrLoop.FAILURE_HINT_HEADER.text.1');
+  public static readonly FAILURE_HINT_HEADER = `【历史失败原因（回填，避免重犯）】`;
   /** 回填原因条数上限（只回填最近的 N 条，防 prompt 膨胀）。 */
   public static readonly MAX_FAILURE_HINTS = 5;
   /** 单条原因的字数上限（超出按字符截断并加省略号）。 */

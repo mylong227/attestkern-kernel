@@ -4,7 +4,6 @@ import { LineTransport, ProcessTreeKiller, log } from '../../kernel/protocolsSup
 import type { Transport } from '../../kernel/protocolsSupport.ts';
 
 import type { McpStdioServerOptions } from '../../contracts/ports/mcp/mcpStdioServerOptions.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 export type { McpStdioServerOptions };
 
 /**
@@ -36,7 +35,7 @@ export class McpStdioTransport {
     const stdout = child.stdout;
     const stdin = child.stdin;
     if (stdout === null || stdin === null) {
-      throw new Error(KernelTexts.get('mcpStdioTransport.launch.error.1'));
+      throw new Error(`MCP 子进程 stdio 管道不可用`);
     }
     const reader = createInterface({ input: stdout, crlfDelay: Infinity });
     // stdin 也必须接 'error'（2026-09-26 审计 S6）：对端已死时 `stdin.write` 会发 EPIPE，
@@ -89,7 +88,7 @@ export class McpStdioTransport {
     const failure = new Promise<never>((_resolve, reject) => {
       child.on('error', (error: Error) => reject(error));
       child.on('exit', (code: number | null) =>
-        reject(new Error(KernelTexts.get('mcpStdioTransport.failure.text.1', { arg0: String(code) }))),
+        reject(new Error(`MCP 服务器进程退出，代码 ${String(code)}`)),
       );
     });
     failure.catch(() => undefined);

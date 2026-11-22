@@ -18,7 +18,6 @@ import { CompactionStateCodec } from './compactionStateCodec.ts';
 import { CompactionTriggerSignals } from './compactionTriggerSignals.ts';
 import type { CompactionTriggerSignalsResult } from './compactionTriggerSignals.ts';
 import { CompactionToolLedger } from './compactionToolLedger.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 每请求的**固定开销**（不随消息增删变化，但确实占用同一 token 预算）。
@@ -543,7 +542,7 @@ export class ContextCompactor {
     const handoff = this.options.scratchpad?.latest();
     const withHandoff =
       handoff !== undefined && handoff.text.trim() !== ''
-        ? rawSummary + KernelTexts.get('contextCompactor.withHandoff.text.1') + handoff.text
+        ? rawSummary + `\n\n【交接便签】` + handoff.text
         : rawSummary;
     // 确定性产物恒可用（非空、非占位）——`degraded` 保留字段恒 false；游标恒写。
     const summary = CompactionToolLedger.append(withHandoff, head, budget);
@@ -577,10 +576,7 @@ export class ContextCompactor {
     if (spill === undefined || sessionId === undefined) return seed;
     try {
       const handle = await spill.spill(seed, sessionId);
-      return KernelTexts.get('contextCompactor.seedSpillRef.text.1', {
-        arg0: handle.id,
-        arg1: String(seed.length),
-      });
+      return `【前期摘要（${handle.id}，${String(seed.length)} 字）】全文已外溢保存：请用 spill_read 读取 id「${handle.id}」；本行不省略任何信息，只是移出上下文以节省预算。`;
     } catch (error) {
       log.warn('compaction.seed_spill.failed', {
         sessionId,

@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../util/kernelTexts.ts';/**
+/**
  * 自验证清单（T4.1 · H1 · Harness Engineering）。
  *
  * 解决的问题：「假完成」——agent 声称任务完成，但产物缺证据（测试红 / 文件不存在 /
@@ -80,7 +80,7 @@ export class SelfChecklist {
   public noPlaceholders(...claims: readonly string[]): this {
     return this.criterion(
       'no-placeholders',
-      KernelTexts.get('selfChecklist.noPlaceholders.result.1'),
+      `产物文本不得含未完成标记（TODO/TBD/FIXME/占位/后续补/待实现/以后再）`,
       () => claims.every((c) => !PLACEHOLDER_MARKS.some((re) => re.test(c))),
     );
   }
@@ -97,7 +97,7 @@ export class SelfChecklist {
         results.push(
           ok
             ? { id: c.id, desc: c.desc, passed: true }
-            : { id: c.id, desc: c.desc, passed: false, reason: KernelTexts.get('selfChecklist.evaluate.reason.1') },
+            : { id: c.id, desc: c.desc, passed: false, reason: `验证返回 false` },
         );
       } catch (err) {
         results.push({ id: c.id, desc: c.desc, passed: false, reason: String(err) });
@@ -117,9 +117,9 @@ export class SelfChecklist {
     if (!verdict.passed) {
       const detail = verdict.results
         .filter((r) => !r.passed)
-        .map((r) => `${r.id}(${r.reason ?? KernelTexts.get('selfChecklist.detail.text.1')})`)
+        .map((r) => `${r.id}(${r.reason ?? `未通过`})`)
         .join('; ');
-      throw new Error(KernelTexts.get('selfChecklist.assertDone.error.1', { arg0: String(detail) }));
+      throw new Error(`自验证清单未通过（假完成拦截）：${String(detail)}`);
     }
   }
 }

@@ -17,7 +17,6 @@ import { TextMergeConflictMessage } from '../../../util/textMergeConflictMessage
 import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * 写文件工具：仅限工作区内，覆盖前自动备份 .bak（可审计）。
@@ -75,8 +74,8 @@ export class WriteFileTool {
         ok: false,
         // 报错做人话：给出当前可写根目录，模型据此改写为相对路径，避免反复试错触发 supervisor 降级。
         error:
-          KernelTexts.get('writeFileTool.handle.error.1', { arg0: String(relative), arg1: String(root) }) +
-          KernelTexts.get('writeFileTool.handle.error.2'),
+          `路径越界: "${String(relative)}" 不在工作区内。工作区根目录为 ${String(root)}，` +
+          `请改用相对此根目录的路径（例如 examples/plugins/demo-string/index.js）`,
       };
     }
     const absolute = resolve(root, relative);
@@ -116,9 +115,9 @@ export class WriteFileTool {
     const baseline = ledger.baselineOf(absolute, owner);
     if (baseline === undefined) return undefined;
     if (!ledger.changedSince(absolute, intent ?? '', owner)) return undefined;
-    const detail = KernelTexts.get('writeFileTool.detail.text.1', { arg0: String(FileContentLedger.shortHash(baseline)), arg1: String(FileContentLedger.shortHash(
+    const detail = `你的基线 ${String(FileContentLedger.shortHash(baseline))}，当前 ${String(FileContentLedger.shortHash(
       FileContentLedger.hashOf(intent ?? ''),
-    )), arg2: String(intent === undefined ? KernelTexts.get('writeFileTool.detail.text.1_2') : KernelTexts.get('writeFileTool.detail.text.2_2')) });
+    ))}；${String(intent === undefined ? `文件已被外部删除` : `磁盘内容已变化`)}`;
     return FileContentLedger.conflictMessage(relative, detail);
   }
 
@@ -154,7 +153,7 @@ export class WriteFileTool {
       return {
         callId: call.id,
         ok: true,
-        output: KernelTexts.get('writeFileTool.writeWithin.output.1', { arg0: String(relative) }),
+        output: `无变化: ${String(relative)} 内容与本会话读取到的现状逐字节相同，未写盘、未生成 .bak。`,
       };
     }
     const baselineText = ledger.baselineTextOf(absolute, owner);
@@ -168,7 +167,7 @@ export class WriteFileTool {
       await lease.backup();
       await lease.write(content);
       ledger.remember(absolute, content, owner);
-      return { callId: call.id, ok: true, output: KernelTexts.get('writeFileTool.writeWithin.output.2', { arg0: String(relative) }) };
+      return { callId: call.id, ok: true, output: `已写入 ${String(relative)}` };
     }
     // 先尝试三方合并：base=该会话基线全文，ours=本次要写的内容，theirs=磁盘现状。
     // 双方改不同区域 ⇒ 可交换，保留对方改动；改同一区域 ⇒ 冲突，绝不猜。
@@ -179,7 +178,7 @@ export class WriteFileTool {
         return {
           callId: call.id,
           ok: true,
-          output: KernelTexts.get('writeFileTool.writeWithin.output.3', { arg0: String(relative) }),
+          output: `无变化: ${String(relative)} 磁盘现状已包含本次改动（其他会话无重叠修改），未写盘。`,
         };
       }
       await lease.backup();
@@ -189,8 +188,8 @@ export class WriteFileTool {
         callId: call.id,
         ok: true,
         output:
-          KernelTexts.get('writeFileTool.writeWithin.output.4', { arg0: String(relative) }) +
-          (merged.content === content ? '' : KernelTexts.get('writeFileTool.writeWithin.output.5')),
+          `已写入 ${String(relative)}（自动三方合并：保留了其他会话的非重叠改动）` +
+          (merged.content === content ? '' : `；合并后的内容与本次提交不同，请复核。`),
       };
     }
     // 没有可用的基线全文：退回保守路径（陈旧读/并发写都拒绝）。
@@ -199,19 +198,19 @@ export class WriteFileTool {
       return { callId: call.id, ok: false, error: stale };
     }
     if (current !== intent) {
-      const detail = KernelTexts.get('writeFileTool.detail.text.2', { arg0: String(TextDiffSummary.of(intent ?? '', current ?? '')) });
+      const detail = `操作开始后、拿到写锁前被其他会话/进程修改（${String(TextDiffSummary.of(intent ?? '', current ?? ''))}）`;
       return {
         callId: call.id,
         ok: false,
         error:
-          KernelTexts.get('writeFileTool.writeWithin.error.1', { arg0: String(relative), arg1: String(detail) }) +
-          KernelTexts.get('writeFileTool.writeWithin.error.2'),
+          `未写入 ${String(relative)}：${String(detail)}。` +
+          `为避免覆盖并发修改，本次写入已被拒绝；请 read_file 重读后重试。`,
       };
     }
     await lease.backup();
     await lease.write(content);
     ledger.remember(absolute, content, owner);
-    return { callId: call.id, ok: true, output: KernelTexts.get('writeFileTool.writeWithin.output.6', { arg0: String(relative) }) };
+    return { callId: call.id, ok: true, output: `已写入 ${String(relative)}` };
   }
 
   /**
@@ -252,13 +251,13 @@ export class WriteFileTool {
       return {
         ok: false,
         error:
-          KernelTexts.get('writeFileTool.threeWay.error.1', { arg0: String(relative) }) +
-          KernelTexts.get('writeFileTool.threeWay.error.2'),
+          `未写入 ${String(relative)}：文件过大，无法自动三方合并（请 read_file 重读后重试，` +
+          `或把改动拆成 edit 的小段）。`,
       };
     }
     return {
       ok: false,
-      error: TextMergeConflictMessage.format(relative, KernelTexts.get('writeFileTool.threeWay.error.3'), result.conflicts),
+      error: TextMergeConflictMessage.format(relative, `写入`, result.conflicts),
     };
   }
 

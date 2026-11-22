@@ -12,7 +12,6 @@ import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSe
 import { SnapshotFileIo } from './snapshotFileIo.ts';
 import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
 import { log } from '../util/logger.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 检查点管理器选项。 */
 export interface CheckpointOptions {
@@ -147,7 +146,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     const target = resolve(join(base, sessionId, `${label}.files.json`));
     // 双保险：即便白名单未来被放宽，也断言最终路径仍在 base 之内（防「词法在内、真实在外」）。
     if (target !== base && !target.startsWith(base + sep)) {
-      throw new Error(KernelTexts.get('checkpointManager.fileSnapshotPath.error.1', { arg0: String(target) }));
+      throw new Error(`检查点路径越界：${String(target)}`);
     }
     return target;
   }
@@ -181,9 +180,7 @@ export class CheckpointManager implements CheckpointManagerPort {
       !currentIndex.some((entry) => entry.label === label)
     ) {
       throw new Error(
-        KernelTexts.get('checkpointManager.snapshot.error.2', {
-          arg0: String(CheckpointManager.MAX_LABELS_PER_SESSION),
-        }),
+        `本会话检查点数量已达上限 ${String(CheckpointManager.MAX_LABELS_PER_SESSION)}（每个新 label 都会存一份完整事件载荷）；请复用已有 label 或在新的会话里打点。`,
       );
     }
     // 有在跑会话的内存事件源就用它（权威）；否则回落到磁盘快照（跨进程/未开回合的形态）。
@@ -355,7 +352,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     }
     const index = await this.loadIndex(sessionId);
     if (index.length === 0) {
-      throw new Error(KernelTexts.get('checkpointManager.rollback.error.1'));
+      throw new Error(`无可用检查点`);
     }
     let target: CheckpointMeta;
     if (label === undefined) {
@@ -365,7 +362,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     } else {
       const found = index.find((m) => m.label === label);
       if (found === undefined) {
-        throw new Error(KernelTexts.get('checkpointManager.rollback.error.2', { arg0: String(label) }));
+        throw new Error(`无可用检查点: ${String(label)}`);
       }
       target = found;
     }
@@ -379,8 +376,8 @@ export class CheckpointManager implements CheckpointManagerPort {
     // eventCount===0 的纯文件快照（文件回滚用途，事件为空是合法形态）不受影响。
     if (events.length !== target.eventCount) {
       throw new Error(
-        KernelTexts.get('checkpointManager.rollback.error.3', { arg0: String(target.label), arg1: String(target.eventCount) }) +
-          KernelTexts.get('checkpointManager.rollback.error.4', { arg0: String(events.length) }),
+        `检查点载荷缺失或损坏: ${String(target.label)}（索引记录 ${String(target.eventCount)} 条事件，` +
+          `实际载得 ${String(events.length)} 条，拒绝用残缺快照覆盖主会话）`,
       );
     }
     // 文件恢复放在事件写回**之前**（R11 收口）：restore 失败时事件流保持原样，不会出现
@@ -474,7 +471,7 @@ export class CheckpointManager implements CheckpointManagerPort {
   public static assertSafeCheckpointId(value: string, field: string): void {
     if (!SAFE_CHECKPOINT_ID.test(value)) {
       throw new Error(
-        KernelTexts.get('checkpointManager.assertSafeCheckpointId.error.1', { arg0: String(field), arg1: String(value.replace(/[\r\n]/g, ' ').slice(0, 80)) }),
+        `${String(field)} 非法（仅允许字母数字与 _ -，长度 1–64）：${String(value.replace(/[\r\n]/g, ' ').slice(0, 80))}`,
       );
     }
   }

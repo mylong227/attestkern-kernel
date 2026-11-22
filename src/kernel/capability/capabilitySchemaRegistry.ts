@@ -12,7 +12,6 @@
  * @maturityEvidence tests/unit/capabilitySchemaRegistry.test.ts
  */
 import type { CapabilitySchema, CapabilitySchemaRegistryPort } from '../../contracts/ports/capability.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 资产类型注册表：类型键 → 描述符（唯一权威）。 */
 export class CapabilitySchemaRegistry implements CapabilitySchemaRegistryPort {
@@ -27,7 +26,7 @@ export class CapabilitySchemaRegistry implements CapabilitySchemaRegistryPort {
    */
   public register(schema: CapabilitySchema): void {
     if (this.schemas.has(schema.kind)) {
-      throw new Error(KernelTexts.get('capabilitySchemaRegistry.register.error.1', { arg0: String(schema.kind) }));
+      throw new Error(`资产类型重复注册: ${String(schema.kind)}`);
     }
     this.schemas.set(schema.kind, schema);
   }
@@ -41,7 +40,7 @@ export class CapabilitySchemaRegistry implements CapabilitySchemaRegistryPort {
   public schemaOf(kind: string): CapabilitySchema {
     const schema = this.schemas.get(kind);
     if (schema === undefined) {
-      throw new Error(KernelTexts.get('capabilitySchemaRegistry.schemaOf.error.1', { arg0: String(kind) }));
+      throw new Error(`资产类型未注册: ${String(kind)}（先 register 类型描述符，再入库该类型资产）`);
     }
     return schema;
   }

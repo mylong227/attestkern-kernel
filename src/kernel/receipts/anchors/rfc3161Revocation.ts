@@ -19,7 +19,6 @@ import type { KeyObject } from 'node:crypto';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { DerElement } from './derElement.ts';
 import { Rfc3161Oids } from './rfc3161Oids.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 吊销证据输入（全部由复核方带外提供）。 */
 export interface Rfc3161RevocationEvidence {
@@ -81,19 +80,19 @@ export class Rfc3161Revocation {
       if (verdict.checked) checked = true;
       if (verdict.revoked) revoked = true;
       if (verdict.detail !== undefined) details.push(verdict.detail);
-      if (revoked) return { checked, revoked, detail: details.join(KernelTexts.get('common.separator.semicolon')) };
+      if (revoked) return { checked, revoked, detail: details.join(`；`) };
     }
     for (const ocsp of evidence.ocspResponses ?? []) {
       const verdict = Rfc3161Revocation.checkOcsp(ocsp, input);
       if (verdict.checked) checked = true;
       if (verdict.revoked) revoked = true;
       if (verdict.detail !== undefined) details.push(verdict.detail);
-      if (revoked) return { checked, revoked, detail: details.join(KernelTexts.get('common.separator.semicolon')) };
+      if (revoked) return { checked, revoked, detail: details.join(`；`) };
     }
     return {
       checked,
       revoked,
-      ...(details.length > 0 ? { detail: details.join(KernelTexts.get('common.separator.semicolon')) } : {}),
+      ...(details.length > 0 ? { detail: details.join(`；`) } : {}),
     };
   }
 
@@ -113,7 +112,7 @@ export class Rfc3161Revocation {
       const der = Rfc3161Revocation.decode(value);
       const list = DerElement.parseSingle(der, 'CertificateList');
       DerElement.expect(list, 0x30, 'CertificateList');
-      if (list.children.length < 3) throw new Error(KernelTexts.get('rfc3161Revocation.checkCrl.error.1'));
+      if (list.children.length < 3) throw new Error(`CertificateList 字段不足`);
       const tbs = DerElement.expect(list.children[0], 0x30, 'tbsCertList');
       const signatureAlgorithm = DerElement.expect(
         list.children[1],
@@ -129,7 +128,7 @@ export class Rfc3161Revocation {
         DerElement.expect(list.children[2], 0x03, 'CertificateList.signatureValue'),
       );
       if (!Rfc3161Revocation.verify(issuer.publicKey, tbs.encoded, signature, signatureOid)) {
-        return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkCrl.detail.1') };
+        return { checked: false, revoked: false, detail: `CRL 签名验证失败` };
       }
       let cursor = 0;
       if (tbs.children[cursor]?.tag === 0xa0) cursor += 1; // version
@@ -144,10 +143,10 @@ export class Rfc3161Revocation {
       }
       const genTime = input.genTime.getTime();
       if (genTime < thisUpdate.getTime()) {
-        return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkCrl.detail.2') };
+        return { checked: false, revoked: false, detail: `CRL 尚未生效（genTime < thisUpdate）` };
       }
       if (nextUpdate !== undefined && genTime > nextUpdate.getTime()) {
-        return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkCrl.detail.3') };
+        return { checked: false, revoked: false, detail: `CRL 已过期（genTime > nextUpdate）` };
       }
       const serial = Rfc3161Revocation.serialOf(leaf);
       const revokedSeqs = new Set<string>();
@@ -160,10 +159,10 @@ export class Rfc3161Revocation {
         }
       }
       return revokedSeqs.has(serial)
-        ? { checked: true, revoked: true, detail: KernelTexts.get('rfc3161Revocation.checkCrl.detail.4', { arg0: String(serial) }) }
+        ? { checked: true, revoked: true, detail: `CRL 命中序列号 ${String(serial)}` }
         : { checked: true, revoked: false };
     } catch (error) {
-      return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkCrl.detail.5', { arg0: String(ErrorMessage.of(error)) }) };
+      return { checked: false, revoked: false, detail: `CRL 解析失败：${String(ErrorMessage.of(error))}` };
     }
   }
 
@@ -185,16 +184,16 @@ export class Rfc3161Revocation {
       DerElement.expect(response, 0x30, 'OCSPResponse');
       const status = DerElement.expect(response.children[0], 0x0a, 'OCSPResponse.responseStatus');
       if (status.content.length === 0 || status.content[0] !== 0) {
-        return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.1') };
+        return { checked: false, revoked: false, detail: `OCSP responseStatus 非 successful` };
       }
       const responseBytes = response.children[1];
       if (responseBytes === undefined || !responseBytes.isContext(0)) {
-        return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.2') };
+        return { checked: false, revoked: false, detail: `OCSP 缺少 responseBytes` };
       }
       const bytes = DerElement.expect(responseBytes.children[0], 0x30, 'ResponseBytes');
       const type = DerElement.expect(bytes.children[0], 0x06, 'ResponseBytes.responseType').oid();
       if (type !== Rfc3161Oids.OCSP_BASIC) {
-        return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.3', { arg0: String(type) }) };
+        return { checked: false, revoked: false, detail: `OCSP responseType 不受支持：${String(type)}` };
       }
       const basicBytes = DerElement.expect(
         bytes.children[1],
@@ -218,7 +217,7 @@ export class Rfc3161Revocation {
         DerElement.expect(basic.children[2], 0x03, 'BasicOCSPResponse.signature'),
       );
       if (!Rfc3161Revocation.verify(issuer.publicKey, tbs.encoded, signature, signatureOid)) {
-        return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.4') };
+        return { checked: false, revoked: false, detail: `OCSP 签名验证失败` };
       }
       let cursor = 0;
       if (tbs.children[cursor]?.tag === 0xa0) cursor += 1; // version
@@ -245,32 +244,32 @@ export class Rfc3161Revocation {
           return {
             checked: false,
             revoked: false,
-            detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.11', { arg0: String(serial) }),
+            detail: `OCSP 响应为 unknown（responder 不认识该证书，serial=${String(serial)}）——「没查」不得当「未吊销」`,
           };
         }
         // 时间窗口：thisUpdate <= genTime <= nextUpdate（nextUpdate 可缺省）。
         const thisUpdate = Rfc3161Revocation.timeOf(single.children[2]);
         if (input.genTime.getTime() < thisUpdate.getTime()) {
-          return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.5') };
+          return { checked: false, revoked: false, detail: `OCSP 尚未生效（genTime < thisUpdate）` };
         }
         const nextUpdateField = single.children[3];
         if (nextUpdateField !== undefined && nextUpdateField.isContext(0)) {
           const nextUpdate = Rfc3161Revocation.timeOf(nextUpdateField.children[0]);
           if (input.genTime.getTime() > nextUpdate.getTime()) {
-            return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.6') };
+            return { checked: false, revoked: false, detail: `OCSP 已过期（genTime > nextUpdate）` };
           }
         }
       }
-      if (!matched) return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.7', { arg0: String(serial) }) };
+      if (!matched) return { checked: false, revoked: false, detail: `OCSP 未包含序列号 ${String(serial)}` };
       const age = input.genTime.getTime() - producedAt.getTime();
       if (age < -300_000) {
-        return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.8') };
+        return { checked: false, revoked: false, detail: `OCSP producedAt 晚于 genTime 超过 5 分钟` };
       }
       return revoked
-        ? { checked: true, revoked: true, detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.9', { arg0: String(serial) }) }
+        ? { checked: true, revoked: true, detail: `OCSP 命中序列号 ${String(serial)}` }
         : { checked: true, revoked: false };
     } catch (error) {
-      return { checked: false, revoked: false, detail: KernelTexts.get('rfc3161Revocation.checkOcsp.detail.10', { arg0: String(ErrorMessage.of(error)) }) };
+      return { checked: false, revoked: false, detail: `OCSP 解析失败：${String(ErrorMessage.of(error))}` };
     }
   }
 
@@ -299,7 +298,7 @@ export class Rfc3161Revocation {
    */
   private static bitStringOf(element: DerElement): Buffer {
     if (element.tag !== 0x03 || element.content.length < 2) {
-      throw new Error(KernelTexts.get('rfc3161Revocation.bitStringOf.error.1'));
+      throw new Error(`期望非空 BIT STRING`);
     }
     return element.content.subarray(1);
   }
@@ -333,10 +332,10 @@ export class Rfc3161Revocation {
    * @returns 时刻。
    */
   private static timeOf(element: DerElement | undefined): Date {
-    if (element === undefined) throw new Error(KernelTexts.get('rfc3161Revocation.timeOf.error.1'));
+    if (element === undefined) throw new Error(`TIME 字段缺失`);
     const text = element.time();
     const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.(\d{1,3}))?Z$/u.exec(text);
-    if (match === null) throw new Error(KernelTexts.get('rfc3161Revocation.timeOf.error.2', { arg0: String(text) }));
+    if (match === null) throw new Error(`TIME 格式不受支持：${String(text)}`);
     const millis = match[7] === undefined ? 0 : Number(match[7].padEnd(3, '0'));
     return new Date(
       Date.UTC(

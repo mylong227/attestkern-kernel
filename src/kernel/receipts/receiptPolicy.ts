@@ -23,7 +23,6 @@ import { AuditPacks } from './auditPack.ts';
 import { Jcs } from './jcs.ts';
 import { Rfc3161Verifier } from './anchors/rfc3161Verifier.ts';
 import type { Rfc3161TrustInput } from './anchors/rfc3161Verifier.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 见证人 quorum 配置。 */
 export interface ReceiptWitnessQuorum {
@@ -82,7 +81,7 @@ export class ReceiptPolicy {
         problems.push({
           code: 'RETENTION_EXPIRED',
           seq,
-          detail: KernelTexts.get('receiptPolicy.verify.detail.1'),
+          detail: `策略要求声明 retentionUntil，但该回执未声明（视为保留承诺缺失）`,
         });
       } else if (retentionUntil !== undefined) {
         const until = Date.parse(retentionUntil);
@@ -90,13 +89,13 @@ export class ReceiptPolicy {
           problems.push({
             code: 'RETENTION_EXPIRED',
             seq,
-            detail: KernelTexts.get('receiptPolicy.verify.detail.2', { arg0: String(retentionUntil) }),
+            detail: `retentionUntil 不是可解析时间：${String(retentionUntil)}`,
           });
         } else if (until < now) {
           problems.push({
             code: 'RETENTION_EXPIRED',
             seq,
-            detail: KernelTexts.get('receiptPolicy.verify.detail.3', { arg0: String(retentionUntil), arg1: String(new Date(now).toISOString()) }),
+            detail: `retentionUntil=${String(retentionUntil)} 已过期（复核时刻 ${String(new Date(now).toISOString())}）`,
           });
         }
       }
@@ -107,7 +106,7 @@ export class ReceiptPolicy {
           problems.push({
             code: 'COUNTERPARTY_MISMATCH',
             seq,
-            detail: KernelTexts.get('receiptPolicy.verify.detail.4', { arg0: String(actual ?? KernelTexts.get('receiptPolicy.verify.text.1')), arg1: String(expectedHash) }),
+            detail: `counterpartyBinding.envelopeHash=${String(actual ?? `(缺失)`)} ≠ 期望 ${String(expectedHash)}`,
           });
         }
       }
@@ -128,7 +127,7 @@ export class ReceiptPolicy {
           problems.push({
             code: 'WITNESS_QUORUM_NOT_MET',
             seq,
-            detail: KernelTexts.get('receiptPolicy.verify.detail.5', { arg0: String(witnesses.size), arg1: String(quorum.threshold) }),
+            detail: `见证人 ${String(witnesses.size)} < quorum ${String(quorum.threshold)}（不同 TSA 签名者去重）`,
           });
         }
       }

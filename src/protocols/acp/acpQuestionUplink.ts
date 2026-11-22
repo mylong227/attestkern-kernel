@@ -12,7 +12,6 @@ import type {
   UserResponder,
 } from '../../contracts/ports/runtime/userResponder.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * ACP 提问上行（2026-11-01 接线收口；2026-11-02 补 elicitation）。
@@ -246,8 +245,8 @@ export class AcpQuestionUplink {
    */
   private static titleOf(question: AskQuestion): string {
     const prefix =
-      question.header !== undefined && question.header !== '' ? KernelTexts.get('acpQuestionUplink.prefix.text.1', { arg0: String(question.header) }) : '';
-    const suffix = question.multiSelect === true ? KernelTexts.get('acpQuestionUplink.suffix.text.1') : '';
+      question.header !== undefined && question.header !== '' ? `【${String(question.header)}】` : '';
+    const suffix = question.multiSelect === true ? `（可多选）` : '';
     return prefix + question.question + suffix;
   }
 }

@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../../util/kernelTexts.ts';/** 观测保留条数上限。 */
+/** 观测保留条数上限。 */
 const MAX_OBSERVATIONS = 80;
 
 /** 单条观测的字符上限（页面脚本可 `console.log(200MB 字符串)`，条数有界不等于内存有界）。 */
@@ -53,7 +53,7 @@ export class BrowserObservations {
         : typeof payload.blockedReason === 'string'
           ? payload.blockedReason
           : 'unknown';
-    BrowserObservations.pushBounded(this.networkFailures, KernelTexts.get('browserObservations.networkFailure.text.1', { arg0: String(reason) }));
+    BrowserObservations.pushBounded(this.networkFailures, `请求失败：${String(reason)}`);
   }
 
   /**
@@ -74,7 +74,7 @@ export class BrowserObservations {
    * @returns 最近 console 行；无输出时为占位文本。
    */
   public consoleOutput(): string {
-    return this.consoleLines.join('\n') || KernelTexts.get('browserObservations.consoleOutput.result.1');
+    return this.consoleLines.join('\n') || `（无 console 输出）`;
   }
 
   /**
@@ -82,7 +82,7 @@ export class BrowserObservations {
    * @returns 最近失败请求；无失败时为占位文本。
    */
   public networkOutput(): string {
-    return this.networkFailures.join('\n') || KernelTexts.get('browserObservations.networkOutput.result.1');
+    return this.networkFailures.join('\n') || `（无失败请求）`;
   }
 
   /**
@@ -94,7 +94,7 @@ export class BrowserObservations {
   private static pushBounded(list: string[], line: string): void {
     const bounded =
       line.length > MAX_OBSERVATION_CHARS
-        ? `${line.slice(0, MAX_OBSERVATION_CHARS)}${KernelTexts.get('browserObservations.pushBounded.text.1')}`
+        ? `${line.slice(0, MAX_OBSERVATION_CHARS)}${`…[单条已截断]`}`
         : line;
     list.push(bounded);
     if (list.length > MAX_OBSERVATIONS) list.shift();

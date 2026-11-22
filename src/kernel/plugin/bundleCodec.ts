@@ -15,7 +15,6 @@
  */
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { readFileSync } from 'node:fs';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 本地文件头（zip local file header）签名。 */
 const LOCAL_HEADER_SIGNATURE = 0x04034b50;
@@ -44,7 +43,7 @@ export class BundleCodec {
     } catch (err) {
       return {
         ok: false,
-        reason: KernelTexts.get('bundleCodec.readFiles.reason.1', { arg0: String(ErrorMessage.of(err)) }),
+        reason: `无法读取包文件：${String(ErrorMessage.of(err))}`,
       };
     }
     const files = new Map<string, string>();
@@ -52,7 +51,7 @@ export class BundleCodec {
     while (offset + 30 <= raw.length) {
       if (raw.readUInt32LE(offset) !== LOCAL_HEADER_SIGNATURE) {
         return files.size === 0
-          ? { ok: false, reason: KernelTexts.get('bundleCodec.readFiles.reason.2') }
+          ? { ok: false, reason: `不是合法的 .ohb（未找到 zip 本地文件头）` }
           : { ok: true, files };
       }
       // zip 有压缩方式字段：store ⇒ 内容原样；非 store ⇒ 本仓不产出、也不假装能读。
@@ -64,12 +63,12 @@ export class BundleCodec {
       const name = raw.subarray(nameStart, nameStart + nameLength).toString('utf8');
       const dataStart = nameStart + nameLength + extraLength;
       if (dataStart + compressedSize > raw.length) {
-        return { ok: false, reason: KernelTexts.get('bundleCodec.readFiles.reason.3', { arg0: String(name) }) };
+        return { ok: false, reason: `包内条目 ${String(name)} 长度越界（文件被截断）` };
       }
       if (method !== 0) {
         return {
           ok: false,
-          reason: KernelTexts.get('bundleCodec.readFiles.reason.4', { arg0: String(name), arg1: String(method) }),
+          reason: `包内条目 ${String(name)} 使用压缩方式 ${String(method)}（本仓只产 store）`,
         };
       }
       files.set(name, raw.subarray(dataStart, dataStart + compressedSize).toString('utf8'));
@@ -79,7 +78,7 @@ export class BundleCodec {
     // 短于一个本地文件头的垃圾文件会让上面的循环一次都不执行，不判就会"成功返回空包"——
     // 那等于把"读不出任何东西"当成"包是空的"，而空包在分级与验签里会一路静默通过。
     if (files.size === 0) {
-      return { ok: false, reason: KernelTexts.get('bundleCodec.readFiles.reason.5') };
+      return { ok: false, reason: `不是合法的 .ohb（未解析到任何条目）` };
     }
     return { ok: true, files };
   }
@@ -98,11 +97,11 @@ export class BundleCodec {
     if (!read.ok) return read;
     const text = read.files.get(BUNDLE_MANIFEST_ENTRY);
     if (text === undefined)
-      return { ok: false, reason: KernelTexts.get('bundleCodec.readManifestJson.reason.1') };
+      return { ok: false, reason: `包内缺 bundle.json 清单（不是合法 .ohb）` };
     try {
       return { ok: true, json: JSON.parse(text) as unknown };
     } catch {
-      return { ok: false, reason: KernelTexts.get('bundleCodec.readManifestJson.reason.2') };
+      return { ok: false, reason: `包内 bundle.json 不是合法 JSON` };
     }
   }
 }

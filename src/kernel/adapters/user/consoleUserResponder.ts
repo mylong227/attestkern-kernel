@@ -1,6 +1,5 @@
 import * as readline from 'node:readline';
 import type { AskAnswer, AskQuestion, UserResponder } from '../../../contracts/ports/runtime/userResponder.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 交互式控制台回答器：通过 stdin/stdout 向真人提问。
@@ -42,14 +41,14 @@ export class ConsoleUserResponder implements UserResponder {
       const header = q.header !== undefined ? `[${q.header}] ` : '';
       let prompt = `${header}${q.question}\n`;
       if (q.options !== undefined && q.options.length > 0) {
-        const verbs = q.multiSelect ? KernelTexts.get('consoleUserResponder.verbs.result.1') : KernelTexts.get('consoleUserResponder.verbs.result.2');
+        const verbs = q.multiSelect ? `可多选，输入编号（逗号分隔）` : `输入编号`;
         prompt +=
           q.options
             .map(
               (o, i) =>
                 `  ${i + 1}. ${o.label}${o.description !== undefined ? ` — ${o.description}` : ''}`,
             )
-            .join('\n') + KernelTexts.get('consoleUserResponder.askOne.result.1', { arg0: String(verbs) });
+            .join('\n') + `\n（${String(verbs)}）\n> `;
       } else {
         prompt += '> ';
       }

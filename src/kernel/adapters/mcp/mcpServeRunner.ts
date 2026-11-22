@@ -30,7 +30,6 @@ import type { McpCtaPort } from '../../../contracts/ports/mcp/mcpCtaPort.ts';
 import { GatedToolPort, type ToolGateLike } from './gatedToolPort.ts';
 import { McpSdkProbe, type McpSdkProbeResult } from './mcpSdkProbe.ts';
 import { SdkMcpServerAdapter, type SdkServerInfo } from './sdkMcpServerAdapter.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 手写回退服务器的门禁类型（与手写 `McpServerOptions.gate` 同源，避免适配器反向依赖 core）。 */
 type FallbackGate = McpServerOptions['gate'];
@@ -137,12 +136,12 @@ export class McpServeRunner {
     if (!probe.available) {
       onSelect({
         mode: 'fallback',
-        detail: probe.reason ?? KernelTexts.get('mcpServeRunner.run.detail.1'),
+        detail: probe.reason ?? `未知原因`,
         protocolVersions: McpServeRunner.CUSTOM_V2_VERSIONS,
       });
       this.write(
-        KernelTexts.get('mcpServeRunner.run.text.1', { arg0: String(probe.reason ?? KernelTexts.get('mcpServeRunner.run.text.1_2')) }) +
-          KernelTexts.get('mcpServeRunner.run.text.2', { arg0: String(McpServeRunner.versionList()) }),
+        `[omniharness] MCP SDK 不可用（${String(probe.reason ?? `未知原因`)}），` +
+          `回落内置实现（协议 ${String(McpServeRunner.versionList())}）\n`,
       );
       return this.runFallback(options);
     }
@@ -160,24 +159,24 @@ export class McpServeRunner {
       const reason = ErrorMessage.of(error);
       onSelect({
         mode: 'fallback',
-        detail: KernelTexts.get('mcpServeRunner.run.detail.2', { arg0: String(reason) }),
+        detail: `SDK 启动失败: ${String(reason)}`,
         protocolVersions: McpServeRunner.CUSTOM_V2_VERSIONS,
       });
       this.write(
-        KernelTexts.get('mcpServeRunner.run.text.3', { arg0: String(reason) }) +
-          KernelTexts.get('mcpServeRunner.run.text.4', { arg0: String(McpServeRunner.versionList()) }),
+        `[omniharness] MCP SDK 启动失败（${String(reason)}），回落内置实现` +
+          `（协议 ${String(McpServeRunner.versionList())}）\n`,
       );
       return this.runFallback(options);
     }
     const actual = McpServeRunner.actualSdkVersions(probe);
     onSelect({
       mode: 'sdk',
-      detail: KernelTexts.get('mcpServeRunner.run.detail.3', { arg0: String(probe.version ?? KernelTexts.get('mcpServeRunner.run.text.2_2')), arg1: String(actual.join(', ')) }),
+      detail: `官方 SDK ${String(probe.version ?? `未知版本`)}（实际协议 ${String(actual.join(', '))}）`,
       protocolVersions: actual,
     });
     this.write(
-      KernelTexts.get('mcpServeRunner.run.text.5', { arg0: String(probe.version ?? KernelTexts.get('mcpServeRunner.run.text.3_2')) }) +
-        KernelTexts.get('mcpServeRunner.run.text.6', { arg0: String(actual.join(', ')) }),
+      `[omniharness] MCP 服务器使用官方 SDK 适配器（${String(probe.version ?? `未知版本`)}），` +
+        `实际协议版本：${String(actual.join(', '))}；stdio 传输\n`,
     );
     return new Promise(() => undefined);
   }
@@ -194,18 +193,18 @@ export class McpServeRunner {
     probe: McpSdkProbeResult,
     onSelect: (result: McpServeResult) => void,
   ): Promise<number> {
-    const sdkVersion = probe.protocolVersion ?? probe.version ?? KernelTexts.get('mcpServeRunner.sdkVersion.text.1');
+    const sdkVersion = probe.protocolVersion ?? probe.version ?? `未知版本`;
     const detail =
-      KernelTexts.get('mcpServeRunner.detail.text.1', { arg0: String(probe.version ?? KernelTexts.get('mcpServeRunner.detail.text.1_2')), arg1: String(sdkVersion) }) +
-      KernelTexts.get('mcpServeRunner.detail.text.2');
+      `官方 SDK ${String(probe.version ?? `未知版本`)} 实际协议 ${String(sdkVersion)}，原生不含 2026-07-28；` +
+      `改用内置 2026-07-28 双栈实现`;
     onSelect({
       mode: 'custom-v2',
       detail,
       protocolVersions: McpServeRunner.CUSTOM_V2_VERSIONS,
     });
     this.write(
-      KernelTexts.get('mcpServeRunner.runCustomV2.text.1', { arg0: String(detail), arg1: String(McpServeRunner.versionList()) }) +
-        KernelTexts.get('mcpServeRunner.runCustomV2.text.2'),
+      `[omniharness] ${String(detail)}（实际协议 ${String(McpServeRunner.versionList())}）；` +
+        `未声称 SDK 提供 2026-07-28\n`,
     );
     return this.runFallback(options);
   }

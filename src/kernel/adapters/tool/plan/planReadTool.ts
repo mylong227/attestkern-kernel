@@ -7,7 +7,6 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import type { PlanPort } from '../../../../contracts/ports/runtime/plan.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -35,7 +34,7 @@ export class PlanReadTool {
   public async handle(call: ToolCall, _ctx: ToolContext): Promise<ToolResult> {
     const state = this.plan.get();
     if (state === null) {
-      return { callId: call.id, ok: true, output: KernelTexts.get('planReadTool.handle.output.1') };
+      return { callId: call.id, ok: true, output: `(尚无计划)` };
     }
     return { callId: call.id, ok: true, output: JSON.stringify(state) };
   }

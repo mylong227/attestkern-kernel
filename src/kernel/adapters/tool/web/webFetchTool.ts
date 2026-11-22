@@ -30,7 +30,6 @@ import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptio
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import type { ToolsLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** web_fetch 用到的限额子集（配置段 limits.tools 的投影）。 */
 type WebFetchLimits = Pick<ToolsLimits, 'webFetchTimeoutMs' | 'webFetchMaxBytes'>;
@@ -132,7 +131,7 @@ export class WebFetchTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('webFetchTool.handle.error.1', { arg0: String(url) }),
+        error: `仅支持 http/https URL（收到: "${String(url)}"）`,
       };
     }
     const maxBytes = WebFetchTool.clamp(
@@ -152,7 +151,7 @@ export class WebFetchTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('webFetchTool.handle.error.2', { arg0: String(ErrorMessage.of(error)) }),
+        error: `抓取失败: ${String(ErrorMessage.of(error))}`,
       };
     }
   }
@@ -176,7 +175,7 @@ export class WebFetchTool {
   private fetch(url: string, maxBytes: number, timeoutMs: number): Promise<FetchedDocument> {
     const verdict = EgressPolicy.check(url, this.egressOptions());
     if (verdict.blocked) {
-      return Promise.reject(new Error(KernelTexts.get('webFetchTool.fetch.result.1', { arg0: String(verdict.reason) })));
+      return Promise.reject(new Error(`egress 拦截: ${String(verdict.reason)}`));
     }
     const injected = this.options.fetchDocument;
     return injected !== undefined
@@ -201,7 +200,7 @@ export class WebFetchTool {
     let response: Response | undefined;
     for (let redirect = 0; redirect <= 3; redirect += 1) {
       const verdict = await EgressPolicy.checkAsync(current, this.egressOptions());
-      if (verdict.blocked) throw new Error(KernelTexts.get('webFetchTool.fetchWithBuiltin.error.1', { arg0: String(verdict.reason) }));
+      if (verdict.blocked) throw new Error(`egress 拦截: ${String(verdict.reason)}`);
       response = await globalThis.fetch(current, {
         // 手动跟随：每一跳都重新过 egress 策略，防止公网 302 把请求带到内网/元数据。
         redirect: 'manual',
@@ -211,9 +210,9 @@ export class WebFetchTool {
       const location = response.headers.get('location');
       if (response.status < 300 || response.status >= 400 || location === null) break;
       current = new URL(location, current).href;
-      if (redirect === 3) throw new Error(KernelTexts.get('webFetchTool.fetchWithBuiltin.error.2'));
+      if (redirect === 3) throw new Error(`egress 拦截: 重定向超过 3 跳`);
     }
-    if (response === undefined) throw new Error(KernelTexts.get('webFetchTool.fetchWithBuiltin.error.3'));
+    if (response === undefined) throw new Error(`egress 拦截: 无响应`);
     const contentType = response.headers.get('content-type') ?? '';
     const read = await WebFetchTool.readBounded(response, maxBytes);
     const lower = contentType.toLowerCase();
@@ -223,7 +222,7 @@ export class WebFetchTool {
       const extracted = await PdfTextExtractor.extractAsync(read.buffer);
       body =
         extracted === ''
-          ? KernelTexts.get('webFetchTool.fetchWithBuiltin.text.1')
+          ? `（PDF 文本提取为空：可能是扫描件/图片型 PDF，或使用了不支持的编码；请用浏览器打开查看）`
           : extracted;
     } else if (lower.includes('html')) {
       body = await HtmlToText.convertAsync(read.text);
@@ -289,10 +288,10 @@ export class WebFetchTool {
    * @returns 可读文本。
    */
   private static render(url: string, fetched: FetchedDocument): string {
-    const kind = fetched.contentType === '' ? KernelTexts.get('webFetchTool.kind.text.1') : fetched.contentType;
-    const cut = fetched.truncated ? KernelTexts.get('webFetchTool.cut.text.1') : '';
-    const head = KernelTexts.get('webFetchTool.head.text.1', { arg0: String(url), arg1: String(fetched.status), arg2: String(kind), arg3: String(fetched.body.length), arg4: String(cut) });
-    return fetched.body === '' ? KernelTexts.get('webFetchTool.render.result.1', { arg0: String(head) }) : `${head}\n${fetched.body}`;
+    const kind = fetched.contentType === '' ? `未知类型` : fetched.contentType;
+    const cut = fetched.truncated ? `，已按上限截断` : '';
+    const head = `[web_fetch] ${String(url)} → HTTP ${String(fetched.status)}（${String(kind)}，${String(fetched.body.length)} 字符${String(cut)}）`;
+    return fetched.body === '' ? `${String(head)}\n（响应体为空）` : `${head}\n${fetched.body}`;
   }
 
   /**

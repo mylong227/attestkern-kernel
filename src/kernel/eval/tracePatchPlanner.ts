@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../util/kernelTexts.ts';/**
+/**
  * trace → patch 提案器（2026-10-22，P1-4 第二片）。
  *
  * 输入是失败信号（工具结果/测试命令/报错文本），输出是**可复核的补丁计划**：
@@ -110,16 +110,16 @@ export class TracePatchPlanner {
    * @returns markdown。
    */
   public static toMarkdown(plan: TracePatchPlan): string {
-    const lines = [KernelTexts.get('tracePatchPlanner.lines.text.1'), ''];
-    lines.push(KernelTexts.get('tracePatchPlanner.toMarkdown.text.1', { arg0: String(plan.failures.length) }));
+    const lines = [`# trace → patch 计划`, ''];
+    lines.push(`失败证据：${String(plan.failures.length)} 条`);
     for (const failure of plan.failures) {
       lines.push(`- [${failure.tool}] ${failure.excerpt.replace(/\n/gu, ' ')}`);
     }
-    lines.push('', KernelTexts.get('tracePatchPlanner.toMarkdown.text.2'));
+    lines.push('', `涉及文件：`);
     for (const file of plan.files) lines.push(`- \`${file}\``);
-    if (plan.files.length === 0) lines.push(KernelTexts.get('tracePatchPlanner.toMarkdown.text.3'));
-    lines.push('', KernelTexts.get('tracePatchPlanner.toMarkdown.text.4'));
-    for (const step of plan.steps) lines.push(KernelTexts.get('tracePatchPlanner.toMarkdown.text.1_2', { arg0: String(step.id), arg1: String(step.title), arg2: String(step.detail) }));
+    if (plan.files.length === 0) lines.push(`- （未从证据中识别到文件）`);
+    lines.push('', `步骤：`);
+    for (const step of plan.steps) lines.push(`- **${String(step.id)}** ${String(step.title)}：${String(step.detail)}`);
     return lines.join('\n');
   }
 
@@ -147,31 +147,31 @@ export class TracePatchPlanner {
     files: readonly string[],
     commands: readonly string[],
   ): readonly PatchStep[] {
-    const reproduce = commands[0] ?? KernelTexts.get('tracePatchPlanner.reproduce.text.1');
-    const inspect = files.length > 0 ? files.join(KernelTexts.get('common.separator.ideographicComma')) : KernelTexts.get('tracePatchPlanner.inspect.text.1');
+    const reproduce = commands[0] ?? `从失败工具/测试重新跑同一命令`;
+    const inspect = files.length > 0 ? files.join(`、`) : `先用 grep/read 定位报错行`;
     return [
       {
         id: 'reproduce',
-        title: KernelTexts.get('tracePatchPlanner.steps.title.1'),
-        detail: KernelTexts.get('tracePatchPlanner.steps.detail.1', { arg0: String(reproduce) }),
+        title: `复现`,
+        detail: `${String(reproduce)}（先确认失败可稳定复现，再改代码）`,
       },
       {
         id: 'inspect',
-        title: KernelTexts.get('tracePatchPlanner.steps.title.2'),
-        detail: KernelTexts.get('tracePatchPlanner.steps.detail.2', { arg0: String(inspect) }),
+        title: `定位`,
+        detail: `检查 ${String(inspect)}；对照失败证据的最后一条调用栈/断言`,
       },
       {
         id: 'fix',
-        title: KernelTexts.get('tracePatchPlanner.steps.title.3'),
+        title: `最小修改`,
         detail:
           failures.length === 0
-            ? KernelTexts.get('tracePatchPlanner.steps.detail.3')
-            : KernelTexts.get('tracePatchPlanner.steps.detail.4'),
+            ? `没有失败证据，不生成修改`
+            : `只改与失败证据直接相关的文件；不顺手重构，不扩大 diff`,
       },
       {
         id: 'verify',
-        title: KernelTexts.get('tracePatchPlanner.steps.title.4'),
-        detail: commands[0] ?? KernelTexts.get('tracePatchPlanner.steps.detail.5'),
+        title: `验证`,
+        detail: commands[0] ?? `重跑失败命令 + 相关单测；无验证不合并`,
       },
     ];
   }

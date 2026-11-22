@@ -90,7 +90,6 @@ import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 import type { ExtraTool } from '../../contracts/ports/tool/extraTool.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * ConfigToolRegistry — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -515,7 +514,7 @@ export class ConfigToolRegistry {
         const verdict = await new SelfChecklist().noPlaceholders(content).evaluate();
         return verdict.passed
           ? undefined
-          : KernelTexts.get('configToolRegistry.withSelfVerify.result.1', { arg0: String(targets.join(KernelTexts.get('common.separator.ideographicComma')) || toolName), arg1: String(verdict.failures.join(', ')) });
+          : `产物 ${String(targets.join(`、`) || toolName)} 含未完成标记（${String(verdict.failures.join(', '))}）`;
       },
     });
   }
@@ -561,8 +560,8 @@ export class ConfigToolRegistry {
    */
   public static demoWorkers(): WorkerRegistry {
     const registry = new WorkerRegistry();
-    registry.register(new SimpleWorker('demo-a', KernelTexts.get('configToolRegistry.demoWorkers.text.1')));
-    registry.register(new SimpleWorker('demo-b', KernelTexts.get('configToolRegistry.demoWorkers.text.2')));
+    registry.register(new SimpleWorker('demo-a', `demo-a 完成任务`));
+    registry.register(new SimpleWorker('demo-b', `demo-b 完成任务`));
     return registry;
   }
 

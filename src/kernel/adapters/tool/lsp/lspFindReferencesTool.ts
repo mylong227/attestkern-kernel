@@ -9,7 +9,6 @@ import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_FIND_REFERENCES_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -50,7 +49,7 @@ export class LspFindReferencesTool {
     try {
       const locs = await this.lsp.references(target.file, target.line, target.character);
       if (locs.length === 0) {
-        return { callId: call.id, ok: true, output: KernelTexts.get('lspFindReferencesTool.handle.output.1') };
+        return { callId: call.id, ok: true, output: `未找到引用` };
       }
       return {
         callId: call.id,
@@ -61,7 +60,7 @@ export class LspFindReferencesTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('lspFindReferencesTool.handle.error.1', { arg0: String(ErrorMessage.of(error)) }),
+        error: `LSP 查找引用失败: ${String(ErrorMessage.of(error))}`,
       };
     }
   }

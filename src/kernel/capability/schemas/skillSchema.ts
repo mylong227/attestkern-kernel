@@ -24,7 +24,6 @@ import type {
   SchemaValidation,
 } from '../../../contracts/ports/capability.ts';
 import type { Skill } from '../../skill/skill.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 技能能力场边长（与门禁默认基准同口径：见 `RlvrController.DEFAULT_MOIRE_FIELD_SIZE` 的实测依据）。 */
 const SKILL_FIELD_SIZE = 64;
@@ -53,7 +52,7 @@ export class SkillSchema implements CapabilitySchema {
    */
   public validate(asset: unknown): SchemaValidation {
     if (typeof asset !== 'object' || asset === null) {
-      return { ok: false, reason: KernelTexts.get('skillSchema.validate.reason.1') };
+      return { ok: false, reason: `技能资产必须是对象` };
     }
     const candidate = asset as Partial<Record<'name' | 'description' | 'instructions', unknown>> & {
       readonly tags?: unknown;
@@ -61,13 +60,13 @@ export class SkillSchema implements CapabilitySchema {
     for (const field of ['name', 'description', 'instructions'] as const) {
       const value = candidate[field];
       if (typeof value !== 'string' || value.trim() === '') {
-        return { ok: false, reason: KernelTexts.get('skillSchema.validate.reason.2', { arg0: String(field) }) };
+        return { ok: false, reason: `技能字段 ${String(field)} 缺失或为空` };
       }
     }
     if (candidate.tags !== undefined) {
       const tags = candidate.tags;
       if (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string')) {
-        return { ok: false, reason: KernelTexts.get('skillSchema.validate.reason.3') };
+        return { ok: false, reason: `技能 tags 必须是字符串数组（可省略）` };
       }
     }
     return { ok: true };

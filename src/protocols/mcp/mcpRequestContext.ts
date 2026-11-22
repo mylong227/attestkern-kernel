@@ -11,7 +11,6 @@ import type { McpClientCapabilities, McpServerInfo } from '../../contracts/ports
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpError } from './mcpError.ts';
 import { McpTraceContext, type McpTraceCarrier } from './mcpTraceContext.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 解析后的请求上下文。 */
 export interface ParsedMcpRequestContext {
@@ -43,21 +42,21 @@ export class McpRequestContext {
       return { modern: false, clientCapabilities: {} };
     }
     if (typeof rawMeta !== 'object' || rawMeta === null || Array.isArray(rawMeta)) {
-      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpRequestContext.parse.error.1'));
+      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, `请求 _meta 必须是对象`);
     }
     const meta = rawMeta as Record<string, unknown>;
     const version = meta[McpProtocol.META_PROTOCOL_VERSION];
     if (version === undefined || version === null) {
       throw new McpError(
         McpProtocol.ERROR_INVALID_PARAMS,
-        KernelTexts.get('mcpRequestContext.parse.error.2', { arg0: String(McpProtocol.META_PROTOCOL_VERSION) }),
+        `请求 _meta 缺少必需字段 ${String(McpProtocol.META_PROTOCOL_VERSION)}`,
       );
     }
     if (typeof version !== 'string' || version.trim() === '') {
-      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, KernelTexts.get('mcpRequestContext.parse.error.3'));
+      throw new McpError(McpProtocol.ERROR_INVALID_PARAMS, `协议版本必须是非空字符串`);
     }
     if (!McpProtocol.SUPPORTED_VERSIONS.includes(version)) {
-      throw new McpError(McpProtocol.ERROR_UNSUPPORTED_PROTOCOL_VERSION, KernelTexts.get('mcpRequestContext.parse.error.4'), {
+      throw new McpError(McpProtocol.ERROR_UNSUPPORTED_PROTOCOL_VERSION, `不支持的协议版本`, {
         supported: [...McpProtocol.SUPPORTED_VERSIONS],
         requested: version,
       });
@@ -66,7 +65,7 @@ export class McpRequestContext {
     if (typeof capabilities !== 'object' || capabilities === null || Array.isArray(capabilities)) {
       throw new McpError(
         McpProtocol.ERROR_INVALID_PARAMS,
-        KernelTexts.get('mcpRequestContext.parse.error.5', { arg0: String(McpProtocol.META_CLIENT_CAPABILITIES) }),
+        `请求 _meta 缺少必需字段 ${String(McpProtocol.META_CLIENT_CAPABILITIES)}`,
       );
     }
     const rawInfo = meta[McpProtocol.META_CLIENT_INFO];

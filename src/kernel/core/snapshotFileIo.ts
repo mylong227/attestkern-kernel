@@ -1,6 +1,5 @@
 import { mkdir, readFile, stat as statFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import type { FileSnapshot } from '../../contracts/ports/tool/workspaceSnapshot.ts';
 
 /**
@@ -19,7 +18,7 @@ export class SnapshotFileIo {
     const stat = await statFile(path);
     if (stat.size > SnapshotFileIo.MAX_SNAPSHOT_BYTES) {
       throw new Error(
-        KernelTexts.get('snapshotFileIo.read.error.1', { arg0: String(stat.size) }),
+        `快照文件超过读取上界（${String(stat.size)} 字节）——异常膨胀的快照拒绝整读`,
       );
     }
     const raw = await readFile(path, 'utf8');

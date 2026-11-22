@@ -41,7 +41,6 @@ import type {
   PromotionRecord,
   SkillRestorePlan,
 } from '../../contracts/ports/runtime/evolution.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 链分隔符（见模块注释：与审计 NUL / 遥测空格刻意区分）。 */
 const SEP = '|';
@@ -179,7 +178,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         ? HashChainPromotionLedger.snapshotAt(this.entries, seq)
         : this.snapshotAtFile(seq);
     if (snapshot === undefined) {
-      throw new Error(KernelTexts.get('hashChainPromotionLedger.rollback.error.1', { arg0: String(seq) }));
+      throw new Error(`rollback 定位不到快照（seq=${String(seq)}，链中无 ≤seq 的 snapshot 条目）`);
     }
     const skills = structuredClone(snapshot.skills ?? []);
     this.emit({ ts: this.now(), action: 'rollback', rollbackTo: snapshot.seq, skills });
@@ -261,7 +260,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
             ok: false,
             count,
             brokenAt: count,
-            reason: KernelTexts.get('hashChainPromotionLedger.load.reason.1', { arg0: String(count + 1) }),
+            reason: `台账第 ${String(count + 1)} 行非 JSON（文件被截断或手改）`,
           };
           return;
         }
@@ -278,7 +277,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         ok: false,
         count,
         brokenAt: count,
-        reason: KernelTexts.get('hashChainPromotionLedger.load.reason.1', { arg0: String(count + 1) }),
+        reason: `台账第 ${String(count + 1)} 行非 JSON（文件被截断或手改）`,
       };
     }
     return failure ?? { ok: true, count };
@@ -325,10 +324,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         ok: false,
         count: seq,
         brokenAt: entry.seq,
-        reason: KernelTexts.get('hashChainPromotionLedger.verify.reason.3', {
-          arg0: String(entry.seq),
-          arg1: String(seq),
-        }),
+        reason: `序号不连续：第 ${String(seq)} 条记录的 seq=${String(entry.seq)}（台账被重排/改号）`,
       };
     }
     if (!DigestEquals.same(entry.prev, prev)) {
@@ -336,7 +332,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         ok: false,
         count: seq,
         brokenAt: entry.seq,
-        reason: KernelTexts.get('hashChainPromotionLedger.verify.reason.1', { arg0: String(entry.seq) }),
+        reason: `前驱不连续：seq=${String(entry.seq)} 的 prev ≠ 上一条 hash`,
       };
     }
     const expected = HashChain.hash(
@@ -350,7 +346,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         ok: false,
         count: seq,
         brokenAt: entry.seq,
-        reason: KernelTexts.get('hashChainPromotionLedger.verify.reason.2', { arg0: String(entry.seq) }),
+        reason: `哈希不匹配：seq=${String(entry.seq)} 内容被篡改或 hash 字段损坏`,
       };
     }
     return undefined;
@@ -421,7 +417,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    */
   private emit(draft: EntryDraft): number {
     if (this.broken !== undefined) {
-      throw new Error(KernelTexts.get('hashChainPromotionLedger.emit.error.1', { arg0: String(this.broken.brokenAt) }));
+      throw new Error(`台账链已断裂（seq=${String(this.broken.brokenAt)}），fail-closed 拒绝写入`);
     }
     // 持久化路径全程持锁（跨进程）：锁内先检测文件增长（另一进程 append 过）并重放，
     // 再算 seq/prev —— 否则两进程的内存链互相不知情，交错追加在下次 verify 互相判死。
@@ -460,7 +456,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    */
   private emitUnlocked(draft: EntryDraft): number {
     if (this.broken !== undefined) {
-      throw new Error(KernelTexts.get('hashChainPromotionLedger.emit.error.1', { arg0: String(this.broken.brokenAt) }));
+      throw new Error(`台账链已断裂（seq=${String(this.broken.brokenAt)}），fail-closed 拒绝写入`);
     }
     const seq = this.count + 1;
     const prev = this.lastHashValue;
@@ -523,7 +519,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
       this.appender.appendSync(JSON.stringify(entry));
     } catch (err) {
       // 未推进内存态（emit 在 flush 成功后才 push/count），无需回滚。
-      throw new Error(KernelTexts.get('hashChainPromotionLedger.flush.error.1', { arg0: String(err) }));
+      throw new Error(`台账落盘失败：${String(err)}`);
     }
   }
 
@@ -551,7 +547,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
             ok: false,
             count,
             brokenAt: this.entries.at(-1)?.seq,
-            reason: KernelTexts.get('hashChainPromotionLedger.load.reason.1', { arg0: String(count + 1) }),
+            reason: `台账第 ${String(count + 1)} 行非 JSON（文件被截断或手改）`,
           };
           return;
         }
@@ -572,7 +568,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         ok: false,
         count,
         brokenAt: this.entries.at(-1)?.seq,
-        reason: KernelTexts.get('hashChainPromotionLedger.load.reason.1', { arg0: String(count + 1) }),
+        reason: `台账第 ${String(count + 1)} 行非 JSON（文件被截断或手改）`,
       };
     }
     this.count = count;

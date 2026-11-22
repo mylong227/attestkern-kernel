@@ -78,7 +78,6 @@ import {
   type CacheHitStats,
 } from '../../observability/cacheHitRateCollector.ts';
 import { log } from '../../util/logger.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 // 公开符号再导出（保持原 `repoMapContext.ts` 的对外 API 表面不变）。
 export type { RepoMapContextOptions } from '../../../contracts/ports/context/repoMapContextOptions.ts';
@@ -335,15 +334,15 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
     const notes: string[] = [];
     if (corpus.truncated) {
       notes.push(
-        KernelTexts.get('repoMapContextEngine.withCoverageNote.text.1', { arg0: String(ContextEngine.MAX_FILES), arg1: String(Math.round(ContextEngine.MAX_TOTAL_BYTES / 1048576)) }),
+        `语料遍历达上限（最多 ${String(ContextEngine.MAX_FILES)} 个文件 / ${String(Math.round(ContextEngine.MAX_TOTAL_BYTES / 1048576))} MiB），本图只覆盖遍历到的部分`,
       );
     }
     if (corpus.skippedLargeFiles > 0) {
       notes.push(
-        KernelTexts.get('repoMapContextEngine.withCoverageNote.text.2', { arg0: String(corpus.skippedLargeFiles), arg1: String(Math.round(ContextEngine.MAX_FILE_BYTES / 1024)) }),
+        `另有 ${String(corpus.skippedLargeFiles)} 个单文件超过 ${String(Math.round(ContextEngine.MAX_FILE_BYTES / 1024))} KiB 的文件未纳入`,
       );
     }
-    return notes.length === 0 ? text : KernelTexts.get('repoMapContextEngine.withCoverageNote.result.1', { arg0: String(text), arg1: String(notes.join(KernelTexts.get('common.separator.semicolon'))) });
+    return notes.length === 0 ? text : `${String(text)}\n（覆盖度：${String(notes.join(`；`))}）`;
   }
 
   /**
@@ -423,8 +422,8 @@ export class RepoMapContextEngine implements RepoMapContextEnginePort {
       this.semanticFallbackCount += 1;
       const detail = ErrorMessage.of(error);
       const line =
-        KernelTexts.get('repoMapContextEngine.line.text.1', { arg0: String(this.semanticFallbackCount), arg1: String(detail) }) +
-        KernelTexts.get('repoMapContextEngine.line.text.2');
+        `语义路 fail-closed 回落纯 BM25（累计 ${String(this.semanticFallbackCount)} 次）：${String(detail)}` +
+        ` —— 常见真因：向量缓存目录不可写（EPERM）、模型权重缺失/离线、嵌入端口未注入。`;
       if (!this.semanticFallbackWarned) {
         this.semanticFallbackWarned = true;
         log.warn(line, { event: 'semantic_fallback', query: q });

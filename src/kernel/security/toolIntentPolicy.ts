@@ -4,7 +4,6 @@ import type {
   ToolIntentKind,
   ToolIntentRisk,
 } from '../../contracts/ports/security/toolIntent.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 意图类型契约（M47 起住 contracts；此处再导出保持既有 import 面不变）。 */
 export type {
@@ -87,7 +86,7 @@ export class ToolIntentPolicy {
       return { allow: true, requireApproval: high, reason: undefined, intent };
     }
     if (high) {
-      const reason = KernelTexts.get('toolIntentPolicy.reason.text.1', { arg0: String(intent.kind), arg1: String(intent.reasons.join(KernelTexts.get('common.separator.semicolon'))) });
+      const reason = `意图策略拒绝高风险动作（${String(intent.kind)}）：${String(intent.reasons.join(`；`))}`;
       log.warn('tool.intent.denied', { tool: call.name, reasons: intent.reasons });
       return { allow: false, requireApproval: false, reason, intent };
     }
@@ -113,20 +112,20 @@ export class ToolIntentPolicy {
     } else if (/^(rollback|checkpoint|delete_file)/u.test(name)) {
       kind = 'delete';
       risk = 'high';
-      reasons.push(KernelTexts.get('toolIntentPolicy.classify.text.1'));
+      reasons.push(`可删除/回滚持久状态`);
     } else if (/^(shell|run_code|shell_job|shell_interactive)/u.test(name)) {
       kind = 'exec';
       const text = String(args['command'] ?? args['code'] ?? '');
       const destructive = ToolIntentPolicy.destructiveCommand(text);
       risk = destructive ? 'high' : 'medium';
-      if (destructive) reasons.push(KernelTexts.get('toolIntentPolicy.classify.text.2'));
+      if (destructive) reasons.push(`命令命中破坏性模式`);
     } else if (/^(web_fetch|web_search)/u.test(name)) {
       kind = 'network';
       risk = 'medium';
     } else if (/^(mcp|a2a)/u.test(name) || name.includes('__')) {
       kind = 'external_tool';
       risk = 'medium';
-      reasons.push(KernelTexts.get('toolIntentPolicy.classify.text.3'));
+      reasons.push(`外部工具（描述/行为不在本仓信任根内）`);
     } else if (/^(remember|memory_|workflow_memory)/u.test(name)) {
       kind = 'memory';
       risk = 'medium';

@@ -1,5 +1,4 @@
 import { spawnSync } from 'node:child_process';
-import { KernelTexts } from './kernelTexts.ts';
 
 /**
  * Windows DPAPI 加解密封装（2026-10-21）。
@@ -101,7 +100,7 @@ export class Dpapi {
    */
   private static run(script: string, input: string): string {
     if (!Dpapi.available()) {
-      throw new Error(KernelTexts.get('dpapi.run.error.1'));
+      throw new Error(`DPAPI 仅在 Windows 可用`);
     }
     const result = spawnSync(
       'powershell.exe',
@@ -114,11 +113,11 @@ export class Dpapi {
       },
     );
     if (result.error !== undefined) {
-      throw new Error(KernelTexts.get('dpapi.run.error.2', { arg0: String(result.error.message) }));
+      throw new Error(`DPAPI PowerShell 启动失败: ${String(result.error.message)}`);
     }
     if (result.status !== 0) {
       throw new Error(
-        KernelTexts.get('dpapi.run.error.3', { arg0: String(result.status), arg1: String(result.stderr ? `: ${result.stderr.trim()}` : '') }),
+        `DPAPI PowerShell 退出码 ${String(result.status)}${String(result.stderr ? `: ${result.stderr.trim()}` : '')}`,
       );
     }
     return result.stdout;

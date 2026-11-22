@@ -14,7 +14,6 @@
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 回环地址集合（含 IPv6 简写与 localhost）。 */
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', '::1', 'localhost', '[::1]']);
@@ -136,8 +135,8 @@ export class ServerAuthGuard {
       return;
     }
     throw new Error(
-      KernelTexts.get('serverAuthGuard.assertBindSafe.error.1', { arg0: String(host) }) +
-        KernelTexts.get('serverAuthGuard.assertBindSafe.error.2', { arg0: String(ServerAuthGuard.TOKEN_ENV), arg1: String(ServerAuthGuard.DEFAULT_HOST) }),
+      `拒绝以 ${String(host)} 启动：非回环绑定必须配令牌（否则等于把可执行任意工具的 RPC 暴露到网络）。` +
+        `请设 ${String(ServerAuthGuard.TOKEN_ENV)}=<随机串> 后重试；仅本机使用请保持默认 ${String(ServerAuthGuard.DEFAULT_HOST)}。`,
     );
   }
 

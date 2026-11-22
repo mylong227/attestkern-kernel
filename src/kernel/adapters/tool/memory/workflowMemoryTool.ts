@@ -7,7 +7,6 @@ import type {
 } from '../../../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * Workflow Memory 工具（P4）：让模型显式记录/召回「某类任务上一次成功走完的工具序列」。
@@ -50,7 +49,7 @@ export class WorkflowMemoryTool {
     const action = String(call.arguments['action'] ?? '');
     const task = String(call.arguments['task'] ?? '').trim();
     if (task === '') {
-      return { callId: call.id, ok: false, error: KernelTexts.get('workflowMemoryTool.handle.error.1') };
+      return { callId: call.id, ok: false, error: `task 不能为空` };
     }
     if (action === 'remember') {
       const steps = this.readSteps(call);
@@ -61,13 +60,13 @@ export class WorkflowMemoryTool {
       return {
         callId: call.id,
         ok: true,
-        output: KernelTexts.get('workflowMemoryTool.handle.output.1', { arg0: String(steps.length), arg1: String(task.slice(0, 80)) }),
+        output: `已记录 workflow：${String(steps.length)} 步（任务：${String(task.slice(0, 80))}）`,
       };
     }
     if (action === 'recall') {
       const entries = await this.memory.recall(task, 3);
       if (entries.length === 0) {
-        return { callId: call.id, ok: true, output: KernelTexts.get('workflowMemoryTool.handle.output.2') };
+        return { callId: call.id, ok: true, output: `没有找到相似的成功 workflow。` };
       }
       return {
         callId: call.id,
@@ -83,7 +82,7 @@ export class WorkflowMemoryTool {
     return {
       callId: call.id,
       ok: false,
-      error: KernelTexts.get('workflowMemoryTool.handle.error.2', { arg0: String(action) }),
+      error: `未知 action：${String(action)}（只支持 remember / recall）`,
     };
   }
 
@@ -95,11 +94,11 @@ export class WorkflowMemoryTool {
   private readSteps(call: ToolCall): readonly string[] | string {
     const raw = call.arguments['steps'];
     if (!Array.isArray(raw) || raw.length < 1 || raw.length > 50) {
-      return KernelTexts.get('workflowMemoryTool.readSteps.result.1');
+      return `remember 需要 steps（1–50 条字符串）`;
     }
     const steps = raw.map((step) => (typeof step === 'string' ? step.trim() : ''));
     if (steps.some((step) => step === '')) {
-      return KernelTexts.get('workflowMemoryTool.readSteps.result.2');
+      return `steps 每项必须是非空字符串`;
     }
     return steps;
   }

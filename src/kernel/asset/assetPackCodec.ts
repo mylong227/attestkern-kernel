@@ -27,7 +27,6 @@ import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdent
 import type { AssetPackManifest, PackPublisher } from '../../contracts/ports/asset/assetPack.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { Zip, type ZipEntry } from '../plugin/zip.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 包内清单条目名（与插件包的 `bundle.json` 语义隔离）。 */
 export const ASSET_PACK_ENTRY = 'asset-pack.json';
@@ -125,7 +124,7 @@ export class AssetPackCodec {
     trustedPublishers?: PublisherTrust,
   ): PackVerification {
     if (manifest.format !== FORMAT) {
-      return { ok: false, reason: KernelTexts.get('assetPackCodec.verify.reason.1', { arg0: String(manifest.format) }) };
+      return { ok: false, reason: `不是资产包清单（format=${String(manifest.format)}）` };
     }
     const publicKey = AssetPackCodec.decodePublicKey(manifest.publisher);
     if (typeof publicKey === 'string') {
@@ -158,13 +157,13 @@ export class AssetPackCodec {
     if (expected === undefined) {
       return {
         ok: false,
-        reason: KernelTexts.get('assetPackCodec.verify.reason.2', { arg0: String(manifest.publisher.runtimeId) }),
+        reason: `untrusted-publisher:${String(manifest.publisher.runtimeId)}（信任根未登记该发布者）`,
       };
     }
     if (expected.trim() !== manifest.publisher.publicKeySsh.trim()) {
       return {
         ok: false,
-        reason: KernelTexts.get('assetPackCodec.verify.reason.3', { arg0: String(manifest.publisher.runtimeId) }),
+        reason: `publisher-key-mismatch:${String(manifest.publisher.runtimeId)}（包内公钥与信任根不一致）`,
       };
     }
     return { ok: true, publisher: manifest.publisher, signed: true, anchored: true };
@@ -196,14 +195,14 @@ export class AssetPackCodec {
     if (entry === undefined) {
       const names = entries.map((e: ZipEntry) => e.name).join(', ');
       throw new Error(
-        KernelTexts.get('assetPackCodec.decode.error.1', { arg0: String(ASSET_PACK_ENTRY), arg1: String(names === '' ? KernelTexts.get('assetPackCodec.decode.text.1') : names) }),
+        `不是资产包：缺少 ${String(ASSET_PACK_ENTRY)}（包内条目：${String(names === '' ? `（空）` : names)}）`,
       );
     }
     let parsed: unknown;
     try {
       parsed = JSON.parse(entry.data.toString('utf8'));
     } catch (err) {
-      throw new Error(KernelTexts.get('assetPackCodec.decode.error.2', { arg0: String(ErrorMessage.of(err)) }));
+      throw new Error(`资产包清单 JSON 非法：${String(ErrorMessage.of(err))}`);
     }
     return AssetPackCodec.asManifest(parsed);
   }
@@ -216,17 +215,17 @@ export class AssetPackCodec {
    */
   private static asManifest(value: unknown): AssetPackManifest {
     if (typeof value !== 'object' || value === null) {
-      throw new Error(KernelTexts.get('assetPackCodec.asManifest.error.1'));
+      throw new Error(`资产包清单必须是对象`);
     }
     const record = value as Partial<AssetPackManifest>;
     if (record.format !== FORMAT) {
-      throw new Error(KernelTexts.get('assetPackCodec.asManifest.error.2', { arg0: String(record.format), arg1: String(FORMAT) }));
+      throw new Error(`资产包 format 非法："${String(record.format)}"（应为 ${String(FORMAT)}）`);
     }
     if (record.version !== 1) {
-      throw new Error(KernelTexts.get('assetPackCodec.asManifest.error.3', { arg0: String(record.version) }));
+      throw new Error(`资产包 version 非法："${String(record.version)}"（当前只支持 1）`);
     }
     if (typeof record.name !== 'string' || record.name.trim() === '') {
-      throw new Error(KernelTexts.get('assetPackCodec.asManifest.error.4'));
+      throw new Error(`资产包缺 name`);
     }
     if (
       typeof record.publisher !== 'object' ||
@@ -234,13 +233,13 @@ export class AssetPackCodec {
       typeof record.publisher.publicKeySsh !== 'string' ||
       typeof record.publisher.runtimeId !== 'string'
     ) {
-      throw new Error(KernelTexts.get('assetPackCodec.asManifest.error.5'));
+      throw new Error(`资产包缺 publisher（runtimeId + publicKeySsh）`);
     }
     if (typeof record.issuedAt !== 'string') {
-      throw new Error(KernelTexts.get('assetPackCodec.asManifest.error.6'));
+      throw new Error(`资产包缺 issuedAt`);
     }
     if (!Array.isArray(record.assets)) {
-      throw new Error(KernelTexts.get('assetPackCodec.asManifest.error.7'));
+      throw new Error(`资产包缺 assets 数组`);
     }
     return record as AssetPackManifest;
   }

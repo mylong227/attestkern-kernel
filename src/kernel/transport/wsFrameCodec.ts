@@ -19,7 +19,6 @@
  * @maturityEvidence tests/unit/wsFrameConformance.test.ts
  */
 import { randomBytes } from 'node:crypto';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 已解析的一帧。 */
 export interface WsParsedFrame {
@@ -80,7 +79,7 @@ export class WsFrameCodec {
       return {
         kind: 'error',
         code: 1002,
-        reason: masked ? KernelTexts.get('wsFrameCodec.parse.reason.1') : KernelTexts.get('wsFrameCodec.parse.reason.2'),
+        reason: masked ? `服务端不得收到掩码帧` : `客户端帧必须掩码`,
       };
     }
     let maskKey: Buffer | undefined;
@@ -90,7 +89,7 @@ export class WsFrameCodec {
       offset += 4;
     }
     if (length > WsFrameCodec.MAX_FRAME_BYTES) {
-      return { kind: 'error', code: 1009, reason: KernelTexts.get('wsFrameCodec.parse.reason.3') };
+      return { kind: 'error', code: 1009, reason: `单帧声明长度超过上限` };
     }
     if (buffer.length < offset + length) return { kind: 'incomplete' };
     const raw = buffer.subarray(offset, offset + length);
@@ -163,7 +162,7 @@ export class WsFrameCodec {
     try {
       return { ok: true, text: new TextDecoder('utf-8', { fatal: true }).decode(payload) };
     } catch {
-      return { ok: false, code: 1007, reason: KernelTexts.get('wsFrameCodec.decodeText.reason.1') };
+      return { ok: false, code: 1007, reason: `文本帧不是合法 UTF-8` };
     }
   }
 

@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * Linux bubblewrap (bwrap) OS 级沙箱后端（A1）。
@@ -50,7 +49,7 @@ export class LinuxBwrapSandbox implements SandboxPort {
         }
         return {
           allowed: false,
-          reason: KernelTexts.get('linuxBwrapSandbox.restrictedDecision.reason.1', { arg0: String(this.workspace) }),
+          reason: `bwrap 策略：写操作仅限 workspace (${String(this.workspace)})`,
           category: 'path',
         };
       case 'file_read':
@@ -60,7 +59,7 @@ export class LinuxBwrapSandbox implements SandboxPort {
         // 命令执行将被 bwrap 隔离（--unshare-net 禁网络）。
         return { allowed: true };
       default:
-        return { allowed: false, reason: KernelTexts.get('linuxBwrapSandbox.restrictedDecision.reason.2'), category: 'other' };
+        return { allowed: false, reason: `bwrap 未知动作`, category: 'other' };
     }
   }
 
@@ -72,7 +71,7 @@ export class LinuxBwrapSandbox implements SandboxPort {
     if (!this.hasBwrap()) {
       return {
         allowed: false,
-        reason: KernelTexts.get('linuxBwrapSandbox.decide.reason.1'),
+        reason: `bwrap 不可用，无法提供 Linux 隔离（fail-closed）`,
         category: 'os',
       };
     }
@@ -88,7 +87,7 @@ export class LinuxBwrapSandbox implements SandboxPort {
     if (!this.hasBwrap()) {
       return {
         allowed: false,
-        reason: KernelTexts.get('linuxBwrapSandbox.check.reason.1'),
+        reason: `bwrap 不可用，无法提供 Linux 隔离（fail-closed）`,
         category: 'os',
       };
     }

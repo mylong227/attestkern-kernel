@@ -42,7 +42,6 @@ import { Rfc3161Verifier } from './anchors/rfc3161Verifier.ts';
 import type {
   Rfc3161TrustInput,
 } from './anchors/rfc3161Verifier.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 import { existsSync } from 'node:fs';
 
@@ -197,16 +196,13 @@ export class AuditPacks {
 
     // 1) seq 连续
     if (seq !== context.expectedSeq) {
-      push('SEQ_GAP', KernelTexts.get('auditPack.verifyOne.text.1', { arg0: String(context.expectedSeq), arg1: String(seq) }));
+      push('SEQ_GAP', `期望序号 ${String(context.expectedSeq)}，读到 ${String(seq)}`);
     }
     // 1b) 签发方标签（2026-11-11 审计 P2：合法链重贴 issuer 标签此前判「结构完好」）
     if (context.expectedIssuerId !== undefined && receipt.payload.issuerId !== context.expectedIssuerId) {
       push(
         'ISSUER_MISMATCH',
-        KernelTexts.get('auditPack.verifyOne.detail.2', {
-          arg0: context.expectedIssuerId,
-          arg1: String(receipt.payload.issuerId),
-        }),
+        `回执签发方与期望 issuer 不一致：期望 ${context.expectedIssuerId}，载荷 ${String(receipt.payload.issuerId)}——重贴标签检出`,
       );
     }
     // 2) 前驱链接
@@ -214,13 +210,13 @@ export class AuditPacks {
     if (!chainOk) {
       push(
         'CHAIN_BREAK',
-        KernelTexts.get('auditPack.verifyOne.text.2', { arg0: String(context.previousHash.slice(0, 12)), arg1: String(receipt.payload.previousReceiptHash.slice(0, 12)) }),
+        `previousReceiptHash 应为 ${String(context.previousHash.slice(0, 12))}…，读到 ${String(receipt.payload.previousReceiptHash.slice(0, 12))}…`,
       );
     }
     // 3) 规范形态与哈希重算
     const isCanonical = AuditPacks.recomputeHash(receipt);
     if (!isCanonical) {
-      push('NOT_CANONICAL', KernelTexts.get('auditPack.verifyOne.text.3'));
+      push('NOT_CANONICAL', `payload 不是 JCS 幂等形态（被非规范化改写）`);
     }
     // 4) 签名（有信任根才查；没查绝不报 checked）
     let signatureChecked = false;
@@ -231,7 +227,7 @@ export class AuditPacks {
       if (receipt.signature.alg !== 'EdDSA') {
         signatureChecked = true;
         signatureValid = false;
-        push('SIGNATURE_INVALID', KernelTexts.get('auditPack.verifyOne.text.7', { arg0: String(receipt.signature.alg) }));
+        push('SIGNATURE_INVALID', `签名算法声明 ${String(receipt.signature.alg)} 与实际验签算法 EdDSA 不符——算法标签不可信`);
       } else {
         const publicKey = context.trustStore?.[receipt.signature.kid];
         if (publicKey !== undefined) {
@@ -243,12 +239,12 @@ export class AuditPacks {
               typeof publicKey === 'string' ? publicKey : Buffer.from(publicKey),
             );
             signatureValid = valid;
-            if (!valid) push('SIGNATURE_INVALID', KernelTexts.get('auditPack.verifyOne.text.4', { arg0: String(receipt.signature.kid) }));
+            if (!valid) push('SIGNATURE_INVALID', `kid=${String(receipt.signature.kid)} 验签失败`);
           } catch (error) {
             signatureValid = false;
             push(
               'SIGNATURE_INVALID',
-              KernelTexts.get('auditPack.verifyOne.text.5', { arg0: String(ErrorMessage.of(error)) }),
+              `验签异常：${String(ErrorMessage.of(error))}`,
             );
           }
         } else {
@@ -256,7 +252,7 @@ export class AuditPacks {
           problems.push({
             code: 'UNPROVEN_ORIGIN',
             seq,
-            detail: KernelTexts.get('auditPack.verifyOne.detail.1', { arg0: String(receipt.signature.kid) }),
+            detail: `签名存在但信任根没有 kid=${String(receipt.signature.kid)} 的公钥——来源未证明`,
           });
         }
       }
@@ -271,7 +267,7 @@ export class AuditPacks {
     problems.push(...anchorOutcome.problems);
     const unproven: string[] = [...anchorOutcome.unproven];
     if (receipt.signature === null) {
-      unproven.push(KernelTexts.get('auditPack.verifyOne.text.6'));
+      unproven.push(`signature:null(未签名——签发方无信任根)`);
     }
 
     const verdict: ReceiptVerdict = {
@@ -324,7 +320,7 @@ export class AuditPacks {
           {
             code: 'NOT_ANCHORED',
             seq,
-            detail: KernelTexts.get('auditPack.verifyAnchors.detail.1'),
+            detail: `无外部锚定——不满足合规档（锚定必填），如实判不合规`,
           },
         ],
         unproven: ['anchor:none'],
@@ -342,10 +338,10 @@ export class AuditPacks {
           {
             code: 'ANCHOR_MALFORMED',
             seq,
-            detail: KernelTexts.get('auditPack.verifyAnchors.detail.2'),
+            detail: `载荷不可规范化，无法重算 messageImprint——锚定不可验证（另见 NOT_CANONICAL）`,
           },
         ],
-        unproven: [KernelTexts.get('auditPack.verifyAnchors.text.1')],
+        unproven: [`anchor:payload-unavailable(不可验证)`],
       };
     }
     const payload = Buffer.from(canonical, 'utf8');
@@ -356,16 +352,16 @@ export class AuditPacks {
     const genTimes: string[] = [];
     const fingerprints: string[] = [];
     for (const [index, anchor] of anchors.entries()) {
-      const label = anchors.length > 1 ? KernelTexts.get('auditPack.label.text.1', { arg0: String(index + 1) }) : KernelTexts.get('common.label.anchor');
+      const label = anchors.length > 1 ? `锚[${String(index + 1)}]` : `锚`;
       if (anchor.kind !== 'rfc3161') {
         statuses.push('unsupported');
         contains.push(false);
         problems.push({
           code: 'ANCHOR_UNVERIFIED',
           seq,
-          detail: KernelTexts.get('auditPack.verifyAnchors.detail.3', { arg0: String(label), arg1: String(anchor.kind) }),
+          detail: `${String(label)}：kind=${String(anchor.kind)} 尚无验签器（本复核器只实现 RFC 3161）——锚定未证明`,
         });
-        unproven.push(KernelTexts.get('auditPack.verifyAnchors.text.2', { arg0: String(anchor.kind) }));
+        unproven.push(`anchor:${String(anchor.kind)}(无验签器)`);
         continue;
       }
       const verdict = Rfc3161Verifier.verify(
@@ -382,7 +378,7 @@ export class AuditPacks {
       if (verdict.genTime !== undefined) genTimes.push(verdict.genTime);
       if (verdict.signerFingerprint !== undefined) fingerprints.push(verdict.signerFingerprint);
       for (const problem of verdict.problems) {
-        problems.push({ code: problem.code, seq, detail: KernelTexts.get('auditPack.verifyAnchors.detail.1_2', { arg0: String(label), arg1: String(problem.detail) }) });
+        problems.push({ code: problem.code, seq, detail: `${String(label)}：${String(problem.detail)}` });
       }
       if (verdict.status !== 'verified') {
         unproven.push(`anchor:${verdict.status}(${verdict.statusName})`);
@@ -400,9 +396,9 @@ export class AuditPacks {
         code: 'ANCHOR_VERIFIED',
         seq,
         detail:
-          KernelTexts.get('auditPack.verifyAnchors.detail.4') +
-          (genTime !== undefined ? KernelTexts.get('auditPack.verifyAnchors.detail.2_2', { arg0: String(genTime) }) : '') +
-          (signerFingerprint !== undefined ? KernelTexts.get('auditPack.verifyAnchors.detail.3_2', { arg0: String(signerFingerprint) }) : ''),
+          `RFC 3161 令牌已验证：messageImprint 匹配 + CMS 签名在给定 TSA 信任输入下有效` +
+          (genTime !== undefined ? `（genTime=${String(genTime)}）` : '') +
+          (signerFingerprint !== undefined ? `，signer=${String(signerFingerprint)}` : ''),
       });
     }
     return {
@@ -446,7 +442,7 @@ export class AuditPacks {
       problems.push({
         code: 'UNPROVEN_ORIGIN',
         seq: 0,
-        detail: KernelTexts.get('auditPack.verifySummarySignature.detail.1', { arg0: String(signature.kid) }),
+        detail: `摘要签名存在但信任根没有 kid=${String(signature.kid)} 的公钥——来源未证明`,
       });
       return;
     }
@@ -460,14 +456,14 @@ export class AuditPacks {
         problems.push({
           code: 'SIGNATURE_INVALID',
           seq: 0,
-          detail: KernelTexts.get('auditPack.verifySummarySignature.detail.2', { arg0: String(signature.kid) }),
+          detail: `摘要签名验证失败（kid=${String(signature.kid)}）——摘要被改或签名不匹配`,
         });
       }
     } catch (error) {
       problems.push({
         code: 'SIGNATURE_INVALID',
         seq: 0,
-        detail: KernelTexts.get('auditPack.verifySummarySignature.detail.3', { arg0: String(ErrorMessage.of(error)) }),
+        detail: `摘要验签异常：${String(ErrorMessage.of(error))}`,
       });
     }
   }
@@ -494,7 +490,7 @@ export class AuditPacks {
   ): AuditPackVerdict {
     // 公开 API 的运行时兜底：TS 调用方受类型保护，JS/HTTP 调用方不受——形状非法必须 fail-closed。
     if (!Shape.isObject(pack) || !Array.isArray(pack.receipts)) {
-      return AuditPacks.malformed(KernelTexts.get('auditPack.verify.result.1'));
+      return AuditPacks.malformed(`审计包必须是 {receipts: ActionReceipt[]}（收到 null/非数组）`);
     }
     const expectation: AuditPackExpectation | undefined =
       expected === undefined
@@ -512,7 +508,7 @@ export class AuditPacks {
       problems.push({
         code: 'EMPTY_PACK',
         seq: 0,
-        detail: KernelTexts.get('auditPack.verify.detail.1'),
+        detail: `审计包 receipts 为空：没有任何可复核回执，空真值不得判 ok（拒绝空包充当「完好」）`,
       });
     }
     let previousHash = ReceiptChain.GENESIS;
@@ -523,7 +519,7 @@ export class AuditPacks {
         problems.push({
           code: 'MALFORMED_PACK',
           seq: i + 1,
-          detail: KernelTexts.get('auditPack.verify.detail.2', { arg0: String(i + 1) }),
+          detail: `第 ${String(i + 1)} 条回执形状非法（payload/anchors/signature 缺失或类型不符）`,
         });
         continue;
       }
@@ -549,21 +545,21 @@ export class AuditPacks {
         problems.push({
           code: 'EXPECTED_MISMATCH',
           seq: 0,
-          detail: KernelTexts.get('auditPack.verify.detail.3', { arg0: String(expectation.issuerId), arg1: String(pack.issuerId) }),
+          detail: `issuer 不符：期望 ${String(expectation.issuerId)}，实际 ${String(pack.issuerId)}`,
         });
       }
       if (receipts.length !== expectation.receiptCount) {
         problems.push({
           code: 'EXPECTED_MISMATCH',
           seq: 0,
-          detail: KernelTexts.get('auditPack.verify.detail.4', { arg0: String(expectation.receiptCount), arg1: String(receipts.length) }),
+          detail: `回执条数不符：期望 ${String(expectation.receiptCount)}，实际 ${String(receipts.length)}（尾截断/追加）`,
         });
       }
       if (tailHash !== expectation.tailHash) {
         problems.push({
           code: 'EXPECTED_MISMATCH',
           seq: 0,
-          detail: KernelTexts.get('auditPack.verify.detail.5', { arg0: String(expectation.tailHash.slice(0, 12)), arg1: String(tailHash.slice(0, 12)) }),
+          detail: `尾条 payloadHash 不符：期望 ${String(expectation.tailHash.slice(0, 12))}…，实际 ${String(tailHash.slice(0, 12))}…（尾条被改）`,
         });
       }
     }
@@ -625,7 +621,7 @@ export class AuditPacks {
         ok: false,
         receiptCount: 0,
         tailHash: ReceiptChain.GENESIS,
-        problems: [{ code: 'EMPTY_PACK', seq: 0, detail: KernelTexts.get('auditPack.verify.detail.1') }],
+        problems: [{ code: 'EMPTY_PACK', seq: 0, detail: `审计包 receipts 为空：没有任何可复核回执，空真值不得判 ok（拒绝空包充当「完好」）` }],
         problemsTruncated: false,
       };
     }
@@ -647,7 +643,7 @@ export class AuditPacks {
           push({
             code: 'MALFORMED_PACK',
             seq: count,
-            detail: KernelTexts.get('auditPack.verify.detail.2', { arg0: String(count) }),
+            detail: `第 ${String(count)} 条回执形状非法（payload/anchors/signature 缺失或类型不符）`,
           });
           return;
         }
@@ -656,7 +652,7 @@ export class AuditPacks {
           push({
             code: 'MALFORMED_PACK',
             seq: count,
-            detail: KernelTexts.get('auditPack.verify.detail.2', { arg0: String(count) }),
+            detail: `第 ${String(count)} 条回执形状非法（payload/anchors/signature 缺失或类型不符）`,
           });
           return;
         }
@@ -681,32 +677,32 @@ export class AuditPacks {
       push({
         code: 'MALFORMED_PACK',
         seq: count + 1,
-        detail: KernelTexts.get('auditPack.verify.detail.2', { arg0: String(count + 1) }) + ' ' + ErrorMessage.of(error),
+        detail: `第 ${String(count + 1)} 条回执形状非法（payload/anchors/signature 缺失或类型不符）` + ' ' + ErrorMessage.of(error),
       });
     }
     if (count === 0) {
-      push({ code: 'EMPTY_PACK', seq: 0, detail: KernelTexts.get('auditPack.verify.detail.1') });
+      push({ code: 'EMPTY_PACK', seq: 0, detail: `审计包 receipts 为空：没有任何可复核回执，空真值不得判 ok（拒绝空包充当「完好」）` });
     }
     if (expectation !== undefined) {
       if (expectation.issuerId !== undefined && issuerId !== expectation.issuerId) {
         push({
           code: 'EXPECTED_MISMATCH',
           seq: 0,
-          detail: KernelTexts.get('auditPack.verify.detail.3', { arg0: String(expectation.issuerId), arg1: issuerId }),
+          detail: `issuer 不符：期望 ${String(expectation.issuerId)}，实际 ${issuerId}`,
         });
       }
       if (count !== expectation.receiptCount) {
         push({
           code: 'EXPECTED_MISMATCH',
           seq: 0,
-          detail: KernelTexts.get('auditPack.verify.detail.4', { arg0: String(expectation.receiptCount), arg1: String(count) }),
+          detail: `回执条数不符：期望 ${String(expectation.receiptCount)}，实际 ${String(count)}（尾截断/追加）`,
         });
       }
       if (tailHash !== expectation.tailHash) {
         push({
           code: 'EXPECTED_MISMATCH',
           seq: 0,
-          detail: KernelTexts.get('auditPack.verify.detail.5', { arg0: String(expectation.tailHash.slice(0, 12)), arg1: String(tailHash.slice(0, 12)) }),
+          detail: `尾条 payloadHash 不符：期望 ${String(expectation.tailHash.slice(0, 12))}…，实际 ${String(tailHash.slice(0, 12))}…（尾条被改）`,
         });
       }
     }

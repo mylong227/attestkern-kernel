@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 import type { FileConfig } from './configFile.ts';
 import type { ContextPolicyConfig } from '../../contracts/ports/config/contextPolicyConfig.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 出厂缺省（defaults/kernel/context-policy.json 的形状）。 */
 interface FactoryDefaults {
@@ -22,7 +21,7 @@ interface FactoryDefaults {
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/context-policy.json', import.meta.url));
   if (!existsSync(file)) {
-    throw new Error(KernelTexts.get('contextPolicyConfigValidator.factory.error.1'));
+    throw new Error(`defaults/kernel/context-policy.json 缺失（安全默认档不允许静默降级）`);
   }
   const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
   const ladder = raw.degradeLadder;
@@ -31,7 +30,7 @@ const FACTORY = (() => {
     typeof ladder.shapersAggressive !== 'boolean' ||
     typeof ladder.compactionForce !== 'boolean'
   ) {
-    throw new Error(KernelTexts.get('contextPolicyConfigValidator.factory.error.2'));
+    throw new Error(`defaults/kernel/context-policy.json 形状非法（需要 degradeLadder.shapersAggressive / compactionForce 布尔值）`);
   }
   return raw as FactoryDefaults;
 })();

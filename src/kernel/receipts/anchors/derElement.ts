@@ -12,7 +12,6 @@
  * 统一捕获成 `ANCHOR_MALFORMED`；本类不做语义判断（OID 含义、签名算法支持等）。
  */
 import { DerError } from './derError.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 跨递归共享的解析预算（可变计数器；一次解析调用内有效）。 */
 interface DerParseBudget {
@@ -60,7 +59,7 @@ export class DerElement {
     const result = DerElement.parseAt(bytes, 0, 0, budget);
     if (result.next !== bytes.length) {
       throw new DerError(
-        KernelTexts.get('derElement.parseSingle.error.1', { arg0: String(label), arg1: String(bytes.length - result.next) }),
+        `${String(label)} 尾部有 ${String(bytes.length - result.next)} 字节多余数据（整体长度不符）`,
       );
     }
     return result.element;
@@ -83,7 +82,7 @@ export class DerElement {
       offset = result.next;
     }
     if (elements.length === 0) {
-      throw new DerError(KernelTexts.get('derElement.parseMany.error.1', { arg0: String(label) }));
+      throw new DerError(`${String(label)} 内容为空（至少需要一个元素）`);
     }
     return elements;
   }
@@ -98,13 +97,13 @@ export class DerElement {
    */
   public static expect(element: DerElement | undefined, tag: number, label: string): DerElement {
     if (element === undefined) {
-      throw new DerError(KernelTexts.get('derElement.expect.error.1', { arg0: String(label) }));
+      throw new DerError(`${String(label)} 缺失`);
     }
     if (element.tag !== tag) {
       throw new DerError(
-        KernelTexts.get('derElement.expect.error.2', { arg0: String(label), arg1: String(tag.toString(16).padStart(2, '0')), arg2: String(element.tag
+        `${String(label)} 期望 tag 0x${String(tag.toString(16).padStart(2, '0'))}，读到 0x${String(element.tag
           .toString(16)
-          .padStart(2, '0')) }),
+          .padStart(2, '0'))}`,
       );
     }
     return element;
@@ -125,11 +124,11 @@ export class DerElement {
    * @throws DerError 非 INTEGER、负值或超长时抛出。
    */
   public integer(): number {
-    if (this.tag !== 0x02) throw new DerError(KernelTexts.get('derElement.integer.error.1'));
-    if (this.constructed) throw new DerError(KernelTexts.get('derElement.integer.error.2'));
-    if (this.content.length === 0) throw new DerError(KernelTexts.get('derElement.integer.error.3'));
-    if (this.content.length > 6) throw new DerError(KernelTexts.get('derElement.integer.error.4'));
-    if ((this.content[0]! & 0x80) !== 0) throw new DerError(KernelTexts.get('derElement.integer.error.5'));
+    if (this.tag !== 0x02) throw new DerError(`期望 INTEGER`);
+    if (this.constructed) throw new DerError(`INTEGER 不能是构造型编码`);
+    if (this.content.length === 0) throw new DerError(`INTEGER 内容为空`);
+    if (this.content.length > 6) throw new DerError(`INTEGER 超过 6 字节（超出本复核器需要的范围）`);
+    if ((this.content[0]! & 0x80) !== 0) throw new DerError(`不支持负 INTEGER`);
     let value = 0;
     for (const byte of this.content) value = value * 256 + byte;
     return value;
@@ -141,15 +140,15 @@ export class DerElement {
    * @throws DerError 非 OID、空内容、截断或弧值溢出时抛出。
    */
   public oid(): string {
-    if (this.tag !== 0x06) throw new DerError(KernelTexts.get('derElement.oid.error.1'));
-    if (this.constructed) throw new DerError(KernelTexts.get('derElement.oid.error.2'));
-    if (this.content.length === 0) throw new DerError(KernelTexts.get('derElement.oid.error.3'));
+    if (this.tag !== 0x06) throw new DerError(`期望 OBJECT IDENTIFIER`);
+    if (this.constructed) throw new DerError(`OID 不能是构造型编码`);
+    if (this.content.length === 0) throw new DerError(`OID 内容为空`);
     const arcs: number[] = [];
     let value = 0;
     let pending = false;
     for (const byte of this.content) {
       if (value > Number.MAX_SAFE_INTEGER / 128) {
-        throw new DerError(KernelTexts.get('derElement.oid.error.4'));
+        throw new DerError(`OID 弧值溢出（恶意超长弧）`);
       }
       value = value * 128 + (byte & 0x7f);
       pending = (byte & 0x80) !== 0;
@@ -158,7 +157,7 @@ export class DerElement {
         value = 0;
       }
     }
-    if (pending) throw new DerError(KernelTexts.get('derElement.oid.error.5'));
+    if (pending) throw new DerError(`OID 截断（最后一个字节仍带续位）`);
     const firstArc = arcs[0]!;
     const first = firstArc < 40 ? 0 : firstArc < 80 ? 1 : 2;
     const second = firstArc - 40 * first;
@@ -171,8 +170,8 @@ export class DerElement {
    * @throws DerError 非 OCTET STRING 或构造型编码时抛出。
    */
   public octetString(): Buffer {
-    if (this.tag !== 0x04) throw new DerError(KernelTexts.get('derElement.octetString.error.1'));
-    if (this.constructed) throw new DerError(KernelTexts.get('derElement.octetString.error.2'));
+    if (this.tag !== 0x04) throw new DerError(`期望 OCTET STRING`);
+    if (this.constructed) throw new DerError(`不接受 BER 分片式 OCTET STRING（必须原始编码）`);
     return this.content;
   }
 
@@ -186,12 +185,12 @@ export class DerElement {
    */
   public time(): string {
     if (this.tag === 0x18) return this.generalizedTime();
-    if (this.tag !== 0x17) throw new DerError(KernelTexts.get('derElement.time.error.1'));
-    if (this.constructed) throw new DerError(KernelTexts.get('derElement.time.error.2'));
+    if (this.tag !== 0x17) throw new DerError(`期望 UTCTime 或 GeneralizedTime`);
+    if (this.constructed) throw new DerError(`TIME 不能是构造型编码`);
     const text = this.content.toString('latin1');
     const match = /^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z$/u.exec(text);
     if (match === null) {
-      throw new DerError(KernelTexts.get('derElement.time.error.3', { arg0: String(text) }));
+      throw new DerError(`UTCTime 不是 RFC 5280 要求的 YYMMDDHHMMSSZ：${String(text)}`);
     }
     const year = Number(match[1]);
     const century = year >= 50 ? '19' : '20';
@@ -204,12 +203,12 @@ export class DerElement {
    * @throws DerError 非 GeneralizedTime、非 UTC 或字段越界时抛出。
    */
   public generalizedTime(): string {
-    if (this.tag !== 0x18) throw new DerError(KernelTexts.get('derElement.generalizedTime.error.1'));
-    if (this.constructed) throw new DerError(KernelTexts.get('derElement.generalizedTime.error.2'));
+    if (this.tag !== 0x18) throw new DerError(`期望 GeneralizedTime`);
+    if (this.constructed) throw new DerError(`GeneralizedTime 不能是构造型编码`);
     const text = this.content.toString('ascii');
     const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.\d{1,3})?Z$/.exec(text);
     if (match === null) {
-      throw new DerError(KernelTexts.get('derElement.generalizedTime.error.3', { arg0: String(text) }));
+      throw new DerError(`genTime 不是 RFC 3161 要求的 UTC GeneralizedTime：${String(text)}`);
     }
     const month = Number(match[2]!);
     const day = Number(match[3]!);
@@ -217,10 +216,10 @@ export class DerElement {
     const minute = Number(match[5]!);
     const second = Number(match[6]!);
     if (month < 1 || month > 12 || day < 1 || day > 31) {
-      throw new DerError(KernelTexts.get('derElement.generalizedTime.error.4', { arg0: String(text) }));
+      throw new DerError(`genTime 日期越界：${String(text)}`);
     }
     if (hour > 23 || minute > 59 || second > 59) {
-      throw new DerError(KernelTexts.get('derElement.generalizedTime.error.5', { arg0: String(text) }));
+      throw new DerError(`genTime 时间越界：${String(text)}`);
     }
     return text;
   }
@@ -240,22 +239,22 @@ export class DerElement {
     budget: DerParseBudget,
   ): DerParseResult {
     if (depth > DerElement.MAX_DEPTH) {
-      throw new DerError(KernelTexts.get('derElement.parseAt.error.1', { arg0: String(DerElement.MAX_DEPTH) }));
+      throw new DerError(`DER 嵌套超过 ${String(DerElement.MAX_DEPTH)} 层上限`);
     }
     if (offset >= bytes.length) {
-      throw new DerError(KernelTexts.get('derElement.parseAt.error.2'));
+      throw new DerError(`DER 截断：缺少标签字节`);
     }
     budget.nodes += 1;
     if (budget.nodes > DerElement.MAX_NODES) {
-      throw new DerError(KernelTexts.get('derElement.parseAt.error.3', { arg0: String(DerElement.MAX_NODES) }));
+      throw new DerError(`DER 节点数超过 ${String(DerElement.MAX_NODES)} 上限`);
     }
     const tag = bytes[offset]!;
     if ((tag & 0x1f) === 0x1f) {
-      throw new DerError(KernelTexts.get('derElement.parseAt.error.4'));
+      throw new DerError(`不支持高标签号（tag number ≥ 31）的 DER 元素`);
     }
     const constructed = (tag & 0x20) !== 0;
     if (offset + 1 >= bytes.length) {
-      throw new DerError(KernelTexts.get('derElement.parseAt.error.5'));
+      throw new DerError(`DER 截断：缺少长度字节`);
     }
     const lengthByte = bytes[offset + 1]!;
     let length: number;
@@ -264,13 +263,13 @@ export class DerElement {
       length = lengthByte;
       headerEnd = offset + 2;
     } else if (lengthByte === 0x80) {
-      throw new DerError(KernelTexts.get('derElement.parseAt.error.6'));
+      throw new DerError(`不支持不定长（BER indefinite）编码：只接受定长 DER`);
     } else {
       const count = lengthByte & 0x7f;
-      if (count > 4) throw new DerError(KernelTexts.get('derElement.parseAt.error.7', { arg0: String(count) }));
+      if (count > 4) throw new DerError(`DER 长式长度头 ${String(count)} 字节（上限 4）`);
       headerEnd = offset + 2 + count;
       if (headerEnd > bytes.length) {
-        throw new DerError(KernelTexts.get('derElement.parseAt.error.8'));
+        throw new DerError(`DER 截断：长式长度头不完整`);
       }
       let value = 0;
       for (let index = 0; index < count; index += 1) {
@@ -281,7 +280,7 @@ export class DerElement {
     const contentEnd = headerEnd + length;
     if (contentEnd > bytes.length) {
       throw new DerError(
-        KernelTexts.get('derElement.parseAt.error.9', { arg0: String(length), arg1: String(bytes.length - headerEnd) }),
+        `DER 长度越界：声明 ${String(length)} 字节，剩余 ${String(bytes.length - headerEnd)} 字节`,
       );
     }
     const content = bytes.subarray(headerEnd, contentEnd);

@@ -7,7 +7,6 @@ import type {
 import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_STATUS_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -38,14 +37,14 @@ export class LspStatusTool {
   public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
     const state =
       this.lsp.ready === undefined
-        ? KernelTexts.get('lspStatusTool.state.text.1')
+        ? `可用`
         : this.lsp.ready
-          ? KernelTexts.get('lspStatusTool.state.text.2')
-          : KernelTexts.get('lspStatusTool.state.text.3');
+          ? `已就绪`
+          : `未连接（首次查询时自动启动）`;
     return {
       callId: call.id,
       ok: true,
-      output: KernelTexts.get('lspStatusTool.handle.output.1', { arg0: String(state), arg1: String(this.lsp.name) }),
+      output: `LSP 代码导航${String(state)}｜后端: ${String(this.lsp.name)}`,
     };
   }
 }

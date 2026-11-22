@@ -4,7 +4,6 @@ import { join, sep } from 'node:path';
 import { ContextEngine, type IndexedCorpus } from './contextEngine.ts';
 import { CorpusFileParser } from './corpusFileParser.ts';
 import { log } from '../util/logger.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
 
@@ -171,7 +170,7 @@ export class CorpusIndexFactory {
       };
     } catch (error) {
       const stack = error instanceof Error ? error.stack : undefined;
-      log.warn(KernelTexts.get('corpusIndexCache.buildFresh.text.1'), {
+      log.warn(`corpusIndexCache 索引失败（fail-closed 返回 null）`, {
         root,
         error: ErrorMessage.of(error),
         ...(stack !== undefined ? { stack } : {}),
@@ -203,7 +202,7 @@ export class CorpusIndexFactory {
       };
     } catch (error) {
       const stack = error instanceof Error ? error.stack : undefined;
-      log.warn(KernelTexts.get('corpusIndexCache.buildFreshAsync.text.1'), {
+      log.warn(`corpusIndexCache 异步索引失败（fail-closed 返回 null）`, {
         root,
         error: ErrorMessage.of(error),
         ...(stack !== undefined ? { stack } : {}),

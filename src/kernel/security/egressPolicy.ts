@@ -12,7 +12,6 @@
 import { SsrfGuard, type SsrfOptions } from './ssrfGuard.ts';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 出站判定。 */
 export type EgressVerdict =
@@ -41,9 +40,9 @@ export class EgressPolicy {
   public static check(rawUrl: string, options: EgressPolicyOptions = {}): EgressVerdict {
     const env = options.env ?? process.env;
     const url = EgressPolicy.parse(rawUrl);
-    if (url === undefined) return { blocked: true, reason: KernelTexts.get('egressPolicy.check.reason.1', { arg0: String(rawUrl) }) };
+    if (url === undefined) return { blocked: true, reason: `非法 URL（${String(rawUrl)}）` };
     if (url.username !== '' || url.password !== '') {
-      return { blocked: true, reason: KernelTexts.get('egressPolicy.check.reason.2') };
+      return { blocked: true, reason: `URL 不得内嵌用户名/密码` };
     }
     const ssrf = new SsrfGuard().inspectUrl(
       url.href,
@@ -59,13 +58,13 @@ export class EgressPolicy {
       const allowed = hosts.some((entry) =>
         entry.startsWith('.') ? host.endsWith(entry) || host === entry.slice(1) : host === entry,
       );
-      if (!allowed) return { blocked: true, reason: KernelTexts.get('egressPolicy.check.reason.3', { arg0: String(host) }) };
+      if (!allowed) return { blocked: true, reason: `主机不在 egress 允许清单: ${String(host)}` };
     }
     const ports = EgressPolicy.list(env['OMNI_EGRESS_ALLOW_PORTS']).map(Number);
     if (ports.length > 0) {
       const port = Number(url.port === '' ? (url.protocol === 'https:' ? '443' : '80') : url.port);
       if (!ports.includes(port))
-        return { blocked: true, reason: KernelTexts.get('egressPolicy.check.reason.4', { arg0: String(port) }) };
+        return { blocked: true, reason: `端口不在 egress 允许清单: ${String(port)}` };
     }
     return { blocked: false };
   }
@@ -83,7 +82,7 @@ export class EgressPolicy {
     const sync = EgressPolicy.check(rawUrl, options);
     if (sync.blocked) return sync;
     const url = EgressPolicy.parse(rawUrl);
-    if (url === undefined) return { blocked: true, reason: KernelTexts.get('egressPolicy.checkAsync.reason.1', { arg0: String(rawUrl) }) };
+    if (url === undefined) return { blocked: true, reason: `非法 URL（${String(rawUrl)}）` };
     const host = url.hostname.replace(/\.$/u, '');
     if (isIP(host) !== 0) return { blocked: false };
     let addresses: readonly string[];
@@ -93,7 +92,7 @@ export class EgressPolicy {
           ? await options.lookup(host)
           : (await lookup(host, { all: true, verbatim: true })).map((entry) => entry.address);
     } catch {
-      return { blocked: true, reason: KernelTexts.get('egressPolicy.checkAsync.reason.2', { arg0: String(host) }) };
+      return { blocked: true, reason: `DNS 解析失败（fail-closed）: ${String(host)}` };
     }
     const env = options.env ?? process.env;
     const ssrfOptions: SsrfOptions = options.ssrf ?? {
@@ -105,7 +104,7 @@ export class EgressPolicy {
       if (verdict.blocked) return { blocked: true, reason: verdict.reason };
     }
     if (addresses.length === 0) {
-      return { blocked: true, reason: KernelTexts.get('egressPolicy.checkAsync.reason.3', { arg0: String(host) }) };
+      return { blocked: true, reason: `DNS 无地址（fail-closed）: ${String(host)}` };
     }
     return { blocked: false };
   }

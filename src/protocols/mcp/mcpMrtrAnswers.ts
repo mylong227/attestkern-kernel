@@ -11,7 +11,6 @@ import type {
   McpInputResponse,
 } from '../../contracts/ports/mcp/mcpInputHandler.ts';
 import type { McpInputResponses } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * MRTR 输入请求与回答的编解码器（组合注入宿主回答器）。
@@ -48,8 +47,8 @@ export class McpMrtrAnswers {
     if (requests.length === 0) return undefined;
     if (this.handler === undefined) {
       throw new Error(
-        'MCP_INPUT_REQUIRED: ' + KernelTexts.get('mcpStatelessClient.answersOf.error.1') +
-          KernelTexts.get('mcpStatelessClient.answersOf.error.2'),
+        'MCP_INPUT_REQUIRED: ' + `server 要求补充输入（MRTR），但客户端未配置 inputHandler；` +
+          `请在宿主侧注入回答器（无 UI 时 fail-closed，不自动猜测）`,
       );
     }
     const responses = await this.handler.resolve(requests);
@@ -57,7 +56,7 @@ export class McpMrtrAnswers {
     const missing = requests.filter((request) => !answered.has(request.id));
     if (missing.length > 0) {
       throw new Error(
-        'MCP_INPUT_REQUIRED: ' + KernelTexts.get('mcpStatelessClient.answersOf.error.3', { arg0: String(missing.map((request) => request.id).join(', ')) }),
+        'MCP_INPUT_REQUIRED: ' + `输入回路缺少回答：${String(missing.map((request) => request.id).join(', '))}`,
       );
     }
     return McpMrtrAnswers.responsesMapOf(responses);

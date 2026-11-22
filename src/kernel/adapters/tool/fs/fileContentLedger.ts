@@ -33,7 +33,6 @@
  */
 import { createHash } from 'node:crypto';
 import { SessionBaselineStore } from './sessionBaselineStore.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 最多追踪多少个路径（有界内存；超出淘汰最旧插入项）。 */
 const MAX_TRACKED_PATHS = 8_192;
@@ -248,10 +247,10 @@ export class FileContentLedger {
    * @returns 冲突说明文本。
    */
   public static conflictMessage(relative: string, detail?: string): string {
-    const tail = detail === undefined || detail === '' ? '' : KernelTexts.get('fileContentLedger.tail.text.1', { arg0: String(detail) });
+    const tail = detail === undefined || detail === '' ? '' : `（${String(detail)}）`;
     return (
-      KernelTexts.get('fileContentLedger.conflictMessage.result.1', { arg0: String(relative), arg1: String(tail) }) +
-      KernelTexts.get('fileContentLedger.conflictMessage.result.2')
+      `${String(relative)} 自上次读取后已被本工具链之外改动${String(tail)}（例如 shell 重定向、编辑器或其他会话）。` +
+      `为避免覆盖这些改动，本次写入已被拒绝。请先 read_file 重新读取该文件、确认现状后再次写入。`
     );
   }
 

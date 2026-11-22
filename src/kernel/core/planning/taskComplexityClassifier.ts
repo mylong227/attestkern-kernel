@@ -9,7 +9,6 @@
  */
 import { RuntimeFlags } from '../runtimeFlags.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 export interface TaskComplexity {
   /** 是否判定为复杂多步任务。 */
@@ -127,7 +126,7 @@ export class PlanningDirective {
     const why =
       complexity.reasons.length === 0
         ? HarnessTexts.planningReason('reasonFallback')
-        : complexity.reasons.join(KernelTexts.get('common.separator.semicolon'));
+        : complexity.reasons.join(`；`);
     return HarnessTexts.planningDirective(why);
   }
 

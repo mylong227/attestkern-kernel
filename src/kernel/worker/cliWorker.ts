@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
 import { ProcessTreeKiller } from '../adapters/tool/shell/processTreeKiller.ts';
 import type { Worker, WorkerRequest, WorkerResult } from '../../contracts/ports/worker/worker.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { WindowsShim } from './windowsShim.ts';
 
 /**
@@ -97,17 +96,14 @@ export class CliWorker implements Worker {
       const timer = setTimeout(() => {
         ProcessTreeKiller.kill(child);
         fail(
-          KernelTexts.get('cliWorker.spawnOutput.error.1', {
-            arg0: String(this.options.name),
-            arg1: String(this.effectiveTimeoutMs()),
-          }),
+          `worker ${String(this.options.name)} 超时（${String(this.effectiveTimeoutMs())}ms）`,
         );
       }, this.effectiveTimeoutMs());
       const signal = request.signal;
       const onAbort = (): void => {
         ProcessTreeKiller.kill(child);
         fail(
-          KernelTexts.get('cliWorker.spawnOutput.error.2', { arg0: String(this.options.name) }),
+          `worker ${String(this.options.name)} 已被取消`,
         );
       };
       const cleanup = (): void => {
@@ -126,10 +122,7 @@ export class CliWorker implements Worker {
         if (bytes > CliWorker.MAX_OUTPUT_BYTES) {
           ProcessTreeKiller.kill(child);
           fail(
-            KernelTexts.get('cliWorker.collect.error.1', {
-              arg0: String(this.options.name),
-              arg1: String(CliWorker.MAX_OUTPUT_BYTES),
-            }),
+            `worker ${String(this.options.name)} 输出超过上限 ${String(CliWorker.MAX_OUTPUT_BYTES)} 字节`,
           );
           return;
         }
@@ -148,10 +141,7 @@ export class CliWorker implements Worker {
           settled = true;
           reject(
             new Error(
-              KernelTexts.get('cliWorker.spawnOutput.error.3', {
-                arg0: String(this.options.name),
-                arg1: String(code),
-              }),
+              `worker ${String(this.options.name)} 退出码 ${String(code)}`,
             ),
           );
         }
@@ -200,7 +190,7 @@ export class CliWorker implements Worker {
     }
     if (WindowsShim.isBatch(this.options.command)) {
       throw new Error(
-        KernelTexts.get('cliWorker.spawnSpec.error.1', { arg0: this.options.command }),
+        `无法安全解析 Windows 批处理命令（拒绝把 task 交给 cmd 解析）：${this.options.command}`,
       );
     }
     // 非批处理（.exe / 裸名但 where 没找到）：直接 spawn，失败由 error 事件如实回报。

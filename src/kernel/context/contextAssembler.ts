@@ -14,7 +14,6 @@ import { AttachmentContentAddress } from './attachmentContentAddress.ts';
 import { SyntheticUserMessages } from './syntheticUserMessages.ts';
 import { log } from '../util/logger.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 组装器增量投影缓存（2026-10-21）：事件只追加时复用已投影消息，避免每步 O(全量事件)。 */
 interface ProjectionCache {
@@ -497,7 +496,7 @@ export class ContextAssembler {
     if (this.pendingAttachments.length === 0) {
       return;
     }
-    const names = this.pendingAttachments.map((file) => file.name).join(KernelTexts.get('common.separator.ideographicComma'));
+    const names = this.pendingAttachments.map((file) => file.name).join(`、`);
     messages.push({
       role: 'user',
       content: `${SyntheticUserMessages.TOOL_ATTACHMENT_PREFIX} ${names}`,

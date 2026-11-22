@@ -27,7 +27,6 @@ import type {
   IsolationRequest,
   IsolationResult,
 } from '../../../contracts/ports/runtime/isolation.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 默认 vm 超时（同步段；与插件沙箱同量级）。 */
 const DEFAULT_TIMEOUT_MS = 5_000;
@@ -137,7 +136,7 @@ export class IsolationLadder implements IsolationPort {
       return {
         code: 'downgrade-not-allowed',
         level: requested,
-        reason: KernelTexts.get('isolationLadder.admit.reason.1', { arg0: String(declared), arg1: String(requested) }),
+        reason: `档位放松被拒：资产声明 ${String(declared)}，请求 ${String(requested)}（放宽需显式配置 allowDowngrade）`,
       };
     }
     // ② 档位可达性：不可达即拒，**不降档**。
@@ -147,8 +146,8 @@ export class IsolationLadder implements IsolationPort {
         level: requested,
         reason:
           requested === 'wasm'
-            ? KernelTexts.get('isolationLadder.admit.reason.2')
-            : KernelTexts.get('isolationLadder.admit.reason.3', { arg0: String(requested) }),
+            ? `wasm 档不可达：未注入 wasm 执行器（本仓内置实现见 BuiltinWasmRunner），拒绝执行而不静默降档`
+            : `${String(requested)} 档不可达：未注入该档的原生执行器，拒绝执行而不静默降档`,
       };
     }
     // ③ 载荷与档位匹配：宿主闭包无法跨 realm，在更严档位上执行只会得到「假隔离」。
@@ -156,14 +155,14 @@ export class IsolationLadder implements IsolationPort {
       return {
         code: 'payload-unsupported',
         level: requested,
-        reason: KernelTexts.get('isolationLadder.admit.reason.4', { arg0: String(requested) }),
+        reason: `宿主闭包无法搬进 ${String(requested)} 档（跨 realm 会得到假隔离）；请改用该档原生载荷`,
       };
     }
     if (payloadKind === 'wasm-module' && requested !== 'wasm') {
       return {
         code: 'payload-unsupported',
         level: requested,
-        reason: KernelTexts.get('isolationLadder.admit.reason.5', { arg0: String(requested) }),
+        reason: `wasm 载荷需要 wasm 档，当前档位 ${String(requested)} 不支持`,
       };
     }
     return undefined;
@@ -188,7 +187,7 @@ export class IsolationLadder implements IsolationPort {
       denied: {
         code: 'level-unavailable',
         level,
-        reason: KernelTexts.get('isolationLadder.execute.reason.1', { arg0: String(level) }),
+        reason: `档位 ${String(level)} 不可达：拒绝执行（不静默降档）`,
       },
     };
   }
@@ -213,7 +212,7 @@ export class IsolationLadder implements IsolationPort {
         denied: {
           code: 'trap',
           level: 'in-process',
-          reason: KernelTexts.get('isolationLadder.runInProcess.reason.1', { arg0: String(ErrorMessage.of(err)) }),
+          reason: `in-process 档载荷抛错：${String(ErrorMessage.of(err))}`,
         },
       };
     }
@@ -232,7 +231,7 @@ export class IsolationLadder implements IsolationPort {
         denied: {
           code: 'payload-unsupported',
           level: 'vm',
-          reason: KernelTexts.get('isolationLadder.runInVm.reason.1', { arg0: String(payload.kind) }),
+          reason: `vm 档只接受 js-source 载荷（当前 ${String(payload.kind)}）`,
         },
       };
     }
@@ -249,7 +248,7 @@ export class IsolationLadder implements IsolationPort {
         denied: {
           code: 'payload-unsupported',
           level: 'vm',
-          reason: KernelTexts.get('isolationLadder.runInVm.reason.2'),
+          reason: `vm 档禁止动态 import（没有可用的模块回调，且会以未处理 rejection 崩宿主）`,
         },
       };
     }
@@ -269,7 +268,7 @@ export class IsolationLadder implements IsolationPort {
             code: 'payload-unsupported',
             level: 'vm',
             reason:
-              KernelTexts.get('isolationLadder.runInVm.reason.3'),
+              `vm 载荷必须自求值（写成 \`(() => …)()\`）：返回函数说明它未被 vm 执行，且跨 realm 调用不受 vm timeout 保护`,
           },
         };
       }
@@ -284,7 +283,7 @@ export class IsolationLadder implements IsolationPort {
           denied: {
             code: 'payload-unsupported',
             level: 'vm',
-            reason: KernelTexts.get('isolationLadder.runInVm.reason.4'),
+            reason: `vm 载荷返回了 Promise/thenable：异步执行不受 vm timeout 保护，必须返回同步值`,
           },
         };
       }
@@ -314,7 +313,7 @@ export class IsolationLadder implements IsolationPort {
           code: 'level-unavailable',
           level,
           reason:
-            KernelTexts.get('isolationLadder.runInWasm.reason.1'),
+            `wasm 档不可达：未注入 wasm 执行器（零依赖实现见 BuiltinWasmRunner），拒绝执行而不静默降档`,
         },
       };
     }
@@ -326,7 +325,7 @@ export class IsolationLadder implements IsolationPort {
         denied: {
           code: 'trap',
           level,
-          reason: KernelTexts.get('isolationLadder.runInWasm.reason.2', { arg0: String(ErrorMessage.of(err)) }),
+          reason: `wasm 执行器异常：${String(ErrorMessage.of(err))}`,
         },
       };
     }
@@ -348,7 +347,7 @@ export class IsolationLadder implements IsolationPort {
         denied: {
           code: 'level-unavailable',
           level,
-          reason: KernelTexts.get('isolationLadder.runInOsSandbox.reason.1'),
+          reason: `os-sandbox 档不可达：未注入原生执行器，拒绝执行而不静默降档`,
         },
       };
     }
@@ -361,7 +360,7 @@ export class IsolationLadder implements IsolationPort {
         denied: {
           code: 'trap',
           level,
-          reason: KernelTexts.get('isolationLadder.runInOsSandbox.reason.2', { arg0: String(ErrorMessage.of(err)) }),
+          reason: `os-sandbox 执行被拒：${String(ErrorMessage.of(err))}`,
         },
       };
     }
@@ -378,14 +377,14 @@ export class IsolationLadder implements IsolationPort {
       return {
         code: 'timeout',
         level: 'vm',
-        reason: KernelTexts.get('isolationLadder.denialOfVmError.reason.1', { arg0: String(message) }),
+        reason: `vm 档执行超时（同步段被 V8 中止）：${String(message)}`,
       };
     }
     if (
       /require\s+is\s+not\s+defined|process\s+is\s+not\s+defined|Cannot find module/i.test(message)
     ) {
-      return { code: 'escape', level: 'vm', reason: KernelTexts.get('isolationLadder.denialOfVmError.reason.2', { arg0: String(message) }) };
+      return { code: 'escape', level: 'vm', reason: `vm 档执行试图触达宿主能力：${String(message)}` };
     }
-    return { code: 'trap', level: 'vm', reason: KernelTexts.get('isolationLadder.denialOfVmError.reason.3', { arg0: String(message) }) };
+    return { code: 'trap', level: 'vm', reason: `vm 档执行异常：${String(message)}` };
   }
 }

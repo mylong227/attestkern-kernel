@@ -25,7 +25,6 @@
  */
 
 import type { FileConfig } from './configFile.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** `media` 段允许的 key 全集（新增配置项必须同时加到 `MediaAnalysisConfig` 与本表）。 */
 const MEDIA_KEYS: ReadonlySet<string> = new Set([
@@ -75,11 +74,11 @@ export class MediaConfigValidator {
       return undefined;
     }
     if (!MediaConfigValidator.isPlainObject(raw)) {
-      return KernelTexts.get('mediaConfigValidator.validate.result.1');
+      return `media 应为对象（见 docs 的 media 段字段表：maxFrames / maxDimension / ffmpegPath …）`;
     }
     for (const key of Object.keys(raw)) {
       if (!MEDIA_KEYS.has(key)) {
-        return KernelTexts.get('mediaConfigValidator.validate.result.2', { arg0: String(key), arg1: String([...MEDIA_KEYS].join(' / ')) });
+        return `media 含未知 key '${String(key)}'（允许：${String([...MEDIA_KEYS].join(' / '))}）`;
       }
     }
     for (const key of NUMERIC_KEYS) {
@@ -88,27 +87,27 @@ export class MediaConfigValidator {
         continue;
       }
       if (typeof value !== 'number' || !Number.isFinite(value)) {
-        return KernelTexts.get('mediaConfigValidator.validate.result.3', { arg0: String(key), arg1: String(MediaConfigValidator.describe(value)) });
+        return `media.${String(key)} 应为有限数（收到 ${String(MediaConfigValidator.describe(value))}）`;
       }
     }
     for (const key of STRING_KEYS) {
       const value = raw[key];
       if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
-        return KernelTexts.get('mediaConfigValidator.validate.result.4', { arg0: String(key), arg1: String(MediaConfigValidator.describe(value)) });
+        return `media.${String(key)} 应为非空字符串路径（收到 ${String(MediaConfigValidator.describe(value))}）`;
       }
     }
     const format = raw['videoFormat'];
     if (format !== undefined && !VIDEO_FORMATS.includes(format as string)) {
-      return KernelTexts.get('mediaConfigValidator.validate.result.5', { arg0: String(VIDEO_FORMATS.join(' / ')), arg1: String(MediaConfigValidator.describe(format)) });
+      return `media.videoFormat 只能是 ${String(VIDEO_FORMATS.join(' / '))}（收到 ${String(MediaConfigValidator.describe(format))}）`;
     }
     const extra = raw['extraSearchPaths'];
     if (extra !== undefined) {
       if (!Array.isArray(extra)) {
-        return KernelTexts.get('mediaConfigValidator.validate.result.6');
+        return `media.extraSearchPaths 应为字符串数组（追加的二进制搜索目录）`;
       }
       for (const entry of extra) {
         if (typeof entry !== 'string' || entry.trim() === '') {
-          return KernelTexts.get('mediaConfigValidator.validate.result.7', { arg0: String(MediaConfigValidator.describe(entry)) });
+          return `media.extraSearchPaths 含非法条目 ${String(MediaConfigValidator.describe(entry))}（须为非空字符串）`;
         }
       }
     }

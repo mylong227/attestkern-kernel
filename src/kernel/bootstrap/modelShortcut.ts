@@ -1,6 +1,5 @@
 import { providerPresets } from '../config/providerPresets.ts';
 import { modelAdapterRegistry } from '../adapters/model/modelAdapterRegistry.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { ProviderPresetConfig } from '../../contracts/ports/config/providerPresetConfig.ts';
 
@@ -38,7 +37,7 @@ export class ModelShortcutResolver {
     const spec = modelAdapterRegistry.get(target.preset.adapter);
     if (spec === undefined) {
       throw new Error(
-        KernelTexts.get('modelShortcut.resolve.error.4', { arg0: String(target.preset.adapter), arg1: String(target.preset.id) }),
+        `厂商「${String(target.preset.id)}」的适配器类型 "${String(target.preset.adapter)}" 未登记于模型适配器注册表（fail-closed，不静默回落）`,
       );
     }
     return spec.create({
@@ -58,7 +57,7 @@ export class ModelShortcutResolver {
   private static targetOf(shortcut: string, overrides?: readonly ProviderPresetConfig[]): ShortcutTarget {
     const normalized = shortcut.trim();
     if (normalized === '') {
-      throw new Error(KernelTexts.get('modelShortcut.resolve.error.3'));
+      throw new Error(`model 快捷串为空——格式：'厂商id' 或 '厂商id:模型名'（如 'deepseek' / 'deepseek:deepseek-v4-flash'）`);
     }
     const sep = normalized.indexOf(':');
     const providerId = sep === -1 ? normalized : normalized.slice(0, sep);
@@ -66,10 +65,7 @@ export class ModelShortcutResolver {
     const preset = providerPresets.byId(providerId, overrides);
     if (preset === undefined) {
       throw new Error(
-        KernelTexts.get('modelShortcut.resolve.error.1', {
-          arg0: providerId,
-          arg1: providerPresets.resolve(overrides).map((entry) => entry.id).join(' / '),
-        }),
+        `model 快捷串的厂商「${providerId}」不存在——可用厂商：${providerPresets.resolve(overrides).map((entry) => entry.id).join(' / ')}（自定义网关请直接构造 ModelPort 传入 model）`,
       );
     }
     return {
@@ -88,7 +84,7 @@ export class ModelShortcutResolver {
     const envName = `${preset.id.toUpperCase()}_API_KEY`;
     const value = process.env[envName];
     if (typeof value !== 'string' || value === '') {
-      throw new Error(KernelTexts.get('modelShortcut.resolve.error.2', { arg0: envName, arg1: preset.id }));
+      throw new Error(`厂商「${preset.id}」需要 API 密钥——设置环境变量 ${envName} 后重试（自定义凭据请直接构造 ModelPort 传入 model）`);
     }
     return value;
   }

@@ -14,7 +14,6 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import type { FileConfig } from './configFile.ts';
 import type { InterjectionConfig } from '../../contracts/ports/config/interjectionConfig.ts';
 import { InterjectionLexicon } from '../core/steering/interjectionLexicon.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** `interjection` 段允许的 key 全集。 */
 const INTERJECTION_KEYS: ReadonlySet<string> = new Set([
@@ -47,17 +46,17 @@ export class InterjectionConfigValidator {
       return undefined;
     }
     if (!this.isPlainObject(raw)) {
-      return KernelTexts.get('interjectionConfigValidator.validate.result.1');
+      return `interjection 应为对象（形如 {"relatedMarkers":["接着","补充"]}）`;
     }
     for (const key of Object.keys(raw)) {
       if (!INTERJECTION_KEYS.has(key)) {
-        return KernelTexts.get('interjectionConfigValidator.validate.result.2', { arg0: String(key), arg1: String([...INTERJECTION_KEYS].join(' / ')) });
+        return `interjection 含未知 key '${String(key)}'（允许：${String([...INTERJECTION_KEYS].join(' / '))}）`;
       }
     }
     for (const key of INTERJECTION_LIST_KEYS) {
       const value = (raw as Record<string, unknown>)[key];
       if (value !== undefined && !Array.isArray(value)) {
-        return KernelTexts.get('interjectionConfigValidator.validate.result.3', { arg0: String(key) });
+        return `interjection.${String(key)} 应为数组`;
       }
     }
     try {

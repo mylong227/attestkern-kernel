@@ -19,7 +19,6 @@
 import { endpointDefaults } from '../../util/endpointDefaults.ts';
 import { PendingRequests } from '../../util/concurrency/pendingRequests.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 事件监听器。 */
 type EventListener = (params: unknown) => void;
@@ -93,7 +92,7 @@ export class CdpClient {
     const globalWs = (globalThis as unknown as { WebSocket?: new (url: string) => WebSocketLike })
       .WebSocket;
     if (globalWs === undefined) {
-      throw new Error(KernelTexts.get('cdpClient.constructor.error.1'));
+      throw new Error(`当前 Node 运行时不提供全局 WebSocket（需 Node >= 22）`);
     }
     this.webSocketFactory = (url: string): WebSocketLike => new globalWs(url);
   }
@@ -126,7 +125,7 @@ export class CdpClient {
       // 定时器必须在**订阅之前**就位（假实现可能在订阅时同步触发 open/close），
       // 而 `finish` 只会在它之后就绪之后被调用，故此处声明即可满足 read-before-assign。
       const timer = setTimeout(() => {
-        finish(new Error(KernelTexts.get('cdpClient.timer.text.1', { arg0: String(this.connectTimeoutMs), arg1: String(url) })));
+        finish(new Error(`CDP 连接超时（${String(this.connectTimeoutMs)}ms）: ${String(url)}`));
         socket.close();
       }, this.connectTimeoutMs);
       socket.addEventListener('open', () => {
@@ -136,12 +135,12 @@ export class CdpClient {
       // 连接之后用来让全部在途请求立即失败——否则一条断掉的连接会让后续命令悬到超时，
       // 而在 agent 主循环里「悬着」比「报错」危险得多。
       socket.addEventListener('error', () => {
-        finish(new Error(KernelTexts.get('cdpClient.connect.text.1', { arg0: String(url) })));
-        this.pending.failAll(new Error(KernelTexts.get('cdpClient.connect.text.2')));
+        finish(new Error(`CDP 连接失败: ${String(url)}`));
+        this.pending.failAll(new Error(`CDP WebSocket 错误`));
       });
       socket.addEventListener('close', () => {
-        finish(new Error(KernelTexts.get('cdpClient.connect.text.3', { arg0: String(url) })));
-        this.pending.failAll(new Error(KernelTexts.get('cdpClient.connect.text.4')));
+        finish(new Error(`CDP 连接在就绪前被关闭: ${String(url)}`));
+        this.pending.failAll(new Error(`CDP WebSocket 已关闭`));
       });
       socket.addEventListener('message', (event) => this.onMessage(event));
     });
@@ -161,11 +160,11 @@ export class CdpClient {
     sessionId?: string,
   ): Promise<unknown> {
     if (this.closed) {
-      throw new Error(KernelTexts.get('cdpClient.send.error.1'));
+      throw new Error(`CDP 客户端已关闭`);
     }
     const socket = this.socket;
     if (socket === undefined) {
-      throw new Error(KernelTexts.get('cdpClient.send.error.2'));
+      throw new Error(`CDP 客户端尚未连接`);
     }
     const id = this.nextId;
     this.nextId += 1;
@@ -179,13 +178,13 @@ export class CdpClient {
         {
           ms: this.timeoutMs,
           onTimeout: (handlers) =>
-            handlers.reject?.(new Error(KernelTexts.get('cdpClient.send.text.1', { arg0: String(this.timeoutMs), arg1: String(method) }))),
+            handlers.reject?.(new Error(`CDP 命令超时（${String(this.timeoutMs)}ms）: ${String(method)}`)),
         },
       );
       try {
         socket.send(payload);
       } catch (error) {
-        this.pending.fail(id, new Error(KernelTexts.get('cdpClient.send.result.1', { arg0: String(method), arg1: String(error) })));
+        this.pending.fail(id, new Error(`CDP 命令发送失败: ${String(method)}（${String(error)}）`));
       }
     });
   }
@@ -215,7 +214,7 @@ export class CdpClient {
     this.closed = true;
     const socket = this.socket;
     this.socket = undefined;
-    this.pending.failAll(new Error(KernelTexts.get('cdpClient.close.text.1')));
+    this.pending.failAll(new Error(`CDP 客户端已关闭`));
     try {
       socket?.close();
     } catch {
@@ -246,7 +245,7 @@ export class CdpClient {
       const response = await fetch(probeUrl, { signal: controller.signal });
       if (!response.ok) {
         throw new Error(
-          KernelTexts.get('cdpClient.version.error.1', { arg0: String(endpointDefaults.urlOf('cdpVersionPath')), arg1: String(response.status) }),
+          `CDP ${String(endpointDefaults.urlOf('cdpVersionPath'))} 返回 ${String(response.status)}`,
         );
       }
       const text = await CdpClient.readBoundedVersion(response, CdpClient.VERSION_PROBE_MAX_BYTES);
@@ -279,7 +278,7 @@ export class CdpClient {
       total += step.value.byteLength;
       if (total > maxBytes) {
         await reader.cancel();
-        throw new Error(KernelTexts.get('cdpClient.readBoundedVersion.error.1'));
+        throw new Error(`CDP 版本探测响应过大`);
       }
       chunks.push(step.value);
     }

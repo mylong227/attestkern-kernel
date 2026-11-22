@@ -1,5 +1,4 @@
 import { log } from '../../util/logger.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 参数解析结果（`error` 非空表示不可修复，调用方必须 fail-closed）。 */
 export interface ParsedToolArguments {
@@ -59,7 +58,7 @@ export class ToolArgumentParser {
     });
     return {
       arguments: {},
-      error: KernelTexts.get('toolArgumentParser.parseDetailed.error.1', { arg0: String(raw.length), arg1: String(raw.slice(0, 160)) }),
+      error: `工具参数不是合法 JSON（长度 ${String(raw.length)}）；原始片段：${String(raw.slice(0, 160))}`,
     };
   }
 

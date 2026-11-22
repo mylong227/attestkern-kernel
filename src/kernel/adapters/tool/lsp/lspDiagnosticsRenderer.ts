@@ -8,7 +8,6 @@
  * 诚实优先（与端口注释一致）：`stale` **绝不**渲染成「通过」，必须写明「这不代表没有错误」。
  */
 import type { LspDiagnostic, LspDiagnosticReport } from '../../../../contracts/ports/tool/lsp.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 单次回传的诊断条数上限（防一个坏文件把上下文刷满）。 */
 export const MAX_RENDERED_DIAGNOSTICS = 50;
@@ -32,23 +31,23 @@ export class LspDiagnosticsRenderer {
     if (report.status === 'stale') {
       const cached =
         report.diagnostics.length === 0
-          ? KernelTexts.get('lspDiagnosticsRenderer.cached.text.1')
-          : KernelTexts.get('lspDiagnosticsRenderer.cached.text.2', { arg0: String(report.diagnostics.length) });
+          ? `缓存也是空的`
+          : `以下是 ${String(report.diagnostics.length)} 条缓存结果`;
       return (
-        KernelTexts.get('lspDiagnosticsRenderer.render.result.1', { arg0: String(report.file), arg1: String(cached) }) +
-        KernelTexts.get('lspDiagnosticsRenderer.render.result.2')
+        `${String(report.file)}: 未在等待窗口内收到语言服务器的诊断推送（${String(cached)}）。\n` +
+        `**这不代表没有错误**——请勿据此判定「编译通过」。可稍后重试本工具，或用 shell 跑一次类型检查。`
       );
     }
     if (report.diagnostics.length === 0) {
-      return KernelTexts.get('lspDiagnosticsRenderer.render.result.3', { arg0: String(report.file) });
+      return `${String(report.file)}: 无诊断（该文件的语法/类型检查通过）。`;
     }
     const shown = report.diagnostics.slice(0, limit);
     const lines = shown.map((diagnostic) => LspDiagnosticsRenderer.line(diagnostic));
     const more =
       report.diagnostics.length > shown.length
-        ? KernelTexts.get('lspDiagnosticsRenderer.more.text.1', { arg0: String(report.diagnostics.length - shown.length) })
+        ? `\n… 另有 ${String(report.diagnostics.length - shown.length)} 条未显示`
         : '';
-    return KernelTexts.get('lspDiagnosticsRenderer.render.result.4', { arg0: String(report.file), arg1: String(report.diagnostics.length), arg2: String(lines.join('\n')), arg3: String(more) });
+    return `${String(report.file)}: 共 ${String(report.diagnostics.length)} 条诊断\n${String(lines.join('\n'))}${String(more)}`;
   }
 
   /**

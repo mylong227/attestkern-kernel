@@ -2,7 +2,6 @@ import { execFileSync } from 'node:child_process';
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * Linux 内核命名空间隔离后端（`unshare -rm`，A1 的无第三方依赖替代）。
@@ -80,7 +79,7 @@ export class LinuxUnshareSandbox implements SandboxPort {
         }
         return {
           allowed: false,
-          reason: KernelTexts.get('linuxUnshareSandbox.restrictedDecision.reason.1', { arg0: String(this.workspace) }),
+          reason: `unshare 策略：写操作仅限 workspace (${String(this.workspace)})——注：该检查是门禁层策略，不是内核强制`,
           category: 'path',
         };
       case 'file_read':
@@ -90,7 +89,7 @@ export class LinuxUnshareSandbox implements SandboxPort {
         // 命令执行将被命名空间隔离（用户态无法逃逸到宿主 uid）。
         return { allowed: true };
       default:
-        return { allowed: false, reason: KernelTexts.get('linuxUnshareSandbox.restrictedDecision.reason.2'), category: 'other' };
+        return { allowed: false, reason: `unshare 未知动作`, category: 'other' };
     }
   }
 
@@ -105,7 +104,7 @@ export class LinuxUnshareSandbox implements SandboxPort {
       return {
         allowed: false,
         reason:
-          KernelTexts.get('linuxUnshareSandbox.decide.reason.1'),
+          `unshare 不可用（非 Linux 或缺少 unshare 二进制），无法提供内核命名空间隔离（fail-closed）`,
         category: 'os',
       };
     }
@@ -123,7 +122,7 @@ export class LinuxUnshareSandbox implements SandboxPort {
       return {
         allowed: false,
         reason:
-          KernelTexts.get('linuxUnshareSandbox.check.reason.1'),
+          `unshare 不可用（非 Linux 或缺少 unshare 二进制），无法提供内核命名空间隔离（fail-closed）`,
         category: 'os',
       };
     }

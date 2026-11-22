@@ -1,6 +1,5 @@
 import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import type { McpInputSchema, McpToolDescriptor } from './mcpProtocol.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 提示注入指令特征（英文 + 中文，聚焦无歧义短语，降低对正常工具描述的误伤）。 */
 const MCP_INJECTION_PATTERNS: readonly RegExp[] = [
@@ -40,7 +39,7 @@ export class McpToolMapper {
       const hit = pattern.exec(description);
       if (hit !== null) {
         throw new Error(
-          KernelTexts.get('mcpToolMapper.scanToolDescription.error.1', { arg0: String(hit[0].slice(0, 40)) }),
+          `工具 description 含提示注入特征，拒绝透传（匹配片段: ${String(hit[0].slice(0, 40))}）`,
         );
       }
     }

@@ -26,7 +26,6 @@
  * @maturityEvidence tests/unit/fairSessionScheduler.test.ts
  */
 import { LockError } from './lockError.ts';
-import { KernelTexts } from '../kernelTexts.ts';
 
 /** 构造选项。 */
 export interface FairSessionSchedulerOptions {
@@ -130,7 +129,7 @@ export class FairSessionScheduler {
    */
   public constructor(options: FairSessionSchedulerOptions) {
     if (!Number.isFinite(options.limit) || options.limit < 1) {
-      throw new RangeError(KernelTexts.get('fairSessionScheduler.constructor.error.1', { arg0: String(options.limit) }));
+      throw new RangeError(`会话调度器并发上限非法: ${String(options.limit)}（需 ≥1）`);
     }
     this.limit = Math.floor(options.limit);
     this.maxQueuePerSession = Math.max(1, Math.floor(options.maxQueuePerSession ?? 64));
@@ -201,17 +200,17 @@ export class FairSessionScheduler {
     if (session.queue.length >= this.maxQueuePerSession) {
       this.discardIdle(session);
       return Promise.reject(
-        new LockError('queue-full', KernelTexts.get('fairSessionScheduler.run.result.1', { arg0: String(id), arg1: String(this.maxQueuePerSession) })),
+        new LockError('queue-full', `会话 ${String(id)} 的排队任务已达上限 ${String(this.maxQueuePerSession)}`),
       );
     }
     if (this.waiting >= this.maxQueueTotal) {
       this.discardIdle(session);
       return Promise.reject(
-        new LockError('queue-full', KernelTexts.get('fairSessionScheduler.run.result.2', { arg0: String(this.maxQueueTotal) })),
+        new LockError('queue-full', `全局排队任务已达上限 ${String(this.maxQueueTotal)}`),
       );
     }
     if (options.signal?.aborted === true) {
-      return Promise.reject(new LockError('aborted', KernelTexts.get('fairSessionScheduler.run.result.3')));
+      return Promise.reject(new LockError('aborted', `任务在排队前已被取消`));
     }
     const rawWeight = this.weightOf(id);
     const weight = Number.isFinite(rawWeight) ? Math.min(10, Math.max(0.1, rawWeight)) : 1;
@@ -291,12 +290,12 @@ export class FairSessionScheduler {
         if (job.settled) return;
         this.cancelWaiting(
           job,
-          new LockError('timeout', KernelTexts.get('fairSessionScheduler.armWaiter.text.1', { arg0: String(options.timeoutMs) })),
+          new LockError('timeout', `排队超时（${String(options.timeoutMs)}ms）`),
         );
       }, options.timeoutMs);
     }
     if (options.signal !== undefined) {
-      job.onAbort = () => this.cancelWaiting(job, new LockError('aborted', KernelTexts.get('fairSessionScheduler.armWaiter.text.2')));
+      job.onAbort = () => this.cancelWaiting(job, new LockError('aborted', `任务在排队中被取消`));
       options.signal.addEventListener('abort', job.onAbort, { once: true });
     }
   }

@@ -1,6 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { AatHashing } from '../receipts/aatHashing.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 轨迹中的单次工具调用投影（确定性摘要：同 name + 同参数 = 同指纹）。 */
 export interface TrajectoryCall {
@@ -138,8 +137,8 @@ export class TrajectoryRules {
         key: 'steps',
         score: exceeded ? 0 : 1,
         comment: exceeded
-          ? KernelTexts.get('trajectoryScorer.steps.exceeded', { arg0: String(total), arg1: String(options.maxSteps) })
-          : KernelTexts.get('trajectoryScorer.steps.ok', { arg0: String(total), arg1: String(options.maxSteps) }),
+          ? `工具调用 ${String(total)} 次超过上界 ${String(options.maxSteps)}`
+          : `工具调用 ${String(total)}/${String(options.maxSteps)} 次（上界内）`,
       });
     }
     if (options.toolWhitelist !== undefined) {
@@ -150,10 +149,8 @@ export class TrajectoryRules {
         score: violations.length === 0 ? 1 : 0,
         comment:
           violations.length === 0
-            ? KernelTexts.get('trajectoryScorer.whitelist.ok', { arg0: String(total) })
-            : KernelTexts.get('trajectoryScorer.whitelist.violated', {
-                arg0: [...new Set(violations.map((call) => call.name))].join(', '),
-              }),
+            ? `全部 ${String(total)} 次调用都在白名单内`
+            : `白名单外调用：${[...new Set(violations.map((call) => call.name))].join(', ')}`,
       });
     }
     if (options.loopRepeatThreshold !== undefined) {
@@ -169,12 +166,10 @@ export class TrajectoryRules {
         score: loops.length === 0 ? 1 : 0,
         comment:
           loops.length === 0
-            ? KernelTexts.get('trajectoryScorer.loop.ok', { arg0: String(threshold) })
-            : KernelTexts.get('trajectoryScorer.loop.violated', {
-                arg0: loops
+            ? `无调用指纹重复超过 ${String(threshold)} 次`
+            : `调用指纹重复超阈值：${loops
                   .map(([fingerprint, count]) => `${fingerprint.slice(0, 24)}…×${count}`)
-                  .join(', '),
-              }),
+                  .join(', ')}`,
       });
     }
     if (options.maxErrorRate !== undefined) {
@@ -188,18 +183,8 @@ export class TrajectoryRules {
         key: 'error-rate',
         score: exceeded ? 0 : 1,
         comment: exceeded
-          ? KernelTexts.get('trajectoryScorer.errorRate.exceeded', {
-              arg0: rate.toFixed(2),
-              arg1: String(failures),
-              arg2: String(results.length),
-              arg3: String(options.maxErrorRate),
-            })
-          : KernelTexts.get('trajectoryScorer.errorRate.ok', {
-              arg0: rate.toFixed(2),
-              arg1: String(failures),
-              arg2: String(results.length),
-              arg3: String(options.maxErrorRate),
-            }),
+          ? `错误率 ${rate.toFixed(2)}（${String(failures)}/${String(results.length)}）超过上界 ${String(options.maxErrorRate)}`
+          : `错误率 ${rate.toFixed(2)}（${String(failures)}/${String(results.length)}，上界 ${String(options.maxErrorRate)} 内）`,
       });
     }
     return {
@@ -296,11 +281,8 @@ export class TraceMatch {
         actualKeys.length === expectedKeys.length &&
         actualKeys.every((key, index) => key === expectedKeys[index]);
       comment = matched
-        ? KernelTexts.get('trajectoryMatch.strict.ok', { arg0: String(actualKeys.length) })
-        : KernelTexts.get('trajectoryMatch.strict.violated', {
-            arg0: actualKeys.map((key) => key.split('#')[0] ?? key).join('→'),
-            arg1: expectedKeys.map((key) => key.split('#')[0] ?? key).join('→'),
-          });
+        ? `严格匹配通过：${String(actualKeys.length)} 次调用同序同名（参数档位由 --args-match 决定）`
+        : `严格匹配失败：实际 ${actualKeys.map((key) => key.split('#')[0] ?? key).join('→')} vs 参考 ${expectedKeys.map((key) => key.split('#')[0] ?? key).join('→')}`;
     } else if (mode === 'unordered') {
       const actualCounts = countOf(actualKeys);
       const expectedCounts = countOf(expectedKeys);
@@ -310,11 +292,8 @@ export class TraceMatch {
           ([key, count]) => actualCounts.get(key) === count,
         );
       comment = matched
-        ? KernelTexts.get('trajectoryMatch.unordered.ok', { arg0: String(actualKeys.length) })
-        : KernelTexts.get('trajectoryMatch.set.violated', {
-            arg0: actualKeys.map((key) => key.split('#')[0] ?? key).join(','),
-            arg1: expectedKeys.map((key) => key.split('#')[0] ?? key).join(','),
-          });
+        ? `乱序匹配通过：${String(actualKeys.length)} 次调用同集合`
+        : `集合匹配失败：实际 [${actualKeys.map((key) => key.split('#')[0] ?? key).join(',')}] vs 参考 [${expectedKeys.map((key) => key.split('#')[0] ?? key).join(',')}]`;
     } else if (mode === 'subset') {
       // actual ⊆ reference：每个实际调用必须被一个参考调用消耗（多重集合语义）。
       const expectedCounts = countOf(expectedKeys);
@@ -326,10 +305,8 @@ export class TraceMatch {
       });
       matched = extra.length === 0;
       comment = matched
-        ? KernelTexts.get('trajectoryMatch.subset.ok', { arg0: String(actualKeys.length) })
-        : KernelTexts.get('trajectoryMatch.subset.violated', {
-            arg0: [...new Set(extra.map((key) => key.split('#')[0] ?? key))].join(', '),
-          });
+        ? `子集匹配通过：实际 ${String(actualKeys.length)} 次调用全部在参考内`
+        : `子集匹配失败：实际多出调用 ${[...new Set(extra.map((key) => key.split('#')[0] ?? key))].join(', ')}`;
     } else {
       // superset：reference ⊆ actual（每个参考调用必须被实际消耗）。
       const actualCounts = countOf(actualKeys);
@@ -341,10 +318,8 @@ export class TraceMatch {
       });
       matched = missing.length === 0;
       comment = matched
-        ? KernelTexts.get('trajectoryMatch.superset.ok', { arg0: String(expectedKeys.length) })
-        : KernelTexts.get('trajectoryMatch.superset.violated', {
-            arg0: [...new Set(missing.map((key) => key.split('#')[0] ?? key))].join(', '),
-          });
+        ? `超集匹配通过：参考 ${String(expectedKeys.length)} 次调用全部被覆盖`
+        : `超集匹配失败：参考缺失调用 ${[...new Set(missing.map((key) => key.split('#')[0] ?? key))].join(', ')}`;
     }
     return {
       key: 'trajectory-match',

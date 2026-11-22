@@ -42,7 +42,6 @@ export const DEFAULT_WORKFLOW_CONCURRENCY = 4;
 
 import type { GraphNodeStatus } from '../../contracts/ports/autonomy/graphNodeStatus.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 export type { GraphNodeStatus } from '../../contracts/ports/autonomy/graphNodeStatus.ts';
 
@@ -204,7 +203,7 @@ export class WorkflowRunner {
       WorkflowRunLog.hashSpec(expectedSpec) !== replay.header.specHash
     ) {
       throw new WorkflowSpecError(
-        KernelTexts.get('workflowRunner.resume.error.1', { arg0: String(runId) }),
+        `runId「${String(runId)}」记录的规格与本次传入的 spec 不一致：拒绝续跑（避免把两次不同定义的产出拼在一起）`,
       );
     }
     return this.scheduleGuarded(runId, replay.header.maxConcurrency, log, expectedSpec, requireSpecHash);
@@ -243,14 +242,14 @@ export class WorkflowRunner {
         WorkflowRunLog.hashSpec(expectedSpec) !== fresh.header.specHash
       ) {
         throw new WorkflowSpecError(
-          KernelTexts.get('workflowRunner.resume.error.1', { arg0: String(runId) }),
+          `runId「${String(runId)}」记录的规格与本次传入的 spec 不一致：拒绝续跑（避免把两次不同定义的产出拼在一起）`,
         );
       }
       // M110/review-r18 P1-2：requireSpecHash 绑定「预检所读快照」与锁内权威快照——
       // 不一致即拒（fail-closed），消除「预检读 S0 / 实际执行 S1」的混态窗口。
       if (requireSpecHash !== undefined && requireSpecHash !== fresh.header.specHash) {
         throw new WorkflowSpecError(
-          KernelTexts.get('workflowRunner.resume.error.1', { arg0: String(runId) }),
+          `runId「${String(runId)}」记录的规格与本次传入的 spec 不一致：拒绝续跑（避免把两次不同定义的产出拼在一起）`,
         );
       }
       // review-r18 P1-2：实际调度**锁内快照**的 spec（而非锁外预读）——被执行的
@@ -569,7 +568,7 @@ export class WorkflowRunner {
       if (runnable.length > 1) {
         log.warn('workflow.layer.serialized', {
           steps: [...runnable],
-          hint: KernelTexts.get('workflowRunner.runLayer.hint.1'),
+          hint: `同层存在多个可能写文件的步骤且工作区共享 ⇒ 退化为串行，避免并发覆盖同一文件`,
         });
       }
       const serial: WorkflowStepResult[] = [];
@@ -607,7 +606,7 @@ export class WorkflowRunner {
       step.rollbackOnFailure === true && step.writes !== undefined && step.writes.length > 0
         ? WorkflowWriteSnapshot.capture(this.ports.workspaceRoot, step.writes)
         : undefined;
-    let lastError = KernelTexts.get('workflowRunner.lastError.text.1');
+    let lastError = `步骤未执行`;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
       const controller = new AbortController();
       const parent = this.options.signal;
@@ -639,12 +638,12 @@ export class WorkflowRunner {
         );
         const outcome = await new Agent(runtime).runTask(stepPrompt);
         if (timedOut) {
-          throw new Error(KernelTexts.get('workflowRunner.execute.error.1', { arg0: String(step.timeoutMs) }));
+          throw new Error(`步骤超时（${String(step.timeoutMs)}ms，已中止）`);
         }
         return WorkflowStepResults.done(step, outcome, startedAt, this.options.onNodeUpdate);
       } catch (error) {
         lastError = timedOut
-          ? KernelTexts.get('workflowRunner.execute.text.1', { arg0: String(step.timeoutMs) })
+          ? `步骤超时（${String(step.timeoutMs)}ms，已中止）`
           : error instanceof Error
             ? error.message
             : String(error);
@@ -736,7 +735,7 @@ export class WorkflowRunner {
         if (seen.has(step.id)) dupes.add(step.id);
         seen.add(step.id);
       }
-      throw new WorkflowCycleError(KernelTexts.get('workflowRunner.computeLevels.error.1', { arg0: String([...dupes].join(KernelTexts.get('common.separator.ideographicComma'))) }));
+      throw new WorkflowCycleError(`步骤 id 重复：${String([...dupes].join(`、`))}`);
     }
     const indegree = new Map<string, number>();
     const dependents = new Map<string, string[]>();
@@ -745,7 +744,7 @@ export class WorkflowRunner {
       for (const dep of step.dependsOn ?? []) {
         if (!byId.has(dep)) {
           throw new WorkflowCycleError(
-            KernelTexts.get('workflowRunner.computeLevels.error.2', { arg0: String(step.id), arg1: String(dep), arg2: String([...byId.keys()].join(KernelTexts.get('common.separator.ideographicComma'))) }),
+            `步骤「${String(step.id)}」依赖不存在的步骤「${String(dep)}」（可用步骤：${String([...byId.keys()].join(`、`))}）`,
           );
         }
         dependents.set(dep, [...(dependents.get(dep) ?? []), step.id]);
@@ -775,7 +774,7 @@ export class WorkflowRunner {
     if (visited.size !== steps.length) {
       const stuck = steps.filter((step) => !visited.has(step.id)).map((step) => step.id);
       throw new WorkflowCycleError(
-        KernelTexts.get('workflowRunner.computeLevels.error.3', { arg0: String(stuck.join(KernelTexts.get('common.separator.ideographicComma'))) }),
+        `依赖成环，无法排序的步骤：${String(stuck.join(`、`))}（请检查这些步骤之间的 dependsOn）`,
       );
     }
     return levels;

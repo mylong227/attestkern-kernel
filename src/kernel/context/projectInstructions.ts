@@ -2,7 +2,6 @@ import { readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { OmniHome } from '../util/omniHome.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * ProjectInstructions — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -30,11 +29,7 @@ export class ProjectInstructions {
       const info = await stat(path);
       if (info.size > maxBytes) {
         throw new Error(
-          KernelTexts.get('projectInstructions.read.error.1', {
-            arg0: String(path),
-            arg1: String(info.size),
-            arg2: String(maxBytes),
-          }),
+          `常驻指令文件超过读取上限：${String(path)}（${String(info.size)} > ${String(maxBytes)} 字节）`,
         );
       }
       return await readFile(path, 'utf8');
@@ -125,7 +120,7 @@ export class ProjectInstructions {
       }
       const target = resolve(dirname(sourcePath), raw);
       if (!ProjectInstructions.isInside(workspaceRoot, target)) {
-        out.push(KernelTexts.get('projectInstructions.expandImports.text.1', { arg0: String(raw) }));
+        out.push(`<!-- 已忽略越界引用: ${String(raw)} -->`);
         continue;
       }
       try {
@@ -340,7 +335,7 @@ export class ProjectInstructions {
       ctx.read,
       0,
     );
-    return KernelTexts.get('projectInstructions.renderChunk.result.1', { arg0: String(path), arg1: String(expanded.trim()) });
+    return `<!-- 常驻指令: ${String(path)} -->\n${String(expanded.trim())}`;
   }
 
   /**
@@ -358,7 +353,7 @@ export class ProjectInstructions {
     if (body === null || body.trim() === '') {
       return outcome;
     }
-    const chunk = KernelTexts.get('projectInstructions.chunk.text.1', { arg0: String(path), arg1: String(body.trim()) });
+    const chunk = `<!-- 文档索引: ${String(path)} -->\n${String(body.trim())}`;
     const bytes = Buffer.byteLength(chunk, 'utf8');
     if (outcome.usedBytes + bytes > ctx.maxBytes) {
       return { ...outcome, truncated: true };

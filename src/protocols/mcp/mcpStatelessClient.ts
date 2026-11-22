@@ -1,4 +1,4 @@
-import { jsonRpc, KernelTexts, PendingRequests } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc, PendingRequests } from '../../kernel/protocolsSupport.ts';
 import type { RpcMessage, RpcNotification, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { McpTraceCarrier } from './mcpTraceContext.ts';
@@ -91,7 +91,7 @@ export class McpStatelessClient implements McpClientPort {
    * @param reason 关闭原因。
    * @returns 无返回值。
    */
-  public close(reason = KernelTexts.get('mcpStatelessClient.close.text.1')): void {
+  public close(reason = `MCP v2 连接已关闭`): void {
     this.closed = true;
     this.pending.failAll(new Error(reason));
     this.subscriptions.failAll(reason);
@@ -167,7 +167,7 @@ export class McpStatelessClient implements McpClientPort {
       const requests = McpMrtrAnswers.requestsOf(result.inputRequests);
       if (requests.length === 0 && result.requestState === undefined) {
         throw new Error(
-          'MCP_INPUT_REQUIRED: ' + KernelTexts.get('mcpStatelessClient.callTool.error.1'),
+          'MCP_INPUT_REQUIRED: ' + `resultType=input_required 但没有 inputRequests/requestState`,
         );
       }
       const responses = await this.answers.responsesFor(requests);
@@ -188,7 +188,7 @@ export class McpStatelessClient implements McpClientPort {
       };
     }
     if (result.resultType === 'input_required') {
-      throw new Error('MCP_INPUT_REQUIRED: ' + KernelTexts.get('mcpStatelessClient.callTool.error.2'));
+      throw new Error('MCP_INPUT_REQUIRED: ' + `MRTR 重试 3 轮后 server 仍要求输入`);
     }
     if (result.resultType === 'task') {
       return {
@@ -302,7 +302,7 @@ export class McpStatelessClient implements McpClientPort {
     filter: McpSubscriptionFilter,
     handlers: McpSubscriptionHandlers = {},
   ): Promise<McpSubscription> {
-    if (this.closed) throw new Error(KernelTexts.get('mcpStatelessClient.listen.error.1'));
+    if (this.closed) throw new Error(`MCP v2 客户端已关闭`);
     const id = this.nextId;
     this.nextId += 1;
     return this.subscriptions.open(id, filter, handlers);
@@ -395,7 +395,7 @@ export class McpStatelessClient implements McpClientPort {
     params: Record<string, unknown>,
     extraMeta?: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
-    if (this.closed) throw new Error(KernelTexts.get('mcpStatelessClient.request.error.1'));
+    if (this.closed) throw new Error(`MCP v2 客户端已关闭`);
     const requestId = this.nextId;
     this.nextId += 1;
     const response = await new Promise<RpcResponse>((resolve, reject) => {
@@ -404,7 +404,7 @@ export class McpStatelessClient implements McpClientPort {
         { resolve, reject },
         {
           ms: this.options.timeoutMs ?? 10_000,
-          onTimeout: (handlers) => handlers.reject?.(new Error(KernelTexts.get('mcpStatelessClient.response.text.1', { arg0: String(method) }))),
+          onTimeout: (handlers) => handlers.reject?.(new Error(`MCP v2 请求超时: ${String(method)}`)),
         },
       );
       this.options.transport.send({
@@ -415,7 +415,7 @@ export class McpStatelessClient implements McpClientPort {
       } satisfies RpcMessage);
     });
     if (response.error !== undefined) {
-      throw new Error(KernelTexts.get('mcpStatelessClient.request.error.2', { arg0: String(response.error.code), arg1: String(response.error.message) }));
+      throw new Error(`MCP v2 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
     }
     return response.result;
   }
@@ -431,7 +431,7 @@ export class McpStatelessClient implements McpClientPort {
       // 服务端会一直等响应。本客户端不实现反向能力，但必须**明确拒绝**（JSON-RPC -32601），
       // 让对端立即失败而不是悬挂。
       this.options.transport.send(
-        jsonRpc.errorResponse(message.id, McpProtocol.ERROR_METHOD_NOT_FOUND, KernelTexts.get('mcpStatelessClient.handle.text.1', { arg0: String(message.method) })),
+        jsonRpc.errorResponse(message.id, McpProtocol.ERROR_METHOD_NOT_FOUND, `不支持的客户端方法: ${String(message.method)}`),
       );
       return;
     }

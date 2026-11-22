@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -79,7 +78,7 @@ export class AesGcmTextCodec implements TextCodec {
     // fail-closed（2026-11-07 审计 P1-3）：没有持久密钥源时开加密，重启后所有行都解不开；
     // 旧实现静默用进程内随机密钥，等于「本次写入的记忆永久蒸发」。宁可启动失败。
     throw new Error(
-      KernelTexts.get('aesGcmTextCodec.resolveKey.error.1', { arg0: String(this.envVar) }),
+      `记忆加密已开启但没有密钥源：请设 ${String(this.envVar)} 或提供 keyFile（拒绝以进程内随机密钥静默丢失记忆）`,
     );
   }
 

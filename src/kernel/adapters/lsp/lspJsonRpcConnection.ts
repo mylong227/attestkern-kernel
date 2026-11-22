@@ -3,7 +3,6 @@ import { PendingRequests } from '../../util/concurrency/pendingRequests.ts';
 import { log } from '../../util/logger.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { LspFramingError, type LspFramingErrorCode } from './lspFramingError.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** JSON-RPC 2.0 消息（宽松结构，仅取我们需要的字段）。 */
 interface JsonRpcMessage {
@@ -110,7 +109,7 @@ export class LspJsonRpcConnection {
     this.proc.stdout?.on('data', (chunk: Buffer) => this.onData(chunk));
     this.proc.on('exit', () => {
       this.dead = true;
-      this.pending.failAll(new Error(KernelTexts.get('lspJsonRpcConnection.start.text.1')));
+      this.pending.failAll(new Error(`LSP 子进程已退出`));
     });
     this.proc.on('error', (error: Error) => {
       this.dead = true;
@@ -127,7 +126,7 @@ export class LspJsonRpcConnection {
    */
   public request(method: string, params: unknown): Promise<unknown> {
     if (this.dead) {
-      return Promise.reject(new Error(KernelTexts.get('lspJsonRpcConnection.request.result.1')));
+      return Promise.reject(new Error(`LSP 子进程已退出`));
     }
     const id = this.nextId;
     this.nextId += 1;
@@ -137,7 +136,7 @@ export class LspJsonRpcConnection {
         { resolve, reject },
         {
           ms: this.options.requestTimeoutMs ?? runtimeLimits.defaults().lsp.requestTimeoutMs,
-          onTimeout: (handlers) => handlers.reject?.(new Error(KernelTexts.get('lspJsonRpcConnection.request.text.1', { arg0: String(method) }))),
+          onTimeout: (handlers) => handlers.reject?.(new Error(`LSP 请求超时: ${String(method)}`)),
         },
       );
       this.send({ jsonrpc: '2.0', id, method, params });
@@ -194,7 +193,7 @@ export class LspJsonRpcConnection {
   private send(msg: JsonRpcMessage): void {
     const stdin = this.proc?.stdin;
     if (stdin === null || stdin === undefined) {
-      throw new Error(KernelTexts.get('lspJsonRpcConnection.send.error.1'));
+      throw new Error(`LSP 子进程 stdin 不可用`);
     }
     const payload = Buffer.from(JSON.stringify(msg), 'utf8');
     stdin.write(`Content-Length: ${payload.length}\r\n\r\n`);
@@ -218,7 +217,7 @@ export class LspJsonRpcConnection {
           this.rejectFraming(
             new LspFramingError(
               'header-too-large',
-              KernelTexts.get('lspJsonRpcConnection.onData.text.1'),
+              `LSP 帧头超过上限（未在限定字节内出现空行）`,
               LspJsonRpcConnection.MAX_HEADER_BYTES,
             ),
             { bytes: this.buf.length },
@@ -243,7 +242,7 @@ export class LspJsonRpcConnection {
         this.rejectFraming(
           new LspFramingError(
             'frame-too-large',
-            KernelTexts.get('lspJsonRpcConnection.onData.text.2'),
+            `LSP 帧声明长度超过上限`,
             LspJsonRpcConnection.MAX_FRAME_BYTES,
           ),
           { contentLength: match[1] },
@@ -296,7 +295,7 @@ export class LspJsonRpcConnection {
       const handlers = this.pending.take(msg.id);
       if (handlers !== undefined) {
         if (msg.error !== undefined) {
-          handlers.reject?.(new Error(KernelTexts.get('lspJsonRpcConnection.dispatch.text.1', { arg0: String(msg.error.message) })));
+          handlers.reject?.(new Error(`LSP 错误: ${String(msg.error.message)}`));
         } else {
           handlers.resolve(msg.result);
         }

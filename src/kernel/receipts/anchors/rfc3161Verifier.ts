@@ -65,7 +65,6 @@ import {
   Rfc3161Oids,
   type Rfc3161HashAlgorithm,
 } from './rfc3161Oids.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 验证结论状态（`none` 由审计包层表示「没有锚」，验证器本身不返回）。 */
 export type Rfc3161VerdictStatus = Exclude<AnchorVerificationStatus, 'none'>;
@@ -233,7 +232,7 @@ export class Rfc3161Verifier {
       if (!Buffer.isBuffer(payload)) {
         return Rfc3161Verifier.malformed(
           'unknown',
-          KernelTexts.get('rfc3161Verifier.verify.result.1'),
+          `payload 必须是原始载荷字节（Buffer）——无法重算 messageImprint`,
         );
       }
       const tokenBytes = Rfc3161TokenParser.decodeToken(tokenBase64);
@@ -241,14 +240,14 @@ export class Rfc3161Verifier {
       if (response.status !== 0 && response.status !== 1) {
         return Rfc3161Verifier.malformed(
           response.statusName,
-          KernelTexts.get('rfc3161Verifier.verify.result.2', { arg0: String(response.statusName), arg1: String(response.status) }),
+          `TSA 未授予令牌：status=${String(response.statusName)}(${String(response.status)})——没有可验证的 TimeStampToken`,
         );
       }
       const token = response.token;
       if (token === undefined) {
         return Rfc3161Verifier.malformed(
           response.statusName,
-          KernelTexts.get('rfc3161Verifier.verify.result.3'),
+          `TimeStampResp 未携带 timeStampToken（status 已授予但无可验证令牌）`,
         );
       }
       const signedData = Rfc3161TokenParser.parseSignedData(token);
@@ -308,7 +307,7 @@ export class Rfc3161Verifier {
     } catch (error) {
       return Rfc3161Verifier.malformed(
         'unknown',
-        KernelTexts.get('rfc3161Verifier.verify.result.5', { arg0: String(ErrorMessage.of(error)) }),
+        `令牌解析/验证失败：${String(ErrorMessage.of(error))}`,
       );
     }
   }
@@ -337,8 +336,8 @@ export class Rfc3161Verifier {
           {
             code: 'ANCHOR_UNSUPPORTED_HASH',
             detail:
-              KernelTexts.get('rfc3161Verifier.verify.detail.7', { arg0: String(tstInfo.hashAlgorithmOid) }) +
-              KernelTexts.get('rfc3161Verifier.verify.detail.8'),
+              `messageImprint 摘要算法 OID ${String(tstInfo.hashAlgorithmOid)} 不受支持` +
+              `（仅支持 SHA-256/SHA-384/SHA-512）——无法重算 imprint`,
           },
         ],
       });
@@ -356,8 +355,8 @@ export class Rfc3161Verifier {
           {
             code: 'ANCHOR_IMPRINT_MISMATCH',
             detail:
-              KernelTexts.get('rfc3161Verifier.verify.detail.9', { arg0: String(hashAlgorithm.hash) }) +
-              KernelTexts.get('rfc3161Verifier.verify.detail.10'),
+              `TSTInfo.messageImprint 与本回执载荷摘要不符（${String(hashAlgorithm.hash)}）——` +
+              `换锚/错配，或 payload 已被改动`,
           },
         ],
       });
@@ -395,8 +394,8 @@ export class Rfc3161Verifier {
           {
             code: 'ANCHOR_UNSUPPORTED_HASH',
             detail:
-              KernelTexts.get('rfc3161Verifier.verify.detail.11', { arg0: String(signedData.signerInfo.digestAlgorithmOid) }) +
-              KernelTexts.get('rfc3161Verifier.verify.detail.12', { arg0: String(signedData.signerInfo.signatureAlgorithmOid) }),
+              `CMS 摘要/签名算法不受支持（digest=${String(signedData.signerInfo.digestAlgorithmOid)}, ` +
+              `signature=${String(signedData.signerInfo.signatureAlgorithmOid)}）——无法验证 CMS 签名`,
           },
         ],
       });
@@ -404,7 +403,7 @@ export class Rfc3161Verifier {
     if (digestAlgorithm.hash !== signatureAlgorithm.hash) {
       return Rfc3161Verifier.malformed(
         statusName,
-        KernelTexts.get('rfc3161Verifier.verify.result.4', { arg0: String(digestAlgorithm.hash), arg1: String(signatureAlgorithm.hash) }),
+        `CMS digestAlgorithm 与签名算法内嵌摘要不一致（${String(digestAlgorithm.hash)} ≠ ${String(signatureAlgorithm.hash)}）`,
       );
     }
     const trust = options.trust;
@@ -420,8 +419,8 @@ export class Rfc3161Verifier {
           {
             code: 'ANCHOR_UNTRUSTED',
             detail:
-              KernelTexts.get('rfc3161Verifier.verify.detail.13') +
-              KernelTexts.get('rfc3161Verifier.verify.detail.14'),
+              `messageImprint 匹配，但未提供 TSA 信任输入（SPKI/证书/证书链）——` +
+              `CMS 签名未验证，锚定未证明（绝不判 verified）`,
           },
         ],
       });
@@ -450,7 +449,7 @@ export class Rfc3161Verifier {
           problems: [
             {
               code: 'ANCHOR_UNTRUSTED',
-              detail: KernelTexts.get('rfc3161Verifier.verify.detail.15', { arg0: String(chain.detail ?? KernelTexts.get('rfc3161Verifier.verify.text.1')) }),
+              detail: `TSA 证书链校验未通过：${String(chain.detail ?? `未知原因`)}`,
             },
           ],
         });
@@ -476,7 +475,7 @@ export class Rfc3161Verifier {
           problems: [
             {
               code: 'ANCHOR_UNTRUSTED',
-              detail: KernelTexts.get('rfc3161Verifier.verify.detail.16', { arg0: String(ErrorMessage.of(error)) }),
+              detail: `TSA 信任输入无法使用：${String(ErrorMessage.of(error))}——签名未验证`,
             },
           ],
         });
@@ -505,8 +504,8 @@ export class Rfc3161Verifier {
       return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
         code: 'ANCHOR_SIGNATURE_INVALID',
         detail:
-          KernelTexts.get('rfc3161Verifier.verify.detail.20', { arg0: String(signatureAlgorithm.scheme), arg1: String(signatureAlgorithm.hash) }) +
-          KernelTexts.get('rfc3161Verifier.verify.detail.21'),
+          `CMS 签名验证失败（${String(signatureAlgorithm.scheme)}-${String(signatureAlgorithm.hash)}）——` +
+          `eContent/signedAttrs 被改，或签名与信任密钥不匹配`,
       });
     }
 
@@ -542,17 +541,15 @@ export class Rfc3161Verifier {
     } catch (error) {
       return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
         code: 'ANCHOR_SIGNATURE_INVALID',
-        detail: KernelTexts.get('rfc3161Verifier.verify.detail.17', {
-          arg0: String(ErrorMessage.of(error)),
-        }),
+        detail: `signedAttrs 不可用：${String(ErrorMessage.of(error))}`,
       });
     }
     if (!contentDigest.equals(messageDigest)) {
       return Rfc3161Verifier.signatureInvalid(base, material, chainFacts, {
         code: 'ANCHOR_SIGNATURE_INVALID',
         detail:
-          KernelTexts.get('rfc3161Verifier.verify.detail.18') +
-          KernelTexts.get('rfc3161Verifier.verify.detail.19'),
+          `signedAttrs.messageDigest 与 eContent 哈希不符（eContent 被替换）——` +
+          `CMS 签名不覆盖当前 TSTInfo`,
       });
     }
     return undefined;
@@ -588,7 +585,7 @@ export class Rfc3161Verifier {
           problems: [
             {
               code: 'ANCHOR_UNTRUSTED',
-              detail: KernelTexts.get('rfc3161Verifier.verify.detail.22'),
+              detail: `提供了 revocation 证据，但信任输入不含证书（SPKI）——无法确定被检查的叶子证书`,
             },
           ],
         });
@@ -614,7 +611,7 @@ export class Rfc3161Verifier {
           problems: [
             {
               code: 'ANCHOR_UNTRUSTED',
-              detail: KernelTexts.get('rfc3161Verifier.verify.detail.23', { arg0: String(revocation.detail ?? KernelTexts.get('rfc3161Verifier.verify.text.2')) }),
+              detail: `吊销证据无法证明状态：${String(revocation.detail ?? `未检查`)}`,
             },
           ],
         });
@@ -633,7 +630,7 @@ export class Rfc3161Verifier {
           problems: [
             {
               code: 'ANCHOR_REVOKED',
-              detail: KernelTexts.get('rfc3161Verifier.verify.detail.24', { arg0: String(revocation.detail ?? KernelTexts.get('rfc3161Verifier.verify.text.3')) }),
+              detail: `TSA 证书已吊销：${String(revocation.detail ?? `CRL/OCSP 命中`)}`,
             },
           ],
         });
@@ -673,18 +670,15 @@ export class Rfc3161Verifier {
       });
     if (expectedNonce === undefined) {
       return reject(
-        KernelTexts.get('rfc3161Verifier.verify.detail.1', { arg0: String(options.expectedNonce) }),
+        `expectedNonce 不是可解析的十进制/十六进制整数：${String(options.expectedNonce)}`,
       );
     }
     if (tstInfo.nonce === undefined) {
-      return reject(KernelTexts.get('rfc3161Verifier.verify.detail.2'));
+      return reject(`调用方给了 expectedNonce，但令牌 TSTInfo 未携带 nonce——无法证明非重放`);
     }
     if (!base.nonceMatched) {
       return reject(
-        KernelTexts.get('rfc3161Verifier.verify.detail.1_2', {
-          arg0: String(tstInfo.nonce),
-          arg1: String(expectedNonce),
-        }),
+        `TSTInfo.nonce（${String(tstInfo.nonce)}）≠ expectedNonce（${String(expectedNonce)}）`,
       );
     }
     return undefined;
@@ -714,19 +708,13 @@ export class Rfc3161Verifier {
       });
     if (base.genTimeAgeMs < -maxFutureSkewMs) {
       return reject(
-        KernelTexts.get('rfc3161Verifier.verify.detail.3', {
-          arg0: String(-base.genTimeAgeMs),
-          arg1: String(maxFutureSkewMs),
-        }) + KernelTexts.get('rfc3161Verifier.verify.detail.4'),
+        `genTime 在未来 ${String(-base.genTimeAgeMs)}ms（允许偏移 ${String(maxFutureSkewMs)}ms）——` + `拒绝未来令牌`,
         'ANCHOR_TIME_INVALID',
       );
     }
     if (options.maxAgeMs !== undefined && base.genTimeAgeMs > options.maxAgeMs) {
       return reject(
-        KernelTexts.get('rfc3161Verifier.verify.detail.5', {
-          arg0: String(base.genTimeAgeMs),
-          arg1: String(options.maxAgeMs),
-        }) + KernelTexts.get('rfc3161Verifier.verify.detail.6'),
+        `genTime 年龄 ${String(base.genTimeAgeMs)}ms 超过 maxAgeMs=${String(options.maxAgeMs)}——` + `令牌过旧`,
         'ANCHOR_TIME_INVALID',
       );
     }

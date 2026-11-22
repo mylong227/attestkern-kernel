@@ -2,7 +2,6 @@ import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.
 import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
 import type { ToolDefinition, ToolPort } from '../../contracts/ports/tool/tool.ts';
 import type { ToolHandler } from '../../contracts/ports/tool/toolHandler.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 带注册能力的工具端口（`RegistryToolPort` 的结构子集）。 */
 type RegistrarToolPort = ToolPort & {
@@ -94,7 +93,7 @@ export class PluginServiceContainer implements ContainerPort {
       list: () => tools.list(),
       execute: () =>
         Promise.reject(
-          new Error(KernelTexts.get('pluginServiceContainer.registerOnlyView.text.1')),
+          new Error(`插件不得直接执行工具（会绕过审批/沙箱）；请注册工具由 Agent 调用`),
         ),
       ...(registrar.unregister !== undefined
         ? { unregister: (name: string) => registrar.unregister?.(name) ?? false }

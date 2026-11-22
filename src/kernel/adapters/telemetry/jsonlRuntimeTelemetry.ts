@@ -10,7 +10,6 @@ import type {
   RuntimeTelemetryPort,
   TelemetryChainReport,
 } from '../../../contracts/ports/runtime/runtimeTelemetry.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 分隔符：隔离 prev 与正文。
@@ -150,7 +149,7 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
       return {
         ok: null,
         count: events.length,
-        reason: KernelTexts.get('jsonlRuntimeTelemetry.verify.reason.1'),
+        reason: `旧格式日志：未启用哈希链，无法校验（非篡改）`,
       };
     }
     let prev = HashChain.GENESIS;
@@ -163,7 +162,7 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
           ok: false,
           count: events.length,
           brokenAt: position,
-          reason: KernelTexts.get('jsonlRuntimeTelemetry.verify.reason.2', { arg0: String(position) }),
+          reason: `第 ${String(position)} 条缺少链字段`,
         };
       }
       if (e.seq !== position) {
@@ -171,7 +170,7 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
           ok: false,
           count: events.length,
           brokenAt: e.seq,
-          reason: KernelTexts.get('jsonlRuntimeTelemetry.verify.reason.3', { arg0: String(position) }),
+          reason: `第 ${String(position)} 条 seq 与位置不符`,
         };
       }
       if (!DigestEquals.same(e.prev, prev)) {
@@ -179,7 +178,7 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
           ok: false,
           count: events.length,
           brokenAt: e.seq,
-          reason: KernelTexts.get('jsonlRuntimeTelemetry.verify.reason.4', { arg0: String(e.seq) }),
+          reason: `第 ${String(e.seq)} 条 prev 与前一条 hash 不匹配`,
         };
       }
       const expected = HashChain.hash(
@@ -192,7 +191,7 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
           ok: false,
           count: events.length,
           brokenAt: e.seq,
-          reason: KernelTexts.get('jsonlRuntimeTelemetry.verify.reason.5', { arg0: String(e.seq) }),
+          reason: `第 ${String(e.seq)} 条 hash 不匹配，内容被篡改`,
         };
       }
       prev = e.hash;

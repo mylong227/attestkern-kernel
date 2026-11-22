@@ -1,6 +1,5 @@
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { DelegationToken, DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -33,7 +32,7 @@ export const DEFAULT_SUBAGENT_MAX_STEPS = 0;
  * @beta
  * 父会话取消时的统一失败文案（子代理 / 工作流 / 目标循环共用，便于调用侧识别「是取消」）。
  */
-export const CANCELLED_BY_PARENT_MESSAGE = KernelTexts.get('subagentTypes.CANCELLED_BY_PARENT_MESSAGE.text.1');
+export const CANCELLED_BY_PARENT_MESSAGE = `已取消：父会话已取消，子代不再继续（未派生子智能体）`;
 
 /**
  * @beta

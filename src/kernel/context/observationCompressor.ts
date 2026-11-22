@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../util/kernelTexts.ts';/**
+/**
  * 工具观测压缩（P5 · SWE-agent 式 ACI）。
  *
  * 目标不是「把输出变短」这么简单，而是**在有限预览里保住可行动信息**：
@@ -48,7 +48,7 @@ export class ObservationCompressor {
       if (selected.length >= maxLines) break;
     }
     const omitted = Math.max(0, lines.length - selected.length);
-    const marker = omitted > 0 ? KernelTexts.get('observationCompressor.marker.text.1', { arg0: String(omitted) }) : '';
+    const marker = omitted > 0 ? `…（省略 ${String(omitted)} 行；完整内容见 spill）` : '';
     return ObservationCompressor.clip(
       [...selected, marker].filter((line) => line !== '').join('\n'),
       maxChars,
@@ -65,6 +65,6 @@ export class ObservationCompressor {
     if (text.length <= maxChars) return text;
     const head = Math.floor(maxChars * 0.7);
     const tail = maxChars - head - 20;
-    return KernelTexts.get('observationCompressor.clip.result.1', { arg0: String(text.slice(0, head)), arg1: String(tail > 0 ? text.slice(-tail) : '') });
+    return `${String(text.slice(0, head))}\n…（预览截断）…\n${String(tail > 0 ? text.slice(-tail) : '')}`;
   }
 }

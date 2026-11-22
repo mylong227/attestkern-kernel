@@ -9,7 +9,6 @@ import type { LspPort } from '../../../../contracts/ports/tool/lsp.ts';
 import { LSP_GO_TO_DEFINITION_TOOL_NAME } from '../../lsp/lspToolNames.ts';
 import { LspToolsShared } from './lspToolsShared.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -50,7 +49,7 @@ export class LspGoToDefinitionTool {
     try {
       const locs = await this.lsp.definition(target.file, target.line, target.character);
       if (locs.length === 0) {
-        return { callId: call.id, ok: true, output: KernelTexts.get('lspGoToDefinitionTool.handle.output.1') };
+        return { callId: call.id, ok: true, output: `未找到定义` };
       }
       return {
         callId: call.id,
@@ -61,7 +60,7 @@ export class LspGoToDefinitionTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('lspGoToDefinitionTool.handle.error.1', { arg0: String(ErrorMessage.of(error)) }),
+        error: `LSP 跳转定义失败: ${String(ErrorMessage.of(error))}`,
       };
     }
   }

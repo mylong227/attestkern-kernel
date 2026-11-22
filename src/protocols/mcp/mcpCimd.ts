@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';/**
+/**
  * CIMD（Client ID Metadata Document，OAuth Client ID Metadata Document）解析（2026-10-22）。
  *
  * CIMD：`client_id` 本身是 HTTPS URL，授权服务器拉取该文档获取 redirect_uris 等元数据。
@@ -46,15 +46,15 @@ export class McpCimd {
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
-      throw new Error(KernelTexts.get('mcpCimd.resolve.error.1', { arg0: String(response.status) }));
+      throw new Error(`CIMD 拉取失败: HTTP ${String(response.status)}`);
     }
     const raw = (await response.json()) as unknown;
     if (typeof raw !== 'object' || raw === null) {
-      throw new Error(KernelTexts.get('mcpCimd.resolve.error.2'));
+      throw new Error(`CIMD 文档必须是 JSON 对象`);
     }
     const record = raw as Record<string, unknown>;
     if (record['client_id'] !== clientId) {
-      throw new Error(KernelTexts.get('mcpCimd.resolve.error.3'));
+      throw new Error(`CIMD 文档 client_id 与 URL 不一致`);
     }
     const redirects = record['redirect_uris'];
     if (
@@ -62,7 +62,7 @@ export class McpCimd {
       redirects.length === 0 ||
       redirects.some((entry) => typeof entry !== 'string')
     ) {
-      throw new Error(KernelTexts.get('mcpCimd.resolve.error.4'));
+      throw new Error(`CIMD 文档缺少 redirect_uris`);
     }
     const applicationType = McpCimd.applicationTypeOf(record['application_type'], redirects);
     return {
@@ -93,10 +93,10 @@ export class McpCimd {
   ): 'native' | 'web' | undefined {
     if (raw === undefined || raw === null) return undefined;
     if (raw !== 'native' && raw !== 'web') {
-      throw new Error(KernelTexts.get('mcpCimd.applicationTypeOf.error.1'));
+      throw new Error(`CIMD application_type 必须是 native 或 web`);
     }
     if (raw === 'web' && redirectUris.some((uri) => McpCimd.isLoopback(uri))) {
-      throw new Error(KernelTexts.get('mcpCimd.applicationTypeOf.error.2'));
+      throw new Error(`CIMD application_type=web 不得使用 loopback 回调地址`);
     }
     return raw;
   }
@@ -148,22 +148,22 @@ export class McpCimd {
     try {
       url = new URL(clientId);
     } catch {
-      throw new Error(KernelTexts.get('mcpCimd.parse.error.1', { arg0: String(clientId) }));
+      throw new Error(`client_id 不是合法 URL: ${String(clientId)}`);
     }
     const localhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && localhost)) {
-      throw new Error(KernelTexts.get('mcpCimd.parse.error.2'));
+      throw new Error(`CIMD client_id 必须是 HTTPS URL（localhost 开发例外）`);
     }
     if (url.username !== '' || url.password !== '') {
-      throw new Error(KernelTexts.get('mcpCimd.parse.error.3'));
+      throw new Error(`CIMD client_id 不得含 userinfo`);
     }
     if (url.pathname === '/' || url.pathname === '') {
-      throw new Error(KernelTexts.get('mcpCimd.parse.error.4'));
+      throw new Error(`CIMD client_id 必须含路径`);
     }
     if (/(^|\/)\.\.?(\/|$)/u.test(clientId)) {
-      throw new Error(KernelTexts.get('mcpCimd.parse.error.5'));
+      throw new Error(`CIMD client_id 不得含 dot-segment`);
     }
-    if (url.hash !== '') throw new Error(KernelTexts.get('mcpCimd.parse.error.6'));
+    if (url.hash !== '') throw new Error(`CIMD client_id 不得含 fragment`);
     return url;
   }
 }

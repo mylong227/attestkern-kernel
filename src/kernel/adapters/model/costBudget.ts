@@ -6,7 +6,6 @@ import type { PriceResolution, PriceSource } from './routePricing.ts';
 import { DEFAULT_FALLBACK_PRICE, RoutePricing } from './routePricing.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
 import { log } from '../../util/logger.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -188,7 +187,7 @@ export class CostBudget implements CostBudgetPort {
       return;
     }
     throw new BudgetExceededError(
-      KernelTexts.get('costBudget.ensureWithin.error.1', { arg0: String(this.spentValue.toFixed(4)), arg1: String(this.limitUsd.toFixed(4)), arg2: String(model) }),
+      `成本硬预算已耗尽（\$${String(this.spentValue.toFixed(4))} / \$${String(this.limitUsd.toFixed(4))}），阻断模型调用「${String(model)}」`,
       { limitUsd: this.limitUsd, spentUsd: this.spentValue, model },
     );
   }

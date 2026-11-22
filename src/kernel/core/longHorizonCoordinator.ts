@@ -22,7 +22,6 @@ import { LongHorizonProtocol, type LongHorizonFeature } from '../context/longHor
 import { PreCompletionChecklist } from './preCompletionChecklist.ts';
 import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';
 import { ToolCallPairs } from './toolCallPairs.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
 
 /** 协调器构造参数。 */
@@ -142,14 +141,14 @@ export class LongHorizonCoordinator {
       const failures = LongHorizonCoordinator.toolFailuresOf(recorder.eventsSinceTurnStart());
       const state = record.protocol.read();
       const elapsedMs = Math.max(0, (this.now?.() ?? Date.now()) - record.startedAt);
-      const note = KernelTexts.get('longHorizonCoordinator.note.text.1', { arg0: String(Math.round(elapsedMs / 1000)) });
+      const note = `回合结束（耗时 ${String(Math.round(elapsedMs / 1000))}s）`;
       if (state.verifyCommand === undefined) {
         record.protocol.appendProgress({
           userPrompt: record.prompt,
           toolFailures: failures.count,
           failedTools: failures.names,
           verify: 'skipped',
-          verifyDetail: KernelTexts.get('longHorizonCoordinator.finish.text.1'),
+          verifyDetail: `未配置 verifyCommand`,
           note,
         });
         return;
@@ -160,7 +159,7 @@ export class LongHorizonCoordinator {
         toolFailures: failures.count,
         failedTools: failures.names,
         verify: verify.ok ? 'passed' : 'failed',
-        verifyDetail: verify.timedOut ? KernelTexts.get('longHorizonCoordinator.finish.text.2') : `exit=${String(verify.exitCode ?? 'null')}`,
+        verifyDetail: verify.timedOut ? `超时` : `exit=${String(verify.exitCode ?? 'null')}`,
         note,
       });
     } catch {

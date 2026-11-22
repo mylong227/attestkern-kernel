@@ -11,7 +11,6 @@ import type {
   PolicyPort,
   PolicyRule,
 } from '../../../contracts/ports/runtime/policy.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 // ---------- 词法 ----------
 
@@ -65,7 +64,7 @@ class Parser {
   public parse(): Ast {
     if (this.toks.length === 0) return { t: 'val', v: true }; // 空表达式 = 恒真
     const e = this.parseOr();
-    if (this.pos !== this.toks.length) throw new Error(KernelTexts.get('safePolicyEvaluator.parse.error.1'));
+    if (this.pos !== this.toks.length) throw new Error(`表达式存在多余 token`);
     return e;
   }
 
@@ -123,11 +122,11 @@ class Parser {
    */
   private parseOperand(): Ast {
     const tok = this.peek();
-    if (tok === undefined) throw new Error(KernelTexts.get('safePolicyEvaluator.parseOperand.error.1'));
+    if (tok === undefined) throw new Error(`表达式意外结束`);
     if (tok.k === 'lparen') {
       this.next();
       const e = this.parseOr();
-      if (this.peek()?.k !== 'rparen') throw new Error(KernelTexts.get('safePolicyEvaluator.parseOperand.error.2'));
+      if (this.peek()?.k !== 'rparen') throw new Error(`缺少右括号`);
       this.next();
       return e;
     }
@@ -146,9 +145,9 @@ class Parser {
       tok.k === 'not' ||
       tok.k === 'rparen'
     ) {
-      throw new Error(KernelTexts.get('safePolicyEvaluator.parseOperand.error.3'));
+      throw new Error(`表达式语法错误`);
     }
-    throw new Error(KernelTexts.get('safePolicyEvaluator.parseOperand.error.4'));
+    throw new Error(`表达式语法错误`);
   }
   /**
    * 词法分析：把策略表达式源码切分为 token 序列。
@@ -183,7 +182,7 @@ class Parser {
           s += src[j];
           j++;
         }
-        if (j >= n) throw new Error(KernelTexts.get('safePolicyEvaluator.tokenize.error.1'));
+        if (j >= n) throw new Error(`字符串未闭合`);
         toks.push({ k: 'str', v: s });
         i = j + 1;
         continue;
@@ -207,7 +206,7 @@ class Parser {
         let j = i + 1;
         while (j < n && /[0-9.]/.test(src[j] ?? '')) j++;
         const num = Number(src.slice(i, j));
-        if (Number.isNaN(num)) throw new Error(KernelTexts.get('safePolicyEvaluator.tokenize.error.2', { arg0: String(src.slice(i, j)) }));
+        if (Number.isNaN(num)) throw new Error(`非法数字: ${String(src.slice(i, j))}`);
         toks.push({ k: 'num', v: num });
         i = j;
         continue;
@@ -226,7 +225,7 @@ class Parser {
         i = j;
         continue;
       }
-      throw new Error(KernelTexts.get('safePolicyEvaluator.tokenize.error.3', { arg0: String(c) }));
+      throw new Error(`无法识别的字符: ${String(c)}`);
     }
     return toks;
   }
@@ -260,7 +259,7 @@ export class SafePolicyEvaluator implements PolicyPort {
             : SafePolicyEvaluator.evalAst(SafePolicyEvaluator.compileExpression(rule.when), facts);
       } catch (err) {
         // 规则表达式解析失败 → fail-closed：跳过该规则，绝不意外放行。
-        warnings.push(KernelTexts.get('safePolicyEvaluator.evaluate.text.1', { arg0: String(rule.name), arg1: String((err as Error).message) }));
+        warnings.push(`规则「${String(rule.name)}」表达式解析失败已跳过: ${String((err as Error).message)}`);
         continue;
       }
       if (matched) {

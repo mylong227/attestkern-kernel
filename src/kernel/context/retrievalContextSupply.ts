@@ -13,7 +13,6 @@ import type { QueryRewriterPort } from '../../contracts/ports/context/queryRewri
 import type { RerankPort } from '../../contracts/ports/context/rerankPort.ts';
 import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
 import { log } from '../util/logger.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { TaskQueryDeriver } from './taskQueryDeriver.ts';
 
@@ -168,7 +167,7 @@ export class RetrievalContextSupply implements RetrievalContextPort {
       };
     } catch (error) {
       log.warn('context.retrievalSupply.fail', {
-        reason: KernelTexts.get('retrievalContextSupply.supply.warn.1'),
+        reason: `检索供给失败，本步跳过（fail-closed，不阻断主流程）`,
         detail: error instanceof Error ? error.message : String(error),
       });
       return [];
@@ -179,7 +178,7 @@ export class RetrievalContextSupply implements RetrievalContextPort {
         this.options.audit?.(report);
       } catch (error) {
         log.warn('context.retrievalSupply.auditFail', {
-          reason: KernelTexts.get('retrievalContextSupply.supply.warn.2'),
+          reason: `检索供给审计回调失败（fail-soft，片段不受影响）`,
           detail: error instanceof Error ? error.message : String(error),
         });
       }

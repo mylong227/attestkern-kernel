@@ -1,5 +1,4 @@
 import { CircuitOpenError } from '../../../contracts/errors/circuitOpenError.ts';
-import { KernelTexts } from '../kernelTexts.ts';
 
 /**
  * 熔断器状态：`closed` 正常放行 / `open` 开路快速失败 / `half-open` 半开探测。
@@ -193,7 +192,7 @@ export class CircuitBreaker {
   public async execute<T>(fn: () => Promise<T>): Promise<T> {
     if (!this.allowRequest()) {
       const openedAt = this.openedAt ?? this.now();
-      throw new CircuitOpenError(KernelTexts.get('circuitBreaker.execute.error.1', { arg0: String(this.name) }), {
+      throw new CircuitOpenError(`熔断器 "${String(this.name)}" 已开路，本次调用被拒绝（fail-closed）`, {
         breaker: this.name,
         openedAt,
         retryAfterMs: Math.max(0, openedAt + this.openMs - this.now()),

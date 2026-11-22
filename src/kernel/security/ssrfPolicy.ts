@@ -26,7 +26,6 @@ import { builtinDefaults } from '../util/builtinDefaults.ts';
 import { IpAddress } from '../util/ipAddress.ts';
 import type { SsrfPolicyConfig } from '../../contracts/ports/security/ssrfPolicyConfig.ts';
 import type { ResolvedSsrfPolicy } from '../../contracts/ports/security/ssrfPolicy.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * SsrfPolicy —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -61,7 +60,7 @@ export class SsrfPolicy {
     }
     return hosts.map((host) => {
       if (typeof host !== 'string' || host.trim() === '' || /\s/.test(host)) {
-        throw new Error(KernelTexts.get('ssrfPolicy.resolveMetadataHosts.error.1', { arg0: String(JSON.stringify(host)) }));
+        throw new Error(`ssrfPolicy.metadataHosts 含非法主机：${String(JSON.stringify(host))}`);
       }
       return host.toLowerCase();
     });
@@ -79,11 +78,11 @@ export class SsrfPolicy {
     }
     return suffixes.map((suffix) => {
       if (typeof suffix !== 'string' || suffix.trim() === '' || /\s/.test(suffix)) {
-        throw new Error(KernelTexts.get('ssrfPolicy.resolveInternalSuffixes.error.1', { arg0: String(JSON.stringify(suffix)) }));
+        throw new Error(`ssrfPolicy.internalSuffixes 含非法后缀：${String(JSON.stringify(suffix))}`);
       }
       const lowered = suffix.toLowerCase();
       if (!lowered.startsWith('.')) {
-        throw new Error(KernelTexts.get('ssrfPolicy.resolveInternalSuffixes.error.2', { arg0: String(suffix) }));
+        throw new Error(`ssrfPolicy.internalSuffixes 必须以 "." 开头：${String(suffix)}`);
       }
       return lowered;
     });
@@ -105,11 +104,11 @@ export class SsrfPolicy {
       const base = Array.isArray(entry) ? entry[0] : undefined;
       const bits = Array.isArray(entry) ? entry[1] : undefined;
       if (typeof base !== 'string' || IpAddress.ipv4ToInt(base) === null) {
-        throw new Error(KernelTexts.get('ssrfPolicy.resolveIpv4Blocks.error.1', { arg0: String(JSON.stringify(entry)) }));
+        throw new Error(`ssrfPolicy.ipv4Blocks 含非法网段地址：${String(JSON.stringify(entry))}`);
       }
       if (typeof bits !== 'number' || !Number.isInteger(bits) || bits < 0 || bits > 32) {
         throw new Error(
-          KernelTexts.get('ssrfPolicy.resolveIpv4Blocks.error.2', { arg0: String(JSON.stringify(entry)) }),
+          `ssrfPolicy.ipv4Blocks 的前缀长度须为 0–32 的整数：${String(JSON.stringify(entry))}`,
         );
       }
       return [base, bits] as const;
@@ -142,15 +141,15 @@ if (
   Array.isArray(RAW_SSRF_DEFAULTS)
 ) {
   throw new Error(
-    KernelTexts.get('ssrfPolicy.module.error.1'),
+    `defaults/ssrf.json 顶层应为对象：{ metadataHosts, internalSuffixes, ipv4Blocks }`,
   );
 }
 const BUILTIN_SSRF_DEFAULTS = RAW_SSRF_DEFAULTS as SsrfPolicyConfig;
 for (const field of ['metadataHosts', 'internalSuffixes', 'ipv4Blocks'] as const) {
   if (!Array.isArray(BUILTIN_SSRF_DEFAULTS[field])) {
     throw new Error(
-      KernelTexts.get('ssrfPolicy.module.error.2') +
-        KernelTexts.get('ssrfPolicy.module.error.3', { arg0: String(field) }),
+      `defaults/ssrf.json 必须同时给出 metadataHosts / internalSuffixes / ipv4Blocks 三个数组，` +
+        `当前 ${String(field)} 缺失或不是数组 —— 任一段残缺都会让 SSRF 护栏静默变松，故按 fail-closed 当场拒绝。`,
     );
   }
 }

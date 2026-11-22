@@ -21,7 +21,6 @@ import { ChromeLocator } from './chromeLocator.ts';
 import type { ChromeLocatorOptions, ChromeLookup } from './chromeLocator.ts';
 import { endpointDefaults } from '../../util/endpointDefaults.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 浏览器截图不可用的类别（决定给模型的可执行建议）。 */
 export type BrowserUnavailableKind =
@@ -93,7 +92,7 @@ export class BrowserAvailability {
         executable: lookup.executable,
         endpoint: null,
         kind: null,
-        reason: KernelTexts.get('browserAvailability.probe.reason.1', { arg0: String(lookup.executable) }),
+        reason: `找到浏览器可执行文件（${String(lookup.executable)}）：将以 headless 方式自启并截图。`,
         searched: lookup.searched,
       };
     }
@@ -102,7 +101,7 @@ export class BrowserAvailability {
       executable: null,
       endpoint: null,
       kind: 'chrome-missing',
-      reason: KernelTexts.get('browserAvailability.probe.reason.2', { arg0: String(BrowserAvailability.advice('chrome-missing')), arg1: String(BrowserAvailability.summarize(lookup.searched)) }),
+      reason: `${String(BrowserAvailability.advice('chrome-missing'))}已查找：${String(BrowserAvailability.summarize(lookup.searched))}`,
       searched: lookup.searched,
     };
   }
@@ -138,23 +137,23 @@ export class BrowserAvailability {
     switch (kind) {
       case 'chrome-missing':
         return (
-          KernelTexts.get('browserAvailability.advice.result.1') +
-          KernelTexts.get('browserAvailability.advice.result.2')
+          `未找到 Chrome/Edge 可执行文件。可执行：1) 安装 Google Chrome 或 Microsoft Edge；` +
+          `2) 或设置 CHROME_PATH（本仓优先 OMNI_CHROME_PATH）指向浏览器可执行文件的绝对路径后重启会话。`
         );
       case 'cdp-unreachable':
         return (
-          KernelTexts.get('browserAvailability.advice.result.3') +
-          KernelTexts.get('browserAvailability.advice.result.4', { arg0: String(endpointDefaults.urlOf('cdpVersionPath')) }) +
-          KernelTexts.get('browserAvailability.advice.result.5', { arg0: String(BrowserAvailability.ENDPOINT_ENV) })
+          `外部 CDP 端点不可达。可执行：1) 确认该浏览器仍在运行且端口正确` +
+          `（自检：请求 <端点>${String(endpointDefaults.urlOf('cdpVersionPath'))}）；` +
+          `2) 或删除环境变量 ${String(BrowserAvailability.ENDPOINT_ENV)}，让本工具自行启动 headless Chrome/Edge。`
         );
       case 'cdp-timeout':
         return (
-          KernelTexts.get('browserAvailability.advice.result.6') +
-          KernelTexts.get('browserAvailability.advice.result.7', { arg0: String(BrowserAvailability.ENDPOINT_ENV) }) +
-          KernelTexts.get('browserAvailability.advice.result.8')
+          `CDP 端点探测超时。可执行：1) 检查该端口是否被防火墙/代理拦截；` +
+          `2) 或删除环境变量 ${String(BrowserAvailability.ENDPOINT_ENV)} 走自启路径；` +
+          `3) 或调大探测超时（BrowserAvailabilityInput.timeoutMs）。`
         );
       default:
-        return KernelTexts.get('browserAvailability.advice.result.9');
+        return `未知失败。可执行：查看下方原始错误文本；若持续出现请把该文本附到问题单里。`;
     }
   }
 
@@ -216,7 +215,7 @@ export class BrowserAvailability {
         executable: lookup.executable,
         endpoint,
         kind: null,
-        reason: KernelTexts.get('browserAvailability.probeEndpoint.reason.1', { arg0: String(endpoint) }),
+        reason: `外部 CDP 端点可用（${String(endpoint)}）：将附着到该浏览器截图。`,
         searched: lookup.searched,
       };
     } catch (error) {
@@ -227,7 +226,7 @@ export class BrowserAvailability {
         executable: lookup.executable,
         endpoint,
         kind,
-        reason: KernelTexts.get('browserAvailability.probeEndpoint.reason.2', { arg0: String(BrowserAvailability.advice(kind)), arg1: String(BrowserAvailability.detailOf(error)) }),
+        reason: `${String(BrowserAvailability.advice(kind))}（端点自检失败：${String(BrowserAvailability.detailOf(error))}）`,
         searched: lookup.searched,
       };
     }
@@ -248,7 +247,7 @@ export class BrowserAvailability {
         signal: controller.signal,
       });
       if (!response.ok) {
-        throw new Error(KernelTexts.get('browserAvailability.defaultProbe.error.1', { arg0: String(response.status) }));
+        throw new Error(`CDP 端点自检返回 HTTP ${String(response.status)}`);
       }
     } finally {
       clearTimeout(timer);
@@ -284,6 +283,6 @@ export class BrowserAvailability {
    */
   private static summarize(searched: readonly string[]): string {
     const head = searched.slice(0, 8).join(' / ');
-    return searched.length > 8 ? `${head} …` : head === '' ? KernelTexts.get('browserAvailability.summarize.result.1') : head;
+    return searched.length > 8 ? `${head} …` : head === '' ? `(无候选)` : head;
   }
 }

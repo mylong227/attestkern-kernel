@@ -5,7 +5,7 @@
  * 以保持普通请求与订阅共用单调序列。transport 与每请求 `_meta` 构造器由构造注入。
  */
 import type { RpcMessage, RpcNotification, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
-import { jsonRpc, KernelTexts } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc } from '../../kernel/protocolsSupport.ts';
 import type { McpSubscriptionFilter } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { McpStatelessRequestMeta } from './mcpStatelessRequestMeta.ts';
@@ -185,7 +185,7 @@ export class McpStatelessSubscriptions {
     return new Promise<McpSubscriptionFilter>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(key);
-        reject(new Error(KernelTexts.get('mcpStatelessClient.timer.text.1', { arg0: String(id) })));
+        reject(new Error(`MCP v2 订阅 ack 超时: ${String(id)}`));
       }, this.timeoutMs);
       timer.unref?.();
       this.pending.set(key, {

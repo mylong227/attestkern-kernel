@@ -15,7 +15,6 @@ import { dirname, join } from 'node:path';
 import type { PluginPermission } from '../../../contracts/ports/plugin/pluginPermission.ts';
 import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 单次安全读取的硬顶（64 MiB）：超大文件绝不允许整文件读进内存。 */
 const HARD_READ_CAP = 64 * 1024 * 1024;
@@ -111,7 +110,7 @@ export class WorkerCapabilityBroker {
    */
   private static readCapped(absolutePath: string, maxBytes: number): SafeReadResult {
     if (!existsSync(absolutePath)) {
-      return { ok: false, error: KernelTexts.get('workerCapabilityBroker.readCapped.error.1') };
+      return { ok: false, error: `文件不存在` };
     }
     // 2026-11-07 审计 P1：先 stat 再按上限**只读需要的字节**。
     // 旧实现先 readFileSync 整文件（10 GB 文件先把宿主读爆）再判 64 MiB，与注释声明相反。
@@ -119,14 +118,14 @@ export class WorkerCapabilityBroker {
     try {
       const stat = statSync(absolutePath);
       if (!stat.isFile()) {
-        return { ok: false, error: KernelTexts.get('workerCapabilityBroker.readCapped.error.2') };
+        return { ok: false, error: `目标不是常规文件` };
       }
       size = stat.size;
     } catch (error) {
-      return { ok: false, error: KernelTexts.get('workerCapabilityBroker.readCapped.error.3') + (ErrorMessage.of(error)) };
+      return { ok: false, error: `读取失败: ` + (ErrorMessage.of(error)) };
     }
     if (size > HARD_READ_CAP) {
-      return { ok: false, error: KernelTexts.get('workerCapabilityBroker.readCapped.error.4') };
+      return { ok: false, error: `文件过大（超过 64 MiB，拒绝整文件读入内存）` };
     }
     const limit = Math.max(0, Math.min(size, maxBytes, HARD_READ_CAP));
     let fd: number | undefined;
@@ -136,7 +135,7 @@ export class WorkerCapabilityBroker {
       const read = readSync(fd, buffer, 0, limit, 0);
       return { ok: true, buffer: buffer.subarray(0, read), size };
     } catch (error) {
-      return { ok: false, error: KernelTexts.get('workerCapabilityBroker.readCapped.error.5') + (ErrorMessage.of(error)) };
+      return { ok: false, error: `读取失败: ` + (ErrorMessage.of(error)) };
     } finally {
       if (fd !== undefined) {
         closeSync(fd);
@@ -154,10 +153,10 @@ export class WorkerCapabilityBroker {
     const path = this.pathOf(params, 'fs.write');
     const text = (params as { readonly text?: unknown } | undefined)?.text;
     if (typeof text !== 'string') {
-      throw new Error('INVALID_FRAME: ' + KernelTexts.get('workerCapabilityBroker.write.error.1'));
+      throw new Error('INVALID_FRAME: ' + `fs.write 缺少 text 字符串`);
     }
     if (Buffer.byteLength(text, 'utf8') > PluginWorkerLimits.CAPABILITY_WRITE_MAX_BYTES) {
-      throw new Error('UNAUTHORIZED_CAPABILITY: ' + KernelTexts.get('workerCapabilityBroker.write.error.2'));
+      throw new Error('UNAUTHORIZED_CAPABILITY: ' + `fs.write 超过单次写入上限`);
     }
     const target = new WorkspaceGuard(this.workspaceRoot).resolveSafe(path);
     mkdirSync(dirname(target), { recursive: true });
@@ -192,11 +191,11 @@ export class WorkerCapabilityBroker {
       const key = this.storeKey(params, method);
       const value = (params as { readonly value?: unknown } | undefined)?.value;
       if (value === undefined) {
-        throw new Error('INVALID_FRAME: ' + KernelTexts.get('workerCapabilityBroker.store.error.1'));
+        throw new Error('INVALID_FRAME: ' + `store.set 缺少 value`);
       }
       const text = JSON.stringify(value);
       if (Buffer.byteLength(text, 'utf8') > PluginWorkerLimits.CAPABILITY_STORE_MAX_BYTES) {
-        throw new Error('UNAUTHORIZED_CAPABILITY: ' + KernelTexts.get('workerCapabilityBroker.store.error.2'));
+        throw new Error('UNAUTHORIZED_CAPABILITY: ' + `store.set 超过单值上限`);
       }
       mkdirSync(this.storeDir, { recursive: true });
       writeFileSync(join(this.storeDir, `${key}.json`), text, 'utf8');
@@ -220,7 +219,7 @@ export class WorkerCapabilityBroker {
   private storeKey(params: unknown, method: string): string {
     const key = (params as { readonly key?: unknown } | undefined)?.key;
     if (typeof key !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/u.test(key)) {
-      throw new Error('INVALID_FRAME: ' + KernelTexts.get('workerCapabilityBroker.storeKey.error.1', { arg0: String(method) }));
+      throw new Error('INVALID_FRAME: ' + `${String(method)} 的 key 不合法`);
     }
     return key;
   }
@@ -232,7 +231,7 @@ export class WorkerCapabilityBroker {
    */
   private assertPermission(permission: PluginPermission): void {
     if (!this.permissions.includes(permission)) {
-      throw new Error('UNAUTHORIZED_CAPABILITY: ' + KernelTexts.get('workerCapabilityBroker.assertPermission.error.1', { arg0: String(permission) }));
+      throw new Error('UNAUTHORIZED_CAPABILITY: ' + `插件未声明 ${String(permission)}`);
     }
   }
 
@@ -245,7 +244,7 @@ export class WorkerCapabilityBroker {
   private pathOf(params: unknown, method: string): string {
     const path = (params as { readonly path?: unknown } | undefined)?.path;
     if (typeof path !== 'string' || path === '') {
-      throw new Error('INVALID_FRAME: ' + KernelTexts.get('workerCapabilityBroker.pathOf.error.1', { arg0: String(method) }));
+      throw new Error('INVALID_FRAME: ' + `${String(method)} 缺少 path`);
     }
     return path;
   }

@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../../../util/kernelTexts.ts';/**
+/**
  * Unified diff 应用器（纯逻辑，无第三方依赖，失败不改动任何内容）。
  *
  * 为什么重写（2026-09-19 能力盘点，`_audit_tmp/patch_probe.mjs` 实测）：原实现是
@@ -128,7 +128,7 @@ export class PatchApplier {
     }
     const first = parsed.files[0];
     if (first === undefined) {
-      return { ok: false, error: KernelTexts.get('patchApplier.parse.error.1') };
+      return { ok: false, error: `patch 缺少 +++ 目标文件头` };
     }
     return { ok: true, targetFile: first.targetFile, hunks: first.hunks };
   }
@@ -142,14 +142,14 @@ export class PatchApplier {
   public parseFiles(patch: string): PatchParseResult {
     const files = this.splitFilePatches(patch);
     if (files.length === 0) {
-      return { ok: false, error: KernelTexts.get('patchApplier.parseFiles.error.1') };
+      return { ok: false, error: `patch 缺少 +++ 目标文件头` };
     }
     for (const file of files) {
       if (file.targetFile === '') {
-        return { ok: false, error: KernelTexts.get('patchApplier.parseFiles.error.2') };
+        return { ok: false, error: `patch 目标为 /dev/null（删除文件）尚未支持，请改用 shell` };
       }
       if (file.hunks.length === 0) {
-        return { ok: false, error: KernelTexts.get('patchApplier.parseFiles.error.3', { arg0: String(file.targetFile) }) };
+        return { ok: false, error: `patch 中 ${String(file.targetFile)} 缺少有效 @@ hunk` };
       }
     }
     return { ok: true, files };
@@ -171,7 +171,7 @@ export class PatchApplier {
     for (const file of parsed.files) {
       const applied = this.applyHunks(originals.get(file.targetFile) ?? '', file.hunks);
       if (!applied.ok) {
-        return { ok: false, error: `${file.targetFile}: ${applied.error ?? KernelTexts.get('patchApplier.applyMany.error.1')}` };
+        return { ok: false, error: `${file.targetFile}: ${applied.error ?? `应用失败`}` };
       }
       outputs.push({ targetFile: file.targetFile, content: applied.content });
     }
@@ -281,7 +281,7 @@ export class PatchApplier {
     for (const hunk of hunks) {
       const applied = this.applyHunk(context, hunk, offset);
       if (!applied.ok) {
-        return { ok: false, error: applied.error ?? KernelTexts.get('patchApplier.applyHunks.error.1') };
+        return { ok: false, error: applied.error ?? `hunk 应用失败` };
       }
       offset = applied.offset;
     }
@@ -336,8 +336,8 @@ export class PatchApplier {
         ok: false,
         offset,
         error:
-          KernelTexts.get('patchApplier.applyHunk.error.1', { arg0: String(expected + 1), arg1: String(SEARCH_WINDOW_LINES) }) +
-          KernelTexts.get('patchApplier.applyHunk.error.2'),
+          `第 ${String(expected + 1)} 行附近上下文不匹配（已尝试 ±${String(SEARCH_WINDOW_LINES)} 行偏移，` +
+          `并容忍行尾空白与行号前缀差异）。请先用 read_file 复核目标区域。`,
       };
     }
     const replacement = PatchApplier.buildReplacement(context, hunk, start);

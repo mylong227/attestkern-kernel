@@ -14,7 +14,6 @@ import type { TrustStore } from './auditPack.ts';
 import { Jcs } from './jcs.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import type { ReceiptSigner } from './receiptChain.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 信封验签结论（结构化，不直接绑某一问题码类型）。 */
 export type EnvelopeSignatureVerdict =
@@ -50,7 +49,7 @@ export class EnvelopeSignature {
       return {
         ok: false,
         code: 'SIGNATURE_INVALID',
-        detail: KernelTexts.get('envelopeSignature.verify.detail.4', { arg0: String(signature.alg) }),
+        detail: `签名算法标签 ${String(signature.alg)} 不是 EdDSA——本实现只产 Ed25519，算法声明被改即不可信`,
       };
     }
     const keyMaterial = trustStore?.[signature.kid];
@@ -58,7 +57,7 @@ export class EnvelopeSignature {
       return {
         ok: false,
         code: 'UNPROVEN_ORIGIN',
-        detail: KernelTexts.get('envelopeSignature.verify.detail.1', { arg0: String(signature.kid) }),
+        detail: `签名存在但信任根没有 kid=${String(signature.kid)} 的公钥——来源未证明`,
       };
     }
     try {
@@ -68,14 +67,14 @@ export class EnvelopeSignature {
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
       );
       if (!valid) {
-        return { ok: false, code: 'SIGNATURE_INVALID', detail: KernelTexts.get('envelopeSignature.verify.detail.2') };
+        return { ok: false, code: 'SIGNATURE_INVALID', detail: `信封签名验证失败（内容被改或签名不匹配）` };
       }
       return { ok: true };
     } catch (error) {
       return {
         ok: false,
         code: 'SIGNATURE_INVALID',
-        detail: KernelTexts.get('envelopeSignature.verify.detail.3', { arg0: String(ErrorMessage.of(error)) }),
+        detail: `信封验签异常：${String(ErrorMessage.of(error))}`,
       };
     }
   }

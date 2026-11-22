@@ -7,7 +7,6 @@ import type {
   AgUiHttpServerOptions,
   AgUiRunInput,
 } from './aguiProtocol.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** 默认请求体上限（1 MiB）。 */
 const DEFAULT_MAX_BODY_BYTES = 1_048_576;
@@ -153,7 +152,7 @@ export class AgUiHttpServer {
     // 运行路径是唯一的敏感面：令牌鉴权 + 浏览器 Origin 回环校验（探活不校验）。
     if (!this.guard.verify(req)) {
       res.writeHead(401, { 'content-type': 'text/plain; charset=utf-8' });
-      res.end(KernelTexts.get('aguiHttpServer.handleRequest.text.1'));
+      res.end(`unauthorized: 需要 Bearer 令牌（或 ?token=），且 Origin 必须来自回环页面`);
       return;
     }
     const body = await this.readBody(req, res);
@@ -162,7 +161,7 @@ export class AgUiHttpServer {
     try {
       const parsed: unknown = JSON.parse(body);
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        throw new Error(KernelTexts.get('aguiHttpServer.handleRequest.error.1'));
+        throw new Error(`body 必须是 JSON 对象`);
       }
       input = parsed as AgUiRunInput;
     } catch (error) {

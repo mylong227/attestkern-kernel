@@ -4,7 +4,6 @@ import { AuditRecorder } from '../../receipts/auditRecorder.ts';
 import { ContextTaint } from '../../security/contextTaint.ts';
 import { TaintAttestationBuilder } from '../../security/taintAttestationBuilder.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 import { log } from '../../util/logger.ts';
 import type {
   CtaMode,
@@ -132,10 +131,7 @@ export class StepCtaEnforcer {
     return {
       callId: call.id,
       ok: false,
-      error: KernelTexts.get('contextTaint.deny.text.1', {
-        arg0: this.taint.level,
-        arg1: effectClass,
-      }),
+      error: `上下文污点级为 ${this.taint.level}，工具效果类为 ${effectClass}：本次调用缺少匹配的 step-up 审批回执，已拒绝（CTA enforce）。`,
       errorCode: 'policy-denial',
     };
   }

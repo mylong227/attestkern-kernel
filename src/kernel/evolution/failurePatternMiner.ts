@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../util/kernelTexts.ts';/**
+/**
  * 失败模式挖掘器（T4.3 · H3 · Harness Engineering）。
  *
  * 解决的问题：门禁/测试的失败记录散落各处、反复出现却无人归纳——同类失败以相同根因
@@ -98,7 +98,7 @@ export class FailurePatternMiner {
       .map((s): ImprovementProposal => ({
         signatureKey: s.key,
         occurrences: s.count,
-        summary: KernelTexts.get('failurePatternMiner.proposals.summary.1', { arg0: String(s.key), arg1: String(s.count), arg2: String(s.samples.join(KernelTexts.get('common.separator.ideographicComma'))) }),
+        summary: `「${String(s.key)}」失败 ${String(s.count)} 次：建议以机械门禁/检测器/清单判据防再犯（样本：${String(s.samples.join(`、`))}）`,
       }));
     return { signatures, proposals };
   }

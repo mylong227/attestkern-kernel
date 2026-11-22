@@ -11,7 +11,6 @@
  */
 import type { AuditSinkLike } from '../../contracts/ports/runtime/supervisor.ts';
 import type { Candidate, EvolutionGate, PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 基准函数：候选 → 0..1 得分。 */
 export type BenchmarkFn = (candidate: Candidate) => number | Promise<number>;
@@ -86,7 +85,7 @@ export class FailClosedEvolutionGate implements EvolutionGate {
         score: 0,
         baselineScore,
         safety: 'blocked',
-        reason: KernelTexts.get('failClosedEvolutionGate.verdict.reason.1'),
+        reason: `安全检查未过（fail-closed 默认拒绝晋升）`,
       };
       this.recordAudit(verdict);
       return verdict;
@@ -101,8 +100,8 @@ export class FailClosedEvolutionGate implements EvolutionGate {
       baselineScore,
       safety: 'pass',
       reason: promoted
-        ? KernelTexts.get('failClosedEvolutionGate.verdict.reason.2', { arg0: String(score.toFixed(3)), arg1: String(baselineScore.toFixed(3)), arg2: String(this.minGain) })
-        : KernelTexts.get('failClosedEvolutionGate.verdict.reason.3', { arg0: String(score.toFixed(3)), arg1: String(baselineScore.toFixed(3)), arg2: String(this.minGain) }),
+        ? `得分 ${String(score.toFixed(3))} ≥ 基线 ${String(baselineScore.toFixed(3))} + 增益 ${String(this.minGain)} → 晋升`
+        : `得分 ${String(score.toFixed(3))} < 基线 ${String(baselineScore.toFixed(3))} + 增益 ${String(this.minGain)} → 隔离（未达晋升阈值）`,
     };
     this.recordAudit(verdict);
     return verdict;

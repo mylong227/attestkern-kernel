@@ -33,7 +33,6 @@ import type {
   ToolResult,
   ToolContext,
 } from '../../../contracts/ports/tool/tool.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** SDK 服务端元数据（握手时上报）。 */
 export interface SdkServerInfo {
@@ -160,7 +159,7 @@ export class SdkMcpServerAdapter {
     };
     const context: ToolContext = { sessionId: this.sessionId(), workspaceRoot: process.cwd() };
     const result: ToolResult = await this.tools.execute(call, context);
-    const text = result.ok ? (result.output ?? '') : (result.error ?? KernelTexts.get('sdkMcpServerAdapter.text.text.1'));
+    const text = result.ok ? (result.output ?? '') : (result.error ?? `未知错误`);
     return {
       content: [{ type: 'text', text }],
       isError: !result.ok,

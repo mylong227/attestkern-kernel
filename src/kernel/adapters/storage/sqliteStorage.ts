@@ -3,7 +3,6 @@ import { createRequire } from 'node:module';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
 import { log } from '../../util/logger.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * SQLite 存储适配器（node:sqlite）：events 表按会话分桶。
@@ -125,7 +124,7 @@ export class SqliteStorage implements StoragePort {
       .get(sessionId) as { n: number } | undefined;
     if ((existing?.n ?? 0) !== fromCount) {
       throw new Error(
-        KernelTexts.get('sqliteStorage.append.error.1', { arg0: String(existing?.n ?? 0), arg1: String(fromCount) }),
+        `sqlite 追加前置校验失败：桶内条数与声明不符（库内=${String(existing?.n ?? 0)}，声明=${String(fromCount)}）`,
       );
     }
     if (events.length <= fromCount) {
@@ -181,13 +180,13 @@ export class SqliteStorage implements StoragePort {
         DatabaseSync: typeof DatabaseSync;
       };
       if (typeof mod?.DatabaseSync !== 'function') {
-        throw new Error(KernelTexts.get('sqliteStorage.loadDatabaseSync.error.1'));
+        throw new Error(`node:sqlite 未导出 DatabaseSync`);
       }
       return mod.DatabaseSync;
     } catch {
       throw new Error(
-        KernelTexts.get('sqliteStorage.loadDatabaseSync.error.2') +
-          KernelTexts.get('sqliteStorage.loadDatabaseSync.error.3'),
+        `SqliteStorage 需要 node:sqlite 内置模块（Node 22+）。` +
+          `当前 Node 版本不可用；请改用 --storage jsonl 或升级 Node。`,
       );
     }
   }

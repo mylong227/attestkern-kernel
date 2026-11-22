@@ -7,7 +7,6 @@
 
 import { ALL_PERMISSIONS } from '../plugin/permission.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** `plugin` 段允许的 key 全集（新增配置项必须同时加到 `PluginConfig` 与本表）。 */
 const PLUGIN_KEYS: ReadonlySet<string> = new Set(['enabled', 'dir', 'only', 'permissions']);
@@ -24,36 +23,36 @@ export class PluginConfigValidator {
       return undefined;
     }
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      return KernelTexts.get('pluginConfigValidator.validate.result.1');
+      return `plugin 应为对象（形如 {"enabled":true,"permissions":["fs.read"]}）`;
     }
     const record = raw as Record<string, unknown>;
     for (const key of Object.keys(record)) {
       if (!PLUGIN_KEYS.has(key)) {
-        return KernelTexts.get('pluginConfigValidator.validate.result.2', { arg0: String(key), arg1: String([...PLUGIN_KEYS].join(' / ')) });
+        return `plugin 含未知 key "${String(key)}"（允许：${String([...PLUGIN_KEYS].join(' / '))}）`;
       }
     }
     const enabled = record['enabled'];
     if (enabled !== undefined && typeof enabled !== 'boolean') {
-      return KernelTexts.get('pluginConfigValidator.validate.result.3');
+      return `plugin.enabled 必须是布尔值`;
     }
     const dir = record['dir'];
     if (dir !== undefined && (typeof dir !== 'string' || dir.trim() === '')) {
-      return KernelTexts.get('pluginConfigValidator.validate.result.4');
+      return `plugin.dir 必须是非空字符串`;
     }
     const only = record['only'];
     if (only !== undefined) {
       if (!Array.isArray(only) || only.some((id) => typeof id !== 'string' || id.trim() === '')) {
-        return KernelTexts.get('pluginConfigValidator.validate.result.5');
+        return `plugin.only 必须是非空字符串数组`;
       }
     }
     const permissions = record['permissions'];
     if (permissions !== undefined) {
       if (!Array.isArray(permissions) || permissions.some((p) => typeof p !== 'string')) {
-        return KernelTexts.get('pluginConfigValidator.validate.result.6');
+        return `plugin.permissions 必须是字符串数组`;
       }
       for (const permission of permissions as readonly string[]) {
         if (!(ALL_PERMISSIONS as readonly string[]).includes(permission)) {
-          return KernelTexts.get('pluginConfigValidator.validate.result.7', { arg0: String(permission), arg1: String(ALL_PERMISSIONS.join(' / ')) });
+          return `plugin.permissions 含未知权限 "${String(permission)}"（允许：${String(ALL_PERMISSIONS.join(' / '))}）`;
         }
       }
     }

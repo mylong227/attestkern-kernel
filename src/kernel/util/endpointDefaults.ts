@@ -1,6 +1,5 @@
 import { builtinDefaults } from './builtinDefaults.ts';
 import type { ResolvedAdapterDefaults } from '../../contracts/ports/util/resolvedAdapterDefaults.ts';
-import { KernelTexts } from './kernelTexts.ts';
 
 /** 单个模型适配器的兜底端点与凭据来源（`defaults/endpoints.json` 的记录形状）。 */
 export interface ModelAdapterDefaults {
@@ -140,7 +139,7 @@ export class EndpointDefaults {
     const record = this.services.get(id);
     if (record === undefined) {
       throw new Error(
-        KernelTexts.get('endpointDefaults.urlOf.error.1', { arg0: String(id), arg1: String([...this.services.keys()].join(' / ')) }),
+        `defaults/endpoints.json 未登记服务端点 "${String(id)}"（已登记：${String([...this.services.keys()].join(' / '))}）`,
       );
     }
     return this.envValue(env, record.env) ?? record.url;
@@ -154,7 +153,7 @@ export class EndpointDefaults {
    */
   private parseAdapters(raw: unknown): ReadonlyMap<string, ModelAdapterDefaults> {
     if (!Array.isArray(raw) || raw.length === 0) {
-      throw new Error(KernelTexts.get('endpointDefaults.parseAdapters.error.1'));
+      throw new Error(`defaults/endpoints.json 的 modelAdapters 应为非空数组`);
     }
     const out = new Map<string, ModelAdapterDefaults>();
     raw.forEach((entry, index) => {
@@ -165,7 +164,7 @@ export class EndpointDefaults {
       this.rejectDuplicate(out, id, where);
       const requiresApiKey = record['requiresApiKey'];
       if (typeof requiresApiKey !== 'boolean') {
-        throw new Error(KernelTexts.get('endpointDefaults.parseAdapters.error.2', { arg0: String(where) }));
+        throw new Error(`${String(where)}.requiresApiKey 应为布尔值`);
       }
       out.set(id, {
         id,
@@ -189,7 +188,7 @@ export class EndpointDefaults {
    */
   private parseServices(raw: unknown): ReadonlyMap<string, ServiceEndpointDefaults> {
     if (!Array.isArray(raw) || raw.length === 0) {
-      throw new Error(KernelTexts.get('endpointDefaults.parseServices.error.1'));
+      throw new Error(`defaults/endpoints.json 的 services 应为非空数组`);
     }
     const out = new Map<string, ServiceEndpointDefaults>();
     raw.forEach((entry, index) => {
@@ -234,7 +233,7 @@ export class EndpointDefaults {
    */
   private asRecord(value: unknown, where: string): Record<string, unknown> {
     if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-      throw new Error(KernelTexts.get('endpointDefaults.asRecord.error.1', { arg0: String(where) }));
+      throw new Error(`${String(where)} 应为对象`);
     }
     return value as Record<string, unknown>;
   }
@@ -254,7 +253,7 @@ export class EndpointDefaults {
   ): void {
     for (const key of Object.keys(record)) {
       if (!allowed.has(key)) {
-        throw new Error(KernelTexts.get('endpointDefaults.rejectUnknownKeys.error.1', { arg0: String(where), arg1: String(key), arg2: String([...allowed].join(' / ')) }));
+        throw new Error(`${String(where)} 含未知 key '${String(key)}'（允许：${String([...allowed].join(' / '))}）`);
       }
     }
   }
@@ -268,7 +267,7 @@ export class EndpointDefaults {
    */
   private requireToken(value: unknown, where: string): string {
     if (typeof value !== 'string' || value.trim() === '' || /\s/.test(value)) {
-      throw new Error(KernelTexts.get('endpointDefaults.requireToken.error.1', { arg0: String(where), arg1: String(JSON.stringify(value)) }));
+      throw new Error(`${String(where)} 应为非空且不含空白的字符串（当前 ${String(JSON.stringify(value))}）`);
     }
     return value;
   }
@@ -282,7 +281,7 @@ export class EndpointDefaults {
    */
   private requireText(value: unknown, where: string): string {
     if (typeof value !== 'string' || value.trim() === '') {
-      throw new Error(KernelTexts.get('endpointDefaults.requireText.error.1', { arg0: String(where), arg1: String(JSON.stringify(value)) }));
+      throw new Error(`${String(where)} 应为非空字符串（当前 ${String(JSON.stringify(value))}）`);
     }
     return value;
   }
@@ -296,7 +295,7 @@ export class EndpointDefaults {
    */
   private requireUrl(value: unknown, where: string): string {
     if (typeof value !== 'string' || !/^https?:\/\/\S+$/.test(value)) {
-      throw new Error(KernelTexts.get('endpointDefaults.requireUrl.error.1', { arg0: String(where), arg1: String(JSON.stringify(value)) }));
+      throw new Error(`${String(where)} 应为 http(s) 地址（当前 ${String(JSON.stringify(value))}）`);
     }
     return value;
   }
@@ -345,7 +344,7 @@ export class EndpointDefaults {
    */
   private rejectDuplicate(seen: ReadonlyMap<string, unknown>, id: string, where: string): void {
     if (seen.has(id)) {
-      throw new Error(KernelTexts.get('endpointDefaults.rejectDuplicate.error.1', { arg0: String(where), arg1: String(id) }));
+      throw new Error(`${String(where)} 与前面的条目重复使用标识 "${String(id)}"`);
     }
   }
 }

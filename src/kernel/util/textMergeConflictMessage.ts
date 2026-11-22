@@ -5,7 +5,6 @@
  * 而模型看到的下一句是「重读还是换方案」，口径不一会直接诱发无效重试。
  */
 import type { TextMergeConflict } from './textThreeWayMerge.ts';
-import { KernelTexts } from './kernelTexts.ts';
 
 /** 冲突文案格式化器。 */
 export class TextMergeConflictMessage {
@@ -24,13 +23,13 @@ export class TextMergeConflictMessage {
     const detail = conflicts
       .map(
         (conflict) =>
-          KernelTexts.get('textMergeConflictMessage.detail.text.1', { arg0: String(conflict.baseStart + 1), arg1: String(conflict.baseEnd) }) +
-          KernelTexts.get('textMergeConflictMessage.detail.text.2', { arg0: String(conflict.ours.slice(0, 160)), arg1: String(conflict.theirs.slice(0, 160)) }),
+          `第 ${String(conflict.baseStart + 1)}-${String(conflict.baseEnd)} 行` +
+          `（我方 ${String(conflict.ours.slice(0, 160))}｜对方 ${String(conflict.theirs.slice(0, 160))}）`,
       )
-      .join(KernelTexts.get('common.separator.semicolon'));
+      .join(`；`);
     return (
-      KernelTexts.get('textMergeConflictMessage.format.result.1', { arg0: String(action), arg1: String(relative), arg2: String(detail) }) +
-      KernelTexts.get('textMergeConflictMessage.format.result.2')
+      `未${String(action)} ${String(relative)}：与另一会话的改动**在同一区域冲突**（${String(detail)}）。` +
+      `为避免覆盖/改错位置，本次未写盘；请 read_file 重读后基于最新内容重试。`
     );
   }
 }

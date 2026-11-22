@@ -3,7 +3,6 @@ import { WsFrameCodec } from './wsFrameCodec.ts';
 import type { WsParsedFrame } from './wsFrameCodec.ts';
 import type { Duplex } from 'node:stream';
 import type { IncomingMessage, Server } from 'node:http';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** WebSocket 连接：RFC6455 帧编解码（文本帧，无第三方依赖）。 */
 export class WsConnection {
@@ -209,24 +208,24 @@ export class WsConnection {
   private handleDataFrame(frame: WsParsedFrame): void {
     if (frame.opcode === 0x0) {
       if (this.fragmentOpcode === undefined) {
-        this.fail(1002, KernelTexts.get('wsConnection.handleDataFrame.text.1'));
+        this.fail(1002, `续帧出现在无分片消息时`);
         return;
       }
     } else if (frame.opcode === 0x1 || frame.opcode === 0x2) {
       if (this.fragmentOpcode !== undefined) {
-        this.fail(1002, KernelTexts.get('wsConnection.handleDataFrame.text.2'));
+        this.fail(1002, `新数据帧出现在未完成的分片消息中`);
         return;
       }
       this.fragmentOpcode = frame.opcode;
     } else {
-      this.fail(1003, KernelTexts.get('wsConnection.handleDataFrame.text.3', { arg0: String(frame.opcode.toString(16)) }));
+      this.fail(1003, `不支持的数据帧 opcode 0x${String(frame.opcode.toString(16))}`);
       return;
     }
 
     this.fragments.push(frame.payload);
     this.fragmentBytes += frame.payload.length;
     if (this.fragmentBytes > WsConnection.MAX_MESSAGE_BYTES) {
-      this.fail(1009, KernelTexts.get('wsConnection.handleDataFrame.text.4'));
+      this.fail(1009, `分片消息超过重组上限`);
       return;
     }
     if (!frame.fin) return;
@@ -240,7 +239,7 @@ export class WsConnection {
     if (opcode !== 0x1) {
       // 二进制：本服务的 WS 只承载 JSON-RPC/事件（文本）。显式拒绝而不是静默丢弃——
       // 静默丢弃会让对端一直等一个永不到来的响应（本仓「静默 ≠ 不可见」的同一取向）。
-      this.fail(1003, KernelTexts.get('wsConnection.handleDataFrame.text.5'));
+      this.fail(1003, `本端点只接受文本消息`);
       return;
     }
     const decoded = WsFrameCodec.decodeText(payload);
@@ -259,7 +258,7 @@ export class WsConnection {
   private handleControlFrame(frame: WsParsedFrame): void {
     // 控制帧不得分片且载荷 ≤125 字节（RFC6455 §5.5）。
     if (!frame.fin || frame.payload.length > 125) {
-      this.fail(1002, KernelTexts.get('wsConnection.handleControlFrame.text.1'));
+      this.fail(1002, `控制帧不得分片且载荷不得超过 125 字节`);
       return;
     }
     if (frame.opcode === 0x8) {
@@ -272,7 +271,7 @@ export class WsConnection {
       return;
     }
     if (frame.opcode === 0xa) return; // pong：无需处理。
-    this.fail(1003, KernelTexts.get('wsConnection.handleControlFrame.text.2', { arg0: String(frame.opcode.toString(16)) }));
+    this.fail(1003, `不支持的控制帧 opcode 0x${String(frame.opcode.toString(16))}`);
   }
 
   /**

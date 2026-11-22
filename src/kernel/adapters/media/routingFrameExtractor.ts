@@ -4,7 +4,6 @@ import type {
   MediaFrameExtractor,
 } from '../../../contracts/ports/media/frameExtractor.ts';
 import type { MediaKind } from '../../../contracts/ports/media/mediaTypes.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 帧提取路由：按媒体大类把请求分发给具备对应能力的实现。
@@ -73,14 +72,14 @@ export class RoutingFrameExtractor implements MediaFrameExtractor {
   public static explain(kind: MediaKind, container: string): string {
     if (kind === 'image') {
       return (
-        KernelTexts.get('routingFrameExtractor.explain.result.1', { arg0: String(container) }) +
-        KernelTexts.get('routingFrameExtractor.explain.result.2')
+        `这是静态图片（${String(container)}），不是动画/视频：请改用 view_image 读取 ` +
+        `（它会把整幅图交给模型），本工具只负责「多帧序列」的抽帧与判读。`
       );
     }
     return (
-      KernelTexts.get('routingFrameExtractor.explain.result.3', { arg0: String(container) }) +
-      KernelTexts.get('routingFrameExtractor.explain.result.4') +
-      KernelTexts.get('routingFrameExtractor.explain.result.5')
+      `无法识别的媒体格式（${String(container)}）：本工具支持动画 GIF 与常见视频容器` +
+      `（mp4/mov/webm/mkv/avi/ogg/mpegts/flv）。请确认文件确实是媒体文件，` +
+      `或先用 ffmpeg 转成 mp4 再分析。`
     );
   }
 }

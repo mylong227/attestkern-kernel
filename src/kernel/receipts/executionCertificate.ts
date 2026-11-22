@@ -48,7 +48,6 @@ import type { ReceiptSigner } from './receiptChain.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
 import { Shape } from '../util/shapeGuard.ts';
 import { CanonicalOrder } from '../util/canonicalOrder.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 构造选项。 */
 export interface BuildExecutionCertificateOptions {
@@ -120,16 +119,16 @@ export class ExecutionCertificates {
     const { events } = options;
     const firstSession = events[0]?.sessionId;
     if (firstSession !== undefined && events.some((event) => event.sessionId !== firstSession)) {
-      throw new Error(KernelTexts.get('executionCertificate.build.error.1'));
+      throw new Error(`执行证书要求事件流同属一个会话（发现跨会话事件）`);
     }
     const sessionId = options.sessionId ?? firstSession;
     if (sessionId === undefined) {
-      throw new Error(KernelTexts.get('executionCertificate.build.error.2'));
+      throw new Error(`空事件流构造执行证书必须显式给 sessionId`);
     }
     // 2026-11-11 审计 P3：显式 sessionId 覆盖不得与事件流不一致——构造侧与 verify
     // 侧（跨会话检出）同口径 fail-fast，不让坏证书流到签名之后才被发现。
     if (firstSession !== undefined && firstSession !== sessionId) {
-      throw new Error(KernelTexts.get('executionCertificate.build.error.1'));
+      throw new Error(`执行证书要求事件流同属一个会话（发现跨会话事件）`);
     }
     const { root } = EventMerkle.build(events);
     return {
@@ -173,26 +172,26 @@ export class ExecutionCertificates {
     if (!ExecutionCertificates.isShape(certificate)) {
       return {
         ok: false,
-        problems: [{ code: 'MALFORMED_CERTIFICATE', detail: KernelTexts.get('executionCertificate.verify.detail.1') }],
+        problems: [{ code: 'MALFORMED_CERTIFICATE', detail: `证书形状非法（version/count/root 缺失）` }],
       };
     }
     if (events.some((event) => event.sessionId !== certificate.sessionId)) {
       problems.push({
         code: 'SESSION_MISMATCH',
-        detail: KernelTexts.get('executionCertificate.verify.detail.2', { arg0: String(certificate.sessionId) }),
+        detail: `事件流含非 ${String(certificate.sessionId)} 会话的事件`,
       });
     }
     if (events.length !== certificate.eventCount) {
       problems.push({
         code: 'EVENT_COUNT_MISMATCH',
-        detail: KernelTexts.get('executionCertificate.verify.detail.3', { arg0: String(certificate.eventCount), arg1: String(events.length) }),
+        detail: `事件条数不符：证书 ${String(certificate.eventCount)}，实际 ${String(events.length)}`,
       });
     }
     const { root } = EventMerkle.build(events);
     if (root !== certificate.eventRoot) {
       problems.push({
         code: 'EVENT_ROOT_MISMATCH',
-        detail: KernelTexts.get('executionCertificate.verify.detail.4', { arg0: String(certificate.eventRoot.slice(0, 12)), arg1: String(root.slice(0, 12)) }),
+        detail: `Merkle 根不符：证书 ${String(certificate.eventRoot.slice(0, 12))}…，实际 ${String(root.slice(0, 12))}…（篡改/删改/换序）`,
       });
     }
     if (certificate.receipt !== undefined && options.receipt !== undefined) {
@@ -205,7 +204,7 @@ export class ExecutionCertificates {
       ) {
         problems.push({
           code: 'RECEIPT_BINDING_MISMATCH',
-          detail: KernelTexts.get('executionCertificate.verify.detail.5'),
+          detail: `证书绑定的回执链尾与调用方期望不一致（事件流与回执链不是同一次运行）`,
         });
       }
     }
@@ -249,7 +248,7 @@ export class ExecutionCertificates {
     if (keyMaterial === undefined) {
       problems.push({
         code: 'UNPROVEN_ORIGIN',
-        detail: KernelTexts.get('executionCertificate.verifyCertificateSignature.detail.1', { arg0: String(signature.kid) }),
+        detail: `证书签名存在但信任根没有 kid=${String(signature.kid)} 的公钥——来源未证明`,
       });
       return;
     }
@@ -260,12 +259,12 @@ export class ExecutionCertificates {
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
       );
       if (!valid) {
-        problems.push({ code: 'SIGNATURE_INVALID', detail: KernelTexts.get('executionCertificate.verifyCertificateSignature.detail.2') });
+        problems.push({ code: 'SIGNATURE_INVALID', detail: `证书签名验证失败（证书被改或签名不匹配）` });
       }
     } catch (error) {
       problems.push({
         code: 'SIGNATURE_INVALID',
-        detail: KernelTexts.get('executionCertificate.verifyCertificateSignature.detail.3', { arg0: String(ErrorMessage.of(error)) }),
+        detail: `证书验签异常：${String(ErrorMessage.of(error))}`,
       });
     }
   }

@@ -1,7 +1,6 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { CancellationClassifier } from '../util/cancellationClassifier.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import { ToolGate, MUTATING_TOOLS } from './toolGate.ts';
 import { ToolTargets } from './toolTargets.ts';
 import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
@@ -643,7 +642,7 @@ export class StepToolExecutor {
     }
     if (auth.denialCode !== undefined) {
       const code = auth.denialCode;
-      const text = KernelTexts.get('authorization.deny.text.1', { arg0: code });
+      const text = `单次授权校验失败（${code}）：该授权已使用、已过期或与本次请求不匹配，执行已拒绝（AAT 单次授权）。`;
       return this.pairing.reject(call, text, 'tool.authorization.denied');
     }
     // P0 CTA：门禁通过后、执行前做污点检查；enforce 档无 step-up 回执即拒（配对照补）。

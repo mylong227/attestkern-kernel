@@ -20,7 +20,6 @@ import { WorkflowIsolatedRun } from '../../../autonomy/workflowIsolatedRun.ts';
 import type { SubagentPortsShape } from '../../../../contracts/ports/subagent/subagentPortsShape.ts';
 import { ToolOutputLeak } from '../../../core/loop/toolOutputLeak.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 import { HarnessTexts } from '../../../util/harnessTexts.ts';
 import { log } from '../../../util/logger.ts';
 
@@ -135,18 +134,18 @@ export class RunWorkflowTool {
     const resumeArg = call.arguments['resume'];
     const spec = call.arguments['spec'];
     if (resumeArg !== undefined && typeof resumeArg !== 'string') {
-      return { callId: call.id, ok: false, error: KernelTexts.get('runWorkflowTool.handle.error.1') };
+      return { callId: call.id, ok: false, error: `resume 必须是字符串（上次结果的 runId）` };
     }
     if (resumeArg === undefined && !this.isWorkflowSpec(spec)) {
-      return { callId: call.id, ok: false, error: KernelTexts.get('runWorkflowTool.handle.error.2') };
+      return { callId: call.id, ok: false, error: `缺少工作流定义: spec.steps（数组）` };
     }
     const def = this.isWorkflowSpec(spec) ? (spec as WorkflowDef) : undefined;
     if (def !== undefined && def.steps.length === 0) {
-      return { callId: call.id, ok: false, error: KernelTexts.get('runWorkflowTool.handle.error.3') };
+      return { callId: call.id, ok: false, error: `工作流至少需包含一个步骤` };
     }
     const isolate = call.arguments['isolate'] === true;
     if (isolate && resumeArg !== undefined) {
-      return { callId: call.id, ok: false, error: KernelTexts.get('runWorkflowTool.handle.error.4') };
+      return { callId: call.id, ok: false, error: `isolate 与 resume 不能同时使用` };
     }
     // M110 resume 续跑档 CFI 闭合（review-r17 P2-1 盲区收口）：存档 prompts 不在本次实参
     // ⇒ 执行器级 CFI 无从提取——此处从存档预读逐条 × 当前会话窗口重查，先于任何子会话。
@@ -216,29 +215,29 @@ export class RunWorkflowTool {
    * @returns 首行总体状态 + 运行 id/续跑提示 + 每步骤一行（按终态带标签）。
    */
   private render(result: WorkflowResult): string {
-    const head = result.ok ? KernelTexts.get('runWorkflowTool.head.text.1') : KernelTexts.get('runWorkflowTool.head.text.2');
+    const head = result.ok ? `工作流全部完成` : `工作流存在失败步骤`;
     const resumedNote =
       result.resumed.length > 0
-        ? KernelTexts.get('runWorkflowTool.resumedNote.text.1', { arg0: String(result.resumed.length), arg1: String(result.resumed.join(KernelTexts.get('common.separator.ideographicComma'))) })
+        ? `｜续跑复用 ${String(result.resumed.length)} 步：${String(result.resumed.join(`、`))}`
         : '';
     const tailHint = result.ok
       ? ''
-      : KernelTexts.get('runWorkflowTool.tailHint.text.1', { arg0: String(result.runId) });
+      : `\n\n可续跑：run_workflow({ resume: "${String(result.runId)}" })（已完成的步骤复用产出，其余重跑）`;
     const lines = result.steps.map((step) => {
       // 同 `SubagentTool.render`（2026-10-01 审计对齐）：截断/熔断不是成功，必须显式标注，
       // 否则模型（与调用方）会把兜底摘要读成该步的真实结论。
       const status =
         step.truncated === true
-          ? KernelTexts.get('runWorkflowTool.status.text.1')
+          ? ` ⚠️ 未完成：达步数上限（结论可能不完整）`
           : step.aborted === true
-            ? KernelTexts.get('runWorkflowTool.status.text.2')
+            ? ` ⚠️ 未完成：被失控熔断/取消`
             : '';
       const label = WorkflowStepStatuses.labelOf(step.status);
       if (step.status === 'done') {
         return `[${step.id}] ${label}${status} ${step.output ?? ''}`;
       }
-      return KernelTexts.get('runWorkflowTool.lines.result.1_2', { arg0: String(step.id), arg1: String(label), arg2: String(step.error ?? KernelTexts.get('runWorkflowTool.lines.result.1')) });
+      return `[${String(step.id)}] ${String(label)}｜${String(step.error ?? `失败`)}`;
     });
-    return KernelTexts.get('runWorkflowTool.render.result.1', { arg0: String(head), arg1: String(result.runId), arg2: String(resumedNote), arg3: String(lines.join('\n')), arg4: String(tailHint) });
+    return `${String(head)}（runId: ${String(result.runId)}${String(resumedNote)}）\n${String(lines.join('\n'))}${String(tailHint)}`;
   }
 }

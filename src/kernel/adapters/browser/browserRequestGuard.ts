@@ -28,7 +28,6 @@
 import { log } from '../../util/logger.ts';
 import type { CdpClient } from './cdpClient.ts';
 import type { BrowserNavigationGuard } from './browserNavigationGuard.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** `Fetch.requestPaused` 事件参数（只取本类需要的字段）。 */
 interface FetchRequestPaused {
@@ -87,7 +86,7 @@ export class BrowserRequestGuard {
       detach();
       log.warn('browser.fetch_guard_unavailable', {
         error: error instanceof Error ? error.message : String(error),
-        hint: KernelTexts.get('browserRequestGuard.attachCdp.hint.1'),
+        hint: `浏览器不支持 CDP Fetch 域：页面内请求未被拦截，仅导航层守卫生效`,
       });
       return false;
     }
@@ -102,7 +101,7 @@ export class BrowserRequestGuard {
   public async attachPlaywright(page: PlaywrightRouteCapablePage): Promise<boolean> {
     if (page.route === undefined) {
       log.warn('browser.route_guard_unavailable', {
-        hint: KernelTexts.get('browserRequestGuard.attachPlaywright.hint.1'),
+        hint: `Playwright 页面不支持 route()：页面内请求未被拦截，仅导航层守卫生效`,
       });
       return false;
     }
@@ -132,7 +131,7 @@ export class BrowserRequestGuard {
       reason = await this.navigation.denyReasonForRequest(url);
     } catch (error) {
       // 判定自身异常一律按拒绝处理（fail-closed）：DNS 故障不能变成「放行」。
-      reason = KernelTexts.get('browserRequestGuard.verdictOf.text.1', { arg0: String(error instanceof Error ? error.message : String(error)) });
+      reason = `请求守卫判定异常（fail-closed）：${String(error instanceof Error ? error.message : String(error))}`;
     }
     if (this.verdicts.size >= BrowserRequestGuard.MAX_CACHED_URLS) this.verdicts.clear();
     this.verdicts.set(url, reason);
@@ -160,7 +159,7 @@ export class BrowserRequestGuard {
     try {
       reason = await this.verdictOf(url);
     } catch (error) {
-      reason = KernelTexts.get('browserRequestGuard.handleCdpPaused.text.1', { arg0: String(error instanceof Error ? error.message : String(error)) });
+      reason = `请求守卫判定异常（fail-closed）：${String(error instanceof Error ? error.message : String(error))}`;
     }
     try {
       if (reason !== undefined) {

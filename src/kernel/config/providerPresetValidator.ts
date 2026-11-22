@@ -1,7 +1,6 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { FileConfig } from './configFile.ts';
 import { providerPresets } from './providerPresets.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * `providerPresets` 配置段严格校验（fail-closed，2026-09-22 第二轮）。
@@ -28,7 +27,7 @@ export class ProviderPresetValidator {
       return undefined;
     }
     if (!Array.isArray(raw)) {
-      return KernelTexts.get('providerPresetValidator.validate.result.1');
+      return `providerPresets 应为数组（厂商预设列表；按 id 整体替换内建目录，新 id 追加）`;
     }
     try {
       // 复用运行时求解器做逐条校验（非法条目一律抛错，不静默丢弃——静默丢弃会让 UI/CLI 少一家厂商而无提示）。

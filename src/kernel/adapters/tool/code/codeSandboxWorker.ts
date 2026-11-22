@@ -26,7 +26,6 @@
  * 这正是「沙箱是资源边界，不是能力边界」的既有定位。
  */
 import { parentPort, workerData, type MessagePort } from 'node:worker_threads';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 沙箱 → 宿主的消息（与 `CodeInterpreter` 的 `SandboxMessage` 对称）。 */
 type SandboxToHost =
@@ -68,7 +67,7 @@ export class CodeSandboxWorker {
 
   /** 截断标记（保留在尾部，便于模型知道「还有内容没显示」）。 */
   private static truncated(): string {
-    return KernelTexts.get('codeSandboxWorker.text.1');
+    return `\n…[输出已截断]`;
   }
 
   private constructor() {}
@@ -91,7 +90,7 @@ export class CodeSandboxWorker {
     const appendLog = (value: unknown): void => {
       const raw = CodeSandboxWorker.textOf(value);
       const line = raw.length > CodeSandboxWorker.MAX_LINE_CHARS
-        ? `${raw.slice(0, CodeSandboxWorker.MAX_LINE_CHARS)}${KernelTexts.get('codeSandboxWorker.text.2')}`
+        ? `${raw.slice(0, CodeSandboxWorker.MAX_LINE_CHARS)}${`…[单行截断]`}`
         : raw;
       logs.push(line);
       logChars += line.length;
@@ -130,7 +129,7 @@ export class CodeSandboxWorker {
       if (reply.ok) {
         waiter.resolve(reply.output ?? '');
       } else {
-        waiter.reject(new Error(reply.error ?? KernelTexts.get('codeSandboxWorker.text.3')));
+        waiter.reject(new Error(reply.error ?? `工具调用失败`));
       }
     });
 

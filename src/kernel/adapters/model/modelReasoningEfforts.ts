@@ -27,7 +27,6 @@
  */
 
 import type { ReasoningEffort } from '../../../contracts/ports/model/reasoningEffort.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 推理档位（统一来源见 contracts/ports/model/reasoningEffort.ts）。 */
 export type ReasoningLevel = ReasoningEffort;
@@ -143,9 +142,9 @@ export class ModelReasoningEfforts {
     ];
     if (budget === undefined) {
       throw new Error(
-        KernelTexts.get('modelReasoningEfforts.anthropicBudget.error.1', { arg0: String(JSON.stringify(effort)) }) +
-          KernelTexts.get('modelReasoningEfforts.anthropicBudget.error.2', { arg0: String(Object.keys(ModelReasoningEfforts.ANTHROPIC_BUDGETS).join(' | ')) }) +
-          KernelTexts.get('modelReasoningEfforts.anthropicBudget.error.3'),
+        `Anthropic 无法把 reasoningEffort=${String(JSON.stringify(effort))} 映射成思考预算；` +
+          `可接受取值：none | ${String(Object.keys(ModelReasoningEfforts.ANTHROPIC_BUDGETS).join(' | '))}` +
+          `（Anthropic 必须换算成具体 token 预算，猜一个数字等于静默降级）`,
       );
     }
     return budget;

@@ -10,7 +10,6 @@ import { SessionSummaryBuilder } from '../../util/sessionSummaryBuilder.ts';
 import { SessionSummarySidecar } from '../../util/sessionSummarySidecar.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { SessionAttachmentSpiller } from './sessionAttachmentSpiller.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** JSONL 文件存储适配器：每个会话一个 .jsonl 文件（可观测、可回放）。 */
 export class JsonlStorage implements StoragePort {
@@ -154,13 +153,13 @@ export class JsonlStorage implements StoragePort {
     const known = this.written.get(sessionId);
     if (known === undefined || known.count !== fromCount) {
       throw new Error(
-        KernelTexts.get('jsonlStorage.append.error.1', { arg0: String(known?.count), arg1: String(fromCount) }),
+        `jsonl 追加前置校验失败：本实例未记录该会话的上次写入（known=${String(known?.count)}，声明=${String(fromCount)}）`,
       );
     }
     const size = await this.sizeOf(file);
     if (size !== known.bytes) {
       throw new Error(
-        KernelTexts.get('jsonlStorage.append.error.2', { arg0: String(size), arg1: String(known.bytes) }),
+        `jsonl 追加前置校验失败：文件字节数已被外部改变（磁盘=${String(size)}，记录=${String(known.bytes)}）`,
       );
     }
     const tail = events.slice(fromCount);
@@ -179,14 +178,14 @@ export class JsonlStorage implements StoragePort {
       const before = (await handle.stat()).size;
       if (before !== known.bytes) {
         throw new Error(
-          KernelTexts.get('jsonlStorage.append.error.3', { arg0: String(before), arg1: String(known.bytes) }),
+          `jsonl 追加前置校验失败：文件字节数已被外部改变（磁盘=${String(before)}，记录=${String(known.bytes)}）`,
         );
       }
       await handle.write(text, null, 'utf8');
       const after = (await handle.stat()).size;
       if (after !== before + bytes) {
         throw new Error(
-          KernelTexts.get('jsonlStorage.append.error.4', { arg0: String(before + bytes), arg1: String(after) }),
+          `jsonl 追加写入异常：写入后字节数不符（期望 ${String(before + bytes)}，实际 ${String(after)}）`,
         );
       }
     } finally {

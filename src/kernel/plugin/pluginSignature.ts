@@ -1,7 +1,6 @@
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { PluginManifest } from './manifest.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 带可选 Ed25519 签名字段插件清单（清单来自外部 JSON，类型上允许额外字段）。 */
 type SignedPluginManifest = PluginManifest & {
@@ -34,12 +33,12 @@ export class PluginSignature {
     }
     const publicKey = signed.publisherPublicKey;
     if (typeof publicKey !== 'string' || publicKey.trim() === '') {
-      return { ok: false, reason: KernelTexts.get('pluginSignature.verify.reason.1') };
+      return { ok: false, reason: `清单带 Ed25519 签名但缺少 publisherPublicKey` };
     }
     const canonical = CanonicalManifest.of(signed as unknown as Record<string, unknown>);
     return Ed25519PublicKey.verify(canonical, signature, publicKey)
       ? { ok: true }
-      : { ok: false, reason: KernelTexts.get('pluginSignature.verify.reason.2') };
+      : { ok: false, reason: `Ed25519 签名校验失败（清单可能被篡改）` };
   }
 
   /**
@@ -51,7 +50,7 @@ export class PluginSignature {
   public static assert(manifest: PluginManifest): void {
     const result = PluginSignature.verify(manifest);
     if (!result.ok) {
-      throw new Error(KernelTexts.get('pluginSignature.assert.error.1', { arg0: String(manifest.name), arg1: String(result.reason) }));
+      throw new Error(`插件 "${String(manifest.name)}" 验签失败：${String(result.reason)}`);
     }
   }
 

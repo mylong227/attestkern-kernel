@@ -23,7 +23,6 @@ import type {
   CoverageSnapshot,
   RewardVerdict,
 } from './rewardCoverageMeter.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 工况桶键派生（缺省 {@link BucketedCoverageMeter.sourceBucket}）。 */
 export type CoverageBucketKey = (candidate: unknown) => string;
@@ -217,7 +216,7 @@ export class BucketedCoverageReport implements CoverageReportSurface {
   /** 诚实表述：点名最差桶 + 沿用既有降级措辞（诚实口径只有一处实现）。 */
   public get honestNote(): string {
     const base = (this.worst ?? this.global).honestNote;
-    return this.worstBucket === undefined ? base : KernelTexts.get('bucketedCoverageMeter.honestNote.result.1', { arg0: String(this.worstBucket), arg1: String(base) });
+    return this.worstBucket === undefined ? base : `最差工况桶 ${String(this.worstBucket)}：${String(base)}`;
   }
 
   /** 逐桶覆盖率明细（闸与观测的共用形状）。 */

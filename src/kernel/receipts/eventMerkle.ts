@@ -17,7 +17,6 @@ import { createHash } from 'node:crypto';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { MerkleInclusionProof } from '../../contracts/ports/receipts/executionCertificate.ts';
 import { Jcs } from './jcs.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 事件 Merkle 树（纯静态领域类：建树/证明/验证的全仓唯一实现）。 */
 export class EventMerkle {
@@ -89,7 +88,7 @@ export class EventMerkle {
    */
   public static proveEvent(events: readonly SessionEvent[], index: number): MerkleInclusionProof {
     if (!Number.isInteger(index) || index < 0 || index >= events.length) {
-      throw new RangeError(KernelTexts.get('eventMerkle.proveEvent.error.1', { arg0: String(index), arg1: String(events.length) }));
+      throw new RangeError(`事件下标越界：${String(index)}（共 ${String(events.length)} 条）`);
     }
     const leaves = events.map((event) => EventMerkle.leafHash(event));
     return EventMerkle.proveLeaf(leaves, index);
@@ -103,7 +102,7 @@ export class EventMerkle {
    */
   public static proveLeaf(leaves: readonly string[], index: number): MerkleInclusionProof {
     if (!Number.isInteger(index) || index < 0 || index >= leaves.length) {
-      throw new RangeError(KernelTexts.get('eventMerkle.proveLeaf.error.1', { arg0: String(index), arg1: String(leaves.length) }));
+      throw new RangeError(`叶子下标越界：${String(index)}（共 ${String(leaves.length)} 条）`);
     }
     const siblings: string[] = [];
     let level = [...leaves];

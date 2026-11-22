@@ -5,7 +5,6 @@ import type { PermissionGate } from './permissionGate.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
 import { log } from '../util/logger.ts';
 import { PluginServiceContainer } from './pluginServiceContainer.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -55,7 +54,7 @@ export class PluginManager {
    */
   public async register(plugin: Plugin): Promise<void> {
     if (this.plugins.has(plugin.meta.name)) {
-      throw new Error(KernelTexts.get('pluginManager.register.error.1', { arg0: String(plugin.meta.name) }));
+      throw new Error(`插件重复注册: ${String(plugin.meta.name)}`);
     }
     this.gate?.assertAllowed(plugin.meta.name, plugin.meta.permissions);
     this.plugins.set(plugin.meta.name, plugin);
@@ -222,17 +221,17 @@ export class PluginManager {
       registerRpc: (method, handler) => {
         if (!(plugin.meta.permissions ?? []).includes('rpc.register')) {
           throw new Error(
-            KernelTexts.get('pluginManager.createContext.error.1', { arg0: String(plugin.meta.name), arg1: String(method) }),
+            `插件 "${String(plugin.meta.name)}" 调用了 registerRpc("${String(method)}") 但未声明 'rpc.register' 权限`,
           );
         }
         const reserved = this.reservedRpcProvider?.();
         if (reserved?.has(method) === true) {
-          throw new Error(KernelTexts.get('pluginManager.createContext.error.2', { arg0: String(plugin.meta.name), arg1: String(method) }));
+          throw new Error(`插件 "${String(plugin.meta.name)}" 的 RPC 方法 "${String(method)}" 与宿主内置方法冲突`);
         }
         const existing = this.pluginRpc.get(method);
         if (existing !== undefined) {
           throw new Error(
-            KernelTexts.get('pluginManager.createContext.error.3', { arg0: String(plugin.meta.name), arg1: String(method), arg2: String(existing.plugin) }),
+            `插件 "${String(plugin.meta.name)}" 的 RPC 方法 "${String(method)}" 已被插件 "${String(existing.plugin)}" 注册`,
           );
         }
         this.pluginRpc.set(method, { plugin: plugin.meta.name, handler });

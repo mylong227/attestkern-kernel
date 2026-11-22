@@ -31,7 +31,6 @@ import type {
   WorkflowStep,
   WorkflowTemplate,
 } from '../capability/schemas/workflowTemplateSchema.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 蒸馏出的工作流模板候选（进 L1 注册表前的形状）。 */
 export interface WorkflowTemplateCandidate {
@@ -182,7 +181,7 @@ export class SuccessPatternDistiller {
     }));
     return {
       name: `wf-${SuccessPatternDistiller.shortHash(signature)}`,
-      description: KernelTexts.get('successPatternDistiller.templateOf.description.1', { arg0: String(frequency), arg1: String(signature) }),
+      description: `由 ${String(frequency)} 次生产成功组合蒸馏的工作流模板（${String(signature)}）`,
       inputs: [combination[0] ?? 'input'],
       steps,
     };

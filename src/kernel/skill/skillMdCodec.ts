@@ -1,6 +1,5 @@
 import { createRequire } from 'node:module';
 import type { SkillEntry } from './skill.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 可选 YAML 解析器的最小结构（避免把可选依赖的类型带进构建硬依赖）。 */
 type YamlParse = (input: string) => unknown;
@@ -29,11 +28,11 @@ export class SkillMdCodec {
     const viaMatter = SkillMdCodec.fromMatter(normalized, fallbackName, trust);
     if (viaMatter !== undefined) return viaMatter;
     if (!normalized.startsWith('---')) {
-      throw new Error(KernelTexts.get('skillMdCodec.parse.error.1'));
+      throw new Error(`SKILL.md 缺少 frontmatter（首行必须是 ---）`);
     }
     const end = normalized.indexOf('\n---', 3);
     if (end < 0) {
-      throw new Error(KernelTexts.get('skillMdCodec.parse.error.2'));
+      throw new Error(`SKILL.md frontmatter 未闭合（缺少结束的 ---）`);
     }
     const header = normalized.slice(3, end).trim();
     const body = normalized
@@ -46,14 +45,14 @@ export class SkillMdCodec {
       if (trimmed === '' || trimmed.startsWith('#')) continue;
       const at = trimmed.indexOf(':');
       if (at <= 0) {
-        throw new Error(KernelTexts.get('skillMdCodec.parse.error.3', { arg0: String(trimmed) }));
+        throw new Error(`SKILL.md frontmatter 无法解析：${String(trimmed)}`);
       }
       fields.set(trimmed.slice(0, at).trim(), trimmed.slice(at + 1).trim());
     }
     const name = (fields.get('name') ?? fallbackName ?? '').trim();
     const description = (fields.get('description') ?? '').trim();
     if (name === '' || description === '' || body === '') {
-      throw new Error(KernelTexts.get('skillMdCodec.parse.error.4'));
+      throw new Error(`SKILL.md 需要非空 name/description 与正文 instructions`);
     }
     const tags = SkillMdCodec.tagsOf(fields.get('tags'));
     const resources = SkillMdCodec.tagsOf(fields.get('resources'));

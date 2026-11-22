@@ -5,7 +5,6 @@ import type {
 } from '../../../contracts/ports/runtime/sandbox.ts';
 import { dangerousCommands } from './dangerousCommands.ts';
 import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 单条危险命令规则。
@@ -137,7 +136,7 @@ export class CommandPolicy {
         label,
       )
     ) {
-      return KernelTexts.get('commandPolicy.guidanceFor.result.1');
+      return `；写文件/执行脚本请用 write_file/apply_patch 落盘后再执行，不要用解释器 -e/-c 变通`;
     }
     // 结构层命中的 label 是 `rm(recursive+force)`（不是字面 `rm -`），同一类「递归删除」提示
     // 也适用；这是 2026-11-08 审计 P2 新增结构层规则时补的分支，不改变既有文案。
@@ -146,7 +145,7 @@ export class CommandPolicy {
         label,
       )
     ) {
-      return KernelTexts.get('commandPolicy.guidanceFor.result.2');
+      return `；删除请用专用工具并明确目标，避免通配/递归删除`;
     }
     return '';
   }
@@ -160,6 +159,6 @@ export class CommandPolicy {
     if (this.guard.isInside(target)) {
       return { allowed: true };
     }
-    return { allowed: false, reason: KernelTexts.get('commandPolicy.checkPath.reason.1', { arg0: String(target) }), category: 'path' };
+    return { allowed: false, reason: `路径越界: ${String(target)}`, category: 'path' };
   }
 }

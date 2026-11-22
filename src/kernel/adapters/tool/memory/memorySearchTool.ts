@@ -14,7 +14,6 @@ import { log } from '../../../util/logger.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { RetrievalLimits } from '../../../util/retrievalLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** memory_search 默认返回片段数上限。 */
 const DEFAULT_LIMIT = 5;
@@ -65,7 +64,7 @@ export class MemorySearchTool {
   public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
     const query = String(call.arguments['query'] ?? '').trim();
     if (query === '') {
-      return { callId: call.id, ok: false, error: KernelTexts.get('memorySearchTool.handle.error.1') };
+      return { callId: call.id, ok: false, error: `query 不能为空` };
     }
     const limit = RetrievalLimits.clampK(call.arguments['limit'], DEFAULT_LIMIT);
     const session =

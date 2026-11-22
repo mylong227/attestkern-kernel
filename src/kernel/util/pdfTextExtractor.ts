@@ -1,6 +1,5 @@
 import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
-import { KernelTexts } from './kernelTexts.ts';
 
 /**
  * PDF 文本提取（ACT-03，2026-10-20）。
@@ -86,7 +85,7 @@ export class PdfTextExtractor {
       .replace(/\n{3,}/g, '\n\n')
       .trim();
     // 截断必须显式告知（2026-11-10 信息保全）：宁可多一行标记，不让调用方把截断当全文。
-    return truncated ? body + KernelTexts.get('pdfTextExtractor.extract.text.1') : body;
+    return truncated ? body + `\n\n…[PDF 文本超过提取上限，已截断；完整内容请查看原文件]` : body;
   }
 
   /**

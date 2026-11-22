@@ -9,7 +9,6 @@ import {
 } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 import type { LongHorizonFeature, LongHorizonProtocolOptions } from './longHorizonProtocol.ts';
 
 /** 功能清单文件名。 */
@@ -169,12 +168,12 @@ export class LongHorizonStateStore {
    */
   public defaultFeatures(): FeaturesFile {
     const promptSeeds = this.options.seedFeatures ?? [
-      KernelTexts.get('longHorizonProtocol.promptSeeds.text.1'),
+      `完成用户请求`,
     ];
     const seeds =
       promptSeeds.length > 0
         ? promptSeeds.slice(0, MAX_SEED_FEATURES)
-        : [KernelTexts.get('longHorizonProtocol.seeds.text.1')];
+        : [`完成用户请求`];
     const now = this.options.now?.() ?? Date.now();
     return {
       schemaVersion: SCHEMA_VERSION,
@@ -201,7 +200,7 @@ export class LongHorizonStateStore {
   public writeFeatures(data: FeaturesFile): void {
     const path = LongHorizonStateStore.taskPath(this.directory, this.valid, FEATURES_FILE);
     if (path === undefined) {
-      throw new Error(KernelTexts.get('longHorizonProtocol.writeFeatures.error.1'));
+      throw new Error(`features.json 路径越界（fail-closed）`);
     }
     AtomicFileWriter.writeSync(path, `${JSON.stringify(data, null, 2)}\n`);
   }
@@ -267,9 +266,7 @@ export class LongHorizonStateStore {
     } catch {
       return;
     }
-    const header = KernelTexts.get('longHorizonProtocol.header.text.1', {
-      arg0: String(this.slug),
-    });
+    const header = `# 进度日志：${String(this.slug)}（较早记录已裁剪）\n\n`;
     const cut = text.indexOf('\n## ', Math.floor(text.length / 2));
     const tail = cut < 0 ? text.slice(-Math.floor(text.length / 2)) : text.slice(cut + 1);
     const budget = Math.max(0, MAX_PROGRESS_BYTES - Buffer.byteLength(header, 'utf8'));

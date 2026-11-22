@@ -1,5 +1,5 @@
 
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';/** OAuth 端点安全守卫：https 强制、响应体上限、发现请求的有界等待。 */
+/** OAuth 端点安全守卫：https 强制、响应体上限、发现请求的有界等待。 */
 export class OAuthEndpointGuard {
   /** 发现/令牌响应的体积上限（1 MiB）：元数据是小型 JSON，超大响应一律拒绝。 */
   public static readonly MAX_RESPONSE_BYTES = 1_048_576;
@@ -25,7 +25,7 @@ export class OAuthEndpointGuard {
     try {
       url = new URL(rawUrl);
     } catch {
-      throw new Error(KernelTexts.get('oauthEndpointGuard.assertSecure.error.1', { arg0: String(label), arg1: String(rawUrl) }));
+      throw new Error(`${String(label)} 不是合法 URL: ${String(rawUrl)}`);
     }
     if (url.protocol === 'https:') {
       return;
@@ -34,7 +34,7 @@ export class OAuthEndpointGuard {
       return;
     }
     throw new Error(
-      KernelTexts.get('oauthEndpointGuard.assertSecure.error.2', { arg0: String(label), arg1: String(url.origin) }),
+      `${String(label)} 必须使用 https（凭据/授权码不得明文出网）: ${String(url.origin)}`,
     );
   }
 
@@ -48,7 +48,7 @@ export class OAuthEndpointGuard {
    */
   public static assertBodyWithinLimit(text: string, label: string): void {
     if (Buffer.byteLength(text, 'utf8') > OAuthEndpointGuard.MAX_RESPONSE_BYTES) {
-      throw new Error(KernelTexts.get('oauthEndpointGuard.assertBodyWithinLimit.error.1', { arg0: String(label), arg1: String(OAuthEndpointGuard.MAX_RESPONSE_BYTES) }));
+      throw new Error(`${String(label)} 响应体超过 ${String(OAuthEndpointGuard.MAX_RESPONSE_BYTES)} 字节上限`);
     }
   }
 

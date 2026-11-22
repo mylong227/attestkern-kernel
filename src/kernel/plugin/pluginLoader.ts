@@ -6,7 +6,6 @@ import type { PluginManifest } from './manifest.ts';
 import type { PluginManager } from './pluginManager.ts';
 import { RemotePlugin } from './worker/remotePlugin.ts';
 import { PluginRegistry } from './pluginRegistry.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * PluginLoader — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -26,7 +25,7 @@ export class PluginLoader {
       typeof plugin.apply !== 'function' ||
       typeof plugin.meta?.name !== 'string'
     ) {
-      throw new Error(KernelTexts.get('pluginLoader.importPlugin.error.1'));
+      throw new Error(`默认导出无效（需为 { meta, apply }）`);
     }
     return plugin;
   }
@@ -120,7 +119,7 @@ export class PluginLoader {
       // 白名单：相对 POSIX 路径段，仅安全字符集（含 `..` 段拒绝）——越界一律拒绝加载。
       if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*\/?[A-Za-z0-9._-]*$/u.test(entryFile) || entryFile.includes('..') || entryFile.includes('\\')) {
         throw new Error(
-          KernelTexts.get('pluginLoader.loadInstalledPlugins.error.2', { arg0: String(JSON.stringify(entryFile)) }),
+          `插件 entry 非法（含路径穿越、绝对路径、反斜杠或 shell 元字符）：${String(JSON.stringify(entryFile))}`,
         );
       }
       try {
@@ -131,7 +130,7 @@ export class PluginLoader {
         const trusted = manifest.source === 'bundled' || manifest.source === 'local';
         if (manifest.source === 'remote' && !remoteAllowed) {
           throw new Error(
-            KernelTexts.get('pluginLoader.loadInstalledPlugins.error.1'),
+            `远程插件默认不加载（需 Worker 进程隔离）；如确需加载请设 OMNI_ALLOW_REMOTE_PLUGINS=1`,
           );
         }
         const plugin: Plugin = trusted

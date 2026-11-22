@@ -4,7 +4,6 @@ import type { EnforcementMode } from '../../contracts/ports/security/enforcement
 import { EnforcementModeResolver } from './enforcementModeResolver.ts';
 import { ToolOutputLeak } from '../core/loop/toolOutputLeak.ts';
 import { Shape } from '../util/shapeGuard.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 默认策略文件名（`defaults/capflow-policy.json`；加载器为 `BuiltinDefaults`）。 */
 const DEFAULT_POLICY_FILE = 'capflow-policy';
@@ -101,7 +100,7 @@ export class CapFlowPolicy {
           );
     const checked = POLICY_SHAPE(raw);
     if (!checked) {
-      throw new Error(KernelTexts.get('capflowPolicy.constructor.error.1'));
+      throw new Error(`capflow 策略不合 Schema（version/source/action/sinks 形状或枚举非法）——fail-closed 拒绝宽松回落。`);
     }
     const doc = raw as {
       rules: readonly { source: SourceCapability; sinks: readonly string[]; action: CapFlowAction }[];
@@ -176,18 +175,14 @@ export class CapFlowPolicy {
         ...(requireApproval ? { requireApproval: true } : {}),
         ruleId,
         source: rule.source,
-        detail: KernelTexts.get('capflowPolicy.assess.hit', {
-          arg0: ruleId,
-          arg1: rule.source,
-          arg2: String(this.mode),
-        }),
+        detail: `来源能力 ${rule.source} 命中规则 ${ruleId}（模式 ${String(this.mode)}）：该工具属受限 sink，来源内容不可信。`,
       };
     }
     if (this.fallback === 'deny') {
       return {
         blocked: this.mode === 'enforce',
         ruleId: 'default',
-        detail: KernelTexts.get('capflowPolicy.assess.defaultDeny'),
+        detail: `默认策略拒绝（defaultAction=deny）：当前来源能力集命中受限面。`,
       };
     }
     return { blocked: false };
@@ -220,10 +215,7 @@ export class CapFlowPolicy {
     if (leaked === undefined) {
       return { blocked: false };
     }
-    const detail = KernelTexts.get('capflowPolicy.assessInstructionChannel.hit', {
-      arg0: String(this.mode),
-      arg1: leaked,
-    });
+    const detail = `指令信道完整性违规（模式 ${String(this.mode)}）：派生调用的指令信道文本携带本会话工具输出的 verbatim 片段「${leaked}…」——不可信数据被当作给下游代理的指令转发（boundary laundering）。请把数据改经 variables 数据信道传递，或由用户显式确认。`;
     return {
       blocked: this.mode === 'enforce',
       ruleId: 'cfi-instruction-channel',

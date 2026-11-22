@@ -1,5 +1,4 @@
 import type { Worker } from './worker.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -17,7 +16,7 @@ export class WorkerRegistry {
    */
   public register(worker: Worker): void {
     if (this.workers.has(worker.name)) {
-      throw new Error(KernelTexts.get('workerRegistry.register.error.1', { arg0: String(worker.name) }));
+      throw new Error(`worker 重复注册: ${String(worker.name)}`);
     }
     this.workers.set(worker.name, worker);
   }
@@ -31,7 +30,7 @@ export class WorkerRegistry {
   public get(name: string): Worker {
     const worker = this.workers.get(name);
     if (worker === undefined) {
-      throw new Error(KernelTexts.get('workerRegistry.get.error.1', { arg0: String(name) }));
+      throw new Error(`未知 worker: ${String(name)}`);
     }
     return worker;
   }

@@ -1,6 +1,5 @@
 import type { FileAttachment } from '../../contracts/ports/model/fileAttachment.ts';
 import type { ModelMessage } from '../../contracts/ports/model/modelMessage.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 图片附件预算（2026-10-19 引入，2026-10-21 从 `ContextAssembler` 拆出并改为按窗口自适应）。
@@ -82,17 +81,17 @@ export class ContextImageBudget {
       const names = imageFiles
         .map((file) => file.name)
         .filter((name) => name !== '')
-        .join(KernelTexts.get('common.separator.ideographicComma'));
+        .join(`、`);
       const { files: _droppedFiles, images: _droppedImages, ...rest } = message;
       const keptFileNote =
-        retainedFiles.length === 0 ? '' : KernelTexts.get('contextImageBudget.keptFileNote.text.1', { arg0: String(retainedFiles.length) });
+        retainedFiles.length === 0 ? '' : `；另有 ${String(retainedFiles.length)} 个文件附件完整保留`;
       messages[i] = {
         ...rest,
         ...(retainedFiles.length === 0 ? {} : { files: retainedFiles }),
         content:
-          KernelTexts.get('contextImageBudget.retainRecent.content.1', { arg0: String(message.content) }) +
-          KernelTexts.get('contextImageBudget.retainRecent.content.2', { arg0: String(names === '' ? '' : KernelTexts.get('contextImageBudget.retainRecent.text.1', { arg0: String(names) })) }) +
-          KernelTexts.get('contextImageBudget.retainRecent.content.1_2', { arg0: String(keptFileNote) }),
+          `${String(message.content)}\n（较早的图片附件已省略以节省上下文` +
+          `${String(names === '' ? '' : `：${String(names)}`)}；图片仍在工作区，需要时用 view_image 重新查看` +
+          `${String(keptFileNote)}）`,
       };
     }
   }

@@ -1,6 +1,5 @@
 import type { ModelResponseFormat } from '../../../contracts/ports/model/modelResponseFormat.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * 结构化输出的**上游线体映射**（单一实现，2026-10-11）。
@@ -110,7 +109,7 @@ export class ModelResponseFormats {
   private static assertOpenAiName(name: string): void {
     if (!OPENAI_FORMAT_NAME.test(name)) {
       throw new Error(
-        KernelTexts.get('modelResponseFormats.assertOpenAiName.error.1', { arg0: String(JSON.stringify(name)) }),
+        `结构化输出的 name 不合规: ${String(JSON.stringify(name))}（OpenAI 要求 ^[a-zA-Z0-9_-]{1,64}$）`,
       );
     }
   }

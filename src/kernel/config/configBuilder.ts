@@ -46,7 +46,6 @@ import { ConsoleUserResponder } from '../adapters/user/consoleUserResponder.ts';
 import { DefaultUserResponder } from '../adapters/user/defaultUserResponder.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** Spill 默认目录（#74：超大工具输出外溢，避免撑爆上下文）。 */
 const DEFAULT_SPILL_DIR = '.omniharness/spill';
@@ -160,7 +159,7 @@ export class ConfigBuilder {
     ];
     if (values.some((value) => !Number.isFinite(value) || value < 0)) {
       throw new ConfigError(
-        KernelTexts.get('configBuilder.routePriceOf.error.1', { arg0: String(JSON.stringify(normalized)) }),
+        `modelRouter 定价非法（input/output/cached 必须是有限非负数）：${String(JSON.stringify(normalized))}`,
       );
     }
     return normalized;
@@ -178,11 +177,11 @@ export class ConfigBuilder {
     const VALID_STRATEGIES: ReadonlySet<string> = new Set<string>(ROUTER_STRATEGIES);
     if (!VALID_STRATEGIES.has(cfg.strategy)) {
       throw new ConfigError(
-        KernelTexts.get('configBuilder.buildRouter.error.1', { arg0: String(cfg.strategy), arg1: String([...VALID_STRATEGIES].join(' | ')) }),
+        `modelRouter.strategy 取值 "${String(cfg.strategy)}" 非法，允许: ${String([...VALID_STRATEGIES].join(' | '))}`,
       );
     }
     if (cfg.entries.length === 0) {
-      throw new ConfigError(KernelTexts.get('configBuilder.buildRouter.error.2'));
+      throw new ConfigError(`modelRouter.entries 不能为空（fail-closed）`);
     }
     const entries: ModelRouterOptions['entries'] = cfg.entries.map((entry) => ({
       adapter: this.buildRouterAdapter(entry),
@@ -214,18 +213,18 @@ export class ConfigBuilder {
     const type = entry.adapter ?? 'mock';
     const spec = modelAdapterRegistry.get(type);
     if (spec === undefined) {
-      throw new ConfigError(KernelTexts.get('configBuilder.buildRouterAdapter.error.1', { arg0: String(type) }));
+      throw new ConfigError(`modelRouter 未知 adapter 类型 "${String(type)}"`);
     }
     if (spec.defaultsId === undefined) {
       return spec.create({ baseUrl: '', model: entry.model }); // mock：无端点、无凭据
     }
     const defaults = endpointDefaults.resolveAdapter(spec.defaultsId);
     if (defaults === undefined) {
-      throw new ConfigError(KernelTexts.get('configBuilder.buildRouterAdapter.error.2', { arg0: String(type) }));
+      throw new ConfigError(`modelRouter 的 adapter "${String(type)}" 未登记于 defaults/endpoints.json`);
     }
     if (defaults.requiresApiKey && defaults.apiKey === undefined) {
       throw new ConfigError(
-        KernelTexts.get('configBuilder.buildRouterAdapter.error.3', { arg0: String(type), arg1: String(defaults.apiKeyEnv ?? KernelTexts.get('configBuilder.buildRouterAdapter.text.1')) }),
+        `modelRouter ${String(type)} 条目需要环境变量 ${String(defaults.apiKeyEnv ?? `(未声明)`)}`,
       );
     }
     return spec.create({

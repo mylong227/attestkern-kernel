@@ -17,7 +17,6 @@
 import type { ActionReceipt } from '../../contracts/ports/receipts/actionReceipt.ts';
 import type { SignedAuditBundle } from '../../contracts/ports/receipts/auditBundle.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 事件行的摘要截断上限（时间线是索引不是全文；全文在 JSON 包里）。 */
 const SUMMARY_MAX_CHARS = 160;
@@ -40,7 +39,7 @@ export class AuditTimelineHtml {
       '<html lang="zh">',
       '<head>',
       '<meta charset="utf-8">',
-      `<title>${AuditTimelineHtml.escapeHtml(KernelTexts.get('auditTimeline.title', { arg0: bundle.exportedAt }))}</title>`,
+      `<title>${AuditTimelineHtml.escapeHtml(`OmniKernel 审计时间线 · 导出于 ${bundle.exportedAt}`)}</title>`,
       '<style>',
       'body{font-family:ui-monospace,Consolas,monospace;margin:2rem;color:#111;background:#fafafa;}',
       'h1{font-size:1.2rem;}h2{font-size:1rem;border-bottom:1px solid #ccc;padding-bottom:.3rem;margin-top:2rem;}',
@@ -52,13 +51,8 @@ export class AuditTimelineHtml {
       '</style>',
       '</head>',
       '<body>',
-      `<h1>${AuditTimelineHtml.escapeHtml(KernelTexts.get('auditTimeline.title', { arg0: bundle.exportedAt }))}</h1>`,
-      `<p class="meta">${AuditTimelineHtml.escapeHtml(KernelTexts.get('auditTimeline.meta', {
-        arg0: String(signed.signature.alg),
-        arg1: String(signed.signature.kid),
-        arg2: String(bundle.sessions.length),
-        arg3: String(bundle.receipts?.length ?? 0),
-      }))}</p>`,
+      `<h1>${AuditTimelineHtml.escapeHtml(`OmniKernel 审计时间线 · 导出于 ${bundle.exportedAt}`)}</h1>`,
+      `<p class="meta">${AuditTimelineHtml.escapeHtml(`包签名 alg=${String(signed.signature.alg)} kid=${String(signed.signature.kid)}；会话数=${String(bundle.sessions.length)}；回执条数=${String(bundle.receipts?.length ?? 0)}`)}</p>`,
       sessionBlocks,
       '</body>',
       '</html>',
@@ -77,7 +71,7 @@ export class AuditTimelineHtml {
     }
     const lines = events.map((event) => AuditTimelineHtml.eventLine(event, receiptBySeq.get(event.seq ?? -1)));
     return [
-      `<h2>${AuditTimelineHtml.escapeHtml(KernelTexts.get('auditTimeline.session', { arg0: sessionId }))}</h2>`,
+      `<h2>${AuditTimelineHtml.escapeHtml(`会话 ${sessionId}`)}</h2>`,
       ...lines,
     ].join('\n');
   }
@@ -90,11 +84,8 @@ export class AuditTimelineHtml {
         ? ''
         : ` <span class="receipt">${AuditTimelineHtml.escapeHtml(
             receipt.signature === null
-              ? KernelTexts.get('auditTimeline.receipt.unsigned', { arg0: String(receipt.payload.seq) })
-              : KernelTexts.get('auditTimeline.receipt.signed', {
-                  arg0: String(receipt.payload.seq),
-                  arg1: String(receipt.signature.alg),
-                }),
+              ? `[回执 seq=${String(receipt.payload.seq)} 未签名]`
+              : `[回执 seq=${String(receipt.payload.seq)} 已签名(${String(receipt.signature.alg)})]`,
           )}</span>`;
     return [
       `<div class="event" data-kind="${AuditTimelineHtml.escapeHtml(event.type)}">`,
@@ -129,7 +120,7 @@ export class AuditTimelineHtml {
     try {
       return AuditTimelineHtml.truncate(JSON.stringify(payload));
     } catch {
-      return AuditTimelineHtml.truncate(KernelTexts.get('auditTimeline.unserializable'));
+      return AuditTimelineHtml.truncate(`[不可序列化载荷]`);
     }
   }
 

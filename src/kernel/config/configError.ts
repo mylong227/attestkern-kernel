@@ -37,7 +37,6 @@ import { CapFlowConfigValidator } from './capflowConfigValidator.ts';
 import { ConfigKeyAliases } from './configKeyAliases.ts';
 import { McpAuthConfigValidator } from './mcpAuthConfigValidator.ts';
 import { TextBom } from '../util/textBom.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 普通对象判定（配置合并用）。 */
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
@@ -58,7 +57,7 @@ export class ConfigError extends OmniError {
   ]);
 
   public constructor(message: string) {
-    super(ErrorCode.CONFIG_ERROR, KernelTexts.get('configError.constructor.text.1', { arg0: String(message) }));
+    super(ErrorCode.CONFIG_ERROR, `配置错误: ${String(message)}`);
   }
 
   /**
@@ -72,25 +71,21 @@ export class ConfigError extends OmniError {
       return;
     }
     if (!Array.isArray(servers)) {
-      throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.1'));
+      throw new ConfigError(`mcpServers 应为数组`);
     }
     for (const [index, server] of servers.entries()) {
       if (typeof server !== 'object' || server === null) {
-        throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.2', { arg0: String(index) }));
+        throw new ConfigError(`mcpServers[${String(index)}] 需为对象`);
       }
       const record = server as Record<string, unknown>;
       if (typeof record.name !== 'string') {
-        throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.3', { arg0: String(index) }));
+        throw new ConfigError(`mcpServers[${String(index)}] 需含字符串 name`);
       }
       // M117 文件面补全：条目内未知键 fail-closed（顶层有 KNOWN_KEYS 拦截，条目内此前没有）。
       for (const key of Object.keys(record)) {
         if (!ConfigError.MCP_SERVER_KEYS.has(key)) {
           throw new ConfigError(
-            KernelTexts.get('configError.validateMcpServers.error.8', {
-              arg0: String(index),
-              arg1: String(key),
-              arg2: [...ConfigError.MCP_SERVER_KEYS].join(' / '),
-            }),
+            `mcpServers[${String(index)}] 含未知键 "${String(key)}"（允许：${[...ConfigError.MCP_SERVER_KEYS].join(' / ')}）——拼错的字段会被静默忽略，故 fail-closed`,
           );
         }
       }
@@ -102,10 +97,10 @@ export class ConfigError extends OmniError {
           Array.isArray(record.env) ||
           Object.values(record.env as Record<string, unknown>).some((value) => typeof value !== 'string'))
       ) {
-        throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.9', { arg0: String(index) }));
+        throw new ConfigError(`mcpServers[${String(index)}].env 必须是字符串键值对象`);
       }
       if (record.cwd !== undefined && (typeof record.cwd !== 'string' || record.cwd === '')) {
-        throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.10', { arg0: String(index) }));
+        throw new ConfigError(`mcpServers[${String(index)}].cwd 必须是非空字符串`);
       }
       // 二形态 fail-closed：stdio 给 command，远端给 http/https url；二者恰好其一。
       const hasCommand = typeof record.command === 'string';
@@ -113,20 +108,20 @@ export class ConfigError extends OmniError {
         typeof record.url === 'string' && /^https?:\/\//i.test(record.url) && record.url !== '';
       if (hasCommand === hasUrl) {
         throw new ConfigError(
-          KernelTexts.get('configError.validateMcpServers.error.4', { arg0: String(index), arg1: String(record.name) }) +
-            KernelTexts.get('configError.validateMcpServers.error.5'),
+          `mcpServers[${String(index)}]（${String(record.name)}）需二选一：本地进程给字符串 command，` +
+            `或远端服务器给 http/https 的 url（不可同时给、不可都不给）`,
         );
       }
       if (hasCommand && (record.headers !== undefined || record.auth !== undefined)) {
         throw new ConfigError(
-          KernelTexts.get('configError.validateMcpServers.error.6', { arg0: String(index), arg1: String(record.name) }),
+          `mcpServers[${String(index)}]（${String(record.name)}）的 headers/auth 仅适用于远端 url 形态`,
         );
       }
       // review-r20 P2-5：env/cwd 仅适用于 stdio command 形态——url 形态带这两键此前被
       // 静默忽略（正是 M117 自称堵掉的「声明-校验-接线」缺口在同一形态上的残留）。
       if (!hasCommand && (record.env !== undefined || record.cwd !== undefined)) {
         throw new ConfigError(
-          KernelTexts.get('configError.validateMcpServers.error.11', { arg0: String(index), arg1: String(record.name) }),
+          `mcpServers[${String(index)}]（${String(record.name)}）的 env/cwd 仅适用于本地 command 形态——远端 url 服务器没有子进程，写了也会被静默忽略，故 fail-closed`,
         );
       }
       if (record.headers !== undefined) {
@@ -138,7 +133,7 @@ export class ConfigError extends OmniError {
             (value) => typeof value !== 'string',
           )
         ) {
-          throw new ConfigError(KernelTexts.get('configError.validateMcpServers.error.7', { arg0: String(index) }));
+          throw new ConfigError(`mcpServers[${String(index)}].headers 必须是字符串键值对象`);
         }
       }
       if (record.auth !== undefined) {
@@ -164,7 +159,7 @@ export class ConfigError extends OmniError {
       !Array.isArray(workspaces) ||
       workspaces.some((w) => typeof w !== 'string' || w.trim() === '')
     ) {
-      throw new ConfigError(KernelTexts.get('configError.validateWorkspaces.error.1'));
+      throw new ConfigError(`workspaces 需为非空字符串数组`);
     }
   }
 
@@ -184,16 +179,16 @@ export class ConfigError extends OmniError {
       typeof (router as Record<string, unknown>).strategy !== 'string' ||
       !Array.isArray((router as Record<string, unknown>).entries)
     ) {
-      throw new ConfigError(KernelTexts.get('configError.validateModelRouter.error.1'));
+      throw new ConfigError(`modelRouter 需含字符串 strategy 与数组 entries`);
     }
     const roles = (router as Record<string, unknown>).roles;
     if (roles !== undefined) {
       if (typeof roles !== 'object' || roles === null || Array.isArray(roles)) {
-        throw new ConfigError(KernelTexts.get('configError.validateModelRouter.error.2'));
+        throw new ConfigError(`modelRouter.roles 必须是「角色 → 模型名」对象`);
       }
       for (const [role, model] of Object.entries(roles)) {
         if (typeof model !== 'string' || model === '') {
-          throw new ConfigError(KernelTexts.get('configError.validateModelRouter.error.3', { arg0: String(role) }));
+          throw new ConfigError(`modelRouter.roles["${String(role)}"] 必须是非空字符串`);
         }
       }
     }
@@ -215,11 +210,11 @@ export class ConfigError extends OmniError {
         providerKeys === null ||
         Array.isArray(providerKeys)
       ) {
-        throw new ConfigError(KernelTexts.get('configError.validateProviderKeys.error.1', { arg0: String(field) }));
+        throw new ConfigError(`${String(field)} 应为「厂商标识 → Key」对象`);
       }
       for (const [vendor, key] of Object.entries(providerKeys)) {
         if (typeof key !== 'string' || key.length === 0) {
-          throw new ConfigError(KernelTexts.get('configError.validateProviderKeys.error.2', { arg0: String(field), arg1: String(vendor) }));
+          throw new ConfigError(`${String(field)}["${String(vendor)}"] 应为非空字符串`);
         }
       }
     }
@@ -252,8 +247,8 @@ export class ConfigError extends OmniError {
       return;
     }
     throw new ConfigError(
-      KernelTexts.get('configError.validateSandboxEscalation.error.1', { arg0: String(elevated), arg1: String(base) }) +
-        KernelTexts.get('configError.validateSandboxEscalation.error.2'),
+      `elevatedSandbox "${String(elevated)}" 弱于基础沙箱 "${String(base)}"：提权后反而更宽松` +
+        `（fail-closed 拒绝；请把 elevatedSandbox 配成不弱于基础档，或直接删掉该键改用缺省不可提权）`,
     );
   }
 
@@ -307,7 +302,7 @@ export class ConfigError extends OmniError {
     const keys = ConfigError.knownConfigKeys();
     const head = keys.slice(0, LEGAL_KEY_HINT_LIMIT).join(' / ');
     const more = keys.length > LEGAL_KEY_HINT_LIMIT ? ' / …' : '';
-    return KernelTexts.get('configError.legalKeysHint.result.1', { arg0: String(head), arg1: String(more), arg2: String(keys.length) });
+    return `可用：${String(head)}${String(more)}（共 ${String(keys.length)} 项，机读完整清单：ConfigError.knownConfigKeys()）`;
   }
 
   /** did-you-mean 的编辑距离上界（≤2 覆盖单字符增删改 + 相邻换位；再远就是另一个词了）。 */
@@ -368,8 +363,8 @@ export class ConfigError extends OmniError {
         // M118 起再附 did-you-mean（编辑距离 ≤2 的最接近合法键——typo 一眼可修）。
         const suggestion = ConfigError.closestKnownKey(key);
         throw new ConfigError(
-          KernelTexts.get('configError.normalizeConfig.error.1', { arg0: String(rawKey), arg1: String(key), arg2: String(ConfigError.legalKeysHint()) }) +
-            (suggestion === undefined ? '' : KernelTexts.get('configError.didYouMean.result.1', { arg0: suggestion })),
+          `未知配置项 "${String(rawKey)}"（标准名 "${String(key)}" 不被支持）；${String(ConfigError.legalKeysHint())}` +
+            (suggestion === undefined ? '' : `（想写的是「${suggestion}」吗？）`),
         );
       }
       out[key] = value;
@@ -401,7 +396,7 @@ export class ConfigError extends OmniError {
     }
     if (!Array.isArray(list)) {
       throw new ConfigError(
-        KernelTexts.get('configError.normalizeSkillEntries.error.1', { arg0: String(source) }),
+        `${String(source)}: skills 必须是数组（每项含 name/description/instructions，可选 tags）`,
       );
     }
     const out: SkillEntry[] = [];
@@ -410,7 +405,7 @@ export class ConfigError extends OmniError {
       const entry = list[i];
       const where = `${source}: skills[${i}]`;
       if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
-        throw new ConfigError(KernelTexts.get('configError.normalizeSkillEntries.error.2', { arg0: String(where) }));
+        throw new ConfigError(`${String(where)} 必须是对象（含 name/description/instructions）`);
       }
       const obj = entry as Record<string, unknown>;
       const name = ConfigFieldGuard.requiredText(obj['name'], `${where}.name`);
@@ -420,10 +415,10 @@ export class ConfigError extends OmniError {
       const resources = ConfigFieldGuard.readTextArray(obj['resources'], `${where}.resources`);
       const exclusive = obj['exclusive'];
       if (exclusive !== undefined && typeof exclusive !== 'boolean') {
-        throw new ConfigError(KernelTexts.get('configError.normalizeSkillEntries.error.3', { arg0: String(where) }));
+        throw new ConfigError(`${String(where)}.exclusive 必须是布尔值`);
       }
       if (seen.has(name)) {
-        throw new ConfigError(KernelTexts.get('configError.normalizeSkillEntries.error.4', { arg0: String(source), arg1: String(name) }));
+        throw new ConfigError(`${String(source)}: 技能重名 "${String(name)}"（同一来源内不允许重复定义）`);
       }
       seen.add(name);
       out.push({
@@ -494,13 +489,13 @@ export class ConfigError extends OmniError {
   private static parseEnvNumber(envKey: string, value: string): number {
     if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/u.test(value)) {
       throw new ConfigError(
-        KernelTexts.get('configError.readEnvConfig.text.1', { arg0: envKey, arg1: value }),
+        `环境变量 ${envKey} 的值 "${value}" 不是合法的十进制数字（数值项只接受十进制字面量）`,
       );
     }
     const parsed = Number(value);
     if (!Number.isFinite(parsed)) {
       throw new ConfigError(
-        KernelTexts.get('configError.readEnvConfig.text.1', { arg0: envKey, arg1: value }),
+        `环境变量 ${envKey} 的值 "${value}" 不是合法的十进制数字（数值项只接受十进制字面量）`,
       );
     }
     return parsed;
@@ -580,7 +575,7 @@ export class ConfigError extends OmniError {
           patches?: Array<{ key: string; value: unknown }>;
         };
       } catch {
-        process.stderr.write(KernelTexts.get('configError.loadBundlePatchLayer.text.1', { arg0: String(file) }));
+        process.stderr.write(`[omniharness] 无法解析 bundle 补丁层: ${String(file)}（已跳过）\n`);
         continue;
       }
       for (const patch of data.patches ?? []) {
@@ -602,7 +597,7 @@ export class ConfigError extends OmniError {
         } catch (error) {
           const reason = ErrorMessage.of(error);
           process.stderr.write(
-            KernelTexts.get('configError.loadBundlePatchLayer.text.2', { arg0: String(patch.key), arg1: String(file), arg2: String(reason) }),
+            `[omniharness] bundle 补丁层忽略非法配置项: ${String(patch.key)}（来自 ${String(file)}）；原因：${String(reason)}\n`,
           );
         }
       }
@@ -837,11 +832,7 @@ export class ConfigFieldGuard {
       }
       if (typeof value !== 'string' || !allowed.includes(value)) {
         throw new ConfigError(
-          KernelTexts.get('configError.validateEnumFields.error.1', {
-            arg0: String(field),
-            arg1: String(value),
-            arg2: String(allowed.join(' | ')),
-          }),
+          `"${String(field)}" 取值 "${String(value)}" 非法，允许: ${String(allowed.join(' | '))}`,
         );
       }
     }
@@ -860,10 +851,7 @@ export class ConfigFieldGuard {
       }
       if (typeof value !== 'string') {
         throw new ConfigError(
-          KernelTexts.get('configError.validateStringFields.error.1', {
-            arg0: String(field),
-            arg1: String(typeof value),
-          }),
+          `"${String(field)}" 应为字符串，收到 ${String(typeof value)}`,
         );
       }
     }
@@ -888,15 +876,11 @@ export class ConfigFieldGuard {
         (allowZero ? value < 0 : value <= 0)
       ) {
         throw new ConfigError(
-          KernelTexts.get('configError.validateNumberFields.error.1', {
-            arg0: String(field),
-            arg1: String(
+          `"${String(field)}" 应为${String(
               allowZero
-                ? KernelTexts.get('configError.validateNumberFields.text.1')
-                : KernelTexts.get('configError.validateNumberFields.text.2'),
-            ),
-            arg2: String(value),
-          }),
+                ? `非负数（0 = 不限）`
+                : `正数`,
+            )}，收到 ${String(value)}`,
         );
       }
       // 2026-11-12 审计 P2（M53）：比例字段必须落在 (0,1]——costBudgetSoftRatio=5
@@ -904,7 +888,7 @@ export class ConfigFieldGuard {
       // 旋钮上的静默改值正是 fail-open 窗口）。
       if (field === 'costBudgetSoftRatio' && value > 1) {
         throw new ConfigError(
-          KernelTexts.get('configError.validateNumberFields.error.2', { arg0: String(value) }),
+          `costBudgetSoftRatio 必须落在 (0,1]，收到 ${String(value)}（>1 的值此前会被静默压回 0.8——钱安全旋钮不接受静默改值）`,
         );
       }
     }
@@ -923,10 +907,7 @@ export class ConfigFieldGuard {
       }
       if (typeof value !== 'boolean') {
         throw new ConfigError(
-          KernelTexts.get('configError.validateBooleanFields.error.1', {
-            arg0: String(field),
-            arg1: String(typeof value),
-          }),
+          `"${String(field)}" 应为布尔值，收到 ${String(typeof value)}`,
         );
       }
     }
@@ -942,7 +923,7 @@ export class ConfigFieldGuard {
   public static requiredText(value: unknown, where: string): string {
     if (typeof value !== 'string' || value.trim() === '') {
       throw new ConfigError(
-        KernelTexts.get('configError.requiredText.error.1', { arg0: String(where) }),
+        `${String(where)} 必须是非空字符串`,
       );
     }
     return value;
@@ -970,7 +951,7 @@ export class ConfigFieldGuard {
     if (value === undefined) return undefined;
     if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) {
       throw new ConfigError(
-        KernelTexts.get('configError.readTextArray.error.1', { arg0: String(where) }),
+        `${String(where)} 必须是字符串数组`,
       );
     }
     return value as readonly string[];

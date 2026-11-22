@@ -5,7 +5,6 @@ import { mcpStdioTransport, type McpStdioServerOptions } from './mcpStdioTranspo
 import type { McpConnectionHandle, McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 import { log } from '../../kernel/protocolsSupport.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * @beta
@@ -69,19 +68,19 @@ export class McpConnector implements McpConnectorPort {
   ): Promise<McpConnection> {
     if (!McpConnector.isAllowed(server.name)) {
       throw new Error(
-        KernelTexts.get('mcpConnector.connect.error.1', { arg0: String(server.name) }),
+        `MCP server "${String(server.name)}" 不在 OMNI_MCP_ALLOW 白名单内（SEC-04 fail-closed）`,
       );
     }
     if (server.url !== undefined) {
       throw new Error(
-        KernelTexts.get('mcpConnector.connect.error.2', { arg0: String(server.url) }) +
-          KernelTexts.get('mcpConnector.connect.error.3'),
+        `手写 MCP 连接器只支持本地 stdio 服务器；"server.url=${String(server.url)}" 需要官方 SDK 连接器` +
+          `（生产装配默认走 SDK，若见此报错说明被显式切回了手写实现）`,
       );
     }
     if (server.command === undefined) {
       throw new Error(
-        KernelTexts.get('mcpConnector.connect.error.4', { arg0: String(server.name) }) +
-          KernelTexts.get('mcpConnector.connect.error.5'),
+        `MCP 服务器 "${String(server.name)}" 既无 command 也无 url：请在配置里给出二选一` +
+          `（本地进程给 command，远端服务器给 http/https url）`,
       );
     }
     const options: McpConnectorOptions = {
@@ -106,7 +105,7 @@ export class McpConnector implements McpConnectorPort {
         client: opened.client,
         info: opened.info,
         close: () => {
-          opened.client.close(KernelTexts.get('mcpConnector.connect.text.1'));
+          opened.client.close(`MCP 连接已关闭`);
           handle.close();
         },
         // 2026-10-21：进程退出/传输失败时通知网关（此前只能等下一次调用超时才暴露）。
@@ -145,7 +144,7 @@ export class McpConnector implements McpConnectorPort {
       const info = await Promise.race([v2.initialize(), handle.failure]);
       return { client: v2, info };
     } catch (error) {
-      v2.close(KernelTexts.get('mcpConnector.handshake.text.1'));
+      v2.close(`MCP 2026-07-28 探测失败，回退 legacy`);
       log.info('mcp.protocol.fallback', {
         from: 'stateless-v2',
         to: 'legacy',

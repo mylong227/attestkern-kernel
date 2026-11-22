@@ -37,7 +37,6 @@ import { FileContentLedger } from './fileContentLedger.ts';
 import { FileReadLeaseHandle, type FileReadLease } from './fileReadLeaseHandle.ts';
 import { FileWriteLeaseHandle, type FileWriteLease } from './fileWriteLeaseHandle.ts';
 import { WorkspaceFilePath } from './workspaceFilePath.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 export type { FileReadLease } from './fileReadLeaseHandle.ts';
 export type { FileWriteLease } from './fileWriteLeaseHandle.ts';
@@ -241,7 +240,7 @@ export class WorkspaceFileCoordinator {
     signal?: AbortSignal,
   ): Promise<string> {
     if (signal?.aborted === true) {
-      throw new LockError('aborted', KernelTexts.get('workspaceFileCoordinator.readText.error.1'));
+      throw new LockError('aborted', `读取在开始前已被取消`);
     }
     // 2026-11-07 审计 P2：单飞键此前只有路径——第二个调用方带**更大** maxBytes 时会被
     // 第一个的「超限失败」连坐，带更小时又会共享未经其上限校验的结果。键里带上上限。
@@ -404,16 +403,16 @@ export class WorkspaceFileCoordinator {
     if (info.size > maxBytes) {
       throw new LockError(
         'unavailable',
-        KernelTexts.get('workspaceFileCoordinator.loadText.error.1', { arg0: String(WorkspaceFilePath.displayOf(this.root, absolutePath)), arg1: String(info.size) }) +
-          KernelTexts.get('workspaceFileCoordinator.loadText.error.2', { arg0: String(maxBytes) }),
+        `文件过大: ${String(WorkspaceFilePath.displayOf(this.root, absolutePath))} 共 ${String(info.size)} 字节，` +
+          `超过读取上限 ${String(maxBytes)} 字节`,
       );
     }
     const buffer = await readFile(absolutePath);
     if (buffer.byteLength > maxBytes) {
       throw new LockError(
         'unavailable',
-        KernelTexts.get('workspaceFileCoordinator.loadText.error.3', { arg0: String(WorkspaceFilePath.displayOf(this.root, absolutePath)), arg1: String(buffer.byteLength) }) +
-          KernelTexts.get('workspaceFileCoordinator.loadText.error.4', { arg0: String(maxBytes) }),
+        `文件过大: ${String(WorkspaceFilePath.displayOf(this.root, absolutePath))} 共 ${String(buffer.byteLength)} 字节，` +
+          `超过读取上限 ${String(maxBytes)} 字节`,
       );
     }
     return buffer.toString('utf8');
@@ -429,7 +428,7 @@ export class WorkspaceFileCoordinator {
     if (signal === undefined) return promise;
     return new Promise<T>((resolvePromise, reject) => {
       const onAbort = (): void => {
-        reject(new LockError('aborted', KernelTexts.get('workspaceFileCoordinator.onAbort.result.1')));
+        reject(new LockError('aborted', `等待读取时被取消`));
       };
       if (signal.aborted) {
         onAbort();
@@ -495,14 +494,14 @@ export class WorkspaceFileCoordinator {
       sliceMs: 3,
     });
     const acquired = await lock.acquire(signal).catch((error: unknown) => {
-      throw new LockError('unavailable', KernelTexts.get('workspaceFileCoordinator.acquired.error.1', { arg0: String(error) }));
+      throw new LockError('unavailable', `无法创建文件锁: ${String(error)}`);
     });
     if (!acquired) {
       const holder = lock.holder();
       const detail =
         holder === undefined
-          ? KernelTexts.get('workspaceFileCoordinator.detail.text.1')
-          : KernelTexts.get('workspaceFileCoordinator.detail.text.2', { arg0: String(holder.pid), arg1: String(holder.host), arg2: String(holder.token) });
+          ? `另一个会话/进程正在写入（持有者信息不可读）`
+          : `持有者 pid=${String(holder.pid)} host=${String(holder.host)} token=${String(holder.token)}`;
       log.warn('workspace.file.busy', {
         path: WorkspaceFilePath.displayOf(this.root, absolutePath),
         holderPid: holder?.pid,
@@ -510,9 +509,9 @@ export class WorkspaceFileCoordinator {
       });
       throw new LockError(
         'busy',
-        KernelTexts.get('workspaceFileCoordinator.acquireProcessLock.error.1', { arg0: String(WorkspaceFilePath.displayOf(this.root, absolutePath)), arg1: String(detail) }) +
-          KernelTexts.get('workspaceFileCoordinator.acquireProcessLock.error.2', { arg0: String(this.limits.processWaitMs) }) +
-          KernelTexts.get('workspaceFileCoordinator.acquireProcessLock.error.3'),
+        `文件 ${String(WorkspaceFilePath.displayOf(this.root, absolutePath))} 正被${String(detail)}` +
+          `（已等待 ${String(this.limits.processWaitMs)}ms）。` +
+          `本次未写入；请稍后重试（不要并行重发同一条写入）。`,
       );
     }
     return lock;
@@ -530,7 +529,7 @@ export class WorkspaceFileCoordinator {
           this.lockRootReady = undefined;
           throw new LockError(
             'unavailable',
-            KernelTexts.get('workspaceFileCoordinator.ensureLockRoot.error.1', { arg0: String(this.lockRoot), arg1: String(error) }),
+            `无法创建锁目录 ${String(this.lockRoot)}（文件写入需要跨进程互斥）: ${String(error)}`,
           );
         },
       );

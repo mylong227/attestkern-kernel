@@ -5,7 +5,6 @@ import type {
   StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -158,7 +157,7 @@ export class RetryingModel implements ModelPort {
    */
   private static assertNotAborted(signal?: AbortSignal): void {
     if (signal !== undefined && signal.aborted) {
-      const abort = new Error(KernelTexts.get('retryingModel.abort.text.1'));
+      const abort = new Error(`模型调用已被取消（重试前检查到 AbortSignal 已置位）`);
       abort.name = 'AbortError';
       throw abort;
     }

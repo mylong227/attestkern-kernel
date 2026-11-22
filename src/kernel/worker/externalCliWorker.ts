@@ -1,5 +1,4 @@
 import { CliWorker } from './cliWorker.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -37,16 +36,16 @@ export class ExternalCliWorker {
   public static parse(spec: string): ExternalCliWorkerSpec {
     const at = spec.indexOf('=');
     if (at <= 0) {
-      throw new Error(KernelTexts.get('externalCliWorker.parse.error.1', { arg0: spec }));
+      throw new Error(`--worker-external 需要 NAME=COMMAND 形式，收到：${spec}`);
     }
     const name = spec.slice(0, at).trim();
     if (!ExternalCliWorker.NAME_PATTERN.test(name)) {
-      throw new Error(KernelTexts.get('externalCliWorker.parse.error.2', { arg0: name }));
+      throw new Error(`--worker-external 名字只能含字母/数字/下划线/连字符：${name}`);
     }
     const tokens = ExternalCliWorker.tokenize(spec.slice(at + 1));
     const command = tokens[0];
     if (command === undefined || command === '') {
-      throw new Error(KernelTexts.get('externalCliWorker.parse.error.3', { arg0: spec }));
+      throw new Error(`--worker-external 的命令不能为空：${spec}`);
     }
     return { name, command, args: tokens.slice(1) };
   }
@@ -127,7 +126,7 @@ export class ExternalCliWorker {
       hasToken = true;
     }
     if (quote !== undefined) {
-      throw new Error(KernelTexts.get('externalCliWorker.tokenize.error.1', { arg0: input }));
+      throw new Error(`--worker-external 命令行的引号未闭合：${input}`);
     }
     if (hasToken) out.push(current);
     return out;

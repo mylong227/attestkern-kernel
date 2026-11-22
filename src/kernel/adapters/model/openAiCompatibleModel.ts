@@ -27,7 +27,6 @@ import { ModelResponseFormats } from './modelResponseFormats.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 // 空闲超时的库级默认与覆盖环境变量**单一来源**在 `modelRequestGuard`（四个适配器共用）：
 // 这里只做再导出，保持既有公开 API 不变（测试与下游按此名引用）。
@@ -95,21 +94,21 @@ export class OpenAiCompatibleModel implements ModelPort {
       // 响应头到达即算「有进展」：为紧随其后的响应体读取续期（非流式响应体通常紧接响应头）。
       guard?.touch();
       if (!response.ok) {
-        throw await ModelHttpErrors.from(response, KernelTexts.get('openAiCompatibleModel.generate.error.1'), request);
+        throw await ModelHttpErrors.from(response, `模型请求失败`, request);
       }
-      const payload = await ModelResponseShape.read(response, KernelTexts.get('openAiCompatibleModel.payload.text.1'));
+      const payload = await ModelResponseShape.read(response, `OpenAI 兼容`);
       const choices = ModelResponseShape.requireArrayField(
         payload.body,
         'choices',
-        KernelTexts.get('openAiCompatibleModel.choices.text.1'),
+        `OpenAI 兼容`,
         payload.text,
       );
       // 数组元素是对象还不够：`choices[0].message` 才是内容载体，缺失时旧实现会在这里
       // 抛裸 TypeError（`choice.message` 为 undefined 后继续取字段）。
-      ModelResponseShape.requireObjectField(choices[0], 'message', KernelTexts.get('openAiCompatibleModel.generate.text.1'), payload.text);
+      ModelResponseShape.requireObjectField(choices[0], 'message', `OpenAI 兼容`, payload.text);
       return this.parseOutput(payload.body as ChatCompletionResponse);
     } catch (err) {
-      throw this.stallAwareError(err, guard, KernelTexts.get('openAiCompatibleModel.generate.error.2'));
+      throw this.stallAwareError(err, guard, `模型请求`);
     } finally {
       guard?.dispose();
     }
@@ -127,7 +126,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     try {
       return await this.streamRequest(request, callbacks, guard);
     } catch (err) {
-      throw this.stallAwareError(err, guard, KernelTexts.get('openAiCompatibleModel.stream.error.1'));
+      throw this.stallAwareError(err, guard, `模型流式请求`);
     } finally {
       guard?.dispose();
     }
@@ -154,7 +153,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     const response = await fetch(this.endpoint(), init);
     guard?.touch();
     if (!response.ok) {
-      throw await ModelHttpErrors.from(response, KernelTexts.get('openAiCompatibleModel.streamRequest.error.1'), request);
+      throw await ModelHttpErrors.from(response, `模型流式请求失败`, request);
     }
     const streamBody = response.body;
     if (streamBody === null) {
@@ -182,7 +181,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     // 判据已收口到 `StreamCompleteness`（2026-11-07 审计 P0：五条通路共用同一 fail-closed 口径）。
     StreamCompleteness.assertComplete(
       { terminal: state.sawDone, finishReason: state.finishReason },
-      KernelTexts.get('openAiCompatibleModel.streamRequest.text.1'),
+      `OpenAI 兼容`,
     );
     const text = state.chunks.length > 0 ? state.chunks.join('') : undefined;
     const reasoning = state.reasoningChunks.length > 0 ? state.reasoningChunks.join('') : undefined;
@@ -403,7 +402,7 @@ export class OpenAiCompatibleModel implements ModelPort {
       if (image.url === undefined && image.data === undefined) {
         // 2026-10-21：附件水合失败（文件被清理/超限）会留下只有 path 的附件；拼
         // `base64,undefined` 会被端点 400 拒收，且错误离根因很远。显式降级为文本说明。
-        parts.push({ type: 'text', text: KernelTexts.get('openAiCompatibleModel.contentOf.text.1') });
+        parts.push({ type: 'text', text: `[图片不可用] 文件内容已不可读，请让用户重新附加。` });
         continue;
       }
       parts.push({
@@ -419,7 +418,7 @@ export class OpenAiCompatibleModel implements ModelPort {
       if (file.url === undefined && file.data === undefined) {
         parts.push({
           type: 'text',
-          text: KernelTexts.get('openAiCompatibleModel.contentOf.text.2', { arg0: String(file.name), arg1: String(file.mediaType) }),
+          text: `[附件不可用] ${String(file.name)}（${String(file.mediaType)}）：文件内容已不可读，请让用户重新附加。`,
         });
         continue;
       }
@@ -432,7 +431,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     }
     // 非图片文件无法作为视觉输入，注入文件名 + MIME 的文本说明保上下文完整。
     for (const file of textFiles) {
-      parts.push({ type: 'text', text: KernelTexts.get('openAiCompatibleModel.contentOf.text.3', { arg0: String(file.name), arg1: String(file.mediaType) }) });
+      parts.push({ type: 'text', text: `[附件] ${String(file.name)}（${String(file.mediaType)}）` });
     }
     return parts;
   }
@@ -523,7 +522,7 @@ export class OpenAiCompatibleModel implements ModelPort {
       state.sawDone = true;
       return;
     }
-    const json = SseFrames.parse(data, KernelTexts.get('openAiCompatibleModel.json.text.1')) as ChatCompletionChunk & {
+    const json = SseFrames.parse(data, `OpenAI 兼容`) as ChatCompletionChunk & {
       readonly error?: {
         readonly code?: string;
         readonly type?: string;
@@ -558,7 +557,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     // TypeError）。显式上抛结构化错误中断流。
     if (delta === undefined && typeof json.error === 'object' && json.error !== null) {
       throw ModelHttpErrors.streamError(
-        KernelTexts.get('openAiCompatibleModel.handleStreamEvent.error.1'),
+        `OpenAI 兼容端点`,
         json.error.code ?? json.error.type ?? 'unknown',
         json.error.message ?? '',
       );

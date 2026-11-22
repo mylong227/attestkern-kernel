@@ -6,7 +6,6 @@ import { AnthropicModel } from './anthropicModel.ts';
 import { ResponsesModel } from './responsesModel.ts';
 import { LlamaCppModel } from './llamaCppModel.ts';
 import { GeminiModel } from './geminiModel.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 构造一个模型适配器所需的配置（三种 OpenAI 系适配器共用同一形状）。 */
 export interface ModelAdapterConfig {
@@ -70,10 +69,10 @@ export class ModelAdapterRegistry {
     const map = new Map<string, ModelAdapterSpec>();
     for (const spec of specs) {
       if (spec.id.trim() === '') {
-        throw new Error(KernelTexts.get('modelAdapterRegistry.constructor.error.1'));
+        throw new Error(`模型适配器注册表存在空 id`);
       }
       if (map.has(spec.id)) {
-        throw new Error(KernelTexts.get('modelAdapterRegistry.constructor.error.2', { arg0: String(spec.id) }));
+        throw new Error(`模型适配器注册表存在重复 id：${String(spec.id)}`);
       }
       map.set(spec.id, spec);
     }

@@ -11,7 +11,6 @@ import { HarnessTexts } from '../util/harnessTexts.ts';
 export const DEFAULT_GOAL_MAX_ITERATIONS = 10;
 
 import type { GoalRunnerOptions } from '../../contracts/ports/autonomy/goalRunnerOptions.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 export type { GoalRunnerOptions } from '../../contracts/ports/autonomy/goalRunnerOptions.ts';
 
@@ -105,7 +104,7 @@ export class GoalRunner {
       iterations: this.maxIterations,
       sessionId: last.sessionId,
       finalText: last.finalText,
-      reason: KernelTexts.get('goalRunner.run.reason.1', { arg0: String(this.maxIterations) }),
+      reason: `已达最大迭代次数 ${String(this.maxIterations)} 仍未判定达成`,
     };
   }
 
@@ -159,7 +158,7 @@ export class GoalRunner {
     const check = await this.checker.check(goal, outcome.finalText ?? '', {
       mechanicallyVerified,
       ...(evidence.successfulTools.length > 0
-        ? { evidence: evidence.successfulTools.join(KernelTexts.get('common.separator.ideographicComma')) }
+        ? { evidence: evidence.successfulTools.join(`、`) }
         : {}),
     });
     return {
@@ -168,7 +167,7 @@ export class GoalRunner {
       iterations: iteration,
       sessionId: outcome.sessionId,
       finalText: outcome.finalText,
-      reason: check.achieved ? KernelTexts.get('goalRunner.check.reason.1') : KernelTexts.get('goalRunner.check.reason.2', { arg0: String(iteration) }),
+      reason: check.achieved ? `目标已达成` : `第 ${String(iteration)} 轮未达成`,
     };
   }
 

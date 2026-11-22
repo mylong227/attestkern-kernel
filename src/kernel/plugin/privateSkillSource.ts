@@ -37,7 +37,6 @@ import { log } from '../util/logger.ts';
 import { PluginBundler } from './pluginBundler.ts';
 import { BundleCodec } from './bundleCodec.ts';
 import type { BundleManifest } from './pluginBundler.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 私有源拒绝的**可机读拒因码**（§12.1-4）。 */
 export type SkillSourceDenialCode =
@@ -185,7 +184,7 @@ export class PrivateSkillSource {
     if (all.length > this.maxBundles) {
       this.observe('skill-source.refused', { code: 'count-limit', count: all.length });
       throw new Error(
-        KernelTexts.get('privateSkillSource.bundleFiles.error.1', { arg0: String(all.length), arg1: String(this.maxBundles) }),
+        `源目录包数超限（${String(all.length)} > ${String(this.maxBundles)}）：上限见 maxBundles`,
       );
     }
     return all;
@@ -258,15 +257,15 @@ export class PrivateSkillSource {
       if (size > this.maxBundleBytes) {
         return refuse(
           'size-limit',
-          KernelTexts.get('privateSkillSource.loadOrRefuse.result.1', { arg0: String(size), arg1: String(this.maxBundleBytes) }),
+          `包体积超限（${String(size)} > ${String(this.maxBundleBytes)} 字节）：上限见 maxBundleBytes`,
         );
       }
       const manifest = PrivateSkillSource.readManifest(path);
-      return manifest ?? refuse('manifest-missing', KernelTexts.get('privateSkillSource.loadOrRefuse.result.2'));
+      return manifest ?? refuse('manifest-missing', `包内缺 bundle.json 清单（不是合法 .ohb）`);
     } catch (err) {
       return refuse(
         'read-failed',
-        KernelTexts.get('privateSkillSource.loadOrRefuse.result.3', { arg0: String(ErrorMessage.of(err)) }),
+        `无法读取包清单（${String(ErrorMessage.of(err))}）`,
       );
     }
   }
@@ -296,7 +295,7 @@ export class PrivateSkillSource {
         accepted: false,
         tier: 'community',
         code: 'signature-invalid',
-        reason: KernelTexts.get('privateSkillSource.judgeSigned.reason.1'),
+        reason: `Ed25519 验签未通过（清单被改或签名不匹配）`,
       };
     }
     if (!this.trusted.has(PrivateSkillSource.normalizeKey(key))) {
@@ -306,7 +305,7 @@ export class PrivateSkillSource {
         accepted: false,
         tier: 'community',
         code: 'untrusted-publisher',
-        reason: KernelTexts.get('privateSkillSource.judgeSigned.reason.2', { arg0: String(key.slice(0, 32)) }),
+        reason: `签名有效但发布者不在信任根内（${String(key.slice(0, 32))}…）`,
       };
     }
     return { ...base, signatureKind, accepted: true, tier: 'verified' };
@@ -336,8 +335,8 @@ export class PrivateSkillSource {
         code: signatureKind === 'hmac' ? 'hmac-not-credential' : 'unsigned-strict',
         reason:
           signatureKind === 'hmac'
-            ? KernelTexts.get('privateSkillSource.judgeUnsigned.reason.1')
-            : KernelTexts.get('privateSkillSource.judgeUnsigned.reason.2'),
+            ? `严格档要求 Ed25519 签名：HMAC 是对称的（能验者即可伪造），不作为分发凭据`
+            : `严格档要求 Ed25519 签名：该包无签名`,
       };
     }
     // 宽松档也不提档：无签名永远是 community（把「能用」与「可信」混为一谈是分发系统最贵的谎）。

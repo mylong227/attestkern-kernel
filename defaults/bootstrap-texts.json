@@ -4,8 +4,6 @@
   "builtinDefaults.unreadable": "内建默认数据不可读：{file}（{reason}）",
   "builtinDefaults.invalidJson": "内建默认数据不是合法 JSON：{file}（{reason}）",
   "textCatalog.shapeMismatch": "内建文案数据形状不符：defaults/{name}.json（缺键/错型）。{hint}",
-  "kernelTexts.missingKey": "内核文案缺失：defaults/kernel-texts.json 未定义 {key}",
-  "kernelTexts.shapeHint": "应为 `模块.上下文.类别.序号` → 字符串的扁平表。",
   "harnessTexts.shapeHint": "请按 prompts / loopNudges / completion / planning / resume / checklist / agent / guardian / goal / memory / review / context / runtime / workflow / compaction / longHorizon / syntheticMessages / probe / evolution 十九段补齐。",
   "reportTexts.shapeHint": "请按 sandboxCapability / workspaceTrust / modelProbe 三段补齐。",
   "toolTexts.shapeMismatch": "内建工具文案形状不符：defaults/tool-texts.json（应为工具名 → 字符串）。",

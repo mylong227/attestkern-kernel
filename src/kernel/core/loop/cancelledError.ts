@@ -1,5 +1,4 @@
 import type { CancelReason } from '../../../contracts/ports/core/cancelReason.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** 取消原因分类（契约唯一声明见 `src/contracts/ports/core/cancelReason.ts`；此处为原路径再导出，调用点零改动）。 */
 export type { CancelReason } from '../../../contracts/ports/core/cancelReason.ts';
@@ -10,7 +9,7 @@ export class CancelledError extends Error {
   public readonly reason: CancelReason;
   public constructor(reason: CancelReason) {
     super(
-      reason === 'user' ? KernelTexts.get('cancelledError.constructor.text.1') : KernelTexts.get('cancelledError.constructor.text.2', { arg0: String(CancelledError.describeReason(reason)) }),
+      reason === 'user' ? `已取消（用户中断）` : `已取消: ${String(CancelledError.describeReason(reason))}`,
     );
     this.name = 'CancelledError';
     this.reason = reason;

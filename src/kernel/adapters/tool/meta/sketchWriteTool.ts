@@ -11,7 +11,6 @@ import type {
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelTexts } from '../../../util/kernelTexts.ts';
 
 /** 草图目录（相对工作区，与 `.omniharness/sessions` 同约定）。 */
 const SKETCH_DIR = '.omniharness/sketches';
@@ -80,19 +79,19 @@ export class SketchWriteTool {
       return {
         callId: call.id,
         ok: false,
-        error: KernelTexts.get('sketchWriteTool.handle.error.1', { arg0: String(format), arg1: String(Object.keys(FORMAT_EXTENSIONS).join(' / ')) }),
+        error: `不支持的草图格式: ${String(format)}（可用：${String(Object.keys(FORMAT_EXTENSIONS).join(' / '))}）`,
       };
     }
     if (name === '') {
-      return { callId: call.id, ok: false, error: KernelTexts.get('sketchWriteTool.handle.error.2') };
+      return { callId: call.id, ok: false, error: `name 不能为空` };
     }
     if (content.trim() === '') {
-      return { callId: call.id, ok: false, error: KernelTexts.get('sketchWriteTool.handle.error.3') };
+      return { callId: call.id, ok: false, error: `content 不能为空（不写空草图）` };
     }
     const relative = join(SKETCH_DIR, `${this.stamp()}-${this.slug(name)}.${extension}`);
     const root = ToolWorkspaceRoot.of(this.workspaceRoot, context);
     if (!new WorkspaceGuard(root).isInside(relative)) {
-      return { callId: call.id, ok: false, error: KernelTexts.get('sketchWriteTool.handle.error.4', { arg0: String(relative) }) };
+      return { callId: call.id, ok: false, error: `草图路径越界: ${String(relative)}` };
     }
     const absolute = resolve(root, relative);
     try {
@@ -101,7 +100,7 @@ export class SketchWriteTool {
       return {
         callId: call.id,
         ok: true,
-        output: KernelTexts.get('sketchWriteTool.handle.output.1', { arg0: String(relative), arg1: String(content.length), arg2: String(format) }),
+        output: `草图已保存: ${String(relative)}（${String(content.length)} 字符，格式 ${String(format)}）`,
       };
     } catch (error) {
       return { callId: call.id, ok: false, error: ErrorMessage.of(error) };

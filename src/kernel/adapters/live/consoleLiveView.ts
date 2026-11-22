@@ -1,7 +1,6 @@
 import type { Writable } from 'node:stream';
 import type { ToolInputDelta } from '../../../contracts/ports/model/model.ts';
 import type { ToolInputSink } from '../../../contracts/ports/tool/toolInputSink.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /**
  * @beta
@@ -88,6 +87,6 @@ export class ConsoleLiveView implements ToolInputSink {
   /** 渲染工具参数渐进行（#B3）。 */
   private static renderToolInputProgress = (name: string, json: string): string => {
     const preview = ConsoleLiveView.truncateToWidth(json, ConsoleLiveView.PROGRESS_MAX_COLUMNS);
-    return KernelTexts.get('consoleLiveView.renderToolInputProgress.result.1', { arg0: String(name), arg1: String(preview) });
+    return `[36m[1m⚙[0m [36m调用 ${String(name)}[0m [2m参数: ${String(preview)}[0m`;
   };
 }

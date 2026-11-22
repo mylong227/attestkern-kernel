@@ -7,7 +7,6 @@
  * 安全口径：client secret 优先从环境变量读；不打印/不回显 secret 与 token。
  */
 import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 export interface OAuthClientCredentialsRequest {
   /** 令牌端点（OAuth 2.1 token endpoint）。 */
   readonly tokenEndpoint: string;
@@ -197,16 +196,16 @@ export class McpOAuthTokenClient {
     try {
       raw = await response.json();
     } catch {
-      throw new Error('MCP_OAUTH_TOKEN_FAILED: ' + KernelTexts.get('mcpOAuthTokenClient.exchange.error.1'));
+      throw new Error('MCP_OAUTH_TOKEN_FAILED: ' + `token endpoint 返回非 JSON`);
     }
     if (typeof raw !== 'object' || raw === null) {
-      throw new Error('MCP_OAUTH_TOKEN_FAILED: ' + KernelTexts.get('mcpOAuthTokenClient.exchange.error.2'));
+      throw new Error('MCP_OAUTH_TOKEN_FAILED: ' + `token 响应必须是对象`);
     }
     const record = raw as Record<string, unknown>;
     const accessTokenRaw = record['access_token'];
     const accessToken = typeof accessTokenRaw === 'string' ? accessTokenRaw.trim() : '';
     if (accessToken === '') {
-      throw new Error('MCP_OAUTH_TOKEN_FAILED: ' + KernelTexts.get('mcpOAuthTokenClient.exchange.error.3'));
+      throw new Error('MCP_OAUTH_TOKEN_FAILED: ' + `token 响应缺少 access_token`);
     }
     const expiresIn = record['expires_in'];
     const ttl =

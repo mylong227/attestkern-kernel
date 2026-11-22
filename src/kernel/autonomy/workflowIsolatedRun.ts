@@ -3,7 +3,6 @@ import { WorkflowIsolation } from './workflowIsolation.ts';
 import { WorkflowRunner, type WorkflowRunnerOptions } from './workflowRunner.ts';
 import type { WorkflowDef, WorkflowResult } from './workflowTypes.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 隔离运行选项（禁布尔旗标参数：隔离/主仓/提交门禁各就各位）。 */
 export interface WorkflowIsolatedRunOptions {
@@ -35,7 +34,7 @@ export class WorkflowIsolatedRun {
     def: WorkflowDef,
   ): Promise<WorkflowResult> {
     if (options.persist === true) {
-      throw new Error(KernelTexts.get('workflowIsolatedRun.runWorkflow.error.1'));
+      throw new Error(`workflow 隔离暂不支持 persist（运行日志写在工作区外会丢失）`);
     }
     const guard = async (paths: readonly string[]): Promise<void> => {
       for (const path of paths) {
@@ -45,10 +44,7 @@ export class WorkflowIsolatedRun {
         });
         if (!decision.allowed) {
           throw new Error(
-            KernelTexts.get('workflowIsolatedRun.commit.denied', {
-              arg0: path,
-              arg1: decision.reason ?? String(decision.category ?? ''),
-            }),
+            `隔离改动被沙箱拒绝，未应用回主工作区：${path}（${decision.reason ?? String(decision.category ?? '')}）`,
           );
         }
       }

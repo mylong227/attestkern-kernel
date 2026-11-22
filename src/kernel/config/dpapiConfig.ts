@@ -1,7 +1,6 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { Dpapi } from '../util/dpapi.ts';
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /**
  * 配置里的 Windows DPAPI 凭据读写（2026-10-21）。
@@ -77,8 +76,8 @@ export class DpapiConfig {
     } catch (error) {
       const reason = ErrorMessage.of(error);
       throw new Error(
-        KernelTexts.get('dpapiConfig.unprotect.error.1', { arg0: String(field), arg1: String(reason) }) +
-          KernelTexts.get('dpapiConfig.unprotect.error.2'),
+        `配置字段 ${String(field)} 解密失败（${String(reason)}）：DPAPI 密文只能由同一 Windows 用户解密；` +
+          `若配置被拷到别的机器/用户，请重新填写 API Key。`,
       );
     }
   }

@@ -40,7 +40,6 @@ import type {
   IsolationResult,
 } from '../../../contracts/ports/runtime/isolation.ts';
 import type { BuiltinWasmWorkerMessage } from './builtinWasmWorker.ts';
-import { KernelTexts } from '../../util/kernelTexts.ts';
 
 /** wasm 执行器选项。 */
 export interface BuiltinWasmRunnerOptions {
@@ -122,32 +121,32 @@ export class BuiltinWasmRunner {
    */
   public async run<T>(request: IsolationRequest<T>): Promise<IsolationResult<T>> {
     if (request.payload.kind !== 'wasm-module') {
-      return BuiltinWasmRunner.deny('payload-unsupported', KernelTexts.get('builtinWasmRunner.run.result.1'));
+      return BuiltinWasmRunner.deny('payload-unsupported', `wasm 档只接受 wasm-module 载荷`);
     }
     const { bytes, fuel, entry, input } = request.payload;
     // ① 预算门：无预算不执行（"关 fuel metering ⇒ 红"的落点）。
     if (fuel === undefined || fuel <= NO_BUDGET_FUEL) {
       return BuiltinWasmRunner.deny(
         'payload-unsupported',
-        KernelTexts.get('builtinWasmRunner.run.result.2', { arg0: String(fuel ?? 'undefined') }) +
-          KernelTexts.get('builtinWasmRunner.run.result.3'),
+        `未声明执行预算（fuel=${String(fuel ?? 'undefined')}）：本档**不做无预算执行**——` +
+          `无预算等于把不可信代码放进一个不会被中止的进程`,
       );
     }
     if (bytes.length === 0) {
-      return BuiltinWasmRunner.deny('payload-unsupported', KernelTexts.get('builtinWasmRunner.run.result.4'));
+      return BuiltinWasmRunner.deny('payload-unsupported', `wasm 模块字节为空`);
     }
     // ② 模块字节上限（§12.1-3 边界与资源硬上限）：编译期就会按规模分配，无上限等于把进程交给调用方。
     if (bytes.length > this.maxModuleBytes) {
       return BuiltinWasmRunner.deny(
         'payload-unsupported',
-        KernelTexts.get('builtinWasmRunner.run.result.5', { arg0: String(bytes.length), arg1: String(this.maxModuleBytes) }),
+        `模块字节超限（${String(bytes.length)} > ${String(this.maxModuleBytes)}）：上限见 BuiltinWasmRunnerOptions.maxModuleBytes`,
       );
     }
     // ③ 入参上限：入参要写进 wasm 线性内存，无上限等于让调用方决定模块吃多少内存。
     if (input !== undefined && Buffer.byteLength(input, 'utf8') > this.maxInputBytes) {
       return BuiltinWasmRunner.deny(
         'payload-unsupported',
-        KernelTexts.get('builtinWasmRunner.run.result.6', { arg0: String(Buffer.byteLength(input, 'utf8')), arg1: String(this.maxInputBytes) }),
+        `入参超限（${String(Buffer.byteLength(input, 'utf8'))} > ${String(this.maxInputBytes)} 字节）：上限见 maxInputBytes`,
       );
     }
     // ④ **线性内存声明**检查（实例化**之前**）：V8 堆上限挡不住 wasm 内存 —— 它不占堆。
@@ -156,14 +155,14 @@ export class BuiltinWasmRunner {
     if (!memoryScan.ok) {
       return BuiltinWasmRunner.deny(
         'payload-unsupported',
-        KernelTexts.get('builtinWasmRunner.run.result.7', { arg0: String(memoryScan.reason) }),
+        `模块内存声明不可解析：${String(memoryScan.reason)}`,
       );
     }
     const declared = memoryScan.memories.find((memory) => memory.maxPages === undefined);
     if (declared !== undefined) {
       return BuiltinWasmRunner.deny(
         'payload-unsupported',
-        KernelTexts.get('builtinWasmRunner.run.result.8'),
+        `模块声明了**无上限**线性内存（limits 未给 max ⇒ 可无限 grow）：本档要求内存有上限，拒绝执行`,
       );
     }
     const worst = memoryScan.memories.reduce(
@@ -173,7 +172,7 @@ export class BuiltinWasmRunner {
     if (worst > this.maxMemoryBytes) {
       return BuiltinWasmRunner.deny(
         'payload-unsupported',
-        KernelTexts.get('builtinWasmRunner.run.result.9', { arg0: String(worst), arg1: String(this.maxMemoryBytes) }),
+        `模块声明内存超限（${String(worst)} > ${String(this.maxMemoryBytes)} 字节）：上限见 maxMemoryMb`,
       );
     }
     const timeoutMs = Math.min(
@@ -221,7 +220,7 @@ export class BuiltinWasmRunner {
         finish(
           BuiltinWasmRunner.deny(
             'timeout',
-            KernelTexts.get('builtinWasmRunner.timer.result.1', { arg0: String(timeoutMs) }),
+            `超出执行预算（时间预算 ${String(timeoutMs)}ms；本档无指令级 fuel 计量，以时间预算为准）——已强制终止`,
           ),
         );
       }, timeoutMs);
@@ -230,7 +229,7 @@ export class BuiltinWasmRunner {
       });
       worker.on('error', (err: Error) => {
         // worker 自身崩（OOM / 内部错误）也按拒处理：绝不把"进程死了"当成功。
-        finish(BuiltinWasmRunner.deny('trap', KernelTexts.get('builtinWasmRunner.runInWorker.result.1', { arg0: String(err.message) })));
+        finish(BuiltinWasmRunner.deny('trap', `执行线程异常：${String(err.message)}`));
       });
       worker.on('exit', (code: number) => {
         // 2026-11-07 审计 P1-26：正常路径由 `message` 结算；到这里还悬着 ⇒ 线程没回传结果。
@@ -240,7 +239,7 @@ export class BuiltinWasmRunner {
           finish(
             BuiltinWasmRunner.deny(
               'trap',
-              KernelTexts.get('builtinWasmRunner.runInWorker.result.2', { arg0: String(code) }),
+              `执行线程未回传结果即退出（exit ${String(code)}）`,
             ),
           );
         }
@@ -260,11 +259,11 @@ export class BuiltinWasmRunner {
     if (message.kind === 'imports-denied') {
       return BuiltinWasmRunner.deny(
         'payload-unsupported',
-        KernelTexts.get('builtinWasmRunner.translate.result.1', { arg0: String(message.imports.join(', ')) }),
+        `模块声明了 import（${String(message.imports.join(', '))}）：wasm 档默认拒绝全部宿主能力，不提供也不假装提供`,
       );
     }
     if (message.kind === 'entry-missing') {
-      return BuiltinWasmRunner.deny('payload-unsupported', KernelTexts.get('builtinWasmRunner.translate.result.2', { arg0: String(message.entry) }));
+      return BuiltinWasmRunner.deny('payload-unsupported', `未找到可调用入口：${String(message.entry)}`);
     }
     // 越界访问（`RuntimeError: memory access out of bounds`）/ `unreachable` / 编译失败都到这里。
     return BuiltinWasmRunner.deny('trap', message.reason);

@@ -29,7 +29,6 @@ import { EnvelopeSignature } from './envelopeSignature.ts';
 import { Shape } from '../util/shapeGuard.ts';
 import { Jcs } from './jcs.ts';
 import type { ReceiptSigner } from './receiptChain.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 单个运行输入（构建图用）。 */
 export interface ExecutionGraphRun {
@@ -112,7 +111,7 @@ export class ExecutionGraphs {
     const graph = 'graph' in signed ? signed.graph : signed;
     const problems: ExecutionGraphProblem[] = [];
     if (!ExecutionGraphs.isGraphShape(graph)) {
-      return { ok: false, problems: [{ code: 'MALFORMED_GRAPH', detail: KernelTexts.get('executionGraph.verify.detail.1') }] };
+      return { ok: false, problems: [{ code: 'MALFORMED_GRAPH', detail: `图形状非法` }] };
     }
     const eventsBySession = new Map<string, readonly SessionEvent[]>();
     for (const run of runs) {
@@ -124,14 +123,14 @@ export class ExecutionGraphs {
     const nodeIds = new Set<string>();
     for (const node of graph.nodes) {
       if (nodeIds.has(node.sessionId)) {
-        problems.push({ code: 'DUPLICATE_SESSION', detail: KernelTexts.get('executionGraph.verify.detail.2', { arg0: String(node.sessionId) }) });
+        problems.push({ code: 'DUPLICATE_SESSION', detail: `重复节点：${String(node.sessionId)}` });
         continue;
       }
       nodeIds.add(node.sessionId);
       if (node.certificate.sessionId !== node.sessionId) {
         problems.push({
           code: 'NODE_CERTIFICATE_INVALID',
-          detail: KernelTexts.get('executionGraph.verify.detail.3', { arg0: String(node.sessionId), arg1: String(node.certificate.sessionId) }),
+          detail: `节点 ${String(node.sessionId)} 的证书 sessionId=${String(node.certificate.sessionId)}`,
         });
         continue;
       }
@@ -139,7 +138,7 @@ export class ExecutionGraphs {
       if (events === undefined) {
         problems.push({
           code: 'NODE_CERTIFICATE_INVALID',
-          detail: KernelTexts.get('executionGraph.verify.detail.4', { arg0: String(node.sessionId) }),
+          detail: `缺少节点 ${String(node.sessionId)} 的事件流，无法复核证书`,
         });
         continue;
       }
@@ -147,7 +146,7 @@ export class ExecutionGraphs {
       if (!verdict.ok) {
         problems.push({
           code: 'NODE_CERTIFICATE_INVALID',
-          detail: KernelTexts.get('executionGraph.verify.detail.5', { arg0: String(node.sessionId), arg1: String(verdict.problems.map((problem) => problem.code).join(',')) }),
+          detail: `节点 ${String(node.sessionId)} 证书复核失败：${String(verdict.problems.map((problem) => problem.code).join(','))}`,
         });
       }
     }
@@ -158,18 +157,18 @@ export class ExecutionGraphs {
       if (!nodeIds.has(edge.parentSessionId) || !nodeIds.has(edge.childSessionId)) {
         problems.push({
           code: 'MISSING_NODE',
-          detail: KernelTexts.get('executionGraph.verify.detail.6', { arg0: String(edge.parentSessionId), arg1: String(edge.childSessionId) }),
+          detail: `边 ${String(edge.parentSessionId)} → ${String(edge.childSessionId)} 引用了不存在的节点`,
         });
         continue;
       }
       if (edge.parentSessionId === edge.childSessionId) {
-        problems.push({ code: 'CYCLE', detail: KernelTexts.get('executionGraph.verify.detail.7', { arg0: String(edge.parentSessionId) }) });
+        problems.push({ code: 'CYCLE', detail: `自环：${String(edge.parentSessionId)}` });
         continue;
       }
       if (parentOf.has(edge.childSessionId)) {
         problems.push({
           code: 'MULTIPLE_PARENTS',
-          detail: KernelTexts.get('executionGraph.verify.detail.8', { arg0: String(edge.childSessionId), arg1: String(parentOf.get(edge.childSessionId)!), arg2: String(edge.parentSessionId) }),
+          detail: `节点 ${String(edge.childSessionId)} 有多个父：${String(parentOf.get(edge.childSessionId)!)}, ${String(edge.parentSessionId)}`,
         });
         continue;
       }
@@ -180,12 +179,12 @@ export class ExecutionGraphs {
         if (hit === undefined) {
           problems.push({
             code: 'DELEGATION_MISMATCH',
-            detail: KernelTexts.get('executionGraph.verify.detail.9', { arg0: String(edge.parentSessionId), arg1: String(edge.delegationEventHash.slice(0, 12)) }),
+            detail: `父 ${String(edge.parentSessionId)} 的事件流中没有哈希为 ${String(edge.delegationEventHash.slice(0, 12))}… 的委派事件`,
           });
         } else if (!Jcs.serialize(hit.payload).includes(edge.childSessionId)) {
           problems.push({
             code: 'DELEGATION_MISMATCH',
-            detail: KernelTexts.get('executionGraph.verify.detail.10', { arg0: String(edge.childSessionId) }),
+            detail: `委派事件未提到子会话 ${String(edge.childSessionId)}`,
           });
         }
       }
@@ -196,7 +195,7 @@ export class ExecutionGraphs {
     if (nodeIds.size > 0 && roots.length !== 1) {
       problems.push({
         code: 'NO_ROOT',
-        detail: KernelTexts.get('executionGraph.verify.detail.11', { arg0: String(roots.length), arg1: String(roots.join(', ')) }),
+        detail: `执行图必须恰有一个根，实际 ${String(roots.length)} 个：${String(roots.join(', '))}`,
       });
     }
     const indegree = new Map<string, number>([...nodeIds].map((id) => [id, 0]));
@@ -213,13 +212,13 @@ export class ExecutionGraphs {
       }
     }
     if (visited !== nodeIds.size) {
-      problems.push({ code: 'CYCLE', detail: KernelTexts.get('executionGraph.verify.detail.12') });
+      problems.push({ code: 'CYCLE', detail: `执行图存在环（Kahn 拓扑排序未覆盖全部节点）` });
     }
 
     if ('signature' in signed) {
       const verdict = EnvelopeSignature.verify(graph, signed.signature, options.trustStore);
       if (!verdict.ok) {
-        problems.push({ code: verdict.code, detail: KernelTexts.get('executionGraph.verify.detail.13', { arg0: String(verdict.detail) }) });
+        problems.push({ code: verdict.code, detail: `图${String(verdict.detail)}` });
       }
     }
     return { ok: problems.length === 0, problems };

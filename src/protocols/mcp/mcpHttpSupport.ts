@@ -11,7 +11,6 @@ import type { RpcRequest } from '../../contracts/ports/server/rpcRequest.ts';
 import { ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
 import type { RpcMessage } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /** Streamable HTTP 监听配置。 */
 export interface McpHttpServerConfig {
@@ -118,22 +117,22 @@ export class McpHttp {
    * @throws Error host/port/path/上限非法时抛出。
    */
   public static normalizeHttpConfig(config: McpHttpServerConfig): NormalizedHttpConfig {
-    if (config.host.trim() === '') throw new Error(KernelTexts.get('mcpHttpSupport.normalizeHttpConfig.error.1'));
+    if (config.host.trim() === '') throw new Error(`McpHttpServer 需要非空 host`);
     if (!Number.isInteger(config.port) || config.port < 0 || config.port > 65535) {
-      throw new Error(KernelTexts.get('mcpHttpSupport.normalizeHttpConfig.error.2', { arg0: String(config.port) }));
+      throw new Error(`McpHttpServer 端口必须是 0..65535 的整数（当前 ${String(config.port)}）`);
     }
     const path = config.path ?? McpHttp.DEFAULT_PATH;
-    if (!path.startsWith('/')) throw new Error(KernelTexts.get('mcpHttpSupport.normalizeHttpConfig.error.3', { arg0: String(path) }));
+    if (!path.startsWith('/')) throw new Error(`McpHttpServer 路径必须以 / 开头（当前 ${String(path)}）`);
     const bodyLimitBytes = config.bodyLimitBytes ?? McpHttp.DEFAULT_BODY_LIMIT_BYTES;
     if (!Number.isInteger(bodyLimitBytes) || bodyLimitBytes < 1) {
-      throw new Error(KernelTexts.get('mcpHttpSupport.normalizeHttpConfig.error.4'));
+      throw new Error(`McpHttpServer bodyLimitBytes 必须是正整数`);
     }
     const readTimeoutMs = config.readTimeoutMs ?? McpHttp.DEFAULT_READ_TIMEOUT_MS;
     if (!Number.isInteger(readTimeoutMs) || readTimeoutMs < 1) {
-      throw new Error(KernelTexts.get('mcpHttpSupport.normalizeHttpConfig.error.5'));
+      throw new Error(`McpHttpServer readTimeoutMs 必须是正整数`);
     }
     const corsOrigin = config.corsOrigin ?? McpHttp.CORS_ORIGIN_LOOPBACK_ECHO;
-    if (corsOrigin.trim() === '') throw new Error(KernelTexts.get('mcpHttpSupport.normalizeHttpConfig.error.6'));
+    if (corsOrigin.trim() === '') throw new Error(`McpHttpServer corsOrigin 不能为空`);
     return {
       host: config.host,
       port: config.port,
@@ -265,14 +264,14 @@ export class McpHttp {
       if (versionHeader === undefined) {
         return {
           code: McpProtocol.ERROR_HEADER_MISMATCH,
-          message: KernelTexts.get('mcpHttpSupport.headerMismatchOf.message.1'),
+          message: `现代（2026-07-28）请求必须携带 MCP-Protocol-Version 头`,
         };
       }
       for (const version of versions) {
         if (version !== versionHeader) {
           return {
             code: McpProtocol.ERROR_HEADER_MISMATCH,
-            message: KernelTexts.get('mcpHttpSupport.headerMismatchOf.message.2', { arg0: String(versionHeader), arg1: String(version) }),
+            message: `MCP-Protocol-Version 头与请求 _meta 不一致：头=${String(versionHeader)}，_meta=${String(version)}`,
           };
         }
       }
@@ -282,7 +281,7 @@ export class McpHttp {
     ) {
       return {
         code: McpProtocol.ERROR_UNSUPPORTED_PROTOCOL_VERSION,
-        message: KernelTexts.get('mcpHttpSupport.headerMismatchOf.message.3', { arg0: String(versionHeader) }),
+        message: `不支持的 MCP-Protocol-Version 头：${String(versionHeader)}`,
         data: { supported: [...McpProtocol.SUPPORTED_VERSIONS], requested: versionHeader },
       };
     }
@@ -292,20 +291,20 @@ export class McpHttp {
       if (methodHeader !== undefined && methodHeader !== message.method) {
         return {
           code: McpProtocol.ERROR_HEADER_MISMATCH,
-          message: KernelTexts.get('mcpHttpSupport.headerMismatchOf.message.4', { arg0: String(methodHeader), arg1: String(message.method) }),
+          message: `Mcp-Method 头与请求 method 不一致：头=${String(methodHeader)}，method=${String(message.method)}`,
         };
       }
       if (modern && !batch && methodHeader === undefined) {
         return {
           code: McpProtocol.ERROR_HEADER_MISMATCH,
-          message: KernelTexts.get('mcpHttpSupport.headerMismatchOf.message.5', { arg0: String(message.method) }),
+          message: `现代请求必须携带 Mcp-Method 头（method=${String(message.method)}）`,
         };
       }
       if (message.method !== McpProtocol.METHOD_TOOLS_CALL) {
         if (nameHeader !== undefined) {
           return {
             code: McpProtocol.ERROR_HEADER_MISMATCH,
-            message: KernelTexts.get('mcpHttpSupport.headerMismatchOf.message.6', { arg0: String(message.method) }),
+            message: `Mcp-Name 头只能用于 tools/call（method=${String(message.method)}）`,
           };
         }
         continue;
@@ -315,13 +314,13 @@ export class McpHttp {
       if (nameHeader !== undefined && nameHeader !== name) {
         return {
           code: McpProtocol.ERROR_HEADER_MISMATCH,
-          message: KernelTexts.get('mcpHttpSupport.headerMismatchOf.message.7', { arg0: String(nameHeader), arg1: String(name) }),
+          message: `Mcp-Name 头与 tools/call 的 name 不一致：头=${String(nameHeader)}，name=${String(name)}`,
         };
       }
       if (modern && !batch && nameHeader === undefined) {
         return {
           code: McpProtocol.ERROR_HEADER_MISMATCH,
-          message: KernelTexts.get('mcpHttpSupport.headerMismatchOf.message.8'),
+          message: `现代 tools/call 请求必须携带 Mcp-Name 头`,
         };
       }
     }
@@ -411,16 +410,16 @@ export class McpHttp {
   public static listenFailureOf(config: NormalizedHttpConfig, error: unknown): Error {
     const cause = error instanceof Error ? error : new Error(String(error));
     const code = (cause as NodeJS.ErrnoException).code;
-    let hint = KernelTexts.get('mcpHttpSupport.hint.text.1');
+    let hint = `检查 host/port 与防火墙设置`;
     if (code === 'EADDRINUSE') {
-      hint = KernelTexts.get('mcpHttpSupport.listenFailureOf.text.1', { arg0: String(config.port) });
+      hint = `端口 ${String(config.port)} 已被占用：换一个 --mcp-http-port，或先释放该端口`;
     } else if (code === 'EACCES') {
-      hint = KernelTexts.get('mcpHttpSupport.listenFailureOf.text.2');
+      hint = `端口权限不足：改用 1024 以上端口，或以具备绑定权限的账户运行`;
     } else if (code === 'EADDRNOTAVAIL' || code === 'ENOTFOUND') {
-      hint = KernelTexts.get('mcpHttpSupport.listenFailureOf.text.3', { arg0: String(config.host) });
+      hint = `主机地址不可用：检查 --mcp-http-host（当前 ${String(config.host)}）`;
     }
     return new Error(
-      KernelTexts.get('mcpHttpSupport.listenFailureOf.result.1', { arg0: String(config.host), arg1: String(config.port), arg2: String(cause.message), arg3: String(hint) }),
+      `MCP Streamable HTTP 监听失败（${String(config.host)}:${String(config.port)}）：${String(cause.message)}。${String(hint)}`,
     );
   }
 
@@ -434,7 +433,7 @@ export class McpHttp {
   public static listenAddressOf(server: Server, host: string): McpHttpListenAddress {
     const address = server.address();
     if (address === null || typeof address === 'string') {
-      throw new Error(KernelTexts.get('mcpHttpSupport.listenAddressOf.error.1'));
+      throw new Error(`MCP HTTP 服务器未监听 TCP 端口（address 为空或为 pipe 路径）`);
     }
     return { host, port: address.port };
   }

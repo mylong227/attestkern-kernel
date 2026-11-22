@@ -12,7 +12,6 @@ import type { FileConfig } from './configFile.ts';
 import type { RetrievalContextConfig } from '../../contracts/ports/config/retrievalContextConfig.ts';
 import type { RetrievalContextPolicy } from '../../contracts/ports/context/retrievalContextPort.ts';
 import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-import { KernelTexts } from '../util/kernelTexts.ts';
 
 /** 出厂缺省（defaults/kernel/retrieval-context.json 的形状）。 */
 interface FactoryDefaults {
@@ -27,7 +26,7 @@ interface FactoryDefaults {
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/retrieval-context.json', import.meta.url));
   if (!existsSync(file)) {
-    throw new Error(KernelTexts.get('retrievalContextConfigValidator.factory.error.1'));
+    throw new Error(`defaults/kernel/retrieval-context.json 缺失（安全默认档不允许静默降级）`);
   }
   const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
   if (
@@ -39,7 +38,7 @@ const FACTORY = (() => {
     !Number.isInteger(raw.maxTokens) ||
     raw.maxTokens < 1
   ) {
-    throw new Error(KernelTexts.get('retrievalContextConfigValidator.factory.error.2'));
+    throw new Error(`defaults/kernel/retrieval-context.json 形状非法（需要 mode/maxSnippets/maxTokens）`);
   }
   return raw as FactoryDefaults;
 })();

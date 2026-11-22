@@ -13,7 +13,6 @@ import type {
 } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 import type { TaintAttestation } from '../../contracts/ports/security/contextTaint.ts';
-import { KernelTexts } from '../../kernel/protocolsSupport.ts';
 
 /**
  * 服务端 → 客户端反向请求处理器（MCP 2026-07-28：`sampling/createMessage` / `roots/list`）。
@@ -84,7 +83,7 @@ export class McpClient implements McpClientPort {
    * @param reason 拒绝原因（用于错误消息）。
    * @returns 无返回值。
    */
-  public close(reason = KernelTexts.get('mcpClient.close.text.1')): void {
+  public close(reason = `MCP 连接已关闭`): void {
     this.closed = true;
     this.pending.failAll(new Error(reason));
   }
@@ -209,7 +208,7 @@ export class McpClient implements McpClientPort {
   /** 发送带 id 的请求并等待响应。 */
   private async request(method: string, params: Record<string, unknown>): Promise<unknown> {
     if (this.closed) {
-      throw new Error(KernelTexts.get('mcpClient.request.error.1'));
+      throw new Error(`MCP 客户端已关闭`);
     }
     const requestId = this.nextId;
     this.nextId += 1;
@@ -224,7 +223,7 @@ export class McpClient implements McpClientPort {
             log.warn('mcp.request.timeout', { method, requestId });
             handlers.reject?.(
               Object.assign(
-                new Error(KernelTexts.get('mcpClient.response.text.1', { arg0: String(method) })),
+                new Error(`MCP 请求超时: ${String(method)}`),
                 { code: McpProtocol.CODE_TIMEOUT },
               ),
             );
@@ -244,7 +243,7 @@ export class McpClient implements McpClientPort {
       // 网关据此区分「远端工具报错」（连接健康，不杀进程）与「传输死亡」；文案本地化，
       // 不能当分类锚点。
       throw Object.assign(
-        new Error(KernelTexts.get('mcpClient.request.error.2', { arg0: String(response.error.code), arg1: String(response.error.message) })),
+        new Error(`MCP 错误 ${String(response.error.code)}: ${String(response.error.message)}`),
         { code: McpProtocol.CODE_JSONRPC_ERROR },
       );
     }
@@ -295,7 +294,7 @@ export class McpClient implements McpClientPort {
         jsonRpc.errorResponse(
           message.id,
           McpProtocol.ERROR_METHOD_NOT_FOUND,
-          KernelTexts.get('mcpClient.answerServerRequest.text.1'),
+          `客户端不支持服务端发起的方法`,
         ),
       );
       return;
@@ -316,7 +315,7 @@ export class McpClient implements McpClientPort {
         jsonRpc.errorResponse(
           message.id,
           McpProtocol.ERROR_INTERNAL,
-          KernelTexts.get('mcpClient.answerServerRequest.text.2', { arg0: String(ErrorMessage.of(error)) }),
+          `客户端处理服务端请求失败：${String(ErrorMessage.of(error))}`,
         ),
       );
     }
