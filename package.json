@@ -21,6 +21,7 @@
     },
     "./package.json": "./package.json",
     "./contracts": "./dist/contracts/public.js",
+    "./adapters": "./dist/adapters-public.js",
     "./embed": "./dist/embed.js",
     "./tools": "./dist/tools.js",
     "./receipts": "./dist/receipts.js",

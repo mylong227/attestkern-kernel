@@ -156,14 +156,14 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 14 | 635 | 1 | 82 |
+| entry | 15 | 695 | 1 | 135 |
 | contracts | 388 | 12,903 | 86 | 0 |
 | kernel | 778 | 142,492 | 1778 | 136 |
 | protocols | 61 | 12,370 | 105 | 31 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
-- 公开入口/根文件（`src/*.ts`，14 个）：`src/agui.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/receipts.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench-view.ts` · `src/workbench.ts`
+- 公开入口/根文件（`src/*.ts`，15 个）：`src/adapters-public.ts` · `src/agui.ts` · `src/embed.ts` · `src/eval.ts` · `src/governance.ts` · `src/index.ts` · `src/maintenance.ts` · `src/mcp.ts` · `src/omniError.ts` · `src/receipts.ts` · `src/sandbox.ts` · `src/tools.ts` · `src/version.ts` · `src/workbench-view.ts` · `src/workbench.ts`
 
 ### 高扇入模块 Top 10
 

@@ -35,7 +35,7 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 | `contracts` → `kernel` / `protocols` 反向依赖：0 | `npm run boundary:check` |
 | 运行时依赖环：0；跨层违规：0 | `npm run arch:check` |
 | 顶层公开符号：60 / 60，且与 golden 快照逐字一致 | `npm run api:check` |
-| `exports` 子路径：258 条（只降不升） | `npm run drift:check`（`pkg.subpaths`） |
+| `exports` 子路径：259 条（只降不升） | `npm run drift:check`（`pkg.subpaths`） |
 | 默认路径外文件：135 个索引不可达文件全部有显式分类 | `npm run offpath:check` |\n| 测试套件：全绿；**规模以 `npm test` 尾部输出为准**（文档不写死用例数） | `npm test` |
 | 打包后独立可用：见 §4 冒烟步骤 | 手工 / 发布前 |
 | 全量门禁：16 道串联，任一红即整体红 | `npm run verify` |
@@ -49,12 +49,12 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 并与 `scripts/api-golden.json` 做 golden 比对：**删除、改名、新增都变红**，必须显式
 `apiSurface.ts --update-golden` 并记 CHANGELOG；golden 缺失同样是红（fail-closed，缺失不等于放行）。
 
-**子路径 258 条 = 应用消费闭包 + 语义契约桶。** `package.json#exports` 分三类：
+**子路径 259 条 = 应用消费闭包 + 语义桶。** `package.json#exports` 分三类：
 
 | 类别 | 数量 | 说明 |
 | ---- | ---- | ---- |
 | `.` 与 `./package.json` | 2 | 包根与元数据 |
-| curated 能力子路径 | 13 | `embed` / `tools` / `receipts` / `sandbox` / `governance` / `mcp` / `agui` / `workbench` / `workbench-view` / `maintenance` / `eval` / `omniError` / `contracts`——稳定入口（再导出桶，桶内承诺的符号同属交付面） |
+| curated 能力子路径 | 14 | `embed` / `tools` / `receipts` / `sandbox` / `governance` / `mcp` / `agui` / `workbench` / `workbench-view` / `maintenance` / `eval` / `omniError` / `contracts` / `adapters`——稳定入口（再导出桶，桶内承诺的符号同属交付面） |
 | 深路径闭包 | 243 | `contracts/*` / `kernel/*` / `protocols/*` 下的实现文件，逐条显式列出（无通配） |
 
 事实必须说清：**深路径是真实 API 面，不是内部细节。** 第一个消费者按深路径逐条消费，

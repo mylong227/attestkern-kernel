@@ -76,7 +76,7 @@ console.log(result.finalText);
 
 | 子路径 | 内容 |
 | ------ | ---- |
-| `@omniharness/kernel/contracts` | 常用端口与配置类型桶（`AgentPort` / `ResolvedConfig` / `SandboxPort` / `ToolPort` / `ApprovalPort` 等） |
+| `@omniharness/kernel/contracts` | 常用端口与配置类型桶（`AgentPort` / `ResolvedConfig` / `SandboxPort` / `ToolPort` / `ApprovalPort` 等） |\n| `@omniharness/kernel/adapters` | 应用消费的可选适配器桶（模型/沙箱/存储/审批/事件/遥测等） |
 | `@omniharness/kernel/embed` | `OmniKernel.create` 的宿主侧句柄与能力 |
 | `@omniharness/kernel/tools` | 工具注册表/参数 schema 相关面 |
 | `@omniharness/kernel/receipts` | 回执链、审计包、签名锚 |
