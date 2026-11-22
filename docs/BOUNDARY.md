@@ -58,7 +58,7 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 事实必须说清：**深路径是真实 API 面，不是内部细节。** 第一个消费者按深路径逐条消费，
 所以它们被写进 `exports` 承诺清单，并由 `scripts/exportsClosure.ts` 生成、`prepack` 校验
 （每条导出必须指向存在的 dist 产物）。反过来，顶层 60 只决定「稳定承诺」，不决定「谁在用」。
-纪律：新代码不得新增深路径依赖；`drift:check` 的 `pkg.subpaths` 把当前条数当上限，只降不升。
+纪律：新代码不得新增深路径依赖；`drift:check` 的 `pkg.subpaths` 把当前条数当上限，只降不升；\n应用侧 248 条深路径导入由 `npm run consumer:check` 钉成基线（只降不升，新增即红）。
 
 ## 4. 发布边界
 

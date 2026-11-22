@@ -50,7 +50,7 @@
 | 4 | `TurnPolicy` + `Executor` | ⏳ | `TurnRunnerOptions` ≤6；副作用无审计即测试红 |
 | 5 | 配置单源 | ⏳ | `OMNI_*` ≤30；`process.env` 直读 ≤20（只留启动层） |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
-| 7 | 子路径收敛 | ⏳ | `pkg.subpaths` ≤10（应用仓迁移后）；预算同步下降 |
+| 7 | 子路径收敛 | 🟡 局部最小 | 257 条（应用消费闭包 + curated）；`consumer:check` 钉 248 条应用导入只降不升；≤10 需应用仓 codemod |
 | 8 | 行为基准 | 🟡 基建就位 | fixture 摘要 + 参考解自检基线（`bench/behavior-baseline.json`，CI 跑）；真实模型 pass@1 / 成本 / 步数待凭据跑分 |
 
 ---

@@ -318,6 +318,7 @@
     "drift:update": "node scripts/convergenceCheck.ts --update",
     "bench:behavior": "node scripts/behaviorBench.ts --check",
     "bench:behavior:update": "node scripts/behaviorBench.ts --update",
+    "consumer:check": "node scripts/consumerImportRatchet.ts",
     "publish:check": "node scripts/publishCheck.ts",
     "view:check": "node scripts/workbenchViewCheck.ts",
     "wiring:check": "node scripts/wiringCheck.ts",

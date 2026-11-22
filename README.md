@@ -114,7 +114,7 @@ npm run api:check       # 顶层公开面 60 + golden 快照
 npm test                # 单元 / 契约 / 属性测试
 npm run stress          # 压力套件（独立配置）
 npm run coverage        # v8 覆盖率地板
-npm run cross:check     # 跨仓契约（Rust 真源 + 应用消费闭包）
+npm run cross:check     # 跨仓契约（Rust 真源 + 应用消费闭包）\nnpm run consumer:check  # 应用深路径导入棘轮（只降不升；无应用仓时 SKIP）
 npm run clean:tsc # 干净检出编译（发布前跑）
 npm run sandbox:canary  # 真实沙箱 canary（无 docker 时明确 SKIP）
 ```

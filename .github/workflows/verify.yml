@@ -54,6 +54,11 @@ jobs:
           OMNI_APP_REPO: ${{ inputs.app_repo != '' && format('{0}/omniharness-app', github.workspace) || '' }}
           OMNI_APP_CONTRACT_REQUIRED: ${{ inputs.app_repo != '' && '1' || '0' }}
         run: node scripts/crossRepoCheck.ts
+      - name: 应用深路径导入棘轮（只减不增）
+        env:
+          OMNI_APP_REPO: ${{ inputs.app_repo != '' && format('{0}/omniharness-app', github.workspace) || '' }}
+          OMNI_APP_CONTRACT_REQUIRED: ${{ inputs.app_repo != '' && '1' || '0' }}
+        run: npm run consumer:check
 
   windows-native-canary:
     # Windows 真实写隔离探针：不依赖 docker daemon；从 Rust 消费仓构建 omni-cli，
