@@ -21,6 +21,7 @@ export const CONFIG_SECTION_KEYS = {
   workspace: ['workspaceRoot', 'planMode', 'auditRecords', 'auditPrincipal'],
   tools: [
     'tools',
+    'interjection',
     'promptInjectionGuard',
     'promptInjectionGuardThresholds',
     'selfVerify',
@@ -30,6 +31,15 @@ export const CONFIG_SECTION_KEYS = {
   ],
   security: [
     'approvals',
+    'delegation',
+    'delegationSigner',
+    'delegationTrust',
+    'delegationRevocations',
+    'delegationUsage',
+    'capflow',
+    'capflowAssessor',
+    'capflowInheritedTask',
+    'effectJournal',
     'sandbox',
     'elevatedSandbox',
     'rbac',
@@ -50,6 +60,7 @@ export const CONFIG_SECTION_KEYS = {
     'mcpServers',
     'identity',
     'calibratedApproval',
+    'skillRegistry',
     'mediaStack',
   ],
 } as const satisfies Record<string, readonly (keyof ResolvedConfig)[]>;
@@ -61,6 +72,9 @@ export type ConfigSection = keyof typeof CONFIG_SECTION_KEYS;
 export type ConfigSectionView<K extends ConfigSection> = Readonly<
   Pick<ResolvedConfig, (typeof CONFIG_SECTION_KEYS)[K][number]>
 >;
+
+/** 全量分区视图（7 个只读分区；构造一次可复用）。 */
+export type ConfigView = { readonly [K in ConfigSection]: ConfigSectionView<K> };
 
 /** 配置分区视图工厂（纯静态，无状态）。 */
 export class ConfigSections {
@@ -82,5 +96,19 @@ export class ConfigSections {
       view[key] = config[key];
     }
     return Object.freeze(view) as ConfigSectionView<K>;
+  }
+
+  /**
+   * 一次性构造 7 个分区视图（Agent 等长生命周期对象缓存复用）。
+   *
+   * @param config 已解析配置。
+   * @returns 冻结的全量分区视图。
+   */
+  public static view(config: ResolvedConfig): ConfigView {
+    const view: Record<string, unknown> = {};
+    for (const section of Object.keys(CONFIG_SECTION_KEYS) as ConfigSection[]) {
+      view[section] = ConfigSections.of(config, section);
+    }
+    return Object.freeze(view) as ConfigView;
   }
 }

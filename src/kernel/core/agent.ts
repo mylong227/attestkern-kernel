@@ -28,7 +28,7 @@ import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts
 import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import type { ReasoningEffort } from '../util/reasoningBudget.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
-import { ConfigSections } from '../config/configSections.ts';
+import { ConfigSections, type ConfigView } from '../config/configSections.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 import { CapabilityLedger } from '../security/capabilityLedger.ts';
@@ -85,6 +85,14 @@ interface SessionTurnFinish {
 export class Agent implements AgentPort {
   /** 核心运维开关（`OMNI_*` 唯一解析处）。 */
   private readonly flags = RuntimeFlags.fromProcess();
+  /** 配置分区视图（首次读取构造，随后复用；避免每次读配置都重算 Pick）。 */
+  private configView: ConfigView | undefined;
+
+  /** 当前配置的 7 分区只读视图。 */
+  private get sections(): ConfigView {
+    this.configView ??= ConfigSections.view(this.runtime.config);
+    return this.configView;
+  }
   /** 在跑会话运行时（登记 / 取消 / write-behind / 回卷生命周期，按 sessionId 隔离）。 */
   private readonly sessions: AgentSessionRuntime;
   /**
@@ -147,26 +155,26 @@ export class Agent implements AgentPort {
     // CLI、子代理、工作流、eval 等全部路径上**从不注入**（声明支持、全链路静默失效）。
     // 默认取运行时这份之后，任何新增调用点都不会再漏，也不需要各自记住这件事。
     this.injector = new SessionInjector({
-      skills: skills ?? runtime.config.skillRegistry,
+      skills: skills ?? this.sections.platform.skillRegistry,
       longTermMemory: runtime.longTermMemory,
       trustedOnly: this.flags.trustedMemoryOnly,
     });
     this.autoCheckpoints = new CheckpointManager(runtime.storage, {
-      workspaceRoot: runtime.config.workspaceRoot,
+      workspaceRoot: this.sections.workspace.workspaceRoot,
     });
     this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, this.autoCheckpoints);
     this.longHorizon = new LongHorizonCoordinator({
-      workspaceRoot: runtime.config.workspaceRoot,
+      workspaceRoot: this.sections.workspace.workspaceRoot,
       sandbox: runtime.sandbox,
     });
     this.delegationUsage =
-      runtime.config.delegationUsage ??
-      (runtime.config.delegation === undefined
+      this.sections.security.delegationUsage ??
+      (this.sections.security.delegation === undefined
         ? undefined
         : {
             used: 0,
-            ...(runtime.config.delegation.authority.maxCalls !== undefined
-              ? { maxCalls: runtime.config.delegation.authority.maxCalls }
+            ...(this.sections.security.delegation.authority.maxCalls !== undefined
+              ? { maxCalls: this.sections.security.delegation.authority.maxCalls }
               : {}),
           });
     // M59 能力数据流防火墙：capflow.mode 配置且非 off 才构造（台账 + 策略一起）；
@@ -177,21 +185,21 @@ export class Agent implements AgentPort {
     // 路径（直接构造 Agent 且 config.capflow 配置）兜底，行为不变。
     // M106 继承指令信道：委托边显式携带（subagentRunner 装配时注入；与 assessor 装配
     // 路径无关），根会话恒 undefined = 洗白源不扩大。
-    this.capflowInheritedTask = runtime.config.capflowInheritedTask;
-    const capflowMode = runtime.config.capflow?.mode;
-    if (runtime.config.capflowAssessor !== undefined) {
-      this.capflowAssessor = runtime.config.capflowAssessor;
+    this.capflowInheritedTask = this.sections.security.capflowInheritedTask;
+    const capflowMode = this.sections.security.capflow?.mode;
+    if (this.sections.security.capflowAssessor !== undefined) {
+      this.capflowAssessor = this.sections.security.capflowAssessor;
     } else if (capflowMode !== undefined && capflowMode !== 'off') {
       const ledger = new CapabilityLedger();
       this.capflowAssessor = new CapFlowPolicy(
         capflowMode,
-        runtime.config.capflow?.policyPath,
+        this.sections.security.capflow?.policyPath,
         ledger,
       );
     }
     // M117 配置孤儿清偿：interjection 段解析成唯一词表实例（缺省纯出厂词表，行为不变）；
     // 消费点 = classifyInterjection（宿主拿判定结果自决「并入 vs 新任务」，内核不自动改道）。
-    this.interjectionLexicon = InterjectionLexicon.resolve(runtime.config.interjection);
+    this.interjectionLexicon = InterjectionLexicon.resolve(this.sections.tools.interjection);
     // R7 上帝类收口：回合收尾横切面（缓存读数/守卫、落盘反登记、进化闭环、失败留痕）
     // 收进独立协作者——Agent 只保留编排。
     this.finalizer = new AgentTurnFinalizer({
@@ -284,10 +292,7 @@ export class Agent implements AgentPort {
     mode: 'run' | 'resume' | 'fork',
   ): string {
     this.injector.open(recorder, eventLog, prompt, sessionId);
-    const security = ConfigSections.of(this.runtime.config, 'security');
-    const tools = ConfigSections.of(this.runtime.config, 'tools');
-    const workspace = ConfigSections.of(this.runtime.config, 'workspace');
-    const model = ConfigSections.of(this.runtime.config, 'model');
+    const { security, tools, workspace, model } = this.sections;
     const rbac = security.rbac;
     const policySnapshot = PolicySnapshotBuilder.build({
       approval: this.runtime.approvals.name,
@@ -490,16 +495,16 @@ export class Agent implements AgentPort {
       );
       // 效果日志：崩溃恢复对账（一次接入缺省开；Agent 直构默认关）。
       const effectJournal =
-        this.runtime.config.effectJournal === true
+        this.sections.security.effectJournal === true
           ? EffectJournal.open(
-              EffectJournal.pathFor(this.runtime.config.workspaceRoot, sessionId),
+              EffectJournal.pathFor(this.sections.workspace.workspaceRoot, sessionId),
             )
           : undefined;
       // 单次授权台账：与审计记录同源开启（AAT §6.4；执行前 consume，重启后拒绝复用）。
       const authorizationLedger =
-        this.runtime.config.auditRecords === true
+        this.sections.workspace.auditRecords === true
           ? AuthorizationLedger.open(
-              AuthorizationLedger.pathFor(this.runtime.config.workspaceRoot, sessionId),
+              AuthorizationLedger.pathFor(this.sections.workspace.workspaceRoot, sessionId),
             )
           : undefined;
       // 开场依赖（技能/规划/长时程）：以箭头回调注入，避免把 Agent 的私有方法暴露给 setup。
@@ -517,7 +522,7 @@ export class Agent implements AgentPort {
         { mode, prompt, sessionId, eventLog, recorder, images, files },
       );
       const effort = AgentTurnSetup.executorReasoningEffort(
-        this.runtime.config.reasoning,
+        this.sections.model.reasoning,
         effectivePrompt,
       );
       // V2：会话级取消令牌（贯穿模型请求 fetch）+ 增量持久化器（write-behind）+ 回卷回调，按 sessionId 登记。
@@ -597,25 +602,25 @@ export class Agent implements AgentPort {
       opened.bindRunner(runner);
       outcome = await runner.run({
         sessionId: input.sessionId,
-        workspaceRoot: this.runtime.config.workspaceRoot,
+        workspaceRoot: this.sections.workspace.workspaceRoot,
         // 2026-11-12 审计 P1：回合级取消断言此前是死代码——context.signal 从未被接线，
         // signal 忽略型（本地/mock）模型的回合在 Stop 后照常产出「完成」结果。
         // 现在把会话令牌的 AbortSignal 传入回合上下文，回合起点/步边界的 assertNotAborted 生效。
         signal: opened.entry.cancel.toAbortSignal(),
-        ...(this.runtime.config.delegation !== undefined
-          ? { delegation: this.runtime.config.delegation }
+        ...(this.sections.security.delegation !== undefined
+          ? { delegation: this.sections.security.delegation }
           : {}),
-        ...(this.runtime.config.delegationSigner !== undefined
-          ? { delegationSigner: this.runtime.config.delegationSigner }
+        ...(this.sections.security.delegationSigner !== undefined
+          ? { delegationSigner: this.sections.security.delegationSigner }
           : {}),
         ...(this.delegationUsage !== undefined
           ? { delegationUsage: this.delegationUsage }
           : {}),
-        ...(this.runtime.config.delegationTrust !== undefined
-          ? { delegationTrust: this.runtime.config.delegationTrust }
+        ...(this.sections.security.delegationTrust !== undefined
+          ? { delegationTrust: this.sections.security.delegationTrust }
           : {}),
-        ...(this.runtime.config.delegationRevocations !== undefined
-          ? { delegationRevocations: this.runtime.config.delegationRevocations }
+        ...(this.sections.security.delegationRevocations !== undefined
+          ? { delegationRevocations: this.sections.security.delegationRevocations }
           : {}),
       });
       // M64/M65/M88：读数入账 + 缓存守卫判定收进回合收尾协作者。

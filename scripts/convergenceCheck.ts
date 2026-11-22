@@ -125,6 +125,16 @@ export class ConvergenceCheck {
           (total, text) => total + (CommentStripper.strip(text).match(/process\.env/g) ?? []).length,
           0,
         ),
+    },    {
+      id: 'config.bareReads',
+      label: 'runtime.config 直读（未走分区）',
+      unit: '处',
+      measure: (root) =>
+        [...ConvergenceCheck.srcTextsOf(root).texts.values()].reduce(
+          (total, text) =>
+            total + (CommentStripper.strip(text).match(/\.runtime\.config\.[A-Za-z0-9_]+/g) ?? []).length,
+          0,
+        ),
     },
     {
       id: 'config.fields',
