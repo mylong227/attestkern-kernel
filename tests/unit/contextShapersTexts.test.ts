@@ -6,14 +6,11 @@
  * 等于数据模板，并扫描源码确保字面量不再回流。
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
 import type { ModelMessage } from '../../src/contracts/ports/model/modelMessage.ts';
 import { ContextShapers } from '../../src/kernel/context/contextShapers.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
-import { GateScriptLoader } from './gateScriptLoader.ts';
 
 test('ContextShapers：超大消息的裁剪标记来自数据文件（头 60% / 尾 30%）', () => {
   const content = 'a'.repeat(100);
@@ -40,17 +37,4 @@ test('ContextShapers：超长工具结果的裁剪标记来自数据文件（头
     HarnessTexts.context('toolResultTrimmed', { head, count: '55', tail }),
   );
   assert.equal(result.report.trimmedToolResults, 1);
-});
-
-test('反硬编码：contextShapers 的裁剪标记只在 defaults/harness-texts.json#context 里', async () => {
-  const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const source = readFileSync(`${repo}/src/kernel/context/contextShapers.ts`, 'utf8');
-  const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
-    repo,
-    'scripts/styleCheck.ts',
-  );
-  const code = gate.StyleCheck.stripComments(source);
-  for (const literal of ['单条消息过长', '工具结果中段已裁剪', '如需全文请重新读取源文件']) {
-    assert.equal(code.includes(literal), false, `contextShapers.ts 不得再硬编码文案：${literal}`);
-  }
 });

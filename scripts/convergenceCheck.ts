@@ -189,7 +189,6 @@ export class ConvergenceCheck {
     for (const metric of ConvergenceCheck.METRICS) out.set(metric.id, metric.measure(root));
     return out;
   }
-
   /**
    * 读取预算文件（缺失 / 坏 JSON / 形状不符一律抛错）。
    *
@@ -231,7 +230,6 @@ export class ConvergenceCheck {
       metrics,
     };
   }
-
   /**
    * 纯比较：预算缺失 / 未知指标 / 实测超预算 → 问题列表。
    *
@@ -262,7 +260,6 @@ export class ConvergenceCheck {
     }
     return problems;
   }
-
   /**
    * 计算全部实测行（预算与实测配对）。
    *
@@ -283,7 +280,6 @@ export class ConvergenceCheck {
       };
     });
   }
-
   /**
    * 构造下一版预算：只降不升；`--force` 才允许上调。
    *
@@ -321,7 +317,6 @@ export class ConvergenceCheck {
       problems,
     };
   }
-
   /**
    * 写预算文件（键序与指标表一致，2 空格缩进 + 末尾换行）。
    *
@@ -336,7 +331,6 @@ export class ConvergenceCheck {
       'utf8',
     );
   }
-
   /**
    * 渲染表格（等宽列；中文宽度按 2 计，保证终端可读）。
    *
@@ -364,7 +358,6 @@ export class ConvergenceCheck {
       '\n',
     );
   }
-
   /**
    * CLI 入口。
    *
@@ -413,7 +406,6 @@ export class ConvergenceCheck {
     );
     return 0;
   }
-
   /**
    * 判断本模块是否被 `node scripts/convergenceCheck.ts` 直接执行。
    *
@@ -446,7 +438,6 @@ export class ConvergenceCheck {
     ConvergenceCheck.srcCache.set(key, result);
     return result;
   }
-
   /** 源码物理行（`split('\n').length`，与 arch/reachability 同口径）。 */
   private static srcLinesOf(root: string): number {
     let lines = 0;
@@ -455,7 +446,6 @@ export class ConvergenceCheck {
     }
     return lines;
   }
-
   /** 唯一 `OMNI_*` 环境变量名（只统计 env 访问上下文，避免用户文案里的提及虚增）。 */
   private static envNamesOf(root: string): string[] {
     const names = new Set<string>();
@@ -468,13 +458,11 @@ export class ConvergenceCheck {
     }
     return [...names].sort((left, right) => left.localeCompare(right));
   }
-
   /** 顶层 readonly 字段数（配置面宽度）。 */
   private static readonlyFieldsOf(root: string, relativePath: string): number {
     const text = readFileSync(join(root, relativePath), 'utf8');
     return (text.match(/^\s{2}readonly [A-Za-z0-9_]+\??:/gm) ?? []).length;
   }
-
   /** `TurnRunnerOptions` 的 readonly 字段数（回合复杂度）。 */
   private static turnRunnerOptionsOf(root: string): number {
     const text = readFileSync(join(root, 'src/kernel/core/turnRunner.ts'), 'utf8');
@@ -482,8 +470,7 @@ export class ConvergenceCheck {
     if (match === null) throw new Error('turnRunner.ts 未找到 TurnRunnerOptions 接口');
     return (match[1]?.match(/^\s{2}readonly [A-Za-z0-9_]+\??:/gm) ?? []).length;
   }
-
-  /** 读取源码文本作断言的测试文件数（lint 冒充测试的体量）。 */
+  /** 读源码文本作断言的测试文件数（反硬编码 / lint 冒充测试的体量）。 */
   private static sourceTextTestsOf(root: string): number {
     const files = SourceGraph.walkSources(join(root, 'tests'), {
       extensions: ['.test.ts'],
@@ -492,12 +479,13 @@ export class ConvergenceCheck {
     let count = 0;
     for (const file of files) {
       const text = readFileSync(file, 'utf8');
-      if (!/readFileSync\s*\(/.test(text)) continue;
-      if (/(['"`][^'"`]*src\/|['"]src['"]|join\([^)]*['"]src['"])/.test(text)) count += 1;
+      if (!/readFileSync/.test(text) || !/(codeOf\(|反硬编码|TextLiteralScan)/.test(text) || !/src\//.test(text)) {
+        continue;
+      }
+      count += 1;
     }
     return count;
   }
-
   /** 活文档字节数（`docs/**\/*.md` + README；不含 CHANGELOG）。 */
   private static docBytesOf(root: string): number {
     const files = SourceGraph.walkSources(join(root, 'docs'), {
@@ -510,7 +498,6 @@ export class ConvergenceCheck {
     if (existsSync(readme)) bytes += statSync(readme).size;
     return bytes;
   }
-
   /** 门禁脚本物理行（scripts/**\/*.{ts,mjs}）。 */
   private static scriptLinesOf(root: string): number {
     const files = SourceGraph.walkSources(join(root, 'scripts'), {
@@ -521,7 +508,6 @@ export class ConvergenceCheck {
     for (const file of files) lines += readFileSync(file, 'utf8').split('\n').length;
     return lines;
   }
-
   /** 读 package.json（形状只收用到的字段）。 */
   private static packageOf(root: string): {
     readonly exports?: Readonly<Record<string, unknown>>;

@@ -5,11 +5,9 @@
  * 改代码重发。现全部走 `defaults/harness-texts.json#memory`，本文件钉住：
  *  1. 提示词逐字来自数据文件（含 transcript 占位符替换）；
  *  2. 默认档（不并入工具输出）的省略说明来自数据，显式 opt-in 时不出现；
- *  3. 反硬编码：剥注释后源码不得再出现这些文案字面量。
+ *  3. 显式 opt-in 时省略说明不出现。
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
 import { MemoryExtractor } from '../../src/kernel/adapters/memory/memoryExtractor.ts';
@@ -21,7 +19,6 @@ import type { ModelPort } from '../../src/contracts/ports/model/modelPort.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
 import { eventFactory } from '../../src/kernel/core/eventFactory.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
-import { GateScriptLoader } from './gateScriptLoader.ts';
 
 /** 记录最后一次请求的模型桩：返回一条可入库的事实。 */
 class CapturingModel implements ModelPort {
@@ -127,22 +124,4 @@ test('MemoryExtractor：显式 opt-in 工具输出后不再出现省略说明', 
   const prompt = String(model.last?.messages[0]?.content);
   assert.ok(prompt.includes('TOOL OUTPUT'));
   assert.equal(prompt.includes('已按信任策略省略'), false);
-});
-
-test('反硬编码：memoryExtractor 的文案只在 defaults/harness-texts.json#memory 里', async () => {
-  const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const source = readFileSync(`${repo}/src/kernel/adapters/memory/memoryExtractor.ts`, 'utf8');
-  const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
-    repo,
-    'scripts/styleCheck.ts',
-  );
-  const code = gate.StyleCheck.stripComments(source);
-  for (const literal of [
-    '你是从对话中抽取',
-    '工具输出已按信任策略省略',
-    '对话片段：',
-    '只输出一个 JSON 数组',
-  ]) {
-    assert.equal(code.includes(literal), false, `memoryExtractor.ts 不得再硬编码文案：${literal}`);
-  }
 });

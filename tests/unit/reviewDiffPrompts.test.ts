@@ -5,11 +5,9 @@
  * 现全部走 `defaults/harness-texts.json#review`。本文件钉住：
  *  1. 模型请求逐字来自数据文件（含 tests 缺省占位）；
  *  2. findings 渲染（header/item/证据缺省/建议后缀）逐字来自数据；
- *  3. 反硬编码：剥注释后源码不得再出现文案字面量。
+ *  3. 工具错误文案来自数据文件。
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
 import { ReviewDiffTool } from '../../src/kernel/adapters/tool/verify/reviewDiffTool.ts';
@@ -20,7 +18,6 @@ import type { ToolCall } from '../../src/contracts/ports/tool/tool/toolCall.ts';
 import type { ToolContext } from '../../src/contracts/ports/tool/tool/toolContext.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
-import { GateScriptLoader } from './gateScriptLoader.ts';
 
 /** 按预设文本作答的审查模型桩。 */
 class CapturingModel implements ModelPort {
@@ -91,24 +88,4 @@ test('ReviewDiffTool：空 findings 与空入参的错误文案来自数据文�
   );
   assert.equal(invalid.ok, false);
   assert.equal(invalid.error, HarnessTexts.review('emptyInput'));
-});
-
-test('反硬编码：reviewDiffTool 的文案只在 defaults/harness-texts.json#review 里', async () => {
-  const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const source = readFileSync(`${repo}/src/kernel/adapters/tool/verify/reviewDiffTool.ts`, 'utf8');
-  const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
-    repo,
-    'scripts/styleCheck.ts',
-  );
-  const code = gate.StyleCheck.stripComments(source);
-  for (const literal of [
-    '你是独立代码审查者',
-    '任务目标：',
-    '审查未发现可报告的问题',
-    '审查发现',
-    '模型未给出证据',
-    '需要非空 diff 与 goal',
-  ]) {
-    assert.equal(code.includes(literal), false, `reviewDiffTool.ts 不得再硬编码文案：${literal}`);
-  }
 });

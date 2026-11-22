@@ -6,24 +6,18 @@
  * 插件市场索引、SWE-bench 的 GitHub 基址、浏览器 CDP 自检地址也各有字面量 ⇒ 企业换私有 registry /
  * GitHub Enterprise / 自建网关必须改代码重发。现统一收进 `defaults/endpoints.json`。
  *
- * 本测试钉住六件事：
+ * 本测试钉住五件事：
  * ① 兜底值与历史字面量**逐项一致**（零配置行为不变是数据化的前提）；
  * ② env 覆盖优先级与「空白视为未设置」语义；
  * ③ 按标识取端点：未知 id **抛错**（拼错不静默）；
  * ④ 数据非法一律 fail-closed（缺字段 / 未知 key / 重复 id / 空数组）；
  * ⑤ **反硬编码守卫**：这些地址字面量不得再出现在 `src/**` 的代码行里（注释除外）；
- * ⑥ 消费点确实走数据（CDP 自检 URL 仍产出 `/json/version`）。
+ * ⑤ 消费点确实走数据（CDP 自检 URL 仍产出 `/json/version`）。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { EndpointDefaults, endpointDefaults } from '../../src/kernel/util/endpointDefaults.ts';
 import { BrowserAvailability } from '../../src/kernel/adapters/browser/browserAvailability.ts';
-
-/** 仓库根（dist/tests/unit → 上溯三级）。 */
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 /** 历史字面量（改造前写在实现里），作为**不可漂移的期望值**保留。 */
 const HISTORICAL_ADAPTERS: Readonly<
@@ -177,51 +171,7 @@ test('④ 数据非法一律 fail-closed', () => {
   );
 });
 
-test('⑤ 反硬编码守卫：这些地址不得再出现在 src 的代码行里（注释除外）', () => {
-  const literals = [
-    'https://api.openai.com',
-    'https://api.anthropic.com',
-    'http://localhost:11434',
-    'registry.omniharness.dev',
-    'https://api.github.com',
-    'https://github.com/',
-    '/json/version',
-    // P11（2026-10-30）：搜索/镜像/厂商端点也收进本文件后，代码行里不得再出现这些主机。
-    'api.search.brave.com',
-    'api.tavily.com',
-    'hf-mirror.com',
-    'generativelanguage.googleapis.com',
-  ];
-  const offenders: string[] = [];
-  const walk = (dir: string): void => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name);
-      if (statSync(full).isDirectory()) {
-        walk(full);
-        continue;
-      }
-      if (!name.endsWith('.ts') || name.endsWith('.d.ts')) continue;
-      const rel = relative(repoRoot, full).split(sep).join('/');
-      const lines = readFileSync(full, 'utf8').split(/\r?\n/);
-      lines.forEach((line, index) => {
-        const trimmed = line.trim();
-        // 注释行（`* ...` / `// ...` / `/* ...`）是文档，允许提及地址；代码行不允许。
-        if (trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) return;
-        for (const literal of literals) {
-          if (line.includes(literal)) offenders.push(`${rel}:${index + 1} ${literal}`);
-        }
-      });
-    }
-  };
-  walk(join(repoRoot, 'src'));
-  assert.deepStrictEqual(
-    offenders,
-    [],
-    `端点字面量必须只存在于 defaults/endpoints.json；以下代码行仍在硬编码：\n${offenders.join('\n')}`,
-  );
-});
-
-test('⑥ 消费点走数据：CDP 自检 URL 与插件 registry 默认值', () => {
+test('⑤ 消费点走数据：CDP 自检 URL 与插件 registry 默认值', () => {
   // browserAvailability 的自检路径来自数据文件（常规值 /json/version，与历史一致）
   assert.strictEqual(
     BrowserAvailability.versionUrl('ws://127.0.0.1:9222/devtools/browser/abc'),

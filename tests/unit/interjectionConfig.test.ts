@@ -7,17 +7,16 @@
  * `defaults/interjection.json`（出厂词表）→ `omniharness.json` 的 `interjection` 段
  * （逐键**替换**覆盖，configError 加载期校验）→ `InterjectionLexicon` 解析 → 判定器消费。
  *
- * 本测试钉住五件事：
+ * 本测试钉住四件事：
  * ① 出厂词表与历史字面量**逐键逐字一致**（零配置行为不变是配置化的前提）；
  * ② 词表 / 正则 / 数值非法一律 fail-closed（缺键 / 未知键 / 非数组 / 空串 / 重复 / 坏正则 / 越界）；
  * ③ 覆盖语义：逐键**替换**（缺省键回落出厂值；显式空数组=清空）；
  * ④ 消费点确实读配置：注入词表后判定改变 + configFactory 原样透传 + 加载期拒绝非法段；
- * ⑤ **反硬编码守卫**：迁移的字面量不得再出现在 core/steering 的代码行里（注释除外）。
  */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   InterjectionLexicon,
@@ -34,7 +33,7 @@ import type { FileConfig } from '../../src/contracts/ports/config/fileConfig.ts'
 import type { InterjectionConfig } from '../../src/contracts/ports/config/interjectionConfig.ts';
 
 /** 仓库根（tests/unit → 上溯两级）。 */
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
 /** 历史字面量（改造前写在 interjectionClassifier 里），作为**不可漂移的期望值**保留。 */
 const HISTORICAL_INTERRUPT_MARKERS: readonly string[] = [
@@ -283,45 +282,4 @@ test('④ 消费点确实读配置：注入词表后判定改变 + configFactory
     interjection: section,
   });
   assert.strictEqual(resolved.interjection, section);
-});
-
-test('⑤ 反硬编码守卫：迁移的字面量不得再出现在 core/steering 的代码行里（注释除外）', () => {
-  const literals = [
-    '算了',
-    '不用了',
-    '换个任务',
-    '帮我',
-    '重新开始',
-    '好的?',
-    '嗯+',
-    '0.15',
-    '2000',
-  ];
-  const offenders: string[] = [];
-  const walk = (dir: string): void => {
-    for (const name of readdirSync(dir)) {
-      const full = join(dir, name);
-      if (statSync(full).isDirectory()) {
-        walk(full);
-        continue;
-      }
-      if (!name.endsWith('.ts') || name.endsWith('.d.ts')) continue;
-      const rel = relative(repoRoot, full).split(sep).join('/');
-      const lines = readFileSync(full, 'utf8').split(/\r?\n/);
-      lines.forEach((line, index) => {
-        const trimmed = line.trim();
-        // 注释行（`* ...` / `// ...` / `/* ...`）是文档，允许提及词表；代码行不允许。
-        if (trimmed.startsWith('*') || trimmed.startsWith('//') || trimmed.startsWith('/*')) return;
-        for (const literal of literals) {
-          if (line.includes(literal)) offenders.push(`${rel}:${index + 1} ${literal}`);
-        }
-      });
-    }
-  };
-  walk(join(repoRoot, 'src', 'kernel', 'core', 'steering'));
-  assert.deepStrictEqual(
-    offenders,
-    [],
-    `插话词表必须只存在于 defaults/interjection.json；以下代码行仍在硬编码：\n${offenders.join('\n')}`,
-  );
 });

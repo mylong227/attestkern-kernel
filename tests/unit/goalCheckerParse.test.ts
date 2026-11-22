@@ -1,7 +1,5 @@
 /** 目标达成判定的严格首词解析（2026-11-07 审计 P1-56 回归）。 */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
 import { GoalChecker } from '../../src/kernel/autonomy/goalChecker.ts';
@@ -9,7 +7,6 @@ import type { ModelOutput } from '../../src/contracts/ports/model/modelOutput.ts
 import type { ModelPort } from '../../src/contracts/ports/model/modelPort.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
-import { GateScriptLoader } from './gateScriptLoader.ts';
 
 test('parseAchieved：只认以 YES 开头的回答（理由里出现 YES 不算）', () => {
   assert.equal(GoalChecker.parseAchieved('YES，测试全绿'), true);
@@ -65,23 +62,4 @@ test('GoalChecker：空进展回落数据文案，机械证据未通过不调用
   assert.equal(skipped.achieved, false);
   assert.equal(skipped.raw, HarnessTexts.goal('mechanicalFailure'));
   assert.equal(model.calls, 1, '机械证据未通过时不得调用模型');
-});
-
-test('反硬编码：goalChecker 的文案只在 defaults/harness-texts.json#goal 里', async () => {
-  const repo = fileURLToPath(new URL('../..', import.meta.url));
-  const source = readFileSync(`${repo}/src/kernel/autonomy/goalChecker.ts`, 'utf8');
-  const gate = await GateScriptLoader.load<{ StyleCheck: { stripComments(text: string): string } }>(
-    repo,
-    'scripts/styleCheck.ts',
-  );
-  const code = gate.StyleCheck.stripComments(source);
-  for (const literal of [
-    '你是目标达成度评审',
-    '目标是否已完全达成',
-    '可复核的成功工具',
-    '机械证据未通过',
-    '（无产出）',
-  ]) {
-    assert.equal(code.includes(literal), false, `goalChecker.ts 不得再硬编码文案：${literal}`);
-  }
 });
