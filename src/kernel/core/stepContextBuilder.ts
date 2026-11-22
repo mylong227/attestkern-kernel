@@ -407,8 +407,8 @@ export class StepContextBuilder {
         fresh: plan,
         direct,
         budgetTokens: StepContextBuilder.TOOL_SCHEMA_BUDGET_TOKENS,
-        // M93 三轮 P2-3：判据可复现通道（缺省 append = A/B 优选；asc 作被证伪对照基线）。
-        order: RuntimeFlags.fromProcess().toolPlanOrder,
+        // M93 三轮 P2-3：append 为 A/B 优选；被证伪的 asc 对照开关已删除。
+        order: 'append',
       });
       this.toolPlanState.orderedVisible = [...stable.stableOrder];
       this.lastDeferredTools = [...stable.deferredNames];

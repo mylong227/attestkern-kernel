@@ -14,7 +14,7 @@ import type { MediaAnalysisConfig } from './mediaConfigResolver.ts';
 import type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
 
 export type { MediaStack } from '../../contracts/ports/media/mediaStack.ts';
-import { LimitEnv } from '../util/limitEnv.ts';
+import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 
 /** 二进制定位验证超时（毫秒）：`-version` 是毫秒级动作，10s 已是极宽松上界。 */
@@ -61,10 +61,10 @@ export class MediaStackAssembler {
     processConcurrency?: number,
   ): MediaStack {
     const options = MediaConfigResolver.resolve(config, env);
-    // 并发闸的层级（2026-10-30 数据化）：配置段 > env（LimitEnv 宽松解释）> 数据默认值。
+    // 并发闸的层级（2026-10-30 数据化）：配置段 > env（RuntimeFlags.intEnv 宽松解释）> 数据默认值。
     const concurrency =
       processConcurrency ??
-      LimitEnv.int(
+      RuntimeFlags.intEnv(
         'OMNI_MEDIA_PROCESS_CONCURRENCY',
         runtimeLimits.defaults().media.processConcurrency,
       );

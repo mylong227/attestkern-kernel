@@ -251,7 +251,7 @@ export class RuntimeLimits {
   /**
    * 解析 media 段（ffmpeg/ffprobe 并发上限）。
    *
-   * **env 语义**：`OMNI_MEDIA_PROCESS_CONCURRENCY` 由调用点的 `LimitEnv` 宽松解释
+   * **env 语义**：`OMNI_MEDIA_PROCESS_CONCURRENCY` 由调用点的 `RuntimeFlags.intEnv` 宽松解释
    * （写错回落默认），数据里的 env 字段只作文档声明；配置段是严格层。
    */
   private resolveMedia(

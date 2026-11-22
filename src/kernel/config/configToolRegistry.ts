@@ -22,7 +22,7 @@ import { ReadFileTool } from '../adapters/tool/fs/readFileTool.ts';
 import { EditFileTool } from '../adapters/tool/fs/editFileTool.ts';
 import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
 import { FairSessionScheduler } from '../util/concurrency/fairSessionScheduler.ts';
-import { LimitEnv } from '../util/limitEnv.ts';
+import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { GrepTool } from '../adapters/tool/fs/grepTool.ts';
 import { GlobTool } from '../adapters/tool/fs/globTool.ts';
@@ -235,19 +235,19 @@ export class ConfigToolRegistry {
     const ledger = coordinator.ledger;
     // 多会话并发闸门：总量有界（默认 8 个前台 shell）+ 会话公平（不是 FIFO，避免一个会话
     // 塞满队列让另一个会话的命令长时间拿不到槽位）。2026-10-30 数据化：**配置段 > env > 数据默认值**；
-    // env 仍走 `LimitEnv`（写错忽略并回落），配置段则已在加载期严格校验。
+    // env 仍走 `RuntimeFlags.intEnv`（写错忽略并回落），配置段则已在加载期严格校验。
     const shellDefaults = runtimeLimits.defaults().tools;
     const shellConfigured = seed.limits?.tools;
     const shellGovernor = FairSessionScheduler.shared(`shell:${coordinator.root}`, {
       limit:
         shellConfigured?.shellConcurrency ??
-        LimitEnv.int('OMNI_SHELL_CONCURRENCY', shellDefaults.shellConcurrency),
+        RuntimeFlags.intEnv('OMNI_SHELL_CONCURRENCY', shellDefaults.shellConcurrency),
       maxQueuePerSession:
         shellConfigured?.shellQueuePerSession ??
-        LimitEnv.int('OMNI_SHELL_QUEUE_PER_SESSION', shellDefaults.shellQueuePerSession),
+        RuntimeFlags.intEnv('OMNI_SHELL_QUEUE_PER_SESSION', shellDefaults.shellQueuePerSession),
       maxQueueTotal:
         shellConfigured?.shellQueueTotal ??
-        LimitEnv.int('OMNI_SHELL_QUEUE_TOTAL', shellDefaults.shellQueueTotal),
+        RuntimeFlags.intEnv('OMNI_SHELL_QUEUE_TOTAL', shellDefaults.shellQueueTotal),
     });
     // 工具族共用同一策略实例：shell / shell_interactive 的裁决口径不漂移。
     const shellPolicy = new ShellCommandPolicy();

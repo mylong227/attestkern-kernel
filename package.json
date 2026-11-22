@@ -278,7 +278,6 @@
     "./kernel/util/endpointDefaults.js": "./dist/kernel/util/endpointDefaults.js",
     "./kernel/util/hashChain.js": "./dist/kernel/util/hashChain.js",
     "./kernel/util/id.js": "./dist/kernel/util/id.js",
-    "./kernel/util/limitEnv.js": "./dist/kernel/util/limitEnv.js",
     "./kernel/util/logger.js": "./dist/kernel/util/logger.js",
     "./kernel/util/omniHome.js": "./dist/kernel/util/omniHome.js",
     "./kernel/util/outputDecoder.js": "./dist/kernel/util/outputDecoder.js",

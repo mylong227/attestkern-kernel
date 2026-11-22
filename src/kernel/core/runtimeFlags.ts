@@ -2,6 +2,7 @@ import {
   EnforcementModeResolver,
   type EnforcementMode,
 } from '../security/enforcementModeResolver.ts';
+import { log } from '../util/logger.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -10,17 +11,20 @@ const HOUR_MS = 60 * 60 * 1000;
  *
  * 这些旋钮不进用户配置 schema（与既有先例一致），但散落在 Agent / 上下文 / 工具执行 /
  * 失控检测里各读一次会让「默认值」与「关闭语义」出现多份口径。本类把键名、默认值与
- * 解析规则收在一处；调用方只读语义化属性，不再直接碰 `process.env`。
+ * 解析规则收在一处；调用方只读语义化属性，不再直接碰进程环境。
  */
 export class RuntimeFlags {
   private constructor(private readonly env: NodeJS.ProcessEnv) {}
+
+  /** 进程环境快照引用（唯一读取点）。 */
+  private static readonly PROCESS_ENV: NodeJS.ProcessEnv = process.env;
 
   /**
    * 从进程环境构造（测试可注入独立环境表）。
    * @param env 环境变量源。
    * @returns 标志解析器。
    */
-  public static fromProcess(env: NodeJS.ProcessEnv = process.env): RuntimeFlags {
+  public static fromProcess(env: NodeJS.ProcessEnv = RuntimeFlags.PROCESS_ENV): RuntimeFlags {
     return new RuntimeFlags(env);
   }
 
@@ -57,14 +61,6 @@ export class RuntimeFlags {
   /** reviewer 阻断（缺省 advisory；`OMNI_REVIEW_BLOCK=1` 阻断）。 */
   public get reviewBlock(): boolean {
     return this.env['OMNI_REVIEW_BLOCK'] === '1';
-  }
-
-  /**
-   * 稳定可见序选择（M93 二轮 P2-3 判据可复现通道；缺省 `append` = A/B 优选）。
-   * `OMNI_TOOL_PLAN_ORDER=asc` 切换被证伪的升序方案作对照基线——生产路径不要设置。
-   */
-  public get toolPlanOrder(): 'append' | 'asc' {
-    return this.env['OMNI_TOOL_PLAN_ORDER'] === 'asc' ? 'asc' : 'append';
   }
 
   /** 上下文削减（缺省开；`OMNI_CONTEXT_SHAPERS=0` 关）。 */
@@ -144,6 +140,34 @@ export class RuntimeFlags {
    * @param fallback 缺省值。
    * @returns 生效值。
    */
+  /**
+   * 读取整数型环境限制（唯一实现；原 `LimitEnv` 归并于此）。
+   *
+   * 未配置 / 空串 / 非整数 / 小于 `min` 一律回落 `fallback` 并 warn；绝不因坏环境变量
+   * 让服务以危险口径运行。
+   *
+   * @param name 环境变量名。
+   * @param fallback 回退值。
+   * @param min 允许的最小值（含）；缺省 1。
+   * @param env 环境表（测试可注入；缺省进程环境）。
+   * @returns 生效的整数限制。
+   */
+  public static intEnv(
+    name: string,
+    fallback: number,
+    min = 1,
+    env: NodeJS.ProcessEnv = RuntimeFlags.PROCESS_ENV,
+  ): number {
+    const raw = env[name];
+    if (raw === undefined || raw.trim() === '') return fallback;
+    const parsed = Number(raw);
+    if (!Number.isFinite(parsed) || !Number.isInteger(parsed) || parsed < min) {
+      log.warn('limitEnv.invalid', { name, raw, fallback });
+      return fallback;
+    }
+    return parsed;
+  }
+
   private static int(raw: string | undefined, fallback: number): number {
     if (raw === undefined || raw === '') return fallback;
     const value = Number(raw);

@@ -36,7 +36,6 @@ export { ErrorMessage } from './util/errorMessage.ts';
 export { Id } from './util/id.ts';
 export { PendingRequests } from './util/concurrency/pendingRequests.ts';
 export { ConcurrencyLimiter } from './util/concurrency/concurrencyLimiter.ts';
-export { LimitEnv } from './util/limitEnv.ts';
 export { runtimeLimits } from './util/runtimeLimits.ts';
 export { OmniHome } from './util/omniHome.ts';
 export { SafePort } from './util/safePort.ts';

@@ -3,27 +3,27 @@
   "updatedAt": "2026-11-22",
   "metrics": {
     "src.lines": {
-      "max": 167598,
+      "max": 167587,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {
-      "max": 1237,
+      "max": 1236,
       "note": "源码文件数；与行数一起防「拆文件绕过行数上限」"
     },
     "src.exportClasses": {
-      "max": 829,
+      "max": 828,
       "note": "导出类；防拆分上帝类之后表面积继续膨胀"
     },
     "pkg.subpaths": {
-      "max": 347,
+      "max": 346,
       "note": "exports 子路径；这才是真实 API 面，不是 60 顶层符号的故事"
     },
     "config.envNames": {
-      "max": 87,
+      "max": 86,
       "note": "唯一 OMNI_* 名；配置面宽度"
     },
     "config.envSites": {
-      "max": 146,
+      "max": 144,
       "note": "process.env 直读点；「配置统一入口」的反向指标"
     },
     "config.fields": {
