@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 
-/** 公开面上限（`docs/ROADMAP.md` 与 `docs/BOUNDARY.md` 的同一数字）。 */
+/** 公开面上限（`docs/CONVERGENCE.md` 与 `docs/BOUNDARY.md` 的同一数字）。 */
 export const MAX_PUBLIC_SYMBOLS = 60;
 
 /**

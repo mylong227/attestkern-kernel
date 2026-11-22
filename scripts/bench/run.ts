@@ -4,7 +4,7 @@
  *
  * 背景：2026-11-03 审计（底稿已归档）指出历史性能结论全部引用仓外已删除的 evals/reports 目录，
  * 不可复现。本脚本是测量层的最小闭环——同一组探针在优化前后跑出可 diff 的数字，
- * 调研结论与优化验收都以它为准（判据见 docs/RESEARCH-2026-11.md）。
+ * 调研结论与优化验收都以它为准（判据见 history/RESEARCH-2026-11.md）。
  *
  * 运行：`npm run bench`（= build + `node --expose-gc scripts/bench/run.ts`）。
  * 输出：人类可读表 + JSON；`--out <file>` 时把 JSON 落盘（前后对照用，不入库）。

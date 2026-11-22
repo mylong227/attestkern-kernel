@@ -369,15 +369,19 @@
   "files": [
     "dist",
     "defaults",
-    "docs/BOUNDARY.md",
-    "docs/ROADMAP.md",
     "examples",
     "CHANGELOG.md",
     "LICENSE",
     "NOTICE",
     "README.md",
-    "docs/RECEIPTS.md",
-    "docs/API.md"
+    "docs/ARCHITECTURE.md",
+    "docs/API.md",
+    "docs/SECURITY.md",
+    "docs/OPERATIONS.md",
+    "docs/BOUNDARY.md",
+    "docs/CONVERGENCE.md",
+    "docs/WIRING.md",
+    "docs/RELEASE.md"
   ],
   "scripts": {
     "build": "node scripts/build.ts",

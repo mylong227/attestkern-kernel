@@ -1,5 +1,5 @@
 /**
- * 单元测试：TokenEstimator 单例共享（M8-P2，调研底稿 docs/RESEARCH-2026-11.md）。
+ * 单元测试：TokenEstimator 单例共享（M8-P2，调研底稿 history/RESEARCH-2026-11.md）。
  *
  * 契约：压缩器与容量分解器共享**同一个** TokenEstimator——两套并行缓存栈（per-message
  * WeakMap + 512-LRU ×2）合一，长会话不再为同一批消息白滞留一份转录体积的记账缓存。

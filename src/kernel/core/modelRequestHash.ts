@@ -17,7 +17,7 @@ import { Canonical } from '../context/canonical.ts';
  *  - key 序无关：序列化走 {@link Canonical.stableStringify}（递归字典序 + 剔除 `undefined`），
  *    同一逻辑请求的不同对象实例（含 JSON 往返、字段书写顺序不同）得到同一串字节。
  *
- * 为什么需要它（原 docs/RESEARCH-2026-11J.md §5.3，随 R22 文档清偿退役——git 历史可溯）：事件序 / 投影 / 压缩三层确定性已有判据，
+ * 为什么需要它（原 history/RESEARCH-2026-11J.md §5.3，随 R22 文档清偿退役——git 历史可溯）：事件序 / 投影 / 压缩三层确定性已有判据，
  * 但「回滚到检查点后，下一次发给模型的请求与当时那次等价」此前没有任何端到端判据。
  */
 export class ModelRequestHash {

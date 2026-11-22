@@ -5,7 +5,7 @@
  * 为什么独立实现 JCS/SHA-256：复核器的可信度来自「不共享被复核方的代码路径」。
  * 与签发方共享实现 = 共享缺陷 = 变异类篡改（规范化分歧）不可检。本文件是
  * 「第三方能否离线复核」的可行性证明（`m5-offline-verify`），也是给外部复核者
- * 的参考实现；docs/RECEIPTS.md 记录与签发方实现的字段/字节对齐点。
+ * 的参考实现；docs/SECURITY.md 记录与签发方实现的字段/字节对齐点。
  *
  * 零出网：不 import http/net/tls/fetch。**锚定验签**在显式传 `--tsa-trust` 时走内核构建产物
  * `dist/receipts.js` 的 `Rfc3161Verifier`（messageImprint + CMS 签名 + 可选证书链/nonce/时间窗口）；

@@ -6,7 +6,7 @@
  *
  * 这里的「令牌字节包含 payloadHash」只是**请求期形态守卫**（拒绝明显错配的 TSA 响应），
  * 不构成验证；离线复核由 {@link Rfc3161Verifier} 真实解析 TSTInfo.messageImprint 并
- * （调用方给 TSA 信任输入时）验证 CMS 签名——见 docs/RECEIPTS.md §1.7。
+ * （调用方给 TSA 信任输入时）验证 CMS 签名——见 docs/SECURITY.md §1.7。
  *
  * fail-soft 且**不静默**：网络错误记入 warn 日志、返回空数组——回执照常落账，
  * `anchors: []` 由复核判 `anchored:false`（绝不为凑数伪造锚）。

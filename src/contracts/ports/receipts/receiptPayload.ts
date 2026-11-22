@@ -3,7 +3,7 @@
  *
  * 对齐 IETF draft-marques-asqav-compliance-receipts 的**字段语义**（单 issuer 线性链、
  * 规范化字节哈希、前驱绑定）；可选字段 `retentionUntil` / `counterpartyBinding` 已进入载荷，
- * 策略检查见 `ReceiptPolicy`。**明确不做**：法律合规声明（未实现项清单见 docs/RECEIPTS.md）。
+ * 策略检查见 `ReceiptPolicy`。**明确不做**：法律合规声明（未实现项清单见 docs/SECURITY.md）。
  *
  * 措辞纪律：本模块「可用于支撑 EU AI Act Art.12(1) 的自动记录义务」，不宣称「合规」。
  */

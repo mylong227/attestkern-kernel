@@ -1,8 +1,8 @@
 # 收敛基线（2026-11-22）
 
 > **一句话**：这份文件取代「里程碑账本」，回答一个问题——**系统有没有在变胖，凭什么说没有**。
-> 机检：`npm run drift:check`；预算：`defaults/convergence-budget.json`（单一来源）；
-> 历史账本归档在 [ROADMAP.md](ROADMAP.md) 与 [RESIDUAL.md](RESIDUAL.md)，不再作为门禁。
+> 机检：`npm run drift:check`；预算：`defaults/convergence-budget.json`（单一来源）。
+> 历史里程碑/调研稿已移入 `history/` 或删除；需要追溯时用 `git log`，不再作为门禁。
 
 ---
 
@@ -40,34 +40,36 @@
 
 ---
 
-## 3. 迁移顺序（未完成项，按依赖排序）
+## 3. 迁移顺序（按依赖排序）
 
-| # | 事项 | 完成判据 |
-| - | ---- | -------- |
-| 1 | 删除死代码与未接线栈 | `src.*` / `pkg.subpaths` 预算连续下降；`wiring:check` 零入边清零 |
-| 2 | 修三条副作用旁路 | 长时程验证 / workflow 隔离提交 / `plan_present` 全部过门禁且可取消 |
-| 3 | `Session` 聚合根 | `SessionSlotRegistry` 删除；跨回合状态只经 `Session` |
-| 4 | `TurnPolicy` + `Executor` | `TurnRunnerOptions` ≤6；副作用无审计即测试红 |
-| 5 | 配置单源 | `OMNI_*` ≤30；`process.env` 直读 ≤20（只留启动层） |
-| 6 | 文本回归 TS | `KernelTexts.get` 调用点 ≤200；错误信息在调用点可读 |
-| 7 | 子路径收敛 | `pkg.subpaths` ≤10（应用仓迁移后）；`pkg.subpaths` 预算同步下降 |
-| 8 | 行为基准 | 30 个真实任务可一键复跑；pass@1 / 成本 / 步数入库 |
+| # | 事项 | 状态 | 完成判据 |
+| - | ---- | ---- | -------- |
+| 1 | 删除死代码与未接线栈 | ✅ 第一波 | `src.*` 预算下降；零入边台账不悬空；跨仓消费的子路径保留 |
+| 2 | 修三条副作用旁路 | ✅ | 长时程验证 / workflow 隔离提交 / `plan_present` 全部过门禁且可取消 |
+| 3 | `Session` 聚合根 | ✅ | `SessionSlotRegistry` 已删除；跨回合状态由 Agent 的 `SessionStateStore` 持有 |
+| 4 | `TurnPolicy` + `Executor` | ⏳ | `TurnRunnerOptions` ≤6；副作用无审计即测试红 |
+| 5 | 配置单源 | ⏳ | `OMNI_*` ≤30；`process.env` 直读 ≤20（只留启动层） |
+| 6 | 文本回归 TS | ⏳ | `KernelTexts.get` 调用点 ≤200；错误信息在调用点可读 |
+| 7 | 子路径收敛 | ⏳ | `pkg.subpaths` ≤10（应用仓迁移后）；预算同步下降 |
+| 8 | 行为基准 | ⏳ | 30 个真实任务一键复跑；pass@1 / 成本 / 步数入库 |
 
 ---
 
 ## 4. 目标（与 `drift:check` 同口径）
 
-| 指标 | 当前 | 90 天目标 |
-| ---- | ---- | --------- |
-| `src.lines` | 168,580 | ≤90,000 |
-| `src.files` | 1,236 | ≤350 |
-| `pkg.subpaths` | 347 | ≤10 |
-| `config.envNames` | 114 | ≤30 |
-| `config.envSites` | 159 | ≤20 |
-| `config.fields` | 140 | ≤60 |
-| `core.turnRunnerOptions` | 19 | ≤6 |
-| `tests.sourceText` | 33 | 0 |
-| `verify.gates` | 15 | ≤8 |
-| `reach.indexUnreachableLines` | 21,797 | ≤2,000 |
+当前值不写进文档：**以 `npm run drift:check` 输出为准**（文档里的数字会过期，预算不会）。
+
+| 指标 | 90 天目标 |
+| ---- | --------- |
+| `src.lines` | ≤90,000 |
+| `src.files` | ≤350 |
+| `pkg.subpaths` | ≤10 |
+| `config.envNames` | ≤30 |
+| `config.envSites` | ≤20 |
+| `config.fields` | ≤60 |
+| `core.turnRunnerOptions` | ≤6 |
+| `tests.sourceText` | 0 |
+| `verify.gates` | ≤8 |
+| `reach.indexUnreachableLines` | ≤2,000 |
 
 顶层公开符号 **60** 不变：这是对外承诺，也是减法中唯一不能动的东西。
