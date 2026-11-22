@@ -9,9 +9,12 @@
  * 4. **不依赖应用层**：`src` 内不得出现 `apps/` 引用；
  * 5. **契约纯净**：`contracts` 只许相对路径导入——零第三方包（零实现）；
  * 6. **契约零内建**：`contracts` 零 `node:` 内置引用（含 import/export/dynamic import，
- *    单引号与双引号都算——2026-11-04 加固，盘点绕过 #1/#2）。
+ *    单引号与双引号都算——2026-11-04 加固，盘点绕过 #1/#2）；
+ * 7. **副作用出口白名单**：`spawn` / `spawnSync` / `execFile` / `execFileSync` / `execSync`
+ *    调用点必须在 `defaults/effect-allowlist.json` 内（前缀或精确文件）。新增调用点必须
+ *    走统一 Executor，或在白名单登记理由——列表只减不增。
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { SourceGraph } from './lib/sourceGraph.ts';
 
@@ -19,10 +22,51 @@ import { SourceGraph } from './lib/sourceGraph.ts';
 const stripComments = (text) =>
   text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, '');
 
+/** 副作用出口白名单条目。 */
+interface EffectAllowEntry {
+  readonly path: string;
+  readonly reason: string;
+}
+
+/** 副作用出口白名单（前缀目录 + 精确文件）。 */
+interface EffectAllowlist {
+  readonly prefixes: readonly EffectAllowEntry[];
+  readonly files: readonly EffectAllowEntry[];
+}
+
+/** 白名单文件（缺失即 fail-closed：规则 7 不允许静默关掉）。 */
+const EFFECT_ALLOWLIST = 'defaults/effect-allowlist.json';
+if (!existsSync(EFFECT_ALLOWLIST)) {
+  console.error(`boundary:check 失败 —— 缺少 ${EFFECT_ALLOWLIST}（规则 7 的单一来源）`);
+  process.exit(1);
+}
+const effectAllowlist = JSON.parse(readFileSync(EFFECT_ALLOWLIST, 'utf8')) as EffectAllowlist;
+
+/**
+ * 该文件的子进程调用点是否在白名单内。
+ * @param file 相对仓库根路径（正斜杠）。
+ * @returns 允许时为 true。
+ */
+const effectSiteAllowed = (file) =>
+  effectAllowlist.prefixes.some((entry) => file.startsWith(entry.path)) ||
+  effectAllowlist.files.some((entry) => entry.path === file);
+
+/** 真实子进程调用（排除 `regex.exec(` 与 `agent.fork(` 这类同名方法）。 */
+const EFFECT_CALL = /(?<!\.)\b(?:spawn|spawnSync|execFile|execFileSync|execSync)\s*\(/u;
+let effectSites = 0;
+
 const violations = [];
 for (const f of SourceGraph.walkSources('src')) {
   const file = relative(process.cwd(), f).split('\\').join('/');
   const text = stripComments(readFileSync(f, 'utf8'));
+  if (EFFECT_CALL.test(text)) {
+    effectSites += 1;
+    if (!effectSiteAllowed(file)) {
+      violations.push(
+        `${file}: 新增副作用出口 -> 规则 7（走统一 Executor，或在 ${EFFECT_ALLOWLIST} 登记理由）`,
+      );
+    }
+  }
   const inContracts = file.startsWith('src/contracts/');
   const inProtocols = file.startsWith('src/protocols/');
   const inKernel = file.startsWith('src/kernel/');
@@ -76,5 +120,6 @@ if (violations.length > 0) {
   process.exit(1);
 }
 console.log(
-  'boundary:check OK —— contracts 零反向依赖且纯净 / protocols 单一支撑面 / 组合根例外已声明 / src 零 apps 引用',
+  `boundary:check OK —— contracts 零反向依赖且纯净 / protocols 单一支撑面 / 组合根例外已声明 / ` +
+    `src 零 apps 引用 / 副作用出口 ${String(effectSites)} 处全部在白名单内`,
 );

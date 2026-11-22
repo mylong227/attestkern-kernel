@@ -4,7 +4,7 @@
 > 只从 `@omniharness/kernel` 依赖。分层与主循环见 [ARCHITECTURE.md](ARCHITECTURE.md)；
 > 本文件只记**机器可判**的边界事实——会随代码变化的数字必然过期，一律以机检输出为准。
 
-## 1. 六条边界规则
+## 1. 七条边界规则
 
 | # | 规则 | 判据 |
 | - | ---- | ---- |
@@ -14,9 +14,10 @@
 | 4 | **src 零 apps 引用**：应用层不在本仓，任何 `apps/` 路径引用都是回指 | `boundaryCheck` 规则 4 |
 | 5 | **契约纯净**：`contracts` 内只许相对路径导入，零第三方包、零实现符号 | `boundaryCheck` 规则 5 |
 | 6 | **动态 import 禁模板插值**：含 `${` 的 import specifier 无法静态复核目标，一律拒绝 | `boundaryCheck` 动态 import 检查（fail-closed） |
+| 7 | **副作用出口白名单**：`spawn` / `spawnSync` / `execFile` / `execFileSync` / `execSync` 调用点必须在 `defaults/effect-allowlist.json`（前缀或精确文件）内；新增调用点必须走统一 Executor 或登记理由，列表只减不增 | `boundaryCheck` 规则 7 |
 
 ```bash
-npm run boundary:check   # 六条文本规则；任何违规即退出码 1
+npm run boundary:check   # 七条文本规则；任何违规即退出码 1
 npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖快照一致
 ```
 

@@ -2,10 +2,11 @@
  * 门禁变异判据（m4-gate-bypass，2026-11-04）：盘点查实四个门禁各有一行绕过，
  * 每个绕过修复后必须有**故意违规时变红**的自证——不变红的门禁不算门禁。
  *
- * 三个变异（对应盘点 §4.4 绕过 #1-#3）：
+ * 四个变异（对应盘点 §4.4 绕过 #1-#3 + 副作用出口白名单）：
  *  1. 双引号 import 绕过 contracts 纯净规则 → boundary:check 必须红；
  *  2. 目录名含 'protocolsSupport' 的子串匹配放行 → 精确匹配后必须红；
- *  3. `export * as X` 只占 1 格的公开面统计 → 展开计数后假项目里 X 的成员必须被逐个计入。
+ *  3. `export * as X` 只占 1 格的公开面统计 → 展开计数后假项目里 X 的成员必须被逐个计入；
+ *  4. 新增 spawn 调用点未登记白名单 → boundary:check 必须红（规则 7）。
  *
  * 2026-11-22 收敛：ROADMAP 相关的两个变异（#4/#5）随 `planCheck.ts` 一起删除——
  * 「账本状态与标题一致」不再作为门禁，规划改由 `drift:check` 的预算与行为基准承担。
@@ -21,9 +22,15 @@ import { computePublicSymbols } from '../../scripts/publicSurface.ts';
 
 const REPO = process.cwd();
 
-/** 建一个临时项目目录（含 src 结构），返回根路径。 */
+/** 建一个临时项目目录（含 src 结构与空副作用白名单），返回根路径。 */
 const sandbox = (): string => {
-  return mkdtempSync(join(tmpdir(), 'omni-gate-mutation-'));
+  const root = mkdtempSync(join(tmpdir(), 'omni-gate-mutation-'));
+  mkdirSync(join(root, 'defaults'), { recursive: true });
+  writeFileSync(
+    join(root, 'defaults', 'effect-allowlist.json'),
+    JSON.stringify({ version: 1, prefixes: [], files: [] }),
+  );
+  return root;
 }
 
 /** 在沙箱里跑 boundary:check（fail-closed 断言：必须 exit 1 且命中关键词）。 */
@@ -71,6 +78,25 @@ test('绕过#2 变异：protocols 引用 protocolsSupportBarrel 目录 ⇒ bound
       "import { x } from '../kernel/protocolsSupportBarrel/thing.ts';\nexport const y = x;\n",
     );
     expectBoundaryRed(root, '规则 2');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('绕过#7 变异：新增 spawn 调用点未登记白名单 ⇒ boundary:check 红（规则 7）', () => {
+  const root = sandbox();
+  try {
+    mkdirSync(join(root, 'src', 'kernel'), { recursive: true });
+    mkdirSync(join(root, 'defaults'), { recursive: true });
+    writeFileSync(
+      join(root, 'defaults', 'effect-allowlist.json'),
+      JSON.stringify({ version: 1, prefixes: [], files: [] }),
+    );
+    writeFileSync(
+      join(root, 'src', 'kernel', 'evil.ts'),
+      "import { spawn } from 'node:child_process';\nspawn('evil');\n",
+    );
+    expectBoundaryRed(root, '规则 7');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

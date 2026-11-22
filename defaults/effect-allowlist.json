@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "note": "副作用出口白名单：新增 spawn / execFile / execSync 调用点必须走统一 Executor 或在此登记理由；列表只减不增（boundary:check 规则 7）。",
+  "prefixes": [
+    {
+      "path": "src/kernel/adapters/browser/",
+      "reason": "浏览器进程由 Playwright/CDP 拉起与回收，隔离在适配器内"
+    },
+    {
+      "path": "src/kernel/adapters/lsp/",
+      "reason": "LSP 常驻子进程由适配器管理生命周期（Runtime.dispose 收尾）"
+    },
+    {
+      "path": "src/kernel/adapters/media/",
+      "reason": "ffmpeg/ffprobe 外部二进制，媒体适配器内降档"
+    },
+    {
+      "path": "src/kernel/adapters/sandbox/",
+      "reason": "沙箱包装器本身负责把命令放进 OS 隔离（bwrap/seatbelt/container/WSL）"
+    },
+    {
+      "path": "src/kernel/adapters/tool/shell/",
+      "reason": "shell 工具的唯一执行层（ToolGate 之后的落地实现）"
+    },
+    {
+      "path": "src/kernel/adapters/workspace/",
+      "reason": "工作区快照的 git 调用（只读 rev-parse/diff）"
+    },
+    {
+      "path": "src/kernel/worker/",
+      "reason": "Worker 进程编排（CLI / 外部 worker / Windows shim）"
+    },
+    {
+      "path": "src/kernel/plugin/worker/",
+      "reason": "插件 Worker 监督器（隔离外部插件代码）"
+    },
+    {
+      "path": "src/protocols/mcp/",
+      "reason": "MCP stdio 传输必须拉起服务端子进程"
+    }
+  ],
+  "files": [
+    {
+      "path": "src/kernel/util/asyncChildProcess.ts",
+      "reason": "统一子进程封装（超时/取消/有界输出），供 shell 与 verify 复用"
+    },
+    {
+      "path": "src/kernel/util/dpapi.ts",
+      "reason": "Windows DPAPI 凭据解密的系统调用"
+    },
+    {
+      "path": "src/kernel/util/verifyCommandRunner.ts",
+      "reason": "验证命令执行器（调用方必须已过 ToolGate/沙箱；长时程 verify 已接线）"
+    },
+    {
+      "path": "src/kernel/autonomy/workflowIsolation.ts",
+      "reason": "隔离 worktree 的 git 操作（提交前逐路径过沙箱）"
+    },
+    {
+      "path": "src/kernel/eval/longTaskCatalog.ts",
+      "reason": "评测夹具的机械验收命令（只跑声明 fixtures）"
+    }
+  ]
+}
