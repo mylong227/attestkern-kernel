@@ -68,7 +68,28 @@ console.log(result.finalText);
 
 与 `create` 的差别：手动接线只有主循环；工作台、MCP、回执、遥测、执行证书需自行装配（§3）。
 
-## 2. 顶层公开面（60 符号）
+## 2. 语义子路径与顶层公开面
+
+### 2.1 稳定语义入口
+
+除顶层 60 符号外，应用优先使用 curated 子路径（每个都是纯再导出桶）：
+
+| 子路径 | 内容 |
+| ------ | ---- |
+| `@omniharness/kernel/contracts` | 常用端口与配置类型桶（`AgentPort` / `ResolvedConfig` / `SandboxPort` / `ToolPort` / `ApprovalPort` 等） |
+| `@omniharness/kernel/embed` | `OmniKernel.create` 的宿主侧句柄与能力 |
+| `@omniharness/kernel/tools` | 工具注册表/参数 schema 相关面 |
+| `@omniharness/kernel/receipts` | 回执链、审计包、签名锚 |
+| `@omniharness/kernel/sandbox` | 沙箱后端与能力表 |
+| `@omniharness/kernel/governance` | 策略快照/审批/审计治理面 |
+| `@omniharness/kernel/mcp` | MCP 连接器/网关/SDK 适配 |
+| `@omniharness/kernel/workbench` | 工作台 HTTP/WS 服务 |
+| `@omniharness/kernel/workbench-view` | 浏览器安全投影层（零 node:） |
+
+深路径（`contracts/*` / `kernel/*` / `protocols/*`）仍是当前消费面，但**不是稳定承诺**；
+`npm run consumer:check` 把应用深路径导入钉成只降不升的基线。
+
+## 2.2 顶层公开面（60 符号）
 
 清单来自 `node scripts/apiSurface.ts`，按职责分组，每符号一句话。
 

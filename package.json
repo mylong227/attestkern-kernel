@@ -20,6 +20,7 @@
       "default": "./dist/index.js"
     },
     "./package.json": "./package.json",
+    "./contracts": "./dist/contracts/public.js",
     "./embed": "./dist/embed.js",
     "./tools": "./dist/tools.js",
     "./receipts": "./dist/receipts.js",

@@ -34,6 +34,7 @@ export class ExportsClosure {
   static CURATED_KEYS = new Set([
     '.',
     './package.json',
+    './contracts',
     './embed',
     './tools',
     './receipts',

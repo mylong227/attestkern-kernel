@@ -48,18 +48,20 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 并与 `scripts/api-golden.json` 做 golden 比对：**删除、改名、新增都变红**，必须显式
 `apiSurface.ts --update-golden` 并记 CHANGELOG；golden 缺失同样是红（fail-closed，缺失不等于放行）。
 
-**子路径 257 条 = 应用消费闭包。** `package.json#exports` 分三类：
+**子路径 258 条 = 应用消费闭包 + 语义契约桶。** `package.json#exports` 分三类：
 
 | 类别 | 数量 | 说明 |
 | ---- | ---- | ---- |
 | `.` 与 `./package.json` | 2 | 包根与元数据 |
-| curated 能力子路径 | 12 | `embed` / `tools` / `receipts` / `sandbox` / `governance` / `mcp` / `agui` / `workbench` / `workbench-view` / `maintenance` / `eval` / `omniError`——稳定入口（再导出桶，桶内承诺的符号同属交付面） |
+| curated 能力子路径 | 13 | `embed` / `tools` / `receipts` / `sandbox` / `governance` / `mcp` / `agui` / `workbench` / `workbench-view` / `maintenance` / `eval` / `omniError` / `contracts`——稳定入口（再导出桶，桶内承诺的符号同属交付面） |
 | 深路径闭包 | 243 | `contracts/*` / `kernel/*` / `protocols/*` 下的实现文件，逐条显式列出（无通配） |
 
 事实必须说清：**深路径是真实 API 面，不是内部细节。** 第一个消费者按深路径逐条消费，
 所以它们被写进 `exports` 承诺清单，并由 `scripts/exportsClosure.ts` 生成、`prepack` 校验
 （每条导出必须指向存在的 dist 产物）。反过来，顶层 60 只决定「稳定承诺」，不决定「谁在用」。
-纪律：新代码不得新增深路径依赖；`drift:check` 的 `pkg.subpaths` 把当前条数当上限，只降不升；\n应用侧 248 条深路径导入由 `npm run consumer:check` 钉成基线（只降不升，新增即红）。
+纪律：新代码不得新增深路径依赖；`drift:check` 的 `pkg.subpaths` 把当前条数当上限，只降不升；
+应用侧 248 条深路径导入由 `npm run consumer:check` 钉成基线（只降不升，新增即红）。
+`./contracts` 是给应用的**迁移目标**：先迁常用端口/类型，再逐步把深路径基线降下来。
 
 ## 4. 发布边界
 
