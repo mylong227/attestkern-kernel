@@ -17,7 +17,7 @@ import {
 } from '../../src/index.ts';
 import { OmniKernel } from '../../src/embed.ts';
 import { DelegationChain } from '../../src/receipts.ts';
-import { Ed25519AgentIdentity } from '../../src/kernel/adapters/identity/ed25519AgentIdentity.ts';
+import { Ed25519AgentIdentity } from '../../src/adapters-public.ts';
 
 class ShellScriptModel implements ModelPort {
   public readonly name = 'delegation-script';

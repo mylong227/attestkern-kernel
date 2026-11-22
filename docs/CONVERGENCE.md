@@ -50,7 +50,7 @@
 | 4 | `TurnPolicy` + `Executor` | ✅ 双入口 | `TurnRunnerOptions` 6；工具走 `ToolExecutionGate`，非工具走 `EffectExecutor`；`spawn` 白名单规则 7 |
 | 5 | 配置单源 | 🟡 字段瘦身 | env 单入口（`process.env` 1 处）；140 字段 7 分区视图；`runtime.config` 裸读 **0**（boundary 规则 9）；字段总数到 60 仍需产品取舍 |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
-| 7 | 子路径收敛 | 🟡 局部最小 | 261 条（应用消费闭包 + curated，新增 contracts/adapters/runtime/protocols 四桶）；`consumer:plan` 显示 **248/248 全部可迁**（contracts 63 + adapters 53 + protocols 15 + runtime 112 + curated 5，0 未覆盖）；≤10 需应用仓 codemod + 剪枝 |
+| 7 | 子路径收敛 | 🟡 局部最小 | 18 条（2 根 + 16 curated 语义入口；深路径 0）；应用 248 条已全部迁到 contracts/adapters/runtime/protocols 四桶，`consumer:check` 基线 9；≤10 受 16 个公开 curated 入口约束 |
 | 8 | 行为基准 | 🟡 基建就位 | fixture 摘要 + 参考解自检基线（`bench/behavior-baseline.json`，CI 跑）；真实模型 pass@1 / 成本 / 步数待凭据跑分 |\n| 9 | 默认路径外代码 | ✅ | 135 个索引不可达文件全部由 `offpath-policy.json` 分类（可选适配器 / 离线评测 / 协议 / 类型 / 公开入口）；未分类即红 |
 
 **残余（需要外部输入，不是代码欠账）**：配置到 30 需产品决定删哪些开关；子路径到 10 需应用仓

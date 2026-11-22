@@ -22,7 +22,7 @@
   新增 `TurnPolicy` 值对象。
 - **配置**：env 读取收敛为 `KernelEnv` + `ENV` 单入口；`ConfigSections` 为 140 字段提供 7 个\n  冻结只读分区视图；`LimitEnv` 归并进 `RuntimeFlags.intEnv`；检索上下文 `ContextEnv` 改为固定默认值对象；
   删除 `OMNI_TOOL_PLAN_ORDER` 对照开关与 `OMNI_MCP_ALLOW` 别名。
-- **包结构**：`exports` 346 → 257（删除 89 条应用未消费的深路径）；curated 清单补全；\n  新增 `@omniharness/kernel/contracts` 语义桶（常用端口/类型），作为应用迁移目标。
+- **包结构**：应用 248 条深路径导入全部迁到 `contracts` / `adapters` / `runtime` / `protocols`\n  四个语义桶；`exports` 346 → 18（2 根 + 16 curated，深路径 0）。
 - **文档**：28 份 → 8 份活文档（−468 KB），调研/计划稿移入 `history/`。
 
 ### Breaking

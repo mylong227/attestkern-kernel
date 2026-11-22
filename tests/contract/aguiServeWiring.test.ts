@@ -12,7 +12,7 @@ import { test } from 'vitest';
 
 import { AgUiHttpServer } from '../../src/agui.ts';
 import type { AgUiAgentRunner, AgUiEvent } from '../../src/agui.ts';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { SessionEvent } from '../../src/contracts/public.ts';
 
 /** 构造一条助手会话事件（测试夹具，不落盘）。 */
 const assistantEvent = (text: string): SessionEvent => ({
