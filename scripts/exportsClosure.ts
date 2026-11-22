@@ -23,11 +23,6 @@
  * - curated 子路径（embed/tools/receipts/…）与 `./package.json` 原样保留；
  * - 重写 = 删两条通配 + 逐条显式（`./<spec>` → `./dist/<spec>`），JSON 全量回写
  *   （键序保持、2 空格缩进，与手写格式一致；无变化不落盘）。
- *
- * 2026-11-08 审计 P1：`exportsClosure.verify` 原本只服务本 CLI，构建路径完全没校验
- * 「exports 的每个显式目标在 dist 里存在」——发布包可能带空承诺。现该检查作为
- * `ExportsClosure.verify(root, exportsMap)` 对外暴露，`scripts/build.ts` 直接复用
- * （第三份手写 = 收敛信号；不复制实现）。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -47,6 +42,10 @@ export class ExportsClosure {
     './mcp',
     './workbench',
     './workbench-view',
+    './agui',
+    './maintenance',
+    './eval',
+    './omniError.js',
   ]);
 
   /** 纯静态类：禁止实例化。 */

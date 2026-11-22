@@ -27,7 +27,7 @@
 | 维度 | 指标 | 为什么测它 |
 | ---- | ---- | ---------- |
 | 体量 | `src.lines` / `src.files` / `src.exportClasses` | 防「拆文件 / 拆类」绕过行数上限 |
-| 公开面 | `pkg.subpaths` | 真实 API 是 347 条深路径，不是顶层 60 符号 |
+| 公开面 | `pkg.subpaths` | 真实 API 是深路径闭包，不是顶层 60 符号 |
 | 配置 | `config.envNames` / `config.envSites` / `config.fields` | 配置面宽度与直读点 |
 | 回合 | `core.turnRunnerOptions` | 回合 = 19 个可选协作者的笛卡尔积 |
 | 测试 | `tests.sourceText` | 用 lint 冒充测试的文件数 |
