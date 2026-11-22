@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { SourceGraph } from './lib/sourceGraph.ts';
 
 /** 基线文件（相对内核仓根）。 */
-const BASELINE_PATH = join('defaults', 'app-imports-baseline.json');
+const BASELINE_PATH = join('bench', 'app-imports-baseline.json');
 /** 包名（子路径导入前缀）。 */
 const PACKAGE_NAME = '@omniharness/kernel';
 /** 子路径导入正则（`@omniharness/kernel/<spec>`）。 */

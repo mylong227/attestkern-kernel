@@ -47,11 +47,14 @@
 | 1 | 删除死代码与未接线栈 | ✅ 第一波 | `src.*` 预算下降；零入边台账不悬空；跨仓消费的子路径保留 |
 | 2 | 修三条副作用旁路 | ✅ | 长时程验证 / workflow 隔离提交 / `plan_present` 全部过门禁且可取消 |
 | 3 | `Session` 聚合根 | ✅ | `SessionSlotRegistry` 已删除；跨回合状态由 Agent 的 `SessionStateStore` 持有 |
-| 4 | `TurnPolicy` + `Executor` | ⏳ | `TurnRunnerOptions` ≤6；副作用无审计即测试红 |
-| 5 | 配置单源 | ⏳ | `OMNI_*` ≤30；`process.env` 直读 ≤20（只留启动层） |
+| 4 | `TurnPolicy` + `Executor` | 🟡 部分 | `TurnRunnerOptions` 6；副作用出口白名单（规则 7）已就位；统一 Executor 类仍待做 |
+| 5 | 配置单源 | 🟡 部分 | env 名 114→73、直读 159→140；到 30 需删除实验/运营开关（产品取舍） |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
 | 7 | 子路径收敛 | 🟡 局部最小 | 257 条（应用消费闭包 + curated）；`consumer:check` 钉 248 条应用导入只降不升；≤10 需应用仓 codemod |
 | 8 | 行为基准 | 🟡 基建就位 | fixture 摘要 + 参考解自检基线（`bench/behavior-baseline.json`，CI 跑）；真实模型 pass@1 / 成本 / 步数待凭据跑分 |
+
+**残余（需要外部输入，不是代码欠账）**：配置到 30 需产品决定删哪些开关；子路径到 10 需应用仓
+codemod；真实模型 pass@1 需模型凭据。三者都已加棘轮/基线，不会在等待期间回涨。
 
 ---
 
@@ -73,3 +76,16 @@
 | `reach.indexUnreachableLines` | ≤2,000 |
 
 顶层公开符号 **60** 不变：这是对外承诺，也是减法中唯一不能动的东西。
+
+---
+
+## 5. 验收命令
+
+```bash
+npm run verify           # 15 道门禁（含 drift / boundary / arch / wiring / api / cross）
+npm run drift:check      # 13 项结构预算（只降不升）
+npm run bench:behavior   # 23 fixture 摘要 + 参考解自检（CI 跑）
+npm run consumer:check   # 应用深路径导入棘轮（有应用仓时；只降不升）
+```
+
+四条都绿 = 本轮收敛的机检证据集。真实模型跑分另见 `npm run eval:longtasks`（需凭据）。

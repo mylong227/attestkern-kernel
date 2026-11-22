@@ -1,3 +1,45 @@
+## Unreleased — 2026-11-22（架构收敛轮）
+
+> 按 2026-11-22 架构评审结论做的一轮**减法**：清死代码、去伪门禁、文本内联、会话状态收口、
+> 包结构按应用消费面剪枝，并给每类漂移加机检棘轮。未发版；alpha 通道的下一个版本包含以下变更。
+
+### Added
+
+- **漂移预算门禁** `npm run drift:check`：13 项结构指标（体量 / 公开面 / 配置面 / 回合复杂度 /
+  源码文本测试 / 文档体积 / 门禁数量 / 不可达行），`--update` 只降不升。
+- **行为基准** `npm run bench:behavior`：23 个 long-task fixture 的内容摘要 + 参考解自检基线；
+  `bench/behavior-baseline.json` 由 CI 比对（不测模型质量，真实 pass@1 由 `eval:longtasks` 在凭据环境跑）。
+- **应用导入棘轮** `npm run consumer:check`：应用仓 248 条深路径导入基线，只降不升。
+- **副作用出口白名单** `boundary:check` 规则 7：新增 `spawn`/`execFile` 调用点必须登记理由。
+
+### Changed
+
+- **文本**：2,444 处 `KernelTexts.get` 全部内联为模板字面量；删除 `defaults/kernel-texts.json`
+  （2,393 键 / 228 KB）与 `KernelTexts` 类；错误信息回到调用点。
+- **会话**：跨回合状态从静态 `SessionSlotRegistry`（WeakMap）迁到 Agent 持有的
+  `SessionStateStore`；新增 `SessionScopedState`。
+- **回合**：`TurnRunnerOptions` 19 项 → 6 项（`policy` / `services` / `completion` 分组）；
+  新增 `TurnPolicy` 值对象。
+- **配置**：`LimitEnv` 归并进 `RuntimeFlags.intEnv`；检索上下文 `ContextEnv` 改为固定默认值对象；
+  删除 `OMNI_TOOL_PLAN_ORDER` 对照开关与 `OMNI_MCP_ALLOW` 别名。
+- **包结构**：`exports` 346 → 257（删除 89 条应用未消费的深路径）；curated 清单补全。
+- **文档**：28 份 → 8 份活文档（−468 KB），调研/计划稿移入 `history/`。
+
+### Breaking
+
+- 删除 12 个检索环境变量（`OMNI_RRF_K` / `OMNI_SEM_WEIGHT` / `OMNI_BM25_FLOOR` /
+  `OMNI_MERGE_SYMBOLS` / `OMNI_CHUNK_RECALL` / `OMNI_FULL_FILE_DOC` / `OMNI_DOC_MODE` /
+  `OMNI_GRAPH_SIGNAL` / `OMNI_GRAPH_WEIGHT` / `OMNI_PAYLOAD` / `OMNI_RERANK` / `OMNI_RM3`）：
+  对照实验改用 `RepoMapContextOptions` / `RecallKnobs` 显式参数。
+- `OMNI_MCP_ALLOW` 别名删除，只认 `OMNI_MCP_ALLOWLIST`；`OMNI_TOOL_PLAN_ORDER` 删除。
+- `exports` 删除的 89 条深路径若被仓外消费者使用将 404。
+- `KernelTexts` 不再存在（原仅经 `kernel/protocolsSupport.ts` 暴露）。
+
+### Fixed
+
+- `plan_present` 等待审批现在与取消信号竞速（Stop 生效、挂起项清理）。
+- 长时程验证命令先过 `SandboxPort`；workflow 隔离提交前逐路径过沙箱。
+
 ## 0.1.0-alpha.38 — 2026-11-22（R27：worker 域收编轮——CliWorker/ExternalCliWorker/WindowsShim 上内核；本地 tag 发布，npm publish 待 @omniharness scope 权限）
 
 > R27 内容 = 应用侧 worker 三件收编进内核 worker 域 + 三条 worker 深路径承诺面（详见下方 R27 条目与 §6 R27 行）。
