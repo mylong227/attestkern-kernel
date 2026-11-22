@@ -33,6 +33,7 @@ import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCo
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
 import { LongHorizonStateStore, PROGRESS_FILE } from './longHorizonStateStore.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
 
 /** 功能清单里的一项。 */
 export interface LongHorizonFeature {
@@ -128,6 +129,13 @@ export interface LongHorizonProtocolOptions {
   readonly verifyTimeoutMs?: number | undefined;
   /** 验证命令输出上限（字节，缺省 64KB）。 */
   readonly verifyMaxOutputBytes?: number | undefined;
+  /**
+   * 沙箱端口（可选）：配置后验证命令必须先过沙箱，拒绝即不执行。
+   *
+   * 2026-11-22 收敛：旧实现直接 `VerifyCommandRunner.run`，是「每个副作用都过门禁」
+   * 承诺之外的一条旁路（长时程验证命令同样是任意 shell）。
+   */
+  readonly sandbox?: SandboxPort | undefined;
   /** 可注入时钟（测试用；缺省 `Date.now`）。 */
   readonly now?: (() => number) | undefined;
 }
@@ -431,6 +439,25 @@ export class LongHorizonProtocol {
       now - this.lastVerifyAt < VERIFY_CACHE_TTL_MS
     ) {
       return this.lastVerify;
+    }
+    // 验证命令是任意 shell：与工具执行同一条门禁，不允许成为「可审计」承诺之外的旁路。
+    const sandbox = this.options.sandbox;
+    if (sandbox !== undefined) {
+      const decision = await sandbox.check({ kind: 'command', target: state.verifyCommand });
+      if (!decision.allowed) {
+        return {
+          command: state.verifyCommand,
+          ran: false,
+          ok: false,
+          exitCode: null,
+          output: '',
+          timedOut: false,
+          truncated: false,
+          error: KernelTexts.get('longHorizonProtocol.verify.error.2', {
+            arg0: decision.reason ?? String(decision.category ?? ''),
+          }),
+        };
+      }
     }
     const outcome = await VerifyCommandRunner.run(
       state.verifyCommand,

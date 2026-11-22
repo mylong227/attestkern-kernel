@@ -148,6 +148,7 @@ export class Agent implements AgentPort {
     this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, this.autoCheckpoints);
     this.longHorizon = new LongHorizonCoordinator({
       workspaceRoot: runtime.config.workspaceRoot,
+      sandbox: runtime.sandbox,
     });
     this.delegationUsage =
       runtime.config.delegationUsage ??

@@ -8,12 +8,11 @@ import type {
 import type { EventPort } from '../../../../contracts/ports/runtime/eventPort.ts';
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory.ts';
 import type {
-  AskAnswer,
   AskOption,
   AskQuestion,
   UserResponder,
 } from '../../../../contracts/ports/runtime/userResponder.ts';
-import { CancelledError } from '../../../core/loop/cancelledError.ts';
+import { ResponderCancellation } from '../../user/responderCancellation.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { KernelTexts } from '../../../util/kernelTexts.ts';
 
@@ -113,53 +112,14 @@ export class AskUserTool {
       return q as AskQuestion;
     });
     this.events?.emit(this.eventFactory.question(ctx.sessionId, questions));
-    const answers = await this.askWithCancellation(questions, ctx);
+    const answers = await ResponderCancellation.ask(this.responder, questions, {
+      sessionId: ctx.sessionId,
+      ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
+    });
     return {
       callId: call.id,
       ok: true,
       output: JSON.stringify({ answers }),
     };
-  }
-
-  /**
-   * 等待用户回答，并与会话取消信号竞速。
-   *
-   * 旧实现只 `await responder.ask`：用户按停止后工具仍挂起、会话锁不释放、UI 一直显示
-   * 「等待输入」，直到有人回答才继续（2026-11-06 压测复现）。取消先到时清理挂起项并抛
-   * `CancelledError`，让回合走取消收尾。
-   * @param questions 已校验的问题。
-   * @param ctx 工具上下文（含取消信号）。
-   * @returns 回答数组；取消先到时抛 CancelledError。
-   */
-  private async askWithCancellation(
-    questions: readonly AskQuestion[],
-    ctx: ToolContext,
-  ): Promise<readonly AskAnswer[]> {
-    const pending = this.responder.ask(questions, { sessionId: ctx.sessionId });
-    const signal = ctx.signal;
-    if (signal === undefined) return pending;
-    const abortNow = (): never => {
-      this.responder.cancelPending?.(ctx.sessionId);
-      void pending.catch(() => undefined);
-      throw new CancelledError(CancelledError.reasonOf(signal));
-    };
-    if (signal.aborted) return abortNow();
-    return new Promise((resolve, reject) => {
-      const onAbort = (): void => {
-        this.responder.cancelPending?.(ctx.sessionId);
-        reject(new CancelledError(CancelledError.reasonOf(signal)));
-      };
-      signal.addEventListener('abort', onAbort, { once: true });
-      pending.then(
-        (answers) => {
-          signal.removeEventListener('abort', onAbort);
-          resolve(answers);
-        },
-        (error: unknown) => {
-          signal.removeEventListener('abort', onAbort);
-          reject(error);
-        },
-      );
-    });
   }
 }

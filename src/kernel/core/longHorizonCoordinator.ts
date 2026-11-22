@@ -23,11 +23,14 @@ import { PreCompletionChecklist } from './preCompletionChecklist.ts';
 import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';
 import { ToolCallPairs } from './toolCallPairs.ts';
 import { KernelTexts } from '../util/kernelTexts.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
 
 /** 协调器构造参数。 */
 export interface LongHorizonCoordinatorOptions {
   /** 工作区根（状态件只能落在这里）。 */
   readonly workspaceRoot: string;
+  /** 沙箱端口（可选）：验证命令执行前先过沙箱。 */
+  readonly sandbox?: SandboxPort | undefined;
   /** 进程环境（缺省 `process.env`；测试可注入）。 */
   readonly env?: NodeJS.ProcessEnv | undefined;
   /** 可注入时钟（测试用；缺省 `Date.now`）。 */
@@ -61,6 +64,8 @@ const MAX_FAILED_TOOL_NAMES = 8;
 export class LongHorizonCoordinator {
   /** 工作区根。 */
   private readonly workspaceRoot: string;
+  /** 沙箱端口（验证命令门禁；缺省不过沙箱＝历史直连形态）。 */
+  private readonly sandbox: SandboxPort | undefined;
   /** 生效环境。 */
   private readonly env: NodeJS.ProcessEnv;
   /** 可注入时钟。 */
@@ -73,6 +78,7 @@ export class LongHorizonCoordinator {
    */
   public constructor(options: LongHorizonCoordinatorOptions) {
     this.workspaceRoot = options.workspaceRoot;
+    this.sandbox = options.sandbox;
     this.env = options.env ?? process.env;
     this.now = options.now;
   }
@@ -213,6 +219,7 @@ export class LongHorizonCoordinator {
         ? { verifyCommand: verifyCommand.trim() }
         : {}),
       seedFeatures: LongHorizonProtocol.seedFeaturesFromPrompt(prompt),
+      ...(this.sandbox !== undefined ? { sandbox: this.sandbox } : {}),
       ...(this.now !== undefined ? { now: this.now } : {}),
     });
   }

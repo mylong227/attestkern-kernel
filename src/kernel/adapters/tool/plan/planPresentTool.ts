@@ -11,6 +11,7 @@ import type { UserResponder } from '../../../../contracts/ports/runtime/userResp
 import type { EventFactoryPort } from '../../../../contracts/ports/runtime/eventFactory.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 import { ToolResultTexts } from '../../../util/toolResultTexts.ts';
+import { ResponderCancellation } from '../../user/responderCancellation.ts';
 
 /**
  * @beta
@@ -52,7 +53,8 @@ export class PlanPresentTool {
     }
     this.plan.present();
     this.events?.emit(this.eventFactory.plan(ctx.sessionId, this.plan.get()));
-    const answers = await this.responder.ask(
+    const answers = await ResponderCancellation.ask(
+      this.responder,
       [
         {
           id: 'plan_decision',
@@ -70,7 +72,10 @@ export class PlanPresentTool {
           ],
         },
       ],
-      { sessionId: ctx.sessionId },
+      {
+        sessionId: ctx.sessionId,
+        ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
+      },
     );
     const answer = answers[0];
     if (answer === undefined) {

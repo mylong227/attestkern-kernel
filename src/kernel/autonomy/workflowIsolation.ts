@@ -47,6 +47,23 @@ export class WorkflowIsolation {
   }
 
   /**
+   * 暂存隔离工作区的全部改动并返回变更路径（供提交前门禁逐路径裁决）。
+   * @returns 变更路径（相对隔离工作区根；无改动为空数组）。
+   */
+  public changedPaths(): readonly string[] {
+    execFileSync('git', ['-C', this.root, 'add', '-A'], { stdio: 'ignore' });
+    const output = execFileSync(
+      'git',
+      ['-C', this.root, 'diff', '--cached', '--name-only', 'HEAD'],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    );
+    return output
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+  }
+
+  /**
    * 把隔离工作区的全部改动应用回主工作区。
    * @returns 应用的字节数（0 表示无改动）。
    * @throws Error patch 冲突/应用失败。
