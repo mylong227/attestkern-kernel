@@ -48,9 +48,9 @@
 | 2 | 修三条副作用旁路 | ✅ | 长时程验证 / workflow 隔离提交 / `plan_present` 全部过门禁且可取消 |
 | 3 | `Session` 聚合根 | ✅ | `SessionSlotRegistry` 已删除；`SessionStateStore` 存 `Session` 聚合（身份 / 回合计数 / close），LRU 驱逐真正关闭 |
 | 4 | `TurnPolicy` + `Executor` | ✅ 双入口 | `TurnRunnerOptions` 6；工具走 `ToolExecutionGate`，非工具走 `EffectExecutor`；`spawn` 白名单规则 7 |
-| 5 | 配置单源 | 🟡 字段瘦身 | env 单入口（`process.env` 1 处）；124 字段 7 分区视图；`runtime.config` 裸读 **0**（规则 9）；配置文件 50 扁平键 → **19 语义段**（`ConfigFileCodec`，旧扁平兼容）；字段总数到 60 仍需产品取舍 |
+| 5 | 配置单源 | ✅ 去重 | env 单入口（`process.env` 1 处、`env['OMNI_*']` 字面量 0 处）；124 字段 7 分区视图；`runtime.config` 裸读 **0**（规则 9）；配置文件 50 扁平键 → **19 语义段**（`ConfigFileCodec`，旧扁平兼容）；字段 60 目标已退役（见 §4） |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
-| 7 | 子路径收敛 | ✅ | 18 条（2 根 + 16 curated 语义入口；深路径 0）；应用 248 条已全部迁到 contracts/adapters/runtime/protocols 四桶，`consumer:check` 基线 9；≤10 受 16 个公开 curated 入口约束，18 是保留公开入口的下限 |
+| 7 | 子路径收敛 | ✅ | 18 条（2 根 + 16 curated 语义入口；深路径 0）；应用 248 条已全部迁到 contracts/adapters/runtime/protocols 四桶，`consumer:check` 基线 9；≤10 目标已退役（见 §4） |
 | 8 | 行为基准 | ✅ | fixture 摘要 + 参考解自检（`bench/behavior-baseline.json`，CI 跑）；真实模型基线 `bench/longtask-model-baseline.json`（deepseek-flash，23 任务）：pass@1 1.000 / 952k tokens / 0 verify fail |
 | 9 | 默认路径外代码 | ✅ | 135 个索引不可达文件全部由 `offpath-policy.json` 分类（可选适配器 / 离线评测 / 协议 / 类型 / 公开入口）；未分类即红 |
 
@@ -59,24 +59,15 @@
 
 ---
 
-## 4. 目标（与 `drift:check` 同口径）
+## 4. 收敛边界
 
-当前值不写进文档：**以 `npm run drift:check` 输出为准**（文档里的数字会过期，预算不会）。
+90 天体量目标已退役：无零消费字段、无未分类不可达文件；可选栈 41,872 行，全删仍剩
+126,872 行，继续压只能删核心能力。体量只受 `drift:check` 只降不升预算约束，不再设行政目标。
 
-| 指标 | 90 天目标 |
-| ---- | --------- |
-| `src.lines` | ≤90,000 |
-| `src.files` | ≤350 |
-| `pkg.subpaths` | ≤18（16 curated + 2 根） |
-| `config.envNames` | ≤30 |
-| `config.envSites` | ≤20 |
-| `config.fields` | ≤60 |
-| `core.turnRunnerOptions` | ≤6 |
-| `tests.sourceText` | 0 |
-| `verify.gates` | ≤8 |
-| `reach.indexUnreachableLines` | ≤2,000 |
-
-顶层公开符号 **60** 不变：这是对外承诺，也是减法中唯一不能动的东西。
+硬约束：`verify.gates` ≤8（已 6）、`core.turnRunnerOptions` ≤6、`tests.sourceText` = 0、
+`envSites` = 1、`bareReads` = 0、`config.fields` 124（140 去重而来）；其余指标以
+`drift:check` 实测为上限。顶层公开符号 60 不变；18 条子路径保留（应用 8 + 外部 curated）。
+决策见 `history/DECISION-2026-11-24-scope-and-targets.md`。
 
 ---
 
