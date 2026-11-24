@@ -1,3 +1,13 @@
+## 0.1.0-alpha.44 — 2026-11-24（原生二进制随包修复）
+
+### Fixed
+
+- **npm 包缺少 `native/omni_napi.node`**：alpha.42/43 的 tarball 只含 `dist`，app 安装后
+  `kernel:check` 的「原生内核实载」判据必红。现在 `files` 收编 `native`，二进制从 Rust 仓
+  `native/` 同步（`native/*.node` 不入库）；`publish:check` 增加原生件存在性门禁，
+  防止再次发布缺原生件的包。
+- 重新打包后 app vendor 可实载原生内核；包体积 4.0MB → 9.6MB（+5.7MB 原生件）。
+
 ## 0.1.0-alpha.43 — 2026-11-24（配置面去重 + 门禁阶段化）
 
 ### Changed
