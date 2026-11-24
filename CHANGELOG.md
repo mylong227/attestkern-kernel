@@ -1,3 +1,14 @@
+## 0.1.0-alpha.46 — 2026-11-24（公开面大一统）
+
+### Changed
+
+- **`docs/API.md` 子路径清单补全为 16 条 curated + 根**（原 12 条漏了 contracts / adapters /
+  runtime / protocols / omniError.js），并删除与 §3 重复的表；README 的 curated 清单同步为 16 条。
+- **新增 `tests/contract/unifiedPublicSurface.test.ts`**：`package.json` exports（18 条）/
+  `docs/API.md` / `README.md` / `pkg.subpaths` 预算四处必须一致，任一漂移即红。
+- README 安装命令改为 `@omniharness/kernel@alpha`（`latest` 仍是 alpha.37，避免误装旧版）。
+- `docs/CONVERGENCE.md` 的“收敛边界”与 124 字段 / 6 阶段口径同步；全部能力保留。
+
 ## 0.1.0-alpha.45 — 2026-11-24（env 单入口收口）
 
 ### Changed
