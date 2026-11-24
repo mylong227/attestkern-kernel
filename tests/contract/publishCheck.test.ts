@@ -5,7 +5,7 @@
  * 如实报 HTTP 状态；publishConfig 未钉 public/alpha ⇒ 红；同名版本已存在 ⇒ 红。测试不触网。
  */
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +47,8 @@ const loadCheck = async (): Promise<PublishCheckLike> => {
 const fixture = (pkg: Record<string, unknown>): string => {
   const root = mkdtempSync(join(tmpdir(), 'omni-publish-check-'));
   writeFileSync(join(root, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
+  mkdirSync(join(root, 'native'), { recursive: true });
+  writeFileSync(join(root, 'native', 'omni_napi.node'), '');
   return root;
 };
 
@@ -61,6 +63,7 @@ const fakeFetch =
 const GOOD_PKG = {
   name: '@omniharness/kernel',
   version: '0.1.0-alpha.19',
+  files: ['dist', 'native'],
   publishConfig: { access: 'public', tag: 'alpha' },
   scripts: { prepack: 'npm run build && node scripts/exportsClosure.ts' },
 };
@@ -220,5 +223,21 @@ test('PublishCheck：token 有效 + 未发布 ⇒ 绿；401 / 配置缺失 / 版
     assert.ok(result.problems.some((problem) => problem.includes('已存在')));
   } finally {
     rmSync(alreadyPublished, { recursive: true, force: true });
+  }
+
+  const noNative = fixture(GOOD_PKG);
+  try {
+    rmSync(join(noNative, 'native'), { recursive: true, force: true });
+    const result = await check.evaluate(noNative, {
+      auth: AUTH,
+      fetchImpl: fakeFetch(
+        { status: 200, json: async () => ({ username: 'mylong227' }) },
+        { status: 404, json: async () => ({}) },
+      ),
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('native')));
+  } finally {
+    rmSync(noNative, { recursive: true, force: true });
   }
 });

@@ -17,7 +17,7 @@
  * 退出码：0 通过 / 2 凭据或配置未就绪 / 1 其它失败。
  */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +59,7 @@ export class PublishCheck {
     if (typeof pkg.scripts?.prepack !== 'string' || pkg.scripts.prepack.trim() === '') {
       problems.push('package.json 缺少 prepack（发布包必须先构建并跑 exports 闭包）');
     }
+    if (!(Array.isArray(pkg.files) && pkg.files.includes('native')) || !existsSync(join(root, 'native', 'omni_napi.node'))) problems.push('package.json files 必须含 native 且 native/omni_napi.node 在位（从 Rust 仓同步）');
     // 发布记录守卫：CHANGELOG 必须有本版本段——否则「发了包却查不到改了什么」。
     // 无 CHANGELOG 的测试夹具不强制（只在文件存在时校验）。
     try {
@@ -70,8 +71,7 @@ export class PublishCheck {
       // 没有 CHANGELOG.md：不阻断（打包/夹具场景）。
     }
 
-    // 发布基线：HEAD 必须与 `v<version>` tag 的提交一致——否则 registry 产物与 tag / 宿主
-    // vendored 包对不上（2026-11-15 实测踩过两次：tag 冻结在 app vendor 的提交，HEAD 又前进了）。
+    // 发布基线：HEAD 必须与 `v<version>` tag 一致（tag 冻结在宿主实际消费的提交）。
     const git = options.git ?? ((args: string[]) => PublishCheck.runGit(root, args));
     const tagName = `v${String(pkg.version)}`;
     let head = null;

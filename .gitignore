@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# 原生 N-API 二进制（从 Rust 仓 native/ 同步，随 npm 包发布，不入库）
+native/*.node
 *.log
 # 评测夹具的输入日志是**被测数据**，不是运行日志：全局 *.log 忽略曾导致 CI 克隆缺
 # data/req.log / data/app.log，长任务自检在干净环境必红（本地有文件才假绿）。

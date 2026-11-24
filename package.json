@@ -39,6 +39,7 @@
   },
   "files": [
     "dist",
+    "native",
     "defaults",
     "examples",
     "CHANGELOG.md",
