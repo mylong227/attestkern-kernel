@@ -13,8 +13,7 @@
  * 7. **副作用出口白名单**：`spawn` / `spawnSync` / `execFile` / `execFileSync` / `execSync`
  *    调用点必须在 `defaults/effect-allowlist.json` 内（前缀或精确文件）。新增调用点必须
  *    走统一 Executor，或在白名单登记理由——列表只减不增；
- * 8. **env 单入口**：`src` 内只有 `kernel/config/kernelEnv.ts` 可以直接读 `process.env`；
- *    其余模块必须走 `KernelEnv.raw/text/int/bool(ENV.xxx)`（变量名拼错 = 编译错）。
+ * 8. **env 单入口**：`src` 内只有 `kernel/config/kernelEnv.ts` 可直接读 `process.env`；其余走 `KernelEnv.*(ENV.xxx)`（拼错即编译错），禁止 `env['OMNI_*']` 字面量。
  * 9. **配置零裸读**：`src` 内不得出现 `.runtime.config.<field>` 直读；一律经 `ConfigSections` 分区视图。
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -66,6 +65,7 @@ for (const f of SourceGraph.walkSources('src')) {
   if (file !== 'src/kernel/config/kernelEnv.ts' && CommentStripper.strip(readFileSync(f, 'utf8')).includes('process.env')) {
     violations.push(`${file}: 直接读 process.env -> 规则 8（改走 KernelEnv + ENV 登记名）`);
   }
+  if (file !== 'src/kernel/config/kernelEnv.ts' && /\['OMNI_[A-Z0-9_]+'\]/.test(text)) violations.push(`${file}: env 字面量 -> 规则 8（改走 ENV 登记名）`);
   if (EFFECT_CALL.test(text)) {
     effectSites += 1;
     if (!effectSiteAllowed(file)) {

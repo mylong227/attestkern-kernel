@@ -37,7 +37,7 @@ import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import { ToolExposureLexicon } from './toolExposureLexicon.ts';
 import type { ToolCategory } from './toolExposureLexicon.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 
 export type { ToolCategory } from './toolExposureLexicon.ts';
 
@@ -191,7 +191,7 @@ export class ToolExposurePlanner {
   public static modeFromEnv(
     env: Record<string, string | undefined> = KernelEnv.current(),
   ): ToolExposureMode {
-    const raw = env['OMNI_TOOL_EXPOSURE']?.trim().toLowerCase();
+    const raw = env[ENV.toolExposure]?.trim().toLowerCase();
     if (raw === 'off') return 'off';
     if (raw === 'monotonic') return 'monotonic';
     return 'plan';

@@ -12,7 +12,7 @@
 import { SsrfGuard, type SsrfOptions } from './ssrfGuard.ts';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 
 /** 出站判定。 */
 export type EgressVerdict =
@@ -48,12 +48,12 @@ export class EgressPolicy {
     const ssrf = new SsrfGuard().inspectUrl(
       url.href,
       options.ssrf ?? {
-        allowPrivate: env['OMNI_EGRESS_ALLOW_PRIVATE'] === '1',
+        allowPrivate: env[ENV.egressAllowPrivate] === '1',
         allowMetadata: false,
       },
     );
     if (ssrf.blocked) return { blocked: true, reason: ssrf.reason };
-    const hosts = EgressPolicy.list(env['OMNI_EGRESS_ALLOW_HOSTS']);
+    const hosts = EgressPolicy.list(env[ENV.egressAllowHosts]);
     if (hosts.length > 0) {
       const host = url.hostname.toLowerCase();
       const allowed = hosts.some((entry) =>
@@ -61,7 +61,7 @@ export class EgressPolicy {
       );
       if (!allowed) return { blocked: true, reason: `主机不在 egress 允许清单: ${String(host)}` };
     }
-    const ports = EgressPolicy.list(env['OMNI_EGRESS_ALLOW_PORTS']).map(Number);
+    const ports = EgressPolicy.list(env[ENV.egressAllowPorts]).map(Number);
     if (ports.length > 0) {
       const port = Number(url.port === '' ? (url.protocol === 'https:' ? '443' : '80') : url.port);
       if (!ports.includes(port))
@@ -97,7 +97,7 @@ export class EgressPolicy {
     }
     const env = options.env ?? KernelEnv.current();
     const ssrfOptions: SsrfOptions = options.ssrf ?? {
-      allowPrivate: env['OMNI_EGRESS_ALLOW_PRIVATE'] === '1',
+      allowPrivate: env[ENV.egressAllowPrivate] === '1',
       allowMetadata: false,
     };
     for (const address of addresses) {

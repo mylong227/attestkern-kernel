@@ -3,7 +3,7 @@ import {
   type EnforcementMode,
 } from '../security/enforcementModeResolver.ts';
 import { log } from '../util/logger.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -31,17 +31,17 @@ export class RuntimeFlags {
 
   /** 长期记忆只注入可信事实（`OMNI_MEMORY_TRUSTED_ONLY=1`）。 */
   public get trustedMemoryOnly(): boolean {
-    return this.env['OMNI_MEMORY_TRUSTED_ONLY'] === '1';
+    return this.env[ENV.memoryTrustedOnly] === '1';
   }
 
   /** 会话开场注入长期记忆 primer（`OMNI_MEMORY_PRIMER=1`）。 */
   public get memoryPrimerEnabled(): boolean {
-    return this.env['OMNI_MEMORY_PRIMER'] === '1';
+    return this.env[ENV.memoryPrimer] === '1';
   }
 
   /** 技能渲染预算（字符；未配置/非法 ⇒ 12,000）。 */
   public get skillBudgetChars(): number {
-    return RuntimeFlags.int(this.env['OMNI_SKILL_BUDGET_CHARS'], 12_000);
+    return RuntimeFlags.int(this.env[ENV.skillBudgetChars], 12_000);
   }
 
   /**
@@ -56,52 +56,52 @@ export class RuntimeFlags {
 
   /** repo-map 注入（缺省开；`OMNI_REPO_MAP=0` 关）。 */
   public get repoMapEnabled(): boolean {
-    return this.env['OMNI_REPO_MAP'] !== '0';
+    return this.env[ENV.repoMap] !== '0';
   }
 
   /** reviewer 阻断（缺省 advisory；`OMNI_REVIEW_BLOCK=1` 阻断）。 */
   public get reviewBlock(): boolean {
-    return this.env['OMNI_REVIEW_BLOCK'] === '1';
+    return this.env[ENV.reviewBlock] === '1';
   }
 
   /** 上下文削减（缺省开；`OMNI_CONTEXT_SHAPERS=0` 关）。 */
   public get contextShapersEnabled(): boolean {
-    return this.env['OMNI_CONTEXT_SHAPERS'] !== '0';
+    return this.env[ENV.contextShapers] !== '0';
   }
 
   /** 规划强制（缺省开；`OMNI_PLANNING_GUARD=0` 关）。 */
   public get planningGuardEnabled(): boolean {
-    return this.env['OMNI_PLANNING_GUARD'] !== '0';
+    return this.env[ENV.planningGuard] !== '0';
   }
 
   /** 失控检测（缺省开；`OMNI_LOOPGUARD=0` 关）。 */
   public get loopGuardEnabled(): boolean {
-    return this.env['OMNI_LOOPGUARD'] !== '0';
+    return this.env[ENV.loopguard] !== '0';
   }
 
   /** 硬时限（缺省 8h；非法/<=0 视为关闭）。 */
   public get loopMaxMs(): number {
-    return RuntimeFlags.positiveOrZero(this.env['OMNI_LOOP_MAX_MS'], 8 * HOUR_MS);
+    return RuntimeFlags.positiveOrZero(this.env[ENV.loopMaxMs], 8 * HOUR_MS);
   }
 
   /** 软时限（缺省 30min；非法/<=0 视为关闭）。 */
   public get loopSoftMs(): number {
-    return RuntimeFlags.positiveOrZero(this.env['OMNI_LOOP_SOFT_MS'], 30 * 60_000);
+    return RuntimeFlags.positiveOrZero(this.env[ENV.loopSoftMs], 30 * 60_000);
   }
 
   /** 单次输出上限（未配置/非法/<=0 ⇒ undefined）。 */
   public get maxOutputTokens(): number | undefined {
-    return RuntimeFlags.optionalPositiveInt(this.env['OMNI_MAX_OUTPUT_TOKENS']);
+    return RuntimeFlags.optionalPositiveInt(this.env[ENV.maxOutputTokens]);
   }
 
   /** 回合 token 硬预算（未配置/非法/<=0 ⇒ 0）。 */
   public get turnTokenBudget(): number {
-    return RuntimeFlags.optionalPositiveInt(this.env['OMNI_TURN_TOKEN_BUDGET']) ?? 0;
+    return RuntimeFlags.optionalPositiveInt(this.env[ENV.turnTokenBudget]) ?? 0;
   }
 
   /** 回合 token 软预算（未配置 ⇒ undefined，由调用方取缺省）。 */
   public get softTokenBudget(): number | undefined {
-    const raw = this.env['OMNI_TURN_SOFT_TOKEN_BUDGET'];
+    const raw = this.env[ENV.turnSoftTokenBudget];
     if (raw === undefined || raw === '') return undefined;
     const value = Number(raw);
     return Number.isFinite(value) && value >= 0 ? Math.floor(value) : undefined;
@@ -109,7 +109,7 @@ export class RuntimeFlags {
 
   /** 上下文窗口覆盖（未配置/非法 ⇒ undefined）。 */
   public get contextWindow(): number | undefined {
-    return RuntimeFlags.optionalPositiveInt(this.env['OMNI_CONTEXT_WINDOW']);
+    return RuntimeFlags.optionalPositiveInt(this.env[ENV.contextWindow]);
   }
 
   /**
@@ -117,7 +117,7 @@ export class RuntimeFlags {
    * @returns 生效模式。
    */
   public get provenanceGuard(): EnforcementMode {
-    const raw = this.env['OMNI_PROVENANCE_GUARD'];
+    const raw = this.env[ENV.provenanceGuard];
     if (raw === undefined || raw === '') return 'off';
     if (raw === '1' || raw === 'true') return 'enforce';
     if (raw === '0' || raw === 'false') return 'off';

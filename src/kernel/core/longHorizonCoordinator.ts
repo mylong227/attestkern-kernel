@@ -23,7 +23,7 @@ import { PreCompletionChecklist } from './preCompletionChecklist.ts';
 import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';
 import { ToolCallPairs } from './toolCallPairs.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 
 /** 协调器构造参数。 */
 export interface LongHorizonCoordinatorOptions {
@@ -90,7 +90,7 @@ export class LongHorizonCoordinator {
    * @returns 启用为 true。
    */
   public static enabled(prompt: string, env: NodeJS.ProcessEnv = KernelEnv.current()): boolean {
-    const flag = env['OMNI_LONG_HORIZON'];
+    const flag = env[ENV.longHorizon];
     if (flag === '1') return true;
     if (flag === '0') return false;
     return TaskComplexityClassifier.assess(prompt).complex;
@@ -207,10 +207,10 @@ export class LongHorizonCoordinator {
    * @returns 协议实例。
    */
   private buildProtocol(prompt: string, sessionId: string): LongHorizonProtocol {
-    const explicitSlug = this.env['OMNI_LONG_HORIZON_TASK'];
+    const explicitSlug = this.env[ENV.longHorizonTask];
     const slug =
       explicitSlug !== undefined && LongHorizonProtocol.isValidSlug(explicitSlug) ? explicitSlug : LongHorizonProtocol.slugFor(sessionId);
-    const verifyCommand = this.env['OMNI_LONG_HORIZON_VERIFY'];
+    const verifyCommand = this.env[ENV.longHorizonVerify];
     return new LongHorizonProtocol({
       workspaceRoot: this.workspaceRoot,
       slug,

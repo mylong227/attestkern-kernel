@@ -36,7 +36,7 @@ import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
 import { ServeInstance, type ServeInstanceRecord } from './serveInstance.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import type { MaintenanceLimits } from '../../contracts/ports/config/runtimeLimits.ts';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 
 /** 一天的毫秒数（数据里按"天"表达保留年龄，运行时按毫秒计算）。 */
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -109,15 +109,15 @@ export class MaintenanceRunner {
     base: { keepNewest: number; maxAgeMs: number; maxBytes: number },
   ): { keepNewest: number; maxAgeMs: number; maxBytes: number } {
     const out = { ...base };
-    const keep = env['OMNI_GC_KEEP'];
+    const keep = env[ENV.gcKeep];
     if (keep !== undefined && Number.isFinite(Number(keep)) && Number(keep) >= 0) {
       out.keepNewest = Math.floor(Number(keep));
     }
-    const ageDays = env['OMNI_GC_MAX_AGE_DAYS'];
+    const ageDays = env[ENV.gcMaxAgeDays];
     if (ageDays !== undefined && Number.isFinite(Number(ageDays)) && Number(ageDays) > 0) {
       out.maxAgeMs = Number(ageDays) * 24 * 60 * 60 * 1000;
     }
-    const maxBytes = env['OMNI_GC_MAX_BYTES'];
+    const maxBytes = env[ENV.gcMaxBytes];
     if (maxBytes !== undefined && Number.isFinite(Number(maxBytes)) && Number(maxBytes) > 0) {
       out.maxBytes = Number(maxBytes);
     }
@@ -131,7 +131,7 @@ export class MaintenanceRunner {
    */
   public static run(options: MaintenanceOptions = {}): MaintenanceReport {
     const env = options.env ?? KernelEnv.current();
-    const disabled = /^(off|0|false)$/i.test((env['OMNI_MAINTENANCE'] ?? '').trim());
+    const disabled = /^(off|0|false)$/i.test((env[ENV.maintenance] ?? '').trim());
     const empty: MaintenanceReport = {
       enabled: false,
       dryRun: options.dryRun === true,
@@ -347,7 +347,7 @@ export class MaintenanceRunner {
     env: NodeJS.ProcessEnv = KernelEnv.current(),
     intervalHours?: number,
   ): NodeJS.Timeout {
-    const fromEnv = Number(env['OMNI_MAINTENANCE_INTERVAL_HOURS']);
+    const fromEnv = Number(env[ENV.maintenanceIntervalHours]);
     const fallback =
       Number.isFinite(fromEnv) && fromEnv > 0 ? fromEnv : MaintenanceRunner.DEFAULT_INTERVAL_HOURS;
     const interval = intervalHours ?? fallback;

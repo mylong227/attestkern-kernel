@@ -15,7 +15,7 @@ import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
 import { McpAuthTokenStore } from './mcpAuthTokenStore.ts';
 import { McpSecretGuard } from './mcpSecretGuard.ts';
 import { log } from '../../kernel/protocolsSupport.ts';
-import { KernelEnv } from '../../kernel/protocolsSupport.ts';
+import { ENV, KernelEnv } from '../../kernel/protocolsSupport.ts';
 
 /** 认证头缺失时抛出的可行动错误前缀。 */
 export const MCP_AUTH_UNAVAILABLE = 'MCP_AUTH_UNAVAILABLE';
@@ -152,7 +152,7 @@ export class McpAuthProvider {
     const resource = auth.resource ?? server.url;
     if (resource === undefined) return undefined;
     const store = new McpAuthTokenStore(
-      env['OMNI_MCP_TOKENS_FILE'] ?? McpAuthTokenStore.defaultPath(),
+      env[ENV.mcpTokensFile] ?? McpAuthTokenStore.defaultPath(),
     );
     // 2026-07-28：凭据绑定签发它的授权服务器，跨 issuer 一律不复用（fail-closed 重授权）。
     const stored = store.get(resource, auth.authorizationServer);
