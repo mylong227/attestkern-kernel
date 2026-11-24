@@ -1,3 +1,20 @@
+## 0.1.0-alpha.43 — 2026-11-24（配置面去重 + 门禁阶段化）
+
+### Changed
+
+- **`ResolvedConfig` 不再重复声明 16 个「装配后必填」的配置字段**：改用 `RequiredConfig`
+  映射类型，把 `approvals` / `sandbox` / `events` / `tools` / `spill` / `planMode` /
+  `userResponder` / `todo` / `plan` / `retrieval` / `escalation` / `elevatedSandbox` /
+  `longTermMemory` / `goalMaxIterations` 从可选收紧为必填；`live` / `evolution` 直接继承。
+  公开类型语义不变（装配后仍必填），同一字段只有 `OmniHarnessConfig` 一份来源。
+  `config.fields` 140 → 124，`src.lines` 168,761 → 168,744。
+- **`npm run verify` 从 16 条串联改为 6 个阶段**：`verify:types`（typecheck / tests）、
+  `verify:static`（boundary / arch / style / maturity / wiring / offpath / drift）、
+  `build`、`coverage`、`stress`、`verify:surface`（scripts / api / view / cross）。
+  原 16 项检查一项未减；`verify.gates` 16 → 6。
+- **drift 预算随实测下调**：`src.lines` 168,744 / `config.fields` 124 / `verify.gates` 6；
+  `docs/ARCHITECTURE.md` 依赖快照同步（contracts 12,886 行）。
+
 ## 0.1.0-alpha.42 — 2026-11-24（真实模型跑分修复 + 评测基线校准）
 
 ### Fixed
