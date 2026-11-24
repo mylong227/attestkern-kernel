@@ -1,3 +1,15 @@
+## 0.1.0-alpha.45 — 2026-11-24（env 单入口收口）
+
+### Changed
+
+- **34 处 `env['OMNI_*']` 字面量迁移到 `ENV.*` 登记名**：覆盖 `RuntimeFlags`、长时程协调器、
+  维护 GC、egress 策略、插件加载/签名、MCP 三处、工具暴露与工具域锁。变量名拼错现在
+  编译期报错，配置面只剩 `kernelEnv.ts` 一份来源。
+- **`boundary:check` 规则 8 扩面**：`src` 内禁止出现 `env['OMNI_*']` 字面量，防止绕过
+  `ENV` 登记表再次长回来。
+- 无运行时行为变更；`config.envNames` 仍 73（名称集合未变，只是取值方式收口）。
+- registry 上将 alpha.42 / alpha.43 标记为 deprecated（缺原生件），提示升级到 alpha.44+。
+
 ## 0.1.0-alpha.44 — 2026-11-24（原生二进制随包修复）
 
 ### Fixed
