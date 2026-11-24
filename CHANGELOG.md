@@ -1,3 +1,32 @@
+## 0.1.0-alpha.42 — 2026-11-24（真实模型跑分修复 + 评测基线校准）
+
+### Fixed
+
+- **长任务跑分缺运行环境提示**：评测 runner 此前只注入任务提示，模型按训练语料的 POSIX
+  假设在 Windows `cmd.exe` 上发 `pwd` / `ls`，把「shell 不可用」误判后白烧预算。现在注入
+  与产品组合根同源的运行环境片段（平台 + shell 方言）。
+- **单回合评测不再背长时程状态件**：23 个 fixture 都是单回合短任务；长时程协议（跨回合
+  `features.json` / `progress.md`）会让模型先读状态件，30K 预算下实测占 20-30%，6 个失败
+  任务在关闭后恢复。评测入口显式 `OMNI_LONG_HORIZON=0`；产品默认行为不变。
+- **`dep-order` 环检测从恒真占位改为真机检**：验收器临时写入 `{a:["b"],b:["a"]}` 环图，
+  跑被测程序并断言 `{"error":"cycle"}`，再恢复原图；参考解与模型解均通过。
+- **任务预算按实测校准 30K → 40K**：`final-audit` / `ini-config` 需要多一步落盘
+  `out/*.json`（实测 p95 ≈ 36K），23 个任务统一 40K，消除 k=1 的预算边界抖动。
+
+### Changed
+
+- **真实模型基线更新**：`bench/longtask-model-baseline.json`（deepseek-flash，23 任务 k=1）
+  pass@1 **1.000**（23/23），952,052 tokens，0 verify fail / 0 missing files。
+- **新增 `.github/workflows/model-bench.yml`**：`workflow_dispatch` 手动跑；定时任务仅在
+  仓库变量 `OMNI_ENABLE_MODEL_BENCH=1` 时生效；缺 `DEEPSEEK_API_KEY` 只告警跳过，不回退 mock。
+- **行为基准 digest 更新**：`dep-order` 验收器变更后 fixture 摘要随 `bench:behavior:update` 刷新。
+
+### Decision
+
+- 内部 `OmniHarnessConfig` **不做**二次嵌套合并：`config.fields` 按叶子计数，嵌套不降数量；
+  语义读面已由 `ConfigSections` 分区视图提供。记录见
+  `history/DECISION-2026-11-24-config-merge.md`。
+
 ## 0.1.0-alpha.41 — 2026-11-22（配置文件 schema 合并）
 
 ### Changed
