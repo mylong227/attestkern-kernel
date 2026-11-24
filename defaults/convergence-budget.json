@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-22",
+  "updatedAt": "2026-11-24",
   "metrics": {
     "src.lines": {
-      "max": 168761,
+      "max": 168744,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {
@@ -31,7 +31,7 @@
       "note": ""
     },
     "config.fields": {
-      "max": 140,
+      "max": 124,
       "note": "顶层 + 解析后配置字段；每加一个都要问能否归入策略对象"
     },
     "core.turnRunnerOptions": {
@@ -51,7 +51,7 @@
       "note": "门禁脚本行数；过程代码不得反超产品代码"
     },
     "verify.gates": {
-      "max": 16,
+      "max": 6,
       "note": "verify 串联门禁数；目标 ≤8，新增门禁必须先合并旧门禁"
     },
     "reach.indexUnreachableLines": {
