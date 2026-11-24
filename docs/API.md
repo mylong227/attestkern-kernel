@@ -72,19 +72,7 @@ console.log(result.finalText);
 
 ### 2.1 稳定语义入口
 
-除顶层 60 符号外，应用优先使用 curated 子路径（每个都是纯再导出桶）：
-
-| 子路径 | 内容 |
-| ------ | ---- |
-| `@omniharness/kernel/contracts` | 常用端口与配置类型桶（`AgentPort` / `ResolvedConfig` / `SandboxPort` / `ToolPort` / `ApprovalPort` 等） |\n| `@omniharness/kernel/adapters` | 应用消费的可选适配器桶（模型/沙箱/存储/审批/事件/遥测等） |\n| `@omniharness/kernel/protocols` | MCP / ACP / AG-UI 协议桶 |\n| `@omniharness/kernel/runtime` | kernel 内部运行时桶（core/context/config/plugin/evolution/autonomy/util…） |
-| `@omniharness/kernel/embed` | `OmniKernel.create` 的宿主侧句柄与能力 |
-| `@omniharness/kernel/tools` | 工具注册表/参数 schema 相关面 |
-| `@omniharness/kernel/receipts` | 回执链、审计包、签名锚 |
-| `@omniharness/kernel/sandbox` | 沙箱后端与能力表 |
-| `@omniharness/kernel/governance` | 策略快照/审批/审计治理面 |
-| `@omniharness/kernel/mcp` | MCP 连接器/网关/SDK 适配 |
-| `@omniharness/kernel/workbench` | 工作台 HTTP/WS 服务 |
-| `@omniharness/kernel/workbench-view` | 浏览器安全投影层（零 node:） |
+除顶层 60 符号外，应用优先使用 curated 子路径（每个都是纯再导出桶）；完整 16 条清单见 §3。
 
 深路径闭包已移除：`exports` 只剩 18 条（2 根 + 16 curated）；应用 248 条导入已全部迁到
 `contracts` / `adapters` / `runtime` / `protocols` 四个语义桶。`npm run consumer:check` 钉住
@@ -164,13 +152,17 @@ console.log(result.finalText);
 - `AuditPackVerdict` — 复核结论（ok / compliant / signatureChecked / problems / verdicts）。
 - `JoseReceiptSigner` — EdDSA 回执签名器：`create({ kid, privateKey? })`、`publicSpki()`。
 
-## 3. 子路径入口（12 个 curated）
+## 3. 子路径入口（16 个 curated + 根）
 
 | 子路径 | 用途 | 典型导入 |
 | --- | --- | --- |
 | `@omniharness/kernel` | 稳定面：主循环、组合根、默认适配器、回执核心 | `import { OmniKernel } from '@omniharness/kernel'` |
-| `/embed` | `create` 的完整选项 / 句柄**类型面**（函数本身在顶层） | `import type { OmniKernelInput } from '@omniharness/kernel/embed'` |
-| `/tools` | 6 个内置演示工具（真实系统注入自己的 ToolPort） | `import { ShellTool } from '@omniharness/kernel/tools'` |
+| `/contracts` | 常用端口与配置类型桶 | `import type { ResolvedConfig } from '@omniharness/kernel/contracts'` |
+| `/adapters` | 可选适配器桶（模型/沙箱/存储/审批/事件/遥测） | `import { OpenAiCompatibleModel } from '@omniharness/kernel/adapters'` |
+| `/runtime` | 内核运行时桶（core/context/config/plugin/evolution/autonomy/util） | `import { NativeKernel } from '@omniharness/kernel/runtime'` |
+| `/protocols` | MCP / ACP / AG-UI 协议桶 | `import { McpServer } from '@omniharness/kernel/protocols'` |
+| `/embed` | `create` 的完整选项 / 句柄**类型面** | `import type { OmniKernelInput } from '@omniharness/kernel/embed'` |
+| `/tools` | 内置工具实现（真实系统注入自己的 ToolPort） | `import { ShellTool } from '@omniharness/kernel/tools'` |
 | `/receipts` | 回执完整面：签发、锚定、JCS、执行证书 / 图 / 包 / 披露 | `import { AatExporter, Jcs } from '@omniharness/kernel/receipts'` |
 | `/sandbox` | OS 级隔离后端（Landlock / bwrap / Seatbelt / Windows）与能力表 | `import { SandboxCapabilityTable } from '@omniharness/kernel/sandbox'` |
 | `/governance` | 出处出证、策略快照、记忆治理、长期运行遥测 | `import { ProvenanceIssuer } from '@omniharness/kernel/governance'` |
@@ -180,6 +172,7 @@ console.log(result.finalText);
 | `/workbench-view` | 纯投影（零 `node:`，浏览器可打包） | `import { SessionProjector } from '@omniharness/kernel/workbench-view'` |
 | `/maintenance` | 会话保留 / 临时产物清扫 / serve 实例记录 / 巡检编排 | `import { MaintenanceRunner } from '@omniharness/kernel/maintenance'` |
 | `/eval` | 模型能力探针、注入指标、可靠性报告、轨迹评分 | `import { ReliabilityReports } from '@omniharness/kernel/eval'` |
+| `/omniError.js` | 错误目录兼容入口（实现与顶层 `OmniError` 同源） | `import { OmniError } from '@omniharness/kernel/omniError.js'` |
 
 ## 4. 配置
 

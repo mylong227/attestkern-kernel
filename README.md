@@ -18,7 +18,7 @@ OmniKernel 是一个不依赖 CLI / Web / TUI 的 agent 内核。宿主把 `Mode
 ## 安装
 
 ```bash
-npm i @omniharness/kernel
+npm i @omniharness/kernel@alpha
 ```
 
 要求 Node.js ≥ 22.14（使用 `node:sqlite`）。
@@ -84,6 +84,10 @@ Agent.runTask
 语义子路径（curated）：
 
 ```text
+@omniharness/kernel/contracts       端口 / 配置 / 事件等类型契约桶
+@omniharness/kernel/adapters        模型/沙箱/存储/审批/事件/遥测适配器
+@omniharness/kernel/runtime         内核运行时（core/context/config/…）
+@omniharness/kernel/protocols       MCP / ACP / AG-UI 协议桶
 @omniharness/kernel/embed            OmniKernel 与选项/句柄类型
 @omniharness/kernel/tools            内置工具实现
 @omniharness/kernel/receipts         回执链 / JCS / 审计包完整面
@@ -95,6 +99,7 @@ Agent.runTask
 @omniharness/kernel/workbench-view   浏览器端状态投影（零 node:）
 @omniharness/kernel/maintenance      会话保留 / 临时产物清扫
 @omniharness/kernel/eval             评测口径库
+@omniharness/kernel/omniError.js     错误目录兼容入口
 ```
 
 完整签名、配置字段与错误码见 [docs/API.md](docs/API.md)；安全边界见 [docs/SECURITY.md](docs/SECURITY.md)；
@@ -104,8 +109,8 @@ Agent.runTask
 
 ```bash
 npm ci
-npm run verify          # 一键机检（16 道门禁，见 package.json）
-npm run drift:check     # 漂移预算：13 项结构指标只降不升
+npm run verify          # 一键机检（6 阶段 / 16 项检查）
+npm run drift:check     # 漂移预算：14 项结构指标只降不升
 npm run bench:behavior  # 行为基准：23 个 fixture 摘要 + 参考解自检（CI 跑；不测模型质量）
 npm run boundary:check  # 分层边界（contracts 叶子 / protocols 单一支撑面）
 npm run arch:check      # 依赖图：零运行时环 + 跨层边合法 + 文档快照一致
