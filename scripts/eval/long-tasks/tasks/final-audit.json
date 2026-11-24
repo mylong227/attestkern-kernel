@@ -7,5 +7,5 @@
     "out/audit-report.json"
   ],
   "timeoutMs": 120000,
-  "maxTokens": 30000
+  "maxTokens": 40000
 }

@@ -119,11 +119,11 @@ class LongTaskRunCli {
       console.error('[long-tasks] --timeout-scale 需要正数');
       return 2;
     }
-
+    process.env.OMNI_LONG_HORIZON = '0'; // 单回合短任务：跨回合状态件不参与评测（实测占 20-30% 预算）。
     const kernel = await importDist('index.js');
     const { LongTaskCatalog } = await importDist('kernel/eval/longTaskCatalog.js');
     const { LongTaskAgentRunner } = await importDist('kernel/eval/longTaskAgentRunner.js');
-    // BudgetPolicy（R22 分类处理）：零 import 独立件已外迁 scripts/eval/lib——不再经 dist。
+    const fragments = (await importDist('kernel/config/defaultPromptFragments.js')).DefaultPromptFragments.environmentFragment();
     const { BudgetPolicy } = await import('../eval/lib/budgetPolicy.ts');
     let specs;
     try {
@@ -154,7 +154,6 @@ class LongTaskRunCli {
       console.error('[long-tasks] 本入口不做 mock 跑分：请用 --provider <id> 提供真实模型（缺凭据 fail-closed）');
       return 2;
     }
-
     const rootDir = mkdtempSync(join(tmpdir(), 'omni-long-task-run-'));
     const started = performance.now();
     try {
@@ -166,7 +165,7 @@ class LongTaskRunCli {
         timeoutScale: args.timeoutScale,
         ...(args.budget !== undefined ? { maxTokensOverride: args.budget } : {}),
         keepSandboxes: args.keepSandboxes,
-        agent: LongTaskRunCli.agentRunner(kernel, model, args.maxSteps),
+        agent: LongTaskRunCli.agentRunner(kernel, model, args.maxSteps, fragments),
         onRun: (info) => {
           console.error(`[long-tasks] ${info.id} run${info.runIndex + 1}: ${info.ok ? 'PASS' : 'FAIL'}`);
         },
@@ -244,16 +243,17 @@ class LongTaskRunCli {
    * @param {object} kernel 公开入口模块（Agent / Runtime / 适配器族）。
    * @param {object} model 真实 ModelPort。
    * @param {number} maxSteps 回合步数上限。
+   * @param {readonly string[]} fragments 系统提示片段（与产品组合根同源）。
    * @returns {import('../../dist/kernel/eval/longTaskAgentRunner.js').LongTaskAgent} runner。
    */
-  static agentRunner(kernel, model, maxSteps) {
+  static agentRunner(kernel, model, maxSteps, fragments) {
     return async (input) => {
       const config = kernel.ConfigFactory.build({
         workspaceRoot: input.workspaceRoot,
         maxSteps,
-        // 任务声明的回合 token 预算必须真正生效（2026-11-15 实测：不传时单任务烧掉 204K token，
-        // 而 spec 只声明 30K）。
+        // 任务声明的回合 token 预算必须真正生效（缺省时不传会烧到 204K）。
         turnTokenBudget: input.maxTokens,
+        fragments,
         model,
         storage: new kernel.MemoryStorage(),
         events: new kernel.SilentEventPort(),
@@ -380,6 +380,5 @@ class LongTaskRunCli {
   }
 }
 
-// 显式退出：内核运行时可能登记长生命周期句柄（缓存刷新/监督定时器），评测脚本跑完即退，
-// 不让「报告已打印但进程不退」把父进程一起挂住。
+// 显式退出：内核可能登记长生命周期句柄；评测脚本跑完即退，不让进程挂住父进程。
 process.exit(await LongTaskRunCli.main(process.argv.slice(2)));

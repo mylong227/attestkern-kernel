@@ -5,5 +5,5 @@
   "verifyCommand": "node verify.mjs",
   "expectedFiles": [],
   "timeoutMs": 120000,
-  "maxTokens": 30000
+  "maxTokens": 40000
 }

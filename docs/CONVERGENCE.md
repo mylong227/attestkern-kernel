@@ -21,7 +21,7 @@
 
 ## 2. 漂移预算（只降不升）
 
-`npm run drift:check` 实测 13 项指标，任何一项超预算即红。完整口径见
+`npm run drift:check` 实测 14 项指标，任何一项超预算即红。完整口径见
 `defaults/convergence-budget.json` 的 `note` 字段；摘要：
 
 | 维度 | 指标 | 为什么测它 |
@@ -51,7 +51,7 @@
 | 5 | 配置单源 | 🟡 字段瘦身 | env 单入口（`process.env` 1 处）；140 字段 7 分区视图；`runtime.config` 裸读 **0**（规则 9）；配置文件 50 扁平键 → **19 语义段**（`ConfigFileCodec`，旧扁平兼容）；字段总数到 60 仍需产品取舍 |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
 | 7 | 子路径收敛 | ✅ | 18 条（2 根 + 16 curated 语义入口；深路径 0）；应用 248 条已全部迁到 contracts/adapters/runtime/protocols 四桶，`consumer:check` 基线 9；≤10 受 16 个公开 curated 入口约束，18 是保留公开入口的下限 |
-| 8 | 行为基准 | ✅ | fixture 摘要 + 参考解自检（`bench/behavior-baseline.json`，CI 跑）；真实模型基线 `bench/longtask-model-baseline.json`（deepseek-flash，23 任务）：pass@1 0.783 / 757k tokens / 5 verify fail |
+| 8 | 行为基准 | ✅ | fixture 摘要 + 参考解自检（`bench/behavior-baseline.json`，CI 跑）；真实模型基线 `bench/longtask-model-baseline.json`（deepseek-flash，23 任务）：pass@1 1.000 / 952k tokens / 0 verify fail |
 | 9 | 默认路径外代码 | ✅ | 135 个索引不可达文件全部由 `offpath-policy.json` 分类（可选适配器 / 离线评测 / 协议 / 类型 / 公开入口）；未分类即红 |
 
 **残余（需要外部输入，不是代码欠账）**：配置到 30 需产品决定删哪些开关；真实模型跑分需要
