@@ -61,6 +61,12 @@ class WebSseSmoke {
   private readonly client = new Agent({ connectTimeout: 5_000, headersTimeout: 5_000 });
 
   public async run(): Promise<SmokeResult> {
+    let phase = 'listen';
+    const watchdog = setTimeout(() => {
+      console.error('[web:sse] 超时', { phase, resources: process.getActiveResourcesInfo() });
+      process.exit(1);
+    }, 25_000);
+    watchdog.unref();
     const host = new WebDemoHost({ port: 0 });
     const controller = new AbortController();
     const observed = { frames: 0, types: new Set<string>(), finalText: '' };
@@ -145,7 +151,9 @@ class WebSseSmoke {
         { answers: [{ id: question.id, selected: ['A（推荐）'] }] },
       );
 
+      phase = 'waitForIdle';
       await host.waitForIdle();
+      phase = 'finalState';
       const finalState = await this.waitForState(config, created.sessionId, (state) =>
         state.messages.some((message) => message.role === 'assistant' && String(message.content).includes('A')),
       );
@@ -164,12 +172,17 @@ class WebSseSmoke {
       WebSseSmoke.assert(observed.finalText.includes('A'), '最终回复未包含用户选择');
       return { frames: observed.frames, types: [...observed.types].sort(), finalText: observed.finalText };
     } finally {
+      phase = 'cancel-stream';
       controller.abort();
       try {
+        phase = 'close-client';
         await this.client.destroy();
+        phase = 'finish-reader';
         await reader;
       } finally {
+        phase = 'close-host';
         await host.close();
+        clearTimeout(watchdog);
       }
     }
   }
