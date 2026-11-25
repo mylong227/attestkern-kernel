@@ -101,8 +101,8 @@ export class WorkbenchServer {
   private readonly http: Server;
   /** `close()` 的幂等缓存（与 McpHttpServer 同口径：重复/并发 close 共用同一个 promise）。 */
   private closePromise: Promise<void> | undefined;
-  /** 活跃 SSE 响应（优雅 close：先 end 全部，否则 node:http 的 close 被长连接挂死）。 */
-  private readonly activeSse = new Set<ServerResponse>();
+  /** 活跃 SSE 的清理函数，关闭服务器时统一解除订阅并结束响应。 */
+  private readonly activeSse = new Set<() => void>();
 
   private constructor(options: WorkbenchServerOptions, hub: WorkbenchHub, token: string) {
     this.hub = hub;
@@ -177,8 +177,7 @@ export class WorkbenchServer {
     if (this.closePromise !== undefined) return this.closePromise;
     if (!this.http.listening) return Promise.resolve();
     this.closePromise = new Promise((resolve, reject) => {
-      for (const response of [...this.activeSse]) response.end();
-      this.activeSse.clear();
+      for (const finish of this.activeSse) finish();
       this.http.close((error) => (error === undefined ? resolve() : reject(error)));
     });
     return this.closePromise;
@@ -432,9 +431,8 @@ export class WorkbenchServer {
       'x-accel-buffering': 'no',
     });
     response.write(`retry: ${String(SSE_RETRY_MS)}\n\n`);
-    this.activeSse.add(response);
     let closed = false;
-    /** 收尾（request close / 背压断连 / 回放失败共用）；在 replay 启动前赋值。 */
+    /** 收尾（响应关闭、背压断连、回放失败与服务端停止共用）。 */
     let finish: () => void = () => undefined;
     /** 已发送事件 id（回放与直播缓冲可能含同一条：`sessionEvents()` 的历史 ∪ 直播 + buffered）。 */
     const sentIds = new Set<string>();
@@ -474,10 +472,11 @@ export class WorkbenchServer {
       closed = true;
       clearInterval(heartbeat);
       unsubscribe();
-      this.activeSse.delete(response);
-      response.end();
+      this.activeSse.delete(finish);
+      if (!response.writableEnded && !response.destroyed) response.end();
     };
-    request.on('close', finish);
+    this.activeSse.add(finish);
+    response.once('close', finish);
     void (async () => {
       try {
         const events = await this.sessionEvents(sessionId);

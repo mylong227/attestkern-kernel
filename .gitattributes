@@ -5,3 +5,6 @@
 *.mts text eol=lf
 *.cts text eol=lf
 *.yml text eol=lf
+
+# 行为基准按文件字节计算摘要，检出时保留 LF。
+scripts/eval/long-tasks/** text=auto eol=lf
