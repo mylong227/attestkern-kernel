@@ -104,6 +104,7 @@ export class WebDemoHost {
     this.model = new ScriptedAskModel();
     this.storage = new MemoryStorage();
     this.agent = undefined;
+    this.runtime = undefined;
     this.workbench = undefined;
     this.workbenchPort = undefined;
     this.http = undefined;
@@ -133,7 +134,8 @@ export class WebDemoHost {
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
     });
-    this.agent = new Agent(Runtime.createRuntime(config));
+    this.runtime = Runtime.createRuntime(config);
+    this.agent = new Agent(this.runtime);
     await this.startStaticServer();
     const address = this.http.address();
     const port = typeof address === 'object' && address !== null ? address.port : this.requestedPort;
@@ -201,6 +203,7 @@ export class WebDemoHost {
       new Promise((resolve) => setTimeout(resolve, 2_000)),
     ]);
     await this.workbench?.close();
+    await this.runtime?.dispose?.();
     if (this.http !== undefined) {
       this.http.closeAllConnections?.();
       await new Promise((resolve) => this.http.close(() => resolve(undefined)));

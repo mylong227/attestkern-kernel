@@ -1,3 +1,4 @@
+import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
 import { NativeBackend } from '../native/nativeBackend.ts';
 import { WorkflowMemoryStore } from '../adapters/memory/workflowMemoryStore.ts';
 import { MUTATING_TOOLS, ToolGate } from '../core/toolGate.ts';
@@ -125,7 +126,7 @@ export class Runtime {
       ...Runtime.reviewerField(config),
       // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放，直接
       // `Runtime.createRuntime()` 的嵌入方也能关干净（幂等）。
-      dispose: Runtime.onceDisposer(() => config.lsp),
+      dispose: Runtime.onceDisposer(() => config.lsp, RepoMapEngineProvider.retain(config.repoMapContext, config.workspaceRoot)),
     } as OmniHarnessRuntime;
     return runtime;
   }
@@ -135,11 +136,11 @@ export class Runtime {
    * @param lspOf 取 LSP 端口的访问器（延迟读取，允许装配后注入）。
    * @returns 释放函数。
    */
-  private static onceDisposer(lspOf: () => ResolvedConfig['lsp']): () => Promise<void> {
+  private static onceDisposer(lspOf: () => ResolvedConfig['lsp'], releaseContext: () => void): () => Promise<void> {
     let pending: Promise<void> | undefined;
     return (): Promise<void> => {
       pending ??= (async (): Promise<void> => {
-        await lspOf()?.shutdown();
+        try { await lspOf()?.shutdown(); } finally { releaseContext(); }
       })();
       return pending;
     };

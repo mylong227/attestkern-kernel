@@ -38,6 +38,26 @@ import { RepoMapContextEngine } from './repoMapContextEngine.ts';
  * （`audit:metrics` 的模块级 new 清单不受影响），已登记于 `docs/archive/SINGLETON_REGISTRY.md`。
  */
 export class RepoMapEngineProvider {
+  private static readonly users = new WeakMap<object, Map<string, number>>();
+
+  public static retain(engine: unknown, root: string): () => void {
+    const owned = RepoMapEngineProvider.shared;
+    if (owned === undefined || engine !== owned) return () => undefined;
+    const users = RepoMapEngineProvider.users.get(owned) ?? new Map<string, number>();
+    RepoMapEngineProvider.users.set(owned, users);
+    users.set(root, (users.get(root) ?? 0) + 1);
+    let released = false;
+    return (): void => {
+      if (released) return;
+      released = true;
+      const remaining = (users.get(root) ?? 1) - 1;
+      if (remaining > 0) users.set(root, remaining);
+      else {
+        users.delete(root);
+        owned.clear(root);
+      }
+    };
+  }
   /** 进程级共享引擎（懒构造：首次取用时创建，此后恒同实例）。 */
   private static shared: RepoMapContextEngine | undefined;
 

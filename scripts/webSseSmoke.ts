@@ -182,7 +182,7 @@ class WebSseSmoke {
       } finally {
         phase = 'close-host';
         await host.close();
-        clearTimeout(watchdog);
+        phase = 'finished';
       }
     }
   }
