@@ -1,0 +1,159 @@
+import { BootstrapTexts } from "../bootstrapTexts.ts";
+import type { ChecklistTextKey } from "../harnessTexts/checklistTextKey.ts";
+import type { CompactionTextKey } from "../harnessTexts/compactionTextKey.ts";
+import type { CompletionTextKey } from "../harnessTexts/completionTextKey.ts";
+import type { ContextTextKey } from "../harnessTexts/contextTextKey.ts";
+import type { EvolutionTextKey } from "../harnessTexts/evolutionTextKey.ts";
+import type { GoalTextKey } from "../harnessTexts/goalTextKey.ts";
+import type { GuardianTextKey } from "../harnessTexts/guardianTextKey.ts";
+import type { LongHorizonTextKey } from "../harnessTexts/longHorizonTextKey.ts";
+import type { LoopNudgeKey } from "../harnessTexts/loopNudgeKey.ts";
+import type { MemoryTextKey } from "../harnessTexts/memoryTextKey.ts";
+import type { PlanningTextKey } from "../harnessTexts/planningTextKey.ts";
+import type { ProbeTextKey } from "../harnessTexts/probeTextKey.ts";
+import type { ReviewTextKey } from "../harnessTexts/reviewTextKey.ts";
+import type { RuntimeTextKey } from "../harnessTexts/runtimeTextKey.ts";
+import type { SyntheticMessagesTextKey } from "../harnessTexts/syntheticMessagesTextKey.ts";
+import type { WorkflowTextKey } from "../harnessTexts/workflowTextKey.ts";
+import { TextCatalog } from "../textCatalog.ts";
+import type { HarnessTextsData } from "./harnessTextsData.ts";
+import { harnessTextsShape } from "./harnessTextsValues.ts";
+
+export class HarnessTexts {
+  private constructor() {}
+
+  /** 取文案目录（首次读盘并校验；复用统一文案目录的加载/缓存/失败语义）。 */
+  public static load(): HarnessTextsData {
+    return TextCatalog.load(
+      'harness-texts',
+      harnessTextsShape,
+      BootstrapTexts.get('harnessTexts.shapeHint'),
+    );
+  }
+
+  /** 编码 Agent 常驻提示。 */
+  public static codingAgent(platform: string, shell: string): string {
+    const data = HarnessTexts.load();
+    return TextCatalog.render(data.prompts.codingAgent, {
+      environmentSection: HarnessTexts.environment(platform, shell),
+    });
+  }
+
+  /** 运行环境段（按平台方言）。 */
+  public static environment(platform: string, shell: string): string {
+    const data = HarnessTexts.load();
+    const lines =
+      platform === 'win32' ? data.prompts.environmentWin32 : data.prompts.environmentPosix;
+    return TextCatalog.render(lines, { platform, shell });
+  }
+
+  /** 失控纠偏文案。 */
+  public static loopNudge(kind: LoopNudgeKey): string {
+    return HarnessTexts.load().loopNudges[kind];
+  }
+
+  /** 完成闸门文案（多行模板）。 */
+  public static completion(key: CompletionTextKey, values: Record<string, string>): string {
+    const value = HarnessTexts.load().completion[key];
+    return Array.isArray(value)
+      ? TextCatalog.render(value, values)
+      : TextCatalog.replace(value, values);
+  }
+
+  /** 复杂任务规划要求。 */
+  public static planningDirective(why: string): string {
+    return TextCatalog.render(HarnessTexts.load().planning.directive, { why });
+  }
+
+  /** 复杂任务判定原因文案。 */
+  public static planningReason(key: PlanningTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().planning[key], values);
+  }
+
+  /** 续跑引导。 */
+  public static resumeGuidance(suffix: string): string {
+    return TextCatalog.render(HarnessTexts.load().resume.guidance, { suffix });
+  }
+
+  /** 已成功写类调用清单后缀。 */
+  public static completedSuffix(list: string): string {
+    if (list === '') return '';
+    return TextCatalog.replace(HarnessTexts.load().resume.completedSuffix, { list });
+  }
+
+  /** 收尾检查清单文案（多行模板）。 */
+  public static checklist(key: ChecklistTextKey, values: Record<string, string>): string {
+    const value = HarnessTexts.load().checklist[key];
+    return Array.isArray(value)
+      ? TextCatalog.render(value, values)
+      : TextCatalog.replace(value, values);
+  }
+
+  /** Agent 失败留痕文案。 */
+  public static turnFailure(message: string): string {
+    return TextCatalog.replace(HarnessTexts.load().agent.turnFailure, { message });
+  }
+
+  /** Guardian 审查提示文案（多行模板逐行 join；单行模板直接替换）。 */
+  public static guardian(key: GuardianTextKey, values: Record<string, string> = {}): string {
+    const value = HarnessTexts.load().guardian[key];
+    return Array.isArray(value)
+      ? TextCatalog.render(value, values)
+      : TextCatalog.replace(value, values);
+  }
+
+  /** 目标达成评审文案。 */
+  public static goal(key: GoalTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().goal[key], values);
+  }
+
+  /** 长期记忆蒸馏文案。 */
+  public static memory(key: MemoryTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().memory[key], values);
+  }
+
+  /** 独立 diff 审查文案。 */
+  public static review(key: ReviewTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().review[key], values);
+  }
+
+  /** 上下文裁剪提示文案。 */
+  public static context(key: ContextTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().context[key], values);
+  }
+
+  /** 运行期注入提示文案。 */
+  public static runtime(key: RuntimeTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().runtime[key], values);
+  }
+
+  /** 工作流注入文案。 */
+  public static workflow(key: WorkflowTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().workflow[key], values);
+  }
+
+  /** 压缩重建文案。 */
+  public static compaction(key: CompactionTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().compaction[key], values);
+  }
+
+  /** 长时程 primer 文案。 */
+  public static longHorizon(key: LongHorizonTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().longHorizon[key], values);
+  }
+
+  /** 合成 user 消息前缀。 */
+  public static syntheticMessages(key: SyntheticMessagesTextKey): string {
+    return HarnessTexts.load().syntheticMessages[key];
+  }
+
+  /** 能力探针文案。 */
+  public static probe(key: ProbeTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().probe[key], values);
+  }
+
+  /** 进化（RLVR）文案。 */
+  public static evolution(key: EvolutionTextKey, values: Record<string, string> = {}): string {
+    return TextCatalog.replace(HarnessTexts.load().evolution[key], values);
+  }
+}

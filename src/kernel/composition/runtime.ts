@@ -1,36 +1,35 @@
-import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
-import { NativeBackend } from '../native/nativeBackend.ts';
-import { WorkflowMemoryStore } from '../adapters/memory/workflowMemoryStore.ts';
-import { MUTATING_TOOLS, ToolGate } from '../core/toolGate.ts';
-import { ToolResourceGate } from '../core/toolResourceGate.ts';
-import { SupervisorKernel } from '../supervisor/supervisorKernel.ts';
-import { RbacPolicy } from '../security/rbacPolicy.ts';
-import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
-import type { EvolutionController } from '../../contracts/ports/runtime/evolution.ts';
+import { join } from 'node:path';
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
-import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutLedger.ts';
-import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
+import type { EvolutionController,PromotionLedgerPort,SkillRestorePlan } from '../../contracts/ports/runtime/evolution.ts';
+import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts';
+import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { WorkflowMemoryStore } from '../adapters/memory/workflowMemoryStore.ts';
+import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
+import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
+import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletionGateFactory.ts';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
 import { Container } from '../core/container.ts';
-import { RlvrController } from '../evolution/rlvrController.ts';
-import { EvolutionKernel } from '../evolution/evolutionKernel.ts';
-import { EvolutionSignalCollector } from '../evolution/evolutionSignalCollector.ts';
+import { MUTATING_TOOLS,ToolGate } from '../core/toolGate.ts';
+import { ToolResourceGate } from '../core/toolResourceGate.ts';
 import { BucketedCandidateArchive } from '../evolution/bucketedCandidateArchive.ts';
 import { EliteReentryDiscovery } from '../evolution/eliteReentryDiscovery.ts';
+import { EvolutionKernel } from '../evolution/evolutionKernel.ts';
+import { EvolutionSignalCollector } from '../evolution/evolutionSignalCollector.ts';
 import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.ts';
+import { RlvrController } from '../evolution/rlvrController.ts';
 import { TwistDiscoveryEngine } from '../evolution/twistDiscoveryEngine.ts';
+import { NativeBackend } from '../native/nativeBackend.ts';
+import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutLedger.ts';
+import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
+import { RbacPolicy } from '../security/rbacPolicy.ts';
 import { MoireComposer } from '../skill/moireComposer.ts';
-import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
-import type { Skill, MoireOptions } from '../skill/skill.ts';
-import type { PromotionLedgerPort, SkillRestorePlan } from '../../contracts/ports/runtime/evolution.ts';
-import { join } from 'node:path';
-import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletionGateFactory.ts';
-import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
-import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
-import { ServiceKeys } from './serviceKeys.ts';
+import type { MoireOptions,Skill } from '../skill/skill.ts';
+import { SupervisorKernel } from '../supervisor/supervisorKernel.ts';
 import { log } from '../util/logger.ts';
-import { KernelEnv, ENV } from '../config/kernelEnv.ts';
+import { ServiceKeys } from './serviceKeys.ts';
 
 /**
  * Runtime —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -140,7 +139,11 @@ export class Runtime {
     let pending: Promise<void> | undefined;
     return (): Promise<void> => {
       pending ??= (async (): Promise<void> => {
-        try { await lspOf()?.shutdown(); } finally { releaseContext(); }
+        try {
+          await lspOf()?.shutdown();
+        } finally {
+          releaseContext();
+        }
       })();
       return pending;
     };

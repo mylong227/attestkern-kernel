@@ -1,14 +1,10 @@
 import type {
-  EscalationDecision,
-  EscalationPort,
-  EscalationRequest,
+EscalationDecision,
+EscalationPort,
+EscalationRequest,
 } from '../../../contracts/ports/runtime/escalation.ts';
-
-/** 自动升级审批选项。 */
-export interface AutoEscalationOptions {
-  /** 永不自动提权的危险动作前缀（命中即 abort，fail-closed 友好）。 */
-  readonly blockPrefixes?: readonly string[];
-}
+import type { AutoEscalationOptions } from "./autoEscalation/autoEscalationOptions.ts";
+export type { AutoEscalationOptions } from "./autoEscalation/autoEscalationOptions.ts";
 
 /** 自动升级适配器：非危险动作被沙箱拒绝即自动提权重试（省交互）；危险动作仍 abort 不绕过。 */
 export class AutoEscalation implements EscalationPort {

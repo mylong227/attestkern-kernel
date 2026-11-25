@@ -12,17 +12,9 @@
  * @maturity L1 — 重入 FIFO 优先 / 每轮上限 / 超限丢最新 / 内层预算透传
  * @maturityEvidence tests/unit/evolutionCandidateFlow.test.ts
  */
-import type { Candidate, DiscoveryEngine } from '../../contracts/ports/runtime/evolution.ts';
-
-/** 精英重入发现引擎选项。 */
-export interface EliteReentryDiscoveryOptions {
-  /** 内层发现引擎（twist 组合；重入者吐尽后的预算去向）。 */
-  readonly inner: DiscoveryEngine;
-  /** 每轮最多吐出的重入候选数（默认 4）。 */
-  readonly maxReentryPerCycle?: number | undefined;
-  /** 重入队列硬上限（默认 128；超限丢弃最新者）。 */
-  readonly maxQueue?: number | undefined;
-}
+import type { Candidate,DiscoveryEngine } from '../../contracts/ports/runtime/evolution.ts';
+import type { EliteReentryDiscoveryOptions } from "./eliteReentryDiscovery/eliteReentryDiscoveryOptions.ts";
+export type { EliteReentryDiscoveryOptions } from "./eliteReentryDiscovery/eliteReentryDiscoveryOptions.ts";
 
 /** 精英重入发现引擎：档案复活精英 → 候选流的重入通道。 */
 export class EliteReentryDiscovery implements DiscoveryEngine {

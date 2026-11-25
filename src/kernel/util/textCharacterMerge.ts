@@ -18,21 +18,10 @@
  * @maturityEvidence tests/unit/textCharacterMerge.test.ts
  */
 import { LcsTable } from './lcsTable.ts';
+import type { CharacterMergeResult } from "./textCharacterMerge/characterMergeResult.ts";
+export type { CharacterMergeResult } from "./textCharacterMerge/characterMergeResult.ts";
 
-export interface CharacterMergeResult {
-  /** 是否干净合并（无冲突）。 */
-  readonly ok: boolean;
-  /** 合并结果（仅 ok=true 时有意义）。 */
-  readonly content: string;
-}
-
-/** 单个字符级编辑段。 */
-interface CharHunk {
-  readonly baseStart: number;
-  readonly baseEnd: number;
-  readonly otherStart: number;
-  readonly otherEnd: number;
-}
+import type { CharHunk } from "./textCharacterMerge/charHunk.ts";
 
 /** 字符级三方合并器（无状态）。 */
 export class TextCharacterMerge {

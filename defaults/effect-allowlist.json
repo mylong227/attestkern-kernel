@@ -57,7 +57,7 @@
       "reason": "隔离 worktree 的 git 操作（提交前逐路径过沙箱）"
     },
     {
-      "path": "src/kernel/eval/longTaskCatalog.ts",
+      "path": "src/kernel/eval/longTaskCatalog/longTaskSandbox.ts",
       "reason": "评测夹具的机械验收命令（只跑声明 fixtures）"
     }
   ]

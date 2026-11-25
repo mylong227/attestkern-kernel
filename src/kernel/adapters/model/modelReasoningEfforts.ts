@@ -26,10 +26,8 @@
  *    故未登记的档位直接抛错并列出可接受取值。
  */
 
-import type { ReasoningEffort } from '../../../contracts/ports/model/reasoningEffort.ts';
-
-/** 推理档位（统一来源见 contracts/ports/model/reasoningEffort.ts）。 */
-export type ReasoningLevel = ReasoningEffort;
+import type { ReasoningLevel } from "./modelReasoningEfforts/reasoningLevel.ts";
+export type { ReasoningLevel } from "./modelReasoningEfforts/reasoningLevel.ts";
 
 /** 各通路的线体片段工厂。 */
 export class ModelReasoningEfforts {

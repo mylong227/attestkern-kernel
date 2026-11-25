@@ -20,7 +20,7 @@
 | 域 | 入口 | 默认 |
 | --- | --- | --- |
 | 模型 | `model`（实例或 `'厂商id[:模型]'`） | `MockModel`+warn；重试 3 次、熔断开；端点兜底 `endpoints.json` |
-| 存储 | `storage`/`storageAdapter` | `JsonlStorage` → `<ws>/.omniharness/sessions`；`memory/jsonl/sqlite` |
+| 存储 | `storage`/`storageAdapter` | `OmniKernel.create()` 为 `MemoryStorage`；显式选择 `memory/jsonl/sqlite` 或注入加密适配器 |
 | 审批 | `approvals` | `DenyApproval`；文件枚举 `auto/deny/rules/guardian/ask/plan` |
 | 沙箱 | `sandbox`/`elevatedSandbox` | 探测 OS 级，无则仅使用路径策略并禁用命令；提权缺省不可 |
 | 上下文窗口 | `OMNI_CONTEXT_WINDOW` | 模型名目录 > 128k（容量分母） |
@@ -33,6 +33,12 @@
 | MCP | `mcpServers`/`mcpServe` | 客户端零连接；服务端关（`/mcp`、1 MiB、读 10s） |
 
 ## 3 会话与存储布局
+
+默认会话和未指定路径的长期记忆只保存在内存。下列路径用于显式启用的持久化功能。
+会话加密可从 `/adapters` 注入 `new EncryptedStorage(new JsonlStorage(dir), codec)`，
+`codec` 可用 `AesGcmTextCodec`。备份数据与密钥、先试解密再迁移；旧明文读取需显式授权。
+`SessionGc` 管理会话/附件保留；长期记忆 `maxFacts` 控容量、`expiresAt` 控召回，
+`delete(id)` 墓碑不会擦除审计正文。物理删除、快照、spill、回执及备份保留期由宿主统一执行。
 
 `<ws>/.omniharness/`：`sessions/`（`<encoded id>.jsonl`、`.jsonl.summary.json`、`attachments/<sha256>.<ext>`、`archive/`）、`tasks/<slug>/`、`graph-runs/`（`.jsonl`+`.lock`）、`spill/`、`longterm/`、`receipts/`、`telemetry/`、`audit-bundles/`；文件快照 `<ws>/.omni-checkpoints/`。归属根 `~/.omniharness/`（`OMNI_HOME` 搬盘）：`sessions/`（`OMNI_SESSIONS_DIR` 覆盖）、`tmp/`（`OMNI_TMP_DIR`）、`trust.json`、`vault.key`、`mcp-tokens.json`、`serve-*.pid`。嵌入落工作区、CLI/serve 落用户级，统一走 `SessionStorageLocation`。
 

@@ -1,62 +1,30 @@
-import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { DecisionEngine } from '../../../../contracts/ports/decision/decisionEngine.ts';
+import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
+import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { FileReadLimit } from '../../../util/fileReadLimit.ts';
+import { log } from '../../../util/logger.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { SelfVerifyPolicy } from '../verify/selfVerifyPolicy.ts';
 import { PatchApplier } from './patchApplier.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
-import { FileReadLimit } from '../../../util/fileReadLimit.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
-import { log } from '../../../util/logger.ts';
-import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import type { Candidate } from "./patchCandidatesTool/candidate.ts";
+import { WorkspaceFileCoordinator,type FileWriteLease } from './workspaceFileCoordinator.ts';
 
-/** 单个候选补丁的评估结果（未跑测试前）。 */
-interface Candidate {
-  /** 候选序号（0 起，对应模型入参顺序）。 */
-  readonly index: number;
-  /** 原始 diff。 */
-  readonly patch: string;
-  /** 目标相对路径 → 应用后内容。 */
-  readonly outputs: ReadonlyMap<string, string>;
-  /** 目标相对路径 → 应用前内容（不存在时为 undefined）。 */
-  readonly originals: ReadonlyMap<string, string | undefined>;
-  /** 语义体量（新增/删除字符数近似；用于同分时选小改动）。 */
-  readonly size: number;
-}
+import type { CandidateRun } from "./patchCandidatesTool/candidateRun.ts";
 
-/** 单候选的真实测试结果。 */
-interface CandidateRun {
-  /** 候选序号。 */
-  readonly index: number;
-  /** 测试是否通过。 */
-  readonly passed: boolean;
-  /** 退出码（超时/信号终止时为 null）。 */
-  readonly exitCode: number | null;
-  /** 是否超时。 */
-  readonly timedOut: boolean;
-  /** 人类可读摘要。 */
-  readonly note: string;
-}
-
-/** 工具构造选项（测试注入用）。 */
-export interface PatchCandidatesToolOptions {
-  /** 由宿主提供的受控测试执行器。 */
-  readonly runner?: TestCommandRunner | undefined;
-  /** 可选的 System-1 决策引擎（LaYa）：同分候选的最后一层 tie-breaker。 */
-  readonly decisionEngine?: DecisionEngine | undefined;
-  /** 配置层解析好的测试策略；缺省按工作区证据探测（模型不能自带命令）。 */
-  readonly policy?: SelfVerifyPolicy | undefined;
-}
+import type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
+export type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
 
 /** 单次多候选验证的总测试预算（毫秒）：最多 3 候选，防止串联测试把回合拖死。 */
 const MAX_TOTAL_TEST_MS = 600_000;

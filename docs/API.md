@@ -116,7 +116,7 @@ console.log(result.finalText);
 - `ToolContext` — 执行上下文（sessionId、workspaceRoot、signal、delegation、ctxIsolation）。
 - `ToolResult` — 执行结果（callId、ok、output / error、files、exitCode、errorCode）。
 - `ToolInputSink` — 工具参数流式观察端口（UI 实时渲染，不进事实日志）。
-- `StoragePort` — 会话事件持久化插口（save / load + 可选 append / listSessions）。
+- `StoragePort` — 会话事件持久化插口（save / load + 可选 append / listSessions / withSessionLock）。
 - `KvPort` — 通用键值插口（get / set / delete / has / keys / list / close）。
 - `ApprovalPort` — 审批插口：`decide(request)`。
 - `ApprovalRequest` — 审批请求（sessionId、toolName、target、args、source）。
@@ -179,6 +179,10 @@ console.log(result.finalText);
 `OmniHarnessConfig` 是唯一用户可写配置面，且**只在组合根解析一次**：`ConfigFactory.build(partial)` →
 `ResolvedConfig`（端口与默认值全部就位），此后各层只读已解析结果；`OmniKernel.create(input)` 先把顶层
 旋钮（workspaceRoot / model / storage / approvals / sandbox / maxSteps）取走，再把 `input.config` 透传进同一解析器。
+
+`OmniKernel.create()` 默认会话与未指定路径的长期记忆只保存在内存；需要重启恢复时
+显式注入持久存储和记忆路径。`/adapters` 导出 `EncryptedStorage`，加密 payload 并保持
+后端追加锁语义；解密迁移需显式允许旧明文。
 
 **默认 fail-closed**（不配置也不放开）：
 - 审批缺省 `DenyApproval`；提权缺省 `DenyEscalation`（不提权）。
@@ -332,3 +336,13 @@ exportDisclosurePack(selections: readonly { sessionId: string; indices: readonly
 - **子路径**：根入口是唯一兼容承诺面；16 条 curated 子路径是公开语义入口（不承诺内部实现兼容），
   深路径闭包为 0。应用只能经 `src/host/kernel/` 对接面导入，`cross:check` 核对钉定形态、安装一致与导入闭包。
 - `exports` 子路径条数被 `npm run drift:check` 的 `pkg.subpaths` 指标计量，预算只降不升；端口只增可选方法（`?`）以保持既有实现可用，新增**必选**方法属于破坏性变更。
+
+### HTTP 操作授权与硬预算
+
+AG-UI 的 `authorize(request, operation)` 按线程判定；MCP 同名回调在批量分派前逐项判定。
+返回 false 或抛错会拒绝，非回环监听必须同时配置令牌和该回调。请求头只提供身份输入，
+宿主负责验证身份并核对会话归属。
+
+硬预算请求必须提供正的有限 `maxOutputTokens`；输入估算取现有估算与消息 UTF-8 字节数
+的较大值，再计工具 schema。供应商真实计费、隐藏 token、图片和实时价格仍须由宿主核对；
+该估算不能替代供应商账单。

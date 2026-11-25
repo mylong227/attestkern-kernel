@@ -16,32 +16,16 @@
  * 事件（`Page.loadEventFired` 等）走 {@link CdpClient.on}，与请求共用同一条连接。
  */
 
-import { endpointDefaults } from '../../util/endpointDefaults.ts';
 import { PendingRequests } from '../../util/concurrency/pendingRequests.ts';
+import { endpointDefaults } from '../../util/endpointDefaults.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
+import type { EventListener } from "./cdpClient/eventListener.ts";
 
-/** 事件监听器。 */
-type EventListener = (params: unknown) => void;
+import type { CdpClientOptions } from "./cdpClient/cdpClientOptions.ts";
+export type { CdpClientOptions } from "./cdpClient/cdpClientOptions.ts";
+export type { WebSocketLike } from "./cdpClient/webSocketLike.ts";
 
-/** 客户端选项。 */
-export interface CdpClientOptions {
-  /** 单条命令的超时毫秒数（默认 20s）。 */
-  readonly timeoutMs?: number | undefined;
-  /** 连接建立的超时毫秒数（默认 15s）。 */
-  readonly connectTimeoutMs?: number | undefined;
-  /** WebSocket 构造器（默认全局 `WebSocket`，测试可注入假实现）。 */
-  readonly webSocket?: ((url: string) => WebSocketLike) | undefined;
-}
-
-/** 本类用到的最小 WebSocket 面（避免依赖 DOM lib 类型）。 */
-export interface WebSocketLike {
-  /** 发送文本帧。 */
-  send(data: string): void;
-  /** 关闭连接。 */
-  close(): void;
-  /** 事件订阅（Node 全局 WebSocket 兼容 EventTarget 接口）。 */
-  addEventListener(type: string, listener: (event: unknown) => void): void;
-}
+import type { WebSocketLike } from "./cdpClient/webSocketLike.ts";
 
 /**
  * CDP 客户端：面向单一 WebSocket 端点的命令 / 事件复用通道。

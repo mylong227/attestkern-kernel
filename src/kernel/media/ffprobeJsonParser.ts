@@ -1,30 +1,10 @@
+import type { FfprobeStream } from "./ffprobeJsonParser/ffprobeStream.ts";
 import type { MediaStreamFacts } from './mediaStreamFacts.ts';
 
 /** 帧率分数字符串（如 `30000/1001`）。 */
 const FRACTION = /^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/;
 
-/** ffprobe JSON 里流对象的形状（只声明用得到的字段，其余忽略）。 */
-interface FfprobeStream {
-  readonly codec_type?: string;
-  readonly codec_name?: string;
-  readonly width?: number;
-  readonly height?: number;
-  readonly avg_frame_rate?: string;
-  readonly r_frame_rate?: string;
-  readonly nb_frames?: string;
-  readonly duration?: string;
-  readonly nb_read_frames?: string;
-}
-
-/** ffprobe JSON 顶层形状。 */
-interface FfprobeDocument {
-  readonly streams?: readonly FfprobeStream[];
-  readonly format?: {
-    readonly format_name?: string;
-    readonly duration?: string;
-    readonly nb_streams?: number;
-  };
-}
+import type { FfprobeDocument } from "./ffprobeJsonParser/ffprobeDocument.ts";
 
 /**
  * ffprobe JSON 解析器（`-print_format json -show_format -show_streams` 的输出）。

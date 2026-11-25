@@ -23,62 +23,34 @@
  * @maturityEvidence tests/unit/hashChainPromotionLedger.test.ts
  */
 import {
-  existsSync,
-  statSync,
+existsSync,
+statSync,
 } from 'node:fs';
 import { join } from 'node:path';
-import { HashChain } from '../util/hashChain.ts';
-import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
-import { PathLock } from '../util/pathLock.ts';
-import { DigestEquals } from '../util/digestEquals.ts';
-import { log } from '../util/logger.ts';
-import { JsonlLines } from '../util/jsonlLines.ts';
-import type { Skill } from '../skill/skill.ts';
 import type {
-  PromotionLedgerEntry,
-  PromotionLedgerPort,
-  PromotionLedgerVerifyReport,
-  PromotionRecord,
-  SkillRestorePlan,
+PromotionLedgerEntry,
+PromotionLedgerPort,
+PromotionLedgerVerifyReport,
+PromotionRecord,
+SkillRestorePlan,
 } from '../../contracts/ports/runtime/evolution.ts';
+import type { Skill } from '../skill/skill.ts';
+import { DigestEquals } from '../util/digestEquals.ts';
+import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
+import { HashChain } from '../util/hashChain.ts';
+import { JsonlLines } from '../util/jsonlLines.ts';
+import { log } from '../util/logger.ts';
+import { PathLock } from '../util/pathLock.ts';
+import type { LedgerObserver } from "./hashChainPromotionLedger/ledgerObserver.ts";
 
 /** 链分隔符（见模块注释：与审计 NUL / 遥测空格刻意区分）。 */
 const SEP = '|';
+export type { HashChainPromotionLedgerOptions } from "./hashChainPromotionLedger/hashChainPromotionLedgerOptions.ts";
+export type { LedgerObserver } from "./hashChainPromotionLedger/ledgerObserver.ts";
 
-/**
- * 台账观测回调（EVOLVIX_SPEC §观测行 声明的 `evolution.ledger.*` 注入点）：
- * 空实现即静音；缺省写共享 logger。观测**尽力而为**——回调抛错不得连累治理写入。
- */
-export type LedgerObserver = (msg: string, fields: Record<string, unknown>) => void;
+import type { HashChainPromotionLedgerOptions } from "./hashChainPromotionLedger/hashChainPromotionLedgerOptions.ts";
 
-/** 台账选项。 */
-export interface HashChainPromotionLedgerOptions {
-  /** 直接指定落盘文件路径（优先于 `dir`；缺省两者 = 纯内存链，不落盘）。 */
-  readonly path?: string | undefined;
-  /** 落盘目录（落盘为 `<dir>/ledger.jsonl`）。 */
-  readonly dir?: string | undefined;
-  /** ISO 时间戳注入点（缺省取当前时间；测试注入固定时钟保证确定性）。 */
-  readonly now?: (() => string) | undefined;
-  /** 观测回调（缺省 = 共享 logger；测试注入采集器以钉死观测行口径）。 */
-  readonly observer?: LedgerObserver | undefined;
-  /**
-   * HMAC 密钥（可选，2026-11-07 审计 P1-15）：给出后链哈希升级为
-   * `HMAC-SHA256(key, …)`，改写/重放整链需要密钥（裸 SHA256 链任何人都能重算）。
-   *
-   * **key 是链的属性**：写入与校验必须同 key；对已用裸 SHA256 落盘的旧链启用 HMAC
-   * 会当场判「哈希不匹配」（fail-closed），旧链应继续无 key 使用或重新建账。
-   */
-  readonly hmacKey?: string | undefined;
-}
-
-/** 待入链条目草稿（链字段由台账计算）。 */
-interface EntryDraft {
-  readonly ts: string;
-  readonly action: PromotionLedgerEntry['action'];
-  readonly skills?: readonly Skill[] | undefined;
-  readonly promoted?: { readonly name: string; readonly source: string } | undefined;
-  readonly rollbackTo?: number | undefined;
-}
+import type { EntryDraft } from "./hashChainPromotionLedger/entryDraft.ts";
 
 /** 哈希链晋升台账：JSONL 追加 + 快照/晋升/回滚三型条目 + 篡改检出。 */
 export class HashChainPromotionLedger implements PromotionLedgerPort {

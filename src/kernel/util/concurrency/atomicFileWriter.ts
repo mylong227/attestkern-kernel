@@ -17,40 +17,23 @@
  * `durable: true` 额外对临时文件 `fsync`（并在 POSIX 上 sync 父目录）：适合账本/审计等
  * **掉电后必须仍在**的数据；普通工作区文件默认不付这笔代价。
  */
-import { ErrorMessage } from '../errorMessage.ts';
 import { randomBytes } from 'node:crypto';
 import {
-  chmodSync,
-  closeSync,
-  fsyncSync,
-  mkdirSync,
-  openSync,
-  renameSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
+chmodSync,
+closeSync,
+fsyncSync,
+mkdirSync,
+openSync,
+renameSync,
+statSync,
+unlinkSync,
+writeFileSync,
 } from 'node:fs';
-import { chmod, mkdir, open, rename, stat, unlink, writeFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
-
-/** 写入选项。 */
-export interface AtomicWriteOptions {
-  /** 是否沿用目标文件已有权限位（POSIX；Windows 忽略）。缺省 true。 */
-  readonly preserveMode?: boolean | undefined;
-  /** 是否 `fsync`（临时文件 + POSIX 父目录）；默认 false（工作区文件可重建）。 */
-  readonly durable?: boolean | undefined;
-  /**
-   * 显式写入权限位（POSIX；Windows 忽略）。给出时优先于 `preserveMode`：
-   * 有界 JSONL 账本要求新建文件恒为 0600，不随目标旧权限漂移。
-   */
-  readonly mode?: number | undefined;
-  /**
-   * 测试缝（2026-11-08 审计 P1）：每次 `rename` 尝试**之前**调用，参数为 0-based 次数；
-   * 抛错即模拟该次 rename 失败（错误带 `EPERM` 等可重试码时本类按正常退避重试）。
-   * 生产调用方不传；提供它是为了真实触发「一次 rename 失败后仍成功」的判据。
-   */
-  readonly beforeRenameAttempt?: ((attempt: number) => void) | undefined;
-}
+import { chmod,mkdir,open,rename,stat,unlink,writeFile } from 'node:fs/promises';
+import { basename,dirname,join } from 'node:path';
+import { ErrorMessage } from '../errorMessage.ts';
+import type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.ts";
+export type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.ts";
 
 /** 原子文件写入器（无状态）。 */
 export class AtomicFileWriter {

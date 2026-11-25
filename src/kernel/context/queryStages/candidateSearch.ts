@@ -10,47 +10,20 @@
  */
 import { Bm25Index } from '../../search/bm25Index.ts';
 import { ContentStopWords } from '../contentStopWords.ts';
+import type { ScoredId } from "./candidateSearch/scoredId.ts";
 
 /** 语料级文档频率缓存（同一语料重复查询零重算；键即调用方传入的语料实例）。 */
 const DF_CACHE = new WeakMap<object, Map<string, number>>();
+export type { CandidateSearchOptions } from "./candidateSearch/candidateSearchOptions.ts";
+export type { CandidateSearchResult } from "./candidateSearch/candidateSearchResult.ts";
+export type { ScoredId } from "./candidateSearch/scoredId.ts";
+export type { SearchCorpusView } from "./candidateSearch/searchCorpusView.ts";
 
-/** 单条命中（BM25 检索产物的形状）。 */
-export interface ScoredId {
-  readonly id: number;
-  readonly score: number;
-}
+import type { SearchCorpusView } from "./candidateSearch/searchCorpusView.ts";
 
-/** 搜索阶段所需的语料切片（结构化子集）。 */
-export interface SearchCorpusView {
-  /** 索引时是否启用词形归并；查询侧据此同步选择分词器（两侧须一致）。 */
-  readonly morph: boolean;
-  /** 文件记录（按 id 索引；此处只需 rel）。 */
-  readonly files: readonly { readonly rel: string }[];
-  /** 符号级 BM25 索引。 */
-  readonly symbolIndex: Bm25Index;
-  /** 文件级 BM25 索引。 */
-  readonly fileIndex: Bm25Index;
-  /** 原始文件内容（rel → text），PRF 反馈集读取用。 */
-  readonly fileText: ReadonlyMap<string, string>;
-}
+import type { CandidateSearchOptions } from "./candidateSearch/candidateSearchOptions.ts";
 
-/** 搜索阶段选项（透传 `query()` 的对应字段）。 */
-export interface CandidateSearchOptions {
-  /** 伪相关反馈（PRF / RM3 风格查询扩展）。 */
-  readonly prf?: boolean;
-  /** BM25 `k1` 的打分期覆盖（调参扫描用）；缺省用索引构造期取值。 */
-  readonly bm25K1?: number;
-  /** BM25 `b` 的打分期覆盖（调参扫描用）；缺省用索引构造期取值。 */
-  readonly bm25B?: number;
-}
-
-/** 搜索阶段产物。 */
-export interface CandidateSearchResult {
-  /** 符号路 BM25 命中（Top-60）。 */
-  readonly bm25SymHits: readonly ScoredId[];
-  /** 文件路 BM25 命中（Top-20）。 */
-  readonly fileHits: readonly ScoredId[];
-}
+import type { CandidateSearchResult } from "./candidateSearch/candidateSearchResult.ts";
 
 /**
  * 候选搜索阶段：BM25 符号路 ∪ 文件路，可选 PRF 扩展重跑。

@@ -1,57 +1,32 @@
+import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import type {
-  ImageContent,
-  ModelMessage,
-  ModelOutput,
-  ModelPort,
-  ModelRequest,
-  ModelToolCallRef,
-  ModelToolSpec,
-  ModelUsage,
-  StreamCallbacks,
+ImageContent,
+ModelMessage,
+ModelOutput,
+ModelPort,
+ModelRequest,
+ModelToolCallRef,
+ModelToolSpec,
+ModelUsage,
+StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
-import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
-import { ModelHttpErrors } from './modelHttpErrors.ts';
-import { ModelResponseShape } from './modelResponseShape.ts';
-import { ModelRequestGuard } from './modelRequestGuard.ts';
 import { log } from '../../util/logger.ts';
-import { RequestStallGuard } from './requestStallGuard.ts';
-import { ModelResponseFormats } from './modelResponseFormats.ts';
+import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
+import { TokenCount } from '../../util/tokenCount.ts';
+import type { LlamaCppConfig } from "./llamaCppModel/llamaCppConfig.ts";
+import type { OllamaChatResponse } from "./llamaCppModel/ollamaChatResponse.ts";
+import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
-import { ToolArgumentParser } from './toolArgumentParser.ts';
+import { ModelRequestGuard } from './modelRequestGuard.ts';
+import { ModelResponseFormats } from './modelResponseFormats.ts';
+import { ModelResponseShape } from './modelResponseShape.ts';
+import { RequestStallGuard } from './requestStallGuard.ts';
 import { SseFrames } from './sseFrames.ts';
 import { SseParser } from './sseParser.ts';
-import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
+import { ToolArgumentParser } from './toolArgumentParser.ts';
 import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
-import { TokenCount } from '../../util/tokenCount.ts';
-
-/**
- * @beta
- * 本地模型原生适配器（B5）：对接 Ollama / llama.cpp 原生协议。
- *
- * 端点：`<baseUrl>/api/chat`（Ollama 原生 chat 协议，也是本地模型最成熟、且原生支持
- * 工具调用与流式（NDJSON）的端口）。llama.cpp 的 `server` 同时提供 OpenAI 兼容的
- * `/v1`，那类端点直接走 `openai` 适配器 + `--base-url` 即可；本适配器补齐「原生」缺口。
- *
- * 默认 baseUrl = http://localhost:11434（Ollama 默认端口），无需外网、零密钥即可跑。
- *
- * **命名说明（2026-11-07 审计 P3）**：类名与适配器 id `llamacpp` 是历史命名，保留它是为了
- * `omniharness.json` / CLI 的配置兼容；本适配器说的是 **Ollama `/api/chat`**，不是 llama.cpp
- * 的 `/completion`。llama.cpp server 的 OpenAI 兼容 `/v1` 端点请用 `openai` 适配器 + baseUrl。
- */
-export interface LlamaCppConfig {
-  /** 本地服务基址，如 http://localhost:11434。 */
-  readonly baseUrl: string;
-  /** 模型名，如 llama3 / qwen2.5。 */
-  readonly model: string;
-  /** 可选鉴权（vLLM 等需 Bearer）。Ollama 通常留空。 */
-  readonly apiKey?: string | undefined;
-  /**
-   * 单次请求的**空闲**超时（毫秒，可选）：连续静默超过该值即中止并抛可重试错误。
-   * 优先级 本字段 > 环境变量 `OMNI_MODEL_REQUEST_TIMEOUT_MS` > 库级默认；`<=0` 关闭空闲超时。
-   */
-  readonly requestTimeoutMs?: number | undefined;
-}
+export type { LlamaCppConfig } from "./llamaCppModel/llamaCppConfig.ts";
 
 /**
  * @beta
@@ -620,50 +595,8 @@ export class LlamaCppModel implements ModelPort {
   }
 }
 
-/** Ollama 非流式响应。 */
-interface OllamaChatResponse {
-  readonly message?: {
-    readonly content?: string;
-    readonly tool_calls?: readonly OllamaToolCall[];
-  };
-  readonly prompt_eval_count?: number;
-  readonly eval_count?: number;
-  readonly done_reason?: string;
-}
+import type { OllamaChatStreamChunk } from "./llamaCppModel/ollamaChatStreamChunk.ts";
 
-/** Ollama 流式片段（usage 在 done 段以顶层字段返回）。 */
-interface OllamaChatStreamChunk {
-  readonly message?: {
-    content?: string;
-    tool_calls?: readonly OllamaToolCall[];
-  };
-  readonly done?: boolean;
-  readonly done_reason?: string;
-  readonly prompt_eval_count?: number;
-  readonly eval_count?: number;
-}
+import type { PipelineToolCall } from "./llamaCppModel/pipelineToolCall.ts";
 
-/** 流式累积中的工具调用槽位（`partial` 为尚未解析的参数片段，见 `mergeToolCalls`）。 */
-interface PipelineToolCall {
-  /** 合成 id（唯一；配对 `tool_call` 与 `tool_result`）。 */
-  id: string;
-  /** 函数名。 */
-  name: string;
-  /** 已成形的参数（对象型 arguments 直接落定；用 `partial` 时为初始空对象）。 */
-  arguments: Record<string, unknown>;
-  /** 分片累积的原始参数文本；流结束时只解析一次。 */
-  partial?: string | undefined;
-}
-
-/** Ollama 工具调用（arguments 可为对象或 JSON 字符串，两种都兼容）。 */
-interface OllamaToolCall {
-  /**
-   * 调用槽位下标（部分实现返回；Ollama 原生旧版本不返回 ⇒ 可选）。
-   * 给了就按它分桶，使**同名并行调用**不再互相覆盖。
-   */
-  readonly index?: number | undefined;
-  readonly function: {
-    readonly name: string;
-    readonly arguments: Record<string, unknown> | string;
-  };
-}
+import type { OllamaToolCall } from "./llamaCppModel/ollamaToolCall.ts";

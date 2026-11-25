@@ -28,6 +28,7 @@
  * - 未做： FSRS 的完整参数拟合（w 系数向量）、按难度分级的多级间隔、失败召回的稳定度回退。
  */
 import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory.ts';
+import type { Reinforcement } from "./spacingEffect/reinforcement.ts";
 import { TimeDecay } from './timeDecay.ts';
 
 /** 一天毫秒数。 */
@@ -38,14 +39,7 @@ const REINFORCE_MIN_INTERVAL_MS = 60_000;
 
 /** 稳定度上限（天）：10 年，防数值发散。 */
 const MAX_STABILITY_DAYS = 3650;
-
-/** 一条待强化事实的记账（召回命中后由存储层转成补丁写回）。 */
-export interface Reinforcement {
-  /** 事实 id。 */
-  readonly id: string;
-  /** 召回时的保留率 R ∈ (0,1]（强化增益的依据）。 */
-  readonly retention: number;
-}
+export type { Reinforcement } from "./spacingEffect/reinforcement.ts";
 
 /**
  * 间隔效应计算（纯函数集合，无模块级可变状态）。

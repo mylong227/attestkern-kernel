@@ -19,27 +19,20 @@
  * @maturity L1 — 未开启零行为 / 三类型注册与共享注册表 / 档位只收紧不放宽
  * @maturityEvidence tests/unit/capabilityStackAssembler.test.ts
  */
+import type { IsolationLevel,TrustTier } from '../../contracts/ports/capability.ts';
+import { ISOLATION_LEVEL_ORDER,TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
+import type { CapabilityConfig } from '../../contracts/ports/config/capabilityConfig.ts';
+import type { CapabilityStack } from '../../contracts/ports/config/capabilityStack.ts';
 import { CapabilityEvaluator } from '../capability/capabilityEvaluator.ts';
 import { CapabilityRegistry } from '../capability/capabilityRegistry.ts';
 import { CapabilitySchemaRegistry } from '../capability/capabilitySchemaRegistry.ts';
 import { SkillSchema } from '../capability/schemas/skillSchema.ts';
-import { WorkflowTemplateSchema } from '../capability/schemas/workflowTemplateSchema.ts';
 import { WasmSkillSchema } from '../capability/schemas/wasmSkillSchema.ts';
-import { ISOLATION_LEVEL_ORDER, TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
-import type { IsolationLevel, TrustTier } from '../../contracts/ports/capability.ts';
-import type { CapabilityConfig } from '../../contracts/ports/config/capabilityConfig.ts';
-import type { CapabilityStack } from '../../contracts/ports/config/capabilityStack.ts';
-import type { SkillRegistry } from '../skill/skillRegistry.ts';
+import { WorkflowTemplateSchema } from '../capability/schemas/workflowTemplateSchema.ts';
+import type { CapabilityStackOptions } from "./capabilityStackAssembler/capabilityStackOptions.ts";
 
+export type { CapabilityStackOptions } from "./capabilityStackAssembler/capabilityStackOptions.ts";
 export type { CapabilityStack };
-
-/** 装配选项。 */
-export interface CapabilityStackOptions {
-  /** 已装配的技能注册表（**同一份**，不复制）。 */
-  readonly skillRegistry: SkillRegistry;
-  /** 配置段（缺省 = 不装配）。 */
-  readonly config?: CapabilityConfig | undefined;
-}
 
 /** 资产协议装配器（纯静态，无状态）。 */
 export class CapabilityStackAssembler {

@@ -1,48 +1,12 @@
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
+import type { ContextShaperOptions } from "./contextShapers/contextShaperOptions.ts";
 import { HeadTailTrimmer } from './headTailTrimmer.ts';
+export type { ContextShaperOptions } from "./contextShapers/contextShaperOptions.ts";
+export type { ContextShaperReport } from "./contextShapers/contextShaperReport.ts";
 
-/** 分层削减选项（CTX-01）。 */
-export interface ContextShaperOptions {
-  /** 单条工具结果超过该字符数时做头尾裁剪（默认 24,000）。 */
-  readonly maxToolChars?: number;
-  /**
-   * 单条 user/assistant 消息超过该字符数时做头尾裁剪（默认 48,000）。
-   *
-   * 为什么需要：只裁工具结果时，一条 1 MB 的粘贴日志/大段用户输入会**恒超窗**，
-   * 压缩器也救不回来（它只折叠历史，不裁当前消息）⇒ 上游 400、回合硬崩。
-   * 阈值取 ~12k token：足够容纳正常长指令，又不会把窗口吃光。
-   */
-  readonly maxMessageChars?: number;
-  /** 何时开始剪旧工具轮：总字符 / (窗口 token × 4) 超过该比例（默认 0.6）。 */
-  readonly snipAtRatio?: number;
-  /** 至少保留最近多少条工具结果（默认 6）。 */
-  readonly keepRecentToolResults?: number;
-  /** 上下文窗口 token 数（缺省 128k，用于估算字符预算）。 */
-  readonly contextWindowTokens?: number;
-  /**
-   * 激进模式（默认 false）：为 true 时**额外**剪掉较旧的工具轮。
-   *
-   * 工具结果的头尾裁剪**不再**受此开关控制（2026-10-21）：裁剪必须对每一条消息
-   * 确定性生效，否则「本步只裁最新一条、下一步旧消息恢复全文」会让同一段历史
-   * 在请求之间反复改字节——既省不下 token，又从改动点起打断前缀缓存。
-   */
-  readonly aggressive?: boolean;
-}
-
-/** 分层削减报告（可观测，不改变调用方语义）。 */
-export interface ContextShaperReport {
-  /** 被头尾裁剪的工具结果条数。 */
-  readonly trimmedToolResults: number;
-  /** 被头尾裁剪的 user/assistant 超大消息条数。 */
-  readonly trimmedMessages: number;
-  /** 被剪掉的旧工具结果条数。 */
-  readonly snippedToolResults: number;
-  /** 裁剪前后字符数。 */
-  readonly beforeChars: number;
-  readonly afterChars: number;
-}
+import type { ContextShaperReport } from "./contextShapers/contextShaperReport.ts";
 
 /**
  * 上下文分层削减（CTX-01，2026-10-20）。

@@ -160,7 +160,7 @@ checkpoint/rollback（git 状态操作通常经 `shell`，检查点/回滚是治
 - **执行证书**：`eventRoot = Merkle(JCS-normalized events)`；叶子
   `SHA256(0x00 ‖ JCS(event))`，内部节点 `SHA256(0x01 ‖ left ‖ right)`，奇数上提、不复制
   末项；绑定 `sessionId`、`eventCount`、可选回执链尾 `{issuerId, receiptCount,
-  tailHash}` 与工具面摘要，并对 `JCS(certificate)` 签名。它证明完整性/顺序/归属，
+  tailHash, merkleRoot?}` 与工具面摘要，并对 `JCS(certificate)` 签名。它证明完整性/顺序/归属，
   **不证明内容为真**。
 - **RFC 3161 锚定**：`Rfc3161Verifier` 解析 `TimeStampResp` / `TSTInfo` / CMS，重算
   payload 摘要并与 `messageImprint` 逐字节比对，再在调用方**带外**提供的 TSA 信任输入
@@ -169,8 +169,10 @@ checkpoint/rollback（git 状态操作通常经 `shell`，检查点/回滚是治
   EKU/keyUsage 检查；RFC 5280 策略/名称约束/CRL 分发点/OCSP nonce 未实现。
 - **审计包与选择性披露**：审计包＝事件流 + 执行证书 + 回执链（+ 可选执行图）可整包签名，
   离线复核 `AuditBundles.verify()`；选择性披露包只出选中事件，每条附 `EventMerkle`
-  包含证明锚回证书根，回执链只带证书绑定所需前缀，复核 `DisclosurePacks.verify()`。
-  共享回执链只有在所需前缀全部属于所选会话时才附带，否则包仅提供所选事件的证明。
+  包含证明锚回证书根，复核 `DisclosurePacks.verify()`。混合会话回执使用独立域叶子
+  `SHA256(0x02 ‖ JCS(receipt))` 与证书签名绑定的 `merkleRoot`；仅披露所选会话正文和
+  兄弟节点哈希。哈希、链位置和总数仍会暴露，不提供流量隐私。旧证书无回执根时
+  不可补造该证明；同会话前缀保留线性链验证。
 
 ### 6.3 `AuditPacks.verify` 的判定口径
 
@@ -233,6 +235,11 @@ TSA 信任输入。
   完整 OAuth/WIMSE 的 `par_hash`、DPoP。
 
 ## 9. 记忆与持久化
+- `OmniKernel.create()` 默认使用进程内会话存储；长期记忆未显式指定路径时也不落盘。
+  需要持久化时由宿主注入存储。`EncryptedStorage` + `AesGcmTextCodec` 加密事件 payload，
+  解密时核对 ID、会话、类型、时间和序号的认证绑定。外层元数据仍是明文；附件、快照、回执、spill 与备份须另行保护。
+  显式配置 `longTermMemoryPath` 时默认加密；`longTermMemoryEncryption:false` 显式选择明文。
+  旧明文迁移需 `migratePlaintext:true`，存在损坏行时拒绝覆盖。密钥应和数据分开备份。
 - **AES-GCM vault**：`CryptoVault` 以 AES-256-GCM 加密凭据，载荷 `iv:cipher:tag`，每次
   写入随机 12 字节 IV；`AesGcmSealer` 用 scrypt 派生密钥（旧 SHA-256 派生仅用于解密历史
   密文）。密钥来源：`OMNIHARNESS_VAULT_KEY` → 密钥文件（0600）→ 无文件时进程内临时密钥
@@ -246,7 +253,10 @@ TSA 信任输入。
   附件回收，删除失败逐组跳过。
 - **会话存档完整性**：`JsonlStorage.save()` 用唯一临时文件 + `rename` 原子替换；
   `append()` 在进程间锁内校验条数和链尾再追加。SQLite 在同一写事务内复核前缀。
-  冲突报告落盘失败并保留已提交历史。JSONL 读取能跳过坏行，追加会拒绝损坏前缀。
+  冲突报告落盘失败并保留已提交历史。JSONL/SQLite 读取拒绝坏行、重复 ID 和不连续序号，
+  非 ENOENT 读取失败上抛。回滚先持久化前后镜像，再替换文件/事件；中断后从日志恢复，
+  补偿失败保留日志并报告错误。内置存储用可重入会话锁覆盖整个操作，自定义存储须实现
+  `withSessionLock` 才能保证并发读写隔离。
   回执链和遥测等追加式账本另用 `DurableJsonlAppender`：尾字节
   非换行即截断残行并写 tombstone、写必 fsync、非 ENOENT 读错误上抛，消费方须跳过
   tombstone。
@@ -264,12 +274,13 @@ TSA 信任输入。
   no-op，ACL 由宿主）；私钥泄露者可伪造回执/证书。没有 HSM/witness 时，签发方仍可整体重写历史。
 - **注入与出站**：规则检测有漏报/误报；CapFlow 是会话级能力粗粒度，不是解释器级逐值
   污点；`shadow` 只记录规则命中。内置网页抓取与出站 fetch 包装使用通过校验的地址建连。
-  浏览器与宿主提供的自定义传输仍需在网络层施加策略。
+  自定义网页传输必须显式设置 `trustedTransport:true`；该回调可执行宿主代码，须由宿主
+  实施 DNS、跳转和网络策略。浏览器也需在网络层施加策略。
 - **OS 隔离与包装**：策略档不是隔离；Windows 原生只限制写；容器共享宿主内核且
   workspace 可写；Landlock 依赖外部 helper；探测不到即拒绝，探测到也不等于已隔离。
   自动测试使用能提供 `wrapCommand` 的沙箱。宿主按任务选择足够的读、写和网络限制。
 - **演示档位与会话存档**：`AutoApproval` + `PassthroughSandbox` 只用于演示/测试，生产
-  必须换成 fail-closed 审批与真隔离沙箱。会话 `.jsonl` 的单行损坏按跳过处理；需要不可
+  必须换成 fail-closed 审批与真隔离沙箱。损坏存档先备份，再人工修复；需要不可
   篡改历史时应依赖回执链/证书。保留期、备份与异地副本由使用方负责。
 - **记忆与凭据**：输出打码不是加密；无持久密钥时 vault 的临时密钥会导致重启不可解；
   固定应用级 KDF 盐不防针对本应用的预计算。记忆召回正确性与中毒治理不等于事实核验。

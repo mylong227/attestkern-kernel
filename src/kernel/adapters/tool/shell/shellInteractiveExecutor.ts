@@ -12,32 +12,15 @@
  * 本执行器走直通、零缓冲（交互式会话）。两者不共享实现是有意为之——
  * 「同一份代码既捕获输出又直通终端」在 stdio 配置上必须二选一，混在一起只会两边都错。
  */
-import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { ShellInvocation } from './shellInvocation.ts';
+import { spawn } from 'node:child_process';
 import { ProcessTreeKiller } from './processTreeKiller.ts';
+import type { InteractiveRunOptions } from "./shellInteractiveExecutor/interactiveRunOptions.ts";
+import { ShellInvocation } from './shellInvocation.ts';
+export type { InteractiveRunOptions } from "./shellInteractiveExecutor/interactiveRunOptions.ts";
+export type { InteractiveRunOutcome } from "./shellInteractiveExecutor/interactiveRunOutcome.ts";
 
-/** 单次交互式执行参数。 */
-export interface InteractiveRunOptions {
-  /** 工作目录（`undefined` 表示继承进程 cwd）。 */
-  readonly cwd: string | undefined;
-  /** 子进程环境变量。 */
-  readonly env: NodeJS.ProcessEnv;
-  /** 超时（毫秒），到时终止子进程并置 `timedOut`。 */
-  readonly timeoutMs: number;
-  /** 会话取消信号（可选）：中止即终止整棵进程树（与前台 shell 同一口径）。 */
-  readonly signal?: AbortSignal | undefined;
-}
-
-/** 单次交互式执行结果（不抛异常，状态显式回传）。 */
-export interface InteractiveRunOutcome {
-  /** 退出码（被信号终止时为 `null`）。 */
-  readonly exitCode: number | null;
-  /** 终止信号（未因信号终止时为 `null`）。 */
-  readonly signal: string | null;
-  /** 是否因超时被终止。 */
-  readonly timedOut: boolean;
-}
+import type { InteractiveRunOutcome } from "./shellInteractiveExecutor/interactiveRunOutcome.ts";
 
 /**
  * 交互式前台执行器：`spawn` + `stdio: 'inherit'`，只回传退出状态。

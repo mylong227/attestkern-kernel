@@ -103,6 +103,7 @@ Agent.runTask
 ```
 
 完整签名、配置字段与错误码见 [docs/API.md](docs/API.md)；安全边界见 [docs/SECURITY.md](docs/SECURITY.md)；
+默认会话和未指定路径的长期记忆保存在内存；需要重启恢复时显式注入持久存储。
 配置/存储/排障见 [docs/OPERATIONS.md](docs/OPERATIONS.md)。
 
 ## 开发

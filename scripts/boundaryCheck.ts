@@ -1,3 +1,4 @@
+import { SourceTypeBoundary } from './lib/sourceTypeBoundary.ts';
 /**
  * 分层边界机检（fail-closed）：任何违规即退出码 1。
  *
@@ -20,6 +21,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { CommentStripper } from './lib/commentStripper.ts';
 import { SourceGraph } from './lib/sourceGraph.ts';
+import { OfflineVerifierBoundary } from './lib/offlineVerifierBoundary.ts';
 
 /** 去掉块注释与行注释，避免文档示例里的 `from '...'` 误报。 */
 const stripComments = (text) =>
@@ -74,12 +76,17 @@ for (const f of SourceGraph.walkSources('src')) {
       );
     }
   }
+  violations.push(...SourceTypeBoundary.violations(file, text));
   const inContracts = file.startsWith('src/contracts/');
   const inProtocols = file.startsWith('src/protocols/');
   const inKernel = file.startsWith('src/kernel/');
   // 三种导入形态（from / 副作用 / 动态）统一走 SourceGraph 的单一扫描器
   // （2026-11-08 审计 P2：此前本文件与 reachability/archCheck 各抄一份，加固不会互相传导）。
   const specs = SourceGraph.importSpecifiers(text);
+  if (file === 'src/kernel/core/loop/loopGuard.ts' &&
+      (!specs.some((spec) => spec.endsWith('/toolNames.ts')) || /new Set\(\['edit'/.test(text))) {
+    violations.push(file + ': loop guard tool names must derive from TOOL_NAMES');
+  }
   for (const spec of specs) {
     if (inContracts && /node:/.test(spec)) {
       violations.push(`${file}: contracts 引用 node: 内建 -> '${spec}'（规则 6）`);
@@ -121,6 +128,7 @@ for (const f of SourceGraph.walkSources('src')) {
   }
 }
 
+violations.push(...OfflineVerifierBoundary.violations(process.cwd()));
 if (violations.length > 0) {
   console.error(`boundary:check 失败 —— ${String(violations.length)} 处违规：`);
   for (const v of violations) console.error(`  - ${v}`);

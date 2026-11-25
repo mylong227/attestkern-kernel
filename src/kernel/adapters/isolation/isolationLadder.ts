@@ -17,58 +17,27 @@
  * @maturity L1 — 四档行为与三条 fail-closed（不可达拒 / 只可收紧 / 逃逸即拒）判据钉死
  * @maturityEvidence tests/unit/isolationLadder.test.ts
  */
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { Script, createContext } from 'node:vm';
-import { ISOLATION_LEVEL_ORDER } from '../../../contracts/ports/capability.ts';
+import { Script,createContext } from 'node:vm';
 import type { IsolationLevel } from '../../../contracts/ports/capability.ts';
+import { ISOLATION_LEVEL_ORDER } from '../../../contracts/ports/capability.ts';
 import type {
-  IsolationDenial,
-  IsolationPort,
-  IsolationRequest,
-  IsolationResult,
+IsolationDenial,
+IsolationPort,
+IsolationRequest,
+IsolationResult,
 } from '../../../contracts/ports/runtime/isolation.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
+import type { OsSandboxRunner } from "./isolationLadder/osSandboxRunner.ts";
 
 /** 默认 vm 超时（同步段；与插件沙箱同量级）。 */
 const DEFAULT_TIMEOUT_MS = 5_000;
+export type { IsolationLadderOptions } from "./isolationLadder/isolationLadderOptions.ts";
+export type { OsSandboxRunner } from "./isolationLadder/osSandboxRunner.ts";
+export type { WasmRunner } from "./isolationLadder/wasmRunner.ts";
 
-/**
- * 档位原生执行器（`os-sandbox` 由组合根注入；缺省 = 该档不可达）。
- *
- * 返回 `unknown` 而非泛型 `T`：执行器在**另一个执行域**里跑，它无从知道调用方的 `T`——
- * 结果由阶梯按调用方声明的 `T` 搬回（这是一处**边界断言**，与「假隔离」不同：
- * 隔离确实发生在执行器那一侧，这里只是把结果取回来）。
- */
-export type OsSandboxRunner = (request: IsolationRequest<unknown>) => Promise<unknown>;
+import type { WasmRunner } from "./isolationLadder/wasmRunner.ts";
 
-/**
- * `wasm` 档执行器签名（注入即该档可达；零依赖实现见 `BuiltinWasmRunner`）。
- *
- * 与 `OsSandboxRunner` 的差别：os 执行器只需"把载荷跑起来"，而 wasm 档**必须自己产出完整的
- * `IsolationResult`**——越界/fuel 超限/import 拒绝都是**档位内部**的判定，阶梯不替它猜。
- */
-export type WasmRunner = <T>(request: IsolationRequest<T>) => Promise<IsolationResult<T>>;
-
-/** 阶梯装配项。 */
-export interface IsolationLadderOptions {
-  /**
-   * 允许「比资产声明更松」的档位（**默认 false**）。
-   *
-   * 默认关的理由：档位放宽必须有**显式**配置路径（ADR-0009 决策 6 / ADR-0010 决策 3），
-   * 否则「signed 资产实际跑在进程内」这种事会被静默隐藏。
-   */
-  readonly allowDowngrade?: boolean | undefined;
-  /** `os-sandbox` 档的原生执行器（注入即该档可达；缺省不可达）。 */
-  readonly osRunner?: OsSandboxRunner | undefined;
-  /**
-   * `wasm` 档的执行器（注入即该档可达；缺省不可达）。
-   *
-   * 为什么是注入而不是内置：档位执行器属**适配器**职责（谁提供 wasm 运行时是部署决策），
-   * 阶梯只负责「按档位裁决 + 不可达即拒」。零依赖实现见 `BuiltinWasmRunner`。
-   */
-  readonly wasmRunner?: WasmRunner | undefined;
-  /** 默认超时（毫秒；缺省 5000）。 */
-  readonly timeoutMs?: number | undefined;
-}
+import type { IsolationLadderOptions } from "./isolationLadder/isolationLadderOptions.ts";
 
 /** 信任-隔离阶梯：按档位执行载荷，不可达即拒（绝不降档）。 */
 export class IsolationLadder implements IsolationPort {

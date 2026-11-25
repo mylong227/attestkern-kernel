@@ -1,39 +1,29 @@
-import { open, stat } from 'node:fs/promises';
-import { basename, extname } from 'node:path';
+import { open,stat } from 'node:fs/promises';
+import { basename,extname } from 'node:path';
+import type {
+FrameSelectionPolicy,
+FrameStrategy,
+MediaFrame,
+MediaProbeInfo,
+} from '../../../../contracts/ports/media/mediaTypes.ts';
+import type { FileAttachment } from '../../../../contracts/ports/model/model.ts';
+import type {
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolResult,
+} from '../../../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { MediaSniffer } from '../../../media/mediaSniffer.ts';
-import { RoutingFrameExtractor } from '../../media/routingFrameExtractor.ts';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
-import type { FileAttachment } from '../../../../contracts/ports/model/model.ts';
-import type { MediaFrameExtractor } from '../../../../contracts/ports/media/frameExtractor.ts';
-import type {
-  FrameSelectionPolicy,
-  FrameStrategy,
-  MediaFrame,
-  MediaProbeInfo,
-} from '../../../../contracts/ports/media/mediaTypes.ts';
-import type { ResolvedMediaOptions } from '../../../config/mediaConfigResolver.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import { RoutingFrameExtractor } from '../../media/routingFrameExtractor.ts';
+import type { ViewMediaToolOptions } from "./viewMediaTool/viewMediaToolOptions.ts";
 
 /** 嗅探所需的文件头字节数（足以覆盖所有魔数与图片头）。 */
 const HEAD_BYTES = 64 * 1024;
-
-/** 构造参数。 */
-export interface ViewMediaToolOptions {
-  /** 工作区根目录（读取目标必须落在其内）。 */
-  readonly workspaceRoot: string;
-  /** 帧提取路由。 */
-  readonly extractor: MediaFrameExtractor;
-  /** 已解析的媒体选项（预算与超时）。 */
-  readonly options: ResolvedMediaOptions;
-}
+export type { ViewMediaToolOptions } from "./viewMediaTool/viewMediaToolOptions.ts";
 
 /**
  * 媒体抽帧工具：`view_media` —— 让模型「一帧一帧看」动画 GIF 与视频。

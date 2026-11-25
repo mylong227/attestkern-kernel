@@ -1,34 +1,28 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { AgUiActivityMapper } from './aguiActivityMapper.ts';
+import type { AgUiEventMapperOptions } from "./aguiEventMapper/agUiEventMapperOptions.ts";
 import { AgUiJsonPatch } from './aguiJsonPatch.ts';
-import { AgUiStateMapper } from './aguiStateMapper.ts';
 import type {
-  AgUiEvent,
-  AgUiMessagesSnapshotEvent,
-  AgUiReasoningContentEvent,
-  AgUiReasoningEndEvent,
-  AgUiReasoningStartEvent,
-  AgUiRunErrorEvent,
-  AgUiRunFinishedEvent,
-  AgUiRunStartedEvent,
-  AgUiStepFinishedEvent,
-  AgUiStepStartedEvent,
-  AgUiTextMessageContentEvent,
-  AgUiTextMessageEndEvent,
-  AgUiTextMessageStartEvent,
-  AgUiToolCallArgsEvent,
-  AgUiToolCallEndEvent,
-  AgUiToolCallResultEvent,
-  AgUiToolCallStartEvent,
+AgUiEvent,
+AgUiMessagesSnapshotEvent,
+AgUiReasoningContentEvent,
+AgUiReasoningEndEvent,
+AgUiReasoningStartEvent,
+AgUiRunErrorEvent,
+AgUiRunFinishedEvent,
+AgUiRunStartedEvent,
+AgUiStepFinishedEvent,
+AgUiStepStartedEvent,
+AgUiTextMessageContentEvent,
+AgUiTextMessageEndEvent,
+AgUiTextMessageStartEvent,
+AgUiToolCallArgsEvent,
+AgUiToolCallEndEvent,
+AgUiToolCallResultEvent,
+AgUiToolCallStartEvent,
 } from './aguiProtocol.ts';
-
-/** 映射器构造参数。 */
-export interface AgUiEventMapperOptions {
-  /** 会话线程 id。 */
-  readonly threadId: string;
-  /** 本次 run id。 */
-  readonly runId: string;
-}
+import { AgUiStateMapper } from './aguiStateMapper.ts';
+export type { AgUiEventMapperOptions } from "./aguiEventMapper/agUiEventMapperOptions.ts";
 
 /**
  * OmniHarness 会话事件 → AG-UI 事件的映射器（单 run 实例）。
@@ -391,8 +385,7 @@ export class AgUiEventMapper {
 
 /** 供测试与调用方断言工具结果事件形状。 */
 export type {
-  AgUiToolCallResultEvent,
-  AgUiToolCallStartEvent,
-  AgUiToolCallArgsEvent,
-  AgUiToolCallEndEvent,
+AgUiToolCallArgsEvent,
+AgUiToolCallEndEvent,AgUiToolCallResultEvent,
+AgUiToolCallStartEvent
 };

@@ -8,10 +8,34 @@
  * 1. 有界异步轮询（带**全抖动**：`sleep = slice * (0.5 + random)`，打散同时到达的争抢者）；
  * 2. 持锁期间按租约 1/3 周期续租，长临界区不会被别的进程当「持有者崩了」接管。
  */
-import { FileLock, type FileLockOwner } from './fileLock.ts';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { resolve } from 'node:path';
+import { FileLock,type FileLockOwner } from './fileLock.ts';
 
 /** 异步文件锁（同一 target 的跨进程互斥）。 */
 export class AsyncFileLock {
+  private static readonly owners = new AsyncLocalStorage<ReadonlyMap<string, { readonly guard: () => void; active: boolean }>>();
+
+  public static async run<T>(
+    target: string, operation: (guard: () => void) => Promise<T>,
+  ): Promise<T> {
+    const key = resolve(target);
+    const parent = AsyncFileLock.owners.getStore();
+    const existing = parent?.get(key);
+    if (existing?.active === true) {
+      existing.guard();
+      return operation(existing.guard);
+    }
+    const lock = new AsyncFileLock(key, { waitMs: 30_000 });
+    if (!(await lock.acquire())) throw new Error('存储操作等待独占锁超时');
+    const owner = { guard: (): void => lock.guard(), active: true };
+    try {
+      return await AsyncFileLock.owners.run(new Map([...(parent ?? []), [key, owner]]), () => operation(owner.guard));
+    } finally {
+      owner.active = false;
+      lock.release();
+    }
+  }
   /** 底层同步锁（原子获取/接管/fencing 都在它里面）。 */
   private readonly lock: FileLock;
   /** 心跳定时器（持锁期间存在）。 */

@@ -1,10 +1,8 @@
+import { CommentStripper } from './lib/commentStripper.ts';
 /**
  * 构建产物门禁：`@omniharness/kernel/workbench-view` 必须保持**浏览器安全**。
  *
- * 为什么单元测试之外还要这一道：`workbenchViewPurity` 检查的是 `src` 的运行时
- * re-export 图；真正发给消费者的是 `dist`——`tsc` 会把 `.ts` 说明符改写成 `.js`，
- * 也可能因为新增依赖把 `node:http` 拖进图里。本脚本从 `dist/workbench-view.js`
- * 出发递归跟随运行时 import，断言：
+ * 从 dist/workbench-view.js 出发递归跟随运行时依赖，断言：
  *
  *   1. 图里没有 Node 内建（浏览器打包器会直接失败）；
  *   2. 图里没有 `workbenchHub` / `workbenchServer`（服务端设施留在宿主进程）；
@@ -54,6 +52,9 @@ const walk = (file) => {
   visited.add(file);
   const text = readFileSync(file, 'utf8');
   const label = relative(root, file).replaceAll('\\', '/');
+  if (/\b(createServer|readFileSync|writeFileSync|readFile|writeFile|fetch)\b/.test(CommentStripper.strip(text))) {
+    problems.push(`${label} contains I/O in the browser projection dependency graph`);
+  }
   for (const specifier of SourceGraph.importSpecifiers(text)) {
     if (specifier.startsWith('.')) {
       const target = SourceGraph.resolveSpecifier(file, specifier);

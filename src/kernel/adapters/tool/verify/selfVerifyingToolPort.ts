@@ -15,82 +15,29 @@
  *  - **fail-open**：命令未能执行、探测抛错等一律不改变原工具结果，绝不因自验证本身
  *    破坏主流程（与护栏的 fail-closed 取向不同——这里不是安全边界，是质量信号）。
  */
-import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolPort,
-  ToolResult,
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolPort,
+ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
-import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
+import { ErrorMessage } from '../../../util/errorMessage.ts';
+import { MutationTargets } from './mutationTargets.ts';
 import { StackFrameParser } from './stackFrameParser.ts';
 import { TestFailureDigest } from './testFailureDigest.ts';
-import type { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
-import type { DecisionEngine } from '../../../../contracts/ports/decision/decisionEngine.ts';
-import type { DecisionTracePort } from '../../../../contracts/ports/decision/decisionTrace.ts';
-import type { FailureReflectionPort } from '../../../../contracts/ports/memory/failureReflection.ts';
-import type { ProcessRewardPort } from '../../../../contracts/ports/memory/processReward.ts';
 import { VerdictTracer } from './verdictTracer.ts';
-import { MutationTargets } from './mutationTargets.ts';
 
-import type { VerdictObservation, VerdictObserver } from './verdictTypes.ts';
+import type { RunTestResult } from "./selfVerifyingToolPort/runTestResult.ts";
+import type { VerdictObservation,VerdictObserver } from './verdictTypes.ts';
 // verdict 观测类型已抽至 `./verdictTypes.ts`（中性模块），以打断
 // `selfVerifyingToolPort ↔ verdictTracer` 循环依赖（架构门禁 [5]）。
-export type { VerdictObservation, VerdictObserver };
-/** 跑测试的结构化结果（供回灌文本与配对 trace 共用，避免二次推断真实结果）。 */
-interface RunTestResult {
-  /** 回灌文本；测试通过/未跑时为 undefined（静默）。 */
-  readonly note: string | undefined;
-  /** 测试命令是否实际执行（受预算/冷却约束可能未跑）。 */
-  readonly ran: boolean;
-  /** 测试是否通过（ran=false 时 undefined）。 */
-  readonly passed: boolean | undefined;
-  /** 测试退出码（ran=false 时 undefined；超时记为 undefined）。 */
-  readonly exitCode: number | undefined;
-  /** 是否超时。 */
-  readonly timedOut: boolean;
-}
+export type { VerdictObservation,VerdictObserver };
 
-/**
- * 假完成探测：检查刚写入的产物是否含未完成标记（如 TODO/TBD）。
- * 返回未完成原因（注入到回灌文本）；无问题时返回 `undefined`。
- */
-export type FakeCompletionProbe = (
-  toolName: string,
-  args: Readonly<Record<string, unknown>>,
-) => Promise<string | undefined> | string | undefined;
+export type { FakeCompletionProbe } from "./selfVerifyingToolPort/fakeCompletionProbe.ts";
+export type { SelfVerifyWiring } from "./selfVerifyingToolPort/selfVerifyWiring.ts";
 
-/** 装饰器装配项（全部由组合根注入）。 */
-export interface SelfVerifyWiring {
-  /** 受控预算（命令 / 超时 / 输出上限 / 冷却 / 次数 / 摘要行数）。 */
-  readonly policy: SelfVerifyPolicy;
-  /** 工作区根（测试命令的 cwd）。 */
-  readonly workspaceRoot: string;
-  /** 受控命令执行器（生产用 `ShellTestCommandRunner`，单测注入替身）。 */
-  readonly runner: TestCommandRunner;
-  /** 触发器：该工具调用是否构成本回合的「改了源码」。 */
-  readonly shouldVerify: (toolName: string, args: Readonly<Record<string, unknown>>) => boolean;
-  /** 可选的假完成探测（装配处用 `SelfChecklist` 构造）。 */
-  readonly probeFakeCompletion?: FakeCompletionProbe | undefined;
-  /** 可注入时钟（单测用；缺省 `Date.now`）。 */
-  readonly now?: (() => number) | undefined;
-  /** 可选的决策引擎（Laya）：跑测试前做一次 noul 预判（System-1 廉价信号）。undefined 表示不接。 */
-  readonly verdictPredictor?: DecisionEngine | undefined;
-  /** 可选的 verdict 观测回调（shadow 档记录一致性，不阻断主流程）。 */
-  readonly verdictObserver?: VerdictObserver | undefined;
-  /** 决策引擎生效模式：shadow（仅经 observer 记 telemetry、不回灌）/ enforce（回灌预判供模型同一步使用）。缺省 undefined（不接 verdict 时）。 */
-  readonly verdictMode?: 'shadow' | 'enforce' | undefined;
-  /** 决策 trace 落盘端口（配对样本：noul 预判 vs 真实测试结果）。缺省 undefined（不落盘）。 */
-  readonly verdictTrace?: DecisionTracePort | undefined;
-  /**
-   * 可选的失败反思记忆（P2）：失败后记录结构化教训，下次同目标写入前回灌。
-   * 未注入即零行为（与 verdict 同口径）。
-   */
-  readonly reflections?: FailureReflectionPort | undefined;
-  /** 可选的步骤级过程奖励账本（P3）：记录每次写后测试的真实结果，供离线校准。 */
-  readonly processRewards?: ProcessRewardPort | undefined;
-}
+import type { SelfVerifyWiring } from "./selfVerifyingToolPort/selfVerifyWiring.ts";
 
 /**
  * 自验证回环装饰器：透明转发 `ToolPort` 全部方法，仅在「改源码」调用后追加回灌。

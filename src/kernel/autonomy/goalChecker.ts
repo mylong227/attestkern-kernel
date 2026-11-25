@@ -1,25 +1,11 @@
-import type { ModelMessage, ModelPort } from '../../contracts/ports/model/model.ts';
+import type { ModelMessage,ModelPort } from '../../contracts/ports/model/model.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { ReasoningBudget } from '../util/reasoningBudget.ts';
+import type { GoalCheck } from "./goalChecker/goalCheck.ts";
+export type { GoalCheck } from "./goalChecker/goalCheck.ts";
+export type { GoalCheckContext } from "./goalChecker/goalCheckContext.ts";
 
-/**
- * @beta
- * 目标达成判定结果。
- */
-export interface GoalCheck {
-  /** 是否已完全达成可验证目标。 */
-  readonly achieved: boolean;
-  /** 模型给出的原始判断文本（用于审计 / 调试）。 */
-  readonly raw: string;
-}
-
-/** 达成判定的机械证据（VER-03）：先由代码否掉“没有成功工具”的回合，再让模型判语义。 */
-export interface GoalCheckContext {
-  /** 机械证据是否通过；false 时**不调用模型**，直接判未达成（fail-closed）。 */
-  readonly mechanicallyVerified?: boolean | undefined;
-  /** 可复核的成功工具清单（作为模型判定的证据）。 */
-  readonly evidence?: string | undefined;
-}
+import type { GoalCheckContext } from "./goalChecker/goalCheckContext.ts";
 
 /**
  * @beta

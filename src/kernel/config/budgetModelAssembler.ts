@@ -1,0 +1,82 @@
+import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade.ts';
+import type { ModelPort } from '../../contracts/ports/model/model.ts';
+import { CostBudget,DEFAULT_SOFT_RATIO } from '../adapters/model/costBudget.ts';
+import { CostBudgetDegradeAdapter } from '../adapters/model/costBudgetDegradeAdapter.ts';
+import { DEFAULT_FALLBACK_PRICE,RoutePricing } from '../adapters/model/routePricing.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { log } from '../util/logger.ts';
+import { configBuilder } from './configBuilder.ts';
+import { ENV,KernelEnv } from './kernelEnv.ts';
+
+export class BudgetModelAssembler {
+public static assemble(partial: OmniHarnessConfig): {
+    readonly costBudget: CostBudget | undefined;
+    readonly budgetDegrade: BudgetDegradeSignal | undefined;
+    readonly model: ModelPort;
+    readonly reviewerModel: ModelPort | undefined;
+  } {
+    const costBudget = BudgetModelAssembler.buildCostBudget(partial);
+    // P5 自动降档：把预算计量桥成只读端口，注入 core 消费点（守住 `core → adapters` 红线）。
+    // 无预算（costBudgetUsd 未设/非正）时不构造 ⇒ budgetDegrade 恒 undefined，零行为变更。
+    const budgetDegrade: BudgetDegradeSignal | undefined =
+      costBudget !== undefined ? new CostBudgetDegradeAdapter(costBudget) : undefined;
+    const model = configBuilder.buildModel(partial, costBudget);
+    // VER-06：独立审查模型（2026-10-21）。`OMNI_REVIEW_MODEL` 命中 modelRouter entry 时
+    // 单独构造一个 ModelPort，让 reviewer 与主模型**不同源**；未配置/未命中则返回 undefined，
+    // Runtime 回退到主模型（仍保持干净上下文，只是不独立）。
+    const reviewerModel = BudgetModelAssembler.buildReviewerModel(partial);
+    return { costBudget, budgetDegrade, model, reviewerModel };
+  }
+
+private static buildCostBudget(partial: OmniHarnessConfig): CostBudget | undefined {
+    if (partial.costBudgetUsd === undefined || partial.costBudgetUsd <= 0) {
+      return undefined;
+    }
+    // P5：此前第 4 参（onExceed）恒传 `undefined` ⇒ 越硬预算时只置标记、**无任何上报**，
+    // 是个「接线预留但从未接通」的死旋钮。此处接通：硬熔断记 error、软阈值记 warn，
+    // 均可被日志管道 / 事件桥观测；降级决策另经 `BudgetSnapshot.degradeSuggested` 暴露。
+    return new CostBudget(
+      partial.costBudgetUsd,
+      RoutePricing.mergeRoutePricing(partial.routePricing),
+      DEFAULT_FALLBACK_PRICE,
+      (snapshot) => {
+        log.error('budget.exceeded', {
+          limitUsd: snapshot.limitUsd,
+          spentUsd: Number(snapshot.spentUsd.toFixed(6)),
+        });
+      },
+      partial.costBudgetOnExceed !== 'warn',
+      partial.costBudgetSoftRatio ?? DEFAULT_SOFT_RATIO,
+      (snapshot) => {
+        log.warn('budget.softExceeded', {
+          limitUsd: snapshot.limitUsd,
+          softLimitUsd: Number(snapshot.softLimitUsd.toFixed(6)),
+          spentUsd: Number(snapshot.spentUsd.toFixed(6)),
+        });
+      },
+    );
+  }
+
+private static buildReviewerModel(partial: OmniHarnessConfig): ModelPort | undefined {
+    const requested = KernelEnv.raw(ENV.reviewModel)?.trim();
+    if (requested === undefined || requested === '') return undefined;
+    const entry = partial.modelRouter?.entries.find((candidate) => candidate.model === requested);
+    if (entry === undefined) {
+      log.warn('review.model.not_found', {
+        requested,
+        entries: partial.modelRouter?.entries.map((candidate) => candidate.model) ?? [],
+      });
+      return undefined;
+    }
+    try {
+      return configBuilder.buildRouterAdapter(entry);
+    } catch (error) {
+      log.warn('review.model.build_failed', {
+        requested,
+        error: ErrorMessage.of(error),
+      });
+      return undefined;
+    }
+  }
+}

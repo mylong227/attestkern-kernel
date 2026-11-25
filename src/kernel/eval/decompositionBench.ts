@@ -23,105 +23,24 @@
  * 纯逻辑、无 IO：夹具加载与表格打印在 `scripts/eval/decompositionBench.mjs`。
  */
 import { Shape } from '../util/shapeGuard.ts';
+export type { DecompositionDetails } from "./decompositionBench/decompositionDetails.ts";
+export type { DecompositionIssue } from "./decompositionBench/decompositionIssue.ts";
+export type { DecompositionIssueCode } from "./decompositionBench/decompositionIssueCode.ts";
+export type { DecompositionPlan } from "./decompositionBench/decompositionPlan.ts";
+export type { DecompositionScore } from "./decompositionBench/decompositionScore.ts";
+export type { DecompositionSpec } from "./decompositionBench/decompositionSpec.ts";
+export type { DecompositionStep } from "./decompositionBench/decompositionStep.ts";
+export type { DependencyEdge } from "./decompositionBench/dependencyEdge.ts";
 
-/** 计划中的一步（`id` 是规格 key 的唯一匹配锚点）。 */
-export interface DecompositionStep {
-  /** 步骤 id（规格 `requiredKeys` 按此精确匹配）。 */
-  readonly id: string;
-  /** 人读标题（不参与评分，便于夹具/回执阅读）。 */
-  readonly title: string;
-  /** 本步声明的前置依赖 id（可不写；写了就必须能在计划内解析）。 */
-  readonly dependsOn?: readonly string[] | undefined;
-}
+import type { DecompositionPlan } from "./decompositionBench/decompositionPlan.ts";
 
-/** 待评分的计划。 */
-export interface DecompositionPlan {
-  /** 步骤序列（数组顺序即执行顺序）。 */
-  readonly steps: readonly DecompositionStep[];
-}
+import type { DependencyEdge } from "./decompositionBench/dependencyEdge.ts";
 
-/** 依赖边：`to` 依赖 `from`，因此 `from` 必须排在 `to` 之前。 */
-export interface DependencyEdge {
-  /** 前置步骤 id。 */
-  readonly from: string;
-  /** 后继步骤 id。 */
-  readonly to: string;
-}
+import type { DecompositionSpec } from "./decompositionBench/decompositionSpec.ts";
 
-/** 拆分规格（评测基准的期望值）。 */
-export interface DecompositionSpec {
-  /** 必须覆盖的步骤 key（与 `step.id` 精确匹配，或经 `aliases` 映射到真实 id）。 */
-  readonly requiredKeys: readonly string[];
-  /** 必须满足的依赖边（`from` 先于 `to`；端点可写 key 或真实 id）。 */
-  readonly dependencyEdges: readonly DependencyEdge[];
-  /** 允许的最大步骤数（超出部分计为冗余）。 */
-  readonly maxSteps: number;
-  /**
-   * 真实命名兼容：逻辑 key → 可接受的步骤 id 列表。
-   *
-   * 计划常用 `1-读取配置` / `impl-loader` 这类真实 id，而规格 key 是抽象名；
-   * 没有别名时 coverage 只能按 id 精确匹配，会把合法计划判成 0 覆盖（R10 review P1）。
-   */
-  readonly aliases?: Readonly<Record<string, readonly string[]>> | undefined;
-}
+import type { DecompositionIssue } from "./decompositionBench/decompositionIssue.ts";
 
-/** 机读问题码：结构不合法、语义不合法（均 fail-closed）。 */
-export type DecompositionIssueCode =
-  | 'PLAN_SHAPE_INVALID'
-  | 'SPEC_SHAPE_INVALID'
-  | 'SPEC_MAX_STEPS_INVALID'
-  | 'SPEC_REQUIRED_KEYS_EMPTY'
-  | 'DUPLICATE_REQUIRED_KEY'
-  | 'DUPLICATE_STEP_ID'
-  | 'UNKNOWN_DEPENDENCY'
-  | 'SELF_DEPENDENCY';
-
-/** 单条问题（码 + 可定位的 id，不拼自然语言文案）。 */
-export interface DecompositionIssue {
-  /** 机读问题码。 */
-  readonly code: DecompositionIssueCode;
-  /** 问题主体（步骤 id 或 required key）。 */
-  readonly stepId?: string | undefined;
-  /** 相关依赖 id（未知/自依赖时填）。 */
-  readonly dependencyId?: string | undefined;
-}
-
-/** 明细：覆盖/冗余/依赖问题的逐条证据。 */
-export interface DecompositionDetails {
-  /** 输入是否通过 fail-closed 校验（false 时其余明细为空、score 为 0）。 */
-  readonly ok: boolean;
-  /** 校验问题（ok 为 true 时为空数组）。 */
-  readonly issues: readonly DecompositionIssue[];
-  /** 已覆盖的 required key。 */
-  readonly coveredKeys: readonly string[];
-  /** 未覆盖的 required key。 */
-  readonly missingKeys: readonly string[];
-  /** 超出 `maxSteps` 的步骤 id（按计划顺序）。 */
-  readonly excessStepIds: readonly string[];
-  /** 依赖倒置的边（两端都存在，但顺序反了）。 */
-  readonly orderViolationEdges: readonly DependencyEdge[];
-  /** 依赖端点缺失的边（计划里找不到 `from` 或 `to`）。 */
-  readonly unmetEdges: readonly DependencyEdge[];
-}
-
-/** 评分结果（`score` 为 0–1，三处全满足时为 1）。 */
-export interface DecompositionScore {
-  /** required key 覆盖率。 */
-  readonly coverage: number;
-  /** 超量步骤占比（0 = 未超量）。 */
-  readonly redundancy: number;
-  /** 依赖契约违规总数（倒置 + 未满足）。 */
-  readonly orderViolations: number;
-  /**
-   * 加权总分：`coverage * 0.6 + redundancyScore * 0.2 + orderScore * 0.2`。
-   *
-   * 其中 `redundancyScore = max(0, 1 - 超量步数 * 0.5)`、`orderScore` 为 0/1 二元判据，
-   * 结果保留三位小数；三处全满足时恒为 1。
-   */
-  readonly score: number;
-  /** 逐条证据。 */
-  readonly details: DecompositionDetails;
-}
+import type { DecompositionScore } from "./decompositionBench/decompositionScore.ts";
 
 /**
  * 拆分质量评分器（纯静态、无状态、无 IO）。

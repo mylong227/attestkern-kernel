@@ -1,39 +1,28 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { existsSync, mkdirSync, readFileSync, appendFileSync, openSync, readSync, statSync, writeSync, closeSync } from 'node:fs';
+import { appendFileSync,closeSync,existsSync,mkdirSync,openSync,readFileSync,readSync,statSync,writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type {
-  LongTermMemoryPort,
-  MemoryFact,
-  MemoryFactPatch,
+LongTermMemoryPort,
+MemoryFact,
+MemoryFactPatch,
 } from '../../../contracts/ports/memory/longTermMemory.ts';
+import { ENV,KernelEnv } from '../../config/kernelEnv.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
-import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
-import { TimeDecay, type ScoredFact } from './timeDecay.ts';
-import { SpacingEffect } from './spacingEffect.ts';
-import type { TextCodec } from './aesGcmTextCodec.ts';
-import {
-  TemporalFactGraph,
-  type TemporalConsolidateOptions,
-  type TemporalConsolidationReport,
-  type TemporalFactHit,
-} from './temporalFactGraph.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
+import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
+import type { TextCodec } from './aesGcmTextCodec.ts';
+import type { FileLongTermMemoryOptions } from "./fileLongTermMemory/fileLongTermMemoryOptions.ts";
 import { MemoryGovernance } from './memoryGovernance.ts';
-import { KernelEnv, ENV } from '../../config/kernelEnv.ts';
-
-/**
- * @beta
- * 文件长期记忆的可选容量/预算（2026-10-29，A10）。
- */
-export interface FileLongTermMemoryOptions {
-  /** 事实条数上限（默认 2000；≤0 表示不限制）。超限按「重要度低 → 更旧」淘汰并重写文件。 */
-  readonly maxFacts?: number | undefined;
-  /** 单次召回注入的 token 软预算（默认 4000；≤0 表示不限制，按 `字符数/4` 粗估）。 */
-  readonly maxRecallTokens?: number | undefined;
-  /** 是否启用自动准入/provenance（默认开；`governance:false` 或 `OMNI_MEMORY_GOVERNANCE=0` 关）。 */
-  readonly governance?: boolean | undefined;
-}
+import { SpacingEffect } from './spacingEffect.ts';
+import {
+TemporalFactGraph,
+type TemporalConsolidateOptions,
+type TemporalConsolidationReport,
+type TemporalFactHit,
+} from './temporalFactGraph.ts';
+import { TimeDecay,type ScoredFact } from './timeDecay.ts';
+export type { FileLongTermMemoryOptions } from "./fileLongTermMemory/fileLongTermMemoryOptions.ts";
 
 /**
  * @beta
@@ -53,6 +42,8 @@ export interface FileLongTermMemoryOptions {
  * 解析不出就不建边——边界见 `temporalFactGraph.ts` 的类注释。
  */
 export class FileLongTermMemory implements LongTermMemoryPort {
+  private readonly migratePlaintext: boolean;
+  private readonly persistenceEnabled: boolean;
   /** 适配器标识：用于端口注册与诊断日志归组（固定值 'file-longterm'）。 */
   public readonly name = 'file-longterm';
 
@@ -96,6 +87,8 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     temporalGraph: boolean = true,
     options: FileLongTermMemoryOptions = {},
   ) {
+    this.persistenceEnabled = options.persist !== false;
+    this.migratePlaintext = options.migratePlaintext === true;
     this.graph = temporalGraph ? new TemporalFactGraph() : undefined;
     this.spacing = KernelEnv.raw(ENV.memoryForgetting) === '1';
     this.maxFacts = Math.max(0, Math.floor(options.maxFacts ?? 2_000));
@@ -110,6 +103,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * @returns 无返回值。
    */
   private load(): void {
+    if (!this.persistenceEnabled) return;
     if (!existsSync(this.path)) {
       return;
     }
@@ -117,6 +111,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     let total = 0;
     let failures = 0;
     let sampleError: string | undefined;
+    let migrated = false;
     for (const line of raw.split('\n')) {
       const trimmed = line.trim();
       if (trimmed === '') {
@@ -124,7 +119,14 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       }
       total += 1;
       try {
-        const decoded = this.codec.decode(trimmed);
+        let decoded: string;
+        try {
+          decoded = this.codec.decode(trimmed);
+        } catch (error) {
+          if (!this.migratePlaintext || !trimmed.startsWith('{')) throw error;
+          decoded = trimmed;
+          migrated = true;
+        }
         const parsed: unknown = JSON.parse(decoded);
         // 2026-11-12 审计 P1：载入必须过形状守卫——一条「合法 JSON 但缺 text」的行会
         // 在 recall 派生索引处炸 `undefined.toLowerCase()`，让该实例的 recall 永久不可用
@@ -152,6 +154,10 @@ export class FileLongTermMemory implements LongTermMemoryPort {
       });
     }
     this.dirty = true;
+    if (migrated) {
+      if (failures > 0) throw new Error('旧记忆存在损坏记录，拒绝覆盖原文件');
+      this.persistAll(true);
+    }
     // 图不单独落盘：进程重启后从 JSONL 读回的事实**重放**而来，保证派生索引与事实同源。
     this.graph?.rebuild(this.facts, this.clock());
   }
@@ -176,7 +182,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     // 容量淘汰会**整文件重写**（文件里已是权威事实集：本条可能被留下，也可能刚被淘汰）。
     // 2026-11-08 审计 P0：旧实现重写后又无条件 append，于是被淘汰的事实重启后复活、
     // 未淘汰的本条在文件里出现两遍（同 id 双份）。重写已落盘 ⇒ 本条不得再 append。
-    if (this.enforceCapacity()) {
+    if (this.enforceCapacity() || !this.persistenceEnabled) {
       return;
     }
     try {
@@ -579,15 +585,17 @@ export class FileLongTermMemory implements LongTermMemoryPort {
    * 且没有 Windows EPERM 重试与 fsync。共享实现使用唯一临时名 + 有界重试，失败仍留痕。
    * @returns 无返回值。
    */
-  private persistAll(): void {
+  private persistAll(throwOnFailure = false): void {
+    if (!this.persistenceEnabled) return;
     this.dirty = true;
     try {
       const lines =
         this.facts.map((fact) => this.codec.encode(JSON.stringify(fact))).join('\n') + '\n';
-      AtomicFileWriter.writeSync(this.path, lines);
+      AtomicFileWriter.writeSync(this.path, lines, { mode: 0o600, durable: throwOnFailure });
     } catch (error) {
       // 同上：内存态照常反映最新，但落盘失败必须可观测（否则「改了但没存」无人知晓）。
       this.reportPersistFailure('rewrite', error);
+      if (throwOnFailure) throw error;
     }
   }
 

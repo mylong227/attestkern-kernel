@@ -1,7 +1,8 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile,stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname,isAbsolute,join,relative,resolve,sep } from 'node:path';
 import { OmniHome } from '../util/omniHome.ts';
+import type { InstructionReader } from "./projectInstructions/instructionReader.ts";
 
 /**
  * ProjectInstructions — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -463,41 +464,16 @@ const INSTRUCTION_FILE_NAMES = ['AGENTS.md', 'CLAUDE.md', 'CLAUDE.local.md'] as 
 
 /** 出现此文件时，同名 AGENTS.md 被整体取代（本实现语义：override 而非合并）。 */
 const AGENTS_OVERRIDE_NAME = 'AGENTS.override.md';
+export type { InstructionReader } from "./projectInstructions/instructionReader.ts";
+export type { ProjectInstructionsOptions } from "./projectInstructions/projectInstructionsOptions.ts";
+export type { ProjectInstructionsResult } from "./projectInstructions/projectInstructionsResult.ts";
 
-/** 文件读取器（可注入，测试无需 mock 全局 fs）。 */
-export type InstructionReader = (path: string) => Promise<string>;
+import type { ProjectInstructionsOptions } from "./projectInstructions/projectInstructionsOptions.ts";
 
-/** 常驻指令加载选项。 */
-export interface ProjectInstructionsOptions {
-  /** 工作区根目录（项目级指令与子目录级指令的起点）。 */
-  readonly workspaceRoot: string;
-  /** 当前工作目录（决定子目录级指令加载深度）；默认 `process.cwd()`。 */
-  readonly cwd?: string;
-  /** 用户主目录（用户级指令）；默认 `os.homedir()`。 */
-  readonly home?: string;
-  /** 总字节上限；默认 {@link DEFAULT_INSTRUCTIONS_MAX_BYTES}。 */
-  readonly maxBytes?: number;
-  /** 文件读取器；默认 `node:fs/promises` 的 `readFile`。 */
-  readonly read?: InstructionReader;
-  /** 是否加载 `llms.txt`（文档可发现性约定）；默认 true。 */
-  readonly includeLlmsTxt?: boolean;
-}
+import type { ProjectInstructionsResult } from "./projectInstructions/projectInstructionsResult.ts";
 
-/** 常驻指令加载结果。 */
-export interface ProjectInstructionsResult {
-  /** 拼装后的指令正文（已按层级排序、已套用容量上限）。 */
-  readonly content: string;
-  /** 实际纳入的文件（相对或绝对路径，按纳入顺序）。 */
-  readonly sources: readonly string[];
-  /** 是否因超出上限被截断。 */
-  readonly truncated: boolean;
-}
-
-/** 缓存条目。 */
-interface CacheEntry {
-  readonly result: ProjectInstructionsResult | null;
-  readonly expiresAt: number;
-}
+import type { CacheEntry } from "./projectInstructions/cacheEntry.ts";
+import type { MergeContext } from "./projectInstructions/mergeContext.ts";
 
 /**
  * 进程级缓存（对齐 repoMapContext 的 TTL 模式，避免每步重复磁盘 IO）。
@@ -516,37 +492,4 @@ export const DEFAULT_INSTRUCTIONS_TTL_MS = 30_000;
  */
 export const MAX_INSTRUCTIONS_CACHE_KEYS = 16;
 
-/**
- * 加载仓库常驻指令（AGENTS.md / CLAUDE.md / llms.txt），按业界约定分层合并。
- *
- * 层级（优先级从低到高）：
- * 1. 用户级：`~/.omniharness/`、`~/.claude/` 下的同名文件；
- * 2. 项目级：工作区根目录下的 `AGENTS.md`（存在 `AGENTS.override.md` 时整体取代）、`CLAUDE.md`、`CLAUDE.local.md`；
- * 3. 子目录级：从工作区根到 `cwd` 的每一级同名文件（越靠近 cwd 越优先）。
- *
- * `llms.txt` 作为独立段落附在末尾（文档可发现性约定），不参与层级覆盖。
- * 任何单文件读取失败都静默跳过，绝不因指令文件问题阻断主流程。
- *
- * @returns 无可用指令时返回 `null`（调用方应跳过注入，而非注入空串）。
- */
-/** 候选文件合并上下文（避免在深层循环里重复传递散参数）。 */
-interface MergeContext {
-  /** 工作区根目录（`@import` 越界判定的边界）。 */
-  readonly workspaceRoot: string;
-  /** 文件读取器。 */
-  readonly read: InstructionReader;
-  /** 总字节上限。 */
-  readonly maxBytes: number;
-}
-
-/** 合并中间结果（字节数随合并递增，供 `llms.txt` 段落复用同一预算）。 */
-interface MergeOutcome {
-  /** 已纳入的正文片段（含来源注释头）。 */
-  readonly sections: string[];
-  /** 已纳入的文件路径（按纳入顺序）。 */
-  readonly sources: readonly string[];
-  /** 已用字节数。 */
-  readonly usedBytes: number;
-  /** 是否因超出上限被截断。 */
-  readonly truncated: boolean;
-}
+import type { MergeOutcome } from "./projectInstructions/mergeOutcome.ts";

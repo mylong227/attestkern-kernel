@@ -1,48 +1,28 @@
 import { randomUUID } from 'node:crypto';
-import { AatHashing } from './aatHashing.ts';
-import { AatVerifier } from './aatVerifier.ts';
-import { API_VERSION } from '../../contracts/version.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type {
-  AuditApprovalRecord,
-  AuditCalibrationSnapshotRecord,
-  AuditDecisionRecord,
-  AuditDelegationRecord,
-  AuditEventPayload,
-  AuditPolicySnapshotRecord,
+AatOutcome,
+AatRecord,
+AatTrustLevel,
+AatVerdict,
+BuildAatOptions,
+BuildAatResult
+} from '../../contracts/ports/receipts/aat.ts';
+import type {
+AuditApprovalRecord,
+AuditCalibrationSnapshotRecord,
+AuditDecisionRecord,
+AuditDelegationRecord,
+AuditEventPayload,
+AuditPolicySnapshotRecord,
 } from '../../contracts/ports/receipts/auditRecord.ts';
 import type { CalibrationUnitsEvidence } from '../../contracts/ports/receipts/calibrationUnits.ts';
-import type {
-  AatActionType,
-  AatOutcome,
-  AatRecord,
-  AatRecordPhase,
-  AatTrustLevel,
-  AatVerdict,
-  BuildAatOptions,
-  BuildAatResult,
-} from '../../contracts/ports/receipts/aat.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import { API_VERSION } from '../../contracts/version.ts';
+import type { ProjectedAat } from "./aatExporter/projectedAat.ts";
+import { AatHashing } from './aatHashing.ts';
+import { AatVerifier } from './aatVerifier.ts';
 
-/** 单条事件的 AAT 投影（尚未分配 recordId / 链字段）。 */
-interface ProjectedAat {
-  readonly timestamp: string;
-  readonly actionType: AatActionType;
-  readonly actionDetail: Readonly<Record<string, unknown>>;
-  readonly outcome: AatOutcome;
-  readonly recordPhase: AatRecordPhase;
-  readonly principal?: string | undefined;
-  /** 决策记录对应的 toolCallId（用于把后续 tool_call 绑定到决策 recordId）。 */
-  readonly decisionCallId?: string | undefined;
-  /** tool_call 对应的 toolCallId（用于反查决策 recordId）。 */
-  readonly authorizationCallId?: string | undefined;
-}
-
-/** 投影期状态：只在一次 build 内有效。 */
-interface ProjectState {
-  readonly toolNames: Map<string, string>;
-  /** 是否把校准快照的完整单元写进 AAT（M47；缺省 true）。 */
-  readonly includeCalibrationUnits: boolean;
-}
+import type { ProjectState } from "./aatExporter/projectState.ts";
 
 /** AAT 导出/复核（纯静态、无 IO）。 */
 export class AatExporter {

@@ -1,11 +1,13 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync,mkdirSync,readFileSync,readdirSync,rmSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { FileConfig } from '../config/configFile.ts';
-import type { PluginManager } from './pluginManager.ts';
-import type { PluginRegistry } from './pluginRegistry.ts';
-import { PluginLoader } from './pluginLoader.ts';
-import type { PluginProfile } from '../../contracts/ports/plugin/pluginProfile.ts';
 import type { ApplyProfileResult } from '../../contracts/ports/plugin/applyProfileResult.ts';
+import type { PluginProfile } from '../../contracts/ports/plugin/pluginProfile.ts';
+import type { FileConfig } from '../config/configFile.ts';
+import { PluginLoader } from './pluginLoader.ts';
+import type { PluginManager } from './pluginManager.ts';
+import type { ApplyProfileOptions } from "./pluginProfileStore/applyProfileOptions.ts";
+import type { PluginProfileSummary } from "./pluginProfileStore/pluginProfileSummary.ts";
+import type { PluginRegistry } from './pluginRegistry.ts';
 
 /**
  * @beta
@@ -16,34 +18,14 @@ import type { ApplyProfileResult } from '../../contracts/ports/plugin/applyProfi
  * 收敛为该集合，实现「一条命令切换编码/研究模式插件集」。
  */
 export type { PluginProfile } from '../../contracts/ports/plugin/pluginProfile.ts';
-
-/**
- * @beta
- * 列表摘要。
- */
-export interface PluginProfileSummary {
-  readonly id: string;
-  readonly name: string;
-  readonly description?: string | undefined;
-  readonly pluginCount: number;
-}
+export type { PluginProfileSummary } from "./pluginProfileStore/pluginProfileSummary.ts";
 
 /**
  * @beta
  * 激活结果。
  */
 export type { ApplyProfileResult } from '../../contracts/ports/plugin/applyProfileResult.ts';
-
-/**
- * @beta
- * 激活选项（事件回调，便于 UI/RPC 实时反馈）。
- */
-export interface ApplyProfileOptions {
-  readonly onInstall?: (name: string) => void;
-  readonly onLoad?: (name: string) => void;
-  readonly onUnload?: (name: string) => void;
-  readonly onError?: (name: string, error: unknown) => void;
-}
+export type { ApplyProfileOptions } from "./pluginProfileStore/applyProfileOptions.ts";
 
 /**
  * @beta

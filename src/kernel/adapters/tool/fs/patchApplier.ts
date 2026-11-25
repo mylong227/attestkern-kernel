@@ -1,85 +1,22 @@
 
-/**
- * Unified diff 应用器（纯逻辑，无第三方依赖，失败不改动任何内容）。
- *
- * 为什么重写（2026-09-19 能力盘点，`_audit_tmp/patch_probe.mjs` 实测）：原实现是
- * **行号锚定 + 逐字符精确比较，且只取首个 `+++` 头**——6 类常见模型 diff 有 4 类直接失败：
- * 行号写偏、行尾空白差异、**多文件补丁**（后几个文件被静默丢弃）、`@@ -0,0`（负下标歪打正着）。
- * 而「模型把 diff 写得完全精确」本身就不是可依赖的前提。
- *
- * 本实现的三层容错（由严到宽，**只在更严的一层失败后才降级**，绝不改变精确补丁的行为）：
- * 1. `exact`：逐字符相等；
- * 2. `trailing`：忽略行尾空白（`\r` / 尾随空格）；
- * 3. `numbered`：在第 2 层基础上再剥掉每行开头的行号前缀（`  41→`），
- *    直接对治「模型把 `read_file` 的带行号输出整段贴进补丁上下文」这一高频形态。
- *
- * 并且每一层都在**声明位置附近做双向偏移搜索**（默认 ±200 行），因此行号写偏不再等于失败；
- * 命中位置优先取离声明位置最近者，保证结果确定。
- *
- * 多文件：{@link PatchApplier.parseFiles} 返回**全部** `+++` 段，
- * {@link PatchApplier.applyMany} 要么全部成功、要么整体失败（原子性由调用方落盘时保证）。
- */
-/** 补丁 hunk。 */
-export interface Hunk {
-  /** 旧文件起始行号（1 起；`@@ -0,0` 新文件场景为 0）。 */
-  readonly oldStart: number;
-  /** 旧文件中被声明替换的行数（仅用于报错定位；实际以 hunk 体为准）。 */
-  readonly oldCount: number;
-  /** hunk 体行（含前缀字符；构造期原地追加，构造完成后不再变更）。 */
-  lines: string[];
-}
+import type { Hunk } from "./patchApplier/hunk.ts";
+export type { FilePatch } from "./patchApplier/filePatch.ts";
+export type { Hunk } from "./patchApplier/hunk.ts";
+export type { MultiApplyResult } from "./patchApplier/multiApplyResult.ts";
+export type { PatchApplierResult } from "./patchApplier/patchApplierResult.ts";
+export type { PatchParseResult } from "./patchApplier/patchParseResult.ts";
 
-/** 单个文件的补丁段。 */
-export interface FilePatch {
-  /** 目标文件路径（已剥 `a/` `b/` 前缀）；`/dev/null` 目标为空串。 */
-  readonly targetFile: string;
-  /** 该文件的 hunk 列表。 */
-  readonly hunks: readonly Hunk[];
-}
+import type { FilePatch } from "./patchApplier/filePatch.ts";
 
-/** 补丁解析结果（多文件）。 */
-export type PatchParseResult =
-  | { readonly ok: true; readonly files: readonly FilePatch[] }
-  | { readonly ok: false; readonly error: string };
+import type { PatchParseResult } from "./patchApplier/patchParseResult.ts";
 
-/** 单文件应用结果（向后兼容 {@link PatchApplier.apply}）。 */
-export interface PatchApplierResult {
-  /** 应用是否成功。 */
-  readonly ok: boolean;
-  /** 补丁目标文件（解析成功时提供）。 */
-  readonly targetFile?: string | undefined;
-  /** 应用后的新文件内容（成功时提供）。 */
-  readonly newContent?: string | undefined;
-  /** 失败原因（失败时提供）。 */
-  readonly error?: string | undefined;
-}
+import type { PatchApplierResult } from "./patchApplier/patchApplierResult.ts";
 
-/** 多文件应用结果。 */
-export type MultiApplyResult =
-  | {
-      readonly ok: true;
-      readonly outputs: readonly { readonly targetFile: string; readonly content: string }[];
-    }
-  | { readonly ok: false; readonly error: string };
+import type { MultiApplyResult } from "./patchApplier/multiApplyResult.ts";
 
-/** 上下文比较级别（数字越大越宽松）。 */
-type MatchLevel = 0 | 1 | 2;
+import type { MatchLevel } from "./patchApplier/matchLevel.ts";
 
-/**
- * 行尾风格（文件级，逐文件判定一次）。
- *
- * 为什么必须显式带着走（2026-11-11 审计 P2）：`split('\n')` 之后，CRLF 文件的行尾
- * 留着 `\r`，而补丁里的 `+` 行来自补丁自身的行尾——两者独立。旧实现把 `+` 行原样
- * 推入，于是「LF 补丁 + CRLF 文件」会写出混合行尾（新增行是 `\n`、其余是 `\r\n`），
- * 反之「CRLF 补丁 + LF 文件」会把 `\r` 带进 LF 文件。混合行尾让后续精确编辑退化到
- * 容错匹配、`git apply --check` 失败、编辑器整段重排。
- */
-interface ApplyContext {
-  /** 当前文件行数组（原地拼接，含 CRLF 行尾的 `\r`）。 */
-  readonly lines: string[];
-  /** 文件的主流行尾：`'\r'` 表示 CRLF，`''` 表示 LF。 */
-  readonly eol: string;
-}
+import type { ApplyContext } from "./patchApplier/applyContext.ts";
 
 /** 单文件行数上限（防超大文件把 ±偏移搜索拖成线性爆炸）。 */
 const SEARCH_WINDOW_LINES = 200;

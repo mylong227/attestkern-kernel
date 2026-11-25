@@ -65,8 +65,9 @@
  */
 
 import { Bm25Index } from '../search/bm25Index.ts';
-import { NOISE_NAMES, CodeGraphIndex } from './codeGraphIndex.ts';
-import type { CodeGraph, GraphSource } from './codeGraphIndex.ts';
+import type { CodeGraph,GraphSource } from './codeGraphIndex.ts';
+import { CodeGraphIndex,NOISE_NAMES } from './codeGraphIndex.ts';
+import type { NodeLayer } from "./layeredCodeGraph/nodeLayer.ts";
 import type { SymbolNode } from './repoMap/repoMap.ts';
 
 /**
@@ -472,55 +473,11 @@ export class LayeredCodeGraph {
     return n;
   }
 }
+export type { LayeredGraphOptions } from "./layeredCodeGraph/layeredGraphOptions.ts";
+export type { NodeLayer } from "./layeredCodeGraph/nodeLayer.ts";
 
-/**
- * 符号在边上的**层坐标**（调用方与被调方共用同一组坐标维度）。
- */
-export interface NodeLayer {
-  /** 形参个数（顶层逗号 + 1；无参数列表记 0）。 */
-  readonly arity: number;
-  /** 是否对外导出（`export` 关键字）。 */
-  readonly exported: boolean;
-  /** 所属模块：文件的一级目录；根目录下的文件记 `'.'`。 */
-  readonly module: string;
-  /** 定义行的缩进空格数，用于作用域归属判定。 */
-  readonly indent: number;
-}
+import type { LayeredGraphOptions } from "./layeredCodeGraph/layeredGraphOptions.ts";
 
-/**
- * 层化建边的可调选项。
- */
-export interface LayeredGraphOptions {
-  /** 单个文件最多收录多少条引用边（限流，防超大文件拉爆图）。默认 64。 */
-  readonly maxRefsPerFile?: number;
-  /** 是否启用跨模块加成（跨模块引用权重更高）。默认 true。 */
-  readonly crossModuleBoost?: boolean;
-  /** 是否启用导出性加成（导出的被调方权重更高）。默认 true。 */
-  readonly exportBoost?: boolean;
-  /** 引用行与宿主符号定义行的最大行距；超距视为「非该作用域」而丢弃。默认 120。 */
-  readonly maxScopeSpan?: number;
-}
+import type { ResolvedOptions } from "./layeredCodeGraph/resolvedOptions.ts";
 
-/** 解析后的选项（所有字段均已填充默认值）。 */
-interface ResolvedOptions {
-  readonly maxRefsPerFile: number;
-  readonly crossModuleBoost: boolean;
-  readonly exportBoost: boolean;
-  readonly maxScopeSpan: number;
-}
-
-/** 建边所需的预计算索引（避免在多重循环里重复传递散参数）。 */
-interface EdgeBuildContext {
-  /** 符号节点序列（下标即符号 id）。 */
-  readonly syms: readonly SymbolNode[];
-  /** 与 `syms` 等长的层坐标数组。 */
-  readonly layers: readonly NodeLayer[];
-  /** 符号名 → 符号 id 列表（引用名解析用）。 */
-  readonly nameToIds: ReadonlyMap<string, number[]>;
-  /** 文件 → 该文件内符号 id（按行号升序）。 */
-  readonly byFile: ReadonlyMap<string, number[]>;
-  /** 符号名的文档频率（含该名的文件数）。 */
-  readonly df: ReadonlyMap<string, number>;
-  /** 已填充默认值的选项。 */
-  readonly opt: ResolvedOptions;
-}
+import type { EdgeBuildContext } from "./layeredCodeGraph/edgeBuildContext.ts";

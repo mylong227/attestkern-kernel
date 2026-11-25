@@ -1,30 +1,24 @@
 import { readFile } from 'node:fs/promises';
 import type {
-  LspCodeAction,
-  LspDiagnosticReport,
-  LspLocation,
-  LspPort,
-  LspRange,
-  LspServerConfig,
-  LspSymbol,
-  LspWorkspaceSymbol,
+LspCodeAction,
+LspDiagnosticReport,
+LspLocation,
+LspPort,
+LspRange,
+LspServerConfig,
+LspSymbol,
+LspWorkspaceSymbol,
 } from '../../../contracts/ports/tool/lsp.ts';
-import { LspUri } from './lspUri.ts';
-import { LspJsonRpcConnection } from './lspJsonRpcConnection.ts';
-import { LspDiagnosticsCollector } from './lspDiagnosticsCollector.ts';
-import { LspSymbolNormalizer } from './lspSymbolNormalizer.ts';
-import { LspCodeActionNormalizer } from './lspCodeActionNormalizer.ts';
-import { LspResultNormalizer } from './lspResultNormalizer.ts';
-import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { FileReadLimit } from '../../util/fileReadLimit.ts';
-
-/** 适配器可选项。 */
-export interface LspProcessAdapterOptions {
-  /** 等待 `publishDiagnostics` 的毫秒数（默认取 `limits.lsp.diagnosticsTimeoutMs`，出厂 5000）。 */
-  readonly diagnosticsTimeoutMs?: number;
-  /** 单次请求的等待超时（透传给 `LspJsonRpcConnection`；默认取 `limits.lsp.requestTimeoutMs`）。 */
-  readonly requestTimeoutMs?: number;
-}
+import { runtimeLimits } from '../../util/runtimeLimits.ts';
+import { LspCodeActionNormalizer } from './lspCodeActionNormalizer.ts';
+import { LspDiagnosticsCollector } from './lspDiagnosticsCollector.ts';
+import { LspJsonRpcConnection } from './lspJsonRpcConnection.ts';
+import type { LspProcessAdapterOptions } from "./lspProcessAdapter/lspProcessAdapterOptions.ts";
+import { LspResultNormalizer } from './lspResultNormalizer.ts';
+import { LspSymbolNormalizer } from './lspSymbolNormalizer.ts';
+import { LspUri } from './lspUri.ts';
+export type { LspProcessAdapterOptions } from "./lspProcessAdapter/lspProcessAdapterOptions.ts";
 
 /**
  * @beta

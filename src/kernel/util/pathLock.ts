@@ -1,44 +1,23 @@
 import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  statSync,
-  unlinkSync,
-  writeSync,
+closeSync,
+existsSync,
+mkdirSync,
+openSync,
+readFileSync,
+statSync,
+unlinkSync,
+writeSync,
 } from 'node:fs';
-import { dirname } from 'node:path';
 import { hostname } from 'node:os';
+import { dirname } from 'node:path';
+import type { PathLockInfo } from "./pathLock/pathLockInfo.ts";
 
 /** 视为「陈旧锁」的年龄上限（毫秒）：跨主机共享目录下 PID 探测无效，只能靠年龄兜底。 */
 const STALE_LOCK_MS = 6 * 60 * 60 * 1000;
+export { PathLockHeldError } from "./pathLock/pathLockHeldError.ts";
+export type { PathLockInfo } from "./pathLock/pathLockInfo.ts";
 
-/** 锁文件内容（自描述，便于人排查「谁占着」）。 */
-export interface PathLockInfo {
-  /** 持锁进程 id。 */
-  readonly pid: number;
-  /** 持锁主机名（跨主机时 PID 探测无效，只能靠年龄判定）。 */
-  readonly host: string;
-  /** 加锁时刻（ISO）。 */
-  readonly at: string;
-  /** 被锁资源名。 */
-  readonly resource: string;
-}
-
-/** 锁被存活进程持有（fail-closed 拒绝，不排队）。 */
-export class PathLockHeldError extends Error {
-  public readonly code = 'PATH_LOCK_HELD';
-
-  /**
-   * @param resource 资源名。
-   * @param detail 可读细节（持锁者信息）。
-   */
-  public constructor(resource: string, detail: string) {
-    super(`path lock held for ${resource}: ${detail}`);
-    this.name = 'PathLockHeldError';
-  }
-}
+import { PathLockHeldError } from "./pathLock/pathLockHeldError.ts";
 
 /**
  * @beta

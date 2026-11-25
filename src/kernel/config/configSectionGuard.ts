@@ -1,33 +1,9 @@
 
-/**
- * 配置段守卫组合子（P2-7 收敛）：把「未知 key 拒绝 + 字段类型分派」从手写 typeof 链
- * 收敛为**声明式规格数据 + 单一实现**。
- *
- * 背景：段配置校验器家族（calibratedAutonomy / retrievalContext / semanticRecall /
- * contextPolicy / …）各自手写同一形态的循环——「同逻辑第二份」信号成立后按本仓纪律收敛。
- * 迁移范围：R5 新增的三个校验器（`retrievalContext` / `semanticRecall` / `contextPolicy`）；
- * `calibratedAutonomy` 保持既有实现（其「含未知类」措辞被 M45 判据钉住，迁移属另一工作项）。
- *
- * 错误文案走**通用模板**（`configSectionGuard.*`），最终字符串与迁移前逐字一致
- * （路径即 `{段名}.{子段}.{字段}`），既有测试的 regex 断言不受影响。
- */
+import type { SectionFieldType } from "./configSectionGuard/sectionFieldType.ts";
+export type { SectionFieldType } from "./configSectionGuard/sectionFieldType.ts";
+export type { SectionSpec } from "./configSectionGuard/sectionSpec.ts";
 
-/** 字段类型规格（声明式；组合子按 kind 分派校验）。 */
-export type SectionFieldType =
-  | { readonly kind: 'boolean' }
-  | { readonly kind: 'string' }
-  | { readonly kind: 'enum'; readonly values: readonly string[] }
-  | { readonly kind: 'positiveInt' }
-  | { readonly kind: 'openInterval01' }
-  | { readonly kind: 'nestedObject'; readonly fields: Readonly<Record<string, SectionFieldType>> };
-
-/** 段规格：段名 + 字段规格表（允许 key 全集由 `Object.keys(fields)` **派生**——单一来源，防漂移）。 */
-export interface SectionSpec {
-  /** 段名（错误文案路径前缀，如 `retrievalContext`）。 */
-  readonly name: string;
-  /** 字段规格表（键即允许 key 全集；review-r6 P2-7：keys 不再单独维护）。 */
-  readonly fields: Readonly<Record<string, SectionFieldType>>;
-}
+import type { SectionSpec } from "./configSectionGuard/sectionSpec.ts";
 
 /** 配置段守卫（纯静态类：规格数据进、错误消息出，无状态可并发复用）。 */
 export class ConfigSectionGuard {

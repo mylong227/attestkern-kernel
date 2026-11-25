@@ -8,51 +8,17 @@
  * 与 `tests/helpers/childProcess.ts` 保持同一套返回值约定，便于测试与源码对齐。
  */
 
-import { spawn, type SpawnOptions } from 'node:child_process';
-
-/** 进程运行选项：透传 `SpawnOptions`，并允许 `encoding`（控制 stdout/stderr 合并为字符串还是 Buffer）。 */
-export interface RunProcessOptions extends SpawnOptions {
-  /** 输出编码；传 `'utf8'` 时 stdout/stderr 为字符串，否则为 Buffer。 */
-  readonly encoding?: BufferEncoding | 'buffer';
-  /** 喂给子进程 stdin 的内容（`spawn` 接受，类型层补丁）。 */
-  readonly input?: string | Buffer | NodeJS.TypedArray;
-  /**
-   * stdout / stderr 各自的最大字节数（默认 10 MiB，与 `spawnSync` 的 maxBuffer 语义对齐）。
-   * 超限即强杀子进程并返回带 `error` 的结果（避免无界输出撑爆堆）。
-   */
-  readonly maxBufferBytes?: number;
-}
+import { spawn } from 'node:child_process';
+import type { RunProcessOptions } from "./asyncChildProcess/runProcessOptions.ts";
+import type { SpawnSyncLikeResult } from "./asyncChildProcess/spawnSyncLikeResult.ts";
+export type { RunProcessOptions } from "./asyncChildProcess/runProcessOptions.ts";
+export type { SpawnSyncLikeResult } from "./asyncChildProcess/spawnSyncLikeResult.ts";
+export type { SpawnSyncLikeUtf8Result } from "./asyncChildProcess/spawnSyncLikeUtf8Result.ts";
 
 /** 默认输出上限（每路）：10 MiB。 */
 const DEFAULT_MAX_BUFFER_BYTES = 10 * 1024 * 1024;
 
-/** 与 `spawnSync` 返回结构对齐的结果（Buffer 形态）。 */
-export interface SpawnSyncLikeResult {
-  /** 退出码；进程未启动（如 ENOENT）时为 `null`。 */
-  readonly status: number | null;
-  /** 终止信号；无则为 `null`。 */
-  readonly signal: NodeJS.Signals | null;
-  /** 标准输出（依 `encoding`）。 */
-  readonly stdout: string | Buffer;
-  /** 标准错误（同上）。 */
-  readonly stderr: string | Buffer;
-  /** 启动失败时的错误（如 ENOENT）；正常退出时为 `undefined`。 */
-  readonly error?: Error;
-}
-
-/** 与 `spawnSync` 返回结构对齐的结果（`encoding:'utf8'` 形态，stdout/stderr 为字符串）。 */
-export interface SpawnSyncLikeUtf8Result {
-  /** 退出码；进程未启动（如 ENOENT）时为 `null`。 */
-  readonly status: number | null;
-  /** 终止信号；无则为 `null`。 */
-  readonly signal: NodeJS.Signals | null;
-  /** 标准输出（字符串）。 */
-  readonly stdout: string;
-  /** 标准错误（字符串）。 */
-  readonly stderr: string;
-  /** 启动失败时的错误（如 ENOENT）；正常退出时为 `undefined`。 */
-  readonly error?: Error;
-}
+import type { SpawnSyncLikeUtf8Result } from "./asyncChildProcess/spawnSyncLikeUtf8Result.ts";
 
 /**
  * 异步等价 `spawnSync`：用 `spawn` 起进程，收集 stdout/stderr，监听 `close` / `error`。

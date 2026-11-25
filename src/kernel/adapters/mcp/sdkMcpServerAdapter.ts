@@ -17,38 +17,27 @@
  * @maturityEvidence tests/unit/mcpSdkAdapter.test.ts
  * @maturityEvidence tests/unit/mcpServeWiring.test.ts
  */
-import { McpServer } from '@modelcontextprotocol/server';
-import {
-  Client,
-  InMemoryTransport,
-  LATEST_PROTOCOL_VERSION,
-  SUPPORTED_PROTOCOL_VERSIONS,
-} from '@modelcontextprotocol/client';
 import type { Transport } from '@modelcontextprotocol/client';
+import {
+Client,
+InMemoryTransport,
+LATEST_PROTOCOL_VERSION,
+SUPPORTED_PROTOCOL_VERSIONS,
+} from '@modelcontextprotocol/client';
+import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type {
-  ToolPort,
-  ToolDefinition,
-  ToolCall,
-  ToolResult,
-  ToolContext,
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolPort,
+ToolResult,
 } from '../../../contracts/ports/tool/tool.ts';
+import type { SdkServerInfo } from "./sdkMcpServerAdapter/sdkServerInfo.ts";
+export type { InMemoryPair } from "./sdkMcpServerAdapter/inMemoryPair.ts";
+export type { SdkServerInfo } from "./sdkMcpServerAdapter/sdkServerInfo.ts";
 
-/** SDK 服务端元数据（握手时上报）。 */
-export interface SdkServerInfo {
-  /** 服务器名称（如 `omniharness`）。 */
-  readonly name: string;
-  /** 服务器版本。 */
-  readonly version: string;
-}
-
-/** 内存往返连接句柄：client 端 + 双端断开器。 */
-export interface InMemoryPair {
-  /** 官方 SDK 客户端（已连接，可直接 listTools/callTool）。 */
-  readonly client: Client;
-  /** 断开双端连接。 */
-  readonly close: () => Promise<void>;
-}
+import type { InMemoryPair } from "./sdkMcpServerAdapter/inMemoryPair.ts";
 
 /**
  * 官方 SDK 服务端适配器：把 ToolPort 工具集暴露为标准 MCP 服务器。

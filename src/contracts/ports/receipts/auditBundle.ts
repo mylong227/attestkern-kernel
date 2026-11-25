@@ -13,24 +13,16 @@
  * 才真正验签，否则如实标 `UNPROVEN_ORIGIN`。审计包不包含模型/工具的原始敏感载荷之外的
  * 任何「证明」——内容真实性仍由回执/锚定承担。
  */
-import type { SessionEvent } from '../runtime/event.ts';
-import type { ActionReceipt, ReceiptSignature } from './actionReceipt.ts';
-import type { ExecutionCertificate } from './executionCertificate.ts';
+import type { ActionReceipt } from './actionReceipt.ts';
 import type { ExecutionGraph } from './executionGraph.ts';
 
 import type { AatReliabilitySummary } from './aat.ts';
-
-/** 单个会话的审计材料。 */
-export interface AuditBundleSession {
-  /** 会话 id（必须与事件/证书一致）。 */
-  readonly sessionId: string;
-  /** 完整事件流。 */
-  readonly events: readonly SessionEvent[];
-  /** 该会话的执行证书。 */
-  readonly certificate: ExecutionCertificate;
-  /** 该会话的回执链（可选；启用回执时给出）。 */
-  readonly receipts?: readonly ActionReceipt[] | undefined;
-}
+import type { AuditBundleSession } from "./auditBundle/auditBundleSession.ts";
+export type { AuditBundleProblem } from "./auditBundle/auditBundleProblem.ts";
+export type { AuditBundleProblemCode } from "./auditBundle/auditBundleProblemCode.ts";
+export type { AuditBundleSession } from "./auditBundle/auditBundleSession.ts";
+export type { AuditBundleVerdict } from "./auditBundle/auditBundleVerdict.ts";
+export type { SignedAuditBundle } from "./auditBundle/signedAuditBundle.ts";
 
 /** 审计包（未签名）。 */
 export interface AuditBundle {
@@ -52,60 +44,4 @@ export interface AuditBundle {
   readonly receipts?: readonly ActionReceipt[] | undefined;
   /** 可选：可靠性报告摘要（运行级 pass@k/成本；与 AAT 同一投影）。 */
   readonly reliability?: AatReliabilitySummary | undefined;
-}
-
-/** 审计包复核问题码。 */
-export type AuditBundleProblemCode =
-  | 'MALFORMED_BUNDLE'
-  /** 空包（sessions 为空）：空真值不得判 ok（2026-11-08 审计 P1）。 */
-  | 'EMPTY_BUNDLE'
-  | 'DUPLICATE_SESSION'
-  | 'SESSION_MISMATCH'
-  | 'CERTIFICATE_INVALID'
-  | 'RECEIPTS_INVALID'
-  | 'RECEIPT_BINDING_MISMATCH'
-  | 'GRAPH_INVALID'
-  | 'SIGNATURE_INVALID'
-  | 'UNPROVEN_ORIGIN'
-  /**
-   * 未提供（或无法核对）带外承诺——只完成结构自洽复核（非结构层，不翻 ok）。
-   *
-   * 2026-11-08 审计 P1：没有签名/带外承诺时，「截断事件+回执再重算证书」可以自洽通过；
-   * 复核结论必须显式声明这一点，而不是让 ok:true 被读成「完好未被篡改」。
-   */
-  | 'COMMITMENT_UNVERIFIED'
-  /** 调用方给出的带外承诺（条数/尾哈希/事件条数）与实际不符——检出截断/改写（结构层）。 */
-  | 'COMMITMENT_MISMATCH';
-
-/** 单条问题。 */
-export interface AuditBundleProblem {
-  readonly code: AuditBundleProblemCode;
-  readonly detail: string;
-}
-
-/** 复核结论。 */
-export interface AuditBundleVerdict {
-  /**
-   * 结构/链/验签是否全部通过。
-   *
-   * 2026-11-08 审计 P1：空包恒 false（EMPTY_BUNDLE）；`COMMITMENT_UNVERIFIED` 属非结构层，
-   * 不影响 ok——「ok:true 且 signatureChecked:false」表示**结构自洽但未证明未被篡改**。
-   */
-  readonly ok: boolean;
-  readonly problems: readonly AuditBundleProblem[];
-  /**
-   * 签名材料是否**全部被检查且通过**（2026-11-08 审计 P1）。
-   *
-   * 无任何签名材料时恒 false——没查过绝不说成查过；有签名但缺信任根时由
-   * `UNPROVEN_ORIGIN` 把整包判失败。
-   */
-  readonly signatureChecked?: boolean;
-  /** 是否用调用方带外承诺核对过收据/事件（2026-11-08 审计 P1；无承诺时 false）。 */
-  readonly commitmentChecked?: boolean;
-}
-
-/** 已签名审计包。 */
-export interface SignedAuditBundle {
-  readonly bundle: AuditBundle;
-  readonly signature: ReceiptSignature;
 }

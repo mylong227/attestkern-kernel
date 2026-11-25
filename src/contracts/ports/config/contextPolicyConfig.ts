@@ -25,17 +25,8 @@ export interface ContextPolicyConfig {
    */
   readonly cacheGuard?: CacheGuardConfig | undefined;
 }
+import type { CacheGuardConfig } from "./contextPolicyConfig/cacheGuardConfig.ts";
+export type { CacheGuardConfig } from "./contextPolicyConfig/cacheGuardConfig.ts";
+export type { DegradeLadderConfig } from "./contextPolicyConfig/degradeLadderConfig.ts";
 
-/** 缓存守卫配置（样本源 = M64 读数台账累计面，Σ/Σ 口径与容量统计服务一致）。 */
-export interface CacheGuardConfig {
-  /** 命中率下限（0,1 开区间；累计命中率低于它即告警；缺省 undefined = off）。 */
-  readonly hitRateFloor?: number | undefined;
-}
-
-/** 降档阶梯配置（第 2/3 级；第 1 级恒开、不可配置——它是既有行为）。 */
-export interface DegradeLadderConfig {
-  /** 阶梯第 2 级：shapers 激进裁剪（旧轮剪枝）随降档启用（缺省 false）。 */
-  readonly shapersAggressive?: boolean | undefined;
-  /** 阶梯第 3 级：强制压缩随降档启用（缺省 false）。 */
-  readonly compactionForce?: boolean | undefined;
-}
+import type { DegradeLadderConfig } from "./contextPolicyConfig/degradeLadderConfig.ts";

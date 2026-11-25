@@ -1,19 +1,11 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type { SandboxAction,SandboxDecision,SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { OmniCliLocator } from '../../native/omniCliLocator.ts';
 import { RestrictedSandbox } from './restrictedSandbox.ts';
-
-/**
- * Windows 原生沙箱的可测注入缝。
- */
-export interface WindowsNativeSandboxDeps {
-  /** 平台覆盖（测试注入；缺省 `process.platform`）。 */
-  readonly platform?: NodeJS.Platform | undefined;
-  /** omni-cli 定位器（测试注入；缺省 {@link OmniCliLocator.locate}）。 */
-  readonly locateCli?: (() => string) | undefined;
-}
+import type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNativeSandboxDeps.ts";
+export type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNativeSandboxDeps.ts";
 
 /**
  * Windows 原生写隔离沙箱（TS 侧适配器）。

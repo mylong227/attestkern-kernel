@@ -2,6 +2,7 @@ import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';
+import type { CompactionStateAuditResult } from "./compactionStateAudit/compactionStateAuditResult.ts";
 
 /**
  * 压缩后**状态审计**（U2-1，2026-10-30）：摘要生成后，确定性地核对「关键工作状态是否还在」。
@@ -208,27 +209,7 @@ export class CompactionStateAudit {
     return text.replace(/\\/gu, '/').replace(/\s+/gu, ' ').toLowerCase();
   }
 }
+export type { CompactionHeadState } from "./compactionStateAudit/compactionHeadState.ts";
+export type { CompactionStateAuditResult } from "./compactionStateAudit/compactionStateAuditResult.ts";
 
-/** 审计结果：`missing` 为空即通过（shadow 语义：只上报，不改行为）。 */
-export interface CompactionStateAuditResult {
-  /** 四类关键状态是否全部在场。 */
-  readonly ok: boolean;
-  /** 缺失项（可读描述，封顶 8 条）。 */
-  readonly missing: readonly string[];
-  /** 各类被核对的状态条数（用于判断「审计是否真有输入」）。 */
-  readonly checked: {
-    readonly editedFiles: number;
-    readonly commands: number;
-    readonly openTodos: number;
-  };
-}
-
-/** 从 head 里提取出的关键工作状态。 */
-export interface CompactionHeadState {
-  /** 已改文件路径（去重，保持首现顺序）。 */
-  readonly editedFiles: readonly string[];
-  /** 执行过的命令（去重，单行截断）。 */
-  readonly commands: readonly string[];
-  /** 最后一次 todo_write 的未完成项描述。 */
-  readonly openTodos: readonly string[];
-}
+import type { CompactionHeadState } from "./compactionStateAudit/compactionHeadState.ts";

@@ -14,31 +14,15 @@
  * @maturityEvidence tests/unit/evolutionSignalRouting.test.ts
  */
 import type { EvolutionSignal } from '../../contracts/ports/runtime/evolution.ts';
+import type { FailureRecord,ImprovementProposal } from './failurePatternMiner.ts';
 import { FailurePatternMiner } from './failurePatternMiner.ts';
-import type { FailureRecord, ImprovementProposal } from './failurePatternMiner.ts';
-import { SuccessPatternDistiller } from './successPatternDistiller.ts';
+import type { SignalRouteOutcome } from "./signalIngestor/signalRouteOutcome.ts";
 import type { WorkflowTemplateCandidate } from './successPatternDistiller.ts';
+import { SuccessPatternDistiller } from './successPatternDistiller.ts';
+export type { SignalIngestorOptions } from "./signalIngestor/signalIngestorOptions.ts";
+export type { SignalRouteOutcome } from "./signalIngestor/signalRouteOutcome.ts";
 
-/** 信号路由结果（Kernel 体检报告数据源）。 */
-export interface SignalRouteOutcome {
-  /** 路由进失败挖掘器的失败信号数。 */
-  readonly failures: number;
-  /** 喂给固化器的成功组合观测数。 */
-  readonly successes: number;
-  /** 喂给成功侧蒸馏器的成功观测数（E1+；不含被 provenance/成员数挡下的信号）。 */
-  readonly distilled: number;
-}
-
-/** 信号路由器选项。 */
-export interface SignalIngestorOptions {
-  /** 相变固化器端口（success 组合密度去向；缺省 = 只统计不观测）。 */
-  /** 失败提案升格阈值（默认 3，透传失败模式挖掘器）。 */
-  readonly failureThreshold?: number | undefined;
-  /** 失败记录累积上限（默认 512；超出淘汰最旧者，有界缓冲）。 */
-  readonly maxFailureRecords?: number | undefined;
-  /** 成功侧蒸馏器（E1+：成功轨迹 → 工作流模板候选；缺省 = 只走固化器，行为与既有版本一致）。 */
-  readonly distiller?: SuccessPatternDistiller | undefined;
-}
+import type { SignalIngestorOptions } from "./signalIngestor/signalIngestorOptions.ts";
 
 /** 信号路由器：failure → 挖掘器 / success → 固化器 + 模板蒸馏器。 */
 export class SignalIngestor {

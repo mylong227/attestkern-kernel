@@ -13,22 +13,14 @@
  * SDK 停更时组合根切回 `connector: mcpConnector` 即回到历史行为。
  */
 import type {
-  McpConnectionHandle,
-  McpConnectorPort,
+McpConnectionHandle,
+McpConnectorPort,
 } from '../../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
 import { mcpConnector } from '../../../protocols/mcp/mcpConnector.ts';
 import { SdkMcpConnector } from './sdkMcpConnector.ts';
-
-/** 依赖注入（可测试性：单测注入假连接器验证三条路径）。 */
-export interface SdkPreferredMcpConnectorDeps {
-  /** SDK 连接器（缺省真实 {@link SdkMcpConnector}）。 */
-  readonly sdk?: McpConnectorPort | undefined;
-  /** 手写回退连接器（缺省组合根单例 `mcpConnector`）。 */
-  readonly fallback?: McpConnectorPort | undefined;
-  /** 回退提示输出通道（缺省 stderr；测试注入收集器断言不静默）。 */
-  readonly write?: ((text: string) => void) | undefined;
-}
+import type { SdkPreferredMcpConnectorDeps } from "./sdkPreferredMcpConnector/sdkPreferredMcpConnectorDeps.ts";
+export type { SdkPreferredMcpConnectorDeps } from "./sdkPreferredMcpConnector/sdkPreferredMcpConnectorDeps.ts";
 
 /**
  * SDK 优先、手写回退的 MCP 连接器。

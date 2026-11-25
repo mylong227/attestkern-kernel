@@ -1,17 +1,11 @@
 import type {
-  RetrievalDoc,
-  RetrievalHit,
-  RetrievalPort,
+RetrievalDoc,
+RetrievalHit,
+RetrievalPort,
 } from '../../../contracts/ports/retrieval.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
-
-/** 内存 BM25 索引的有界策略（2026-11-10 内存审计）。 */
-export interface Bm25MemoryIndexOptions {
-  /** 最多保留的文档条数（缺省 {@link Bm25MemoryIndex.DEFAULT_MAX_DOCS}）。 */
-  readonly maxDocs?: number;
-  /** 最多保留的正文总字符数（缺省 {@link Bm25MemoryIndex.DEFAULT_MAX_CHARS}）。 */
-  readonly maxChars?: number;
-}
+import type { Bm25MemoryIndexOptions } from "./bm25MemoryIndex/bm25MemoryIndexOptions.ts";
+export type { Bm25MemoryIndexOptions } from "./bm25MemoryIndex/bm25MemoryIndexOptions.ts";
 
 /**
  * @beta

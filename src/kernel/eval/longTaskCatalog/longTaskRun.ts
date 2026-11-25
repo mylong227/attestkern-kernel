@@ -1,0 +1,15 @@
+import { type AbRun } from "../abMetrics.ts";
+
+/** 单次长任务运行结果（`ok`/`tokens`/`wallMs` 满足 {@link AbRun}，可直接进 AbMetrics）。 */
+export interface LongTaskRun extends AbRun {
+  /** 模型 CLI 退出码（超时/无法启动时为 null）。 */
+  readonly exitCode: number | null;
+  /** 是否超时被终止。 */
+  readonly timedOut: boolean;
+  /** 独立验证命令是否通过。 */
+  readonly verifyOk: boolean;
+  /** `expectedFiles` 里缺失的文件。 */
+  readonly missingFiles: readonly string[];
+  /** 本次运行的 transcript 绝对路径。 */
+  readonly transcript: string;
+}

@@ -1,34 +1,9 @@
-import { dirname, join } from 'node:path';
-import type { MediaProcessRunner } from './mediaProcessRunner.ts';
-import type { PathBinaryResolver } from './pathBinaryResolver.ts';
+import { dirname,join } from 'node:path';
+import type { FfmpegLocation } from "./ffmpegLocator/ffmpegLocation.ts";
+export type { FfmpegLocation } from "./ffmpegLocator/ffmpegLocation.ts";
+export type { FfmpegLocatorOptions } from "./ffmpegLocator/ffmpegLocatorOptions.ts";
 
-/** 定位结果。 */
-export interface FfmpegLocation {
-  /** ffmpeg 可执行文件路径；不可用时为 `undefined`。 */
-  readonly ffmpegPath: string | undefined;
-  /** ffprobe 可执行文件路径；不可用时为 `undefined`（探测会退化到 stderr 兜底）。 */
-  readonly ffprobePath: string | undefined;
-  /** ffmpeg 版本号（如 `7.1`）；未定位到时为 `undefined`。 */
-  readonly version: string | undefined;
-  /** 人类可读的定位说明（**无论成功失败都有值**，失败时即「为什么不可用 + 怎么办」）。 */
-  readonly reason: string;
-}
-
-/** 定位器依赖。 */
-export interface FfmpegLocatorOptions {
-  /** 显式配置的 ffmpeg 路径（最高优先级；配错即报错，不静默回落）。 */
-  readonly configuredFfmpegPath: string | undefined;
-  /** 显式配置的 ffprobe 路径。 */
-  readonly configuredFfprobePath: string | undefined;
-  /** 环境变量表（读 `OMNI_FFMPEG_PATH` / `OMNI_FFPROBE_PATH`）。 */
-  readonly env: Readonly<Record<string, string | undefined>>;
-  /** 二进制解析器（PATH + 附加目录）。 */
-  readonly resolver: PathBinaryResolver;
-  /** 受控子进程执行器（验证可执行性）。 */
-  readonly runner: MediaProcessRunner;
-  /** 验证超时（毫秒）。 */
-  readonly verifyTimeoutMs: number;
-}
+import type { FfmpegLocatorOptions } from "./ffmpegLocator/ffmpegLocatorOptions.ts";
 
 /** 环境变量名（与配置项并存：配置优先，环境变量次之）。 */
 const ENV_FFMPEG_PATH = 'OMNI_FFMPEG_PATH';

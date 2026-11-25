@@ -1,11 +1,26 @@
-import { mkdir, readFile, stat as statFile, writeFile } from 'node:fs/promises';
+import { mkdir,readFile,stat as statFile,writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { FileSnapshot } from '../../contracts/ports/tool/workspaceSnapshot.ts';
+import { Shape } from '../util/shapeGuard.ts';
 
 /**
  * SnapshotFileIo —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
  */
 export class SnapshotFileIo {
+  private static readonly snapshotShape = Shape.objectOf({
+    root: Shape.isString,
+    entries: Shape.arrayOf(Shape.objectOf({
+      relPath: Shape.isString,
+      content: Shape.nullable(Shape.isString),
+      encoding: Shape.optional(Shape.literal('utf8', 'base64')),
+      skipped: Shape.optional(Shape.isBoolean),
+      skipReason: Shape.optional(Shape.isString),
+    })),
+  });
+
+  public static isSnapshot(value: unknown): value is FileSnapshot {
+    return SnapshotFileIo.snapshotShape(value);
+  }
   /** 单快照文件读取上界（写侧预算 256 MiB/会话，读侧同口径 fail-closed）。 */
   private static readonly MAX_SNAPSHOT_BYTES = 256 * 1024 * 1024;
 
@@ -22,7 +37,9 @@ export class SnapshotFileIo {
       );
     }
     const raw = await readFile(path, 'utf8');
-    return JSON.parse(raw) as FileSnapshot;
+    const snapshot: unknown = JSON.parse(raw);
+    if (!SnapshotFileIo.isSnapshot(snapshot)) throw new Error('无效的工作区文件快照');
+    return snapshot;
   }
 
   /** 将快照写入磁盘 JSON。 */

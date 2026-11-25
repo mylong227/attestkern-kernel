@@ -8,7 +8,6 @@
  * `ResolvedConfig.calibratedApproval` 下发给执行层。
  */
 import type { ToolCall } from '../tool/tool.ts';
-import type { ConformalEvidenceSource } from './conformalEvidence.ts';
 
 export interface CalibrationFeed {
   /**
@@ -19,9 +18,4 @@ export interface CalibrationFeed {
    */
   observeCall(call: ToolCall, adverse: 0 | 1): void;
 }
-
-/**
- * 校准自主性组合端口（M45 观测 + M47 证据）：组合根只暴露一个对象，
- * 执行层按需消费；未启用时整体 undefined，两个能力同时缺席。
- */
-export interface CalibratedAutonomyPort extends CalibrationFeed, ConformalEvidenceSource {}
+export type { CalibratedAutonomyPort } from "./calibrationFeed/calibratedAutonomyPort.ts";

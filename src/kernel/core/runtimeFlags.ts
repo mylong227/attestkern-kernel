@@ -1,9 +1,9 @@
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
 import {
-  EnforcementModeResolver,
-  type EnforcementMode,
+EnforcementModeResolver,
+type EnforcementMode,
 } from '../security/enforcementModeResolver.ts';
 import { log } from '../util/logger.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -17,16 +17,13 @@ const HOUR_MS = 60 * 60 * 1000;
 export class RuntimeFlags {
   private constructor(private readonly env: NodeJS.ProcessEnv) {}
 
-  /** 进程环境快照引用（唯一读取点）。 */
-  private static readonly PROCESS_ENV: NodeJS.ProcessEnv = KernelEnv.current();
-
   /**
    * 从进程环境构造（测试可注入独立环境表）。
    * @param env 环境变量源。
    * @returns 标志解析器。
    */
-  public static fromProcess(env: NodeJS.ProcessEnv = RuntimeFlags.PROCESS_ENV): RuntimeFlags {
-    return new RuntimeFlags(env);
+  public static fromProcess(env: NodeJS.ProcessEnv = KernelEnv.current()): RuntimeFlags {
+    return new RuntimeFlags(Object.freeze({ ...env }));
   }
 
   /** 长期记忆只注入可信事实（`OMNI_MEMORY_TRUSTED_ONLY=1`）。 */
@@ -157,7 +154,7 @@ export class RuntimeFlags {
     name: string,
     fallback: number,
     min = 1,
-    env: NodeJS.ProcessEnv = RuntimeFlags.PROCESS_ENV,
+    env: NodeJS.ProcessEnv = KernelEnv.current(),
   ): number {
     const raw = env[name];
     if (raw === undefined || raw.trim() === '') return fallback;

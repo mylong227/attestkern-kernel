@@ -14,41 +14,16 @@
  */
 
 import { spawn } from 'node:child_process';
-import { closeSync, fstatSync, mkdirSync, openSync, readSync } from 'node:fs';
+import { closeSync,fstatSync,mkdirSync,openSync,readSync } from 'node:fs';
 import { join } from 'node:path';
+import { log } from '../../../util/logger.ts';
+import type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";
+import { ProcessTreeKiller } from './processTreeKiller.ts';
 import { ShellInvocation } from './shellInvocation.ts';
 import { ShellProcessRunner } from './shellProcessRunner.ts';
-import { ProcessTreeKiller } from './processTreeKiller.ts';
-import { log } from '../../../util/logger.ts';
+export type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";
 
-/** 单个后台作业的可观测状态。 */
-export interface BackgroundJob {
-  /** 作业 id（短、稳定、可读，如 `bg-1`）。 */
-  readonly id: string;
-  /** 子进程 pid（spawn 失败时为 `undefined`）。 */
-  readonly pid: number | undefined;
-  /** 原始命令文本。 */
-  readonly command: string;
-  /** 输出日志文件绝对路径（stdout + stderr 合流）。 */
-  readonly logFile: string;
-  /** 启动时刻（毫秒时间戳）。 */
-  readonly startedAt: number;
-  /** 状态：运行中 / 已退出 / 已被 kill。 */
-  readonly status: 'running' | 'exited' | 'killed';
-  /** 退出码（未知时为 `null`）。 */
-  readonly exitCode: number | null;
-}
-
-/** 内部可变记录（对外只暴露不可变的 {@link BackgroundJob} 快照）。 */
-interface MutableJob {
-  readonly id: string;
-  readonly pid: number | undefined;
-  readonly command: string;
-  readonly logFile: string;
-  readonly startedAt: number;
-  status: 'running' | 'exited' | 'killed';
-  exitCode: number | null;
-}
+import type { MutableJob } from "./backgroundJobRegistry/mutableJob.ts";
 
 /**
  * 后台作业注册表（进程内）。

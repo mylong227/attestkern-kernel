@@ -1,26 +1,9 @@
-/**
- * token 估算校准器（CTX-02，2026-10-20）。
- *
- * 不引真 tokenizer（会破坏“运行时极简”），而是把**已观测的估算值 vs 端点实际值**收进来，
- * 产出 median/p90 误差与建议系数。调用方可用它决定是否收紧压缩阈值。
- */
-export interface CalibrationSample {
-  /** 本地估算 token。 */
-  readonly estimated: number;
-  /** 端点实际 token。 */
-  readonly actual: number;
-}
 
-/** 校准报告。 */
-export interface CalibrationReport {
-  readonly samples: number;
-  /** 相对误差中位数（`|est-actual|/actual`）。 */
-  readonly medianErrorPct: number;
-  /** 相对误差 p90。 */
-  readonly p90ErrorPct: number;
-  /** 建议系数（actual/estimated 的中位数；样本不足时为 1）。 */
-  readonly factor: number;
-}
+import type { CalibrationSample } from "./tokenEstimatorCalibrator/calibrationSample.ts";
+export type { CalibrationReport } from "./tokenEstimatorCalibrator/calibrationReport.ts";
+export type { CalibrationSample } from "./tokenEstimatorCalibrator/calibrationSample.ts";
+
+import type { CalibrationReport } from "./tokenEstimatorCalibrator/calibrationReport.ts";
 
 /** token 估算校准器（有界样本，避免长进程无界增长）。 */
 export class TokenEstimatorCalibrator {

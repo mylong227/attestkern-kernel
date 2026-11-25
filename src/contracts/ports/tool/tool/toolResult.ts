@@ -1,4 +1,5 @@
 import type { FileAttachment } from '../../model/model.ts';
+import type { ToolErrorCode } from "./toolResult/toolErrorCode.ts";
 
 /** 工具执行结果。 */
 export interface ToolResult {
@@ -41,6 +42,4 @@ export const TOOL_ERROR_CODES = [
   'timeout',
   'execution-error',
 ] as const;
-
-/** 工具失败的机读分类（`ok:false` 时使用；由值表推导）。 */
-export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number];
+export type { ToolErrorCode } from "./toolResult/toolErrorCode.ts";

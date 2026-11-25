@@ -18,53 +18,29 @@
  *
  * 能力分级由 {@link PtyCapability} 单点负责，本类只做「校验 → 裁决 → 分级 → 执行 → 如实回传」。
  */
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
+import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { log } from '../../../util/logger.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
+import type { PtyProbe,PtyReport } from './ptyCapability.ts';
+import { PtyCapability } from './ptyCapability.ts';
 import { ShellChildEnv } from './shellChildEnv.ts';
 import { ShellCommandPolicy } from './shellCommandPolicy.ts';
-import { PtyCapability } from './ptyCapability.ts';
-import type { PtyProbe, PtyReport } from './ptyCapability.ts';
-import { ShellInteractiveExecutor } from './shellInteractiveExecutor.ts';
 import type { InteractiveRunOutcome } from './shellInteractiveExecutor.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ShellInteractiveExecutor } from './shellInteractiveExecutor.ts';
+import type { ShellInteractiveToolOptions } from "./shellInteractiveTool/shellInteractiveToolOptions.ts";
 import {
-  SHELL_INTERACTIVE_DEFAULT_TIMEOUT_MS,
-  SHELL_INTERACTIVE_MAX_TIMEOUT_MS,
-  SHELL_MIN_TIMEOUT_MS,
+SHELL_INTERACTIVE_DEFAULT_TIMEOUT_MS,
+SHELL_INTERACTIVE_MAX_TIMEOUT_MS,
+SHELL_MIN_TIMEOUT_MS,
 } from './shellTimeouts.ts';
-
-/** `shell_interactive` 工具选项。 */
-export interface ShellInteractiveToolOptions {
-  /** 单条命令默认超时（毫秒），默认 600_000（10 分钟）。 */
-  readonly timeoutMs?: number;
-  /** 单条命令超时上限（毫秒），默认 3_600_000（1 小时）；调用方按次申请值会被钳制到 `[MIN, max]`。 */
-  readonly maxTimeoutMs?: number;
-  /** 命令文本长度上限（字符），默认 8192。 */
-  readonly maxCommandLength?: number;
-  /** 命令裁决器（纵深防御，可选）：返回错误说明即拒绝执行。 */
-  readonly guard?: (command: string, context: ToolContext) => string | undefined;
-  /** 工具层命令策略（默认 audit：解析并记录、不阻断）。 */
-  readonly policy?: ShellCommandPolicy;
-  /** PTY 探测输入（可选；测试注入以脱离真终端）。 */
-  readonly probe?: PtyProbe | undefined;
-  /** 执行器（缺省真 spawn + `stdio: 'inherit'`；测试可注入假实现）。 */
-  readonly executor?: Pick<ShellInteractiveExecutor, 'run'>;
-  /**
-   * OS 沙箱命令包装（可选）：与 {@link ShellTool} 同一注入面。
-   *
-   * 为什么必须有（2026-11-08 收口）：交互式这条支路原先**只有策略裁决、没有命令包装**——
-   * 选了 bwrap/seatbelt 的用户用 `shell_interactive` 执行命令时，命令仍在宿主上裸跑。
-   * 包装在策略与裁决之后应用（先按原始命令裁决，再把裁决通过的文本包进沙箱）。
-   */
-  readonly commandWrapper?: ((command: string, cwd: string) => string) | undefined;
-}
+export type { ShellInteractiveToolOptions } from "./shellInteractiveTool/shellInteractiveToolOptions.ts";
 
 /**
  * 交互式 shell 工具：TTY 环境下以 `stdio: 'inherit'` 直通真终端。

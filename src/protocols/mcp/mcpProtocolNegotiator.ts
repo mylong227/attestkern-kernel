@@ -1,8 +1,7 @@
+import { ENV,KernelEnv } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
-import { ENV, KernelEnv } from '../../kernel/protocolsSupport.ts';
-
-/** 协商结果：显式 legacy / 显式 stateless-v2 / 默认自动探测。 */
-export type McpProtocolChoice = 'legacy' | 'stateless-v2' | 'auto';
+import type { McpProtocolChoice } from "./mcpProtocolNegotiator/mcpProtocolChoice.ts";
+export type { McpProtocolChoice } from "./mcpProtocolNegotiator/mcpProtocolChoice.ts";
 
 /**
  * MCP 协议选择器（INT-01，2026-10-20；2026-10-21 默认改为 auto）。

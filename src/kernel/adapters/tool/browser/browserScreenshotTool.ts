@@ -19,87 +19,43 @@
  * 本工具**写文件**（PNG 落盘），故归 `file_write`：进 `MUTATING_TOOLS`、
  * **不**进 `planApproval` 只读白名单——plan 模式下应当被拦，这与其他写类工具一致。
  */
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import { mkdir,writeFile } from 'node:fs/promises';
+import { dirname,isAbsolute,relative,resolve } from 'node:path';
 import type { FileAttachment } from '../../../../contracts/ports/model/model.ts';
-/** 截图缩放端口（内联最小定义：媒体栈删除后由嵌入方按需注入，缺省不缩放）。 */
-interface ImageResizerPort {
-  resize(request: {
-    readonly bytes: Uint8Array;
-    readonly mediaType: string;
-    readonly maxDimension: number;
-    readonly maxBytes: number;
-    readonly preferFormat: 'jpeg' | 'png';
-  }): Promise<
-    | {
-        readonly resized: boolean;
-        readonly mediaType: string;
-        readonly bytes: Uint8Array;
-        readonly width: number;
-        readonly height: number;
-      }
-    | undefined
-  >;
-}
-import type { ScreenshotRequest, ScreenshotResult } from '../../browser/browserSession.ts';
-import { BrowserSession } from '../../browser/browserSession.ts';
-import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession.ts';
-import { log } from '../../../util/logger.ts';
-import { runtimeLimits } from '../../../util/runtimeLimits.ts';
+import type {
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolResult,
+} from '../../../../contracts/ports/tool/tool.ts';
+import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { ErrorMessage } from '../../../util/errorMessage.ts';
+import type { ImageResizerPort } from "./browserScreenshotTool/imageResizerPort.ts";
+
 import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
-import { BrowserAvailability } from '../../browser/browserAvailability.ts';
-import type {
-  BrowserAvailabilityInput,
-  BrowserAvailabilityReport,
-} from '../../browser/browserAvailability.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
-import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { ENV,KernelEnv } from '../../../config/kernelEnv.ts';
+import { log } from '../../../util/logger.ts';
+import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelEnv, ENV } from '../../../config/kernelEnv.ts';
+import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
+import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import type {
+BrowserAvailabilityInput,
+BrowserAvailabilityReport,
+} from '../../browser/browserAvailability.ts';
+import { BrowserAvailability } from '../../browser/browserAvailability.ts';
+import type { ScreenshotRequest,ScreenshotResult } from '../../browser/browserSession.ts';
+import { BrowserSession } from '../../browser/browserSession.ts';
+import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession.ts';
+import type { ScreenshotSession } from "./browserScreenshotTool/screenshotSession.ts";
+export type { BrowserScreenshotToolOptions } from "./browserScreenshotTool/browserScreenshotToolOptions.ts";
+export type { ScreenshotSession } from "./browserScreenshotTool/screenshotSession.ts";
+export type { ScreenshotSessionFactory } from "./browserScreenshotTool/screenshotSessionFactory.ts";
 
-/** 会话接缝：只暴露本工具要用的两个方法，便于测试注入假实现（不真起浏览器）。 */
-export interface ScreenshotSession {
-  /**
-   * 打开页面并截图。
-   *
-   * @param request 截图请求。
-   * @returns 截图结果。
-   */
-  screenshot(request: ScreenshotRequest): Promise<ScreenshotResult>;
+import type { ScreenshotSessionFactory } from "./browserScreenshotTool/screenshotSessionFactory.ts";
 
-  /**
-   * 关闭会话。
-   *
-   * @returns 关闭完成。
-   */
-  close(): Promise<void>;
-}
-
-/** 会话工厂（每次工具实例只建一次）。 */
-export type ScreenshotSessionFactory = () => ScreenshotSession;
-
-/** 截图工具构造选项（2026-11-07 审计 P0：新增 ssrf 注入点）。 */
-export interface BrowserScreenshotToolOptions {
-  /** 会话工厂（缺省按引擎选择真实会话；测试注入假实现）。 */
-  readonly factory?: ScreenshotSessionFactory | undefined;
-  /** CDP 回退工厂（Playwright 主会话失败后的显式降级；缺省构造真实 CDP 会话）。 */
-  readonly cdpSessionFactory?: ScreenshotSessionFactory | undefined;
-  /** 图片缩放端口（缺省不缩放，交付原始 PNG）。 */
-  readonly resizer?: ImageResizerPort | undefined;
-  /** 浏览器限额（`limits.browser`；缺省取数据默认值）。 */
-  readonly limits?: BrowserLimits | undefined;
-  /** SSRF 策略（导航守卫注入点；缺省按 env + 内置默认档）。 */
-  readonly ssrf?: SsrfOptions | undefined;
-}
+import type { BrowserScreenshotToolOptions } from "./browserScreenshotTool/browserScreenshotToolOptions.ts";
 
 /**
  * 网页截图工具：打开 URL、截图、落盘、并把图片作为附件交给模型。

@@ -1,8 +1,6 @@
 import { createRequire } from 'node:module';
 import type { SkillEntry } from './skill.ts';
-
-/** 可选 YAML 解析器的最小结构（避免把可选依赖的类型带进构建硬依赖）。 */
-type YamlParse = (input: string) => unknown;
+import type { YamlParse } from "./skillMdCodec/yamlParse.ts";
 
 /**
  * `SKILL.md` 编解码（INT-04，2026-10-20）。

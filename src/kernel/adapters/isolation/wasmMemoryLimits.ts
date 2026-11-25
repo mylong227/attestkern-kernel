@@ -25,19 +25,11 @@ export const WASM_PAGE_BYTES = 65_536;
 
 /** 内存段 id。 */
 const MEMORY_SECTION_ID = 5;
+import type { WasmMemoryDecl } from "./wasmMemoryLimits/wasmMemoryDecl.ts";
+export type { WasmMemoryDecl } from "./wasmMemoryLimits/wasmMemoryDecl.ts";
+export type { WasmMemoryScan } from "./wasmMemoryLimits/wasmMemoryScan.ts";
 
-/** 单条内存的内存声明。 */
-export interface WasmMemoryDecl {
-  /** 初始页数（`min`）。 */
-  readonly minPages: number;
-  /** 最大页数（`max`）；**未声明上限时为 `undefined`** —— 调用方必须按"不可信"处理。 */
-  readonly maxPages: number | undefined;
-}
-
-/** 解析结论。 */
-export type WasmMemoryScan =
-  | { readonly ok: true; readonly memories: readonly WasmMemoryDecl[] }
-  | { readonly ok: false; readonly reason: string };
+import type { WasmMemoryScan } from "./wasmMemoryLimits/wasmMemoryScan.ts";
 
 /** wasm 内存声明解析器（纯静态、无状态）。 */
 export class WasmMemoryLimits {

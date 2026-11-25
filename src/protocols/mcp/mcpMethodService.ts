@@ -8,26 +8,19 @@
  * 行为契约（拆分前不变）：未知方法 → `-32601`；缺参数 → `-32602`；工具调用先过 MRTR
  * live handler，再过门禁，最后才执行；`tools/list` 保持名字升序的确定性排序。
  */
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
-import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
-import type { McpCapabilities, McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
+import type { McpCapabilities,McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
+import type { McpTaskRecord } from '../../contracts/ports/mcp/mcpTaskPort.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
 import { Id } from '../../kernel/protocolsSupport.ts';
 import { McpCachePolicy } from './mcpCachePolicy.ts';
 import { McpError } from './mcpError.ts';
 import { McpInputRequiredService } from './mcpInputRequiredService.ts';
-import { McpProtocol, mcpProtocol } from './mcpProtocol.ts';
+import type { McpRequestHandler } from "./mcpMethodService/mcpRequestHandler.ts";
+import { McpProtocol,mcpProtocol } from './mcpProtocol.ts';
 import type { ParsedMcpRequestContext } from './mcpRequestContext.ts';
-import { mcpToolMapper } from './mcpToolMapper.ts';
 import { McpSkillService } from './mcpSkillService.ts';
-
-/** 请求处理器签名。 */
-type McpRequestHandler = (
-  params: Record<string, unknown>,
-  context: ParsedMcpRequestContext,
-) => Promise<unknown>;
-
-
+import { mcpToolMapper } from './mcpToolMapper.ts';
 
 /**
  * 方法表与业务处理器。
@@ -306,7 +299,6 @@ export class McpMethodService {
     const text = await backend.get(name, McpMethodService.argumentsOf(params));
     return { description: name, messages: [{ role: 'user', content: { type: 'text', text } }] };
   }
-
 
   /**
    * 异步工具 → 创建任务（先过门禁；任务执行由宿主端口负责）。

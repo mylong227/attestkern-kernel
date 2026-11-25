@@ -1,15 +1,16 @@
 import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  statSync,
-  unlinkSync,
-  writeSync,
+closeSync,
+existsSync,
+mkdirSync,
+openSync,
+readFileSync,
+statSync,
+unlinkSync,
+writeSync,
 } from 'node:fs';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
+import type { WorkflowRunLockInfo } from "./workflowRunLock/workflowRunLockInfo.ts";
 import { WorkflowSpecError } from './workflowSpecError.ts';
 
 /** 运行目录（与运行日志同目录，锁文件与 `<runId>.jsonl` 并排）。 */
@@ -23,18 +24,7 @@ const RUN_DIR = '.omniharness/graph-runs';
  * 这一无法用 PID 判活的场景，避免死锁永久化。
  */
 const STALE_LOCK_MS = 6 * 60 * 60 * 1000;
-
-/** 锁文件内容（自描述，便于人排查「谁占着」）。 */
-export interface WorkflowRunLockInfo {
-  /** 持锁进程 id。 */
-  readonly pid: number;
-  /** 持锁主机名（跨主机时 PID 探测无效，只能靠年龄判定）。 */
-  readonly host: string;
-  /** 加锁时刻（ISO）。 */
-  readonly at: string;
-  /** 被锁的运行 id。 */
-  readonly runId: string;
-}
+export type { WorkflowRunLockInfo } from "./workflowRunLock/workflowRunLockInfo.ts";
 
 /**
  * @beta

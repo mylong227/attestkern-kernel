@@ -8,52 +8,18 @@
  * - 不碰 fresher than threshold（可能是另一个正在运行的进程）；
  * - 符号链接一律跳过（避免 rmSync 跟随到工作区外）。
  */
-import { lstatSync, readdirSync, rmSync, unlinkSync } from 'node:fs';
+import { lstatSync,readdirSync,rmSync,unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
+import type { TmpEntry } from "./tmpSweep/tmpEntry.ts";
+export type { TmpEntry } from "./tmpSweep/tmpEntry.ts";
+export type { TmpSweepOptions } from "./tmpSweep/tmpSweepOptions.ts";
+export type { TmpSweepReport } from "./tmpSweep/tmpSweepReport.ts";
 
-/** 一条候选条目。 */
-export interface TmpEntry {
-  /** 条目名。 */
-  readonly name: string;
-  /** 绝对路径。 */
-  readonly path: string;
-  /** 修改时间（毫秒）。 */
-  readonly mtimeMs: number;
-  /** 是否目录。 */
-  readonly directory: boolean;
-}
+import type { TmpSweepOptions } from "./tmpSweep/tmpSweepOptions.ts";
 
-/** 清扫选项。 */
-export interface TmpSweepOptions {
-  /** 临时根目录（缺省 os.tmpdir）。 */
-  readonly tmpDir?: string | undefined;
-  /** 年龄阈值（毫秒；缺省 24h）。 */
-  readonly olderThanMs?: number | undefined;
-  /** 只报告不删除。 */
-  readonly dryRun?: boolean | undefined;
-  /** 受控时钟（测试）。 */
-  readonly now?: number | undefined;
-  /** 允许的前缀（测试可覆盖）。 */
-  readonly prefixes?: readonly string[] | undefined;
-}
-
-/** 清扫报告。 */
-export interface TmpSweepReport {
-  /** 扫描到的条目数。 */
-  readonly scanned: number;
-  /** 命中前缀且超龄的条目（将被/已被删除）。 */
-  readonly matched: readonly string[];
-  /** 实际删除数。 */
-  readonly removed: number;
-  /** 跳过（符号链接/删除失败）。 */
-  readonly skipped: readonly string[];
-  /** 是否 dry-run。 */
-  readonly dryRun: boolean;
-  /** 错误（不吞：调用方决定打印/上报）。 */
-  readonly errors: readonly string[];
-}
+import type { TmpSweepReport } from "./tmpSweep/tmpSweepReport.ts";
 
 /**
  * 临时目录清扫器（纯逻辑 + 受限 IO）。

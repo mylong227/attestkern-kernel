@@ -1,69 +1,12 @@
 import type { AgentPort } from '../../contracts/ports/runtime/agent.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
-import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
-import type { AcpAuthIdentity } from './acpProtocol.ts';
+import type { AcpRunResult } from "./agentAcpSession/acpRunResult.ts";
+export type { AcpRunResult } from "./agentAcpSession/acpRunResult.ts";
+export type { AcpSessionFactory } from "./agentAcpSession/acpSessionFactory.ts";
+export type { AcpSessionOptions } from "./agentAcpSession/acpSessionOptions.ts";
+export type { AcpSessionRuntime } from "./agentAcpSession/acpSessionRuntime.ts";
 
-/** 一轮 prompt 的产出（供 ACP 服务端映射 stopReason）。 */
-export interface AcpRunResult {
-  /** 最终答复文本（模型未产出正文时为 undefined）。 */
-  readonly finalText?: string | undefined;
-  /** 实际执行步数。 */
-  readonly steps: number;
-  /** 是否被取消（取消令牌导致回合中止）。 */
-  readonly aborted: boolean;
-  /** 是否因步数/token 上限被截断。 */
-  readonly truncated: boolean;
-}
-
-/** 会话运行时的最小契约（服务端只依赖它，测试可注入替身）。 */
-export interface AcpSessionRuntime {
-  /**
-   * 跑一轮用户提示。
-   * @param prompt 用户文本（内容块中的文本已由服务端拼接）。
-   * @returns 本轮结果。
-   */
-  run(prompt: string): Promise<AcpRunResult>;
-  /**
-   * 读取会话历史（session/load 回放用）。
-   * @returns 会话事件（按时间顺序）。
-   */
-  load(): Promise<readonly SessionEvent[]>;
-  /** 取消正在进行的回合（session/cancel）。 */
-  cancel(): void;
-  /**
-   * 可选：释放实现侧资源（session/close 在 cancel 之后调用）。
-   *
-   * 无资源可释放的实现可以不提供；服务端无论如何都会清空 mapper 并把会话移出活跃表。
-   */
-  dispose?(): void;
-}
-
-/** 创建会话运行时所需的外部依赖。 */
-export interface AcpSessionOptions {
-  /** ACP 会话 id（同时作为 Agent 会话 id，保持事件流归属一致）。 */
-  readonly sessionId: string;
-  /** 工作目录（Client 传入的绝对路径）。 */
-  readonly cwd: string;
-  /** 事件出口（服务端据此发 session/update）。 */
-  readonly events: EventPort;
-  /** 审批端口（服务端据此发 session/request_permission）。 */
-  readonly approvals: ApprovalPort;
-  /**
-   * 提问回答端口（可选，2026-11-01）：服务端把 `ask_user` 的单选题映射为
-   * request_permission 的 `AcpQuestionUplink` 视图。实现方应把它装配进运行时
-   * （`userResponder`），否则提问退化为无人值守占位答案。
-   */
-  readonly userResponder?: UserResponder | undefined;
-  /** Client 声明的能力（透传，供实现方按需降级）。 */
-  readonly clientCapabilities?: Readonly<Record<string, unknown>>;
-  /** 认证成功后的身份（未认证 / 未启用认证时缺省）。 */
-  readonly identity?: AcpAuthIdentity | undefined;
-}
-
-/** 会话运行时工厂（CLI 装配真实 Agent，测试注入替身）。 */
-export type AcpSessionFactory = (options: AcpSessionOptions) => Promise<AcpSessionRuntime>;
+import type { AcpSessionRuntime } from "./agentAcpSession/acpSessionRuntime.ts";
 
 /**
  * 基于现有 Agent 运行时的 ACP 会话：首轮 `runTask(sessionId)`，后续 `resume(sessionId)`。

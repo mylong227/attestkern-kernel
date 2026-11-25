@@ -21,66 +21,21 @@
  * `{ kind:'entry-missing', entry }`。值一律转字符串（`i64` 是 bigint，结构化克隆到主线程后仍可用，
  * 但字符串更省事且不影响判据口径：本档证的是"跑没跑成"，不是"值是什么类型"）。
  */
-import { parentPort, workerData } from 'node:worker_threads';
+import { parentPort,workerData } from 'node:worker_threads';
+import type { WasmModuleFace } from "./builtinWasmWorker/wasmModuleFace.ts";
 
-/**
- * 最小 `WebAssembly` 类型面（只声明本文件用到的三件事）。
- *
- * 为什么不直接依赖 DOM lib：主 tsconfig 的 `lib` 只有 `ES2024`（`@types/node` 也不声明 `WebAssembly`），
- * 为一个 worker 给整个 Node 项目引入 DOM 全局会**扩大所有文件的可用全局**（如 `document`、`window`）
- * ——那与本仓"类型面即约束"的一贯口径相反。故就地声明用到的那部分，范围最小、意图明确。
- */
-interface WasmModuleFace {
-  /** 模块 import 列表（用于"默认拒绝全部 import"的判定）。 */
-  readonly imports?: never;
-}
+import type { WasmMemoryFace } from "./builtinWasmWorker/wasmMemoryFace.ts";
 
-/** `WebAssembly.Module`（只用到静态 `imports`）。 */
-interface WasmModuleCtor {
-  imports(module: object): readonly { readonly module: string; readonly name: string }[];
-}
-
-/** wasm 线性内存（只用到 `buffer`）。 */
-interface WasmMemoryFace {
-  readonly buffer: ArrayBuffer;
-}
-
-/** `WebAssembly` 全局的最小面。 */
-interface WasmApi {
-  /** `WebAssembly.Memory`（用于 `instanceof` 判定与类型标注）。 */
-  readonly Memory: new (descriptor: { readonly initial: number }) => WasmMemoryFace;
-  readonly Module: WasmModuleCtor;
-  compile(bytes: Uint8Array): Promise<object>;
-  instantiate(
-    module: object,
-    imports: Record<string, never>,
-  ): Promise<{ readonly exports: Record<string, unknown> }>;
-}
+import type { BuiltinWasmWorkerData } from "./builtinWasmWorker/builtinWasmWorkerData.ts";
+import type { WasmApi } from "./builtinWasmWorker/wasmApi.ts";
 
 /** 取 `WebAssembly` 全局（缺失即抛——本档在无该全局的环境下不可用，属环境缺陷而非静默降级）。 */
 const wasm = (globalThis as unknown as { readonly WebAssembly?: WasmApi }).WebAssembly;
 void (undefined as unknown as WasmModuleFace);
+export type { BuiltinWasmWorkerData } from "./builtinWasmWorker/builtinWasmWorkerData.ts";
+export type { BuiltinWasmWorkerMessage } from "./builtinWasmWorker/builtinWasmWorkerMessage.ts";
 
-/** worker 入参（由 `builtinWasmRunner` 通过 `workerData` 传入）。 */
-export interface BuiltinWasmWorkerData {
-  /** 模块字节（base64；`Uint8Array` 不便于 `workerData` 往返，故编码传递）。 */
-  readonly bytesBase64: string;
-  /** 要调用的导出名（缺省挑第一个函数导出；C-ABI 模式下缺省 `process`）。 */
-  readonly entry?: string | undefined;
-  /**
-   * 字符串入参（给出即走 **C-ABI 宿主协议**：`omni_alloc` → 写内存 → 入口(ptr,len) → 读回 → `omni_dealloc`）。
-   */
-  readonly input?: string | undefined;
-  /** 返回值上限（字节；宿主下传，**读回之前**判定——先分配再检查等于已经吃掉了内存）。 */
-  readonly maxOutputBytes?: number | undefined;
-}
-
-/** worker 回传消息。 */
-export type BuiltinWasmWorkerMessage =
-  | { readonly kind: 'ok'; readonly value: string | null }
-  | { readonly kind: 'trap'; readonly reason: string }
-  | { readonly kind: 'imports-denied'; readonly imports: readonly string[] }
-  | { readonly kind: 'entry-missing'; readonly entry: string };
+import type { BuiltinWasmWorkerMessage } from "./builtinWasmWorker/builtinWasmWorkerMessage.ts";
 
 /** wasm 执行 worker 主体。 */
 export class BuiltinWasmWorker {

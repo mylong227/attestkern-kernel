@@ -9,19 +9,13 @@
  * 传输经 `SdkSocket` 端口注入（WebSocket / 内存管道 / 测试假 socket 同权）。
  */
 import type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
-import { jsonRpc, type RpcMessage, type RpcResponse } from './jsonRpc.ts';
 import { PendingRequests } from '../util/concurrency/pendingRequests.ts';
 import { log } from '../util/logger.ts';
+import { jsonRpc,type RpcMessage,type RpcResponse } from './jsonRpc.ts';
+import type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
+export type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
 
-/** SDK 客户端选项。 */
-export interface SdkClientOptions {
-  readonly socket: SdkSocket;
-  /** 请求超时（毫秒，默认 30000）。 */
-  readonly timeoutMs?: number;
-}
-
-/** 通知处理器集合。 */
-type EventHandler = (params: Record<string, unknown>) => void;
+import type { EventHandler } from "./sdkClient/eventHandler.ts";
 
 /** SDK 客户端：请求-响应 + 服务端通知订阅（生成的 SDK 直接接这两个能力）。 */
 export class SdkClient {

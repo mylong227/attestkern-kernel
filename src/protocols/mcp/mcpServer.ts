@@ -1,36 +1,19 @@
-import type { McpCacheableResult, McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
+import type { McpCacheableResult,McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpServerOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
-import { jsonRpc, log } from '../../kernel/protocolsSupport.ts';
-import type { RpcMessage, RpcNotification, RpcRequest, RpcResponse } from '../../kernel/protocolsSupport.ts';
+import type { RpcMessage,RpcNotification,RpcRequest,RpcResponse } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc,log } from '../../kernel/protocolsSupport.ts';
 import { McpCachePolicy } from './mcpCachePolicy.ts';
 import { McpError } from './mcpError.ts';
 import { McpMethodService } from './mcpMethodService.ts';
 import { McpProtocol } from './mcpProtocol.ts';
-import { McpRequestContext, type ParsedMcpRequestContext } from './mcpRequestContext.ts';
+import { McpRequestContext,type ParsedMcpRequestContext } from './mcpRequestContext.ts';
 import { McpSecretGuard } from './mcpSecretGuard.ts';
-import { McpSubscriptionService } from './mcpSubscriptionService.ts';
+import type { McpErrorPayload } from "./mcpServer/mcpErrorPayload.ts";
 import type { McpSubscriptionEvent } from './mcpSubscriptionHub.ts';
+import { McpSubscriptionService } from './mcpSubscriptionService.ts';
 import { McpTraceContext } from './mcpTraceContext.ts';
 
-/** 错误响应载荷。 */
-interface McpErrorPayload {
-  /** JSON-RPC 错误码。 */
-  readonly code: number;
-  /** 脱敏后的错误消息。 */
-  readonly message: string;
-  /** 结构化附加信息。 */
-  readonly data?: unknown;
-}
-
-/** 结果装饰依赖（缓存策略 / 服务端信息 / trace 传播开关）。 */
-interface McpDecorationDeps {
-  /** 可缓存结果策略。 */
-  readonly cache: McpCachePolicy;
-  /** 对外上报的服务端信息。 */
-  readonly serverInfo: McpServerInfo;
-  /** 是否回传 trace 上下文。 */
-  readonly tracePropagation: boolean;
-}
+import type { McpDecorationDeps } from "./mcpServer/mcpDecorationDeps.ts";
 
 /**
  * @beta
@@ -303,4 +286,4 @@ export class McpServer {
 
 // `McpServerOptions` / `ResourcePort` / `PromptPort` 的契约已外迁至 `ports/mcp/mcpServerOptions.ts`，
 // 此处仅再导出以维持既有公共 API 面（`index.ts`、`mcpServeRunner.ts`、`mcp.test.ts` 等调用点零改动）。
-export type { McpServerOptions, ResourcePort, PromptPort } from '../../contracts/ports/mcp/mcpServerOptions.ts';
+export type { McpServerOptions,PromptPort,ResourcePort } from '../../contracts/ports/mcp/mcpServerOptions.ts';

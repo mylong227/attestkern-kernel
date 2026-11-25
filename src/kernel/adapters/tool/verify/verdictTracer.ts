@@ -6,24 +6,12 @@
  * fail-open 取向：预判引擎不可用 / 抛错、trace 落盘失败，一律静默跳过，绝不阻断主流程
  * （与护栏 fail-closed 取向不同——这里是质量信号、非安全边界）。
  */
-import type { ToolCall, ToolContext } from '../../../../contracts/ports/tool/tool.ts';
-import type { DecisionEngine, DecisionResponse } from '../../../../contracts/ports/decision/decisionEngine.ts';
+import type { DecisionEngine,DecisionResponse } from '../../../../contracts/ports/decision/decisionEngine.ts';
 import type { DecisionTracePort } from '../../../../contracts/ports/decision/decisionTrace.ts';
+import type { ToolCall,ToolContext } from '../../../../contracts/ports/tool/tool.ts';
+import type { VerdictTracerWiring } from "./verdictTracer/verdictTracerWiring.ts";
 import type { VerdictObserver } from './verdictTypes.ts';
-
-/** verdict 采集装配项（全部由组合根经自验证装饰器透传）。 */
-export interface VerdictTracerWiring {
-  /** 决策引擎（Laya）：跑测试前做一次 noul 预判。undefined 表示不接。 */
-  readonly predictor?: DecisionEngine | undefined;
-  /** verdict 观测回调（shadow 档记录一致性，不阻断主流程）。 */
-  readonly observer?: VerdictObserver | undefined;
-  /** 决策引擎生效模式：shadow（仅观测）/ enforce（回灌预判）。undefined 表示不接 verdict。 */
-  readonly mode?: 'shadow' | 'enforce' | undefined;
-  /** 决策 trace 落盘端口（配对样本）。undefined 表示不落盘。 */
-  readonly trace?: DecisionTracePort | undefined;
-  /** 可注入时钟（缺省 Date.now）。 */
-  readonly now: () => number;
-}
+export type { VerdictTracerWiring } from "./verdictTracer/verdictTracerWiring.ts";
 
 /**
  * verdict 观测 + trace 落盘：单职采集「System-1 预判 vs 真实测试结果」配对样本。

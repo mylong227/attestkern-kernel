@@ -1,17 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import type { WorkflowMemoryEntry, WorkflowMemoryPort } from '../../../contracts/ports/memory/workflowMemory.ts';
+import type { WorkflowMemoryEntry,WorkflowMemoryPort } from '../../../contracts/ports/memory/workflowMemory.ts';
 import { JsonlBoundedLog } from '../../util/jsonlBoundedLog.ts';
-
-/** 存储选项。 */
-export interface WorkflowMemoryStoreOptions {
-  /** 最多保留条数（默认 100）。 */
-  readonly maxEntries?: number;
-  /** 可注入时钟。 */
-  readonly now?: (() => Date) | undefined;
-  /** 可注入路径。 */
-  readonly path?: string | undefined;
-}
+import type { WorkflowMemoryStoreOptions } from "./workflowMemoryStore/workflowMemoryStoreOptions.ts";
+export type { WorkflowMemoryStoreOptions } from "./workflowMemoryStore/workflowMemoryStoreOptions.ts";
 
 /**
  * 文件版 workflow memory（工作区内 JSONL；有界；按任务词重叠召回）。

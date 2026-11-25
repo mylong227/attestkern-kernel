@@ -11,22 +11,14 @@
  * fail-soft 且**不静默**：网络错误记入 warn 日志、返回空数组——回执照常落账，
  * `anchors: []` 由复核判 `anchored:false`（绝不为凑数伪造锚）。
  */
-import { ErrorMessage } from '../../util/errorMessage.ts';
 import { randomBytes } from 'node:crypto';
-import type { AnchorPort } from '../../../contracts/ports/receipts/anchorPort.ts';
 import type { ReceiptAnchor } from '../../../contracts/ports/receipts/actionReceipt.ts';
-import { Rfc3161TokenParser } from './rfc3161TokenParser.ts';
+import type { AnchorPort } from '../../../contracts/ports/receipts/anchorPort.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
-
-/** RFC 3161 锚定选项。 */
-export interface Rfc3161AnchorOptions {
-  /** TSA 端点 URL（如内部 TSA）。未配置 ⇒ 锚定器恒返回空（如实）。 */
-  readonly tsaUrl?: string | undefined;
-  /** fetch 注入缝（测试注入假 TSA；缺省全局 fetch）。 */
-  readonly fetchImpl?: typeof fetch | undefined;
-  /** 请求超时毫秒（缺省 10_000）。 */
-  readonly timeoutMs?: number | undefined;
-}
+import type { Rfc3161AnchorOptions } from "./rfc3161Anchor/rfc3161AnchorOptions.ts";
+import { Rfc3161TokenParser } from './rfc3161TokenParser.ts';
+export type { Rfc3161AnchorOptions } from "./rfc3161Anchor/rfc3161AnchorOptions.ts";
 
 /** RFC 3161 TSA 锚定器（实例 = 绑定一个 TSA 端点；静态 = 最小 DER/TSQ 编码）。 */
 export class Rfc3161Anchor implements AnchorPort {

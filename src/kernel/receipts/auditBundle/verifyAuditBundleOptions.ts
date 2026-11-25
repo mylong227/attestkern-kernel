@@ -1,0 +1,16 @@
+import type { Rfc3161TrustInput } from "../anchors/rfc3161Verifier.ts";
+import type { TrustStore } from "../auditPack.ts";
+import type { AuditBundleExpectation } from "./auditBundleExpectation.ts";
+
+/** 复核选项。 */
+export interface VerifyAuditBundleOptions {
+  /** 信任根（kid → 公钥）；给出时整包/证书/回执的签名材料会被真正验签。 */
+  readonly trustStore?: TrustStore | undefined;
+  /** 可选**带外**承诺（2026-11-08 审计 P1）：来自复核方信任的通道，而非包内自洽值。 */
+  readonly expected?: AuditBundleExpectation | undefined;
+  /**
+   * RFC3161 锚定的信任输入（可选，2026-11-08 巡检 §5.3）：给出时包内回执的锚定令牌会被
+   * 真正验签（messageImprint + CMS 签名）；不给时锚定结论为 `ANCHOR_UNTRUSTED`（不谎称已验证）。
+   */
+  readonly anchorTrust?: Rfc3161TrustInput | undefined;
+}

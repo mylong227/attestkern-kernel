@@ -1,33 +1,14 @@
-/**
- * 轻量 OTLP/JSON metrics 导出器（OBS-01，2026-10-20）。
- *
- * 与 trace 导出器同一哲学：不引 `@opentelemetry/*`，直接构造规范子集，POST 到 Collector；
- * 无端点时由装配层决定不装。计数是**累计量**（cumulative sum），flush 时整包发送。
- */
 
-/** 指标属性值（只支持字符串/整数，够本仓用）。 */
-export type MetricAttributeValue = string | number;
+import type { MetricAttributeValue } from "./otlpMetricsExporter/metricAttributeValue.ts";
+export type { MetricAttributeValue } from "./otlpMetricsExporter/metricAttributeValue.ts";
+export type { OtlpMetricsExporterOptions } from "./otlpMetricsExporter/otlpMetricsExporterOptions.ts";
+export type { OtlpMetricsStats } from "./otlpMetricsExporter/otlpMetricsStats.ts";
 
-/** 指标点（内部累计表用）。 */
-interface CounterEntry {
-  readonly name: string;
-  readonly attributes: Readonly<Record<string, MetricAttributeValue>>;
-  value: number;
-}
+import type { CounterEntry } from "./otlpMetricsExporter/counterEntry.ts";
 
-/** 导出器选项。 */
-export interface OtlpMetricsExporterOptions {
-  readonly endpoint: string;
-  readonly serviceName?: string | undefined;
-  readonly fetchImpl?: typeof fetch | undefined;
-}
+import type { OtlpMetricsExporterOptions } from "./otlpMetricsExporter/otlpMetricsExporterOptions.ts";
 
-/** 导出器自观测。 */
-export interface OtlpMetricsStats {
-  readonly flushes: number;
-  readonly dropped: number;
-  readonly points: number;
-}
+import type { OtlpMetricsStats } from "./otlpMetricsExporter/otlpMetricsStats.ts";
 
 /**
  * OTLP metrics 导出器：累计计数器 + 批量 flush。

@@ -32,21 +32,15 @@
  *   CI95 [19.23, 57.69]pp、留出折 0/40 为负），据此接入生产注入路径。
  * @maturityEvidence tests/unit/skillRetriever.test.ts
  */
-import { Bm25Index } from '../search/bm25Index.ts';
 import type { SkillRetrieveHit } from '../../contracts/ports/skill/skillRetrieveHit.ts';
+import { Bm25Index } from '../search/bm25Index.ts';
 import type { Skill } from './skill.ts';
+import type { SkillRetrieveOptions } from "./skillRetriever/skillRetrieveOptions.ts";
 
 // 2026-10-11：检索结果类型已外迁 `ports/skill/skillRetrieveHit.ts`（端口契约要用它表达
 // `rankForPrompt` 的返回面）。此处导入供本文件使用、并再导出以维持公共 API 面零改动。
 export type { SkillRetrieveHit } from '../../contracts/ports/skill/skillRetrieveHit.ts';
-
-/** 检索选项。 */
-export interface SkillRetrieveOptions {
-  /** 最多返回条数（默认 5，与 `SkillSparsifier` 的预算同口径）。 */
-  readonly topK?: number;
-  /** 得分下限：低于此值视为不相关，直接不返回（默认 0）。 */
-  readonly minScore?: number;
-}
+export type { SkillRetrieveOptions } from "./skillRetriever/skillRetrieveOptions.ts";
 
 /**
  * 技能相关性检索器（BM25，零第三方依赖，无状态）。

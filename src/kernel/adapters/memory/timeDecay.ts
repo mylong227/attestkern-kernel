@@ -1,4 +1,5 @@
 import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory.ts';
+import type { ScoredFact } from "./timeDecay/scoredFact.ts";
 
 /**
  * TimeDecay —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -71,13 +72,6 @@ export class TimeDecay {
       .map((it) => it.fact);
   }
 }
-
-/** 带原始相关性分值的记忆事实（时间衰减前）。 */
-export interface ScoredFact {
-  /** 记忆事实。 */
-  readonly fact: MemoryFact;
-  /** 相关性分值（BM25 / 共振度等，未经时间衰减）。 */
-  readonly score: number;
-}
+export type { ScoredFact } from "./timeDecay/scoredFact.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -20,6 +20,7 @@ import {
   AuditPacks,
   AutoApproval,
   MemoryStorage,
+  JsonlStorage,
   MockModel,
   PassthroughSandbox,
   type AuditPack,
@@ -418,6 +419,7 @@ test('m11-embed-workbench-restart：文件型存储的会话在重启后仍出�
   const workspaceRoot = await workspace();
   const baseInput = {
     workspaceRoot,
+    storage: new JsonlStorage(join(workspaceRoot, '.omniharness', 'sessions')),
     model: new MockModel(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
@@ -431,7 +433,7 @@ test('m11-embed-workbench-restart：文件型存储的会话在重启后仍出�
     await first.close();
   }
 
-  // 第二个进程（同工作区）用缺省 JsonlStorage + 缺省工作台：历史会话应由目录扫描发现。
+  // 第二个进程（同工作区）用显式 JsonlStorage + 缺省工作台：历史会话应由目录扫描发现。
   const second = await OmniKernel.create(baseInput);
   try {
     const base = `http://${second.workbench?.host ?? '127.0.0.1'}:${String(second.workbench?.port ?? 0)}`;
@@ -767,9 +769,6 @@ test('m11-embed-audit-bundle：导出 pack/trust/summary 三件套并可离线�
     await kernel.close();
   }
 });
-
-
-
 
 test('m20-embed-audit-delivery：exportAuditBundle 交付模式（gzip+口令+分片）落盘且 CLI 零出网复核', async () => {
   const kernel = await OmniKernel.create({

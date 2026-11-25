@@ -1,40 +1,18 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
-  AuthorizationToken,
-  AuthorizationVerdict,
+AuthorizationToken,
+AuthorizationVerdict,
 } from '../../contracts/ports/receipts/authorizationToken.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
+import { AuthorizationLedgerError } from "./authorizationLedger/authorizationLedgerError.ts";
+export type { AuthorizationIssueRequest } from "./authorizationLedger/authorizationIssueRequest.ts";
+export { AuthorizationLedgerError } from "./authorizationLedger/authorizationLedgerError.ts";
 
-/** 授权台账损坏/重复写入（fail-closed）。 */
-export class AuthorizationLedgerError extends Error {
-  public readonly code = 'AUTHORIZATION_LEDGER_INVALID';
+import type { AuthorizationIssueRequest } from "./authorizationLedger/authorizationIssueRequest.ts";
 
-  /**
-   * @param detail 可读细节。
-   */
-  public constructor(detail: string) {
-    super(detail);
-    this.name = 'AuthorizationLedgerError';
-  }
-}
-
-/** 签发请求。 */
-export interface AuthorizationIssueRequest {
-  readonly decisionId: string;
-  readonly requestDigest: string;
-  readonly policySnapshotHash: string;
-  /** 有效期秒（缺省 60）。 */
-  readonly ttlSeconds?: number | undefined;
-  /** 签发时钟（测试注入）。 */
-  readonly now?: Date | undefined;
-}
-
-/** 一行授权台账。 */
-type AuthorizationEntry =
-  | { readonly kind: 'issue'; readonly token: AuthorizationToken }
-  | { readonly kind: 'consume'; readonly authorizationId: string; readonly usedAt: string };
+import type { AuthorizationEntry } from "./authorizationLedger/authorizationEntry.ts";
 
 /**
  * 单次授权台账（append-only JSONL）。

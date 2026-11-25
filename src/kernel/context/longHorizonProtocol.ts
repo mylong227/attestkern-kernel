@@ -21,121 +21,36 @@
  * 不把 progress.md 或历史对话塞回上下文；完整进度是磁盘上的事实源，按需读取。
  */
 
-import { ErrorMessage } from '../util/errorMessage.ts';
 import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  writeFileSync,
+appendFileSync,
+existsSync,
+mkdirSync,
+writeFileSync,
 } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCommandRunner.ts';
+import { join,resolve } from 'node:path';
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
-import { LongHorizonStateStore, PROGRESS_FILE } from './longHorizonStateStore.ts';
-import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
-import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
+import { VerifyCommandRunner } from '../util/verifyCommandRunner.ts';
+import { LongHorizonStateStore,PROGRESS_FILE } from './longHorizonStateStore.ts';
+export type { LongHorizonEnsureResult } from "./longHorizonProtocol/longHorizonEnsureResult.ts";
+export type { LongHorizonFeature } from "./longHorizonProtocol/longHorizonFeature.ts";
+export type { LongHorizonFeatureResult } from "./longHorizonProtocol/longHorizonFeatureResult.ts";
+export type { LongHorizonProgressInput } from "./longHorizonProtocol/longHorizonProgressInput.ts";
+export type { LongHorizonProtocolOptions } from "./longHorizonProtocol/longHorizonProtocolOptions.ts";
+export type { LongHorizonState } from "./longHorizonProtocol/longHorizonState.ts";
+export type { LongHorizonVerifyResult } from "./longHorizonProtocol/longHorizonVerifyResult.ts";
 
-/** 功能清单里的一项。 */
-export interface LongHorizonFeature {
-  /** 稳定 id（`F1`、`F2`…；模型用 `markFeature` 勾选）。 */
-  readonly id: string;
-  /** 人类可读的功能描述（也用于 primer 的「下一步」）。 */
-  readonly description: string;
-  /** 是否已完成并通过验证。 */
-  readonly passes: boolean;
-}
+import type { LongHorizonState } from "./longHorizonProtocol/longHorizonState.ts";
 
-/** 一次读取得到的状态快照（缺失/损坏也返回可用对象，不抛）。 */
-export interface LongHorizonState {
-  /** 任务 slug。 */
-  readonly slug: string;
-  /** 任务目录绝对路径（未初始化时是「将会创建」的路径）。 */
-  readonly taskDir: string;
-  /** 任务标题（首条提示的首行）。 */
-  readonly title: string;
-  /** 任务验证命令（未配置时为 undefined）。 */
-  readonly verifyCommand: string | undefined;
-  /** 功能清单（缺失/损坏时为空数组）。 */
-  readonly features: readonly LongHorizonFeature[];
-  /** `features.json` 是否存在且解析成功。 */
-  readonly initialized: boolean;
-  /** `features.json` 是否存在但内容损坏（`ensure()` 会备份并重建）。 */
-  readonly corrupt: boolean;
-  /** `progress.md` 当前字节数（缺失为 0）。 */
-  readonly progressBytes: number;
-}
+import type { LongHorizonEnsureResult } from "./longHorizonProtocol/longHorizonEnsureResult.ts";
 
-/** `ensure()` 结果。 */
-export interface LongHorizonEnsureResult {
-  /** 状态件是否可用（slug 合法且目录可写）。 */
-  readonly ok: boolean;
-  /** 本次是否新建了 `features.json`。 */
-  readonly created: boolean;
-  /** 本次是否因损坏而重建（旧文件已备份）。 */
-  readonly repaired: boolean;
-  /** 失败原因（`ok:false` 时给出）。 */
-  readonly reason: string | undefined;
-  /** 确保后的状态快照。 */
-  readonly state: LongHorizonState;
-}
+import type { LongHorizonFeatureResult } from "./longHorizonProtocol/longHorizonFeatureResult.ts";
 
-/** `markFeature()` 结果。 */
-export interface LongHorizonFeatureResult {
-  /** 是否更新成功。 */
-  readonly ok: boolean;
-  /** 更新后的功能项（失败时 undefined）。 */
-  readonly feature: LongHorizonFeature | undefined;
-  /** 失败原因。 */
-  readonly reason: string | undefined;
-}
+import type { LongHorizonVerifyResult } from "./longHorizonProtocol/longHorizonVerifyResult.ts";
 
-/** `verify()` 结果（在通用命令结果上补充命令文本）。 */
-export interface LongHorizonVerifyResult extends VerifyCommandOutcome {
-  /** 实际执行的命令；未配置时为空串。 */
-  readonly command: string;
-}
+import type { LongHorizonProgressInput } from "./longHorizonProtocol/longHorizonProgressInput.ts";
 
-/** `appendProgress()` 的结构化输入（字符串输入按「备注」处理）。 */
-export interface LongHorizonProgressInput {
-  /** 本轮用户提示（会压成一行并截断，避免 progress 被长 prompt 撑爆）。 */
-  readonly userPrompt?: string | undefined;
-  /** 本轮工具失败次数。 */
-  readonly toolFailures?: number | undefined;
-  /** 失败的工具名（可重复；最多记录 8 个）。 */
-  readonly failedTools?: readonly string[] | undefined;
-  /** 验证结论。 */
-  readonly verify?: 'passed' | 'failed' | 'skipped' | 'not-run' | undefined;
-  /** 验证细节（退出码/摘要）。 */
-  readonly verifyDetail?: string | undefined;
-  /** 追加备注（自由文本）。 */
-  readonly note?: string | undefined;
-  /** 记录时间（缺省当前时刻；测试可注入）。 */
-  readonly at?: Date | undefined;
-}
-
-/** 构造参数。 */
-export interface LongHorizonProtocolOptions {
-  /** 工作区根：所有状态件只能落在它之下。 */
-  readonly workspaceRoot: string;
-  /** 任务 slug（必须匹配 `^[a-z0-9][a-z0-9-]{0,63}$`；不合法即 fail-closed）。 */
-  readonly slug: string;
-  /** 任务标题（缺省由 prompt 派生；只在新建 `features.json` 时写入）。 */
-  readonly title?: string | undefined;
-  /** 验证命令（缺省不配置；只在新建 `features.json` 时写入）。 */
-  readonly verifyCommand?: string | undefined;
-  /** 初始功能描述列表（缺省用「完成用户请求」一条）。 */
-  readonly seedFeatures?: readonly string[] | undefined;
-  /** 验证命令超时（毫秒，缺省 120s）。 */
-  readonly verifyTimeoutMs?: number | undefined;
-  /** 验证命令输出上限（字节，缺省 64KB）。 */
-  readonly verifyMaxOutputBytes?: number | undefined;
-  /** 可选的独立沙箱裁决端口。执行由宿主注入的验证执行器负责。 */
-  readonly sandbox?: SandboxPort | undefined;
-  readonly verificationRunner?: TestCommandRunner | undefined;
-  readonly sessionId?: string | undefined;
-  /** 可注入时钟（测试用；缺省 `Date.now`）。 */
-  readonly now?: (() => number) | undefined;
-}
+import type { LongHorizonProtocolOptions } from "./longHorizonProtocol/longHorizonProtocolOptions.ts";
 
 /** 任务目录名（相对工作区）。 */
 const TASKS_DIR = join('.omniharness', 'tasks');

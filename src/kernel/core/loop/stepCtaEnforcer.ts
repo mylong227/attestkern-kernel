@@ -1,28 +1,22 @@
 import { createHash } from 'node:crypto';
-import { Jcs } from '../../receipts/jcs.ts';
+import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type {
+CtaMode,
+StepUpPort,
+StepUpReceipt,
+TaintAttestation,
+ToolEffectClass,
+} from '../../../contracts/ports/security/contextTaint.ts';
+import type { ToolCall,ToolContext,ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import { AuditRecorder } from '../../receipts/auditRecorder.ts';
+import { Jcs } from '../../receipts/jcs.ts';
 import { ContextTaint } from '../../security/contextTaint.ts';
 import { TaintAttestationBuilder } from '../../security/taintAttestationBuilder.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
-import type {
-  CtaMode,
-  StepUpPort,
-  StepUpReceipt,
-  TaintAttestation,
-  ToolEffectClass,
-} from '../../../contracts/ports/security/contextTaint.ts';
-import type { AgentIdentityPort } from '../../../contracts/ports/runtime/agentIdentity.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
-import type { ToolCall, ToolResult, ToolContext } from '../../../contracts/ports/tool/tool.ts';
-
-/** 构造 CTA 执行器的依赖（全部由 StepToolExecutor 注入）。 */
-export interface StepCtaEnforcerOptions {
-  readonly mode: CtaMode;
-  readonly audit?: AuditRecorder | undefined;
-  readonly stepUp?: StepUpPort | undefined;
-  readonly signer?: AgentIdentityPort | undefined;
-}
+import type { StepCtaEnforcerOptions } from "./stepCtaEnforcer/stepCtaEnforcerOptions.ts";
+export type { StepCtaEnforcerOptions } from "./stepCtaEnforcer/stepCtaEnforcerOptions.ts";
 
 /**
  * 单步 CTA 执行器：污点派生 + 效果类判定 + step-up 校验 + `context_taint` 审计记录。

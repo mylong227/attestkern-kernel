@@ -1,16 +1,15 @@
 import { join } from 'node:path';
 
-import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
+import type { ModelPort } from '../../contracts/ports/model/model.ts';
 
-import { FileLongTermMemory } from '../adapters/memory/fileLongTermMemory.ts';
-import { MemoryExtractor } from '../adapters/memory/memoryExtractor.ts';
-import { AesGcmTextCodec } from '../adapters/memory/aesGcmTextCodec.ts';
-import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
-import type { RepoMapContextEngine } from '../context/repoMap/repoMapContextEngine.ts';
-import { FileScratchpad } from '../adapters/memory/fileScratchpad.ts';
-import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import { AesGcmTextCodec } from '../adapters/memory/aesGcmTextCodec.ts';
+import { FileLongTermMemory } from '../adapters/memory/fileLongTermMemory.ts';
+import { FileScratchpad } from '../adapters/memory/fileScratchpad.ts';
+import { MemoryExtractor } from '../adapters/memory/memoryExtractor.ts';
+import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
+import type { MemoryStack } from "./memoryStackAssembler/memoryStack.ts";
 
 /**
  * 记忆栈装配（2026-11-04 拆线，盘点 §4.5 / PLAN §9）：
@@ -38,7 +37,7 @@ export class MemoryStackAssembler {
       partial.longTermMemory ??
       new FileLongTermMemory(
         memoryPath,
-        partial.longTermMemoryEncryption === true
+        partial.longTermMemoryEncryption !== false && partial.longTermMemoryPath !== undefined
           ? new AesGcmTextCodec({
               keyFile:
                 partial.longTermMemoryKeyFile ??
@@ -49,7 +48,11 @@ export class MemoryStackAssembler {
         Date.now,
         0.5,
         true,
-        { governance: partial.longTermMemoryGovernance !== false },
+        {
+          governance: partial.longTermMemoryGovernance !== false,
+          persist: partial.longTermMemoryPath !== undefined,
+          migratePlaintext: partial.longTermMemoryEncryption !== false,
+        },
       );
     const memoryExtractor =
       partial.memoryConsolidate === true && model !== undefined
@@ -67,21 +70,4 @@ export class MemoryStackAssembler {
     };
   }
 }
-
-/**
- * 长期记忆栈切片：直接并入 `ResolvedConfig` 的字段子集。
- * 下游（工具、蒸馏器）共用同一实例，保证单一状态源。
- */
-export interface MemoryStack {
-  /** 长期记忆端口（文件落盘，可选 AES-256-GCM 逐行加密）。 */
-  readonly longTermMemory: LongTermMemoryPort;
-  /** 回合末蒸馏器（#S28，可选）：模型存在且未关自动沉淀时构造，否则 undefined。 */
-  readonly memoryExtractor: MemoryExtractor | undefined;
-  /**
-   * repo-map 上下文引擎（P2.2 单例收敛）：组合根唯一构造点，经 `ResolvedConfig`
-   * 注入 `StepRunnerDeps`；进程内 TTL 缓存状态随实例走组合根生命周期。
-   */
-  readonly repoMapContext: RepoMapContextEngine;
-  /** 跨重置便签（T3.4）：组合根构造，上下文重置后读回交接物恢复任务。 */
-  readonly scratchpad: ScratchpadPort;
-}
+export type { MemoryStack } from "./memoryStackAssembler/memoryStack.ts";

@@ -15,16 +15,12 @@
  *  - dispose() 停止定时器（回合结束时调用，防止定时器泄漏）。
  */
 
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
-
-export interface EventPersisterOptions {
-  /** write-behind 批量延迟（ms），默认 200。0 = 禁用定时器（仅显式 flush）。 */
-  readonly batchDelayMs?: number;
-  readonly persistedEventCount?: number;
-}
+import type { EventPersisterOptions } from "./eventPersister/eventPersisterOptions.ts";
+export type { EventPersisterOptions } from "./eventPersister/eventPersisterOptions.ts";
 
 export class EventPersister {
   /** write-behind 延迟（ms）；0 = 禁用定时器，仅显式 flush 落盘。 */

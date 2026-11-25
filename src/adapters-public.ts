@@ -42,6 +42,7 @@ export * from './kernel/adapters/sandbox/sandboxCapabilityTable.ts';
 export * from './kernel/adapters/sandbox/sandboxManager.ts';
 export * from './kernel/adapters/spill/fileSpill.ts';
 export * from './kernel/adapters/spill/memorySpill.ts';
+export { EncryptedStorage } from './kernel/adapters/storage/encryptedStorage.ts';
 export * from './kernel/adapters/storage/jsonlStorage.ts';
 export * from './kernel/adapters/storage/memoryStorage.ts';
 export * from './kernel/adapters/storage/sqliteStorage.ts';
@@ -57,3 +58,6 @@ export * from './kernel/adapters/user/defaultUserResponder.ts';
 export * from './kernel/adapters/vault/cryptoVault.ts';
 export * from './kernel/adapters/vault/envVault.ts';
 export * from './kernel/adapters/workspace/gitWorkspaceSnapshot.ts';
+
+export { AesGcmTextCodec } from './kernel/adapters/memory/aesGcmTextCodec.ts';
+export type { TextCodec } from './contracts/ports/memory/textCodec.ts';

@@ -1,5 +1,5 @@
-import { DANGEROUS_PERMISSIONS, Permission, type PluginPermission } from './permission.ts';
 import type { PluginManifest } from '../../contracts/ports/plugin/pluginManifest.ts';
+import { DANGEROUS_PERMISSIONS,Permission,type PluginPermission } from './permission.ts';
 
 /**
  * Manifest —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -54,17 +54,4 @@ export class Manifest {
  * 清单声明的权限必须在 `ALL_PERMISSIONS` 白名单内，否则安装/加载阶段 fail-closed 拒绝。
  */
 export type { PluginManifest } from '../../contracts/ports/plugin/pluginManifest.ts';
-
-/**
- * @beta
- * registry 内流通的插件描述符。
- */
-export interface PluginDescriptor {
-  readonly manifest: PluginManifest;
-  /** 安装来源：本地路径或远程下载 URL。 */
-  readonly installFrom:
-    | { readonly kind: 'path'; readonly path: string }
-    | { readonly kind: 'url'; readonly url: string };
-  /** 来源类型。 */
-  readonly source: 'bundled' | 'local' | 'remote';
-}
+export type { PluginDescriptor } from "./manifest/pluginDescriptor.ts";

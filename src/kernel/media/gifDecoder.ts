@@ -1,24 +1,19 @@
 import { MediaFormatError } from '../../contracts/errors/mediaFormatError.ts';
+import { GifLimitExceededError } from "./gifDecoder/gifLimitExceededError.ts";
 import { GifLimits } from './gifLimits.ts';
 
-/**
- * 超出 GIF 解码硬上限（尺寸类）。
- *
- * 为什么单独一个类：`scanBlocks` 把**中段损坏**的 `MediaFormatError` 当作"截断"容错，
- * 但超大尺寸不是损坏，而是必须整份拒绝的输入（否则分配即可 OOM）。本类让它穿透容错层。
- */
-class GifLimitExceededError extends MediaFormatError {}
 import { GifBinaryReader } from './gifBinaryReader.ts';
 import { GifColorTable } from './gifColorTable.ts';
+import type { PendingControl } from "./gifDecoder/pendingControl.ts";
 import { GifFrameCompositor } from './gifFrameCompositor.ts';
 import { GifLzwDecoder } from './gifLzwDecoder.ts';
 import type {
-  GifAnimation,
-  GifDecodeOptions,
-  GifDecodedFrame,
-  GifDisposalMethod,
-  GifFrameTiming,
-  GifImageSpec,
+GifAnimation,
+GifDecodeOptions,
+GifDecodedFrame,
+GifDisposalMethod,
+GifFrameTiming,
+GifImageSpec,
 } from './gifTypes.ts';
 
 /** 块标记：扩展块。 */
@@ -38,16 +33,6 @@ const MIN_MEANINGFUL_DELAY_MS = 20;
 const SUBSTITUTE_DELAY_MS = 100;
 /** 无图形控制扩展时的默认帧延迟（毫秒）。 */
 const DEFAULT_FRAME_DELAY_MS = SUBSTITUTE_DELAY_MS;
-
-/** 图形控制扩展携带的、作用于**下一个**图像块的帧属性。 */
-interface PendingControl {
-  /** 归一化后的帧延迟（毫秒）。 */
-  readonly delayMs: number;
-  /** 处置方式。 */
-  readonly disposal: GifDisposalMethod;
-  /** 透明索引（`undefined`＝该帧无透明）。 */
-  readonly transparentIndex: number | undefined;
-}
 
 /**
  * GIF 解码器：把一份 GIF 字节流解成「逐帧 RGBA + 时间线 + 结构统计」。

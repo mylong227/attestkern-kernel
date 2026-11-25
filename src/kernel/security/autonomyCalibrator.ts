@@ -19,16 +19,17 @@
  * 分布漂移（工具面变更、用户偏好变化）会削弱可交换性前提（显式不做漂移检测，记账）。
  */
 
-import {
-  ConformalRiskCalibrator,
-  type CalibrationResult,
-  type CalibrationUnit,
-} from './conformalRiskCalibrator.ts';
+import type { CalibrationEffectClass } from "./autonomyCalibrator/calibrationEffectClass.ts";
+import type { ClassBudget } from "./autonomyCalibrator/classBudget.ts";
 import { ConformalEvidenceBuilder } from './conformalEvidenceBuilder.ts';
-import type { ToolEffectClass } from '../../contracts/ports/security/contextTaint.ts';
-
-/** 校准的效果类（与 CTA 效果类同源；READ_ONLY 也进校准——只读工具同样可能被策略要求审批）。 */
-export type CalibrationEffectClass = ToolEffectClass;
+import {
+ConformalRiskCalibrator,
+type CalibrationResult,
+type CalibrationUnit,
+} from './conformalRiskCalibrator.ts';
+export type { CalibrationEffectClass } from "./autonomyCalibrator/calibrationEffectClass.ts";
+export type { CalibrationSnapshot } from "./autonomyCalibrator/calibrationSnapshot.ts";
+export type { ClassBudget } from "./autonomyCalibrator/classBudget.ts";
 
 /** 全部效果类（确定性序）。 */
 export const CALIBRATION_CLASSES: readonly CalibrationEffectClass[] = [
@@ -40,19 +41,7 @@ export const CALIBRATION_CLASSES: readonly CalibrationEffectClass[] = [
 /** 每类校准单元出厂上限（M47 复核器以此为基准留外部输入余量）。 */
 export const DEFAULT_MAX_UNITS_PER_CLASS = 4096;
 
-/** 每效果类配置。 */
-export interface ClassBudget {
-  /** 风险预算 α（0,1 开区间）。 */
-  readonly alpha: number;
-}
-
-/** 校准快照（离线可复核：digest 决定阈值，digest 由单元决定）。 */
-export interface CalibrationSnapshot {
-  /** 各类单元数。 */
-  readonly counts: Readonly<Record<CalibrationEffectClass, number>>;
-  /** 校准集摘要（SHA-256(JCS(units))；空集为全零）——阈值可由它离线重算。 */
-  readonly digest: string;
-}
+import type { CalibrationSnapshot } from "./autonomyCalibrator/calibrationSnapshot.ts";
 
 export class AutonomyCalibrator {
   /** 每类单元上限（FIFO）。 */

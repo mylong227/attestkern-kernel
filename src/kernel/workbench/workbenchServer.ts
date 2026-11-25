@@ -20,49 +20,27 @@
  * 加固：`close()` 先优雅结束全部活跃 SSE 再关 socket（node:http 的 close 会等连接，
  * 不结束 SSE 服务器永远关不掉）；请求体 1 MiB 上限（413）；坏 JSON 400（不落 500）。
  */
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { SafePort } from '../util/safePort.ts';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { ServerAuthGuard } from '../security/serverAuthGuard.ts';
-import { AuditPacks } from '../receipts/auditPack.ts';
-import type { AuditPack, AuditPackVerdict } from '../../contracts/ports/receipts/auditPack.ts';
-import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
+import { createServer,type IncomingMessage,type Server,type ServerResponse } from 'node:http';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
+import type { AuditPack,AuditPackVerdict } from '../../contracts/ports/receipts/auditPack.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import { WorkbenchHub } from './workbenchHub.ts';
-import { SessionProjector, type ProjectSessionLabels } from './projectSession.ts';
-import { Shape } from '../util/shapeGuard.ts';
-import { log } from '../util/logger.ts';
+import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
+import { AuditPacks } from '../receipts/auditPack.ts';
+import { ServerAuthGuard } from '../security/serverAuthGuard.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { log } from '../util/logger.ts';
+import { SafePort } from '../util/safePort.ts';
+import { Shape } from '../util/shapeGuard.ts';
+import { SessionProjector,type ProjectSessionLabels } from './projectSession.ts';
+import { WorkbenchHub } from './workbenchHub.ts';
+import type { WorkbenchServerOptions } from "./workbenchServer/workbenchServerOptions.ts";
 import type { WorkbenchSessionAuthorizer } from './workbenchSessionAuthorizer.ts';
+export type { WorkbenchListenAddress } from "./workbenchServer/workbenchListenAddress.ts";
+export type { WorkbenchServerOptions } from "./workbenchServer/workbenchServerOptions.ts";
 
-
-/** 服务器选项。 */
-export interface WorkbenchServerOptions {
-  /** 会话历史事实源（SSE 回放与 state 投影用）。 */
-  readonly storage: StoragePort;
-  /** 监听配置（host 必填；port 0 = 内核分配；token 缺省回落 `OMNI_SERVE_TOKEN`）。 */
-  readonly http: { readonly host: string; readonly port: number; readonly token?: string | undefined };
-  /** 注入既有 hub（缺省内部新建——要与 `ConfigFactory` 共用时把 `.hub` 同时注入内核配置）。 */
-  readonly hub?: WorkbenchHub | undefined;
-  /**
-   * CORS 允许的 origin（2026-11-04 加固：跨端口浏览器 UI 必需）。
-   * `'loopback'`（默认）= 回显回环 origin（localhost/127.0.0.1 任意端口）；
-   * 精确字符串 = 只允许该 origin；`'*'` = 全放行（**自担风险**——与令牌鉴权并用时可接受）。
-   */
-  readonly corsOrigin?: string | undefined;
-  /** 历史会话发现钩子（可选）：UI 侧边栏的「过去会话」数据源；缺省只有 hub 所见的活跃会话。 */
-  readonly discoverSessions?: (() => Promise<readonly string[]>) | undefined;
-  readonly authorizeSession?: WorkbenchSessionAuthorizer | undefined;
-}
-
-/** `listen()` 的返回（port 0 时为真实端口）。 */
-export interface WorkbenchListenAddress {
-  readonly host: string;
-  readonly port: number;
-  /** 便捷拼装的健康检查 URL。 */
-  readonly url: string;
-}
+import { HttpError } from "./workbenchServer/httpError.ts";
+import type { WorkbenchListenAddress } from "./workbenchServer/workbenchListenAddress.ts";
 
 const HEARTBEAT_MS = 15_000;
 const BODY_LIMIT_BYTES = 1_048_576;
@@ -75,17 +53,6 @@ const BODY_LIMIT_BYTES = 1_048_576;
 const SSE_MAX_BACKLOG_BYTES = 8 * 1024 * 1024;
 const CORS_LOOPBACK_ECHO = 'loopback';
 const SSE_RETRY_MS = 3_000;
-
-/** 带 HTTP 状态的请求错误（handle 的 catch 据此回状态码，不落 500）。 */
-class HttpError extends Error {
-  public constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'HttpError';
-  }
-}
 
 export class WorkbenchServer {
   /** 事件扇出 + 提问桥（注入 `ConfigFactory` 的 `events` 与 `userResponder`）。 */

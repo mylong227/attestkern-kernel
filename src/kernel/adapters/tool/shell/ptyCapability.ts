@@ -20,40 +20,16 @@
  * 子进程权限/超时问题引入探测路径）。
  */
 import { existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
-import { ShellInvocation } from './shellInvocation.ts';
+import { delimiter,join } from 'node:path';
 import { KernelEnv } from '../../../config/kernelEnv.ts';
+import { ShellInvocation } from './shellInvocation.ts';
+export type { PtyMode } from "./ptyCapability/ptyMode.ts";
+export type { PtyProbe } from "./ptyCapability/ptyProbe.ts";
+export type { PtyReport } from "./ptyCapability/ptyReport.ts";
 
-/** PTY 能力等级（按优先级从高到低）。 */
-export type PtyMode = 'pty-wrapper' | 'inherit' | 'unavailable';
+import type { PtyProbe } from "./ptyCapability/ptyProbe.ts";
 
-/** 探测输入（全部可注入，便于跨平台确定性单测）。 */
-export interface PtyProbe {
-  /** 平台名（默认 `process.platform`）。 */
-  readonly platform?: string | undefined;
-  /** 父进程是否持有可继承的真终端（默认按 stdin + stdout 的 isTTY 判定）。 */
-  readonly hasTty?: boolean | undefined;
-  /** GNU `script` 是否可用（默认按 {@link PtyCapability.scriptAvailable} 探测）。 */
-  readonly scriptAvailable?: boolean | undefined;
-  /** 查找 `script` 的候选目录（缺省 PATH + {@link PtyCapability.FALLBACK_DIRS}）。 */
-  readonly searchDirs?: readonly string[] | undefined;
-}
-
-/** 探测结论。 */
-export interface PtyReport {
-  /** 命中的能力等级。 */
-  readonly mode: PtyMode;
-  /** 是否可用（`unavailable` 时为 false）。 */
-  readonly available: boolean;
-  /** 判定所用平台名。 */
-  readonly platform: string;
-  /** 父进程是否持有真终端。 */
-  readonly hasTty: boolean;
-  /** 是否探测到 GNU `script`。 */
-  readonly scriptAvailable: boolean;
-  /** 人话原因；不可用时即 fail-closed 的**可执行**原因。 */
-  readonly reason: string;
-}
+import type { PtyReport } from "./ptyCapability/ptyReport.ts";
 
 /**
  * PTY 能力探测器（无状态，纯静态）。

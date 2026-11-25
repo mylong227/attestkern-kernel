@@ -1,75 +1,30 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
 import { createRequire } from 'node:module';
-import { ChromeLocator } from './chromeLocator.ts';
+import type {
+BrowserActionPort,
+BrowserActionRequest,
+BrowserActionResult,
+} from '../../../contracts/ports/tool/browserAction.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { ImageProbe } from '../../util/imageProbe.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
-import type { ScreenshotRequest, ScreenshotResult } from './browserSession.ts';
-import type {
-  BrowserActionPort,
-  BrowserActionRequest,
-  BrowserActionResult,
-} from '../../../contracts/ports/tool/browserAction.ts';
-import type { SsrfOptions } from '../../../contracts/ports/security/ssrfOptions.ts';
 import { BrowserNavigationGuard } from './browserNavigationGuard.ts';
 import {
-  BrowserRequestGuard,
-  type PlaywrightRouteCapablePage,
+BrowserRequestGuard,
+type PlaywrightRouteCapablePage,
 } from './browserRequestGuard.ts';
+import type { ScreenshotRequest,ScreenshotResult } from './browserSession.ts';
+import { ChromeLocator } from './chromeLocator.ts';
 
-/** 本地最小结构：避免 `import type` 把 optional 依赖变成编译期硬依赖。 */
-interface PlaywrightLocator {
-  first(): PlaywrightLocator;
-  click(options: { timeout: number }): Promise<void>;
-  fill(value: string, options: { timeout: number }): Promise<void>;
-  waitFor(options: { state: 'visible'; timeout: number }): Promise<void>;
-  ariaSnapshot(): Promise<string>;
-}
+import type { PlaywrightConsoleMessage } from "./playwrightBrowserSession/playwrightConsoleMessage.ts";
 
-interface PlaywrightConsoleMessage {
-  type(): string;
-  text(): string;
-}
+import type { PlaywrightResponse } from "./playwrightBrowserSession/playwrightResponse.ts";
 
-interface PlaywrightRequest {
-  method(): string;
-  url(): string;
-  failure(): { errorText?: string } | null;
-}
+import type { PlaywrightPage } from "./playwrightBrowserSession/playwrightPage.ts";
 
-interface PlaywrightResponse {
-  status(): number;
-  url(): string;
-}
+import type { PlaywrightContext } from "./playwrightBrowserSession/playwrightContext.ts";
 
-interface PlaywrightPage {
-  goto(
-    url: string,
-    options: { waitUntil: 'domcontentloaded' | 'load'; timeout: number },
-  ): Promise<PlaywrightResponse | null>;
-  url(): string;
-  title(): Promise<string>;
-  setViewportSize(size: { width: number; height: number }): Promise<void>;
-  waitForTimeout(ms: number): Promise<void>;
-  screenshot(options: { fullPage: boolean }): Promise<Buffer>;
-  locator(selector: string): PlaywrightLocator;
-  getByText(text: string): PlaywrightLocator;
-  keyboard: { press(key: string): Promise<void> };
-  mouse: { wheel(dx: number, dy: number): Promise<void> };
-  on(event: 'console', listener: (message: PlaywrightConsoleMessage) => void): void;
-  on(event: 'pageerror', listener: (error: Error) => void): void;
-  on(event: 'requestfailed', listener: (request: PlaywrightRequest) => void): void;
-  on(event: 'response', listener: (response: PlaywrightResponse) => void): void;
-}
-
-interface PlaywrightContext {
-  newPage(): Promise<PlaywrightPage>;
-  close(): Promise<void>;
-}
-
-interface PlaywrightBrowser {
-  newContext(options: { viewport: { width: number; height: number } }): Promise<PlaywrightContext>;
-  close(): Promise<void>;
-}
+import type { PlaywrightBrowser } from "./playwrightBrowserSession/playwrightBrowser.ts";
+import type { PlaywrightBrowserSessionOptions } from "./playwrightBrowserSession/playwrightBrowserSessionOptions.ts";
 
 /** 默认动作超时（毫秒；`defaults/limits.json` 的 `browser.actionTimeoutMs`）。 */
 const DEFAULT_TIMEOUT_MS = runtimeLimits.defaults().browser.actionTimeoutMs;
@@ -77,20 +32,7 @@ const DEFAULT_TIMEOUT_MS = runtimeLimits.defaults().browser.actionTimeoutMs;
 const DEFAULT_LOAD_TIMEOUT_MS = runtimeLimits.defaults().browser.loadTimeoutMs;
 /** console/network 观测保留条数上限。 */
 const MAX_OBSERVATIONS = 100;
-
-/** 构造选项。 */
-export interface PlaywrightBrowserSessionOptions {
-  /** 浏览器可执行文件；缺省用 `ChromeLocator`。 */
-  readonly executablePath?: string | undefined;
-  /** 是否 headless（默认 true）。 */
-  readonly headless?: boolean | undefined;
-  /** 动作缺省超时（毫秒；缺省取 `limits.browser.actionTimeoutMs`）。 */
-  readonly actionTimeoutMs?: number | undefined;
-  /** 页面加载超时（毫秒；缺省取 `limits.browser.loadTimeoutMs`）。 */
-  readonly loadTimeoutMs?: number | undefined;
-  /** SSRF 策略（可选，2026-11-07 审计 P0）：每次 goto 前过 egress 守卫。 */
-  readonly ssrf?: SsrfOptions | undefined;
-}
+export type { PlaywrightBrowserSessionOptions } from "./playwrightBrowserSession/playwrightBrowserSessionOptions.ts";
 
 /**
  * 浏览器动作的 Playwright 默认引擎（ACT-01，2026-10-20）。

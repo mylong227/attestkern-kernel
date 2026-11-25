@@ -21,18 +21,18 @@
  *    混入会低估命中率。
  */
 
+import { readFileSync,statSync } from 'node:fs';
+import { join,sep } from 'node:path';
 import { ErrorMessage } from '../util/errorMessage.ts';
-import { readFileSync, statSync } from 'node:fs';
-import { join, sep } from 'node:path';
-import { ContextEngine, type IndexedCorpus } from './contextEngine.ts';
-import { CorpusIndexFactory, type CacheEntry } from './corpusIndexFactory.ts';
+import { log } from '../util/logger.ts';
+import { ContextEngine,type IndexedCorpus } from './contextEngine.ts';
 import { CorpusFileParser } from './corpusFileParser.ts';
 import { CorpusIncrementalUpdater } from './corpusIncrementalUpdater.ts';
+import type { CorpusIndexCacheOptions } from "./corpusIndexCache/corpusIndexCacheOptions.ts";
+import { CorpusIndexFactory,type CacheEntry } from './corpusIndexFactory.ts';
 import { CorpusWatchRegistry } from './corpusWatchRegistry.ts';
-import { log } from '../util/logger.ts';
 
 /** 缓存条目：语料 + 索引时间戳 + 文件内容签名（用于 TTL 失效与内容增量复用）。 */
-
 
 /** 默认最多缓存的工作区数量（多 workspace 会话防内存无限增长）。 */
 const DEFAULT_MAX_ENTRIES = 2;
@@ -46,32 +46,7 @@ const DEFAULT_MAX_ENTRIES = 2;
 const DEFAULT_MAX_BYTES = 256 * 1024 * 1024;
 /** 默认空闲淘汰（10 分钟）：条目长时间不再被查询即释放，不等到进程退出。 */
 const DEFAULT_IDLE_MS = 10 * 60_000;
-
-/** 构造选项。 */
-export interface CorpusIndexCacheOptions {
-  /** 最多缓存的工作区数量；缺省 2（2026-10-23 从 4 收紧）。 */
-  readonly maxEntries?: number;
-  /** 估算堆占用总预算（字节）；缺省 256 MiB。单条超预算时至少保留该条。 */
-  readonly maxBytes?: number;
-  /** 空闲淘汰时长（毫秒）；缺省 10 分钟，`0` = 关闭空闲淘汰。 */
-  readonly idleMs?: number;
-  /** TTL 覆盖（毫秒；缺省 env `OMNI_REPO_MAP_TTL_MS` → 30s；测试用）。 */
-  readonly ttlMs?: number;
-  /** 是否启用 `fs.watch` 变更信号（缺省 true；不支持递归 watch 的平台自动回落全量哈希）。 */
-  readonly watch?: boolean;
-  /** 驱逐回调：某 root 被 LRU 淘汰时调用，供外部同步失效关联缓存。 */
-  readonly onEvict?: (root: string) => void;
-  /** 命中率上报回调：每次查询判定后调用（缺省即不统计，行为与接入前完全一致）。 */
-  readonly onSample?: (hit: boolean) => void;
-}
-
-
-
-
-
-
-
-
+export type { CorpusIndexCacheOptions } from "./corpusIndexCache/corpusIndexCacheOptions.ts";
 
 export class CorpusIndexCache {
   /** 单次增量复核允许的变更路径条数上限（超过即回落全量重建）。 */

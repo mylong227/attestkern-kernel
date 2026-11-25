@@ -1,94 +1,31 @@
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync,mkdirSync,rmSync } from 'node:fs';
+import { join,resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
-import type { AbSummary } from './abMetrics.ts';
 import {
-  LongTaskFailureBreakdownCounter,
-  LongTaskMetrics,
-  LongTaskSandbox,
-  LongTaskVerify,
-  type LongTaskAggregate,
-  type LongTaskFailureBreakdown,
-  type LongTaskRun,
-  type LongTaskSpec,
+LongTaskFailureBreakdownCounter,
+LongTaskMetrics,
+LongTaskSandbox,
+LongTaskVerify,
+type LongTaskRun,
+type LongTaskSpec
 } from './longTaskCatalog.ts';
+export type { LongTaskAgent } from "./longTaskAgentRunner/longTaskAgent.ts";
+export type { LongTaskAgentInput } from "./longTaskAgentRunner/longTaskAgentInput.ts";
+export type { LongTaskAgentOutput } from "./longTaskAgentRunner/longTaskAgentOutput.ts";
+export type { LongTaskAgentReport } from "./longTaskAgentRunner/longTaskAgentReport.ts";
+export type { LongTaskAgentRunnerOptions } from "./longTaskAgentRunner/longTaskAgentRunnerOptions.ts";
+export type { LongTaskAgentTaskReport } from "./longTaskAgentRunner/longTaskAgentTaskReport.ts";
 
-/** 一次 agent 运行的输入（隔离仓库绝对路径 + 任务元数据）。 */
-export interface LongTaskAgentInput {
-  /** 隔离仓库根（agent 只能在这里动手）。 */
-  readonly workspaceRoot: string;
-  /** 任务提示词。 */
-  readonly prompt: string;
-  /** 单次运行超时（毫秒，已乘 timeoutScale）。 */
-  readonly timeoutMs: number;
-  /** 回合 token 预算（任务声明）。 */
-  readonly maxTokens: number;
-}
+import type { LongTaskAgentOutput } from "./longTaskAgentRunner/longTaskAgentOutput.ts";
 
-/** 一次 agent 运行的输出（调用方适配任意 runner：内核 Agent / 外部 CLI）。 */
-export interface LongTaskAgentOutput {
-  /** 进程/回合退出码（0 = 正常收尾；超时可为 null）。 */
-  readonly exitCode: number | null;
-  /** 是否超时中断。 */
-  readonly timedOut: boolean;
-  /** token 用量（未上报时 0）。 */
-  readonly tokens: number;
-  /** 墙钟毫秒。 */
-  readonly wallMs: number;
-  /** transcript 文本（报告用；调用方负责脱敏）。 */
-  readonly transcript: string;
-  /** 步数（可选）。 */
-  readonly steps?: number | undefined;
-}
+import type { LongTaskAgent } from "./longTaskAgentRunner/longTaskAgent.ts";
 
-/** agent 运行器函数（注入点：测试用假 runner，生产用内核 Agent）。 */
-export type LongTaskAgent = (input: LongTaskAgentInput) => Promise<LongTaskAgentOutput>;
+import type { LongTaskAgentTaskReport } from "./longTaskAgentRunner/longTaskAgentTaskReport.ts";
 
-/** 单任务报告。 */
-export interface LongTaskAgentTaskReport {
-  /** 任务 id。 */
-  readonly id: string;
-  /** 该任务的结算（pass@1 / pass@k / pass^k / tokens），单次 k 的方差一目了然。 */
-  readonly summary: AbSummary;
-  /** 该任务的 k 次运行。 */
-  readonly runs: readonly LongTaskRun[];
-}
+import type { LongTaskAgentReport } from "./longTaskAgentRunner/longTaskAgentReport.ts";
 
-/** 整体报告。 */
-export interface LongTaskAgentReport {
-  /** 逐任务结果。 */
-  readonly tasks: readonly LongTaskAgentTaskReport[];
-  /** pass@1 / pass@k / pass^k 与 token 口径。 */
-  readonly aggregate: LongTaskAggregate;
-  /** 失败模式拆解。 */
-  readonly breakdown: LongTaskFailureBreakdown;
-}
-
-/** runner 选项。 */
-export interface LongTaskAgentRunnerOptions {
-  /** 任务定义。 */
-  readonly specs: readonly LongTaskSpec[];
-  /** 任务目录（含 fixtures / verifiers）。 */
-  readonly tasksDir: string;
-  /** 临时父目录（每次运行一个隔离仓）。 */
-  readonly rootDir: string;
-  /** agent 运行器。 */
-  readonly agent: LongTaskAgent;
-  readonly verify?: (
-    spec: LongTaskSpec, workspaceRoot: string, verifierPath: string,
-  ) => Promise<{ readonly ok: boolean; readonly output: string }>;
-  /** 每任务运行次数（缺省 1）。 */
-  readonly k?: number;
-  /** 超时倍率（缺省 1）。 */
-  readonly timeoutScale?: number;
-  /** 覆盖任务声明的回合 token 预算（预算敏感性实验用；缺省用 `spec.maxTokens`）。 */
-  readonly maxTokensOverride?: number | undefined;
-  /** 保留隔离仓（排障用；缺省清理）。 */
-  readonly keepSandboxes?: boolean;
-  /** 逐次运行回调（进度/日志用）。 */
-  readonly onRun?: ((info: { readonly id: string; readonly runIndex: number; readonly ok: boolean }) => void) | undefined;
-}
+import type { LongTaskAgentRunnerOptions } from "./longTaskAgentRunner/longTaskAgentRunnerOptions.ts";
 
 /** transcript 上限（字符）：报告可读即可，避免长输出把进程内存撑爆。 */
 const TRANSCRIPT_LIMIT = 100_000;

@@ -25,29 +25,21 @@
  * @maturity L1 — 绞杀者等价（J6，逐位对照 + 变异自证）与注册口/治理 fail-closed 判据钉死
  * @maturityEvidence tests/unit/capabilityRegistry.test.ts
  */
+import type {
+CapabilityRecord,
+CapabilityRegistryPort,
+CapabilitySchemaRegistryPort,
+GovernancePatch,
+} from '../../contracts/ports/capability.ts';
+import { ISOLATION_LEVEL_ORDER,TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
 import type { PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
 import type { MoireMeta } from '../../contracts/ports/skill/moireMeta.ts';
 import type { MoireOptions } from '../../contracts/ports/skill/moireOptions.ts';
 import type { Skill } from '../../contracts/ports/skill/skill.ts';
-import type {
-  CapabilityRecord,
-  CapabilitySchemaRegistryPort,
-  CapabilityRegistryPort,
-  GovernancePatch,
-} from '../../contracts/ports/capability.ts';
-import { ISOLATION_LEVEL_ORDER, TRUST_TIER_ORDER } from '../../contracts/ports/capability.ts';
-import type { SkillRetrieveHit } from '../skill/skillRetriever.ts';
 import { SkillRegistry } from '../skill/skillRegistry.ts';
-
-/** 注册表装配项。 */
-export interface CapabilityRegistryOptions {
-  /** 类型注册表（`put` 的校验与默认档来源；必填，无它则「未注册类型即拒」无从谈起）。 */
-  readonly schemas: CapabilitySchemaRegistryPort;
-  /** 内部技能注册表（缺省新建；传入 = 与既有状态源共用同一份技能表）。 */
-  readonly skills?: SkillRegistry | undefined;
-  /** 晋升台账（治理变更留账；**缺省 = 治理变更一律拒绝**——无账不生效）。 */
-  readonly ledger?: PromotionLedgerPort | undefined;
-}
+import type { SkillRetrieveHit } from '../skill/skillRetriever.ts';
+import type { CapabilityRegistryOptions } from "./capabilityRegistry/capabilityRegistryOptions.ts";
+export type { CapabilityRegistryOptions } from "./capabilityRegistry/capabilityRegistryOptions.ts";
 
 /** 统一资产注册表：`SkillPort` 超集 + 资产实例与治理面。 */
 export class CapabilityRegistry implements CapabilityRegistryPort {

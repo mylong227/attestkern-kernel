@@ -1,4 +1,5 @@
 import type { RoutePrice } from '../model/routePrice.ts';
+import type { LegacyEntryPricing } from "./modelRouterEntryConfig/legacyEntryPricing.ts";
 
 /**
  * 模型路由条目配置（底层适配器 + 模型名 + 可选定价）。
@@ -21,11 +22,4 @@ export interface ModelRouterEntryConfig {
   /** 该 entry 能接受的最大上下文 token（by-context 用；缺省不限）。 */
   readonly maxContextTokens?: number;
 }
-
-/**
- * 旧版「每千 token」定价（**仅为兼容读取**；写入侧一律用 {@link RoutePrice}）。
- */
-export interface LegacyEntryPricing {
-  readonly inputPer1k: number;
-  readonly outputPer1k: number;
-}
+export type { LegacyEntryPricing } from "./modelRouterEntryConfig/legacyEntryPricing.ts";

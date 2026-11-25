@@ -1,22 +1,14 @@
 import { createHash } from 'node:crypto';
-import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
 import type {
-  MemoryFact,
-  MemoryProvenance,
+MemoryFact,
+MemoryProvenance,
 } from '../../../contracts/ports/memory/longTermMemory.ts';
+import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
+import type { MemoryAdmission } from "./memoryGovernance/memoryAdmission.ts";
+export type { MemoryAdmission } from "./memoryGovernance/memoryAdmission.ts";
+export type { MemoryProvenanceInput } from "./memoryGovernance/memoryProvenanceInput.ts";
 
-/** 记忆写入准入结论。 */
-export interface MemoryAdmission {
-  readonly ok: boolean;
-  readonly reason?: 'empty' | 'importance' | 'duplicate' | 'injection' | undefined;
-}
-
-/** 来源证据构建输入。 */
-export interface MemoryProvenanceInput {
-  readonly text: string;
-  readonly sourceEventIds: readonly string[];
-  readonly sourceTrust: 'user' | 'tool' | 'consolidated';
-}
+import type { MemoryProvenanceInput } from "./memoryGovernance/memoryProvenanceInput.ts";
 
 /**
  * 记忆治理（纯逻辑）：来源证据、写入准入、墓碑补丁。

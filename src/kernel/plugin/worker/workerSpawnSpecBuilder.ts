@@ -1,33 +1,11 @@
 import { dirname } from 'node:path';
-import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import { ENV,KernelEnv } from '../../config/kernelEnv.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
-import { KernelEnv, ENV } from '../../config/kernelEnv.ts';
+import type { WorkerSpawnSpec } from "./workerSpawnSpecBuilder/workerSpawnSpec.ts";
+export type { WorkerSpawnSpec } from "./workerSpawnSpecBuilder/workerSpawnSpec.ts";
+export type { WorkerSpawnSpecOptions } from "./workerSpawnSpecBuilder/workerSpawnSpecOptions.ts";
 
-/** Worker 进程启动参数。 */
-export interface WorkerSpawnSpec {
-  /** 可执行文件。 */
-  readonly bin: string;
-  /** argv。 */
-  readonly args: string[];
-  /** 环境变量。 */
-  readonly env: NodeJS.ProcessEnv;
-  /** Windows 上是否原样传 argv（仅 cmd 包装路径需要）。 */
-  readonly verbatim: boolean;
-}
-
-/** Worker 启动参数构造选项。 */
-export interface WorkerSpawnSpecOptions {
-  /** 插件入口绝对路径。 */
-  readonly entryPath: string;
-  /** 插件名。 */
-  readonly pluginName: string;
-  /** Worker 入口。 */
-  readonly workerEntry: string;
-  /** 会话标识。 */
-  readonly session: string;
-  /** OS 沙箱（可选）。 */
-  readonly sandbox?: SandboxPort;
-}
+import type { WorkerSpawnSpecOptions } from "./workerSpawnSpecBuilder/workerSpawnSpecOptions.ts";
 
 /**
  * 构造 Worker 的 spawn 参数（ADR-0012）。

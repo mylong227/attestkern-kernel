@@ -1,9 +1,10 @@
-import { isIP } from 'node:net';
 import { lookup } from 'node:dns/promises';
-import { IpAddress } from '../util/ipAddress.ts';
-import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from './ssrfPolicy.ts';
+import { isIP } from 'node:net';
 import type { SsrfOptions } from '../../contracts/ports/security/ssrfOptions.ts';
-import { KernelEnv, ENV } from '../config/kernelEnv.ts';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { IpAddress } from '../util/ipAddress.ts';
+import type { SsrfVerdict } from "./ssrfGuard/ssrfVerdict.ts";
+import { DEFAULT_SSRF_POLICY,type SsrfPolicy } from './ssrfPolicy.ts';
 
 /**
  * SSRF 防护：拦截私有/保留网段与云元数据端点的访问。
@@ -23,18 +24,10 @@ import { KernelEnv, ENV } from '../config/kernelEnv.ts';
  */
 
 export type { SsrfOptions } from '../../contracts/ports/security/ssrfOptions.ts';
+export type { SsrfDnsResolver } from "./ssrfGuard/ssrfDnsResolver.ts";
+export type { SsrfVerdict } from "./ssrfGuard/ssrfVerdict.ts";
 
-/** SSRF 拦截原因。 */
-export type SsrfVerdict =
-  { readonly blocked: false } | { readonly blocked: true; readonly reason: string };
-
-/**
- * DNS 解析器端口：`lookup(hostname, { all: true })` 的最小结构面。
- * 生产缺省绑 `node:dns/promises`；判据注入桩实现以离线覆盖「域名→危险 IP」路径。
- */
-export type SsrfDnsResolver = (
-  hostname: string,
-) => Promise<readonly { address: string; family: number }[]>;
+import type { SsrfDnsResolver } from "./ssrfGuard/ssrfDnsResolver.ts";
 
 /**
  * SSRF 防护引擎：云元数据/私有网段/非法字面量判定，fail-closed。

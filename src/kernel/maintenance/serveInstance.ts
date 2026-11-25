@@ -23,32 +23,18 @@
  * 默认**绝不**因为记录存在就去杀任何进程。
  */
 import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
+existsSync,
+mkdirSync,
+readFileSync,
+readdirSync,
+renameSync,
+rmSync,
+writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname,join } from 'node:path';
 import { OmniHome } from '../util/omniHome.ts';
-
-/** 一条 serve 实例记录（自描述：足以让人判断"这是谁、什么时候、在哪儿"）。 */
-export interface ServeInstanceRecord {
-  /** 进程 PID。 */
-  readonly pid: number;
-  /** 绑定地址（如 `127.0.0.1`）。 */
-  readonly host: string;
-  /** 监听端口。 */
-  readonly port: number;
-  /** 启动时刻（ISO 8601）。 */
-  readonly startedAt: string;
-  /** 工作区根（排障时最想知道的一项）。 */
-  readonly workspace: string;
-  /** 程序版本。 */
-  readonly version: string;
-}
+import type { ServeInstanceRecord } from "./serveInstance/serveInstanceRecord.ts";
+export type { ServeInstanceRecord } from "./serveInstance/serveInstanceRecord.ts";
 
 /** serve 实例记录：写、读、清扫、退役。 */
 export class ServeInstance {

@@ -29,84 +29,29 @@
  * @maturity L1 — 验签与信任根两道 / 篡改拒 / 无签名严格档拒、宽松档标 community / 体积与包数上限 fail-closed
  * @maturityEvidence tests/unit/privateSkillSource.test.ts
  */
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { readdirSync, statSync } from 'node:fs';
+import { readdirSync,statSync } from 'node:fs';
 import { join } from 'node:path';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
-import { PluginBundler } from './pluginBundler.ts';
 import { BundleCodec } from './bundleCodec.ts';
 import type { BundleManifest } from './pluginBundler.ts';
+import { PluginBundler } from './pluginBundler.ts';
+import type { SkillSourceDenialCode } from "./privateSkillSource/skillSourceDenialCode.ts";
+export type { BundleTrustTier } from "./privateSkillSource/bundleTrustTier.ts";
+export type { PrivateSkillSourceOptions } from "./privateSkillSource/privateSkillSourceOptions.ts";
+export type { SkillSourceDenialCode } from "./privateSkillSource/skillSourceDenialCode.ts";
+export type { SkillSourceEntry } from "./privateSkillSource/skillSourceEntry.ts";
+export type { SkillSourceObserver } from "./privateSkillSource/skillSourceObserver.ts";
+export type { SkillSourceSyncReport } from "./privateSkillSource/skillSourceSyncReport.ts";
 
-/** 私有源拒绝的**可机读拒因码**（§12.1-4）。 */
-export type SkillSourceDenialCode =
-  | 'read-failed'
-  | 'manifest-missing'
-  | 'signature-invalid'
-  | 'untrusted-publisher'
-  | 'unsigned-strict'
-  | 'hmac-not-credential'
-  | 'size-limit'
-  | 'count-limit';
+import type { SkillSourceObserver } from "./privateSkillSource/skillSourceObserver.ts";
 
-/** 观测回调（缺省写共享 logger；判据注入采集器）。 */
-export type SkillSourceObserver = (event: string, fields: Record<string, unknown>) => void;
+import type { SkillSourceEntry } from "./privateSkillSource/skillSourceEntry.ts";
 
-/** 签名档位（**不静默提档**：无签名永远是 community）。 */
-export type BundleTrustTier = 'verified' | 'community';
+import type { SkillSourceSyncReport } from "./privateSkillSource/skillSourceSyncReport.ts";
 
-/** 单个包的裁决结论。 */
-export interface SkillSourceEntry {
-  /** 包文件名（源目录内的相对名）。 */
-  readonly file: string;
-  /** 包名（清单 `name`；清单读不出来时为文件名）。 */
-  readonly name: string;
-  /** 版本（清单 `version`；缺省 `?`）。 */
-  readonly version: string;
-  /** 是否放行（true ⇒ 可进入安装路径）。 */
-  readonly accepted: boolean;
-  /** 信任档（放行时才有意义；拒绝时为 `community`——即"未被证实"）。 */
-  readonly tier: BundleTrustTier;
-  /** **可机读**拒因码（放行时为 undefined）。 */
-  readonly code?: SkillSourceDenialCode | undefined;
-  /** 拒绝原因（放行时为 undefined；必须可读且可行动）。 */
-  readonly reason?: string | undefined;
-  /** 签名形态（审计展示用）。 */
-  readonly signatureKind: 'ed25519' | 'hmac' | 'none';
-}
-
-/** 一次同步的结果。 */
-export interface SkillSourceSyncReport {
-  /** 逐包裁决（与 `list()` 同序）。 */
-  readonly entries: readonly SkillSourceEntry[];
-  /** 实际进入安装路径的包名。 */
-  readonly installed: readonly string[];
-  /** 被拒包名（附原因在 `entries` 里）。 */
-  readonly refused: readonly string[];
-}
-
-/** 私有技能源选项。 */
-export interface PrivateSkillSourceOptions {
-  /** 源目录（团队私有源；只读枚举其中的 `*.ohb`）。 */
-  readonly sourceDir: string;
-  /** 信任根：允许的发布者公钥（`ssh-ed25519 …`）。**空数组 ⇒ 严格档下一切皆拒**（fail-closed）。 */
-  readonly trustedPublicKeys: readonly string[];
-  /**
-   * 严格档：`true` ⇒ 只接收 `verified`（无签名一律拒，G2 判据）；`false` ⇒ 接收 `community` 但**如实标注**。
-   */
-  readonly strict: boolean;
-  /** 单次扫描的包数上限（缺省 256）：源是分发渠道，无上限等于让源目录决定宿主读多少文件。 */
-  readonly maxBundles?: number | undefined;
-  /** 单包字节上限（缺省 64 MiB）：先 stat 再读，超限**直接拒**而不是读进来再判断。 */
-  readonly maxBundleBytes?: number | undefined;
-  /** 观测回调（缺省写共享 logger）。 */
-  readonly observer?: SkillSourceObserver | undefined;
-  /** 安装回调（组合根接既有安装路径）；拒绝的包**永不**进入这里。 */
-  readonly install: (request: {
-    readonly path: string;
-    readonly manifest: BundleManifest;
-  }) => Promise<void>;
-}
+import type { PrivateSkillSourceOptions } from "./privateSkillSource/privateSkillSourceOptions.ts";
 
 /** 私有技能源：枚举 → 裁决 → （仅放行集）安装。 */
 export class PrivateSkillSource {
@@ -375,4 +320,3 @@ export class PrivateSkillSource {
     return `${parts[0] ?? ''} ${parts[1] ?? ''}`;
   }
 }
-

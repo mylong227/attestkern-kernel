@@ -1,13 +1,13 @@
-import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
-import type { MemoryFact } from '../../contracts/ports/memory/longTermMemory.ts';
-import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
-import type { SessionRecorder } from './sessionRecorder.ts';
+import type { LongTermMemoryPort,MemoryFact } from '../../contracts/ports/memory/longTermMemory.ts';
 import type { SkillRegistryPort } from '../../contracts/ports/skill/skillRegistryPort.ts';
-import { SkillSparsifier } from '../skill/skillSparsifier.ts';
 import { SkillActivationPlanner } from '../skill/skillActivationPlanner.ts';
-import { RuntimeFlags } from './runtimeFlags.ts';
-import { log as logger } from '../util/logger.ts';
+import { SkillSparsifier } from '../skill/skillSparsifier.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
+import { log as logger } from '../util/logger.ts';
+import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
+import { RuntimeFlags } from './runtimeFlags.ts';
+import type { SessionInjectorDeps } from "./sessionInjector/sessionInjectorDeps.ts";
+import type { SessionRecorder } from './sessionRecorder.ts';
 
 /**
  * 长期记忆 primer 产物的内容特征前缀（与 `injectMemoryPrimer` 拼出的开场文本同源）。
@@ -20,24 +20,7 @@ const SKILL_SPARSE_MAX = 5;
 
 /** 技能稀疏化的强命中下限（名字命中级）。 */
 const SKILL_SPARSE_MIN_KEEP = 3;
-
-/** 会话注入依赖。
- *
- * 存在理由（2026-10-03）：这三项注入此前是 `core/agent.ts` 的 5 个私有方法，把 `Agent` 推过
- * 编码标准的上帝类阈值（>25 方法）。它们依赖面很窄（技能注册表 + 长期记忆端口 + 事件日志），
- * 且**只做「往 recorder 追加 system 事件」**这一件事，与主循环（回合/步执行/装配）无耦合，
- * 正是该被拆出去的一组职责。拆出后 `Agent` 回到 23 个方法，且注入逻辑可独立单测。
- */
-export interface SessionInjectorDeps {
-  /** 技能注册表（缺省 = 不注入技能）。 */
-  readonly skills?: SkillRegistryPort | undefined;
-  /** 长期记忆端口（缺省 = primer 无数据可注入）。 */
-  readonly longTermMemory?: LongTermMemoryPort | undefined;
-  /** 只注入可信记忆（`trust:'untrusted'` 不进入 primer；缺省 false 保持旧行为）。 */
-  readonly trustedOnly?: boolean | undefined;
-  /** 多技能注入总字符预算（缺省 12000，也可用 `OMNI_SKILL_BUDGET_CHARS`）。 */
-  readonly skillBudgetChars?: number | undefined;
-}
+export type { SessionInjectorDeps } from "./sessionInjector/sessionInjectorDeps.ts";
 
 /**
  * 会话开场注入器：技能（命中才注入）+ 可选长期记忆 primer，**每会话只注入一次**（不是每回合）。

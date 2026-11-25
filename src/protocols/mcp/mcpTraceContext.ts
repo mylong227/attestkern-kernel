@@ -7,26 +7,12 @@
  * 二者用 trace id 关联；非 32-hex 的既有 id 会被散列成 32-hex，保持同一链路可追溯。
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash,randomBytes } from 'node:crypto';
 import { McpProtocol } from './mcpProtocol.ts';
+import type { McpTraceCarrier } from "./mcpTraceContext/mcpTraceCarrier.ts";
+export type { McpTraceCarrier } from "./mcpTraceContext/mcpTraceCarrier.ts";
 
-/** W3C trace 载体（至少含 traceparent）。 */
-export interface McpTraceCarrier {
-  /** `00-<32hex trace-id>-<16hex span-id>-<2hex flags>`。 */
-  readonly traceparent: string;
-  /** W3C tracestate（可缺省）。 */
-  readonly tracestate?: string | undefined;
-  /** W3C baggage（可缺省）。 */
-  readonly baggage?: string | undefined;
-}
-
-/** 解析出的 traceparent 片段。 */
-interface TraceParentParts {
-  readonly version: string;
-  readonly traceId: string;
-  readonly spanId: string;
-  readonly flags: string;
-}
+import type { TraceParentParts } from "./mcpTraceContext/traceParentParts.ts";
 
 /**
  * MCP trace 上下文工具（AsyncLocalStorage 传播 + W3C 编解码）。

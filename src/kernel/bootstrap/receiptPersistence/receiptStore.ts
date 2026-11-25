@@ -1,0 +1,183 @@
+import { createPrivateKey,generateKeyPairSync,type KeyObject } from "node:crypto";
+import { chmodSync,existsSync,mkdirSync,readFileSync,writeFileSync } from "node:fs";
+import { dirname,join,resolve } from "node:path";
+import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
+import { ErrorMessage } from "../../util/errorMessage.ts";
+import { JsonlLines } from "../../util/jsonlLines.ts";
+import type { ReceiptPaths } from "../receiptPersistence/receiptPaths.ts";
+import type { ReceiptPersistOptions } from "../receiptPersistence/receiptPersistOptions.ts";
+import { DEFAULT_DIR } from "./receiptPersistenceValues.ts";
+
+export class ReceiptStore {
+  private constructor() {}
+
+  /** 解析 `receipts.persist` 为具体路径。 */
+  public static paths(
+  option: true | string | ReceiptPersistOptions,
+  workspaceRoot: string,
+  issuerId: string,
+): ReceiptPaths {
+  let receiptsPath: string | undefined;
+  let object: ReceiptPersistOptions = {};
+  if (option === true) {
+    receiptsPath = undefined;
+  } else if (typeof option === 'string') {
+    const resolved = resolve(option);
+    receiptsPath = resolved.endsWith('.jsonl') ? resolved : undefined;
+    object = resolved.endsWith('.jsonl') ? {} : { dir: resolved };
+  } else {
+    object = option;
+    receiptsPath = option.path === undefined ? undefined : resolve(option.path);
+  }
+  const directory =
+    object.dir === undefined
+      ? receiptsPath === undefined
+        ? join(workspaceRoot, DEFAULT_DIR)
+        : undefined
+      : resolve(object.dir);
+  const file = receiptsPath ?? join(directory ?? join(workspaceRoot, DEFAULT_DIR), `${ReceiptStore.safeName(issuerId)}.jsonl`);
+  return {
+    receiptsPath: file,
+    keyPath: object.keyPath === undefined ? `${file}.key.pem` : resolve(object.keyPath),
+  };
+  }
+
+/**
+ * 读取既有回执存档（逐行 JSON；坏行 fail-closed）。
+ * @param path JSONL 路径；不存在返回空数组（首次启动）。
+ * @returns 回执数组（链序）。
+ * @throws Error 文件存在但任一行非法 JSON / 非对象时抛出（带行号）。
+ */
+  /** 读取既有回执存档（逐行 JSON；坏行 fail-closed）。 */
+  public static load(path: string): readonly ActionReceipt[] {
+    const out: ActionReceipt[] = [];
+    ReceiptStore.forEach(path, (receipt) => {
+      out.push(receipt);
+    });
+    return out;
+  }
+
+  /**
+   * 逐行流式读取回执存档（2026-11-10 启动峰值收尾）：内存只保留当前行。
+   * @param path JSONL 路径；不存在时直接返回（首次启动）。
+   * @param onReceipt 每行回调。
+   * @returns 无返回值。
+   * @throws Error 任一行非法时抛出（带行号）。
+   */
+  public static forEach(path: string, onReceipt: (receipt: ActionReceipt) => void): void {
+    if (!existsSync(path)) return;
+    let lineNo = 0;
+    try {
+      JsonlLines.forEach(path, (raw) => {
+        lineNo += 1;
+        const line = raw.trim();
+        if (line === '') return;
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(line);
+        } catch (error) {
+          throw new Error(
+            `回执存档损坏: ${String(path)} 第 ${String(lineNo)} 行不是合法 JSON（${String(ErrorMessage.of(error))}）——` +
+              `审计链拒绝跳过坏行`,
+          );
+        }
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          throw new Error(`回执存档损坏: ${String(path)} 第 ${String(lineNo)} 行不是回执对象`);
+        }
+        onReceipt(parsed as ActionReceipt);
+      });
+    } catch (error) {
+      if (error instanceof Error && error.message.includes(path)) throw error;
+      throw new Error(
+        `读取回执存档失败: ${String(path)}（${String(ErrorMessage.of(error))}）`,
+      );
+    }
+  }
+
+  /**
+   * 流式巡检存档：条数 + 是否含签名回执（启动分流用，不物化数组）。
+   * @param path JSONL 路径；不存在返回 `{count:0, hasSigned:false}`。
+   * @returns 巡检结果。
+   */
+  public static inspect(path: string): { readonly count: number; readonly hasSigned: boolean } {
+    let count = 0;
+    let hasSigned = false;
+    ReceiptStore.forEach(path, (receipt) => {
+      count += 1;
+      if (receipt.signature !== null) hasSigned = true;
+    });
+    return { count, hasSigned };
+  }
+
+/**
+ * 读取既有签名私钥。
+ * @param path PEM 路径。
+ * @returns KeyObject；文件不存在时 undefined（首次启动）。
+ * @throws Error 文件存在但无法解析时抛出。
+ */
+  /** 读取既有签名私钥。 */
+  public static readKey(path: string): KeyObject | undefined {
+  let pem: string;
+  try {
+    pem = readFileSync(path, 'utf8');
+  } catch (error) {
+    if (ReceiptStore.isNotFound(error)) return undefined;
+    throw new Error(`读取回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
+  }
+  try {
+    return createPrivateKey(pem);
+  } catch (error) {
+    throw new Error(`回执签名密钥不可解析: ${String(path)}（${String(ErrorMessage.of(error))}）`);
+  }
+  }
+
+/**
+ * 创建并落盘签名私钥（0600；并发首启用 `wx` 保证只有一个赢家，另一个读回）。
+ * @param path PKCS#8 PEM 路径。
+ * @returns 私钥 KeyObject。
+ * @throws Error 目录/写入失败，或并发赢家写出的文件不可读时抛出。
+ */
+  /** 创建并落盘签名私钥（0600；并发首启用 `wx` 保证只有一个赢家，另一个读回）。 */
+  public static createKey(path: string): KeyObject {
+  const { privateKey } = generateKeyPairSync('ed25519');
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  mkdirSync(dirname(path), { recursive: true });
+  try {
+    // mode 0o600 仅 POSIX 生效；Windows 上由 ACL 决定。
+  writeFileSync(path, pem, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+  } catch (error) {
+    if ((error as { code?: unknown }).code === 'EEXIST') {
+      const existing = ReceiptStore.readKey(path);
+      if (existing === undefined) throw error;
+      return existing;
+    }
+    throw new Error(`写入回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
+  }
+  try {
+    chmodSync(path, 0o600);
+  } catch {
+    // Windows 上 chmod 语义有限：写失败不阻断（mode 已在创建时给 0600）。
+  }
+  return privateKey;
+  }
+
+/**
+ * issuerId → 安全文件名（去掉路径分隔符/空白；空则 `default`）。
+ * @param issuerId 链身份。
+ * @returns 文件名片段。
+ */
+    private static safeName(issuerId: string): string {
+  const cleaned = issuerId.replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^[._-]+/u, '');
+  return cleaned === '' ? 'default' : cleaned;
+  }
+
+/**
+ * ENOENT 判定（只认文件缺失，不把权限错误当首次启动）。
+ * @param error 捕获异常。
+ * @returns 是否 ENOENT。
+ */
+    private static isNotFound(error: unknown): boolean {
+  return (error as { code?: unknown } | null)?.code === 'ENOENT';
+  }
+
+}

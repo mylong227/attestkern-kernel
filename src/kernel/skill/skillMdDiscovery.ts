@@ -1,20 +1,12 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync,readdirSync,readFileSync,statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SkillEntry } from '../../contracts/ports/skill/skillEntry.ts';
-import { SkillMdCodec } from './skillMdCodec.ts';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
-import { KernelEnv, ENV } from '../config/kernelEnv.ts';
-
-/** 技能元数据（阶段一发现，不含正文）。 */
-export interface SkillMetadata {
-  readonly name: string;
-  readonly description: string;
-  readonly tags?: readonly string[] | undefined;
-  readonly trust: 'workspace';
-  /** 来源 `SKILL.md` 绝对路径（找不到时为空串）。 */
-  readonly file: string;
-}
+import { SkillMdCodec } from './skillMdCodec.ts';
+import type { SkillMetadata } from "./skillMdDiscovery/skillMetadata.ts";
+export type { SkillMetadata } from "./skillMdDiscovery/skillMetadata.ts";
 
 /**
  * `SKILL.md` 工作区发现（INT-04，2026-10-21）。

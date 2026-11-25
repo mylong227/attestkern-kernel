@@ -1,5 +1,5 @@
-import type { CheckpointMeta } from './checkpointMeta.ts';
 import type { SessionEvent } from '../event.ts';
+import type { CheckpointMeta } from './checkpointMeta.ts';
 
 /**
  * 检查点管理器端口（P1 解耦）。
@@ -10,6 +10,8 @@ import type { SessionEvent } from '../event.ts';
  */
 /** 检查点管理器端口：打快照 / 回滚到指定或最近检查点。 */
 export interface CheckpointManagerPort {
+  /** Recover an interrupted rollback before loading its session. */
+  recover?(sessionId: string): Promise<void>;
   /** 为当前 session 打快照；返回 meta。已存在同 label 则覆盖。 */
   snapshot(sessionId: string, label: string): Promise<CheckpointMeta>;
   /**

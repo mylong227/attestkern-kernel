@@ -5,21 +5,11 @@
  * 使用 Ed25519（Node 内置 crypto）。分发方用私钥签名；使用方在 `--skills` 加载时用
  * `OMNI_SKILL_TRUSTED_KEY` 指向的可信公钥验签，未配置可信公钥的签名包一律拒绝。
  */
-import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
+import { createPrivateKey,createPublicKey,sign,verify } from 'node:crypto';
 import type { SkillEntry } from '../../contracts/ports/skill/skillEntry.ts';
 import { CanonicalOrder } from '../util/canonicalOrder.ts';
-
-/** 已签名技能包。 */
-export interface SignedSkillManifest {
-  /** 版本固定 1。 */
-  readonly version: 1;
-  /** 技能清单。 */
-  readonly skills: readonly SkillEntry[];
-  /** 分发方公钥（PEM）。 */
-  readonly publicKey: string;
-  /** Ed25519 签名（base64）。 */
-  readonly signature: string;
-}
+import type { SignedSkillManifest } from "./skillManifestSigner/signedSkillManifest.ts";
+export type { SignedSkillManifest } from "./skillManifestSigner/signedSkillManifest.ts";
 
 /**
  * 技能包签名器（纯函数 + 注入密钥）。

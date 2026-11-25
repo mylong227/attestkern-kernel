@@ -1,19 +1,14 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
 import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolPort,
-  ToolResult,
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolPort,
+ToolResult,
 } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
 import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
-
-/** 已注册工具：定义 + 处理函数。 */
-interface RegisteredTool {
-  readonly definition: ToolDefinition;
-  readonly handler: ToolHandler;
-}
+import { ErrorMessage } from '../../util/errorMessage.ts';
+import type { RegisteredTool } from "./registryToolPort/registeredTool.ts";
 
 /** 工具聚合适配器：把多个工具定义+处理器组装成一个 ToolPort（可注册/替换/扩展）。 */
 export class RegistryToolPort implements ToolPort, ToolRegistryPort {

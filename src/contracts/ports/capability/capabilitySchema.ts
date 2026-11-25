@@ -11,32 +11,16 @@
  * - **台账语义显式化**：该类型的变更走哪条链、快照粒度是全表还是单资产，由类型声明，
  *   注册表按声明执行（而不是让每个调用点各自猜）。
  */
+import type { AssetBenchmark } from "./capabilitySchema/assetBenchmark.ts";
 import type { IsolationLevel } from './isolationLevel.ts';
 import type { TrustTier } from './trustTier.ts';
+export type { AssetBenchmark } from "./capabilitySchema/assetBenchmark.ts";
+export type { EvalContext } from "./capabilitySchema/evalContext.ts";
+export type { SchemaValidation } from "./capabilitySchema/schemaValidation.ts";
 
-/**
- * 资产级基准函数：资产 → 0..1 得分。
- *
- * **为什么不直接复用 `evolution/failClosedEvolutionGate` 的 `BenchmarkFn`**：那个签名收窄在
- * `Candidate`（技能候选）上，而本协议要能描述**任意**资产类型；端口恒不依赖实现层（Ω-0）。
- * 从 `AssetBenchmark` 到门禁 `BenchmarkFn` 的桥接属实现层职责（Wave B 的评估器做这件事）。
- */
-export type AssetBenchmark = (asset: unknown) => number | Promise<number>;
+import type { SchemaValidation } from "./capabilitySchema/schemaValidation.ts";
 
-/** 结构校验结论（fail-closed：`ok: false` 必须带**可行动**的原因，进审计与错误消息）。 */
-export type SchemaValidation =
-  { readonly ok: true } | { readonly ok: false; readonly reason: string };
-
-/** 评估上下文（类型作者的 `evalContract` 用它决定怎么量）。 */
-export interface EvalContext {
-  /** 评估器标识（进 `CapabilityRecord.fitness.evaluator` 与审计）。 */
-  readonly evaluator: string;
-  /**
-   * 候选资产所属工况桶键（可选）：分桶口径由类型作者与调度方协商，
-   * 注册表只透传不解释（沿 Wave A「工况桶键语义归调用方」的同一决定）。
-   */
-  readonly bucketKey?: string | undefined;
-}
+import type { EvalContext } from "./capabilitySchema/evalContext.ts";
 
 /** 资产类型描述符。 */
 export interface CapabilitySchema {

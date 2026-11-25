@@ -1,15 +1,8 @@
 import type { ContainerPort } from '../../contracts/ports/runtime/containerPort.ts';
 import type { ServiceKeyLike } from '../../contracts/ports/runtime/serviceKeyLike.ts';
-import type { ToolDefinition, ToolPort } from '../../contracts/ports/tool/tool.ts';
+import type { ToolDefinition,ToolPort } from '../../contracts/ports/tool/tool.ts';
 import type { ToolHandler } from '../../contracts/ports/tool/toolHandler.ts';
-
-/** 带注册能力的工具端口（`RegistryToolPort` 的结构子集）。 */
-type RegistrarToolPort = ToolPort & {
-  register?: (definition: ToolDefinition, handler: ToolHandler) => void;
-  unregister?: (name: string) => boolean;
-  listDirect?: () => readonly ToolDefinition[];
-  markDeferred?: (names: readonly string[]) => void;
-};
+import type { RegistrarToolPort } from "./pluginServiceContainer/registrarToolPort.ts";
 
 /**
  * 插件专用服务容器（2026-10-21）。

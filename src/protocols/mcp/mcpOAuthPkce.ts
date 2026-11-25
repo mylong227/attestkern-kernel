@@ -4,40 +4,16 @@
  * 只做**纯协议**：生成 verifier/challenge/state、拼授权 URL、解析回调。
  * 浏览器打开与本地回调服务器仍由后续 `mcp auth` 命令接线；本类不触网、不落盘。
  */
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash,randomBytes } from 'node:crypto';
+import type { PkcePair } from "./mcpOAuthPkce/pkcePair.ts";
 import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
+export type { AuthorizationUrlOptions } from "./mcpOAuthPkce/authorizationUrlOptions.ts";
+export type { OAuthCallback } from "./mcpOAuthPkce/oAuthCallback.ts";
+export type { PkcePair } from "./mcpOAuthPkce/pkcePair.ts";
 
-/** PKCE 对（RFC 7636；本仓固定 S256）。 */
-export interface PkcePair {
-  /** 高熵 verifier（base64url，43..128 字符）。 */
-  readonly verifier: string;
-  /** S256 challenge。 */
-  readonly challenge: string;
-  /** 固定 S256。 */
-  readonly method: 'S256';
-}
+import type { AuthorizationUrlOptions } from "./mcpOAuthPkce/authorizationUrlOptions.ts";
 
-/** 授权 URL 参数。 */
-export interface AuthorizationUrlOptions {
-  readonly authorizationEndpoint: string;
-  readonly clientId: string;
-  readonly redirectUri: string;
-  readonly challenge: string;
-  readonly state: string;
-  readonly scopes?: readonly string[] | undefined;
-  /** RFC 8707 resource。 */
-  readonly resource?: string | undefined;
-}
-
-/** 回调解析结果。 */
-export interface OAuthCallback {
-  readonly code?: string | undefined;
-  readonly state?: string | undefined;
-  readonly error?: string | undefined;
-  readonly errorDescription?: string | undefined;
-  /** 授权服务器签发者（RFC 9207；存在时客户端 MUST 与记录的 issuer 比对）。 */
-  readonly iss?: string | undefined;
-}
+import type { OAuthCallback } from "./mcpOAuthPkce/oAuthCallback.ts";
 
 /** PKCE 纯工具。 */
 export class McpOAuthPkce {

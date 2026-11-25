@@ -11,85 +11,21 @@
  * shell 可执行文件位置**由环境派生**（`ComSpec` / `SHELL`），不硬编码绝对路径。
  */
 
-import { spawn } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
-import { ShellInvocation } from './shellInvocation.ts';
+import { spawn } from 'node:child_process';
 import { ProcessTreeKiller } from './processTreeKiller.ts';
+import { ShellInvocation } from './shellInvocation.ts';
+import type { ShellRunOptions } from "./shellProcessRunner/shellRunOptions.ts";
+export type { ShellRunOptions } from "./shellProcessRunner/shellRunOptions.ts";
+export type { ShellRunOutcome } from "./shellProcessRunner/shellRunOutcome.ts";
 
-/** 单次执行参数。 */
-export interface ShellRunOptions {
-  /** 工作目录（`undefined` 表示继承进程 cwd）。 */
-  readonly cwd: string | undefined;
-  /** 子进程环境变量。 */
-  readonly env: NodeJS.ProcessEnv;
-  /** 超时（毫秒），到时终止子进程并置 `timedOut`。 */
-  readonly timeoutMs: number;
-  /** 单路（stdout / stderr 各自）缓冲上限（字节），超出即截断并置 `overflowed`。 */
-  readonly maxBufferBytes: number;
-  /**
-   * 是否分配伪终端（PTY）执行：经 GNU `script` 包一层，让 TUI 程序拿到真终端。
-   * `true` 时会调用 {@link ShellInvocation.ptyCommand} 得到 `{bin,args}`；
-   * 当前平台不可用时该方法会**同步抛出**，由 {@link run} 的 try/catch 转成 reject（上层 fail-closed）。
-   * 省略时按 `false` 处理（普通管道执行）。
-   */
-  readonly pty?: boolean;
-  /**
-   * 会话取消信号（审计 §1.7）：给出时，取消即**立即终止整棵进程树**并置 `aborted`。
-   * 此前该信号根本没被本执行器消费——取消后命令仍会跑到自己的超时（最长 10 分钟），
-   * 且只杀直接子进程。省略时行为与改造前逐字一致（零行为变更）。
-   */
-  readonly signal?: AbortSignal | undefined;
-}
+import type { ShellRunOutcome } from "./shellProcessRunner/shellRunOutcome.ts";
 
-/** 单次执行结果（不抛异常，全部状态显式回传）。 */
-export interface ShellRunOutcome {
-  /** 标准输出的原始字节（未解码，交由调用方按码页解码）。 */
-  readonly stdout: Buffer;
-  /** 标准错误的原始字节。 */
-  readonly stderr: Buffer;
-  /** 退出码（被信号终止时为 `null`）。 */
-  readonly exitCode: number | null;
-  /** 终止信号（未因信号终止时为 `null`）。 */
-  readonly signal: string | null;
-  /** 是否因超时被终止。 */
-  readonly timedOut: boolean;
-  /** 输出是否超限被截断（截断同时会终止子进程）。 */
-  readonly overflowed: boolean;
-  /** 是否因会话取消信号被终止（与超时区分，便于上层给出不同文案）。 */
-  readonly aborted: boolean;
-  /**
-   * 本次结果是否来自「继承控制台」的回退启动（见 {@link ShellProcessRunner.isDllInitFailure}）。
-   *
-   * `true` = 首次带 `CREATE_NO_WINDOW` 的启动在 DLL 初始化阶段就死了（STATUS_DLL_INIT_FAILED），
-   * 本结果由**第二次**（不加该标志、改为继承父进程控制台）的启动产出。诚实上报：调用方据此知道
-   * 「命令实际跑过两次」这一事实（首次不可能产生副作用——它连 DLL 都没加载起来）。
-   */
-  readonly consoleFallback?: boolean;
-}
+import type { Collector } from "./shellProcessRunner/collector.ts";
 
-/** 输出累积器。 */
-interface Collector {
-  chunks: Buffer[];
-  bytes: number;
-}
+import type { RunState } from "./shellProcessRunner/runState.ts";
 
-/** 一次执行的内部状态（`run` 与其终止装配共享，避免把 `run` 撑成超长函数）。 */
-interface RunState {
-  readonly out: Collector;
-  readonly err: Collector;
-  timedOut: boolean;
-  overflowed: boolean;
-  aborted: boolean;
-  settled: boolean;
-}
-
-/** 终止装配的句柄：`clear()` 撤销定时器与取消订阅，`terminate()` 终止整棵树。 */
-interface TerminationHandle {
-  clear(): void;
-  terminate(): void;
-  /** 绑定「终止后宽限期到期仍未收到 close」的兜底收尾回调（见 `run` 内注释）。 */
-  onGiveUp(callback: () => void): void;
-}
+import type { TerminationHandle } from "./shellProcessRunner/terminationHandle.ts";
 
 /**
  * shell 子进程执行器：`spawn` 显式 argv 执行命令文本，状态全过程显式。

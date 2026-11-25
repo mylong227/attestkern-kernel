@@ -10,23 +10,12 @@
  * 生命周期：`SessionStateStore.sessionOf(id)` 创建/续命；LRU 驱逐或显式 `clear()`
  * 调 `close()`；关闭后 `beginTurn()` fail-closed（防止已回收会话继续写状态）。
  */
+import type { SessionTurnLease } from "./session/sessionTurnLease.ts";
 import { SessionScopedState } from './sessionScopedState.ts';
+export type { SessionSnapshot } from "./session/sessionSnapshot.ts";
+export type { SessionTurnLease } from "./session/sessionTurnLease.ts";
 
-/** 会话回合租约（运行时登记项的聚合侧视图；Session 只持有引用，不解释资源）。 */
-export interface SessionTurnLease {
-  readonly cancel: unknown;
-  readonly persister: unknown;
-}
-
-/** 会话快照（观测/测试出口；不含可变引用）。 */
-export interface SessionSnapshot {
-  readonly id: string;
-  readonly turns: number;
-  readonly createdAt: number;
-  readonly lastUsedAt: number;
-  readonly closed: boolean;
-  readonly running: boolean;
-}
+import type { SessionSnapshot } from "./session/sessionSnapshot.ts";
 
 /** 会话聚合：身份 + 跨回合状态 + 生命周期计数。 */
 export class Session {

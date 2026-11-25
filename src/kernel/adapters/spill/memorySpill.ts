@@ -1,14 +1,10 @@
-import type { SpillHandle, SpillPort } from '../../../contracts/ports/memory/spill.ts';
+import type { SpillHandle,SpillPort } from '../../../contracts/ports/memory/spill.ts';
 import { Id } from '../../util/id.ts';
+import type { MemorySpillOptions } from "./memorySpill/memorySpillOptions.ts";
 
 /** 内存外溢默认总字节上限：64 MiB。 */
 export const DEFAULT_MEMORY_SPILL_MAX_BYTES = 64 * 1024 * 1024;
-
-/** 内存外溢选项。 */
-export interface MemorySpillOptions {
-  /** 总字节上限（缺省 64 MiB；`0`/负数 = 不限制，供测试/长期驻留场景）。 */
-  readonly maxBytes?: number | undefined;
-}
+export type { MemorySpillOptions } from "./memorySpill/memorySpillOptions.ts";
 
 /**
  * @beta

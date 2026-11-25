@@ -12,24 +12,11 @@
  * @maturityEvidence tests/unit/skillSparsifier.test.ts
  */
 import type { Skill } from './skill.ts';
+import type { SkillSparseOptions } from "./skillSparsifier/skillSparseOptions.ts";
+export type { SkillSparseOptions } from "./skillSparsifier/skillSparseOptions.ts";
+export type { SparseResult } from "./skillSparsifier/sparseResult.ts";
 
-/** 稀疏化选项。 */
-export interface SkillSparseOptions {
-  /** 最多保留条数（默认 5；超出预算时按得分从低往高剪）。 */
-  readonly maxSkills?: number;
-  /** 强命中下限（默认 3 = 名字命中级）：得分 ≥ 此值的技能即使超出 top-k 也保留（fail-soft 下限）。 */
-  readonly minKeepScore?: number;
-}
-
-/** 稀疏化结果（审计/回归对照用）。 */
-export interface SparseResult {
-  /** 保留的技能（按得分降序）。 */
-  readonly kept: readonly Skill[];
-  /** 被剪掉的技能（长尾）。 */
-  readonly dropped: readonly Skill[];
-  /** 每条技能的得分（kept ∪ dropped 与输入一一对应，键 = 技能名）。 */
-  readonly scores: ReadonlyMap<string, number>;
-}
+import type { SparseResult } from "./skillSparsifier/sparseResult.ts";
 
 /**
  * 技能稀疏化器：对「已命中技能 × 提示文本」做预算化取舍。

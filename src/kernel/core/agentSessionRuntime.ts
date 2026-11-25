@@ -1,49 +1,24 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
-import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
-import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
-import { SessionRecorder } from './sessionRecorder.ts';
-import { SessionRunTable, type SessionRunEntry } from './sessionRunTable.ts';
-import { EventPersister } from './loop/eventPersister.ts';
-import { CancellationToken } from './loop/cancellationToken.ts';
-import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
-import type { TurnRunner } from './turnRunner.ts';
-import type { Session } from './session/session.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
+import type { AgentSessionOpen } from "./agentSessionRuntime/agentSessionOpen.ts";
+import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
+import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
+import { CancellationToken } from './loop/cancellationToken.ts';
+import { EventPersister } from './loop/eventPersister.ts';
+import type { Session } from './session/session.ts';
+import { SessionRecorder } from './sessionRecorder.ts';
+import { SessionRunTable,type SessionRunEntry } from './sessionRunTable.ts';
+import type { TurnRunner } from './turnRunner.ts';
+export type { AgentSessionFinish } from "./agentSessionRuntime/agentSessionFinish.ts";
+export type { AgentSessionOpen } from "./agentSessionRuntime/agentSessionOpen.ts";
 
-/** 会话资源登记结果：登记项 + 回合执行器延迟绑定器。 */
-export interface AgentSessionOpen {
-  /** 本回合的取消令牌 / 持久化器 / 回卷器 / 内存事件读取器。 */
-  readonly entry: SessionRunEntry;
-  /**
-   * 绑定当前回合的 `TurnRunner`（回卷后需重新对齐压缩游标；登记发生在构建之前，故延迟）。
-   * @param runner 当前回合执行器。
-   * @returns 无返回值。
-   */
-  bindRunner(runner: TurnRunner): void;
-}
+import type { AgentSessionFinish } from "./agentSessionRuntime/agentSessionFinish.ts";
 
-/** 收尾结果：落盘覆盖的事件数 + 失败原因（fail-soft 但可观测）。 */
-export interface AgentSessionFinish {
-  readonly persistedAt: number;
-  readonly error: string | undefined;
-}
-
-/** 预留槽位：身份令牌 + 本回合取消令牌（2026-11-11 审计 P1：占位期也要可取消）。 */
-interface SessionReservation {
-  /** 身份令牌（释放/反登记只认自己）。 */
-  readonly token: object;
-  /**
-   * 本回合的取消令牌。
-   *
-   * 在**预留**时就创建、由 `open()` 收养：这样 `resume/fork` 在 `await storage.load(...)`
-   * 期间按 Stop（或 shutdown）也能取消——旧实现占位期没有令牌，`cancel()` 只查在跑表，
-   * 于是加载阶段取消是空操作，回合照常跑完（并把结果当成正常完成）。
-   */
-  readonly cancel: CancellationToken;
-}
+import type { SessionReservation } from "./agentSessionRuntime/sessionReservation.ts";
 
 /**
  * Agent 会话运行时：在跑会话表、取消令牌、write-behind 持久化器、回卷登记的生命周期。
@@ -165,6 +140,7 @@ export class AgentSessionRuntime {
     if (live !== undefined) {
       return live.events();
     }
+    await this.checkpoints.recover?.(sessionId);
     return this.storage.load(sessionId);
   }
 

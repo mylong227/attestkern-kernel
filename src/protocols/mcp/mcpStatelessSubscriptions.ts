@@ -4,46 +4,18 @@
  * 负责在途订阅的登记、ack 超时、通知/关闭响应路由与取消；JSON-RPC id 由客户端统一分配，
  * 以保持普通请求与订阅共用单调序列。transport 与每请求 `_meta` 构造器由构造注入。
  */
-import type { RpcMessage, RpcNotification, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
-import { jsonRpc } from '../../kernel/protocolsSupport.ts';
 import type { McpSubscriptionFilter } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
+import type { RpcMessage,RpcNotification,RpcResponse,Transport } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
 import type { McpStatelessRequestMeta } from './mcpStatelessRequestMeta.ts';
+import type { McpSubscriptionHandlers } from "./mcpStatelessSubscriptions/mcpSubscriptionHandlers.ts";
+export type { McpSubscription } from "./mcpStatelessSubscriptions/mcpSubscription.ts";
+export type { McpSubscriptionHandlers } from "./mcpStatelessSubscriptions/mcpSubscriptionHandlers.ts";
 
-/** 订阅回调。 */
-export interface McpSubscriptionHandlers {
-  /** 收到该订阅的通知（ack 之后的业务通知）。 */
-  readonly onNotification?: ((notification: RpcNotification) => void) | undefined;
-  /** 服务端优雅关闭订阅（收到完成响应）。 */
-  readonly onClose?: ((result: unknown) => void) | undefined;
-}
+import type { McpSubscription } from "./mcpStatelessSubscriptions/mcpSubscription.ts";
 
-/** 已建立的订阅句柄。 */
-export interface McpSubscription {
-  /** subscriptionId（listen 请求的 JSON-RPC id）。 */
-  readonly id: number | string;
-  /** 服务端 ack 的过滤条件（可能比请求的少）。 */
-  readonly acknowledged: McpSubscriptionFilter;
-  /**
-   * 结束订阅（发 `notifications/cancelled`）。
-   * @returns 无返回值。
-   */
-  close(): void;
-}
-
-/** 在途订阅（ack 前的 Promise 与定时器）。 */
-interface PendingSubscription {
-  /** ack 兑现器。 */
-  readonly resolve: (filter: McpSubscriptionFilter) => void;
-  /** ack 失败器。 */
-  readonly reject: (error: Error) => void;
-  /** ack 超时定时器。 */
-  readonly timer: ReturnType<typeof setTimeout>;
-  /** 订阅回调。 */
-  readonly handlers: McpSubscriptionHandlers;
-  /** 是否已结束。 */
-  closed: boolean;
-}
+import type { PendingSubscription } from "./mcpStatelessSubscriptions/pendingSubscription.ts";
 
 /**
  * 无状态客户端的订阅登记表与通知分发器。

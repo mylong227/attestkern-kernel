@@ -1,19 +1,10 @@
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync, truncateSync } from 'node:fs';
+import { appendFileSync,closeSync,existsSync,mkdirSync,openSync,readFileSync,readSync,statSync,truncateSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { TornTailReport } from "./durableJsonlAppender/tornTailReport.ts";
+export type { DurableAppendOptions } from "./durableJsonlAppender/durableAppendOptions.ts";
+export type { TornTailReport } from "./durableJsonlAppender/tornTailReport.ts";
 
-/** 撕裂尾行修复报告。 */
-export interface TornTailReport {
-  /** 是否发现并修复了撕裂尾行。 */
-  readonly repaired: boolean;
-  /** 修复时丢弃的残行字节数（无撕裂为 0）。 */
-  readonly bytesLost: number;
-}
-
-/** 追加选项。 */
-export interface DurableAppendOptions {
-  /** 新文件权限位（缺省 0600；Win32 上为 no-op，ACL 语义由平台决定）。 */
-  readonly mode?: number | undefined;
-}
+import type { DurableAppendOptions } from "./durableJsonlAppender/durableAppendOptions.ts";
 
 /**
  * 追加式账本的唯一写入器（崩溃一致 + 尾行自愈 + 诚读）。

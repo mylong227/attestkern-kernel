@@ -1,19 +1,11 @@
 import { join } from 'node:path';
-import { WorkflowIsolation } from './workflowIsolation.ts';
-import { WorkflowRunner, type WorkflowRunnerOptions } from './workflowRunner.ts';
-import type { WorkflowDef, WorkflowResult } from './workflowTypes.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
 import { EffectExecutor } from '../core/effects/effectExecutor.ts';
-
-/** 隔离运行选项（禁布尔旗标参数：隔离/主仓/提交门禁各就各位）。 */
-export interface WorkflowIsolatedRunOptions {
-  /** 是否启用 worktree 隔离。 */
-  readonly isolate: boolean;
-  /** 主工作区根。 */
-  readonly repoRoot: string;
-  /** 提交前逐路径门禁（拒绝即抛错，主工作区保持不变）。 */
-  readonly guard?: ((paths: readonly string[]) => Promise<void>) | undefined;
-}
+import type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
+import { WorkflowIsolation } from './workflowIsolation.ts';
+import { WorkflowRunner,type WorkflowRunnerOptions } from './workflowRunner.ts';
+import type { WorkflowDef,WorkflowResult } from './workflowTypes.ts';
+export type { WorkflowIsolatedRunOptions } from "./workflowIsolatedRun/workflowIsolatedRunOptions.ts";
 
 /**
  * 隔离运行外壳（2026-10-29，A5）：worktree 的创建 / 成功应用 / 失败丢弃 / 收尾。

@@ -1,38 +1,27 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
 import {
-  closeSync,
-  existsSync,
-  mkdirSync,
-  openSync,
-  readdirSync,
-  readFileSync,
-  readSync,
-  rmSync,
-  statSync,
-  writeFileSync,
+closeSync,
+existsSync,
+mkdirSync,
+openSync,
+readdirSync,
+readFileSync,
+readSync,
+rmSync,
+statSync,
+writeFileSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname,join } from 'node:path';
 import type { PluginPermission } from '../../../contracts/ports/plugin/pluginPermission.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { WorkspaceGuard } from '../../util/workspaceGuard.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
+import type { SafeReadResult } from "./workerCapabilityBroker/safeReadResult.ts";
 
 /** 单次安全读取的硬顶（64 MiB）：超大文件绝不允许整文件读进内存。 */
 const HARD_READ_CAP = 64 * 1024 * 1024;
 
-/** 安全读取结果：成功带 Buffer 与真实大小；失败带可读原因（不抛错穿透）。 */
-type SafeReadResult =
-  | { readonly ok: true; readonly buffer: Buffer; readonly size: number }
-  | { readonly ok: false; readonly error: string };
-
-/** 能力 broker 的调用请求。 */
-export interface WorkerCapabilityCall {
-  /** 能力名（如 `fs`）。 */
-  readonly capability: string;
-  /** 方法名（如 `read` / `write`）。 */
-  readonly method: string;
-  /** 参数（已由 Worker 序列化）。 */
-  readonly params: unknown;
-}
+import type { WorkerCapabilityCall } from "./workerCapabilityBroker/workerCapabilityCall.ts";
+export type { WorkerCapabilityCall } from "./workerCapabilityBroker/workerCapabilityCall.ts";
 
 /**
  * 远程插件能力 broker（ADR-0012）。

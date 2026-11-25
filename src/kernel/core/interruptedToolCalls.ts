@@ -1,12 +1,8 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import { ToolCallPairs } from './toolCallPairs.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
-
-/** 一个「有调用、无结果」的悬空工具调用。 */
-export interface InterruptedToolCall {
-  readonly callId: string;
-  readonly name: string;
-}
+import type { InterruptedToolCall } from "./interruptedToolCalls/interruptedToolCall.ts";
+import { ToolCallPairs } from './toolCallPairs.ts';
+export type { InterruptedToolCall } from "./interruptedToolCalls/interruptedToolCall.ts";
 
 /**
  * 悬空工具调用的对账（2026-10-21）。

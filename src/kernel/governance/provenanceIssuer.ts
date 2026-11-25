@@ -20,120 +20,31 @@
  * @maturity L1 — 逐条可重算 / 篡改可检出 / 未证来源如实标注 / 链断即无效 / 无信任根不谎报 判据钉死
  * @maturityEvidence tests/unit/provenanceCertificate.test.ts
  */
-import { log } from '../util/logger.ts';
+import type { PromotionLedgerEntry,PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
 import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.ts';
-import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { Jcs } from '../receipts/jcs.ts';
-import type { PromotionLedgerEntry, PromotionLedgerPort } from '../../contracts/ports/runtime/evolution.ts';
+import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
+import { log } from '../util/logger.ts';
 import { Shape } from '../util/shapeGuard.ts';
+export type { ProvenanceAsset } from "./provenanceIssuer/provenanceAsset.ts";
+export type { ProvenanceBuildRequest } from "./provenanceIssuer/provenanceBuildRequest.ts";
+export type { ProvenanceCertificate } from "./provenanceIssuer/provenanceCertificate.ts";
+export type { ProvenanceIssuerIdentity } from "./provenanceIssuer/provenanceIssuerIdentity.ts";
+export type { ProvenanceObserver } from "./provenanceIssuer/provenanceObserver.ts";
+export type { ProvenanceProblemCode } from "./provenanceIssuer/provenanceProblemCode.ts";
+export type { ProvenanceVerification } from "./provenanceIssuer/provenanceVerification.ts";
 
-/** 签发方身份（只要求两件；`Ed25519AgentIdentity` 直接满足）。 */
-export interface ProvenanceIssuerIdentity {
-  /** 公钥（`ssh-ed25519 …`）。 */
-  readonly publicKeySsh: () => string;
-  /** 对规范化正文签名（base64）。 */
-  readonly sign: (payload: string) => string;
-}
+import type { ProvenanceAsset } from "./provenanceIssuer/provenanceAsset.ts";
 
-/** 一项资产的系谱。 */
-export interface ProvenanceAsset {
-  /** 资产名（技能/模板名）。 */
-  readonly name: string;
-  /** 来源判定：有台账依据 = `ledger-promotion`；查无依据 = `unproven`（**如实标注**）。 */
-  readonly origin: 'ledger-promotion' | 'unproven';
-  /** 晋升来源（`twist:a+b` / `pack:…` 等；仅 `ledger-promotion` 有）。 */
-  readonly source?: string | undefined;
-  /** **由哪个失败签名演化而来**（调用方按资产名映射传入；缺失即不写）。 */
-  readonly failureSignature?: string | undefined;
-  /** 门禁裁决记录（人类可读：晋升条目 + 其前最近快照锚点）。 */
-  readonly verdicts: readonly string[];
-  /** 可重算证据（台账条目原文 + 当时的哈希）。 */
-  readonly evidence?: { readonly entry: PromotionLedgerEntry; readonly hash: string } | undefined;
-  /** 查无依据时的可读原因（`unproven` 必有）。 */
-  readonly unprovenReason?: string | undefined;
-}
+import type { ProvenanceCertificate } from "./provenanceIssuer/provenanceCertificate.ts";
 
-/** 系谱证书。 */
-export interface ProvenanceCertificate {
-  /** 证书格式版本。 */
-  readonly version: 1;
-  /** 被出证的包。 */
-  readonly pack: { readonly name: string; readonly issuedAt: string };
-  /** 台账链的可信度（构建时的完整性结论）。 */
-  readonly chain: {
-    readonly verified: boolean;
-    readonly entries: number;
-    /**
-     * **证据起点锚点**：本证书覆盖的证据里最早那一条的 `prev`（无证据时为全零创世值）。
-     *
-     * 为什么必须有：没有它，"把第一条证据删掉"会产出一份**自洽**的证书
-     * （剩下的条目之间仍首尾相接），收证方无从发现中间被抽走了东西。
-     * 有锚点 ⇒ 首条证据的 `prev` 必须等于证书声称的锚点（判据 ③ 钉死）。
-     */
-    readonly coverageAnchor: string;
-    readonly brokenAt?: number | undefined;
-    readonly reason?: string | undefined;
-  };
-  /** 逐资产系谱。 */
-  readonly assets: readonly ProvenanceAsset[];
-  /** 签发方签名（缺省 = 未签名证书，仍然可复核哈希链）。 */
-  readonly issuer?:
-    { readonly publicKeySsh: string; readonly signatureEd25519: string } | undefined;
-}
+import type { ProvenanceProblemCode } from "./provenanceIssuer/provenanceProblemCode.ts";
 
-/** 系谱复核问题的**可机读码**（§12.1-4）。 */
-export type ProvenanceProblemCode =
-  | 'chain-broken'
-  | 'evidence-missing'
-  | 'hash-mismatch'
-  | 'chain-link-broken'
-  | 'anchor-mismatch'
-  | 'untrusted-issuer'
-  | 'signature-invalid'
-  | 'signature-unchecked'
-  | 'malformed-certificate';
+import type { ProvenanceObserver } from "./provenanceIssuer/provenanceObserver.ts";
 
-/** 观测回调（缺省写共享 logger）。 */
-export type ProvenanceObserver = (event: string, fields: Record<string, unknown>) => void;
+import type { ProvenanceVerification } from "./provenanceIssuer/provenanceVerification.ts";
 
-/** 复核结论。 */
-export interface ProvenanceVerification {
-  /**
-   * 证书是否合格（可被接受为**来源证明**）：链完整 + 每条证据可重算 + 签名锚定到信任根。
-   *
-   * 2026-11-07 审计 P1-15：无签名 / 无信任根的证书此前 `ok:true`——一份任何人都能自造的
-   * 自洽证书会被判「合格」。现在「没查签名」如实计入问题（`signature-unchecked`），
-   * `ok` 不再成立；只想确认「链本身没断」的调用方可看 `codes` 是否只含未检查类问题。
-   */
-  readonly ok: boolean;
-  /** 逐条问题（可读；`ok:true` 时为空）。 */
-  readonly problems: readonly string[];
-  /** 与 `problems` **一一对应**的可机读码（门禁/告警按码分流）。 */
-  readonly codes: readonly ProvenanceProblemCode[];
-  /** 逐资产复核结果（含 `unproven`，**不隐藏**）。 */
-  readonly assets: readonly {
-    readonly name: string;
-    readonly origin: ProvenanceAsset['origin'];
-    readonly recomputed: boolean;
-  }[];
-  /** 是否**真的**验了签名（无信任根时为 false——绝不把"没查"说成"查过"）。 */
-  readonly signatureChecked: boolean;
-}
-
-/** 构建请求。 */
-export interface ProvenanceBuildRequest {
-  /** 包名。 */
-  readonly packName: string;
-  /** 签发时刻（ISO；由调用方给，保证证书可复现——不读墙钟）。 */
-  readonly issuedAt: string;
-  /** 要出证的资产（名 + 可选的失败签来源映射）。 */
-  readonly assets: readonly {
-    readonly name: string;
-    readonly failureSignature?: string | undefined;
-  }[];
-  /** 签发身份（缺省 = 未签名证书）。 */
-  readonly identity?: ProvenanceIssuerIdentity | undefined;
-}
+import type { ProvenanceBuildRequest } from "./provenanceIssuer/provenanceBuildRequest.ts";
 
 /** 台账条目形状（只到复核实际取值/序列化的深度）。 */
 const ENTRY_SHAPE = Shape.objectOf({

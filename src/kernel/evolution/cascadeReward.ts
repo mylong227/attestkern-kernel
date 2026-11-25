@@ -25,38 +25,20 @@
  * @maturity L1 — 短路与口径一致性判据钉死（spawn 次数 = 0 断言）；净省成本未实测
  * @maturityEvidence tests/unit/cascadeReward.test.ts
  */
-import type { CodeCandidate } from './rlvrLoop.ts';
-import type { RewardVerdict } from './rewardCoverageMeter.ts';
 import { log } from '../util/logger.ts';
+import type { StaticCheck } from "./cascadeReward/staticCheck.ts";
+import type { RewardVerdict } from './rewardCoverageMeter.ts';
+import type { CodeCandidate } from './rlvrLoop.ts';
+export type { CascadeRewardOptions } from "./cascadeReward/cascadeRewardOptions.ts";
+export type { CascadeStats } from "./cascadeReward/cascadeStats.ts";
+export type { ForbiddenPattern } from "./cascadeReward/forbiddenPattern.ts";
+export type { StaticCheck } from "./cascadeReward/staticCheck.ts";
 
-/** 静态预检项：纯函数、零成本。返回 `undefined` = 通过；返回规则名 = 短路否决。 */
-export type StaticCheck = (candidate: CodeCandidate) => string | undefined;
+import type { ForbiddenPattern } from "./cascadeReward/forbiddenPattern.ts";
 
-/** 一条禁用模式（红线）：`name` 进 reason 明细，`pattern` 为纯正则。 */
-export interface ForbiddenPattern {
-  /** 规则名（进 `static-fail:forbidden:<name>`，观测可辨）。 */
-  readonly name: string;
-  /** 命中即否决的模式。 */
-  readonly pattern: RegExp;
-}
+import type { CascadeRewardOptions } from "./cascadeReward/cascadeRewardOptions.ts";
 
-/** 级联评估选项。 */
-export interface CascadeRewardOptions {
-  /** 内层判据（真实 `verifyCommand`；**只**在静态预检全部通过后才被调用）。 */
-  readonly inner: (candidate: CodeCandidate) => Promise<RewardVerdict>;
-  /** 静态预检项（缺省 = {@link CascadeReward.defaultChecks}）。 */
-  readonly checks?: readonly StaticCheck[] | undefined;
-}
-
-/** 短路计数（观测面：省下多少次全量验证）。 */
-export interface CascadeStats {
-  /** 经过静态预检的候选数（含短路与被放行者）。 */
-  readonly checked: number;
-  /** 被静态预检短路（未付全量验证成本）的候选数。 */
-  readonly shortCircuited: number;
-  /** 按规则名的短路次数（频次可辨，供调规则）。 */
-  readonly byRule: Readonly<Record<string, number>>;
-}
+import type { CascadeStats } from "./cascadeReward/cascadeStats.ts";
 
 /** 级联评估奖励：静态预检（纯函数）→ 真实可验证奖励，短路即省全量。 */
 export class CascadeReward {

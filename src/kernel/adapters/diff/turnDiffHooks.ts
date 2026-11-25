@@ -1,10 +1,11 @@
-import { readFile } from 'node:fs/promises';
 import { statSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import type { ToolResult } from '../../../contracts/ports/tool/tool.ts';
-import type { ToolHookContext, ToolHooks } from '../../../contracts/ports/tool/toolHook.ts';
 import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker.ts';
-import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import type { ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolHookContext,ToolHooks } from '../../../contracts/ports/tool/toolHook.ts';
+import { FILE_WRITE_TOOL_NAMES,TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import type { ShellEffect } from "./turnDiffHooks/shellEffect.ts";
 
 /**
  * 参与变更追踪的写类工具：参数带**单个** `path`，可精确定位目标文件。
@@ -14,12 +15,6 @@ import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool
 export const TRACKED_WRITE_TOOLS: ReadonlySet<string> = new Set<string>(
   [...FILE_WRITE_TOOL_NAMES].filter((name) => name !== TOOL_NAMES.patchCandidates),
 );
-
-/** shell 命令对工作区的影响分类（变更追踪用）。 */
-type ShellEffect =
-  | { readonly kind: 'delete'; readonly path: string }
-  | { readonly kind: 'mutate' }
-  | { readonly kind: 'readonly' };
 
 /**
  * 变更追踪钩子（#M5，回合内写类工具的前后快照）。

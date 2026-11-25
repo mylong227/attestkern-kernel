@@ -13,67 +13,20 @@
  * 工具路径不重复包一层：`ShellTool` 已由 `ToolExecutionGate` 统一门禁，重复裁决只会
  * 让“同一命令两次 check”成为新的不一致源。
  */
-import type { SandboxDenialCategory, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { log } from '../../util/logger.ts';
+export type { EffectDecisionRecord } from "./effectExecutor/effectDecisionRecord.ts";
+export { EffectDeniedError } from "./effectExecutor/effectDeniedError.ts";
+export type { EffectExecutorOptions } from "./effectExecutor/effectExecutorOptions.ts";
+export type { EffectKind } from "./effectExecutor/effectKind.ts";
+export type { EffectRequest } from "./effectExecutor/effectRequest.ts";
 
-/** 受管副作用类别。 */
-export type EffectKind = 'command' | 'file_write';
+import type { EffectRequest } from "./effectExecutor/effectRequest.ts";
 
-/** 一次裁决请求。 */
-export interface EffectRequest {
-  /** 副作用类别。 */
-  readonly kind: EffectKind;
-  /** 命令文本或绝对路径。 */
-  readonly target: string;
-  /** 人类可读目的（审计字段；不参与裁决）。 */
-  readonly purpose: string;
-  /** 会话 id（可选；审计关联用）。 */
-  readonly sessionId?: string | undefined;
-}
+import type { EffectDecisionRecord } from "./effectExecutor/effectDecisionRecord.ts";
 
-/** 裁决审计记录。 */
-export interface EffectDecisionRecord extends EffectRequest {
-  /** 是否放行。 */
-  readonly allowed: boolean;
-  /** 拒绝原因（allowed=false 时）。 */
-  readonly reason?: string | undefined;
-  /** 拒绝分类（allowed=false 时）。 */
-  readonly category?: SandboxDenialCategory | undefined;
-}
+import { EffectDeniedError } from "./effectExecutor/effectDeniedError.ts";
 
-/** 副作用被拒绝（fail-closed；调用方按业务语义转成结果或错误）。 */
-export class EffectDeniedError extends Error {
-  /** 机读错误码。 */
-  public readonly code = 'EFFECT_DENIED';
-  /** 拒绝分类。 */
-  public readonly category: SandboxDenialCategory | undefined;
-  /** 拒绝原因。 */
-  public readonly reason: string;
-
-  /**
-   * @param request 被拒绝的副作用请求。
-   * @param reason 人类可读原因。
-   * @param category 拒绝分类。
-   */
-  public constructor(
-    public readonly request: EffectRequest,
-    reason: string,
-    category: SandboxDenialCategory | undefined,
-  ) {
-    super(`副作用被沙箱拒绝：${request.purpose} -> ${request.target}（${reason}）`);
-    this.name = 'EffectDeniedError';
-    this.reason = reason;
-    this.category = category;
-  }
-}
-
-/** 构造选项。 */
-export interface EffectExecutorOptions {
-  /** 沙箱端口；缺省 undefined = 不额外裁决（与历史行为一致）。 */
-  readonly sandbox?: SandboxPort | undefined;
-  /** 裁决审计回调（可选；缺省写 logger）。 */
-  readonly onDecision?: ((record: EffectDecisionRecord) => void) | undefined;
-}
+import type { EffectExecutorOptions } from "./effectExecutor/effectExecutorOptions.ts";
 
 /** 统一副作用门面（无状态，可复用）。 */
 export class EffectExecutor {

@@ -51,7 +51,7 @@ export class OmniCliLocator {
     if (found !== undefined) return found;
     throw new Error(
       `windows-native 需要 omni-cli 二进制（原生写隔离启动器）：` +
-        `请在仓库根运行 \`cargo build -p omni-cli\`（或 \`npm run native:build\`），` +
+        `请在 Rust 消费仓构建 omni-cli，并设置 OMNI_CLI_BIN，` +
         `或用 OMNI_CLI_BIN 指向已安装的 omni-cli`,
     );
   }

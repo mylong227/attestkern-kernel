@@ -6,16 +6,13 @@
  * `resolve`（校验与解析同源：缺省两级全关 = 当前行为显式快照）。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync,readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { FileConfig } from './configFile.ts';
 import type { ContextPolicyConfig } from '../../contracts/ports/config/contextPolicyConfig.ts';
-import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-
-/** 出厂缺省（defaults/kernel/context-policy.json 的形状）。 */
-interface FactoryDefaults {
-  readonly degradeLadder: { readonly shapersAggressive: boolean; readonly compactionForce: boolean };
-}
+import type { FileConfig } from './configFile.ts';
+import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
+import type { FactoryDefaults } from "./contextPolicyConfigValidator/factoryDefaults.ts";
+import type { ResolvedContextPolicy } from "./contextPolicyConfigValidator/resolvedContextPolicy.ts";
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY = (() => {
@@ -80,10 +77,4 @@ export class ContextPolicyConfigValidator {
     };
   }
 }
-
-/** 解析结论（StepContextBuilder / Agent 消费的运行时形状；阶梯两级全 false + 无门限 = 当前行为快照）。 */
-export interface ResolvedContextPolicy {
-  readonly degradeLadder: { readonly shapersAggressive: boolean; readonly compactionForce: boolean };
-  /** 缓存守卫：命中率门限（0,1 开区间；undefined = off）。 */
-  readonly cacheGuard: { readonly hitRateFloor: number | undefined };
-}
+export type { ResolvedContextPolicy } from "./contextPolicyConfigValidator/resolvedContextPolicy.ts";

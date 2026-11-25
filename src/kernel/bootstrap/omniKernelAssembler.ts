@@ -1,72 +1,45 @@
 import { readdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
-import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
+import { join,resolve } from 'node:path';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
-import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
+import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
-import { ConfigSections } from '../config/configSections.ts';
-import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
-import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack.ts';
-import type {
-  OmniKernelInput,
-  OmniKernelMcpHandle,
-  OmniKernelMcpOptions,
-  OmniKernelMcpServeHandle,
-  OmniKernelMcpServeOptions,
-  OmniKernelParts,
-  OmniKernelWorkbenchHandle,
-  OmniKernelWorkbenchOptions,
-} from './omniKernelTypes.ts';
-import { ConfigFactory } from '../config/configFactory.ts';
-import { Runtime } from '../composition/runtime.ts';
-import { Agent } from '../core/agent.ts';
-import { ModelShortcutResolver } from './modelShortcut.ts';
-import { MockModel } from '../adapters/model/mockModel.ts';
-import { JsonlStorage } from '../adapters/storage/jsonlStorage.ts';
+import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
 import { SilentEventPort } from '../adapters/event/silentEventPort.ts';
+import { McpHttpAssembly } from '../adapters/mcp/mcpHttpAssembly.ts';
+import { McpServersBridge } from '../adapters/mcp/mcpServersBridge.ts';
+import { MockModel } from '../adapters/model/mockModel.ts';
+import { MemoryStorage } from '../adapters/storage/memoryStorage.ts';
+import { JsonlRuntimeTelemetry } from '../adapters/telemetry/jsonlRuntimeTelemetry.ts';
+import { Runtime } from '../composition/runtime.ts';
+import { ConfigFactory } from '../config/configFactory.ts';
+import { ConfigSections } from '../config/configSections.ts';
+import { Agent } from '../core/agent.ts';
+import { log } from '../util/logger.ts';
 import { WorkbenchHub } from '../workbench/workbenchHub.ts';
 import { WorkbenchServer } from '../workbench/workbenchServer.ts';
-import { McpServersBridge } from '../adapters/mcp/mcpServersBridge.ts';
-import { McpHttpAssembly } from '../adapters/mcp/mcpHttpAssembly.ts';
-import { JsonlRuntimeTelemetry } from '../adapters/telemetry/jsonlRuntimeTelemetry.ts';
-import { ReceiptAssembler } from './omniKernelReceipts.ts';
+import { ModelShortcutResolver } from './modelShortcut.ts';
+import type { StartedResources } from "./omniKernelAssembler/startedResources.ts";
 import {
-  ReceiptObservingEventPort,
-  TeeEventPort,
+ReceiptObservingEventPort,
+TeeEventPort,
 } from './omniKernelEventPorts.ts';
-import { log } from '../util/logger.ts';
+import { ReceiptAssembler } from './omniKernelReceipts.ts';
+import type {
+OmniKernelInput,
+OmniKernelMcpHandle,
+OmniKernelMcpServeHandle,
+OmniKernelMcpServeOptions,
+OmniKernelParts,
+OmniKernelWorkbenchHandle,
+OmniKernelWorkbenchOptions
+} from './omniKernelTypes.ts';
 
-/** 启动失败时要回收的已获资源（未获得的传 undefined）。 */
-interface StartedResources {
-  readonly mcp?: OmniKernelMcpHandle | undefined;
-  readonly workbench?: OmniKernelWorkbenchHandle | undefined;
-  readonly pluginStack?: PluginStackHandle | undefined;
-}
+import type { WorkbenchStartInput } from "./omniKernelAssembler/workbenchStartInput.ts";
 
-/** 工作台启动入参。 */
-interface WorkbenchStartInput {
-  readonly storage: StoragePort;
-  /** `undefined` = 调用方关闭了工作台（不 listen）。 */
-  readonly hub: WorkbenchHub | undefined;
-  readonly options: OmniKernelWorkbenchOptions;
-  readonly pluginStack: PluginStackHandle | undefined;
-}
+import type { McpClientStartInput } from "./omniKernelAssembler/mcpClientStartInput.ts";
 
-/** MCP 客户端启动入参。 */
-interface McpClientStartInput {
-  readonly runtime: OmniHarnessRuntime;
-  readonly options: OmniKernelMcpOptions | undefined;
-  readonly release: StartedResources;
-}
-
-/** MCP 服务端发布入参。 */
-interface McpServeStartInput {
-  readonly runtime: OmniHarnessRuntime;
-  readonly workspaceRoot: string;
-  readonly mcpServe: OmniKernelInput['mcpServe'];
-  readonly release: StartedResources;
-}
+import type { McpServeStartInput } from "./omniKernelAssembler/mcpServeStartInput.ts";
 
 /**
  * OmniKernel 装配器：只负责「把可选能力按 fail-closed 顺序装起来」，不持有句柄状态。
@@ -94,7 +67,7 @@ export class OmniKernelAssembler {
     const storage =
       input.storage ??
       configPart.storage ??
-      new JsonlStorage(join(workspaceRoot, '.omniharness', 'sessions'));
+      new MemoryStorage();
     // M115：`model` 接受字符串快捷（'厂商id' / '厂商id:模型名'）——经 ModelShortcutResolver
     // 复用预设数据与适配器注册表单一真源解析；`providerPresets` 覆盖与 `omniharness.json` 同形。
     const rawModel = input.model ?? configPart.model;
@@ -315,6 +288,7 @@ export class OmniKernelAssembler {
         host: options.host ?? '127.0.0.1',
         port: options.port ?? 0,
         path,
+        ...(options.authorize === undefined ? {} : { authorize: options.authorize }),
         ...(options.token === undefined ? {} : { token: options.token }),
         ...(options.corsOrigin === undefined ? {} : { corsOrigin: options.corsOrigin }),
         ...(options.bodyLimitBytes === undefined

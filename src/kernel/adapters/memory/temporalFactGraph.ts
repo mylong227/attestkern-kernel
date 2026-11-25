@@ -1,47 +1,18 @@
 import type { MemoryFact } from '../../../contracts/ports/memory/longTermMemory.ts';
 import { TemporalCardLifecycle } from './temporalCardLifecycle.ts';
 import type { TemporalFactCard } from './temporalFactCard.ts';
+import type { TemporalFactHit } from "./temporalFactGraph/temporalFactHit.ts";
 import { TemporalGraphScorer } from './temporalGraphScorer.ts';
 import { TemporalTripleParser } from './temporalTripleParser.ts';
 
 export type { TemporalFactCard } from './temporalFactCard.ts';
+export type { TemporalConsolidateOptions } from "./temporalFactGraph/temporalConsolidateOptions.ts";
+export type { TemporalConsolidationReport } from "./temporalFactGraph/temporalConsolidationReport.ts";
+export type { TemporalFactHit } from "./temporalFactGraph/temporalFactHit.ts";
 
-/** 一条图召回命中：命中事实 id、图得分（0..1）与事实卡。 */
-export interface TemporalFactHit {
-  /** 命中事实 id。 */
-  readonly factId: string;
-  /** 图得分：query token 与 s/p/o 的加权重合度（0..1，确定性公式）。 */
-  readonly score: number;
-  /** 命中事实的卡（含时间有效性，供调用方诊断）。 */
-  readonly card: TemporalFactCard;
-}
+import type { TemporalConsolidateOptions } from "./temporalFactGraph/temporalConsolidateOptions.ts";
 
-/** 巩固选项。 */
-export interface TemporalConsolidateOptions {
-  /**
-   * 是否保留已关闭/过期边（默认 `false` ＝ 剪除）。
-   *
-   * 默认剪除的理由：图是**派生索引**（事实仍完整留在 `FileLongTermMemory` 的 JSONL 里），
-   * 保留关闭边只会让索引膨胀；显式 `true` 时保留以供审计（仍不参与召回）。
-   */
-  readonly keepClosed?: boolean | undefined;
-}
-
-/** 一次巩固的统计（全部为边口径，不涉及事实删除）。 */
-export interface TemporalConsolidationReport {
-  /** 巩固前的边数。 */
-  readonly before: number;
-  /** 巩固后的边数（剪除模式下会变小）。 */
-  readonly after: number;
-  /** 被折叠的同 s+p+o 重复边数（组内非保留边；含此前已被取代关闭者，统计口径是「冗余边」）。 */
-  readonly merged: number;
-  /** 因 `expiresAt` 到点而关闭的边数。 */
-  readonly expired: number;
-  /** 已关闭/过期而被剪除的边数（`keepClosed: true` 时为 0）。 */
-  readonly pruned: number;
-  /** 巩固后仍可召回的活跃边数。 */
-  readonly active: number;
-}
+import type { TemporalConsolidationReport } from "./temporalFactGraph/temporalConsolidationReport.ts";
 
 /**
  * @beta

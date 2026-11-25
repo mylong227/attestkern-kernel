@@ -18,16 +18,17 @@
  *
  * @beta 属 P0 内核升级子系统，接口仍可能微调。
  */
-import { log } from '../util/logger.ts';
 import {
-  SAFE_MODES,
-  type AuditSinkLike,
-  type HealthEntry,
-  type HealthSnapshot,
-  type SafeMode,
-  type SupervisorOptions,
-  type SupervisorPort,
+SAFE_MODES,
+type AuditSinkLike,
+type HealthEntry,
+type HealthSnapshot,
+type SafeMode,
+type SupervisorOptions,
+type SupervisorPort,
 } from '../../contracts/ports/runtime/supervisor.ts';
+import { log } from '../util/logger.ts';
+import type { ToolStat } from "./supervisorKernel/toolStat.ts";
 
 const DEFAULT_WINDOW = 32;
 const DEFAULT_DEGRADE = 0.25;
@@ -44,16 +45,6 @@ const DEFAULT_LOCK = 5;
 const DEFAULT_MIN_SAMPLES = 4;
 /** 模式转移订阅者上限：避免长期运行进程重复订阅导致 listeners 无界增长。 */
 const MAX_LISTENERS = 64;
-
-/** 单工具统计（滑动窗口 + 连续失败计数）。 */
-interface ToolStat {
-  /** 滑动窗口（true=成功，false=失败），仅保留最近 windowSize 条。 */
-  window: boolean[];
-  /** 当前连续失败计数（成功即清零）。 */
-  consecutiveFailures: number;
-  /** 最近一次错误（若有）。 */
-  lastError?: string;
-}
 
 /** 模式严格度排序：nominal 最松，locked 最严。 */
 const MODE_ORDER: readonly SafeMode[] = SAFE_MODES;

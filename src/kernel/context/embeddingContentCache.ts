@@ -1,21 +1,10 @@
 import { createHash } from 'node:crypto';
 import type { Embedding } from '../../contracts/ports/model/embedding.ts';
+import type { EmbeddingCacheStats } from "./embeddingContentCache/embeddingCacheStats.ts";
+export type { EmbeddingCacheOptions } from "./embeddingContentCache/embeddingCacheOptions.ts";
+export type { EmbeddingCacheStats } from "./embeddingContentCache/embeddingCacheStats.ts";
 
-/** 缓存统计。 */
-export interface EmbeddingCacheStats {
-  /** 命中次数（复用既有向量，未调用内层端口）。 */
-  readonly hits: number;
-  /** 未命中次数（必须调用内层端口）。 */
-  readonly misses: number;
-  /** 当前条目数。 */
-  readonly entries: number;
-}
-
-/** 缓存选项。 */
-export interface EmbeddingCacheOptions {
-  /** 最多保留的条目数（缺省 {@link EmbeddingContentCache.DEFAULT_MAX_ENTRIES}）。 */
-  readonly maxEntries?: number;
-}
+import type { EmbeddingCacheOptions } from "./embeddingContentCache/embeddingCacheOptions.ts";
 
 /**
  * **嵌入内容缓存**：按「文本内容 + 角色」复用向量，跨语料版本有效。

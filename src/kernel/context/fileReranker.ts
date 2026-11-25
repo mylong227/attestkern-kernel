@@ -101,34 +101,11 @@
 
 import type { IndexedCorpus } from './contextEngine.ts';
 import { FileRerankIndex } from './fileRerankIndex.ts';
+import type { FileRerankInput } from "./fileReranker/fileRerankInput.ts";
+export type { FileRerankInput } from "./fileReranker/fileRerankInput.ts";
+export type { FileRerankResult } from "./fileReranker/fileRerankResult.ts";
 
-/** 重排输入。 */
-export interface FileRerankInput {
-  /** 已索引语料。 */
-  readonly corpus: IndexedCorpus;
-  /** 查询原文。 */
-  readonly query: string;
-  /**
-   * 第一段候选文件 rel 列表，**必须已按第一段得分降序**（下标 = 名次，1-based 即 `i + 1`）。
-   */
-  readonly candidates: readonly string[];
-  /** 输出文件预算（Top-K）。 */
-  readonly fileK: number;
-  /**
-   * 头部地板个数：把第一段前 N 个候选钉在原位。**缺省 0（不设地板）**——实测本语料上
-   * 地板近乎无操作（见模块头「头部地板」节），故不引入需额外解释的常量；
-   * 传 `fileK` 即完全不重排，供「第一段头部可信度高于重排」的语料使用。
-   */
-  readonly floor?: number;
-}
-
-/** 重排结果。 */
-export interface FileRerankResult {
-  /** 重排后的文件 rel 列表（已截断到 fileK）。 */
-  readonly files: readonly string[];
-  /** 实际生效的头部地板个数（诊断用，便于确认地板口径）。 */
-  readonly pinned: number;
-}
+import type { FileRerankResult } from "./fileReranker/fileRerankResult.ts";
 
 /**
  * 无第三方依赖文件重排器：对第一段候选按「符号名 IDF 加权覆盖率」做第 2 段精排。

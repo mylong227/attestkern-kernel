@@ -5,30 +5,16 @@
 // 与 omni-wasm 同一套 JSON-RPC 面，但 native 具备完整系统 API（真实时钟/进程/
 // RestrictedToken OS 沙箱/shell.run 真执行）。
 
-import { NativeKernelUnavailableError } from './nativeKernelUnavailableError.ts';
-import { createRequire } from 'node:module';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname,join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { NativeModule } from "./nativeKernel/nativeModule.ts";
+import { NativeKernelUnavailableError } from './nativeKernelUnavailableError.ts';
 
-/**
- * @beta
- * 原生内核不可用（.node 未构建或加载失败）——fail-closed，调用即抛。
- */
-
-/** N-API 插件暴露的最小面。 */
-interface NativeModule {
-  call: (json: string) => string;
-}
-
-/**
- * @beta
- * 审批裁决（与 Rust RuleDecision 对齐）。
- */
-export interface NativeDecision {
-  decision: 'allow' | 'deny' | 'ask';
-  [key: string]: unknown;
-}
+import type { NativeDecision } from "./nativeKernel/nativeDecision.ts";
+export type { NativeDecision } from "./nativeKernel/nativeDecision.ts";
+export { NativeKernelUnavailableError };
 
 /**
  * @beta
@@ -43,7 +29,7 @@ export class NativeKernel {
 
   /** 构造：加载 native/omni_napi.node；失败不抛错，available() 返回 false。 */
   public constructor() {
-    // 源码位（src/kernel/native/）向上 2 级 = 根；编译产物位（dist/src/kernel/native/）向上 3 级 = 根。
+    // 源码位 src/kernel/native 与产物位 dist/kernel/native 均向上 3 级到包根。
     const here = dirname(fileURLToPath(import.meta.url));
     const platform = `${process.platform}-${process.arch}`;
     const nativeRoot = join(here, '..', '..', '..', 'native');
@@ -116,7 +102,7 @@ export class NativeKernel {
     const mod = this.mod;
     if (mod === undefined) {
       throw new NativeKernelUnavailableError(
-        `原生内核未加载（${String(this.pluginPath)}）——请先运行 npm run native:build`,
+        `原生内核未加载（${String(this.pluginPath)}）——请从 Rust 消费仓构建并安装对应平台的 native/omni_napi.node`,
       );
     }
     const raw = mod.call(JSON.stringify({ method, params }));
@@ -237,4 +223,3 @@ export class NativeKernel {
     };
   }
 }
-export { NativeKernelUnavailableError };

@@ -10,27 +10,12 @@
  * - **确定性排序**（字典序），保证同一工作区两次遍历产出逐字相同 ⇒ 工具输出可断言、可复现。
  */
 import { readdir } from 'node:fs/promises';
-import { join, relative, sep } from 'node:path';
+import { join,relative,sep } from 'node:path';
+import type { WorkspaceWalkOptions } from "./workspaceFileWalker/workspaceWalkOptions.ts";
+export type { WorkspaceWalkOptions } from "./workspaceFileWalker/workspaceWalkOptions.ts";
+export type { WorkspaceWalkResult } from "./workspaceFileWalker/workspaceWalkResult.ts";
 
-/** 遍历选项。 */
-export interface WorkspaceWalkOptions {
-  /** 最多返回多少文件（默认 {@link WorkspaceFileWalker.DEFAULT_MAX_FILES}）。 */
-  readonly maxFiles?: number;
-  /** 最大目录深度（根目录下第一层为 1，默认 32）。 */
-  readonly maxDepth?: number;
-  /** 额外忽略的目录名（叠加在内置清单之上）。 */
-  readonly ignoredDirs?: readonly string[];
-  /** 是否包含点文件 / 点目录（默认 false）。 */
-  readonly includeHidden?: boolean;
-}
-
-/** 遍历结果。 */
-export interface WorkspaceWalkResult {
-  /** 相对工作区的 POSIX 路径（字典序）。 */
-  readonly files: readonly string[];
-  /** 是否因 `maxFiles` 上限被截断（调用方应把它转达给模型，不要静默丢弃）。 */
-  readonly truncated: boolean;
-}
+import type { WorkspaceWalkResult } from "./workspaceFileWalker/workspaceWalkResult.ts";
 
 /** 工作区文件遍历器（实例持有根目录与选项，可复用）。 */
 export class WorkspaceFileWalker {

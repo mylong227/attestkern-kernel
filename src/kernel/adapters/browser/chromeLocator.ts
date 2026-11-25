@@ -7,30 +7,13 @@
  * 且把候选清单做成**可注入**的——测试不该依赖本机恰好装了 Chrome。
  */
 import { existsSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { delimiter,join } from 'node:path';
 import { KernelEnv } from '../../config/kernelEnv.ts';
+import type { ChromeLookup } from "./chromeLocator/chromeLookup.ts";
+export type { ChromeLocatorOptions } from "./chromeLocator/chromeLocatorOptions.ts";
+export type { ChromeLookup } from "./chromeLocator/chromeLookup.ts";
 
-/** 定位结果：命中给路径，未命中给「查过哪里」。 */
-export interface ChromeLookup {
-  /** 命中的可执行文件绝对路径；未命中为 null。 */
-  readonly executable: string | null;
-  /** 依序尝试过的候选（未命中时用于给出可执行的原因，命中时用于自证优先级）。 */
-  readonly searched: readonly string[];
-}
-
-/** 定位选项（全部可注入，便于测试脱离本机环境）。 */
-export interface ChromeLocatorOptions {
-  /** 显式指定的可执行文件（最高优先级）。 */
-  readonly explicit?: string | undefined;
-  /** 环境变量表（默认 `process.env`）。 */
-  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
-  /** 平台名（默认 `process.platform`）。 */
-  readonly platform?: string | undefined;
-  /** 存在性判定（默认 `fs.existsSync`，测试可注入）。 */
-  readonly exists?: ((path: string) => boolean) | undefined;
-  /** `PATH` 上的命令名（POSIX 用，默认见 {@link ChromeLocator.PATH_COMMANDS}）。 */
-  readonly pathCommands?: readonly string[] | undefined;
-}
+import type { ChromeLocatorOptions } from "./chromeLocator/chromeLocatorOptions.ts";
 
 /**
  * Chromium 可执行文件定位器（纯静态、无状态）。

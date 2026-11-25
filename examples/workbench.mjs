@@ -60,7 +60,8 @@ const config = ConfigFactory.build({
   approvals: new AutoApproval(),
   sandbox: new PassthroughSandbox(),
 });
-const agent = new Agent(Runtime.createRuntime(config));
+const runtime = Runtime.createRuntime(config);
+const agent = new Agent(runtime);
 
 const address = await wb.listen();
 console.log(`[workbench] ${address.url}`);
@@ -130,6 +131,7 @@ console.log(`[audit] 空包复核 → ${JSON.stringify(audit)}`);
 console.log(`[done] SSE 送达 ${String(sseFrames)} 帧；finalText=${result.finalText ?? '(无)'}`);
 controller.abort();
 await wb.close();
+await runtime.dispose?.();
 clearTimeout(hardStop);
 const ok =
   sseFrames > 0 &&

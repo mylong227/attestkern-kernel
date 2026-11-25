@@ -1,55 +1,33 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { spawn,type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { dirname } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { ProcessTreeKiller } from '../../adapters/tool/shell/processTreeKiller.ts';
-import { log } from '../../util/logger.ts';
-import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type {
+PluginWorkerError,
+PluginWorkerInbound,
+PluginWorkerRequest,
+PluginWorkerToolInvoke,
+PluginWorkerToolRegistration,
+} from '../../../contracts/ports/plugin/pluginWorkerProtocol.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
-import type {
-  PluginWorkerError,
-  PluginWorkerInbound,
-  PluginWorkerRequest,
-  PluginWorkerToolInvoke,
-  PluginWorkerToolRegistration,
-} from '../../../contracts/ports/plugin/pluginWorkerProtocol.ts';
-import type { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';
-import { WorkerSpawnSpecBuilder } from './workerSpawnSpecBuilder.ts';
+import { ProcessTreeKiller } from '../../adapters/tool/shell/processTreeKiller.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
+import { log } from '../../util/logger.ts';
 import { PluginWorkerLimits } from './pluginWorkerLimits.ts';
 import { PluginWorkerMetrics } from './pluginWorkerMetrics.ts';
+import type { PluginWorkerSupervisorOptions } from "./pluginWorkerSupervisor/pluginWorkerSupervisorOptions.ts";
+import type { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';
+import { WorkerSpawnSpecBuilder } from './workerSpawnSpecBuilder.ts';
+export type { PluginWorkerState } from "./pluginWorkerSupervisor/pluginWorkerState.ts";
+export type { PluginWorkerSupervisorOptions } from "./pluginWorkerSupervisor/pluginWorkerSupervisorOptions.ts";
+export type { PluginWorkerToolRegistrar } from "./pluginWorkerSupervisor/pluginWorkerToolRegistrar.ts";
 
-/** Supervisor 构造选项。 */
-export interface PluginWorkerSupervisorOptions {
-  /** 插件名（仅用于日志与握手）。 */
-  readonly pluginName: string;
-  /** 插件入口绝对路径。 */
-  readonly entryPath: string;
-  /** 插件版本（握手用）。 */
-  readonly pluginVersion?: string;
-  /** Worker 入口（测试可注入；缺省同目录 `pluginWorkerMain.mjs`）。 */
-  readonly workerEntry?: string;
-  /** 激活超时（毫秒，默认 10s）。 */
-  readonly activationTimeoutMs?: number;
-  /** 单次工具调用超时（毫秒，默认 30s）。 */
-  readonly callTimeoutMs?: number;
-  /** 能力 broker（缺省一律拒绝）。 */
-  readonly broker?: WorkerCapabilityBroker;
-  /** OS 沙箱（可选；有 `wrapCommand` 时 Worker 经它启动）。 */
-  readonly sandbox?: SandboxPort;
-}
+import type { PluginWorkerToolRegistrar } from "./pluginWorkerSupervisor/pluginWorkerToolRegistrar.ts";
 
-/** 工具注册回调（父进程据此把工具挂到自己的 ToolPort）。 */
-export type PluginWorkerToolRegistrar = (
-  registration: PluginWorkerToolRegistration,
-) => void | Promise<void>;
-
-/** Worker 生命周期状态。 */
-export type PluginWorkerState =
-  'spawned' | 'handshaking' | 'activating' | 'ready' | 'stopping' | 'stopped' | 'failed';
+import type { PluginWorkerState } from "./pluginWorkerSupervisor/pluginWorkerState.ts";
 
 /**
  * 插件 Worker 的父进程侧监督器（ADR-0012）。

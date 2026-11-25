@@ -8,12 +8,9 @@
  *
  * `cacheScope:"public"` 只在调用方显式配置时使用（例如纯静态工具清单）。
  */
-import type { McpCacheableResult } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpCacheOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
+import type { CacheFields } from "./mcpCachePolicy/cacheFields.ts";
 import { McpProtocol } from './mcpProtocol.ts';
-
-/** 单个方法的缓存字段。 */
-type CacheFields = McpCacheableResult;
 
 /**
  * 缓存策略（不可变；构造函数收敛默认值与按方法覆盖）。

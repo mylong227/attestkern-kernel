@@ -18,42 +18,17 @@
  * @maturity L2 — 真实实现 LCS 差分 + 区间合并；与 GNU diff3 的边界排序未做逐例对照
  * @maturityEvidence tests/unit/textThreeWayMerge.test.ts
  */
-import { TextCharacterMerge } from './textCharacterMerge.ts';
 import { LcsTable } from './lcsTable.ts';
+import { TextCharacterMerge } from './textCharacterMerge.ts';
+import type { TextMergeConflict } from "./textThreeWayMerge/textMergeConflict.ts";
+export type { TextMergeConflict } from "./textThreeWayMerge/textMergeConflict.ts";
+export type { TextMergeResult } from "./textThreeWayMerge/textMergeResult.ts";
 
-/** 合并冲突（base 行号 0 起；对外文案时转 1 起）。 */
-export interface TextMergeConflict {
-  /** 冲突在 base 中的起始行（0 起，含）。 */
-  readonly baseStart: number;
-  /** 冲突在 base 中的结束行（0 起，不含）。 */
-  readonly baseEnd: number;
-  /** 我方在该区间的结果（截断后的可读片段）。 */
-  readonly ours: string;
-  /** 对方在该区间的结果（截断后的可读片段）。 */
-  readonly theirs: string;
-}
+import type { TextMergeResult } from "./textThreeWayMerge/textMergeResult.ts";
 
-/** 合并结果。 */
-export type TextMergeResult =
-  | { readonly ok: true; readonly content: string }
-  | {
-      readonly ok: false;
-      readonly reason: 'conflict' | 'too-large';
-      readonly conflicts: readonly TextMergeConflict[];
-    };
+import type { LineHunk } from "./textThreeWayMerge/lineHunk.ts";
 
-/** 单个行级编辑段：base[start:end] 被 other[otherStart:otherEnd] 替换。 */
-interface LineHunk {
-  readonly baseStart: number;
-  readonly baseEnd: number;
-  readonly otherStart: number;
-  readonly otherEnd: number;
-}
-
-/** 带来源标记的编辑段。 */
-interface TaggedHunk extends LineHunk {
-  readonly side: 'ours' | 'theirs';
-}
+import type { TaggedHunk } from "./textThreeWayMerge/taggedHunk.ts";
 
 /** 三方合并器（无状态）。 */
 export class TextThreeWayMerge {

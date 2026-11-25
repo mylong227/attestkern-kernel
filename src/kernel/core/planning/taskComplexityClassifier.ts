@@ -7,25 +7,14 @@
  *
  * 所有阈值可经环境变量覆盖；默认值集中在本类，避免散落在调用点。
  */
-import { RuntimeFlags } from '../runtimeFlags.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
+import { RuntimeFlags } from '../runtimeFlags.ts';
+import type { TaskComplexity } from "./taskComplexityClassifier/taskComplexity.ts";
+export { PlanningDirective } from "./taskComplexityClassifier/planningDirective.ts";
+export type { TaskComplexity } from "./taskComplexityClassifier/taskComplexity.ts";
+export type { TaskComplexityOptions } from "./taskComplexityClassifier/taskComplexityOptions.ts";
 
-export interface TaskComplexity {
-  /** 是否判定为复杂多步任务。 */
-  readonly complex: boolean;
-  /** 命中的信号数（诊断用）。 */
-  readonly score: number;
-  /** 人类可读的判定理由。 */
-  readonly reasons: readonly string[];
-}
-
-/** 分类阈值。 */
-export interface TaskComplexityOptions {
-  /** 长文本阈值（字符数）。 */
-  readonly minChars?: number;
-  /** 至少命中的动作词数量。 */
-  readonly minActionSignals?: number;
-}
+import type { TaskComplexityOptions } from "./taskComplexityClassifier/taskComplexityOptions.ts";
 
 /** 分类器。 */
 export class TaskComplexityClassifier {
@@ -112,29 +101,5 @@ export class TaskComplexityClassifier {
   private static count(text: string, pattern: RegExp): number {
     pattern.lastIndex = 0;
     return [...text.matchAll(pattern)].length;
-  }
-}
-
-/** 规划要求系统消息（回合级强制指令）。 */
-export class PlanningDirective {
-  /**
-   * 构造规划要求文本。
-   * @param complexity 分类结论。
-   * @returns 系统消息正文。
-   */
-  public static text(complexity: TaskComplexity): string {
-    const why =
-      complexity.reasons.length === 0
-        ? HarnessTexts.planningReason('reasonFallback')
-        : complexity.reasons.join(`；`);
-    return HarnessTexts.planningDirective(why);
-  }
-
-  /**
-   * 是否启用回合级规划强制（`OMNI_PLANNING_GUARD=0` 可关闭，供测试/特殊部署）。
-   * @returns 启用时为 true。
-   */
-  public static enabled(): boolean {
-    return RuntimeFlags.fromProcess().planningGuardEnabled;
   }
 }

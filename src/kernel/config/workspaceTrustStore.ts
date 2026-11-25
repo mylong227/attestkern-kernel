@@ -11,46 +11,31 @@
  * 诚实边界：这不是「防篡改」存储——能改用户级文件的人已经拥有该用户权限。它防的是
  * 「clone 下来的仓库配置」在未确认时被执行，不是防本机恶意软件。
  */
-import { ErrorMessage } from '../util/errorMessage.ts';
 import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
+existsSync,
+mkdirSync,
+readFileSync,
+readdirSync,
+realpathSync,
+renameSync,
+rmSync,
+statSync,
+unlinkSync,
+writeFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { TextBom } from '../util/textBom.ts';
+import { dirname,join,resolve } from 'node:path';
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { OmniHome } from '../util/omniHome.ts';
 import { ReportTexts } from '../util/reportTexts.ts';
+import { TextBom } from '../util/textBom.ts';
+import type { TrustEntry } from "./workspaceTrustStore/trustEntry.ts";
 
 /** 信任条目上限（超出按 trustedAt 淘汰最旧）。 */
 export const MAX_TRUST_ENTRIES = 100;
 
-/** 单个信任条目。 */
-interface TrustEntry {
-  /** 工作区配置指纹（sha256）。 */
-  readonly configHash: string;
-  /** 授权时间（ISO）。 */
-  readonly trustedAt: string;
-}
+import type { TrustFile } from "./workspaceTrustStore/trustFile.ts";
 
-/** trust.json 的磁盘形态。 */
-interface TrustFile {
-  readonly version: 1;
-  readonly workspaces: Record<string, TrustEntry>;
-}
-
-/** 读取结果：条目表 + 告警（损坏时为空表）。 */
-interface LoadResult {
-  readonly workspaces: Record<string, TrustEntry>;
-  readonly warnings: readonly string[];
-}
+import type { LoadResult } from "./workspaceTrustStore/loadResult.ts";
 
 /**
  * 用户级工作区信任存储（无状态 IO，实例只承载路径）。

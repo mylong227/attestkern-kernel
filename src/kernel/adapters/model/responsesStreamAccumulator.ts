@@ -1,21 +1,10 @@
-import type { StreamCallbacks } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
+import type { StreamCallbacks } from '../../../contracts/ports/model/model.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
-import type { SseEvent } from './sseParser.ts';
-import { SseFrames } from './sseFrames.ts';
+import type { ResponsesStreamToolInput } from "./responsesStreamAccumulator/responsesStreamToolInput.ts";
 import type { ResponsesResponse } from './responsesTypes.ts';
-
-/** 一个流内 function_call 项的参数累积槽位。 */
-interface ResponsesStreamToolInput {
-  /** 输出项 id（`item.id`，delta 事件用 `item_id` 对应）。 */
-  readonly itemId: string | undefined;
-  /** 工具调用 id（与后续 function_call_output 配对）。 */
-  readonly callId: string | undefined;
-  /** 工具名。 */
-  readonly name: string | undefined;
-  /** 已累积的参数 JSON 片段（随 delta 追加）。 */
-  partial: string;
-}
+import { SseFrames } from './sseFrames.ts';
+import type { SseEvent } from './sseParser.ts';
 
 /**
  * Responses SSE 事件累积器：把 `response.*` 事件折叠为文本增量、工具参数增量与终态响应。

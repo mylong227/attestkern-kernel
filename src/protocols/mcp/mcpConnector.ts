@@ -1,28 +1,15 @@
-import { McpClient } from './mcpClient.ts';
-import { McpStatelessClient } from './mcpStatelessClient.ts';
-import { McpProtocolNegotiator, type McpProtocolChoice } from './mcpProtocolNegotiator.ts';
-import { mcpStdioTransport, type McpStdioServerOptions } from './mcpStdioTransport.ts';
-import type { McpConnectionHandle, McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
+import type { McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
-import { log } from '../../kernel/protocolsSupport.ts';
-import { ENV, KernelEnv } from '../../kernel/protocolsSupport.ts';
+import { ENV,KernelEnv,log } from '../../kernel/protocolsSupport.ts';
+import { McpClient } from './mcpClient.ts';
+import type { McpConnection } from "./mcpConnector/mcpConnection.ts";
+import { McpProtocolNegotiator,type McpProtocolChoice } from './mcpProtocolNegotiator.ts';
+import { McpStatelessClient } from './mcpStatelessClient.ts';
+import { mcpStdioTransport } from './mcpStdioTransport.ts';
+export type { McpConnection } from "./mcpConnector/mcpConnection.ts";
+export type { McpConnectorOptions } from "./mcpConnector/mcpConnectorOptions.ts";
 
-/**
- * @beta
- * 已建立的连接（握手完成）。
- *
- * 2026-10-02 起为 ports 层 {@link McpConnectionHandle} 的别名：client 放宽为
- * {@link McpClientPort}（官方 SDK 适配器同样满足），消费方零改动。
- */
-export type McpConnection = McpConnectionHandle;
-
-/**
- * @beta
- * 连接器选项（stdio 形态）。
- */
-export interface McpConnectorOptions extends McpStdioServerOptions {
-  readonly timeoutMs?: number | undefined;
-}
+import type { McpConnectorOptions } from "./mcpConnector/mcpConnectorOptions.ts";
 
 /**
  * @beta

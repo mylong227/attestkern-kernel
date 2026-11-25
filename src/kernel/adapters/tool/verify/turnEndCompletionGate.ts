@@ -18,23 +18,13 @@
  * 「验证通过」。现由 {@link TestCountParser} 识别**显式零测试证据**并拦截（详见 `unverifiedOf`）。
  */
 
+import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 import { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
+import { StackFrameParser } from './stackFrameParser.ts';
 import { TestCountParser } from './testCountParser.ts';
 import { TestFailureDigest } from './testFailureDigest.ts';
-import { StackFrameParser } from './stackFrameParser.ts';
-import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
-
-/** 构造依赖。 */
-export interface TurnEndCompletionGateDeps {
-  /** 验证策略（命令 / 超时 / 输出与摘要上限）。 */
-  readonly policy: SelfVerifyPolicy;
-  /** 工作区根（命令的 cwd）。 */
-  readonly workspaceRoot: string;
-  /** 由运行时注入的受控命令执行器。 */
-  readonly runner: TestCommandRunner;
-  /** 进程环境（缺省 `process.env`；可注入）。 */
-  readonly env?: NodeJS.ProcessEnv | undefined;
-}
+import type { TurnEndCompletionGateDeps } from "./turnEndCompletionGate/turnEndCompletionGateDeps.ts";
+export type { TurnEndCompletionGateDeps } from "./turnEndCompletionGate/turnEndCompletionGateDeps.ts";
 
 /**
  * 回合完成闸门：在回合末尾跑一次验证命令，未通过即返回可读摘要。

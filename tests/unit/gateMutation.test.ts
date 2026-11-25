@@ -126,4 +126,15 @@ test('绕过#3 变异：export * as 命名空间 ⇒ 成员逐个计数而非 1 
   }
 });
 
-
+test('规则 9 rejects multiple top-level types and mismatched filenames', () => {
+  const root = sandbox();
+  try {
+    mkdirSync(join(root, 'src'), { recursive: true });
+    writeFileSync(join(root, 'src', 'two.ts'), 'export interface One {}\nexport interface Two {}\n');
+    expectBoundaryRed(root, '规则 9');
+    writeFileSync(join(root, 'src', 'two.ts'), 'export interface One {}\n');
+    expectBoundaryRed(root, 'filename must match');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

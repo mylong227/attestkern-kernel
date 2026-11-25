@@ -1,10 +1,6 @@
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
-
-/** 单个 SSE 事件。 */
-export interface SseEvent {
-  readonly event: string;
-  readonly data: string;
-}
+import type { SseEvent } from "./sseParser/sseEvent.ts";
+export type { SseEvent } from "./sseParser/sseEvent.ts";
 
 /** SSE 解析器：从流式响应逐事件解析（OpenAI / Anthropic / Responses 共用）。 */
 export class SseParser {

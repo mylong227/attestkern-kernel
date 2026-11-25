@@ -19,27 +19,26 @@
 //
 // 纯路径规则 + 同步 fs，无 React/无业务状态，可单测（见 tests/unit/sessionArchiveLayout.test.ts）。
 
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  statSync,
-  statfsSync,
-  unlinkSync,
-} from 'node:fs';
 import { createHash } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import {
+copyFileSync,
+existsSync,
+mkdirSync,
+readFileSync,
+readdirSync,
+renameSync,
+rmSync,
+statSync,
+statfsSync,
+unlinkSync,
+} from 'node:fs';
+import { dirname,join } from 'node:path';
+import type { ArchiveMoveResult } from "./sessionArchiveLayout/archiveMoveResult.ts";
 import { SessionFileCodec } from './sessionFileCodec.ts';
 
 /** 归档子目录名（与 `.jsonl` 同级）。 */
 export const ARCHIVE_DIR_NAME = 'archive';
-
-/** 挪动结果。 */
-export type ArchiveMoveResult = 'moved' | 'missing' | 'noop';
+export type { ArchiveMoveResult } from "./sessionArchiveLayout/archiveMoveResult.ts";
 
 /** 会话存档文件布局：主目录 + `archive/`。 */
 export class SessionArchiveLayout {

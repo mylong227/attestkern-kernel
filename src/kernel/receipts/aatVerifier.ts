@@ -1,18 +1,14 @@
-import { AatHashing } from './aatHashing.ts';
 import type {
-  AatActionType,
-  AatOutcome,
-  AatProblem,
-  AatRecord,
-  AatTrustLevel,
-  AatVerdict,
+AatActionType,
+AatOutcome,
+AatProblem,
+AatRecord,
+AatTrustLevel,
+AatVerdict,
 } from '../../contracts/ports/receipts/aat.ts';
-
-/** 离线复核选项。 */
-export interface AatVerifyOptions {
-  /** 为 true 时缺 principal 报 `PRINCIPAL_MISSING`（AAT -07 起为必填）。 */
-  readonly requirePrincipal?: boolean | undefined;
-}
+import { AatHashing } from './aatHashing.ts';
+import type { AatVerifyOptions } from "./aatVerifier/aatVerifyOptions.ts";
+export type { AatVerifyOptions } from "./aatVerifier/aatVerifyOptions.ts";
 
 /**
  * AAT 离线复核（从 `AatExporter` 抽出，控制类行数预算）。

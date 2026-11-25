@@ -8,12 +8,8 @@
  * （filter 保全集序，分组 + 首现序排序重建同一序）。
  */
 import type { SymbolNode } from '../repoMap/repoMap.ts';
-
-/** 视图所需的语料切片（结构化子集）。 */
-export interface SymbolViewCorpus {
-  /** 符号全集（索引后不变）。 */
-  readonly symbols: readonly SymbolNode[];
-}
+import type { SymbolViewCorpus } from "./perFileSymbolView/symbolViewCorpus.ts";
+export type { SymbolViewCorpus } from "./perFileSymbolView/symbolViewCorpus.ts";
 
 /** 视图缓存（键即调用方传入的语料实例；符号集在索引后不变，缓存安全）。 */
 const VIEW_CACHE = new WeakMap<object, PerFileSymbolView>();

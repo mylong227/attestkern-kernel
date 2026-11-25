@@ -9,20 +9,20 @@
  * @maturity L1 — 可验证奖励结构在；势函数覆盖率未知（T5 待体检）
  * @maturityEvidence tests/unit/rlvr.test.ts
  */
-import { unlinkSync, writeFileSync } from 'node:fs';
-import { AsyncChildProcess } from '../util/asyncChildProcess.ts';
+import { unlinkSync,writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Candidate } from '../../contracts/ports/runtime/evolution.ts';
-import {
-  FailClosedEvolutionGate,
-  type FailClosedEvolutionGateOptions,
-} from './failClosedEvolutionGate.ts';
-import type { BenchmarkFn } from './failClosedEvolutionGate.ts';
-import type { CodeCandidate } from './rlvrLoop.ts';
-import type { RewardVerdict } from './rewardCoverageMeter.ts';
-import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
 import { PolicySandbox } from '../adapters/sandbox/policySandbox.ts';
+import { AsyncChildProcess } from '../util/asyncChildProcess.ts';
+import type { BenchmarkFn } from './failClosedEvolutionGate.ts';
+import {
+FailClosedEvolutionGate,
+type FailClosedEvolutionGateOptions,
+} from './failClosedEvolutionGate.ts';
+import type { RewardVerdict } from './rewardCoverageMeter.ts';
+import type { CodeCandidate } from './rlvrLoop.ts';
+import type { VerifiableRewardFn } from "./verifiableReward/verifiableRewardFn.ts";
 
 /**
  * VerifiableRewardFn —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -216,25 +216,7 @@ export class VerifiableReward {
     };
   }
 }
+export type { VerifiableCodeRewardOptions } from "./verifiableReward/verifiableCodeRewardOptions.ts";
+export type { VerifiableRewardFn } from "./verifiableReward/verifiableRewardFn.ts";
 
-/** 可验证奖励：候选 → 0..1。1 表示「绿」（编译/测试通过），0 表示失败。 */
-export type VerifiableRewardFn = (candidate: Candidate) => Promise<number>;
-
-/** 代码级可验证奖励的公共选项（`verifiableRewardForCode` / `verifiableVerdictForCode` 共用）。 */
-export interface VerifiableCodeRewardOptions {
-  /** 工作目录抽取器（可选；缺省继承当前进程 cwd）。 */
-  readonly cwdFor?: (candidate: CodeCandidate) => string | undefined;
-  /** 命令中的代码路径占位符（默认 `%CODE_FILE%`）。 */
-  readonly codeFileToken?: string;
-  /**
-   * 临时代码文件的扩展名（默认 `.ts`）。必须与验证命令的语言匹配：
-   * `npx tsc --noEmit %CODE_FILE%` 用默认 `.ts`；`node --check %CODE_FILE%` 验证 JS 代码传 `.js`。
-   */
-  readonly codeFileExtension?: string | undefined;
-  /**
-   * 执行沙箱（可选，2026-11-07 审计 P1-5）：验证命令会真实执行模型生成的候选代码。
-   * 缺省用 `PolicySandbox` 的策略地板（黑名单 + 工作区白名单，**不是** OS 隔离）；
-   * 需要内核级隔离时注入 landlock / bwrap / Windows 原生等 `SandboxPort` 实现。
-   */
-  readonly sandbox?: SandboxPort | undefined;
-}
+import type { VerifiableCodeRewardOptions } from "./verifiableReward/verifiableCodeRewardOptions.ts";

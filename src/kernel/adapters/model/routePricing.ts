@@ -1,24 +1,10 @@
 import type { RoutePrice } from '../../../contracts/ports/model/model.ts';
+export type { PriceResolution } from "./routePricing/priceResolution.ts";
+export type { PriceSource } from "./routePricing/priceSource.ts";
+export type { UnpricedDefault } from "./routePricing/unpricedDefault.ts";
 
-/**
- * @beta
- * 定价命中来源：`exact` 命中同名键、`prefix` 命中最长前缀键、`fallback` 未命中（用兜底价）。
- *
- * 为什么要把「来源」单列出来：兜底价（1.0/3.0）与真实单价可差**数倍**（实测：出货默认的
- * `claude-sonnet-4-*` 真价 3/15，兜底价把它低估 3×/5× ⇒ 成本硬预算会在**该熔断之后**才熔断）。
- * 只返回价格时这件事是无声的；返回来源，消费面才能如实自报「本次估算不可信」。
- */
-export type PriceSource = 'exact' | 'prefix' | 'fallback';
-
-/** 一次定价解析的结果（价格 + 命中的键 + 来源）。 */
-export interface PriceResolution {
-  /** 生效单价。 */
-  readonly price: RoutePrice;
-  /** 命中的价目表键；未命中（`fallback`）时为 null。 */
-  readonly key: string | null;
-  /** 命中来源。 */
-  readonly source: PriceSource;
-}
+import type { PriceResolution } from "./routePricing/priceResolution.ts";
+import type { UnpricedDefault } from "./routePricing/unpricedDefault.ts";
 
 /**
  * RoutePricing —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -97,14 +83,6 @@ export class RoutePricing {
     }
     return best;
   }
-}
-
-/** 一条「出货默认但无价目」的登记项。 */
-export interface UnpricedDefault {
-  /** 命中的登记键（模型名或前缀）。 */
-  readonly key: string;
-  /** 为什么不登记价格（必须写清"是查不到"还是"是零成本"）。 */
-  readonly reason: string;
 }
 
 /**

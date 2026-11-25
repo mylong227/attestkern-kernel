@@ -1,100 +1,21 @@
+import { FILE_WRITE_TOOL_NAMES,TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
-import { FILE_WRITE_TOOL_NAMES, TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
-import { RuntimeFlags } from '../runtimeFlags.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
-/**
- * LoopGuard（Agent Loop V2 失控检测，面向 OpenHands StuckDetector + agent-loop-guard
- * 品类思想，无第三方依赖）。
- *
- * 设计要点：
- *  - 「检测后注入纠偏，而非直接杀」（Varpulis additionalContext 模式）：首次触发只产
- *    nudge（纠偏 user 消息），同一检测器连续触发达上限才升级 abort——避免误杀长任务。
- *  - 参数规范化（LoopBuster 思想）：uuid/timestamp/hash/长随机串掩码后再比较，
- *    防止「同意图不同易变字段」漏检。
- *  - **结果指纹**（2026-10-19）：只看调用签名会漏掉长会话最常见的一种浪费——同一份内容
- *    被反复取回（同一文件 `read_file` 34 次、同一目录 `list_dir` 15 次）。这类重复既不连续、
- *    也不构成短周期，必须按结果内容去重才能发现。
- *  - 只观察、不执行：Guard 是纯决策器，产出结构化决策，由 TurnRunner 决定干预。
- */
+import { RuntimeFlags } from '../runtimeFlags.ts';
+import type { LoopViolationKind } from "./loopGuard/loopViolationKind.ts";
+export type { LoopDecision } from "./loopGuard/loopDecision.ts";
+export type { LoopGuardOptions } from "./loopGuard/loopGuardOptions.ts";
+export type { LoopObservation } from "./loopGuard/loopObservation.ts";
+export type { LoopResultObservation } from "./loopGuard/loopResultObservation.ts";
+export type { LoopViolationKind } from "./loopGuard/loopViolationKind.ts";
 
-/** 失控检测类型。 */
-export type LoopViolationKind =
-  | 'exact-repeat'
-  | 'cycle'
-  | 'wall-clock'
-  | 'soft-deadline'
-  | 'redundant-result'
-  | 'edit-oscillation'
-  | 'edit-thrash';
+import type { LoopResultObservation } from "./loopGuard/loopResultObservation.ts";
 
-/** 一步工具结果的观测（`redundant-result` 检测用；只读、不含 callId 以外的内部结构）。 */
-export interface LoopResultObservation {
-  /** 工具名（用于提示文案与去重键）。 */
-  readonly name: string;
-  /** 是否成功；失败结果不参与重复判定（失败重试是合法行为）。 */
-  readonly ok: boolean;
-  /** 结果正文（只比较内容指纹，不保留原文）。 */
-  readonly output: string;
-}
+import type { LoopObservation } from "./loopGuard/loopObservation.ts";
 
-/** 一次观测输入：本步模型产出（空步不观测）。 */
-export interface LoopObservation {
-  /** 本步的工具调用序列（模型一次可发多个）。 */
-  readonly toolCalls: readonly {
-    readonly name: string;
-    readonly arguments: Record<string, unknown>;
-  }[];
-  /**
-   * 本步工具结果（可选）。给了才会跑 `redundant-result` 检测：
-   * 长会话里最烧钱的一种病是「同一份内容被反复取回」——2026-10-13 真机会话
-   * `sess_mv88ycm7_1` 对同一个文件 `read_file` 34 次、结果指纹完全相同；这类重复
-   * 既不连续（exact-repeat 看不见）也不构成短周期（cycle 看不见），只能靠结果指纹识别。
-   */
-  readonly results?: readonly LoopResultObservation[];
-  /** 本步时间戳（ms，供 wall-clock；缺省用内部单调时钟）。 */
-  readonly ts?: number;
-}
+import type { LoopDecision } from "./loopGuard/loopDecision.ts";
 
-/** 检测决策：放行 / 注入纠偏 / 熔断。 */
-export type LoopDecision =
-  | { readonly kind: 'allow' }
-  | { readonly kind: 'nudge'; readonly violation: LoopViolationKind; readonly message: string }
-  | { readonly kind: 'abort'; readonly violation: LoopViolationKind; readonly message: string };
-
-export interface LoopGuardOptions {
-  /** 同调用（名+规范化参数）连续重复上限，默认 3。0 = 关闭。 */
-  readonly maxExactRepeats?: number;
-  /** 循环窗口长度（最近 N 个工具调用内找周期），默认 8。0 = 关闭。 */
-  readonly cycleWindow?: number;
-  /** 最大循环周期长度，默认 4（A→B→A→B 周期 2；A→B→C→A 周期 3）。 */
-  readonly maxCyclePeriod?: number;
-  /** 会话 wall-clock 上限（ms），默认 0 = 关闭。到点直接熔断。 */
-  readonly maxDurationMs?: number;
-  /**
-   * 软时限（ms）：到点只注入「开始收尾」nudge，**不熔断**；配合 `maxDurationMs` 形成
-   * 「先劝收尾，再硬停」的两段式。默认 0 = 关闭（由 `Agent` 按 env 装配 30 分钟）。
-   */
-  readonly softDeadlineMs?: number;
-  /** 同一检测连续触发多少次升级为 abort，默认 2。 */
-  readonly nudgeLimit?: number;
-  /**
-   * 同一「工具 + 结果指纹」在窗口内出现多少次判为冗余取回，默认 4；0 = 关闭。
-   *
-   * 为什么不是 2：读同一文件两次是合法复查（例如改完后确认），3 次已偏多，4 次基本可判定
-   * 模型在**重复获取同一份信息**而没有推进。首次只 nudge（不杀），连续触发才 abort。
-   */
-  readonly maxRedundantResults?: number;
-  /** 结果指纹窗口长度（最近 N 个成功结果），默认 64。 */
-  readonly resultWindow?: number;
-  /** 文件维度失控检测（振荡/抖动）开关，默认开。
-   *
-   * 存在理由（2026-10-01 审计）：`OMNI_LOOPGUARD=0` 只关了 `maxExactRepeats` 与
-   * `cycleWindow`，edit 维度检测无门控照跑 —— 文档承诺「关闭失控检测」而实际
-   * `edit-oscillation` / `edit-thrash` 连续 2 次仍会熔断，批量 codemod 场景被误杀且
-   * 用户找不到关闭开关。设为 false 才是真正的全量关闭。
-   */
-  readonly editChecks?: boolean;
-}
+import type { LoopGuardOptions } from "./loopGuard/loopGuardOptions.ts";
 
 const DEFAULTS = {
   maxExactRepeats: 3,
@@ -121,8 +42,6 @@ const VOLATILE_KEYS = new Set([
   'updated_at',
   'seed',
 ]);
-
-
 
 /**
  * 写类工具名 → 目标文件与「写入内容指纹」的抽取判据。

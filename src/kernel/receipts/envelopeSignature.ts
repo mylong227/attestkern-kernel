@@ -6,19 +6,16 @@
  * {@link EnvelopeSignature} 用三个静态方法承载同一约定，问题码语义由两边的复核器
  * 各自映射到自己的类型。
  */
-import { ErrorMessage } from '../util/errorMessage.ts';
 import { createHash } from 'node:crypto';
+import { ErrorMessage } from '../util/errorMessage.ts';
 
 import type { ReceiptSignature } from '../../contracts/ports/receipts/actionReceipt.ts';
-import type { TrustStore } from './auditPack.ts';
-import { Jcs } from './jcs.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
+import type { TrustStore } from './auditPack.ts';
+import type { EnvelopeSignatureVerdict } from "./envelopeSignature/envelopeSignatureVerdict.ts";
+import { Jcs } from './jcs.ts';
 import type { ReceiptSigner } from './receiptChain.ts';
-
-/** 信封验签结论（结构化，不直接绑某一问题码类型）。 */
-export type EnvelopeSignatureVerdict =
-  | { readonly ok: true }
-  | { readonly ok: false; readonly code: 'UNPROVEN_ORIGIN' | 'SIGNATURE_INVALID'; readonly detail: string };
+export type { EnvelopeSignatureVerdict } from "./envelopeSignature/envelopeSignatureVerdict.ts";
 
 /** JCS 信封签名约定（纯静态：同一份 sign/verify/digest 语义服务全部审计交付物）。 */
 export class EnvelopeSignature {

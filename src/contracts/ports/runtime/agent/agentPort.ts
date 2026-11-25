@@ -1,13 +1,8 @@
-import type { FileAttachment, ImageContent } from '../../model/model.ts';
-import type { AgentResult } from './agentResult.ts';
+import type { FileAttachment,ImageContent } from '../../model/model.ts';
 import type { SessionEvent } from '../event.ts';
-
-/**
- * 回合取消原因（透传给取消令牌并随事件落盘）。
- * `'user'` = 用户主动中止；`'timeout'` = 超时熔断；`'shutdown'` = 进程退出；
- * `{ custom }` = 实现自定义原因（原样记录）。
- */
-export type AgentCancelReason = 'user' | 'timeout' | 'shutdown' | { readonly custom: string };
+import type { AgentCancelReason } from "./agentPort/agentCancelReason.ts";
+import type { AgentResult } from './agentResult.ts';
+export type { AgentCancelReason } from "./agentPort/agentCancelReason.ts";
 
 /**
  * Agent 主循环端口：建会话 → 记录输入 → 跑回合 → 持久化，对外暴露任务执行能力。

@@ -1,63 +1,16 @@
 
-/**
- * 字符串替换编辑原语（无第三方依赖，纯逻辑）：`edit` 工具的判定内核。
- *
- * 为什么需要它：本仓原有的「改代码」只有两条路——整文件 `write_file`（重写全文件，token 贵且易丢失无关内容）
- * 与 `apply_patch`（**行号锚定 + 逐字符精确比较**，模型一旦把行号或行尾空白写偏就直接失败）。
- * 实测（2026-09-19 能力盘点，`_audit_tmp/patch_probe.mjs`）6 类常见模型 diff 有 4 类直接失败。
- * 本类补上第三条路：**按内容替换**，模型不必知道行号，只提供「要改哪段/改成什么」。
- *
- * 三级匹配（前一级命中即返回，后者永远只是兜底）：
- * 1. **精确子串**——命中 1 次即替换；`replace_all` 时替换全部；命中多次且未开 `replace_all`
- *    ⇒ **报错并要求补充上下文**（绝不猜改哪一处）；
- * 2. **空白折叠**——把连续空白（缩进 / 行尾空格 / CRLF）折叠为单个空格后再找，覆盖模型最高频的
- *    两类偏差：**缩进层级写错**与**行尾空白差异**；
- * 3. **行号前缀剥离 + 空白折叠**——`read_file` 的带行号输出被模型整段粘进 `old_string` 时，
- *    前缀数字会让前两级必然失配；本级把每行开头的 `123→` / `123:` / `123|` 前缀一并剥掉。
- *    这是「读带行号」与「改要精确」这对组合的**结构性解法**，而不是让模型自己记得去剥。
- *
- * 纪律：任何一处不确定（0 次 / 多次歧义）都**原样返回失败**，绝不做「最接近的那处」这种猜测性改写。
- */
-export interface StringReplaceRequest {
-  /** 要被替换掉的原文本（不得为空）。 */
-  readonly oldText: string;
-  /** 替换成的新文本（可为空串＝删除该段）。 */
-  readonly newText: string;
-  /** 是否替换全部命中（默认 false：要求唯一命中）。 */
-  readonly replaceAll?: boolean;
-  /** 是否允许模糊匹配（默认 true；显式 false 可强制逐字符精确）。 */
-  readonly fuzzy?: boolean;
-}
+import type { StringReplaceRequest } from "./stringReplaceEditor/stringReplaceRequest.ts";
+export type { MatchKind } from "./stringReplaceEditor/matchKind.ts";
+export type { StringReplaceOutcome } from "./stringReplaceEditor/stringReplaceOutcome.ts";
+export type { StringReplaceRequest } from "./stringReplaceEditor/stringReplaceRequest.ts";
 
-/** 替换结果。 */
-export interface StringReplaceOutcome {
-  /** 是否成功。 */
-  readonly ok: boolean;
-  /** 替换后的完整内容（成功时提供）。 */
-  readonly content?: string | undefined;
-  /** 实际替换处数（成功时提供）。 */
-  readonly replacements?: number | undefined;
-  /** 命中所用的匹配级别（成功时提供，便于回报与诊断）。 */
-  readonly matchKind?: MatchKind | undefined;
-  /** 首次替换所在的 1-based 行号（成功时提供，便于工具回报与模型定位）。 */
-  readonly line?: number | undefined;
-  /** 失败原因（失败时提供）。 */
-  readonly error?: string | undefined;
-}
+import type { StringReplaceOutcome } from "./stringReplaceEditor/stringReplaceOutcome.ts";
 
-/** 匹配级别。 */
-export type MatchKind = 'exact' | 'whitespace' | 'line-numbers';
+import type { MatchKind } from "./stringReplaceEditor/matchKind.ts";
 
-/** 原文中的字符区间 `[start, end)`。 */
-type TextRange = readonly [number, number];
+import type { TextRange } from "./stringReplaceEditor/textRange.ts";
 
-/** 归一化后的文本及其到原文的下标映射。 */
-interface NormalizedText {
-  /** 归一化后的文本。 */
-  readonly text: string;
-  /** 归一化后第 i 个字符在原文中的下标（长度与 `text` 相同）。 */
-  readonly map: readonly number[];
-}
+import type { NormalizedText } from "./stringReplaceEditor/normalizedText.ts";
 
 /** 单行开头的行号前缀（`  12→` / `12:` / `12|` / `12\t`），最多回看 12 个字符。 */
 const LINE_NUMBER_PREFIX = /^[ \t]*\d+[→:|\t][ \t]?/;

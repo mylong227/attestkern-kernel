@@ -14,18 +14,8 @@
  */
 import type { SkillPort } from '../runtime/skill.ts';
 import type { CapabilityRecord } from './capabilityRecord.ts';
-import type { IsolationLevel } from './isolationLevel.ts';
-import type { TrustTier } from './trustTier.ts';
-
-/** 治理状态补丁（只允许收紧；`state` 可转到任何合法状态）。 */
-export interface GovernancePatch {
-  /** 目标信任档（只可更严）。 */
-  readonly trustTier?: TrustTier | undefined;
-  /** 目标隔离档（只可更严）。 */
-  readonly isolation?: IsolationLevel | undefined;
-  /** 目标生命周期状态。 */
-  readonly state?: 'active' | 'frozen' | 'revoked' | undefined;
-}
+import type { GovernancePatch } from "./capabilityRegistryPort/governancePatch.ts";
+export type { GovernancePatch } from "./capabilityRegistryPort/governancePatch.ts";
 
 /** 统一资产注册表：`SkillPort` 超集 + 资产实例与治理面。 */
 export interface CapabilityRegistryPort extends SkillPort {

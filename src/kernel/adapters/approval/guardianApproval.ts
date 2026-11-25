@@ -1,21 +1,12 @@
 import type {
-  ApprovalDecision,
-  ApprovalPort,
-  ApprovalRequest,
+ApprovalDecision,
+ApprovalPort,
+ApprovalRequest,
 } from '../../../contracts/ports/runtime/approval.ts';
-import type { ModelPort } from '../../../contracts/ports/model/model.ts';
 import { ReasoningBudget } from '../../util/reasoningBudget.ts';
+import type { GuardianApprovalOptions } from "./guardianApproval/guardianApprovalOptions.ts";
 import { guardianPrompt } from './guardianPrompt.ts';
-
-/** Guardian 审批选项。 */
-export interface GuardianApprovalOptions {
-  /** 用于 LLM 审查的模型端口（预检未命中时调用）。 */
-  readonly model: ModelPort;
-  /** 明确危险的预检规则（命中即 deny，不送 LLM）。可为子串短语（来自危险命令单一真源）或正则。 */
-  readonly preDenyPatterns?: readonly (string | RegExp)[];
-  /** 明确安全的正则白名单（命中即 allow，不送 LLM）。 */
-  readonly preAllowPatterns?: readonly RegExp[];
-}
+export type { GuardianApprovalOptions } from "./guardianApproval/guardianApprovalOptions.ts";
 
 /** Guardian 审批适配器：预检命中直判，未命中送 LLM 审查。 */
 export class GuardianApproval implements ApprovalPort {

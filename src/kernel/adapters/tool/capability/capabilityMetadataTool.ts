@@ -19,22 +19,18 @@
  * @maturity L1 — 只读分类 / 与 CLI 同源 / 未启用如实拒 / 未注册类型如实拒 判据钉死
  * @maturityEvidence tests/unit/capabilityMetadataLoopback.test.ts
  */
-import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import type { CapabilityStack } from '../../../../contracts/ports/config/capabilityStack.ts';
 import type { RegistryMetadata } from '../../../../contracts/ports/asset.ts';
-import { ToolTexts } from '../../../util/toolTexts.ts';
+import type { CapabilityStack } from '../../../../contracts/ports/config/capabilityStack.ts';
 import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
-
-/**
- * 取资产协议切片（由组合根注入：`ConfigFactory` 在装配工具集时把已装配的切片交给它）。
- * @returns 切片；`capability.enabled !== true` 时为 undefined
- */
-export type CapabilityStackLikeProvider = () => CapabilityStack | undefined;
+import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { ToolTexts } from '../../../util/toolTexts.ts';
+import type { CapabilityStackLikeProvider } from "./capabilityMetadataTool/capabilityStackLikeProvider.ts";
+export type { CapabilityStackLikeProvider } from "./capabilityMetadataTool/capabilityStackLikeProvider.ts";
 
 /** 资产协议元数据工具（只读）。 */
 export class CapabilityMetadataTool {

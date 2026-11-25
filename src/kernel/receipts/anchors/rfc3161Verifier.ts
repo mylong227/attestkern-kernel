@@ -41,174 +41,42 @@
  *
  * 所有解析都有深度/节点/字节上限；`verify` 不向外抛裸异常，畸形输入一律转成结构化问题。
  */
-import { createHash, timingSafeEqual } from 'node:crypto';
-import { Rfc3161TrustResolver, type TrustMaterial } from './rfc3161TrustResolver.ts';
-import type {
-  AnchorVerificationStatus,
-  ReceiptProblemCode,
-} from '../../../contracts/ports/receipts/auditPack.ts';
+import { createHash,timingSafeEqual } from 'node:crypto';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import {
-  Rfc3161CertificateChain,
-  type Rfc3161ChainInput,
+Rfc3161CertificateChain
 } from './rfc3161CertificateChain.ts';
 import {
-  Rfc3161TokenParser,
-  type ParsedSignedData,
-  type ParsedTstInfo,
-} from './rfc3161TokenParser.ts';
+Rfc3161Oids,
+type Rfc3161HashAlgorithm,
+} from './rfc3161Oids.ts';
 import {
-  Rfc3161Revocation,
-  type Rfc3161RevocationEvidence,
+Rfc3161Revocation
 } from './rfc3161Revocation.ts';
 import {
-  Rfc3161Oids,
-  type Rfc3161HashAlgorithm,
-} from './rfc3161Oids.ts';
+Rfc3161TokenParser,
+type ParsedSignedData,
+type ParsedTstInfo,
+} from './rfc3161TokenParser.ts';
+import { Rfc3161TrustResolver,type TrustMaterial } from './rfc3161TrustResolver.ts';
+export type { Rfc3161Problem } from "./rfc3161Verifier/rfc3161Problem.ts";
+export type { Rfc3161ProblemCode } from "./rfc3161Verifier/rfc3161ProblemCode.ts";
+export type { Rfc3161TrustInput } from "./rfc3161Verifier/rfc3161TrustInput.ts";
+export type { Rfc3161Verdict } from "./rfc3161Verifier/rfc3161Verdict.ts";
+export type { Rfc3161VerdictStatus } from "./rfc3161Verifier/rfc3161VerdictStatus.ts";
+export type { Rfc3161VerifyOptions } from "./rfc3161Verifier/rfc3161VerifyOptions.ts";
 
-/** 验证结论状态（`none` 由审计包层表示「没有锚」，验证器本身不返回）。 */
-export type Rfc3161VerdictStatus = Exclude<AnchorVerificationStatus, 'none'>;
+import type { Rfc3161Problem } from "./rfc3161Verifier/rfc3161Problem.ts";
 
-/** 验证器问题码（与审计包问题码同一套机读口径）。 */
-export type Rfc3161ProblemCode = Extract<
-  ReceiptProblemCode,
-  | 'ANCHOR_MALFORMED'
-  | 'ANCHOR_IMPRINT_MISMATCH'
-  | 'ANCHOR_SIGNATURE_INVALID'
-  | 'ANCHOR_UNTRUSTED'
-  | 'ANCHOR_UNSUPPORTED_HASH'
-  | 'ANCHOR_NONCE_MISMATCH'
-  | 'ANCHOR_TIME_INVALID'
-  | 'ANCHOR_REVOKED'
->;
+import type { Rfc3161VerifyOptions } from "./rfc3161Verifier/rfc3161VerifyOptions.ts";
 
-/** 结构化验证问题（fail-closed 的可机读原因）。 */
-export interface Rfc3161Problem {
-  /** 问题码（ANCHOR_*）。 */
-  readonly code: Rfc3161ProblemCode;
-  /** 人类可读细节（带结构名/算法/OID，便于定位伪造点）。 */
-  readonly detail: string;
-}
+import type { Rfc3161Verdict } from "./rfc3161Verifier/rfc3161Verdict.ts";
 
-/**
- * TSA 信任输入：由**复核方**带外提供，令牌/签发方无权指定。
- *
- * - `spki`：PEM 公钥（自建 TSA、测试或公钥固定场景）；
- * - `certificate`：PEM 证书（用其 `publicKey` 验签；本复核器不校验证书链/有效期）；
- * - `chain`：叶子证书 + 中间链 + **显式固定的信任根**。该形态会执行完整链校验
- *   （签名链 / genTime 时刻有效期 / TSA EKU / keyUsage / 可选 policy 名单），
- *   详见 {@link Rfc3161CertificateChain}。
- */
-export type Rfc3161TrustInput =
-  | { readonly kind: 'spki'; readonly publicKeyPem: string }
-  | { readonly kind: 'certificate'; readonly certificatePem: string }
-  | ({ readonly kind: 'chain' } & Rfc3161ChainInput);
+import type { SignatureFacts } from "./rfc3161Verifier/signatureFacts.ts";
 
-/** 验证选项。 */
-export interface Rfc3161VerifyOptions {
-  /** TSA 信任输入；缺省 ⇒ 结论只能是 `untrusted`（绝不 `verified`）。 */
-  readonly trust?: Rfc3161TrustInput | undefined;
-  /**
-   * 调用方期望的 TSA nonce（十六进制或十进制字符串）。
-   *
-   * 给了就**必须**匹配：令牌缺 nonce 或值不等 ⇒ `ANCHOR_NONCE_MISMATCH` + `untrusted`。
-   * 未给时不检查（旧令牌兼容）。
-   */
-  readonly expectedNonce?: string | undefined;
-  /** 复核基准时刻（缺省 `new Date()`）；用于 genTime 未来/年龄窗口。 */
-  readonly now?: Date | undefined;
-  /** 允许的最大令牌年龄（毫秒）；超过 ⇒ `ANCHOR_TIME_INVALID`。缺省不检查。 */
-  readonly maxAgeMs?: number | undefined;
-  /** 允许的未来时钟偏移（毫秒，缺省 5 分钟）；genTime 超过 `now + skew` ⇒ `ANCHOR_TIME_INVALID`。 */
-  readonly maxFutureSkewMs?: number | undefined;
-  /** 可选离线吊销证据（CRL/OCSP）；给出即必须验证，不能证明未吊销 ⇒ `untrusted`。 */
-  readonly revocation?: Rfc3161RevocationEvidence | undefined;
-  /** 吊销证据的签发者证书 PEM（`trust.kind:'certificate'` 时用于验 CRL/OCSP 签名）。 */
-  readonly revocationIssuerPem?: string | undefined;
-}
+import type { VerdictDraft } from "./rfc3161Verifier/verdictDraft.ts";
 
-/** 单次验证结论。 */
-export interface Rfc3161Verdict {
-  /** 结论状态（fail-closed：只有全链通过才是 `verified`）。 */
-  readonly status: Rfc3161VerdictStatus;
-  /** PKIStatusInfo.status 名称（granted/grantedWithMods/rejection/…）。 */
-  readonly statusName: string;
-  /** TSTInfo.messageImprint 是否等于调用方 payload 的摘要（真实重算，不是字节包含）。 */
-  readonly imprintMatched: boolean;
-  /** 是否**执行过**签名验证（没给信任输入恒 false）。 */
-  readonly signatureChecked: boolean;
-  /** 签名验证是否通过（`signatureChecked` 为 true 时才有意义）。 */
-  readonly signatureVerified: boolean;
-  /** 是否**执行过**证书链校验（只有 `trust.kind === 'chain'` 时为 true）。 */
-  readonly chainChecked: boolean;
-  /** 证书链是否可信（链、有效期、EKU、keyUsage、policy 全过）。 */
-  readonly chainTrusted: boolean;
-  /** 签名者指纹（SPKI DER 的 SHA-256，冒号大写十六进制；有信任输入时给出）。 */
-  readonly signerFingerprint?: string | undefined;
-  /** 令牌声明的 genTime（原始 UTC GeneralizedTime 文本；未解析到则缺省）。 */
-  readonly genTime?: string | undefined;
-  /** 令牌 TSTInfo.nonce（规范化十六进制；未携带时缺省）。 */
-  readonly nonce?: string | undefined;
-  /** 是否执行过 nonce 比对（调用方给了 expectedNonce 才为 true）。 */
-  readonly nonceChecked: boolean;
-  /** nonce 是否匹配（`nonceChecked:false` 时无意义，按 false 报）。 */
-  readonly nonceMatched: boolean;
-  /** genTime 相对复核时刻的年龄（毫秒；可能为负=未来；未解析到 genTime 时缺省）。 */
-  readonly genTimeAgeMs?: number | undefined;
-  /** genTime 的声明精度（毫秒；整秒=1000，毫秒=1；未解析到则缺省）。 */
-  readonly genTimePrecisionMs?: number | undefined;
-  /** 是否执行过吊销检查（调用方提供 revocation 才为 true）。 */
-  readonly revocationChecked: boolean;
-  /** 是否判定已吊销（`revocationChecked:false` 时按 false 报）。 */
-  readonly revoked: boolean;
-  /** messageImprint 声明的摘要算法 OID（解析到时给出）。 */
-  readonly hashAlgorithmOid?: string | undefined;
-  /** 结构化问题（`verified` 时为空）。 */
-  readonly problems: readonly Rfc3161Problem[];
-}
-
-/** 签名阶段产出的事实（吊销/最终结论复用）。 */
-interface SignatureFacts {
-  readonly material: TrustMaterial;
-  readonly chainFacts: { readonly chainChecked?: boolean; readonly chainTrusted?: boolean };
-  readonly leafCertificatePem: string | undefined;
-  readonly issuerCertificatePem: string | undefined;
-}
-
-/** 结论草稿（构造公开 verdict 前的内部形态，便于统一处理可选字段）。 */
-interface VerdictDraft {
-  readonly status: Rfc3161VerdictStatus;
-  readonly statusName: string;
-  readonly imprintMatched: boolean;
-  readonly signatureChecked: boolean;
-  readonly signatureVerified: boolean;
-  /** 链校验事实（缺省 false；只有链形态会置位）。 */
-  readonly chainChecked?: boolean;
-  readonly chainTrusted?: boolean;
-  readonly genTime: string | undefined;
-  readonly signerFingerprint: string | undefined;
-  readonly hashAlgorithmOid: string | undefined;
-  readonly nonce?: string | undefined;
-  readonly nonceChecked?: boolean | undefined;
-  readonly nonceMatched?: boolean | undefined;
-  readonly genTimeAgeMs?: number | undefined;
-  readonly genTimePrecisionMs?: number | undefined;
-  readonly revocationChecked?: boolean | undefined;
-  readonly revoked?: boolean | undefined;
-  readonly problems: readonly Rfc3161Problem[];
-}
-
-/** 已解析的令牌事实（各阶段共享，不含最终 status/flags）。 */
-interface VerdictBase {
-  readonly statusName: string;
-  readonly genTime: string;
-  readonly hashAlgorithmOid: string;
-  readonly nonce: string | undefined;
-  readonly nonceChecked: boolean;
-  readonly nonceMatched: boolean;
-  readonly genTimeAgeMs: number;
-  readonly genTimePrecisionMs: number;
-}
+import type { VerdictBase } from "./rfc3161Verifier/verdictBase.ts";
 
 /** RFC 3161 时间戳令牌验证器（纯静态：无状态、可重复调用）。 */
 export class Rfc3161Verifier {
@@ -871,5 +739,3 @@ export class Rfc3161Verifier {
     };
   }
 }
-
-

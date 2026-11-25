@@ -33,73 +33,23 @@
  * 相关度判据是**词法启发式**（英文按词边界、中文按子串），是**粗略代理**而非语义理解；
  * 其价值由 `evals/tool-exposure-ab.mjs` 的 token 对照数字度量，**不宣称能力提升**。
  */
-import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
-import { ToolExposureLexicon } from './toolExposureLexicon.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
 import type { ToolCategory } from './toolExposureLexicon.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ToolExposureLexicon } from './toolExposureLexicon.ts';
+import type { ToolExposureInput } from "./toolExposurePlanner/toolExposureInput.ts";
 
 export type { ToolCategory } from './toolExposureLexicon.ts';
+export type { ToolExposureInput } from "./toolExposurePlanner/toolExposureInput.ts";
+export type { ToolExposureMode } from "./toolExposurePlanner/toolExposureMode.ts";
+export type { ToolExposurePlan } from "./toolExposurePlanner/toolExposurePlan.ts";
 
-/** 规划输入。 */
-export interface ToolExposureInput {
-  /** 本轮任务文本（用于判相关性）。空串 ⇒ 视为无信号 ⇒ 全部可见。 */
-  readonly taskText: string;
-  /** 全部已注册工具名。 */
-  readonly tools: readonly string[];
-  /**
-   * 工具名 → **可检索文本**（描述 + 关键 schema 字段，T2/2026-10-03）。
-   *
-   * 有它时本规划器会跑一次 **BM25 检索**（"先检索再给模型"的规范处方），把检索命中的工具
-   * **并入可见集**——这是**类别关键词命中**覆盖不到的那部分必需工具（例如任务问"审批"，
-   * 而某工具描述里写着"审批"却没被登记进 `approval` 类别的 `tools` 列表）。
-   * 缺省（undefined）⇒ 与旧行为逐位一致（只按类别 + 恒可见 + 未登记），向后兼容。
-   */
-  readonly toolTexts?: ReadonlyMap<string, string> | undefined;
-  /**
-   * BM25 检索保留名额（缺省 **8**；`0` = 关闭检索路）。
-   *
-   * 语义是"**并集**"而非"替换"：检索只增不减 ⇒ 不会因为检索漏召回而丢掉类别该给的工具。
-   */
-  readonly retrievalTopK?: number | undefined;
-  /** 类别表；缺省用 {@link ToolExposurePlanner.DEFAULT_CATEGORIES}。 */
-  readonly categories?: readonly ToolCategory[] | undefined;
-  /** 恒可见工具名（找回 / 澄清 / 回读通道）；缺省用 {@link ToolExposurePlanner.DEFAULT_ALWAYS_VISIBLE}。 */
-  readonly alwaysVisible?: readonly string[] | undefined;
-}
+import type { ToolExposurePlan } from "./toolExposurePlanner/toolExposurePlan.ts";
 
-/** 规划结果。 */
-export interface ToolExposurePlan {
-  /** 这一步直载给模型的工具名（按输入顺序）。 */
-  readonly visible: readonly string[];
-  /** 被降为延迟加载的工具名（可经 `tool_search` 找回）。 */
-  readonly deferred: readonly string[];
-  /** 命中的类别 id（空数组 ⇒ fail-safe 全放行）。 */
-  readonly matchedCategories: readonly string[];
-  /** 人类可读的判定理由（可观测 / 审计用）。 */
-  readonly reason: string;
-}
+import type { ToolExposureMode } from "./toolExposurePlanner/toolExposureMode.ts";
 
-/**
- * 工具暴露模式：`off` 不干预（逃生口）；`plan` 按类别相关性规划（默认）；
- * `monotonic` 稳定杠杆（M93）：规划语义 + **可见集只增不减**——详见 {@link ToolExposurePlanner.planStable}。
- */
-export type ToolExposureMode = 'off' | 'plan' | 'monotonic';
-
-/**
- * 预编译后的类别（避免在**热路径**上重复构造正则）。
- *
- * `ascii` 是同类 ASCII 关键词合并成的单条交替正则（含词边界）；`substrings` 是含非 ASCII 的
- * 关键词（CJK 等），按子串匹配。
- */
-interface CompiledCategory {
-  /** 对应的原始类别（命中后直接回传，保持对外可见的类别对象不变）。 */
-  readonly source: ToolCategory;
-  /** ASCII 关键词的合并交替正则；无 ASCII 关键词时为 null。 */
-  readonly ascii: RegExp | null;
-  /** 含非 ASCII 的关键词（按子串匹配）。 */
-  readonly substrings: readonly string[];
-}
+import type { CompiledCategory } from "./toolExposurePlanner/compiledCategory.ts";
 
 /**
  * 工具暴露规划器（确定性纯逻辑 + 有界 memo）。

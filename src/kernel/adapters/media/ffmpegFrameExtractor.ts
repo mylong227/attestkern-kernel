@@ -1,38 +1,22 @@
-import { ImageStreamSplitter } from '../../media/imageStreamSplitter.ts';
+import type {
+FrameExtractionRequest,
+FrameExtractionResult,
+MediaFrameExtractor,
+} from '../../../contracts/ports/media/frameExtractor.ts';
+import type { MediaFrame,MediaKind,MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
+import type { VideoFrameFormat } from '../../../contracts/ports/media/mediaTypes/videoFrameFormat.ts';
 import { MediaFrameBudget } from '../../media/frameEncoder.ts';
+import { ImageStreamSplitter } from '../../media/imageStreamSplitter.ts';
 import { MediaFrameSampler } from '../../media/mediaFrameSampler.ts';
 import { ImageProbe } from '../../util/imageProbe.ts';
-import type {
-  FrameExtractionRequest,
-  FrameExtractionResult,
-  MediaFrameExtractor,
-} from '../../../contracts/ports/media/frameExtractor.ts';
-import type { MediaFrame, MediaKind, MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
-import type { MediaProbePort } from '../../../contracts/ports/media/mediaProbe.ts';
-import type { FfmpegLocator } from './ffmpegLocator.ts';
-import type { MediaProcessOutcome, MediaProcessRunner } from './mediaProcessRunner.ts';
-import type { VideoFrameFormat } from '../../../contracts/ports/media/mediaTypes/videoFrameFormat.ts';
+import type { FfmpegFrameExtractorOptions } from "./ffmpegFrameExtractor/ffmpegFrameExtractorOptions.ts";
+import type { MediaProcessOutcome } from './mediaProcessRunner.ts';
 
 export type { VideoFrameFormat } from '../../../contracts/ports/media/mediaTypes/videoFrameFormat.ts';
+export type { FfmpegFrameExtractorOptions } from "./ffmpegFrameExtractor/ffmpegFrameExtractorOptions.ts";
 
 /** showinfo 的帧信息行（真实输出见 `tests/unit/frameTimestampParser.test.ts` 的样本）。 */
 const SHOWINFO_ENTRY = /(?:^|\s)n:\s*(\d+)\s+pts:\s*(-?\d+)\s+pts_time:(\S+)/g;
-
-/** stderr 上限由执行器内部统一设（`SpawnMediaProcessRunner`，256 KiB），此处不再重复声明。 */
-
-/** 构造器参数。 */
-export interface FfmpegFrameExtractorOptions {
-  /** 二进制定位器（结果缓存）。 */
-  readonly locator: FfmpegLocator;
-  /** 受控子进程执行器。 */
-  readonly runner: MediaProcessRunner;
-  /** 元数据探测端口（仅在**需要时长**时使用）。 */
-  readonly probe: MediaProbePort;
-  /** 帧输出格式。 */
-  readonly videoFormat: VideoFrameFormat;
-  /** JPEG 质量（2–31，数值越小越清晰、体积越大）。 */
-  readonly jpegQuality: number;
-}
 
 /**
  * 视频帧提取器（基于本机 ffmpeg）。

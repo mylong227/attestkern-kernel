@@ -6,18 +6,11 @@
  * 词法命中信号 → −9.1pp。改为把图扩散分并入 fileScore 的 max，图只负责「捞回靠关联符号
  * 但无词法命中」的文件，文件 BM25 始终为地板项（绝不被静默丢弃）。
  */
-import { CodeGraphIndex, type CodeGraph } from '../codeGraphIndex.ts';
+import { CodeGraphIndex,type CodeGraph } from '../codeGraphIndex.ts';
 import { LayeredCodeGraph } from '../layeredCodeGraph.ts';
-import type { SymbolNode } from '../repoMap/repoMap.ts';
 import type { ScoredId } from './candidateSearch.ts';
-
-/** 层化图阶段所需的语料切片（结构化子集）。 */
-export interface LayeredCorpusView {
-  /** 符号全集（与扩散分数按索引一一对应）。 */
-  readonly symbols: readonly SymbolNode[];
-  /** 原始文件内容（rel → text），层化图构建用。 */
-  readonly fileText: ReadonlyMap<string, string>;
-}
+import type { LayeredCorpusView } from "./layeredGraphFusion/layeredCorpusView.ts";
+export type { LayeredCorpusView } from "./layeredGraphFusion/layeredCorpusView.ts";
 
 /** 层化图缓存（同一语料零重算；键即调用方传入的语料实例）。 */
 const LAYERED_CACHE = new WeakMap<object, CodeGraph>();

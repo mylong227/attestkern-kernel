@@ -1,9 +1,11 @@
 import { execFile } from 'node:child_process';
-import { log } from '../util/logger.ts';
-import { promisify } from 'node:util';
-import { basename, join } from 'node:path';
+import { cpSync,promises as fsp,mkdirSync,writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { cpSync, mkdirSync, promises as fsp, writeFileSync } from 'node:fs';
+import { basename,join } from 'node:path';
+import { promisify } from 'node:util';
+import { log } from '../util/logger.ts';
+import type { Worktree } from "./worktreeOps/worktree.ts";
+import type { WorktreeChanges } from "./worktreeOps/worktreeChanges.ts";
 
 /**
  * WorktreeOps 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
@@ -298,23 +300,8 @@ const execFileAsync = promisify(execFile);
  * 存在理由见 `createWorktreeUnsafe` 注释（无上界 + 卡在并发闸门内 = 整回合黑洞）。
  */
 const GIT_TIMEOUT_MS = 30_000;
-
-/**
- * @beta
- * git worktree 隔离结果。
- */
-export interface Worktree {
-  /** 隔离后的文件系统根（子智能体的 workspaceRoot）。 */
-  readonly path: string;
-  /**
-   * 隔离方式：
-   * - 'worktree'：基于 git worktree 的真实分支隔离；
-   * - 'copy'：git 不可用或失败时的安全降级（整目录拷贝）。
-   */
-  readonly isolated: 'worktree' | 'copy';
-  /** 释放隔离资源（worktree 模式移除 worktree；copy 模式删除目录）。 */
-  cleanup(): Promise<void>;
-}
+export type { Worktree } from "./worktreeOps/worktree.ts";
+export type { WorktreeChanges } from "./worktreeOps/worktreeChanges.ts";
 
 /** 子代理改动 patch 的落盘目录（工作区内、已被 `.gitignore` 的 `.omniharness/`）。 */
 const SUBAGENT_PATCH_DIR = '.omniharness/subagent-patches';
@@ -323,19 +310,6 @@ const SUBAGENT_PATCH_DIR = '.omniharness/subagent-patches';
 const PATCH_MAX_BYTES = 4 * 1024 * 1024;
 /** `git status --porcelain` 的输出上限（仅文件清单，1 MiB 足够）。 */
 const STATUS_MAX_BYTES = 1024 * 1024;
-
-/**
- * @beta
- * 隔离工作树里的改动快照（回并 / 审计用）。
- */
-export interface WorktreeChanges {
-  /** 改动的相对路径（含未跟踪文件）。 */
-  readonly files: readonly string[];
-  /** 相对 HEAD 的 unified diff（含未跟踪文件；二进制带 `--binary` 标记）。 */
-  readonly patch: string;
-  /** patch 是否因超过上限被截断（`files` 仍然完整）。 */
-  readonly truncated: boolean;
-}
 
 /** 子智能体隔离工作树根目录名。 */
 const WORKTREE_DIR = '.omni-worktrees';

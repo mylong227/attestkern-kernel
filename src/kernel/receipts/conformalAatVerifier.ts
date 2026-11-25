@@ -29,26 +29,28 @@
  * 单元超限都报机读问题码；任何一条问题都使 `ok=false`，绝不静默通过。
  */
 import type { AatRecord } from '../../contracts/ports/receipts/aat.ts';
-import type {
-  ConformalAatProblem,
-  ConformalAatVerdict,
-} from '../../contracts/ports/receipts/conformalAat.ts';
 import type { CalibrationUnitsByClass } from '../../contracts/ports/receipts/calibrationUnits.ts';
+import type {
+ConformalAatProblem,
+ConformalAatVerdict,
+} from '../../contracts/ports/receipts/conformalAat.ts';
 import type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
 import type { ToolEffectClass } from '../../contracts/ports/security/contextTaint.ts';
 import type { RiskFeatures } from '../../contracts/ports/security/toolIntent.ts';
 import {
-  TOOL_INTENT_KINDS,
-  TOOL_INTENT_RISKS,
+TOOL_INTENT_KINDS,
+TOOL_INTENT_RISKS,
 } from '../../contracts/ports/security/toolIntent.ts';
-import { ConformalRiskCalibrator } from '../security/conformalRiskCalibrator.ts';
-import { ConformalEvidenceBuilder } from '../security/conformalEvidenceBuilder.ts';
-import { ToolRiskScorer } from '../security/toolRiskScorer.ts';
 import {
-  CALIBRATION_CLASSES,
-  DEFAULT_MAX_UNITS_PER_CLASS,
+CALIBRATION_CLASSES,
+DEFAULT_MAX_UNITS_PER_CLASS,
 } from '../security/autonomyCalibrator.ts';
+import { ConformalEvidenceBuilder } from '../security/conformalEvidenceBuilder.ts';
+import { ConformalRiskCalibrator } from '../security/conformalRiskCalibrator.ts';
+import { ToolRiskScorer } from '../security/toolRiskScorer.ts';
 import { Shape } from '../util/shapeGuard.ts';
+import type { SnapshotMeta } from "./conformalAatVerifier/snapshotMeta.ts";
+import type { VerifyBudget } from "./conformalAatVerifier/verifyBudget.ts";
 
 /**
  * 单快照/单类单元硬上限（外部输入保护）。
@@ -77,16 +79,6 @@ const MAX_UNITS_RECORDS = 16_384;
  * 演进被物化多次），但必须是**线性**倍数而不是快照数的平方。
  */
 const MAX_RETAINED_EVIDENCE_UNITS = MAX_TOTAL_EVIDENCE_UNITS * 8;
-
-/** 复核期累计预算（跨快照共享）。 */
-interface VerifyBudget {
-  /** 已读入的单元数（full + 各 delta 的追加量）。 */
-  units: number;
-  /** 已读入的单元事件条数。 */
-  unitsRecords: number;
-  /** 已保留（物化）的全类单元槽位总数——防增量链的平方级放大。 */
-  retained: number;
-}
 
 /** 效果类枚举（与校准器共享同一份类序）。 */
 const EFFECT_CLASS = Shape.literal(...CALIBRATION_CLASSES);
@@ -157,24 +149,7 @@ const CONFORMAL_SHAPE = Shape.objectOf({
   risk_model_digest: Shape.isString,
 });
 
-/** 解析后的快照元数据。 */
-interface SnapshotMeta {
-  readonly recordId: string;
-  readonly snapshotId: string;
-  readonly effectClass: ToolEffectClass;
-  readonly alpha: number;
-  readonly minCalibration: number;
-  readonly digest: string;
-  readonly globalDigest: string;
-  readonly threshold: number;
-  readonly unitCount: number;
-}
-
-/** 已通过摘要/阈值校验的快照（缓存，避免同一快照多次重算）。 */
-interface VerifiedSnapshot {
-  readonly meta: SnapshotMeta;
-  readonly unitsByClass: CalibrationUnitsByClass;
-}
+import type { VerifiedSnapshot } from "./conformalAatVerifier/verifiedSnapshot.ts";
 
 /** AAT 共形证据复核器（纯静态、无状态）。 */
 export class ConformalAatVerifier {

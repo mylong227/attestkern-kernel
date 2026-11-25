@@ -16,48 +16,20 @@
  * 探测输入全部可注入（定位函数、端点自检函数、环境变量表），故单测**不需要真浏览器、
  * 也不需要真 CDP 端点**；探测本身**不 spawn 任何进程**。
  */
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { ChromeLocator } from './chromeLocator.ts';
-import type { ChromeLocatorOptions, ChromeLookup } from './chromeLocator.ts';
-import { endpointDefaults } from '../../util/endpointDefaults.ts';
-import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';
+import { endpointDefaults } from '../../util/endpointDefaults.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
+import { runtimeLimits } from '../../util/runtimeLimits.ts';
+import type { BrowserUnavailableKind } from "./browserAvailability/browserUnavailableKind.ts";
+import type { ChromeLookup } from './chromeLocator.ts';
+import { ChromeLocator } from './chromeLocator.ts';
+export type { BrowserAvailabilityInput } from "./browserAvailability/browserAvailabilityInput.ts";
+export type { BrowserAvailabilityReport } from "./browserAvailability/browserAvailabilityReport.ts";
+export type { BrowserUnavailableKind } from "./browserAvailability/browserUnavailableKind.ts";
 
-/** 浏览器截图不可用的类别（决定给模型的可执行建议）。 */
-export type BrowserUnavailableKind =
-  'chrome-missing' | 'cdp-unreachable' | 'cdp-timeout' | 'unknown';
+import type { BrowserAvailabilityReport } from "./browserAvailability/browserAvailabilityReport.ts";
 
-/** 探测结果。 */
-export interface BrowserAvailabilityReport {
-  /** 是否具备截图能力（有浏览器，或有一个可连的 CDP 端点）。 */
-  readonly available: boolean;
-  /** 命中的浏览器可执行文件绝对路径（未命中为 null）。 */
-  readonly executable: string | null;
-  /** 使用的外部 CDP 端点（未配置为 null）。 */
-  readonly endpoint: string | null;
-  /** 不可用时的类别；可用时为 null。 */
-  readonly kind: BrowserUnavailableKind | null;
-  /** 人话原因（不可用时即**可执行**的补救说明）。 */
-  readonly reason: string;
-  /** 依序尝试过的浏览器候选路径（排错用）。 */
-  readonly searched: readonly string[];
-}
-
-/** 探测输入（全部可注入，便于测试脱离本机环境）。 */
-export interface BrowserAvailabilityInput {
-  /** 浏览器定位选项（透传给 {@link ChromeLocator.locate}）。 */
-  readonly locator?: ChromeLocatorOptions | undefined;
-  /** 浏览器定位函数（默认 {@link ChromeLocator.locate}）。 */
-  readonly locate?: ((options: ChromeLocatorOptions) => ChromeLookup) | undefined;
-  /** 环境变量表（默认 `process.env`；读 `OMNI_CDP_ENDPOINT`）。 */
-  readonly env?: Readonly<Record<string, string | undefined>> | undefined;
-  /** 显式外部 CDP 端点（优先于环境变量）。 */
-  readonly endpoint?: string | undefined;
-  /** 端点自检函数（默认 fetch `/json/version`；resolve=可用，reject=不可用）。 */
-  readonly probeEndpoint?: ((endpoint: string) => Promise<void>) | undefined;
-  /** 端点自检超时毫秒数（默认 5s）。 */
-  readonly timeoutMs?: number | undefined;
-}
+import type { BrowserAvailabilityInput } from "./browserAvailability/browserAvailabilityInput.ts";
 
 /**
  * 浏览器截图能力探测器（无状态，纯静态）。

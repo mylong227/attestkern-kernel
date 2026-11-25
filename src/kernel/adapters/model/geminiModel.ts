@@ -1,35 +1,36 @@
 import type {
-  ModelMessage,
-  ModelOutput,
-  ModelPort,
-  ModelRequest,
-  ModelToolCallRef,
-  ModelUsage,
-  StreamCallbacks,
+ModelMessage,
+ModelOutput,
+ModelPort,
+ModelRequest,
+ModelToolCallRef,
+ModelUsage,
+StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
+import { KernelEnv } from '../../config/kernelEnv.ts';
+import { endpointDefaults } from '../../util/endpointDefaults.ts';
 import { ToolRoundSanitizer } from '../../util/toolRoundSanitizer.ts';
+import type { GeminiModelConfig } from "./geminiModel/geminiModelConfig.ts";
+import type {
+GeminiContent,
+GeminiResponse,
+GeminiRole,
+GeminiStreamFrame,
+GeminiStreamState,
+GeminiWirePart,
+MessageWithAttachments,
+} from './geminiTypes.ts';
+import { GeminiWire } from './geminiWire.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelRequestGuard } from './modelRequestGuard.ts';
 import type { ModelResponsePayload } from './modelResponseShape.ts';
 import { ModelResponseShape } from './modelResponseShape.ts';
 import type { RequestStallGuard } from './requestStallGuard.ts';
-import { sseParser } from './sseParser.ts';
 import { SseFrames } from './sseFrames.ts';
+import { sseParser } from './sseParser.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
-import { GeminiWire } from './geminiWire.ts';
 import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
-import { endpointDefaults } from '../../util/endpointDefaults.ts';
-import type {
-  GeminiContent,
-  GeminiResponse,
-  GeminiRole,
-  GeminiStreamFrame,
-  GeminiStreamState,
-  GeminiWirePart,
-  MessageWithAttachments,
-} from './geminiTypes.ts';
-import { KernelEnv } from '../../config/kernelEnv.ts';
 
 /** Gemini 官方 v1beta 基址（配置缺省时使用；CLI 路径由 `defaults/endpoints.json` 提供同值）。 */
 const DEFAULT_BASE_URL = endpointDefaults.urlOf('geminiBase');
@@ -39,24 +40,7 @@ const DEFAULT_MODEL = 'gemini-2.5-flash';
 
 /** 读取 API Key 的环境变量名（按优先级排列）。 */
 const API_KEY_ENV_KEYS = ['GEMINI_API_KEY', 'GOOGLE_API_KEY'] as const;
-
-/** Gemini 模型配置。 */
-export interface GeminiModelConfig {
-  /** API Key；缺省时依次读 `GEMINI_API_KEY` / `GOOGLE_API_KEY`，仍缺即 fail-closed。 */
-  readonly apiKey?: string | undefined;
-  /** API 基址（缺省 `https://generativelanguage.googleapis.com/v1beta`；未带版本段时自动补）。 */
-  readonly baseUrl?: string | undefined;
-  /** 模型标识（如 `gemini-2.5-flash`；也可写资源名 `models/gemini-2.5-flash`）。 */
-  readonly model: string;
-  /** 单次请求的**空闲**超时（毫秒）；`<=0` 关闭空闲超时（仍支持调用方取消）。 */
-  readonly timeoutMs?: number | undefined;
-  /** `timeoutMs` 的兼容别名（与其余适配器的 `requestTimeoutMs` 同名，二者取其一）。 */
-  readonly requestTimeoutMs?: number | undefined;
-  /** 请求未显式给 `maxOutputTokens` 时使用的默认输出上限。 */
-  readonly maxOutputTokens?: number | undefined;
-  /** 请求未显式给 `reasoningEffort` 时使用的默认推理档位。 */
-  readonly reasoningEffort?: string | undefined;
-}
+export type { GeminiModelConfig } from "./geminiModel/geminiModelConfig.ts";
 
 /**
  * Google Gemini 原生适配器（`generateContent` / `streamGenerateContent?alt=sse`）。

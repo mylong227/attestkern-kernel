@@ -1,78 +1,19 @@
-/**
- * 确定性上下文压缩（无第三方依赖）。
- *
- * 生态位：LLMLingua / LongLLMLingua / Selective Context 已证明上下文压缩能带来
- * 数量级收益（微软官方 20×；LongLLMLingua 延迟降低 1.4×–3.8×），但它们**需要模型权重**
- * 计算 token 自信息，在「运行时无第三方依赖」铁律下不可采用。
- *
- * 本模块提供**纯算法、无需任何模型**的确定性替代：
- * 只裁剪「确定的冗余」（空行、JSON 缩进、重复分片、超长输出中段、远古历史），
- * 不猜语义、不删事实，因此**零幻觉风险**且**幂等可证**。
- *
- * 三大定律（配机械测试）：
- *   1. 幂等  compress ∘ compress ≡ compress
- *   2. 单调  bytes(compress(x)) ≤ bytes(x)
- *   3. 保序  分片相对顺序不变（去重保留首次出现）
- *
- * OOP 收口：原模块级纯函数归拢为 `DeterministicCompressor` 类方法；保留全部原函数名
- * 作为门面（委托单例），既有调用点（src/kernel/context/index.ts、src/index.ts、
- * tests/unit/contextEfficiency.test.ts）无需改动。
- */
 
-/** 上下文分片。 */
-export type SegmentKind = 'system' | 'user' | 'assistant' | 'tool-result' | 'history';
+import type { SegmentKind } from "./deterministicCompressor/segmentKind.ts";
+export type { CompressOptions } from "./deterministicCompressor/compressOptions.ts";
+export type { CompressReport } from "./deterministicCompressor/compressReport.ts";
+export type { CompressResult } from "./deterministicCompressor/compressResult.ts";
+export type { CompressStageMetric } from "./deterministicCompressor/compressStageMetric.ts";
+export type { ContextSegment } from "./deterministicCompressor/contextSegment.ts";
+export type { SegmentKind } from "./deterministicCompressor/segmentKind.ts";
 
-/** 上下文分片。 */
-export interface ContextSegment {
-  readonly key: string;
-  readonly kind: SegmentKind;
-  readonly text: string;
-}
+import type { ContextSegment } from "./deterministicCompressor/contextSegment.ts";
 
-/** 压缩选项。 */
-export interface CompressOptions {
-  /** 单片输出超过该行数才截断。默认 200。 */
-  readonly maxLines?: number;
-  /** 截断时保留的头部行数。默认 40。 */
-  readonly headLines?: number;
-  /** 截断时保留的尾部行数。默认 40。 */
-  readonly tailLines?: number;
-  /** 第 N 条对话轮次之后的历史折叠为单行摘要。默认 8。 */
-  readonly foldAfter?: number;
-  /** 是否压缩 JSON 块（去缩进）。默认 true。 */
-  readonly minifyJson?: boolean;
-  /** 是否去除完全重复的分片。默认 true。 */
-  readonly dedupe?: boolean;
-  /**
-   * 是否折叠空行与行尾空白（**默认 false，2026-11-03 盘点修复**）。
-   * 该变换**有语义风险**：补丁上下文 / YAML 正文里的行尾空格与空行数是内容，
-   * 在模型看到之前改写它们会让 patch 应用失配。需要极限省字节时显式开启，
-   * 且开启方自担内容保真责任。
-   */
-  readonly collapseBlank?: boolean;
-}
+import type { CompressOptions } from "./deterministicCompressor/compressOptions.ts";
 
-/** 单阶段节省统计。 */
-export interface CompressStageMetric {
-  readonly stage: string;
-  readonly savedBytes: number;
-}
+import type { CompressStageMetric } from "./deterministicCompressor/compressStageMetric.ts";
 
-/** 压缩报告。 */
-export interface CompressReport {
-  readonly originalBytes: number;
-  readonly compressedBytes: number;
-  /** 压缩后 / 压缩前 ∈ (0,1]，越小越省。 */
-  readonly ratio: number;
-  readonly savedBytes: number;
-  readonly stages: readonly CompressStageMetric[];
-}
-
-/** 压缩结果。 */
-export interface CompressResult {
-  readonly segments: readonly ContextSegment[];
-  readonly report: CompressReport;
-}
+import type { CompressResult } from "./deterministicCompressor/compressResult.ts";
 
 /**
  * 确定性上下文压缩引擎。

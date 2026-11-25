@@ -137,15 +137,8 @@ export class Zip {
     return entries;
   }
 }
-
-/**
- * @beta
- * 单文件条目。
- */
-export interface ZipEntry {
-  readonly name: string;
-  readonly data: Buffer;
-}
+import type { ZipEntry } from "./zip/zipEntry.ts";
+export type { ZipEntry } from "./zip/zipEntry.ts";
 
 /** CRC32 查表（IEEE 多项式）。 */
 const CRC_TABLE: Uint32Array = (() => {

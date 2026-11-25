@@ -49,7 +49,7 @@ test('stress.eventlog：20k 事件追加 / 全量读 / 快照 / 回卷 / 水合'
   assert.ok(Date.now() - started < 10_000, '20k 事件规模应远低于 10s');
 });
 
-test('stress.jsonl：40 会话 × 25 事件往返 + 截断尾行只丢该行', async () => {
+test('stress.jsonl：40 会话 × 25 事件往返 + 损坏尾行拒绝读取并保留原文件', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'omni-stress-jsonl-'));
   try {
     const storage = new JsonlStorage(dir);
@@ -65,11 +65,13 @@ test('stress.jsonl：40 会话 × 25 事件往返 + 截断尾行只丢该行', a
     }
     assert.ok(Date.now() - started < 15_000, '40×25 往返应远低于 15s');
 
-    // 截断最后一行：其余 24 条照常返回（fail-soft，且不静默）。
+    // 损坏尾行必须拒绝整次读取，原字节保留以便备份和人工恢复。
     const file = join(dir, 's0.jsonl');
     const lines = readFileSync(file, 'utf8').trimEnd().split('\n');
-    writeFileSync(file, `${lines.slice(0, -1).join('\n')}\n${lines.at(-1)?.slice(0, 10)}`, 'utf8');
-    assert.equal((await storage.load('s0')).length, 24);
+    const damaged = `${lines.slice(0, -1).join('\n')}\n${lines.at(-1)?.slice(0, 10)}`;
+    writeFileSync(file, damaged, 'utf8');
+    await assert.rejects(storage.load('s0'), /损坏事件/);
+    assert.equal(readFileSync(file, 'utf8'), damaged);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

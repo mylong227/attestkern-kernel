@@ -20,40 +20,26 @@
  * （Xenova 镜像无 ONNX 权重，404），见底部说明。
  */
 
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import type {
-  Embedding,
-  EmbeddingPort,
-  EmbeddingPreloadOutcome,
-  EmbedOptions,
-} from '../../../contracts/ports/model/embedding.ts';
 import type { FeatureExtractionPipeline } from '@huggingface/transformers';
-import { log } from '../../util/logger.ts';
+import type {
+Embedding,
+EmbeddingPort,
+EmbeddingPreloadOutcome,
+EmbedOptions,
+} from '../../../contracts/ports/model/embedding.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
+import { log } from '../../util/logger.ts';
+import type { PrefixMode } from "./transformersEmbeddingAdapter/prefixMode.ts";
 
-/** 模型前缀模式：决定 embed 时是否、如何注入查询/文档不对称前缀。 */
-type PrefixMode = 'none' | 'e5';
+import type { ModelSpec } from "./transformersEmbeddingAdapter/modelSpec.ts";
 
-/** 单个模型的规格（HF id + 维度 + 前缀模式 + pooling）。 */
-interface ModelSpec {
-  /** HF Hub 模型 id（transformers.js 需要 ONNX 权重，通常用 Xenova/* 镜像）。 */
-  readonly id: string;
-  /** 输出向量维度（余弦无关维度，但需如实上报供诊断）。 */
-  readonly dim: number;
-  /** 前缀模式；e5 家族要求 query/passage 前缀。 */
-  readonly prefix?: PrefixMode;
-  /**
-   * pooling 模式。encoder 类（minilm/e5/gte/jina）用 'mean'；
-   * decoder-only 代码嵌入（bge-code-v1 / Qwen3-Embedding）必须用 'last'
-   * （取最后注意力 token，即 [EOS] 隐藏态），否则向量语义错位。
-   * 默认 'mean'（保持历史行为）。
-   */
-  readonly pooling?: 'mean' | 'cls' | 'last';
-}
-
-/** 可选预设（快捷名 → 规格）。 */
-export type EmbeddingModelPreset =
-  'minilm' | 'e5-small-v2' | 'e5-base-v2' | 'e5-large-v2' | 'gte-large' | 'jina-base-code';
+import type { EmbeddingModelPreset } from "./transformersEmbeddingAdapter/embeddingModelPreset.ts";
+import type { TransformersModuleLike } from "./transformersEmbeddingAdapter/transformersModuleLike.ts";
+export type { EmbeddingModelPreset } from "./transformersEmbeddingAdapter/embeddingModelPreset.ts";
+export type { TransformersEmbeddingOptions } from "./transformersEmbeddingAdapter/transformersEmbeddingOptions.ts";
+export type { TransformersModuleLike } from "./transformersEmbeddingAdapter/transformersModuleLike.ts";
+export type { TransformersModuleLoader } from "./transformersEmbeddingAdapter/transformersModuleLoader.ts";
 
 /**
  * 已验证可用的模型预设（HF Hub 经 hf-mirror.com 核实存在 ONNX 权重）。
@@ -101,79 +87,13 @@ export const DEFAULT_EMBEDDING_MODEL = MODEL_PRESETS[DEFAULT_EMBEDDING_PRESET].i
  */
 export const DEFAULT_EMBEDDING_DIM = MODEL_PRESETS['e5-large-v2'].dim;
 
-/**
- * `@huggingface/transformers` 中被本适配器消费的**最小面**（仅为可注入接缝而声明）。
- */
-export interface TransformersModuleLike {
-  /** 该库的全局环境（本适配器只写 `remoteHost` 镜像源与 `cacheDir` 缓存目录）。 */
-  readonly env: { remoteHost: string; cacheDir: string };
-  /** 创建特征抽取 pipeline。 */
-  pipeline(task: string, model: string, opts: Record<string, unknown>): Promise<unknown>;
-}
+import type { TransformersModuleLoader } from "./transformersEmbeddingAdapter/transformersModuleLoader.ts";
 
-/**
- * 动态加载 `@huggingface/transformers` 的接缝（生产缺省为真动态 import）。
- *
- * 暴露该接缝的唯一目的：让**冷启动与预热**能在**离线**下被单测钉住——否则验证 `preload()`
- * 就必须真下载 2.2GB 依赖与模型权重（这正是 L5 长期未落地的原由）。
- */
-export type TransformersModuleLoader = () => Promise<TransformersModuleLike>;
+import type { TransformersEmbeddingOptions } from "./transformersEmbeddingAdapter/transformersEmbeddingOptions.ts";
 
-/** 适配器选项。 */
-export interface TransformersEmbeddingOptions {
-  /**
-   * 预设名（minilm / e5-*-v2）。与 `model` 二选一；都给时 `model` 优先（自定义 HF id）。
-   * 默认 'minilm'。
-   */
-  readonly preset?: EmbeddingModelPreset | undefined;
-  /**
-   * 直接指定 HF 模型 id（覆盖 preset）。用于不在预设里的模型。
-   * 注意：自定义 id 无法预知前缀模式，默认按 'none' 处理（不会注入 e5 前缀）。
-   */
-  readonly model?: string | undefined;
-  /** 自定义模型维度（仅当用 `model` 覆盖且非 e5 预设时需要，e5 预设自带头维）。 */
-  readonly dim?: number | undefined;
-  /** 运行设备：cpu（Node 原生 onnxruntime，默认），webgpu 更快需支持。 */
-  readonly device?: 'wasm' | 'webgpu' | 'cpu' | 'auto' | undefined;
-  /** 量化：q8 默认（快、省内存）。 */
-  readonly dtype?: DType | undefined;
-  /**
-   * 模型缓存目录（离线场景预置权重于此）。
-   *
-   * 该值会被写进 `env.cacheDir`（并同时作为管道选项 `cache_dir` 传入）——两者都要，
-   * 理由见 {@link TransformersEmbeddingAdapter} 的 `getPipeline`：只传 `cache_dir` 时，
-   * 库里「本地已下载文件的解析」仍走 `env.cacheDir` 默认值，离线复用**不生效**。
-   */
-  readonly cacheDir?: string | undefined;
-  /** 仅用本地缓存、禁止联网下载（离线环境置 true）。 */
-  readonly localFilesOnly?: boolean | undefined;
-  /**
-   * 模型下载源（镜像）主机地址，如 `https://hf-mirror.com`。
-   *
-   * **为什么必须有这个旋钮**：`@huggingface/transformers` 的 `env.remoteHost` 默认指向
-   * `https://huggingface.co/`，且该库**不读** `HF_ENDPOINT` 环境变量（那是 Python 侧
-   * `huggingface_hub` 的约定）⇒ 在无法直连 huggingface.co 的网络（如本沙箱、国内生产环境）里，
-   * 该库只会静默超时，**没有任何配置手段能改**。缺此旋钮时语义检索在生产路径上不可达。
-   * 归一化：自动补尾斜杠（拼 URL 用 `remoteHost + remotePathTemplate`）。
-   *
-   * 缺省 `undefined` ⇒ 沿用该库默认（huggingface.co），零行为变更。
-   */
-  readonly remoteHost?: string | undefined;
-  /**
-   * 动态加载 `@huggingface/transformers` 的接缝；生产缺省即真动态 import（见
-   * {@link TransformersModuleLoader}）。仅供测试注入，业务方无需设置。
-   */
-  readonly loader?: TransformersModuleLoader | undefined;
-}
+import type { HFTensor } from "./transformersEmbeddingAdapter/hFTensor.ts";
 
-/** transformers.js 的 Tensor 最小形状（feature-extraction 输出）。 */
-interface HFTensor {
-  dims: number[];
-  tolist(): number[][];
-}
-
-/** 量化数据类型（transformers.js 支持的常用子集）。 */
-type DType = 'auto' | 'q8' | 'fp32' | 'fp16' | 'int8' | 'uint8' | 'q4' | 'q4f16';
+import type { DType } from "./transformersEmbeddingAdapter/dType.ts";
 
 /** e5 前缀常量。 */
 const E5_QUERY_PREFIX = 'query: ';

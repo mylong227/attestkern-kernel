@@ -1,48 +1,28 @@
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
-import type {
-  BrowserActionKind,
-  BrowserActionPort,
-  BrowserActionRequest,
-  BrowserActionResult,
+BrowserActionKind,
+BrowserActionPort,
+BrowserActionRequest,
+BrowserActionResult,
 } from '../../../../contracts/ports/tool/browserAction.ts';
-import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession.ts';
-import { BrowserSession } from '../../browser/browserSession.ts';
+import type {
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolResult,
+} from '../../../../contracts/ports/tool/tool.ts';
+import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { ENV,KernelEnv } from '../../../config/kernelEnv.ts';
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { log } from '../../../util/logger.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
-import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
-import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-import { KernelEnv, ENV } from '../../../config/kernelEnv.ts';
+import { BrowserSession } from '../../browser/browserSession.ts';
+import { PlaywrightBrowserSession } from '../../browser/playwrightBrowserSession.ts';
+import type { BrowserActToolOptions } from "./browserActTool/browserActToolOptions.ts";
 
 /** 缺省空闲关闭毫秒数（`defaults/limits.json` 的 `browser.idleCloseMs`）。 */
 const DEFAULT_IDLE_CLOSE_MS = runtimeLimits.defaults().browser.idleCloseMs;
-
-/** 动作工具选项。 */
-export interface BrowserActToolOptions {
-  /** 注入执行体（测试用假实现；缺省懒建真实浏览器会话，默认 Playwright、回退 CDP）。 */
-  readonly session?: BrowserActionPort | undefined;
-  /** 空闲关闭毫秒数（缺省取 `limits.browser.idleCloseMs`，出厂 180s；每次动作后重置）。 */
-  readonly idleCloseMs?: number | undefined;
-  /** 浏览器限额（`limits.browser`；缺省取数据默认值）。 */
-  readonly limits?: BrowserLimits | undefined;
-  /** Playwright 浏览器可执行文件（缺省用 ChromeLocator；测试/自定义安装可用）。 */
-  readonly browserExecutablePath?: string | undefined;
-  /** Playwright 执行体工厂（测试注入；缺省懒建真实会话）。 */
-  readonly playwrightFactory?: (() => BrowserActionPort & { close(): Promise<void> }) | undefined;
-  /** CDP 回退执行体工厂（测试注入；缺省懒建 BrowserSession）。 */
-  readonly cdpFactory?: (() => BrowserSession) | undefined;
-  /**
-   * SSRF 策略（可选，2026-11-07 审计 P0）：透传给两种引擎的导航守卫；缺省按 env + 内置默认档。
-   */
-  readonly ssrf?: SsrfOptions | undefined;
-}
+export type { BrowserActToolOptions } from "./browserActTool/browserActToolOptions.ts";
 
 /**
  * `browser_act` 工具（ACT-01）：把“看一眼”升级为“点一下/输一段/等条件/读 ARIA”。

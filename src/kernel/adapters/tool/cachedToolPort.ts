@@ -5,19 +5,9 @@ import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefi
 import type { ToolPort } from '../../../contracts/ports/tool/tool/toolPort.ts';
 import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import { Jcs } from '../../receipts/jcs.ts';
-
-/**
- * 确定性读缓存配置（M56）。
- */
-export interface ToolCacheOptions {
-  /** 缓存条目上限（LRU 淘汰；必须 ≥ 1 的整数，否则构造即 RangeError）。 */
-  readonly maxEntries?: number | undefined;
-  /**
-   * 可缓存工具白名单（默认读族：read_file / glob / grep / list_dir）。
-   * 白名单外的工具永不缓存（写族/副作用族不进）。
-   */
-  readonly cacheableTools?: readonly string[] | undefined;
-}
+import type { CacheEntry } from "./cachedToolPort/cacheEntry.ts";
+import type { ToolCacheOptions } from "./cachedToolPort/toolCacheOptions.ts";
+export type { ToolCacheOptions } from "./cachedToolPort/toolCacheOptions.ts";
 
 /** 默认可缓存白名单：纯读族（无副作用、同参同果由工作区事实决定）。 */
 export const DEFAULT_CACHEABLE_TOOLS: readonly string[] = [
@@ -26,12 +16,6 @@ export const DEFAULT_CACHEABLE_TOOLS: readonly string[] = [
   'grep',
   'list_dir',
 ];
-
-/** 一条缓存条目（结果 + 记录时的 callId 不复用——命中时重写 callId）。 */
-interface CacheEntry {
-  readonly result: ToolResult;
-  readonly tick: number;
-}
 
 /**
  * 确定性读缓存装饰器（M56）：包 `ToolPort`，白名单内纯读工具按

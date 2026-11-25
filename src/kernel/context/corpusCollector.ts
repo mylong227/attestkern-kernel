@@ -1,38 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { CorpusFileParser } from './corpusFileParser.ts';
+import type { CollectedFileRecord } from "./corpusCollector/collectedFileRecord.ts";
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
 import { CorpusFileArtifactCodec } from './corpusFileArtifactCodec.ts';
+import { CorpusFileParser } from './corpusFileParser.ts';
 import type { SymbolNode } from './repoMap/repoMap.ts';
+export type { CollectedCorpus } from "./corpusCollector/collectedCorpus.ts";
+export type { CollectedFileRecord } from "./corpusCollector/collectedFileRecord.ts";
 
-/**
- * 单文件记录（与 `ContextEngine` 内部 `FileRecord` **结构相同**）。
- *
- * 为什么不直接 import 那个类型：它定义在 `contextEngine.ts` 内且未导出（模块私有）。
- * 为它加 `export` 会把一个内部类型升成公共 API（连带 JSDoc 门禁与 `api:check` 面），
- * 收益仅是省一次结构声明——不值。结构类型在这里等价且更内聚。
- */
-export interface CollectedFileRecord {
-  /** 相对 POSIX 路径。 */
-  readonly rel: string;
-  /** 该文件正文侧的 token 计数。 */
-  readonly tokens: number;
-}
-
-/** 语料件累积结果（与 `ContextEngine.collectCorpus` 的历史返回值逐字一致）。 */
-export interface CollectedCorpus {
-  /** 相对路径 → 全文。 */
-  readonly fileText: Map<string, string>;
-  /** 文件记录（路径 + token 数）。 */
-  readonly fileRecords: CollectedFileRecord[];
-  /** 文件级 BM25 文档集。 */
-  readonly fileDocs: string[][];
-  /** 全部符号（跨文件连续编号）。 */
-  readonly allSymbols: SymbolNode[];
-  /** 符号级 BM25 文档集。 */
-  readonly symbolDocs: string[][];
-}
+import type { CollectedCorpus } from "./corpusCollector/collectedCorpus.ts";
 
 /**
  * **语料累积器**（G8，2026-10-03）。

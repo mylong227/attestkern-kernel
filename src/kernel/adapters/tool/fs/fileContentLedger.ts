@@ -32,6 +32,7 @@
  * 让 `write_file`/`edit`/`apply_patch` 能做真正的行级 diff3；文本超限/被淘汰时退回哈希口径。
  */
 import { createHash } from 'node:crypto';
+import type { PathRecord } from "./fileContentLedger/pathRecord.ts";
 import { SessionBaselineStore } from './sessionBaselineStore.ts';
 
 /** 最多追踪多少个路径（有界内存；超出淘汰最旧插入项）。 */
@@ -39,14 +40,6 @@ const MAX_TRACKED_PATHS = 8_192;
 
 /** 单路径最多保留多少个会话基线（防止长跑进程里会话 id 无限堆积）。 */
 const MAX_OWNERS_PER_PATH = 128;
-
-/** 单路径账本记录。 */
-interface PathRecord {
-  /** 全局最新已知版本（写入推进；读取不推进）。 */
-  known: string;
-  /** 会话 id → 该会话最近一次观察/写入的版本。 */
-  readonly versions: Map<string, string>;
-}
 
 /**
  * 文件内容账本（进程内，内存态；可被同一进程的所有会话共享）。

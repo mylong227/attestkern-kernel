@@ -1,15 +1,16 @@
-import { readFile, stat } from 'node:fs/promises';
-import { GifDecoder } from '../../media/gifDecoder.ts';
-import { FrameEncoder, MediaFrameBudget } from '../../media/frameEncoder.ts';
-import { FrameSceneSelector } from '../../media/frameSceneSelector.ts';
-import { MediaFrameSampler } from '../../media/mediaFrameSampler.ts';
-import type { GifAnimation, GifFrameTiming } from '../../media/gifTypes.ts';
+import { readFile,stat } from 'node:fs/promises';
 import type {
-  FrameExtractionRequest,
-  FrameExtractionResult,
-  MediaFrameExtractor,
+FrameExtractionRequest,
+FrameExtractionResult,
+MediaFrameExtractor,
 } from '../../../contracts/ports/media/frameExtractor.ts';
-import type { MediaFrame, MediaKind, MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
+import type { MediaFrame,MediaKind,MediaProbeInfo } from '../../../contracts/ports/media/mediaTypes.ts';
+import { FrameEncoder,MediaFrameBudget } from '../../media/frameEncoder.ts';
+import { FrameSceneSelector } from '../../media/frameSceneSelector.ts';
+import { GifDecoder } from '../../media/gifDecoder.ts';
+import type { GifAnimation,GifFrameTiming } from '../../media/gifTypes.ts';
+import { MediaFrameSampler } from '../../media/mediaFrameSampler.ts';
+import type { EncodableFrame } from "./gifFrameExtractor/encodableFrame.ts";
 
 /** 结构扫描的帧数硬上限：病态/恶意 GIF 不得把扫描变成无限循环。 */
 const STRUCTURE_FRAME_CAP = 100_000;
@@ -17,27 +18,7 @@ const STRUCTURE_FRAME_CAP = 100_000;
 /** 场景采样的最小帧间隔（毫秒）：防止一次剧烈运动刷出一串帧。 */
 const SCENE_MIN_GAP_MS = 120;
 
-/** 待编码的帧（像素已在手，尚未编码）。 */
-interface EncodableFrame {
-  /** 源帧序号。 */
-  readonly sourceIndex: number;
-  /** 起始时间（毫秒）。 */
-  readonly timestampMs: number;
-  /** 显示时长（毫秒）；未知为 `undefined`。 */
-  readonly durationMs: number | undefined;
-  /** 画布像素（RGBA）。 */
-  readonly rgba: Uint8Array;
-  /** 宽度。 */
-  readonly width: number;
-  /** 高度。 */
-  readonly height: number;
-}
-
-/** 采样窗口。 */
-interface SampleWindow {
-  readonly startMs: number;
-  readonly endMs: number;
-}
+import type { SampleWindow } from "./gifFrameExtractor/sampleWindow.ts";
 
 /**
  * 动画 GIF 帧提取器（纯 TS，零外部二进制）。

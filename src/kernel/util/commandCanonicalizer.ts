@@ -9,29 +9,13 @@ import { ArrayAt } from './arrayAt.ts';
 
 /** 降级标记：shell 脚本含多条命令/管道，无法归约为单条命令 token 序列。 */
 export const SHELL_SCRIPT_MARKER = '__shell_script__';
+export type { ShellAtom } from "./commandCanonicalizer/shellAtom.ts";
+export type { ShellAtomMode } from "./commandCanonicalizer/shellAtomMode.ts";
+export type { ShellWord } from "./commandCanonicalizer/shellWord.ts";
 
-/**
- * 无损词法片段的引用模式。
- *
- * 2026-11-08 审计 P0（审批缓存键碰撞）：`tokenizeShell` 丢掉引号定界符，导致
- * `echo 'a && rm -rf ~'` 与 `echo a && rm -rf ~` 归一到同一个 canonical 键。
- * 审批缓存键必须**区分**这两者，故这里按「原子 + 引用模式」保留原文结构。
- */
-export type ShellAtomMode = 'literal' | 'single' | 'double' | 'escape' | 'operator';
+import type { ShellAtom } from "./commandCanonicalizer/shellAtom.ts";
 
-/** 无损词法原子：同一引用模式下的一段原文。 */
-export interface ShellAtom {
-  /** 该段原文的来源（未引用 / 单引号内 / 双引号内 / 反斜杠转义 / 元字符操作符）。 */
-  readonly mode: ShellAtomMode;
-  /** 原文片段（转义原子只含被转义的那个字符；操作符原子含 `&&`/`||` 等原样符号）。 */
-  readonly text: string;
-}
-
-/** 无损词法词元：一串原子（相邻原子来自不同引用模式时保持分段）。 */
-export interface ShellWord {
-  /** 该词元的原子序列（顺序即原文字面顺序）。 */
-  readonly atoms: readonly ShellAtom[];
-}
+import type { ShellWord } from "./commandCanonicalizer/shellWord.ts";
 
 /** 降级标记：PowerShell 脚本（不做 PS 语法解析，整体保留）。 */
 export const POWERSHELL_SCRIPT_MARKER = '__powershell_script__';

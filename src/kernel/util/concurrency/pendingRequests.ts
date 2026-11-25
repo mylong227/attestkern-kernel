@@ -30,15 +30,10 @@
 
 import type { PendingHandlers } from '../../../contracts/ports/util/pendingHandlers.ts';
 import type { PendingTimeout } from '../../../contracts/ports/util/pendingTimeout.ts';
+import type { PendingEntry } from "./pendingRequests/pendingEntry.ts";
 
 export type { PendingHandlers } from '../../../contracts/ports/util/pendingHandlers.ts';
 export type { PendingTimeout } from '../../../contracts/ports/util/pendingTimeout.ts';
-
-/** 表内条目：处理器 + 超时句柄（无超时时缺省）。 */
-interface PendingEntry<T> {
-  readonly handlers: PendingHandlers<T>;
-  readonly timer?: ReturnType<typeof setTimeout>;
-}
 
 /**
  * 在途请求表：key（JSON-RPC id / 审批 requestId）→ 收尾通道。

@@ -1,11 +1,11 @@
-import type { ModelUsage, RoutePrice } from '../../../contracts/ports/model/model.ts';
-import { BudgetExceededError } from '../../../contracts/ports/model/model.ts';
 import type { BudgetSnapshot } from '../../../contracts/ports/model/budgetSnapshot.ts';
 import type { CostBudgetPort } from '../../../contracts/ports/model/costBudgetPort.ts';
-import type { PriceResolution, PriceSource } from './routePricing.ts';
-import { DEFAULT_FALLBACK_PRICE, RoutePricing } from './routePricing.ts';
-import { TokenCount } from '../../util/tokenCount.ts';
+import type { ModelUsage,RoutePrice } from '../../../contracts/ports/model/model.ts';
+import { BudgetExceededError } from '../../../contracts/ports/model/model.ts';
 import { log } from '../../util/logger.ts';
+import { TokenCount } from '../../util/tokenCount.ts';
+import type { PriceResolution,PriceSource } from './routePricing.ts';
+import { DEFAULT_FALLBACK_PRICE,RoutePricing } from './routePricing.ts';
 
 /**
  * @beta
@@ -57,11 +57,16 @@ export class CostBudget implements CostBudgetPort {
   private assertEstimatedCost(
     model: string, promptTokens: number, maxOutputTokens: number | undefined,
   ): void {
+    if (maxOutputTokens === undefined || !Number.isSafeInteger(maxOutputTokens) || maxOutputTokens <= 0) {
+      throw new BudgetExceededError('硬预算请求需要明确的正整数输出上限', {
+        limitUsd: this.limitUsd, spentUsd: this.spentValue, model,
+      });
+    }
     const price = this.priceFor(model);
     const highestInputPrice = Math.max(price.inputPer1M, price.cachedInputPer1M ?? 0,
       price.cacheWriteInputPer1M ?? 0);
     const estimatedUsd = (promptTokens * highestInputPrice +
-      (maxOutputTokens ?? 0) * price.outputPer1M) / 1_000_000;
+      maxOutputTokens * price.outputPer1M) / 1_000_000;
     if (estimatedUsd > this.remainingUsd) {
       throw new BudgetExceededError('本次请求的预算估算超过剩余额度', {
         limitUsd: this.limitUsd, spentUsd: this.spentValue, model,

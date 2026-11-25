@@ -1,53 +1,26 @@
-import type { OmniHarnessConfig } from './omniHarnessConfig.ts';
 import type { ModelPort } from '../model/model.ts';
 
-import type { TurnDiffTrackerPort } from '../runtime/turnDiffTracker.ts';
-import type { ToolHookRunnerPort } from '../tool/toolHookRunnerPort.ts';
-import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts';
 import type { AttachmentSpillPort } from '../context/attachmentSpillPort.ts';
-import type { ToolDiscoveryPort } from '../tool/toolDiscoveryPort.ts';
 import type { RepoMapContextEnginePort } from '../context/repoMapContextEnginePort.ts';
-import type { ScratchpadPort } from '../memory/scratchpad.ts';
-import type { MemoryExtractorPort } from '../memory/memoryExtractor.ts';
-import type { BudgetDegradeSignal } from '../model/budgetDegrade.ts';
-import type { LspPort } from '../tool/lsp.ts';
-import type { AgentIdentityPort } from '../runtime/agentIdentity.ts';
-import type { EmbeddingPort } from '../model/embedding.ts';
-import type { CRISPRSkillEditorPort } from '../runtime/skillEdit/crisprSkillEditorPort.ts';
-import type { CapabilityStack } from './capabilityStack.ts';
-import type { PluginStackHandle } from '../plugin/pluginStack.ts';
+import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts';
 import type { MediaStack } from '../media/mediaStack.ts';
-import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
+import type { MemoryExtractorPort } from '../memory/memoryExtractor.ts';
+import type { ScratchpadPort } from '../memory/scratchpad.ts';
+import type { BudgetDegradeSignal } from '../model/budgetDegrade.ts';
+import type { EmbeddingPort } from '../model/embedding.ts';
+import type { PluginStackHandle } from '../plugin/pluginStack.ts';
+import type { AgentIdentityPort } from '../runtime/agentIdentity.ts';
+import type { CRISPRSkillEditorPort } from '../runtime/skillEdit/crisprSkillEditorPort.ts';
+import type { TurnDiffTrackerPort } from '../runtime/turnDiffTracker.ts';
 import type { CalibratedAutonomyPort } from '../security/calibrationFeed.ts';
 import type { CapFlowPort } from '../security/capflow.ts';
+import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
+import type { LspPort } from '../tool/lsp.ts';
+import type { ToolDiscoveryPort } from '../tool/toolDiscoveryPort.ts';
+import type { ToolHookRunnerPort } from '../tool/toolHookRunnerPort.ts';
+import type { CapabilityStack } from './capabilityStack.ts';
 
-/**
- * 装配后**必然存在**的可选配置字段：组合根填完默认端口后，这些字段不再是可选。
- *
- * 为什么用映射类型而不是在 `ResolvedConfig` 里逐字段重声明：重声明会让同一字段出现在
- * 两份契约里（配置面宽度指标因此重复计数，且两处类型容易漂移）。这里只声明
- * 「哪些键被收紧」这一个事实，字段类型仍只有 `OmniHarnessConfig` 一份来源。
- */
-type RequiredConfigKeys =
-  | 'approvals'
-  | 'sandbox'
-  | 'events'
-  | 'tools'
-  | 'spill'
-  | 'planMode'
-  | 'userResponder'
-  | 'todo'
-  | 'plan'
-  | 'retrieval'
-  | 'escalation'
-  | 'elevatedSandbox'
-  | 'longTermMemory'
-  | 'goalMaxIterations';
-
-/** 把 {@link RequiredConfigKeys} 对应的字段从可选收紧为必填（`undefined` 一并剔除）。 */
-type RequiredConfig = Omit<OmniHarnessConfig, RequiredConfigKeys> & {
-  readonly [P in RequiredConfigKeys]-?: Exclude<OmniHarnessConfig[P], undefined>;
-};
+import type { RequiredConfig } from "./resolvedConfig/requiredConfig.ts";
 
 /**
  * 已解析配置契约（端口注入版）。

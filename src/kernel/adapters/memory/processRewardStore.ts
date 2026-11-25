@@ -1,18 +1,12 @@
 import { join } from 'node:path';
 import type {
-  ProcessRewardPort,
-  StepRewardSample,
-  StepRewardStats,
+ProcessRewardPort,
+StepRewardSample,
+StepRewardStats,
 } from '../../../contracts/ports/memory/processReward.ts';
 import { JsonlBoundedLog } from '../../util/jsonlBoundedLog.ts';
-
-/** 存储选项。 */
-export interface ProcessRewardStoreOptions {
-  /** 最多保留样本数（默认 500）。 */
-  readonly maxEntries?: number;
-  /** 可注入文件路径（缺省 `<workspace>/.omniharness/step-rewards.jsonl`）。 */
-  readonly path?: string | undefined;
-}
+import type { ProcessRewardStoreOptions } from "./processRewardStore/processRewardStoreOptions.ts";
+export type { ProcessRewardStoreOptions } from "./processRewardStore/processRewardStoreOptions.ts";
 
 /**
  * 文件版步骤级过程奖励账本（JSONL；有界；原子写）。

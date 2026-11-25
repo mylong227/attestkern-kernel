@@ -1,47 +1,17 @@
 import { DerElement } from './derElement.ts';
 import { DerError } from './derError.ts';
 import { Rfc3161Oids } from './rfc3161Oids.ts';
+import type { ParsedResponse } from "./rfc3161TokenParser/parsedResponse.ts";
+export type { ParsedResponse } from "./rfc3161TokenParser/parsedResponse.ts";
+export type { ParsedSignedData } from "./rfc3161TokenParser/parsedSignedData.ts";
+export type { ParsedSignerInfo } from "./rfc3161TokenParser/parsedSignerInfo.ts";
+export type { ParsedTstInfo } from "./rfc3161TokenParser/parsedTstInfo.ts";
 
+import type { ParsedTstInfo } from "./rfc3161TokenParser/parsedTstInfo.ts";
 
+import type { ParsedSignerInfo } from "./rfc3161TokenParser/parsedSignerInfo.ts";
 
-/** PKIStatusInfo（只取 status；其余字段允许存在但忽略）。 */
-export interface ParsedResponse {
-  readonly status: number;
-  readonly statusName: string;
-  readonly token: DerElement | undefined;
-}
-
-
-
-/** TSTInfo 中验证所需的字段。 */
-export interface ParsedTstInfo {
-  readonly policyOid: string;
-  readonly hashAlgorithmOid: string;
-  readonly hashedMessage: Buffer;
-  readonly genTime: string;
-  /** TSTInfo.nonce（规范化十六进制；未携带时 undefined）。 */
-  readonly nonce?: string | undefined;
-  /** genTime 声明精度（毫秒：整秒 1000 / 毫秒 1）。 */
-  readonly genTimePrecisionMs: number;
-}
-
-
-
-/** SignerInfo 中验证所需的字段（算法 OID 保留原始值，支持性由调用处判定）。 */
-export interface ParsedSignerInfo {
-  readonly digestAlgorithmOid: string;
-  readonly signatureAlgorithmOid: string;
-  readonly signedAttrs: DerElement | undefined;
-  readonly signature: Buffer;
-}
-
-
-
-/** SignedData 中验证所需的字段。 */
-export interface ParsedSignedData {
-  readonly eContent: Buffer;
-  readonly signerInfo: ParsedSignerInfo;
-}
+import type { ParsedSignedData } from "./rfc3161TokenParser/parsedSignedData.ts";
 
 /**
  * RFC 3161 令牌的 DER / CMS / TSTInfo **解析器**（从 Rfc3161Verifier 拆出的纯解析层）。
@@ -54,12 +24,8 @@ export class Rfc3161TokenParser {
   /** 令牌字节上限（1 MiB）：超过直接 malformed，不解析。 */
   public static readonly MAX_TOKEN_BYTES = 1_048_576;
 
-
-
   /** 规范 base64（长度必须是 4 的倍数，尾部至多两个 `=`）。 */
   private static readonly BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
-
-
 
   /** PKIStatusInfo.status 名称（RFC 3161 §2.4.2）。 */
   private static readonly STATUS_NAMES: Readonly<Record<number, string>> = {
@@ -72,8 +38,6 @@ export class Rfc3161TokenParser {
   };
 
   private constructor() {}
-
-
 
   /**
    * 解码并检查令牌 base64（规范编码 + 1 MiB 上限）。
@@ -110,8 +74,6 @@ export class Rfc3161TokenParser {
     return bytes;
   }
 
-
-
   /**
    * 解析 TimeStampResp（status + 可选 token）。
    * @param bytes 令牌原始字节。
@@ -135,8 +97,6 @@ export class Rfc3161TokenParser {
         : DerElement.expect(response.children[1], 0x30, 'TimeStampToken');
     return { status, statusName: Rfc3161TokenParser.statusNameOf(status), token };
   }
-
-
 
   /**
    * 解析 TimeStampToken 的 CMS SignedData 与唯一 SignerInfo。
@@ -186,8 +146,6 @@ export class Rfc3161TokenParser {
     return { eContent, signerInfo };
   }
 
-
-
   /**
    * 解析 EncapsulatedContentInfo，取出 eContent 原始字节。
    * @param encap EncapsulatedContentInfo 元素。
@@ -212,8 +170,6 @@ export class Rfc3161TokenParser {
     }
     return DerElement.expect(wrapper.children[0], 0x04, 'eContent').octetString();
   }
-
-
 
   /**
    * 解析 SignerInfo（version/sid/digestAlgorithm/[signedAttrs]/signatureAlgorithm/signature）。
@@ -272,8 +228,6 @@ export class Rfc3161TokenParser {
     };
   }
 
-
-
   /**
    * 解析 TSTInfo（version/policy/messageImprint/serialNumber/genTime；其余可选字段忽略）。
    * @param bytes eContent 原始字节（TSTInfo DER）。
@@ -328,8 +282,6 @@ export class Rfc3161TokenParser {
     return { policyOid, hashAlgorithmOid, hashedMessage, genTime, genTimePrecisionMs, ...(nonce !== undefined ? { nonce } : {}) };
   }
 
-
-
   /**
    * INTEGER 内容 → 规范化十六进制（去前导零；0 记作 `'0'`）。
    * @param content INTEGER 的原始内容字节。
@@ -340,8 +292,6 @@ export class Rfc3161TokenParser {
     return hex === '' ? '0' : hex;
   }
 
-
-
   /**
    * status 数值 → 名称。
    * @param status PKIStatusInfo.status。
@@ -350,8 +300,6 @@ export class Rfc3161TokenParser {
   private static statusNameOf(status: number): string {
     return Rfc3161TokenParser.STATUS_NAMES[status] ?? `unknown(${String(status)})`;
   }
-
-
 
   /**
    * 取 signedAttrs 中 id-messageDigest 属性的值（CMS 强制存在）。
@@ -375,8 +323,6 @@ export class Rfc3161TokenParser {
     throw new DerError(`signedAttrs 缺少 messageDigest 属性（CMS 要求）`);
   }
 
-
-
   /**
    * 把 signedAttrs 还原为**签名输入**（DER `SET OF Attribute`，tag 0x31）。
    *
@@ -397,8 +343,6 @@ export class Rfc3161TokenParser {
     ]);
   }
 
-
-
   /**
    * DER 长度头（最小编码：< 128 用单字节，否则长式）。
    * @param length 内容长度。
@@ -415,4 +359,3 @@ export class Rfc3161TokenParser {
     return Buffer.from([0x80 | bytes.length, ...bytes]);
   }
 }
-

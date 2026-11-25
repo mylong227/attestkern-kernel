@@ -23,51 +23,26 @@
 //
 // 纯 fs、无第三方依赖；同步 API（调用方是同步的读—改—写）。可单测（见 tests/unit/fileLock.test.ts）。
 import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
+existsSync,
+mkdirSync,
+readFileSync,
+renameSync,
+rmSync,
+statSync,
+writeFileSync,
 } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname } from 'node:path';
+import type { FileLockOptions } from "./fileLock/fileLockOptions.ts";
+import type { FileLockOwner } from "./fileLock/fileLockOwner.ts";
 import { LockCompromisedError } from './lockCompromisedError.ts';
-
-/** 自旋等待与租约参数。 */
-export interface FileLockOptions {
-  /** 单次等待切片（毫秒）。 */
-  readonly sliceMs?: number;
-  /** 最多等多久（毫秒）：到点就放弃（降级），不无限等。 */
-  readonly waitMs?: number;
-  /** 租约时长（毫秒）：超过它没被持有者刷新即视为陈旧、可接管。 */
-  readonly leaseMs?: number;
-  /**
-   * 锁目录的**完整路径**（可选）。缺省用 `<targetPath>.lock`。
-   *
-   * 为什么需要覆盖：工具级文件锁不能把 `<file>.lock` 丢在用户工作区里（会污染 `git status`、
-   * 被 `grep/glob` 当成产物）。调用方把它指到 `<workspace>/.omniharness/locks/<hash>` 即可。
-   */
-  readonly lockDir?: string;
-}
+export type { FileLockOptions } from "./fileLock/fileLockOptions.ts";
+export type { FileLockOwner } from "./fileLock/fileLockOwner.ts";
 
 /** 默认参数：切片 5ms、最多等 300ms、租约 5s。 */
 const DEFAULT_SLICE_MS = 5;
 const DEFAULT_WAIT_MS = 300;
 const DEFAULT_LEASE_MS = 5_000;
-
-/** 持锁者信息（写在 `<lock>.lock/owner.json`）。 */
-export interface FileLockOwner {
-  /** fencing token：每次获取自增；写盘前用它核对锁是否仍属于自己。 */
-  readonly token: number;
-  /** 持有者 pid。 */
-  readonly pid: number;
-  /** 持有者主机名（跨机器共享存储时用于排障）。 */
-  readonly host: string;
-  /** 最近一次刷新时刻（毫秒）。 */
-  readonly at: number;
-}
 
 /** 跨进程租约锁（原子获取 + 过期接管 + fencing token）。 */
 export class FileLock {

@@ -25,32 +25,12 @@
  * 隔离靠 worker 线程 + 硬超时 terminate；`eval`/`Function` 仍可在 Worker 内使用，
  * 这正是「沙箱是资源边界，不是能力边界」的既有定位。
  */
-import { parentPort, workerData, type MessagePort } from 'node:worker_threads';
+import { parentPort,workerData,type MessagePort } from 'node:worker_threads';
+import type { SandboxToHost } from "./codeSandboxWorker/sandboxToHost.ts";
 
-/** 沙箱 → 宿主的消息（与 `CodeInterpreter` 的 `SandboxMessage` 对称）。 */
-type SandboxToHost =
-  | {
-      readonly kind: 'call';
-      readonly seq: number;
-      readonly name: string;
-      readonly args: Record<string, unknown>;
-    }
-  | { readonly kind: 'log'; readonly text: string }
-  | { readonly kind: 'done'; readonly ok: boolean; readonly output: string };
+import type { HostReply } from "./codeSandboxWorker/hostReply.ts";
 
-/** 宿主 → 沙箱的回执。 */
-interface HostReply {
-  readonly kind: 'result';
-  readonly seq: number;
-  readonly ok: boolean;
-  readonly output?: string;
-  readonly error?: string;
-}
-
-/** 入口参数（`workerData`）。 */
-interface SandboxWorkerData {
-  readonly code?: unknown;
-}
+import type { SandboxWorkerData } from "./codeSandboxWorker/sandboxWorkerData.ts";
 
 /**
  * 代码沙箱 Worker（纯静态类：入口由模块顶层启动，禁止实例化）。

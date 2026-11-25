@@ -34,9 +34,8 @@ export const ErrorCode = {
   /** 未分类的未知错误。 */
   UNKNOWN: 'UNKNOWN',
 } as const;
-
-/** 错误码取值类型。 */
-export type ErrorCodeValue = (typeof ErrorCode)[keyof typeof ErrorCode];
+import type { ErrorCodeValue } from "./omniError/errorCodeValue.ts";
+export type { ErrorCodeValue } from "./omniError/errorCodeValue.ts";
 
 /** 带稳定错误码的基础错误类：所有可分类错误应继承它。 */
 export class OmniError extends Error {

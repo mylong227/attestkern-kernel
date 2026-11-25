@@ -1,55 +1,25 @@
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { readFile, stat } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { readFile,stat } from 'node:fs/promises';
+import { join,resolve } from 'node:path';
 import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
+import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { GlobMatcher } from '../../../util/globMatcher.ts';
-import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
-import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { ReDoSScreen } from '../../../util/reDoSScreen.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
+import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
+import type { OutputMode } from "./grepTool/outputMode.ts";
 
-/** 输出模式。 */
-type OutputMode = 'content' | 'files_with_matches' | 'count';
+import type { ScopeResult } from "./grepTool/scopeResult.ts";
 
-/** 搜索范围解析结果。 */
-type ScopeResult =
-  | {
-      readonly ok: true;
-      readonly root: string;
-      readonly subdir?: string;
-      readonly singleFile?: string;
-    }
-  | { readonly ok: false; readonly error: string };
+import type { RenderOptions } from "./grepTool/renderOptions.ts";
 
-/** 渲染选项。 */
-interface RenderOptions {
-  /** 命中上限。 */
-  readonly maxResults: number;
-  /** 每个命中额外返回的上下文行数。 */
-  readonly context: number;
-  /** 输出模式。 */
-  readonly mode: OutputMode;
-}
-
-/** grep 汇总结果。 */
-interface GrepOutcome {
-  /** 各文件的渲染块。 */
-  readonly blocks: readonly string[];
-  /** 命中处数。 */
-  readonly hits: number;
-  /** 实际扫描文件数。 */
-  readonly scanned: number;
-  /** 被跳过的文件数。 */
-  readonly skipped: number;
-  /** 生效的命中上限。 */
-  readonly limit: number;
-}
+import type { GrepOutcome } from "./grepTool/grepOutcome.ts";
 
 /**
  * 内置 `grep` 工具（无第三方依赖，纯 TS）：在工作区里按正则/字面量搜索文件内容。

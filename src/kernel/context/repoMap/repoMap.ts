@@ -108,35 +108,12 @@ export class RepoMap {
     return parts.join('\n');
   }
 }
+export type { SymbolKind } from "./repoMap/symbolKind.ts";
+export type { SymbolNode } from "./repoMap/symbolNode.ts";
 
-/** 符号种类。 */
-export type SymbolKind =
-  | 'function'
-  | 'class'
-  | 'interface'
-  | 'type'
-  | 'const'
-  | 'method'
-  /** import / from-import 声明（Python 路专用）：模块名进符号索引，拓宽候选池。 */
-  | 'import';
+import type { SymbolNode } from "./repoMap/symbolNode.ts";
 
-/** 单个抽取出的符号节点。 */
-export interface SymbolNode {
-  /** 相对仓库根的路径。 */
-  readonly file: string;
-  /** 1-based 行号。 */
-  readonly line: number;
-  readonly kind: SymbolKind;
-  readonly name: string;
-  /** 紧凑签名（首行截取到一定长度）。 */
-  readonly signature: string;
-}
-
-interface KindRule {
-  readonly kind: SymbolKind;
-  // 捕获组 1 = 名称；匹配后取该行作为签名。
-  readonly pattern: RegExp;
-}
+import type { KindRule } from "./repoMap/kindRule.ts";
 
 const TS_RULES: readonly KindRule[] = [
   {

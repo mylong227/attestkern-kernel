@@ -1,3 +1,4 @@
+import type { SceneSelectionOptions } from "./frameSceneSelector/sceneSelectionOptions.ts";
 import type { GifDecodedFrame } from './gifTypes.ts';
 
 /**
@@ -9,32 +10,10 @@ import type { GifDecodedFrame } from './gifTypes.ts';
  * 该值可通过配置调整（`media.sceneThreshold` 作用于下面的**比例**，本常量只定单像素判据）。
  */
 const PIXEL_CHANGE_SUM = 72;
+export type { SceneSelectedFrame } from "./frameSceneSelector/sceneSelectedFrame.ts";
+export type { SceneSelectionOptions } from "./frameSceneSelector/sceneSelectionOptions.ts";
 
-/** 场景采样的帧数与间隔约束。 */
-export interface SceneSelectionOptions {
-  /** 变化比例阈值（0–1）：整帧中「变化像素占比」超过它才算场景切换。 */
-  readonly threshold: number;
-  /** 最多保留多少帧。 */
-  readonly maxFrames: number;
-  /** 两个保留帧之间的最小时间间隔（毫秒）：防止一次剧烈运动刷出一串帧。 */
-  readonly minGapMs: number;
-}
-
-/** 被场景采样选中的帧（含像素，供上层编码）。 */
-export interface SceneSelectedFrame {
-  /** 源帧序号。 */
-  readonly sourceIndex: number;
-  /** 起始时间（毫秒）。 */
-  readonly timestampMs: number;
-  /** 显示时长（毫秒）；未知为 `undefined`。 */
-  readonly delayMs: number | undefined;
-  /** 画布像素（RGBA）。 */
-  readonly rgba: Uint8Array;
-  /** 宽度。 */
-  readonly width: number;
-  /** 高度。 */
-  readonly height: number;
-}
+import type { SceneSelectedFrame } from "./frameSceneSelector/sceneSelectedFrame.ts";
 
 /**
  * 场景选择器：在**流式**解码过程中挑出「画面确实变了」的帧，内存有界。

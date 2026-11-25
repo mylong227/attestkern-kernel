@@ -1,41 +1,10 @@
-/**
- * 抽取结果（已归一化的三元组）。
- */
-export interface TemporalTriple {
-  /** 归一化主语。 */
-  readonly subject: string;
-  /** 归一化谓词。 */
-  readonly predicate: string;
-  /** 归一化宾语。 */
-  readonly object: string;
-}
 
-/**
- * 抽取候选：某个算子在文本中的位置、长度、优先级与归一化谓词。
- *
- * 为什么需要「优先级」：同一段文本可能同时含冒号与系动词（`Note: the config is at path`），
- * 取**出现位置最靠前**的算子作为主分割；位置相同时按固定优先级裁决（箭头 > 动词 > 系动词 > 冒号）。
- */
-interface TripleCandidate {
-  /** 算子在文本中的起始下标。 */
-  readonly operatorIndex: number;
-  /** 算子长度（用于切出宾语）。 */
-  readonly operatorLength: number;
-  /** 同位置时的裁决优先级（越小越优先）。 */
-  readonly priority: number;
-  /** 归一化后的谓词。 */
-  readonly predicate: string;
-}
+import type { TemporalTriple } from "./temporalTripleParser/temporalTriple.ts";
+export type { TemporalTriple } from "./temporalTripleParser/temporalTriple.ts";
 
-/** 单个算子的识别规则：模式、同位置裁决优先级与谓词归一。 */
-interface OperatorRule {
-  /** 算子模式（不得带 `g` 旗标，避免 `lastIndex` 跨次污染）。 */
-  readonly pattern: RegExp;
-  /** 同位置裁决优先级（越小越优先）。 */
-  readonly priority: number;
-  /** 由算子原文得到归一化谓词。 */
-  readonly predicateOf: (raw: string) => string;
-}
+import type { TripleCandidate } from "./temporalTripleParser/tripleCandidate.ts";
+
+import type { OperatorRule } from "./temporalTripleParser/operatorRule.ts";
 
 /** 英文冠词（归一化时整词丢弃）。 */
 const ARTICLES: ReadonlySet<string> = new Set(['the', 'a', 'an']);

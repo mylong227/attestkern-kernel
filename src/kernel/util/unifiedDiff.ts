@@ -1,26 +1,10 @@
 import { ArrayAt } from './arrayAt.ts';
 import { LcsTable } from './lcsTable.ts';
-/**
- * 行级 unified diff（无第三方依赖，diff 渲染）。
- *
- * 用 LCS 动态规划求最小编辑脚本，超大规模退化为「整体替换」以避免 O(n·m) 拖垮回合
- * （与本实现的 `diff 规模上限` 同思路，只是把超时换成确定性规模阈值）。
- */
+import type { DiffOp } from "./unifiedDiff/diffOp.ts";
+export type { DiffHunk } from "./unifiedDiff/diffHunk.ts";
+export type { DiffOp } from "./unifiedDiff/diffOp.ts";
 
-/** 行级差异操作。 */
-export type DiffOp =
-  | { readonly kind: 'equal'; readonly text: string }
-  | { readonly kind: 'insert'; readonly text: string }
-  | { readonly kind: 'delete'; readonly text: string };
-
-/** unified diff 的一个 hunk（行号 1-based）。 */
-export interface DiffHunk {
-  readonly beforeStart: number;
-  readonly beforeCount: number;
-  readonly afterStart: number;
-  readonly afterCount: number;
-  readonly ops: readonly DiffOp[];
-}
+import type { DiffHunk } from "./unifiedDiff/diffHunk.ts";
 
 /** 默认上下文行数（unified diff 惯例）。 */
 export const DEFAULT_CONTEXT_LINES = 3;

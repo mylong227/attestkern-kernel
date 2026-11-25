@@ -1,14 +1,6 @@
-import type { SsrfOptions } from '../../../contracts/ports/security/ssrfOptions.ts';
 import { EgressPolicy } from '../../security/egressPolicy.ts';
-
-/** 浏览器导航守卫选项。 */
-export interface BrowserNavigationGuardOptions {
-  /**
-   * SSRF 选项（可选）：组合根从 `config.ssrfPolicy` 解析后注入；缺省走 EgressPolicy 的
-   * env 判定 + 内置默认档（与 web_fetch 同一口径）。
-   */
-  readonly ssrf?: SsrfOptions | undefined;
-}
+import type { BrowserNavigationGuardOptions } from "./browserNavigationGuard/browserNavigationGuardOptions.ts";
+export type { BrowserNavigationGuardOptions } from "./browserNavigationGuard/browserNavigationGuardOptions.ts";
 
 /**
  * 浏览器导航的出站守卫（2026-11-07 审计 P0 收口）。

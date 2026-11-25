@@ -1,16 +1,8 @@
-import type { AuthorizationLedger } from '../../receipts/authorizationLedger.ts';
-import type {
-  AuthorizationProblemCode,
-  AuthorizationToken,
-} from '../../../contracts/ports/receipts/authorizationToken.ts';
 import type { AuditDecisionResult } from '../../../contracts/ports/receipts/auditRecord.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
-
-/** 执行前授权结果：成功给令牌；失败给问题码（调用方补配对拒绝结果）。 */
-export interface StepAuthorizationResult {
-  readonly token?: AuthorizationToken | undefined;
-  readonly denialCode?: AuthorizationProblemCode | 'LEDGER_WRITE_FAILED' | undefined;
-}
+import type { AuthorizationLedger } from '../../receipts/authorizationLedger.ts';
+import type { StepAuthorizationResult } from "./stepAuthorizationGate/stepAuthorizationResult.ts";
+export type { StepAuthorizationResult } from "./stepAuthorizationGate/stepAuthorizationResult.ts";
 
 /**
  * 单次授权执行器（AAT §6.4）：门禁 allow 时签发令牌，执行前 consume。

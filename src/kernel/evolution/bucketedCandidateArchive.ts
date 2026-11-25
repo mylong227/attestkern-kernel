@@ -14,17 +14,12 @@
  * @maturity L1 — 桶内排序与容量淘汰 / 冻结复活与 promoted 永久退役 / 同键重入档
  * @maturityEvidence tests/unit/evolutionCandidateFlow.test.ts
  */
-import type { ArchivedCandidate, CandidateArchivePort } from '../../contracts/ports/runtime/evolution.ts';
-import type { Candidate } from '../../contracts/ports/runtime/evolution.ts';
+import type { ArchivedCandidate,Candidate,CandidateArchivePort } from '../../contracts/ports/runtime/evolution.ts';
+import type { BucketedCandidateArchiveOptions } from "./bucketedCandidateArchive/bucketedCandidateArchiveOptions.ts";
 
 /** 永久退役冻结 reason（约定值：reviveFor 不复活，见模块注释）。 */
 const RETIRED_REASON = 'promoted';
-
-/** 分桶候选档案选项。 */
-export interface BucketedCandidateArchiveOptions {
-  /** 每工况桶保留精英上限（默认 4；超出淘汰桶内低分者，防无界膨胀）。 */
-  readonly maxPerBucket?: number | undefined;
-}
+export type { BucketedCandidateArchiveOptions } from "./bucketedCandidateArchive/bucketedCandidateArchiveOptions.ts";
 
 /** 分桶候选档案：按工况桶保留精英 + 冻结不删除 + 同工况复活。 */
 export class BucketedCandidateArchive implements CandidateArchivePort {

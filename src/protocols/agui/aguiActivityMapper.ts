@@ -1,14 +1,7 @@
-import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { AgUiEvent, AgUiJsonPatchOperation } from './aguiProtocol.ts';
-
-/** 已开始但尚未结束的活动（工具调用 id → 活动消息标识）。 */
-interface AgUiActiveActivity {
-  /** 活动消息 id。 */
-  readonly messageId: string;
-  /** 活动类型。 */
-  readonly activityType: string;
-}
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import type { AgUiActiveActivity } from "./aguiActivityMapper/agUiActiveActivity.ts";
+import type { AgUiEvent,AgUiJsonPatchOperation } from './aguiProtocol.ts';
 
 /**
  * 工具/子代理执行进展 → AG-UI `ACTIVITY_*` 事件。

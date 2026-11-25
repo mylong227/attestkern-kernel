@@ -1,58 +1,32 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
-import { CostBudget, DEFAULT_SOFT_RATIO } from '../adapters/model/costBudget.ts';
-import { CostBudgetDegradeAdapter } from '../adapters/model/costBudgetDegradeAdapter.ts';
-import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
-import { RoutePricing, DEFAULT_FALLBACK_PRICE } from '../adapters/model/routePricing.ts';
-import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade.ts';
-import { log } from '../util/logger.ts';
-import { ConsoleLiveView } from '../adapters/live/consoleLiveView.ts';
 import { CompositeLiveView } from '../adapters/live/compositeLiveView.ts';
-import { EmbeddingStackAssembly } from './embeddingStackAssembly.ts';
+import { ConsoleLiveView } from '../adapters/live/consoleLiveView.ts';
 import { SessionAttachmentSpiller } from '../adapters/storage/sessionAttachmentSpiller.ts';
+import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
+import { BudgetModelAssembler } from './budgetModelAssembler.ts';
+import { EmbeddingStackAssembly } from './embeddingStackAssembly.ts';
+import { ToolStackAssembler } from './toolStackAssembler.ts';
 
-import type { ModelPort } from '../../contracts/ports/model/model.ts';
-import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
-import type { RegistryToolPort } from '../adapters/tool/registryToolPort.ts';
-import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack.ts';
-import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
-import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts';
 import { DEFAULT_GOAL_MAX_ITERATIONS } from '../autonomy/goalRunner.ts';
 
-import type { LspPort } from '../../contracts/ports/tool/lsp.ts';
-import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
-
-import { configBuilder } from './configBuilder.ts';
-import { ConfigToolRegistry } from './configToolRegistry.ts';
-import { CachedToolPort } from '../adapters/tool/cachedToolPort.ts';
-import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
-import { SelfVerifyPolicy } from '../adapters/tool/verify/selfVerifyPolicy.ts';
-import { FileDecisionTraceAdapter } from '../adapters/decision/fileDecisionTraceAdapter.ts';
-import { CorePortsAssembler } from './corePortsAssembler.ts';
-import type { CorePorts } from './corePortsAssembler.ts';
-import { MemoryStackAssembler } from './memoryStackAssembler.ts';
-import { SkillStackAssembler } from './skillStackAssembler.ts';
-import { CapabilityStackAssembler } from './capabilityStackAssembler.ts';
-import { MediaStackAssembler } from './mediaStackAssembler.ts';
-import { runtimeLimits } from '../util/runtimeLimits.ts';
-import { SsrfPolicy } from '../security/ssrfPolicy.ts';
+import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
+import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 import { CapabilityLedger } from '../security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../security/capflowPolicy.ts';
-import { PluginStackAssembler } from './pluginStackAssembler.ts';
-import { CapabilityMetadataTool } from '../adapters/tool/capability/capabilityMetadataTool.ts';
-import { CapabilityMetadataToolPort } from './capabilityMetadataToolPort.ts';
-import type { ToolCall, ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
+import { SsrfPolicy } from '../security/ssrfPolicy.ts';
+import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { configBuilder } from './configBuilder.ts';
+import { CorePortsAssembler } from './corePortsAssembler.ts';
+import { KernelEnv } from './kernelEnv.ts';
+import { MediaStackAssembler } from './mediaStackAssembler.ts';
+import { MemoryStackAssembler } from './memoryStackAssembler.ts';
+import { SkillStackAssembler } from './skillStackAssembler.ts';
 
+export type { DecisionEngineConfig } from '../../contracts/ports/config/decisionEngineConfig.ts';
 export type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
 export type { SelfVerifyConfig } from '../../contracts/ports/config/selfVerifyConfig.ts';
-export type { DecisionEngineConfig } from '../../contracts/ports/config/decisionEngineConfig.ts';
-import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
-import type { CapabilityStack } from '../../contracts/ports/config/capabilityStack.ts';
-import type { SkillRegistry } from '../skill/skillRegistry.ts';
-export type { ResolvedConfig };
 export type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
-import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
-import { KernelEnv, ENV } from './kernelEnv.ts';
+export type { ResolvedConfig };
 
 /**
  * 配置装配器（组合根）：填默认端口，未注入的用内置实现。
@@ -74,7 +48,7 @@ export class ConfigFactory {
     const core = CorePortsAssembler.assembleCorePorts(partial);
     // 预算与模型族：成本预算 → 降档桥 → 模型 → 独立审查模型（装配见 {@link budgetModelParts}）。
     const { costBudget, budgetDegrade, model, reviewerModel } =
-      ConfigFactory.budgetModelParts(partial);
+      BudgetModelAssembler.assemble(partial);
     const memory = MemoryStackAssembler.assembleMemoryStack(partial, model);
     const skills = SkillStackAssembler.assembleSkillStack(partial);
     const goalMaxIterations = partial.goalMaxIterations ?? DEFAULT_GOAL_MAX_ITERATIONS;
@@ -123,7 +97,7 @@ export class ConfigFactory {
       ssrf: ssrfOptions,
       ...(capflowAssessor !== undefined ? { capflowAssessor } : {}),
     };
-    const toolStack = ConfigFactory.buildToolStack(
+    const toolStack = ToolStackAssembler.assemble(
       partial,
       seed,
       core,
@@ -234,30 +208,6 @@ export class ConfigFactory {
   }
 
   /**
-   * 预算与模型族装配（build 的头部抽出）：成本预算 → P5 降档桥 → 模型 → 独立审查模型。
-   * @param partial 未解析配置。
-   * @returns 四件套（budgetDegrade 无预算时为 undefined，零行为变更）。
-   */
-  private static budgetModelParts(partial: OmniHarnessConfig): {
-    readonly costBudget: CostBudget | undefined;
-    readonly budgetDegrade: BudgetDegradeSignal | undefined;
-    readonly model: ModelPort;
-    readonly reviewerModel: ModelPort | undefined;
-  } {
-    const costBudget = ConfigFactory.buildCostBudget(partial);
-    // P5 自动降档：把预算计量桥成只读端口，注入 core 消费点（守住 `core → adapters` 红线）。
-    // 无预算（costBudgetUsd 未设/非正）时不构造 ⇒ budgetDegrade 恒 undefined，零行为变更。
-    const budgetDegrade: BudgetDegradeSignal | undefined =
-      costBudget !== undefined ? new CostBudgetDegradeAdapter(costBudget) : undefined;
-    const model = configBuilder.buildModel(partial, costBudget);
-    // VER-06：独立审查模型（2026-10-21）。`OMNI_REVIEW_MODEL` 命中 modelRouter entry 时
-    // 单独构造一个 ModelPort，让 reviewer 与主模型**不同源**；未配置/未命中则返回 undefined，
-    // Runtime 回退到主模型（仍保持干净上下文，只是不独立）。
-    const reviewerModel = ConfigFactory.buildReviewerModel(partial);
-    return { costBudget, budgetDegrade, model, reviewerModel };
-  }
-
-  /**
    * 「声明式原样透传」的可选配置段：媒体抽帧 / RBAC / A2A / 决策引擎。
    *
    * ## 为什么必须在装配字面量里出现
@@ -316,27 +266,6 @@ export class ConfigFactory {
   }
 
   /**
-   * （Wave B · ADR-0009）装配统一资产协议切片。
-   *
-   * 从 `build` 抽出（同 `buildInjectionGuard` 的理由）：`build` 的字面量已贴着函数体红线，
-   * 再加一段条件装配即刻越线；抽成 helper 后 `build` 只做编排。
-   * @param partial 未解析配置（读 `capability` 段）
-   * @param skillRegistry 已装配的技能注册表（**同一份**，绞杀者第一态：加治理面不复制技能表）
-   * @returns `{ capabilityStack }` 片段（展开到 `build` 返回字面量；缺省关时为 undefined）
-   */
-  private static buildCapabilityStack(
-    partial: OmniHarnessConfig,
-    skillRegistry: SkillRegistry,
-  ): { readonly capabilityStack: CapabilityStack | undefined } {
-    return {
-      capabilityStack: CapabilityStackAssembler.assemble({
-        skillRegistry,
-        config: partial.capability,
-      }),
-    };
-  }
-
-  /**
    * 装配注入护栏相关配置（P4 升档）：三态生效模式 + 弱证据处置策略 + 分级阈值覆盖。
    *
    * 从 `build` 抽出：护栏配置是一段「注释 + 条件归一化 + 透传」的独立切片，留在 `build` 字面量里
@@ -368,229 +297,6 @@ export class ConfigFactory {
   }
 
   /**
-   * 装配「工具集 + 资产协议切片」两件套（Wave D 尾巴 · ADR-0011）。
-   *
-   * **为什么这两件事必须一起抽**：`capability_metadata` 只读工具要读**运行时用的那一份**资产注册表，
-   * 而切片同时还要透传给 `ResolvedConfig`。两处各调一次 `buildCapabilityStack` 会得到**两个实例**
-   * ——工具眼里看不到运行时装进去的资产（Wave D 尾巴实际踩过的形态）。把「先建切片、再建工具集」
-   * 收在一个 helper 里，既保证同实例，又不让 `build` 的体量继续逼近函数体红线。
-   *
-   * @param partial 未解析的运行配置
-   * @param seed 子代端口种子
-   * @param core 核心端口装配结果（取 `ports`）
-   * @param memory 记忆栈装配结果（取 `stack.longTermMemory`）
-   * @param skills 技能栈装配结果（取 `skillRegistry`）
-   * @param costBudget 成本预算端口（可缺省）
-   * @param lsp LSP 端口（可缺省）
-   * @param identity 密码学身份端口（可缺省）
-   * @returns `{ tools, capabilityStack }`（切片在 `capability.enabled !== true` 时为 undefined）
-   */
-  private static buildToolStack(
-    partial: OmniHarnessConfig,
-    seed: SubagentPortSeed,
-    core: ReturnType<typeof CorePortsAssembler.assembleCorePorts>,
-    memory: ReturnType<typeof MemoryStackAssembler.assembleMemoryStack>,
-    skills: ReturnType<typeof SkillStackAssembler.assembleSkillStack>,
-    costBudget: CostBudget | undefined,
-    lsp: LspPort | undefined,
-    identity: AgentIdentityPort | undefined,
-  ): {
-    readonly tools: ToolPort;
-    readonly capabilityStack: CapabilityStack | undefined;
-    readonly pluginStack: PluginStackHandle | undefined;
-  } {
-    const capabilityStack = ConfigFactory.buildCapabilityStack(
-      partial,
-      skills.skillRegistry,
-    ).capabilityStack;
-    const wired = ConfigFactory.resolveTools(
-      partial,
-      seed,
-      core.ports,
-      memory.longTermMemory,
-      memory.scratchpad,
-      costBudget,
-      lsp,
-      identity,
-      capabilityStack,
-    );
-    return { tools: wired.tools, capabilityStack, pluginStack: wired.pluginStack };
-  }
-
-  /**
-   * 校验决策引擎配置自洽：`mode` 非 off 时必须已注入 `decisionEnginePort`。
-   *
-   * @param partial 未解析配置。
-   * @returns 无返回值（自洽时静默通过）。
-   * @throws Error 配置了非 off 的模式却没有实现端口。
-   */
-  private static assertDecisionEngineWired(partial: OmniHarnessConfig): void {
-    if (
-      partial.decisionEnginePort === undefined &&
-      partial.decisionEngine !== undefined &&
-      partial.decisionEngine.mode !== 'off'
-    ) {
-      throw new Error(
-        `decisionEngine.mode 非 off，但未注入 decisionEnginePort：内核不内置决策引擎实现，` +
-          `请注入实现（例如应用仓库里的 LayaDecisionEngine），或把 mode 设为 off。`,
-      );
-    }
-  }
-
-  /**
-   * 装配工具端口（`tools` 字段的**唯一构造点**）。
-   *
-   * 为什么从 `build` 里抽出来：`build` 的职责是「编排」（定装配顺序、拼各切片），而工具端口的
-   * 装配是一次**参数转发 + 条件装饰**——`defaultTools` 十余个入参，末尾还有一层由
-   * `selfVerify` 决定的「写后跑受限测试并回灌」装饰。留在字面量中间会把 `build` 的体量推向
-   * 门禁上限（`scripts/check.mjs` 的函数体红线），也让「工具集从哪来」这件事淹没在配置字段里。
-   *
-   * @param partial 未解析的运行配置（读 `tools` / `extraTools` / `workers` / `deferredTools` / `selfVerify`）。
-   * @param seed 子代端口种子（工具装配所需的一切端口，含媒体抽帧栈）。
-   * @param ports 基础设施端口切片（计划 / 发现 / 检索等）。
-   * @param longTermMemory 长期记忆端口（`remember` / `recall` 仅在其存在时注册）。
-   * @param costBudget 成本预算（`budget_status` 仅在其存在时注册）。
-   * @param lsp LSP 端口（导航 / 诊断工具仅在其存在时注册）。
-   * @param identity 密码学身份端口（`agent_identity` 仅在其存在时注册）。
-   * @returns 工具端口；调用方显式传入 `tools` 时原样返回，否则走内置注册表（可能已叠加装饰器）。
-   */
-  private static resolveTools(
-    partial: OmniHarnessConfig,
-    seed: SubagentPortSeed,
-    ports: CorePorts,
-    longTermMemory: LongTermMemoryPort,
-    scratchpad: ScratchpadPort,
-    costBudget: CostBudget | undefined,
-    lsp: LspPort | undefined,
-    identity: AgentIdentityPort | undefined,
-    capabilityStack: CapabilityStack | undefined,
-  ): {
-    readonly tools: ToolPort;
-    readonly registry: RegistryToolPort | undefined;
-    readonly pluginStack: PluginStackHandle | undefined;
-  } {
-    // 决策引擎配置校验必须先于**一切**早退分支（2026-11-07 审计 P1-43）：
-    // 宿主自备 tools 时旧实现直接 return，`decisionEngine.mode=enforce` 静默退化成
-    // fail-open 且零告警。配置自相矛盾应当在装配期报错，而不是悄悄不生效。
-    ConfigFactory.assertDecisionEngineWired(partial);
-    if (partial.tools !== undefined) {
-      // 宿主自备工具端口时不装配插件切片：插件工具的注册落点必须是内核裸注册表，
-      // 宿主托管端口上的插件装载由宿主自行组合（PluginStackAssembler 仍可直接调用）。
-      //
-      // 2026-11-07 审计 P1-46：capability_metadata 仍要有模型入口——用一个只读装饰器把
-      // 「宿主清单 + 元数据工具」合成同一端口（宿主已注册同名工具则以宿主为准）。
-      const metadataTool =
-        capabilityStack === undefined ? undefined : new CapabilityMetadataTool(() => capabilityStack);
-      return {
-        tools:
-          metadataTool === undefined
-            ? partial.tools
-            : new CapabilityMetadataToolPort(partial.tools, metadataTool),
-        registry: undefined,
-        pluginStack: undefined,
-      };
-    }
-    // Wave D 尾巴（ADR-0011）：协议启用时追加只读元数据工具；**未启用即不注册**——
-    // 「工具存在但调了报未启用」不如「工具根本不在清单里」诚实（模型看不到就不会去调它）。
-    // 注意 `extraTools` 的既有契约是 `{ definition, handler }`（定制插口），不是工具类实例——
-    // 这里做一次薄适配，执行逻辑仍只有 `CapabilityMetadataTool.handle` 一处。
-    const metadataTool =
-      capabilityStack === undefined ? undefined : new CapabilityMetadataTool(() => capabilityStack);
-    const extraTools =
-      metadataTool === undefined
-        ? partial.extraTools
-        : [
-            ...(partial.extraTools ?? []),
-            {
-              definition: metadataTool.definition,
-              handler: (call: ToolCall, context: ToolContext): Promise<ToolResult> =>
-                metadataTool.handle(call, context),
-            },
-          ];
-    // 决策引擎：off/缺省零行为；shadow 仅观测、enforce 回灌 noul 预判（质量信号，全程 fail-open）。
-    // 实现由调用方经 `decisionEnginePort` 注入（内核不再内置厂商绑定实现，`adapters/laya` 已迁出）。
-    const decisionEngine = partial.decisionEnginePort;
-    const decisionMode = partial.decisionEngine?.mode;
-    const verdictMode =
-      decisionEngine !== undefined && (decisionMode === 'enforce' || decisionMode === 'shadow')
-        ? decisionMode
-        : undefined;
-    // trace 埋点（§34.7 ①）：引擎生效且未显式关 trace 时落盘配对样本供离线 RLCD 校准（fail-open 由适配器内部吞掉写入异常）。
-    const verdictTrace =
-      verdictMode !== undefined && (partial.decisionEngine?.trace ?? true)
-        ? new FileDecisionTraceAdapter(partial.workspaceRoot)
-        : undefined;
-    const wired = ConfigToolRegistry.defaultTools(
-      seed,
-      extraTools,
-      partial.workers,
-      {
-        todo: ports.todo,
-        plan: ports.plan,
-        userResponder: ports.userResponder,
-        planMode: ports.planMode,
-        scratchpad,
-      },
-      ports.discovery,
-      ports.retrieval,
-      partial.deferredTools,
-      longTermMemory,
-      costBudget,
-      lsp,
-      identity,
-      ConfigFactory.resolveSelfVerify(partial),
-      decisionEngine,
-      verdictMode,
-      verdictTrace,
-    );
-    // M22 插件切片：挂在**裸注册表**上（注册-只读视图），未开启即 undefined。
-    const pluginStack =
-      wired.registry === undefined ? undefined : PluginStackAssembler.assemble(partial, wired.registry);
-    // M56 确定性读缓存：toolCache.enabled 才包装饰器（失效锚点 = 协调器写代次；
-    // 白名单默认读族，审批语义不变——缓存层在审批门之后的注册表出口）。
-    let tools: ToolPort = wired.port;
-    if (partial.toolCache?.enabled === true && typeof partial.workspaceRoot === 'string') {
-      tools = new CachedToolPort(
-        wired.port,
-        () => WorkspaceFileCoordinator.of(partial.workspaceRoot as string).generation,
-        {
-          ...(partial.toolCache.maxEntries !== undefined
-            ? { maxEntries: partial.toolCache.maxEntries }
-            : {}),
-        },
-      );
-    }
-    return { tools, registry: wired.registry, pluginStack };
-  }
-
-  /**
-   * 解析自验证回环策略（P3）。
-   *
-   * 仅当 `config.selfVerify.enabled === true` 时进一步解析命令：
-   * **显式 `selfVerify.command` 直接生效**（不再被「有测试症状」闸门挡住——原实现把显式命令
-   * 也一并拦下，属声明未接线）；缺省时由 `SelfVerifyCommandDetector` 从仓库证据推断
-   * （npm / pytest / cargo / go / maven / gradle / rspec / dotnet / make）。两者皆无则
-   * 返回 `undefined`（不包装装饰器，零行为变更）。
-   *
-   * @param partial 未解析的运行配置。
-   * @returns 自验证策略；未启用、或既无显式命令又探测不到测试症状时为 `undefined`。
-   */
-  private static resolveSelfVerify(partial: OmniHarnessConfig): SelfVerifyPolicy | undefined {
-    const cfg = partial.selfVerify;
-    if (cfg === undefined || cfg.enabled !== true || typeof partial.workspaceRoot !== 'string') {
-      return undefined;
-    }
-    return SelfVerifyPolicy.forWorkspace(partial.workspaceRoot, {
-      ...(cfg.command !== undefined ? { command: cfg.command } : {}),
-      ...(cfg.cooldownMs !== undefined ? { cooldownMs: cfg.cooldownMs } : {}),
-      ...(cfg.maxRunsPerSession !== undefined ? { maxRunsPerSession: cfg.maxRunsPerSession } : {}),
-      ...(cfg.timeoutMs !== undefined ? { timeoutMs: cfg.timeoutMs } : {}),
-      ...(cfg.maxOutputBytes !== undefined ? { maxOutputBytes: cfg.maxOutputBytes } : {}),
-      ...(cfg.maxDigestLines !== undefined ? { maxDigestLines: cfg.maxDigestLines } : {}),
-    });
-  }
-
-  /**
    * 构建附件内存外置器（仅 JSONL 文件型存储；sqlite 的 location 是库文件，不能拼目录）。
    * @param partial 未解析的运行配置。
    * @returns 外置器；非 JSONL 存储或没有 location 时为 undefined。
@@ -602,72 +308,6 @@ export class ConfigFactory {
       return undefined;
     }
     return new SessionAttachmentSpiller(partial.storage.location);
-  }
-
-  /**
-   * buildCostBudget — module-level helper moved into ConfigFactory.
-   * @param {OmniHarnessConfig} partial - partial
-   * @returns {CostBudget | undefined} - result
-   */
-  private static buildCostBudget(partial: OmniHarnessConfig): CostBudget | undefined {
-    if (partial.costBudgetUsd === undefined || partial.costBudgetUsd <= 0) {
-      return undefined;
-    }
-    // P5：此前第 4 参（onExceed）恒传 `undefined` ⇒ 越硬预算时只置标记、**无任何上报**，
-    // 是个「接线预留但从未接通」的死旋钮。此处接通：硬熔断记 error、软阈值记 warn，
-    // 均可被日志管道 / 事件桥观测；降级决策另经 `BudgetSnapshot.degradeSuggested` 暴露。
-    return new CostBudget(
-      partial.costBudgetUsd,
-      RoutePricing.mergeRoutePricing(partial.routePricing),
-      DEFAULT_FALLBACK_PRICE,
-      (snapshot) => {
-        log.error('budget.exceeded', {
-          limitUsd: snapshot.limitUsd,
-          spentUsd: Number(snapshot.spentUsd.toFixed(6)),
-        });
-      },
-      partial.costBudgetOnExceed !== 'warn',
-      partial.costBudgetSoftRatio ?? DEFAULT_SOFT_RATIO,
-      (snapshot) => {
-        log.warn('budget.softExceeded', {
-          limitUsd: snapshot.limitUsd,
-          softLimitUsd: Number(snapshot.softLimitUsd.toFixed(6)),
-          spentUsd: Number(snapshot.spentUsd.toFixed(6)),
-        });
-      },
-    );
-  }
-
-  /**
-   * 构造独立审查模型（VER-06，2026-10-21）。
-   *
-   * `OMNI_REVIEW_MODEL` 是**运维开关**（不进用户配置 schema，避免与既有配置面冲突）：
-   *  - 未设置 ⇒ undefined，Runtime 复用主模型；
-   *  - 设置了且命中 `modelRouter.entries` ⇒ 按该 entry 的 adapter 单独构造；
-   *  - 设置了但未命中 ⇒ 记 warn 并回退主模型（不阻断启动，但排障可见）。
-   * @param partial 未解析配置。
-   * @returns 审查模型；未配置/未命中时为 undefined。
-   */
-  private static buildReviewerModel(partial: OmniHarnessConfig): ModelPort | undefined {
-    const requested = KernelEnv.raw(ENV.reviewModel)?.trim();
-    if (requested === undefined || requested === '') return undefined;
-    const entry = partial.modelRouter?.entries.find((candidate) => candidate.model === requested);
-    if (entry === undefined) {
-      log.warn('review.model.not_found', {
-        requested,
-        entries: partial.modelRouter?.entries.map((candidate) => candidate.model) ?? [],
-      });
-      return undefined;
-    }
-    try {
-      return configBuilder.buildRouterAdapter(entry);
-    } catch (error) {
-      log.warn('review.model.build_failed', {
-        requested,
-        error: ErrorMessage.of(error),
-      });
-      return undefined;
-    }
   }
 }
 

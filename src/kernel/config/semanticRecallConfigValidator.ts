@@ -7,17 +7,13 @@
  * 共用同一判定，杜绝「装配开、诊断报 off」的双口径。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync,readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { FileConfig } from './configFile.ts';
 import type { SemanticRecallConfig } from '../../contracts/ports/config/semanticRecallConfig.ts';
-import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-import { KernelEnv, ENV } from './kernelEnv.ts';
-
-/** 出厂缺省（defaults/kernel/semantic-recall.json 的形状）。 */
-interface FactoryDefaults {
-  readonly mode: 'off' | 'on';
-}
+import type { FileConfig } from './configFile.ts';
+import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
+import { ENV,KernelEnv } from './kernelEnv.ts';
+import type { FactoryDefaults } from "./semanticRecallConfigValidator/factoryDefaults.ts";
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY = (() => {

@@ -23,23 +23,26 @@
  * @maturity L1 — 结构同构（多读者/单写者 + 跨进程 fencing）；活性与互斥由判据覆盖，未形式化验证
  * @maturityEvidence tests/unit/workspaceFileCoordinator.test.ts
  */
-import { mkdir, readFile, stat } from 'node:fs/promises';
+import { mkdir,readFile,stat } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { AsyncFileLock } from '../../../util/concurrency/asyncFileLock.ts';
 import {
-  KeyedReadWriteLock,
-  type LockRelease,
+KeyedReadWriteLock,
+type LockRelease,
 } from '../../../util/concurrency/keyedReadWriteLock.ts';
 import { LockError } from '../../../util/concurrency/lockError.ts';
 import { FileErrorCode } from '../../../util/fileErrorCode.ts';
 import { log } from '../../../util/logger.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
-import { FileReadLeaseHandle, type FileReadLease } from './fileReadLeaseHandle.ts';
-import { FileWriteLeaseHandle, type FileWriteLease } from './fileWriteLeaseHandle.ts';
+import { FileReadLeaseHandle,type FileReadLease } from './fileReadLeaseHandle.ts';
+import { FileWriteLeaseHandle,type FileWriteLease } from './fileWriteLeaseHandle.ts';
+import type { WorkspaceFileCoordinatorStats } from "./workspaceFileCoordinator/workspaceFileCoordinatorStats.ts";
 import { WorkspaceFilePath } from './workspaceFilePath.ts';
 
 export type { FileReadLease } from './fileReadLeaseHandle.ts';
 export type { FileWriteLease } from './fileWriteLeaseHandle.ts';
+export type { WorkspaceFileCoordinatorOptions } from "./workspaceFileCoordinator/workspaceFileCoordinatorOptions.ts";
+export type { WorkspaceFileCoordinatorStats } from "./workspaceFileCoordinator/workspaceFileCoordinatorStats.ts";
 
 /** 默认最大读入字节（64 MiB，与 `ReadFileTool` 口径一致）。 */
 const DEFAULT_MAX_READ_BYTES = 64 * 1024 * 1024;
@@ -56,41 +59,9 @@ const DEFAULT_PROCESS_WAIT_MS = 2_000;
 /** 默认跨进程租约（毫秒）。 */
 const DEFAULT_LEASE_MS = 30_000;
 
-/** 观测快照。 */
-export interface WorkspaceFileCoordinatorStats {
-  /** 进程内锁计数。 */
-  readonly locks: ReturnType<KeyedReadWriteLock['stats']>;
-  /** 正在单飞的读请求数。 */
-  readonly inflightReads: number;
-  /** 累计写临界区数。 */
-  readonly writes: number;
-  /** 累计写等待次数（拿到锁之前发生过等待）。 */
-  readonly waits: number;
-}
+import type { WorkspaceFileCoordinatorOptions } from "./workspaceFileCoordinator/workspaceFileCoordinatorOptions.ts";
 
-/** 构造选项。 */
-export interface WorkspaceFileCoordinatorOptions {
-  /** 进程内写锁等待（毫秒）。 */
-  readonly writeWaitMs?: number | undefined;
-  /** 进程内读锁等待（毫秒）。 */
-  readonly readWaitMs?: number | undefined;
-  /** 跨进程锁等待（毫秒）。 */
-  readonly processWaitMs?: number | undefined;
-  /** 跨进程租约（毫秒）。 */
-  readonly leaseMs?: number | undefined;
-}
-
-/** 生效的等待/租约参数（合并成一个字段，避免类成员膨胀）。 */
-interface CoordinatorLimits {
-  /** 进程内写锁等待（毫秒）。 */
-  readonly writeWaitMs: number;
-  /** 进程内读锁等待（毫秒）。 */
-  readonly readWaitMs: number;
-  /** 跨进程锁等待（毫秒）。 */
-  readonly processWaitMs: number;
-  /** 跨进程租约（毫秒）。 */
-  readonly leaseMs: number;
-}
+import type { CoordinatorLimits } from "./workspaceFileCoordinator/coordinatorLimits.ts";
 
 /** 工作区文件访问协调器（每个工作区根一个实例，同进程内共享）。 */
 export class WorkspaceFileCoordinator {

@@ -14,6 +14,7 @@
  * “哪些字段属于哪个域”变成可机检的数据。
  */
 import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig.ts';
+import type { ConfigSection } from "./configSections/configSection.ts";
 
 /** 分区 → 字段白名单（顺序即视图键序）。 */
 export const CONFIG_SECTION_KEYS = {
@@ -82,17 +83,13 @@ export const CONFIG_SECTION_KEYS = {
     'mediaStack',
   ],
 } as const satisfies Record<string, readonly (keyof ResolvedConfig)[]>;
+export type { ConfigSection } from "./configSections/configSection.ts";
+export type { ConfigSectionView } from "./configSections/configSectionView.ts";
+export type { ConfigView } from "./configSections/configView.ts";
 
-/** 分区名。 */
-export type ConfigSection = keyof typeof CONFIG_SECTION_KEYS;
+import type { ConfigSectionView } from "./configSections/configSectionView.ts";
 
-/** 某分区的只读视图类型。 */
-export type ConfigSectionView<K extends ConfigSection> = Readonly<
-  Pick<ResolvedConfig, (typeof CONFIG_SECTION_KEYS)[K][number]>
->;
-
-/** 全量分区视图（7 个只读分区；构造一次可复用）。 */
-export type ConfigView = { readonly [K in ConfigSection]: ConfigSectionView<K> };
+import type { ConfigView } from "./configSections/configView.ts";
 
 /** 配置分区视图工厂（纯静态，无状态）。 */
 export class ConfigSections {

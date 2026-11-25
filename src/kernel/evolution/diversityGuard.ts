@@ -12,26 +12,11 @@
  * @maturityEvidence tests/unit/diversityGuard.test.ts
  */
 import type { Skill } from '../skill/skill.ts';
+import type { DiversityGuardOptions } from "./diversityGuard/diversityGuardOptions.ts";
+export type { DiversityGuardOptions } from "./diversityGuard/diversityGuardOptions.ts";
+export type { DiversityVerdict } from "./diversityGuard/diversityVerdict.ts";
 
-/** 多样性守卫选项。 */
-export interface DiversityGuardOptions {
-  /** 同指纹最大副本数（默认 2：允许一主一备，第三份起拒）。 */
-  readonly maxDuplicates?: number;
-  /** 塌缩告警阈值：准入后去重率（distinct / admitted）低于此值即告警。默认 0.5（恰为配额 2 的构造下界——告警只在调用方传入更紧阈值时有意义，如 0.8）。 */
-  readonly minDistinctRatio?: number;
-}
-
-/** 准入结果。 */
-export interface DiversityVerdict<T> {
-  /** 准入的候选（按输入顺序，同指纹保留首份直到配额用尽）。 */
-  readonly admitted: readonly T[];
-  /** 被拒的候选（Echo 副本超配额）。 */
-  readonly rejected: readonly T[];
-  /** 准入后种群的去重率。 */
-  readonly distinctRatio: number;
-  /** 是否触发塌缩告警（distinctRatio < minDistinctRatio；默认下限=构造下界，须收紧阈值才可触发）。 */
-  readonly collapsed: boolean;
-}
+import type { DiversityVerdict } from "./diversityGuard/diversityVerdict.ts";
 
 /**
  * 多样性守卫：对候选种群做 Echo 副本配额准入。

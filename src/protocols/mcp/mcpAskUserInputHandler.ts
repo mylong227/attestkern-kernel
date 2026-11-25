@@ -9,37 +9,23 @@
  * legacy 客户端（无每请求 `_meta`）保持旧行为（`allow`，由 `AskUserTool` 走 UserResponder）：
  * 新协议能力不破坏旧 stdio 路径。
  */
+import type {
+McpInputRequiredContext,
+McpInputRequiredDecision,
+McpInputRequiredPort,
+} from '../../contracts/ports/mcp/mcpInputRequiredPort.ts';
+import type {
+McpInputRequestSpec,
+McpInputRequests,
+McpInputResponses,
+} from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import type {
-  McpInputRequestSpec,
-  McpInputRequests,
-  McpInputResponses,
-} from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import type {
-  McpInputRequiredContext,
-  McpInputRequiredDecision,
-  McpInputRequiredPort,
-} from '../../contracts/ports/mcp/mcpInputRequiredPort.ts';
+import type { AskQuestionSpec } from "./mcpAskUserInputHandler/askQuestionSpec.ts";
 import { McpElicitation } from './mcpElicitation.ts';
 
-/** 一条问题（从工具参数规整而来）。 */
-interface AskQuestionSpec {
-  /** 稳定 id（重复 id 会被去重为 `id#index`）。 */
-  readonly id: string;
-  /** 问题正文。 */
-  readonly question: string;
-  /** 可选短标题。 */
-  readonly header?: string | undefined;
-  /** 可选项标签。 */
-  readonly options?: readonly string[] | undefined;
-}
-
-/** `ask_user` MRTR handler 选项。 */
-export interface McpAskUserInputHandlerOptions {
-  /** 作用工具名（缺省 `ask_user`）。 */
-  readonly toolName?: string | undefined;
-}
+import type { McpAskUserInputHandlerOptions } from "./mcpAskUserInputHandler/mcpAskUserInputHandlerOptions.ts";
+export type { McpAskUserInputHandlerOptions } from "./mcpAskUserInputHandler/mcpAskUserInputHandlerOptions.ts";
 
 /**
  * `ask_user` → `elicitation/create` 的 live handler。

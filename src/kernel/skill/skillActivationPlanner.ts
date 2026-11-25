@@ -9,36 +9,16 @@
  *
  * 纯逻辑、确定性排序（相关性 → 名称），可在 node:test 直接跑。
  */
-import type { Skill } from './skill.ts';
 import { BudgetedKnapsack } from '../util/budgetedKnapsack.ts';
+import type { Skill } from './skill.ts';
+import type { SkillActivationCandidate } from "./skillActivationPlanner/skillActivationCandidate.ts";
+export type { SkillActivationCandidate } from "./skillActivationPlanner/skillActivationCandidate.ts";
+export type { SkillActivationPlan } from "./skillActivationPlanner/skillActivationPlan.ts";
+export type { SkillConflict } from "./skillActivationPlanner/skillConflict.ts";
 
-/** 规划输入。 */
-export interface SkillActivationCandidate {
-  readonly skill: Skill;
-  /** 已渲染的注入文本。 */
-  readonly rendered: string;
-  /** 上游相关性分（用于预算取舍与稳定排序）。 */
-  readonly relevance: number;
-}
+import type { SkillConflict } from "./skillActivationPlanner/skillConflict.ts";
 
-/** 冲突记录。 */
-export interface SkillConflict {
-  readonly a: string;
-  readonly b: string;
-  /** tag Jaccard 相似度（无 tag 为 0）。 */
-  readonly overlap: number;
-  /** 共享的独占资源（无则空数组）。 */
-  readonly resources: readonly string[];
-}
-
-/** 规划结果。 */
-export interface SkillActivationPlan {
-  readonly kept: readonly SkillActivationCandidate[];
-  readonly dropped: readonly SkillActivationCandidate[];
-  readonly conflicts: readonly SkillConflict[];
-  /** 去重/预算命中次数（观测用）。 */
-  readonly duplicates: number;
-}
+import type { SkillActivationPlan } from "./skillActivationPlanner/skillActivationPlan.ts";
 
 /** 默认总字符预算（约 3k token；5 条技能通常远低于此）。 */
 const DEFAULT_MAX_CHARS = 12_000;

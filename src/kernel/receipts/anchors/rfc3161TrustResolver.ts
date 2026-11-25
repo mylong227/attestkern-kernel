@@ -1,21 +1,15 @@
-import {
-  createHash,
-  createPublicKey,
-  verify as cryptoVerify,
-  X509Certificate,
-} from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
+import {
+createHash,
+createPublicKey,
+verify as cryptoVerify,
+X509Certificate,
+} from 'node:crypto';
 import { DerError } from './derError.ts';
 import type { Rfc3161SignatureAlgorithm } from './rfc3161Oids.ts';
+import type { TrustMaterial } from "./rfc3161TrustResolver/trustMaterial.ts";
 import type { Rfc3161TrustInput } from './rfc3161Verifier.ts';
-
-
-
-/** 信任输入解析结果。 */
-export interface TrustMaterial {
-  readonly key: KeyObject;
-  readonly fingerprint: string;
-}
+export type { TrustMaterial } from "./rfc3161TrustResolver/trustMaterial.ts";
 
 /**
  * RFC 3161 的**信任材料解析与签名验证**（从 Rfc3161Verifier 拆出）。
@@ -25,8 +19,6 @@ export interface TrustMaterial {
  */
 export class Rfc3161TrustResolver {
   private constructor() {}
-
-
 
   /**
    * 用信任输入解析出公钥与指纹。
@@ -55,8 +47,6 @@ export class Rfc3161TrustResolver {
     throw new DerError(`未知的 TSA 信任输入类型`);
   }
 
-
-
   /**
    * 公钥指纹：SPKI DER 的 SHA-256（冒号大写十六进制，形如 X.509 fingerprint）。
    * @param key 公钥。
@@ -72,8 +62,6 @@ export class Rfc3161TrustResolver {
     }
     return pairs.join(':');
   }
-
-
 
   /**
    * CMS 签名验证（node:crypto；异常一律视为验证失败）。
@@ -96,4 +84,3 @@ export class Rfc3161TrustResolver {
     }
   }
 }
-

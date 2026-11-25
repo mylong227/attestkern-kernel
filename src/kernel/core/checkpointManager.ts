@@ -1,57 +1,26 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { join, resolve, sep } from 'node:path';
-import { rm, stat } from 'node:fs/promises';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import { rm,stat } from 'node:fs/promises';
+import { join,resolve,sep } from 'node:path';
 import type { StoragePort } from '../../contracts/ports/memory/storage.ts';
-import type { WorkspaceSnapshotPort } from '../../contracts/ports/tool/workspaceSnapshot.ts';
 import {
-  type CheckpointMeta,
-  type CheckpointManagerPort,
+type CheckpointManagerPort,
+type CheckpointMeta,
 } from '../../contracts/ports/runtime/checkpointManager.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSessionRewindPort.ts';
-import { SnapshotFileIo } from './snapshotFileIo.ts';
-import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
+import type { WorkspaceSnapshotPort } from '../../contracts/ports/tool/workspaceSnapshot.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
-
-/** 检查点管理器选项。 */
-export interface CheckpointOptions {
-  /** 工作区快照端口（注入后检查点具备文件级回滚能力）。 */
-  readonly snapshotter?: WorkspaceSnapshotPort;
-  /** 工作区根（供文件快照定位）。 */
-  readonly workspaceRoot?: string;
-  /** 文件快照持久化目录（默认 `<workspaceRoot>/.omni-checkpoints`）。 */
-  readonly stateDir?: string;
-  /**
-   * 每会话保留的文件快照个数（缺省 {@link CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOTS}）。
-   *
-   * 只在注入 `snapshotter` 的显式检查点路径生效；纯事件检查点（自动检查点）不触发文件清理，
-   * 避免自动检查点把用户显式打的文件快照淘汰掉。
-   */
-  readonly maxFileSnapshots?: number;
-  /** 每会话文件快照总字节上限（缺省 {@link CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOT_BYTES}）。 */
-  readonly maxFileSnapshotBytes?: number;
-  /**
-   * 在跑会话的事件流回卷端口（缺省取进程级登记表 `LiveSessionRewindRegistry`）。
-   *
-   * 为什么必须有（2026-10-03 登记的 P1 缺陷）：回滚只写磁盘时，运行中会话的内存日志仍是全量，
-   * 下一步 write-behind 落盘会把回滚**原样覆盖**——用户看到「已回滚」而历史没变。回卷端口把
-   * 内存事实源与派生态（检索索引 / 事件持久化器）一并对齐。
-   */
-  readonly rewind?: LiveSessionRewindPort | undefined;
-}
+import type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
+import type { LiveEventSourceEntry } from "./checkpointManager/liveEventSourceEntry.ts";
+import { CheckpointRollbackJournal } from './checkpointRollbackJournal.ts';
+import { LiveSessionRewindRegistry } from './liveSessionRewindRegistry.ts';
+import { SnapshotFileIo } from './snapshotFileIo.ts';
+export type { CheckpointOptions } from "./checkpointManager/checkpointOptions.ts";
 
 /** 索引键前缀：用于在该 session 下登记全部检查点 meta（StoragePort 无 list，故自管索引）。 */
 const INDEX_PREFIX = 'checkpoint_index:';
 /** 检查点事件键前缀：以合成 sessionId 作为独立 key 落盘事件。 */
 const CK_PREFIX = 'checkpoint:';
-
-/** 进程级在跑事件源条目：`owner` 是登记它的管理器实例（身份一致反注册用）。 */
-interface LiveEventSourceEntry {
-  /** 返回该会话当前内存事件流的读取器。 */
-  readonly source: () => readonly SessionEvent[];
-  /** 登记方（CheckpointManager 实例）。 */
-  readonly owner: object;
-}
 
 /**
  * 标签/会话 id 白名单（**fail-closed**）：只允许字母数字与 `_`/`-`，长度 1–64。
@@ -380,12 +349,10 @@ export class CheckpointManager implements CheckpointManagerPort {
           `实际载得 ${String(events.length)} 条，拒绝用残缺快照覆盖主会话）`,
       );
     }
-    // 文件恢复放在事件写回**之前**（R11 收口）：restore 失败时事件流保持原样，不会出现
-    // 「对话已回滚、文件没恢复」的半回滚。反之（save 成功、restore 失败）是最坏形态。
-    if (target.hasFileSnapshot && this.snapshotter !== undefined) {
-      await this.restoreFiles(sessionId, target.label);
-    }
-    await this.storage.save(sessionId, events);
+    const files = target.hasFileSnapshot && this.snapshotter !== undefined
+      ? await SnapshotFileIo.readSnapshotFile(this.fileSnapshotPath(sessionId, target.label))
+      : undefined;
+    await this.rollbackJournal(sessionId).apply(sessionId, events, files);
     // 内存侧对齐（2026-10-03 修 P1）：**必须**在磁盘写回之后紧接执行，否则运行中会话的
     // write-behind 会把刚写好的回滚覆盖回全量（旧行为：用户看到「已回滚」而历史没变）。
     // 未命中在跑会话（false）是合法形态——离线/服务端回滚本就没有内存态要同步，不视为失败。
@@ -400,12 +367,16 @@ export class CheckpointManager implements CheckpointManagerPort {
    
    * @returns 无返回值。
    */
-  private async restoreFiles(sessionId: string, label: string): Promise<void> {
-    const path = this.fileSnapshotPath(sessionId, label);
-    const snapshot = await SnapshotFileIo.readSnapshotFile(path);
-    await this.snapshotter!.restore(this.workspaceRoot ?? snapshot.root, snapshot);
+  public async recover(sessionId: string): Promise<void> {
+    CheckpointManager.assertSafeCheckpointId(sessionId, 'sessionId');
+    await this.rollbackJournal(sessionId).recover(sessionId);
   }
 
+  private rollbackJournal(sessionId: string): CheckpointRollbackJournal {
+    return new CheckpointRollbackJournal(
+      this.fileSnapshotPath(sessionId, 'rollback-recovery'), this.storage, this.snapshotter, this.workspaceRoot,
+    );
+  }
 
   /**
    * 读取索引（无则返回空数组）。

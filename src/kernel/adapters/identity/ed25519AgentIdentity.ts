@@ -6,20 +6,21 @@
  * 公钥以 ssh-ed25519 字符串编码（与参考 `encode_ssh_ed25519_public_key` 同构）。
  */
 import {
-  createPrivateKey,
-  createPublicKey,
-  generateKeyPairSync,
-  randomBytes,
-  sign as cryptoSign,
-  verify as cryptoVerify,
-  type KeyObject,
+createPrivateKey,
+createPublicKey,
+sign as cryptoSign,
+verify as cryptoVerify,
+generateKeyPairSync,
+randomBytes,
+type KeyObject,
 } from 'node:crypto';
 import type {
-  AgentAssertionVerifyOptions,
-  AgentIdentityClaims,
-  AgentIdentityConfig,
-  AgentIdentityPort,
+AgentAssertionVerifyOptions,
+AgentIdentityClaims,
+AgentIdentityConfig,
+AgentIdentityPort,
 } from '../../../contracts/ports/runtime/agentIdentity.ts';
+import type { AgentAssertionEnvelope } from "./ed25519AgentIdentity/agentAssertionEnvelope.ts";
 
 /** 密钥派生上下文（参考 Rust `AGENT_IDENTITY_KEY_DERIVATION_CONTEXT`）。 */
 const KEY_DERIVATION_CONTEXT = 'omniharness-agent-identity-ed25519-v1';
@@ -29,14 +30,6 @@ const ED25519_PUBLIC_BYTES = 32;
 
 /** 断言新鲜度缺省窗（±5 分钟；`maxAgeMs: 0` 显式关闭）。 */
 const AgentAssertionDefaultMaxAgeMs = 5 * 60 * 1000;
-
-/** 断言信封结构（base64url 序列化）。 */
-interface AgentAssertionEnvelope {
-  agent_runtime_id: string;
-  task_id: string;
-  timestamp: string;
-  signature: string;
-}
 
 /**
  * @beta

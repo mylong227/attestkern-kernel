@@ -1,35 +1,35 @@
-import { ConsoleEventPort } from '../adapters/event/consoleEventPort.ts';
-import { TraceExporterAssembly } from '../observability/traceExporterAssembly.ts';
-import { PolicySandbox } from '../adapters/sandbox/policySandbox.ts';
-import { LinuxLandlockSandbox } from '../adapters/sandbox/linuxLandlockSandbox.ts';
-import { WindowsNativeSandbox } from '../adapters/sandbox/windowsNativeSandbox.ts';
-import { MacOsSeatbeltSandbox } from '../adapters/sandbox/macosSeatbeltSandbox.ts';
-import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
-import { ConfigError } from './configError.ts';
-import { log } from '../util/logger.ts';
 import { DenyEscalation } from '../adapters/escalation/denyEscalation.ts';
-import { FAIL_CLOSED_ELEVATED_SANDBOX } from '../core/toolGate.ts';
-import { Bm25MemoryIndex } from '../adapters/retrieval/bm25MemoryIndex.ts';
-import { MemoryTodo } from '../adapters/todo/memoryTodo.ts';
+import { ConsoleEventPort } from '../adapters/event/consoleEventPort.ts';
 import { MemoryPlan } from '../adapters/plan/memoryPlan.ts';
+import { Bm25MemoryIndex } from '../adapters/retrieval/bm25MemoryIndex.ts';
+import { LinuxLandlockSandbox } from '../adapters/sandbox/linuxLandlockSandbox.ts';
+import { MacOsSeatbeltSandbox } from '../adapters/sandbox/macosSeatbeltSandbox.ts';
+import { PolicySandbox } from '../adapters/sandbox/policySandbox.ts';
+import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
+import { WindowsNativeSandbox } from '../adapters/sandbox/windowsNativeSandbox.ts';
+import { MemoryTodo } from '../adapters/todo/memoryTodo.ts';
 import { ToolResultSpiller } from '../context/toolResultSpiller.ts';
+import { FAIL_CLOSED_ELEVATED_SANDBOX } from '../core/toolGate.ts';
 import { TurnDiffTracker } from '../core/turnDiffTracker.ts';
+import { TraceExporterAssembly } from '../observability/traceExporterAssembly.ts';
 import { ToolDiscovery } from '../search/toolDiscovery.ts';
+import { log } from '../util/logger.ts';
+import { ConfigError } from './configError.ts';
 
-import { configBuilder } from './configBuilder.ts';
-import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
-import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
-import type { CorePorts } from '../../contracts/ports/config/corePorts.ts';
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
-import type { CalibratedAutonomyPort } from '../../contracts/ports/security/calibrationFeed.ts';
-import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { CalibratedApprovalPort } from '../core/loop/stepCalibratedApproval.ts';
 import { AutonomyCalibrator } from '../security/autonomyCalibrator.ts';
-import { KernelEnv, ENV } from './kernelEnv.ts';
+import { CalibratedAutonomyConfigValidator } from './calibratedAutonomyConfigValidator.ts';
+import { configBuilder } from './configBuilder.ts';
+import type { CorePortsAssembly } from "./corePortsAssembler/corePortsAssembly.ts";
+import { ENV,KernelEnv } from './kernelEnv.ts';
 
 /** 原 `CorePorts` 声明已搬入 `ports/config/corePorts.ts`（G25 收尾，契约归 ports）；此处桶再导出保持公共 API 面不变。 */
 export type { CorePorts } from '../../contracts/ports/config/corePorts.ts';
+export type { CorePortsAssembly } from "./corePortsAssembler/corePortsAssembly.ts";
 
 /**
  * CorePortsAssembler —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -209,11 +209,3 @@ const SPILL_PREVIEW_BYTES_CEILING = 24_000;
 /** `read_file` 专用外溢参数：正文是模型要改的代码，阈值比 shell/grep 宽。 */
 const DEFAULT_READ_FILE_MAX_INLINE_BYTES = 48 * 1024;
 const DEFAULT_READ_FILE_PREVIEW_BYTES = 8 * 1024;
-
-/** 基础设施端口的装配结果：切片 + 燧专用内部件。 */
-export interface CorePortsAssembly {
-  /** 并入 `ResolvedConfig` 的端口切片。 */
-  readonly ports: CorePorts;
-  /** 校准放行端口（M45 观测 + M47 证据；`calibratedAutonomy.enabled` 时装配；缺省 off）。 */
-  readonly calibratedApproval: CalibratedAutonomyPort | undefined;
-}

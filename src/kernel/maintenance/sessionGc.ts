@@ -32,59 +32,18 @@
  * Windows 下 serve 正持有的会话文件删除会 EBUSY/EPERM——**逐组 try/catch 进 skipped**，
  * 绝不让 GC 让 serve 起不来；被锁的组下一次 GC 再试。dry-run 全程不删，报告里给"将会删除"清单。
  */
-import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync,readdirSync,readFileSync,rmSync,statSync } from 'node:fs';
 import { join } from 'node:path';
-import { SessionStorageLocation } from './sessionStorageLocation.ts';
-import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
+import type { SessionGcOptions } from "./sessionGc/sessionGcOptions.ts";
+import { SessionStorageLocation } from './sessionStorageLocation.ts';
+export type { SessionGcOptions } from "./sessionGc/sessionGcOptions.ts";
+export type { SessionGcReport } from "./sessionGc/sessionGcReport.ts";
 
-/** GC 选项。 */
-export interface SessionGcOptions {
-  /** 会话主目录（缺省 `SessionStorageLocation.defaultDir()`）。 */
-  readonly sessionsDir?: string | undefined;
-  /** 绝不删除的最新会话组数（缺省 50）。 */
-  readonly keepNewest?: number | undefined;
-  /** 年龄阈值（毫秒；缺省 90 天）。 */
-  readonly maxAgeMs?: number | undefined;
-  /** main+archive 总字节上限（缺省 4 GiB）。 */
-  readonly maxBytes?: number | undefined;
-  /** 只报告不删除。 */
-  readonly dryRun?: boolean | undefined;
-  /** 受控时钟（测试）。 */
-  readonly now?: number | undefined;
-}
+import type { SessionGcReport } from "./sessionGc/sessionGcReport.ts";
 
-/** GC 报告。 */
-export interface SessionGcReport {
-  /** 扫描到的会话组数（main + archive）。 */
-  readonly groupsScanned: number;
-  /** 删除前总字节。 */
-  readonly totalBytes: number;
-  /** 已删/将删（dry-run）的会话组文件。 */
-  readonly deletedGroups: readonly string[];
-  /** 已删/将删（dry-run）的孤儿附件。 */
-  readonly deletedAttachments: readonly string[];
-  /** 实际释放字节（dry-run 时为"将会释放"）。 */
-  readonly freedBytes: number;
-  /** 删除失败（被锁/无权限）的条目。 */
-  readonly skipped: readonly string[];
-  /** 是否 dry-run。 */
-  readonly dryRun: boolean;
-}
-
-/** 一个会话组：同一会话的 `.jsonl` 及其 sidecar（`.summary.json` 等）。 */
-interface SessionGroup {
-  /** 会话文件基名（如 `sess_xxx.jsonl`）。 */
-  readonly base: string;
-  /** 所在目录（main 或 archive）。 */
-  readonly dir: string;
-  /** 组内全部文件路径。 */
-  readonly files: readonly string[];
-  /** 组内最大 mtime（毫秒）。 */
-  readonly mtimeMs: number;
-  /** 组总字节。 */
-  readonly bytes: number;
-}
+import type { SessionGroup } from "./sessionGc/sessionGroup.ts";
 
 /** 会话存档 GC（纯逻辑 + 受限 IO；serve 启动 / 周期维护 / `gc` 命令共用）。 */
 export class SessionGc {

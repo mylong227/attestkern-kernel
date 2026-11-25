@@ -13,105 +13,35 @@
  *    启动中途失败也要把已 spawn 的子进程收掉。
  * 3. **不能污染宿主**：用户数据目录是本进程独占的临时目录，用完删除。
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync,rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ChromeLocator } from './chromeLocator.ts';
-import type { ChromeLocatorOptions, ChromeLookup } from './chromeLocator.ts';
-import { ChromeProcess } from './chromeProcess.ts';
-import type { ChromeLaunchResult, ChromeProcessOptions } from './chromeProcess.ts';
-import { CdpClient } from './cdpClient.ts';
+import type {
+BrowserActionPort,
+BrowserActionRequest,
+BrowserActionResult,
+} from '../../../contracts/ports/tool/browserAction.ts';
 import { ImageProbe } from '../../util/imageProbe.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
-import type {
-  BrowserActionPort,
-  BrowserActionRequest,
-  BrowserActionResult,
-} from '../../../contracts/ports/tool/browserAction.ts';
-import { BrowserObservations } from './browserObservations.ts';
-import { CdpBrowserActions } from './cdpBrowserActions.ts';
 import { BrowserNavigationGuard } from './browserNavigationGuard.ts';
+import { BrowserObservations } from './browserObservations.ts';
 import { BrowserRequestGuard } from './browserRequestGuard.ts';
-import type { SsrfOptions } from '../../../contracts/ports/security/ssrfOptions.ts';
+import type { ChromeProcessLike } from "./browserSession/chromeProcessLike.ts";
+import { CdpBrowserActions } from './cdpBrowserActions.ts';
+import { CdpClient } from './cdpClient.ts';
+import { ChromeLocator } from './chromeLocator.ts';
+import type { ChromeProcessOptions } from './chromeProcess.ts';
+import { ChromeProcess } from './chromeProcess.ts';
+export type { BrowserSessionOptions } from "./browserSession/browserSessionOptions.ts";
+export type { ChromeProcessLike } from "./browserSession/chromeProcessLike.ts";
+export type { ScreenshotRequest } from "./browserSession/screenshotRequest.ts";
+export type { ScreenshotResult } from "./browserSession/screenshotResult.ts";
 
-/**
- * 浏览器进程最小面：`ChromeProcess` 结构化满足；测试可注入假实现（不真起浏览器）。
- */
-export interface ChromeProcessLike {
-  /**
-   * 启动浏览器并等待 DevTools 端点就绪。
-   *
-   * @returns 端点信息。
-   */
-  launch(): Promise<ChromeLaunchResult>;
+import type { ScreenshotRequest } from "./browserSession/screenshotRequest.ts";
 
-  /**
-   * 结束浏览器进程（幂等）。
-   *
-   * @returns 无返回值。
-   */
-  kill(): void;
-}
+import type { ScreenshotResult } from "./browserSession/screenshotResult.ts";
 
-/** 截图请求（参数已由工具层校验/夹紧）。 */
-export interface ScreenshotRequest {
-  /** 目标地址（http / https / data）。 */
-  readonly url: string;
-  /** 视口宽（像素）。 */
-  readonly width: number;
-  /** 视口高（像素）。 */
-  readonly height: number;
-  /** 是否截取整个可滚动区域（否则只截视口）。 */
-  readonly fullPage: boolean;
-  /** 页面加载完成后的额外等待毫秒数（给动画/异步渲染留时间）。 */
-  readonly waitMs: number;
-}
-
-/** 截图结果。 */
-export interface ScreenshotResult {
-  /** PNG 字节。 */
-  readonly png: Buffer;
-  /** 实际宽度（从 PNG 头读出，保证「说的是真值」）。 */
-  readonly width: number;
-  /** 实际高度（从 PNG 头读出）。 */
-  readonly height: number;
-  /** 导航结束后的最终地址（可能因重定向而不同于请求地址）。 */
-  readonly finalUrl: string;
-  /** 页面标题（取不到为空串）。 */
-  readonly title: string;
-}
-
-/** 会话选项。 */
-export interface BrowserSessionOptions {
-  /** 显式指定的浏览器可执行文件（最高优先级）。 */
-  readonly chromePath?: string | undefined;
-  /** 用户数据目录（缺省自建临时目录，`close()` 时删除）。 */
-  readonly userDataDir?: string | undefined;
-  /** 单条 CDP 命令超时毫秒数。 */
-  readonly timeoutMs?: number | undefined;
-  /** 浏览器启动（等 DevTools 端点）超时毫秒数。 */
-  readonly launchTimeoutMs?: number | undefined;
-  /** 等待页面加载事件的超时毫秒数（默认 30s）。 */
-  readonly loadTimeoutMs?: number | undefined;
-  /** 浏览器定位选项（透传给定位函数）。 */
-  readonly locator?: ChromeLocatorOptions | undefined;
-  /**
-   * 浏览器定位函数（默认 {@link ChromeLocator.locate}）。
-   * 注入后即可在**不装浏览器**的机器上测「找不到浏览器」这条失败路径。
-   */
-  readonly locate?: ((options: ChromeLocatorOptions) => ChromeLookup) | undefined;
-  /** 浏览器进程工厂（默认 `new ChromeProcess(...)`）；测试可注入假实现（不真起浏览器）。 */
-  readonly createProcess?: ((options: ChromeProcessOptions) => ChromeProcessLike) | undefined;
-  /**
-   * CDP 连接函数（默认新建 {@link CdpClient} 并 `connect`）。
-   * 测试可注入**假 CDP 连接**，从而在不依赖真 Chrome 的前提下走通整条截图链路。
-   */
-  readonly connectCdp?: ((url: string) => Promise<CdpClient>) | undefined;
-  /**
-   * SSRF 策略（可选，2026-11-07 审计 P0）：每次导航前过 egress 守卫；缺省按 env + 内置默认档。
-   */
-  readonly ssrf?: SsrfOptions | undefined;
-}
+import type { BrowserSessionOptions } from "./browserSession/browserSessionOptions.ts";
 
 /**
  * 可复用的 headless Chromium 会话（CDP）。

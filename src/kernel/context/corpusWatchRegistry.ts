@@ -1,19 +1,9 @@
 import { createHash } from 'node:crypto';
-import { statSync, watch, type FSWatcher } from 'node:fs';
-import { join, sep } from 'node:path';
+import { statSync,watch,type FSWatcher } from 'node:fs';
+import { join,sep } from 'node:path';
 import { ContextEngine } from './contextEngine.ts';
-
-/** IO/变更观测计数。 */
-export interface CorpusWatchStats {
-  /** stat 快速复用次数。 */
-  readonly statReuses: number;
-  /** 全量内容哈希次数。 */
-  readonly fullHashes: number;
-  /** 只复核变更路径即判定未变、跳过全量哈希的次数。 */
-  readonly pathReuses: number;
-  /** watcher 不可用/出错的回落次数。 */
-  readonly watcherFallbacks: number;
-}
+import type { CorpusWatchStats } from "./corpusWatchRegistry/corpusWatchStats.ts";
+export type { CorpusWatchStats } from "./corpusWatchRegistry/corpusWatchStats.ts";
 
 /**
  * 语料缓存的 `fs.watch` / stat 预筛注册表（2026-10-23 从 `CorpusIndexCache` 拆出）。
@@ -58,7 +48,7 @@ export class CorpusWatchRegistry {
   public ensure(root: string): void {
     if (!this.enabled || this.watchDisabled || this.watchers.has(root)) return;
     try {
-      const watcher = watch(root, { recursive: true });
+      const watcher = watch(root, { recursive: true, persistent: false });
       const markDirty = (_event: string, filename: string | Buffer | null): void => {
         if (!CorpusWatchRegistry.watchRelevant(filename)) return;
         this.markChanged(root, filename);

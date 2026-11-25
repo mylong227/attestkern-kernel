@@ -9,14 +9,8 @@
  * `BrowserSession`（跨调用复用同一浏览器实例，跨会话并发会互踩标签页）。
  */
 import { TOOL_NAMES } from './toolNames.ts';
-
-/** 一条工具→资源域绑定。 */
-export interface ToolResourceDomainBinding {
-  /** 域名（跨会话互斥的键）。 */
-  readonly domain: string;
-  /** 锁模式：`write` = 互斥；`read` = 共享（多读者并行）。 */
-  readonly mode: 'read' | 'write';
-}
+import type { ToolResourceDomainBinding } from "./toolResourceDomains/toolResourceDomainBinding.ts";
+export type { ToolResourceDomainBinding } from "./toolResourceDomains/toolResourceDomainBinding.ts";
 
 /** 工具名 → 域绑定表（未登记的工具不持锁；纯数据——查询口在消费方 core）。 */
 export const TOOL_RESOURCE_DOMAINS: Readonly<Record<string, readonly ToolResourceDomainBinding[]>> =

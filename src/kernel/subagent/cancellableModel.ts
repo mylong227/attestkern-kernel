@@ -1,10 +1,11 @@
 import type {
-  ModelOutput,
-  ModelPort,
-  ModelRequest,
-  StreamCallbacks,
+ModelOutput,
+ModelPort,
+ModelRequest,
+StreamCallbacks,
 } from '../../contracts/ports/model/model.ts';
-import { CancelledError, type CancelReason } from '../core/loop/cancelledError.ts';
+import { CancelledError,type CancelReason } from '../core/loop/cancelledError.ts';
+import type { LinkedSignal } from "./cancellableModel/linkedSignal.ts";
 
 /**
  * CancellableModel —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -133,12 +134,4 @@ export class CancellableModel {
     }
     return 'user';
   }
-}
-
-/** 与父信号联动的一次性信号绑定（dispose 解绑监听，避免长会话上监听器堆积）。 */
-interface LinkedSignal {
-  /** 转发后的取消信号（父信号或「父∪子」的合并信号）。 */
-  readonly signal: AbortSignal;
-  /** 解绑监听（请求结束后调用，幂等）。 */
-  dispose(): void;
 }

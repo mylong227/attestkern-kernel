@@ -13,19 +13,16 @@
  * @maturity L1 — 多条目往返 / 缺清单可读拒 / 非法 JSON 可读拒 / 非 zip 与空包不假成功
  * @maturityEvidence tests/unit/bundleCodec.test.ts
  */
-import { ErrorMessage } from '../util/errorMessage.ts';
 import { readFileSync } from 'node:fs';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import type { BundleReadResult } from "./bundleCodec/bundleReadResult.ts";
 
 /** 本地文件头（zip local file header）签名。 */
 const LOCAL_HEADER_SIGNATURE = 0x04034b50;
 
 /** 包内清单文件名。 */
 export const BUNDLE_MANIFEST_ENTRY = 'bundle.json';
-
-/** 读取结论：成功给文件表，失败给可读原因。 */
-export type BundleReadResult =
-  | { readonly ok: true; readonly files: ReadonlyMap<string, string> }
-  | { readonly ok: false; readonly reason: string };
+export type { BundleReadResult } from "./bundleCodec/bundleReadResult.ts";
 
 /** `.ohb` 读取器（纯静态；无状态）。 */
 export class BundleCodec {
@@ -105,4 +102,3 @@ export class BundleCodec {
     }
   }
 }
-

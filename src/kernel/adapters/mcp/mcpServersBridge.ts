@@ -19,31 +19,17 @@
  * bridge?.close();
  * ```
  */
-import type { ToolContext } from '../../../contracts/ports/tool/tool.ts';
 import type { OmniHarnessRuntime } from '../../../contracts/ports/composition/omniHarnessRuntime.ts';
-import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
-import type { McpConnectorPort } from '../../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
-import { McpGateway, type McpBridgeResult } from '../../../protocols/mcp/mcpGateway.ts';
+import type { ToolContext } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
+import { McpGateway,type McpBridgeResult } from '../../../protocols/mcp/mcpGateway.ts';
+import type { McpServersBridgeOptions } from "./mcpServersBridge/mcpServersBridgeOptions.ts";
 import { SdkPreferredMcpConnector } from './sdkPreferredMcpConnector.ts';
+export type { McpServersBridgeOptions } from "./mcpServersBridge/mcpServersBridgeOptions.ts";
+export type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridgeReport.ts";
 
-/** 桥接选项。 */
-export interface McpServersBridgeOptions {
-  /** 连接器覆盖（测试注入假连接器；缺省 SDK 优先/手写回退连接器——支持远端 url + auth + v2 协商）。 */
-  readonly connector?: McpConnectorPort | undefined;
-  /** 每服务器连接/请求超时（毫秒）。 */
-  readonly timeoutMs?: number | undefined;
-  /** 允许的服务器白名单（fail-closed；缺省读环境变量/全允许）。 */
-  readonly allowedServers?: readonly string[] | undefined;
-  /** 工具上下文（缺省 `{sessionId:'mcp-servers', workspaceRoot: runtime.config.workspaceRoot}`）。 */
-  readonly context?: ToolContext | undefined;
-}
-
-/** 桥接结果（逐服务器 + 已注册的本地工具名）。 */
-export interface McpServersBridgeReport {
-  readonly servers: readonly McpBridgeResult[];
-  readonly tools: readonly string[];
-}
+import type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridgeReport.ts";
 
 /**
  * MCP 服务器桥句柄：`close()` 关闭全部连接并反注册工具。

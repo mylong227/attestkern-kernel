@@ -10,27 +10,12 @@
  * @maturity L1 — 接受概率公式为标准模拟退火 Metropolis 准则；「免费增益」依赖搜索空间，本模块只提供机制
  * @maturityEvidence tests/unit/annealedAcceptance.test.ts
  */
+import type { AnnealedAcceptanceOptions } from "./annealedAcceptance/annealedAcceptanceOptions.ts";
 import { Bootstrap } from './bootstrap.ts';
+export type { AcceptanceDecision } from "./annealedAcceptance/acceptanceDecision.ts";
+export type { AnnealedAcceptanceOptions } from "./annealedAcceptance/annealedAcceptanceOptions.ts";
 
-/** 退火接受选项。 */
-export interface AnnealedAcceptanceOptions {
-  /** 种子（默认 20260913；同种子恒同序列）。 */
-  readonly seed?: number;
-  /** 初始温度 T0（默认 1.0；温度越高越容易接受劣解）。 */
-  readonly initialTemperature?: number;
-  /** 每次接受的冷却系数（0..1，1 = 恒温；默认 0.95）。 */
-  readonly cooling?: number;
-}
-
-/** 一次接受判定的记录（审计/重放用）。 */
-export interface AcceptanceDecision {
-  /** 是否接受候选。 */
-  readonly accepted: boolean;
-  /** 判定时温度。 */
-  readonly temperature: number;
-  /** 劣解被接受的概率（劣解时 = exp(−Δ/T)；优解恒 1）。 */
-  readonly probability: number;
-}
+import type { AcceptanceDecision } from "./annealedAcceptance/acceptanceDecision.ts";
 
 /**
  * 退火接受器：对「fitness 越高越好」的候选流做接受判定。

@@ -1,8 +1,8 @@
-import type { AgentPort, AgentResult } from '../../contracts/ports/runtime/agent.ts';
-import { GoalChecker } from './goalChecker.ts';
+import type { AgentPort,AgentResult } from '../../contracts/ports/runtime/agent.ts';
 import { EvidenceLedger } from '../core/evidenceLedger.ts';
 import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
+import { GoalChecker } from './goalChecker.ts';
 
 /**
  * @beta
@@ -11,27 +11,10 @@ import { HarnessTexts } from '../util/harnessTexts.ts';
 export const DEFAULT_GOAL_MAX_ITERATIONS = 10;
 
 import type { GoalRunnerOptions } from '../../contracts/ports/autonomy/goalRunnerOptions.ts';
+import type { GoalResult } from "./goalRunner/goalResult.ts";
 
 export type { GoalRunnerOptions } from '../../contracts/ports/autonomy/goalRunnerOptions.ts';
-
-/**
- * @beta
- * 自主目标循环结果。
- */
-export interface GoalResult {
-  /** 原始目标。 */
-  readonly goal: string;
-  /** 是否在预算内达成。 */
-  readonly achieved: boolean;
-  /** 实际执行的迭代次数。 */
-  readonly iterations: number;
-  /** 主会话 ID（跨迭代复用同一会话，模型拥有完整上下文）。 */
-  readonly sessionId: string;
-  /** 末轮模型产出文本。 */
-  readonly finalText?: string | undefined;
-  /** 终止原因（达成 / 达迭代上限 / 异常）。 */
-  readonly reason: string;
-}
+export type { GoalResult } from "./goalRunner/goalResult.ts";
 
 /**
  * @beta

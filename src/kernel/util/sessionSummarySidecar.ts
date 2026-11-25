@@ -24,26 +24,13 @@
 import { readFile } from 'node:fs/promises';
 import { AtomicFileWriter } from './concurrency/atomicFileWriter.ts';
 import type { SessionSummary } from './sessionSummaryBuilder.ts';
+import type { SummaryPayload } from "./sessionSummarySidecar/summaryPayload.ts";
 
 /** 旁路文件格式版本。 */
 const SUMMARY_VERSION = 1;
 
-/** 旁路文件内容。 */
-interface SummaryPayload {
-  readonly version: number;
-  /** 对应 `.jsonl` 的字节数。 */
-  readonly size: number;
-  /** 摘要。 */
-  readonly summary: SessionSummary;
-}
-
-/** 读取结果（调用方用 size 与当前文件大小比对）。 */
-export interface StoredSessionSummary {
-  /** 写入旁路时 `.jsonl` 的字节数。 */
-  readonly size: number;
-  /** 摘要。 */
-  readonly summary: SessionSummary;
-}
+import type { StoredSessionSummary } from "./sessionSummarySidecar/storedSessionSummary.ts";
+export type { StoredSessionSummary } from "./sessionSummarySidecar/storedSessionSummary.ts";
 
 /** 会话摘要边车（纯静态领域类：.summary.json 的路径/读/写）。 */
 export class SessionSummarySidecar {

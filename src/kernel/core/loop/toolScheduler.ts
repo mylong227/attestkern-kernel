@@ -13,31 +13,20 @@
  *    （与 StepRunner 既有行为对齐）。
  */
 
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import type { ToolCall,ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { MUTATING_TOOLS } from '../toolGate.ts';
 import { CancelledError } from './cancelledError.ts';
 import { StepCancellation } from './stepCancellation.ts';
+import type { ToolExecutor } from "./toolScheduler/toolExecutor.ts";
+export type { ScheduledResult } from "./toolScheduler/scheduledResult.ts";
+export type { ToolExecutor } from "./toolScheduler/toolExecutor.ts";
+export type { ToolSchedulerOptions } from "./toolScheduler/toolSchedulerOptions.ts";
 
-/** 工具调用执行器（StepRunner.runToolCall 的抽象，保持签名稳定）。 */
-export type ToolExecutor = (call: ToolCall) => Promise<ToolResult>;
+import type { ScheduledResult } from "./toolScheduler/scheduledResult.ts";
 
-/** 单个工具的调度结果（保持与输入同序）。 */
-export interface ScheduledResult {
-  readonly call: ToolCall;
-  readonly result: ToolResult;
-}
-
-export interface ToolSchedulerOptions {
-  /** 并行批最大并发，默认 8。 */
-  readonly maxParallel?: number;
-  /**
-   * 工具是否可并行（并行安全 = 只读或无共享可变状态）。
-   * 缺省用保守内置策略：write/apply/mutate 前缀视为串行，其余并行。
-   */
-  readonly parallelCapable?: (toolName: string) => boolean;
-}
+import type { ToolSchedulerOptions } from "./toolScheduler/toolSchedulerOptions.ts";
 
 /** 保守内置判定：名字含写类动词/写类工具名单则必须串行（调度器缺省 parallelCapable）。 */
 const SERIAL_PATTERNS = [

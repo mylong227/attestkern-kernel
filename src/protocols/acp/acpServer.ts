@@ -1,91 +1,57 @@
-import { jsonRpc, PendingRequests } from '../../kernel/protocolsSupport.ts';
-import type { RpcMessage } from '../../kernel/protocolsSupport.ts';
-import { API_VERSION } from '../../contracts/version.ts';
+import type { ApprovalDecision,ApprovalPort,ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { ApprovalPort, ApprovalDecision } from '../../contracts/ports/runtime/approval.ts';
-import type { ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
 import { MUTATING_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { API_VERSION } from '../../contracts/version.ts';
+import type { RpcMessage } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc,PendingRequests } from '../../kernel/protocolsSupport.ts';
 import { AcpAuthentication } from './acpAuthentication.ts';
-import type { AcpAuthenticator } from './acpAuthenticator.ts';
-import type { AcpSessionFactory } from './agentAcpSession.ts';
 import { AcpEventMapper } from './acpEventMapper.ts';
-import { AcpRequestError } from './acpRequestError.ts';
-import { AcpSessionLifecycle } from './acpSessionLifecycle.ts';
-import { AcpSessionRegistry } from './acpSessionRegistry.ts';
-import type { AcpSessionState } from './acpSessionRegistry.ts';
-import { AcpValidation } from './acpValidation.ts';
-import { AcpQuestionUplink } from './acpQuestionUplink.ts';
-import type { AcpTransport } from './acpStdioTransport.ts';
 import type {
-  AcpAgentCapabilities,
-  AcpContentBlock,
-  AcpElicitationResponse,
-  AcpImplementation,
-  AcpPermissionMode,
-  AcpPermissionOutcome,
-  AcpPermissionRequest,
-  AcpPermissionResponse,
-  AcpPromptResponse,
-  AcpSessionUpdate,
+AcpAgentCapabilities,
+AcpContentBlock,
+AcpElicitationResponse,
+AcpPermissionOutcome,
+AcpPermissionRequest,
+AcpPermissionResponse,
+AcpPromptResponse,
+AcpSessionUpdate
 } from './acpProtocol.ts';
 import {
-  ACP_ERROR_INTERNAL,
-  ACP_ERROR_INVALID_PARAMS,
-  ACP_ERROR_INVALID_REQUEST,
-  ACP_ERROR_METHOD_NOT_FOUND,
-  ACP_METHOD_AUTHENTICATE,
-  ACP_METHOD_ELICITATION_CREATE,
-  ACP_METHOD_INITIALIZE,
-  ACP_METHOD_LOGOUT,
-  ACP_METHOD_REQUEST_PERMISSION,
-  ACP_METHOD_SESSION_CANCEL,
-  ACP_METHOD_SESSION_CLOSE,
-  ACP_METHOD_SESSION_LIST,
-  ACP_METHOD_SESSION_LOAD,
-  ACP_METHOD_SESSION_NEW,
-  ACP_METHOD_SESSION_PROMPT,
-  ACP_METHOD_SESSION_RESUME,
-  ACP_METHOD_SESSION_UPDATE,
-  ACP_PROTOCOL_VERSION,
+ACP_ERROR_INTERNAL,
+ACP_ERROR_INVALID_PARAMS,
+ACP_ERROR_INVALID_REQUEST,
+ACP_ERROR_METHOD_NOT_FOUND,
+ACP_METHOD_AUTHENTICATE,
+ACP_METHOD_ELICITATION_CREATE,
+ACP_METHOD_INITIALIZE,
+ACP_METHOD_LOGOUT,
+ACP_METHOD_REQUEST_PERMISSION,
+ACP_METHOD_SESSION_CANCEL,
+ACP_METHOD_SESSION_CLOSE,
+ACP_METHOD_SESSION_LIST,
+ACP_METHOD_SESSION_LOAD,
+ACP_METHOD_SESSION_NEW,
+ACP_METHOD_SESSION_PROMPT,
+ACP_METHOD_SESSION_RESUME,
+ACP_METHOD_SESSION_UPDATE,
+ACP_PROTOCOL_VERSION,
 } from './acpProtocol.ts';
+import { AcpQuestionUplink } from './acpQuestionUplink.ts';
+import { AcpRequestError } from './acpRequestError.ts';
+import type { AcpServerOptions } from "./acpServer/acpServerOptions.ts";
+import { AcpSessionLifecycle } from './acpSessionLifecycle.ts';
+import type { AcpSessionState } from './acpSessionRegistry.ts';
+import { AcpSessionRegistry } from './acpSessionRegistry.ts';
+import { AcpValidation } from './acpValidation.ts';
 
 /** 默认权限请求等待上限（毫秒）：超时按拒绝兑现（fail-closed）。 */
 const DEFAULT_PERMISSION_TIMEOUT_MS = 120_000;
 
 /** 写类工具集合（与 ToolGate 同源：权限只问这些工具）。 */
 const ACP_MUTATING: ReadonlySet<string> = new Set<string>(MUTATING_TOOL_NAMES);
+export type { AcpServerOptions } from "./acpServer/acpServerOptions.ts";
 
-/** AcpServer 依赖。 */
-export interface AcpServerOptions {
-  /** 传输（stdio / 内存替身）。 */
-  readonly transport: AcpTransport;
-  /** 会话运行时工厂（CLI 装配真实 Agent）。 */
-  readonly sessionFactory: AcpSessionFactory;
-  /** 权限策略（缺省 client：写类工具问 Client）。 */
-  readonly permissionMode?: AcpPermissionMode;
-  /** 权限请求等待上限（毫秒；0 = 不限时）。 */
-  readonly permissionTimeoutMs?: number;
-  /** 上报给 Client 的实现信息。 */
-  readonly agentInfo?: AcpImplementation;
-  /** 认证端口（缺省不注入 = 不提供认证方式，authenticate 一律拒绝）。 */
-  readonly authenticator?: AcpAuthenticator;
-  /** 是否要求先 authenticate 才能创建会话 / 跑 prompt / 列出会话（默认 false，保持兼容）。 */
-  readonly requireAuth?: boolean;
-}
-
-/** 归一化后的服务端依赖（缺省值在构造期一次填好，避免每个方法都做 `??`）。 */
-interface NormalizedAcpServerOptions {
-  /** 传输。 */
-  readonly transport: AcpTransport;
-  /** 会话工厂。 */
-  readonly sessionFactory: AcpSessionFactory;
-  /** 权限策略。 */
-  readonly permissionMode: AcpPermissionMode;
-  /** 权限等待上限（毫秒）。 */
-  readonly permissionTimeoutMs: number;
-  /** 实现信息。 */
-  readonly agentInfo: AcpImplementation;
-}
+import type { NormalizedAcpServerOptions } from "./acpServer/normalizedAcpServerOptions.ts";
 
 /**
  * ACP v1 Agent 服务端（JSON-RPC over stdio）。
@@ -591,4 +557,4 @@ export class AcpServer {
 }
 
 /** 内容块类型（供测试/调用方构造 prompt 时复用）。 */
-export type { AcpContentBlock, AcpPermissionResponse };
+export type { AcpContentBlock,AcpPermissionResponse };

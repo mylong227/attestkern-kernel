@@ -4,38 +4,17 @@
  * 从 `ContextEngine.query` 原样迁出（逻辑逐字等价，仅结构化入参/出参）。
  * 文件混合分口径：max(文件BM25, 0.7×最强符号分, 0.5×层化图分)。
  */
-import { CodeGraphIndex, type CodeGraph } from '../codeGraphIndex.ts';
-import type { SymbolNode } from '../repoMap/repoMap.ts';
+import { CodeGraphIndex } from '../codeGraphIndex.ts';
 import type { ScoredId } from './candidateSearch.ts';
 import { LayeredGraphFusion } from './layeredGraphFusion.ts';
+import type { FusionCorpusView } from "./symbolFileFusion/fusionCorpusView.ts";
+export type { FusionCorpusView } from "./symbolFileFusion/fusionCorpusView.ts";
+export type { FusionOptions } from "./symbolFileFusion/fusionOptions.ts";
+export type { FusionResult } from "./symbolFileFusion/fusionResult.ts";
 
-/** 融合阶段所需的语料切片（结构化子集）。 */
-export interface FusionCorpusView {
-  /** 代码拓扑图（HippoRAG 式图检索，跨文件引用边）。 */
-  readonly codeGraph: CodeGraph;
-  /** 符号全集（与扩散分数按索引一一对应）。 */
-  readonly symbols: readonly SymbolNode[];
-  /** 文件记录（按 id 索引；此处只需 rel）。 */
-  readonly files: readonly { readonly rel: string }[];
-  /** 原始文件内容（rel → text），层化图构建用。 */
-  readonly fileText: ReadonlyMap<string, string>;
-}
+import type { FusionOptions } from "./symbolFileFusion/fusionOptions.ts";
 
-/** 融合阶段选项。 */
-export interface FusionOptions {
-  /** 图扩散（实测在本语料上净负面，默认关，仅供评测开启）。 */
-  readonly graph: boolean;
-  /** 层化图软融合（第三路，默认关，仅供评测开启）。 */
-  readonly layered: boolean;
-}
-
-/** 融合阶段产物。 */
-export interface FusionResult {
-  /** 扩散/基线后的符号分数（符号输出用）。 */
-  readonly finalScores: Float64Array;
-  /** 第一段候选文件（完整 fileScore 排序，不截断——截断由重排/FILE_K 承担）。 */
-  readonly candidateFiles: readonly string[];
-}
+import type { FusionResult } from "./symbolFileFusion/fusionResult.ts";
 
 /**
  * 符号-文件融合阶段：种子分数 → 图扩散（或基线）→ 文件混合分 → 候选池。

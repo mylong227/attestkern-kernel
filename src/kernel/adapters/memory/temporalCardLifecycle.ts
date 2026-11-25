@@ -1,15 +1,6 @@
+import type { TemporalDuplicateGroup } from "./temporalCardLifecycle/temporalDuplicateGroup.ts";
 import type { TemporalFactCard } from './temporalFactCard.ts';
-
-/**
- * 同 `s+p+o` 的重复卡组（至少两条；组内顺序即 ingest 序）。
- *
- * 用非空元组表达「重复组」不变量，调用方无需再对 `group[0]` 做空值兜底。
- */
-export type TemporalDuplicateGroup = readonly [
-  TemporalFactCard,
-  TemporalFactCard,
-  ...TemporalFactCard[],
-];
+export type { TemporalDuplicateGroup } from "./temporalCardLifecycle/temporalDuplicateGroup.ts";
 
 /**
  * 事实卡生命周期策略：判定卡在某一时刻是否有效，并裁决同三元组重复组内应保留的卡。

@@ -155,11 +155,11 @@ describe('JsonlStorage（2026-11-08 审计 P1/P3）', () => {
 });
 
 describe('SqliteStorage（2026-11-08 审计 P2）', () => {
-  test('单个坏行只跳过该行，其余事件照常返回（含全坏时返回空）', async () => {
+  test('损坏行使读取显式失败，保留原存档供恢复', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'omni-sqlite-bad-'));
     const dbPath = join(dir, 'events.db');
+    const storage = new SqliteStorage(dbPath);
     try {
-      const storage = new SqliteStorage(dbPath);
       const events = [eventOf('e0', '零'), eventOf('e1', '一'), eventOf('e2', '二')];
       await storage.save('s', events);
       const db = openSqliteDirect(dbPath);
@@ -172,11 +172,7 @@ describe('SqliteStorage（2026-11-08 审计 P2）', () => {
       } finally {
         db.close();
       }
-      const survivors = await storage.load('s');
-      assert.deepEqual(
-        survivors.map((event) => event.id),
-        ['e0', 'e2'],
-      );
+      await assert.rejects(storage.load('s'), /损坏事件/u);
 
       const db2 = openSqliteDirect(dbPath);
       try {
@@ -184,9 +180,9 @@ describe('SqliteStorage（2026-11-08 审计 P2）', () => {
       } finally {
         db2.close();
       }
-      assert.deepEqual(await storage.load('s'), []);
-      storage.close();
+      await assert.rejects(storage.load('s'), /损坏事件/u);
     } finally {
+      storage.close();
       rmSync(dir, { recursive: true, force: true });
     }
   });

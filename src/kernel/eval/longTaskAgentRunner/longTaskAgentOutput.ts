@@ -1,0 +1,16 @@
+
+/** 一次 agent 运行的输出（调用方适配任意 runner：内核 Agent / 外部 CLI）。 */
+export interface LongTaskAgentOutput {
+  /** 进程/回合退出码（0 = 正常收尾；超时可为 null）。 */
+  readonly exitCode: number | null;
+  /** 是否超时中断。 */
+  readonly timedOut: boolean;
+  /** token 用量（未上报时 0）。 */
+  readonly tokens: number;
+  /** 墙钟毫秒。 */
+  readonly wallMs: number;
+  /** transcript 文本（报告用；调用方负责脱敏）。 */
+  readonly transcript: string;
+  /** 步数（可选）。 */
+  readonly steps?: number | undefined;
+}

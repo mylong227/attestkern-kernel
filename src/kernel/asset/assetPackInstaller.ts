@@ -22,87 +22,32 @@
  * @maturity L1 — J9 三类全拒 + 整包原子 + 档位只收紧 + 无台账拒装 判据钉死
  * @maturityEvidence tests/unit/adapterCompletions.test.ts
  */
-import { ErrorMessage } from '../util/errorMessage.ts';
 import type {
-  AssetPackInstallRequest,
-  AssetPackManifest,
-  AssetPackPort,
-  InstallReport,
-  PackAssetEntry,
-  RegistryMetadata,
+AssetPackInstallRequest,
+AssetPackManifest,
+AssetPackPort,
+InstallReport,
+PackAssetEntry,
+RegistryMetadata,
 } from '../../contracts/ports/asset/assetPack.ts';
 import type { CapabilityRecord } from '../../contracts/ports/capability/capabilityRecord.ts';
 import type { CapabilityRegistryPort } from '../../contracts/ports/capability/capabilityRegistryPort.ts';
 import type { CapabilitySchemaRegistryPort } from '../../contracts/ports/capability/capabilitySchemaRegistryPort.ts';
-import { ISOLATION_LEVEL_ORDER, type IsolationLevel } from '../../contracts/ports/capability/isolationLevel.ts';
-import { TRUST_TIER_ORDER, type TrustTier } from '../../contracts/ports/capability/trustTier.ts';
-import type {
-  IsolationPayload,
-  IsolationPort,
-} from '../../contracts/ports/runtime/isolation.ts';
+import { ISOLATION_LEVEL_ORDER,type IsolationLevel } from '../../contracts/ports/capability/isolationLevel.ts';
+import { TRUST_TIER_ORDER,type TrustTier } from '../../contracts/ports/capability/trustTier.ts';
 import type { PromotionLedgerPort } from '../../contracts/ports/runtime/evolution/promotionLedger.ts';
-import { AssetPackCodec, type PublisherTrust } from './assetPackCodec.ts';
+import type {
+IsolationPayload,
+IsolationPort,
+} from '../../contracts/ports/runtime/isolation.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { AssetPackCodec,type PublisherTrust } from './assetPackCodec.ts';
+import type { AssetPackInstallerOptions } from "./assetPackInstaller/assetPackInstallerOptions.ts";
+export type { AssetPackInstallerOptions } from "./assetPackInstaller/assetPackInstallerOptions.ts";
 
-/** 装配项。 */
-export interface AssetPackInstallerOptions {
-  /** 目标注册表（入册面）。 */
-  readonly registry: CapabilityRegistryPort;
-  /** 类型注册表（校验与默认档来源）。 */
-  readonly schemas: CapabilitySchemaRegistryPort;
-  /** 台账（**缺省 = 拒装**：无账不生效）。 */
-  readonly ledger?: PromotionLedgerPort | undefined;
-  /**
-   * 装配下限（与 `CapabilityStackAssembler` 同源；缺省 `evolved` / `vm`——
-   * 外来资产按「进化产物」档起步）。省略 = 用内置下限。
-   */
-  readonly defaults?: { readonly trustTier: TrustTier; readonly isolation: IsolationLevel } | undefined;
-  /** ISO 时间戳注入（记录出生时间；本类不读墙钟）。 */
-  readonly now?: (() => string) | undefined;
-  /**
-   * 隔离阶梯（Wave C · ADR-0010）：注入后启用**档位门禁 + 冒烟**（§4 F3 的第四步）。
-   * 缺省 = 不检查（行为与 Wave D2 完全一致，零回归）。
-   */
-  readonly isolation?: IsolationPort | undefined;
-  /**
-   * 档位原生冒烟载荷（可选）：为更严档位（`vm` / `os-sandbox` / `wasm`）提供**该档能跑**的载荷。
-   *
-   * 缺省（不提供）= 更严档位**不冒烟**，理由见文件内注释：「宿主闭包型冒烟」在更严档位上
-   * 本来就跑不了（跨 realm 会得到假隔离），强行跑只会得到一句 `payload-unsupported`；
-   * 而数据型资产没有自带代码——真正要冒烟的是**资产自带的代码**，那要等有代码型资产。
-   */
-  readonly smokePayloadFor?:
-    | ((record: CapabilityRecord) => IsolationPayload<unknown> | undefined)
-    | undefined;
-  /**
-   * 发布者信任根（runtimeId → ssh-ed25519 公钥；2026-11-07 审计 P1-4）。
-   *
-   * 给出时：包内公钥必须逐字命中信任根，否则整包拒；未给出时验签仅保证完整性，
-   * 该包按「自签」降级到最外部信任档（绝不以 `evolved`/`signed` 档入册）。
-   */
-  readonly trustedPublishers?: PublisherTrust | undefined;
-}
+import type { PreparedAsset } from "./assetPackInstaller/preparedAsset.ts";
 
-/** 预检通过的待装条目（含算好的档位）。 */
-interface PreparedAsset {
-  /** 包内条目。 */
-  readonly entry: PackAssetEntry;
-  /** 生效信任档（已收紧）。 */
-  readonly trustTier: TrustTier;
-  /** 生效隔离档（已收紧）。 */
-  readonly isolation: IsolationLevel;
-}
-
-/**
- * 档位计算结论。
- *
- * **为什么必须用判别式，而不是「成功给档位、失败给字符串」**：档位本身就是字符串
- * （`TrustTier` / `IsolationLevel` 都是字符串联合），于是 `typeof x === 'string'` 判不出错误——
- * 本片开发期真实踩到：合法档位 `'external'` 被当成拒绝原因，安装报告直接吐出 `rejectedReason: "external"`。
- * 判据当场变红，这条注释就是留给下一个人的。
- */
-type TierOutcome<T extends string> =
-  | { readonly ok: true; readonly tier: T }
-  | { readonly ok: false; readonly reason: string };
+import type { TierOutcome } from "./assetPackInstaller/tierOutcome.ts";
 
 /** 资产包安装器：验签 → 预检 → 入册 → 入账 → 报告。 */
 export class AssetPackInstaller implements AssetPackPort {

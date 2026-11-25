@@ -1,49 +1,22 @@
-import { ErrorMessage, jsonRpc, log, PendingRequests } from '../../kernel/protocolsSupport.ts';
-import type { RpcMessage, RpcNotification, RpcRequest, RpcResponse, Transport } from '../../kernel/protocolsSupport.ts';
-import { API_VERSION } from '../../contracts/version.ts';
-import { McpProtocol } from './mcpProtocol.ts';
-import { McpContentBlocks } from './mcpContentBlocks.ts';
-import type {
-  McpCallToolResult,
-  McpInitializeResult,
-  McpPromptDescriptor,
-  McpResourceContent,
-  McpResourceDescriptor,
-  McpToolDescriptor,
-} from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
+import type {
+McpCallToolResult,
+McpInitializeResult,
+McpPromptDescriptor,
+McpResourceContent,
+McpResourceDescriptor,
+McpToolDescriptor,
+} from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { TaintAttestation } from '../../contracts/ports/security/contextTaint.ts';
+import { API_VERSION } from '../../contracts/version.ts';
+import type { RpcMessage,RpcNotification,RpcRequest,RpcResponse } from '../../kernel/protocolsSupport.ts';
+import { ErrorMessage,jsonRpc,log,PendingRequests } from '../../kernel/protocolsSupport.ts';
+import { McpContentBlocks } from './mcpContentBlocks.ts';
+import { McpProtocol } from './mcpProtocol.ts';
+export type { McpClientOptions } from "./mcpClient/mcpClientOptions.ts";
+export type { McpServerRequestHandlers } from "./mcpClient/mcpServerRequestHandlers.ts";
 
-/**
- * 服务端 → 客户端反向请求处理器（MCP 2026-07-28：`sampling/createMessage` / `roots/list`）。
- *
- * 为什么需要（2026-11-08 收口）：MCP 的反向请求是**服务端能力**的一半——服务端可以让客户端
- * 代为采样（把 LLM 补全委托给宿主），也可以查询客户端声明的 roots。此前 `McpClient` 一律回
- * `-32601 方法不存在`：客户端永远不会被服务端当成「支持 sampling 的宿主」，该能力面事实上
- * 不可用。现由调用方按需注入；未注入时保持原语义（显式回方法不存在，绝不让对端等到超时）。
- */
-export interface McpServerRequestHandlers {
-  /** 处理 `sampling/createMessage`（参数原样透传，返回值作为 JSON-RPC result）。 */
-  readonly sampling?: ((params: unknown) => Promise<unknown>) | undefined;
-  /** 处理 `roots/list`。 */
-  readonly roots?: ((params: unknown) => Promise<unknown>) | undefined;
-  /** 兜底：其它服务端发起的方法；缺省回 `-32601`。 */
-  readonly fallback?: ((method: string, params: unknown) => Promise<unknown>) | undefined;
-}
-
-/**
- * @beta
- * MCP 客户端选项。
- */
-export interface McpClientOptions {
-  readonly transport: Transport;
-  /** 请求超时（毫秒，默认 10000）。 */
-  readonly timeoutMs?: number | undefined;
-  /** 反向请求处理器（缺省 = 客户端不支持服务端发起的方法）。 */
-  readonly serverRequests?: McpServerRequestHandlers | undefined;
-  /** 客户端名称/版本（进 `initialize` 的 `clientInfo`；缺省 `omniharness-kernel`）。 */
-  readonly clientInfo?: { readonly name: string; readonly version: string } | undefined;
-}
+import type { McpClientOptions } from "./mcpClient/mcpClientOptions.ts";
 
 /**
  * @beta

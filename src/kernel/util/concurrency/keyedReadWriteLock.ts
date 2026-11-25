@@ -16,55 +16,21 @@
  *
  * 取消（AbortSignal）与超时都会把等待者从队列里摘掉，**不会**让已授予的锁泄漏。
  */
+import type { LockRelease } from "./keyedReadWriteLock/lockRelease.ts";
 import { LockError } from './lockError.ts';
+export type { LockRelease } from "./keyedReadWriteLock/lockRelease.ts";
+export type { LockWaitOptions } from "./keyedReadWriteLock/lockWaitOptions.ts";
+export type { ReadWriteLockStats } from "./keyedReadWriteLock/readWriteLockStats.ts";
 
-/** 释放函数（幂等：重复调用只生效一次）。 */
-export type LockRelease = () => void;
+import type { LockWaitOptions } from "./keyedReadWriteLock/lockWaitOptions.ts";
 
-/** 等待选项。 */
-export interface LockWaitOptions {
-  /** 取消信号：等待中被取消会拒绝 `LockError('aborted')`。 */
-  readonly signal?: AbortSignal | undefined;
-  /** 最长等待毫秒数；超时拒绝 `LockError('timeout')`。缺省不超时（由调用方保证有界）。 */
-  readonly timeoutMs?: number | undefined;
-}
+import type { LockMode } from "./keyedReadWriteLock/lockMode.ts";
 
-/** 锁模式。 */
-type LockMode = 'read' | 'write';
+import type { Waiter } from "./keyedReadWriteLock/waiter.ts";
 
-/** 等待者。 */
-interface Waiter {
-  readonly mode: LockMode;
-  readonly resolve: (release: LockRelease) => void;
-  readonly reject: (error: Error) => void;
-  timer?: ReturnType<typeof setTimeout> | undefined;
-  signal?: AbortSignal | undefined;
-  onAbort?: (() => void) | undefined;
-  settled: boolean;
-}
+import type { LockEntry } from "./keyedReadWriteLock/lockEntry.ts";
 
-/** 单 key 状态。 */
-interface LockEntry {
-  readers: number;
-  writer: boolean;
-  readonly queue: Waiter[];
-}
-
-/** 观测快照。 */
-export interface ReadWriteLockStats {
-  /** 当前有状态的 key 数。 */
-  readonly keys: number;
-  /** 正在持读锁的总数。 */
-  readonly readers: number;
-  /** 正在持写锁的总数（0/1 每 key，这里是跨 key 求和）。 */
-  readonly writers: number;
-  /** 排队等待者总数。 */
-  readonly waiters: number;
-  /** 历史峰值读者数。 */
-  readonly peakReaders: number;
-  /** 历史峰值写者数。 */
-  readonly peakWriters: number;
-}
+import type { ReadWriteLockStats } from "./keyedReadWriteLock/readWriteLockStats.ts";
 
 /** 键控读写锁（无模块级可变状态，可多实例并发使用）。 */
 export class KeyedReadWriteLock {

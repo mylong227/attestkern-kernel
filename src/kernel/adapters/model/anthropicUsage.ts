@@ -1,29 +1,13 @@
 import type { ModelUsage } from '../../../contracts/ports/model/model.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
+import type { AnthropicUsageState } from "./anthropicUsage/anthropicUsageState.ts";
+export type { AnthropicUsageEvent } from "./anthropicUsage/anthropicUsageEvent.ts";
+export type { AnthropicUsageState } from "./anthropicUsage/anthropicUsageState.ts";
+export type { AnthropicUsageWire } from "./anthropicUsage/anthropicUsageWire.ts";
 
-/** 流式用量累积状态（字段与 wire 同形）。 */
-export interface AnthropicUsageState {
-  input_tokens?: number | undefined;
-  output_tokens?: number | undefined;
-  cache_creation_input_tokens?: number | undefined;
-  cache_read_input_tokens?: number | undefined;
-  stop_reason?: string | undefined;
-  signature?: string | undefined;
-}
+import type { AnthropicUsageWire } from "./anthropicUsage/anthropicUsageWire.ts";
 
-/** wire 层 usage（非流式响应体与流式 message_start 同形）。 */
-export interface AnthropicUsageWire {
-  readonly input_tokens?: number | undefined;
-  readonly output_tokens?: number | undefined;
-  readonly cache_creation_input_tokens?: number | undefined;
-  readonly cache_read_input_tokens?: number | undefined;
-}
-
-/** 流式事件中的用量字段（只取本模块需要的部分）。 */
-export interface AnthropicUsageEvent {
-  readonly message?: { readonly usage?: AnthropicUsageWire };
-  readonly usage?: AnthropicUsageWire;
-}
+import type { AnthropicUsageEvent } from "./anthropicUsage/anthropicUsageEvent.ts";
 
 /**
  * Anthropic 用量合成与累积（2026-10-29 从 `AnthropicModel` 抽出，压体量阈值）。

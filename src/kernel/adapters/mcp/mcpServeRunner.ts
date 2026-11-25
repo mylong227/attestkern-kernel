@@ -16,88 +16,30 @@
  *
  * 门禁不因换实现而丢失：SDK 路径的工具端口先经 {@link GatedToolPort} 包装，审批 + 沙箱语义与手写一致。
  */
-import { ErrorMessage } from '../../util/errorMessage.ts';
 import { createInterface } from 'node:readline';
-import { log } from '../../util/logger.ts';
-import { McpServer, type McpServerOptions } from '../../../protocols/mcp/mcpServer.ts';
+import type { ToolPort } from '../../../contracts/ports/tool/tool.ts';
 import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
+import { McpServer } from '../../../protocols/mcp/mcpServer.ts';
+import { ENV,KernelEnv } from '../../config/kernelEnv.ts';
 import { LineTransport } from '../../transport/lineTransport.ts';
-import type { ToolContext, ToolPort } from '../../../contracts/ports/tool/tool.ts';
-import type { McpInputRequiredPort } from '../../../contracts/ports/mcp/mcpInputRequiredPort.ts';
-import type { SkillRegistryPort } from '../../../contracts/ports/skill/skillRegistryPort.ts';
-import type { McpTaskPort } from '../../../contracts/ports/mcp/mcpTaskPort.ts';
-import type { McpCtaPort } from '../../../contracts/ports/mcp/mcpCtaPort.ts';
-import { GatedToolPort, type ToolGateLike } from './gatedToolPort.ts';
-import { McpSdkProbe, type McpSdkProbeResult } from './mcpSdkProbe.ts';
-import { SdkMcpServerAdapter, type SdkServerInfo } from './sdkMcpServerAdapter.ts';
-import { KernelEnv, ENV } from '../../config/kernelEnv.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
+import { log } from '../../util/logger.ts';
+import { GatedToolPort } from './gatedToolPort.ts';
+import { McpSdkProbe,type McpSdkProbeResult } from './mcpSdkProbe.ts';
+import { SdkMcpServerAdapter,type SdkServerInfo } from './sdkMcpServerAdapter.ts';
 
-/** 手写回退服务器的门禁类型（与手写 `McpServerOptions.gate` 同源，避免适配器反向依赖 core）。 */
-type FallbackGate = McpServerOptions['gate'];
+import type { McpServeProtocolChoice } from "./mcpServeRunner/mcpServeProtocolChoice.ts";
+export type { McpServeDeps } from "./mcpServeRunner/mcpServeDeps.ts";
+export type { McpServeOptions } from "./mcpServeRunner/mcpServeOptions.ts";
+export type { McpServeProtocolChoice } from "./mcpServeRunner/mcpServeProtocolChoice.ts";
+export type { McpServeResult } from "./mcpServeRunner/mcpServeResult.ts";
+export type { SdkMcpServerFactory } from "./mcpServeRunner/sdkMcpServerFactory.ts";
 
-/** 协议栈选择。 */
-export type McpServeProtocolChoice = 'auto' | 'sdk' | 'v2';
+import type { McpServeOptions } from "./mcpServeRunner/mcpServeOptions.ts";
 
-/** SDK 服务端工厂（测试注入假实现以验证「走 SDK / 回落」两条路径）。 */
-export type SdkMcpServerFactory = (
-  tools: ToolPort,
-  info: SdkServerInfo,
-  sessionId?: string,
-) => Promise<void>;
+import type { McpServeDeps } from "./mcpServeRunner/mcpServeDeps.ts";
 
-/** serve 选项（工具集 + 门禁 + 元数据）。 */
-export interface McpServeOptions {
-  /** 工具端口（harness 工具集）；SDK 路径会在其上包一层门禁。 */
-  readonly tools: ToolPort;
-  /**
-   * 手写回退路径使用的工具端口（缺省同 `tools`）。
-   *
-   * 之所以可分开：手写 `McpServer` 自己就吃 `ToolGate`（它位于 src/mcp，可直接依赖 core），
-   * 而适配器层不许 adapters→core——于是 SDK 路径用 {@link GatedToolPort} 包装，
-   * 回退路径把原始工具端口 + 门禁一起交给手写实现。两条路径的门禁语义因此都不丢。
-   */
-  readonly fallbackTools?: ToolPort | undefined;
-  /** 手写回退路径使用的门禁（类型取自手写 `McpServer` 的选项，宿主传入真实 `ToolGate`）。 */
-  readonly fallbackGate?: FallbackGate;
-  /** 工具执行上下文（会话 id 与工作区根）。 */
-  readonly context: ToolContext;
-  /** 审批 + 沙箱门禁（SDK 路径据此包装工具端口；回退路径由手写实现消费）。 */
-  readonly gate?: ToolGateLike | undefined;
-  /** 对外上报的服务器元数据。 */
-  readonly serverInfo?: SdkServerInfo | undefined;
-  /** 协议栈偏好（缺省 auto；也可经 `OMNI_MCP_SERVE_PROTOCOL` 覆盖）。注入 skills/tasks/cta/inputRequired 时强制内置 v2。 */
-  readonly protocol?: McpServeProtocolChoice | undefined;
-  /** MRTR live handler（仅内置实现消费；SDK 不支持 2026-07-28 MRTR）。 */
-  readonly inputRequired?: McpInputRequiredPort | undefined;
-  /** 技能后端（MCP Skills 扩展；仅内置实现消费）。 */
-  readonly skills?: SkillRegistryPort | undefined;
-  /** 任务后端（MCP Tasks 扩展；仅内置实现消费）。 */
-  readonly tasks?: McpTaskPort | undefined;
-  /** CTA 校验端口（仅内置实现消费）。 */
-  readonly cta?: McpCtaPort | undefined;
-}
-
-/** serve 依赖（可注入以便单测）。 */
-export interface McpServeDeps {
-  /** SDK 可用性探测（缺省 {@link McpSdkProbe.check}）。 */
-  readonly probe?: (() => Promise<McpSdkProbeResult>) | undefined;
-  /** SDK 服务端启动器（缺省用 {@link SdkMcpServerAdapter} + StdioServerTransport）。 */
-  readonly createSdkServer?: SdkMcpServerFactory | undefined;
-  /** 手写回退服务器构造器（缺省真实 {@link McpServer}，走 stdio）。 */
-  readonly createFallbackServer?: ((options: McpServeOptions) => void) | undefined;
-  /** 提示输出通道（缺省 stderr，避开 stdout 的 MCP 协议通道）。 */
-  readonly write?: ((text: string) => void) | undefined;
-}
-
-/** serve 启动结果（选择模式、实际协议版本与原因，供 CLI 与单测断言）。 */
-export interface McpServeResult {
-  /** 实际生效的实现：`sdk`（官方适配器）、`custom-v2`（内置双栈）或 `fallback`（SDK 不可用）。 */
-  readonly mode: 'sdk' | 'custom-v2' | 'fallback';
-  /** 判断依据（版本号或回落原因，人类可读）。 */
-  readonly detail: string;
-  /** **实际宣称**服务的协议版本列表（不夸大）。 */
-  readonly protocolVersions: readonly string[];
-}
+import type { McpServeResult } from "./mcpServeRunner/mcpServeResult.ts";
 
 /**
  * MCP serve 装配器：探测 → 选择实现 → 起服务（常驻）。

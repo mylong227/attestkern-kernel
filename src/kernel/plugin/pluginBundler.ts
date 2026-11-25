@@ -1,137 +1,39 @@
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHmac,randomBytes } from 'node:crypto';
 import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  writeFileSync,
-  rmSync,
-  readdirSync,
-  copyFileSync,
-  chmodSync,
+chmodSync,
+copyFileSync,
+existsSync,
+mkdirSync,
+readdirSync,
+readFileSync,
+rmSync,
+writeFileSync,
 } from 'node:fs';
-import { isAbsolute, join, resolve, sep } from 'node:path';
-import { Zip, type ZipEntry } from './zip.ts';
-import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
+import { isAbsolute,join,resolve,sep } from 'node:path';
 import { DigestEquals } from '../util/digestEquals.ts';
+import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
-import type { PluginProfile } from './pluginProfileStore.ts';
-import type { PluginRegistry } from './pluginRegistry.ts';
+import type { BundlePluginRef } from "./pluginBundler/bundlePluginRef.ts";
+import { Zip,type ZipEntry } from './zip.ts';
+export type { BundleManifest } from "./pluginBundler/bundleManifest.ts";
+export type { BundlePatch } from "./pluginBundler/bundlePatch.ts";
+export type { BundlePluginRef } from "./pluginBundler/bundlePluginRef.ts";
+export type { PackBundleOptions } from "./pluginBundler/packBundleOptions.ts";
+export type { PackBundleResult } from "./pluginBundler/packBundleResult.ts";
+export type { UnpackBundleOptions } from "./pluginBundler/unpackBundleOptions.ts";
+export type { UnpackBundleResult } from "./pluginBundler/unpackBundleResult.ts";
 
-/**
- * Bundle 发布单元（G-E 5.2/5.3，可 patch 插件叠层 + 发布单元）。
- *
- * 一个 bundle = 命名插件集 + 补丁层（config 覆盖）+ 可选 HMAC 签名，打包为自包含 `.ohb`
- * （store 方法 zip）。`packBundle` 把 profile 的插件目录与清单封进 zip；`unpackBundle`
- * 还原插件到 pluginsDir 并写入补丁层，供运行时配置合并。
- */
+import type { BundlePatch } from "./pluginBundler/bundlePatch.ts";
 
-/**
- * @beta
- * 插件引用（打包时记录来源，解包时据此还原/回源）。
- */
-export interface BundlePluginRef {
-  readonly name: string;
-  readonly from: 'bundled' | 'path';
-  readonly localPath?: string;
-}
+import type { BundleManifest } from "./pluginBundler/bundleManifest.ts";
 
-/**
- * @beta
- * 补丁层条目：对运行时 config 的 key 级覆盖。
- */
-export interface BundlePatch {
-  readonly key: string;
-  readonly value: unknown;
-}
+import type { PackBundleOptions } from "./pluginBundler/packBundleOptions.ts";
 
-/**
- * @beta
- * Bundle 清单。
- */
-export interface BundleManifest {
-  readonly name: string;
-  readonly version: string;
-  readonly plugins: readonly BundlePluginRef[];
-  readonly patches: readonly BundlePatch[];
-  /** HMAC-SHA256 签名（对称；旧格式与"团队内共享密钥"场景保留）。 */
-  readonly signature?: string;
-  /**
-   * 发布者公钥（`ssh-ed25519 …`；G2 非对称签名用）。
-   *
-   * 为什么需要它：HMAC 是**对称**的——能验的客户端也能**伪造**。而"团队私有技能源"必须
-   * 让每个成员都能验、只有发布者能签，故升级为 Ed25519：签名者持私钥，成员只持公钥（信任根）。
-   */
-  readonly publisherPublicKey?: string;
-  /**
-   * Ed25519 签名（base64；对 `canonicalManifest` 的结果签，**不含任何签名字段自身**）。
-   *
-   * 与 `signature`（HMAC）可共存：严格档只认这一条（见 `PrivateSkillSource`）。
-   */
-  readonly signatureEd25519?: string;
-}
+import type { PackBundleResult } from "./pluginBundler/packBundleResult.ts";
 
-/**
- * @beta
- * 打包参数。
- */
-export interface PackBundleOptions {
-  readonly workspaceDir: string;
-  readonly profile: PluginProfile;
-  readonly registry: PluginRegistry;
-  readonly pluginsDir: string;
-  /** HMAC 签名密钥文件路径（提供则对清单签名；缺省不签名）。 */
-  readonly keyFile?: string | undefined;
-  /**
-   * Ed25519 发布者身份（G2）：提供则写入 `publisherPublicKey` + `signatureEd25519`。
-   *
-   * 形状取**方法形态**（`publicKeySsh()`）是为了让 `Ed25519AgentIdentity` **直接可用**：
-   * 若取 `publicKeySsh: string`，每个调用点都要写 `{ publicKeySsh: id.publicKeySsh(), sign: … }`
-   * 这种纯样板适配，而样板正是"接错一处就静默不签名"的温床。
-   */
-  readonly identity?:
-    { readonly publicKeySsh: () => string; readonly sign: (payload: string) => string } | undefined;
-  /** 输出目录（缺省 <workspaceDir>/.omniharness/bundles）。 */
-  readonly outDir?: string | undefined;
-}
+import type { UnpackBundleOptions } from "./pluginBundler/unpackBundleOptions.ts";
 
-/**
- * @beta
- * 打包结果。
- */
-export interface PackBundleResult {
-  readonly path: string;
-  readonly manifest: BundleManifest;
-}
-
-/**
- * @beta
- * 解包参数。
- */
-export interface UnpackBundleOptions {
-  readonly zipPath: string;
-  readonly pluginsDir: string;
-  readonly workspaceDir: string;
-  readonly keyFile?: string | undefined;
-  /**
-   * 受信发布者公钥清单（ssh-ed25519；2026-11-07 审计 P1-4）。
-   *
-   * 给出时：包声明了 Ed25519 签名就必须命中清单，否则拒绝解包；未给出时验签只保证
-   * 完整性（自包含公钥 = 自签），结果里 `publisherAnchored` 为 false，调用方据此降档。
-   */
-  readonly trustedPublisherKeys?: readonly string[] | undefined;
-}
-
-/**
- * @beta
- * 解包结果。
- */
-export interface UnpackBundleResult {
-  readonly manifest: BundleManifest;
-  readonly installed: string[];
-  readonly patchFile: string;
-  /** 发布者公钥是否命中调用方信任清单（未声明签名或自签时为 false）。 */
-  readonly publisherAnchored: boolean;
-}
+import type { UnpackBundleResult } from "./pluginBundler/unpackBundleResult.ts";
 
 /**
  * 插件打包器：原模块级纯函数归拢为 `PluginBundler` 静态方法族，现改为实例方法以消除 `static`

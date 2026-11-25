@@ -24,38 +24,14 @@
  * string 视图，不另立名单。
  */
 import { FILE_WRITE_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import type { CitationSuccess } from "./citationChecker/citationSuccess.ts";
+export type { CitationInput } from "./citationChecker/citationInput.ts";
+export type { CitationSuccess } from "./citationChecker/citationSuccess.ts";
+export type { CitationVerdict } from "./citationChecker/citationVerdict.ts";
 
+import type { CitationInput } from "./citationChecker/citationInput.ts";
 
-/** 一条成功工具结果的证据视图（工具名 + 输出）。 */
-export interface CitationSuccess {
-  /** 工具名（`TOOL_NAMES` 的值；触发面判据见 `FILE_WRITE_TOOL_NAMES`）。 */
-  readonly toolName: string;
-  /** 工具结果输出（可选）：用于核对模型引用的结果 id 是否真实出现过。 */
-  readonly output?: string | undefined;
-}
-
-/** 引用检查输入。 */
-export interface CitationInput {
-  /** 收尾文本：模型对外结论（`undefined` / 空白表示本回合未产文本）。 */
-  readonly finalText: string | undefined;
-  /** 本回合成功的工具结果（调用方按 `ok === true` 且能配对到具名调用筛出）。 */
-  readonly successes: readonly CitationSuccess[];
-  /**
-   * 本回合工作区是否发生了可精确记账的变更（`TurnDiffTracker.changedCount > 0`）。
-   *
-   * 补的是「经 `shell` 落盘（`sed -i` / `git apply`）」这条路径：文件写类名单看不到它，
-   * 但 turnDiff 能看到结果。只在本回合有成功工具时参与触发，避免无关变更误伤纯问答。
-   */
-  readonly workspaceChanged?: boolean | undefined;
-}
-
-/** 引用检查结果。 */
-export interface CitationVerdict {
-  /** 是否放行：纯问答 / 无文本 / 有引用 均为 true。 */
-  readonly ok: boolean;
-  /** 未通过原因（`ok === false` 时给出；文案在调用点内联）。 */
-  readonly reason?: string | undefined;
-}
+import type { CitationVerdict } from "./citationChecker/citationVerdict.ts";
 
 /**
  * 「可机械定位的引用」形态表（任一命中即算有引用）。

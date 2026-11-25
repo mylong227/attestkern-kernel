@@ -18,35 +18,16 @@
  * @maturityEvidence tests/unit/workflowTemplateSchema.test.ts
  */
 import type {
-  AssetBenchmark,
-  CapabilitySchema,
-  EvalContext,
-  SchemaValidation,
+AssetBenchmark,
+CapabilitySchema,
+EvalContext,
+SchemaValidation,
 } from '../../../contracts/ports/capability.ts';
+import type { WorkflowStep } from "./workflowTemplateSchema/workflowStep.ts";
+export type { WorkflowStep } from "./workflowTemplateSchema/workflowStep.ts";
+export type { WorkflowTemplate } from "./workflowTemplateSchema/workflowTemplate.ts";
 
-/** 模板步骤（声明式：动作 + 依赖 + 产出）。 */
-export interface WorkflowStep {
-  /** 步骤名（模板内唯一）。 */
-  readonly name: string;
-  /** 该步做什么（单行描述，供执行体解析）。 */
-  readonly action: string;
-  /** 前置依赖：所需的外部输入名或前序步骤的产出名。 */
-  readonly requires: readonly string[];
-  /** 本步产出（名字列表，可为空）。 */
-  readonly produces: readonly string[];
-}
-
-/** 工作流模板本体。 */
-export interface WorkflowTemplate {
-  /** 模板名（资产名）。 */
-  readonly name: string;
-  /** 模板用途描述。 */
-  readonly description: string;
-  /** 模板外部输入（不在 `produces` 里但被 `requires` 引用的名字必须在此声明）。 */
-  readonly inputs: readonly string[];
-  /** 有序步骤。 */
-  readonly steps: readonly WorkflowStep[];
-}
+import type { WorkflowTemplate } from "./workflowTemplateSchema/workflowTemplate.ts";
 
 /** 工作流模板类型描述符。 */
 export class WorkflowTemplateSchema implements CapabilitySchema {

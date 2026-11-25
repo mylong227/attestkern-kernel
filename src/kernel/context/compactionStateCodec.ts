@@ -1,16 +1,7 @@
-import type { ModelMessage } from '../../contracts/ports/model/model.ts';
-import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
 import { COMPACTION_MARKER } from '../../contracts/ports/context/compactionMarker.ts';
-
-/** 单条消息的指纹片段（按消息对象身份缓存；toolCalls 变更即失效）。 */
-interface FingerprintSegment {
-  readonly role: string;
-  readonly content: string;
-  readonly toolCallId: string | undefined;
-  readonly toolCallsKey: string;
-  readonly length: number;
-  readonly value: number;
-}
+import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
+import type { ModelMessage } from '../../contracts/ports/model/model.ts';
+import type { FingerprintSegment } from "./compactionStateCodec/fingerprintSegment.ts";
 
 /**
  * 压缩状态编解码器（从 `ContextCompactor` 拆出的纯计算部分）。

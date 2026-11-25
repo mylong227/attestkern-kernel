@@ -11,18 +11,10 @@
  * fail-closed：任何结构违例抛 {@link DerError}（带标签/偏移），由公开复核边界
  * 统一捕获成 `ANCHOR_MALFORMED`；本类不做语义判断（OID 含义、签名算法支持等）。
  */
+import type { DerParseBudget } from "./derElement/derParseBudget.ts";
 import { DerError } from './derError.ts';
 
-/** 跨递归共享的解析预算（可变计数器；一次解析调用内有效）。 */
-interface DerParseBudget {
-  nodes: number;
-}
-
-/** 单个元素的解析结果：元素本身 + 下一个元素的起始偏移。 */
-interface DerParseResult {
-  readonly element: DerElement;
-  readonly next: number;
-}
+import type { DerParseResult } from "./derElement/derParseResult.ts";
 
 /** DER TLV 元素（不可变值对象；构造型元素的子节点在解析时一次性展开）。 */
 export class DerElement {

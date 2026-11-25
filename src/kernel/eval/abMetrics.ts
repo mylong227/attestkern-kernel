@@ -1,62 +1,12 @@
-/**
- * Harness A/B 的纯统计口径（2026-10-22 评测契约）。
- *
- * 为什么必须有独立口径：同一模型换 harness 常出现 2–10pp 的通过率差、token/solved 差 40×；
- * 单次跑分无法区分信号与噪声。这里只做**可复算**的汇总：
- * - `pass@k`：k 次里至少 1 次成功；
- * - `pass^k`：k 次全部成功（可靠性，τ-bench 口径）；
- * - `tokensPerSolved`：总 token / 成功次数（无成功时为 null，不臆造 0）。
- */
-export interface AbRun {
-  /** 任务是否成功（验收命令/文件断言通过）。 */
-  readonly ok: boolean;
-  /** 本 run 的 token 总量（无 usage 时为 0）。 */
-  readonly tokens: number;
-  /** 墙钟毫秒（含启动）。 */
-  readonly wallMs: number;
-  /** 步数（可选，便于定位「步数爆炸但最终成功」）。 */
-  readonly steps?: number | undefined;
-}
 
-/** 单配置汇总。 */
-export interface AbSummary {
-  /** 运行次数。 */
-  readonly runs: number;
-  /** 成功次数。 */
-  readonly successes: number;
-  /** pass@1：单次尝试成功率（successes / runs；0 次运行时为 0）。 */
-  readonly passAt1: number;
-  /** pass@k：至少一次成功。 */
-  readonly passAtK: boolean;
-  /** pass^k：k 次全部成功。 */
-  readonly passAllK: boolean;
-  /** 总 token。 */
-  readonly tokens: number;
-  /** 总墙钟毫秒。 */
-  readonly wallMs: number;
-  /** 每成功一次的 token；无成功或 usage 缺失（0）为 null。 */
-  readonly tokensPerSolved: number | null;
-}
+import type { AbRun } from "./abMetrics/abRun.ts";
+export type { AbRun } from "./abMetrics/abRun.ts";
+export type { AbSummary } from "./abMetrics/abSummary.ts";
+export type { PairedDelta } from "./abMetrics/pairedDelta.ts";
 
-/** 配对比较结果。 */
-export interface PairedDelta {
-  /** 对齐的 run 数（两配置同 k）。 */
-  readonly n: number;
-  /** B 相对 A 的成功率差（正值 = B 更好）。 */
-  readonly successDelta: number;
-  /** B/A 的 token 总量比（A 为 0 时为 null）。 */
-  readonly tokenRatio: number | null;
-  /**
-   * 成功率差的配对 bootstrap 95% 置信区间（2000 次重采样，固定种子 ⇒ 可复算）。
-   * n < 3 时退化为 `[successDelta, successDelta]`（样本太少，不假装有区间）。
-   */
-  readonly successDeltaCi95: readonly [number, number];
-  /**
-   * 80% 区间的半宽（bootstrap 的 q90−q10 再除 2），作为「可检测效应」的近似。
-   * 这是**观测数据驱动**的近似，不是正式功效分析；n 小或全同向时可能为 0。
-   */
-  readonly mde80: number;
-}
+import type { AbSummary } from "./abMetrics/abSummary.ts";
+
+import type { PairedDelta } from "./abMetrics/pairedDelta.ts";
 
 /**
  * A/B 统计器（纯函数，无 IO）。

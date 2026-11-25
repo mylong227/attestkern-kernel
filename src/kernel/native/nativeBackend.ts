@@ -10,12 +10,12 @@
 // 零新增运行时依赖：底层 NativeKernel 经 Node 内置 require() 加载手写 N-API 插件
 // （native/omni_napi.node，GNU 工具链编译，无需 MSVC），不引入任何第三方 FFI 库。
 
-import { ErrorMessage } from '../util/errorMessage.ts';
-import type { ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
 import type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRunner.ts';
+import type { ToolCall,ToolResult } from '../../contracts/ports/tool/tool.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { log } from '../util/logger.ts';
 import type { NativeDecision } from './nativeKernel.ts';
 import { NativeKernel } from './nativeKernel.ts';
-import { log } from '../util/logger.ts';
 
 export type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRunner.ts';
 
@@ -102,7 +102,7 @@ export class NativeBackend implements NativeToolRunner {
         this.rootApiSupported = false;
         log.warn('native.root.unsupported', {
           error: message,
-          hint: `旧版 omni_napi.node 无 root.* 方法——请 npm run native:build 重建内核`,
+          hint: `旧版 omni_napi.node 无 root.* 方法——请从 Rust 消费仓重建并安装对应平台的原生内核`,
         });
         return;
       }

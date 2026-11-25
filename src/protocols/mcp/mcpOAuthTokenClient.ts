@@ -6,69 +6,18 @@
  *
  * 安全口径：client secret 优先从环境变量读；不打印/不回显 secret 与 token。
  */
+import type { OAuthClientCredentialsRequest } from "./mcpOAuthTokenClient/oAuthClientCredentialsRequest.ts";
 import { OAuthEndpointGuard } from './oauthEndpointGuard.ts';
-export interface OAuthClientCredentialsRequest {
-  /** 令牌端点（OAuth 2.1 token endpoint）。 */
-  readonly tokenEndpoint: string;
-  /** 客户端标识。 */
-  readonly clientId: string;
-  /** 客户端密钥（调用方负责从 env/保险库取）。 */
-  readonly clientSecret: string;
-  /** RFC 8707 resource。 */
-  readonly resource?: string | undefined;
-  /** 申请的 scope。 */
-  readonly scopes?: readonly string[] | undefined;
-  /** fetch 注入（测试用）。 */
-  readonly fetchImpl?: typeof fetch | undefined;
-}
+export type { OAuthAccessToken } from "./mcpOAuthTokenClient/oAuthAccessToken.ts";
+export type { OAuthAuthorizationCodeRequest } from "./mcpOAuthTokenClient/oAuthAuthorizationCodeRequest.ts";
+export type { OAuthClientCredentialsRequest } from "./mcpOAuthTokenClient/oAuthClientCredentialsRequest.ts";
+export type { OAuthRefreshRequest } from "./mcpOAuthTokenClient/oAuthRefreshRequest.ts";
 
-/** 授权码 + PKCE 换令牌请求。 */
-export interface OAuthAuthorizationCodeRequest {
-  /** 令牌端点。 */
-  readonly tokenEndpoint: string;
-  /** 客户端标识。 */
-  readonly clientId: string;
-  /** 授权码。 */
-  readonly code: string;
-  /** 与授权请求一致的 redirect_uri。 */
-  readonly redirectUri: string;
-  /** PKCE verifier。 */
-  readonly codeVerifier: string;
-  /** 公共客户端无需 secret；机密客户端可给。 */
-  readonly clientSecret?: string | undefined;
-  /** RFC 8707 resource。 */
-  readonly resource?: string | undefined;
-  /** fetch 注入。 */
-  readonly fetchImpl?: typeof fetch | undefined;
-}
+import type { OAuthAuthorizationCodeRequest } from "./mcpOAuthTokenClient/oAuthAuthorizationCodeRequest.ts";
 
-/** refresh_token 换新令牌请求。 */
-export interface OAuthRefreshRequest {
-  /** 令牌端点。 */
-  readonly tokenEndpoint: string;
-  /** 客户端标识。 */
-  readonly clientId: string;
-  /** 授权服务器给的 refresh token。 */
-  readonly refreshToken: string;
-  /** 机密客户端可给 secret。 */
-  readonly clientSecret?: string | undefined;
-  /** RFC 8707 resource。 */
-  readonly resource?: string | undefined;
-  /** fetch 注入。 */
-  readonly fetchImpl?: typeof fetch | undefined;
-}
+import type { OAuthRefreshRequest } from "./mcpOAuthTokenClient/oAuthRefreshRequest.ts";
 
-/** 令牌结果（只保留本仓需要的字段）。 */
-export interface OAuthAccessToken {
-  /** 访问令牌。 */
-  readonly accessToken: string;
-  /** 绝对过期时间（毫秒；无 expires_in 时为 now + 5min）。 */
-  readonly expiresAt: number;
-  /** 令牌类型（通常 Bearer）。 */
-  readonly tokenType: string;
-  /** 可选刷新令牌。 */
-  readonly refreshToken?: string | undefined;
-}
+import type { OAuthAccessToken } from "./mcpOAuthTokenClient/oAuthAccessToken.ts";
 
 /**
  * OAuth 令牌客户端（纯逻辑 + 可注入 fetch）。

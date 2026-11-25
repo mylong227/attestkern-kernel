@@ -1,22 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Bm25Index } from '../search/bm25Index.ts';
-import { CorpusFileParser } from './corpusFileParser.ts';
+import { log } from '../util/logger.ts';
+import type { IndexedCorpus,IndexOptions } from './contextEngine.ts';
 import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
 import { CorpusFileArtifactCodec } from './corpusFileArtifactCodec.ts';
-import type { IndexedCorpus, IndexOptions } from './contextEngine.ts';
+import { CorpusFileParser } from './corpusFileParser.ts';
+import type { CorpusUpdate } from "./corpusIncrementalUpdater/corpusUpdate.ts";
 import type { SymbolNode } from './repoMap/repoMap.ts';
-import { log } from '../util/logger.ts';
-
-/** 一次增量更新的产出。 */
-export interface CorpusUpdate {
-  /** 新语料；**内容与文件集都没变时就是 `previous` 本身**（保持对象身份 ⇒ 下游缓存不必要地失效）。 */
-  readonly corpus: IndexedCorpus;
-  /** 更新后的产物表（供下一次增量复用）。 */
-  readonly artifacts: ReadonlyMap<string, CorpusFileArtifact>;
-  /** 本次真正重新解析的文件数（0 = 文件集与内容都没变）。 */
-  readonly reparsed: number;
-}
+export type { CorpusUpdate } from "./corpusIncrementalUpdater/corpusUpdate.ts";
 
 /**
  * repo-map 语料的**增量重建器**（2026-10-03，`docs/PROJECT_BOARD.md` §3.1 遗留项）。

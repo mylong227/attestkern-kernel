@@ -15,41 +15,15 @@
  *  - 图信号异常一律 fail-closed 跳过第四路，绝不崩主流程。
  */
 
-import type { IndexedCorpus } from './contextEngine.ts';
-import type { SymbolNode } from './repoMap/repoMap.ts';
-import { SemanticIndex, type RecallHit } from './semanticIndex.ts';
 import { CodeReferenceGraph } from './codeReferenceGraph.ts';
-import type { RecallKnobs } from './recallKnobs.ts';
+import type { IndexedCorpus } from './contextEngine.ts';
+import type { RankedRepoMap } from "./hybridRanker/rankedRepoMap.ts";
+import type { SymbolNode } from './repoMap/repoMap.ts';
+import { SemanticIndex,type RecallHit } from './semanticIndex.ts';
+export type { HybridRankInput } from "./hybridRanker/hybridRankInput.ts";
+export type { RankedRepoMap } from "./hybridRanker/rankedRepoMap.ts";
 
-/** 融合排序结果：入选文件（rel 路径，按融合分降序）与符号（已截断到预算）。 */
-export interface RankedRepoMap {
-  /** 入选文件 rel 路径（已截断到 fileK）。 */
-  readonly files: readonly string[];
-  /**
-   * 融合后的**完整**文件排名（未按 fileK 截断）。
-   * 供第二段精排当候选池：重排只能在**入池候选**里换位，池子截断得越早、重排可动的余地越小
-   * （实测教训：候选池只取 BM25 文件路 top-20 时，重排后命中率 66.7%；放成完整 fileScore 池后 75.8%）。
-   */
-  readonly allFiles: readonly string[];
-  /** 入选符号（已截断到 symK）。 */
-  readonly symbols: readonly SymbolNode[];
-}
-
-/** 融合输入（各路命中已就绪）。 */
-export interface HybridRankInput {
-  /** workspace 根路径（供图信号按 root 取缓存）。 */
-  readonly root: string;
-  /** 已索引语料（用于符号/文件 id 反查）。 */
-  readonly corpus: IndexedCorpus;
-  /** 已解析旋钮。 */
-  readonly knobs: RecallKnobs;
-  /** BM25 符号路命中 id（形如 `sym:<i>`）。 */
-  readonly bm25SymIds: readonly string[];
-  /** BM25 文件路命中 id（形如 `file:<rel>`）。 */
-  readonly bm25FileIds: readonly string[];
-  /** 语义路命中（含 `sym:`/`file:`/`chunk:` 三类 id）。 */
-  readonly semanticHits: readonly RecallHit[];
-}
+import type { HybridRankInput } from "./hybridRanker/hybridRankInput.ts";
 
 export class HybridRanker {
   /**

@@ -1,56 +1,40 @@
 import type {
-  ModelMessage,
-  ModelOutput,
-  ModelPort,
-  ModelRequest,
-  ModelResponseFormat,
-  ModelToolCallRef,
-  ModelToolSpec,
-  ModelUsage,
-  StreamCallbacks,
+ModelMessage,
+ModelOutput,
+ModelPort,
+ModelRequest,
+ModelResponseFormat,
+ModelToolCallRef,
+ModelToolSpec,
+ModelUsage,
+StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
 import {
-  AnthropicCacheBreakpoints,
-  type AnthropicWireBlock,
-  type AnthropicWireMessage,
+AnthropicCacheBreakpoints,
+type AnthropicWireBlock,
+type AnthropicWireMessage,
 } from './anthropicCacheBreakpoints.ts';
-import { PromptCacheUsageReader } from './promptCacheUsageReader.ts';
-import { ModelRequestGuard } from './modelRequestGuard.ts';
-import { RequestStallGuard } from './requestStallGuard.ts';
-import { ModelHttpErrors } from './modelHttpErrors.ts';
-import { ModelResponseShape } from './modelResponseShape.ts';
+import type { AnthropicModelConfig } from "./anthropicModel/anthropicModelConfig.ts";
+import type { AnthropicResponse } from "./anthropicModel/anthropicResponse.ts";
 import { AnthropicThinking } from './anthropicThinking.ts';
 import {
-  AnthropicUsage,
-  type AnthropicUsageState,
-  type AnthropicUsageWire,
+AnthropicUsage,
+type AnthropicUsageState
 } from './anthropicUsage.ts';
-import { sseParser } from './sseParser.ts';
-import { SseFrames } from './sseFrames.ts';
-import { StreamCompleteness } from './streamCompleteness.ts';
-import { ModelResponseFormats } from './modelResponseFormats.ts';
+import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
+import { ModelRequestGuard } from './modelRequestGuard.ts';
+import { ModelResponseFormats } from './modelResponseFormats.ts';
+import { ModelResponseShape } from './modelResponseShape.ts';
+import { PromptCacheUsageReader } from './promptCacheUsageReader.ts';
+import { RequestStallGuard } from './requestStallGuard.ts';
+import { SseFrames } from './sseFrames.ts';
+import { sseParser } from './sseParser.ts';
+import { StreamCompleteness } from './streamCompleteness.ts';
 import { ToolArgumentParser } from './toolArgumentParser.ts';
 import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
-
-/** Anthropic 模型配置。 */
-export interface AnthropicModelConfig {
-  /** API 基址（适配器在其后追加 /v1/messages）。 */
-  readonly baseUrl: string;
-  /** x-api-key 鉴权头使用的密钥。 */
-  readonly apiKey: string;
-  /** 模型标识（同时作为端口契约的适配器名）。 */
-  readonly model: string;
-  /** 单次响应的最大输出 token 数（缺省 4096）。 */
-  readonly maxTokens?: number;
-  /**
-   * 单次请求的**空闲**超时（毫秒，可选）：连续静默超过该值即中止并抛可重试错误。
-   * 优先级 本字段 > 环境变量 `OMNI_MODEL_REQUEST_TIMEOUT_MS` > 库级默认；`<=0` 关闭空闲超时
-   * （此时仅在调用方给了 `ModelRequest.signal` 时才开守卫）。语义与 OpenAI 兼容适配器同一口径。
-   */
-  readonly requestTimeoutMs?: number | undefined;
-}
+export type { AnthropicModelConfig } from "./anthropicModel/anthropicModelConfig.ts";
 
 /** Anthropic Messages API 适配器（真实第二协议）。 */
 export class AnthropicModel implements ModelPort {
@@ -706,53 +690,6 @@ export class AnthropicModel implements ModelPort {
   }
 }
 
-/** Anthropic 响应类型。 */
-interface AnthropicResponse {
-  readonly content: readonly (TextBlock | ToolUseBlock | ThinkingBlock)[];
-  /** 结束原因（`max_tokens` = 输出被截断；LR-01）。 */
-  readonly stop_reason?: string | null;
-  /** token 用量（#S29；`input_tokens` 不含缓存两段，见 usageOf 的口径说明）。 */
-  readonly usage?: AnthropicUsageWire;
-}
+import type { ToolUseBlock } from "./anthropicModel/toolUseBlock.ts";
 
-/** 文本块。 */
-interface TextBlock {
-  readonly type: 'text';
-  readonly text: string;
-}
-
-/** 工具使用块。 */
-interface ToolUseBlock {
-  readonly type: 'tool_use';
-  readonly id: string;
-  readonly name: string;
-  readonly input: unknown;
-}
-
-/** 思考块（扩展思考；signature 必须原样回传才能续接）。 */
-interface ThinkingBlock {
-  readonly type: 'thinking';
-  readonly thinking: string;
-  readonly signature?: string;
-}
-
-/** 流式事件（最小子集）。 */
-interface AnthropicStreamEvent {
-  readonly type: string;
-  readonly index?: number;
-  readonly delta?: {
-    type: string;
-    text?: string;
-    partial_json?: string;
-    thinking?: string;
-    signature?: string;
-    stop_reason?: string | null;
-  };
-  readonly content_block?: { type: string; id?: string; name?: string; input?: unknown };
-  /** `message_start` 携带首段用量（含缓存两段）。 */
-  readonly message?: { readonly usage?: AnthropicUsageWire };
-  /** `message_delta` 携带 output 累计量。 */
-  readonly usage?: AnthropicUsageWire;
-  /** 流中 error 事件负载（2026-10-03 修 D3；出现即中断流并上抛结构化错误）。 */
-  readonly error?: { readonly type?: string; readonly message?: string };
-}
+import type { AnthropicStreamEvent } from "./anthropicModel/anthropicStreamEvent.ts";

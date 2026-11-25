@@ -1,50 +1,11 @@
 
-/**
- * shell 命令结构化解析（A3 工具层纵深第一环）。
- *
- * 设计口径（为什么不直接把命令降级为 argv 数组）：
- * `shell` 工具的**对外契约**明确包含管道与重定向（见 `tests/unit/shellTool.test.ts`
- * 「shell 语义是工具契约的一部分，不可退化为 argv 数组」），因此本解析器不改变执行形态，
- * 而是把命令**结构化**出来，供上层策略裁决：段、程序名、重定向、命令替换、串联。
- *
- * fail-closed：凡是**无法可靠判定**的命令（引号未闭合、空命令段、以分隔符结尾、含 NUL）
- * 一律返回 `ok:false`，由调用方决定拒绝还是仅记录——绝不「猜一个能跑的形态」。
- */
+import type { ShellCommandPlan } from "./shellCommandParser/shellCommandPlan.ts";
+export type { ShellCommandPlan } from "./shellCommandParser/shellCommandPlan.ts";
+export type { ShellParseOutcome } from "./shellCommandParser/shellParseOutcome.ts";
 
-/** 命令结构化解析结果。 */
-export interface ShellCommandPlan {
-  /** 顶层命令段（按 `|` / `&&` / `||` / `;` / 换行 切分，均已去除首尾空白）。 */
-  readonly segments: readonly string[];
-  /** 各命令段的首个可执行程序名（已剥离前置 `NAME=VALUE` 环境变量赋值）。 */
-  readonly programs: readonly string[];
-  /** 是否含命令替换（`$(` 或反引号）——把数据变成命令的经典注入构造。 */
-  readonly hasSubstitution: boolean;
-  /** 是否含重定向（`>` / `>>` / `<` / `2>` / `&>` 等）。 */
-  readonly hasRedirection: boolean;
-  /** 是否含命令串联（`;` / `&&` / `||`）。 */
-  readonly hasChaining: boolean;
-}
+import type { ShellParseOutcome } from "./shellCommandParser/shellParseOutcome.ts";
 
-/** 解析成败（判别联合，失败必带原因，便于 fail-closed 拒绝与审计留痕）。 */
-export type ShellParseOutcome =
-  | { readonly ok: true; readonly plan: ShellCommandPlan }
-  | { readonly ok: false; readonly reason: string };
-
-/** 单次扫描的中间状态（可变容器，仅在 {@link ShellCommandParser.parse} 内短生命周期使用）。 */
-interface ScanState {
-  /** 已闭合的命令段。 */
-  segments: string[];
-  /** 当前段缓冲。 */
-  buffer: string;
-  /** 是否出现命令替换。 */
-  hasSubstitution: boolean;
-  /** 是否出现重定向。 */
-  hasRedirection: boolean;
-  /** 是否出现命令串联。 */
-  hasChaining: boolean;
-  /** 首个致死原因（fail-closed）。 */
-  failure: string | undefined;
-}
+import type { ScanState } from "./shellCommandParser/scanState.ts";
 
 /** 环境变量赋值前缀：`NAME=VALUE`（仅用于剥离，不影响语义）。 */
 const ENV_ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=/;

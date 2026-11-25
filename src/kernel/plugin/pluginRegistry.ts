@@ -1,44 +1,22 @@
-import { existsSync, mkdirSync, writeFileSync, rmSync, readdirSync, copyFileSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
-import { Manifest, type PluginDescriptor, type PluginManifest } from './manifest.ts';
+import { copyFileSync,existsSync,mkdirSync,readdirSync,rmSync,writeFileSync } from 'node:fs';
+import { dirname,isAbsolute,join } from 'node:path';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { BUNDLED_PLUGINS } from './bundledRegistry.ts';
+import { Manifest,type PluginDescriptor,type PluginManifest } from './manifest.ts';
+import type { PluginRegistryOptions } from "./pluginRegistry/pluginRegistryOptions.ts";
 import { PluginSignature } from './pluginSignature.ts';
-import { BUNDLED_PLUGINS, type BundledPlugin } from './bundledRegistry.ts';
 import {
-  DEFAULT_REGISTRY_URL,
-  RegistrySourcesShared,
-  type RegistrySource,
-  type RemoteDownloader,
-  LocalDirSource,
-  BundledSource,
-  FileRegistrySource,
-  RemoteHttpSource,
+BundledSource,
+DEFAULT_REGISTRY_URL,
+FileRegistrySource,
+LocalDirSource,
+RegistrySourcesShared,
+RemoteHttpSource,
+type RegistrySource
 } from './registrySources.ts';
-import { KernelEnv, ENV } from '../config/kernelEnv.ts';
 
+export type { PluginRegistryOptions } from "./pluginRegistry/pluginRegistryOptions.ts";
 export * from './registrySources.ts';
-
-/**
- * @beta
- * PluginRegistry 选项。
- */
-export interface PluginRegistryOptions {
-  /** 已安装插件目录。 */
-  readonly pluginsDir: string;
-  /** 自定义源（缺省=本地+打包+远程）。 */
-  readonly sources?: readonly RegistrySource[];
-  /** 远程索引地址。 */
-  readonly registryUrl?: string;
-  /** 本地 catalog 占位文件路径（真实 registry 占位服务，离线可用）。 */
-  readonly registryFile?: string;
-  /** catalog 内 localPath 的解析基准（缺省=catalog 所在目录）。 */
-  readonly registryBaseDir?: string;
-  /** 打包清单（缺省用 BUNDLED_PLUGINS）。 */
-  readonly bundledPlugins?: readonly BundledPlugin[];
-  /** 打包插件的基准目录（localPath 解析用）。 */
-  readonly bundledBaseDir?: string;
-  /** 远程下载器（测试可注入）。 */
-  readonly downloader?: RemoteDownloader;
-}
 
 /**
  * @beta

@@ -19,28 +19,10 @@
  * @maturityEvidence tests/unit/wsFrameConformance.test.ts
  */
 import { randomBytes } from 'node:crypto';
+export type { WsFrameStep } from "./wsFrameCodec/wsFrameStep.ts";
+export type { WsParsedFrame } from "./wsFrameCodec/wsParsedFrame.ts";
 
-/** 已解析的一帧。 */
-export interface WsParsedFrame {
-  /** 是否为消息的最后一帧。 */
-  readonly fin: boolean;
-  /** 帧 opcode（数据帧 0x1/0x2/0x0，控制帧 0x8/0x9/0xa）。 */
-  readonly opcode: number;
-  /** 载荷（已解掩码）。 */
-  readonly payload: Buffer;
-}
-
-/** 解析一步的结论（判别式：不用「默认值 / 异常」表达三种状态）。 */
-export type WsFrameStep =
-  | { readonly kind: 'incomplete' }
-  | { readonly kind: 'frame'; readonly frame: WsParsedFrame; readonly consumed: number }
-  | {
-      readonly kind: 'error';
-      /** 关闭状态码（RFC6455 §7.4.1）。 */
-      readonly code: number;
-      /** 可读原因。 */
-      readonly reason: string;
-    };
+import type { WsFrameStep } from "./wsFrameCodec/wsFrameStep.ts";
 
 /** RFC6455 帧编解码器（纯静态、无状态）。 */
 export class WsFrameCodec {

@@ -8,42 +8,23 @@
  *  3. **只读**：哨兵不取消会话、不写账本、不改状态——纯观测。
  */
 import type {
-  BudgetHealthDetail,
-  ContextHealthDetail,
-  KernelHealthProblem,
-  KernelHealthReport,
-  KernelHealthSection,
-  KernelHealthStatus,
-  PluginsHealthDetail,
-  ReceiptsHealthDetail,
-  SandboxHealthDetail,
-  SessionsHealthDetail,
-  TelemetryHealthDetail,
+BudgetHealthDetail,
+ContextHealthDetail,
+KernelHealthReport,
+KernelHealthSection,
+PluginsHealthDetail,
+ReceiptsHealthDetail,
+SandboxHealthDetail,
+SessionsHealthDetail,
+TelemetryHealthDetail
 } from '../../contracts/ports/composition/kernelHealth.ts';
-import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
-import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigValidator.ts';
-import type { OmniKernel } from './omniKernel.ts';
+import type { KernelSentinelInput } from "./kernelSentinel/kernelSentinelInput.ts";
+export type { KernelSentinelInput } from "./kernelSentinel/kernelSentinelInput.ts";
 
-/** 哨兵构造输入：从 OmniKernel 摘取的只读探测面（全部可选——分区按在位性报 absent）。 */
-export interface KernelSentinelInput {
-  readonly kernel: OmniKernel;
-  /** 预算快照注入缝（M57 回合信封装配后提供；缺省只报配置面）。 */
-  readonly budgetSnapshot?: { readonly spentUsd: number | undefined; readonly remainingUsd: number | undefined; readonly exceeded: boolean | undefined } | undefined;
-  /** 上下文缓存读数注入缝（M64；缺省 context 分区不呈现缓存读数——absent）。 */
-  readonly cacheReadout?: (() => ContextCacheReadout | undefined) | undefined;
-  /** 工具结果预算读数注入缝（M94；缺省 context 分区不呈现预算读数——absent）。 */
-  readonly budgetReadout?: (() => ToolResultBudgetReadout | undefined) | undefined;
-}
-
-/** 单分区探测结论（内部形状）。 */
-interface SectionResult {
-  readonly status: KernelHealthStatus;
-  readonly problems: readonly KernelHealthProblem[];
-  readonly detail?: Readonly<Record<string, unknown>> | undefined;
-}
+import type { SectionResult } from "./kernelSentinel/sectionResult.ts";
 
 export class KernelSentinel {
   /** 进程起点（uptimeMs 基准；哨兵创建时刻即内核可用时刻的近似）。 */

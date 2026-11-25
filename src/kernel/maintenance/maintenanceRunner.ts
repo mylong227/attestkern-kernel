@@ -28,69 +28,23 @@
  */
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { OmniHome } from '../util/omniHome.ts';
-import { SessionGc, type SessionGcOptions, type SessionGcReport } from './sessionGc.ts';
-import { SessionStorageLocation } from './sessionStorageLocation.ts';
-import { TmpSweep, type TmpSweepReport } from './tmpSweep.ts';
-import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
-import { ServeInstance, type ServeInstanceRecord } from './serveInstance.ts';
-import { runtimeLimits } from '../util/runtimeLimits.ts';
 import type { MaintenanceLimits } from '../../contracts/ports/config/runtimeLimits.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { OmniHome } from '../util/omniHome.ts';
+import { runtimeLimits } from '../util/runtimeLimits.ts';
+import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
+import type { MaintenanceOptions } from "./maintenanceRunner/maintenanceOptions.ts";
+import { ServeInstance,type ServeInstanceRecord } from './serveInstance.ts';
+import { SessionGc,type SessionGcOptions,type SessionGcReport } from './sessionGc.ts';
+import { SessionStorageLocation } from './sessionStorageLocation.ts';
+import { TmpSweep,type TmpSweepReport } from './tmpSweep.ts';
 
 /** 一天的毫秒数（数据里按"天"表达保留年龄，运行时按毫秒计算）。 */
 const DAY_MS = 24 * 60 * 60 * 1000;
+export type { MaintenanceOptions } from "./maintenanceRunner/maintenanceOptions.ts";
+export type { MaintenanceReport } from "./maintenanceRunner/maintenanceReport.ts";
 
-/** 巡检选项（全部可注入；缺省值见各类常量）。 */
-export interface MaintenanceOptions {
-  /** 扫描的临时根列表（缺省 `[OmniHome.tmpRoot(), os.tmpdir()]`）。 */
-  readonly tmpRoots?: readonly string[] | undefined;
-  /** 会话主目录（缺省 `SessionStorageLocation.defaultDir()`）。 */
-  readonly sessionsDir?: string | undefined;
-  /** 归属根显式覆盖（测试注入；同时决定 tmp 根与 pid 记录目录）。 */
-  readonly home?: string | undefined;
-  /** 临时条目年龄阈值（毫秒；缺省 24h）。 */
-  readonly olderThanMs?: number | undefined;
-  /** 会话 keepNewest（缺省 `SessionGc.DEFAULT_KEEP_NEWEST`）。 */
-  readonly keepNewest?: number | undefined;
-  /** 会话年龄阈值（缺省 `SessionGc.DEFAULT_MAX_AGE_MS`）。 */
-  readonly sessionMaxAgeMs?: number | undefined;
-  /** 会话总字节上限（缺省 `SessionGc.DEFAULT_MAX_BYTES`）。 */
-  readonly sessionMaxBytes?: number | undefined;
-  /** 只报告不删除。 */
-  readonly dryRun?: boolean | undefined;
-  /** 受控时钟（测试）。 */
-  readonly now?: number | undefined;
-  /** 环境变量源（测试注入；缺省 `process.env`）。 */
-  readonly env?: NodeJS.ProcessEnv | undefined;
-  /** 判活注入（测试；缺省真探活）。 */
-  readonly aliveFn?: ((pid: number) => boolean) | undefined;
-  /**
-   * 运维限制段（`omniharness.json` 的 `limits.maintenance`，2026-10-30 数据化）。
-   *
-   * 层级：**显式选项 > 本段 > 环境变量 > `defaults/limits.json`**。env 仍由本类按旧语义解释
-   * （写错忽略并回落——维护不许因一个坏环境变量停摆），见 {@link MaintenanceRunner.run}。
-   */
-  readonly limits?: Partial<MaintenanceLimits> | undefined;
-}
-
-/** 巡检报告（各子步骤的账目汇总）。 */
-export interface MaintenanceReport {
-  /** 是否实际执行（`OMNI_MAINTENANCE=off` 时为 false，其余字段为空账）。 */
-  readonly enabled: boolean;
-  /** 本轮是否 dry-run（各子步骤只报告不删除）。 */
-  readonly dryRun: boolean;
-  /** 停用原因（enabled 时为 undefined）。 */
-  readonly reason?: string | undefined;
-  /** 每个临时根一份清扫报告。 */
-  readonly tmp: readonly TmpSweepReport[];
-  /** 被清扫的陈旧 serve 实例记录。 */
-  readonly pidSwept: readonly ServeInstanceRecord[];
-  /** 会话 GC 报告（从未运行——例如目录不存在——时为 null）。 */
-  readonly sessions: SessionGcReport | null;
-  /** 会话目录半截临时文件清理数。 */
-  readonly sessionTempFiles: number;
-}
+import type { MaintenanceReport } from "./maintenanceRunner/maintenanceReport.ts";
 
 /** 维护巡检编排器（无状态；serve 启动 / 周期 / CLI `gc` 共用同一实现）。 */
 export class MaintenanceRunner {

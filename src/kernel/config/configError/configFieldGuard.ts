@@ -1,0 +1,143 @@
+import { BOOLEAN_FIELDS,ENUM_VALUES,NUMBER_FIELDS,STRING_FIELDS,ZERO_ALLOWED_FIELDS } from "../configFieldSpecs.ts";
+import type { FileConfig } from "../configFile.ts";
+import { ConfigError } from "./configError.ts";
+
+export class ConfigFieldGuard {
+  /**
+   * 枚举字段校验。
+   * @param cfg 文件配置。
+   * @throws ConfigError 越界/非字符串时抛出。
+   */
+  public static validateEnumFields(cfg: FileConfig): void {
+    for (const [field, allowed] of Object.entries(ENUM_VALUES)) {
+      const value = (cfg as Record<string, unknown>)[field];
+      if (value === undefined) {
+        continue;
+      }
+      if (typeof value !== 'string' || !allowed.includes(value)) {
+        throw new ConfigError(
+          `"${String(field)}" 取值 "${String(value)}" 非法，允许: ${String(allowed.join(' | '))}`,
+        );
+      }
+    }
+  }
+
+  /**
+   * 字符串字段校验。
+   * @param cfg 文件配置。
+   * @throws ConfigError 非字符串时抛出。
+   */
+  public static validateStringFields(cfg: FileConfig): void {
+    for (const field of STRING_FIELDS) {
+      const value = (cfg as Record<string, unknown>)[field];
+      if (value === undefined) {
+        continue;
+      }
+      if (typeof value !== 'string') {
+        throw new ConfigError(
+          `"${String(field)}" 应为字符串，收到 ${String(typeof value)}`,
+        );
+      }
+    }
+  }
+
+  /**
+   * 数字字段校验（个别字段允许 0）。
+   * @param cfg 文件配置。
+   * @throws ConfigError 非有限数/越界时抛出。
+   */
+  public static validateNumberFields(cfg: FileConfig): void {
+    for (const field of NUMBER_FIELDS) {
+      const value = (cfg as Record<string, unknown>)[field];
+      if (value === undefined) {
+        continue;
+      }
+      // 个别字段 0 是**合法语义**（maxSteps：0 = 不限步数），不能按「必须为正数」一刀切。
+      const allowZero = ZERO_ALLOWED_FIELDS.has(field);
+      if (
+        typeof value !== 'number' ||
+        !Number.isFinite(value) ||
+        (allowZero ? value < 0 : value <= 0)
+      ) {
+        throw new ConfigError(
+          `"${String(field)}" 应为${String(
+              allowZero
+                ? `非负数（0 = 不限）`
+                : `正数`,
+            )}，收到 ${String(value)}`,
+        );
+      }
+      // 2026-11-12 审计 P2（M53）：比例字段必须落在 (0,1]——costBudgetSoftRatio=5
+      // 此前通过启动校验，再被 CostBudget.normalizeSoftRatio **静默压回 0.8**（钱安全
+      // 旋钮上的静默改值正是 fail-open 窗口）。
+      if (field === 'costBudgetSoftRatio' && value > 1) {
+        throw new ConfigError(
+          `costBudgetSoftRatio 必须落在 (0,1]，收到 ${String(value)}（>1 的值此前会被静默压回 0.8——钱安全旋钮不接受静默改值）`,
+        );
+      }
+    }
+  }
+
+  /**
+   * 布尔字段校验。
+   * @param cfg 文件配置。
+   * @throws ConfigError 非布尔时抛出。
+   */
+  public static validateBooleanFields(cfg: FileConfig): void {
+    for (const field of BOOLEAN_FIELDS) {
+      const value = (cfg as Record<string, unknown>)[field];
+      if (value === undefined) {
+        continue;
+      }
+      if (typeof value !== 'boolean') {
+        throw new ConfigError(
+          `"${String(field)}" 应为布尔值，收到 ${String(typeof value)}`,
+        );
+      }
+    }
+  }
+
+  /**
+   * 必填文本（非空字符串）。
+   * @param value 原始值。
+   * @param where 位置描述（错误信息用）。
+   * @returns 原文本。
+   * @throws ConfigError 非字符串或空串时抛出。
+   */
+  public static requiredText(value: unknown, where: string): string {
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw new ConfigError(
+        `${String(where)} 必须是非空字符串`,
+      );
+    }
+    return value;
+  }
+
+  /**
+   * 可选标签数组（字符串数组）。
+   * @param value 原始值。
+   * @param where 位置描述。
+   * @returns 标签数组或 undefined。
+   * @throws ConfigError 非字符串数组时抛出。
+   */
+  public static readTags(value: unknown, where: string): readonly string[] | undefined {
+    return ConfigFieldGuard.readTextArray(value, where);
+  }
+
+  /**
+   * 可选文本数组（字符串数组）。
+   * @param value 原始值。
+   * @param where 位置描述。
+   * @returns 文本数组或 undefined。
+   * @throws ConfigError 非字符串数组时抛出。
+   */
+  public static readTextArray(value: unknown, where: string): readonly string[] | undefined {
+    if (value === undefined) return undefined;
+    if (!Array.isArray(value) || value.some((entry) => typeof entry !== 'string')) {
+      throw new ConfigError(
+        `${String(where)} 必须是字符串数组`,
+      );
+    }
+    return value as readonly string[];
+  }
+}

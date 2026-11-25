@@ -1,31 +1,9 @@
-/**
- * RFC 3161 / CMS 用到的 OID 与摘要/签名算法映射（**单一事实源**）。
- *
- * 支持范围按复核器口径收敛（fail-closed：不认识的 OID 一律 `ANCHOR_UNSUPPORTED_HASH`，
- * 绝不做「猜测等价」）：
- *  - messageImprint 摘要：SHA-256 / SHA-384 / SHA-512；
- *  - CMS 签名：sha256/384/512WithRSAEncryption（PKCS#1 v1.5）与 ecdsa-with-SHA256/384/512。
- *
- * 刻意**不**支持：MD5/SHA-1（已知碰撞/弱摘要）、RSA-PSS、DSA、Ed25519 CMS 签名
- * （RFC 3161 实践罕见；未实现就不假装认识）。证书链/CRL 的 OID 不在此表——本类只做
- * 「算法标识 → node:crypto 参数」的映射。
- */
 
-/** 摘要算法（node:crypto 名称 + 输出字节数）。 */
-export interface Rfc3161HashAlgorithm {
-  /** node:crypto `createHash` 名称。 */
-  readonly hash: 'sha256' | 'sha384' | 'sha512';
-  /** 摘要输出字节数（校验 messageImprint 长度用）。 */
-  readonly bytes: number;
-}
+import type { Rfc3161HashAlgorithm } from "./rfc3161Oids/rfc3161HashAlgorithm.ts";
+export type { Rfc3161HashAlgorithm } from "./rfc3161Oids/rfc3161HashAlgorithm.ts";
+export type { Rfc3161SignatureAlgorithm } from "./rfc3161Oids/rfc3161SignatureAlgorithm.ts";
 
-/** CMS 签名算法（摘要 + 密钥类型；PKCS#1 v1.5 与 ECDSA 都由 node:crypto 的 verify 承载）。 */
-export interface Rfc3161SignatureAlgorithm {
-  /** 签名内嵌的摘要算法。 */
-  readonly hash: 'sha256' | 'sha384' | 'sha512';
-  /** 密钥类型（仅用于问题信息，不改变 verify 调用）。 */
-  readonly scheme: 'rsa' | 'ecdsa';
-}
+import type { Rfc3161SignatureAlgorithm } from "./rfc3161Oids/rfc3161SignatureAlgorithm.ts";
 
 /** OID 与算法映射（纯静态：无状态、不可实例化）。 */
 export class Rfc3161Oids {

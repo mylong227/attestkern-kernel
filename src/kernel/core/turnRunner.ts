@@ -1,58 +1,38 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
-import type { ToolContext } from '../../contracts/ports/tool/tool.ts';
-import type { CompletionGate, VerificationState } from '../../contracts/ports/runtime/completionGate.ts';
-import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
-import type { ReviewPort } from '../../contracts/ports/tool/review.ts';
-import { BudgetExceededError } from '../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
-import type { StepRunner, StepOutcome } from './stepRunner.ts';
-import type { SessionRecorder } from './sessionRecorder.ts';
-import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker.ts';
-import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
-import type { MemoryExtractorPort } from '../../contracts/ports/memory/memoryExtractor.ts';
-import type { WorkflowMemoryPort } from '../../contracts/ports/memory/workflowMemory.ts';
-import type { TodoPort } from '../../contracts/ports/runtime/todo.ts';
-import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
-import { EvidenceLedger } from './evidenceLedger.ts';
-import { LoopGuard, type LoopDecision } from './loop/loopGuard.ts';
-import type { EventPersister } from './loop/eventPersister.ts';
-import type { TurnFailureLedger } from './turnFailureLedger.ts';
-import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
-import {
-  TurnCompletionJudge,
-  type CompletionClaim,
-} from './loop/turnCompletionJudge.ts';
-import type { SteeringItem } from './steering/steeringQueue.ts';
-import { StepCancellation } from './loop/stepCancellation.ts';
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
-import type { TurnPolicy } from './turn/turnPolicy.ts';
+import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
+import type { MemoryExtractorPort } from '../../contracts/ports/memory/memoryExtractor.ts';
+import { BudgetExceededError } from '../../contracts/ports/model/model.ts';
+import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
+import type { VerificationState } from '../../contracts/ports/runtime/completionGate.ts';
+import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker.ts';
+import type { ToolContext } from '../../contracts/ports/tool/tool.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';
+import { EvidenceLedger } from './evidenceLedger.ts';
+import type { EventPersister } from './loop/eventPersister.ts';
+import { LoopGuard,type LoopDecision } from './loop/loopGuard.ts';
+import { StepCancellation } from './loop/stepCancellation.ts';
+import {
+TurnCompletionJudge,
+type CompletionClaim,
+} from './loop/turnCompletionJudge.ts';
+import { TurnCostEnvelope } from './loop/turnCostEnvelope.ts';
+import type { SessionRecorder } from './sessionRecorder.ts';
+import type { SteeringItem } from './steering/steeringQueue.ts';
+import type { StepOutcome,StepRunner } from './stepRunner.ts';
+import type { TurnOutcome } from "./turnRunner/turnOutcome.ts";
+import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
 
 // 完成闸门契约已下沉到 `ports/runtime/completionGate.ts`（2026-09-27，修架构违规：契约留在 core
 // 会逼适配器 import core）。此处原路径**继续导出**，保持既有公共 API 面不变。
 export type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
-
-/** 回合运行结果。 */
-export interface TurnOutcome {
-  readonly steps: number;
-  readonly finalText?: string | undefined;
-  /** 本回合累计模型 token 用量（V2.1；模型未上报 usage 时为 0）。 */
-  readonly usageTokens: number;
-  /** 是否因**步数耗尽**而收尾（未自然收敛）——调用方据此区分「完成」与「被截断」。 */
-  readonly truncated: boolean;
-  /** 是否因**失控熔断**而中断（同属「没做完」）。 */
-  readonly aborted: boolean;
-  /**
-   * 本回合的**验证状态**（G3-V2，2026-10-03）：`not-run` / `failed` / `unverified`。
-   *
-   * 存在理由：完成闸门每回合至多跑一次，二次宣告完成会被放行——若不给这个字段，
-   * 上层（子代理 / 工作流 / UI）只能把"放行"读成"验证通过"，正是假完成的落点。
-   * `'unverified'` **不得**读成通过。缺省（undefined）＝ 未上报（兼容既有实现与测试）。
-   */
-  readonly verificationState?: VerificationState | undefined;
-}
+export type { TurnCompletionServices } from "./turnRunner/turnCompletionServices.ts";
+export type { TurnOutcome } from "./turnRunner/turnOutcome.ts";
+export type { TurnRunnerOptions } from "./turnRunner/turnRunnerOptions.ts";
+export type { TurnServices } from "./turnRunner/turnServices.ts";
 
 /**
  * 连续空响应（模型既无文本也无工具调用）的重试上限。 * 设有限值：空响应重试是有界的，避免整份步数预算被空转烧光；
@@ -60,58 +40,7 @@ export interface TurnOutcome {
  */
 const MAX_CONSECUTIVE_EMPTY = 3;
 
-
-/** 本回合可用的协作对象（持久化 / 变更 / 检查点 / 记忆）。 */
-export interface TurnServices {
-  /** 增量持久化器（V2，可选）：每步 write-behind 落盘，回合末强 flush。 */
-  readonly persister?: EventPersister | undefined;
-  /** 回合级变更追踪器（#M5，可选）：回合结束时产出 unified diff 并广播。 */
-  readonly turnDiff?: TurnDiffTrackerPort | undefined;
-  /** 自动检查点（LR-06，可选）：每 20 步落一次事件检查点；失败只告警。 */
-  readonly autoCheckpoints?: CheckpointManagerPort | undefined;
-  /** 长期记忆端口（#S28，可选）：回合末蒸馏沉淀的目的地。 */
-  readonly longTerm?: LongTermMemoryPort | undefined;
-  /** 长期记忆蒸馏器（#S28，可选）：回合末把自上次以来的事件蒸馏为持久事实。 */
-  readonly extractor?: MemoryExtractorPort | undefined;
-  /** Workflow Memory（P4，可选）：成功回合自动沉淀、下一回合按任务召回参考。 */
-  readonly workflowMemory?: WorkflowMemoryPort | undefined;
-}
-
-/** 完成判定相关端口（闸门 / 审查 / 待办 / 失败台账）。 */
-export interface TurnCompletionServices {
-  /** 回合完成闸门（A1，可选）：模型声明完成时核验最近一次自验证（每回合至多一次）。 */
-  readonly gate?: CompletionGate | undefined;
-  /** 独立审查端口（VER-06，可选）：完成声明时跑一次干净上下文审查。 */
-  readonly reviewer?: ReviewPort | undefined;
-  /** 是否把 reviewer 的 blocker/major 当阻断（默认 false = advisory）。 */
-  readonly reviewBlock?: boolean | undefined;
-  /** 待办端口（可选）：宣告完成时仍有 pending/in_progress 则注入一次纠偏。 */
-  readonly todo?: TodoPort | undefined;
-  /** 验证失败签名台账（U2-2 VRR-Stop）：缺省取跨回合共享单例。 */
-  readonly failureLedger?: TurnFailureLedger | undefined;
-}
-
-/**
- * 回合执行器装配项：**6 项**（执行器 / 记录器 / 策略 / 服务 / 完成判定 / 插话）。
- *
- * 2026-11-22 收敛：旧接口有 19 个可选协作者，回合行为是它们的笛卡尔积。
- * 现在按「策略 / 服务 / 完成判定」分组，新增能力优先进组内端口或中间件，
- * 不再往顶层加字段（`drift:check` 的 `core.turnRunnerOptions` 锁定上限）。
- */
-export interface TurnRunnerOptions {
-  /** 单步执行器（模型请求 + 工具执行的编排入口）。 */
-  readonly stepRunner: StepRunner;
-  /** 会话记录器（事件流事实源与广播出口）。 */
-  readonly recorder: SessionRecorder;
-  /** 回合策略（步数 / 预算 / 成本信封 / 失控护栏）。 */
-  readonly policy: TurnPolicy;
-  /** 本回合协作对象（缺省空对象 = 全部关闭）。 */
-  readonly services?: TurnServices | undefined;
-  /** 完成判定端口（缺省空对象 = 无闸门/审查/待办）。 */
-  readonly completion?: TurnCompletionServices | undefined;
-  /** 回合中 steering 队列（A8，可选）：只在步边界消费一条用户追加指令。 */
-  readonly steering?: (() => SteeringItem | undefined) | undefined;
-}
+import type { TurnRunnerOptions } from "./turnRunner/turnRunnerOptions.ts";
 
 /** 回合执行器：0..n 步，直到模型输出文本（任务完成）；`maxSteps > 0` 时才额外受步数上限约束。 */
 export class TurnRunner {

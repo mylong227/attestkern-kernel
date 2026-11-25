@@ -5,13 +5,9 @@
 //  A. 已注册 ⊆ 本表：ConfigFactory.build 默认路径（即 ConfigToolRegistry.defaultTools 全条件
 //     分支的恒开子集）注册出的每个工具名都取自 TOOL_NAMES 值；
 //  B. 本表自洽：值唯一（无重复 slug）且形态合法（模型可见的注册标识，小写 + 下划线）；
-//  C. 漂移哨兵：写类振荡守卫（loopGuard）不再自持第二套字面量——
-//     其判定经 TOOL_NAMES 派生（MUTATING_TOOLS 危险集已在 toolGate 收敛，此处钉写类侧）。
+//  loopGuard 的源码依赖规则由 boundary:check 检查，测试只验证公开行为。
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
 
 import { TOOL_NAMES, MUTATING_TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { ConfigFactory } from '../../src/kernel/config/configFactory.ts';
@@ -39,18 +35,6 @@ test('B. 本表自洽：值唯一 + 形态合法（小写 slug）', () => {
     seen.add(value);
     assert.match(value, /^[a-z][a-z0-9_]*$/u, `工具名形态非法：${value}`);
   }
-});
-
-test('C. 漂移哨兵：loopGuard 写类口径经 TOOL_NAMES 派生（不再自持第二套字面量）', () => {
-  const loopGuard = readFileSync(
-    join(fileURLToPath(new URL('.', import.meta.url)), '../../src/kernel/core/loop/loopGuard.ts'),
-    'utf8',
-  );
-  assert.ok(loopGuard.includes('TOOL_NAMES'), 'loopGuard 应从 TOOL_NAMES 派生写类口径');
-  assert.ok(
-    !loopGuard.includes("new Set(['edit'"),
-    'loopGuard 不得自持工具名字面量（改工具名时这里会静默漏改）',
-  );
 });
 
 test('D. 写类登记：会落盘的工具必须在 MUTATING_TOOL_NAMES（审计 P0 回归）', () => {

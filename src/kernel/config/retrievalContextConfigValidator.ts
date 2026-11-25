@@ -6,21 +6,13 @@
  * 运行时必须同样合法）。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync,readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { FileConfig } from './configFile.ts';
 import type { RetrievalContextConfig } from '../../contracts/ports/config/retrievalContextConfig.ts';
 import type { RetrievalContextPolicy } from '../../contracts/ports/context/retrievalContextPort.ts';
-import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-
-/** 出厂缺省（defaults/kernel/retrieval-context.json 的形状）。 */
-interface FactoryDefaults {
-  readonly mode: 'off' | 'bm25';
-  readonly maxSnippets: number;
-  readonly maxTokens: number;
-  readonly rewriter: 'off' | 'model';
-  readonly rerank: 'off' | 'model';
-}
+import type { FileConfig } from './configFile.ts';
+import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
+import type { FactoryDefaults } from "./retrievalContextConfigValidator/factoryDefaults.ts";
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY = (() => {

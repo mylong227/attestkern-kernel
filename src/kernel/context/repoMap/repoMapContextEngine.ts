@@ -57,27 +57,28 @@
  * 单例 `repoMapContextEngine` 的薄包装；新调用方应直接用引擎实例。
  */
 
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { ContextEngine, type IndexedCorpus } from '../contextEngine.ts';
-import { ContextEnv } from '../contextEnv.ts';
-import { RepoMapPayload, type RepoMapPayloadPlan } from './repoMapPayload.ts';
-import { Bm25Index } from '../../search/bm25Index.ts';
-import type { RecallItem } from '../semanticIndex.ts';
-import { CodeReferenceGraph } from '../codeReferenceGraph.ts';
-import type { EmbeddingPort } from '../../../contracts/ports/model/embedding.ts';
-import { RecallKnobs } from '../recallKnobs.ts';
-import type { RepoMapContextOptions } from '../../../contracts/ports/context/repoMapContextOptions.ts';
 import type { RepoMapContextEnginePort } from '../../../contracts/ports/context/repoMapContextEnginePort.ts';
-import { CorpusIndexCache } from '../corpusIndexCache.ts';
-import { SemanticIndexCache } from '../semanticIndexCache.ts';
-import { HybridRanker, type RankedRepoMap } from '../hybridRanker.ts';
-import { FileReranker } from '../fileReranker.ts';
-import { RepoMapMemo } from './repoMapMemo.ts';
+import type { RepoMapContextOptions } from '../../../contracts/ports/context/repoMapContextOptions.ts';
+import type { EmbeddingPort } from '../../../contracts/ports/model/embedding.ts';
 import {
-  CacheHitRateCollector,
-  type CacheHitStats,
+CacheHitRateCollector,
+type CacheHitStats,
 } from '../../observability/cacheHitRateCollector.ts';
+import { Bm25Index } from '../../search/bm25Index.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
+import { CodeReferenceGraph } from '../codeReferenceGraph.ts';
+import { ContextEngine,type IndexedCorpus } from '../contextEngine.ts';
+import { ContextEnv } from '../contextEnv.ts';
+import { CorpusIndexCache } from '../corpusIndexCache.ts';
+import { FileReranker } from '../fileReranker.ts';
+import { HybridRanker,type RankedRepoMap } from '../hybridRanker.ts';
+import { RecallKnobs } from '../recallKnobs.ts';
+import type { RecallItem } from '../semanticIndex.ts';
+import { SemanticIndexCache } from '../semanticIndexCache.ts';
+import type { ResolvedRepoMapKnobs } from "./repoMapContextEngine/resolvedRepoMapKnobs.ts";
+import { RepoMapMemo } from './repoMapMemo.ts';
+import { RepoMapPayload,type RepoMapPayloadPlan } from './repoMapPayload.ts';
 
 // 公开符号再导出（保持原 `repoMapContext.ts` 的对外 API 表面不变）。
 export type { RepoMapContextOptions } from '../../../contracts/ports/context/repoMapContextOptions.ts';
@@ -104,16 +105,6 @@ const SEMANTIC_CANDIDATES = 40;
  *  - 这是**默认值变更**：K=40 仍可用 `fileK` 显式开启；回退 K=20 可显式传 20。
  */
 const DEFAULT_FILE_K = 30;
-
-/** 已解析（env + opts 合流后）的纯 BM25 路径旋钮：既用于检索，也构成 memo 键。 */
-interface ResolvedRepoMapKnobs {
-  readonly layered: boolean;
-  readonly fileK: number;
-  readonly symK: number;
-  readonly rerank: boolean;
-  readonly prf: boolean;
-  readonly plan: RepoMapPayloadPlan | null;
-}
 
 /**
  * repo-map 检索引擎——混合检索的编排门面（Facade）。

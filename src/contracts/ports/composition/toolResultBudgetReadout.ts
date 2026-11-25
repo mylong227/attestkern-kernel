@@ -36,29 +36,5 @@ export interface ToolResultBudgetReadout {
   /** 构建期削减节省的字符数（before − after，Σ，按构建次数计）。 */
   readonly trimmedCharsSaved?: number | undefined;
 }
-
-/** 累计面（Σ 口径；每字段独立累计，只累计**有观测**的读数）。 */
-export interface ToolResultBudgetReadoutTotals {
-  /** Σ 外溢条数。 */
-  readonly spilledResults: number;
-  /** Σ 外溢节省字节。 */
-  readonly spilledBytesSaved: number;
-  /** Σ 构建期裁剪工具结果条数。 */
-  readonly trimmedToolResults: number;
-  /** Σ 构建期裁剪消息条数。 */
-  readonly trimmedMessages: number;
-  /** Σ 剪掉的旧工具结果条数。 */
-  readonly snippedToolResults: number;
-  /** Σ 构建期节省字符。 */
-  readonly trimmedCharsSaved: number;
-}
-
-/** 工具结果预算读数存放端口（内核级单槽最新值 + 累计面；`AgentTurnFinalizer` 写、`KernelSentinel` 读）。 */
-export interface ToolResultBudgetReadoutStore {
-  /** 记录一次读数（覆盖式：只保留最新；累计面只累计带观测值的读数）。 */
-  record(readout: ToolResultBudgetReadout): void;
-  /** 最近一次读数；从未记录为 undefined。 */
-  latest(): ToolResultBudgetReadout | undefined;
-  /** 累计面（Σ 口径）。从未记录带观测值的读数为 undefined。 */
-  totals(): ToolResultBudgetReadoutTotals | undefined;
-}
+export type { ToolResultBudgetReadoutStore } from "./toolResultBudgetReadout/toolResultBudgetReadoutStore.ts";
+export type { ToolResultBudgetReadoutTotals } from "./toolResultBudgetReadout/toolResultBudgetReadoutTotals.ts";

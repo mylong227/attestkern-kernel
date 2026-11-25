@@ -1,0 +1,154 @@
+import { AsyncFileLock } from '../../src/kernel/util/concurrency/asyncFileLock.ts';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'vitest';
+import { JsonlStorage } from '../../src/kernel/adapters/storage/jsonlStorage.ts';
+import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
+import { CostBudget } from '../../src/kernel/adapters/model/costBudget.ts';
+import { CheckpointRollbackJournal } from '../../src/kernel/core/checkpointRollbackJournal.ts';
+import { KernelEnv } from '../../src/kernel/config/kernelEnv.ts';
+import type { SessionEvent } from '../../src/contracts/ports/runtime/event.ts';
+import type { WorkspaceSnapshotPort, FileSnapshot } from '../../src/contracts/ports/tool/workspaceSnapshot.ts';
+
+const event = (id: string, seq: number): SessionEvent => ({
+  id, seq, type: 'user', sessionId: 'session', timestamp: '2026-11-25T00:00:00Z', payload: { text: id },
+});
+
+test('JSONL refuses damaged events, duplicate IDs and broken sequence while reading legacy events', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'omni-strict-read-'));
+  try {
+    const storage = new JsonlStorage(directory);
+    assert.deepEqual(await storage.load('absent'), []);
+    const file = join(directory, 'session.jsonl');
+    for (const entries of [
+      [event('one', 1), { ...event('two', 2), type: 'invented' }],
+      [event('one', 1), event('one', 2)],
+      [event('one', 1), event('two', 3)],
+    ]) {
+      await writeFile(file, entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+      await assert.rejects(storage.load('session'));
+    }
+    const legacy = { ...event('legacy', 1), seq: undefined };
+    await writeFile(file, JSON.stringify(legacy) + '\n');
+    assert.equal((await storage.load('session'))[0]?.id, 'legacy');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('hard budgets reject requests without a valid output bound before execution', async () => {
+  const budget = new CostBudget(1, new Map([['test', { inputPer1M: 1, outputPer1M: 1 }]]));
+  let executions = 0;
+  for (const maximum of [undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+    await assert.rejects(budget.runMetered('test', 1, maximum, async () => { executions += 1; }));
+  }
+  assert.equal(executions, 0);
+  await budget.runMetered('test', 1, 10, async () => { executions += 1; });
+  assert.equal(executions, 1);
+});
+
+test('parallel instance environment snapshots do not share mutable settings', async () => {
+  const first = { ...KernelEnv.current(), EXAMPLE_INSTANCE: 'first' };
+  const second = { ...KernelEnv.current(), EXAMPLE_INSTANCE: 'second' };
+  const results = await Promise.all([first, second].map((environment) =>
+    KernelEnv.withSnapshot(Object.freeze(environment), async () => {
+      await Promise.resolve();
+      return KernelEnv.current()['EXAMPLE_INSTANCE'];
+    }),
+  ));
+  assert.deepEqual(results, ['first', 'second']);
+});
+
+test('failed rollback restores clean file bytes and the previous event history', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'omni-rollback-journal-'));
+  const file = join(directory, 'document.txt');
+  const storage = new MemoryStorage();
+  try {
+    await writeFile(file, 'before');
+    const original = [event('before', 1)];
+    await storage.save('session', original);
+    const snapshots: WorkspaceSnapshotPort = {
+      name: 'test',
+      capture: async (): Promise<FileSnapshot> => ({ root: directory, entries: [] }),
+      restore: async (_root, snapshot): Promise<void> => {
+        for (const entry of snapshot.entries) {
+          if (entry.content !== null) await writeFile(join(directory, entry.relPath),
+            Buffer.from(entry.content, entry.encoding ?? 'utf8'));
+        }
+      },
+    };
+    const save = storage.save.bind(storage);
+    let failOnce = true;
+    storage.save = async (sessionId, events): Promise<void> => {
+      if (failOnce) { failOnce = false; throw new Error('disk unavailable'); }
+      await save(sessionId, events);
+    };
+    const journal = new CheckpointRollbackJournal(join(directory, 'journal.json'), storage, snapshots, directory);
+    await assert.rejects(journal.apply('session', [event('after', 1)], {
+      root: directory, entries: [{ relPath: 'document.txt', content: 'after' }],
+    }), /disk unavailable/);
+    assert.equal(await readFile(file, 'utf8'), 'before');
+    assert.deepEqual(await storage.load('session'), original);
+    await journal.recover('session');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a restarted rollback restores the prepared image or finishes the committed image', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'omni-rollback-recovery-'));
+  try {
+    const file = join(directory, 'document.txt');
+    const journalFile = join(directory, 'journal.json');
+    const beforeEvents = [event('before', 1)];
+    const afterEvents = [event('after', 1)];
+    const snapshots: WorkspaceSnapshotPort = {
+      name: 'recovery-test',
+      capture: async () => ({ root: directory, entries: [] }),
+      restore: async (_root, snapshot) => {
+        for (const entry of snapshot.entries) {
+          if (entry.content !== null) await writeFile(join(directory, entry.relPath), entry.content);
+        }
+      },
+    };
+    for (const phase of ['prepared', 'committed'] as const) {
+      const storage = new JsonlStorage(join(directory, 'sessions'));
+      await storage.save('session', afterEvents);
+      await writeFile(file, 'partially-applied');
+      await writeFile(journalFile, JSON.stringify({
+        version: 1, phase, sessionId: 'session', beforeEvents, afterEvents,
+        beforeFiles: { root: directory, entries: [{ relPath: 'document.txt', content: 'before' }] },
+        afterFiles: { root: directory, entries: [{ relPath: 'document.txt', content: 'after' }] },
+      }));
+      const restarted = new JsonlStorage(join(directory, 'sessions'));
+      await new CheckpointRollbackJournal(journalFile, restarted, snapshots, directory).recover('session');
+      assert.equal(await readFile(file, 'utf8'), phase === 'prepared' ? 'before' : 'after');
+      assert.deepEqual(await restarted.load('session'), phase === 'prepared' ? beforeEvents : afterEvents);
+      await assert.rejects(readFile(journalFile), { code: 'ENOENT' });
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('a deferred callback acquires a fresh file lock after its original owner releases it', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'omni-lock-context-'));
+  try {
+    let releaseGate = (): void => undefined;
+    const gate = new Promise<void>((resolve) => { releaseGate = resolve; });
+    let deferred: Promise<string> = Promise.resolve('not-started');
+    const target = join(directory, 'session');
+    await AsyncFileLock.run(target, async () => {
+      deferred = (async () => {
+        await gate;
+        return AsyncFileLock.run(target, async () => 'acquired');
+      })();
+    });
+    releaseGate();
+    assert.equal(await deferred, 'acquired');
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

@@ -1,38 +1,14 @@
-import type { ModelPort } from '../../../contracts/ports/model/model.ts';
-import { MODEL_ADAPTER_IDS, type ModelAdapterId } from '../../../contracts/ports/model/modelAdapterId.ts';
+import { MODEL_ADAPTER_IDS,type ModelAdapterId } from '../../../contracts/ports/model/modelAdapterId.ts';
+import { AnthropicModel } from './anthropicModel.ts';
+import { GeminiModel } from './geminiModel.ts';
+import { LlamaCppModel } from './llamaCppModel.ts';
 import { MockModel } from './mockModel.ts';
 import { OpenAiCompatibleModel } from './openAiCompatibleModel.ts';
-import { AnthropicModel } from './anthropicModel.ts';
 import { ResponsesModel } from './responsesModel.ts';
-import { LlamaCppModel } from './llamaCppModel.ts';
-import { GeminiModel } from './geminiModel.ts';
+export type { ModelAdapterConfig } from "./modelAdapterRegistry/modelAdapterConfig.ts";
+export type { ModelAdapterSpec } from "./modelAdapterRegistry/modelAdapterSpec.ts";
 
-/** 构造一个模型适配器所需的配置（三种 OpenAI 系适配器共用同一形状）。 */
-export interface ModelAdapterConfig {
-  /** 端点地址。 */
-  readonly baseUrl: string;
-  /** 模型名。 */
-  readonly model: string;
-  /** API Key；免 Key 适配器（本地 `llamacpp`）可缺省。 */
-  readonly apiKey?: string | undefined;
-}
-
-/** 一张表的一行：适配器标识 → 兜底数据来源 + 构造器。 */
-export interface ModelAdapterSpec {
-  /** 适配器标识（`--model-adapter` / 厂商预设的 `adapter` 取值）。 */
-  readonly id: string;
-  /**
-   * `defaults/endpoints.json` 中 `modelAdapters` 的记录 id（兜底端点 / 兜底模型 / env 名从这里取）。
-   * 缺省表示该适配器无兜底数据需求（`mock`）。
-   */
-  readonly defaultsId?: string;
-  /**
-   * 构造实例（唯一允许 `new` 各模型适配器的位置）。
-   * @param config 端点 / 模型 / Key。
-   * @returns 模型端口。
-   */
-  readonly create: (config: ModelAdapterConfig) => ModelPort;
-}
+import type { ModelAdapterSpec } from "./modelAdapterRegistry/modelAdapterSpec.ts";
 
 /**
  * 模型适配器注册表（**适配器名 → 构造器的一张表**）。

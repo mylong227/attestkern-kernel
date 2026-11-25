@@ -1,3 +1,6 @@
+export type { HttpAuthorizationRequest } from './ports/security/httpAuthorizationRequest.ts';
+export type { HttpOperation } from './ports/security/httpOperation.ts';
+export type { HttpOperationAuthorizer } from './ports/security/httpOperationAuthorizer.ts';
 /**
  * 稳定契约桶（`@omniharness/kernel/contracts`）。
  *
@@ -78,3 +81,5 @@ export * from './ports/tool/lsp.ts';
 export * from './ports/tool/toolHandler.ts';
 export * from './ports/tool/toolInputSink.ts';
 export * from './ports/util/spectrum.ts';
+
+export type { TextCodec } from './ports/memory/textCodec.ts';

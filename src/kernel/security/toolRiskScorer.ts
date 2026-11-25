@@ -19,28 +19,17 @@
  * 不来自分数本身的语义。
  */
 
-import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
 import type {
-  RiskFeatures,
-  ToolIntentKind,
-  ToolIntentRisk,
+RiskFeatures
 } from '../../contracts/ports/security/toolIntent.ts';
 import { MUTATING_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { ToolIntentPolicy } from './toolIntentPolicy.ts';
 import { Jcs } from '../receipts/jcs.ts';
-
-/** 出厂权重（defaults/kernel/riskScorer.json 的形状）。 */
-interface RiskScorerWeights {
-  readonly base: number;
-  readonly kindWeights: Readonly<Record<ToolIntentKind, number>>;
-  readonly riskAdder: Readonly<Record<ToolIntentRisk, number>>;
-  readonly mutating: number;
-  readonly argsBreadth: number;
-  readonly argsBreadthMaxKeys: number;
-}
+import { ToolIntentPolicy } from './toolIntentPolicy.ts';
+import type { RiskScorerWeights } from "./toolRiskScorer/riskScorerWeights.ts";
 
 /** 模块级单例：同一份权重全进程只读一次（缺文件/残缺当场抛错，fail-closed）。 */
 const WEIGHTS = (() => {

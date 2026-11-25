@@ -1,68 +1,21 @@
-import type { ToolContext, ToolPort } from '../tool/tool.ts';
-import type { Transport } from '../server/transport.ts';
-import type {
-  McpServerInfo,
-  McpResourceDescriptor,
-  McpResourceContent,
-  McpPromptDescriptor,
-  McpResourceTemplate,
-} from './mcpProtocolTypes.ts';
 import type { ToolGatePort } from '../runtime/toolGatePort.ts';
-import type { McpInputRequiredPort } from './mcpInputRequiredPort.ts';
+import type { Transport } from '../server/transport.ts';
 import type { SkillRegistryPort } from '../skill/skillRegistryPort.ts';
-import type { McpTaskPort } from './mcpTaskPort.ts';
+import type { ToolContext,ToolPort } from '../tool/tool.ts';
 import type { McpCtaPort } from './mcpCtaPort.ts';
+import type { McpInputRequiredPort } from './mcpInputRequiredPort.ts';
+import type {
+McpServerInfo
+} from './mcpProtocolTypes.ts';
+import type { ResourcePort } from "./mcpServerOptions/resourcePort.ts";
+import type { McpTaskPort } from './mcpTaskPort.ts';
+export type { McpCacheOptions } from "./mcpServerOptions/mcpCacheOptions.ts";
+export type { PromptPort } from "./mcpServerOptions/promptPort.ts";
+export type { ResourcePort } from "./mcpServerOptions/resourcePort.ts";
 
-/**
- * @beta
- * 资源后端端口：MCP 服务端以此把宿主资源（文件、文档、KV 等）暴露为 resources/list + resources/read。
- * 可选；未注入时服务端对 resources/* 返回空列表（符合协议，不伪造数据）。
- */
-export interface ResourcePort {
-  readonly name: string;
-  list(): Promise<readonly McpResourceDescriptor[]>;
-  read(uri: string): Promise<McpResourceContent>;
-  /**
-   * 可选：资源模板（`resources/templates/list`，2026-07-28 的 CacheableResult 方法之一）。
-   * 未实现时服务端返回空模板列表（不伪造）。
-   * @returns 模板描述列表。
-   */
-  templates?(): Promise<readonly McpResourceTemplate[]>;
-}
+import type { PromptPort } from "./mcpServerOptions/promptPort.ts";
 
-/**
- * @beta
- * 提示模板后端端口：暴露 prompts/list + prompts/get。
- */
-export interface PromptPort {
-  readonly name: string;
-  list(): Promise<readonly McpPromptDescriptor[]>;
-  get(name: string, args: Record<string, unknown>): Promise<string>;
-}
-
-/**
- * @beta
- * 可缓存结果的 TTL/缓存范围配置（2026-07-28 CacheableResult）。
- *
- * 默认值刻意保守：列表类 60s、`resources/read` 30s、`server/discover` 5min；
- * 全部为 `private`（MCP 内容通常随授权上下文变化，默认不跨授权上下文共享）。
- */
-export interface McpCacheOptions {
-  /** 未按方法覆盖时的 TTL（毫秒，默认 60000）。 */
-  readonly ttlMs?: number | undefined;
-  /** 未按方法覆盖时的缓存范围（默认 `private`）。 */
-  readonly cacheScope?: 'public' | 'private' | undefined;
-  /** 按方法覆盖：键为 MCP 方法名（如 `tools/list`）。 */
-  readonly perMethod?: Readonly<
-    Record<
-      string,
-      {
-        readonly ttlMs?: number | undefined;
-        readonly cacheScope?: 'public' | 'private' | undefined;
-      }
-    >
-  >;
-}
+import type { McpCacheOptions } from "./mcpServerOptions/mcpCacheOptions.ts";
 
 /**
  * @beta

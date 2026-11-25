@@ -30,40 +30,20 @@
  * @maturity L1 — 三角色矩阵 / 未知角色与未登记工具 fail-closed / 拒绝优先 / 原因可读 判据钉死
  * @maturityEvidence tests/unit/rbacPolicy.test.ts
  */
-import { log } from '../util/logger.ts';
-import { MUTATING_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
 import type {
-  RoleDecision,
-  RoleDenialCode,
-  RoleName,
-  RolePolicyPort,
+RoleDecision,
+RoleDenialCode,
+RoleName,
+RolePolicyPort,
 } from '../../contracts/ports/security/rolePolicy.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import { MUTATING_TOOL_NAMES,TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { log } from '../util/logger.ts';
+import type { RoleSpec } from "./rbacPolicy/roleSpec.ts";
+export type { RbacPolicyOptions } from "./rbacPolicy/rbacPolicyOptions.ts";
+export type { RoleSpec } from "./rbacPolicy/roleSpec.ts";
 
-/** 角色规格（可被配置覆盖/扩展）。 */
-export interface RoleSpec {
-  /** 允许的工具模式（支持尾部 `*` 通配；`['*']` = 全部）。 */
-  readonly allow: readonly string[];
-  /** 拒绝的工具模式（**优先级高于** `allow`）。 */
-  readonly deny?: readonly string[] | undefined;
-  /** 是否允许写类工具（false ⇒ 写类一律拒，即使 `allow` 命中）。 */
-  readonly mutating?: boolean | undefined;
-}
-
-/** 策略装配项。 */
-export interface RbacPolicyOptions {
-  /**
-   * 工具清单（用于判定"是否已登记"与"哪些是写类"）。
-   *
-   * 可以给静态数组，也可以给**提供器**（每次裁决时求值）。为什么需要提供器
-   * （2026-11-11 审计 P2）：MCP / 插件 / 宿主动态注册的工具在 `Runtime.createRuntime`
-   * **之后**才进注册表，构造期快照会把它们永久判成「未登记」（连 admin 的 `*` 也救不回）。
-   * 缺省取 `TOOL_NAMES` 的全部登记项（静态，不依赖运行时状态）。
-   */
-  readonly toolCatalog?: readonly string[] | (() => readonly string[]) | undefined;
-  /** 角色表覆盖（缺省内建三角色；给出即**整体替换**，避免"半覆盖"产生难以推理的混合语义）。 */
-  readonly roles?: Readonly<Record<RoleName, RoleSpec>> | undefined;
-}
+import type { RbacPolicyOptions } from "./rbacPolicy/rbacPolicyOptions.ts";
 
 /** 跨角色 admin-only 的**治理类**工具（改的是治理状态本身；每条都附理由）。 */
 const GOVERNANCE_TOOLS: readonly string[] = [

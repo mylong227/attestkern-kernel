@@ -1,54 +1,20 @@
-import type { ToolContext, ToolResult } from '../../contracts/ports/tool/tool.ts';
-import { log } from '../../kernel/protocolsSupport.ts';
-import type { ToolRegistryPort } from '../../contracts/ports/tool/toolRegistryPort.ts';
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
-import type { McpConnectorPort, McpConnectionHandle } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
-import { mcpConnector } from './mcpConnector.ts';
-import { mcpToolMapper } from './mcpToolMapper.ts';
-import { McpToolIntegrity } from './mcpToolIntegrity.ts';
-import type { McpCallToolResult, McpToolDescriptor } from './mcpProtocol.ts';
-import { McpProtocol } from './mcpProtocol.ts';
+import type { McpConnectionHandle,McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
-import { KernelEnv, ENV } from '../../kernel/protocolsSupport.ts';
+import type { ToolContext,ToolResult } from '../../contracts/ports/tool/tool.ts';
+import { ENV,KernelEnv,log } from '../../kernel/protocolsSupport.ts';
+import { mcpConnector } from './mcpConnector.ts';
+import type { McpBridgeResult } from "./mcpGateway/mcpBridgeResult.ts";
+import type { McpCallToolResult,McpToolDescriptor } from './mcpProtocol.ts';
+import { McpProtocol } from './mcpProtocol.ts';
+import { McpToolIntegrity } from './mcpToolIntegrity.ts';
+import { mcpToolMapper } from './mcpToolMapper.ts';
 
 export type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
+export type { McpBridgeResult } from "./mcpGateway/mcpBridgeResult.ts";
+export type { McpGatewayOptions } from "./mcpGateway/mcpGatewayOptions.ts";
 
-/**
- * @beta
- * 单个服务器的桥接结果。
- */
-export interface McpBridgeResult {
-  readonly server: string;
-  readonly tools: readonly string[];
-  readonly error?: string;
-}
-
-/**
- * @beta
- * MCP 网关选项。
- */
-export interface McpGatewayOptions {
-  /** 本端工具注册表（把对端工具登记进工具面；端口见 contracts `ToolRegistryPort`）。 */
-  readonly registry: ToolRegistryPort;
-  readonly context: ToolContext;
-  readonly servers: readonly McpServerConfig[];
-  readonly timeoutMs?: number;
-  /**
-   * 允许连接的服务器白名单（fail-closed）。
-   * 非空时只连接白名单内的 server，其余一律拒绝（不发起连接）。
-   * 缺省时读 process.env.OMNI_MCP_ALLOWLIST（逗号分隔）。为空=全部允许。
-   */
-  readonly allowedServers?: readonly string[];
-  /**
-   * 连接器端口（2026-10-02 端口化）。
-   * 缺省用手写 stdio 连接器（`mcpConnector`）；生产装配注入
-   * 「官方 SDK 优先、手写回退」的偏好连接器（src/kernel/adapters/mcp），以获得
-   * 新版协议协商与 Streamable HTTP 远端（url）服务器支持。
-   */
-  readonly connector?: McpConnectorPort | undefined;
-}
-
-
+import type { McpGatewayOptions } from "./mcpGateway/mcpGatewayOptions.ts";
 
 /**
  * @beta
@@ -432,7 +398,6 @@ export class McpGateway {
   public context(): ToolContext {
     return this.options.context;
   }
-
 
 /**
    * 渲染结构化输出（JSON 文本；不可序列化时回退为字符串描述，**绝不抛错**）。

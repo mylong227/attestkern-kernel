@@ -14,34 +14,19 @@
  * @maturityEvidence tests/unit/archiveCurator.test.ts
  */
 import type {
-  Candidate,
-  CandidateArchivePort,
-  PromotionVerdict,
+Candidate,
+CandidateArchivePort,
+PromotionVerdict,
 } from '../../contracts/ports/runtime/evolution.ts';
+import type { ArchiveUpdateOutcome } from "./archiveCurator/archiveUpdateOutcome.ts";
 import type { EliteReentryDiscovery } from './eliteReentryDiscovery.ts';
 
 /** 复核次数超限后的冻结 reason（退役申报，观测可辨）。 */
 const RETIRE_AFTER_RECHECKS = 'rejected:rechecks-exhausted';
+export type { ArchiveCuratorOptions } from "./archiveCurator/archiveCuratorOptions.ts";
+export type { ArchiveUpdateOutcome } from "./archiveCurator/archiveUpdateOutcome.ts";
 
-/** 档案更新结果（Kernel 体检报告数据源）。 */
-export interface ArchiveUpdateOutcome {
-  /** 本轮入档候选数。 */
-  readonly archived: number;
-  /** 本轮复活并排入下轮重入流的候选数（复核超限者不计入）。 */
-  readonly revived: number;
-}
-
-/** 档案管理员选项。 */
-export interface ArchiveCuratorOptions {
-  /** 候选档案端口。 */
-  readonly archive: CandidateArchivePort;
-  /** 精英重入发现引擎（缺省 = 复活者不重入，只归档）。 */
-  readonly reentry?: EliteReentryDiscovery | undefined;
-  /** 工况桶键派生（缺省 = 候选来源算子前缀，如 `twist:a+b` → `twist`）。 */
-  readonly bucketFor?: ((candidate: Candidate) => string) | undefined;
-  /** 同一候选复活复核次数上限（默认 3；超限退役停复活）。 */
-  readonly maxRecheckAttempts?: number | undefined;
-}
+import type { ArchiveCuratorOptions } from "./archiveCurator/archiveCuratorOptions.ts";
 
 /** 档案管理员：入档 → 复活 → 冻结的三段纪律执行者。 */
 export class ArchiveCurator {

@@ -1,25 +1,10 @@
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
-import { defaultInterjectionLexicon } from './interjectionLexicon.ts';
 import type { InterjectionLexicon } from './interjectionLexicon.ts';
+import { defaultInterjectionLexicon } from './interjectionLexicon.ts';
+export type { InterjectionDecision } from "./interjectionClassifier/interjectionDecision.ts";
+export type { InterjectionReason } from "./interjectionClassifier/interjectionReason.ts";
 
-/** 判定依据（透传给 UI / 日志，便于解释"为什么被打断"）。 */
-export type InterjectionReason =
-  | 'attachment-only'
-  | 'interrupt-marker'
-  | 'related-marker'
-  | 'acknowledgement'
-  | 'lexical-overlap'
-  | 'new-topic';
-
-/** 一次插话判定结果。 */
-export interface InterjectionDecision {
-  /** 是否与当前任务相关（true=并入当前任务；false=中断并开启新任务）。 */
-  readonly related: boolean;
-  /** 判定依据。 */
-  readonly reason: InterjectionReason;
-  /** 词面重合度（0–1；无重合为 0，仅用于观测与解释）。 */
-  readonly score: number;
-}
+import type { InterjectionDecision } from "./interjectionClassifier/interjectionDecision.ts";
 
 /**
  * 插话相关性判定器（纯函数，零状态）。

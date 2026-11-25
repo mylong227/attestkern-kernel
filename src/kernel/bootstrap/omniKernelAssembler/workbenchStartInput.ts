@@ -1,0 +1,13 @@
+import type { StoragePort } from "../../../contracts/ports/memory/storage.ts";
+import type { PluginStackHandle } from "../../../contracts/ports/plugin/pluginStack.ts";
+import { WorkbenchHub } from "../../workbench/workbenchHub.ts";
+import type { OmniKernelWorkbenchOptions } from "../omniKernelTypes.ts";
+
+/** 工作台启动入参。 */
+export interface WorkbenchStartInput {
+  readonly storage: StoragePort;
+  /** `undefined` = 调用方关闭了工作台（不 listen）。 */
+  readonly hub: WorkbenchHub | undefined;
+  readonly options: OmniKernelWorkbenchOptions;
+  readonly pluginStack: PluginStackHandle | undefined;
+}

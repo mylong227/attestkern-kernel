@@ -17,54 +17,13 @@
  * 缺的正是把两者**合成一句可行动结论**的这一层。判定优先级见 {@link CacheMissAttributionAnalyst.attribute}。
  */
 import { PrefixStability } from '../context/prefixStability.ts';
+export type { CacheMissAttribution } from "./cacheMissAttributionAnalyst/cacheMissAttribution.ts";
+export type { CacheMissCause } from "./cacheMissAttributionAnalyst/cacheMissCause.ts";
+export type { CacheMissSignals } from "./cacheMissAttributionAnalyst/cacheMissSignals.ts";
 
-/**
- * 缓存未命中的分因。
- *
- * `hit` 不是"未命中"，但它必须留在同一个枚举里：否则调用方拿到 `undefined` 时
- * 分不清"命中了"与"没信号"，又回到"一个数字说不清"的老问题。
- */
-export type CacheMissCause =
-  | 'hit'
-  | 'not-reported'
-  | 'cold-start'
-  | 'prefix-rewrite'
-  | 'ttl-expired'
-  | 'unknown';
+import type { CacheMissSignals } from "./cacheMissAttributionAnalyst/cacheMissSignals.ts";
 
-/** 分因所需的信号（全部来自既有观测面，本模块不采集）。 */
-export interface CacheMissSignals {
-  /** 端点上报的缓存命中 token 数；**undefined = 端点没上报**（与"上报了 0"不同）。 */
-  readonly cachedPromptTokens?: number | undefined;
-  /** 本次请求的输入 token 数（分母；≤0 时无法谈命中率）。 */
-  readonly promptTokens: number;
-  /** 与上一次请求的公共前缀占比（0–1，来自 `PrefixStability.prefixReuse`）；缺省＝未知。 */
-  readonly prefixReuseRatio?: number | undefined;
-  /** 距上一次请求的间隔（毫秒）；缺省＝未知。 */
-  readonly gapMs?: number | undefined;
-  /** provider 的缓存 TTL（毫秒）；缺省取 {@link CacheMissAttributionAnalyst.DEFAULT_PROMPT_CACHE_TTL_MS}。 */
-  readonly ttlMs?: number | undefined;
-  /** 本会话此前是否已有请求；缺省按下 `gapMs`/`prefixReuseRatio` 是否存在推断。 */
-  readonly hasPreviousRequest?: boolean | undefined;
-  /**
-   * 本会话内**上报了缓存字段**的调用次数（0 = 一次都没有；含"尚无模型调用"）。
-   *
-   * 为什么需要它：`cachedPromptTokens` 缺省时，会话面板原先只能说"端点未上报缓存字段"，
-   * 而"还没跑过任何模型调用"与"跑过了但端点不给字段"是两件事（前者什么都不用做）。
-   * 缺省＝未知（沿用旧文案）。
-   */
-  readonly reportedCalls?: number | undefined;
-}
-
-/** 一次分因结果（结论 + 一句话理由 + 原始证据）。 */
-export interface CacheMissAttribution {
-  /** 分因。 */
-  readonly cause: CacheMissCause;
-  /** 可直接进日志/面板的**一句话理由**（含具体数字，便于当场核对）。 */
-  readonly reason: string;
-  /** 原始证据（判据与排障都读它，不含推断）。 */
-  readonly evidence: Readonly<Record<string, unknown>>;
-}
+import type { CacheMissAttribution } from "./cacheMissAttributionAnalyst/cacheMissAttribution.ts";
 
 /** 分因器（纯静态、无状态）。 */
 export class CacheMissAttributionAnalyst {

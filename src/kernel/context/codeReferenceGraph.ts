@@ -28,11 +28,12 @@
  *   方向写反且已被实测证伪（谱隙 0.31、稳态远非均匀）；真机理是查询不敏感型常量偏置
  * @maturityEvidence tests/unit/codeReferenceGraph.test.ts
  */
-import { CodeGraphIndex } from './codeGraphIndex.ts';
-import type { CodeGraph } from './codeGraphIndex.ts';
 import { Bm25Index } from '../search/bm25Index.ts';
-import type { IndexedCorpus } from './contextEngine.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
+import type { CodeGraph } from './codeGraphIndex.ts';
+import { CodeGraphIndex } from './codeGraphIndex.ts';
+import type { GraphSignal } from "./codeReferenceGraph/graphSignal.ts";
+import type { IndexedCorpus } from './contextEngine.ts';
 
 /**
  * CodeReferenceGraph — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -288,34 +289,10 @@ const DAMPING = 0.85;
 
 /** 查询邻域扩散跳数：1 跳 = 直接引用邻居（Aider 经验，「先邻居后远亲」）。 */
 const HOP = 1;
+export type { GraphSignal } from "./codeReferenceGraph/graphSignal.ts";
 
-/** 图信号产物：稀疏图 + 归一化文件中心性。 */
-export interface GraphSignal {
-  /** 稀疏化后的邻接表（节点数 = 符号数）。 */
-  readonly graph: CodeGraph;
-  /** 边总数（用于诚实报告图密度）。 */
-  readonly edgeCount: number;
-  /** 文件相对路径 → 归一化 PageRank 中心性 [0,1]。 */
-  readonly fileCentrality: ReadonlyMap<string, number>;
-}
+import type { CachedGraphSignal } from "./codeReferenceGraph/cachedGraphSignal.ts";
 
-/**
- * 按 root 缓存图信号（进程级，文件结构剧变时 clearGraphSignal 失效）。
- *
- * **有界**（2026-09-19 堆爆审计）：进程级 Map 必须有上限——长驻进程（server / 多工作区）里
- * 每个 root 都会留一份「图 + 文件中心性」，无上限就是同一类无界增长。上限 {@link MAX_CACHED_ROOTS}
- * 按**插入序**淘汰最旧一条（Map 保序），并用 `clearGraphSignal` 提供显式失效。
- *
- * **陈旧防护（2026-10-03 修，审计 C7）**：缓存值挂**语料实例**（`{ corpus, signal }`），
- * 命中时校验实例同一性。此前只按 root 键，而语料缓存（CorpusIndexCache）在 TTL 到期时会
- * 自动重建新 IndexedCorpus（符号数量与顺序可变），图信号却留着旧实例的符号下标——
- * `graphNeighborFileRoute` 拿旧下标索引新符号数组，邻居映射静默错文件（越界项被 `?.file` 吞掉），
- * 检索错而不报。挂实例同一性后，语料重建即自动重建图信号，与语料生命周期严格同步。
- */
-interface CachedGraphSignal {
-  readonly corpus: IndexedCorpus;
-  readonly signal: GraphSignal;
-}
 const cache = new Map<string, CachedGraphSignal>();
 
 /** 进程级图信号缓存的最大 root 数（超出按插入序淘汰最旧）。 */

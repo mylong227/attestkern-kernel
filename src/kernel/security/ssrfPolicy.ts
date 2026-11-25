@@ -22,15 +22,18 @@
  * - 非法条目（坏 CIDR、空字符串、含空白的域名）⇒ **抛错**（fail-closed），不静默丢弃——
  *   静默丢弃会让人以为「配上了」，实际护栏比预期更松。
  */
+import type { ResolvedSsrfPolicy } from '../../contracts/ports/security/ssrfPolicy.ts';
+import type { SsrfPolicyConfig } from '../../contracts/ports/security/ssrfPolicyConfig.ts';
 import { builtinDefaults } from '../util/builtinDefaults.ts';
 import { IpAddress } from '../util/ipAddress.ts';
-import type { SsrfPolicyConfig } from '../../contracts/ports/security/ssrfPolicyConfig.ts';
-import type { ResolvedSsrfPolicy } from '../../contracts/ports/security/ssrfPolicy.ts';
 
 /**
  * SsrfPolicy —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
  */
 export class SsrfPolicy {
+  public declare readonly metadataHosts: ResolvedSsrfPolicy['metadataHosts'];
+  public declare readonly internalSuffixes: ResolvedSsrfPolicy['internalSuffixes'];
+  public declare readonly ipv4Blocks: ResolvedSsrfPolicy['ipv4Blocks'];
   /**
    * 校验并解析策略配置（缺省回落默认档）。
    * @param config 配置文件中的 `ssrfPolicy` 段（可为 undefined）
@@ -117,18 +120,11 @@ export class SsrfPolicy {
 }
 
 /**
- * SSRF 策略表（已解析、已校验，供实现直接消费）。
- * 纯数据形状定义见 `ports/security/ssrfPolicy` 的 `ResolvedSsrfPolicy`；此处同名合并以保持与
- * `class SsrfPolicy` 的既有「值（解析器）+ 数据形状」双语义，调用点零改动。
- */
-export interface SsrfPolicy extends ResolvedSsrfPolicy {}
-
-/**
  * 配置文件中 `ssrfPolicy` 段的形状（原始 JSON 值，未校验）。
  * 三个字段均可缺省（缺省即回落默认表）。
  */
-export type { SsrfPolicyConfig } from '../../contracts/ports/security/ssrfPolicyConfig.ts';
 export type { ResolvedSsrfPolicy } from '../../contracts/ports/security/ssrfPolicy.ts';
+export type { SsrfPolicyConfig } from '../../contracts/ports/security/ssrfPolicyConfig.ts';
 
 /**
  * `defaults/ssrf.json` 的原始内容（模块加载期读出，缺失/残缺即抛错）。

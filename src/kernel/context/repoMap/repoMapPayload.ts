@@ -43,41 +43,20 @@
  * @maturityEvidence tests/unit/repoMapPayload.test.ts
  */
 
-import { RepoMap, type SymbolNode } from './repoMap.ts';
 import { Bm25Index } from '../../search/bm25Index.ts';
 import { ContentStopWords } from '../contentStopWords.ts';
 import type { IndexedCorpus } from '../contextEngine.ts';
+import { RepoMap,type SymbolNode } from './repoMap.ts';
+import type { RepoMapPayloadPlan } from "./repoMapPayload/repoMapPayloadPlan.ts";
 
 /** 每档最多给几个「命中符号名」（防止单文件符号过多把尾部档也撑大）。 */
 const NAME_TIER_MAX_SYMBOLS = 3;
+export type { RepoMapPayloadInput } from "./repoMapPayload/repoMapPayloadInput.ts";
+export type { RepoMapPayloadPlan } from "./repoMapPayload/repoMapPayloadPlan.ts";
 
-/** 载荷档位计划：前 `fullTier` 个文件给完整大纲，紧随 `nameTier` 个给「路径 + 命中符号名」。 */
-export interface RepoMapPayloadPlan {
-  /** 完整符号大纲档的文件个数。 */
-  readonly fullTier: number;
-  /** 「路径 + 命中符号名」档的文件个数（排在 `fullTier` 之后）。 */
-  readonly nameTier: number;
-}
+import type { RepoMapPayloadInput } from "./repoMapPayload/repoMapPayloadInput.ts";
 
-/** 载荷组装输入。 */
-export interface RepoMapPayloadInput {
-  /** 已索引语料（提供符号表与分词口径）。 */
-  readonly corpus: IndexedCorpus;
-  /** 已按相关度降序的命中文件 rel 列表（**已截断到预算**）。 */
-  readonly files: readonly string[];
-  /** 已按相关度降序的命中符号（`# Relevant Symbols` 段）。 */
-  readonly symbols: readonly SymbolNode[];
-  /** 查询原文（用于抽取内容词，决定第 4..8 档列哪些符号名）。 */
-  readonly query: string;
-}
-
-/** 语料级符号视图（按文件分组，WeakMap 缓存）。 */
-interface CorpusSymbolView {
-  /** 文件 rel → 该文件声明的符号。 */
-  readonly byFile: ReadonlyMap<string, readonly SymbolNode[]>;
-  /** 文件 rel → 各符号**名字的分词词集**（与 `byFile` 同序，惰性填充）。 */
-  readonly nameTokens: Map<string, readonly ReadonlySet<string>[]>;
-}
+import type { CorpusSymbolView } from "./repoMapPayload/corpusSymbolView.ts";
 
 /**
  * 梯度投送器：按名次分档装配 repo-map 上下文文本。无状态、确定性、无第三方依赖。

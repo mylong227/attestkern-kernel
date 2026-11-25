@@ -28,46 +28,16 @@
  */
 import type { EvolutionSignal } from '../../contracts/ports/runtime/evolution.ts';
 import type {
-  WorkflowStep,
-  WorkflowTemplate,
+WorkflowStep,
+WorkflowTemplate,
 } from '../capability/schemas/workflowTemplateSchema.ts';
+import type { WorkflowTemplateCandidate } from "./successPatternDistiller/workflowTemplateCandidate.ts";
+export type { SuccessPatternDistillerOptions } from "./successPatternDistiller/successPatternDistillerOptions.ts";
+export type { WorkflowTemplateCandidate } from "./successPatternDistiller/workflowTemplateCandidate.ts";
 
-/** 蒸馏出的工作流模板候选（进 L1 注册表前的形状）。 */
-export interface WorkflowTemplateCandidate {
-  /** 候选资产本体（`WorkflowTemplateSchema.validate` 必须通过）。 */
-  readonly asset: WorkflowTemplate;
-  /** 聚类签名（组合键去重升序 `'|'` 连接；与信号 `key` 同构）。 */
-  readonly signature: string;
-  /** 观测到该组合的成功次数（≥ 阈值才成候选）。 */
-  readonly frequency: number;
-  /**
-   * 信任档：蒸馏产物**不是** `core`——它由生产观测归纳而来，属"需要治理面"的一档。
-   * 与 ADR-0009 的档位语义对齐：`signed` = 经校验/有出处的产物（模板走 Schema 校验 + 台账）。
-   */
-  readonly trustTier: 'signed';
-  /** 审计证据（人类可读单行；**只存不解析**，见模块注释的 M3 纪律）。 */
-  readonly evidence: readonly string[];
-}
+import type { SuccessPatternDistillerOptions } from "./successPatternDistiller/successPatternDistillerOptions.ts";
 
-/** 蒸馏器选项。 */
-export interface SuccessPatternDistillerOptions {
-  /** 升格阈值：同一组合至少被观测到这么多次才成候选（默认 3，与失败侧对称）。 */
-  readonly frequencyThreshold?: number | undefined;
-  /** 观测记录累积上限（默认 512；超出淘汰最旧者）。 */
-  readonly maxRecords?: number | undefined;
-  /** 候选数上限（默认 64；频次降序取前 N）。 */
-  readonly maxCandidates?: number | undefined;
-}
-
-/** 一次成功观测（有界缓冲里的记录）。 */
-interface SuccessObservation {
-  /** 组合键（去重升序 `'|'` 连接）。 */
-  readonly signature: string;
-  /** 组合成员（保留原始顺序，用于构造流程步骤）。 */
-  readonly combination: readonly string[];
-  /** 审计证据。 */
-  readonly evidence: string;
-}
+import type { SuccessObservation } from "./successPatternDistiller/successObservation.ts";
 
 /** 成功侧蒸馏器：成功轨迹 ⇒ 工作流模板候选（双源信号的"成功半边"）。 */
 export class SuccessPatternDistiller {

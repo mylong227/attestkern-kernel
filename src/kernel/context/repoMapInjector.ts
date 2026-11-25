@@ -1,26 +1,11 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
-import type { BudgetDegradeSignal } from '../../contracts/ports/model/budgetDegrade.ts';
-import type { RepoMapContextEnginePort } from '../../contracts/ports/context/repoMapContextEnginePort.ts';
 import { log } from '../util/logger.ts';
+import type { RepoMapInjectorOptions } from "./repoMapInjector/repoMapInjectorOptions.ts";
 import { TaskQueryDeriver } from './taskQueryDeriver.ts';
 
 /** 自动降档时的载荷形态：只保留 Top-1 的完整符号大纲。 */
 const DEGRADE_PAYLOAD_SHAPE = 'degrade' as const;
-
-/** repo-map 注入器装配项。 */
-export interface RepoMapInjectorOptions {
-  /** 工作区根（缺省不注入）。 */
-  readonly workspaceRoot?: string | undefined;
-  /** 是否启用（缺省 true；显式 false 关闭）。 */
-  readonly enabled?: boolean | undefined;
-  /** repo-map 上下文引擎（组合根注入的单例）。 */
-  readonly engine: RepoMapContextEnginePort;
-  /** 语义嵌入端口（可选）：非空走「BM25 ∪ 语义 RRF」混合路径。 */
-  readonly embedding?: EmbeddingPort | undefined;
-  /** 预算降档信号（可选）：软阈值越过后强制纯 BM25 + 收缩大纲。 */
-  readonly budgetDegrade?: BudgetDegradeSignal | undefined;
-}
+export type { RepoMapInjectorOptions } from "./repoMapInjector/repoMapInjectorOptions.ts";
 
 /**
  * repo-map 注入器：从事件流推导任务文本，按任务形状闸决定是否构建，并处理混合检索/降档。

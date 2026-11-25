@@ -17,45 +17,22 @@
 
 import type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { SessionRecorder } from './sessionRecorder.ts';
-import { LongHorizonProtocol, type LongHorizonFeature } from '../context/longHorizonProtocol.ts';
-import { PreCompletionChecklist } from './preCompletionChecklist.ts';
-import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';
-import { ToolCallPairs } from './toolCallPairs.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
 import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { LongHorizonProtocol,type LongHorizonFeature } from '../context/longHorizonProtocol.ts';
+import type { LongHorizonCoordinatorOptions } from "./longHorizonCoordinator/longHorizonCoordinatorOptions.ts";
+import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';
+import { PreCompletionChecklist } from './preCompletionChecklist.ts';
+import type { SessionRecorder } from './sessionRecorder.ts';
+import { ToolCallPairs } from './toolCallPairs.ts';
+export type { LongHorizonCoordinatorOptions } from "./longHorizonCoordinator/longHorizonCoordinatorOptions.ts";
+export type { LongHorizonToolFailures } from "./longHorizonCoordinator/longHorizonToolFailures.ts";
+export type { LongHorizonTurnRecord } from "./longHorizonCoordinator/longHorizonTurnRecord.ts";
 
-/** 协调器构造参数。 */
-export interface LongHorizonCoordinatorOptions {
-  /** 工作区根（状态件只能落在这里）。 */
-  readonly workspaceRoot: string;
-  /** 沙箱端口（可选）：验证命令执行前先过沙箱。 */
-  readonly sandbox?: SandboxPort | undefined;
-  readonly verificationRunner?: TestCommandRunner | undefined;
-  /** 进程环境（缺省 `process.env`；测试可注入）。 */
-  readonly env?: NodeJS.ProcessEnv | undefined;
-  /** 可注入时钟（测试用；缺省 `Date.now`）。 */
-  readonly now?: (() => number) | undefined;
-}
+import type { LongHorizonTurnRecord } from "./longHorizonCoordinator/longHorizonTurnRecord.ts";
 
-/** 一轮长时程回合的内存记录（回合结束即释放）。 */
-export interface LongHorizonTurnRecord {
-  /** 本轮协议实例（完成闸门与收尾共用，保证 verify 结果复用）。 */
-  readonly protocol: LongHorizonProtocol;
-  /** 本轮的**原始用户提示**（不要用 `lastUserText`：它可能取到 nudge/检查清单）。 */
-  readonly prompt: string;
-  /** 回合开始时间戳（毫秒）。 */
-  readonly startedAt: number;
-}
-
-/** 工具失败统计（progress.md 只写计数与少量名字，不写全部输出）。 */
-export interface LongHorizonToolFailures {
-  /** 本回合失败的工具结果条数。 */
-  readonly count: number;
-  /** 失败工具名（去重，按首次出现顺序；最多 8 个）。 */
-  readonly names: readonly string[];
-}
+import type { LongHorizonToolFailures } from "./longHorizonCoordinator/longHorizonToolFailures.ts";
 
 /** 失败工具名记录上限。 */
 const MAX_FAILED_TOOL_NAMES = 8;

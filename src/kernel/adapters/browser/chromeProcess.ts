@@ -27,38 +27,20 @@
  * 混进 `BrowserSession` 会让那个类既管 CDP 又管进程，也更容易漏掉清理路径
  * ——「泄漏一个浏览器进程」是这类功能最典型的线上事故。
  */
-import { execFileSync, spawn } from 'node:child_process';
-import type { ChildProcessByStdio } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync,spawn } from 'node:child_process';
+import { existsSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Readable } from 'node:stream';
 
+import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { ProcessTreeKiller } from '../tool/shell/processTreeKiller.ts';
 import { BrowserProcessQuery } from './browserProcessQuery.ts';
-import { runtimeLimits } from '../../util/runtimeLimits.ts';
+import type { ChromeChild } from "./chromeProcess/chromeChild.ts";
 
-/** 本类启动的子进程形态：stdin 忽略、stdout/stderr 为管道。 */
-type ChromeChild = ChildProcessByStdio<null, Readable, Readable>;
+import type { ChromeLaunchResult } from "./chromeProcess/chromeLaunchResult.ts";
+export type { ChromeLaunchResult } from "./chromeProcess/chromeLaunchResult.ts";
+export type { ChromeProcessOptions } from "./chromeProcess/chromeProcessOptions.ts";
 
-/** 启动结果。 */
-export interface ChromeLaunchResult {
-  /** DevTools 浏览器级 WebSocket 端点。 */
-  readonly webSocketUrl: string;
-  /** 调试端口（从端点反解，供 `/json/version` 使用）。 */
-  readonly port: number;
-}
-
-/** 启动选项。 */
-export interface ChromeProcessOptions {
-  /** 可执行文件绝对路径。 */
-  readonly executable: string;
-  /** 用户数据目录（必须是本进程独占的临时目录，避免污染用户配置或互相串味）。 */
-  readonly userDataDir: string;
-  /** 额外命令行参数（会拼在内置参数之后）。 */
-  readonly extraArgs?: readonly string[] | undefined;
-  /** 等待 DevTools 端点就绪的超时毫秒数（默认 30s）。 */
-  readonly launchTimeoutMs?: number | undefined;
-}
+import type { ChromeProcessOptions } from "./chromeProcess/chromeProcessOptions.ts";
 
 /** 本类内置的启动参数（与 `web/test/browserHarness.mjs` 的 E1 路线保持同源）。 */
 const BASE_ARGS = [

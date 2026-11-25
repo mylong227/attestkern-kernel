@@ -1,26 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { dirname,join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
 
 import { Shape } from '../../util/shapeGuard.ts';
+import type { FlagSetRule } from "./dangerousCommands/flagSetRule.ts";
 
-/** 结构层旗标集规则（来自 `dangerous-commands.json` 的 `flagSets`）。 */
-interface FlagSetRule {
-  /** 命令词（如 `rm`；匹配器同时识别 `/bin/rm`、`busybox rm` 等路径形态）。 */
-  readonly command: string;
-  /** 命中后返回的静态标签（如 `rm(recursive+force)`）。 */
-  readonly label: string;
-  /** 必须**同时**命中的「或」旗标组：外层 AND、内层 OR。 */
-  readonly all: readonly (readonly string[])[];
-}
-
-/** 单一真源的加载结果：短语表 + 结构层旗标集。 */
-interface DangerousRules {
-  /** 规范化后的子串短语。 */
-  readonly patterns: readonly string[];
-  /** 结构层旗标集规则。 */
-  readonly flagSets: readonly FlagSetRule[];
-}
+import type { DangerousRules } from "./dangerousCommands/dangerousRules.ts";
 
 /**
  * 旗标别名形状：长旗标 `--recursive`（精确匹配）或短旗标 `-r`（按字母包含匹配，

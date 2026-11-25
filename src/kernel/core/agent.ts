@@ -1,53 +1,55 @@
+import type { FileAttachment,ImageContent } from '../../contracts/ports/model/model.ts';
 import type { DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
 
-import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
-import { SessionRecorder } from './sessionRecorder.ts';
-import { RunManifestBuilder } from './runManifestBuilder.ts';
-import { ToolExposurePlanner } from './toolExposurePlanner.ts';
-import { SessionInjector } from './sessionInjector.ts';
-import { AgentSessionRuntime } from './agentSessionRuntime.ts';
-import { SteeringQueue } from './steering/steeringQueue.ts';
-import { InterjectionClassifier, type InterjectionDecision } from './steering/interjectionClassifier.ts';
-import { InterjectionLexicon } from './steering/interjectionLexicon.ts';
-import { TurnRunner } from './turnRunner.ts';
-import type { TurnOutcome } from './turnRunner.ts';
-import { CheckpointManager } from './checkpointManager.ts';
+import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import type { AgentPort,AgentResult } from '../../contracts/ports/runtime/agent.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
-import { AgentTurnSetup } from './agentTurnSetup.ts';
-import { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
-import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
-import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
-import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
-import { AuditRecorder } from '../receipts/auditRecorder.ts';
-import { EffectJournal } from './effectJournal.ts';
-import { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
-import type { AgentPort, AgentResult } from '../../contracts/ports/runtime/agent.ts';
-import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
-import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
-import type { ReasoningEffort } from '../util/reasoningBudget.ts';
-import { RuntimeFlags } from './runtimeFlags.ts';
-import { ConfigSections, type ConfigView } from '../config/configSections.ts';
-import { SkillRegistry } from '../skill/skillRegistry.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
+import { ConfigSections,type ConfigView } from '../config/configSections.ts';
+import { KernelEnv } from '../config/kernelEnv.ts';
+import { TokenEstimatorCalibrator } from '../context/tokenEstimatorCalibrator.ts';
+import { PolicySnapshotBuilder } from '../governance/policySnapshotBuilder.ts';
+import { AuditRecorder } from '../receipts/auditRecorder.ts';
+import { AuthorizationLedger } from '../receipts/authorizationLedger.ts';
+import { CalibrationUnitsJournal } from '../security/calibrationUnitsJournal.ts';
 import { CapabilityLedger } from '../security/capabilityLedger.ts';
 import { CapFlowPolicy } from '../security/capflowPolicy.ts';
-import { AgentTurnFinalizer } from './agentTurnFinalizer.ts';
+import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
+import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
+import { SkillRegistry } from '../skill/skillRegistry.ts';
+import { Id } from '../util/id.ts';
+import { log,Logger } from '../util/logger.ts';
+import type { ReasoningEffort } from '../util/reasoningBudget.ts';
+import { WorkspaceIdentity } from '../util/workspaceIdentity.ts';
+import type { SessionTurnInput } from "./agent/sessionTurnInput.ts";
+import { AgentSessionRuntime } from './agentSessionRuntime.ts';
 import { AgentStepAssembler } from './agentStepAssembler.ts';
-import { SessionStateStore } from './session/sessionStateStore.ts';
+import { AgentTurnFinalizer } from './agentTurnFinalizer.ts';
+import { AgentTurnSetup } from './agentTurnSetup.ts';
+import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
+import { CheckpointManager } from './checkpointManager.ts';
+import { EffectJournal } from './effectJournal.ts';
+import { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
+import { CancellationToken } from './loop/cancellationToken.ts';
+import type { EventPersister } from './loop/eventPersister.ts';
+import {
+PlanningDirective,
+TaskComplexityClassifier,
+} from './planning/taskComplexityClassifier.ts';
+import { RunManifestBuilder } from './runManifestBuilder.ts';
+import { RuntimeFlags } from './runtimeFlags.ts';
 import type { Session } from './session/session.ts';
 import type { SessionScopedState } from './session/sessionScopedState.ts';
-import type { EventPersister } from './loop/eventPersister.ts';
-import { CancellationToken } from './loop/cancellationToken.ts';
-import { Id } from '../util/id.ts';
-import { WorkspaceIdentity } from '../util/workspaceIdentity.ts';
-import { log, Logger } from '../util/logger.ts';
-import {
-  PlanningDirective,
-  TaskComplexityClassifier,
-} from './planning/taskComplexityClassifier.ts';
-import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
+import { SessionStateStore } from './session/sessionStateStore.ts';
+import { SessionInjector } from './sessionInjector.ts';
+import { SessionRecorder } from './sessionRecorder.ts';
+import { InterjectionClassifier,type InterjectionDecision } from './steering/interjectionClassifier.ts';
+import { InterjectionLexicon } from './steering/interjectionLexicon.ts';
+import { SteeringQueue } from './steering/steeringQueue.ts';
+import { ToolExposurePlanner } from './toolExposurePlanner.ts';
+import type { TurnOutcome } from './turnRunner.ts';
+import { TurnRunner } from './turnRunner.ts';
 
 /**
  * 回合时限默认值：30 分钟软提醒 + 8 小时硬熔断（LR-05，2026-10-20 从 1 小时提高）。
@@ -61,28 +63,14 @@ import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniH
 // AgentResult 契约已上移至 ports/agent.ts（端口契约），此处 re-export 以保公开 API 稳定。
 export type { AgentResult };
 
-/** 回合主体执行的输入（把 continueSession 的局部依赖收敛成对象，避免长参数表）。 */
-interface SessionTurnInput {
-  readonly sessionId: string;
-  readonly recorder: SessionRecorder;
-  readonly eventLog: AppendOnlyEventLog;
-  readonly effort: ReasoningEffort | undefined;
-  readonly policySnapshotHash: string;
-  readonly effectJournal?: EffectJournal | undefined;
-  readonly authorizationLedger?: AuthorizationLedger | undefined;
-}
-
-/** 回合主体的结果面（persisted 口径 = 最终数据是否完整落盘）。 */
-interface SessionTurnFinish {
-  readonly outcome: TurnOutcome;
-  readonly persistenceError: string | undefined;
-}
+import type { SessionTurnFinish } from "./agent/sessionTurnFinish.ts";
 
 /**
  * @beta
  * Agent：事件溯源式回合执行器（模型 → 工具 → 审批 → 沙箱 → 回灌 → 收敛）。
  */
 export class Agent implements AgentPort {
+  private readonly environment = Object.freeze({ ...KernelEnv.current() });
   /** 核心运维开关（`OMNI_*` 唯一解析处）。 */
   private readonly flags = RuntimeFlags.fromProcess();
   /** 配置分区视图（首次读取构造，随后复用；避免每次读配置都重算 Pick）。 */
@@ -481,10 +469,11 @@ export class Agent implements AgentPort {
     // 释放挂在 Promise 的 `.finally` 上——正常收尾、回合异常、构造抛错三条路径统一归还。
     const releaseSlot = this.sessions.reserve(sessionId);
     // 单次会话绑定一个 traceId，期间所有结构化日志自动携带（AsyncLocalStorage 传播）。
-    return log.withTrace(Logger.nextTraceId(sessionId), async () => {
+    return KernelEnv.withSnapshot(this.environment, () => log.withTrace(Logger.nextTraceId(sessionId), async () => {
       log.info('session.start', { sessionId, mode, sourceId });
       const eventLog = new AppendOnlyEventLog();
       if (sourceId !== undefined) {
+        await this.autoCheckpoints.recover?.(sourceId);
         eventLog.hydrate(await this.runtime.storage.load(sourceId));
       }
       const persistedEventCount = mode === 'resume' ? eventLog.size() : 0;
@@ -554,7 +543,7 @@ export class Agent implements AgentPort {
         persisted: persistenceFailure === undefined,
         ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),
       });
-    }).finally(releaseSlot);
+    })).finally(releaseSlot);
   }
 
   /**

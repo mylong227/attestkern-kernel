@@ -1,0 +1,12 @@
+
+/** 披露包复核问题码（机读）。 */
+export type DisclosurePackProblemCode =
+  | 'MALFORMED_PACK'
+  | 'DUPLICATE_SESSION'
+  | 'SESSION_MISMATCH'
+  | 'CERTIFICATE_INVALID'
+  | 'PROOF_INVALID'
+  | 'RECEIPTS_INVALID'
+  | 'RECEIPT_BINDING_MISMATCH'
+  | 'SIGNATURE_INVALID'
+  | 'UNPROVEN_ORIGIN';

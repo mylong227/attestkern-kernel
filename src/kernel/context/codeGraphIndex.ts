@@ -16,8 +16,9 @@
  */
 
 import { Bm25Index } from '../search/bm25Index.ts';
-import type { SymbolNode } from './repoMap/repoMap.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
+import type { GraphSource } from "./codeGraphIndex/graphSource.ts";
+import type { SymbolNode } from './repoMap/repoMap.ts';
 
 /**
  * CodeGraphIndex 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
@@ -203,18 +204,10 @@ export class CodeGraphIndex {
     return s;
   }
 }
+export type { CodeGraph } from "./codeGraphIndex/codeGraph.ts";
+export type { GraphSource } from "./codeGraphIndex/graphSource.ts";
 
-/** 构建图所需的最小语料视图（避免与 IndexedCorpus 形成循环类型依赖）。 */
-export interface GraphSource {
-  readonly symbols: readonly SymbolNode[];
-  readonly fileText: ReadonlyMap<string, string>;
-}
-
-/** 有向带权邻接表：adj[i] = [[邻居j, 权重], ...]。 */
-export interface CodeGraph {
-  readonly n: number;
-  readonly adj: ReadonlyArray<ReadonlyArray<readonly [number, number]>>;
-}
+import type { CodeGraph } from "./codeGraphIndex/codeGraph.ts";
 
 /**
  * 代码停用词 + 短名过滤：这些名字当引用边太噪，直接丢弃。

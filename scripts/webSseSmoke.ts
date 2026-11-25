@@ -12,50 +12,15 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { Agent, fetch, type RequestInit, type Response } from 'undici';
 
 import { WebDemoHost } from '../examples/web/hostServer.mjs';
+import type { HostListenInfo } from "./webSseSmoke/hostListenInfo.ts";
 
-/** 宿主监听信息（WebDemoHost.listen() 返回形状）。 */
-interface HostListenInfo {
-  /** 本宿主监听地址。 */
-  url: string;
-  /** 实际监听端口（回环分配）。 */
-  port: number;
-  /** 内核工作台地址（SSE/state/answers 对接面）。 */
-  workbenchUrl: string;
-  /** 工作台访问令牌。 */
-  token: string;
-}
+import type { WorkbenchConfig } from "./webSseSmoke/workbenchConfig.ts";
 
-/** GET /api/config 载荷。 */
-interface WorkbenchConfig {
-  /** 工作台地址（与宿主监听信息一致）。 */
-  workbenchUrl: string;
-  /** 工作台访问令牌（与宿主监听信息一致）。 */
-  token: string;
-}
+import type { TaskCreated } from "./webSseSmoke/taskCreated.ts";
 
-/** POST /api/tasks 载荷。 */
-interface TaskCreated {
-  /** 新会话 id（`sess-web-` 前缀）。 */
-  sessionId: string;
-}
+import type { SessionStateView } from "./webSseSmoke/sessionStateView.ts";
 
-/** state 投影（WorkbenchServer 投影的冒烟所需最小面）。 */
-interface SessionStateView {
-  /** 待用户回答的提问（未出现时缺省）。 */
-  pendingAsk?: { questions: { id: string }[] };
-  /** 投影消息列表。 */
-  messages: { role: string; content: unknown; kind?: string; toolName?: string }[];
-}
-
-/** 冒烟观测结果。 */
-interface SmokeResult {
-  /** 收到的 SSE 帧数。 */
-  frames: number;
-  /** 出现过的事件类型（字典序）。 */
-  types: string[];
-  /** 最终助手回复文本。 */
-  finalText: string;
-}
+import type { SmokeResult } from "./webSseSmoke/smokeResult.ts";
 
 class WebSseSmoke {
   private readonly client = new Agent({ connectTimeout: 5_000, headersTimeout: 5_000 });

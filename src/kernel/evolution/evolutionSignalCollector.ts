@@ -20,21 +20,13 @@
  * @maturity L1 — production 纪律 / verdict 映射 / 游标去重 / maxBatch 有界 / 遥测缺失与抛错空流
  * @maturityEvidence tests/unit/evolutionSignalRouting.test.ts
  */
+import type { EvolutionSignal,EvolutionSignalSourcePort } from '../../contracts/ports/runtime/evolution.ts';
 import type {
-  RuntimeObservation,
-  RuntimeTelemetryPort,
+RuntimeObservation,
+RuntimeTelemetryPort,
 } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
-import type { EvolutionSignal, EvolutionSignalSourcePort } from '../../contracts/ports/runtime/evolution.ts';
-
-/** 信号采集器选项。 */
-export interface EvolutionSignalCollectorOptions {
-  /** 遥测端口（信号数据源；缺省 = 恒空信号流，掐断信号源的安全旁路）。 */
-  readonly telemetry?: RuntimeTelemetryPort | undefined;
-  /** 单次 `collect()` 最多消费的新观测行数（默认 256，有界缓冲）。 */
-  readonly maxBatch?: number | undefined;
-  /** success 信号要求的组合最小成员数（默认 2，与固化器口径一致）。 */
-  readonly minCombinationSize?: number | undefined;
-}
+import type { EvolutionSignalCollectorOptions } from "./evolutionSignalCollector/evolutionSignalCollectorOptions.ts";
+export type { EvolutionSignalCollectorOptions } from "./evolutionSignalCollector/evolutionSignalCollectorOptions.ts";
 
 /** 进化信号采集器：production 观测行 → 确定性、有界的进化信号流。 */
 export class EvolutionSignalCollector implements EvolutionSignalSourcePort {

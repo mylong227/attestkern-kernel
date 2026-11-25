@@ -8,25 +8,11 @@
  *
  * 客户端**必须**原样回传，不得解析；本类只在服务端使用。
  */
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac,timingSafeEqual } from 'node:crypto';
+import type { RequestStatePayload } from "./mcpRequestStateCodec/requestStatePayload.ts";
 
-/** 密封后的状态载荷。 */
-interface RequestStatePayload {
-  /** 版本。 */
-  readonly v: 1;
-  /** 绝对过期时间（毫秒）。 */
-  readonly exp: number;
-  /** 绑定方法名。 */
-  readonly method: string;
-  /** 绑定请求参数摘要。 */
-  readonly digest: string;
-  /** 业务附加状态（live handler 提供，不得含 secret）。 */
-  readonly data: unknown;
-}
-
-/** 打开结果。 */
-export type RequestStateOpen =
-  { readonly ok: true; readonly data: unknown } | { readonly ok: false; readonly reason: string };
+import type { RequestStateOpen } from "./mcpRequestStateCodec/requestStateOpen.ts";
+export type { RequestStateOpen } from "./mcpRequestStateCodec/requestStateOpen.ts";
 
 /**
  * `requestState` 编解码器（HMAC-SHA256 + base64url）。

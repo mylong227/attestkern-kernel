@@ -1,41 +1,12 @@
 import { CircuitOpenError } from '../../../contracts/errors/circuitOpenError.ts';
+import type { CircuitState } from "./circuitBreaker/circuitState.ts";
+export type { CircuitBreakerOptions } from "./circuitBreaker/circuitBreakerOptions.ts";
+export type { CircuitSnapshot } from "./circuitBreaker/circuitSnapshot.ts";
+export type { CircuitState } from "./circuitBreaker/circuitState.ts";
 
-/**
- * 熔断器状态：`closed` 正常放行 / `open` 开路快速失败 / `half-open` 半开探测。
- */
-export type CircuitState = 'closed' | 'open' | 'half-open';
+import type { CircuitBreakerOptions } from "./circuitBreaker/circuitBreakerOptions.ts";
 
-/**
- * 熔断器选项（均可省略，取保守默认值）。
- */
-export interface CircuitBreakerOptions {
-  /** 连续失败达此数即开路，默认 5（保守：正常抖动不会触发）。 */
-  readonly failureThreshold?: number | undefined;
-  /** 开路冷却毫秒：期间一律快速失败，到期自动转半开，默认 30000。 */
-  readonly openMs?: number | undefined;
-  /** 半开状态放行的并发探测数，默认 1（探测全成功才复位）。 */
-  readonly halfOpenMaxProbes?: number | undefined;
-  /** 时钟注入（默认 `Date.now`）；测试必须注入假时钟，禁止真实睡眠。 */
-  readonly now?: (() => number) | undefined;
-  /** 状态变更回调（可选）：供上层上报/日志/UI 展示熔断跳变。 */
-  readonly onStateChange?: ((from: CircuitState, to: CircuitState) => void) | undefined;
-}
-
-/**
- * 熔断状态快照（只读，供上报与断言）。
- */
-export interface CircuitSnapshot {
-  /** 当前状态（快照前已按冷却窗口惰性推进）。 */
-  readonly state: CircuitState;
-  /** closed 状态下的连续失败计数。 */
-  readonly failures: number;
-  /** 开路起点毫秒时间戳；非 open 状态为 undefined。 */
-  readonly openedAt: number | undefined;
-  /** 半开状态已放行但未返回的探测数。 */
-  readonly halfOpenInFlight: number;
-  /** 半开状态已成功的探测数（达 halfOpenMaxProbes 即复位）。 */
-  readonly halfOpenSuccesses: number;
-}
+import type { CircuitSnapshot } from "./circuitBreaker/circuitSnapshot.ts";
 
 /** 默认连续失败阈值。 */
 const DEFAULT_FAILURE_THRESHOLD = 5;

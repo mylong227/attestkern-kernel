@@ -11,35 +11,14 @@
  *  - **零第三方依赖**：只用 node 内置模块。
  */
 
-import { ErrorMessage } from './errorMessage.ts';
-import { spawn, spawnSync } from 'node:child_process';
 import type { ChildProcess } from 'node:child_process';
+import { spawn,spawnSync } from 'node:child_process';
 import { KernelEnv } from '../config/kernelEnv.ts';
+import { ErrorMessage } from './errorMessage.ts';
+import type { VerifyCommandOutcome } from "./verifyCommandRunner/verifyCommandOutcome.ts";
+export type { VerifyCommandOutcome } from "./verifyCommandRunner/verifyCommandOutcome.ts";
 
-/** 单次验证执行结果（全部状态显式回传，不靠异常表达）。 */
-export interface VerifyCommandOutcome {
-  /** 命令是否真的被 spawn 起来（工具链缺失时为 false）。 */
-  readonly ran: boolean;
-  /** 退出码为 0 且未超时时为 true（`ran:false` 时恒为 false）。 */
-  readonly ok: boolean;
-  /** 退出码（被终止/未执行时为 null）。 */
-  readonly exitCode: number | null;
-  /** stdout + stderr 合并文本（超限已截断）。 */
-  readonly output: string;
-  /** 是否因超时被终止。 */
-  readonly timedOut: boolean;
-  /** 输出是否因超过字节上限被截断。 */
-  readonly truncated: boolean;
-  /** spawn 层面的错误信息（未执行/异常退出时给可读原因；成功时为 undefined）。 */
-  readonly error: string | undefined;
-}
-
-/** 输出累积状态（stdout / stderr 共用一个上限，避免两路各 64KB 撑爆报告）。 */
-interface OutputState {
-  readonly chunks: Buffer[];
-  bytes: number;
-  truncated: boolean;
-}
+import type { OutputState } from "./verifyCommandRunner/outputState.ts";
 
 /**
  * 受控验证命令执行器（无状态，可复用）。

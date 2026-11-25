@@ -18,19 +18,10 @@
  */
 
 import { Bm25Index } from '../search/bm25Index.ts';
-import type { SymbolNode } from './repoMap/repoMap.ts';
-import type { IndexedCorpus } from './contextEngine.ts';
 import { ContentStopWords } from './contentStopWords.ts';
-
-/**
- * 单个语料的惰性视图：文件 → 声明符号，以及文件 → 符号名词集（按需填充）。
- */
-interface CorpusRerankView {
-  /** 文件 rel → 该文件声明的符号（索引期一次，O(符号数)）。 */
-  readonly byFile: ReadonlyMap<string, readonly SymbolNode[]>;
-  /** 文件 rel → 符号名词集（首次访问该文件时计算并缓存）。 */
-  readonly nameTerms: Map<string, ReadonlySet<string>>;
-}
+import type { IndexedCorpus } from './contextEngine.ts';
+import type { CorpusRerankView } from "./fileRerankIndex/corpusRerankView.ts";
+import type { SymbolNode } from './repoMap/repoMap.ts';
 
 /**
  * 词项权重下界：查询里出现、但**整个语料都不含**的词（IDF 无定义）给一个极小正权重，

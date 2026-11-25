@@ -1,0 +1,13 @@
+
+/** 图复核问题码。 */
+export type ExecutionGraphProblemCode =
+  | 'MALFORMED_GRAPH'
+  | 'DUPLICATE_SESSION'
+  | 'NODE_CERTIFICATE_INVALID'
+  | 'MISSING_NODE'
+  | 'MULTIPLE_PARENTS'
+  | 'CYCLE'
+  | 'NO_ROOT'
+  | 'DELEGATION_MISMATCH'
+  | 'SIGNATURE_INVALID'
+  | 'UNPROVEN_ORIGIN';

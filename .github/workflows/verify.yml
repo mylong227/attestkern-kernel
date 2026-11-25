@@ -58,6 +58,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         if: env.RUST_REPOSITORY != ''
       - run: npm ci
+      - run: npm run build
       - name: 跨仓契约（真源形状 + Rust 消费侧 + cargo test + 可选 TS 消费层）
         env:
           OMNI_RUST_REPO: ${{ env.RUST_REPOSITORY != '' && format('{0}/omniharness', github.workspace) || '' }}

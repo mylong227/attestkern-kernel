@@ -12,27 +12,18 @@
  * 本类只产出 SSE 帧文本（`event:`/`data:`），不绑定具体 HTTP server——`write` 由宿主决定
  * 怎么写 socket，便于在现有 HTTP/SSE 能力上接线，也便于单测逐个断言帧顺序。
  */
-import type { Transport } from '../../contracts/ports/server/transport.ts';
-import type { SubscriptionChannel } from '../../contracts/ports/server/subscriptionChannel.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
 import type { RpcMessage } from '../../contracts/ports/server/rpcMessage.ts';
+import type { SubscriptionChannel } from '../../contracts/ports/server/subscriptionChannel.ts';
+import type { Transport } from '../../contracts/ports/server/transport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
+import type { McpSseFrame } from "./mcpSseResponseTransport/mcpSseFrame.ts";
+export type { McpSseFrame } from "./mcpSseResponseTransport/mcpSseFrame.ts";
+export type { McpSseWriter } from "./mcpSseResponseTransport/mcpSseWriter.ts";
 
-/** 一帧 SSE（`event` 缺省为 `message`）。 */
-export interface McpSseFrame {
-  /** SSE 事件名（缺省 `message`）。 */
-  readonly event?: string | undefined;
-  /** `data:` 行的内容（JSON 文本）。 */
-  readonly data: string;
-}
+import type { McpSseWriter } from "./mcpSseResponseTransport/mcpSseWriter.ts";
 
-/** SSE 写帧回调（宿主的 socket/response 写入器）。 */
-export type McpSseWriter = (frame: McpSseFrame) => void;
-
-/** 一条已登记的响应流。 */
-interface ResponseStream {
-  readonly write: McpSseWriter;
-}
+import type { ResponseStream } from "./mcpSseResponseTransport/responseStream.ts";
 
 /**
  * 按 POST 请求分流的长生命周期 SSE 传输。

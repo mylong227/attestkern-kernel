@@ -9,15 +9,15 @@
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
-import { KernelEnv, ENV } from '../config/kernelEnv.ts';
-
-export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import type { LogLevel } from "./logger/logLevel.ts";
+import type { LogSink } from "./logger/logSink.ts";
+export type { LogLevel } from "./logger/logLevel.ts";
+export type { LogSink } from "./logger/logSink.ts";
 
 const ORDER: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
 
 const traceStorage = new AsyncLocalStorage<string | undefined>();
-
-export type LogSink = (line: string) => void;
 
 export class Logger {
   public constructor(

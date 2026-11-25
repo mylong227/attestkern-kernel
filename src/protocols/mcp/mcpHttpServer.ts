@@ -1,3 +1,4 @@
+import { McpHttpBodyReader } from './mcpHttpBodyReader.ts';
 /**
  * MCP 2026-07-28 **Streamable HTTP** 服务端路由（零依赖，基于 `node:http`）。
  *
@@ -23,57 +24,25 @@
  *  - `408`：读取请求体超时；
  *  - `200`：服务端已分发的 JSON-RPC 错误（如 `-32602` / `-32601` / 工具 `isError`）。
  */
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer,type IncomingMessage,type Server,type ServerResponse } from 'node:http';
 import type { McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
-import { jsonRpc, ServerAuthGuard, log, runtimeLimits, SafePort } from '../../kernel/protocolsSupport.ts';
-import type { RpcMessage, RpcRequest } from '../../kernel/protocolsSupport.ts';
-import { McpProtocol } from './mcpProtocol.ts';
-import { McpServer, type McpServerOptions } from './mcpServer.ts';
-import { McpSseResponseTransport } from './mcpSseResponseTransport.ts';
+import type { RpcMessage,RpcRequest } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc,KernelEnv,log,runtimeLimits,SafePort,ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
+import type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";
 import {
-  McpHttp,
-  type McpHttpListenAddress,
-  type McpHttpServerConfig,
-  type NormalizedHttpConfig,
+McpHttp,
+type McpHttpListenAddress,
+type McpHttpServerConfig,
+type NormalizedHttpConfig,
 } from './mcpHttpSupport.ts';
-import { KernelEnv } from '../../kernel/protocolsSupport.ts';
-
-/**
- * HTTP 服务端选项：与 {@link McpServerOptions} 相同，只是 `transport` 由本类装配。
- */
-export type McpHttpServerOptions = Omit<McpServerOptions, 'transport'>;
+import { McpProtocol } from './mcpProtocol.ts';
+import { McpServer } from './mcpServer.ts';
+import { McpSseResponseTransport } from './mcpSseResponseTransport.ts';
+export type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";
 
 // 配置/监听地址契约在支撑层定义，这里再导出以维持「从 McpHttpServer 模块取类型」的 API 面。
-export type { McpHttpServerConfig, McpHttpListenAddress } from './mcpHttpSupport.ts';
-
-/** 已解析的 HTTP 请求体。 */
-interface ParsedHttpBody {
-  /** 归一化后的 JSON-RPC 消息。 */
-  readonly messages: readonly RpcMessage[];
-  /** 是否为批量数组。 */
-  readonly batch: boolean;
-}
-
-/**
- * 请求体读取失败（带建议的 HTTP 状态码）。
- *
- * 用类而非裸 Error：调用点要区分「超限 413 / 超时 408 / 其它 400」，字符串匹配不可靠。
- */
-class McpHttpBodyError extends Error {
-  /** 建议的 HTTP 状态码。 */
-  public readonly status: number;
-
-  /**
-   * @param message 可读原因。
-   * @param status 建议的 HTTP 状态码。
-   */
-  public constructor(message: string, status: number) {
-    super(message);
-    this.name = 'McpHttpBodyError';
-    this.status = status;
-  }
-}
+export type { McpHttpListenAddress,McpHttpServerConfig } from './mcpHttpSupport.ts';
 
 /**
  * @beta
@@ -83,6 +52,8 @@ class McpHttpBodyError extends Error {
  * `close()` 幂等且会先优雅结束全部 `subscriptions/listen` 流再关 socket。
  */
 export class McpHttpServer {
+  private readonly bodyReader: McpHttpBodyReader;
+  private readonly authorize: McpHttpServerConfig['authorize'];
   /** SSE 慢客户端积压上限（字节）：超过即关闭该订阅流（2026-11-10 内存审计）。 */
   private static readonly MAX_SSE_BACKLOG_BYTES = 8 * 1024 * 1024;
 
@@ -110,11 +81,13 @@ export class McpHttpServer {
    * @param config 监听配置（host/port/path 与可选上限/令牌；令牌缺省回落 `OMNI_SERVE_TOKEN`）。
    */
   public constructor(options: McpHttpServerOptions, config: McpHttpServerConfig) {
+    this.authorize = config.authorize;
     // 令牌的环境回落只在构造期解析一次；McpHttp.normalizeHttpConfig 保持纯函数。
     this.config = McpHttp.normalizeHttpConfig({
       ...config,
       token: config.token ?? KernelEnv.current()[ServerAuthGuard.TOKEN_ENV] ?? '',
     });
+    this.bodyReader = new McpHttpBodyReader(this.config, (...args) => this.respondError(...args));
     this.info = options.serverInfo ?? { name: 'omniharness', version: '0.1.0' };
     this.guard = new ServerAuthGuard(
       this.config.token,
@@ -144,6 +117,9 @@ export class McpHttpServer {
    * @throws Error 非回环绑定且未配令牌时拒绝启动（fail-closed）；监听失败（端口占用/权限/地址不可用）时抛出可行动消息。
    */
   public async listen(): Promise<McpHttpListenAddress> {
+    if (!ServerAuthGuard.isLoopback(this.config.host) && this.authorize === undefined) {
+      throw new Error('非回环 MCP 服务需要配置 authorize');
+    }
     ServerAuthGuard.assertBindSafe(this.config.host, this.config.token || undefined);
     if (this.http.listening) {
       return Promise.resolve(McpHttp.listenAddressOf(this.http, this.config.host));
@@ -225,7 +201,7 @@ export class McpHttpServer {
         this.respondError(
           response,
           401,
-          McpHttpServer.ERROR_INVALID_REQUEST,
+          McpHttpBodyReader.ERROR_INVALID_REQUEST,
           `unauthorized：需要 Authorization: Bearer <token>（或 ?token=）`,
         );
         return;
@@ -287,9 +263,9 @@ export class McpHttpServer {
    * @returns 无返回值。
    */
   private async handlePost(request: IncomingMessage, response: ServerResponse): Promise<void> {
-    if (!this.preflightMedia(request, response)) return;
+    if (!this.bodyReader.preflightMedia(request, response)) return;
     const accept = McpHttp.headerText(request, 'accept');
-    const body = await this.readJsonBody(request, response);
+    const body = await this.bodyReader.readJsonBody(request, response);
     if (body === undefined) return;
     const messages = this.withCtaHeader(body.messages, request);
     if (messages === undefined) {
@@ -300,6 +276,16 @@ export class McpHttpServer {
         `mcp-ctx-isolation 请求头不是合法 JSON 或 base64url(JSON)`,
       );
       return;
+    }
+    if (this.authorize !== undefined) {
+      for (const message of messages) {
+        if ((await this.authorize(request, {
+          protocol: 'mcp', operation: 'method' in message ? String(message.method) : 'response', input: message,
+        })) !== true) {
+          this.respondError(response, 403, McpHttpBodyReader.ERROR_INVALID_REQUEST, 'forbidden');
+          return;
+        }
+      }
     }
     const mismatch = McpHttp.headerMismatchOf(request, messages, body.batch);
     if (mismatch !== undefined) {
@@ -321,7 +307,7 @@ export class McpHttpServer {
         this.respondError(
           response,
           406,
-          McpHttpServer.ERROR_INVALID_REQUEST,
+          McpHttpBodyReader.ERROR_INVALID_REQUEST,
           `subscriptions/listen 要求 Accept 允许 text/event-stream`,
         );
         return;
@@ -405,98 +391,6 @@ export class McpHttpServer {
   }
 
   /**
-   * 媒体类型/接受类型/声明体积的快速预检（失败时已回 4xx 并返回 false）。
-   * @param request 入站请求。
-   * @param response 响应对象。
-   * @returns 预检通过为 true。
-   */
-  private preflightMedia(request: IncomingMessage, response: ServerResponse): boolean {
-    if (!McpHttp.isJsonContentType(McpHttp.headerText(request, 'content-type'))) {
-      this.respondError(
-        response,
-        415,
-        McpHttpServer.ERROR_INVALID_REQUEST,
-        `Content-Type 必须是 application/json`,
-      );
-      return false;
-    }
-    const accept = McpHttp.headerText(request, 'accept');
-    if (
-      !McpHttp.acceptsMediaType(accept, 'application/json') &&
-      !McpHttp.acceptsMediaType(accept, 'text/event-stream')
-    ) {
-      this.respondError(
-        response,
-        406,
-        McpHttpServer.ERROR_INVALID_REQUEST,
-        `Accept 必须允许 application/json 或 text/event-stream`,
-      );
-      return false;
-    }
-    const declared = Number(McpHttp.headerText(request, 'content-length'));
-    if (Number.isFinite(declared) && declared > this.config.bodyLimitBytes) {
-      request.resume();
-      this.respondError(
-        response,
-        413,
-        McpHttpServer.ERROR_INVALID_REQUEST,
-        `请求体超过 ${String(this.config.bodyLimitBytes)} 字节上限`,
-      );
-      return false;
-    }
-    return true;
-  }
-
-  /**
-   * 读取并解析 JSON-RPC 请求体（失败时已回 4xx 并返回 undefined）。
-   * @param request 入站请求。
-   * @param response 响应对象。
-   * @returns 归一化消息与是否批量。
-   */
-  private async readJsonBody(
-    request: IncomingMessage,
-    response: ServerResponse,
-  ): Promise<ParsedHttpBody | undefined> {
-    let raw: string;
-    try {
-      raw = await this.readBody(request);
-    } catch (error) {
-      const failure =
-        error instanceof McpHttpBodyError ? error : new McpHttpBodyError(McpHttpServer.messageOf(error), 400);
-      this.respondError(response, failure.status, McpHttpServer.ERROR_INVALID_REQUEST, failure.message);
-      return undefined;
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(raw) as unknown;
-    } catch {
-      this.respondError(response, 400, McpHttpServer.ERROR_PARSE, `无法解析 JSON 请求体`);
-      return undefined;
-    }
-    const messages = McpHttp.normalizeHttpMessages(parsed);
-    if (messages === undefined) {
-      this.respondError(
-        response,
-        400,
-        McpHttpServer.ERROR_INVALID_REQUEST,
-        `请求体必须是合法的 JSON-RPC 请求、通知或非空批量数组`,
-      );
-      return undefined;
-    }
-    const batch = Array.isArray(parsed);
-    if (batch && messages.some((message) => McpHttp.isListenRequest(message))) {
-      this.respondError(
-        response,
-        400,
-        McpHttpServer.ERROR_INVALID_REQUEST,
-        `subscriptions/listen 必须是单独请求，不能放进批量数组`,
-      );
-      return undefined;
-    }
-    return { messages, batch };
-  }
-
-  /**
    * 建立 `subscriptions/listen` 的 SSE 长流：写头 → 登记流 → 投递请求 → 保持连接。
    * @param response 响应对象。
    * @param message listen 请求。
@@ -512,7 +406,7 @@ export class McpHttpServer {
       this.respondError(
         response,
         409,
-        McpHttpServer.ERROR_INVALID_REQUEST,
+        McpHttpBodyReader.ERROR_INVALID_REQUEST,
         `subscriptions/listen 的请求 id ${String(id)} 已有活跃订阅：请为每条订阅使用唯一 id`,
       );
       return;
@@ -618,65 +512,6 @@ export class McpHttpServer {
   }
 
   /**
-   * 读取请求体（1 MiB 上限 + 读超时；超限/超时/断开都转成带状态码的错误）。
-   * @param request 入站请求。
-   * @returns UTF-8 请求体。
-   * @throws McpHttpBodyError 超限（413）/超时（408）/读取失败（400）。
-   */
-  private readBody(request: IncomingMessage): Promise<string> {
-    return new Promise<string>((resolve, reject) => {
-      const chunks: Buffer[] = [];
-      let size = 0;
-      let settled = false;
-      const timer = setTimeout(() => {
-        settle(() =>
-          reject(
-            new McpHttpBodyError(`读取请求体超时（${String(this.config.readTimeoutMs)} ms）`, McpHttpServer.HTTP_TIMEOUT),
-          ),
-        );
-      }, this.config.readTimeoutMs);
-      timer.unref();
-      const cleanup = (): void => {
-        clearTimeout(timer);
-        request.off('data', onData);
-        request.off('end', onEnd);
-        request.off('error', onError);
-        request.off('aborted', onAborted);
-      };
-      const settle = (action: () => void): void => {
-        if (settled) return;
-        settled = true;
-        cleanup();
-        action();
-      };
-      const onData = (chunk: Buffer): void => {
-        size += chunk.length;
-        if (size > this.config.bodyLimitBytes) {
-          settle(() =>
-            reject(new McpHttpBodyError(`请求体超过 ${String(this.config.bodyLimitBytes)} 字节上限`, 413)),
-          );
-          request.resume();
-          return;
-        }
-        chunks.push(chunk);
-      };
-      const onEnd = (): void => {
-        settle(() => resolve(Buffer.concat(chunks).toString('utf8')));
-      };
-      const onError = (error: Error): void => {
-        settle(() => reject(new McpHttpBodyError(`读取请求体失败：${String(error.message)}`, 400)));
-      };
-      const onAborted = (): void => {
-        settle(() => reject(new McpHttpBodyError(`客户端在请求体读完前断开`, 400)));
-      };
-      request.on('data', onData);
-      request.on('end', onEnd);
-      request.on('error', onError);
-      request.on('aborted', onAborted);
-    });
-  }
-
-  /**
    * 回 JSON 响应（统一 `application/json; charset=utf-8` + Content-Length）。
    * @param response 响应对象。
    * @param status HTTP 状态码。
@@ -749,12 +584,5 @@ export class McpHttpServer {
   private static messageOf(error: unknown): string {
     return error instanceof Error ? error.message : String(error);
   }
-
-  /** JSON-RPC 解析错误码。 */
-  private static readonly ERROR_PARSE = -32700;
-  /** JSON-RPC 请求信封非法。 */
-  private static readonly ERROR_INVALID_REQUEST = -32600;
-  /** 读取请求体超时的 HTTP 状态码。 */
-  private static readonly HTTP_TIMEOUT = 408;
 
 }

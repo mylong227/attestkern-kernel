@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
-import type { CapFlowAction, CapFlowDecision, CapFlowInstructionInput, SourceCapability } from '../../contracts/ports/security/capflow.ts';
+import type { CapFlowAction,CapFlowDecision,CapFlowInstructionInput,SourceCapability } from '../../contracts/ports/security/capflow.ts';
 import type { EnforcementMode } from '../../contracts/ports/security/enforcementMode.ts';
-import { EnforcementModeResolver } from './enforcementModeResolver.ts';
 import { ToolOutputLeak } from '../core/loop/toolOutputLeak.ts';
 import { Shape } from '../util/shapeGuard.ts';
+import type { LoadedRule } from "./capflowPolicy/loadedRule.ts";
+import { EnforcementModeResolver } from './enforcementModeResolver.ts';
 
 /** 默认策略文件名（`defaults/capflow-policy.json`；加载器为 `BuiltinDefaults`）。 */
 const DEFAULT_POLICY_FILE = 'capflow-policy';
@@ -25,13 +26,6 @@ const POLICY_SHAPE = Shape.objectOf({
   ),
   defaultAction: Shape.literal('deny', 'allow'),
 });
-
-/** 单条策略的运行期形状（校验后收窄）。 */
-interface LoadedRule {
-  readonly source: SourceCapability;
-  readonly sinks: readonly string[];
-  readonly action: CapFlowAction;
-}
 
 /** 不可信能力四枚举（review-r15 P3-7 单一来源 + M105 继承维度；与 SourceCapability 逐一对应）。 */
 const UNTRUSTED_CAPS = [

@@ -18,7 +18,7 @@
 
 import type { ToolResult } from '../../contracts/ports/tool/tool.ts';
 import type { EnforcementMode } from './enforcementModeResolver.ts';
-import { ToolOutputTrust, type ContentTrustTier } from './toolOutputTrust.ts';
+import { ToolOutputTrust,type ContentTrustTier } from './toolOutputTrust.ts';
 
 /**
  * PromptInjectionGuard —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -126,29 +126,13 @@ export class PromptInjectionGuard {
     };
   }
 }
+export type { InjectionHit } from "./promptInjectionGuard/injectionHit.ts";
+export type { InjectionScan } from "./promptInjectionGuard/injectionScan.ts";
+export type { InjectionSeverity } from "./promptInjectionGuard/injectionSeverity.ts";
 
-/** 规则强度：`strong` 恒拦；`weak` 计入门限证据数（阈值随来源变化）。 */
-export type InjectionSeverity = 'strong' | 'weak';
+import type { InjectionHit } from "./promptInjectionGuard/injectionHit.ts";
 
-export interface InjectionHit {
-  /** 命中规则的正则源（用于可观测 / 审计）。 */
-  readonly pattern: string;
-  /** 命中片段（截断，避免把注入内容原样回显）。 */
-  readonly snippet: string;
-  /** 规则强度（强规则恒拦；弱规则按来源阈值累计）。 */
-  readonly severity: InjectionSeverity;
-}
-
-export interface InjectionScan {
-  /** 是否判定为注入（强规则命中，或弱证据数达到该来源阈值）。 */
-  readonly blocked: boolean;
-  /** 命中规则数（强 + 弱；扫描器异常时为 -1）。 */
-  readonly score: number;
-  /** 命中的规则明细。 */
-  readonly hits: readonly InjectionHit[];
-  /** 本次判定所用的来源信任级。 */
-  readonly tier: ContentTrustTier;
-}
+import type { InjectionScan } from "./promptInjectionGuard/injectionScan.ts";
 
 /**
  * 强规则：明确的指令覆盖 / 角色伪造 / 数据外泄——任何来源命中即隔离。

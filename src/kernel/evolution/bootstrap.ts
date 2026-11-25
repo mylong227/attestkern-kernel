@@ -1,4 +1,5 @@
 import { ArrayAt } from '../util/arrayAt.ts';
+import type { BootstrapResult } from "./bootstrap/bootstrapResult.ts";
 
 /**
  * Bootstrap —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -90,25 +91,7 @@ export class Bootstrap {
 
 /** 默认种子（固定常数，保证同一输入下门禁判定可复现）。 */
 export const DEFAULT_BOOTSTRAP_SEED = 0x9e3779b9;
+export type { BootstrapOptions } from "./bootstrap/bootstrapOptions.ts";
+export type { BootstrapResult } from "./bootstrap/bootstrapResult.ts";
 
-/** bootstrap 区间结果。 */
-export interface BootstrapResult {
-  /** 重采样统计量的均值。 */
-  readonly mean: number;
-  /** 下分位（默认 2.5%）。 */
-  readonly lo: number;
-  /** 上分位（默认 97.5%）。 */
-  readonly hi: number;
-  /** 实际重采样次数。 */
-  readonly rounds: number;
-}
-
-/** bootstrap 选项。 */
-export interface BootstrapOptions {
-  /** 重采样次数（默认 2000，与 T2 的方法一致）。 */
-  readonly rounds?: number;
-  /** PRNG 种子（默认 {@link DEFAULT_BOOTSTRAP_SEED}）；同种子同结果。 */
-  readonly seed?: number;
-  /** 显著性水平（默认 0.05 ⇒ 95% 置信区间）。 */
-  readonly alpha?: number;
-}
+import type { BootstrapOptions } from "./bootstrap/bootstrapOptions.ts";

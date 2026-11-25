@@ -1,24 +1,21 @@
+import type { ContextBreakdown } from '../../contracts/ports/context/contextBreakdown.ts';
+import type { ContextBreakdownRow } from '../../contracts/ports/context/contextBreakdownRow.ts';
 import type {
-  ContextCategoryKey,
-  ModelContextSnapshot,
-  ModelMessage,
+ContextCategoryKey,
+ModelContextSnapshot,
+ModelMessage,
 } from '../../contracts/ports/model/model.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
-import type { ContextBreakdownRow } from '../../contracts/ports/context/contextBreakdownRow.ts';
-import type { ContextBreakdown } from '../../contracts/ports/context/contextBreakdown.ts';
+import type { ContextBreakdownInput } from "./contextBreakdownEstimator/contextBreakdownInput.ts";
+import type { ContextCategoryMeta } from "./contextBreakdownEstimator/contextCategoryMeta.ts";
 import { TokenEstimator } from './tokenEstimator.ts';
 
 /**
  * 分类键与快照类型定义在 `ports/model.ts`（模型域词汇，事件快照与 UI 协议共用），
  * 此处再导出，使上下文域的调用点只需 import 本模块。
  */
-export type { ContextCategoryKey, ModelContextSnapshot } from '../../contracts/ports/model/model.ts';
-
-/** 分类元数据（键 → 展示名）。 */
-export interface ContextCategoryMeta {
-  readonly key: ContextCategoryKey;
-  readonly label: string;
-}
+export type { ContextCategoryKey,ModelContextSnapshot } from '../../contracts/ports/model/model.ts';
+export type { ContextCategoryMeta } from "./contextBreakdownEstimator/contextCategoryMeta.ts";
 
 /** 分类展示顺序与名称（单一来源：UI 不再自造中文名，避免两处漂移）。 */
 export const CONTEXT_CATEGORIES: readonly ContextCategoryMeta[] = [
@@ -41,18 +38,7 @@ const MCP_NAME_SEPARATOR = '__';
 const SKILL_MARKER = `# 技能：`;
 
 export type { ContextBreakdownRow } from '../../contracts/ports/context/contextBreakdownRow.ts';
-
-/** 估算输入。 */
-export interface ContextBreakdownInput {
-  /** 已组装的模型消息（真实送出或从事件日志投影所得）。 */
-  readonly messages: readonly ModelMessage[];
-  /** 本轮可见的工具定义（直载 ∪ 已发现）。 */
-  readonly tools: readonly ToolDefinition[];
-  /** messages 前 N 条 system 属基础常驻片段（系统提示词），其余 system 归「其他」或「技能」。 */
-  readonly baseFragmentCount: number;
-  /** 上下文窗口总 token 数（denominator 用）。 */
-  readonly windowTokens: number;
-}
+export type { ContextBreakdownInput } from "./contextBreakdownEstimator/contextBreakdownInput.ts";
 
 export type { ContextBreakdown } from '../../contracts/ports/context/contextBreakdown.ts';
 

@@ -1,21 +1,24 @@
-import { mkdir, open, readdir, readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
 import type { Stats } from 'node:fs';
-import { AsyncFileLock } from '../../util/concurrency/asyncFileLock.ts';
-import { Shape } from '../../util/shapeGuard.ts';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import { mkdir,open,readdir,readFile,stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import { AsyncFileLock } from '../../util/concurrency/asyncFileLock.ts';
 import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import { SessionArchiveLayout } from '../../util/sessionArchiveLayout.ts';
+import { SessionEventValidator } from '../../util/sessionEventValidator.ts';
 import { SessionFileCodec } from '../../util/sessionFileCodec.ts';
 import { SessionSummaryBuilder } from '../../util/sessionSummaryBuilder.ts';
 import { SessionSummarySidecar } from '../../util/sessionSummarySidecar.ts';
-import { ErrorMessage } from '../../util/errorMessage.ts';
 import { SessionAttachmentSpiller } from './sessionAttachmentSpiller.ts';
 
 /** JSONL 文件存储适配器：每个会话一个 .jsonl 文件（可观测、可回放）。 */
 export class JsonlStorage implements StoragePort {
+  public withSessionLock<T>(sessionId: string, operation: () => Promise<T>): Promise<T> {
+    return this.withWriteLock(sessionId, async () => operation());
+  }
   /** 存储适配器名称（标识此 JSONL 文件存储实现）。 */
   public readonly name = 'jsonl';
   public readonly atomicAppend = true;
@@ -105,11 +108,11 @@ export class JsonlStorage implements StoragePort {
       content = await readFile(file, 'utf8');
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        log.warn('storage.jsonl.unreadable', { sessionId, file, error: String(err) });
+        throw new Error('会话存档不可读取', { cause: err });
       }
       return [];
     }
-    return this.parseLines(content, sessionId, file);
+    return this.parseLines(content, sessionId, file, true);
   }
 
   /** Appends events only while the stored prefix matches the caller's history. */
@@ -144,19 +147,15 @@ export class JsonlStorage implements StoragePort {
     });
   }
 
-  private async withWriteLock(
-    sessionId: string, write: (file: string, guard: () => void) => Promise<void>,
-  ): Promise<void> {
+  private async withWriteLock<T>(
+    sessionId: string, write: (file: string, guard: () => void) => Promise<T>,
+  ): Promise<T> {
     await mkdir(this.directory, { recursive: true });
     const file = this.fileOf(sessionId);
-    const lock = new AsyncFileLock(file);
-    if (!(await lock.acquire())) throw new Error('会话存档正在被其他写者使用');
-    try {
+    return AsyncFileLock.run(file, async (guard) => {
       SessionArchiveLayout.ensureMain(this.directory, sessionId);
-      await write(file, () => lock.guard());
-    } finally {
-      lock.release();
-    }
+      return write(file, guard);
+    });
   }
 
   private async serialize(sessionId: string, events: readonly SessionEvent[]): Promise<string> {
@@ -240,13 +239,8 @@ export class JsonlStorage implements StoragePort {
       }
       try {
         const event: unknown = JSON.parse(line);
-        if (!Shape.isObject(event) || typeof event['id'] !== 'string' ||
-            typeof event['sessionId'] !== 'string' || typeof event['type'] !== 'string' ||
-            typeof event['timestamp'] !== 'string' ||
-            (event['seq'] !== undefined && !Number.isSafeInteger(event['seq']))) {
-          throw new Error('无效的会话事件');
-        }
-        events.push(event as unknown as SessionEvent);
+        if (!SessionEventValidator.isEvent(event)) throw new Error('无效的会话事件');
+        events.push(event);
       } catch (err) {
         if (strict) throw new Error('JSONL 前缀包含损坏事件', { cause: err });
         bad += 1;
@@ -262,6 +256,7 @@ export class JsonlStorage implements StoragePort {
       // 有内容却一行都解析不出来 ⇒ 文件级损坏（截断/换行被破坏/编码错），单独记一条便于告警聚合。
       log.warn('storage.jsonl.all_lines_corrupt', { sessionId, file, lines: bad });
     }
+    SessionEventValidator.assertSequence(events);
     return events;
   }
 }

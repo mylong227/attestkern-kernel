@@ -21,41 +21,25 @@
  * @maturity L1 — 三类验签失败（无签名/坏签名/篡改）与容器误读判据钉死（含变异自证）
  * @maturityEvidence tests/unit/adapterCompletions.test.ts
  */
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { verify as cryptoVerify, type KeyObject } from 'node:crypto';
-import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
-import type { AssetPackManifest, PackPublisher } from '../../contracts/ports/asset/assetPack.ts';
+import { verify as cryptoVerify,type KeyObject } from 'node:crypto';
+import type { AssetPackManifest,PackPublisher } from '../../contracts/ports/asset/assetPack.ts';
+import { Zip,type ZipEntry } from '../plugin/zip.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
-import { Zip, type ZipEntry } from '../plugin/zip.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import type { PackVerification } from "./assetPackCodec/packVerification.ts";
 
 /** 包内清单条目名（与插件包的 `bundle.json` 语义隔离）。 */
 export const ASSET_PACK_ENTRY = 'asset-pack.json';
 
 /** 格式标识（写包与读包都校验它，防误读）。 */
 const FORMAT = 'omniharness-asset-pack';
+export type { PackSigningIdentity } from "./assetPackCodec/packSigningIdentity.ts";
+export type { PackVerification } from "./assetPackCodec/packVerification.ts";
+export type { PublisherTrust } from "./assetPackCodec/publisherTrust.ts";
 
-/** 验签结论（fail-closed：失败必带可行动原因）。 */
-export type PackVerification =
-  | {
-      readonly ok: true;
-      readonly publisher: PackPublisher;
-      readonly signed: boolean;
-      /**
-       * 发布者是否**对上了外部信任根**（2026-11-07 审计 P1-4）。
-       *
-       * `signed:true` 只证明「包内公钥对应的私钥签了这份正文」，**不证明这把公钥是谁的**——
-       * 自签包同样 `signed:true`。只有调用方提供信任根（publisher runtimeId → 公钥）且逐字
-       * 匹配时 `anchored` 才为 true，安装器据此决定信任档（自签只能拿最外部档）。
-       */
-      readonly anchored: boolean;
-    }
-  | { readonly ok: false; readonly reason: string };
+import type { PublisherTrust } from "./assetPackCodec/publisherTrust.ts";
 
-/** 发布者信任根：runtimeId → ssh-ed25519 公钥（由调用方显式提供；缺省则一切都是自签）。 */
-export type PublisherTrust = Readonly<Record<string, string>>;
-
-/** 签名身份的最小面（既有 `AgentIdentityPort` 结构性满足；只取签名需要的两个成员）。 */
-export type PackSigningIdentity = Pick<AgentIdentityPort, 'sign' | 'publicKeySsh' | 'runtimeId'>;
+import type { PackSigningIdentity } from "./assetPackCodec/packSigningIdentity.ts";
 
 /** 资产包编解码器（纯静态：无状态、确定性、不读 IO）。 */
 export class AssetPackCodec {

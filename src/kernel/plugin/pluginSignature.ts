@@ -1,13 +1,8 @@
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { PluginManifest } from './manifest.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
-
-/** 带可选 Ed25519 签名字段插件清单（清单来自外部 JSON，类型上允许额外字段）。 */
-type SignedPluginManifest = PluginManifest & {
-  readonly signatureEd25519?: string;
-  readonly publisherPublicKey?: string;
-};
+import type { SignedPluginManifest } from "./pluginSignature/signedPluginManifest.ts";
 
 /**
  * 插件清单 Ed25519 验签（2026-10-21）。

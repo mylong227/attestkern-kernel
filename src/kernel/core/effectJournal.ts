@@ -1,30 +1,19 @@
-import { appendFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { appendFileSync,existsSync,mkdirSync } from 'node:fs';
+import { dirname,join } from 'node:path';
+import type {
+EffectClass,
+EffectEntry,
+EffectIntent,
+EffectReconciliation,
+EffectResult,
+} from '../../contracts/ports/runtime/effectJournal.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
-import type {
-  EffectClass,
-  EffectEntry,
-  EffectIntent,
-  EffectReconciliation,
-  EffectResult,
-} from '../../contracts/ports/runtime/effectJournal.ts';
-
-/** 效果日志损坏/重复写入（fail-closed）。 */
-export class EffectJournalError extends Error {
-  public readonly code = 'EFFECT_JOURNAL_INVALID';
-
-  /**
-   * @param detail 可读细节。
-   */
-  public constructor(detail: string) {
-    super(detail);
-    this.name = 'EffectJournalError';
-  }
-}
+import { EffectJournalError } from "./effectJournal/effectJournalError.ts";
+export { EffectJournalError } from "./effectJournal/effectJournalError.ts";
 
 /**
  * append-only 效果日志（JSONL）。

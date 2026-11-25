@@ -19,43 +19,18 @@ import type { RlvrSampleContext } from '../../contracts/ports/runtime/evolution/
 // `ports/runtime/evolution/evolutionControllerOptions.ts` 要用它们表达配置面，而端口不得反向依赖
 // 实现文件。此处导入供本文件实现使用，并再导出以维持公共 API 面零改动（6 个消费方无需改）。
 export type { CodeCandidate } from '../../contracts/ports/runtime/evolution/codeCandidate.ts';
+export type { ReplayBuffer } from '../../contracts/ports/runtime/evolution/replayBuffer.ts';
 export type { RlvrRoundResult } from '../../contracts/ports/runtime/evolution/rlvrRoundResult.ts';
 export type { RlvrSampleContext } from '../../contracts/ports/runtime/evolution/rlvrSampleContext.ts';
+export type { RlvrLoopOptions } from "./rlvrLoop/rlvrLoopOptions.ts";
+export type { RlvrSampler } from "./rlvrLoop/rlvrSampler.ts";
 // 2026-10-27：`ReplayBuffer` 同型外迁（环④拆解）——它原先声明在本实现文件里，唯一实现
 // `inMemoryReplayBuffer.ts` 反向 import 它 ⇒ 2 成员环（`rlvrLoop ↔ inMemoryReplayBuffer`）。
 // 端口契约见 `ports/runtime/evolution/replayBuffer.ts`；此处导入供本文件使用并再导出（API 面不变）。
 import type { ReplayBuffer } from '../../contracts/ports/runtime/evolution/replayBuffer.ts';
-export type { ReplayBuffer } from '../../contracts/ports/runtime/evolution/replayBuffer.ts';
+import type { RlvrSampler } from "./rlvrLoop/rlvrSampler.ts";
 
-/** 采样器：对给定 prompt 产出第 index 个候选（返回 undefined = 采样池耗尽）。 */
-export interface RlvrSampler {
-  /**
-   * 产出第 index 个候选；返回 undefined = 采样池耗尽（停止本轮）。
-   * 允许返回 Promise（模型后端异步生成代码候选），`RlvrLoop.run` 会 await。
-   * @param prompt 任务 prompt
-   * @param index 候选序号
-   * @param context 采样上下文（工况来源；实现应写进产物的 `meta`）
-   */
-  sample(
-    prompt: string,
-    index: number,
-    context?: RlvrSampleContext,
-  ): CodeCandidate | undefined | Promise<CodeCandidate | undefined>;
-}
-
-/** RLVR 循环选项。 */
-export interface RlvrLoopOptions {
-  /** 采样器。 */
-  readonly sampler: RlvrSampler;
-  /** 可验证奖励（候选 → 0..1）。 */
-  readonly reward: (candidate: CodeCandidate) => Promise<number>;
-  /** 回放缓冲。 */
-  readonly buffer: ReplayBuffer;
-  /** 每 prompt 采样数（默认 8）。 */
-  readonly samplesPerPrompt?: number | undefined;
-  /** 最低保留阈值（默认 0：仅保留 reward>0 的绿样本；>0 时取 r≥阈值）。 */
-  readonly minReward?: number | undefined;
-}
+import type { RlvrLoopOptions } from "./rlvrLoop/rlvrLoopOptions.ts";
 
 /**
  * RLVR 主循环：StarPO 风格 sample-filter-replay。

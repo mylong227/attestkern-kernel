@@ -7,24 +7,12 @@
  *  - `clientInfo` 可选（仅展示/诊断，不用于安全决策）；
  *  - 完全没有 `_meta` 的请求按 **legacy**（2025-06-18 握手栈）处理，保留旧 stdio 兼容。
  */
-import type { McpClientCapabilities, McpServerInfo } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import { McpProtocol } from './mcpProtocol.ts';
+import type { McpClientCapabilities } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import { McpError } from './mcpError.ts';
-import { McpTraceContext, type McpTraceCarrier } from './mcpTraceContext.ts';
-
-/** 解析后的请求上下文。 */
-export interface ParsedMcpRequestContext {
-  /** 是否现代（2026-07-28）请求。 */
-  readonly modern: boolean;
-  /** 请求声明的协议版本（legacy 时 undefined）。 */
-  readonly protocolVersion?: string | undefined;
-  /** 自报客户端信息（不用于安全决策）。 */
-  readonly clientInfo?: McpServerInfo | undefined;
-  /** 客户端能力（legacy 时为空对象）。 */
-  readonly clientCapabilities: McpClientCapabilities;
-  /** trace 载体（`_meta` 带 traceparent 时）。 */
-  readonly trace?: McpTraceCarrier | undefined;
-}
+import { McpProtocol } from './mcpProtocol.ts';
+import type { ParsedMcpRequestContext } from "./mcpRequestContext/parsedMcpRequestContext.ts";
+import { McpTraceContext } from './mcpTraceContext.ts';
+export type { ParsedMcpRequestContext } from "./mcpRequestContext/parsedMcpRequestContext.ts";
 
 /**
  * `_meta` 解析器。

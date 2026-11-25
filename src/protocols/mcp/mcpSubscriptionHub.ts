@@ -10,29 +10,16 @@
  * 具体传输（stdio 共享通道 / Streamable HTTP 的 POST 响应流）由 {@link SubscriptionChannel}
  * 抽象；本类不碰 socket。
  */
+import type { McpSubscriptionFilter } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type { RequestId } from '../../contracts/ports/server/requestId.ts';
 import type { SubscriptionChannel } from '../../contracts/ports/server/subscriptionChannel.ts';
-import type { McpSubscriptionFilter } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
-import { jsonRpc } from '../../kernel/protocolsSupport.ts';
 import type { RpcNotification } from '../../kernel/protocolsSupport.ts';
+import { jsonRpc } from '../../kernel/protocolsSupport.ts';
 import { McpProtocol } from './mcpProtocol.ts';
+import type { McpSubscriptionEvent } from "./mcpSubscriptionHub/mcpSubscriptionEvent.ts";
+export type { McpSubscriptionEvent } from "./mcpSubscriptionHub/mcpSubscriptionEvent.ts";
 
-/** 服务端可发布的订阅事件（与过滤器字段一一对应）。 */
-export type McpSubscriptionEvent =
-  | { readonly kind: 'toolsListChanged' }
-  | { readonly kind: 'promptsListChanged' }
-  | { readonly kind: 'resourcesListChanged' }
-  | { readonly kind: 'resourceUpdated'; readonly uri: string };
-
-/** 一条已建立的订阅。 */
-interface ActiveSubscription {
-  /** 原始 JSON-RPC 请求 id（同时是 subscriptionId）。 */
-  readonly id: RequestId;
-  /** 客户端请求的过滤条件（已规整）。 */
-  readonly filter: McpSubscriptionFilter;
-  /** 该订阅的写入通道。 */
-  readonly channel: SubscriptionChannel;
-}
+import type { ActiveSubscription } from "./mcpSubscriptionHub/activeSubscription.ts";
 
 /**
  * 订阅中枢。

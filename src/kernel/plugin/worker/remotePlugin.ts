@@ -1,62 +1,25 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
+import { join } from 'node:path';
 import type { Plugin } from '../../../contracts/ports/plugin/plugin.ts';
+import type { PluginApplyContext } from '../../../contracts/ports/plugin/pluginApplyContext.ts';
 import type { PluginMeta } from '../../../contracts/ports/plugin/pluginMeta.ts';
 import type { PluginPermission } from '../../../contracts/ports/plugin/pluginPermission.ts';
-import type { PluginApplyContext } from '../../../contracts/ports/plugin/pluginApplyContext.ts';
-import type { ToolPort } from '../../../contracts/ports/tool/tool.ts';
-import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
+import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
+import type { ToolCall,ToolPort } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolContext } from '../../../contracts/ports/tool/tool/toolContext.ts';
 import type { ToolDefinition } from '../../../contracts/ports/tool/tool/toolDefinition.ts';
-import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
 import type { ToolParametersSchema } from '../../../contracts/ports/tool/tool/toolParametersSchema.ts';
-import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
-import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
-import { join } from 'node:path';
+import type { ToolResult } from '../../../contracts/ports/tool/tool/toolResult.ts';
+import { ENV,KernelEnv } from '../../config/kernelEnv.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { PluginWorkerSupervisor } from './pluginWorkerSupervisor.ts';
+import type { RegistrarToolPort } from "./remotePlugin/registrarToolPort.ts";
 import { WorkerCapabilityBroker } from './workerCapabilityBroker.ts';
-import { KernelEnv, ENV } from '../../config/kernelEnv.ts';
 
-/** 带注册能力的工具端口（与 `RegistryToolPort` 的结构子集一致）。 */
-type RegistrarToolPort = ToolPort & {
-  register?: (definition: ToolDefinition, handler: ToolHandler) => void;
-  unregister?: (name: string) => boolean;
-};
+import type { RemotePluginRestartPolicy } from "./remotePlugin/remotePluginRestartPolicy.ts";
+export type { RemotePluginOptions } from "./remotePlugin/remotePluginOptions.ts";
+export type { RemotePluginRestartPolicy } from "./remotePlugin/remotePluginRestartPolicy.ts";
 
-/** Worker 崩溃后的重启退避策略。 */
-export interface RemotePluginRestartPolicy {
-  /** 最大重启次数（0 关闭）。 */
-  readonly maxAttempts?: number;
-  /** 首次退避（毫秒），之后指数增长。 */
-  readonly baseDelayMs?: number;
-  /** 退避上限（毫秒）。 */
-  readonly maxDelayMs?: number;
-}
-
-/** 远程插件构造选项。 */
-export interface RemotePluginOptions {
-  /** 插件名（清单 name）。 */
-  readonly name: string;
-  /** 入口绝对路径。 */
-  readonly entryPath: string;
-  /** 版本（握手/诊断）。 */
-  readonly version?: string;
-  /** 清单声明的权限（由 PluginManager 的 PermissionGate 再校验）。 */
-  readonly permissions?: readonly string[];
-  /** 激活超时（毫秒）。 */
-  readonly activationTimeoutMs?: number;
-  /** 工具调用超时（毫秒）。 */
-  readonly callTimeoutMs?: number;
-  /** Worker 入口覆盖（测试用）。 */
-  readonly workerEntry?: string;
-  /** 能力 broker 的 fs scope（缺省 process.cwd()）。 */
-  readonly workspaceRoot?: string;
-  /** OS 沙箱（缺省从 `port.sandbox` 取；有 wrapCommand 时启用）。 */
-  readonly sandbox?: SandboxPort;
-  /** 崩溃重启退避；缺省 3 次（0/`false` 关闭）。 */
-  readonly restart?: RemotePluginRestartPolicy | false;
-  /** 是否强制 OS 沙箱（缺省 true；`OMNI_PLUGIN_REQUIRE_OS_SANDBOX=0` 可关）。 */
-  readonly requireOsSandbox?: boolean;
-}
+import type { RemotePluginOptions } from "./remotePlugin/remotePluginOptions.ts";
 
 /**
  * 远程插件适配器（ADR-0012）：把 Worker 工具桥接进宿主 `ToolPort`。

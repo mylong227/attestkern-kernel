@@ -1,0 +1,11 @@
+
+/** 证书复核问题码（机读）。 */
+export type ExecutionCertificateProblemCode =
+  | 'MALFORMED_CERTIFICATE'
+  | 'SESSION_MISMATCH'
+  | 'EVENT_COUNT_MISMATCH'
+  | 'EVENT_ROOT_MISMATCH'
+  | 'RECEIPT_BINDING_MISMATCH'
+  | 'SIGNATURE_INVALID'
+  | 'UNPROVEN_ORIGIN'
+  | 'MERKLE_PROOF_INVALID';

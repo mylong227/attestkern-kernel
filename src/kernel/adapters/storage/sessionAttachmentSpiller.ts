@@ -19,12 +19,13 @@
  *   不会重复 hash/写盘（长会话里这一步会被调用几十次）。
  * - 不改内存中的事件（recorder 仍持有 data，当前回合照常可用）；只改**落盘副本**。
  */
-import { extname, join } from 'node:path';
+import { extname,join } from 'node:path';
+import type { AttachmentSpillPort } from '../../../contracts/ports/context/attachmentSpillPort.ts';
 import type { FileAttachment } from '../../../contracts/ports/model/fileAttachment.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
-import type { AttachmentSpillPort } from '../../../contracts/ports/context/attachmentSpillPort.ts';
 import { AttachmentContentAddress } from '../../context/attachmentContentAddress.ts';
 import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
+import type { FilesPayload } from "./sessionAttachmentSpiller/filesPayload.ts";
 
 /** 触发外置的最小 base64 字符数：256K 字符 ≈ 192 KiB 原始字节。 */
 export const SPILL_THRESHOLD_CHARS = 256 * 1024;
@@ -46,12 +47,6 @@ const MEDIA_EXTENSIONS: Readonly<Record<string, string>> = {
   'image/bmp': '.bmp',
   'application/pdf': '.pdf',
 };
-
-/** 事件 payload 里本适配器关心的切片。 */
-interface FilesPayload {
-  readonly files?: readonly FileAttachment[];
-  readonly [key: string]: unknown;
-}
 
 export class SessionAttachmentSpiller implements AttachmentSpillPort {
   /** 已处理事件 → 落盘副本（避免每次 save 重新 hash 大字符串）。 */

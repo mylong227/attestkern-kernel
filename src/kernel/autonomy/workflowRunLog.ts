@@ -1,110 +1,37 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
+import { createHash,randomUUID } from 'node:crypto';
 import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
+appendFileSync,
+existsSync,
+mkdirSync,
+readFileSync,
+statSync,
+writeFileSync,
 } from 'node:fs';
-import { createHash, randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { WorkflowSpecError } from './workflowSpecError.ts';
-import { Canonical } from '../context/canonical.ts';
 import type { WorkflowDef } from '../../contracts/ports/autonomy/workflowDef.ts';
 import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
+import { Canonical } from '../context/canonical.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import type { WorkflowRunHeader } from "./workflowRunLog/workflowRunHeader.ts";
+import { WorkflowSpecError } from './workflowSpecError.ts';
 
 /** 运行日志目录（位于工作区 `.omniharness` 下，与图定义目录同级）。 */
 const RUN_DIR = '.omniharness/graph-runs';
 
 /** 单个运行日志的体积上限：超此大小拒绝整文件读入（fail-closed，避免病态文件 OOM）。 */
 const MAX_RUN_BYTES = 8 * 1024 * 1024;
+export type { WorkflowRunEndLine } from "./workflowRunLog/workflowRunEndLine.ts";
+export type { WorkflowRunHeader } from "./workflowRunLog/workflowRunHeader.ts";
+export type { WorkflowRunLine } from "./workflowRunLog/workflowRunLine.ts";
+export type { WorkflowRunReplay } from "./workflowRunLog/workflowRunReplay.ts";
+export type { WorkflowStepEndLine } from "./workflowRunLog/workflowStepEndLine.ts";
+export type { WorkflowStepStartLine } from "./workflowRunLog/workflowStepStartLine.ts";
 
-/** 运行日志首行（run.start）：自描述——**续跑只需 runId**，规格从本行读回。 */
-export interface WorkflowRunHeader {
-  /** 行类型判别符。 */
-  readonly t: 'run.start';
-  /** 运行 id（文件名安全）。 */
-  readonly runId: string;
-  /** 工作流名（可选，便于人读）。 */
-  readonly name?: string | undefined;
-  /** 规格规范化后的 sha256（续跑时校验同一份定义）。 */
-  readonly specHash: string;
-  /** 生效的同层并发上限。 */
-  readonly maxConcurrency: number;
-  /** 写入时刻（ISO）。 */
-  readonly at: string;
-  /** 完整规格（续跑时据此重建 DAG，避免「调用方记错定义」）。 */
-  readonly spec: WorkflowDef;
-}
+import type { WorkflowStepEndLine } from "./workflowRunLog/workflowStepEndLine.ts";
 
-/** 步骤开始行（崩溃恢复的判据：有 start 无 end ⇒ 中断点）。 */
-export interface WorkflowStepStartLine {
-  /** 行类型判别符。 */
-  readonly t: 'step.start';
-  /** 步骤 id。 */
-  readonly id: string;
-  /** 第几次尝试（从 1 起；续跑会递增，重试事实完整留痕）。 */
-  readonly attempt: number;
-  /** 写入时刻（ISO）。 */
-  readonly at: string;
-}
+import type { WorkflowRunLine } from "./workflowRunLog/workflowRunLine.ts";
 
-/** 步骤终态行。 */
-export interface WorkflowStepEndLine {
-  /** 行类型判别符。 */
-  readonly t: 'step.end';
-  /** 步骤 id。 */
-  readonly id: string;
-  /** 终态。 */
-  readonly status: WorkflowStepStatus;
-  /** 第几次尝试。 */
-  readonly attempt: number;
-  /** 成功时的产出。 */
-  readonly output?: string | undefined;
-  /** 失败/跳过原因。 */
-  readonly error?: string | undefined;
-  /** 子智能体步数。 */
-  readonly steps: number;
-  /** 耗时（毫秒）。 */
-  readonly durationMs: number;
-  /** 是否因步数耗尽截断。 */
-  readonly truncated?: boolean | undefined;
-  /** 是否被失控熔断/取消。 */
-  readonly aborted?: boolean | undefined;
-  /** 写入时刻（ISO）。 */
-  readonly at: string;
-}
-
-/** 运行结束行。 */
-export interface WorkflowRunEndLine {
-  /** 行类型判别符。 */
-  readonly t: 'run.end';
-  /** 整体是否成功。 */
-  readonly ok: boolean;
-  /** 写入时刻（ISO）。 */
-  readonly at: string;
-}
-
-/** 运行日志的一行（联合类型）。 */
-export type WorkflowRunLine =
-  WorkflowRunHeader | WorkflowStepStartLine | WorkflowStepEndLine | WorkflowRunEndLine;
-
-/** 续跑所需的**回放状态**（只读投影，不让调用方拿到半解析的内部结构）。 */
-export interface WorkflowRunReplay {
-  /** 运行首行（含规格与并发上限）。 */
-  readonly header: WorkflowRunHeader;
-  /** 已有终态的步骤（done / failed / skipped / blocked / cancelled）。 */
-  readonly statuses: ReadonlyMap<string, WorkflowStepStatus>;
-  /** `done` 步骤的产出（可直接注入下游 prompt）。 */
-  readonly outputs: ReadonlyMap<string, string>;
-  /** 起过但没有终态的步骤 = 崩溃点（续跑必须重跑它们）。 */
-  readonly interrupted: ReadonlySet<string>;
-  /** 各步骤已发生的尝试次数（id → 次数）。 */
-  readonly attempts: ReadonlyMap<string, number>;
-  /** 上一次运行是否已写下 `run.end`。 */
-  readonly ended: boolean;
-}
+import type { WorkflowRunReplay } from "./workflowRunLog/workflowRunReplay.ts";
 
 /**
  * @beta

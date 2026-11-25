@@ -13,19 +13,14 @@
  * 并发：同一会话一批工具可能并行，但 `plan`/`commit` 是同步方法，调用方在
  * `recordDecision` 的无 await 区内完成，不会交错。
  */
+import type {
+CalibrationUnitsByClass,
+CalibrationUnitsEvidence,
+} from '../../contracts/ports/receipts/calibrationUnits.ts';
 import type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
 import type { ToolEffectClass } from '../../contracts/ports/security/contextTaint.ts';
-import type {
-  CalibrationUnitsByClass,
-  CalibrationUnitsEvidence,
-} from '../../contracts/ports/receipts/calibrationUnits.ts';
 import { CALIBRATION_CLASSES } from './autonomyCalibrator.ts';
-
-/** 一个会话最后一次写入的快照状态。 */
-interface JournalState {
-  readonly snapshotId: string;
-  readonly unitsByClass: CalibrationUnitsByClass;
-}
+import type { JournalState } from "./calibrationUnitsJournal/journalState.ts";
 
 /** 校准单元增量规划器（有状态：按会话记忆上一版单元）。 */
 export class CalibrationUnitsJournal {

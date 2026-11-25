@@ -1,35 +1,35 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { CancellationClassifier } from '../util/cancellationClassifier.ts';
-import { HarnessTexts } from '../util/harnessTexts.ts';
-import { ToolGate, MUTATING_TOOLS } from './toolGate.ts';
-import { ToolTargets } from './toolTargets.ts';
-import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
 import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
-import { ToolResourceGate } from './toolResourceGate.ts';
-import { LockError } from '../util/concurrency/lockError.ts';
-import { ToolScheduler } from './loop/toolScheduler.ts';
-import { CancelledError } from './loop/cancelledError.ts';
-import { ToolExecutionGuard } from './loop/toolExecutionGuard.ts';
-import { ToolResultPipeline } from './loop/toolResultPipeline.ts';
-import { EnforcementModeResolver, type EnforcementMode } from '../security/enforcementModeResolver.ts';
+import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
+import type { ToolCall,ToolContext,ToolResult } from '../../contracts/ports/tool/tool.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { EnforcementModeResolver,type EnforcementMode } from '../security/enforcementModeResolver.ts';
 import { ProvenanceTracker } from '../security/provenanceTracker.ts';
-import { StepCtaEnforcer } from './loop/stepCtaEnforcer.ts';
-import { StepEffectRecorder } from './loop/stepEffectRecorder.ts';
+import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
+import { CancellationClassifier } from '../util/cancellationClassifier.ts';
+import { LockError } from '../util/concurrency/lockError.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { HarnessTexts } from '../util/harnessTexts.ts';
+import { log } from '../util/logger.ts';
+import { CancelledError } from './loop/cancelledError.ts';
 import { PoisonToolTracker } from './loop/poisonToolTracker.ts';
 import { StepAuthorizationGate } from './loop/stepAuthorizationGate.ts';
-import { StepDelegationGate } from './loop/stepDelegationGate.ts';
 import { StepCancellation } from './loop/stepCancellation.ts';
+import { StepCtaEnforcer } from './loop/stepCtaEnforcer.ts';
+import { StepDelegationGate } from './loop/stepDelegationGate.ts';
+import { StepEffectRecorder } from './loop/stepEffectRecorder.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
 import { ToolCallPairing } from './loop/toolCallPairing.ts';
-import { ToolResultRecorder, type ToolHookContext } from './loop/toolResultRecorder.ts';
-import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
+import { ToolExecutionGuard } from './loop/toolExecutionGuard.ts';
+import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
+import { ToolResultPipeline } from './loop/toolResultPipeline.ts';
+import { ToolResultRecorder,type ToolHookContext } from './loop/toolResultRecorder.ts';
+import { ToolScheduler } from './loop/toolScheduler.ts';
 import { RuntimeFlags } from './runtimeFlags.ts';
-import { IN_PROCESS_DERIVED_TOOL_NAMES, TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
-import { log } from '../util/logger.ts';
-import type { ToolContext, ToolCall, ToolResult } from '../../contracts/ports/tool/tool.ts';
+import { StepToolCapflow } from './stepToolCapflow.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
-import type { CapFlowPort, CapFlowDecision } from '../../contracts/ports/security/capflow.ts';
+import { MUTATING_TOOLS,ToolGate } from './toolGate.ts';
+import { ToolResourceGate } from './toolResourceGate.ts';
 
 /**
  * 单步「工具执行」协作者（从 `StepRunner` 按职责缝抽出，P6.3 上帝类收口）。
@@ -52,6 +52,7 @@ import type { CapFlowPort, CapFlowDecision } from '../../contracts/ports/securit
  * 本类只保留编排与门禁/执行语义。
  */
 export class StepToolExecutor {
+  private readonly capflowGate: StepToolCapflow;
   /** 工具门禁（审批 + 沙箱 + 计划态 + 监督否决）：native 与 JS 路径共用。 */
   private readonly gate: ToolGatePort;
   /** 工具并行调度器（V2）：读类并行、写类屏障、model-order 提交。 */
@@ -129,6 +130,7 @@ export class StepToolExecutor {
     this.resultRecorder = new ToolResultRecorder(deps, this.resultPipeline, this.pairing);
     /** 能力数据流防火墙（M59，可选）：undefined = off（零行为变更）。 */
     this.capflow = deps.capflow;
+    this.capflowGate = new StepToolCapflow(deps, this.pairing, this.auditTrail, StepToolExecutor.INHERITED_SOURCE_MAX_CHARS, this.capflow);
     const auditRecorder = this.auditTrail.auditRecorder;
     this.cta = new StepCtaEnforcer({
       mode: deps.ctaMode ?? 'off',
@@ -260,226 +262,6 @@ export class StepToolExecutor {
   }
 
   /**
-   * 能力数据流评估（M59/M99）：三态——
-   *  - deny 规则命中（enforce）⇒ staged 配对拒绝（CAPFLOW_DENIED）并返回 true；
-   *  - require-approval 规则命中（enforce，M99 确认门）⇒ 走审批端口：allow 放行 /
-   *    deny staged 拒绝（CAPFLOW_APPROVAL_DENIED）；审批端口异常同样 fail-closed 拒绝
-   *    （确认门不能因端口故障静默放行）；
-   *  - shadow 命中 ⇒ log 留证并放行；未命中/异常 ⇒ 放行。
-   * @param call 待执行调用。
-   * @param sessionId 会话 id（审批请求与摘要绑定用）。
-   * @returns 已拒绝为 true（调用方直接返回 false，不再走后续门禁）。
-   */
-  private async assessCapflow(call: ToolCall, sessionId: string): Promise<boolean> {
-    let decision;
-    try {
-      decision = this.capflow?.assess({ name: call.name });
-    } catch (error) {
-      log.warn('tool.capflow.assess_failed', { tool: call.name, error: String(error) });
-      this.pairing.stageCall(call);
-      this.pairing.stageFailure(call, '能力策略无法裁决，已拒绝工具调用');
-      return true;
-    }
-    if (decision === undefined) {
-      return false;
-    }
-    // M99 确认门：require-approval ⇒ 审批端口裁决（裁决与执行按 callId + 请求摘要绑定，
-    // 复用审批审计通道——防「批准 A、执行 B」的 TOCTOU 劫持）。
-    if (decision.requireApproval === true) {
-      return await this.confirmCapflow(call, sessionId, decision);
-    }
-    if (!decision.blocked) {
-      if (decision.ruleId !== undefined) {
-        log.warn('tool.capflow.shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
-      }
-      return false;
-    }
-    const reason = HarnessTexts.runtime('capflowDenied', { detail: decision.detail ?? decision.ruleId ?? '' });
-    log.warn('tool.capflow.blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
-    this.pairing.stageCall(call);
-    this.pairing.stageFailure(call, reason);
-    return true;
-  }
-
-  /**
-   * 派生调用的指令信道文本提取（M108 扩面的单一真源）：按工具取自由文本——
-   * subagent=task / run_goal=goal / run_workflow=spec.steps[].prompt 逐条；
-   * run_plan 无逐调用文本（执行器层无逐调用自由文本可查，仅 stamp，继承源经
-   * WorkflowRunner 覆盖；resume 续跑档 prompts 在存档内不在本次实参，CFI 盲区
-   * 已登记 review-r17 P2-1）。
-   *
-   * 强转语义**必须镜像工具层**（review-r17 P1-1）：工具层对 task/goal 用 `String()`
-   * 强转、workflow 的 prompt 经模板插值同型强转——提取器若按 typeof-string 严格过滤，
-   * 非字符串实参（数组/数字）会整段绕过 CFI 而工具层照常执行。
-   * @param call 派生型工具调用。
-   * @returns 指令信道文本列表（空 = 无从泄漏）。
-   */
-  private static derivedTextsOf(call: ToolCall): readonly string[] {
-    const args = call.arguments;
-    if (call.name === TOOL_NAMES.subagent) {
-      const task = StepToolExecutor.coercedTextOf(args['task'])?.trim();
-      return task === undefined || task === '' ? [] : [task];
-    }
-    if (call.name === TOOL_NAMES.runGoal) {
-      const goal = StepToolExecutor.coercedTextOf(args['goal'])?.trim();
-      return goal === undefined || goal === '' ? [] : [goal];
-    }
-    if (call.name === TOOL_NAMES.runWorkflow) {
-      const spec: unknown = args['spec'];
-      if (spec === null || typeof spec !== 'object') return [];
-      const steps: unknown = (spec as { steps?: unknown }).steps;
-      if (!Array.isArray(steps)) return [];
-      const texts: string[] = [];
-      for (const step of steps) {
-        if (step === null || typeof step !== 'object') continue;
-        const prompt = StepToolExecutor.coercedTextOf((step as { prompt?: unknown }).prompt);
-        if (prompt !== undefined && prompt !== '') texts.push(prompt);
-      }
-      return texts;
-    }
-    return [];
-  }
-
-  /**
-   * 工具层同款字符串强转（review-r17 P1-1）：`undefined`/`null` ⇒ 无文本（不查）；
-   * 其余（字符串/数组/数字/对象）⇒ `String()` 强转——与 subagentTool/runGoalTool/
-   * workflowRunner 模板插值的实际执行文本逐字节一致。
-   * @param value 实参原值。
-   * @returns 强转文本；无实参为 undefined。
-   */
-  private static coercedTextOf(value: unknown): string | undefined {
-    if (value === undefined || value === null) return undefined;
-    return String(value);
-  }
-
-  /**
-   * M103/M108 指令信道完整性（派生型调用专用）：取本回合最近工具结果原文喂给
-   * `assessInstructionChannel`；enforce 命中 ⇒ staged 拒绝（CAPFLOW_CFI_DENIED），
-   * shadow 留证放行。fail-soft：评估/取文异常按放行（与 assessCapflow 同款口径）。
-   * @param call 派生型工具调用。
-   * @param sessionId 会话 id。
-   * @param task 指令信道文本（{@link derivedTextsOf} 产出之一）。
-   * @returns 已拒绝为 true。
-   */
-  private async assessInstructionChannel(call: ToolCall, _sessionId: string, task: string): Promise<boolean> {
-    try {
-      const outputs = ToolOutputLeak.recentOutputsOf(this.deps.recorder.allEvents());
-      const decision = this.capflow?.assessInstructionChannel?.({
-        task,
-        recentOutputs: outputs,
-        // M106：委托边显式携带的父代 task 入洗白源（策略侧按 inherited-untrusted 信任门
-        // 消费——根会话 undefined，顶层 user 永不入源）；与 recentOutputsOf 同口径截
-        // 2KiB（review-r16 P3-1：匹配成本有界）。
-        ...(this.deps.capflowInheritedTask !== undefined
-          ? { inheritedSources: [this.deps.capflowInheritedTask.slice(0, StepToolExecutor.INHERITED_SOURCE_MAX_CHARS)] }
-          : {}),
-      });
-      if (decision === undefined || !decision.blocked) {
-        if (decision?.ruleId !== undefined) {
-          log.warn('tool.capflow.cfi_shadow', { tool: call.name, callId: call.id, rule: decision.ruleId });
-        }
-        return false;
-      }
-      const reason = decision.detail ?? decision.ruleId ?? 'cfi';
-      log.warn('tool.capflow.cfi_blocked', { tool: call.name, callId: call.id, rule: decision.ruleId });
-      this.pairing.stageCall(call);
-      this.pairing.stageFailure(
-        call,
-        HarnessTexts.runtime('capflowCfiDenied', { detail: reason }),
-      );
-      return true;
-    } catch (error) {
-      log.warn('tool.capflow.cfi_assess_failed', { tool: call.name, error: String(error) });
-      this.pairing.stageCall(call);
-      this.pairing.stageFailure(call, '指令来源策略无法裁决，已拒绝委托');
-      return true;
-    }
-  }
-
-  /**
-   * M99 确认门执行：审批请求（真实 target + callId/args 随上行，`source: 'capflow-confirm'`
-   * 供缓存旁路）→ allow 放行 / deny 或端口异常拒绝。
-   *
-   * review-r14 修正：target 用与门禁**同一口径**的真实目标（`ToolTargets.of`）——策略句
-   * 会让 RuleApproval 命令条件规则系统性失配（用户 allow 清单被静默否决）；capflow 上下文
-   * 经 `source` 标注与结构化日志承载。请求/答复都经 `ToolApprovalEvent` 通道进审批审计
-   * （摘要 remember/forget 用 try/finally 配对，防 observer 异常泄漏条目——P2-2）。
-   * @param call 待执行调用。
-   * @param sessionId 会话 id。
-   * @param decision capflow 命中决策（ruleId 进审计 reason）。
-   * @returns 已拒绝为 true。
-   */
-  private async confirmCapflow(
-    call: ToolCall,
-    sessionId: string,
-    decision: CapFlowDecision,
-  ): Promise<boolean> {
-    const observer = this.auditTrail.approvalObserver();
-    // 真实目标（与门禁审批同一口径）——RuleApproval 命令条件规则据此正确命中。
-    const target = ToolTargets.of(call).join(', ');
-    this.auditTrail.rememberDigest(call.id, this.auditTrail.digestOf(call, sessionId));
-    try {
-      if (observer !== undefined) {
-        try {
-          observer({ phase: 'request', sessionId, callId: call.id, toolName: call.name, target });
-        } catch (error) {
-          log.warn('tool.capflow.approval_observer_failed', { error: String(error) });
-        }
-      }
-      let approved: boolean;
-      try {
-        const verdict = await this.deps.approvals.decide({
-          sessionId,
-          callId: call.id,
-          toolName: call.name,
-          target,
-          args: call.arguments,
-          source: 'capflow-confirm',
-        });
-        approved = verdict === 'allow';
-      } catch (error) {
-        // fail-closed：确认门的审批端口故障按拒绝（不静默放行）。
-        log.warn('tool.capflow.approval_failed', {
-          tool: call.name,
-          callId: call.id,
-          rule: decision.ruleId,
-          error: String(error),
-        });
-        approved = false;
-      }
-      if (observer !== undefined) {
-        try {
-          observer({
-            phase: 'answer',
-            sessionId,
-            callId: call.id,
-            toolName: call.name,
-            target,
-            approved,
-            reason: decision.ruleId,
-          });
-        } catch (error) {
-          log.warn('tool.capflow.approval_observer_failed', { error: String(error) });
-        }
-      }
-      if (approved) {
-        log.warn('tool.capflow.approved', { tool: call.name, callId: call.id, rule: decision.ruleId });
-        return false;
-      }
-      const reason = HarnessTexts.runtime('capflowApprovalDenied', {
-        detail: decision.detail ?? decision.ruleId ?? '',
-      });
-      log.warn('tool.capflow.approval_denied', { tool: call.name, callId: call.id, rule: decision.ruleId });
-      this.pairing.stageCall(call);
-      this.pairing.stageFailure(call, reason);
-      return true;
-    } finally {
-      // P2-2：摘要绑定 try/finally 配对——observer 异常不泄漏 approvalDigests 条目。
-      this.auditTrail.forgetDigest(call.id);
-    }
-  }
-
-  /**
    * 调用门禁端口，并把「门禁自身异常」收敛为 fail-closed 的拒绝结果。
    *
    * 返回值同时携带**审计结果**：正常放行 = allow；正常拒绝 = deny；门禁异常 = unavailable
@@ -582,31 +364,7 @@ export class StepToolExecutor {
     // M59 能力数据流防火墙：结构层来源裁决先于一切门禁（enforce 拒 / shadow 留证放行）。
     // fail-soft：assess 实现异常按放行处理（告警留痕），诊断不崩执行——不可判定的闸门
     // 不能假装拦住了，花费上界由既有防线（注入护栏/片段层/审批）兜底。
-    if (this.capflow !== undefined) {
-      if (await this.assessCapflow(call, context.sessionId)) return false;
-      // M108 全派生边执法（R17 收口 review-r16 P1-1）：进程内派生入口
-      // （IN_PROCESS_DERIVED_TOOL_NAMES，单一真源）统一三面——CFI（指令信道文本逐条
-      // 查）/ stamp（继承标记）/ 继承源透传（各工具运行时装配，见 runGoalTool /
-      // workflowRunner）。delegate 外部 worker 豁免（出内核进程，无进程内子会话可标）。
-      if (IN_PROCESS_DERIVED_TOOL_NAMES.has(call.name)) {
-        // M103/M108 指令信道完整性：派生调用的自由文本（task/goal/spec 步骤 prompts）
-        // 携带本会话工具输出 verbatim 片段 ⇒ boundary laundering，enforce 拒 / shadow
-        // 留证。逐条查，首条命中即拒（可选端口方法——第三方实现省略时零行为）。
-        if (this.capflow.assessInstructionChannel !== undefined) {
-          for (const text of StepToolExecutor.derivedTextsOf(call)) {
-            if (await this.assessInstructionChannel(call, context.sessionId, text)) return false;
-          }
-        }
-        // M105 跨代理 provenance 保持：委托在 CapFlow 层放行即打继承标记（信任判定封装
-        // 在策略内——mode off / 无不可信能力零操作）。与 CFI 可选方法**各自独立判定**
-        // （review-r16 P2-1：第三方端口只实现其一不得静默丢另一个）。后续门禁（委托
-        // 令牌/审批）若再拒，标记已按保守方向生效（污点只增不减，M100 单调性同向；
-        // 被拒委托无子会话产生，标记只影响本会话后续动作的规则面——保守有据）。
-        if (this.capflow.observeInherited !== undefined) {
-          this.capflow.observeInherited();
-        }
-      }
-    }
+    if (await this.capflowGate.blocked(call, context.sessionId)) return false;
     // 委托令牌：工具名必须在 authority.scopes 覆盖范围内（子代理/工作流再收窄一层）。
     const delegationDenial = StepDelegationGate.denialOf(context.delegation, call.name, context.delegationSigner, context.delegationUsage, context.delegationTrust, context.delegationRevocations);
     if (delegationDenial !== undefined) return this.pairing.reject(call, StepDelegationGate.messageOf(delegationDenial, call.name), 'tool.delegation.denied');

@@ -17,23 +17,15 @@
  * @maturity L1 — 四类分级与「度量来自类型声明」判据钉死（含未注册类型即 unverifiable 的负例）
  * @maturityEvidence tests/unit/capabilityEvaluator.test.ts
  */
-import { ErrorMessage } from '../util/errorMessage.ts';
 import type {
-  CapabilityRecord,
-  CapabilitySchemaRegistryPort,
-  EvalContext,
+CapabilityRecord,
+CapabilitySchemaRegistryPort,
+EvalContext,
 } from '../../contracts/ports/capability.ts';
-import type { EvaluatorPort, RewardVerdict } from '../../contracts/ports/runtime/evolution.ts';
-
-/** 评估器选项。 */
-export interface CapabilityEvaluatorOptions {
-  /** 类型注册表（度量口径的唯一来源）。 */
-  readonly schemas: CapabilitySchemaRegistryPort;
-  /** 评估器标识（进判据来源与 `fitness.evaluator`；缺省 `capability-evaluator`）。 */
-  readonly evaluator?: string | undefined;
-  /** 评估上下文透传（工况桶键等；缺省只带评估器标识）。 */
-  readonly context?: EvalContext | undefined;
-}
+import type { EvaluatorPort,RewardVerdict } from '../../contracts/ports/runtime/evolution.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import type { CapabilityEvaluatorOptions } from "./capabilityEvaluator/capabilityEvaluatorOptions.ts";
+export type { CapabilityEvaluatorOptions } from "./capabilityEvaluator/capabilityEvaluatorOptions.ts";
 
 /** 通用资产评估器：类型声明的度量 + 诚实分级。 */
 export class CapabilityEvaluator implements EvaluatorPort {

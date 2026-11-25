@@ -7,45 +7,9 @@
 
 /** 审查严重度。 */
 export const REVIEW_SEVERITIES = ['blocker', 'major', 'minor', 'nit'] as const;
+export type { ReviewSeverity } from "./review/reviewSeverity.ts";
 
-export type ReviewSeverity = (typeof REVIEW_SEVERITIES)[number];
-
-/** 一条审查发现。 */
-export interface ReviewFinding {
-  readonly severity: ReviewSeverity;
-  /** 文件路径（diff 内的路径）。 */
-  readonly file: string;
-  /** 行号（可选）。 */
-  readonly line?: number | undefined;
-  /** 问题描述。 */
-  readonly issue: string;
-  /** 证据（触发条件/代码片段/测试输出）。 */
-  readonly evidence: string;
-  /** 建议（可选）。 */
-  readonly suggestion?: string | undefined;
-}
-
-/** 审查输入。 */
-export interface ReviewRequest {
-  /** 本回合 diff（unified diff 或文件变更摘要）。 */
-  readonly diff: string;
-  /** 任务目标。 */
-  readonly goal: string;
-  /** 相关测试结果（可选）。 */
-  readonly tests?: string | undefined;
-}
-
-/** 审查结果。 */
-export interface ReviewReport {
-  /** 是否成功完成审查（模型/解析失败为 false）。 */
-  readonly ok: boolean;
-  /** 结构化发现（解析失败时为空）。 */
-  readonly findings: readonly ReviewFinding[];
-  /** 原始模型输出（审计/调试用）。 */
-  readonly raw: string;
-}
-
-/** 独立审查端口。 */
-export interface ReviewPort {
-  review(request: ReviewRequest): Promise<ReviewReport>;
-}
+export type { ReviewFinding } from "./review/reviewFinding.ts";
+export type { ReviewPort } from "./review/reviewPort.ts";
+export type { ReviewReport } from "./review/reviewReport.ts";
+export type { ReviewRequest } from "./review/reviewRequest.ts";

@@ -20,61 +20,19 @@
  * 前三条是「能力自述」的依据（进 {@link SandboxCapabilityTable}），第四条是「本后端是否可用」的判据。
  * 因此**内核支持但没有 helper 时，本后端依然 fail-closed**——承认做不到，比假装隔离安全得多。
  */
-import { accessSync, constants } from 'node:fs';
+import { accessSync,constants } from 'node:fs';
 import { release } from 'node:os';
-import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
-import { PosixShell } from '../../util/posixShell.ts';
-import { PathBoundary } from '../../util/pathBoundary.ts';
+import type { SandboxAction,SandboxDecision,SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';
+import { PathBoundary } from '../../util/pathBoundary.ts';
+import { PosixShell } from '../../util/posixShell.ts';
+import type { LandlockProbeReport } from "./linuxLandlockSandbox/landlockProbeReport.ts";
+export type { LandlockProbeInput } from "./linuxLandlockSandbox/landlockProbeInput.ts";
+export type { LandlockProbeReport } from "./linuxLandlockSandbox/landlockProbeReport.ts";
 
-/** Landlock 探测结论（能力自述的原始依据）。 */
-export interface LandlockProbeReport {
-  /** 本后端是否真的可用（= Linux + helper 可执行）。 */
-  readonly available: boolean;
-  /** 判定所用平台名。 */
-  readonly platform: string;
-  /** 内核版本（`os.release()` 或其注入值）。 */
-  readonly kernelRelease: string;
-  /** 由内核版本推导出的 Landlock ABI 等级；不支持时为 null。 */
-  readonly landlockAbi: number | null;
-  /** 内核可见性判定路径（`/sys/kernel/security/landlock`）。 */
-  readonly securityFsPath: string;
-  /** 该路径是否可读（= Landlock LSM 已启用）。 */
-  readonly securityFsReadable: boolean;
-  /** `OMNI_LANDLOCK_HELPER` 解析结果；未配置为 null。 */
-  readonly helperPath: string | null;
-  /** helper 是否可执行。 */
-  readonly helperExecutable: boolean;
-  /** 人话原因（不可用时即 fail-closed 的可执行原因）。 */
-  readonly reason: string;
-}
+import type { LandlockProbeInput } from "./linuxLandlockSandbox/landlockProbeInput.ts";
 
-/** 探测输入（全部可注入，便于在 Windows/macOS 上确定性单测）。 */
-export interface LandlockProbeInput {
-  /** 平台名（默认 `process.platform`）。 */
-  readonly platform?: string | undefined;
-  /** 内核版本（默认 `os.release()`）。 */
-  readonly kernelRelease?: string | undefined;
-  /** 内核可见性判定路径（默认 {@link LinuxLandlockSandbox.SECURITY_FS_PATH}）。 */
-  readonly securityFsPath?: string | undefined;
-  /** 该路径是否可读（默认真访问文件系统）。 */
-  readonly securityFsReadable?: boolean | undefined;
-  /** helper 路径（默认读 `OMNI_LANDLOCK_HELPER`）。 */
-  readonly helperPath?: string | null | undefined;
-  /** helper 是否可执行（默认真做 `X_OK` 访问检查）。 */
-  readonly helperExecutable?: boolean | undefined;
-}
-
-/** 推导原因所需的探测切片（仅供 {@link LinuxLandlockSandbox} 内部使用）。 */
-interface LandlockProbeParts {
-  readonly platform: string;
-  readonly available: boolean;
-  readonly kernelRelease: string;
-  readonly landlockAbi: number | null;
-  readonly securityFsReadable: boolean;
-  readonly helperPath: string | null;
-  readonly helperExecutable: boolean;
-}
+import type { LandlockProbeParts } from "./linuxLandlockSandbox/landlockProbeParts.ts";
 
 /**
  * Linux Landlock 后端（严格探测；探测不过即 fail-closed，不冒充 bwrap/unshare）。

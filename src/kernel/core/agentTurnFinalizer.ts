@@ -1,35 +1,24 @@
-import { ConfigSections } from '../config/configSections.ts';
-import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
+import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
-import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
-import type { SessionRecorder } from './sessionRecorder.ts';
-import type { AgentSessionOpen, AgentSessionFinish } from './agentSessionRuntime.ts';
-import type { AgentSessionRuntime } from './agentSessionRuntime.ts';
-import type { CancellationToken } from './loop/cancellationToken.ts';
-import type { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
-import { SteeringQueue } from './steering/steeringQueue.ts';
-import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
-import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
 import type { EvolutionController } from '../../contracts/ports/runtime/evolution.ts';
+import { ConfigSections } from '../config/configSections.ts';
+import { ContextPolicyConfigValidator } from '../config/contextPolicyConfigValidator.ts';
+import { CacheHitRateWatch } from '../observability/cacheHitRateWatch.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';
+import type { AgentSessionFinish,AgentSessionOpen,AgentSessionRuntime } from './agentSessionRuntime.ts';
+import type { TurnFinalizeResult } from "./agentTurnFinalizer/turnFinalizeResult.ts";
+import type { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
+import type { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
+import type { CancellationToken } from './loop/cancellationToken.ts';
+import type { SessionRecorder } from './sessionRecorder.ts';
+import { SteeringQueue } from './steering/steeringQueue.ts';
+export type { AgentTurnFinalizerOptions } from "./agentTurnFinalizer/agentTurnFinalizerOptions.ts";
+export type { TurnFinalizeResult } from "./agentTurnFinalizer/turnFinalizeResult.ts";
 
-/** 回合收尾结果（透传 `AgentSessionRuntime.finish` 的落盘口径）。 */
-export type TurnFinalizeResult = AgentSessionFinish | undefined;
-
-/** 收尾协作者装配项（Agent 构造期注入）。 */
-export interface AgentTurnFinalizerOptions {
-  /** 运行时组合根（turnDiff / retrieval / contextCacheReadout 读数）。 */
-  readonly runtime: OmniHarnessRuntime;
-  /** 长时程协议协调器（回合末 append 进度行）。 */
-  readonly longHorizon: LongHorizonCoordinator;
-  /** 会话资源运行时（落盘与反登记）。 */
-  readonly sessions: AgentSessionRuntime;
-  /** 插话队列（回合结束释放未消费项）。 */
-  readonly steering: SteeringQueue;
-}
+import type { AgentTurnFinalizerOptions } from "./agentTurnFinalizer/agentTurnFinalizerOptions.ts";
 
 /**
  * 回合收尾协作者（R7 上帝类收口，从 `Agent` 按职责缝抽出）：

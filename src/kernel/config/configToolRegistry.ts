@@ -1,96 +1,97 @@
-import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
-import { CostBudget } from '../adapters/model/costBudget.ts';
-import { SpillReadTool } from '../adapters/tool/meta/spillReadTool.ts';
-import { SketchWriteTool } from '../adapters/tool/meta/sketchWriteTool.ts';
-import { ToolSearchTool } from '../adapters/tool/meta/toolSearchTool.ts';
-import { MemorySearchTool } from '../adapters/tool/memory/memorySearchTool.ts';
 import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
-import { RememberTool, RecallTool } from '../adapters/tool/memory/longTermMemoryTools.ts';
-import { ScratchpadTool } from '../adapters/tool/memory/scratchpadTool.ts';
 import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts';
-import { CheckpointManager } from '../core/checkpointManager.ts';
-import { eventFactory } from '../core/eventFactory.ts';
-import { GitWorkspaceSnapshot } from '../adapters/workspace/gitWorkspaceSnapshot.ts';
-import { CheckpointTool } from '../adapters/tool/git/checkpointTool.ts';
-import { BudgetStatusTool } from '../adapters/tool/meta/budgetStatusTool.ts';
-import { ToolIndex } from '../search/toolIndex.ts';
+import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import type { ToolDiscoveryPort } from '../../contracts/ports/tool/toolDiscoveryPort.ts';
-import { TodoWriteTool, TodoReadTool } from '../adapters/tool/plan/todoTool.ts';
-import { AskUserTool } from '../adapters/tool/plan/askUserTool.ts';
-import { PlanWriteTool, PlanPresentTool, PlanReadTool } from '../adapters/tool/plan/planTool.ts';
-import { ReadFileTool } from '../adapters/tool/fs/readFileTool.ts';
+import { CostBudget } from '../adapters/model/costBudget.ts';
+import { BrowserActTool } from '../adapters/tool/browser/browserActTool.ts';
+import { BrowserScreenshotTool } from '../adapters/tool/browser/browserScreenshotTool.ts';
+import { ApplyPatchTool } from '../adapters/tool/fs/applyPatchTool.ts';
 import { EditFileTool } from '../adapters/tool/fs/editFileTool.ts';
-import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
-import { FairSessionScheduler } from '../util/concurrency/fairSessionScheduler.ts';
-import { RuntimeFlags } from '../core/runtimeFlags.ts';
-import { runtimeLimits } from '../util/runtimeLimits.ts';
-import { GrepTool } from '../adapters/tool/fs/grepTool.ts';
 import { GlobTool } from '../adapters/tool/fs/globTool.ts';
+import { GrepTool } from '../adapters/tool/fs/grepTool.ts';
+import { ListDirTool } from '../adapters/tool/fs/listDirTool.ts';
+import { ReadFileTool } from '../adapters/tool/fs/readFileTool.ts';
+import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
+import { WriteFileTool } from '../adapters/tool/fs/writeFileTool.ts';
+import { CheckpointTool } from '../adapters/tool/git/checkpointTool.ts';
+import { RecallTool,RememberTool } from '../adapters/tool/memory/longTermMemoryTools.ts';
+import { MemorySearchTool } from '../adapters/tool/memory/memorySearchTool.ts';
+import { ScratchpadTool } from '../adapters/tool/memory/scratchpadTool.ts';
+import { BudgetStatusTool } from '../adapters/tool/meta/budgetStatusTool.ts';
+import { SketchWriteTool } from '../adapters/tool/meta/sketchWriteTool.ts';
+import { SpillReadTool } from '../adapters/tool/meta/spillReadTool.ts';
+import { ToolSearchTool } from '../adapters/tool/meta/toolSearchTool.ts';
+import { AskUserTool } from '../adapters/tool/plan/askUserTool.ts';
+import { PlanPresentTool,PlanReadTool,PlanWriteTool } from '../adapters/tool/plan/planTool.ts';
+import { TodoReadTool,TodoWriteTool } from '../adapters/tool/plan/todoTool.ts';
+import { RegistryToolPort } from '../adapters/tool/registryToolPort.ts';
+import { BackgroundJobRegistry } from '../adapters/tool/shell/backgroundJobRegistry.ts';
+import { ShellCommandPolicy } from '../adapters/tool/shell/shellCommandPolicy.ts';
+import { ShellInteractiveTool } from '../adapters/tool/shell/shellInteractiveTool.ts';
+import { ShellJobTool } from '../adapters/tool/shell/shellJobTool.ts';
+import { ShellTool } from '../adapters/tool/shell/shellTool.ts';
+import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
 import { WebFetchTool } from '../adapters/tool/web/webFetchTool.ts';
 import { WebSearchProviders } from '../adapters/tool/web/webSearchProviders.ts';
-import { BrowserActTool } from '../adapters/tool/browser/browserActTool.ts';
-import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
-import { BrowserScreenshotTool } from '../adapters/tool/browser/browserScreenshotTool.ts';
-import { RegistryToolPort } from '../adapters/tool/registryToolPort.ts';
-import { ShellTool } from '../adapters/tool/shell/shellTool.ts';
-import { ShellInteractiveTool } from '../adapters/tool/shell/shellInteractiveTool.ts';
-import { ShellCommandPolicy } from '../adapters/tool/shell/shellCommandPolicy.ts';
-import { BackgroundJobRegistry } from '../adapters/tool/shell/backgroundJobRegistry.ts';
-import { ShellJobTool } from '../adapters/tool/shell/shellJobTool.ts';
-import { WriteFileTool } from '../adapters/tool/fs/writeFileTool.ts';
-import { ListDirTool } from '../adapters/tool/fs/listDirTool.ts';
-import { ApplyPatchTool } from '../adapters/tool/fs/applyPatchTool.ts';
+import { GitWorkspaceSnapshot } from '../adapters/workspace/gitWorkspaceSnapshot.ts';
+import { CheckpointManager } from '../core/checkpointManager.ts';
+import { eventFactory } from '../core/eventFactory.ts';
+import { RuntimeFlags } from '../core/runtimeFlags.ts';
+import { ToolIndex } from '../search/toolIndex.ts';
+import { FairSessionScheduler } from '../util/concurrency/fairSessionScheduler.ts';
+import { runtimeLimits } from '../util/runtimeLimits.ts';
 // web_search 仅当通过 extraTools 注入 search 实现时才注册，默认不暴露未配置的搜索工具，避免模型反复调用导致批量失败。
-import { CodeExecutorTool } from '../adapters/tool/code/codeExecutorTool.ts';
-import { ToolGate } from '../core/toolGate.ts';
-import { SelfChecklist } from '../core/selfChecklist.ts';
-import { SelfVerifyPolicy } from '../adapters/tool/verify/selfVerifyPolicy.ts';
-import { MutationTargets } from '../adapters/tool/verify/mutationTargets.ts';
-import { SelfVerifyingToolPort } from '../adapters/tool/verify/selfVerifyingToolPort.ts';
-import { PatchCandidatesTool } from '../adapters/tool/fs/patchCandidatesTool.ts';
-import { FailureReflectionStore } from '../adapters/memory/failureReflectionStore.ts';
-import { ProcessRewardStore } from '../adapters/memory/processRewardStore.ts';
-import { WorkflowMemoryTool } from '../adapters/tool/memory/workflowMemoryTool.ts';
-import { WorkflowMemoryStore } from '../adapters/memory/workflowMemoryStore.ts';
+import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
 import type { DecisionEngine } from '../../contracts/ports/decision/decisionEngine.ts';
 import type { DecisionTracePort } from '../../contracts/ports/decision/decisionTrace.ts';
-import { PostWriteDiagnosticsPort } from '../adapters/tool/verify/postWriteDiagnosticsPort.ts';
-import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
+import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
+import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
 import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
-import { DelegateTool } from '../adapters/tool/workflow/delegateTool.ts';
-import { WorkerRegistry } from '../worker/workerRegistry.ts';
+import type { TodoPort } from '../../contracts/ports/runtime/todo.ts';
+import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
+import type { ExtraTool } from '../../contracts/ports/tool/extraTool.ts';
+import type { LspPort } from '../../contracts/ports/tool/lsp.ts';
+import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
 import type { WorkerRegistryPort } from '../../contracts/ports/worker/workerRegistryPort.ts';
-import { WorkerOrchestrator } from '../worker/workerOrchestrator.ts';
-import { SimpleWorker } from '../worker/simpleWorker.ts';
-import { SubagentOrchestrator } from '../subagent/subagentOrchestrator.ts';
-import { DEFAULT_SUBAGENT_MAX_STEPS } from '../subagent/subagentTypes.ts';
-import { SubagentTool } from '../adapters/tool/workflow/subagentTool.ts';
-import { RunGoalTool } from '../adapters/tool/workflow/runGoalTool.ts';
-import { RunWorkflowTool } from '../adapters/tool/workflow/runWorkflowTool.ts';
-import { RunPlanTool } from '../adapters/tool/workflow/runPlanTool.ts';
-import { AgentFactory } from './agentFactory.ts';
+import { FailureReflectionStore } from '../adapters/memory/failureReflectionStore.ts';
+import { ProcessRewardStore } from '../adapters/memory/processRewardStore.ts';
+import { WorkflowMemoryStore } from '../adapters/memory/workflowMemoryStore.ts';
+import { CodeExecutorTool } from '../adapters/tool/code/codeExecutorTool.ts';
+import { PatchCandidatesTool } from '../adapters/tool/fs/patchCandidatesTool.ts';
 import {
-  LspGoToDefinitionTool,
-  LspFindReferencesTool,
-  LspHoverTool,
-  LspStatusTool,
-  LspDiagnosticsTool,
-  LspDocumentSymbolsTool,
-  LspCodeActionTool,
-  LspWorkspaceSymbolsTool,
+LspCodeActionTool,
+LspDiagnosticsTool,
+LspDocumentSymbolsTool,
+LspFindReferencesTool,
+LspGoToDefinitionTool,
+LspHoverTool,
+LspStatusTool,
+LspWorkspaceSymbolsTool,
 } from '../adapters/tool/lsp/lspTools.ts';
 import { ViewImageTool } from '../adapters/tool/media/viewImageTool.ts';
 import { ViewMediaTool } from '../adapters/tool/media/viewMediaTool.ts';
-import type { LspPort } from '../../contracts/ports/tool/lsp.ts';
+import { WorkflowMemoryTool } from '../adapters/tool/memory/workflowMemoryTool.ts';
 import { AgentIdentityTool } from '../adapters/tool/meta/agentIdentityTool.ts';
 import { PolicyEvalTool } from '../adapters/tool/meta/policyEvalTool.ts';
-import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
-import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
-import type { TodoPort } from '../../contracts/ports/runtime/todo.ts';
-import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
-import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
-import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
-import type { ExtraTool } from '../../contracts/ports/tool/extraTool.ts';
+import { MutationTargets } from '../adapters/tool/verify/mutationTargets.ts';
+import { PostWriteDiagnosticsPort } from '../adapters/tool/verify/postWriteDiagnosticsPort.ts';
+import { SelfVerifyingToolPort } from '../adapters/tool/verify/selfVerifyingToolPort.ts';
+import { SelfVerifyPolicy } from '../adapters/tool/verify/selfVerifyPolicy.ts';
+import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
+import { DelegateTool } from '../adapters/tool/workflow/delegateTool.ts';
+import { RunGoalTool } from '../adapters/tool/workflow/runGoalTool.ts';
+import { RunPlanTool } from '../adapters/tool/workflow/runPlanTool.ts';
+import { RunWorkflowTool } from '../adapters/tool/workflow/runWorkflowTool.ts';
+import { SubagentTool } from '../adapters/tool/workflow/subagentTool.ts';
+import { SelfChecklist } from '../core/selfChecklist.ts';
+import { ToolGate } from '../core/toolGate.ts';
+import { SubagentOrchestrator } from '../subagent/subagentOrchestrator.ts';
+import { DEFAULT_SUBAGENT_MAX_STEPS } from '../subagent/subagentTypes.ts';
+import { SimpleWorker } from '../worker/simpleWorker.ts';
+import { WorkerOrchestrator } from '../worker/workerOrchestrator.ts';
+import { WorkerRegistry } from '../worker/workerRegistry.ts';
+import { AgentFactory } from './agentFactory.ts';
+import type { DefaultToolsResult } from "./configToolRegistry/defaultToolsResult.ts";
 
 /**
  * ConfigToolRegistry — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -676,11 +677,4 @@ export class ConfigToolRegistry {
     return { port, registry };
   }
 }
-
-/** `defaultTools` 的装配产物：装饰后端口 + 裸注册表（插件工具注册落点，见 PluginStackAssembler）。 */
-export interface DefaultToolsResult {
-  /** 装饰后的工具端口（主循环消费）。 */
-  readonly port: ToolPort;
-  /** 裸注册表（插件体系经注册-只读视图挂载工具）。 */
-  readonly registry: RegistryToolPort;
-}
+export type { DefaultToolsResult } from "./configToolRegistry/defaultToolsResult.ts";

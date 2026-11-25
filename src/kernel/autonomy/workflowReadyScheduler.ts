@@ -7,41 +7,17 @@
  * @maturity L1 — 依赖顺序与并发上限 / 取消统一记 cancelled / 无进展 blocked / 静态裁决三态
  * @maturityEvidence tests/unit/workflowReadyScheduler.test.ts
  */
+import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
+import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
 import { WorkflowGuard } from './workflowGuard.ts';
 import { WorkflowPriority } from './workflowPriority.ts';
+import type { ReadyVerdict } from "./workflowReadyScheduler/readyVerdict.ts";
 import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
-import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
-import type { WorkflowStep } from './workflowTypes.ts';
-import type { WorkflowStepResult } from './workflowTypes.ts';
-import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
+import type { WorkflowStep,WorkflowStepResult } from './workflowTypes.ts';
+export type { ReadySchedulerHooks } from "./workflowReadyScheduler/readySchedulerHooks.ts";
+export type { ReadyVerdict } from "./workflowReadyScheduler/readyVerdict.ts";
 
-/** 一次裁决结果。 */
-export interface ReadyVerdict {
-  /** 可执行步骤 id（原顺序）。 */
-  readonly runnable: readonly string[];
-  /** 直接判终态的步骤。 */
-  readonly settled: readonly {
-    readonly id: string;
-    readonly status: WorkflowStepStatus;
-    readonly error: string;
-  }[];
-}
-
-/** 调度器钩子（由 WorkflowRunner 提供执行/记账）。 */
-export interface ReadySchedulerHooks {
-  readonly maxConcurrency: number;
-  readonly priority: ReadonlyMap<string, number> | undefined;
-  /** 父会话是否已取消。 */
-  isCancelled(): boolean;
-  /** 执行一个步骤。 */
-  execute(id: string): Promise<WorkflowStepResult>;
-  /** 记账未执行步骤。 */
-  onSettled(records: ReadyVerdict['settled']): void;
-  /** 记账已执行步骤。 */
-  onExecuted(result: WorkflowStepResult): void;
-  /** 裁决当前可判定步骤。 */
-  classify(pending: ReadonlySet<string>): ReadyVerdict;
-}
+import type { ReadySchedulerHooks } from "./workflowReadyScheduler/readySchedulerHooks.ts";
 
 /** 就绪队列调度器。 */
 export class WorkflowReadyScheduler {

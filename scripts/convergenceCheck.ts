@@ -32,49 +32,21 @@
  *   node scripts/convergenceCheck.ts --update --force  # 显式接受上调（需在提交说明里写理由）
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { SourceTextTestScanner } from './lib/sourceTextTestScanner.ts';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CommentStripper } from './lib/commentStripper.ts';
 import { SourceGraph } from './lib/sourceGraph.ts';
 import { ReachabilityAudit } from './reachability.ts';
+import type { DriftMetric } from "./convergenceCheck/driftMetric.ts";
 
-/** 一个可预算指标：id、展示名、单位与实测函数。 */
-interface DriftMetric {
-  readonly id: string;
-  readonly label: string;
-  readonly unit: string;
-  readonly measure: (root: string) => number;
-}
+import type { BudgetEntry } from "./convergenceCheck/budgetEntry.ts";
 
-/** 单个指标的预算。 */
-interface BudgetEntry {
-  /** 允许的最大值；实测不得超过。 */
-  readonly max: number;
-  /** 预算依据（一句话；只写口径，不写编年史）。 */
-  readonly note: string;
-}
+import type { BudgetFile } from "./convergenceCheck/budgetFile.ts";
 
-/** 预算文件形状（`defaults/convergence-budget.json`）。 */
-interface BudgetFile {
-  readonly version: number;
-  readonly updatedAt: string;
-  readonly metrics: Readonly<Record<string, BudgetEntry>>;
-}
+import type { DriftRow } from "./convergenceCheck/driftRow.ts";
 
-/** 一次实测结果行。 */
-interface DriftRow {
-  readonly id: string;
-  readonly label: string;
-  readonly unit: string;
-  readonly actual: number;
-  readonly max: number;
-}
-
-/** 源码文本缓存（同一 root 只读一次；避免每个指标重复 walk）。 */
-interface SourceTexts {
-  readonly files: readonly string[];
-  readonly texts: ReadonlyMap<string, string>;
-}
+import type { SourceTexts } from "./convergenceCheck/sourceTexts.ts";
 
 export class ConvergenceCheck {
   /** 预算文件（相对仓库根；唯一事实源）。 */
@@ -481,26 +453,14 @@ export class ConvergenceCheck {
   }
   /** `TurnRunnerOptions` 的 readonly 字段数（回合复杂度）。 */
   private static turnRunnerOptionsOf(root: string): number {
-    const text = readFileSync(join(root, 'src/kernel/core/turnRunner.ts'), 'utf8');
+    const text = readFileSync(join(root, 'src/kernel/core/turnRunner/turnRunnerOptions.ts'), 'utf8');
     const match = /export interface TurnRunnerOptions \{([\s\S]*?)\n\}/.exec(text);
     if (match === null) throw new Error('turnRunner.ts 未找到 TurnRunnerOptions 接口');
     return (match[1]?.match(/^\s{2}readonly [A-Za-z0-9_]+\??:/gm) ?? []).length;
   }
   /** 读源码文本作断言的测试文件数（反硬编码 / lint 冒充测试的体量）。 */
   private static sourceTextTestsOf(root: string): number {
-    const files = SourceGraph.walkSources(join(root, 'tests'), {
-      extensions: ['.test.ts'],
-      skipDeclarationFiles: true,
-    });
-    let count = 0;
-    for (const file of files) {
-      const text = readFileSync(file, 'utf8');
-      if (!/readFileSync/.test(text) || !/(codeOf\(|反硬编码|TextLiteralScan)/.test(text) || !/src\//.test(text)) {
-        continue;
-      }
-      count += 1;
-    }
-    return count;
+    return SourceTextTestScanner.count(root);
   }
   /** 活文档字节数（docs 和 README，统一按 LF 计）。 */
   private static docBytesOf(root: string): number {

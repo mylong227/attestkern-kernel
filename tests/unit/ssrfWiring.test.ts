@@ -25,6 +25,7 @@ test('resolveSsrfPolicy：undefined 回落默认档；自定义表归一化；�
 
 test('WebFetchTool：注入策略后自定义元数据主机被 egress 拦截（此前静默放行）', async () => {
   const tool = new WebFetchTool({
+    trustedTransport: true,
     ssrf: { policy: { metadataHosts: ['blocked.example'], internalSuffixes: [], ipv4Blocks: [] } },
     fetchDocument: async () => {
       throw new Error('不应走到抓取——egress 必须先拦');
@@ -38,6 +39,7 @@ test('WebFetchTool：注入策略后自定义元数据主机被 egress 拦截（
 test('WebFetchTool：未注入 ssrf 时行为不变（默认档不认识自定义主机，可抓取）', async () => {
   let fetched = false;
   const tool = new WebFetchTool({
+    trustedTransport: true,
     fetchDocument: async (url) => {
       fetched = true;
       return { url, status: 200, contentType: 'text/plain', body: 'ok', truncated: false };
@@ -50,6 +52,7 @@ test('WebFetchTool：未注入 ssrf 时行为不变（默认档不认识自定�
 
 test('WebFetchTool：注入策略后非元数据域名照常抓取（策略不过度拦截）', async () => {
   const tool = new WebFetchTool({
+    trustedTransport: true,
     ssrf: { policy: { metadataHosts: ['blocked.example'], internalSuffixes: [], ipv4Blocks: [] } },
     fetchDocument: async (url) => ({
       url,
@@ -61,4 +64,16 @@ test('WebFetchTool：注入策略后非元数据域名照常抓取（策略不�
   });
   const result = await tool.handle(call('http://allowed.example/x'), {} as never);
   assert.equal(result.ok, true);
+});
+
+test('WebFetchTool rejects a custom transport without an explicit trust decision', async () => {
+  let invoked = false;
+  const tool = new WebFetchTool({ fetchDocument: async (url) => {
+    invoked = true;
+    return { url, status: 200, contentType: 'text/plain', body: 'ok', truncated: false };
+  } });
+  const result = await tool.handle(call('https://allowed.example/x'), {} as never);
+  assert.equal(result.ok, false);
+  assert.match(String(result.error), /trustedTransport/);
+  assert.equal(invoked, false);
 });

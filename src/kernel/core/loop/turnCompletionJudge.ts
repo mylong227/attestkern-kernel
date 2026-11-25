@@ -1,44 +1,21 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import type { CompletionGate, VerificationState } from '../../../contracts/ports/runtime/completionGate.ts';
-import type { ReviewPort } from '../../../contracts/ports/tool/review.ts';
-import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker.ts';
+import type { CompletionGate } from '../../../contracts/ports/runtime/completionGate.ts';
 import type { TodoPort } from '../../../contracts/ports/runtime/todo.ts';
-import type { SessionRecorder } from '../sessionRecorder.ts';
-import { EvidenceLedger } from '../evidenceLedger.ts';
-import { TurnFailureLedger, sharedTurnFailureLedger } from '../turnFailureLedger.ts';
+import type { TurnDiffTrackerPort } from '../../../contracts/ports/runtime/turnDiffTracker.ts';
+import type { ReviewPort } from '../../../contracts/ports/tool/review.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
+import { EvidenceLedger } from '../evidenceLedger.ts';
+import type { SessionRecorder } from '../sessionRecorder.ts';
+import { TurnFailureLedger,sharedTurnFailureLedger } from '../turnFailureLedger.ts';
+import type { CompletionClaim } from "./turnCompletionJudge/completionClaim.ts";
+export type { CompletionAction } from "./turnCompletionJudge/completionAction.ts";
+export type { CompletionClaim } from "./turnCompletionJudge/completionClaim.ts";
+export type { TurnCompletionJudgeOptions } from "./turnCompletionJudge/turnCompletionJudgeOptions.ts";
 
-/** 本回合的完成判定状态（就地更新，供闸门/reviewer/待办共用）。 */
-export interface CompletionClaim {
-  /** 完成闸门是否已用过（有界：每回合至多一次）。 */
-  gated: boolean;
-  /** 独立审查是否已用过（有界：每回合至多一次）。 */
-  reviewed: boolean;
-  /** 本回合的验证状态；`unverified` 不得读成通过。 */
-  verificationState: VerificationState;
-}
+import type { CompletionAction } from "./turnCompletionJudge/completionAction.ts";
 
-/** 完成判定结果。 */
-export type CompletionAction = 'retry' | 'nudge' | 'done';
-
-/** 完成判定器装配项。 */
-export interface TurnCompletionJudgeOptions {
-  /** 会话记录器（回灌/纠偏事件出口）。 */
-  readonly recorder: SessionRecorder;
-  /** 完成闸门（可选）：模型声明完成时核验最近一次自验证。 */
-  readonly completionGate?: CompletionGate | undefined;
-  /** 回合级变更追踪器（可选）：判断本回合是否可能改过文件。 */
-  readonly turnDiff?: TurnDiffTrackerPort | undefined;
-  /** 独立审查端口（可选）。 */
-  readonly reviewer?: ReviewPort | undefined;
-  /** reviewer 的 blocker/major 是否阻断（默认 false = advisory）。 */
-  readonly reviewBlock?: boolean | undefined;
-  /** 待办端口（可选）：未完成时注入一次纠偏。 */
-  readonly todo?: TodoPort | undefined;
-  /** 验证失败签名台账（缺省取跨回合共享单例）。 */
-  readonly failureLedger?: TurnFailureLedger | undefined;
-}
+import type { TurnCompletionJudgeOptions } from "./turnCompletionJudge/turnCompletionJudgeOptions.ts";
 
 /** 「等待用户确认/决策」类待办的识别口径（必须出现用户维度，避免误伤技术等待）。 */
 const USER_DECISION_GATE =

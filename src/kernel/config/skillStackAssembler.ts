@@ -1,6 +1,7 @@
-import { SkillRegistry } from '../skill/skillRegistry.ts';
-import { SkillMdDiscovery } from '../skill/skillMdDiscovery.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
+import { SkillMdDiscovery } from '../skill/skillMdDiscovery.ts';
+import { SkillRegistry } from '../skill/skillRegistry.ts';
+import type { SkillStack } from "./skillStackAssembler/skillStack.ts";
 
 /**
  * 技能栈装配（2026-11-04 拆线，盘点 §4.5 / PLAN §9）：
@@ -47,11 +48,4 @@ export class SkillStackAssembler {
     return { skillRegistry };
   }
 }
-
-/**
- * 技能栈切片：直接并入 `ResolvedConfig` 的字段子集。
- */
-export interface SkillStack {
-  /** 受种技能注册表：亦可注入 Agent 增强技能匹配。 */
-  readonly skillRegistry: SkillRegistry;
-}
+export type { SkillStack } from "./skillStackAssembler/skillStack.ts";

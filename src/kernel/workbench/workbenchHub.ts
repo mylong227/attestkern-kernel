@@ -18,72 +18,27 @@
  * 新提问到达时旧 pending 以空回答放行并告警——绝不静默吞掉）；回答来自 HTTP
  * 调用方（它就是用户的 UI），鉴权由 server 层负责。
  */
+import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
+import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
 import type { AskAnswer } from '../../contracts/ports/runtime/userResponder/askAnswer.ts';
 import type { AskContext } from '../../contracts/ports/runtime/userResponder/askContext.ts';
 import type { AskQuestion } from '../../contracts/ports/runtime/userResponder/askQuestion.ts';
-import type { UserResponder } from '../../contracts/ports/runtime/userResponder.ts';
-import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { CancelledError } from '../core/loop/cancelledError.ts';
 import { log } from '../util/logger.ts';
+import type { PendingAsk } from "./workbenchHub/pendingAsk.ts";
+export type { PendingAsk } from "./workbenchHub/pendingAsk.ts";
+export type { SessionInfo } from "./workbenchHub/sessionInfo.ts";
+export type { SessionListener } from "./workbenchHub/sessionListener.ts";
+export type { WorkbenchHubOptions } from "./workbenchHub/workbenchHubOptions.ts";
 
-/** 挂起中的提问（UI 呈现「等待用户输入」状态的依据）。 */
-export interface PendingAsk {
-  readonly sessionId: string;
-  readonly questions: readonly AskQuestion[];
-  readonly askedAt: string;
-}
+import type { SessionInfo } from "./workbenchHub/sessionInfo.ts";
 
-/** 会话注册表条目（`GET /api/sessions` 的数据源）。 */
-export interface SessionInfo {
-  readonly sessionId: string;
-  /** 可变记账（emit 累计）。 */
-  eventCount: number;
-  /** 可变记账（高水位 seq；旧存档无 seq 时为 undefined）。 */
-  lastSeq?: number | undefined;
-  readonly startedAt: string;
-  /** 最近一次活动时刻（epoch ms；缓冲淘汰的 LRU 判据）。 */
-  lastActivityAt: number;
-}
+import type { SessionListener } from "./workbenchHub/sessionListener.ts";
 
-/** 订阅回调。 */
-export type SessionListener = (event: SessionEvent) => void;
+import type { WorkbenchHubOptions } from "./workbenchHub/workbenchHubOptions.ts";
 
-/** Hub 选项。 */
-export interface WorkbenchHubOptions {
-  /** 时钟注入（测试用）；缺省系统时钟。 */
-  readonly now?: (() => string) | undefined;
-  /** 毫秒时钟注入（LRU 判据，测试用）；缺省 `Date.now`。 */
-  readonly nowMs?: (() => number) | undefined;
-  /** 每会话内存缓冲上限（超出丢最旧；缺省 10_000 条——约等于超长会话的一天量）。 */
-  readonly bufferLimit?: number | undefined;
-  /**
-   * 全部会话内存缓冲的**总事件条数**上限（缺省 20_000）。
-   *
-   * 为什么需要（2026-11-10 内存审计）：旧实现只有逐会话上限，会话数本身无上限 ⇒
-   * 长驻工作台服务里每个开过的会话都会永久保留最多 `bufferLimit` 条事件，
-   * 内存随「历史会话数 × 单会话上限」增长（工具结果正文尤其大）。
-   * 现在是**全局硬上限**：超限按最近活动时间淘汰整段缓冲（有订阅者/有挂起提问的会话除外），
-   * 若全部会话都活跃则从当前会话缓冲头部丢最旧事件。被淘汰的会话仍留在注册表（`eventCount`
-   * 保留），`GET /state` 与 SSE 回放自动回落到 storage 历史。
-   */
-  readonly maxBufferedEvents?: number | undefined;
-  /**
-   * 会话注册表上限（缺省 256；2026-11-10 内存审计）。
-   *
-   * `buffers` 已有全局预算，但 `sessions` 注册表本身只增不减 ⇒ 长驻服务按历史会话数
-   * 无界增长。超限淘汰最旧且**空闲**（无缓冲订阅者、无挂起提问）的会话条目（连同其缓冲）；
-   * 被淘汰的历史会话仍可经宿主 `discoverSessions` 钩子出现在列表里。
-   */
-  readonly maxSessions?: number | undefined;
-}
-
-interface PendingInternal {
-  readonly questions: readonly AskQuestion[];
-  readonly askedAt: string;
-  resolve: (answers: readonly AskAnswer[]) => void;
-  reject: (error: Error) => void;
-}
+import type { PendingInternal } from "./workbenchHub/pendingInternal.ts";
 
 export class WorkbenchHub implements EventPort, UserResponder {
   public readonly name = 'workbench-hub';

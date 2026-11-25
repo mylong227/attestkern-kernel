@@ -1,17 +1,7 @@
 import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
-
-/**
- * 暂存记录动作（m6-replay-deterministic）：闭包 + 类别标记。
- *
- * kind 供成功回滚的墓碑过滤（tool_call/tool_result 丢弃，只落 rollback）。
- */
-export interface StagedRecord {
-  /** 记录动作类别。 */
-  readonly kind: 'toolCall' | 'toolResult' | 'rollback';
-  /** 真正落事件的闭包（执行时调用）。 */
-  readonly run: () => void;
-}
+import type { StagedRecord } from "./toolCallStager/stagedRecord.ts";
+export type { StagedRecord } from "./toolCallStager/stagedRecord.ts";
 
 /**
  * 批级事件暂存器：按 callId 收集本批的记录动作，批结束按**模型调用序** flush。

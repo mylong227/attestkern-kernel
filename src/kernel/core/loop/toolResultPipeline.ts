@@ -1,48 +1,27 @@
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import type { ToolResult } from '../../../contracts/ports/tool/tool.ts';
-import type { FileAttachment } from '../../../contracts/ports/model/model.ts';
-import type { ToolResultSpillerPort } from '../../../contracts/ports/context/toolResultSpillerPort.ts';
 import type { AttachmentSpillPort } from '../../../contracts/ports/context/attachmentSpillPort.ts';
+import type { ToolResultSpillerPort } from '../../../contracts/ports/context/toolResultSpillerPort.ts';
+import type { FileAttachment } from '../../../contracts/ports/model/model.ts';
 import type { SupervisorPort } from '../../../contracts/ports/runtime/supervisor.ts';
+import type { ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolResultBudgetMeter } from '../../observability/toolResultBudgetMeter.ts';
 import {
-  EnforcementModeResolver,
-  type EnforcementMode,
+EnforcementModeResolver,
+type EnforcementMode,
 } from '../../security/enforcementModeResolver.ts';
+import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
+import { SandboxDenial } from '../../security/sandboxDenial.ts';
 import type { ContentTrustTier } from '../../security/toolOutputTrust.ts';
 import { ToolOutputTrust } from '../../security/toolOutputTrust.ts';
-import { PromptInjectionGuard } from '../../security/promptInjectionGuard.ts';
-import { HarnessTexts } from '../../util/harnessTexts.ts';
-import { SandboxDenial } from '../../security/sandboxDenial.ts';
-import { SecretRedactor } from '../../util/secretRedactor.ts';
 import { SupervisorHealthSignal } from '../../supervisor/supervisorHealthSignal.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
+import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
+import { SecretRedactor } from '../../util/secretRedactor.ts';
+import type { ToolResultPipelineOptions } from "./toolResultPipeline/toolResultPipelineOptions.ts";
+export type { PreparedToolResult } from "./toolResultPipeline/preparedToolResult.ts";
+export type { ToolResultPipelineOptions } from "./toolResultPipeline/toolResultPipelineOptions.ts";
 
-/** 工具结果管线装配项（全部为端口/配置，不含会话状态）。 */
-export interface ToolResultPipelineOptions {
-  /** 外溢器（可选）：超大输出入历史前先落后端，只留有界预览。 */
-  readonly spiller?: ToolResultSpillerPort | undefined;
-  /** 附件外置端口（可选）：大附件在记录前写盘，内存只留 path。 */
-  readonly attachmentSpiller?: AttachmentSpillPort | undefined;
-  /** 监督内核（可选）：工具执行成败上报健康信号。 */
-  readonly supervisor?: SupervisorPort | undefined;
-  /** 注入护栏模式（off / shadow / enforce）。 */
-  readonly promptInjectionGuard?: boolean | EnforcementMode | undefined;
-  /** 弱证据处置策略（缺省 block）。 */
-  readonly promptInjectionGuardWeakPolicy?: 'block' | 'observe' | undefined;
-  /** 各信任级的弱证据阈值覆盖（缺省用内置基线）。 */
-  readonly promptInjectionGuardThresholds?: Partial<Record<ContentTrustTier, number>> | undefined;
-  /** 工具结果预算计量器（M94，可选）：外溢事件入回合账；缺省 undefined = 不计量。 */
-  readonly budgetMeter?: ToolResultBudgetMeter | undefined;
-}
-
-/** 经脱敏/外溢/注入隔离/附件外置处理后的结果。 */
-export interface PreparedToolResult {
-  /** 可安全写入事件流的结果（output/error 已打码、沙箱拒绝已标注）。 */
-  readonly result: ToolResult;
-  /** 记录用附件（已外置为 path；未启用外置时与原结果一致）。 */
-  readonly files: readonly FileAttachment[] | undefined;
-}
+import type { PreparedToolResult } from "./toolResultPipeline/preparedToolResult.ts";
 
 /**
  * 工具结果管线：把「工具原始结果」变成「可记录结果」的全部横切处理收在一处。

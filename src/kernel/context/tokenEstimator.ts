@@ -1,4 +1,5 @@
-import { TokenCountCache, type TokenCountCacheStats } from './tokenCountCache.ts';
+import { TokenCountCache,type TokenCountCacheStats } from './tokenCountCache.ts';
+import type { TokenAccountableMessage } from "./tokenEstimator/tokenAccountableMessage.ts";
 
 /**
  * 计数缓存的**最小文本长度**（UTF-16 码元）。
@@ -29,37 +30,7 @@ const MIN_CACHEABLE_CHARS = 512;
  * 两处一旦漂移，面板与压缩阈值就会各说各话）。
  */
 export const MESSAGE_OVERHEAD_TOKENS = 4;
-
-/** 记账所需的最小消息形状：`ModelMessage` 的结构子集，纯 `{ content }` 也满足。 */
-export interface TokenAccountableMessage {
-  /** 消息正文（wire 层必发）。 */
-  readonly content: string;
-  /** 思考模式回传的推理文本（DeepSeek 思考模式**硬性要求**回传，故确实占请求体）。 */
-  readonly reasoningContent?: string | undefined;
-  /** 助手回合携带的工具调用（id / 名称 / 参数都会序列化进 wire）。 */
-  readonly toolCalls?:
-    | readonly {
-        readonly id?: string | undefined;
-        readonly name: string;
-        readonly arguments: Record<string, unknown>;
-      }[]
-    | undefined;
-  /** 随消息附带的图像（只记**信封**文本，不记二进制载荷，理由见 {@link TokenEstimator.accountableText}）。 */
-  readonly images?:
-    | readonly {
-        readonly url?: string | undefined;
-        readonly mediaType?: string | undefined;
-      }[]
-    | undefined;
-  /** 随消息附带的文件附件（同上：只记名称/MIME/URL）。 */
-  readonly files?:
-    | readonly {
-        readonly name?: string;
-        readonly mediaType?: string;
-        readonly url?: string;
-      }[]
-    | undefined;
-}
+export type { TokenAccountableMessage } from "./tokenEstimator/tokenAccountableMessage.ts";
 
 /** Token 估算器：中文按字数计，其余按 4 字符/token 近似。 */
 export class TokenEstimator {

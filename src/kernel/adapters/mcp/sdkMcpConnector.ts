@@ -11,43 +11,22 @@
  * 手写 `McpConnector`（src/mcp）只会 spawn stdio，远端 url 完全缺位——这正是
  * 客户端方向迁官方 SDK 的能力增量（allowlist @modelcontextprotocol/server + @modelcontextprotocol/client 条目 ②）。
  */
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { StreamableHTTPClientTransport, SSEClientTransport } from '@modelcontextprotocol/client';
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
-import type { StdioServerParameters } from '@modelcontextprotocol/client/stdio';
 import type { Transport } from '@modelcontextprotocol/client';
-import { SdkMcpClientAdapter, type SdkMcpClientOptions } from './sdkMcpClientAdapter.ts';
-import { CtaRequestContext } from '../../security/ctaRequestContext.ts';
-import type { McpConnectionHandle, McpConnectorPort } from '../../../contracts/ports/mcp/mcpConnectorPort.ts';
+import { SSEClientTransport,StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import type { StdioServerParameters } from '@modelcontextprotocol/client/stdio';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import type { McpConnectionHandle,McpConnectorPort } from '../../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../../contracts/ports/mcp/mcpServerConfig.ts';
 import { McpAuthProvider } from '../../../protocols/mcp/mcpAuthProvider.ts';
+import { CtaRequestContext } from '../../security/ctaRequestContext.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
+import { SdkMcpClientAdapter,type SdkMcpClientOptions } from './sdkMcpClientAdapter.ts';
+import type { SdkMcpConnectorOptions } from "./sdkMcpConnector/sdkMcpConnectorOptions.ts";
+export type { SdkMcpConnectorDeps } from "./sdkMcpConnector/sdkMcpConnectorDeps.ts";
+export type { SdkMcpConnectorOptions } from "./sdkMcpConnector/sdkMcpConnectorOptions.ts";
 
-/** 连接器选项（客户端元数据）。 */
-export interface SdkMcpConnectorOptions {
-  /** 对外上报的客户端名（缺省 `omniharness`）。 */
-  readonly clientName?: string | undefined;
-  /** 对外上报的客户端版本（缺省 `0.1.0`）。 */
-  readonly clientVersion?: string | undefined;
-}
-
-/**
- * 传输工厂注入缝（**可选**，缺省一律用官方 SDK 传输，缺省行为逐字不变）。
- *
- * 存在理由：本连接器的两条真实路径（stdio 的 `command` 校验 / 远端 HTTP→SSE 回落）若不注入，
- * 判据只能靠**起真子进程或发真网络请求**才可断言——那等于没有判据。注入后"缺 command 必须拒绝"、
- * "远端失败必须回落 SSE 且如实记录"、"握手失败必须关闭底层传输（不泄漏）"都能在进程内证伪。
- */
-export interface SdkMcpConnectorDeps {
-  /** stdio 传输工厂（缺省 `new StdioClientTransport(parameters)`）。 */
-  readonly createStdioTransport?: ((parameters: StdioServerParameters) => Transport) | undefined;
-  /** Streamable HTTP 传输工厂（缺省 `new StreamableHTTPClientTransport(target)`）。 */
-  readonly createStreamableHttpTransport?:
-    ((target: URL, headers?: Record<string, string>) => Transport) | undefined;
-  /** SSE 传输工厂（缺省 `new SSEClientTransport(target)`）。 */
-  readonly createSseTransport?:
-    ((target: URL, headers?: Record<string, string>) => Transport) | undefined;
-}
+import type { SdkMcpConnectorDeps } from "./sdkMcpConnector/sdkMcpConnectorDeps.ts";
 
 /**
  * 官方 SDK MCP 连接器：stdio / 远端 url 二形态，握手失败抛错并关闭底层资源。

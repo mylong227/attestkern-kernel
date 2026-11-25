@@ -26,23 +26,11 @@
  */
 
 import type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
+import type { CalibrationResult } from "./conformalRiskCalibrator/calibrationResult.ts";
 
 /** 校准单元契约（M47 起住 contracts；此处再导出保持既有 import 面不变）。 */
 export type { CalibrationUnit } from '../../contracts/ports/security/calibrationUnit.ts';
-
-/** 阈值计算结论。 */
-export interface CalibrationResult {
-  /**
-   * 放行阈值（放行判据 `score < threshold`）；仅在 `calibrated === true` 时有意义。
-   */
-  readonly threshold: number;
-  /** 是否拿到了带保证的阈值（false = 不放行，退回原审批路径）。 */
-  readonly calibrated: boolean;
-  /** 未校准原因（机读；`calibrated === true` 时省略）。 */
-  readonly reason?: 'insufficient-calibration' | 'infeasible-budget' | 'invalid-input';
-  /** 参与计算的校准单元数（观测）。 */
-  readonly unitCount: number;
-}
+export type { CalibrationResult } from "./conformalRiskCalibrator/calibrationResult.ts";
 
 export class ConformalRiskCalibrator {
   private constructor() {}

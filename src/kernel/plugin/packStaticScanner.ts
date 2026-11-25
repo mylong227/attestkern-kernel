@@ -1,78 +1,14 @@
 
-/**
- * 技能包静态权限扫描（商业化路线图 **H1** 分级的第一条腿）。
- *
- * ## 它扫什么
- *
- * 把包内源码/配置当**词法**输入，按规则表找出"危险能力"的**使用证据**：起进程、写文件、
- * 出网、动态求值、读环境变量、读写包外绝对路径。每条发现带**严重级**与**可读理由**，
- * 并归到**能力名**（`process` / `fs-write` / `network` / `eval` / `env` / `abs-path`），
- * 供"声明 vs 实际"的差异测试比对。
- *
- * ## 诚实边界（写进模块而不是藏在 README）
- *
- * 这是**词法扫描**，不是 AST 分析：字符串拼接、`globalThis['ev'+'al']`、编码后再解等手法可以绕过。
- * 因此它在分级里**只降级、不升级**——扫不到不等于安全（`clean` 只表示"没扫出证据"），
- * 而扫到了就一定是证据。这条不对称是本模块唯一重要的性质。
- *
- * @maturity L1 — 六类能力识别 / 注释与字符串里的"提及"不算证据 / 严重级归并 / 输出确定性
- * @maturityEvidence tests/unit/packStaticScanner.test.ts
- */
+export type { FindingSeverity } from "./packStaticScanner/findingSeverity.ts";
+export type { PackCapability } from "./packStaticScanner/packCapability.ts";
+export type { PackFinding } from "./packStaticScanner/packFinding.ts";
+export type { PackScanReport } from "./packStaticScanner/packScanReport.ts";
 
-/** 能力名（声明与实际比对的最小单位）。 */
-export type PackCapability =
-  'process' | 'fs-write' | 'network' | 'eval' | 'env' | 'abs-path' | 'native-addon';
+import type { PackFinding } from "./packStaticScanner/packFinding.ts";
 
-/** 严重级（`critical` ⇒ 直接 C；`high` ⇒ 需声明覆盖；`medium` ⇒ 需声明覆盖但只降一档）。 */
-export type FindingSeverity = 'critical' | 'high' | 'medium';
+import type { PackScanReport } from "./packStaticScanner/packScanReport.ts";
 
-/** 一条发现。 */
-export interface PackFinding {
-  /** 能力名。 */
-  readonly capability: PackCapability;
-  /** 严重级。 */
-  readonly severity: FindingSeverity;
-  /** 命中文件（包内相对路径）。 */
-  readonly file: string;
-  /** 行号（1 基；词法扫描的近似定位，够用于 code review）。 */
-  readonly line: number;
-  /** 可读理由（进市场详情页与审计）。 */
-  readonly reason: string;
-  /** 命中的代码片段（截断，便于一眼确认）。 */
-  readonly snippet: string;
-}
-
-/** 扫描结论。 */
-export interface PackScanReport {
-  /** 扫过的文件数。 */
-  readonly scannedFiles: number;
-  /** 逐条发现（按文件、行号排序，确定性）。 */
-  readonly findings: readonly PackFinding[];
-  /** 命中的能力集合（差异测试的"实际"侧）。 */
-  readonly capabilities: readonly PackCapability[];
-  /** 是否扫出 `critical`（分级里一票否决）。 */
-  readonly hasCritical: boolean;
-}
-
-/** 一条规则。 */
-interface ScanRule {
-  /** 能力名。 */
-  readonly capability: PackCapability;
-  /** 严重级。 */
-  readonly severity: FindingSeverity;
-  /** 匹配模式（作用在**已去注释**的文本上）。 */
-  readonly pattern: RegExp;
-  /** 理由。 */
-  readonly reason: string;
-  /**
-   * 是否允许命中**落在字符串字面量内**。
-   *
-   * 为什么需要这个开关：`require("child_process")` 的模块名本身就在字符串里——一律遮蔽字符串会让
-   * **最该抓的证据**（导入危险模块）漏掉；而 `eval(` / `exec(` 这类**调用**只在代码里出现，
-   * 字符串里出现属于"提及"（文档、错误消息），不该算证据。故按规则区分，而不是全局一刀切。
-   */
-  readonly stringOk: boolean;
-}
+import type { ScanRule } from "./packStaticScanner/scanRule.ts";
 
 /** 规则表（唯一出处；新增一条即多一条判据）。 */
 const RULES: readonly ScanRule[] = [
@@ -303,4 +239,3 @@ export class PackStaticScanner {
     return spans.some(([from, to]) => start >= from && end <= to);
   }
 }
-

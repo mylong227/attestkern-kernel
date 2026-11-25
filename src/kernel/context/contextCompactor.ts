@@ -1,78 +1,28 @@
+import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
 import type { ModelMessage } from '../../contracts/ports/model/model.ts';
 import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
-import type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
-import type { ScratchpadPort } from '../../contracts/ports/memory/scratchpad.ts';
-import type { SpillPort } from '../../contracts/ports/memory/spill.ts';
-import { TokenEstimator, type TokenAccountableMessage } from './tokenEstimator.ts';
-import { ContextImageBudget } from './contextImageBudget.ts';
-import type { TokenEstimatorCalibrator } from './tokenEstimatorCalibrator.ts';
-import { DeterministicCompressor } from './deterministicCompressor.ts';
-import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
-import { log } from '../util/logger.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
+import { log } from '../util/logger.ts';
+import { ToolRoundSanitizer } from '../util/toolRoundSanitizer.ts';
 import { CompactionComposer } from './compactionComposer.ts';
 import { CompactionReconstructor } from './compactionReconstructor.ts';
-import { CompactionStateAudit } from './compactionStateAudit.ts';
 import type { CompactionStateAuditResult } from './compactionStateAudit.ts';
+import { CompactionStateAudit } from './compactionStateAudit.ts';
 import { CompactionStateCodec } from './compactionStateCodec.ts';
-import { CompactionTriggerSignals } from './compactionTriggerSignals.ts';
-import type { CompactionTriggerSignalsResult } from './compactionTriggerSignals.ts';
 import { CompactionToolLedger } from './compactionToolLedger.ts';
+import type { CompactionTriggerSignalsResult } from './compactionTriggerSignals.ts';
+import { CompactionTriggerSignals } from './compactionTriggerSignals.ts';
+import type { RequestOverhead } from "./contextCompactor/requestOverhead.ts";
+import { ContextImageBudget } from './contextImageBudget.ts';
+import { DeterministicCompressor } from './deterministicCompressor.ts';
+import { TokenEstimator,type TokenAccountableMessage } from './tokenEstimator.ts';
+export type { CompactionOptions } from "./contextCompactor/compactionOptions.ts";
+export type { RequestOverhead } from "./contextCompactor/requestOverhead.ts";
+export type { ShrinkReport } from "./contextCompactor/shrinkReport.ts";
 
-/**
- * 每请求的**固定开销**（不随消息增删变化，但确实占用同一 token 预算）。
- *
- * 存在理由（2026-10-03 清偿 PROJECT_BOARD §3-3 的后半）：压缩阈值此前只拿「消息 content 之和」
- * 与预算比较，而真实请求体还包含两块**恒定占用**——
- *  - **工具 schema**：本轮可见工具的名称 + 描述 + JSON Schema 会随请求发出（默认档 30+ 工具实测
- *    可观；`tool_search` 暴露档也一样在请求体里）；
- *  - **repo-map 尾段**：`StepContextBuilder` 在**压缩之后**才把它追加到消息尾部，于是压缩那一刻
- *    完全看不到它（生产档约 1.5K token）。
- * 两者不入账 ⇒ 记账系统性偏低 ⇒ 长会话**越过真实窗口才触发压缩**，下一步直接把超窗请求发给上游
- * （fail-open 到 400）。把固定开销显式预留进同一预算，判据才与真实请求体同源。
- */
-export interface RequestOverhead {
-  /** 本轮可见的工具定义（schema 会随请求发出）。 */
-  readonly tools?: readonly ToolDefinition[] | undefined;
-  /** 组装后追加到请求尾部的固定文本（repo-map 动态段；压缩时尚未拼入）。 */
-  readonly trailingText?: string | undefined;
-}
-
-/** 上下文压缩选项。 */
-export interface CompactionOptions {
-  readonly maxTokens: number;
-  readonly keepRecent: number;
-  /**
-   * 模型上下文窗口（token，V2）：提供时压缩阈值 = floor(window × 0.8)，
-   * 优先于 maxTokens。
-   */
-  readonly contextWindowTokens?: number;
-  /**
-   * 发往模型前施加**确定性无损收缩**（默认 true）。
-   * 只裁「确定冗余」（行尾空白 / 3+ 连续空行 / 整段 JSON 缩进），不删字符级事实，
-   * 幂等且单调 ⇒ 逐轮输出稳定（不破坏 prompt 前缀缓存）。关闭时逐字节回到旧行为。
-   */
-  readonly deterministicShrink?: boolean;
-  /**
-   * token 估算校准器（CTX-02，可选，2026-10-21）：接入后在样本 ≥5 时按
-   * `factor = actual/estimated` 修正自动窗口阈值（只影响 `contextWindowTokens` 档，
-   * 用户显式 `compactionMaxTokens` 钉死的预算不修正）。缺省 undefined ⇒ 阈值行为不变。
-   */
-  readonly calibrator?: TokenEstimatorCalibrator | undefined;
-  /**
-   * 跨重置便签端口（T3.4 注入点，可选，2026-11-01）：压缩即「上下文重置」——折叠段
-   * 生成摘要时把 scratchpad 最新一条交接便签并进摘要（fail-soft，无便签零开销），
-   * 使「进行到哪/下一步」的工作记忆跨压缩存活。此前便签只有工具入口、没有自动消费点。
-   */
-  readonly scratchpad?: ScratchpadPort | undefined;
-  /**
-   * 外溢端口（2026-11-10 信息保全）：上一代摘要超过内联预算时，**全文写入外溢后端**
-   * （`spill_read` 可读回），内联只留定位句柄。为什么不截断：摘要里的任务目标/约束/
-   * 结论是用户信息，静默裁掉等于让模型永久失忆；外溢让「上下文有界」与「信息不丢」
-   * 同时成立。缺省 undefined ⇒ 不做外溢（宁可摘要长，也不丢字）。
-   */
-  readonly spill?: SpillPort | undefined;
-}
+import type { CompactionOptions } from "./contextCompactor/compactionOptions.ts";
+import type { FoldedSummary } from "./contextCompactor/foldedSummary.ts";
+import type { ShrinkReport } from "./contextCompactor/shrinkReport.ts";
 
 /**
  * 预留固定开销后，仍必须留给消息的预算下限（占基准阈值比例）。
@@ -84,61 +34,10 @@ export interface CompactionOptions {
  */
 const MIN_BUDGET_SHARE = 0.2;
 
-/** 确定性无损收缩度量（仅统计可收缩角色：user / assistant / tool）。 */
-export interface ShrinkReport {
-  /** 收缩前字节数（UTF-8）。 */
-  readonly beforeBytes: number;
-  /** 收缩后字节数（UTF-8）。 */
-  readonly afterBytes: number;
-  /** 节省字节数（≥ 0）。 */
-  readonly savedBytes: number;
-  /** 收缩后 / 收缩前 ∈ (0,1]，越小越省；无可收缩内容时为 1。 */
-  readonly ratio: number;
-}
-
 export type { CompactionState } from '../../contracts/ports/context/compactionState.ts';
+export type { CompactionResult } from "./contextCompactor/compactionResult.ts";
 
-/**
- * 折叠段的摘要产物（`summarizeFolded` 的返回值，供 `finishCompaction` 拼装结果）。
- */
-interface FoldedSummary {
-  /** 最终摘要文本（含台账；降级时为占位文本）。 */
-  readonly summary: string;
-  /** 摘要是否降级（占位 ⇒ 不写游标、不上抛 state）。 */
-  readonly degraded: boolean;
-  /** U2-1 状态审计结果（降级时不审计）。 */
-  readonly stateAudit: CompactionStateAuditResult | undefined;
-  /** 写回的压缩游标（降级时为 undefined）。 */
-  readonly newState: CompactionState | undefined;
-}
-
-/** 上下文压缩结果。 */
-export interface CompactionResult {
-  readonly messages: readonly ModelMessage[];
-  readonly compacted: boolean;
-  readonly summary?: string;
-  /** V2：本次调用后生效的压缩状态（未压缩为 undefined）。 */
-  readonly state?: CompactionState;
-  /** 本次发往模型的消息文本的无损收缩度量（关闭收缩时为 undefined）。 */
-  readonly shrink?: ShrinkReport;
-  /**
-   * 摘要是否**降级**（无模型/模型失败/远程摘要失败 ⇒ 拿到了占位摘要）。
-   *
-   * 降级时仍然返回可用的 messages（本次请求不能炸），但**不会写回 `state`**：
-   * 把占位摘要写进游标等于让后续每一步都复用它，一次 429 就会让长会话永久失忆。
-   */
-  readonly degraded?: boolean;
-  /**
-   * 压缩后**状态审计**（U2-1，shadow）：四类关键工作状态（已改文件/验证命令/未完成待办/
-   * 结构段）是否仍在摘要或台账里。只上报不改变产物；降级占位摘要不审计（占位无信息可核对）。
-   */
-  readonly stateAudit?: CompactionStateAuditResult;
-  /**
-   * 触发信号（U2-1，shadow）：预算占比 / 轮数 / 工具结果占比 / 重复率 + 组合规则的参考判定。
-   * 仅在真正走到「压或不压」的决策点时给出（游标复用快路径不算）；不改决策，供对照数据消费。
-   */
-  readonly signals?: CompactionTriggerSignalsResult;
-}
+import type { CompactionResult } from "./contextCompactor/compactionResult.ts";
 
 /**
  * 判断位置 `idx` 处的 tool 消息有没有前序 assistant.tool_calls 与之匹配。

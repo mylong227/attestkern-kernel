@@ -1,19 +1,9 @@
-import { log } from '../../util/logger.ts';
 import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
+import { log } from '../../util/logger.ts';
 import type { SessionRecorder } from '../sessionRecorder.ts';
+import type { RecordableToolResult } from "./toolCallPairing/recordableToolResult.ts";
 import { ToolCallStager } from './toolCallStager.ts';
-
-/** 结果对象的最小形状（记录动作只需要这四个字段）。 */
-export interface RecordableToolResult {
-  /** 调用 id。 */
-  readonly callId: string;
-  /** 是否成功。 */
-  readonly ok: boolean;
-  /** 成功输出（可选）。 */
-  readonly output?: string | undefined;
-  /** 失败原因（可选）。 */
-  readonly error?: string | undefined;
-}
+export type { RecordableToolResult } from "./toolCallPairing/recordableToolResult.ts";
 
 /**
  * 工具调用的「暂存 + 配对」单一真源（从 `StepToolExecutor` 抽出，控制类行数预算）。

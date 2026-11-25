@@ -14,46 +14,21 @@
  * 明确不做（如实）：CRL 分发点发现、OCSP nonce 回验、证书链内 responder 授权检查、
  * 增量 CRL / delta CRL。调用方给什么证据就验什么；给不出就 `checked:false`。
  */
-import { createHash, verify as cryptoVerify, X509Certificate } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
+import { createHash,verify as cryptoVerify,X509Certificate } from 'node:crypto';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { DerElement } from './derElement.ts';
 import { Rfc3161Oids } from './rfc3161Oids.ts';
+import type { Rfc3161RevocationEvidence } from "./rfc3161Revocation/rfc3161RevocationEvidence.ts";
+export type { Rfc3161RevocationEvidence } from "./rfc3161Revocation/rfc3161RevocationEvidence.ts";
+export type { Rfc3161RevocationInput } from "./rfc3161Revocation/rfc3161RevocationInput.ts";
+export type { Rfc3161RevocationVerdict } from "./rfc3161Revocation/rfc3161RevocationVerdict.ts";
 
-/** 吊销证据输入（全部由复核方带外提供）。 */
-export interface Rfc3161RevocationEvidence {
-  /** CRL（PEM 文本或 base64 DER）。 */
-  readonly crls?: readonly string[] | undefined;
-  /** OCSP BasicResponse（PEM 文本或 base64 DER）。 */
-  readonly ocspResponses?: readonly string[] | undefined;
-}
+import type { Rfc3161RevocationInput } from "./rfc3161Revocation/rfc3161RevocationInput.ts";
 
-/** 吊销检查上下文。 */
-export interface Rfc3161RevocationInput {
-  /** 叶子证书 PEM（被检查的 TSA 签名证书）。 */
-  readonly leafCertificatePem: string;
-  /** 签发者证书 PEM（验 CRL/OCSP 签名；缺省尝试叶子自签）。 */
-  readonly issuerCertificatePem?: string | undefined;
-  /** 令牌 genTime（吊销时间窗口的基准）。 */
-  readonly genTime: Date;
-}
+import type { Rfc3161RevocationVerdict } from "./rfc3161Revocation/rfc3161RevocationVerdict.ts";
 
-/** 吊销检查结论。 */
-export interface Rfc3161RevocationVerdict {
-  /** 是否真的验证过至少一份证据（false = 没查，不是「没吊销」）。 */
-  readonly checked: boolean;
-  /** 是否判定已吊销。 */
-  readonly revoked: boolean;
-  /** 人类可读细节（未检查/证据无效时说明原因）。 */
-  readonly detail?: string | undefined;
-}
-
-/** 单份证据的检查结果。 */
-interface EvidenceVerdict {
-  readonly checked: boolean;
-  readonly revoked: boolean;
-  readonly detail?: string | undefined;
-}
+import type { EvidenceVerdict } from "./rfc3161Revocation/evidenceVerdict.ts";
 
 /**
  * 离线 CRL / OCSP 吊销检查器（纯静态）。

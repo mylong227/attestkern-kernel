@@ -8,17 +8,9 @@
  *
  * @beta
  */
-import type { MoireMeta, MoireOptions, Skill } from './skill.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
-
-interface Resolved {
-  n: number;
-  blurR: number;
-  step: number;
-  minT: number;
-  maxT: number;
-  floor: number;
-}
+import type { Resolved } from "./moireComposer/resolved.ts";
+import type { MoireMeta,MoireOptions,Skill } from './skill.ts';
 
 /**
  * 莫尔组合算子。

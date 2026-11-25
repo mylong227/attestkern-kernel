@@ -5,40 +5,13 @@
  * `McpAuthProvider` 在 oauth 配置下按 resource 读取。文件里只有令牌与必要元数据，
  * 不含 client_secret；损坏/未知版本按空处理，不阻断启动。
  */
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { chmodSync,existsSync,mkdirSync,readFileSync,renameSync,statSync,writeFileSync } from 'node:fs';
+import { dirname,join } from 'node:path';
 import { OmniHome } from '../../kernel/protocolsSupport.ts';
+import type { McpStoredToken } from "./mcpAuthTokenStore/mcpStoredToken.ts";
+export type { McpStoredToken } from "./mcpAuthTokenStore/mcpStoredToken.ts";
 
-/** 一条持久化令牌。 */
-export interface McpStoredToken {
-  /** 访问令牌。 */
-  readonly accessToken: string;
-  /** 刷新令牌（若授权服务器给）。 */
-  readonly refreshToken?: string | undefined;
-  /** 绝对过期时间（毫秒）。 */
-  readonly expiresAt: number;
-  /** 令牌端点（后续 refresh 用）。 */
-  readonly tokenEndpoint: string;
-  /** 客户端标识。 */
-  readonly clientId: string;
-  /** 受保护资源（键）。 */
-  readonly resource: string;
-  /**
-   * 授权服务器 issuer（RFC 8414/9207）。
-   *
-   * 2026-07-28 安全要求：凭据绑定到签发它的授权服务器，**不得**跨 issuer 复用。
-   * 旧条目没有该字段 ⇒ 在要求 issuer 的路径上视为不可用（fail-closed，需重新授权）。
-   */
-  readonly issuer?: string | undefined;
-  /** 申请的 scope。 */
-  readonly scopes?: readonly string[] | undefined;
-}
-
-/** 文件形状。 */
-interface StoreFile {
-  readonly version: 1;
-  readonly tokens: Record<string, McpStoredToken>;
-}
+import type { StoreFile } from "./mcpAuthTokenStore/storeFile.ts";
 
 /**
  * 令牌存储（原子写、0600、容量有界）。

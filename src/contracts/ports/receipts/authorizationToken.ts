@@ -15,19 +15,5 @@ export interface AuthorizationToken {
   readonly validUntil: string;
   readonly usedAt?: string | undefined;
 }
-
-/** 消费失败问题码。 */
-export type AuthorizationProblemCode =
-  | 'UNKNOWN'
-  | 'REUSED'
-  | 'EXPIRED'
-  | 'NOT_YET_VALID'
-  | 'REQUEST_MISMATCH'
-  | 'SNAPSHOT_MISMATCH';
-
-/** 消费结论。 */
-export interface AuthorizationVerdict {
-  readonly ok: boolean;
-  readonly code?: AuthorizationProblemCode | undefined;
-  readonly detail?: string | undefined;
-}
+export type { AuthorizationProblemCode } from "./authorizationToken/authorizationProblemCode.ts";
+export type { AuthorizationVerdict } from "./authorizationToken/authorizationVerdict.ts";

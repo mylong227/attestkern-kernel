@@ -1,25 +1,14 @@
 import type {
-  ModelOutput,
-  ModelPort,
-  ModelRequest,
-  StreamCallbacks,
+ModelOutput,
+ModelPort,
+ModelRequest,
+StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
-
-/**
- * @beta
- * 重试策略（#M6，）。
- */
-export interface RetryPolicy {
-  /** 最大尝试次数（含首次），默认 3。 */
-  readonly maxAttempts: number;
-  /** 基础退避毫秒，默认 500。第 n 次尝试前等待 ≈ base·2^(n-1)。 */
-  readonly baseDelayMs: number;
-  /** 单次等待上限毫秒，默认 15000（防止指数爆炸）。 */
-  readonly maxDelayMs: number;
-  /** 抖动幅度（0~1），实际等待 = 指数值 × (1 ± jitter)；默认 0.1（±10%）。 */
-  readonly jitter: number;
-}
+import type { DelayFn } from "./retryingModel/delayFn.ts";
+import type { RetryPolicy } from "./retryingModel/retryPolicy.ts";
+export type { DelayFn } from "./retryingModel/delayFn.ts";
+export type { RetryPolicy } from "./retryingModel/retryPolicy.ts";
 
 /**
  * @beta
@@ -31,12 +20,6 @@ export const DEFAULT_RETRY_POLICY: RetryPolicy = {
   maxDelayMs: 15_000,
   jitter: 0.1,
 };
-
-/**
- * @beta
- * 可注入的等待函数（测试用 no-op 避免真实休眠）。
- */
-export type DelayFn = (ms: number) => Promise<void>;
 
 /**
  * @beta

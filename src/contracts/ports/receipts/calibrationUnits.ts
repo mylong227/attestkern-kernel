@@ -10,31 +10,8 @@
  * - AAT 导出把单元事件投影为 lifecycle 记录，离线复核器按 `base_snapshot_id`
  *   还原每个快照的完整 `unitsByClass`，再重算单类/全类摘要与阈值。
  */
-import type { CalibrationUnit } from '../security/calibrationUnit.ts';
-import type { ToolEffectClass } from '../security/contextTaint.ts';
+export type { CalibrationUnitsByClass } from "./calibrationUnits/calibrationUnitsByClass.ts";
 
-/** 三类校准单元（固定类序由 `CALIBRATION_CLASSES` 决定）。 */
-export type CalibrationUnitsByClass = Readonly<
-  Record<ToolEffectClass, readonly CalibrationUnit[]>
->;
-
-/** 首个快照（或发生淘汰/不可前缀追加时）：携带三类全量单元。 */
-export interface CalibrationUnitsFullEvidence {
-  readonly snapshotId: string;
-  readonly baseSnapshotId: null;
-  readonly mode: 'full';
-  readonly unitsByClass: CalibrationUnitsByClass;
-}
-
-/** 后续快照：只携带相对 `baseSnapshotId` 的追加单元（按类）。 */
-export interface CalibrationUnitsDeltaEvidence {
-  readonly snapshotId: string;
-  readonly baseSnapshotId: string;
-  readonly mode: 'delta';
-  readonly appendedByClass: Partial<CalibrationUnitsByClass>;
-}
-
-/** 校准单元 sidecar 事件载荷。 */
-export type CalibrationUnitsEvidence =
-  | CalibrationUnitsFullEvidence
-  | CalibrationUnitsDeltaEvidence;
+export type { CalibrationUnitsDeltaEvidence } from "./calibrationUnits/calibrationUnitsDeltaEvidence.ts";
+export type { CalibrationUnitsEvidence } from "./calibrationUnits/calibrationUnitsEvidence.ts";
+export type { CalibrationUnitsFullEvidence } from "./calibrationUnits/calibrationUnitsFullEvidence.ts";

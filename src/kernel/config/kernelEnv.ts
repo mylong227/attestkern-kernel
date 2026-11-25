@@ -86,19 +86,25 @@ export const ENV = {
   turnTokenBudget: 'OMNI_TURN_TOKEN_BUDGET',
   vecCache: 'OMNI_VEC_CACHE',
 } as const;
-
-/** 登记名（`ENV` 的值）——`KernelEnv.raw` 只接受它，拼错即编译错。 */
-export type EnvName = (typeof ENV)[keyof typeof ENV];
+import type { EnvName } from "./kernelEnv/envName.ts";
+export type { EnvName } from "./kernelEnv/envName.ts";
 
 /** 纯静态环境读取器：全仓唯一允许直接读 `process.env` 的类。 */
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 export class KernelEnv {
+  private static readonly CONTEXT = new AsyncLocalStorage<NodeJS.ProcessEnv>();
+
+  public static withSnapshot<T>(environment: NodeJS.ProcessEnv, execute: () => T): T {
+    return KernelEnv.CONTEXT.run(environment, execute);
+  }
   private static readonly CHILD_KEYS = new Set([
     'PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'COMSPEC',
     'TMP', 'TEMP', 'TMPDIR', 'LANG', 'LC_ALL', 'TZ',
   ]);
 
   public static childProcess(): NodeJS.ProcessEnv {
-    return Object.fromEntries(Object.entries(KernelEnv.SOURCE).filter(
+    return Object.fromEntries(Object.entries(KernelEnv.current()).filter(
       ([name]) => KernelEnv.CHILD_KEYS.has(name.toUpperCase()),
     ));
   }
@@ -113,7 +119,7 @@ export class KernelEnv {
    * @returns 进程环境对象。
    */
   public static current(): NodeJS.ProcessEnv {
-    return KernelEnv.SOURCE;
+    return KernelEnv.CONTEXT.getStore() ?? KernelEnv.SOURCE;
   }
 
   /**
@@ -122,7 +128,7 @@ export class KernelEnv {
    * @returns 未设置时为 undefined。
    */
   public static raw(name: EnvName): string | undefined {
-    return KernelEnv.SOURCE[name];
+    return KernelEnv.current()[name];
   }
 
   /**

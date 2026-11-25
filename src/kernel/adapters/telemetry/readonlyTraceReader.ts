@@ -10,18 +10,11 @@
  */
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type {
-  TraceEntry,
-  TraceIntrospectionPort,
+TraceEntry,
+TraceIntrospectionPort,
 } from '../../../contracts/ports/telemetry/traceIntrospection.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
-
-/** 带源下标的事件（seq 语义的载体：下标属于**源事件流**，与过滤无关）。 */
-interface IndexedEvent {
-  /** 源事件。 */
-  readonly event: SessionEvent;
-  /** 该事件在源事件流内的下标。 */
-  readonly index: number;
-}
+import type { IndexedEvent } from "./readonlyTraceReader/indexedEvent.ts";
 
 /**
  * 只读 trace 读取器：TraceIntrospectionPort 的事件流实现。

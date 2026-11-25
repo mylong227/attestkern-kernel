@@ -1,15 +1,16 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { dirname, join } from 'node:path';
-import { HashChain } from '../../util/hashChain.ts';
+import { existsSync,mkdirSync,readFileSync,writeFileSync } from 'node:fs';
+import { dirname,join } from 'node:path';
+import type {
+RuntimeObservation,
+RuntimeTelemetryInput,
+RuntimeTelemetryPort,
+TelemetryChainReport,
+} from '../../../contracts/ports/runtime/runtimeTelemetry.ts';
 import { DigestEquals } from '../../util/digestEquals.ts';
 import { DurableJsonlAppender } from '../../util/durableJsonlAppender.ts';
-import type {
-  RuntimeObservation,
-  RuntimeTelemetryInput,
-  RuntimeTelemetryPort,
-  TelemetryChainReport,
-} from '../../../contracts/ports/runtime/runtimeTelemetry.ts';
+import { HashChain } from '../../util/hashChain.ts';
+import type { JsonlRuntimeTelemetryOptions } from "./jsonlRuntimeTelemetry/jsonlRuntimeTelemetryOptions.ts";
 
 /**
  * 分隔符：隔离 prev 与正文。
@@ -20,14 +21,7 @@ import type {
  * 空格在此是安全的：`prev` 恒为 64 hex，拼接点无歧义。
  */
 const SEP = ' ';
-
-/** JSONL 长期运行遥测存储选项。 */
-export interface JsonlRuntimeTelemetryOptions {
-  /** 直接指定落盘文件路径。 */
-  readonly path?: string;
-  /** 指定目录（落盘为 `<dir>/runtime-telemetry.log`）。 */
-  readonly dir?: string;
-}
+export type { JsonlRuntimeTelemetryOptions } from "./jsonlRuntimeTelemetry/jsonlRuntimeTelemetryOptions.ts";
 
 /**
  * 长期运行遥测 sink（I-P4-3，无第三方依赖、append-only JSONL + 哈希链、fail-closed）。

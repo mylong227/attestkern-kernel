@@ -26,30 +26,14 @@
  *    缓存上限 {@link BrowserRequestGuard.MAX_CACHED_URLS}，超限清空。
  */
 import { log } from '../../util/logger.ts';
-import type { CdpClient } from './cdpClient.ts';
 import type { BrowserNavigationGuard } from './browserNavigationGuard.ts';
+import type { FetchRequestPaused } from "./browserRequestGuard/fetchRequestPaused.ts";
+import type { CdpClient } from './cdpClient.ts';
 
-/** `Fetch.requestPaused` 事件参数（只取本类需要的字段）。 */
-interface FetchRequestPaused {
-  readonly requestId?: unknown;
-  readonly request?: { readonly url?: unknown };
-  readonly resourceType?: unknown;
-}
+export type { PlaywrightRouteCapablePage } from "./browserRequestGuard/playwrightRouteCapablePage.ts";
+export type { PlaywrightRouteLike } from "./browserRequestGuard/playwrightRouteLike.ts";
 
-/** Playwright route 的最小面（真实类型来自 playwright-core，这里只声明确实用到的方法）。 */
-export interface PlaywrightRouteLike {
-  request(): { url(): string };
-  continue(): Promise<void>;
-  abort(errorCode?: string): Promise<void>;
-}
-
-/** Playwright page 的最小面（`route` 在真实 Page 上一定存在；可选只为旧版本兜底）。 */
-export interface PlaywrightRouteCapablePage {
-  route?(
-    url: string,
-    handler: (route: PlaywrightRouteLike) => void | Promise<void>,
-  ): Promise<void> | void;
-}
+import type { PlaywrightRouteCapablePage } from "./browserRequestGuard/playwrightRouteCapablePage.ts";
 
 /** 浏览器页面内请求守卫（CDP Fetch / Playwright route 共用一个判定面）。 */
 export class BrowserRequestGuard {

@@ -11,45 +11,14 @@
 
 /** 信任模式：trusted 应用工作区权威键；restricted 只应用只读语义键。 */
 export const WORKSPACE_TRUST_MODES = ['trusted', 'restricted'] as const;
-
-export type WorkspaceTrustMode = (typeof WORKSPACE_TRUST_MODES)[number];
+export type { WorkspaceTrustDecision } from "./workspaceTrust/workspaceTrustDecision.ts";
+export type { WorkspaceTrustIgnoredKey } from "./workspaceTrust/workspaceTrustIgnoredKey.ts";
+export type { WorkspaceTrustIgnoreReason } from "./workspaceTrust/workspaceTrustIgnoreReason.ts";
+export type { WorkspaceTrustMode } from "./workspaceTrust/workspaceTrustMode.ts";
+export type { WorkspaceTrustSource } from "./workspaceTrust/workspaceTrustSource.ts";
 
 /** 被忽略键的来源层。 */
 export const WORKSPACE_TRUST_SOURCES = ['project', 'profile', 'bundle'] as const;
 
-export type WorkspaceTrustSource = (typeof WORKSPACE_TRUST_SOURCES)[number];
-
 /** 忽略原因：未信任工作区，或触碰不可降级的策略地板。 */
 export const WORKSPACE_TRUST_IGNORE_REASONS = ['untrusted', 'policy-floor'] as const;
-
-export type WorkspaceTrustIgnoreReason = (typeof WORKSPACE_TRUST_IGNORE_REASONS)[number];
-
-/** 一条被忽略的工作区配置。 */
-export interface WorkspaceTrustIgnoredKey {
-  /** 配置键（顶层 key）。 */
-  readonly key: string;
-  /** 来源层。 */
-  readonly source: WorkspaceTrustSource;
-  /** 忽略原因。 */
-  readonly reason: WorkspaceTrustIgnoreReason;
-  /** 人类可读摘要（不回显密钥值）。 */
-  readonly summary: string;
-}
-
-/** 工作区信任决策。 */
-export interface WorkspaceTrustDecision {
-  /** 最终模式。 */
-  readonly mode: WorkspaceTrustMode;
-  /** 工作区绝对路径（展示用；信任存储的键是 realpath）。 */
-  readonly workspace: string;
-  /** 工作区配置指纹（项目配置 + profile + bundle patch 的内容哈希）。 */
-  readonly configHash: string;
-  /** 工作区请求的权威键（无论是否被信任，用于发现式清单）。 */
-  readonly requested: readonly WorkspaceTrustIgnoredKey[];
-  /** 实际被忽略的键（restricted 下为全部权威键；trusted 下只看 policy floor）。 */
-  readonly ignored: readonly WorkspaceTrustIgnoredKey[];
-  /** 是否本次显式授权（`--trust-workspace`）并已写入信任存储。 */
-  readonly granted: boolean;
-  /** 信任存储读写告警（损坏/写失败等），调用方可原样打印。 */
-  readonly warnings: readonly string[];
-}

@@ -1,32 +1,32 @@
 import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { WorkflowCycleError } from './workflowCycleError.ts';
 import { WorkflowGuard } from './workflowGuard.ts';
-import { WorkflowRunLog } from './workflowRunLog.ts';
 import { WorkflowRunLock } from './workflowRunLock.ts';
+import { WorkflowRunLog } from './workflowRunLog.ts';
 import { WorkflowSpecError } from './workflowSpecError.ts';
 import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
 
-import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
-import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
+import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
 import { Agent } from '../core/agent.ts';
-import { log } from '../util/logger.ts';
+import { PromptInjectionGuard } from '../security/promptInjectionGuard.ts';
+import { SubagentEventBridge } from '../subagent/subagentEventBridge.ts';
+import { subagentRuntimeFactory } from '../subagent/subagentRuntimeFactory.ts';
+import { CANCELLED_BY_PARENT_MESSAGE } from '../subagent/subagentTypes.ts';
+import { ToolSubset } from '../subagent/toolSubset.ts';
+import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
+import { log } from '../util/logger.ts';
 import { WorkflowLayerPolicy } from './workflowLayerPolicy.ts';
 import { WorkflowPriority } from './workflowPriority.ts';
 import { WorkflowReadyScheduler } from './workflowReadyScheduler.ts';
-import { subagentRuntimeFactory } from '../subagent/subagentRuntimeFactory.ts';
-import { SubagentEventBridge } from '../subagent/subagentEventBridge.ts';
-import { ToolSubset } from '../subagent/toolSubset.ts';
-import { ConcurrencyLimiter } from '../util/concurrency/concurrencyLimiter.ts';
-import type {
-  WorkflowDef,
-  WorkflowResult,
-  WorkflowStep,
-  WorkflowStepResult,
-} from './workflowTypes.ts';
 import type { WorkflowRunReplay } from './workflowRunLog.ts';
-import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
 import { WorkflowStepResults } from './workflowStepResults.ts';
+import type {
+WorkflowDef,
+WorkflowResult,
+WorkflowStep,
+WorkflowStepResult,
+} from './workflowTypes.ts';
 import { WorkflowWriteSnapshot } from './workflowWriteSnapshot.ts';
 
 /**
@@ -40,73 +40,15 @@ export const DEFAULT_WORKFLOW_CONCURRENCY = 4;
  * 工作流 DAG 中存在环。
  */
 
-import type { GraphNodeStatus } from '../../contracts/ports/autonomy/graphNodeStatus.ts';
 import type { SubagentPortsShape } from '../../contracts/ports/subagent/subagentPortsShape.ts';
 
 export type { GraphNodeStatus } from '../../contracts/ports/autonomy/graphNodeStatus.ts';
+export type { GraphNodeUpdate } from "./workflowRunner/graphNodeUpdate.ts";
+export type { WorkflowRunnerOptions } from "./workflowRunner/workflowRunnerOptions.ts";
 
-/**
- * @beta
- * 节点状态变更事件。
- */
-export interface GraphNodeUpdate {
-  /** 步骤 ID。 */
-  readonly id: string;
-  /** 新状态。 */
-  readonly status: GraphNodeStatus;
-  /** 失败/跳过原因。 */
-  readonly error?: string;
-  /** 子智能体步数（done 时有效）。 */
-  readonly steps?: number;
-  /** 耗时（毫秒）。 */
-  readonly durationMs?: number;
-}
+import type { WorkflowRunnerOptions } from "./workflowRunner/workflowRunnerOptions.ts";
 
-/**
- * @beta
- * WorkflowRunner 选项。
- */
-export interface WorkflowRunnerOptions {
-  /** 同层最大并发步数（须为 ≥1 的整数；非法即抛 {@link WorkflowSpecError}）。 */
-  readonly maxConcurrency?: number | undefined;
-  /** 节点状态变更回调（可选，供实时进度推送）。 */
-  readonly onNodeUpdate?: ((update: GraphNodeUpdate) => void) | undefined;
-  /**
-   * 父会话取消信号（可选）：置位后不再启动新步骤，并把在飞步骤的模型请求一并中止
-   * （子代 runtime 的模型端口按此信号协作式取消）。缺省 undefined＝不传播取消。
-   */
-  readonly signal?: AbortSignal | undefined;
-  /**
-   * 是否把运行状态落盘（默认 **false**＝库级零行为）。
-   *
-   * 口径与 `selfVerify` / `decisionEngine` 一致：**库级默认不产生副作用**（单测/嵌入方零写盘），
-   * **生产入口**（`run_workflow` 工具）显式开启。开启后每次运行写
-   * `<workspace>/.omniharness/graph-runs/<runId>.jsonl`，并因此获得 `resume()` 能力。
-   */
-  readonly persist?: boolean | undefined;
-  /** 本次运行的 id（缺省自动生成；显式给出时须符合 `[A-Za-z0-9_-]{1,80}`）。 */
-  readonly runId?: string | undefined;
-  /**
-   * 同层启动顺序：`critical-path`（缺省，底位级降序，长链优先）或 `spec`（保持声明顺序）。
-   * 只影响“并发槽位先给谁”，不改依赖/失败传播/并发上限。
-   */
-  readonly priority?: 'critical-path' | 'spec' | undefined;
-  /**
-   * 调度形态：`ready`（缺省，去掉层屏障，依赖一就绪就启动；仅对**全只读**工作流生效）
-   * 或 `levels`（旧行为，逐层屏障）。写类工作流始终走 `levels`，保持共享工作区的写安全。
-   */
-  readonly scheduling?: 'ready' | 'levels' | undefined;
-}
-
-/** 调度上下文（本次运行的持久化与尝试计数，供各步骤记录用）。 */
-interface RunContext {
-  /** 运行 id。 */
-  readonly runId: string;
-  /** 运行日志（未开启持久化时为 undefined）。 */
-  readonly log: WorkflowRunLog | undefined;
-  /** 各步骤在本轮开始前的尝试次数（续跑时来自日志）。 */
-  readonly attemptBase: ReadonlyMap<string, number>;
-}
+import type { RunContext } from "./workflowRunner/runContext.ts";
 
 /**
  * @beta
@@ -781,5 +723,4 @@ export class WorkflowRunner {
   }
 }
 
-export { WorkflowCycleError };
-export { WorkflowSpecError };
+export { WorkflowCycleError,WorkflowSpecError };

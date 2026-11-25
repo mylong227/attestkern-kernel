@@ -18,60 +18,24 @@
  * 候选改写成晋升（门禁/RLVR 的安全语义不可被准入层绕过）。
  */
 
-import type { Candidate, PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
+import type { Candidate,PromotionVerdict } from '../../contracts/ports/runtime/evolution.ts';
 import type { Skill } from '../skill/skill.ts';
 import { AnnealedAcceptance } from './annealedAcceptance.ts';
 import { DiversityGuard } from './diversityGuard.ts';
+import type { FailureRecord } from './failurePatternMiner.ts';
 import { FailurePatternMiner } from './failurePatternMiner.ts';
-import type { FailureRecord, ImprovementProposal } from './failurePatternMiner.ts';
+import type { AdmissionRejection } from "./promotionAdmission/admissionRejection.ts";
+export type { AdmissionRejection } from "./promotionAdmission/admissionRejection.ts";
+export type { AdmissionResult } from "./promotionAdmission/admissionResult.ts";
+export type { PromotionAdmissionOptions } from "./promotionAdmission/promotionAdmissionOptions.ts";
 
-/** 准入层剔除记录（审计用：哪一级闸、依据是什么）。 */
-export interface AdmissionRejection {
-  /** 被剔除的候选。 */
-  readonly candidate: Candidate;
-  /** 剔除闸位：diversity = 指纹配额（Echo 副本）；annealing = 退火接受。 */
-  readonly stage: 'diversity' | 'annealing';
-  /** 人类可读依据（阈值 / 温度 / 概率 / 指纹）。 */
-  readonly detail: string;
-}
+import type { AdmissionResult } from "./promotionAdmission/admissionResult.ts";
 
-/** 准入结果。 */
-export interface AdmissionResult {
-  /** 重写后的裁决流（准入剔除项被改写为 promoted=false 并附理由；其余原样）。 */
-  readonly verdicts: readonly PromotionVerdict[];
-  /** 最终准入的候选（顺序与裁决流一致）。 */
-  readonly promoted: readonly Candidate[];
-  /** 被准入层剔除的候选明细。 */
-  readonly rejections: readonly AdmissionRejection[];
-  /** 多样性塌缩告警（去重率低于守卫阈值 ⇒ Echo Trap 风险）。 */
-  readonly collapsed: boolean;
-  /** 准入后种群去重率（distinct / admitted）。 */
-  readonly distinctRatio: number;
-  /** 失败模式挖掘产出的改进提案（对累积失败历史聚类，频次降序）。 */
-  readonly proposals: readonly ImprovementProposal[];
-}
+import type { PromotionAdmissionOptions } from "./promotionAdmission/promotionAdmissionOptions.ts";
 
-/** 准入器选项（全部有保守默认）。 */
-export interface PromotionAdmissionOptions {
-  /** 退火接受器（默认 `new AnnealedAcceptance()`：种子 20260913、T0=1.0、cooling=0.95）。 */
-  readonly acceptance?: AnnealedAcceptance | undefined;
-  /** 多样性守卫（默认 `new DiversityGuard()`：同指纹配额 2）。 */
-  readonly guard?: DiversityGuard | undefined;
-  /** 失败模式挖掘器（默认 `new FailurePatternMiner()`：频次阈值 3）。 */
-  readonly miner?: FailurePatternMiner | undefined;
-}
+import type { AdmissionEntry } from "./promotionAdmission/admissionEntry.ts";
 
-/** 准入扫描条目（候选 + 裁决 + 在降序序列中的下标）。 */
-interface AdmissionEntry {
-  readonly verdict: PromotionVerdict;
-  readonly index: number;
-}
-
-/** 准入层判定（哪一级闸剔除 + 依据）。 */
-interface AdmissionBlock {
-  readonly stage: 'diversity' | 'annealing';
-  readonly detail: string;
-}
+import type { AdmissionBlock } from "./promotionAdmission/admissionBlock.ts";
 
 /**
  * 晋升准入器：把「多样性闸 → 退火接受」两级判据叠在门禁/RLVR 裁决流之上，

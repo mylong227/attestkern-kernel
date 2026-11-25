@@ -213,6 +213,7 @@ export type {
 } from './kernel/receipts/disclosurePack.ts';
 export type {
   DisclosedEvent,
+  DisclosedReceipt,
   DisclosurePack,
   DisclosurePackProblem,
   DisclosurePackProblemCode,

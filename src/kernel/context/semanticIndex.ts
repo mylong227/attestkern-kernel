@@ -10,24 +10,14 @@
  *  - 全程 fail-closed：嵌入失败 → 调用方据此回退 BM25-only，绝不崩主流程。
  */
 
-import type { Embedding, EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
+import type { Embedding,EmbeddingPort } from '../../contracts/ports/model/embedding.ts';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
-import { KernelEnv, ENV } from '../config/kernelEnv.ts';
+import type { RecallItem } from "./semanticIndex/recallItem.ts";
+export type { RecallHit } from "./semanticIndex/recallHit.ts";
+export type { RecallItem } from "./semanticIndex/recallItem.ts";
 
-/** 可嵌入的文档单元（符号或文件）。 */
-export interface RecallItem {
-  /** 唯一 id（如 `sym:foo` 或 `file:src/a.ts`）。 */
-  readonly id: string;
-  /** 用于嵌入与展示的文本。 */
-  readonly text: string;
-}
-
-/** 召回结果。 */
-export interface RecallHit {
-  readonly id: string;
-  /** 余弦相似度（已 L2 归一化时 ∈ [-1,1]，通常 ≥0）。 */
-  readonly score: number;
-}
+import type { RecallHit } from "./semanticIndex/recallHit.ts";
 
 /**
  * 语义索引：索引一组文档的向量，并提供查询时的最近邻召回。

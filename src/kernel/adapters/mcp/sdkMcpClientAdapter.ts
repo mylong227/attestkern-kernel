@@ -16,39 +16,31 @@
  *  - SDK 返回形状经 `unknown` 收窄映射为本仓端口类型，**不把 SDK 类型泄漏给调用方**；
  *    `any` 全程禁用。
  */
-import { Client } from '@modelcontextprotocol/client';
 import type {
-  Implementation,
-  ServerCapabilities,
-  Transport,
+Implementation,
+ServerCapabilities,
+Transport,
 } from '@modelcontextprotocol/client';
+import { Client } from '@modelcontextprotocol/client';
 import type { McpClientPort } from '../../../contracts/ports/mcp/mcpClientPort.ts';
-import type { TaintAttestation } from '../../../contracts/ports/security/contextTaint.ts';
-import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import type {
-  McpCallToolResult,
-  McpContentBlock,
-  McpInitializeResult,
-  McpInputSchema,
-  McpPromptDescriptor,
-  McpResourceContent,
-  McpResourceDescriptor,
-  McpToolDescriptor,
+McpCallToolResult,
+McpContentBlock,
+McpInitializeResult,
+McpInputSchema,
+McpPromptDescriptor,
+McpResourceContent,
+McpResourceDescriptor,
+McpToolDescriptor,
 } from '../../../contracts/ports/mcp/mcpProtocolTypes.ts';
+import type { TaintAttestation } from '../../../contracts/ports/security/contextTaint.ts';
 import { McpContentBlocks } from '../../../protocols/mcp/mcpContentBlocks.ts';
+import { McpProtocol } from '../../../protocols/mcp/mcpProtocol.ts';
 import { CtaRequestContext } from '../../security/ctaRequestContext.ts';
-import { log } from '../../util/logger.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
-
-/** 客户端适配器选项。 */
-export interface SdkMcpClientOptions {
-  /** 对外上报的客户端名（协议握手用）。 */
-  readonly clientName: string;
-  /** 对外上报的客户端版本。 */
-  readonly clientVersion: string;
-  /** 每个请求的超时（毫秒；缺省由 SDK 决定，当前为 60s）。 */
-  readonly timeoutMs?: number | undefined;
-}
+import { log } from '../../util/logger.ts';
+import type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
+export type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
 
 /**
  * 官方 SDK MCP 客户端适配器：连接单个外部 MCP 服务器（stdio 或远端传输由调用方注入）。

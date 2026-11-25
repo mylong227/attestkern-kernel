@@ -29,10 +29,11 @@
  * 所有解析都有上限（证书数 16 / DER 节点由 {@link DerElement} 限制）；不抛裸异常，
  * 失败一律转成 `{ok:false, detail}` 供上层落 `ANCHOR_UNTRUSTED`。
  */
-import { createHash, X509Certificate } from 'node:crypto';
 import type { KeyObject } from 'node:crypto';
+import { createHash,X509Certificate } from 'node:crypto';
 import { DerElement } from './derElement.ts';
 import { DerError } from './derError.ts';
+import type { Rfc3161ChainInput } from "./rfc3161CertificateChain/rfc3161ChainInput.ts";
 
 /** EKU：id-kp-timeStamping（RFC 3161 §2.3）。 */
 const EKU_TIME_STAMPING = '1.3.6.1.5.5.7.3.8';
@@ -44,57 +45,14 @@ const OID_BASIC_CONSTRAINTS = '2.5.29.19';
 
 /** 证书链最大长度（叶子 + 中间 + 根；超过即拒绝，防构造超长链做 CPU 放大）。 */
 const MAX_CHAIN_LENGTH = 16;
+export type { Rfc3161ChainInput } from "./rfc3161CertificateChain/rfc3161ChainInput.ts";
+export type { Rfc3161ChainVerdict } from "./rfc3161CertificateChain/rfc3161ChainVerdict.ts";
 
-/** 链校验输入（全部来自复核方带外信任材料）。 */
-export interface Rfc3161ChainInput {
-  /** 叶子证书（TSA 签名证书）PEM。 */
-  readonly certificatePem: string;
-  /** 中间证书 PEM（顺序不限；构建链时按 issuer/subject 匹配）。 */
-  readonly chainPem: readonly string[];
-  /** 固定信任根 PEM（必须非空；链必须终止于其中一张）。 */
-  readonly trustedRoots: readonly string[];
-  /** 允许的 TSA policy OID（可选；给出即强校验 TSTInfo.policy）。 */
-  readonly policies?: readonly string[] | undefined;
-}
+import type { Rfc3161ChainVerdict } from "./rfc3161CertificateChain/rfc3161ChainVerdict.ts";
 
-/** 链校验结论。 */
-export interface Rfc3161ChainVerdict {
-  /** 是否通过（全部判据为真）。 */
-  readonly ok: boolean;
-  /** 叶子证书公钥（通过时给出；未通过时为 undefined）。 */
-  readonly leafKey: KeyObject | undefined;
-  /** 叶子公钥指纹（SPKI DER 的 SHA-256，冒号大写十六进制）。 */
-  readonly leafFingerprint: string | undefined;
-  /** 信任根 DER 的 SHA-256 指纹（通过时给出）。 */
-  readonly rootFingerprint: string | undefined;
-  /** 链长度（叶子 + 中间 + 根）。 */
-  readonly depth: number;
-  /** 失败原因（`ok` 为 true 时为空）。 */
-  readonly detail: string | undefined;
-  /** 叶子证书 PEM（通过时给出；吊销检查需要）。 */
-  readonly leafCertificatePem?: string | undefined;
-  /** 直接签发者证书 PEM（通过时给出；CRL/OCSP 验签需要）。 */
-  readonly issuerCertificatePem?: string | undefined;
-}
+import type { ParsedCertificate } from "./rfc3161CertificateChain/parsedCertificate.ts";
 
-/** 一条已解析的证书（X509Certificate + DER）。 */
-interface ParsedCertificate {
-  readonly certificate: X509Certificate;
-  readonly der: Buffer;
-  readonly derFingerprint: string;
-}
-
-/** 扩展读取结果。 */
-interface CertificateExtensions {
-  /** EKU OID 列表（无该扩展时为空）。 */
-  readonly extKeyUsage: readonly string[];
-  /** EKU 扩展是否 critical。 */
-  readonly extKeyUsageCritical: boolean;
-  /** keyUsage 原始位（无该扩展时为 undefined）。 */
-  readonly keyUsage: Buffer | undefined;
-  /** basicConstraints.cA（无该扩展时为 false）。 */
-  readonly basicConstraintsCa: boolean;
-}
+import type { CertificateExtensions } from "./rfc3161CertificateChain/certificateExtensions.ts";
 
 /** TSA 证书链校验器（纯静态，无状态）。 */
 export class Rfc3161CertificateChain {

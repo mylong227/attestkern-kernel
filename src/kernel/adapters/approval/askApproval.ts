@@ -1,9 +1,10 @@
-import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import type {
-  ApprovalDecision,
-  ApprovalPort,
-  ApprovalRequest,
+ApprovalDecision,
+ApprovalPort,
+ApprovalRequest,
 } from '../../../contracts/ports/runtime/approval.ts';
+import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import type { AskApprovalOptions } from "./askApproval/askApprovalOptions.ts";
 import { PLAN_ALLOWED_TOOLS } from './planApproval.ts';
 
 /**
@@ -29,15 +30,7 @@ const LOCAL_READONLY_TOOLS: ReadonlySet<string> = new Set(
     (tool) => tool !== TOOL_NAMES.webSearch && tool !== TOOL_NAMES.webFetch,
   ),
 );
-
-/** 请求批准档审批选项。 */
-export interface AskApprovalOptions {
-  /**
-   * 询问回调（serve 路径传上行弹框端口；CLI 无交互面时传常量应答，如 `--approval-ask`）。
-   * 未提供时非白名单请求一律 deny（fail-closed）。
-   */
-  readonly askHandler?: ((request: ApprovalRequest) => Promise<ApprovalDecision>) | undefined;
-}
+export type { AskApprovalOptions } from "./askApproval/askApprovalOptions.ts";
 
 /** 请求批准档审批适配器：本地只读自动放行，其余一律询问。 */
 export class AskApproval implements ApprovalPort {

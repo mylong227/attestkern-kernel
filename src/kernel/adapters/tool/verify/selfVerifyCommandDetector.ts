@@ -13,16 +13,9 @@
  *
  * 探测顺序即优先级：JS/TS 最常见，其次 Python，再按生态铺开。同仓多生态时取首个命中。
  */
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync,readFileSync,readdirSync } from 'node:fs';
 import { join } from 'node:path';
-
-/** 一条「测试症状 → 测试命令」规则。 */
-interface TestSymptomRule {
-  /** 命中后采用的测试命令。 */
-  readonly command: string;
-  /** 证据判定：给定仓库根目录，返回该症状是否成立。 */
-  readonly matches: (root: string) => boolean;
-}
+import type { TestSymptomRule } from "./selfVerifyCommandDetector/testSymptomRule.ts";
 
 /**
  * 测试命令探测器（无状态，纯静态）。

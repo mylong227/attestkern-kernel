@@ -1,9 +1,10 @@
-import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import type {
-  ApprovalDecision,
-  ApprovalPort,
-  ApprovalRequest,
+ApprovalDecision,
+ApprovalPort,
+ApprovalRequest,
 } from '../../../contracts/ports/runtime/approval.ts';
+import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
+import type { PlanApprovalOptions } from "./planApproval/planApprovalOptions.ts";
 
 /**
  * 规划模式（plan）审批适配器。
@@ -69,12 +70,7 @@ export const PLAN_ALLOWED_TOOLS = new Set<string>([
   TOOL_NAMES.lspCodeAction,
   TOOL_NAMES.lspWorkspaceSymbols,
 ]);
-
-/** 规划模式审批选项。 */
-export interface PlanApprovalOptions {
-  /** 额外放行的只读工具名（用户可扩展白名单）。 */
-  readonly extraAllowedTools?: readonly string[];
-}
+export type { PlanApprovalOptions } from "./planApproval/planApprovalOptions.ts";
 
 /** 规划模式审批适配器：只读白名单，其余一律拒绝。 */
 export class PlanApproval implements ApprovalPort {

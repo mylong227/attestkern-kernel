@@ -1,43 +1,24 @@
-import { log } from '../util/logger.ts';
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
 import type {
-  ToolIntentKind,
-  ToolIntentRisk,
+ToolIntentKind,
+ToolIntentRisk,
 } from '../../contracts/ports/security/toolIntent.ts';
-import { KernelEnv, ENV } from '../config/kernelEnv.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import { log } from '../util/logger.ts';
+import type { ToolIntent } from "./toolIntentPolicy/toolIntent.ts";
 
 /** 意图类型契约（M47 起住 contracts；此处再导出保持既有 import 面不变）。 */
 export type {
-  ToolIntentKind,
-  ToolIntentRisk,
+ToolIntentKind,
+ToolIntentRisk
 } from '../../contracts/ports/security/toolIntent.ts';
+export type { ToolIntent } from "./toolIntentPolicy/toolIntent.ts";
+export type { ToolIntentDecision } from "./toolIntentPolicy/toolIntentDecision.ts";
+export type { ToolIntentMode } from "./toolIntentPolicy/toolIntentMode.ts";
 
-/** 一次工具的意图判定。 */
-export interface ToolIntent {
-  /** 工具名。 */
-  readonly tool: string;
-  /** 意图类别。 */
-  readonly kind: ToolIntentKind;
-  /** 风险级。 */
-  readonly risk: ToolIntentRisk;
-  /** 判定理由（人类可读，可进审计）。 */
-  readonly reasons: readonly string[];
-}
+import type { ToolIntentMode } from "./toolIntentPolicy/toolIntentMode.ts";
 
-/** 策略模式。 */
-export type ToolIntentMode = 'off' | 'shadow' | 'enforce';
-
-/** 决策结果。 */
-export interface ToolIntentDecision {
-  /** 是否允许执行。 */
-  readonly allow: boolean;
-  /** 是否建议审批（当前 ToolGate 已有审批面；此位供上层接线）。 */
-  readonly requireApproval: boolean;
-  /** 拒绝/观察理由。 */
-  readonly reason: string | undefined;
-  /** 意图。 */
-  readonly intent: ToolIntent;
-}
+import type { ToolIntentDecision } from "./toolIntentPolicy/toolIntentDecision.ts";
 
 /**
  * 每动作意图授权（2026-10-24）。

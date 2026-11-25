@@ -4,29 +4,16 @@
  * 从 `ContextEngine.query` 原样迁出（逻辑逐字等价，仅结构化入参/出参）。
  * 两路信号各自归一化加权：BM25 0.6 / 共振 0.4（同符号取 max）。
  */
-import { eigenSpectrum, RESONANCE_BINS } from '../../util/eigenspectrum.ts';
-import type { Spectrum } from '../../../contracts/ports/util/spectrum.ts';
+import { eigenSpectrum,RESONANCE_BINS } from '../../util/eigenspectrum.ts';
 import type { ScoredId } from './candidateSearch.ts';
+import type { SeedCorpusView } from "./seedFusion/seedCorpusView.ts";
+export type { SeedCorpusView } from "./seedFusion/seedCorpusView.ts";
+export type { SeedFusionOptions } from "./seedFusion/seedFusionOptions.ts";
+export type { SeedFusionResult } from "./seedFusion/seedFusionResult.ts";
 
-/** 种子阶段所需的语料切片（结构化子集）。 */
-export interface SeedCorpusView {
-  /** 每个符号的本征频谱（燧-3 频域召回），与 symbols 按索引一一对应。 */
-  readonly symbolSpectra: readonly Spectrum[];
-}
+import type { SeedFusionOptions } from "./seedFusion/seedFusionOptions.ts";
 
-/** 种子阶段选项。 */
-export interface SeedFusionOptions {
-  /** 符号候选预算（共振路取 SYM_K×2）。 */
-  readonly symK: number;
-}
-
-/** 种子阶段产物。 */
-export interface SeedFusionResult {
-  /** 三路并集的符号 id 集（图扩散/层化图会继续往里补充）。 */
-  readonly symIdSet: Set<number>;
-  /** 归一化加权后的种子分数（PageRank 重启向量）。 */
-  readonly seed: Map<number, number>;
-}
+import type { SeedFusionResult } from "./seedFusion/seedFusionResult.ts";
 
 /**
  * 种子融合阶段：三路符号信号并集 + 加权成种子。

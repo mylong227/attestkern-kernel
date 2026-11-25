@@ -1,19 +1,13 @@
-import { log } from '../../util/logger.ts';
+import type { ToolCall,ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
-import { REPO_MAP_INVALIDATING_TOOLS } from '../toolGate.ts';
-import type { ToolCall, ToolResult } from '../../../contracts/ports/tool/tool.ts';
+import { log } from '../../util/logger.ts';
 import type { StepRunnerDeps } from '../stepTypes.ts';
-import type { ToolResultPipeline } from './toolResultPipeline.ts';
+import { REPO_MAP_INVALIDATING_TOOLS } from '../toolGate.ts';
 import type { ToolCallPairing } from './toolCallPairing.ts';
-
-/** 工具钩子上下文（pre/post 共用）。 */
-export interface ToolHookContext {
-  readonly sessionId: string;
-  readonly toolName: string;
-  readonly target: string;
-  readonly args: Record<string, unknown>;
-}
+import type { ToolResultPipeline } from './toolResultPipeline.ts';
+import type { ToolHookContext } from "./toolResultRecorder/toolHookContext.ts";
+export type { ToolHookContext } from "./toolResultRecorder/toolHookContext.ts";
 
 /**
  * 工具结果落地协作者（从 `StepToolExecutor` 抽出，控制类行数预算）。

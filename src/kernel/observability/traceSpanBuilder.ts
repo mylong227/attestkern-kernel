@@ -14,41 +14,15 @@
  */
 import { randomBytes } from 'node:crypto';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { OtlpAttributeValue, Span } from './otlpTraceExporter.ts';
-import { GEN_AI_KEYS, GEN_AI_OPERATIONS, LEGACY_KEYS } from './genAiSemconv.ts';
 import type { RunManifest } from '../../contracts/ports/runtime/runManifest.ts';
+import { GEN_AI_KEYS,GEN_AI_OPERATIONS,LEGACY_KEYS } from './genAiSemconv.ts';
+import type { OtlpAttributeValue,Span } from './otlpTraceExporter.ts';
+import type { TraceSpanBuilderOptions } from "./traceSpanBuilder/traceSpanBuilderOptions.ts";
+export type { TraceSpanBuilderOptions } from "./traceSpanBuilder/traceSpanBuilderOptions.ts";
 
-/** 构造器可选项。 */
-export interface TraceSpanBuilderOptions {
-  /** traceId 生成器（缺省 `randomBytes(16)` 十六进制；测试可注入确定性实现）。 */
-  readonly traceIdFactory?: (() => string) | undefined;
-  /** spanId 生成器（缺省 `randomBytes(8)` 十六进制；测试可注入确定性实现）。 */
-  readonly spanIdFactory?: (() => string) | undefined;
-}
+import type { SessionStats } from "./traceSpanBuilder/sessionStats.ts";
 
-/** 会话累计统计（供汇总 span）。 */
-interface SessionStats {
-  /** 会话 ID。 */
-  sessionId: string;
-  /** 最早事件时间（毫秒）。 */
-  startMs: number;
-  /** 最晚事件时间（毫秒）。 */
-  endMs: number;
-  /** 工具调用条数。 */
-  toolCalls: number;
-  /** 模型调用条数。 */
-  modelCalls: number;
-  /** 累计 token（模型未上报用量时不计，绝不臆造）。 */
-  tokens: number;
-}
-
-/** 尚未闭合的工具调用。 */
-interface OpenCall {
-  /** 工具名。 */
-  readonly name: string;
-  /** 起始时间（毫秒）。 */
-  readonly startMs: number;
-}
+import type { OpenCall } from "./traceSpanBuilder/openCall.ts";
 
 /** 会话事件 → span 构造器（无可变全局状态）。 */
 export class TraceSpanBuilder {

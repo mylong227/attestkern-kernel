@@ -8,23 +8,11 @@
  * 这是 `browser_act` 在 Playwright 不可用/启动失败时的回退路径：语义弱于 Playwright
  * （没有 actionability 自动等待、iframe 穿透），但九个动作齐全，保证 optional 依赖缺失时仍可用。
  */
+import type { BrowserActionRequest,BrowserActionResult } from '../../../contracts/ports/tool/browserAction.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
-import type { CdpClient } from './cdpClient.ts';
-import type { BrowserActionRequest, BrowserActionResult } from '../../../contracts/ports/tool/browserAction.ts';
 
-import type { BrowserObservations } from './browserObservations.ts';
-
-/** 动作执行体依赖。 */
-export interface CdpBrowserActionsOptions {
-  /** CDP 客户端。 */
-  readonly client: CdpClient;
-  /** 页面会话 id。 */
-  readonly session: string;
-  /** 导航函数（由 BrowserSession 注入，复用其 load 等待逻辑）。 */
-  readonly navigate: (url: string, waitMs: number) => Promise<string>;
-  /** console / 网络观测。 */
-  readonly observations: BrowserObservations;
-}
+import type { CdpBrowserActionsOptions } from "./cdpBrowserActions/cdpBrowserActionsOptions.ts";
+export type { CdpBrowserActionsOptions } from "./cdpBrowserActions/cdpBrowserActionsOptions.ts";
 
 /** CDP 版浏览器动作执行体。 */
 export class CdpBrowserActions {

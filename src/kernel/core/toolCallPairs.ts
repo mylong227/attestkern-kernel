@@ -31,40 +31,14 @@
  * 它既不是 `tool_call` 也不是 `tool_result`，本类只按事件类型索引，故墓碑永远不会伪造成结果。
  */
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { ToolCallEntry } from "./toolCallPairs/toolCallEntry.ts";
+export type { ToolCallEntry } from "./toolCallPairs/toolCallEntry.ts";
+export type { ToolCallPair } from "./toolCallPairs/toolCallPair.ts";
+export type { ToolResultEntry } from "./toolCallPairs/toolResultEntry.ts";
 
-/** 一条工具调用（同一 callId 的重复事件已聚合）的结构化视图。 */
-export interface ToolCallEntry {
-  /** 配对键（字符串，可能为空串）。 */
-  readonly callId: string;
-  /** 工具名：最后一次**带名字**的调用事件所给；`undefined` 表示该 callId 从未带过名字。 */
-  readonly name: string | undefined;
-  /** 首次出现的事件下标（切片内升序 = 模型顺序）。 */
-  readonly index: number;
-  /** 同一 callId 的调用事件条数（> 1 表示日志里出现了重复 id，如实上报）。 */
-  readonly occurrences: number;
-}
+import type { ToolResultEntry } from "./toolCallPairs/toolResultEntry.ts";
 
-/** 一条工具结果事件的结构化视图（逐条保留，不与调用是否配对挂钩）。 */
-export interface ToolResultEntry {
-  /** 配对键；`payload.callId` 非字符串或缺失时为 `undefined`（无法配对）。 */
-  readonly callId: string | undefined;
-  /** 严格成功口径：`payload.ok === true`（其余一律不算成功）。 */
-  readonly ok: boolean;
-  /** 严格失败口径：`payload.ok === false`（`undefined` / 非布尔值两者皆 false）。 */
-  readonly failed: boolean;
-  /** 输出文本（非字符串或缺失归 `''`）。 */
-  readonly output: string;
-  /** 事件下标。 */
-  readonly index: number;
-}
-
-/** 一条配对记录：`result === undefined` 即「有调用、无结果」的悬空调用。 */
-export interface ToolCallPair {
-  /** 调用侧视图。 */
-  readonly call: ToolCallEntry;
-  /** 首条配对结果（重复结果不在此处）。 */
-  readonly result: ToolResultEntry | undefined;
-}
+import type { ToolCallPair } from "./toolCallPairs/toolCallPair.ts";
 
 /** 调用 / 结果配对索引（纯查询；构造即快照，不随后续事件变化）。 */
 export class ToolCallPairs {

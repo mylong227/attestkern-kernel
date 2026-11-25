@@ -28,82 +28,25 @@
  * @maturityEvidence tests/unit/packGrader.test.ts
  */
 import { log } from '../util/logger.ts';
+import type { PackGradeCode } from "./packGrader/packGradeCode.ts";
+import type { PackCapability,PackScanReport } from './packStaticScanner.ts';
 import { PackStaticScanner } from './packStaticScanner.ts';
-import type { PackCapability, PackFinding, PackScanReport } from './packStaticScanner.ts';
+export type { PackGradeCode } from "./packGrader/packGradeCode.ts";
+export type { PackGradeInput } from "./packGrader/packGradeInput.ts";
+export type { PackGradeObserver } from "./packGrader/packGradeObserver.ts";
+export type { PackGradeReport } from "./packGrader/packGradeReport.ts";
+export type { PackRating } from "./packGrader/packRating.ts";
+export type { SandboxLegVerdict } from "./packGrader/sandboxLegVerdict.ts";
 
-/** 评级拒因的**可机读码**（§12.1-4）。 */
-export type PackGradeCode =
-  | 'sandbox-failed'
-  | 'verification-incomplete'
-  | 'undeclared-capability'
-  | 'critical-evidence'
-  | 'declared-high-risk'
-  | 'clean';
+import type { PackGradeObserver } from "./packGrader/packGradeObserver.ts";
 
-/** 观测回调（缺省写共享 logger）。 */
-export type PackGradeObserver = (event: string, fields: Record<string, unknown>) => void;
+import type { PackRating } from "./packGrader/packRating.ts";
 
-/** 评级（市场展示用；`A` 最高）。 */
-export type PackRating = 'A' | 'B' | 'C';
+import type { SandboxLegVerdict } from "./packGrader/sandboxLegVerdict.ts";
 
-/** 沙箱腿结论（由调用方按注入的 `IsolationPort` 产出，本模块只消费结论）。 */
-export interface SandboxLegVerdict {
-  /** 声明入口是否在受限环境里跑通。 */
-  readonly ran: boolean;
-  /** 判定层级（如 `in-process` / `os-sandbox`）；缺省表示未执行。 */
-  readonly level?: string | undefined;
-  /** 实际执行的入口（包内相对路径）。**必须报出来**，否则"跑通了哪个文件"无从复核。 */
-  readonly entry?: string | undefined;
-  /**
-   * 是否处于**最小权限模式**：沙箱刻意不提供 `require` 等宿主能力（正确的默认），
-   * 于是"声明了起进程/出网"的包**必然**在动态验证阶段失败——这不是包的缺陷，而是**验证能力边界**。
-   *
-   * 语义：`ran:false && minimalAuthority:true` ⇒ 动态验证**不完整**（既非通过、也非包的问题），
-   * 评级**封顶 B**（受限运行），绝不放行到 A。
-   */
-  readonly minimalAuthority?: boolean | undefined;
-  /** 失败原因（`ran:false` 时给出，必须可读）。 */
-  readonly reason?: string | undefined;
-}
+import type { PackGradeInput } from "./packGrader/packGradeInput.ts";
 
-/** 分级输入。 */
-export interface PackGradeInput {
-  /** 包内文件（相对路径 → 文本）。 */
-  readonly files: ReadonlyMap<string, string>;
-  /** 包**声明**的能力（清单里的 permissions；缺省 = 未声明任何能力）。 */
-  readonly declared: readonly PackCapability[];
-  /** 沙箱腿结论（缺省 ⇒ 视为未跑通，进而 C——fail-closed）。 */
-  readonly sandbox: SandboxLegVerdict;
-  /** 观测回调（缺省写共享 logger）。 */
-  readonly observer?: PackGradeObserver | undefined;
-}
-
-/** 分级结论（**这就是门禁输出**：市场页/CLI/安装器都读它）。 */
-export interface PackGradeReport {
-  /** 评级。 */
-  readonly rating: PackRating;
-  /** 是否允许安装（C ⇒ false）。 */
-  readonly installable: boolean;
-  /** 三条腿的证据（逐条可复核）。 */
-  readonly evidence: {
-    readonly scan: {
-      readonly scannedFiles: number;
-      readonly findings: readonly PackFinding[];
-      readonly capabilities: readonly PackCapability[];
-    };
-    readonly sandbox: SandboxLegVerdict;
-    readonly diff: {
-      /** 声明了但没扫到（保守，不降级）。 */
-      readonly declaredUnused: readonly PackCapability[];
-      /** 扫到但没声明（**风险**，一票 C）。 */
-      readonly undeclared: readonly PackCapability[];
-    };
-  };
-  /** 降级/否决原因（每档都给得出，供市场页直接展示）。 */
-  readonly reasons: readonly string[];
-  /** **可机读**评级依据码（与 `reasons` 一一对应，供门禁/告警分流）。 */
-  readonly codes: readonly PackGradeCode[];
-}
+import type { PackGradeReport } from "./packGrader/packGradeReport.ts";
 
 /** 技能包分级器。 */
 export class PackGrader {
@@ -249,4 +192,3 @@ export class PackGrader {
     return { rating, installable, evidence, reasons, codes };
   }
 }
-

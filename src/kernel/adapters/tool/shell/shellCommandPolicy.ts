@@ -11,25 +11,15 @@
  * - `enforce`：命中即拒（fail-closed），错误文案带「策略拒绝」前缀便于上层辨识。
  */
 
+import { ENV,KernelEnv } from '../../../config/kernelEnv.ts';
+import { log } from '../../../util/logger.ts';
 import type { ShellCommandPlan } from './shellCommandParser.ts';
 import { ShellCommandParser } from './shellCommandParser.ts';
-import { log } from '../../../util/logger.ts';
-import { KernelEnv, ENV } from '../../../config/kernelEnv.ts';
+import type { ShellPolicyMode } from "./shellCommandPolicy/shellPolicyMode.ts";
+export type { ShellCommandPolicyOptions } from "./shellCommandPolicy/shellCommandPolicyOptions.ts";
+export type { ShellPolicyMode } from "./shellCommandPolicy/shellPolicyMode.ts";
 
-/** 裁决模式。 */
-export type ShellPolicyMode = 'audit' | 'enforce';
-
-/** 策略选项。 */
-export interface ShellCommandPolicyOptions {
-  /** 模式：默认取环境变量 `OMNI_SHELL_POLICY`（`enforce` 为强制，其余一律 audit）。 */
-  readonly mode?: ShellPolicyMode;
-  /** 命令替换（`$(` / 反引号）是否按违规处理，默认 **true**（把数据变成命令的经典注入构造）。 */
-  readonly denySubstitution?: boolean;
-  /** 拒绝执行的程序名列表（大小写不敏感，忽略路径与 Windows 扩展名）。 */
-  readonly denyPrograms?: readonly string[];
-  /** 程序白名单：一旦给出，不在名单内的程序即违规。默认不启用。 */
-  readonly allowPrograms?: readonly string[];
-}
+import type { ShellCommandPolicyOptions } from "./shellCommandPolicy/shellCommandPolicyOptions.ts";
 
 /** Windows 下可执行扩展名（归一化程序名时剥离）。 */
 const WIN_EXEC_EXT = /\.(exe|cmd|bat|com|ps1)$/i;

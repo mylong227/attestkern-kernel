@@ -1,13 +1,14 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { delimiter, join, relative, resolve, sep } from 'node:path';
+import { delimiter,join,relative,resolve,sep } from 'node:path';
 import type { SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import type { SandboxAction } from '../../../contracts/ports/runtime/sandbox/sandboxAction.ts';
 import type { SandboxDecision } from '../../../contracts/ports/runtime/sandbox/sandboxDecision.ts';
-import { PosixShell } from '../../util/posixShell.ts';
+import { ENV,KernelEnv } from '../../config/kernelEnv.ts';
 import { PathBoundary } from '../../util/pathBoundary.ts';
+import { PosixShell } from '../../util/posixShell.ts';
+import type { ContainerSandboxOptions } from "./containerSandbox/containerSandboxOptions.ts";
 import { HostCommandBuilder } from './hostCommandBuilder.ts';
-import { KernelEnv, ENV } from '../../config/kernelEnv.ts';
 
 /** 默认镜像（推荐 Node 工具链齐备的 alpine 变体；可用 `OMNI_CONTAINER_IMAGE` 覆盖）。 */
 const DEFAULT_IMAGE = 'node:22-alpine';
@@ -19,26 +20,7 @@ const DEFAULT_PIDS_LIMIT = 256;
 const DEFAULT_NETWORK = 'none';
 /** 探测 `docker version` 的超时（毫秒；超时即视为不可用）。 */
 const PROBE_TIMEOUT_MS = 3_000;
-
-/** 容器沙箱选项（全部可注入，便于跨平台/无 Docker 环境确定性单测）。 */
-export interface ContainerSandboxOptions {
-  /** 工作区根目录：唯一挂载进容器、且唯一允许读写的工作区。 */
-  readonly workspaceRoot: string;
-  /** 容器镜像（缺省取 `OMNI_CONTAINER_IMAGE`，再缺省 `node:22-alpine`）。 */
-  readonly image?: string | undefined;
-  /** 容器运行时二进制（缺省按 `OMNI_CONTAINER_BIN` → `docker` → `podman` 的顺序解析）。 */
-  readonly dockerBin?: string | undefined;
-  /** 可用性覆写（测试注入；缺省用 `dockerBin version --format {{.Server.Version}}` 探测）。 */
-  readonly available?: boolean | undefined;
-  /** 内存上限（docker `--memory` 语法，缺省 `512m`）。 */
-  readonly memory?: string | undefined;
-  /** 进程数上限（docker `--pids-limit`，缺省 256；须为正整数）。 */
-  readonly pidsLimit?: number | undefined;
-  /** 网络模式（缺省 `none` = 断网；显式改成 `bridge` 等即由调用方承担网络风险）。 */
-  readonly network?: string | undefined;
-  /** Trusted host files mounted outside the writable workspace. */
-  readonly readOnlyFiles?: ReadonlyMap<string, string> | undefined;
-}
+export type { ContainerSandboxOptions } from "./containerSandbox/containerSandboxOptions.ts";
 
 /**
  * 容器沙箱后端（P2-2，可选档、非默认）：把命令交给 Docker / Podman 在容器内执行。

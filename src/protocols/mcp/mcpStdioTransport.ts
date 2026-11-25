@@ -1,23 +1,12 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn,type ChildProcess } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import { LineTransport, ProcessTreeKiller, log } from '../../kernel/protocolsSupport.ts';
-import type { Transport } from '../../kernel/protocolsSupport.ts';
+import { LineTransport,ProcessTreeKiller,log } from '../../kernel/protocolsSupport.ts';
 
 import type { McpStdioServerOptions } from '../../contracts/ports/mcp/mcpStdioServerOptions.ts';
 import { KernelEnv } from '../../kernel/protocolsSupport.ts';
+import type { McpStdioHandle } from "./mcpStdioTransport/mcpStdioHandle.ts";
+export type { McpStdioHandle } from "./mcpStdioTransport/mcpStdioHandle.ts";
 export type { McpStdioServerOptions };
-
-/**
- * @beta
- * 已启动的 MCP 服务器句柄。
- */
-export interface McpStdioHandle {
-  readonly transport: Transport;
-  readonly process: ChildProcess;
-  /** 启动失败或进程提前退出时 reject（竞速用，已内部吞掉未处理拒绝）。 */
-  readonly failure: Promise<never>;
-  readonly close: () => void;
-}
 
 /**
  * @beta

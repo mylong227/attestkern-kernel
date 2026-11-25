@@ -1,0 +1,18 @@
+import type { WorkflowStepResult } from "../workflowTypes.ts";
+
+/**
+ * @beta
+ * 工作流整体结果。
+ */
+export interface WorkflowResult {
+  /** 是否全部步骤成功或**设计内跳过**（`blocked`/`cancelled`/`failed` 一律为 false）。 */
+  readonly ok: boolean;
+  /** 各步结果（拓扑序）。 */
+  readonly steps: readonly WorkflowStepResult[];
+  /** 成功步骤的输出（id → output），供后续消费。 */
+  readonly blackboard: Readonly<Record<string, string>>;
+  /** 本次运行 id（`persist` 开启时可用它 `resume` 续跑）。 */
+  readonly runId: string;
+  /** 续跑时**复用产出**（未重跑）的步骤 id 列表。 */
+  readonly resumed: readonly string[];
+}

@@ -1,14 +1,10 @@
 import type {
-  EscalationDecision,
-  EscalationPort,
-  EscalationRequest,
+EscalationDecision,
+EscalationPort,
+EscalationRequest,
 } from '../../../contracts/ports/runtime/escalation.ts';
-
-/** 询问式升级审批选项。 */
-export interface AskEscalationOptions {
-  /** 交互裁决器：交人工/TTY/LLM 判断 escalate 还是 abort。 */
-  readonly askHandler: (request: EscalationRequest) => Promise<EscalationDecision>;
-}
+import type { AskEscalationOptions } from "./askEscalation/askEscalationOptions.ts";
+export type { AskEscalationOptions } from "./askEscalation/askEscalationOptions.ts";
 
 /** 询问式升级审批适配器：提权与否完全由 askHandler 决定（不预设策略）。 */
 export class AskEscalation implements EscalationPort {

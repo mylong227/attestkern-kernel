@@ -1,20 +1,16 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import type { AcpMapOptions } from "./acpEventMapper/acpMapOptions.ts";
 import type {
-  AcpContentBlock,
-  AcpMessageChunkUpdate,
-  AcpPlanEntry,
-  AcpPlanEntryStatus,
-  AcpSessionUpdate,
-  AcpToolCallContent,
-  AcpToolKind,
+AcpContentBlock,
+AcpMessageChunkUpdate,
+AcpPlanEntry,
+AcpPlanEntryStatus,
+AcpSessionUpdate,
+AcpToolCallContent,
+AcpToolKind,
 } from './acpProtocol.ts';
-
-/** 映射选项。 */
-export interface AcpMapOptions {
-  /** 是否为 session/load 的历史回放（回放时才发 user_message_chunk）。 */
-  readonly replay?: boolean;
-}
+export type { AcpMapOptions } from "./acpEventMapper/acpMapOptions.ts";
 
 /**
  * 会话事件 → ACP `session/update` 的映射器（**单会话实例**）。

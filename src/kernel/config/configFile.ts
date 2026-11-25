@@ -1,23 +1,22 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
 import {
-  chmodSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  writeFileSync,
+chmodSync,
+existsSync,
+mkdirSync,
+readFileSync,
+readdirSync,
+realpathSync,
+writeFileSync,
 } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-import { OmniHome } from '../util/omniHome.ts';
-import { profileLoader } from './profileLoader.ts';
+import { dirname,isAbsolute,join,relative,resolve,sep } from 'node:path';
 import type { SsrfPolicyConfig } from '../security/ssrfPolicy.ts';
-import { ConfigError } from './configError.ts';
-import { DpapiConfig } from './dpapiConfig.ts';
-import { ConfigFileCodec } from './configFileCodec.ts';
-import { WorkspaceTrust } from './workspaceTrust.ts';
-import type { WorkspaceTrustDecision } from '../../contracts/ports/config/workspaceTrust.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { OmniHome } from '../util/omniHome.ts';
 import { TextBom } from '../util/textBom.ts';
+import { ConfigError } from './configError.ts';
+import { ConfigFileCodec } from './configFileCodec.ts';
+import { DpapiConfig } from './dpapiConfig.ts';
+import { profileLoader } from './profileLoader.ts';
+import { WorkspaceTrust } from './workspaceTrust.ts';
 
 export type { FileMcpServer } from '../../contracts/ports/config/fileMcpServer.ts';
 
@@ -40,35 +39,10 @@ export type { FileConfig };
 export type { ModelRouterEntryConfig } from '../../contracts/ports/config/modelRouterEntryConfig.ts';
 
 export type { ModelRouterConfig } from '../../contracts/ports/config/modelRouterConfig.ts';
+export type { LayeredOptions } from "./configFile/layeredOptions.ts";
+export type { WorkspaceTrustOptions } from "./configFile/workspaceTrustOptions.ts";
 
-/** 工作区信任选项（只在生产入口传入；缺省不改变既有库/测试行为）。 */
-export interface WorkspaceTrustOptions {
-  /** 是否本次显式授权（`--trust-workspace`）。 */
-  readonly grant: boolean;
-  /** 用户级根目录（测试注入）。 */
-  readonly userHomedir?: string | undefined;
-  /** 决策回调（CLI 用它打印发现式清单）。 */
-  readonly onDecision?: ((decision: WorkspaceTrustDecision) => void) | undefined;
-}
-
-/** loadLayered 的参数。 */
-export interface LayeredOptions {
-  readonly workspace: string;
-  /** 显式配置文件路径（--config），优先于向上查找。 */
-  readonly configPath?: string | undefined;
-  /** 选中的 profile 名（--profile），PATH 在 profiles/ 下查找。 */
-  readonly profile?: string | undefined;
-  /**
-   * 用户层根目录覆盖（缺省取真实 home）。测试注入隔离 home 用——否则真实机器上的
-   * `~/.omniharness/omniharness.json` 会渗进断言（非封闭测试）。
-   */
-  readonly userHomedir?: string | undefined;
-  /**
-   * 工作区信任闸。**缺省不启用**（保持库/测试的既有合并语义）；`serve`/`exec` 生产入口
-   * 必须传入，否则项目级 `mcpServers`/`approval`/`sandbox`/`baseUrl` 会被直接应用。
-   */
-  readonly trust?: WorkspaceTrustOptions | undefined;
-}
+import type { LayeredOptions } from "./configFile/layeredOptions.ts";
 
 /** 配置文件加载器：omniharness.json，向上逐级查找（无隐式状态，默认实例见文件末尾）。 */
 export class ConfigFile {

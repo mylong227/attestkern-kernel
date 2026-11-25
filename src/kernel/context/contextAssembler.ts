@@ -1,30 +1,20 @@
 import { readFileSync } from 'node:fs';
-import { basename, isAbsolute, resolve, sep } from 'node:path';
-import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type {
-  ImageContent,
-  FileAttachment,
-  ModelMessage,
-  ModelToolCallRef,
-} from '../../contracts/ports/model/model.ts';
+import { basename,isAbsolute,resolve,sep } from 'node:path';
 import { COMPACTION_MARKER } from '../../contracts/ports/context/compactionMarker.ts';
 import { RETRIEVAL_SUPPLY_MARKER } from '../../contracts/ports/context/retrievalContextPort.ts';
-import { ContextImageBudget } from './contextImageBudget.ts';
-import { AttachmentContentAddress } from './attachmentContentAddress.ts';
-import { SyntheticUserMessages } from './syntheticUserMessages.ts';
-import { log } from '../util/logger.ts';
+import type {
+FileAttachment,
+ImageContent,
+ModelMessage,
+ModelToolCallRef,
+} from '../../contracts/ports/model/model.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
-
-/** 组装器增量投影缓存（2026-10-21）：事件只追加时复用已投影消息，避免每步 O(全量事件)。 */
-interface ProjectionCache {
-  readonly events: readonly SessionEvent[];
-  readonly messages: ModelMessage[];
-  readonly extra: readonly string[];
-  readonly pendingToolCalls: ModelToolCallRef[];
-  readonly pendingReasoning: string | undefined;
-  readonly reasoningSeen: boolean;
-  readonly pendingAttachments: FileAttachment[];
-}
+import { log } from '../util/logger.ts';
+import { AttachmentContentAddress } from './attachmentContentAddress.ts';
+import type { ProjectionCache } from "./contextAssembler/projectionCache.ts";
+import { ContextImageBudget } from './contextImageBudget.ts';
+import { SyntheticUserMessages } from './syntheticUserMessages.ts';
 
 /** 上下文组装器：固定碎片（world_state）+ 事件日志投影 → 模型消息（model-visible means logged）。 */
 export class ContextAssembler {

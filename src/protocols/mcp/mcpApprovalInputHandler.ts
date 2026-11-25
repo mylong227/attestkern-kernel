@@ -7,23 +7,17 @@
  *
  * legacy 客户端返回 `allow`，由既有 `ToolGate` 的审批路径处理（不破坏旧 stdio 行为）。
  */
-import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
-import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
-import type { McpInputRequests } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
 import type {
-  McpInputRequiredContext,
-  McpInputRequiredDecision,
-  McpInputRequiredPort,
+McpInputRequiredContext,
+McpInputRequiredDecision,
+McpInputRequiredPort,
 } from '../../contracts/ports/mcp/mcpInputRequiredPort.ts';
+import type { McpInputRequests } from '../../contracts/ports/mcp/mcpProtocolTypes.ts';
+import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
+import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
+import type { McpApprovalInputHandlerOptions } from "./mcpApprovalInputHandler/mcpApprovalInputHandlerOptions.ts";
 import { McpElicitation } from './mcpElicitation.ts';
-
-/** 审批 MRTR handler 选项。 */
-export interface McpApprovalInputHandlerOptions {
-  /** 需要走 MRTR 的工具名（缺省全部工具；给空数组表示不接管任何工具）。 */
-  readonly toolNames?: readonly string[] | undefined;
-  /** 每一步的说明文案（缺省按工具名生成）。 */
-  readonly messageOf?: ((call: ToolCall) => string) | undefined;
-}
+export type { McpApprovalInputHandlerOptions } from "./mcpApprovalInputHandler/mcpApprovalInputHandlerOptions.ts";
 
 /**
  * 审批型工具的 live handler（elicitation allow/deny + ApprovalPort 裁决）。

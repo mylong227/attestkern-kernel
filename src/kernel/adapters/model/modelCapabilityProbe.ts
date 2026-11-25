@@ -1,7 +1,8 @@
-import type { ModelPort, ModelToolSpec } from '../../../contracts/ports/model/model.ts';
+import type { ModelPort,ModelToolSpec } from '../../../contracts/ports/model/model.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
-import { ReportTexts } from '../../util/reportTexts.ts';
 import { log } from '../../util/logger.ts';
+import { ReportTexts } from '../../util/reportTexts.ts';
+import type { ModelProbeOutcome } from "./modelCapabilityProbe/modelProbeOutcome.ts";
 
 /**
  * 模型**能力探针**（U2-4，2026-10-30）：对当前配置的 ModelPort 跑一组受控小请求，
@@ -382,25 +383,7 @@ export class ModelCapabilityProbe {
     return raw.replace(/\s+/gu, ' ').slice(0, 140);
   }
 }
+export type { ModelCapabilityCard } from "./modelCapabilityProbe/modelCapabilityCard.ts";
+export type { ModelProbeOutcome } from "./modelCapabilityProbe/modelProbeOutcome.ts";
 
-/** 单条探针结果。 */
-export interface ModelProbeOutcome {
-  /** 探针 id（机器可读：basic/toolCalling/parallelTools/jsonOutput/reasoningEffort/streaming）。 */
-  readonly id: string;
-  /** 可读标题。 */
-  readonly title: string;
-  /** pass=符合预期；fail=模型行为不符；error=请求层异常；unsupported=端口未提供该面。 */
-  readonly status: 'pass' | 'fail' | 'error' | 'unsupported';
-  /** 证据（一句话）。 */
-  readonly detail: string;
-}
-
-/** 能力卡：一个端点/适配器组合的探针结论。 */
-export interface ModelCapabilityCard {
-  /** 端口名（含适配器与模型标识）。 */
-  readonly model: string;
-  /** 逐项探针结果。 */
-  readonly probes: readonly ModelProbeOutcome[];
-  /** 无 fail/error 即 true（unsupported 不阻断）。 */
-  readonly ok: boolean;
-}
+import type { ModelCapabilityCard } from "./modelCapabilityProbe/modelCapabilityCard.ts";

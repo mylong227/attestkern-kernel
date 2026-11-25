@@ -25,68 +25,19 @@
  * @maturity L2 — 真实实现 SFQ 的 start/finish 标签与最小标签选择；理想流体模型的偏差界未证明
  * @maturityEvidence tests/unit/fairSessionScheduler.test.ts
  */
+import type { FairSessionSchedulerOptions } from "./fairSessionScheduler/fairSessionSchedulerOptions.ts";
 import { LockError } from './lockError.ts';
+export type { FairRunOptions } from "./fairSessionScheduler/fairRunOptions.ts";
+export type { FairSchedulerStats } from "./fairSessionScheduler/fairSchedulerStats.ts";
+export type { FairSessionSchedulerOptions } from "./fairSessionScheduler/fairSessionSchedulerOptions.ts";
 
-/** 构造选项。 */
-export interface FairSessionSchedulerOptions {
-  /** 全局并发上限（≥1 的整数）。 */
-  readonly limit: number;
-  /** 会话权重（缺省 1；内部钳制到 [0.1, 10]，避免一个超大权重饿死其他会话）。 */
-  readonly weightOf?: ((sessionId: string) => number) | undefined;
-  /** 单会话最多排队多少个（缺省 64）；超出即拒绝（不无限占内存）。 */
-  readonly maxQueuePerSession?: number | undefined;
-  /** 全局最多排队多少个（缺省 256）。 */
-  readonly maxQueueTotal?: number | undefined;
-}
+import type { FairSchedulerStats } from "./fairSessionScheduler/fairSchedulerStats.ts";
 
-/** 观测快照。 */
-export interface FairSchedulerStats {
-  /** 并发上限。 */
-  readonly limit: number;
-  /** 正在执行的任务数。 */
-  readonly active: number;
-  /** 正在排队的任务数。 */
-  readonly waiting: number;
-  /** 历史峰值并发。 */
-  readonly peakActive: number;
-  /** 累计调度次数。 */
-  readonly dispatched: number;
-  /** 当前系统虚拟时间（单调递增）。 */
-  readonly virtualTime: number;
-  /** 当前仍有状态的会话数。 */
-  readonly sessions: number;
-}
+import type { FairRunOptions } from "./fairSessionScheduler/fairRunOptions.ts";
 
-/** 等待选项。 */
-export interface FairRunOptions {
-  /** 取消信号（排队中被取消即拒绝；已在执行时由任务自行观察同一信号）。 */
-  readonly signal?: AbortSignal | undefined;
-  /** 最长排队毫秒数（缺省不超时；执行时间不在此限内）。 */
-  readonly timeoutMs?: number | undefined;
-}
+import type { ScheduledJob } from "./fairSessionScheduler/scheduledJob.ts";
 
-/** 排队中的任务。 */
-interface ScheduledJob {
-  readonly sessionId: string;
-  readonly seq: number;
-  readonly start: number;
-  readonly finish: number;
-  readonly task: () => Promise<unknown>;
-  readonly resolve: (value: unknown) => void;
-  readonly reject: (error: Error) => void;
-  settled: boolean;
-  signal?: AbortSignal | undefined;
-  onAbort?: (() => void) | undefined;
-  timer?: ReturnType<typeof setTimeout> | undefined;
-}
-
-/** 单会话状态。 */
-interface SessionState {
-  readonly id: string;
-  readonly queue: ScheduledJob[];
-  lastFinish: number;
-  active: number;
-}
+import type { SessionState } from "./fairSessionScheduler/sessionState.ts";
 
 /** 会话公平调度器（无模块级可变状态，可多实例使用）。 */
 export class FairSessionScheduler {

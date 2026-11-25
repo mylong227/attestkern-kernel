@@ -1,0 +1,27 @@
+import { HarnessTexts } from "../../../util/harnessTexts.ts";
+import { RuntimeFlags } from "../../runtimeFlags.ts";
+import type { TaskComplexity } from "./taskComplexity.ts";
+
+/** 规划要求系统消息（回合级强制指令）。 */
+export class PlanningDirective {
+  /**
+   * 构造规划要求文本。
+   * @param complexity 分类结论。
+   * @returns 系统消息正文。
+   */
+  public static text(complexity: TaskComplexity): string {
+    const why =
+      complexity.reasons.length === 0
+        ? HarnessTexts.planningReason('reasonFallback')
+        : complexity.reasons.join(`；`);
+    return HarnessTexts.planningDirective(why);
+  }
+
+  /**
+   * 是否启用回合级规划强制（`OMNI_PLANNING_GUARD=0` 可关闭，供测试/特殊部署）。
+   * @returns 启用时为 true。
+   */
+  public static enabled(): boolean {
+    return RuntimeFlags.fromProcess().planningGuardEnabled;
+  }
+}

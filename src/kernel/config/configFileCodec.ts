@@ -10,6 +10,7 @@
  * - 未知段/未知键 fail-closed，不静默丢配置。
  */
 import type { FileConfig } from '../../contracts/ports/config/fileConfig.ts';
+import type { ConfigFileGroup } from "./configFileCodec/configFileGroup.ts";
 
 /** 段名 → 该段允许的扁平字段。 */
 export const CONFIG_FILE_GROUPS = {
@@ -51,9 +52,7 @@ export const CONFIG_FILE_GROUPS = {
   ui: ['locale', 'chatMode'],
   agent: ['maxSteps'],
 } as const satisfies Record<string, readonly (keyof FileConfig)[]>;
-
-/** 段名。 */
-export type ConfigFileGroup = keyof typeof CONFIG_FILE_GROUPS;
+export type { ConfigFileGroup } from "./configFileCodec/configFileGroup.ts";
 
 /** 所有扁平键（用于识别旧格式与严格校验）。 */
 const FLAT_KEYS: ReadonlySet<string> = new Set(

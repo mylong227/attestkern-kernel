@@ -1,15 +1,8 @@
-import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import type { OtlpMetricsExporter } from './otlpMetricsExporter.ts';
+import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
-
-/** 选项。 */
-export interface MetricsCollectingEventPortOptions {
-  readonly inner: EventPort;
-  readonly exporter: OtlpMetricsExporter;
-  /** 每 N 个事件 flush 一次（默认 20）。 */
-  readonly flushEvery?: number | undefined;
-}
+import type { MetricsCollectingEventPortOptions } from "./metricsCollectingEventPort/metricsCollectingEventPortOptions.ts";
+export type { MetricsCollectingEventPortOptions } from "./metricsCollectingEventPort/metricsCollectingEventPortOptions.ts";
 
 /**
  * 事件端口 → OTLP metrics 装饰器（OBS-01）。

@@ -139,9 +139,8 @@ export const TOOL_NAMES = {
   /** 工作区符号。 */
   lspWorkspaceSymbols: 'lsp_workspace_symbols',
 } as const;
-
-/** 工具名联合类型（字面量并集，便于穷举与收窄）。 */
-export type ToolName = (typeof TOOL_NAMES)[keyof typeof TOOL_NAMES];
+import type { ToolName } from "./toolNames/toolName.ts";
+export type { ToolName } from "./toolNames/toolName.ts";
 
 /**
  * **写类工具**（单一口径）：会改动工作区文件或持久状态，因而必须

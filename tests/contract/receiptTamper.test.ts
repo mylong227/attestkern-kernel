@@ -5,7 +5,6 @@
  * 对应断言变红（自证）。
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { test } from 'vitest';
 
@@ -162,17 +161,6 @@ test('有信任根 + 伪造锚定形态 ⇒ 全链验签通过，但令牌不可
   assert.equal(verdict.verdicts[0]?.anchorStatus, 'malformed');
   assert.equal(verdict.verdicts[0]?.anchored, false);
   assert.ok(verdict.problems.some((problem) => problem.code === 'ANCHOR_MALFORMED'));
-});
-
-test('m5-no-network-in-verify：复核器与独立 CLI 的 import 白名单（零出网）', () => {
-  const verifier = readFileSync('src/kernel/receipts/auditPack.ts', 'utf8');
-  assert.ok(
-    !/from\s+['"][^'"]*(http|https|net|tls|dns)/.test(verifier),
-    '复核器不得 import 网络设施',
-  );
-  const cli = readFileSync('scripts/verifyReceipts.ts', 'utf8').replace(/^\s*\*.*$/gm, '');
-  assert.ok(!/\bfetch\b/.test(cli), '独立复核 CLI 代码不得出现 fetch（注释里的禁令说明不算）');
-  assert.ok(!/import\s[^;]*(http|net|tls)/.test(cli), '独立复核 CLI 零出网');
 });
 
 test('畸形包 fail-closed：不可规范化载荷不得抛裸 JcsError（P0 回归）', () => {

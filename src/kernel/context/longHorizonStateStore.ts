@@ -1,15 +1,16 @@
 import {
-  existsSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  statSync,
-  unlinkSync,
-  writeFileSync,
+existsSync,
+readFileSync,
+readdirSync,
+renameSync,
+statSync,
+unlinkSync,
+writeFileSync,
 } from 'node:fs';
-import { basename, dirname, join, resolve, sep } from 'node:path';
+import { basename,dirname,join,resolve,sep } from 'node:path';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
-import type { LongHorizonFeature, LongHorizonProtocolOptions } from './longHorizonProtocol.ts';
+import type { LongHorizonFeature,LongHorizonProtocolOptions } from './longHorizonProtocol.ts';
+import type { FeaturesFile } from "./longHorizonStateStore/featuresFile.ts";
 
 /** 功能清单文件名。 */
 const FEATURES_FILE = 'features.json';
@@ -21,35 +22,13 @@ const SCHEMA_VERSION = 1;
 const MAX_PROGRESS_BYTES = 256 * 1024;
 /** 功能清单的初始条目上限。 */
 const MAX_SEED_FEATURES = 8;
+export type { FeaturesFile } from "./longHorizonStateStore/featuresFile.ts";
+export type { FeaturesRead } from "./longHorizonStateStore/featuresRead.ts";
+export type { LongHorizonStateStoreInput } from "./longHorizonStateStore/longHorizonStateStoreInput.ts";
 
-/** `features.json` 的落盘形态（内部使用，读侧容错）。 */
-export interface FeaturesFile {
-  readonly schemaVersion: number;
-  readonly slug: string;
-  readonly title: string;
-  readonly verifyCommand: string | undefined;
-  readonly createdAt: string;
-  readonly features: readonly LongHorizonFeature[];
-}
+import type { FeaturesRead } from "./longHorizonStateStore/featuresRead.ts";
 
-/** 读 `features.json` 的原始结果。 */
-export interface FeaturesRead {
-  readonly exists: boolean;
-  readonly corrupt: boolean;
-  readonly data: FeaturesFile | undefined;
-}
-
-/** 状态件存储所需的最小输入（与协议选项解耦，便于单测注入）。 */
-export interface LongHorizonStateStoreInput {
-  /** 任务目录绝对路径（未初始化时为空串）。 */
-  readonly directory: string;
-  /** slug 是否合法。 */
-  readonly valid: boolean;
-  /** 任务 slug。 */
-  readonly slug: string;
-  /** 标题/验证命令/种子功能/可注入时钟。 */
-  readonly options: LongHorizonProtocolOptions;
-}
+import type { LongHorizonStateStoreInput } from "./longHorizonStateStore/longHorizonStateStoreInput.ts";
 
 /**
  * 长时程任务**状态件存储**（从 `LongHorizonProtocol` 拆出的文件 IO 层）。

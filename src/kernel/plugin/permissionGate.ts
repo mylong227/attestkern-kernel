@@ -1,16 +1,8 @@
-import { ALL_PERMISSIONS } from './permission.ts';
 import type { PluginPermission } from './permission.ts';
+import { ALL_PERMISSIONS } from './permission.ts';
 import { PermissionDeniedError } from './permissionDeniedError.ts';
-
-/**
- * @beta
- * 权限校验结果。
- */
-export interface PermissionDecision {
-  readonly allowed: boolean;
-  /** 未被白名单放行的权限（为空即完全允许）。 */
-  readonly missing: readonly PluginPermission[];
-}
+import type { PermissionDecision } from "./permissionGate/permissionDecision.ts";
+export type { PermissionDecision } from "./permissionGate/permissionDecision.ts";
 
 /**
  * @beta

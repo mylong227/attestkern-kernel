@@ -5,16 +5,8 @@
  * 测试与进程内消费注入内存假 socket，同权可替换。
  */
 import type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
-
-/** 最小 WebSocket 结构（与 WHATWG WebSocket 兼容，便于注入）。 */
-export interface MinimalWebSocket {
-  send(data: string): void;
-  close(): void;
-  onopen: ((event: unknown) => void) | null;
-  onmessage: ((event: { data: unknown }) => void) | null;
-  onclose: (() => void) | null;
-  onerror: ((event: unknown) => void) | null;
-}
+import type { MinimalWebSocket } from "./webSocketSdkSocket/minimalWebSocket.ts";
+export type { MinimalWebSocket } from "./webSocketSdkSocket/minimalWebSocket.ts";
 
 export type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
 

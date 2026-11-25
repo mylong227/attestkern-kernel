@@ -4,7 +4,7 @@
  * 运行（仓库内，先 `npm run build`）：`node examples/headless.mjs`
  * 安装后（`npm i @omniharness/kernel`）：同样一条命令。
  */
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -28,5 +28,11 @@ const config = ConfigFactory.build({
   approvals: new AutoApproval(),
   sandbox: new PassthroughSandbox(),
 });
-const result = await new Agent(Runtime.createRuntime(config)).runTask('用一句话介绍自己');
-console.log(result.finalText);
+const runtime = Runtime.createRuntime(config);
+try {
+  const result = await new Agent(runtime).runTask('用一句话介绍自己');
+  console.log(result.finalText);
+} finally {
+  await runtime.dispose?.();
+  await rm(workspaceRoot, { recursive: true, force: true });
+}

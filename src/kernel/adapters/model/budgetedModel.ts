@@ -1,13 +1,13 @@
 import type {
-  ModelOutput,
-  ModelPort,
-  ModelRequest,
-  ModelUsage,
-  StreamCallbacks,
+ModelOutput,
+ModelPort,
+ModelRequest,
+ModelUsage,
+StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
-import type { CostBudget } from './costBudget.ts';
 import { TokenEstimator } from '../../context/tokenEstimator.ts';
 import { log } from '../../util/logger.ts';
+import type { CostBudget } from './costBudget.ts';
 
 /**
  * @beta
@@ -58,8 +58,10 @@ export class BudgetedModel implements ModelPort {
   private async runMetered(
     request: ModelRequest, execute: () => Promise<ModelOutput>,
   ): Promise<ModelOutput> {
-    const estimatedPrompt = this.estimator.estimateMessages(request.messages) +
-      this.estimator.estimate(JSON.stringify(request.tools));
+    const estimatedPrompt = Math.max(
+      this.estimator.estimateMessages(request.messages),
+      Buffer.byteLength(JSON.stringify(request.messages), 'utf8'),
+    ) + Buffer.byteLength(JSON.stringify(request.tools ?? []), 'utf8');
     return await this.budget.runMetered(this.inner.name, estimatedPrompt, request.maxOutputTokens, async () => {
       request.signal?.throwIfAborted();
       return this.account(request, await execute());

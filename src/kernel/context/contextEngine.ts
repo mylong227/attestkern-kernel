@@ -7,26 +7,30 @@
  * 这是「上下文效率碾压」这一可证伪命题的真实落地模块，不依赖任何外部服务。
  */
 
-import { Bm25Index } from '../search/bm25Index.ts';
-import { RepoMap, type SymbolNode } from './repoMap/repoMap.ts';
-import { CorpusFileParser } from './corpusFileParser.ts';
-import { CorpusCollector, type CollectedCorpus } from './corpusCollector.ts';
-import { EventLoopYield } from '../util/async/eventLoopYield.ts';
-import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
-import { eigenSpectrum, RESONANCE_BINS } from '../util/eigenspectrum.ts';
 import type { Spectrum } from '../../contracts/ports/util/spectrum.ts';
-import { CodeGraphIndex, type CodeGraph } from './codeGraphIndex.ts';
+import { Bm25Index } from '../search/bm25Index.ts';
+import { EventLoopYield } from '../util/async/eventLoopYield.ts';
+import { eigenSpectrum,RESONANCE_BINS } from '../util/eigenspectrum.ts';
+import { log } from '../util/logger.ts';
+import { CodeGraphIndex,type CodeGraph } from './codeGraphIndex.ts';
+import { CorpusCollector,type CollectedCorpus } from './corpusCollector.ts';
+import type { CorpusFileArtifact } from './corpusFileArtifact.ts';
+import { CorpusFileParser } from './corpusFileParser.ts';
 import { FileReranker } from './fileReranker.ts';
 import { CandidateSearch } from './queryStages/candidateSearch.ts';
+import { PerFileSymbolView } from './queryStages/perFileSymbolView.ts';
 import { SeedFusion } from './queryStages/seedFusion.ts';
 import { SymbolFileFusion } from './queryStages/symbolFileFusion.ts';
-import { PerFileSymbolView } from './queryStages/perFileSymbolView.ts';
-import { log } from '../util/logger.ts';
+import { RepoMap,type SymbolNode } from './repoMap/repoMap.ts';
 
-export type { WalkLimits, WalkOutcome } from './corpusWalker.ts';
+export type { IndexedCorpus } from "./contextEngine/indexedCorpus.ts";
+export type { IndexOptions } from "./contextEngine/indexOptions.ts";
+export type { QueryResult } from "./contextEngine/queryResult.ts";
+export type { WalkLimits,WalkOutcome } from './corpusWalker.ts';
 
+import type { IndexedCorpus } from "./contextEngine/indexedCorpus.ts";
+import type { WalkLimits,WalkOutcome } from './corpusWalker.ts';
 import { CorpusWalker } from './corpusWalker.ts';
-import type { WalkLimits, WalkOutcome } from './corpusWalker.ts';
 
 /**
  * ContextEngine 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
@@ -526,88 +530,8 @@ const EMPTY_GRAPH: CodeGraph = { n: 0, adj: [] };
  */
 const fileReranker = new FileReranker();
 
-/** 已索引语料。 */
-export interface IndexedCorpus {
-  readonly root: string;
-  /** 索引时是否启用词形归并；查询侧据此同步选择分词器（两侧须一致）。 */
-  readonly morph: boolean;
-  readonly symbols: readonly SymbolNode[];
-  readonly files: readonly FileRecord[];
-  readonly symbolIndex: Bm25Index;
-  readonly fileIndex: Bm25Index;
-  /** 每个符号的本征频谱（燧-3 频域召回），与 symbols 按索引一一对应。 */
-  readonly symbolSpectra: readonly Spectrum[];
-  /** 代码拓扑图（HippoRAG 式图检索，跨文件引用边），用于突破纯词法召回天花板。 */
-  readonly codeGraph: CodeGraph;
-  /** 原始文件内容（rel → text），供 baseline 计算整文件 token。 */
-  readonly fileText: ReadonlyMap<string, string>;
-  /**
-   * 语料遍历是否**因上限被截断**（文件数 / 总字节闸）。调用方须如实转达，
-   * 否则「地图只覆盖了前 N 个文件」会被误当成「这就是全部」。
-   */
-  readonly truncated: boolean;
-  /** 因单文件超过 {@link ContextEngine.MAX_FILE_BYTES} 而未纳入符号地图的文件数（如实回报）。 */
-  readonly skippedLargeFiles: number;
-}
+import type { IndexOptions } from "./contextEngine/indexOptions.ts";
 
-interface FileRecord {
-  readonly rel: string;
-  readonly tokens: number;
-}
-
-/** 索引选项：morph 开启 camelCase 拆分 + 词形变体归并（默认开，关闭即退化回 Baseline）。 */
-export interface IndexOptions {
-  readonly morph?: boolean;
-  /**
-   * light 模式（**默认开**）：跳过频域共振谱、代码图两项重索引。
-   *
-   * 默认值口径变更（2026-09-19）：此前默认是 **full**（`opts.light === true` 才 light），
-   * 于是「不传 light」的调用方会静默吃到 full 模式一个数量级的内存代价（实测 `src/` 3 MiB
-   * 语料 ⇒ 峰值 RSS 1,522 MB）。现改为 **`light !== false`**——安全档为默认，重量档必须显式关。
-   * 真的需要 `corpus.codeGraph` / 频谱的评测脚本请显式传 `light: false`，并受
-   * {@link ContextEngine.MAX_TOTAL_BYTES_FULL} 硬预算约束。
-   *
-   * 2026-09-05 诚实重测：三项在 omniharness 语料上实测均零增益或净负面
-   * （频谱同 corpus 隔离对照纯零效应；graph −3.6pp 确认负），故生产保持禁用。
-   * LSA 路已于 G19 删除（同一批实测：召回持平、无增量）。
-   */
-  readonly light?: boolean;
-  /**
-   * BM25 打分参数 `k1`（词频饱和）覆盖；缺省用 `Bm25Index` 默认 1.5。
-   * 索引（df / 文档长度）与 k1/b 无关，故此值仅决定两索引的构造期默认；
-   * 逐次调参扫描可直接用 `query` 的 search 期覆盖，无需重建语料。
-   */
-  readonly bm25K1?: number;
-  /** BM25 打分参数 `b`（长度归一化）覆盖；缺省用 `Bm25Index` 默认 0.75。 */
-  readonly bm25B?: number;
-  /** 语料遍历的文件数上限（缺省 {@link ContextEngine.MAX_FILES}）。 */
-  readonly maxFiles?: number;
-  /** 单文件字节上限（缺省 {@link ContextEngine.MAX_FILE_BYTES}）。 */
-  readonly maxFileBytes?: number;
-  /** 语料总字节预算（缺省 {@link ContextEngine.MAX_TOTAL_BYTES}）。 */
-  readonly maxTotalBytes?: number;
-  /** full 模式告警阈值覆盖（缺省 {@link ContextEngine.FULL_MODE_WARN_BYTES}；便于单测）。 */
-  readonly fullModeWarnBytes?: number;
-  /**
-   * 产物接收器（可选）：全量索引时把**逐文件解析产物**写进这张表，供
-   * `CorpusIncrementalUpdater` 后续增量重建时按内容哈希复用（省掉重复的分词与抽符号）。
-   *
-   * 为什么由调用方传表而不在引擎内缓存：产物的生命期与**语料缓存条目**一致
-   * （`CorpusIndexCache` 的 LRU 条目），引擎自身无状态、不得持有跨调用状态。
-   */
-  readonly artifactSink?: Map<string, CorpusFileArtifact> | undefined;
-}
-
-/** 单次查询结果。 */
-export interface QueryResult {
-  /** 紧凑上下文文本（大纲 + 命中符号签名）。 */
-  readonly context: string;
-  /** 上下文 token 数。 */
-  readonly tokens: number;
-  /** 命中的符号。 */
-  readonly symbols: readonly SymbolNode[];
-  /** 命中的文件（第一段按文件 BM25 排序；开启 `rerank` 时为其上的第二段重排结果）。 */
-  readonly files: readonly string[];
-}
+import type { QueryResult } from "./contextEngine/queryResult.ts";
 
 /** 关键词命中 Top-N 文件的整文件 token 总和（真实竞品 baseline：grep→整文件）。 */

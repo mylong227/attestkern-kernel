@@ -1,4 +1,5 @@
 import type { ModelMessage } from '../../contracts/ports/model/modelMessage.ts';
+import type { CompactionTriggerSignalsResult } from "./compactionTriggerSignals/compactionTriggerSignalsResult.ts";
 
 /**
  * 压缩**触发信号**（U2-1，2026-10-30）：把「该不该压缩」从单一预算比拆成四个可观测信号。
@@ -123,17 +124,4 @@ export class CompactionTriggerSignals {
     return Math.round(value * 1000) / 1000;
   }
 }
-
-/** 四类触发信号与组合规则的参考判定。 */
-export interface CompactionTriggerSignalsResult {
-  /** 估算 token / 生效预算（现行阈值即 ≥0.8）。 */
-  readonly budgetRatio: number;
-  /** user 消息条数（会话轮数下界）。 */
-  readonly turns: number;
-  /** tool 消息字符数 / 全部消息字符数。 */
-  readonly toolResultShare: number;
-  /** 重复（工具+目标）调用数 / 总调用数。 */
-  readonly repetitionRate: number;
-  /** 组合规则（参考实现）是否建议触发——shadow，不改变实际决策。 */
-  readonly combinedWouldTrigger: boolean;
-}
+export type { CompactionTriggerSignalsResult } from "./compactionTriggerSignals/compactionTriggerSignalsResult.ts";

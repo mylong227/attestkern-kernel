@@ -1,19 +1,9 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
-import { AgUiEventMapper } from './aguiEventMapper.ts';
-import type { AgUiEvent } from './aguiProtocol.ts';
 import { CancellationClassifier } from '../../kernel/protocolsSupport.ts';
-
-/** 事件流构造参数。 */
-export interface AgUiEventStreamOptions {
-  /** 会话线程 id。 */
-  readonly threadId: string;
-  /** 本次 run id。 */
-  readonly runId: string;
-  /** run 开始/恢复时的历史消息（非空才发 MESSAGES_SNAPSHOT）。 */
-  readonly messages?: readonly unknown[] | undefined;
-  /** 前端传入的初始状态（非空才在 run 开始时发 STATE_SNAPSHOT）。 */
-  readonly initialState?: Readonly<Record<string, unknown>> | undefined;
-}
+import { AgUiEventMapper } from './aguiEventMapper.ts';
+import type { AgUiEventStreamOptions } from "./aguiEventStream/agUiEventStreamOptions.ts";
+import type { AgUiEvent } from './aguiProtocol.ts';
+export type { AgUiEventStreamOptions } from "./aguiEventStream/agUiEventStreamOptions.ts";
 
 /**
  * 把 OmniHarness 会话事件流包装为**完整 AG-UI 事件流**（RUN_STARTED → … → RUN_FINISHED / RUN_ERROR）。

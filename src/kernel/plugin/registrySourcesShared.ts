@@ -1,10 +1,10 @@
-import { ErrorMessage } from '../util/errorMessage.ts';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { get } from 'node:https';
+import { existsSync,readFileSync,readdirSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
-import { type PluginDescriptor, type PluginManifest } from './manifest.ts';
-import { endpointDefaults } from '../util/endpointDefaults.ts';
+import { get } from 'node:https';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
+import { endpointDefaults } from '../util/endpointDefaults.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
+import { type PluginManifest } from './manifest.ts';
 
 /**
  * RegistrySourcesShared —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -101,31 +101,9 @@ export class RegistrySourcesShared {
     return ErrorMessage.of(error);
   }
 }
-
-/**
- * @beta
- * 拉取远程 JSON 的函数签名（可注入，便于离线测试）。
- */
-export type RemoteFetcher = (url: string) => Promise<unknown>;
-
-/**
- * @beta
- * 拉取远程字节的函数签名（可注入，便于离线测试）。
- */
-export type RemoteDownloader = (url: string) => Promise<Buffer>;
-
-/**
- * @beta
- * registry 源：提供插件发现能力。
- */
-export interface RegistrySource {
-  /** 源类型。 */
-  readonly kind: 'local' | 'bundled' | 'remote';
-  /** 按查询过滤（空查询=全量）。 */
-  search(query?: string): Promise<PluginDescriptor[]>;
-  /** 按唯一名取（不存在返回 undefined）。 */
-  get(name: string): Promise<PluginDescriptor | undefined>;
-}
+export type { RegistrySource } from "./registrySourcesShared/registrySource.ts";
+export type { RemoteDownloader } from "./registrySourcesShared/remoteDownloader.ts";
+export type { RemoteFetcher } from "./registrySourcesShared/remoteFetcher.ts";
 
 /** 默认远程 registry 索引地址（占位，不可达时优雅降级为空）。
  * @beta

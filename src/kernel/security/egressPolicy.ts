@@ -9,24 +9,15 @@
  * - `OMNI_EGRESS_ALLOW_HOSTS=a.com,.b.com`：非空时只允许精确/后缀命中；
  * - `OMNI_EGRESS_ALLOW_PORTS=80,443`：非空时只允许这些端口。
  */
-import { SsrfGuard, type SsrfOptions } from './ssrfGuard.ts';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
+import type { EgressVerdict } from "./egressPolicy/egressVerdict.ts";
+import { SsrfGuard,type SsrfOptions } from './ssrfGuard.ts';
+export type { EgressPolicyOptions } from "./egressPolicy/egressPolicyOptions.ts";
+export type { EgressVerdict } from "./egressPolicy/egressVerdict.ts";
 
-/** 出站判定。 */
-export type EgressVerdict =
-  { readonly blocked: false } | { readonly blocked: true; readonly reason: string };
-
-/** 出站策略选项。 */
-export interface EgressPolicyOptions {
-  /** 覆盖环境（测试）。 */
-  readonly env?: Record<string, string | undefined> | undefined;
-  /** 覆盖 SSRF 选项（测试）。 */
-  readonly ssrf?: SsrfOptions | undefined;
-  /** DNS 解析注入（测试）。 */
-  readonly lookup?: ((host: string) => Promise<readonly string[]>) | undefined;
-}
+import type { EgressPolicyOptions } from "./egressPolicy/egressPolicyOptions.ts";
 
 /**
  * 出站策略（纯同步判定，无 IO）。

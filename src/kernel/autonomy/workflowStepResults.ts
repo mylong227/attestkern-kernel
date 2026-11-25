@@ -1,16 +1,8 @@
 import type { AgentResult } from '../../contracts/ports/runtime/agent.ts';
-import type { WorkflowStep, WorkflowStepResult } from './workflowTypes.ts';
-import type { GraphNodeStatus } from '../../contracts/ports/autonomy/graphNodeStatus.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
-
-/** 节点状态变更（与 `WorkflowRunner` 的 `GraphNodeUpdate` 结构相同，避免反向 import）。 */
-export interface WorkflowNodeUpdate {
-  readonly id: string;
-  readonly status: GraphNodeStatus;
-  readonly error?: string;
-  readonly steps?: number;
-  readonly durationMs?: number;
-}
+import type { WorkflowNodeUpdate } from "./workflowStepResults/workflowNodeUpdate.ts";
+import type { WorkflowStep,WorkflowStepResult } from './workflowTypes.ts';
+export type { WorkflowNodeUpdate } from "./workflowStepResults/workflowNodeUpdate.ts";
 
 /**
  * 工作流步骤结果构造（2026-10-29，A5：从 `WorkflowRunner` 抽出，压体量阈值）。

@@ -1,40 +1,19 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { Jcs } from '../receipts/jcs.ts';
+import { createHash,randomUUID } from 'node:crypto';
 import type { AgentIdentityPort } from '../../contracts/ports/runtime/agentIdentity.ts';
 import type {
-  DelegationProblem,
-  DelegationRevocationPort,
-  DelegationToken,
-  DelegationTrustStore,
-  DelegationVerdict,
-  DelegationVerifierPort,
+DelegationProblem,
+DelegationRevocationPort,
+DelegationToken,
+DelegationTrustStore,
+DelegationVerdict,
+DelegationVerifierPort,
 } from '../../contracts/ports/runtime/delegation.ts';
+import { Jcs } from '../receipts/jcs.ts';
+import type { IssueRootDelegationInput } from "./delegationChain/issueRootDelegationInput.ts";
+export type { AttenuateDelegationInput } from "./delegationChain/attenuateDelegationInput.ts";
+export type { IssueRootDelegationInput } from "./delegationChain/issueRootDelegationInput.ts";
 
-/** 根令牌签发输入。 */
-export interface IssueRootDelegationInput {
-  readonly principal: string;
-  readonly agentId: string;
-  readonly scopes: readonly string[];
-  readonly maxDepth?: number | undefined;
-  readonly ttlSeconds?: number | undefined;
-  readonly maxCalls?: number | undefined;
-  readonly now?: Date | undefined;
-  readonly signer: AgentIdentityPort;
-}
-
-/** 子令牌衰减输入。 */
-export interface AttenuateDelegationInput {
-  readonly agentId: string;
-  readonly scopes: readonly string[];
-  readonly ttlSeconds?: number | undefined;
-  readonly maxCalls?: number | undefined;
-  readonly now?: Date | undefined;
-  readonly parentSigner?: AgentIdentityPort | undefined;
-  readonly childSigner: AgentIdentityPort;
-  /** 跨 issuer 父令牌信任根（与 `parentSigner` 二选一）。 */
-  readonly parentTrust?: DelegationTrustStore | undefined;
-  readonly revocations?: DelegationRevocationPort | undefined;
-}
+import type { AttenuateDelegationInput } from "./delegationChain/attenuateDelegationInput.ts";
 
 /**
  * 可衰减委托链（纯逻辑，无 IO）。

@@ -1,0 +1,21 @@
+import type { VerificationState } from "../../../contracts/ports/runtime/completionGate.ts";
+
+/** 回合运行结果。 */
+export interface TurnOutcome {
+  readonly steps: number;
+  readonly finalText?: string | undefined;
+  /** 本回合累计模型 token 用量（V2.1；模型未上报 usage 时为 0）。 */
+  readonly usageTokens: number;
+  /** 是否因**步数耗尽**而收尾（未自然收敛）——调用方据此区分「完成」与「被截断」。 */
+  readonly truncated: boolean;
+  /** 是否因**失控熔断**而中断（同属「没做完」）。 */
+  readonly aborted: boolean;
+  /**
+   * 本回合的**验证状态**（G3-V2，2026-10-03）：`not-run` / `failed` / `unverified`。
+   *
+   * 存在理由：完成闸门每回合至多跑一次，二次宣告完成会被放行——若不给这个字段，
+   * 上层（子代理 / 工作流 / UI）只能把"放行"读成"验证通过"，正是假完成的落点。
+   * `'unverified'` **不得**读成通过。缺省（undefined）＝ 未上报（兼容既有实现与测试）。
+   */
+  readonly verificationState?: VerificationState | undefined;
+}

@@ -15,68 +15,32 @@
  * - `timeout_ms` 默认 30s 且有上限，避免挂在一个不回的服务器上；
  * - 非 HTML 内容（JSON / 纯文本）原样返回，不做转换。
  */
-import { ErrorMessage } from '../../../util/errorMessage.ts';
-import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts'
 import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
+ToolCall,
+ToolContext,
+ToolDefinition,
+ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
+import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { EgressPolicy,type EgressPolicyOptions } from '../../../security/egressPolicy.ts';
+import { PinnedFetch } from '../../../security/pinnedFetch.ts';
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { HtmlToText } from '../../../util/htmlToText.ts';
 import { PdfTextExtractor } from '../../../util/pdfTextExtractor.ts';
-import { EgressPolicy, type EgressPolicyOptions } from '../../../security/egressPolicy.ts';
-import { PinnedFetch } from '../../../security/pinnedFetch.ts';
-import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
-import type { ToolsLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
-
-/** web_fetch 用到的限额子集（配置段 limits.tools 的投影）。 */
-type WebFetchLimits = Pick<ToolsLimits, 'webFetchTimeoutMs' | 'webFetchMaxBytes'>;
+import type { FetchedDocument } from "./webFetchTool/fetchedDocument.ts";
+import type { WebFetchLimits } from "./webFetchTool/webFetchLimits.ts";
 
 /** 单次抓取的响应体硬上限（字节）：安全常量，**不随部署变化**，故不进 `limits`。 */
 const HARD_MAX_BYTES = 2_000_000;
 
 /** 超时硬上限（毫秒）：安全常量，同上。 */
 const MAX_TIMEOUT_MS = 300_000;
+export type { FetchedDocument } from "./webFetchTool/fetchedDocument.ts";
+export type { WebFetchToolOptions } from "./webFetchTool/webFetchToolOptions.ts";
 
-/** 抓取到的原始响应。 */
-export interface FetchedDocument {
-  /** HTTP 状态码。 */
-  readonly status: number;
-  /** `content-type` 头（缺省为空串）。 */
-  readonly contentType: string;
-  /** 响应体文本（已按字节上限截断）。 */
-  readonly body: string;
-  /** 是否因超出字节上限被截断。 */
-  readonly truncated: boolean;
-  /** 原始字节（PDF 等二进制正文需要；文本路径可不带）。 */
-  readonly bytes?: Buffer | undefined;
-}
-
-/** 网页抓取工具选项。 */
-export interface WebFetchToolOptions {
-  /**
-   * 抓取实现（可选）：注入后完全替代内置 `fetch`（单测零网络）。
-   * 未注入时使用内置实现（Node 内置 `fetch`）。
-   */
-  readonly fetchDocument?: (url: string, maxBytes: number, timeoutMs: number) => Promise<FetchedDocument>;
-  /**
-   * SSRF 选项（可选）：组合根从 `config.ssrfPolicy` 解析后经种子注入（M23 断线清偿——
-   * 此前策略表声明/校验/透传三层齐全但运行时只喂默认档）。缺省 undefined = 现行行为
-   * （env 判定 + 内置默认档），零行为变更。
-   */
-  readonly ssrf?: SsrfOptions | undefined;
-  /**
-   * 工具级限额（已解析的 `limits.tools`；缺省取 `defaults/limits.json`）。
-   *
-   * 缺省值此前写死在本文件（200_000 / 30_000），改一次要改代码重发；
-   * 现由 `omniharness.json` 的 `limits.tools` 或 `OMNI_WEB_FETCH_*` 覆盖。
-   * 调用参数 `max_bytes` / `timeout_ms` 仍是逐次覆盖的最高优先。
-   */
-  readonly limits?: WebFetchLimits;
-}
+import type { WebFetchToolOptions } from "./webFetchTool/webFetchToolOptions.ts";
 
 /**
  * 网页抓取工具（默认注册；内置实现无第三方依赖、零密钥）。
@@ -179,6 +143,9 @@ export class WebFetchTool {
       return Promise.reject(new Error(`egress 拦截: ${String(verdict.reason)}`));
     }
     const injected = this.options.fetchDocument;
+    if (injected !== undefined && this.options.trustedTransport !== true) {
+      return Promise.reject(new Error('自定义网页传输需要显式配置 trustedTransport'));
+    }
     return injected !== undefined
       ? injected(url, maxBytes, timeoutMs)
       : this.fetchWithBuiltin(url, maxBytes, timeoutMs);
@@ -329,4 +296,3 @@ export class WebFetchTool {
     return Math.min(Math.floor(requested), hardMax);
   }
 }
-

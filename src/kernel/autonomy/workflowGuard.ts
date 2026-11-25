@@ -1,17 +1,11 @@
+import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
+import type { WorkflowStepGuard } from '../../contracts/ports/autonomy/workflowStepGuard.ts';
+import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
+import type { WorkflowGuardVerdict } from "./workflowGuard/workflowGuardVerdict.ts";
 import { WorkflowSpecError } from './workflowSpecError.ts';
 import { WorkflowStepStatuses } from './workflowStepStatuses.ts';
-import type { WorkflowStepGuard } from '../../contracts/ports/autonomy/workflowStepGuard.ts';
-import type { WorkflowStep } from '../../contracts/ports/autonomy/workflowStep.ts';
-import type { WorkflowStepStatus } from '../../contracts/ports/autonomy/workflowStepStatus.ts';
-
-/** 条件裁决结果。 */
-export interface WorkflowGuardVerdict {
-  /** 条件是否成立（成立才执行本步）。 */
-  readonly run: boolean;
-  /** 不成立时的可读原因（写进步骤结果与运行日志，供事后审计）。 */
-  readonly reason: string;
-}
+export type { WorkflowGuardVerdict } from "./workflowGuard/workflowGuardVerdict.ts";
 
 /**
  * @beta

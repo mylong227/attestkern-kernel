@@ -1,52 +1,39 @@
 import type {
-  ModelMessage,
-  ModelOutput,
-  ModelPort,
-  ModelRequest,
-  ModelToolCallRef,
-  ModelToolSpec,
-  ModelUsage,
-  StreamCallbacks,
+ModelMessage,
+ModelOutput,
+ModelPort,
+ModelRequest,
+ModelToolCallRef,
+ModelToolSpec,
+ModelUsage,
+StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
-import { PromptCacheUsageReader } from './promptCacheUsageReader.ts';
-import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
-import { ModelHttpErrors } from './modelHttpErrors.ts';
-import { ModelResponseShape } from './modelResponseShape.ts';
-import { sseParser } from './sseParser.ts';
-import { SseFrames } from './sseFrames.ts';
-import { StreamCompleteness } from './streamCompleteness.ts';
-import { RequestStallGuard } from './requestStallGuard.ts';
-import {
-  DEFAULT_REQUEST_TIMEOUT_MS,
-  REQUEST_TIMEOUT_ENV_KEY,
-  ModelRequestGuard,
-} from './modelRequestGuard.ts';
-import { ToolRoundSanitizer } from '../../util/toolRoundSanitizer.ts';
-import { ModelResponseFormats } from './modelResponseFormats.ts';
-import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
-import { ToolArgumentParser } from './toolArgumentParser.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
+import { ToolRoundSanitizer } from '../../util/toolRoundSanitizer.ts';
+import { ModelHttpErrors } from './modelHttpErrors.ts';
+import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
+import {
+DEFAULT_REQUEST_TIMEOUT_MS,
+ModelRequestGuard,
+REQUEST_TIMEOUT_ENV_KEY,
+} from './modelRequestGuard.ts';
+import { ModelResponseFormats } from './modelResponseFormats.ts';
+import { ModelResponseShape } from './modelResponseShape.ts';
+import type { OpenAiCompatibleConfig } from "./openAiCompatibleModel/openAiCompatibleConfig.ts";
+import type { StreamState } from "./openAiCompatibleModel/streamState.ts";
+import { PromptCacheUsageReader } from './promptCacheUsageReader.ts';
+import { RequestStallGuard } from './requestStallGuard.ts';
+import { SseFrames } from './sseFrames.ts';
+import { sseParser } from './sseParser.ts';
+import { StreamCompleteness } from './streamCompleteness.ts';
+import { ToolArgumentParser } from './toolArgumentParser.ts';
+import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 
 // 空闲超时的库级默认与覆盖环境变量**单一来源**在 `modelRequestGuard`（四个适配器共用）：
 // 这里只做再导出，保持既有公开 API 不变（测试与下游按此名引用）。
-export { DEFAULT_REQUEST_TIMEOUT_MS, REQUEST_TIMEOUT_ENV_KEY };
-
-/** OpenAI 兼容模型适配器配置。 */
-export interface OpenAiCompatibleConfig {
-  /** 兼容端点根地址（适配器在其后追加 /chat/completions）。 */
-  readonly baseUrl: string;
-  /** Bearer 鉴权用的 API 密钥。 */
-  readonly apiKey: string;
-  /** 模型标识（同时作为端口契约的适配器名）。 */
-  readonly model: string;
-  /**
-   * 单次请求的**空闲**超时（毫秒，可选）：连续静默超过该值即中止并抛可重试错误。
-   * 优先级 本字段 > 环境变量 `OMNI_MODEL_REQUEST_TIMEOUT_MS` > `DEFAULT_REQUEST_TIMEOUT_MS`；
-   * `<=0` 关闭空闲超时（仅保留调用方 `ModelRequest.signal` 的取消能力）。
-   */
-  readonly requestTimeoutMs?: number | undefined;
-}
+export type { OpenAiCompatibleConfig } from "./openAiCompatibleModel/openAiCompatibleConfig.ts";
+export { DEFAULT_REQUEST_TIMEOUT_MS,REQUEST_TIMEOUT_ENV_KEY };
 
 /** OpenAI 兼容 chat/completions 客户端（DeepSeek/OpenAI/任意兼容端点）。 */
 export class OpenAiCompatibleModel implements ModelPort {
@@ -644,71 +631,12 @@ export class OpenAiCompatibleModel implements ModelPort {
   }
 }
 
-/** 流式累积状态：文本块 + 推理块 + 工具调用块（按槽位分桶）+ 末块 usage。 */
-interface StreamState {
-  chunks: string[];
-  reasoningChunks: string[];
-  toolBlocks: (ToolStreamBlock | undefined)[];
-  usage: ModelUsage | undefined;
-  finishReason: string | undefined;
-  /** 是否收到过 `[DONE]` 终止标记（EOF 完整性判定用）。 */
-  sawDone: boolean;
-}
+import type { ToolStreamBlock } from "./openAiCompatibleModel/toolStreamBlock.ts";
 
-/** 流式累积中的一个工具调用槽位（`partial` 为尚未解析的参数 JSON 片段）。 */
-interface ToolStreamBlock {
-  id?: string | undefined;
-  name?: string | undefined;
-  partial: string;
-}
+import type { ChatCompletionChunk } from "./openAiCompatibleModel/chatCompletionChunk.ts";
 
-/** 流式块类型。 */
-interface ChatCompletionChunk {
-  readonly choices: readonly {
-    readonly finish_reason?: string | null;
-    readonly delta?: {
-      content?: string | null;
-      reasoning_content?: string | null;
-      tool_calls?: readonly WireStreamToolCall[];
-    };
-  }[];
-}
+import type { WireStreamToolCall } from "./openAiCompatibleModel/wireStreamToolCall.ts";
 
-/** 流式工具调用增量（index/id/name/arguments 均可缺失；槽位判定见 `toolSlotOf`）。 */
-interface WireStreamToolCall {
-  readonly index?: number | undefined;
-  readonly id?: string | undefined;
-  readonly function?: { readonly name?: string; readonly arguments?: string };
-}
+import type { ChatCompletionResponse } from "./openAiCompatibleModel/chatCompletionResponse.ts";
 
-/** wire 层响应类型。 */
-interface ChatCompletionResponse {
-  readonly choices: readonly {
-    readonly finish_reason?: string | null;
-    readonly message: {
-      readonly role: string;
-      readonly content?: string | null;
-      readonly reasoning_content?: string;
-      readonly tool_calls?: readonly WireToolCall[];
-    };
-  }[];
-  /** token 用量（#S29）。 */
-  readonly usage?: {
-    readonly prompt_tokens: number;
-    readonly completion_tokens: number;
-    readonly total_tokens: number;
-    /** OpenAI 系缓存明细（命中量在 cached_tokens）。 */
-    readonly prompt_tokens_details?: { readonly cached_tokens?: number };
-    /** DeepSeek 系缓存命中量（与 OpenAI 明细二选一，视端点而定）。 */
-    readonly prompt_cache_hit_tokens?: number;
-  };
-}
-
-/** wire 层工具调用类型。 */
-interface WireToolCall {
-  readonly id: string;
-  readonly function: {
-    readonly name: string;
-    readonly arguments: string;
-  };
-}
+import type { WireToolCall } from "./openAiCompatibleModel/wireToolCall.ts";

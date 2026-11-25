@@ -6,17 +6,13 @@
  * `resolve`（校验与运行时解析**同源**：配置层说合法、运行时必须同样合法）。
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync,readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { FileConfig } from './configFile.ts';
 import type { CalibratedAutonomyConfig } from '../../contracts/ports/config/calibratedAutonomyConfig.ts';
-import { ConfigSectionGuard, type SectionSpec } from './configSectionGuard.ts';
-
-/** 出厂缺省（defaults/kernel/calibratedAutonomy.json 的形状）。 */
-interface FactoryDefaults {
-  readonly alpha: Readonly<Record<string, number>>;
-  readonly minCalibration: number;
-}
+import type { FactoryDefaults } from "./calibratedAutonomyConfigValidator/factoryDefaults.ts";
+import type { ResolvedCalibratedAutonomy } from "./calibratedAutonomyConfigValidator/resolvedCalibratedAutonomy.ts";
+import type { FileConfig } from './configFile.ts';
+import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY = (() => {
@@ -80,10 +76,4 @@ export class CalibratedAutonomyConfigValidator {
     };
   }
 }
-
-/** 解析结论（组装直用形状）。 */
-export interface ResolvedCalibratedAutonomy {
-  readonly enabled: boolean;
-  readonly alpha: Readonly<Record<'READ_ONLY' | 'STATE_MUTATING' | 'PRIVILEGED_ACTUATE', number>>;
-  readonly minCalibration: number;
-}
+export type { ResolvedCalibratedAutonomy } from "./calibratedAutonomyConfigValidator/resolvedCalibratedAutonomy.ts";

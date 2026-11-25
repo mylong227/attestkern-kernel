@@ -1,13 +1,12 @@
 import http from 'node:http';
-import { Id, ServerAuthGuard, runtimeLimits, SafePort } from '../../kernel/protocolsSupport.ts';
+import { Id,KernelEnv,runtimeLimits,SafePort,ServerAuthGuard } from '../../kernel/protocolsSupport.ts';
 import { AgUiEventStream } from './aguiEventStream.ts';
 import type {
-  AgUiAgentRunner,
-  AgUiEvent,
-  AgUiHttpServerOptions,
-  AgUiRunInput,
+AgUiAgentRunner,
+AgUiEvent,
+AgUiHttpServerOptions,
+AgUiRunInput,
 } from './aguiProtocol.ts';
-import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 
 /** 默认请求体上限（1 MiB）。 */
 const DEFAULT_MAX_BODY_BYTES = 1_048_576;
@@ -48,6 +47,7 @@ const HEALTH_PATH = '/agui/health';
  * 令牌取 `options.token`，缺省回落 `OMNI_SERVE_TOKEN` 环境变量（与主 serve 共用一把钥匙）。
  */
 export class AgUiHttpServer {
+  private readonly authorize: AgUiHttpServerOptions['authorize'];
   /** 运行器。 */
   private readonly run: AgUiAgentRunner;
   /** 监听地址。 */
@@ -65,6 +65,7 @@ export class AgUiHttpServer {
    * @param options 运行器与可选监听/体积/令牌配置。
    */
   public constructor(options: AgUiHttpServerOptions) {
+    this.authorize = options.authorize;
     this.run = options.run;
     this.host = options.host ?? '127.0.0.1';
     this.maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
@@ -80,6 +81,9 @@ export class AgUiHttpServer {
    * @throws 非回环绑定且未配令牌时拒绝启动（fail-closed）；端口占用等 listen 错误原样上抛。
    */
   public async listen(port: number): Promise<number> {
+    if (!ServerAuthGuard.isLoopback(this.host) && this.authorize === undefined) {
+      throw new Error('非回环 AG-UI 服务需要配置 authorize');
+    }
     ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
     // 端口 0：先取 Fetch 可连接的临时端口（避免落到 6000 等坏端口）。
     const safePort = port === 0 ? await SafePort.acquire(this.host) : port;
@@ -168,6 +172,13 @@ export class AgUiHttpServer {
     } catch (error) {
       res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
       res.end(`invalid body: ${error instanceof Error ? error.message : String(error)}`);
+      return;
+    }
+    if (this.authorize !== undefined && (await this.authorize(req, {
+      protocol: 'agui', operation: 'run', sessionId: input.threadId, input,
+    })) !== true) {
+      res.writeHead(403);
+      res.end('forbidden');
       return;
     }
     await this.streamRun(input, req, res);

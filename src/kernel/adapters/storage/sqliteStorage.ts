@@ -1,8 +1,11 @@
-import type { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
-import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import type { DatabaseSync } from 'node:sqlite';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
+import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
+import { AsyncFileLock } from '../../util/concurrency/asyncFileLock.ts';
+import { AsyncOperationQueue } from '../../util/concurrency/asyncOperationQueue.ts';
 import { log } from '../../util/logger.ts';
+import { SessionEventValidator } from '../../util/sessionEventValidator.ts';
 
 /**
  * SQLite 存储适配器（node:sqlite）：events 表按会话分桶。
@@ -15,6 +18,12 @@ import { log } from '../../util/logger.ts';
  * 这些差异是后端布局差异，不是能力承诺；需要附件外置/归档请用 `jsonl`。
  */
 export class SqliteStorage implements StoragePort {
+  private readonly operations = new AsyncOperationQueue();
+
+  public withSessionLock<T>(_sessionId: string, operation: () => Promise<T>): Promise<T> {
+    if (this.location === ':memory:') return this.operations.run(operation);
+    return AsyncFileLock.run(this.location, async () => operation());
+  }
   /** 适配器标识：用于端口注册与诊断日志归组（固定值 'sqlite'）。 */
   public readonly name = 'sqlite';
   public readonly atomicAppend = true;
@@ -51,6 +60,10 @@ export class SqliteStorage implements StoragePort {
    * @returns 无返回值。
    */
   public async save(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
+    return this.withSessionLock(sessionId, () => this.saveCommitted(sessionId, events));
+  }
+
+  private async saveCommitted(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
     const del = this.db.prepare('DELETE FROM events WHERE session_id = ?');
     const insert = this.db.prepare('INSERT INTO events (session_id, seq, data) VALUES (?, ?, ?)');
     this.db.exec('BEGIN');
@@ -81,6 +94,10 @@ export class SqliteStorage implements StoragePort {
    * @returns 按 seq 升序解析出的事件列表（坏行跳过）。
    */
   public async load(sessionId: string): Promise<readonly SessionEvent[]> {
+    return this.withSessionLock(sessionId, () => this.loadCommitted(sessionId));
+  }
+
+  private async loadCommitted(sessionId: string): Promise<readonly SessionEvent[]> {
     const rows = this.db
       .prepare('SELECT seq, data FROM events WHERE session_id = ? ORDER BY seq')
       .all(sessionId) as { seq: number; data: string }[];
@@ -88,7 +105,9 @@ export class SqliteStorage implements StoragePort {
     let bad = 0;
     for (const row of rows) {
       try {
-        events.push(JSON.parse(row.data) as SessionEvent);
+        const event: unknown = JSON.parse(row.data);
+        if (!SessionEventValidator.isEvent(event)) throw new Error('无效的会话事件');
+        events.push(event);
       } catch (error) {
         bad += 1;
         log.warn('storage.sqlite.bad_row', {
@@ -96,11 +115,13 @@ export class SqliteStorage implements StoragePort {
           seq: row.seq,
           error: String(error),
         });
+        throw new Error('SQLite 会话存档包含损坏事件', { cause: error });
       }
     }
     if (bad > 0 && events.length === 0) {
       log.warn('storage.sqlite.all_rows_corrupt', { sessionId, rows: bad });
     }
+    SessionEventValidator.assertSequence(events);
     return events;
   }
 
@@ -119,6 +140,12 @@ export class SqliteStorage implements StoragePort {
     sessionId: string,
     events: readonly SessionEvent[],
     fromCount: number,
+  ): Promise<void> {
+    return this.withSessionLock(sessionId, () => this.appendCommitted(sessionId, events, fromCount));
+  }
+
+  private async appendCommitted(
+    sessionId: string, events: readonly SessionEvent[], fromCount: number,
   ): Promise<void> {
     // Hold the write reservation while checking and inserting the expected prefix.
     const insert = this.db.prepare(

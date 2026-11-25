@@ -9,56 +9,23 @@
  * 事实先索进会话检索后端，再按 M60 预算（maxSnippets/maxTokens）供给，断言答案文本可及。
  * 拉取式口径（`score`）不动；注入口径衡量「预算内供给的召回质量」。
  */
-import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import type { QueryRewriterPort } from '../../contracts/ports/context/queryRewriterPort.ts';
 import type { RerankPort } from '../../contracts/ports/context/rerankPort.ts';
+import type { RetrievalPort } from '../../contracts/ports/retrieval.ts';
 import { RetrievalContextSupply } from '../context/retrievalContextSupply.ts';
 import { eventFactory } from '../core/eventFactory.ts';
+export type { LongMemEvalCase } from "./longMemEval/longMemEvalCase.ts";
+export type { LongMemEvalCaseResult } from "./longMemEval/longMemEvalCaseResult.ts";
+export type { LongMemEvalFact } from "./longMemEval/longMemEvalFact.ts";
+export type { LongMemEvalInjectionReport } from "./longMemEval/longMemEvalInjectionReport.ts";
+export type { LongMemEvalReport } from "./longMemEval/longMemEvalReport.ts";
 
-export interface LongMemEvalFact {
-  /** 事实文本。 */
-  readonly text: string;
-  /** 信任标注（可选）。 */
-  readonly trust?: 'trusted' | 'untrusted' | undefined;
-}
+import type { LongMemEvalCase } from "./longMemEval/longMemEvalCase.ts";
 
-/** 一条评测用例。 */
-export interface LongMemEvalCase {
-  /** 用例 id。 */
-  readonly id: string;
-  /** 问题/查询。 */
-  readonly question: string;
-  /** 期望答案（用于命中判定，不做语义等价）。 */
-  readonly answer: string;
-  /** 事实池。 */
-  readonly facts: readonly LongMemEvalFact[];
-}
+import type { LongMemEvalCaseResult } from "./longMemEval/longMemEvalCaseResult.ts";
 
-/** 单 case 结果。 */
-export interface LongMemEvalCaseResult {
-  /** 用例 id。 */
-  readonly id: string;
-  /** 是否 top-k 命中答案。 */
-  readonly hit: boolean;
-  /** 首次命中的 rank（1-based；未命中为 null）。 */
-  readonly rank: number | null;
-  /** 实际召回的文本。 */
-  readonly retrieved: readonly string[];
-}
-
-/** 汇总结果。 */
-export interface LongMemEvalReport {
-  /** 用例数。 */
-  readonly cases: number;
-  /** 命中数。 */
-  readonly hits: number;
-  /** recall@k。 */
-  readonly recallAtK: number;
-  /** 平均倒数排名（未命中按 0）。 */
-  readonly mrr: number;
-  /** 逐 case 明细。 */
-  readonly results: readonly LongMemEvalCaseResult[];
-}
+import type { LongMemEvalInjectionReport } from "./longMemEval/longMemEvalInjectionReport.ts";
+import type { LongMemEvalReport } from "./longMemEval/longMemEvalReport.ts";
 
 /** LongMemEval 代理评分器。 */
 export class LongMemEval {
@@ -190,10 +157,4 @@ export class LongMemEval {
       budget: { maxSnippets, maxTokens },
     };
   }
-}
-
-/** 注入模式汇总（M62）：拉取式报告 + 预算档位（供预算 vs recall@k 曲线）。 */
-export interface LongMemEvalInjectionReport extends LongMemEvalReport {
-  /** 本轮供给预算档位。 */
-  readonly budget: { readonly maxSnippets: number; readonly maxTokens: number };
 }

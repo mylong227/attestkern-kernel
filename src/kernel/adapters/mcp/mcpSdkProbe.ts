@@ -10,10 +10,11 @@
  * 逐条实载：server 根（`McpServer`）、server `/stdio`（stdio 部署）、client 根（`Client` +
  * `InMemoryTransport` + 传输类）、client `/stdio`（stdio 连接器）。任一缺失即回退并报原因。
  */
-import { ErrorMessage } from '../../util/errorMessage.ts';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync,readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname,join } from 'node:path';
+import { ErrorMessage } from '../../util/errorMessage.ts';
+import type { McpSdkModuleResult } from "./mcpSdkProbe/mcpSdkModuleResult.ts";
 
 /** 服务端包（McpServer / StdioServerTransport）。 */
 const SERVER_PACKAGE = '@modelcontextprotocol/server';
@@ -27,40 +28,12 @@ const REQUIRED = [
   CLIENT_PACKAGE,
   `${CLIENT_PACKAGE}/stdio`,
 ] as const;
+export type { McpSdkModuleResult } from "./mcpSdkProbe/mcpSdkModuleResult.ts";
+export type { McpSdkProbeResult } from "./mcpSdkProbe/mcpSdkProbeResult.ts";
 
-/** 单条模块装载结果。 */
-export interface McpSdkModuleResult {
-  /** 包名或子路径（如 `@modelcontextprotocol/server/stdio`）。 */
-  readonly specifier: string;
-  /** 是否实载成功。 */
-  readonly ok: boolean;
-  /** 失败原因；成功时 undefined。 */
-  readonly reason?: string | undefined;
-}
+import type { McpSdkProbeResult } from "./mcpSdkProbe/mcpSdkProbeResult.ts";
 
-/** SDK 可用性探测结果。 */
-export interface McpSdkProbeResult {
-  /** 是否可用（全部必需模块可实载）。 */
-  readonly available: boolean;
-  /** 解析到的服务端包版本；不可用（未安装）时 undefined。 */
-  readonly version?: string | undefined;
-  /** SDK 的 `LATEST_PROTOCOL_VERSION`（实际对外服务的协议版本；读不到时 undefined）。 */
-  readonly protocolVersion?: string | undefined;
-  /** SDK 声明支持的全部协议版本（读不到时 undefined）。 */
-  readonly supportedProtocolVersions?: readonly string[] | undefined;
-  /** SDK 是否原生支持 2026-07-28（`mcp serve` 据此决定是否走 SDK 路径）。 */
-  readonly supports20260728?: boolean | undefined;
-  /** 不可用原因（人类可读短句）；可用时为 undefined。 */
-  readonly reason?: string | undefined;
-  /** 逐模块装载明细（可用时也给出，便于日志核对版本形态）。 */
-  readonly modules: readonly McpSdkModuleResult[];
-}
-
-/** 协议版本探测结果。 */
-interface ProtocolProbe {
-  readonly current?: string | undefined;
-  readonly supported?: readonly string[] | undefined;
-}
+import type { ProtocolProbe } from "./mcpSdkProbe/protocolProbe.ts";
 
 /**
  * 官方 MCP SDK 可用性探测器（静态方法族，无实例状态）。
