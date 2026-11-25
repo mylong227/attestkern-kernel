@@ -75,7 +75,7 @@ export interface CapFlowAssessInput {
  * 实现纪律（见 kernel/security/capflowPolicy.ts / capabilityLedger.ts）：
  * - 评估必须**纯同步只读**（在一切 await 门禁之前）；
  * - observe 只增不减（能力跨回合累积——会话事实源）；
- * - 实现不得抛错（assess 内部 fail-soft：策略实现异常按放行 + 告警处理，诊断不崩执行）。
+ * - 策略裁决抛错时执行器拒绝该次调用并记录原因。
  */
 export interface CapFlowPort {
   /** 执行前评估。 */

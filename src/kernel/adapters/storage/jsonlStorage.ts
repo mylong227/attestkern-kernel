@@ -1,5 +1,8 @@
 import { mkdir, open, readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
+import type { Stats } from 'node:fs';
+import { AsyncFileLock } from '../../util/concurrency/asyncFileLock.ts';
+import { Shape } from '../../util/shapeGuard.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import type { StoragePort } from '../../../contracts/ports/memory/storage.ts';
 import { AtomicFileWriter } from '../../util/concurrency/atomicFileWriter.ts';
@@ -15,19 +18,14 @@ import { SessionAttachmentSpiller } from './sessionAttachmentSpiller.ts';
 export class JsonlStorage implements StoragePort {
   /** 存储适配器名称（标识此 JSONL 文件存储实现）。 */
   public readonly name = 'jsonl';
+  public readonly atomicAppend = true;
   /** 存储目录位置（每个会话一个 `.jsonl` 文件）。 */
   public readonly location: string;
 
   /** 大附件外置器：落盘副本只留 path，读回时由 ContextAssembler 水合。 */
   private readonly spiller: SessionAttachmentSpiller;
 
-  /**
-   * 本实例**上次成功写入**的字节数与条数（追加通道的 O(1) 前缀校验基准）。
-   *
-   * 为什么用字节数而不是"读全文数行"：读全文是 O(N)，而本项的全部意义就是消除 O(N) 写放大——
-   * 若校验也 O(N)，收益立刻打回原形。字节数比对能同时抓住三类情形：别人写过、被截断、归档挪走。
-   */
-  private readonly written = new Map<string, { count: number; bytes: number }>();
+  private readonly written = new Map<string, { count: number; version: string; tailId: string | undefined }>();
 
   public constructor(
     /** 存储根目录（自动创建；每个会话写一个 `<sessionId>.jsonl`）。 */
@@ -52,20 +50,12 @@ export class JsonlStorage implements StoragePort {
    * @returns 无返回值。
    */
   public async save(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
-    const file = this.fileOf(sessionId);
-    await mkdir(this.directory, { recursive: true });
-    // 归档冷存储：主目录没有文件但 `archive/` 有 ⇒ 先挪回来，避免把历史劈成两半（新文件只有新事件）。
-    SessionArchiveLayout.ensureMain(this.directory, sessionId);
-    const sanitized = await Promise.all(
-      events.map((event) => this.spiller.sanitize(sessionId, event)),
-    );
-    const lines = sanitized.map((event) => JSON.stringify(event)).join('\n');
-    const text = `${lines}\n`;
-    await AtomicFileWriter.write(file, text);
-    // 记下基准：后续 `append` 以"磁盘字节数是否等于这里记录的值"做 O(1) 前缀校验。
-    this.written.set(sessionId, { count: events.length, bytes: Buffer.byteLength(text, 'utf8') });
-    // 旁路摘要与 `.jsonl` 同步落盘：应用侧会话列表直接读小文件，不再整档解析。
-    await this.writeSummary(sessionId, events);
+    const text = await this.serialize(sessionId, events);
+    await this.withWriteLock(sessionId, async (file, guard) => {
+      await AtomicFileWriter.write(file, text, { mode: 0o600, beforeRenameAttempt: guard });
+      this.remember(sessionId, await stat(file), events);
+      await this.writeSummary(sessionId, events);
+    });
   }
 
   /**
@@ -122,76 +112,83 @@ export class JsonlStorage implements StoragePort {
     return this.parseLines(content, sessionId, file);
   }
 
-  /**
-   * **追加**会话事件（G7：真追加，不再整文件重写）。
-   *
-   * ## 前缀校验（fail-closed）
-   *
-   * 本适配器只接受"**由本实例上一次成功写过**"的文件，校验方式是比对**字节数**（O(1)，无需读全文）：
-   *  - 从未在本实例写过（冷启动 / 换进程 / 归档挪动）⇒ 抛错，由调用方回退全量 `save`；
-   *  - 磁盘字节数与上次写后记录的不一致（别人改过 / 被截断 / 归档挪走）⇒ 抛错。
-   *
-   * 「宁抛勿猜」是刻意的：一次错位追加会让历史永久错乱，而存档表面看起来仍然正常
-   * （`load` 会照常返回一堆事件）——这正是本仓反复治理的"静默错误"形态。
-   *
-   * ## 原子性口径
-   *
-   * 追加**不是**原子的（一次 `appendFile` 崩溃可能留下半行）。可接受的理由有二：
-   *  1. 撕裂只会落在**最后一行**，而 `load` 对坏行是"跳过并告警"，前面的事件一条不少；
-   *  2. 全量路径的原子性（tmp+rename）代价是 O(N) 重写，正是本项要消除的写放大。
-   * @param sessionId 会话标识（决定目标文件名）。
-   * @param events 完整事件列表（只追加 `fromCount` 之后的部分）。
-   * @param fromCount 调用方声明的"后端已有条数"。
-   * @returns 无返回值；校验失败时抛错。
-   */
+  /** Appends events only while the stored prefix matches the caller's history. */
   public async append(
     sessionId: string,
     events: readonly SessionEvent[],
     fromCount: number,
   ): Promise<void> {
-    const file = this.fileOf(sessionId);
-    const known = this.written.get(sessionId);
-    if (known === undefined || known.count !== fromCount) {
-      throw new Error(
-        `jsonl 追加前置校验失败：本实例未记录该会话的上次写入（known=${String(known?.count)}，声明=${String(fromCount)}）`,
-      );
-    }
-    const size = await this.sizeOf(file);
-    if (size !== known.bytes) {
-      throw new Error(
-        `jsonl 追加前置校验失败：文件字节数已被外部改变（磁盘=${String(size)}，记录=${String(known.bytes)}）`,
-      );
+    if (!Number.isSafeInteger(fromCount) || fromCount < 0 || events.length < fromCount) {
+      throw new Error('JSONL 追加的前缀条数无效');
     }
     const tail = events.slice(fromCount);
-    if (tail.length === 0) {
-      return;
-    }
-    const sanitizedTail = await Promise.all(
-      tail.map((event) => this.spiller.sanitize(sessionId, event)),
-    );
-    const text = `${sanitizedTail.map((event) => JSON.stringify(event)).join('\n')}\n`;
-    const bytes = Buffer.byteLength(text, 'utf8');
-    // 2026-11-07 审计 P2：`stat → appendFile` 之间是 TOCTOU 窗口（另一写者可在中间追加）。
-    // 改为同一文件描述符上「fstat 校验 → 写 → 再 fstat 复核」，并把写后大小不符当错误上报。
-    const handle = await open(file, 'a');
+    const text = tail.length === 0 ? '' : await this.serialize(sessionId, tail);
+    await this.withWriteLock(sessionId, async (file, guard) => {
+      const handle = await open(file, 'a+', 0o600);
+      try {
+        const before = await handle.stat();
+        await this.assertPrefix(sessionId, file, before, () => handle.readFile('utf8'),
+          fromCount, events[fromCount - 1]?.id);
+        if (text !== '') {
+          guard();
+          const result = await handle.write(text, null, 'utf8');
+          if (result.bytesWritten !== Buffer.byteLength(text, 'utf8')) {
+            throw new Error('JSONL 事件未完整写入');
+          }
+          await handle.datasync();
+        }
+        this.remember(sessionId, await handle.stat(), events);
+      } finally {
+        await handle.close();
+      }
+    });
+  }
+
+  private async withWriteLock(
+    sessionId: string, write: (file: string, guard: () => void) => Promise<void>,
+  ): Promise<void> {
+    await mkdir(this.directory, { recursive: true });
+    const file = this.fileOf(sessionId);
+    const lock = new AsyncFileLock(file);
+    if (!(await lock.acquire())) throw new Error('会话存档正在被其他写者使用');
     try {
-      const before = (await handle.stat()).size;
-      if (before !== known.bytes) {
-        throw new Error(
-          `jsonl 追加前置校验失败：文件字节数已被外部改变（磁盘=${String(before)}，记录=${String(known.bytes)}）`,
-        );
-      }
-      await handle.write(text, null, 'utf8');
-      const after = (await handle.stat()).size;
-      if (after !== before + bytes) {
-        throw new Error(
-          `jsonl 追加写入异常：写入后字节数不符（期望 ${String(before + bytes)}，实际 ${String(after)}）`,
-        );
-      }
+      SessionArchiveLayout.ensureMain(this.directory, sessionId);
+      await write(file, () => lock.guard());
     } finally {
-      await handle.close();
+      lock.release();
     }
-    this.written.set(sessionId, { count: events.length, bytes: size + bytes });
+  }
+
+  private async serialize(sessionId: string, events: readonly SessionEvent[]): Promise<string> {
+    const sanitized = await Promise.all(events.map((event) => this.spiller.sanitize(sessionId, event)));
+    return sanitized.map((event) => JSON.stringify(event)).join('\n') + '\n';
+  }
+
+  private async assertPrefix(
+    sessionId: string, file: string, info: Stats, read: () => Promise<string>,
+    count: number, tailId: string | undefined,
+  ): Promise<void> {
+    const known = this.written.get(sessionId);
+    if (known?.version === JsonlStorage.versionOf(info)) {
+      if (known.count === count && known.tailId === tailId) return;
+    } else {
+      const content = await read();
+      if (content === '' || content.endsWith('\n')) {
+        const existing = this.parseLines(content, sessionId, file, true);
+        if (existing.length === count && existing.at(-1)?.id === tailId) return;
+      }
+    }
+    throw new Error('JSONL 追加前缀与已保存会话不符');
+  }
+
+  private remember(sessionId: string, info: Stats, events: readonly SessionEvent[]): void {
+    this.written.set(sessionId, {
+      count: events.length, version: JsonlStorage.versionOf(info), tailId: events.at(-1)?.id,
+    });
+  }
+
+  private static versionOf(info: Stats): string {
+    return [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs].join(':');
   }
 
   /**
@@ -207,19 +204,6 @@ export class JsonlStorage implements StoragePort {
         .sort();
     } catch {
       return [];
-    }
-  }
-
-  /**
-   * 取文件字节数（不存在时为 0）。
-   * @param file 目标文件路径。
-   * @returns 字节数。
-   */
-  private async sizeOf(file: string): Promise<number> {
-    try {
-      return (await stat(file)).size;
-    } catch {
-      return 0;
     }
   }
 
@@ -242,7 +226,9 @@ export class JsonlStorage implements StoragePort {
    * @param file 文件路径（仅用于告警归因）。
    * @returns 逐行解析出的事件数组（跳过空行与坏行）。
    */
-  private parseLines(content: string, sessionId: string, file: string): readonly SessionEvent[] {
+  private parseLines(
+    content: string, sessionId: string, file: string, strict = false,
+  ): readonly SessionEvent[] {
     const events: SessionEvent[] = [];
     let bad = 0;
     const body = content.startsWith('\uFEFF') ? content.slice(1) : content;
@@ -253,8 +239,16 @@ export class JsonlStorage implements StoragePort {
         continue;
       }
       try {
-        events.push(JSON.parse(line) as SessionEvent);
+        const event: unknown = JSON.parse(line);
+        if (!Shape.isObject(event) || typeof event['id'] !== 'string' ||
+            typeof event['sessionId'] !== 'string' || typeof event['type'] !== 'string' ||
+            typeof event['timestamp'] !== 'string' ||
+            (event['seq'] !== undefined && !Number.isSafeInteger(event['seq']))) {
+          throw new Error('无效的会话事件');
+        }
+        events.push(event as unknown as SessionEvent);
       } catch (err) {
+        if (strict) throw new Error('JSONL 前缀包含损坏事件', { cause: err });
         bad += 1;
         log.warn('storage.jsonl.bad_line', {
           sessionId,

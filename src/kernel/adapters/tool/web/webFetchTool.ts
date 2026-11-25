@@ -26,6 +26,7 @@ import type {
 import { HtmlToText } from '../../../util/htmlToText.ts';
 import { PdfTextExtractor } from '../../../util/pdfTextExtractor.ts';
 import { EgressPolicy, type EgressPolicyOptions } from '../../../security/egressPolicy.ts';
+import { PinnedFetch } from '../../../security/pinnedFetch.ts';
 import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
 import { runtimeLimits } from '../../../util/runtimeLimits.ts';
 import type { ToolsLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
@@ -198,17 +199,18 @@ export class WebFetchTool {
   ): Promise<FetchedDocument> {
     let current = url;
     let response: Response | undefined;
+    const signal = AbortSignal.timeout(timeoutMs);
     for (let redirect = 0; redirect <= 3; redirect += 1) {
-      const verdict = await EgressPolicy.checkAsync(current, this.egressOptions());
+      const verdict = await EgressPolicy.resolve(current, this.egressOptions());
       if (verdict.blocked) throw new Error(`egress 拦截: ${String(verdict.reason)}`);
-      response = await globalThis.fetch(current, {
-        // 手动跟随：每一跳都重新过 egress 策略，防止公网 302 把请求带到内网/元数据。
-        redirect: 'manual',
+      signal.throwIfAborted();
+      response = await PinnedFetch.run(current, {
         headers: { accept: 'text/html,application/json,text/plain,*/*' },
-        signal: AbortSignal.timeout(timeoutMs),
-      });
+        signal,
+      }, verdict.addresses);
       const location = response.headers.get('location');
       if (response.status < 300 || response.status >= 400 || location === null) break;
+      await response.body?.cancel();
       current = new URL(location, current).href;
       if (redirect === 3) throw new Error(`egress 拦截: 重定向超过 3 跳`);
     }

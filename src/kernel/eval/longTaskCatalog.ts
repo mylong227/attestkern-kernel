@@ -446,12 +446,17 @@ export class LongTaskVerify {
   public static async run(
     spec: Pick<LongTaskSpec, 'verifyCommand' | 'timeoutMs'>,
     cwd: string,
+    verifierPath?: string | undefined,
   ): Promise<LongTaskVerifyResult> {
+    if (verifierPath !== undefined && spec.verifyCommand.trim() !== 'node verify.mjs') {
+      throw new Error('独立评分文件需要任务声明 node verify.mjs');
+    }
     const outcome = await VerifyCommandRunner.run(
-      spec.verifyCommand,
+      verifierPath === undefined ? spec.verifyCommand : process.execPath,
       cwd,
       spec.timeoutMs,
       VERIFY_OUTPUT_BYTES,
+      verifierPath === undefined ? undefined : [verifierPath],
     );
     return { ...outcome, command: spec.verifyCommand };
   }

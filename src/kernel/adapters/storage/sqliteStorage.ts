@@ -17,6 +17,7 @@ import { log } from '../../util/logger.ts';
 export class SqliteStorage implements StoragePort {
   /** 适配器标识：用于端口注册与诊断日志归组（固定值 'sqlite'）。 */
   public readonly name = 'sqlite';
+  public readonly atomicAppend = true;
   /** 底层数据库文件路径（构造时锁定，供诊断与定位）。 */
   public readonly location: string;
 
@@ -119,23 +120,13 @@ export class SqliteStorage implements StoragePort {
     events: readonly SessionEvent[],
     fromCount: number,
   ): Promise<void> {
-    const existing = this.db
-      .prepare('SELECT COUNT(*) AS n FROM events WHERE session_id = ?')
-      .get(sessionId) as { n: number } | undefined;
-    if ((existing?.n ?? 0) !== fromCount) {
-      throw new Error(
-        `sqlite 追加前置校验失败：桶内条数与声明不符（库内=${String(existing?.n ?? 0)}，声明=${String(fromCount)}）`,
-      );
-    }
-    if (events.length <= fromCount) {
-      return;
-    }
-    // 与 `save` 同为单事务；但**不做 DELETE**（这正是写放大来源）。
+    // Hold the write reservation while checking and inserting the expected prefix.
     const insert = this.db.prepare(
-      'INSERT OR REPLACE INTO events (session_id, seq, data) VALUES (?, ?, ?)',
+      'INSERT INTO events (session_id, seq, data) VALUES (?, ?, ?)',
     );
-    this.db.exec('BEGIN');
+    this.db.exec('BEGIN IMMEDIATE');
     try {
+      this.assertPrefix(sessionId, events, fromCount);
       for (let index = fromCount; index < events.length; index += 1) {
         insert.run(sessionId, index, JSON.stringify(events[index]));
       }
@@ -147,6 +138,21 @@ export class SqliteStorage implements StoragePort {
         /* 事务可能已被 SQLite 自动回滚 */
       }
       throw error;
+    }
+  }
+
+  private assertPrefix(sessionId: string, events: readonly SessionEvent[], fromCount: number): void {
+    const existing = this.db.prepare('SELECT COUNT(*) AS n FROM events WHERE session_id = ?')
+      .get(sessionId) as { n: number } | undefined;
+    if ((existing?.n ?? 0) !== fromCount || events.length < fromCount) {
+      throw new Error(`sqlite 追加前缀不符（库内=${existing?.n ?? 0}，声明=${fromCount}）`);
+    }
+    if (fromCount === 0) return;
+    const last = this.db.prepare('SELECT data FROM events WHERE session_id = ? AND seq = ?')
+      .get(sessionId, fromCount - 1) as { data: string } | undefined;
+    const previous = events[fromCount - 1];
+    if (last === undefined || previous === undefined || last.data !== JSON.stringify(previous)) {
+      throw new Error('sqlite 追加前缀的链尾与会话历史不符');
     }
   }
 

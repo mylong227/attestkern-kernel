@@ -22,13 +22,13 @@
 | 模型 | `model`（实例或 `'厂商id[:模型]'`） | `MockModel`+warn；重试 3 次、熔断开；端点兜底 `endpoints.json` |
 | 存储 | `storage`/`storageAdapter` | `JsonlStorage` → `<ws>/.omniharness/sessions`；`memory/jsonl/sqlite` |
 | 审批 | `approvals` | `DenyApproval`；文件枚举 `auto/deny/rules/guardian/ask/plan` |
-| 沙箱 | `sandbox`/`elevatedSandbox` | 探测 OS 级，无则 `PolicySandbox`+warn；提权缺省不可 |
+| 沙箱 | `sandbox`/`elevatedSandbox` | 探测 OS 级，无则仅使用路径策略并禁用命令；提权缺省不可 |
 | 上下文窗口 | `OMNI_CONTEXT_WINDOW` | 模型名目录 > 128k（容量分母） |
 | 压缩 | `compactionMaxTokens`/`compactionKeepRecent` | 0.8×窗口（显式才钉死）、保留 6、确定性收缩开 |
 | 检索 | repo-map/暴露/历史 | repo-map 开、暴露 `plan`、`retrievalContext`/`semanticRecall` 关（BM25-only） |
-| 记忆 | 长期记忆 | 开 → `.omniharness/longterm/memory.jsonl`；加密/primer 关、蒸馏开 |
+| 记忆 | 长期记忆 | 显式存取使用 `.omniharness/longterm/memory.jsonl`；自动蒸馏用 `memoryConsolidate: true` 开启 |
 | 回执 | `receipts` | 开、Ed25519、`toolCalls` 开；`persist`/`certificates` 关 |
-| 工作台 | `workbench` | 开、`127.0.0.1:0`；token 回落 `OMNI_SERVE_TOKEN`；CORS 回环 |
+| 工作台 | `workbench` | 默认监听 `127.0.0.1:0`。非回环须配置令牌和 `authorizeSession`，使用请求头或 Cookie 鉴权 |
 | telemetry | `telemetry` | 关；开则 `.omniharness/telemetry/runtime-telemetry.log` |
 | MCP | `mcpServers`/`mcpServe` | 客户端零连接；服务端关（`/mcp`、1 MiB、读 10s） |
 
@@ -36,7 +36,7 @@
 
 `<ws>/.omniharness/`：`sessions/`（`<encoded id>.jsonl`、`.jsonl.summary.json`、`attachments/<sha256>.<ext>`、`archive/`）、`tasks/<slug>/`、`graph-runs/`（`.jsonl`+`.lock`）、`spill/`、`longterm/`、`receipts/`、`telemetry/`、`audit-bundles/`；文件快照 `<ws>/.omni-checkpoints/`。归属根 `~/.omniharness/`（`OMNI_HOME` 搬盘）：`sessions/`（`OMNI_SESSIONS_DIR` 覆盖）、`tmp/`（`OMNI_TMP_DIR`）、`trust.json`、`vault.key`、`mcp-tokens.json`、`serve-*.pid`。嵌入落工作区、CLI/serve 落用户级，统一走 `SessionStorageLocation`。
 
-- 回合：同步预留（同 id 第二回合在此失败）→ hydrate → 事件 + write-behind（200ms，`append` 前缀校验失败回退全量原子写）→ 反登记 → flush → 全量或摘要 → 观测 flush；落盘失败 fail-soft（`session.persist.failed` warn）。
+- 回合：同步预留 → 加载历史 → 增量落盘（200ms）→ 反登记 → flush。JSONL/SQLite 前缀冲突保留原历史，结果报告持久化失败。
 - 检查点每 20 步自动（纯事件）；显式 `checkpoint` 另抓文件快照（≤20 份、≤256 MiB、≤50 label）；回滚 文件→事件→内存回卷，条数不符即拒；rewind 须同步内存日志、检索索引、压缩游标、persister。
 - `resume` 同 id（空 prompt = 崩溃恢复）；`fork` 复制历史到新 id。
 - `close()` 幂等：cancel('shutdown') → drain（10s，`drainTimeoutMs`）→ MCP → MCP 服务端 → 插件 worker → `runtime.dispose`(LSP) → 回执/事件 flush → 工作台；超时只 warn；closed 后 `runTask` 抛错。

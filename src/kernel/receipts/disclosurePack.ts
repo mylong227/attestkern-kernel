@@ -143,6 +143,10 @@ export class DisclosurePacks {
         );
       }
       receipts = options.receipts.slice(0, maxBound);
+      const disclosedIds = new Set(sessions.map((session) => session.sessionId));
+      if (receipts.some((entry) => !disclosedIds.has(entry.payload.sessionId))) {
+        throw new Error('披露包回执包含未选择的会话');
+      }
     }
     return {
       kind: 'disclosure-pack',

@@ -23,7 +23,7 @@ import type {
   ToolPort,
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
-import type { TestCommandRunner } from './testCommandRunner.ts';
+import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 import { StackFrameParser } from './stackFrameParser.ts';
 import { TestFailureDigest } from './testFailureDigest.ts';
 import type { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
@@ -243,7 +243,7 @@ export class SelfVerifyingToolPort implements ToolPort {
     let testExitCode: number | undefined;
     if (this.allowRun(context.sessionId)) {
       this.recordRun(context.sessionId);
-      const result = await this.runTests(context.sessionId);
+      const result = await this.runTests(context);
       testRan = result.ran;
       testPassed = result.passed;
       testExitCode = result.exitCode;
@@ -370,10 +370,11 @@ export class SelfVerifyingToolPort implements ToolPort {
    * `policy.narrowedCommand(...)` 收窄命令——先跑失败的那批，而不是每次全量。
    * 跑通即清空收窄集（下次回到全量），避免「一直只跑子集」造成盲区。
    *
-   * @param sessionId 会话 id（定向集按会话隔离）。
+   * @param context 会话与取消上下文。
    * @returns 回灌文本；测试通过时为 `undefined`（静默）。
    */
-  private async runTests(sessionId: string): Promise<RunTestResult> {
+  private async runTests(context: ToolContext): Promise<RunTestResult> {
+    const { sessionId, signal } = context;
     const { policy, workspaceRoot, runner } = this.wiring;
     const command = policy.narrowedCommand(this.failingTargets.get(sessionId) ?? []);
     try {
@@ -382,6 +383,8 @@ export class SelfVerifyingToolPort implements ToolPort {
         workspaceRoot,
         policy.timeoutMs,
         policy.maxOutputBytes,
+        sessionId,
+        signal,
       );
       if (outcome.timedOut) {
         const note = `[自验证回环] 测试命令超时（${String(policy.timeoutMs)}ms）：${String(command)}。请先修复或缩小测试范围。`;

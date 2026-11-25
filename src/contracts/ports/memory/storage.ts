@@ -7,6 +7,8 @@ export interface StoragePort {
   readonly name: string;
   /** 后端物理位置（文件目录 / SQLite 库路径）；内存等无落盘后端为 undefined。 */
   readonly location?: string;
+  /** The append port supports cold prefixes and rejects concurrent changes atomically. */
+  readonly atomicAppend?: boolean | undefined;
   save(sessionId: string, events: readonly SessionEvent[]): Promise<void>;
   load(sessionId: string): Promise<readonly SessionEvent[]>;
   /**
@@ -25,7 +27,7 @@ export interface StoragePort {
    * 2. **写入前校验前缀**：调用方声明"后端本应有 `fromCount` 条"。实现**必须**核对这一点
    *    （廉价方式即可：上次成功写的字节数 / `SELECT COUNT(*)`），不符即**抛错**。
    *    绝不允许"尽力追加"：一次错位追加会让历史永久错乱，而存档表面看起来仍然正常。
-   * 3. 抛错即触发调用方回退全量 `save`，故**宁抛勿猜**。
+   * 3. `atomicAppend` 后端发生冲突时保留现有历史，由调用方报告保存失败。
    * @param sessionId 会话标识。
    * @param events 完整事件列表（实现只取 `fromCount` 之后的部分）。
    * @param fromCount 调用方声明的"后端已有条数"。

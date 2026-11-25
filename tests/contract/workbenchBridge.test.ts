@@ -366,3 +366,24 @@ test('会话发现：discoverSessions 钩子并入手侧边栏数据（live ∪ 
     await failing.close();
   }
 });
+test('workbench hides and rejects sessions outside the host authorization policy', async () => {
+  const storage = new MemoryStorage();
+  const server = WorkbenchServer.create({
+    storage,
+    http: { host: '127.0.0.1', port: 0 },
+    discoverSessions: async () => ['team-a', 'team-b'],
+    authorizeSession: (_request, sessionId, operation) => sessionId === 'team-a' && operation === 'read',
+  });
+  const address = await server.listen();
+  const base = new URL(address.url).origin;
+  try {
+    const response = await fetch(`${base}/api/sessions`);
+    assert.deepEqual(await response.json(), {
+      sessions: [{ sessionId: 'team-a', source: 'discovered' }],
+    });
+    assert.equal((await fetch(`${base}/api/sessions/team-b/state`)).status, 403);
+    assert.equal((await fetch(`${base}/api/sessions/team-a/answers`, { method: 'POST' })).status, 403);
+  } finally {
+    await server.close();
+  }
+});

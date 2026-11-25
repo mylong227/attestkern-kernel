@@ -23,6 +23,7 @@ import { log } from '../../util/logger.ts';
 export interface EventPersisterOptions {
   /** write-behind 批量延迟（ms），默认 200。0 = 禁用定时器（仅显式 flush）。 */
   readonly batchDelayMs?: number;
+  readonly persistedEventCount?: number;
 }
 
 export class EventPersister {
@@ -53,6 +54,10 @@ export class EventPersister {
   /** 最近一次落盘失败原因（fail-soft 但可观测；P1-19）。 */
   private persistFailure: string | undefined;
 
+  public get requiresAtomicAppend(): boolean {
+    return this.storage.atomicAppend === true && this.storage.append !== undefined;
+  }
+
   public constructor(
     /** 存储端口：快照经其 save(sessionId, events) 全量落盘。 */
     private readonly storage: StoragePort,
@@ -64,6 +69,7 @@ export class EventPersister {
     options: EventPersisterOptions = {},
   ) {
     this.delayMs = options.batchDelayMs ?? 200;
+    if (this.requiresAtomicAppend) this.lastSavedCount = options.persistedEventCount ?? 0;
   }
 
   /** 事件追加后调用：安排一次延迟落盘（幂等，一个窗口内只排一个定时器）。
@@ -196,7 +202,7 @@ export class EventPersister {
     const canAppend =
       append !== undefined &&
       !this.forceWrite &&
-      this.lastSavedCount > 0 &&
+      (this.requiresAtomicAppend || this.lastSavedCount > 0) &&
       events.length > this.lastSavedCount;
     if (canAppend) {
       try {
@@ -204,6 +210,13 @@ export class EventPersister {
         this.lastSavedCount = events.length;
         return;
       } catch (err) {
+        if (this.requiresAtomicAppend) {
+          this.persistFailure = ErrorMessage.of(err);
+          log.warn('session.persist.append_conflict', {
+            sessionId: this.sessionId, fromCount: this.lastSavedCount, error: this.persistFailure,
+          });
+          return;
+        }
         // 追加失败 ⇒ 回退全量（fail-safe）。这里刻意用 debug 而非 warn：契约明确允许回退，
         // 「第一次没有可比对前缀」这类正常情形也会走到这里，记 warn 会制造噪声。
         log.debug('session.persist.append_fallback', {

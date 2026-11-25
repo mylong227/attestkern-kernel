@@ -56,6 +56,7 @@ import type { DecisionEngine } from '../../contracts/ports/decision/decisionEngi
 import type { DecisionTracePort } from '../../contracts/ports/decision/decisionTrace.ts';
 import { PostWriteDiagnosticsPort } from '../adapters/tool/verify/postWriteDiagnosticsPort.ts';
 import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
+import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
 import { DelegateTool } from '../adapters/tool/workflow/delegateTool.ts';
 import { WorkerRegistry } from '../worker/workerRegistry.ts';
 import type { WorkerRegistryPort } from '../../contracts/ports/worker/workerRegistryPort.ts';
@@ -488,6 +489,7 @@ export class ConfigToolRegistry {
     registry: ToolPort,
     policy: SelfVerifyPolicy,
     workspaceRoot: string,
+    runner: TestCommandRunner,
     verdictPredictor?: DecisionEngine | undefined,
     verdictMode?: 'shadow' | 'enforce' | undefined,
     verdictTrace?: DecisionTracePort | undefined,
@@ -495,7 +497,7 @@ export class ConfigToolRegistry {
     return new SelfVerifyingToolPort(registry, {
       policy,
       workspaceRoot,
-      runner: new ShellTestCommandRunner(),
+      runner,
       verdictPredictor,
       ...(verdictMode !== undefined ? { verdictMode } : {}),
       ...(verdictTrace !== undefined ? { verdictTrace } : {}),
@@ -619,10 +621,15 @@ export class ConfigToolRegistry {
       identity,
     );
     // 多候选补丁只在自验证开启时注册：它需要可探测/显式测试命令，否则只会多一个失败面。
-    if (selfVerify !== undefined) {
+    const verification = selfVerify === undefined ? undefined : {
+      policy: selfVerify,
+      runner: new ShellTestCommandRunner(seed.sandbox, ConfigToolRegistry.codeExecutorGate(seed)),
+    };
+    if (verification !== undefined) {
       const candidates = new PatchCandidatesTool(seed.workspaceRoot, {
         decisionEngine,
-        policy: selfVerify,
+        policy: verification.policy,
+        runner: verification.runner,
       });
       registry.register(candidates.definition, (call, context) => candidates.handle(call, context));
       const workflows = new WorkflowMemoryTool(new WorkflowMemoryStore(seed.workspaceRoot));
@@ -653,12 +660,13 @@ export class ConfigToolRegistry {
     // P3 自验证回环：仅在策略存在（= 仓库有测试脚本且配置开启）时包装；
     // 缺省不包装 ⇒ 与 P3 之前逐字等价（零行为变更）。
     const port =
-      selfVerify === undefined
+      verification === undefined
         ? withDiagnostics
         : ConfigToolRegistry.withSelfVerify(
             withDiagnostics,
-            selfVerify,
+            verification.policy,
             seed.workspaceRoot,
+            verification.runner,
             decisionEngine,
             verdictMode,
             verdictTrace,

@@ -21,10 +21,19 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
+import { ContainerSandbox } from '../../src/kernel/adapters/sandbox/containerSandbox.ts';
+import { LongTaskVerify, type LongTaskSpec } from '../../src/kernel/eval/longTaskCatalog.ts';
+import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 
 import { ModelPortFactory, ModelSpecError } from '../lib/modelPortFactory.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const SANDBOX_IMAGE = 'node:22-bookworm';
+const EVAL_TOOLS: ReadonlySet<string> = new Set([
+  TOOL_NAMES.readFile, TOOL_NAMES.listDir, TOOL_NAMES.glob, TOOL_NAMES.grep,
+  TOOL_NAMES.writeFile, TOOL_NAMES.edit, TOOL_NAMES.applyPatch, TOOL_NAMES.shell,
+  TOOL_NAMES.todoRead, TOOL_NAMES.todoWrite, TOOL_NAMES.planRead, TOOL_NAMES.planWrite,
+]);
 
 /** 动态加载 dist 产物（脚本在 `npm run build` 之后执行）。 */
 const importDist = async (relativePath) => {
@@ -154,6 +163,11 @@ class LongTaskRunCli {
       console.error('[long-tasks] 本入口不做 mock 跑分：请用 --provider <id> 提供真实模型（缺凭据 fail-closed）');
       return 2;
     }
+    if (process.platform !== 'linux' ||
+        !new ContainerSandbox({ workspaceRoot: REPO_ROOT, image: SANDBOX_IMAGE }).available()) {
+      console.error('[long-tasks] 真实模型评测需要 Linux 和可用的 Docker/Podman 隔离');
+      return 2;
+    }
     const rootDir = mkdtempSync(join(tmpdir(), 'omni-long-task-run-'));
     const started = performance.now();
     try {
@@ -166,6 +180,7 @@ class LongTaskRunCli {
         ...(args.budget !== undefined ? { maxTokensOverride: args.budget } : {}),
         keepSandboxes: args.keepSandboxes,
         agent: LongTaskRunCli.agentRunner(kernel, model, args.maxSteps, fragments),
+        verify: LongTaskRunCli.verifyCandidate,
         onRun: (info) => {
           console.error(`[long-tasks] ${info.id} run${info.runIndex + 1}: ${info.ok ? 'PASS' : 'FAIL'}`);
         },
@@ -232,7 +247,7 @@ class LongTaskRunCli {
         writeFileSync(args.outPath, `${JSON.stringify(receipt, null, 2)}\n`);
         console.log(`\nJSON 已落盘：${args.outPath}`);
       }
-      return report.aggregate.runs > 0 && report.aggregate.successes === 0 ? 1 : 0;
+      return report.aggregate.runs === 0 || report.aggregate.successes !== report.aggregate.runs ? 1 : 0;
     } finally {
       if (!args.keepSandboxes) rmSync(rootDir, { recursive: true, force: true });
     }
@@ -257,9 +272,20 @@ class LongTaskRunCli {
         model,
         storage: new kernel.MemoryStorage(),
         events: new kernel.SilentEventPort(),
-        approvals: new kernel.AutoApproval(),
-        sandbox: new kernel.PassthroughSandbox(),
+        approvals: {
+          name: 'evaluation',
+          decide: async (request) => EVAL_TOOLS.has(request.toolName) &&
+            request.args?.['background'] !== true && request.args?.['tty'] !== true ? 'allow' : 'deny',
+        },
+        sandbox: new ContainerSandbox({ workspaceRoot: input.workspaceRoot, image: SANDBOX_IMAGE }),
+        selfVerify: { enabled: false },
+        memoryConsolidate: false,
       });
+      for (const tool of config.tools.list()) {
+        if (!EVAL_TOOLS.has(tool.name) && !config.tools.unregister?.(tool.name)) {
+          throw new Error(`无法关闭评测工具 ${tool.name}`);
+        }
+      }
       const agent = new kernel.Agent(kernel.Runtime.createRuntime(config));
       const started = performance.now();
       const task = agent
@@ -309,6 +335,21 @@ class LongTaskRunCli {
         ].join('\n'),
       };
     };
+  }
+
+  private static async verifyCandidate(spec: LongTaskSpec, workspaceRoot: string, verifier: string) {
+    if (spec.verifyCommand.trim() !== 'node verify.mjs') {
+      throw new Error('隔离评测需要任务声明 node verify.mjs');
+    }
+    const target = '/omni-verify.mjs';
+    const sandbox = new ContainerSandbox({
+      workspaceRoot,
+      image: SANDBOX_IMAGE,
+      readOnlyFiles: new Map([[verifier, target]]),
+    });
+    if (!sandbox.available()) throw new Error('评分容器不可用');
+    const command = sandbox.wrapCommand(`node ${target}`, workspaceRoot);
+    return await LongTaskVerify.run({ ...spec, verifyCommand: command }, workspaceRoot);
   }
 
   /**

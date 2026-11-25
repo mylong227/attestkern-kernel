@@ -146,7 +146,7 @@ export class ServerAuthGuard {
    * @param request 原始请求（读 URL 与 Authorization 头）。
    * @returns 放行时为 true。
    */
-  public verify(request: IncomingMessage): boolean {
+  public verify(request: IncomingMessage, allowQueryToken = true): boolean {
     const url = request.url ?? '/';
     const path = url.split('?')[0] ?? '/';
     if (PUBLIC_PATHS.has(path)) {
@@ -172,7 +172,7 @@ export class ServerAuthGuard {
     if (typeof header === 'string' && ServerAuthGuard.matches(header, this.token)) {
       return true;
     }
-    const queryToken = ServerAuthGuard.tokenFromQuery(url);
+    const queryToken = allowQueryToken ? ServerAuthGuard.tokenFromQuery(url) : null;
     if (queryToken !== null && ServerAuthGuard.matches(`Bearer ${queryToken}`, this.token)) {
       return true;
     }

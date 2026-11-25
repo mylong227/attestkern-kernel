@@ -58,7 +58,7 @@ export class PreCompletionChecklist implements CompletionGate {
    * @param sessionId 会话 id（透传给内层闸门与写时自验证读取器）。
    * @returns 需要回灌的提示文本；通过 / 无法验证 / 已用过时为 undefined。
    */
-  public async verify(sessionId: string): Promise<string | undefined> {
+  public async verify(sessionId: string, signal?: AbortSignal | undefined): Promise<string | undefined> {
     if (this.used) {
       return undefined;
     }
@@ -69,7 +69,7 @@ export class PreCompletionChecklist implements CompletionGate {
         digest: PreCompletionChecklist.digest(lastFailure),
       });
     }
-    const inner = await this.deps.inner?.verify(sessionId);
+    const inner = await this.deps.inner?.verify(sessionId, signal);
     if (inner !== undefined && inner.trim() !== '') {
       this.used = true;
       return inner;
@@ -78,7 +78,9 @@ export class PreCompletionChecklist implements CompletionGate {
     if (state.verifyCommand === undefined) {
       return undefined;
     }
-    const result = await this.deps.protocol.verify();
+    signal?.throwIfAborted();
+    const result = await this.deps.protocol.verify({ signal });
+    signal?.throwIfAborted();
     if (!result.ran) {
       // fail-open：命令根本跑不起来（工具链缺失）不是「改动坏了」，不该把回合卡死。
       return undefined;

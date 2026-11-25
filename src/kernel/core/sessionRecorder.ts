@@ -366,7 +366,7 @@ export class SessionRecorder {
     this.eventSeq = Math.max(this.eventSeq, (recorded.seq ?? 0) + 1);
     this.log.append(recorded);
     try {
-      this.events.emit(recorded);
+      this.events.emit(structuredClone(recorded));
     } catch (error) {
       log.warn('session.event.emit.failed', {
         type: recorded.type,

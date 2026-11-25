@@ -7,11 +7,7 @@
  * 两种来源与口径：
  *  1. **写时自验证已启用**（工具端口是 `SelfVerifyingToolPort`，暴露 `lastFailure`）⇒ 直接读它的
  *     已有结论：零额外开销，任何时机都可问（`kind: 'status'`）；
- *  2. **未启用写时自验证** ⇒ 回合末尾**现跑一次**验证命令（`kind: 'turn-end'`）。策略就地解析：
- *     显式 `selfVerify.enabled === false` 视为「验证我的代码」的**整体退出** ⇒ 不设闸门；
- *     其余情况（含 `selfVerify` 未配置）只要工作区能探测出测试命令就设闸门。
- *
- * 于是「没开自验证的运行」不再等于「没有闸门」——这正是 A1 原先的缺口。
+ *  2. 显式开启自验证且没有写时结论 ⇒ 回合末尾经受控执行器验证（`kind: 'turn-end'`）。
  *
  * 接线：本类实现端口 `ports/runtime/completionGate.ts` 的 `CompletionGateFactory`，由**组合根**
  * （`composition/runtime.ts`）注入到运行时字段 `runtime.completionGateFactory`；core 只调用端口、
@@ -24,6 +20,7 @@ import type {
 } from '../../../../contracts/ports/runtime/completionGate.ts';
 import { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
 import { TurnEndCompletionGate } from './turnEndCompletionGate.ts';
+import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 
 /**
  * 完成闸门装配工厂（无状态），实现端口 {@link CompletionGateFactory}。
@@ -35,7 +32,7 @@ export class TurnCompletionGateFactory {
    * @param deps 工具端口、自验证声明与工作区根（端口契约，见 `ports/runtime/completionGate.ts`）。
    * @returns 闸门；显式退出、或探测不到测试命令时为 undefined（不设闸门）。
    */
-  public static of(deps: CompletionGateContext): CompletionGate | undefined {
+  public static of(deps: CompletionGateContext, runner: TestCommandRunner): CompletionGate | undefined {
     const lastFailure = deps.tools.lastFailure;
     if (typeof lastFailure === 'function') {
       return {
@@ -45,7 +42,7 @@ export class TurnCompletionGateFactory {
       };
     }
     const cfg = deps.selfVerify;
-    if (cfg?.enabled === false) {
+    if (cfg?.enabled !== true) {
       return undefined;
     }
     const policy = SelfVerifyPolicy.forWorkspace(deps.workspaceRoot, {
@@ -57,7 +54,7 @@ export class TurnCompletionGateFactory {
     if (policy === undefined) {
       return undefined;
     }
-    const gate = new TurnEndCompletionGate({ policy, workspaceRoot: deps.workspaceRoot });
-    return { kind: 'turn-end', verify: (sessionId: string) => gate.verify(sessionId) };
+    const gate = new TurnEndCompletionGate({ policy, workspaceRoot: deps.workspaceRoot, runner });
+    return { kind: 'turn-end', verify: (sessionId, signal) => gate.verify(sessionId, signal) };
   }
 }

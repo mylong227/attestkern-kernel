@@ -56,11 +56,13 @@ export class NativeBackend implements NativeToolRunner {
   public static tryCreate(): NativeBackend | undefined {
     const kernel = new NativeKernel();
     if (!kernel.available()) {
+      log.warn('native.load_failed', { module: kernel.modulePath(), reason: kernel.failureReason() });
       return undefined;
     }
     try {
       kernel.ping();
-    } catch {
+    } catch (error) {
+      log.warn('native.ping_failed', { reason: error instanceof Error ? error.message : String(error) });
       return undefined;
     }
     return new NativeBackend(kernel);

@@ -14,12 +14,12 @@
  *   100.64/10 CGNAT、::1/fe80::/fc00::/fd00::）无论是否在白名单内**一律拒绝**——
  *   白名单只表达「允许的公网主机」，不能用来放行内网地址（防 SSRF 打元数据服务）。
  */
-import { ErrorMessage } from '../../util/errorMessage.ts';
 import { isIP } from 'node:net';
 import { EgressBlockedError } from './egressBlockedError.ts';
 import { IpAddress } from '../../util/ipAddress.ts';
 import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from '../../security/ssrfPolicy.ts';
-import { SsrfGuard } from '../../security/ssrfGuard.ts';
+import { EgressPolicy } from '../../security/egressPolicy.ts';
+import { PinnedFetch } from '../../security/pinnedFetch.ts';
 import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
 
 export type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
@@ -58,8 +58,7 @@ export class NetworkEgressGuard {
   private readonly blockPrivate: boolean;
   /** 生效的 SSRF 策略表（可配置；缺省默认档）。 */
   private readonly policy: SsrfPolicy;
-  /** DNS 级 SSRF 复核器（2026-11-07 审计 P1-12：字面量之外再解析域名）。 */
-  private readonly ssrf: SsrfGuard;
+  private readonly lookup: NetworkEgressOptions['lookup'];
 
   /**
    * @param options 网络外联守卫配置（白名单与 SSRF 拦截开关）。
@@ -68,16 +67,7 @@ export class NetworkEgressGuard {
     this.allowed = new Set(options.allowedHosts.map(NetworkEgressGuard.toHost));
     this.blockPrivate = options.blockPrivateRanges ?? true;
     this.policy = options.policy ?? DEFAULT_SSRF_POLICY;
-    const lookup = options.lookup;
-    this.ssrf =
-      lookup === undefined
-        ? new SsrfGuard()
-        : new SsrfGuard(async (hostname) =>
-            (await lookup(hostname)).map((address) => ({
-              address,
-              family: isIP(address) === 6 ? 6 : 4,
-            })),
-          );
+    this.lookup = options.lookup;
   }
 
   /** 断言 URL 可外联；命中私有网段或不在白名单则抛 EgressBlockedError（fail-closed）。
@@ -104,26 +94,23 @@ export class NetworkEgressGuard {
   }
 
   public async assertAllowedResolved(url: string | URL): Promise<void> {
+    await this.resolveAllowed(url);
+  }
+
+  private async resolveAllowed(url: string | URL): Promise<readonly string[]> {
     const text = this.stringify(url);
     this.assertAllowed(url);
-    const host = this.hostOf(url);
-    if (!this.blockPrivate || host === undefined || isIP(host) !== 0) {
-      return;
-    }
-    try {
-      await this.ssrf.assertNotSsrf(text, {
-        allowPrivate: false,
-        allowMetadata: false,
-        resolveDns: true,
-        policy: this.policy,
-      });
-    } catch (error) {
-      const detail = ErrorMessage.of(error);
+    const verdict = await EgressPolicy.resolve(text, {
+      env: {}, lookup: this.lookup,
+      ssrf: { allowPrivate: !this.blockPrivate, allowMetadata: false, policy: this.policy },
+    });
+    if (verdict.blocked) {
       throw new EgressBlockedError(
-        `网络外联被 SSRF 策略拒绝（域名解析命中私网/元数据）: ${String(text)} —— ${String(detail)}`,
+        `网络外联被 SSRF 策略拒绝（域名解析命中私网/元数据）: ${text} —— ${verdict.reason}`,
         text,
       );
     }
+    return verdict.addresses;
   }
 
   /** 包一层 fetch：先校验外联地址，再放行原始 fetch。
@@ -138,36 +125,45 @@ export class NetworkEgressGuard {
    * @returns 带外联校验的 fetch 包装（拒绝时抛 EgressBlockedError，不发起请求）。
    */
   public wrapFetch(original: typeof fetch): typeof fetch {
-    return (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
-      const anyInput = input as { href?: string; url?: string } | string | URL;
-      const url =
-        typeof anyInput === 'string'
-          ? anyInput
-          : anyInput instanceof URL
-            ? anyInput.href
-            : (anyInput.url ?? anyInput.href ?? '');
-      // 2026-11-07 审计 P1-12：只查 URL 字面量会被 DNS rebinding / 白名单域名指向私网绕过；
-      // 外联前先解析并逐 IP 复核（解析失败 fail-closed）。
-      await this.assertAllowedResolved(url);
-      let current: string = url;
-      let response = await original(current, {
-        ...init,
-        redirect: 'manual',
-      });
-      for (let hop = 0; hop < NetworkEgressGuard.MAX_REDIRECT_HOPS; hop += 1) {
-        const status = response.status;
+    return async (input, init) => {
+      let current = new Request(input, init);
+      for (let hop = 0; ; hop += 1) {
+        current.signal.throwIfAborted();
+        const addresses = await this.resolveAllowed(current.url);
+        const response = await PinnedFetch.run(current, {}, addresses, original);
         const location = response.headers.get('location');
-        if (status < 300 || status >= 400 || location === null) {
+        if (location === null || ![301, 302, 303, 307, 308].includes(response.status) ||
+            current.redirect === 'manual') {
           return response;
         }
-        const next = new URL(location, current).href;
-        await this.assertAllowedResolved(next);
-        current = next;
-        response = await original(current, { ...init, redirect: 'manual' });
+        await response.body?.cancel();
+        if (current.redirect === 'error' || hop >= NetworkEgressGuard.MAX_REDIRECT_HOPS) {
+          throw new EgressBlockedError('出站请求禁止继续重定向', current.url);
+        }
+        current = NetworkEgressGuard.redirect(current, location, response.status);
       }
-      // 跳数耗尽仍 3xx：按上一次响应原样返回（调用方自行判定），不再跟随。
-      return response;
-    }) as typeof fetch;
+    };
+  }
+
+  private static redirect(request: Request, location: string, status: number): Request {
+    const previous = new URL(request.url);
+    const next = new URL(location, previous);
+    const sameOrigin = previous.origin === next.origin;
+    const rewrite = request.method !== 'GET' && request.method !== 'HEAD' &&
+      (status === 303 || (request.method === 'POST' && (status === 301 || status === 302)));
+    const method = rewrite ? 'GET' : request.method;
+    if ((!rewrite && request.body !== null) || (!sameOrigin && method !== 'GET' && method !== 'HEAD')) {
+      throw new EgressBlockedError('出站重定向禁止重放请求体或跨源写操作', next.href);
+    }
+    const headers = sameOrigin ? new Headers(request.headers) : new Headers();
+    if (rewrite) {
+      for (const name of ['content-encoding', 'content-language', 'content-length',
+        'content-location', 'content-type', 'transfer-encoding']) headers.delete(name);
+    }
+    return new Request(next, {
+      method, headers, redirect: request.redirect, signal: request.signal,
+      credentials: sameOrigin ? request.credentials : 'omit',
+    });
   }
 
   /** 主机是否命中白名单（后缀匹配）。

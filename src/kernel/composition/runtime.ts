@@ -25,6 +25,7 @@ import type { Skill, MoireOptions } from '../skill/skill.ts';
 import type { PromotionLedgerPort, SkillRestorePlan } from '../../contracts/ports/runtime/evolution.ts';
 import { join } from 'node:path';
 import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletionGateFactory.ts';
+import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
 import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
 import { ServiceKeys } from './serviceKeys.ts';
 import { log } from '../util/logger.ts';
@@ -71,6 +72,7 @@ export class Runtime {
     // U4 RLVR 进化闭环：启用时构造「可验证门禁 + RLVR sample-filter-replay」控制器并赋给 runtime.evolution，
     // 取代/补充 config.evolution 注入（装配细节见 {@link evolutionOf}）。缺省关，零破坏。
     const evolutionController: EvolutionController | undefined = Runtime.evolutionOf(config);
+    const verificationRunner = new ShellTestCommandRunner(config.sandbox, gate);
     const runtime: OmniHarnessRuntime = {
       config,
       model: config.model,
@@ -82,6 +84,7 @@ export class Runtime {
       escalation: config.escalation,
       elevatedSandbox: config.elevatedSandbox,
       gate,
+      verificationRunner,
       toolResourceGate: new ToolResourceGate(),
       supervisor,
       spiller: config.spiller,
@@ -116,7 +119,7 @@ export class Runtime {
       // M94 统一工具结果预算读数：回合级台账（Agent 回合收尾写、哨兵 context 分区读）。
       toolResultBudgetReadout: new ToolResultBudgetLedger(),
       // A1 回合完成闸门：组合根注入实现（core 只认端口 `CompletionGateFactory`），口径见其模块头。
-      completionGateFactory: (ctx) => TurnCompletionGateFactory.of(ctx),
+      completionGateFactory: (ctx) => TurnCompletionGateFactory.of(ctx, verificationRunner),
       // VER-06（2026-10-21）：reviewer 默认注入，完成声明且有 diff 时跑一次干净上下文审查。
       // 默认 advisory；`OMNI_REVIEW_BLOCK=1` 阻断；`OMNI_REVIEW=off|0` 关闭；
       ...Runtime.reviewerField(config),

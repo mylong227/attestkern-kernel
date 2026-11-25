@@ -52,7 +52,7 @@ export class MemoryStackAssembler {
         { governance: partial.longTermMemoryGovernance !== false },
       );
     const memoryExtractor =
-      partial.memoryConsolidate !== false && model !== undefined
+      partial.memoryConsolidate === true && model !== undefined
         ? new MemoryExtractor(model, longTermMemory, {
             maxFactsPerTurn: partial.memoryConsolidateMaxFacts,
             // G9/M3：默认排除工具输出（投毒闸）；显式开启时抽出的事实标 untrusted。

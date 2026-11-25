@@ -108,3 +108,11 @@ jobs:
         run: OMNI_SANDBOX_CANARY_REQUIRED=1 node scripts/sandboxCanary.ts --real
       - name: headless 冒烟（只用公开入口）
         run: node examples/headless.mjs
+      - name: 安装并冒烟 npm tarball
+        shell: bash
+        run: |
+          pack_dir="$(mktemp -d)"
+          archive="$(npm pack --ignore-scripts --pack-destination "$pack_dir" --quiet)"
+          cd "$pack_dir"
+          npm install --ignore-scripts --no-audit --no-fund "./$archive"
+          node node_modules/@omniharness/kernel/examples/headless.mjs

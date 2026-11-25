@@ -244,6 +244,7 @@ export class OmniKernelAssembler {
         ...(options.token === undefined ? {} : { token: options.token }),
       },
       ...(options.corsOrigin === undefined ? {} : { corsOrigin: options.corsOrigin }),
+      ...(options.authorizeSession === undefined ? {} : { authorizeSession: options.authorizeSession }),
       ...(options.discoverSessions === undefined
         ? { discoverSessions: () => OmniKernelAssembler.discoverStoredSessions(input.storage) }
         : { discoverSessions: options.discoverSessions }),

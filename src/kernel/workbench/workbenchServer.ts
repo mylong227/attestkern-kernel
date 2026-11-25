@@ -34,6 +34,7 @@ import { SessionProjector, type ProjectSessionLabels } from './projectSession.ts
 import { Shape } from '../util/shapeGuard.ts';
 import { log } from '../util/logger.ts';
 import { KernelEnv } from '../config/kernelEnv.ts';
+import type { WorkbenchSessionAuthorizer } from './workbenchSessionAuthorizer.ts';
 
 
 /** 服务器选项。 */
@@ -52,6 +53,7 @@ export interface WorkbenchServerOptions {
   readonly corsOrigin?: string | undefined;
   /** 历史会话发现钩子（可选）：UI 侧边栏的「过去会话」数据源；缺省只有 hub 所见的活跃会话。 */
   readonly discoverSessions?: (() => Promise<readonly string[]>) | undefined;
+  readonly authorizeSession?: WorkbenchSessionAuthorizer | undefined;
 }
 
 /** `listen()` 的返回（port 0 时为真实端口）。 */
@@ -95,6 +97,7 @@ export class WorkbenchServer {
   private readonly corsOrigin: string;
   private readonly discoverSessions: (() => Promise<readonly string[]>) | undefined;
   private readonly guard: ServerAuthGuard;
+  private readonly authorizeSession: WorkbenchSessionAuthorizer | undefined;
   private readonly http: Server;
   /** `close()` 的幂等缓存（与 McpHttpServer 同口径：重复/并发 close 共用同一个 promise）。 */
   private closePromise: Promise<void> | undefined;
@@ -108,6 +111,7 @@ export class WorkbenchServer {
     this.requestedPort = options.http.port;
     this.corsOrigin = options.corsOrigin ?? CORS_LOOPBACK_ECHO;
     this.discoverSessions = options.discoverSessions;
+    this.authorizeSession = options.authorizeSession;
     // 显式 corsOrigin 必须同时进入 Origin 防线（MCP-3 同型缺陷）：否则 CORS 头放行了、
     // ServerAuthGuard 仍按「非回环 Origin」401，选项等于装饰品。
     this.guard = new ServerAuthGuard(
@@ -142,6 +146,9 @@ export class WorkbenchServer {
    */
   public async listen(): Promise<WorkbenchListenAddress> {
     ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
+    if (!ServerAuthGuard.isLoopback(this.host) && this.authorizeSession === undefined) {
+      throw new Error('非回环工作台需要配置 authorizeSession');
+    }
     // 端口 0：先取一个 Fetch 可连接的临时端口（避免落到 6000 等坏端口，浏览器 SSE 连不上）。
     const port = this.requestedPort === 0 ? await SafePort.acquire(this.host) : this.requestedPort;
     return new Promise((resolve, reject) => {
@@ -242,12 +249,16 @@ export class WorkbenchServer {
         this.json(response, 200, { ok: true, service: 'omniharness-workbench' });
         return;
       }
-      if (!this.guard.verify(request)) {
-        this.json(response, 401, { error: `未授权（Bearer / ?token= / cookie）` });
+      if (!this.guard.verify(request, ServerAuthGuard.isLoopback(this.host))) {
+        this.json(response, 401, { error: '未授权' });
         return;
       }
       if (request.method === 'GET' && path === '/api/sessions') {
-        this.json(response, 200, { sessions: await this.sessionList() });
+        const visible = [];
+        for (const session of await this.sessionList()) {
+          if (await this.sessionAllowed(request, session.sessionId, 'read')) visible.push(session);
+        }
+        this.json(response, 200, { sessions: visible });
         return;
       }
       const sessionMatch = /^\/api\/sessions\/([^/]+)(\/(events|state|answers))?$/.exec(path);
@@ -259,6 +270,10 @@ export class WorkbenchServer {
           throw new HttpError(400, `会话 id 不是合法的 URL 编码`);
         }
         const sub = sessionMatch[3];
+        const operation = sub === 'answers' && request.method === 'POST' ? 'answer' : 'read';
+        if (!(await this.sessionAllowed(request, sessionId, operation))) {
+          throw new HttpError(403, '会话访问未授权');
+        }
         if (sub === undefined && request.method === 'GET') {
           const events = await this.sessionEvents(sessionId);
           this.json(
@@ -387,6 +402,13 @@ export class WorkbenchServer {
     }
     const live = this.hub.eventsOf(sessionId);
     return live.length > 0 ? SessionProjector.mergeEvents(history, live) : history;
+  }
+
+  private async sessionAllowed(
+    request: IncomingMessage, sessionId: string, operation: 'read' | 'answer',
+  ): Promise<boolean> {
+    const authorize = this.authorizeSession;
+    return authorize === undefined || (await authorize(request, sessionId, operation)) === true;
   }
 
   /**

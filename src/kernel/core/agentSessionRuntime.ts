@@ -180,6 +180,7 @@ export class AgentSessionRuntime {
     recorder: SessionRecorder,
     eventLog: AppendOnlyEventLog,
     session?: Session,
+    persistedEventCount = 0,
   ): AgentSessionOpen {
     // 预留 → 正式登记：两者之间没有 await，故不会出现「既不在预留表也不在跑表」的窗口。
     // 收养预留的取消令牌：加载期已按下的取消必须延续到回合里（不是换一个新令牌重新开始）。
@@ -194,7 +195,9 @@ export class AgentSessionRuntime {
       this.checkpoints.registerLiveEvents?.(sessionId, () => eventLog.all());
       liveRegistered = true;
       const live: { runner?: TurnRunner } = {};
-      const persister = new EventPersister(this.storage, sessionId, () => eventLog.all());
+      const persister = new EventPersister(this.storage, sessionId, () => eventLog.all(), {
+        persistedEventCount,
+      });
       rewinder = this.registerRewinder(sessionId, recorder, persister, () => live.runner);
       const entry: SessionRunEntry = {
         cancel: reservation?.cancel ?? new CancellationToken(),
@@ -251,10 +254,15 @@ export class AgentSessionRuntime {
     await persister.flush();
     const needsFullSave = persister.hasUnsaved(eventLog.all());
     persister.dispose();
-    const persistedAt = eventLog.size();
+    let persistedAt = eventLog.size();
     let error: string | undefined;
     if (needsFullSave) {
-      error = await this.save(sessionId, eventLog.all());
+      if (persister.requiresAtomicAppend) {
+        persistedAt = persister.savedCount;
+        error = persister.failureReason() ?? '会话历史未能安全落盘';
+      } else {
+        error = await this.save(sessionId, eventLog.all());
+      }
     } else {
       await this.writeSummary(sessionId, eventLog.all());
     }
@@ -329,9 +337,14 @@ export class AgentSessionRuntime {
   public async save(
     sessionId: string,
     events: readonly SessionEvent[],
+    expectedCount?: number,
   ): Promise<string | undefined> {
     try {
-      await this.storage.save(sessionId, events);
+      if (expectedCount !== undefined && this.storage.atomicAppend === true && this.storage.append !== undefined) {
+        await this.storage.append(sessionId, events, expectedCount);
+      } else {
+        await this.storage.save(sessionId, events);
+      }
       return undefined;
     } catch (error) {
       const message = ErrorMessage.of(error);

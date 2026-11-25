@@ -80,12 +80,25 @@ export class EgressPolicy {
     rawUrl: string,
     options: EgressPolicyOptions = {},
   ): Promise<EgressVerdict> {
-    const sync = EgressPolicy.check(rawUrl, options);
+    const resolved = await EgressPolicy.resolve(rawUrl, options);
+    return resolved.blocked ? resolved : { blocked: false };
+  }
+
+  /** Resolves the exact addresses a transport is allowed to connect to. */
+  public static async resolve(
+    rawUrl: string,
+    options: EgressPolicyOptions = {},
+  ): Promise<
+    { readonly blocked: false; readonly addresses: readonly string[] } |
+    { readonly blocked: true; readonly reason: string }
+  > {
+    const env = { ...(options.env ?? KernelEnv.current()) };
+    const sync = EgressPolicy.check(rawUrl, { ...options, env });
     if (sync.blocked) return sync;
     const url = EgressPolicy.parse(rawUrl);
     if (url === undefined) return { blocked: true, reason: `非法 URL（${String(rawUrl)}）` };
-    const host = url.hostname.replace(/\.$/u, '');
-    if (isIP(host) !== 0) return { blocked: false };
+    const host = url.hostname.replace(/^[\[]|[\]]$|\.$/gu, '');
+    if (isIP(host) !== 0) return { blocked: false, addresses: [host] };
     let addresses: readonly string[];
     try {
       addresses =
@@ -95,19 +108,20 @@ export class EgressPolicy {
     } catch {
       return { blocked: true, reason: `DNS 解析失败（fail-closed）: ${String(host)}` };
     }
-    const env = options.env ?? KernelEnv.current();
     const ssrfOptions: SsrfOptions = options.ssrf ?? {
       allowPrivate: env[ENV.egressAllowPrivate] === '1',
       allowMetadata: false,
     };
+    const guard = new SsrfGuard();
     for (const address of addresses) {
-      const verdict = new SsrfGuard().inspectHost(address, ssrfOptions);
+      if (isIP(address) === 0) return { blocked: true, reason: 'DNS 返回非 IP 地址' };
+      const verdict = guard.inspectHost(address, ssrfOptions);
       if (verdict.blocked) return { blocked: true, reason: verdict.reason };
     }
     if (addresses.length === 0) {
       return { blocked: true, reason: `DNS 无地址（fail-closed）: ${String(host)}` };
     }
-    return { blocked: false };
+    return { blocked: false, addresses: [...addresses] };
   }
 
   /**

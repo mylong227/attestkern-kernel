@@ -7,5 +7,5 @@ export interface CompletionGate {
    * @param sessionId 会话 id。
    * @returns 失败摘要；验证通过、未验证或无法验证时为 undefined。
    */
-  verify(sessionId: string): Promise<string | undefined>;
+  verify(sessionId: string, signal?: AbortSignal | undefined): Promise<string | undefined>;
 }

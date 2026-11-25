@@ -22,8 +22,7 @@ import { SelfVerifyPolicy } from './selfVerifyPolicy.ts';
 import { TestCountParser } from './testCountParser.ts';
 import { TestFailureDigest } from './testFailureDigest.ts';
 import { StackFrameParser } from './stackFrameParser.ts';
-import { ShellTestCommandRunner } from './shellTestCommandRunner.ts';
-import type { TestCommandRunner } from './testCommandRunner.ts';
+import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 
 /** 构造依赖。 */
 export interface TurnEndCompletionGateDeps {
@@ -31,8 +30,8 @@ export interface TurnEndCompletionGateDeps {
   readonly policy: SelfVerifyPolicy;
   /** 工作区根（命令的 cwd）。 */
   readonly workspaceRoot: string;
-  /** 命令执行器（缺省 `ShellTestCommandRunner`；可注入替身）。 */
-  readonly runner?: TestCommandRunner | undefined;
+  /** 由运行时注入的受控命令执行器。 */
+  readonly runner: TestCommandRunner;
   /** 进程环境（缺省 `process.env`；可注入）。 */
   readonly env?: NodeJS.ProcessEnv | undefined;
 }
@@ -57,15 +56,16 @@ export class TurnEndCompletionGate {
   public constructor(deps: TurnEndCompletionGateDeps) {
     this.policy = deps.policy;
     this.workspaceRoot = deps.workspaceRoot;
-    this.runner = deps.runner ?? new ShellTestCommandRunner();
+    this.runner = deps.runner;
   }
 
   /**
    * 跑一次验证命令。
-   * @param _sessionId 会话 id（本实现不使用；保留签名以匹配闸门契约）。
-   * @returns 失败/超时的可读摘要；通过或无法执行时为 undefined（fail-open）。
+   * @param sessionId 审批归属的会话 id。
+   * @param signal 回合取消信号。
+   * @returns 未通过时的可读摘要。
    */
-  public async verify(_sessionId: string): Promise<string | undefined> {
+  public async verify(sessionId: string, signal?: AbortSignal | undefined): Promise<string | undefined> {
     const command = this.policy.command;
     try {
       const outcome = await this.runner.run(
@@ -73,6 +73,8 @@ export class TurnEndCompletionGate {
         this.workspaceRoot,
         this.policy.timeoutMs,
         this.policy.maxOutputBytes,
+        sessionId,
+        signal,
       );
       if (outcome.timedOut) {
         return (
@@ -91,9 +93,10 @@ export class TurnEndCompletionGate {
         return `[完成闸门] 回合结束验证未通过（exit=${String(outcome.exitCode)}）：${String(command)}\n${String(withHints)}`;
       }
       return this.unverifiedOf(command, outcome.output);
-    } catch {
-      // fail-open：命令跑不起来（工具链缺失等）不拦收尾 —— 闸门是增强，不是环境检测器。
-      return undefined;
+    } catch (error) {
+      signal?.throwIfAborted();
+      const reason = error instanceof Error ? error.message : String(error);
+      return `[完成闸门] 无法验证：${reason}`;
     }
   }
 

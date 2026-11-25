@@ -1,13 +1,8 @@
 import type { SandboxAction, SandboxDecision, SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { CommandPolicy } from './commandPolicy.ts';
+import type { PolicySandboxOptions } from './policySandboxOptions.ts';
 
-/** 策略沙箱选项。 */
-export interface PolicySandboxOptions {
-  /** 工作区根目录（路径白名单基准，越界即拒绝）。 */
-  readonly workspaceRoot: string;
-  /** 额外危险命令模式（合并进默认黑名单）。 */
-  readonly extraPatterns?: readonly RegExp[];
-}
+export type { PolicySandboxOptions } from './policySandboxOptions.ts';
 
 /**
  * 策略沙箱适配器：危险命令黑名单 + 工作区路径白名单，命中即拒绝（fail-closed）。
@@ -23,11 +18,13 @@ export class PolicySandbox implements SandboxPort {
 
   /** 命令策略（黑名单 + 路径白名单的唯一实现）。 */
   private readonly policy: CommandPolicy;
+  private readonly allowCommands: boolean;
 
   /**
    * @param options 策略沙箱选项（工作区根目录与额外危险模式）。
    */
   public constructor(options: PolicySandboxOptions) {
+    this.allowCommands = options.allowCommands !== false;
     this.policy = new CommandPolicy({
       workspaceRoot: options.workspaceRoot,
       reasonPrefix: `命中危险命令规则: `,
@@ -41,6 +38,9 @@ export class PolicySandbox implements SandboxPort {
    * @returns 决策结果：命令走黑名单、路径走白名单，命中即 fail-closed 拒绝。
    */
   public async check(action: SandboxAction): Promise<SandboxDecision> {
+    if (action.kind === 'command' && !this.allowCommands) {
+      return { allowed: false, category: 'os', reason: '缺少系统沙箱，默认禁用命令执行。请显式配置命令沙箱。' };
+    }
     return this.policy.check(action);
   }
 }

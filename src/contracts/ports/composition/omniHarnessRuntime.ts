@@ -10,6 +10,7 @@ import type { SandboxPort } from '../runtime/sandbox.ts';
 import type { ApprovalPort } from '../runtime/approval.ts';
 import type { EscalationPort } from '../runtime/escalation.ts';
 import type { ToolGatePort } from '../runtime/toolGatePort.ts';
+import type { TestCommandRunner } from '../runtime/testCommandRunner.ts';
 import type { ToolResourceGatePort } from '../runtime/toolResourceGatePort.ts';
 import type { SupervisorPort } from '../runtime/supervisor.ts';
 import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts';
@@ -59,6 +60,7 @@ export interface OmniHarnessRuntime {
   readonly elevatedSandbox: SandboxPort;
   /** 统一门禁（审批 + 沙箱 + 计划态，#77 计划门禁在此生效）：StepRunner 与 run_code 共用。 */
   readonly gate: ToolGatePort;
+  readonly verificationRunner?: TestCommandRunner | undefined;
   /**
    * 工具级资源域闸（2026-10-28，BLOCKERS §5）：跨会话互斥浏览器等宿主资源。
    * **进程级单例**（全会话共享锁表）由组合根持有；`OMNI_TOOL_DOMAIN_LOCKS=0` 关闭。

@@ -92,6 +92,17 @@ export type EnvName = (typeof ENV)[keyof typeof ENV];
 
 /** 纯静态环境读取器：全仓唯一允许直接读 `process.env` 的类。 */
 export class KernelEnv {
+  private static readonly CHILD_KEYS = new Set([
+    'PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'COMSPEC',
+    'TMP', 'TEMP', 'TMPDIR', 'LANG', 'LC_ALL', 'TZ',
+  ]);
+
+  public static childProcess(): NodeJS.ProcessEnv {
+    return Object.fromEntries(Object.entries(KernelEnv.SOURCE).filter(
+      ([name]) => KernelEnv.CHILD_KEYS.has(name.toUpperCase()),
+    ));
+  }
+
   /** 进程环境引用（唯一读取点；不复制，保持运行期可变语义）。 */
   private static readonly SOURCE: NodeJS.ProcessEnv = process.env;
 

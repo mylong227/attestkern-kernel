@@ -425,7 +425,7 @@ export class OmniKernel {
    *
    * 与 `exportAuditBundle()` 的分工：后者交付全量事件流（归档取证）；本方法只为
    * 选中事件附包含证明（M14），未选事件不出包；回执链裁剪到证书绑定的必需前缀。
-   * 证书仍绑定导出时的全局链尾（与 `certificate()` 同实现）。
+   * 仅当回执链前缀均属于所选会话时，证书绑定该前缀。
    * @param selections 每会话的披露选择（indices 为事件下标，0 起）。
    * @param directory 目标目录（缺省 `<workspace>/.omniharness/audit-bundles/<issuer>-<时间>.disclosure`）。
    * @returns 生成的文件路径 + 已签名包 + 摘要。
@@ -445,6 +445,15 @@ export class OmniKernel {
     if (selections.length === 0) {
       throw new Error(`OmniKernel: exportDisclosurePack 需要至少一个会话的披露选择`);
     }
+    await receipts.flush();
+    const selectedIds = new Set(selections.map((selection) => selection.sessionId));
+    const chain = receipts.chain.export();
+    const allowedChain = chain.every((entry) => selectedIds.has(entry.payload.sessionId)) ? chain : undefined;
+    const receipt = allowedChain === undefined || allowedChain.length === 0 ? undefined : {
+      issuerId: receipts.issuerId,
+      receiptCount: allowedChain.length,
+      tailHash: receipts.chain.tailHash(),
+    };
     const runs = [];
     for (const selection of selections) {
       const events = await this.agent.eventsOf(selection.sessionId);
@@ -453,17 +462,19 @@ export class OmniKernel {
           `OmniKernel: 会话 ${String(selection.sessionId)} 没有事件，无法披露`,
         );
       }
-      // 证书绑定导出时的全局链尾（issuer 单链跨会话共享）；下标指全量流中的位置。
-      const signedCertificate = await this.certificate(selection.sessionId);
+      const certificate = ExecutionCertificates.build({
+        events, sessionId: selection.sessionId, tools: this.runtime.tools.list(),
+        ...(receipt === undefined ? {} : { receipt }),
+      });
       runs.push({
         events,
         indices: selection.indices,
-        certificate: signedCertificate.certificate,
+        certificate,
       });
     }
     const pack = DisclosurePacks.build({
       runs,
-      receipts: receipts.chain.export(),
+      receipts: allowedChain,
       exportedAt: new Date().toISOString(),
     });
     const signed = await DisclosurePacks.sign(pack, signer);

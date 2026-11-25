@@ -98,7 +98,7 @@
 `probeDefaultSandbox()` 的探测顺序是：Linux Landlock → Windows 原生写隔离 →
 macOS seatbelt。全部不可用时：
 
-- 未设 `OMNI_SANDBOX_STRICT=1`：回落到 `PolicySandbox`，并明确 warn 这不是隔离；
+- 未设 `OMNI_SANDBOX_STRICT=1`：使用 `PolicySandbox` 检查路径，禁用宿主命令并告警；
 - 设了 `OMNI_SANDBOX_STRICT=1`：抛 `ConfigError`，宁可不起跑，不静默降级。
 
 该变量只作用于**缺省探测**。显式选择 `--sandbox policy` 是使用者的自主决定；
@@ -131,10 +131,9 @@ checkpoint/rollback（git 状态操作通常经 `shell`，检查点/回滚是治
 
 需要单独说明的三个执行面：
 
-- **长时程 `verify`**：`LongHorizonProtocol.verify()` 执行前对 `verifyCommand` 调
-  `sandbox.check({ kind: 'command' })`，拒绝则 `ran:false`。但 `VerifyCommandRunner`
-  直接以 `shell:true` spawn，**不调用 `wrapCommand`**：这是“过门禁裁决”，不是“过 OS
-  包装”；宿主若要求 OS 级隔离，需在 verify 执行面另接包装。
+- **自动验证**：写后、回合末和长时程验证共用受控命令执行器。命令经审批、沙箱检查和
+  `wrapCommand` 后才启动，子进程只收到基础运行变量。长时程命令取宿主配置，
+  工作区状态只记录进度。回合自验证需显式开启。
 - **workflow 隔离提交**：`WorkflowIsolatedRun` 在独立 worktree 中跑；只有结果成功且
   `guard` 对 `changedPaths()` 的**每个路径**调用
   `sandbox.check({ kind: 'file_write', target: join(workspaceRoot, path) })` 全部放行后，
@@ -171,8 +170,7 @@ checkpoint/rollback（git 状态操作通常经 `shell`，检查点/回滚是治
 - **审计包与选择性披露**：审计包＝事件流 + 执行证书 + 回执链（+ 可选执行图）可整包签名，
   离线复核 `AuditBundles.verify()`；选择性披露包只出选中事件，每条附 `EventMerkle`
   包含证明锚回证书根，回执链只带证书绑定所需前缀，复核 `DisclosurePacks.verify()`。
-  后者**不证明**未披露事件存在或不存在，且单 issuer 前缀会带出未披露会话的动作回执
-  （已知泄露面）。
+  共享回执链只有在所需前缀全部属于所选会话时才附带，否则包仅提供所选事件的证明。
 
 ### 6.3 `AuditPacks.verify` 的判定口径
 
@@ -247,10 +245,9 @@ TSA 信任输入。
   与时间衰减控制召回。会话存档另由 `SessionGc` 按 `keepNewest`、年龄、总量上限与孤儿
   附件回收，删除失败逐组跳过。
 - **会话存档完整性**：`JsonlStorage.save()` 用唯一临时文件 + `rename` 原子替换；
-  `append()` 先比对“本实例上次写入的条数与字节数”，再在同一文件描述符上
-  `fstat → 写 → fstat` 复核，任何不一致即抛错，由调用方回退全量写。崩溃只可能留下最后
-  一行的残行；`load()` 对坏行跳过并告警，全坏时额外告警。**单行损坏不是 fail-closed**，
-  这是可用性取向的已知边界；回执链/遥测等追加式账本另用 `DurableJsonlAppender`：尾字节
+  `append()` 在进程间锁内校验条数和链尾再追加。SQLite 在同一写事务内复核前缀。
+  冲突报告落盘失败并保留已提交历史。JSONL 读取能跳过坏行，追加会拒绝损坏前缀。
+  回执链和遥测等追加式账本另用 `DurableJsonlAppender`：尾字节
   非换行即截断残行并写 tombstone、写必 fsync、非 ENOENT 读错误上抛，消费方须跳过
   tombstone。
 
@@ -266,13 +263,11 @@ TSA 信任输入。
 - **密钥与签名者**：私钥文件、vault 密钥、签名服务的保管与轮换属宿主（Windows 上 0600 是
   no-op，ACL 由宿主）；私钥泄露者可伪造回执/证书。没有 HSM/witness 时，签发方仍可整体重写历史。
 - **注入与出站**：规则检测有漏报/误报；CapFlow 是会话级能力粗粒度，不是解释器级逐值
-  污点；`shadow` 只提供证据。SSRF 各入口默认档不一致（`SsrfGuard.defaultOptions` 放行
-  私网，`EgressPolicy` 拒绝私网），严格模式需显式开启；DNS 重绑定在“检查→连接”之间仍有
-  窗口，第三方 fetch/浏览器适配器若绕过 `EgressPolicy` 不在守卫内。
+  污点；`shadow` 只记录规则命中。内置网页抓取与出站 fetch 包装使用通过校验的地址建连。
+  浏览器与宿主提供的自定义传输仍需在网络层施加策略。
 - **OS 隔离与包装**：策略档不是隔离；Windows 原生只限制写；容器共享宿主内核且
   workspace 可写；Landlock 依赖外部 helper；探测不到即拒绝，探测到也不等于已隔离。
-  长时程 verify 只过 `sandbox.check`，自验证测试命令由宿主配置/探测并受预算约束，二者
-  都不经逐次审批与 `wrapCommand`；生产应使用 OS 级沙箱或收紧命令来源。
+  自动测试使用能提供 `wrapCommand` 的沙箱。宿主按任务选择足够的读、写和网络限制。
 - **演示档位与会话存档**：`AutoApproval` + `PassthroughSandbox` 只用于演示/测试，生产
   必须换成 fail-closed 审批与真隔离沙箱。会话 `.jsonl` 的单行损坏按跳过处理；需要不可
   篡改历史时应依赖回执链/证书。保留期、备份与异地副本由使用方负责。

@@ -39,27 +39,37 @@ export class NativeKernel {
   private readonly pluginPath: string;
   /** 已加载的 N-API 插件句柄；未构建或加载失败时为 undefined（available() 返回 false）。 */
   private readonly mod: NativeModule | undefined;
+  private readonly loadFailure: string | undefined;
 
   /** 构造：加载 native/omni_napi.node；失败不抛错，available() 返回 false。 */
   public constructor() {
     // 源码位（src/kernel/native/）向上 2 级 = 根；编译产物位（dist/src/kernel/native/）向上 3 级 = 根。
     const here = dirname(fileURLToPath(import.meta.url));
-    const srcPath = join(here, '..', '..', 'native', 'omni_napi.node');
-    const distPath = join(here, '..', '..', '..', 'native', 'omni_napi.node');
-    this.pluginPath = existsSync(srcPath) ? srcPath : distPath;
+    const platform = `${process.platform}-${process.arch}`;
+    const nativeRoot = join(here, '..', '..', '..', 'native');
+    const platformPath = join(nativeRoot, platform, 'omni_napi.node');
+    const candidates = [platformPath, join(nativeRoot, 'omni_napi.node'),
+      join(here, '..', '..', 'native', 'omni_napi.node')];
+    this.pluginPath = candidates.find((candidate) => existsSync(candidate)) ?? platformPath;
     let mod: NativeModule | undefined;
+    let failure: string | undefined;
     try {
       if (existsSync(this.pluginPath)) {
         const loaded = createRequire(import.meta.url)(this.pluginPath) as unknown;
         mod = loaded as NativeModule;
         if (typeof mod.call !== 'function') {
           mod = undefined;
+          failure = '原生模块未导出 call';
         }
+      } else {
+        failure = `未安装 ${platform} 原生模块`;
       }
-    } catch {
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error);
       mod = undefined;
     }
     this.mod = mod;
+    this.loadFailure = failure;
   }
 
   /**
@@ -68,6 +78,10 @@ export class NativeKernel {
    */
   public available(): boolean {
     return this.mod !== undefined;
+  }
+
+  public failureReason(): string | undefined {
+    return this.loadFailure;
   }
 
   /**

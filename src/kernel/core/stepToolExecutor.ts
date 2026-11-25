@@ -276,7 +276,9 @@ export class StepToolExecutor {
       decision = this.capflow?.assess({ name: call.name });
     } catch (error) {
       log.warn('tool.capflow.assess_failed', { tool: call.name, error: String(error) });
-      return false;
+      this.pairing.stageCall(call);
+      this.pairing.stageFailure(call, '能力策略无法裁决，已拒绝工具调用');
+      return true;
     }
     if (decision === undefined) {
       return false;
@@ -388,7 +390,9 @@ export class StepToolExecutor {
       return true;
     } catch (error) {
       log.warn('tool.capflow.cfi_assess_failed', { tool: call.name, error: String(error) });
-      return false;
+      this.pairing.stageCall(call);
+      this.pairing.stageFailure(call, '指令来源策略无法裁决，已拒绝委托');
+      return true;
     }
   }
 

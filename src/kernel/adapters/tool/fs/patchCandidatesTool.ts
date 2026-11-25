@@ -10,8 +10,7 @@ import type {
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import { ShellChildEnv } from '../shell/shellChildEnv.ts';
-import { ShellProcessRunner } from '../shell/shellProcessRunner.ts';
+import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
 import { SelfVerifyPolicy } from '../verify/selfVerifyPolicy.ts';
 import { PatchApplier } from './patchApplier.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
@@ -51,8 +50,8 @@ interface CandidateRun {
 
 /** 工具构造选项（测试注入用）。 */
 export interface PatchCandidatesToolOptions {
-  /** 测试命令执行器（缺省真实 `ShellProcessRunner`）。 */
-  readonly runner?: Pick<ShellProcessRunner, 'run'> | undefined;
+  /** 由宿主提供的受控测试执行器。 */
+  readonly runner?: TestCommandRunner | undefined;
   /** 可选的 System-1 决策引擎（LaYa）：同分候选的最后一层 tie-breaker。 */
   readonly decisionEngine?: DecisionEngine | undefined;
   /** 配置层解析好的测试策略；缺省按工作区证据探测（模型不能自带命令）。 */
@@ -99,7 +98,7 @@ export class PatchCandidatesTool {
   };
 
   /** 真实测试执行器。 */
-  private readonly runner: Pick<ShellProcessRunner, 'run'>;
+  private readonly runner: TestCommandRunner | undefined;
   /** LaYa 决策引擎（可选，只做 tie-breaker）。 */
   private readonly decisionEngine: DecisionEngine | undefined;
   /** 配置层测试策略（模型不可自带测试命令，避免把补丁审批变成任意命令执行）。 */
@@ -113,7 +112,7 @@ export class PatchCandidatesTool {
     private readonly workspaceRoot: string,
     options: PatchCandidatesToolOptions = {},
   ) {
-    this.runner = options.runner ?? new ShellProcessRunner();
+    this.runner = options.runner;
     this.decisionEngine = options.decisionEngine;
     this.policy = options.policy;
   }
@@ -156,7 +155,7 @@ export class PatchCandidatesTool {
     const runs: CandidateRun[] = [];
     const deadline = Date.now() + MAX_TOTAL_TEST_MS;
     for (const candidate of parsed) {
-      runs.push(await this.runCandidate(root, candidate, command, timeoutMs, deadline, context.signal));
+      runs.push(await this.runCandidate(root, candidate, command, timeoutMs, deadline, context));
     }
     const chosen = await this.choose(parsed, runs);
     if (chosen === undefined) {
@@ -290,16 +289,17 @@ export class PatchCandidatesTool {
     command: SelfVerifyPolicy,
     timeoutMs: number,
     deadline: number,
-    signal: AbortSignal | undefined,
+    context: ToolContext,
   ): Promise<CandidateRun> {
+    const runner = this.runner;
     const remaining = deadline - Date.now();
-    if (remaining <= 0) {
+    if (runner === undefined || remaining <= 0) {
       return {
         index: candidate.index,
         passed: false,
         exitCode: null,
-        timedOut: true,
-        note: `总测试预算耗尽，未运行`,
+        timedOut: remaining <= 0,
+        note: runner === undefined ? '未配置受控验证执行器' : '总测试预算耗尽，未运行',
       };
     }
     const coordinator = WorkspaceFileCoordinator.of(root);
@@ -320,17 +320,11 @@ export class PatchCandidatesTool {
             };
           }
           const effectiveTimeout = Math.min(timeoutMs, remaining);
-          const outcome = await this.runner.run(command.command, {
-            cwd: root,
-            env: ShellChildEnv.clean(),
-            timeoutMs: effectiveTimeout,
-            maxBufferBytes: command.maxOutputBytes,
-            // 2026-11-12 审计 P2：取消信号贯穿候选测试——否则取消后候选仍跑到总预算
-            // 600s，且全程持有目标文件写锁（阻塞其它会话）。
-            signal,
-          });
-          const passed =
-            outcome.exitCode === 0 && !outcome.timedOut && !outcome.aborted && !outcome.overflowed;
+          const outcome = await runner.run(
+            command.command, root, effectiveTimeout, command.maxOutputBytes,
+            context.sessionId, context.signal,
+          );
+          const passed = outcome.exitCode === 0 && !outcome.timedOut && outcome.truncated !== true;
           return {
             index: candidate.index,
             passed,
@@ -340,7 +334,7 @@ export class PatchCandidatesTool {
               ? `测试通过`
               : outcome.timedOut
                 ? `超时（${String(timeoutMs)}ms）`
-                : `失败（exit=${String(outcome.exitCode ?? 'null')}，aborted=${String(outcome.aborted)}，overflowed=${String(outcome.overflowed)}）`,
+                : `失败（exit=${String(outcome.exitCode ?? 'null')}，truncated=${String(outcome.truncated === true)}）`,
           };
         } finally {
           await this.restore(root, candidate, leases);

@@ -11,7 +11,7 @@ OmniKernel 是一个不依赖 CLI / Web / TUI 的 agent 内核。宿主把 `Mode
 | 不变量 | 含义 |
 | --- | --- |
 | **可审计** | 会话事件 append-only、按 `seq` 回放；动作级签名回执链（JCS + SHA-256 + 可选 RFC3161 锚定 + 独立复核器）；执行证书绑定事件 Merkle 根 |
-| **fail-closed** | 审批 / 升级 / 完成闸门缺省拒绝；沙箱缺省探测 OS 隔离，探测不到时落 `PolicySandbox` 并明确告警（策略层不是隔离）；读不到安全数据即启动失败 |
+| **fail-closed** | 审批和提权缺省拒绝。沙箱探测失败时继续执行工作区路径策略并禁用命令。自动验证须获授权且实际使用系统沙箱包装 |
 | **模型中立** | 只认 `ModelPort`；OpenAI 兼容 / Anthropic / llama.cpp / 自写适配器同权 |
 | **可嵌入** | 无 CLI 依赖；`OmniKernel.create()` 一次装配，或 `ConfigFactory + Runtime + Agent` 手动接线 |
 

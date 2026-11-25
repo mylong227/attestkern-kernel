@@ -19,7 +19,7 @@
    - `publishConfig` 与包名正确；
    - 版本未在 registry 存在；
    - HEAD 与 `v<version>` tag 一致（tag 冻结在宿主实际消费的提交）。
-4. 打包冒烟（推荐）：
+4. 打包冒烟由 CI 在空目录安装 tarball 后执行。手工复查时可使用：
 
    ```bash
    npm pack --pack-destination .tmp

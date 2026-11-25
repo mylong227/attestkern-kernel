@@ -26,9 +26,13 @@ jobs:
   real-model:
     if: github.event_name == 'workflow_dispatch' || vars.OMNI_ENABLE_MODEL_BENCH == '1'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -55,7 +59,7 @@ jobs:
           if [ -n "$ONLY" ]; then ARGS+=(--only "$ONLY"); fi
           node scripts/eval/longTasksRun.ts "${ARGS[@]}"
       - name: 上传基线
-        if: steps.credentials.outputs.skip != 'true'
+        if: ${{ !cancelled() && steps.credentials.outputs.skip != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: longtask-model-baseline

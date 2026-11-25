@@ -36,6 +36,8 @@ export interface ContainerSandboxOptions {
   readonly pidsLimit?: number | undefined;
   /** 网络模式（缺省 `none` = 断网；显式改成 `bridge` 等即由调用方承担网络风险）。 */
   readonly network?: string | undefined;
+  /** Trusted host files mounted outside the writable workspace. */
+  readonly readOnlyFiles?: ReadonlyMap<string, string> | undefined;
 }
 
 /**
@@ -78,6 +80,7 @@ export class ContainerSandbox implements SandboxPort {
   private readonly dockerBin: string;
   /** 实际使用的镜像。 */
   private readonly image: string;
+  private readonly readOnlyMounts: readonly string[];
   /** 内存上限。 */
   private readonly memory: string;
   /** 进程数上限。 */
@@ -94,6 +97,7 @@ export class ContainerSandbox implements SandboxPort {
    * @throws Error `pidsLimit` 非正整数时抛出（配置错误不该静默变成「无上限」）。
    */
   public constructor(options: ContainerSandboxOptions) {
+    this.readOnlyMounts = ContainerSandbox.mountArguments(options.readOnlyFiles);
     this.workspaceRoot = resolve(options.workspaceRoot);
     this.image = options.image ?? ContainerSandbox.imageFromEnv();
     this.dockerBin = options.dockerBin ?? ContainerSandbox.resolveDockerBin();
@@ -212,6 +216,7 @@ export class ContainerSandbox implements SandboxPort {
       '/tmp',
       '-v',
       `${this.workspaceRoot}:/workspace`,
+      ...this.readOnlyMounts,
       '-w',
       workdir,
       this.image,
@@ -220,6 +225,17 @@ export class ContainerSandbox implements SandboxPort {
     ];
     const head = argv.map((arg) => ContainerSandbox.quoteHostArg(arg, platform)).join(' ');
     return `${head} ${ContainerSandbox.quoteInnerCommand(command, platform)}`;
+  }
+
+  private static mountArguments(files: ContainerSandboxOptions['readOnlyFiles']): string[] {
+    const args: string[] = [];
+    for (const [source, target] of files ?? []) {
+      if (/[,\r\n]/u.test(source) || !/^\/[a-z0-9_.-]+$/iu.test(target) || target === '/workspace') {
+        throw new Error('容器只读文件挂载路径不合法');
+      }
+      args.push('--mount', `type=bind,source=${resolve(source)},target=${target},readonly`);
+    }
+    return args;
   }
 
   /**

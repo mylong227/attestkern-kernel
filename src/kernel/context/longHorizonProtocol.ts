@@ -33,7 +33,7 @@ import { VerifyCommandRunner, type VerifyCommandOutcome } from '../util/verifyCo
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { LongHorizonStateStore, PROGRESS_FILE } from './longHorizonStateStore.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
-import { EffectDeniedError, EffectExecutor } from '../core/effects/effectExecutor.ts';
+import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
 
 /** 功能清单里的一项。 */
 export interface LongHorizonFeature {
@@ -129,13 +129,10 @@ export interface LongHorizonProtocolOptions {
   readonly verifyTimeoutMs?: number | undefined;
   /** 验证命令输出上限（字节，缺省 64KB）。 */
   readonly verifyMaxOutputBytes?: number | undefined;
-  /**
-   * 沙箱端口（可选）：配置后验证命令必须先过沙箱，拒绝即不执行。
-   *
-   * 2026-11-22 收敛：旧实现直接 `VerifyCommandRunner.run`，是「每个副作用都过门禁」
-   * 承诺之外的一条旁路（长时程验证命令同样是任意 shell）。
-   */
+  /** 可选的独立沙箱裁决端口。执行由宿主注入的验证执行器负责。 */
   readonly sandbox?: SandboxPort | undefined;
+  readonly verificationRunner?: TestCommandRunner | undefined;
+  readonly sessionId?: string | undefined;
   /** 可注入时钟（测试用；缺省 `Date.now`）。 */
   readonly now?: (() => number) | undefined;
 }
@@ -149,7 +146,6 @@ const INIT_CMD = 'init.cmd';
 /** slug 白名单（不含 `..` / 分隔符 / 绝对路径）。 */
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 /** 验证结果复用窗口：同一回合内完成闸门与回合末记录共用一次命令执行。 */
-const VERIFY_CACHE_TTL_MS = 60_000;
 /** 单条用户提示写入 progress 的最大字符数。 */
 const MAX_PROMPT_CHARS = 400;
 /** 功能清单的初始条目上限。 */
@@ -220,11 +216,8 @@ export class LongHorizonProtocol {
   /** 状态件存储（文件 IO 与协议语义分离）。 */
   private readonly store: LongHorizonStateStore;
   /** 副作用门面：验证命令的「裁决 → 审计 → 执行」统一入口。 */
-  private readonly effects: EffectExecutor;
   /** 最近一次验证结果（回合内复用，避免同一命令跑两次）。 */
-  private lastVerify: LongHorizonVerifyResult | undefined;
   /** 最近一次验证的时间戳（毫秒）。 */
-  private lastVerifyAt = 0;
 
   /**
    * @param options 工作区、slug 与可选的标题/验证命令/初始功能。
@@ -240,9 +233,6 @@ export class LongHorizonProtocol {
       valid: this.valid,
       slug: this.slug,
       options,
-    });
-    this.effects = new EffectExecutor({
-      ...(options.sandbox === undefined ? {} : { sandbox: options.sandbox }),
     });
   }
 
@@ -306,11 +296,7 @@ export class LongHorizonProtocol {
     const data = raw?.data;
     const features = data?.features ?? [];
     const title = data?.title ?? this.options.title ?? '';
-    const verifyCommand =
-      data?.verifyCommand ??
-      (this.options.verifyCommand !== undefined && this.options.verifyCommand !== ''
-        ? this.options.verifyCommand
-        : undefined);
+    const verifyCommand = this.options.verifyCommand?.trim() || undefined;
     return {
       slug: this.slug,
       taskDir: this.directory,
@@ -417,70 +403,45 @@ export class LongHorizonProtocol {
   }
 
   /**
-   * 跑一次任务验证命令（结果在 60s 内复用；`force` 可强制重跑）。
-   * @param options `force:true` 跳过缓存。
-   * @returns 验证结果；未配置命令时 `ran:false`（不臆造通过）。
+   * 按当前工作区和宿主授权执行一次验证命令。
+   * @param options 取消信号；保留旧调用方的 force 选项。
+   * @returns 验证结果。
    */
   public async verify(
-    options: { readonly force?: boolean | undefined } = {},
+    options: { readonly force?: boolean | undefined; readonly signal?: AbortSignal | undefined } = {},
   ): Promise<LongHorizonVerifyResult> {
-    const state = this.read();
-    if (state.verifyCommand === undefined) {
-      return {
-        command: '',
-        ran: false,
-        ok: false,
-        exitCode: null,
-        output: '',
-        timedOut: false,
-        truncated: false,
-        error: `未配置 verifyCommand`,
-      };
-    }
-    const now = this.options.now?.() ?? Date.now();
-    if (
-      options.force !== true &&
-      this.lastVerify !== undefined &&
-      now - this.lastVerifyAt < VERIFY_CACHE_TTL_MS
-    ) {
-      return this.lastVerify;
-    }
-    // 验证命令是任意 shell：与工具执行同一条门禁，不允许成为「可审计」承诺之外的旁路。
-    let outcome: VerifyCommandOutcome;
+    const command = this.options.verifyCommand?.trim() ?? '';
+    if (command === '') return LongHorizonProtocol.notRun(command, '未配置 verifyCommand');
     try {
-      outcome = await this.effects.runCommand(
-        {
-          kind: 'command',
-          target: state.verifyCommand,
-          purpose: '长时程验证命令',
-        },
-        async () =>
-          await VerifyCommandRunner.run(
-            state.verifyCommand ?? '',
-            this.workspaceRoot,
-            this.options.verifyTimeoutMs ?? VerifyCommandRunner.DEFAULT_TIMEOUT_MS,
-            this.options.verifyMaxOutputBytes ?? VerifyCommandRunner.DEFAULT_MAX_OUTPUT_BYTES,
-          ),
-      );
-    } catch (error) {
-      if (error instanceof EffectDeniedError) {
-        return {
-          command: state.verifyCommand,
-          ran: false,
-          ok: false,
-          exitCode: null,
-          output: '',
-          timedOut: false,
-          truncated: false,
-          error: `验证命令被沙箱拒绝：${error.reason}`,
-        };
+      options.signal?.throwIfAborted();
+      const decision = await this.options.sandbox?.check({ kind: 'command', target: command });
+      if (decision?.allowed === false) {
+        return LongHorizonProtocol.notRun(command, `验证命令被沙箱拒绝：${decision.reason}`);
       }
-      throw error;
+      const runner = this.options.verificationRunner;
+      if (runner === undefined) {
+        return LongHorizonProtocol.notRun(command, '未配置受控验证执行器');
+      }
+      const outcome = await runner.run(
+        command, this.workspaceRoot,
+        this.options.verifyTimeoutMs ?? VerifyCommandRunner.DEFAULT_TIMEOUT_MS,
+        this.options.verifyMaxOutputBytes ?? VerifyCommandRunner.DEFAULT_MAX_OUTPUT_BYTES,
+        this.options.sessionId ?? this.slug, options.signal,
+      );
+      return {
+        ...outcome, command, ran: true, truncated: outcome.truncated === true, error: undefined,
+        ok: outcome.exitCode === 0 && !outcome.timedOut && outcome.truncated !== true,
+      };
+    } catch (error) {
+      return LongHorizonProtocol.notRun(command, error instanceof Error ? error.message : String(error));
     }
-    const result: LongHorizonVerifyResult = { ...outcome, command: state.verifyCommand };
-    this.lastVerify = result;
-    this.lastVerifyAt = now;
-    return result;
+  }
+
+  private static notRun(command: string, error: string): LongHorizonVerifyResult {
+    return {
+      command, ran: false, ok: false, exitCode: null, output: '',
+      timedOut: false, truncated: false, error,
+    };
   }
 
   /**

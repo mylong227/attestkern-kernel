@@ -9,6 +9,7 @@ import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
+import type { WorkbenchSessionAuthorizer } from '../workbench/workbenchSessionAuthorizer.ts';
 import type { McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { AuditPack } from '../../contracts/ports/receipts/auditPack.ts';
 import type { SignedAuditBundle } from '../receipts/auditBundle.ts';
@@ -26,6 +27,7 @@ import type { Agent } from '../core/agent.ts';
 
 /** 工作台选项（缺省回环 + 内核分配端口）。 */
 export interface OmniKernelWorkbenchOptions {
+  readonly authorizeSession?: WorkbenchSessionAuthorizer | undefined;
   /** 绑定地址（缺省 `127.0.0.1`；非回环绑定必须给 token，fail-closed）。 */
   readonly host?: string | undefined;
   /** 端口（缺省 0 = 内核分配）。 */

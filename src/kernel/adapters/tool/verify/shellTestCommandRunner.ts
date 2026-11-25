@@ -5,20 +5,21 @@
  * `Buffer` 输出解码为文本，并只保留回环需要的三要素（退出码 / 输出 / 超时）。
  */
 import { ShellProcessRunner } from '../shell/shellProcessRunner.ts';
-import { ShellChildEnv } from '../shell/shellChildEnv.ts';
-import type { TestCommandRunner, TestRunOutcome } from './testCommandRunner.ts';
+import { KernelEnv } from '../../../config/kernelEnv.ts';
+import type { SandboxPort } from '../../../../contracts/ports/runtime/sandbox.ts';
+import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
+import type { TestRunOutcome } from '../../../../contracts/ports/runtime/testRunOutcome.ts';
+import type { ToolGatePort } from '../../../../contracts/ports/runtime/toolGatePort.ts';
+import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { Id } from '../../../util/id.ts';
 
 /** 合并 stdout 与 stderr 的文本视图（截断标记由 runner 的 overflowed 语义承担）。 */
 export class ShellTestCommandRunner implements TestCommandRunner {
-  /** 底层 shell 执行器（无状态，可复用）。 */
-  private readonly runner: ShellProcessRunner;
-
-  /**
-   * @param runner 可注入的 shell 执行器（缺省新建；测试可注入替身）。
-   */
-  public constructor(runner: ShellProcessRunner = new ShellProcessRunner()) {
-    this.runner = runner;
-  }
+  public constructor(
+    private readonly sandbox: SandboxPort,
+    private readonly gate: Pick<ToolGatePort, 'gate'>,
+    private readonly runner: Pick<ShellProcessRunner, 'run'> = new ShellProcessRunner(),
+  ) {}
 
   /**
    * 在受控预算内执行一条命令（stdout + stderr 合并为单一文本）。
@@ -34,16 +35,50 @@ export class ShellTestCommandRunner implements TestCommandRunner {
     cwd: string,
     timeoutMs: number,
     maxOutputBytes: number,
+    sessionId: string,
+    signal?: AbortSignal | undefined,
   ): Promise<TestRunOutcome> {
-    const outcome = await this.runner.run(command, {
+    const executable = await this.prepare(command, cwd, sessionId, signal);
+    signal?.throwIfAborted();
+    const outcome = await this.runner.run(executable, {
       cwd,
-      // 2026-11-07 审计 P1-36：其余 shell 路径都走 ShellChildEnv.clean()（剔除宿主注入的
-      // NODE_OPTIONS shim），只有自验证执行器漏了——同一条命令在两条路径上环境不一致。
-      env: ShellChildEnv.clean(),
+      env: KernelEnv.childProcess(),
       timeoutMs,
       maxBufferBytes: maxOutputBytes,
+      signal,
     });
+    signal?.throwIfAborted();
     const output = `${outcome.stdout.toString('utf8')}${outcome.stderr.toString('utf8')}`;
-    return { exitCode: outcome.exitCode, output, timedOut: outcome.timedOut };
+    return {
+      exitCode: outcome.overflowed ? null : outcome.exitCode,
+      output,
+      timedOut: outcome.timedOut,
+      truncated: outcome.overflowed,
+    };
+  }
+
+  private async prepare(
+    command: string,
+    cwd: string,
+    sessionId: string,
+    signal: AbortSignal | undefined,
+  ): Promise<string> {
+    signal?.throwIfAborted();
+    if (this.sandbox.wrapCommand === undefined) {
+      throw new Error('自动验证需要能实际隔离命令的沙箱');
+    }
+    const denied = await this.gate.gate({
+      id: Id.id('verify'),
+      name: TOOL_NAMES.shell,
+      arguments: { command },
+    }, sessionId);
+    if (denied !== undefined) {
+      throw new Error(denied.error ?? '验证命令未获批准');
+    }
+    const decision = await this.sandbox.check({ kind: 'command', target: command });
+    if (!decision.allowed) {
+      throw new Error(decision.reason ?? '沙箱拒绝验证命令');
+    }
+    return this.sandbox.wrapCommand(command, cwd);
   }
 }

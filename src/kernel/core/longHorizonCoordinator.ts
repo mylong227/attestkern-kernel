@@ -23,6 +23,7 @@ import { PreCompletionChecklist } from './preCompletionChecklist.ts';
 import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';
 import { ToolCallPairs } from './toolCallPairs.ts';
 import type { SandboxPort } from '../../contracts/ports/runtime/sandbox.ts';
+import type { TestCommandRunner } from '../../contracts/ports/runtime/testCommandRunner.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 
 /** 协调器构造参数。 */
@@ -31,6 +32,7 @@ export interface LongHorizonCoordinatorOptions {
   readonly workspaceRoot: string;
   /** 沙箱端口（可选）：验证命令执行前先过沙箱。 */
   readonly sandbox?: SandboxPort | undefined;
+  readonly verificationRunner?: TestCommandRunner | undefined;
   /** 进程环境（缺省 `process.env`；测试可注入）。 */
   readonly env?: NodeJS.ProcessEnv | undefined;
   /** 可注入时钟（测试用；缺省 `Date.now`）。 */
@@ -66,6 +68,7 @@ export class LongHorizonCoordinator {
   private readonly workspaceRoot: string;
   /** 沙箱端口（验证命令门禁；缺省不过沙箱＝历史直连形态）。 */
   private readonly sandbox: SandboxPort | undefined;
+  private readonly verificationRunner: TestCommandRunner | undefined;
   /** 生效环境。 */
   private readonly env: NodeJS.ProcessEnv;
   /** 可注入时钟。 */
@@ -79,6 +82,7 @@ export class LongHorizonCoordinator {
   public constructor(options: LongHorizonCoordinatorOptions) {
     this.workspaceRoot = options.workspaceRoot;
     this.sandbox = options.sandbox;
+    this.verificationRunner = options.verificationRunner;
     this.env = options.env ?? KernelEnv.current();
     this.now = options.now;
   }
@@ -132,7 +136,9 @@ export class LongHorizonCoordinator {
    * @param recorder 会话记录器（提供本回合事件切片与验证状态）。
    * @returns 无返回值。
    */
-  public async finish(sessionId: string, recorder: SessionRecorder): Promise<void> {
+  public async finish(
+    sessionId: string, recorder: SessionRecorder, signal?: AbortSignal | undefined,
+  ): Promise<void> {
     const record = this.records.get(sessionId);
     this.records.delete(sessionId);
     if (record === undefined) {
@@ -143,24 +149,24 @@ export class LongHorizonCoordinator {
       const state = record.protocol.read();
       const elapsedMs = Math.max(0, (this.now?.() ?? Date.now()) - record.startedAt);
       const note = `回合结束（耗时 ${String(Math.round(elapsedMs / 1000))}s）`;
-      if (state.verifyCommand === undefined) {
+      if (state.verifyCommand === undefined || signal?.aborted === true) {
         record.protocol.appendProgress({
           userPrompt: record.prompt,
           toolFailures: failures.count,
           failedTools: failures.names,
           verify: 'skipped',
-          verifyDetail: `未配置 verifyCommand`,
+          verifyDetail: signal?.aborted === true ? '回合已取消' : '未配置 verifyCommand',
           note,
         });
         return;
       }
-      const verify = await record.protocol.verify();
+      const verify = await record.protocol.verify({ signal });
       record.protocol.appendProgress({
         userPrompt: record.prompt,
         toolFailures: failures.count,
         failedTools: failures.names,
-        verify: verify.ok ? 'passed' : 'failed',
-        verifyDetail: verify.timedOut ? `超时` : `exit=${String(verify.exitCode ?? 'null')}`,
+        verify: verify.ran ? (verify.ok ? 'passed' : 'failed') : 'skipped',
+        verifyDetail: verify.error ?? (verify.timedOut ? '超时' : `exit=${String(verify.exitCode ?? 'null')}`),
         note,
       });
     } catch {
@@ -219,6 +225,8 @@ export class LongHorizonCoordinator {
         ? { verifyCommand: verifyCommand.trim() }
         : {}),
       seedFeatures: LongHorizonProtocol.seedFeaturesFromPrompt(prompt),
+      sessionId,
+      verificationRunner: this.verificationRunner,
       ...(this.sandbox !== undefined ? { sandbox: this.sandbox } : {}),
       ...(this.now !== undefined ? { now: this.now } : {}),
     });

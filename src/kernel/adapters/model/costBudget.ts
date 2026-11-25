@@ -35,6 +35,40 @@ export const DEFAULT_SOFT_RATIO = 0.8;
  * 不会无限放大；若要在首调前就严格禁支，请把 `limitUsd` 设为正数且接受一次调用的上界。
  */
 export class CostBudget implements CostBudgetPort {
+  private pendingCall: Promise<void> = Promise.resolve();
+
+  /** Serializes hard-budget requests through settlement of the preceding usage. */
+  public async runMetered<T>(
+    model: string,
+    estimatedPromptTokens: number,
+    maxOutputTokens: number | undefined,
+    execute: () => Promise<T>,
+  ): Promise<T> {
+    if (!this.blocking) return await execute();
+    const current = this.pendingCall.then(async () => {
+      this.ensureWithin(model);
+      this.assertEstimatedCost(model, estimatedPromptTokens, maxOutputTokens);
+      return await execute();
+    });
+    this.pendingCall = current.then(() => undefined, () => undefined);
+    return await current;
+  }
+
+  private assertEstimatedCost(
+    model: string, promptTokens: number, maxOutputTokens: number | undefined,
+  ): void {
+    const price = this.priceFor(model);
+    const highestInputPrice = Math.max(price.inputPer1M, price.cachedInputPer1M ?? 0,
+      price.cacheWriteInputPer1M ?? 0);
+    const estimatedUsd = (promptTokens * highestInputPrice +
+      (maxOutputTokens ?? 0) * price.outputPer1M) / 1_000_000;
+    if (estimatedUsd > this.remainingUsd) {
+      throw new BudgetExceededError('本次请求的预算估算超过剩余额度', {
+        limitUsd: this.limitUsd, spentUsd: this.spentValue, model,
+      });
+    }
+  }
+
   /** 累计输入 token 数。 */
   private promptTokens = 0;
   /** 累计输出 token 数。 */

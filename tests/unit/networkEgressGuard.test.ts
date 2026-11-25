@@ -1,6 +1,7 @@
 /** 网络外联守卫的 DNS 级复核（2026-11-07 审计 P1-12 回归）。 */
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
+import { createServer } from 'node:http';
 
 import { NetworkEgressGuard } from '../../src/kernel/adapters/sandbox/networkEgressGuard.ts';
 
@@ -46,4 +47,42 @@ test('wrapFetch 在发起真实请求前完成解析复核（拒绝时原 fetch 
   }) as typeof fetch);
   await assert.rejects(wrapped('http://example.com/'), /SSRF/u);
   assert.equal(called, 0, '拒绝必须在真实外联之前发生');
+});
+test('cross-origin redirects have no application authorization headers', async () => {
+  const guard = new NetworkEgressGuard({
+    allowedHosts: ['first.test', 'second.test'],
+    lookup: async () => ['93.184.216.34'],
+  });
+  const requests: Request[] = [];
+  const fetcher: typeof fetch = async (input) => {
+    const request = new Request(input);
+    requests.push(request);
+    return requests.length === 1
+      ? new Response(null, { status: 302, headers: { location: 'https://second.test/' } })
+      : new Response('ok');
+  };
+  const result = await guard.wrapFetch(fetcher)(new Request('https://first.test/', {
+    headers: { authorization: 'Bearer example', 'x-api-key': 'example' },
+  }));
+  assert.equal(await result.text(), 'ok');
+  assert.equal(requests[0]?.headers.get('authorization'), 'Bearer example');
+  assert.equal(requests[1]?.headers.has('authorization'), false);
+  assert.equal(requests[1]?.headers.has('x-api-key'), false);
+});
+test('the approved address is used while the HTTP Host keeps the URL identity', async () => {
+  const server = createServer((request, response) => response.end(request.headers.host));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const address = server.address();
+    assert.ok(address !== null && typeof address !== 'string');
+    const guard = new NetworkEgressGuard({
+      allowedHosts: ['approved.test'],
+      blockPrivateRanges: false,
+      lookup: async () => ['127.0.0.1'],
+    });
+    const response = await guard.wrapFetch(globalThis.fetch)(`http://approved.test:${address.port}/`);
+    assert.equal(await response.text(), `approved.test:${address.port}`);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
 });

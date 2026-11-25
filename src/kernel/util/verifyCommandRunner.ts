@@ -64,6 +64,7 @@ export class VerifyCommandRunner {
     cwd: string,
     timeoutMs = VerifyCommandRunner.DEFAULT_TIMEOUT_MS,
     maxOutputBytes = VerifyCommandRunner.DEFAULT_MAX_OUTPUT_BYTES,
+    args?: readonly string[] | undefined,
   ): Promise<VerifyCommandOutcome> {
     const budget = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 120_000;
     const cap =
@@ -74,10 +75,10 @@ export class VerifyCommandRunner {
     return new Promise<VerifyCommandOutcome>((resolve) => {
       let child: ChildProcess;
       try {
-        child = spawn(command, {
+        child = spawn(command, args ?? [], {
           cwd,
-          env: KernelEnv.current(),
-          shell: true,
+          env: KernelEnv.childProcess(),
+          shell: args === undefined,
           stdio: ['ignore', 'pipe', 'pipe'],
           detached: process.platform !== 'win32',
           windowsHide: true,

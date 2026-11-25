@@ -65,7 +65,7 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 
 ## 4. 发布边界
 
-- **`files` 白名单（15 项）**：`dist` / `defaults` / `examples` / `CHANGELOG.md` / `LICENSE` / `NOTICE` /
+- **`files` 白名单**：`dist` / `native` / `defaults` / `examples` / `CHANGELOG.md` / `LICENSE` / `NOTICE` /
   `README.md` / `docs/ARCHITECTURE.md` / `docs/API.md` / `docs/SECURITY.md` / `docs/OPERATIONS.md` /
   `docs/BOUNDARY.md` / `docs/CONVERGENCE.md` / `docs/WIRING.md` / `docs/RELEASE.md`。
   白名单之外的一切（含 `src/`、`tests/`、`scripts/` 与 `history/`）都不随包发布。

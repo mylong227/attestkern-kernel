@@ -93,8 +93,9 @@ export class TurnCompletionJudge {
     sessionId: string,
     steps: number,
     todoReminded: boolean,
+    signal?: AbortSignal | undefined,
   ): Promise<CompletionAction> {
-    if ((await this.handleClaim(claim, sessionId, steps)) === 'retry') {
+    if ((await this.handleClaim(claim, sessionId, steps, signal)) === 'retry') {
       return 'retry';
     }
     if (todoReminded) {
@@ -127,6 +128,7 @@ export class TurnCompletionJudge {
     claim: CompletionClaim,
     sessionId: string,
     steps: number,
+    signal: AbortSignal | undefined,
   ): Promise<'retry' | 'close'> {
     // VER-02：证据账本下限——有工具调用但全部失败时，不允许“通过”完成。
     if (
@@ -154,7 +156,7 @@ export class TurnCompletionJudge {
         });
       }
     }
-    const digest = claim.gated ? undefined : await this.completionDigest(sessionId);
+    const digest = claim.gated ? undefined : await this.completionDigest(sessionId, signal);
     if (digest !== undefined && digest !== '') {
       // U2-2 VRR-Stop：与上一轮完全相同的失败签名说明 verify-repair 在原地打转，
       // 停止注入「再修」并如实记 failed；不同签名才允许下一轮。
@@ -208,7 +210,9 @@ export class TurnCompletionJudge {
    * @param sessionId 会话 id。
    * @returns 失败摘要；不应问、或验证通过/无法验证时为 undefined。
    */
-  private async completionDigest(sessionId: string): Promise<string | undefined> {
+  private async completionDigest(
+    sessionId: string, signal: AbortSignal | undefined,
+  ): Promise<string | undefined> {
     const gate = this.completionGate;
     if (gate === undefined) {
       return undefined;
@@ -219,7 +223,7 @@ export class TurnCompletionJudge {
     if (gate.kind === 'turn-end' && !mayHaveChanged) {
       return undefined;
     }
-    return await gate.verify(sessionId);
+    return await gate.verify(sessionId, signal);
   }
 
   /**

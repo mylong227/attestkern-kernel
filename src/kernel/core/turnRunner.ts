@@ -332,6 +332,7 @@ export class TurnRunner {
           context.sessionId,
           steps,
           todoReminded,
+          context.signal,
         );
         if (action !== 'done') {
           todoReminded ||= action === 'nudge';

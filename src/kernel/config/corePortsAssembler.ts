@@ -189,9 +189,9 @@ export class CorePortsAssembler {
       );
     }
     log.warn('sandbox.default.fallback_policy', {
-      note: `未注入 sandbox 且无 OS 级隔离：落到 PolicySandbox（危险命令黑名单 + 工作区白名单）——这是策略层，不是隔离；未列举的命令会被放行。要真隔离请注入 LinuxLandlockSandbox / WindowsNativeSandbox / ContainerSandbox。`,
+      note: '无可用 OS 沙箱，使用工作区路径策略并禁用命令。请显式配置命令沙箱。',
     });
-    return new PolicySandbox({ workspaceRoot });
+    return new PolicySandbox({ workspaceRoot, allowCommands: false });
   }
 }
 

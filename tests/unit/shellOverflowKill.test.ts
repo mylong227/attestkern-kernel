@@ -14,13 +14,14 @@
  */
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
 
 import { ShellProcessRunner } from '../../src/kernel/adapters/tool/shell/shellProcessRunner.ts';
 
 test('shell 输出超限：整棵树只终止一次（不得每块数据都树杀）', async () => {
-  const dir = mkdtempSync(join(process.cwd(), '.tmp', 'shell-overflow-'));
+  const dir = mkdtempSync(join(tmpdir(), 'shell-overflow-'));
   try {
     const script = join(dir, 'flood.mjs');
     // 40 块 × 4 KiB、每块间隔 2ms：远超 1 KiB 上限，且足以形成多块后续数据。

@@ -1,5 +1,5 @@
-import { cpSync, existsSync, mkdirSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
 
 import type { AbSummary } from './abMetrics.ts';
@@ -75,6 +75,9 @@ export interface LongTaskAgentRunnerOptions {
   readonly rootDir: string;
   /** agent 运行器。 */
   readonly agent: LongTaskAgent;
+  readonly verify?: (
+    spec: LongTaskSpec, workspaceRoot: string, verifierPath: string,
+  ) => Promise<{ readonly ok: boolean; readonly output: string }>;
   /** 每任务运行次数（缺省 1）。 */
   readonly k?: number;
   /** 超时倍率（缺省 1）。 */
@@ -124,6 +127,7 @@ export class LongTaskAgentRunner {
           verifiersRoot,
           rootDir: options.rootDir,
           agent: options.agent,
+          verify: options.verify,
           timeoutScale: scale,
           maxTokensOverride: options.maxTokensOverride,
           keepSandboxes: options.keepSandboxes === true,
@@ -151,6 +155,7 @@ export class LongTaskAgentRunner {
     readonly verifiersRoot: string;
     readonly rootDir: string;
     readonly agent: LongTaskAgent;
+    readonly verify: LongTaskAgentRunnerOptions['verify'];
     readonly timeoutScale: number;
     readonly maxTokensOverride?: number | undefined;
     readonly keepSandboxes: boolean;
@@ -161,10 +166,7 @@ export class LongTaskAgentRunner {
       rootDir: deps.rootDir,
       initGit: true,
     });
-    const verifier = join(deps.verifiersRoot, `${deps.spec.id}.mjs`);
-    if (existsSync(verifier)) {
-      cpSync(verifier, join(sandbox.dir, 'verify.mjs'));
-    }
+    const verifier = resolve(deps.verifiersRoot, `${deps.spec.id}.mjs`);
     const started = performance.now();
     let outcome: LongTaskAgentOutput;
     try {
@@ -183,7 +185,8 @@ export class LongTaskAgentRunner {
         transcript: `agent error: ${error instanceof Error ? error.message : String(error)}`,
       };
     }
-    const verify = await LongTaskVerify.run(deps.spec, sandbox.dir).catch((error: unknown) => ({
+    const runVerifier = deps.verify ?? LongTaskVerify.run;
+    const verify = await runVerifier(deps.spec, sandbox.dir, verifier).catch((error: unknown) => ({
       command: deps.spec.verifyCommand,
       ok: false,
       exitCode: -1,

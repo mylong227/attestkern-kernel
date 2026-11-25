@@ -40,9 +40,7 @@ export class BudgetedModel implements ModelPort {
    * @returns 模型输出（含 usage 供记账）
    */
   public async generate(request: ModelRequest): Promise<ModelOutput> {
-    this.budget.ensureWithin(this.inner.name);
-    const out = await this.inner.generate(request);
-    return this.account(request, out);
+    return await this.runMetered(request, () => this.inner.generate(request));
   }
 
   /**
@@ -52,12 +50,20 @@ export class BudgetedModel implements ModelPort {
    * @returns 模型输出（含 usage 供记账）
    */
   public async stream(request: ModelRequest, callbacks: StreamCallbacks): Promise<ModelOutput> {
-    this.budget.ensureWithin(this.inner.name);
-    const out =
-      this.inner.stream !== undefined
-        ? await this.inner.stream(request, callbacks)
-        : await this.inner.generate(request);
-    return this.account(request, out);
+    return await this.runMetered(request, () =>
+      this.inner.stream?.(request, callbacks) ?? this.inner.generate(request),
+    );
+  }
+
+  private async runMetered(
+    request: ModelRequest, execute: () => Promise<ModelOutput>,
+  ): Promise<ModelOutput> {
+    const estimatedPrompt = this.estimator.estimateMessages(request.messages) +
+      this.estimator.estimate(JSON.stringify(request.tools));
+    return await this.budget.runMetered(this.inner.name, estimatedPrompt, request.maxOutputTokens, async () => {
+      request.signal?.throwIfAborted();
+      return this.account(request, await execute());
+    });
   }
 
   /**

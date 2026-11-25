@@ -165,7 +165,7 @@ export class Agent implements AgentPort {
     this.sessions = new AgentSessionRuntime(runtime.storage, runtime.events, this.autoCheckpoints);
     this.longHorizon = new LongHorizonCoordinator({
       workspaceRoot: this.sections.workspace.workspaceRoot,
-      sandbox: runtime.sandbox,
+      verificationRunner: runtime.verificationRunner,
     });
     this.delegationUsage =
       this.sections.security.delegationUsage ??
@@ -487,6 +487,7 @@ export class Agent implements AgentPort {
       if (sourceId !== undefined) {
         eventLog.hydrate(await this.runtime.storage.load(sourceId));
       }
+      const persistedEventCount = mode === 'resume' ? eventLog.size() : 0;
       const recorder = new SessionRecorder(
         eventLog,
         this.runtime.events,
@@ -536,7 +537,7 @@ export class Agent implements AgentPort {
         policySnapshotHash,
         ...(effectJournal !== undefined ? { effectJournal } : {}),
         ...(authorizationLedger !== undefined ? { authorizationLedger } : {}),
-      });
+      }, persistedEventCount);
       const outcome = finished.outcome;
       const persistenceError = finished.persistenceError;
       log.info('session.end', {
@@ -565,7 +566,9 @@ export class Agent implements AgentPort {
    * @param input 会话/记录器/回合参数与可选副作用日志。
    * @returns 回合产出与最终落盘结论。
    */
-  private async runSessionTurn(input: SessionTurnInput): Promise<SessionTurnFinish> {
+  private async runSessionTurn(
+    input: SessionTurnInput, persistedEventCount: number,
+  ): Promise<SessionTurnFinish> {
     let outcome: TurnOutcome | undefined;
     let persistedAt = 0;
     /** 本回合最后一次落盘失败原因（P1-19：fail-soft 不得静默）。 */
@@ -584,7 +587,7 @@ export class Agent implements AgentPort {
     let session: Session | undefined;
     try {
       session = this.sessionStates.sessionOf(input.sessionId);
-      opened = this.sessions.open(input.sessionId, input.recorder, input.eventLog, session);
+      opened = this.sessions.open(input.sessionId, input.recorder, input.eventLog, session, persistedEventCount);
       // 信息保全：本回合的历史文档不参与检索索引淘汰（会话结束才释放）。
       this.runtime.retrieval.retainSession?.(input.sessionId);
       session.beginTurn();
@@ -659,8 +662,8 @@ export class Agent implements AgentPort {
     // 在 fail-closed 门禁下跑一轮 发现→评估→晋升。异常不影响主任务（fail-closed）。
     await this.finalizer.runEvolutionIfEnabled(input.sessionId);
     // 仅当收尾阶段（evolution/spark）又产生了新事件时才回写，避免长会话重复全量落盘。
-    if (input.eventLog.size() !== persistedAt) {
-      persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all());
+    if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {
+      persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);
     }
     if (outcome === undefined) {
       // 不可达：runner.run 正常返回必有 outcome；异常路径已在上方重抛。
