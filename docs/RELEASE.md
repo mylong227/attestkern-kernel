@@ -68,11 +68,8 @@ npm view @omniharness/kernel@alpha version dist-tags
 
 ## 7. CI
 
-`.github/workflows/verify.yml`：
-
-- `verify`（ubuntu + windows）跑 `npm run verify`；
-- Linux 额外跑真实沙箱 canary（`OMNI_SANDBOX_CANARY_REQUIRED=1`）；
-- `cross-repo` 检 Rust 消费仓并跑 `cargo test`；
-- `windows-native-canary` 跑 Windows 真实写隔离探针。
+- Ubuntu/Windows 全量验证和装包冒烟，Ubuntu 加跑容器探针。
+- 仓库变量 `OMNI_RUST_REPOSITORY` 或参数 `rust_repo` 启用 Rust 跨仓检查和 Windows 探针。
+- `app_repo` 启用应用仓检查。私有仓令牌用 `RUST_REPO_TOKEN` 和 `APP_REPO_TOKEN`。
 
 发布本身不自动化：需要人工确认 token、tag 与版本号三者一致。

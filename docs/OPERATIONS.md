@@ -4,7 +4,7 @@
 
 ## 1 运行要求
 
-- Node ≥ 22.14（`engines`）。`node:sqlite` 惰性加载：不选 sqlite 的入口不受影响，选了而缺模块抛可行动错误；默认零第三方依赖，可选件（playwright-core / transformers、ffmpeg、`omni-cli`）缺失只降档（`capabilities()` 如实报）。
+- Node ≥ 22.14。选用 SQLite 时加载 `node:sqlite`，缺模块会报错。可选件缺失时，`capabilities()` 报告降级状态。
 - 平台：沙箱按 Linux Landlock → Windows 原生（`omni-cli`/`OMNI_CLI_BIN`）→ macOS seatbelt 探测，都无则非 strict 落 `PolicySandbox`+warn（非隔离）、`OMNI_SANDBOX_STRICT=1` 启动失败；原子写唯一临时文件+rename（Windows EPERM 重试）；Windows 上 serve 持有的会话文件删除 EBUSY/EPERM，GC 记 `skipped`；0600 仅 POSIX 可靠；归属判定用 realpath。
 
 ## 2 配置体系

@@ -9,10 +9,17 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      app_repo:
-        description: 'TS 应用仓（owner/name）；留空则跳过消费层（Rust 层照跑）'
+      rust_repo:
+        description: 'Rust 消费仓（owner/name），默认读取 OMNI_RUST_REPOSITORY'
         required: false
         default: ''
+      app_repo:
+        description: 'TS 应用仓（owner/name），留空则跳过'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
 
 concurrency:
   group: verify-${{ github.ref }}
@@ -20,58 +27,66 @@ concurrency:
 
 jobs:
   cross-repo:
-    # 跨仓漂移门禁（2026-11-08 巡检 §6.2/§6.3）：两个内核共用 dangerous-commands.json，
-    # 但两仓 CI 互不触发。这里同时 checkout Rust 消费仓并真跑 cargo test，JSON 结构 /
-    # build.rs 真源解析 / Rust 结构规则任一漂移都会在这里变红。
-    # TS 应用仓（omniharness-app）默认不可见：本地/含该 checkout 的环境里
-    # 「钉定 / 导入闭包 / extensions 影子面」会自动核对；CI 可用 workflow_dispatch 的
-    # `app_repo` 输入显式 checkout（私有仓需 PAT），或由调用方设 OMNI_APP_REPO。
-    name: cross-repo (kernel ↔ rust + optional app rules)
+    # 配置的消费仓必须通过各自的跨仓检查。
+    name: cross-repo (configured consumers)
+    if: ${{ (inputs.rust_repo || vars.OMNI_RUST_REPOSITORY || inputs.app_repo) != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      RUST_REPOSITORY: ${{ inputs.rust_repo || vars.OMNI_RUST_REPOSITORY }}
+      APP_REPOSITORY: ${{ inputs.app_repo }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
+        if: env.RUST_REPOSITORY != ''
         with:
-          repository: mylong227/OmniHarness
+          repository: ${{ env.RUST_REPOSITORY }}
           path: omniharness
+          token: ${{ secrets.RUST_REPO_TOKEN || github.token }}
+          persist-credentials: false
       - uses: actions/checkout@v4
-        if: inputs.app_repo != ''
+        if: env.APP_REPOSITORY != ''
         with:
-          repository: ${{ inputs.app_repo }}
+          repository: ${{ env.APP_REPOSITORY }}
           path: omniharness-app
           token: ${{ secrets.APP_REPO_TOKEN || github.token }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
+        if: env.RUST_REPOSITORY != ''
       - run: npm ci
       - name: 跨仓契约（真源形状 + Rust 消费侧 + cargo test + 可选 TS 消费层）
         env:
-          OMNI_RUST_REPO: ${{ github.workspace }}/omniharness
-          OMNI_CROSS_REPO_REQUIRED: '1'
-          OMNI_APP_REPO: ${{ inputs.app_repo != '' && format('{0}/omniharness-app', github.workspace) || '' }}
-          OMNI_APP_CONTRACT_REQUIRED: ${{ inputs.app_repo != '' && '1' || '0' }}
+          OMNI_RUST_REPO: ${{ env.RUST_REPOSITORY != '' && format('{0}/omniharness', github.workspace) || '' }}
+          OMNI_CROSS_REPO_REQUIRED: ${{ env.RUST_REPOSITORY != '' && '1' || '0' }}
+          OMNI_APP_REPO: ${{ env.APP_REPOSITORY != '' && format('{0}/omniharness-app', github.workspace) || '' }}
+          OMNI_APP_CONTRACT_REQUIRED: ${{ env.APP_REPOSITORY != '' && '1' || '0' }}
         run: node scripts/crossRepoCheck.ts
       - name: 应用深路径导入棘轮（只减不增）
+        if: env.APP_REPOSITORY != ''
         env:
-          OMNI_APP_REPO: ${{ inputs.app_repo != '' && format('{0}/omniharness-app', github.workspace) || '' }}
-          OMNI_APP_CONTRACT_REQUIRED: ${{ inputs.app_repo != '' && '1' || '0' }}
+          OMNI_APP_REPO: ${{ github.workspace }}/omniharness-app
+          OMNI_APP_CONTRACT_REQUIRED: '1'
         run: npm run consumer:check
 
   windows-native-canary:
     # Windows 真实写隔离探针：不依赖 docker daemon；从 Rust 消费仓构建 omni-cli，
     # 再经 `omni-cli sandbox run` 执行越界写载荷，断言工作区外标记文件未出现。
     name: windows-native real canary
+    if: ${{ (inputs.rust_repo || vars.OMNI_RUST_REPOSITORY) != '' }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          repository: mylong227/OmniHarness
+          repository: ${{ inputs.rust_repo || vars.OMNI_RUST_REPOSITORY }}
           path: omniharness
+          token: ${{ secrets.RUST_REPO_TOKEN || github.token }}
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

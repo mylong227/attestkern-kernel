@@ -31,7 +31,7 @@
  *   node scripts/convergenceCheck.ts --update   # 按实测下调预算（拒绝上调）
  *   node scripts/convergenceCheck.ts --update --force  # 显式接受上调（需在提交说明里写理由）
  */
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CommentStripper } from './lib/commentStripper.ts';
@@ -502,16 +502,16 @@ export class ConvergenceCheck {
     }
     return count;
   }
-  /** 活文档字节数（`docs/**\/*.md` + README；不含 CHANGELOG）。 */
+  /** 活文档字节数（docs 和 README，统一按 LF 计）。 */
   private static docBytesOf(root: string): number {
     const files = SourceGraph.walkSources(join(root, 'docs'), {
       extensions: ['.md'],
       skipDeclarationFiles: false,
     });
-    let bytes = 0;
-    for (const file of files) bytes += statSync(file).size;
     const readme = join(root, 'README.md');
-    if (existsSync(readme)) bytes += statSync(readme).size;
+    if (existsSync(readme)) files.push(readme);
+    let bytes = 0;
+    for (const file of files) bytes += Buffer.byteLength(readFileSync(file, 'utf8').replace(/\r\n/g, '\n'));
     return bytes;
   }
   /** 门禁脚本物理行（scripts/**\/*.{ts,mjs}）。 */

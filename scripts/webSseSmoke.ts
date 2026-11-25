@@ -162,8 +162,7 @@ class WebSseSmoke {
         finalState.messages.some((message) => message.kind === 'tool' && message.toolName === 'ask_user'),
         'state 投影缺少 ask_user 工具消息',
       );
-      await sleep(120);
-      controller.abort();
+      await host.close();
       await reader;
 
       WebSseSmoke.assert(observed.frames > 0, 'SSE 未收到任何帧');

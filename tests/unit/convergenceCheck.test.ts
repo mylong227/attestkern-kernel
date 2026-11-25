@@ -5,6 +5,9 @@
  * （与其它门禁判据同一方式，in-process、不 spawn）。
  */
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'vitest';
 
@@ -31,9 +34,10 @@ interface Row {
   readonly actual: number;
 }
 
-/** 门禁模块最小面（只测纯函数，不触发全仓实测）。 */
+/** 门禁模块最小面（不触发全仓实测）。 */
 interface ConvergenceModule {
   readonly ConvergenceCheck: {
+    docBytesOf(root: string): number;
     problemsOf(rows: readonly Row[], budget: Budget): string[];
     nextBudgetOf(
       rows: readonly Row[],
@@ -53,6 +57,21 @@ const load = async (): Promise<ConvergenceModule['ConvergenceCheck']> => {
   const module = await GateScriptLoader.load<ConvergenceModule>(REPO, 'scripts/convergenceCheck.ts');
   return module.ConvergenceCheck;
 };
+
+test('活文档 UTF-8 字节数与检出的行尾格式无关', async () => {
+  const directory = mkdtempSync(join(tmpdir(), 'omni-convergence-docs-'));
+  const docs = join(directory, 'docs');
+  const markdown = '# 标题\n正文\n';
+  try {
+    mkdirSync(docs);
+    writeFileSync(join(directory, 'README.md'), markdown);
+    writeFileSync(join(docs, 'manual.md'), markdown.replace(/\n/g, '\r\n'));
+    const check = await load();
+    assert.equal(check.docBytesOf(directory), 2 * Buffer.byteLength(markdown));
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
 
 test('problemsOf：实测 ≤ 预算为绿；超出 / 未知指标 / 缺预算均为红', async () => {
   const check = await load();

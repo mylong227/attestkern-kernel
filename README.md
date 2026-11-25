@@ -39,7 +39,7 @@ console.log(result.finalText, kernel.capabilities());
 await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 → 关工作台
 ```
 
-仓库内运行：
+使用 Node.js 22.18+ LTS 在仓库里运行示例。
 
 ```bash
 npm ci

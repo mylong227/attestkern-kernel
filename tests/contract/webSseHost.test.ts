@@ -6,28 +6,35 @@
  * CLI 级断言：脚本退出码 + 关键观测（帧数/事件类型/最终回复）。
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { test } from 'vitest';
 
-const ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const SCRIPT = join(ROOT, 'scripts/webSseSmoke.ts');
+const SCRIPT = fileURLToPath(new URL('../../scripts/webSseSmoke.ts', import.meta.url));
+const execute = promisify(execFile);
 
 test(
   'M74：Web SSE 宿主端到端冒烟（SSE 直播 + 提问桥 + 最终投影）',
-  () => {
-    const stdout = execFileSync(process.execPath, [SCRIPT], {
-      cwd: ROOT,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'pipe'],
-      timeout: 120_000,
-    });
-    assert.match(stdout, /\[web:sse\] OK/u);
-    assert.match(stdout, /SSE \d+ 帧/u);
-    assert.match(stdout, /assistant/u);
-    assert.match(stdout, /tool_result/u);
-    assert.match(stdout, /完成：已按用户选择 A 部署/u);
+  async () => {
+    const workspace = await mkdtemp(join(tmpdir(), 'omni-web-sse-'));
+    try {
+      const { stdout } = await execute(process.execPath, [SCRIPT], {
+        cwd: workspace,
+        encoding: 'utf8',
+        timeout: 50_000,
+      });
+      assert.match(stdout, /\[web:sse\] OK/u);
+      assert.match(stdout, /SSE \d+ 帧/u);
+      assert.match(stdout, /assistant/u);
+      assert.match(stdout, /tool_result/u);
+      assert.match(stdout, /完成：已按用户选择 A 部署/u);
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
   },
   { timeout: 60_000 },
 );
