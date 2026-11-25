@@ -29,6 +29,10 @@ export class EncryptedStorage implements StoragePort {
   }
 
 
+  public get journalCodec(): TextCodec {
+    return this.codec;
+  }
+
   public async save(sessionId: string, events: readonly SessionEvent[]): Promise<void> {
     await this.storage.save(sessionId, events.map((event) => this.seal(event, sessionId)));
   }

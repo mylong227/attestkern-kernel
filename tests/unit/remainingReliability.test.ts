@@ -152,3 +152,19 @@ test('a deferred callback acquires a fresh file lock after its original owner re
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+test('oversized rollback state is rejected before any file or event replacement', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'omni-rollback-limit-'));
+  try {
+    const storage = new MemoryStorage();
+    const original = [{ ...event('one', 1), payload: { text: 'x'.repeat(2048) } }];
+    await storage.save('session', original);
+    const file = join(directory, 'journal.json');
+    const journal = new CheckpointRollbackJournal(file, storage, undefined, directory, 1024);
+    await assert.rejects(journal.apply('session', [], undefined), /超过读取上限/);
+    assert.deepEqual(await storage.load('session'), original);
+    await assert.rejects(readFile(file), { code: 'ENOENT' });
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});

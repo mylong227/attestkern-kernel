@@ -1,9 +1,12 @@
+import type { TextCodec } from '../textCodec.ts';
 import type { SessionEvent } from "../../runtime/event.ts";
 
 /**
  * 存储端口：会话事件持久化的统一插口（可换后端：内存/文件/SQLite/云）。
  */
 export interface StoragePort {
+  /** Apply the backend at-rest protection to durable rollback recovery state. */
+  readonly journalCodec?: TextCodec;
   /** Serialize a multi-step operation with ordinary session writes. */
   withSessionLock?<T>(sessionId: string, operation: () => Promise<T>): Promise<T>;
   readonly name: string;

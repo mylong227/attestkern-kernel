@@ -1,3 +1,5 @@
+import { CheckpointRollbackJournal } from '../../src/kernel/core/checkpointRollbackJournal.ts';
+import type { WorkspaceSnapshotPort } from '../../src/contracts/ports/tool/workspaceSnapshot.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -95,6 +97,45 @@ test('encrypted payloads bind metadata and cannot be copied into another session
     await storage.save('foreign', [{ ...event('other', 1), sessionId: 'foreign' }]);
     await backend.save('private', await backend.load('foreign'));
     await assert.rejects(storage.load('private'), /归属/);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test('rollback journals protect encrypted sessions and recover with the same codec', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'omni-encrypted-journal-'));
+  try {
+    const codec = new AesGcmTextCodec({ keyFile: join(directory, 'key') });
+    const storage = new EncryptedStorage(new JsonlStorage(join(directory, 'sessions')), codec);
+    const original = [event('one', 1)];
+    await storage.save('private', original);
+    await writeFile(join(directory, 'document.txt'), 'private-file-before');
+    const unavailable: WorkspaceSnapshotPort = {
+      name: 'unavailable', capture: async () => ({ root: directory, entries: [] }),
+      restore: async () => { throw new Error('restore unavailable'); },
+    };
+    const journalFile = join(directory, 'rollback.json');
+    const journal = new CheckpointRollbackJournal(journalFile, storage, unavailable, directory);
+    await assert.rejects(journal.apply('private', [event('two', 1)], {
+      root: directory, entries: [{ relPath: 'document.txt', content: 'after' }],
+    }), /恢复日志已保留/);
+    const persisted = await readFile(journalFile, 'utf8');
+    assert.equal(persisted.includes('confidential-customer-source'), false);
+    assert.equal(persisted.includes('private-file-before'), false);
+    assert.equal(JSON.parse(codec.decode(persisted)).phase, 'prepared');
+    const available: WorkspaceSnapshotPort = {
+      ...unavailable,
+      restore: async (_root, snapshot) => {
+        for (const entry of snapshot.entries) {
+          if (entry.content !== null) await writeFile(join(directory, entry.relPath),
+            Buffer.from(entry.content, entry.encoding ?? 'utf8'));
+        }
+      },
+    };
+    await new CheckpointRollbackJournal(journalFile, storage, available, directory).recover('private');
+    assert.deepEqual(await storage.load('private'), original);
+    assert.equal(await readFile(join(directory, 'document.txt'), 'utf8'), 'private-file-before');
+    await assert.rejects(readFile(journalFile), { code: 'ENOENT' });
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

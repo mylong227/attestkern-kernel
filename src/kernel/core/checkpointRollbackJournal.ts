@@ -12,12 +12,17 @@ import { SnapshotFileIo } from './snapshotFileIo.ts';
 
 /** Durable before-images allow an interrupted rollback to be retried safely. */
 export class CheckpointRollbackJournal {
+  private static readonly MAXIMUM_BYTES = 256 * 1024 * 1024;
   public constructor(
     private readonly path: string,
     private readonly storage: StoragePort,
     private readonly snapshotter: WorkspaceSnapshotPort | undefined,
     private readonly root: string | undefined,
-  ) {}
+    private readonly maximumBytes = CheckpointRollbackJournal.MAXIMUM_BYTES,
+  ) {
+    if (!Number.isSafeInteger(maximumBytes) || maximumBytes <= 0 ||
+        maximumBytes > CheckpointRollbackJournal.MAXIMUM_BYTES) throw new Error("无效的回滚日志容量上限");
+  }
 
   public async recover(sessionId: string): Promise<void> {
     return this.storage.withSessionLock === undefined
@@ -116,8 +121,11 @@ export class CheckpointRollbackJournal {
 
   private async read(sessionId: string): Promise<CheckpointRollbackState | undefined> {
     try {
-      if ((await stat(this.path)).size > 256 * 1024 * 1024) throw new Error('回滚日志超过读取上限');
-      const state: unknown = JSON.parse(await readFile(this.path, 'utf8'));
+      if ((await stat(this.path)).size > this.maximumBytes) throw new Error('回滚日志超过读取上限');
+      const content = await readFile(this.path, 'utf8');
+      const decoded = this.storage.journalCodec?.decode(content) ?? content;
+      this.assertReadableSize(decoded);
+      const state: unknown = JSON.parse(decoded);
       if (!Shape.isObject(state) || state['version'] !== 1 || state['sessionId'] !== sessionId ||
           !Shape.literal('prepared', 'committed')(state['phase']) ||
           !Shape.arrayOf(SessionEventValidator.isEvent)(state['beforeEvents']) ||
@@ -138,7 +146,15 @@ export class CheckpointRollbackJournal {
     }
   }
 
+  private assertReadableSize(content: string): void {
+    if (Buffer.byteLength(content, "utf8") > this.maximumBytes) throw new Error("回滚日志超过读取上限，拒绝写入或恢复");
+  }
+
   private async write(state: CheckpointRollbackState): Promise<void> {
-    await AtomicFileWriter.write(this.path, JSON.stringify(state), { mode: 0o600, durable: true });
+    const plain = JSON.stringify(state);
+    this.assertReadableSize(plain);
+    const content = this.storage.journalCodec?.encode(plain) ?? plain;
+    this.assertReadableSize(content);
+    await AtomicFileWriter.write(this.path, content, { mode: 0o600, durable: true });
   }
 }
