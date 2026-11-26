@@ -5,6 +5,8 @@ export interface ContainerSandboxOptions {
   readonly workspaceRoot: string;
   /** 容器镜像（缺省取 `OMNI_CONTAINER_IMAGE`，再缺省 `node:22-alpine`）。 */
   readonly image?: string | undefined;
+  /** Numeric UID[:GID] for bind-mounted private files; HOME uses container scratch space. */
+  readonly user?: string | undefined;
   /** 容器运行时二进制（缺省按 `OMNI_CONTAINER_BIN` → `docker` → `podman` 的顺序解析）。 */
   readonly dockerBin?: string | undefined;
   /** 可用性覆写（测试注入；缺省用 `dockerBin version --format {{.Server.Version}}` 探测）。 */

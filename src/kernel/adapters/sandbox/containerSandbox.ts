@@ -78,7 +78,11 @@ export class ContainerSandbox implements SandboxPort {
    * @param options 容器沙箱选项（工作区、镜像、运行时、资源与网络上限）。
    * @throws Error `pidsLimit` 非正整数时抛出（配置错误不该静默变成「无上限」）。
    */
+  private readonly user: string | undefined;
+
   public constructor(options: ContainerSandboxOptions) {
+    ContainerSandbox.validateUser(options.user);
+    this.user = options.user;
     this.readOnlyMounts = ContainerSandbox.mountArguments(options.readOnlyFiles);
     this.workspaceRoot = resolve(options.workspaceRoot);
     this.image = options.image ?? ContainerSandbox.imageFromEnv();
@@ -149,33 +153,7 @@ export class ContainerSandbox implements SandboxPort {
     }
   }
 
-  /**
-   * 把 shell 命令包装成 `docker run` 调用（容器内 `sh -lc <command>`）。
-   *
-   * 生成形态：
-   * `docker run --rm --init --network none --memory <m> --pids-limit <n> --cap-drop ALL
-   *  --security-opt no-new-privileges --read-only --tmpfs /tmp -v <workspace>:/workspace
-   *  -w /workspace/<rel> <image> sh -lc <quoted>`。
-   *
-   * 引号规则：安全字符（字母数字与 `_@+=:,./\-`）原样输出，含空格/元字符的值再按宿主 shell 加引号
-   * （POSIX 单引号 `PosixShell.quote`；Windows 双引号 + `CommandLineToArgvW` 转义，因为 `cmd.exe`
-   * 不认单引号分组）。容器内的 `<command>` 由容器侧 `sh` 解析：POSIX 宿主下用单引号（内部 `'` →
-   * `'\''`）；**Windows 宿主下命令原文不进入命令行**——base64 单参数传输，容器内
-   * `echo <b64>|base64 -d|sh` 还原执行（`cmd.exe` 的引号规则与 argv 不同，奇数个引号会让 `&`
-   * 落到引号外并在宿主执行；2026-11-08 审计 P0）。容器镜像因此需要 `base64`（busybox/coreutils
-   * 均自带；缺失时命令在容器内失败，不会回到宿主）。
-   * **Windows 宿主上 `%VAR%` 仍由 cmd 展开**（宿主 shell 语义，与 `shell` 工具一致；需要字面 `%`
-   * 请用 `%%` 或写脚本落盘）。
-   *
-   * 可用性不在这里检查（本方法是纯字符串构造）：命令能否真跑由 {@link check} 前置裁决，
-   * 运行时缺失时 `docker run` 自身会失败，**不会**有任何命令跑回宿主。
-   *
-   * @param command 原始 shell 命令文本。
-   * @param cwd 命令工作目录（必须位于 workspace 内；越界即抛错，fail-closed）。
-   * @param platform 平台名（缺省 `process.platform`；仅为跨平台确定性单测而暴露）。
-   * @returns 可交给 ShellProcessRunner / shell 工具执行的包装命令。
-   * @throws Error cwd 越界时抛出（不返回一条会读到宿主其它目录的命令）。
-   */
+  /** Wrap a command with filesystem, identity, network and resource restrictions. */
   public wrapCommand(command: string, cwd: string, platform: string = process.platform): string {
     const workdir = ContainerSandbox.workdirFor(this.workspaceRoot, cwd);
     const argv = [
@@ -189,6 +167,7 @@ export class ContainerSandbox implements SandboxPort {
       this.memory,
       '--pids-limit',
       String(this.pidsLimit),
+      ...(this.user === undefined ? [] : ['--user', this.user, '--env', 'HOME=/tmp']),
       '--cap-drop',
       'ALL',
       '--security-opt',
@@ -207,6 +186,10 @@ export class ContainerSandbox implements SandboxPort {
     ];
     const head = argv.map((arg) => ContainerSandbox.quoteHostArg(arg, platform)).join(' ');
     return `${head} ${ContainerSandbox.quoteInnerCommand(command, platform)}`;
+  }
+
+  private static validateUser(user: string | undefined): void {
+    if (user !== undefined && !/^\d{1,10}(?::\d{1,10})?$/u.test(user)) throw new Error('Container user must be numeric UID[:GID]');
   }
 
   private static mountArguments(files: ContainerSandboxOptions['readOnlyFiles']): string[] {

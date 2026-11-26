@@ -21,14 +21,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { ContainerSandbox } from '../../src/kernel/adapters/sandbox/containerSandbox.ts';
+import { LongTaskContainerSandbox } from './lib/LongTaskContainerSandbox.ts';
 import { LongTaskContainerVerifier } from './lib/LongTaskContainerVerifier.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 
 import { ModelPortFactory, ModelSpecError } from '../lib/modelPortFactory.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SANDBOX_IMAGE = LongTaskContainerVerifier.image;
 const EVAL_TOOLS: ReadonlySet<string> = new Set([
   TOOL_NAMES.readFile, TOOL_NAMES.listDir, TOOL_NAMES.glob, TOOL_NAMES.grep,
   TOOL_NAMES.writeFile, TOOL_NAMES.edit, TOOL_NAMES.applyPatch, TOOL_NAMES.shell,
@@ -164,7 +163,7 @@ class LongTaskRunCli {
       return 2;
     }
     if (process.platform !== 'linux' ||
-        !new ContainerSandbox({ workspaceRoot: REPO_ROOT, image: SANDBOX_IMAGE }).available()) {
+        !LongTaskContainerSandbox.create(REPO_ROOT).available()) {
       console.error('[long-tasks] 真实模型评测需要 Linux 和可用的 Docker/Podman 隔离');
       return 2;
     }
@@ -280,7 +279,7 @@ class LongTaskRunCli {
           decide: async (request) => EVAL_TOOLS.has(request.toolName) &&
             request.args?.['background'] !== true && request.args?.['tty'] !== true ? 'allow' : 'deny',
         },
-        sandbox: new ContainerSandbox({ workspaceRoot: input.workspaceRoot, image: SANDBOX_IMAGE }),
+        sandbox: LongTaskContainerSandbox.create(input.workspaceRoot),
         selfVerify: { enabled: false },
         memoryConsolidate: false,
       });

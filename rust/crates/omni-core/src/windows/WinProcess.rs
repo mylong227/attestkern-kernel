@@ -25,7 +25,12 @@ impl WinProcess {
         let shell = SystemShell::path()?;
         let application = WideString::new(shell.as_os_str())?;
         let directory = WideString::new(root.as_os_str())?;
-        let line = format!("\"{}\" /d /s /c \"{}\"", shell.display(), command);
+        let line = format!(
+            "\"{}\" /d /s /c \"chcp 65001 >nul & \"{}\" /d /s /c \"{}\"\"",
+            shell.display(),
+            shell.display(),
+            command
+        );
         let mut command: Vec<u16> = line.encode_utf16().chain(Some(0)).collect();
         if command.len() > 32767 {
             return Err("sandbox command exceeds Windows limit".into());
@@ -48,7 +53,7 @@ impl WinProcess {
         let flags = CREATE_SUSPENDED
             | CREATE_UNICODE_ENVIRONMENT
             | EXTENDED_STARTUPINFO_PRESENT
-            | CREATE_NO_WINDOW;
+            | CREATE_NEW_CONSOLE;
         let created = unsafe {
             CreateProcessAsUserW(
                 token.raw(),

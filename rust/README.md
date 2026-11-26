@@ -26,3 +26,5 @@ The executable checks cover an allowed workspace write, denial of a private outs
 Windows API references: [restricted tokens](https://learn.microsoft.com/en-us/windows/win32/secauthz/restricted-tokens), [CreateProcessAsUserW](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessasuserw), [upstream token compatibility rationale](https://github.com/openai/codex/blob/main/codex-rs/windows-sandbox-rs/src/token.rs). No upstream Rust code is vendored.
 
 Framework-required entrypoints (lib.rs, main.rs, build.rs and #[test] functions) contain only wiring; runtime behavior lives in named structs and impl blocks. OUT_DIR policy constants are generated from shared JSON and must not contain hand-written business logic.
+
+The Windows launcher initializes a hidden private console in UTF-8 before starting the command interpreter; real checks include Chinese output and paths containing spaces/non-ASCII characters.

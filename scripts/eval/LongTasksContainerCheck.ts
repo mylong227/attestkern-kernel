@@ -12,6 +12,7 @@ import { LongTaskContainerVerifier } from './lib/LongTaskContainerVerifier.ts';
 export class LongTasksContainerCheck {
   public static async run(): Promise<number> {
     LongTasksContainerCheck.validatePlatform();
+    console.log('[container-reference] host identity ' + String(process.getuid?.()) + ':' + String(process.getgid?.()));
     const tasksDir = LongTasksContainerCheck.tasksDirectory();
     const specs = LongTaskCatalog.load(tasksDir);
     let failed = 0;

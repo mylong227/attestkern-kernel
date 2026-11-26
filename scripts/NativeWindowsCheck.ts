@@ -7,17 +7,23 @@ import { setTimeout as delay } from 'node:timers/promises';
 export class NativeWindowsCheck {
   private constructor() {}
   private static cli(root: string, source: string, timeout = 10000) {
-    const binary = resolve(import.meta.dirname, '..', 'native', 'win32-x64', 'omni-cli.exe');
-    const command = join(root, 'command.txt');
     const program = join(root, 'probe.cjs');
     writeFileSync(program, source);
-    writeFileSync(command, '\"' + process.execPath + '\" \"' + program + '\"');
+    return NativeWindowsCheck.command(root, '\"' + process.execPath + '\" \"' + program + '\"', timeout);
+  }
+  private static command(root: string, text: string, timeout = 10000) {
+    const binary = resolve(import.meta.dirname, '..', 'native', 'win32-x64', 'omni-cli.exe');
+    const command = join(root, 'command.txt');
+    writeFileSync(command, text);
     return spawnSync(binary, ['sandbox', 'run', '--workspace', root, '--command-file', command, '--timeout-ms', String(timeout)], {
       encoding: 'utf8', timeout: timeout + 10000, maxBuffer: 2 * 1024 * 1024,
       env: { ...process.env, OMNI_NATIVE_SECRET_CANARY: 'must-not-reach-child' },
     });
   }
   public static async run(root: string): Promise<void> {
+    const unicode = NativeWindowsCheck.command(root, 'echo 原生中文');
+    assert.equal(unicode.status, 0, unicode.stderr);
+    assert.equal(unicode.stdout.trim(), '原生中文');
     const inside = join(root, 'allowed.txt');
     const allowed = NativeWindowsCheck.cli(root, 'require("node:fs").writeFileSync(' + JSON.stringify(inside) + ', "allowed");console.log("WRITE_OK")');
     assert.equal(allowed.status, 0, allowed.stderr + allowed.stdout);
