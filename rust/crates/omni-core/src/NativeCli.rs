@@ -45,11 +45,12 @@ impl NativeCli {
                 _ => return Err(format!("unknown or duplicate option: {}", pair[0])),
             }
         }
-        let workspace =
-            WorkspaceRoot::open(&workspace.ok_or("missing workspace")?).map_err(|e| e.message)?;
+        let original_root = workspace.ok_or("missing workspace")?;
+        let workspace = WorkspaceRoot::open(&original_root).map_err(|e| e.message)?;
         let file = command_file.ok_or("missing command file")?;
+        let relative_file = file.strip_prefix(&original_root).unwrap_or(&file);
         let command = workspace
-            .read(&file.to_string_lossy())
+            .read(&relative_file.to_string_lossy())
             .map_err(|e| e.message)?;
         let result =
             NativeShell::isolated(workspace.path(), &command, Duration::from_millis(timeout))?;

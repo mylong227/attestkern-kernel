@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -20,7 +20,7 @@ export class NativeContractCheck {
     try {
       NativeContractCheck.files(native, root);
       if (process.platform === 'win32') await NativeWindowsCheck.run(root);
-    } catch (error) { console.error(error);throw error; } finally { native.setWorkspaceRoot(resolve(import.meta.dirname, '..'));assert.equal(resolve(native.getRoot()), resolve(import.meta.dirname, '..'));await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+    } catch (error) { console.error(error);throw error; } finally { native.setWorkspaceRoot(resolve(import.meta.dirname, '..'));assert.equal(realpathSync.native(native.getRoot()), realpathSync.native(resolve(import.meta.dirname, '..')));await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
     console.log('[native:check] PASS: real Node-API, shared policy, 256 token cases, workspace boundaries' + (process.platform === 'win32' ? ', restricted writes/environment/process tree/output limits' : ''));
   }
   private static policy(native: NativeKernel): void {
@@ -46,7 +46,7 @@ export class NativeContractCheck {
   }
   private static files(native: NativeKernel, root: string): void {
     native.setWorkspaceRoot(root);
-    assert.equal(resolve(native.getRoot()), resolve(root));
+    assert.equal(realpathSync.native(native.getRoot()), realpathSync.native(root));
     assert.equal(native.toolsList().length, 7);
     const write = native.toolCall('fs.write_file', { path: 'hello.txt', content: '中文🦀' }, 'write');
     assert.equal(write.ok, true, write.output);

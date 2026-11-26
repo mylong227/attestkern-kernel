@@ -105,11 +105,11 @@ jobs:
         run: |
           cargo fmt --manifest-path rust/Cargo.toml --all --check
           cargo clippy --locked --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
+      - run: npm run native:check
       - run: npm run verify
         env:
           OMNI_CROSS_REPO_REQUIRED: '1'
           CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
-      - run: npm run native:check
       - name: Windows 原生写隔离 canary
         if: runner.os == 'Windows'
         env:
