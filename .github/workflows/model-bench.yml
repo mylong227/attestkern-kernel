@@ -62,6 +62,8 @@ jobs:
           fi
       - name: 容器评分参考解自检（无模型费用）
         if: steps.credentials.outputs.skip != 'true'
+        env:
+          TMPDIR: ${{ runner.temp }}
         run: node scripts/eval/LongTasksContainerCheck.ts
       - name: 模型接口预检
         if: steps.credentials.outputs.skip != 'true'
@@ -84,6 +86,7 @@ jobs:
       - name: 真实模型长任务跑分
         if: steps.credentials.outputs.skip != 'true'
         env:
+          TMPDIR: ${{ runner.temp }}
           MODEL_BENCH_API_KEY: ${{ secrets[inputs.api_key_secret || 'MODEL_BENCH_API_KEY'] || secrets.DEEPSEEK_API_KEY }}
           ONLY: ${{ inputs.only }}
           MODEL: ${{ inputs.model }}

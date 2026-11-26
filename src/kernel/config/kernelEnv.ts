@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 /**
  * 内核环境变量登记表与唯一读取入口。
  *
@@ -98,11 +99,7 @@ export class KernelEnv {
   public static withSnapshot<T>(environment: NodeJS.ProcessEnv, execute: () => T): T {
     return KernelEnv.CONTEXT.run(environment, execute);
   }
-  private static readonly CHILD_KEYS = new Set([
-    'PATH', 'PATHEXT', 'SYSTEMROOT', 'WINDIR', 'COMSPEC',
-    'TMP', 'TEMP', 'TMPDIR', 'LANG', 'LC_ALL', 'TZ',
-  ]);
-
+  private static readonly CHILD_KEYS = new Set(JSON.parse(readFileSync(new URL('../../../defaults/child-process-environment.json', import.meta.url), 'utf8')) as string[]);
   public static childProcess(): NodeJS.ProcessEnv {
     return Object.fromEntries(Object.entries(KernelEnv.current()).filter(
       ([name]) => KernelEnv.CHILD_KEYS.has(name.toUpperCase()),

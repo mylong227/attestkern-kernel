@@ -15,7 +15,7 @@ export type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNat
  * 工作区写入 SID 真正限制写边界。命令文本落成工作区内的临时文件，再以
  * `--command-file` 传入，避免多层 cmd 引号把命令解析坏。
  *
- * 边界如实：只限制写；读、网络、进程可见性不受限（需要读/网络隔离请选 wsl-bwrap/container）。
+ * 边界：ACL 写限制；Everyone/登录会话可写的公共目录仍可写；读/网络不隔离，严格隔离选 container。
  */
 export class WindowsNativeSandbox implements SandboxPort {
   /** 端口名（与 profile 一致）。 */

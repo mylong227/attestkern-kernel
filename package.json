@@ -99,7 +99,9 @@
     "typecheck:tests": "tsc -p tsconfig.test.json --noEmit",
     "clean:tsc": "node scripts/cleanCheckoutTsc.ts",
     "maturity:check": "node scripts/maturityCheck.ts",
-    "typecheck:scripts": "tsc -p tsconfig.scripts.json"
+    "typecheck:scripts": "tsc -p tsconfig.scripts.json",
+    "native:build": "node scripts/NativeBuild.ts",
+    "native:check": "node --experimental-transform-types scripts/NativeContractCheck.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.4.0",

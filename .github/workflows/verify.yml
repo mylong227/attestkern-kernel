@@ -56,7 +56,6 @@ jobs:
           node-version: '22'
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-        if: env.RUST_REPOSITORY != ''
       - run: npm ci
       - run: npm run build
       - name: 跨仓契约（真源形状 + Rust 消费侧 + cargo test + 可选 TS 消费层）
@@ -73,34 +72,6 @@ jobs:
           OMNI_APP_CONTRACT_REQUIRED: '1'
         run: npm run consumer:check
 
-  windows-native-canary:
-    # Windows 真实写隔离探针：不依赖 docker daemon；从 Rust 消费仓构建 omni-cli，
-    # 再经 `omni-cli sandbox run` 执行越界写载荷，断言工作区外标记文件未出现。
-    name: windows-native real canary
-    if: ${{ (inputs.rust_repo || vars.OMNI_RUST_REPOSITORY) != '' }}
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ inputs.rust_repo || vars.OMNI_RUST_REPOSITORY }}
-          path: omniharness
-          token: ${{ secrets.RUST_REPO_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - run: npm ci
-      - run: cargo build -p omni-cli --manifest-path omniharness/Cargo.toml
-      - name: windows-native canary（真实写隔离）
-        env:
-          OMNI_CLI_BIN: ${{ github.workspace }}\omniharness\target\debug\omni-cli.exe
-          OMNI_SANDBOX_CANARY_REQUIRED: '1'
-        run: node scripts/sandboxCanary.ts --real --windows-native
-
   verify:
     name: verify (${{ matrix.os }})
     strategy:
@@ -110,17 +81,42 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
           cache: npm
       - run: npm ci
+      - name: 构建仓内 Rust 与 Node-API 模块
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
+        run: npm run native:build
+      - name: Rust 格式与静态检查
+        env:
+          CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
+        run: |
+          cargo fmt --manifest-path rust/Cargo.toml --all --check
+          cargo clippy --locked --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
       - run: npm run verify
+        env:
+          OMNI_CROSS_REPO_REQUIRED: '1'
+          CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
+      - run: npm run native:check
+      - name: Windows 原生写隔离 canary
+        if: runner.os == 'Windows'
+        env:
+          OMNI_CLI_BIN: ${{ github.workspace }}\native\win32-x64\omni-cli.exe
+          OMNI_SANDBOX_CANARY_REQUIRED: '1'
+        run: node scripts/sandboxCanary.ts --real --windows-native
       - name: 行为基准（fixture 完整性 + 参考解自检）
         run: npm run bench:behavior
       - name: 容器评分参考解自检（无模型费用）
         if: runner.os == 'Linux'
+        env:
+          TMPDIR: ${{ runner.temp }}
         run: node scripts/eval/LongTasksContainerCheck.ts
       - name: 沙箱 canary（真实容器，ubuntu）
         if: runner.os == 'Linux'

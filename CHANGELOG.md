@@ -1,5 +1,7 @@
 ## 0.1.0-alpha.47 — 2026-11-26
 
+- Rebuild the missing Rust workspace and native CLI; validate real Node-API token parity and Windows ACL write restrictions.
+
 - 加密会话的回滚恢复日志同步加密，防止失败后残留明文；超大日志在写入前拒绝，保留既有状态。
 
 - **BREAKING** 嵌入入口默认会话和未指定路径的长期记忆改为内存；显式记忆路径默认加密。自定义网页传输须声明 `trustedTransport:true`；非回环 MCP/AG-UI 须配置操作授权回调。

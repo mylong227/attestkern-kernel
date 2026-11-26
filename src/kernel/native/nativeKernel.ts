@@ -1,9 +1,4 @@
-// 原生内核（FFI 下沉 #65）：Node 进程内直调 Rust 内核（N-API / .node）。
-//
-// 零新增运行时依赖：Node 内置 require() 加载 native/omni_napi.node（GNU 工具链
-// 手写 N-API 插件，无需 MSVC），不引入任何第三方 FFI 库，维持「TS 运行时无第三方依赖」铁律。
-// 与 omni-wasm 同一套 JSON-RPC 面，但 native 具备完整系统 API（真实时钟/进程/
-// RestrictedToken OS 沙箱/shell.run 真执行）。
+// Rust 原生客户端；npm run native:build 从仓内 rust/ 构建对应平台 Node-API 模块。
 
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -102,7 +97,7 @@ export class NativeKernel {
     const mod = this.mod;
     if (mod === undefined) {
       throw new NativeKernelUnavailableError(
-        `原生内核未加载（${String(this.pluginPath)}）——请从 Rust 消费仓构建并安装对应平台的 native/omni_napi.node`,
+        `原生内核未加载（${String(this.pluginPath)}）——请运行 npm run native:build 构建对应平台原生模块`,
       );
     }
     const raw = mod.call(JSON.stringify({ method, params }));

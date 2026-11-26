@@ -69,7 +69,7 @@ npm view @omniharness/kernel@alpha version dist-tags
 ## 7. CI
 
 - Ubuntu/Windows 全量验证和装包冒烟，Ubuntu 加跑容器探针。
-- 仓库变量 `OMNI_RUST_REPOSITORY` 或参数 `rust_repo` 启用 Rust 跨仓检查和 Windows 探针。
+- 仓内 [Rust 工程](../rust/README.md) 自动构建；`rust_repo` 仅用于额外 Rust 消费仓。
 - `app_repo` 启用应用仓检查。私有仓令牌用 `RUST_REPO_TOKEN` 和 `APP_REPO_TOKEN`。
 
 发布本身不自动化：需要人工确认 token、tag 与版本号三者一致。

@@ -3,13 +3,7 @@ import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KernelEnv } from '../config/kernelEnv.ts';
 
-/**
- * `omni-cli` 原生二进制定位器。
- *
- * 原生 Windows 写隔离需要 Rust CLI 作为启动器；它不在 npm 依赖里，而是本仓 `target/`
- * 下的构建产物（或用户显式安装到 PATH 的同名程序）。本定位器只做**文件存在性**判断，
- * 不 spawn 进程；找不到时给出可执行的构建/安装提示（fail-closed，绝不静默退回策略档）。
- */
+/** 定位平台原生产物或显式安装的启动器；缺失即报错。 */
 export class OmniCliLocator {
   /** 环境变量覆盖（测试/自定义安装路径）。 */
   private static readonly ENV_KEY = 'OMNI_CLI_BIN';
@@ -27,6 +21,7 @@ export class OmniCliLocator {
     }
     const root = OmniCliLocator.repoRoot();
     for (const candidate of [
+      join(root, 'native', `${process.platform}-${process.arch}`, OmniCliLocator.BINARY_NAME),
       join(root, 'target', 'release', OmniCliLocator.BINARY_NAME),
       join(root, 'target', 'debug', OmniCliLocator.BINARY_NAME),
     ]) {
@@ -51,8 +46,8 @@ export class OmniCliLocator {
     if (found !== undefined) return found;
     throw new Error(
       `windows-native 需要 omni-cli 二进制（原生写隔离启动器）：` +
-        `请在 Rust 消费仓构建 omni-cli，并设置 OMNI_CLI_BIN，` +
-        `或用 OMNI_CLI_BIN 指向已安装的 omni-cli`,
+        `请运行 npm run native:build，` +
+        `或设置 OMNI_CLI_BIN 指向已安装的 omni-cli`,
     );
   }
 

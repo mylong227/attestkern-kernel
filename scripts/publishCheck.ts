@@ -1,21 +1,5 @@
 #!/usr/bin/env node
-/**
- * 发布前自检（R3 辅助，2026-11-15）。
- *
- * 为什么需要：`npm publish` 失败时 registry 只给 401/404，**到底缺什么**要人去猜——
- * token 失效？scope 不存在？publishConfig 没钉 tag？本脚本把发布前置条件变成一条
- * 可执行命令，并在不满足时给出可行动的结论（fail-closed，绝不假装「就绪」）。
- *
- * 检查项：
- *  1. npm token：读 `~/.npmrc` 的 `_authToken`（支持 `${ENV}`），直连 registry
- *     `/-/whoami` 验真——401 即红并如实报 HTTP 状态（不再经 npm.cmd，避免 shell 吞 stderr）；
- *  2. `publishConfig.access=public` + `publishConfig.tag=alpha`（不许误发 latest）；
- *  3.`prepack` 存在（发布包必须带构建与 exports 闭包检查）；
- *  4. 同名版本是否已存在（已存在则明确报「覆盖发布」而不是让 npm 回 403）。
- *
- * 用法：`npm run publish:check`（人读）/ `npm run publish:check -- --json`（机读）。
- * 退出码：0 通过 / 2 凭据或配置未就绪 / 1 其它失败。
- */
+// Checks registry identity, package/native artifacts and the release tag before publication.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -59,7 +43,7 @@ export class PublishCheck {
     if (typeof pkg.scripts?.prepack !== 'string' || pkg.scripts.prepack.trim() === '') {
       problems.push('package.json 缺少 prepack（发布包必须先构建并跑 exports 闭包）');
     }
-    if (!(Array.isArray(pkg.files) && pkg.files.includes('native')) || !existsSync(join(root, 'native', 'omni_napi.node'))) problems.push('package.json files 必须含 native 且 native/omni_napi.node 在位（从 Rust 仓同步）');
+    if (!(Array.isArray(pkg.files) && pkg.files.includes('native')) || !(existsSync(join(root, 'native', `${process.platform}-${process.arch}`, 'omni_napi.node')) || existsSync(join(root, 'native', 'omni_napi.node')))) problems.push('package.json files 必须含 native 且 对应平台原生模块在位（npm run native:build）');
     // 发布记录守卫：CHANGELOG 必须有本版本段——否则「发了包却查不到改了什么」。
     // 无 CHANGELOG 的测试夹具不强制（只在文件存在时校验）。
     try {

@@ -13,3 +13,6 @@ coverage/
 .audit/
 .omniharness/
 .zcode/
+
+# Cargo output is kept in an external CARGO_TARGET_DIR.
+rust/target/

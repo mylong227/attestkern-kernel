@@ -1,0 +1,83 @@
+[
+  {
+    "description": "原样回显文本（用于验证工具路由）",
+    "name": "echo",
+    "param_schema": {
+      "text": {
+        "description": "要回显的文本",
+        "required": true,
+        "type": "string"
+      }
+    }
+  },
+  {
+    "description": "列举白名单内目录条目（名字/类型/大小，JSON）",
+    "name": "fs.list_dir",
+    "param_schema": {
+      "path": {
+        "description": "目录路径，默认白名单根",
+        "required": false,
+        "type": "string"
+      }
+    }
+  },
+  {
+    "description": "读取白名单内文件内容（只读沙箱）",
+    "name": "fs.read_file",
+    "param_schema": {
+      "path": {
+        "description": "相对白名单根的文件路径",
+        "required": true,
+        "type": "string"
+      }
+    }
+  },
+  {
+    "description": "写入白名单内文件（受沙箱约束）",
+    "name": "fs.write_file",
+    "param_schema": {
+      "content": {
+        "description": "文件内容",
+        "required": false,
+        "type": "string"
+      },
+      "path": {
+        "description": "相对白名单根的文件路径",
+        "required": true,
+        "type": "string"
+      }
+    }
+  },
+  {
+    "description": "求值四则算术表达式（+ - * / 与括号）",
+    "name": "math.eval",
+    "param_schema": {
+      "expression": {
+        "description": "算术表达式",
+        "required": true,
+        "type": "string"
+      }
+    }
+  },
+  {
+    "description": "返回当前时间（ISO8601 近似）",
+    "name": "now",
+    "param_schema": {}
+  },
+  {
+    "description": "执行外部命令（危险工具，受审批与沙箱多层门禁约束）",
+    "name": "shell.run",
+    "param_schema": {
+      "command": {
+        "description": "要执行的命令",
+        "required": true,
+        "type": "string"
+      },
+      "timeout_ms": {
+        "description": "超时毫秒数（超时即终止并按失败返回）",
+        "required": false,
+        "type": "number"
+      }
+    }
+  }
+]
