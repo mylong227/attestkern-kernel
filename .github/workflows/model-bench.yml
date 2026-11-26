@@ -3,12 +3,24 @@ name: model-bench
 # 真实模型长任务跑分（会产生模型费用）：
 # - 手动 workflow_dispatch：随时可跑，可指定任务子集与 k；
 # - 定时：仅当仓库变量 OMNI_ENABLE_MODEL_BENCH=1 时生效（显式费用开关，默认关）；
-# - 缺 DEEPSEEK_API_KEY 时只告警并跳过，绝不回退 mock 冒充真实数字。
+# - 缺评测密钥时告警并跳过，绝不回退 mock 冒充真实数字。
 on:
   workflow_dispatch:
     inputs:
       only:
         description: '逗号分隔任务 id（留空 = 全部 23 个）'
+        required: false
+        default: ''
+      api_key_secret:
+        description: '仓库 Secret 名称，不填密钥内容'
+        required: false
+        default: 'MODEL_BENCH_API_KEY'
+      model:
+        description: '模型名称'
+        required: false
+        default: 'deepseek-flash'
+      base_url:
+        description: '兼容接口地址，留空沿用 DeepSeek 默认地址'
         required: false
         default: ''
       k:
@@ -42,20 +54,41 @@ jobs:
       - name: 凭据检查
         id: credentials
         env:
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          MODEL_BENCH_API_KEY: ${{ secrets[inputs.api_key_secret || 'MODEL_BENCH_API_KEY'] || secrets.DEEPSEEK_API_KEY }}
         run: |
-          if [ -z "$DEEPSEEK_API_KEY" ]; then
+          if [ -z "$MODEL_BENCH_API_KEY" ]; then
             echo 'skip=true' >> "$GITHUB_OUTPUT"
-            echo '::warning::缺少 DEEPSEEK_API_KEY，跳过真实模型跑分（不产生模型费用）'
+            echo '::warning::缺少模型评测 API key，跳过真实模型跑分（不产生模型费用）'
           fi
+      - name: 模型接口预检
+        if: steps.credentials.outputs.skip != 'true'
+        env:
+          MODEL_BENCH_API_KEY: ${{ secrets[inputs.api_key_secret || 'MODEL_BENCH_API_KEY'] || secrets.DEEPSEEK_API_KEY }}
+          MODEL: ${{ inputs.model }}
+          BASE_URL: ${{ inputs.base_url }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { ModelPortFactory } from './scripts/lib/modelPortFactory.ts';
+          const spec = await ModelPortFactory.resolve({
+            provider: 'deepseek', model: process.env.MODEL || 'deepseek-flash',
+            ...(process.env.BASE_URL ? { baseUrl: process.env.BASE_URL } : {}),
+            apiKeyEnv: 'MODEL_BENCH_API_KEY',
+          });
+          const port = await ModelPortFactory.createPort(spec);
+          const output = await port.generate({ messages: [{ role: 'user', content: 'Reply only OK.' }], tools: [], maxOutputTokens: 16, signal: AbortSignal.timeout(45000) });
+          console.log(JSON.stringify({ model: spec.model, usage: output.usage ?? null }));
+          NODE
       - name: 真实模型长任务跑分
         if: steps.credentials.outputs.skip != 'true'
         env:
-          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          MODEL_BENCH_API_KEY: ${{ secrets[inputs.api_key_secret || 'MODEL_BENCH_API_KEY'] || secrets.DEEPSEEK_API_KEY }}
           ONLY: ${{ inputs.only }}
+          MODEL: ${{ inputs.model }}
+          BASE_URL: ${{ inputs.base_url }}
           K: ${{ inputs.k }}
         run: |
-          ARGS=(--provider deepseek --model deepseek-flash --k "${K:-1}" --out bench/longtask-model-baseline.json)
+          ARGS=(--provider deepseek --model "${MODEL:-deepseek-flash}" --api-key-env MODEL_BENCH_API_KEY --k "${K:-1}" --out bench/longtask-model-baseline.json)
+          if [ -n "$BASE_URL" ]; then ARGS+=(--base-url "$BASE_URL"); fi
           if [ -n "$ONLY" ]; then ARGS+=(--only "$ONLY"); fi
           node scripts/eval/longTasksRun.ts "${ARGS[@]}"
       - name: 上传基线
