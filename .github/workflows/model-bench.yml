@@ -60,6 +60,9 @@ jobs:
             echo 'skip=true' >> "$GITHUB_OUTPUT"
             echo '::warning::缺少模型评测 API key，跳过真实模型跑分（不产生模型费用）'
           fi
+      - name: 容器评分参考解自检（无模型费用）
+        if: steps.credentials.outputs.skip != 'true'
+        run: node scripts/eval/LongTasksContainerCheck.ts
       - name: 模型接口预检
         if: steps.credentials.outputs.skip != 'true'
         env:

@@ -119,6 +119,9 @@ jobs:
       - run: npm run verify
       - name: 行为基准（fixture 完整性 + 参考解自检）
         run: npm run bench:behavior
+      - name: 容器评分参考解自检（无模型费用）
+        if: runner.os == 'Linux'
+        run: node scripts/eval/LongTasksContainerCheck.ts
       - name: 沙箱 canary（真实容器，ubuntu）
         if: runner.os == 'Linux'
         run: OMNI_SANDBOX_CANARY_REQUIRED=1 node scripts/sandboxCanary.ts --real

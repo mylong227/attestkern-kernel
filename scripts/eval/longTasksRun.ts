@@ -22,13 +22,13 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { ContainerSandbox } from '../../src/kernel/adapters/sandbox/containerSandbox.ts';
-import { LongTaskVerify, type LongTaskSpec } from '../../src/kernel/eval/longTaskCatalog.ts';
+import { LongTaskContainerVerifier } from './lib/LongTaskContainerVerifier.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 
 import { ModelPortFactory, ModelSpecError } from '../lib/modelPortFactory.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const SANDBOX_IMAGE = 'node:22-bookworm';
+const SANDBOX_IMAGE = LongTaskContainerVerifier.image;
 const EVAL_TOOLS: ReadonlySet<string> = new Set([
   TOOL_NAMES.readFile, TOOL_NAMES.listDir, TOOL_NAMES.glob, TOOL_NAMES.grep,
   TOOL_NAMES.writeFile, TOOL_NAMES.edit, TOOL_NAMES.applyPatch, TOOL_NAMES.shell,
@@ -180,7 +180,7 @@ class LongTaskRunCli {
         ...(args.budget !== undefined ? { maxTokensOverride: args.budget } : {}),
         keepSandboxes: args.keepSandboxes,
         agent: LongTaskRunCli.agentRunner(kernel, model, args.maxSteps, fragments),
-        verify: LongTaskRunCli.verifyCandidate,
+        verify: LongTaskContainerVerifier.run,
         onRun: (info) => {
           console.error(`[long-tasks] ${info.id} run${info.runIndex + 1}: ${info.ok ? 'PASS' : 'FAIL'}`);
         },
@@ -232,6 +232,9 @@ class LongTaskRunCli {
             exitCode: run.exitCode,
             timedOut: run.timedOut,
             verifyOk: run.verifyOk,
+            verifyDiagnostic: run.transcript.includes('\n\n[verify ')
+              ? run.transcript.slice(run.transcript.lastIndexOf('\n\n[verify ') + 2)
+              : undefined,
             missingFiles: run.missingFiles,
             completedOverBudget: run.ok && run.exitCode !== 0,
           })),
@@ -337,20 +340,6 @@ class LongTaskRunCli {
     };
   }
 
-  private static async verifyCandidate(spec: LongTaskSpec, workspaceRoot: string, verifier: string) {
-    if (spec.verifyCommand.trim() !== 'node verify.mjs') {
-      throw new Error('隔离评测需要任务声明 node verify.mjs');
-    }
-    const target = '/omni-verify.mjs';
-    const sandbox = new ContainerSandbox({
-      workspaceRoot,
-      image: SANDBOX_IMAGE,
-      readOnlyFiles: new Map([[verifier, target]]),
-    });
-    if (!sandbox.available()) throw new Error('评分容器不可用');
-    const command = sandbox.wrapCommand(`node ${target}`, workspaceRoot);
-    return await LongTaskVerify.run({ ...spec, verifyCommand: command }, workspaceRoot);
-  }
 
   /**
    * 打印对照摘要。
