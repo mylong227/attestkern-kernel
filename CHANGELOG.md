@@ -1,3 +1,21 @@
+## 0.1.0-alpha.51 — 2026-11-28（审查收口轮 + 失败自纠建议器）
+
+### Added
+- **R32 失败自纠建议器（快准收敛）**：ENOENT 族工具失败（文件/目录不存在）注入工作区
+  近似路径候选（≤3 条，相似度排序，JS/native 两路统一增强）——把「盲猜重试 2-4 步」
+  压成一次命中或一次改道。端口化挂接（PathSuggestionPort），不进工具内文案，
+  原生逐字节对等不破。
+
+### Fixed
+- **P0×2**：native:check 门禁断言跟上 R10 口径（推送前抓到 CI 必红）；Rust 原生路径
+  逐组件拒绝 symlink/junction（越界 containment 回退封死，read/write/.bak/list 全覆盖）。
+- **P1×5**：子代理账本解析器按内核根动态取；账本 observe/remember 带 owner（不再降级
+  remember 重置语义清空其他会话基线）；monotonicAB 退出码语义修复（区分任务失败与
+  环境失败）；pluginRegistry 测试 env 污染防护；PluginLoader 容错覆盖恢复。
+- **P2×9**：无变化跳写先于冲突预检、预检 8MiB 上限、fs 实参宽容强转、offset=Infinity
+  显示、二进制嗅探 8192 码元口径、根显示原始串、list 上限对齐、混合提问抛错带已收集
+  答案、提问事件移到 ask 建立后等——全清单见提交 aeae3fd4。
+
 ## 0.1.0-alpha.50 — 2026-11-28（证据链轮 + 原生对等放行轮，PLAN-2026-11-M R5-R20）
 
 > 发布回执：`npm publish --tag alpha` 实发成功；registry 回读
