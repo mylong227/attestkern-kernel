@@ -1,5 +1,9 @@
 ## 0.1.0-alpha.49 — 2026-11-28（收口轮：发布前置双判据 + 账面清偿）
 
+> 发布回执：`npm publish --tag alpha` 实发成功；registry 回读
+> `{ latest: '0.1.0-alpha.37', alpha: '0.1.0-alpha.49' }`。alpha.47/48 未过
+> registry（跳过发布），已由 alpha.49 覆盖其全部变更内容。
+
 ### Added
 
 - **`publish:check` 新增两道 fail-closed 发布前置判据**（PLAN-2026-11-M E1）：HEAD 必须是
