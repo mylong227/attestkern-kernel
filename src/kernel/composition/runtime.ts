@@ -22,6 +22,7 @@ import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.
 import { RlvrController } from '../evolution/rlvrController.ts';
 import { TwistDiscoveryEngine } from '../evolution/twistDiscoveryEngine.ts';
 import { NativeBackend } from '../native/nativeBackend.ts';
+import { PathSuggestion } from '../adapters/tool/fs/pathSuggestion.ts';
 import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
 import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutLedger.ts';
 import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
@@ -95,10 +96,12 @@ export class Runtime {
       discovery: config.discovery,
       retrieval: config.retrieval,
       container,
-      // R10-R12：native 路径放行 fs 三工具时注入内容账本（写前预检 + 读写补记），
-      // 让 native 写不绕过 FileContentLedger 的全局冲突口径。
+      // R32：失败自纠建议器（ENOENT 族注入工作区近似候选，JS/native 统一增强点）。
+      failureAdvisor: new PathSuggestion(),
+            // R10-R12：native 路径放行 fs 三工具时注入**账本解析器**（P1-3 审查修复：按当前内核根
+      // 动态取账本——子代理 worktree 场景固定主根账本会让预检/补记落错实例）。
       native: config.native
-        ? NativeBackend.tryCreate(WorkspaceFileCoordinator.of(config.workspaceRoot).ledger)
+        ? NativeBackend.tryCreate((root) => WorkspaceFileCoordinator.of(root).ledger)
         : undefined,
       turnDiff: config.turnDiffTracker,
       hooks: config.hooks,

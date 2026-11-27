@@ -483,7 +483,7 @@ export class StepToolExecutor {
         this.resultRecorder.rollbackTombstone(call, result, context.sessionId);
       } else {
         this.noteBatchOutput(result);
-        await this.resultRecorder.record(call.name, result, context.sessionId);
+        await this.resultRecorder.record(call.name, this.enrichFailure(call, result, context), context.sessionId);
       }
       // M19-d：毒工具计数——只统计真实执行结果（成功清零 / 失败累加）。
       this.poison.note(call.name, result.ok, result.error);
@@ -577,6 +577,34 @@ export class StepToolExecutor {
    * @param hookContext 钩子上下文。
    * @returns 原生已处理时为 `ok`；未接管（不支持/内部失败）时 undefined。
    */
+  /**
+   * 失败自纠（R32）：ENOENT 族失败结果注入工作区近似路径候选——在**结果记录前**统一执行，
+   * JS 与 native 两条路径同锚（工具内文案保持原样 ⇒ 原生对等不被打破）。成功结果原样返回。
+   * @param call 原始调用。
+   * @param result 工具结果。
+   * @param context 工具上下文（workspaceRoot）。
+   * @returns 增强后的结果（无建议器/无命中/非 ENOENT 族时原样）。
+   */
+  private enrichFailure(
+    call: ToolCall,
+    result: ToolResult,
+    context: ToolContext,
+  ): ToolResult {
+    const advisor = this.deps.failureAdvisor;
+    if (result.ok || advisor === undefined || result.error === undefined) return result;
+    const error = String(result.error);
+    const isMissingFile = error.includes('文件不存在');
+    const isMissingDir = error.includes('目录不存在');
+    const isNotReadable = error.includes('不存在或不可读');
+    if (!isMissingFile && !isMissingDir && !isNotReadable) return result;
+    const missingPath = String(call.arguments['path'] ?? '');
+    if (missingPath === '') return result;
+    const kind = isMissingDir || call.name === TOOL_NAMES.listDir ? 'dir' : 'file';
+    const annotated = advisor.annotate(error, context.workspaceRoot, missingPath, kind);
+    if (annotated === error) return result;
+    return { ...result, error: annotated };
+  }
+
   private async runNativeIfEquivalent(
     call: ToolCall,
     context: ToolContext,
@@ -591,13 +619,13 @@ export class StepToolExecutor {
     let nativeResult: ToolResult | undefined;
     try {
       native.syncWorkspaceRoot?.(context.workspaceRoot);
-      nativeResult = native.runTool(call);
+      nativeResult = native.runTool(call, context.sessionId);
     } catch {
       log.debug('tool.native.fallback', { tool: call.name, callId: call.id });
     }
     if (nativeResult === undefined) return undefined;
     this.noteBatchOutput(nativeResult);
-    await this.resultRecorder.record(call.name, nativeResult, context.sessionId);
+    await this.resultRecorder.record(call.name, this.enrichFailure(call, nativeResult, context), context.sessionId);
     await this.resultRecorder.postHook(hookContext, call, nativeResult);
     this.resultRecorder.invalidateRepoMap(call, nativeResult);
     // 2026-11-11 审计 P2：native 路径与 JS 路径同为真实执行，毒工具连败口径必须一致

@@ -50,7 +50,16 @@ export class NativeContractCheck {
     assert.equal(native.toolsList().length, 7);
     const write = native.toolCall('fs.write_file', { path: 'hello.txt', content: '中文🦀' }, 'write');
     assert.equal(write.ok, true, write.output);
-    assert.equal(native.toolCall('fs.read_file', { path: 'hello.txt' }, 'read').output, '中文🦀');
+    // R10 起默认带行号 + 脚注（与 TS ReadFileTool.render 同口径）。
+    assert.equal(
+      native.toolCall('fs.read_file', { path: 'hello.txt' }, 'read').output,
+      '1→中文🦀\n[hello.txt 共 1 行；本次返回 1-1]',
+    );
+    assert.equal(
+      // numbered=false 只去行号前缀，脚注仍保留（TS render 口径）。
+      native.toolCall('fs.read_file', { path: 'hello.txt', numbered: false }, 'read-raw').output,
+      '中文🦀\n[hello.txt 共 1 行；本次返回 1-1]',
+    );
     assert.equal(native.toolCall('fs.write_file', { path: '../escape.txt', content: 'bad' }, 'escape').ok, false);
     assert.equal(native.toolCall('fs.read_file', { path: '../escape.txt' }, 'escape-read').ok, false);
     assert.equal(native.toolCall('math.eval', { expression: '2*(3+4)' }, 'math').output, '14');

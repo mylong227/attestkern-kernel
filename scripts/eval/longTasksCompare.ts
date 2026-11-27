@@ -21,6 +21,7 @@ interface LongTaskReceipt {
   readonly schema: string;
   readonly meta: { readonly provider: string; readonly model: string; readonly tasks: number; readonly k: number };
   readonly aggregate: { readonly tasks: number; readonly runs: number; readonly successes: number; readonly passAt1: number; readonly tokens: number };
+  readonly tasks?: readonly { readonly id: string }[];
   readonly tiers?: Record<string, { readonly passAt1: number; readonly tasks: number } | undefined>;
   readonly breakdown: Record<string, number>;
 }
@@ -56,7 +57,7 @@ class LongTasksCompare {
     });
   }
 
-  /** 按 model 分桶（同模型多份 receipt 合并运行数）。 */
+  /** 按 model 分桶（同模型多份 receipt 合并运行数；任务数 = 去重并集）。 */
   public static bucket(items: readonly { readonly file: string; readonly receipt: LongTaskReceipt }[]) {
     const byModel = new Map<string, { provider: string; receipts: LongTaskReceipt[] }>();
     for (const { file, receipt } of items) {
@@ -70,10 +71,11 @@ class LongTasksCompare {
       const successes = bucket.receipts.reduce((sum, receipt) => sum + receipt.aggregate.successes, 0);
       const tokens = bucket.receipts.reduce((sum, receipt) => sum + receipt.aggregate.tokens, 0);
       const tasks = bucket.receipts.reduce((sum, receipt) => sum + receipt.aggregate.tasks, 0);
+      const taskIds = new Set(bucket.receipts.flatMap((receipt) => receipt.tasks.map((task) => task.id)));
       return {
         model,
+        tasks: taskIds.size,
         runs,
-        tasks,
         passAt1: runs === 0 ? 0 : successes / runs,
         tokens,
         breakdown: bucket.receipts.reduce<Record<string, number>>((merged, receipt) => {
@@ -96,9 +98,11 @@ class LongTasksCompare {
     const paths = (argv[receiptsIndex + 1] ?? '').split(',').map((item) => item.trim()).filter(Boolean);
     const outIndex = argv.indexOf('--out');
     const outPath = outIndex >= 0 ? resolve(argv[outIndex + 1] ?? '') : undefined;
+    let items;
     let bucketed;
     try {
-      bucketed = LongTasksCompare.bucket(LongTasksCompare.collect(paths));
+      items = LongTasksCompare.collect(paths);
+      bucketed = LongTasksCompare.bucket(items);
     } catch (error) {
       console.error(`[long-tasks-compare] ${error instanceof Error ? error.message : String(error)}`);
       return 1;
@@ -111,7 +115,12 @@ class LongTasksCompare {
         .map(([key, value]) => `${key}=${String(value)}`).join(' ') || '-';
       console.log(`| ${row.model} | ${String(row.tasks)} | ${String(row.runs)} | ${row.passAt1.toFixed(3)} | ${String(row.tokens)} | ${breakdown} |`);
     }
-    const tiersNote = LongTasksCompare.collect(paths)
+    // 单次 collect 复用（原实现二次读盘）；任务集差异告警（合并呈现的元数据保真）。
+    const taskSets = items.map((item) => item.receipt.tasks.map((task) => task.id).sort().join(','));
+    if (new Set(taskSets).size > 1) {
+      console.error('[long-tasks-compare] 警告：各 receipt 的任务集不一致，tasks 计数为去重并集');
+    }
+    const tiersNote = items
       .filter((item) => item.receipt.tiers !== undefined && Object.keys(item.receipt.tiers ?? {}).length > 0);
     if (tiersNote.length > 0) {
       console.log('\n难度分档 pass@1（R5 证据链；区分度判据 = L2/L3 < 1.0）:');

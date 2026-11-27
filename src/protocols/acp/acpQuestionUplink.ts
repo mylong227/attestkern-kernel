@@ -50,8 +50,19 @@ export class AcpQuestionUplink {
   ): Promise<readonly AskAnswer[]> {
     const sessionId = context?.sessionId ?? '';
     const answers: AskAnswer[] = [];
-    for (const question of questions) {
-      answers.push(await this.askOne(sessionId, question));
+    // P2-2（审查修复）：多题串行问，能力门抛错时把**已收集的回答**带进错误文本——
+    // 上游把抛错转成工具失败结果，模型至少能看到前几题的用户答案，不再整体丢弃。
+    let index = 0;
+    try {
+      for (const question of questions) {
+        answers.push(await this.askOne(sessionId, question));
+        index += 1;
+      }
+    } catch (error) {
+      const prefix = answers.length > 0
+        ? `已收到前 ${String(answers.length)} 题回答：${JSON.stringify(answers)}；`
+        : '';
+      throw new Error(`${prefix}${error instanceof Error ? error.message : String(error)}`);
     }
     return answers;
   }

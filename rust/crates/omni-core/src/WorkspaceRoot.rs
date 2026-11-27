@@ -15,7 +15,34 @@ const MIB: f64 = 1_048_576.0;
 
 pub(crate) struct WorkspaceRoot {
     path: PathBuf,
+    /// 原始根串（TS 错误文案内插的是宿主传入形态，P2-10：显示与 TS 同源）。
+    display: String,
     directory: Dir,
+}
+
+/// 逐组件符号链接拒绝（P0-2，审查修复）：TS WorkspaceGuard 对整条路径做 realpath
+/// 展开并拒逃逸；cap-std 的 metadata/open 默认跟随链接——逐前缀 lstat 拒 symlink
+/// （junction 同判），否则工作区内指向根外的链接即可读写越界。
+fn reject_symlink_components(
+    directory: &Dir,
+    relative: &Path,
+) -> Result<(), ToolError> {
+    let mut prefix = PathBuf::new();
+    for component in relative.components() {
+        prefix.push(component.as_os_str());
+        if let Ok(metadata) = directory.symlink_metadata(&prefix) {
+            if metadata.file_type().is_symlink() {
+                return Err(ToolError::denied(format!(
+                    "路径包含符号链接/junction，已拒绝（工作区边界守卫）：{}",
+                    prefix.to_string_lossy()
+                )));
+            }
+        } else {
+            // 前缀不存在：后续组件也不可能存在，直接返回（ENOENT 交给调用方映射）。
+            return Ok(());
+        }
+    }
+    Ok(())
 }
 
 /// 行窗口切片结果（TS `LineWindowResult` 的字段面）。
@@ -33,18 +60,19 @@ impl WorkspaceRoot {
         if !path.is_absolute() {
             return Err(ToolError::denied("workspace root must be absolute"));
         }
+        let display = path.to_string_lossy().into_owned();
         let path = dunce::canonicalize(path).map_err(ToolError::io)?;
         let directory = Dir::open_ambient_dir(&path, ambient_authority()).map_err(ToolError::io)?;
-        Ok(Self { path, directory })
+        Ok(Self { path, display, directory })
     }
 
     pub(crate) fn path(&self) -> &Path {
         &self.path
     }
 
-    /// 工作区根的显示形态（TS 错误文案里内插的是宿主传入的原始根串）。
+    /// 工作区根的显示形态（TS 错误文案里内插的是宿主传入的原始根串，P2-10）。
     fn root_display(&self) -> String {
-        self.path.to_string_lossy().into_owned()
+        self.display.clone()
     }
 
     /// `fs.read_file`：TS `ReadFileTool.handle` 的逐字节镜像（stat → 上限 → 嗅探 → 行窗口 → 脚注）。
@@ -56,6 +84,7 @@ impl WorkspaceRoot {
         numbered: bool,
     ) -> Result<String, ToolError> {
         let relative = self.relative(path).map_err(|_| self.outside_read(path))?;
+        reject_symlink_components(&self.directory, &relative)?;
         let display = path.to_string();
         let metadata = self
             .directory
@@ -81,18 +110,22 @@ impl WorkspaceRoot {
         if bytes.len() as u64 > MAX_FILE_BYTES {
             return Err(Self::oversize_error(&display, bytes.len() as u64));
         }
-        if bytes[..bytes.len().min(8 * 1024)].contains(&0u8) {
+        let content = String::from_utf8_lossy(&bytes).into_owned();
+        // P2-9（审查修复）：TS 对解码后字符串取前 8192 个 UTF-16 码元重编码嗅探——
+        // 等价口径 = 前 8192 个码元中含 U+0000（UTF-8 的 0x00 字节只来自 NUL 码元）。
+        if content.chars().take(8 * 1024).any(|character: char| character == '\0') {
             return Err(ToolError::denied(format!(
                 "疑似二进制文件: {}（前 8 KiB 含 NUL 字节）。图片请用 view_image；确需查看内容请用 shell（如 file/hexdump/strings）。",
                 display
             )));
         }
-        let content = String::from_utf8_lossy(&bytes).into_owned();
         let window = Self::slice_window(&content, offset.unwrap_or(1.0), limit, numbered);
         if window.past_end {
             return Err(ToolError::denied(format!(
                 "offset={} 已越过文件末尾（{} 共 {} 行）",
-                window.start_line, display, window.total_lines
+                Self::offset_display(offset),
+                display,
+                window.total_lines
             )));
         }
         Ok(Self::render_read(&display, &window))
@@ -129,6 +162,7 @@ impl WorkspaceRoot {
             .parent()
             .filter(|part| !part.as_os_str().is_empty())
             .unwrap_or_else(|| Path::new("."));
+        reject_symlink_components(&self.directory, &relative)?;
         let directory = self.directory.open_dir(parent).map_err(ToolError::io)?;
         if let Ok(metadata) = directory.symlink_metadata(name) {
             if metadata.file_type().is_symlink() {
@@ -158,6 +192,13 @@ impl WorkspaceRoot {
         if has_existing {
             let mut bak_name = name.to_os_string();
             bak_name.push(".bak");
+            let bak_relative = parent.join(PathBuf::from(&bak_name));
+            reject_symlink_components(&self.directory, &bak_relative)?;
+            if let Ok(metadata) = directory.symlink_metadata(&bak_name) {
+                if metadata.file_type().is_symlink() {
+                    return Err(ToolError::denied("路径包含符号链接/junction，已拒绝（工作区边界守卫）"));
+                }
+            }
             directory
                 .write(PathBuf::from(bak_name).as_path(), existing.as_slice())
                 .map_err(ToolError::io)?;
@@ -171,6 +212,7 @@ impl WorkspaceRoot {
         let relative = self
             .relative(path)
             .map_err(|_| ToolError::denied(format!("路径越界: {}", path)))?;
+        reject_symlink_components(&self.directory, &relative)?;
         let mut lines: Vec<String> = Vec::new();
         for item in self.directory.read_dir(&relative).map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound {
@@ -188,9 +230,6 @@ impl WorkspaceRoot {
             // TS `entry.isDirectory()`：symlink 归 [f]。
             let tag = if kind.is_dir() && !kind.is_symlink() { "[d]" } else { "[f]" };
             lines.push(format!("{} {}", tag, item.file_name().to_string_lossy()));
-            if lines.len() > 100_000 {
-                return Err(ToolError::denied("directory entry limit exceeded"));
-            }
         }
         Ok(lines.join("\n"))
     }
@@ -204,7 +243,12 @@ impl WorkspaceRoot {
             content.split('\n').collect()
         };
         let total_lines = lines.len();
-        let offset = ((offset_raw.max(1.0)).floor() as i64).max(1) as usize;
+        let offset = if !offset_raw.is_finite() {
+            // P2-8：±Infinity 按饱和 usize 走判定（正无穷 ⇒ pastEnd；负无穷经 max(1) 归 1）。
+            if offset_raw > 0.0 { usize::MAX } else { 1 }
+        } else {
+            ((offset_raw.max(1.0)).floor() as i64).max(1) as usize
+        };
         let limit = match limit_raw {
             None => DEFAULT_LINES,
             Some(value) if !value.is_finite() => DEFAULT_LINES,
@@ -314,6 +358,15 @@ impl WorkspaceRoot {
             "{}\n[{} 共 {} 行；本次返回 {}-{}{}]",
             window.text, relative, window.total_lines, window.start_line, window.end_line, more
         )
+    }
+
+    /// offset 的 TS 显示口径：整数显示整数值，Infinity/-Infinity 原样（P2-8）。
+    fn offset_display(offset: Option<f64>) -> String {
+        match offset {
+            None => '1'.to_string(),
+            Some(value) if !value.is_finite() => format!("{value}"),
+            Some(value) => format!("{}", (value.max(1.0)).floor() as i64),
+        }
     }
 
     fn oversize_error(relative: &str, size: u64) -> ToolError {

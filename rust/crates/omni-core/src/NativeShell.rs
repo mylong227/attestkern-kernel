@@ -11,8 +11,10 @@ impl NativeShell {
         let timeout = ToolParameters::timeout(args)?;
         let result = Self::isolated(root, command, Duration::from_millis(timeout))
             .map_err(ToolError::failed)?;
-        // R13：结果语义与 TS `ShellTool` 逐字节对齐（状态优先级 取消>超时>截断>退出码；
-        // 文案镜像 shellTool.ts，成功输出不 trim——TS composeOutput 保留原始字节）。
+        // R13：结果文案镜像 shellTool.ts（状态优先级 取消>超时>截断>退出码；成功输出不
+        // trim）。**已知缺口（审查 P2-13，放行前必须补）**：TS exitFailure 保留 partial
+        // output 且附 frameHint，ToolError 单文本面携带不了——本实现超时/截断/非零退出丢
+        // output；且 TS 超时钳制 [1000,600000]，此处 1..=300000 即拒。shell 维持禁区即因此。
         if result.timed_out {
             return Err(ToolError::denied(format!("命令超时（{timeout}ms）")));
         }

@@ -12,7 +12,7 @@
 // 零新增运行时依赖：底层 NativeKernel 经 Node 内置 require() 加载手写 N-API 插件
 // （native/omni_napi.node，GNU 工具链编译，无需 MSVC），不引入任何第三方 FFI 库。
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRunner.ts';
 import type { ToolCall,ToolResult } from '../../contracts/ports/tool/tool.ts';
@@ -49,26 +49,32 @@ export class NativeBackend implements NativeToolRunner {
   private rootApiSupported = true;
 
   /**
-   * 内容账本（可选）：放行工具的记账面——`write_file` 写前全局基线预检 + 读写后补记，
-   * 让 native 路径不破坏 TS 写冲突检测的全局口径（FileContentLedger）。
+   * 内容账本解析器（P1-3 审查修复）：**按当前内核根动态取账本**——子代理会把内核根切到
+   * worktree，固定一份主根账本会让预检/补记全落错实例。组合根注入 `WorkspaceFileCoordinator
+   * .of(root).ledger` 的解析闭包；未注入时记账与预检整体跳过。
    */
-  private readonly ledger: FileContentLedger | undefined;
+  private readonly ledgerFor: ((root: string) => FileContentLedger | undefined) | undefined;
 
   /**
    * 私有构造：统一经 {@link tryCreate} 装配。
    * @param kernel 已就绪的内核客户端（参数属性，实例字段 `kernel`）
-   * @param ledger 内容账本（组合根注入；缺省时记账与写前预检跳过——测试/无工作区场景）
+   * @param ledgerFor 账本解析器（组合根注入；缺省时记账与写前预检跳过——测试/无工作区场景）
    */
-  private constructor(private readonly kernel: NativeKernel, ledger?: FileContentLedger) {
-    this.ledger = ledger;
+  private constructor(
+    private readonly kernel: NativeKernel,
+    ledgerFor?: (root: string) => FileContentLedger | undefined,
+  ) {
+    this.ledgerFor = ledgerFor;
   }
 
   /**
    * 尝试创建：内核不可用（.node 未构建/加载失败）或 ping 失败则返 undefined（静默回退 JS）。
-   * @param ledger 内容账本（组合根注入，见 {@link NativeBackend.runTool}）。
+   * @param ledgerFor 账本解析器（组合根注入，见 {@link NativeBackend.runTool}）。
    * @returns 就绪的 NativeBackend；内核不可用时 undefined。
    */
-  public static tryCreate(ledger?: FileContentLedger): NativeBackend | undefined {
+  public static tryCreate(
+    ledgerFor?: (root: string) => FileContentLedger | undefined,
+  ): NativeBackend | undefined {
     const kernel = new NativeKernel();
     if (!kernel.available()) {
       log.warn('native.load_failed', { module: kernel.modulePath(), reason: kernel.failureReason() });
@@ -80,7 +86,7 @@ export class NativeBackend implements NativeToolRunner {
       log.warn('native.ping_failed', { reason: error instanceof Error ? error.message : String(error) });
       return undefined;
     }
-    return new NativeBackend(kernel, ledger);
+    return new NativeBackend(kernel, ledgerFor);
   }
 
   /**
@@ -144,20 +150,23 @@ export class NativeBackend implements NativeToolRunner {
    * - 账本（可选注入）：`write_file` 写前全局基线预检（外部改动 ⇒ 拒绝，镜像 TS 写冲突
    *   保护）；读写成功后 observe/remember 补记，让后续 TS 写类工具的冲突检测不失真。
    * @param call 工具调用（名称经别名桥翻译，参数与调用 id 原样透传）。
+   * @param owner 会话 id（P1-4 审查修复：账本 observe/remember 必须带 owner——无 owner 的
+   *   observe 会降级成 remember 重置语义，清空其他会话基线并推进全局版本，与 TS 读语义背离）。
+   *   缺省（差分基座等无会话场景）⇒ 账本操作整体跳过。
    * @returns 工具结果（callId + ok + output/error）。
    */
-  public runTool(call: ToolCall): ToolResult {
+  public runTool(call: ToolCall, owner?: string): ToolResult {
     // 命名桥：把 JS 标准工具名翻译成内核方言（#72）。内核找不到该名会判未知工具 → 业务拒绝。
     const nativeName = NativeBackend.toNativeToolName(call.name);
     if (call.name === 'write_file') {
-      const denied = this.writeStaleGuard(call);
+      const denied = this.writeStaleGuard(call, owner);
       if (denied !== undefined) return denied;
     }
     const r = this.kernel.toolCall(nativeName, call.arguments, call.id);
     if (!r.ok && !r.rejected) {
       throw new Error(`原生内核执行失败: ${String(r.output)}`);
     }
-    this.recordLedger(call, r.ok);
+    this.recordLedger(call, r.ok, owner);
     return {
       callId: call.id,
       ok: r.ok,
@@ -172,9 +181,9 @@ export class NativeBackend implements NativeToolRunner {
    * @param call 写调用（path/content）。
    * @returns 拒绝时返回 ok:false 的 ToolResult；无账本/无基线/文件不存在时 undefined（放行）。
    */
-  private writeStaleGuard(call: ToolCall): ToolResult | undefined {
-    const ledger = this.ledger;
-    if (ledger === undefined) return undefined;
+  private writeStaleGuard(call: ToolCall, owner?: string): ToolResult | undefined {
+    const ledger = this.ledgerFor === undefined && owner === undefined ? undefined : this.ledgerFor?.(this.currentRoot());
+    if (ledger === undefined || owner === undefined) return undefined;
     let root: string;
     try {
       root = this.kernel.getRoot();
@@ -187,10 +196,16 @@ export class NativeBackend implements NativeToolRunner {
     if (!existsSync(absolute)) return undefined;
     let current = '';
     try {
+      // P2-6（审查修复）：预检读带上限（TS 写路径 8MiB fail-closed 同口径）——超大文件跳过预检。
+      const size = statSync(absolute).size;
+      if (size > 8 * 1024 * 1024) return undefined;
       current = readFileSync(absolute, 'utf8');
     } catch {
       return undefined;
     }
+    // P2-6（审查修复）：内容与磁盘现状逐字节相同 ⇒ TS 走「无变化」ok——预检不得先拒。
+    const content = String(call.arguments['content'] ?? '');
+    if (current === content) return undefined;
     if (!ledger.changedSince(absolute, current)) return undefined;
     return {
       callId: call.id,
@@ -201,15 +216,22 @@ export class NativeBackend implements NativeToolRunner {
     };
   }
 
+  /** 当前内核根（失败时抛错由调用方消化）。 */
+  private currentRoot(): string {
+    return this.kernel.getRoot();
+  }
+
   /**
    * 放行工具的账本补记：读 ⇒ observe（记录本次看到的内容）；写 ⇒ remember（推进全局基线
    * 到刚写入的内容）。失败只告警不阻断（记账面失效时行为回退到「无账本」，与历史 native 行为一致）。
    * @param call 原始调用。
    * @param ok 执行是否成功。
    */
-  private recordLedger(call: ToolCall, ok: boolean): void {
-    const ledger = this.ledger;
-    if (!ok || ledger === undefined) return;
+  private recordLedger(call: ToolCall, ok: boolean, owner?: string): void {
+    // P1-4：owner 缺省（差分基座等）⇒ 整体跳过——observe 无 owner 会降级 remember 重置语义。
+    if (!ok || owner === undefined || this.ledgerFor === undefined) return;
+    const ledger = this.ledgerFor(this.currentRoot());
+    if (ledger === undefined) return;
     let root: string;
     try {
       root = this.kernel.getRoot();
@@ -221,9 +243,9 @@ export class NativeBackend implements NativeToolRunner {
     const absolute = resolve(root, relative);
     try {
       if (call.name === 'write_file') {
-        ledger.remember(absolute, String(call.arguments['content'] ?? ''));
+        ledger.remember(absolute, String(call.arguments['content'] ?? ''), owner);
       } else if (call.name === 'read_file' && existsSync(absolute)) {
-        ledger.observe(absolute, readFileSync(absolute, 'utf8'));
+        ledger.observe(absolute, readFileSync(absolute, 'utf8'), owner);
       }
     } catch (error) {
       log.warn('native.ledger.record_failed', { tool: call.name, error: ErrorMessage.of(error) });

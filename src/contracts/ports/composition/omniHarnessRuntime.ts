@@ -90,6 +90,8 @@ export interface OmniHarnessRuntime {
   readonly container: ContainerPort;
   /** 原生后端（FFI #66）：非空时工具执行路由到 Rust 内核；内核不可用则置空以回退 TS 路径。 */
   readonly native?: NativeToolRunner | undefined;
+  /** 失败自纠建议器（R32，可选）：ENOENT 族失败文案注入工作区近似路径候选。 */
+  readonly failureAdvisor?: import('../tool/pathSuggestionPort.ts').PathSuggestionPort | undefined;
   /**
    * 工具输入实时观察端口（#B3）：模型流式生成的工具参数增量经此端口推给 UI。
    * 可选；子代理等不需实时渲染的场景留空（undefined → StepRunner 走 generate 路径）。

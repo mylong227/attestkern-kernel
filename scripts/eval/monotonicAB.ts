@@ -23,7 +23,7 @@ const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 
 /** receipt 最小形状（与 longTasksCompare 同口径）。 */
 interface Receipt {
-  readonly meta: { readonly model: string };
+  readonly meta: { readonly model: string; readonly k: number };
   readonly tasks: readonly { readonly id: string; readonly runs: readonly { readonly ok: boolean; readonly tokens: number }[] }[];
   readonly aggregate: { readonly passAt1: number; readonly tokens: number };
 }
@@ -49,8 +49,10 @@ class MonotonicAB {
       maxBuffer: 64 * 1024 * 1024,
     });
     if (run.error !== undefined) throw new Error(`arm ${mode} 启动失败：${run.error.message}`);
-    if (run.status !== 0) {
-      throw new Error(`arm ${mode} 跑分失败（exit=${String(run.status)}）：${(run.stderr ?? '').slice(-400)}`);
+    // 退出码语义（longTasksRun.main）：0=全过；1=评测完成但有任务失败（A/B 设计场景：
+    // R5 区分度判据就是 L2/L3 pass@1 < 1.0）；2=配置/环境失败（凭据/容器）⇒ 才算臂崩溃。
+    if (run.status !== null && run.status >= 2) {
+      throw new Error(`arm ${mode} 环境失败（exit=${String(run.status)}）：${(run.stderr ?? '').slice(-400)}`);
     }
     if (!existsSync(outPath)) throw new Error(`arm ${mode} 未产出 receipt：${outPath}`);
     return JSON.parse(readFileSync(outPath, 'utf8')) as Receipt;
@@ -58,6 +60,9 @@ class MonotonicAB {
 
   /** 逐任务配对（按任务 id 对齐；单臂缺任务即红——配对实验两边集合必须一致）。 */
   private static pair(a: Receipt, b: Receipt): readonly { id: string; aOk: number; bOk: number; aTokens: number; bTokens: number }[] {
+    if (a.meta.k !== b.meta.k) {
+      throw new Error(`两臂 k 不一致（${String(a.meta.k)} vs ${String(b.meta.k)}）：配对实验前提破坏`);
+    }
     const aById = new Map(a.tasks.map((task) => [task.id, task]));
     const bById = new Map(b.tasks.map((task) => [task.id, task]));
     const problems: string[] = [];
@@ -82,10 +87,36 @@ class MonotonicAB {
   }
 
   public static async main(argv: readonly string[]): Promise<number> {
-    const outIndex = argv.indexOf('--out');
-    const outPath = outIndex >= 0 ? resolve(argv[outIndex + 1] ?? '.tmp/monotonic-ab.json') : resolve('.tmp/monotonic-ab.json');
-    const runArgs = argv.filter((token, index) =>
-      index !== outIndex && index !== outIndex + 1 && token !== '--out');
+    try {
+      return await MonotonicAB.run(argv);
+    } catch (error) {
+      console.error(`[monotonic-ab] ${error instanceof Error ? error.message : String(error)}`);
+      return 2;
+    }
+  }
+
+  /** 解析 --out（支持 --out x 与 --out=x 两种形态）。 */
+  private static outPathOf(argv: readonly string[]): { readonly path: string; readonly rest: readonly string[] } {
+    const rest: string[] = [];
+    let path = '';
+    for (let index = 0; index < argv.length; index += 1) {
+      const token = argv[index] ?? '';
+      if (token === '--out') {
+        path = resolve(argv[index + 1] ?? '');
+        index += 1;
+      } else if (token.startsWith('--out=')) {
+        path = resolve(token.slice('--out='.length));
+      } else {
+        rest.push(token);
+      }
+    }
+    return { path: path === '' ? resolve('.tmp/monotonic-ab.json') : path, rest };
+  }
+
+  private static async run(argv: readonly string[]): Promise<number> {
+    const parsed = MonotonicAB.outPathOf(argv);
+    const outPath = parsed.path;
+    const runArgs = parsed.rest;
     const tmpA = `${outPath}.armA.json`;
     const tmpB = `${outPath}.armB.json`;
     console.error('[monotonic-ab] arm A：OMNI_TOOL_EXPOSURE=plan（缺省）…');
@@ -103,6 +134,8 @@ class MonotonicAB {
       generatedAt: new Date().toISOString(),
       armA: { mode: 'plan', model: a.meta.model, passAt1: a.aggregate.passAt1, tokens: a.aggregate.tokens },
       armB: { mode: 'monotonic', model: b.meta.model, passAt1: b.aggregate.passAt1, tokens: b.aggregate.tokens },
+      // 口径注记：配对按逐任务成功数求和（两臂 k 由同一 runArgs 生成恒一致）；
+      // 若未来支持对既有 receipt 配对（k 不一致），须先对齐 AbMetrics.paired 下标语义。
       paired,
       summary: {
         successA: totalA,

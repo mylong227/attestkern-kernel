@@ -138,6 +138,8 @@ export class AgentStepAssembler {
         : {}),
       fragments: sections.platform.fragments,
       native: deps.runtime.native,
+      // R32 失败自纠：ENOENT 族注入近似路径候选（JS/native 统一增强点）。
+      ...(deps.runtime.failureAdvisor !== undefined ? { failureAdvisor: deps.runtime.failureAdvisor } : {}),
       spiller: deps.runtime.spiller,
       // M19-c：过载降级装配——config.fallbackModel 注入 StepRunner（LR-04 消费点首次接通）。
       ...(sections.model.fallbackModel !== undefined

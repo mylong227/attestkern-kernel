@@ -24,6 +24,7 @@ import type { ResolvedContextPolicy } from "../../config/contextPolicyConfigVali
 import type { ContextCompactor } from "../../context/contextCompactor.ts";
 import type { TokenEstimatorCalibrator } from "../../context/tokenEstimatorCalibrator.ts";
 import type { NativeToolRunner } from "../../native/nativeBackend.ts";
+import type { PathSuggestionPort } from "../../../contracts/ports/tool/pathSuggestionPort.ts";
 import type { ToolResultBudgetMeter } from "../../observability/toolResultBudgetMeter.ts";
 import type { AuthorizationLedger } from "../../receipts/authorizationLedger.ts";
 import type { CalibrationUnitsJournal } from "../../security/calibrationUnitsJournal.ts";
@@ -97,6 +98,8 @@ export interface StepRunnerDeps {
   readonly attachmentSpiller?: AttachmentSpillPort | undefined;
   /** 原生后端（FFI #66）：非空时工具执行路由到 Rust 内核 in-process；内核不可用由 createRuntime 置空以回退 JS。 */
   readonly native?: NativeToolRunner | undefined;
+  /** 失败自纠建议器（R32，可选）：ENOENT 族失败文案注入工作区近似路径候选（JS/native 统一）。 */
+  readonly failureAdvisor?: PathSuggestionPort | undefined;
   /** 工具发现寄存器（#M1）：tool_search 命中后登记，使延迟加载工具后续回合对模型可见。 */
   readonly discovery?: ToolDiscoveryPort | undefined;
   /** 升级审批端口（#G3/G4，可选）：运行时装配应注入 `runtime.escalation`。 */

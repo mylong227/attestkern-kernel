@@ -110,11 +110,13 @@ export class AskUserTool {
       }
       return q as AskQuestion;
     });
-    this.events?.emit(this.eventFactory.question(ctx.sessionId, questions));
+    // P2-3（审查修复）：提问事件移到 ask 建立之后——R17 能力门抛错时不再产生
+    // 一个从未向客户端发出的幽灵提问（事件流/UI 不再显示等不到回答的题）。
     const answers = await ResponderCancellation.ask(this.responder, questions, {
       sessionId: ctx.sessionId,
       ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
     });
+    this.events?.emit(this.eventFactory.question(ctx.sessionId, questions));
     return {
       callId: call.id,
       ok: true,

@@ -33,19 +33,21 @@ impl ToolDispatcher {
                     .map_err(ToolError::failed)?
             }
             "fs.list_dir" => {
-                Self::root(root)?.list(ToolParameters::optional(args, "path", ".")?)?
+                Self::root(root)?.list(&ToolParameters::coerced(args, "path")?.unwrap_or_else(|| ".".into()))?
             }
             // R10：read_file 对齐 TS 面（offset/limit/numbered）；非数值实参按 TS 语义忽略。
             "fs.read_file" => Self::root(root)?.read(
-                ToolParameters::required(args, "path")?,
+                &ToolParameters::coerced(args, "path")?.unwrap_or_default(),
                 ToolParameters::optional_number(args, "offset")?,
                 ToolParameters::optional_number(args, "limit")?,
                 args.get("numbered") != Some(&Value::Bool(false)),
             )?,
             // R11：write 输出成功文案（`已写入 <相对路径>` / 无变化跳写）。
+            // P2-7：TS 对 path/content 宽容强转（String(value ?? '')：null/缺省 ⇒ 空串，
+            // 数字/布尔转文本）——fs 工具臂对齐；echo 等保持严格。
             "fs.write_file" => Self::root(root)?.write(
-                ToolParameters::required(args, "path")?,
-                ToolParameters::optional(args, "content", "")?,
+                &ToolParameters::coerced(args, "path")?.unwrap_or_default(),
+                &ToolParameters::coerced(args, "content")?.unwrap_or_default(),
             )?,
             "shell.run" => {
                 let mut result =

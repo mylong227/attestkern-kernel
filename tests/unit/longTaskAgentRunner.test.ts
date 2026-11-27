@@ -127,3 +127,31 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+
+test('LongTaskAgentRunner：tiers 按难度分桶聚合（R5 P2-4 补）', async () => {
+  const { root, tasksDir, spec } = fixtureRoot();
+  try {
+    const l2Spec = { ...spec, tier: 'L2' as const };  // 同 id 复用同一验证器（分桶只看 tier）
+    const passingAgent = async (input: { workspaceRoot: string }) => {
+      const { mkdirSync, writeFileSync } = await import('node:fs');
+      const { join } = await import('node:path');
+      mkdirSync(join(input.workspaceRoot, 'out'), { recursive: true });
+      writeFileSync(join(input.workspaceRoot, 'out', 'ok.txt'), 'ok');
+      return { exitCode: 0, timedOut: false, tokens: 10, wallMs: 5, transcript: 'done', steps: 1 };
+    };
+    const report = await LongTaskAgentRunner.run({
+      specs: [spec, l2Spec],
+      tasksDir,
+      rootDir: join(root, 'runs'),
+      agent: passingAgent,
+    });
+    assert.equal(report.tiers.L1?.tasks, 1);
+    assert.equal(report.tiers.L2?.tasks, 1);
+    assert.equal(report.tiers.L1?.passAt1, 1);
+    assert.equal(report.tiers.L2?.passAt1, 1);
+    assert.equal(report.aggregate.tasks, 2);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

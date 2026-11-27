@@ -31,6 +31,20 @@ impl ToolParameters {
         }
     }
 
+    /// 宽容字符串强转（TS `String(value ?? '')` 口径）：null/缺省 ⇒ None（调用方落缺省），
+    /// 数字/布尔转文本（P2-7）。
+    pub(crate) fn coerced(args: &Value, name: &str) -> Result<Option<String>, ToolError> {
+        match args.get(name) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(value)) => Ok(Some(value.clone())),
+            Some(Value::Number(value)) => Ok(Some(value.to_string())),
+            Some(Value::Bool(value)) => Ok(Some(value.to_string())),
+            Some(Value::Array(_)) | Some(Value::Object(_)) => {
+                Err(ToolError::denied(format!("{name} must be a string")))
+            }
+        }
+    }
+
     /// 可选数值参数（TS 语义：`typeof === 'number'` 才采信，非数值实参一律忽略回缺省）。
     pub(crate) fn optional_number(args: &Value, name: &str) -> Result<Option<f64>, ToolError> {
         match args.get(name) {
