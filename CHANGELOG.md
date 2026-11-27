@@ -1,5 +1,11 @@
 ## 0.1.0-alpha.50 — 2026-11-28（证据链轮 + 原生对等放行轮，PLAN-2026-11-M R5-R20）
 
+> 发布回执：`npm publish --tag alpha` 实发成功；registry 回读
+> `{ latest: '0.1.0-alpha.37', alpha: '0.1.0-alpha.50' }`。
+> 遗留：R15 拆包试点（evolution/plugin/media 三栈）按设计需独立结构轮（~2 轮），
+> 本轮未启动；R5 难度分档/R6 多模型/R7 monotonic A/B 的**真实模型跑分**需
+> Linux+Docker+凭据（本地 Windows 门禁 fail-closed），走 model-bench workflow。
+
 ### Added
 
 - **评测证据链**：长任务 fixture 难度分档（`tier` L1/L2/L3；新增 17 个 L2/L3 任务，全部带
