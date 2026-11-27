@@ -85,9 +85,10 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
              └─ StepToolExecutor.run               ToolGate → 执行 → 事件记录
 ```
 
-- **回合策略（`TurnPolicy` 概念）**：步数上限、token 预算（软/硬）、成本信封、完成闸门、失控护栏，
-  统一由 `TurnRunnerOptions` 表达，完成口径由 `TurnCompletionJudge` 裁决。概念上的单一策略对象
-  尚未抽成独立类型——现状就是这组装配项（见 `docs/CONVERGENCE.md` 的待收敛项）。
+- **回合策略（`TurnPolicy`）**：步数上限、token 预算（软/硬）、成本信封、失控护栏统一在
+  `src/kernel/core/turn/turnPolicy.ts` 的 `TurnPolicy` 值对象（R16，2026-11-28 类型化）；
+  装配项按「策略 / 服务 / 完成判定」三组收敛进 `TurnRunnerOptions`（6 项），完成口径由
+  `TurnCompletionJudge` 裁决。
 - **`StepToolExecutor`** 是工具调用的唯一落地链：`ToolGate`（审批 / 沙箱 / 计划态 / 监督否决 / 角色）
   → 资源域闸与并行调度 → 执行（语义等价时 native FFI 接管，否则 JS 实现；任何环节抛错都不回退重跑）
   → 结果管线 → 事件落流。门禁拒绝、解析失败、链路异常都要补录一条失败 `tool_result`。
