@@ -52,12 +52,6 @@
   ],
   "services": [
     {
-      "id": "pluginRegistryIndex",
-      "url": "https://registry.omniharness.dev/index.json",
-      "env": "OMNI_REGISTRY_URL",
-      "notes": "插件市场索引（占位，不可达时优雅降级为空列表）。企业内网指私有 registry 用 OMNI_REGISTRY_URL 或显式 registryUrl 选项。"
-    },
-    {
       "id": "gitRemoteBase",
       "url": "https://github.com/",
       "notes": "SWE-bench 原生执行器克隆仓库的远端基址（GitHub Enterprise / 内网镜像在此改，或按调用传 repoBaseUrl）。"

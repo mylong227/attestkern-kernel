@@ -97,16 +97,6 @@ test('③ 服务端点：按标识取地址、env 可覆盖、未知标识抛错
     endpointDefaults.urlOf('githubApiBase', { GITHUB_API_URL: 'https://ghe.corp/api/v3' }),
     'https://ghe.corp/api/v3',
   );
-  assert.strictEqual(
-    endpointDefaults.urlOf('pluginRegistryIndex', {}),
-    'https://registry.omniharness.dev/index.json',
-  );
-  assert.strictEqual(
-    endpointDefaults.urlOf('pluginRegistryIndex', {
-      OMNI_REGISTRY_URL: 'https://mirror.corp/idx.json',
-    }),
-    'https://mirror.corp/idx.json',
-  );
   // 未知标识必须抛错：静默给 undefined 会让请求打到 `undefined/repos/...`
   assert.throws(() => endpointDefaults.urlOf('no-such-service', {}), /未登记服务端点/);
   // 占位符由调用方代入（本处只钉住模板本身）

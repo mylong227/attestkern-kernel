@@ -2,7 +2,6 @@ import { existsSync,readFileSync,readdirSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { get } from 'node:https';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
-import { endpointDefaults } from '../util/endpointDefaults.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { type PluginManifest } from './manifest.ts';
 
@@ -105,8 +104,10 @@ export type { RegistrySource } from "./registrySourcesShared/registrySource.ts";
 export type { RemoteDownloader } from "./registrySourcesShared/remoteDownloader.ts";
 export type { RemoteFetcher } from "./registrySourcesShared/remoteFetcher.ts";
 
-/** 默认远程 registry 索引地址（占位，不可达时优雅降级为空）。
- * @beta
- * 地址来自 `defaults/endpoints.json` 的 `pluginRegistryIndex`（用户指令：地址不硬编码），
- * 其 `env` 字段声明 `OMNI_REGISTRY_URL` 可覆盖；缺省优先级低于显式 registryUrl 选项。 */
-export const DEFAULT_REGISTRY_URL = endpointDefaults.urlOf('pluginRegistryIndex');
+/**
+ * 默认远程 registry 索引地址（R18，PLAN-2026-11-M E8）：**恒空串 = 缺省仅本地源**。
+ *
+ * 占位域名（registry.omniharness.dev）不可达，缺省构造 RemoteHttpSource 必然打死地址
+ * 再优雅降级——改为缺省不装配远程源；真索引由显式 `registryUrl` 选项或
+ * `OMNI_REGISTRY_URL`（ENV 登记名）启用。 */
+export const DEFAULT_REGISTRY_URL = '';

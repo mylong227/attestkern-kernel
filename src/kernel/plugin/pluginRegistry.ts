@@ -33,6 +33,8 @@ export class PluginRegistry {
   public constructor(public readonly options: PluginRegistryOptions) {
     // registryUrl 缺省时落回「env 覆盖后的默认值」：env > DEFAULT_REGISTRY_URL。
     // 固化回 options，便于调用方与测试核对解析结果（接口字段为 readonly，此处做一次规范化赋值）。
+    // R18（PLAN-2026-11-M E8）：缺省 registryUrl 为空 ⇒ **仅本地源**（占位域名不可达，
+    // 缺省不再构造必死的 RemoteHttpSource）；显式 registryUrl / OMNI_REGISTRY_URL 才启用远程。
     const resolvedRegistryUrl =
       options.registryUrl ?? KernelEnv.raw(ENV.registryUrl) ?? DEFAULT_REGISTRY_URL;
     (options as { registryUrl: string }).registryUrl = resolvedRegistryUrl;
@@ -46,7 +48,7 @@ export class PluginRegistry {
       ...(options.registryFile !== undefined
         ? [new FileRegistrySource(options.registryFile, options.registryBaseDir)]
         : []),
-      new RemoteHttpSource(options.registryUrl ?? DEFAULT_REGISTRY_URL),
+      ...(resolvedRegistryUrl !== '' ? [new RemoteHttpSource(resolvedRegistryUrl)] : []),
     ];
   }
 

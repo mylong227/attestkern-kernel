@@ -113,7 +113,13 @@ export class AcpQuestionUplink {
     options: readonly AskOption[],
     empty: AskAnswer,
   ): Promise<AskAnswer> {
-    if (!this.deps.supportsElicitationForm) return empty;
+    // R17（PLAN-2026-11-M E8）：客户端未声明 elicitation 能力时**显式失败**而非静默空回答——
+    // 旧行为让模型以为用户交了空选（误导后续决策）；失败文本可行动（改用单选题）。
+    if (!this.deps.supportsElicitationForm) {
+      throw new Error(
+        'ACP 客户端未声明 elicitation 能力，无法上行多选/开放题。请改用单选问题，或在 ACP 会话配置中启用 elicitation 支持。',
+      );
+    }
     const labels = options.map((option) => option.label);
     const response = await this.requestElicitation(sessionId, {
       sessionId,
@@ -152,7 +158,13 @@ export class AcpQuestionUplink {
     question: AskQuestion,
     empty: AskAnswer,
   ): Promise<AskAnswer> {
-    if (!this.deps.supportsElicitationForm) return empty;
+    // R17（PLAN-2026-11-M E8）：客户端未声明 elicitation 能力时**显式失败**而非静默空回答——
+    // 旧行为让模型以为用户交了空选（误导后续决策）；失败文本可行动（改用单选题）。
+    if (!this.deps.supportsElicitationForm) {
+      throw new Error(
+        'ACP 客户端未声明 elicitation 能力，无法上行多选/开放题。请改用单选问题，或在 ACP 会话配置中启用 elicitation 支持。',
+      );
+    }
     const response = await this.requestElicitation(sessionId, {
       sessionId,
       mode: 'form',

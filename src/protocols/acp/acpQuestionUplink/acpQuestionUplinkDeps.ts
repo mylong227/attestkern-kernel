@@ -7,7 +7,8 @@ import type { AcpElicitationRequest,AcpElicitationResponse,AcpPermissionOutcome,
  * - 单选题 → `session/request_permission`（协议唯一的单选点选原语）；
  * - 多选 / 开放题 → `elicitation/create`（ACP v1 稳定原语，form 模式）；
  *   仅当 Client 在 initialize 里显式声明 `elicitation.form` 时才走这条路；
- * - 客户端没有 form 能力时，多选 / 开放题仍返回空选择占位（协议层没有别的可承载原语）。
+ * - 客户端没有 form 能力时，多选 / 开放题**显式失败**（R17，PLAN-2026-11-M E8）：
+ *   静默空选择会让模型误以为用户交了空选；抛错让模型可行动（改问单选题）。
  *
  * ## 为什么是 request_permission + elicitation
  *
