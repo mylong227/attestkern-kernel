@@ -1,3 +1,28 @@
+## 0.1.0-alpha.50 — 2026-11-28（证据链轮 + 原生对等放行轮，PLAN-2026-11-M R5-R20）
+
+### Added
+
+- **评测证据链**：长任务 fixture 难度分档（`tier` L1/L2/L3；新增 17 个 L2/L3 任务，全部带
+  参考解与对抗验证，基线棘轮 23→40）；报告按档聚合（区分度判据 = L2/L3 pass@1 < 1.0）；
+  多模型对照报告（`eval:compare` + model-bench `models` 矩阵输入）；M93 monotonic A/B
+  裁决架（`eval:monotonic`，真实跑分走 Linux/CI 凭据）；跨会话记忆真实运行评测
+  （`eval:longmem`，实测 10/10 recall@1.000，零凭据可进 CI）。
+- **原生对等差分基座**：`npm run native:parity`——JS/Rust 双实现同输入 14 用例逐字节比对，
+  放行清单从 `TOOL_NAME_ALIASES` 提取，声明对等的工具漂移即红。
+
+### Changed
+
+- **BREAKING：fs 三工具放行原生接管**（`read_file` / `list_dir` / `write_file`，原生件就绪时
+  经 Rust 内核 in-process 执行）：Rust 侧补齐 offset/limit/numbered 行号脚注、512KiB 字节
+  预算、`[d]/[f]` 行格式、`.bak` 与 `mkdir -p`、64MiB/二进制嗅探/越界人话文案——14/14 用例
+  逐字节 PARITY；事件记录/门禁/结果管线与 JS 路径同锚。`write_file` 的会话冲突保护由
+  NativeBackend 写前全局账本预检补齐（外部改动 ⇒ 拒绝写入）。`shell`/`rollback` 维持禁区。
+- **BREAKING：ACP 无 elicitation 能力客户端的多选/开放题从静默空选择改为显式失败**
+  （文本可行动：改用单选题）。
+- **BREAKING：插件远程索引缺省关闭**——占位域名 registry.omniharness.dev 退役，缺省仅本地
+  源；显式 `registryUrl` / `OMNI_REGISTRY_URL` 才启用远程源。
+- 长任务自检契约支持目录形参考解（多文件任务）；TurnPolicy 类型化陈述过期清偿。
+
 ## 0.1.0-alpha.49 — 2026-11-28（收口轮：发布前置双判据 + 账面清偿）
 
 > 发布回执：`npm publish --tag alpha` 实发成功；registry 回读
