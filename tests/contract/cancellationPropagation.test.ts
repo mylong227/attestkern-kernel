@@ -12,6 +12,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
+// 取消链路测试靠真实定时器推进（慢工具 8s + 轮询窗口）：全套件并行负载下单测实测
+// 会撞 30s 全局上限（空载 ~15s，负载 >30s）。断言钉不变量不钉时序（R20 教训）——
+// 两条用例各放宽上限到 90s（vitest 2.x 经典第三参形式），不放宽任何断言。
+const CANCEL_TEST_TIMEOUT_MS = 90_000;
+
 import {
   Agent,
   AutoApproval,
@@ -88,7 +93,7 @@ test('m10-cancel-tool：慢工具执行中取消立即收尾，会话锁释放�
     false,
     '用户取消不得写成回合失败',
   );
-});
+}, CANCEL_TEST_TIMEOUT_MS);
 
 test('m10-cancel-ask_user：等待回答时取消清理挂起提问并释放会话锁', async () => {
   const hub = new WorkbenchHub();
@@ -121,4 +126,4 @@ test('m10-cancel-ask_user：等待回答时取消清理挂起提问并释放会�
   assert.ok(Date.now() - cancelAt < 1_500, '取消后不应继续等待用户回答');
   assert.equal(hub.pendingAsk('cancel-ask-session'), undefined, '挂起提问必须被清理');
   assert.deepEqual(agent.runningSessionIds(), [], '取消后会话锁必须释放');
-});
+}, CANCEL_TEST_TIMEOUT_MS);
