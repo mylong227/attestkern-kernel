@@ -25,11 +25,12 @@ export class PublishCheck {
    * @param {{registry: string, token: string | null}} [options.auth] 覆盖凭据读取。
    * @param {FetchLike} [options.fetchImpl] 覆盖 fetch。
    * @param {(args: readonly string[]) => string} [options.git] 覆盖 git 执行（测试注入）。
-   * @returns {Promise<{ok: boolean, problems: string[], facts: {name: string, version: string, whoami: string | null, published: string | null, head: string | null, tagCommit: string | null}}>} 结论。
+   * @param {() => {ok: boolean, output: string}} [options.drift] 覆盖 drift 棘轮执行（测试注入）。
+   * @returns {Promise<{ok: boolean, problems: string[], facts: {name: string, version: string, whoami: string | null, published: string | null, head: string | null, tagCommit: string | null, headSubject: string | null, driftOk: boolean | null}}>} 结论。
    */
   static async evaluate(
     root: string,
-    options: Partial<{ registry: string; auth: { registry: string; token: string | null }; fetchImpl: typeof fetch; git: (args: readonly string[]) => string }> = {},
+    options: Partial<{ registry: string; auth: { registry: string; token: string | null }; fetchImpl: typeof fetch; git: (args: readonly string[]) => string; drift: () => { ok: boolean; output: string } }> = {},
   ) {
     const pkg = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
     const problems = [];
@@ -77,6 +78,33 @@ export class PublishCheck {
       // 非 git 仓库 / 无 git：跳过基线核对（打包/安装后的使用场景）。
       head = null;
       tagCommit = null;
+    }
+
+    // R4 判据一（PLAN-2026-11-M E1）：HEAD 必须是版本收尾提交——alpha.48 的教训是
+    // fix 提交被直接打 tag，drift 红灯没有任何 release 记账。git 可用时 fail-closed。
+    let headSubject = null;
+    if (head !== null) {
+      try {
+        headSubject = git(['log', '-1', '--format=%s']).trim();
+      } catch {
+        headSubject = null;
+      }
+      if (headSubject === null || !headSubject.startsWith('chore(release):')) {
+        problems.push(
+          `HEAD 不是 chore(release) 提交（${headSubject ?? '主题不可读'}）：` +
+            `发布收尾必须先走版本收尾提交（RELEASE.md §3：版本号 +1 / CHANGELOG 段 / tag）`,
+        );
+      }
+    }
+    // R4 判据二：drift 棘轮必须绿——「带病发布」是 alpha.48 红灯 tag 的直接成因（发布侧兜底；
+    // 仅仓内结账场景执行 scripts/convergenceCheck.ts，打包/安装场景跳过）。
+    let driftOk = null;
+    if (existsSync(join(root, 'scripts', 'convergenceCheck.ts'))) {
+      const driftResult = (options.drift ?? (() => PublishCheck.runDrift(root)))();
+      driftOk = driftResult.ok;
+      if (!driftResult.ok) {
+        problems.push(`drift:check 红：预算棘轮不允许带病发布——${PublishCheck.firstProblemOf(driftResult.output)}`);
+      }
     }
 
     const auth = options.auth ?? PublishCheck.readAuth();
@@ -130,8 +158,37 @@ export class PublishCheck {
         published,
         head,
         tagCommit,
+        headSubject,
+        driftOk,
       },
     };
+  }
+
+  /** 默认 drift 棘轮执行器（`node scripts/convergenceCheck.ts`，退出码 0 为绿）。 */
+  static runDrift(root) {
+    try {
+      const output = execFileSync('node', [join(root, 'scripts', 'convergenceCheck.ts')], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      });
+      return { ok: true, output };
+    } catch (error) {
+      const withIO = /** @type {{stdout?: string, stderr?: string, message?: string}} */ (error);
+      const output = withIO.stdout !== undefined || withIO.stderr !== undefined
+        ? `${String(withIO.stdout ?? '')}\n${String(withIO.stderr ?? '')}`
+        : String(error);
+      return { ok: false, output };
+    }
+  }
+
+  /** 从 drift 输出提取第一行可行动问题（超预算项或失败摘要，≤200 字符）。 */
+  static firstProblemOf(output) {
+    const lines = output.split('\n').map((line) => line.trim()).filter((line) => line !== '');
+    const hit = lines.find((line) => line.startsWith('「') && line.includes('超预算'))
+      ?? lines.find((line) => line.includes('[drift:check]'))
+      ?? lines[0];
+    return (hit ?? '').slice(0, 200);
   }
 
   /**
@@ -207,7 +264,11 @@ export class PublishCheck {
         const head = String(result.facts.head).slice(0, 7);
         const tag = result.facts.tagCommit === null ? '缺失' : String(result.facts.tagCommit).slice(0, 7);
         console.log(`发布基线：HEAD ${head} / tag v${result.facts.version} ${tag}`);
+        console.log(`HEAD 主题：${result.facts.headSubject ?? '（不可读）'}`);
       }
+      console.log(
+        `drift 棘轮：${result.facts.driftOk === null ? '（跳过：非仓内结账）' : result.facts.driftOk ? '绿' : '红'}`,
+      );
       if (result.problems.length > 0) {
         console.error('[publish:check] 未就绪：');
         for (const problem of result.problems) console.error(`  - ${problem}`);

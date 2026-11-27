@@ -27,11 +27,19 @@ interface PublishCheckLike {
       auth?: { registry: string; token: string | null };
       fetchImpl?: (url: string, init?: { headers?: Record<string, string> }) => Promise<FetchResponse>;
       git?: (args: readonly string[]) => string;
+      drift?: () => { ok: boolean; output: string };
     },
   ): Promise<{
     ok: boolean;
     problems: string[];
-    facts: { name: string; version: string; whoami: string | null; published: string | null };
+    facts: {
+      name: string;
+      version: string;
+      whoami: string | null;
+      published: string | null;
+      headSubject: string | null;
+      driftOk: boolean | null;
+    };
   }>;
 }
 
@@ -68,15 +76,16 @@ const GOOD_PKG = {
   scripts: { prepack: 'npm run build && node scripts/exportsClosure.ts' },
 };
 
-/** git 桩：HEAD 与 tag 各返回一个提交号（tag 为 null 时模拟 tag 不存在）。 */
+/** git 桩：HEAD / tag / HEAD 主题各一（tag 为 null 时模拟 tag 不存在）。 */
 const gitAt =
-  (head: string, tag: string | null) =>
+  (head: string, tag: string | null, subject = 'chore(release): 0.1.0-alpha.19') =>
   (args: readonly string[]): string => {
     if (args[0] === 'rev-parse' && args[1] === 'HEAD') return `${head}\n`;
     if (args[0] === 'rev-parse' && args[1] === '--verify') {
       if (tag === null) throw new Error('fatal: Needed a single revision');
       return `${tag}\n`;
     }
+    if (args[0] === 'log' && args[1] === '-1') return `${subject}\n`;
     throw new Error(`unexpected git args: ${args.join(' ')}`);
   };
 
@@ -239,5 +248,94 @@ test('PublishCheck：token 有效 + 未发布 ⇒ 绿；401 / 配置缺失 / 版
     assert.ok(result.problems.some((problem) => problem.includes('native')));
   } finally {
     rmSync(noNative, { recursive: true, force: true });
+  }
+});
+
+test('PublishCheck：HEAD 必须是 chore(release) 提交（R4 判据一：alpha.48 红灯 tag 教训）', async () => {
+  const check = await loadCheck();
+  const sha = 'a'.repeat(40);
+  const fetchOk = fakeFetch(
+    { status: 200, json: async () => ({ username: 'mylong227' }) },
+    { status: 404, json: async () => ({}) },
+  );
+
+  const releaseHead = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(releaseHead, { auth: AUTH, fetchImpl: fetchOk, git: gitAt(sha, sha) });
+    assert.equal(result.ok, true, `应通过：${result.problems.join(' / ')}`);
+    assert.equal(result.facts.headSubject, 'chore(release): 0.1.0-alpha.19');
+  } finally {
+    rmSync(releaseHead, { recursive: true, force: true });
+  }
+
+  const fixHead = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(fixHead, {
+      auth: AUTH,
+      fetchImpl: fetchOk,
+      git: gitAt(sha, sha, 'fix(config): 路由条目凭据'),
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('chore(release)')));
+  } finally {
+    rmSync(fixHead, { recursive: true, force: true });
+  }
+});
+
+test('PublishCheck：drift 棘轮必须绿（R4 判据二：带病发布兜底）', async () => {
+  const check = await loadCheck();
+  const sha = 'a'.repeat(40);
+  const fetchOk = fakeFetch(
+    { status: 200, json: async () => ({ username: 'mylong227' }) },
+    { status: 404, json: async () => ({}) },
+  );
+  const git = gitAt(sha, sha);
+
+  /** drift 判据只在仓内结账场景执行——夹具放一个 convergenceCheck.ts 占位触发该路径。 */
+  const withDriftScript = (): string => {
+    const root = fixture(GOOD_PKG);
+    mkdirSync(join(root, 'scripts'), { recursive: true });
+    writeFileSync(join(root, 'scripts', 'convergenceCheck.ts'), '// fixture placeholder\n', 'utf8');
+    return root;
+  };
+
+  const greenRoot = withDriftScript();
+  try {
+    const result = await check.evaluate(greenRoot, {
+      auth: AUTH,
+      fetchImpl: fetchOk,
+      git,
+      drift: () => ({ ok: true, output: '[drift:check] OK —— 14 项指标全部在预算内' }),
+    });
+    assert.equal(result.ok, true, `应通过：${result.problems.join(' / ')}`);
+    assert.equal(result.facts.driftOk, true);
+  } finally {
+    rmSync(greenRoot, { recursive: true, force: true });
+  }
+
+  const redRoot = withDriftScript();
+  try {
+    const result = await check.evaluate(redRoot, {
+      auth: AUTH,
+      fetchImpl: fetchOk,
+      git,
+      drift: () => ({
+        ok: false,
+        output: '[drift:check] 失败 —— 3 项超预算：\n  - 「src.lines」实测 174757 > 预算 174599',
+      }),
+    });
+    assert.equal(result.ok, false);
+    assert.ok(result.problems.some((problem) => problem.includes('drift:check 红') && problem.includes('超预算')));
+  } finally {
+    rmSync(redRoot, { recursive: true, force: true });
+  }
+
+  // 非仓内结账（无 scripts）时跳过且 driftOk=null——不误伤打包/安装场景。
+  const packaged = fixture(GOOD_PKG);
+  try {
+    const result = await check.evaluate(packaged, { auth: AUTH, fetchImpl: fetchOk, git });
+    assert.equal(result.facts.driftOk, null);
+  } finally {
+    rmSync(packaged, { recursive: true, force: true });
   }
 });

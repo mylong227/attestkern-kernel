@@ -1,5 +1,5 @@
 // Shared-policy and consumer contract checks. The in-tree rust/ workspace is the default.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
@@ -245,9 +245,19 @@ export class CrossRepoCheck {
     if (probe.error !== undefined) {
       return 'unavailable';
     }
+    // 测试进程的临时目录必须落在**仓内**（rust/target/tmp）：仓内生成的测试 exe 在
+    // 工作区安全策略下不可向仓外写文件（实测 code 5），落系统 %TEMP% 必红；
+    // 对无此策略的环境（CI/Linux）只是换个目录，无行为差异。
+    const cargoTmp = join(rustRepo, 'target', 'tmp');
+    mkdirSync(cargoTmp, { recursive: true });
     const run = spawnSync('cargo', ['test', '-p', 'omni-core', '--quiet'], {
       cwd: rustRepo,
-      env: { ...process.env, CARGO_TARGET_DIR: process.env['CARGO_TARGET_DIR'] ?? join(tmpdir(), 'omniharness-native-target') },
+      env: {
+        ...process.env,
+        TMP: cargoTmp,
+        TEMP: cargoTmp,
+        CARGO_TARGET_DIR: process.env['CARGO_TARGET_DIR'] ?? join(tmpdir(), 'omniharness-native-target'),
+      },
       encoding: 'utf8',
       timeout: 900_000,
     });

@@ -18,14 +18,16 @@
    - npm token 有效；
    - `publishConfig` 与包名正确；
    - 版本未在 registry 存在；
-   - HEAD 与 `v<version>` tag 一致（tag 冻结在宿主实际消费的提交）。
-4. 打包冒烟由 CI 在空目录安装 tarball 后执行。手工复查时可使用：
+   - HEAD 与 `v<version>` tag 一致（tag 冻结在宿主实际消费的提交）；
+   - HEAD 是 `chore(release)` 收尾提交（防 fix/feat 直接打 tag）；
+   - `drift:check` 绿（仓内结账场景执行；打包/安装场景跳过）。
+4. 打包冒烟由 CI 在空目录安装 tarball 后执行。手工复查：
 
    ```bash
    npm pack --pack-destination .tmp
    # 空目录
    npm install <tgz>
-   node -e "import('@omniharness/kernel').then(async m => { const k = await m.OmniKernel.create({ workspaceRoot: process.cwd() }); console.log(k.capabilities()); await k.close(); })"
+   node examples/headless.mjs
    ```
 
 ## 3. 版本收尾
@@ -54,7 +56,7 @@ npm view @omniharness/kernel@alpha version dist-tags
 - 空目录 `npm install @omniharness/kernel@alpha`，跑 `OmniKernel.create()` + `runTask()`；
 - 跑 `node examples/headless.mjs`；
 - 应用仓升级 vendored 版本并跑 `kernel:check` / typecheck / web 测试；
-- 任一步失败：先修内核或应用，再发下一个 alpha；不要原地覆盖已发布版本。
+- 任一步失败：先修内核或应用，再发下一个 alpha；不原地覆盖已发布版本。
 
 ## 6. 跨仓顺序
 
@@ -72,4 +74,4 @@ npm view @omniharness/kernel@alpha version dist-tags
 - 仓内 [Rust 工程](../rust/README.md) 自动构建；`rust_repo` 仅用于额外 Rust 消费仓。
 - `app_repo` 启用应用仓检查。私有仓令牌用 `RUST_REPO_TOKEN` 和 `APP_REPO_TOKEN`。
 
-发布本身不自动化：需要人工确认 token、tag 与版本号三者一致。
+发布不自动化：需人工确认 token、tag 与版本号三者一致。
