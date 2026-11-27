@@ -1,6 +1,6 @@
 {
   "name": "@omniharness/kernel",
-  "version": "0.1.0-alpha.48",
+  "version": "0.1.0-alpha.49",
   "private": false,
   "description": "OmniKernel —— 可嵌入的 agent 内核：可审计、fail-closed、模型中立",
   "type": "module",
