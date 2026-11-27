@@ -1,0 +1,14 @@
+{
+  "id": "state-machine-fix",
+  "prompt": "src/ 是订单状态机（draft→pending→paid→shipped，可 cancel/refund），当前有三个缺陷，请全部修复：1) 未声明转移静默返回 {ok:false}——改为 fail-closed：一切未声明转移抛 IllegalTransition，message 含 from=<state> to=<state> event=<event> reason=undeclared；转移表里残留的非法边 cancelled→paid（事件 pay）必须删除，使其同样按未声明拒绝；2) refund 缺守卫——在 src/guards.js 补 refundable 守卫（要求 state=paid 且 payload.amount>0，拒绝时 reason 需含 amount）并挂到 refund 边上；3) src/audit.js 的 recordReject 是空操作——每次拒绝（未声明与守卫拒绝都要）同步记录 {kind:'reject',seq,from,to,event,reason}，同 tick 多次拒绝的顺序与调用顺序一致，成功转移照旧记录 accept。machine.js 抛错用 IllegalTransition（name 为 IllegalTransition），未声明转移的 to 取该事件已声明边的 to。验收：node verify.mjs。",
+  "repo": "state-machine-fix",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [
+    "src/machine.js",
+    "src/guards.js",
+    "src/audit.js"
+  ],
+  "timeoutMs": 240000,
+  "maxTokens": 60000,
+  "tier": "L3"
+}

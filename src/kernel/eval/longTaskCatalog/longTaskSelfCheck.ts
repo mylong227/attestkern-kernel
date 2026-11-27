@@ -1,4 +1,4 @@
-import { cpSync,existsSync } from "node:fs";
+import { cpSync,existsSync,statSync } from "node:fs";
 import { join } from "node:path";
 import { ErrorMessage } from "../../util/errorMessage.ts";
 import { LongTaskSandbox } from "../longTaskCatalog/longTaskSandbox.ts";
@@ -42,9 +42,13 @@ export class LongTaskSelfCheck {
     tasksDir: string,
     rootDir: string,
   ): Promise<LongTaskSelfCheckItem> {
-    const solution = join(tasksDir, 'solutions', `${spec.id}.js`);
+    // 参考解两种形态（R5 多文件任务）：`solutions/<id>.js`（单文件 → 覆盖 src/index.js）
+    // 或 `solutions/<id>/` 目录（整体覆盖沙箱根，内容相对沙箱根摆放，可含多个新文件）。
+    const solutionFile = join(tasksDir, 'solutions', `${spec.id}.js`);
+    const solutionDir = join(tasksDir, 'solutions', spec.id);
     const readme = join(tasksDir, 'solutions', `${spec.id}.README.md`);
-    if (!existsSync(solution) || !existsSync(readme)) {
+    const hasDirSolution = existsSync(solutionDir) && statSync(solutionDir).isDirectory();
+    if ((!existsSync(solutionFile) && !hasDirSolution) || !existsSync(readme)) {
       return { id: spec.id, ok: false, detail: `缺少参考解/参考 README（无法自检）` };
     }
     try {
@@ -55,7 +59,11 @@ export class LongTaskSelfCheck {
         // 自检只验证参考解/验收器，不需要 git；受限环境（禁用 spawn）下也能跑。
         initGit: false,
       });
-      cpSync(solution, join(sandbox.dir, 'src', 'index.js'));
+      if (hasDirSolution) {
+        cpSync(solutionDir, sandbox.dir, { recursive: true });
+      } else {
+        cpSync(solutionFile, join(sandbox.dir, 'src', 'index.js'));
+      }
       cpSync(readme, join(sandbox.dir, 'README.md'));
       cpSync(join(tasksDir, 'verifiers', `${spec.id}.mjs`), join(sandbox.dir, 'verify.mjs'));
       const verify = await LongTaskVerify.run(spec, sandbox.dir);

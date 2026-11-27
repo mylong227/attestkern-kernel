@@ -11,19 +11,18 @@ impl NativeShell {
         let timeout = ToolParameters::timeout(args)?;
         let result = Self::isolated(root, command, Duration::from_millis(timeout))
             .map_err(ToolError::failed)?;
+        // R13：结果语义与 TS `ShellTool` 逐字节对齐（状态优先级 取消>超时>截断>退出码；
+        // 文案镜像 shellTool.ts，成功输出不 trim——TS composeOutput 保留原始字节）。
         if result.timed_out {
-            return Err(ToolError::failed("sandbox command timed out"));
+            return Err(ToolError::denied(format!("命令超时（{timeout}ms）")));
         }
         if result.truncated {
-            return Err(ToolError::failed("sandbox output exceeded 1 MiB"));
+            return Err(ToolError::denied("输出超出上限（1048576 字节），已终止命令"));
         }
         if result.exit_code != 0 {
-            return Err(ToolError::failed(format!(
-                "command exited {}: {}",
-                result.exit_code, result.output
-            )));
+            return Err(ToolError::denied(format!("命令退出码 {}", result.exit_code)));
         }
-        Ok(result.output.trim_end().to_string())
+        Ok(result.output)
     }
     pub fn isolated(
         root: &Path,

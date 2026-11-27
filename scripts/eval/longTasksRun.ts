@@ -217,6 +217,7 @@ class LongTaskRunCli {
           platform: process.platform,
         },
         aggregate: report.aggregate,
+        tiers: report.tiers,
         breakdown: report.breakdown,
         ...(budgetSuggestions !== undefined ? { budgetSuggestions } : {}),
         tasks: report.tasks.map((task) => ({
@@ -364,6 +365,20 @@ class LongTaskRunCli {
       `\npass@1=${a.passAt1.toFixed(3)}  pass@k=${a.passAtK ? 'yes' : 'no'}  pass^k=${a.passAllK ? 'yes' : 'no'}  ` +
         `tokens=${String(a.tokens)}  tokens/solved=${a.tokensPerSolved === null ? '-' : String(a.tokensPerSolved)}`,
     );
+    // 难度分档（R5 证据链）：区分度判据 = L2/L3 档 pass@1 < 1.0。
+    const tiers = receipt.tiers ?? {};
+    const tierRows = (['L1', 'L2', 'L3'] as const).filter((tier) => tiers[tier] !== undefined);
+    if (tierRows.length > 0) {
+      console.log('\n难度分档（tier → tasks / runs / pass@1 / tokens）:');
+      for (const tier of tierRows) {
+        const tierAggregate = tiers[tier];
+        if (tierAggregate === undefined) continue;
+        console.log(
+          `- ${tier}: ${String(tierAggregate.tasks)} / ${String(tierAggregate.runs)} / ` +
+            `${tierAggregate.passAt1.toFixed(3)} / ${String(tierAggregate.tokens)}`,
+        );
+      }
+    }
     console.log(
       `失败拆解：failed=${String(b.failed)}  timeout=${String(b.timedOut)}  verifyFail=${String(b.verifyFailed)}  ` +
         `missingFiles=${String(b.missingFiles)}  nonzeroExit=${String(b.nonzeroExit)}`,

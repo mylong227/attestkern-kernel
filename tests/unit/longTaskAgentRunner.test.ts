@@ -40,6 +40,7 @@ const fixtureRoot = (): { root: string; tasksDir: string; spec: LongTaskSpec } =
       // timeout 判定分支走独立 agent stub（timedOut:true），不受此值影响。
       timeoutMs: 30_000,
       maxTokens: 1_000,
+      tier: 'L1',
     },
   };
 };

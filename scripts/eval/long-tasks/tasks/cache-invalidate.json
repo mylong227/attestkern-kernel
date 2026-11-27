@@ -1,0 +1,10 @@
+{
+  "id": "cache-invalidate",
+  "prompt": "src/store.js 的写路径（set/delete）没有失效 src/cache.js 读缓存里的对应键（两个 TODO）：写后立即 get 命中旧值，delete 后 get 从缓存「复活」旧值。修复 Store：set(key, value) 与 delete(key) 必须同步失效缓存对应键，使「写→读」「读→写→读」「读→删→读」序列都拿到正确值；不许改 KeyValueCache（src/cache.js）的语义；LRU 淘汰后回源重读必须正确。保持导出不变，完成后 node verify.mjs 必须通过。",
+  "repo": "cache-invalidate",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

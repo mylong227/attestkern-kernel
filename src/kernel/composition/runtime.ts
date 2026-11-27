@@ -22,6 +22,7 @@ import { HashChainPromotionLedger } from '../evolution/hashChainPromotionLedger.
 import { RlvrController } from '../evolution/rlvrController.ts';
 import { TwistDiscoveryEngine } from '../evolution/twistDiscoveryEngine.ts';
 import { NativeBackend } from '../native/nativeBackend.ts';
+import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoordinator.ts';
 import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutLedger.ts';
 import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
 import { RbacPolicy } from '../security/rbacPolicy.ts';
@@ -94,7 +95,11 @@ export class Runtime {
       discovery: config.discovery,
       retrieval: config.retrieval,
       container,
-      native: config.native ? NativeBackend.tryCreate() : undefined,
+      // R10-R12：native 路径放行 fs 三工具时注入内容账本（写前预检 + 读写补记），
+      // 让 native 写不绕过 FileContentLedger 的全局冲突口径。
+      native: config.native
+        ? NativeBackend.tryCreate(WorkspaceFileCoordinator.of(config.workspaceRoot).ledger)
+        : undefined,
       turnDiff: config.turnDiffTracker,
       hooks: config.hooks,
       longTermMemory: config.longTermMemory,

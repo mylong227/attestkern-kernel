@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: '逗号分隔任务 id（留空 = 全部 23 个）'
+        description: '逗号分隔任务 id（留空 = 全部任务，含难度分档）'
         required: false
         default: ''
       api_key_secret:
@@ -19,6 +19,10 @@ on:
         description: '模型名称'
         required: false
         default: 'deepseek-flash'
+      models:
+        description: '逗号分隔多模型对照（R6；非空时逐模型各跑一份并合并对照报告，model 输入被忽略）'
+        required: false
+        default: ''
       base_url:
         description: '兼容接口地址，留空沿用 DeepSeek 默认地址'
         required: false
@@ -90,13 +94,29 @@ jobs:
           MODEL_BENCH_API_KEY: ${{ secrets[inputs.api_key_secret || 'MODEL_BENCH_API_KEY'] || secrets.DEEPSEEK_API_KEY }}
           ONLY: ${{ inputs.only }}
           MODEL: ${{ inputs.model }}
+          MODELS: ${{ inputs.models }}
           BASE_URL: ${{ inputs.base_url }}
           K: ${{ inputs.k }}
         run: |
-          ARGS=(--provider deepseek --model "${MODEL:-deepseek-flash}" --api-key-env MODEL_BENCH_API_KEY --k "${K:-1}" --out bench/longtask-model-baseline.json)
-          if [ -n "$BASE_URL" ]; then ARGS+=(--base-url "$BASE_URL"); fi
-          if [ -n "$ONLY" ]; then ARGS+=(--only "$ONLY"); fi
-          node scripts/eval/longTasksRun.ts "${ARGS[@]}"
+          if [ -n "$MODELS" ]; then
+            # R6 多模型对照：逐模型各出一份 receipt，再合并成对照报告。
+            mkdir -p .tmp/receipts
+            IFS=',' read -ra MODEL_LIST <<< "$MODELS"
+            for M in "${MODEL_LIST[@]}"; do
+              M=$(echo "$M" | xargs)
+              [ -z "$M" ] && continue
+              ARGS=(--provider deepseek --model "$M" --api-key-env MODEL_BENCH_API_KEY --k "${K:-1}" --json --out ".tmp/receipts/${M//\//_}.json")
+              if [ -n "$BASE_URL" ]; then ARGS+=(--base-url "$BASE_URL"); fi
+              if [ -n "$ONLY" ]; then ARGS+=(--only "$ONLY"); fi
+              node scripts/eval/longTasksRun.ts "${ARGS[@]}" || exit 1
+            done
+            node scripts/eval/longTasksCompare.ts --receipts .tmp/receipts --out bench/longtask-model-baseline.json
+          else
+            ARGS=(--provider deepseek --model "${MODEL:-deepseek-flash}" --api-key-env MODEL_BENCH_API_KEY --k "${K:-1}" --out bench/longtask-model-baseline.json)
+            if [ -n "$BASE_URL" ]; then ARGS+=(--base-url "$BASE_URL"); fi
+            if [ -n "$ONLY" ]; then ARGS+=(--only "$ONLY"); fi
+            node scripts/eval/longTasksRun.ts "${ARGS[@]}"
+          fi
       - name: 上传基线
         if: ${{ !cancelled() && steps.credentials.outputs.skip != 'true' }}
         uses: actions/upload-artifact@v4

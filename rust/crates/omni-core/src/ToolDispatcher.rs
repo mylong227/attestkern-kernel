@@ -35,14 +35,18 @@ impl ToolDispatcher {
             "fs.list_dir" => {
                 Self::root(root)?.list(ToolParameters::optional(args, "path", ".")?)?
             }
-            "fs.read_file" => Self::root(root)?.read(ToolParameters::required(args, "path")?)?,
-            "fs.write_file" => {
-                Self::root(root)?.write(
-                    ToolParameters::required(args, "path")?,
-                    ToolParameters::optional(args, "content", "")?,
-                )?;
-                "已写入".into()
-            }
+            // R10：read_file 对齐 TS 面（offset/limit/numbered）；非数值实参按 TS 语义忽略。
+            "fs.read_file" => Self::root(root)?.read(
+                ToolParameters::required(args, "path")?,
+                ToolParameters::optional_number(args, "offset")?,
+                ToolParameters::optional_number(args, "limit")?,
+                args.get("numbered") != Some(&Value::Bool(false)),
+            )?,
+            // R11：write 输出成功文案（`已写入 <相对路径>` / 无变化跳写）。
+            "fs.write_file" => Self::root(root)?.write(
+                ToolParameters::required(args, "path")?,
+                ToolParameters::optional(args, "content", "")?,
+            )?,
             "shell.run" => {
                 let mut result =
                     ToolExecution::success(NativeShell::run(Self::root(root)?.path(), args)?);

@@ -1,6 +1,7 @@
 import { existsSync,readFileSync,readdirSync,statSync } from "node:fs";
 import { join,resolve } from "node:path";
 import type { LongTaskSpec } from "../longTaskCatalog/longTaskSpec.ts";
+import type { LongTaskTier } from "../longTaskCatalog/longTaskTier.ts";
 import type { LongTaskValidation } from "../longTaskCatalog/longTaskValidation.ts";
 import { ID_PATTERN,MAX_MAX_TOKENS,MAX_TIMEOUT_MS,MIN_MAX_TOKENS,MIN_TIMEOUT_MS } from "./longTaskCatalogValues.ts";
 
@@ -26,6 +27,7 @@ export class LongTaskCatalog {
     const expectedFiles = record['expectedFiles'];
     const timeoutMs = record['timeoutMs'];
     const maxTokens = record['maxTokens'];
+    const tier = record['tier'];
     if (typeof id !== 'string' || !ID_PATTERN.test(id)) {
       errors.push(`id 必须是 ^[a-z0-9][a-z0-9-]{0,63}$ 的字符串`);
     }
@@ -47,6 +49,16 @@ export class LongTaskCatalog {
     } else if (maxTokens < MIN_MAX_TOKENS || maxTokens > MAX_MAX_TOKENS) {
       errors.push(`maxTokens 必须在 ${String(MIN_MAX_TOKENS)}..${String(MAX_MAX_TOKENS)} 之间`);
     }
+    // 难度分档（R5）：可缺省（旧任务归 L1）；给了就必须是三档之一——fail-closed。
+    const TIER_VALUES = ['L1', 'L2', 'L3'] as const;
+    let resolvedTier: LongTaskTier = 'L1';
+    if (tier !== undefined) {
+      if (typeof tier !== 'string' || !(TIER_VALUES as readonly string[]).includes(tier)) {
+        errors.push(`tier 必须是 ${TIER_VALUES.join('/')} 之一（缺省 L1）`);
+      } else {
+        resolvedTier = tier as LongTaskTier;
+      }
+    }
     if (errors.length > 0) {
       return { ok: false, errors, spec: undefined };
     }
@@ -61,6 +73,7 @@ export class LongTaskCatalog {
         expectedFiles: files,
         timeoutMs: timeoutMs as number,
         maxTokens: maxTokens as number,
+        tier: resolvedTier,
       },
     };
   }

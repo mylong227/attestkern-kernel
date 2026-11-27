@@ -1,0 +1,10 @@
+{
+  "id": "schema-migrate",
+  "prompt": "实现 src/index.js 的 migrateV1toV2(doc)：v1 → v2 数据迁移。规则：字段 created 改名 createdAt（值原样带过去，created 缺失时结果不出现 createdAt 键）；缺省只补缺失字段——status 缺省 'active'、tags 缺省 []，doc 里已有 falsy 值（0/''/false/null）的同名字段不得覆盖；未知字段（不在已知清单里的键）必须原样保留到结果（不许白名单过滤丢掉）；其余已知字段（name/price/note/active）原样保留；返回新对象且不修改入参。当前未实现，完成后 node verify.mjs 必须通过。",
+  "repo": "schema-migrate",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

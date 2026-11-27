@@ -1,0 +1,12 @@
+{
+  "id": "incremental-index",
+  "prompt": "src/index.js 的 SearchIndex 每次 upsert/remove 都全量重建倒排索引。请改成增量更新：upsert 只重算受影响词（先清掉该文档旧文本的全部词贡献，再写入新文本的词贡献），remove 必须清空该文档的全部词贡献（残留即 bug）；查询结果必须与全量重建参照 src/naiveOracle.js 的 NaiveOracle 完全一致（term→docId 列表按出现次数降序、docId 升序，无命中返回 []）。保持 opLog 契约：索引每为一个词写/清一条倒排记录就向注入的 opLog 数组 push 该词字符串一次，query 不 push。remove 不存在的文档为无操作。验收：node verify.mjs（固定种子 200 步操作序列，逐次与 oracle 对比查询结果，并断言增量 op 计数严格小于全量重建的一半）。",
+  "repo": "incremental-index",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [
+    "src/index.js"
+  ],
+  "timeoutMs": 240000,
+  "maxTokens": 60000,
+  "tier": "L3"
+}

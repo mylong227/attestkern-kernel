@@ -18,6 +18,7 @@ import {
   LongTaskFailureBreakdownCounter,
   LongTaskRunPlan,
   LongTaskSandbox,
+  LongTaskSelfCheck,
   LongTaskSessionUsage,
 } from '../../src/kernel/eval/longTaskCatalog.ts';
 
@@ -108,6 +109,32 @@ test('LongTaskCatalog.validate：合法 spec 通过；坏 id / 越界路径 / �
     maxTokens: 50_000,
   });
   assert.ok(good.ok && good.spec !== undefined);
+  // R5：tier 缺省归 L1（旧任务 JSON 无此字段）；显式给了就必须是三档之一。
+  assert.equal(good.spec.tier, 'L1');
+  const tiered = LongTaskCatalog.validate({
+    id: 'task-3',
+    prompt: '跨目录重构',
+    repo: 'repo-3',
+    verifyCommand: 'node verify.mjs',
+    expectedFiles: [],
+    timeoutMs: 180_000,
+    maxTokens: 50_000,
+    tier: 'L3',
+  });
+  assert.ok(tiered.ok && tiered.spec !== undefined);
+  assert.equal(tiered.spec.tier, 'L3');
+  const badTier = LongTaskCatalog.validate({
+    id: 'task-4',
+    prompt: '伪造档位',
+    repo: 'repo-4',
+    verifyCommand: 'node verify.mjs',
+    expectedFiles: [],
+    timeoutMs: 180_000,
+    maxTokens: 50_000,
+    tier: 'L9',
+  });
+  assert.equal(badTier.ok, false);
+  assert.ok(badTier.errors.some((message) => message.includes('tier')));
   // 纯代码修复任务：没有可推导的产物文件（交付物由 verifyCommand 判定）。
   const noDeliverable = LongTaskCatalog.validate({
     id: 'task-2',
@@ -204,8 +231,8 @@ test('LongTaskSandbox.materialize：fixture 复制 + 缺失 fail-closed', () => 
   try {
     const spec = {
       id: 'task-1', prompt: 'p', repo: 'repo-1', verifyCommand: 'v',
-      expectedFiles: ['x'], timeoutMs: 60_000, maxTokens: 9_000,
-    };
+      expectedFiles: ['x'], timeoutMs: 60_000, maxTokens: 9_000, tier: 'L1',
+    } as const;
     assert.throws(
       () => LongTaskSandbox.materialize({ spec, fixturesRoot: join(root, 'none'), rootDir: root, initGit: false }),
       /fixture 不存在/,
@@ -221,6 +248,39 @@ test('LongTaskSandbox.materialize：fixture 复制 + 缺失 fail-closed', () => 
     });
     assert.equal(sandbox.git, false);
     assert.ok(sandbox.dir.includes('task-1-'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('LongTaskSelfCheck：目录形参考解（R5 多文件任务）整体覆盖沙箱并通过验证器', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'selfcheck-dir-'));
+  try {
+    const tasksDir = join(root, 'tasks');
+    const fixture = join(tasksDir, 'fixtures', 'r');
+    const solutions = join(tasksDir, 'solutions');
+    const verifiers = join(tasksDir, 'verifiers');
+    // fixture：src/index.js 是桩；参考解目录额外创建 lib/util.js（多文件交付）。
+    mkdirSync(join(fixture, 'src'), { recursive: true });
+    writeFileSync(join(fixture, 'src', 'index.js'), 'module.exports = { notDone: true };\n', 'utf8');
+    writeFileSync(join(fixture, 'README.md'), 'spec\n', 'utf8');
+    const solutionDir = join(solutions, 't-dir');
+    mkdirSync(join(solutionDir, 'src', 'lib'), { recursive: true });
+    mkdirSync(verifiers, { recursive: true });
+    writeFileSync(join(solutionDir, 'src', 'index.js'), 'const { double } = require("./lib/util.js");\nmodule.exports = { double };\n', 'utf8');
+    writeFileSync(join(solutionDir, 'src', 'lib', 'util.js'), 'const double = (n) => n * 2;\nmodule.exports = { double };\n', 'utf8');
+    writeFileSync(join(solutions, 't-dir.README.md'), 'solution readme\n', 'utf8');
+    writeFileSync(
+      join(verifiers, 't-dir.mjs'),
+      "import { createRequire } from 'node:module';\nconst require2 = createRequire(process.cwd() + '/');\nconst { double } = require2('./src/index.js');\nif (double(21) !== 42) throw new Error('double broken');\nconsole.log('ok');\n",
+      'utf8',
+    );
+    const spec = {
+      id: 't-dir', prompt: '实现 double', repo: 'r', verifyCommand: 'node verify.mjs',
+      expectedFiles: ['src/lib/util.js'], timeoutMs: 30_000, maxTokens: 1_000, tier: 'L2',
+    } as const;
+    const report = await LongTaskSelfCheck.run({ specs: [spec], tasksDir, rootDir: join(root, 'runs') });
+    assert.equal(report.ok, true, `目录解自检应通过：${JSON.stringify(report.items)}`);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

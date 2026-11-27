@@ -1,0 +1,10 @@
+{
+  "id": "quota-window",
+  "prompt": "src/index.js 的 createRateLimiter(limit, windowMs) 当前是固定窗口（按 Math.floor(ts/windowMs) 分桶），窗口边界两侧可放过双倍配额。改成滑动窗口：allow(ts)（ts 为毫秒时间戳，显式传入可重放）统计开区间 (ts-windowMs, ts] 内已允许的事件数，少于 limit 才允许并记录该事件；被拒绝的调用不记录、不消耗配额。陷阱：恰好 windowMs 前的事件已过期不算（保留条件是严格大于 ts-windowMs，不许 >=）。保持导出 createRateLimiter，完成后 node verify.mjs 必须通过。",
+  "repo": "quota-window",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

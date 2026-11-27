@@ -1,0 +1,10 @@
+{
+  "id": "date-edge",
+  "prompt": "修 src/index.js 的 nextMonth(date) 月末溢出 bug：输入 UTC 语义的 Date，返回「下一个月同日」的新 Date（UTC）。目标月没有该日时截断到目标月最后一天（如 1月31日 → 2月28/29，不是 3月2/3）；12 月跨年要正确；时分秒毫秒原样保留；必须用 UTC 方法（getUTC* / Date.UTC），不得修改入参。当前实现直接把日数塞进 Date.UTC 导致溢出。完成后 node verify.mjs 必须通过。",
+  "repo": "date-edge",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

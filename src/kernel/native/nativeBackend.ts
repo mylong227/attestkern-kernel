@@ -2,16 +2,21 @@
 // 全链）路由到 Rust 内核 in-process，TS 侧 recorder 仍为事件源。内核不可用或内部失败时，
 // 调用方（StepRunner）自动回退 JS 路径——fail-closed，绝不静默丢弃工具调用。
 //
-// 2026-10-21：`--native` 默认仍开，但工具执行已全部回退 JS（`supports()` 恒 false）——
-// 内核 fs.* 与 JS 工具语义不等价（offset/limit、行号、64 MiB 上限、.bak、mkdir -p、
-// 内容账本）。`--native` 现在保留的真实收益是 `estimateTokens` 的 FFI 下沉。
-// 待某个工具逐字节等价后，再加回 `TOOL_NAME_ALIASES` 并让 `supports()` 放行。
+// 2026-11-28（PLAN-2026-11-M R10-R12）：fs 三工具已达成**逐字节对等**——差分基座
+// `npm run native:parity` 14 条用例（含错误文案、行号脚注、[d]/[f] 行格式、.bak/无变化
+// 跳写）全部 PARITY，据此放行；差分用例进入放行 enforce（声明对等的工具行为漂移即红）。
+// `write_file` 的会话基线冲突保护由 runTool 写前预检补齐（native 路径无 TS 会话态，用
+// 全局账本口径）。`shell`（沙箱后端等价性未定）与 `rollback`（会话侧 CheckpointManager
+// 截断语义）仍禁区——StepToolExecutor 显式排除 + 本表不放行，双保险。
 //
 // 零新增运行时依赖：底层 NativeKernel 经 Node 内置 require() 加载手写 N-API 插件
 // （native/omni_napi.node，GNU 工具链编译，无需 MSVC），不引入任何第三方 FFI 库。
 
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRunner.ts';
 import type { ToolCall,ToolResult } from '../../contracts/ports/tool/tool.ts';
+import { FileContentLedger } from '../adapters/tool/fs/fileContentLedger.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import type { NativeDecision } from './nativeKernel.ts';
@@ -22,18 +27,18 @@ export type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRu
 /**
  * 工具名别名桥（#66、#72）：标准工具集的 JS 名 → Rust 内核出厂内置名。
  *
- * **2026-10-21 起为空**：现有内核内置工具与 JS 工具**语义不等价**，不能直接接管：
- *  - `fs.read_file` 只认 `path`，忽略 `offset/limit/numbered`，无行号脚注、无 64 MiB 上限、
- *    也不写入 `FileContentLedger`（写类工具的冲突检测因此失效）；
- *  - `fs.write_file` 不做 `.bak` 备份、不 `mkdir -p`、同样不记账；
- *  - `fs.list_dir` 返回 JSON，而 JS 工具返回 `[d]/[f]` 行格式；
- *  - `shell.run` 无超时/取消，非零退出还被映射成成功（StepToolExecutor 已显式禁用）。
- *
- * 在补齐语义之前一律走 JS：`supports()` 恒 false，调用方据此跳过原生执行。
- * `--native` 仍保留其真实收益——`estimateTokens` 的 FFI 下沉（见 `agentCompactor`）。
- * 未来某个工具做到逐字节等价时，再把它加回本表并让 `supports()` 返回 true。
+ * 2026-11-28 起：`read_file` / `list_dir` / `write_file` 三个工具经差分基座逐字节对等
+ * （`npm run native:parity` enforce），放行原生接管。表里的每个键 = 已声明对等的工具，
+ * 差分矩阵出现 DIFF 即 `native:parity` 红——放行清单与实现被同一道机检钉住。
  */
-const TOOL_NAME_ALIASES: Readonly<Record<string, string>> = {};
+const TOOL_NAME_ALIASES: Readonly<Record<string, string>> = {
+  read_file: 'fs.read_file',
+  list_dir: 'fs.list_dir',
+  write_file: 'fs.write_file',
+};
+
+/** 放行禁区（R14）：native 路径永不接管，与 StepToolExecutor 的显式排除双保险。 */
+const NATIVE_FORBIDDEN_TOOLS: ReadonlySet<string> = new Set(['shell', 'rollback']);
 
 /**
  * @beta
@@ -44,16 +49,26 @@ export class NativeBackend implements NativeToolRunner {
   private rootApiSupported = true;
 
   /**
+   * 内容账本（可选）：放行工具的记账面——`write_file` 写前全局基线预检 + 读写后补记，
+   * 让 native 路径不破坏 TS 写冲突检测的全局口径（FileContentLedger）。
+   */
+  private readonly ledger: FileContentLedger | undefined;
+
+  /**
    * 私有构造：统一经 {@link tryCreate} 装配。
    * @param kernel 已就绪的内核客户端（参数属性，实例字段 `kernel`）
+   * @param ledger 内容账本（组合根注入；缺省时记账与写前预检跳过——测试/无工作区场景）
    */
-  private constructor(private readonly kernel: NativeKernel) {}
+  private constructor(private readonly kernel: NativeKernel, ledger?: FileContentLedger) {
+    this.ledger = ledger;
+  }
 
   /**
    * 尝试创建：内核不可用（.node 未构建/加载失败）或 ping 失败则返 undefined（静默回退 JS）。
+   * @param ledger 内容账本（组合根注入，见 {@link NativeBackend.runTool}）。
    * @returns 就绪的 NativeBackend；内核不可用时 undefined。
    */
-  public static tryCreate(): NativeBackend | undefined {
+  public static tryCreate(ledger?: FileContentLedger): NativeBackend | undefined {
     const kernel = new NativeKernel();
     if (!kernel.available()) {
       log.warn('native.load_failed', { module: kernel.modulePath(), reason: kernel.failureReason() });
@@ -65,7 +80,7 @@ export class NativeBackend implements NativeToolRunner {
       log.warn('native.ping_failed', { reason: error instanceof Error ? error.message : String(error) });
       return undefined;
     }
-    return new NativeBackend(kernel);
+    return new NativeBackend(kernel, ledger);
   }
 
   /**
@@ -114,35 +129,105 @@ export class NativeBackend implements NativeToolRunner {
   /**
    * 本后端是否声明对该 JS 工具名具备**语义等价**的执行能力。
    *
-   * 2026-10-21 起恒 false：见 {@link TOOL_NAME_ALIASES} 的语义差异清单。调用方
-   * （`StepToolExecutor`）据此跳过原生执行，避免「默认 --native 把 read_file 的
-   * offset/limit 吃掉、把 write_file 的备份与冲突检测绕过」这类静默失真。
-   * @param _toolName JS 侧工具名。
-   * @returns 恒 false（待某个工具做到逐字节等价后再按表放行）。
+   * 2026-11-28 起：按 {@link TOOL_NAME_ALIASES} 放行（fs 三工具经差分基座逐字节对等）；
+   * 禁区（shell/rollback）恒 false；未入表工具 false → 调用方回退 JS。
+   * @param toolName JS 侧工具名。
+   * @returns 入表且非禁区时 true。
    */
-  public supports(_toolName: string): boolean {
-    return false;
+  public supports(toolName: string): boolean {
+    return !NATIVE_FORBIDDEN_TOOLS.has(toolName) && TOOL_NAME_ALIASES[toolName] !== undefined;
   }
 
   /** 经 Rust 内核走 审批→沙箱→执行 全链。
    * - 业务拒绝（rejected）：返回 ok:false + 拒绝原因，不抛错（合法结果）。
    * - 内核内部失败（ok:false 且未 rejected）：抛错，交由调用方回退 JS 路径。
+   * - 账本（可选注入）：`write_file` 写前全局基线预检（外部改动 ⇒ 拒绝，镜像 TS 写冲突
+   *   保护）；读写成功后 observe/remember 补记，让后续 TS 写类工具的冲突检测不失真。
    * @param call 工具调用（名称经别名桥翻译，参数与调用 id 原样透传）。
    * @returns 工具结果（callId + ok + output/error）。
    */
   public runTool(call: ToolCall): ToolResult {
     // 命名桥：把 JS 标准工具名翻译成内核方言（#72）。内核找不到该名会判未知工具 → 业务拒绝。
     const nativeName = NativeBackend.toNativeToolName(call.name);
+    if (call.name === 'write_file') {
+      const denied = this.writeStaleGuard(call);
+      if (denied !== undefined) return denied;
+    }
     const r = this.kernel.toolCall(nativeName, call.arguments, call.id);
     if (!r.ok && !r.rejected) {
       throw new Error(`原生内核执行失败: ${String(r.output)}`);
     }
+    this.recordLedger(call, r.ok);
     return {
       callId: call.id,
       ok: r.ok,
       output: r.ok ? r.output : undefined,
       error: r.ok ? undefined : r.output,
     };
+  }
+
+  /**
+   * 写前全局基线预检（native 路径的 TS 写冲突保护等价面）：磁盘现状相对账本全局基线
+   * 已被外部改动（shell 重定向/编辑器）时拒绝写入——镜像 `FileContentLedger.conflictMessage`。
+   * @param call 写调用（path/content）。
+   * @returns 拒绝时返回 ok:false 的 ToolResult；无账本/无基线/文件不存在时 undefined（放行）。
+   */
+  private writeStaleGuard(call: ToolCall): ToolResult | undefined {
+    const ledger = this.ledger;
+    if (ledger === undefined) return undefined;
+    let root: string;
+    try {
+      root = this.kernel.getRoot();
+    } catch {
+      return undefined;
+    }
+    const relative = String(call.arguments['path'] ?? '');
+    if (relative === '') return undefined;
+    const absolute = resolve(root, relative);
+    if (!existsSync(absolute)) return undefined;
+    let current = '';
+    try {
+      current = readFileSync(absolute, 'utf8');
+    } catch {
+      return undefined;
+    }
+    if (!ledger.changedSince(absolute, current)) return undefined;
+    return {
+      callId: call.id,
+      ok: false,
+      error:
+        `${relative} 自上次读取后已被本工具链之外改动（例如 shell 重定向、编辑器或其他会话）。` +
+        `为避免覆盖这些改动，本次写入已被拒绝。请先 read_file 重新读取该文件、确认现状后再次写入。`,
+    };
+  }
+
+  /**
+   * 放行工具的账本补记：读 ⇒ observe（记录本次看到的内容）；写 ⇒ remember（推进全局基线
+   * 到刚写入的内容）。失败只告警不阻断（记账面失效时行为回退到「无账本」，与历史 native 行为一致）。
+   * @param call 原始调用。
+   * @param ok 执行是否成功。
+   */
+  private recordLedger(call: ToolCall, ok: boolean): void {
+    const ledger = this.ledger;
+    if (!ok || ledger === undefined) return;
+    let root: string;
+    try {
+      root = this.kernel.getRoot();
+    } catch {
+      return;
+    }
+    const relative = String(call.arguments['path'] ?? '');
+    if (relative === '') return;
+    const absolute = resolve(root, relative);
+    try {
+      if (call.name === 'write_file') {
+        ledger.remember(absolute, String(call.arguments['content'] ?? ''));
+      } else if (call.name === 'read_file' && existsSync(absolute)) {
+        ledger.observe(absolute, readFileSync(absolute, 'utf8'));
+      }
+    } catch (error) {
+      log.warn('native.ledger.record_failed', { tool: call.name, error: ErrorMessage.of(error) });
+    }
   }
 
   /**

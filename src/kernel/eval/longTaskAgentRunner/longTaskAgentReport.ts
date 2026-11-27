@@ -9,4 +9,6 @@ export interface LongTaskAgentReport {
   readonly aggregate: LongTaskAggregate;
   /** 失败模式拆解。 */
   readonly breakdown: LongTaskFailureBreakdown;
+  /** 按难度分档聚合（R5 证据链：区分度判据 = L2/L3 档 pass@1 < 1.0）。 */
+  readonly tiers: Readonly<Partial<Record<'L1' | 'L2' | 'L3', LongTaskAggregate>>>;
 }

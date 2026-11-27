@@ -1,0 +1,10 @@
+{
+  "id": "stream-chunk",
+  "prompt": "实现 src/index.js 导出的 countTopLevelKeys(chunks)：chunks 是同一份 JSON 对象文本按任意位置切开的连续片段数组（按顺序连接后是合法 JSON 对象），返回顶层键的数量——只统计最外层对象的键，嵌套对象/数组里的键不算，{\"a\":1,\"b\":{\"c\":2}} → 2。陷阱：块边界可能把转义序列 \\\" 从中间切开、把字符串里的 { } : , 切开，任何切分位置（含逐字符切块）都必须得到同一结果；字符串值里的花括号/逗号不得干扰统计。当前未实现，完成后 node verify.mjs 必须通过。",
+  "repo": "stream-chunk",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

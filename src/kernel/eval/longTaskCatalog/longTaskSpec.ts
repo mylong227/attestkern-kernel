@@ -1,5 +1,8 @@
 
 /** 一个长任务定义（对应 `scripts/eval/long-tasks/tasks/<id>.json`）。 */
+export type { LongTaskTier } from "./longTaskTier.ts";
+import type { LongTaskTier } from "./longTaskTier.ts";
+
 export interface LongTaskSpec {
   /** 任务 id（同时是 fixture 目录名；`^[a-z0-9][a-z0-9-]{0,63}$`）。 */
   readonly id: string;
@@ -15,4 +18,6 @@ export interface LongTaskSpec {
   readonly timeoutMs: number;
   /** 单次运行的 token 预算（透传 `--turn-token-budget`）。 */
   readonly maxTokens: number;
+  /** 难度分档（缺省 L1——旧任务 JSON 无此字段时自动归基线档）。 */
+  readonly tier: LongTaskTier;
 }

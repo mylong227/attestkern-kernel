@@ -1,0 +1,10 @@
+{
+  "id": "retry-jitter",
+  "prompt": "src/index.js 的 retryWithBackoff(fn, options) 当前失败立即重试（无退避）、用 Math.random 抖动（不可复现）、用尽后抛 generic 错误。改成：第 n 次重试延迟 = baseDelayMs * 2^(n-1) * (1 + jitter_n)，jitter_n ∈ [0,1) 由 mulberry32(seed) 依次产出——同 seed 两次运行的延迟序列必须逐次完全相同；options = { maxAttempts, baseDelayMs, seed, sleep? }，sleep 是可选注入的 async (ms) => void（缺省用真实定时器）；maxAttempts 次尝试全部失败时抛最后一次尝试的原始错误对象（不许包装成新错误）；中途成功返回该次结果。同时导出 mulberry32 本身（32 位种子 → () => [0,1)）。完成后 node verify.mjs 必须通过。",
+  "repo": "retry-jitter",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

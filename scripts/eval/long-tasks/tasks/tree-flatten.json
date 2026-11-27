@@ -1,0 +1,10 @@
+{
+  "id": "tree-flatten",
+  "prompt": "实现 src/index.js 的 flattenTree(obj)：把嵌套普通对象展平成点路径表——{a:{b:{c:1}}} → {\"a.b.c\":1}。规则：数组值整体作为叶子保留（路径指向数组本身，不按下标展开）；null 也是叶子（typeof null === 'object' 不得递归崩溃）；结果键顺序按 DFS 首次遇到序；含环（祖先对象在链上再次出现）必须抛 Error 而不是死循环，非环的共享引用（同一对象出现在两个分支）不算环、正常展平；返回新对象且不修改入参。当前未实现，完成后 node verify.mjs 必须通过。",
+  "repo": "tree-flatten",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

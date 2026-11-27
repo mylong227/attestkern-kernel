@@ -71,6 +71,9 @@
     "eval:propagation": "npm run build && node scripts/evalPropagation.ts",
     "eval:decomposition": "node scripts/eval/decompositionBench.ts",
     "eval:longtasks": "npm run build && node scripts/eval/longTasksRun.ts",
+    "eval:compare": "node scripts/eval/longTasksCompare.ts",
+    "eval:monotonic": "npm run build && node scripts/eval/monotonicAB.ts",
+    "eval:longmem": "npm run build && node scripts/eval/longMemRun.ts",
     "web:sse": "npm run build && node examples/web/server.mjs",
     "web:sse:smoke": "npm run build && node scripts/webSseSmoke.ts",
     "route:compare": "npm run build && node scripts/modelRouteCompare.ts",
@@ -101,7 +104,8 @@
     "maturity:check": "node scripts/maturityCheck.ts",
     "typecheck:scripts": "tsc -p tsconfig.scripts.json",
     "native:build": "node scripts/NativeBuild.ts",
-    "native:check": "node --experimental-transform-types scripts/NativeContractCheck.ts"
+    "native:check": "node --experimental-transform-types scripts/NativeContractCheck.ts",
+    "native:parity": "npm run build && node --experimental-transform-types scripts/nativeParity.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.4.0",

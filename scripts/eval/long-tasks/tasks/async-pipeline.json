@@ -1,0 +1,10 @@
+{
+  "id": "async-pipeline",
+  "prompt": "src/index.js 的 runPipeline(tasks, limit) 当前是串行 for-await（limit 参数被忽略）。改成并发度上限 = limit（缺省 2）的任务池：tasks 是返回 Promise 的工厂函数数组；结果数组顺序必须等于输入顺序（与完成顺序无关）；任一任务失败时，其余任务仍要全部跑完（fail-after-settle），然后整体 reject，抛输入序最靠前的失败任务的错误。保持 CommonJS 导出 runPipeline，完成后 node verify.mjs 必须通过。",
+  "repo": "async-pipeline",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

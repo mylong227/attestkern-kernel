@@ -30,4 +30,12 @@ impl ToolParameters {
                 .ok_or_else(|| ToolError::denied("timeout_ms must be an integer in 1..300000")),
         }
     }
+
+    /// 可选数值参数（TS 语义：`typeof === 'number'` 才采信，非数值实参一律忽略回缺省）。
+    pub(crate) fn optional_number(args: &Value, name: &str) -> Result<Option<f64>, ToolError> {
+        match args.get(name) {
+            Some(Value::Number(value)) => Ok(value.as_f64()),
+            _ => Ok(None),
+        }
+    }
 }

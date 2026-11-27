@@ -1,0 +1,12 @@
+{
+  "id": "protocol-compat",
+  "prompt": "src/server.js 的 ProtocolServer 只认 v1。请实现 v1/v2 双协议协商与数据面：negotiate(request)——request 形如 {protocol:'gw', version?}；version 缺失或空视为 '1.0'（向后兼容）；按 major 匹配：major 为 1 或 2 时接受并返回 {ok:true, negotiated:{major,minor}}，未知 minor（如 2.1、1.7）降级为该 major 的 0；其余 major 或 protocol 不为 'gw' 时拒绝，返回 {ok:false, supported:[1,2], reason}（reason 为非空字符串，supported 恰为 [1,2]）。handle(request)——先协商，拒绝时原样返回拒绝对象；接受时按协商结果处理：major 1 读 request.data，major 2 优先读 request.payload、缺省回退 request.data（双读兼容）；action 'echo' 原样返回 body，action 'sum' 对数字数组求和（非数组计 0），未知 action 结果为 null；成功响应 {ok:true, negotiated, result}。验收：node verify.mjs（7 种握手矩阵断言 + 数据面用例）。",
+  "repo": "protocol-compat",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [
+    "src/server.js"
+  ],
+  "timeoutMs": 240000,
+  "maxTokens": 60000,
+  "tier": "L3"
+}

@@ -22,13 +22,28 @@
     }
   },
   {
-    "description": "读取白名单内文件内容（只读沙箱）",
+    "description": "读取白名单内文件内容（默认带行号，可用 offset/limit 定点读取大文件而不必整读）",
     "name": "fs.read_file",
     "param_schema": {
       "path": {
-        "description": "相对白名单根的文件路径",
+        "description": "相对工作区的文件路径",
         "required": true,
         "type": "string"
+      },
+      "offset": {
+        "description": "起始行号，从 1 开始（默认 1）",
+        "required": false,
+        "type": "number"
+      },
+      "limit": {
+        "description": "最多读取多少行（默认 2000，上限 5000）",
+        "required": false,
+        "type": "number"
+      },
+      "numbered": {
+        "description": "是否输出行号前缀（默认 true；设为 false 得到与文件逐字一致的原文）",
+        "required": false,
+        "type": "boolean"
       }
     }
   },

@@ -4,7 +4,7 @@
  *
  * ## 它测什么、不测什么
  *
- * - **测**：`scripts/eval/long-tasks/` 的 23 个任务、fixture、验证器与参考解是否仍然自洽
+ * - **测**：`scripts/eval/long-tasks/` 的 40 个任务、fixture、验证器与参考解是否仍然自洽
  *   （参考解跑 `verifyCommand` 全部通过），以及这些文件的**内容摘要**是否与基线一致。
  * - **不测**：真实模型的 pass@1 / 成本 / 步数——那需要凭据与模型端点，由
  *   `npm run eval:longtasks`（`scripts/eval/longTasksRun.ts`）执行，绝不 mock 冒充。

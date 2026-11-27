@@ -1,0 +1,13 @@
+{
+  "id": "rollback-journal",
+  "prompt": "src/store.js 的 Store 直接覆写 data/state.json，进程崩溃会留下半写数据且无法恢复。请实现 write-ahead journal 并接入恢复流程：1) 新建 src/journal.js——JSONL 追加写 data/journal.log，每行 {seq,op,payload}，op 为 set/del，payload 为 {key,value} 或 {key}；2) Store 的所有写操作（set/delete）先向 journal 追加一条再改内存状态，seq 从当前最大已提交 seq 续写；3) recover()——重放合法行（JSON 可解析且含整数 seq≥1 与字符串 op）到内存状态，torn tail（残缺 JSON 行，data/journal.log 已预制一条）必须丢弃并从文件中物理截断、不得毒化后续写入；seq 从 1 起连续检测断档，缺失号按升序放进返回值 gaps；返回 {replayed, tornTail, gaps} 且幂等（重复调用结果一致）；4) recover(options) 支持 options.onEntry 回调（每重放一条调用一次、参数为该条目），重放期间与 recover 之前的任何写操作都抛错（message 含 recover）。get(key)/data() 照旧（data 返回浅拷贝）。验收：node verify.mjs。",
+  "repo": "rollback-journal",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [
+    "src/journal.js",
+    "src/store.js"
+  ],
+  "timeoutMs": 240000,
+  "maxTokens": 60000,
+  "tier": "L3"
+}

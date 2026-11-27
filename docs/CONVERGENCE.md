@@ -76,7 +76,7 @@
 ```bash
 npm run verify           # 16 道门禁（含 offpath / drift / boundary / arch / wiring / api / cross）
 npm run drift:check      # 14 项结构预算（只降不升）
-npm run bench:behavior   # 23 fixture 摘要 + 参考解自检（CI 跑）
+npm run bench:behavior   # 40 fixture 摘要 + 参考解自检（CI 跑）
 npm run consumer:check   # 应用深路径导入棘轮（有应用仓时；只降不升）
 (cd ../omniharness-app && npm run verify)  # 应用全量：typecheck / web test / build / smoke / desktop
 ```

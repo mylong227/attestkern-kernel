@@ -1,0 +1,10 @@
+{
+  "id": "csv-quoted",
+  "prompt": "src/index.js 的 parseCsv(text) 当前用 split 切行再 split(',') 切列，引号字段全错。改成 RFC4180 风格：双引号包裹的字段内可以有逗号（不切列）、成对的 \"\" 转义为一个字面引号、换行（引号内换行属于字段内容，不切行，且原样保留包括 \\r\\n，不做归一）；行分隔 \\r\\n 与 \\n 都切行且行尾归一（末尾换行不产生空的最后一行）；空字段 a,,c → [\"a\",\"\",\"c\"]，纯 \"\" 是空字符串字段。返回 string[][]。保持 CommonJS 导出 parseCsv，完成后 node verify.mjs 必须通过。",
+  "repo": "csv-quoted",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

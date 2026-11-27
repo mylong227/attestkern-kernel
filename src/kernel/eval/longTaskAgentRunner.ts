@@ -7,6 +7,7 @@ LongTaskFailureBreakdownCounter,
 LongTaskMetrics,
 LongTaskSandbox,
 LongTaskVerify,
+type LongTaskAggregate,
 type LongTaskRun,
 type LongTaskSpec
 } from './longTaskCatalog.ts';
@@ -72,12 +73,22 @@ export class LongTaskAgentRunner {
         runs.push(run);
         options.onRun?.({ id: spec.id, runIndex: index, ok: run.ok });
       }
-      tasks.push({ id: spec.id, summary: LongTaskMetrics.summarizeTask(runs), runs });
+      tasks.push({ id: spec.id, tier: spec.tier, summary: LongTaskMetrics.summarizeTask(runs), runs });
+    }
+    // 按难度分档聚合（R5）：每档一份数据；区分度判据 = L2/L3 档 pass@1 < 1.0（有失败可改进）。
+    const TIER_KEYS = ['L1', 'L2', 'L3'] as const;
+    const tiers: Partial<Record<'L1' | 'L2' | 'L3', LongTaskAggregate>> = {};
+    for (const tierKey of TIER_KEYS) {
+      const group = tasks.filter((task) => task.tier === tierKey);
+      if (group.length > 0) {
+        tiers[tierKey] = LongTaskMetrics.aggregate(group.map((task) => ({ id: task.id, runs: [...task.runs] })));
+      }
     }
     return {
       tasks,
       aggregate: LongTaskMetrics.aggregate(tasks.map((task) => ({ id: task.id, runs: [...task.runs] }))),
       breakdown: LongTaskFailureBreakdownCounter.summarize(tasks),
+      tiers,
     };
   }
 

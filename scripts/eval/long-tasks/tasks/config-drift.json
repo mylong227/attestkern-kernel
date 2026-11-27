@@ -1,0 +1,10 @@
+{
+  "id": "config-drift",
+  "prompt": "实现 src/index.js 导出的 deepMerge(base, override)，用于合并 config/base.json 与 config/override.json 的配置漂移：普通对象递归合并（override 优先），数组与标量整体替换（不递归），undefined 跳过（保留 base 值），返回新对象不改入参。陷阱：override 里的显式 null / 0 / false / 空串必须覆盖 base，不得被 if (value) 之类的真值判断丢掉。当前 src/index.js 未实现，完成后 node verify.mjs 必须通过。",
+  "repo": "config-drift",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

@@ -1,0 +1,14 @@
+{
+  "id": "module-split",
+  "prompt": "src/index.js 是单体工具库（throttle/debounce/memoize 挤在一个文件且各有一处已知 bug）。拆成 src/throttle.js（节流）、src/debounce.js（防抖）、src/memoize.js（按首参缓存）三个模块，src/index.js 变成 re-export 门面（不得重复实现，必须导出与子模块相同的函数引用）。语义以 README.md 为准：throttle = leading 立即执行 + 冷却结束时用最后一次参数补执行一次（trailing）；debounce = trailing（最后一次调用后 wait 毫秒才执行一次）；memoize = 按首参缓存，缓存键必须是 JSON.stringify(首参)。完成后 node verify.mjs 必须通过。",
+  "repo": "module-split",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [
+    "src/throttle.js",
+    "src/debounce.js",
+    "src/memoize.js"
+  ],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

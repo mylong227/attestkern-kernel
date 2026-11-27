@@ -6,8 +6,6 @@ mod clock;
 mod context_message;
 #[path = "EchoTool.rs"]
 mod echo_tool;
-#[path = "FileEntry.rs"]
-mod file_entry;
 #[path = "JsonText.rs"]
 mod json_text;
 #[path = "KernelState.rs"]

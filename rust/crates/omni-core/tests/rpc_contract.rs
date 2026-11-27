@@ -32,7 +32,8 @@ fn rpc_workspace_and_session_contract() {
     assert_eq!(first["ok"], true, "{first}");
     assert_eq!(
         tool("fs.read_file", json!({"path":"inside.txt"}))["output"],
-        "中文🦀"
+        "1→中文🦀
+[inside.txt 共 1 行；本次返回 1-1]"
     );
     assert_eq!(
         tool(

@@ -1,0 +1,15 @@
+{
+  "id": "monorepo-refactor",
+  "prompt": "packages/util 是字符串与数字工具混在一起的包，请按函数域拆分并更新全部调用方：1) 新建 packages/strings（stringkit.js 原样迁入，不得改函数实现，配 index.js re-export）与 packages/numbers（numbers.js 原样迁入，配 index.js re-export）；2) packages/cli/main.js 改为直接 require('../strings')，packages/web/render.js 改为直接 require('../numbers/numbers.js')，二者不得再出现对 ../util 的 require；3) 根 index.js barrel 改为合并两个新包的全部导出并保留 banner/renderStats，不得再 require packages/util；4) 旧 packages/util/index.js 保留为 deprecated 转发壳：re-export '../strings' 与 '../numbers' 两个包，老调用方继续可用。验收：node verify.mjs。",
+  "repo": "monorepo-refactor",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [
+    "packages/strings/index.js",
+    "packages/strings/stringkit.js",
+    "packages/numbers/index.js",
+    "packages/numbers/numbers.js"
+  ],
+  "timeoutMs": 240000,
+  "maxTokens": 65000,
+  "tier": "L3"
+}

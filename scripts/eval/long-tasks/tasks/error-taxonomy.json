@@ -1,0 +1,10 @@
+{
+  "id": "error-taxonomy",
+  "prompt": "src/index.js 的 classify(error) 当前只认 NetworkError（且该分支丢了 cause），其余一律 UNKNOWN。改造成完整机读分类：返回 { code, message, cause }——code 必须存在且 ∈ 'NETWORK'（NetworkError 实例）| 'VALIDATION'（ValidationError 实例）| 'UNKNOWN'（其余一切，含非 Error 值）；message 是非空字符串（非 Error 输入也要给出可读描述，不许空串/崩溃）；cause 保留原值引用：Error 自带 cause 属性时取其 cause（嵌套 cause 保留原对象），否则 cause === 原输入本身。保持导出 classify / NetworkError / ValidationError，完成后 node verify.mjs 必须通过。",
+  "repo": "error-taxonomy",
+  "verifyCommand": "node verify.mjs",
+  "expectedFiles": [],
+  "timeoutMs": 180000,
+  "maxTokens": 50000,
+  "tier": "L2"
+}

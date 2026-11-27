@@ -50,7 +50,7 @@ impl NativeCli {
         let file = command_file.ok_or("missing command file")?;
         let relative_file = file.strip_prefix(&original_root).unwrap_or(&file);
         let command = workspace
-            .read(&relative_file.to_string_lossy())
+            .read_raw(&relative_file.to_string_lossy())
             .map_err(|e| e.message)?;
         let result =
             NativeShell::isolated(workspace.path(), &command, Duration::from_millis(timeout))?;
