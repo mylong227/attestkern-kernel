@@ -1,3 +1,20 @@
+## 0.1.0-alpha.48 — 2026-11-27
+
+### Fixed
+
+- **`modelRouter` 缺凭据不再卡死常驻服务启动**：条目凭据缺失此前在装配期直接抛 `ConfigError`
+  ⇒ `serve` 侧车在就绪前退出、用户连设置页都进不去（配置把启动反向卡死）。新增
+  `OmniHarnessConfig.unconfiguredModel` 宿主占位工厂：提供即 fail-soft（该条目换成占位端口，
+  只在真正生成时报错），不提供保持 fail-closed——库的默认语义不变。
+- **路由条目不再只认适配器环境变量**：`ModelRouterEntryConfig` 新增 `provider` / `baseUrl` /
+  `apiKey` / `apiKeyEnv`。端点优先级 `baseUrl` > 厂商预设（`provider`）> `defaults/endpoints.json`；
+  凭据优先级 `apiKey` > 指定环境变量。修复现场故障「主配置已用 `providerKeys` 配好 deepseek，
+  路由条目却要求 `OPENAI_API_KEY`、端点还错误指向 api.openai.com」。
+- **缺凭据错误改为可行动**：同时点名条目、适配器与四条出路（`apiKey` / `provider` / 环境变量 /
+  服务端占位），不再只报「需要环境变量 OPENAI_API_KEY」。
+- **`modelRouter.entries` 条目级校验**：`model` 非空、`adapter`/`provider`/`apiKey`/`apiKeyEnv`
+  类型、`baseUrl` 形态在配置加载期 fail-closed（此前只校验壳，错误离配置文件很远）。
+
 ## 0.1.0-alpha.47 — 2026-11-26
 
 - Rebuild the missing Rust workspace and native CLI; validate real Node-API token parity and Windows ACL write restrictions.

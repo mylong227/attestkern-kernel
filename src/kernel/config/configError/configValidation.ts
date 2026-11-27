@@ -275,6 +275,36 @@ export class ConfigValidation {
     ) {
       throw new ConfigError(`modelRouter 需含字符串 strategy 与数组 entries`);
     }
+    // 条目级校验（2026-11-27）：此前只校验 strategy/entries 的壳，条目里把 provider 拼错、
+    // 把 baseUrl 写成空串都要等到装配期才炸，且错误离配置文件很远。新字段（provider /
+    // baseUrl / apiKey / apiKeyEnv）一并在此挡住类型与形态错误。
+    const entries = (router as Record<string, unknown>).entries;
+    if (!Array.isArray(entries)) {
+      throw new ConfigError(`modelRouter.entries 必须是数组`);
+    }
+    entries.forEach((entry: unknown, index: number) => {
+      const where = `modelRouter.entries[${String(index)}]`;
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+        throw new ConfigError(`${where} 必须是对象`);
+      }
+      const record = entry as Record<string, unknown>;
+      if (typeof record['model'] !== 'string' || record['model'].trim() === '') {
+        throw new ConfigError(`${where}.model 必须是非空字符串`);
+      }
+      for (const field of ['adapter', 'provider', 'apiKey', 'apiKeyEnv'] as const) {
+        const value = record[field];
+        if (value !== undefined && (typeof value !== 'string' || value.trim() === '')) {
+          throw new ConfigError(`${where}.${field} 必须是非空字符串`);
+        }
+      }
+      const baseUrl = record['baseUrl'];
+      if (
+        baseUrl !== undefined &&
+        (typeof baseUrl !== 'string' || !/^https?:\/\/\S+$/u.test(baseUrl))
+      ) {
+        throw new ConfigError(`${where}.baseUrl 必须是 http(s) 地址`);
+      }
+    });
     const roles = (router as Record<string, unknown>).roles;
     if (roles !== undefined) {
       if (typeof roles !== 'object' || roles === null || Array.isArray(roles)) {

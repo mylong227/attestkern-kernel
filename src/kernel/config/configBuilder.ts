@@ -14,6 +14,9 @@ import {
   type RouterStrategy,
 } from '../adapters/model/modelRouter.ts';
 import { ConfigError } from './configError.ts';
+import { providerPresets, type ProviderPreset } from './providerPresets.ts';
+import { KernelEnv } from './kernelEnv.ts';
+import type { UnconfiguredModelInfo } from '../../contracts/ports/config/unconfiguredModelInfo.ts';
 import type { ModelRouterEntryConfig } from '../../contracts/ports/config/modelRouterEntryConfig.ts';
 import type { RoutePrice } from '../../contracts/ports/model/routePrice.ts';
 import { DefaultPromptFragments } from './defaultPromptFragments.ts';
@@ -102,7 +105,7 @@ export class ConfigBuilder {
     if (partial.modelRouter !== undefined) {
       // modelRouter 存在时**覆盖**显式 model——可行动告警在 omniKernelAssembler（那里才知道
       // model 是显式传入还是装配器缺省填充；review-r20 P3：本层无法区分，warn 会误响）。
-      inner = this.buildRouter(partial.modelRouter);
+      inner = this.buildRouter(partial.modelRouter, partial.unconfiguredModel);
     } else {
       inner = partial.model;
     }
@@ -167,10 +170,13 @@ export class ConfigBuilder {
 
   /**
    * 装配模型路由（#B4）：按 modelRouter 配置把多个底层适配器包成单一 ModelRouter。
-   * entries 的 adapter 复用既有模型适配器构造逻辑（按 adapter 类型名选底层适配器，默认 mock），
-   * 凭据取自环境变量（与 CLI 一致，fail-closed 缺密钥即报错）。
+   * 条目可只写「模型名 + 适配器」，也可声明 `provider` / `baseUrl` / `apiKey`（端点与凭据随条目走，
+   * 见 {@link ModelRouterEntryConfig}）。缺凭据时：给了宿主占位工厂则 fail-soft，否则 fail-closed。
    */
-  public buildRouter(cfg: ModelRouterConfig): ModelPort {
+  public buildRouter(
+    cfg: ModelRouterConfig,
+    unconfigured?: (info: UnconfiguredModelInfo) => ModelPort,
+  ): ModelPort {
     // M118 单源收敛：运行时清单唯一来自 contracts ROUTER_STRATEGIES（与 RouterStrategy 类型
     // 联合逐值一致，tests/unit/configSelfHeal.test.ts 双向机械核对）——此前这里内联手写
     // 第二份 Set（审计 P2-2「同类逻辑第二份」信号）。
@@ -184,7 +190,7 @@ export class ConfigBuilder {
       throw new ConfigError(`modelRouter.entries 不能为空（fail-closed）`);
     }
     const entries: ModelRouterOptions['entries'] = cfg.entries.map((entry) => ({
-      adapter: this.buildRouterAdapter(entry),
+      adapter: this.buildRouterAdapter(entry, unconfigured),
       model: entry.model,
       ...(entry.pricing === undefined ? {} : { pricing: this.routePriceOf(entry.pricing) }),
       ...(entry.maxContextTokens !== undefined ? { maxContextTokens: entry.maxContextTokens } : {}),
@@ -198,19 +204,25 @@ export class ConfigBuilder {
   }
 
   /**
-   * 按 adapter 类型名构造底层模型适配器（**走一张表**：`adapters/model/modelAdapterRegistry.ts`；
-   * 凭据取环境变量，fail-closed）。
+   * 按 adapter 类型名构造底层模型适配器（**走一张表**：`adapters/model/modelAdapterRegistry.ts`）。
    *
-   * 端点的兜底值来自 `defaults/endpoints.json`（用户指令：地址不硬编码）。此前本方法自带一份
-   * `if (type === 'openai') …` 分支，与 `cliBuildConfig.buildModel`、
-   * `providerProbe.buildModelForProvider` 各写一遍（审计 §3.4「改一处漏一处」）——
-   * 现构造只在注册表里，本方法只做「查表 + 取兜底 + 组装」。
-   * @param entry modelRouter 的条目（含模型名与可选适配器类型）。
+   * 端点与凭据的解析优先级（2026-11-27 根因修复：此前只认适配器环境变量）：
+   * 1. 端点：条目 `baseUrl` > 厂商预设（`provider`）的 `baseUrl` > `defaults/endpoints.json` 兜底；
+   * 2. 凭据：条目 `apiKey` > `apiKeyEnv`（条目指定，缺省用适配器声明的变量名）环境变量；
+   * 3. 是否需要凭据：厂商预设的 `needsKey` > 适配器兜底的 `requiresApiKey`。
+   *
+   * 缺凭据时：宿主给了占位工厂 → 返回占位端口（fail-soft）；否则抛可行动 `ConfigError`。
+   * @param entry modelRouter 的条目（模型名 + 可选适配器/厂商/端点/凭据）。
+   * @param unconfigured 缺凭据时的宿主占位工厂（可选；不给则 fail-closed）。
    * @returns 对应的模型端口。
-   * @throws ConfigError 适配器类型未知，或必需的环境变量缺失时抛出。
+   * @throws ConfigError 适配器类型未知、厂商预设不存在，或（未提供占位工厂时）必需凭据缺失。
    */
-  public buildRouterAdapter(entry: ModelRouterConfig['entries'][number]): ModelPort {
-    const type = entry.adapter ?? 'mock';
+  public buildRouterAdapter(
+    entry: ModelRouterConfig['entries'][number],
+    unconfigured?: (info: UnconfiguredModelInfo) => ModelPort,
+  ): ModelPort {
+    const preset = this.providerPresetOf(entry);
+    const type = entry.adapter ?? preset?.adapter ?? 'mock';
     const spec = modelAdapterRegistry.get(type);
     if (spec === undefined) {
       throw new ConfigError(`modelRouter 未知 adapter 类型 "${String(type)}"`);
@@ -222,16 +234,78 @@ export class ConfigBuilder {
     if (defaults === undefined) {
       throw new ConfigError(`modelRouter 的 adapter "${String(type)}" 未登记于 defaults/endpoints.json`);
     }
-    if (defaults.requiresApiKey && defaults.apiKey === undefined) {
-      throw new ConfigError(
-        `modelRouter ${String(type)} 条目需要环境变量 ${String(defaults.apiKeyEnv ?? `(未声明)`)}`,
-      );
+    const baseUrl = entry.baseUrl ?? preset?.baseUrl ?? defaults.baseUrl;
+    const apiKeyEnv = entry.apiKeyEnv ?? defaults.apiKeyEnv;
+    const apiKey = entry.apiKey ?? this.readCredential(apiKeyEnv);
+    const requiresApiKey = preset?.needsKey ?? defaults.requiresApiKey;
+    if (requiresApiKey && (apiKey === undefined || apiKey === '')) {
+      if (unconfigured !== undefined) {
+        return unconfigured({ adapter: type, model: entry.model, apiKeyEnv });
+      }
+      throw new ConfigError(this.missingCredentialMessage(entry, type, apiKeyEnv));
     }
     return spec.create({
-      baseUrl: defaults.baseUrl,
+      baseUrl,
       model: entry.model,
-      ...(defaults.apiKey === undefined ? {} : { apiKey: defaults.apiKey }),
+      ...(apiKey === undefined ? {} : { apiKey }),
     });
+  }
+
+  /**
+   * 取条目声明的厂商预设。
+   * @param entry 路由条目。
+   * @returns 预设；条目未声明 `provider` 时为 undefined。
+   * @throws ConfigError 声明了 `provider` 但目录里没有该厂商（拼错必须当场可见）。
+   */
+  private providerPresetOf(
+    entry: ModelRouterConfig['entries'][number],
+  ): ProviderPreset | undefined {
+    if (entry.provider === undefined) {
+      return undefined;
+    }
+    const preset = providerPresets.byId(entry.provider);
+    if (preset === undefined) {
+      throw new ConfigError(
+        `modelRouter 条目 "${entry.model}" 的 provider "${entry.provider}" 未在厂商预设目录中登记` +
+          `（检查 defaults/providers.json，或用配置 providerPresets 覆盖）`,
+      );
+    }
+    return preset;
+  }
+
+  /**
+   * 读取一个凭据环境变量（空白视为未设置，与 endpointDefaults 同口径）。
+   * @param name 变量名（undefined ⇒ 未声明）。
+   * @returns 去空白后的值；未设置/空白为 undefined。
+   */
+  private readCredential(name: string | undefined): string | undefined {
+    if (name === undefined) {
+      return undefined;
+    }
+    const raw = (KernelEnv.current()[name] ?? '').trim();
+    return raw === '' ? undefined : raw;
+  }
+
+  /**
+   * 缺凭据的可行动错误：同时给出「配到条目上」与「配到环境/服务端」两条出路。
+   * 此前只说「需要环境变量 OPENAI_API_KEY」，而用户明明用 providerKeys 配了 deepseek——
+   * 报错指向了错误的方向（2026-11-27 真机故障）。
+   * @param entry 路由条目。
+   * @param adapter 生效适配器标识。
+   * @param apiKeyEnv 生效的凭据环境变量名。
+   * @returns 错误文案。
+   */
+  private missingCredentialMessage(
+    entry: ModelRouterConfig['entries'][number],
+    adapter: string,
+    apiKeyEnv: string | undefined,
+  ): string {
+    return (
+      `modelRouter 条目 "${entry.model}"（adapter ${adapter}）缺少凭据：` +
+      `请给条目写 "apiKey" 或 "provider"（指向已配置 providerKeys 的厂商），` +
+      `或写 "baseUrl" + "apiKey"${apiKeyEnv === undefined ? '' : `，或设置环境变量 ${apiKeyEnv}`}；` +
+      `常驻服务可开启「未配置占位模型」先启动、再到设置页补配置。`
+    );
   }
 
   /**

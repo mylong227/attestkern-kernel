@@ -38,6 +38,9 @@ import type { McpServerConfig } from '../mcp/mcpServerConfig.ts';
 import type { Skill } from '../skill/skill.ts';
 import type { LspServerConfig } from '../tool/lsp.ts';
 import type { ModelRouterConfig } from './modelRouterConfig.ts';
+import type { UnconfiguredModelInfo } from './unconfiguredModelInfo.ts';
+
+export type { UnconfiguredModelInfo } from './unconfiguredModelInfo.ts';
 import type { RuntimeLimitsConfig } from './runtimeLimits.ts';
 import type { InterjectionConfig } from './interjectionConfig.ts';
 import type { CalibratedAutonomyConfig } from './calibratedAutonomyConfig.ts';
@@ -70,6 +73,15 @@ export interface OmniHarnessConfig {
   readonly model: ModelPort;
   /** 备用模型（M19，可选）：主模型 529/503 过载时自动切换重试一次；不配则过载走重试/熔断路径。 */
   readonly fallbackModel?: ModelPort | undefined;
+  /**
+   * `modelRouter` 某条目缺凭据时的**宿主占位端口工厂**（可选）。
+   *
+   * 提供即 fail-soft：缺凭据的条目换成该工厂返回的占位模型，装配继续成功（常驻服务因此能
+   * 「先起来、再去设置页配 Key」）；不提供保持 fail-closed（抛带下一步动作的 `ConfigError`）。
+   * 语义与 `serve` 对主模型的 `UnconfiguredModel` 一致：占位端口只在真正生成时报错，
+   * 绝不静默回落到 mock 把「没配」伪装成「模型回答了」。
+   */
+  readonly unconfiguredModel?: ((info: UnconfiguredModelInfo) => ModelPort) | undefined;
   readonly storage: StoragePort;
   readonly approvals?: ApprovalPort | undefined;
   /**

@@ -70,7 +70,7 @@ private static buildReviewerModel(partial: OmniHarnessConfig): ModelPort | undef
       return undefined;
     }
     try {
-      return configBuilder.buildRouterAdapter(entry);
+      return configBuilder.buildRouterAdapter(entry, partial.unconfiguredModel);
     } catch (error) {
       log.warn('review.model.build_failed', {
         requested,
