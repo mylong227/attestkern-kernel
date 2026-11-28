@@ -1,5 +1,9 @@
 ## 0.1.0-alpha.53 — 2026-11-28（快准收敛：R34 shell 对等缺口收口）
 
+> 发布回执：`npm publish --tag alpha` 实发成功（staged ~10 分钟落地；期间重复 PUT 报
+> 403 为 staging 态拒绝，非权限问题——版本端点 HTTP 200 为准）；registry 回读
+> `{ latest: 0.1.0-alpha.37, alpha: 0.1.0-alpha.53 }`。app 侧 vendored 升级按铁律待用户点名。
+
 ### Changed
 - **R34**：原生 shell 路径补齐 TS exitFailure 对齐面——超时/截断/非零退出保留 partial
   output（ToolError 增 output 载体 + ToolExecution/NativeRuntime JSON 增 error 分面 +
