@@ -6,6 +6,8 @@ mod clock;
 mod context_message;
 #[path = "EchoTool.rs"]
 mod echo_tool;
+#[path = "FsScan.rs"]
+mod fs_scan;
 #[path = "JsonText.rs"]
 mod json_text;
 #[path = "KernelState.rs"]

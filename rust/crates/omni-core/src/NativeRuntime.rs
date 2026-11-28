@@ -44,6 +44,19 @@ impl NativeRuntime {
             let params = request.params.ok_or("missing estimate params")?;
             return Ok(json!({"ok":true,"tokens":TokenEstimator::estimate(params)?}));
         }
+        // R36 文件调研底座：无状态 fs 扫描（显式 root 参数，不取内核状态锁——
+        // 并行扫描不得串行化在 KernelState 互斥量之后）。
+        if request.method == "fs.scan_tree" || request.method == "fs.search_paths"
+            || request.method == "fs.walk_files"
+        {
+            let params = request.params.ok_or("missing fs scan params")?;
+            let parsed: Value = serde_json::from_str(params.get()).map_err(|e| e.to_string())?;
+            return match request.method.as_str() {
+                "fs.scan_tree" => crate::fs_scan::FsScan::scan_tree(&parsed),
+                "fs.search_paths" => crate::fs_scan::FsScan::search_paths(&parsed),
+                _ => crate::fs_scan::FsScan::walk_files(&parsed),
+            };
+        }
         let params: Value = request
             .params
             .map(|raw| serde_json::from_str(raw.get()))

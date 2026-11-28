@@ -1,0 +1,12 @@
+# Windows GNU 工具链链接器钉死 rust-lld（2026-11-28 R36）。
+#
+# 为什么：本机用户目录含非 ASCII 字符（C:\Users\芭比咯\...），GNU ld（gcc 前端）
+# 打不开命令行里的非 ASCII rustlib 路径（「cannot find ...libcore-*.rlib」虽实际存在）。
+# rust-lld 是 Rust 实现，UTF-8 路径无此问题——且 windows-gnu 的 self-contained MinGW
+# 库随工具链分发，不依赖外部 MinGW。
+#
+# 作用域：仅 x86_64-pc-windows-gnu 目标；Linux/macOS CI 与其它目标零影响。
+# 配套：windows-sys 的导入库生成需要 dlltool——llvm-dlltool 已复制为
+# ~/.cargo/bin/dlltool.exe（机器级 PATH，不入仓）。
+[target.x86_64-pc-windows-gnu]
+linker = "rust-lld"
