@@ -52,7 +52,7 @@ interface NativeKernelLike {
   available(): boolean;
   failureReason(): string;
   setWorkspaceRoot(root: string): void;
-  toolCall(name: string, args: Record<string, unknown>, callId: string): { ok: boolean; output: string; rejected?: boolean };
+  toolCall(name: string, args: Record<string, unknown>, callId: string): { ok: boolean; output: string; rejected?: boolean; error?: string };
 }
 
 /** 放行清单镜像（读 src/kernel/native/nativeBackend.ts 的 TOOL_NAME_ALIASES 块提取，防止两处漂移）。 */
@@ -157,10 +157,16 @@ class NativeParity {
         const call: ToolCallLike = { id: callId, name: callCase.tool, arguments: callCase.args };
         const js = await jsCtor(jsBox.root).handle(call, { sessionId: 'parity', workspaceRoot: jsBox.root });
         const raw = native.toolCall(nativeName, callCase.args, callId);
+        // R34 分面：失败文案在 error 字段（缺省回落 output 兼容旧 .node），output = 部分输出。
         const nativeResult: ToolResultLike = {
           callId,
           ok: raw.ok,
-          ...(raw.ok ? { output: raw.output } : { error: raw.output }),
+          ...(raw.ok
+            ? { output: raw.output }
+            : {
+                error: raw.error ?? raw.output,
+                ...(raw.output !== '' && raw.error !== undefined ? { output: raw.output } : {}),
+              }),
         };
         if (FORBIDDEN.has(callCase.tool)) {
           rows.push({ tool: callCase.tool, label: callCase.label, status: 'FORBIDDEN', detail: 'R14 禁区：native 不接管' });

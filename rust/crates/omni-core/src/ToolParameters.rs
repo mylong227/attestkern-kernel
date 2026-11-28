@@ -21,13 +21,19 @@ impl ToolParameters {
                 .ok_or_else(|| ToolError::denied(format!("{name} must be a string"))),
         }
     }
+    /// 超时钳制（R34，TS clamp 口径）：范围外取值**钳到界内**而非拒绝——1_000 下限、
+    /// 300_000 上限（原生沙箱硬上限；非法类型仍拒）。
     pub(crate) fn timeout(args: &Value) -> Result<u64, ToolError> {
+        const MIN: u64 = 1_000;
+        const MAX: u64 = 300_000;
         match args.get("timeout_ms") {
             None => Ok(30_000),
-            Some(value) => value
-                .as_u64()
-                .filter(|value| *value > 0 && *value <= 300_000)
-                .ok_or_else(|| ToolError::denied("timeout_ms must be an integer in 1..300000")),
+            Some(value) => {
+                let raw = value
+                    .as_u64()
+                    .ok_or_else(|| ToolError::denied("timeout_ms must be an integer in 1..300000"))?;
+                Ok(raw.clamp(MIN, MAX))
+            }
         }
     }
 

@@ -201,19 +201,22 @@ export class NativeKernel {
    * @param name 工具名。
    * @param args 工具参数。
    * @param callId 本次调用唯一标识（内核侧记录与关联用）。
-   * @returns `{ ok, output, wrapped, rejected, ops }` — 成败、输出文本、是否经 OS 沙箱包装、是否被拒、产生的出站 Op。
+   * @returns `{ ok, output, wrapped, rejected, error?, ops }` — 成败、输出文本（失败时为
+   * 部分输出，R34）、是否经 OS 沙箱包装、是否被拒、失败文案（R34 可选，shell 超时/截断/
+   * 非零退出与部分输出分面）、产生的出站 Op。
    */
   public toolCall(
     name: string,
     args: Record<string, unknown>,
     callId: string,
-  ): { ok: boolean; output: string; wrapped: boolean; rejected: boolean; ops: unknown[] } {
+  ): { ok: boolean; output: string; wrapped: boolean; rejected: boolean; error?: string; ops: unknown[] } {
     const r = this.rawCall('tool_call', { name, args, callId });
     return {
       ok: r.ok === true,
       output: String(r.output ?? ''),
       wrapped: r.wrapped === true,
       rejected: r.rejected === true,
+      ...(typeof r.error === 'string' && r.error !== '' ? { error: r.error } : {}),
       ops: r.ops as unknown[],
     };
   }

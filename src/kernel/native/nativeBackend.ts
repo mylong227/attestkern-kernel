@@ -167,11 +167,13 @@ export class NativeBackend implements NativeToolRunner {
       throw new Error(`原生内核执行失败: ${String(r.output)}`);
     }
     this.recordLedger(call, r.ok, owner);
+    // R34：失败面分离——error = 失败文案（Rust 侧 error 字段，缺省回落 output 兼容旧 .node），
+    // output = 部分输出（shell 超时/截断/非零退出时 TS exitFailure 同款保留）。
     return {
       callId: call.id,
       ok: r.ok,
-      output: r.ok ? r.output : undefined,
-      error: r.ok ? undefined : r.output,
+      output: r.ok ? r.output : (r.error !== undefined && r.output !== '' ? r.output : undefined),
+      error: r.ok ? undefined : (r.error ?? r.output),
     };
   }
 

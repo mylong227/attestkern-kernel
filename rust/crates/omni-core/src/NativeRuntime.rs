@@ -125,7 +125,15 @@ impl NativeRuntime {
             json!({"kind":"toolResult","callId":id,"ok":result.ok,"output":result.output}),
         ];
         Ok(
-            json!({"ok":result.ok,"output":result.output,"wrapped":result.wrapped,"rejected":result.rejected,"ops":operations}),
+            json!({
+                "ok": result.ok,
+                "output": result.output,
+                "wrapped": result.wrapped,
+                "rejected": result.rejected,
+                // R34：失败文案与部分输出分离透出（TS ToolResult error/output 对齐面）。
+                "error": result.error,
+                "ops": operations
+            }),
         )
     }
     fn submit(submission: &Value, state: &mut KernelState) -> Result<Value, String> {
