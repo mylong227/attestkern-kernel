@@ -1,3 +1,33 @@
+## 0.1.0-alpha.55 — 2026-11-28（R36 文件调研底座：fs 扫描三件套 Rust 下沉）
+
+### Added
+- **R36 `fs.scan_tree` / `fs.search_paths` / `fs.walk_files`**（omni-core `FsScan.rs`，显式
+  root 参数，不取内核状态锁）：UI 文件树 / 工作区路径搜索 / grep·glob 共享遍历器的 Rust 镜像
+  （app `WorkspaceTree.scan`、`WorkspaceSearchService.searchFiles`、kernel
+  `WorkspaceFileWalker` 逐字对齐）。scan_tree 顶层并行下探 + search_paths 层内并行预读
+  （记账按序重放，上限截断点与 JS 逐目录一致）；walk_files 串行镜像（截断子集由遍历顺序
+  决定，先保逐字节对等）。UTF-16 码元排序/长度口径经 cmp_utf16/utf16_len 镜像。
+- **差分基座**：`tests/unit/workspaceWalkerParity.test.ts` ×5（全量/截断子集/隐藏+忽略目录/
+  深度上限/真实仓树 3743 文件逐字节一致）；nativeKernel 增 scanTree/searchPaths/walkFiles
+  类型化方法（rawCall 面，ok=false 不抛错，回退 JS 与 R35 merge.three_way 同模式）。
+- 仓内 `.cargo/config.toml`：windows-gnu 链接器钉 rust-lld（本机用户目录含非 ASCII 字符，
+  GNU ld 打不开 rustlib 路径；仅 windows-gnu 目标，Linux/macOS CI 零影响）。
+
+### Notes
+- 门禁实测：verify types/static/build/coverage/stress/view 全绿；native:parity 14/14；
+  walker parity 5/5（3743 文件真实仓树：JS 206ms vs 原生 134ms）；app 仓接入后实测
+  （17000 节点树 depth=10）：scan_tree **2.7×**（JS 572ms → 210ms）、search_paths
+  **7.2×**（JS 239ms → 33ms）。
+- 两个真机缺陷在差分/实测中自纠：① scan_root/scan_dir 漏掉 `names.sort()`（NTFS
+  readdir 是大小写不敏感序，UTF-16 排序大写在前——真实仓树 parity 当场红）；② 首版用
+  std::fs::metadata 逐条目 stat（Windows 开句柄查询 ~160µs/条）——改为 readdir 流内属性
+  快路径（非符号链接零额外系统调用），符号链接回退 GetFileAttributesExW（statSync 同款）。
+- 本机已知环境红（先在，与本轮无关）：native:check 的 Windows 受限令牌句柄与
+  cross:check 的 cargo test tempfile 均报 os error 5（PLAN-2026-11-M 既有记载，CI 权威）；
+  stash 对照证明与 R36 改动无关。
+- drift src.lines 175261→175339（--update --force）：nativeKernel 三个类型化方法为
+  必要增量，旧预算不含原生 fs 扫描客户端面，不可达。
+
 ## 0.1.0-alpha.54 — 2026-11-28（快准收敛：R35 diff3 Rust 下沉 4.5×）
 
 ### Added
