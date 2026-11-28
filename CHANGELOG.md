@@ -1,3 +1,12 @@
+## 0.1.0-alpha.54 — 2026-11-28（快准收敛：R35 diff3 Rust 下沉 4.5×）
+
+### Added
+- **R35 diff3 三方合并 Rust 下沉**：调研五项候选（diff3/glob/JCS/token/sha256），仅 diff3
+  越线（JS 1400 行 144.9ms）。Rust 逐行镜像 TextThreeWayMerge + LcsTable + TextCharacterMerge；
+  差分基座 ×200 随机化等价 + 冲突/CRLF + 1400 行对照（**4.5× 加速**：144.9→31.8ms）。
+  审查发现 TS 字符级合并用数组引用比较（双侧共聚恒冲突）——Rust 已镜像同语义。
+  ABI 增 merge.three_way 方法（非工具，tools.list 长度不变）。
+
 ## 0.1.0-alpha.53 — 2026-11-28（快准收敛：R34 shell 对等缺口收口）
 
 > 发布回执：`npm publish --tag alpha` 实发成功（staged ~10 分钟落地；期间重复 PUT 报
