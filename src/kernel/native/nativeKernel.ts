@@ -126,6 +126,84 @@ export class NativeKernel {
   }
 
   /**
+   * 工作区文件树扫描（R36 文件调研底座）：app `WorkspaceTree.scan` 语义的原生镜像
+   * （statSync 跟随符号链接、隐藏项与 node_modules 跳过、UTF-16 名字排序、深度上限）。
+   * ok=false（越界/参数非法）由调用方回退 JS 实现——fail-closed 与工具路径同模式。
+   * @param root 工作区根（绝对路径）。
+   * @param path 树起点（相对 root 或绝对；缺省 `.`）。
+   * @param depth 深度上限（浮点原样参与比较，缺省 2）。
+   * @returns `{ ok, root, tree }`（root = resolve 后展示形态；tree 节点 = `{ name, path, type, children? }`）。
+   */
+  public scanTree(root: string, path: string, depth: number): { ok: boolean; root: string; tree: unknown[] } {
+    const parsed = this.rawCall('fs.scan_tree', { root, path, depth });
+    return {
+      ok: parsed.ok === true,
+      root: typeof parsed.root === 'string' ? parsed.root : '',
+      tree: Array.isArray(parsed.tree) ? parsed.tree : [],
+    };
+  }
+
+  /**
+   * 工作区路径搜索（R36）：app `WorkspaceSearchService.searchFiles` 语义的原生镜像
+   * （FIFO BFS、visited/depth/hits 三重上限、SKIP_DIRS、正斜杠路径小写包含匹配、
+   * 基名命中优先 → 路径短优先稳定排序）。
+   * @param root 工作区根（绝对路径）。
+   * @param needle 已小写化的查询词（空串返回空结果，与 JS 同语义）。
+   * @param options 上限覆盖（limit 出厂 20；maxDepth 6；maxVisited 6000）。
+   * @returns `{ ok, files }`（files = `{ kind:'file', id, label, hint }`）。
+   */
+  public searchPaths(
+    root: string,
+    needle: string,
+    options: { readonly limit?: number; readonly maxDepth?: number; readonly maxVisited?: number } = {},
+  ): { ok: boolean; files: { kind: string; id: string; label: string; hint: string }[] } {
+    const parsed = this.rawCall('fs.search_paths', {
+      root,
+      needle,
+      ...(options.limit !== undefined ? { limit: options.limit } : {}),
+      ...(options.maxDepth !== undefined ? { maxDepth: options.maxDepth } : {}),
+      ...(options.maxVisited !== undefined ? { maxVisited: options.maxVisited } : {}),
+    });
+    return {
+      ok: parsed.ok === true,
+      files: Array.isArray(parsed.files)
+        ? (parsed.files as { kind: string; id: string; label: string; hint: string }[])
+        : [],
+    };
+  }
+
+  /**
+   * 工作区文件遍历（R36）：kernel `WorkspaceFileWalker.list` 语义的原生镜像（grep / glob
+   * 共享底座——LIFO DFS、默认忽略目录、Dirent 语义跳过符号链接、UTF-16 字典序、
+   * maxFiles 截断显式回报）。
+   * @param root 工作区根（绝对路径）。
+   * @param options 遍历选项（缺省与 JS walker 同值：maxFiles 20000 / maxDepth 32 / includeHidden false）。
+   * @returns `{ ok, files, truncated }`（files = 正斜杠相对路径）。
+   */
+  public walkFiles(
+    root: string,
+    options: {
+      readonly maxFiles?: number;
+      readonly maxDepth?: number;
+      readonly includeHidden?: boolean;
+      readonly ignoredDirs?: readonly string[];
+    } = {},
+  ): { ok: boolean; files: string[]; truncated: boolean } {
+    const parsed = this.rawCall('fs.walk_files', {
+      root,
+      ...(options.maxFiles !== undefined ? { maxFiles: options.maxFiles } : {}),
+      ...(options.maxDepth !== undefined ? { maxDepth: options.maxDepth } : {}),
+      ...(options.includeHidden !== undefined ? { includeHidden: options.includeHidden } : {}),
+      ...(options.ignoredDirs !== undefined ? { ignoredDirs: options.ignoredDirs } : {}),
+    });
+    return {
+      ok: parsed.ok === true,
+      files: Array.isArray(parsed.files) ? (parsed.files as string[]) : [],
+      truncated: parsed.truncated === true,
+    };
+  }
+
+  /**
    * ping：验证插件加载与往返。
    * @returns `{ ok, pong, native }` — 插件加载、JSON-RPC 往返与 native 标志三重验证。
    */
