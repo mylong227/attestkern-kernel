@@ -25,6 +25,8 @@ mod rpc_request;
 mod sandbox;
 #[path = "SessionState.rs"]
 mod session_state;
+#[path = "ThreeWayMerge.rs"]
+mod three_way_merge;
 #[path = "TokenEstimateParams.rs"]
 mod token_estimate_params;
 #[path = "TokenEstimator.rs"]

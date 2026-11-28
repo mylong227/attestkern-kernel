@@ -66,6 +66,8 @@ impl NativeRuntime {
                 json!({"ok":true,"root":state.root.as_ref().ok_or("workspace is unavailable")?.path()}),
             ),
             "root.set" => Self::set_root(params, state),
+            // R35：diff3 三方合并下沉（快准收敛调研唯一越线者：JS 20K 行 10.5ms/次）。
+            "merge.three_way" => Ok(crate::three_way_merge::dispatch(params)),
             "context.render" => Ok(
                 json!({"ok":true,"context":state.session.render(),"tokens":state.session.tokens()}),
             ),

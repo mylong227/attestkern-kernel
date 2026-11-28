@@ -105,6 +105,27 @@ export class NativeKernel {
   }
 
   /**
+   * 三方合并（R35 快准收敛）：diff3 下沉到 Rust——合并冲突是合法业务结果（ok=false 不抛错），
+   * 形状与 TS TextMergeResult 对齐（{ ok, content | reason, conflicts }）。原生件不可用时由
+   * 调用方回退 JS（fail-closed 模式与工具路径一致）。
+   * @param base 共同祖先全文。
+   * @param ours 我方全文。
+   * @param theirs 对方全文。
+   * @returns 合并结果（TS TextMergeResult 同形 JSON）。
+   */
+  public mergeThreeWay(base: string, ours: string, theirs: string): { ok: boolean; content?: string; reason?: string; conflicts: { baseStart: number; baseEnd: number; ours: string; theirs: string }[] } {
+    const parsed = this.rawCall('merge.three_way', { base, ours, theirs });
+    return {
+      ok: parsed.ok === true,
+      ...(typeof parsed.content === 'string' ? { content: parsed.content } : {}),
+      ...(typeof parsed.reason === 'string' ? { reason: parsed.reason } : {}),
+      conflicts: Array.isArray(parsed.conflicts)
+        ? (parsed.conflicts as { baseStart: number; baseEnd: number; ours: string; theirs: string }[])
+        : [],
+    };
+  }
+
+  /**
    * ping：验证插件加载与往返。
    * @returns `{ ok, pong, native }` — 插件加载、JSON-RPC 往返与 native 标志三重验证。
    */
