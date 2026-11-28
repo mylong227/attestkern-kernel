@@ -1,5 +1,9 @@
 ## 0.1.0-alpha.52 — 2026-11-28（快准收敛轮：R33 失败断路器）
 
+> 发布回执：`npm publish --tag alpha` 实发成功（首次 PUT 受理后 staged ~4 分钟落地）；
+> registry 回读 `{ latest: 0.1.0-alpha.37, alpha: 0.1.0-alpha.52 }`。app 侧 vendored 升级
+> 按铁律不在内核会话执行——待用户显式点名。
+
 ### Added
 - **R33 失败断路器**：LoopGuard 新检测器 `failure-streak`——同一调用（名+规范化参数）连续
   失败 ≥2 次 ⇒ 注入「停止原样重试：先 read_file / list_dir 确认现状，再修改参数、换用
