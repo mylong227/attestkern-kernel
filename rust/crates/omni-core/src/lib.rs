@@ -27,6 +27,8 @@ mod rpc_request;
 mod sandbox;
 #[path = "SessionState.rs"]
 mod session_state;
+#[path = "TextUtf16.rs"]
+mod text_utf16;
 #[path = "ThreeWayMerge.rs"]
 mod three_way_merge;
 #[path = "TokenEstimateParams.rs"]

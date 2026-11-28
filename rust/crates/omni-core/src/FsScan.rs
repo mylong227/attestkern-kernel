@@ -16,10 +16,12 @@
 // `search_paths` / `walk_files` 归一为正斜杠（app / walker 显式 split(sep).join('/')）。
 use serde_json::{json, Value};
 use std::{
-    cmp::Ordering,
     collections::VecDeque,
     path::{Component, Path, PathBuf},
 };
+
+// UTF-16 排序/长度/截断工具经 crate 共享模块 `text_utf16`（单一来源，R36 抽出）。
+use crate::text_utf16::{cmp_utf16, utf16_len, utf16_prefix};
 
 /// `scan_tree` 顶层并行下探的线程上限（每线程串行处理一个分片，输出与串行同序）。
 const TOP_FANOUT_THREADS: usize = 32;
@@ -324,35 +326,6 @@ fn scan_dir(dir: &Path, base: &Path, max_depth: f64, current: f64) -> Vec<Value>
         }
     }
     out
-}
-
-/// UTF-16 码元字典序比较（JS `Array.sort` / 字符串比较口径）。
-fn cmp_utf16(a: &str, b: &str) -> Ordering {
-    let mut left = a.encode_utf16();
-    let mut right = b.encode_utf16();
-    loop {
-        match (left.next(), right.next()) {
-            (None, None) => return Ordering::Equal,
-            (None, Some(_)) => return Ordering::Less,
-            (Some(_), None) => return Ordering::Greater,
-            (Some(x), Some(y)) => {
-                if x != y {
-                    return x.cmp(&y);
-                }
-            }
-        }
-    }
-}
-
-/// JS `String.length` 口径：UTF-16 码元数。
-fn utf16_len(text: &str) -> usize {
-    text.encode_utf16().count()
-}
-
-/// UTF-16 码元前缀截取（JS `String.prototype.slice` 口径）。
-fn utf16_prefix(text: &str, units: usize) -> String {
-    let encoded: Vec<u16> = text.encode_utf16().take(units).collect();
-    String::from_utf16_lossy(&encoded)
 }
 
 /// 词法路径拼接（JS `path.resolve` 的窄口径：绝对入参直接采用，`.` 折叠、`..` 上弹）。
