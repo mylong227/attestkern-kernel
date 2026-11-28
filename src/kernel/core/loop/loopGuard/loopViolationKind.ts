@@ -16,6 +16,7 @@
 
 /** 失控检测类型。 */
 export type LoopViolationKind =
+  | 'failure-streak'
   | 'exact-repeat'
   | 'cycle'
   | 'wall-clock'

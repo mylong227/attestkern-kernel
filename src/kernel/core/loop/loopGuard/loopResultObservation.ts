@@ -7,4 +7,9 @@ export interface LoopResultObservation {
   readonly ok: boolean;
   /** 结果正文（只比较内容指纹，不保留原文）。 */
   readonly output: string;
+  /**
+   * 调用参数（R33，可选）：给了才参与 `failure-streak` 检测（同调用连续失败断路）。
+   * 缺省时失败观测只计入次数不关联身份。
+   */
+  readonly arguments?: Record<string, unknown> | undefined;
 }

@@ -8,6 +8,7 @@ export const harnessTextsShape = Shape.objectOf({
     environmentPosix: linesShape,
   }),
   loopNudges: Shape.objectOf({
+    'failure-streak': Shape.isString,
     'exact-repeat': Shape.isString,
     cycle: Shape.isString,
     'wall-clock': Shape.isString,

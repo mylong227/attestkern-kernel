@@ -24,6 +24,7 @@ const DEFAULTS = {
   maxDurationMs: 0,
   softDeadlineMs: 0,
   nudgeLimit: 2,
+  failureStreakLimit: 2,
   maxRedundantResults: 4,
   resultWindow: 64,
 } as const;
@@ -76,6 +77,8 @@ export class LoopGuard {
   private readonly nudgeLimit: number;
   /** 同「工具 + 结果指纹」在窗口内出现多少次判冗余；0 = 关闭。 */
   private readonly maxRedundantResults: number;
+  /** 同一调用连续失败多少次触发断路 nudge；0 = 关闭（R33 快准收敛）。 */
+  private readonly failureStreakLimit: number;
   /** 结果指纹窗口长度（最近 N 个成功结果）。 */
   private readonly resultWindow: number;
   /** 文件维度失控检测开关（editChecks=false 时 observeEdits 不跑）。 */
@@ -89,6 +92,8 @@ export class LoopGuard {
   private readonly streaks = new Map<LoopViolationKind, number>();
   /** 最近成功结果的「工具 + 内容指纹」序列（`redundant-result` 检测用，窗口有界）。 */
   private readonly resultLog: string[] = [];
+  /** 失败断路（R33）：上一条失败调用的键与连续失败计数（健康步清零）。 */
+  private failureStreak: { readonly key: string; readonly count: number } | undefined = undefined;
   /** 会话起点：取首次观测的 ts（时间轴由调用方驱动，可测试注入）；无 ts 用挂钟。 */
   private startedAt: number | undefined = undefined;
 
@@ -121,6 +126,7 @@ export class LoopGuard {
     this.nudgeLimit = options.nudgeLimit ?? DEFAULTS.nudgeLimit;
     this.editChecks = options.editChecks ?? true;
     this.maxRedundantResults = options.maxRedundantResults ?? DEFAULTS.maxRedundantResults;
+    this.failureStreakLimit = options.failureStreakLimit ?? DEFAULTS.failureStreakLimit;
     this.resultWindow = options.resultWindow ?? DEFAULTS.resultWindow;
   }
 
@@ -160,6 +166,14 @@ export class LoopGuard {
         return this.decide(redundant);
       }
     }
+    // 失败断路（R33 快准收敛）：同一调用连续失败 ≥ limit ⇒ 注入「停止原样重试」指令，
+    // 把「盲试 N 步」压成一次改道。健康步清零（见 observe 尾部）。
+    if (this.failureStreakLimit > 0 && observation.results !== undefined) {
+      const failureStreak = this.observeFailures(observation.results);
+      if (failureStreak) {
+        return this.decide('failure-streak');
+      }
+    }
     // 文件维度的失控（A5）：签名级检测看不见「改了 A 又改回 A」这类振荡，必须另看一眼。
     // editChecks=false（`OMNI_LOOPGUARD=0`）时跳过 —— 全量关闭必须是全量，否则批量
     // codemod 会被 edit 维度误杀且用户找不到关闭开关（2026-10-01 审计）。
@@ -184,8 +198,39 @@ export class LoopGuard {
       };
     }
     // 本步观测健康 → 清零全部连续计数（nudge 只认「连续」违规）。
+    // 失败断路计数**不在此清零**：「连续失败」须跨步存活（成功由 observeFailures 按工具名清零）。
     this.streaks.clear();
     return { kind: 'allow' };
+  }
+
+  /**
+   * 观测本步**失败结果**（R33）：同一调用（名 + 规范化参数）连续失败 ≥
+   * {@link failureStreakLimit} 次即断路。设计要点：
+   *  - 只认「同一调用」的原样重试——改了参数/换了工具是合法改道，立即重新计数；
+   *  - 成功结果清零该键计数（重试终于成功后不再骚扰）；
+   *  - 带参数观测才参与（缺 `arguments` 的旧观测面保持零行为变更）。
+   *
+   * @param results 本步工具结果。
+   * @returns 触发断路返回 true。
+   */
+  private observeFailures(results: readonly LoopResultObservation[]): boolean {
+    for (const result of results) {
+      if (result.ok) {
+        // 成功 ⇒ 该工具的失败断路计数清零（原样重试终于成功后不再骚扰）。
+        if (this.failureStreak !== undefined && this.failureStreak.key.startsWith(`${result.name}::`)) {
+          this.failureStreak = undefined;
+        }
+        continue;
+      }
+      if (result.arguments === undefined) continue;
+      const key = `${result.name}::${LoopGuard.canonicalArgs(result.arguments)}`;
+      const count = this.failureStreak?.key === key ? this.failureStreak.count + 1 : 1;
+      this.failureStreak = { key, count };
+      if (count >= this.failureStreakLimit) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**

@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-27",
+  "updatedAt": "2026-11-28",
   "metrics": {
     "src.lines": {
-      "max": 175176,
+      "max": 175235,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {

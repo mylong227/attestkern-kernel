@@ -22,6 +22,13 @@ export interface LoopGuardOptions {
    * 模型在**重复获取同一份信息**而没有推进。首次只 nudge（不杀），连续触发才 abort。
    */
   readonly maxRedundantResults?: number;
+  /**
+   * 同一调用（名 + 规范化参数）连续失败多少次触发断路 nudge，默认 2；0 = 关闭（R33）。
+   *
+   * 为什么是 2：失败重试一次是合法行为（瞬时竞态/权限刚补），第二次原样重试已经说明
+   * 模型没有消化失败信息——此时注入「先看现状再改道」的指令收益最大。
+   */
+  readonly failureStreakLimit?: number;
   /** 结果指纹窗口长度（最近 N 个成功结果），默认 64。 */
   readonly resultWindow?: number;
   /** 文件维度失控检测（振荡/抖动）开关，默认开。
