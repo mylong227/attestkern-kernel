@@ -1,3 +1,16 @@
+## 0.1.0-alpha.56 — 2026-11-29（R36 收口：UTF-16 码元工具共享，原生重编译）
+
+### Changed
+- **UTF-16 码元口径工具抽共享 `TextUtf16`**：`cmp_utf16` / `utf16_len` / `utf16_prefix` 从
+  `FsScan.rs` 收进 `rust/crates/omni-core/src/TextUtf16.rs`，R36 三处使用与后续镜像 JS
+  字符串语义的模块共用同一实现；行为零变更，仅重编译 `native/win32-x64` 两件产物。
+
+### Notes
+- 注入扫描（`guard.scan_injection`）Rust 下沉实验同轮完成差分基座后实测否决（50 轮 ×22KiB：
+  JS 12ms vs 原生 44ms，固定 FFI/JSON 往返吞掉匹配收益），实验代码未入发布，工作树已回退。
+- 本版为应用仓 vendored 升级打出的本地包；**未发布 registry**（alpha dist-tag 仍为
+  `0.1.0-alpha.54`），待正式发版时另行 `npm publish --tag alpha`。
+
 ## 0.1.0-alpha.55 — 2026-11-28（R36 文件调研底座：fs 扫描三件套 Rust 下沉）
 
 ### Added
