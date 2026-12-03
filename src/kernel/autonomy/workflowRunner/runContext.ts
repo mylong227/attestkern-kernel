@@ -1,7 +1,9 @@
+import type { WorkflowStepBinding } from '../../../contracts/ports/autonomy/workflowStepBinding.ts';
 import { WorkflowRunLog } from "../workflowRunLog.ts";
 
 /** 调度上下文（本次运行的持久化与尝试计数，供各步骤记录用）。 */
 export interface RunContext {
+  readonly bindings: Map<string, WorkflowStepBinding>;
   /** 运行 id。 */
   readonly runId: string;
   /** 运行日志（未开启持久化时为 undefined）。 */

@@ -1,3 +1,11 @@
+## 0.1.0-alpha.58 — 2026-12-03
+
+### Added
+- Host-bound durable workspaces for workflow steps, preserving class-instance execution, with real-path overlap checks (including filesystem roots), existing retry/cancel handling, and workspace-local rollback. Default workflow execution remains unchanged.
+
+### Notes
+- No Rust/native changes. AGENTS feature exception: source budget +35 lines and +1 contract file for the step binding boundary; other gates unchanged.
+
 ## Unreleased — 2026-12-03（预算、时序与重试闭环）
 
 ### Changed

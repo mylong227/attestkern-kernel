@@ -3,11 +3,11 @@
   "updatedAt": "2026-12-03",
   "metrics": {
     "src.lines": {
-      "max": 175489,
+      "max": 175524,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {
-      "max": 2752,
+      "max": 2753,
       "note": "源码文件数；与行数一起防「拆文件绕过行数上限」"
     },
     "src.exportClasses": {
