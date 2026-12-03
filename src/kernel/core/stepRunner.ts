@@ -13,6 +13,7 @@ import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
 import { ContextBreakdownEstimator } from '../context/contextBreakdownEstimator.ts';
 import { TokenEstimator } from '../context/tokenEstimator.ts';
 import { StepContextBuilder } from './stepContextBuilder.ts';
+import { TurnTokenBudget } from './turn/turnTokenBudget.ts';
 import { StepToolExecutor } from './stepToolExecutor.ts';
 import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
@@ -38,6 +39,10 @@ export type { StepOutcome } from './stepTypes.ts';
  * 一律不变，调用点零改动。
  */
 export class StepRunner {
+  private contextMs: number = 0;
+  private readonly tokenBudget: TurnTokenBudget;
+  private measuredTokens: number = 0;
+  public get measuredTokensOfTurn(): number { return this.measuredTokens; }
   private readonly contextBuilder: StepContextBuilder;
   private readonly toolExecutor: StepToolExecutor;
   /** 上下文容量分解器：在发请求的同一位置对「实际送出的消息 + 工具」取实测快照。 */
@@ -74,8 +79,6 @@ export class StepRunner {
   private lastStepGapMs: number | undefined;
   /** 本实例累计完成的模型请求数（M88 逐步入账的捕获闸门：预算熔断等半途路径不误捕获旧读数）。 */
   private completedRequestCount = 0;
-  /** 本步实际使用的模型名（fallback 时可能不同于主模型；LR-04）。 */
-  private lastModelName: string;
 
   /** 本步模型用量（TurnRunner 预算累计读；无 usage 的模型恒 undefined）。 */
   public get usageOfLastStep(): ModelUsage | undefined {
@@ -176,8 +179,12 @@ export class StepRunner {
     this.breakdown = new ContextBreakdownEstimator(
       deps.compactor !== undefined ? deps.compactor.estimatorOf() : new TokenEstimator(),
     );
-    this.lastModelName = deps.model.name;
+    this.tokenBudget = new TurnTokenBudget(deps.compactor?.estimatorOf() ?? new TokenEstimator());
   }
+
+  public configureBudget(limit: number, soft: number): void { this.tokenBudget.configure(limit, soft); }
+
+  public resetStream(attempt: number): void { this.deps.live?.onStreamReset?.(this.deps.sessionId, attempt); }
 
   /**
    * 运行一步。
@@ -194,11 +201,6 @@ export class StepRunner {
     // `lastUsage` 必须**无条件覆盖**：某步没有 usage 时若保留上一步的值，TurnRunner 会把它
     // 重复计入预算（提前熔断/多计费）。
     this.lastUsage = output.usage;
-    if (output.usage !== undefined) {
-      // requestHash（R10/D1）：本步首个请求的 prompt 指纹，与 usage / context 同事件落盘。
-      // 只是 payload 多一个可选字段——事件类型、顺序与既有语义都不变。
-      this.deps.recorder.usage(output.usage, this.lastModelName, this.lastContext, this.lastRequestHash);
-    }
     if (output.toolCalls !== undefined && output.toolCalls.length > 0) {
       // 2026-10-28：同一 step 既有文本又有工具调用时，**文本不能丢**。模型的计划/判断
       // （"先改 A 再跑测试"）是后续压缩与复盘的关键；旧实现直接进 tool 分支，文本从未落事件流。
@@ -261,13 +263,6 @@ export class StepRunner {
       // tools+system+全部历史的缓存前缀；`tools: []` 会让整个会话按全价重算）。
       // 交接指令已明示「不要再调用工具」；模型仍试图调工具时按原口径（无工具）回退一次。
       const tools = this.lastRequestTools ?? [];
-      const request = {
-        messages,
-        tools,
-        reasoningEffort: this.deps.reasoningEffort,
-        signal: this.deps.signal,
-        role: 'executor' as const,
-      };
       // 兜底摘要同样是发给模型的请求，但它**不是本步的主请求**：把它的哈希写进同名
       // `requestHash` 会让消费方无法区分「本步请求」与「兜底摘要请求」（R10 review P1）。
       // 因此这里不留 `requestHash`；`requestHash` 的语义固定为「本步首个主请求」。
@@ -279,15 +274,8 @@ export class StepRunner {
         this.lastRequestCompletedAtMs === undefined
           ? undefined
           : Date.now() - this.lastRequestCompletedAtMs;
-      const stream = this.deps.model.stream;
-      let output =
-        stream !== undefined
-          ? await stream.call(this.deps.model, request, { onText: () => {} })
-          : await this.deps.model.generate(request);
+      let output = await this.invoke(this.deps.model, messages, tools, true);
       let usageTotal = output.usage;
-      if (output.usage !== undefined) {
-        this.deps.recorder.usage(output.usage, this.deps.model.name, undefined, undefined);
-      }
       // 两段式回退（M88）：模型无视交接指令仍发起工具调用且无文本时，按原兜底语义
       // （`tools: []`，模型无法再调工具、只能输出文本）重试一次；两次用量都如实入账。
       if (
@@ -300,22 +288,14 @@ export class StepRunner {
           toolCalls: output.toolCalls.length,
           names: output.toolCalls.map((call) => call.name).join(','),
         });
-        const fallback = { ...request, tools: [] as readonly ToolDefinition[] };
-        output =
-          stream !== undefined
-            ? await stream.call(this.deps.model, fallback, { onText: () => {} })
-            : await this.deps.model.generate(fallback);
+        output = await this.invoke(this.deps.model, messages, [], true);
         usageTotal = StepRunner.mergeUsage(usageTotal, output.usage);
-        if (output.usage !== undefined) {
-          this.deps.recorder.usage(output.usage, this.deps.model.name, undefined, undefined);
-        }
       }
       const text = output.text;
       // 兜底请求同样是真实模型调用：完成时刻更新为下一间隔的基准（M88 gapMs）。
       this.lastRequestCompletedAtMs = Date.now();
       this.completedRequestCount += 1;
       // M92 二轮 P2-1：兜底读数入账的数据面——lastContext/lastUsage 此前只有主请求写。
-      this.lastContext = this.snapshotOf(messages, tools);
       this.lastUsage = usageTotal;
       if (text === undefined || text.trim() === '') return undefined;
       this.deps.recorder.assistant(text, output.reasoning, output.reasoningSignature);
@@ -344,6 +324,7 @@ export class StepRunner {
    * @returns 模型输出（推理 / 文本 / 工具调用 / 用量）。
    */
   private async requestModel(): Promise<ModelOutput> {
+    const contextStarted = performance.now();
     // R10/D1：本步的 prompt 指纹从「本步首个请求」重新取（派生请求不覆盖，见 `lastRequestHash`）。
     this.lastRequestHash = undefined;
     // 先算工具集再组装消息：`buildMessages` 要拿它当**每请求固定开销**（工具 schema 与
@@ -358,7 +339,7 @@ export class StepRunner {
       false,
       this.toolExecutor.poisonToolNotices(),
     );
-    this.lastContext = this.snapshotOf(messages, tools);
+    this.contextMs = performance.now() - contextStarted;
     // M88 gapMs 分因面：本步请求发起时距上一条请求完成的间隔（首条请求无基准 ⇒ undefined，
     // 与「0 间隔」语义分开）。provider 缓存 TTL 归因（`CacheMissAttributionAnalyst`）此前
     // 因无生产者恒不可达，这是它的第一个数据源。
@@ -449,7 +430,6 @@ export class StepRunner {
         log.warn('model.context_overflow.recovering', { messageCount: messages.length });
         this.deps.recorder.system(HarnessTexts.runtime('contextOverflowNotice'));
         const forced = await this.contextBuilder.buildMessages({ tools }, true);
-        this.lastContext = this.snapshotOf(forced, tools);
         return await this.invoke(this.deps.model, forced, tools);
       }
       if (StepRunner.isOverload(error) && this.deps.fallbackModel !== undefined) {
@@ -474,8 +454,8 @@ export class StepRunner {
     model: ModelPort,
     messages: readonly ModelMessage[],
     tools: readonly ToolDefinition[],
+    finalizing = false,
   ): Promise<ModelOutput> {
-    this.lastModelName = model.name;
     log.debug('model.request', {
       messageCount: messages.length,
       toolCount: tools.length,
@@ -491,18 +471,47 @@ export class StepRunner {
       signal: this.deps.signal,
       role: 'executor' as const,
     };
+    request.maxOutputTokens = this.tokenBudget.outputLimit(request, finalizing);
     // R10/D1：记录本步**最后一次实际请求**的 prompt 指纹（覆盖写：压缩重试/降级后
     // 模型真正看到的是最后一条请求；首次尝试的指纹不是最终事实）。
-    this.lastRequestHash = ModelRequestHash.of(request);
+    if (!finalizing) this.lastRequestHash = ModelRequestHash.of(request);
+    const snapshot = this.snapshotOf(messages, tools);
+    this.lastContext = snapshot;
+    const startedAtMs = Date.now();
+    const started = performance.now();
+    let firstChunkMs: number | undefined;
+    let attempts = 1;
+    let result: ModelOutput | undefined;
     const stream = model.stream;
-    if (this.deps.live !== undefined && stream !== undefined) {
-      return stream.call(model, request, {
+    try {
+      if ((this.deps.live !== undefined || finalizing) && stream !== undefined) {
+        result = await stream.call(model, request, {
         // V2.1：文本增量转发给 live sink（--stream-text 时打到 stdout）；无消费方即丢弃，行为不变。
-        onText: (text) => this.deps.live!.onTextDelta?.(text, this.deps.sessionId),
-        onToolInput: (delta) => this.deps.live!.onToolInput({ ...delta, sessionId: this.deps.sessionId }),
-      });
+        onText: (text) => {
+          if (text !== '' && firstChunkMs === undefined) firstChunkMs = performance.now() - started;
+          if (!finalizing) this.deps.live?.onTextDelta?.(text, this.deps.sessionId);
+        },
+        onToolInput: (delta) => { if (!finalizing) this.deps.live?.onToolInput({ ...delta, sessionId: this.deps.sessionId }); },
+        onReset: (attempt) => {
+          attempts = attempt;
+          if (!finalizing) this.deps.live?.onStreamReset?.(this.deps.sessionId, attempt);
+        },
+        });
+      } else result = await model.generate(request);
+      this.tokenBudget.record(request, result);
+      if (result.usage !== undefined) this.measuredTokens += result.usage.totalTokens;
+      return result;
+    } catch (error) {
+      if (error instanceof ModelCallError) attempts = error.attempts ?? attempts;
+      throw error;
+    } finally {
+      this.deps.recorder.usage(result?.usage, model.name, snapshot,
+        finalizing ? undefined : this.lastRequestHash, {
+          startedAtMs, durationMs: performance.now() - started, contextMs: this.contextMs,
+          ...(firstChunkMs !== undefined ? { firstChunkMs } : {}),
+          attempts: result?.attempts ?? attempts, outcome: result === undefined ? 'error' : 'success',
+        });
     }
-    return model.generate(request);
   }
 
   /**

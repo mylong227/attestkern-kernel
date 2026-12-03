@@ -5,6 +5,28 @@ import type { LongTaskAggregate } from "./longTaskAggregate.ts";
  * 统计口径（**复用** `AbMetrics`：本类只做任务级聚合，不重写 pass@k / pass^k / tokensPerSolved 公式）。
  */
 export class LongTaskMetrics {
+  public static budgetSummary(tasks: readonly {
+    readonly maxTokens: number; readonly runs: readonly AbRun[];
+  }[]): {
+    readonly measuredRuns: number; readonly unmeasuredRuns: number;
+    readonly completedWithinBudget: number; readonly completedOverBudget: number;
+    readonly withinBudgetRate: number | null; readonly maxOvershootTokens: number;
+    readonly p50WallMs: number | null; readonly p95WallMs: number | null;
+  } {
+    const runs = tasks.flatMap((task) => task.runs.map((run) => ({ ...run, limit: task.maxTokens })));
+    const measured = runs.filter((run) => run.limit > 0 && Number.isFinite(run.tokens) && run.tokens > 0);
+    const within = measured.filter((run) => run.ok && run.tokens <= run.limit).length;
+    const times = runs.map((run) => run.wallMs).filter((ms) => Number.isFinite(ms) && ms >= 0).sort((a, b) => a - b);
+    return {
+      measuredRuns: measured.length, unmeasuredRuns: runs.length - measured.length,
+      completedWithinBudget: within,
+      completedOverBudget: measured.filter((run) => run.ok && run.tokens > run.limit).length,
+      withinBudgetRate: measured.length > 0 ? within / measured.length : null,
+      maxOvershootTokens: Math.max(0, ...measured.map((run) => run.tokens - run.limit)),
+      p50WallMs: times[Math.max(0, Math.ceil(times.length * 0.5) - 1)] ?? null,
+      p95WallMs: times[Math.max(0, Math.ceil(times.length * 0.95) - 1)] ?? null,
+    };
+  }
   /**
    * 汇总一组 run（直接委托 AbMetrics）。
    * @param runs 运行结果。

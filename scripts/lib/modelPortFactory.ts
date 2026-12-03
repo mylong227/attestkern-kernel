@@ -3,7 +3,7 @@
  *
  * 为什么单独成类：`eval:inject`（检索质量回填）与 `route:compare`（多模型路由质量对照）
  * 都要「按 provider 名解析端点/模型/凭据环境变量，再构造真实 ModelPort」，这是同一份
- * 逻辑；第二份手写必然漂移（AGENTS.md §5）。本类只依赖公开 dist 产物（`Shape` 与两个
+ * 逻辑；第二份手写必然漂移（AGENTS.md §5）。本类只依赖仓内 dist 产物（`Shape` 与
  * 模型适配器），不新增内核导出面。
  *
  * 诚实边界：本文件**不内置任何密钥**，也不读取宿主凭据文件——`apiKeyEnv` 只按名字取
@@ -50,13 +50,13 @@ export class ModelPortFactory {
   /**
    * 读取并校验 provider 配置（声明式形状，fail-closed）。
    * @param {string} [configPath] 配置文件路径（缺省 `scripts/eval/models.json`）。
-   * @returns {Promise<Record<string, {adapter: 'openai'|'anthropic', baseUrl: string, model: string, apiKeyEnv: string, requiresApiKey?: boolean}>>} provider 表。
+   * @returns {Promise<Record<string, {adapter: 'openai'|'anthropic'|'responses', baseUrl: string, model: string, apiKeyEnv: string, requiresApiKey?: boolean}>>} provider 表。
    * @throws {ModelSpecError} 文件不可读 / JSON 非法 / 形状不合法时抛 MODEL_CONFIG_INVALID。
    */
   static async loadProviders(configPath = DEFAULT_MODEL_CONFIG) {
     const { Shape } = await import(distUrl('kernel/util/shapeGuard.js'));
     const providerShape = Shape.objectOf({
-      adapter: Shape.literal('openai', 'anthropic'),
+      adapter: Shape.literal('openai', 'anthropic', 'responses'),
       baseUrl: Shape.isString,
       model: Shape.isString,
       apiKeyEnv: Shape.isString,
@@ -141,6 +141,10 @@ export class ModelPortFactory {
     if (spec.kind !== 'real') {
       throw new ModelSpecError('MODEL_SPEC_NOT_REAL', 'createPort 只接受真实模型规格');
     }
+    if (spec.adapter === 'responses') {
+      const { ResponsesModel } = await import(distUrl('kernel/adapters/model/responsesModel.js'));
+      return new ResponsesModel({ baseUrl: spec.baseUrl, apiKey: spec.apiKey, model: spec.model });
+    }
     if (spec.adapter === 'openai') {
       const { OpenAiCompatibleModel } = await import(
         distUrl('kernel/adapters/model/openAiCompatibleModel.js')
@@ -161,7 +165,7 @@ export class ModelPortFactory {
     }
     throw new ModelSpecError(
       'MODEL_ADAPTER_UNSUPPORTED',
-      `不支持的 adapter「${spec.adapter}」（允许 openai / anthropic）`,
+      `不支持的 adapter「${spec.adapter}」（允许 openai / anthropic / responses）`,
     );
   }
 

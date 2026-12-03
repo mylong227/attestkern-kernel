@@ -245,10 +245,10 @@ export class CrossRepoCheck {
     if (probe.error !== undefined) {
       return 'unavailable';
     }
-    // 测试进程的临时目录必须落在**仓内**（rust/target/tmp）：仓内生成的测试 exe 在
-    // 工作区安全策略下不可向仓外写文件（实测 code 5），落系统 %TEMP% 必红；
-    // 对无此策略的环境（CI/Linux）只是换个目录，无行为差异。
-    const cargoTmp = join(rustRepo, 'target', 'tmp');
+    // 部分 Windows 工作区执行策略只允许仓内临时目录，缺省保留该兼容路径。
+    // 无此限制的宿主可用 CARGO_TARGET_TMPDIR 显式指定外置缓存；
+    // 测试命令与断言保持一致，只改变临时文件落点。
+    const cargoTmp = resolve(process.env['CARGO_TARGET_TMPDIR'] ?? join(rustRepo, 'target', 'tmp'));
     mkdirSync(cargoTmp, { recursive: true });
     const run = spawnSync('cargo', ['test', '-p', 'omni-core', '--quiet'], {
       cwd: rustRepo,

@@ -5,6 +5,7 @@ ModelRequest,
 StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { DelayFn } from "./retryingModel/delayFn.ts";
 import type { RetryPolicy } from "./retryingModel/retryPolicy.ts";
 export type { DelayFn } from "./retryingModel/delayFn.ts";
@@ -56,13 +57,11 @@ export class RetryingModel implements ModelPort {
     this.name = inner.name;
     if (inner.stream !== undefined) {
       const innerStream = inner.stream.bind(inner);
-      // 流式重试语义（2026-10-03 审计 D4 权衡后**保留重试**）：首次尝试已向 live sink
-      // 投递过增量（onText/onToolInput）再失败时，重试会让终端出现「前缀 + 全文」的重复
-      // 显示——但这是 **--stream-text 观感缺陷**；核心循环只消费最终完整输出（stepRunner
-      // 在 await 之后才记录 assistant 事件），改 fail-fast 会把「可恢复的瞬态断流」升级成
-      // 整回合硬失败，能力上是净倒退。故重试语义不变，观感代价如实登记于此。
       this.stream = (request, callbacks) =>
-        this.run(() => innerStream(request, callbacks), request.signal);
+        this.run((attempt, signal) => {
+          if (attempt > 1) callbacks.onReset?.(attempt);
+          return innerStream(signal === undefined ? request : { ...request, signal }, callbacks);
+        }, request.signal);
     }
   }
 
@@ -71,7 +70,7 @@ export class RetryingModel implements ModelPort {
    * @returns 首次成功的输出；不可重试错误或达到最大尝试次数后上抛最后一个错误。
    */
   public generate(request: ModelRequest): Promise<ModelOutput> {
-    return this.run(() => this.inner.generate(request), request.signal);
+    return this.run((_attempt, signal) => this.inner.generate(signal === undefined ? request : { ...request, signal }), request.signal);
   }
 
   /** 执行 + 重试主循环。
@@ -80,21 +79,35 @@ export class RetryingModel implements ModelPort {
    *   旧实现退避等待不可取消，用户按「停止」后仍要睡满 Retry-After/指数退避窗口）。
    * @returns 首次成功的结果；不可重试或次数耗尽时抛出最后捕获的错误。
    */
-  private async run(fn: () => Promise<ModelOutput>, signal?: AbortSignal): Promise<ModelOutput> {
+  private async run(fn: (attempt: number, signal?: AbortSignal) => Promise<ModelOutput>, callerSignal?: AbortSignal): Promise<ModelOutput> {
+    const deadline = this.policy.maxElapsedMs;
+    const signal = deadline !== undefined && Number.isSafeInteger(deadline) && deadline > 0
+      ? AbortSignal.any([...(callerSignal === undefined ? [] : [callerSignal]), AbortSignal.timeout(deadline)]) : callerSignal;
     let attempt = 0;
     let lastError: unknown = new Error('unreachable');
     while (true) {
       attempt += 1;
       RetryingModel.assertNotAborted(signal);
       try {
-        return await fn();
+        const output = await fn(attempt, signal);
+        return { ...output, attempts: Math.max(attempt, output.attempts ?? 1) };
       } catch (err) {
+        signal?.throwIfAborted();
         lastError = err;
         if (attempt >= this.policy.maxAttempts || !RetryingModel.isRetryable(err)) {
           break;
         }
         await this.waitBackoff(err, attempt, signal);
       }
+    }
+    if (lastError instanceof ModelCallError && lastError.attemptsExhausted) throw lastError;
+    if (RetryingModel.isRetryable(lastError)) {
+      const modelError = lastError instanceof ModelCallError ? lastError : undefined;
+      throw new ModelCallError(ErrorMessage.of(lastError), {
+        ...(modelError?.status !== undefined ? { status: modelError.status } : {}),
+        retryable: true, attemptsExhausted: true, attempts: attempt,
+        retryAfterMs: modelError?.retryAfterMs, responseBody: modelError?.responseBody,
+      });
     }
     throw lastError;
   }
@@ -174,8 +187,9 @@ export class RetryingModel implements ModelPort {
    */
   public static isRetryable(err: unknown): boolean {
     if (err instanceof ModelCallError) {
-      return err.retryable;
+      return err.retryable && !err.attemptsExhausted;
     }
+    if (err instanceof Error && (err.name === 'AbortError' || err.name === 'TimeoutError')) return false;
     const e = err as {
       readonly status?: number;
       readonly retryable?: boolean;

@@ -48,6 +48,10 @@ export class CompositeLiveView implements ToolInputSink {
     for (const sink of this.sinks) sink.onToolInput(delta);
   }
 
+  public onStreamReset(sessionId: string, attempt: number): void {
+    for (const sink of this.sinks) sink.onStreamReset?.(sessionId, attempt);
+  }
+
   /**
    * 文本增量转发（V2.1）：仅转发给声明了该能力的子 sink。
    * @param text 模型文本增量

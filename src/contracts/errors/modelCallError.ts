@@ -11,6 +11,8 @@ export class ModelCallError extends OmniError {
   public readonly status?: number | undefined;
   /** 是否可重试（429/408/5xx 通常可重试，4xx 客户端错误通常不可）。 */
   public readonly retryable: boolean;
+  public readonly attemptsExhausted: boolean;
+  public readonly attempts?: number | undefined;
   /** 服务端建议的等待毫秒数（Retry-After 头解析结果）。 */
   public readonly retryAfterMs?: number | undefined;
   /**
@@ -28,6 +30,8 @@ export class ModelCallError extends OmniError {
     opts: {
       readonly status?: number;
       readonly retryable: boolean;
+      readonly attemptsExhausted?: boolean;
+      readonly attempts?: number | undefined;
       readonly retryAfterMs?: number | undefined;
       readonly responseBody?: string | undefined;
     },
@@ -35,6 +39,8 @@ export class ModelCallError extends OmniError {
     super(ErrorCode.MODEL_CALL_ERROR, message);
     this.status = opts.status;
     this.retryable = opts.retryable;
+    this.attemptsExhausted = opts.attemptsExhausted ?? false;
+    this.attempts = opts.attempts;
     this.retryAfterMs = opts.retryAfterMs;
     this.responseBody = opts.responseBody;
   }

@@ -133,6 +133,7 @@ class LongTaskRunCli {
     const { LongTaskAgentRunner } = await importDist('kernel/eval/longTaskAgentRunner.js');
     const fragments = (await importDist('kernel/config/defaultPromptFragments.js')).DefaultPromptFragments.environmentFragment();
     const { BudgetPolicy } = await import('../eval/lib/budgetPolicy.ts');
+    const { LongTaskMetrics } = await importDist('kernel/eval/longTaskCatalog/longTaskMetrics.js');
     let specs;
     try {
       specs = LongTaskCatalog.filter(LongTaskCatalog.load(args.tasksDir), args.only);
@@ -217,6 +218,9 @@ class LongTaskRunCli {
           platform: process.platform,
         },
         aggregate: report.aggregate,
+        budget: LongTaskMetrics.budgetSummary(report.tasks.map((task) => ({
+          maxTokens: args.budget ?? specById.get(task.id)?.maxTokens ?? 0, runs: task.runs,
+        }))),
         tiers: report.tiers,
         breakdown: report.breakdown,
         ...(budgetSuggestions !== undefined ? { budgetSuggestions } : {}),
@@ -236,7 +240,8 @@ class LongTaskRunCli {
               ? run.transcript.slice(run.transcript.lastIndexOf('\n\n[verify ') + 2)
               : undefined,
             missingFiles: run.missingFiles,
-            completedOverBudget: run.ok && run.exitCode !== 0,
+            completedOverBudget: run.ok && run.tokens > (args.budget ?? specById.get(task.id)?.maxTokens ?? Infinity),
+            terminationReason: run.timedOut ? 'timeout' : run.exitCode === 0 ? 'completed' : 'agent-stopped',
           })),
         })),
       };

@@ -35,9 +35,9 @@ export const DEFAULT_SOFT_RATIO = 0.8;
  * 不会无限放大；若要在首调前就严格禁支，请把 `limitUsd` 设为正数且接受一次调用的上界。
  */
 export class CostBudget implements CostBudgetPort {
-  private pendingCall: Promise<void> = Promise.resolve();
+  private reservedUsd: number = 0;
 
-  /** Serializes hard-budget requests through settlement of the preceding usage. */
+  /** Reserve each in-flight request before execution; settle or release on every exit. */
   public async runMetered<T>(
     model: string,
     estimatedPromptTokens: number,
@@ -45,20 +45,22 @@ export class CostBudget implements CostBudgetPort {
     execute: () => Promise<T>,
   ): Promise<T> {
     if (!this.blocking) return await execute();
-    const current = this.pendingCall.then(async () => {
-      this.ensureWithin(model);
-      this.assertEstimatedCost(model, estimatedPromptTokens, maxOutputTokens);
+    this.ensureWithin(model);
+    const reservation = this.assertEstimatedCost(model, estimatedPromptTokens, maxOutputTokens);
+    this.reservedUsd += reservation;
+    try {
       return await execute();
-    });
-    this.pendingCall = current.then(() => undefined, () => undefined);
-    return await current;
+    } finally {
+      this.reservedUsd = Math.max(0, this.reservedUsd - reservation);
+    }
   }
 
   private assertEstimatedCost(
     model: string, promptTokens: number, maxOutputTokens: number | undefined,
-  ): void {
-    if (maxOutputTokens === undefined || !Number.isSafeInteger(maxOutputTokens) || maxOutputTokens <= 0) {
-      throw new BudgetExceededError('硬预算请求需要明确的正整数输出上限', {
+  ): number {
+    if (!Number.isFinite(promptTokens) || promptTokens < 0 ||
+        maxOutputTokens === undefined || !Number.isSafeInteger(maxOutputTokens) || maxOutputTokens <= 0) {
+      throw new BudgetExceededError('硬预算请求需要有限输入估算与明确的正整数输出上限', {
         limitUsd: this.limitUsd, spentUsd: this.spentValue, model,
       });
     }
@@ -67,11 +69,12 @@ export class CostBudget implements CostBudgetPort {
       price.cacheWriteInputPer1M ?? 0);
     const estimatedUsd = (promptTokens * highestInputPrice +
       maxOutputTokens * price.outputPer1M) / 1_000_000;
-    if (estimatedUsd > this.remainingUsd) {
+    if (estimatedUsd > this.remainingUsd - this.reservedUsd) {
       throw new BudgetExceededError('本次请求的预算估算超过剩余额度', {
         limitUsd: this.limitUsd, spentUsd: this.spentValue, model,
       });
     }
+    return estimatedUsd;
   }
 
   /** 累计输入 token 数。 */

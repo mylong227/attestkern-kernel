@@ -227,12 +227,14 @@ export class EventFactory implements EventFactoryPort {
    */
   public model(
     sessionId: string,
-    usage: ModelUsage,
+    usage: ModelUsage | undefined,
     modelName?: string,
     context?: ModelContextSnapshot,
     requestHash?: string,
+    timing?: import('../../contracts/ports/model/modelCallTiming.ts').ModelCallTiming,
   ): SessionEvent {
     const payload: Record<string, unknown> = { usage, model: modelName };
+    if (timing !== undefined) payload['timing'] = timing;
     if (context !== undefined) {
       payload['context'] = context;
     }

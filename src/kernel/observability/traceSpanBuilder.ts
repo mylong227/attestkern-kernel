@@ -197,6 +197,9 @@ export class TraceSpanBuilder {
     const prompt = TraceSpanBuilder.numberOf(usage['promptTokens']);
     const completion = TraceSpanBuilder.numberOf(usage['completionTokens']);
     const total = TraceSpanBuilder.numberOf(usage['totalTokens']);
+    const timing = TraceSpanBuilder.recordOf(payload['timing']);
+    const started = TraceSpanBuilder.numberOf(timing['startedAtMs']);
+    const duration = TraceSpanBuilder.numberOf(timing['durationMs']);
     if (this.stats !== null) {
       this.stats.modelCalls += 1;
       this.stats.tokens += total;
@@ -205,16 +208,23 @@ export class TraceSpanBuilder {
       traceId: this.traceId,
       spanId: this.spanIdFactory(),
       name: `model.${model}`,
-      startTimeUnixNano: TraceSpanBuilder.nano(ts),
-      endTimeUnixNano: TraceSpanBuilder.nano(ts),
+      startTimeUnixNano: TraceSpanBuilder.nano(started > 0 ? started : ts),
+      endTimeUnixNano: TraceSpanBuilder.nano(started > 0 ? started + duration : ts),
       attributes: [
         // semconv 标准键（G23，并行发）：操作名 + 请求/响应模型 + 用量。
         // `input_tokens` 发的是**含缓存读**的输入总量（`cache_read` 是它的子集，绝不与它相加）。
         TraceSpanBuilder.text(GEN_AI_KEYS.operationName, GEN_AI_OPERATIONS.chat),
+        ...(typeof timing['outcome'] === 'string' ? [TraceSpanBuilder.text('model.outcome', timing['outcome'])] : []),
+        TraceSpanBuilder.text('model.usage_reported', String(payload['usage'] !== undefined)),
+        ...['durationMs', 'contextMs', 'firstChunkMs', 'attempts'].filter((key) => typeof timing[key] === 'number')
+          .map((key) => key === 'attempts' ? TraceSpanBuilder.number(`model.${key}`, TraceSpanBuilder.numberOf(timing[key])) :
+            { key: `model.${key}`, value: { doubleValue: TraceSpanBuilder.numberOf(timing[key]) } }),
         TraceSpanBuilder.text(GEN_AI_KEYS.requestModel, model),
         TraceSpanBuilder.text(GEN_AI_KEYS.responseModel, model),
         TraceSpanBuilder.number(GEN_AI_KEYS.usageInputTokens, prompt),
         TraceSpanBuilder.number(GEN_AI_KEYS.usageOutputTokens, completion),
+        ...(typeof usage['cachedPromptTokens'] === 'number' ? [TraceSpanBuilder.number('model.cachedPromptTokens',
+          Math.min(prompt, Math.max(0, TraceSpanBuilder.numberOf(usage['cachedPromptTokens']))))] : []),
         // 过渡键（保留，不改名）：
         TraceSpanBuilder.text(LEGACY_KEYS.modelName, model),
         TraceSpanBuilder.number(LEGACY_KEYS.tokensPrompt, prompt),

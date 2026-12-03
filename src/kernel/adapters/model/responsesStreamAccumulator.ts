@@ -55,7 +55,7 @@ export class ResponsesStreamAccumulator {
           ? (json['type'] as string)
           : event.event;
     if (kind === 'error' || kind === 'response.failed') {
-      const err = json['error'];
+      const err = json['error'] ?? ResponsesStreamAccumulator.recordOf(json['response'])?.['error'];
       const info =
         typeof err === 'object' && err !== null
           ? (err as { code?: string; type?: string; message?: string })

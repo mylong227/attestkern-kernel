@@ -112,12 +112,13 @@ export class SessionRecorder {
    * @returns 落盘并广播后的 model 事件。
    */
   public usage(
-    usage: ModelUsage,
+    usage: ModelUsage | undefined,
     modelName?: string,
     context?: ModelContextSnapshot,
     requestHash?: string,
+    timing?: import('../../contracts/ports/model/modelCallTiming.ts').ModelCallTiming,
   ): SessionEvent {
-    return this.record(eventFactory.model(this.sid, usage, modelName, context, requestHash));
+    return this.record(eventFactory.model(this.sid, usage, modelName, context, requestHash, timing));
   }
 
   /**

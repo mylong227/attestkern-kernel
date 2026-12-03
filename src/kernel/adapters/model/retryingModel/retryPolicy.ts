@@ -4,6 +4,8 @@
  * 重试策略（#M6，）。
  */
 export interface RetryPolicy {
+  /** Optional deadline for all attempts and backoff together; unset preserves the caller deadline. */
+  readonly maxElapsedMs?: number;
   /** 最大尝试次数（含首次），默认 3。 */
   readonly maxAttempts: number;
   /** 基础退避毫秒，默认 500。第 n 次尝试前等待 ≈ base·2^(n-1)。 */

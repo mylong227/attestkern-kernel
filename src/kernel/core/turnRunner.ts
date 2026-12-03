@@ -1,4 +1,5 @@
 import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
+import { TokenBudgetExceededError } from './turn/tokenBudgetExceededError.ts';
 import type { ContextCacheReadout } from '../../contracts/ports/composition/contextCacheReadout.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
@@ -152,6 +153,7 @@ export class TurnRunner {
     this.maxSteps = options.policy.maxSteps;
     this.tokenBudget = options.policy.tokenBudget;
     this.softTokenBudget = options.policy.softTokenBudget;
+    this.stepRunner.configureBudget?.(this.tokenBudget, this.softTokenBudget);
     this.turnCostEnvelope = options.policy.turnCostEnvelope;
     this.loopGuard = options.policy.loopGuard;
     this.turnDiff = services.turnDiff;
@@ -312,7 +314,7 @@ export class TurnRunner {
     const outcome = await this.closeTurn({
       sessionId: context.sessionId,
       steps,
-      usageTokens,
+      usageTokens: Math.max(usageTokens, this.stepRunner.measuredTokensOfTurn ?? 0),
       aborted,
       // 未自然收敛（预算/失控/空转/步数上限任一）都要如实上报"没做完"。
       truncated: !converged,
@@ -339,7 +341,7 @@ export class TurnRunner {
     try {
       return { outcome: await this.stepRunner.run(context), budgetExceeded: false };
     } catch (err) {
-      if (err instanceof BudgetExceededError) {
+      if (err instanceof BudgetExceededError || err instanceof TokenBudgetExceededError) {
         log.warn('turn.budget_exceeded', { steps, usageTokens });
         this.recorder.system(HarnessTexts.runtime('budgetExceededNotice'));
         return { outcome: 'empty', budgetExceeded: true };
@@ -349,9 +351,10 @@ export class TurnRunner {
       if (
         this.stepRetries < TurnRunner.MAX_STEP_RETRIES &&
         err instanceof ModelCallError &&
-        err.retryable
+        err.retryable && !err.attemptsExhausted
       ) {
         this.stepRetries += 1;
+        this.stepRunner.resetStream?.(this.stepRetries + 1);
         log.warn('turn.step_retry', {
           steps,
           attempt: this.stepRetries,

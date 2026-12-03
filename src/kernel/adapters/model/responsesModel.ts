@@ -87,7 +87,6 @@ export class ResponsesModel implements ModelPort {
         throw await ModelHttpErrors.from(response, `模型请求失败`, request);
       }
       const payload = await ModelResponseShape.read(response, 'Responses');
-      ModelResponseShape.requireArrayField(payload.body, 'output', 'Responses', payload.text);
       return this.parseOutput(payload.body as ResponsesResponse);
     } catch (error) {
       throw this.guard.wrap(error, guard, `Responses 模型请求`);
@@ -315,8 +314,8 @@ export class ResponsesModel implements ModelPort {
    * @returns 统一模型输出；副作用：以 body.id 更新 lastResponseId 供下轮续接。
    */
   private parseOutput(body: ResponsesResponse): ModelOutput {
+    const items = ModelResponseShape.requireArrayField(body, 'output', 'Responses', JSON.stringify(body)) as readonly ResponsesOutputItem[];
     this.lastResponseId = body.id;
-    const items = body.output ?? [];
     const output: {
       reasoning?: string;
       text?: string;

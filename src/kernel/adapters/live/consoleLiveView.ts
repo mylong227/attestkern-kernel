@@ -44,10 +44,10 @@ export class ConsoleLiveView implements ToolInputSink {
     // 仅 TTY 实时刷新；非 TTY（管道／重定向／CI）静默，避免把控制码刷进 stdout 或日志。
     const tty = (this.out as { isTTY?: unknown }).isTTY === true;
     if (!tty) return;
-    const key = delta.id ?? delta.name ?? 'default';
+    const key = JSON.stringify([delta.sessionId ?? '', delta.id ?? delta.name ?? 'default']);
     const prev = this.states.get(key) ?? { name: delta.name ?? 'tool', acc: '' };
     prev.name = delta.name ?? prev.name;
-    prev.acc += delta.partialJson;
+    prev.acc = delta.partialJson;
     this.states.set(key, prev);
     while (this.states.size > ConsoleLiveView.MAX_STATES) {
       const oldest = this.states.keys().next();
@@ -65,6 +65,11 @@ export class ConsoleLiveView implements ToolInputSink {
    */
   public onTextDelta(text: string): void {
     this.textOut?.write(text);
+  }
+
+  public onStreamReset(sessionId: string, attempt: number): void {
+    for (const key of this.states.keys()) if ((JSON.parse(key) as string[])[0] === sessionId) this.states.delete(key);
+    if (this.textOut !== undefined) this.out.write(`\n[模型重试 ${attempt}：前一次流式输出作废]\n`);
   }
 
   /** 按终端宽度截断（近似：CJK 计 2 宽）。 */

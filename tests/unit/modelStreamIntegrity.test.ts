@@ -162,6 +162,56 @@ test('Responses：无法解析的 data 帧必须抛结构化 ModelCallError（�
   );
 });
 
+test('Responses：终态流负载缺失或畸形 output 必须结构化失败', async () => {
+  for (const type of ['response.completed', 'response.incomplete']) {
+    for (const response of [{ id: 'invalid' }, { id: 'invalid', output: [] }, { output: [null] }, { output: 'invalid' }, null]) {
+      await withFetch(
+        async () => sseResponse([`data: ${JSON.stringify({ type, response })}`]),
+        async () => {
+          const model = responsesModel();
+          await assert.rejects(
+            model.stream(request([{ role: 'user', content: 'hi' }]), { onText: () => {} }),
+            (error: unknown) => error instanceof ModelCallError && error.retryable === false,
+          );
+          assert.equal(model.responseId(), undefined);
+        },
+      );
+    }
+  }
+});
+
+test('Responses：response.failed 保留嵌套错误消息及可重试分类', async () => {
+  await withFetch(
+    async () => sseResponse([`data: ${JSON.stringify({
+      type: 'response.failed',
+      response: { id: 'resp_failed', status: 'failed', error: { code: 'rate_limit_exceeded', message: 'upstream rate limited' } },
+    })}`]),
+    async () => {
+      await assert.rejects(
+        responsesModel().stream(request([{ role: 'user', content: 'hi' }]), { onText: () => {} }),
+        (error: unknown) => error instanceof ModelCallError && error.status === 429 && error.retryable === true && /upstream rate limited/u.test(error.message),
+      );
+    },
+  );
+});
+
+test('Responses：合法 incomplete 终态保留文本与输出截断原因', async () => {
+  const response = {
+    id: 'resp_truncated', status: 'incomplete', incomplete_details: { reason: 'max_output_tokens' },
+    output: [{ type: 'message', content: [{ type: 'output_text', text: 'partial answer' }] }],
+  };
+  await withFetch(
+    async () => sseResponse([`data: ${JSON.stringify({ type: 'response.incomplete', response })}`]),
+    async () => {
+      const model = responsesModel();
+      const output = await model.stream(request([{ role: 'user', content: 'hi' }]), { onText: () => {} });
+      assert.equal(output.text, 'partial answer');
+      assert.equal(output.finishReason, 'length');
+      assert.equal(model.responseId(), response.id);
+    },
+  );
+});
+
 test('Responses：response.output_item.added + function_call_arguments.delta 推送 onToolInput', async () => {
   const completed = {
     id: 'resp_2',

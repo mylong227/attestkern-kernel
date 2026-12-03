@@ -10,6 +10,8 @@ import type { ToolInputDelta } from '../model/model.ts';
  * 这样模型"边想边写参数"的过程能被实时渲染，又不污染"模型所见即所记"的事实源。
  */
 export interface ToolInputSink {
+  /** Retract provisional output for this session when a model attempt restarts. */
+  onStreamReset?(sessionId: string, attempt: number): void;
   readonly name: string;
   /** 模型边生成工具参数边回调（partialJson 为已累积片段，可能不完整，由消费方自行拼接）。 */
   onToolInput(delta: ToolInputDelta): void;

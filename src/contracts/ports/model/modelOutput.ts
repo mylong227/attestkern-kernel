@@ -3,6 +3,8 @@ import type { ModelUsage } from './modelUsage.ts';
 
 /** 模型输出：推理 / 文本 / 工具调用。 */
 export interface ModelOutput {
+  /** Physical attempts used by a retry decorator, including the successful call. */
+  readonly attempts?: number;
   readonly reasoning?: string | undefined;
   /**
    * 思考块签名（Anthropic `signature_delta`）：续接 thinking 块必须原样回传。
