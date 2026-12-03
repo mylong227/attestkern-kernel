@@ -8,6 +8,15 @@ import type { LongTaskSpec } from "../longTaskCatalog/longTaskSpec.ts";
 import { LongTaskVerify } from "./longTaskVerify.ts";
 
 export class LongTaskSelfCheck {
+  /** Copy either reference-solution layout into the prepared task workspace. */
+  public static applySolution(tasksDir: string, id: string, workspaceRoot: string): void {
+    const directory = join(tasksDir, 'solutions', id);
+    const multiFile = existsSync(directory) && statSync(directory).isDirectory();
+    cpSync(multiFile ? directory : join(tasksDir, 'solutions', `${id}.js`),
+      multiFile ? workspaceRoot : join(workspaceRoot, 'src', 'index.js'), { recursive: true });
+    cpSync(join(tasksDir, 'solutions', `${id}.README.md`), join(workspaceRoot, 'README.md'));
+  }
+
   /**
    * 跑全部任务的自检。
    * @param deps 任务、任务目录与临时父目录。
@@ -59,12 +68,7 @@ export class LongTaskSelfCheck {
         // 自检只验证参考解/验收器，不需要 git；受限环境（禁用 spawn）下也能跑。
         initGit: false,
       });
-      if (hasDirSolution) {
-        cpSync(solutionDir, sandbox.dir, { recursive: true });
-      } else {
-        cpSync(solutionFile, join(sandbox.dir, 'src', 'index.js'));
-      }
-      cpSync(readme, join(sandbox.dir, 'README.md'));
+      LongTaskSelfCheck.applySolution(tasksDir, spec.id, sandbox.dir);
       cpSync(join(tasksDir, 'verifiers', `${spec.id}.mjs`), join(sandbox.dir, 'verify.mjs'));
       const verify = await LongTaskVerify.run(spec, sandbox.dir);
       if (!verify.ok) {

@@ -31,6 +31,10 @@ on:
         description: '每任务运行次数'
         required: false
         default: '1'
+      cost_profile:
+        description: '单模型可选 JSON：limitUsd/inputPer1M/outputPer1M/maxOutputTokens；保守预占，不是账单'
+        required: false
+        default: ''
   schedule:
     - cron: '0 3 * * 1'
 
@@ -75,6 +79,9 @@ jobs:
           MODEL_BENCH_API_KEY: ${{ secrets[inputs.api_key_secret || 'MODEL_BENCH_API_KEY'] || secrets.DEEPSEEK_API_KEY }}
           MODEL: ${{ inputs.model }}
           BASE_URL: ${{ inputs.base_url }}
+          MODEL_BENCH_COST_PROFILE: ${{ inputs.cost_profile }}
+          MODEL_BENCH_LEDGER: ${{ runner.temp }}/model-bench-cost.json
+          NODE_OPTIONS: ${{ inputs.cost_profile && '--import=./scripts/eval/lib/modelBenchCostGuard.ts' || '' }}
         run: |
           node --input-type=module <<'NODE'
           import { ModelPortFactory } from './scripts/lib/modelPortFactory.ts';
@@ -97,6 +104,9 @@ jobs:
           MODELS: ${{ inputs.models }}
           BASE_URL: ${{ inputs.base_url }}
           K: ${{ inputs.k }}
+          MODEL_BENCH_COST_PROFILE: ${{ inputs.cost_profile }}
+          MODEL_BENCH_LEDGER: ${{ runner.temp }}/model-bench-cost.json
+          NODE_OPTIONS: ${{ inputs.cost_profile && '--import=./scripts/eval/lib/modelBenchCostGuard.ts' || '' }}
         run: |
           if [ -n "$MODELS" ]; then
             # R6 多模型对照：逐模型各出一份 receipt，再合并成对照报告。
@@ -122,5 +132,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: longtask-model-baseline
-          path: bench/longtask-model-baseline.json
+          path: |
+            bench/longtask-model-baseline.json
+            ${{ runner.temp }}/model-bench-cost.json
           if-no-files-found: error

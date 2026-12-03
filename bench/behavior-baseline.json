@@ -2,7 +2,7 @@
   "schema": "omni-behavior-baseline/v1",
   "fixtures": {
     "count": 40,
-    "digest": "58d87a6389c5b2e8c0313bf90ad825cad95935319768158e452891789a473626"
+    "digest": "1dfbf6108b746defd0f462c43b471c12b9e5314a1493c07064339e35c6ad4722"
   },
   "selfCheck": {
     "ok": true,

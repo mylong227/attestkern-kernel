@@ -1,9 +1,9 @@
-import { cpSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LongTaskAgentRunner } from '../../src/kernel/eval/longTaskAgentRunner.ts';
 import { LongTaskCatalog } from '../../src/kernel/eval/longTaskCatalog/longTaskCatalog.ts';
+import { LongTaskSelfCheck } from '../../src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts';
 import type { LongTaskRun } from '../../src/kernel/eval/longTaskCatalog/longTaskRun.ts';
 import type { LongTaskSpec } from '../../src/kernel/eval/longTaskCatalog/longTaskSpec.ts';
 import { LongTaskContainerVerifier } from './lib/LongTaskContainerVerifier.ts';
@@ -34,18 +34,13 @@ export class LongTasksContainerCheck {
       specs: [spec], tasksDir, rootDir: tmpdir(), k: 1,
       verify: LongTaskContainerVerifier.run,
       agent: async (input) => {
-        LongTasksContainerCheck.applySolution(tasksDir, spec.id, input.workspaceRoot);
+        LongTaskSelfCheck.applySolution(tasksDir, spec.id, input.workspaceRoot);
         return { exitCode: 0, timedOut: false, tokens: 0, wallMs: 0, transcript: '' };
       },
     });
     const result = report.tasks[0]!.runs[0]!;
     LongTasksContainerCheck.reportResult(spec.id, result);
     return result.ok ? 0 : 1;
-  }
-
-  private static applySolution(tasksDir: string, id: string, workspaceRoot: string): void {
-    cpSync(join(tasksDir, 'solutions', id + '.js'), join(workspaceRoot, 'src', 'index.js'));
-    cpSync(join(tasksDir, 'solutions', id + '.README.md'), join(workspaceRoot, 'README.md'));
   }
 
   private static reportResult(id: string, result: LongTaskRun): void {

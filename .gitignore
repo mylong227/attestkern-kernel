@@ -7,6 +7,7 @@ native/*.node
 # data/req.log / data/app.log，长任务自检在干净环境必红（本地有文件才假绿）。
 !scripts/eval/long-tasks/fixtures/log-filter-stats/data/req.log
 !scripts/eval/long-tasks/fixtures/log-split/data/app.log
+!scripts/eval/long-tasks/fixtures/rollback-journal/data/journal.log
 .tmp/
 coverage/
 *.tgz
