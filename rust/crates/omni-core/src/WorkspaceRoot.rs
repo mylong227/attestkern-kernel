@@ -23,10 +23,7 @@ pub(crate) struct WorkspaceRoot {
 /// 逐组件符号链接拒绝（P0-2，审查修复）：TS WorkspaceGuard 对整条路径做 realpath
 /// 展开并拒逃逸；cap-std 的 metadata/open 默认跟随链接——逐前缀 lstat 拒 symlink
 /// （junction 同判），否则工作区内指向根外的链接即可读写越界。
-fn reject_symlink_components(
-    directory: &Dir,
-    relative: &Path,
-) -> Result<(), ToolError> {
+fn reject_symlink_components(directory: &Dir, relative: &Path) -> Result<(), ToolError> {
     let mut prefix = PathBuf::new();
     for component in relative.components() {
         prefix.push(component.as_os_str());
@@ -63,7 +60,11 @@ impl WorkspaceRoot {
         let display = path.to_string_lossy().into_owned();
         let path = dunce::canonicalize(path).map_err(ToolError::io)?;
         let directory = Dir::open_ambient_dir(&path, ambient_authority()).map_err(ToolError::io)?;
-        Ok(Self { path, display, directory })
+        Ok(Self {
+            path,
+            display,
+            directory,
+        })
     }
 
     pub(crate) fn path(&self) -> &Path {
@@ -99,7 +100,7 @@ impl WorkspaceRoot {
         if metadata.len() > MAX_FILE_BYTES {
             return Err(Self::oversize_error(&display, metadata.len()));
         }
-        let mut file = self
+        let file = self
             .directory
             .open(&relative)
             .map_err(|error| Self::read_io_error(&display, error))?;
@@ -113,7 +114,11 @@ impl WorkspaceRoot {
         let content = String::from_utf8_lossy(&bytes).into_owned();
         // P2-9（审查修复）：TS 对解码后字符串取前 8192 个 UTF-16 码元重编码嗅探——
         // 等价口径 = 前 8192 个码元中含 U+0000（UTF-8 的 0x00 字节只来自 NUL 码元）。
-        if content.chars().take(8 * 1024).any(|character: char| character == '\0') {
+        if content
+            .chars()
+            .take(8 * 1024)
+            .any(|character: char| character == '\0')
+        {
             return Err(ToolError::denied(format!(
                 "疑似二进制文件: {}（前 8 KiB 含 NUL 字节）。图片请用 view_image；确需查看内容请用 shell（如 file/hexdump/strings）。",
                 display
@@ -133,8 +138,10 @@ impl WorkspaceRoot {
 
     /// 原始字节读取（CLI 命令文件用；不带工具格式化/脚注，不做事业级失败映射）。
     pub(crate) fn read_raw(&self, path: &str) -> Result<String, ToolError> {
-        let relative = self.relative(path).map_err(|_| ToolError::denied("path is outside workspace"))?;
-        let mut file = self.directory.open(&relative).map_err(ToolError::io)?;
+        let relative = self
+            .relative(path)
+            .map_err(|_| ToolError::denied("path is outside workspace"))?;
+        let file = self.directory.open(&relative).map_err(ToolError::io)?;
         let mut bytes = Vec::new();
         file.take(MAX_FILE_BYTES)
             .read_to_end(&mut bytes)
@@ -186,7 +193,7 @@ impl WorkspaceRoot {
         }
         // 父目录逐级创建（TS AtomicFileWriter 对 .bak 与正文都 mkdir -p）。
         if parent != Path::new(".") {
-            let absolute_parent = self.path.join(&parent);
+            let absolute_parent = self.path.join(parent);
             std::fs::create_dir_all(&absolute_parent).map_err(ToolError::io)?;
         }
         if has_existing {
@@ -196,7 +203,9 @@ impl WorkspaceRoot {
             reject_symlink_components(&self.directory, &bak_relative)?;
             if let Ok(metadata) = directory.symlink_metadata(&bak_name) {
                 if metadata.file_type().is_symlink() {
-                    return Err(ToolError::denied("路径包含符号链接/junction，已拒绝（工作区边界守卫）"));
+                    return Err(ToolError::denied(
+                        "路径包含符号链接/junction，已拒绝（工作区边界守卫）",
+                    ));
                 }
             }
             directory
@@ -236,7 +245,12 @@ impl WorkspaceRoot {
 
     /// 行窗口切片（TS `FileLineWindow.slice` 的逐行镜像：offset/limit 钳制、512 KiB 字节预算、
     /// 首行码点裁剪、行号右对齐 `行号→内容`）。
-    fn slice_window(content: &str, offset_raw: f64, limit_raw: Option<f64>, numbered: bool) -> LineWindow {
+    fn slice_window(
+        content: &str,
+        offset_raw: f64,
+        limit_raw: Option<f64>,
+        numbered: bool,
+    ) -> LineWindow {
         let lines: Vec<&str> = if content.is_empty() {
             Vec::new()
         } else {
@@ -245,7 +259,11 @@ impl WorkspaceRoot {
         let total_lines = lines.len();
         let offset = if !offset_raw.is_finite() {
             // P2-8：±Infinity 按饱和 usize 走判定（正无穷 ⇒ pastEnd；负无穷经 max(1) 归 1）。
-            if offset_raw > 0.0 { usize::MAX } else { 1 }
+            if offset_raw > 0.0 {
+                usize::MAX
+            } else {
+                1
+            }
         } else {
             ((offset_raw.max(1.0)).floor() as i64).max(1) as usize
         };
@@ -278,7 +296,7 @@ impl WorkspaceRoot {
         let mut bytes = 0usize;
         let mut byte_truncated = false;
         for (index, line) in slice.iter().enumerate() {
-            let line_bytes = line.as_bytes().len() + 1;
+            let line_bytes = line.len() + 1;
             if bytes + line_bytes > MAX_WINDOW_BYTES && !budgeted.is_empty() {
                 byte_truncated = true;
                 break;
@@ -335,7 +353,9 @@ impl WorkspaceRoot {
 
     /// 行号前缀（宽度按窗口尾部行号右对齐，TS `FileLineWindow.number`）。
     fn number(lines: &[String], start_line: usize) -> String {
-        let width = (start_line + lines.len().saturating_sub(1)).to_string().len();
+        let width = (start_line + lines.len().saturating_sub(1))
+            .to_string()
+            .len();
         lines
             .iter()
             .enumerate()

@@ -46,7 +46,8 @@ impl NativeRuntime {
         }
         // R36 文件调研底座：无状态 fs 扫描（显式 root 参数，不取内核状态锁——
         // 并行扫描不得串行化在 KernelState 互斥量之后）。
-        if request.method == "fs.scan_tree" || request.method == "fs.search_paths"
+        if request.method == "fs.scan_tree"
+            || request.method == "fs.search_paths"
             || request.method == "fs.walk_files"
         {
             let params = request.params.ok_or("missing fs scan params")?;
@@ -139,17 +140,15 @@ impl NativeRuntime {
             json!({"kind":"toolCall","callId":id,"name":name,"args":args}),
             json!({"kind":"toolResult","callId":id,"ok":result.ok,"output":result.output}),
         ];
-        Ok(
-            json!({
-                "ok": result.ok,
-                "output": result.output,
-                "wrapped": result.wrapped,
-                "rejected": result.rejected,
-                // R34：失败文案与部分输出分离透出（TS ToolResult error/output 对齐面）。
-                "error": result.error,
-                "ops": operations
-            }),
-        )
+        Ok(json!({
+            "ok": result.ok,
+            "output": result.output,
+            "wrapped": result.wrapped,
+            "rejected": result.rejected,
+            // R34：失败文案与部分输出分离透出（TS ToolResult error/output 对齐面）。
+            "error": result.error,
+            "ops": operations
+        }))
     }
     fn submit(submission: &Value, state: &mut KernelState) -> Result<Value, String> {
         let kind = Self::identifier(submission, "kind")?;

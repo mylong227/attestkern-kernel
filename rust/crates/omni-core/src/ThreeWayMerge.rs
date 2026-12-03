@@ -9,8 +9,6 @@ const MAX_CONFLICTS: usize = 8;
 const MAX_SNIPPET_CHARS: usize = 600;
 const CHAR_MAX_CELLS: usize = 400_000;
 
-pub(crate) struct ThreeWayMerge;
-
 /// 单侧编辑段（与 TS LineHunk 同形）。
 #[derive(Clone)]
 struct Hunk {
@@ -54,7 +52,12 @@ fn diff<T: PartialEq + Copy>(base: &[T], other: &[T], max_cells: usize) -> Vec<H
         return if base.is_empty() && other.is_empty() {
             Vec::new()
         } else {
-            vec![Hunk { base_start: 0, base_end: base.len(), other_start: 0, other_end: other.len() }]
+            vec![Hunk {
+                base_start: 0,
+                base_end: base.len(),
+                other_start: 0,
+                other_end: other.len(),
+            }]
         };
     };
     let cols = other.len() + 1;
@@ -74,13 +77,13 @@ fn diff<T: PartialEq + Copy>(base: &[T], other: &[T], max_cells: usize) -> Vec<H
                     other_start,
                     other_end,
                 });
-                start = -1;
             }
         };
     }
     while i < base.len() || j < other.len() {
         if i < base.len() && j < other.len() && base[i] == other[j] {
             flush!();
+            start = -1;
             i += 1;
             j += 1;
             continue;
@@ -115,9 +118,17 @@ fn apply<S: AsRef<str>>(
     let mut cursor = start;
     for hunk in hunks {
         if hunk.base_start >= cursor {
-            out.extend(base[cursor..hunk.base_start].iter().map(|s| s.as_ref().to_string()));
+            out.extend(
+                base[cursor..hunk.base_start]
+                    .iter()
+                    .map(|s| s.as_ref().to_string()),
+            );
         }
-        out.extend(other[hunk.other_start..hunk.other_end].iter().map(|s| s.as_ref().to_string()));
+        out.extend(
+            other[hunk.other_start..hunk.other_end]
+                .iter()
+                .map(|s| s.as_ref().to_string()),
+        );
         cursor = cursor.max(hunk.base_end);
     }
     out.extend(base[cursor..end].iter().map(|s| s.as_ref().to_string()));
@@ -389,7 +400,13 @@ pub(crate) fn run(params: &Value) -> Result<Value, String> {
                 .map(|item| &item.0)
                 .collect();
             let other_lines = if side { &ours_lines } else { &theirs_lines };
-            apply(base_lines.as_slice(), start, end, hunks.as_slice(), other_lines)
+            apply(
+                base_lines.as_slice(),
+                start,
+                end,
+                hunks.as_slice(),
+                other_lines,
+            )
         };
         let ours_seg = apply_side(true);
         let theirs_seg = apply_side(false);
@@ -440,7 +457,8 @@ pub(crate) fn run(params: &Value) -> Result<Value, String> {
 pub(crate) fn dispatch(params: &Value) -> Value {
     match run(params) {
         Ok(value) => value,
-        Err(message) => json!({"ok": false, "reason": "invalid-arguments", "message": message, "conflicts": []}),
+        Err(message) => {
+            json!({"ok": false, "reason": "invalid-arguments", "message": message, "conflicts": []})
+        }
     }
 }
-

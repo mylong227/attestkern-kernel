@@ -17,7 +17,10 @@ impl ToolError {
     }
 
     /// 业务拒绝 + 部分输出（R34：shell 超时/截断/非零退出的 TS exitFailure 对齐面）。
-    pub(crate) fn denied_with_output(message: impl Into<String>, output: impl Into<String>) -> Self {
+    pub(crate) fn denied_with_output(
+        message: impl Into<String>,
+        output: impl Into<String>,
+    ) -> Self {
         Self {
             message: message.into(),
             rejected: true,

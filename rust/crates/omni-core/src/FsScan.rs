@@ -115,7 +115,9 @@ impl FsScan {
         if needle.is_empty() {
             return Ok(json!({ "ok": true, "files": [] }));
         }
-        let limit = int_param(params, "limit").unwrap_or(DEFAULT_SEARCH_LIMIT).max(1);
+        let limit = int_param(params, "limit")
+            .unwrap_or(DEFAULT_SEARCH_LIMIT)
+            .max(1);
         let max_depth = float_param(params, "maxDepth").unwrap_or(DEFAULT_SEARCH_DEPTH);
         let max_visited = int_param(params, "maxVisited")
             .unwrap_or(DEFAULT_SEARCH_VISITED)
@@ -162,7 +164,9 @@ impl FsScan {
         hits.sort_by(|a, b| {
             let a_name = i32::from(!a.1.to_lowercase().contains(needle));
             let b_name = i32::from(!b.1.to_lowercase().contains(needle));
-            a_name.cmp(&b_name).then_with(|| utf16_len(&a.0).cmp(&utf16_len(&b.0)))
+            a_name
+                .cmp(&b_name)
+                .then_with(|| utf16_len(&a.0).cmp(&utf16_len(&b.0)))
         });
         hits.truncate(limit);
         let files: Vec<Value> = hits
@@ -171,7 +175,11 @@ impl FsScan {
                 // hint = 去掉「/基名」后的目录前缀（UTF-16 slice 口径），空则 '.'。
                 let keep = utf16_len(&id).saturating_sub(utf16_len(&label) + 1);
                 let hint = utf16_prefix(&id, keep);
-                let hint = if hint.is_empty() { ".".to_string() } else { hint };
+                let hint = if hint.is_empty() {
+                    ".".to_string()
+                } else {
+                    hint
+                };
                 json!({ "kind": "file", "id": id, "label": label, "hint": hint })
             })
             .collect();
@@ -205,7 +213,7 @@ impl FsScan {
                 }
                 // Dirent 语义：symlink 的 file_type 既非 dir 也非 file ⇒ 整体跳过。
                 if file_type.is_dir() {
-                    if depth + 1 <= max_depth
+                    if depth < max_depth
                         && !ignored.contains(&name.as_str())
                         && (include_hidden || !name.starts_with('.'))
                     {
@@ -228,7 +236,11 @@ impl FsScan {
 
 /// 目录树扫描槽位：文件项即刻成形，目录项占位待并行子树回收后原位拼装。
 enum ScanSlot {
-    Dir { name: String, rel: String, full: PathBuf },
+    Dir {
+        name: String,
+        rel: String,
+        full: PathBuf,
+    },
     File(Value),
 }
 
@@ -250,7 +262,9 @@ fn scan_root(dir: &Path, base: &Path, max_depth: f64) -> Vec<Value> {
         if is_dir {
             slots.push(ScanSlot::Dir { name, rel, full });
         } else {
-            slots.push(ScanSlot::File(json!({ "name": name, "path": rel, "type": "file" })));
+            slots.push(ScanSlot::File(
+                json!({ "name": name, "path": rel, "type": "file" }),
+            ));
         }
     }
     let dir_indices: Vec<usize> = slots
@@ -331,7 +345,11 @@ fn scan_dir(dir: &Path, base: &Path, max_depth: f64, current: f64) -> Vec<Value>
 /// 词法路径拼接（JS `path.resolve` 的窄口径：绝对入参直接采用，`.` 折叠、`..` 上弹）。
 fn lexical_join(base: &Path, requested: &str) -> PathBuf {
     let raw = Path::new(requested);
-    let combined = if raw.is_absolute() { raw.to_path_buf() } else { base.join(raw) };
+    let combined = if raw.is_absolute() {
+        raw.to_path_buf()
+    } else {
+        base.join(raw)
+    };
     let mut out = PathBuf::new();
     for component in combined.components() {
         match component {
@@ -393,13 +411,21 @@ fn scanned_is_dir(entry: &std::fs::DirEntry) -> Option<bool> {
 fn stat_is_dir(path: &Path) -> Option<bool> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::Storage::FileSystem::{
-        GetFileAttributesExW, FILE_ATTRIBUTE_DIRECTORY, GET_FILEEX_INFO_LEVELS,
-        GetFileExInfoStandard, WIN32_FILE_ATTRIBUTE_DATA,
+        GetFileAttributesExW, GetFileExInfoStandard, FILE_ATTRIBUTE_DIRECTORY,
+        GET_FILEEX_INFO_LEVELS, WIN32_FILE_ATTRIBUTE_DATA,
     };
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(std::iter::once(0)).collect();
+    let wide: Vec<u16> = path
+        .as_os_str()
+        .encode_wide()
+        .chain(std::iter::once(0))
+        .collect();
     let mut data: WIN32_FILE_ATTRIBUTE_DATA = unsafe { std::mem::zeroed() };
     let ok = unsafe {
-        GetFileAttributesExW(wide.as_ptr(), GetFileExInfoStandard as GET_FILEEX_INFO_LEVELS, &mut data as *mut WIN32_FILE_ATTRIBUTE_DATA as *mut core::ffi::c_void)
+        GetFileAttributesExW(
+            wide.as_ptr(),
+            GetFileExInfoStandard as GET_FILEEX_INFO_LEVELS,
+            &mut data as *mut WIN32_FILE_ATTRIBUTE_DATA as *mut core::ffi::c_void,
+        )
     };
     if ok != 0 {
         Some(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY != 0)
@@ -439,19 +465,16 @@ fn read_level_parallel(level: &[(PathBuf, f64)]) -> Vec<Vec<(String, Option<bool
                 scope.spawn(move || {
                     slice
                         .iter()
-                        .map(|(dir, _)| {
-                            match std::fs::read_dir(dir) {
-                                Ok(read) => read
-                                    .flatten()
-                                    .map(|entry| {
-                                        let name =
-                                            entry.file_name().to_string_lossy().into_owned();
-                                        let is_dir = scanned_is_dir(&entry);
-                                        (name, is_dir)
-                                    })
-                                    .collect(),
-                                Err(_) => Vec::new(),
-                            }
+                        .map(|(dir, _)| match std::fs::read_dir(dir) {
+                            Ok(read) => read
+                                .flatten()
+                                .map(|entry| {
+                                    let name = entry.file_name().to_string_lossy().into_owned();
+                                    let is_dir = scanned_is_dir(&entry);
+                                    (name, is_dir)
+                                })
+                                .collect(),
+                            Err(_) => Vec::new(),
                         })
                         .collect::<Vec<_>>()
                 })
@@ -487,5 +510,8 @@ fn int_param(params: &Value, key: &str) -> Option<usize> {
 
 /// 浮点参数（f64 口径，深度比较原样参与）。
 fn float_param(params: &Value, key: &str) -> Option<f64> {
-    params.get(key).and_then(Value::as_f64).filter(|value| value.is_finite())
+    params
+        .get(key)
+        .and_then(Value::as_f64)
+        .filter(|value| value.is_finite())
 }

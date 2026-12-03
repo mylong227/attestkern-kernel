@@ -32,9 +32,8 @@ impl ToolDispatcher {
                 ArithmeticParser::evaluate(ToolParameters::required(args, "expression")?)
                     .map_err(ToolError::failed)?
             }
-            "fs.list_dir" => {
-                Self::root(root)?.list(&ToolParameters::coerced(args, "path")?.unwrap_or_else(|| ".".into()))?
-            }
+            "fs.list_dir" => Self::root(root)?
+                .list(&ToolParameters::coerced(args, "path")?.unwrap_or_else(|| ".".into()))?,
             // R10：read_file 对齐 TS 面（offset/limit/numbered）；非数值实参按 TS 语义忽略。
             "fs.read_file" => Self::root(root)?.read(
                 &ToolParameters::coerced(args, "path")?.unwrap_or_default(),
