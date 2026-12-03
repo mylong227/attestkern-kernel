@@ -213,6 +213,9 @@ export class ResponsesModel implements ModelPort {
       tools: this.toWireTools(request.tools),
       store: this.config.store ?? false,
     };
+    if (request.maxOutputTokens !== undefined) {
+      body['max_output_tokens'] = request.maxOutputTokens;
+    }
     if (instructions !== '') {
       body['instructions'] = instructions;
     }

@@ -1,3 +1,12 @@
+## 0.1.0-alpha.57 — 2026-12-03（并行流归属与 Responses 输出上限）
+
+### Fixed
+- 执行器为文本和工具参数增量附加可信会话标识，组合视图保持该标识，支持多个会话同时流式输出。
+- Responses 请求传递 `maxOutputTokens` 为 `max_output_tokens`，生成与流式调用使用同一映射。
+
+### Notes
+- 应用仓 vendored 本地包；未发布 registry。Rust 源码与原生二进制沿用 alpha.56。
+
 ## 0.1.0-alpha.56 — 2026-11-29（R36 收口：UTF-16 码元工具共享，原生重编译）
 
 ### Changed

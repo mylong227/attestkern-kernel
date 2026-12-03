@@ -498,8 +498,8 @@ export class StepRunner {
     if (this.deps.live !== undefined && stream !== undefined) {
       return stream.call(model, request, {
         // V2.1：文本增量转发给 live sink（--stream-text 时打到 stdout）；无消费方即丢弃，行为不变。
-        onText: (text) => this.deps.live!.onTextDelta?.(text),
-        onToolInput: (delta) => this.deps.live!.onToolInput(delta),
+        onText: (text) => this.deps.live!.onTextDelta?.(text, this.deps.sessionId),
+        onToolInput: (delta) => this.deps.live!.onToolInput({ ...delta, sessionId: this.deps.sessionId }),
       });
     }
     return model.generate(request);

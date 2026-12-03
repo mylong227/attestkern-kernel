@@ -51,9 +51,13 @@ export class CompositeLiveView implements ToolInputSink {
   /**
    * 文本增量转发（V2.1）：仅转发给声明了该能力的子 sink。
    * @param text 模型文本增量
+   * @param sessionId 产生增量的执行会话（缺省保留旧的单参数调用）。
    * @returns 无返回值。
    */
-  public onTextDelta(text: string): void {
-    for (const sink of this.sinks) sink.onTextDelta?.(text);
+  public onTextDelta(text: string, sessionId?: string): void {
+    for (const sink of this.sinks) {
+      if (sessionId === undefined) sink.onTextDelta?.(text);
+      else sink.onTextDelta?.(text, sessionId);
+    }
   }
 }
