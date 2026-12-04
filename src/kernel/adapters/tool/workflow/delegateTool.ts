@@ -61,5 +61,4 @@ export class DelegateTool {
       return { callId: call.id, ok: false, error: ErrorMessage.of(error) };
     }
   }
-
 }

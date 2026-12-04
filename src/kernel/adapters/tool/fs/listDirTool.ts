@@ -61,5 +61,4 @@ export class ListDirTool {
       return { callId: call.id, ok: false, error: detail };
     }
   }
-
 }

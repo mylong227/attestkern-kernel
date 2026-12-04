@@ -373,5 +373,4 @@ export class FileLock {
       /* 排障信息写不进去不影响互斥语义（token 缺失时守卫会保守拒绝） */
     }
   }
-
 }

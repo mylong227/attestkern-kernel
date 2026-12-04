@@ -615,5 +615,4 @@ export class CorpusIndexCache {
       this.onEvict?.(oldestKey);
     }
   }
-
 }

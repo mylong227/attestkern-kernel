@@ -139,7 +139,7 @@ export class PatchCandidatesTool {
             : ''),
       };
     }
-    const applied = await this.applyChosen(root, chosen, context.sessionId);
+    const applied = await this.applyChosen(root, chosen, context);
     if (!applied.ok) {
       return { callId: call.id, ok: false, error: applied.error };
     }
@@ -274,40 +274,46 @@ export class PatchCandidatesTool {
     const absolutes = [...candidate.outputs.keys()].map((target) => resolve(root, target));
     try {
       // 候选验证**全程持有目标文件写锁**：临时写入 → 跑测试 → 恢复原文，期间别的会话
-      // 不得改同一文件（否则测试结果与恢复都会建立在他人的并发修改上）。
-      return await coordinator.withWriteMany(absolutes, async (leases) => {
-        try {
-          const conflict = await this.writeOutputs(root, candidate, leases);
-          if (conflict !== undefined) {
+      // 不得改同一文件（否则测试结果与恢复都会建立在他人的并发修改上）。会话取消信号
+      // 同样下传给等锁（已取消的会话不再占锁写候选）。
+      return await coordinator.withWriteMany(
+        absolutes,
+        async (leases) => {
+          // 核对必须先于 try/finally：核对不过就直接返回、不进 `restore`——恢复会把候选
+          // 基于的旧原文写回，那本身就把「候选计算之后」别人的改动覆盖掉了（后续候选还会
+          // 在这份过期原文上跑测试并可能被选中写回）。
+          const stale = await this.staleTarget(root, candidate, leases);
+          if (stale !== undefined) {
+            return { index: candidate.index, passed: false, exitCode: null, timedOut: false, note: stale };
+          }
+          try {
+            // 每个目标都已持有租约（上方核对逐个确认过）。
+            for (const [target, content] of candidate.outputs) {
+              await leases.get(resolve(root, target))?.write(content);
+            }
+            const effectiveTimeout = Math.min(timeoutMs, remaining);
+            const outcome = await runner.run(
+              command.command, root, effectiveTimeout, command.maxOutputBytes,
+              context.sessionId, context.signal,
+            );
+            const passed = outcome.exitCode === 0 && !outcome.timedOut && outcome.truncated !== true;
             return {
               index: candidate.index,
-              passed: false,
-              exitCode: null,
-              timedOut: false,
-              note: conflict,
+              passed,
+              exitCode: outcome.exitCode,
+              timedOut: outcome.timedOut,
+              note: passed
+                ? `测试通过`
+                : outcome.timedOut
+                  ? `超时（${String(timeoutMs)}ms）`
+                  : `失败（exit=${String(outcome.exitCode ?? 'null')}，truncated=${String(outcome.truncated === true)}）`,
             };
+          } finally {
+            await this.restore(root, candidate, leases);
           }
-          const effectiveTimeout = Math.min(timeoutMs, remaining);
-          const outcome = await runner.run(
-            command.command, root, effectiveTimeout, command.maxOutputBytes,
-            context.sessionId, context.signal,
-          );
-          const passed = outcome.exitCode === 0 && !outcome.timedOut && outcome.truncated !== true;
-          return {
-            index: candidate.index,
-            passed,
-            exitCode: outcome.exitCode,
-            timedOut: outcome.timedOut,
-            note: passed
-              ? `测试通过`
-              : outcome.timedOut
-                ? `超时（${String(timeoutMs)}ms）`
-                : `失败（exit=${String(outcome.exitCode ?? 'null')}，truncated=${String(outcome.truncated === true)}）`,
-          };
-        } finally {
-          await this.restore(root, candidate, leases);
-        }
-      });
+        },
+        { ...(context.signal !== undefined ? { signal: context.signal } : {}) },
+      );
     } catch (error) {
       return {
         index: candidate.index,
@@ -384,16 +390,17 @@ export class PatchCandidatesTool {
   }
 
   /**
-   * 把候选内容写入工作区（临时验证阶段；调用方必须已持有全部目标写锁）。
-   *
    * 写入前逐目标核对「当前内容 == 候选基于的原文」：不一致说明候选是在旧内容上算出来的，
    * 直接写会把别人的改动覆盖掉——此时整批不写，让该候选判为未运行。
+   *
+   * 调用方必须让它在 `try/finally` 恢复逻辑**之前**返回：恢复会把候选基于的旧原文写回，
+   * 那本身就是一次对别人改动的覆盖。
    * @param root 工作区根。
    * @param candidate 候选。
    * @param leases 目标绝对路径 → 写租约。
-   * @returns 冲突/错误文案；成功时 undefined。
+   * @returns 冲突/错误文案；全部一致（且都已持锁）时 undefined。
    */
-  private async writeOutputs(
+  private async staleTarget(
     root: string,
     candidate: Candidate,
     leases: ReadonlyMap<string, FileWriteLease>,
@@ -401,15 +408,9 @@ export class PatchCandidatesTool {
     for (const [target] of candidate.outputs) {
       const lease = leases.get(resolve(root, target));
       if (lease === undefined) return `目标未持锁: ${String(target)}`;
-      const current = await lease.read();
-      if (current !== candidate.originals.get(target)) {
+      if ((await lease.read()) !== candidate.originals.get(target)) {
         return `目标 ${String(target)} 在候选计算后被修改，已放弃写入（请重读后重发候选）`;
       }
-    }
-    for (const [target, content] of candidate.outputs) {
-      const lease = leases.get(resolve(root, target));
-      if (lease === undefined) return `目标未持锁: ${String(target)}`;
-      await lease.write(content);
     }
     return undefined;
   }
@@ -447,44 +448,49 @@ export class PatchCandidatesTool {
   /**
    * 把胜出候选正式写回工作区（含 `.bak` 备份；失败回滚）。
    *
-   * 与临时验证阶段同一把锁：写回前核对「当前内容 == 候选原文」，防止在候选跑测试期间
-   * 别的会话改了目标文件后仍被候选覆盖。
+   * 与临时验证阶段同一把锁（同样受会话取消信号约束）：写回前核对「当前内容 == 候选原文」，
+   * 防止在候选跑测试期间别的会话改了目标文件后仍被候选覆盖。
    * @param root 工作区根。
    * @param chosen 胜出候选。
+   * @param context 工具上下文（sessionId 归属账本基线；signal 约束等锁）。
    * @returns 成功/失败。
    */
   private async applyChosen(
     root: string,
     chosen: Candidate,
-    sessionId: string,
+    context: ToolContext,
   ): Promise<{ readonly ok: true } | { readonly ok: false; readonly error: string }> {
     const coordinator = WorkspaceFileCoordinator.of(root);
     const absolutes = [...chosen.outputs.keys()].map((target) => resolve(root, target));
     try {
-      await coordinator.withWriteMany(absolutes, async (leases) => {
-        for (const [target] of chosen.outputs) {
-          const lease = leases.get(resolve(root, target));
-          if (lease === undefined) throw new Error(`目标未持锁: ${String(target)}`);
-          if ((await lease.read()) !== chosen.originals.get(target)) {
-            throw new Error(`目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
-          }
-        }
-        try {
-          for (const [target, content] of chosen.outputs) {
+      await coordinator.withWriteMany(
+        absolutes,
+        async (leases) => {
+          for (const [target] of chosen.outputs) {
             const lease = leases.get(resolve(root, target));
             if (lease === undefined) throw new Error(`目标未持锁: ${String(target)}`);
-            await lease.backup();
-            await lease.write(content);
+            if ((await lease.read()) !== chosen.originals.get(target)) {
+              throw new Error(`目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
+            }
           }
-        } catch (error) {
-          await this.restore(root, chosen, leases);
-          throw error;
-        }
-      });
+          try {
+            for (const [target, content] of chosen.outputs) {
+              const lease = leases.get(resolve(root, target));
+              if (lease === undefined) throw new Error(`目标未持锁: ${String(target)}`);
+              await lease.backup();
+              await lease.write(content);
+            }
+          } catch (error) {
+            await this.restore(root, chosen, leases);
+            throw error;
+          }
+        },
+        { ...(context.signal !== undefined ? { signal: context.signal } : {}) },
+      );
       // 2026-11-07 审计 P1-33：写回成功后必须更新内容台账基线，否则下一次三方合并会拿
       // **过期基线**当共同祖先（把已落盘的改动误判成冲突/伪合并）。仅在整批写回成功后记。
       for (const [target, content] of chosen.outputs) {
-        coordinator.ledger.remember(resolve(root, target), content, sessionId);
+        coordinator.ledger.remember(resolve(root, target), content, context.sessionId);
       }
       return { ok: true };
     } catch (error) {
@@ -505,5 +511,4 @@ export class PatchCandidatesTool {
         : policy.timeoutMs;
     return Math.min(policy.timeoutMs, Math.max(1_000, requested));
   }
-
 }

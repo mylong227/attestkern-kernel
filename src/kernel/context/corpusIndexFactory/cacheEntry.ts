@@ -52,5 +52,4 @@ export interface CacheEntry {
   /** 估算堆占用（字节；用于 `maxBytes` 预算，不是精确 RSS）。 */
 
   readonly estimatedBytes: number;
-
 }

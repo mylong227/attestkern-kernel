@@ -169,5 +169,4 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
   private failure(callId: string, error: string): ToolResult {
     return { callId, ok: false, error };
   }
-
 }

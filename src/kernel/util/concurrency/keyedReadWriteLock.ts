@@ -92,15 +92,15 @@ export class KeyedReadWriteLock {
    * @returns 释放函数。
    */
   private acquire(key: string, mode: LockMode, options: LockWaitOptions): Promise<LockRelease> {
+    // 已取消的信号先于快路径拒绝：否则调用方会带着作废信号进入临界区，或在跨进程锁处被误报成「正被别人写入」。
+    if (options.signal?.aborted === true) {
+      return Promise.reject(new LockError('aborted', `等待 ${String(mode)} 锁已取消: ${String(key)}`));
+    }
     const entry = this.entryOf(key);
     // 快路径：无人排队时才允许立即授予，保证 FIFO（后来的读不能插到排队的写前面）。
     if (entry.queue.length === 0 && this.canGrant(entry, mode)) {
       this.grant(entry, mode);
       return Promise.resolve(this.releaseOf(key, entry, mode));
-    }
-    if (options.signal?.aborted === true) {
-      this.cleanup(key, entry);
-      return Promise.reject(new LockError('aborted', `等待 ${String(mode)} 锁已取消: ${String(key)}`));
     }
     return new Promise<LockRelease>((resolve, reject) => {
       const waiter: Waiter = {

@@ -81,8 +81,9 @@ export class GrepTool {
 
   /**
    * @param workspaceRoot 工作区根目录（搜索范围与路径白名单基准）。
+   * @param walkMaxFiles 遍历文件数上限（可选；测试缝，口径同 `glob`：让「截断 + 零候选」可确定性构造）。
    */
-  public constructor(private readonly workspaceRoot: string) {}
+  public constructor(private readonly workspaceRoot: string, private readonly walkMaxFiles?: number) {}
 
   /**
    * 执行搜索。
@@ -113,7 +114,7 @@ export class GrepTool {
       context: GrepTool.clampContext(call.arguments['context']),
       mode: GrepTool.outputMode(call.arguments['output_mode']),
     };
-    const walk = await GrepTool.candidateFiles(root, scope);
+    const walk = await GrepTool.candidateFiles(root, scope, this.walkMaxFiles);
     // **截断 + 零候选 ⇒ 结果不可信，必须 fail-loud**（2026-10-06 真实 API 跑测实测，与 glob 同因）：
     // 遍历在 `third-party/` 撞满上限、没走到 `src/` 时，旧行为返回 `ok:true` + "扫描 0 个文件"，
     // 模型会把它读成"这段代码不存在"。截断标记留在输出里不够——结论本身必须降级为错误。
@@ -146,13 +147,15 @@ export class GrepTool {
   private static async candidateFiles(
     root: string,
     scope: { readonly subdir?: string; readonly singleFile?: string },
+    walkMaxFiles?: number,
   ): Promise<{ readonly files: readonly string[]; readonly truncated: boolean }> {
     if (scope.singleFile !== undefined) {
       return { files: [scope.singleFile], truncated: false };
     }
     // 2026-11-07 审计 P2：限定子目录时只遍历该子树（此前从工作区根全树遍历再过滤）。
     const walkRoot = scope.subdir === undefined ? root : join(root, scope.subdir);
-    const walk = await new WorkspaceFileWalker(walkRoot).list();
+    const limits = { maxFiles: walkMaxFiles ?? WorkspaceFileWalker.DEFAULT_MAX_FILES };
+    const walk = await new WorkspaceFileWalker(walkRoot, limits).list();
     if (scope.subdir === undefined) {
       return walk;
     }
@@ -258,7 +261,7 @@ export class GrepTool {
           continue;
         }
         printed.add(current);
-        const marker = current === line ? ':' : '-';
+        const marker = matched.includes(current) ? ':' : '-'; // 命中行恒标 ':'
         out.push(`${file}${marker}${current}${marker}${lines[current - 1] ?? ''}`);
       }
     }

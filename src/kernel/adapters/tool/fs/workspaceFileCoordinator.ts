@@ -447,7 +447,7 @@ export class WorkspaceFileCoordinator {
   }
 
   /**
-   * 获取跨进程租约；拿不到时抛 `LockError('busy')` 并如实给出持有者。
+   * 获取跨进程租约；拿不到时抛 `LockError('busy')` 并如实给出持有者，等锁期间被取消则抛 `LockError('aborted')`。
    * @param absolutePath 绝对路径。
    * @param signal 取消信号。
    * @returns 已持有的异步锁。
@@ -468,6 +468,9 @@ export class WorkspaceFileCoordinator {
       throw new LockError('unavailable', `无法创建文件锁: ${String(error)}`);
     });
     if (!acquired) {
+      if (signal?.aborted === true) {
+        throw new LockError('aborted', `等待文件锁时被取消: ${String(WorkspaceFilePath.displayOf(this.root, absolutePath))}`);
+      }
       const holder = lock.holder();
       const detail =
         holder === undefined

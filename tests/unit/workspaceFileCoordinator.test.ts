@@ -11,11 +11,15 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { WorkspaceFileCoordinator } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
+import { WorkspaceFilePath } from '../../src/kernel/adapters/tool/fs/workspaceFilePath.ts';
+import { AsyncFileLock } from '../../src/kernel/util/concurrency/asyncFileLock.ts';
+import { LockError } from '../../src/kernel/util/concurrency/lockError.ts';
 import { ReadFileTool } from '../../src/kernel/adapters/tool/fs/readFileTool.ts';
 import { WriteFileTool } from '../../src/kernel/adapters/tool/fs/writeFileTool.ts';
 import { EditFileTool } from '../../src/kernel/adapters/tool/fs/editFileTool.ts';
@@ -402,5 +406,107 @@ test('⑫ 读单飞：同一路径的并发读共享一次在飞 IO', async () =
     );
     assert.deepEqual(await Promise.all([first, second]), ['shared-content', 'shared-content']);
     assert.strictEqual(coordinator.stats().inflightReads, 0, '读完成后必须清掉在飞表');
+  });
+});
+
+test('⑬ 会话已取消：读锁 / 写锁 / 批量写锁一律不进入临界区（无人竞争时也一样），按 aborted 拒绝', async () => {
+  await withTemp(async (dir) => {
+    const file = join(dir, 'a.txt');
+    await writeFile(file, 'before', 'utf8');
+    const coordinator = WorkspaceFileCoordinator.of(dir);
+    const options = { signal: AbortSignal.abort() };
+    const entered: string[] = [];
+
+    /** 断言一次加锁被拒并交回错误；进了临界区则直接判失败。 */
+    const rejected = async (label: string, attempt: Promise<unknown>): Promise<LockError> => {
+      try {
+        await attempt;
+      } catch (error) {
+        assert.ok(error instanceof LockError, `${label} 应抛 LockError（实测 ${String(error)}）`);
+        return error;
+      }
+      throw new Error(`${label}：已取消的信号仍进入了临界区`);
+    };
+
+    const read = await rejected(
+      '读锁',
+      coordinator.withRead(
+        file,
+        async () => {
+          entered.push('read');
+          return 'x';
+        },
+        options,
+      ),
+    );
+    const write = await rejected(
+      '写锁',
+      coordinator.withWrite(
+        file,
+        async () => {
+          entered.push('write');
+        },
+        options,
+      ),
+    );
+    const many = await rejected(
+      '批量写锁',
+      coordinator.withWriteMany(
+        [file],
+        async () => {
+          entered.push('many');
+        },
+        options,
+      ),
+    );
+    for (const error of [read, write, many]) {
+      assert.strictEqual(error.code, 'aborted');
+      assert.match(error.message, /锁已取消/);
+    }
+    assert.deepEqual(entered, []);
+    assert.strictEqual(await readFile(file, 'utf8'), 'before');
+    // 被拒得够早：连跨进程锁目录都没创建，锁表也没留残留（之后的正常写不受影响）。
+    assert.strictEqual(existsSync(join(dir, '.omniharness')), false);
+    await coordinator.withWrite(file, (lease) => lease.write('after'));
+    assert.strictEqual(await readFile(file, 'utf8'), 'after');
+  });
+});
+
+test('⑭ 等跨进程锁期间被取消：报 aborted（应停），不混成「正被别人写入」（可重试）', async () => {
+  await withTemp(async (dir) => {
+    const file = join(dir, 'a.txt');
+    await writeFile(file, 'before', 'utf8');
+    const coordinator = WorkspaceFileCoordinator.of(dir);
+    // 直接占住协调器要用的那把跨进程锁：进程内键控锁保持空闲，逼它走到跨进程等锁。
+    const locksRoot = join(dir, '.omniharness', 'locks');
+    await mkdir(locksRoot, { recursive: true });
+    const blocker = new AsyncFileLock(join(locksRoot, WorkspaceFilePath.hashOf(WorkspaceFilePath.keyOf(file))), {
+      waitMs: 100,
+      leaseMs: 30_000,
+      sliceMs: 3,
+    });
+    assert.strictEqual(await blocker.acquire(), true);
+
+    const controller = new AbortController();
+    let entered = false;
+    const waiting = coordinator.withWrite(
+      file,
+      async () => {
+        entered = true;
+      },
+      { signal: controller.signal },
+    );
+    // 等它确实拿到进程内锁、开始等跨进程锁，再取消。
+    await until(() => coordinator.stats().locks.writers === 1);
+    controller.abort();
+    await assert.rejects(
+      waiting,
+      (error: unknown) => error instanceof LockError && error.code === 'aborted' && /被取消/.test(error.message),
+    );
+    blocker.release();
+
+    assert.strictEqual(entered, false);
+    assert.strictEqual(await readFile(file, 'utf8'), 'before');
+    assert.strictEqual(coordinator.stats().locks.writers, 0, '取消后必须释放进程内写锁');
   });
 });

@@ -68,5 +68,4 @@ export class WebSearchTool {
       return { callId: call.id, ok: false, error: ErrorMessage.of(error) };
     }
   }
-
 }

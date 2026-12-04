@@ -131,5 +131,4 @@ export class SketchWriteTool {
     const safe = cleaned === '' ? 'sketch' : cleaned;
     return safe.length > MAX_SLUG_LENGTH ? safe.slice(0, MAX_SLUG_LENGTH) : safe;
   }
-
 }

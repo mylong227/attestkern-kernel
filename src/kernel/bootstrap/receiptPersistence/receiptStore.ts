@@ -179,5 +179,4 @@ export class ReceiptStore {
     private static isNotFound(error: unknown): boolean {
   return (error as { code?: unknown } | null)?.code === 'ENOENT';
   }
-
 }
