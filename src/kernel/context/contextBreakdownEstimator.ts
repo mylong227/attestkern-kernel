@@ -5,7 +5,7 @@ ContextCategoryKey,
 ModelContextSnapshot,
 ModelMessage,
 } from '../../contracts/ports/model/model.ts';
-import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
+import type { ModelToolSpec } from '../../contracts/ports/model/model.ts';
 import type { ContextBreakdownInput } from "./contextBreakdownEstimator/contextBreakdownInput.ts";
 import type { ContextCategoryMeta } from "./contextBreakdownEstimator/contextCategoryMeta.ts";
 import { TokenEstimator } from './tokenEstimator.ts';
@@ -65,7 +65,7 @@ export class ContextBreakdownEstimator {
    * 170 KB / 850 KB / 2.55 MB 上下文下分别占 2.53 / 11.30 / 34.41 ms，其中相当部分是重复序列化。
    * 用 WeakMap 而非 Map：注册表换定义（热卸载/重载）后旧条目可被回收，不构成泄漏。
    */
-  private readonly toolTokenCache = new WeakMap<ToolDefinition, number>();
+  private readonly toolTokenCache = new WeakMap<ModelToolSpec, number>();
 
   /**
    * 消息对象 → 单条记账结果（F9，2026-10-25）。
@@ -206,7 +206,7 @@ export class ContextBreakdownEstimator {
    * @param tool 工具定义
    * @returns 该定义的 token 估算值
    */
-  private toolTokens(tool: ToolDefinition): number {
+  private toolTokens(tool: ModelToolSpec): number {
     const cached = this.toolTokenCache.get(tool);
     if (cached !== undefined) {
       return cached;

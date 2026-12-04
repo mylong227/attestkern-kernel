@@ -1,5 +1,6 @@
 import { TokenCountCache,type TokenCountCacheStats } from './tokenCountCache.ts';
 import type { TokenAccountableMessage } from "./tokenEstimator/tokenAccountableMessage.ts";
+import type { ModelRequest } from '../../contracts/ports/model/modelRequest.ts';
 
 /**
  * 计数缓存的**最小文本长度**（UTF-16 码元）。
@@ -113,6 +114,12 @@ export class TokenEstimator {
    */
   public estimateMessage(message: TokenAccountableMessage): number {
     return this.estimate(this.accountableText(message)) + MESSAGE_OVERHEAD_TOKENS;
+  }
+
+  /** Conservative text-request reservation before an auxiliary model has calibration samples. */
+  public reserveInput(request: ModelRequest): number {
+    return Math.max(this.estimateMessages(request.messages), Buffer.byteLength(JSON.stringify(request.messages), 'utf8'))
+      + Buffer.byteLength(JSON.stringify(request.tools ?? []), 'utf8');
   }
 
   /**

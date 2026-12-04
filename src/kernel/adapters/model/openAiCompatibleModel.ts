@@ -547,6 +547,7 @@ export class OpenAiCompatibleModel implements ModelPort {
         `OpenAI 兼容端点`,
         json.error.code ?? json.error.type ?? 'unknown',
         json.error.message ?? '',
+        state.usage,
       );
     }
     // #B3 工具调用参数渐进增量（OpenAI 把参数拆成多个 arguments 片段推送）。

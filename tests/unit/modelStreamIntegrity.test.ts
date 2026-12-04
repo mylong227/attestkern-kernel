@@ -13,6 +13,7 @@ import { AnthropicModel } from '../../src/kernel/adapters/model/anthropicModel.t
 import { OpenAiCompatibleModel } from '../../src/kernel/adapters/model/openAiCompatibleModel.ts';
 import { ResponsesModel } from '../../src/kernel/adapters/model/responsesModel.ts';
 import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
+import { RetryingModel } from '../../src/kernel/adapters/model/retryingModel.ts';
 import type { ModelRequest, ToolInputDelta } from '../../src/contracts/ports/model/model.ts';
 
 /** 在 fetch 被替换的作用域内跑一段逻辑（结束后必定还原）。 */
@@ -36,6 +37,40 @@ const sseResponse = (frames: readonly string[]): Response =>
   });
 
 const request = (messages: ModelRequest['messages']): ModelRequest => ({ messages, tools: [] });
+
+test('OpenAI 流中无效请求不可重试，并保留错误前已返回的用量', async () => {
+  let calls = 0;
+  await withFetch(async () => {
+    calls += 1;
+    return sseResponse(['data: ' + JSON.stringify({ usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+      error: { code: '400001', message: 'The request is invalid: check required fields and request format.' } })]);
+  }, async () => {
+    const model = new RetryingModel(new OpenAiCompatibleModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'test' }),
+      { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, async () => undefined);
+    await assert.rejects(model.stream!(request([{ role: 'user', content: 'hello' }]), { onText: () => undefined }),
+      (error: unknown) => error instanceof ModelCallError && error.status === 400 && !error.retryable &&
+        error.usage?.totalTokens === 12);
+  });
+  assert.equal(calls, 1);
+});
+
+test('OpenAI 临时流错误后成功，用量累计包含失败尝试', async () => {
+  let calls = 0;
+  await withFetch(async () => {
+    calls += 1;
+    return calls === 1 ? sseResponse(['data: ' + JSON.stringify({ usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 },
+      error: { type: 'overloaded_error', message: 'busy' } })]) : sseResponse([
+        'data: ' + JSON.stringify({ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 } }), 'data: [DONE]']);
+  }, async () => {
+    const model = new RetryingModel(new OpenAiCompatibleModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'test' }),
+      { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, async () => undefined);
+    const output = await model.stream!(request([{ role: 'user', content: 'hello' }]), { onText: () => undefined });
+    assert.equal(output.text, 'ok');
+    assert.equal(output.usage?.totalTokens, 20);
+  });
+  assert.equal(calls, 2);
+});
 
 test('Anthropic：assistant.tool_use 与 tool.tool_result 按 id 配对（工具轮不再 400）', async () => {
   const bodies: Record<string, unknown>[] = [];

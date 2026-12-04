@@ -7,6 +7,7 @@ StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { TokenEstimator } from '../../context/tokenEstimator.ts';
 import { log } from '../../util/logger.ts';
+import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import type { CostBudget } from './costBudget.ts';
 
 /**
@@ -58,13 +59,14 @@ export class BudgetedModel implements ModelPort {
   private async runMetered(
     request: ModelRequest, execute: () => Promise<ModelOutput>,
   ): Promise<ModelOutput> {
-    const estimatedPrompt = Math.max(
-      this.estimator.estimateMessages(request.messages),
-      Buffer.byteLength(JSON.stringify(request.messages), 'utf8'),
-    ) + Buffer.byteLength(JSON.stringify(request.tools ?? []), 'utf8');
+    const estimatedPrompt = this.estimator.reserveInput(request);
     return await this.budget.runMetered(this.inner.name, estimatedPrompt, request.maxOutputTokens, async () => {
       request.signal?.throwIfAborted();
-      return this.account(request, await execute());
+      try { return this.account(request, await execute()); }
+      catch (error) {
+        if (error instanceof ModelCallError && error.usage !== undefined) this.budget.record(this.inner.name, error.usage);
+        throw error;
+      }
     });
   }
 

@@ -1,9 +1,12 @@
 import type { DelegationToken, DelegationUsage, DelegationTrustStore, DelegationRevocationPort } from '../../runtime/delegation.ts';
 import type { AgentIdentityPort } from '../../runtime/agentIdentity.ts';
 import type { TaintAttestation } from '../../security/contextTaint.ts';
+import type { ModelInvoker } from '../../model/modelInvoker.ts';
 
 /** 工具执行上下文。 */
 export interface ToolContext {
+  /** Host-owned, budgeted auxiliary model invocation for this turn. */
+  readonly invokeModel?: ModelInvoker | undefined;
   readonly sessionId: string;
   readonly workspaceRoot: string;
   /** Host-owned subprocess environment; models cannot set this through tool arguments. */

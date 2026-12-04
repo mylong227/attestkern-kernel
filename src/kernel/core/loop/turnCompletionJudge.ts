@@ -5,6 +5,9 @@ import type { ReviewPort } from '../../../contracts/ports/tool/review.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
+import { StepCancellation } from './stepCancellation.ts';
+import { CancelledError } from './cancelledError.ts';
+import { TokenBudgetExceededError } from '../turn/tokenBudgetExceededError.ts';
 import { EvidenceLedger } from '../evidenceLedger.ts';
 import type { SessionRecorder } from '../sessionRecorder.ts';
 import { TurnFailureLedger,sharedTurnFailureLedger } from '../turnFailureLedger.ts';
@@ -159,7 +162,7 @@ export class TurnCompletionJudge {
     // VER-06：reviewer 存在即跑一次；reviewBlock 只决定阻断还是 advisory。
     if (!claim.gated && !claim.reviewed && this.reviewer !== undefined) {
       claim.reviewed = true;
-      const review = await this.reviewDigest(sessionId);
+      const review = await this.reviewDigest(sessionId, signal);
       if (review !== undefined && review !== '') {
         if (this.reviewBlock) {
           claim.verificationState = 'failed';
@@ -208,19 +211,23 @@ export class TurnCompletionJudge {
    * @param sessionId 会话 id（变更追踪按会话分区）。
    * @returns 阻断级问题摘要；无 diff / 无阻断 / 审查失败时为 undefined。
    */
-  private async reviewDigest(sessionId: string): Promise<string | undefined> {
+  private async reviewDigest(sessionId: string, signal: AbortSignal | undefined): Promise<string | undefined> {
     if (this.reviewer === undefined) return undefined;
     const diff = this.turnDiff?.getUnifiedDiff(sessionId);
     if (diff === undefined || diff.trim() === '') return undefined;
     try {
+      StepCancellation.throwIfCancelled(signal);
       const report = await this.reviewer.review({
+        signal,
         diff,
         goal: this.recorder.lastUserText() ?? HarnessTexts.review('fallbackGoal'),
       });
+      StepCancellation.throwIfCancelled(signal);
       const blocking = report.findings.filter(
         (finding) => finding.severity === 'blocker' || finding.severity === 'major',
       );
-      if (!report.ok || blocking.length === 0) return undefined;
+      if (!report.ok) return this.reviewBlock ? HarnessTexts.review('unparsable') : undefined;
+      if (blocking.length === 0) return undefined;
       return blocking
         .map(
           (finding) =>
@@ -228,8 +235,11 @@ export class TurnCompletionJudge {
         )
         .join('\n');
     } catch (error) {
+      StepCancellation.throwIfCancelled(signal);
+      if (CancelledError.is(error)) throw error;
+      if (error instanceof TokenBudgetExceededError) log.warn('turn.review.budget_skipped', { sessionId });
       log.warn('turn.review.failed', { error: ErrorMessage.of(error) });
-      return undefined;
+      return this.reviewBlock ? ErrorMessage.of(error) : undefined;
     }
   }
 

@@ -148,6 +148,7 @@ export class TurnRunner {
   public constructor(options: TurnRunnerOptions) {
     const services = options.services ?? {};
     const completion = options.completion ?? {};
+    const reviewer = completion.reviewer;
     this.stepRunner = options.stepRunner;
     this.recorder = options.recorder;
     this.maxSteps = options.policy.maxSteps;
@@ -166,7 +167,11 @@ export class TurnRunner {
       recorder: options.recorder,
       completionGate: completion.gate,
       turnDiff: services.turnDiff,
-      reviewer: completion.reviewer,
+      reviewer: reviewer === undefined ? undefined : {
+        review: (request) => reviewer.review({ ...request,
+          invokeModel: (model, input) => this.stepRunner.invokeAuxiliaryModel(model, input),
+        }),
+      },
       reviewBlock: completion.reviewBlock,
       todo: completion.todo,
       failureLedger: completion.failureLedger,
@@ -265,6 +270,10 @@ export class TurnRunner {
           todoReminded,
           context.signal,
         );
+        usageTokens = Math.max(usageTokens, this.stepRunner.measuredTokensOfTurn ?? 0);
+        const budget = this.applyTokenBudgets(usageTokens, steps, softBudgetNudged);
+        softBudgetNudged = budget.softNudged;
+        if (budget.stop || this.applyCostEnvelope()) break;
         if (action !== 'done') {
           todoReminded ||= action === 'nudge';
           continue;
@@ -387,7 +396,8 @@ export class TurnRunner {
     await this.maybeAutoCheckpoint(steps, context.sessionId);
     // V2.1 token 预算累计（B4）：usage 缺失的模型不计入（绝不臆造）。
     const stepUsage = this.stepRunner.usageOfLastStep;
-    const total = stepUsage !== undefined ? usageTokens + stepUsage.totalTokens : usageTokens;
+    const total = Math.max(stepUsage !== undefined ? usageTokens + stepUsage.totalTokens : usageTokens,
+      this.stepRunner.measuredTokensOfTurn ?? 0);
     // V2 增量持久化：每步安排 write-behind 落盘（崩溃最多丢一个批量窗口）。
     this.persister?.schedule();
     // 软预算只提醒、硬预算才停止：两步都集中在一个方法里，避免 run() 继续膨胀。

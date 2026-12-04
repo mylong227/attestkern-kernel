@@ -6,6 +6,8 @@ import type {
   ModelMessage,
   ModelOutput,
   ModelPort,
+  ModelRequest,
+  ModelToolSpec,
   ModelUsage,
 } from '../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../util/modelFinishReasons.ts';
@@ -20,8 +22,10 @@ import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
 import type { LoopResultObservation } from './loop/loopGuard.ts';
 import { CancelledError } from './loop/cancelledError.ts';
+import { StepCancellation } from './loop/stepCancellation.ts';
 import { ModelRequestHash } from './modelRequestHash.ts';
 import { log } from '../util/logger.ts';
+import { TokenCount } from '../util/tokenCount.ts';
 
 /** 单步运行依赖（全部来自端口）。定义已迁至 `stepTypes.ts`，此处再导出以稳定公共 API。 */
 export type { StepRunnerDeps } from './stepTypes.ts';
@@ -43,6 +47,7 @@ export class StepRunner {
   private contextMs: number = 0;
   private readonly tokenBudget: TurnTokenBudget;
   private measuredTokens: number = 0;
+  private auxiliaryCalls: Promise<void> = Promise.resolve();
   public get measuredTokensOfTurn(): number { return this.measuredTokens; }
   public get nearSoftTokenBudget(): boolean { return this.tokenBudget.nearSoftLimit; }
   public enterBudgetWrapUp(): void { this.tokenBudget.enterWrapUp(); }
@@ -187,6 +192,13 @@ export class StepRunner {
 
   public configureBudget(limit: number, soft: number): void { this.tokenBudget.configure(limit, soft); }
 
+  /** Serialize auxiliary calls so parallel tools cannot reserve the same remaining turn budget. */
+  public invokeAuxiliaryModel(model: ModelPort, request: ModelRequest): Promise<ModelOutput> {
+    const pending = this.auxiliaryCalls.then(() => this.invoke(model, request.messages, request.tools, true, request));
+    this.auxiliaryCalls = pending.then(() => undefined, () => undefined);
+    return pending;
+  }
+
   public resetStream(attempt: number): void { this.deps.live?.onStreamReset?.(this.deps.sessionId, attempt); }
 
   /**
@@ -217,7 +229,7 @@ export class StepRunner {
         name: c.name,
         arguments: c.arguments,
       }));
-      await this.toolExecutor.run(output.toolCalls, context);
+      await this.toolExecutor.run(output.toolCalls, { ...context, invokeModel: (model, request) => this.invokeAuxiliaryModel(model, request) });
       this.lastToolResults = this.collectToolResults(this.lastToolCalls);
       return 'tool';
     }
@@ -292,7 +304,7 @@ export class StepRunner {
           names: output.toolCalls.map((call) => call.name).join(','),
         });
         output = await this.invoke(this.deps.model, messages, [], true);
-        usageTotal = StepRunner.mergeUsage(usageTotal, output.usage);
+        usageTotal = TokenCount.mergeUsage(usageTotal, output.usage);
       }
       const text = output.text;
       // 兜底请求同样是真实模型调用：完成时刻更新为下一间隔的基准（M88 gapMs）。
@@ -354,7 +366,7 @@ export class StepRunner {
     // CTX-02（2026-10-21）：首次请求的 usage 与 `lastContext` 同源，喂给校准器。
     // 续写/回退后的多次调用**不重复喂**（merged usage 的 promptTokens 会累加，
     // 与单次估算不同源，喂进去会系统性抬高 factor）。
-    this.observeCalibration(output.usage);
+    if ((output.attempts ?? 1) === 1) this.observeCalibration(output.usage);
     let text = output.text;
     let reasoning = output.reasoning;
     let usage = output.usage;
@@ -389,7 +401,7 @@ export class StepRunner {
       const next = await this.invokeWithRecovery(messages, tools);
       text = StepRunner.joinText(text, next.text);
       reasoning = StepRunner.joinReasoning(reasoning, next.reasoning);
-      usage = StepRunner.mergeUsage(usage, next.usage);
+      usage = TokenCount.mergeUsage(usage, next.usage);
       finishReason = ModelFinishReasons.normalize(next.finishReason);
       output = next;
     }
@@ -458,15 +470,16 @@ export class StepRunner {
   private async invoke(
     model: ModelPort,
     messages: readonly ModelMessage[],
-    tools: readonly ToolDefinition[],
+    tools: readonly ModelToolSpec[],
     finalizing = false,
+    auxiliary?: ModelRequest,
   ): Promise<ModelOutput> {
     log.debug('model.request', {
       messageCount: messages.length,
       toolCount: tools.length,
       model: model.name,
     });
-    const request = {
+    const request = auxiliary === undefined ? {
       messages,
       tools,
       reasoningEffort: this.deps.reasoningEffort,
@@ -475,21 +488,23 @@ export class StepRunner {
       // V2：取消信号透传（未注入为 undefined，适配器行为不变）。
       signal: this.deps.signal,
       role: 'executor' as const,
-    };
-    request.maxOutputTokens = this.tokenBudget.outputLimit(request, finalizing);
+    } : { ...auxiliary, signal: auxiliary.signal ?? this.deps.signal };
+    StepCancellation.throwIfCancelled(request.signal);
+    request.maxOutputTokens = this.tokenBudget.outputLimit(request, finalizing, auxiliary !== undefined);
     // R10/D1：记录本步**最后一次实际请求**的 prompt 指纹（覆盖写：压缩重试/降级后
     // 模型真正看到的是最后一条请求；首次尝试的指纹不是最终事实）。
     if (!finalizing) this.lastRequestHash = ModelRequestHash.of(request);
-    const snapshot = this.snapshotOf(messages, tools);
-    this.lastContext = snapshot;
+    const snapshot = this.snapshotOf(messages, tools, auxiliary !== undefined);
+    if (auxiliary === undefined) this.lastContext = snapshot;
     const startedAtMs = Date.now();
     const started = performance.now();
     let firstChunkMs: number | undefined;
     let attempts = 1;
     let result: ModelOutput | undefined;
+    let failedUsage: ModelUsage | undefined;
     const stream = model.stream;
     try {
-      if ((this.deps.live !== undefined || finalizing) && stream !== undefined) {
+      if (auxiliary === undefined && (this.deps.live !== undefined || finalizing) && stream !== undefined) {
         result = await stream.call(model, request, {
         // V2.1：文本增量转发给 live sink（--stream-text 时打到 stdout）；无消费方即丢弃，行为不变。
         onText: (text) => {
@@ -503,14 +518,20 @@ export class StepRunner {
         },
         });
       } else result = await model.generate(request);
-      this.tokenBudget.record(request, result);
+      this.tokenBudget.record(request, result, auxiliary !== undefined);
       if (result.usage !== undefined) this.measuredTokens += result.usage.totalTokens;
+      StepCancellation.throwIfCancelled(request.signal);
       return result;
     } catch (error) {
+      if (error instanceof ModelCallError && error.usage !== undefined) {
+        failedUsage = error.usage;
+        this.tokenBudget.record(request, { usage: failedUsage, attempts: error.attempts ?? 1 }, auxiliary !== undefined);
+        this.measuredTokens += failedUsage.totalTokens;
+      }
       if (error instanceof ModelCallError) attempts = error.attempts ?? attempts;
       throw error;
     } finally {
-      this.deps.recorder.usage(result?.usage, model.name, snapshot,
+      this.deps.recorder.usage(result?.usage ?? failedUsage, model.name, snapshot,
         finalizing ? undefined : this.lastRequestHash, {
           startedAtMs, durationMs: performance.now() - started, contextMs: this.contextMs,
           ...(firstChunkMs !== undefined ? { firstChunkMs } : {}),
@@ -566,30 +587,6 @@ export class StepRunner {
   }
 
   /**
-   * 合并两段用量（续写/fallback 后成本要累加，不能只记最后一次）。
-   * @param a 第一段用量。
-   * @param b 第二段用量。
-   * @returns 合并用量。
-   */
-  private static mergeUsage(
-    a: ModelUsage | undefined,
-    b: ModelUsage | undefined,
-  ): ModelUsage | undefined {
-    if (a === undefined) return b;
-    if (b === undefined) return a;
-    const cached =
-      a.cachedPromptTokens === undefined && b.cachedPromptTokens === undefined
-        ? undefined
-        : (a.cachedPromptTokens ?? 0) + (b.cachedPromptTokens ?? 0);
-    return {
-      promptTokens: a.promptTokens + b.promptTokens,
-      completionTokens: a.completionTokens + b.completionTokens,
-      totalTokens: a.totalTokens + b.totalTokens,
-      ...(cached !== undefined ? { cachedPromptTokens: cached } : {}),
-    };
-  }
-
-  /**
    * 把「本地估算 vs 端点实际 promptTokens」喂给校准器（CTX-02，2026-10-21）。
    *
    * 只记录、不改本步行为；压缩器读同一实例的 factor 修正自动窗口阈值。
@@ -626,15 +623,17 @@ export class StepRunner {
    */
   private snapshotOf(
     messages: readonly ModelMessage[],
-    tools: readonly ToolDefinition[],
+    tools: readonly ModelToolSpec[],
+    auxiliary = false,
   ): ModelContextSnapshot {
     const breakdown = this.breakdown.estimate({
       messages,
       tools,
-      baseFragmentCount: this.deps.fragments?.length ?? 0,
+      baseFragmentCount: auxiliary ? 0 : this.deps.fragments?.length ?? 0,
       windowTokens: this.deps.contextWindowTokens ?? 0,
     });
     const snapshot = this.breakdown.snapshotOf(breakdown);
+    if (auxiliary) return snapshot;
     // 前缀复用率随快照一起落日志：它是"缓存为什么没命中"在**本机可控面**上的唯一信号
     // （容量面板的分因读它）。首次请求没有基准 ⇒ 字段缺省，读取侧必须把"未知"与"0"分开。
     const reuse = this.contextBuilder.prefixReuseRatioOfLastBuild;

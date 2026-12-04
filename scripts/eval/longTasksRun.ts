@@ -278,12 +278,19 @@ export class LongTaskRunCli {
         if (Number.isFinite(total) && total >= 0) tokens += total;
         return output;
       };
+      const measure = async (execute) => {
+        try { return record(await execute()); }
+        catch (error) {
+          if (error instanceof kernel.ModelCallError) record({ usage: error.usage });
+          throw error;
+        }
+      };
       // Measure at the shared model boundary, including finalization and auxiliary calls.
       const metered = {
         name: model.name,
-        generate: async (request) => record(await model.generate(request)),
+        generate: async (request) => measure(() => model.generate(request)),
         ...(model.stream === undefined ? {} : {
-          stream: async (request, callbacks) => record(await model.stream(request, callbacks)),
+          stream: async (request, callbacks) => measure(() => model.stream(request, callbacks)),
         }),
       };
       const config = kernel.ConfigFactory.build({

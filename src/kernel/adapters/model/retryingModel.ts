@@ -2,10 +2,12 @@ import type {
 ModelOutput,
 ModelPort,
 ModelRequest,
+ModelUsage,
 StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
+import { TokenCount } from '../../util/tokenCount.ts';
 import type { DelayFn } from "./retryingModel/delayFn.ts";
 import type { RetryPolicy } from "./retryingModel/retryPolicy.ts";
 export type { DelayFn } from "./retryingModel/delayFn.ts";
@@ -85,13 +87,16 @@ export class RetryingModel implements ModelPort {
       ? AbortSignal.any([...(callerSignal === undefined ? [] : [callerSignal]), AbortSignal.timeout(deadline)]) : callerSignal;
     let attempt = 0;
     let lastError: unknown = new Error('unreachable');
+    let knownUsage: ModelUsage | undefined;
     while (true) {
       attempt += 1;
       RetryingModel.assertNotAborted(signal);
       try {
         const output = await fn(attempt, signal);
-        return { ...output, attempts: Math.max(attempt, output.attempts ?? 1) };
+        return { ...output, ...(knownUsage === undefined ? {} : { usage: TokenCount.mergeUsage(knownUsage, output.usage) }),
+          attempts: Math.max(attempt, output.attempts ?? 1) };
       } catch (err) {
+        if (err instanceof ModelCallError) knownUsage = TokenCount.mergeUsage(knownUsage, err.usage);
         signal?.throwIfAborted();
         lastError = err;
         if (attempt >= this.policy.maxAttempts || !RetryingModel.isRetryable(err)) {
@@ -100,6 +105,11 @@ export class RetryingModel implements ModelPort {
         await this.waitBackoff(err, attempt, signal);
       }
     }
+    if (lastError instanceof ModelCallError && knownUsage !== undefined) lastError = new ModelCallError(lastError.message, {
+      ...(lastError.status === undefined ? {} : { status: lastError.status }), retryable: lastError.retryable,
+      attemptsExhausted: lastError.attemptsExhausted, attempts: Math.max(attempt, lastError.attempts ?? 1),
+      retryAfterMs: lastError.retryAfterMs, responseBody: lastError.responseBody, usage: knownUsage,
+    });
     if (lastError instanceof ModelCallError && lastError.attemptsExhausted) throw lastError;
     if (RetryingModel.isRetryable(lastError)) {
       const modelError = lastError instanceof ModelCallError ? lastError : undefined;
@@ -107,6 +117,7 @@ export class RetryingModel implements ModelPort {
         ...(modelError?.status !== undefined ? { status: modelError.status } : {}),
         retryable: true, attemptsExhausted: true, attempts: attempt,
         retryAfterMs: modelError?.retryAfterMs, responseBody: modelError?.responseBody,
+        usage: knownUsage,
       });
     }
     throw lastError;

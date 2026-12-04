@@ -49,7 +49,7 @@ export class ReviewDiffTool implements ReviewPort {
   /**
    * 执行审查。
    * @param call 工具调用。
-   * @param _context 工具上下文（本工具刻意不读）。
+   * @param _context 工具上下文（本回合预算与取消信号）。
    * @returns 渲染后的审查结果。
    */
   public async handle(call: ToolCall, _context: ToolContext): Promise<ToolResult> {
@@ -59,6 +59,8 @@ export class ReviewDiffTool implements ReviewPort {
       return { callId: call.id, ok: false, error: HarnessTexts.review('emptyInput') };
     }
     const report = await this.review({
+      invokeModel: _context.invokeModel,
+      signal: _context.signal,
       diff,
       goal,
       ...(typeof call.arguments['tests'] === 'string' ? { tests: call.arguments['tests'] } : {}),
@@ -81,7 +83,9 @@ export class ReviewDiffTool implements ReviewPort {
    * @returns 结构化报告（解析失败时 ok:false，raw 保留原文）。
    */
   public async review(request: ReviewRequest): Promise<ReviewReport> {
-    const output = await this.model.generate({
+    const invoke = request.invokeModel ?? ((model, input) => model.generate(input));
+    const output = await invoke(this.model, {
+      signal: request.signal,
       messages: [
         { role: 'system', content: HarnessTexts.review('systemPrompt') },
         {

@@ -24,11 +24,147 @@ import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
 import { TokenEstimator } from '../../src/kernel/context/tokenEstimator.ts';
 import { TokenBudgetExceededError } from '../../src/kernel/core/turn/tokenBudgetExceededError.ts';
 import { SessionProjector } from '../../src/kernel/workbench/projectSession/sessionProjector.ts';
+import { ReviewDiffTool } from '../../src/kernel/adapters/tool/verify/reviewDiffTool.ts';
+import { TurnDiffTracker } from '../../src/kernel/core/turnDiffTracker.ts';
+import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
+import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
-import type { ToolCall, ToolDefinition, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolContext, ToolDefinition, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
 
 /** 兜底交接指令（判别「兜底请求 vs 主步请求」的唯一锚点：末条消息内容）。 */
 const HANDOFF = HarnessTexts.runtime('finalizeHandoffPrompt');
+
+test('自动审查计入回合用量，剩余预算不足时不发送，取消信号贯通审查', async () => {
+  for (const mode of ['metered', 'unaffordable', 'cancelled'] as const) {
+    const sessionId = `review-${mode}`;
+    const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), sessionId);
+    recorder.user('修复 x.ts 并验证。');
+    const diff = new TurnDiffTracker();
+    const controller = new AbortController();
+    let reviewCalls = 0;
+    const reviewer = new ReviewDiffTool({ name: 'separate-review-model', generate: async (request) => {
+      reviewCalls += 1;
+      assert.equal(request.signal, controller.signal);
+      assert.equal(request.role, 'reviewer');
+      if (mode === 'cancelled') controller.abort('user');
+      return { text: '[]', usage: { promptTokens: 50, completionTokens: 5, totalTokens: 55 } };
+    } });
+    const stepRunner = new StepRunner({
+      model: { name: 'executor', generate: async () => {
+        diff.recordBaseline(sessionId, 'x.ts', 'old');
+        diff.noteWrite(sessionId, 'x.ts', mode === 'unaffordable' ? 'x'.repeat(20_000) : 'new');
+        return { text: '已修复 x.ts。', usage: { promptTokens: 10, completionTokens: 10, totalTokens: 20 } };
+      } },
+      tools: new SingleToolPort(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+      repoMapContext: new RepoMapContextEngine(), recorder, sessionId, signal: controller.signal,
+    });
+    const runner = new TurnRunner({ stepRunner, recorder, services: { turnDiff: diff }, completion: { reviewer },
+      policy: TurnPolicy.of({ maxSteps: 2, tokenBudget: 10_000, softTokenBudget: 0 }) });
+    const running = runner.run({ sessionId, workspaceRoot: process.cwd(), signal: controller.signal });
+    if (mode === 'cancelled') await assert.rejects(running, CancelledError);
+    else {
+      const result = await running;
+      assert.equal(result.usageTokens, mode === 'metered' ? 75 : 20);
+      assert.equal(stepRunner.usageOfLastStep?.totalTokens, 20, '审查不能覆盖主请求读数');
+    }
+    assert.equal(reviewCalls, mode === 'unaffordable' ? 0 : 1);
+  }
+});
+
+test('显式 review_diff 工具同样使用宿主预算，忽略调用方伪造的入口', async () => {
+  const sessionId = 'explicit-review';
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), sessionId);
+  recorder.user('审查当前修改。');
+  let reviews = 0;
+  const review = new ReviewDiffTool({ name: 'reviewer', generate: async () => {
+    reviews += 1;
+    return { text: '[]', usage: { promptTokens: 30, completionTokens: 5, totalTokens: 35 } };
+  } });
+  let steps = 0;
+  const tools: ToolPort = { name: 'review-tools', list: () => [review.definition],
+    execute: async (call: ToolCall, context: ToolContext) => review.handle(call, context) };
+  const stepRunner = new StepRunner({
+    model: { name: 'executor', generate: async () => {
+      steps += 1;
+      return { ...(steps === 1 ? { toolCalls: [{ id: 'review-1', name: review.definition.name,
+        arguments: { diff: '+ changed', goal: '检查修改' } }] } : { text: '完成。' }),
+        usage: { promptTokens: 10, completionTokens: 10, totalTokens: 20 } };
+    } }, tools, approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+    repoMapContext: new RepoMapContextEngine(), recorder, sessionId,
+  });
+  const runner = new TurnRunner({ stepRunner, recorder, policy: TurnPolicy.of({ maxSteps: 2, tokenBudget: 10_000, softTokenBudget: 0 }) });
+  const result = await runner.run({ sessionId, workspaceRoot: process.cwd(), invokeModel: async () => {
+    assert.fail('工具上下文不得绕过宿主入口');
+  } });
+  assert.equal(reviews, 1);
+  assert.equal(result.usageTokens, 75);
+});
+
+test('并发辅助请求不能同时花费同一份回合余额', async () => {
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), 'concurrent-review');
+  const stepRunner = new StepRunner({ model: { name: 'unused', generate: async () => ({}) },
+    tools: new SingleToolPort(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+    repoMapContext: new RepoMapContextEngine(), recorder, sessionId: 'concurrent-review' });
+  stepRunner.configureBudget(100, 0);
+  const request = { messages: [{ role: 'user' as const, content: 'hello' }], tools: [] };
+  let calls = 0;
+  const model: ModelPort = { name: 'auxiliary', generate: async () => {
+    calls += 1;
+    return { usage: { promptTokens: 70, completionTokens: 10, totalTokens: 80 } };
+  } };
+  const results = await Promise.allSettled([stepRunner.invokeAuxiliaryModel(model, request), stepRunner.invokeAuxiliaryModel(model, request)]);
+  assert.equal(results[0]?.status, 'fulfilled');
+  assert.equal(results[1]?.status, 'rejected');
+  assert.equal(calls, 1);
+  assert.equal(stepRunner.measuredTokensOfTurn, 80);
+});
+
+test('模型失败前返回的用量进入回合事件和余额，不能清零后继续调用', async () => {
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), 'failed-usage');
+  const step = new StepRunner({ model: { name: 'unused', generate: async () => ({}) },
+    tools: new SingleToolPort(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+    repoMapContext: new RepoMapContextEngine(), recorder, sessionId: 'failed-usage' });
+  step.configureBudget(100, 0);
+  let calls = 0;
+  const model: ModelPort = { name: 'failed-model', generate: async () => {
+    calls += 1;
+    throw new ModelCallError('invalid request', { status: 400, retryable: false,
+      usage: { promptTokens: 70, completionTokens: 10, totalTokens: 80 } });
+  } };
+  const request = { messages: [{ role: 'user' as const, content: 'hello' }], tools: [] };
+  await assert.rejects(step.invokeAuxiliaryModel(model, request), ModelCallError);
+  await assert.rejects(step.invokeAuxiliaryModel(model, request), TokenBudgetExceededError);
+  assert.equal(calls, 1);
+  assert.equal(step.measuredTokensOfTurn, 80);
+  const event = recorder.allEvents().find((entry) => entry.type === 'model');
+  assert.equal((event?.payload as { usage?: { totalTokens: number } }).usage?.totalTokens, 80);
+});
+
+test('阻断审查异常或无法解析时不能报告核验通过', async () => {
+  for (const fails of [true, false]) {
+    const sessionId = `blocked-review-${fails}`;
+    const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), sessionId);
+    recorder.user('修复 x.ts。');
+    const diff = new TurnDiffTracker();
+    const stepRunner = new StepRunner({
+      model: { name: 'executor', generate: async () => {
+        diff.recordBaseline(sessionId, 'x.ts', 'old');
+        diff.noteWrite(sessionId, 'x.ts', 'new');
+        return { text: '完成 x.ts。' };
+      } }, tools: new SingleToolPort(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+      repoMapContext: new RepoMapContextEngine(), recorder, sessionId,
+    });
+    const reviewer = new ReviewDiffTool({ name: 'reviewer', generate: async () => {
+      if (fails) throw new Error('review unavailable');
+      return { text: 'not JSON' };
+    } });
+    const runner = new TurnRunner({ stepRunner, recorder, services: { turnDiff: diff },
+      completion: { reviewer, reviewBlock: true }, policy: TurnPolicy.of({ maxSteps: 1 }) });
+    const result = await runner.run({ sessionId, workspaceRoot: process.cwd() });
+    assert.equal(result.verificationState, 'failed');
+    assert.equal(result.truncated, true);
+  }
+});
 
 /** 单工具目录：让主请求的 tools 数组非空（沿用判据的前提）。 */
 class SingleToolPort implements ToolPort {

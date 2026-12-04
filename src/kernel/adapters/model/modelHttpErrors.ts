@@ -1,5 +1,5 @@
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
-import type { ModelRequest } from '../../../contracts/ports/model/model.ts';
+import type { ModelRequest, ModelUsage } from '../../../contracts/ports/model/model.ts';
 import { log } from '../../util/logger.ts';
 import { ModelResponseShape } from './modelResponseShape.ts';
 
@@ -128,8 +128,13 @@ export class ModelHttpErrors {
    * @param message 上游错误消息。
    * @returns 按类型映射伪状态码的结构化错误（overloaded→529、rate limit→429、timeout→504）。
    */
-  public static streamError(provider: string, errorType: string, message: string): ModelCallError {
-    const status = /overloaded/i.test(errorType)
+  public static streamError(provider: string, errorType: string, message: string, usage?: ModelUsage): ModelCallError {
+    const kind = `${errorType} ${message}`;
+    const status = /invalid[_ -]?(?:request|argument|params)|request is invalid/i.test(kind) ? 400
+      : /authentication|unauthorized|invalid[_ -]?(?:api[_ -]?key|token)/i.test(kind) ? 401
+      : /permission|forbidden|access[_ -]?denied/i.test(errorType) ? 403
+      : /insufficient[_ -]?quota|quota[_ -]?exceeded/i.test(kind) ? 402
+      : /overloaded/i.test(errorType)
       ? 529
       : /rate.?limit/i.test(errorType)
         ? 429
@@ -141,6 +146,7 @@ export class ModelHttpErrors {
       {
         status,
         retryable: ModelHttpErrors.retryableOf(status),
+        usage,
       },
     );
   }

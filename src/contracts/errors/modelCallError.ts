@@ -1,4 +1,5 @@
 import { OmniError, ErrorCode } from './omniError.ts';
+import type { ModelUsage } from '../ports/model/modelUsage.ts';
 
 /**
  * 模型调用错误（结构化，便于重试决策；#M6）。
@@ -7,6 +8,8 @@ import { OmniError, ErrorCode } from './omniError.ts';
  * 不得承载 `class` 实现。原路径 `ports/model.ts` 仍以 `export` 再导出本类，调用点零改动。
  */
 export class ModelCallError extends OmniError {
+  /** Known provider usage remains chargeable when a response fails. */
+  public readonly usage?: ModelUsage | undefined;
   /** HTTP 状态码（网络层错误为 undefined）。 */
   public readonly status?: number | undefined;
   /** 是否可重试（429/408/5xx 通常可重试，4xx 客户端错误通常不可）。 */
@@ -34,6 +37,7 @@ export class ModelCallError extends OmniError {
       readonly attempts?: number | undefined;
       readonly retryAfterMs?: number | undefined;
       readonly responseBody?: string | undefined;
+      readonly usage?: ModelUsage | undefined;
     },
   ) {
     super(ErrorCode.MODEL_CALL_ERROR, message);
@@ -43,5 +47,6 @@ export class ModelCallError extends OmniError {
     this.attempts = opts.attempts;
     this.retryAfterMs = opts.retryAfterMs;
     this.responseBody = opts.responseBody;
+    this.usage = opts.usage;
   }
 }

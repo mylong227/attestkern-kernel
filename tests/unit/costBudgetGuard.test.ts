@@ -11,10 +11,22 @@ import { test } from 'vitest';
 
 import { CostBudget } from '../../src/kernel/adapters/model/costBudget.ts';
 import { TokenCount } from '../../src/kernel/util/tokenCount.ts';
+import { BudgetedModel } from '../../src/kernel/adapters/model/budgetedModel.ts';
+import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import type { ModelUsage, RoutePrice } from '../../src/contracts/ports/model/model.ts';
 
 /** 测试价目：每百万 token 1 USD（便于用大调用量精确跨过硬预算）。 */
 const pricing = new Map<string, RoutePrice>([['measure-test', { inputPer1M: 1, outputPer1M: 1 }]]);
+
+test('响应失败时已知的模型用量仍记入费用', async () => {
+  const budget = new CostBudget(1, pricing);
+  const model = new BudgetedModel({ name: 'measure-test', generate: async () => {
+    throw new ModelCallError('invalid request', { status: 400, retryable: false,
+      usage: { promptTokens: 10, completionTokens: 2, totalTokens: 12 } });
+  } }, budget);
+  await assert.rejects(model.generate({ messages: [], tools: [], maxOutputTokens: 20 }), ModelCallError);
+  assert.ok(Math.abs(budget.spentUsd - 12 / 1_000_000) < 1e-12);
+});
 
 test('TokenCount.of：缺失/NaN/Infinity/负数/非数字一律收窄为 0', () => {
   assert.equal(TokenCount.of(12), 12);

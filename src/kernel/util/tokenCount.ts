@@ -1,3 +1,5 @@
+import type { ModelUsage } from '../../contracts/ports/model/modelUsage.ts';
+
 /**
  * token 计数取值的**唯一**收窄实现（2026-11-08 审计 P0-3）。
  *
@@ -22,6 +24,22 @@ export class TokenCount {
    */
   public static of(value: unknown): number {
     return TokenCount.isCount(value) ? value : 0;
+  }
+
+  /** Sum known usage across continuation/retry attempts, retaining optional cost fields. */
+  public static mergeUsage(a: ModelUsage | undefined, b: ModelUsage | undefined): ModelUsage | undefined {
+    if (a === undefined) return b;
+    if (b === undefined) return a;
+    return {
+      promptTokens: a.promptTokens + b.promptTokens,
+      completionTokens: a.completionTokens + b.completionTokens,
+      totalTokens: a.totalTokens + b.totalTokens,
+      ...(a.cachedPromptTokens === undefined && b.cachedPromptTokens === undefined ? {} :
+        { cachedPromptTokens: (a.cachedPromptTokens ?? 0) + (b.cachedPromptTokens ?? 0) }),
+      ...(a.cacheCreationPromptTokens === undefined && b.cacheCreationPromptTokens === undefined ? {} :
+        { cacheCreationPromptTokens: (a.cacheCreationPromptTokens ?? 0) + (b.cacheCreationPromptTokens ?? 0) }),
+      ...(a.estimated === true || b.estimated === true ? { estimated: true } : {}),
+    };
   }
 
   /**

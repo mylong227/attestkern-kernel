@@ -15,25 +15,26 @@ export class TurnTokenBudget {
     this.limit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 0;
     this.reserve = soft > 0 && soft < this.limit ? this.limit - Math.floor(soft) : 0;
   }
-  public outputLimit(request: ModelRequest, finalizing: boolean): number | undefined {
+  public outputLimit(request: ModelRequest, finalizing: boolean, auxiliary = false): number | undefined {
     if (this.limit === 0) return request.maxOutputTokens;
-    const available = Math.floor(this.limit - this.consumed - this.inputTokens(request) - (finalizing ? 0 : this.reserve));
+    const input = auxiliary ? this.estimator.reserveInput(request) : this.inputTokens(request);
+    const available = Math.floor(this.limit - this.consumed - input - (finalizing ? 0 : this.reserve));
     if (available <= 0) throw new TokenBudgetExceededError(this.limit, this.consumed);
     return Math.min(request.maxOutputTokens ?? available, available);
   }
-  public record(request: ModelRequest, output: ModelOutput): void {
+  public record(request: ModelRequest, output: ModelOutput, auxiliary = false): void {
     if (this.limit === 0) return;
     const prompt = output.usage?.promptTokens;
     const estimated = this.estimateInput(request);
-    if (prompt !== undefined && Number.isFinite(prompt) && prompt > 0 && estimated > 0 && output.usage?.estimated !== true) {
+    if (!auxiliary && (output.attempts ?? 1) === 1 && prompt !== undefined && Number.isFinite(prompt) && prompt > 0 && estimated > 0 && output.usage?.estimated !== true) {
       this.promptFactor = Math.max(this.promptFactor, prompt / estimated);
     }
     const measured = output.usage?.totalTokens;
     const completion = output.usage?.completionTokens;
-    if (completion !== undefined && Number.isFinite(completion) && completion > 0) this.outputTokens = Math.max(this.outputTokens, completion);
+    if (!auxiliary && (output.attempts ?? 1) === 1 && completion !== undefined && Number.isFinite(completion) && completion > 0) this.outputTokens = Math.max(this.outputTokens, completion);
     this.consumed += measured !== undefined && Number.isFinite(measured) && measured >= 0 ? measured :
-      this.inputTokens(request) + this.estimator.estimate(`${output.text ?? ''}${output.reasoning ?? ''}${JSON.stringify(output.toolCalls ?? [])}`);
-    this.nextRequestTokens = this.inputTokens(request) + this.outputTokens;
+      (auxiliary ? this.estimator.reserveInput(request) : this.inputTokens(request)) + this.estimator.estimate(`${output.text ?? ''}${output.reasoning ?? ''}${JSON.stringify(output.toolCalls ?? [])}`);
+    if (!auxiliary) this.nextRequestTokens = this.inputTokens(request) + this.outputTokens;
   }
   public get nearSoftLimit(): boolean {
     return this.reserve > 0 && this.consumed + this.nextRequestTokens >= this.limit - this.reserve;
