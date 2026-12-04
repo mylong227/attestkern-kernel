@@ -6,6 +6,8 @@ import type { TaintAttestation } from '../../security/contextTaint.ts';
 export interface ToolContext {
   readonly sessionId: string;
   readonly workspaceRoot: string;
+  /** Host-owned subprocess environment; models cannot set this through tool arguments. */
+  readonly environment?: Readonly<Record<string, string>> | undefined;
   /**
    * 会话取消信号（V2 取消传播，可选）：由 `StepToolExecutor` 从本会话取消令牌注入。
    * 长任务工具（subagent / run_workflow / run_goal）据此把取消下传子代，

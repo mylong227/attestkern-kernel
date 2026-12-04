@@ -21,6 +21,14 @@
 ### Notes
 - 旧结构预算零余量；必要的预算校准、提前提醒、按需压缩与中断交接净增源码 26 行，边界计量及定时器清理净增脚本 15 行（175558 / 13504），其余门槛保留。
 
+## Unreleased
+
+## 0.1.0-alpha.59 — 2026-12-04
+
+### Added
+- Host-owned ToolContext.environment scopes foreground, background and interactive shell environments for isolated tasks while preserving the default environment.
+- Keep the WorkflowStepBinding type exported for host consumers; prototype bindings, workspace ownership and cancellation remain covered.
+
 ## Unreleased — 2026-12-04（应用兼容与评测工具可达性）
 
 ### Fixed

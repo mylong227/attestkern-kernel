@@ -195,7 +195,7 @@ export class ShellTool {
       // 后台命令同样可能改文件（`npm install` / 代码生成器）；账本一并失效，
       // 否则紧接着的 write_file 会把它的改动静默抹掉（见 `ledger` 字段注释）。
       this.invalidateLedger(command, context.workspaceRoot);
-      return this.startBackground(call.id, executable);
+      return this.startBackground(call.id, executable, context.environment);
     }
 
     const usePty = call.arguments['tty'] === true;
@@ -203,7 +203,7 @@ export class ShellTool {
       const timeoutMs = this.effectiveTimeout(call.arguments['timeout_ms']);
       const outcome = await this.runtime.runner.run(executable, {
         cwd,
-        env: ShellChildEnv.clean(),
+        env: { ...ShellChildEnv.clean(), ...context.environment },
         timeoutMs,
         maxBufferBytes: this.maxBufferBytes,
         pty: usePty,
@@ -250,12 +250,12 @@ export class ShellTool {
    * @param command 已通过校验与裁决的命令文本。
    * @returns ok:true 并附作业 id 与取输出的用法；未注入注册表时 ok:false（不静默退化为前台）。
    */
-  private startBackground(callId: string, command: string): ToolResult {
+  private startBackground(callId: string, command: string, environment?: Readonly<Record<string, string>>): ToolResult {
     if (this.jobs === undefined) {
       return this.failure(callId, `后台执行未启用（组合根未注入 BackgroundJobRegistry）`);
     }
     try {
-      const job = this.jobs.start(command, ShellChildEnv.clean());
+      const job = this.jobs.start(command, { ...ShellChildEnv.clean(), ...environment });
       return {
         callId,
         ok: true,
