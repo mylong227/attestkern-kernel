@@ -2,6 +2,7 @@ import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { realpathSync } from 'node:fs';
 import type { AgentResult } from '../../contracts/ports/runtime/agent.ts';
 import type { WorkflowStepBinding } from '../../contracts/ports/autonomy/workflowStepBinding.ts';
+export type { WorkflowStepBinding } from '../../contracts/ports/autonomy/workflowStepBinding.ts';
 import { WorkflowCycleError } from './workflowCycleError.ts';
 import { WorkflowGuard } from './workflowGuard.ts';
 import { WorkflowRunLock } from './workflowRunLock.ts';

@@ -162,7 +162,7 @@ export class ShellInteractiveTool {
     try {
       const outcome = await this.executor.run(argv.bin, argv.args, {
         cwd,
-        env: ShellChildEnv.clean(),
+        env: { ...ShellChildEnv.clean(), ...context.environment },
         timeoutMs,
         // 转发会话取消（2026-09-26 审计 S12）：前台 shell 早已透传 `context.signal`，
         // 交互式这条支路漏了 ⇒ 撤销回合也停不下来，命令最长跑到 1 小时上限。

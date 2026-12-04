@@ -1,3 +1,11 @@
+## Unreleased
+
+## 0.1.0-alpha.59 — 2026-12-04
+
+### Added
+- Host-owned ToolContext.environment scopes foreground, background and interactive shell environments for isolated tasks while preserving the default environment.
+- Keep the WorkflowStepBinding type exported for host consumers; prototype bindings, workspace ownership and cancellation remain covered.
+
 ## Unreleased — 2026-12-04（应用兼容与评测工具可达性）
 
 ### Fixed
