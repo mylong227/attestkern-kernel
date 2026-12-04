@@ -211,7 +211,8 @@ export class PatchApplier {
     original: string,
     hunks: readonly Hunk[],
   ): { ok: true; content: string } | { ok: false; error: string } {
-    // 空文件用空行数组表示：`split('\n')` 会产生一个空串元素，会让 `@@ -0,0` 新文件补丁多出空行。
+    // 空文件用空行数组表示：`split('\n')` 的空串元素会让 `@@ -0,0` 新文件补丁多出空行；应用后补回末行换行
+    //（unified diff 的每个 `+` 行都带行尾换行，本工具不认 `\ No newline` 标记；否则新建文件没有末行换行）。
     const lines = original === '' ? [] : original.split('\n');
     const context: ApplyContext = { lines, eol: PatchApplier.eolOf(lines) };
     let offset = 0;
@@ -222,6 +223,7 @@ export class PatchApplier {
       }
       offset = applied.offset;
     }
+    if (original === '' && context.lines.length > 0) context.lines.push('');
     return { ok: true, content: context.lines.join('\n') };
   }
 

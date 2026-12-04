@@ -608,5 +608,4 @@ export class ApplyPatchTool {
       typeof error === 'object' && error !== null && (error as { code?: string }).code === 'ENOENT'
     );
   }
-
 }
