@@ -391,7 +391,8 @@ export class StepRunner {
       );
       const continuation: ModelMessage[] = [
         ...messages,
-        { role: 'assistant', content: partial },
+        { role: 'assistant', content: partial,
+          reasoningContent: output.reasoning, reasoningSignature: output.reasoningSignature },
         {
           role: 'user',
           content: HarnessTexts.runtime('continuationPrompt'),

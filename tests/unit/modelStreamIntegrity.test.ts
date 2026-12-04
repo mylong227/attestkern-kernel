@@ -38,6 +38,35 @@ const sseResponse = (frames: readonly string[]): Response =>
 
 const request = (messages: ModelRequest['messages']): ModelRequest => ({ messages, tools: [] });
 
+test('OpenAI 错误后的计费尾帧仍入账，不转发尾部文本或工具增量', async () => {
+  const texts: string[] = [];
+  const tools: ToolInputDelta[] = [];
+  await withFetch(async () => sseResponse([
+    'data: ' + JSON.stringify({ error: { code: '400001', message: 'The request is invalid.' } }),
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: '不得当作成功', tool_calls: [{ index: 0, function: { name: 'shell', arguments: '{}' } }] } }] }),
+    'data: ' + JSON.stringify({ choices: [], usage: { prompt_tokens: 1801, completion_tokens: 2531, total_tokens: 4325 } }),
+    'data: [DONE]',
+  ]), async () => {
+    const model = new OpenAiCompatibleModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'test' });
+    await assert.rejects(model.stream(request([{ role: 'user', content: 'hello' }]), {
+      onText: (text) => texts.push(text), onToolInput: (delta) => tools.push(delta),
+    }), (error: unknown) => error instanceof ModelCallError && error.status === 400 && !error.retryable &&
+      error.usage?.promptTokens === 1801 && error.usage.completionTokens === 2531 && error.usage.totalTokens === 4332);
+  });
+  assert.deepEqual(texts, []);
+  assert.deepEqual(tools, []);
+});
+
+test('OpenAI EOF 不完整仍失败，但已返回的用量不能丢失', async () => {
+  await withFetch(async () => sseResponse([
+    'data: ' + JSON.stringify({ choices: [{ delta: { content: 'partial' } }], usage: { prompt_tokens: 10, completion_tokens: 2, total_tokens: 12 } }),
+  ]), async () => {
+    const model = new OpenAiCompatibleModel({ baseUrl: 'http://model.test', apiKey: 'k', model: 'test' });
+    await assert.rejects(model.stream(request([{ role: 'user', content: 'hello' }]), { onText: () => undefined }),
+      (error: unknown) => error instanceof ModelCallError && error.usage?.totalTokens === 12);
+  });
+});
+
 test('OpenAI 流中无效请求不可重试，并保留错误前已返回的用量', async () => {
   let calls = 0;
   await withFetch(async () => {

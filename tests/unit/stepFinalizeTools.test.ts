@@ -34,6 +34,27 @@ import type { ToolCall, ToolContext, ToolDefinition, ToolPort, ToolResult } from
 /** 兜底交接指令（判别「兜底请求 vs 主步请求」的唯一锚点：末条消息内容）。 */
 const HANDOFF = HarnessTexts.runtime('finalizeHandoffPrompt');
 
+test('连续截断的续写分别保留每次响应的思考内容和签名', async () => {
+  const sessionId = 'continuation-reasoning';
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), sessionId);
+  recorder.user('继续完成回答。');
+  const requests: ModelRequest[] = [];
+  const step = new StepRunner({
+    model: { name: 'truncated-thinking', generate: async (request) => {
+      requests.push(request);
+      const count = requests.length;
+      return { text: `part-${count}`, reasoning: `reason-${count}`, reasoningSignature: `sig-${count}`,
+        finishReason: count < 3 ? 'length' : 'stop' };
+    } }, tools: new SingleToolPort(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+    repoMapContext: new RepoMapContextEngine(), recorder, sessionId,
+  });
+  assert.equal(await step.run({ sessionId, workspaceRoot: process.cwd() }), 'text');
+  assert.equal(requests.length, 3);
+  const history = requests[2]?.messages.filter((message) => message.role === 'assistant');
+  assert.deepEqual(history?.map((message) => [message.reasoningContent, message.reasoningSignature]),
+    [['reason-1', 'sig-1'], ['reason-2', 'sig-2']]);
+});
+
 test('自动审查计入回合用量，剩余预算不足时不发送，取消信号贯通审查', async () => {
   for (const mode of ['metered', 'unaffordable', 'cancelled'] as const) {
     const sessionId = `review-${mode}`;

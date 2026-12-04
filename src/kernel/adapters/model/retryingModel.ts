@@ -105,11 +105,7 @@ export class RetryingModel implements ModelPort {
         await this.waitBackoff(err, attempt, signal);
       }
     }
-    if (lastError instanceof ModelCallError && knownUsage !== undefined) lastError = new ModelCallError(lastError.message, {
-      ...(lastError.status === undefined ? {} : { status: lastError.status }), retryable: lastError.retryable,
-      attemptsExhausted: lastError.attemptsExhausted, attempts: Math.max(attempt, lastError.attempts ?? 1),
-      retryAfterMs: lastError.retryAfterMs, responseBody: lastError.responseBody, usage: knownUsage,
-    });
+    if (lastError instanceof ModelCallError && knownUsage !== undefined) lastError = ModelCallError.withUsage(lastError, knownUsage, Math.max(attempt, lastError.attempts ?? 1));
     if (lastError instanceof ModelCallError && lastError.attemptsExhausted) throw lastError;
     if (RetryingModel.isRetryable(lastError)) {
       const modelError = lastError instanceof ModelCallError ? lastError : undefined;

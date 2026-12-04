@@ -10,6 +10,7 @@ StreamCallbacks,
 } from '../../../contracts/ports/model/model.ts';
 import { ModelFinishReasons } from '../../util/modelFinishReasons.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
+import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import { ToolRoundSanitizer } from '../../util/toolRoundSanitizer.ts';
 import { ModelHttpErrors } from './modelHttpErrors.ts';
 import { ModelReasoningEfforts } from './modelReasoningEfforts.ts';
@@ -158,18 +159,24 @@ export class OpenAiCompatibleModel implements ModelPort {
       finishReason: undefined,
       sawDone: false,
     };
-    await sseParser.read(streamBody, (event) => {
-      // 每个 SSE 事件块都算「有进展」：只要流持续吐字，长响应就不会被空闲超时误杀。
-      guard?.touch();
-      this.handleStreamEvent(event.data, callbacks, state);
-    });
-    // 2026-10-28：EOF 不等于「正常完成」。既没 `finish_reason` 也没 `[DONE]` 就结束，
-    // 说明连接被中途切断——半截工具参数会被 `ToolArgumentParser.parse` 当合法 JSON 执行。
-    // 判据已收口到 `StreamCompleteness`（2026-11-07 审计 P0：五条通路共用同一 fail-closed 口径）。
-    StreamCompleteness.assertComplete(
-      { terminal: state.sawDone, finishReason: state.finishReason },
-      `OpenAI 兼容`,
-    );
+    try {
+      await sseParser.read(streamBody, (event) => {
+        // 每个 SSE 事件块都算「有进展」：只要流持续吐字，长响应就不会被空闲超时误杀。
+        guard?.touch();
+        this.handleStreamEvent(event.data, callbacks, state);
+      });
+      if (state.error !== undefined) throw state.error;
+      // 2026-10-28：EOF 不等于「正常完成」。既没 `finish_reason` 也没 `[DONE]` 就结束，
+      // 说明连接被中途切断——半截工具参数会被 `ToolArgumentParser.parse` 当合法 JSON 执行。
+      // 判据已收口到 `StreamCompleteness`（2026-11-07 审计 P0：五条通路共用同一 fail-closed 口径）。
+      StreamCompleteness.assertComplete(
+        { terminal: state.sawDone, finishReason: state.finishReason },
+        `OpenAI 兼容`,
+      );
+    } catch (error) {
+      const failure = request.signal?.aborted === true ? error : state.error ?? error;
+      throw failure instanceof ModelCallError ? ModelCallError.withUsage(failure, state.usage) : failure;
+    }
     const text = state.chunks.length > 0 ? state.chunks.join('') : undefined;
     const reasoning = state.reasoningChunks.length > 0 ? state.reasoningChunks.join('') : undefined;
     const blocks = state.toolBlocks
@@ -470,15 +477,21 @@ export class OpenAiCompatibleModel implements ModelPort {
     // `prompt_cache_hit_tokens`）——缺字段时为 undefined，读者侧据此区分「未知」与「0 命中」。
     // 2026-11-08 审计 P0-3：wire 的计数字段一律经 `TokenCount.of` 收窄（缺字段/NaN/字符串
     // 一律记 0），否则一次畸形 usage 会让成本预算的累计值变成 NaN，硬熔断从此永不触发。
-    if (body.usage !== undefined && body.usage !== null) {
-      output.usage = {
-        promptTokens: TokenCount.of(body.usage.prompt_tokens),
-        completionTokens: TokenCount.of(body.usage.completion_tokens),
-        totalTokens: TokenCount.of(body.usage.total_tokens),
-        cachedPromptTokens: this.promptCache.readOpenAiCompatible(body.usage),
-      };
-    }
+    const usage = this.usageOf(body.usage);
+    if (usage !== undefined) output.usage = usage;
     return output;
+  }
+
+  /** The total cannot be lower than the provider's known input and output counts. */
+  private usageOf(usage: ChatCompletionResponse['usage']): ModelUsage | undefined {
+    if (usage == null) return undefined;
+    const promptTokens = TokenCount.of(usage.prompt_tokens);
+    const completionTokens = TokenCount.of(usage.completion_tokens);
+    return {
+      promptTokens, completionTokens,
+      totalTokens: Math.max(TokenCount.of(usage.total_tokens), promptTokens + completionTokens),
+      cachedPromptTokens: this.promptCache.readOpenAiCompatible(usage),
+    };
   }
 
   /** 解析单个工具调用。
@@ -527,12 +540,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     // 注意：中间块常回传 usage:null，必须用 != null 同时排除 null/undefined。
     // 2026-11-08 审计 P0-3：计数字段经 `TokenCount.of` 收窄，畸形值记 0 而不是把 NaN 传给预算。
     if (json.usage != null) {
-      state.usage = {
-        promptTokens: TokenCount.of(json.usage.prompt_tokens),
-        completionTokens: TokenCount.of(json.usage.completion_tokens),
-        totalTokens: TokenCount.of(json.usage.total_tokens),
-        cachedPromptTokens: this.promptCache.readOpenAiCompatible(json.usage),
-      };
+      state.usage = this.usageOf(json.usage);
     }
     const delta = json.choices?.[0]?.delta;
     const finishReason = json.choices?.[0]?.finish_reason;
@@ -541,15 +549,16 @@ export class OpenAiCompatibleModel implements ModelPort {
     }
     // 流中错误负载（2026-10-03 修，审计 D3）：`{"error":{…}}` 形式的帧此前因取不到
     // `choices[0].delta` 被静默忽略（error 帧根本没有 choices，直接读 choices[0] 还会
-    // TypeError）。显式上抛结构化错误中断流。
-    if (delta === undefined && typeof json.error === 'object' && json.error !== null) {
-      throw ModelHttpErrors.streamError(
+    // TypeError）。保留结构化错误，只再读取计费尾帧，不再转发文本或工具。
+    if (typeof json.error === 'object' && json.error !== null) {
+      state.error ??= ModelHttpErrors.streamError(
         `OpenAI 兼容端点`,
         json.error.code ?? json.error.type ?? 'unknown',
         json.error.message ?? '',
         state.usage,
       );
     }
+    if (state.error !== undefined) return;
     // #B3 工具调用参数渐进增量（OpenAI 把参数拆成多个 arguments 片段推送）。
     // 2026-11-08 审计 P0-4：槽位不再硬编码 `tc.index ?? 0`。端点省略 index 时把**两条不同
     // 调用**（各自带 id/name）全塞进 0 号块，后到者覆盖 id/name、arguments 被拼成非法 JSON
