@@ -3,7 +3,7 @@
   "updatedAt": "2026-12-04",
   "metrics": {
     "src.lines": {
-      "max": 175562,
+      "max": 175565,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {

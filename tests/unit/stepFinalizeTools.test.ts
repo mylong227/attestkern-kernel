@@ -23,6 +23,7 @@ import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
 import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
 import { TokenEstimator } from '../../src/kernel/context/tokenEstimator.ts';
 import { TokenBudgetExceededError } from '../../src/kernel/core/turn/tokenBudgetExceededError.ts';
+import { SessionProjector } from '../../src/kernel/workbench/projectSession/sessionProjector.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ToolCall, ToolDefinition, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
 
@@ -160,10 +161,29 @@ test('交接请求失败时不返回旧计划，正常结论不会多发交接�
     } };
     const { running } = rigOf(recorder, model);
     const result = await running as { finalText?: string; truncated: boolean };
-    assert.equal(result.finalText, interrupted ? undefined : '完成。');
+    assert.equal(result.finalText, interrupted ? HarnessTexts.runtime('incompleteTurnHandoff') : '完成。');
     assert.equal(result.truncated, interrupted);
     assert.equal(calls, interrupted ? 3 : 1);
   }
+});
+
+test('预算耗尽无法请求模型时仍给出未完成交接，且不新增模型调用', async () => {
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), 's-budget-handoff');
+  recorder.user('修复文件并验证结果。');
+  let calls = 0;
+  const stepRunner = new StepRunner({
+    model: { name: 'must-not-send', generate: async () => { calls += 1; return { text: '不应发送此请求' }; } },
+    tools: new SingleToolPort(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+    repoMapContext: new RepoMapContextEngine(), recorder, sessionId: 's-budget-handoff',
+  });
+  const runner = new TurnRunner({ stepRunner, recorder, policy: TurnPolicy.of({ maxSteps: 2, tokenBudget: 1, softTokenBudget: 0 }) });
+  const result = await runner.run({ sessionId: 's-budget-handoff', workspaceRoot: process.cwd() });
+  assert.equal(result.finalText, HarnessTexts.runtime('incompleteTurnHandoff'));
+  const visible = SessionProjector.project(recorder.allEvents()).messages;
+  assert.ok(visible.some((message) => message.kind === 'message' && message.role === 'assistant' && message.content === result.finalText), '网页投影必须包含与 API 返回值相同的交接');
+  assert.equal(result.truncated, true);
+  assert.equal(result.aborted, false);
+  assert.equal(calls, 0);
 });
 
 test('预算拒绝后仅压缩一次历史，能放入剩余额度才调用模型', async () => {

@@ -101,6 +101,7 @@ export const harnessTextsShape = Shape.objectOf({
     budgetExceededNotice: Shape.isString,
     stepRetryNotice: Shape.isString,
     softBudgetNotice: Shape.isString,
+    incompleteTurnHandoff: Shape.isString,
     turnEnvelopeExceeded: Shape.isString,
     capflowDenied: Shape.isString,
     capflowApprovalDenied: Shape.isString,

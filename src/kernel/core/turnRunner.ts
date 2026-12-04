@@ -543,14 +543,16 @@ export class TurnRunner {
    *
    * 自然收敛时复用结论；中断时生成交接，避免把工具执行前的计划当成最终答复。
    * @param converged 是否已经由完成判定收敛。
-   * @returns 结论或交接文本；交接失败时为 undefined。
+   * @returns 结论或交接；中断且无法生成交接时明确说明未完成。
    */
   private async finalTextOf(converged: boolean): Promise<string | undefined> {
     const existing = this.recorder.lastAssistantText();
+    const fallback = converged ? undefined : HarnessTexts.runtime('incompleteTurnHandoff');
     if (converged && existing !== undefined && existing.trim() !== '') return existing;
-    if (typeof this.stepRunner.finalize !== 'function') return undefined;
-    const summary = await this.stepRunner.finalize();
-    return summary !== undefined && summary.trim() !== '' ? summary : undefined;
+    const summary = typeof this.stepRunner.finalize === 'function' ? await this.stepRunner.finalize() : undefined;
+    if (summary !== undefined && summary.trim() !== '') return summary;
+    if (fallback !== undefined) this.recorder.assistant(fallback);
+    return fallback;
   }
   /**
    * 每 20 步自动落一次事件检查点（LR-06）。失败只告警——检查点是增强，不是主流程闸门。
