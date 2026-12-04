@@ -20,6 +20,9 @@ import { AutoApproval } from '../../src/kernel/adapters/approval/autoApproval.ts
 import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import { RepoMapContextEngine } from '../../src/kernel/context/repoMap/repoMapContextEngine.ts';
 import { HarnessTexts } from '../../src/kernel/util/harnessTexts.ts';
+import { ContextCompactor } from '../../src/kernel/context/contextCompactor.ts';
+import { TokenEstimator } from '../../src/kernel/context/tokenEstimator.ts';
+import { TokenBudgetExceededError } from '../../src/kernel/core/turn/tokenBudgetExceededError.ts';
 import type { ModelOutput, ModelPort, ModelRequest } from '../../src/contracts/ports/model/model.ts';
 import type { ToolCall, ToolDefinition, ToolPort, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
 
@@ -94,7 +97,7 @@ class ScriptedModel implements ModelPort {
 /** 组装 StepRunner + TurnRunner（主步恒空响应 → 跑满 maxSteps → 兜底摘要）。 */
 const rigOf = (
   recorder: SessionRecorder,
-  model: ScriptedModel,
+  model: ModelPort,
 ): { readonly running: Promise<unknown>; readonly runner: TurnRunner } => {
   const stepRunner = new StepRunner({
     model,
@@ -127,6 +130,72 @@ test('兜底摘要沿用主请求的 tools 数组：模型直接产出文本 ⇒
     .all()
     .find((event) => event.type === 'assistant' && String((event.payload as { content?: string }).content ?? '').includes('兜底结论'));
   assert.ok(assistant !== undefined, '兜底文本必须落事件流');
+});
+
+test('工具前的计划不能代替中断后的交接，交接用量计入且仍报告未完成', async () => {
+  const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), 's-finalize-tools');
+  const requests: ModelRequest[] = [];
+  const model: ModelPort = { name: 'interrupted-plan', generate: async (request) => {
+    requests.push(request);
+    return isFinalizeRequest(request)
+      ? { text: '只完成了读取，修改尚未完成。', usage: { promptTokens: 3, completionTokens: 2, totalTokens: 5 } }
+      : { text: '我先读取文件。', toolCalls: [{ id: `read-${requests.length}`, name: 'read_file', arguments: {} }], usage: { promptTokens: 6, completionTokens: 4, totalTokens: 10 } };
+  } };
+  const { running } = rigOf(recorder, model);
+  const result = await running as { finalText: string; truncated: boolean; usageTokens: number };
+  assert.equal(result.finalText, '只完成了读取，修改尚未完成。');
+  assert.equal(result.truncated, true);
+  assert.equal(result.usageTokens, 25);
+  assert.equal(requests.filter(isFinalizeRequest).length, 1);
+});
+
+test('交接请求失败时不返回旧计划，正常结论不会多发交接请求', async () => {
+  for (const interrupted of [true, false]) {
+    const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), 's-finalize-tools');
+    let calls = 0;
+    const model: ModelPort = { name: 'handoff-failure', generate: async (request) => {
+      calls += 1;
+      if (isFinalizeRequest(request)) throw new Error('handoff unavailable');
+      return interrupted ? { text: '准备读取', toolCalls: [{ id: `read-${calls}`, name: 'read_file', arguments: {} }] } : { text: '完成。' };
+    } };
+    const { running } = rigOf(recorder, model);
+    const result = await running as { finalText?: string; truncated: boolean };
+    assert.equal(result.finalText, interrupted ? undefined : '完成。');
+    assert.equal(result.truncated, interrupted);
+    assert.equal(calls, interrupted ? 3 : 1);
+  }
+});
+
+test('预算拒绝后仅压缩一次历史，能放入剩余额度才调用模型', async () => {
+  for (const irreducible of [false, true]) {
+    const recorder = new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), 's-budget-context');
+    recorder.user('修复用户指定的文件，保持公开接口。');
+    if (!irreducible) for (let i = 0; i < 20; i += 1) {
+      recorder.user(`检查阶段 ${i}`);
+      recorder.assistant('已经检查的旧文件细节。'.repeat(100));
+    }
+    recorder.user('继续完成修复。');
+    const requests: ModelRequest[] = [];
+    const step = new StepRunner({
+      model: { name: 'compact-before-send', generate: async (request) => { requests.push(request); return { text: '完成。' }; } },
+      tools: new SingleToolPort(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
+      repoMapContext: new RepoMapContextEngine(), recorder, sessionId: 's-budget-context',
+      fragments: irreducible ? ['必须保留的系统约束。'.repeat(1000)] : [],
+      compactor: new ContextCompactor({ maxTokens: 100_000, keepRecent: 2 }), maxOutputTokens: 128,
+    });
+    step.configureBudget(2000, 0);
+    const run = step.run({ sessionId: 's-budget-context', workspaceRoot: process.cwd() });
+    if (irreducible) {
+      await assert.rejects(run, TokenBudgetExceededError);
+      assert.equal(requests.length, 0);
+    } else {
+      assert.equal(await run, 'text');
+      assert.equal(requests.length, 1, '被本地预算挡住的原请求不得发送');
+      const request = requests[0]!;
+      const estimator = new TokenEstimator();
+      assert.ok(estimator.estimateMessages(request.messages) + estimator.estimate(JSON.stringify(request.tools)) + request.maxOutputTokens! <= 2000);
+    }
+  }
 });
 
 test('模型仍调工具 ⇒ 无工具回退一次并拿到文本（两段式）', async () => {

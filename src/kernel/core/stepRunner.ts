@@ -14,6 +14,7 @@ import { ContextBreakdownEstimator } from '../context/contextBreakdownEstimator.
 import { TokenEstimator } from '../context/tokenEstimator.ts';
 import { StepContextBuilder } from './stepContextBuilder.ts';
 import { TurnTokenBudget } from './turn/turnTokenBudget.ts';
+import { TokenBudgetExceededError } from './turn/tokenBudgetExceededError.ts';
 import { StepToolExecutor } from './stepToolExecutor.ts';
 import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
 import type { ToolResultBudgetReadout } from '../../contracts/ports/composition/toolResultBudgetReadout.ts';
@@ -43,6 +44,7 @@ export class StepRunner {
   private readonly tokenBudget: TurnTokenBudget;
   private measuredTokens: number = 0;
   public get measuredTokensOfTurn(): number { return this.measuredTokens; }
+  public get nearSoftTokenBudget(): boolean { return this.tokenBudget.nearSoftLimit; }
   private readonly contextBuilder: StepContextBuilder;
   private readonly toolExecutor: StepToolExecutor;
   /** 上下文容量分解器：在发请求的同一位置对「实际送出的消息 + 工具」取实测快照。 */
@@ -426,10 +428,12 @@ export class StepRunner {
     try {
       return await this.invoke(this.deps.model, messages, tools);
     } catch (error) {
-      if (StepRunner.isPromptTooLong(error) && this.deps.compactor !== undefined) {
+      const budgetBlocked = error instanceof TokenBudgetExceededError;
+      if ((StepRunner.isPromptTooLong(error) || budgetBlocked) && this.deps.compactor !== undefined) {
         log.warn('model.context_overflow.recovering', { messageCount: messages.length });
-        this.deps.recorder.system(HarnessTexts.runtime('contextOverflowNotice'));
-        const forced = await this.contextBuilder.buildMessages({ tools }, true);
+        if (!budgetBlocked) this.deps.recorder.system(HarnessTexts.runtime('contextOverflowNotice'));
+        const maxTokens = budgetBlocked ? this.tokenBudget.contextLimit(this.deps.maxOutputTokens) : undefined;
+        const forced = await this.contextBuilder.buildMessages({ tools, maxTokens }, true);
         return await this.invoke(this.deps.model, forced, tools);
       }
       if (StepRunner.isOverload(error) && this.deps.fallbackModel !== undefined) {

@@ -48,4 +48,14 @@ test('actual coding runner can discover a hidden shell without restoring exclude
   expect(sandboxActions).toContain(TOOL_NAMES.toolSearch);
   expect(sandboxActions.every((target) => target === TOOL_NAMES.toolSearch)).toBe(true);
   expect(await sandbox.check({ kind: 'command', target: 'node index.js' })).toMatchObject({ allowed: false });
+
+  let calls = 0;
+  const failing: ModelPort = { name: 'paid-then-failed', generate: async () => {
+    calls += 1;
+    if (calls > 1) throw new Error('provider quota exhausted');
+    return { toolCalls: [{ id: 'lookup', name: TOOL_NAMES.toolSearch, arguments: { query: 'shell' } }], usage: { promptTokens: 100, completionTokens: 20, totalTokens: 120 } };
+  } };
+  const failure = await LongTaskRunCli.agentRunner(hostKernel, failing, 3, [])({ workspaceRoot: root, prompt: spec.prompt, maxTokens: spec.maxTokens, timeoutMs: 1000 });
+  expect(failure).toMatchObject({ exitCode: 1, timedOut: false, tokens: 120 });
+  expect(failure.transcript).toContain('provider quota exhausted');
 });

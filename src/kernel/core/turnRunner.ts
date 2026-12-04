@@ -284,13 +284,10 @@ export class TurnRunner {
       // 正常路径此处 serial 已一致（循环内已捕获）⇒ no-op；异常路径 serial 前进 ⇒ 补上。
       this.captureStepReadout();
     }
-    // #OBS-9：本回合未产出任何文本时（模型一直在调工具、或连续空响应、或失控熔断），
-    // 做一次「无工具」兜底调用强制总结。否则 finalText 为 undefined，用户侧就是
-    // 「转了很久没有结果」。判据是「本回合没有文本」而非退出路径——三种退出路径
-    // （步数耗尽 / 空转止损 / 失控熔断）都需要兜底；正常收敛不多花这一次调用。
+    // 中断后生成交接；自然收敛时复用结论，不增加模型调用。
     let finalText: string | undefined;
     try {
-      finalText = await this.finalTextOf();
+      finalText = await this.finalTextOf(converged);
     } finally {
       // M92 二轮 P2-1：finalize 兜底请求（含两段式回退）的读数经闸门补捕获——
       // finalize 完成后已写 lastContext/lastUsage/gap（completedRequests 推进）；
@@ -513,7 +510,7 @@ export class TurnRunner {
     softNudged: boolean,
   ): { readonly stop: boolean; readonly softNudged: boolean } {
     let nudged = softNudged;
-    if (this.softTokenBudget > 0 && !nudged && usageTokens >= this.softTokenBudget) {
+    if (this.softTokenBudget > 0 && !nudged && (usageTokens >= this.softTokenBudget || this.stepRunner.nearSoftTokenBudget)) {
       nudged = true;
       log.warn('turn.soft_token_budget_nudge', {
         steps,
@@ -543,17 +540,16 @@ export class TurnRunner {
   /**
    * 取本回合的最终文本（从 `run` 外移：铁律函数体上限，且这段是自洽的一件事）。
    *
-   * 口径：优先取模型本轮产出的最后一条 assistant 文本；**一条都没有**时（模型一直在调工具、
-   * 连续空响应、或失控熔断）做一次**无工具**的兜底调用（`StepRunner.finalize`），
-   * 强制它把"已完成但未落盘"的改动与结论交接出来——否则用户侧就是"转了很久没有结果"。
-   * @returns 最终文本；兜底也没产出时为 undefined。
+   * 自然收敛时复用结论；中断时生成交接，避免把工具执行前的计划当成最终答复。
+   * @param converged 是否已经由完成判定收敛。
+   * @returns 结论或交接文本；交接失败时为 undefined。
    */
-  private async finalTextOf(): Promise<string | undefined> {
+  private async finalTextOf(converged: boolean): Promise<string | undefined> {
     const existing = this.recorder.lastAssistantText();
-    if (existing !== undefined && existing.trim() !== '') return existing;
-    if (typeof this.stepRunner.finalize !== 'function') return existing;
+    if (converged && existing !== undefined && existing.trim() !== '') return existing;
+    if (typeof this.stepRunner.finalize !== 'function') return undefined;
     const summary = await this.stepRunner.finalize();
-    return summary !== undefined && summary.trim() !== '' ? summary : existing;
+    return summary !== undefined && summary.trim() !== '' ? summary : undefined;
   }
   /**
    * 每 20 步自动落一次事件检查点（LR-06）。失败只告警——检查点是增强，不是主流程闸门。

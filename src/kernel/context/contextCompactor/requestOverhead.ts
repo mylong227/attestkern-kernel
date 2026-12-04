@@ -13,6 +13,8 @@ import type { ToolDefinition } from "../../../contracts/ports/tool/tool.ts";
  * （fail-open 到 400）。把固定开销显式预留进同一预算，判据才与真实请求体同源。
  */
 export interface RequestOverhead {
+  /** Optional total request cap from the remaining turn budget. */
+  readonly maxTokens?: number | undefined;
   /** 本轮可见的工具定义（schema 会随请求发出）。 */
   readonly tools?: readonly ToolDefinition[] | undefined;
   /** 组装后追加到请求尾部的固定文本（repo-map 动态段；压缩时尚未拼入）。 */

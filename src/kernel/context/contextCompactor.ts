@@ -186,7 +186,8 @@ export class ContextCompactor {
    * @returns 可用预算（最低夹在基准阈值的 {@link MIN_BUDGET_SHARE} 比例以上）。
    */
   private effectiveThreshold(overhead?: RequestOverhead): number {
-    const base = this.threshold;
+    const cap = overhead?.maxTokens;
+    const base = cap !== undefined && Number.isFinite(cap) && cap >= 0 ? Math.min(this.threshold, cap) : this.threshold;
     const reserved = this.overheadTokens(overhead);
     if (reserved <= 0) {
       return base;

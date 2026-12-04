@@ -144,6 +144,7 @@ export class StepContextBuilder {
       const previous = this.compactionState;
       // 固定开销与消息共用同一份预算（工具 schema + **尚未拼入**的尾段：repo-map + 检索供给）。
       const requestOverhead: RequestOverhead = {
+        ...(overhead?.maxTokens !== undefined ? { maxTokens: overhead.maxTokens } : {}),
         ...(overhead?.tools !== undefined ? { tools: overhead.tools } : {}),
         ...(repoMap !== null || retrievalText !== null
           ? { trailingText: [repoMap, retrievalText].filter((part) => part !== null).join('\n\n') }

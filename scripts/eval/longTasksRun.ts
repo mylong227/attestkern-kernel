@@ -272,13 +272,27 @@ export class LongTaskRunCli {
    */
   static agentRunner(kernel, model, maxSteps, fragments) {
     return async (input) => {
+      let tokens = 0;
+      const record = (output) => {
+        const total = output.usage?.totalTokens;
+        if (Number.isFinite(total) && total >= 0) tokens += total;
+        return output;
+      };
+      // Measure at the shared model boundary, including finalization and auxiliary calls.
+      const metered = {
+        name: model.name,
+        generate: async (request) => record(await model.generate(request)),
+        ...(model.stream === undefined ? {} : {
+          stream: async (request, callbacks) => record(await model.stream(request, callbacks)),
+        }),
+      };
       const config = kernel.ConfigFactory.build({
         workspaceRoot: input.workspaceRoot,
         maxSteps,
         // 任务声明的回合 token 预算必须真正生效（缺省时不传会烧到 204K）。
         turnTokenBudget: input.maxTokens,
         fragments,
-        model,
+        model: metered,
         storage: new kernel.MemoryStorage(),
         events: new kernel.SilentEventPort(),
         approvals: {
@@ -301,10 +315,11 @@ export class LongTaskRunCli {
         .runTask(input.prompt)
         .then((result) => ({ kind: 'result', result }))
         .catch((error) => ({ kind: 'error', error }));
+      let timeout;
       const outcome = await Promise.race([
         task,
-        new Promise((resolve) => setTimeout(() => resolve({ kind: 'timeout' }), input.timeoutMs)),
-      ]);
+        new Promise((resolve) => { timeout = setTimeout(() => resolve({ kind: 'timeout' }), input.timeoutMs); }),
+      ]).finally(() => clearTimeout(timeout));
       if (outcome.kind === 'timeout') {
         // 先取消再等它收尾（给 3s 退场窗口），避免验收命令与仍在写的回合竞态。
         agent.cancelCurrentRun('timeout');
@@ -315,7 +330,7 @@ export class LongTaskRunCli {
         return {
           exitCode: null,
           timedOut: true,
-          tokens: 0,
+          tokens,
           wallMs: Math.round(performance.now() - started),
           transcript: 'timeout',
         };
@@ -324,7 +339,7 @@ export class LongTaskRunCli {
         return {
           exitCode: 1,
           timedOut: false,
-          tokens: 0,
+          tokens,
           wallMs: Math.round(performance.now() - started),
           transcript: String(outcome.error),
         };
@@ -334,7 +349,7 @@ export class LongTaskRunCli {
       return {
         exitCode: failed ? 1 : 0,
         timedOut: false,
-        tokens: result.usageTokens ?? 0,
+        tokens: Math.max(tokens, result.usageTokens ?? 0),
         wallMs: Math.round(performance.now() - started),
         steps: result.steps,
         transcript: [
