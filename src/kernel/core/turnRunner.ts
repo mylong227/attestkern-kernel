@@ -523,6 +523,7 @@ export class TurnRunner {
           budget: String(this.softTokenBudget),
         }),
       );
+      this.stepRunner.enterBudgetWrapUp?.();
     }
     if (this.tokenBudget > 0 && usageTokens >= this.tokenBudget) {
       log.warn('turn.token_budget_reached', { steps, usageTokens, budget: this.tokenBudget });

@@ -69,3 +69,19 @@ test('soft-budget warning becomes visible before preflight can block the next re
   assert.equal(budget.nearSoftLimit, true);
   assert.equal(budget.outputLimit(request, false), 20, '提醒后仍有一次完整请求的空间');
 });
+
+test('wrap-up can use the reserved margin for verification while the hard limit remains active', () => {
+  const estimator = new TokenEstimator();
+  const budget = new TurnTokenBudget(estimator);
+  const request = { messages: [{ role: 'user' as const, content: 'hello' }], tools: [], maxOutputTokens: 20 };
+  const input = estimator.estimateMessages(request.messages) + estimator.estimate(JSON.stringify(request.tools));
+  const step = input + 20;
+  budget.configure(step * 4, step * 3);
+  for (let i = 0; i < 3; i += 1) budget.record(request, { usage: { promptTokens: input, completionTokens: 20, totalTokens: step } });
+  assert.throws(() => budget.outputLimit(request, false), TokenBudgetExceededError);
+  budget.enterWrapUp();
+  assert.equal(budget.outputLimit(request, false), 20);
+  budget.record(request, { usage: { promptTokens: input, completionTokens: 20, totalTokens: step } });
+  assert.throws(() => budget.outputLimit(request, false), TokenBudgetExceededError);
+  assert.throws(() => budget.outputLimit(request, true), TokenBudgetExceededError);
+});

@@ -38,6 +38,8 @@ export class TurnTokenBudget {
   public get nearSoftLimit(): boolean {
     return this.reserve > 0 && this.consumed + this.nextRequestTokens >= this.limit - this.reserve;
   }
+  /** After the warning, the current task can use the margin; the hard limit remains unchanged. */
+  public enterWrapUp(): void { this.reserve = 0; }
   /** Remaining request capacity for one bounded context-compaction attempt. */
   public contextLimit(maxOutputTokens?: number): number | undefined {
     if (this.limit === 0) return undefined;

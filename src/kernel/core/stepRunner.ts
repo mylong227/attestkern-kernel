@@ -45,6 +45,7 @@ export class StepRunner {
   private measuredTokens: number = 0;
   public get measuredTokensOfTurn(): number { return this.measuredTokens; }
   public get nearSoftTokenBudget(): boolean { return this.tokenBudget.nearSoftLimit; }
+  public enterBudgetWrapUp(): void { this.tokenBudget.enterWrapUp(); }
   private readonly contextBuilder: StepContextBuilder;
   private readonly toolExecutor: StepToolExecutor;
   /** 上下文容量分解器：在发请求的同一位置对「实际送出的消息 + 工具」取实测快照。 */
