@@ -32,6 +32,7 @@ const EVAL_TOOLS: ReadonlySet<string> = new Set([
   TOOL_NAMES.readFile, TOOL_NAMES.listDir, TOOL_NAMES.glob, TOOL_NAMES.grep,
   TOOL_NAMES.writeFile, TOOL_NAMES.edit, TOOL_NAMES.applyPatch, TOOL_NAMES.shell,
   TOOL_NAMES.todoRead, TOOL_NAMES.todoWrite, TOOL_NAMES.planRead, TOOL_NAMES.planWrite,
+  TOOL_NAMES.toolSearch,
 ]);
 
 /** 动态加载 dist 产物（脚本在 `npm run build` 之后执行）。 */
@@ -46,7 +47,7 @@ const importDist = async (relativePath) => {
 };
 
 /** CLI 解析。 */
-class LongTaskRunCli {
+export class LongTaskRunCli {
   /** 纯静态类：禁止实例化。 */
   constructor() {
     throw new Error('LongTaskRunCli 是纯静态类，禁止实例化');
@@ -430,4 +431,6 @@ class LongTaskRunCli {
 }
 
 // 显式退出：内核可能登记长生命周期句柄；评测脚本跑完即退，不让进程挂住父进程。
-process.exit(await LongTaskRunCli.main(process.argv.slice(2)));
+if (process.argv[1] !== undefined && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exit(await LongTaskRunCli.main(process.argv.slice(2)));
+}
