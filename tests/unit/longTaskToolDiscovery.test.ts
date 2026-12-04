@@ -8,6 +8,7 @@ import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import type { ModelPort } from '../../src/contracts/ports/model/modelPort.ts';
 import type { ModelRequest } from '../../src/contracts/ports/model/modelRequest.ts';
 import type { ModelOutput } from '../../src/contracts/ports/model/modelOutput.ts';
+import type { SandboxPort } from '../../src/contracts/ports/runtime/sandbox/sandboxPort.ts';
 
 test('actual coding runner can discover a hidden shell without restoring excluded tools', async () => {
   const { LongTaskRunCli } = await import(new URL('../../scripts/eval/longTasksRun.ts', import.meta.url).href);
@@ -27,10 +28,15 @@ test('actual coding runner can discover a hidden shell without restoring exclude
       return { text: 'done', finishReason: 'stop' };
     },
   };
-  // This unit checks discovery only; no command executes. Real container checks run in CI.
+  // This unit only permits the read-only index lookup; all other actions fail closed.
+  const sandboxActions: string[] = [];
+  const sandbox: SandboxPort = { name: 'tool-discovery-unit', check: async (action) => {
+    sandboxActions.push(action.target);
+    return action.target === TOOL_NAMES.toolSearch ? { allowed: true } :
+      { allowed: false, category: 'os', reason: 'Only the read-only tool index is permitted in this unit fixture' };
+  } };
   const hostKernel = { ...kernel, ConfigFactory: { build: (options: Parameters<typeof kernel.ConfigFactory.build>[0]) => {
-    const { sandbox: _containerSandbox, ...hostOptions } = options;
-    return kernel.ConfigFactory.build(hostOptions);
+    return kernel.ConfigFactory.build({ ...options, sandbox });
   } } };
   const runner = LongTaskRunCli.agentRunner(hostKernel, model, 3, []);
   await runner({ workspaceRoot: root, prompt: spec.prompt, maxTokens: spec.maxTokens, timeoutMs: 1000 });
@@ -39,4 +45,7 @@ test('actual coding runner can discover a hidden shell without restoring exclude
   expect(requests.slice(1).some((names) => names.includes(TOOL_NAMES.shell)), JSON.stringify({ requests, searchReplies })).toBe(true);
   expect(searchReplies.some((reply) => reply.includes(TOOL_NAMES.shell))).toBe(true);
   expect(searchReplies.every((reply) => !reply.includes(TOOL_NAMES.webFetch))).toBe(true);
+  expect(sandboxActions).toContain(TOOL_NAMES.toolSearch);
+  expect(sandboxActions.every((target) => target === TOOL_NAMES.toolSearch)).toBe(true);
+  expect(await sandbox.check({ kind: 'command', target: 'node index.js' })).toMatchObject({ allowed: false });
 });
