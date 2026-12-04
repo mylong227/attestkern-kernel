@@ -1,4 +1,7 @@
 import { RECURSION_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { realpathSync } from 'node:fs';
+import type { AgentResult } from '../../contracts/ports/runtime/agent.ts';
+import type { WorkflowStepBinding } from '../../contracts/ports/autonomy/workflowStepBinding.ts';
 import { WorkflowCycleError } from './workflowCycleError.ts';
 import { WorkflowGuard } from './workflowGuard.ts';
 import { WorkflowRunLock } from './workflowRunLock.ts';
@@ -227,6 +230,7 @@ export class WorkflowRunner {
     const priority =
       this.options.priority === 'spec' ? undefined : WorkflowPriority.rank(def.steps);
     const context: RunContext = {
+      bindings: new Map(),
       runId,
       log,
       attemptBase: replay?.attempts ?? new Map<string, number>(),
@@ -505,7 +509,7 @@ export class WorkflowRunner {
     const steps = runnable
       .map((id) => byId.get(id)!)
       .filter((s): s is WorkflowStep => s !== undefined);
-    const parallel = !WorkflowLayerPolicy.shouldSerialize(steps);
+    const parallel = this.independentWorkspaces(steps, context) || !WorkflowLayerPolicy.shouldSerialize(steps);
     if (!parallel) {
       if (runnable.length > 1) {
         log.warn('workflow.layer.serialized', {
@@ -544,9 +548,10 @@ export class WorkflowRunner {
       (context.attemptBase.get(step.id) ?? 0) + 1,
     );
     const attempts = Math.max(1, Math.min(5, Math.floor(step.maxAttempts ?? 1)));
+    const binding = this.bindingOf(step, context);
     const snapshot =
       step.rollbackOnFailure === true && step.writes !== undefined && step.writes.length > 0
-        ? WorkflowWriteSnapshot.capture(this.ports.workspaceRoot, step.writes)
+        ? WorkflowWriteSnapshot.capture(binding?.workspaceRoot ?? this.ports.workspaceRoot, step.writes)
         : undefined;
     let lastError = `步骤未执行`;
     for (let attempt = 1; attempt <= attempts; attempt += 1) {
@@ -569,16 +574,9 @@ export class WorkflowRunner {
         // 信道（父代合成），透传给子代 CFI 窗口（M106 第 6 参缝）；run_plan 经
         // RunPlanTool 构造 steps 走同一路径自动覆盖。
         const stepPrompt = this.promptFor(step, blackboard);
-        const runtime = subagentRuntimeFactory.build(
-          this.ports,
-          this.toolViewOf(step),
-          bridge,
-          this.ports.maxSteps,
-          // 取消传播：父会话取消或本步超时都经同一信号中止子代在飞模型请求。
-          controller.signal,
-          stepPrompt,
-        );
-        const outcome = await new Agent(runtime).runTask(stepPrompt);
+        const outcome = binding !== undefined
+          ? await binding.execute(stepPrompt, controller.signal)
+          : await this.defaultStep(step, stepPrompt, bridge, controller.signal);
         if (timedOut) {
           throw new Error(`步骤超时（${String(step.timeoutMs)}ms，已中止）`);
         }
@@ -609,6 +607,37 @@ export class WorkflowRunner {
       });
     }
     return WorkflowStepResults.failed(step, lastError, startedAt, this.options.onNodeUpdate);
+  }
+
+  /** Resolve and retain the host's canonical workspace for this step/run. */
+  private bindingOf(step: WorkflowStep, context: RunContext): WorkflowStepBinding | undefined {
+    if (this.options.bindStep === undefined) return undefined;
+    let binding = context.bindings.get(step.id);
+    if (binding === undefined) {
+      const supplied = this.options.bindStep(step, context.runId);
+      binding = { workspaceRoot: realpathSync(supplied.workspaceRoot),
+        execute: (prompt, signal) => supplied.execute(prompt, signal) };
+      context.bindings.set(step.id, binding);
+    }
+    return binding;
+  }
+
+  /** Different workspaces may run concurrently only when neither contains the other. */
+  private independentWorkspaces(steps: readonly WorkflowStep[], context: RunContext): boolean {
+    if (this.options.bindStep === undefined) return false;
+    const roots = steps.map((step) => this.bindingOf(step, context)!.workspaceRoot
+      .replaceAll('\\', '/').replace(/\/+$/, '')).map((root) => process.platform === 'win32' ? root.toLowerCase() : root);
+    for (const [index, root] of roots.entries()) {
+      if (roots.slice(0, index).some((other) => root === other || root.startsWith(other + '/') || other.startsWith(root + '/'))) return false;
+    }
+    return true;
+  }
+
+  /** Preserve the original shared-workspace execution when no host binding is supplied. */
+  private async defaultStep(step: WorkflowStep, prompt: string, bridge: SubagentEventBridge, signal: AbortSignal): Promise<AgentResult> {
+    const runtime = subagentRuntimeFactory.build(this.ports, this.toolViewOf(step), bridge,
+      this.ports.maxSteps, signal, prompt);
+    return new Agent(runtime).runTask(prompt);
   }
 
   /**

@@ -1,10 +1,14 @@
 import type { GraphNodeUpdate } from "./graphNodeUpdate.ts";
+import type { WorkflowStep } from '../../../contracts/ports/autonomy/workflowStep.ts';
+import type { WorkflowStepBinding } from '../../../contracts/ports/autonomy/workflowStepBinding.ts';
 
 /**
  * @beta
  * WorkflowRunner 选项。
  */
 export interface WorkflowRunnerOptions {
+  /** Bind an existing host workspace once per step/run; default execution is unchanged. */
+  readonly bindStep?: ((step: WorkflowStep, runId: string) => WorkflowStepBinding) | undefined;
   /** 同层最大并发步数（须为 ≥1 的整数；非法即抛 {@link WorkflowSpecError}）。 */
   readonly maxConcurrency?: number | undefined;
   /** 节点状态变更回调（可选，供实时进度推送）。 */
