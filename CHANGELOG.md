@@ -1,3 +1,12 @@
+## Unreleased — 2026-12-05（回执链跨进程追加串行化）
+
+### Fixed
+- `ReceiptChain.append` 在持久化模式下叠加 `AsyncFileLock`（按存档路径）并在持锁后与存档对齐：把别的进程已落盘的回执按同一套 `adoptOne` 校验接进链尾，再追加。旧实现只有进程内 promise 队列，CLI 与桌面同 workspace 指向同一回执文件时各自以启动时 `count/tailHash` 追加 ⇒ 同 seq/同前驱双写、链分叉。
+- `export()` 前同样与存档对齐（别的进程追加后，本实例内存链尾不再是权威），对齐失败即 fail-closed。
+
+### Added
+- 判据：同一存档两个实例交替追加 ⇒ `seq = [1,2,3]`、前驱哈希逐条相接、两侧导出均为 3 条。
+
 ## Unreleased — 2026-12-05（参数自动修复后写类工具 fail-closed）
 
 ### Security

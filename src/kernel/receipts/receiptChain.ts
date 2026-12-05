@@ -1,12 +1,7 @@
 /**
- * 回执链实现（M5 立信核心）。
- *
- * 单 issuer 线性链：`payloadHash = SHA256(utf8(JCS(payload)))`，每条
- * `previousReceiptHash` = 追加时刻链尾的 payloadHash，创世 = 64 个 '0'。
- * 并发 append 由互斥队列序列化（`m5-chain-linear`：100 并发零分叉）。
- *
- * 诚实纪律：signer 未注入 ⇒ `signature: null`（不编造）；anchorPort 未注入
- * 或取锚失败 ⇒ `anchors: []`（如实），复核判 `anchored:false`。
+ * 回执链实现（M5 立信核心）：单 issuer 线性链，`payloadHash = SHA256(utf8(JCS(payload)))`，
+ * 每条 `previousReceiptHash` = 追加时刻链尾（创世 = 64 个 '0'）。进程内并发由 promise 队列
+ * 序列化，跨进程由文件锁 + 追加前与存档对齐；signer/anchor 未注入时如实为 null/空数组。
  */
 import { createHash,randomUUID } from 'node:crypto';
 import { existsSync,readFileSync } from 'node:fs';
@@ -21,6 +16,7 @@ ReceiptChainSummary,
 SignedReceiptSummary,
 } from '../../contracts/ports/receipts/receiptSummary.ts';
 import { DurableJsonlAppender } from '../util/durableJsonlAppender.ts';
+import { AsyncFileLock } from '../util/concurrency/asyncFileLock.ts';
 import { HashChain } from '../util/hashChain.ts';
 import { JsonlLines } from '../util/jsonlLines.ts';
 import { EnvelopeSignature } from './envelopeSignature.ts';
@@ -85,13 +81,7 @@ export class ReceiptChain implements ReceiptChainPort {
     }
   }
 
-  /**
-   * 从存档**流式**接管既有一条链（启动峰值 O(1)）：逐行解析并复用同一套逐条校验，
-   * 内存只保留热窗口。
-   * @param path 回执 JSONL 路径。
-   * @returns 无返回值。
-   * @throws Error 坏行、issuer/seq/前驱/重复 id 不满足时抛出。
-   */
+  /** 从存档流式接管既有链（启动峰值 O(1)，内存只保留热窗口）。 */
   private adoptPath(path: string): void {
     if (!existsSync(path)) return;
     const seen = new Set<string>();
@@ -112,16 +102,7 @@ export class ReceiptChain implements ReceiptChainPort {
     });
   }
 
-  /**
-   * 接管既有链并逐条校验（同 issuer / seq 连续 / 前驱 hash 相接 / receiptId 唯一）。
-   *
-   * 为什么在校验上 fail-closed：续链接管意味着「承认这些历史是本 issuer 的过去」。
-   * 若前驱断链或 seq 有洞，后续 append 会在一条已经不可复核的链上继续写，
-   * 比拒绝启动更糟——审计链宁可不写，也不做「看起来连续」的修补。
-   * @param receipts 既有回执（按链序）。
-   * @returns 无返回值。
-   * @throws Error issuer/seq/前驱/重复 id 任一不满足时抛出（带具体 seq）。
-   */
+  /** 接管既有链并逐条校验（issuer/seq/前驱/receiptId 唯一）；断链则拒绝启动，不做修补。 */
   private adopt(receipts: readonly ActionReceipt[]): void {
     const seen = new Set<string>();
     let previousHash: string = ReceiptChain.GENESIS;
@@ -131,13 +112,8 @@ export class ReceiptChain implements ReceiptChainPort {
   }
 
   /**
-   * 接管单条回执（`adopt` 与流式 `adoptPath` 共用同一套校验，防止两份口径漂移）。
-   * @param receipt 回执。
-   * @param expectedSeq 期望序号（1-based）。
-   * @param previousHash 前驱哈希。
-   * @param seen 已见 receiptId 集合（跨条去重）。
+   * 接管单条回执（`adopt`/`adoptPath`/`reconcileWithDisk` 共用同一套校验）。
    * @returns 本条 payload 哈希（下一条的前驱）。
-   * @throws Error issuer/seq/前驱/重复 id 任一不满足时抛出。
    */
   private adoptOne(
     receipt: ActionReceipt,
@@ -189,14 +165,60 @@ export class ReceiptChain implements ReceiptChainPort {
 
   /** {@inheritdoc ReceiptChainPort.append} */
   public append(request: ReceiptAppendRequest): Promise<ActionReceipt> {
-    // 互斥序列化：链式 promise 保证并发 append 的前驱哈希取值与落链原子（m5-chain-linear）。
-    const run = this.queue.then(() => this.appendSync(request));
+    // 互斥序列化：链式 promise 保证本进程并发 append 的前驱哈希取值与落链原子；
+    // 持久化模式下再叠一层**跨进程**文件锁（CLI + 桌面同 workspace 指向同一回执文件时，
+    // 仅进程内队列会让两个进程各自以旧链尾追加 ⇒ 同 seq 分叉）。
+    const run = this.queue.then(() =>
+      this.persistPath === undefined
+        ? this.appendSync(request)
+        : AsyncFileLock.run(this.persistPath, () => this.appendUnderLock(request)),
+    );
     // 队尾前移：`appendSync` 可能因 signer/anchor 抛错，队列本身必须继续（失败的那条由调用方接住）。
     this.queue = run.then(
       () => undefined,
       () => undefined,
     );
     return run;
+  }
+
+  /**
+   * 持跨进程锁追加：先把别的进程已落盘、本实例还未见到的回执接进内存链尾，再追加。
+   * @param request 追加请求。
+   * @returns 新回执。
+   */
+  private async appendUnderLock(request: ReceiptAppendRequest): Promise<ActionReceipt> {
+    this.reconcileWithDisk();
+    return this.appendSync(request);
+  }
+
+  /**
+   * 与存档对齐（跨进程）：读全部行，把 `count` 之后的行按同一套 `adoptOne` 校验接进链尾。
+   * 存档比内存短 ⇒ fail-closed（被截断/改写，继续写会在坏链上续写）。
+   * @returns 无返回值。
+   */
+  private reconcileWithDisk(): void {
+    const path = this.persistPath;
+    if (path === undefined || !existsSync(path)) return;
+    const lines = readFileSync(path, 'utf8')
+      .split(/\r?\n/u)
+      .filter((line) => line.trim() !== '' && !DurableJsonlAppender.isTombstone(line));
+    if (lines.length < this.count) {
+      throw new Error(
+        `回执存档条数（${String(lines.length)}）少于内存记账（${String(this.count)}）：拒绝在残缺链上续写`,
+      );
+    }
+    if (lines.length === this.count) return;
+    const seen = new Set<string>();
+    let previousHash: string = ReceiptChain.GENESIS;
+    for (let index = 0; index < lines.length; index += 1) {
+      const receipt = JSON.parse(lines[index] ?? '') as ActionReceipt;
+      if (index < this.count) {
+        seen.add(receipt.payload.receiptId);
+        previousHash = ReceiptChain.hashOf(receipt.payload);
+        continue;
+      }
+      previousHash = this.adoptOne(receipt, index + 1, previousHash, seen);
+    }
   }
 
   /** {@inheritdoc ReceiptChainPort.length} */
@@ -219,6 +241,8 @@ export class ReceiptChain implements ReceiptChainPort {
     if (this.persistPath === undefined) {
       return [...this.receipts];
     }
+    // 跨进程：别的进程可能已追加，导出前先把存档里的新回执接进内存链尾。
+    this.reconcileWithDisk();
     if (this.count === 0) return [];
     const text = readFileSync(this.persistPath, 'utf8');
     const all: ActionReceipt[] = [];
@@ -245,13 +269,7 @@ export class ReceiptChain implements ReceiptChainPort {
     return this.lastHash;
   }
 
-  /**
-   * 链尾摘要（未签名）：条数 + 尾哈希 + issuer。
-   *
-   * 单独暴露未签名版，是因为「摘要」本身不是秘密；可信性由 {@link signSummary} 的签名
-   * 或宿主自己的带外通道提供（例如随审计包发布公告）。
-   * @returns 当前链尾摘要（确定性）。
-   */
+  /** 链尾摘要（未签名）：条数 + 尾哈希 + issuer；可信性由 `signSummary` 或带外通道提供。 */
   public summary(): ReceiptChainSummary {
     return {
       issuerId: this.options.issuerId,
