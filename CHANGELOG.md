@@ -1,3 +1,12 @@
+## Unreleased — 2026-12-05（审批缓存按会话隔离）
+
+### Security
+- `CachedApproval` 缓存键加入 `sessionId`：A 会话的一次人工放行不再静默放行 B 会话的同一命令/目标（门禁是 runtime 级共享单实例，旧键只有工具名 + 目标 + cwd + 策略指纹）。
+- `ToolGate` 审批裁决改为正向判定（`approval === 'allow'` 才继续），端口返回非枚举值或 `undefined` 时按拒绝处理（旧实现 `!== 'deny'` 会 fail-open）。
+
+### Added
+- 判据：同会话第二次同动作命中缓存；跨会话同动作必须 miss 并重新审批（内层第二次 deny 生效）。
+
 ## Unreleased — 2026-12-05（shell 子进程环境白名单）
 
 ### Security

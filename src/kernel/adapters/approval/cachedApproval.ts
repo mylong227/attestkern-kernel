@@ -114,7 +114,6 @@ export class CachedApproval implements ApprovalPort {
   private shouldCache(decision: ApprovalDecision): boolean {
     return decision === 'allow' || this.cacheDeny;
   }
-
   /** 写入并按 LRU 淘汰。
    * @param key 缓存键。
    * @param decision 待缓存的裁决。
@@ -160,6 +159,7 @@ export class CachedApproval implements ApprovalPort {
       ? commandCanonicalizer.cacheKeyOf(request.target)
       : request.target;
     return JSON.stringify([
+      request.sessionId,
       request.toolName,
       target,
       this.options.cwd ?? '',

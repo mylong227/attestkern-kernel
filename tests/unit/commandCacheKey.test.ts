@@ -118,6 +118,22 @@ test('CachedApproval：引号形态的 allow 不得满足未加引号形态（�
   assert.equal(inner.targets.length, 2);
 });
 
+test('CachedApproval：一次 allow 只属于批准它的会话（跨会话必须重新审批）', async () => {
+  const inner = new RecordingApproval(['allow', 'deny']);
+  const cached = new CachedApproval(inner);
+  const request = requestOf('echo hi');
+
+  assert.equal(await cached.decide({ ...request, sessionId: 'sess-a' }), 'allow');
+  assert.equal(cached.hits, 0);
+  // 同一会话重复同一动作：命中缓存，不再问审批。
+  assert.equal(await cached.decide({ ...request, sessionId: 'sess-a' }), 'allow');
+  assert.equal(cached.hits, 1);
+  // 另一个会话：缓存键不同 ⇒ miss ⇒ 重新审批（inner 第二次返回 deny）。
+  assert.equal(await cached.decide({ ...request, sessionId: 'sess-b' }), 'deny');
+  assert.equal(cached.hits, 1);
+  assert.equal(inner.targets.length, 2);
+});
+
 test('CachedApproval：非命令工具的原文目标仍然生效', async () => {
   const inner = new RecordingApproval(['allow']);
   const cached = new CachedApproval(inner);

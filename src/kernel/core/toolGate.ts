@@ -257,7 +257,7 @@ export class ToolGate implements ToolGatePort {
       approved: approval !== 'deny',
       ...(approval === 'deny' ? { reason: 'approval-denied' } : {}),
     });
-    if (approval === 'deny') {
+    if (approval !== 'allow') {
       // 审批策略拒绝：不升级（升级会绕过既定策略，违反最小权限）。
       const policyName = this.approvals.name ?? 'approval';
       return `${String(policyName)} 策略拒绝（${String(call.name)}）：当前审批模式不允许该工具（plan mode 仅放行只读白名单；rules 模式按规则裁决；如需放行请切换 approval=auto 或加 --auto-approve）`;
