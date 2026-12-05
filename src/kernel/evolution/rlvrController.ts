@@ -24,9 +24,7 @@ import type { ModelPort } from '../../contracts/ports/model/model.ts';
 import type { Candidate } from '../../contracts/ports/runtime/evolution.ts';
 import type { Skill } from '../skill/skill.ts';
 import { FailClosedEvolutionGate } from './failClosedEvolutionGate.ts';
-
 import { Benchmark } from './benchmark.ts';
-
 import { ArrayAt } from '../util/arrayAt.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';

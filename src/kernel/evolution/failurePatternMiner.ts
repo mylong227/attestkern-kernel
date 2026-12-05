@@ -1,4 +1,3 @@
-
 import type { FailureRecord } from "./failurePatternMiner/failureRecord.ts";
 export type { AdoptedImprovement } from "./failurePatternMiner/adoptedImprovement.ts";
 export type { FailureRecord } from "./failurePatternMiner/failureRecord.ts";
@@ -6,9 +5,7 @@ export type { FailureSignature } from "./failurePatternMiner/failureSignature.ts
 export type { ImprovementProposal } from "./failurePatternMiner/improvementProposal.ts";
 
 import type { FailureSignature } from "./failurePatternMiner/failureSignature.ts";
-
 import type { ImprovementProposal } from "./failurePatternMiner/improvementProposal.ts";
-
 import type { AdoptedImprovement } from "./failurePatternMiner/adoptedImprovement.ts";
 
 /**

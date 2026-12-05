@@ -1,4 +1,3 @@
-
 import type { SegmentKind } from "./deterministicCompressor/segmentKind.ts";
 export type { CompressOptions } from "./deterministicCompressor/compressOptions.ts";
 export type { CompressReport } from "./deterministicCompressor/compressReport.ts";
@@ -8,11 +7,8 @@ export type { ContextSegment } from "./deterministicCompressor/contextSegment.ts
 export type { SegmentKind } from "./deterministicCompressor/segmentKind.ts";
 
 import type { ContextSegment } from "./deterministicCompressor/contextSegment.ts";
-
 import type { CompressOptions } from "./deterministicCompressor/compressOptions.ts";
-
 import type { CompressStageMetric } from "./deterministicCompressor/compressStageMetric.ts";
-
 import type { CompressResult } from "./deterministicCompressor/compressResult.ts";
 
 /**

@@ -21,11 +21,8 @@ export type { EffectKind } from "./effectExecutor/effectKind.ts";
 export type { EffectRequest } from "./effectExecutor/effectRequest.ts";
 
 import type { EffectRequest } from "./effectExecutor/effectRequest.ts";
-
 import type { EffectDecisionRecord } from "./effectExecutor/effectDecisionRecord.ts";
-
 import { EffectDeniedError } from "./effectExecutor/effectDeniedError.ts";
-
 import type { EffectExecutorOptions } from "./effectExecutor/effectExecutorOptions.ts";
 
 /** 统一副作用门面（无状态，可复用）。 */

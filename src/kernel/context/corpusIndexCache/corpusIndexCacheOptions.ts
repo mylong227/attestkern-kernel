@@ -1,4 +1,3 @@
-
 /** 构造选项。 */
 export interface CorpusIndexCacheOptions {
   /** 最多缓存的工作区数量；缺省 2（2026-10-23 从 4 收紧）。 */

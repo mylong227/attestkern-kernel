@@ -1,4 +1,3 @@
-
 /**
  * 单文件记录（与 `ContextEngine` 内部 `FileRecord` **结构相同**）。
  *

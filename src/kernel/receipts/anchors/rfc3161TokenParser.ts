@@ -8,9 +8,7 @@ export type { ParsedSignerInfo } from "./rfc3161TokenParser/parsedSignerInfo.ts"
 export type { ParsedTstInfo } from "./rfc3161TokenParser/parsedTstInfo.ts";
 
 import type { ParsedTstInfo } from "./rfc3161TokenParser/parsedTstInfo.ts";
-
 import type { ParsedSignerInfo } from "./rfc3161TokenParser/parsedSignerInfo.ts";
-
 import type { ParsedSignedData } from "./rfc3161TokenParser/parsedSignedData.ts";
 
 /**

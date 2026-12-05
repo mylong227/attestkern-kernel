@@ -1,9 +1,7 @@
-
 import type { TemporalTriple } from "./temporalTripleParser/temporalTriple.ts";
 export type { TemporalTriple } from "./temporalTripleParser/temporalTriple.ts";
 
 import type { TripleCandidate } from "./temporalTripleParser/tripleCandidate.ts";
-
 import type { OperatorRule } from "./temporalTripleParser/operatorRule.ts";
 
 /** 英文冠词（归一化时整词丢弃）。 */

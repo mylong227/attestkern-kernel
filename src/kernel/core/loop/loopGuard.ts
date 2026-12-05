@@ -10,11 +10,8 @@ export type { LoopResultObservation } from "./loopGuard/loopResultObservation.ts
 export type { LoopViolationKind } from "./loopGuard/loopViolationKind.ts";
 
 import type { LoopResultObservation } from "./loopGuard/loopResultObservation.ts";
-
 import type { LoopObservation } from "./loopGuard/loopObservation.ts";
-
 import type { LoopDecision } from "./loopGuard/loopDecision.ts";
-
 import type { LoopGuardOptions } from "./loopGuard/loopGuardOptions.ts";
 
 const DEFAULTS = {

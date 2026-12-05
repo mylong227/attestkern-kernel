@@ -1,11 +1,9 @@
-
 import type { CriterionResult } from "./selfChecklist/criterionResult.ts";
 export type { ChecklistVerdict } from "./selfChecklist/checklistVerdict.ts";
 export type { Criterion } from "./selfChecklist/criterion.ts";
 export type { CriterionResult } from "./selfChecklist/criterionResult.ts";
 
 import type { ChecklistVerdict } from "./selfChecklist/checklistVerdict.ts";
-
 import type { Criterion } from "./selfChecklist/criterion.ts";
 
 /** 「假完成」文本标记：产物中出现即与完成声明矛盾。 */

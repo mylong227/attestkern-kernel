@@ -14,7 +14,6 @@
  * 查询时用 PageRank 式带重启的随机游走得扩散种子分数（BM25/共振命中的符号），
  * 让关联符号的分值沿边传播，再按文件聚合重排。
  */
-
 import { Bm25Index } from '../search/bm25Index.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
 import type { GraphSource } from "./codeGraphIndex/graphSource.ts";

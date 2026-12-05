@@ -20,7 +20,6 @@
  * 与上下文的关系：本类只提供**极简 primer**（当前任务 / 功能完成数 / 下一步 / 验证命令），
  * 不把 progress.md 或历史对话塞回上下文；完整进度是磁盘上的事实源，按需读取。
  */
-
 import {
 appendFileSync,
 existsSync,
@@ -41,15 +40,10 @@ export type { LongHorizonState } from "./longHorizonProtocol/longHorizonState.ts
 export type { LongHorizonVerifyResult } from "./longHorizonProtocol/longHorizonVerifyResult.ts";
 
 import type { LongHorizonState } from "./longHorizonProtocol/longHorizonState.ts";
-
 import type { LongHorizonEnsureResult } from "./longHorizonProtocol/longHorizonEnsureResult.ts";
-
 import type { LongHorizonFeatureResult } from "./longHorizonProtocol/longHorizonFeatureResult.ts";
-
 import type { LongHorizonVerifyResult } from "./longHorizonProtocol/longHorizonVerifyResult.ts";
-
 import type { LongHorizonProgressInput } from "./longHorizonProtocol/longHorizonProgressInput.ts";
-
 import type { LongHorizonProtocolOptions } from "./longHorizonProtocol/longHorizonProtocolOptions.ts";
 
 /** 任务目录名（相对工作区）。 */

@@ -38,9 +38,7 @@ export type { ScreenshotRequest } from "./browserSession/screenshotRequest.ts";
 export type { ScreenshotResult } from "./browserSession/screenshotResult.ts";
 
 import type { ScreenshotRequest } from "./browserSession/screenshotRequest.ts";
-
 import type { ScreenshotResult } from "./browserSession/screenshotResult.ts";
-
 import type { BrowserSessionOptions } from "./browserSession/browserSessionOptions.ts";
 
 /**

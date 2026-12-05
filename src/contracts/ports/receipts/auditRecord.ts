@@ -13,19 +13,12 @@ export type { AuditTombstoneRecord } from "./auditRecord/auditTombstoneRecord.ts
 export type { ConformalDecisionRecord } from "./auditRecord/conformalDecisionRecord.ts";
 
 import type { AuditPolicySnapshotRecord } from "./auditRecord/auditPolicySnapshotRecord.ts";
-
 import type { AuditCalibrationSnapshotRecord } from "./auditRecord/auditCalibrationSnapshotRecord.ts";
-
 import type { AuditDecisionRecord } from "./auditRecord/auditDecisionRecord.ts";
-
 import type { AuditApprovalRecord } from "./auditRecord/auditApprovalRecord.ts";
-
 import type { AuditDelegationRecord } from "./auditRecord/auditDelegationRecord.ts";
-
 import type { AuditHeartbeatRecord } from "./auditRecord/auditHeartbeatRecord.ts";
-
 import type { AuditContextTaintRecord } from "./auditRecord/auditContextTaintRecord.ts";
-
 import type { AuditTombstoneRecord } from "./auditRecord/auditTombstoneRecord.ts";
 
 /** 审计记录联合。 */

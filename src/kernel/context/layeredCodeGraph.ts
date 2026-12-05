@@ -63,7 +63,6 @@
  *   但**效果已实测为负**（−9.1pp），不得据此声称任何召回收益
  * @maturityEvidence tests/unit/layeredCodeGraph.test.ts
  */
-
 import { Bm25Index } from '../search/bm25Index.ts';
 import type { CodeGraph,GraphSource } from './codeGraphIndex.ts';
 import { CodeGraphIndex,NOISE_NAMES } from './codeGraphIndex.ts';
@@ -477,7 +476,5 @@ export type { LayeredGraphOptions } from "./layeredCodeGraph/layeredGraphOptions
 export type { NodeLayer } from "./layeredCodeGraph/nodeLayer.ts";
 
 import type { LayeredGraphOptions } from "./layeredCodeGraph/layeredGraphOptions.ts";
-
 import type { ResolvedOptions } from "./layeredCodeGraph/resolvedOptions.ts";
-
 import type { EdgeBuildContext } from "./layeredCodeGraph/edgeBuildContext.ts";

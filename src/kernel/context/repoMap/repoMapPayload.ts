@@ -42,7 +42,6 @@
  * @maturity L1 — 历史口径逐字复现 / 梯度三档边界 / 零符号文件仍可见 / DEGRADE_PLAN / 排序不变
  * @maturityEvidence tests/unit/repoMapPayload.test.ts
  */
-
 import { Bm25Index } from '../../search/bm25Index.ts';
 import { ContentStopWords } from '../contentStopWords.ts';
 import type { IndexedCorpus } from '../contextEngine.ts';
@@ -55,7 +54,6 @@ export type { RepoMapPayloadInput } from "./repoMapPayload/repoMapPayloadInput.t
 export type { RepoMapPayloadPlan } from "./repoMapPayload/repoMapPayloadPlan.ts";
 
 import type { RepoMapPayloadInput } from "./repoMapPayload/repoMapPayloadInput.ts";
-
 import type { CorpusSymbolView } from "./repoMapPayload/corpusSymbolView.ts";
 
 /**

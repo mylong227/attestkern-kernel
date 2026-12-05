@@ -21,7 +21,6 @@ export interface CacheEntry {
    * 文件集合或任一文件内容变化 ⇒ 签名变化 ⇒ 重建。
 
    */
-
   readonly contentSig: string;
 
   /**
@@ -35,7 +34,6 @@ export interface CacheEntry {
    * 不看 mtime 单独下结论（watcher 不可用/有事件 ⇒ 仍走内容哈希）。
 
    */
-
   readonly statSig: string;
 
   /**
@@ -45,7 +43,6 @@ export interface CacheEntry {
    * 生命期与本条目一致（LRU 驱逐即释放）；首次全量索引时由 `artifactSink` 写入。
 
    */
-
   readonly artifacts: ReadonlyMap<string, CorpusFileArtifact>;
 
   /** 估算堆占用（字节；用于 `maxBytes` 预算，不是精确 RSS）。 */

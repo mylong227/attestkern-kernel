@@ -642,11 +642,7 @@ export class OpenAiCompatibleModel implements ModelPort {
 }
 
 import type { ToolStreamBlock } from "./openAiCompatibleModel/toolStreamBlock.ts";
-
 import type { ChatCompletionChunk } from "./openAiCompatibleModel/chatCompletionChunk.ts";
-
 import type { WireStreamToolCall } from "./openAiCompatibleModel/wireStreamToolCall.ts";
-
 import type { ChatCompletionResponse } from "./openAiCompatibleModel/chatCompletionResponse.ts";
-
 import type { WireToolCall } from "./openAiCompatibleModel/wireToolCall.ts";

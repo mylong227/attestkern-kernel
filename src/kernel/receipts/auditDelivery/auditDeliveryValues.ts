@@ -1,5 +1,3 @@
-
-
 export const AUTH_TAG_BYTES = 16;
 export const IV_BYTES = 12;
 export const SALT_BYTES = 16;

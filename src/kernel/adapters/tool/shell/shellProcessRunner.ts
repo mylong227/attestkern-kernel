@@ -10,7 +10,6 @@
  * 执行形态（shell 解释器 + `-c` 命令文本）保持不变——`shell` 工具的对外契约包含管道与重定向。
  * shell 可执行文件位置**由环境派生**（`ComSpec` / `SHELL`），不硬编码绝对路径。
  */
-
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'node:child_process';
 import { ProcessTreeKiller } from './processTreeKiller.ts';
@@ -20,11 +19,8 @@ export type { ShellRunOptions } from "./shellProcessRunner/shellRunOptions.ts";
 export type { ShellRunOutcome } from "./shellProcessRunner/shellRunOutcome.ts";
 
 import type { ShellRunOutcome } from "./shellProcessRunner/shellRunOutcome.ts";
-
 import type { Collector } from "./shellProcessRunner/collector.ts";
-
 import type { RunState } from "./shellProcessRunner/runState.ts";
-
 import type { TerminationHandle } from "./shellProcessRunner/terminationHandle.ts";
 
 /**

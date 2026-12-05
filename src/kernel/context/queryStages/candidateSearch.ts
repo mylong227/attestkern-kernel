@@ -20,9 +20,7 @@ export type { ScoredId } from "./candidateSearch/scoredId.ts";
 export type { SearchCorpusView } from "./candidateSearch/searchCorpusView.ts";
 
 import type { SearchCorpusView } from "./candidateSearch/searchCorpusView.ts";
-
 import type { CandidateSearchOptions } from "./candidateSearch/candidateSearchOptions.ts";
-
 import type { CandidateSearchResult } from "./candidateSearch/candidateSearchResult.ts";
 
 /**

@@ -59,6 +59,7 @@ export default defineConfig({
         'src/kernel/core/toolCallPairs.ts': { lines: 93, functions: 98 },
         'src/kernel/core/toolExposurePlanner.ts': { lines: 93, functions: 98 },
         'src/kernel/core/turn/turnTokenBudget.ts': { lines: 97, functions: 97 },
+        'src/kernel/core/modelRequestHash.ts': { lines: 97, functions: 82 },
         'src/kernel/security/serverAuthGuard.ts': { lines: 93, functions: 98 },
         'src/kernel/context/layeredCodeGraph.ts': { lines: 97, functions: 98 },
         'src/kernel/governance/provenanceIssuer.ts': { lines: 94, functions: 98 },

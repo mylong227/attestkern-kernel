@@ -1,10 +1,8 @@
-
 import type { ShellCommandPlan } from "./shellCommandParser/shellCommandPlan.ts";
 export type { ShellCommandPlan } from "./shellCommandParser/shellCommandPlan.ts";
 export type { ShellParseOutcome } from "./shellCommandParser/shellParseOutcome.ts";
 
 import type { ShellParseOutcome } from "./shellCommandParser/shellParseOutcome.ts";
-
 import type { ScanState } from "./shellCommandParser/scanState.ts";
 
 /** 环境变量赋值前缀：`NAME=VALUE`（仅用于剥离，不影响语义）。 */

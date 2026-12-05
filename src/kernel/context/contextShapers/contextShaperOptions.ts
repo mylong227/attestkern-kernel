@@ -1,4 +1,3 @@
-
 /** 分层削减选项（CTX-01）。 */
 export interface ContextShaperOptions {
   /** 单条工具结果超过该字符数时做头尾裁剪（默认 24,000）。 */

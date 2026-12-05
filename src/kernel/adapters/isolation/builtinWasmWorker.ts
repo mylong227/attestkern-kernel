@@ -23,9 +23,7 @@
  */
 import { parentPort,workerData } from 'node:worker_threads';
 import type { WasmModuleFace } from "./builtinWasmWorker/wasmModuleFace.ts";
-
 import type { WasmMemoryFace } from "./builtinWasmWorker/wasmMemoryFace.ts";
-
 import type { BuiltinWasmWorkerData } from "./builtinWasmWorker/builtinWasmWorkerData.ts";
 import type { WasmApi } from "./builtinWasmWorker/wasmApi.ts";
 

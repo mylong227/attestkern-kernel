@@ -596,7 +596,5 @@ export class LlamaCppModel implements ModelPort {
 }
 
 import type { OllamaChatStreamChunk } from "./llamaCppModel/ollamaChatStreamChunk.ts";
-
 import type { PipelineToolCall } from "./llamaCppModel/pipelineToolCall.ts";
-
 import type { OllamaToolCall } from "./llamaCppModel/ollamaToolCall.ts";

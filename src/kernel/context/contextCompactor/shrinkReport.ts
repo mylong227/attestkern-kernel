@@ -1,4 +1,3 @@
-
 /** 确定性无损收缩度量（仅统计可收缩角色：user / assistant / tool）。 */
 export interface ShrinkReport {
   /** 收缩前字节数（UTF-8）。 */

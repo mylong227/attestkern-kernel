@@ -1,4 +1,3 @@
-
 /** 分层削减报告（可观测，不改变调用方语义）。 */
 export interface ContextShaperReport {
   /** 被头尾裁剪的工具结果条数。 */

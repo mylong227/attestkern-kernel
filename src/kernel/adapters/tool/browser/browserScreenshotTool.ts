@@ -31,7 +31,6 @@ ToolResult,
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type { ImageResizerPort } from "./browserScreenshotTool/imageResizerPort.ts";
-
 import type { BrowserLimits } from '../../../../contracts/ports/config/runtimeLimits.ts';
 import type { SsrfOptions } from '../../../../contracts/ports/security/ssrfOptions.ts';
 import { ENV,KernelEnv } from '../../../config/kernelEnv.ts';
@@ -54,7 +53,6 @@ export type { ScreenshotSession } from "./browserScreenshotTool/screenshotSessio
 export type { ScreenshotSessionFactory } from "./browserScreenshotTool/screenshotSessionFactory.ts";
 
 import type { ScreenshotSessionFactory } from "./browserScreenshotTool/screenshotSessionFactory.ts";
-
 import type { BrowserScreenshotToolOptions } from "./browserScreenshotTool/browserScreenshotToolOptions.ts";
 
 /**

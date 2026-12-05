@@ -14,15 +14,10 @@ type PlaywrightRouteCapablePage,
 } from './browserRequestGuard.ts';
 import type { ScreenshotRequest,ScreenshotResult } from './browserSession.ts';
 import { ChromeLocator } from './chromeLocator.ts';
-
 import type { PlaywrightConsoleMessage } from "./playwrightBrowserSession/playwrightConsoleMessage.ts";
-
 import type { PlaywrightResponse } from "./playwrightBrowserSession/playwrightResponse.ts";
-
 import type { PlaywrightPage } from "./playwrightBrowserSession/playwrightPage.ts";
-
 import type { PlaywrightContext } from "./playwrightBrowserSession/playwrightContext.ts";
-
 import type { PlaywrightBrowser } from "./playwrightBrowserSession/playwrightBrowser.ts";
 import type { PlaywrightBrowserSessionOptions } from "./playwrightBrowserSession/playwrightBrowserSessionOptions.ts";
 

@@ -1,6 +1,4 @@
-
 // ---------- 词法 ----------
-
 export type Tok =
   | { k: 'lparen' }
   | { k: 'rparen' }

@@ -25,9 +25,7 @@ export type { TextMergeConflict } from "./textThreeWayMerge/textMergeConflict.ts
 export type { TextMergeResult } from "./textThreeWayMerge/textMergeResult.ts";
 
 import type { TextMergeResult } from "./textThreeWayMerge/textMergeResult.ts";
-
 import type { LineHunk } from "./textThreeWayMerge/lineHunk.ts";
-
 import type { TaggedHunk } from "./textThreeWayMerge/taggedHunk.ts";
 
 /** 三方合并器（无状态）。 */

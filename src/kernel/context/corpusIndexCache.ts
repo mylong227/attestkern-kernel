@@ -20,7 +20,6 @@
  *    只有真正走到 `indexRoot` 才算未命中。索引失败（返回 null）**不计入样本**——它不是缓存语义，
  *    混入会低估命中率。
  */
-
 import { readFileSync,statSync } from 'node:fs';
 import { join,sep } from 'node:path';
 import { ErrorMessage } from '../util/errorMessage.ts';

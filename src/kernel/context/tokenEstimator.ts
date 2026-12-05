@@ -1,4 +1,5 @@
 import { TokenCountCache,type TokenCountCacheStats } from './tokenCountCache.ts';
+import { Canonical } from './canonical.ts';
 import type { TokenAccountableMessage } from "./tokenEstimator/tokenAccountableMessage.ts";
 import type { ModelRequest } from '../../contracts/ports/model/modelRequest.ts';
 
@@ -64,6 +65,12 @@ export class TokenEstimator {
   >();
 
   /**
+   * 消息 / 工具对象 → 它的 JSON 字节数（WeakMap + 浅层身份守卫；与 {@link accountableTexts} 同理，
+   * 只有新增 / 改写的消息付一次序列化，随对象回收）。守卫看全部自有字段——wire 字节取决于整个对象。
+   */
+  private readonly wireBytes = new WeakMap<object, { readonly guard: readonly unknown[]; readonly bytes: number }>();
+
+  /**
    * @param maxCachedTexts 计数缓存上限（默认 512；`0` = 关闭缓存，行为与改造前逐字一致）。
    */
   public constructor(maxCachedTexts = 512) {
@@ -118,8 +125,39 @@ export class TokenEstimator {
 
   /** Conservative text-request reservation before an auxiliary model has calibration samples. */
   public reserveInput(request: ModelRequest): number {
-    return Math.max(this.estimateMessages(request.messages), Buffer.byteLength(JSON.stringify(request.messages), 'utf8'))
-      + Buffer.byteLength(JSON.stringify(request.tools ?? []), 'utf8');
+    return Math.max(this.estimateMessages(request.messages), this.wireBytesOf(request.messages))
+      + this.wireBytesOf(request.tools ?? []);
+  }
+
+  /**
+   * JSON 数组的 UTF-8 字节数（`[` + 元素以逗号相连 + `]`，与 `JSON.stringify(数组)` 的字节数逐位相同）。
+   * @param items 数组元素。
+   * @returns 字节数。
+   */
+  private wireBytesOf(items: readonly unknown[]): number {
+    let bytes = 2;
+    for (let index = 0; index < items.length; index += 1) {
+      const item = items[index];
+      bytes += index > 0 ? 1 : 0;
+      if (item === null || typeof item !== 'object') {
+        bytes += TokenEstimator.jsonBytes(item);
+        continue;
+      }
+      const cached = this.wireBytes.get(item);
+      if (cached !== undefined && Canonical.sameIdentity(cached.guard, item)) {
+        bytes += cached.bytes;
+        continue;
+      }
+      const size = TokenEstimator.jsonBytes(item);
+      this.wireBytes.set(item, { guard: Canonical.identityOf(item), bytes: size });
+      bytes += size;
+    }
+    return bytes;
+  }
+
+  /** 单个值的 JSON 字节数（undefined / 函数在数组里写作 null）。 */
+  private static jsonBytes(item: unknown): number {
+    return Buffer.byteLength(JSON.stringify(item) ?? 'null', 'utf8');
   }
 
   /**

@@ -49,9 +49,7 @@ export type { Rfc3161ChainInput } from "./rfc3161CertificateChain/rfc3161ChainIn
 export type { Rfc3161ChainVerdict } from "./rfc3161CertificateChain/rfc3161ChainVerdict.ts";
 
 import type { Rfc3161ChainVerdict } from "./rfc3161CertificateChain/rfc3161ChainVerdict.ts";
-
 import type { ParsedCertificate } from "./rfc3161CertificateChain/parsedCertificate.ts";
-
 import type { CertificateExtensions } from "./rfc3161CertificateChain/certificateExtensions.ts";
 
 /** TSA 证书链校验器（纯静态，无状态）。 */

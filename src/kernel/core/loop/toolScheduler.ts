@@ -12,7 +12,6 @@
  *  - 单个工具抛异常被捕获并转为 failed ToolResult，绝不连累同批其他工具
  *    （与 StepRunner 既有行为对齐）。
  */
-
 import type { ToolCall,ToolResult } from '../../../contracts/ports/tool/tool.ts';
 import { ArrayAt } from '../../util/arrayAt.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
@@ -25,7 +24,6 @@ export type { ToolExecutor } from "./toolScheduler/toolExecutor.ts";
 export type { ToolSchedulerOptions } from "./toolScheduler/toolSchedulerOptions.ts";
 
 import type { ScheduledResult } from "./toolScheduler/scheduledResult.ts";
-
 import type { ToolSchedulerOptions } from "./toolScheduler/toolSchedulerOptions.ts";
 
 /** 保守内置判定：名字含写类动词/写类工具名单则必须串行（调度器缺省 parallelCapable）。 */

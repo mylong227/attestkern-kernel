@@ -1,6 +1,4 @@
-
 // ---------- 语法（递归下降） ----------
-
 export type Ast =
   | { t: 'or'; l: Ast; r: Ast }
   | { t: 'and'; l: Ast; r: Ast }

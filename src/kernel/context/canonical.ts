@@ -47,6 +47,31 @@ export class Canonical {
   }
 
   /**
+   * 浅层身份快照（对象自有可枚举字段的值；非对象为空表）——按对象记忆计算结果时的失效判据。
+   * 只看一层：更深处的原地改写不在守卫范围，消息对象按不可变使用（与 `TokenEstimator` 同一契约）。
+   * @param value 任意值。
+   * @returns 身份快照。
+   */
+  public static identityOf(value: unknown): readonly unknown[] {
+    return typeof value === 'object' && value !== null ? Object.values(value) : [];
+  }
+
+  /**
+   * 对象相对 {@link identityOf} 快照是否未变（逐值身份比较）。
+   * @param snapshot 上一次的快照。
+   * @param value 当前的值。
+   * @returns 自有字段的数量与每个值的身份都相同时为 true。
+   */
+  public static sameIdentity(snapshot: readonly unknown[], value: unknown): boolean {
+    const current = Canonical.identityOf(value);
+    if (current.length !== snapshot.length) return false;
+    for (let index = 0; index < current.length; index += 1) {
+      if (current[index] !== snapshot[index]) return false;
+    }
+    return true;
+  }
+
+  /**
    * 擦除易变片段（时间戳 / UUID / 临时路径 / pid），替换为稳定占位符。
    * 用于让「内容不同但语义相同」的请求共享公共前缀。
    */

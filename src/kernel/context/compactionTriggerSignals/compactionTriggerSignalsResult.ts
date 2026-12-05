@@ -1,4 +1,3 @@
-
 /** 四类触发信号与组合规则的参考判定。 */
 export interface CompactionTriggerSignalsResult {
   /** 估算 token / 生效预算（现行阈值即 ≥0.8）。 */

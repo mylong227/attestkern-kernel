@@ -6,7 +6,6 @@
  *
  * 这是「上下文效率碾压」这一可证伪命题的真实落地模块，不依赖任何外部服务。
  */
-
 import type { Spectrum } from '../../contracts/ports/util/spectrum.ts';
 import { Bm25Index } from '../search/bm25Index.ts';
 import { EventLoopYield } from '../util/async/eventLoopYield.ts';
@@ -386,7 +385,6 @@ export class ContextEngine {
    * `BM25_ONLY_CANDIDATES`=20、单测传 14/20）的取值一直被静默丢弃。因该参数无任何
    * 实际效果，直接移除**不改变行为**；把「候选数」重新做成可配置旋钮需单独评测，不在此处顺手改。
    */
-
   public static query(
     corpus: IndexedCorpus,
     q: string,
@@ -531,7 +529,6 @@ const EMPTY_GRAPH: CodeGraph = { n: 0, adj: [] };
 const fileReranker = new FileReranker();
 
 import type { IndexOptions } from "./contextEngine/indexOptions.ts";
-
 import type { QueryResult } from "./contextEngine/queryResult.ts";
 
 /** 关键词命中 Top-N 文件的整文件 token 总和（真实竞品 baseline：grep→整文件）。 */

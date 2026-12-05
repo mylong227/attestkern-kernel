@@ -1,5 +1,4 @@
 import type { ModelPort } from '../model/model.ts';
-
 import type { AttachmentSpillPort } from '../context/attachmentSpillPort.ts';
 import type { RepoMapContextEnginePort } from '../context/repoMapContextEnginePort.ts';
 import type { ToolResultSpillerPort } from '../context/toolResultSpillerPort.ts';
@@ -19,7 +18,6 @@ import type { LspPort } from '../tool/lsp.ts';
 import type { ToolDiscoveryPort } from '../tool/toolDiscoveryPort.ts';
 import type { ToolHookRunnerPort } from '../tool/toolHookRunnerPort.ts';
 import type { CapabilityStack } from './capabilityStack.ts';
-
 import type { RequiredConfig } from "./resolvedConfig/requiredConfig.ts";
 
 /**

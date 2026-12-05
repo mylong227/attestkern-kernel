@@ -19,7 +19,6 @@
  * 这一单一变量）。unixcoder 等需要 ONNX 转换的模型当前不可用
  * （Xenova 镜像无 ONNX 权重，404），见底部说明。
  */
-
 import type { FeatureExtractionPipeline } from '@huggingface/transformers';
 import type {
 Embedding,
@@ -31,9 +30,7 @@ import { KernelEnv } from '../../config/kernelEnv.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import type { PrefixMode } from "./transformersEmbeddingAdapter/prefixMode.ts";
-
 import type { ModelSpec } from "./transformersEmbeddingAdapter/modelSpec.ts";
-
 import type { EmbeddingModelPreset } from "./transformersEmbeddingAdapter/embeddingModelPreset.ts";
 import type { TransformersModuleLike } from "./transformersEmbeddingAdapter/transformersModuleLike.ts";
 export type { EmbeddingModelPreset } from "./transformersEmbeddingAdapter/embeddingModelPreset.ts";
@@ -88,11 +85,8 @@ export const DEFAULT_EMBEDDING_MODEL = MODEL_PRESETS[DEFAULT_EMBEDDING_PRESET].i
 export const DEFAULT_EMBEDDING_DIM = MODEL_PRESETS['e5-large-v2'].dim;
 
 import type { TransformersModuleLoader } from "./transformersEmbeddingAdapter/transformersModuleLoader.ts";
-
 import type { TransformersEmbeddingOptions } from "./transformersEmbeddingAdapter/transformersEmbeddingOptions.ts";
-
 import type { HFTensor } from "./transformersEmbeddingAdapter/hFTensor.ts";
-
 import type { DType } from "./transformersEmbeddingAdapter/dType.ts";
 
 /** e5 前缀常量。 */

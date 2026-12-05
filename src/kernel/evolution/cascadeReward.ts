@@ -35,9 +35,7 @@ export type { ForbiddenPattern } from "./cascadeReward/forbiddenPattern.ts";
 export type { StaticCheck } from "./cascadeReward/staticCheck.ts";
 
 import type { ForbiddenPattern } from "./cascadeReward/forbiddenPattern.ts";
-
 import type { CascadeRewardOptions } from "./cascadeReward/cascadeRewardOptions.ts";
-
 import type { CascadeStats } from "./cascadeReward/cascadeStats.ts";
 
 /** 级联评估奖励：静态预检（纯函数）→ 真实可验证奖励，短路即省全量。 */

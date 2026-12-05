@@ -25,9 +25,7 @@ export type { Rfc3161RevocationInput } from "./rfc3161Revocation/rfc3161Revocati
 export type { Rfc3161RevocationVerdict } from "./rfc3161Revocation/rfc3161RevocationVerdict.ts";
 
 import type { Rfc3161RevocationInput } from "./rfc3161Revocation/rfc3161RevocationInput.ts";
-
 import type { Rfc3161RevocationVerdict } from "./rfc3161Revocation/rfc3161RevocationVerdict.ts";
-
 import type { EvidenceVerdict } from "./rfc3161Revocation/evidenceVerdict.ts";
 
 /**

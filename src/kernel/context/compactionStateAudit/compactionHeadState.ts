@@ -1,4 +1,3 @@
-
 /** 从 head 里提取出的关键工作状态。 */
 export interface CompactionHeadState {
   /** 已改文件路径（去重，保持首现顺序）。 */

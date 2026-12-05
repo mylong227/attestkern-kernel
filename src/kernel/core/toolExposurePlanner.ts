@@ -46,9 +46,7 @@ export type { ToolExposureMode } from "./toolExposurePlanner/toolExposureMode.ts
 export type { ToolExposurePlan } from "./toolExposurePlanner/toolExposurePlan.ts";
 
 import type { ToolExposurePlan } from "./toolExposurePlanner/toolExposurePlan.ts";
-
 import type { ToolExposureMode } from "./toolExposurePlanner/toolExposureMode.ts";
-
 import type { CompiledCategory } from "./toolExposurePlanner/compiledCategory.ts";
 
 /**

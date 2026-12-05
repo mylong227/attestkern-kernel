@@ -19,7 +19,6 @@
  * 「是否在目录项之间交回宏任务」。判据：`tests/unit/corpusWalkerEquivalence.test.ts`
  * （chunkEntries × limits 表）与 `tests/unit/nativeTokenAndYield.test.ts`。
  */
-
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 import { EventLoopYield } from '../util/async/eventLoopYield.ts';
@@ -30,9 +29,7 @@ export type { WalkLimits } from "./corpusWalker/walkLimits.ts";
 export type { WalkOutcome } from "./corpusWalker/walkOutcome.ts";
 
 import type { WalkOutcome } from "./corpusWalker/walkOutcome.ts";
-
 import type { WalkState } from "./corpusWalker/walkState.ts";
-
 import { CorpusWalkGate } from "./corpusWalker/corpusWalkGate.ts";
 
 /** 语料目录遍历器（同步 + 可让出两条路径，共用同一份闸门口径）。 */

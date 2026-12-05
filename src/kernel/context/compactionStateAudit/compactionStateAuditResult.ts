@@ -1,4 +1,3 @@
-
 /** 审计结果：`missing` 为空即通过（shadow 语义：只上报，不改行为）。 */
 export interface CompactionStateAuditResult {
   /** 四类关键状态是否全部在场。 */

@@ -67,15 +67,10 @@ export type { Rfc3161VerdictStatus } from "./rfc3161Verifier/rfc3161VerdictStatu
 export type { Rfc3161VerifyOptions } from "./rfc3161Verifier/rfc3161VerifyOptions.ts";
 
 import type { Rfc3161Problem } from "./rfc3161Verifier/rfc3161Problem.ts";
-
 import type { Rfc3161VerifyOptions } from "./rfc3161Verifier/rfc3161VerifyOptions.ts";
-
 import type { Rfc3161Verdict } from "./rfc3161Verifier/rfc3161Verdict.ts";
-
 import type { SignatureFacts } from "./rfc3161Verifier/signatureFacts.ts";
-
 import type { VerdictDraft } from "./rfc3161Verifier/verdictDraft.ts";
-
 import type { VerdictBase } from "./rfc3161Verifier/verdictBase.ts";
 
 /** RFC 3161 时间戳令牌验证器（纯静态：无状态、可重复调用）。 */

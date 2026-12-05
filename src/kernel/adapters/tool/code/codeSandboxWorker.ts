@@ -27,9 +27,7 @@
  */
 import { parentPort,workerData,type MessagePort } from 'node:worker_threads';
 import type { SandboxToHost } from "./codeSandboxWorker/sandboxToHost.ts";
-
 import type { HostReply } from "./codeSandboxWorker/hostReply.ts";
-
 import type { SandboxWorkerData } from "./codeSandboxWorker/sandboxWorkerData.ts";
 
 /**

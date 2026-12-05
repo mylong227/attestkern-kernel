@@ -15,12 +15,10 @@
  *
  * 事件（`Page.loadEventFired` 等）走 {@link CdpClient.on}，与请求共用同一条连接。
  */
-
 import { PendingRequests } from '../../util/concurrency/pendingRequests.ts';
 import { endpointDefaults } from '../../util/endpointDefaults.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import type { EventListener } from "./cdpClient/eventListener.ts";
-
 import type { CdpClientOptions } from "./cdpClient/cdpClientOptions.ts";
 export type { CdpClientOptions } from "./cdpClient/cdpClientOptions.ts";
 export type { WebSocketLike } from "./cdpClient/webSocketLike.ts";

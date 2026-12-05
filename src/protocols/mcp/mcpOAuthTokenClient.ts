@@ -14,9 +14,7 @@ export type { OAuthClientCredentialsRequest } from "./mcpOAuthTokenClient/oAuthC
 export type { OAuthRefreshRequest } from "./mcpOAuthTokenClient/oAuthRefreshRequest.ts";
 
 import type { OAuthAuthorizationCodeRequest } from "./mcpOAuthTokenClient/oAuthAuthorizationCodeRequest.ts";
-
 import type { OAuthRefreshRequest } from "./mcpOAuthTokenClient/oAuthRefreshRequest.ts";
-
 import type { OAuthAccessToken } from "./mcpOAuthTokenClient/oAuthAccessToken.ts";
 
 /**
