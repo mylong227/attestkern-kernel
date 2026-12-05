@@ -115,6 +115,7 @@ test('m11-embed-one-call：一次调用装配主循环 + 工作台 + 回执，�
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    workbench: true,
     maxSteps: 4,
   });
   try {
@@ -125,7 +126,7 @@ test('m11-embed-one-call：一次调用装配主循环 + 工作台 + 回执，�
     assert.equal(before.approvals, 'auto');
     assert.equal(before.sandbox, 'passthrough');
     assert.equal(before.planMode, false);
-    assert.ok(before.workbench !== undefined, '缺省应启动工作台');
+    assert.ok(before.workbench !== undefined, '显式 workbench:true 应启动工作台');
     assert.ok(before.receipts !== undefined, '缺省应启用回执');
     assert.equal(before.receipts?.signed, true);
 
@@ -433,8 +434,8 @@ test('m11-embed-workbench-restart：文件型存储的会话在重启后仍出�
     await first.close();
   }
 
-  // 第二个进程（同工作区）用显式 JsonlStorage + 缺省工作台：历史会话应由目录扫描发现。
-  const second = await OmniKernel.create(baseInput);
+  // 第二个进程（同工作区）用显式 JsonlStorage + 显式工作台：历史会话应由目录扫描发现。
+  const second = await OmniKernel.create({ ...baseInput, workbench: true });
   try {
     const base = `http://${second.workbench?.host ?? '127.0.0.1'}:${String(second.workbench?.port ?? 0)}`;
     const sessions = await getJson(`${base}/api/sessions`);

@@ -42,7 +42,7 @@ export interface OmniKernelInput {
   readonly maxSteps?: number | undefined;
   /** 任意内核配置透传（内存 / 技能 / 预算 / 计划态 / RBAC / selfVerify / 遥测 / modelRouter…）。 */
   readonly config?: Partial<OmniHarnessConfig> | undefined;
-  /** 工作台：`false` 关闭；缺省（undefined/true）回环启动。 */
+  /** 工作台（opt-in）：`true` 或选项对象才回环启动；缺省 `false`/undefined 不监听端口。 */
   readonly workbench?: boolean | OmniKernelWorkbenchOptions | undefined;
   /** MCP 客户端服务器清单（缺省读 `config.mcpServers`）。 */
   readonly mcpServers?: readonly McpServerConfig[] | undefined;

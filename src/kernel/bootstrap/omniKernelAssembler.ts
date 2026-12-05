@@ -92,8 +92,8 @@ export class OmniKernelAssembler {
         ? undefined
         : await ReceiptAssembler.build(receiptOptions, workspaceRoot);
 
-    // ---- 工作台 hub（先建：配置的 events / userResponder 要指向它） ----
-    const workbenchEnabled = input.workbench !== false;
+    // 工作台 hub 先建（配置的 events/userResponder 指向它）；缺省关闭，显式 true/选项对象才启动。
+    const workbenchEnabled = input.workbench === true || typeof input.workbench === 'object';
     const workbenchOptions: OmniKernelWorkbenchOptions =
       typeof input.workbench === 'object' ? input.workbench : {};
     const hub = workbenchEnabled ? new WorkbenchHub() : undefined;

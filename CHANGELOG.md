@@ -1,3 +1,12 @@
+## Unreleased — 2026-12-05（工作台改为 opt-in）
+
+### Changed
+- `OmniKernel.create()` 的工作台从「缺省启动」改为 **opt-in**：只有 `workbench: true` 或选项对象才回环监听，缺省不占端口。库的默认预期是不监听；需要 UI/服务端的宿主显式开启（`capabilities().workbench` 缺省为 `undefined`）。
+- 契约测试 `m11-embed-one-call` / `m11-embed-workbench-restart` 改为显式 `workbench: true`；新增判据「缺省不启动工作台」。
+
+### Notes
+- 这是产品语义变更（此前 `embedOneCall` 断言缺省启动）；按 CR F-09 的建议收敛为「库不默认暴露 HTTP」。
+
 ## Unreleased — 2026-12-05（.mjs 纳入风格门禁）
 
 ### Fixed
