@@ -1,3 +1,21 @@
+## 0.1.0-alpha.60 — 2026-12-05
+
+### Security
+- `run_code` 程序体在 `node:vm` 能力边界内执行（无 process/require/Function/import 逃逸）。
+- shell 子进程只继承白名单环境变量；审批缓存按会话隔离且改为正向放行；审批等待超时默认拒绝。
+- Windows 命令文件随机名 + `wx` 独占创建，Rust `omni-cli` 读后校验 `--command-sha256` 才执行。
+- `OmniKernel.create()` 工作台改为 opt-in，缺省不监听端口。
+
+### Fixed
+- 单飞锁持有到落盘完成；派生 token 用量回灌父账本；回执 verdict 两档语义与 CLI 对齐；流式已投递增量不整条重放（保留 `onReset` 撤回）；失败调用保留 usage；`repaired` 参数写类工具 fail-closed；回执链跨进程锁；看门狗到点 abort；取消契约对齐；会话 LRU 跳过在跑；回滚后 seq 接续；Anthropic 空 assistant 正文；证书根可由存档复现。
+
+### Changed
+- 裸 `throw new Error` 512 → 0（`OmniError`，`errors.bareThrows` 棘轮锁 0）。
+- 厂商思考字段收敛为 `thinking` / `thinkingSignature` / `cacheWritePromptTokens`（旧字段 deprecated 兼容回放）。
+- 独立 RFC3161 复核器 `scripts/tsaVerifier.ts`（自解析 DER/CMS），CLI 不再 import 内核构建产物。
+- 漂移指标 17 项（新增 `core.turnWiringFields` / `verify.checks` / `errors.bareThrows`），offpath 逐文件登记；`god:check` 重新接入；`.mjs` 纳入 style 与 coverage。
+- 哈希/根比较改用 `HashChain.equal`（常量时间）；`recomputeHash` 更名 `hasCanonicalForm`。
+
 ## Unreleased — 2026-12-05（F-25：独立 RFC3161 复核器）
 
 ### Changed
