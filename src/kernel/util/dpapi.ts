@@ -130,10 +130,14 @@ export class Dpapi {
       throw new OmniError(ErrorCode.UNKNOWN, `DPAPI 仅在 Windows 可用`);
     }
     const source = KernelEnv.current();
-    const env: NodeJS.ProcessEnv = {
-      ...source,
-      PSModulePath: Dpapi.modulePathWithWindowsPowerShellFirst(source['PSModulePath'] ?? ''),
-    };
+    // Windows 环境变量名大小写不敏感：进程里实际键名可能是 `PSMODULEPATH`。
+    // 直接 `{...source, PSModulePath}` 会留下两个大小写变体，子进程取到原值 ⇒ 归一化静默失效。
+    const env: NodeJS.ProcessEnv = { ...source };
+    for (const key of Object.keys(env)) {
+      if (key !== 'PSModulePath' && key.toLowerCase() === 'psmodulepath') delete env[key];
+    }
+    const modulePath = source['PSModulePath'] ?? source['PSMODULEPATH'] ?? '';
+    env['PSModulePath'] = Dpapi.modulePathWithWindowsPowerShellFirst(modulePath);
     const result = spawnSync(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', script],

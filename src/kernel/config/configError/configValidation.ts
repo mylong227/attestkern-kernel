@@ -689,15 +689,20 @@ export class ConfigValidation {
       return {};
     }
     const out: Record<string, unknown> = {};
-    for (const file of readdirSync(dir)) {
+    let names: string[];
+    try {
+      names = readdirSync(dir).sort();
+    } catch (error) {
+      process.stderr.write(`[omniharness] 无法读取 bundle 补丁层目录: ${String(dir)}（${String(ErrorMessage.of(error))}，已跳过）\n`);
+      return {};
+    }
+    for (const file of names) {
       if (!file.endsWith('.json')) {
         continue;
       }
       let data: { patches?: Array<{ key: string; value: unknown }> };
       try {
-        data = JSON.parse(TextBom.strip(readFileSync(join(dir, file), 'utf8'))) as {
-          patches?: Array<{ key: string; value: unknown }>;
-        };
+        data = JSON.parse(TextBom.strip(readFileSync(join(dir, file), 'utf8'))) as typeof data;
       } catch {
         process.stderr.write(`[omniharness] 无法解析 bundle 补丁层: ${String(file)}（已跳过）\n`);
         continue;
@@ -706,15 +711,9 @@ export class ConfigValidation {
         if (typeof patch.key !== 'string') {
           continue;
         }
-        // 逐 key 归一化校验：合法则应用，非法（未知 key / 类型错 / 枚举越界）跳过并告警。
-        //
-        // F9（2026-10-11）：告警必须说出**为什么**被跳过 —— 此前这里是 `catch {}`，把原因整个吞掉，
-        // 只剩"忽略非法配置项: x"，用户既不知道是拼错了键、还是类型/枚举不对，也拿不到合法键出口。
-        // 现在把底层 `ConfigError` 的原文接上去（未知键那条已自带合法键清单）。
+        // 逐 key 归一化校验：非法项跳过并告警，原因取底层 ConfigError 原文。
         try {
-          // 2026-11-11 审计 P2：回写必须用**规范键**。校验走 `normalizeConfig` 会把别名
-          // （`base_url` ⇒ `baseUrl`）改成规范键，旧实现却用原键取值 ⇒ 取回 undefined、
-          // `mergeConfigs` 跳过 ⇒ 别名键补丁被静默丢弃（文件与启动日志都像已应用）。
+          // 回写用规范键（别名键经 normalizeConfig 归一后取值，否则补丁被静默丢弃）。
           const canonicalKey = ConfigKeyAliases.canonical(patch.key);
           const single = ConfigValidation.normalizeConfig({ [canonicalKey]: patch.value });
           out[canonicalKey] = (single as Record<string, unknown>)[canonicalKey];

@@ -439,10 +439,29 @@ export class WorkspaceTrust {
       }
     }
     try {
-      return DpapiConfig.open(out as unknown as FileConfig) as unknown as Record<string, unknown>;
+      return WorkspaceTrust.restoreDpapiDeclarations(
+        DpapiConfig.open(out as unknown as FileConfig) as unknown as Record<string, unknown>,
+        out,
+      );
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * 回填 DPAPI 声明键（`DpapiConfig.open` 会删掉它们，但信任清单需要看见「这一层写了凭据」）。
+   * @param opened 解密后的层内容。
+   * @param source 解密前的原始层内容。
+   * @returns 含声明键的层内容（明文/密文并存**仅限信任清单内部**，不回流配置）。
+   */
+  private static restoreDpapiDeclarations(
+    opened: Record<string, unknown>,
+    source: Record<string, unknown>,
+  ): Record<string, unknown> {
+    for (const key of ['apiKeyDpapi', 'providerKeysDpapi'] as const) {
+      if (key in source) opened[key] = source[key];
+    }
+    return opened;
   }
 
   /**
@@ -496,10 +515,11 @@ export class WorkspaceTrust {
       for (const [rawKey, value] of Object.entries(parsed)) {
         canonical[ConfigKeyAliases.canonical(rawKey)] = value;
       }
-      return DpapiConfig.open(canonical as unknown as FileConfig) as unknown as Record<
+      const opened = DpapiConfig.open(canonical as unknown as FileConfig) as unknown as Record<
         string,
         unknown
       >;
+      return WorkspaceTrust.restoreDpapiDeclarations(opened, canonical);
     } catch {
       return undefined;
     }

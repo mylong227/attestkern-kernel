@@ -32,6 +32,8 @@ export class DpapiConfig {
       }
       out['providerKeys'] = keys;
     }
+    // 不变量：解密后的配置里**不得**同时保留密文形态（读方拿错形态）。
+    // 需要「看到声明键」的消费方（工作区信任清单）在调用本方法前自行保留原始声明。
     delete out['apiKeyDpapi'];
     delete out['providerKeysDpapi'];
     return out as FileConfig;

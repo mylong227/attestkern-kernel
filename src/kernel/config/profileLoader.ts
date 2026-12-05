@@ -93,7 +93,7 @@ export class ProfileLoader {
     } catch (err) {
       throw new ConfigError(`profile 文件 ${String(filePath)} 不是合法 JSON: ${String((err as Error).message)}`);
     }
-    if (typeof parsed !== 'object' || parsed === null) {
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
       throw new ConfigError(`profile 文件 ${String(filePath)} 顶层应为对象`);
     }
     return ConfigError.normalizeConfig(parsed as Record<string, unknown>);
