@@ -26,6 +26,9 @@ import { mcpToolMapper } from './mcpToolMapper.ts';
  * 方法表与业务处理器。
  */
 export class McpMethodService {
+  /** 单次工具结果回传上限（字节）：MCP 客户端是外部消费方，大结果不得整段进 JSON 响应。 */
+  public static readonly MAX_RESULT_BYTES = 8 * 1024 * 1024;
+
   /** 方法 → 处理器（只含请求方法；通知另由订阅服务处理）。 */
   private readonly handlers = new Map<string, McpRequestHandler>();
   /** 服务端选项（工具集 / 门禁 / 资源与提示后端 / 会话上下文）。 */
@@ -211,7 +214,11 @@ export class McpMethodService {
       return mcpProtocol.toolResult(denied.output, denied.error);
     }
     const result = await this.options.tools.execute(call, this.options.context);
-    return mcpProtocol.toolResult(result.output, result.error);
+    // 出站体积上限：响应体先 JSON.stringify 再写 socket，超大结果没有第二道闸。
+    const output = typeof result.output === 'string' && Buffer.byteLength(result.output, 'utf8') > McpMethodService.MAX_RESULT_BYTES
+      ? `${result.output.slice(0, McpMethodService.MAX_RESULT_BYTES)}\n…[结果超过 ${String(McpMethodService.MAX_RESULT_BYTES)} 字节，已截断]`
+      : result.output;
+    return mcpProtocol.toolResult(output, result.error);
   }
 
   /**
