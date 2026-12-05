@@ -1,3 +1,16 @@
+## Unreleased — 2026-12-05（执行证书根可由存档复现）
+
+### Added
+- 契约判据 `certificateStorageRoot`：完成回合后 `certificate().eventRoot` 必须等于 `storage.load()` 事件重算的 Merkle 根。导出路径本来就读取落盘/已外置事件，本判据把「证书只绑内存态」的回退路径钉死（F-11）。
+
+## Unreleased — 2026-12-05（默认路径外文件改为逐文件登记）
+
+### Changed
+- `defaults/offpath-policy.json` 从 12 个大前缀改为 **424 个逐文件登记**：新出现的索引不可达文件不再被前缀自动放行，必须显式登记理由（F-16 的 `offpath` 口径缺口）。
+
+### Notes
+- `offpath:check` 的匹配逻辑不变（prefix/file 双形态），只换了登记粒度。
+
 ## Unreleased — 2026-12-05（四家适配器共享契约判据）
 
 ### Added

@@ -1,94 +1,470 @@
 {
   "version": 1,
-  "note": "索引不可达文件的显式分类。未命中 prefix/file 的索引不可达文件 = 默认路径外漂移，offpath:check 红。新增可选栈必须在这里登记理由，不能默默躺在深路径里。",
+  "note": "索引不可达文件的逐文件登记（2026-12-05 由 prefix 改为 file：大前缀会把任何新不可达文件自动放行）。新增可选文件必须显式登记理由，否则 offpath:check 红。",
   "allowed": [
     {
-      "prefix": "src/kernel/adapters/",
-      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
-    },
-    {
-      "prefix": "src/kernel/eval/",
-      "reason": "离线评测与长任务跑批，不进入默认运行时"
-    },
-    {
-      "prefix": "src/kernel/plugin/",
-      "reason": "插件体系（显式启用 plugin 配置后才装配）"
-    },
-    {
-      "prefix": "src/kernel/worker/",
-      "reason": "worker/外部 CLI 执行栈（显式选用）"
-    },
-    {
-      "prefix": "src/kernel/asset/",
-      "reason": "资产包安装/校验（显式 CLI 入口）"
-    },
-    {
-      "prefix": "src/kernel/rpc/",
-      "reason": "RPC/SDK 客户端（协议侧可选）"
-    },
-    {
-      "prefix": "src/kernel/transport/",
-      "reason": "传输适配（协议侧可选）"
-    },
-    {
-      "prefix": "src/protocols/",
+      "file": "src/protocols/acp/acpServer.ts",
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "prefix": "src/kernel/maintenance/",
-      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
-    },
-    {
-      "prefix": "src/kernel/autonomy/",
-      "reason": "工作流隔离与 graph 存储，按需启用"
-    },
-    {
-      "prefix": "src/kernel/receipts/",
-      "reason": "回执/审计支撑，由 receipts 入口按需装配"
-    },
-    {
-      "prefix": "src/kernel/governance/",
+      "file": "src/kernel/governance/provenanceIssuer.ts",
       "reason": "治理/策略支撑，由 governance 入口按需装配"
     },
     {
-      "prefix": "src/kernel/security/",
-      "reason": "安全策略支撑（由工具门禁/适配器组合）"
+      "file": "src/kernel/asset/assetPackInstaller.ts",
+      "reason": "资产包安装/校验（显式 CLI 入口）"
     },
     {
-      "prefix": "src/kernel/config/",
-      "reason": "配置装配支撑（组合根按需使用）"
+      "file": "src/protocols/agui/aguiEventMapper.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "prefix": "src/kernel/skill/",
-      "reason": "技能体系支撑（显式注入）"
+      "file": "src/kernel/adapters/model/modelCapabilityProbe.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "prefix": "src/kernel/util/",
-      "reason": "通用支撑工具（由上游入口/适配器使用）"
+      "file": "src/protocols/acp/acpEventMapper.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
-      "prefix": "src/contracts/",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+      "file": "src/kernel/adapters/sandbox/containerSandbox.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "prefix": "src/kernel/context/",
-      "reason": "上下文/检索支撑，由上下文引擎按需组合"
+      "file": "src/kernel/adapters/isolation/isolationLadder.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
-      "prefix": "src/kernel/core/",
-      "reason": "核心编排支撑，由默认入口/子路径按需组合"
+      "file": "src/protocols/agui/aguiHttpServer.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/eval/decompositionBench.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/maintenance/maintenanceRunner.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/kernel/plugin/privateSkillSource.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/pluginBundler.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/maintenance/sessionGc.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/mcpServeRunner.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/networkEgressGuard.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/builtinWasmRunner.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/asset/assetPackCodec.ts",
+      "reason": "资产包安装/校验（显式 CLI 入口）"
+    },
+    {
+      "file": "src/kernel/adapters/vault/cryptoVault.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/plugin/packStaticScanner.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/pluginProfileStore.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
     },
     {
       "file": "src/receipts.ts",
       "reason": "公开入口（receipts 子路径）"
     },
     {
+      "file": "src/protocols/acp/acpQuestionUplink.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/media/sharpImageResizer.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/maintenance/serveInstance.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/protocols/acp/acpSessionRegistry.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpSessionLifecycle.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpAskUserInputHandler.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/worker/windowsShim.ts",
+      "reason": "worker/外部 CLI 执行栈（显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/mcpSdkProbe.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/sdkMcpServerAdapter.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/worker/cliWorker.ts",
+      "reason": "worker/外部 CLI 执行栈（显式选用）"
+    },
+    {
+      "file": "src/kernel/plugin/packGrader.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/rpc/sdkClient.ts",
+      "reason": "RPC/SDK 客户端（协议侧可选）"
+    },
+    {
+      "file": "src/kernel/adapters/tool/code/codeSandboxWorker.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/protocols/mcp/mcpAuthFlow.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskCatalog.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/linuxUnshareSandbox.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/builtinWasmWorker.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskAgentRunner.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/protocols/acp/acpValidation.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiActivityMapper.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/eval/longMemEval.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/security/delegationTrustRegistry.ts",
+      "reason": "安全策略支撑（由工具门禁/适配器组合）"
+    },
+    {
+      "file": "src/kernel/plugin/sandbox.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/zip.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/util/quantileSketch.ts",
+      "reason": "通用支撑工具（由上游入口/适配器使用）"
+    },
+    {
+      "file": "src/kernel/adapters/kv/sqliteKv.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/injectionSnapshotAggregator.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/autonomy/graphStore.ts",
+      "reason": "工作流隔离与 graph 存储，按需启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpApprovalInputHandler.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpCimd.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/maintenance/tmpSweep.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/protocols/agui/aguiJsonPatch.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/eval/tracePatchPlanner.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/protocols/acp/acpStdioTransport.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/kv/jsonFileKv.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/receipts/anchors/rfc3161Anchor.ts",
+      "reason": "回执/审计支撑，由 receipts 入口按需装配"
+    },
+    {
+      "file": "src/kernel/receipts/receiptPolicy.ts",
+      "reason": "回执/审计支撑，由 receipts 入口按需装配"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/wasmMemoryLimits.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/linuxBwrapSandbox.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/governance/promotionHistoryService.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/kernel/adapters/telemetry/readonlyTraceReader.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskRunPlan.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/wslBwrapSandbox.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/protocols/acp/acpAuthentication.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpOAuthPkce.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/worker/externalCliWorker.ts",
+      "reason": "worker/外部 CLI 执行栈（显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/approval/guardianApproval.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/runtime-public.ts",
+      "reason": "公开入口（runtime 子路径）"
+    },
+    {
+      "file": "src/kernel/adapters/approval/guardianPrompt.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/traceMatch.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/util/portablePath.ts",
+      "reason": "通用支撑工具（由上游入口/适配器使用）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/sandboxManager.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/vault/envVault.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/plugin/bundleCodec.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/adapters/approval/planApproval.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/protocols/agui/aguiEventStream.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/telemetry/sessionEventReader.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/transport/webSocketSdkSocket.ts",
+      "reason": "传输适配（协议侧可选）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskSelfCheck.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/skill/skillManifestSigner.ts",
+      "reason": "技能体系支撑（显式注入）"
+    },
+    {
+      "file": "src/protocols/agui/aguiStateMapper.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/storage/encryptedStorage.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/protocols/acp/index.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/util/mimeType.ts",
+      "reason": "通用支撑工具（由上游入口/适配器使用）"
+    },
+    {
+      "file": "src/contracts/public.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/trajectoryRules.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/util/concurrency/retry.ts",
+      "reason": "通用支撑工具（由上游入口/适配器使用）"
+    },
+    {
+      "file": "src/kernel/config/credentialResolver.ts",
+      "reason": "配置装配支撑（组合根按需使用）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/gatedToolPort.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskSandbox.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/hostCommandBuilder.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/protocols/mcp/mcpElicitation.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/kv/memoryKv.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/event/compositeEventPort.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/approval/askApproval.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskMetrics.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/protocols/acp/agentAcpSession.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/adapters-public.ts",
+      "reason": "公开入口（adapters 子路径）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/isolation/isolationPayload.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/traceFold.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
       "file": "src/mcp.ts",
       "reason": "公开入口（mcp 子路径）"
     },
     {
+      "file": "src/kernel/eval/injectionMetric.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/maintenance/sessionStorageLocation.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/kernel/util/localDay.ts",
+      "reason": "通用支撑工具（由上游入口/适配器使用）"
+    },
+    {
+      "file": "src/kernel/config/configRebase.ts",
+      "reason": "配置装配支撑（组合根按需使用）"
+    },
+    {
       "file": "src/governance.ts",
       "reason": "公开入口（governance 子路径）"
+    },
+    {
+      "file": "src/kernel/util/quantileSketch/quantileTuple.ts",
+      "reason": "通用支撑工具（由上游入口/适配器使用）"
+    },
+    {
+      "file": "src/protocols/acp/acpQuestionUplink/acpQuestionUplinkDeps.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/asset/assetPackInstaller/assetPackInstallerOptions.ts",
+      "reason": "资产包安装/校验（显式 CLI 入口）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskSessionUsage.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/isolationLadderFactory.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/protocols/agui/index.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
     },
     {
       "file": "src/sandbox.ts",
@@ -99,44 +475,1228 @@
       "reason": "公开入口（eval 子路径）"
     },
     {
+      "file": "src/kernel/adapters/mcp/mcpServeRunner/mcpServeOptions.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/protocols/mcp/mcpCompositeInputHandler.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/security/publicKeyDelegationVerifier.ts",
+      "reason": "安全策略支撑（由工具门禁/适配器组合）"
+    },
+    {
+      "file": "src/kernel/eval/injectionSnapshotAggregator/snapshotReport.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/escalation/autoEscalation.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
       "file": "src/embed.ts",
       "reason": "公开入口（embed 子路径）"
+    },
+    {
+      "file": "src/kernel/maintenance/maintenanceRunner/maintenanceOptions.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/protocols/acp/acpSessionRegistry/acpSessionState.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpAuthFlow/mcpAuthFlowOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/escalation/askEscalation.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/contracts/ports/context/vectorStorePort.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskTranscripts.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/plugin/packGrader/packGradeReport.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
     },
     {
       "file": "src/workbench.ts",
       "reason": "公开入口（workbench 子路径）"
     },
     {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskCliOptions.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskVerify.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
       "file": "src/maintenance.ts",
       "reason": "公开入口（maintenance 子路径）"
+    },
+    {
+      "file": "src/contracts/ports/memory/vault/vaultPort.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/governance/provenanceIssuer/provenanceCertificate.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/kernel/util/jsonObjectFile.ts",
+      "reason": "通用支撑工具（由上游入口/适配器使用）"
+    },
+    {
+      "file": "src/kernel/plugin/pluginBundler/bundleManifest.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskAgentRunner/longTaskAgentRunnerOptions.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/contracts/ports/context/vectorStorePort/vectorRecord.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskFailureBreakdownCounter.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/governance/provenanceIssuer/provenanceVerification.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/kernel/plugin/pluginBundler/packBundleOptions.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/protocols/acp/agentAcpSession/acpSessionOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/unsupportedSandbox.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/plugin/privateSkillSource/privateSkillSourceOptions.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpToolCallUpdate.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/agentAcpSession/acpSessionRuntime.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiEventType.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpCimd/mcpClientMetadata.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/isolationLadder/isolationLadderOptions.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/governance/promotionHistoryService/promotionHistoryRow.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/kernel/plugin/packStaticScanner/packCapability.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/isolation/isolationPort.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/sandbox/networkEgressOptions.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/util/concurrency/retry/retryOptions.ts",
+      "reason": "通用支撑工具（由上游入口/适配器使用）"
+    },
+    {
+      "file": "src/kernel/worker/cliWorker/cliWorkerOptions.ts",
+      "reason": "worker/外部 CLI 执行栈（显式选用）"
+    },
+    {
+      "file": "src/contracts/ports/server/sdkSocket.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/builtinWasmRunner/builtinWasmRunnerOptions.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/containerSandbox/containerSandboxOptions.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskSpec.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/plugin/packStaticScanner/scanRule.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/privateSkillSource/skillSourceEntry.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/protocols/acp/acpServer/acpServerOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpStdioTransport/acpTransport.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskAggregate.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/maintenance/maintenanceRunner/maintenanceReport.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpClientCapabilities.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpElicitationRequest.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/contracts/ports/plugin/pluginProfile.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/eval/decompositionBench/decompositionDetails.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/decompositionBench/decompositionScore.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/injectionSnapshotAggregator/sourceStat.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/tracePatchPlanner/traceSignal.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/plugin/packGrader/sandboxLegVerdict.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/receipts/receiptPolicy/receiptPolicyOptions.ts",
+      "reason": "回执/审计支撑，由 receipts 入口按需装配"
+    },
+    {
+      "file": "src/protocols/acp/acpAuthenticator.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpAgentCapabilities.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiJsonPatchOperation.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/contracts/ports/runtime/isolation/isolationResult.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/contracts/ports/telemetry/traceIntrospection/traceIntrospectionPort.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/mcpSdkProbe/mcpSdkProbeResult.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskAgentRunner/longTaskAgentOutput.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/governance/provenanceIssuer/provenanceAsset.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/protocols/acp/acpRequestError.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiRunInput.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/approval/builtinApprovalRules.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/gatedToolPort/toolGateLike.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/asset/assetPackCodec/packVerification.ts",
+      "reason": "资产包安装/校验（显式 CLI 入口）"
+    },
+    {
+      "file": "src/kernel/eval/decompositionBench/decompositionSpec.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskRun.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/maintenance/sessionGc/sessionGcReport.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/kernel/plugin/packStaticScanner/packFinding.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/pluginBundler/bundlePluginRef.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/pluginBundler/unpackBundleOptions.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
     },
     {
       "file": "src/workbench-view.ts",
       "reason": "公开入口（workbench-view 子路径）"
     },
     {
+      "file": "src/contracts/ports/runtime/isolation/isolationDenial.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/contracts/ports/runtime/isolation/isolationRequest.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/contracts/ports/telemetry/traceIntrospection.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/eval/injectionSnapshotAggregator/caseOutcome.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/worker/externalCliWorker/externalCliWorkerSpec.ts",
+      "reason": "worker/外部 CLI 执行栈（显式选用）"
+    },
+    {
+      "file": "src/protocols/acp/acpServer/normalizedAcpServerOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpSessionLifecycle/acpSessionLifecycleOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiHttpServerOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
       "file": "src/agui.ts",
       "reason": "公开入口（agui 子路径）"
     },
     {
-      "file": "src/adapters-public.ts",
-      "reason": "公开入口（adapters 子路径）"
+      "file": "src/contracts/ports/plugin/applyProfileResult.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
     },
     {
-      "file": "src/runtime-public.ts",
-      "reason": "公开入口（runtime 子路径）"
+      "file": "src/kernel/eval/longTaskCatalog/longTaskFailureBreakdown.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/trajectoryRulesOptions.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/governance/promotionHistoryService/promotionHistoryView.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/kernel/governance/provenanceIssuer/provenanceBuildRequest.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/kernel/maintenance/serveInstance/serveInstanceRecord.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/kernel/maintenance/sessionGc/sessionGcOptions.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/kernel/maintenance/tmpSweep/tmpSweepReport.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
     },
     {
       "file": "src/protocols-public.ts",
       "reason": "公开入口（adapters 子路径）"
     },
     {
+      "file": "src/contracts/ports/telemetry/traceIntrospection/traceReadResult.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/mcpServeRunner/mcpServeDeps.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/injectionSnapshotAggregator/injectionCase.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longMemEval/longMemEvalReport.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/plugin/packGrader/packGradeInput.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpInitializeResponse.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiActivitySnapshotEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiToolCallResultEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/builtinWasmWorker/builtinWasmWorkerData.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/builtinWasmWorker/wasmApi.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/injectionSnapshotAggregator/categoryStat.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskAgentRunner/longTaskAgentReport.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskAgentRunner/longTaskAgentTaskReport.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/maintenance/sessionGc/sessionGroup.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/kernel/maintenance/tmpSweep/tmpSweepOptions.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/kernel/plugin/packStaticScanner/packScanReport.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpResourceLinkBlock.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpSessionCapabilities.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiActivityDeltaEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
       "file": "src/tools.ts",
       "reason": "公开入口（tools 子路径）"
     },
     {
+      "file": "src/kernel/adapters/telemetry/sessionEventReader/sessionEventReaderPort.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/asset/assetPackInstaller/preparedAsset.ts",
+      "reason": "资产包安装/校验（显式 CLI 入口）"
+    },
+    {
+      "file": "src/kernel/eval/longMemEval/longMemEvalCase.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskSandboxOptions.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskSelfCheckReport.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/plugin/pluginBundler/unpackBundleResult.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/skill/skillManifestSigner/signedSkillManifest.ts",
+      "reason": "技能体系支撑（显式注入）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpAuthRequest.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpLoadSessionRequest.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpResourceBlock.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpResumeSessionRequest.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpToolKind.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiRunFinishedEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiRunStartedEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiToolCallStartEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/builtinWasmWorker/wasmModuleFace.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/model/modelCapabilityProbe/modelProbeOutcome.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/asset/assetPackInstaller/tierOutcome.ts",
+      "reason": "资产包安装/校验（显式 CLI 入口）"
+    },
+    {
+      "file": "src/kernel/eval/longMemEval/longMemEvalCaseResult.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskTaskSummary.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/traceMatchOptions.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/trajectoryCall.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/governance/provenanceIssuer/provenanceProblemCode.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/kernel/maintenance/tmpSweep/tmpEntry.ts",
+      "reason": "维护/GC 命令，由 maintenance 入口显式调用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpImageBlock.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpInitializeRequest.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpMcpServer.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPermissionRequest.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpSessionInfo.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpToolCallContent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/agentAcpSession/acpRunResult.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiEventStream/agUiEventStreamOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpAskUserInputHandler/askQuestionSpec.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpOAuthPkce/authorizationUrlOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/contracts/ports/telemetry/traceIntrospection/traceEntry.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/adapters/approval/guardianApproval/guardianApprovalOptions.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/model/modelCapabilityProbe/modelCapabilityCard.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/sandbox/egressBlockedError.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/tool/code/codeSandboxWorker/sandboxToHost.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/decompositionBench/decompositionIssue.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/decompositionBench/decompositionIssueCode.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskAgentRunner/longTaskAgentInput.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskValidation.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/tracePatchPlanner/tracePatchPlan.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/trajectoryVerdict.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/plugin/pluginProfileStore/applyProfileOptions.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/pluginProfileStore/pluginProfileSummary.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/privateSkillSource/skillSourceDenialCode.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/privateSkillSource/skillSourceSyncReport.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/worker/cliWorker/spawnSpec.ts",
+      "reason": "worker/外部 CLI 执行栈（显式选用）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpMessageChunkUpdate.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpNewSessionRequest.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPermissionOption.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPlanEntry.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiBaseEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiCustomEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiRawEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiReasoningContentEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiReasoningStartEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiRunErrorEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiTextMessageContentEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiTextMessageStartEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiToolCallArgsEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/approval/askApproval/askApprovalOptions.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/isolationLadder/osSandboxRunner.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/mcpSdkProbe/mcpSdkModuleResult.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/mcpServeRunner/mcpServeResult.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/decompositionBench/decompositionStep.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskSelfCheckItem.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/tracePatchPlanner/patchStep.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/trajectoryFinding.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/governance/promotionHistoryService/rollbackTarget.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/kernel/plugin/pluginBundler/packBundleResult.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/receipts/anchors/rfc3161Anchor/rfc3161AnchorOptions.ts",
+      "reason": "回执/审计支撑，由 receipts 入口按需装配"
+    },
+    {
+      "file": "src/kernel/transport/webSocketSdkSocket/minimalWebSocket.ts",
+      "reason": "传输适配（协议侧可选）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpAudioBlock.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpAuthIdentity.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpAuthMethod.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpImplementation.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiJsonPatchAddOperation.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiJsonPatchCopyOperation.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiJsonPatchMoveOperation.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiJsonPatchReplaceOperation.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiJsonPatchTestOperation.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiStateDeltaEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpOAuthPkce/oAuthCallback.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpOAuthPkce/pkcePair.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/contracts/ports/autonomy/graphSummary.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/contracts/ports/telemetry/traceIntrospection/traceFilter.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/contracts/ports/telemetry/traceIntrospection/traceReadRequest.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/isolationLadder/wasmRunner.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/mcpServeRunner/sdkMcpServerFactory.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/sdkMcpServerAdapter/inMemoryPair.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/telemetry/readonlyTraceReader/indexedEvent.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/tool/code/codeSandboxWorker/hostReply.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/trajectory.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/plugin/packGrader/packGradeCode.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/pluginBundler/bundlePatch.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/zip/zipEntry.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/receipts/receiptPolicy/receiptWitnessQuorum.ts",
+      "reason": "回执/审计支撑，由 receipts 入口按需装配"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpContentBlock.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpElicitationResponse.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpListSessionsResponse.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPlanUpdate.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPromptRequest.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiMessagesSnapshotEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiReasoningEndEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiStateSnapshotEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiStepFinishedEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiStepStartedEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiTextMessageEndEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiToolCallEndEvent.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpApprovalInputHandler/mcpApprovalInputHandlerOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/contracts/ports/context/vectorStorePort/vectorSearchHit.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/wasmMemoryLimits/wasmMemoryDecl.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/sdkMcpServerAdapter/sdkServerInfo.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/decompositionBench/dependencyEdge.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/injectionSnapshotAggregator/sourceAccumulator.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskCatalogValues.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/tracePatchPlanner/traceFailure.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/expectedCall.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/governance/provenanceIssuer/provenanceIssuerIdentity.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/kernel/rpc/sdkClient/sdkClientOptions.ts",
+      "reason": "RPC/SDK 客户端（协议侧可选）"
+    },
+    {
+      "file": "src/kernel/worker/windowsShim/windowsShimCommand.ts",
+      "reason": "worker/外部 CLI 执行栈（显式选用）"
+    },
+    {
       "file": "src/omniError.ts",
       "reason": "公开入口（omniError 子路径）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpListSessionsRequest.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpSessionResponse.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpSessionUpdate.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpTextBlock.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiActivityMapper/agUiActiveActivity.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiEventMapper/agUiEventMapperOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiAgentRunner.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/agui/aguiProtocol/agUiJsonPatchRemoveOperation.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpElicitation/mcpElicitationAnswer.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/contracts/ports/runtime/isolation.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/kernel/adapters/escalation/askEscalation/askEscalationOptions.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/builtinWasmWorker/builtinWasmWorkerMessage.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/decompositionBench/decompositionPlan.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/injectionSnapshotAggregator/categoryAccumulator.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longMemEval/longMemEvalFact.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longMemEval/longMemEvalInjectionReport.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskVerifyResult.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/expectedTrajectory.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/util/concurrency/retry/backoffParams.ts",
+      "reason": "通用支撑工具（由上游入口/适配器使用）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPermissionResponse.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPromptResponse.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpToolCallStartUpdate.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpToolCallUpdateUpdate.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/approval/planApproval/planApprovalOptions.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/escalation/autoEscalation/autoEscalationOptions.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/wasmMemoryLimits/wasmMemoryScan.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/mcpSdkProbe/protocolProbe.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/protocols/acp/acpEventMapper/acpMapOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpAgentAuthCapabilities.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpCancelNotification.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpCloseSessionRequest.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/mcp/mcpAskUserInputHandler/mcpAskUserInputHandlerOptions.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/builtinWasmWorker/wasmMemoryFace.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/isolation/builtinWasmWorker/wasmModuleCtor.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/tool/code/codeSandboxWorker/sandboxWorkerData.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskAgentRunner/longTaskAgent.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/plugin/bundleCodec/bundleReadResult.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/protocols/acp/agentAcpSession/acpSessionFactory.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/mcpServeRunner/fallbackGate.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/adapters/media/sharpImageResizer/sharpFactory.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/asset/assetPackCodec/packSigningIdentity.ts",
+      "reason": "资产包安装/校验（显式 CLI 入口）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPermissionOptionKind.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPermissionOutcome.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpStopReason.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/kernel/adapters/mcp/mcpServeRunner/mcpServeProtocolChoice.ts",
+      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
+    },
+    {
+      "file": "src/kernel/asset/assetPackCodec/publisherTrust.ts",
+      "reason": "资产包安装/校验（显式 CLI 入口）"
+    },
+    {
+      "file": "src/kernel/eval/longTaskCatalog/longTaskTier.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/traceArgsMatchMode.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/eval/trajectoryScorer/traceMatchMode.ts",
+      "reason": "离线评测与长任务跑批，不进入默认运行时"
+    },
+    {
+      "file": "src/kernel/governance/provenanceIssuer/provenanceObserver.ts",
+      "reason": "治理/策略支撑，由 governance 入口按需装配"
+    },
+    {
+      "file": "src/kernel/plugin/packGrader/packGradeObserver.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/packGrader/packRating.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/packStaticScanner/findingSeverity.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/privateSkillSource/bundleTrustTier.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/plugin/privateSkillSource/skillSourceObserver.ts",
+      "reason": "插件体系（显式启用 plugin 配置后才装配）"
+    },
+    {
+      "file": "src/kernel/rpc/sdkClient/eventHandler.ts",
+      "reason": "RPC/SDK 客户端（协议侧可选）"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpElicitationAction.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPermissionMode.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpPlanEntryStatus.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/protocols/acp/acpProtocol/acpToolCallStatus.ts",
+      "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
+    },
+    {
+      "file": "src/contracts/ports/memory/vault.ts",
+      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
     }
   ]
 }
