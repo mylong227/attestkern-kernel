@@ -21,7 +21,7 @@
 
 ## 2. 漂移预算（只降不升）
 
-`npm run drift:check` 实测 15 项指标，任何一项超预算即红。完整口径见
+`npm run drift:check` 实测 16 项指标，任何一项超预算即红。完整口径见
 `defaults/convergence-budget.json` 的 `note` 字段；摘要：
 
 | 维度 | 指标 | 为什么测它 |
@@ -29,9 +29,9 @@
 | 体量 | `src.lines` / `src.files` / `src.exportClasses` | 防「拆文件 / 拆类」绕过行数上限 |
 | 公开面 | `pkg.subpaths` | 18 条语义入口（2 根 + 16 curated），不是顶层 60 符号也不是深路径 |
 | 配置 | `config.envNames` / `config.envSites` / `config.fields` | 配置面宽度与直读点 |
-| 回合 | `core.turnRunnerOptions` | 回合 = 6 个可选协作者的笛卡尔积 |
+| 回合 | `core.turnWiringFields` | 回合装配字段 |
 | 测试 | `tests.sourceText` | 用 lint 冒充测试的文件数 |
-| 过程 | `scripts.lines` / `verify.gates` | 门禁不得反超产品代码 |
+| 过程 | `scripts.lines` / `verify.gates` / `verify.checks` | 门禁不得反超产品代码 |
 | 死代码 | `reach.indexUnreachableLines` | 子路径导出洗白不了的不可达行 |
 | 文档 | `docs.bytes` | 会过期的数字不许写进文档 |
 
@@ -62,9 +62,9 @@
 ## 4. 收敛边界
 
 90 天体量目标已退役：无零消费字段、无未分类不可达文件；可选栈 41,872 行，全删仍剩
-126,872 行，继续压只能删核心能力。体量只受 `drift:check` 只降不升预算约束，不再设行政目标。
+126,872 行，体量只受 `drift:check` 只降不升预算约束。
 
-硬约束：`verify.gates` ≤8（已 6）、`core.turnRunnerOptions` ≤6、`tests.sourceText` = 0、
+硬约束：`verify.gates` ≤8（已 6）、`core.turnWiringFields` ≤22、`tests.sourceText` = 0、
 `envSites` = 1、`bareReads` = 0、`config.fields` 124（140 去重而来）；其余指标以
 `drift:check` 实测为上限。顶层公开符号 60 不变；18 条子路径保留（应用 8 + 外部 curated）。
 决策见 `history/DECISION-2026-11-24-scope-and-targets.md`。
@@ -75,7 +75,7 @@
 
 ```bash
 npm run verify           # 16 道门禁（含 offpath / drift / boundary / arch / wiring / api / cross）
-npm run drift:check      # 15 项结构预算（只降不升）
+npm run drift:check      # 16 项结构预算（只降不升）
 npm run bench:behavior   # 40 fixture 摘要 + 参考解自检（CI 跑）
 npm run consumer:check   # 应用深路径导入棘轮（有应用仓时；只降不升）
 (cd ../omniharness-app && npm run verify)  # 应用全量：typecheck / web test / build / smoke / desktop

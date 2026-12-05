@@ -1,35 +1,8 @@
 /**
- * 漂移预算门禁（`npm run drift:check`）——把「系统在变胖」变成可执行红灯。
- *
- * ## 为什么替换掉旧的行数上限（2026-11-22 收敛）
- *
- * 旧 `planCheck.ts` 的 `m4-source-lines` 只锁一个数字，且上限从 112K 一路抬到 169K，
- * 每次提额都在判据标题里写一段辩护词——一个从未拒绝过增长的约束，唯一功能是
- * **强制为增长写叙事**。本门禁把它换成**多维棘轮**：
- *
- *  - 每个指标一个预算（`defaults/convergence-budget.json`，单一来源）；
- *  - 实测 > 预算即红；`--update` 只能**下调**（上调必须显式 `--force` 并留下 diff）；
- *  - 指标覆盖「代码体量 / 公开面 / 配置面 / 回合复杂度 / 测试形态 / 文档体量 / 门禁数量」
- *    七个真正会漂移的维度，而不是一行 `.includes()` 的自证。
- *
- * ## 指标选取口径
- *
- *  - 全部从仓库事实**实测**（源码 / package.json / tests / docs / scripts），不读账本；
- *  - 行数口径与 `arch:check` / `reachability.ts` 一致（`split('\n').length`，物理行）；
- *  - `reach.indexUnreachableLines` 是「从 `src/index.ts` 单根不可达」的历史口径——
- *    它不会被「把所有内部模块都写成 exports 子路径」这种玩法洗白（子路径只影响
- *    entries 口径，不影响 index 口径）。
- *
- * ## 纪律
- *
- * - 预算缺失 / 形状不符 / 出现未知指标一律 fail-closed（删指标必须同步删预算）；
- * - 新指标默认预算 = 当前实测值，之后只降不升；
- * - 本门禁不产出文档数字：文档里不得再写会随代码变化的计数（写了也没人替你改）。
- *
- * 用法：
- *   node scripts/convergenceCheck.ts            # 校验
- *   node scripts/convergenceCheck.ts --update   # 按实测下调预算（拒绝上调）
- *   node scripts/convergenceCheck.ts --update --force  # 显式接受上调（需在提交说明里写理由）
+ * 漂移预算门禁（`npm run drift:check`）：每个指标一个预算（`defaults/convergence-budget.json`），
+ * 实测 > 预算即红；`--update` 只能下调（上调须 `--force` 并写理由）。指标全部从仓库事实实测。
+ * 新指标默认预算 = 当前实测值，之后只降不升；文档不得写会随代码变化的计数。
+ * 用法：`node scripts/convergenceCheck.ts [--update [--force]]`。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { SourceTextTestScanner } from './lib/sourceTextTestScanner.ts';
@@ -101,10 +74,10 @@ export class ConvergenceCheck {
         ConvergenceCheck.readonlyFieldsOf(root, 'src/contracts/ports/config/resolvedConfig.ts'),
     },
     {
-      id: 'core.turnRunnerOptions',
-      label: '回合可选协作者',
+      id: 'core.turnWiringFields',
+      label: '回合装配字段（含嵌套组）',
       unit: '项',
-      measure: (root) => ConvergenceCheck.turnRunnerOptionsOf(root),
+      measure: (root) => ConvergenceCheck.turnWiringFieldsOf(root),
     },
     {
       id: 'core.turnLedgerWriters',
@@ -138,25 +111,25 @@ export class ConvergenceCheck {
         (ConvergenceCheck.packageOf(root).scripts?.verify?.match(/npm run /g) ?? []).length,
     },
     {
+      id: 'verify.checks',
+      label: 'verify 叶子检查（递归）',
+      unit: '项',
+      measure: (root) => ConvergenceCheck.verifyChecksOf(root),
+    },
+    {
       id: 'reach.indexUnreachableLines',
       label: 'index 单根不可达行',
       unit: '行',
       measure: (root) => ReachabilityAudit.build(root).unreachableLines,
     },
   ];
-
   /** 源码文本缓存（root → 文件与文本；脚本单进程内有效）。 */
   private static readonly srcCache = new Map<string, SourceTexts>();
 
   /** 纯静态类：禁止实例化。 */
   private constructor() {}
 
-  /**
-   * 计算全部指标。
-   *
-   * @param root 仓库根。
-   * @returns 指标 id → 实测值。
-   */
+  /** 计算全部指标（id → 实测值）。 */
   private static measureAll(root: string): ReadonlyMap<string, number> {
     const out = new Map<string, number>();
     for (const metric of ConvergenceCheck.METRICS) out.set(metric.id, metric.measure(root));
@@ -449,12 +422,39 @@ export class ConvergenceCheck {
     const text = readFileSync(join(root, relativePath), 'utf8');
     return (text.match(/^\s{2}readonly [A-Za-z0-9_]+\??:/gm) ?? []).length;
   }
-  /** `TurnRunnerOptions` 的 readonly 字段数（回合复杂度）。 */
-  private static turnRunnerOptionsOf(root: string): number {
-    const text = readFileSync(join(root, 'src/kernel/core/turnRunner/turnRunnerOptions.ts'), 'utf8');
-    const match = /export interface TurnRunnerOptions \{([\s\S]*?)\n\}/.exec(text);
-    if (match === null) throw new Error('turnRunner.ts 未找到 TurnRunnerOptions 接口');
-    return (match[1]?.match(/^\s{2}readonly [A-Za-z0-9_]+\??:/gm) ?? []).length;
+  /**
+   * 回合装配字段总数（含嵌套组）：旧口径只数 TurnRunnerOptions 顶层，协作对象塞进
+   * services/completion/policy 后总数可以不降反升。改为四处之和，定义修正后棘轮才有意义。
+   */
+  private static turnWiringFieldsOf(root: string): number {
+    let total = 0;
+    for (const file of [
+      'src/kernel/core/turnRunner/turnRunnerOptions.ts',
+      'src/kernel/core/turnRunner/turnServices.ts',
+      'src/kernel/core/turnRunner/turnCompletionServices.ts',
+    ]) {
+      total += ConvergenceCheck.readonlyFieldsOf(root, file);
+    }
+    const policy = readFileSync(join(root, 'src/kernel/core/turn/turnPolicy.ts'), 'utf8');
+    return total + (policy.match(/public readonly /g) ?? []).length;
+  }
+  /** verify 的递归叶子检查数：沿 `npm run <script>` 展开，防止把新检查藏进嵌套脚本。 */
+  private static verifyChecksOf(root: string): number {
+    const scripts = ConvergenceCheck.packageOf(root).scripts ?? {};
+    const visited = new Set<string>();
+    const visit = (name: string): void => {
+      if (visited.has(name)) return;
+      const body = scripts[name];
+      if (body === undefined) return;
+      const refs = [...body.matchAll(/npm run ([A-Za-z0-9:_-]+)/g)].map((match) => match[1] ?? '');
+      if (refs.length === 0) {
+        visited.add(name);
+        return;
+      }
+      for (const ref of refs) visit(ref);
+    };
+    visit('verify');
+    return visited.size;
   }
   /** 读源码文本作断言的测试文件数（反硬编码 / lint 冒充测试的体量）。 */
   private static sourceTextTestsOf(root: string): number {

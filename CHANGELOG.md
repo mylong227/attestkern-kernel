@@ -1,3 +1,13 @@
+## Unreleased — 2026-12-05（指标口径修正：嵌套协作者与递归门禁数）
+
+### Changed
+- 退役 `core.turnRunnerOptions`（只数 `TurnRunnerOptions` 顶层 6，把协作者塞进 services/completion/policy 即可不降反升），新增 `core.turnWiringFields` = 顶层 6 + services 6 + completion 5 + policy 5 = 22，按实测建立基线后只降不升。
+- 新增 `verify.checks`：沿 `npm run <script>` 递归展开的叶子检查数（当前 16）；`verify.gates` 保留为顶层 6 段，二者并列，防止「把新检查塞进嵌套脚本」绕过。
+- 文档同步：漂移指标 15 → 16、指标名与基线值。
+
+### Notes
+- 这是**定义修正**，不是提额：旧口径的「≤6」可以被嵌套对象轻易满足；新口径覆盖全部装配字段并经 `drift:update` 建立当前基线。
+
 ## Unreleased — 2026-12-05（退役未接线的 god:report）
 
 ### Removed

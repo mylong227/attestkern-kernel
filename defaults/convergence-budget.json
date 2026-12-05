@@ -34,9 +34,9 @@
       "max": 125,
       "note": "顶层 + 解析后配置字段；每加一个都要问能否归入策略对象"
     },
-    "core.turnRunnerOptions": {
-      "max": 6,
-      "note": "回合可选协作者；回合复杂度（目标 ≤6）"
+    "core.turnWiringFields": {
+      "max": 22,
+      "note": ""
     },
     "core.turnLedgerWriters": {
       "max": 0,
@@ -57,6 +57,10 @@
     "verify.gates": {
       "max": 6,
       "note": "verify 串联门禁数；目标 ≤8，新增门禁必须先合并旧门禁"
+    },
+    "verify.checks": {
+      "max": 16,
+      "note": ""
     },
     "reach.indexUnreachableLines": {
       "max": 23165,
