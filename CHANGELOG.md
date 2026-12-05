@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（退役未接线的 god:report）
+
+### Removed
+- `scripts/godClassReport.ts` 与 `npm run god:report`：该检查从未接入 `verify`，4 个类长期超预算却无红灯，属于「存在即误导」（CR F-15）。god-class 约束改由后续拆类任务承接，不再保留一个不执行的判据。
+
+### Notes
+- `scripts.lines` 13510 → 13348（只降）。
+
 ## Unreleased — 2026-12-05（工作台改为 opt-in）
 
 ### Changed

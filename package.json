@@ -93,7 +93,6 @@
     "arch:check": "node scripts/archCheck.ts",
     "arch:update": "node scripts/archCheck.ts --update",
     "style:check": "node scripts/styleCheck.ts",
-    "god:report": "node scripts/godClassReport.ts",
     "verify": "npm run verify:types && npm run verify:static && npm run build && npm run coverage && npm run stress && npm run verify:surface",
     "verify:types": "npm run typecheck && npm run typecheck:tests",
     "verify:static": "npm run boundary:check && npm run arch:check && npm run style:check && npm run maturity:check && npm run wiring:check && npm run offpath:check && npm run drift:check",
