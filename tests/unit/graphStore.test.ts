@@ -41,8 +41,7 @@ const linearDef = (name: string): WorkflowDef => {
   } as unknown as WorkflowDef;
 }
 
-test('save→get→list→delete 全链；id = name 归一化', () => {
-  const ws = newWorkspace();
+test('save→get→list→delete 全链；id = name 归一化', () => {  const ws = newWorkspace();
   const store = new GraphStore(ws);
   const id = store.save(linearDef('My Report/1'));
   assert.equal(id, 'my-report-1', 'name 归一化成安全文件名 id');
@@ -93,6 +92,18 @@ test('文件体积上限：超大图文件拒整读（fail-closed，不 OOM）',
   const big = join(dir, 'huge.json');
   writeFileSync(big, 'x'.repeat(5 * 1024 * 1024), 'utf8');
   assert.throws(() => store.get('huge'), /过大|上限/u);
+});
+
+test('get/delete 与 save 同一套 id 归一化：外部 id 不得成为路径穿越原语', () => {
+  const ws = newWorkspace();
+  const store = new GraphStore(ws);
+  store.save(linearDef('safe-one'));
+  // 工作区外放一份同名 JSON：若 get 直接拼 id，会读到它。
+  const outside = join(ws, 'secret.json');
+  writeFileSync(outside, JSON.stringify(linearDef('secret')), 'utf8');
+  assert.equal(store.get('../../secret'), undefined, '不得读到工作区外的 secret.json');
+  assert.equal(store.delete('../../secret'), false, '不得删除工作区外的文件');
+  assert.equal(store.get('safe-one')?.name, 'safe-one', '正常 id 仍可读');
 });
 
 /** 造出存储目录（借 save 的 mkdir；超大文件直接写盘绕过 save 校验）。 */

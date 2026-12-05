@@ -71,7 +71,9 @@ export class GraphStore {
    * @returns 定义；不存在为 undefined
    */
   public get(id: string): WorkflowDef | undefined {
-    const path = join(this.dir(), `${id}.json`);
+    const safe = GraphStore.sanitize(id);
+    if (safe.length === 0) return undefined;
+    const path = join(this.dir(), `${safe}.json`);
     if (!existsSync(path)) {
       return undefined;
     }
@@ -126,7 +128,10 @@ export class GraphStore {
    * @returns 是否确实存在并已删除
    */
   public delete(id: string): boolean {
-    const path = join(this.dir(), `${id}.json`);
+    // 与 save 同一套归一化：id 来自外部字符串时不得成为 `../` 读删原语。
+    const safe = GraphStore.sanitize(id);
+    if (safe.length === 0) return false;
+    const path = join(this.dir(), `${safe}.json`);
     if (!existsSync(path)) {
       return false;
     }
