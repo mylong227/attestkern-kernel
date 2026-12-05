@@ -61,7 +61,13 @@ const EFFECT_CALL = /(?<!\.)\b(?:spawn|spawnSync|execFile|execFileSync|execSync)
 let effectSites = 0;
 
 const violations = [];
-for (const f of SourceGraph.walkSources('src')) {
+const sourceFiles = SourceGraph.walkSources('src');
+if (sourceFiles.length === 0) {
+  // 0 文件 = 遍历/路径回归，不是「干净」——门禁必须在这里红，否则永久假绿。
+  console.error('boundary:check 失败 —— src 下没有可扫描的源文件（路径/遍历回归？）');
+  process.exit(1);
+}
+for (const f of sourceFiles) {
   const file = relative(process.cwd(), f).split('\\').join('/');
   const text = stripComments(readFileSync(f, 'utf8'));
   if (file !== 'src/kernel/config/kernelEnv.ts' && CommentStripper.strip(readFileSync(f, 'utf8')).includes('process.env')) {

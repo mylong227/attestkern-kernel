@@ -187,6 +187,13 @@ export class StyleCheck {
       }
       return 1;
     }
+    if (result.scanned.src === 0 || result.scanned.scripts === 0 || result.scanned.tests === 0) {
+      // 0 文件不是「零违规」：遍历/路径回归时必须红（先报违规，再报空扫描面）。
+      console.error(
+        `[style:check] 失败 —— 扫描面为空（src ${String(result.scanned.src)} / scripts ${String(result.scanned.scripts)} / tests ${String(result.scanned.tests)}）`,
+      );
+      return 1;
+    }
     console.log(
       `[style:check] OK —— src ${String(result.scanned.src)} 文件（零 function / 零 console.log） / ` +
         `scripts ${String(result.scanned.scripts)} 文件 / tests ${String(result.scanned.tests)} 文件 / ` +

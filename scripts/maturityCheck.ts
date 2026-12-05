@@ -19,7 +19,12 @@ import { SourceGraph } from './lib/sourceGraph.ts';
 const violations = [];
 const checked = { evidence: 0, l1plus: 0, unverified: 0 };
 
-for (const f of SourceGraph.walkSources(join(process.cwd(), 'src'))) {
+const sourceFiles = SourceGraph.walkSources(join(process.cwd(), 'src'));
+if (sourceFiles.length === 0) {
+  console.error('maturity:check 失败 —— src 下没有可扫描的源文件（路径/遍历回归？）');
+  process.exit(1);
+}
+for (const f of sourceFiles) {
   if (!f.endsWith('.ts') || f.endsWith('.d.ts')) continue;
   const file = relative(process.cwd(), f).split('\\').join('/');
   const text = readFileSync(f, 'utf8');

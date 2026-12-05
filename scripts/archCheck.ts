@@ -39,6 +39,11 @@ const END = '<!-- arch:report:end -->';
 const normalizeEol = (text) => text.replace(/\r\n/g, '\n');
 
 const files = SourceGraph.walkSources(SRC);
+if (files.length === 0) {
+  // 空图会写出「零环零违规」的自洽快照，之后 arch:check 永远绿——必须在入口失败。
+  console.error('arch:check 失败 —— src 下没有可扫描的源文件（路径/遍历回归？）');
+  process.exit(1);
+}
 
 const byPath = new Set(files);
 const lineCount = new Map(files.map((file) => [file, readFileSync(file, 'utf8').split('\n').length]));
@@ -222,6 +227,11 @@ if (startAt < 0 || endAt < 0) {
 }
 const currentBlock = docText.slice(startAt, endAt + END.length);
 if (UPDATE) {
+  // 只在图干净时写快照：否则会把「本应拦截的违规」固化进文档快照。
+  if (cycles.length > 0 || violations.length > 0) {
+    console.error('arch:check 失败 —— 存在环/跨层违规，拒绝更新快照');
+    process.exit(1);
+  }
   writeFileSync(
     DOC,
     normalizeEol(docText.slice(0, startAt) + report + docText.slice(endAt + END.length)),
