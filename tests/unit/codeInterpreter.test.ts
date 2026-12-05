@@ -107,3 +107,32 @@ test('日志预算：海量日志不得把输出撑到无界', async () => {
     `输出必须被预算截断（实际 ${String(result.output.length)} 字符）`,
   );
 });
+
+test('桥接返回值/错误不得携带宿主 realm 对象（跨 realm 原型链逃逸）', async () => {
+  const interpreter = new CodeInterpreter();
+  const result = await interpreter.run(
+    [
+      // 成功返回的 Promise 与失败抛出的 Error 都必须是**上下文 realm** 的对象。
+      'const pending = call("echo", {});',
+      'let fromValue = "";',
+      'try { fromValue = String(pending.constructor.constructor("return typeof process")()); } catch { fromValue = "blocked"; }',
+      'log("value-escape=" + fromValue);',
+      'await pending;',
+      'let fromError = "";',
+      'try { await call("fail", {}); } catch (error) {',
+      '  try { fromError = String(error.constructor.constructor("return typeof process")()); } catch { fromError = "blocked"; }',
+      '}',
+      'log("error-escape=" + fromError);',
+    ].join('\n'),
+    {
+      execute: async (call) =>
+        call.name === 'fail'
+          ? { callId: call.id, ok: false, error: '策略拒绝' }
+          : { callId: call.id, ok: true, output: 'ok' },
+    },
+  );
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /value-escape=blocked/u);
+  assert.match(result.output, /error-escape=blocked/u);
+  assert.doesNotMatch(result.output, /escape=object/u);
+});

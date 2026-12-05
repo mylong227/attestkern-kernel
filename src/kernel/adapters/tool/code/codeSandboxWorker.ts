@@ -40,7 +40,7 @@ export class CodeSandboxWorker {
   public static start(port: MessagePort, code: string): void {
     const pending = new Map<
       number,
-      { readonly resolve: (value: string) => void; readonly reject: (error: Error) => void }
+      { readonly resolve: (value: string) => void; readonly reject: (reason: string) => void }
     >();
     const logs: string[] = [];
     let logChars = 0;
@@ -81,7 +81,10 @@ export class CodeSandboxWorker {
       if (reply.ok) {
         waiter.resolve(reply.output ?? '');
       } else {
-        waiter.reject(new Error(reply.error ?? `工具调用失败`));
+        // 只回传**原始类型**：宿主 Error/Promise 一旦进入 vm 上下文，程序体可经
+        // `value.constructor.constructor` 拿到宿主 realm 的 Function（跨 realm 逃逸）。
+        // 上下文内由 `call` 外壳重新构造 context-realm 的 Error（见 runProgram）。
+        waiter.reject(reply.error ?? `工具调用失败`);
       }
     });
 
@@ -129,8 +132,18 @@ export class CodeSandboxWorker {
     runInContext(
       `{
         const bridge = globalThis.__bridge;
-        globalThis.call = (name, args) => bridge.call(String(name), args);
-        globalThis.log = (value) => bridge.log(value);
+        // 外壳必须是**上下文 realm 的 async 函数**：await 把宿主 Promise 收敛成原始值，
+        // 失败时用上下文 Error 重建（宿主对象不得穿过边界）。否则程序体可经返回值的
+        // constructor.constructor 拿到宿主 Function，绕过 codeGeneration 限制。
+        globalThis.call = async (name, args) => {
+          try {
+            return await bridge.call(String(name), args);
+          } catch (error) {
+            const failure = new Error(typeof error === 'string' ? error : String(error));
+            throw failure;
+          }
+        };
+        globalThis.log = (value) => { bridge.log(value); };
         globalThis.console = { log: globalThis.log, info: globalThis.log, warn: globalThis.log, error: globalThis.log };
         delete globalThis.__bridge;
       }`,
