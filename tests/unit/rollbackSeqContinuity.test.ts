@@ -7,12 +7,11 @@ import { SilentEventPort } from '../../src/kernel/adapters/event/silentEventPort
 test('回滚截断后新事件 seq 必须连续（resume 的 assertSequence 前提）', () => {
   const log = new AppendOnlyEventLog();
   const recorder = new SessionRecorder(log, new SilentEventPort(), 'sess-seq');
-  const first = recorder.system('a');
+  recorder.system('a');
   recorder.system('b');
   recorder.system('c');
   recorder.rewindTo(1);
   const next = recorder.system('d');
-  assert.equal(next.seq, first.seq + 1, `截断后 seq 应接续，实际 ${String(next.seq)}`);
-  const seqs = log.all().map((event) => event.seq);
-  assert.deepEqual(seqs, [first.seq, first.seq + 1]);
+  assert.equal(next.seq, 2, `截断后 seq 应接续，实际 ${String(next.seq)}`);
+  assert.deepEqual(log.all().map((event) => event.seq), [1, 2]);
 });
