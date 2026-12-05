@@ -21,7 +21,15 @@ test('usage 全缺 ⇒ undefined（交给估算兜底）', () => {
   assert.equal(usageOf(model, null), undefined);
 });
 
-test('usage 部分缺失 ⇒ 仍给出可用计数（total 不低于 prompt+completion）', () => {
+test('usage 部分缺失 ⇒ undefined（交给估算兜底，不把缺侧记 0）', () => {
+  const model = modelOf();
+  // 只给 total 或只给一侧：无法区分「真的 0」与「网关没给」，一律交估算。
+  assert.equal(usageOf(model, { total_tokens: 1000 }), undefined);
+  assert.equal(usageOf(model, { prompt_tokens: 10 }), undefined);
+  assert.equal(usageOf(model, { completion_tokens: 5 }), undefined);
+});
+
+test('usage 双侧齐全 ⇒ 可用计数（total 不低于 prompt+completion）', () => {
   const model = modelOf();
   const usage = usageOf(model, { prompt_tokens: 10, completion_tokens: 5 });
   assert.ok(usage !== undefined);

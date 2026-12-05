@@ -483,7 +483,12 @@ export class OpenAiCompatibleModel implements ModelPort {
     if (usage == null) return undefined;
     // 「部分缺失」不得伪造成权威的全 0 用量：网关回 `{}` 时 prompt/completion/total 全缺，
     // 交给 BudgetedModel 的本地估算兜底；否则成本账本记 $0、硬预算永不触发。
-    if (usage.prompt_tokens === undefined && usage.completion_tokens === undefined && usage.total_tokens === undefined) {
+    // 「部分缺失」不得伪造成权威计数：只要 prompt 或 completion 缺一侧，就无法区分
+    // 「真的 0」与「网关没给」，整条 usage 交给 BudgetedModel 的本地估算兜底
+    // （旧实现把缺侧记 0，成本账本按 $0 计费、硬熔断永不触发）。
+    if (
+      usage.prompt_tokens === undefined || usage.completion_tokens === undefined
+    ) {
       return undefined;
     }
     const promptTokens = TokenCount.of(usage.prompt_tokens);
