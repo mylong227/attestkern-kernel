@@ -21,7 +21,7 @@
  *                     需要先 `npm run build`（读 dist/receipts.js）
  *     --tsa-issuer    可选：吊销证据的签发者证书 PEM
  *     --tsa-crl / --tsa-ocsp 可选：离线吊销证据（PEM/base64 DER）
- *   退出码 0 = 复核通过；1 = 有问题（problems[] 逐条列出）。
+ *   退出码 0 = 结构/链复核通过；合规（验签 + 锚定）另见 compliant。
  */
 import { readFileSync } from 'node:fs';
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
@@ -228,7 +228,7 @@ receipts.forEach((receipt, index) => {
         problems.push({ code: 'SIGNATURE_INVALID', seq, detail: String(e).split('\n')[0] });
       }
     } else {
-      problems.push({ code: 'UNPROVEN_ORIGIN', seq, detail: `信任根缺 kid=${receipt.signature.kid}` });
+      warnings.push({ code: 'UNPROVEN_ORIGIN', seq, detail: `信任根缺 kid=${receipt.signature.kid}` });
     }
   }
   // 锚定诚实化：未传 --tsa-trust 时本 CLI **绝不把「有令牌」当「已锚定」**；
@@ -245,12 +245,12 @@ receipts.forEach((receipt, index) => {
   let anchored = false;
   let anchorStatus;
   if (!anchorTokenPresent) {
-    problems.push({ code: 'NOT_ANCHORED', seq, detail: '无锚定（合规档必填）' });
+    warnings.push({ code: 'NOT_ANCHORED', seq, detail: '无锚定（合规档必填）' });
   } else if (tsaVerifier !== undefined) {
     const verdictsForAnchors = [];
     for (const anchor of receipt.anchors) {
       if (anchor?.kind !== 'rfc3161' || typeof anchor.token !== 'string') {
-        problems.push({
+        warnings.push({
           code: 'ANCHOR_UNSUPPORTED_HASH',
           seq,
           detail: `不支持的锚类型：${String(anchor?.kind)}`,
@@ -264,7 +264,7 @@ receipts.forEach((receipt, index) => {
       });
       verdictsForAnchors.push(verdict);
       if (verdict.status !== 'verified') {
-        problems.push({
+        warnings.push({
           code: verdict.problems[0]?.code ?? 'ANCHOR_UNTRUSTED',
           seq,
           detail: verdict.problems[0]?.detail ?? `锚定状态 ${verdict.status}`,

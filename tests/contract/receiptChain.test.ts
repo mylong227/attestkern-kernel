@@ -79,6 +79,8 @@ test('m5-anchor-honest：无锚定 ⇒ anchored:false 且复核 compliant:false�
   assert.equal(verdict.receiptCount, 1);
   assert.equal(verdict.verdicts[0]?.anchored, false, '无锚必须如实 anchored:false');
   assert.equal(verdict.compliant, false, '无锚绝不能判合规');
+  // 结构层（链/形状）通过 ≠ 验签通过：无签名包 ok 可为 true，但 signatureChecked 必须 false。
+  assert.equal(verdict.ok, true, '结构层通过（验签/锚定属合规档，不得混读）');
   assert.ok(verdict.problems.some((p) => p.code === 'NOT_ANCHORED'));
   // 未注入 signer ⇒ signature:null ⇒ signatureChecked:false（没查不说成查过）
   assert.equal(verdict.signatureChecked, false);

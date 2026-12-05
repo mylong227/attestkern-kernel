@@ -1,3 +1,12 @@
+## Unreleased — 2026-12-05（回执 verdict 两档语义对齐）
+
+### Fixed
+- `AuditPackVerdict.ok` 的契约注释改为「结构/链/形状」档（不含验签与锚定），与实现一致：验签看 `signatureChecked`/`signatureValid`、合规看 `compliant`。
+- 独立 CLI `scripts/verifyReceipts.ts` 把 `NOT_ANCHORED` / `UNPROVEN_ORIGIN` / `ANCHOR_*` 从 `problems` 移到 `warnings`：同一份「已签名但未锚定」的包不再出现「内核 ok:true、CLI 退出码 1」的分歧；退出码 0 明确表示结构/链通过，合规另见 `compliant`。
+
+### Added
+- 判据：无签名/无锚定包 `ok:true`、`compliant:false`、`signatureChecked:false`（两档不得混读）。
+
 ## Unreleased — 2026-12-05（看门狗到点取消在飞工具）
 
 ### Fixed

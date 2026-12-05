@@ -3,7 +3,7 @@ import type { ReceiptVerdict } from "./receiptVerdict.ts";
 
 /** 整包复核结论。 */
 export interface AuditPackVerdict {
-  /** 结构/链/验签是否全部通过。空包恒 false（`EMPTY_PACK`）。 */
+  /** 结构/链/形状是否全部通过（空包恒 false）；验签与锚定属 `compliant` 档，不得混读。 */
   readonly ok: boolean;
   readonly receiptCount: number;
   /**
