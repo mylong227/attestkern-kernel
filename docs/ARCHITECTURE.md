@@ -158,8 +158,8 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 17 | 831 | 1 | 264 |
-| contracts | 689 | 14,034 | 87 | 0 |
-| kernel | 1838 | 147,846 | 2017 | 152 |
+| contracts | 689 | 14,035 | 87 | 0 |
+| kernel | 1838 | 147,864 | 2018 | 152 |
 | protocols | 211 | 12,905 | 115 | 34 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
