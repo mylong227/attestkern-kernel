@@ -24,7 +24,6 @@ import { performance } from 'node:perf_hooks';
 import { LongTaskContainerSandbox } from './lib/LongTaskContainerSandbox.ts';
 import { LongTaskContainerVerifier } from './lib/LongTaskContainerVerifier.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
-
 import { ModelPortFactory, ModelSpecError } from '../lib/modelPortFactory.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -34,6 +33,13 @@ const EVAL_TOOLS: ReadonlySet<string> = new Set([
   TOOL_NAMES.todoRead, TOOL_NAMES.todoWrite, TOOL_NAMES.planRead, TOOL_NAMES.planWrite,
   TOOL_NAMES.toolSearch,
 ]);
+
+/** 缓存命中率 = Σ命中 prompt / Σprompt；只统计端点回传了缓存命中的运行，没有可算样本记 '-'（不臆造 0）。 */
+const cacheHitOf = (usages) => {
+  const tracked = usages.filter((usage) => usage?.cachedPromptTokens !== undefined);
+  const prompt = tracked.reduce((sum, { promptTokens }) => sum + promptTokens, 0);
+  return prompt > 0 ? `${(100 * tracked.reduce((sum, { cachedPromptTokens }) => sum + cachedPromptTokens, 0) / prompt).toFixed(1)}%` : '-';
+};
 
 /** 动态加载 dist 产物（脚本在 `npm run build` 之后执行）。 */
 const importDist = async (relativePath) => {
@@ -272,10 +278,13 @@ export class LongTaskRunCli {
    */
   static agentRunner(kernel, model, maxSteps, fragments) {
     return async (input) => {
-      let tokens = 0;
+      const usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 };
       const record = (output) => {
-        const total = output.usage?.totalTokens;
-        if (Number.isFinite(total) && total >= 0) tokens += total;
+        // 逐项累加；缓存命中只在端点回传时计入（缺值保持未知，不记成 0 命中）。
+        for (const key of ['promptTokens', 'completionTokens', 'totalTokens', 'cachedPromptTokens']) {
+          const part = output.usage?.[key];
+          if (part !== undefined && Number.isFinite(part) && part >= 0) usage[key] = (usage[key] ?? 0) + part;
+        }
         return output;
       };
       const measure = async (execute) => {
@@ -337,7 +346,8 @@ export class LongTaskRunCli {
         return {
           exitCode: null,
           timedOut: true,
-          tokens,
+          tokens: usage.totalTokens,
+          usage,
           wallMs: Math.round(performance.now() - started),
           transcript: 'timeout',
         };
@@ -346,7 +356,8 @@ export class LongTaskRunCli {
         return {
           exitCode: 1,
           timedOut: false,
-          tokens,
+          tokens: usage.totalTokens,
+          usage,
           wallMs: Math.round(performance.now() - started),
           transcript: String(outcome.error),
         };
@@ -356,7 +367,8 @@ export class LongTaskRunCli {
       return {
         exitCode: failed ? 1 : 0,
         timedOut: false,
-        tokens: Math.max(tokens, result.usageTokens ?? 0),
+        tokens: Math.max(usage.totalTokens, result.usageTokens ?? 0),
+        usage,
         wallMs: Math.round(performance.now() - started),
         steps: result.steps,
         transcript: [
@@ -368,7 +380,6 @@ export class LongTaskRunCli {
     };
   }
 
-
   /**
    * 打印对照摘要。
    * @param {object} receipt 报告。
@@ -376,13 +387,13 @@ export class LongTaskRunCli {
    */
   static print(receipt) {
     console.log(`\n长任务 agent 跑分（${receipt.meta.provider}/${receipt.meta.model}）\n`);
-    console.log('| 任务 | 结果 | 步数 | token | 墙钟 | verify | 缺失文件 |');
-    console.log('| ---- | ---- | ---- | ----- | ---- | ------ | -------- |');
+    console.log('| 任务 | 结果 | 步数 | token | 缓存命中 | 墙钟 | verify | 缺失文件 |');
+    console.log('| ---- | ---- | ---- | ----- | -------- | ---- | ------ | -------- |');
     for (const task of receipt.tasks) {
       for (const [index, run] of task.runs.entries()) {
         console.log(
           `| ${task.id}#${String(index + 1)} | ${run.ok ? 'PASS' : 'FAIL'} | ${String(run.steps ?? '-')} | ` +
-            `${String(run.tokens)} | ${String(run.wallMs)}ms | ${run.verifyOk ? 'ok' : 'fail'} | ` +
+            `${String(run.tokens)} | ${cacheHitOf([run.usage])} | ${String(run.wallMs)}ms | ${run.verifyOk ? 'ok' : 'fail'} | ` +
             `${run.missingFiles.length === 0 ? '-' : run.missingFiles.join(',')} |`,
         );
       }
@@ -391,7 +402,8 @@ export class LongTaskRunCli {
     const b = receipt.breakdown;
     console.log(
       `\npass@1=${a.passAt1.toFixed(3)}  pass@k=${a.passAtK ? 'yes' : 'no'}  pass^k=${a.passAllK ? 'yes' : 'no'}  ` +
-        `tokens=${String(a.tokens)}  tokens/solved=${a.tokensPerSolved === null ? '-' : String(a.tokensPerSolved)}`,
+        `tokens=${String(a.tokens)}  tokens/solved=${a.tokensPerSolved === null ? '-' : String(a.tokensPerSolved)}  ` +
+        `cacheHit=${cacheHitOf(receipt.tasks.flatMap((task) => task.runs.map((run) => run.usage)))}`,
     );
     // 难度分档（R5 证据链）：区分度判据 = L2/L3 档 pass@1 < 1.0。
     const tiers = receipt.tiers ?? {};

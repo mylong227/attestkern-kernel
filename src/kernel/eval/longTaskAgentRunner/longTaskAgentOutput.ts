@@ -1,3 +1,4 @@
+import type { ModelUsage } from "../../../contracts/ports/model/modelUsage.ts";
 
 /** 一次 agent 运行的输出（调用方适配任意 runner：内核 Agent / 外部 CLI）。 */
 export interface LongTaskAgentOutput {
@@ -13,4 +14,6 @@ export interface LongTaskAgentOutput {
   readonly transcript: string;
   /** 步数（可选）。 */
   readonly steps?: number | undefined;
+  /** 用量拆分（可选）：逐次调用的 prompt / completion 累加；缓存命中只在端点回传时带 `cachedPromptTokens`（缺值即未知，不记 0）。 */
+  readonly usage?: ModelUsage | undefined;
 }

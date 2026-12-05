@@ -1,4 +1,3 @@
-
 /** CLI 选项。 */
 export interface LongTaskCliOptions {
   /** 每任务运行次数（k）。 */

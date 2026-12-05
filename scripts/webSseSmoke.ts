@@ -8,18 +8,12 @@
  * 运行：`npm run web:sse:smoke`（= build + 本脚本；回环端口，无外部依赖）。
  */
 import { setTimeout as sleep } from 'node:timers/promises';
-
 import { Agent, fetch, type RequestInit, type Response } from 'undici';
-
 import { WebDemoHost } from '../examples/web/hostServer.mjs';
 import type { HostListenInfo } from "./webSseSmoke/hostListenInfo.ts";
-
 import type { WorkbenchConfig } from "./webSseSmoke/workbenchConfig.ts";
-
 import type { TaskCreated } from "./webSseSmoke/taskCreated.ts";
-
 import type { SessionStateView } from "./webSseSmoke/sessionStateView.ts";
-
 import type { SmokeResult } from "./webSseSmoke/smokeResult.ts";
 
 class WebSseSmoke {

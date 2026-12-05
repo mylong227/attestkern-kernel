@@ -29,7 +29,6 @@ import { writeFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
 import type { ModelRequest } from '../src/contracts/ports/model/model.ts';
 import type { SessionEvent } from '../src/contracts/ports/runtime/event.ts';
 

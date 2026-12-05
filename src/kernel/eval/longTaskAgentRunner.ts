@@ -19,13 +19,9 @@ export type { LongTaskAgentRunnerOptions } from "./longTaskAgentRunner/longTaskA
 export type { LongTaskAgentTaskReport } from "./longTaskAgentRunner/longTaskAgentTaskReport.ts";
 
 import type { LongTaskAgentOutput } from "./longTaskAgentRunner/longTaskAgentOutput.ts";
-
 import type { LongTaskAgent } from "./longTaskAgentRunner/longTaskAgent.ts";
-
 import type { LongTaskAgentTaskReport } from "./longTaskAgentRunner/longTaskAgentTaskReport.ts";
-
 import type { LongTaskAgentReport } from "./longTaskAgentRunner/longTaskAgentReport.ts";
-
 import type { LongTaskAgentRunnerOptions } from "./longTaskAgentRunner/longTaskAgentRunnerOptions.ts";
 
 /** transcript 上限（字符）：报告可读即可，避免长输出把进程内存撑爆。 */
@@ -150,6 +146,7 @@ export class LongTaskAgentRunner {
       tokens: outcome.tokens,
       wallMs: outcome.wallMs,
       steps: outcome.steps,
+      ...(outcome.usage !== undefined ? { usage: outcome.usage } : {}),
       exitCode: outcome.exitCode,
       timedOut: outcome.timedOut,
       verifyOk: verify.ok,

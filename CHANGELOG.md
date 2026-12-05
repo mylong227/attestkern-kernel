@@ -1,3 +1,12 @@
+## Unreleased — 2026-12-05（评测运行记录的用量拆分与缓存命中率）
+
+### Added
+- 长任务评测的单次运行记录带用量拆分 `usage`：prompt / completion 逐次累加，缓存命中 `cachedPromptTokens` 只在端点回传时出现——缺值即「未知」，不记成 0 命中（与 `ModelUsage` 契约同一口径）。`LongTaskAgentOutput` → `LongTaskRun` 原样透传，JSON receipt 同步带上；失败调用（`ModelCallError` 携带的用量）同样计入。
+- 跑分摘要新增逐次运行的「缓存命中」列与汇总 `cacheHit=`：命中率 = Σ命中 prompt / Σprompt，只统计端点回传了缓存命中的运行，没有可算样本记 `-`。
+
+### Notes
+- 源码行数 175667 → 175664、index 单根不可达行 23208 → 23207（只降）：新增的 7 行由 eval 目录 10 行纯格式冗余（文件首行空行、import 间空行）抵扣。门禁脚本行数 13509 不变：累加与打印净增的 14 行由脚本目录 14 行同类冗余抵扣。
+
 ## Unreleased — 2026-12-05（回合用量单一账本与请求度量单遍化）
 
 ### Changed

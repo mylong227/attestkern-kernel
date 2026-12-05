@@ -1,4 +1,3 @@
-
 /** 任务集汇总。 */
 export interface LongTaskAggregate {
   /** 任务数。 */

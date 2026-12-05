@@ -55,13 +55,16 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
       agent: async (input) => {
         mkdirSync(join(input.workspaceRoot, 'out'), { recursive: true });
         writeFileSync(join(input.workspaceRoot, 'out', 'ok.txt'), 'ok');
-        return { exitCode: 0, timedOut: false, tokens: 10, wallMs: 5, transcript: 'done', steps: 2 };
+        return { exitCode: 0, timedOut: false, tokens: 10, wallMs: 5, transcript: 'done', steps: 2,
+          usage: { promptTokens: 7, completionTokens: 3, totalTokens: 10, cachedPromptTokens: 5 } };
       },
     });
     assert.equal(passing.aggregate.passAt1, 1);
     assert.equal(passing.breakdown.failed, 0);
     assert.equal(passing.tasks[0]?.runs[0]?.tokens, 10);
     assert.equal(passing.tasks[0]?.summary.passAt1, 1, '任务级结算随报告返回');
+    assert.deepEqual(passing.tasks[0]?.runs[0]?.usage, { promptTokens: 7, completionTokens: 3, totalTokens: 10, cachedPromptTokens: 5 },
+      '用量拆分（prompt / cached / completion）应原样落到运行记录');
 
     let seenBudget = 0;
     const overridden = await LongTaskAgentRunner.run({
@@ -88,6 +91,7 @@ test('LongTaskAgentRunner：通过/失败/异常/超时的判定与失败拆解'
     assert.equal(missing.aggregate.passAt1, 0);
     assert.equal(missing.breakdown.verifyFailed, 1, '验收失败应计入 verifyFailed');
     assert.equal(missing.breakdown.missingFiles, 1, '缺期望文件应计入 missingFiles');
+    assert.equal('usage' in (missing.tasks[0]?.runs[0] ?? {}), false, 'agent 没给用量拆分时记录不带该字段（不臆造）');
 
     // 预算/限制导致的非零退出不再否定「机械验收已通过」：成功看验收 + 产物，成本信号单列。
     const overBudget = await LongTaskAgentRunner.run({

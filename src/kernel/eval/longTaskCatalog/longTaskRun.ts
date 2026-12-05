@@ -1,4 +1,5 @@
 import { type AbRun } from "../abMetrics.ts";
+import type { ModelUsage } from "../../../contracts/ports/model/modelUsage.ts";
 
 /** 单次长任务运行结果（`ok`/`tokens`/`wallMs` 满足 {@link AbRun}，可直接进 AbMetrics）。 */
 export interface LongTaskRun extends AbRun {
@@ -12,4 +13,6 @@ export interface LongTaskRun extends AbRun {
   readonly missingFiles: readonly string[];
   /** 本次运行的 transcript 绝对路径。 */
   readonly transcript: string;
+  /** 用量拆分（可选）：缓存命中率 = `cachedPromptTokens / promptTokens`；端点没回传缓存时 `cachedPromptTokens` 缺省，即「未知」。 */
+  readonly usage?: ModelUsage | undefined;
 }

@@ -583,7 +583,6 @@ if (SandboxCanary.isMain()) {
   process.exit(new SandboxCanary().run(process.argv.slice(2)));
 }
 
-
 // R25 兼容导出：测试与外部消费沿用既有类型名（Canary* 为实现名）。
 export type { CanaryRunResult as SandboxCanaryResult };
 export type { CanaryProbeResult as SandboxCanaryAvailability };

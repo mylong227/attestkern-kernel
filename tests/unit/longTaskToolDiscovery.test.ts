@@ -39,7 +39,9 @@ test('actual coding runner can discover a hidden shell without restoring exclude
     return kernel.ConfigFactory.build({ ...options, sandbox });
   } } };
   const runner = LongTaskRunCli.agentRunner(hostKernel, model, 3, []);
-  await runner({ workspaceRoot: root, prompt: spec.prompt, maxTokens: spec.maxTokens, timeoutMs: 1000 });
+  const unreported = await runner({ workspaceRoot: root, prompt: spec.prompt, maxTokens: spec.maxTokens, timeoutMs: 1000 });
+  // 端点没回传用量：拆分全 0，且不带 cachedPromptTokens（缓存命中保持「未知」，不记成 0）。
+  expect(unreported.usage).toStrictEqual({ promptTokens: 0, completionTokens: 0, totalTokens: 0 });
   expect(requests[0]).toContain(TOOL_NAMES.toolSearch);
   expect(requests[0]).not.toContain(TOOL_NAMES.shell);
   expect(requests.slice(1).some((names) => names.includes(TOOL_NAMES.shell)), JSON.stringify({ requests, searchReplies })).toBe(true);
@@ -52,10 +54,14 @@ test('actual coding runner can discover a hidden shell without restoring exclude
   let calls = 0;
   const failing: ModelPort = { name: 'paid-then-failed', generate: async () => {
     calls += 1;
-    if (calls > 1) throw new Error('provider quota exhausted');
-    return { toolCalls: [{ id: 'lookup', name: TOOL_NAMES.toolSearch, arguments: { query: 'shell' } }], usage: { promptTokens: 100, completionTokens: 20, totalTokens: 120 } };
+    if (calls > 2) throw new Error('provider quota exhausted');
+    // 两次上报逐项累加；第二次没回传缓存命中，累计值仍是第一次的 60（不会记成 0）。
+    return { toolCalls: [{ id: 'lookup', name: TOOL_NAMES.toolSearch, arguments: { query: 'shell' } }],
+      usage: calls === 1 ? { promptTokens: 100, completionTokens: 20, totalTokens: 120, cachedPromptTokens: 60 }
+        : { promptTokens: 50, completionTokens: 10, totalTokens: 60 } };
   } };
   const failure = await LongTaskRunCli.agentRunner(hostKernel, failing, 3, [])({ workspaceRoot: root, prompt: spec.prompt, maxTokens: spec.maxTokens, timeoutMs: 1000 });
-  expect(failure).toMatchObject({ exitCode: 1, timedOut: false, tokens: 120 });
+  expect(failure).toMatchObject({ exitCode: 1, timedOut: false, tokens: 180 });
+  expect(failure.usage).toStrictEqual({ promptTokens: 150, completionTokens: 30, totalTokens: 180, cachedPromptTokens: 60 });
   expect(failure.transcript).toContain('provider quota exhausted');
 });

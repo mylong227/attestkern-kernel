@@ -1,4 +1,3 @@
-
 /** 一次 agent 运行的输入（隔离仓库绝对路径 + 任务元数据）。 */
 export interface LongTaskAgentInput {
   /** 隔离仓库根（agent 只能在这里动手）。 */

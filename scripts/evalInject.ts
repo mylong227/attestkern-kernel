@@ -21,7 +21,6 @@ import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
-
 import { ModelPortFactory, ModelSpecError } from './lib/modelPortFactory.ts';
 import type { LongMemEvalCase } from '../dist/kernel/eval/longMemEval.js';
 import type { ModelOutput, ModelPort, ModelRequest } from '../dist/contracts/ports/model/model.js';
