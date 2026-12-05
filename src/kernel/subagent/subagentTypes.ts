@@ -24,8 +24,11 @@ export const DEFAULT_MAX_CONCURRENCY = 16;
 /**
  * @beta
  * 默认子智能体步数上限（独立于主会话 maxSteps，防单个子任务失控）。
+ *
+ * 旧值是 0（= 不限步）——与「防单个子任务失控」的注释相反：一次派生调用可无界烧 token。
+ * 200 步足以覆盖常规派生（主会话缺省也不限步，此处刻意收窄）。
  */
-export const DEFAULT_SUBAGENT_MAX_STEPS = 0;
+export const DEFAULT_SUBAGENT_MAX_STEPS = 200;
 
 /**
  * @beta

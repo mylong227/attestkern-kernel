@@ -24,6 +24,11 @@ export type { WorkflowGuardVerdict } from "./workflowGuard/workflowGuardVerdict.
  * 若留到运行期，表现会是「这一步永远跳过」或「读到陈旧状态」，两者都不会报错。
  */
 export class WorkflowGuard {
+  /** 正则源长度上限（模型自拟条件；超长模式先拒绝，缩小 ReDoS 面）。 */
+  public static readonly MAX_PATTERN_CHARS = 200;
+
+  /** 参与匹配的上游产出上限（灾难性回溯的输入规模也被钉住）。 */
+  public static readonly MAX_MATCH_CHARS = 64 * 1024;
   /**
    * 校验整份定义里的全部 `when` 条件（fail-closed，任一非法即抛）。
    *
@@ -94,7 +99,10 @@ export class WorkflowGuard {
       return { run: true, reason: '' };
     }
     const output = outputs[guard.step] ?? '';
-    const matched = new RegExp(guard.outputMatches).test(output);
+    const text = output.length > WorkflowGuard.MAX_MATCH_CHARS
+      ? output.slice(0, WorkflowGuard.MAX_MATCH_CHARS)
+      : output;
+    const matched = new RegExp(guard.outputMatches).test(text);
     return matched
       ? { run: true, reason: '' }
       : {
@@ -126,6 +134,11 @@ export class WorkflowGuard {
     }
     if (shape.outputMatches !== undefined && typeof shape.outputMatches !== 'string') {
       throw new WorkflowSpecError(`步骤「${String(step.id)}」的 when.outputMatches 必须是字符串（正则源）`);
+    }
+    if (typeof shape.outputMatches === 'string' && shape.outputMatches.length > WorkflowGuard.MAX_PATTERN_CHARS) {
+      throw new WorkflowSpecError(
+        `步骤「${String(step.id)}」的 when.outputMatches 过长（${String(shape.outputMatches.length)} > ${String(WorkflowGuard.MAX_PATTERN_CHARS)}）——拒绝潜在灾难性回溯模式`,
+      );
     }
   }
 

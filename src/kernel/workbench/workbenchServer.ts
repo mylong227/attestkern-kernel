@@ -52,6 +52,8 @@ const BODY_LIMIT_BYTES = 1_048_576;
  * 超限即断开该客户端：EventSource 会自动重连并带 Last-Event-ID 续传，数据不丢。
  */
 const SSE_MAX_BACKLOG_BYTES = 8 * 1024 * 1024;
+/** SSE 回放期间的在飞事件缓冲上限（条）；超限断流让客户端带 `?from=` 重连。 */
+const SSE_REPLAY_BUFFER_LIMIT = 10_000;
 const CORS_LOOPBACK_ECHO = 'loopback';
 const SSE_RETRY_MS = 3_000;
 
@@ -428,8 +430,17 @@ export class WorkbenchServer {
     const buffered: SessionEvent[] = [];
     let replayDone = false;
     const unsubscribe = this.hub.subscribe(sessionId, (event) => {
-      if (replayDone) send(event);
-      else buffered.push(event);
+      if (replayDone) {
+        send(event);
+        return;
+      }
+      // 回放期缓冲必须有界：慢存储 + 高频事件会把「等待回放」变成无界内存放大。
+      if (buffered.length >= SSE_REPLAY_BUFFER_LIMIT) {
+        log.warn('workbench.sse.replay_buffer_overflow', { sessionId, limit: SSE_REPLAY_BUFFER_LIMIT });
+        finish();
+        return;
+      }
+      buffered.push(event);
     });
     const heartbeat = setInterval(() => {
       if (!closed) response.write(': ping\n\n');

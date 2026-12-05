@@ -12,6 +12,9 @@ import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
  * 失败则丢弃。只支持 git 仓库（非 git 工作区 fail-closed，不静默退化）。
  */
 export class WorkflowIsolation {
+  /** git 调用的时间上界：卡在 index.lock/凭证提示时不得无限阻塞事件循环。 */
+  private static readonly GIT_TIMEOUT_MS = 30_000;
+
   private constructor(
     /** 隔离工作区根（worktree 路径）。 */
     public readonly root: string,
@@ -33,9 +36,11 @@ export class WorkflowIsolation {
     try {
       execFileSync('git', ['-C', repoRoot, 'rev-parse', '--is-inside-work-tree'], {
         stdio: 'ignore',
+        timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
       });
       execFileSync('git', ['-C', repoRoot, 'worktree', 'add', '--detach', temp, 'HEAD'], {
         stdio: 'ignore',
+        timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
       });
     } catch (error) {
       rmSync(temp, { recursive: true, force: true });
@@ -51,11 +56,14 @@ export class WorkflowIsolation {
    * @returns 变更路径（相对隔离工作区根；无改动为空数组）。
    */
   public changedPaths(): readonly string[] {
-    execFileSync('git', ['-C', this.root, 'add', '-A'], { stdio: 'ignore' });
+    execFileSync('git', ['-C', this.root, 'add', '-A'], {
+      stdio: 'ignore',
+      timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
+    });
     const output = execFileSync(
       'git',
       ['-C', this.root, 'diff', '--cached', '--name-only', 'HEAD'],
-      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: WorkflowIsolation.GIT_TIMEOUT_MS },
     );
     return output
       .split('\n')
@@ -69,15 +77,20 @@ export class WorkflowIsolation {
    * @throws Error patch 冲突/应用失败。
    */
   public commit(): number {
-    execFileSync('git', ['-C', this.root, 'add', '-A'], { stdio: 'ignore' });
+    execFileSync('git', ['-C', this.root, 'add', '-A'], {
+      stdio: 'ignore',
+      timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
+    });
     const patch = execFileSync('git', ['-C', this.root, 'diff', '--cached', '--binary', 'HEAD'], {
       encoding: 'buffer',
       maxBuffer: 64 * 1024 * 1024,
+      timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
     });
     if (patch.length === 0) return 0;
     execFileSync('git', ['-C', this.repoRoot, 'apply', '--binary', '-'], {
       input: patch,
       stdio: ['pipe', 'ignore', 'pipe'],
+      timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
     });
     return patch.length;
   }
@@ -90,6 +103,7 @@ export class WorkflowIsolation {
     try {
       execFileSync('git', ['-C', this.repoRoot, 'worktree', 'remove', '--force', this.root], {
         stdio: 'ignore',
+        timeout: WorkflowIsolation.GIT_TIMEOUT_MS,
       });
     } catch {
       // worktree 已被手工删除时，remove 会失败；下面再兜底清目录。

@@ -25,6 +25,9 @@ import { log } from '../../../util/logger.ts';
 
 /** 模型面 run_workflow 工具：派生一次进程内 DAG 工作流（多步依赖编排 + 受控条件 + 断点续跑）。 */
 export class RunWorkflowTool {
+  /** 单次工作流调用的步骤上限（模型自拟 spec 不得展开无界任务）。 */
+  public static readonly MAX_WORKFLOW_STEPS = 50;
+
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: RUN_WORKFLOW_TOOL_NAME,
@@ -142,6 +145,13 @@ export class RunWorkflowTool {
     const def = this.isWorkflowSpec(spec) ? (spec as WorkflowDef) : undefined;
     if (def !== undefined && def.steps.length === 0) {
       return { callId: call.id, ok: false, error: `工作流至少需包含一个步骤` };
+    }
+    if (def !== undefined && def.steps.length > RunWorkflowTool.MAX_WORKFLOW_STEPS) {
+      return {
+        callId: call.id,
+        ok: false,
+        error: `工作流步骤数 ${String(def.steps.length)} 超过上限 ${String(RunWorkflowTool.MAX_WORKFLOW_STEPS)}——拒绝一次工具调用展开无界任务`,
+      };
     }
     const isolate = call.arguments['isolate'] === true;
     if (isolate && resumeArg !== undefined) {

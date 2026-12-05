@@ -14,6 +14,8 @@ export type { Transport } from '../../contracts/ports/server/transport.ts';
  * `setOnAllClientsGone`（EOF 回调）+ 解析收敛到共享 `jsonRpc.parse`（严格形状）+ 坏帧留痕。
  */
 export class LineTransport implements Transport {
+  /** 单行字符上限（8 MiB）：超限即视为帧攻击，断开传输而不是整行解析。 */
+  public static readonly MAX_LINE_CHARS = 8 * 1024 * 1024;
   /** 订阅前的入站消息缓冲（onMessage 注册时回放）。 */
   private readonly queue: RpcMessage[] = [];
   /** 入站消息回调（AppServer 注册）。 */
@@ -32,7 +34,18 @@ export class LineTransport implements Transport {
     /** EOF 通知源（可选）：流关闭/读端结束时回调一次。 */
     onClose?: (onClose: () => void) => void,
   ) {
+    // 先登记 EOF 回调再消费输入：读源可能在构造期就同步给出坏帧/EOF
+    // （旧顺序会把「构造期到达的 EOF」丢掉，只留 closed=true）。
+    if (onClose !== undefined) {
+      onClose(() => this.fireClientsGone());
+    }
     readLine((line) => {
+      if (line.length > LineTransport.MAX_LINE_CHARS) {
+        // readline 已把整行读进内存；这里只能拒绝继续解析并显式断开，避免 JSON.parse 放大。
+        log.error('lineTransport.frame.oversized', { chars: line.length, limit: LineTransport.MAX_LINE_CHARS });
+        this.fireClientsGone();
+        return;
+      }
       const trimmed = line.trim();
       if (trimmed === '') return;
       const message = jsonRpc.parse(trimmed);
@@ -47,9 +60,6 @@ export class LineTransport implements Transport {
         this.queue.push(message);
       }
     });
-    if (onClose !== undefined) {
-      onClose(() => this.fireClientsGone());
-    }
   }
 
   /**
