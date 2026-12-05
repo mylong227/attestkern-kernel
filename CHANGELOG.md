@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（四家适配器共享契约判据）
+
+### Added
+- `modelAdapterContract` 契约套件：OpenAI 兼容 / Anthropic / Gemini / llama.cpp(Ollama) 用全局 fetch 桩喂最小响应，共享断言 `text`、`usage.promptTokens`、`usage.completionTokens`、`finishReason` 的归一语义。此前四家的行为差异只有各自单测，没有共享契约（F-24 的「无适配器契约测试」缺口）。
+
+### Notes
+- 厂商专有字段（thinking 签名 / 缓存分段）仍在各自契约里；统一 `thinking` 结构涉及事件 schema 兼容，保留为独立迁移项。
+
 ## Unreleased — 2026-12-05（复核器独立性 / 内核-CLI 一致性判据）
 
 ### Added
