@@ -1,3 +1,8 @@
+## Unreleased — 2026-12-05（流式重试：有 onReset 时保留撤回语义）
+
+### Fixed
+- `RetryingModel` 只在调用方**未提供** `onReset` 时冻结已投递增量的失败；提供 `onReset` 时仍按既有契约整条重放并由调用方撤回临时文本（`optimizationTelemetry` 判据保持不变）。上一条「已投递即冻结」的实现会让支持撤回的宿主也失去重试。
+
 ## Unreleased — 2026-12-05（取消语义与 AgentResult 字段对齐）
 
 ### Fixed

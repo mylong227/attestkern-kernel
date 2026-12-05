@@ -65,7 +65,8 @@ export class RetryingModel implements ModelPort {
             return innerStream(signal === undefined ? request : { ...request, signal }, wrapped);
           },
           request.signal,
-          () => delivered,
+          // 调用方能经 `onReset` 撤回已投递增量时才允许重放；否则重放会留下重复文本/双计费。
+          () => delivered && callbacks.onReset === undefined,
         );
       };
     }
