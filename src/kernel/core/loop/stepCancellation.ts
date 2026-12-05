@@ -11,13 +11,17 @@ export class StepCancellation {
   private constructor() {}
 
   /**
-   * 注入取消信号。
+   * 注入取消信号（**传入信号优先**）。
+   *
+   * 调用方信号只是「基础信号」；看门狗需要在其上叠加调用级控制器（`AbortSignal.any`），
+   * 若此处因「上下文已有信号」而原样返回，叠加信号会被丢弃——看门狗到点 abort 空转，
+   * 工具继续在后台执行。因此提供信号时必定覆盖。
    * @param context 本步工具上下文。
-   * @param signal 本步取消信号（缺省不注入）。
-   * @returns 带信号的上下文；未注入或调用方已自带信号时原样返回。
+   * @param signal 生效信号（缺省时保留上下文原信号）。
+   * @returns 带信号的新上下文（信号相同则原样返回，避免无谓拷贝）。
    */
   public static withSignal(context: ToolContext, signal: AbortSignal | undefined): ToolContext {
-    if (signal === undefined || context.signal !== undefined) return context;
+    if (signal === undefined || context.signal === signal) return context;
     return { ...context, signal };
   }
 
