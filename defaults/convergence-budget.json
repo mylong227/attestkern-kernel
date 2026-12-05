@@ -51,20 +51,20 @@
       "note": "读源码文本作断言的测试文件；lint 与测试的分界（目标 0）"
     },
     "docs.bytes": {
-      "max": 101055,
+      "max": 101003,
       "note": "活文档体积；会随代码变化的数字不写进文档"
     },
     "scripts.lines": {
-      "max": 13348,
-      "note": "门禁脚本行数；过程代码不得反超产品代码（2026-12-05 长任务缓存命中共享口径 +15，见 CHANGELOG）"
+      "max": 13458,
+      "note": "门禁脚本行数（2026-12-05 +110：god:check 重新接入，只降不升）"
     },
     "verify.gates": {
       "max": 6,
       "note": "verify 串联门禁数；目标 ≤8，新增门禁必须先合并旧门禁"
     },
     "verify.checks": {
-      "max": 16,
-      "note": ""
+      "max": 17,
+      "note": "verify 递归展开后的叶子检查数；verify.gates 只数顶层 6 段"
     },
     "reach.indexUnreachableLines": {
       "max": 23165,

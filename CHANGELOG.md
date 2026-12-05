@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（上帝类棘轮重新接入 verify）
+
+### Added
+- `scripts/godClassCheck.ts`（`npm run god:check`）接入 `verify:static`：按 TypeScript AST 统计类体行数/方法数，对比 `defaults/god-class-budget.json`（基线 701 行 / 24 方法，取当前实测），超基线即红；`--update` 只用实测下调。旧 `god:report` 从未接线，退役后该约束一度无门禁。
+
+### Notes
+- `scripts.lines` 13348 → 13458（+110，`--force`，理由：恢复被退役脚本删除的上帝类约束）；`verify.checks` 16 → 17。
+
 ## Unreleased — 2026-12-05（执行证书根可由存档复现）
 
 ### Added

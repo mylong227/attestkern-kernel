@@ -1,0 +1,109 @@
+/**
+ * 上帝类棘轮（2026-12-05 重新接入 verify:static）。
+ *
+ * 旧 `god:report` 从未接入门禁、4 个类超预算也无人拦；本次改为「当前实测即基线、只降不升」：
+ * 类体行数与方法数超 `defaults/god-class-budget.json` 即红，拆类后基线随 --update 下调。
+ * 口径：TypeScript AST（类节点 span，不含文件头注释）+ 方法/构造函数计数；只扫 `src/**\/*.ts`。
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+import { SourceGraph } from './lib/sourceGraph.ts';
+
+/** 单个类实测。 */
+interface ClassRow {
+  readonly file: string;
+  readonly name: string;
+  readonly lines: number;
+  readonly methods: number;
+}
+
+/** 基线。 */
+interface Budget {
+  readonly maxLines: number;
+  readonly maxMethods: number;
+}
+
+/** 上帝类门禁（纯静态类）。 */
+export class GodClassCheck {
+  public static readonly BUDGET_PATH = 'defaults/god-class-budget.json';
+
+  private constructor() {}
+
+  /** 扫描全部类（按行数降序）。 */
+  public static scan(root: string): ClassRow[] {
+    const rows: ClassRow[] = [];
+    for (const absolute of SourceGraph.walkSources(join(resolve(root), 'src'))) {
+      const text = readFileSync(absolute, 'utf8');
+      const source = ts.createSourceFile(absolute, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+      const visit = (node: ts.Node): void => {
+        if (ts.isClassDeclaration(node) && node.name !== undefined) {
+          const start = source.getLineAndCharacterOfPosition(node.getStart(source)).line;
+          const end = source.getLineAndCharacterOfPosition(node.getEnd()).line;
+          rows.push({
+            file: relative(resolve(root), absolute).split('\\').join('/'),
+            name: node.name.text,
+            lines: end - start + 1,
+            methods: node.members.filter(
+              (member) => ts.isMethodDeclaration(member) || ts.isConstructorDeclaration(member),
+            ).length,
+          });
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+    }
+    return rows.sort((left, right) => right.lines - left.lines);
+  }
+
+  /** 读基线；缺失即 fail-closed。 */
+  public static budgetOf(root: string): Budget {
+    const path = join(resolve(root), GodClassCheck.BUDGET_PATH);
+    if (!existsSync(path)) throw new Error(`缺少 ${GodClassCheck.BUDGET_PATH}`);
+    const raw = JSON.parse(readFileSync(path, 'utf8')) as Partial<Budget>;
+    if (typeof raw.maxLines !== 'number' || typeof raw.maxMethods !== 'number') {
+      throw new Error(`${GodClassCheck.BUDGET_PATH} 需要 maxLines / maxMethods`);
+    }
+    return { maxLines: raw.maxLines, maxMethods: raw.maxMethods };
+  }
+
+  /** CLI：超基线即 exit 1；`--update` 只用实测下调基线。 */
+  public static run(argv: readonly string[]): number {
+    const root = resolve(argv.find((argument) => !argument.startsWith('--')) ?? '.');
+    const update = argv.includes('--update');
+    const rows = GodClassCheck.scan(root);
+    if (update) {
+      const current = GodClassCheck.budgetOf(root);
+      const maxLines = Math.min(current.maxLines, Math.max(...rows.map((row) => row.lines)));
+      const maxMethods = Math.min(current.maxMethods, Math.max(...rows.map((row) => row.methods)));
+      writeFileSync(join(root, GodClassCheck.BUDGET_PATH), `${JSON.stringify({ maxLines, maxMethods }, null, 2)}\n`);
+      console.log(`[god:check] 基线已下调：maxLines=${String(maxLines)} maxMethods=${String(maxMethods)}`);
+      return 0;
+    }
+    const budget = GodClassCheck.budgetOf(root);
+    const hits = rows.filter((row) => row.lines > budget.maxLines || row.methods > budget.maxMethods);
+    for (const row of hits.slice(0, 10)) {
+      console.error(`  - ${row.file} ${row.name}: ${String(row.lines)} 行 / ${String(row.methods)} 方法`);
+    }
+    if (hits.length > 0) {
+      console.error(`[god:check] 失败 —— ${String(hits.length)} 个类超基线（拆类后跑 --update 下调）`);
+      return 1;
+    }
+    console.log(
+      `[god:check] OK —— ${String(rows.length)} 个类，最大 ${String(rows[0]?.lines ?? 0)} 行 / ` +
+        `${String(Math.max(...rows.map((row) => row.methods)))} 方法（基线只降不升）`,
+    );
+    return 0;
+  }
+
+  /** 是否由 node 直接执行。 */
+  public static isMain(): boolean {
+    if (process.argv[1] === undefined) return false;
+    return resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase();
+  }
+}
+
+if (GodClassCheck.isMain()) {
+  process.exit(GodClassCheck.run(process.argv.slice(2)));
+}
