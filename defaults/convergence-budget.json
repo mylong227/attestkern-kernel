@@ -3,7 +3,7 @@
   "updatedAt": "2026-12-05",
   "metrics": {
     "src.lines": {
-      "max": 175640,
+      "max": 175636,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {
@@ -47,7 +47,7 @@
       "note": "读源码文本作断言的测试文件；lint 与测试的分界（目标 0）"
     },
     "docs.bytes": {
-      "max": 101122,
+      "max": 101121,
       "note": "活文档体积；会随代码变化的数字不写进文档"
     },
     "scripts.lines": {
@@ -59,7 +59,7 @@
       "note": "verify 串联门禁数；目标 ≤8，新增门禁必须先合并旧门禁"
     },
     "reach.indexUnreachableLines": {
-      "max": 23168,
+      "max": 23165,
       "note": "从 src/index.ts 单根不可达行；真实死代码的代理指标（子路径洗白不影响）"
     }
   }
