@@ -212,7 +212,7 @@ export class ExecutionCertificates {
     }
     try {
       const valid = Ed25519PublicKey.verifyMaterial(
-        Jcs.serialize(certificate),
+        EnvelopeSignature.signedBytesOf(certificate, signature),
         signature.value,
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
       );

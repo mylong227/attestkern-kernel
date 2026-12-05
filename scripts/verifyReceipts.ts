@@ -71,6 +71,17 @@ const jcs = ser;
 const sha256Hex = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const payloadBytes = (payload) => Buffer.from(jcs(payload), 'utf8');
 const hashOf = (payload) => sha256Hex(payloadBytes(payload));
+/**
+ * 签名输入：v2 覆盖 `{v,alg,kid,payload}`（信封头也在签名内），v1（无 version）只覆盖 payload。
+ * 与内核 `EnvelopeSignature.signedBytesOf` 同一语义（独立实现，不共享代码）。
+ */
+const signedBytesOf = (payload, signature) =>
+  Buffer.from(
+    signature !== null && signature.version === 2
+      ? jcs({ v: 2, alg: signature.alg, kid: signature.kid, payload })
+      : jcs(payload),
+    'utf8',
+  );
 
 const GENESIS = '0'.repeat(64);
 
@@ -275,7 +286,7 @@ receipts.forEach((receipt, index) => {
       if (typeof pem === 'string') {
         signatureChecked = true;
         try {
-          signatureValid = cryptoVerify(null, payloadBytes(receipt.payload), createPublicKey(pem), Buffer.from(receipt.signature.value, 'base64url'));
+          signatureValid = cryptoVerify(null, signedBytesOf(receipt.payload, receipt.signature), createPublicKey(pem), Buffer.from(receipt.signature.value, 'base64url'));
           if (!signatureValid) problems.push({ code: 'SIGNATURE_INVALID', seq, detail: `kid=${receipt.signature.kid}` });
         } catch (e) {
           signatureValid = false;

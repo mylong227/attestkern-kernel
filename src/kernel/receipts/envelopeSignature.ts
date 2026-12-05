@@ -20,10 +20,18 @@ export type { EnvelopeSignatureVerdict } from "./envelopeSignature/envelopeSigna
 /** JCS 信封签名约定（纯静态：同一份 sign/verify/digest 语义服务全部审计交付物）。 */
 export class EnvelopeSignature {
   private constructor() {}
-  /** 对 `JCS(value)` 裸字节签名（与回执/证书/图同一签名约定）。 */
+  /**
+   * 对「信封头 + 载荷」签名（v2）：`JCS({ v, alg, kid, payload })`。
+   *
+   * 旧实现只签 `JCS(payload)`，`alg`/`kid` 在签名之外——改标签不破坏签名，
+   * 复核方只能从**未受保护**的信封读算法/密钥标识。v2 把两者纳入签名输入。
+   */
   public static async sign(value: unknown, signer: ReceiptSigner): Promise<ReceiptSignature> {
-    const signature = await signer.sign(Buffer.from(Jcs.serialize(value), 'utf8'));
+    const signature = await signer.sign(
+      Buffer.from(Jcs.serialize(EnvelopeSignature.coveredValue(value, signer.alg, signer.kid)), 'utf8'),
+    );
     return {
+      version: 2,
       alg: signer.alg,
       kid: signer.kid,
       value: Buffer.from(signature).toString('base64url'),
@@ -31,7 +39,24 @@ export class EnvelopeSignature {
   }
 
   /**
-   * 校验信封签名（对 `JCS(value)`）。
+   * 签名输入（v2 = 头+载荷；v1 = 仅载荷）。
+   * @param value 被签内容。
+   * @param signature 信封签名块（用其 version/alg/kid）。
+   * @returns JCS 规范字节串。
+   */
+  public static signedBytesOf(value: unknown, signature: ReceiptSignature): string {
+    return signature.version === 2
+      ? Jcs.serialize(EnvelopeSignature.coveredValue(value, signature.alg, signature.kid))
+      : Jcs.serialize(value);
+  }
+
+  /** v2 覆盖对象（头字段 + 载荷）。 */
+  private static coveredValue(value: unknown, alg: ReceiptSignature['alg'], kid: string): Record<string, unknown> {
+    return { v: 2, alg, kid, payload: value };
+  }
+
+  /**
+   * 校验信封签名（对 `signedBytesOf(value, signature)`）。
    * 信任根缺 kid ⇒ `UNPROVEN_ORIGIN`（来源未证明，不谎报已验）；不匹配/异常 ⇒ `SIGNATURE_INVALID`。
    */
   public static verify(
@@ -59,7 +84,7 @@ export class EnvelopeSignature {
     }
     try {
       const valid = Ed25519PublicKey.verifyMaterial(
-        Jcs.serialize(value),
+        EnvelopeSignature.signedBytesOf(value, signature),
         signature.value,
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
       );

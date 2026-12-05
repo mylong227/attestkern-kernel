@@ -14,6 +14,7 @@ import type { AuditArchiveVerdict } from "../auditPack/auditArchiveVerdict.ts";
 import type { TrustStore } from "../auditPack/trustStore.ts";
 import type { VerifyOneContext } from "../auditPack/verifyOneContext.ts";
 import { Jcs } from "../jcs.ts";
+import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { ReceiptChain } from "../receiptChain.ts";
 
 /** 审计包复核领域类（纯静态：零出网复核器的唯一实现）。 */
@@ -160,7 +161,7 @@ export class AuditPacks {
           signatureChecked = true;
           try {
             const valid = Ed25519PublicKey.verifyMaterial(
-              Jcs.serialize(receipt.payload),
+              EnvelopeSignature.signedBytesOf(receipt.payload, receipt.signature),
               receipt.signature.value,
               typeof publicKey === 'string' ? publicKey : Buffer.from(publicKey),
             );
@@ -375,7 +376,7 @@ export class AuditPacks {
     }
     try {
       const valid = Ed25519PublicKey.verifyMaterial(
-        Jcs.serialize(signed.summary),
+        EnvelopeSignature.signedBytesOf(signed.summary, signature),
         signature.value,
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
       );
