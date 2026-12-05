@@ -93,7 +93,16 @@ export class AgUiHttpServer {
         // 客户端提前断开（RST/半关闭）时写响应会触发 'error'；Node 22 默认会把无监听的
         // response error 升级为 uncaughtException 终止进程（httpServer.ts 同一课的此处补齐）。
       });
-      void this.handleRequest(req, res);
+      void this.handleRequest(req, res).catch((error: unknown) => {
+        // 顶层兜底：authorize 等注入端口抛错时不得变成未处理 rejection（Node 默认终止进程）。
+        const message = error instanceof Error ? error.message : String(error);
+        if (!res.headersSent) {
+          res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
+          res.end(`internal error: ${message}`);
+          return;
+        }
+        res.destroy();
+      });
     });
     this.server = server;
     // 2026-11-07 审计 P2：AG-UI 端此前无连接数上限（与 MCP 同型）；采用统一运维限额。
