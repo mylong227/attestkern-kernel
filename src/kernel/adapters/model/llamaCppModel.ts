@@ -167,10 +167,16 @@ export class LlamaCppModel implements ModelPort {
         }
       }
       if (sawDone) {
-        // 显式释放底层流：连接不必等服务器自己关。
-        await body.cancel();
+        // 先 break 出 `for await`：迭代器会在退出时释放读锁，之后才能 cancel。
+        // 旧实现在循环体内直接 `await body.cancel()` —— 此时流仍被迭代器锁定，
+        // 规范要求 reject（`TypeError: ReadableStream is locked`），于是每个正常
+        // 收尾的流式响应都被当成模型失败。
         break;
       }
+    }
+    if (sawDone) {
+      // 显式释放底层流：连接不必等服务器自己关（此时已解锁；已关闭时 cancel 幂等）。
+      await body.cancel().catch(() => undefined);
     }
     const tail = buffer.trim();
     usage = this.consumeTail(tail, callbacks, chunks, toolCalls, usage);
@@ -563,8 +569,17 @@ export class LlamaCppModel implements ModelPort {
     if (chunk.prompt_eval_count == null && chunk.eval_count == null) {
       return prev;
     }
-    const prompt = TokenCount.of(chunk.prompt_eval_count ?? prev?.promptTokens);
-    const completion = TokenCount.of(chunk.eval_count ?? prev?.completionTokens);
+    // 显式 0 不得覆盖已累积的非零值（`??` 会把 0 当有效值）：只有正整数才采用本片段计数。
+    const prompt = TokenCount.of(
+      TokenCount.isCount(chunk.prompt_eval_count) && chunk.prompt_eval_count > 0
+        ? chunk.prompt_eval_count
+        : prev?.promptTokens,
+    );
+    const completion = TokenCount.of(
+      TokenCount.isCount(chunk.eval_count) && chunk.eval_count > 0
+        ? chunk.eval_count
+        : prev?.completionTokens,
+    );
     return { promptTokens: prompt, completionTokens: completion, totalTokens: prompt + completion };
   }
 }
