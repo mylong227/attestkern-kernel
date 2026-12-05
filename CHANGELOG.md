@@ -1,3 +1,15 @@
+## Unreleased — 2026-12-05（run_code 代码体与宿主权限隔离）
+
+### Security
+- `run_code` 程序体改在 `node:vm` 上下文执行：只暴露 `call` / `log` / `console`，关闭 `codeGeneration`（`eval` / `Function` / 动态 `import()` 全部被拒），桥接函数由上下文内脚本包裹后再挂到 `globalThis`，宿主函数不进入上下文原型链。此前程序体以 `AsyncFunction` 在 worker 里执行，可直接 `process.getBuiltinModule('node:fs')` 读写任意路径、起子进程，绕过路径策略与命令沙箱。
+
+### Added
+- 判据：程序内 `process` / `require` / `globalThis.process` 均为 `undefined`；`Function("…")`、`import("node:fs")`、`({}).constructor.constructor(…)`、`call.constructor(…)` 全部抛错；`call()` 正常路径不变。
+
+### Notes
+- vm 不是强安全边界（资源边界仍由 worker 线程 + 硬超时 terminate 兜底），但「代码体拥有宿主权限」的缺口关闭：程序要触达文件只能经 `call()`，宿主侧每次 `call` 都过门禁。
+- `src.lines` 净增 0：隔离实现新增的行由同文件冗余注释抵扣。
+
 ## Unreleased — 2026-12-05（取消传播判据去时序依赖）
 
 ### Changed

@@ -1,30 +1,11 @@
 /**
- * 代码沙箱 Worker 入口（与 `CodeInterpreter` 的协议一一对应）。
- *
- * ## 为什么必须有这个文件
- *
- * `CodeInterpreter.run` 用 `WorkerEntryUrl.resolve(import.meta.url, 'codeSandboxWorker')`
- * 拉起本入口；2026-11-10 审计发现该文件**根本不存在** ⇒ `run_code` 工具在模型侧恒失败
- * （Worker 构造异步报 ERR_MODULE_NOT_FOUND，工具却仍注册在工具表里）。本文件补齐入口，
- * 并把「程序内可用能力」限定为协议里的三个全局：
- *
- *  - `call(name, args)`：向宿主请求执行一次工具调用（宿主侧过门禁），返回输出文本；
- *    失败时抛 `Error`，程序可自行 `try/catch`；
- *  - `log(value)`：追加一行日志（进入最终输出）；
- *  - `console.log/info/warn/error`：`log` 的别名（模型习惯写法，避免无谓失败）。
- *
- * ## 内存边界（fail-closed）
- *
- * 程序是模型写的，日志量不可信：本入口对累计日志做字符预算（超出后只保留尾部并标注
- * 截断），结果输出同样截断。宿主侧 `CodeInterpreter` 还有一层独立预算——两层都必要：
- * Worker 先崩之前先把内存钉住，宿主再兜住恶意/异常实现。
- *
- * ## 执行方式
- *
- * 程序体按 **async 函数体** 求值（支持顶层 `await call(...)`）。这不是安全边界：
- * 隔离靠 worker 线程 + 硬超时 terminate；`eval`/`Function` 仍可在 Worker 内使用，
- * 这正是「沙箱是资源边界，不是能力边界」的既有定位。
+ * 代码沙箱 Worker 入口：程序体在 `node:vm` 上下文里求值，上下文**只**有
+ * `call` / `log` / `console` 三个入口，且关掉 `codeGeneration`（`eval` / `Function` /
+ * 动态 `import()` 均不可用）；桥接函数先由上下文内脚本包裹再暴露，宿主函数不进上下文
+ * 原型链，因此 `call.constructor('return process')()` 拿不到宿主权限。日志与输出有界；
+ * 资源边界仍由 worker 线程 + 硬超时 terminate 兜底（vm 不是强安全边界）。
  */
+import { createContext,runInContext } from 'node:vm';
 import { parentPort,workerData,type MessagePort } from 'node:worker_threads';
 import type { SandboxToHost } from "./codeSandboxWorker/sandboxToHost.ts";
 import type { HostReply } from "./codeSandboxWorker/hostReply.ts";
@@ -92,13 +73,6 @@ export class CodeSandboxWorker {
         } satisfies SandboxToHost);
       });
 
-    const consoleShim = {
-      log: (value: unknown): void => appendLog(value),
-      info: (value: unknown): void => appendLog(value),
-      warn: (value: unknown): void => appendLog(value),
-      error: (value: unknown): void => appendLog(value),
-    };
-
     port.on('message', (reply: HostReply) => {
       if (reply.kind !== 'result') return;
       const waiter = pending.get(reply.seq);
@@ -113,11 +87,7 @@ export class CodeSandboxWorker {
 
     const run = async (): Promise<void> => {
       try {
-        const AsyncFunction = Object.getPrototypeOf(async () => undefined).constructor as new (
-          ...args: string[]
-        ) => (...values: unknown[]) => Promise<unknown>;
-        const program = new AsyncFunction('call', 'log', 'console', code);
-        const returned = await program(call, appendLog, consoleShim);
+        const returned = await CodeSandboxWorker.runProgram(code, call, appendLog);
         const returnedText = returned === undefined ? '' : CodeSandboxWorker.textOf(returned);
         port.postMessage({
           kind: 'done',
@@ -137,6 +107,41 @@ export class CodeSandboxWorker {
   }
 
   /**
+   * 在隔离上下文里求值程序体：桥接函数由上下文内脚本包成上下文函数后挂到 `globalThis`，
+   * 宿主函数随即从全局删除（闭包仍持有），原型链逃逸只能拿到被 `codeGeneration` 拒绝的
+   * 上下文 `Function`；`import()` 没有回调同样被拒。
+   * @param code 程序体（async 函数体）。
+   * @param call 宿主工具调用桥。
+   * @param log 宿主日志桥。
+   * @returns 程序返回值（已 await）。
+   */
+  private static runProgram(
+    code: string,
+    call: (name: string, args?: unknown) => Promise<string>,
+    log: (value: unknown) => void,
+  ): Promise<unknown> {
+    const context = createContext(Object.create(null), {
+      codeGeneration: { strings: false, wasm: false },
+      name: 'run_code',
+    });
+    const bridge = { call, log };
+    (context as Record<string, unknown>)['__bridge'] = bridge;
+    runInContext(
+      `{
+        const bridge = globalThis.__bridge;
+        globalThis.call = (name, args) => bridge.call(String(name), args);
+        globalThis.log = (value) => bridge.log(value);
+        globalThis.console = { log: globalThis.log, info: globalThis.log, warn: globalThis.log, error: globalThis.log };
+        delete globalThis.__bridge;
+      }`,
+      context,
+    );
+    return runInContext(`(async () => {\n${code}\n})()`, context, {
+      filename: 'run_code.js',
+    }) as unknown as Promise<unknown>;
+  }
+
+  /**
    * 渲染最终输出：日志 + 返回值（有界）。
    * @param logs 已累计日志行。
    * @param tail 返回值或错误文本。
@@ -148,11 +153,7 @@ export class CodeSandboxWorker {
     return body.slice(0, CodeSandboxWorker.MAX_OUTPUT_CHARS) + CodeSandboxWorker.truncated();
   }
 
-  /**
-   * 任意值 → 文本（对象走 JSON，避免 `[object Object]` 丢失信息）。
-   * @param value 程序传入的值。
-   * @returns 文本表示。
-   */
+  /** 任意值 → 文本（对象走 JSON，避免 `[object Object]` 丢失信息）。 */
   private static textOf(value: unknown): string {
     if (typeof value === 'string') return value;
     if (value === undefined) return 'undefined';
@@ -167,11 +168,7 @@ export class CodeSandboxWorker {
     }
   }
 
-  /**
-   * 归整工具实参：只接受普通对象，其余一律空对象（宿主侧还要过形状守卫）。
-   * @param args 程序传入的实参。
-   * @returns 普通对象或空对象。
-   */
+  /** 归整工具实参：只接受普通对象，其余一律空对象（宿主侧还要过形状守卫）。 */
   private static argsOf(args: unknown): Record<string, unknown> {
     if (typeof args !== 'object' || args === null || Array.isArray(args)) return {};
     return args as Record<string, unknown>;

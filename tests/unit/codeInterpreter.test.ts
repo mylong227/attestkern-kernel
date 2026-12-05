@@ -70,6 +70,31 @@ test('工具调用失败可在程序内 try/catch（不拖垮整个程序）', a
   assert.match(result.output, /caught:.*策略拒绝/u);
 });
 
+test('程序体没有宿主权限：process/require/Function/import 全部不可达', async () => {
+  const interpreter = new CodeInterpreter();
+  const result = await interpreter.run(
+    [
+      'log("process=" + typeof process);',
+      'log("require=" + typeof require);',
+      'log("gprocess=" + typeof globalThis.process);',
+      'try { Function("return typeof process")(); log("function-allowed"); } catch { log("function-blocked"); }',
+      'try { await import("node:fs"); log("import-allowed"); } catch { log("import-blocked"); }',
+      'try { log("escape=" + ({}).constructor.constructor("return typeof process")()); } catch { log("escape-blocked"); }',
+      'try { log("call-escape=" + call.constructor("return typeof process")()); } catch { log("call-escape-blocked"); }',
+    ].join('\n'),
+    { execute: echoExecute },
+  );
+  assert.equal(result.ok, true, result.output);
+  assert.match(result.output, /process=undefined/u);
+  assert.match(result.output, /require=undefined/u);
+  assert.match(result.output, /gprocess=undefined/u);
+  assert.match(result.output, /function-blocked/u);
+  assert.match(result.output, /import-blocked/u);
+  assert.match(result.output, /escape-blocked/u);
+  assert.match(result.output, /call-escape-blocked/u);
+  assert.doesNotMatch(result.output, /function-allowed|import-allowed|escape=/u);
+});
+
 test('日志预算：海量日志不得把输出撑到无界', async () => {
   const interpreter = new CodeInterpreter();
   const result = await interpreter.run(
