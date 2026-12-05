@@ -12,6 +12,7 @@ import type { ResolvedConfig } from '../../contracts/ports/config/resolvedConfig
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
 import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
+import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { ReceiptSigner } from '../receipts/receiptChain.ts';
 import type { RuntimeTelemetryPort } from '../../contracts/ports/runtime/runtimeTelemetry.ts';
 import type { KernelHealthReport } from '../../contracts/ports/composition/kernelHealth.ts';
@@ -181,21 +182,29 @@ export class OmniKernel {
     // 2026-11-07 审计 P1-17：导出前先把回执队列落链——否则证书的链尾绑定与导出瞬间
     // 的实际链尾可能不同（队列里的在途回执尚未入链），离线复核会假红。
     await this.receipts?.flush();
-    const receiptBinding =
-      this.receipts === undefined
-        ? undefined
-        : {
-            issuerId: this.receipts.issuerId,
-            receiptCount: this.receipts.chain.length(),
-            tailHash: this.receipts.chain.tailHash(),
-          };
-    const certificate = ExecutionCertificates.build({
+    return await this.signCertificateOf(events, sessionId);
+  }
+
+  /**
+   * 用**调用方已取得的事件快照**签发证书（不在内部重读事件流）。
+   *
+   * 导出路径必须复用同一次快照：先读 events 再调 `certificate(sessionId)` 会二次读取，
+   * 在跑会话两次长度不同 ⇒ 包内事件与证书 eventCount/eventRoot 不匹配（自产包被自己判红）。
+   * @param events 事件快照。
+   * @param sessionId 会话 id。
+   * @returns 已签名证书。
+   */
+  private async signCertificateOf(
+    events: readonly SessionEvent[],
+    sessionId: string,
+  ): Promise<SignedExecutionCertificate> {
+    return await OmniKernelSupport.signCertificate(
       events,
       sessionId,
-      ...(receiptBinding === undefined ? {} : { receipt: receiptBinding }),
-      tools: this.runtime.tools.list(),
-    });
-    return ExecutionCertificates.sign(certificate, signer);
+      this.certificateSigner,
+      this.receipts,
+      this.runtime.tools.list(),
+    );
   }
 
   /**
@@ -240,7 +249,8 @@ export class OmniKernel {
       }
       // 证书绑定的是**全局链当前尾**（issuer 单链跨会话共享）；不要按会话过滤回执——
       // 过滤会破坏 previousReceiptHash 连续性，也会让「链尾前缀」对不上。
-      const signedCertificate = await this.certificate(sessionId);
+      // 用上面同一次 events 快照签发：二次 eventsOf 会让在跑会话的包与证书长度不一致。
+      const signedCertificate = await this.signCertificateOf(events, sessionId);
       runs.push({ events, certificate: signedCertificate.certificate });
     }
     const bundle = AuditBundles.build({

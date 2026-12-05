@@ -1,4 +1,10 @@
 import { createHash } from 'node:crypto';
+import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import type { ToolDefinition } from '../../contracts/ports/tool/tool.ts';
+import type { SignedExecutionCertificate } from '../../contracts/ports/receipts/executionCertificate.ts';
+import { ExecutionCertificates } from '../receipts/executionCertificate.ts';
+import type { ReceiptSigner } from '../receipts/receiptChain.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 
 /** OmniKernel 装配与回执共用的纯工具（静态、无状态）。 */
@@ -38,6 +44,47 @@ export class OmniKernelSupport {
       text = String(value);
     }
     return createHash('sha256').update(text, 'utf8').digest('hex');
+  }
+
+  /**
+   * 用给定事件快照签发执行证书（不重读事件流）。
+   * @param events 事件快照。
+   * @param sessionId 会话 id。
+   * @param signer 回执签名器（缺省即 fail-closed）。
+   * @param receipts 回执链视图（绑定链尾；未启用回执时为 undefined）。
+   * @param tools 当前工具面。
+   * @returns 已签名证书。
+   */
+  public static async signCertificate(
+    events: readonly SessionEvent[],
+    sessionId: string,
+    signer: ReceiptSigner | undefined,
+    receipts: {
+      readonly issuerId: string;
+      readonly chain: { readonly length: () => number; readonly tailHash: () => string };
+    } | undefined,
+    tools: readonly ToolDefinition[],
+  ): Promise<SignedExecutionCertificate> {
+    if (signer === undefined) {
+      throw new OmniError(ErrorCode.UNKNOWN, 
+        `OmniKernel: 执行证书需要回执签名器（receipts 开启且未设 sign:false）——未签名证书无法证明来源，故不产出`,
+      );
+    }
+    const receiptBinding =
+      receipts === undefined
+        ? undefined
+        : {
+            issuerId: receipts.issuerId,
+            receiptCount: receipts.chain.length(),
+            tailHash: receipts.chain.tailHash(),
+          };
+    const certificate = ExecutionCertificates.build({
+      events,
+      sessionId,
+      ...(receiptBinding === undefined ? {} : { receipt: receiptBinding }),
+      tools,
+    });
+    return await ExecutionCertificates.sign(certificate, signer);
   }
 
   /**
