@@ -3,6 +3,8 @@ ApprovalDecision,
 ApprovalPort,
 ApprovalRequest,
 } from '../../../contracts/ports/runtime/approval.ts';
+import { createHash } from 'node:crypto';
+import { Jcs } from '../../receipts/jcs.ts';
 import { TOOL_NAMES } from '../../../contracts/ports/tool/toolNames.ts';
 import { commandCanonicalizer } from '../../util/commandCanonicalizer.ts';
 import type { CachedApprovalOptions } from "./cachedApproval/cachedApprovalOptions.ts";
@@ -15,7 +17,7 @@ const DEFAULT_MAX_ENTRIES = 256;
  * 审批缓存装饰器。
  *
  * 命中的裁决直接返回，未命中才问内层审批端口并写回缓存。
- * 缓存键 = 工具名 + **无损**命令键（或路径原文）+ cwd + 策略指纹；四者任一变化即 miss。
+ * 缓存键 = 工具名 + **无损**命令键（或路径原文）+ **入参摘要** + cwd + 策略指纹；任一变化即 miss。
  *
  * **进程内存态、不持久化、无 TTL**：本实现不持久化、不设 TTL——审批裁决依赖运行时策略，
  * 跨进程复用等于把一次人工确认放大成永久放行，属于权限泄漏。
@@ -28,6 +30,8 @@ export class CachedApproval implements ApprovalPort {
 
   /** 裁决缓存表：缓存键 → 审批裁决（Map 插入序即 LRU 旧→新）。 */
   private readonly store = new Map<string, ApprovalDecision>();
+  /** 已撤销等待的键：迟到裁决只返回给原调用方，不得写回缓存。 */
+  private readonly discarded = new Set<string>();
   /** 缓存上限，超出淘汰最久未用条目。 */
   private readonly maxEntries: number;
   /** 是否缓存 deny 裁决（false 则 deny 每次重新询问，更安全）。 */
@@ -94,10 +98,30 @@ export class CachedApproval implements ApprovalPort {
     }
     this.missCount += 1;
     const decision = await this.inner.decide(request);
+    // 等待期间调用方已超时撤销：只把裁决交回原调用方，不写缓存（否则「迟到允许」被预支）。
+    if (this.discarded.delete(key)) {
+      return decision;
+    }
     if (this.shouldCache(decision)) {
       this.put(key, decision);
     }
     return decision;
+  }
+
+  /**
+   * 撤销等待中的裁决：删除可能已写入的缓存，并登记该键，使迟到裁决不被写回。
+   * @param request 已放弃等待的审批请求。
+   * @returns 无返回值。
+   */
+  public discard(request: ApprovalRequest): void {
+    const key = this.keyOf(request);
+    this.store.delete(key);
+    this.discarded.add(key);
+    while (this.discarded.size > this.maxEntries) {
+      const oldest = this.discarded.values().next().value;
+      if (oldest === undefined) break;
+      this.discarded.delete(oldest);
+    }
   }
 
   /** 清空缓存（策略变更、会话切换时调用）。
@@ -158,10 +182,16 @@ export class CachedApproval implements ApprovalPort {
     const target = this.commandTools.has(request.toolName)
       ? commandCanonicalizer.cacheKeyOf(request.target)
       : request.target;
+    // 入参摘要：目标相同但载荷不同的调用不得共享一次人工放行（run_code/MCP/工作流
+    // 的 target 常退化为工具名，仅靠 target 不足以区分执行内容）。
+    const argsDigest = createHash('sha256')
+      .update(Jcs.serialize(request.args ?? {}), 'utf8')
+      .digest('hex');
     return JSON.stringify([
       request.sessionId,
       request.toolName,
       target,
+      argsDigest,
       this.options.cwd ?? '',
       this.options.policyFingerprint ?? '',
     ]);

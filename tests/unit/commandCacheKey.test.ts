@@ -147,3 +147,37 @@ test('CachedApproval：非命令工具的原文目标仍然生效', async () => 
   assert.equal(cached.hits, 1);
   assert.equal(inner.targets.length, 1);
 });
+
+test('CachedApproval：同一 target 不同载荷必须重新审批（run_code 类工具）', async () => {
+  const inner = new RecordingApproval(['allow', 'allow']);
+  const cached = new CachedApproval(inner);
+  const base: ApprovalRequest = {
+    sessionId: 's',
+    toolName: TOOL_NAMES.runCode,
+    target: TOOL_NAMES.runCode,
+  };
+  assert.equal(await cached.decide({ ...base, args: { code: 'console.log(1)' } }), 'allow');
+  // 目标退化成了工具名，但载荷不同 ⇒ 不得复用上一次人工放行。
+  assert.equal(await cached.decide({ ...base, args: { code: 'require("fs")' } }), 'allow');
+  assert.equal(inner.targets.length, 2);
+  assert.equal(cached.hits, 0);
+  // 完全相同载荷才命中。
+  assert.equal(await cached.decide({ ...base, args: { code: 'console.log(1)' } }), 'allow');
+  assert.equal(inner.targets.length, 2);
+  assert.equal(cached.hits, 1);
+});
+
+test('CachedApproval：discard 后迟到的 allow 不写回缓存', async () => {
+  let release: ((decision: ApprovalDecision) => void) | undefined;
+  const inner: ApprovalPort = {
+    name: 'late',
+    decide: () => new Promise<ApprovalDecision>((resolve) => { release = resolve; }),
+  };
+  const cached = new CachedApproval(inner);
+  const request: ApprovalRequest = { sessionId: 's', toolName: TOOL_NAMES.shell, target: 'echo hi' };
+  const pending = cached.decide(request);
+  cached.discard(request);
+  release?.('allow');
+  assert.equal(await pending, 'allow');
+  assert.equal(cached.size, 0, '超时放弃后不得把迟到裁决缓存给后续调用');
+});

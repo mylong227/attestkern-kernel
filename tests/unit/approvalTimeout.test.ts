@@ -27,3 +27,22 @@ test('审批超时按拒绝处理（fail-closed，不挂死回合）', async () 
   assert.equal(denial.ok, false);
   assert.match(denial.error ?? '', /策略拒绝|拒绝/u);
 });
+
+test('审批超时会撤销等待中的裁决（迟到 allow 不得被缓存）', async () => {
+  const discarded: string[] = [];
+  const port: ApprovalPort = {
+    name: 'never-answering-with-discard',
+    decide: (): Promise<ApprovalDecision> => new Promise<ApprovalDecision>(() => undefined),
+    discard: (request: ApprovalRequest): void => { discarded.push(request.target); },
+  };
+  const gate = new ToolGate({
+    approvals: port,
+    sandbox: new PassthroughSandbox(),
+    approvalTimeoutMs: 20,
+  });
+  await gate.gate(
+    { id: 'c2', name: 'write_file', arguments: { path: 'b.txt', content: 'x' } },
+    'sess-timeout',
+  );
+  assert.deepEqual(discarded, ['b.txt']);
+});

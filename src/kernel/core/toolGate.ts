@@ -148,6 +148,8 @@ export class ToolGate implements ToolGatePort {
           tool: request.toolName,
           timeoutMs,
         });
+        // 撤销等待：迟到的人工 allow 不得被缓存装饰器写回（否则被预支给后续调用）。
+        this.approvals.discard?.(request);
         resolve('deny');
       }, timeoutMs);
     });
@@ -252,7 +254,7 @@ export class ToolGate implements ToolGatePort {
       callId: call.id,
       toolName: call.name,
       target,
-      approved: approval !== 'deny',
+      approved: approval === 'allow',
       ...(approval === 'deny' ? { reason: 'approval-denied' } : {}),
     });
     if (approval !== 'allow') {
