@@ -28,4 +28,6 @@ export interface ToolGateOptions {
   readonly rolePolicy?: RolePolicyPort | undefined;
   /** 当前角色名（与 `rolePolicy` 同时给出才生效；缺省 undefined ⇒ 不判角色）。 */
   readonly role?: string | undefined;
+  /** 审批等待上限（毫秒；端口不返回按拒绝处理）。缺省 5 分钟。 */
+  readonly approvalTimeoutMs?: number | undefined;
 }

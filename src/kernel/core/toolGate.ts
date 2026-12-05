@@ -1,4 +1,6 @@
 import type { ApprovalPort } from '../../contracts/ports/runtime/approval.ts';
+import type { ApprovalDecision,ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
+import { log } from '../util/logger.ts';
 import type { EscalationPort } from '../../contracts/ports/runtime/escalation.ts';
 import type { PlanPort } from '../../contracts/ports/runtime/plan.ts';
 import type {
@@ -15,17 +17,7 @@ import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import type { ToolGateOptions } from "./toolGate/toolGateOptions.ts";
 import { ToolTargets } from './toolTargets.ts';
 
-/**
- * 提权沙箱默认 fail-closed：未显式注入 elevatedSandbox 时一律拒绝升级，绝不静默全放行
- * （防御性兜底，防止手动/测试构造 ToolGate 漏注入时把提权重试变成沙箱绕过）。
- * 此前由 adapters/sandbox/UnsupportedSandbox 提供，现内联以保持 core 层零适配器依赖。
- *
- * 2026-11-08 审计 P1（auto 提权默认更弱）：本常量同时被
- * `CorePortsAssembler.assembleCorePorts` 用作「未配置 elevatedSandbox」时的唯一缺省——
- * 组合根此前缺省成 PolicySandbox（黑名单，比 RestrictedSandbox 更弱），于是
- * `escalation: auto` 下被 restricted 拒绝的 `curl …` 会被提权复核放行。
- * 显式配置仍原样透传（用户自主），缺省一律不可提权。
- */
+/** 提权沙箱缺省 fail-closed：未注入 elevatedSandbox 时一律拒绝升级（防止提权重试变沙箱绕过）。 */
 export const FAIL_CLOSED_ELEVATED_SANDBOX: SandboxPort = {
   name: 'elevated-fail-closed',
   async check(_action: SandboxAction): Promise<SandboxDecision> {
@@ -39,37 +31,12 @@ export const FAIL_CLOSED_ELEVATED_SANDBOX: SandboxPort = {
 
 /**
  * @beta
- * **写类工具（单一口径）**：会改动工作区文件或持久状态、必须在计划模式被拦、在安全模式被否、
- * 且不得与只读调用并行的工具集合。
- *
- * 三处消费者共用本集合，避免历史上「两套口径各说各话」：
- *  1. `ToolGate`：`plan` 模式下一律拦截（写前须先获批计划）；
- *  2. 组合根 `SupervisorKernel({ hazardousTools })`：safe/locked 模式下直接否决；
- *  3. `ToolScheduler`：形成**串行屏障**（读读可并行、写前全静、写后串行）。
- *
- * 2026-09-22 补齐（审计 P2）：`rollback`（还原工作区文件与事件流）、`checkpoint`（落盘快照）、
- * `remember`（写长期记忆）此前**都不在集合内**，于是三者被调度器判为「可并行」——
- * 实测 `rollback | read_file | remember` 同批并发，与其自身「写类形成屏障」的契约相矛盾，
- * 也与本集合口径漂移。
- *
- * 2026-09-22 第三轮：**集合内容迁至 `ports/tool/toolNames.ts`**（工具名单一来源，用户指令），
- * 此处保留导出名与 `ReadonlySet<string>` 形态 ⇒ 既有调用点零改动；写类判据见 `MUTATING_TOOL_NAMES`。
+ * 写类工具（单一口径）：会改动工作区/持久状态、plan 模式必拦、安全模式必否、不得与只读并行。
+ * 集合内容在 `ports/tool/toolNames.ts`（工具名单一来源），此处保留导出名与形态。
  */
 export const MUTATING_TOOLS: ReadonlySet<string> = new Set<string>(MUTATING_TOOL_NAMES);
 
-/**
- * @beta
- * **会让 repo-map 立即复核的工具**（2026-10-25 收窄）。
- *
- * 为什么不能直接用 `MUTATING_TOOLS`：后者为了安全（plan 模式/监督内核/串行屏障）宁可多收，
- * 含 `shell` / `run_code` / 子代理等「可能改盘但无法预知改了哪些文件」的工具。把它们也当成
- * 「立即可知变更」会触发 `contentHashes()` 的**全仓重读+哈希**（本机 1.0–2.4 s/次），
- * 而 `shell` 在真实回合里出现频率最高（构建/测试/格式化），实测 20 次 shell 可白烧 ≈24–48 s。
- *
- * 新口径：只有**明确会写工作区文件**的工具才硬失效；其余交给 `fs.watch` 的脏标记
- * （真改盘 → 下一次组装上下文时按内容复核）与 TTL 兜底。watcher 不可用的平台仍在 TTL
- * 到期时走内容哈希，正确性不变，只是陈旧窗口从「同一回合内」放宽到 TTL。
- */
+/** @beta 明确会写工作区、需立即失效 repo-map 缓存的工具（shell 等交给 fs.watch/TTL 兜底）。 */
 export const REPO_MAP_INVALIDATING_TOOLS: ReadonlySet<string> = new Set<string>([
   TOOL_NAMES.writeFile,
   TOOL_NAMES.edit,
@@ -105,6 +72,10 @@ export class ToolGate implements ToolGatePort {
   private readonly rolePolicy: RolePolicyPort | undefined;
   /** 当前角色名（可选）。 */
   private readonly role: string | undefined;
+  /** 审批等待上限（毫秒，<=0 关闭）：端口不回即按拒绝处理，避免回合永久挂起。 */
+  private readonly approvalTimeoutMs: number;
+  /** 审批等待上限缺省值：5 分钟（人机交互的合理上界，超时按 fail-closed 拒绝）。 */
+  private static readonly DEFAULT_APPROVAL_TIMEOUT_MS = 300_000;
   /**
    * 审批观测器（AAT approval 记录生产者；**按会话**分桶）。
    *
@@ -128,6 +99,7 @@ export class ToolGate implements ToolGatePort {
     this.supervisor = options.supervisor;
     this.rolePolicy = options.rolePolicy;
     this.role = options.role;
+    this.approvalTimeoutMs = options.approvalTimeoutMs ?? ToolGate.DEFAULT_APPROVAL_TIMEOUT_MS;
   }
 
   /**
@@ -158,6 +130,32 @@ export class ToolGate implements ToolGatePort {
    */
   private notifyApproval(event: ToolApprovalEvent): void {
     this.approvalObservers.get(event.sessionId)?.(event);
+  }
+
+  /**
+   * 咨询审批端口，带等待上限：端口不返回即按拒绝处理（fail-closed，不挂死回合）。
+   * @param request 审批请求。
+   * @returns 审批裁决（超时为 deny）。
+   */
+  private async decideApproval(request: ApprovalRequest): Promise<ApprovalDecision> {
+    const timeoutMs = this.approvalTimeoutMs;
+    if (timeoutMs <= 0) return this.approvals.decide(request);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<ApprovalDecision>((resolve) => {
+      timer = setTimeout(() => {
+        log.warn('approval.timeout', {
+          sessionId: request.sessionId,
+          tool: request.toolName,
+          timeoutMs,
+        });
+        resolve('deny');
+      }, timeoutMs);
+    });
+    try {
+      return await Promise.race([this.approvals.decide(request), timeout]);
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   }
 
   /**
@@ -238,7 +236,7 @@ export class ToolGate implements ToolGatePort {
       toolName: call.name,
       target,
     });
-    const approval = await this.approvals.decide({
+    const approval = await this.decideApproval({
       sessionId,
       callId: call.id,
       toolName: call.name,

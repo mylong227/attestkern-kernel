@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（审批等待上限）
+
+### Fixed
+- `ToolGate` 咨询审批改为带等待上限（缺省 5 分钟，可经 `ToolGateOptions.approvalTimeoutMs` 覆盖；`<=0` 关闭）：端口不返回即按拒绝处理并落 `approval.timeout` warn，回合不再永久挂起。超时走同一条拒绝路径（配对失败结果 + 审计 decision），不伪造已批准。
+
+### Added
+- 判据：永不返回的审批端口在 20ms 上限下返回 `denial`（`ok:false`），不挂死。
+
 ## Unreleased — 2026-12-05（Windows 命令文件随机化 + 独占创建）
 
 ### Security
