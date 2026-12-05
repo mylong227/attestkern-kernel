@@ -38,6 +38,11 @@ export class TokenCount {
         { cachedPromptTokens: (a.cachedPromptTokens ?? 0) + (b.cachedPromptTokens ?? 0) }),
       ...(a.cacheCreationPromptTokens === undefined && b.cacheCreationPromptTokens === undefined ? {} :
         { cacheCreationPromptTokens: (a.cacheCreationPromptTokens ?? 0) + (b.cacheCreationPromptTokens ?? 0) }),
+      // 归一字段同样要合入：只写新字段的适配器在重试合并后不得丢缓存写入量。
+      ...((a.cacheWritePromptTokens ?? a.cacheCreationPromptTokens) === undefined &&
+      (b.cacheWritePromptTokens ?? b.cacheCreationPromptTokens) === undefined
+        ? {}
+        : { cacheWritePromptTokens: (a.cacheWritePromptTokens ?? a.cacheCreationPromptTokens ?? 0) + (b.cacheWritePromptTokens ?? b.cacheCreationPromptTokens ?? 0) }),
       ...(a.estimated === true || b.estimated === true ? { estimated: true } : {}),
     };
   }
