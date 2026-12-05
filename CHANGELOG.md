@@ -1,3 +1,9 @@
+## Unreleased — 2026-12-05（复核器独立性 / 内核-CLI 一致性判据）
+
+### Added
+- 契约判据 `receiptIndependentVerify`：同一份「已签名未锚定」包，内核 `AuditPacks.verify` 与独立 CLI `scripts/verifyReceipts.ts`（链/JCS 为独立实现，不 import 内核链路径）的 `ok` 必须一致；篡改前驱哈希后两者都判红并给出 `CHAIN_BREAK`。
+- 该判据把「复核器自证」从口头声明变为可执行对照：CLI 退出码与内核 verdict 同时被钉住。
+
 ## Unreleased — 2026-12-05（裸 throw 规范债变为只降不升指标）
 
 ### Added
