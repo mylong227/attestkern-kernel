@@ -1,3 +1,8 @@
+## Unreleased — 2026-12-05（Anthropic 空 assistant 正文回填空格）
+
+### Fixed
+- Anthropic 适配器对「空正文的 assistant 消息」回填单空格 text block：Anthropic 拒绝空 text block，此前该形态会整轮 400。补 fetch 桩判据（抓请求体断言非空）。
+
 ## Unreleased — 2026-12-05（Windows 命令文件执行前校验摘要）
 
 ### Security

@@ -58,13 +58,7 @@ export class AnthropicModel implements ModelPort {
     this.guard = new ModelRequestGuard(config.requestTimeoutMs);
   }
 
-  /** 生成响应。
-   * @param request 模型请求（消息、工具规格与可选取消信号）。
-   * @returns 解析后的统一输出（文本、工具调用与口径合成后的用量）；非 2xx 时抛出错误，
-   *          2xx 但响应体畸形/缺失 `content` 数组时同样抛结构化 ModelCallError
-   *          （2026-11-08 审计 P0-1：旧实现直接 `body.content.filter`，网关 200 回错误信封时
-   *          抛裸 TypeError，重试层无从分类）。
-   */
+  /** 生成响应：统一输出（文本/工具/合成用量）；非 2xx 与畸形响应体都抛结构化错误。 */
   public async generate(request: ModelRequest): Promise<ModelOutput> {
     const guard = this.guard.open(request);
     try {
@@ -395,6 +389,10 @@ export class AnthropicModel implements ModelPort {
       imageFiles.length === 0 &&
       textFiles.length === 0
     ) {
+      // Anthropic 拒绝空 text block：助手空正文回填一个空格，避免整轮 400。
+      if (message.content === '' && message.role === 'assistant') {
+        return [{ type: 'text', text: ' ' }];
+      }
       return message.content;
     }
     const blocks: AnthropicWireBlock[] = [];
