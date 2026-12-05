@@ -197,6 +197,7 @@ test('⑦ 非常规文件 / 二进制 / 不存在：各自给出下一步该用�
     assert.deepEqual(await tool.handle(callOf('c3', { path: 'missing.txt' }), ctxOf(dir)), {
       callId: 'c3',
       ok: false,
+      errorCode: 'not-found',
       error:
         '文件不存在: missing.txt（工作区内没有这个文件）。' +
         '可用 list_dir 或 glob 确认实际文件名（注意大小写与扩展名）；若是新文件请先用 write_file 创建。',

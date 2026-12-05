@@ -43,7 +43,7 @@ test('status-enums: 待办 / 监督 / 验证 / 工具错误码值表完整且去
   assert.deepEqual([...VERIFICATION_STATES], ['not-run', 'failed', 'unverified']);
   assert.deepEqual(
     [...TOOL_ERROR_CODES],
-    ['invalid-arguments', 'policy-denial', 'sandbox-denial', 'timeout', 'execution-error'],
+    ['invalid-arguments', 'policy-denial', 'sandbox-denial', 'timeout', 'execution-error', 'not-found'],
   );
   assert.deepEqual([...GRAPH_NODE_STATUSES], ['pending', 'running', 'done', 'failed', 'skipped']);
   assert.deepEqual([...ISOLATION_LEVEL_ORDER], ['in-process', 'vm', 'wasm', 'os-sandbox']);
