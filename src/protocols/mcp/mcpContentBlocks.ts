@@ -26,6 +26,11 @@ export class McpContentBlocks {
    * @returns 本仓内容块（文本或保真转述）。
    */
   public static normalize(entry: unknown): McpContentBlock {
+    // 文档承诺「形状未知绝不自造语义、绝不抛错」：null/undefined 此前会直接读 `.type` 抛 TypeError。
+    // 其余原始值（数字/字符串/Symbol）保持既有「JSON 摘要」路径，不改变已锁定行为。
+    if (entry === null || entry === undefined) {
+      return { type: 'text', text: `[无法识别的内容块：${entry === null ? 'null' : 'undefined'}]` };
+    }
     const record = entry as { readonly type?: unknown; readonly text?: unknown };
     if (record.type === 'text' || typeof record.text === 'string') {
       return { type: 'text', text: typeof record.text === 'string' ? record.text : '' };

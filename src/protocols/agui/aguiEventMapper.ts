@@ -353,7 +353,8 @@ export class AgUiEventMapper {
    * @returns 负载对象。
    */
   private static payloadOf(event: SessionEvent): Record<string, unknown> {
-    return typeof event.payload === 'object' && event.payload !== null
+    // 与 ACP 的 recordOf 同口径：数组不是记录，按下标取值会造出 `0`/`length` 之类假字段。
+    return typeof event.payload === 'object' && event.payload !== null && !Array.isArray(event.payload)
       ? (event.payload as Record<string, unknown>)
       : {};
   }

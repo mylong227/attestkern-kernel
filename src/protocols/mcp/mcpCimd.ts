@@ -97,7 +97,9 @@ export class McpCimd {
   public static isLoopback(uri: string): boolean {
     try {
       const url = new URL(uri);
-      return url.hostname === 'localhost' || url.hostname === '127.0.0.1' || url.hostname === '::1';
+      // `URL.hostname` 对 IPv6 返回带方括号的 `[::1]`；裸 `::1` 比较永远不成立。
+      const host = url.hostname.replace(/^\[|\]$/gu, '');
+      return host === 'localhost' || host === '127.0.0.1' || host === '::1';
     } catch {
       return false;
     }
