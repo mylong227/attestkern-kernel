@@ -40,6 +40,7 @@ test('m10-signed-summary：签名摘要令尾篡改/尾截断可检出', async (
 
   const ok = AuditPacks.verify(pack, trustStore, signed);
   assert.equal(ok.ok, true, `未改动时应通过：${JSON.stringify(ok.problems)}`);
+  assert.equal(ok.commitmentChecked, true, '带外承诺的签名必须被真正验证');
   assert.ok(!ok.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
 
   // 尾条被改：链自洽（没有后继），但签名摘要必须检出。
@@ -71,10 +72,15 @@ test('m10-signed-summary：签名摘要令尾篡改/尾截断可检出', async (
   };
   const forgedVerdict = AuditPacks.verify(pack, trustStore, forged);
   assert.equal(forgedVerdict.ok, false);
+  assert.equal(forgedVerdict.commitmentChecked, false, '验败的承诺不得标为已检查通过');
   assert.ok(forgedVerdict.problems.some((problem) => problem.code === 'SIGNATURE_INVALID'));
+
+  // 没给带外承诺：commitmentChecked 恒 false（不许把「没带承诺」读成「已核对」）。
+  assert.equal(AuditPacks.verify(pack, trustStore).commitmentChecked, false);
 
   // 无信任根：签名只能如实标「未查」，不能当作通过。
   const unproven = AuditPacks.verify(pack, undefined, signed);
+  assert.equal(unproven.commitmentChecked, false);
   assert.ok(unproven.problems.some((problem) => problem.code === 'UNPROVEN_ORIGIN'));
 });
 

@@ -15,6 +15,14 @@ export interface AuditPackVerdict {
    */
   readonly compliant: boolean;
   readonly signatureChecked: boolean;
+  /**
+   * 带外承诺（`SignedReceiptSummary`）的签名是否**真的被验证通过**。
+   *
+   * `ok` 只表达结构自洽，因此「包内自带 summary.json、但复核方没给信任根」时
+   * `ok` 仍为 true；`commitmentChecked=false` 让调用方区分「尾条保护已生效」与
+   * 「只是看起来带了承诺」。未传 `expected` 时恒 false。
+   */
+  readonly commitmentChecked: boolean;
   readonly problems: readonly ReceiptProblem[];
   readonly verdicts: readonly ReceiptVerdict[];
 }

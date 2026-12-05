@@ -151,4 +151,20 @@ test('m14-certificate-empty：空流有固定根且必须显式 sessionId', () =
   });
   assert.equal(certificate.eventCount, 0);
   assert.equal(ExecutionCertificates.verify([], certificate).ok, true);
+  assert.equal(ExecutionCertificates.verify([], certificate).signatureChecked, false, '未签名证书不得自称已验');
+});
+
+test('m14-certificate-signatureChecked：只有「有签名且有信任根」才算检查过', async () => {
+  const events = eventsOf(3);
+  const certificate = ExecutionCertificates.build({
+    events,
+    issuedAt: '2026-11-06T00:00:00.000Z',
+  });
+  const signer = await JoseReceiptSigner.create({ kid: 'cert-kid' });
+  const signed = await ExecutionCertificates.sign(certificate, signer);
+  assert.equal(ExecutionCertificates.verify(events, signed).signatureChecked, false, '无信任根 = 没查');
+  assert.equal(
+    ExecutionCertificates.verify(events, signed, { trustStore: { 'cert-kid': signer.publicSpki() } }).signatureChecked,
+    true,
+  );
 });

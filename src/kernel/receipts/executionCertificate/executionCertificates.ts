@@ -124,6 +124,7 @@ export class ExecutionCertificates {
     if (!ExecutionCertificates.isShape(certificate)) {
       return {
         ok: false,
+        signatureChecked: false,
         problems: [{ code: 'MALFORMED_CERTIFICATE', detail: `证书形状非法（version/count/root 缺失）` }],
       };
     }
@@ -162,10 +163,13 @@ export class ExecutionCertificates {
         });
       }
     }
+    let signatureChecked = false;
     if ('signature' in signed) {
+      // 「检查过」只认「有签名且信任根含该 kid」：未签名/无信任根时 ok 只代表结构自洽。
+      signatureChecked = options.trustStore?.[signed.signature.kid] !== undefined;
       ExecutionCertificates.verifyCertificateSignature(certificate, signed.signature, options.trustStore, problems);
     }
-    return { ok: problems.length === 0, problems };
+    return { ok: problems.length === 0, signatureChecked, problems };
   }
 
   /**

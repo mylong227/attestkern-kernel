@@ -345,6 +345,7 @@ export class AuditPacks {
       receiptCount: 0,
       compliant: false,
       signatureChecked: false,
+      commitmentChecked: false,
       problems: [{ code: 'MALFORMED_PACK', seq: 0, detail }],
       verdicts: [],
     };
@@ -355,13 +356,13 @@ export class AuditPacks {
    * @param signed 已签名摘要。
    * @param trustStore 信任根（kid → 公钥）；缺省时签名只能标「未查」。
    * @param problems 问题收集器。
-   * @returns 无返回值。
+   * @returns 签名是否被检查、是否验证通过（调用方据此填 `commitmentChecked`）。
    */
   private static verifySummarySignature(
     signed: SignedReceiptSummary,
     trustStore: TrustStore | undefined,
     problems: ReceiptProblem[],
-  ): void {
+  ): { readonly checked: boolean; readonly valid: boolean } {
     const signature = signed.signature;
     const keyMaterial = trustStore?.[signature.kid];
     if (keyMaterial === undefined) {
@@ -370,7 +371,7 @@ export class AuditPacks {
         seq: 0,
         detail: `摘要签名存在但信任根没有 kid=${String(signature.kid)} 的公钥——来源未证明`,
       });
-      return;
+      return { checked: false, valid: false };
     }
     try {
       const valid = Ed25519PublicKey.verifyMaterial(
@@ -385,12 +386,14 @@ export class AuditPacks {
           detail: `摘要签名验证失败（kid=${String(signature.kid)}）——摘要被改或签名不匹配`,
         });
       }
+      return { checked: true, valid };
     } catch (error) {
       problems.push({
         code: 'SIGNATURE_INVALID',
         seq: 0,
         detail: `摘要验签异常：${String(ErrorMessage.of(error))}`,
       });
+      return { checked: true, valid: false };
     }
   }
 
@@ -489,8 +492,9 @@ export class AuditPacks {
         });
       }
     }
+    let commitment: { readonly checked: boolean; readonly valid: boolean } | undefined;
     if (expected !== undefined && 'summary' in expected) {
-      AuditPacks.verifySummarySignature(expected, trustStore, problems);
+      commitment = AuditPacks.verifySummarySignature(expected, trustStore, problems);
     }
     const chainOkAll = verdicts.every((v) => v.chainOk);
     // `anchored` 只认 Rfc3161Verifier 的 verified 结论（imprint + CMS 签名都过）；
@@ -509,6 +513,7 @@ export class AuditPacks {
       receiptCount: receipts.length,
       compliant: blocking.length === 0 && chainOkAll && anchoredAll && signedAll,
       signatureChecked: verdicts.length > 0 && verdicts.every((v) => v.signatureChecked),
+      commitmentChecked: commitment?.checked === true && commitment.valid,
       problems,
       verdicts,
     };
