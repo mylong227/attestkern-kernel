@@ -12,14 +12,15 @@ export interface AgentResult {
   /** 本次会话产生的全部事件（含工具调用、模型消息等）。 */
   readonly events: readonly SessionEvent[];
   /**
-   * 是否因**步数耗尽**而收尾（未自然收敛）。
-   *
-   * 存在理由（2026-09-26 审计 F10）：原先调用方无法区分「任务完成」与「跑满步数被截断」——
-   * 子代理被截断时仍以 `ok:true` 上报父级，父级只看到一句兜底摘要，据此认为子任务已完成。
-   * 缺省 undefined ＝ 未上报（保持既有实现与测试的兼容）。
+   * 是否因**步数耗尽**而收尾（未自然收敛）。缺省 undefined ＝ 未上报。
+   * 子代理被截断时不得以 `ok:true` 上报父级（否则父级把兜底摘要读成完成）。
    */
   readonly truncated?: boolean | undefined;
-  /** 是否因**失控熔断 / 取消**而中断（与 truncated 同属「没做完」）。 */
+  /**
+   * 是否因**失控熔断**而中断（与 truncated 同属「没做完」）。
+   * 用户取消 / 超时**不**走本字段：回合以 `CancelledError` 拒绝（不产出 AgentResult），
+   * 宿主需 try/catch 区分「用户停止」与「内核故障」。
+   */
   readonly aborted?: boolean | undefined;
   /**
    * 本回合的**验证状态**（G3-V2，2026-10-03）：`not-run` / `failed` / `unverified`。

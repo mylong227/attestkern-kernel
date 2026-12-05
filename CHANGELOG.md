@@ -1,3 +1,8 @@
+## Unreleased — 2026-12-05（取消语义与 AgentResult 字段对齐）
+
+### Fixed
+- `AgentResult.aborted` 的契约措辞改为「失控熔断」：用户取消 / 超时以 `CancelledError` 拒绝、不产出 `AgentResult`（与既有契约测试一致），宿主需 `try/catch` 区分「用户停止」与「内核故障」。此前文档写「取消 ⇒ aborted」，实现里该字段永远到不了。
+
 ## Unreleased — 2026-12-05（回执链跨进程追加串行化）
 
 ### Fixed
