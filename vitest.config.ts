@@ -28,10 +28,12 @@ export default defineConfig({
       exclude: ['src/**/*.d.ts'],
       reporter: ['text-summary'],
       thresholds: {
-        statements: 66,
-        lines: 66,
-        branches: 73,
-        functions: 74,
+        // 2026-12-06 补测后重校（全量实测 81.94 / 83.33 / 87.27）：
+        // 地板取实测向下留 ~3-4 点余量（CI 另有 ubuntu 口径，目录分支路径不同），只升不降。
+        statements: 78,
+        lines: 78,
+        branches: 80,
+        functions: 84,
         // 按目录收紧（2026-11-08 巡检 §6.1，2026-11-08 夜按新基线二次收紧并新增 5 个域）。
         // 2026-12-05 重校：取 Node 24.9 / 22.20 双口径实测的较低值向下 5 点、只升不降
         // （CI 另有 ubuntu 口径而本地测不到，目录故留 5 点余量；回执 / 沙箱 / 演化 / 能力四个域已在该余量内，维持原值）。
