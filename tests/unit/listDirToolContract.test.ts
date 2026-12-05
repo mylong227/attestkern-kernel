@@ -86,6 +86,7 @@ test('④ 目录不存在：可读文案带工作区根与下一步建议', asyn
     const result = await new ListDirTool(dir).handle(callOf('c', 'missing'), ctxOf(dir));
     assert.equal(result.callId, 'c');
     assert.equal(result.ok, false);
+    assert.equal(result.errorCode, 'not-found', '目录不存在必须带机读码，供失败自纠');
     assert.equal(
       result.error,
       `目录不存在: missing（工作区根：${dir}）。` +

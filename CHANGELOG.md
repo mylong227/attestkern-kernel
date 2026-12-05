@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（失败自纠改用机读错误码）
+
+### Changed
+- `ToolResult.errorCode` 新增 `'not-found'`：`read_file` / `list_dir` / `edit` 的 ENOENT 分支填写机读码；`StepToolExecutor.enrichFailure` 优先按码分类（未填码的旧工具仍按文案兜底）。失败自纠不再依赖「文件不存在/目录不存在」这类可被文案改动击穿的中文匹配。
+
+### Added
+- 判据：`list_dir` 指向不存在目录时 `errorCode === 'not-found'`，文案保持不变。
+
 ## Unreleased — 2026-12-05（指标口径修正：嵌套协作者与递归门禁数）
 
 ### Changed

@@ -41,5 +41,7 @@ export const TOOL_ERROR_CODES = [
   'sandbox-denial',
   'timeout',
   'execution-error',
+  // 路径不存在（ENOENT）：执行器据此做失败自纠，不再匹配中文文案。
+  'not-found',
 ] as const;
 export type { ToolErrorCode } from "./toolResult/toolErrorCode.ts";

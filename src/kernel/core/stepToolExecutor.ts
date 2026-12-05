@@ -32,24 +32,9 @@ import { MUTATING_TOOLS,ToolGate } from './toolGate.ts';
 import { ToolResourceGate } from './toolResourceGate.ts';
 
 /**
- * 单步「工具执行」协作者（从 `StepRunner` 按职责缝抽出，P6.3 上帝类收口）。
- *
- * 职责单一：把模型本步发出的工具调用，按
- * **门禁 → pre 钩子 → （native FFI | JS）执行 → post 钩子 → 结果记录** 的固定链路落地。
- *
- * 四条不可动的行为约束（抽类时逐字保留，均有实测背景）：
- *  1. `pre` 钩子必须先于任何执行路径——放到执行之后会退化为事后通知，既拦不住也记不准；
- *  2. 工具链路任何环节抛错都**绝不回退重跑**（原生已执行成功后再回退 JS 会双写），
- *     且必须**补录失败 tool_result**——见 {@link StepToolExecutor.runToolCall}；
- *  3. native 路径与 JS 路径的「记录 / post 钩子」顺序不同（native 先记录后 post、
- *     JS 先 post 后记录），且写类工具成功后都要失效 repo-map 缓存；
- *  4. 每个 `tool_call` 事件都必须在同一批内落下配对的 `tool_result`——
- *     缺一条就会投影出「未被 `tool` 消息响应的 `assistant(tool_calls)`」，上游
- *     OpenAI/DeepSeek 兼容端点直接 HTTP 400（wire 层硬要求）。
- *
- * 2026-11-14 上帝类收口：审计轨迹（请求摘要/决策/共形/approval）→ `ToolCallAuditTrail`，
- * 暂存与配对 → `ToolCallPairing`，结果落地（管线/墓碑/post/repo-map）→ `ToolResultRecorder`；
- * 本类只保留编排与门禁/执行语义。
+ * 单步工具执行协作者：门禁 → pre 钩子 →（native | JS）执行 → post 钩子 → 结果记录。
+ * 不可动约束：pre 先于执行；任何环节抛错绝不回退重跑且必须补配对失败结果；
+ * 每个 tool_call 必须在同一批内落配对的 tool_result（wire 层硬要求）。
  */
 export class StepToolExecutor {
   private readonly capflowGate: StepToolCapflow;
@@ -586,9 +571,11 @@ export class StepToolExecutor {
     const advisor = this.deps.failureAdvisor;
     if (result.ok || advisor === undefined || result.error === undefined) return result;
     const error = String(result.error);
-    const isMissingFile = error.includes('文件不存在');
-    const isMissingDir = error.includes('目录不存在');
-    const isNotReadable = error.includes('不存在或不可读');
+    // 机读码优先（`not-found`），旧工具未填码时按文案兜底：文案一改分类就失效的历史缺陷。
+    const missingByCode = result.errorCode === 'not-found';
+    const isMissingFile = missingByCode ? call.name !== TOOL_NAMES.listDir : error.includes('文件不存在');
+    const isMissingDir = missingByCode ? call.name === TOOL_NAMES.listDir : error.includes('目录不存在');
+    const isNotReadable = !missingByCode && error.includes('不存在或不可读');
     if (!isMissingFile && !isMissingDir && !isNotReadable) return result;
     const missingPath = String(call.arguments['path'] ?? '');
     if (missingPath === '') return result;

@@ -117,7 +117,13 @@ export class EditFileTool {
         { ...(context.signal !== undefined ? { signal: context.signal } : {}) },
       );
     } catch (error) {
-      return { callId: call.id, ok: false, error: this.readError(relative, error) };
+      const missing = /ENOENT|no such file/i.test(ErrorMessage.of(error));
+      return {
+        callId: call.id,
+        ok: false,
+        ...(missing ? { errorCode: 'not-found' as const } : {}),
+        error: this.readError(relative, error),
+      };
     }
   }
 

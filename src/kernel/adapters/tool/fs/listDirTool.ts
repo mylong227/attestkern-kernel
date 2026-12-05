@@ -53,6 +53,7 @@ export class ListDirTool {
         return {
           callId: call.id,
           ok: false,
+          errorCode: 'not-found',
           error:
             `目录不存在: ${String(relative)}（工作区根：${String(root)}）。` +
             `可用 list_dir 查看上级目录，或用 glob 按路径查找；注意大小写与路径分隔符。`,

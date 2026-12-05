@@ -195,6 +195,7 @@ export class ReadFileTool {
       return {
         callId,
         ok: false,
+        errorCode: 'not-found',
         error:
           `文件不存在: ${String(relative)}（工作区内没有这个文件）。` +
           `可用 list_dir 或 glob 确认实际文件名（注意大小写与扩展名）；` +
