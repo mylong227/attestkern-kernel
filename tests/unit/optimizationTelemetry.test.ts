@@ -48,6 +48,7 @@ test('stream retry retracts provisional text before a new attempt and marks exha
   const model = new RetryingModel(provider, { maxAttempts: 2, baseDelayMs: 0, maxDelayMs: 0, jitter: 0 });
   const output = await model.stream!({ messages: [], tools: [] }, {
     onText: (text) => { displayed += text; }, onReset: () => { displayed = ''; },
+    allowReplayAfterDelivery: true,
   });
   assert.equal(displayed, output.text);
   assert.equal(output.attempts, 2);
@@ -55,6 +56,27 @@ test('stream retry retracts provisional text before a new attempt and marks exha
     throw new ModelCallError('temporary', { retryable: true, status: 503 });
   } }, { maxAttempts: 1, baseDelayMs: 0, maxDelayMs: 0, jitter: 0 }).generate({ messages: [], tools: [] }),
   (error: unknown) => error instanceof ModelCallError && error.retryable && error.attemptsExhausted);
+});
+
+test('onReset 不再隐含允许重放：已投递增量后仍冻结为不可重试', async () => {
+  let attempts = 0;
+  const provider: ModelPort = {
+    name: 'on-reset-only', generate: async () => ({}),
+    stream: async (_request, callbacks) => {
+      attempts++;
+      callbacks.onText('half');
+      throw new ModelCallError('terminated', { retryable: true });
+    },
+  };
+  const model = new RetryingModel(provider, { maxAttempts: 3, baseDelayMs: 0, maxDelayMs: 0, jitter: 0 });
+  await assert.rejects(
+    () => model.stream!({ messages: [], tools: [] }, {
+      onText: () => undefined,
+      onReset: () => undefined,
+    }),
+    (error: unknown) => error instanceof ModelCallError && error.retryable === false,
+  );
+  assert.equal(attempts, 1, '只有 onReset（展示撤回）不足以授权再次计费');
 });
 
 test('retry deadline cancels the active call and prevents another attempt', async () => {

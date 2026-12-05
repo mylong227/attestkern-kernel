@@ -8,6 +8,7 @@ StreamCallbacks,
 import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { TokenCount } from '../../util/tokenCount.ts';
+import { ModelHttpErrors } from './modelHttpErrors.ts';
 import type { DelayFn } from "./retryingModel/delayFn.ts";
 import type { RetryPolicy } from "./retryingModel/retryPolicy.ts";
 export type { DelayFn } from "./retryingModel/delayFn.ts";
@@ -65,8 +66,9 @@ export class RetryingModel implements ModelPort {
             return innerStream(signal === undefined ? request : { ...request, signal }, wrapped);
           },
           request.signal,
-          // 调用方能经 `onReset` 撤回已投递增量时才允许重放；否则重放会留下重复文本/双计费。
-          () => delivered && callbacks.onReset === undefined,
+          // 只有调用方**显式声明**可撤回已投递增量时才允许重放；`onReset` 仅负责撤回展示，
+          // 不再作为「可再次计费」的凭证（否则生产主链路永远允许整条重放）。
+          () => delivered && callbacks.allowReplayAfterDelivery !== true,
         );
       };
     }
@@ -176,10 +178,11 @@ export class RetryingModel implements ModelPort {
     return new ModelCallError(ErrorMessage.of(err), { retryable: false });
   }
 
-  /** 本次等待毫秒：优先 Retry-After，否则指数退避 × 抖动，封顶 maxDelayMs。 */
+  /** 本次等待毫秒：优先 Retry-After（独立上界，不被指数退避的 maxDelayMs 截断），否则指数退避 × 抖动。 */
   private delayFor(err: unknown, attempt: number): number {
     if (err instanceof ModelCallError && err.retryAfterMs !== undefined) {
-      return Math.min(this.policy.maxDelayMs, err.retryAfterMs);
+      // Retry-After 是服务端明确要求：压到 maxDelayMs（默认 15s）会让 429 反复失败。
+      return Math.min(ModelHttpErrors.MAX_RETRY_AFTER_MS, Math.max(0, err.retryAfterMs));
     }
     const exp = Math.min(this.policy.maxDelayMs, this.policy.baseDelayMs * 2 ** (attempt - 1));
     const jitter = 1 + (Math.random() * 2 - 1) * this.policy.jitter;
