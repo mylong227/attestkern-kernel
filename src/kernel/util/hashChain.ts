@@ -1,4 +1,4 @@
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 import { log } from './logger.ts';
 
@@ -32,6 +32,12 @@ export class HashChain {
 
   /** 空串 key 的告警是否已发过（同进程只发一次，避免每行日志都刷）。 */
   private static emptyKeyWarned = false;
+
+  /** 常量时间比较两段等长 hex（避免按字符提前返回的时序侧信道）。 */
+  public static equal(left: string, right: string): boolean {
+    if (left.length !== right.length) return false;
+    return timingSafeEqual(Buffer.from(left, 'utf8'), Buffer.from(right, 'utf8'));
+  }
 
   /**
    * 计算链哈希：`SHA256(prev ‖ sep ‖ canonical)` 的 hex；注入 `key` 时升级为

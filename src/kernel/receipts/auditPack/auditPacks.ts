@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { HashChain } from "../../util/hashChain.ts";
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
 import type { AnchorVerificationStatus,AuditPack,AuditPackExpectation,AuditPackVerdict,ReceiptProblem,ReceiptProblemCode,ReceiptVerdict } from "../../../contracts/ports/receipts/auditPack.ts";
 import type { SignedReceiptSummary } from "../../../contracts/ports/receipts/receiptSummary.ts";
@@ -89,7 +90,7 @@ export class AuditPacks {
   }
 
   /** 重算 payload 的 JCS 字节并比哈希；同时检查信封内 payload 是规范形态。 */
-  private static recomputeHash(receipt: ActionReceipt): boolean {
+  private static hasCanonicalForm(receipt: ActionReceipt): boolean {
     // 规范形态检查：重放 JCS→parse→JCS 必须不动（幂等 ⇒ 包内 payload 没有被非规范改写）。
     const canonical = AuditPacks.canonicalOf(receipt.payload);
     if (canonical === undefined) {
@@ -131,7 +132,7 @@ export class AuditPacks {
       );
     }
     // 2) 前驱链接
-    const chainOk = receipt.payload.previousReceiptHash === context.previousHash;
+    const chainOk = HashChain.equal(receipt.payload.previousReceiptHash, context.previousHash);
     if (!chainOk) {
       push(
         'CHAIN_BREAK',
@@ -139,7 +140,7 @@ export class AuditPacks {
       );
     }
     // 3) 规范形态与哈希重算
-    const isCanonical = AuditPacks.recomputeHash(receipt);
+    const isCanonical = AuditPacks.hasCanonicalForm(receipt);
     if (!isCanonical) {
       push('NOT_CANONICAL', `payload 不是 JCS 幂等形态（被非规范化改写）`);
     }
@@ -480,7 +481,7 @@ export class AuditPacks {
           detail: `回执条数不符：期望 ${String(expectation.receiptCount)}，实际 ${String(receipts.length)}（尾截断/追加）`,
         });
       }
-      if (tailHash !== expectation.tailHash) {
+      if (!HashChain.equal(tailHash, expectation.tailHash)) {
         problems.push({
           code: 'EXPECTED_MISMATCH',
           seq: 0,
@@ -623,7 +624,7 @@ export class AuditPacks {
           detail: `回执条数不符：期望 ${String(expectation.receiptCount)}，实际 ${String(count)}（尾截断/追加）`,
         });
       }
-      if (tailHash !== expectation.tailHash) {
+      if (!HashChain.equal(tailHash, expectation.tailHash)) {
         push({
           code: 'EXPECTED_MISMATCH',
           seq: 0,

@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import type { MerkleInclusionProof } from '../../contracts/ports/receipts/executionCertificate.ts';
+import { HashChain } from '../util/hashChain.ts';
 import { Jcs } from './jcs.ts';
 
 /** 事件 Merkle 树（纯静态领域类：建树/证明/验证的全仓唯一实现）。 */
@@ -148,6 +149,6 @@ export class EventMerkle {
       index = Math.floor(index / 2);
       count = Math.ceil(count / 2);
     }
-    return siblingAt === proof.siblings.length && hash === proof.root;
+    return siblingAt === proof.siblings.length && HashChain.equal(hash, proof.root);
   }
 }

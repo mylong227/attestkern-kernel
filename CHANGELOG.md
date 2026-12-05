@@ -1,3 +1,22 @@
+## Unreleased — 2026-12-05（F-25：独立 RFC3161 复核器）
+
+### Changed
+- 新增 `scripts/tsaVerifier.ts`：自解析 TimeStampResp / TSTInfo / CMS SignerInfo（DER），用 `node:crypto` 验签，支持 `spki` / `certificate` / `chain` 信任输入。CLI 不再 `import dist/receipts.js`，TSA 验签完全脱离内核实现（链/JCS 原本已独立）。
+
+### Added
+- 判据：正确令牌 ⇒ `verified`；改载荷 ⇒ `ANCHOR_IMPRINT_MISMATCH`；错信任根 ⇒ `ANCHOR_SIGNATURE_INVALID`；垃圾令牌 ⇒ `ANCHOR_MALFORMED`；CLI `--tsa-trust` 仍 `anchored:true`。
+
+### Notes
+- `scripts.lines` 13458 → 13747（`--force`，理由：独立 TSA 解析器；旧值不可达）。
+- 独立复核器不校验证书吊销与完整时间窗口（需完整 PKI 栈）。
+
+## Unreleased — 2026-12-05（F-26/F-27：检查语义与常量时间比较）
+
+### Changed
+- `AuditPacks.recomputeHash` 更名 `hasCanonicalForm`：它检查的是「JCS 可规范化性」（Integrity 由链 + 签名承担），不再自称「重算哈希」。
+- 哈希/根比较统一改用 `HashChain.equal`（`timingSafeEqual`）：Merkle 包含证明、执行证书根/回执绑定、回执链前驱与尾部承诺。
+- 复核确认私钥文件写入即 0600 并 `chmod`（原记录项无需改动）。
+
 ## Unreleased — 2026-12-05（F-24：厂商思考字段收敛为 thinking）
 
 ### Changed

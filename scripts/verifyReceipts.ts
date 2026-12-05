@@ -7,24 +7,24 @@
  * 「第三方能否离线复核」的可行性证明（`m5-offline-verify`），也是给外部复核者
  * 的参考实现；docs/SECURITY.md 记录与签发方实现的字段/字节对齐点。
  *
- * 零出网：不 import http/net/tls/fetch。**锚定验签**在显式传 `--tsa-trust` 时走内核构建产物
- * `dist/receipts.js` 的 `Rfc3161Verifier`（messageImprint + CMS 签名 + 可选证书链/nonce/时间窗口）；
- * 未传时只做「令牌字节里是否含本回执载荷哈希」的形态 sanity，anchored 恒 false、compliant 不可达，
- * 并在 warnings 里显式报 ANCHOR_UNVERIFIED。回执链/JCS 始终是本文件独立实现，不复用签发方路径。
+ * 零出网：不 import http/net/tls/fetch，也**不 import 内核实现**。`--tsa-trust` 时使用同目录
+ * 独立实现的 `TsaVerifier`（自解析 TimeStampResp/TSTInfo/SignerInfo，node:crypto 验签）；
+ * 未传时只做令牌形态 sanity，anchored 恒 false、compliant 不可达，并显式报 ANCHOR_UNVERIFIED。
+ * 边界：独立 TSA 复核器不校验证书吊销与完整时间窗口（需完整 PKI 栈）。
  *
  * 用法：
  *   node scripts/verifyReceipts.ts <auditPack.json> [trustStore.json]
  *     [--tsa-trust <pem|json>] [--tsa-issuer <pem>] [--tsa-crl <pem|der>] [--tsa-ocsp <der>]
  *     auditPack.json  审计包（AuditPack 形态：{issuerId, exportedAt, receipts:[...]})
  *     trustStore.json 可选：{ "<kid>": "<SPKI PEM>" }
- *     --tsa-trust     可选：TSA 信任材料（PEM 证书/公钥，或 {kind:'chain',...} JSON）；
- *                     需要先 `npm run build`（读 dist/receipts.js）
- *     --tsa-issuer    可选：吊销证据的签发者证书 PEM
- *     --tsa-crl / --tsa-ocsp 可选：离线吊销证据（PEM/base64 DER）
+ *     --tsa-trust     可选：TSA 信任材料（PEM 证书/公钥，或 {kind:'chain',...} JSON）
+ *     --tsa-issuer    可选：吊销证据的签发者证书 PEM（独立复核器暂不消费）
+ *     --tsa-crl / --tsa-ocsp 可选：离线吊销证据（独立复核器暂不校验吊销）
  *   退出码 0 = 结构/链复核通过；合规（验签 + 锚定）另见 compliant。
  */
 import { readFileSync } from 'node:fs';
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { TsaVerifier } from './tsaVerifier.ts';
 
 // ---- 最小 JCS（RFC 8785）：与 src/kernel/receipts/jcs.ts 独立同义 ----
 
@@ -158,11 +158,10 @@ if (options.tsaTrust !== undefined) {
           : {}),
       };
     }
-    ({ Rfc3161Verifier: tsaVerifier } = await import('../dist/receipts.js'));
+    tsaVerifier = TsaVerifier;
   } catch (error) {
     console.error(
-      `[verifyReceipts] --tsa-trust 不可用：${error instanceof Error ? error.message : String(error)}` +
-        '（先 npm run build 生成 dist/receipts.js）',
+      `[verifyReceipts] --tsa-trust 不可用：${error instanceof Error ? error.message : String(error)}`,
     );
     process.exit(2);
   }

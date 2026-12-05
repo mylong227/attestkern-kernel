@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { HashChain } from "../../util/hashChain.ts";
 import type { ReceiptSignature } from "../../../contracts/ports/receipts/actionReceipt.ts";
 import type { ExecutionCertificate,ExecutionCertificateProblem,ExecutionCertificateVerdict,MerkleInclusionProof,SignedExecutionCertificate } from "../../../contracts/ports/receipts/executionCertificate.ts";
 import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
@@ -139,7 +140,7 @@ export class ExecutionCertificates {
       });
     }
     const { root } = EventMerkle.build(events);
-    if (root !== certificate.eventRoot) {
+    if (!HashChain.equal(root, certificate.eventRoot)) {
       problems.push({
         code: 'EVENT_ROOT_MISMATCH',
         detail: `Merkle 根不符：证书 ${String(certificate.eventRoot.slice(0, 12))}…，实际 ${String(root.slice(0, 12))}…（篡改/删改/换序）`,
@@ -151,8 +152,9 @@ export class ExecutionCertificates {
       if (
         actual.issuerId !== expected.issuerId ||
         actual.receiptCount !== expected.receiptCount ||
-        actual.tailHash !== expected.tailHash ||
-        (expected.merkleRoot !== undefined && actual.merkleRoot !== expected.merkleRoot)
+        !HashChain.equal(actual.tailHash, expected.tailHash) ||
+        (expected.merkleRoot !== undefined &&
+          (actual.merkleRoot === undefined || !HashChain.equal(actual.merkleRoot, expected.merkleRoot)))
       ) {
         problems.push({
           code: 'RECEIPT_BINDING_MISMATCH',
@@ -179,7 +181,7 @@ export class ExecutionCertificates {
     proof: MerkleInclusionProof,
   ): boolean {
     if (
-      proof.root !== certificate.eventRoot ||
+      !HashChain.equal(proof.root, certificate.eventRoot) ||
       proof.eventCount !== certificate.eventCount ||
       event.sessionId !== certificate.sessionId
     ) {
