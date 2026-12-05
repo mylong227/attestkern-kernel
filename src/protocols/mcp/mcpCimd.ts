@@ -1,5 +1,6 @@
 
 import type { McpClientMetadata } from "./mcpCimd/mcpClientMetadata.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 export type { McpClientMetadata } from "./mcpCimd/mcpClientMetadata.ts";
 
 /**
@@ -24,15 +25,15 @@ export class McpCimd {
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
-      throw new Error(`CIMD 拉取失败: HTTP ${String(response.status)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CIMD 拉取失败: HTTP ${String(response.status)}`);
     }
     const raw = (await response.json()) as unknown;
     if (typeof raw !== 'object' || raw === null) {
-      throw new Error(`CIMD 文档必须是 JSON 对象`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CIMD 文档必须是 JSON 对象`);
     }
     const record = raw as Record<string, unknown>;
     if (record['client_id'] !== clientId) {
-      throw new Error(`CIMD 文档 client_id 与 URL 不一致`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CIMD 文档 client_id 与 URL 不一致`);
     }
     const redirects = record['redirect_uris'];
     if (
@@ -40,7 +41,7 @@ export class McpCimd {
       redirects.length === 0 ||
       redirects.some((entry) => typeof entry !== 'string')
     ) {
-      throw new Error(`CIMD 文档缺少 redirect_uris`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CIMD 文档缺少 redirect_uris`);
     }
     const applicationType = McpCimd.applicationTypeOf(record['application_type'], redirects);
     return {
@@ -71,10 +72,10 @@ export class McpCimd {
   ): 'native' | 'web' | undefined {
     if (raw === undefined || raw === null) return undefined;
     if (raw !== 'native' && raw !== 'web') {
-      throw new Error(`CIMD application_type 必须是 native 或 web`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CIMD application_type 必须是 native 或 web`);
     }
     if (raw === 'web' && redirectUris.some((uri) => McpCimd.isLoopback(uri))) {
-      throw new Error(`CIMD application_type=web 不得使用 loopback 回调地址`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CIMD application_type=web 不得使用 loopback 回调地址`);
     }
     return raw;
   }
@@ -126,22 +127,22 @@ export class McpCimd {
     try {
       url = new URL(clientId);
     } catch {
-      throw new Error(`client_id 不是合法 URL: ${String(clientId)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `client_id 不是合法 URL: ${String(clientId)}`);
     }
     const localhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && localhost)) {
-      throw new Error(`CIMD client_id 必须是 HTTPS URL（localhost 开发例外）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CIMD client_id 必须是 HTTPS URL（localhost 开发例外）`);
     }
     if (url.username !== '' || url.password !== '') {
-      throw new Error(`CIMD client_id 不得含 userinfo`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CIMD client_id 不得含 userinfo`);
     }
     if (url.pathname === '/' || url.pathname === '') {
-      throw new Error(`CIMD client_id 必须含路径`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CIMD client_id 必须含路径`);
     }
     if (/(^|\/)\.\.?(\/|$)/u.test(clientId)) {
-      throw new Error(`CIMD client_id 不得含 dot-segment`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CIMD client_id 不得含 dot-segment`);
     }
-    if (url.hash !== '') throw new Error(`CIMD client_id 不得含 fragment`);
+    if (url.hash !== '') throw new OmniError(ErrorCode.UNKNOWN, `CIMD client_id 不得含 fragment`);
     return url;
   }
 }

@@ -6,6 +6,7 @@ import { AsyncFileLock } from '../../util/concurrency/asyncFileLock.ts';
 import { AsyncOperationQueue } from '../../util/concurrency/asyncOperationQueue.ts';
 import { log } from '../../util/logger.ts';
 import { SessionEventValidator } from '../../util/sessionEventValidator.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /**
  * SQLite 存储适配器（node:sqlite）：events 表按会话分桶。
@@ -106,7 +107,7 @@ export class SqliteStorage implements StoragePort {
     for (const row of rows) {
       try {
         const event: unknown = JSON.parse(row.data);
-        if (!SessionEventValidator.isEvent(event)) throw new Error('无效的会话事件');
+        if (!SessionEventValidator.isEvent(event)) throw new OmniError(ErrorCode.UNKNOWN, '无效的会话事件');
         events.push(event);
       } catch (error) {
         bad += 1;
@@ -115,7 +116,7 @@ export class SqliteStorage implements StoragePort {
           seq: row.seq,
           error: String(error),
         });
-        throw new Error('SQLite 会话存档包含损坏事件', { cause: error });
+        throw new OmniError(ErrorCode.UNKNOWN, 'SQLite 会话存档包含损坏事件', { cause: error });
       }
     }
     if (bad > 0 && events.length === 0) {
@@ -172,14 +173,14 @@ export class SqliteStorage implements StoragePort {
     const existing = this.db.prepare('SELECT COUNT(*) AS n FROM events WHERE session_id = ?')
       .get(sessionId) as { n: number } | undefined;
     if ((existing?.n ?? 0) !== fromCount || events.length < fromCount) {
-      throw new Error(`sqlite 追加前缀不符（库内=${existing?.n ?? 0}，声明=${fromCount}）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `sqlite 追加前缀不符（库内=${existing?.n ?? 0}，声明=${fromCount}）`);
     }
     if (fromCount === 0) return;
     const last = this.db.prepare('SELECT data FROM events WHERE session_id = ? AND seq = ?')
       .get(sessionId, fromCount - 1) as { data: string } | undefined;
     const previous = events[fromCount - 1];
     if (last === undefined || previous === undefined || last.data !== JSON.stringify(previous)) {
-      throw new Error('sqlite 追加前缀的链尾与会话历史不符');
+      throw new OmniError(ErrorCode.UNKNOWN, 'sqlite 追加前缀的链尾与会话历史不符');
     }
   }
 
@@ -213,11 +214,11 @@ export class SqliteStorage implements StoragePort {
         DatabaseSync: typeof DatabaseSync;
       };
       if (typeof mod?.DatabaseSync !== 'function') {
-        throw new Error(`node:sqlite 未导出 DatabaseSync`);
+        throw new OmniError(ErrorCode.UNKNOWN, `node:sqlite 未导出 DatabaseSync`);
       }
       return mod.DatabaseSync;
     } catch {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `SqliteStorage 需要 node:sqlite 内置模块（Node 22+）。` +
           `当前 Node 版本不可用；请改用 --storage jsonl 或升级 Node。`,
       );

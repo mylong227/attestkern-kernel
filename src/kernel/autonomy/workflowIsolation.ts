@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { OmniHome } from '../util/omniHome.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * 工作流 worktree 级隔离（2026-10-29，A5）。
@@ -38,7 +39,7 @@ export class WorkflowIsolation {
       });
     } catch (error) {
       rmSync(temp, { recursive: true, force: true });
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `workflow 隔离需要可用的 git 仓库（${String(repoRoot)}）：${String(ErrorMessage.of(error))}`,
       );
     }

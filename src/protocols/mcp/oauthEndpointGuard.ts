@@ -1,4 +1,5 @@
 
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 /** OAuth 端点安全守卫：https 强制、响应体上限、发现请求的有界等待。 */
 export class OAuthEndpointGuard {
   /** 发现/令牌响应的体积上限（1 MiB）：元数据是小型 JSON，超大响应一律拒绝。 */
@@ -25,7 +26,7 @@ export class OAuthEndpointGuard {
     try {
       url = new URL(rawUrl);
     } catch {
-      throw new Error(`${String(label)} 不是合法 URL: ${String(rawUrl)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `${String(label)} 不是合法 URL: ${String(rawUrl)}`);
     }
     if (url.protocol === 'https:') {
       return;
@@ -33,7 +34,7 @@ export class OAuthEndpointGuard {
     if (url.protocol === 'http:' && OAuthEndpointGuard.isLoopback(url.hostname)) {
       return;
     }
-    throw new Error(
+    throw new OmniError(ErrorCode.UNKNOWN, 
       `${String(label)} 必须使用 https（凭据/授权码不得明文出网）: ${String(url.origin)}`,
     );
   }
@@ -48,7 +49,7 @@ export class OAuthEndpointGuard {
    */
   public static assertBodyWithinLimit(text: string, label: string): void {
     if (Buffer.byteLength(text, 'utf8') > OAuthEndpointGuard.MAX_RESPONSE_BYTES) {
-      throw new Error(`${String(label)} 响应体超过 ${String(OAuthEndpointGuard.MAX_RESPONSE_BYTES)} 字节上限`);
+      throw new OmniError(ErrorCode.UNKNOWN, `${String(label)} 响应体超过 ${String(OAuthEndpointGuard.MAX_RESPONSE_BYTES)} 字节上限`);
     }
   }
 

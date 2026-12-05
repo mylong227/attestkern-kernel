@@ -31,6 +31,7 @@ import { SseFrames } from './sseFrames.ts';
 import { sseParser } from './sseParser.ts';
 import { StreamCompleteness } from './streamCompleteness.ts';
 import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** Gemini 官方 v1beta 基址（配置缺省时使用；CLI 路径由 `defaults/endpoints.json` 提供同值）。 */
 const DEFAULT_BASE_URL = endpointDefaults.urlOf('geminiBase');
@@ -84,7 +85,7 @@ export class GeminiModel implements ModelPort {
     );
     const apiKey = (config.apiKey ?? '').trim() || envKey || '';
     if (apiKey === '') {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `Gemini 适配器需要 API Key：请设置 GEMINI_API_KEY 或 GOOGLE_API_KEY 环境变量，` +
           `或通过 --api-key / omniharness.json 的 apiKey 传入（fail-closed，不会发出无凭据请求）`,
       );
@@ -243,7 +244,7 @@ export class GeminiModel implements ModelPort {
   private bodyOf(request: ModelRequest): Record<string, unknown> {
     const { system, contents } = this.contentsOf(request.messages);
     if (contents.length === 0) {
-      throw new Error(`Gemini 请求缺少可发送的 messages（contents 为空，fail-closed）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `Gemini 请求缺少可发送的 messages（contents 为空，fail-closed）`);
     }
     const body: Record<string, unknown> = { contents };
     if (system !== undefined) {

@@ -46,6 +46,7 @@ import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts'
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
 import { log } from '../util/logger.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 export class OmniKernel {
   /** 工作区根（工具 / 沙箱 / 存储的根）。 */
@@ -168,14 +169,14 @@ export class OmniKernel {
   public async certificate(sessionId: string): Promise<SignedExecutionCertificate> {
     const signer = this.certificateSigner;
     if (signer === undefined) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `OmniKernel: 执行证书需要回执签名器（receipts 开启且未设 sign:false）——` +
           `未签名证书无法证明来源，故不产出`,
       );
     }
     const events = await this.agent.eventsOf(sessionId);
     if (events.length === 0) {
-      throw new Error(`OmniKernel: 会话 ${String(sessionId)} 没有事件，无法签发执行证书`);
+      throw new OmniError(ErrorCode.UNKNOWN, `OmniKernel: 会话 ${String(sessionId)} 没有事件，无法签发执行证书`);
     }
     // 2026-11-07 审计 P1-17：导出前先把回执队列落链——否则证书的链尾绑定与导出瞬间
     // 的实际链尾可能不同（队列里的在途回执尚未入链），离线复核会假红。
@@ -221,12 +222,12 @@ export class OmniKernel {
     const signer = this.certificateSigner;
     const receipts = this.receipts;
     if (signer === undefined || receipts === undefined) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `OmniKernel: 审计包需要回执签名器（receipts 开启且未设 sign:false）`,
       );
     }
     if (sessionIds.length === 0) {
-      throw new Error(`OmniKernel: exportAuditBundle 需要至少一个 sessionId`);
+      throw new OmniError(ErrorCode.UNKNOWN, `OmniKernel: exportAuditBundle 需要至少一个 sessionId`);
     }
     // 2026-11-07 审计 P1-17：导出前 flush 在途回执（链尾与 receipts 必须取自同一时刻）。
     await receipts.flush();
@@ -235,7 +236,7 @@ export class OmniKernel {
     for (const sessionId of sessionIds) {
       const events = await this.agent.eventsOf(sessionId);
       if (events.length === 0) {
-        throw new Error(`OmniKernel: 会话 ${String(sessionId)} 没有事件，无法打包`);
+        throw new OmniError(ErrorCode.UNKNOWN, `OmniKernel: 会话 ${String(sessionId)} 没有事件，无法打包`);
       }
       // 证书绑定的是**全局链当前尾**（issuer 单链跨会话共享）；不要按会话过滤回执——
       // 过滤会破坏 previousReceiptHash 连续性，也会让「链尾前缀」对不上。
@@ -362,7 +363,7 @@ export class OmniKernel {
   ): Promise<OmniKernelAatBundle> {
     const events = await this.agent.eventsOf(sessionId);
     if (events.length === 0) {
-      throw new Error(`OmniKernel: 会话 ${String(sessionId)} 没有事件，无法导出 AAT`);
+      throw new OmniError(ErrorCode.UNKNOWN, `OmniKernel: 会话 ${String(sessionId)} 没有事件，无法导出 AAT`);
     }
     const principal = this.config.auditPrincipal;
     const agentId = this.config.identity?.runtimeId() ?? 'urn:agent:omniharness';
@@ -381,7 +382,7 @@ export class OmniKernel {
     const conformal = ConformalAatVerifier.verify(built.records);
     if (!verdict.ok || !conformal.ok) {
       const codes = [...verdict.problems, ...conformal.problems].map((problem) => problem.code);
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `OmniKernel: AAT 复核失败（${codes.join(',')}），拒绝导出坏证据`,
       );
     }
@@ -438,12 +439,12 @@ export class OmniKernel {
     const signer = this.certificateSigner;
     const receipts = this.receipts;
     if (signer === undefined || receipts === undefined) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `OmniKernel: 披露包需要回执签名器（receipts 开启且未设 sign:false）`,
       );
     }
     if (selections.length === 0) {
-      throw new Error(`OmniKernel: exportDisclosurePack 需要至少一个会话的披露选择`);
+      throw new OmniError(ErrorCode.UNKNOWN, `OmniKernel: exportDisclosurePack 需要至少一个会话的披露选择`);
     }
     await receipts.flush();
     const selectedIds = new Set(selections.map((selection) => selection.sessionId));
@@ -458,7 +459,7 @@ export class OmniKernel {
     for (const selection of selections) {
       const events = await this.agent.eventsOf(selection.sessionId);
       if (events.length === 0) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `OmniKernel: 会话 ${String(selection.sessionId)} 没有事件，无法披露`,
         );
       }
@@ -674,7 +675,7 @@ export class OmniKernel {
   /** closed 后拒绝新回合（M116）：报错点名「内核已关闭」与重建出口，不落半初始化回合。 */
   private guardClosed(): void {
     if (this.closed !== undefined) {
-      throw new Error(`内核已关闭（close 已调用）——不能再发起 runTask/resume/fork；请重建内核实例（OmniKernel.create）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `内核已关闭（close 已调用）——不能再发起 runTask/resume/fork；请重建内核实例（OmniKernel.create）`);
     }
   }
 

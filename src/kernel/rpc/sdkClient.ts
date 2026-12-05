@@ -16,6 +16,7 @@ import type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
 export type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
 
 import type { EventHandler } from "./sdkClient/eventHandler.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** SDK 客户端：请求-响应 + 服务端通知订阅（生成的 SDK 直接接这两个能力）。 */
 export class SdkClient {
@@ -72,7 +73,7 @@ export class SdkClient {
       }
     });
     if (response.error !== undefined) {
-      throw new Error(`RPC 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `RPC 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
     }
     return response.result as T;
   }

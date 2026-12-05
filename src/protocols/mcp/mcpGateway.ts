@@ -15,6 +15,7 @@ export type { McpBridgeResult } from "./mcpGateway/mcpBridgeResult.ts";
 export type { McpGatewayOptions } from "./mcpGateway/mcpGatewayOptions.ts";
 
 import type { McpGatewayOptions } from "./mcpGateway/mcpGatewayOptions.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * @beta
@@ -131,7 +132,7 @@ export class McpGateway {
   private assertToolIntegrity(server: string, descriptors: readonly McpToolDescriptor[]): void {
     const verdict = this.integrity.check(server, descriptors);
     if (verdict.ok) return;
-    throw new Error(
+    throw new OmniError(ErrorCode.UNKNOWN, 
       'MCP_TOOL_LIST_CHANGED: ' + `服务器 "${String(server)}" 的工具清单与首次连接不一致（${String(verdict.changedTools.join(
         ', ',
       ))}）；拒绝替换工具注册。确认可信后可重启进程或设 OMNI_MCP_ALLOW_TOOL_CHANGES=1`,

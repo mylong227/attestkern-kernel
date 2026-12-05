@@ -16,6 +16,7 @@ export type { OAuthRefreshRequest } from "./mcpOAuthTokenClient/oAuthRefreshRequ
 import type { OAuthAuthorizationCodeRequest } from "./mcpOAuthTokenClient/oAuthAuthorizationCodeRequest.ts";
 import type { OAuthRefreshRequest } from "./mcpOAuthTokenClient/oAuthRefreshRequest.ts";
 import type { OAuthAccessToken } from "./mcpOAuthTokenClient/oAuthAccessToken.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * OAuth 令牌客户端（纯逻辑 + 可注入 fetch）。
@@ -137,22 +138,22 @@ export class McpOAuthTokenClient {
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
-      throw new Error(`MCP_OAUTH_TOKEN_FAILED: token endpoint HTTP ${String(response.status)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `MCP_OAUTH_TOKEN_FAILED: token endpoint HTTP ${String(response.status)}`);
     }
     let raw: unknown;
     try {
       raw = await response.json();
     } catch {
-      throw new Error('MCP_OAUTH_TOKEN_FAILED: ' + `token endpoint 返回非 JSON`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'MCP_OAUTH_TOKEN_FAILED: ' + `token endpoint 返回非 JSON`);
     }
     if (typeof raw !== 'object' || raw === null) {
-      throw new Error('MCP_OAUTH_TOKEN_FAILED: ' + `token 响应必须是对象`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'MCP_OAUTH_TOKEN_FAILED: ' + `token 响应必须是对象`);
     }
     const record = raw as Record<string, unknown>;
     const accessTokenRaw = record['access_token'];
     const accessToken = typeof accessTokenRaw === 'string' ? accessTokenRaw.trim() : '';
     if (accessToken === '') {
-      throw new Error('MCP_OAUTH_TOKEN_FAILED: ' + `token 响应缺少 access_token`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'MCP_OAUTH_TOKEN_FAILED: ' + `token 响应缺少 access_token`);
     }
     const expiresIn = record['expires_in'];
     const ttl =

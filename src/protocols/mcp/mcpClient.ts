@@ -17,6 +17,7 @@ export type { McpClientOptions } from "./mcpClient/mcpClientOptions.ts";
 export type { McpServerRequestHandlers } from "./mcpClient/mcpServerRequestHandlers.ts";
 
 import type { McpClientOptions } from "./mcpClient/mcpClientOptions.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * @beta
@@ -181,7 +182,7 @@ export class McpClient implements McpClientPort {
   /** 发送带 id 的请求并等待响应。 */
   private async request(method: string, params: Record<string, unknown>): Promise<unknown> {
     if (this.closed) {
-      throw new Error(`MCP 客户端已关闭`);
+      throw new OmniError(ErrorCode.UNKNOWN, `MCP 客户端已关闭`);
     }
     const requestId = this.nextId;
     this.nextId += 1;

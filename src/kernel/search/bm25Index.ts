@@ -28,6 +28,7 @@ export type { Bm25Options } from "./bm25Index/bm25Options.ts";
 import type { Bm25Hit } from "./bm25Index/bm25Hit.ts";
 
 import { PostingList } from "./bm25Index/postingList.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * @beta
@@ -113,7 +114,7 @@ export class Bm25Index {
    */
   public setDocument(slot: number, tokens: readonly string[]): void {
     if (!Number.isInteger(slot) || slot < 0 || slot > this.documents.length) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `BM25 槽位越界：${String(slot)}（合法范围 0..${String(this.documents.length)}）`,
       );
     }

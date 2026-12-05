@@ -1,4 +1,5 @@
 import { createServer } from 'node:net';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * Fetch 规范「坏端口」集合（undici/浏览器一致拒绝）。
@@ -49,7 +50,7 @@ export class SafePort {
       const port = await SafePort.probe(host);
       if (port > 0 && !SafePort.isBlocked(port)) return port;
     }
-    throw new Error('SAFE_PORT_UNAVAILABLE');
+    throw new OmniError(ErrorCode.UNKNOWN, 'SAFE_PORT_UNAVAILABLE');
   }
 
   /**

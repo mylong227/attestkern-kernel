@@ -20,6 +20,7 @@ import { PatchApplier } from './patchApplier.ts';
 import type { FilePatch } from './patchApplier.ts';
 import { WorkspaceFileCoordinator, type FileWriteLease } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
+import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
 
 /**
  * 应用补丁工具：unified diff 写入工作区文件。
@@ -501,7 +502,7 @@ export class ApplyPatchTool {
     for (const output of pending) {
       if (!existing.has(output.targetFile)) continue;
       const lease = leases.get(resolve(root, output.targetFile));
-      if (lease === undefined) throw new Error(`补丁目标未持锁: ${String(output.targetFile)}`);
+      if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `补丁目标未持锁: ${String(output.targetFile)}`);
       await lease.backup();
     }
   }
@@ -530,7 +531,7 @@ export class ApplyPatchTool {
       const absolute = resolve(root, target);
       const lease = leases.get(absolute);
       try {
-        if (lease === undefined) throw new Error(`补丁目标未持锁: ${String(target)}`);
+        if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `补丁目标未持锁: ${String(target)}`);
         if (existing.has(target)) {
           await lease.write(originals.get(target) ?? '');
         } else {
@@ -595,7 +596,7 @@ export class ApplyPatchTool {
       if (ApplyPatchTool.isMissing(error)) {
         return { content: '', existed: false };
       }
-      throw new Error(`读取 ${String(target)} 失败: ${String(ErrorMessage.of(error))}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `读取 ${String(target)} 失败: ${String(ErrorMessage.of(error))}`);
     }
   }
 

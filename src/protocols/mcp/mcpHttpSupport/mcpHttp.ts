@@ -7,6 +7,7 @@ import type { McpHttpListenAddress } from "../mcpHttpSupport/mcpHttpListenAddres
 import type { McpHttpServerConfig } from "../mcpHttpSupport/mcpHttpServerConfig.ts";
 import type { NormalizedHttpConfig } from "../mcpHttpSupport/normalizedHttpConfig.ts";
 import { McpProtocol } from "../mcpProtocol.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** MCP Streamable HTTP 协议辅助（纯静态领域类：配置归一化/信封归一化/头校验/CORS 的唯一实现）。 */
 export class McpHttp {
@@ -55,22 +56,22 @@ export class McpHttp {
    * @throws Error host/port/path/上限非法时抛出。
    */
   public static normalizeHttpConfig(config: McpHttpServerConfig): NormalizedHttpConfig {
-    if (config.host.trim() === '') throw new Error(`McpHttpServer 需要非空 host`);
+    if (config.host.trim() === '') throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer 需要非空 host`);
     if (!Number.isInteger(config.port) || config.port < 0 || config.port > 65535) {
-      throw new Error(`McpHttpServer 端口必须是 0..65535 的整数（当前 ${String(config.port)}）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer 端口必须是 0..65535 的整数（当前 ${String(config.port)}）`);
     }
     const path = config.path ?? McpHttp.DEFAULT_PATH;
-    if (!path.startsWith('/')) throw new Error(`McpHttpServer 路径必须以 / 开头（当前 ${String(path)}）`);
+    if (!path.startsWith('/')) throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer 路径必须以 / 开头（当前 ${String(path)}）`);
     const bodyLimitBytes = config.bodyLimitBytes ?? McpHttp.DEFAULT_BODY_LIMIT_BYTES;
     if (!Number.isInteger(bodyLimitBytes) || bodyLimitBytes < 1) {
-      throw new Error(`McpHttpServer bodyLimitBytes 必须是正整数`);
+      throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer bodyLimitBytes 必须是正整数`);
     }
     const readTimeoutMs = config.readTimeoutMs ?? McpHttp.DEFAULT_READ_TIMEOUT_MS;
     if (!Number.isInteger(readTimeoutMs) || readTimeoutMs < 1) {
-      throw new Error(`McpHttpServer readTimeoutMs 必须是正整数`);
+      throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer readTimeoutMs 必须是正整数`);
     }
     const corsOrigin = config.corsOrigin ?? McpHttp.CORS_ORIGIN_LOOPBACK_ECHO;
-    if (corsOrigin.trim() === '') throw new Error(`McpHttpServer corsOrigin 不能为空`);
+    if (corsOrigin.trim() === '') throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer corsOrigin 不能为空`);
     return {
       host: config.host,
       port: config.port,
@@ -371,7 +372,7 @@ export class McpHttp {
   public static listenAddressOf(server: Server, host: string): McpHttpListenAddress {
     const address = server.address();
     if (address === null || typeof address === 'string') {
-      throw new Error(`MCP HTTP 服务器未监听 TCP 端口（address 为空或为 pipe 路径）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `MCP HTTP 服务器未监听 TCP 端口（address 为空或为 pipe 路径）`);
     }
     return { host, port: address.port };
   }

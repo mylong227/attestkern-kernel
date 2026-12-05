@@ -13,16 +13,17 @@ import type { FactoryDefaults } from "./calibratedAutonomyConfigValidator/factor
 import type { ResolvedCalibratedAutonomy } from "./calibratedAutonomyConfigValidator/resolvedCalibratedAutonomy.ts";
 import type { FileConfig } from './configFile.ts';
 import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/calibratedAutonomy.json', import.meta.url));
   if (!existsSync(file)) {
-    throw new Error(`defaults/kernel/calibratedAutonomy.json 缺失（安全默认档不允许静默降级）`);
+    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/calibratedAutonomy.json 缺失（安全默认档不允许静默降级）`);
   }
   const raw = JSON.parse(readFileSync(file, 'utf8')) as FactoryDefaults;
   if (raw.alpha === undefined || typeof raw.minCalibration !== 'number') {
-    throw new Error(`defaults/kernel/calibratedAutonomy.json 形状非法（需要 alpha 与 minCalibration）`);
+    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/calibratedAutonomy.json 形状非法（需要 alpha 与 minCalibration）`);
   }
   return raw;
 })();

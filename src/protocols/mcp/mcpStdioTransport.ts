@@ -5,6 +5,7 @@ import { LineTransport,ProcessTreeKiller,log } from '../../kernel/protocolsSuppo
 import type { McpStdioServerOptions } from '../../contracts/ports/mcp/mcpStdioServerOptions.ts';
 import { KernelEnv } from '../../kernel/protocolsSupport.ts';
 import type { McpStdioHandle } from "./mcpStdioTransport/mcpStdioHandle.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 export type { McpStdioHandle } from "./mcpStdioTransport/mcpStdioHandle.ts";
 export type { McpStdioServerOptions };
 
@@ -25,7 +26,7 @@ export class McpStdioTransport {
     const stdout = child.stdout;
     const stdin = child.stdin;
     if (stdout === null || stdin === null) {
-      throw new Error(`MCP 子进程 stdio 管道不可用`);
+      throw new OmniError(ErrorCode.UNKNOWN, `MCP 子进程 stdio 管道不可用`);
     }
     const reader = createInterface({ input: stdout, crlfDelay: Infinity });
     // stdin 也必须接 'error'（2026-09-26 审计 S6）：对端已死时 `stdin.write` 会发 EPIPE，

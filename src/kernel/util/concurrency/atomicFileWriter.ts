@@ -33,6 +33,7 @@ import { chmod,mkdir,open,rename,stat,unlink,writeFile } from 'node:fs/promises'
 import { basename,dirname,join } from 'node:path';
 import { ErrorMessage } from '../errorMessage.ts';
 import type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 export type { AtomicWriteOptions } from "./atomicFileWriter/atomicWriteOptions.ts";
 
 /** 原子文件写入器（无状态）。 */
@@ -301,7 +302,7 @@ export class AtomicFileWriter {
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
-    throw new Error(
+    throw new OmniError(ErrorCode.UNKNOWN, 
       `原子替换失败（${String(AtomicFileWriter.MAX_RENAME_ATTEMPTS)} 次重试后目标仍被占用或不可写）: ${String(to)}` +
         `；原因：${String(ErrorMessage.of(last))}`,
       { cause: last },
@@ -334,7 +335,7 @@ export class AtomicFileWriter {
         AtomicFileWriter.sleepSync(delay);
       }
     }
-    throw new Error(
+    throw new OmniError(ErrorCode.UNKNOWN, 
       `原子替换失败（${String(AtomicFileWriter.MAX_RENAME_ATTEMPTS)} 次重试后目标仍被占用或不可写）: ${String(to)}` +
         `；原因：${String(ErrorMessage.of(last))}`,
       { cause: last },

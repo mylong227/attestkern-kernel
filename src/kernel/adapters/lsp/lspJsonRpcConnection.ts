@@ -6,6 +6,7 @@ import { LspFramingError,type LspFramingErrorCode } from './lspFramingError.ts';
 import type { JsonRpcMessage } from "./lspJsonRpcConnection/jsonRpcMessage.ts";
 
 import type { LspJsonRpcConnectionOptions } from "./lspJsonRpcConnection/lspJsonRpcConnectionOptions.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 export type { LspJsonRpcConnectionOptions } from "./lspJsonRpcConnection/lspJsonRpcConnectionOptions.ts";
 
 /**
@@ -170,7 +171,7 @@ export class LspJsonRpcConnection {
   private send(msg: JsonRpcMessage): void {
     const stdin = this.proc?.stdin;
     if (stdin === null || stdin === undefined) {
-      throw new Error(`LSP 子进程 stdin 不可用`);
+      throw new OmniError(ErrorCode.UNKNOWN, `LSP 子进程 stdin 不可用`);
     }
     const payload = Buffer.from(JSON.stringify(msg), 'utf8');
     stdin.write(`Content-Length: ${payload.length}\r\n\r\n`);

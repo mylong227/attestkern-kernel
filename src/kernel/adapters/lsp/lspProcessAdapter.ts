@@ -18,6 +18,7 @@ import type { LspProcessAdapterOptions } from "./lspProcessAdapter/lspProcessAda
 import { LspResultNormalizer } from './lspResultNormalizer.ts';
 import { LspSymbolNormalizer } from './lspSymbolNormalizer.ts';
 import { LspUri } from './lspUri.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 export type { LspProcessAdapterOptions } from "./lspProcessAdapter/lspProcessAdapterOptions.ts";
 
 /**
@@ -269,7 +270,7 @@ export class LspProcessAdapter implements LspPort {
    */
   private requireConn(): LspJsonRpcConnection {
     if (this.conn === undefined) {
-      throw new Error(`LSP 连接尚未建立`);
+      throw new OmniError(ErrorCode.UNKNOWN, `LSP 连接尚未建立`);
     }
     return this.conn;
   }
@@ -286,7 +287,7 @@ export class LspProcessAdapter implements LspPort {
     }
     if (this.conn !== undefined) {
       if (this.conn.isDead) {
-        throw new Error(`LSP 会话已终止（进程异常退出），请重建适配器`);
+        throw new OmniError(ErrorCode.UNKNOWN, `LSP 会话已终止（进程异常退出），请重建适配器`);
       }
       return;
     }

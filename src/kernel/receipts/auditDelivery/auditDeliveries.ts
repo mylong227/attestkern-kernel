@@ -9,6 +9,7 @@ import type { AuditDeliveryPart } from "../auditDelivery/auditDeliveryPart.ts";
 import type { AuditDeliveryPayload } from "../auditDelivery/auditDeliveryPayload.ts";
 import { Jcs } from "../jcs.ts";
 import { AUTH_TAG_BYTES,IV_BYTES,KDF_MAXMEM,KDF_N,KDF_P,KDF_R,KEY_BYTES,PART_PAD,SALT_BYTES } from "./auditDeliveryValues.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 export class AuditDeliveries {
   /** 解压后正文上限（字节）：压缩炸弹防护（2026-11-10 安全审计）。 */
@@ -81,24 +82,24 @@ export class AuditDeliveries {
     options: AuditDeliveryDecodeOptions = {},
   ): AuditDeliveryPayload {
     if (!AuditDeliveries.isManifest(manifest)) {
-      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + `交付清单形状非法（kind/version/contentDigest/parts）`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'AUDIT_DELIVERY_MALFORMED: ' + `交付清单形状非法（kind/version/contentDigest/parts）`);
     }
     const byName = new Map(parts.map((part) => [part.name, part.bytes]));
     const chunks: Buffer[] = [];
     for (const expected of manifest.parts) {
       const actual = byName.get(expected.name);
       if (actual === undefined) {
-        throw new Error('AUDIT_DELIVERY_PART_MISSING: ' + `缺少分片 ${String(expected.name)}`);
+        throw new OmniError(ErrorCode.UNKNOWN, 'AUDIT_DELIVERY_PART_MISSING: ' + `缺少分片 ${String(expected.name)}`);
       }
       if (actual.length !== expected.bytes) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           'AUDIT_DELIVERY_PART_MISMATCH: ' + `分片 ${String(expected.name)} 字节数不符` +
             `（期望 ${String(expected.bytes)}，实际 ${String(actual.length)}）`,
         );
       }
       const digest = createHash('sha256').update(actual).digest('hex');
       if (digest !== expected.sha256) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           'AUDIT_DELIVERY_PART_MISMATCH: ' + `分片 ${String(expected.name)} sha256 不符（传输中被改或截断）`,
         );
       }
@@ -106,14 +107,14 @@ export class AuditDeliveries {
       byName.delete(expected.name);
     }
     if (byName.size > 0) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         'AUDIT_DELIVERY_PART_MISMATCH: ' + `manifest 之外多出分片 ${String([...byName.keys()].join(', '))}`,
       );
     }
     // TS 5.7 收窄：concat/decipher/gunzip 的产物泛型不同，统一放宽到 ArrayBufferLike 视图。
     let body: Buffer<ArrayBufferLike> = Buffer.concat(chunks);
     if (body.length !== manifest.payloadBytes) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         'AUDIT_DELIVERY_PART_MISMATCH: ' + `还原后总字节数不符` +
           `（期望 ${String(manifest.payloadBytes)}，实际 ${String(body.length)}）`,
       );
@@ -127,7 +128,7 @@ export class AuditDeliveries {
       try {
         body = gunzipSync(body, { maxOutputLength: AuditDeliveries.MAX_DECOMPRESSED_BYTES });
       } catch (error) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           'AUDIT_DELIVERY_MALFORMED: ' + `解压失败或超过解压上限（${String(ErrorMessage.of(error))}）`,
         );
       }
@@ -136,7 +137,7 @@ export class AuditDeliveries {
     try {
       parsed = JSON.parse(body.toString('utf8')) as unknown;
     } catch (error) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         'AUDIT_DELIVERY_MALFORMED: ' + `还原内容不是合法 JSON（${String(ErrorMessage.of(error))}）`,
       );
     }
@@ -145,13 +146,13 @@ export class AuditDeliveries {
       canonicalBytes = Buffer.from(Jcs.serialize(parsed), 'utf8');
     } catch (error) {
       // 深嵌套等 JCS 不可规范化的载荷：类型化失败（不可裸抛 JcsError 穿透类型面）。
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         'AUDIT_DELIVERY_MALFORMED: ' + `还原内容不可规范化为 JCS 字节（${String(ErrorMessage.of(error))}）`,
       );
     }
     const digest = createHash('sha256').update(canonicalBytes).digest('hex');
     if (digest !== manifest.contentDigest) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         'AUDIT_DELIVERY_DIGEST_MISMATCH: ' + `还原对象的内容摘要与清单不符——交付物在编码层之外被改写`,
       );
     }
@@ -199,10 +200,10 @@ export class AuditDeliveries {
   ): Buffer {
     const kdf = manifest.encoding.kdf;
     if (passphrase === undefined) {
-      throw new Error('AUDIT_DELIVERY_AUTH_FAILED: ' + `交付物已加密，需要提供口令（--passphrase）`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'AUDIT_DELIVERY_AUTH_FAILED: ' + `交付物已加密，需要提供口令（--passphrase）`);
     }
     if (kdf === undefined || manifest.encoding.cipher !== 'aes-256-gcm') {
-      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + `加密交付缺少 KDF 参数或密码套件声明`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'AUDIT_DELIVERY_MALFORMED: ' + `加密交付缺少 KDF 参数或密码套件声明`);
     }
     // 2026-11-07 审计 P2：KDF 参数来自外部 manifest，未校验会让 scrypt 收到字符串/巨大 N
     // （TypeError 或内存 DoS）或极短盐。全部按交互级合理区间 fail-closed 校验。
@@ -219,11 +220,11 @@ export class AuditDeliveries {
       kdf.p > 16 ||
       typeof kdf.salt !== 'string'
     ) {
-      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + `KDF 参数非法（N/r/p 越界或 salt 缺失）`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'AUDIT_DELIVERY_MALFORMED: ' + `KDF 参数非法（N/r/p 越界或 salt 缺失）`);
     }
     const salt = Buffer.from(kdf.salt, 'base64');
     if (salt.length < 8) {
-      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + `KDF salt 过短（至少 8 字节）`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'AUDIT_DELIVERY_MALFORMED: ' + `KDF salt 过短（至少 8 字节）`);
     }
     const iv = body.subarray(0, IV_BYTES);
     const tag = body.subarray(IV_BYTES, IV_BYTES + AUTH_TAG_BYTES);
@@ -232,7 +233,7 @@ export class AuditDeliveries {
     // （如 N=2^20, r=8 ⇒ 1 GiB > 64 MiB）⇒ 原生 RangeError 裸抛。先做资源预检，
     // scrypt 本体也收进 try，任何派生失败都归类型化 MALFORMED（未认证输入不例外）。
     if (128 * kdf.N * kdf.r > KDF_MAXMEM) {
-      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + `KDF 参数资源不可行（128·N·r 超过 maxmem 预算或派生失败）`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'AUDIT_DELIVERY_MALFORMED: ' + `KDF 参数资源不可行（128·N·r 超过 maxmem 预算或派生失败）`);
     }
     let key: Buffer;
     try {
@@ -243,14 +244,14 @@ export class AuditDeliveries {
         maxmem: KDF_MAXMEM,
       });
     } catch {
-      throw new Error('AUDIT_DELIVERY_MALFORMED: ' + `KDF 参数资源不可行（128·N·r 超过 maxmem 预算或派生失败）`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'AUDIT_DELIVERY_MALFORMED: ' + `KDF 参数资源不可行（128·N·r 超过 maxmem 预算或派生失败）`);
     }
     try {
       const decipher = createDecipheriv('aes-256-gcm', key, iv);
       decipher.setAuthTag(tag);
       return Buffer.concat([decipher.update(ciphertext), decipher.final()]);
     } catch {
-      throw new Error('AUDIT_DELIVERY_AUTH_FAILED: ' + `口令错误或密文被改（GCM 认证失败）`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'AUDIT_DELIVERY_AUTH_FAILED: ' + `口令错误或密文被改（GCM 认证失败）`);
     }
   }
 

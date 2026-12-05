@@ -13,12 +13,13 @@ import type { RetrievalContextPolicy } from '../../contracts/ports/context/retri
 import type { FileConfig } from './configFile.ts';
 import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
 import type { FactoryDefaults } from "./retrievalContextConfigValidator/factoryDefaults.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/retrieval-context.json', import.meta.url));
   if (!existsSync(file)) {
-    throw new Error(`defaults/kernel/retrieval-context.json 缺失（安全默认档不允许静默降级）`);
+    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/retrieval-context.json 缺失（安全默认档不允许静默降级）`);
   }
   const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
   if (
@@ -30,7 +31,7 @@ const FACTORY = (() => {
     !Number.isInteger(raw.maxTokens) ||
     raw.maxTokens < 1
   ) {
-    throw new Error(`defaults/kernel/retrieval-context.json 形状非法（需要 mode/maxSnippets/maxTokens）`);
+    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/retrieval-context.json 形状非法（需要 mode/maxSnippets/maxTokens）`);
   }
   return raw as FactoryDefaults;
 })();

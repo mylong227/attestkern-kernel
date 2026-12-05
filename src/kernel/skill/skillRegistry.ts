@@ -3,6 +3,7 @@ import { MoireComposer } from './moireComposer.ts';
 import type { MoireMeta,Skill,SkillEntry } from './skill.ts';
 import type { SkillSelectOptions } from "./skillRegistry/skillSelectOptions.ts";
 import { SkillRetriever,type SkillRetrieveHit } from './skillRetriever.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 export type { SkillSelectOptions } from "./skillRegistry/skillSelectOptions.ts";
 
 /**
@@ -70,7 +71,7 @@ export class SkillRegistry implements SkillPort {
    */
   public register(skill: Skill): void {
     if (this.skills.has(skill.name)) {
-      throw new Error(`技能重复注册: ${String(skill.name)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `技能重复注册: ${String(skill.name)}`);
     }
     this.skills.set(skill.name, skill);
   }
@@ -83,7 +84,7 @@ export class SkillRegistry implements SkillPort {
    */
   public registerLazy(meta: Skill, loader: () => SkillEntry | undefined): void {
     if (this.skills.has(meta.name)) {
-      throw new Error(`技能重复注册: ${String(meta.name)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `技能重复注册: ${String(meta.name)}`);
     }
     this.skills.set(meta.name, { ...meta, instructions: '' });
     this.lazy.set(meta.name, loader);

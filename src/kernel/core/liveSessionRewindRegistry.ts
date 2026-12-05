@@ -1,6 +1,7 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import type { LiveSessionRewindPort } from '../../contracts/ports/runtime/liveSessionRewindPort.ts';
 import { log } from '../util/logger.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * 在跑会话的事件流回卷登记表（进程级）。
@@ -99,7 +100,7 @@ export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
         size,
         error: ErrorMessage.of(error),
       });
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `会话在跑但内存回卷失败（拒绝把回滚报告为成功）：${String(ErrorMessage.of(error))}`,
       );
     }

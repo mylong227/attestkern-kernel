@@ -2,6 +2,7 @@ import { builtinDefaults } from './builtinDefaults.ts';
 import { Shape } from './shapeGuard.ts';
 import { TextCatalog } from './textCatalog.ts';
 import { BootstrapTexts } from './bootstrapTexts.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 工具定义文案目录（`defaults/tool-texts.json`：工具名 → 描述）。 */
 export class ToolTexts {
@@ -17,7 +18,7 @@ export class ToolTexts {
     }
     const raw = builtinDefaults.json('tool-texts');
     if (!Shape.recordOf(Shape.isString)(raw)) {
-      throw new Error(BootstrapTexts.get('toolTexts.shapeMismatch'));
+      throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolTexts.shapeMismatch'));
     }
     ToolTexts.data = raw;
     return raw;
@@ -32,7 +33,7 @@ export class ToolTexts {
   public static description(tool: string): string {
     const text = ToolTexts.load()[tool];
     if (text === undefined || text.trim() === '') {
-      throw new Error(BootstrapTexts.get('toolTexts.missingTool', { tool }));
+      throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolTexts.missingTool', { tool }));
     }
     return text;
   }
@@ -50,7 +51,7 @@ export class ToolTexts {
     const key = `${tool}.${path}`;
     const text = ToolTexts.params[key];
     if (text === undefined || text.trim() === '') {
-      throw new Error(BootstrapTexts.get('toolTexts.missingParam', { key }));
+      throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolTexts.missingParam', { key }));
     }
     return TextCatalog.replace(text, values);
   }
@@ -59,7 +60,7 @@ export class ToolTexts {
   private static loadParams(): Readonly<Record<string, string>> {
     const raw = builtinDefaults.json('tool-param-texts');
     if (!Shape.recordOf(Shape.isString)(raw)) {
-      throw new Error(BootstrapTexts.get('toolTexts.paramShapeMismatch'));
+      throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolTexts.paramShapeMismatch'));
     }
     return raw;
   }

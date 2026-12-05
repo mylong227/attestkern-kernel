@@ -39,6 +39,7 @@ type NormalizedHttpConfig,
 import { McpProtocol } from './mcpProtocol.ts';
 import { McpServer } from './mcpServer.ts';
 import { McpSseResponseTransport } from './mcpSseResponseTransport.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 export type { McpHttpServerOptions } from "./mcpHttpServer/mcpHttpServerOptions.ts";
 
 // 配置/监听地址契约在支撑层定义，这里再导出以维持「从 McpHttpServer 模块取类型」的 API 面。
@@ -118,7 +119,7 @@ export class McpHttpServer {
    */
   public async listen(): Promise<McpHttpListenAddress> {
     if (!ServerAuthGuard.isLoopback(this.config.host) && this.authorize === undefined) {
-      throw new Error('非回环 MCP 服务需要配置 authorize');
+      throw new OmniError(ErrorCode.UNKNOWN, '非回环 MCP 服务需要配置 authorize');
     }
     ServerAuthGuard.assertBindSafe(this.config.host, this.config.token || undefined);
     if (this.http.listening) {

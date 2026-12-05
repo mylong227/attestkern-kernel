@@ -23,6 +23,7 @@ import { AatHashing } from './aatHashing.ts';
 import { AatVerifier } from './aatVerifier.ts';
 
 import type { ProjectState } from "./aatExporter/projectState.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** AAT 导出/复核（纯静态、无 IO）。 */
 export class AatExporter {
@@ -545,6 +546,6 @@ export class AatExporter {
    * @returns 永不返回。
    */
   private static exhaustiveAudit(record: never): ProjectedAat {
-    throw new Error(`AAT_AUDIT_KIND_UNMAPPED: ${String((record as { kind?: unknown }).kind)}`);
+    throw new OmniError(ErrorCode.UNKNOWN, `AAT_AUDIT_KIND_UNMAPPED: ${String((record as { kind?: unknown }).kind)}`);
   }
 }

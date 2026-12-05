@@ -28,6 +28,7 @@ export type { SsrfDnsResolver } from "./ssrfGuard/ssrfDnsResolver.ts";
 export type { SsrfVerdict } from "./ssrfGuard/ssrfVerdict.ts";
 
 import type { SsrfDnsResolver } from "./ssrfGuard/ssrfDnsResolver.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * SSRF 防护引擎：云元数据/私有网段/非法字面量判定，fail-closed。
@@ -156,15 +157,15 @@ export class SsrfGuard {
     try {
       url = new URL(rawUrl);
     } catch {
-      throw new Error(`SSRF 拦截: 非法 URL（${String(rawUrl)}）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `SSRF 拦截: 非法 URL（${String(rawUrl)}）`);
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-      throw new Error(`SSRF 拦截: 非 HTTP(S) 协议（${String(url.protocol)}）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `SSRF 拦截: 非 HTTP(S) 协议（${String(url.protocol)}）`);
     }
 
     const verdict = this.inspectHost(url.hostname, options);
     if (verdict.blocked) {
-      throw new Error(`SSRF 拦截: ${String(verdict.reason)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `SSRF 拦截: ${String(verdict.reason)}`);
     }
 
     if (options.resolveDns === true && isIP(url.hostname) === 0) {
@@ -173,7 +174,7 @@ export class SsrfGuard {
         for (const entry of resolved) {
           const hostVerdict = this.inspectHost(entry.address, options);
           if (hostVerdict.blocked) {
-            throw new Error(
+            throw new OmniError(ErrorCode.UNKNOWN, 
               `SSRF 拦截: ${String(url.hostname)} 解析到 ${String(entry.address)}（${String(hostVerdict.reason)}）`,
             );
           }
@@ -183,7 +184,7 @@ export class SsrfGuard {
         if (error instanceof Error && error.message.startsWith(`SSRF 拦截`)) {
           throw error;
         }
-        throw new Error(`SSRF 拦截: DNS 解析失败（${String(url.hostname)}）`);
+        throw new OmniError(ErrorCode.UNKNOWN, `SSRF 拦截: DNS 解析失败（${String(url.hostname)}）`);
       }
     }
   }

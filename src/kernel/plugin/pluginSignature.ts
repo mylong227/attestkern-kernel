@@ -3,6 +3,7 @@ import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
 import type { PluginManifest } from './manifest.ts';
 import type { SignedPluginManifest } from "./pluginSignature/signedPluginManifest.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * 插件清单 Ed25519 验签（2026-10-21）。
@@ -46,7 +47,7 @@ export class PluginSignature {
   public static assert(manifest: PluginManifest): void {
     const result = PluginSignature.verify(manifest);
     if (!result.ok) {
-      throw new Error(`插件 "${String(manifest.name)}" 验签失败：${String(result.reason)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `插件 "${String(manifest.name)}" 验签失败：${String(result.reason)}`);
     }
   }
 

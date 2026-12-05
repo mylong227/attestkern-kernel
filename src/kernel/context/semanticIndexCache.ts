@@ -19,6 +19,7 @@ import { CachedEmbeddingPort } from './cachedEmbeddingPort.ts';
 import type { RecallKnobs } from './recallKnobs.ts';
 import { ArrayAt } from '../util/arrayAt.ts';
 import { log } from '../util/logger.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 全文文件文档最大字符数（约 8K token 内，留余量；ALiBi 可外推但质量在训练窗口内最佳）。 */
 const FULL_FILE_DOC_MAX_CHARS = 8000;
@@ -122,7 +123,7 @@ export class SemanticIndexCache {
     this.evictIfNeeded();
     const built = await promise;
     if (built === null) {
-      throw new Error('semantic index build failed');
+      throw new OmniError(ErrorCode.UNKNOWN, 'semantic index build failed');
     }
     return built;
   }

@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { KernelEnv } from '../config/kernelEnv.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * Windows DPAPI 加解密封装（2026-10-21）。
@@ -126,7 +127,7 @@ export class Dpapi {
    */
   private static run(script: string, input: string): string {
     if (!Dpapi.available()) {
-      throw new Error(`DPAPI 仅在 Windows 可用`);
+      throw new OmniError(ErrorCode.UNKNOWN, `DPAPI 仅在 Windows 可用`);
     }
     const source = KernelEnv.current();
     const env: NodeJS.ProcessEnv = {
@@ -145,10 +146,10 @@ export class Dpapi {
       },
     );
     if (result.error !== undefined) {
-      throw new Error(`DPAPI PowerShell 启动失败: ${String(result.error.message)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `DPAPI PowerShell 启动失败: ${String(result.error.message)}`);
     }
     if (result.status !== 0) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `DPAPI PowerShell 退出码 ${String(result.status)}${String(result.stderr ? `: ${result.stderr.trim()}` : '')}`,
       );
     }

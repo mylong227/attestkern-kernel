@@ -9,6 +9,7 @@ import { PathBoundary } from '../../util/pathBoundary.ts';
 import { PosixShell } from '../../util/posixShell.ts';
 import type { ContainerSandboxOptions } from "./containerSandbox/containerSandboxOptions.ts";
 import { HostCommandBuilder } from './hostCommandBuilder.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** 默认镜像（推荐 Node 工具链齐备的 alpine 变体；可用 `OMNI_CONTAINER_IMAGE` 覆盖）。 */
 const DEFAULT_IMAGE = 'node:22-alpine';
@@ -92,7 +93,7 @@ export class ContainerSandbox implements SandboxPort {
     this.network = options.network ?? DEFAULT_NETWORK;
     this.availableOverride = options.available;
     if (!Number.isInteger(this.pidsLimit) || this.pidsLimit <= 0) {
-      throw new Error(`container 沙箱 pidsLimit 必须为正整数（当前 ${String(this.pidsLimit)}）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `container 沙箱 pidsLimit 必须为正整数（当前 ${String(this.pidsLimit)}）`);
     }
   }
 
@@ -189,14 +190,14 @@ export class ContainerSandbox implements SandboxPort {
   }
 
   private static validateUser(user: string | undefined): void {
-    if (user !== undefined && !/^\d{1,10}(?::\d{1,10})?$/u.test(user)) throw new Error('Container user must be numeric UID[:GID]');
+    if (user !== undefined && !/^\d{1,10}(?::\d{1,10})?$/u.test(user)) throw new OmniError(ErrorCode.UNKNOWN, 'Container user must be numeric UID[:GID]');
   }
 
   private static mountArguments(files: ContainerSandboxOptions['readOnlyFiles']): string[] {
     const args: string[] = [];
     for (const [source, target] of files ?? []) {
       if (/[,\r\n]/u.test(source) || !/^\/[a-z0-9_.-]+$/iu.test(target) || target === '/workspace') {
-        throw new Error('容器只读文件挂载路径不合法');
+        throw new OmniError(ErrorCode.UNKNOWN, '容器只读文件挂载路径不合法');
       }
       args.push('--mount', `type=bind,source=${resolve(source)},target=${target},readonly`);
     }
@@ -235,7 +236,7 @@ export class ContainerSandbox implements SandboxPort {
     const root = resolve(workspaceRoot);
     const resolved = resolve(root, cwd);
     if (!ContainerSandbox.isInsideWorkspace(root, resolved)) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `容器沙箱拒绝 cwd：${String(cwd)} 不在 workspace（${String(root)}）内。` +
           `容器只挂载 workspace，越界目录在容器内不可用（fail-closed）`,
       );

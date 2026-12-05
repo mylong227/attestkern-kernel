@@ -40,6 +40,7 @@ export type { PublisherTrust } from "./assetPackCodec/publisherTrust.ts";
 import type { PublisherTrust } from "./assetPackCodec/publisherTrust.ts";
 
 import type { PackSigningIdentity } from "./assetPackCodec/packSigningIdentity.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 资产包编解码器（纯静态：无状态、确定性、不读 IO）。 */
 export class AssetPackCodec {
@@ -178,7 +179,7 @@ export class AssetPackCodec {
     const entry = entries.find((e: ZipEntry) => e.name === ASSET_PACK_ENTRY);
     if (entry === undefined) {
       const names = entries.map((e: ZipEntry) => e.name).join(', ');
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `不是资产包：缺少 ${String(ASSET_PACK_ENTRY)}（包内条目：${String(names === '' ? `（空）` : names)}）`,
       );
     }
@@ -186,7 +187,7 @@ export class AssetPackCodec {
     try {
       parsed = JSON.parse(entry.data.toString('utf8'));
     } catch (err) {
-      throw new Error(`资产包清单 JSON 非法：${String(ErrorMessage.of(err))}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `资产包清单 JSON 非法：${String(ErrorMessage.of(err))}`);
     }
     return AssetPackCodec.asManifest(parsed);
   }
@@ -199,17 +200,17 @@ export class AssetPackCodec {
    */
   private static asManifest(value: unknown): AssetPackManifest {
     if (typeof value !== 'object' || value === null) {
-      throw new Error(`资产包清单必须是对象`);
+      throw new OmniError(ErrorCode.UNKNOWN, `资产包清单必须是对象`);
     }
     const record = value as Partial<AssetPackManifest>;
     if (record.format !== FORMAT) {
-      throw new Error(`资产包 format 非法："${String(record.format)}"（应为 ${String(FORMAT)}）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `资产包 format 非法："${String(record.format)}"（应为 ${String(FORMAT)}）`);
     }
     if (record.version !== 1) {
-      throw new Error(`资产包 version 非法："${String(record.version)}"（当前只支持 1）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `资产包 version 非法："${String(record.version)}"（当前只支持 1）`);
     }
     if (typeof record.name !== 'string' || record.name.trim() === '') {
-      throw new Error(`资产包缺 name`);
+      throw new OmniError(ErrorCode.UNKNOWN, `资产包缺 name`);
     }
     if (
       typeof record.publisher !== 'object' ||
@@ -217,13 +218,13 @@ export class AssetPackCodec {
       typeof record.publisher.publicKeySsh !== 'string' ||
       typeof record.publisher.runtimeId !== 'string'
     ) {
-      throw new Error(`资产包缺 publisher（runtimeId + publicKeySsh）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `资产包缺 publisher（runtimeId + publicKeySsh）`);
     }
     if (typeof record.issuedAt !== 'string') {
-      throw new Error(`资产包缺 issuedAt`);
+      throw new OmniError(ErrorCode.UNKNOWN, `资产包缺 issuedAt`);
     }
     if (!Array.isArray(record.assets)) {
-      throw new Error(`资产包缺 assets 数组`);
+      throw new OmniError(ErrorCode.UNKNOWN, `资产包缺 assets 数组`);
     }
     return record as AssetPackManifest;
   }

@@ -24,6 +24,7 @@ import { ShellProcessRunner } from './shellProcessRunner.ts';
 export type { BackgroundJob } from "./backgroundJobRegistry/backgroundJob.ts";
 
 import type { MutableJob } from "./backgroundJobRegistry/mutableJob.ts";
+import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
 
 /**
  * 后台作业注册表（进程内）。
@@ -201,7 +202,7 @@ export class BackgroundJobRegistry {
         return;
       }
     }
-    throw new Error(
+    throw new OmniError(ErrorCode.UNKNOWN, 
       `后台作业数已达上限 ${String(BackgroundJobRegistry.MAX_JOBS)}，且无已结束作业可回收。` +
         `请先 kill 或等待现有作业结束。`,
     );

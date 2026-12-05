@@ -5,6 +5,7 @@ export type { CriterionResult } from "./selfChecklist/criterionResult.ts";
 
 import type { ChecklistVerdict } from "./selfChecklist/checklistVerdict.ts";
 import type { Criterion } from "./selfChecklist/criterion.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 「假完成」文本标记：产物中出现即与完成声明矛盾。 */
 const PLACEHOLDER_MARKS: readonly RegExp[] = [
@@ -83,7 +84,7 @@ export class SelfChecklist {
         .filter((r) => !r.passed)
         .map((r) => `${r.id}(${r.reason ?? `未通过`})`)
         .join('; ');
-      throw new Error(`自验证清单未通过（假完成拦截）：${String(detail)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `自验证清单未通过（假完成拦截）：${String(detail)}`);
     }
   }
 }

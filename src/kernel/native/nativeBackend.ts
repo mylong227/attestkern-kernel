@@ -21,6 +21,7 @@ import { ErrorMessage } from '../util/errorMessage.ts';
 import { log } from '../util/logger.ts';
 import type { NativeDecision } from './nativeKernel.ts';
 import { NativeKernel } from './nativeKernel.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 export type { NativeToolRunner } from '../../contracts/ports/native/nativeToolRunner.ts';
 
@@ -128,7 +129,7 @@ export class NativeBackend implements NativeToolRunner {
         return;
       }
       log.warn('native.root.sync_failed', { expected, error: message });
-      throw new Error(`原生内核工作区根对齐失败（回退 JS 执行）：${String(message)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `原生内核工作区根对齐失败（回退 JS 执行）：${String(message)}`);
     }
   }
 
@@ -164,7 +165,7 @@ export class NativeBackend implements NativeToolRunner {
     }
     const r = this.kernel.toolCall(nativeName, call.arguments, call.id);
     if (!r.ok && !r.rejected) {
-      throw new Error(`原生内核执行失败: ${String(r.output)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `原生内核执行失败: ${String(r.output)}`);
     }
     this.recordLedger(call, r.ok, owner);
     // R34：失败面分离——error = 失败文案（Rust 侧 error 字段，缺省回落 output 兼容旧 .node），

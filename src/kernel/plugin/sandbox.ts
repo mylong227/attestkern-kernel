@@ -1,6 +1,7 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { Script, createContext } from 'node:vm';
 import type { Plugin, PluginApplyContext } from './plugin.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * Sandbox 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
@@ -41,11 +42,11 @@ export class Sandbox {
     applyTimeoutMs: number = DEFAULT_APPLY_TIMEOUT_MS,
   ): Plugin {
     if (/\bimport\s/.test(code) || /\brequire\s*\(/.test(code) || /\bmodule\s*\./.test(code)) {
-      throw new Error(`沙箱插件禁止 import/require/module（必须自包含）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `沙箱插件禁止 import/require/module（必须自包含）`);
     }
     const transformed = code.replace(/export\s+default\s+/, 'return ');
     if (!transformed.includes('return ')) {
-      throw new Error(`沙箱插件须用 \`export default\` 导出插件对象`);
+      throw new OmniError(ErrorCode.UNKNOWN, `沙箱插件须用 \`export default\` 导出插件对象`);
     }
 
     const sandbox: Record<string, unknown> = {
@@ -61,7 +62,7 @@ export class Sandbox {
         { filename: '__sandbox_console__.js' },
       ).runInContext(context, { timeout: applyTimeoutMs });
     } catch (error) {
-      throw new Error(Sandbox.describeLoadFailure(error, applyTimeoutMs));
+      throw new OmniError(ErrorCode.UNKNOWN, Sandbox.describeLoadFailure(error, applyTimeoutMs));
     }
     let plugin: Plugin;
     try {
@@ -71,7 +72,7 @@ export class Sandbox {
         timeout: applyTimeoutMs,
       }) as Plugin;
     } catch (error) {
-      throw new Error(Sandbox.describeLoadFailure(error, applyTimeoutMs));
+      throw new OmniError(ErrorCode.UNKNOWN, Sandbox.describeLoadFailure(error, applyTimeoutMs));
     }
 
     if (
@@ -80,7 +81,7 @@ export class Sandbox {
       typeof plugin.apply !== 'function' ||
       typeof plugin.meta?.name !== 'string'
     ) {
-      throw new Error(`沙箱插件默认导出无效（需为 { meta, apply }）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `沙箱插件默认导出无效（需为 { meta, apply }）`);
     }
 
     // 包装 apply：同步段由 vm timeout 约束，异步悬挂由 Promise.race 兜住总时长。
@@ -96,7 +97,7 @@ export class Sandbox {
         try {
           pending = invokeApply.runInContext(context, { timeout: applyTimeoutMs });
         } catch (error) {
-          throw new Error(Sandbox.describeApplyFailure(error, applyTimeoutMs));
+          throw new OmniError(ErrorCode.UNKNOWN, Sandbox.describeApplyFailure(error, applyTimeoutMs));
         }
         // M90：race 落定即清定时器——旧实现成功路径的 loser timer 挂满 applyTimeoutMs
         // 才自然到点（对已 settle 的 promise reject 是 no-op，只是句柄驻留 + 拖住进程退出）。

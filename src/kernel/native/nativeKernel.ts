@@ -8,6 +8,7 @@ import type { NativeModule } from "./nativeKernel/nativeModule.ts";
 import { NativeKernelUnavailableError } from './nativeKernelUnavailableError.ts';
 
 import type { NativeDecision } from "./nativeKernel/nativeDecision.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 export type { NativeDecision } from "./nativeKernel/nativeDecision.ts";
 export { NativeKernelUnavailableError };
 
@@ -82,7 +83,7 @@ export class NativeKernel {
   public call(method: string, params?: Record<string, unknown>): Record<string, unknown> {
     const parsed = this.rawCall(method, params);
     if (parsed.ok !== true) {
-      throw new Error(String(parsed.error ?? `原生内核调用失败`));
+      throw new OmniError(ErrorCode.UNKNOWN, String(parsed.error ?? `原生内核调用失败`));
     }
     return parsed;
   }

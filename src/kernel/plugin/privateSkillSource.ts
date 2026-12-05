@@ -49,6 +49,7 @@ import type { SkillSourceObserver } from "./privateSkillSource/skillSourceObserv
 import type { SkillSourceEntry } from "./privateSkillSource/skillSourceEntry.ts";
 import type { SkillSourceSyncReport } from "./privateSkillSource/skillSourceSyncReport.ts";
 import type { PrivateSkillSourceOptions } from "./privateSkillSource/privateSkillSourceOptions.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 私有技能源：枚举 → 裁决 → （仅放行集）安装。 */
 export class PrivateSkillSource {
@@ -125,7 +126,7 @@ export class PrivateSkillSource {
     // 于是超限时 `list()` 返回空数组、`sync()` 报「0 安装 0 拒绝」，正好是它想防的假象。
     if (all.length > this.maxBundles) {
       this.observe('skill-source.refused', { code: 'count-limit', count: all.length });
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `源目录包数超限（${String(all.length)} > ${String(this.maxBundles)}）：上限见 maxBundles`,
       );
     }

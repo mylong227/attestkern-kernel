@@ -22,6 +22,7 @@ type TemporalConsolidationReport,
 type TemporalFactHit,
 } from './temporalFactGraph.ts';
 import { TimeDecay,type ScoredFact } from './timeDecay.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 export type { FileLongTermMemoryOptions } from "./fileLongTermMemory/fileLongTermMemoryOptions.ts";
 
 /**
@@ -155,7 +156,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     }
     this.dirty = true;
     if (migrated) {
-      if (failures > 0) throw new Error('旧记忆存在损坏记录，拒绝覆盖原文件');
+      if (failures > 0) throw new OmniError(ErrorCode.UNKNOWN, '旧记忆存在损坏记录，拒绝覆盖原文件');
       this.persistAll(true);
     }
     // 图不单独落盘：进程重启后从 JSONL 读回的事实**重放**而来，保证派生索引与事实同源。
@@ -171,7 +172,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     if (this.governance) {
       const admission = MemoryGovernance.admit(governed, this.facts);
       if (!admission.ok) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `MEMORY_REJECTED: ${String(admission.reason ?? 'unknown')}`,
         );
       }

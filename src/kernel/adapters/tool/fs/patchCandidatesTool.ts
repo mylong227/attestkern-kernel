@@ -19,6 +19,7 @@ import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator,type FileWriteLease } from './workspaceFileCoordinator.ts';
 import type { CandidateRun } from "./patchCandidatesTool/candidateRun.ts";
 import type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
+import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
 export type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
 
 /** 单次多候选验证的总测试预算（毫秒）：最多 3 候选，防止串联测试把回合拖死。 */
@@ -440,7 +441,7 @@ export class PatchCandidatesTool {
     for (const [target, content] of deps.candidate.originals) {
       const lease = deps.leases.get(resolve(deps.root, target));
       try {
-        if (lease === undefined) throw new Error(`目标未持锁: ${String(target)}`);
+        if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `目标未持锁: ${String(target)}`);
         const archive = await this.archiveIfTouched(deps.root, deps.candidate, { name: target, lease });
         if (archive !== undefined) archived.push(archive);
         if (content === undefined) await lease.remove(); else await lease.write(content);
@@ -515,15 +516,15 @@ export class PatchCandidatesTool {
         async (leases) => {
           for (const [target] of chosen.outputs) {
             const lease = leases.get(resolve(root, target));
-            if (lease === undefined) throw new Error(`目标未持锁: ${String(target)}`);
+            if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `目标未持锁: ${String(target)}`);
             if (!PatchCandidatesTool.isOriginal(chosen, target, await lease.read())) {
-              throw new Error(`目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
+              throw new OmniError(ErrorCode.UNKNOWN, `目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
             }
           }
           try {
             for (const [target, content] of chosen.outputs) {
               const lease = leases.get(resolve(root, target));
-              if (lease === undefined) throw new Error(`目标未持锁: ${String(target)}`);
+              if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `目标未持锁: ${String(target)}`);
               await lease.backup();
               await lease.write(content);
             }

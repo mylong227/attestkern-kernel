@@ -14,6 +14,7 @@
  */
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage } from 'node:http';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 回环地址集合（含 IPv6 简写与 localhost）。 */
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', '::1', 'localhost', '[::1]']);
@@ -134,7 +135,7 @@ export class ServerAuthGuard {
     if (ServerAuthGuard.isLoopback(host) || (token ?? '').trim() !== '') {
       return;
     }
-    throw new Error(
+    throw new OmniError(ErrorCode.UNKNOWN, 
       `拒绝以 ${String(host)} 启动：非回环绑定必须配令牌（否则等于把可执行任意工具的 RPC 暴露到网络）。` +
         `请设 ${String(ServerAuthGuard.TOKEN_ENV)}=<随机串> 后重试；仅本机使用请保持默认 ${String(ServerAuthGuard.DEFAULT_HOST)}。`,
     );

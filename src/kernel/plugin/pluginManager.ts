@@ -5,6 +5,7 @@ import type { PermissionGate } from './permissionGate.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
 import { log } from '../util/logger.ts';
 import { PluginServiceContainer } from './pluginServiceContainer.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * @beta
@@ -54,7 +55,7 @@ export class PluginManager {
    */
   public async register(plugin: Plugin): Promise<void> {
     if (this.plugins.has(plugin.meta.name)) {
-      throw new Error(`插件重复注册: ${String(plugin.meta.name)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `插件重复注册: ${String(plugin.meta.name)}`);
     }
     this.gate?.assertAllowed(plugin.meta.name, plugin.meta.permissions);
     this.plugins.set(plugin.meta.name, plugin);
@@ -220,17 +221,17 @@ export class PluginManager {
       // 白名单缺省拒绝）；方法名与宿主保留集/其他插件冲突即抛错（插件加载失败，宿主不受影响）。
       registerRpc: (method, handler) => {
         if (!(plugin.meta.permissions ?? []).includes('rpc.register')) {
-          throw new Error(
+          throw new OmniError(ErrorCode.UNKNOWN, 
             `插件 "${String(plugin.meta.name)}" 调用了 registerRpc("${String(method)}") 但未声明 'rpc.register' 权限`,
           );
         }
         const reserved = this.reservedRpcProvider?.();
         if (reserved?.has(method) === true) {
-          throw new Error(`插件 "${String(plugin.meta.name)}" 的 RPC 方法 "${String(method)}" 与宿主内置方法冲突`);
+          throw new OmniError(ErrorCode.UNKNOWN, `插件 "${String(plugin.meta.name)}" 的 RPC 方法 "${String(method)}" 与宿主内置方法冲突`);
         }
         const existing = this.pluginRpc.get(method);
         if (existing !== undefined) {
-          throw new Error(
+          throw new OmniError(ErrorCode.UNKNOWN, 
             `插件 "${String(plugin.meta.name)}" 的 RPC 方法 "${String(method)}" 已被插件 "${String(existing.plugin)}" 注册`,
           );
         }

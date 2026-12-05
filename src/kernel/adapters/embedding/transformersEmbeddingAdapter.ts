@@ -88,6 +88,7 @@ import type { TransformersModuleLoader } from "./transformersEmbeddingAdapter/tr
 import type { TransformersEmbeddingOptions } from "./transformersEmbeddingAdapter/transformersEmbeddingOptions.ts";
 import type { HFTensor } from "./transformersEmbeddingAdapter/hFTensor.ts";
 import type { DType } from "./transformersEmbeddingAdapter/dType.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** e5 前缀常量。 */
 const E5_QUERY_PREFIX = 'query: ';
@@ -143,7 +144,7 @@ export class TransformersEmbeddingAdapter implements EmbeddingPort {
       const preset = opts.preset ?? DEFAULT_EMBEDDING_PRESET;
       const found = MODEL_PRESETS[preset];
       if (found === undefined) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `未知嵌入预设 "${String(preset)}"；可选：${String(TransformersEmbeddingAdapter.listModelPresets().join(', '))}`,
         );
       }

@@ -23,6 +23,7 @@ import { CorePortsAssembler } from './corePortsAssembler.ts';
 import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { PluginStackAssembler } from './pluginStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 export class ToolStackAssembler {
 private static buildCapabilityStack(
@@ -75,7 +76,7 @@ private static assertDecisionEngineWired(partial: OmniHarnessConfig): void {
       partial.decisionEngine !== undefined &&
       partial.decisionEngine.mode !== 'off'
     ) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `decisionEngine.mode 非 off，但未注入 decisionEnginePort：内核不内置决策引擎实现，` +
           `请注入实现（例如应用仓库里的 LayaDecisionEngine），或把 mode 设为 off。`,
       );

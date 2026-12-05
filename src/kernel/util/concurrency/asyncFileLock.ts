@@ -11,6 +11,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { resolve } from 'node:path';
 import { FileLock,type FileLockOwner } from './fileLock.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** 异步文件锁（同一 target 的跨进程互斥）。 */
 export class AsyncFileLock {
@@ -27,7 +28,7 @@ export class AsyncFileLock {
       return operation(existing.guard);
     }
     const lock = new AsyncFileLock(key, { waitMs: 30_000 });
-    if (!(await lock.acquire())) throw new Error('存储操作等待独占锁超时');
+    if (!(await lock.acquire())) throw new OmniError(ErrorCode.UNKNOWN, '存储操作等待独占锁超时');
     const owner = { guard: (): void => lock.guard(), active: true };
     try {
       return await AsyncFileLock.owners.run(new Map([...(parent ?? []), [key, owner]]), () => operation(owner.guard));

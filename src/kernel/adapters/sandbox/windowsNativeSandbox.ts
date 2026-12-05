@@ -5,6 +5,7 @@ import type { SandboxAction,SandboxDecision,SandboxPort } from '../../../contrac
 import { OmniCliLocator } from '../../native/omniCliLocator.ts';
 import { RestrictedSandbox } from './restrictedSandbox.ts';
 import type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNativeSandboxDeps.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 export type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNativeSandboxDeps.ts";
 
 /**
@@ -59,7 +60,7 @@ export class WindowsNativeSandbox implements SandboxPort {
    */
   public wrapCommand(command: string, cwd: string): string {
     if (this.platform !== 'win32') {
-      throw new Error(`windows-native 仅支持 Windows；其它平台请用 bwrap/seatbelt/unshare`);
+      throw new OmniError(ErrorCode.UNKNOWN, `windows-native 仅支持 Windows；其它平台请用 bwrap/seatbelt/unshare`);
     }
     const binary = this.locateCli();
     const sandboxDir = join(this.workspaceRoot, '.omniharness', 'sandbox');

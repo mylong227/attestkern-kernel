@@ -10,6 +10,7 @@ import { EventMerkle } from "../eventMerkle.ts";
 import { ExecutionCertificates } from "../executionCertificate.ts";
 import { ReceiptChain,type ReceiptSigner } from "../receiptChain.ts";
 import { SelectiveReceiptProofs } from "../selectiveReceiptProofs.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** 选择性披露包领域类（纯静态：最小披露构建与离线复核的唯一实现）。 */
 export class DisclosurePacks {
@@ -72,19 +73,19 @@ export class DisclosurePacks {
       if (privateReceipts && certificate.receipt !== undefined) {
         const count = certificate.receipt.receiptCount;
         if (!Number.isSafeInteger(count) || count < 0 || count > (options.receipts?.length ?? 0)) {
-          throw new Error('披露证书的回执条数超出所提供的回执链，形成悬空承诺');
+          throw new OmniError(ErrorCode.UNKNOWN, '披露证书的回执条数超出所提供的回执链，形成悬空承诺');
         }
         const prefix = options.receipts!.slice(0, count);
         new ReceiptChain({ issuerId: certificate.receipt.issuerId, previous: prefix });
         const tailHash = prefix.length === 0 ? ReceiptChain.GENESIS : ReceiptChain.hashOf(prefix.at(-1)!.payload);
-        if (tailHash !== certificate.receipt.tailHash) throw new Error('披露证书与回执链尾不匹配');
+        if (tailHash !== certificate.receipt.tailHash) throw new OmniError(ErrorCode.UNKNOWN, '披露证书与回执链尾不匹配');
         certificate = { ...certificate, receipt: {
           ...certificate.receipt, merkleRoot: SelectiveReceiptProofs.root(prefix),
         } };
         receiptDisclosures = SelectiveReceiptProofs.build(prefix, certificate.sessionId);
       }
       if (new Set(run.events.map((event) => event.sessionId)).size > 1) {
-        throw new Error(`会话 ${String(certificate.sessionId)} 的事件流跨会话——披露包按单会话构建`);
+        throw new OmniError(ErrorCode.UNKNOWN, `会话 ${String(certificate.sessionId)} 的事件流跨会话——披露包按单会话构建`);
       }
       const seen = new Set<number>();
       for (const index of run.indices) {
@@ -94,7 +95,7 @@ export class DisclosurePacks {
           );
         }
         if (seen.has(index)) {
-          throw new Error(`披露下标重复：${String(index)}（会话 ${String(certificate.sessionId)}）`);
+          throw new OmniError(ErrorCode.UNKNOWN, `披露下标重复：${String(index)}（会话 ${String(certificate.sessionId)}）`);
         }
         seen.add(index);
       }
@@ -118,7 +119,7 @@ export class DisclosurePacks {
     let receipts: readonly ActionReceipt[] | undefined;
     if (maxBound > 0 && !privateReceipts) {
       if (options.receipts === undefined || options.receipts.length < maxBound) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `证书绑定到全局链第 ${String(maxBound)} 条，但提供的回执链只有 ` +
             `${String(options.receipts?.length ?? 0)} 条——绑定成了不可核对的悬空承诺`,
         );
@@ -126,7 +127,7 @@ export class DisclosurePacks {
       receipts = options.receipts.slice(0, maxBound);
       const disclosedIds = new Set(sessions.map((session) => session.sessionId));
       if (receipts.some((entry) => !disclosedIds.has(entry.payload.sessionId))) {
-        throw new Error('披露包回执包含未选择的会话');
+        throw new OmniError(ErrorCode.UNKNOWN, '披露包回执包含未选择的会话');
       }
     }
     return {

@@ -6,6 +6,7 @@ import type { VaultPort } from '../../../contracts/ports/memory/vault.ts';
 import { AesGcmSealer } from '../../util/aesGcmSealer.ts';
 import { log } from '../../util/logger.ts';
 import { KernelEnv } from '../../config/kernelEnv.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /**
  * 加密凭据适配器：AES-256-GCM 加密后写入底层 KV，主密钥按级联解析：
@@ -129,7 +130,7 @@ export class CryptoVault implements VaultPort {
   private keyCandidates(): Buffer[] {
     const primary = this.key;
     if (primary === undefined) {
-      throw new Error(`主密钥尚未解析`);
+      throw new OmniError(ErrorCode.UNKNOWN, `主密钥尚未解析`);
     }
     return this.legacyKey === undefined ? [primary] : [primary, this.legacyKey];
   }

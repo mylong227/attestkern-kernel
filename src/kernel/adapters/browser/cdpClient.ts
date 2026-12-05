@@ -24,6 +24,7 @@ export type { CdpClientOptions } from "./cdpClient/cdpClientOptions.ts";
 export type { WebSocketLike } from "./cdpClient/webSocketLike.ts";
 
 import type { WebSocketLike } from "./cdpClient/webSocketLike.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /**
  * CDP 客户端：面向单一 WebSocket 端点的命令 / 事件复用通道。
@@ -74,7 +75,7 @@ export class CdpClient {
     const globalWs = (globalThis as unknown as { WebSocket?: new (url: string) => WebSocketLike })
       .WebSocket;
     if (globalWs === undefined) {
-      throw new Error(`当前 Node 运行时不提供全局 WebSocket（需 Node >= 22）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `当前 Node 运行时不提供全局 WebSocket（需 Node >= 22）`);
     }
     this.webSocketFactory = (url: string): WebSocketLike => new globalWs(url);
   }
@@ -142,11 +143,11 @@ export class CdpClient {
     sessionId?: string,
   ): Promise<unknown> {
     if (this.closed) {
-      throw new Error(`CDP 客户端已关闭`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CDP 客户端已关闭`);
     }
     const socket = this.socket;
     if (socket === undefined) {
-      throw new Error(`CDP 客户端尚未连接`);
+      throw new OmniError(ErrorCode.UNKNOWN, `CDP 客户端尚未连接`);
     }
     const id = this.nextId;
     this.nextId += 1;
@@ -226,7 +227,7 @@ export class CdpClient {
     try {
       const response = await fetch(probeUrl, { signal: controller.signal });
       if (!response.ok) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `CDP ${String(endpointDefaults.urlOf('cdpVersionPath'))} 返回 ${String(response.status)}`,
         );
       }
@@ -260,7 +261,7 @@ export class CdpClient {
       total += step.value.byteLength;
       if (total > maxBytes) {
         await reader.cancel();
-        throw new Error(`CDP 版本探测响应过大`);
+        throw new OmniError(ErrorCode.UNKNOWN, `CDP 版本探测响应过大`);
       }
       chunks.push(step.value);
     }

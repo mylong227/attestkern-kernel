@@ -29,7 +29,7 @@ export class ProjectInstructions {
     return async (path: string): Promise<string> => {
       const info = await stat(path);
       if (info.size > maxBytes) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `常驻指令文件超过读取上限：${String(path)}（${String(info.size)} > ${String(maxBytes)} 字节）`,
         );
       }
@@ -491,3 +491,4 @@ export const DEFAULT_INSTRUCTIONS_TTL_MS = 30_000;
 export const MAX_INSTRUCTIONS_CACHE_KEYS = 16;
 
 import type { MergeOutcome } from "./projectInstructions/mergeOutcome.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';

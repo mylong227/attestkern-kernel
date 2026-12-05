@@ -51,6 +51,7 @@ export type { Rfc3161ChainVerdict } from "./rfc3161CertificateChain/rfc3161Chain
 import type { Rfc3161ChainVerdict } from "./rfc3161CertificateChain/rfc3161ChainVerdict.ts";
 import type { ParsedCertificate } from "./rfc3161CertificateChain/parsedCertificate.ts";
 import type { CertificateExtensions } from "./rfc3161CertificateChain/certificateExtensions.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** TSA 证书链校验器（纯静态，无状态）。 */
 export class Rfc3161CertificateChain {
@@ -198,7 +199,7 @@ export class Rfc3161CertificateChain {
    * @returns 解析结果。
    */
   private static parsePem(pem: string, label: string): ParsedCertificate {
-    if (pem.trim() === '') throw new Error(`${String(label)} PEM 为空`);
+    if (pem.trim() === '') throw new OmniError(ErrorCode.UNKNOWN, `${String(label)} PEM 为空`);
     const certificate = new X509Certificate(pem);
     const der = certificate.raw;
     return {

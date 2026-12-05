@@ -17,6 +17,7 @@ import type {
   GeminiInlineData,
   GeminiUsageMetadata,
 } from './geminiTypes.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** 推理档位 → Gemini `thinkingConfig.thinkingBudget`（与 Anthropic 同组单调递增预算）。 */
 const THINKING_BUDGETS: Readonly<Record<string, number>> = {
@@ -66,7 +67,7 @@ export class GeminiWire {
     }
     const budget = THINKING_BUDGETS[effort];
     if (budget === undefined) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `Gemini 无法把 reasoningEffort=${String(JSON.stringify(effort))} 映射成 thinkingBudget；` +
           `可接受取值：${String(Object.keys(THINKING_BUDGETS).join(' | '))}` +
           `（必须换算成具体 token 预算，猜一个数字等于静默降级）`,

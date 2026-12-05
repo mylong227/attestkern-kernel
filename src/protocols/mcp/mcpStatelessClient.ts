@@ -22,6 +22,7 @@ McpStatelessSubscriptions,
 type McpSubscription,
 type McpSubscriptionHandlers,
 } from './mcpStatelessSubscriptions.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 export type { McpStatelessClientOptions } from "./mcpStatelessClient/mcpStatelessClientOptions.ts";
 export type { McpSubscription,McpSubscriptionHandlers } from './mcpStatelessSubscriptions.ts';
@@ -149,7 +150,7 @@ export class McpStatelessClient implements McpClientPort {
     for (let round = 0; round < 3 && result.resultType === 'input_required'; round += 1) {
       const requests = McpMrtrAnswers.requestsOf(result.inputRequests);
       if (requests.length === 0 && result.requestState === undefined) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           'MCP_INPUT_REQUIRED: ' + `resultType=input_required 但没有 inputRequests/requestState`,
         );
       }
@@ -171,7 +172,7 @@ export class McpStatelessClient implements McpClientPort {
       };
     }
     if (result.resultType === 'input_required') {
-      throw new Error('MCP_INPUT_REQUIRED: ' + `MRTR 重试 3 轮后 server 仍要求输入`);
+      throw new OmniError(ErrorCode.UNKNOWN, 'MCP_INPUT_REQUIRED: ' + `MRTR 重试 3 轮后 server 仍要求输入`);
     }
     if (result.resultType === 'task') {
       return {
@@ -285,7 +286,7 @@ export class McpStatelessClient implements McpClientPort {
     filter: McpSubscriptionFilter,
     handlers: McpSubscriptionHandlers = {},
   ): Promise<McpSubscription> {
-    if (this.closed) throw new Error(`MCP v2 客户端已关闭`);
+    if (this.closed) throw new OmniError(ErrorCode.UNKNOWN, `MCP v2 客户端已关闭`);
     const id = this.nextId;
     this.nextId += 1;
     return this.subscriptions.open(id, filter, handlers);
@@ -378,7 +379,7 @@ export class McpStatelessClient implements McpClientPort {
     params: Record<string, unknown>,
     extraMeta?: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
-    if (this.closed) throw new Error(`MCP v2 客户端已关闭`);
+    if (this.closed) throw new OmniError(ErrorCode.UNKNOWN, `MCP v2 客户端已关闭`);
     const requestId = this.nextId;
     this.nextId += 1;
     const response = await new Promise<RpcResponse>((resolve, reject) => {
@@ -398,7 +399,7 @@ export class McpStatelessClient implements McpClientPort {
       } satisfies RpcMessage);
     });
     if (response.error !== undefined) {
-      throw new Error(`MCP v2 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `MCP v2 错误 ${String(response.error.code)}: ${String(response.error.message)}`);
     }
     return response.result;
   }

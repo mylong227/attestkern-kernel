@@ -20,6 +20,7 @@ import type { McpSubscriptionEvent } from "./mcpSubscriptionHub/mcpSubscriptionE
 export type { McpSubscriptionEvent } from "./mcpSubscriptionHub/mcpSubscriptionEvent.ts";
 
 import type { ActiveSubscription } from "./mcpSubscriptionHub/activeSubscription.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * 订阅中枢。
@@ -59,7 +60,7 @@ export class McpSubscriptionHub {
     channel: SubscriptionChannel,
   ): void {
     if (this.active.size >= this.max) {
-      throw new Error(`MCP 并发订阅数超过上限 ${String(this.max)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `MCP 并发订阅数超过上限 ${String(this.max)}`);
     }
     const filter = McpSubscriptionHub.normalizeFilter(requested);
     this.active.set(McpSubscriptionHub.keyOf(id), { id, filter, channel });

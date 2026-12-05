@@ -51,6 +51,7 @@ export type { LedgerObserver } from "./hashChainPromotionLedger/ledgerObserver.t
 import type { HashChainPromotionLedgerOptions } from "./hashChainPromotionLedger/hashChainPromotionLedgerOptions.ts";
 
 import type { EntryDraft } from "./hashChainPromotionLedger/entryDraft.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 哈希链晋升台账：JSONL 追加 + 快照/晋升/回滚三型条目 + 篡改检出。 */
 export class HashChainPromotionLedger implements PromotionLedgerPort {
@@ -150,7 +151,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         ? HashChainPromotionLedger.snapshotAt(this.entries, seq)
         : this.snapshotAtFile(seq);
     if (snapshot === undefined) {
-      throw new Error(`rollback 定位不到快照（seq=${String(seq)}，链中无 ≤seq 的 snapshot 条目）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `rollback 定位不到快照（seq=${String(seq)}，链中无 ≤seq 的 snapshot 条目）`);
     }
     const skills = structuredClone(snapshot.skills ?? []);
     this.emit({ ts: this.now(), action: 'rollback', rollbackTo: snapshot.seq, skills });
@@ -389,7 +390,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    */
   private emit(draft: EntryDraft): number {
     if (this.broken !== undefined) {
-      throw new Error(`台账链已断裂（seq=${String(this.broken.brokenAt)}），fail-closed 拒绝写入`);
+      throw new OmniError(ErrorCode.UNKNOWN, `台账链已断裂（seq=${String(this.broken.brokenAt)}），fail-closed 拒绝写入`);
     }
     // 持久化路径全程持锁（跨进程）：锁内先检测文件增长（另一进程 append 过）并重放，
     // 再算 seq/prev —— 否则两进程的内存链互相不知情，交错追加在下次 verify 互相判死。
@@ -428,7 +429,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
    */
   private emitUnlocked(draft: EntryDraft): number {
     if (this.broken !== undefined) {
-      throw new Error(`台账链已断裂（seq=${String(this.broken.brokenAt)}），fail-closed 拒绝写入`);
+      throw new OmniError(ErrorCode.UNKNOWN, `台账链已断裂（seq=${String(this.broken.brokenAt)}），fail-closed 拒绝写入`);
     }
     const seq = this.count + 1;
     const prev = this.lastHashValue;
@@ -491,7 +492,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
       this.appender.appendSync(JSON.stringify(entry));
     } catch (err) {
       // 未推进内存态（emit 在 flush 成功后才 push/count），无需回滚。
-      throw new Error(`台账落盘失败：${String(err)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `台账落盘失败：${String(err)}`);
     }
   }
 

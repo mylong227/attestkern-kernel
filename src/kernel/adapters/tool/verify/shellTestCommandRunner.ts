@@ -12,6 +12,7 @@ import type { TestRunOutcome } from '../../../../contracts/ports/runtime/testRun
 import type { ToolGatePort } from '../../../../contracts/ports/runtime/toolGatePort.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { Id } from '../../../util/id.ts';
+import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
 
 /** 合并 stdout 与 stderr 的文本视图（截断标记由 runner 的 overflowed 语义承担）。 */
 export class ShellTestCommandRunner implements TestCommandRunner {
@@ -65,7 +66,7 @@ export class ShellTestCommandRunner implements TestCommandRunner {
   ): Promise<string> {
     signal?.throwIfAborted();
     if (this.sandbox.wrapCommand === undefined) {
-      throw new Error('自动验证需要能实际隔离命令的沙箱');
+      throw new OmniError(ErrorCode.UNKNOWN, '自动验证需要能实际隔离命令的沙箱');
     }
     const denied = await this.gate.gate({
       id: Id.id('verify'),
@@ -73,11 +74,11 @@ export class ShellTestCommandRunner implements TestCommandRunner {
       arguments: { command },
     }, sessionId);
     if (denied !== undefined) {
-      throw new Error(denied.error ?? '验证命令未获批准');
+      throw new OmniError(ErrorCode.UNKNOWN, denied.error ?? '验证命令未获批准');
     }
     const decision = await this.sandbox.check({ kind: 'command', target: command });
     if (!decision.allowed) {
-      throw new Error(decision.reason ?? '沙箱拒绝验证命令');
+      throw new OmniError(ErrorCode.UNKNOWN, decision.reason ?? '沙箱拒绝验证命令');
     }
     return this.sandbox.wrapCommand(command, cwd);
   }

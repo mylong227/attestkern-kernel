@@ -13,6 +13,7 @@ import { SessionFileCodec } from '../../util/sessionFileCodec.ts';
 import { SessionSummaryBuilder } from '../../util/sessionSummaryBuilder.ts';
 import { SessionSummarySidecar } from '../../util/sessionSummarySidecar.ts';
 import { SessionAttachmentSpiller } from './sessionAttachmentSpiller.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** JSONL 文件存储适配器：每个会话一个 .jsonl 文件（可观测、可回放）。 */
 export class JsonlStorage implements StoragePort {
@@ -108,7 +109,7 @@ export class JsonlStorage implements StoragePort {
       content = await readFile(file, 'utf8');
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw new Error('会话存档不可读取', { cause: err });
+        throw new OmniError(ErrorCode.UNKNOWN, '会话存档不可读取', { cause: err });
       }
       return [];
     }
@@ -122,7 +123,7 @@ export class JsonlStorage implements StoragePort {
     fromCount: number,
   ): Promise<void> {
     if (!Number.isSafeInteger(fromCount) || fromCount < 0 || events.length < fromCount) {
-      throw new Error('JSONL 追加的前缀条数无效');
+      throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 追加的前缀条数无效');
     }
     const tail = events.slice(fromCount);
     const text = tail.length === 0 ? '' : await this.serialize(sessionId, tail);
@@ -136,7 +137,7 @@ export class JsonlStorage implements StoragePort {
           guard();
           const result = await handle.write(text, null, 'utf8');
           if (result.bytesWritten !== Buffer.byteLength(text, 'utf8')) {
-            throw new Error('JSONL 事件未完整写入');
+            throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 事件未完整写入');
           }
           await handle.datasync();
         }
@@ -177,7 +178,7 @@ export class JsonlStorage implements StoragePort {
         if (existing.length === count && existing.at(-1)?.id === tailId) return;
       }
     }
-    throw new Error('JSONL 追加前缀与已保存会话不符');
+    throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 追加前缀与已保存会话不符');
   }
 
   private remember(sessionId: string, info: Stats, events: readonly SessionEvent[]): void {
@@ -239,10 +240,10 @@ export class JsonlStorage implements StoragePort {
       }
       try {
         const event: unknown = JSON.parse(line);
-        if (!SessionEventValidator.isEvent(event)) throw new Error('无效的会话事件');
+        if (!SessionEventValidator.isEvent(event)) throw new OmniError(ErrorCode.UNKNOWN, '无效的会话事件');
         events.push(event);
       } catch (err) {
-        if (strict) throw new Error('JSONL 前缀包含损坏事件', { cause: err });
+        if (strict) throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 前缀包含损坏事件', { cause: err });
         bad += 1;
         log.warn('storage.jsonl.bad_line', {
           sessionId,

@@ -7,6 +7,7 @@ AgUiEvent,
 AgUiHttpServerOptions,
 AgUiRunInput,
 } from './aguiProtocol.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 默认请求体上限（1 MiB）。 */
 const DEFAULT_MAX_BODY_BYTES = 1_048_576;
@@ -82,7 +83,7 @@ export class AgUiHttpServer {
    */
   public async listen(port: number): Promise<number> {
     if (!ServerAuthGuard.isLoopback(this.host) && this.authorize === undefined) {
-      throw new Error('非回环 AG-UI 服务需要配置 authorize');
+      throw new OmniError(ErrorCode.UNKNOWN, '非回环 AG-UI 服务需要配置 authorize');
     }
     ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
     // 端口 0：先取 Fetch 可连接的临时端口（避免落到 6000 等坏端口）。
@@ -166,7 +167,7 @@ export class AgUiHttpServer {
     try {
       const parsed: unknown = JSON.parse(body);
       if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        throw new Error(`body 必须是 JSON 对象`);
+        throw new OmniError(ErrorCode.UNKNOWN, `body 必须是 JSON 对象`);
       }
       input = parsed as AgUiRunInput;
     } catch (error) {

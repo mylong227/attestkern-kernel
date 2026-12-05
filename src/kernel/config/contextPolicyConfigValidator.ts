@@ -13,12 +13,13 @@ import type { FileConfig } from './configFile.ts';
 import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
 import type { FactoryDefaults } from "./contextPolicyConfigValidator/factoryDefaults.ts";
 import type { ResolvedContextPolicy } from "./contextPolicyConfigValidator/resolvedContextPolicy.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/context-policy.json', import.meta.url));
   if (!existsSync(file)) {
-    throw new Error(`defaults/kernel/context-policy.json 缺失（安全默认档不允许静默降级）`);
+    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/context-policy.json 缺失（安全默认档不允许静默降级）`);
   }
   const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
   const ladder = raw.degradeLadder;
@@ -27,7 +28,7 @@ const FACTORY = (() => {
     typeof ladder.shapersAggressive !== 'boolean' ||
     typeof ladder.compactionForce !== 'boolean'
   ) {
-    throw new Error(`defaults/kernel/context-policy.json 形状非法（需要 degradeLadder.shapersAggressive / compactionForce 布尔值）`);
+    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/context-policy.json 形状非法（需要 degradeLadder.shapersAggressive / compactionForce 布尔值）`);
   }
   return raw as FactoryDefaults;
 })();

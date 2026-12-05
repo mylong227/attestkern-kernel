@@ -31,6 +31,7 @@ export type { WalkOutcome } from "./corpusWalker/walkOutcome.ts";
 import type { WalkOutcome } from "./corpusWalker/walkOutcome.ts";
 import type { WalkState } from "./corpusWalker/walkState.ts";
 import { CorpusWalkGate } from "./corpusWalker/corpusWalkGate.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 语料目录遍历器（同步 + 可让出两条路径，共用同一份闸门口径）。 */
 export class CorpusWalker {
@@ -130,12 +131,12 @@ export class CorpusWalker {
     try {
       rootStat = statSync(root);
     } catch (error) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `语料根不可读：${String(root)}（${String(ErrorMessage.of(error))}）`,
       );
     }
     if (!rootStat.isDirectory()) {
-      throw new Error(`语料根不是目录：${String(root)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `语料根不是目录：${String(root)}`);
     }
   }
 

@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { Shape } from '../../util/shapeGuard.ts';
 import type { FlagSetRule } from "./dangerousCommands/flagSetRule.ts";
 import type { DangerousRules } from "./dangerousCommands/dangerousRules.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /**
  * 旗标别名形状：长旗标 `--recursive`（精确匹配）或短旗标 `-r`（按字母包含匹配，
@@ -218,7 +219,7 @@ export class DangerousCommands {
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      throw new Error(`危险命令表不是合法 JSON：${String(jsonPath)}（${String(error)}）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `危险命令表不是合法 JSON：${String(jsonPath)}（${String(error)}）`);
     }
     return DangerousCommands.parseRules(parsed, jsonPath);
   }
@@ -232,7 +233,7 @@ export class DangerousCommands {
    */
   private static parseRules(parsed: unknown, jsonPath: string): DangerousRules {
     if (!RULES_SHAPE(parsed)) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `危险命令表结构非法：${String(jsonPath)}（需 patterns: string[] 与 flagSets: { command, label, all: string[][] }[]）`,
       );
     }
@@ -240,7 +241,7 @@ export class DangerousCommands {
       (rule) => rule.all.length === 0 || rule.all.some((group) => group.length === 0),
     );
     if (hasEmptyGroup) {
-      throw new Error(`危险命令表的 flagSets 存在空旗标组（fail-closed，拒绝加载）：${String(jsonPath)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `危险命令表的 flagSets 存在空旗标组（fail-closed，拒绝加载）：${String(jsonPath)}`);
     }
     return parsed;
   }

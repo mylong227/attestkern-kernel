@@ -11,6 +11,7 @@ import type { ReceiptsBundle } from "../omniKernelReceipts/receiptsBundle.ts";
 import { OmniKernelSupport } from "../omniKernelSupport.ts";
 import type { OmniKernelReceiptBundle,OmniKernelReceiptOptions,OmniKernelReceiptsHandle } from "../omniKernelTypes.ts";
 import { ReceiptStore } from "../receiptPersistence.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /**
  * 回执装配器：把 `receipts` 选项变成「链 + 观察者 + 句柄 + 证书目录」。
@@ -45,7 +46,7 @@ export class ReceiptAssembler {
     workspaceRoot: string,
   ): Promise<ReceiptsBundle> {
     if (options.sign === false && options.signer !== undefined) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `OmniKernel: receipts.sign=false 与 receipts.signer 互斥——要么不签名（signature:null），` +
           `要么注入签名器；两条同时给会让「回执到底签没签」取决于实现顺序，不做静默取舍。`,
       );
@@ -53,7 +54,7 @@ export class ReceiptAssembler {
     const issuerId = options.issuerId ?? 'omnikernel';
     const sign = options.sign !== false;
     if (!sign && options.certificates !== undefined && options.certificates !== false) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `OmniKernel: receipts.certificates 与 receipts.sign=false 互斥——` +
           `未签名证书无法证明来源，不产出「看起来像证明」的文件。`,
       );
@@ -69,7 +70,7 @@ export class ReceiptAssembler {
         : ReceiptStore.inspect(paths.receiptsPath);
     const hasSignedHistory = history.hasSigned;
     if (!sign && hasSignedHistory) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `回执存档含签名回执（${String(paths?.receiptsPath ?? `(内存)`)}），但本次 receipts.sign=false：` +
           `拒绝在已签名链上追加未签名回执（审计语义会静默降级）。`,
       );
@@ -93,7 +94,7 @@ export class ReceiptAssembler {
     if (history.count > 0 && Object.keys(trustStore).length > 0 && paths !== undefined) {
       const verdict = AuditPacks.verifyFile(paths.receiptsPath, issuerId, trustStore);
       if (!verdict.ok) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `回执存档复核失败（${String(paths.receiptsPath)}）：` +
             verdict.problems.map((problem) => `${problem.code}@${String(problem.seq)}`).join(' / '),
         );
@@ -222,7 +223,7 @@ export class ReceiptAssembler {
         return JoseReceiptSigner.create({ kid, privateKey: existing });
       }
       if (hasSignedHistory) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `回执存档含签名回执，但签名密钥缺失: ${String(paths.keyPath)}——` +
             `拒绝新建密钥冒充原签发身份（请恢复密钥，或显式注入原 signer）`,
         );

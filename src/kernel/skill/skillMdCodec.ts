@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module';
 import type { SkillEntry } from './skill.ts';
 import type { YamlParse } from "./skillMdCodec/yamlParse.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * `SKILL.md` 编解码（INT-04，2026-10-20）。
@@ -26,11 +27,11 @@ export class SkillMdCodec {
     const viaMatter = SkillMdCodec.fromMatter(normalized, fallbackName, trust);
     if (viaMatter !== undefined) return viaMatter;
     if (!normalized.startsWith('---')) {
-      throw new Error(`SKILL.md 缺少 frontmatter（首行必须是 ---）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `SKILL.md 缺少 frontmatter（首行必须是 ---）`);
     }
     const end = normalized.indexOf('\n---', 3);
     if (end < 0) {
-      throw new Error(`SKILL.md frontmatter 未闭合（缺少结束的 ---）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `SKILL.md frontmatter 未闭合（缺少结束的 ---）`);
     }
     const header = normalized.slice(3, end).trim();
     const body = normalized
@@ -43,14 +44,14 @@ export class SkillMdCodec {
       if (trimmed === '' || trimmed.startsWith('#')) continue;
       const at = trimmed.indexOf(':');
       if (at <= 0) {
-        throw new Error(`SKILL.md frontmatter 无法解析：${String(trimmed)}`);
+        throw new OmniError(ErrorCode.UNKNOWN, `SKILL.md frontmatter 无法解析：${String(trimmed)}`);
       }
       fields.set(trimmed.slice(0, at).trim(), trimmed.slice(at + 1).trim());
     }
     const name = (fields.get('name') ?? fallbackName ?? '').trim();
     const description = (fields.get('description') ?? '').trim();
     if (name === '' || description === '' || body === '') {
-      throw new Error(`SKILL.md 需要非空 name/description 与正文 instructions`);
+      throw new OmniError(ErrorCode.UNKNOWN, `SKILL.md 需要非空 name/description 与正文 instructions`);
     }
     const tags = SkillMdCodec.tagsOf(fields.get('tags'));
     const resources = SkillMdCodec.tagsOf(fields.get('resources'));

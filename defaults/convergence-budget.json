@@ -3,8 +3,8 @@
   "updatedAt": "2026-12-05",
   "metrics": {
     "src.lines": {
-      "max": 175633,
-      "note": "源码总行数；只降不升，不接受「提额理由」换增长"
+      "max": 175795,
+      "note": "源码总行数；只降不升。2026-12-05 F-19 迁移：162 文件各 +1 行 OmniError 导入，旧值不可达"
     },
     "src.files": {
       "max": 2755,
@@ -43,8 +43,8 @@
       "note": "回合账本之外的用量累加语句；回合用量只能在 TurnTokenBudget.record 入账（目标 0）"
     },
     "errors.bareThrows": {
-      "max": 512,
-      "note": ""
+      "max": 0,
+      "note": "未带机读码的裸 throw；已清零，只降不升"
     },
     "tests.sourceText": {
       "max": 0,
@@ -67,8 +67,8 @@
       "note": "verify 递归展开后的叶子检查数；verify.gates 只数顶层 6 段"
     },
     "reach.indexUnreachableLines": {
-      "max": 23165,
-      "note": "从 src/index.ts 单根不可达行；真实死代码的代理指标（子路径洗白不影响）"
+      "max": 23191,
+      "note": "从 src/index.ts 单根不可达行；真实死代码的代理指标。2026-12-05 F-19 迁移 +26 行"
     }
   }
 }

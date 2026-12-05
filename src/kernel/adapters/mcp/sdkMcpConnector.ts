@@ -27,6 +27,7 @@ export type { SdkMcpConnectorDeps } from "./sdkMcpConnector/sdkMcpConnectorDeps.
 export type { SdkMcpConnectorOptions } from "./sdkMcpConnector/sdkMcpConnectorOptions.ts";
 
 import type { SdkMcpConnectorDeps } from "./sdkMcpConnector/sdkMcpConnectorDeps.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /**
  * 官方 SDK MCP 连接器：stdio / 远端 url 二形态，握手失败抛错并关闭底层资源。
@@ -81,7 +82,7 @@ export class SdkMcpConnector implements McpConnectorPort {
     deps: SdkMcpConnectorDeps,
   ): Promise<McpConnectionHandle> {
     if (server.command === undefined) {
-      throw new Error(`MCP 服务器 "${String(server.name)}" 缺 command（stdio 形态必填）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `MCP 服务器 "${String(server.name)}" 缺 command（stdio 形态必填）`);
     }
     // exactOptionalPropertyTypes：可选字段只在有值时写入，不显式塞 undefined。
     const parameters: StdioServerParameters = { command: server.command };
@@ -132,7 +133,7 @@ export class SdkMcpConnector implements McpConnectorPort {
   ): Promise<McpConnectionHandle> {
     const url = server.url;
     if (!/^https?:\/\//i.test(url ?? '')) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `MCP 服务器 "${String(server.name)}" 的 url 必须是 http/https（实际: ${String(url ?? `缺失`)}）`,
       );
     }

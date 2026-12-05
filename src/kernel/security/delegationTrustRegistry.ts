@@ -8,6 +8,7 @@ import type {
 } from '../../contracts/ports/runtime/delegation.ts';
 import { AtomicFileWriter } from '../util/concurrency/atomicFileWriter.ts';
 import { PublicKeyDelegationVerifier } from './publicKeyDelegationVerifier.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * 内置委托信任根/吊销表（进程内，可增量注册 + JSON 快照持久化）。
@@ -131,7 +132,7 @@ export class DelegationTrustRegistry implements DelegationTrustStore, Delegation
     if (!existsSync(path)) return new DelegationTrustRegistry();
     const parsed = JSON.parse(readFileSync(path, 'utf8')) as unknown;
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-      throw new Error('DELEGATION_TRUST_SNAPSHOT_INVALID');
+      throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_TRUST_SNAPSHOT_INVALID');
     }
     const record = parsed as Record<string, unknown>;
     const issuers = Array.isArray(record['issuers']) ? record['issuers'] : [];

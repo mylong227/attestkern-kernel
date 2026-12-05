@@ -11,6 +11,7 @@
 import type { McpCacheOptions } from '../../contracts/ports/mcp/mcpServerOptions.ts';
 import type { CacheFields } from "./mcpCachePolicy/cacheFields.ts";
 import { McpProtocol } from './mcpProtocol.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * 缓存策略（不可变；构造函数收敛默认值与按方法覆盖）。
@@ -69,7 +70,7 @@ export class McpCachePolicy {
   public fieldsFor(method: string): CacheFields {
     const fields = this.methods.get(method);
     if (fields === undefined) {
-      throw new Error(`MCP 方法 ${String(method)} 不是 CacheableResult 方法`);
+      throw new OmniError(ErrorCode.UNKNOWN, `MCP 方法 ${String(method)} 不是 CacheableResult 方法`);
     }
     return { ...fields };
   }

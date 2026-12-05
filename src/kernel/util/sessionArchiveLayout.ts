@@ -35,6 +35,7 @@ unlinkSync,
 import { dirname,join } from 'node:path';
 import type { ArchiveMoveResult } from "./sessionArchiveLayout/archiveMoveResult.ts";
 import { SessionFileCodec } from './sessionFileCodec.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 归档子目录名（与 `.jsonl` 同级）。 */
 export const ARCHIVE_DIR_NAME = 'archive';
@@ -178,7 +179,7 @@ export class SessionArchiveLayout {
     const tmpHash = SessionArchiveLayout.hashOf(tmp);
     if (tmpSize !== srcSize || tmpHash !== srcHash) {
       rmSync(tmp, { force: true });
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `跨分区复制校验失败（源 ${String(srcSize)} 字节/${String(srcHash.slice(0, 12))}… ≠ 目标 ${String(tmpSize)} 字节/${String(tmpHash.slice(0, 12))}…）：源文件保留`,
       );
     }
@@ -202,7 +203,7 @@ export class SessionArchiveLayout {
       return; // 个别平台/网络盘不支持 statfs ⇒ 不阻断（真正的校验在复制之后）
     }
     if (Number.isFinite(free) && free < size) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `跨分区搬运用空间不足：目标分区剩余 ${String(free)} 字节 < 需要 ${String(size)} 字节（源文件保留，可先清理归档目录）`,
       );
     }

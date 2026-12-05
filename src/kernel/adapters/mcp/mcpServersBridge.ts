@@ -30,6 +30,7 @@ export type { McpServersBridgeOptions } from "./mcpServersBridge/mcpServersBridg
 export type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridgeReport.ts";
 
 import type { McpServersBridgeReport } from "./mcpServersBridge/mcpServersBridgeReport.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /**
  * MCP 服务器桥句柄：`close()` 关闭全部连接并反注册工具。
@@ -97,7 +98,7 @@ export class McpServersBridge {
   if (servers === undefined || servers.length === 0) return undefined;
   const registry = runtime.tools as Partial<ToolRegistryPort>;
   if (typeof registry.register !== 'function' || typeof registry.unregister !== 'function') {
-    throw new Error(
+    throw new OmniError(ErrorCode.UNKNOWN, 
       `McpServersBridge.startFromRuntime 需要 runtime.tools 实现 ToolRegistryPort（register/unregister）；` +
         `请使用 ConfigFactory 的默认工具面，或把 MCP 服务器接到自己的注册表`,
     );

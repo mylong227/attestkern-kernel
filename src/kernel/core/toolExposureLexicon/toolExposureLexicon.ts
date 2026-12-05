@@ -4,6 +4,7 @@ import type { ToolCategory } from "../toolExposureLexicon/toolCategory.ts";
 import type { ToolExposureReasonKey } from "../toolExposureLexicon/toolExposureReasonKey.ts";
 import type { ToolExposureLexiconData } from "./toolExposureLexiconData.ts";
 import { REGISTERED_TOOL_NAMES,toolExposureShape } from "./toolExposureLexiconValues.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 export class ToolExposureLexicon {
   private constructor() {}
@@ -46,18 +47,18 @@ export class ToolExposureLexicon {
     const ids = new Set<string>();
     for (const category of data.categories) {
       if (category.id.trim() === '') {
-        throw new Error(BootstrapTexts.get('toolExposure.emptyId'));
+        throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolExposure.emptyId'));
       }
       if (ids.has(category.id)) {
-        throw new Error(BootstrapTexts.get('toolExposure.duplicateId', { id: category.id }));
+        throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolExposure.duplicateId', { id: category.id }));
       }
       ids.add(category.id);
       if (category.keywords.length === 0) {
-        throw new Error(BootstrapTexts.get('toolExposure.noKeywords', { id: category.id }));
+        throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolExposure.noKeywords', { id: category.id }));
       }
       for (const tool of category.tools) {
         if (!REGISTERED_TOOL_NAMES.has(tool)) {
-          throw new Error(
+          throw new OmniError(ErrorCode.UNKNOWN, 
             BootstrapTexts.get('toolExposure.unknownTool', {
               category: category.id,
               tool,
@@ -67,7 +68,7 @@ export class ToolExposureLexicon {
       }
     }
     if (data.categories.length === 0) {
-      throw new Error(BootstrapTexts.get('toolExposure.emptyCategories'));
+      throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolExposure.emptyCategories'));
     }
   }
 }

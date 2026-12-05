@@ -4,6 +4,7 @@ import type { LongTaskSpec } from "../longTaskCatalog/longTaskSpec.ts";
 import type { LongTaskTier } from "../longTaskCatalog/longTaskTier.ts";
 import type { LongTaskValidation } from "../longTaskCatalog/longTaskValidation.ts";
 import { ID_PATTERN,MAX_MAX_TOKENS,MAX_TIMEOUT_MS,MIN_MAX_TOKENS,MIN_TIMEOUT_MS } from "./longTaskCatalogValues.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 export class LongTaskCatalog {
   /** 任务目录缺省值（相对仓库根）。 */
@@ -86,13 +87,13 @@ export class LongTaskCatalog {
   public static load(tasksDir: string): readonly LongTaskSpec[] {
     const dir = resolve(tasksDir, 'tasks');
     if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-      throw new Error(`任务目录不存在：${String(dir)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `任务目录不存在：${String(dir)}`);
     }
     const files = readdirSync(dir)
       .filter((name) => name.endsWith('.json'))
       .sort();
     if (files.length === 0) {
-      throw new Error(`任务目录没有 JSON：${String(dir)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `任务目录没有 JSON：${String(dir)}`);
     }
     const specs: LongTaskSpec[] = [];
     const errors: string[] = [];
@@ -118,7 +119,7 @@ export class LongTaskCatalog {
       seen.add(spec.id);
     }
     if (errors.length > 0) {
-      throw new Error(`任务清单非法（${String(errors.length)} 项）：\n${String(errors.join('\n'))}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `任务清单非法（${String(errors.length)} 项）：\n${String(errors.join('\n'))}`);
     }
     return specs;
   }
@@ -136,7 +137,7 @@ export class LongTaskCatalog {
     if (only === undefined || only.length === 0) return specs;
     const known = new Set(specs.map((spec) => spec.id));
     const unknown = only.filter((id) => !known.has(id));
-    if (unknown.length > 0) throw new Error(`--only 含未知任务 id：${String(unknown.join(', '))}`);
+    if (unknown.length > 0) throw new OmniError(ErrorCode.UNKNOWN, `--only 含未知任务 id：${String(unknown.join(', '))}`);
     const keep = new Set(only);
     return specs.filter((spec) => keep.has(spec.id));
   }

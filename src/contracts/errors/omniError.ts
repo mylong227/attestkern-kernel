@@ -42,8 +42,8 @@ export class OmniError extends Error {
   /** 稳定错误码（跨组件可关联、可查询）。 */
   public readonly code: ErrorCodeValue;
 
-  public constructor(code: ErrorCodeValue, message: string) {
-    super(message);
+  public constructor(code: ErrorCodeValue, message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = this.constructor.name;
     this.code = code;
   }

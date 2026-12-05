@@ -64,6 +64,7 @@ import { TurnRunner } from './turnRunner.ts';
 export type { AgentResult };
 
 import type { SessionTurnFinish } from "./agent/sessionTurnFinish.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * @beta
@@ -656,7 +657,7 @@ export class Agent implements AgentPort {
     }
     if (outcome === undefined) {
       // 不可达：runner.run 正常返回必有 outcome；异常路径已在上方重抛。
-      throw new Error('AGENT_TURN_OUTCOME_MISSING');
+      throw new OmniError(ErrorCode.UNKNOWN, 'AGENT_TURN_OUTCOME_MISSING');
     }
     return { outcome, persistenceError };
   }

@@ -4,6 +4,7 @@ import type { TextCodec } from '../../../contracts/ports/memory/textCodec.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import { Jcs } from '../../receipts/jcs.ts';
 import { Shape } from '../../util/shapeGuard.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** Encrypts event payloads while retaining the backend's concurrency contract. */
 export class EncryptedStorage implements StoragePort {
@@ -43,13 +44,13 @@ export class EncryptedStorage implements StoragePort {
   public async append(sessionId: string, events: readonly SessionEvent[], fromCount: number): Promise<void> {
     const runLocked = this.withSessionLock;
     if (!this.atomicAppend || this.storage.append === undefined || runLocked === undefined) {
-      throw new Error('加密存储追加需要原子追加和会话独占锁');
+      throw new OmniError(ErrorCode.UNKNOWN, '加密存储追加需要原子追加和会话独占锁');
     }
     await runLocked(sessionId, async () => {
       const prefix = await this.storage.load(sessionId);
       if (prefix.length !== fromCount || prefix.some((event, index) =>
         Jcs.serialize(this.open(event, sessionId)) !== Jcs.serialize(events[index]))) {
-        throw new Error('加密存储追加前缀冲突');
+        throw new OmniError(ErrorCode.UNKNOWN, '加密存储追加前缀冲突');
       }
       await this.storage.append!(sessionId, [
         ...prefix, ...events.slice(fromCount).map((event) => this.seal(event, sessionId)),
@@ -63,7 +64,7 @@ export class EncryptedStorage implements StoragePort {
 
   private seal(event: SessionEvent, sessionId: string): SessionEvent {
     if (!SessionEventValidator.isEvent(event) || event.sessionId !== sessionId || event.payload === undefined) {
-      throw new Error("加密事件形状或会话归属无效");
+      throw new OmniError(ErrorCode.UNKNOWN, "加密事件形状或会话归属无效");
     }
     return { ...event, payload: {
       format: 'encrypted-session/v1', ciphertext: this.codec.encode(JSON.stringify(event)),
@@ -71,16 +72,16 @@ export class EncryptedStorage implements StoragePort {
   }
 
   private open(event: SessionEvent, sessionId: string): SessionEvent {
-    if (event.sessionId !== sessionId) throw new Error("加密事件会话归属不符");
+    if (event.sessionId !== sessionId) throw new OmniError(ErrorCode.UNKNOWN, "加密事件会话归属不符");
     if (!EncryptedStorage.envelope(event.payload)) {
       if (this.allowLegacyPlaintext) return event;
-      throw new Error('加密存储遇到明文事件，需要显式启用旧数据迁移');
+      throw new OmniError(ErrorCode.UNKNOWN, '加密存储遇到明文事件，需要显式启用旧数据迁移');
     }
     const decoded: unknown = JSON.parse(this.codec.decode(event.payload.ciphertext));
     if (!SessionEventValidator.isEvent(decoded) || decoded.id !== event.id ||
         decoded.sessionId !== event.sessionId || decoded.type !== event.type ||
         decoded.timestamp !== event.timestamp || decoded.seq !== event.seq) {
-      throw new Error("加密事件元数据与认证内容不符");
+      throw new OmniError(ErrorCode.UNKNOWN, "加密事件元数据与认证内容不符");
     }
     return decoded;
   }

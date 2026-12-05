@@ -6,6 +6,7 @@
  */
 import type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
 import type { MinimalWebSocket } from "./webSocketSdkSocket/minimalWebSocket.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 export type { MinimalWebSocket } from "./webSocketSdkSocket/minimalWebSocket.ts";
 
 export type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
@@ -93,7 +94,7 @@ export class WebSocketSdkSocket implements SdkSocket {
   private static globalWebSocketFactory(): (url: string) => MinimalWebSocket {
     const creator = (globalThis as { WebSocket?: new (url: string) => MinimalWebSocket }).WebSocket;
     if (creator === undefined) {
-      throw new Error(`当前环境无全局 WebSocket，请注入 socket 工厂`);
+      throw new OmniError(ErrorCode.UNKNOWN, `当前环境无全局 WebSocket，请注入 socket 工厂`);
     }
     return (url) => new creator(url);
   }

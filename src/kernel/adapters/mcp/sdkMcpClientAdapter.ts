@@ -40,6 +40,7 @@ import { CtaRequestContext } from '../../security/ctaRequestContext.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { log } from '../../util/logger.ts';
 import type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 export type { SdkMcpClientOptions } from "./sdkMcpClientAdapter/sdkMcpClientOptions.ts";
 
 /**
@@ -121,7 +122,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
    */
   public async initialize(): Promise<McpInitializeResult> {
     if (this.handshake === undefined) {
-      throw new Error(`SDK MCP 客户端尚未握手`);
+      throw new OmniError(ErrorCode.UNKNOWN, `SDK MCP 客户端尚未握手`);
     }
     return this.handshake;
   }
@@ -301,7 +302,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
    */
   private async request<T>(call: () => Promise<T>): Promise<T> {
     if (this.closed) {
-      throw new Error(`MCP 客户端已关闭`);
+      throw new OmniError(ErrorCode.UNKNOWN, `MCP 客户端已关闭`);
     }
     try {
       return await call();

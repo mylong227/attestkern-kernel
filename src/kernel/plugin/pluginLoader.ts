@@ -7,6 +7,7 @@ import type { PluginManager } from './pluginManager.ts';
 import { RemotePlugin } from './worker/remotePlugin.ts';
 import { PluginRegistry } from './pluginRegistry.ts';
 import { ENV, KernelEnv } from '../config/kernelEnv.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * PluginLoader — 宿主类：收拢本模块原顶层内部函数（C7 顶层函数收敛），提供统一命名空间。
@@ -26,7 +27,7 @@ export class PluginLoader {
       typeof plugin.apply !== 'function' ||
       typeof plugin.meta?.name !== 'string'
     ) {
-      throw new Error(`默认导出无效（需为 { meta, apply }）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `默认导出无效（需为 { meta, apply }）`);
     }
     return plugin;
   }
@@ -119,7 +120,7 @@ export class PluginLoader {
       // 反斜杠 / shell 元字符都会进 spawn 命令行（wrapCommand 场景）或跨目录 import。
       // 白名单：相对 POSIX 路径段，仅安全字符集（含 `..` 段拒绝）——越界一律拒绝加载。
       if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*\/?[A-Za-z0-9._-]*$/u.test(entryFile) || entryFile.includes('..') || entryFile.includes('\\')) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `插件 entry 非法（含路径穿越、绝对路径、反斜杠或 shell 元字符）：${String(JSON.stringify(entryFile))}`,
         );
       }
@@ -130,7 +131,7 @@ export class PluginLoader {
         // 直接拒绝会把「本地开发插件」一并打死（2026-10-21 口径修正）。
         const trusted = manifest.source === 'bundled' || manifest.source === 'local';
         if (manifest.source === 'remote' && !remoteAllowed) {
-          throw new Error(
+          throw new OmniError(ErrorCode.UNKNOWN, 
             `远程插件默认不加载（需 Worker 进程隔离）；如确需加载请设 OMNI_ALLOW_REMOTE_PLUGINS=1`,
           );
         }

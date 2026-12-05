@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KernelEnv } from '../config/kernelEnv.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 定位平台原生产物或显式安装的启动器；缺失即报错。 */
 export class OmniCliLocator {
@@ -44,7 +45,7 @@ export class OmniCliLocator {
   public static locate(): string {
     const found = OmniCliLocator.tryLocate();
     if (found !== undefined) return found;
-    throw new Error(
+    throw new OmniError(ErrorCode.UNKNOWN, 
       `windows-native 需要 omni-cli 二进制（原生写隔离启动器）：` +
         `请运行 npm run native:build，` +
         `或设置 OMNI_CLI_BIN 指向已安装的 omni-cli`,

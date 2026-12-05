@@ -1,4 +1,5 @@
 import { stat } from 'node:fs/promises';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * 文本文件读取上限（2026-11-07 审计 P1-27）。
@@ -30,7 +31,7 @@ export class FileReadLimit {
       return;
     }
     if (size > FileReadLimit.MAX_TEXT_BYTES) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `文件过大（${String(size)} 字节 > ${String(FileReadLimit.MAX_TEXT_BYTES)} 字节上限）：拒绝整文件读入；请改用分段/流式手段`,
       );
     }

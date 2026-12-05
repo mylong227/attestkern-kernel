@@ -5,6 +5,7 @@ import { ToolOutputLeak } from '../core/loop/toolOutputLeak.ts';
 import { Shape } from '../util/shapeGuard.ts';
 import type { LoadedRule } from "./capflowPolicy/loadedRule.ts";
 import { EnforcementModeResolver } from './enforcementModeResolver.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 默认策略文件名（`defaults/capflow-policy.json`；加载器为 `BuiltinDefaults`）。 */
 const DEFAULT_POLICY_FILE = 'capflow-policy';
@@ -94,7 +95,7 @@ export class CapFlowPolicy {
           );
     const checked = POLICY_SHAPE(raw);
     if (!checked) {
-      throw new Error(`capflow 策略不合 Schema（version/source/action/sinks 形状或枚举非法）——fail-closed 拒绝宽松回落。`);
+      throw new OmniError(ErrorCode.UNKNOWN, `capflow 策略不合 Schema（version/source/action/sinks 形状或枚举非法）——fail-closed 拒绝宽松回落。`);
     }
     const doc = raw as {
       rules: readonly { source: SourceCapability; sinks: readonly string[]; action: CapFlowAction }[];

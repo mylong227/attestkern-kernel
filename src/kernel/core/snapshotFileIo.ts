@@ -2,6 +2,7 @@ import { mkdir,readFile,stat as statFile,writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { FileSnapshot } from '../../contracts/ports/tool/workspaceSnapshot.ts';
 import { Shape } from '../util/shapeGuard.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * SnapshotFileIo —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -32,13 +33,13 @@ export class SnapshotFileIo {
   public static async readSnapshotFile(path: string): Promise<FileSnapshot> {
     const stat = await statFile(path);
     if (stat.size > SnapshotFileIo.MAX_SNAPSHOT_BYTES) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `快照文件超过读取上界（${String(stat.size)} 字节）——异常膨胀的快照拒绝整读`,
       );
     }
     const raw = await readFile(path, 'utf8');
     const snapshot: unknown = JSON.parse(raw);
-    if (!SnapshotFileIo.isSnapshot(snapshot)) throw new Error('无效的工作区文件快照');
+    if (!SnapshotFileIo.isSnapshot(snapshot)) throw new OmniError(ErrorCode.UNKNOWN, '无效的工作区文件快照');
     return snapshot;
   }
 

@@ -14,6 +14,7 @@ import type { BuildExecutionCertificateOptions } from "../executionCertificate/b
 import type { VerifyExecutionCertificateOptions } from "../executionCertificate/verifyExecutionCertificateOptions.ts";
 import { Jcs } from "../jcs.ts";
 import type { ReceiptSigner } from "../receiptChain.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** 执行证书领域类（纯静态：构造/签名/复核/单事件溯源的唯一实现）。 */
 export class ExecutionCertificates {
@@ -69,16 +70,16 @@ export class ExecutionCertificates {
     const { events } = options;
     const firstSession = events[0]?.sessionId;
     if (firstSession !== undefined && events.some((event) => event.sessionId !== firstSession)) {
-      throw new Error(`执行证书要求事件流同属一个会话（发现跨会话事件）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `执行证书要求事件流同属一个会话（发现跨会话事件）`);
     }
     const sessionId = options.sessionId ?? firstSession;
     if (sessionId === undefined) {
-      throw new Error(`空事件流构造执行证书必须显式给 sessionId`);
+      throw new OmniError(ErrorCode.UNKNOWN, `空事件流构造执行证书必须显式给 sessionId`);
     }
     // 2026-11-11 审计 P3：显式 sessionId 覆盖不得与事件流不一致——构造侧与 verify
     // 侧（跨会话检出）同口径 fail-fast，不让坏证书流到签名之后才被发现。
     if (firstSession !== undefined && firstSession !== sessionId) {
-      throw new Error(`执行证书要求事件流同属一个会话（发现跨会话事件）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `执行证书要求事件流同属一个会话（发现跨会话事件）`);
     }
     const { root } = EventMerkle.build(events);
     return {

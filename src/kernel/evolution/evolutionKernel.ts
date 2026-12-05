@@ -46,6 +46,7 @@ export type { EvolutionKernelReport } from "./evolutionKernel/evolutionKernelRep
 import type { EvolutionKernelOptions } from "./evolutionKernel/evolutionKernelOptions.ts";
 
 import type { ArchiveFacet } from "./evolutionKernel/archiveFacet.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 零实现档案面（未注入档案端口时的降级路径）。 */
 const noopArchiveFacet: ArchiveFacet = {
@@ -247,7 +248,7 @@ export class EvolutionKernel implements EvolutionController {
    */
   public rollback(seq: number): SkillRestorePlan {
     if (this.ledger === undefined) {
-      throw new Error(`晋升台账缺失：无法回滚（Kernel 路径必须装配台账）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `晋升台账缺失：无法回滚（Kernel 路径必须装配台账）`);
     }
     const plan = this.ledger.rollback(seq);
     this.applyRestore?.(plan);

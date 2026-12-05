@@ -1,6 +1,7 @@
 import type { WebSearchProvider,WebSearchResult } from "../../../../../contracts/ports/tool/webSearchProvider.ts";
 import { endpointDefaults } from "../../../../util/endpointDefaults.ts";
 import { MAX_RESULTS,SEARCH_TIMEOUT_MS } from "./webSearchProvidersValues.ts";
+import { ErrorCode, OmniError } from '../../../../../contracts/errors/omniError.ts';
 
 export class BraveWebSearch implements WebSearchProvider {
   /** provider 名。 */
@@ -32,7 +33,7 @@ export class BraveWebSearch implements WebSearchProvider {
       signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
     if (!response.ok) {
-      throw new Error(`Brave 搜索失败：HTTP ${String(response.status)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `Brave 搜索失败：HTTP ${String(response.status)}`);
     }
     const body = (await response.json()) as {
       web?: { results?: readonly { title?: string; url?: string; description?: string }[] };

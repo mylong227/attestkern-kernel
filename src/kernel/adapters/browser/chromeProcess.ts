@@ -39,6 +39,7 @@ export type { ChromeLaunchResult } from "./chromeProcess/chromeLaunchResult.ts";
 export type { ChromeProcessOptions } from "./chromeProcess/chromeProcessOptions.ts";
 
 import type { ChromeProcessOptions } from "./chromeProcess/chromeProcessOptions.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** 本类内置的启动参数（与 `web/test/browserHarness.mjs` 的 E1 路线保持同源）。 */
 const BASE_ARGS = [
@@ -116,7 +117,7 @@ export class ChromeProcess {
       return this.launched;
     }
     if (this.child !== undefined) {
-      throw new Error(`浏览器已在启动中`);
+      throw new OmniError(ErrorCode.UNKNOWN, `浏览器已在启动中`);
     }
     const args = [
       ...BASE_ARGS,
@@ -250,7 +251,7 @@ export class ChromeProcess {
       const deadline = Date.now() + timeoutMs;
       for (;;) {
         if (spawnError !== undefined) {
-          throw new Error(`浏览器进程启动失败: ${String(spawnError.message)}`);
+          throw new OmniError(ErrorCode.UNKNOWN, `浏览器进程启动失败: ${String(spawnError.message)}`);
         }
         if (fromStderr !== undefined) {
           return fromStderr;
@@ -268,12 +269,12 @@ export class ChromeProcess {
           if (grace !== null) {
             return grace;
           }
-          throw new Error(
+          throw new OmniError(ErrorCode.UNKNOWN, 
             `浏览器进程提前退出（code=${String(exitCode)}）。stderr 尾部：${String(ChromeProcess.tailOf(this.stderrTail))}`,
           );
         }
         if (Date.now() >= deadline) {
-          throw new Error(
+          throw new OmniError(ErrorCode.UNKNOWN, 
             `浏览器未在 ${String(timeoutMs)}ms 内上报 DevTools 端点。stderr 尾部：${String(ChromeProcess.tailOf(this.stderrTail))}`,
           );
         }

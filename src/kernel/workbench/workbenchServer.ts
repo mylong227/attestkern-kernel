@@ -41,6 +41,7 @@ export type { WorkbenchServerOptions } from "./workbenchServer/workbenchServerOp
 
 import { HttpError } from "./workbenchServer/httpError.ts";
 import type { WorkbenchListenAddress } from "./workbenchServer/workbenchListenAddress.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 const HEARTBEAT_MS = 15_000;
 const BODY_LIMIT_BYTES = 1_048_576;
@@ -114,7 +115,7 @@ export class WorkbenchServer {
   public async listen(): Promise<WorkbenchListenAddress> {
     ServerAuthGuard.assertBindSafe(this.host, this.guard.enabled ? 'configured' : undefined);
     if (!ServerAuthGuard.isLoopback(this.host) && this.authorizeSession === undefined) {
-      throw new Error('非回环工作台需要配置 authorizeSession');
+      throw new OmniError(ErrorCode.UNKNOWN, '非回环工作台需要配置 authorizeSession');
     }
     // 端口 0：先取一个 Fetch 可连接的临时端口（避免落到 6000 等坏端口，浏览器 SSE 连不上）。
     const port = this.requestedPort === 0 ? await SafePort.acquire(this.host) : this.requestedPort;

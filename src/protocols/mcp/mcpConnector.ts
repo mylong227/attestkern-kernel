@@ -10,6 +10,7 @@ export type { McpConnection } from "./mcpConnector/mcpConnection.ts";
 export type { McpConnectorOptions } from "./mcpConnector/mcpConnectorOptions.ts";
 
 import type { McpConnectorOptions } from "./mcpConnector/mcpConnectorOptions.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * @beta
@@ -55,18 +56,18 @@ export class McpConnector implements McpConnectorPort {
     timeoutMs?: number | undefined,
   ): Promise<McpConnection> {
     if (!McpConnector.isAllowed(server.name)) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `MCP server "${String(server.name)}" 不在 OMNI_MCP_ALLOWLIST 白名单内（SEC-04 fail-closed）`,
       );
     }
     if (server.url !== undefined) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `手写 MCP 连接器只支持本地 stdio 服务器；"server.url=${String(server.url)}" 需要官方 SDK 连接器` +
           `（生产装配默认走 SDK，若见此报错说明被显式切回了手写实现）`,
       );
     }
     if (server.command === undefined) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `MCP 服务器 "${String(server.name)}" 既无 command 也无 url：请在配置里给出二选一` +
           `（本地进程给 command，远端服务器给 http/https url）`,
       );

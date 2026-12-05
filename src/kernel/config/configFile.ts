@@ -43,6 +43,7 @@ export type { LayeredOptions } from "./configFile/layeredOptions.ts";
 export type { WorkspaceTrustOptions } from "./configFile/workspaceTrustOptions.ts";
 
 import type { LayeredOptions } from "./configFile/layeredOptions.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 配置文件加载器：omniharness.json，向上逐级查找（无隐式状态，默认实例见文件末尾）。 */
 export class ConfigFile {
@@ -89,7 +90,7 @@ export class ConfigFile {
       const raw = TextBom.strip(readFileSync(filePath, 'utf8'));
       const parsed: unknown = JSON.parse(raw);
       if (typeof parsed !== 'object' || parsed === null) {
-        throw new Error('顶层应为对象');
+        throw new OmniError(ErrorCode.UNKNOWN, '顶层应为对象');
       }
       const flat = ConfigFileCodec.flatten(parsed as Record<string, unknown>, String(filePath));
       return DpapiConfig.open(flat);

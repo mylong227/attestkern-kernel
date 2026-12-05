@@ -94,41 +94,41 @@ export class Zip {
       }
     }
     if (eocd < 0) {
-      throw new Error(`不是合法 zip（缺 EOCD 记录）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `不是合法 zip（缺 EOCD 记录）`);
     }
     const count = buffer.readUInt16LE(eocd + 10);
     const centralOffset = buffer.readUInt32LE(eocd + 16);
     // 2026-11-07 审计 P2：中央目录/本地头偏移此前无越界预检——畸形包会让 readUInt32LE
     // 抛裸 RangeError 或按巨大偏移空转。全部偏移先做边界检查，失败给可行动错误。
     if (count > 0 && centralOffset + 46 > buffer.length) {
-      throw new Error(`zip 中央目录偏移越界（包被截断或伪造）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `zip 中央目录偏移越界（包被截断或伪造）`);
     }
     const entries: ZipEntry[] = [];
     let p = centralOffset;
     for (let i = 0; i < count; i++) {
       if (p + 46 > buffer.length) {
-        throw new Error(`zip 中央目录条目越界（第 ${String(i + 1)} 条，偏移 ${String(p)}）`);
+        throw new OmniError(ErrorCode.UNKNOWN, `zip 中央目录条目越界（第 ${String(i + 1)} 条，偏移 ${String(p)}）`);
       }
       if (buffer.readUInt32LE(p) !== 0x02014b50) {
-        throw new Error(`zip 中央目录损坏`);
+        throw new OmniError(ErrorCode.UNKNOWN, `zip 中央目录损坏`);
       }
       const nameLen = buffer.readUInt16LE(p + 28);
       const extraLen = buffer.readUInt16LE(p + 30);
       const commentLen = buffer.readUInt16LE(p + 32);
       if (p + 46 + nameLen + extraLen + commentLen > buffer.length) {
-        throw new Error(`zip 中央目录条目越界（第 ${String(i + 1)} 条的名字/扩展字段）`);
+        throw new OmniError(ErrorCode.UNKNOWN, `zip 中央目录条目越界（第 ${String(i + 1)} 条的名字/扩展字段）`);
       }
       const name = buffer.toString('utf8', p + 46, p + 46 + nameLen);
       const localOffset = buffer.readUInt32LE(p + 42);
       if (localOffset + 30 > buffer.length) {
-        throw new Error(`zip 本地文件头偏移越界（${String(name)}）`);
+        throw new OmniError(ErrorCode.UNKNOWN, `zip 本地文件头偏移越界（${String(name)}）`);
       }
       const lNameLen = buffer.readUInt16LE(localOffset + 26);
       const lExtraLen = buffer.readUInt16LE(localOffset + 28);
       const dataStart = localOffset + 30 + lNameLen + lExtraLen;
       const compSize = buffer.readUInt32LE(localOffset + 18);
       if (dataStart + compSize > buffer.length) {
-        throw new Error(`zip 条目数据越界（${String(name)}：期望 ${String(compSize)} 字节）`);
+        throw new OmniError(ErrorCode.UNKNOWN, `zip 条目数据越界（${String(name)}：期望 ${String(compSize)} 字节）`);
       }
       const data = Buffer.from(buffer.subarray(dataStart, dataStart + compSize));
       entries.push({ name, data });
@@ -138,6 +138,7 @@ export class Zip {
   }
 }
 import type { ZipEntry } from "./zip/zipEntry.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 export type { ZipEntry } from "./zip/zipEntry.ts";
 
 /** CRC32 查表（IEEE 多项式）。 */

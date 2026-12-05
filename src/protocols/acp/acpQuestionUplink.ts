@@ -13,6 +13,7 @@ AcpPermissionOutcome,
 AcpPermissionRequest,
 } from './acpProtocol.ts';
 import type { AcpQuestionUplinkDeps } from "./acpQuestionUplink/acpQuestionUplinkDeps.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 export type { AcpQuestionUplinkDeps } from "./acpQuestionUplink/acpQuestionUplinkDeps.ts";
 
 /** ACP 面的提问上行：单选走权限原语，多选/开放题走 elicitation form。 */
@@ -62,7 +63,7 @@ export class AcpQuestionUplink {
       const prefix = answers.length > 0
         ? `已收到前 ${String(answers.length)} 题回答：${JSON.stringify(answers)}；`
         : '';
-      throw new Error(`${prefix}${error instanceof Error ? error.message : String(error)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `${prefix}${error instanceof Error ? error.message : String(error)}`);
     }
     return answers;
   }
@@ -127,7 +128,7 @@ export class AcpQuestionUplink {
     // R17（PLAN-2026-11-M E8）：客户端未声明 elicitation 能力时**显式失败**而非静默空回答——
     // 旧行为让模型以为用户交了空选（误导后续决策）；失败文本可行动（改用单选题）。
     if (!this.deps.supportsElicitationForm) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         'ACP 客户端未声明 elicitation 能力，无法上行多选/开放题。请改用单选问题，或在 ACP 会话配置中启用 elicitation 支持。',
       );
     }
@@ -172,7 +173,7 @@ export class AcpQuestionUplink {
     // R17（PLAN-2026-11-M E8）：客户端未声明 elicitation 能力时**显式失败**而非静默空回答——
     // 旧行为让模型以为用户交了空选（误导后续决策）；失败文本可行动（改用单选题）。
     if (!this.deps.supportsElicitationForm) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         'ACP 客户端未声明 elicitation 能力，无法上行多选/开放题。请改用单选问题，或在 ACP 会话配置中启用 elicitation 支持。',
       );
     }

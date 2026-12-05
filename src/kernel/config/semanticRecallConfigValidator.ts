@@ -14,16 +14,17 @@ import type { FileConfig } from './configFile.ts';
 import { ConfigSectionGuard,type SectionSpec } from './configSectionGuard.ts';
 import { ENV,KernelEnv } from './kernelEnv.ts';
 import type { FactoryDefaults } from "./semanticRecallConfigValidator/factoryDefaults.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/semantic-recall.json', import.meta.url));
   if (!existsSync(file)) {
-    throw new Error(`defaults/kernel/semantic-recall.json 缺失（安全默认档不允许静默降级）`);
+    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/semantic-recall.json 缺失（安全默认档不允许静默降级）`);
   }
   const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
   if (raw.mode !== 'off' && raw.mode !== 'on') {
-    throw new Error(`defaults/kernel/semantic-recall.json 形状非法（需要 mode: 'off' | 'on'）`);
+    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/semantic-recall.json 形状非法（需要 mode: 'off' | 'on'）`);
   }
   return raw as FactoryDefaults;
 })();

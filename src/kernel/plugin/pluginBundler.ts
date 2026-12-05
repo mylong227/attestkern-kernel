@@ -29,6 +29,7 @@ import type { PackBundleOptions } from "./pluginBundler/packBundleOptions.ts";
 import type { PackBundleResult } from "./pluginBundler/packBundleResult.ts";
 import type { UnpackBundleOptions } from "./pluginBundler/unpackBundleOptions.ts";
 import type { UnpackBundleResult } from "./pluginBundler/unpackBundleResult.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * 插件打包器：原模块级纯函数归拢为 `PluginBundler` 静态方法族，现改为实例方法以消除 `static`
@@ -129,7 +130,7 @@ export class PluginBundler {
       for (const name of options.profile.plugins) {
         const descriptor = await options.registry.get(name);
         if (descriptor === undefined) {
-          throw new Error(`打包失败：未找到插件 ${String(name)}`);
+          throw new OmniError(ErrorCode.UNKNOWN, `打包失败：未找到插件 ${String(name)}`);
         }
         let localPath: string | undefined;
         if (descriptor.installFrom.kind === 'path') {
@@ -190,13 +191,13 @@ export class PluginBundler {
    */
   public async unpackBundle(options: UnpackBundleOptions): Promise<UnpackBundleResult> {
     if (!existsSync(options.zipPath)) {
-      throw new Error(`bundle 文件不存在: ${String(options.zipPath)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `bundle 文件不存在: ${String(options.zipPath)}`);
     }
     const buffer = readFileSync(options.zipPath);
     const entries = Zip.unzip(buffer);
     const manifestEntry = entries.find((e) => e.name === 'bundle.json');
     if (manifestEntry === undefined) {
-      throw new Error(`bundle 缺少 bundle.json`);
+      throw new OmniError(ErrorCode.UNKNOWN, `bundle 缺少 bundle.json`);
     }
     const manifest = JSON.parse(manifestEntry.data.toString('utf8')) as BundleManifest;
 
@@ -205,7 +206,7 @@ export class PluginBundler {
       const expected = this.signManifest(manifest, key);
       // 2026-11-07 审计 P3：HMAC 比较用常量时间（与链式摘要共用 DigestEquals）。
       if (!DigestEquals.same(expected, manifest.signature)) {
-        throw new Error(`bundle 签名校验失败（可能被篡改）`);
+        throw new OmniError(ErrorCode.UNKNOWN, `bundle 签名校验失败（可能被篡改）`);
       }
     }
     // Ed25519 是**自包含**的（公钥在清单里）：一旦包声明了签名，任何解包路径都必须验，
@@ -214,7 +215,7 @@ export class PluginBundler {
     if (manifest.signatureEd25519 !== undefined) {
       const publicKey = manifest.publisherPublicKey;
       if (typeof publicKey !== 'string' || publicKey === '') {
-        throw new Error(`bundle 带 Ed25519 签名但缺少 publisherPublicKey`);
+        throw new OmniError(ErrorCode.UNKNOWN, `bundle 带 Ed25519 签名但缺少 publisherPublicKey`);
       }
       if (
         !Ed25519PublicKey.verify(
@@ -223,14 +224,14 @@ export class PluginBundler {
           publicKey,
         )
       ) {
-        throw new Error(`bundle Ed25519 签名校验失败（可能被篡改）`);
+        throw new OmniError(ErrorCode.UNKNOWN, `bundle Ed25519 签名校验失败（可能被篡改）`);
       }
       // 来源锚定（P1-4）：给了信任清单就必须命中，否则整包拒（自签包不得冒充受信发布者）。
       const trusted = options.trustedPublisherKeys;
       if (trusted !== undefined) {
         publisherAnchored = trusted.some((key) => key.trim() === publicKey.trim());
         if (!publisherAnchored) {
-          throw new Error(`bundle 发布者公钥不在信任清单内（来源未受信，拒绝解包）`);
+          throw new OmniError(ErrorCode.UNKNOWN, `bundle 发布者公钥不在信任清单内（来源未受信，拒绝解包）`);
         }
       }
     }
@@ -248,12 +249,12 @@ export class PluginBundler {
       // zip-slip：`plugins/../../x` 会写出 pluginsDir 之外。条目名来自外部 zip，
       // 必须按相对路径白名单校验（拒绝绝对路径、`..`、`.` 与反斜杠变体）。
       if (!PluginBundler.isSafeRelative(rest)) {
-        throw new Error(`bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
+        throw new OmniError(ErrorCode.UNKNOWN, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
       }
       const root = resolve(options.pluginsDir);
       const dest = resolve(root, rest);
       if (dest !== root && !dest.startsWith(root + sep)) {
-        throw new Error(`bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
+        throw new OmniError(ErrorCode.UNKNOWN, `bundle 条目路径越界（拒绝 zip-slip）: ${String(entry.name)}`);
       }
       const sepIndex = rest.indexOf('/');
       const pluginName = sepIndex === -1 ? rest : rest.slice(0, sepIndex);

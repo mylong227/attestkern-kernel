@@ -18,6 +18,7 @@ const GRAPH_DIR = '.omniharness/graphs';
 const MAX_GRAPH_BYTES = 4 * 1024 * 1024;
 
 import type { GraphSummary } from '../../contracts/ports/autonomy/graphSummary.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 export type { GraphSummary } from '../../contracts/ports/autonomy/graphSummary.ts';
 
@@ -86,7 +87,7 @@ export class GraphStore {
   private static readBounded(path: string): WorkflowDef {
     const size = statSync(path).size;
     if (size > MAX_GRAPH_BYTES) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `图文件过大（${String(size)} 字节 > 上限 ${String(MAX_GRAPH_BYTES)}），拒绝整文件读入内存`,
       );
     }
@@ -100,10 +101,10 @@ export class GraphStore {
    */
   public save(def: WorkflowDef): string {
     if (typeof def.name !== 'string' || def.name.trim().length === 0) {
-      throw new Error(`图定义缺少 name（保存的图必须有可读名）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `图定义缺少 name（保存的图必须有可读名）`);
     }
     if (!Array.isArray(def.steps) || def.steps.length === 0) {
-      throw new Error(`图定义至少需要一个步骤`);
+      throw new OmniError(ErrorCode.UNKNOWN, `图定义至少需要一个步骤`);
     }
     // 结构性预检（2026-09-26 审计 F17）：原先只校验 name 与「steps 非空」，环 / 悬空依赖 /
     // 重复 id 都能存盘，直到 `graph.run` 才以「存在环」这类误导性错误爆出——而那一刻用户已经
@@ -111,7 +112,7 @@ export class GraphStore {
     WorkflowRunner.computeLevels(def.steps);
     const id = GraphStore.sanitize(def.name);
     if (id.length === 0) {
-      throw new Error(`name 归一化后为空，请使用字母/数字/下划线/连字符`);
+      throw new OmniError(ErrorCode.UNKNOWN, `name 归一化后为空，请使用字母/数字/下划线/连字符`);
     }
     writeFileSync(join(this.dir(), `${id}.json`), JSON.stringify(def, null, 2) + '\n', 'utf8');
     return id;

@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { KernelEnv } from "../../config/kernelEnv.ts";
 import type { LongTaskCliOptions } from "./longTaskCliOptions.ts";
 import type { LongTaskSpec } from "./longTaskSpec.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /**
  * CLI 参数解析与 skip 判定（入口脚本只做 I/O，语义在这里可测）。
@@ -33,7 +34,7 @@ export class LongTaskRunPlan {
       const value = (): string => {
         if (inline !== undefined) return inline;
         const next = argv[i + 1];
-        if (next === undefined) throw new Error(`${String(flag)} 需要取值`);
+        if (next === undefined) throw new OmniError(ErrorCode.UNKNOWN, `${String(flag)} 需要取值`);
         i += 1;
         return next;
       };
@@ -50,14 +51,14 @@ export class LongTaskRunPlan {
         only = value()
           .split(',')
           .map((part) => part.trim());
-      else throw new Error(`未知参数：${String(token)}`);
+      else throw new OmniError(ErrorCode.UNKNOWN, `未知参数：${String(token)}`);
     }
-    if (!Number.isInteger(k) || k < 1) throw new Error(`--k 必须是正整数`);
+    if (!Number.isInteger(k) || k < 1) throw new OmniError(ErrorCode.UNKNOWN, `--k 必须是正整数`);
     if (!Number.isFinite(timeoutScale) || timeoutScale <= 0 || timeoutScale > 10) {
-      throw new Error(`--timeout-scale 必须是 (0, 10] 内的数`);
+      throw new OmniError(ErrorCode.UNKNOWN, `--timeout-scale 必须是 (0, 10] 内的数`);
     }
     if (only !== undefined && (only.length === 0 || only.some((id) => id === ''))) {
-      throw new Error(`--only 必须是非空 id 列表`);
+      throw new OmniError(ErrorCode.UNKNOWN, `--only 必须是非空 id 列表`);
     }
     return {
       k,

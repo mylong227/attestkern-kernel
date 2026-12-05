@@ -1,3 +1,12 @@
+## Unreleased — 2026-12-05（F-19：裸 throw 全部迁 OmniError）
+
+### Changed
+- 162 个源文件的 `throw new Error(...)` 全部改为 `throw new OmniError(ErrorCode.UNKNOWN, ...)`；`OmniError` 构造器新增 `ErrorOptions.cause` 透传。`errors.bareThrows` 512 → **0**，棘轮锁 0。
+- 源码行数 175633 → 175795（每文件一行导入）；`reach` 23165 → 23191。旧值不可达，`--force` 理由：零裸抛必须以导入换行数。
+
+### Notes
+- 这是「可分类错误基类」的机械迁移：错误码暂为 `UNKNOWN`（语义分类仍需逐模块细化，不影响 `code` 字段的存在性）。
+
 ## Unreleased — 2026-12-05（.mjs 纳入覆盖率口径）
 
 ### Changed

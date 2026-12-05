@@ -14,6 +14,7 @@ export type { AttenuateDelegationInput } from "./delegationChain/attenuateDelega
 export type { IssueRootDelegationInput } from "./delegationChain/issueRootDelegationInput.ts";
 
 import type { AttenuateDelegationInput } from "./delegationChain/attenuateDelegationInput.ts";
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * 可衰减委托链（纯逻辑，无 IO）。
@@ -73,24 +74,24 @@ export class DelegationChain {
             })
           : undefined;
     if (parentVerdict === undefined) {
-      throw new Error('DELEGATION_PARENT_TRUST_MISSING');
+      throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_PARENT_TRUST_MISSING');
     }
     if (!parentVerdict.ok) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         `DELEGATION_PARENT_INVALID: ${parentVerdict.problems.map((problem) => problem.code).join(',')}`,
       );
     }
     if (!DelegationChain.subsetOf(input.scopes, parent.authority.scopes)) {
-      throw new Error('DELEGATION_SCOPE_ESCALATION');
+      throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_SCOPE_ESCALATION');
     }
     if (parent.depth + 1 > parent.maxDepth) {
-      throw new Error('DELEGATION_DEPTH_EXCEEDED');
+      throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_DEPTH_EXCEEDED');
     }
     const now = input.now ?? new Date();
     const ttl = input.ttlSeconds ?? 300;
     const expiresAt = new Date(now.getTime() + ttl * 1000);
     if (expiresAt.getTime() > Date.parse(parent.expiresAt)) {
-      throw new Error('DELEGATION_EXPIRY_ESCALATION');
+      throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_EXPIRY_ESCALATION');
     }
     const maxCalls = input.maxCalls;
     if (
@@ -98,7 +99,7 @@ export class DelegationChain {
       parent.authority.maxCalls !== undefined &&
       maxCalls > parent.authority.maxCalls
     ) {
-      throw new Error('DELEGATION_CALL_BUDGET_ESCALATION');
+      throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_CALL_BUDGET_ESCALATION');
     }
     const token = {
       v: 1 as const,

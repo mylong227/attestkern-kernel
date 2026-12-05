@@ -3,6 +3,7 @@ import { ErrorMessage } from './errorMessage.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 向上查找包根的级数上限（随包布局 `dist/src/util` 需 3 级；留 1 级余量）。 */
 const MAX_UPWARD_LEVELS = 6;
@@ -78,7 +79,7 @@ export class BuiltinDefaults {
       }
       dir = parent;
     }
-    throw new Error(
+    throw new OmniError(ErrorCode.UNKNOWN, 
       BootstrapTexts.get('builtinDefaults.locateRoot', {
         start,
         levels: String(MAX_UPWARD_LEVELS),
@@ -99,13 +100,13 @@ export class BuiltinDefaults {
     }
     const file = join(this.dir, `${name}.json`);
     if (!existsSync(file)) {
-      throw new Error(BootstrapTexts.get('builtinDefaults.missing', { file }));
+      throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('builtinDefaults.missing', { file }));
     }
     let raw: string;
     try {
       raw = readFileSync(file, 'utf8');
     } catch (error) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         BootstrapTexts.get('builtinDefaults.unreadable', {
           file,
           reason: ErrorMessage.of(error),
@@ -116,7 +117,7 @@ export class BuiltinDefaults {
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      throw new Error(
+      throw new OmniError(ErrorCode.UNKNOWN, 
         BootstrapTexts.get('builtinDefaults.invalidJson', {
           file,
           reason: ErrorMessage.of(error),

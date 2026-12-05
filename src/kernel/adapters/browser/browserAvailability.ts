@@ -30,6 +30,7 @@ export type { BrowserUnavailableKind } from "./browserAvailability/browserUnavai
 import type { BrowserAvailabilityReport } from "./browserAvailability/browserAvailabilityReport.ts";
 
 import type { BrowserAvailabilityInput } from "./browserAvailability/browserAvailabilityInput.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /**
  * 浏览器截图能力探测器（无状态，纯静态）。
@@ -220,7 +221,7 @@ export class BrowserAvailability {
         signal: controller.signal,
       });
       if (!response.ok) {
-        throw new Error(`CDP 端点自检返回 HTTP ${String(response.status)}`);
+        throw new OmniError(ErrorCode.UNKNOWN, `CDP 端点自检返回 HTTP ${String(response.status)}`);
       }
     } finally {
       clearTimeout(timer);

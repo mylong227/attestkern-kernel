@@ -20,6 +20,7 @@ LIMIT_SECTIONS,
 type LimitBound,
 type LimitSection,
 } from './runtimeLimitsSchema.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 运维限制的数据化实现（构造期读数据并校验；无状态之外只持不可变表）。 */
 export class RuntimeLimits {
@@ -286,7 +287,7 @@ export class RuntimeLimits {
     const entry = this.entries.get(`${section}.${key}`);
     if (entry === undefined) {
       // 构造期已保证完备；这里只防「表被外部改坏」的防御性分支。
-      throw new Error(`defaults/limits.json 缺少 ${String(section)}.${String(key)}`);
+      throw new OmniError(ErrorCode.UNKNOWN, `defaults/limits.json 缺少 ${String(section)}.${String(key)}`);
     }
     if (entry.env === undefined) {
       return entry.value;
@@ -313,7 +314,7 @@ export class RuntimeLimits {
   private static envInteger(name: string, raw: string): number {
     const parsed = Number(raw);
     if (!Number.isInteger(parsed)) {
-      throw new Error(`环境变量 ${String(name)} 应为整数（收到 "${String(raw)}"）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `环境变量 ${String(name)} 应为整数（收到 "${String(raw)}"）`);
     }
     return parsed;
   }
@@ -336,7 +337,7 @@ export class RuntimeLimits {
     const bounds = LIMIT_SCHEMA[section][key];
     const message = RuntimeLimits.rangeMessage(origin, value, bounds);
     if (message !== undefined) {
-      throw new Error(message);
+      throw new OmniError(ErrorCode.UNKNOWN, message);
     }
     return value;
   }
@@ -373,33 +374,33 @@ export class RuntimeLimits {
    */
   private static parseData(raw: unknown): ReadonlyMap<string, LimitEntry> {
     if (!RuntimeLimits.isRecord(raw)) {
-      throw new Error(`defaults/limits.json 应为对象（段名 → 键 → 记录）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `defaults/limits.json 应为对象（段名 → 键 → 记录）`);
     }
     const out = new Map<string, LimitEntry>();
     const envNames = new Set<string>();
     for (const name of Object.keys(raw)) {
       if (!(LIMIT_SECTIONS as readonly string[]).includes(name)) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `defaults/limits.json 含未知段 '${String(name)}'（允许：${String(LIMIT_SECTIONS.join(' / '))}）`,
         );
       }
       const section = name as LimitSection;
       const body = raw[section];
       if (!RuntimeLimits.isRecord(body)) {
-        throw new Error(`defaults/limits.json 的 ${String(section)} 段应为对象`);
+        throw new OmniError(ErrorCode.UNKNOWN, `defaults/limits.json 的 ${String(section)} 段应为对象`);
       }
       const bounds = LIMIT_SCHEMA[section];
       for (const [key, bound] of Object.entries(bounds)) {
         const where = `defaults/limits.json ${section}.${key}`;
         const record = body[key];
         if (record === undefined) {
-          throw new Error(`${String(where)} 缺失（数据文件必须给全每段的每个键）`);
+          throw new OmniError(ErrorCode.UNKNOWN, `${String(where)} 缺失（数据文件必须给全每段的每个键）`);
         }
         out.set(`${section}.${key}`, RuntimeLimits.parseEntry(record, where, bound, envNames));
       }
       for (const key of Object.keys(body)) {
         if (!Object.prototype.hasOwnProperty.call(bounds, key)) {
-          throw new Error(
+          throw new OmniError(ErrorCode.UNKNOWN, 
             `defaults/limits.json 的 ${String(section)} 含未知键 '${String(key)}'（允许：${String(Object.keys(bounds).join(' / '))}）`,
           );
         }
@@ -407,7 +408,7 @@ export class RuntimeLimits {
     }
     for (const section of LIMIT_SECTIONS) {
       if (!Object.prototype.hasOwnProperty.call(raw, section)) {
-        throw new Error(`defaults/limits.json 缺少 ${String(section)} 段`);
+        throw new OmniError(ErrorCode.UNKNOWN, `defaults/limits.json 缺少 ${String(section)} 段`);
       }
     }
     return out;
@@ -429,35 +430,35 @@ export class RuntimeLimits {
     envNames: Set<string>,
   ): LimitEntry {
     if (!RuntimeLimits.isRecord(raw)) {
-      throw new Error(`${String(where)} 应为对象（{ value, env?, notes? }）`);
+      throw new OmniError(ErrorCode.UNKNOWN, `${String(where)} 应为对象（{ value, env?, notes? }）`);
     }
     for (const key of Object.keys(raw)) {
       if (!LIMIT_ENTRY_KEYS.has(key)) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `${String(where)} 含未知字段 '${String(key)}'（允许：${String([...LIMIT_ENTRY_KEYS].join(' / '))}）`,
         );
       }
     }
     const message = RuntimeLimits.rangeMessage(`${where}.value`, raw['value'], bounds);
     if (message !== undefined) {
-      throw new Error(message);
+      throw new OmniError(ErrorCode.UNKNOWN, message);
     }
     const value = raw['value'] as number;
     const env = raw['env'];
     if (env !== undefined) {
       if (typeof env !== 'string' || !LIMIT_ENV_NAME.test(env)) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `${String(where)}.env 应为形如 OMNI_XXX 的环境变量名（收到 ${String(JSON.stringify(env))}）`,
         );
       }
       if (envNames.has(env)) {
-        throw new Error(`${String(where)}.env 与其他限制项重复使用环境变量 ${String(env)}`);
+        throw new OmniError(ErrorCode.UNKNOWN, `${String(where)}.env 与其他限制项重复使用环境变量 ${String(env)}`);
       }
       envNames.add(env);
     }
     const notes = raw['notes'];
     if (notes !== undefined && (typeof notes !== 'string' || notes.trim() === '')) {
-      throw new Error(`${String(where)}.notes 应为非空字符串`);
+      throw new OmniError(ErrorCode.UNKNOWN, `${String(where)}.notes 应为非空字符串`);
     }
     return {
       value,

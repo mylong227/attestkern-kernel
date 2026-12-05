@@ -13,6 +13,7 @@ import { EnvelopeSignature } from "../envelopeSignature.ts";
 import { ExecutionCertificates } from "../executionCertificate.ts";
 import { ExecutionGraphs } from "../executionGraph.ts";
 import { ReceiptChain,type ReceiptSigner } from "../receiptChain.ts";
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** 审计包领域类（纯静态：构建/签名/摘要/四层一次复核的唯一实现）。 */
 export class AuditBundles {
@@ -113,7 +114,7 @@ export class AuditBundles {
           ...(options.exportedAt !== undefined ? { issuedAt: options.exportedAt } : {}),
         });
       if (receipt !== undefined && certificate.receipt === undefined) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `会话 ${String(certificate.sessionId)} 带回了回执链，但证书没有绑定链尾——` +
             `请用 ExecutionCertificates.build({receipt}) 重建证书，或不要传 certificate`,
         );

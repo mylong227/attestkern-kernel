@@ -1,5 +1,6 @@
 import type { PluginManifest } from '../../contracts/ports/plugin/pluginManifest.ts';
 import { DANGEROUS_PERMISSIONS,Permission,type PluginPermission } from './permission.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * Manifest —— 由本文件原顶层函数归并而来（每个方法对应一个原函数，语义与签名逐字保留）。
@@ -14,7 +15,7 @@ export class Manifest {
     const perms: PluginPermission[] = [];
     for (const raw of manifest.permissions ?? []) {
       if (!Permission.isPluginPermission(raw)) {
-        throw new Error(
+        throw new OmniError(ErrorCode.UNKNOWN, 
           `插件 "${String(manifest.name)}" 声明了未知权限: ${String(raw)}（合法项见 ALL_PERMISSIONS）`,
         );
       }
