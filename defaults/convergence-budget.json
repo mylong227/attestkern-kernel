@@ -1,10 +1,10 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-06",
+  "updatedAt": "2026-12-05",
   "metrics": {
     "src.lines": {
-      "max": 175905,
-      "note": "源码总行数；只降不升。2026-12-06 CR 修复：run_code 桥接跨 realm 加固 + 看门狗组合信号 + 流式重放 opt-in + 审批缓存入参摘要 + Anthropic max_tokens 地板 + llama 收尾/usage + 压缩提示去重（每处带守卫与注释，旧值不可达）"
+      "max": 175944,
+      "note": "源码总行数；只降不升。2026-12-06 CR 修复批次 1-2：run_code 跨 realm 加固、看门狗组合信号、流式重放 opt-in、审批缓存入参摘要、Anthropic max_tokens、llama 收尾/usage、压缩提示去重、OpenAI 部分 usage、AG-UI 顶层兜底、WorkbenchHub 订阅隔离、GraphStore id 归一化、插件沙箱接线（守卫与注释使旧值不可达）"
     },
     "src.files": {
       "max": 2755,
@@ -67,8 +67,8 @@
       "note": "verify 递归展开后的叶子检查数；verify.gates 只数顶层 6 段"
     },
     "reach.indexUnreachableLines": {
-      "max": 23204,
-      "note": "从 src/index.ts 单根不可达行；真实死代码的代理指标。2026-12-06 CR 修复随 src.lines 同步 +13 行（同源增量）"
+      "max": 23218,
+      "note": "从 src/index.ts 单根不可达行；真实死代码的代理指标。2026-12-06 CR 修复批次 1-2 随 src.lines 同步 +27 行（同源增量）"
     }
   }
 }
