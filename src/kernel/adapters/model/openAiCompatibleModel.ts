@@ -474,9 +474,8 @@ export class OpenAiCompatibleModel implements ModelPort {
     }
     // #S29 用量：OpenAI 兼容端点返回 usage.prompt_tokens / completion_tokens / total_tokens。
     // 另取提示缓存命中量（OpenAI `prompt_tokens_details.cached_tokens` 或 DeepSeek
-    // `prompt_cache_hit_tokens`）——缺字段时为 undefined，读者侧据此区分「未知」与「0 命中」。
-    // 2026-11-08 审计 P0-3：wire 的计数字段一律经 `TokenCount.of` 收窄（缺字段/NaN/字符串
-    // 一律记 0），否则一次畸形 usage 会让成本预算的累计值变成 NaN，硬熔断从此永不触发。
+    // wire 计数字段经 `TokenCount.of` 收窄（缺字段/NaN 记 0），避免畸形 usage 让预算累计变 NaN；
+    // 但「全缺」不得伪造全 0 用量（见 usageOf）。
     const usage = this.usageOf(body.usage);
     if (usage !== undefined) output.usage = usage;
     return output;
@@ -485,6 +484,11 @@ export class OpenAiCompatibleModel implements ModelPort {
   /** The total cannot be lower than the provider's known input and output counts. */
   private usageOf(usage: ChatCompletionResponse['usage']): ModelUsage | undefined {
     if (usage == null) return undefined;
+    // 「部分缺失」不得伪造成权威的全 0 用量：网关回 `{}` 时 prompt/completion/total 全缺，
+    // 交给 BudgetedModel 的本地估算兜底；否则成本账本记 $0、硬预算永不触发。
+    if (usage.prompt_tokens === undefined && usage.completion_tokens === undefined && usage.total_tokens === undefined) {
+      return undefined;
+    }
     const promptTokens = TokenCount.of(usage.prompt_tokens);
     const completionTokens = TokenCount.of(usage.completion_tokens);
     return {

@@ -127,13 +127,7 @@ export class GeminiModel implements ModelPort {
     }
   }
 
-  /**
-   * 流式生成（SSE）。
-   * @param request 模型请求（消息、工具、推理档位、温度、输出上限与取消信号）。
-   * @param callbacks 流式回调：文本增量走 `onText`，工具参数走 `onToolInput`。
-   * @returns 流结束后的完整输出（文本/思考拼接、工具调用、末帧用量、结束原因）。
-   *          响应体缺失或帧格式非法时 fail-closed 抛错，不伪造空成功。
-   */
+  /** 流式生成（SSE）：末帧用量入账；失败路径携带已累积 usage。 */
   public async stream(request: ModelRequest, callbacks: StreamCallbacks): Promise<ModelOutput> {
     const guard = this.guard.open(request);
     try {
@@ -159,15 +153,21 @@ export class GeminiModel implements ModelPort {
       };
       // 完成性标记（2026-11-07 审计 P0）：`[DONE]` 或带 finishReason 的末帧才算正常结束。
       let sawTerminal = false;
-      await sseParser.read(body, (event) => {
-        // 每个 SSE 事件块都算「有进展」：长响应只要持续吐字就不会被空闲超时误杀。
-        guard?.touch();
-        sawTerminal = this.handleStreamEvent(event.data, callbacks, state) || sawTerminal;
-      });
-      StreamCompleteness.assertComplete(
-        { terminal: sawTerminal, finishReason: state.finishReason },
-        'Gemini',
-      );
+      try {
+        await sseParser.read(body, (event) => {
+          // 每个 SSE 事件块都算「有进展」：长响应只要持续吐字就不会被空闲超时误杀。
+          guard?.touch();
+          sawTerminal = this.handleStreamEvent(event.data, callbacks, state) || sawTerminal;
+        });
+        StreamCompleteness.assertComplete(
+          { terminal: sawTerminal, finishReason: state.finishReason },
+          'Gemini',
+        );
+      } catch (error) {
+        // 失败路径同样入账：末帧前的用量已经真实产生，丢弃会让成本账本系统性偏低。
+        const wrapped = this.guard.wrap(error, guard, `Gemini 模型流式请求`);
+        throw wrapped instanceof ModelCallError ? ModelCallError.withUsage(wrapped, state.usage) : wrapped;
+      }
       const text = state.textChunks.join('');
       const reasoning = state.reasoningChunks.join('');
       return {

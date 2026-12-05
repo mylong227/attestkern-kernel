@@ -28,10 +28,7 @@ import { ToolArgumentParser } from './toolArgumentParser.ts';
 import { ToolCallIdAllocator } from './toolCallIdAllocator.ts';
 export type { LlamaCppConfig } from "./llamaCppModel/llamaCppConfig.ts";
 
-/**
- * @beta
- * 本地模型（Ollama / llama.cpp 原生 `/api/chat`）适配器。
- */
+/** 本地模型（Ollama / llama.cpp 原生 `/api/chat`）适配器。 */
 export class LlamaCppModel implements ModelPort {
   /** 流式工具槽位上界（2026-11-10 内存审计）：wire 的 index 不可信，不得直接撑大数组。 */
   private static readonly MAX_TOOL_SLOTS = 64;
@@ -89,26 +86,24 @@ export class LlamaCppModel implements ModelPort {
    */
   public async stream(request: ModelRequest, callbacks: StreamCallbacks): Promise<ModelOutput> {
     const guard = this.guard.open(request);
+    const seen: { usage?: ModelUsage | undefined } = {};
     try {
-      return await this.streamRequest(request, callbacks, guard);
+      return await this.streamRequest(request, callbacks, guard, seen);
     } catch (error) {
-      throw this.guard.wrap(error, guard, `本地模型流式请求`);
+      // 失败路径同样入账：已解析出的 usage 真实产生，丢弃会让成本账本偏低。
+      const wrapped = this.guard.wrap(error, guard, `本地模型流式请求`);
+      throw wrapped instanceof ModelCallError ? ModelCallError.withUsage(wrapped, seen.usage) : wrapped;
     } finally {
       guard?.dispose();
     }
   }
 
-  /**
-   * 流式生成主体（守卫生命周期由 `stream` 掌管）。
-   * @param request 模型请求。
-   * @param callbacks 流式回调集合。
-   * @param guard 本次请求的空闲超时守卫（`undefined` = 既无空闲超时也无调用方信号）。
-   * @returns 流结束后的完整输出。
-   */
+  /** 流式生成主体（守卫生命周期由 `stream` 掌管）。 */
   private async streamRequest(
     request: ModelRequest,
     callbacks: StreamCallbacks,
     guard: RequestStallGuard | undefined,
+    seen?: { usage?: ModelUsage | undefined },
   ): Promise<ModelOutput> {
     const response = await fetch(
       `${this.config.baseUrl}/api/chat`,
@@ -158,6 +153,7 @@ export class LlamaCppModel implements ModelPort {
           this.mergeToolCalls(toolCalls, obj.message.tool_calls);
         }
         usage = this.usageFromChunk(obj, usage);
+        if (seen !== undefined) seen.usage = usage;
         if (typeof obj.done_reason === 'string' && obj.done_reason !== '') {
           doneReason = obj.done_reason;
         }
@@ -178,6 +174,7 @@ export class LlamaCppModel implements ModelPort {
     }
     const tail = buffer.trim();
     usage = this.consumeTail(tail, callbacks, chunks, toolCalls, usage);
+    if (seen !== undefined) seen.usage = usage;
     StreamCompleteness.assertComplete({ terminal: sawDone, finishReason: doneReason }, 'Ollama');
     const output: {
       text?: string;

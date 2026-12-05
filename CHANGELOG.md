@@ -1,3 +1,15 @@
+## Unreleased — 2026-12-05（失败调用的 usage 不再丢弃）
+
+### Fixed
+- Anthropic / Gemini / llama.cpp 流式失败路径把已解析出的 usage 附到错误上（`ModelCallError.withUsage`）：`message_start` / 末帧用量在失败前已真实产生，旧实现丢弃导致成本账本系统性偏低。
+- OpenAI 兼容 `usageOf`：`prompt_tokens` / `completion_tokens` / `total_tokens` 三字段全缺时返回 `undefined`（交给本地估算），不再伪造「权威全 0 用量」让预算与成本护栏失效。
+
+### Added
+- 判据：`usage:{}` ⇒ `undefined`；部分计入 ⇒ `total ≥ prompt + completion`。
+
+### Notes
+- 三个适配器复用既有 `ModelCallError.withUsage`，不新增公共契约；`src.lines` 净增 0（由同文件冗余注释抵扣）。
+
 ## Unreleased — 2026-12-05（流式已投递增量后不再整条重放）
 
 ### Fixed

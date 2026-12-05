@@ -16,6 +16,7 @@ type AnthropicWireBlock,
 type AnthropicWireMessage,
 } from './anthropicCacheBreakpoints.ts';
 import type { AnthropicModelConfig } from "./anthropicModel/anthropicModelConfig.ts";
+import { ModelCallError } from '../../../contracts/ports/model/model.ts';
 import type { AnthropicResponse } from "./anthropicModel/anthropicResponse.ts";
 import { AnthropicThinking } from './anthropicThinking.ts';
 import {
@@ -84,12 +85,8 @@ export class AnthropicModel implements ModelPort {
     }
   }
 
-  /** 流式生成（SSE）。
-   * @param request 模型请求（消息、工具规格与可选取消信号）。
-   * @param callbacks 流式回调集合：文本增量与工具参数增量实时推送。
-   * @returns 流结束后的完整输出：文本按增量顺序拼接；用量由 message_start/message_delta
-   *          两类事件离线累积后合成。响应体缺失时降级为非流式 generate；非 2xx 时抛出错误。
-   */
+  /** 流式生成（SSE）：文本/推理/工具增量实时推送，用量由 message_start/message_delta 累积；
+   *  失败路径同样携带已累积 usage。 */
   public async stream(request: ModelRequest, callbacks: StreamCallbacks): Promise<ModelOutput> {
     const guard = this.guard.open(request);
     try {
@@ -101,13 +98,7 @@ export class AnthropicModel implements ModelPort {
     }
   }
 
-  /**
-   * 流式生成主体（守卫生命周期由 `stream` 掌管）。
-   * @param request 模型请求。
-   * @param callbacks 流式回调集合。
-   * @param guard 本次请求的空闲超时守卫（`undefined` = 既无空闲超时也无调用方信号）。
-   * @returns 流结束后的完整输出。
-   */
+  /** 流式生成主体（守卫生命周期由 `stream` 掌管）。 */
   private async streamRequest(
     request: ModelRequest,
     callbacks: StreamCallbacks,
@@ -137,21 +128,28 @@ export class AnthropicModel implements ModelPort {
     // 完成性判据（2026-11-07 审计 P0）：Anthropic 以 `message_stop` 收尾；EOF 前没见过它，
     // 且也没拿到 `stop_reason` ⇒ 连接被中途切断，半截工具参数不得当成功。
     let sawTerminal = false;
-    await sseParser.read(body, (event) => {
-      // 每个 SSE 事件块都算「有进展」：只要流持续吐字，长响应就不会被空闲超时误杀。
-      guard?.touch();
-      sawTerminal =
-        this.handleEvent(event.data, callbacks, chunks, toolBlocks, usageState, reasoningChunks) ||
-        sawTerminal;
-    });
-    StreamCompleteness.assertComplete(
-      {
-        terminal: sawTerminal,
-        finishReason:
-          typeof usageState.stop_reason === 'string' ? usageState.stop_reason : undefined,
-      },
-      'Anthropic',
-    );
+    try {
+      await sseParser.read(body, (event) => {
+        // 每个 SSE 事件块都算「有进展」：只要流持续吐字，长响应就不会被空闲超时误杀。
+        guard?.touch();
+        sawTerminal =
+          this.handleEvent(event.data, callbacks, chunks, toolBlocks, usageState, reasoningChunks) ||
+          sawTerminal;
+      });
+      StreamCompleteness.assertComplete(
+        {
+          terminal: sawTerminal,
+          finishReason:
+            typeof usageState.stop_reason === 'string' ? usageState.stop_reason : undefined,
+        },
+        'Anthropic',
+      );
+    } catch (error) {
+      // 失败路径同样入账：message_start 已给 input/cache 用量，丢弃会让成本账本偏低。
+      const usage = AnthropicUsage.toModelUsage(usageState, this.promptCache.readAnthropic(usageState));
+      const wrapped = this.guard.wrap(error, guard, `Anthropic 模型流式请求`);
+      throw wrapped instanceof ModelCallError ? ModelCallError.withUsage(wrapped, usage) : wrapped;
+    }
     const usage = AnthropicUsage.toModelUsage(
       usageState,
       this.promptCache.readAnthropic(usageState),
