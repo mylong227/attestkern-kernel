@@ -21,7 +21,7 @@
 
 ## 2. 漂移预算（只降不升）
 
-`npm run drift:check` 实测 16 项指标，任何一项超预算即红。完整口径见
+`npm run drift:check` 实测 17 项指标，任何一项超预算即红。完整口径见
 `defaults/convergence-budget.json` 的 `note` 字段；摘要：
 
 | 维度 | 指标 | 为什么测它 |
@@ -32,6 +32,7 @@
 | 回合 | `core.turnWiringFields` | 回合装配字段 |
 | 测试 | `tests.sourceText` | 用 lint 冒充测试的文件数 |
 | 过程 | `scripts.lines` / `verify.gates` / `verify.checks` | 门禁不得反超产品代码 |
+| 错误 | `errors.bareThrows` | 未带机读码的裸抛；目标 0 |
 | 死代码 | `reach.indexUnreachableLines` | 子路径导出洗白不了的不可达行 |
 | 文档 | `docs.bytes` | 会过期的数字不许写进文档 |
 
@@ -54,8 +55,7 @@
 | 8 | 行为基准 | ✅ | fixture 摘要 + 参考解自检（`bench/behavior-baseline.json`，CI 跑）；真实模型基线 `bench/longtask-model-baseline.json`（deepseek-flash，23 任务）：pass@1 1.000 / 952k tokens / 0 verify fail |
 | 9 | 默认路径外代码 | ✅ | 424 个索引不可达文件全部由 `offpath-policy.json` 分类（可选适配器 / 离线评测 / 协议 / 类型 / 公开入口）；未分类即红 |
 
-**残余（需要外部输入，不是代码欠账）**：配置到 30 需产品决定删哪些开关；真实模型跑分需要
-凭据（本机已用用户配置的 DeepSeek 凭据跑出基线，CI 不复跑以免产生费用）。
+**残余**：配置删减需产品决定；真实模型跑分需凭据（CI 不复跑以免产生费用）。
 
 ---
 
@@ -75,7 +75,7 @@
 
 ```bash
 npm run verify           # 16 道门禁（含 offpath / drift / boundary / arch / wiring / api / cross）
-npm run drift:check      # 16 项结构预算（只降不升）
+npm run drift:check      # 17 项结构预算（只降不升）
 npm run bench:behavior   # 40 fixture 摘要 + 参考解自检（CI 跑）
 npm run consumer:check   # 应用深路径导入棘轮（有应用仓时；只降不升）
 (cd ../omniharness-app && npm run verify)  # 应用全量：typecheck / web test / build / smoke / desktop

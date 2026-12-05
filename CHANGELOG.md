@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（裸 throw 规范债变为只降不升指标）
+
+### Added
+- `drift:check` 新增 `errors.bareThrows`（基线 512）：未带机读码的裸 `throw new Error` 只能减少，F-19 从「人眼债」变成可实测棘轮，后续逐批迁 `OmniError`。
+
+### Notes
+- 漂移指标 16 → 17；文档同步。
+
 ## Unreleased — 2026-12-05（失败自纠改用机读错误码）
 
 ### Changed

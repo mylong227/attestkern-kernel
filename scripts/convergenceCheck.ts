@@ -1,7 +1,6 @@
 /**
  * 漂移预算门禁（`npm run drift:check`）：每个指标一个预算（`defaults/convergence-budget.json`），
  * 实测 > 预算即红；`--update` 只能下调（上调须 `--force` 并写理由）。指标全部从仓库事实实测。
- * 新指标默认预算 = 当前实测值，之后只降不升；文档不得写会随代码变化的计数。
  * 用法：`node scripts/convergenceCheck.ts [--update [--force]]`。
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -86,6 +85,12 @@ export class ConvergenceCheck {
       measure: (root) => ConvergenceCheck.srcMatchesOf(root, /\b(?:measuredTokens|usageTokens|spentTokens)\s*(?:\+=|=[^=;]*\+)|\+=\s*(?:[\w.]+\.)?(?:measuredTokens|usageTokens|totalTokens)\b/g, true),
     },
     {
+      id: 'errors.bareThrows',
+      label: '裸 throw new Error（未带机读码）',
+      unit: '处',
+      measure: (root) => ConvergenceCheck.srcMatchesOf(root, /throw new Error\(/g, true),
+    },
+    {
       id: 'tests.sourceText',
       label: '断言源码文本的测试',
       unit: '个文件',
@@ -135,12 +140,7 @@ export class ConvergenceCheck {
     for (const metric of ConvergenceCheck.METRICS) out.set(metric.id, metric.measure(root));
     return out;
   }
-  /**
-   * 读取预算文件（缺失 / 坏 JSON / 形状不符一律抛错）。
-   *
-   * @param root 仓库根。
-   * @returns 预算文件内容。
-   */
+  /** 读取预算文件（缺失 / 坏 JSON / 形状不符一律抛错）。 */
   public static loadBudget(root: string): BudgetFile {
     const path = join(root, ConvergenceCheck.BUDGET_PATH);
     if (!existsSync(path)) {
