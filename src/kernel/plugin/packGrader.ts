@@ -39,13 +39,9 @@ export type { PackRating } from "./packGrader/packRating.ts";
 export type { SandboxLegVerdict } from "./packGrader/sandboxLegVerdict.ts";
 
 import type { PackGradeObserver } from "./packGrader/packGradeObserver.ts";
-
 import type { PackRating } from "./packGrader/packRating.ts";
-
 import type { SandboxLegVerdict } from "./packGrader/sandboxLegVerdict.ts";
-
 import type { PackGradeInput } from "./packGrader/packGradeInput.ts";
-
 import type { PackGradeReport } from "./packGrader/packGradeReport.ts";
 
 /** 技能包分级器。 */

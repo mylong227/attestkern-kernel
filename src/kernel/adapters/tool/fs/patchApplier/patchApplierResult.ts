@@ -1,4 +1,3 @@
-
 /** 单文件应用结果（向后兼容 {@link PatchApplier.apply}）。 */
 export interface PatchApplierResult {
   /** 应用是否成功。 */

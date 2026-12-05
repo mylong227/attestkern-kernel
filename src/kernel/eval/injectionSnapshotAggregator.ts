@@ -19,15 +19,10 @@ export type { SnapshotReport } from "./injectionSnapshotAggregator/snapshotRepor
 export type { SourceStat } from "./injectionSnapshotAggregator/sourceStat.ts";
 
 import type { CaseOutcome } from "./injectionSnapshotAggregator/caseOutcome.ts";
-
 import type { CategoryStat } from "./injectionSnapshotAggregator/categoryStat.ts";
-
 import type { SourceStat } from "./injectionSnapshotAggregator/sourceStat.ts";
-
 import type { SnapshotReport } from "./injectionSnapshotAggregator/snapshotReport.ts";
-
 import type { SourceAccumulator } from "./injectionSnapshotAggregator/sourceAccumulator.ts";
-
 import type { CategoryAccumulator } from "./injectionSnapshotAggregator/categoryAccumulator.ts";
 
 /** 除法守卫（分母为 0 时返回 0）。 */

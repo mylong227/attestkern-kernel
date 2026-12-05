@@ -1,15 +1,11 @@
-
 import type { StringReplaceRequest } from "./stringReplaceEditor/stringReplaceRequest.ts";
 export type { MatchKind } from "./stringReplaceEditor/matchKind.ts";
 export type { StringReplaceOutcome } from "./stringReplaceEditor/stringReplaceOutcome.ts";
 export type { StringReplaceRequest } from "./stringReplaceEditor/stringReplaceRequest.ts";
 
 import type { StringReplaceOutcome } from "./stringReplaceEditor/stringReplaceOutcome.ts";
-
 import type { MatchKind } from "./stringReplaceEditor/matchKind.ts";
-
 import type { TextRange } from "./stringReplaceEditor/textRange.ts";
-
 import type { NormalizedText } from "./stringReplaceEditor/normalizedText.ts";
 
 /** 单行开头的行号前缀（`  12→` / `12:` / `12|` / `12\t`），最多回看 12 个字符。 */

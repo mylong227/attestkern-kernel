@@ -281,3 +281,25 @@ test('⑮ 子智能体上下文根优先；显式注入的账本承担基线', a
     });
   });
 });
+
+test('⑯ 缺 content 或不是字符串 ⇒ 拒绝且一个字节不写；显式空串仍可清空', async () => {
+  await withTemp(async (dir, file) => {
+    const tool = new WriteFileTool(dir);
+    // 端口的 schema 校验挡不到直接调 handle 的路径：这里必须自己守住（缺省写入会静默清空已有文件）。
+    const message = (received: string): string =>
+      `content 必须是字符串（收到${received}）；本次未写入。省略 content 不是清空——确认清空请显式传空串`;
+    assert.deepEqual(await tool.handle(callOf('c1', 'a.txt'), ctxOf(dir)), { callId: 'c1', ok: false, error: message('缺省') });
+    assert.deepEqual(
+      await tool.handle({ id: 'c2', name: 'write_file', arguments: { path: 'a.txt', content: null } }, ctxOf(dir)),
+      { callId: 'c2', ok: false, error: message(' object') },
+    );
+    assert.deepEqual(
+      await tool.handle({ id: 'c3', name: 'write_file', arguments: { path: 'a.txt', content: 42 } }, ctxOf(dir)),
+      { callId: 'c3', ok: false, error: message(' number') },
+    );
+    assert.equal(await readFile(file, 'utf8'), 'L1\nL2\n', '已有文件不得被清空');
+    assert.equal(await exists(`${file}.bak`), false, '没有写入就不留备份');
+    assert.equal((await tool.handle(callOf('c4', 'a.txt', ''), ctxOf(dir))).ok, true);
+    assert.equal(await readFile(file, 'utf8'), '', '显式空串 = 确认清空');
+  });
+});

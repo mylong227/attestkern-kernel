@@ -3,13 +3,13 @@
  *
  * 钉住的行为：候选形状与大小上限、写盘前淘汰的逐候选如实列出、没有测试命令时的明确指引、
  * 「临时写入 → 跑测试 → 恢复原文」全程持锁、只有通过者才写回（`.bak` + 账本基线）、
- * 全部失败一个字节不落盘、平局裁决（体量 > noul > 序号，决策引擎 fail-open）、超时口径，
+ * 全部失败候选一个字节不落盘、平局裁决（体量 > noul > 序号，决策引擎 fail-open）、超时口径，
  * 以及两类并发保护：候选计算后 / 验证期间目标被外部改动时，**既不写候选、也不得拿旧原文
- * 覆盖别人的改动**。
+ * 覆盖别人的改动**（验证期间的改动留档到 `.omniharness/patch-candidates/`，不占用 `.bak`）。
  */
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PatchCandidatesTool } from '../../src/kernel/adapters/tool/fs/patchCandidatesTool.ts';
@@ -17,6 +17,7 @@ import {
   WorkspaceFileCoordinator,
   type FileWriteLease,
 } from '../../src/kernel/adapters/tool/fs/workspaceFileCoordinator.ts';
+import { log } from '../../src/kernel/util/logger.ts';
 import { SelfVerifyPolicy } from '../../src/kernel/adapters/tool/verify/selfVerifyPolicy.ts';
 import type {
   DecisionEngine,
@@ -77,6 +78,23 @@ const withTemp = async <T>(fn: (dir: string, file: string) => Promise<T>): Promi
     WorkspaceFileCoordinator.forget(dir);
     await rm(dir, { recursive: true, force: true });
   }
+};
+
+/** 工作区内的留档目录（测试运行期间目标被改动时，恢复前的内容落在这里）。 */
+const ARCHIVE_ROOT = (dir: string): string => join(dir, '.omniharness', 'patch-candidates');
+
+/** 列出留档目录下的文件名（目录不存在时为空）。 */
+const listArchives = async (dir: string): Promise<string[]> =>
+  readdir(ARCHIVE_ROOT(dir)).catch(() => []);
+
+/** 接管 `log.warn` 收集告警事件名（用完必须在 finally 里 `restore()`）。 */
+const captureWarnings = (): { readonly events: readonly string[]; readonly restore: () => void } => {
+  const events: string[] = [];
+  const original = log.warn;
+  log.warn = (msg: string): void => {
+    events.push(msg);
+  };
+  return { events, restore: () => { log.warn = original; } };
 };
 
 /** 脚本化的一次测试结果（按调用顺序出队）。 */
@@ -563,6 +581,7 @@ test('⑭ 候选计算后目标被外部改动：不写候选，也**不得**把
     assert.equal(runner.observed.length, 0);
     assert.equal(await readFile(file, 'utf8'), EXTERNAL);
     assert.equal(await exists(`${file}.bak`), false);
+    assert.deepEqual(await listArchives(dir), [], '核对不过就不进恢复，也就没有留档');
   });
 });
 
@@ -622,5 +641,230 @@ test('⑰ 子智能体上下文根优先；会话取消信号原样传给执行�
         [isolated, 'sub-1', controller.signal],
       ]);
     });
+  });
+});
+
+test('⑱ 验证运行期间目标被绕过锁的外部写入改动 ⇒ 仍恢复原文；窗口内的改动留档到 .omniharness/patch-candidates/ 并在结果里指明', async () => {
+  await withTemp(async (dir, file) => {
+    // 用户自己的 .bak 不能被留档占用或覆盖。
+    await writeFile(`${file}.bak`, 'USER BACKUP\n', 'utf8');
+    const runner = new FakeRunner(file, [{ exitCode: 1 }, { exitCode: 1 }]);
+    // 只有第 0 个候选的测试窗口内发生外部写入；第 1 个候选的窗口内文件没被动过。
+    let runs = 0;
+    runner.duringRun = async () => {
+      runs += 1;
+      if (runs === 1) await writeFile(file, EXTERNAL, 'utf8');
+    };
+    const warnings = captureWarnings();
+    try {
+      const result = await new PatchCandidatesTool(dir, { policy: policyOf(), runner }).handle(
+        callOf('c', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]),
+        ctxOf(dir),
+      );
+      assert.equal(result.ok, false);
+      assert.equal(await readFile(file, 'utf8'), BROKEN, '恢复原文是契约（测试自身的副作用同样恢复）');
+      assert.equal(await readFile(`${file}.bak`, 'utf8'), 'USER BACKUP\n', '留档不占用 <file>.bak 备份位');
+      const archives = await listArchives(dir);
+      assert.equal(archives.length, 1);
+      assert.match(String(archives[0]), /^calc\.ts\.0\.[0-9a-f]{12}\.bak$/, '按「目标 + 候选序号 + 内容摘要」命名');
+      assert.equal(
+        await readFile(join(ARCHIVE_ROOT(dir), String(archives[0])), 'utf8'),
+        EXTERNAL,
+        '被恢复覆盖的窗口内改动留档，不被静默丢弃',
+      );
+      assert.deepEqual(warnings.events, ['tool.patch_candidates.restore.archived'], '留档必留一条告警');
+      assert.ok(
+        result.error?.includes('恢复前的内容已留档到 .omniharness/patch-candidates/calc.ts.0.'),
+        '失败结果里指明留档路径',
+      );
+      assert.equal(runner.observed[1]?.content, `${SWAPPED_LINE}\n`, '恢复之后，下一个候选照常在原文上验证');
+    } finally {
+      warnings.restore();
+    }
+  });
+});
+
+test('⑲ 新建文件的候选在验证期间被改 ⇒ 候选照常参与裁决；窗口内的内容留档（新文件同样不占用 .bak）', async () => {
+  await withTemp(async (dir) => {
+    const created = join(dir, 'fresh.ts');
+    const external = 'export const external = 1;\n';
+    const runner = new FakeRunner(created, [{ exitCode: 0 }, { exitCode: 1 }]);
+    let runs = 0;
+    runner.duringRun = async () => {
+      runs += 1;
+      if (runs === 1) await writeFile(created, external, 'utf8');
+    };
+    const result = await new PatchCandidatesTool(dir, { policy: policyOf(), runner }).handle(
+      callOf('c', [createFile('fresh.ts', ['export const a = 1;']), patchOf(SWAPPED_LINE)]),
+      ctxOf(dir),
+    );
+    assert.equal(result.ok, true);
+    assert.equal(await readFile(created, 'utf8'), 'export const a = 1;\n', '胜出的新建候选落盘');
+    const archives = await listArchives(dir);
+    assert.equal(archives.length, 1);
+    assert.match(String(archives[0]), /^fresh\.ts\.0\.[0-9a-f]{12}\.bak$/);
+    assert.equal(await readFile(join(ARCHIVE_ROOT(dir), String(archives[0])), 'utf8'), external, '窗口内的内容留档');
+    assert.ok(result.output?.includes('恢复前的内容已留档到 .omniharness/patch-candidates/fresh.ts.0.'), '成功结果里指明留档路径');
+  });
+});
+
+test('⑳ 已有文件 + 候选通过：窗口内改动的留档不会被胜出候选写回时的 .bak 覆盖', async () => {
+  await withTemp(async (dir, file) => {
+    const runner = new FakeRunner(file, [{ exitCode: 0 }, { exitCode: 0 }]);
+    let runs = 0;
+    runner.duringRun = async () => {
+      runs += 1;
+      if (runs === 1) await writeFile(file, EXTERNAL, 'utf8');
+    };
+    const result = await new PatchCandidatesTool(dir, { policy: policyOf(), runner }).handle(
+      callOf('c', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]),
+      ctxOf(dir),
+    );
+    assert.equal(result.ok, true);
+    assert.equal(await readFile(file, 'utf8'), `${PLUS_LINE}\n`, '同体量平局按序号取 #0');
+    assert.equal(await readFile(`${file}.bak`, 'utf8'), BROKEN, '写回的 .bak 仍是候选原文（写回工具的备份位语义不变）');
+    const archives = await listArchives(dir);
+    assert.equal(archives.length, 1, '留档不与 .bak 抢位，写回之后仍在');
+    assert.equal(await readFile(join(ARCHIVE_ROOT(dir), String(archives[0])), 'utf8'), EXTERNAL);
+    assert.ok(result.output?.includes('恢复前的内容已留档到 .omniharness/patch-candidates/calc.ts.0.'), '成功结果里指明留档路径');
+  });
+});
+
+test('㉑ 窗口内没有改动 ⇒ 不留档、结果不带留档提示、也没有告警', async () => {
+  await withTemp(async (dir) => {
+    const runner = new FakeRunner(join(dir, 'calc.ts'), [{ exitCode: 1 }, { exitCode: 0 }]);
+    const warnings = captureWarnings();
+    try {
+      const result = await new PatchCandidatesTool(dir, { policy: policyOf(), runner }).handle(
+        callOf('c', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]),
+        ctxOf(dir),
+      );
+      assert.equal(result.ok, true);
+      assert.equal(result.output?.includes('留档'), false);
+      assert.deepEqual(await listArchives(dir), []);
+      assert.deepEqual(warnings.events, []);
+    } finally {
+      warnings.restore();
+    }
+  });
+});
+
+test('㉒ 留档失败不挡恢复：留档目录写不进去时只告警，原文照常恢复，结果不谎报留档路径', async () => {
+  await withTemp(async (dir, file) => {
+    // 用一个同名文件占住留档目录：建目录必然失败。
+    await mkdir(join(dir, '.omniharness'), { recursive: true });
+    await writeFile(join(dir, '.omniharness', 'patch-candidates'), 'not a directory', 'utf8');
+    const runner = new FakeRunner(file, [{ exitCode: 1 }, { exitCode: 1 }]);
+    runner.duringRun = () => writeFile(file, EXTERNAL, 'utf8');
+    const warnings = captureWarnings();
+    try {
+      const result = await new PatchCandidatesTool(dir, { policy: policyOf(), runner }).handle(
+        callOf('c', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]),
+        ctxOf(dir),
+      );
+      assert.equal(await readFile(file, 'utf8'), BROKEN, '留档是附带保护，失败也必须恢复原文');
+      assert.deepEqual(warnings.events, ['tool.patch_candidates.restore.archive_failed', 'tool.patch_candidates.restore.archive_failed']);
+      assert.equal(result.error?.includes('留档'), false, '没留成档就不谎报留档路径');
+    } finally {
+      warnings.restore();
+    }
+  });
+});
+
+test('㉓ 新建文件的候选在验证期间被删除 ⇒ 无内容可留档，候选照常参与裁决、不报留档', async () => {
+  await withTemp(async (dir) => {
+    const created = join(dir, 'fresh.ts');
+    const runner = new FakeRunner(created, [{ exitCode: 0 }, { exitCode: 1 }]);
+    runner.duringRun = () => rm(created, { force: true });
+    const warnings = captureWarnings();
+    try {
+      const result = await new PatchCandidatesTool(dir, { policy: policyOf(), runner }).handle(
+        callOf('c', [createFile('fresh.ts', ['export const a = 1;']), patchOf(SWAPPED_LINE)]),
+        ctxOf(dir),
+      );
+      assert.equal(result.ok, true);
+      assert.equal(await readFile(created, 'utf8'), 'export const a = 1;\n', '胜出的新建候选照常落盘');
+      assert.deepEqual(await listArchives(dir), []);
+      assert.deepEqual(warnings.events, []);
+    } finally {
+      warnings.restore();
+    }
+  });
+});
+
+test('㉔ 执行器改了目标之后抛错 ⇒ 留档信息跟到「未运行」这条出口上，原文照常恢复', async () => {
+  await withTemp(async (dir, file) => {
+    const runner = new FakeRunner(file, [{ exitCode: 1 }, { exitCode: 1 }]);
+    // 只有第 0 个候选的执行器在改动目标后抛错；第 1 个候选正常失败。
+    let runs = 0;
+    runner.duringRun = async () => {
+      runs += 1;
+      if (runs > 1) return;
+      await writeFile(file, EXTERNAL, 'utf8');
+      throw new Error('runner exploded');
+    };
+    const result = await new PatchCandidatesTool(dir, { policy: policyOf(), runner }).handle(
+      callOf('c', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]),
+      ctxOf(dir),
+    );
+    assert.match(
+      result.error ?? '',
+      /^全部候选均未通过真实测试，工作区已恢复原状：#0 未运行：runner exploded；#1 失败（exit=1，truncated=false）\n注意：验证期间目标被改动，恢复前的内容已留档到 \.omniharness\/patch-candidates\/calc\.ts\.0\.[0-9a-f]{12}\.bak$/,
+    );
+    assert.equal(await readFile(file, 'utf8'), BROKEN, '执行器抛错也必须恢复原文');
+    const archives = await listArchives(dir);
+    assert.equal(archives.length, 1);
+    assert.equal(await readFile(join(ARCHIVE_ROOT(dir), String(archives[0])), 'utf8'), EXTERNAL);
+  });
+});
+
+test('㉕ 候选窗口内留过档、随后写回被放弃 ⇒ 失败结果同样带上留档路径', async () => {
+  await withTemp(async (dir, file) => {
+    const runner = new FakeRunner(file, [{ exitCode: 0 }, { exitCode: 1 }]);
+    // 第 0 个候选的窗口内发生一次外部写入（留档）；写回加锁前又发生一次（写回被放弃）。
+    let runs = 0;
+    runner.duringRun = async () => {
+      runs += 1;
+      if (runs === 1) await writeFile(file, EXTERNAL, 'utf8');
+    };
+    const tool = new PatchCandidatesTool(dir, { policy: policyOf(), runner });
+    const result = await withLockSeam(
+      dir,
+      async (attempt) => {
+        if (attempt === 2) await writeFile(file, EXTERNAL, 'utf8');
+      },
+      () => tool.handle(callOf('c', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]), ctxOf(dir)),
+    );
+    assert.match(
+      result.error ?? '',
+      /^写回候选失败: 目标 calc\.ts 在候选验证期间被其他会话修改，已放弃写回\n注意：验证期间目标被改动，恢复前的内容已留档到 \.omniharness\/patch-candidates\/calc\.ts\.0\.[0-9a-f]{12}\.bak$/,
+    );
+    assert.equal(await readFile(file, 'utf8'), EXTERNAL, '写回被放弃，外部改动保留');
+    assert.equal((await listArchives(dir)).length, 1, '窗口内的那次改动仍留档');
+  });
+});
+
+test('㉖ 已有文件在验证期间被删除 ⇒ 没有内容可留档但记一条告警；原文被恢复，结果不报留档', async () => {
+  await withTemp(async (dir, file) => {
+    const runner = new FakeRunner(file, [{ exitCode: 1 }, { exitCode: 1 }]);
+    // 只有第 0 个候选的窗口内发生删除。
+    let runs = 0;
+    runner.duringRun = async () => {
+      runs += 1;
+      if (runs === 1) await rm(file, { force: true });
+    };
+    const warnings = captureWarnings();
+    try {
+      const result = await new PatchCandidatesTool(dir, { policy: policyOf(), runner }).handle(
+        callOf('c', [patchOf(PLUS_LINE), patchOf(SWAPPED_LINE)]),
+        ctxOf(dir),
+      );
+      assert.equal(await readFile(file, 'utf8'), BROKEN, '删除同样被恢复');
+      assert.deepEqual(warnings.events, ['tool.patch_candidates.restore.deleted'], '「复活」不静默');
+      assert.deepEqual(await listArchives(dir), []);
+      assert.equal(result.error?.includes('留档'), false, '没有内容可留档，就不谎报留档路径');
+    } finally {
+      warnings.restore();
+    }
   });
 });

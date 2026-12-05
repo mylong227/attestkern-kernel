@@ -33,13 +33,9 @@ export type { DecompositionStep } from "./decompositionBench/decompositionStep.t
 export type { DependencyEdge } from "./decompositionBench/dependencyEdge.ts";
 
 import type { DecompositionPlan } from "./decompositionBench/decompositionPlan.ts";
-
 import type { DependencyEdge } from "./decompositionBench/dependencyEdge.ts";
-
 import type { DecompositionSpec } from "./decompositionBench/decompositionSpec.ts";
-
 import type { DecompositionIssue } from "./decompositionBench/decompositionIssue.ts";
-
 import type { DecompositionScore } from "./decompositionBench/decompositionScore.ts";
 
 /**

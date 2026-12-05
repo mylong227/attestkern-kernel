@@ -24,15 +24,10 @@ export type { UnpackBundleOptions } from "./pluginBundler/unpackBundleOptions.ts
 export type { UnpackBundleResult } from "./pluginBundler/unpackBundleResult.ts";
 
 import type { BundlePatch } from "./pluginBundler/bundlePatch.ts";
-
 import type { BundleManifest } from "./pluginBundler/bundleManifest.ts";
-
 import type { PackBundleOptions } from "./pluginBundler/packBundleOptions.ts";
-
 import type { PackBundleResult } from "./pluginBundler/packBundleResult.ts";
-
 import type { UnpackBundleOptions } from "./pluginBundler/unpackBundleOptions.ts";
-
 import type { UnpackBundleResult } from "./pluginBundler/unpackBundleResult.ts";
 
 /**

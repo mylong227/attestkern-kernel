@@ -3,7 +3,7 @@
   "updatedAt": "2026-12-05",
   "metrics": {
     "src.lines": {
-      "max": 175664,
+      "max": 175654,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {
@@ -59,7 +59,7 @@
       "note": "verify 串联门禁数；目标 ≤8，新增门禁必须先合并旧门禁"
     },
     "reach.indexUnreachableLines": {
-      "max": 23207,
+      "max": 23172,
       "note": "从 src/index.ts 单根不可达行；真实死代码的代理指标（子路径洗白不影响）"
     }
   }

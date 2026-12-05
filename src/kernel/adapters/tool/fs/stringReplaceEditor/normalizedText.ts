@@ -1,4 +1,3 @@
-
 /** 归一化后的文本及其到原文的下标映射。 */
 export interface NormalizedText {
   /** 归一化后的文本。 */

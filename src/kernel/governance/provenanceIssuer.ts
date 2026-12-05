@@ -35,15 +35,10 @@ export type { ProvenanceProblemCode } from "./provenanceIssuer/provenanceProblem
 export type { ProvenanceVerification } from "./provenanceIssuer/provenanceVerification.ts";
 
 import type { ProvenanceAsset } from "./provenanceIssuer/provenanceAsset.ts";
-
 import type { ProvenanceCertificate } from "./provenanceIssuer/provenanceCertificate.ts";
-
 import type { ProvenanceProblemCode } from "./provenanceIssuer/provenanceProblemCode.ts";
-
 import type { ProvenanceObserver } from "./provenanceIssuer/provenanceObserver.ts";
-
 import type { ProvenanceVerification } from "./provenanceIssuer/provenanceVerification.ts";
-
 import type { ProvenanceBuildRequest } from "./provenanceIssuer/provenanceBuildRequest.ts";
 
 /** 台账条目形状（只到复核实际取值/序列化的深度）。 */

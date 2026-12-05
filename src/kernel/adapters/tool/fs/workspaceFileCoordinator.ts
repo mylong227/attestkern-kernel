@@ -60,7 +60,6 @@ const DEFAULT_PROCESS_WAIT_MS = 2_000;
 const DEFAULT_LEASE_MS = 30_000;
 
 import type { WorkspaceFileCoordinatorOptions } from "./workspaceFileCoordinator/workspaceFileCoordinatorOptions.ts";
-
 import type { CoordinatorLimits } from "./workspaceFileCoordinator/coordinatorLimits.ts";
 
 /** 工作区文件访问协调器（每个工作区根一个实例，同进程内共享）。 */

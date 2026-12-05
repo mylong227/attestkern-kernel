@@ -3,13 +3,9 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { DecisionEngine } from '../../../../contracts/ports/decision/decisionEngine.ts';
 import type { TestCommandRunner } from '../../../../contracts/ports/runtime/testCommandRunner.ts';
-import type {
-ToolCall,
-ToolContext,
-ToolDefinition,
-ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
+import { AtomicFileWriter } from '../../../util/concurrency/atomicFileWriter.ts';
 import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { FileReadLimit } from '../../../util/fileReadLimit.ts';
 import { log } from '../../../util/logger.ts';
@@ -19,10 +15,9 @@ import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { SelfVerifyPolicy } from '../verify/selfVerifyPolicy.ts';
 import { PatchApplier } from './patchApplier.ts';
 import type { Candidate } from "./patchCandidatesTool/candidate.ts";
+import { FileContentLedger } from './fileContentLedger.ts';
 import { WorkspaceFileCoordinator,type FileWriteLease } from './workspaceFileCoordinator.ts';
-
 import type { CandidateRun } from "./patchCandidatesTool/candidateRun.ts";
-
 import type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
 export type { PatchCandidatesToolOptions } from "./patchCandidatesTool/patchCandidatesToolOptions.ts";
 
@@ -34,14 +29,17 @@ const MAX_TOTAL_TEST_MS = 600_000;
  *
  * 模型一次提交 2–3 份 unified diff；本工具：
  * 1. **先全部解析/试算**，非法候选在写盘前淘汰；
- * 2. 逐候选临时写入工作区 → 跑真实测试 → `finally` 恢复原文件；
+ * 2. 逐候选临时写入工作区 → 跑真实测试 → `finally` 恢复原文件（测试运行期间目标被改动的，
+ *    恢复前的内容留档到 `.omniharness/patch-candidates/`，并在结果里指明路径）；
  * 3. 只把**最优候选**真正写回工作区（测试通过 > LaYa noul > 改动体量）；
- * 4. 全部失败 ⇒ 一个字节都不落盘，并返回每候选的失败摘要。
+ * 4. 全部失败 ⇒ 候选一个字节都不落盘，并返回每候选的失败摘要。
  *
  * 安全边界：路径必须落在工作区；测试命令沿用 `SelfVerifyPolicy` 的探测/显式命令与预算；
  * 工具本身是写类（进 `MUTATING_TOOL_NAMES`，受审批/沙箱/串行屏障约束）。
  */
 export class PatchCandidatesTool {
+  /** 留档目录（工作区内、通常被 gitignore；文件名 = 目标 + 候选序号 + 内容摘要；不自动回收）。 */
+  private static readonly ARCHIVE_DIR = '.omniharness/patch-candidates/';
   /** 工具定义。 */
   public readonly definition: ToolDefinition = {
     name: TOOL_NAMES.patchCandidates,
@@ -126,6 +124,7 @@ export class PatchCandidatesTool {
       runs.push(await this.runCandidate(root, candidate, command, timeoutMs, deadline, context));
     }
     const chosen = await this.choose(parsed, runs);
+    const archiveNote = PatchCandidatesTool.archiveNote(runs);
     if (chosen === undefined) {
       return {
         callId: call.id,
@@ -136,12 +135,13 @@ export class PatchCandidatesTool {
             .join(`；`))}` +
           (invalid.length > 0
             ? `；写盘前淘汰：${String(invalid.map((item) => `#${String(item.index)} ${item.error}`).join(`；`))}`
-            : ''),
+            : '') +
+          archiveNote,
       };
     }
     const applied = await this.applyChosen(root, chosen, context);
     if (!applied.ok) {
-      return { callId: call.id, ok: false, error: applied.error };
+      return { callId: call.id, ok: false, error: applied.error + archiveNote };
     }
     const summary = runs
       .map(
@@ -157,8 +157,15 @@ export class PatchCandidatesTool {
         `写回文件：${String([...chosen.outputs.keys()].join(`、`))}\n` +
         (invalid.length > 0
           ? `写盘前淘汰：${String(invalid.map((item) => `#${String(item.index)} ${item.error}`).join(`；`))}`
-          : ''),
+          : '') +
+        archiveNote,
     };
+  }
+
+  /** 留档提示（验证期间目标被改动过的候选：恢复前的内容留在哪里）；没有留档时为空串。 */
+  private static archiveNote(runs: readonly CandidateRun[]): string {
+    const archived = runs.flatMap((run) => run.archived ?? []);
+    return archived.length === 0 ? '' : `\n注意：验证期间目标被改动，恢复前的内容已留档到 ${archived.join('、')}`;
   }
 
   /**
@@ -245,7 +252,8 @@ export class PatchCandidatesTool {
   }
 
   /**
-   * 临时写入候选 → 跑真实测试 → 恢复原文件。
+   * 临时写入候选 → 跑真实测试 → 恢复原文件（窗口内的改动先留档，见 {@link restore}）。
+   * 执行器抛错同样走恢复，候选记为「未运行」。
    * @param root 工作区根。
    * @param candidate 已试算候选。
    * @param command 自验证策略。
@@ -272,16 +280,16 @@ export class PatchCandidatesTool {
     }
     const coordinator = WorkspaceFileCoordinator.of(root);
     const absolutes = [...candidate.outputs.keys()].map((target) => resolve(root, target));
-    try {
-      // 候选验证**全程持有目标文件写锁**：临时写入 → 跑测试 → 恢复原文，期间别的会话
-      // 不得改同一文件（否则测试结果与恢复都会建立在他人的并发修改上）。会话取消信号
-      // 同样下传给等锁（已取消的会话不再占锁写候选）。
-      return await coordinator.withWriteMany(
+    // 留档路径要跟上两条出口（正常返回 / 执行器抛错），所以收在回调之外。
+    const archived: string[] = [];
+    // 候选验证**全程持有目标文件写锁**：临时写入 → 跑测试 → 恢复原文，期间别的会话
+    // 不得改同一文件（否则测试结果与恢复都会建立在他人的并发修改上）。会话取消信号
+    // 同样下传给等锁（已取消的会话不再占锁写候选）。
+    const run = await coordinator
+      .withWriteMany(
         absolutes,
-        async (leases) => {
-          // 核对必须先于 try/finally：核对不过就直接返回、不进 `restore`——恢复会把候选
-          // 基于的旧原文写回，那本身就把「候选计算之后」别人的改动覆盖掉了（后续候选还会
-          // 在这份过期原文上跑测试并可能被选中写回）。
+        async (leases): Promise<CandidateRun> => {
+          // 核对必须先于 try/finally：核对不过就不进 `restore`（原因见 {@link staleTarget}）。
           const stale = await this.staleTarget(root, candidate, leases);
           if (stale !== undefined) {
             return { index: candidate.index, passed: false, exitCode: null, timedOut: false, note: stale };
@@ -309,20 +317,13 @@ export class PatchCandidatesTool {
                   : `失败（exit=${String(outcome.exitCode ?? 'null')}，truncated=${String(outcome.truncated === true)}）`,
             };
           } finally {
-            await this.restore(root, candidate, leases);
+            archived.push(...(await this.restore({ root, candidate, leases })));
           }
         },
         { ...(context.signal !== undefined ? { signal: context.signal } : {}) },
-      );
-    } catch (error) {
-      return {
-        index: candidate.index,
-        passed: false,
-        exitCode: null,
-        timedOut: false,
-        note: `未运行：${String(ErrorMessage.of(error))}`,
-      };
-    }
+      )
+      .catch((error: unknown): CandidateRun => ({ index: candidate.index, passed: false, exitCode: null, timedOut: false, note: `未运行：${String(ErrorMessage.of(error))}` }));
+    return archived.length === 0 ? run : { ...run, archived };
   }
 
   /**
@@ -389,6 +390,11 @@ export class PatchCandidatesTool {
     }
   }
 
+  /** 目标当前内容是否就是候选基于的原文（新建文件的原文为 undefined）。 */
+  private static isOriginal(candidate: Candidate, target: string, current: string | undefined): boolean {
+    return current === candidate.originals.get(target);
+  }
+
   /**
    * 写入前逐目标核对「当前内容 == 候选基于的原文」：不一致说明候选是在旧内容上算出来的，
    * 直接写会把别人的改动覆盖掉——此时整批不写，让该候选判为未运行。
@@ -408,7 +414,7 @@ export class PatchCandidatesTool {
     for (const [target] of candidate.outputs) {
       const lease = leases.get(resolve(root, target));
       if (lease === undefined) return `目标未持锁: ${String(target)}`;
-      if ((await lease.read()) !== candidate.originals.get(target)) {
+      if (!PatchCandidatesTool.isOriginal(candidate, target, await lease.read())) {
         return `目标 ${String(target)} 在候选计算后被修改，已放弃写入（请重读后重发候选）`;
       }
     }
@@ -417,31 +423,72 @@ export class PatchCandidatesTool {
 
   /**
    * 恢复候选前的文件状态（调用方仍持有全部目标写锁；测试自身改文件也一并恢复）。
-   * @param root 工作区根。
-   * @param candidate 候选。
-   * @param leases 目标绝对路径 → 写租约。
-   * @returns 无返回值。
+   *
+   * 测试窗口内目标被别人改过时（测试自身的副作用，或绕过锁的外部写入者），恢复前把窗口内的
+   * 内容留档并记一条告警：恢复是契约，但任何改动都不该被静默覆盖。留档落在
+   * `.omniharness/patch-candidates/` 下、按「目标 + 候选序号 + 内容摘要」命名——不占用 `<file>.bak`
+   * （那是写回/编辑工具的备份位，会被随后的写回覆盖），候选之间、多次调用之间也互不覆盖。
+   * @param deps 工作区根 / 候选 / 目标绝对路径 → 写租约。
+   * @returns 留档路径（相对工作区根；窗口内没有改动时为空）。
    */
-  private async restore(
-    root: string,
-    candidate: Candidate,
-    leases: ReadonlyMap<string, FileWriteLease>,
-  ): Promise<void> {
-    for (const [target, content] of candidate.originals) {
-      const lease = leases.get(resolve(root, target));
+  private async restore(deps: {
+    readonly root: string;
+    readonly candidate: Candidate;
+    readonly leases: ReadonlyMap<string, FileWriteLease>;
+  }): Promise<readonly string[]> {
+    const archived: string[] = [];
+    for (const [target, content] of deps.candidate.originals) {
+      const lease = deps.leases.get(resolve(deps.root, target));
       try {
         if (lease === undefined) throw new Error(`目标未持锁: ${String(target)}`);
-        if (content === undefined) {
-          await lease.remove();
-        } else {
-          await lease.write(content);
-        }
+        const archive = await this.archiveIfTouched(deps.root, deps.candidate, { name: target, lease });
+        if (archive !== undefined) archived.push(archive);
+        if (content === undefined) await lease.remove(); else await lease.write(content);
       } catch (error) {
         log.warn('tool.patch_candidates.restore.failed', {
           target,
           error: ErrorMessage.of(error),
         });
       }
+    }
+    return archived;
+  }
+
+  /**
+   * 窗口内目标被改过（既不是原文、也不是本候选写入的内容）⇒ 把当前内容留档并返回路径。
+   *
+   * 读取/留档失败只告警并返回 undefined：留档是附带保护，不能挡住随后的恢复。已有文件在
+   * 窗口内被删除时没有内容可留档，但同样记一条告警——它会被随后的恢复「复活」，不该静默。
+   * @param root 工作区根。
+   * @param candidate 候选。
+   * @param target 目标相对路径与写租约。
+   * @returns 留档路径（相对工作区根）；未改动或留档失败时为 undefined。
+   */
+  private async archiveIfTouched(
+    root: string,
+    candidate: Candidate,
+    target: { readonly name: string; readonly lease: FileWriteLease },
+  ): Promise<string | undefined> {
+    try {
+      const current = await target.lease.read();
+      if (current === undefined) {
+        if (!PatchCandidatesTool.isOriginal(candidate, target.name, undefined)) {
+          log.warn('tool.patch_candidates.restore.deleted', { target: target.name });
+        }
+        return undefined;
+      }
+      if (PatchCandidatesTool.isOriginal(candidate, target.name, current) || current === candidate.outputs.get(target.name)) return undefined;
+      const digest = FileContentLedger.shortHash(FileContentLedger.hashOf(current));
+      const archive = `${PatchCandidatesTool.ARCHIVE_DIR}${target.name}.${String(candidate.index)}.${digest}.bak`;
+      await AtomicFileWriter.write(resolve(root, archive), current, { preserveMode: false });
+      log.warn('tool.patch_candidates.restore.archived', { target: target.name, archive });
+      return archive;
+    } catch (error) {
+      log.warn('tool.patch_candidates.restore.archive_failed', {
+        target: target.name,
+        error: ErrorMessage.of(error),
+      });
+      return undefined;
     }
   }
 
@@ -469,7 +516,7 @@ export class PatchCandidatesTool {
           for (const [target] of chosen.outputs) {
             const lease = leases.get(resolve(root, target));
             if (lease === undefined) throw new Error(`目标未持锁: ${String(target)}`);
-            if ((await lease.read()) !== chosen.originals.get(target)) {
+            if (!PatchCandidatesTool.isOriginal(chosen, target, await lease.read())) {
               throw new Error(`目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
             }
           }
@@ -481,7 +528,8 @@ export class PatchCandidatesTool {
               await lease.write(content);
             }
           } catch (error) {
-            await this.restore(root, chosen, leases);
+            // 这里不会产生留档：上方已逐目标核对原文，窗口内只可能是原文或胜出内容。
+            await this.restore({ root, candidate: chosen, leases });
             throw error;
           }
         },

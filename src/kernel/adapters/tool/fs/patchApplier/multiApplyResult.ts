@@ -1,4 +1,3 @@
-
 /** 多文件应用结果。 */
 export type MultiApplyResult =
   | {

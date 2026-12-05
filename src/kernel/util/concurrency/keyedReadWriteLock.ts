@@ -21,24 +21,21 @@ import { LockError } from './lockError.ts';
 export type { LockRelease } from "./keyedReadWriteLock/lockRelease.ts";
 export type { LockWaitOptions } from "./keyedReadWriteLock/lockWaitOptions.ts";
 export type { ReadWriteLockStats } from "./keyedReadWriteLock/readWriteLockStats.ts";
-
 import type { LockWaitOptions } from "./keyedReadWriteLock/lockWaitOptions.ts";
-
 import type { LockMode } from "./keyedReadWriteLock/lockMode.ts";
-
 import type { Waiter } from "./keyedReadWriteLock/waiter.ts";
-
 import type { LockEntry } from "./keyedReadWriteLock/lockEntry.ts";
-
 import type { ReadWriteLockStats } from "./keyedReadWriteLock/readWriteLockStats.ts";
 
 /** 键控读写锁（无模块级可变状态，可多实例并发使用）。 */
 export class KeyedReadWriteLock {
   /** key → 状态。 */
   private readonly entries = new Map<string, LockEntry>();
-  /** 历史峰值读者。 */
+  /** 历史峰值读者（同一 key 上同时持有的读者数）。 */
   private peakReaders = 0;
-  /** 历史峰值写者。 */
+  /** 当前持有的写锁数（跨 key 合计）。 */
+  private heldWriters = 0;
+  /** 历史峰值写者（跨 key 同时持有的写锁数；同一 key 至多一个）。 */
   private peakWriters = 0;
 
   /**
@@ -67,17 +64,15 @@ export class KeyedReadWriteLock {
    */
   public stats(): ReadWriteLockStats {
     let readers = 0;
-    let writers = 0;
     let waiters = 0;
     for (const entry of this.entries.values()) {
       readers += entry.readers;
-      writers += entry.writer ? 1 : 0;
       waiters += entry.queue.length;
     }
     return {
       keys: this.entries.size,
       readers,
-      writers,
+      writers: this.heldWriters,
       waiters,
       peakReaders: this.peakReaders,
       peakWriters: this.peakWriters,
@@ -188,7 +183,8 @@ export class KeyedReadWriteLock {
       this.peakReaders = Math.max(this.peakReaders, entry.readers);
     } else {
       entry.writer = true;
-      this.peakWriters = Math.max(this.peakWriters, 1);
+      this.heldWriters += 1;
+      this.peakWriters = Math.max(this.peakWriters, this.heldWriters);
     }
   }
 
@@ -208,6 +204,7 @@ export class KeyedReadWriteLock {
         entry.readers = Math.max(0, entry.readers - 1);
       } else {
         entry.writer = false;
+        this.heldWriters = Math.max(0, this.heldWriters - 1);
       }
       this.pump(key, entry);
     };

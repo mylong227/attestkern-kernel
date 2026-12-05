@@ -27,7 +27,6 @@ import { log } from '../../util/logger.ts';
 import { GatedToolPort } from './gatedToolPort.ts';
 import { McpSdkProbe,type McpSdkProbeResult } from './mcpSdkProbe.ts';
 import { SdkMcpServerAdapter,type SdkServerInfo } from './sdkMcpServerAdapter.ts';
-
 import type { McpServeProtocolChoice } from "./mcpServeRunner/mcpServeProtocolChoice.ts";
 export type { McpServeDeps } from "./mcpServeRunner/mcpServeDeps.ts";
 export type { McpServeOptions } from "./mcpServeRunner/mcpServeOptions.ts";
@@ -36,9 +35,7 @@ export type { McpServeResult } from "./mcpServeRunner/mcpServeResult.ts";
 export type { SdkMcpServerFactory } from "./mcpServeRunner/sdkMcpServerFactory.ts";
 
 import type { McpServeOptions } from "./mcpServeRunner/mcpServeOptions.ts";
-
 import type { McpServeDeps } from "./mcpServeRunner/mcpServeDeps.ts";
-
 import type { McpServeResult } from "./mcpServeRunner/mcpServeResult.ts";
 
 /**

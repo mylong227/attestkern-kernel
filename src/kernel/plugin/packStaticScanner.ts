@@ -1,13 +1,10 @@
-
 export type { FindingSeverity } from "./packStaticScanner/findingSeverity.ts";
 export type { PackCapability } from "./packStaticScanner/packCapability.ts";
 export type { PackFinding } from "./packStaticScanner/packFinding.ts";
 export type { PackScanReport } from "./packStaticScanner/packScanReport.ts";
 
 import type { PackFinding } from "./packStaticScanner/packFinding.ts";
-
 import type { PackScanReport } from "./packStaticScanner/packScanReport.ts";
-
 import type { ScanRule } from "./packStaticScanner/scanRule.ts";
 
 /** 规则表（唯一出处；新增一条即多一条判据）。 */

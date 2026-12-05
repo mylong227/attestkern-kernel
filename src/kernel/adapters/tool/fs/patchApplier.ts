@@ -1,4 +1,3 @@
-
 import type { Hunk } from "./patchApplier/hunk.ts";
 export type { FilePatch } from "./patchApplier/filePatch.ts";
 export type { Hunk } from "./patchApplier/hunk.ts";
@@ -7,15 +6,10 @@ export type { PatchApplierResult } from "./patchApplier/patchApplierResult.ts";
 export type { PatchParseResult } from "./patchApplier/patchParseResult.ts";
 
 import type { FilePatch } from "./patchApplier/filePatch.ts";
-
 import type { PatchParseResult } from "./patchApplier/patchParseResult.ts";
-
 import type { PatchApplierResult } from "./patchApplier/patchApplierResult.ts";
-
 import type { MultiApplyResult } from "./patchApplier/multiApplyResult.ts";
-
 import type { MatchLevel } from "./patchApplier/matchLevel.ts";
-
 import type { ApplyContext } from "./patchApplier/applyContext.ts";
 
 /** 单文件行数上限（防超大文件把 ±偏移搜索拖成线性爆炸）。 */

@@ -112,14 +112,52 @@ test('⑤ 字节预算：单行超预算按码点裁剪并显式标记，绝不�
     assert.equal(wide.ok, true);
     assert.equal((wide.output ?? '').length > budget, true);
     assert.ok(wide.output?.includes('…[本行已截断]'));
-    // 现行口径：字节截断也置 truncated，于是单行文件会带一句「还有 0 行未返回」（上一行的截断标记才是主信息）。
-    assert.ok(wide.output?.endsWith('\n…[窗口因字节预算（512 KiB）截断，已返回 1/1 行；请用 offset 继续分页或用 grep 定位]\n[wide.txt 共 1 行；本次返回 1-1；还有 0 行未返回]'));
+    // 页脚只数「整行未返回」的行：单行文件被字节截断时不再写「还有 0 行未返回」；
+    // 截断标记点明是第几行只返回了开头一段，而不是「已返回 1/1 行」。被裁的那一半按行分页
+    // 取不回来（offset 只能翻到下一整行），所以此时不给 offset 提示，指给 grep / shell。
+    const head = '\n…[窗口因字节预算（512 KiB）截断，';
+    assert.ok(wide.output?.endsWith(
+      `${head}第 1 行超预算，只返回了它的开头一段（本行未完）；该行剩余部分无法按行返回，请用 grep 定位或用 shell 截取]\n[wide.txt 共 1 行；本次返回 1-1]`,
+    ), wide.output?.slice(-200));
+
+    // 多行文件的首行自身超预算：首行只返回开头一段，其后的行如实计入「未返回」，并给出下一整行的 offset。
+    await writeFile(join(dir, 'wide-first.txt'), `${'z'.repeat(budget)}尾\nL2\nL3`, 'utf8');
+    const wideFirst = await new ReadFileTool().handle(callOf('c3', { path: 'wide-first.txt' }), ctxOf(dir));
+    assert.ok(wideFirst.output?.endsWith(
+      `${head}第 1 行超预算，只返回了它的开头一段（本行未完），其后还有 2 行未返回，可用 offset=2 继续分页；` +
+      '该行剩余部分无法按行返回，请用 grep 定位或用 shell 截取]\n[wide-first.txt 共 3 行；本次返回 1-1；还有 2 行未返回]',
+    ), wideFirst.output?.slice(-260));
+
+    // 被裁的不是首行：行号与下一整行的 offset 都跟着请求的 offset 走。
+    await writeFile(join(dir, 'wide-second.txt'), `L1\n${'w'.repeat(budget)}尾\nL3`, 'utf8');
+    const wideSecond = await new ReadFileTool().handle(callOf('c4', { path: 'wide-second.txt', offset: 2 }), ctxOf(dir));
+    assert.ok(wideSecond.output?.startsWith('2→w'));
+    assert.ok(wideSecond.output?.endsWith(
+      `${head}第 2 行超预算，只返回了它的开头一段（本行未完），其后还有 1 行未返回，可用 offset=3 继续分页；` +
+      '该行剩余部分无法按行返回，请用 grep 定位或用 shell 截取]\n[wide-second.txt 共 3 行；本次返回 2-2；还有 1 行未返回]',
+    ), wideSecond.output?.slice(-260));
+
+    // 关掉行号：正文不带行号前缀，标记不变。
+    const plain = await new ReadFileTool().handle(callOf('c5', { path: 'wide-first.txt', numbered: false }), ctxOf(dir));
+    assert.ok(plain.output?.startsWith('z'));
+    assert.ok(plain.output?.includes(`${head}第 1 行超预算，只返回了它的开头一段（本行未完），其后还有 2 行未返回，可用 offset=2 继续分页；`));
+
+    // 恰好等于预算的单行：一个字节都没少，不算截断——不挂截断标记。
+    await writeFile(join(dir, 'exact.txt'), 'x'.repeat(budget), 'utf8');
+    const exact = await new ReadFileTool().handle(callOf('c6', { path: 'exact.txt' }), ctxOf(dir));
+    assert.ok(exact.output?.endsWith('\n[exact.txt 共 1 行；本次返回 1-1]'));
+    assert.equal(exact.output?.includes('窗口因字节预算'), false, '读全了就不许说截断');
+    assert.equal((exact.output ?? '').length, '1→'.length + budget + '\n[exact.txt 共 1 行；本次返回 1-1]'.length);
 
     // 多行文件在预算处停行（每行 64 KiB + 换行，预算 512 KiB ⇒ 7 行）：后面的行留到下一次分页。
     const chunk = 'y'.repeat(64 * 1024);
     await writeFile(join(dir, 'many.txt'), Array.from({ length: 20 }, () => chunk).join('\n'), 'utf8');
     const many = await new ReadFileTool().handle(callOf('c2', { path: 'many.txt' }), ctxOf(dir));
     assert.ok(many.output?.endsWith('\n…[窗口因字节预算（512 KiB）截断，已返回 7/20 行；请用 offset 继续分页或用 grep 定位]\n[many.txt 共 20 行；本次返回 1-7；还有 13 行未返回]'), many.output?.slice(-300));
+
+    // 请求本身只读 10 行：标记的分母是请求的 10 行，页脚的「还有」仍是文件级的 13 行。
+    const limited = await new ReadFileTool().handle(callOf('c7', { path: 'many.txt', limit: 10 }), ctxOf(dir));
+    assert.ok(limited.output?.endsWith('\n…[窗口因字节预算（512 KiB）截断，已返回 7/10 行；请用 offset 继续分页或用 grep 定位]\n[many.txt 共 20 行；本次返回 1-7；还有 13 行未返回]'), limited.output?.slice(-300));
   });
 });
 

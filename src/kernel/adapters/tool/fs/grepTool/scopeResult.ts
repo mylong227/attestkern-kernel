@@ -1,4 +1,3 @@
-
 /** 搜索范围解析结果。 */
 export type ScopeResult =
   | {

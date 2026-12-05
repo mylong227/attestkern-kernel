@@ -1,4 +1,3 @@
-
 import type { LineWindowOptions } from "./fileLineWindow/lineWindowOptions.ts";
 export type { LineWindowOptions } from "./fileLineWindow/lineWindowOptions.ts";
 export type { LineWindowResult } from "./fileLineWindow/lineWindowResult.ts";
@@ -38,53 +37,68 @@ export class FileLineWindow {
     // 若仍以 `offset > totalLines` 判定，`read_file` 读空文件会误报「已越过文件末尾」，
     // 与「空文件应给出明确提示」的契约冲突（fileLineWindow / readFileTool 单测实测）。
     if (offset > Math.max(totalLines, 1)) {
-      return {
-        text: '',
-        startLine: offset,
-        endLine: offset - 1,
-        totalLines,
-        truncated: false,
-        pastEnd: true,
-      };
+      return { text: '', startLine: offset, endLine: offset - 1, totalLines, pastEnd: true };
     }
     const startIndex = offset - 1;
-    const endIndex = Math.min(startIndex + limit, totalLines);
-    const slice = lines.slice(startIndex, endIndex);
+    const slice = lines.slice(startIndex, Math.min(startIndex + limit, totalLines));
     // 字节预算截断（2026-10-03 修，审计 T1）：行数上限对「单行 20MB 的 minified bundle」
-    // 形同虚设。逐行累计 UTF-8 字节，超 {@link MAX_WINDOW_BYTES} 即停行并显式标记；
-    // 首行自身超预算时按**码点**裁剪该行（不能让单行文件绕过护栏），同样显式标记。
+    // 形同虚设。逐行累计 UTF-8 字节，超 {@link MAX_WINDOW_BYTES} 即停行并显式标记。
     const budgeted: string[] = [];
     let bytes = 0;
-    let byteTruncated = false;
-    for (let i = 0; i < slice.length; i += 1) {
-      const line = slice[i] ?? '';
+    for (const line of slice) {
       const lineBytes = Buffer.byteLength(line, 'utf8') + 1;
-      if (bytes + lineBytes > FileLineWindow.MAX_WINDOW_BYTES && budgeted.length > 0) {
-        byteTruncated = true;
-        break;
-      }
-      if (bytes + lineBytes > FileLineWindow.MAX_WINDOW_BYTES && budgeted.length === 0 && i === 0) {
-        budgeted.push(FileLineWindow.clipToByteBudget(line, FileLineWindow.MAX_WINDOW_BYTES));
-        byteTruncated = true;
-        break;
-      }
+      if (bytes + lineBytes > FileLineWindow.MAX_WINDOW_BYTES) break;
       budgeted.push(line);
       bytes += lineBytes;
     }
+    // 首行自身超预算：按**码点**裁剪该行（不能让单行文件绕过护栏）。
+    // 恰好等于预算的行裁不掉任何内容——那不算「被裁」，不按截断表述。
+    const first = slice[0];
+    const partial = budgeted.length === 0 && first !== undefined
+      ? FileLineWindow.clipToByteBudget(first, FileLineWindow.MAX_WINDOW_BYTES)
+      : undefined;
+    if (partial !== undefined) budgeted.push(partial);
     const endLine = offset - 1 + budgeted.length;
     const text = numbered ? FileLineWindow.number(budgeted, offset) : budgeted.join('\n');
-    const marker = byteTruncated
-      ? `\n…[窗口因字节预算（${String(Math.round(FileLineWindow.MAX_WINDOW_BYTES / 1024))} KiB）截断，` +
-        `已返回 ${String(budgeted.length)}/${String(slice.length)} 行；请用 offset 继续分页或用 grep 定位]`
-      : '';
     return {
-      text: text + marker,
+      text: text + FileLineWindow.markerOf({
+        offset,
+        clipped: partial !== undefined && partial !== first,
+        returned: budgeted.length,
+        requested: slice.length,
+        rest: totalLines - endLine,
+      }),
       startLine: offset,
       endLine,
       totalLines,
-      truncated: byteTruncated || endIndex < totalLines,
       pastEnd: false,
     };
+  }
+
+  /**
+   * 字节预算截断标记（窗口按预算读全时为空串——绝不把「读全了」或「按 limit 正常停下」说成截断）。
+   *
+   * 首行被裁与「整行未返回」分开表述：被裁的那一半按行分页取不回来（`offset` 只能翻到下一整行），
+   * 所以只在其后确有整行未返回时才给 `offset` 提示，其余情况指给 grep / shell。
+   * @param view 窗口事实：起始行 / 首行是否被裁 / 实际与请求的行数 / 其后整行未返回的行数。
+   * @returns 追加在窗口文本末尾的标记。
+   */
+  private static markerOf(view: {
+    readonly offset: number;
+    readonly clipped: boolean;
+    readonly returned: number;
+    readonly requested: number;
+    readonly rest: number;
+  }): string {
+    const head = `\n…[窗口因字节预算（${String(FileLineWindow.MAX_WINDOW_BYTES / 1024)} KiB）截断，`;
+    if (view.clipped) {
+      const next = view.rest > 0
+        ? `，其后还有 ${String(view.rest)} 行未返回，可用 offset=${String(view.offset + 1)} 继续分页`
+        : '';
+      return `${head}第 ${String(view.offset)} 行超预算，只返回了它的开头一段（本行未完）${next}；该行剩余部分无法按行返回，请用 grep 定位或用 shell 截取]`;
+    }
+    if (view.returned === view.requested) return '';
+    return `${head}已返回 ${String(view.returned)}/${String(view.requested)} 行；请用 offset 继续分页或用 grep 定位]`;
   }
 
   /**

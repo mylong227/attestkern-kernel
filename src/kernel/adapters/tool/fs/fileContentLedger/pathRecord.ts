@@ -1,4 +1,3 @@
-
 /** 单路径账本记录。 */
 export interface PathRecord {
   /** 全局最新已知版本（写入推进；读取不推进）。 */

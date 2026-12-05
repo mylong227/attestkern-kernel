@@ -1,4 +1,3 @@
-
 /** 生效的等待/租约参数（合并成一个字段，避免类成员膨胀）。 */
 export interface CoordinatorLimits {
   /** 进程内写锁等待（毫秒）。 */

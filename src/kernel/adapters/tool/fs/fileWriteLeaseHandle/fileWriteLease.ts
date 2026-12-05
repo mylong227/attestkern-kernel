@@ -1,4 +1,3 @@
-
 /** 写租约（写锁持有期间可用）。 */
 export interface FileWriteLease {
   /** 绝对路径。 */

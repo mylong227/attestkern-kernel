@@ -1,4 +1,3 @@
-
 import { readdirSync } from 'node:fs';
 import type { PathSuggestionPort } from '../../../../contracts/ports/tool/pathSuggestionPort.ts';
 

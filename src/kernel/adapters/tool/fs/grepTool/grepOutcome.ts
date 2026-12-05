@@ -1,4 +1,3 @@
-
 /** grep 汇总结果。 */
 export interface GrepOutcome {
   /** 各文件的渲染块。 */

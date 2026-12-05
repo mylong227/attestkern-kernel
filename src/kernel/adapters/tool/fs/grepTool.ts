@@ -14,11 +14,8 @@ import { ToolTexts } from '../../../util/toolTexts.ts';
 import { WorkspaceFileWalker } from '../../../util/workspaceFileWalker.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import type { OutputMode } from "./grepTool/outputMode.ts";
-
 import type { ScopeResult } from "./grepTool/scopeResult.ts";
-
 import type { RenderOptions } from "./grepTool/renderOptions.ts";
-
 import type { GrepOutcome } from "./grepTool/grepOutcome.ts";
 
 /**

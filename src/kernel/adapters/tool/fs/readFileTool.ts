@@ -171,7 +171,9 @@ export class ReadFileTool {
     if (window.totalLines === 0) {
       return `${String(window.text)}[${String(relative)} 是空文件（共 0 行）]`;
     }
-    const more = window.truncated ? `；还有 ${String(window.totalLines - window.endLine)} 行未返回` : '';
+    // 「还有 N 行未返回」只数**整行**未返回的行：字节截断只裁掉某一行的后半段时 N 为 0，不再写出「还有 0 行」。
+    const rest = window.totalLines - window.endLine;
+    const more = rest > 0 ? `；还有 ${String(rest)} 行未返回` : '';
     return `${String(window.text)}\n[${String(relative)} 共 ${String(window.totalLines)} 行；本次返回 ${String(window.startLine)}-${String(window.endLine)}${String(more)}]`;
   }
 

@@ -1,4 +1,3 @@
-
 /** 单条基线条目。 */
 export interface BaselineEntry {
   readonly path: string;

@@ -1,4 +1,3 @@
-
 import type { TraceSignal } from "./tracePatchPlanner/traceSignal.ts";
 export type { PatchStep } from "./tracePatchPlanner/patchStep.ts";
 export type { TraceFailure } from "./tracePatchPlanner/traceFailure.ts";
@@ -6,9 +5,7 @@ export type { TracePatchPlan } from "./tracePatchPlanner/tracePatchPlan.ts";
 export type { TraceSignal } from "./tracePatchPlanner/traceSignal.ts";
 
 import type { TraceFailure } from "./tracePatchPlanner/traceFailure.ts";
-
 import type { PatchStep } from "./tracePatchPlanner/patchStep.ts";
-
 import type { TracePatchPlan } from "./tracePatchPlanner/tracePatchPlan.ts";
 
 /**

@@ -1,4 +1,3 @@
-
 /** 构造选项。 */
 export interface WorkspaceFileCoordinatorOptions {
   /** 进程内写锁等待（毫秒）。 */

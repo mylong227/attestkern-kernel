@@ -2,12 +2,7 @@ import { ErrorMessage } from '../../../util/errorMessage.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import type {
-  ToolCall,
-  ToolContext,
-  ToolDefinition,
-  ToolResult,
-} from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
 import { WorkspaceGuard } from '../../../util/workspaceGuard.ts';
 import { FileReadLimit } from '../../../util/fileReadLimit.ts';
 import { ToolWorkspaceRoot } from '../../../util/toolWorkspaceRoot.ts';
@@ -61,11 +56,22 @@ export class WriteFileTool {
   /** 写入文件。
    * @param call 工具调用（实参含 path 与 content）。
    * @param context 工具上下文（其 workspaceRoot 优先——子智能体据此落到隔离工作树）。
-   * @returns 执行结果：路径越界、等待锁失败、会话基线过期或等锁期间被并发修改时返回失败。
+   * @returns 执行结果：路径越界、等待锁失败、会话基线过期或等锁期间被并发修改时返回失败；
+   *   `content` 不是字符串时同样失败（绝不退化成写空串）。
    */
   public async handle(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const relative = String(call.arguments['path'] ?? '');
-    const content = String(call.arguments['content'] ?? '');
+    const raw = call.arguments['content'];
+    // 必填参数在工具入口再守一次（fail-closed）：绕过端口 schema 校验、直接调 handle 的路径上，
+    // 缺 content 不能退化成「写空串」——那会静默清空一个已有文件。确认要清空请显式传 content: ""。
+    if (typeof raw !== 'string') {
+      return {
+        callId: call.id,
+        ok: false,
+        error: `content 必须是字符串（收到${raw === undefined ? '缺省' : ` ${typeof raw}`}）；本次未写入。省略 content 不是清空——确认清空请显式传空串`,
+      };
+    }
+    const content = raw;
     const root = ToolWorkspaceRoot.of(this.workspaceRoot, context);
     const guard = new WorkspaceGuard(root);
     if (!guard.isInside(relative)) {

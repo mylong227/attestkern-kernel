@@ -46,11 +46,8 @@ export type { SkillSourceObserver } from "./privateSkillSource/skillSourceObserv
 export type { SkillSourceSyncReport } from "./privateSkillSource/skillSourceSyncReport.ts";
 
 import type { SkillSourceObserver } from "./privateSkillSource/skillSourceObserver.ts";
-
 import type { SkillSourceEntry } from "./privateSkillSource/skillSourceEntry.ts";
-
 import type { SkillSourceSyncReport } from "./privateSkillSource/skillSourceSyncReport.ts";
-
 import type { PrivateSkillSourceOptions } from "./privateSkillSource/privateSkillSourceOptions.ts";
 
 /** 私有技能源：枚举 → 裁决 → （仅放行集）安装。 */
