@@ -3,8 +3,8 @@
   "updatedAt": "2026-12-05",
   "metrics": {
     "src.lines": {
-      "max": 176207,
-      "note": "源码总行数；只降不升。2026-12-06 CR 修复批次 1-4：run_code 跨 realm 加固、看门狗组合信号、流式重放 opt-in、审批缓存入参摘要、Anthropic max_tokens、llama 收尾/usage、压缩提示去重、OpenAI 部分 usage、AG-UI 顶层兜底、WorkbenchHub 订阅隔离、GraphStore id 归一化、插件沙箱接线、回执自愈/fencing、commitmentChecked、证书 signatureChecked、导出快照复用、签名 v2（头入签名）、门禁 0 文件 fail-closed（守卫与注释使旧值不可达）"
+      "max": 176223,
+      "note": "源码总行数；只降不升。2026-12-06 CR 修复批次 1-5：run_code 跨 realm 加固、看门狗组合信号、流式重放 opt-in、审批缓存入参摘要、Anthropic max_tokens、llama 收尾/usage、压缩提示去重、OpenAI 部分 usage、AG-UI 顶层兜底、WorkbenchHub 订阅隔离、GraphStore id 归一化、插件沙箱接线、回执自愈/fencing、commitmentChecked、证书 signatureChecked、导出快照复用、签名 v2（头入签名）、门禁 0 文件 fail-closed、MCP 出站上限、planning env 登记（守卫与注释使旧值不可达）"
     },
     "src.files": {
       "max": 2755,
@@ -19,8 +19,8 @@
       "note": "exports 子路径；这才是真实 API 面，不是 60 顶层符号的故事"
     },
     "config.envNames": {
-      "max": 73,
-      "note": "唯一 OMNI_* 名；配置面宽度"
+      "max": 75,
+      "note": "唯一 OMNI_* 名；配置面宽度。2026-12-06 +2：OMNI_PLANNING_MIN_CHARS/ACTIONS 此前裸字面量直读、未登记 ENV 表"
     },
     "config.envSites": {
       "max": 1,
