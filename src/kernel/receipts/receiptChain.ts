@@ -172,7 +172,7 @@ export class ReceiptChain implements ReceiptChainPort {
     const run = this.queue.then(() =>
       this.persistPath === undefined
         ? this.appendSync(request)
-        : AsyncFileLock.run(this.persistPath, () => this.appendUnderLock(request)),
+        : AsyncFileLock.run(this.persistPath, (guard) => this.appendUnderLock(request, guard)),
     );
     // 队尾前移：`appendSync` 可能因 signer/anchor 抛错，队列本身必须继续（失败的那条由调用方接住）。
     this.queue = run.then(
@@ -185,11 +185,12 @@ export class ReceiptChain implements ReceiptChainPort {
   /**
    * 持跨进程锁追加：先把别的进程已落盘、本实例还未见到的回执接进内存链尾，再追加。
    * @param request 追加请求。
+   * @param guard 锁所有权断言（租约过期/被接管时抛错，必须发生在**截断/写盘之前**）。
    * @returns 新回执。
    */
-  private async appendUnderLock(request: ReceiptAppendRequest): Promise<ActionReceipt> {
+  private async appendUnderLock(request: ReceiptAppendRequest, guard: () => void): Promise<ActionReceipt> {
     this.reconcileWithDisk();
-    return this.appendSync(request);
+    return this.appendSync(request, guard);
   }
 
   /**
@@ -300,7 +301,13 @@ export class ReceiptChain implements ReceiptChainPort {
     return { summary, signature: await EnvelopeSignature.sign(summary, signer) };
   }
 
-  private async appendSync(request: ReceiptAppendRequest): Promise<ActionReceipt> {
+  /**
+   * 构造并落盘一条回执。
+   * @param request 追加请求。
+   * @param guard 锁所有权断言（有持久化时由 AsyncFileLock 提供；在写盘前调用）。
+   * @returns 新回执。
+   */
+  private async appendSync(request: ReceiptAppendRequest, guard?: () => void): Promise<ActionReceipt> {
     const seq = this.count + 1;
     const action: ReceiptAction = request.action;
     const timestamp = (this.options.now ?? (() => new Date().toISOString()))();
@@ -338,6 +345,9 @@ export class ReceiptChain implements ReceiptChainPort {
     const receipt: ActionReceipt = { payload, signature, anchors };
     // 持久化模式：先落盘（fsync）再推进内存链尾（写失败则链不前进，避免内存与存档分叉）。
     if (this.persistPath !== undefined && this.appender !== undefined) {
+      // fencing 必须发生在 appendSync 的「截断残行 + 追加」之前：锁租约过期被接管后，
+      // 停顿进程恢复时若无此断言，会把新持有者刚写入的回执截掉替换成 tombstone。
+      guard?.();
       this.appender.appendSync(JSON.stringify(receipt));
     }
     this.receipts.push(receipt);
