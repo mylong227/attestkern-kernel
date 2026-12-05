@@ -63,6 +63,8 @@ export const ENV = {
   nativeTokenAccounting: 'OMNI_NATIVE_TOKEN_ACCOUNTING',
   networkAllow: 'OMNI_NETWORK_ALLOW',
   planningGuard: 'OMNI_PLANNING_GUARD',
+  planningMinActions: 'OMNI_PLANNING_MIN_ACTIONS',
+  planningMinChars: 'OMNI_PLANNING_MIN_CHARS',
   pluginRequireOsSandbox: 'OMNI_PLUGIN_REQUIRE_OS_SANDBOX',
   pluginRequireSignature: 'OMNI_PLUGIN_REQUIRE_SIGNATURE',
   pluginWorkerPermission: 'OMNI_PLUGIN_WORKER_PERMISSION',

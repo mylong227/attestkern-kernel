@@ -9,6 +9,7 @@
  */
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { RuntimeFlags } from '../runtimeFlags.ts';
+import { ENV } from '../../config/kernelEnv.ts';
 import type { TaskComplexity } from "./taskComplexityClassifier/taskComplexity.ts";
 export { PlanningDirective } from "./taskComplexityClassifier/planningDirective.ts";
 export type { TaskComplexity } from "./taskComplexityClassifier/taskComplexity.ts";
@@ -44,11 +45,11 @@ export class TaskComplexityClassifier {
       return { complex: false, score: 0, reasons: [] };
     }
     const minChars = TaskComplexityClassifier.envInt(
-      'OMNI_PLANNING_MIN_CHARS',
+      ENV.planningMinChars,
       options.minChars ?? TaskComplexityClassifier.DEFAULT_MIN_CHARS,
     );
     const minActions = TaskComplexityClassifier.envInt(
-      'OMNI_PLANNING_MIN_ACTIONS',
+      ENV.planningMinActions,
       options.minActionSignals ?? TaskComplexityClassifier.DEFAULT_MIN_ACTION_SIGNALS,
     );
     const actions = TaskComplexityClassifier.count(text, TaskComplexityClassifier.ACTION_WORDS);
