@@ -70,6 +70,8 @@ export class LspDiagnosticsCollector {
       return false;
     }
     const file = LspUri.uriToFile(uri);
+    // LRU 语义：Map.set 对已存在 key 不改变插入顺序；先删再插才是「最近推送」。
+    this.published.delete(file);
     this.published.set(file, LspDiagnosticsCollector.toDiagnostics(file, payload?.diagnostics));
     this.evictOldestIfNeeded();
     this.settle(file);
