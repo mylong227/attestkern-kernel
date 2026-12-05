@@ -292,15 +292,19 @@ export class AnthropicModel implements ModelPort {
     // 推理强度（2026-10-11）：Anthropic 用 `thinking:{type:'enabled',budget_tokens}`，
     // 且**硬约束 max_tokens > budget_tokens** —— 故这里同时抬高 max_tokens（见 ModelReasoningEfforts）。
     const thinking = ModelReasoningEfforts.toAnthropic(effort);
-    // Anthropic 硬约束 max_tokens > thinking.budget_tokens：调用方的上限不得低于该地板。
+    // Anthropic 硬约束 max_tokens > thinking.budget_tokens：只有启用 thinking 时才需要地板；
+    // 未启用时调用方显式上限必须原样生效（旧实现无条件 Math.max 到 4096，静默突破成本上界）。
     const defaultMaxTokens = ModelReasoningEfforts.anthropicMaxTokens(
       effort,
       this.config.maxTokens,
     );
+    const explicit = typeof maxOutputTokens === 'number' && Number.isFinite(maxOutputTokens) && maxOutputTokens > 0
+      ? Math.floor(maxOutputTokens)
+      : undefined;
     const cappedMaxTokens =
-      typeof maxOutputTokens === 'number' && Number.isFinite(maxOutputTokens) && maxOutputTokens > 0
-        ? Math.max(Math.floor(maxOutputTokens), defaultMaxTokens)
-        : defaultMaxTokens;
+      thinking === undefined
+        ? (explicit ?? defaultMaxTokens)
+        : (explicit === undefined ? defaultMaxTokens : Math.max(explicit, defaultMaxTokens));
     return {
       model: this.config.model,
       max_tokens: cappedMaxTokens,
