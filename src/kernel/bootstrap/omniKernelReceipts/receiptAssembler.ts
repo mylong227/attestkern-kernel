@@ -64,6 +64,10 @@ export class ReceiptAssembler {
         ? undefined
         : ReceiptStore.paths(options.persist, workspaceRoot, issuerId);
     // 启动巡检与接管都**流式**读档（2026-11-10 峰值收尾）：不物化全链数组。
+    // 巡检前先自愈撕裂尾行：否则掉电留下的半截行会让 inspect 先抛错，构造函数里的自愈永远轮不到。
+    if (paths !== undefined) {
+      ReceiptStore.repair(paths.receiptsPath);
+    }
     const history =
       paths === undefined
         ? { count: 0, hasSigned: false }

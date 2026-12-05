@@ -4,6 +4,7 @@ import { dirname,join,resolve } from "node:path";
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
 import { ErrorMessage } from "../../util/errorMessage.ts";
 import { JsonlLines } from "../../util/jsonlLines.ts";
+import { DurableJsonlAppender } from "../../util/durableJsonlAppender.ts";
 import type { ReceiptPaths } from "../receiptPersistence/receiptPaths.ts";
 import type { ReceiptPersistOptions } from "../receiptPersistence/receiptPersistOptions.ts";
 import { DEFAULT_DIR } from "./receiptPersistenceValues.ts";
@@ -73,6 +74,8 @@ export class ReceiptStore {
         lineNo += 1;
         const line = raw.trim();
         if (line === '') return;
+        // 撕裂尾行自愈标记：不得当业务回执解析（否则自愈后的存档反而拒绝启动）。
+        if (DurableJsonlAppender.isTombstone(line)) return;
         let parsed: unknown;
         try {
           parsed = JSON.parse(line);
@@ -93,6 +96,18 @@ export class ReceiptStore {
         `读取回执存档失败: ${String(path)}（${String(ErrorMessage.of(error))}）`,
       );
     }
+  }
+
+  /**
+   * 读取前自愈撕裂尾行（掉电/ENOSPC 留下的半截行）。
+   *
+   * 必须在 `inspect`/`forEach` 之前调用：旧启动顺序是「先逐行 JSON.parse 巡检、后构造
+   * ReceiptChain（自愈在构造函数里）」，半截尾行会让巡检先抛错，自愈永远轮不到。
+   * @param path JSONL 路径；不存在时 no-op。
+   * @returns 无返回值（修复失败原样上抛，不静默）。
+   */
+  public static repair(path: string): void {
+    new DurableJsonlAppender(path).repairSync();
   }
 
   /**
