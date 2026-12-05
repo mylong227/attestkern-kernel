@@ -1,3 +1,22 @@
+## Unreleased — 2026-12-05（看门狗到点取消在飞工具）
+
+### Fixed
+- `ToolExecutionGuard` 每次工具调用建调用级 `AbortController`：看门狗到点先让 deadline 赢得竞速、再 abort 工具。旧实现只放弃等待，挂死的 shell/写类工具仍在后台写盘，模型看到失败会重试（双执行）；把 abort 放在 reject 之前还会把超时伪装成「用户取消」。
+
+### Added
+- 判据：工具监听 `context.signal`；超时后断言 signal 已 abort、错误文案含「看门狗/超时」。
+
+## Unreleased — 2026-12-05（派生 token 用量回灌父回合账本）
+
+### Fixed
+- 派生调用（子代理）的 token 用量此前只有赋值、无消费者：新增 `ToolContext.onDerivedUsage` 通道，`StepRunner` 接到 `TurnTokenBudget.recordDerived`（实测与预算口径同步前进，不参与 prompt 校准）；`SubagentTool` 成功返回时回灌 `SubagentResult.usageTokens`，未上报不臆造 0。
+
+### Added
+- 判据：子代理 usage 321 → 回调收到 `[321]`；未上报 → 不回灌；`recordDerived` 推进 measured 且使 `contextLimit()` 变小，负数/NaN 忽略。
+
+### Notes
+- `src.lines` 净增 0（新增实现由同文件冗余注释抵扣）。
+
 ## Unreleased — 2026-12-05（活文档数字与事实对齐）
 
 ### Fixed
