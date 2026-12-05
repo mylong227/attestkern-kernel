@@ -25,17 +25,6 @@ export interface TsaVerdict {
   readonly containsDigest: boolean;
 }
 
-/** 信任输入（与内核同形，但由本文件独立解析）。 */
-type TrustInput =
-  | { readonly kind: 'spki'; readonly publicKeyPem: string }
-  | { readonly kind: 'certificate'; readonly certificatePem: string }
-  | {
-      readonly kind: 'chain';
-      readonly certificatePem: string;
-      readonly chainPem?: readonly string[];
-      readonly trustedRoots?: readonly string[];
-    };
-
 /** DER 读取器（最小实现：单字节标签 + 定长/长式长度）。 */
 class Der {
   private constructor() {}
