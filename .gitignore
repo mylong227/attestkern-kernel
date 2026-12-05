@@ -9,7 +9,8 @@ native/*.node
 !scripts/eval/long-tasks/fixtures/log-split/data/app.log
 !scripts/eval/long-tasks/fixtures/rollback-journal/data/journal.log
 .tmp/
-coverage/
+# 只忽略仓库根的覆盖率产物目录；`tests/coverage/**` 是补测代码，必须入库。
+/coverage/
 *.tgz
 .audit/
 .omniharness/
