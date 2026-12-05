@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（Windows 命令文件执行前校验摘要）
+
+### Security
+- `omni-cli sandbox run` 新增 `--command-sha256`：Rust 侧读取命令文件后先校验 SHA-256，不匹配即 fail-closed（不执行，退出 125）。TS 侧 `WindowsNativeSandbox.wrapCommand` 计算并随参数传递摘要，消除「审批看到的命令文件在可写区内被替换」的剩余窗口。
+
+### Added
+- Rust 单测：错误摘要 ⇒ `hash mismatch`；TS 判据：包装命令必须带 64 位十六进制摘要且与命令内容一致。
+
 ## Unreleased — 2026-12-05（F-19：裸 throw 全部迁 OmniError）
 
 ### Changed

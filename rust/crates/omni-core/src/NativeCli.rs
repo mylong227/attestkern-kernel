@@ -29,6 +29,7 @@ impl NativeCli {
         }
         let mut workspace = None;
         let mut command_file = None;
+        let mut command_sha256: Option<String> = None;
         let mut timeout = 30000;
         for pair in args[2..].chunks(2) {
             if pair.len() != 2 {
@@ -38,6 +39,9 @@ impl NativeCli {
                 "--workspace" if workspace.is_none() => workspace = Some(PathBuf::from(&pair[1])),
                 "--command-file" if command_file.is_none() => {
                     command_file = Some(PathBuf::from(&pair[1]))
+                }
+                "--command-sha256" if command_sha256.is_none() => {
+                    command_sha256 = Some(pair[1].to_ascii_lowercase())
                 }
                 "--timeout-ms" => {
                     timeout = pair[1].parse::<u64>().map_err(|_| "invalid timeout")?
@@ -52,6 +56,17 @@ impl NativeCli {
         let command = workspace
             .read_raw(&relative_file.to_string_lossy())
             .map_err(|e| e.message)?;
+        // 命令文件在模型可写区内：审批看到的命令与执行前读到的字节必须一致。
+        // 调用方给出期望摘要时先校验，不匹配即 fail-closed（不执行）。
+        if let Some(expected) = command_sha256 {
+            use sha2::{Digest, Sha256};
+            let actual = format!("{:x}", Sha256::digest(command.as_bytes()));
+            if actual != expected {
+                return Err(format!(
+                    "command file hash mismatch (expected {expected}, actual {actual})"
+                ));
+            }
+        }
         let result =
             NativeShell::isolated(workspace.path(), &command, Duration::from_millis(timeout))?;
         print!("{}", result.output);
@@ -71,5 +86,33 @@ impl NativeCli {
             return Ok(125);
         }
         Ok(result.exit_code as i32)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::NativeCli;
+    use std::path::PathBuf;
+
+    #[test]
+    fn rejects_command_file_with_mismatched_sha256() {
+        // 不用 tempfile：本机受限账户对系统临时目录无写权限；crate 的 target/ 恒可写。
+        let dir = PathBuf::from("target/tmp");
+        std::fs::create_dir_all(&dir).expect("create target/tmp");
+        let file = dir.join(format!("cmd-hash-{}.txt", std::process::id()));
+        std::fs::write(&file, "echo hi").expect("write");
+        let args = vec![
+            "sandbox".to_string(),
+            "run".to_string(),
+            "--workspace".to_string(),
+            std::fs::canonicalize(".").expect("cwd").to_string_lossy().into_owned(),
+            "--command-file".to_string(),
+            file.to_string_lossy().into_owned(),
+            "--command-sha256".to_string(),
+            "deadbeef".to_string(),
+        ];
+        let error = NativeCli::dispatch(args).expect_err("mismatched hash must be rejected");
+        let _ = std::fs::remove_file(&file);
+        assert!(error.contains("hash mismatch"), "unexpected error: {error}");
     }
 }

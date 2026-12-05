@@ -9,14 +9,10 @@ import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 export type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNativeSandboxDeps.ts";
 
 /**
- * Windows 原生写隔离沙箱（TS 侧适配器）。
- *
- * 裁决面复用 {@link RestrictedSandbox}（危险命令 / 路径 / 外联规则不变）；执行面把命令
- * 交给 `omni-cli sandbox run --workspace <root>`——Rust 侧用 `WRITE_RESTRICTED` 令牌 +
- * 工作区写入 SID 真正限制写边界。命令文本落成工作区内的临时文件，再以
- * `--command-file` 传入，避免多层 cmd 引号把命令解析坏。
- *
- * 边界：ACL 写限制；Everyone/登录会话可写的公共目录仍可写；读/网络不隔离，严格隔离选 container。
+ * Windows 原生写隔离沙箱（TS 侧适配器）：裁决复用 `RestrictedSandbox`，执行交
+ * `omni-cli sandbox run`（`WRITE_RESTRICTED` 令牌 + 工作区写入 SID）。命令文本落成临时文件，
+ * 以 `--command-file` + `--command-sha256` 传入：Rust 侧读后先校验摘要再执行，防文件被替换。
+ * 边界：ACL 写限制；读/网络不隔离，严格隔离选 container。
  */
 export class WindowsNativeSandbox implements SandboxPort {
   /** 端口名（与 profile 一致）。 */
@@ -69,6 +65,7 @@ export class WindowsNativeSandbox implements SandboxPort {
     // 随机后缀 + `wx`：文件名不可预测，且不跟随预放置的同名链接/文件（命令目录在模型可写区内）。
     const script = join(sandboxDir, `cmd-${hash}-${randomUUID().slice(0, 8)}.txt`);
     writeFileSync(script, command, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    const commandSha256 = createHash('sha256').update(command, 'utf8').digest('hex');
     return [
       WindowsNativeSandbox.quote(binary),
       'sandbox',
@@ -77,6 +74,8 @@ export class WindowsNativeSandbox implements SandboxPort {
       WindowsNativeSandbox.quote(this.workspaceRoot),
       '--command-file',
       WindowsNativeSandbox.quote(script),
+      '--command-sha256',
+      WindowsNativeSandbox.quote(commandSha256),
     ].join(' ');
   }
 

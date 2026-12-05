@@ -5,6 +5,7 @@
  * 现在每次调用生成不可预测的文件名并以 `wx` 独占创建。
  */
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,10 +26,13 @@ test('同一命令两次包装生成不同命令文件（名字不可预测）',
   const root = mkdtempSync(join(tmpdir(), 'omni-win-sandbox-'));
   try {
     const sandbox = sandboxOf(root);
-    const first = scriptPathOf(sandbox.wrapCommand('echo hi', root));
+    const firstWrapped = sandbox.wrapCommand('echo hi', root);
+    const first = scriptPathOf(firstWrapped);
     const second = scriptPathOf(sandbox.wrapCommand('echo hi', root));
     assert.notEqual(first, second);
     assert.equal(readFileSync(first, 'utf8'), 'echo hi');
+    const sha = /--command-sha256 "([0-9a-f]{64})"/u.exec(firstWrapped);
+    assert.equal(sha?.[1], createHash('sha256').update('echo hi').digest('hex'), '必须带命令文件摘要');
     assert.equal(readFileSync(second, 'utf8'), 'echo hi');
   } finally {
     rmSync(root, { recursive: true, force: true });
