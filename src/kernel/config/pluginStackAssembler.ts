@@ -18,6 +18,7 @@ import { PermissionGate } from '../plugin/permissionGate.ts';
 import type { PluginPermission } from '../../contracts/ports/plugin/pluginPermission.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
 import type { PluginStackHandle } from '../../contracts/ports/plugin/pluginStack.ts';
+import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxPort.ts';
 import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
 
 export class PluginStackAssembler {
@@ -27,15 +28,24 @@ export class PluginStackAssembler {
    * 装配插件切片。
    * @param partial 未解析配置（读 `plugin` 段与 `workspaceRoot`）。
    * @param tools **裸**工具注册表（插件工具注册的落点；装饰器不转发 register）。
+   * @param sandbox 运行时沙箱端口（远程插件宿主据此取得 OS 级隔离；缺它即 fail-closed 拒载）。
    * @returns 切片；未开启时 undefined。
    */
-  public static assemble(partial: OmniHarnessConfig, tools: ToolPort): PluginStackHandle | undefined {
+  public static assemble(
+    partial: OmniHarnessConfig,
+    tools: ToolPort,
+    sandbox: SandboxPort,
+  ): PluginStackHandle | undefined {
     const plugin = partial.plugin;
     if (plugin?.enabled !== true) {
       return undefined;
     }
     const container = new Container();
     container.register('port.tools', tools);
+    // 远程插件宿主（不可信代码）必须能拿到 OS 沙箱；旧装配只注册 port.tools，
+    // 导致 RemotePlugin 在默认 requireOsSandbox 下恒抛 SANDBOX_UNAVAILABLE，
+    // 「插件 Worker 隔离」整链事实上从未被执行。
+    container.register('port.sandbox', sandbox);
     // 配置里的权限串已由 `PluginConfigValidator` 对 ALL_PERMISSIONS 核对；此处再收敛一次（防绕过校验直调工厂）。
     const requested = (plugin.permissions ?? []).filter(
       (value): value is PluginPermission => (ALL_PERMISSIONS as readonly string[]).includes(value),

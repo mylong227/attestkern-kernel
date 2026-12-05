@@ -14,6 +14,7 @@ import { PluginStackAssembler } from '../../src/kernel/config/pluginStackAssembl
 import { pluginConfigValidator } from '../../src/kernel/config/pluginConfigValidator.ts';
 import { Container } from '../../src/kernel/core/container.ts';
 import { RegistryToolPort } from '../../src/kernel/adapters/tool/registryToolPort.ts';
+import { PassthroughSandbox } from '../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
 import type { OmniHarnessConfig } from '../../src/contracts/ports/config/omniHarnessConfig.ts';
 import type { Plugin } from '../../src/contracts/ports/plugin/plugin.ts';
 import type { ToolCall, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
@@ -179,14 +180,15 @@ test('WorkerCapabilityBroker：fs.read/write 工作区围栏 + 权限断言', as
 test('PluginStackAssembler：缺省关（undefined）；开启时产出切片且权限白名单生效', async () => {
   const base = { workspaceRoot: mkdtempSync(join(tmpdir(), 'stack-')) } as unknown as OmniHarnessConfig;
   try {
-    assert.equal(PluginStackAssembler.assemble(base, new RegistryToolPort()), undefined);
+    assert.equal(PluginStackAssembler.assemble(base, new RegistryToolPort(), new PassthroughSandbox()), undefined);
     assert.equal(
-      PluginStackAssembler.assemble({ ...base, plugin: { enabled: false } } as OmniHarnessConfig, new RegistryToolPort()),
+      PluginStackAssembler.assemble({ ...base, plugin: { enabled: false } } as OmniHarnessConfig, new RegistryToolPort(), new PassthroughSandbox()),
       undefined,
     );
     const stack = PluginStackAssembler.assemble(
       { ...base, plugin: { enabled: true, permissions: ['fs.read'] } } as unknown as OmniHarnessConfig,
       new RegistryToolPort(),
+      new PassthroughSandbox(),
     );
     assert.ok(stack !== undefined);
     assert.ok(stack.pluginsDir.includes('.omniharness'));
