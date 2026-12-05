@@ -1,3 +1,8 @@
+## Unreleased — 2026-12-05（回执篡改判据补真断言）
+
+### Fixed
+- `tests/contract/receiptChain.test.ts` 的「改 payload 判红」用例此前只有 `void` 占位、零断言，标题承诺的判据从未执行。现在构造两条链并篡改第二条 `previousReceiptHash`，断言 `ok:false`、被改条目 `chainOk:false`、问题码含 `CHAIN_BREAK`。
+
 ## Unreleased — 2026-12-05（审批缓存按会话隔离）
 
 ### Security

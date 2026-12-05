@@ -43,15 +43,28 @@ test('m5-chain-linear：100 次并发 append 产出单一线性链（零分叉�
   assert.equal(results.length, 100);
 });
 
-test('m5-tamper-detect ①：改 payload 字段 ⇒ CHAIN/PAYLOAD 判红', () => {
+test('m5-tamper-detect ①：改 payload 字段 ⇒ CHAIN_BREAK 判红', async () => {
   const chain = new ReceiptChain({ issuerId: 'issuer-A' });
-  const pack: AuditPack = {
+  await chain.append({ sessionId: 'sess-tamper', action: action(1) });
+  await chain.append({ sessionId: 'sess-tamper', action: action(2) });
+  const receipts = chain.export();
+  // 篡改第二条的前驱哈希：链的线性被破坏，复核必须判红（不能只看条数）。
+  const tampered = receipts.map((receipt, index) =>
+    index === 1
+      ? { ...receipt, payload: { ...receipt.payload, previousReceiptHash: 'f'.repeat(64) } }
+      : receipt,
+  );
+  const verdict = AuditPacks.verify({
     issuerId: 'issuer-A',
     exportedAt: '2026-11-04T00:00:00Z',
-    receipts: [], // 占位，下面重建
-  };
-  void chain;
-  void pack;
+    receipts: tampered,
+  });
+  assert.equal(verdict.ok, false, '篡改后不得判 ok');
+  assert.equal(verdict.verdicts[1]?.chainOk, false, '被改条目的 chainOk 必须为 false');
+  assert.ok(
+    verdict.problems.some((problem) => problem.code === 'CHAIN_BREAK'),
+    `必须报 CHAIN_BREAK，实际问题码：${verdict.problems.map((problem) => problem.code).join(',')}`,
+  );
 });
 
 test('m5-anchor-honest：无锚定 ⇒ anchored:false 且复核 compliant:false（如实判不合规）', async () => {
