@@ -1,18 +1,12 @@
 import type { ModelToolCallRef } from './modelToolCallRef.ts';
 import type { ModelUsage } from './modelUsage.ts';
 
-/** 归一后的思考内容：文本 + 续接签名（厂商差异留在适配器内）。 */
-export interface ModelThinking {
-  readonly text?: string | undefined;
-  readonly signature?: string | undefined;
-}
-
 /** 模型输出：推理 / 文本 / 工具调用。 */
 export interface ModelOutput {
   /** Physical attempts used by a retry decorator, including the successful call. */
   readonly attempts?: number;
   /** 归一后的思考内容（新代码只读这里；`reasoning`/`reasoningSignature` 保留兼容）。 */
-  readonly thinking?: ModelThinking | undefined;
+  readonly thinking?: { readonly text?: string | undefined; readonly signature?: string | undefined } | undefined;
   /** @deprecated 用 `thinking.text`。 */
   readonly reasoning?: string | undefined;
   /** @deprecated 用 `thinking.signature`（Anthropic signature_delta）。 */

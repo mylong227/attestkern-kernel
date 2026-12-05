@@ -1,6 +1,5 @@
 import type { ImageContent } from './imageContent.ts';
 import type { FileAttachment } from './fileAttachment.ts';
-import type { ModelThinking } from './modelOutput.ts';
 import type { ModelToolCallRef } from './modelToolCallRef.ts';
 
 /** 模型消息（OpenAI 兼容最小子集）。 */
@@ -25,7 +24,7 @@ export interface ModelMessage {
    */
   readonly toolCallId?: string | undefined;
   /** 归一后的思考内容（新代码只读这里；旧字段保留兼容）。 */
-  readonly thinking?: ModelThinking | undefined;
+  readonly thinking?: { readonly text?: string | undefined; readonly signature?: string | undefined } | undefined;
   /** @deprecated 用 `thinking.text`（DeepSeek reasoning_content）。 */
   readonly reasoningContent?: string | undefined;
   /** @deprecated 用 `thinking.signature`（Anthropic 思考块签名）。 */

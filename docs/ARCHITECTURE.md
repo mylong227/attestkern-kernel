@@ -158,7 +158,7 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 17 | 831 | 1 | 264 |
-| contracts | 689 | 14,033 | 87 | 0 |
+| contracts | 689 | 14,026 | 87 | 0 |
 | kernel | 1838 | 148,002 | 2019 | 295 |
 | protocols | 211 | 12,924 | 115 | 53 |
 

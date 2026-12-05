@@ -1,7 +1,7 @@
 ## Unreleased — 2026-12-05（F-24：厂商思考字段收敛为 thinking）
 
 ### Changed
-- 契约新增归一字段：`ModelThinking`、`ModelOutput.thinking`、`ModelMessage.thinking`、`ModelToolCallRef`/`ToolCall.thinkingSignature`、`ModelUsage.cacheWritePromptTokens`。旧字段（`reasoning`/`reasoningSignature`/`reasoningContent`/`thoughtSignature`/`cacheCreationPromptTokens`）标记 `@deprecated`，仅为旧存档回放兼容保留。
+- 契约新增归一字段：`ModelOutput.thinking`、`ModelMessage.thinking`、`ModelToolCallRef`/`ToolCall.thinkingSignature`、`ModelUsage.cacheWritePromptTokens`。旧字段（`reasoning`/`reasoningSignature`/`reasoningContent`/`thoughtSignature`/`cacheCreationPromptTokens`）标记 `@deprecated`，仅为旧存档回放兼容保留。
 - 核心与适配器改为**只读归一字段**（缺失才回退旧字段）：`StepRunner`、`ContextAssembler`、`ToolCallPairing`、`CostBudget`、Anthropic/OpenAI 兼容/Gemini 适配器。
 
 ### Added
