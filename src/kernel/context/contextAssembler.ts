@@ -259,8 +259,7 @@ export class ContextAssembler {
   private appendAssistant(messages: ModelMessage[], event: SessionEvent): void {
     // 若有挂起的工具调用（极少见：assistant 文本与 tool_calls 分离记录），先 flush 配对 assistant 消息。
     this.flushPendingAssistant(messages);
-    // 优先用事件自身带的 reasoning（#OBS-5：stepRunner 同步塞进），退到 pendingReasoning
-    // （老路径：独立 reasoning 事件 + 时序假设），二者皆无则不挂该字段。
+    // 优先事件自带 reasoning（#OBS-5），退到 pendingReasoning；签名与 reasoning 配对回传。
     const payloadReasoning =
       typeof (event as { payload?: { reasoning?: unknown } }).payload?.reasoning === 'string'
         ? (event as { payload: { reasoning: string } }).payload.reasoning
@@ -275,16 +274,22 @@ export class ContextAssembler {
         ?.reasoningSignature === 'string'
         ? (event as { payload: { reasoningSignature: string } }).payload.reasoningSignature
         : undefined;
-    // 思考模式一致性：一旦此前出现过 reasoning，本消息也必须带 reasoning_content
-    // （真实推理文本或空串占位），缺失会触发 DeepSeek HTTP 400（"must be passed back"）。
+    // 思考模式一致性：出现过 reasoning 后，本消息必须带 reasoning_content 占位（否则 400）。
     if (reasoning !== undefined && reasoning !== '') {
       this.reasoningSeen = true;
     }
     const reasoningContent = this.reasoningContentOf(reasoning);
+    const thinking = reasoningContent === undefined && (payloadSignature === undefined || payloadSignature === '')
+      ? undefined
+      : {
+          ...(reasoningContent !== undefined ? { text: reasoningContent } : {}),
+          ...(payloadSignature !== undefined && payloadSignature !== '' ? { signature: payloadSignature } : {}),
+        };
     messages.push({
       role: 'assistant',
       content: this.contentOf(event),
       ...(reasoningContent !== undefined ? { reasoningContent } : {}),
+      ...(thinking !== undefined ? { thinking } : {}),
       ...(payloadSignature !== undefined && payloadSignature !== ''
         ? { reasoningSignature: payloadSignature }
         : {}),
@@ -310,6 +315,7 @@ export class ContextAssembler {
       content: '',
       toolCalls: this.pendingToolCalls,
       ...(reasoningContent !== undefined ? { reasoningContent } : {}),
+      ...(reasoningContent !== undefined ? { thinking: { text: reasoningContent } } : {}),
     });
     this.pendingToolCalls = [];
     this.pendingReasoning = undefined;
@@ -515,13 +521,15 @@ export class ContextAssembler {
       name: string;
       args?: Record<string, unknown>;
       thoughtSignature?: string;
+      thinkingSignature?: string;
     };
+    const signature = payload.thinkingSignature ?? payload.thoughtSignature;
     return {
       id: payload.callId,
       name: payload.name,
       arguments: payload.args ?? {},
-      ...(typeof payload.thoughtSignature === 'string' && payload.thoughtSignature !== ''
-        ? { thoughtSignature: payload.thoughtSignature }
+      ...(typeof signature === 'string' && signature !== ''
+        ? { thoughtSignature: signature, thinkingSignature: signature }
         : {}),
     };
   }

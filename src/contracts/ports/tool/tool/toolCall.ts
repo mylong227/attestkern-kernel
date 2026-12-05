@@ -3,15 +3,12 @@ export interface ToolCall {
   readonly id: string;
   readonly name: string;
   readonly arguments: Record<string, unknown>;
-  /**
-   * 参数 JSON 不可修复时的错误说明（可选）。
-   *
-   * 执行器在**任何门禁之前**检查它：有值即补一条配对的失败 `tool_result` 并拒绝执行。
-   * 空参数执行 `write_file`/`shell` 比"拒绝"危险得多——这是 fail-closed 的落点。
-   */
+  /** 参数 JSON 不可修复时的错误说明：执行器在任何门禁前拒绝并补配对失败结果。 */
   readonly parseError?: string | undefined;
   /** 参数 JSON 曾被自动修复（截断/补括号）：写类工具必须 fail-closed，不得按正常调用执行。 */
   readonly repaired?: boolean | undefined;
-  /** Gemini `thoughtSignature`：调用携带的思考签名，落事件并供下一轮回传。 */
+  /** 归一后的思考签名（新代码只读这里；`thoughtSignature` 保留兼容）。 */
+  readonly thinkingSignature?: string | undefined;
+  /** @deprecated 用 `thinkingSignature`。Gemini 调用携带的思考签名，落事件并供下一轮回传。 */
   readonly thoughtSignature?: string | undefined;
 }

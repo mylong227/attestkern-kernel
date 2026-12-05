@@ -208,17 +208,14 @@ export class StepRunner {
    */
   public async run(context: ToolContext): Promise<StepOutcome> {
     const output = await this.requestModel();
-    this.recordReasoning(output.reasoning);
+    this.recordReasoning(output.thinking?.text ?? output.reasoning);
     // 模型用量落事件流；无 usage 静默跳过，绝不臆造。`lastUsage` 必须**无条件覆盖**：
     // 某步没有 usage 时保留上一步的值会让 TurnRunner 重复计入预算（提前熔断/多计费）。
     this.lastUsage = output.usage;
     if (output.toolCalls !== undefined && output.toolCalls.length > 0) {
-      // 2026-10-28：同一 step 既有文本又有工具调用时，**文本不能丢**。模型的计划/判断
-      // （"先改 A 再跑测试"）是后续压缩与复盘的关键；旧实现直接进 tool 分支，文本从未落事件流。
-      // 投影层已支持「assistant 文本 + assistant(tool_calls)」相邻（`appendAssistant` 会先 flush），
-      // 故先记录文本、再执行工具，事件顺序仍是 text → tool_call(s) → tool_result(s)。
+      // 同一 step 的文本不能丢：先记 assistant 文本，再执行工具（事件序 text→tool）。
       if (output.text !== undefined && output.text !== '') {
-        this.deps.recorder.assistant(output.text, output.reasoning, output.reasoningSignature);
+        this.deps.recorder.assistant(output.text, output.thinking?.text ?? output.reasoning, output.thinking?.signature ?? output.reasoningSignature);
       }
       this.lastToolCalls = output.toolCalls.map((c) => ({
         id: c.id,
@@ -236,29 +233,15 @@ export class StepRunner {
     this.lastToolCalls = [];
     this.lastToolResults = [];
     if (output.text !== undefined) {
-      // 把模型同一回合的推理内容（DeepSeek v4 reasoning 模式输出）一并塞进 assistant 事件，
-      // 不依赖 reasoning/assistant 事件流时序——避免下轮 HTTP 400（#OBS-5）。
-      this.deps.recorder.assistant(output.text, output.reasoning, output.reasoningSignature);
+      // 推理内容随 assistant 事件同落（不依赖独立 reasoning 事件时序，避免下轮 400）。
+      this.deps.recorder.assistant(output.text, output.thinking?.text ?? output.reasoning, output.thinking?.signature ?? output.reasoningSignature);
       return 'text';
     }
     return 'empty';
   }
 
   /**
-   * 步数耗尽兜底（#OBS-9）：做一次「无工具」模型调用，强制模型基于已有上下文
-   * 直接产出最终答复。
-   *
-   * 场景：模型持续调用工具（探索/检索/验证）而从未输出文本，跑满 maxSteps 后
-   * TurnRunner 退出、finalText 为 undefined，用户侧表现为「转了很久没有任何结果」。
-   * 2026-09-08 真机复现：steps=16 / session.end hasText:false。
-   *
-   * 实现要点：
-   *  - tools 传空数组，模型无法再调工具，只能输出文本；
-   *  - 末尾追加一条显式 user 指令，避免模型回「需要更多信息」继续空转；
-   *  - 产出的文本经 recorder.assistant 入事件流，UI 与 threads.get 都能取到；
-   *  - 全程 fail-closed：任何异常都吞掉返回 undefined，绝不阻断主流程。
-   *
-   * @returns 兜底产出的文本；模型仍无输出或异常时为 undefined。
+   * 步数耗尽兜底（#OBS-9）：做一次无工具模型调用，强制产出最终答复；异常吞掉返回 undefined。
    */
 
   public async finalize(): Promise<string | undefined> {
@@ -307,7 +290,7 @@ export class StepRunner {
       // M92 二轮 P2-1：兜底读数入账的数据面——lastContext/lastUsage 此前只有主请求写。
       this.lastUsage = usageTotal;
       if (text === undefined || text.trim() === '') return undefined;
-      this.deps.recorder.assistant(text, output.reasoning, output.reasoningSignature);
+      this.deps.recorder.assistant(text, output.thinking?.text ?? output.reasoning, output.thinking?.signature ?? output.reasoningSignature);
       return text;
     } catch (error) {
       // 2026-11-11 审计 P2：取消发生在兜底摘要阶段时必须**上抛**——否则丢掉了取消语义，
@@ -356,7 +339,7 @@ export class StepRunner {
     // 与单次估算不同源，喂进去会系统性抬高 factor）。
     if ((output.attempts ?? 1) === 1) this.observeCalibration(output.usage);
     let text = output.text;
-    let reasoning = output.reasoning;
+    let reasoning = output.thinking?.text ?? output.reasoning;
     let usage = output.usage;
     let finishReason = ModelFinishReasons.normalize(output.finishReason);
     const maxRecoveries = Math.max(0, this.deps.maxOutputRecoveries ?? 3);
@@ -380,7 +363,7 @@ export class StepRunner {
       const continuation: ModelMessage[] = [
         ...messages,
         { role: 'assistant', content: partial,
-          reasoningContent: output.reasoning, reasoningSignature: output.reasoningSignature },
+          reasoningContent: output.thinking?.text ?? output.reasoning, reasoningSignature: output.thinking?.signature ?? output.reasoningSignature },
         {
           role: 'user',
           content: HarnessTexts.runtime('continuationPrompt'),
@@ -643,12 +626,7 @@ export class StepRunner {
     };
   }
 
-  /**
-   * 记录推理轨迹（空串与非字符串静默跳过）。
-   *
-   * @param reasoning 模型本步产出的推理文本（可选）。
-   * @returns 无返回值。
-   */
+  /** 记录推理轨迹（空串静默跳过）。 */
   private recordReasoning(reasoning: string | undefined): void {
     if (reasoning !== undefined && reasoning !== '') {
       this.deps.recorder.reasoning(reasoning);

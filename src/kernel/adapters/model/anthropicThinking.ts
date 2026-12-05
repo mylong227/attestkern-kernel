@@ -37,19 +37,17 @@ export class AnthropicThinking {
    * @returns 块数组；无签名或无可回传内容时为 undefined（调用方走原字符串路径）。
    */
   public static wireBlocks(message: ModelMessage): Record<string, unknown>[] | undefined {
-    if (
-      message.role !== 'assistant' ||
-      message.reasoningSignature === undefined ||
-      message.reasoningSignature === ''
-    ) {
+    const signature = message.thinking?.signature ?? message.reasoningSignature;
+    if (message.role !== 'assistant' || signature === undefined || signature === '') {
       return undefined;
     }
+    const text = message.thinking?.text ?? message.reasoningContent;
     const blocks: Record<string, unknown>[] = [];
-    if (message.reasoningContent !== undefined && message.reasoningContent !== '') {
+    if (text !== undefined && text !== '') {
       blocks.push({
         type: 'thinking',
-        thinking: message.reasoningContent,
-        signature: message.reasoningSignature,
+        thinking: text,
+        signature,
       });
     }
     if (message.content !== '') {

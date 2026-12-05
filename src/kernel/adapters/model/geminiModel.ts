@@ -327,9 +327,11 @@ export class GeminiModel implements ModelPort {
             id: call.id,
             name: call.name,
             args: call.arguments,
-            ...(call.thoughtSignature !== undefined && call.thoughtSignature !== ''
-              ? { thoughtSignature: call.thoughtSignature }
-              : {}),
+            ...(call.thinkingSignature !== undefined && call.thinkingSignature !== ''
+              ? { thoughtSignature: call.thinkingSignature }
+              : call.thoughtSignature !== undefined && call.thoughtSignature !== ''
+                ? { thoughtSignature: call.thoughtSignature }
+                : {}),
           },
         });
       }

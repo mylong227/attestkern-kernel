@@ -30,7 +30,7 @@ export class ToolCallPairing {
     this.stager.stage(call.id, {
       kind: 'toolCall',
       run: () =>
-        this.recorder.toolCall(call.id, call.name, call.arguments, call.thoughtSignature),
+        this.recorder.toolCall(call.id, call.name, call.arguments, call.thinkingSignature ?? call.thoughtSignature),
     });
   }
 

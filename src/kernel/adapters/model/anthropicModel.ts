@@ -158,9 +158,16 @@ export class AnthropicModel implements ModelPort {
     // 而不是给 `''`。两者在下游 `??`/`!== undefined` 判据下语义不同（`''` 会被当成
     // 「模型确实回了空串」并覆盖兜底文案）。
     const text = `${chunks.join('')}${streamed.structuredText}`;
+    const thinkingOut = {
+      ...(reasoning !== '' ? { text: reasoning } : {}),
+      ...(usageState.signature !== undefined && usageState.signature !== ''
+        ? { signature: usageState.signature }
+        : {}),
+    };
     const output: ModelOutput = {
       ...(text !== '' ? { text } : {}),
       ...(reasoning !== '' ? { reasoning } : {}),
+      ...(Object.keys(thinkingOut).length > 0 ? { thinking: thinkingOut } : {}),
       ...(usageState.signature !== undefined && usageState.signature !== ''
         ? { reasoningSignature: usageState.signature }
         : {}),
@@ -569,6 +576,7 @@ export class AnthropicModel implements ModelPort {
       text?: string;
       reasoning?: string;
       reasoningSignature?: string;
+      thinking?: { text?: string; signature?: string };
       toolCalls?: readonly ModelToolCallRef[];
       usage?: ModelUsage;
       finishReason?: string;
@@ -582,6 +590,14 @@ export class AnthropicModel implements ModelPort {
     const mergedText = `${text}${structuredText}`;
     if (mergedText !== '') {
       output.text = mergedText;
+    }
+    if (thinking.thinking !== undefined && thinking.thinking !== '') {
+      output.thinking = {
+        text: thinking.thinking,
+        ...(thinking.signature !== undefined ? { signature: thinking.signature } : {}),
+      };
+    } else if (thinking.signature !== undefined) {
+      output.thinking = { signature: thinking.signature };
     }
     if (thinking.thinking !== undefined) {
       output.reasoning = thinking.thinking;

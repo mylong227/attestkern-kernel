@@ -180,12 +180,12 @@ export class CostBudget implements CostBudgetPort {
   public record(model: string, usage: ModelUsage): void {
     const promptTokens = TokenCount.of(usage.promptTokens);
     const completionTokens = TokenCount.of(usage.completionTokens);
+    const cacheWrite = usage.cacheWritePromptTokens ?? usage.cacheCreationPromptTokens;
     if (
       !TokenCount.isCount(usage.promptTokens) ||
       !TokenCount.isCount(usage.completionTokens) ||
       (usage.cachedPromptTokens !== undefined && !TokenCount.isCount(usage.cachedPromptTokens)) ||
-      (usage.cacheCreationPromptTokens !== undefined &&
-        !TokenCount.isCount(usage.cacheCreationPromptTokens))
+      (cacheWrite !== undefined && !TokenCount.isCount(cacheWrite))
     ) {
       this.unmeasuredModelNames.add(model);
       log.warn('budget.usage.unmeasured', {
@@ -202,7 +202,7 @@ export class CostBudget implements CostBudgetPort {
       this.unpricedModelNames.add(model);
     }
     const cached = CostBudget.clampCached(usage.cachedPromptTokens, promptTokens);
-    const cacheCreate = CostBudget.clampCached(usage.cacheCreationPromptTokens, promptTokens - cached);
+    const cacheCreate = CostBudget.clampCached(cacheWrite, promptTokens - cached);
     this.cachedTokens += cached;
     const uncached = promptTokens - cached - cacheCreate;
     const cachedUnit = price.cachedInputPer1M ?? price.inputPer1M;

@@ -200,7 +200,10 @@ export class OpenAiCompatibleModel implements ModelPort {
             };
           })
         : undefined;
-    return { text, reasoning, toolCalls, usage: state.usage, finishReason: state.finishReason };
+    return {
+      text, reasoning, toolCalls, usage: state.usage, finishReason: state.finishReason,
+      ...(reasoning !== undefined && reasoning !== '' ? { thinking: { text: reasoning } } : {}),
+    };
   }
 
   /** 构造请求端点。
@@ -354,21 +357,12 @@ export class OpenAiCompatibleModel implements ModelPort {
       if (message.role === 'tool' && message.toolCallId !== undefined) {
         wire.tool_call_id = message.toolCallId;
       }
-      // 思考模式回传：DeepSeek v4 等推理模型硬性要求把上一轮 assistant 的 reasoning_content
-      // 原样回传，缺失即 HTTP 400（"must be passed back"，2026-09-06 实测铁证）。
-      // 字段已定义时（含空串占位）一律输出：上下文组装器会在思考模式激活后给缺推理的
-      // assistant 补空串，维持 reasoning_content 在对话历史中的一致性（空串已验证 200）。
-      // 非思考对话（reasoningContent 为 undefined）则不注入该字段，保持 OpenAI 端点兼容。
-      if (message.role === 'assistant' && message.reasoningContent !== undefined) {
-        wire.reasoning_content = message.reasoningContent;
+      // 思考模式回传：DeepSeek v4 要求上一轮 assistant 的 reasoning_content 原样带回，
+      // 缺失/空串占位缺失均 400；非思考对话不注入该字段（端点兼容）。
+      if (message.role === 'assistant' && (message.thinking?.text ?? message.reasoningContent) !== undefined) {
+        wire.reasoning_content = message.thinking?.text ?? message.reasoningContent;
       } else if (thinking && message.role === 'assistant') {
-        // 兜底（#OBS-7，2026-09-07；2026-10-31 扩到**全部** assistant）：
-        // 思考模式 + 历史里 reasoningContent===undefined 时必须注入 reasoning_content:""
-        // 占位——否则 DeepSeek v4 下轮 HTTP 400。原兜底只覆盖「带 tool_calls」的 assistant，
-        // 漏了**纯文本** assistant：端点对同一次 thinking 会话里的快速应答偶发返回
-        // **空串** reasoning_content（实测 2026-10-31，m5 冒烟 4 秒退出、0 续跑的根因），
-        // 投影成 undefined ⇒ 下轮 400（"must be passed back"）。空串占位对三类形态
-        // （有推理 / 无推理带工具 / 无推理纯文本）统一成立，全部已实测 200。
+        // 思考模式激活后，缺推理的 assistant 一律补空串占位（三类形态均实测 200）。
         wire.reasoning_content = '';
       }
       return wire;
@@ -454,6 +448,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     const message = choice.message;
     const output: {
       reasoning?: string;
+      thinking?: { text?: string };
       text?: string;
       toolCalls?: readonly ModelToolCallRef[];
       usage?: ModelUsage;
@@ -466,6 +461,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     }
     if (message.reasoning_content !== undefined && message.reasoning_content !== '') {
       output.reasoning = message.reasoning_content;
+      output.thinking = { text: message.reasoning_content };
     }
     if (message.content !== undefined && message.content !== null && message.content !== '') {
       output.text = message.content;

@@ -154,7 +154,7 @@ export class GeminiWire {
       ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
       ...(parsed.repaired === true ? { repaired: true } : {}),
       ...(typeof call.thoughtSignature === 'string' && call.thoughtSignature !== ''
-        ? { thoughtSignature: call.thoughtSignature }
+        ? { thoughtSignature: call.thoughtSignature, thinkingSignature: call.thoughtSignature }
         : {}),
     };
   }

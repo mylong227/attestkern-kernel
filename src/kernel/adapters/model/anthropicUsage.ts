@@ -51,7 +51,9 @@ export class AnthropicUsage {
       completionTokens,
       totalTokens: promptTokens + completionTokens,
       ...(cached === undefined ? {} : { cachedPromptTokens: cachedCount }),
-      ...(cacheCreate > 0 ? { cacheCreationPromptTokens: cacheCreate } : {}),
+      ...(cacheCreate > 0
+        ? { cacheCreationPromptTokens: cacheCreate, cacheWritePromptTokens: cacheCreate }
+        : {}),
     };
   }
 
