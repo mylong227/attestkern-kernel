@@ -41,7 +41,12 @@ export class WorkflowIsolatedRun {
     return await WorkflowIsolatedRun.run(
       { isolate: true, repoRoot: ports.workspaceRoot, guard },
       async (root) => {
-        const runner = new WorkflowRunner({ ...ports, workspaceRoot: root }, options);
+        const runner = new WorkflowRunner({
+          ...ports,
+          workspaceRoot: root,
+          // 隔离树的根与主工作区不同：沙箱必须按隔离根重建，否则真沙箱下写操作全被父根边界拒绝。
+          sandbox: ports.sandbox.rescope?.(root) ?? ports.sandbox,
+        }, options);
         return await runner.run(def);
       },
     );

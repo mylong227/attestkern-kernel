@@ -125,6 +125,15 @@ export class LinuxLandlockSandbox implements SandboxPort {
   }
 
   /**
+   * 以新的工作区根重建同一探测/策略（子代理/隔离工作流）。
+   * @param workspaceRoot 新根。
+   * @returns 绑定新根的 sandbox。
+   */
+  public rescope(workspaceRoot: string): SandboxPort {
+    return new LinuxLandlockSandbox(workspaceRoot, this.probeInput);
+  }
+
+  /**
    * 返回将要执行的 helper 命令行（供测试断言隔离意图）。
    * 探测不过时返回**空数组**（没有 helper 就没有可执行的命令行，不编一个假的）。
    *

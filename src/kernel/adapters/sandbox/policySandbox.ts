@@ -19,11 +19,14 @@ export class PolicySandbox implements SandboxPort {
   /** 命令策略（黑名单 + 路径白名单的唯一实现）。 */
   private readonly policy: CommandPolicy;
   private readonly allowCommands: boolean;
+  /** 原始选项（rescope 用：同策略、换根）。 */
+  private readonly options: PolicySandboxOptions;
 
   /**
    * @param options 策略沙箱选项（工作区根目录与额外危险模式）。
    */
   public constructor(options: PolicySandboxOptions) {
+    this.options = options;
     this.allowCommands = options.allowCommands !== false;
     this.policy = new CommandPolicy({
       workspaceRoot: options.workspaceRoot,
@@ -31,6 +34,15 @@ export class PolicySandbox implements SandboxPort {
       guidance: true,
       extraPatterns: options.extraPatterns,
     });
+  }
+
+  /**
+   * 以新的工作区根重建同一策略（子代理/隔离工作流）。
+   * @param workspaceRoot 新根。
+   * @returns 绑定新根的 PolicySandbox。
+   */
+  public rescope(workspaceRoot: string): SandboxPort {
+    return new PolicySandbox({ ...this.options, workspaceRoot });
   }
 
   /** 裁决动作。

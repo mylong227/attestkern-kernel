@@ -165,6 +165,15 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
    * @param action 待校验的沙箱动作
    * @returns 决策结果（allowed 及可选的 reason/category）
    */
+  /**
+   * 以新的工作区根重建同一策略（子代理/隔离工作流）。
+   * @param workspaceRoot 新根。
+   * @returns 绑定新根的 sandbox。
+   */
+  public rescope(workspaceRoot: string): SandboxPort {
+    return new MacOsSeatbeltSandbox(workspaceRoot);
+  }
+
   public async check(action: SandboxAction): Promise<SandboxDecision> {
     if (!this.hasSandboxExec()) {
       return {

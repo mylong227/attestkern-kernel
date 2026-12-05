@@ -60,7 +60,9 @@ export class SubagentRuntimeFactory {
       model,
       storage,
       approvals: ports.approvals,
-      sandbox: ports.sandbox,
+      // 子代理工作在**自己的根**（worktree/拷贝树）：沙箱必须按子根重建，
+      // 否则路径裁决按父根放行/拒绝，隔离承诺与事实不符（无法重建的实现需显式降级）。
+      sandbox: ports.sandbox.rescope?.(ports.workspaceRoot) ?? ports.sandbox,
       escalation: ports.escalation,
       elevatedSandbox: ports.elevatedSandbox,
       events,

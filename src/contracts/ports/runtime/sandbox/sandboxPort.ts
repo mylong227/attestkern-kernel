@@ -28,4 +28,14 @@ export interface SandboxPort {
     argv: readonly string[],
     cwd: string,
   ): { readonly bin: string; readonly args: string[] };
+  /**
+   * 可选：以新的工作区根重建同一策略的沙箱（子代理 / 隔离工作流用）。
+   *
+   * 隔离工作区的根与父工作区不同；沿用父沙箱会让「子根写操作」被父根边界裁决
+   * （要么越界拒绝、要么放行到父工作区）。无法按根重建的实现不提供本方法，调用方
+   * 必须显式决定降级策略，不得静默假装已隔离。
+   * @param workspaceRoot 新的工作区根。
+   * @returns 绑定新根的沙箱（同策略、同 profile）。
+   */
+  rescope?(workspaceRoot: string): SandboxPort;
 }

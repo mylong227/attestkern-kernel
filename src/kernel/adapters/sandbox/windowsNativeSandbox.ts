@@ -39,6 +39,15 @@ export class WindowsNativeSandbox implements SandboxPort {
   }
 
   /**
+   * 以新的工作区根重建同一策略（子代理/隔离工作流）。
+   * @param workspaceRoot 新根。
+   * @returns 绑定新根的 sandbox。
+   */
+  public rescope(workspaceRoot: string): SandboxPort {
+    return new WindowsNativeSandbox(workspaceRoot, { platform: this.platform, locateCli: this.locateCli });
+  }
+
+  /**
    * 策略裁决（与 restricted 同口径）。
    * @param action 待裁决动作。
    * @returns 允许 / 拒绝。
