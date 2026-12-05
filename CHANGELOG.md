@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（.mjs 纳入覆盖率口径）
+
+### Changed
+- 覆盖率 `include` 从 `src/**/*.ts` 扩到含 `src/**/*.mjs`：`pluginWorkerMain.mjs` 不再游离在覆盖率分母之外（当前全局 71.93% / 分支 78.96%，仍高于地板）。
+
+### Notes
+- worker 线程内的 v8 覆盖率合并受 vitest 限制，该文件目前贡献分母但几乎无命中；不设逐文件地板以免造假，已在报告记为残余。
+
 ## Unreleased — 2026-12-05（上帝类棘轮重新接入 verify）
 
 ### Added

@@ -24,7 +24,7 @@ export default defineConfig({
      */
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.ts'],
+      include: ['src/**/*.ts', 'src/**/*.mjs'],
       exclude: ['src/**/*.d.ts'],
       reporter: ['text-summary'],
       thresholds: {
