@@ -4,7 +4,7 @@
 > 只从 `@omniharness/kernel` 依赖。分层与主循环见 [ARCHITECTURE.md](ARCHITECTURE.md)；
 > 本文件只记**机器可判**的边界事实——会随代码变化的数字必然过期，一律以机检输出为准。
 
-## 1. 七条边界规则
+## 1. 九条边界规则
 
 | # | 规则 | 判据 |
 | - | ---- | ---- |
@@ -36,7 +36,7 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 | 运行时依赖环：0；跨层违规：0 | `npm run arch:check` |
 | 顶层公开符号：60 / 60，且与 golden 快照逐字一致 | `npm run api:check` |
 | `exports` 子路径：18 条（只降不升） | `npm run drift:check`（`pkg.subpaths`） |
-| 默认路径外文件：135 个索引不可达文件全部有显式分类 | `npm run offpath:check` |\n| 测试套件：全绿；**规模以 `npm test` 尾部输出为准**（文档不写死用例数） | `npm test` |
+| 默认路径外文件：424 个索引不可达文件全部有显式分类 | `npm run offpath:check` |\n| 测试套件：全绿；**规模以 `npm test` 尾部输出为准**（文档不写死用例数） | `npm test` |
 | 打包后独立可用：见 §4 冒烟步骤 | 手工 / 发布前 |
 | 全量门禁：6 阶段 / 16 项检查，任一红即整体红 | `npm run verify` |
 
