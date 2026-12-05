@@ -1,3 +1,14 @@
+## Unreleased — 2026-12-05（shell 子进程环境白名单）
+
+### Security
+- `ShellChildEnv.clean()` 从「整份 `process.env` 副本 + 剔除 NODE_OPTIONS shim」改为「白名单系统变量（`defaults/child-process-environment.json`）+ 清理后的 NODE_OPTIONS」。此前 `shell{command:"env"}` 能把宿主 `DEEPSEEK_API_KEY` / `OMNI_SERVE_TOKEN` 等打进工具输出，再经 spill / 事件进入模型上下文与存档；现有打码只覆盖 `sk-` / PEM 一类前缀，非前缀密钥漏网。
+
+### Added
+- 判据：白名单键（PATH/TEMP/LANG）保留；`DEEPSEEK_API_KEY` / `OMNI_SERVE_TOKEN` 不出现；`NODE_OPTIONS` 中的代理 shim 被剔除、其余开关保留。
+
+### Notes
+- 宿主确需向子进程传环境变量时仍可用工具入参 `context.environment` 显式注入（原有通路不变）。
+
 ## Unreleased — 2026-12-05（run_code 代码体与宿主权限隔离）
 
 ### Security

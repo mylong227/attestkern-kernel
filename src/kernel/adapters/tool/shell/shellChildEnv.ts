@@ -1,10 +1,6 @@
 import { KernelEnv } from '../../../config/kernelEnv.ts';/**
- * 子进程环境构造：清理外部工具注入的 `NODE_OPTIONS` shim。
- *
- * 为什么需要：WorkBuddy / CodeBuddy 一类宿主会通过 `NODE_OPTIONS` 注入
- * `node-language-shim.cjs` / safe-delete / brokered-fs 钩子。子进程继承后，tsc、测试运行器等
- * 会被代理的 fs hook 污染（实测表现为异常 OOM 或行为不一致）。ShellTool 与交互式 Shell 必须
- * 使用同一份清理口径，否则两条执行路径的行为会漂移。
+ * 子进程环境构造：白名单继承系统变量，并清理宿主注入的 `NODE_OPTIONS` 代理 shim。
+ * ShellTool 与交互式 Shell 共用同一口径，避免两条执行路径的行为漂移。
  */
 export class ShellChildEnv {
   /** 需要从 `NODE_OPTIONS` 中剔除的代理 shim 模块（命中即丢）。 */
@@ -37,6 +33,9 @@ export class ShellChildEnv {
       }
       kept.push(opt);
     }
-    return { ...KernelEnv.current(), NODE_OPTIONS: kept.join(' ') };
+    // 白名单继承：只带子进程真正需要的系统变量（PATH/TEMP/…，见
+    // defaults/child-process-environment.json）。宿主密钥（API key / token）默认不进
+    // 子进程——`shell{command:"env"}` 曾能把整份 process.env 打印进工具输出与事件链。
+    return { ...KernelEnv.childProcess(), NODE_OPTIONS: kept.join(' ') };
   }
 }
