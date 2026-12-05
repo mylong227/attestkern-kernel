@@ -338,6 +338,8 @@ export class SessionRecorder {
       this.turnStartIndex = size;
     }
     this.indexer.rewind(dropped, this.log.all());
+    // 回滚后 seq 必须接续存档：否则下次 resume 的 assertSequence 会因跳号拒绝加载。
+    this.eventSeq = (this.log.latest()?.seq ?? 0) + 1;
     return removed;
   }
 

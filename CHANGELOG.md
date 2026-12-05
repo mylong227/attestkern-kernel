@@ -1,3 +1,8 @@
+## Unreleased — 2026-12-05（回滚后 seq 连续性）
+
+### Fixed
+- `SessionRecorder.rewindTo` 截断后把 `eventSeq` 重置为「保留末条 seq + 1」：旧实现保留高水位，回滚后新事件 seq 跳号，resume 时存储层 `assertSequence` 会拒绝加载存档（CR §5 待实测项，已构造确定性判据并修复）。
+
 ## Unreleased — 2026-12-05（Anthropic 空 assistant 正文回填空格）
 
 ### Fixed
