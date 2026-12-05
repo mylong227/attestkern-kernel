@@ -5,18 +5,9 @@ import { StepCancellation } from './stepCancellation.ts';
 import { log } from '../../util/logger.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 
-/**
- * 工具执行护栏：只读工具瞬态重试、看门狗墙钟、取消竞速。
- *
- * 从 `StepToolExecutor` 抽出的执行面：执行器只保留「门禁 → 钩子 → 执行 → 记录」的编排，
- * 本类负责「这次执行最多等多久、失败要不要重试、取消如何立即穿透」。
- */
+/** 工具执行护栏：只读瞬态重试、看门狗墙钟（到点 abort 调用）、取消竞速。 */
 export class ToolExecutionGuard {
-  /**
-   * 可安全重试的**只读**工具。
-   *
-   * 写类/shell/编排入口一律一次到位——把有副作用的调用重试一次，等于给双写开后门。
-   */
+  /** 可安全重试的只读工具；写类/shell 一律一次到位（重试等于给双写开后门）。 */
   private static readonly RETRYABLE_TOOLS: ReadonlySet<string> = new Set([
     TOOL_NAMES.readFile,
     TOOL_NAMES.listDir,
@@ -46,7 +37,7 @@ export class ToolExecutionGuard {
   }
 
   /**
-   * 执行工具；只读工具遇到瞬态网络/进程错误时重试一次。
+   * 执行工具；只读工具遇瞬态错误重试一次。每次调用带调用级 abort：看门狗到点先取消工具。
    * @param call 工具调用。
    * @param context 工具上下文（取消信号）。
    * @returns 工具结果（首次成功即返回）。
@@ -59,14 +50,21 @@ export class ToolExecutionGuard {
       // 副作用早已开始（旧实现先调 tools.execute 再检查 signal）。重试间隙同样要复查。
       StepCancellation.throwIfCancelled(context.signal);
       try {
-        // 看门狗（外层）× 取消竞速（内层）——取消仍即时穿透，挂死工具有墙钟上界。
-        // 竞速对象带 dispose：看门狗先到时也要摘掉挂在会话信号上的 abort 监听器
-        // （2026-11-10 审计：旧实现只在工具 promise 落定时移除，挂死工具会永久泄漏监听器）。
+        // 每次执行一个调用级 abort 控制器：看门狗到点先 abort 工具，再放弃等待——
+        // 否则超时的 shell/写类工具仍在后台跑，模型看到失败会重试（双执行）。
+        const controller = new AbortController();
+        const signal = context.signal === undefined
+          ? controller.signal
+          : AbortSignal.any([context.signal, controller.signal]);
         return await ToolExecutionGuard.raceDeadline(
-          ToolExecutionGuard.raceAbort(this.tools.execute(call, context), context.signal),
+          ToolExecutionGuard.raceAbort(
+            this.tools.execute(call, StepCancellation.withSignal(context, signal)),
+            signal,
+          ),
           this.watchdogMs(),
           call.name,
           call.id,
+          () => controller.abort(new Error('watchdog')),
         );
       } catch (error) {
         if (ToolExecutionGuard.isCancellation(error)) throw error;
@@ -86,11 +84,12 @@ export class ToolExecutionGuard {
   }
 
   /**
-   * 工具执行与看门狗竞速：deadline 先到即放弃等待。
+   * 工具执行与看门狗竞速：deadline 先到即放弃等待，并在 reject 后 abort 工具。
    * @param raced 已与取消信号竞速的工具执行（含清理函数）。
    * @param timeoutMs 看门狗毫秒（0 = 关闭）。
    * @param toolName 工具名（错误消息与日志用）。
    * @param callId 调用 id（日志用）。
+   * @param onDeadline 到点后的取消动作（abort 调用级控制器）。
    * @returns 工具结果；超时时抛 Error。
    */
   private static raceDeadline<T>(
@@ -98,6 +97,7 @@ export class ToolExecutionGuard {
     timeoutMs: number,
     toolName: string,
     callId: string,
+    onDeadline?: () => void,
   ): Promise<T> {
     if (timeoutMs <= 0) return raced.promise;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -112,6 +112,9 @@ export class ToolExecutionGuard {
             }),
           ),
         );
+        // 先让 deadline 赢得竞速，再 abort 工具：反过来 abort 监听器会先以
+        // CancelledError 结束竞速，把「看门狗超时」伪装成「用户取消」。
+        onDeadline?.();
       }, timeoutMs);
     });
     void raced.promise.catch(() => undefined);
@@ -127,8 +130,7 @@ export class ToolExecutionGuard {
    * @param promise 工具执行 promise。
    * @param signal 会话取消信号（可能 undefined）。
    * @returns 竞速 promise + 幂等清理函数（摘 abort 监听器）。
-   */
-  private static raceAbort<T>(
+   */  private static raceAbort<T>(
     promise: Promise<T>,
     signal: AbortSignal | undefined,
   ): { readonly promise: Promise<T>; readonly dispose: () => void } {
@@ -169,10 +171,7 @@ export class ToolExecutionGuard {
   }
 
   /**
-   * 是否取消异常（本仓 CancelledError 或同形跨包错误）。
-   *
-   * 2026-11-08 审计 P2：本判定曾与 `ToolScheduler` 的私有副本逐字重复，现统一委托
-   * {@link CancelledError.is}（唯一实现）；方法签名保留，`StepToolExecutor` 三处调用点零改动。
+   * 是否取消异常（统一委托 `CancelledError.is`，与 `ToolScheduler` 同一实现）。
    * @param error 捕获的异常。
    * @returns 取消为 true。
    */
