@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
 import { LongTaskContainerSandbox } from './lib/LongTaskContainerSandbox.ts';
 import { LongTaskContainerVerifier } from './lib/LongTaskContainerVerifier.ts';
+import { UsageCacheHit } from './lib/UsageCacheHit.ts';
 import { TOOL_NAMES } from '../../src/contracts/ports/tool/toolNames.ts';
 import { ModelPortFactory, ModelSpecError } from '../lib/modelPortFactory.ts';
 
@@ -33,13 +34,6 @@ const EVAL_TOOLS: ReadonlySet<string> = new Set([
   TOOL_NAMES.todoRead, TOOL_NAMES.todoWrite, TOOL_NAMES.planRead, TOOL_NAMES.planWrite,
   TOOL_NAMES.toolSearch,
 ]);
-
-/** 缓存命中率 = Σ命中 prompt / Σprompt；只统计端点回传了缓存命中的运行，没有可算样本记 '-'（不臆造 0）。 */
-const cacheHitOf = (usages) => {
-  const tracked = usages.filter((usage) => usage?.cachedPromptTokens !== undefined);
-  const prompt = tracked.reduce((sum, { promptTokens }) => sum + promptTokens, 0);
-  return prompt > 0 ? `${(100 * tracked.reduce((sum, { cachedPromptTokens }) => sum + cachedPromptTokens, 0) / prompt).toFixed(1)}%` : '-';
-};
 
 /** 动态加载 dist 产物（脚本在 `npm run build` 之后执行）。 */
 const importDist = async (relativePath) => {
@@ -239,6 +233,7 @@ export class LongTaskRunCli {
             ok: run.ok,
             steps: run.steps ?? null,
             tokens: run.tokens,
+            usage: run.usage,
             wallMs: run.wallMs,
             exitCode: run.exitCode,
             timedOut: run.timedOut,
@@ -393,7 +388,7 @@ export class LongTaskRunCli {
       for (const [index, run] of task.runs.entries()) {
         console.log(
           `| ${task.id}#${String(index + 1)} | ${run.ok ? 'PASS' : 'FAIL'} | ${String(run.steps ?? '-')} | ` +
-            `${String(run.tokens)} | ${cacheHitOf([run.usage])} | ${String(run.wallMs)}ms | ${run.verifyOk ? 'ok' : 'fail'} | ` +
+            `${String(run.tokens)} | ${UsageCacheHit.of([run.usage])} | ${String(run.wallMs)}ms | ${run.verifyOk ? 'ok' : 'fail'} | ` +
             `${run.missingFiles.length === 0 ? '-' : run.missingFiles.join(',')} |`,
         );
       }
@@ -403,7 +398,7 @@ export class LongTaskRunCli {
     console.log(
       `\npass@1=${a.passAt1.toFixed(3)}  pass@k=${a.passAtK ? 'yes' : 'no'}  pass^k=${a.passAllK ? 'yes' : 'no'}  ` +
         `tokens=${String(a.tokens)}  tokens/solved=${a.tokensPerSolved === null ? '-' : String(a.tokensPerSolved)}  ` +
-        `cacheHit=${cacheHitOf(receipt.tasks.flatMap((task) => task.runs.map((run) => run.usage)))}`,
+        `cacheHit=${UsageCacheHit.of(receipt.tasks.flatMap((task) => task.runs.map((run) => run.usage)))}`,
     );
     // 难度分档（R5 证据链）：区分度判据 = L2/L3 档 pass@1 < 1.0。
     const tiers = receipt.tiers ?? {};

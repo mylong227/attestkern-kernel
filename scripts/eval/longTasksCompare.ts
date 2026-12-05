@@ -3,7 +3,7 @@
  * 长任务多模型对照报告（PLAN-2026-11-M R6）。
  *
  * 把若干份 `longTasksRun.ts --json --out <path>` 的 receipt（schema omni-long-task-run/v1）
- * 按 model 分桶合并，产出逐模型 pass@1 / tokens / 失败拆解对照表。只做**已有实测的合并呈现**，
+ * 按 model 分桶合并，产出逐模型 pass@1 / tokens / 缓存命中 / 失败拆解对照表。只做**已有实测的合并呈现**，
  * 绝不 mock 冒充跑分——receipt 缺失/形状不对即红（fail-closed）。
  *
  * 用法：
@@ -11,17 +11,21 @@
  *   # 或目录（该目录下全部 *.json）
  *   node scripts/eval/longTasksCompare.ts --receipts .tmp/receipts --out bench/longtask-model-baseline.json
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { ModelUsage } from '../../src/contracts/ports/model/modelUsage.ts';
+import { UsageCacheHit } from './lib/UsageCacheHit.ts';
 
 /** 最小 receipt 形状（omni-long-task-run/v1 的稳定字段）。 */
 interface LongTaskReceipt {
   readonly schema: string;
   readonly meta: { readonly provider: string; readonly model: string; readonly tasks: number; readonly k: number };
   readonly aggregate: { readonly tasks: number; readonly runs: number; readonly successes: number; readonly passAt1: number; readonly tokens: number };
-  readonly tasks?: readonly { readonly id: string }[];
+  readonly tasks?: readonly {
+    readonly id: string;
+    readonly runs?: readonly { readonly usage?: ModelUsage }[];
+  }[];
   readonly tiers?: Record<string, { readonly passAt1: number; readonly tasks: number } | undefined>;
   readonly breakdown: Record<string, number>;
 }
@@ -70,7 +74,6 @@ class LongTasksCompare {
       const runs = bucket.receipts.reduce((sum, receipt) => sum + receipt.aggregate.runs, 0);
       const successes = bucket.receipts.reduce((sum, receipt) => sum + receipt.aggregate.successes, 0);
       const tokens = bucket.receipts.reduce((sum, receipt) => sum + receipt.aggregate.tokens, 0);
-      const tasks = bucket.receipts.reduce((sum, receipt) => sum + receipt.aggregate.tasks, 0);
       const taskIds = new Set(bucket.receipts.flatMap((receipt) => receipt.tasks.map((task) => task.id)));
       return {
         model,
@@ -78,6 +81,8 @@ class LongTasksCompare {
         runs,
         passAt1: runs === 0 ? 0 : successes / runs,
         tokens,
+        cacheHit: UsageCacheHit.of(bucket.receipts.flatMap((receipt) =>
+          (receipt.tasks ?? []).flatMap((task) => (task.runs ?? []).map((run) => run.usage)))),
         breakdown: bucket.receipts.reduce<Record<string, number>>((merged, receipt) => {
           for (const [key, value] of Object.entries(receipt.breakdown ?? {}) as [string, number][]) {
             merged[key] = (merged[key] ?? 0) + value;
@@ -108,12 +113,12 @@ class LongTasksCompare {
       return 1;
     }
     console.log('\n多模型对照（按 model 分桶；同模型多 receipt 合并运行数）\n');
-    console.log('| 模型 | 任务 | 运行 | pass@1 | tokens | 失败拆解 |');
-    console.log('| ---- | ---- | ---- | ------ | ------ | -------- |');
+    console.log('| 模型 | 任务 | 运行 | pass@1 | tokens | 缓存命中 | 失败拆解 |');
+    console.log('| ---- | ---- | ---- | ------ | ------ | -------- | -------- |');
     for (const row of bucketed) {
       const breakdown = (Object.entries(row.breakdown) as [string, number][]).filter(([, value]) => value > 0)
         .map(([key, value]) => `${key}=${String(value)}`).join(' ') || '-';
-      console.log(`| ${row.model} | ${String(row.tasks)} | ${String(row.runs)} | ${row.passAt1.toFixed(3)} | ${String(row.tokens)} | ${breakdown} |`);
+      console.log(`| ${row.model} | ${String(row.tasks)} | ${String(row.runs)} | ${row.passAt1.toFixed(3)} | ${String(row.tokens)} | ${row.cacheHit} | ${breakdown} |`);
     }
     // 单次 collect 复用（原实现二次读盘）；任务集差异告警（合并呈现的元数据保真）。
     const taskSets = items.map((item) => item.receipt.tasks.map((task) => task.id).sort().join(','));

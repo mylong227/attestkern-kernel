@@ -1,3 +1,15 @@
+## Unreleased — 2026-12-05（缓存命中率共享口径与对照表列）
+
+### Changed
+- 长任务缓存命中率抽成 `UsageCacheHit`（`longTasksRun` / `longTasksCompare` 共用）：缺缓存字段仍记「未知」（`-`），不把「未上报」算成 0 命中。
+- `longTasksRun` 的 receipt 逐 run 落盘 `usage`（含缓存命中拆分）；`longTasksCompare` 据此按 model 分桶并追加「缓存命中」列，旧 receipt 无 usage 时该列为 `-`。
+
+### Added
+- `UsageCacheHit` 单测：未回传缓存字段记「未知」（`-`）、显式 0 命中计入分母（未知 ≠ 0 命中）。
+
+### Notes
+- `scripts.lines` 13509 → 13524（+15）：共享口径（新文件 14 行）+ receipt usage 与对照列（+6）− 被替换的内联实现（−5）；无同量级冗余可抵，按 AGENTS §16 在提交说明与本行记明。
+
 ## Unreleased — 2026-12-05（请求哈希与输入预留的增量计算）
 
 ### Changed
