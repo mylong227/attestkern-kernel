@@ -1,3 +1,12 @@
+## Unreleased — 2026-12-05（参数自动修复后写类工具 fail-closed）
+
+### Security
+- `ToolArgumentParser` 的 `repaired` 标记此前只留在适配器内部：截断参数被补括号/补引号后按「正常调用」执行（半截写入比空参数更隐蔽）。现在 `repaired` 经 `ModelToolCallRef` / `ToolCall` 下传，`StepToolExecutor` 对**写类工具**在一切门禁前拒绝并补配对失败结果；只读工具仍按修复后的参数执行。
+- 覆盖 OpenAI 兼容（流式/非流式）、Anthropic、Gemini、llama.cpp、Responses 五条解析路径。
+
+### Added
+- 判据：`repaired` 的 `write_file` 不执行、模型收到「自动修复」失败结果并继续；工具执行计数为 0。
+
 ## Unreleased — 2026-12-05（失败调用的 usage 不再丢弃）
 
 ### Fixed

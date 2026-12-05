@@ -471,36 +471,12 @@ export class LlamaCppModel implements ModelPort {
         name,
         arguments: narrowed,
         ...(parsed?.error !== undefined ? { parseError: parsed.error } : {}),
+        ...(parsed?.repaired === true ? { repaired: true } : {}),
       };
     });
   }
 
-  /** 流式工具调用增量合入（**按 index 分桶 + 参数片段累积**，无 index 时回退按函数名合并）。
-   *
-   * ## 修的是什么（2026-10-03 清偿 PROJECT_BOARD §3-4）
-   *
-   * 旧实现按**函数名**查找已有条目并**用本片段参数整体覆盖**：
-   *  - 同批**同名**并行调用（如两次 `read_file`）被吞并成一条，先到的参数被后者覆盖；
-   *  - 参数若被拆成多个片段推送（JSON 字符串分片），每片都单独 `JSON.parse` ⇒ 片片非法、
-   *    全部回退 `{}`，调用**带着空参数**发出去（静默错误）。
-   *
-   * 现按三条规则合入，三者都只做「按协议如实累积」，不发明任何协议语义：
-   *  1. **有 `index` 就按 index 分桶**（与 OpenAI 兼容适配器的 `toolBlocks[idx]` 同构）——
-   *     index 是服务端给出的调用槽位标识，同名并行调用因此天然分开；
-   *  2. **字符串型 arguments 按片段拼接**，仅在**流结束时**解析一次（解析失败仍回退 `{}` 并留痕，
-   *     与 `parseArguments` 的既有 fail-soft 口径一致）；对象型 arguments 直接落定（整块到达）；
-   *  3. **无 `index`** 时保持按名合并的既有行为（该形态无法区分「续传同一调用」与「另一次同名调用」，
-   *     无样本不猜——见下）。
-   *
-   * ## 诚实边界（为何不在这里做更多）
-   *
-   * 本机无 ollama 后端，**没有真实流式输出样本**。故：不推断「无 index 的同名第二条究竟是并行调用
-   * 还是参数续传」——按仓内纪律「无样本不改协议解析」，该形态保留为按名合并（旧行为）。
-   * 已覆盖的是**两种 wire 形态都成立**的改进：分片累积与 index 分桶。
-   * @param target 跨片段累积的目标列表（就地修改）。
-   * @param calls 当前片段携带的工具调用集合。
-   * @returns 无返回值。
-   */
+  /** 流式工具调用增量合入：有 index 按槽位分桶、无 index 按函数名合并，片段累积到流末再解析。 */
   private mergeToolCalls(target: PipelineToolCall[], calls: readonly OllamaToolCall[]): void {
     for (const call of calls) {
       // 2026-11-10 内存审计：index 被直接当数组下标，端点给巨大值时会把列表撑成稀疏长数组。
@@ -566,6 +542,7 @@ export class LlamaCppModel implements ModelPort {
         name: entry.name,
         arguments: args,
         ...(parsed?.error !== undefined ? { parseError: parsed.error } : {}),
+        ...(parsed?.repaired === true ? { repaired: true } : {}),
       });
     }
     return out;

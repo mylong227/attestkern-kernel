@@ -151,6 +151,7 @@ export class GeminiWire {
       name,
       arguments: parsed.arguments,
       ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
+      ...(parsed.repaired === true ? { repaired: true } : {}),
       ...(typeof call.thoughtSignature === 'string' && call.thoughtSignature !== ''
         ? { thoughtSignature: call.thoughtSignature }
         : {}),

@@ -220,6 +220,7 @@ export class AnthropicModel implements ModelPort {
         name: block.name,
         arguments: parsed.arguments,
         ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
+        ...(parsed.repaired === true ? { repaired: true } : {}),
       });
     }
     return { toolCalls, structuredText };

@@ -10,6 +10,8 @@ export interface ToolCall {
    * 空参数执行 `write_file`/`shell` 比"拒绝"危险得多——这是 fail-closed 的落点。
    */
   readonly parseError?: string | undefined;
+  /** 参数 JSON 曾被自动修复（截断/补括号）：写类工具必须 fail-closed，不得按正常调用执行。 */
+  readonly repaired?: boolean | undefined;
   /** Gemini `thoughtSignature`：调用携带的思考签名，落事件并供下一轮回传。 */
   readonly thoughtSignature?: string | undefined;
 }

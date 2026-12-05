@@ -410,6 +410,7 @@ export class ResponsesModel implements ModelPort {
   private static parseArguments(raw: string | undefined): {
     readonly arguments: Record<string, unknown>;
     readonly parseError?: string;
+    readonly repaired?: boolean;
   } {
     if (raw === undefined || raw === '') {
       return { arguments: {} };
@@ -418,6 +419,7 @@ export class ResponsesModel implements ModelPort {
     return {
       arguments: parsed.arguments,
       ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
+      ...(parsed.repaired === true ? { repaired: true } : {}),
     };
   }
 }

@@ -196,6 +196,7 @@ export class OpenAiCompatibleModel implements ModelPort {
               name: block.name ?? '',
               arguments: parsed.arguments,
               ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
+              ...(parsed.repaired === true ? { repaired: true } : {}),
             };
           })
         : undefined;
@@ -511,6 +512,7 @@ export class OpenAiCompatibleModel implements ModelPort {
       name: call.function.name,
       arguments: parsed.arguments,
       ...(parsed.error !== undefined ? { parseError: parsed.error } : {}),
+      ...(parsed.repaired === true ? { repaired: true } : {}),
     };
   }
 

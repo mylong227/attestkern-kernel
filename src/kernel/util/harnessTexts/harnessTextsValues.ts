@@ -122,6 +122,7 @@ export const harnessTextsShape = Shape.objectOf({
     provenanceGuardReject: Shape.isString,
     toolGateException: Shape.isString,
     toolArgsParseFailed: Shape.isString,
+  toolArgsRepaired: Shape.isString,
     toolExecutionError: Shape.isString,
     resourceLockCancelled: Shape.isString,
     resourceLockFailed: Shape.isString,

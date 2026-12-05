@@ -323,22 +323,7 @@ export class StepToolExecutor {
     return this.executeCall(call, context);
   }
 
-  /**
-   * 执行前段：解析错误 / 来源追踪 / CapFlow / 委托 / 门禁 / 授权 / 决策记录 / CTA。
-   *
-   * 这一段全是「不产生工具副作用」的判定与取证；返回 true 才进入 {@link executeCall}。
-   * @param call 工具调用。
-   * @param context 工具上下文。
-   * @returns 允许继续执行为 true。
-   */
-  /**
-   * 批级产出缓冲入账（review-r19 P1-1）：成功工具的输出原文（截 2KiB、保序留最近 10 条）
-   * 推入 batchOutputs——M112 实时闭包合并读，**同步骤早批输出对 resume 预检即刻可见**
-   * （暂存盲区闭合：tool_result 在 pairing 暂存、步末才 flush 进 recorder）。注：此处为
-   * 管线前原文（保守方向——比对集略宽于模型实际所见，over-inclusive）。
-   * @param result 执行结果。
-   * @returns 无返回值。
-   */
+  /** 批级产出缓冲入账：成功输出原文（截 2KiB、留最近 10 条）供 resumable 预检即时可见。 */
   private noteBatchOutput(result: ToolResult): void {
     if (result.ok && typeof result.output === 'string' && result.output !== '') {
       this.batchOutputs.push(result.output.slice(0, StepToolExecutor.INHERITED_SOURCE_MAX_CHARS));
@@ -357,6 +342,14 @@ export class StepToolExecutor {
       log.warn('tool.parse_error', { tool: call.name, callId: call.id });
       this.pairing.stageCall(call);
       this.pairing.stageFailure(call, reason);
+      return false;
+    }
+    // 参数被自动修复（补引号/补括号）说明原文被截断：写类工具按「正常调用」执行会半截写入，
+    // 比空参数更隐蔽，故 fail-closed（只读工具仍可按修复后的参数执行）。
+    if (call.repaired === true && MUTATING_TOOLS.has(call.name)) {
+      log.warn('tool.args_repaired', { tool: call.name, callId: call.id });
+      this.pairing.stageCall(call);
+      this.pairing.stageFailure(call, HarnessTexts.runtime('toolArgsRepaired', { tool: call.name }));
       return false;
     }
     // SEC-03：不可信来源片段进入写类工具参数 ⇒ enforce 时 fail-closed（shadow 只记录）。
