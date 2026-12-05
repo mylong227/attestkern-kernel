@@ -33,6 +33,15 @@
 ### Notes
 - 宿主确需向子进程传环境变量时仍可用工具入参 `context.environment` 显式注入（原有通路不变）。
 
+## Unreleased — 2026-12-05（单飞锁持续到落盘完成）
+
+### Fixed
+- `AgentSessionRuntime.finish` 的 `running.deleteIf` 从开头移到 flush/save 之后（try/finally）：旧实现先反登记再落盘，收尾数秒内并发 `resume` 能通过守卫、两个回合各自全量覆盖（事件历史分叉）。
+- `Agent.runSessionTurn` 的进化闭环移到 finalize 之前（仍在单飞锁内），产物随同一次收尾落盘；收尾后不再有「锁已释放但仍在写盘」的窗口。
+
+### Added
+- 判据：用闸门挡住宿主落盘，断言 finish 未完成时 `ids()` 仍含该会话、`reserve()` 抛「已有回合在跑」；落盘完成后释放。
+
 ## Unreleased — 2026-12-05（run_code 代码体与宿主权限隔离）
 
 ### Security

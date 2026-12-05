@@ -205,10 +205,8 @@ export class AgentSessionRuntime {
   }
 
   /**
-   * 回合收尾：反登记 → flush write-behind → 按需全量落盘 → flush 观测出口（fail-soft）。
-   *
-   * 反登记必须用 `deleteIf`/身份一致删除：并发回合若复用同一 sessionId（防御），先结束的
-   * 回合不得清掉后启动回合的登记。
+   * 回合收尾：flush write-behind → 按需全量落盘 → 观测出口 flush → **最后**反登记（fail-closed）：
+   * 反登记用 `deleteIf`/身份一致删除，身份不一致的并发登记不得被先结束的回合清掉。
    *
    * @param sessionId 会话 id。
    * @param entry 本回合登记项。
@@ -224,38 +222,39 @@ export class AgentSessionRuntime {
   ): Promise<AgentSessionFinish> {
     entry.session?.detachTurn(entry);
     this.checkpoints.unregisterLiveEvents?.(sessionId);
-    this.running.deleteIf(sessionId, entry);
     LiveSessionRewindRegistry.sharedRegistry().unregister(sessionId, entry.rewinder);
-    // 先 flush 在飞写，再决定是否需要全量 persist——顺序反了会让更早排队的旧快照覆盖新历史。
-    await persister.flush();
-    const needsFullSave = persister.hasUnsaved(eventLog.all());
-    persister.dispose();
-    let persistedAt = eventLog.size();
-    let error: string | undefined;
-    if (needsFullSave) {
-      if (persister.requiresAtomicAppend) {
-        persistedAt = persister.savedCount;
-        error = persister.failureReason() ?? '会话历史未能安全落盘';
-      } else {
-        error = await this.save(sessionId, eventLog.all());
-      }
-    } else {
-      await this.writeSummary(sessionId, eventLog.all());
-    }
-    // 观测端口收尾：有缓冲的端口（OTLP span 收集器）在此把最后一批 span 外发。
-    // 2026-11-08 审计 P2（fail-soft）：`ReceiptObservingEventPort.flush` 在收据持久化失败时
-    // **reject**，旧实现让这个旁路失败直接冒泡出 `finish` —— 它既覆盖了回合的真实错误，
-    // 又让一个已经跑完的回合拿不到 `AgentResult`（侧信道把主结果吃掉）。观测收尾与
-    // `writeSummary` 同属 fail-soft：只告警，绝不影响回合结果。
     try {
-      await this.events.flush?.();
-    } catch (error) {
-      log.warn('session.events.flush.failed', {
-        sessionId,
-        error: ErrorMessage.of(error),
-      });
+      // 先 flush 在飞写，再决定是否需要全量 persist——顺序反了会让更早排队的旧快照覆盖新历史。
+      await persister.flush();
+      const needsFullSave = persister.hasUnsaved(eventLog.all());
+      persister.dispose();
+      let persistedAt = eventLog.size();
+      let error: string | undefined;
+      if (needsFullSave) {
+        if (persister.requiresAtomicAppend) {
+          persistedAt = persister.savedCount;
+          error = persister.failureReason() ?? '会话历史未能安全落盘';
+        } else {
+          error = await this.save(sessionId, eventLog.all());
+        }
+      } else {
+        await this.writeSummary(sessionId, eventLog.all());
+      }
+      // 观测端口收尾（OTLP span 等）：fail-soft，旁路失败只告警，绝不影响回合结果。
+      try {
+        await this.events.flush?.();
+      } catch (error) {
+        log.warn('session.events.flush.failed', {
+          sessionId,
+          error: ErrorMessage.of(error),
+        });
+      }
+      return { persistedAt, error };
+    } finally {
+      // 单飞锁必须持有到**落盘完成**：旧实现先反登记再 flush/save，收尾数秒内并发 resume
+      // 能通过守卫并各自全量覆盖（事件历史分叉）。
+      this.running.deleteIf(sessionId, entry);
     }
-    return { persistedAt, error };
   }
 
   /**

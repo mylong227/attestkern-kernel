@@ -620,6 +620,9 @@ export class Agent implements AgentPort {
       this.finalizer.recordCacheReadouts(runner.readoutsOfTurn);
       // M94：回合级工具结果预算读数入账（spill/trim/snip 统一账目）。
       this.finalizer.recordBudgetReadout(runner.budgetReadoutOfTurn);
+      // P1 进化闭环（可选）：在单飞锁仍持有、finalize 之前跑——产物随同一次收尾落盘，
+      // 收尾阶段不再有「锁已释放但还在写盘」的窗口。
+      await this.finalizer.runEvolutionIfEnabled(input.sessionId);
     } catch (error) {
       // 回合失败必须留痕（语义见 AgentTurnFinalizer.noteTurnFailure）；异常本身仍按原语义向上抛。
       // open 之前的失败没有取消令牌，也就没有「回合」可留痕。
@@ -647,10 +650,7 @@ export class Agent implements AgentPort {
         persistenceError = finishResult.error;
       }
     }
-    // P1 进化闭环（可选、零破坏）：任务完成后若注入了 evolution 且 autoRun 开启，
-    // 在 fail-closed 门禁下跑一轮 发现→评估→晋升。异常不影响主任务（fail-closed）。
-    await this.finalizer.runEvolutionIfEnabled(input.sessionId);
-    // 仅当收尾阶段（evolution/spark）又产生了新事件时才回写，避免长会话重复全量落盘。
+    // 仅当收尾阶段（spark 等）又产生了新事件时才回写，避免长会话重复全量落盘。
     if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {
       persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);
     }
