@@ -185,8 +185,16 @@ export class NativeBackend implements NativeToolRunner {
    * @returns 拒绝时返回 ok:false 的 ToolResult；无账本/无基线/文件不存在时 undefined（放行）。
    */
   private writeStaleGuard(call: ToolCall, owner?: string): ToolResult | undefined {
-    const ledger = this.ledgerFor === undefined && owner === undefined ? undefined : this.ledgerFor?.(this.currentRoot());
-    if (ledger === undefined || owner === undefined) return undefined;
+    if (this.ledgerFor === undefined || owner === undefined) return undefined;
+    let ledger;
+    try {
+      // 账本根读取同样可能失败（native 不可用/根未初始化）：预检是**锦上添花**，
+      // 失败必须放行而不是把写入挡在异常里（旧实现把 currentRoot() 放在 try 之外）。
+      ledger = this.ledgerFor(this.currentRoot());
+    } catch {
+      return undefined;
+    }
+    if (ledger === undefined) return undefined;
     let root: string;
     try {
       root = this.kernel.getRoot();

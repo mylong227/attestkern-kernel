@@ -238,7 +238,7 @@ export class NativeKernel {
    * @returns 工具元描述数组（名称、参数 schema 等）。
    */
   public toolsList(): unknown[] {
-    return this.call('tools.list').tools as unknown[];
+    return NativeKernel.arrayOf(this.call('tools.list').tools);
   }
 
   /**
@@ -247,7 +247,7 @@ export class NativeKernel {
    * @returns 驱动状态机后产生的出站 Op 数组。
    */
   public sessionSubmit(submission: unknown): unknown[] {
-    return this.call('session.submit', { submission }).ops as unknown[];
+    return NativeKernel.arrayOf(this.call('session.submit', { submission }).ops);
   }
 
   /**
@@ -255,7 +255,7 @@ export class NativeKernel {
    * @returns 待消费的出站 Op 数组（取后由调用方负责处理）。
    */
   public sessionOps(): unknown[] {
-    return this.call('session.ops').ops as unknown[];
+    return NativeKernel.arrayOf(this.call('session.ops').ops);
   }
 
   /**
@@ -317,7 +317,16 @@ export class NativeKernel {
       wrapped: r.wrapped === true,
       rejected: r.rejected === true,
       ...(typeof r.error === 'string' && r.error !== '' ? { error: r.error } : {}),
-      ops: r.ops as unknown[],
+      ops: NativeKernel.arrayOf(r.ops),
     };
+  }
+
+  /**
+   * 原生响应数组字段的统一收窄：畸形 `.node` 输出不得把 `undefined` 当数组交给调用方。
+   * @param value 原生返回的未知值。
+   * @returns 数组原样；其余一律空数组。
+   */
+  private static arrayOf(value: unknown): unknown[] {
+    return Array.isArray(value) ? value : [];
   }
 }

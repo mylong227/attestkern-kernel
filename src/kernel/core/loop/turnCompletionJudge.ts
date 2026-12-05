@@ -75,8 +75,14 @@ export class TurnCompletionJudge {
     todoReminded: boolean,
     signal?: AbortSignal | undefined,
   ): Promise<CompletionAction> {
-    if ((await this.handleClaim(claim, sessionId, steps, signal)) === 'retry') {
+    const verdict = await this.handleClaim(claim, sessionId, steps, signal);
+    if (verdict === 'retry') {
       return 'retry';
+    }
+    // `close` + 已 gated（VRR-Stop / 二次宣告）表示「不再修复、直接收尾」：
+    // 旧实现吞掉 close 继续走待办纠偏，pending todo 会把「已判定失败/已放行」的回合又拉回 nudge。
+    if (claim.gated) {
+      return 'done';
     }
     if (todoReminded) {
       return 'done';
