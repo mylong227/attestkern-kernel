@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash,randomUUID } from 'node:crypto';
 import { mkdirSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SandboxAction,SandboxDecision,SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
@@ -65,8 +65,9 @@ export class WindowsNativeSandbox implements SandboxPort {
     const sandboxDir = join(this.workspaceRoot, '.omniharness', 'sandbox');
     mkdirSync(sandboxDir, { recursive: true, mode: 0o700 });
     const hash = createHash('sha256').update(`${cwd}\0${command}`).digest('hex').slice(0, 16);
-    const script = join(sandboxDir, `cmd-${hash}.txt`);
-    writeFileSync(script, command, { encoding: 'utf8', mode: 0o600 });
+    // 随机后缀 + `wx`：文件名不可预测，且不跟随预放置的同名链接/文件（命令目录在模型可写区内）。
+    const script = join(sandboxDir, `cmd-${hash}-${randomUUID().slice(0, 8)}.txt`);
+    writeFileSync(script, command, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
     return [
       WindowsNativeSandbox.quote(binary),
       'sandbox',

@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（Windows 命令文件随机化 + 独占创建）
+
+### Security
+- `WindowsNativeSandbox.wrapCommand` 的命令文件从固定名 `cmd-<hash>.txt` 改为 `cmd-<hash>-<随机8位>.txt`，并以 `flag:'wx'` 独占创建：命令目录在模型可写区内，固定名存在「预置/替换同名文件」的替换面（审批看到的命令 ≠ 实际读取内容）；`wx` 同时避免跟随预放置的符号链接/文件。
+
+### Added
+- 判据：同一命令两次包装生成不同路径，两份文件内容均为原命令。
+
 ## Unreleased — 2026-12-05（会话状态 LRU 不驱逐在跑会话）
 
 ### Fixed
