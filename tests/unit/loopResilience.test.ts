@@ -13,7 +13,7 @@ import { ModelCallError } from '../../src/contracts/errors/modelCallError.ts';
 import { CancelledError } from '../../src/kernel/core/loop/cancelledError.ts';
 import type { LoopObservation } from '../../src/kernel/core/loop/loopGuard.ts';
 import type { ToolCall, ToolResult } from '../../src/contracts/ports/tool/tool.ts';
-import type { ModelOutput, ModelRequest } from '../../src/contracts/ports/model/model.ts';
+import type { ModelOutput, ModelRequest, StreamCallbacks } from '../../src/contracts/ports/model/model.ts';
 
 const obs = (name: string, args: Record<string, unknown> = {}): LoopObservation => ({
   toolCalls: [{ name, arguments: args }],
@@ -228,6 +228,45 @@ test('retryingModel：尝试耗尽上抛最后一个错误；退避等待期间�
     (err: unknown) => err instanceof CancelledError || (err as { name?: string }).name === 'CancelledError',
     '退避等待期间取消必须立即穿透，不得睡满退避窗口',
   );
+});
+
+test('retryingModel.stream：已投递增量后断流不整条重放（冻结为不可重试）', async () => {
+  let attempts = 0;
+  const chunks: string[] = [];
+  const partial = {
+    name: 'partial-stream',
+    generate: async (): Promise<ModelOutput> => ({ text: 'unused' }),
+    stream: async (_request: ModelRequest, callbacks: StreamCallbacks): Promise<ModelOutput> => {
+      attempts += 1;
+      callbacks.onText('half');
+      throw new Error('terminated');
+    },
+  };
+  const retrying = new RetryingModel(partial, { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, noopDelay);
+  await assert.rejects(
+    () => retrying.stream?.({ messages: [] } as unknown as ModelRequest, { onText: (text) => chunks.push(text) }) ?? Promise.resolve({} as ModelOutput),
+    (err: unknown) => err instanceof ModelCallError && err.retryable === false,
+    '已投递增量后的断流必须冻结为不可重试',
+  );
+  assert.equal(attempts, 1, '不得整条重放（重复计费 + 重复文本）');
+  assert.deepEqual(chunks, ['half']);
+});
+
+test('retryingModel.stream：未投递增量时仍按可重试策略重放', async () => {
+  let attempts = 0;
+  const flaky = {
+    name: 'flaky-stream',
+    generate: async (): Promise<ModelOutput> => ({ text: 'unused' }),
+    stream: async (): Promise<ModelOutput> => {
+      attempts += 1;
+      if (attempts < 2) throw new ModelCallError('503', { status: 503, retryable: true });
+      return { text: 'ok' };
+    },
+  };
+  const retrying = new RetryingModel(flaky, { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, noopDelay);
+  const output = await retrying.stream?.({ messages: [] } as unknown as ModelRequest, { onText: () => undefined });
+  assert.equal(attempts, 2);
+  assert.equal(output?.text, 'ok');
 });
 
 test('retryingModel.isRetryable：分类表——网络/限流可重试，普通错误与显式不可重试不重试', () => {

@@ -26,23 +26,14 @@ export const DEFAULT_RETRY_POLICY: RetryPolicy = {
 
 /**
  * @beta
- * 模型调用重试装饰器（#M6，指数退避 + 抖动 + Retry-After）。
- *
- * 把任意 `ModelPort` 包一层：可重试错误（429/408/5xx/网络抖动）按指数退避 + 抖动重试，
- * 尊重服务端 Retry-After；不可重试错误（4xx 客户端错误）或达到最大次数后直接上抛。
- * 对上层完全透明——`name`/`generate`/`stream` 行为与内部模型一致。
+ * 模型调用重试装饰器（#M6）：可重试错误按指数退避 + 抖动重试，尊重 Retry-After；
+ * 不可重试错误直接上抛。流式调用一旦已投递增量即冻结为不可重试（避免重复计费/重复文本）。
  */
 export class RetryingModel implements ModelPort {
   /** 适配器名（端口契约），透传内部模型的 name，对上层完全透明。 */
   public readonly name: string;
 
-  /**
-   * 流式生成：仅当内部模型真的具备 stream 能力时才定义（V2.1 修复）。
-   * 之前实现为类方法恒存在——对无 stream 的内部模型（如 mock）虚假广告，
-   * 调用时返回 undefined，上层 StepRunner 拿到 undefined 直接炸
-   * 「Cannot read properties of undefined (reading 'reasoning')」。
-   * modelRetry 默认开（A3）后该缺陷在 headless 路径必然触发，故必须修。
-   */
+  /** 流式生成：仅当内部模型具备 stream 时才定义（避免对 mock 虚假广告）。 */
   public readonly stream?: (
     request: ModelRequest,
     callbacks: StreamCallbacks,
@@ -59,11 +50,24 @@ export class RetryingModel implements ModelPort {
     this.name = inner.name;
     if (inner.stream !== undefined) {
       const innerStream = inner.stream.bind(inner);
-      this.stream = (request, callbacks) =>
-        this.run((attempt, signal) => {
-          if (attempt > 1) callbacks.onReset?.(attempt);
-          return innerStream(signal === undefined ? request : { ...request, signal }, callbacks);
-        }, request.signal);
+      this.stream = (request, callbacks) => {
+        // 已向调用方投递过增量 ⇒ 重放会在 UI/事件流里留下重复文本，且厂商按两次计费；
+        // 这种流一旦失败就冻结为不可重试（首次请求的 usage 仍经 knownUsage 保留）。
+        let delivered = false;
+        const wrapped: StreamCallbacks = {
+          ...callbacks,
+          onText: (text) => { delivered = true; callbacks.onText(text); },
+          onToolInput: (delta) => { delivered = true; callbacks.onToolInput?.(delta); },
+        };
+        return this.run(
+          (attempt, signal) => {
+            if (attempt > 1) callbacks.onReset?.(attempt);
+            return innerStream(signal === undefined ? request : { ...request, signal }, wrapped);
+          },
+          request.signal,
+          () => delivered,
+        );
+      };
     }
   }
 
@@ -75,13 +79,8 @@ export class RetryingModel implements ModelPort {
     return this.run((_attempt, signal) => this.inner.generate(signal === undefined ? request : { ...request, signal }), request.signal);
   }
 
-  /** 执行 + 重试主循环。
-   * @param fn 单次尝试的异步操作（generate 或 stream 的包装）。
-   * @param signal 可选取消信号：尝试间与退避等待期间检查（2026-10-03 修，审计 D10——
-   *   旧实现退避等待不可取消，用户按「停止」后仍要睡满 Retry-After/指数退避窗口）。
-   * @returns 首次成功的结果；不可重试或次数耗尽时抛出最后捕获的错误。
-   */
-  private async run(fn: (attempt: number, signal?: AbortSignal) => Promise<ModelOutput>, callerSignal?: AbortSignal): Promise<ModelOutput> {
+  /** 执行 + 重试主循环；`delivered` 为真时冻结错误（流式已投递增量）。 */
+  private async run(fn: (attempt: number, signal?: AbortSignal) => Promise<ModelOutput>, callerSignal?: AbortSignal, delivered?: () => boolean): Promise<ModelOutput> {
     const deadline = this.policy.maxElapsedMs;
     const signal = deadline !== undefined && Number.isSafeInteger(deadline) && deadline > 0
       ? AbortSignal.any([...(callerSignal === undefined ? [] : [callerSignal]), AbortSignal.timeout(deadline)]) : callerSignal;
@@ -99,6 +98,11 @@ export class RetryingModel implements ModelPort {
         if (err instanceof ModelCallError) knownUsage = TokenCount.mergeUsage(knownUsage, err.usage);
         signal?.throwIfAborted();
         lastError = err;
+        // 已投递增量：不重试（冻结为不可重试，保留 usage 供账本入账）。
+        if (delivered?.() === true) {
+          lastError = RetryingModel.frozen(err);
+          break;
+        }
         if (attempt >= this.policy.maxAttempts || !RetryingModel.isRetryable(err)) {
           break;
         }
@@ -119,14 +123,7 @@ export class RetryingModel implements ModelPort {
     throw lastError;
   }
 
-  /**
-   * 退避等待（可取消）：等待期间信号置位即提前返回，下一轮循环的 assertNotAborted
-   * 会以 AbortError 终止——「停止」在退避窗口内也即时生效。
-   * @param err 刚捕获的错误（决定 Retry-After 优先的等待时长）。
-   * @param attempt 即将进行的尝试序号。
-   * @param signal 可选取消信号。
-   * @returns 等待结束（自然到期或被取消）后的 Promise。
-   */
+  /** 退避等待（可取消）：等待期间信号置位即提前返回。 */
   private async waitBackoff(err: unknown, attempt: number, signal?: AbortSignal): Promise<void> {
     const ms = this.delayFor(err, attempt);
     if (signal === undefined) {
@@ -153,11 +150,7 @@ export class RetryingModel implements ModelPort {
     }
   }
 
-  /**
-   * 信号已置位即抛 AbortError（不再发起新尝试；用户取消不是模型健康度事件）。
-   * @param signal 可选取消信号。
-   * @returns 无返回值；已取消时抛出。
-   */
+  /** 信号已置位即抛 AbortError（不再发起新尝试）。 */
   private static assertNotAborted(signal?: AbortSignal): void {
     if (signal !== undefined && signal.aborted) {
       const abort = new Error(`模型调用已被取消（重试前检查到 AbortSignal 已置位）`);
@@ -166,11 +159,23 @@ export class RetryingModel implements ModelPort {
     }
   }
 
-  /** 计算本次等待毫秒：优先采用 Retry-After，否则指数退避 × 抖动，封顶 maxDelayMs。
-   * @param err 刚捕获的错误（可能是 ModelCallError，带服务端 Retry-After）。
-   * @param attempt 即将进行的尝试序号（从 1 起，决定指数底数）。
-   * @returns 本次重试前应等待的毫秒数。
+  /**
+   * 已投递增量后的失败冻结为不可重试（保留状态/用量/响应体）。
+   * @param err 单次尝试抛出的错误。
+   * @returns 不可重试的 ModelCallError。
    */
+  private static frozen(err: unknown): ModelCallError {
+    if (err instanceof ModelCallError) {
+      return new ModelCallError(err.message, {
+        ...(err.status === undefined ? {} : { status: err.status }), retryable: false,
+        attemptsExhausted: err.attemptsExhausted, attempts: err.attempts,
+        retryAfterMs: err.retryAfterMs, responseBody: err.responseBody, usage: err.usage,
+      });
+    }
+    return new ModelCallError(ErrorMessage.of(err), { retryable: false });
+  }
+
+  /** 本次等待毫秒：优先 Retry-After，否则指数退避 × 抖动，封顶 maxDelayMs。 */
   private delayFor(err: unknown, attempt: number): number {
     if (err instanceof ModelCallError && err.retryAfterMs !== undefined) {
       return Math.min(this.policy.maxDelayMs, err.retryAfterMs);
@@ -186,11 +191,9 @@ export class RetryingModel implements ModelPort {
 
   /**
    * @beta
-   * 错误可重试性判定（#M6）。
-   * 优先级：`ModelCallError.retryable` > 显式 `retryable` 标记 > HTTP 状态码 > 网络码/消息。
-   * 兼容不抛 `ModelCallError` 的模型端口（duck-typing 兜底）。
+   * 错误可重试性判定（#M6）：ModelCallError.retryable > 显式标记 > HTTP 状态码 > 网络码/消息。
    * @param err 待判定的错误（任意抛出值）。
-   * @returns 是否值得重试（429/408/409/5xx、显式 retryable 标记或网络类错误码/消息）。
+   * @returns 是否值得重试。
    */
   public static isRetryable(err: unknown): boolean {
     if (err instanceof ModelCallError) {
@@ -232,10 +235,8 @@ export class RetryingModel implements ModelPort {
         'UND_ERR_BODY_TIMEOUT',
       ].includes(code);
     }
-    // 消息兜底：`terminated` 是 **undici/fetch 在连接被中途掐断**（server 提前关闭 socket）时的标准错误文本，
-    // 属典型瞬时网络故障，但 2026-09-26 实测它**不在**原正则里 ⇒ `isRetryable` 判 false ⇒ 不重试 ⇒
-    // 一次网络抖动就**白丢一整题**（并白花该题已消耗的 token；付费批次实测 20 题里出现 4 次）。
-    // 同族文本一并收录：`socket hang up`（Node http 客户端）、`other side closed`（undici 的 cause）。
+    // 消息兜底：undici/fetch 中途断连的标准文本（terminated / socket hang up / other side closed）
+    // 属瞬时网络故障，不重试会白丢整题；与 HTTP 状态码判据并列。
     const message = typeof e.message === 'string' ? e.message : '';
     return /fetch failed|network|timeout|econnreset|terminated|socket hang up|other side closed|premature close/i.test(
       message,

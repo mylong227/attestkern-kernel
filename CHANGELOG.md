@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（流式已投递增量后不再整条重放）
+
+### Fixed
+- `RetryingModel.stream` 记录是否已向调用方投递增量（`onText` / `onToolInput`），一旦投递后失败即冻结为**不可重试**的结构化错误（保留 status/usage/responseBody）。旧实现把 `terminated` / `socket hang up` 一律当瞬时错误整条重放：厂商按两次计费、UI/事件流出现重复文本；首次失败调用的 usage 也没有被合并保留。
+
+### Added
+- 判据：先 `onText('half')` 再抛 `terminated` ⇒ 只尝试 1 次、错误 `retryable:false`、增量只投递一次；未投递增量时仍按 503 重试并在第 2 次成功。
+
 ## Unreleased — 2026-12-05（回执 verdict 两档语义对齐）
 
 ### Fixed
