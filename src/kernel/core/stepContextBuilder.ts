@@ -40,6 +40,8 @@ export class StepContextBuilder {
    * 消灭旧缺陷「压缩结果瞬态、每步重复调摘要 LLM」（审计 P0-1）。
    */
   private compactionState: CompactionState | undefined;
+  /** 无游标退化压缩的「已提示」标记：`compactWithoutHead` 不返回 state，不能靠 `previous` 去重。 */
+  private compactionNoticeEmitted = false;
   /** 是否已尝试从事件日志恢复压缩游标（懒恢复，只做一次）。 */
   private stateRestored = false;
   /** 相邻请求前缀复用率测量器（会话级：由 `SessionScopedState` 提供，跨回合复用同一实例）。 */
@@ -177,8 +179,11 @@ export class StepContextBuilder {
             this.deps.recorder.system(encoded);
           }
         }
-      } else if (result.compacted && previous === undefined) {
-        // 无游标路径（head 为空的退化压缩）：维持旧行为的提示文本（仅首次，避免每步重复）。
+      } else if (result.compacted && previous === undefined && !this.compactionNoticeEmitted) {
+        // 无游标路径（head 为空的退化压缩）：只提示一次。
+        // 旧判据 `previous === undefined` 恒真（该路径不返回 state）⇒ 每步重复写 system 事件，
+        // 进而推高上下文、触发更多压缩，形成自增强回路。
+        this.compactionNoticeEmitted = true;
         this.deps.recorder.system(
           HarnessTexts.runtime('compactionNotice', {
             chars: String(result.summary?.length ?? 0),
