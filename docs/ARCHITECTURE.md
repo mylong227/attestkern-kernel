@@ -158,8 +158,8 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 17 | 831 | 1 | 264 |
-| contracts | 689 | 14,026 | 87 | 0 |
-| kernel | 1838 | 148,012 | 2022 | 295 |
+| contracts | 689 | 14,043 | 87 | 0 |
+| kernel | 1838 | 148,107 | 2024 | 295 |
 | protocols | 211 | 12,924 | 115 | 53 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
@@ -177,7 +177,7 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 | `src/kernel/config/kernelEnv.ts` | 68 |
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/harnessTexts.ts` | 43 |
-| `src/kernel/receipts/jcs.ts` | 27 |
+| `src/kernel/receipts/jcs.ts` | 28 |
 | `src/kernel/protocolsSupport.ts` | 24 |
 | `src/kernel/util/arrayAt.ts` | 23 |
 <!-- arch:report:end -->
