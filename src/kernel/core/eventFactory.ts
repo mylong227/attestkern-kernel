@@ -317,4 +317,3 @@ export class EventFactory implements EventFactoryPort {
 
 /** 默认事件工厂实例（无状态，调用点以 `eventFactory.xxx(...)` 零构造复用）。 */
 export const eventFactory = new EventFactory();
-

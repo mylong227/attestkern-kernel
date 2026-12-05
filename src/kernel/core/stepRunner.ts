@@ -15,7 +15,7 @@ import { ModelCallError } from '../../contracts/errors/modelCallError.ts';
 import { ContextBreakdownEstimator } from '../context/contextBreakdownEstimator.ts';
 import { TokenEstimator } from '../context/tokenEstimator.ts';
 import { StepContextBuilder } from './stepContextBuilder.ts';
-import { TurnTokenBudget } from './turn/turnTokenBudget.ts';
+import { TurnTokenBudget, type TurnCallKind } from './turn/turnTokenBudget.ts';
 import { TokenBudgetExceededError } from './turn/tokenBudgetExceededError.ts';
 import { StepToolExecutor } from './stepToolExecutor.ts';
 import type { StepRunnerDeps, StepOutcome } from './stepTypes.ts';
@@ -46,9 +46,9 @@ export type { StepOutcome } from './stepTypes.ts';
 export class StepRunner {
   private contextMs: number = 0;
   private readonly tokenBudget: TurnTokenBudget;
-  private measuredTokens: number = 0;
   private auxiliaryCalls: Promise<void> = Promise.resolve();
-  public get measuredTokensOfTurn(): number { return this.measuredTokens; }
+  /** 回合内端点上报的 token 累计；账本在 {@link TurnTokenBudget}，这里只读（与预算扣减同源）。 */
+  public get measuredTokensOfTurn(): number { return this.tokenBudget.measuredTokens; }
   public get nearSoftTokenBudget(): boolean { return this.tokenBudget.nearSoftLimit; }
   public enterBudgetWrapUp(): void { this.tokenBudget.enterWrapUp(); }
   private readonly contextBuilder: StepContextBuilder;
@@ -182,19 +182,18 @@ export class StepRunner {
   public constructor(private readonly deps: StepRunnerDeps) {
     this.contextBuilder = new StepContextBuilder(deps);
     this.toolExecutor = new StepToolExecutor(deps);
-    // 与压缩器共享同一 TokenEstimator：容量分解器与压缩路径的两套并行缓存栈合一
-    // （M8-P2，见 ContextCompactor.estimatorOf 说明）；无压缩器的退路保持原行为。
-    this.breakdown = new ContextBreakdownEstimator(
-      deps.compactor !== undefined ? deps.compactor.estimatorOf() : new TokenEstimator(),
-    );
-    this.tokenBudget = new TurnTokenBudget(deps.compactor?.estimatorOf() ?? new TokenEstimator());
+    // 与压缩器共享同一 TokenEstimator：容量分解器、压缩路径与回合预算的三套并行缓存栈合一
+    // （M8-P2，见 ContextCompactor.estimatorOf 说明）；无压缩器的退路保持原行为（同样三者共用）。
+    const estimator = deps.compactor?.estimatorOf() ?? new TokenEstimator();
+    this.breakdown = new ContextBreakdownEstimator(estimator);
+    this.tokenBudget = new TurnTokenBudget(estimator);
   }
 
   public configureBudget(limit: number, soft: number): void { this.tokenBudget.configure(limit, soft); }
 
   /** Serialize auxiliary calls so parallel tools cannot reserve the same remaining turn budget. */
   public invokeAuxiliaryModel(model: ModelPort, request: ModelRequest): Promise<ModelOutput> {
-    const pending = this.auxiliaryCalls.then(() => this.invoke(model, request.messages, request.tools, true, request));
+    const pending = this.auxiliaryCalls.then(() => this.invoke(model, request.messages, request.tools, 'auxiliary', request));
     this.auxiliaryCalls = pending.then(() => undefined, () => undefined);
     return pending;
   }
@@ -282,14 +281,10 @@ export class StepRunner {
       // `requestHash` 会让消费方无法区分「本步请求」与「兜底摘要请求」（R10 review P1）。
       // 因此这里不留 `requestHash`；`requestHash` 的语义固定为「本步首个主请求」。
       log.info('step.finalize', { messageCount: messages.length });
-      // M92 二轮 P2-1：兜底请求同样进读数 Σ——发起时算间隔（与 requestModel 同型），
-      // 完成后写 lastContext/lastUsage（两段式两段用量合并），`TurnRunner` 的捕获闸门
-      // 按 `completedRequests` 推进补捕获（跑满步数/空转止损/失控熔断的回合不再偏样）。
-      this.lastStepGapMs =
-        this.lastRequestCompletedAtMs === undefined
-          ? undefined
-          : Date.now() - this.lastRequestCompletedAtMs;
-      let output = await this.invoke(this.deps.model, messages, tools, true);
+      // M92 二轮 P2-1：兜底请求同样进读数 Σ——完成后写 lastContext/lastUsage（两段式两段用量合并），
+      // `TurnRunner` 的捕获闸门按 `completedRequests` 推进补捕获（跑满步数/空转止损/失控熔断的回合不再偏样）。
+      this.beginRequestGap();
+      let output = await this.invoke(this.deps.model, messages, tools, 'finalizing');
       let usageTotal = output.usage;
       // 两段式回退（M88）：模型无视交接指令仍发起工具调用且无文本时，按原兜底语义
       // （`tools: []`，模型无法再调工具、只能输出文本）重试一次；两次用量都如实入账。
@@ -303,13 +298,11 @@ export class StepRunner {
           toolCalls: output.toolCalls.length,
           names: output.toolCalls.map((call) => call.name).join(','),
         });
-        output = await this.invoke(this.deps.model, messages, [], true);
+        output = await this.invoke(this.deps.model, messages, [], 'finalizing');
         usageTotal = TokenCount.mergeUsage(usageTotal, output.usage);
       }
       const text = output.text;
-      // 兜底请求同样是真实模型调用：完成时刻更新为下一间隔的基准（M88 gapMs）。
-      this.lastRequestCompletedAtMs = Date.now();
-      this.completedRequestCount += 1;
+      this.completeRequest();
       // M92 二轮 P2-1：兜底读数入账的数据面——lastContext/lastUsage 此前只有主请求写。
       this.lastUsage = usageTotal;
       if (text === undefined || text.trim() === '') return undefined;
@@ -355,13 +348,7 @@ export class StepRunner {
       this.toolExecutor.poisonToolNotices(),
     );
     this.contextMs = performance.now() - contextStarted;
-    // M88 gapMs 分因面：本步请求发起时距上一条请求完成的间隔（首条请求无基准 ⇒ undefined，
-    // 与「0 间隔」语义分开）。provider 缓存 TTL 归因（`CacheMissAttributionAnalyst`）此前
-    // 因无生产者恒不可达，这是它的第一个数据源。
-    this.lastStepGapMs =
-      this.lastRequestCompletedAtMs === undefined
-        ? undefined
-        : Date.now() - this.lastRequestCompletedAtMs;
+    this.beginRequestGap();
     let output = await this.invokeWithRecovery(messages, tools);
     // CTX-02（2026-10-21）：首次请求的 usage 与 `lastContext` 同源，喂给校准器。
     // 续写/回退后的多次调用**不重复喂**（merged usage 的 promptTokens 会累加，
@@ -412,10 +399,7 @@ export class StepRunner {
       this.deps.recorder.system(HarnessTexts.runtime('outputTruncatedExhausted'));
       output = { ...output, toolCalls: undefined };
     }
-    // M88 gapMs：主请求（含续写/恢复）完成，作为下一间隔的基准。失败路径不更新——
-    // 失败的请求没有完成，下一次成功请求的间隔从上一条**完成**的请求起算。
-    this.lastRequestCompletedAtMs = Date.now();
-    this.completedRequestCount += 1;
+    this.completeRequest();
     return {
       ...output,
       ...(text !== undefined ? { text } : {}),
@@ -466,13 +450,15 @@ export class StepRunner {
    * @param model 本次使用的模型端口（可能是 fallback）。
    * @param messages 请求消息。
    * @param tools 可见工具。
+   * @param kind 调用用途（见 {@link TurnCallKind}）。
+   * @param auxiliary 辅助调用自带的请求（仅 `kind === 'auxiliary'` 时给出）。
    * @returns 模型输出。
    */
   private async invoke(
     model: ModelPort,
     messages: readonly ModelMessage[],
     tools: readonly ModelToolSpec[],
-    finalizing = false,
+    kind: TurnCallKind = 'step',
     auxiliary?: ModelRequest,
   ): Promise<ModelOutput> {
     log.debug('model.request', {
@@ -491,12 +477,12 @@ export class StepRunner {
       role: 'executor' as const,
     } : { ...auxiliary, signal: auxiliary.signal ?? this.deps.signal };
     StepCancellation.throwIfCancelled(request.signal);
-    request.maxOutputTokens = this.tokenBudget.outputLimit(request, finalizing, auxiliary !== undefined);
+    request.maxOutputTokens = this.tokenBudget.outputLimit(request, kind);
     // R10/D1：记录本步**最后一次实际请求**的 prompt 指纹（覆盖写：压缩重试/降级后
     // 模型真正看到的是最后一条请求；首次尝试的指纹不是最终事实）。
-    if (!finalizing) this.lastRequestHash = ModelRequestHash.of(request);
-    const snapshot = this.snapshotOf(messages, tools, auxiliary !== undefined);
-    if (auxiliary === undefined) this.lastContext = snapshot;
+    if (kind === 'step') this.lastRequestHash = ModelRequestHash.of(request);
+    const snapshot = this.snapshotOf(messages, tools, kind === 'auxiliary');
+    if (kind !== 'auxiliary') this.lastContext = snapshot;
     const startedAtMs = Date.now();
     const started = performance.now();
     let firstChunkMs: number | undefined;
@@ -505,40 +491,49 @@ export class StepRunner {
     let failedUsage: ModelUsage | undefined;
     const stream = model.stream;
     try {
-      if (auxiliary === undefined && (this.deps.live !== undefined || finalizing) && stream !== undefined) {
+      if (kind !== 'auxiliary' && (this.deps.live !== undefined || kind === 'finalizing') && stream !== undefined) {
         result = await stream.call(model, request, {
-        // V2.1：文本增量转发给 live sink（--stream-text 时打到 stdout）；无消费方即丢弃，行为不变。
-        onText: (text) => {
-          if (text !== '' && firstChunkMs === undefined) firstChunkMs = performance.now() - started;
-          if (!finalizing) this.deps.live?.onTextDelta?.(text, this.deps.sessionId);
-        },
-        onToolInput: (delta) => { if (!finalizing) this.deps.live?.onToolInput({ ...delta, sessionId: this.deps.sessionId }); },
-        onReset: (attempt) => {
-          attempts = attempt;
-          if (!finalizing) this.deps.live?.onStreamReset?.(this.deps.sessionId, attempt);
-        },
+          // V2.1：文本增量转发给 live sink（--stream-text 时打到 stdout）；无消费方即丢弃，行为不变。
+          onText: (text) => {
+            if (text !== '' && firstChunkMs === undefined) firstChunkMs = performance.now() - started;
+            if (kind === 'step') this.deps.live?.onTextDelta?.(text, this.deps.sessionId);
+          },
+          onToolInput: (delta) => { if (kind === 'step') this.deps.live?.onToolInput({ ...delta, sessionId: this.deps.sessionId }); },
+          onReset: (attempt) => {
+            attempts = attempt;
+            if (kind === 'step') this.deps.live?.onStreamReset?.(this.deps.sessionId, attempt);
+          },
         });
       } else result = await model.generate(request);
-      this.tokenBudget.record(request, result, auxiliary !== undefined);
-      if (result.usage !== undefined) this.measuredTokens += result.usage.totalTokens;
+      this.tokenBudget.record(request, result, kind);
       StepCancellation.throwIfCancelled(request.signal);
       return result;
     } catch (error) {
       if (error instanceof ModelCallError && error.usage !== undefined) {
         failedUsage = error.usage;
-        this.tokenBudget.record(request, { usage: failedUsage, attempts: error.attempts ?? 1 }, auxiliary !== undefined);
-        this.measuredTokens += failedUsage.totalTokens;
+        this.tokenBudget.record(request, { usage: failedUsage, attempts: error.attempts ?? 1 }, kind);
       }
       if (error instanceof ModelCallError) attempts = error.attempts ?? attempts;
       throw error;
     } finally {
       this.deps.recorder.usage(result?.usage ?? failedUsage, model.name, snapshot,
-        finalizing ? undefined : this.lastRequestHash, {
+        kind === 'step' ? this.lastRequestHash : undefined, {
           startedAtMs, durationMs: performance.now() - started, contextMs: this.contextMs,
           ...(firstChunkMs !== undefined ? { firstChunkMs } : {}),
           attempts: result?.attempts ?? attempts, outcome: result === undefined ? 'error' : 'success',
         });
     }
+  }
+
+  /** M88 gapMs 分因面：记下本请求发起时距上一条请求完成的间隔（首条请求无基准 ⇒ undefined，与「0 间隔」分开）。 */
+  private beginRequestGap(): void {
+    this.lastStepGapMs = this.lastRequestCompletedAtMs === undefined ? undefined : Date.now() - this.lastRequestCompletedAtMs;
+  }
+
+  /** 主请求（含续写/恢复）完成：推进完成数并记下下一间隔的基准；失败路径不调用——间隔从上一条**完成**的请求起算。 */
+  private completeRequest(): void {
+    this.lastRequestCompletedAtMs = Date.now();
+    this.completedRequestCount += 1;
   }
 
   /**
@@ -666,4 +661,3 @@ export class StepRunner {
     this.contextBuilder.rewindCompactionState();
   }
 }
-

@@ -2,7 +2,6 @@ import { type IndexedCorpus } from "../contextEngine.ts";
 import type { CorpusFileArtifact } from "../corpusFileArtifact.ts";
 
 export interface CacheEntry {
-
   /** 已构建的语料索引。 */
 
   readonly corpus: IndexedCorpus;

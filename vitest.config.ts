@@ -58,6 +58,7 @@ export default defineConfig({
         // 目录地板挡不住「单文件整体塌掉但同目录其它文件补分」的退化，热路径文件单独钉住。
         'src/kernel/core/toolCallPairs.ts': { lines: 93, functions: 98 },
         'src/kernel/core/toolExposurePlanner.ts': { lines: 93, functions: 98 },
+        'src/kernel/core/turn/turnTokenBudget.ts': { lines: 97, functions: 97 },
         'src/kernel/security/serverAuthGuard.ts': { lines: 93, functions: 98 },
         'src/kernel/context/layeredCodeGraph.ts': { lines: 97, functions: 98 },
         'src/kernel/governance/provenanceIssuer.ts': { lines: 94, functions: 98 },

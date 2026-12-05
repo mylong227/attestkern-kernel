@@ -20,7 +20,6 @@ import type { ParsedSignedData } from "./rfc3161TokenParser/parsedSignedData.ts"
  * TSTInfo。不验签、不判信任、不构造结论；验证策略全部留在 Rfc3161Verifier。
  */
 export class Rfc3161TokenParser {
-
   /** 令牌字节上限（1 MiB）：超过直接 malformed，不解析。 */
   public static readonly MAX_TOKEN_BYTES = 1_048_576;
 

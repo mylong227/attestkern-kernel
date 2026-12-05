@@ -39,13 +39,9 @@ import { CommentStripper } from './lib/commentStripper.ts';
 import { SourceGraph } from './lib/sourceGraph.ts';
 import { ReachabilityAudit } from './reachability.ts';
 import type { DriftMetric } from "./convergenceCheck/driftMetric.ts";
-
 import type { BudgetEntry } from "./convergenceCheck/budgetEntry.ts";
-
 import type { BudgetFile } from "./convergenceCheck/budgetFile.ts";
-
 import type { DriftRow } from "./convergenceCheck/driftRow.ts";
-
 import type { SourceTexts } from "./convergenceCheck/sourceTexts.ts";
 
 export class ConvergenceCheck {
@@ -70,11 +66,7 @@ export class ConvergenceCheck {
       id: 'src.exportClasses',
       label: '导出类',
       unit: '个',
-      measure: (root) =>
-        [...ConvergenceCheck.srcTextsOf(root).texts.values()].reduce(
-          (total, text) => total + (text.match(/^export (?:abstract )?class /gm) ?? []).length,
-          0,
-        ),
+      measure: (root) => ConvergenceCheck.srcMatchesOf(root, /^export (?:abstract )?class /gm),
     },
     {
       id: 'pkg.subpaths',
@@ -92,21 +84,13 @@ export class ConvergenceCheck {
       id: 'config.envSites',
       label: 'process.env 直读',
       unit: '处',
-      measure: (root) =>
-        [...ConvergenceCheck.srcTextsOf(root).texts.values()].reduce(
-          (total, text) => total + (CommentStripper.strip(text).match(/process\.env/g) ?? []).length,
-          0,
-        ),
-    },    {
+      measure: (root) => ConvergenceCheck.srcMatchesOf(root, /process\.env/g, true),
+    },
+    {
       id: 'config.bareReads',
       label: 'runtime.config 直读（未走分区）',
       unit: '处',
-      measure: (root) =>
-        [...ConvergenceCheck.srcTextsOf(root).texts.values()].reduce(
-          (total, text) =>
-            total + (CommentStripper.strip(text).match(/\.runtime\.config\.[A-Za-z0-9_]+/g) ?? []).length,
-          0,
-        ),
+      measure: (root) => ConvergenceCheck.srcMatchesOf(root, /\.runtime\.config\.[A-Za-z0-9_]+/g, true),
     },
     {
       id: 'config.fields',
@@ -121,6 +105,12 @@ export class ConvergenceCheck {
       label: '回合可选协作者',
       unit: '项',
       measure: (root) => ConvergenceCheck.turnRunnerOptionsOf(root),
+    },
+    {
+      id: 'core.turnLedgerWriters',
+      label: '回合账本之外的用量累加语句',
+      unit: '处',
+      measure: (root) => ConvergenceCheck.srcMatchesOf(root, /\b(?:measuredTokens|usageTokens|spentTokens)\s*(?:\+=|=[^=;]*\+)|\+=\s*(?:[\w.]+\.)?(?:measuredTokens|usageTokens|totalTokens)\b/g, true),
     },
     {
       id: 'tests.sourceText',
@@ -428,6 +418,14 @@ export class ConvergenceCheck {
       lines += text.split('\n').length;
     }
     return lines;
+  }
+  /** 源码树里某模式的命中总数（`strip` 为 true 时先去注释）。 */
+  private static srcMatchesOf(root: string, pattern: RegExp, strip = false): number {
+    let total = 0;
+    for (const text of ConvergenceCheck.srcTextsOf(root).texts.values()) {
+      total += ((strip ? CommentStripper.strip(text) : text).match(pattern) ?? []).length;
+    }
+    return total;
   }
   /** 唯一 `OMNI_*` 环境变量名（只统计 env 访问上下文，避免用户文案里的提及虚增）。 */
   private static envNamesOf(root: string): string[] {

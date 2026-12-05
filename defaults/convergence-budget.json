@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-05",
   "metrics": {
     "src.lines": {
-      "max": 175673,
+      "max": 175667,
       "note": "源码总行数；只降不升，不接受「提额理由」换增长"
     },
     "src.files": {
-      "max": 2754,
+      "max": 2755,
       "note": "源码文件数；与行数一起防「拆文件绕过行数上限」"
     },
     "src.exportClasses": {
@@ -38,6 +38,10 @@
       "max": 6,
       "note": "回合可选协作者；回合复杂度（目标 ≤6）"
     },
+    "core.turnLedgerWriters": {
+      "max": 0,
+      "note": "回合账本之外的用量累加语句；回合用量只能在 TurnTokenBudget.record 入账（目标 0）"
+    },
     "tests.sourceText": {
       "max": 0,
       "note": "读源码文本作断言的测试文件；lint 与测试的分界（目标 0）"
@@ -47,7 +51,7 @@
       "note": "活文档体积；会随代码变化的数字不写进文档"
     },
     "scripts.lines": {
-      "max": 13511,
+      "max": 13509,
       "note": "门禁脚本行数；过程代码不得反超产品代码"
     },
     "verify.gates": {
@@ -55,7 +59,7 @@
       "note": "verify 串联门禁数；目标 ≤8，新增门禁必须先合并旧门禁"
     },
     "reach.indexUnreachableLines": {
-      "max": 23209,
+      "max": 23208,
       "note": "从 src/index.ts 单根不可达行；真实死代码的代理指标（子路径洗白不影响）"
     }
   }

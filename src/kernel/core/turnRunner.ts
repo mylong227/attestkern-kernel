@@ -80,6 +80,9 @@ export class TurnRunner {
     return this.stepRunner.budgetReadoutOfTurn;
   }
 
+  /** 本回合已上报的 token：只读 `StepRunner` 的账本（主请求 / 续写 / 兜底 / 辅助 / 失败调用同源入账，不另加逐步累加；usage 缺失的调用不计，绝不臆造）。 */
+  private get spentTokens(): number { return this.stepRunner.measuredTokensOfTurn ?? 0; }
+
   /**
    * 捕获本步缓存读数：只在**确有新请求完成**时入列（`stepRunner.completedRequests` 闸门）——
    * 预算熔断等半途返回时 `usageOfLastStep`/`contextOfLastStep` 仍是上一步的值，
@@ -222,7 +225,6 @@ export class TurnRunner {
     let aborted = false;
     /** 是否**由模型产出结论**而结束（自然收敛）；`truncated` 取它的反。 */
     let converged = false;
-    let usageTokens = 0;
     /** 待办纠偏是否已用过（每回合至多一次，避免把收尾卡死）。 */
     let todoReminded = false;
     /** 软 token 预算提醒是否已用过（每回合至多一次）。 */
@@ -236,13 +238,12 @@ export class TurnRunner {
       while (!(this.maxSteps > 0) || steps < this.maxSteps) {
       // 步边界取消断言：上一步结束时按了 Stop 就不再发起下一步（不能指望模型适配器都看 signal）。
       TurnRunner.assertNotAborted(context.signal);
-      const stepped = await this.stepOnce(context, steps, usageTokens);
+      const stepped = await this.stepOnce(context, steps);
       // M88 逐步入账：本步一旦确有请求完成就捕获读数（预算熔断的半途返回被闸门挡住）。
       this.captureStepReadout();
       if (stepped.budgetExceeded) break;
       steps += 1;
-      const post = await this.postStep(steps, context, usageTokens, softBudgetNudged);
-      usageTokens = post.usageTokens;
+      const post = await this.postStep(steps, context, softBudgetNudged);
       softBudgetNudged = post.softBudgetNudged;
       if (post.stop) break;
       // 2026-11-07 审计 P1-21：插话消费旧实现直接 `continue`——该步的失控检测被整体跳过。
@@ -270,8 +271,7 @@ export class TurnRunner {
           todoReminded,
           context.signal,
         );
-        usageTokens = Math.max(usageTokens, this.stepRunner.measuredTokensOfTurn ?? 0);
-        const budget = this.applyTokenBudgets(usageTokens, steps, softBudgetNudged);
+        const budget = this.applyTokenBudgets(this.spentTokens, steps, softBudgetNudged);
         softBudgetNudged = budget.softNudged;
         if (budget.stop || this.applyCostEnvelope()) break;
         if (action !== 'done') {
@@ -320,7 +320,7 @@ export class TurnRunner {
     const outcome = await this.closeTurn({
       sessionId: context.sessionId,
       steps,
-      usageTokens: Math.max(usageTokens, this.stepRunner.measuredTokensOfTurn ?? 0),
+      usageTokens: this.spentTokens,
       aborted,
       // 未自然收敛（预算/失控/空转/步数上限任一）都要如实上报"没做完"。
       truncated: !converged,
@@ -336,19 +336,17 @@ export class TurnRunner {
    * （异常冒泡 → 用户颗粒无收），而是记录事件、报告熔断；调用方跳出循环，交由 finalize 兜底。
    * @param context 工具上下文。
    * @param steps 当前步号（日志用）。
-   * @param usageTokens 累计用量（日志用）。
    * @returns 本步产出；budgetExceeded 为 true 时调用方应止损退出。
    */
   private async stepOnce(
     context: ToolContext,
     steps: number,
-    usageTokens: number,
   ): Promise<{ outcome: StepOutcome; budgetExceeded: boolean }> {
     try {
       return { outcome: await this.stepRunner.run(context), budgetExceeded: false };
     } catch (err) {
       if (err instanceof BudgetExceededError || err instanceof TokenBudgetExceededError) {
-        log.warn('turn.budget_exceeded', { steps, usageTokens });
+        log.warn('turn.budget_exceeded', { steps, usageTokens: this.spentTokens });
         this.recorder.system(HarnessTexts.runtime('budgetExceededNotice'));
         return { outcome: 'empty', budgetExceeded: true };
       }
@@ -373,38 +371,33 @@ export class TurnRunner {
             max: String(TurnRunner.MAX_STEP_RETRIES),
           }),
         );
-        return this.stepOnce(context, steps, usageTokens);
+        return this.stepOnce(context, steps);
       }
       throw err;
     }
   }
 
   /**
-   * 单步之后的记账段（run 的循环体抽出）：checkpoint / usage 累计 / write-behind / 软硬预算。
+   * 单步之后的记账段（run 的循环体抽出）：checkpoint / write-behind / 软硬预算。
    * @param steps 当前步号。
    * @param context 工具上下文（checkpoint 用 sessionId）。
-   * @param usageTokens 累计到上一步的用量。
    * @param softBudgetNudged 软预算提醒是否已用过。
-   * @returns 累计后的用量、软预算提醒态与「是否硬停」。
+   * @returns 软预算提醒态与「是否硬停」。
    */
   private async postStep(
     steps: number,
     context: ToolContext,
-    usageTokens: number,
     softBudgetNudged: boolean,
-  ): Promise<{ usageTokens: number; softBudgetNudged: boolean; stop: boolean }> {
+  ): Promise<{ softBudgetNudged: boolean; stop: boolean }> {
     await this.maybeAutoCheckpoint(steps, context.sessionId);
-    // V2.1 token 预算累计（B4）：usage 缺失的模型不计入（绝不臆造）。
-    const stepUsage = this.stepRunner.usageOfLastStep;
-    const total = Math.max(stepUsage !== undefined ? usageTokens + stepUsage.totalTokens : usageTokens,
-      this.stepRunner.measuredTokensOfTurn ?? 0);
     // V2 增量持久化：每步安排 write-behind 落盘（崩溃最多丢一个批量窗口）。
     this.persister?.schedule();
     // 软预算只提醒、硬预算才停止：两步都集中在一个方法里，避免 run() 继续膨胀。
-    const budget = this.applyTokenBudgets(total, steps, softBudgetNudged);
+    // 用量读账本（{@link spentTokens}）：兜底 / 辅助 / 失败调用与主请求同源，不再另加一份逐步累加。
+    const budget = this.applyTokenBudgets(this.spentTokens, steps, softBudgetNudged);
     // M57 回合成本信封：基线差分超限即停（硬门；事件如实留痕，不与 token 预算混算）。
     const envelopeStop = this.applyCostEnvelope();
-    return { usageTokens: total, softBudgetNudged: budget.softNudged, stop: budget.stop || envelopeStop };
+    return { softBudgetNudged: budget.softNudged, stop: budget.stop || envelopeStop };
   }
 
   /**

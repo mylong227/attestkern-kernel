@@ -28,7 +28,6 @@ export class EncryptedStorage implements StoragePort {
     }
   }
 
-
   public get journalCodec(): TextCodec {
     return this.codec;
   }
