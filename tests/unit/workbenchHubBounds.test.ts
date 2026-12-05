@@ -37,6 +37,15 @@ test('逐会话上限：缓冲只保留最新 N 条，全局记账同步扣减',
   assert.equal(hub.bufferedEventCount(), 3);
 });
 
+test('订阅者抛错不得中断扇出，也不得把异常抛回事件产生方', () => {
+  const hub = new WorkbenchHub({ bufferLimit: 3 });
+  const received: number[] = [];
+  hub.subscribe('s-throw', () => { throw new Error('listener boom'); });
+  hub.subscribe('s-throw', (event) => { received.push(event.seq ?? -1); });
+  assert.doesNotThrow(() => hub.emit(evOf('s-throw', 1)));
+  assert.deepEqual(received, [1], '后续订阅者仍应收到事件');
+});
+
 test('全局上限：超限按 LRU 淘汰空闲会话的整段缓冲', () => {
   let tick = 0;
   const hub = new WorkbenchHub({

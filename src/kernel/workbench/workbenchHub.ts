@@ -101,7 +101,15 @@ export class WorkbenchHub implements EventPort, UserResponder {
     }
     const set = this.listeners.get(sessionId);
     if (set !== undefined) {
-      for (const listener of set) listener(event);
+      for (const listener of set) {
+        try {
+          listener(event);
+        } catch (error) {
+          // per-listener 隔离：一个订阅者抛错不得中断扇出，更不得把异常抛回事件产生方
+          // （emit 位于记录/落盘路径上，冒泡会让回合失败）。
+          log.warn('workbench.listener.failed', { error: error instanceof Error ? error.message : String(error) });
+        }
+      }
     }
   }
 
