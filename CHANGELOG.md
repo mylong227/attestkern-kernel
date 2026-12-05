@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（.mjs 纳入风格门禁）
+
+### Fixed
+- `style:check` 的 `src` 扫描面从 `src/**/*.ts` 扩到含 `.mjs`：`pluginWorkerMain.mjs`（不可信插件的唯一执行宿主，271 行）此前不在任何门禁范围内，`function`/`console.log` 规则均可静默漂移。当前扫描 src 2756 文件（+1），规则零违规。
+
+### Added
+- 判据：临时仓库里 `src/bad.mjs`（function 声明）必被检出，`src/good.mjs`（箭头）不误报，且 `scanned.src` 计入两个 `.mjs`。
+
 ## Unreleased — 2026-12-05（审批等待上限）
 
 ### Fixed

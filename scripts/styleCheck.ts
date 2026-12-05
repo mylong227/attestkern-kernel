@@ -1,24 +1,6 @@
 /**
- * 风格门禁：把仓库宪法里两条**可机检**的铁律变成红灯。
- *
- *  1. 全仓禁 `function` 关键字（`src/**\/*.ts`、`tests/**\/*.ts`、`scripts/**\/*.mjs`、
- *     `examples/**\/*.mjs`）——领域逻辑收进类方法，一次性闭包用 `const` 箭头
- *     （AGENTS.md §11；测试夹具同样受约束，只是 `scripts/eval/**` 的评测 fixture 例外）；
- *  2. `src/**\/*.ts` 禁 `console.log(`——内核日志必须走注入的 `RuntimeTelemetry` 端口，
- *     直接写 stdout 会污染宿主进程（也绕开可审计性）。examples 是演示脚本，允许打印。
- *
- * 扫描口径（2026-11-11 复核重写）：**用 TypeScript 自身 AST 判定**，不再用正则。
- * 旧实现靠「先剥注释再跑正则」，会漏判也会误判：
- *
- *  - 误判：`const a = 1; // function fake() {}`（行尾注释）与 `'function x() {}'`
- *    （字符串字面量）都会被当成声明——`tests/` 里满是 `function` 夹具字符串，
- *    所以旧门禁根本不敢扩到全仓；
- *  - 漏判：`function` 表达式 `const f = function () {}` 同样违反「禁 function 关键字」，
- *    旧正则只认带名字的声明。
- *
- * AST 口径天然区分注释/字符串/正则字面量，并同时覆盖声明与表达式（两类给不同规则名）。
- * 注释剥离仍由 `CommentStripper` 提供（文案扫描用例复用它，单一实现）。
- *
+ * 风格门禁：禁 `function`（src/tests/scripts/examples）与 `src` 内 `console.log`；
+ * 用 TypeScript AST 判定（区分注释/字符串/正则，覆盖声明与表达式）。`scripts/eval/**` fixture 例外。
  * 用法：`npm run style:check`（并入 `npm run verify`）。
  */
 import { readFileSync } from 'node:fs';
@@ -139,7 +121,11 @@ export class StyleCheck {
    */
   static scan(root) {
     const projectRoot = resolve(root);
-    const srcFiles = SourceGraph.walkSources(join(projectRoot, 'src'));
+    // `src` 也收 `.mjs`：`pluginWorkerMain.mjs` 是不可信插件的执行宿主，此前不在任何门禁的扫描范围。
+    const srcFiles = SourceGraph.walkSources(join(projectRoot, 'src'), {
+      extensions: ['.ts', '.mjs'],
+      skipDeclarationFiles: true,
+    });
     const scriptFiles = SourceGraph.walkSources(join(projectRoot, 'scripts'), {
       extensions: ['.ts', '.mjs'],
       skipDeclarationFiles: true,
