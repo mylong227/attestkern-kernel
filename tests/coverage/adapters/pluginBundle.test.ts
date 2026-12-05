@@ -1,0 +1,546 @@
+/**
+ * 域 A / plugin 补测（一）：zip 与 .ohb 编解码、打包/解包（HMAC + Ed25519）、私有技能源裁决。
+ */
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign as cryptoSign } from 'node:crypto';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, test, vi } from 'vitest';
+
+import type { PluginDescriptor } from '../../../src/kernel/plugin/manifest.ts';
+import { BUNDLE_MANIFEST_ENTRY, BundleCodec } from '../../../src/kernel/plugin/bundleCodec.ts';
+import type { BundleManifest } from '../../../src/kernel/plugin/pluginBundler.ts';
+import { PluginBundler } from '../../../src/kernel/plugin/pluginBundler.ts';
+import { PrivateSkillSource } from '../../../src/kernel/plugin/privateSkillSource.ts';
+import type { PluginProfile } from '../../../src/kernel/plugin/pluginProfileStore.ts';
+import type { PluginRegistry } from '../../../src/kernel/plugin/pluginRegistry.ts';
+import { Zip } from '../../../src/kernel/plugin/zip.ts';
+
+const tempDirs: string[] = [];
+
+const makeTempDir = (): string => {
+  const dir = mkdtempSync(join(tmpdir(), 'omni-cov-a-'));
+  tempDirs.push(dir);
+  return dir;
+};
+
+afterEach(() => {
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true });
+  }
+  vi.restoreAllMocks();
+});
+
+interface KeyMaterial {
+  readonly ssh: string;
+  readonly sign: (payload: string) => string;
+}
+
+const keyPairOf = (): KeyMaterial => {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const der = publicKey.export({ format: 'der', type: 'spki' }) as Buffer;
+  const raw = der.subarray(der.length - 32);
+  const algorithm = Buffer.from('ssh-ed25519', 'utf8');
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(algorithm.length, 0);
+  const keyLength = Buffer.alloc(4);
+  keyLength.writeUInt32BE(raw.length, 0);
+  const blob = Buffer.concat([length, algorithm, keyLength, raw]);
+  return {
+    ssh: `ssh-ed25519 ${blob.toString('base64')} tester@example`,
+    sign: (payload: string) => cryptoSign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64'),
+  };
+};
+
+const manifestOf = (name: string, overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
+  name,
+  version: '0.1.0',
+  ...overrides,
+});
+
+const writePluginDir = (root: string, name: string): string => {
+  const dir = join(root, 'sources', name);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'omni.plugin.json'), JSON.stringify(manifestOf(name)), 'utf8');
+  writeFileSync(join(dir, 'index.js'), 'export default {};\n', 'utf8');
+  return dir;
+};
+
+const registryOf = (records: Readonly<Record<string, PluginDescriptor>>): PluginRegistry =>
+  ({
+    get: async (name: string) => records[name],
+  }) as unknown as PluginRegistry;
+
+const writeBundle = (root: string, name: string, bytes: Buffer): string => {
+  const file = join(root, name);
+  writeFileSync(file, bytes);
+  return file;
+};
+
+// ------------------------------ Zip ------------------------------
+
+test('Zip：CRC32 / store 往返 / 畸形包可读拒绝', () => {
+  assert.equal(Zip.crc32(Buffer.from('hello')), 0x3610a686);
+  const bytes = Zip.zipStore([
+    { name: 'a.txt', data: Buffer.from('alpha') },
+    { name: 'dir/b.txt', data: Buffer.from('beta') },
+  ]);
+  const entries = Zip.unzip(bytes);
+  assert.deepEqual(
+    entries.map((entry) => [entry.name, entry.data.toString()]),
+    [
+      ['a.txt', 'alpha'],
+      ['dir/b.txt', 'beta'],
+    ],
+  );
+  assert.throws(() => Zip.unzip(Buffer.from('not-a-zip')), /缺 EOCD/u);
+
+  const corrupt = Buffer.from(bytes);
+  const eocd = corrupt.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  corrupt.writeUInt32LE(0x7fffffff, eocd + 16);
+  assert.throws(() => Zip.unzip(corrupt), /中央目录偏移越界/u);
+
+  const badEntry = Buffer.from(bytes);
+  badEntry.writeUInt32LE(0x11111111, eocd + 16);
+  assert.throws(() => Zip.unzip(badEntry), /越界|损坏/u);
+});
+
+// ------------------------------ BundleCodec ------------------------------
+
+test('BundleCodec：正常读取 / 缺文件 / 非 zip / 截断 / 压缩方式 / 非法 JSON 清单', () => {
+  const root = makeTempDir();
+  const valid = join(root, 'valid.ohb');
+  writeFileSync(
+    valid,
+    Zip.zipStore([
+      { name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(JSON.stringify({ name: 'x', version: '1' })) },
+      { name: 'plugins/x/index.js', data: Buffer.from('export default {};') },
+    ]),
+  );
+  const read = BundleCodec.readFiles(valid);
+  assert.equal(read.ok, true);
+  assert.equal(read.ok ? read.files.get('plugins/x/index.js') : undefined, 'export default {};');
+  const manifest = BundleCodec.readManifestJson(valid);
+  assert.equal(manifest.ok, true);
+
+  const missing = BundleCodec.readFiles(join(root, 'nope.ohb'));
+  assert.equal(missing.ok, false);
+  const garbage = join(root, 'garbage.bin');
+  writeFileSync(garbage, Buffer.from('not a zip at all'));
+  assert.match((BundleCodec.readFiles(garbage) as { reason: string }).reason, /不是合法的 \.ohb/u);
+  const empty = join(root, 'empty.ohb');
+  writeFileSync(empty, Buffer.alloc(0));
+  assert.match((BundleCodec.readFiles(empty) as { reason: string }).reason, /未解析到任何条目/u);
+
+  const truncated = join(root, 'truncated.ohb');
+  writeFileSync(
+    truncated,
+    Zip.zipStore([{ name: 'a.txt', data: Buffer.from('data') }]).subarray(0, 35),
+  );
+  assert.equal(BundleCodec.readFiles(truncated).ok, false);
+
+  const compressedBytes = Zip.zipStore([{ name: 'a.txt', data: Buffer.from('data') }]);
+  compressedBytes.writeUInt16LE(8, 8);
+  const compressed = join(root, 'compressed.ohb');
+  writeFileSync(compressed, compressedBytes);
+  assert.match((BundleCodec.readFiles(compressed) as { reason: string }).reason, /压缩方式 8/u);
+
+  const noManifest = join(root, 'no-manifest.ohb');
+  writeFileSync(noManifest, Zip.zipStore([{ name: 'README.md', data: Buffer.from('x') }]));
+  assert.match(
+    (BundleCodec.readManifestJson(noManifest) as { reason: string }).reason,
+    /缺 bundle\.json/u,
+  );
+
+  const badJson = join(root, 'bad-json.ohb');
+  writeFileSync(
+    badJson,
+    Zip.zipStore([{ name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from('not-json') }]),
+  );
+  assert.match(
+    (BundleCodec.readManifestJson(badJson) as { reason: string }).reason,
+    /不是合法 JSON/u,
+  );
+});
+
+// ------------------------------ PluginBundler ------------------------------
+
+test('PluginBundler：HMAC 打包 / 解包验签 / 错误密钥拒绝 / 补丁层落盘', async () => {
+  const workspace = makeTempDir();
+  const pluginDir = writePluginDir(workspace, 'alpha');
+  const registry = registryOf({
+    alpha: {
+      manifest: manifestOf('alpha') as never,
+      installFrom: { kind: 'path', path: pluginDir },
+      source: 'local',
+    },
+    beta: {
+      manifest: manifestOf('beta') as never,
+      installFrom: { kind: 'url', url: 'https://example/beta.ohb' },
+      source: 'remote',
+    },
+  });
+  const profile: PluginProfile = {
+    name: 'My Profile!',
+    plugins: ['alpha', 'beta'],
+    config: { model: 'mock' },
+  };
+  const keyFile = join(workspace, 'hmac.key');
+  const packed = await PluginBundler.packBundle({
+    workspaceDir: workspace,
+    profile,
+    registry,
+    pluginsDir: join(workspace, 'plugins'),
+    keyFile,
+  });
+  assert.match(packed.path, /my-profile-\.ohb$/u);
+  assert.equal(typeof packed.manifest.signature, 'string');
+  assert.deepEqual(packed.manifest.plugins, [
+    { name: 'alpha', from: 'path', localPath: 'plugins/alpha' },
+    { name: 'beta', from: 'path' },
+  ]);
+  assert.deepEqual(packed.manifest.patches, [{ key: 'model', value: 'mock' }]);
+
+  const outPlugins = join(workspace, 'out-plugins');
+  const unpacked = await PluginBundler.unpackBundle({
+    zipPath: packed.path,
+    pluginsDir: outPlugins,
+    workspaceDir: workspace,
+    keyFile,
+  });
+  assert.deepEqual(unpacked.installed, ['alpha']);
+  assert.equal(readFileSync(join(outPlugins, 'alpha', 'index.js'), 'utf8'), 'export default {};\n');
+  assert.match(unpacked.patchFile, /bundle-patches[/\\]my-profile\.json$/u);
+  assert.deepEqual(
+    JSON.parse(readFileSync(unpacked.patchFile, 'utf8')) as unknown,
+    { name: 'My Profile!', patches: [{ key: 'model', value: 'mock' }] },
+  );
+
+  await assert.rejects(
+    PluginBundler.unpackBundle({
+      zipPath: packed.path,
+      pluginsDir: join(workspace, 'other-plugins'),
+      workspaceDir: workspace,
+      keyFile: join(workspace, 'different.key'),
+    }),
+    /签名校验失败/u,
+  );
+
+  await assert.rejects(
+    PluginBundler.unpackBundle({
+      zipPath: join(workspace, 'missing.ohb'),
+      pluginsDir: outPlugins,
+      workspaceDir: workspace,
+    }),
+    /bundle 文件不存在/u,
+  );
+});
+
+test('PluginBundler：Ed25519 签名 / 信任锚定 / 篡改拒绝 / 缺公钥拒绝', async () => {
+  const workspace = makeTempDir();
+  const pluginDir = writePluginDir(workspace, 'signed-plugin');
+  const registry = registryOf({
+    'signed-plugin': {
+      manifest: manifestOf('signed-plugin') as never,
+      installFrom: { kind: 'path', path: pluginDir },
+      source: 'bundled',
+    },
+  });
+  const identity = keyPairOf();
+  const packed = await PluginBundler.packBundle({
+    workspaceDir: workspace,
+    profile: { name: 'signed', plugins: ['signed-plugin'] },
+    registry,
+    pluginsDir: join(workspace, 'plugins'),
+    identity: { publicKeySsh: () => identity.ssh, sign: identity.sign },
+  });
+  assert.equal(packed.manifest.publisherPublicKey, identity.ssh);
+  assert.equal(typeof packed.manifest.signatureEd25519, 'string');
+  assert.deepEqual(packed.manifest.plugins, [
+    { name: 'signed-plugin', from: 'bundled', localPath: 'plugins/signed-plugin' },
+  ]);
+
+  const plain = await PluginBundler.unpackBundle({
+    zipPath: packed.path,
+    pluginsDir: join(workspace, 'p1'),
+    workspaceDir: workspace,
+  });
+  assert.equal(plain.publisherAnchored, false);
+
+  const anchored = await PluginBundler.unpackBundle({
+    zipPath: packed.path,
+    pluginsDir: join(workspace, 'p2'),
+    workspaceDir: workspace,
+    trustedPublisherKeys: [identity.ssh, 'ssh-ed25519 other'],
+  });
+  assert.equal(anchored.publisherAnchored, true);
+
+  await assert.rejects(
+    PluginBundler.unpackBundle({
+      zipPath: packed.path,
+      pluginsDir: join(workspace, 'p3'),
+      workspaceDir: workspace,
+      trustedPublisherKeys: ['ssh-ed25519 AAAA-not-this-key'],
+    }),
+    /不在信任清单/u,
+  );
+
+  const tamper = (mutate: (manifest: Record<string, unknown>) => void): string => {
+    const entries = Zip.unzip(readFileSync(packed.path));
+    const manifestEntry = entries.find((entry) => entry.name === BUNDLE_MANIFEST_ENTRY);
+    assert.ok(manifestEntry !== undefined);
+    const manifest = JSON.parse(manifestEntry.data.toString('utf8')) as Record<string, unknown>;
+    mutate(manifest);
+    const rebuilt = entries.map((entry) =>
+      entry.name === BUNDLE_MANIFEST_ENTRY
+        ? { name: entry.name, data: Buffer.from(JSON.stringify(manifest)) }
+        : entry,
+    );
+    return writeBundle(workspace, `tampered-${String(Math.random())}.ohb`, Zip.zipStore(rebuilt));
+  };
+
+  await assert.rejects(
+    PluginBundler.unpackBundle({
+      zipPath: tamper((manifest) => {
+        manifest['signatureEd25519'] = 'AAAA';
+      }),
+      pluginsDir: join(workspace, 'p4'),
+      workspaceDir: workspace,
+    }),
+    /Ed25519 签名校验失败/u,
+  );
+
+  await assert.rejects(
+    PluginBundler.unpackBundle({
+      zipPath: tamper((manifest) => {
+        delete manifest['publisherPublicKey'];
+      }),
+      pluginsDir: join(workspace, 'p5'),
+      workspaceDir: workspace,
+    }),
+    /缺少 publisherPublicKey/u,
+  );
+});
+
+test('PluginBundler：zip-slip 拒绝 / 缺清单 / 未知插件 / 无插件与名称归一化', async () => {
+  const workspace = makeTempDir();
+  const manifest: BundleManifest = { name: 'edge', version: '0.1.0', plugins: [], patches: [] };
+  const slip = writeBundle(
+    workspace,
+    'slip.ohb',
+    Zip.zipStore([
+      { name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(JSON.stringify(manifest)) },
+      { name: 'plugins/../evil.txt', data: Buffer.from('evil') },
+    ]),
+  );
+  await assert.rejects(
+    PluginBundler.unpackBundle({
+      zipPath: slip,
+      pluginsDir: join(workspace, 'out'),
+      workspaceDir: workspace,
+    }),
+    /越界（拒绝 zip-slip）/u,
+  );
+
+  const backslashSlip = writeBundle(
+    workspace,
+    'backslash.ohb',
+    Zip.zipStore([
+      { name: BUNDLE_MANIFEST_ENTRY, data: Buffer.from(JSON.stringify(manifest)) },
+      { name: 'plugins/..\\evil.txt', data: Buffer.from('evil') },
+    ]),
+  );
+  await assert.rejects(
+    PluginBundler.unpackBundle({
+      zipPath: backslashSlip,
+      pluginsDir: join(workspace, 'out'),
+      workspaceDir: workspace,
+    }),
+    /zip-slip/u,
+  );
+
+  const noManifest = writeBundle(
+    workspace,
+    'no-manifest.ohb',
+    Zip.zipStore([{ name: 'plugins/a/index.js', data: Buffer.from('x') }]),
+  );
+  await assert.rejects(
+    PluginBundler.unpackBundle({
+      zipPath: noManifest,
+      pluginsDir: join(workspace, 'out'),
+      workspaceDir: workspace,
+    }),
+    /缺少 bundle\.json/u,
+  );
+
+  const registry = registryOf({});
+  await assert.rejects(
+    PluginBundler.packBundle({
+      workspaceDir: workspace,
+      profile: { name: 'unknown', plugins: ['ghost'] },
+      registry,
+      pluginsDir: join(workspace, 'plugins'),
+    }),
+    /未找到插件 ghost/u,
+  );
+
+  const empty = await PluginBundler.packBundle({
+    workspaceDir: workspace,
+    profile: { name: '', plugins: [] },
+    registry,
+    pluginsDir: join(workspace, 'plugins'),
+  });
+  assert.match(empty.path, /bundle\.ohb$/u);
+  assert.deepEqual(empty.manifest.plugins, []);
+});
+
+// ------------------------------ PrivateSkillSource ------------------------------
+
+interface SkillFixture {
+  readonly root: string;
+  readonly trusted: KeyMaterial;
+  readonly untrusted: KeyMaterial;
+}
+
+const makeSkillFixture = async (): Promise<SkillFixture> => {
+  const root = makeTempDir();
+  const sourceDir = join(root, 'source');
+  mkdirSync(sourceDir, { recursive: true });
+  const pluginDir = writePluginDir(root, 'skill-plugin');
+  const registry = registryOf({
+    'skill-plugin': {
+      manifest: manifestOf('skill-plugin') as never,
+      installFrom: { kind: 'path', path: pluginDir },
+      source: 'local',
+    },
+  });
+  const trusted = keyPairOf();
+  const untrusted = keyPairOf();
+  const pack = async (name: string, options: { readonly identity?: KeyMaterial; readonly keyFile?: string } = {}): Promise<string> => {
+    const packed = await PluginBundler.packBundle({
+      workspaceDir: root,
+      profile: { name, plugins: ['skill-plugin'] },
+      registry,
+      pluginsDir: join(root, 'plugins'),
+      ...(options.identity !== undefined
+        ? {
+            identity: {
+              publicKeySsh: () => options.identity?.ssh ?? '',
+              sign: (payload: string) => options.identity?.sign(payload) ?? '',
+            },
+          }
+        : {}),
+      ...(options.keyFile !== undefined ? { keyFile: options.keyFile } : {}),
+    });
+    const target = join(sourceDir, `${name}.ohb`);
+    writeFileSync(target, readFileSync(packed.path));
+    return target;
+  };
+  await pack('unsigned');
+  await pack('hmac', { keyFile: join(root, 'hmac.key') });
+  await pack('trusted', { identity: trusted });
+  await pack('untrusted', { identity: untrusted });
+
+  const tamperedEntries = Zip.unzip(readFileSync(join(sourceDir, 'trusted.ohb')));
+  const tampered = tamperedEntries.map((entry) => {
+    if (entry.name !== BUNDLE_MANIFEST_ENTRY) return entry;
+    const manifest = JSON.parse(entry.data.toString('utf8')) as Record<string, unknown>;
+    manifest['name'] = 'changed-name';
+    return { name: entry.name, data: Buffer.from(JSON.stringify(manifest)) };
+  });
+  writeFileSync(join(sourceDir, 'tampered.ohb'), Zip.zipStore(tampered));
+  writeFileSync(join(sourceDir, 'junk.ohb'), Buffer.from('not a bundle'));
+  writeFileSync(join(sourceDir, 'notes.txt'), Buffer.from('ignored'));
+  return { root, trusted, untrusted };
+};
+
+test('PrivateSkillSource：三档裁决 / 篡改与信任根拒绝 / 体积与包数上限', async () => {
+  const fixture = await makeSkillFixture();
+  const events: string[] = [];
+  const source = new PrivateSkillSource({
+    sourceDir: join(fixture.root, 'source'),
+    trustedPublicKeys: [fixture.trusted.ssh],
+    strict: false,
+    install: async () => undefined,
+    observer: (event: string) => {
+      events.push(event);
+    },
+  });
+  const listed = source.list();
+  const byName = new Map(listed.map((entry) => [entry.file, entry]));
+  assert.equal(byName.get('unsigned.ohb')?.accepted, true);
+  assert.equal(byName.get('unsigned.ohb')?.tier, 'community');
+  assert.equal(byName.get('hmac.ohb')?.signatureKind, 'hmac');
+  assert.equal(byName.get('trusted.ohb')?.accepted, true);
+  assert.equal(byName.get('trusted.ohb')?.tier, 'verified');
+  assert.equal(byName.get('untrusted.ohb')?.accepted, false);
+  assert.equal(byName.get('untrusted.ohb')?.code, 'untrusted-publisher');
+  assert.equal(byName.get('tampered.ohb')?.code, 'signature-invalid');
+  assert.equal(byName.get('junk.ohb')?.code, 'manifest-missing');
+  assert.equal(listed.some((entry) => entry.file === 'notes.txt'), false);
+  assert.ok(events.includes('skill-source.accepted'));
+  assert.ok(events.includes('skill-source.refused'));
+
+  const strict = new PrivateSkillSource({
+    sourceDir: join(fixture.root, 'source'),
+    trustedPublicKeys: [fixture.trusted.ssh],
+    strict: true,
+    install: async () => undefined,
+  });
+  const strictEntries = new Map(strict.list().map((entry) => [entry.file, entry]));
+  assert.equal(strictEntries.get('unsigned.ohb')?.code, 'unsigned-strict');
+  assert.equal(strictEntries.get('hmac.ohb')?.code, 'hmac-not-credential');
+  assert.equal(strictEntries.get('trusted.ohb')?.accepted, true);
+
+  const tiny = new PrivateSkillSource({
+    sourceDir: join(fixture.root, 'source'),
+    trustedPublicKeys: [fixture.trusted.ssh],
+    strict: false,
+    maxBundleBytes: 1,
+    install: async () => undefined,
+  });
+  assert.equal(tiny.list().every((entry) => entry.code === 'size-limit'), true);
+
+  const capped = new PrivateSkillSource({
+    sourceDir: join(fixture.root, 'source'),
+    trustedPublicKeys: [fixture.trusted.ssh],
+    strict: false,
+    maxBundles: 2,
+    install: async () => undefined,
+  });
+  assert.throws(() => capped.list(), /包数超限/u);
+
+  const missingDir = new PrivateSkillSource({
+    sourceDir: join(fixture.root, 'missing'),
+    trustedPublicKeys: [],
+    strict: true,
+    install: async () => undefined,
+  });
+  assert.deepEqual(missingDir.list(), []);
+});
+
+test('PrivateSkillSource：sync 只安装放行包，拒绝集如实上报', async () => {
+  const fixture = await makeSkillFixture();
+  const installed: string[] = [];
+  const source = new PrivateSkillSource({
+    sourceDir: join(fixture.root, 'source'),
+    trustedPublicKeys: [fixture.trusted.ssh],
+    strict: true,
+    install: async (request) => {
+      installed.push(request.manifest.name);
+    },
+  });
+  const report = await source.sync();
+  assert.deepEqual(report.installed, ['trusted']);
+  assert.ok(report.refused.includes('unsigned'));
+  assert.ok(report.refused.includes('changed-name'));
+  assert.deepEqual(installed, ['trusted']);
+  assert.equal(report.entries.length > 0, true);
+});
