@@ -73,6 +73,12 @@ export class ShellCommandPolicy {
       options.allowPrograms === undefined
         ? undefined
         : new Set(options.allowPrograms.map((p) => this.normalize(p)));
+    // 姿态必须可观测：audit + 空 deny 名单 = 命令层当前零阻断，安全水位完全靠上游门禁/OS 沙箱。
+    if (this.mode === 'audit' && this.denyPrograms.size === 0) {
+      log.warn('shellPolicy.audit_no_denylist', {
+        note: 'shell 命令策略当前为 audit 且 deny 名单为空：命令层零阻断（靠 ToolGate 审批 + OS 沙箱兜底）',
+      });
+    }
   }
 
   /**
