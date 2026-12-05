@@ -46,6 +46,13 @@ export class TurnTokenBudget {
     this.consumed += reported ?? ((auxiliary ? this.estimator.reserveInput(request) : this.inputTokens(estimated)) + this.estimator.estimate(`${output.text ?? ''}${output.reasoning ?? ''}${JSON.stringify(output.toolCalls ?? [])}`));
     if (!auxiliary) this.nextRequestTokens = this.inputTokens(estimated) + this.outputTokens;
   }
+  /** 入账派生用量（子代理/工作流）：实测与预算口径一起前进，不参与 prompt 校准。 */
+  public recordDerived(tokens: number): void {
+    if (!Number.isFinite(tokens) || tokens <= 0) return;
+    const value = Math.floor(tokens);
+    this.measured += value;
+    this.consumed += value;
+  }
   public get nearSoftLimit(): boolean {
     return this.reserve > 0 && this.consumed + this.nextRequestTokens >= this.limit - this.reserve;
   }

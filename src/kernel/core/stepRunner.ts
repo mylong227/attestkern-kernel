@@ -209,11 +209,8 @@ export class StepRunner {
   public async run(context: ToolContext): Promise<StepOutcome> {
     const output = await this.requestModel();
     this.recordReasoning(output.reasoning);
-    // 模型用量落事件流（#S29 / live 跑分成本计量）；无 usage 静默跳过，绝不臆造。
-    // 带上模型名，供服务端 token 统计按模型分组；带上下文快照，供 UI 容量面板读实测分解
-    // （快照在 requestModel 内取，与真正送出的 messages/tools 同源，不是事后重算）。
-    // `lastUsage` 必须**无条件覆盖**：某步没有 usage 时若保留上一步的值，TurnRunner 会把它
-    // 重复计入预算（提前熔断/多计费）。
+    // 模型用量落事件流；无 usage 静默跳过，绝不臆造。`lastUsage` 必须**无条件覆盖**：
+    // 某步没有 usage 时保留上一步的值会让 TurnRunner 重复计入预算（提前熔断/多计费）。
     this.lastUsage = output.usage;
     if (output.toolCalls !== undefined && output.toolCalls.length > 0) {
       // 2026-10-28：同一 step 既有文本又有工具调用时，**文本不能丢**。模型的计划/判断
@@ -228,7 +225,11 @@ export class StepRunner {
         name: c.name,
         arguments: c.arguments,
       }));
-      await this.toolExecutor.run(output.toolCalls, { ...context, invokeModel: (model, request) => this.invokeAuxiliaryModel(model, request) });
+      await this.toolExecutor.run(output.toolCalls, {
+        ...context,
+        invokeModel: (model, request) => this.invokeAuxiliaryModel(model, request),
+        onDerivedUsage: (tokens) => this.tokenBudget.recordDerived(tokens),
+      });
       this.lastToolResults = this.collectToolResults(this.lastToolCalls);
       return 'tool';
     }

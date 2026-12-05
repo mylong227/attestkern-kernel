@@ -79,19 +79,16 @@ export class SubagentTool {
     if (!result.ok) {
       return { callId: call.id, ok: false, error: result.error ?? `子智能体执行失败` };
     }
+    // 派生成本回灌父回合账本（缺省 undefined = 旧装配，不计量）。
+    if (result.usageTokens !== undefined) context.onDerivedUsage?.(result.usageTokens);
     return { callId: call.id, ok: true, output: this.render(result) };
   }
 
   /**
-   * 渲染结果为带元信息的文本（子会话 ID 可回溯完整轨迹）。
-   *
-   * **必须显式标注「未完成」**（2026-09-26 审计 F10）：子代理被步数截断 / 失控熔断时，
-   * 它依然带着一段兜底摘要返回；若不标注，父级会把「跑满预算」读成「已完成」，据此继续往下做。
-   *
-   * **必须显式标注「改动落在隔离工作树里」**（2026-10-03 第六轮修看板 §8.1）：子代理的写入
-   * 不会进主工作区，原先连"改过什么"都不回传 ⇒ 父级会把"子代理说改好了"读成"已经改好了"。
+   * 渲染结果为带元信息的文本：首行会话 ID/步数/耗时，未完成与「改动去向」必须显式标注，
+   * 否则父级会把「跑满预算」或「改动落在隔离树」读成已完成/已生效。
    * @param result 子智能体运行结果。
-   * @returns 首行元信息（会话 ID/步数/耗时 + 未完成标注 + 改动去向）+ 输出文本。
+   * @returns 元信息 + 输出文本。
    */
   private render(result: SubagentResult): string {
     const status =
