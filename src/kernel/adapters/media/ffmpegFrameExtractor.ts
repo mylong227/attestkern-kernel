@@ -409,8 +409,7 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
     const detail = lines.slice(-3).join(' | ');
     return (
       `ffmpeg 未产出任何帧（退出码 ${String(outcome.exitCode)}）` +
-      (detail === '' ? '' : `：${String(detail)}`) +
-      (outcome.timedOut ? `（已超时终止）` : '')
+      (detail === '' ? '' : `：${String(detail)}`)
     );
   }
 }
