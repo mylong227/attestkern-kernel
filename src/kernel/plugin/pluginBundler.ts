@@ -10,6 +10,7 @@ rmSync,
 writeFileSync,
 } from 'node:fs';
 import { isAbsolute,join,resolve,sep } from 'node:path';
+import { ErrorMessage } from '../util/errorMessage.ts';
 import { DigestEquals } from '../util/digestEquals.ts';
 import { Ed25519PublicKey } from '../util/ed25519PublicKey.ts';
 import { CanonicalManifest } from './canonicalManifest.ts';
@@ -199,7 +200,12 @@ export class PluginBundler {
     if (manifestEntry === undefined) {
       throw new OmniError(ErrorCode.UNKNOWN, `bundle 缺少 bundle.json`);
     }
-    const manifest = JSON.parse(manifestEntry.data.toString('utf8')) as BundleManifest;
+    let manifest: BundleManifest;
+    try {
+      manifest = JSON.parse(manifestEntry.data.toString('utf8')) as BundleManifest;
+    } catch (error) {
+      throw new OmniError(ErrorCode.UNKNOWN, `bundle.json 不是合法 JSON：${String(ErrorMessage.of(error))}`);
+    }
 
     if (manifest.signature !== undefined && options.keyFile !== undefined) {
       const key = this.resolveKey(options.keyFile);
