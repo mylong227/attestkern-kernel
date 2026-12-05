@@ -1,3 +1,11 @@
+## Unreleased — 2026-12-05（会话状态 LRU 不驱逐在跑会话）
+
+### Fixed
+- `SessionStateStore` 超上限驱逐时跳过 `running` 会话（有 active lease）：旧实现无条件删最旧条目，≥65 个活跃会话时在跑会话的前缀计量/工具稳定集/压缩游标被静默重置，旧 `Session` 泄漏到回合结束。全部在跑时宁可暂时超限也不摘。
+
+### Added
+- 判据：最旧会话 attachTurn 后触发驱逐 ⇒ 该实例仍在（`running:true`）、总条数回到上限。
+
 ## Unreleased — 2026-12-05（流式重试：有 onReset 时保留撤回语义）
 
 ### Fixed
