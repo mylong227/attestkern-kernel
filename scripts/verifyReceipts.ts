@@ -194,6 +194,42 @@ if (receipts.length === 0) {
   process.exit(1);
 }
 
+// 形状守卫（与内核同口径）：缺 issuerId / receipt 非对象 / signature 形态非法时
+// 不得靠裸解引用抛 TypeError，也不得把「缺签名键」当未签名静默放行。
+const malformed =
+  typeof pack.issuerId !== 'string' ||
+  pack.issuerId === '' ||
+  receipts.some((receipt) =>
+    receipt === null ||
+    typeof receipt !== 'object' ||
+    typeof receipt.payload !== 'object' ||
+    receipt.payload === null ||
+    (receipt.signature !== null &&
+      (typeof receipt.signature !== 'object' || receipt.signature === null)),
+  );
+if (malformed) {
+  console.log(
+    JSON.stringify(
+      {
+        ok: false,
+        compliant: false,
+        receiptCount: receipts.length,
+        signatureChecked: false,
+        problems: [
+          {
+            code: 'MALFORMED_PACK',
+            detail: '审计包形状非法（缺 issuerId / receipt.payload / signature 形态不符）——拒绝复核',
+          },
+        ],
+        verdicts: [],
+      },
+      null,
+      2,
+    ),
+  );
+  process.exit(1);
+}
+
 const problems = [];
 const warnings = [];
 const verdicts = [];
@@ -207,6 +243,15 @@ receipts.forEach((receipt, index) => {
   if (receipt.payload.previousReceiptHash !== previous) {
     problems.push({ code: 'CHAIN_BREAK', seq, detail: 'previousReceiptHash 与链尾不一致' });
   }
+  // 签发方标签（与内核 ISSUER_MISMATCH 同口径）：重贴 issuer 的包不得被 CLI 判绿。
+  // 只为「载荷自带 issuerId」的回执比对（历史包可能没有该字段，缺失不等于不一致）。
+  if (typeof receipt.payload.issuerId === 'string' && receipt.payload.issuerId !== pack.issuerId) {
+    problems.push({
+      code: 'ISSUER_MISMATCH',
+      seq,
+      detail: `回执签发方 ${String(receipt.payload.issuerId)} 与包 issuer ${String(pack.issuerId)} 不一致`,
+    });
+  }
   const round = JSON.parse(jcs(receipt.payload));
   if (jcs(round) !== jcs(receipt.payload)) {
     problems.push({ code: 'NOT_CANONICAL', seq, detail: 'payload 非 JCS 幂等形态' });
@@ -216,18 +261,29 @@ receipts.forEach((receipt, index) => {
   let signatureChecked = false;
   let signatureValid = null;
   if (receipt.signature !== null) {
-    const pem = trust[receipt.signature.kid];
-    if (typeof pem === 'string') {
+    if (receipt.signature.alg !== 'EdDSA') {
+      // 算法标签不是 EdDSA ⇒ 不可信（本 CLI 只实现 Ed25519），不得继续「照 Ed25519 验」。
       signatureChecked = true;
-      try {
-        signatureValid = cryptoVerify(null, payloadBytes(receipt.payload), createPublicKey(pem), Buffer.from(receipt.signature.value, 'base64url'));
-        if (!signatureValid) problems.push({ code: 'SIGNATURE_INVALID', seq, detail: `kid=${receipt.signature.kid}` });
-      } catch (e) {
-        signatureValid = false;
-        problems.push({ code: 'SIGNATURE_INVALID', seq, detail: String(e).split('\n')[0] });
-      }
+      signatureValid = false;
+      problems.push({
+        code: 'SIGNATURE_INVALID',
+        seq,
+        detail: `签名算法标签 ${String(receipt.signature.alg)} 不是 EdDSA`,
+      });
     } else {
-      warnings.push({ code: 'UNPROVEN_ORIGIN', seq, detail: `信任根缺 kid=${receipt.signature.kid}` });
+      const pem = trust[receipt.signature.kid];
+      if (typeof pem === 'string') {
+        signatureChecked = true;
+        try {
+          signatureValid = cryptoVerify(null, payloadBytes(receipt.payload), createPublicKey(pem), Buffer.from(receipt.signature.value, 'base64url'));
+          if (!signatureValid) problems.push({ code: 'SIGNATURE_INVALID', seq, detail: `kid=${receipt.signature.kid}` });
+        } catch (e) {
+          signatureValid = false;
+          problems.push({ code: 'SIGNATURE_INVALID', seq, detail: String(e).split('\n')[0] });
+        }
+      } else {
+        warnings.push({ code: 'UNPROVEN_ORIGIN', seq, detail: `信任根缺 kid=${receipt.signature.kid}` });
+      }
     }
   }
   // 锚定诚实化：未传 --tsa-trust 时本 CLI **绝不把「有令牌」当「已锚定」**；
