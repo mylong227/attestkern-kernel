@@ -156,9 +156,10 @@ test('startup：真清了东西才打印一行 + 挂周期定时器；停用时�
   } };
   const intervals: number[] = [];
   const originalSetInterval = globalThis.setInterval;
-  globalThis.setInterval = ((handler: () => void, ms: number) => {
+  globalThis.setInterval = ((_handler: () => void, ms: number) => {
     intervals.push(ms);
-    handler();
+    // 不在这里同步触发 handler：启动路径的巡检是异步的，立即执行会让它的尾部落到后续断言
+    // 之后（并行负载下随机多一条 write）。本用例只关心「挂没挂 / 间隔多少」。
     return { unref: (): void => undefined } as unknown as NodeJS.Timeout;
   }) as typeof setInterval;
   try {
