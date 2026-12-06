@@ -17,7 +17,10 @@ export class SessionStateStore {
   /**
    * @param maxSessions 会话状态上限（默认 64；装配方可按部署调整，最小 1）。
    */
-  public constructor(private readonly maxSessions: number = SessionStateStore.MAX_SESSIONS) {
+  public constructor(
+    private readonly maxSessions: number = SessionStateStore.MAX_SESSIONS,
+    private readonly isPinned?: (sessionId: string) => boolean,
+  ) {
     this.maxSessions = Number.isFinite(maxSessions) ? Math.max(1, Math.floor(maxSessions)) : SessionStateStore.MAX_SESSIONS;
   }
 
@@ -92,7 +95,9 @@ export class SessionStateStore {
     while (this.sessions.size > this.maxSessions) {
       let victim: string | undefined;
       for (const [sessionId, session] of this.sessions) {
-        if (!session.snapshot().running) {
+        // 在跑 或 已预留（reserve→open 窗口）的会话不得驱逐：丢了状态会让后续回合读到
+        // 重建的空聚合，与「已登记在跑」的保护必须同口径。
+        if (!session.snapshot().running && this.isPinned?.(sessionId) !== true) {
           victim = sessionId;
           break;
         }

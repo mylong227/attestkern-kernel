@@ -87,7 +87,10 @@ export class Agent implements AgentPort {
    * 会话级跨回合状态（前缀计量 / 工具稳定集）。Agent 实例持有，无进程级静态状态；
    * Runtime 之间、Agent 之间天然隔离。
    */
-  private readonly sessionStates = new SessionStateStore();
+  private readonly sessionStates = new SessionStateStore(
+    SessionStateStore.MAX_SESSIONS,
+    (sessionId) => this.sessions.has(sessionId),
+  );
   /** 回合中 steering 队列（A8）：只入队，TurnRunner 在步边界消费。 */
   public readonly steering = new SteeringQueue();
   /**

@@ -24,3 +24,13 @@ test('非法上限夹到 1，不出现无界/零容量', () => {
   store.sessionOf('b');
   assert.equal(store.size(), 1);
 });
+
+test('已预留（reserve→open）的会话不参与驱逐：状态实例保持同一份', () => {
+  const pinned = new Set(['a']);
+  const store = new SessionStateStore(2, (sessionId) => pinned.has(sessionId));
+  const first = store.sessionOf('a');
+  store.sessionOf('b');
+  store.sessionOf('c');
+  assert.equal(store.size(), 2);
+  assert.equal(store.sessionOf('a'), first, '被预留的会话不得被 LRU 驱逐');
+});
