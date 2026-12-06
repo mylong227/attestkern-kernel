@@ -134,7 +134,7 @@ export class SessionArchiveLayout {
    * 为什么要有跨分区分支：`rename` 跨设备会抛 `EXDEV`。存储目录挂在另一个卷上时，归档会直接失败。
    * 退化路径的顺序是刻意的：先复制到**目标目录**的临时文件（同分区改名才是原子的）→ 校验大小一致 →
    * 原子改名就位 → 最后删源。任何一步中断都不会留下半截的目标文件；最坏是「源还在、目标也已就位」，
-   * 由 {@link cleanupInterrupted} 在下次归档/恢复时按大小判定并清掉多余的一份。
+   * 由 {@link cleanupInterrupted} 在下次归档/恢复时按**内容哈希**判定并清掉多余的一份。
    * @param src 源路径
    * @param dest 目标路径
    * @param renameImpl rename 实现（**仅供单测注入失败以验证跨分区回退**）
@@ -262,8 +262,13 @@ export class SessionArchiveLayout {
   private static cleanupInterrupted(src: string, dest: string): void {
     if (!existsSync(src) || !existsSync(dest)) return;
     try {
-      if (statSync(src).size === statSync(dest).size) rmSync(src, { force: true });
-      else rmSync(dest, { force: true });
+      // 只比大小会误删：同大小但内容不同（截断补零/并发写坏）时保留「源」才是安全的。
+      // 内容一致 ⇒ 迁移已完成，删源；不一致 ⇒ 目标是半截副本，删目标。
+      if (SessionArchiveLayout.hashOf(src) === SessionArchiveLayout.hashOf(dest)) {
+        rmSync(src, { force: true });
+      } else {
+        rmSync(dest, { force: true });
+      }
     } catch {
       /* 清理失败不阻断主流程：下一次归档/恢复会再试 */
     }

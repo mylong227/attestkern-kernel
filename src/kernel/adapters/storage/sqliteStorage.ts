@@ -119,9 +119,6 @@ export class SqliteStorage implements StoragePort {
         throw new OmniError(ErrorCode.UNKNOWN, 'SQLite 会话存档包含损坏事件', { cause: error });
       }
     }
-    if (bad > 0 && events.length === 0) {
-      log.warn('storage.sqlite.all_rows_corrupt', { sessionId, rows: bad });
-    }
     SessionEventValidator.assertSequence(events);
     return events;
   }
