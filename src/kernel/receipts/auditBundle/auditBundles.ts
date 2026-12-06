@@ -166,6 +166,14 @@ export class AuditBundles {
     signed: SignedAuditBundle | AuditBundle,
     options: VerifyAuditBundleOptions = {},
   ): AuditBundleVerdict {
+    if (typeof signed !== 'object' || signed === null) {
+      return {
+        ok: false,
+        problems: [{ code: 'MALFORMED_BUNDLE', detail: `审计包形状非法（不是对象）` }],
+        signatureChecked: false,
+        commitmentChecked: false,
+      };
+    }
     const bundle = 'bundle' in signed ? signed.bundle : signed;
     const problems: AuditBundleProblem[] = [];
     if (!AuditBundles.isBundleShape(bundle)) {
