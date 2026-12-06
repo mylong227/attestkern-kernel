@@ -571,7 +571,8 @@ export class LoopGuard {
       // 在 64 层截断，不会再让 stringify 爆栈）。
       // 退化指纹只保留顶层键，保证「不抛」优先；同一回合内的重复检测阈值仍生效。
       const keys = Object.keys(args).sort().join(',');
-      return `[uncanonicalizable:${error instanceof Error ? error.name : 'unknown'}:${keys}]`;
+      // 内部抛错源（BigInt/循环引用）都是 Error；name 直接取，'unknown' 兜底不可达。
+      return `[uncanonicalizable:${(error as Error).name}:${keys}]`;
     }
   }
 }

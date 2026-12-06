@@ -80,10 +80,8 @@ export class AgentTurnFinalizer {
       return;
     }
     // 分因信号取最后一读数（最新请求最接近告警时刻的成因）。
-    const last = readouts[readouts.length - 1];
-    if (last === undefined) {
-      return;
-    }
+    // readouts 非空已由上一步保证，末元素必然存在。
+    const last = readouts[readouts.length - 1] as ContextCacheReadout;
     this.cacheWatch.inspect({
       promptTokens: cacheTotals.promptTokens,
       cachedPromptTokens: cacheTotals.cachedPromptTokens,

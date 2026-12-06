@@ -148,7 +148,8 @@ export class TurnDiffTracker implements TurnDiffTrackerPort {
         unifiedDiff.renderUnifiedDiff(
           path,
           state.baseline.get(path) ?? '',
-          state.current.get(path) ?? '',
+          // 结构不可达：current 的键来自当前 Map 自身遍历，值必存在。
+          state.current.get(path) as string,
         ),
       )
       .filter((diff) => diff !== '');

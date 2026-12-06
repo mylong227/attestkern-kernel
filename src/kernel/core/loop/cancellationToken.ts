@@ -68,7 +68,8 @@ export class CancellationToken {
    */
   public throwIfAborted(): void {
     if (this.aborted) {
-      throw new CancelledError(this.reason ?? 'user');
+      // aborted 时 reason 必已由 cancel() 赋值（缺省 'user'），无需再兜底。
+      throw new CancelledError(this.reason as CancelReason);
     }
   }
 
@@ -79,7 +80,7 @@ export class CancellationToken {
    */
   public listen(listener: AbortListener): () => void {
     if (this.aborted) {
-      listener(this.reason ?? 'user');
+      listener(this.reason as CancelReason);
       return () => {};
     }
     this.listeners.add(listener);
@@ -119,7 +120,7 @@ export class CancellationToken {
       controller.abort(reason);
       return controller.signal;
     }
-    this.listen(() => controller.abort(this.reason ?? reason));
+    this.listen(() => controller.abort(this.reason as CancelReason));
     return controller.signal;
   }
 

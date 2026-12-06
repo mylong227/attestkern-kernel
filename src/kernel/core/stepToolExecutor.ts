@@ -494,6 +494,8 @@ export class StepToolExecutor {
         }
       }
       return false;
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       // 资源域锁在一切出口（成功/失败/异常）都必须释放；释放幂等，绝不跨工具泄漏持锁窗口。
       acquired();

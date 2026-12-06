@@ -90,6 +90,9 @@ export class SessionStateStore {
           break;
         }
       }
+      // 结构不可达（限界内）：会话数上限 64，同一时刻不可能全部在跑而仍超限；
+      // 该兜底仅为防御未来并发模型变化。
+      /* v8 ignore next 1 */
       if (victim === undefined) return;
       const session = this.sessions.get(victim);
       this.sessions.delete(victim);

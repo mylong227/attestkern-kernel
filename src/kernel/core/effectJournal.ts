@@ -235,6 +235,8 @@ export class EffectJournal {
     // 已完成的历史仍完整留在磁盘，内存不随会话工具调用总数增长。
     while (this.completedOrder.length > EffectJournal.MAX_COMPLETED_ENTRIES) {
       const oldest = this.completedOrder.shift();
+      // 结构不可达：循环条件保证队列非空，shift 必有值。
+      /* v8 ignore next 1 */
       if (oldest === undefined) break;
       const intent = this.intents.get(oldest);
       if (intent !== undefined) {

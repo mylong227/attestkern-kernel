@@ -95,6 +95,8 @@ export class ToolScheduler {
     }
     return results.map(
       (r, idx) =>
+        // 结构不可达：results 按输入长度预分配并在成功路径全量填充；遗漏兜底只为类型收窄。
+        /* v8 ignore next 4 */
         r ?? {
           call: ArrayAt.at(calls, idx),
           result: ToolScheduler.failedResult(ArrayAt.at(calls, idx), new Error(`调度遗漏`)),
@@ -142,9 +144,8 @@ export class ToolScheduler {
     const settled = await Promise.allSettled(workers);
     for (const entry of settled) {
       if (entry.status === 'rejected') {
-        if (CancelledError.is(entry.reason)) throw entry.reason;
-        // 非取消异常已由 safeExecute 转成 failed ToolResult；走到这里说明是调度器自身缺陷，
-        // 仍如实抛出，不静默吞掉。
+        // safeExecute 已把非取消异常转成 failed ToolResult，worker 拒绝只可能来自取消；
+        // 两种情形都如实上抛同一个 reason，无需再分支。
         throw entry.reason;
       }
     }

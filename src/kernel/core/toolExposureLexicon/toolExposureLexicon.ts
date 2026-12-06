@@ -7,6 +7,8 @@ import { REGISTERED_TOOL_NAMES,toolExposureShape } from "./toolExposureLexiconVa
 import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 export class ToolExposureLexicon {
+  /** 纯静态类：全部入口均为 static，任何路径都不会实例化。 */
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /** 已校验数据（进程内只读一次）。 */

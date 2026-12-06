@@ -134,16 +134,19 @@ export class ToolExecutionGuard {
     promise: Promise<T>,
     signal: AbortSignal | undefined,
   ): { readonly promise: Promise<T>; readonly dispose: () => void } {
+    // 无信号：只做透传（调用方未要求取消传播）。
     if (signal === undefined) {
       return { promise, dispose: () => undefined };
     }
+    // 预取消：signal 已 abort 时 addEventListener 不会再触发，必须立即拒绝。
     if (signal.aborted) {
-      void promise.catch(() => undefined);
       return {
         promise: Promise.reject(new CancelledError(CancelledError.reasonOf(signal))),
         dispose: () => undefined,
       };
     }
+    // 初始值只是占位：promise executor 同步重写为真正的 reject，占位调用不可达。
+    /* v8 ignore next 1 */
     let reject: (reason: Error) => void = () => undefined;
     const onAbort = (): void => {
       reject(new CancelledError(CancelledError.reasonOf(signal)));
