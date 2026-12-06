@@ -317,8 +317,11 @@ export class ToolGate implements ToolGatePort {
   private sandboxActionOf(call: ToolCall): SandboxAction {
     if (
       call.name === TOOL_NAMES.readFile ||
+      call.name === TOOL_NAMES.listDir ||
       call.name === TOOL_NAMES.grep ||
       call.name === TOOL_NAMES.glob ||
+      call.name === TOOL_NAMES.viewImage ||
+      call.name === TOOL_NAMES.viewMedia ||
       // 读图（P2-⑬）与抓网页（P2-⑬）都不写本地文件，按「读」归类。
       // 抽帧读媒体（动画 GIF / 视频）：只读该媒体文件、不落盘（帧走内存附件），故同属「读」。
       // 漏登记的实际后果：会掉进末尾的 `command` 分支，在限制命令执行的沙箱下被误拒，

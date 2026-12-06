@@ -37,7 +37,16 @@ export class ToolTargets {
           if (!targets.includes(normalized)) targets.push(normalized);
         }
       }
-      if (targets.length > 0) return targets;
+      if (targets.length > 0) {
+        // 单文件补丁的 `path` 会**覆盖**补丁头（ApplyPatchTool.resolveTargets 同规则）：
+        // 审批/沙箱必须看到真正被写的那个目标，否则「批准 README、实际写 .git/hooks」。
+        const explicit = call.arguments['path'];
+        if (call.name === TOOL_NAMES.applyPatch && typeof explicit === 'string' &&
+            explicit !== '' && targets.length === 1) {
+          return [explicit];
+        }
+        return targets;
+      }
     }
     if (typeof direct === 'string' && direct !== '') {
       return [direct];
