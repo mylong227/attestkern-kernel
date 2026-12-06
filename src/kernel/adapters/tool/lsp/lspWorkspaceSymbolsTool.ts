@@ -133,8 +133,8 @@ export class LspWorkspaceSymbolsTool {
    * 采用**路径段序列匹配**，而不是朴素 `startsWith`：模型给的是 `src` / `src/a.ts`
    * 这类写法，服务器给的是绝对路径；字符串前缀匹配要么漏（`src` 对不上 `/repo/src/a.ts`
    * 这条**目录内**的文件），要么误（`src` 会匹配到 `srcfoo/a.ts`）。按段匹配一次性解决：
-   * 过滤串的各段须在文件路径里**连续出现**，且文件过滤串必须落在路径末尾（`a.ts` 不该
-   * 匹配 `deep/a.ts`，`a.ts` 也不该匹配 `a.ts.bak`）。
+   * 过滤串的各段须在文件路径里**连续出现**（不要求落在路径末尾：`a.ts` 会命中
+   * `deep/a.ts`，但不会命中 `a.ts.bak`）。
    *
    * 绝对路径同样落在这条规则里：`/repo/src` 的段是 `['repo','src']`，是
    * `/repo/src/a.ts` 的段序列前缀 ⇒ 命中。

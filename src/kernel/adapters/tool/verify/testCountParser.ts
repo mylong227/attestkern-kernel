@@ -61,6 +61,9 @@ export class TestCountParser {
   private static readonly PYTEST = {
     passed: /(\d+)\s+passed/i,
     failed: /(\d+)\s+(failed|error)/i,
+    skipped: /(\d+)\s+skipped/i,
+    xfailed: /(\d+)\s+xfailed/i,
+    xpassed: /(\d+)\s+xpassed/i,
   } as const;
 
   /**
@@ -187,7 +190,11 @@ export class TestCountParser {
     if (runner === 'pytest') {
       const passed = TestCountParser.numberOf(TestCountParser.PYTEST.passed, output);
       const failed = TestCountParser.numberOf(TestCountParser.PYTEST.failed, output);
-      return { total: passed + failed, passed, failed };
+      // total 是「收集到多少用例」：skipped/xfailed/xpassed 也是用例，不能只算 passed+failed。
+      const other = TestCountParser.numberOf(TestCountParser.PYTEST.skipped, output)
+        + TestCountParser.numberOf(TestCountParser.PYTEST.xfailed, output)
+        + TestCountParser.numberOf(TestCountParser.PYTEST.xpassed, output);
+      return { total: passed + failed + other, passed, failed };
     }
     // go-test 与 unknown：不臆造计数（go 的 `ok pkg` 只说包通过，不说用例数）。
     return { total: 0, passed: 0, failed: 0 };

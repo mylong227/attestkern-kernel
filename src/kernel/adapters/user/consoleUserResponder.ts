@@ -75,7 +75,8 @@ export class ConsoleUserResponder implements UserResponder {
         if (t.length === 0) {
           continue;
         }
-        const idx = Number.parseInt(t, 10);
+        // 只接受**纯数字** token：`1abc` 不得被 parseInt 静默解析成选项 1。
+        const idx = /^\d+$/u.test(t) ? Number.parseInt(t, 10) : Number.NaN;
         if (Number.isInteger(idx) && idx >= 1 && idx <= q.options.length) {
           const opt = q.options[idx - 1];
           if (opt !== undefined) {
