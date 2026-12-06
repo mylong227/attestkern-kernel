@@ -78,7 +78,8 @@ export class ShellTestCommandRunner implements TestCommandRunner {
     }
     const decision = await this.sandbox.check({ kind: 'command', target: command });
     if (!decision.allowed) {
-      throw new OmniError(ErrorCode.UNKNOWN, decision.reason ?? '沙箱拒绝验证命令');
+      // `SandboxDecision` 是判别联合：`allowed:false` 必然携带 `reason`，无需兜底文案。
+      throw new OmniError(ErrorCode.UNKNOWN, decision.reason);
     }
     return this.sandbox.wrapCommand(command, cwd);
   }
