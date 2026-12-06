@@ -71,7 +71,7 @@ export class BuiltinDefaults {
     for (let depth = 0; depth < MAX_UPWARD_LEVELS; depth += 1) {
       const defaults = join(dir, 'defaults');
       if (existsSync(join(dir, 'package.json')) && existsSync(defaults)) {
-        return defaults;
+        return dir;
       }
       const parent = dirname(dir);
       if (parent === dir) {
@@ -134,5 +134,5 @@ export class BuiltinDefaults {
  * 数据目录＝由本模块位置向上定位的**包根**下的 `defaults/`（见类注释的路径口径）。
  */
 export const builtinDefaults = new BuiltinDefaults(
-  BuiltinDefaults.locatePackageRoot(dirname(fileURLToPath(import.meta.url))),
+  join(BuiltinDefaults.locatePackageRoot(dirname(fileURLToPath(import.meta.url))), 'defaults'),
 );

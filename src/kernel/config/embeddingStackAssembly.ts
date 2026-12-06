@@ -1,5 +1,5 @@
 import { mkdirSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { BuiltinDefaults } from '../util/builtinDefaults.ts';
@@ -122,7 +122,7 @@ export class EmbeddingStackAssembly {
   private static defaultThirdPartyDir(name: string, warnEvent: string): string | undefined {
     try {
       const moduleDir = dirname(fileURLToPath(import.meta.url));
-      const packageRoot = resolve(BuiltinDefaults.locatePackageRoot(moduleDir), '..');
+      const packageRoot = BuiltinDefaults.locatePackageRoot(moduleDir);
       const cacheDir = join(packageRoot, 'third-party', name);
       mkdirSync(cacheDir, { recursive: true });
       return cacheDir;
