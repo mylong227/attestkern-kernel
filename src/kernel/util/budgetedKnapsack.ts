@@ -60,6 +60,8 @@ export class BudgetedKnapsack {
     for (let i = 1; i <= n; i += 1) {
       const { item } = eligible[i - 1]!;
       for (let b = 0; b <= capacity; b += 1) {
+        // Float64Array 下标由循环界保证在界内，?? 0 右臂不可达。
+        /* v8 ignore next 1 */
         const skip = dp[(i - 1) * width + b] ?? 0;
         const take =
           b >= item.weight
@@ -69,8 +71,12 @@ export class BudgetedKnapsack {
       }
     }
     let bestWeight = 0;
+    // 末尾行下标由 n*width 构造保证在界内。
+    /* v8 ignore next 1 */
     let bestValue = dp[n * width] ?? 0;
     for (let b = 1; b <= capacity; b += 1) {
+      // b <= capacity ⇒ 下标恒在界内。
+      /* v8 ignore next 1 */
       const value = dp[n * width + b] ?? 0;
       if (value > bestValue) {
         bestValue = value;
@@ -81,7 +87,10 @@ export class BudgetedKnapsack {
     let b = bestWeight;
     for (let i = n; i >= 1; i -= 1) {
       const item = eligible[i - 1]!.item;
+      // 回溯下标由 width/权重推进保证在界内。
+      /* v8 ignore next 1 */
       const skip = dp[(i - 1) * width + b] ?? 0;
+      /* v8 ignore next 1 */
       const current = dp[i * width + b] ?? 0;
       if (b >= item.weight && Math.abs(current - skip) > 0) {
         indices.push(eligible[i - 1]!.index);
