@@ -4,6 +4,7 @@ PolicyRuleRef,
 PolicySnapshot,
 } from '../../contracts/ports/runtime/policySnapshot.ts';
 import { Jcs } from '../receipts/jcs.ts';
+import { CanonicalOrder } from '../util/canonicalOrder.ts';
 import type { BuildPolicySnapshotInput } from "./policySnapshotBuilder/buildPolicySnapshotInput.ts";
 export type { BuildPolicySnapshotInput } from "./policySnapshotBuilder/buildPolicySnapshotInput.ts";
 
@@ -15,6 +16,8 @@ export type { BuildPolicySnapshotInput } from "./policySnapshotBuilder/buildPoli
  * （AAT 的 `rule_version` 因此不会在未改内容时漂移）。
  */
 export class PolicySnapshotBuilder {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**
@@ -42,7 +45,7 @@ export class PolicySnapshotBuilder {
       PolicySnapshotBuilder.rule('memory_trust', input.memoryTrustedOnly ? 'trusted-only' : 'all'),
       PolicySnapshotBuilder.rule('plan_mode', input.planMode ? 'on' : 'off'),
       PolicySnapshotBuilder.rule('tool_exposure', { mode: input.exposureMode, tools }),
-    ].sort((left, right) => (left.ruleId < right.ruleId ? -1 : left.ruleId > right.ruleId ? 1 : 0));
+    ].sort((left, right) => CanonicalOrder.compare(left.ruleId, right.ruleId));
     return {
       schemaVersion: 1,
       rules,

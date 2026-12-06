@@ -129,6 +129,9 @@ export class SupervisorKernel implements SupervisorPort {
 
   /**
    * 生成健康快照：按各工具滑动窗口算健康分与成败计数，附当前模式与 ISO 时间戳。
+   *
+   * 窗口非空是**构造不变量**：`stats` 的条目只在 `report()` 里「先 push 一条样本、再 set」
+   * 才会出现，而 `windowSize` 在构造时被夹到 ≥1；故此处 `total` 恒 ≥1，无需空窗口兜底。
    * @returns 健康快照（当前模式 + 各工具健康条目 + ISO 生成时间）。
    */
   public snapshot(): HealthSnapshot {
@@ -142,7 +145,7 @@ export class SupervisorKernel implements SupervisorPort {
       const failures = total - successes;
       entries.push({
         tool,
-        health: total === 0 ? 1 : successes / total,
+        health: successes / total,
         failures,
         successes,
         lastError: stat.lastError,
@@ -203,7 +206,6 @@ export class SupervisorKernel implements SupervisorPort {
     // 仅当全部工具失败率未越 safe 线、且无连续失败堆积时才允许回升一级（fail-closed 偏严）。
     for (const stat of this.stats.values()) {
       const total = stat.window.length;
-      if (total === 0) continue;
       let successes = 0;
       for (const ok of stat.window) {
         if (ok) successes += 1;
@@ -249,7 +251,6 @@ export class SupervisorKernel implements SupervisorPort {
     let next: SafeMode = 'nominal';
     for (const [tool, stat] of this.stats) {
       const total = stat.window.length;
-      if (total === 0) continue;
       let successes = 0;
       for (const ok of stat.window) {
         if (ok) successes += 1;
@@ -289,12 +290,14 @@ export class SupervisorKernel implements SupervisorPort {
   /**
    * 执行模式转移：更新当前模式、打 warn 日志、（有 sink 时）把前后模式与健康向量写入
    * 审计哈希链，并逐个通知订阅者。
-   * @param to 目标模式（与当前相同则直接返回，不产生事件）。
+   *
+   * 前置守卫在调用方：`evaluate()` 与 `attemptRecovery()` 都只在目标模式**确实不同**时才调用本
+   * 方法（`from === to` 的入口不存在），故这里不再重复判等。
+   * @param to 目标模式（必与当前模式不同）。
    * @returns 无返回值。
    */
   private transition(to: SafeMode): void {
     const from = this.currentMode;
-    if (from === to) return;
     this.currentMode = to;
     const snap = this.snapshot();
     log.warn('supervisor.transition', { from, to, tools: snap.entries.length });

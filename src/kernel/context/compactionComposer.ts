@@ -59,7 +59,8 @@ export class CompactionComposer {
     let dropped = 0;
     let shaped = 0;
     // 第一层：整轮丢弃（最旧一端，与摘要/pinned 无关）。
-    while (final.length > prefix.length + 1 && estimator.estimateMessages(final) > budget) {
+    // 出口只有两个：落回预算，或 tail 已无可再丢（`dropOldestTurn` 返回 0——只剩 0/1 条）。
+    while (estimator.estimateMessages(final) > budget) {
       const step = CompactionComposer.dropOldestTurn(final.slice(prefix.length));
       if (step.dropped === 0) break;
       final = [...prefix, ...step.body];
@@ -71,18 +72,12 @@ export class CompactionComposer {
       const step = CompactionComposer.shapeTail(
         final.slice(prefix.length),
         budget,
-        estimator,
         estimator.estimateMessages(prefix),
       );
       shaped = step.shaped;
       final = [...prefix, ...step.body];
-      // 整形缩小了消息体：再给丢弃循环一次机会（剩余超预算时还能整轮丢）。
-      while (final.length > prefix.length + 1 && estimator.estimateMessages(final) > budget) {
-        const step = CompactionComposer.dropOldestTurn(final.slice(prefix.length));
-        if (step.dropped === 0) break;
-        final = [...prefix, ...step.body];
-        dropped += step.dropped;
-      }
+      // 注：整形不改条数，而首层丢弃循环退出时 tail 必为 0/1 条 ⇒ 此处无需（也无法）
+      // 再丢一轮；整形后仍超预算只可能是 prefix 自身超限，交给下面的 over_budget 留痕。
     }
     if (estimator.estimateMessages(final) > budget) {
       // pinned + 摘要 + 最新一条在整形后仍超预算：不再牺牲常驻指令与最新事实，如实留痕。
@@ -97,14 +92,18 @@ export class CompactionComposer {
   }
 
   /**
-   * tail 侧整形（M95）：对每条超「单条上限」（预算 × {@link TAIL_MESSAGE_TOKEN_RATIO}）的
-   * 消息做头尾切分（保留头 60% + 尾 30% 的上限份额），中段替换为留痕占位符。
+   * tail 侧整形（M95）：对 tail 中唯一可能超「单条上限」（预算 ×
+   * {@link TAIL_MESSAGE_TOKEN_RATIO}）的消息做头尾切分（保留头 60% + 尾 30% 的上限份额），
+   * 中段替换为留痕占位符。
+   *
+   * 调用前置条件（由 `compose` 的首层丢弃循环保证）：body 至多 1 条，且该条已超限；
+   * 因此这里不存在「未超限也要跳过」的分支，超限消息按内容长度直接切分（内容本身不超过
+   * `maxChars` 时 `split` 返回 undefined，原样保留）。
    *
    * 确定性：切分只依赖消息内容与上限——同一条消息跨步形状稳定（不回滚字节），
    * L2 压缩确定性判据（同会话两次运行投影逐字节一致）不受影响。
-   * @param body tail 消息体（按时间顺序）。
+   * @param body tail 消息体（按时间顺序，0..1 条）。
    * @param budget 消息预算（token）。
-   * @param estimator token 估算器。
    * @param prefixEstimate prefix（pinned + 摘要）的 token 估算——上限须扣除它，否则
    *   prefix 大时整形后仍超预算（整形白做）。
    * @returns 整形后的消息体与本轮整形条数。
@@ -112,7 +111,6 @@ export class CompactionComposer {
   private static shapeTail(
     body: readonly ModelMessage[],
     budget: number,
-    estimator: TokenEstimator,
     prefixEstimate: number,
   ): { readonly body: readonly ModelMessage[]; readonly shaped: number } {
     // 上限 = min(预算 × 比例, 预算 − prefix 占用)。
@@ -133,9 +131,6 @@ export class CompactionComposer {
     }
     let shaped = 0;
     const out = body.map((message) => {
-      if (estimator.estimateMessage(message) <= ceiling) {
-        return message;
-      }
       const split = HeadTailTrimmer.split(message.content, {
         maxChars: ceiling,
         headRatio: 0.6,
@@ -175,7 +170,7 @@ export class CompactionComposer {
     const prefix = sanitized.slice(0, prefixCount);
     let body: readonly ModelMessage[] = sanitized.slice(prefixCount);
     let dropped = 0;
-    while (body.length > 1 && estimator.estimateMessages([...prefix, ...body]) > budget) {
+    while (estimator.estimateMessages([...prefix, ...body]) > budget) {
       const step = CompactionComposer.dropOldestTurn(body);
       if (step.dropped === 0) break;
       body = step.body;

@@ -99,7 +99,7 @@ export class PromotionHistoryService {
     return {
       seq: entry.seq,
       ts: entry.ts,
-      action: entry.action ?? 'promote',
+      action: entry.action,
       ...(entry.promoted !== undefined
         ? { name: entry.promoted.name, source: entry.promoted.source }
         : {}),

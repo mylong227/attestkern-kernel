@@ -20,6 +20,8 @@ import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
  * 工作台/MCP」无关；拆开后 `OmniKernel.create` 只做顺序编排，不必携带 250 行回执细节。
  */
 export class ReceiptAssembler {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**
@@ -73,9 +75,11 @@ export class ReceiptAssembler {
         ? { count: 0, hasSigned: false }
         : ReceiptStore.inspect(paths.receiptsPath);
     const hasSignedHistory = history.hasSigned;
-    if (!sign && hasSignedHistory) {
+    // 未持久化时 `history` 恒为 `{count:0,hasSigned:false}` ⇒ 此处 paths 必已定义，
+    // 直接读路径（不再保留「(内存)」占位分支——那是结构上不可达的兜底）。
+    if (!sign && paths !== undefined && hasSignedHistory) {
       throw new OmniError(ErrorCode.UNKNOWN, 
-        `回执存档含签名回执（${String(paths?.receiptsPath ?? `(内存)`)}），但本次 receipts.sign=false：` +
+        `回执存档含签名回执（${paths.receiptsPath}），但本次 receipts.sign=false：` +
           `拒绝在已签名链上追加未签名回执（审计语义会静默降级）。`,
       );
     }

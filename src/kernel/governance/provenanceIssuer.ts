@@ -59,8 +59,7 @@ const ENTRY_SHAPE = Shape.objectOf({
 const EVIDENCE_SHAPE = Shape.objectOf({ entry: ENTRY_SHAPE, hash: Shape.isString });
 
 /** 单条资产系谱形状。 */
-const ASSET_SHAPE = Shape.objectOf({
-  name: Shape.isString,
+const ASSET_SHAPE = Shape.objectOf({  name: Shape.isString,
   origin: Shape.literal('ledger-promotion', 'unproven'),
   source: Shape.optional(Shape.isString),
   failureSignature: Shape.optional(Shape.isString),
@@ -376,7 +375,9 @@ export class ProvenanceIssuer {
     asset: ProvenanceBuildRequest['assets'][number],
     entries: readonly PromotionLedgerEntry[],
   ): ProvenanceAsset {
-    const hit = [...entries].reverse().find((entry) => entry.promoted?.name === asset.name);
+    const hit = [...entries]
+      .reverse()
+      .find((entry): entry is PromotionLedgerEntry & { readonly promoted: NonNullable<PromotionLedgerEntry['promoted']> } => entry.promoted?.name === asset.name);
     const base = {
       name: asset.name,
       ...(asset.failureSignature !== undefined ? { failureSignature: asset.failureSignature } : {}),
@@ -394,7 +395,7 @@ export class ProvenanceIssuer {
       .filter((entry) => entry.action === 'snapshot' && entry.seq < hit.seq)
       .pop();
     const verdicts = [
-      `seq=${String(hit.seq)} promote ${String(asset.name)} ← ${String(hit.promoted?.source ?? '?')}（hash ${String(hit.hash.slice(0, 12))}…，prev ${String(hit.prev.slice(0, 12))}…，ts ${String(hit.ts)}）`,
+      `seq=${String(hit.seq)} promote ${String(asset.name)} ← ${String(hit.promoted.source)}（hash ${String(hit.hash.slice(0, 12))}…，prev ${String(hit.prev.slice(0, 12))}…，ts ${String(hit.ts)}）`,
       snapshot === undefined
         ? `无前置快照锚点（该晋升之前没有落过快照）`
         : `前置快照 seq=${String(snapshot.seq)}（${String(snapshot.skills?.length ?? 0)} 技能，ts ${String(snapshot.ts)}）`,
@@ -402,7 +403,7 @@ export class ProvenanceIssuer {
     return {
       ...base,
       origin: 'ledger-promotion',
-      source: hit.promoted?.source,
+      source: hit.promoted.source,
       verdicts,
       evidence: { entry: hit, hash: hit.hash },
     };
