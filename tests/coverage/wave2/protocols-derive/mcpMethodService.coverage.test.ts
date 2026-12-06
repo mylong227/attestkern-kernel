@@ -1,0 +1,462 @@
+/**
+ * 覆盖率补测（wave2 / protocols-derive）：`McpMethodService` 方法表（经 `McpServer` 分发）。
+ *
+ * 传输是内存替身：断言「方法 → 响应」的协议可见结果（能力声明 / 错误码 / 结果形状）。
+ */
+import assert from 'node:assert/strict';
+import { describe, test } from 'vitest';
+
+import type { RpcMessage } from '../../../../src/kernel/protocolsSupport.ts';
+import type { Transport } from '../../../../src/contracts/ports/server/transport.ts';
+import type { ToolPort } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { McpTaskPort } from '../../../../src/contracts/ports/mcp/mcpTaskPort.ts';
+import type { McpTaskRecord } from '../../../../src/contracts/ports/mcp/mcpTaskPort.ts';
+import type { ResourcePort } from '../../../../src/contracts/ports/mcp/mcpServerOptions.ts';
+import type { PromptPort } from '../../../../src/contracts/ports/mcp/mcpServerOptions.ts';
+import type { McpInputRequiredPort } from '../../../../src/contracts/ports/mcp/mcpInputRequiredPort.ts';
+import type { McpInputRequiredDecision } from '../../../../src/contracts/ports/mcp/mcpInputRequiredPort.ts';
+import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
+import type { ToolGatePort } from '../../../../src/contracts/ports/runtime/toolGatePort.ts';
+import { McpServer } from '../../../../src/protocols/mcp/mcpServer.ts';
+import { McpProtocol } from '../../../../src/protocols/mcp/mcpProtocol.ts';
+
+/** 内存传输替身。 */
+class CaptureTransport implements Transport {
+  public readonly sent: RpcMessage[] = [];
+
+  public send(message: RpcMessage): void {
+    this.sent.push(message);
+  }
+
+  public onMessage(): void {}
+
+  public last(): RpcMessage | undefined {
+    return this.sent.at(-1);
+  }
+}
+
+const context = { sessionId: 'mcp-methods', workspaceRoot: '.' };
+
+const modernMeta = (): Record<string, unknown> => ({
+  [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2,
+  [McpProtocol.META_CLIENT_CAPABILITIES]: {},
+});
+
+/** 覆盖 init 前绑定 server 的夹具（构造顺序：server 需要 transport）。 */
+class ServerFixture {
+  public readonly transport = new CaptureTransport();
+  public readonly server: McpServer;
+
+  public constructor(options: Partial<ConstructorParameters<typeof McpServer>[0]> = {}) {
+    const tools: ToolPort = options.tools ?? {
+      name: 'methods-tools',
+      list: () => [
+        { name: 'z-last', description: 'z', parameters: { type: 'object', properties: {} } },
+        { name: 'a-first', description: 'a', parameters: { type: 'object', properties: {} } },
+      ],
+      execute: async (call) => ({ callId: call.id, ok: true, output: `out:${call.name}` }),
+    };
+    this.server = new McpServer({
+      ...options,
+      transport: this.transport,
+      tools,
+      context,
+    });
+  }
+
+  public async call(
+    method: string,
+    params: Record<string, unknown> = {},
+    modern = false,
+  ): Promise<Record<string, unknown>> {
+    await this.server.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method,
+      params: modern ? { ...params, _meta: modernMeta() } : params,
+    } as RpcMessage);
+    return (this.transport.last() ?? {}) as Record<string, unknown>;
+  }
+
+  public errorCodeOf(reply: Record<string, unknown>): number | undefined {
+    return (reply['error'] as { code?: number } | undefined)?.code;
+  }
+}
+
+describe('McpMethodService：握手与工具', () => {
+  test('initialize / discover：能力按注入后端声明，skills/tasks 扩展位出现', async () => {
+    const skills = { list: () => [], get: () => undefined } as unknown as SkillRegistryPort;
+    const tasks = {
+      accepts: () => false,
+      create: async () => taskRecord,
+      get: async () => undefined,
+      update: async () => undefined,
+      cancel: async () => undefined,
+    };
+    const fixture = new ServerFixture({
+      resources: { name: 'r', list: async () => [], read: async (uri) => ({ uri, text: '' }) },
+      prompts: { name: 'p', list: async () => [], get: async () => '' },
+      skills,
+      tasks,
+      extensions: { 'x/ext': { version: '2' } },
+    });
+    const initialized = await fixture.call(McpProtocol.METHOD_INITIALIZE);
+    const result = initialized['result'] as {
+      capabilities: { resources?: unknown; prompts?: unknown; extensions: Record<string, unknown> };
+    };
+    assert.ok(result.capabilities.resources !== undefined);
+    assert.ok(result.capabilities.prompts !== undefined);
+    assert.deepEqual(result.capabilities.extensions['x/ext'], { version: '2' });
+    assert.deepEqual(result.capabilities.extensions[McpProtocol.EXTENSION_SKILLS], { version: '1' });
+    assert.deepEqual(result.capabilities.extensions[McpProtocol.EXTENSION_TASKS], { version: '1' });
+    const discovered = await fixture.call(McpProtocol.METHOD_SERVER_DISCOVER);
+    const discoverResult = discovered['result'] as { supportedVersions: string[]; ttlMs: number };
+    assert.deepEqual(discoverResult.supportedVersions, [...McpProtocol.SUPPORTED_VERSIONS]);
+    assert.equal(typeof discoverResult.ttlMs, 'number');
+    const bare = new ServerFixture();
+    const bareInit = await bare.call(McpProtocol.METHOD_INITIALIZE);
+    const bareCapabilities = (bareInit['result'] as { capabilities: Record<string, unknown> }).capabilities;
+    assert.equal(bareCapabilities['resources'], undefined);
+    assert.equal(bareCapabilities['prompts'], undefined);
+    assert.deepEqual(bareCapabilities['extensions'], {});
+    const unknown = await fixture.call('no/such');
+    assert.equal(fixture.errorCodeOf(unknown), McpProtocol.ERROR_METHOD_NOT_FOUND);
+  });
+
+  test('ping：legacy 应答，现代请求 -32601', async () => {
+    const fixture = new ServerFixture();
+    const legacyReply = await fixture.call(McpProtocol.METHOD_PING);
+    assert.equal((legacyReply['result'] as { resultType: string }).resultType, 'complete');
+    const modern = await fixture.call(McpProtocol.METHOD_PING, {}, true);
+    assert.equal(fixture.errorCodeOf(modern), McpProtocol.ERROR_METHOD_NOT_FOUND);
+  });
+
+  test('tools/list：名字升序；tools/call：缺 name / CTA / 门禁拒绝 / 正常执行', async () => {
+    const fixture = new ServerFixture();
+    const listed = await fixture.call(McpProtocol.METHOD_TOOLS_LIST);
+    const names = (listed['result'] as { tools: { name: string }[] }).tools.map((tool) => tool.name);
+    assert.deepEqual(names, ['a-first', 'z-last']);
+    const missing = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { arguments: {} });
+    assert.equal(fixture.errorCodeOf(missing), McpProtocol.ERROR_INVALID_PARAMS);
+    const allowed = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: { x: 1 } });
+    assert.equal((allowed['result'] as { content: { text: string }[] }).content[0]?.text, 'out:a-first');
+
+    const ctaSeen: unknown[] = [];
+    const ctaDeny = new ServerFixture({
+      cta: {
+        verify: (input) => {
+          ctaSeen.push(input.attestation);
+          return { ok: false, code: 'MISSING' };
+        },
+      },
+    });
+    const denied = await ctaDeny.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} });
+    assert.equal(ctaDeny.errorCodeOf(denied), McpProtocol.ERROR_INVALID_PARAMS);
+    assert.deepEqual(ctaSeen, [undefined]);
+    const ctaAllow = new ServerFixture({ cta: { verify: () => ({ ok: true }) } });
+    const allowedByCta = await ctaAllow.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} });
+    assert.equal((allowedByCta['result'] as { isError: boolean }).isError, false);
+
+    const gate: ToolGatePort = {
+      gate: async () => ({ callId: 'x', ok: false, output: 'denied-output', error: 'denied-reason' }),
+    };
+    const gated = new ServerFixture({ gate });
+    const gateDenied = await gated.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} });
+    const gateResult = gateDenied['result'] as { isError: boolean; content: { text: string }[] };
+    assert.equal(gateResult.isError, true);
+    assert.equal(gateResult.content[0]?.text, 'denied-reason');
+    const gateAllow: ToolGatePort = { gate: async () => undefined };
+    const gatePassed = new ServerFixture({ gate: gateAllow });
+    const executed = await gatePassed.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} });
+    assert.equal((executed['result'] as { isError: boolean }).isError, false);
+    const outputError = new ServerFixture({
+      tools: {
+        name: 'error-tools',
+        list: () => [],
+        execute: async (call) => ({ callId: call.id, ok: false, error: '执行失败' }),
+      },
+    });
+    const failed = await outputError.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} });
+    const failedResult = failed['result'] as { isError: boolean; content: { text: string }[] };
+    assert.equal(failedResult.isError, true);
+    assert.equal(failedResult.content[0]?.text, '执行失败');
+  });
+
+  test('resources/*：list / templates / read 形状与错误码', async () => {
+    const resources: ResourcePort = {
+      name: 'res',
+      list: async () => [{ uri: 'file:///a', name: 'a' }],
+      read: async (uri) => ({ uri, text: 'body' }),
+      templates: async () => [{ uriTemplate: 'file:///{name}', name: 't' }],
+    };
+    const fixture = new ServerFixture({ resources });
+    const listed = await fixture.call(McpProtocol.METHOD_RESOURCES_LIST);
+    assert.equal((listed['result'] as { resources: unknown[]; nextCursor: null }).resources.length, 1);
+    assert.equal((listed['result'] as { nextCursor: null }).nextCursor, null);
+    const templates = await fixture.call(McpProtocol.METHOD_RESOURCES_TEMPLATES_LIST);
+    assert.equal((templates['result'] as { resourceTemplates: unknown[] }).resourceTemplates.length, 1);
+    const read = await fixture.call(McpProtocol.METHOD_RESOURCES_READ, { uri: 'file:///a' });
+    assert.deepEqual((read['result'] as { contents: unknown[] }).contents, [{ uri: 'file:///a', text: 'body' }]);
+    const missingUri = await fixture.call(McpProtocol.METHOD_RESOURCES_READ, {});
+    assert.equal(fixture.errorCodeOf(missingUri), McpProtocol.ERROR_INVALID_PARAMS);
+    const noBackend = new ServerFixture();
+    const noList = await noBackend.call(McpProtocol.METHOD_RESOURCES_LIST);
+    assert.deepEqual((noList['result'] as { resources: unknown[] }).resources, []);
+    const noTemplates = await noBackend.call(McpProtocol.METHOD_RESOURCES_TEMPLATES_LIST);
+    assert.deepEqual((noTemplates['result'] as { resourceTemplates: unknown[] }).resourceTemplates, []);
+    const noRead = await noBackend.call(McpProtocol.METHOD_RESOURCES_READ, { uri: 'file:///a' });
+    assert.equal(noBackend.errorCodeOf(noRead), McpProtocol.ERROR_INVALID_PARAMS);
+    const withoutTemplates = new ServerFixture({
+      resources: { name: 'res', list: async () => [], read: async (uri) => ({ uri, text: '', mimeType: 'text/plain' }) },
+    });
+    const mime = await withoutTemplates.call(McpProtocol.METHOD_RESOURCES_READ, { uri: 'file:///b' });
+    assert.equal(
+      ((mime['result'] as { contents: { mimeType?: string }[] }).contents[0]?.mimeType),
+      'text/plain',
+    );
+  });
+
+  test('prompts/*：list / get 形状与错误码', async () => {
+    const prompts: PromptPort = {
+      name: 'prompts',
+      list: async () => [{ name: 'p', description: 'd' }],
+      get: async (name, args) => `${name}:${String(args['q'])}`,
+    };
+    const fixture = new ServerFixture({ prompts });
+    const listed = await fixture.call(McpProtocol.METHOD_PROMPTS_LIST);
+    assert.equal((listed['result'] as { prompts: unknown[] }).prompts.length, 1);
+    const got = await fixture.call(McpProtocol.METHOD_PROMPTS_GET, { name: 'p', arguments: { q: 1 } });
+    assert.deepEqual((got['result'] as { messages: unknown[] }).messages, [
+      { role: 'user', content: { type: 'text', text: 'p:1' } },
+    ]);
+    const missingName = await fixture.call(McpProtocol.METHOD_PROMPTS_GET, {});
+    assert.equal(fixture.errorCodeOf(missingName), McpProtocol.ERROR_INVALID_PARAMS);
+    const noBackend = new ServerFixture();
+    assert.deepEqual(((await noBackend.call(McpProtocol.METHOD_PROMPTS_LIST))['result'] as { prompts: unknown[] }).prompts, []);
+    assert.equal(noBackend.errorCodeOf(await noBackend.call(McpProtocol.METHOD_PROMPTS_GET, { name: 'p' })), McpProtocol.ERROR_INVALID_PARAMS);
+  });
+
+  test('skills/*：list / get 与未注入时的 -32601 / 未知技能', async () => {
+    const skills: SkillRegistryPort = {
+      list: () => [{ name: 's1', description: 'd1', instructions: 'do', tags: ['t'] }],
+      get: (name: string) => (name === 's1' ? { name: 's1', description: 'd1', instructions: 'do' } : undefined),
+    } as unknown as SkillRegistryPort;
+    const fixture = new ServerFixture({ skills });
+    const listed = await fixture.call(McpProtocol.METHOD_SKILLS_LIST);
+    assert.equal((listed['result'] as { skills: { name: string }[] }).skills[0]?.name, 's1');
+    const got = await fixture.call(McpProtocol.METHOD_SKILLS_GET, { name: 's1' });
+    assert.equal((got['result'] as { instructions: string }).instructions, 'do');
+    assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_SKILLS_GET, {})), McpProtocol.ERROR_INVALID_PARAMS);
+    assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_SKILLS_GET, { name: 'nope' })), McpProtocol.ERROR_INVALID_PARAMS);
+    const bare = new ServerFixture();
+    assert.equal(bare.errorCodeOf(await bare.call(McpProtocol.METHOD_SKILLS_LIST)), McpProtocol.ERROR_METHOD_NOT_FOUND);
+  });
+});
+
+const taskRecord: McpTaskRecord = {
+  taskId: 'task-1',
+  status: 'working',
+  statusMessage: 'running',
+  ttlMs: 1_000,
+  pollIntervalMs: 50,
+  result: { partial: true },
+  error: { code: -1, message: 'warn' },
+  inputRequests: { 'q1': { method: 'elicitation/create', params: {} } },
+};
+
+describe('McpMethodService：异步任务与 MRTR', () => {
+  test('tasks/*：create / get / update / cancel 与参数校验', async () => {
+    const seen: string[] = [];
+    const tasks: McpTaskPort = {
+      accepts: (name) => name === 'async-tool',
+      create: async (request) => {
+        seen.push(`create:${request.toolName}`);
+        return taskRecord;
+      },
+      get: async (id) => (id === 'task-1' ? taskRecord : undefined),
+      update: async (id) => (id === 'task-1' ? taskRecord : undefined),
+      cancel: async (id) => (id === 'task-1' ? taskRecord : undefined),
+    };
+    const fixture = new ServerFixture({ tasks });
+    const created = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'async-tool', arguments: {} });
+    const createdResult = created['result'] as { resultType: string; taskId: string; statusMessage: string };
+    assert.equal(createdResult.resultType, 'task');
+    assert.equal(createdResult.taskId, 'task-1');
+    assert.equal(createdResult.statusMessage, 'running');
+    assert.deepEqual(seen, ['create:async-tool']);
+    const got = await fixture.call(McpProtocol.METHOD_TASKS_GET, { taskId: 'task-1' });
+    assert.equal((got['result'] as { taskId: string }).taskId, 'task-1');
+    assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_TASKS_GET, {})), McpProtocol.ERROR_INVALID_PARAMS);
+    assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_TASKS_GET, { taskId: 'missing' })), McpProtocol.ERROR_INVALID_PARAMS);
+    const updated = await fixture.call(McpProtocol.METHOD_TASKS_UPDATE, { taskId: 'task-1', inputResponses: {} });
+    assert.equal((updated['result'] as { taskId: string }).taskId, 'task-1');
+    assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_TASKS_UPDATE, { taskId: 'missing' })), McpProtocol.ERROR_INVALID_PARAMS);
+    const cancelled = await fixture.call(McpProtocol.METHOD_TASKS_CANCEL, { taskId: 'task-1' });
+    assert.equal((cancelled['result'] as { taskId: string }).taskId, 'task-1');
+    assert.equal(fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_TASKS_CANCEL, {})), McpProtocol.ERROR_INVALID_PARAMS);
+    assert.equal(
+      fixture.errorCodeOf(await fixture.call(McpProtocol.METHOD_TASKS_CANCEL, { taskId: 'missing' })),
+      McpProtocol.ERROR_INVALID_PARAMS,
+    );
+
+    const denied = new ServerFixture({
+      tasks,
+      gate: { gate: async () => ({ callId: 'x', ok: false, output: 'gated', error: 'gated-error' }) },
+    });
+    const deniedTask = await denied.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'async-tool', arguments: {} });
+    assert.equal((deniedTask['result'] as { isError: boolean }).isError, true);
+  });
+
+  test('MRTR：legacy deny / respond；现代 input_required 缺能力 -32021', async () => {
+    let mode: McpInputRequiredDecision = { kind: 'deny', message: '需人工拒绝' };
+    const input: McpInputRequiredPort = {
+      name: 'mrtr',
+      evaluate: async () => mode,
+    };
+    const fixture = new ServerFixture({ inputRequired: input });
+    const deniedLegacy = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} });
+    assert.equal((deniedLegacy['result'] as { isError: boolean }).isError, true);
+    mode = { kind: 'respond', output: 'answered' };
+    const responded = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} });
+    assert.equal((responded['result'] as { content: { text: string }[] }).content[0]?.text, 'answered');
+    mode = { kind: 'respond', output: 'failed', isError: true };
+    const failedRespond = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} });
+    assert.equal((failedRespond['result'] as { isError: boolean }).isError, true);
+
+    mode = {
+      kind: 'input_required',
+      inputRequests: { approval: { method: 'elicitation/create', params: {} } },
+      state: { tool: 'a-first' },
+      reason: '需要确认',
+    };
+    const legacyInput = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} });
+    assert.equal((legacyInput['result'] as { isError: boolean }).isError, true);
+    const modernNoCapability = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', arguments: {} }, true);
+    assert.equal(fixture.errorCodeOf(modernNoCapability), McpProtocol.ERROR_MISSING_CLIENT_CAPABILITY);
+  });
+
+  test('MRTR：现代 input_required → requestState 重试 → allow 执行', async () => {    const calls: unknown[] = [];
+    let mode: McpInputRequiredDecision = {
+      kind: 'input_required',
+      inputRequests: { approval: { method: 'elicitation/create', params: {} } },
+      state: { tool: 'a-first' },
+    };
+    const input: McpInputRequiredPort = {
+      name: 'mrtr',
+      evaluate: async (evaluation) => {
+        calls.push({ attempt: evaluation.attempt, responses: evaluation.inputResponses, state: evaluation.state });
+        return mode;
+      },
+    };
+    const fixture = new ServerFixture({ inputRequired: input, requestStateSecret: 'test-secret' });
+    const modernParams = (params: Record<string, unknown>): Record<string, unknown> => ({
+      ...params,
+      _meta: {
+        [McpProtocol.META_PROTOCOL_VERSION]: McpProtocol.PROTOCOL_VERSION_V2,
+        [McpProtocol.META_CLIENT_CAPABILITIES]: { elicitation: {} },
+      },
+    });
+    const first = await fixture.server.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: McpProtocol.METHOD_TOOLS_CALL,
+      params: modernParams({ name: 'a-first', arguments: {} }),
+    } as RpcMessage);
+    void first;
+    const intermediate = fixture.transport.last() as { result: { resultType: string; requestState: string } };
+    assert.equal(intermediate.result.resultType, 'input_required');
+    assert.equal(typeof intermediate.result.requestState, 'string');
+    mode = { kind: 'allow' };
+    const retried = await fixture.server.handle({
+      jsonrpc: '2.0',
+      id: 2,
+      method: McpProtocol.METHOD_TOOLS_CALL,
+      params: modernParams({
+        name: 'a-first',
+        arguments: {},
+        requestState: intermediate.result.requestState,
+        inputResponses: { approval: { action: 'accept', content: { decision: 'allow' } } },
+      }),
+    } as RpcMessage);
+    void retried;
+    const executed = fixture.transport.last() as { result: { content: { text: string }[] } };
+    assert.equal(executed.result.content[0]?.text, 'out:a-first');
+    assert.equal((calls.at(-1) as { attempt: number }).attempt, 1);
+    assert.deepEqual((calls.at(-1) as { state: unknown }).state, { tool: 'a-first' });
+
+    const nonStringState = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', requestState: 5 }, true);
+    assert.equal(fixture.errorCodeOf(nonStringState), McpProtocol.ERROR_INVALID_PARAMS);
+    const badState = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', requestState: 'bogus' }, true);
+    assert.equal(fixture.errorCodeOf(badState), McpProtocol.ERROR_INVALID_PARAMS);
+    const responsesWithoutState = await fixture.call(McpProtocol.METHOD_TOOLS_CALL, { name: 'a-first', inputResponses: {} }, true);
+    assert.equal(fixture.errorCodeOf(responsesWithoutState), McpProtocol.ERROR_INVALID_PARAMS);
+    const replay = await fixture.server.handle({
+      jsonrpc: '2.0',
+      id: 3,
+      method: McpProtocol.METHOD_TOOLS_CALL,
+      params: modernParams({
+        name: 'a-first',
+        arguments: {},
+        requestState: intermediate.result.requestState,
+        inputResponses: [],
+      }),
+    } as RpcMessage);
+    void replay;
+    const badResponses = fixture.transport.last() as { error?: { code: number } };
+    assert.equal(badResponses.error?.code, McpProtocol.ERROR_INVALID_PARAMS);
+  });
+});
+
+describe('McpServer 薄壳：通知发布、公开清单与错误收敛', () => {
+  test('notify* 与 listTools 委托；_meta 非法回 -32602；非 McpError 收敛 -32603', async () => {
+    class ThrowingTools {
+      public readonly name = 'throwing';
+      public list(): never[] {
+        return [];
+      }
+      public async execute(): Promise<never> {
+        throw new Error('工具炸了');
+      }
+    }
+    const transport = new CaptureTransport();
+    const server = new McpServer({
+      transport,
+      tools: new ThrowingTools(),
+      context,
+    });
+    assert.deepEqual(server.listTools(), { tools: [] });
+    assert.equal(server.notifyToolsChanged(), 0);
+    assert.equal(server.notifyPromptsChanged(), 0);
+    assert.equal(server.notifyResourcesChanged(), 0);
+    assert.equal(server.notifyResourceUpdated('file:///x'), 0);
+    server.close();
+    await server.handle({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+      params: { _meta: [] },
+    } as RpcMessage);
+    const parseError = transport.last() as { error?: { code: number } };
+    assert.equal(parseError.error?.code, McpProtocol.ERROR_INVALID_PARAMS);
+    await server.handle({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'throwing', arguments: {} },
+    } as RpcMessage);
+    const toolError = transport.last() as { error?: { code: number; message: string } };
+    assert.equal(toolError.error?.code, McpProtocol.ERROR_INTERNAL);
+    assert.match(String(toolError.error?.message), /工具炸了/u);
+    await server.handle({
+      jsonrpc: '2.0',
+      method: 'notifications/cancelled',
+      params: { requestId: 'missing' },
+    } as RpcMessage);
+    await server.handle({
+      jsonrpc: '2.0',
+      id: 3,
+      result: {},
+    } as RpcMessage);
+  });
+});
+
