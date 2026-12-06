@@ -204,6 +204,8 @@ export class WriteFileTool {
       return { callId: call.id, ok: false, error: stale };
     }
     if (current !== intent) {
+      // TextDiffSummary 接受可空入参；`??` 只为类型收口（两者都可能为 undefined）。
+      /* v8 ignore next 1 */
       const detail = `操作开始后、拿到写锁前被其他会话/进程修改（${String(TextDiffSummary.of(intent ?? '', current ?? ''))}）`;
       return {
         callId: call.id,

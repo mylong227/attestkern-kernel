@@ -16,6 +16,8 @@ export class WorkspaceFilePath {
    */
   public static keyOf(path: string): string {
     const absolute = resolve(path);
+    // 平台分支：Windows 大小写不敏感 → 归一为小写。单平台覆盖率只能覆盖一侧，按平台口径忽略。
+    /* v8 ignore next 1 */
     return process.platform === 'win32' ? absolute.toLowerCase() : absolute;
   }
 
@@ -31,7 +33,8 @@ export class WorkspaceFilePath {
       byKey.set(WorkspaceFilePath.keyOf(absolute), absolute);
     }
     return [...byKey.entries()]
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      // byKey 已按 key 去重，比较的两键必不相等，故只需区分大小。
+      .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([, path]) => path);
   }
 

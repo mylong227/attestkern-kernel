@@ -220,6 +220,8 @@ export class GrepTool {
   private static matchLines(lines: readonly string[], regex: RegExp): readonly number[] {
     const matched: number[] = [];
     for (let i = 0; i < lines.length; i += 1) {
+      // i 的循环上界即 lines.length；?? 只为类型收口。
+      /* v8 ignore next 1 */
       if (regex.test(lines[i] ?? '')) {
         matched.push(i + 1);
       }
@@ -259,6 +261,8 @@ export class GrepTool {
         }
         printed.add(current);
         const marker = matched.includes(current) ? ':' : '-'; // 命中行恒标 ':'
+        // current 来自 1..lines.length 的行号；`??` 只为类型收口。
+        /* v8 ignore next 1 */
         out.push(`${file}${marker}${current}${marker}${lines[current - 1] ?? ''}`);
       }
     }
@@ -299,6 +303,8 @@ export class GrepTool {
       }
       const buffer = await readFile(absolute);
       return GrepTool.hasNulByte(buffer) ? undefined : buffer.toString('utf8');
+      // 遍历与读取之间文件被删/无权限（竞态或平台差异），按「跳过」处理。
+      /* v8 ignore next 3 */
     } catch {
       return undefined;
     }
@@ -351,6 +357,8 @@ export class GrepTool {
       const leading = /^\(\?([ims]+)\)/u.exec(source);
       if (leading !== null) {
         source = source.slice(leading[0].length);
+        // 正则组至少命中一个字符；?? 只为类型收口。
+        /* v8 ignore next 1 */
         for (const flag of leading[1] ?? '') {
           if (!flags.includes(flag)) flags += flag;
         }

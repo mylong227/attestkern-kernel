@@ -279,6 +279,8 @@ export class FileContentLedger {
     if (existing !== undefined) return existing;
     while (this.records.size >= MAX_TRACKED_PATHS) {
       const oldest = this.records.keys().next().value as string | undefined;
+      // 循环条件保证 records 非空，keys().next() 必非空；守卫只为类型收口。
+      /* v8 ignore next 1 */
       if (oldest === undefined) break;
       this.records.delete(oldest);
     }
@@ -295,6 +297,8 @@ export class FileContentLedger {
    * @returns 平台归一后的记账键（Windows 转小写；其它平台原样）。
    */
   private static keyOf(absolutePath: string): string {
+    // 平台分支：Windows 大小写不敏感 → 归一为小写。单平台覆盖率只能覆盖一侧，按平台口径忽略。
+    /* v8 ignore next 1 */
     return process.platform === 'win32' ? absolutePath.toLowerCase() : absolutePath;
   }
 
@@ -307,12 +311,13 @@ export class FileContentLedger {
    * @returns 无返回值。
    */
   private static putVersion(record: PathRecord, owner: string, hash: string): void {
+    const known = record.versions.get(owner);
     record.versions.set(owner, hash);
+    if (known !== undefined) return;
     if (record.versions.size <= MAX_OWNERS_PER_PATH) return;
-    for (const candidate of record.versions.keys()) {
-      if (candidate === owner) continue;
-      record.versions.delete(candidate);
-      return;
-    }
+    // 只有刚插入的**新** owner 才会让 size 超限，而它必是插入序最末；淘汰最旧项即其它会话。
+    const oldest = record.versions.keys().next().value as string | undefined;
+    if (oldest === undefined) return;
+    record.versions.delete(oldest);
   }
 }

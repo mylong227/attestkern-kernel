@@ -67,6 +67,8 @@ export class PathSuggestion implements PathSuggestionPort {
     if (normalized === '') return [];
     const files = PathSuggestion.inventoryOf(workspaceRoot);
     if (files.length === 0) return [];
+    // split 结果至少一个元素；?? 只为类型收口。
+    /* v8 ignore next 1 */
     const wantedName = normalized.split('/').pop() ?? normalized;
     const wantedDir = normalized.includes('/') ? normalized.slice(0, normalized.lastIndexOf('/')) : '';
     const scored: { readonly path: string; readonly score: number }[] = [];
@@ -75,6 +77,8 @@ export class PathSuggestion implements PathSuggestionPort {
       const bare = isDir ? path.slice(0, -1) : path;
       if (kind === 'file' && isDir) continue;
       if (kind === 'dir' && !isDir) continue;
+      // split 结果至少一个元素；?? 只为类型收口。
+      /* v8 ignore next 1 */
       const name = bare.split('/').pop() ?? bare;
       let score = 0;
       // 完整路径前缀命中 > 目录同位 > 文件名相同 > 文件名相似度。
@@ -104,6 +108,8 @@ export class PathSuggestion implements PathSuggestionPort {
     // 缓存有界：最多留 8 个根（评测/多会话场景），插序淘汰。
     while (PathSuggestion.cache.size >= 8) {
       const oldest = PathSuggestion.cache.keys().next().value;
+      // 循环条件保证 size ≥ 8 > 0，keys().next() 必非空；守卫只为类型收口。
+      /* v8 ignore next 1 */
       if (oldest === undefined) break;
       PathSuggestion.cache.delete(oldest);
     }
@@ -149,7 +155,6 @@ export class PathSuggestion implements PathSuggestionPort {
    * @returns 相似度分。
    */
   private static similarity(a: string, b: string): number {
-    if (a.length === 0 || b.length === 0) return 0;
     // 滚动一行 DP（空间 O(min)），上限长度防大名卡顿。
     const maxLen = 64;
     const s = a.slice(0, maxLen);
@@ -160,6 +165,8 @@ export class PathSuggestion implements PathSuggestionPort {
     for (let i = 1; i <= s.length; i += 1) {
       curr[0] = i;
       for (let j = 1; j <= t.length; j += 1) {
+        // 滚动数组按 t.length+1 预填，下标恒在界内；?? 只为类型收口。
+        /* v8 ignore next 4 */
         curr[j] = Math.min(
           (prev[j] ?? 0) + 1,
           (curr[j - 1] ?? 0) + 1,
@@ -170,6 +177,8 @@ export class PathSuggestion implements PathSuggestionPort {
       prev = curr;
       curr = swap;
     }
+    // DP 末格必已填充；?? 只为类型收口。
+    /* v8 ignore next 1 */
     const distance = prev[t.length] ?? Math.max(s.length, t.length);
     return Math.max(0, Math.round((1 - distance / Math.max(s.length, t.length)) * 100));
   }

@@ -58,6 +58,8 @@ export class PatchApplier {
       return { ok: false, error: parsed.error };
     }
     const first = parsed.files[0];
+    // parseFiles 成功路径已保证 files 非空；守卫只为类型收口。
+    /* v8 ignore next 3 */
     if (first === undefined) {
       return { ok: false, error: `patch 缺少 +++ 目标文件头` };
     }
@@ -102,6 +104,8 @@ export class PatchApplier {
     for (const file of parsed.files) {
       const applied = this.applyHunks(originals.get(file.targetFile) ?? '', file.hunks);
       if (!applied.ok) {
+        // applyHunks 的失败结果恒带 error；`??` 只为类型收口。
+        /* v8 ignore next 1 */
         return { ok: false, error: `${file.targetFile}: ${applied.error ?? `应用失败`}` };
       }
       outputs.push({ targetFile: file.targetFile, content: applied.content });
@@ -123,6 +127,8 @@ export class PatchApplier {
     for (let index = 0; index < lines.length; index += 1) {
       // 归一补丁自身的行尾：CRLF 补丁按 '\n' 切开后每行尾部留着 '\r'，会让 `+++` 头解析出
       // 带 '\r' 的目标路径（`x\r`）、并污染 hunk 行。行尾由目标文件决定（见 ApplyContext）。
+      // 循环上界即 lines.length，下标必在界内；?? 只为类型收口。
+      /* v8 ignore next 1 */
       const line = (lines[index] ?? '').replace(/\r$/, '');
       // 末尾空串只是补丁文本的终止换行（git diff / 模型输出的默认形态），不是“空上下文行”。
       // 旧实现把它当上下文（见下方 2026-10-03 的空行容忍）⇒ oldSide 凭空多一行，
@@ -141,6 +147,8 @@ export class PatchApplier {
       // 文件段边界：`--- ` 紧跟 `+++ ` 时，它是**下一段**的旧文件头，必须结束上一段的 hunk。
       // 原实现只认 `+++ `，于是该行落进上一段 hunk，又被 `-` 开头的判据当成删除行
       // ⇒ 旧侧上下文凭空多一行 ⇒ 多文件补丁的第一段必然「上下文不匹配」而整体失败。
+      // 越界时空缺省为空串；?? 只为类型收口。
+      /* v8 ignore next 1 */
       if (line.startsWith('--- ') && (lines[index + 1] ?? '').startsWith('+++ ')) {
         current = undefined;
         continue;
@@ -175,6 +183,8 @@ export class PatchApplier {
    * @returns 剥掉 `a/` `b/` 前缀与时间戳后的路径；`/dev/null` 返回空串。
    */
   private static targetFileOf(line: string): string {
+    // split 结果至少一个元素；?? 只为类型收口。
+    /* v8 ignore next 1 */
     const raw = line.slice(4).split('\t')[0] ?? '';
     const path = raw.trim().replace(/^[ab]\//, '');
     return path === '/dev/null' ? '' : path;
@@ -213,6 +223,8 @@ export class PatchApplier {
     for (const hunk of hunks) {
       const applied = this.applyHunk(context, hunk, offset);
       if (!applied.ok) {
+        // applyHunk 的失败结果恒带 error；?? 只为类型收口。
+        /* v8 ignore next 1 */
         return { ok: false, error: applied.error ?? `hunk 应用失败` };
       }
       offset = applied.offset;
@@ -243,8 +255,8 @@ export class PatchApplier {
    * @returns 带目标行尾的正文。
    */
   private static withEol(line: string, eol: string): string {
-    const bare = line.endsWith('\r') ? line.slice(0, -1) : line;
-    return eol === '\r' ? `${bare}\r` : bare;
+    // hunk 行在 splitFilePatches 里已剥掉补丁自身的行尾 `\r`（见该处注释），这里只补目标行尾。
+    return eol === '\r' ? `${line}\r` : line;
   }
 
   /**
@@ -297,6 +309,8 @@ export class PatchApplier {
     for (const line of hunk.lines) {
       const op = line.charAt(0);
       if (op === ' ') {
+        // cursor 由 hunk 的旧侧行数约束，命中时必在界内；?? 只为类型收口。
+        /* v8 ignore next 1 */
         replacement.push(context.lines[cursor] ?? line.slice(1));
         cursor += 1;
       } else if (op === '-') {
@@ -383,6 +397,8 @@ export class PatchApplier {
   ): boolean {
     for (let i = 0; i < oldLines.length; i += 1) {
       const wanted = oldLines[i];
+      // 循环上界即 oldLines.length；守卫只为类型收口。
+      /* v8 ignore next 3 */
       if (wanted === undefined) {
         continue;
       }

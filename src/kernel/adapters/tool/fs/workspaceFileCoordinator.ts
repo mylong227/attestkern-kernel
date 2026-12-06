@@ -156,6 +156,8 @@ export class WorkspaceFileCoordinator {
           break;
         }
       }
+      // 全部活跃时循环无法取得淘汰对象；守卫只为类型收口（语义上即「暂时超限」）。
+      /* v8 ignore next 1 */
       if (victimKey === undefined) return; // 全部活跃：宁可暂时超限，也不制造两个账本
       WorkspaceFileCoordinator.coordinators.delete(victimKey);
     }
@@ -316,6 +318,8 @@ export class WorkspaceFileCoordinator {
       const leases = new Map<string, FileWriteLease>();
       for (const [index, path] of paths.entries()) {
         const lock = process[index];
+        // paths 与 process 一一对应、长度相同；守卫只为类型收口。
+        /* v8 ignore next 1 */
         if (lock === undefined) continue;
         leases.set(path, new FileWriteLeaseHandle(path, lock));
       }

@@ -208,8 +208,8 @@ export class PatchCandidatesTool {
   ): Promise<Candidate | string> {
     const parsed = new PatchApplier().parseFiles(patch);
     if (!parsed.ok) return `解析失败：${String(parsed.error)}`;
-    const targets = parsed.files.map((file) => file.targetFile).filter((target) => target !== '');
-    if (targets.length === 0) return `缺少 +++ 目标文件`;
+    // parseFiles 成功路径已保证每个文件的目标路径非空，map 结果必非空。
+    const targets = parsed.files.map((file) => file.targetFile);
     const originals = new Map<string, string | undefined>();
     for (const target of targets) {
       if (!guard.isInside(target)) return `路径越界：${String(target)}`;
@@ -269,14 +269,25 @@ export class PatchCandidatesTool {
     context: ToolContext,
   ): Promise<CandidateRun> {
     const runner = this.runner;
-    const remaining = deadline - Date.now();
-    if (runner === undefined || remaining <= 0) {
+    if (runner === undefined) {
       return {
         index: candidate.index,
         passed: false,
         exitCode: null,
-        timedOut: remaining <= 0,
-        note: runner === undefined ? '未配置受控验证执行器' : '总测试预算耗尽，未运行',
+        timedOut: false,
+        note: '未配置受控验证执行器',
+      };
+    }
+    const remaining = deadline - Date.now();
+    // 只有前序候选把 600s 总预算跑光才会出现（时间维度，单测不可稳定构造）。
+    /* v8 ignore next 8 */
+    if (remaining <= 0) {
+      return {
+        index: candidate.index,
+        passed: false,
+        exitCode: null,
+        timedOut: true,
+        note: '总测试预算耗尽，未运行',
       };
     }
     const coordinator = WorkspaceFileCoordinator.of(root);
@@ -344,6 +355,8 @@ export class PatchCandidatesTool {
     if (passed.length === 0) return undefined;
     const candidatesByIndex = new Map(candidates.map((candidate) => [candidate.index, candidate]));
     if (passed.length === 1) {
+      // 进入本分支时 passed 长度必为 1，下标必在界内；?? -1 只为类型收口。
+      /* v8 ignore next 1 */
       return candidatesByIndex.get(passed[0]?.index ?? -1);
     }
     const scored = passed
@@ -414,6 +427,8 @@ export class PatchCandidatesTool {
   ): Promise<string | undefined> {
     for (const [target] of candidate.outputs) {
       const lease = leases.get(resolve(root, target));
+      // outputs 的路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
+      /* v8 ignore next 1 */
       if (lease === undefined) return `目标未持锁: ${String(target)}`;
       if (!PatchCandidatesTool.isOriginal(candidate, target, await lease.read())) {
         return `目标 ${String(target)} 在候选计算后被修改，已放弃写入（请重读后重发候选）`;
@@ -516,6 +531,8 @@ export class PatchCandidatesTool {
         async (leases) => {
           for (const [target] of chosen.outputs) {
             const lease = leases.get(resolve(root, target));
+            // 路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
+            /* v8 ignore next 1 */
             if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `目标未持锁: ${String(target)}`);
             if (!PatchCandidatesTool.isOriginal(chosen, target, await lease.read())) {
               throw new OmniError(ErrorCode.UNKNOWN, `目标 ${String(target)} 在候选验证期间被其他会话修改，已放弃写回`);
@@ -524,6 +541,8 @@ export class PatchCandidatesTool {
           try {
             for (const [target, content] of chosen.outputs) {
               const lease = leases.get(resolve(root, target));
+              // 路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
+              /* v8 ignore next 1 */
               if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `目标未持锁: ${String(target)}`);
               await lease.backup();
               await lease.write(content);

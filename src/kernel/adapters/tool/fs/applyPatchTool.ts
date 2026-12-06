@@ -215,6 +215,8 @@ export class ApplyPatchTool {
         const detail = changed
           .map(
             (target) =>
+              // changed 里的每个 target 都已在 originals / currents 建键；`??` 只为类型收口。
+              /* v8 ignore next 1 */
               `${String(target)}：${String(TextDiffSummary.of(originals.get(target) ?? '', currents.get(target) ?? ''))}`,
           )
           .join(`；`);
@@ -285,7 +287,10 @@ export class ApplyPatchTool {
     if (baselines.size === 0) return undefined;
     const baseMap = new Map<string, string>();
     for (const target of targets) {
-      baseMap.set(target, baselines.get(target) ?? currents.get(target) ?? '');
+      const base = baselines.get(target) ?? currents.get(target);
+      // currents 对每个 target 都已建键；`??` 只为类型收口。
+      /* v8 ignore next 1 */
+      baseMap.set(target, base ?? '');
     }
     const baseResult = this.applier.applyMany(baseMap, this.rewriteHeaders(patch, targets));
     if (!baseResult.ok) {
@@ -293,14 +298,14 @@ export class ApplyPatchTool {
         if (currents.get(target) === base) continue;
         return {
           ok: false,
-          error:
-            this.staleMessage(
-              ledger,
-              resolve(root, target),
-              target,
-              currents.get(target) ?? '',
-              owner,
-            ) ?? `补丁无法应用到会话基线: ${String(baseResult.error)}`,
+          error: FileContentLedger.conflictMessage(
+            target,
+            `你的基线 ${String(FileContentLedger.shortHash(FileContentLedger.hashOf(base)))}，当前 ${String(
+              // currents 对每个 target 都已建键；`??` 只为类型收口。
+              /* v8 ignore next 1 */
+              FileContentLedger.shortHash(FileContentLedger.hashOf(currents.get(target) ?? '')),
+            )}`,
+          ),
         };
       }
       return undefined;
@@ -308,6 +313,8 @@ export class ApplyPatchTool {
     const outputs: { readonly targetFile: string; readonly content: string }[] = [];
     let merged = false;
     for (const output of baseResult.outputs) {
+      // outputs 的 targetFile 都来自 targets；`??` 只为类型收口。
+      /* v8 ignore next 1 */
       const current = currents.get(output.targetFile) ?? '';
       if (current === output.content) {
         outputs.push(output);
@@ -327,31 +334,6 @@ export class ApplyPatchTool {
       if (result.content !== output.content) merged = true;
     }
     return { ok: true, outputs, merged };
-  }
-
-  /**
-   * 进入锁前判断本会话基线是否过期。
-   *
-   * @param ledger 账本。
-   * @param absolute 绝对路径。
-   * @param target 相对路径。
-   * @param content 操作开始时的内容。
-   * @param owner 会话 id。
-   * @returns 冲突文案；无冲突时 undefined。
-   */
-  private staleMessage(
-    ledger: FileContentLedger,
-    absolute: string,
-    target: string,
-    content: string,
-    owner: string,
-  ): string | undefined {
-    const baseline = ledger.baselineOf(absolute, owner);
-    if (baseline === undefined || !ledger.changedSince(absolute, content, owner)) return undefined;
-    const detail = `你的基线 ${String(FileContentLedger.shortHash(baseline))}，当前 ${String(FileContentLedger.shortHash(
-      FileContentLedger.hashOf(content),
-    ))}`;
-    return FileContentLedger.conflictMessage(target, detail);
   }
 
   /**
@@ -502,6 +484,8 @@ export class ApplyPatchTool {
     for (const output of pending) {
       if (!existing.has(output.targetFile)) continue;
       const lease = leases.get(resolve(root, output.targetFile));
+      // pending 的路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
+      /* v8 ignore next 1 */
       if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `补丁目标未持锁: ${String(output.targetFile)}`);
       await lease.backup();
     }
@@ -531,14 +515,19 @@ export class ApplyPatchTool {
       const absolute = resolve(root, target);
       const lease = leases.get(absolute);
       try {
+        // written 的路径都来自本次 withWriteMany 的 absolutes；守卫只为类型收口。
+        /* v8 ignore next 1 */
         if (lease === undefined) throw new OmniError(ErrorCode.UNKNOWN, `补丁目标未持锁: ${String(target)}`);
         if (existing.has(target)) {
+          // target 来自 originals 建键的 pending；?? 只为类型收口。
+          /* v8 ignore next 1 */
           await lease.write(originals.get(target) ?? '');
         } else {
           await lease.remove();
         }
         // 回滚后磁盘回到补丁前：账本必须跟着退回，否则下一次写入会拿「补丁后版本」误判。
         if (existing.has(target)) {
+          /* v8 ignore next 1 */
           ledger.remember(absolute, originals.get(target) ?? '', owner);
         } else {
           ledger.forget(absolute);

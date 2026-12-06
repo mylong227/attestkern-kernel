@@ -1,6 +1,10 @@
 import type { StringReplaceRequest } from "./stringReplaceEditor/stringReplaceRequest.ts";
 export type { MatchKind } from "./stringReplaceEditor/matchKind.ts";
 export type { StringReplaceOutcome } from "./stringReplaceEditor/stringReplaceOutcome.ts";
+export type {
+  StringReplaceFailure,
+  StringReplaceSuccess,
+} from "./stringReplaceEditor/stringReplaceOutcome.ts";
 export type { StringReplaceRequest } from "./stringReplaceEditor/stringReplaceRequest.ts";
 
 import type { StringReplaceOutcome } from "./stringReplaceEditor/stringReplaceOutcome.ts";
@@ -129,6 +133,8 @@ export class StringReplaceEditor {
       if (at < 0) {
         return ranges;
       }
+      // `normalize` 保证 map 与 text 等长，命中下标必在界内；`??` 只为类型收口。
+      /* v8 ignore next 2 */
       const start = haystack.map[at] ?? 0;
       const end = (haystack.map[at + needle.length - 1] ?? start) + 1;
       ranges.push([start, end]);
@@ -244,6 +250,8 @@ export class StringReplaceEditor {
     let content = original;
     for (let i = ranges.length - 1; i >= 0; i -= 1) {
       const range = ranges[i];
+      // 调用方保证 ranges 非空且下标在界内；守卫只为类型收口。
+      /* v8 ignore next 3 */
       if (range === undefined) {
         continue;
       }
@@ -255,6 +263,8 @@ export class StringReplaceEditor {
       content,
       replacements: ranges.length,
       matchKind,
+      // 成功路径 ranges 必非空（调用方保证）；`1` 兜底只为类型收口。
+      /* v8 ignore next 1 */
       line: first === undefined ? 1 : StringReplaceEditor.lineOf(original, first[0]),
     };
   }

@@ -104,6 +104,8 @@ export class SessionBaselineStore {
   private evict(): void {
     while (this.bytes > this.maxBytes || this.entries.size > this.maxEntries) {
       const oldest = this.entries.keys().next().value as string | undefined;
+      // 循环条件保证 entries 非空，keys().next() 必非空；守卫只为类型收口。
+      /* v8 ignore next 1 */
       if (oldest === undefined) break;
       this.removeKey(oldest);
     }

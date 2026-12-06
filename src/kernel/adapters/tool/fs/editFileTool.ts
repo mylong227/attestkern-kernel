@@ -17,7 +17,7 @@ import { TextMergeConflictMessage } from '../../../util/textMergeConflictMessage
 import { LockError } from '../../../util/concurrency/lockError.ts';
 import { FileContentLedger } from './fileContentLedger.ts';
 import { StringReplaceEditor } from './stringReplaceEditor.ts';
-import type { StringReplaceOutcome } from './stringReplaceEditor.ts';
+import type { StringReplaceFailure, StringReplaceSuccess } from './stringReplaceEditor.ts';
 import { WorkspaceFileCoordinator } from './workspaceFileCoordinator.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 
@@ -174,6 +174,7 @@ export class EditFileTool {
         oldText,
         newText,
         baseText,
+        baseHash,
         current,
         lease,
         ledger,
@@ -187,9 +188,9 @@ export class EditFileTool {
     if (!outcome.ok) {
       const conflict = this.mergeConflict(relative, merged, intent, current, outcome);
       if (conflict !== undefined) return { callId: call.id, ok: false, error: conflict };
-      return { callId: call.id, ok: false, error: `${relative}: ${outcome.error ?? `替换失败`}` };
+      return { callId: call.id, ok: false, error: `${relative}: ${outcome.error}` };
     }
-    const next = outcome.content ?? '';
+    const next = outcome.content;
     if (next === current) {
       return {
         callId: call.id,
@@ -227,6 +228,7 @@ export class EditFileTool {
     oldText: string,
     newText: string,
     baseText: string,
+    baseHash: string,
     current: string,
     lease: {
       backup(): Promise<void>;
@@ -241,31 +243,25 @@ export class EditFileTool {
         return {
           callId: call.id,
           ok: false,
-          error:
-            this.staleMessage(relative, absolute, current, ledger, owner) ??
-            `${relative}: ${baseOutcome.error ?? `替换失败`}`,
+          error: EditFileTool.staleMessage(relative, baseHash, current),
         };
       }
       return {
         callId: call.id,
         ok: false,
-        error: `${relative}: ${baseOutcome.error ?? `替换失败`}`,
+        error: `${relative}: ${baseOutcome.error}`,
       };
     }
-    const ours = baseOutcome.content ?? '';
+    const ours = baseOutcome.content;
     const merged = TextThreeWayMerge.merge(baseText, ours, current);
     if (!merged.ok) {
       if (merged.reason === 'too-large') {
-        if (current !== baseText) {
-          return {
-            callId: call.id,
-            ok: false,
-            error:
-              this.staleMessage(relative, absolute, current, ledger, owner) ??
-              `${String(relative)}: 文件过大，无法自动三方合并`,
-          };
-        }
-        return undefined;
+        // `merge` 在 base === current 时已提前返回成功，故此处 current 必已背离基线。
+        return {
+          callId: call.id,
+          ok: false,
+          error: EditFileTool.staleMessage(relative, baseHash, current),
+        };
       }
       return {
         callId: call.id,
@@ -334,26 +330,16 @@ export class EditFileTool {
   }
 
   /**
-   * 组织「基线已过期」文案。
+   * 组织「基线已过期」文案（基线指纹由调用方在进入合并前已校验，故不需要再查账本）。
    * @param relative 相对路径。
-   * @param absolute 绝对路径。
+   * @param baseHash 已校验的会话基线指纹。
    * @param current 磁盘现状。
-   * @param ledger 账本。
-   * @param owner 会话 id。
-   * @returns 冲突文案；无基线时 undefined。
+   * @returns 冲突文案。
    */
-  private staleMessage(
-    relative: string,
-    absolute: string,
-    current: string,
-    ledger: FileContentLedger,
-    owner: string,
-  ): string | undefined {
-    const baseline = ledger.baselineOf(absolute, owner);
-    if (baseline === undefined) return undefined;
+  private static staleMessage(relative: string, baseHash: string, current: string): string {
     return FileContentLedger.conflictMessage(
       relative,
-      `你的基线 ${String(FileContentLedger.shortHash(baseline))}，当前 ${String(FileContentLedger.shortHash(
+      `你的基线 ${String(FileContentLedger.shortHash(baseHash))}，当前 ${String(FileContentLedger.shortHash(
         FileContentLedger.hashOf(current),
       ))}`,
     );
@@ -374,12 +360,12 @@ export class EditFileTool {
     merged: boolean,
     before: string,
     current: string,
-    outcome: StringReplaceOutcome,
+    outcome: StringReplaceFailure,
   ): string | undefined {
     if (!merged) return undefined;
     return (
       `未改写 ${String(relative)}：等待写锁期间被其他会话/进程修改（${String(TextDiffSummary.of(before, current))}），` +
-      `且本次替换锚点已不再唯一命中（${String(outcome.error ?? `未找到 old_string`)}）。` +
+      `且本次替换锚点已不再唯一命中（${outcome.error}）。` +
       `为避免改错位置，本次写入已被拒绝；请 read_file 重读后用最新内容重试。`
     );
   }
@@ -395,13 +381,12 @@ export class EditFileTool {
    */
   private report(
     relative: string,
-    outcome: StringReplaceOutcome,
+    outcome: StringReplaceSuccess,
     newText: string,
     merged: boolean,
   ): string {
-    const count = outcome.replacements ?? 0;
     const kind =
-      outcome.matchKind === undefined || outcome.matchKind === 'exact'
+      outcome.matchKind === 'exact'
         ? ''
         : outcome.matchKind === 'whitespace'
           ? `［空白折叠匹配］`
@@ -409,10 +394,9 @@ export class EditFileTool {
     const mergeNote = merged ? `［自动合并：文件在等锁期间被其他会话改动，锚点未被触碰］\n` : '';
     const head =
       mergeNote +
-      `${count === 1 ? `已替换 1 处` : `已批量替换 ${String(count)} 处`}` +
-      `（首次命中在第 ${String(outcome.line ?? 1)} 行）: ${String(relative)}${String(kind)}`;
-    const preview = EditFileTool.previewOf(newText);
-    return preview === '' ? head : `${String(head)}\n替换后片段：\n${String(preview)}`;
+      `${outcome.replacements === 1 ? `已替换 1 处` : `已批量替换 ${String(outcome.replacements)} 处`}` +
+      `（首次命中在第 ${String(outcome.line)} 行）: ${String(relative)}${String(kind)}`;
+    return `${String(head)}\n替换后片段：\n${EditFileTool.previewOf(newText)}`;
   }
 
   /**
@@ -435,7 +419,7 @@ export class EditFileTool {
    * 生成新文本的行预览（超过上限时附省略提示）。
    *
    * @param newText 替换后的文本。
-   * @returns 预览文本；空串替换（删除）时返回空串。
+   * @returns 预览文本（空串替换＝删除片段时给出「已删除该片段」占位，恒非空）。
    */
   private static previewOf(newText: string): string {
     if (newText === '') {
