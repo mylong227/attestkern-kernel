@@ -79,9 +79,12 @@ export class OmniKernelAssembler {
     // model 是显式传入（rawModel !== undefined）还是下面 defaultModel() 兜底填充的；
     // 放 configBuilder 会与「使用 MockModel」缺省 warn 双响（误响）。
     if (rawModel !== undefined && configPart.modelRouter !== undefined) {
-      log.warn('omniKernelAssembler.modelRouter_overrides_model', {
+      // 本版本尚未把 modelRouter 接入装配（ConfigFactory 不消费它）——如实告警，
+      // 不再用「overrides_model」声称一件实际没发生的事。
+      log.warn('omniKernelAssembler.modelRouter_not_applied', {
         strategy: configPart.modelRouter.strategy,
         entries: configPart.modelRouter.entries.length,
+        note: '当前装配使用显式 model；modelRouter 尚未接线，需在 ConfigFactory 消费后才会生效',
       });
     }
 
@@ -356,6 +359,12 @@ export class OmniKernelAssembler {
       return new JsonlRuntimeTelemetry({
         dir: join(workspaceRoot, '.omniharness', 'telemetry'),
       });
+    }
+    const candidate = input as unknown;
+    if (typeof candidate !== 'object' || candidate === null) {
+      // 非法形态（数字/字符串）不得静默落到 JSONL 分支：那是「看着关了、实际在写盘」。
+      log.warn('telemetry.invalid_ignored', { kind: typeof candidate });
+      return undefined;
     }
     return new JsonlRuntimeTelemetry({
       // 空对象也落到缺省目录：`telemetry: {}` 不应变成「开了但什么都不写」。
