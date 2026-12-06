@@ -7,6 +7,9 @@ import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
  * Sandbox 相关纯函数工具（C7 收口：原顶层内部函数迁入）。
  */
 export class Sandbox {
+  /** console 引导脚本的独立预算（固定小脚本，不与 apply 预算共用）。 */
+  public static readonly CONSOLE_BOOTSTRAP_TIMEOUT_MS = 5_000;
+
   /**
    * @beta
    * 在受限 VM 上下文里加载「远程/不可信」插件代码，返回一个经隔离与超时熔断包装的插件对象。
@@ -60,9 +63,11 @@ export class Sandbox {
       new Script(
         'globalThis.console = { log(){}, info(){}, warn(){}, error(){}, debug(){}, trace(){} };',
         { filename: '__sandbox_console__.js' },
-      ).runInContext(context, { timeout: applyTimeoutMs });
+        // 引导脚本是固定 6 个空方法，不应与 apply 共用同一个可被调用方压到极小的预算：
+        // 否则高负载/极小预算时先命中的是「引导超时」，却被归一成「插件编译死循环」。
+      ).runInContext(context, { timeout: Sandbox.CONSOLE_BOOTSTRAP_TIMEOUT_MS });
     } catch (error) {
-      throw new OmniError(ErrorCode.UNKNOWN, Sandbox.describeLoadFailure(error, applyTimeoutMs));
+      throw new OmniError(ErrorCode.UNKNOWN, `沙箱 console 引导失败：${String(ErrorMessage.of(error))}`);
     }
     let plugin: Plugin;
     try {

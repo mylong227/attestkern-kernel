@@ -54,7 +54,7 @@ export class RemotePlugin implements Plugin {
       name: options.name,
       permissions: options.permissions as readonly PluginPermission[] | undefined,
     };
-    const policy = options.restart === false ? {} : (options.restart ?? {});
+    const policy = options.restart === false ? { maxAttempts: 0 } : (options.restart ?? {});
     this.restartPolicy = {
       maxAttempts: policy.maxAttempts ?? 3,
       baseDelayMs: policy.baseDelayMs ?? 250,
