@@ -257,6 +257,24 @@ class PluginWorker {
     }
   }
 
+  /**
+   * 是否以「主模块」身份执行（父进程 spawn 的入口进程）。
+   *
+   * 只有这时才启动 stdin 读循环：被 `import`（单测 / 复用）时执行 `run()` 会抢占
+   * 调用方 stdin 并注册进程级 exit 监听，属副作用泄漏。比较口径与 Node 自身一致：
+   * `process.argv[1]` 经 `pathToFileURL` 规范化后等于本模块 URL。
+   * @returns 主模块执行时为 true。
+   */
+  static isMainModule() {
+    const invoked = process.argv[1];
+    if (typeof invoked !== 'string' || invoked === '') return false;
+    try {
+      return pathToFileURL(invoked).href === import.meta.url;
+    } catch {
+      return false;
+    }
+  }
+
   /** 启动读循环。 */
   run() {
     this.installConsole();
@@ -285,4 +303,9 @@ class PluginWorker {
   }
 }
 
-new PluginWorker().run();
+export { PluginWorker };
+
+// 仅在作为主模块执行时启动读循环；被 import 时只导出类，不产生进程级副作用。
+if (PluginWorker.isMainModule()) {
+  new PluginWorker().run();
+}
