@@ -33,7 +33,7 @@ export class BraveWebSearch implements WebSearchProvider {
       signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
     if (!response.ok) {
-      throw new OmniError(ErrorCode.UNKNOWN, `Brave 搜索失败：HTTP ${String(response.status)}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `Brave 搜索失败：HTTP ${String(response.status)}`);
     }
     const body = (await response.json()) as {
       web?: { results?: readonly { title?: string; url?: string; description?: string }[] };

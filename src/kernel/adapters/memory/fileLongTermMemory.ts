@@ -172,7 +172,7 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     if (this.governance) {
       const admission = MemoryGovernance.admit(governed, this.facts);
       if (!admission.ok) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, 
           `MEMORY_REJECTED: ${String(admission.reason ?? 'unknown')}`,
         );
       }

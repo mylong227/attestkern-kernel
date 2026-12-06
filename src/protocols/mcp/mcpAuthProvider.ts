@@ -91,7 +91,7 @@ export class McpAuthProvider {
       signal: AbortSignal.timeout(OAuthEndpointGuard.DISCOVERY_TIMEOUT_MS),
     });
     if (!response.ok) {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP 资源元数据发现失败: HTTP ${String(response.status)}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `MCP 资源元数据发现失败: HTTP ${String(response.status)}`);
     }
     const text = await response.text();
     OAuthEndpointGuard.assertBodyWithinLimit(text, `MCP 资源元数据`);

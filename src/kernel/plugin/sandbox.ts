@@ -45,7 +45,7 @@ export class Sandbox {
     applyTimeoutMs: number = DEFAULT_APPLY_TIMEOUT_MS,
   ): Plugin {
     if (/\bimport\s/.test(code) || /\brequire\s*\(/.test(code) || /\bmodule\s*\./.test(code)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `沙箱插件禁止 import/require/module（必须自包含）`);
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, `沙箱插件禁止 import/require/module（必须自包含）`);
     }
     const transformed = code.replace(/export\s+default\s+/, 'return ');
     if (!transformed.includes('return ')) {
@@ -67,7 +67,7 @@ export class Sandbox {
         // 否则高负载/极小预算时先命中的是「引导超时」，却被归一成「插件编译死循环」。
       ).runInContext(context, { timeout: Sandbox.CONSOLE_BOOTSTRAP_TIMEOUT_MS });
     } catch (error) {
-      throw new OmniError(ErrorCode.UNKNOWN, `沙箱 console 引导失败：${String(ErrorMessage.of(error))}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `沙箱 console 引导失败：${String(ErrorMessage.of(error))}`);
     }
     let plugin: Plugin;
     try {

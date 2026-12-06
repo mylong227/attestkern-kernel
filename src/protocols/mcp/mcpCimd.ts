@@ -25,7 +25,7 @@ export class McpCimd {
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
-      throw new OmniError(ErrorCode.UNKNOWN, `CIMD 拉取失败: HTTP ${String(response.status)}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `CIMD 拉取失败: HTTP ${String(response.status)}`);
     }
     const raw = (await response.json()) as unknown;
     if (typeof raw !== 'object' || raw === null) {

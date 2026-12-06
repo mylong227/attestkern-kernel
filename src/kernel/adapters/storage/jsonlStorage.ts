@@ -109,7 +109,7 @@ export class JsonlStorage implements StoragePort {
       content = await readFile(file, 'utf8');
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
-        throw new OmniError(ErrorCode.UNKNOWN, '会话存档不可读取', { cause: err });
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, '会话存档不可读取', { cause: err });
       }
       return [];
     }

@@ -57,7 +57,7 @@ export class LongTaskSandbox {
       });
       if (result.status !== 0) {
         const detail = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim();
-        throw new OmniError(ErrorCode.UNKNOWN, `git ${String(args.join(' '))} 失败（隔离仓库没建起来）：${String(detail)}`);
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, `git ${String(args.join(' '))} 失败（隔离仓库没建起来）：${String(detail)}`);
       }
     };
     run(['init', '-q']);

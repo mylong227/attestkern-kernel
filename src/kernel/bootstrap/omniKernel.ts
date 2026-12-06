@@ -177,7 +177,7 @@ export class OmniKernel {
     }
     const events = await this.agent.eventsOf(sessionId);
     if (events.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `OmniKernel: 会话 ${String(sessionId)} 没有事件，无法签发执行证书`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `OmniKernel: 会话 ${String(sessionId)} 没有事件，无法签发执行证书`);
     }
     // 2026-11-07 审计 P1-17：导出前先把回执队列落链——否则证书的链尾绑定与导出瞬间
     // 的实际链尾可能不同（队列里的在途回执尚未入链），离线复核会假红。
@@ -245,7 +245,7 @@ export class OmniKernel {
     for (const sessionId of sessionIds) {
       const events = await this.agent.eventsOf(sessionId);
       if (events.length === 0) {
-        throw new OmniError(ErrorCode.UNKNOWN, `OmniKernel: 会话 ${String(sessionId)} 没有事件，无法打包`);
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, `OmniKernel: 会话 ${String(sessionId)} 没有事件，无法打包`);
       }
       // 证书绑定的是**全局链当前尾**（issuer 单链跨会话共享）；不要按会话过滤回执——
       // 过滤会破坏 previousReceiptHash 连续性，也会让「链尾前缀」对不上。
@@ -373,7 +373,7 @@ export class OmniKernel {
   ): Promise<OmniKernelAatBundle> {
     const events = await this.agent.eventsOf(sessionId);
     if (events.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `OmniKernel: 会话 ${String(sessionId)} 没有事件，无法导出 AAT`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `OmniKernel: 会话 ${String(sessionId)} 没有事件，无法导出 AAT`);
     }
     const principal = this.config.auditPrincipal;
     const agentId = this.config.identity?.runtimeId() ?? 'urn:agent:omniharness';
@@ -392,7 +392,7 @@ export class OmniKernel {
     const conformal = ConformalAatVerifier.verify(built.records);
     if (!verdict.ok || !conformal.ok) {
       const codes = [...verdict.problems, ...conformal.problems].map((problem) => problem.code);
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `OmniKernel: AAT 复核失败（${codes.join(',')}），拒绝导出坏证据`,
       );
     }
@@ -469,7 +469,7 @@ export class OmniKernel {
     for (const selection of selections) {
       const events = await this.agent.eventsOf(selection.sessionId);
       if (events.length === 0) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, 
           `OmniKernel: 会话 ${String(selection.sessionId)} 没有事件，无法披露`,
         );
       }

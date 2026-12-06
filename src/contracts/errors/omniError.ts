@@ -31,6 +31,14 @@ export const ErrorCode = {
   EGRESS_BLOCKED: 'EGRESS_BLOCKED',
   /** 媒体容器损坏或不符合格式规范（动画 GIF 解码、媒体字节结构校验失败）。 */
   MEDIA_FORMAT_ERROR: 'MEDIA_FORMAT_ERROR',
+  /** 资源已存在（重复创建/注册）。 */
+  ALREADY_EXISTS: 'ALREADY_EXISTS',
+  /** 状态冲突（并发/顺序不满足）。 */
+  CONFLICT: 'CONFLICT',
+  /** 依赖未配置/未启用。 */
+  NOT_CONFIGURED: 'NOT_CONFIGURED',
+  /** 内核内部错误（非用户输入问题，需带上下文排查）。 */
+  INTERNAL_ERROR: 'INTERNAL_ERROR',
   /** 能力/特性未实现或不受支持。 */
   NOT_SUPPORTED: 'NOT_SUPPORTED',
   /** 完整性/签名/指纹校验失败（不可信输入）。 */

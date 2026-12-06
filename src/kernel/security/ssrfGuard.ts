@@ -184,7 +184,7 @@ export class SsrfGuard {
         if (error instanceof Error && error.message.startsWith(`SSRF 拦截`)) {
           throw error;
         }
-        throw new OmniError(ErrorCode.UNKNOWN, `SSRF 拦截: DNS 解析失败（${String(url.hostname)}）`);
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, `SSRF 拦截: DNS 解析失败（${String(url.hostname)}）`);
       }
     }
   }

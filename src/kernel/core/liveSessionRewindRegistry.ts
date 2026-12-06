@@ -100,7 +100,7 @@ export class LiveSessionRewindRegistry implements LiveSessionRewindPort {
         size,
         error: ErrorMessage.of(error),
       });
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `会话在跑但内存回卷失败（拒绝把回滚报告为成功）：${String(ErrorMessage.of(error))}`,
       );
     }

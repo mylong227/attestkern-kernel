@@ -106,7 +106,7 @@ export class ShellInvocation {
     shell: string = ShellInvocation.path(),
   ): { bin: string; args: string[] } {
     if (platform === 'win32') {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `PTY（tty）在当前平台不可用：Windows 原生无 pseudo-terminal，需 node-pty / conpty；` +
           `请改用非交互命令（或在该命令前加 \`winpty\`）；` +
           `若父进程本身跑在真终端里，交互式 TUI 请改用 shell_interactive（以 stdio: inherit 继承该终端）`,

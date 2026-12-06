@@ -86,7 +86,7 @@ export class SsrfPolicy {
       }
       const lowered = suffix.toLowerCase();
       if (!lowered.startsWith('.')) {
-        throw new OmniError(ErrorCode.UNKNOWN, `ssrfPolicy.internalSuffixes 必须以 "." 开头：${String(suffix)}`);
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, `ssrfPolicy.internalSuffixes 必须以 "." 开头：${String(suffix)}`);
       }
       return lowered;
     });
@@ -137,14 +137,14 @@ if (
   RAW_SSRF_DEFAULTS === null ||
   Array.isArray(RAW_SSRF_DEFAULTS)
 ) {
-  throw new OmniError(ErrorCode.UNKNOWN, 
+  throw new OmniError(ErrorCode.INTERNAL_ERROR, 
     `defaults/ssrf.json 顶层应为对象：{ metadataHosts, internalSuffixes, ipv4Blocks }`,
   );
 }
 const BUILTIN_SSRF_DEFAULTS = RAW_SSRF_DEFAULTS as SsrfPolicyConfig;
 for (const field of ['metadataHosts', 'internalSuffixes', 'ipv4Blocks'] as const) {
   if (!Array.isArray(BUILTIN_SSRF_DEFAULTS[field])) {
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.INTERNAL_ERROR, 
       `defaults/ssrf.json 必须同时给出 metadataHosts / internalSuffixes / ipv4Blocks 三个数组，` +
         `当前 ${String(field)} 缺失或不是数组 —— 任一段残缺都会让 SSRF 护栏静默变松，故按 fail-closed 当场拒绝。`,
     );

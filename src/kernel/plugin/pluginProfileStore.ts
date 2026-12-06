@@ -207,7 +207,7 @@ export class PluginProfileStore {
       }
     }
     if (missing.length > 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `无法激活 profile "${String(profile.name)}"：以下插件无法解析：${String(missing.join(', '))}`,
       );
     }

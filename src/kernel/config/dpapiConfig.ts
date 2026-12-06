@@ -78,7 +78,7 @@ export class DpapiConfig {
       return Dpapi.unprotect(cipher);
     } catch (error) {
       const reason = ErrorMessage.of(error);
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `配置字段 ${String(field)} 解密失败（${String(reason)}）：DPAPI 密文只能由同一 Windows 用户解密；` +
           `若配置被拷到别的机器/用户，请重新填写 API Key。`,
       );

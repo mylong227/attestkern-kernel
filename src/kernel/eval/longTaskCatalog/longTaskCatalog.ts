@@ -138,7 +138,7 @@ export class LongTaskCatalog {
     if (only === undefined || only.length === 0) return specs;
     const known = new Set(specs.map((spec) => spec.id));
     const unknown = only.filter((id) => !known.has(id));
-    if (unknown.length > 0) throw new OmniError(ErrorCode.UNKNOWN, `--only 含未知任务 id：${String(unknown.join(', '))}`);
+    if (unknown.length > 0) throw new OmniError(ErrorCode.INTERNAL_ERROR, `--only 含未知任务 id：${String(unknown.join(', '))}`);
     const keep = new Set(only);
     return specs.filter((spec) => keep.has(spec.id));
   }

@@ -287,7 +287,7 @@ export class LspProcessAdapter implements LspPort {
     }
     if (this.conn !== undefined) {
       if (this.conn.isDead) {
-        throw new OmniError(ErrorCode.UNKNOWN, `LSP 会话已终止（进程异常退出），请重建适配器`);
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, `LSP 会话已终止（进程异常退出），请重建适配器`);
       }
       return;
     }

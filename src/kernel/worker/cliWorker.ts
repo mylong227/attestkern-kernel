@@ -161,7 +161,7 @@ export class CliWorker implements Worker {
       };
     }
     if (WindowsShim.isBatch(this.options.command)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `无法安全解析 Windows 批处理命令（拒绝把 task 交给 cmd 解析）：${this.options.command}`,
       );
     }

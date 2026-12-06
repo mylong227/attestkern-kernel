@@ -150,7 +150,7 @@ export class Dpapi {
       },
     );
     if (result.error !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `DPAPI PowerShell 启动失败: ${String(result.error.message)}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `DPAPI PowerShell 启动失败: ${String(result.error.message)}`);
     }
     if (result.status !== 0) {
       throw new OmniError(ErrorCode.UNKNOWN, 

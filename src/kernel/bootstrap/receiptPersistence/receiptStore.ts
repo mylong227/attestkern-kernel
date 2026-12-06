@@ -96,7 +96,7 @@ export class ReceiptStore {
       });
     } catch (error) {
       if (error instanceof Error && error.message.includes(path)) throw error;
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `读取回执存档失败: ${String(path)}（${String(ErrorMessage.of(error))}）`,
       );
     }
@@ -142,12 +142,12 @@ export class ReceiptStore {
     pem = readFileSync(path, 'utf8');
   } catch (error) {
     if (ReceiptStore.isNotFound(error)) return undefined;
-    throw new OmniError(ErrorCode.UNKNOWN, `读取回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
+    throw new OmniError(ErrorCode.INTERNAL_ERROR, `读取回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
   try {
     return createPrivateKey(pem);
   } catch (error) {
-    throw new OmniError(ErrorCode.UNKNOWN, `回执签名密钥不可解析: ${String(path)}（${String(ErrorMessage.of(error))}）`);
+    throw new OmniError(ErrorCode.INTERNAL_ERROR, `回执签名密钥不可解析: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
   }
 
@@ -173,7 +173,7 @@ export class ReceiptStore {
       if (existing === undefined) throw error;
       return existing;
     }
-    throw new OmniError(ErrorCode.UNKNOWN, `写入回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
+    throw new OmniError(ErrorCode.INTERNAL_ERROR, `写入回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
   // 平台：chmod 在 Windows 上语义有限，失败吞掉；CI 无法构造该失败
   /* v8 ignore start */

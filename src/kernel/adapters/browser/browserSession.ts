@@ -235,14 +235,14 @@ export class BrowserSession implements BrowserActionPort {
       };
       const targetId = target.targetId;
       if (typeof targetId !== 'string') {
-        throw new OmniError(ErrorCode.UNKNOWN, `CDP Target.createTarget 未返回 targetId`);
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, `CDP Target.createTarget 未返回 targetId`);
       }
       const attached = (await client.send('Target.attachToTarget', {
         targetId,
         flatten: true,
       })) as { sessionId?: unknown };
       if (typeof attached.sessionId !== 'string') {
-        throw new OmniError(ErrorCode.UNKNOWN, `CDP Target.attachToTarget 未返回 sessionId`);
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, `CDP Target.attachToTarget 未返回 sessionId`);
       }
       this.pageSessionId = attached.sessionId;
       // ACT-01：console/network 观测。启用域失败不应让整个会话启动失败（老浏览器/裁剪版），
@@ -355,7 +355,7 @@ export class BrowserSession implements BrowserActionPort {
       session,
     )) as { data?: unknown };
     if (typeof result.data !== 'string' || result.data === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `CDP Page.captureScreenshot 未返回图像数据`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `CDP Page.captureScreenshot 未返回图像数据`);
     }
     return Buffer.from(result.data, 'base64');
   }

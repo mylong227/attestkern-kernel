@@ -34,7 +34,7 @@ export class TavilyWebSearch implements WebSearchProvider {
       signal: AbortSignal.timeout(SEARCH_TIMEOUT_MS),
     });
     if (!response.ok) {
-      throw new OmniError(ErrorCode.UNKNOWN, `Tavily 搜索失败：HTTP ${String(response.status)}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `Tavily 搜索失败：HTTP ${String(response.status)}`);
     }
     const body = (await response.json()) as {
       results?: readonly { title?: string; url?: string; content?: string }[];

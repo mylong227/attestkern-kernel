@@ -548,6 +548,6 @@ export class AatExporter {
    * @returns 永不返回。
    */
   private static exhaustiveAudit(record: never): ProjectedAat {
-    throw new OmniError(ErrorCode.UNKNOWN, `AAT_AUDIT_KIND_UNMAPPED: ${String((record as { kind?: unknown }).kind)}`);
+    throw new OmniError(ErrorCode.INTERNAL_ERROR, `AAT_AUDIT_KIND_UNMAPPED: ${String((record as { kind?: unknown }).kind)}`);
   }
 }

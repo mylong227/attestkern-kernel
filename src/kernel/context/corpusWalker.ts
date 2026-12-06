@@ -131,7 +131,7 @@ export class CorpusWalker {
     try {
       rootStat = statSync(root);
     } catch (error) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `语料根不可读：${String(root)}（${String(ErrorMessage.of(error))}）`,
       );
     }

@@ -17,7 +17,7 @@ export class WorkerRegistry {
    */
   public register(worker: Worker): void {
     if (this.workers.has(worker.name)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `worker 重复注册: ${String(worker.name)}`);
+      throw new OmniError(ErrorCode.ALREADY_EXISTS, `worker 重复注册: ${String(worker.name)}`);
     }
     this.workers.set(worker.name, worker);
   }

@@ -128,7 +128,7 @@ export class AcpQuestionUplink {
     // R17（PLAN-2026-11-M E8）：客户端未声明 elicitation 能力时**显式失败**而非静默空回答——
     // 旧行为让模型以为用户交了空选（误导后续决策）；失败文本可行动（改用单选题）。
     if (!this.deps.supportsElicitationForm) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         'ACP 客户端未声明 elicitation 能力，无法上行多选/开放题。请改用单选问题，或在 ACP 会话配置中启用 elicitation 支持。',
       );
     }
@@ -173,7 +173,7 @@ export class AcpQuestionUplink {
     // R17（PLAN-2026-11-M E8）：客户端未声明 elicitation 能力时**显式失败**而非静默空回答——
     // 旧行为让模型以为用户交了空选（误导后续决策）；失败文本可行动（改用单选题）。
     if (!this.deps.supportsElicitationForm) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         'ACP 客户端未声明 elicitation 能力，无法上行多选/开放题。请改用单选问题，或在 ACP 会话配置中启用 elicitation 支持。',
       );
     }

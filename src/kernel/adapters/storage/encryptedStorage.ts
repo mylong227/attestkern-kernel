@@ -50,7 +50,7 @@ export class EncryptedStorage implements StoragePort {
       const prefix = await this.storage.load(sessionId);
       if (prefix.length !== fromCount || prefix.some((event, index) =>
         Jcs.serialize(this.open(event, sessionId)) !== Jcs.serialize(events[index]))) {
-        throw new OmniError(ErrorCode.UNKNOWN, '加密存储追加前缀冲突');
+        throw new OmniError(ErrorCode.CONFLICT, '加密存储追加前缀冲突');
       }
       await this.storage.append!(sessionId, [
         ...prefix, ...events.slice(fromCount).map((event) => this.seal(event, sessionId)),

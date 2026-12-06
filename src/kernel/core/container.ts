@@ -46,7 +46,7 @@ export class Container implements ContainerPort {
   public register(key: ServiceKeyLike<unknown> | string, instance: unknown): void {
     const name = Container.nameOf(key);
     if (this.services.has(name)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `服务重复注册: ${String(name)}`);
+      throw new OmniError(ErrorCode.ALREADY_EXISTS, `服务重复注册: ${String(name)}`);
     }
     this.services.set(name, instance);
   }

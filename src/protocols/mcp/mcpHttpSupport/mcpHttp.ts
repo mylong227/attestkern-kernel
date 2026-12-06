@@ -73,7 +73,7 @@ export class McpHttp {
       throw new OmniError(ErrorCode.TIMEOUT, `McpHttpServer readTimeoutMs 必须是正整数`);
     }
     const corsOrigin = config.corsOrigin ?? McpHttp.CORS_ORIGIN_LOOPBACK_ECHO;
-    if (corsOrigin.trim() === '') throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer corsOrigin 不能为空`);
+    if (corsOrigin.trim() === '') throw new OmniError(ErrorCode.INTERNAL_ERROR, `McpHttpServer corsOrigin 不能为空`);
     return {
       host: config.host,
       port: config.port,

@@ -81,7 +81,7 @@ export class AesGcmSealer {
       throw new OmniError(ErrorCode.UNKNOWN, `密文格式损坏（期望 iv:cipher:tag 三段）`);
     }
     if (keys.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `密文解密失败：没有可用主密钥`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `密文解密失败：没有可用主密钥`);
     }
     let lastError: unknown;
     for (const key of keys) {

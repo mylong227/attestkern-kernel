@@ -302,7 +302,7 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
   ): T {
     if (requested === undefined) return current;
     if (order.indexOf(requested) < order.indexOf(current)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(label)}只可收紧不可放宽：${String(current)} → ${String(requested)}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `${String(label)}只可收紧不可放宽：${String(current)} → ${String(requested)}`);
     }
     return requested;
   }

@@ -38,6 +38,10 @@ test('错误码目录：语义码齐备且互不相同', () => {
       ErrorCode.NOT_SUPPORTED,
       ErrorCode.VERIFICATION_FAILED,
       ErrorCode.NETWORK_ERROR,
+      ErrorCode.ALREADY_EXISTS,
+      ErrorCode.CONFLICT,
+      ErrorCode.NOT_CONFIGURED,
+      ErrorCode.INTERNAL_ERROR,
     ],
     [
       'PATH_OUTSIDE_WORKSPACE',
@@ -51,6 +55,10 @@ test('错误码目录：语义码齐备且互不相同', () => {
       'NOT_SUPPORTED',
       'VERIFICATION_FAILED',
       'NETWORK_ERROR',
+      'ALREADY_EXISTS',
+      'CONFLICT',
+      'NOT_CONFIGURED',
+      'INTERNAL_ERROR',
     ],
   );
   assert.equal(new Set(values).size, values.length, '错误码不得重复');

@@ -102,7 +102,7 @@ export class ReceiptAssembler {
     if (history.count > 0 && Object.keys(trustStore).length > 0 && paths !== undefined) {
       const verdict = AuditPacks.verifyFile(paths.receiptsPath, issuerId, trustStore);
       if (!verdict.ok) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, 
           `回执存档复核失败（${String(paths.receiptsPath)}）：` +
             verdict.problems.map((problem) => `${problem.code}@${String(problem.seq)}`).join(' / '),
         );

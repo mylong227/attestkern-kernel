@@ -124,23 +124,23 @@ export class ReceiptChain implements ReceiptChainPort {
   ): string {
     const payload = receipt.payload;
     if (payload.issuerId !== this.options.issuerId) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `ReceiptChain 续链失败 @seq ${String(payload.seq)}：issuerId "${String(payload.issuerId)}" ` +
           `≠ 当前链 "${String(this.options.issuerId)}"（单 issuer 单链，不混链）`,
       );
     }
     if (payload.seq !== expectedSeq) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `ReceiptChain 续链失败：第 ${String(expectedSeq)} 条回执 seq=${String(payload.seq)}（必须从 1 连续）`,
       );
     }
     if (payload.previousReceiptHash !== previousHash) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `ReceiptChain 续链失败 @seq ${String(payload.seq)}：previousReceiptHash 与上一条 payloadHash 不相接`,
       );
     }
     if (seen.has(payload.receiptId)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `ReceiptChain 续链失败 @seq ${String(payload.seq)}：receiptId 重复（${String(payload.receiptId)}）`,
       );
     }
@@ -297,7 +297,7 @@ export class ReceiptChain implements ReceiptChainPort {
   public async signSummary(): Promise<SignedReceiptSummary> {
     const signer = this.options.signer;
     if (signer === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `ReceiptChain.signSummary 需要注入 signer：无签名私钥时无法签发可信摘要` +
           `（可改用 summary() 走自己的带外通道）`,
       );

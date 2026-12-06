@@ -302,7 +302,7 @@ export class AtomicFileWriter {
         await new Promise((resolve) => setTimeout(resolve, delay));
       }
     }
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.INTERNAL_ERROR, 
       `原子替换失败（${String(AtomicFileWriter.MAX_RENAME_ATTEMPTS)} 次重试后目标仍被占用或不可写）: ${String(to)}` +
         `；原因：${String(ErrorMessage.of(last))}`,
       { cause: last },
@@ -335,7 +335,7 @@ export class AtomicFileWriter {
         AtomicFileWriter.sleepSync(delay);
       }
     }
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.INTERNAL_ERROR, 
       `原子替换失败（${String(AtomicFileWriter.MAX_RENAME_ATTEMPTS)} 次重试后目标仍被占用或不可写）: ${String(to)}` +
         `；原因：${String(ErrorMessage.of(last))}`,
       { cause: last },

@@ -140,7 +140,7 @@ export class ModelReasoningEfforts {
       effort
     ];
     if (budget === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `Anthropic 无法把 reasoningEffort=${String(JSON.stringify(effort))} 映射成思考预算；` +
           `可接受取值：none | ${String(Object.keys(ModelReasoningEfforts.ANTHROPIC_BUDGETS).join(' | '))}` +
           `（Anthropic 必须换算成具体 token 预算，猜一个数字等于静默降级）`,

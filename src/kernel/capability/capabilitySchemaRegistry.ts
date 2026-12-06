@@ -27,7 +27,7 @@ export class CapabilitySchemaRegistry implements CapabilitySchemaRegistryPort {
    */
   public register(schema: CapabilitySchema): void {
     if (this.schemas.has(schema.kind)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产类型重复注册: ${String(schema.kind)}`);
+      throw new OmniError(ErrorCode.ALREADY_EXISTS, `资产类型重复注册: ${String(schema.kind)}`);
     }
     this.schemas.set(schema.kind, schema);
   }

@@ -190,7 +190,7 @@ export class Parser {
         i = j;
         continue;
       }
-      throw new OmniError(ErrorCode.UNKNOWN, `无法识别的字符: ${String(c)}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `无法识别的字符: ${String(c)}`);
     }
     return toks;
   }

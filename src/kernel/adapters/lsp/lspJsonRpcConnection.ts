@@ -179,7 +179,7 @@ export class LspJsonRpcConnection {
   private send(msg: JsonRpcMessage): void {
     const stdin = this.proc?.stdin;
     if (stdin === null || stdin === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `LSP 子进程 stdin 不可用`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `LSP 子进程 stdin 不可用`);
     }
     const payload = Buffer.from(JSON.stringify(msg), 'utf8');
     stdin.write(`Content-Length: ${payload.length}\r\n\r\n`);

@@ -71,7 +71,7 @@ export class SkillRegistry implements SkillPort {
    */
   public register(skill: Skill): void {
     if (this.skills.has(skill.name)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `技能重复注册: ${String(skill.name)}`);
+      throw new OmniError(ErrorCode.ALREADY_EXISTS, `技能重复注册: ${String(skill.name)}`);
     }
     this.skills.set(skill.name, skill);
   }
@@ -84,7 +84,7 @@ export class SkillRegistry implements SkillPort {
    */
   public registerLazy(meta: Skill, loader: () => SkillEntry | undefined): void {
     if (this.skills.has(meta.name)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `技能重复注册: ${String(meta.name)}`);
+      throw new OmniError(ErrorCode.ALREADY_EXISTS, `技能重复注册: ${String(meta.name)}`);
     }
     this.skills.set(meta.name, { ...meta, instructions: '' });
     this.lazy.set(meta.name, loader);

@@ -105,7 +105,7 @@ export class ConfigFileCodec {
       throw new OmniError(ErrorCode.UNKNOWN, `${source}: 未知配置键 "${key}"（旧扁平键或拼写错误）`);
     }
     if (hasFlat && hasGroup) {
-      throw new OmniError(ErrorCode.UNKNOWN, `${source}: 不能混用旧扁平键与嵌套配置段；请统一为嵌套写法`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `${source}: 不能混用旧扁平键与嵌套配置段；请统一为嵌套写法`);
     }
     return flat as FileConfig;
   }

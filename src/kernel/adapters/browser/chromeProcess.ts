@@ -258,7 +258,7 @@ export class ChromeProcess {
       const deadline = Date.now() + timeoutMs;
       for (;;) {
         if (spawnError !== undefined) {
-          throw new OmniError(ErrorCode.UNKNOWN, `浏览器进程启动失败: ${String(spawnError.message)}`);
+          throw new OmniError(ErrorCode.INTERNAL_ERROR, `浏览器进程启动失败: ${String(spawnError.message)}`);
         }
         if (fromStderr !== undefined) {
           return fromStderr;

@@ -585,7 +585,7 @@ export class ApplyPatchTool {
       if (ApplyPatchTool.isMissing(error)) {
         return { content: '', existed: false };
       }
-      throw new OmniError(ErrorCode.UNKNOWN, `读取 ${String(target)} 失败: ${String(ErrorMessage.of(error))}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `读取 ${String(target)} 失败: ${String(ErrorMessage.of(error))}`);
     }
   }
 

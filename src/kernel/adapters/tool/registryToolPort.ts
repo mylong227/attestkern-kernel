@@ -29,7 +29,7 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
    */
   public register(definition: ToolDefinition, handler: ToolHandler): void {
     if (this.tools.has(definition.name)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `工具重复注册: ${String(definition.name)}`);
+      throw new OmniError(ErrorCode.ALREADY_EXISTS, `工具重复注册: ${String(definition.name)}`);
     }
     this.tools.set(definition.name, { definition, handler });
   }

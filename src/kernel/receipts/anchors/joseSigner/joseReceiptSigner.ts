@@ -41,7 +41,7 @@ export class JoseReceiptSigner implements ReceiptSigner {
       // 私钥可能是 node KeyObject 或 jose/webcrypto CryptoKey——两者 createPublicKey 都接受。
       return createPublicKey(this.privateKey as never).export({ type: 'spki', format: 'pem' }).toString();
     } catch (error) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `publicSpki() 无法从当前私钥形态导出公钥：${String(ErrorMessage.of(error))}`,
       );
     }

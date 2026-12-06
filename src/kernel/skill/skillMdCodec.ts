@@ -44,7 +44,7 @@ export class SkillMdCodec {
       if (trimmed === '' || trimmed.startsWith('#')) continue;
       const at = trimmed.indexOf(':');
       if (at <= 0) {
-        throw new OmniError(ErrorCode.UNKNOWN, `SKILL.md frontmatter 无法解析：${String(trimmed)}`);
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, `SKILL.md frontmatter 无法解析：${String(trimmed)}`);
       }
       fields.set(trimmed.slice(0, at).trim(), trimmed.slice(at + 1).trim());
     }

@@ -68,7 +68,7 @@ export class OmniKernelSupport {
     tools: readonly ToolDefinition[],
   ): Promise<SignedExecutionCertificate> {
     if (signer === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `OmniKernel: 执行证书需要回执签名器（receipts 开启且未设 sign:false）——未签名证书无法证明来源，故不产出`,
       );
     }

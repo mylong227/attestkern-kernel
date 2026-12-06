@@ -160,7 +160,7 @@ export class LinuxLandlockSandbox implements SandboxPort {
   public wrapCommand(command: string, cwd: string): string {
     const argv = this.dryRun('/bin/sh', ['-c', command], cwd);
     if (argv.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `landlock helper 不可用，拒绝执行（fail-closed）`);
+      throw new OmniError(ErrorCode.NOT_READY, `landlock helper 不可用，拒绝执行（fail-closed）`);
     }
     return PosixShell.command(argv);
   }

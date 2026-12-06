@@ -55,7 +55,7 @@ export class PluginManager {
    */
   public async register(plugin: Plugin): Promise<void> {
     if (this.plugins.has(plugin.meta.name)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `插件重复注册: ${String(plugin.meta.name)}`);
+      throw new OmniError(ErrorCode.ALREADY_EXISTS, `插件重复注册: ${String(plugin.meta.name)}`);
     }
     this.gate?.assertAllowed(plugin.meta.name, plugin.meta.permissions);
     this.plugins.set(plugin.meta.name, plugin);
@@ -227,7 +227,7 @@ export class PluginManager {
         }
         const reserved = this.reservedRpcProvider?.();
         if (reserved?.has(method) === true) {
-          throw new OmniError(ErrorCode.UNKNOWN, `插件 "${String(plugin.meta.name)}" 的 RPC 方法 "${String(method)}" 与宿主内置方法冲突`);
+          throw new OmniError(ErrorCode.CONFLICT, `插件 "${String(plugin.meta.name)}" 的 RPC 方法 "${String(method)}" 与宿主内置方法冲突`);
         }
         const existing = this.pluginRpc.get(method);
         if (existing !== undefined) {

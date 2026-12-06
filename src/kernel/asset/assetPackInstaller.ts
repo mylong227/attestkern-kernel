@@ -339,7 +339,7 @@ export class AssetPackInstaller implements AssetPackPort {
             failedRemovals.push(`${done}: ${ErrorMessage.of(removeErr)}`);
           }
         }
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.INTERNAL_ERROR, 
           `入账失败（${String(name)}）：${String(ErrorMessage.of(err)) +
               (failedRemovals.length > 0
                 ? `；补偿撤销失败：${failedRemovals.join('；')}`

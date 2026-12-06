@@ -31,7 +31,7 @@ export class ExternalCliWorker {
     const tokens = ExternalCliWorker.tokenize(spec.slice(at + 1));
     const command = tokens[0];
     if (command === undefined || command === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `--worker-external 的命令不能为空：${spec}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `--worker-external 的命令不能为空：${spec}`);
     }
     return { name, command, args: tokens.slice(1) };
   }

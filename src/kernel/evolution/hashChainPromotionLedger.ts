@@ -495,7 +495,7 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
       this.appender.appendSync(JSON.stringify(entry));
     } catch (err) {
       // 未推进内存态（emit 在 flush 成功后才 push/count），无需回滚。
-      throw new OmniError(ErrorCode.UNKNOWN, `台账落盘失败：${String(err)}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `台账落盘失败：${String(err)}`);
     }
   }
 

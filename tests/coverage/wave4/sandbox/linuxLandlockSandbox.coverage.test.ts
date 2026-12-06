@@ -317,7 +317,7 @@ test('wrapCommand：helper 可用时把 shell 命令包进 helper，不可用时
     (error: unknown) =>
       error instanceof Error &&
       'code' in error &&
-      (error as { code: unknown }).code === ErrorCode.UNKNOWN &&
+      (error as { code: unknown }).code === ErrorCode.NOT_READY &&
       /fail-closed/u.test(error.message),
   );
 });
