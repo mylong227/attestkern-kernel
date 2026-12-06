@@ -264,6 +264,7 @@ const replayRolledBackStep = async (
   persister.dispose();
 };
 
+// 条件跳过：本机无 git 时无法回滚到检查点。
 test.skipIf(!gitAvailable)('回滚到检查点后重跑同一步：新 requestHash 与历史逐字节等价（R10/D1）', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-request-hash-'));
   const checkpointState = mkdtempSync(join(tmpdir(), 'omni-request-hash-state-'));

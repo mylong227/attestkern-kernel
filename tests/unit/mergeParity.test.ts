@@ -42,6 +42,7 @@ describe('三方合并差分等价（R35）', () => {
     // 根设置失败 ⇔ 原生不可用。
   }
 
+// 条件跳过：原生扩展未构建时只跑 JS 路径。
   test.skipIf(!nativeOk)('随机化行级/字符级变更 ×200：JS 与 Rust 输出逐字节一致', () => {
     const random = rng();
     const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)] as T;
@@ -80,6 +81,7 @@ describe('三方合并差分等价（R35）', () => {
     assert.equal(mismatches, 0);
   });
 
+// 条件跳过：原生扩展未构建时只跑 JS 路径。
   test.skipIf(!nativeOk)('冲突与 CRLF 场景逐字节一致', () => {
     const base = 'const a = 1;\nconst b = 2;\nconst c = 3;';
     const ours = 'const a = 2;\nconst b = 2;\nconst c = 3;';
@@ -98,6 +100,7 @@ describe('三方合并差分等价（R35）', () => {
     if (js2.ok) assert.equal(js2.content, n2.content);
   });
 
+// 条件跳过：原生扩展未构建时只跑 JS 路径。
   test.skipIf(!nativeOk)('1400 行合并：原生路径耗时（对照 JS ~1ms 区间）', () => {
     const line = (i: number) => `line ${String(i)}：这是第 ${String(i)} 行的内容，用于压测三方合并的吞吐。`;
     // 规模上限：cells=(lines+1)² ≤ 2M ⇒ lines ≤ ~1413。20K 行超限走 too-large（两侧一致但无差分价值）。

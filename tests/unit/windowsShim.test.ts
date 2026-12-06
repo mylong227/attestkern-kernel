@@ -27,11 +27,13 @@ test('WindowsShim：非 Windows 平台一律不解析', () => {
   assert.equal(WindowsShim.resolve('whatever.cmd'), undefined);
 });
 
+// 条件跳过：仅 Windows 具备 .cmd/.bat 垫片语义。
 test.skipIf(!IS_WINDOWS)('WindowsShim：原生可执行文件直接返回自身（零前置参数）', () => {
   const resolved = WindowsShim.resolve(process.execPath);
   assert.deepEqual(resolved, { command: resolve(process.execPath), argsPrefix: [] });
 });
 
+// 条件跳过：仅 Windows 具备 .cmd/.bat 垫片语义。
 test.skipIf(!IS_WINDOWS)('WindowsShim：定位不到的裸名返回 undefined，且失败结果被缓存', () => {
   const command = 'omni-shim-not-a-real-command-xyz';
   assert.equal(WindowsShim.resolve(command), undefined);
@@ -39,6 +41,7 @@ test.skipIf(!IS_WINDOWS)('WindowsShim：定位不到的裸名返回 undefined，
   assert.equal(WindowsShim.resolve(command), undefined);
 });
 
+// 条件跳过：仅 Windows 具备 .cmd/.bat 垫片语义。
 test.skipIf(!IS_WINDOWS)('WindowsShim：isBatch 只认 .cmd / .bat，不认宿主可执行与未知路径', () => {
   const dir = makeDir();
   try {
@@ -57,6 +60,7 @@ test.skipIf(!IS_WINDOWS)('WindowsShim：isBatch 只认 .cmd / .bat，不认宿�
   }
 });
 
+// 条件跳过：仅 Windows 具备 .cmd/.bat 垫片语义。
 test.skipIf(!IS_WINDOWS)('WindowsShim：SET + 末行 %* 的垫片解析出 node + JS 入口', () => {
   const dir = makeDir();
   try {
@@ -88,6 +92,7 @@ test.skipIf(!IS_WINDOWS)('WindowsShim：SET + 末行 %* 的垫片解析出 node 
   }
 });
 
+// 条件跳过：仅 Windows 具备 .cmd/.bat 垫片语义。
 test.skipIf(!IS_WINDOWS)(
   'WindowsShim：认不出的垫片返回 undefined（无 %* / 无 JS 入口 / 入口不存在）',
   () => {
@@ -119,6 +124,7 @@ test.skipIf(!IS_WINDOWS)(
   },
 );
 
+// 条件跳过：仅 Windows 具备 .cmd/.bat 垫片语义。
 test.skipIf(!IS_WINDOWS)('WindowsShim：裸名经 where.exe 定位（优先真实 .exe）', () => {
   const resolved = WindowsShim.resolve('node');
   assert.notEqual(resolved, undefined);
@@ -126,6 +132,7 @@ test.skipIf(!IS_WINDOWS)('WindowsShim：裸名经 where.exe 定位（优先真�
   assert.deepEqual(resolved?.argsPrefix, []);
 });
 
+// 条件跳过：仅 Windows 具备 .cmd/.bat 垫片语义。
 test.skipIf(!IS_WINDOWS)('WindowsShim：目录形态的 .cmd 读取失败不抛出（fail-closed）', () => {
   const dir = makeDir();
   try {

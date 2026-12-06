@@ -14,7 +14,7 @@ import { join, relative } from 'node:path';
 interface HygieneFinding {
   readonly file: string;
   readonly line: number;
-  readonly kind: 'zero-assertion' | 'naked-skip';
+  readonly kind: 'zero-assertion' | 'naked-skip' | 'undocumented-skip';
   readonly title: string;
 }
 
@@ -26,6 +26,7 @@ export class TestHygieneCheck {
   private static readonly TEST_START = /^\s*(?:test|it)(?:\.each\([^)]*\))?\s*\(/u;
   private static readonly ASSERTION = /\bassert\.\w+\(|\bexpect\(|\bassert\w+\(/u;
   private static readonly NAKED_SKIP = /^\s*(?:test|it)\.skip\s*\(/u;
+  private static readonly SKIP_IF = /skipIf\s*\(/u;
 
   /** 扫描根目录。 */
   public static scan(root: string, limit = 40): HygieneFinding[] {
@@ -58,6 +59,12 @@ export class TestHygieneCheck {
     let index = 0;
     while (index < lines.length) {
       const line = lines[index] ?? '';
+      if (TestHygieneCheck.SKIP_IF.test(line)) {
+        const above = lines[index - 1] ?? '';
+        if (!line.includes('hygiene-ok') && !above.includes('//') && !above.includes('hygiene-ok')) {
+          findings.push({ file, line: index + 1, kind: 'undocumented-skip', title: line.trim().slice(0, 80) });
+        }
+      }
       if (TestHygieneCheck.NAKED_SKIP.test(line)) {
         findings.push({ file, line: index + 1, kind: 'naked-skip', title: line.trim().slice(0, 80) });
       }

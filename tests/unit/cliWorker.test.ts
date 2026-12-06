@@ -158,6 +158,7 @@ test('CliWorker：非法超时值（0 / NaN）回落默认上限而不是立即�
   }
 });
 
+// 条件跳过：仅 Windows 具备 CLI Worker 的垫片语义。
 test.skipIf(process.platform !== 'win32')(
   'CliWorker：Windows .cmd 垫片解析为 node <entry.js>（任务文本不过 cmd 解析）',
   async () => {
@@ -193,6 +194,7 @@ test.skipIf(process.platform !== 'win32')(
   },
 );
 
+// 条件跳过：仅 Windows 具备 CLI Worker 的垫片语义。
 test.skipIf(process.platform !== 'win32')(
   'CliWorker：无法安全解析的批处理命令 fail-closed（拒绝交给 cmd）',
   async () => {
@@ -215,6 +217,7 @@ test.skipIf(process.platform !== 'win32')(
   },
 );
 
+// 条件跳过：仅 Windows 具备 CLI Worker 的垫片语义。
 test.skipIf(process.platform !== 'win32')(
   'CliWorker：shell:true 下的原生 .exe 直接 spawn（不经垫片解析）',
   async () => {

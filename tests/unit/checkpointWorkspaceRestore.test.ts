@@ -51,6 +51,7 @@ const repo = (): string => {
   return root;
 };
 
+// 条件跳过：本机无 git 时无法构造检查点快照。
 test.skipIf(!gitAvailable)('快照内文件：回滚恢复内容（与事件回滚同一次操作）', async () => {
   const root = repo();
   const stateDir = mkdtempSync(join(tmpdir(), 'omni-ckpt-state-'));
@@ -89,6 +90,7 @@ test('无 snapshotter：只回滚事件，不改文件（诚实边界）', async
   }
 });
 
+// 条件跳过：本机无 git 时无法构造检查点快照。
 test.skipIf(!gitAvailable)('快照外文件：快照时干净的文件、快照后新建的文件不恢复（已知边界）', async () => {
   const root = repo();
   const stateDir = mkdtempSync(join(tmpdir(), 'omni-ckpt-state-'));

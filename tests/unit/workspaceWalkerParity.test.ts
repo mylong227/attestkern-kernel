@@ -62,6 +62,7 @@ describe('工作区文件遍历差分等价（R36）', () => {
   const nativeWalk = (options: WalkOptions): { files: string[]; truncated: boolean } =>
     kernel.walkFiles(workspace, options);
 
+// 条件跳过：原生扩展未构建时只跑 JS 路径。
   test.skipIf(!nativeOk)('全量遍历逐字节一致（含截断标记）', async () => {
     const js = await jsWalk({});
     const nativeResult = nativeWalk({});
@@ -69,6 +70,7 @@ describe('工作区文件遍历差分等价（R36）', () => {
     assert.equal(js.truncated, nativeResult.truncated);
   });
 
+// 条件跳过：原生扩展未构建时只跑 JS 路径。
   test.skipIf(!nativeOk)('maxFiles 截断子集逐字节一致', async () => {
     const js = await jsWalk({ maxFiles: 3 });
     const nativeResult = nativeWalk({ maxFiles: 3 });
@@ -76,6 +78,7 @@ describe('工作区文件遍历差分等价（R36）', () => {
     assert.equal(js.truncated, nativeResult.truncated);
   });
 
+// 条件跳过：原生扩展未构建时只跑 JS 路径。
   test.skipIf(!nativeOk)('includeHidden 与自定义忽略目录一致', async () => {
     const js = await jsWalk({ includeHidden: true, ignoredDirs: ['src'] });
     const nativeResult = nativeWalk({ includeHidden: true, ignoredDirs: ['src'] });
@@ -83,6 +86,7 @@ describe('工作区文件遍历差分等价（R36）', () => {
     assert.equal(js.truncated, nativeResult.truncated);
   });
 
+// 条件跳过：原生扩展未构建时只跑 JS 路径。
   test.skipIf(!nativeOk)('深度上限一致', async () => {
     const js = await jsWalk({ maxDepth: 1 });
     const nativeResult = nativeWalk({ maxDepth: 1 });
@@ -90,6 +94,7 @@ describe('工作区文件遍历差分等价（R36）', () => {
     assert.equal(js.truncated, nativeResult.truncated);
   });
 
+// 条件跳过：原生扩展未构建时只跑 JS 路径。
   test.skipIf(!nativeOk)('真实仓树全量遍历一致（含耗时对照，R36 下沉验收）', async () => {
     // 真实仓树（数千文件）上的正确性对等 + 耗时对照（数字记 CHANGELOG，不进 docs）。
     const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
