@@ -335,6 +335,8 @@ export class BrowserScreenshotTool {
         call.arguments['wait_ms'],
         BrowserScreenshotTool.DEFAULT_WAIT_MS,
         BrowserScreenshotTool.MAX_WAIT_MS,
+        // 等待时长与视口尺寸不同：0 是合法「不额外等待」，不能套用 64 的尺寸下界。
+        0,
       ),
     };
     const target = this.resolveOutputPath(
@@ -520,12 +522,14 @@ export class BrowserScreenshotTool {
    * @param raw 原始参数值。
    * @param fallback 默认值。
    * @param max 允许上界（默认按视口尺寸上界）。
+   * @param min 允许下界（视口尺寸 64；等待时长 0）。
    * @returns 夹紧后的整数。
    */
   private static clamp(
     raw: unknown,
     fallback: number,
     max: number = BrowserScreenshotTool.MAX_DIMENSION,
+    min: number = BrowserScreenshotTool.MIN_DIMENSION,
   ): number {
     if (raw === undefined || raw === null || raw === '') {
       return fallback;
@@ -534,7 +538,7 @@ export class BrowserScreenshotTool {
     if (!Number.isFinite(value) || value <= 0) {
       return fallback;
     }
-    return Math.min(Math.max(Math.round(value), BrowserScreenshotTool.MIN_DIMENSION), max);
+    return Math.min(Math.max(Math.round(value), min), max);
   }
 
   /**

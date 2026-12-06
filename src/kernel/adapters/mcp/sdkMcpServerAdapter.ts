@@ -44,7 +44,7 @@ import type { InMemoryPair } from "./sdkMcpServerAdapter/inMemoryPair.ts";
  * 每次 `createMcpServer()` 生成一个独立的 SDK server 实例（工具清单在创建时快照注册）。
  */
 export class SdkMcpServerAdapter {
-  /** SDK 实际对外服务的协议版本（`LATEST_PROTOCOL_VERSION`，v2.4 为 2026-07-28）。 */
+  /** SDK 实际对外服务的协议版本（取 SDK 的 `LATEST_PROTOCOL_VERSION`，不在本仓硬编码日期）。 */
   public static readonly PROTOCOL_VERSION = LATEST_PROTOCOL_VERSION;
   /** SDK 支持的全部协议版本（用于诚实声明/回落判断）。 */
   public static readonly SUPPORTED_PROTOCOL_VERSIONS: readonly string[] = [
@@ -52,7 +52,11 @@ export class SdkMcpServerAdapter {
   ];
 
   /**
-   * SDK 是否原生支持 2026-07-28（v2 原生支持 ⇒ `mcp serve` 可走 SDK 路径）。
+   * SDK 是否原生支持 2026-07-28。
+   *
+   * 以 SDK 实际导出的版本表为准：当前依赖 `@modelcontextprotocol/client@2.4.0` 的
+   * `LATEST_PROTOCOL_VERSION` 是 2025-11-25，因此本方法返回 false——装配层应据此走
+   * 非 SDK 路径/降级语义，而不是假设「v2.4 就支持 2026-07-28」。
    * @returns 支持为 true。
    */
   public static supportsProtocol20260728(): boolean {

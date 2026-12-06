@@ -402,7 +402,8 @@ export class SdkMcpClientAdapter implements McpClientPort {
    * @param entry SDK 工具描述（未知形状）。
    * @returns 本仓工具描述。
    */
-  private static toolOf(entry: unknown): McpToolDescriptor {    const record = entry as {
+  private static toolOf(entry: unknown): McpToolDescriptor {
+    const record = entry as {
       readonly name?: unknown;
       readonly description?: unknown;
       readonly inputSchema?: unknown;
