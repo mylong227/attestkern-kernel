@@ -14,6 +14,8 @@ import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** 选择性披露包领域类（纯静态：最小披露构建与离线复核的唯一实现）。 */
 export class DisclosurePacks {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 披露包形状（schema 即类型表；结构与判定的对齐由 M18 契约判据钉死）。 */

@@ -3,6 +3,8 @@ import type { ShapeCheck } from "../shapeGuard/shapeCheck.ts";
 
 /** 声明式形状组合子（纯静态：无状态、零依赖、可组合）。 */
 export class Shape {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
   /** 字符串。 */
   public static isString(value: unknown): value is string {

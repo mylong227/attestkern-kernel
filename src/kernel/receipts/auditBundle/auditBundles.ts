@@ -17,6 +17,8 @@ import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** 审计包领域类（纯静态：构建/签名/摘要/四层一次复核的唯一实现）。 */
 export class AuditBundles {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 审计包形状（schema 即类型表；结构与判定的对齐由 M16 契约判据钉死）。 */

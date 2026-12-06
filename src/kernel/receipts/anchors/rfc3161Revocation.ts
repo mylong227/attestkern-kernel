@@ -33,6 +33,8 @@ import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
  * 离线 CRL / OCSP 吊销检查器（纯静态）。
  */
 export class Rfc3161Revocation {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

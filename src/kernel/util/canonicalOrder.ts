@@ -6,6 +6,8 @@
  * **字节级可复现**的。本类按 UTF-16 代码单元比较，与 `Jcs` 的键序口径一致。
  */
 export class CanonicalOrder {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

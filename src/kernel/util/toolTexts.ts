@@ -6,6 +6,8 @@ import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 工具定义文案目录（`defaults/tool-texts.json`：工具名 → 描述）。 */
 export class ToolTexts {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   private static data: Readonly<Record<string, string>> | undefined;

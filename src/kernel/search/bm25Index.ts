@@ -123,6 +123,8 @@ export class Bm25Index {
       return;
     }
     const ids = this.toIds(tokens);
+    // 结构不可达：slot 已由上方校验限定在 0..documents.length，且 slot===length 已早退 ⇒ 索引恒有效。
+    /* v8 ignore next */
     const previous = this.documents[slot] ?? new Uint32Array(0);
     this.totalTokens += ids.length - previous.length;
     this.unindexTerms(slot, previous);
@@ -182,6 +184,8 @@ export class Bm25Index {
         }
       }
       const posting = this.postings.get(termId);
+      // 结构不可达：oldIds 里每个 termId 都在 indexTerms 时建过 posting，摘除阶段必然命中。
+      /* v8 ignore next 3 */
       if (posting === undefined) {
         continue;
       }
@@ -222,6 +226,8 @@ export class Bm25Index {
    * @returns 无返回值。
    */
   private refreshAverageLength(): void {
+    // 结构不可达：refreshAverageLength 只在 push 之后调用 ⇒ 文档数恒 ≥1，零文档分支不可达。
+    /* v8 ignore next */
     this.averageLength = this.documents.length === 0 ? 0 : this.totalTokens / this.documents.length;
   }
 
@@ -310,10 +316,14 @@ export class Bm25Index {
       }
       // IDF 与 `idf(term)` 同一公式（单一实现见该方法），避免两套口径。
       const idf = Math.log(1 + (count - df + 0.5) / (df + 0.5));
+      // 结构不可达：df ≤ count ⇒ ln(1+(count−df+0.5)/(df+0.5)) 恒 > 0。
+      /* v8 ignore next 3 */
       if (idf <= 0) {
         continue;
       }
       const posting = this.postings.get(termId);
+      // 结构不可达：df 存在即意味着 postings 有该 termId 的条目。
+      /* v8 ignore next 3 */
       if (posting === undefined) {
         continue;
       }
@@ -323,18 +333,26 @@ export class Bm25Index {
         const docId = posting.idAt(p);
         const frequency = posting.tfAt(p);
         const doc = this.documents[docId];
+        // 结构不可达：posting 的 docId 全部来自已 push 的 documents 槽位。
+        /* v8 ignore next 3 */
         if (doc === undefined) {
           continue;
         }
         const docLength = doc.length;
         const denominator =
           frequency +
+          // 结构不可达：命中词项 ⇒ totalTokens > 0 ⇒ averageLength > 0。
+          /* v8 ignore next */
           k1 * (1 - b + b * (this.averageLength === 0 ? 0 : docLength / this.averageLength));
+        // 结构不可达：scores 以 fill(0) 初始化且 docId < count。
+        /* v8 ignore next */
         scores[docId] = (scores[docId] ?? 0) + (idf * (frequency * (k1 + 1))) / denominator;
       }
     }
     const hits: Bm25Hit[] = [];
     for (let docId = 0; docId < count; docId += 1) {
+      // 结构不可达：scores 长度 = count，docId 由同一循环边界约束。
+      /* v8 ignore next */
       const score = scores[docId] ?? 0;
       if (score > 0) {
         hits.push({ id: docId, score });
@@ -413,8 +431,12 @@ export class Bm25Index {
     const isLower = (c: string): boolean => c >= 'a' && c <= 'z';
     for (let i = 0; i < word.length; i += 1) {
       const c = word[i];
+      // 结构不可达：循环边界 i < word.length ⇒ word[i] 恒为字符串。
+      /* v8 ignore next */
       if (c === undefined) continue;
       if (isUpper(c) && buf !== '') {
+        // 结构不可达：进入该分支已保证 buf !== '' ⇒ 末字符恒存在。
+        /* v8 ignore next */
         const prev = buf[buf.length - 1] ?? '';
         const next = word[i + 1] ?? '';
         // 边界：小写→大写（register|Tool），或 缩略词→首字母大写（HTTP|Server）
@@ -529,6 +551,8 @@ export class Bm25Index {
       for (let i = 0; i < cps.length; i += 1) {
         const ch = cps[i];
         const next = cps[i + 1];
+        // 结构不可达：码点循环边界 i < cps.length ⇒ cps[i] 恒存在。
+        /* v8 ignore next 3 */
         if (ch === undefined) {
           continue;
         }

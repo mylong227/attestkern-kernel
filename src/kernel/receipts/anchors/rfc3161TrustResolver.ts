@@ -18,6 +18,8 @@ export type { TrustMaterial } from "./rfc3161TrustResolver/trustMaterial.ts";
  * 在该公钥下是否通过。不判证书链、不判吊销、不构造结论。
  */
 export class Rfc3161TrustResolver {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

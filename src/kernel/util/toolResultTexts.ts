@@ -17,6 +17,8 @@ import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
  * 检测点保留（分层裁决记录入 CHANGELOG 2026-11-08 条目，审计底稿已归档）。
  */
 export class ToolResultTexts {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 已校验文案表（进程内只读一次）。 */

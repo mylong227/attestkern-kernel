@@ -21,6 +21,8 @@ const FILE = fileURLToPath(new URL('../../../defaults/bootstrap-texts.json', imp
  * 仅配置加载层使用；业务文案直接写在调用点（TS 模板字面量），不再经通用键目录。
  */
 export class BootstrapTexts {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 已加载的扁平文案表。 */

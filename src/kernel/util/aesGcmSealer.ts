@@ -24,6 +24,8 @@ export class AesGcmSealer {
   /** 应用级 KDF 盐（固定值；见类注释的诚实边界）。 */
   private static readonly APP_SALT = 'omniharness-aes-256-gcm-v2';
 
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

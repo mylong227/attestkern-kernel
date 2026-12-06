@@ -10,6 +10,8 @@ import { CancelledError } from '../core/loop/cancelledError.ts';
  * 两者任一成立即取消——取消不是失败，不得伪装成 policy-denial 或 RUN_ERROR。
  */
 export class CancellationClassifier {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

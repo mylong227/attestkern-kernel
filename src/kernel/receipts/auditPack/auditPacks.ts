@@ -19,6 +19,8 @@ import { ReceiptChain } from "../receiptChain.ts";
 
 /** 审计包复核领域类（纯静态：零出网复核器的唯一实现）。 */
 export class AuditPacks {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 回执签名形态（kid 指向复核方信任根；value 为 base64url）。 */

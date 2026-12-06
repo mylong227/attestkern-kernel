@@ -22,6 +22,8 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 const SUMMARY_MAX_CHARS = 160;
 
 export class AuditTimelineHtml {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

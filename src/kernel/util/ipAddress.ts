@@ -92,6 +92,8 @@ export class IpAddress {
     // 2026-11-12 审计 P1（M52）：前导零按十进制读会把八进制形字面量判成公网
     // （`::ffff:0177.000.000.001` → 177.0.0.1 放行，真解析器按 inet_aton 语义是 127.0.0.1）
     // ——与 ipv4ToInt 的同类修复（2026-11-11）口径一致：带前导零的多位八进制组一律拒绝。
+    // 结构不可达：正则的 4 个捕获组在 match 非空时必有值（noUncheckedIndexedAccess 的防御回退）。
+    /* v8 ignore next */
     const parts = [m[2] ?? '', m[3] ?? '', m[4] ?? '', m[5] ?? ''];
     if (parts.some((part) => part.length > 1 && part.startsWith('0'))) {
       return ip;
@@ -100,8 +102,14 @@ export class IpAddress {
     if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) {
       return ip;
     }
+    // 结构不可达：parts 由 4 个已校验元素构成 ⇒ 下标 0/1 恒有值。
+    /* v8 ignore next */
     const hi = ((nums[0] ?? 0) * 256 + (nums[1] ?? 0)).toString(16);
+    // 结构不可达：同上，下标 2/3 恒有值。
+    /* v8 ignore next */
     const lo = ((nums[2] ?? 0) * 256 + (nums[3] ?? 0)).toString(16);
+    // 结构不可达：正则第 1 组在 match 非空时必有值。
+    /* v8 ignore next */
     return `${m[1] ?? ''}${hi}:${lo}`;
   }
 
@@ -111,6 +119,8 @@ export class IpAddress {
    * @returns 8 组整数；不可解析返回 null
    */
   public static parseIpv6Groups(ip: string): number[] | null {
+    // 结构不可达：String.split 恒返回至少一个元素。
+    /* v8 ignore next */
     const clean = (ip.split('%')[0] ?? ip).toLowerCase();
     const halves = clean.split('::');
     if (halves.length > 2) {
@@ -129,7 +139,11 @@ export class IpAddress {
       }
       return out;
     };
+    // 结构不可达：halves 由 split 产生 ⇒ 首元素恒存在。
+    /* v8 ignore next */
     const left = parseSide(halves[0] ?? '');
+    // 结构不可达：halves.length === 2 时第二元素恒存在。
+    /* v8 ignore next */
     const right = parseSide(halves.length === 2 ? (halves[1] ?? '') : '');
     if (left === null || right === null) {
       return null;
@@ -191,6 +205,8 @@ export class IpAddress {
     if (groups === null) {
       return true; // 解析不了 ⇒ fail-closed（宁可拦错不可漏放）
     }
+    // 结构不可达：parseIpv6Groups 非空时恒返回 8 组。
+    /* v8 ignore next */
     const h0 = groups[0] ?? 0;
     if ((h0 & 0xfe00) === 0xfc00) {
       return true; // fc00::/7 唯一本地

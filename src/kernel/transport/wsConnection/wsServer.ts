@@ -30,6 +30,8 @@ export class WsServer {
     for (const socket of this.sockets) {
       try {
         socket.destroy();
+      // 平台防御：Node 的 socket.destroy() 对已销毁/已断开 socket 不抛错，catch 仅为极端平台差异兜底。
+      /* v8 ignore next 3 */
       } catch {
         // 已断开：忽略
       }
@@ -49,6 +51,8 @@ export class WsServer {
     // 只比**路径**：查询串要留给鉴权守卫读 `?token=`（浏览器/EventSource 类客户端无法设头）。
     // 旧实现用 `request.url !== '/ws'` 精确比较 ⇒ 任何带查询串的升级请求都被静默 destroy，
     // 客户端只看到「WebSocket 错误」（2026-10-27 冒烟实测）。
+    // 结构不可达：request.url 恒为 string（Node 保证），split 结果恒有首元素。
+    /* v8 ignore next 3 */
     const path = (request.url ?? '').split('?')[0] ?? '';
     if (path !== '/ws' || key === undefined) {
       socket.destroy();

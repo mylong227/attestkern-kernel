@@ -16,6 +16,8 @@ export type { BuildTaintAttestationInput } from "./taintAttestationBuilder/build
  * 未注入 signer 时 `signature` 省略——调用方必须知道「未签名」不等于「已验签」。
  */
 export class TaintAttestationBuilder {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

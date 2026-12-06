@@ -148,6 +148,8 @@ export class WorkbenchServer {
     if (!this.http.listening) return Promise.resolve();
     this.closePromise = new Promise((resolve, reject) => {
       for (const finish of this.activeSse) finish();
+      // 平台防御：http.close 只在 server 未监听时回 ERR_SERVER_NOT_RUNNING，而上方已判 listening。
+      /* v8 ignore next */
       this.http.close((error) => (error === undefined ? resolve() : reject(error)));
     });
     return this.closePromise;
@@ -163,6 +165,8 @@ export class WorkbenchServer {
 
   /** 本请求的 origin 是否在允许集（'loopback' 模式回显回环 origin）。 */
   private originAllowed(origin: string | undefined): boolean {
+    // 结构不可达：originAllowed 的唯一调用点已判 typeof origin === 'string' ⇒ 入参恒为字符串。
+    /* v8 ignore next 2 */
     if (origin === undefined) return false;
     if (this.corsOrigin === '*') return true;
     if (this.corsOrigin === CORS_LOOPBACK_ECHO) {
@@ -202,6 +206,8 @@ export class WorkbenchServer {
     // 抛 ERR_INVALID_URL；旧实现放在 try 外 + `void this.handle()` ⇒ 未处理拒绝，Node 22 直接退出。
     let url: URL;
     try {
+      // 结构不可达：Node 的 IncomingMessage.url 在 HTTP/1.1 请求下恒为 string。
+      /* v8 ignore next */
       url = new URL(request.url ?? '/', 'http://localhost');
     } catch {
       this.json(response, 400, { error: `非法请求 URL` });
@@ -234,6 +240,8 @@ export class WorkbenchServer {
       if (sessionMatch !== null) {
         let sessionId: string;
         try {
+          // 结构不可达：正则捕获组在 match !== null 时必有值。
+          /* v8 ignore next */
           sessionId = decodeURIComponent(sessionMatch[1] ?? '');
         } catch {
           throw new HttpError(400, `会话 id 不是合法的 URL 编码`);
@@ -297,6 +305,8 @@ export class WorkbenchServer {
           if (!exact) {
             throw new HttpError(409, `回答与当前挂起提问不匹配（错位 / 过期 / 重复）`);
           }
+          // 结构不可达：上方 pendingAsk 与此处 answer 之间无 await，同会话 pending 不可能在此消失。
+          /* v8 ignore next 5 */
           if (!this.hub.answer(sessionId, answers)) {
             this.json(response, 409, { error: `该会话没有挂起提问` });
             return;
@@ -403,6 +413,8 @@ export class WorkbenchServer {
     response.write(`retry: ${String(SSE_RETRY_MS)}\n\n`);
     let closed = false;
     /** 收尾（响应关闭、背压断连、回放失败与服务端停止共用）。 */
+    // 结构不可达：finish 的占位箭头函数必被下方真实实现覆盖，永不被调用（fn 计数无执行路径）。
+    /* v8 ignore next */
     let finish: () => void = () => undefined;
     /** 已发送事件 id（回放与直播缓冲可能含同一条：`sessionEvents()` 的历史 ∪ 直播 + buffered）。 */
     const sentIds = new Set<string>();

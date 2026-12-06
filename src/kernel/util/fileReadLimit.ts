@@ -13,6 +13,8 @@ export class FileReadLimit {
   /** 单文件文本读取上限（8 MiB）：代码/配置远小于此，超过应走流式工具。 */
   public static readonly MAX_TEXT_BYTES = 8 * 1024 * 1024;
 
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

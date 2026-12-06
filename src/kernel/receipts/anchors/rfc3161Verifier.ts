@@ -75,6 +75,8 @@ import type { VerdictBase } from "./rfc3161Verifier/verdictBase.ts";
 
 /** RFC 3161 时间戳令牌验证器（纯静态：无状态、可重复调用）。 */
 export class Rfc3161Verifier {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

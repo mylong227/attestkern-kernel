@@ -134,6 +134,8 @@ export class WorkbenchHub implements EventPort, UserResponder {
     while (this.bufferedEvents > this.maxBufferedEvents) {
       if (this.evictIdleBuffer(sessionId)) continue;
       const current = this.buffers.get(sessionId);
+      // 结构不可达：trimToGlobalBudget 只在 buffer 分支（刚 push 过）调用 ⇒ 当前会话缓冲非空。
+      /* v8 ignore next 2 */
       if (current === undefined || current.length === 0) return;
       current.shift();
       this.bufferedEvents -= 1;
@@ -159,6 +161,8 @@ export class WorkbenchHub implements EventPort, UserResponder {
     if (victim === undefined) return false;
     const dropped = this.buffers.get(victim.sessionId);
     this.buffers.delete(victim.sessionId);
+    // 结构不可达：victim 来自 sessions 且已通过 buffers.has 过滤 ⇒ dropped 恒存在。
+    /* v8 ignore next */
     this.bufferedEvents -= dropped?.length ?? 0;
     return true;
   }
@@ -172,6 +176,8 @@ export class WorkbenchHub implements EventPort, UserResponder {
     while (this.sessions.size >= this.maxSessions) {
       let victim: SessionInfo | undefined;
       for (const info of this.sessions.values()) {
+        // 结构不可达：evictIdleSessionIfNeeded 只在 except 会话尚未入表时调用 ⇒ 扫描中不会命中它。
+        /* v8 ignore next 2 */
         if (info.sessionId === exceptSessionId) continue;
         if ((this.listeners.get(info.sessionId)?.size ?? 0) > 0) continue;
         if (this.pendingBySession.has(info.sessionId)) continue;

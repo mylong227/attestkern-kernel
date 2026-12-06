@@ -8,6 +8,8 @@ import type { PendingAsk } from "../workbenchHub.ts";
 import { EMPTY_LABELS } from "./projectSessionValues.ts";
 
 export class SessionProjector {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 压缩游标前缀（内部记账，与人无关——见 contextAssembler 投影层同一剔除）。 */

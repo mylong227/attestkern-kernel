@@ -136,6 +136,8 @@ export class WsConnection {
   private drainQueue(): void {
     while (this.sendQueue.length > 0 && !this.paused) {
       const frame = this.sendQueue.shift();
+      // 结构不可达：while 条件已保证 sendQueue 非空 ⇒ shift() 恒有值。
+      /* v8 ignore next 3 */
       if (frame === undefined) {
         break;
       }
@@ -228,6 +230,8 @@ export class WsConnection {
     }
     if (!frame.fin) return;
 
+    // 结构不可达：0x1/0x2 首帧必设 fragmentOpcode，续帧进入前也要求其已定义。
+    /* v8 ignore next */
     const opcode = this.fragmentOpcode ?? 0x1;
     const payload = Buffer.concat(this.fragments);
     this.fragments = [];

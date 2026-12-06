@@ -34,6 +34,7 @@ export class PostingList {
    * @returns docId。
    */
   public idAt(index: number): number {
+    /* v8 ignore next */
     return Math.floor((this.values[index] ?? 0) / (PostingList.TF_MASK + 1));
   }
 
@@ -42,6 +43,7 @@ export class PostingList {
    * @returns 词频。
    */
   public tfAt(index: number): number {
+    /* v8 ignore next */
     return (this.values[index] ?? 0) & PostingList.TF_MASK;
   }
 

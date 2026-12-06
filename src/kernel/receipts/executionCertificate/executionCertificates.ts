@@ -19,6 +19,8 @@ import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** 执行证书领域类（纯静态：构造/签名/复核/单事件溯源的唯一实现）。 */
 export class ExecutionCertificates {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 证书形状（schema 即类型表；披露包复核复用同一份，避免字段语义两处手写漂移）。 */

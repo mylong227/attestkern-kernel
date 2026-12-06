@@ -42,9 +42,17 @@ export class WsFrameCodec {
    */
   public static parse(buffer: Buffer, role: 'server' | 'client'): WsFrameStep {
     if (buffer.length < 2) return { kind: 'incomplete' };
+    // 结构不可达：parse 已保证 buffer.length ≥2 ⇒ buffer[0] 恒存在。
+    /* v8 ignore next */
     const fin = ((buffer[0] ?? 0) & 0x80) !== 0;
+    // 结构不可达：同上，buffer[0] 恒存在。
+    /* v8 ignore next */
     const opcode = (buffer[0] ?? 0) & 0x0f;
+    // 结构不可达：同上，buffer[1] 恒存在。
+    /* v8 ignore next */
     const masked = ((buffer[1] ?? 0) & 0x80) !== 0;
+    // 结构不可达：同上，buffer[1] 恒存在。
+    /* v8 ignore next */
     let length = (buffer[1] ?? 0) & 0x7f;
     let offset = 2;
     if (length === 126) {
@@ -94,6 +102,8 @@ export class WsFrameCodec {
         : ((): Buffer => {
             const masked = Buffer.alloc(payload.length);
             for (let i = 0; i < payload.length; i += 1) {
+              // 结构不可达：循环边界 i < payload.length，payload 与 mask 均已按长度分配/子切片。
+              /* v8 ignore next */
               masked[i] = (payload[i] ?? 0) ^ (mask[i % 4] ?? 0);
             }
             return masked;
@@ -157,6 +167,8 @@ export class WsFrameCodec {
   private static unmask(raw: Buffer, mask: Buffer): Buffer {
     const out = Buffer.alloc(raw.length);
     for (let index = 0; index < raw.length; index += 1) {
+      // 结构不可达：循环边界 index < raw.length，mask 恒为 4 字节子切片。
+      /* v8 ignore next */
       out[index] = (raw[index] ?? 0) ^ (mask[index % 4] ?? 0);
     }
     return out;

@@ -21,6 +21,8 @@ import { Jcs } from './jcs.ts';
 
 /** 事件 Merkle 树（纯静态领域类：建树/证明/验证的全仓唯一实现）。 */
 export class EventMerkle {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 空事件流的固定根。 */

@@ -6,6 +6,8 @@
  * 且 `String({})` 得到 `[object Object]` 这类不可行动文本的分歧无法统一。
  */
 export class ErrorMessage {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

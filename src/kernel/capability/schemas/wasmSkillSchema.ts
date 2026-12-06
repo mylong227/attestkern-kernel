@@ -88,12 +88,10 @@ export class WasmSkillSchema implements CapabilitySchema {
           `上限见 MAX_WASM_SKILL_MODULE_BYTES（与执行期同值）`,
       };
     }
-    let bytes: Buffer;
-    try {
-      bytes = Buffer.from(record.moduleBase64, 'base64');
-    } catch {
-      return { ok: false, reason: `moduleBase64 不是合法 base64` };
-    }
+    // 2026-12-06 结构不可达清理：`Buffer.from(str,'base64')` 对非法字符是**宽松忽略**
+    // （从不抛错），原 `try/catch` 的「不是合法 base64」分支在任何输入下都不可达——
+    // 保留它只会让读者以为这里存在一条校验。真正的形状闸门是下面的魔数/长度判据。
+    const bytes = Buffer.from(record.moduleBase64, 'base64');
     if (bytes.length < 8 || !WASM_MAGIC.every((byte, index) => bytes[index] === byte)) {
       return { ok: false, reason: `moduleBase64 解出的字节不是 wasm 模块（魔数不符）` };
     }

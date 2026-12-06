@@ -8,6 +8,8 @@ export class LcsTable {
   /** 默认单元格上限（2M ≈ 8 MB Uint32；超出退化为整体替换以免平方级开销拖垮回合）。 */
   public static readonly DEFAULT_MAX_CELLS = 2_000_000;
 
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

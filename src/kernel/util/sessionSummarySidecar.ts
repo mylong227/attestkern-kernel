@@ -34,6 +34,8 @@ export type { StoredSessionSummary } from "./sessionSummarySidecar/storedSession
 
 /** 会话摘要边车（纯静态领域类：.summary.json 的路径/读/写）。 */
 export class SessionSummarySidecar {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   public static sessionSummaryPath(jsonlFile: string): string {

@@ -11,6 +11,8 @@ import type { AatRecord } from '../../contracts/ports/receipts/aat.ts';
  */
 export class AatHashing {
   /** 纯静态类：禁止实例化。 */
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

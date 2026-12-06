@@ -16,6 +16,8 @@ export class JsonlLines {
   /** 读块大小（64 KiB）。 */
   private static readonly CHUNK_BYTES = 64 * 1024;
 
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

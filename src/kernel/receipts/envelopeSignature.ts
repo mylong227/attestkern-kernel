@@ -19,6 +19,8 @@ export type { EnvelopeSignatureVerdict } from "./envelopeSignature/envelopeSigna
 
 /** JCS 信封签名约定（纯静态：同一份 sign/verify/digest 语义服务全部审计交付物）。 */
 export class EnvelopeSignature {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
   /**
    * 对「信封头 + 载荷」签名（v2）：`JCS({ v, alg, kid, payload })`。

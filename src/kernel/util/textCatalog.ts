@@ -20,6 +20,8 @@ import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 文案目录：无状态（仅进程内缓存），纯静态。 */
 export class TextCatalog {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 已校验数据缓存：数据名（不含 `.json`）→ 已校验值。 */

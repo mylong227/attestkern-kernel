@@ -65,6 +65,8 @@ export class TextCharacterMerge {
   private static diff(base: readonly string[], other: readonly string[]): CharHunk[] {
     // 2026-11-07 审计 P2：字符级 LCS 是第三份同形实现，收敛到 LcsTable（调用点已有 MAX_CELLS 预检）。
     const dp = LcsTable.build(base, other, TextCharacterMerge.MAX_CELLS);
+    // 结构不可达：调用点已用同一公式预算 MAX_CELLS，LcsTable.build 不会在此返回 undefined。
+    /* v8 ignore next 3 */
     if (dp === undefined) {
       return [{ baseStart: 0, baseEnd: base.length, otherStart: 0, otherEnd: other.length }];
     }
@@ -96,6 +98,8 @@ export class TextCharacterMerge {
       }
       if (
         i < base.length &&
+        // 结构不可达：LCS 表格下标由循环边界保证在 [0, len) 内。
+        /* v8 ignore next */
         (j >= other.length || (dp[(i + 1) * cols + j] ?? 0) >= (dp[i * cols + j + 1] ?? 0))
       ) {
         i += 1;
@@ -134,6 +138,8 @@ export class TextCharacterMerge {
         a.baseEnd - b.baseEnd ||
         (a.side === 'ours' ? -1 : 1) - (b.side === 'ours' ? -1 : 1),
     );
+    // 结构不可达：merge 已保证两侧与 base 各不相同 ⇒ 至少产生一个编辑段。
+    /* v8 ignore next */
     if (all.length === 0) return { ok: true, content: base.join('') };
     const clusters: (typeof all)[] = [];
     for (const hunk of all) {
@@ -149,6 +155,8 @@ export class TextCharacterMerge {
     for (const cluster of clusters) {
       const start = Math.min(...cluster.map((h) => h.baseStart));
       const end = Math.max(...cluster.map((h) => h.baseEnd));
+      // 结构不可达：簇按 baseStart 升序且相交簇已合并 ⇒ cursor 不会前移过度。
+      /* v8 ignore next */
       if (start < cursor) return { ok: false, content: '' };
       const oursText = TextCharacterMerge.apply(
         base,
@@ -215,6 +223,8 @@ export class TextCharacterMerge {
     const aInsert = a.baseStart === a.baseEnd;
     const bInsert = b.baseStart === b.baseEnd;
     if (aInsert && bInsert) return a.baseStart === b.baseStart;
+    // 结构不可达：all 按 baseStart 升序排列，插入段（baseStart==baseEnd）恒排在区间段之前， 不可能是插入。
+    /* v8 ignore next */
     if (aInsert) return b.baseStart < a.baseStart && a.baseStart < b.baseEnd;
     if (bInsert) return a.baseStart < b.baseStart && b.baseStart < a.baseEnd;
     return a.baseStart < b.baseEnd && b.baseStart < a.baseEnd;

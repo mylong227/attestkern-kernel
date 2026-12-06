@@ -11,6 +11,8 @@ import type { ReceiptSigner } from "../receiptChain.ts";
 
 /** 执行图谱系领域类（纯静态：构建/签名/结构复核的唯一实现）。 */
 export class ExecutionGraphs {
+  // 私有构造器：纯静态类禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 图形状（schema 即类型表；边/节点的语义复核在 verify）。 */
