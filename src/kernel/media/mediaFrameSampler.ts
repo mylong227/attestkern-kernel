@@ -54,8 +54,8 @@ export class MediaFrameSampler {
     const picked: FrameCandidate[] = [];
     for (let index = 0; index < maxFrames; index += 1) {
       const target = Math.round(index * step);
-      const candidate = inWindow[target] ?? (inWindow[last] as FrameCandidate);
-      picked.push(candidate);
+      // 下标上界：index ≤ maxFrames - 1 ⇒ round(index × last / (maxFrames - 1)) ≤ last。
+      picked.push(inWindow[target] as FrameCandidate);
     }
     return picked;
   }

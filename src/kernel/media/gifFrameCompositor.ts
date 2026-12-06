@@ -86,7 +86,8 @@ export class GifFrameCompositor {
   public draw(spec: GifImageSpec, table: GifColorTableRef, indices: Uint8Array): void {
     const rowOrder = spec.interlaced ? GifFrameCompositor.interlaceOrder(spec.height) : undefined;
     for (let sourceRow = 0; sourceRow < spec.height; sourceRow += 1) {
-      const row = rowOrder === undefined ? sourceRow : (rowOrder[sourceRow] ?? sourceRow);
+      // rowOrder 长度 = spec.height，sourceRow 恒在界内。
+      const row = rowOrder === undefined ? sourceRow : (rowOrder[sourceRow] as number);
       const y = spec.top + row;
       if (y < 0 || y >= this.height) {
         continue;

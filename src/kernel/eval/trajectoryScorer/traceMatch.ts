@@ -16,7 +16,8 @@ import type { TrajectoryFinding } from "./trajectoryFinding.ts";
  * 工具名；按工具名 override（如只对 shell.run 要求参数精确）。
  */
 export class TraceMatch {
-  /** 纯静态类：禁止实例化。 */
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**
@@ -42,12 +43,11 @@ export class TraceMatch {
     const keyOf = (name: string, args: unknown): string =>
       wantsArgsOf(name) ? `${name}#${AatHashing.sha256Jcs(args ?? null)}` : name;
     const expectedKeys = expected.calls.map((call) => keyOf(call.name, call.args));
-    // digest 校正：arg-sensitive 工具的实际侧用真实 argsDigest（fold 产物），参考侧用 expected.args。
-    const actualDigestByName = new Map(trajectory.calls.map((call) => [call.name, call.argsDigest]));
-    const actualKeys = trajectory.calls.map((call) => {
-      const name = call.name;
-      return wantsArgsOf(name) ? `${name}#${actualDigestByName.get(name) ?? ''}` : name;
-    });
+    // digest 校正：arg-sensitive 工具的实际侧用该次调用自己的 argsDigest（fold 产物），
+    // 参考侧用 expected.args。
+    const actualKeys = trajectory.calls.map((call) =>
+      wantsArgsOf(call.name) ? `${call.name}#${call.argsDigest}` : call.name,
+    );
     const countOf = (keys: readonly string[]): Map<string, number> => {
       const counts = new Map<string, number>();
       for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
@@ -61,7 +61,7 @@ export class TraceMatch {
         actualKeys.every((key, index) => key === expectedKeys[index]);
       comment = matched
         ? `严格匹配通过：${String(actualKeys.length)} 次调用同序同名（参数档位由 --args-match 决定）`
-        : `严格匹配失败：实际 ${actualKeys.map((key) => key.split('#')[0] ?? key).join('→')} vs 参考 ${expectedKeys.map((key) => key.split('#')[0] ?? key).join('→')}`;
+        : `严格匹配失败：实际 ${actualKeys.map((key) => TraceMatch.nameOf(key)).join('→')} vs 参考 ${expectedKeys.map((key) => TraceMatch.nameOf(key)).join('→')}`;
     } else if (mode === 'unordered') {
       const actualCounts = countOf(actualKeys);
       const expectedCounts = countOf(expectedKeys);
@@ -72,7 +72,7 @@ export class TraceMatch {
         );
       comment = matched
         ? `乱序匹配通过：${String(actualKeys.length)} 次调用同集合`
-        : `集合匹配失败：实际 [${actualKeys.map((key) => key.split('#')[0] ?? key).join(',')}] vs 参考 [${expectedKeys.map((key) => key.split('#')[0] ?? key).join(',')}]`;
+        : `集合匹配失败：实际 [${actualKeys.map((key) => TraceMatch.nameOf(key)).join(',')}] vs 参考 [${expectedKeys.map((key) => TraceMatch.nameOf(key)).join(',')}]`;
     } else if (mode === 'subset') {
       // actual ⊆ reference：每个实际调用必须被一个参考调用消耗（多重集合语义）。
       const expectedCounts = countOf(expectedKeys);
@@ -85,7 +85,7 @@ export class TraceMatch {
       matched = extra.length === 0;
       comment = matched
         ? `子集匹配通过：实际 ${String(actualKeys.length)} 次调用全部在参考内`
-        : `子集匹配失败：实际多出调用 ${[...new Set(extra.map((key) => key.split('#')[0] ?? key))].join(', ')}`;
+        : `子集匹配失败：实际多出调用 ${[...new Set(extra.map((key) => TraceMatch.nameOf(key)))].join(', ')}`;
     } else {
       // superset：reference ⊆ actual（每个参考调用必须被实际消耗）。
       const actualCounts = countOf(actualKeys);
@@ -98,12 +98,22 @@ export class TraceMatch {
       matched = missing.length === 0;
       comment = matched
         ? `超集匹配通过：参考 ${String(expectedKeys.length)} 次调用全部被覆盖`
-        : `超集匹配失败：参考缺失调用 ${[...new Set(missing.map((key) => key.split('#')[0] ?? key))].join(', ')}`;
+        : `超集匹配失败：参考缺失调用 ${[...new Set(missing.map((key) => TraceMatch.nameOf(key)))].join(', ')}`;
     }
     return {
       key: 'trajectory-match',
       score: matched ? 1 : 0,
       comment,
     };
+  }
+
+  /**
+   * 取匹配键里的工具名（键形如 `name#digest`；无 digest 时就是工具名本身）。
+   * @param key 匹配键。
+   * @returns 工具名。
+   */
+  private static nameOf(key: string): string {
+    const separator = key.indexOf('#');
+    return separator < 0 ? key : key.slice(0, separator);
   }
 }

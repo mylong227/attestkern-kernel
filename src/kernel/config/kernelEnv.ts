@@ -111,6 +111,8 @@ export class KernelEnv {
   /** 进程环境引用（唯一读取点；不复制，保持运行期可变语义）。 */
   private static readonly SOURCE: NodeJS.ProcessEnv = process.env;
 
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

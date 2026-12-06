@@ -74,9 +74,9 @@ export class FrameSceneSelector {
     for (let pixel = 0; pixel < pixels; pixel += 1) {
       const offset = pixel * 4;
       const delta =
-        Math.abs((previous[offset] ?? 0) - (current[offset] ?? 0)) +
-        Math.abs((previous[offset + 1] ?? 0) - (current[offset + 1] ?? 0)) +
-        Math.abs((previous[offset + 2] ?? 0) - (current[offset + 2] ?? 0));
+        Math.abs((previous[offset] as number) - (current[offset] as number)) +
+        Math.abs((previous[offset + 1] as number) - (current[offset + 1] as number)) +
+        Math.abs((previous[offset + 2] as number) - (current[offset + 2] as number));
       if (delta > PIXEL_CHANGE_SUM) {
         changed += 1;
       }

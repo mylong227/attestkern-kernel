@@ -43,7 +43,7 @@ export class FfmpegStderrParser {
     const codec = videoLine === undefined ? undefined : VIDEO_STREAM_LINE.exec(videoLine)?.[1];
     const dimensions = videoLine === undefined ? null : DIMENSIONS.exec(videoLine);
     const frameRate =
-      videoLine === undefined ? undefined : Number(FRAME_RATE.exec(videoLine)?.[1] ?? Number.NaN);
+      videoLine === undefined ? undefined : Number(FRAME_RATE.exec(videoLine)?.[1]);
     return {
       container,
       codec,
@@ -51,7 +51,7 @@ export class FfmpegStderrParser {
       height: dimensions === null ? undefined : Number(dimensions[2]),
       durationMs,
       frameCount: undefined,
-      frameRate: Number.isFinite(frameRate) && (frameRate ?? 0) > 0 ? frameRate : undefined,
+      frameRate: frameRate !== undefined && Number.isFinite(frameRate) && frameRate > 0 ? frameRate : undefined,
     };
   }
 

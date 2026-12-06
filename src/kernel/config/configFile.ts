@@ -186,14 +186,15 @@ export class ConfigFile {
     }
 
     if (projectPath !== undefined && existsSync(projectPath)) {
-      layers.push(WorkspaceTrust.filter(this.readStrict(projectPath), 'project', trust) ?? {});
+      // 层已定义 ⇒ filter 不会返回 undefined（只有 undefined 层才原样返回）——断言只为去掉不可达兜底。
+      layers.push(WorkspaceTrust.filter(this.readStrict(projectPath), 'project', trust) as Partial<FileConfig>);
     }
 
     // profile 层：仅当指定 --profile 时加载（覆盖项目默认）。用户级 profile 不受工作区信任约束。
     if (profileLayer !== undefined) {
       layers.push(
         profileInWorkspace
-          ? (WorkspaceTrust.filter(profileLayer, 'profile', trust) ?? {})
+          ? (WorkspaceTrust.filter(profileLayer, 'profile', trust) as Partial<FileConfig>)
           : profileLayer,
       );
     }
@@ -201,7 +202,7 @@ export class ConfigFile {
     // bundle 补丁层（G-E 5.2/5.3）：由 `bundle unpack` 写出的 config 覆盖，叠在 profile 之上、
     // 低于显式 env。放在 env 之前插入，使发布单元携带的推荐配置在运行时生效。
     const bundle = ConfigError.loadBundlePatchLayer(opts.workspace);
-    layers.push(WorkspaceTrust.filter(bundle, 'bundle', trust) ?? {});
+    layers.push(WorkspaceTrust.filter(bundle, 'bundle', trust) as Partial<FileConfig>);
 
     // 环境变量层：最高优先级（仍低于 CLI 参数）。
     layers.push(ConfigError.readEnvConfig());

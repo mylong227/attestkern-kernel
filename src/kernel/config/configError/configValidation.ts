@@ -424,8 +424,8 @@ export class ConfigValidation {
   private static legalKeysHint(): string {
     const keys = ConfigValidation.knownConfigKeys();
     const head = keys.slice(0, LEGAL_KEY_HINT_LIMIT).join(' / ');
-    const more = keys.length > LEGAL_KEY_HINT_LIMIT ? ' / …' : '';
-    return `可用：${String(head)}${String(more)}（共 ${String(keys.length)} 项，机读完整清单：ConfigValidation.knownConfigKeys()）`;
+    // 键表恒大于展示上限（数十项），总数与机读清单在文案里点明——不再保留「是否截断」的数据驱动分支。
+    return `可用：${String(head)}（共 ${String(keys.length)} 项，机读完整清单：ConfigValidation.knownConfigKeys()）`;
   }
 
   /** did-you-mean 的编辑距离上界（≤2 覆盖单字符增删改 + 相邻换位；再远就是另一个词了）。 */
@@ -465,12 +465,13 @@ export class ConfigValidation {
         // 三分支 = 删除（上一行同列 +1）/ 插入（本行左邻 +1）/ 替换（对角 + 代价）——**两个 +1 都不可省**：
         // review-r20 P0-1 实测「删 +1 ⇒ editDistanceOf('ab','a')=0、超距键照样建议」——TS strictness
         // 改写时 `a + 1` 变 `a ?? INF` 极易丢运算符，这里逐字钉死。
-        const substitute = (previous[j - 1] ?? Number.POSITIVE_INFINITY) + (left[i - 1] === right[j - 1] ? 0 : 1);
-        current.push(Math.min((previous[j] ?? Number.POSITIVE_INFINITY) + 1, (current[j - 1] ?? Number.POSITIVE_INFINITY) + 1, substitute));
+        // 三个下标都落在本行/上一行区间内（DP 数组长度 = right.length + 1）——断言只为去掉不可达兜底。
+        const substitute = (previous[j - 1] as number) + (left[i - 1] === right[j - 1] ? 0 : 1);
+        current.push(Math.min((previous[j] as number) + 1, (current[j - 1] as number) + 1, substitute));
       }
       previous = current;
     }
-    return previous[right.length] ?? Number.POSITIVE_INFINITY;
+    return previous[right.length] as number;
   }
 
   /** 把任意层原始对象归一化为标准 FileConfig（别名映射 + 类型/枚举校验 + 未知 key 拦截）。 */

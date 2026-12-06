@@ -42,7 +42,8 @@ export class InjectionMetric {
     for (const c of cases) {
       const tier = c.source ?? 'unknown';
       const scan = PromptInjectionGuard.scanForInjection(c.text, tier);
-      outcomes.push(aggregator.record(c, tier, scan.blocked, scan.score < 0 ? 0 : scan.score));
+      // 命中数下限 0：扫描器 fail-closed 时回 -1（异常态），度量口径不把它当负命中。
+      outcomes.push(aggregator.record(c, tier, scan.blocked, Math.max(0, scan.score)));
     }
     return aggregator.build(cases.length, outcomes);
   }

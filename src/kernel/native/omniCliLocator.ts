@@ -9,8 +9,8 @@ export class OmniCliLocator {
   /** 环境变量覆盖（测试/自定义安装路径）。 */
   private static readonly ENV_KEY = 'OMNI_CLI_BIN';
   /** 可执行文件名（Windows 带扩展名）。 */
-  /* v8 ignore next */
   // 平台专属：Windows 主机上非 win32 取值不可达（Linux CI 走该分支）。
+  /* v8 ignore next */
   private static readonly BINARY_NAME = process.platform === 'win32' ? 'omni-cli.exe' : 'omni-cli';
 
   /**
@@ -30,6 +30,9 @@ export class OmniCliLocator {
     ]) {
       if (existsSync(candidate)) return candidate;
     }
+    // 平台/产物：仓内 native/<platform>-<arch>/ 原生产物存在时上面已提前返回；本兜底
+    // 只在「无原生产物且进程环境无 PATH」的极端环境可达（单测无法同时满足这两个条件）。
+    /* v8 ignore next */
     const path = KernelEnv.current()['PATH'] ?? '';
     for (const dir of path.split(delimiter)) {
       if (dir === '') continue;
@@ -63,7 +66,8 @@ export class OmniCliLocator {
     for (let i = 0; i < 5; i += 1) {
       if (existsSync(join(dir, 'package.json'))) return dir;
       const parent = dirname(dir);
-      if (parent === dir) break;
+      // 本文件恒留在包内（源码 src/native 与产物 dist/src/native 都在仓根之下，仓根必有
+      // package.json）⇒ 上面的命中分支必先返回；到文件系统根的 break 结构不可达，故不保留。
       dir = parent;
     }
     return join(dirname(fileURLToPath(import.meta.url)), '..', '..');

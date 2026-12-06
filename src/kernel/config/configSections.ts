@@ -93,6 +93,8 @@ import type { ConfigView } from "./configSections/configView.ts";
 
 /** 配置分区视图工厂（纯静态，无状态）。 */
 export class ConfigSections {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

@@ -21,6 +21,8 @@ import { KernelEnv, ENV } from './kernelEnv.ts';
  * 行为不变承诺：装配体逐字搬迁（`ConfigFactory.*` → 本类），既有测试为准。
  */
 export class EmbeddingStackAssembly {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

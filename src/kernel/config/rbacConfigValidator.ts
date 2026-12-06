@@ -20,6 +20,8 @@ const ROLE_KEYS: ReadonlySet<string> = new Set(['allow', 'deny', 'mutating']);
 
 /** RBAC 配置校验器。 */
 export class RbacConfigValidator {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

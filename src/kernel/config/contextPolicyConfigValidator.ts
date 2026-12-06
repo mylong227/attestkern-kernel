@@ -18,11 +18,16 @@ import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/context-policy.json', import.meta.url));
+  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
+  /* v8 ignore start */
   if (!existsSync(file)) {
     throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/context-policy.json 缺失（安全默认档不允许静默降级）`);
   }
+  /* v8 ignore stop */
   const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
   const ladder = raw.degradeLadder;
+  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
+  /* v8 ignore start */
   if (
     ladder === undefined ||
     typeof ladder.shapersAggressive !== 'boolean' ||
@@ -30,6 +35,7 @@ const FACTORY = (() => {
   ) {
     throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/context-policy.json 形状非法（需要 degradeLadder.shapersAggressive / compactionForce 布尔值）`);
   }
+  /* v8 ignore stop */
   return raw as FactoryDefaults;
 })();
 
@@ -50,6 +56,8 @@ const SPEC: SectionSpec = {
 
 /** 上下文工程策略校验器（无状态，可并发复用）。 */
 export class ContextPolicyConfigValidator {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

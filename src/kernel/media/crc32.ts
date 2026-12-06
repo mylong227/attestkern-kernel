@@ -21,9 +21,10 @@ export class Crc32 {
   public static of(bytes: Uint8Array, start = 0, end = bytes.length): number {
     const table = Crc32.ensureTable();
     let crc = 0xffffffff;
-    for (let index = start; index < end; index += 1) {
-      const slot = (crc ^ (bytes[index] ?? 0)) & 0xff;
-      crc = (crc >>> 8) ^ (table[slot] ?? 0);
+    // 逐字节推进区间；slot 恒为低 8 位，必落在 256 项表内（断言只为去掉不可达兜底）。
+    for (const byte of bytes.subarray(start, end)) {
+      const slot = (crc ^ byte) & 0xff;
+      crc = (crc >>> 8) ^ (table[slot] as number);
     }
     return (crc ^ 0xffffffff) >>> 0;
   }

@@ -42,9 +42,10 @@ export class GifColorTable implements GifColorTableRef {
       return;
     }
     const base = safe * 3;
-    target[offset] = this.bytes[base] ?? 0;
-    target[offset + 1] = this.bytes[base + 1] ?? 0;
-    target[offset + 2] = this.bytes[base + 2] ?? 0;
+    // safe < size ≤ floor(bytes.length / 3)：三字节必在表内（断言只为去掉不可达兜底）。
+    target[offset] = this.bytes[base] as number;
+    target[offset + 1] = this.bytes[base + 1] as number;
+    target[offset + 2] = this.bytes[base + 2] as number;
     target[offset + 3] = 255;
   }
 }

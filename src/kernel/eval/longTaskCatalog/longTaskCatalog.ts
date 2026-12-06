@@ -5,6 +5,7 @@ import type { LongTaskTier } from "../longTaskCatalog/longTaskTier.ts";
 import type { LongTaskValidation } from "../longTaskCatalog/longTaskValidation.ts";
 import { ID_PATTERN,MAX_MAX_TOKENS,MAX_TIMEOUT_MS,MIN_MAX_TOKENS,MIN_TIMEOUT_MS } from "./longTaskCatalogValues.ts";
 import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 
 export class LongTaskCatalog {
   /** 任务目录缺省值（相对仓库根）。 */
@@ -103,7 +104,7 @@ export class LongTaskCatalog {
       try {
         parsed = JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/u, ''));
       } catch (error) {
-        errors.push(`${String(name)}: JSON 解析失败（${String(error instanceof Error ? error.message : `未知`)}）`);
+        errors.push(`${String(name)}: JSON 解析失败（${ErrorMessage.of(error)}）`);
         continue;
       }
       const result = LongTaskCatalog.validate(parsed);

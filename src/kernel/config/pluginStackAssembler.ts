@@ -22,6 +22,8 @@ import type { SandboxPort } from '../../contracts/ports/runtime/sandbox/sandboxP
 import type { ToolPort } from '../../contracts/ports/tool/tool.ts';
 
 export class PluginStackAssembler {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

@@ -173,10 +173,8 @@ private static resolveTools(
       verdictTrace,
     );
     // M22 插件切片：挂在**裸注册表**上（注册-只读视图），未开启即 undefined。
-    const pluginStack =
-      wired.registry === undefined
-        ? undefined
-        : PluginStackAssembler.assemble(partial, wired.registry, ports.sandbox);
+    // defaultTools 恒返回裸注册表（插件切片必须以它为落点）——不存在「registry 缺席」分支。
+    const pluginStack = PluginStackAssembler.assemble(partial, wired.registry, ports.sandbox);
     // M56 确定性读缓存：toolCache.enabled 才包装饰器（失效锚点 = 协调器写代次；
     // 白名单默认读族，审批语义不变——缓存层在审批门之后的注册表出口）。
     let tools: ToolPort = wired.port;

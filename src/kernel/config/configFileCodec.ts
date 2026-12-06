@@ -65,6 +65,8 @@ const GROUP_NAMES: ReadonlySet<string> = new Set(Object.keys(CONFIG_FILE_GROUPS)
 
 /** 配置编解码。 */
 export class ConfigFileCodec {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

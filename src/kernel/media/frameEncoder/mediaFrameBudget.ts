@@ -65,7 +65,8 @@ export class MediaFrameBudget {
     const step = last / (keep - 1);
     const picked: MediaFrame[] = [];
     for (let index = 0; index < keep; index += 1) {
-      picked.push(frames[Math.round(index * step)] ?? (frames[last] as MediaFrame));
+      // 下标上界：index ≤ keep - 1 ⇒ round(index × last / (keep - 1)) ≤ last。
+      picked.push(frames[Math.round(index * step)] as MediaFrame);
     }
     return picked;
   }

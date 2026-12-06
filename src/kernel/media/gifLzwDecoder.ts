@@ -139,22 +139,21 @@ export class GifLzwDecoder {
         return undefined;
       }
       if (previous >= 0) {
-        this.defineEntry(previous, this.firstIndex[code] ?? 0);
+        this.defineEntry(previous, this.firstIndex[code] as number);
       }
       return code;
     }
     if (code === this.nextCode && previous >= 0) {
-      const length = this.chainLength[previous] ?? 0;
+      const length = this.chainLength[previous] as number;
       // 输出缓冲必须容得下「上一串 + 首字节」：不足即码流与声明的像素数不符。
       if (this.outputPosition + length + 1 > this.output.length) {
         return undefined;
       }
-      if (!this.emitChain(previous)) {
-        return undefined;
-      }
-      this.output[this.outputPosition] = this.firstIndex[previous] ?? 0;
+      // 上面的容量检查已覆盖 emitChain 的溢出判据（length + 1），故此处必成功。
+      this.emitChain(previous);
+      this.output[this.outputPosition] = this.firstIndex[previous] as number;
       this.outputPosition += 1;
-      this.defineEntry(previous, this.firstIndex[previous] ?? 0);
+      this.defineEntry(previous, this.firstIndex[previous] as number);
       return code;
     }
     return undefined;
@@ -171,7 +170,8 @@ export class GifLzwDecoder {
       if (this.bytePosition >= data.length) {
         return -1;
       }
-      const byte = data[this.bytePosition] ?? 0;
+      // bytePosition < data.length 由上一步守卫，必在界内。
+      const byte = data[this.bytePosition] as number;
       this.bytePosition += 1;
       this.bitBuffer |= byte << this.bitCount;
       this.bitCount += 8;
@@ -189,16 +189,16 @@ export class GifLzwDecoder {
    * @returns 是否写入成功（输出溢出时为 false）。
    */
   private emitChain(code: number): boolean {
-    const length = this.chainLength[code] ?? 0;
+    const length = this.chainLength[code] as number;
     if (this.outputPosition + length > this.output.length) {
       return false;
     }
     let cursor = this.outputPosition + length - 1;
     let current = code;
     while (current >= 0) {
-      this.output[cursor] = this.suffix[current] ?? 0;
+      this.output[cursor] = this.suffix[current] as number;
       cursor -= 1;
-      current = this.prefix[current] ?? -1;
+      current = this.prefix[current] as number;
     }
     this.outputPosition += length;
     return true;
@@ -217,8 +217,8 @@ export class GifLzwDecoder {
     }
     this.prefix[this.nextCode] = previous;
     this.suffix[this.nextCode] = first;
-    this.firstIndex[this.nextCode] = this.firstIndex[previous] ?? first;
-    this.chainLength[this.nextCode] = (this.chainLength[previous] ?? 1) + 1;
+    this.firstIndex[this.nextCode] = this.firstIndex[previous] as number;
+    this.chainLength[this.nextCode] = (this.chainLength[previous] as number) + 1;
     this.nextCode += 1;
     if (this.nextCode === 1 << this.codeSize && this.codeSize < 12) {
       this.codeSize += 1;

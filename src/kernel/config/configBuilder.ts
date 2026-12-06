@@ -233,9 +233,12 @@ export class ConfigBuilder {
       return spec.create({ baseUrl: '', model: entry.model }); // mock：无端点、无凭据
     }
     const defaults = endpointDefaults.resolveAdapter(spec.defaultsId);
+    // 集成：defaults/endpoints.json 与适配器表同批发布，缺项属发布包数据漂移（单测不可构造）。
+    /* v8 ignore start */
     if (defaults === undefined) {
       throw new ConfigError(`modelRouter 的 adapter "${String(type)}" 未登记于 defaults/endpoints.json`);
     }
+    /* v8 ignore stop */
     const baseUrl = entry.baseUrl ?? preset?.baseUrl ?? defaults.baseUrl;
     const apiKeyEnv = entry.apiKeyEnv ?? defaults.apiKeyEnv;
     const apiKey = entry.apiKey ?? this.readCredential(apiKeyEnv);

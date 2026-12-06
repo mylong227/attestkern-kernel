@@ -9,6 +9,8 @@ import type { SignedReliabilityReport } from "./signedReliabilityReport.ts";
 
 /** 可靠性报告构建/签名/复核（纯逻辑 + EnvelopeSignature）。 */
 export class ReliabilityReports {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

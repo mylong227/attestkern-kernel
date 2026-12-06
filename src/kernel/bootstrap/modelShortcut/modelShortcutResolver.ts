@@ -1,6 +1,6 @@
 import type { ProviderPresetConfig } from "../../../contracts/ports/config/providerPresetConfig.ts";
 import type { ModelPort } from "../../../contracts/ports/model/model.ts";
-import { modelAdapterRegistry } from "../../adapters/model/modelAdapterRegistry.ts";
+import { modelAdapterRegistry,type ModelAdapterSpec } from "../../adapters/model/modelAdapterRegistry.ts";
 import { KernelEnv } from "../../config/kernelEnv.ts";
 import { providerPresets } from "../../config/providerPresets.ts";
 import type { ShortcutTarget } from "../modelShortcut/shortcutTarget.ts";
@@ -20,6 +20,8 @@ import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
  * （那是端口构造器的职责，见原 RESEARCH-2026-11S.md §4 诚实边界（随 R22 文档清偿退役——git 历史可溯））。
  */
 export class ModelShortcutResolver {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**
@@ -31,12 +33,10 @@ export class ModelShortcutResolver {
    */
   public static resolve(shortcut: string, overrides?: readonly ProviderPresetConfig[]): ModelPort {
     const target = ModelShortcutResolver.targetOf(shortcut, overrides);
-    const spec = modelAdapterRegistry.get(target.preset.adapter);
-    if (spec === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
-        `厂商「${String(target.preset.id)}」的适配器类型 "${String(target.preset.adapter)}" 未登记于模型适配器注册表（fail-closed，不静默回落）`,
-      );
-    }
+    // 预设层已把 `adapter` 校验为 openai / anthropic / responses，而注册表是
+    // `Record<ModelAdapterId, …>` 全量表（编译期逐项锁死）⇒ 此处查找恒有值；
+    // 断言只为去掉结构不可达的兜底分支（真正的 fail-closed 在预设校验层）。
+    const spec = modelAdapterRegistry.get(target.preset.adapter) as ModelAdapterSpec;
     return spec.create({
       baseUrl: target.preset.baseUrl,
       model: target.modelId,

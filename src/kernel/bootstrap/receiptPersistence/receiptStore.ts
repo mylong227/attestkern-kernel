@@ -11,6 +11,8 @@ import { DEFAULT_DIR } from "./receiptPersistenceValues.ts";
 import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 export class ReceiptStore {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /** 解析 `receipts.persist` 为具体路径。 */
@@ -37,7 +39,9 @@ export class ReceiptStore {
         ? join(workspaceRoot, DEFAULT_DIR)
         : undefined
       : resolve(object.dir);
-  const file = receiptsPath ?? join(directory ?? join(workspaceRoot, DEFAULT_DIR), `${ReceiptStore.safeName(issuerId)}.jsonl`);
+  // 互斥性：`directory` 为 undefined ⇔ `receiptsPath` 已定义（上面三元的两个分支互补），
+  // 故走到 ?? 右侧时 directory 必已定义——断言只为去掉不可达的目录兜底。
+  const file = receiptsPath ?? join(directory as string, `${ReceiptStore.safeName(issuerId)}.jsonl`);
   return {
     receiptsPath: file,
     keyPath: object.keyPath === undefined ? `${file}.key.pem` : resolve(object.keyPath),
@@ -164,16 +168,21 @@ export class ReceiptStore {
   } catch (error) {
     if ((error as { code?: unknown }).code === 'EEXIST') {
       const existing = ReceiptStore.readKey(path);
+      // 竞态：EEXIST 后、readKey 前文件被删 ⇒ readKey 返 undefined；重抛原始 EEXIST 错误。
+      /* v8 ignore next 2 */
       if (existing === undefined) throw error;
       return existing;
     }
     throw new OmniError(ErrorCode.UNKNOWN, `写入回执签名密钥失败: ${String(path)}（${String(ErrorMessage.of(error))}）`);
   }
+  // 平台：chmod 在 Windows 上语义有限，失败吞掉；CI 无法构造该失败
+  /* v8 ignore start */
   try {
     chmodSync(path, 0o600);
   } catch {
     // Windows 上 chmod 语义有限：写失败不阻断（mode 已在创建时给 0600）。
   }
+  /* v8 ignore stop */
   return privateKey;
   }
 

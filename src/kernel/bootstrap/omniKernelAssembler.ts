@@ -48,6 +48,8 @@ import type { McpServeStartInput } from "./omniKernelAssembler/mcpServeStartInpu
  * 的运行时环；`OmniKernel.create` 传入 `(parts) => new OmniKernel(parts)` 即可。
  */
 export class OmniKernelAssembler {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

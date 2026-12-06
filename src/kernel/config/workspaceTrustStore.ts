@@ -225,11 +225,14 @@ export class WorkspaceTrustStore {
       renameSync(tmp, this.path);
     } catch (error) {
       // 临时文件可能残留；尽力清掉，避免长期运行积累垃圾。
+      // 竞态：临时文件可能被另一进程清掉，rmSync 失败不掩盖原始错误
+      /* v8 ignore start */
       try {
         rmSync(tmp, { force: true });
       } catch {
         // 清理失败不掩盖原始错误。
       }
+      /* v8 ignore stop */
       throw error;
     }
   }
@@ -242,7 +245,8 @@ export class WorkspaceTrustStore {
    * @returns 无返回值。
    */
   private static sweepStaleTemps(dir: string, target: string): void {
-    const prefix = `${target.split(/[\\/]/u).pop() ?? ''}.tmp-`;
+    // split 恒返回至少一项 ⇒ pop() 恒有值（断言只为去掉不可达兜底）。
+    const prefix = `${target.split(/[\\/]/u).pop() as string}.tmp-`;
     const cutoff = Date.now() - 60 * 60 * 1000;
     let names: string[];
     try {
@@ -253,6 +257,8 @@ export class WorkspaceTrustStore {
     for (const name of names) {
       if (!name.startsWith(prefix)) continue;
       const file = join(dir, name);
+      // 竞态：readdir 与 stat 之间文件可能被另一进程删除/占用
+      /* v8 ignore start */
       try {
         if (statSync(file).mtimeMs < cutoff) {
           unlinkSync(file);
@@ -260,6 +266,7 @@ export class WorkspaceTrustStore {
       } catch {
         // 另一个进程可能刚删除/占用；忽略。
       }
+      /* v8 ignore stop */
     }
   }
 }

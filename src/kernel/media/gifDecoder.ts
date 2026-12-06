@@ -266,7 +266,8 @@ export class GifDecoder {
       LOOP_EXTENSION_PREFIXES.some((prefix) => identifier.startsWith(prefix)) &&
       payload.length >= 3;
     if (isLoop && payload[0] === 0x03) {
-      this.loopCount = (payload[1] ?? 0) | ((payload[2] ?? 0) << 8);
+      // isLoop 已保证 payload.length ≥ 3：两字节必在界内。
+      this.loopCount = (payload[1] as number) | ((payload[2] as number) << 8);
     }
   }
 

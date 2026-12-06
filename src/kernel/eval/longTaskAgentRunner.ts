@@ -11,6 +11,7 @@ type LongTaskAggregate,
 type LongTaskRun,
 type LongTaskSpec
 } from './longTaskCatalog.ts';
+import { ErrorMessage } from '../util/errorMessage.ts';
 export type { LongTaskAgent } from "./longTaskAgentRunner/longTaskAgent.ts";
 export type { LongTaskAgentInput } from "./longTaskAgentRunner/longTaskAgentInput.ts";
 export type { LongTaskAgentOutput } from "./longTaskAgentRunner/longTaskAgentOutput.ts";
@@ -37,7 +38,8 @@ const TRANSCRIPT_LIMIT = 100_000;
  * 编排语义，生产可接内核 `Agent` 或任意外部 harness。
  */
 export class LongTaskAgentRunner {
-  /** 纯静态类：禁止实例化。 */
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**
@@ -126,7 +128,7 @@ export class LongTaskAgentRunner {
         timedOut: false,
         tokens: 0,
         wallMs: Math.round(performance.now() - started),
-        transcript: `agent error: ${error instanceof Error ? error.message : String(error)}`,
+        transcript: `agent error: ${ErrorMessage.of(error)}`,
       };
     }
     const runVerifier = deps.verify ?? LongTaskVerify.run;
@@ -134,7 +136,7 @@ export class LongTaskAgentRunner {
       command: deps.spec.verifyCommand,
       ok: false,
       exitCode: -1,
-      output: `verify error: ${error instanceof Error ? error.message : String(error)}`,
+      output: `verify error: ${ErrorMessage.of(error)}`,
     }));
     const missingFiles = deps.spec.expectedFiles.filter((file) => !existsSync(join(sandbox.dir, file)));
     const run: LongTaskRun = {

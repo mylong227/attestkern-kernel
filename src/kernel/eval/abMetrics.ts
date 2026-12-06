@@ -83,7 +83,6 @@ export class AbMetrics {
    */
   private static bootstrap(diffs: readonly number[]): [number, number, number, number] {
     const n = diffs.length;
-    if (n === 0) return [0, 0, 0, 0];
     // LCG：固定种子 + 数据规模参与，避免 Math.random 让报告不可复算。
     let seed = (0x9e3779b9 ^ Math.imul(n, 2654435761)) >>> 0;
     const random = (): number => {

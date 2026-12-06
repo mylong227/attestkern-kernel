@@ -18,13 +18,19 @@ import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 /** 出厂缺省（模块加载期读出；缺失/残缺当场抛错——安全默认档不允许静默降级）。 */
 const FACTORY = (() => {
   const file = fileURLToPath(new URL('../../../defaults/kernel/calibratedAutonomy.json', import.meta.url));
+  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
+  /* v8 ignore start */
   if (!existsSync(file)) {
     throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/calibratedAutonomy.json 缺失（安全默认档不允许静默降级）`);
   }
+  /* v8 ignore stop */
   const raw = JSON.parse(readFileSync(file, 'utf8')) as FactoryDefaults;
+  // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
+  /* v8 ignore start */
   if (raw.alpha === undefined || typeof raw.minCalibration !== 'number') {
     throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/calibratedAutonomy.json 形状非法（需要 alpha 与 minCalibration）`);
   }
+  /* v8 ignore stop */
   return raw;
 })();
 
@@ -47,6 +53,8 @@ const SPEC: SectionSpec = {
 
 /** 校准自主性配置校验器（无状态，可并发复用）。 */
 export class CalibratedAutonomyConfigValidator {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

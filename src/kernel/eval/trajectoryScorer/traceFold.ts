@@ -15,7 +15,8 @@ import type { TrajectoryCall } from "../trajectoryScorer/trajectoryCall.ts";
  * 摘要（与审计链同源），参数键序/空白不敏感。
  */
 export class TraceFold {
-  /** 纯静态类：禁止实例化。 */
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

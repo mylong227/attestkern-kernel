@@ -7,6 +7,8 @@ import type { SectionSpec } from "./configSectionGuard/sectionSpec.ts";
 
 /** 配置段守卫（纯静态类：规格数据进、错误消息出，无状态可并发复用）。 */
 export class ConfigSectionGuard {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

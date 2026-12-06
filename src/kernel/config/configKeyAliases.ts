@@ -50,7 +50,8 @@ export class ConfigKeyAliases {
     // `hasOwn` 判定（2026-11-10 审计）：普通对象字面量的 `MAP['__proto__']` 会命中原型，
     // 返回对象而非字符串，后续 `key in ...` 抛 TypeError（不是可读的 ConfigError）。
     return Object.hasOwn(ConfigKeyAliases.MAP, rawKey)
-      ? (ConfigKeyAliases.MAP[rawKey] ?? rawKey)
+      ? // hasOwn 已保证命中 ⇒ 取值恒为字符串（断言只为去掉不可达兜底）。
+        (ConfigKeyAliases.MAP[rawKey] as string)
       : rawKey;
   }
 }

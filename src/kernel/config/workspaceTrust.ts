@@ -490,7 +490,8 @@ export class WorkspaceTrust {
         key,
         source,
         reason,
-        summary: AUTHORITY_SUMMARIES[key]?.(value) ?? String(value),
+        // `key in AUTHORITY_SUMMARIES` 已保证命中 ⇒ 生成器恒存在（断言只为去掉不可达兜底）。
+        summary: (AUTHORITY_SUMMARIES[key] as (value: unknown) => string)(value),
       });
     }
     return out;

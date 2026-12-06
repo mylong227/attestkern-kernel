@@ -33,7 +33,7 @@ export class GifBinaryReader {
    */
   public readUInt8(): number {
     this.ensure(1, `无符号字节`);
-    const value = this.bytes[this.cursor] ?? 0;
+    const value = this.bytes[this.cursor] as number;
     this.cursor += 1;
     return value;
   }

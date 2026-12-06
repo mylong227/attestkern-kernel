@@ -519,7 +519,7 @@ export class ConfigToolRegistry {
         const verdict = await new SelfChecklist().noPlaceholders(content).evaluate();
         return verdict.passed
           ? undefined
-          : `产物 ${String(targets.join(`、`) || toolName)} 含未完成标记（${String(verdict.failures.join(', '))}）`;
+          : `产物 ${String(targets.join(`、`))} 含未完成标记（${String(verdict.failures.join(', '))}）`;
       },
     });
   }

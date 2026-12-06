@@ -19,6 +19,8 @@ const SPEC: SectionSpec = {
 
 /** 确定性读缓存校验器（无状态，可并发复用）。 */
 export class ToolCacheConfigValidator {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

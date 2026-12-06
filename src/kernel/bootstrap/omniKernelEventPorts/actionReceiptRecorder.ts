@@ -1,5 +1,4 @@
 import type { ActionReceipt } from "../../../contracts/ports/receipts/actionReceipt.ts";
-import type { ReceiptAppendRequest } from "../../../contracts/ports/receipts/receiptChainPort.ts";
 import type { SessionEvent } from "../../../contracts/ports/runtime/event.ts";
 import type { ReceiptChain } from "../../receipts/receiptChain.ts";
 import { log } from "../../util/logger.ts";
@@ -49,14 +48,10 @@ export class ActionReceiptRecorder {
     if (call === undefined) return;
     this.pending.delete(key);
     const ok = payload['ok'] === true;
-    this.enqueue({
-      sessionId: event.sessionId,
-      action: {
-        kind: 'tool_call',
-        toolName: call.toolName,
-        argsDigest: call.argsDigest,
-        ok,
-      },
+    this.enqueue(event.sessionId, {
+      toolName: call.toolName,
+      argsDigest: call.argsDigest,
+      ok,
     });
   }
 
@@ -101,22 +96,36 @@ export class ActionReceiptRecorder {
   }
 
   /**
-   * 串行追加一条回执；失败只告警（审计面不阻断执行面）。
-   * @param request 追加请求。
+   * 串行追加一条**工具调用**回执；失败只告警（审计面不阻断执行面）。
+   *
+   * 本类只记录工具调用（`kind: 'tool_call'`）——动作形状在入口处收窄，
+   * 故日志不必再对动作种类分支。
+   * @param sessionId 会话 id。
+   * @param call 工具名 / 参数摘要 / 结果。
    * @returns 无返回值。
    */
-  private enqueue(request: ReceiptAppendRequest): void {
+  private enqueue(
+    sessionId: string,
+    call: { readonly toolName: string; readonly argsDigest: string; readonly ok: boolean },
+  ): void {
     this.tail = this.tail.then(async () => {
       try {
-        const receipt = await this.chain.append(request);
+        const receipt = await this.chain.append({
+          sessionId,
+          action: {
+            kind: 'tool_call',
+            toolName: call.toolName,
+            argsDigest: call.argsDigest,
+            ok: call.ok,
+          },
+        });
         if (this.persist !== undefined) {
           await this.persist(receipt);
         }
       } catch (error) {
         this.failure ??= error instanceof Error ? error : new Error(String(error));
         log.warn('embed.receipts.append_failed', {
-          toolName:
-            request.action.kind === 'tool_call' ? request.action.toolName : request.action.kind,
+          toolName: call.toolName,
           error: OmniKernelSupport.messageOf(error),
         });
       }

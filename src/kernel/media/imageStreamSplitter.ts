@@ -58,8 +58,8 @@ export class ImageStreamSplitter {
       // 切，帧间的垃圾字节被拼进交付流（下游 PNG/JPEG 解码器看到非签名开头），
       // 正是模块头自述要避免的「花屏图」形态。
       frames.push(bytes.subarray(next.start, next.end));
-      // 保证游标严格前进：签名损坏时也绝不会死循环。
-      offset = next.end > offset ? next.end : offset + 1;
+      // 游标严格前进：scanFrom 的 end 恒大于 start（start ≥ offset）——不会死循环。
+      offset = next.end;
     }
     return frames;
   }
@@ -162,7 +162,7 @@ export class ImageStreamSplitter {
         cursor += 1;
         continue;
       }
-      const marker = bytes[cursor + 1] ?? 0;
+      const marker = bytes[cursor + 1] as number;
       if (marker === 0xff) {
         cursor += 1; // 填充字节
         continue;
@@ -203,7 +203,7 @@ export class ImageStreamSplitter {
         cursor += 1;
         continue;
       }
-      const next = bytes[cursor + 1] ?? 0;
+      const next = bytes[cursor + 1] as number;
       if (next === 0xff) {
         cursor += 1;
         continue;

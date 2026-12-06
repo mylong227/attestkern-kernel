@@ -80,7 +80,8 @@ export class DecompositionBench {
     aliases: Shape.optional(Shape.recordOf(Shape.arrayOf(Shape.isString))),
   });
 
-  /** 纯静态类：禁止实例化。 */
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

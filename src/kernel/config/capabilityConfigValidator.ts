@@ -19,6 +19,8 @@ const ISOLATION_DEFAULT_KEYS: ReadonlySet<string> = new Set(['trustTier', 'isola
 
 /** `capability` 配置段校验器（纯静态，无状态）。 */
 export class CapabilityConfigValidator {
+  // 纯静态工具类：私有构造器只为禁止实例化，任何运行路径都不会调用它。
+  /* v8 ignore next */
   private constructor() {}
 
   /**

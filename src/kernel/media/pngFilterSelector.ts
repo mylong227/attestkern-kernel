@@ -72,13 +72,14 @@ export class PngFilterSelector {
   ): number {
     let total = 0;
     for (let offset = 0; offset < stride; offset += 1) {
-      const left = offset >= BYTES_PER_PIXEL ? (rgba[source + offset - BYTES_PER_PIXEL] ?? 0) : 0;
-      const up = previous >= 0 ? (rgba[previous + offset] ?? 0) : 0;
+      // 行内偏移恒落在本行区间内（source + stride ≤ rgba.length）。
+      const left = offset >= BYTES_PER_PIXEL ? (rgba[source + offset - BYTES_PER_PIXEL] as number) : 0;
+      const up = previous >= 0 ? (rgba[previous + offset] as number) : 0;
       const upLeft =
         previous >= 0 && offset >= BYTES_PER_PIXEL
-          ? (rgba[previous + offset - BYTES_PER_PIXEL] ?? 0)
+          ? (rgba[previous + offset - BYTES_PER_PIXEL] as number)
           : 0;
-      const value = rgba[source + offset] ?? 0;
+      const value = rgba[source + offset] as number;
       const filtered = (value - PngFilterSelector.predictor(type, left, up, upLeft)) & 0xff;
       target[offset] = filtered;
       total += filtered < 128 ? filtered : 256 - filtered;
