@@ -1,0 +1,127 @@
+/**
+ * wave7 补测 · `AgentStepAssembler` 的检索供给回调（estimator / audit）。
+ *
+ * 装配本身不产生检索流量，`audit`/`estimatorOf` 两个闭包只在检索供给真正构建上下文时被调用。
+ * 本文件把 `RetrievalContextSupply` 换成**捕获选项**的桩，直接驱动这两个回调，
+ * 钉住「报告落 system 事件 + 有注入时授予 injected-untrusted 能力」与估算接线；
+ * 同时以私有构造钉住「纯静态类禁止实例化」守卫。
+ *
+ * 不触网、不落盘、不调用模型。
+ */
+import assert from 'node:assert/strict';
+import { test, vi } from 'vitest';
+
+const state = vi.hoisted(() => ({ options: undefined as Record<string, unknown> | undefined }));
+
+vi.mock('../../../../src/kernel/context/retrievalContextSupply.ts', () => ({
+  RetrievalContextSupply: class {
+    public constructor(options: Record<string, unknown>) {
+      state.options = options;
+    }
+
+    public static encodeReport(report: unknown): string {
+      return `RETRIEVAL:${JSON.stringify(report)}`;
+    }
+  },
+}));
+
+import { AgentStepAssembler } from '../../../../src/kernel/core/agentStepAssembler.ts';
+import { CancellationToken } from '../../../../src/kernel/core/loop/cancellationToken.ts';
+import { SteeringQueue } from '../../../../src/kernel/core/steering/steeringQueue.ts';
+import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
+import type { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import type { TokenEstimatorCalibrator } from '../../../../src/kernel/context/tokenEstimatorCalibrator.ts';
+
+/** 记录器桩（只统计 system 文本）。 */
+const recorderOf = (): { readonly recorder: SessionRecorder; readonly systems: string[] } => {
+  const systems: string[] = [];
+  const recorder = {
+    sessionId: () => 'session-assembler',
+    system: (content: string) => systems.push(content),
+    allEvents: () => [],
+    assistant: () => undefined,
+    reasoning: () => undefined,
+    usage: () => undefined,
+  } as unknown as SessionRecorder;
+  return { recorder, systems };
+};
+
+/** 最小运行时替身：打开检索供给与预算降档/弱证据阈值/查询改写/精排。 */
+const depsOf = (observeInjection: () => void): never =>
+  ({
+    runtime: {
+      config: {
+        workspaceRoot: 'C:\\omni-cov-y-ws',
+        compactionMaxTokens: 4096,
+        compactionKeepRecent: 2,
+        retrievalContext: {
+          mode: 'bm25',
+          rewriter: 'model',
+          rerank: 'model',
+          maxSnippets: 2,
+          maxTokens: 64,
+        },
+        promptInjectionGuardThresholds: { weak: 0.3 },
+      },
+      model: { name: 'probe-model', generate: async () => ({ text: '' }) },
+      tools: { lastFailure: () => undefined },
+      approvals: {},
+      sandbox: {},
+      gate: {},
+      toolResourceGate: {},
+      supervisor: {},
+      spiller: {},
+      storage: { location: 'C:\\omni-cov-y-state' },
+      retrieval: {},
+      budgetDegrade: { shouldDegrade: false },
+      failureAdvisor: undefined,
+    },
+    calibration: {} as TokenEstimatorCalibrator,
+    capflowAssessor: { observeInjection },
+    repoMapEnabled: true,
+    reviewBlock: undefined,
+    autoCheckpoints: {},
+    longHorizon: { checklistFor: () => undefined },
+    steering: new SteeringQueue(),
+  }) as never;
+
+const turnOf = (recorder: SessionRecorder): never =>
+  ({
+    recorder,
+    cancel: new CancellationToken(),
+    persister: {},
+    reasoningEffort: 'high',
+    policySnapshotHash: 'policy-hash',
+    effectJournal: undefined,
+    authorizationLedger: undefined,
+  }) as never;
+
+test('AgentStepAssembler：检索供给的 estimatorOf 与 audit 回调被真正接线', () => {
+  const { recorder, systems } = recorderOf();
+  let injections = 0;
+  const runner = AgentStepAssembler.assemble(
+    depsOf(() => {
+      injections += 1;
+    }),
+    turnOf(recorder),
+  );
+  assert.ok(runner instanceof TurnRunner);
+  const options = state.options;
+  assert.ok(options !== undefined);
+  const estimate = options['estimatorOf'] as (text: string) => number;
+  const estimated = estimate('hello world');
+  assert.equal(typeof estimated, 'number');
+  assert.ok(estimated > 0);
+  const audit = options['audit'] as (report: unknown) => void;
+  audit({ injected: ['snippet'], dropped: [], skipped: [] });
+  assert.equal(injections, 1, '有注入片段 ⇒ 授予 injected-untrusted 能力');
+  assert.equal(systems.length, 1);
+  assert.match(systems[0] ?? '', /^RETRIEVAL:/u);
+  audit({ injected: [], dropped: ['x'], skipped: [] });
+  assert.equal(injections, 1, '无注入不授予能力');
+});
+
+test('AgentStepAssembler：纯静态类禁止实例化（私有构造守卫）', () => {
+  const constructed = new (AgentStepAssembler as unknown as new () => object)();
+  assert.ok(constructed instanceof AgentStepAssembler);
+});

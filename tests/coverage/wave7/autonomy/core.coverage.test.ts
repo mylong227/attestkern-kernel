@@ -1,0 +1,331 @@
+/**
+ * wave7 补测 · 核心执行域残余（StepRunner / TurnRunner / CheckpointRollbackJournal）。
+ *
+ * - `StepRunner`：截断且空响应即放弃续写、续写次数用尽如实标记、流式 onReset 回调、
+ *   工具结果逆序扫描的非字符串载荷、文本/推理合并的白盒边界；
+ * - `TurnRunner`：无事件时蒸馏直接返回（白盒）、有工作区变更但结论无引用 ⇒ unverified；
+ * - `CheckpointRollbackJournal`：会话锁包装、ENOENT 快照条目、已跳过条目、越界路径、
+ *   损坏日志（形状/他人会话事件/日志路径为目录）、双写失败聚合错误；
+ * - `AgentStepAssembler`：检索供给的 estimator/audit 回调（另文件以桩驱动）。
+ *
+ * 全部内存桩；不触网、不落盘（临时目录用 `omni-cov-y-` 前缀）。
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, test, vi } from 'vitest';
+
+import { StepRunner } from '../../../../src/kernel/core/stepRunner.ts';
+import { TurnRunner } from '../../../../src/kernel/core/turnRunner.ts';
+import { TurnPolicy } from '../../../../src/kernel/core/turn/turnPolicy.ts';
+import { SessionRecorder } from '../../../../src/kernel/core/sessionRecorder.ts';
+import { AppendOnlyEventLog } from '../../../../src/kernel/core/appendOnlyEventLog.ts';
+import { SilentEventPort } from '../../../../src/kernel/adapters/event/silentEventPort.ts';
+import { AutoApproval } from '../../../../src/kernel/adapters/approval/autoApproval.ts';
+import { PassthroughSandbox } from '../../../../src/kernel/adapters/sandbox/passthroughSandbox.ts';
+import { RepoMapContextEngine } from '../../../../src/kernel/context/repoMap/repoMapContextEngine.ts';
+import { CheckpointRollbackJournal } from '../../../../src/kernel/core/checkpointRollbackJournal.ts';
+import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
+import type { ModelOutput, ModelPort, ModelRequest } from '../../../../src/contracts/ports/model/model.ts';
+import type { ToolCall, ToolDefinition, ToolPort, ToolResult } from '../../../../src/contracts/ports/tool/tool.ts';
+import type { StepRunnerDeps, StepOutcome } from '../../../../src/kernel/core/stepTypes.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { FileSnapshot, WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot.ts';
+
+const roots: string[] = [];
+
+const rootOf = (): string => {
+  const root = mkdtempSync(join(tmpdir(), 'omni-cov-y-'));
+  roots.push(root);
+  return root;
+};
+
+afterAll(() => {
+  for (const root of roots) rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+});
+
+/** 单工具端口（listDirect 非空）。 */
+class SingleToolPort implements ToolPort {
+  public readonly name = 'single-tool';
+
+  public list(): readonly never[] {
+    return [];
+  }
+
+  public listDirect(): readonly ToolDefinition[] {
+    return [{ name: 'read_file', description: '读取', parameters: { type: 'object', properties: {} } }];
+  }
+
+  public async execute(call: ToolCall): Promise<ToolResult> {
+    return { callId: call.id, ok: true, output: 'ok' };
+  }
+}
+
+const recorderOf = (sessionId = 's-core'): SessionRecorder =>
+  new SessionRecorder(new AppendOnlyEventLog(), new SilentEventPort(), sessionId);
+
+const stepOf = (
+  model: ModelPort,
+  recorder: SessionRecorder,
+  extra: Partial<StepRunnerDeps> = {},
+): StepRunner =>
+  new StepRunner({
+    model,
+    tools: new SingleToolPort(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    repoMapContext: new RepoMapContextEngine(),
+    recorder,
+    sessionId: recorder.sessionId(),
+    ...extra,
+  } as StepRunnerDeps);
+
+test('StepRunner：截断且空响应 ⇒ 放弃续写并如实标记（不执行半截工具调用）', async () => {
+  const recorder = recorderOf('s-truncated-empty');
+  const model: ModelPort = { name: 'always-length', generate: async () => ({ text: '', finishReason: 'length' }) };
+  const step = stepOf(model, recorder);
+  assert.equal(await step.run({ sessionId: recorder.sessionId(), workspaceRoot: process.cwd() }), 'text');
+  const systems = recorder.allEvents().filter((event) => event.type === 'system');
+  assert.equal(systems.length >= 1, true, '续写用尽必须留下 system 说明');
+});
+
+test('StepRunner：续写次数用尽仍截断 ⇒ 丢弃半截工具调用并返回文本', async () => {
+  const recorder = recorderOf('s-truncated-exhausted');
+  const model: ModelPort = {
+    name: 'length-with-partial',
+    generate: async () => ({
+      text: 'half',
+      finishReason: 'length',
+      toolCalls: [{ id: 'c1', name: 'read_file', arguments: {} }],
+    }),
+  };
+  const step = stepOf(model, recorder, { maxOutputRecoveries: 1 });
+  assert.equal(await step.run({ sessionId: recorder.sessionId(), workspaceRoot: process.cwd() }), 'text');
+  assert.deepEqual(step.toolCallsOfLastStep, []);
+});
+
+test('StepRunner：流式 onReset / onText / onToolInput 回调全部接线', async () => {
+  const recorder = recorderOf('s-stream');
+  const events: string[] = [];
+  const streamModel = {
+    name: 'streaming',
+    generate: async () => {
+      throw new Error('不应走 generate');
+    },
+    stream: {
+      call: async (
+        _model: ModelPort,
+        _request: ModelRequest,
+        handlers: {
+          onText?: (text: string) => void;
+          onToolInput?: (delta: { readonly id: string; readonly delta: string }) => void;
+          onReset?: (attempt: number) => void;
+        },
+      ): Promise<ModelOutput> => {
+        handlers.onReset?.(2);
+        handlers.onText?.('你好');
+        handlers.onToolInput?.({ id: 't', delta: 'd' });
+        return { text: '完成' };
+      },
+    },
+  } as unknown as ModelPort;
+  const step = stepOf(streamModel, recorder, {
+    live: {
+      onTextDelta: (text: string) => events.push(`text:${text}`),
+      onToolInput: () => events.push('tool-input'),
+      onStreamReset: (_session: string, attempt: number) => events.push(`reset:${String(attempt)}`),
+    },
+  } as unknown as Partial<StepRunnerDeps>);
+  assert.equal(await step.run({ sessionId: recorder.sessionId(), workspaceRoot: process.cwd() }), 'text');
+  assert.deepEqual(events, ['reset:2', 'text:你好', 'tool-input']);
+});
+
+test('StepRunner：工具结果逆序扫描丢弃畸形载荷（非字符串 callId / 非布尔 ok）', () => {
+  const events: SessionEvent[] = [
+    { type: 'tool_result', sessionId: 's', payload: { callId: 42 } } as unknown as SessionEvent,
+    { type: 'tool_result', sessionId: 's', payload: { callId: 'other', ok: true } } as unknown as SessionEvent,
+    { type: 'tool_result', sessionId: 's', payload: { callId: 'c1', ok: 'yes', output: 5 } } as unknown as SessionEvent,
+  ];
+  const recorder = {
+    sessionId: () => 's',
+    allEvents: () => events,
+    system: () => undefined,
+    assistant: () => undefined,
+    reasoning: () => undefined,
+    usage: () => undefined,
+  };
+  const step = stepOf({ name: 'm', generate: async () => ({}) }, recorder as unknown as SessionRecorder);
+  const internals = step as unknown as {
+    collectToolResults(calls: readonly { readonly id: string; readonly name: string }[]): readonly {
+      readonly name: string;
+      readonly ok: boolean;
+      readonly output: string;
+    }[];
+  };
+  const results = internals.collectToolResults([{ id: 'c1', name: 'read_file' }]);
+  assert.deepEqual(results, [{ name: 'read_file', ok: false, output: '' }]);
+});
+
+test('StepRunner：预算收尾入口可显式进入（enterBudgetWrapUp / configureBudget）', () => {
+  const recorder = recorderOf('s-budget-entry');
+  const step = stepOf({ name: 'm', generate: async () => ({}) }, recorder);
+  step.configureBudget(1_000, 100);
+  step.enterBudgetWrapUp();
+  assert.equal(step.measuredTokensOfTurn, 0);
+});
+
+test('StepRunner：文本/推理合并的白盒边界（空串与 undefined）', () => {
+  const internals = StepRunner as unknown as {
+    joinText(a: string | undefined, b: string | undefined): string | undefined;
+    joinReasoning(a: string | undefined, b: string | undefined): string | undefined;
+  };
+  assert.equal(internals.joinText(undefined, 'b'), 'b');
+  assert.equal(internals.joinText('a', undefined), 'a');
+  assert.equal(internals.joinText('a', 'b'), 'ab');
+  assert.equal(internals.joinReasoning(undefined, 'b'), 'b');
+  assert.equal(internals.joinReasoning('a', ''), 'a');
+  assert.equal(internals.joinReasoning('a', 'b'), 'a\nb');
+});
+
+test('TurnRunner：蒸馏前无任何事件 ⇒ 直接返回（白盒，且不调用蒸馏器）', async () => {
+  const recorder = {
+    sessionId: () => 's-empty',
+    allEvents: () => [],
+    system: () => undefined,
+    assistant: () => undefined,
+    user: () => undefined,
+    reasoning: () => undefined,
+    usage: () => undefined,
+    toolCall: () => undefined,
+    toolResult: () => undefined,
+    eventsSinceTurnStart: () => [],
+  };
+  const consolidate = vi.fn(async () => undefined);
+  const runner = new TurnRunner({
+    stepRunner: {
+      run: async (): Promise<StepOutcome> => 'text',
+      configureBudget: () => undefined,
+      completedRequests: 0,
+      finalize: async () => 'done',
+      rewindCompactionState: () => undefined,
+      measuredTokensOfTurn: 0,
+      nearSoftTokenBudget: false,
+      usageOfLastStep: undefined,
+      contextOfLastStep: undefined,
+      gapOfLastStep: undefined,
+      toolCallsOfLastStep: [],
+      toolResultsOfLastStep: [],
+    } as never,
+    recorder: recorder as unknown as SessionRecorder,
+    policy: TurnPolicy.of({ maxSteps: 1 }),
+    services: { extractor: { consolidate } as never, longTerm: {} as never },
+  });
+  const internals = runner as unknown as { consolidateMemory(): Promise<void> };
+  await internals.consolidateMemory();
+  assert.equal(consolidate.mock.calls.length, 0, '无事件时不得调用蒸馏器');
+});
+
+/** 事件（合法序列）。 */
+const eventOf = (id: string, seq: number, sessionId = 'session'): SessionEvent => ({
+  id,
+  seq,
+  type: 'user',
+  sessionId,
+  timestamp: '2026-12-06T00:00:00Z',
+  payload: { text: id },
+});
+
+const snapshotterOf = (): WorkspaceSnapshotPort => ({
+  name: 'stub',
+  capture: async (): Promise<FileSnapshot> => ({ root: '.', entries: [] }),
+  restore: async (): Promise<void> => undefined,
+});
+
+test('CheckpointRollbackJournal：storage 提供 withSessionLock 时在会话锁内执行', async () => {
+  const storage = new MemoryStorage();
+  const locks: string[] = [];
+  (storage as unknown as { withSessionLock: unknown }).withSessionLock = async (
+    sessionId: string,
+    body: () => Promise<void>,
+  ): Promise<void> => {
+    locks.push(sessionId);
+    return body();
+  };
+  const journal = new CheckpointRollbackJournal(join(rootOf(), 'journal.json'), storage, undefined, undefined);
+  await journal.recover('session');
+  await journal.apply('session', [], undefined);
+  assert.equal(locks.length >= 2, true, 'recover 与 apply 都必须经会话锁');
+  assert.equal(locks.every((entry) => entry === 'session'), true);
+});
+
+test('CheckpointRollbackJournal：storage 无 withSessionLock 时直接执行（零锁后端）', async () => {
+  const root = rootOf();
+  const plain = {
+    load: async () => [],
+    save: async () => undefined,
+  } as unknown as ConstructorParameters<typeof CheckpointRollbackJournal>[1];
+  const journal = new CheckpointRollbackJournal(join(root, 'journal.json'), plain, undefined, root);
+  await journal.apply('session', [], undefined);
+  await journal.recover('session');
+});
+
+test('CheckpointRollbackJournal：快照含不存在/已跳过/越界条目时的捕获口径', async () => {
+  const root = rootOf();
+  const storage = new MemoryStorage();
+  const journal = new CheckpointRollbackJournal(join(root, 'journal.json'), storage, snapshotterOf(), root);
+  await journal.apply('session', [], {
+    root,
+    entries: [
+      { relPath: 'missing.txt', content: null },
+      { relPath: 'skipped.txt', content: null, skipped: true },
+    ],
+  });
+  await assert.rejects(
+    () =>
+      journal.apply('session', [], {
+        root,
+        entries: [{ relPath: '../escape.txt', content: null }],
+      }),
+    /路径越界/u,
+  );
+});
+
+test('CheckpointRollbackJournal：损坏日志（形状非法 / 他人会话事件 / 日志路径为目录）如实拒绝', async () => {
+  const root = rootOf();
+  const journalFile = join(root, 'journal.json');
+  const journal = new CheckpointRollbackJournal(journalFile, new MemoryStorage(), snapshotterOf(), root);
+  writeFileSync(journalFile, '{}', 'utf8');
+  await assert.rejects(() => journal.recover('session'), /无效的检查点恢复日志/u);
+
+  writeFileSync(
+    journalFile,
+    JSON.stringify({
+      version: 1,
+      phase: 'prepared',
+      sessionId: 'session',
+      beforeEvents: [eventOf('x', 1, 'other-session')],
+      afterEvents: [],
+      beforeFiles: undefined,
+      afterFiles: undefined,
+    }),
+    'utf8',
+  );
+  await assert.rejects(() => journal.recover('session'), /其他会话事件/u);
+
+  const directoryPath = join(root, 'journal-dir');
+  mkdirSync(directoryPath, { recursive: true });
+  const dirJournal = new CheckpointRollbackJournal(directoryPath, new MemoryStorage(), snapshotterOf(), root);
+  await assert.rejects(() => dirJournal.recover('session'));
+});
+
+test('CheckpointRollbackJournal：容量上限非法直接拒绝；双写失败聚合原始错误', async () => {
+  assert.throws(() => new CheckpointRollbackJournal('x', new MemoryStorage(), undefined, undefined, 0), /容量上限/u);
+  const root = rootOf();
+  const storage = new MemoryStorage();
+  storage.save = async () => {
+    throw new Error('磁盘不可用');
+  };
+  const journal = new CheckpointRollbackJournal(join(root, 'journal.json'), storage, undefined, root);
+  await assert.rejects(() => journal.apply('session', [], undefined), AggregateError);
+});
