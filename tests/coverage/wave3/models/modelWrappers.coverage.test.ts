@@ -1,0 +1,944 @@
+/**
+ * 覆盖率补测（wave3 / models）：路由/能力探针/预算/重试/适配器注册表等装饰器与编排层。
+ */
+import assert from 'node:assert/strict';
+import { test } from 'vitest';
+
+import type {
+  ModelOutput,
+  ModelPort,
+  ModelRequest,
+  ModelUsage,
+  StreamCallbacks,
+} from '../../../../src/contracts/ports/model/model.ts';
+import { BudgetExceededError, ModelCallError } from '../../../../src/contracts/ports/model/model.ts';
+import { ModelAdapterRegistry, modelAdapterRegistry } from '../../../../src/kernel/adapters/model/modelAdapterRegistry.ts';
+import { ModelCapabilityProbe } from '../../../../src/kernel/adapters/model/modelCapabilityProbe.ts';
+import { ModelRouter } from '../../../../src/kernel/adapters/model/modelRouter.ts';
+import { BudgetedModel } from '../../../../src/kernel/adapters/model/budgetedModel.ts';
+import { CostBudget } from '../../../../src/kernel/adapters/model/costBudget.ts';
+import { CostBudgetDegradeAdapter } from '../../../../src/kernel/adapters/model/costBudgetDegradeAdapter.ts';
+import { RetryingModel } from '../../../../src/kernel/adapters/model/retryingModel.ts';
+import { KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import type { RouterEntry } from '../../../../src/contracts/ports/model/routerEntry.ts';
+
+const request = (content = 'hi'): ModelRequest => ({
+  messages: [{ role: 'user', content }],
+  tools: [],
+});
+
+const sleep = async (ms: number): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+};
+
+const outputOf = (text: string): ModelOutput => ({ text });
+
+const pricing = new Map([['m', { inputPer1M: 1, outputPer1M: 1 }]]);
+
+const entryOf = (
+  model: string,
+  output: ModelOutput | Error = outputOf(model),
+  extra: Partial<RouterEntry> = {},
+): RouterEntry => ({
+  model,
+  adapter: {
+    name: model,
+    generate: async () => {
+      if (output instanceof Error) throw output;
+      return output;
+    },
+  },
+  ...extra,
+});
+
+const routerOf = (options: ConstructorParameters<typeof ModelRouter>[0]): ModelRouter =>
+  new ModelRouter(options);
+
+// ------------------------------- CostBudget -------------------------------
+
+test('CostBudget：定价来源/兜底价/未定价与不可计量自报/缓存折抵', () => {
+  const budget = new CostBudget(
+    1,
+    new Map([['model-a', { inputPer1M: 1, outputPer1M: 1, cachedInputPer1M: 0.5 }]]),
+  );
+  assert.equal(budget.priceSourceFor('model-a'), 'exact');
+  assert.equal(budget.priceSourceFor('model-a-v2'), 'prefix');
+  assert.equal(budget.priceSourceFor('other'), 'fallback');
+  assert.equal(budget.priceFor('other').inputPer1M > 0, true);
+
+  budget.record('model-a-v2', {
+    promptTokens: 1_000_000,
+    completionTokens: 0,
+    totalTokens: 1_000_000,
+    cachedPromptTokens: 400_000,
+    cacheCreationPromptTokens: 100_000,
+    cacheWritePromptTokens: 50_000,
+  });
+  assert.equal(budget.totalPromptTokens, 1_000_000);
+  assert.equal(budget.totalCompletionTokens, 0);
+  assert.equal(budget.cachedPromptTokens, 400_000);
+  assert.equal(budget.savedUsd > 0, true);
+  assert.deepEqual(budget.unpricedModels, []);
+  assert.deepEqual(budget.unmeasuredModels, []);
+
+  budget.record('unknown', {
+    promptTokens: 10,
+    completionTokens: 1,
+    totalTokens: 11,
+    cachedPromptTokens: Number.NaN,
+    cacheCreationPromptTokens: -1,
+  });
+  assert.deepEqual(budget.unpricedModels, ['unknown']);
+  assert.deepEqual(budget.unmeasuredModels, ['unknown']);
+  assert.equal(Number.isFinite(budget.spentUsd), true);
+});
+
+test('CostBudget：软/硬阈值回调只触发一次；快照与剩余额度', () => {
+  const events: string[] = [];
+  const budget = new CostBudget(
+    1,
+    pricing,
+    { inputPer1M: 1, outputPer1M: 1 },
+    () => events.push('hard'),
+    true,
+    0.5,
+    () => events.push('soft'),
+  );
+  budget.record('m', { promptTokens: 600_000, completionTokens: 0, totalTokens: 600_000 });
+  assert.equal(budget.softExceeded, true);
+  assert.equal(budget.exceeded, false);
+  assert.equal(budget.degradeSuggested, true);
+  assert.equal(budget.remainingUsd, 0.4);
+  budget.record('m', { promptTokens: 500_000, completionTokens: 0, totalTokens: 500_000 });
+  assert.equal(budget.exceeded, true);
+  assert.equal(budget.degradeSuggested, false);
+  budget.record('m', { promptTokens: 500_000, completionTokens: 0, totalTokens: 500_000 });
+  assert.deepEqual(events, ['soft', 'hard']);
+  const snapshot = budget.snapshot();
+  assert.equal(snapshot.remainingUsd, 0);
+  assert.equal(snapshot.softExceeded, true);
+  assert.equal(snapshot.exceeded, true);
+  assert.equal(snapshot.degradeSuggested, false);
+  assert.equal(Number.isFinite(snapshot.savedUsd), true);
+
+  const invalid = new CostBudget(1, pricing, undefined, undefined, true, 0);
+  assert.equal(invalid.softRatio, 0.8);
+
+  const softOnly = new CostBudget(1, pricing, undefined, undefined, false);
+  softOnly.record('m', { promptTokens: 2_000_000, completionTokens: 2_000_000, totalTokens: 4_000_000 });
+  assert.equal(softOnly.exceeded, true);
+  assert.doesNotThrow(() => softOnly.ensureWithin('m'));
+});
+
+test('CostBudget.runMetered：阻断模式校验预占/非阻断直通/执行抛错仍释放预占', async () => {
+  const budget = new CostBudget(1, pricing);
+  const ok = await budget.runMetered('m', 10, 10, async () => 'ok');
+  assert.equal(ok, 'ok');
+
+  const free = new CostBudget(1, pricing, undefined, undefined, false);
+  const passthrough = await free.runMetered('m', Number.NaN, undefined, async () => 'free');
+  assert.equal(passthrough, 'free');
+
+  await assert.rejects(
+    () => budget.runMetered('m', Number.NaN, 10, async () => 'x'),
+    BudgetExceededError,
+  );
+  await assert.rejects(
+    () => budget.runMetered('m', -1, 10, async () => 'x'),
+    BudgetExceededError,
+  );
+  await assert.rejects(
+    () => budget.runMetered('m', 1, undefined, async () => 'x'),
+    BudgetExceededError,
+  );
+  await assert.rejects(
+    () => budget.runMetered('m', 1, 1.5, async () => 'x'),
+    BudgetExceededError,
+  );
+  await assert.rejects(
+    () => budget.runMetered('m', 1, 0, async () => 'x'),
+    BudgetExceededError,
+  );
+  await assert.rejects(
+    () => budget.runMetered('m', 1_000_000, 1_000_000, async () => 'x'),
+    BudgetExceededError,
+  );
+  await assert.rejects(
+    () =>
+      budget.runMetered('m', 1, 1, async () => {
+        throw new Error('execute failed');
+      }),
+    /execute failed/u,
+  );
+  const after = await budget.runMetered('m', 1, 1, async () => 'after');
+  assert.equal(after, 'after');
+});
+
+test('CostBudgetDegradeAdapter：无预算恒 false；有预算透传读数', () => {
+  const none = new CostBudgetDegradeAdapter(undefined);
+  assert.equal(none.shouldDegrade, false);
+  assert.equal(none.spentUsd, undefined);
+  assert.equal(none.limitUsd, undefined);
+
+  const budget = new CostBudget(2, pricing, undefined, undefined, true, 0.5);
+  budget.record('m', { promptTokens: 1_200_000, completionTokens: 0, totalTokens: 1_200_000 });
+  const adapter = new CostBudgetDegradeAdapter(budget);
+  assert.equal(adapter.shouldDegrade, true);
+  assert.equal(adapter.spentUsd, 1.2);
+  assert.equal(adapter.limitUsd, 2);
+});
+
+// ------------------------------- BudgetedModel -------------------------------
+
+test('BudgetedModel：usage 记账/缺省估算/流式回退/失败携带 usage 记账', async () => {
+  const budget = new CostBudget(100, pricing);
+  const usage: ModelUsage = { promptTokens: 10, completionTokens: 2, totalTokens: 12 };
+  const model = new BudgetedModel(
+    {
+      name: 'm',
+      generate: async () => ({ text: 'ok', usage }),
+    },
+    budget,
+  );
+  assert.equal(model.name, 'm');
+  const generated = await model.generate(request());
+  assert.deepEqual(generated.usage, usage);
+
+  const estimated = await new BudgetedModel(
+    { name: 'm', generate: async () => ({ text: 'estimated' }) },
+    budget,
+  ).generate(request());
+  assert.equal(estimated.usage?.estimated, true);
+  assert.equal(estimated.usage?.promptTokens !== undefined, true);
+
+  const streamed = await new BudgetedModel(
+    {
+      name: 'm',
+      generate: async () => ({ text: 'fallback' }),
+      stream: async (_request, callbacks) => {
+        callbacks.onText('stream');
+        return { text: 'stream' };
+      },
+    },
+    budget,
+  ).stream(request(), { onText: () => undefined });
+  assert.equal(streamed.text, 'stream');
+
+  const fallback = await new BudgetedModel(
+    { name: 'm', generate: async () => ({ text: 'fallback' }) },
+    budget,
+  ).stream(request(), { onText: () => undefined });
+  assert.equal(fallback.text, 'fallback');
+
+  await assert.rejects(
+    () =>
+      new BudgetedModel(
+        {
+          name: 'm',
+          generate: async () => {
+            throw new ModelCallError('failed', { retryable: false, usage });
+          },
+        },
+        budget,
+      ).generate(request()),
+    ModelCallError,
+  );
+
+  const exceeded = new CostBudget(0.000001, pricing);
+  const blocked = new BudgetedModel({ name: 'm', generate: async () => outputOf('never') }, exceeded);
+  exceeded.record('m', { promptTokens: 1_000_000, completionTokens: 0, totalTokens: 1_000_000 });
+  await assert.rejects(() => blocked.generate(request()), BudgetExceededError);
+
+  const toolCallsEstimate = await new BudgetedModel(
+    {
+      name: 'm',
+      generate: async () => ({ toolCalls: [{ id: '1', name: 't', arguments: { a: 1 } }] }),
+    },
+    new CostBudget(10, pricing, undefined, undefined, false),
+  ).generate(request());
+  assert.equal(toolCallsEstimate.usage?.estimated, true);
+
+  const aborted = new AbortController();
+  aborted.abort();
+  await assert.rejects(
+    () =>
+      new BudgetedModel(
+        { name: 'm', generate: async () => outputOf('never') },
+        new CostBudget(10, pricing, undefined, undefined, false),
+      ).generate({ messages: [], tools: [], signal: aborted.signal }),
+    (error: unknown) => (error as { name?: string }).name === 'AbortError',
+  );
+});
+
+// ------------------------------- RetryingModel -------------------------------
+
+const noopDelay = async (): Promise<void> => undefined;
+
+test('RetryingModel.generate：重试后成功/Retry-After/耗尽包装/不可重试直抛', async () => {
+  let attempts = 0;
+  const flaky: ModelPort = {
+    name: 'flaky',
+    generate: async () => {
+      attempts += 1;
+      if (attempts < 3) {
+        throw new ModelCallError('rate', { status: 429, retryable: true, retryAfterMs: 10 });
+      }
+      return outputOf('ok');
+    },
+  };
+  const delays: number[] = [];
+  const retrying = new RetryingModel(
+    flaky,
+    { maxAttempts: 5, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 },
+    async (ms) => {
+      delays.push(ms);
+    },
+  );
+  const output = await retrying.generate(request());
+  assert.equal(output.text, 'ok');
+  assert.equal(output.attempts, 3);
+  assert.deepEqual(delays, [10, 10]);
+
+  const always: ModelPort = {
+    name: 'always',
+    generate: async () => {
+      throw new ModelCallError('still', {
+        status: 503,
+        retryable: true,
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      });
+    },
+  };
+  await assert.rejects(
+    () =>
+      new RetryingModel(always, { maxAttempts: 2, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, noopDelay)
+        .generate(request()),
+    (error: unknown) =>
+      error instanceof ModelCallError &&
+      error.retryable &&
+      error.attemptsExhausted &&
+      error.attempts === 2 &&
+      error.usage?.totalTokens === 4,
+  );
+
+  const fatal: ModelPort = {
+    name: 'fatal',
+    generate: async () => {
+      throw new ModelCallError('bad', { status: 400, retryable: false });
+    },
+  };
+  await assert.rejects(
+    () =>
+      new RetryingModel(fatal, { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, noopDelay)
+        .generate(request()),
+    /bad/u,
+  );
+
+  const rawFatal: ModelPort = {
+    name: 'raw',
+    generate: async () => {
+      throw new Error('plain failure');
+    },
+  };
+  await assert.rejects(
+    () =>
+      new RetryingModel(rawFatal, { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, noopDelay)
+        .generate(request()),
+    /plain failure/u,
+  );
+
+  let realDelayAttempts = 0;
+  const realDelayModel: ModelPort = {
+    name: 'real-delay',
+    generate: async () => {
+      realDelayAttempts += 1;
+      if (realDelayAttempts < 2) {
+        throw new ModelCallError('retry', { status: 503, retryable: true });
+      }
+      return outputOf('ok');
+    },
+  };
+  const realDelayed = await new RetryingModel(realDelayModel, {
+    maxAttempts: 2,
+    baseDelayMs: 1,
+    maxDelayMs: 1,
+    jitter: 0,
+  }).generate(request());
+  assert.equal(realDelayed.text, 'ok');
+});
+
+test('RetryingModel.stream：投递后冻结/允许重放/未投递重试/取消', async () => {
+  let attempts = 0;
+  const partial: ModelPort = {
+    name: 'partial',
+    generate: async () => outputOf('unused'),
+    stream: async (_request, callbacks) => {
+      attempts += 1;
+      callbacks.onText('half');
+      throw new Error('terminated');
+    },
+  };
+  await assert.rejects(
+    () =>
+      new RetryingModel(partial, { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, noopDelay)
+        .stream?.(request(), { onText: () => undefined }) ?? Promise.resolve(outputOf('')),
+    (error: unknown) => error instanceof ModelCallError && error.retryable === false,
+  );
+  assert.equal(attempts, 1);
+
+  let replayAttempts = 0;
+  const resets: number[] = [];
+  const replayable: ModelPort = {
+    name: 'replay',
+    generate: async () => outputOf('unused'),
+    stream: async (_request, callbacks) => {
+      replayAttempts += 1;
+      callbacks.onToolInput?.({ id: '1', name: 't', partialJson: '{}' });
+      if (replayAttempts < 2) {
+        throw new ModelCallError('transient', { status: 503, retryable: true });
+      }
+      return outputOf('ok');
+    },
+  };
+  const replayed = await new RetryingModel(
+    replayable,
+    { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 },
+    noopDelay,
+  ).stream?.(request(), {
+    onText: () => undefined,
+    allowReplayAfterDelivery: true,
+    onReset: (attempt) => resets.push(attempt),
+  });
+  assert.equal(replayed?.text, 'ok');
+  assert.equal(replayAttempts, 2);
+  assert.deepEqual(resets, [2]);
+
+  let notDeliveredAttempts = 0;
+  const flaky: ModelPort = {
+    name: 'flaky',
+    generate: async () => outputOf('unused'),
+    stream: async () => {
+      notDeliveredAttempts += 1;
+      if (notDeliveredAttempts < 2) {
+        throw new ModelCallError('503', { status: 503, retryable: true });
+      }
+      return outputOf('ok');
+    },
+  };
+  const streamed = await new RetryingModel(
+    flaky,
+    { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 },
+    noopDelay,
+  ).stream?.(request(), { onText: () => undefined });
+  assert.equal(streamed?.text, 'ok');
+  assert.equal(notDeliveredAttempts, 2);
+
+  const controller = new AbortController();
+  controller.abort();
+  const aborted: ModelPort = {
+    name: 'aborted',
+    generate: async () => outputOf('never'),
+  };
+  await assert.rejects(
+    () => new RetryingModel(aborted).generate({ ...request(), signal: controller.signal }),
+    (error: unknown) => (error as { name?: string }).name === 'AbortError',
+  );
+
+  let waitAttempts = 0;
+  const waitController = new AbortController();
+  const waiting: ModelPort = {
+    name: 'waiting',
+    generate: async () => {
+      waitAttempts += 1;
+      throw new ModelCallError('retry me', { status: 503, retryable: true });
+    },
+  };
+  await assert.rejects(
+    () =>
+      new RetryingModel(
+        waiting,
+        { maxAttempts: 3, baseDelayMs: 20, maxDelayMs: 20, jitter: 0 },
+        async () => {
+          waitController.abort();
+          await sleep(5);
+        },
+      ).generate({ ...request(), signal: waitController.signal }),
+    (error: unknown) => (error as { name?: string }).name === 'AbortError',
+  );
+  assert.equal(waitAttempts, 1);
+
+  const frozenModel: ModelPort = {
+    name: 'frozen',
+    generate: async () => outputOf('unused'),
+    stream: async (_request, callbacks) => {
+      callbacks.onText('partial');
+      throw new ModelCallError('frozen stream', {
+        status: 500,
+        retryable: true,
+        usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 },
+      });
+    },
+  };
+  await assert.rejects(
+    () =>
+      new RetryingModel(frozenModel, { maxAttempts: 2, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 }, noopDelay)
+        .stream?.(request(), { onText: () => undefined }) ?? Promise.resolve(outputOf('')),
+    (error: unknown) =>
+      error instanceof ModelCallError &&
+      error.retryable === false &&
+      error.status === 500 &&
+      error.usage?.totalTokens === 2,
+  );
+
+  await assert.rejects(
+    () =>
+      new RetryingModel(
+        {
+          name: 'exhausted',
+          generate: async () => {
+            throw new ModelCallError('already exhausted', {
+              retryable: true,
+              attemptsExhausted: true,
+              attempts: 3,
+            });
+          },
+        },
+        { maxAttempts: 3, baseDelayMs: 1, maxDelayMs: 2, jitter: 0 },
+        noopDelay,
+      ).generate(request()),
+    (error: unknown) =>
+      error instanceof ModelCallError && error.attemptsExhausted && error.attempts === 3,
+  );
+});
+
+test('RetryingModel.isRetryable 与 maxElapsedMs 分支', () => {
+  assert.equal(RetryingModel.isRetryable(new ModelCallError('r', { retryable: true })), true);
+  assert.equal(
+    RetryingModel.isRetryable(new ModelCallError('r', { retryable: true, attemptsExhausted: true })),
+    false,
+  );
+  const abort = new Error('aborted');
+  abort.name = 'AbortError';
+  assert.equal(RetryingModel.isRetryable(abort), false);
+  const timeout = new Error('timeout');
+  timeout.name = 'TimeoutError';
+  assert.equal(RetryingModel.isRetryable(timeout), false);
+  assert.equal(RetryingModel.isRetryable({ retryable: true }), true);
+  assert.equal(RetryingModel.isRetryable({ retryable: false }), false);
+  assert.equal(RetryingModel.isRetryable({ status: 429 }), true);
+  assert.equal(RetryingModel.isRetryable({ status: 408 }), true);
+  assert.equal(RetryingModel.isRetryable({ status: 409 }), true);
+  assert.equal(RetryingModel.isRetryable({ status: 500 }), true);
+  assert.equal(RetryingModel.isRetryable({ status: 400 }), false);
+  assert.equal(RetryingModel.isRetryable({ code: 'ECONNRESET' }), true);
+  assert.equal(RetryingModel.isRetryable({ code: 'EPIPE' }), true);
+  assert.equal(RetryingModel.isRetryable({ code: 'OTHER' }), false);
+  assert.equal(RetryingModel.isRetryable(new Error('socket hang up')), true);
+  assert.equal(RetryingModel.isRetryable(new Error('premature close')), true);
+  assert.equal(RetryingModel.isRetryable('string'), false);
+
+  const slow: ModelPort = {
+    name: 'slow',
+    generate: async () => {
+      throw new ModelCallError('slow', { status: 503, retryable: true });
+    },
+  };
+  const elapsed = new RetryingModel(
+    slow,
+    { maxAttempts: 2, baseDelayMs: 1, maxDelayMs: 2, jitter: 0, maxElapsedMs: 1000 },
+    noopDelay,
+  );
+  assert.equal(elapsed.name, 'slow');
+});
+
+// --------------------------- ModelAdapterRegistry ---------------------------
+
+test('ModelAdapterRegistry：空 id/重复 id/查找/顺序与默认表构造', async () => {
+  assert.throws(
+    () =>
+      new ModelAdapterRegistry([
+        { id: ' ', create: () => ({ name: 'x', generate: async () => outputOf('x') }) },
+      ]),
+    /空 id/u,
+  );
+  assert.throws(
+    () =>
+      new ModelAdapterRegistry([
+        { id: 'a', create: () => ({ name: 'a', generate: async () => outputOf('a') }) },
+        { id: 'a', create: () => ({ name: 'a2', generate: async () => outputOf('a2') }) },
+      ]),
+    /重复 id/u,
+  );
+  const registry = new ModelAdapterRegistry([
+    { id: 'a', create: () => ({ name: 'a', generate: async () => outputOf('a') }) },
+    { id: 'b', create: () => ({ name: 'b', generate: async () => outputOf('b') }) },
+  ]);
+  assert.deepEqual(registry.ids(), ['a', 'b']);
+  assert.equal(registry.get('a')?.create({ baseUrl: 'http://x', model: 'm' }).name, 'a');
+  assert.equal(registry.get('missing'), undefined);
+
+  await KernelEnv.withSnapshot({ GEMINI_API_KEY: 'env-key' }, async () => {
+    for (const id of modelAdapterRegistry.ids()) {
+      const spec = modelAdapterRegistry.get(id);
+      assert.ok(spec !== undefined);
+      const model = spec.create({ baseUrl: 'http://x', model: 'm' });
+      assert.equal(typeof model.name, 'string');
+    }
+  });
+
+  assert.deepEqual(modelAdapterRegistry.ids(), [
+    'mock',
+    'openai',
+    'anthropic',
+    'responses',
+    'llamacpp',
+    'gemini',
+  ]);
+  for (const id of modelAdapterRegistry.ids()) {
+    const spec = modelAdapterRegistry.get(id);
+    assert.ok(spec !== undefined);
+    const model = spec.create({ baseUrl: 'http://x', model: 'm', apiKey: 'k' });
+    assert.equal(typeof model.name, 'string');
+  }
+});
+
+// ------------------------------- ModelRouter -------------------------------
+
+test('ModelRouter：轮询/最低成本/任务/上下文/角色/UCB1 策略与理由', async () => {
+  assert.throws(() => routerOf({ entries: [], strategy: 'round-robin' }), /至少一个 entry/u);
+
+  const roundRobin = routerOf({
+    strategy: 'round-robin',
+    entries: [
+      entryOf('a', { text: 'a', usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 } }),
+      entryOf('b'),
+    ],
+  });
+  assert.equal(roundRobin.name, 'model-router');
+  assert.equal((await roundRobin.generate(request())).text, 'a');
+  assert.equal((await roundRobin.generate(request())).text, 'b');
+  assert.equal(roundRobin.routeReason, '');
+
+  const failingRoundRobin = routerOf({
+    strategy: 'round-robin',
+    entries: [
+      {
+        model: 'bad',
+        adapter: {
+          name: 'bad',
+          generate: async () => {
+            throw new Error('generate failed');
+          },
+        },
+      },
+    ],
+  });
+  await assert.rejects(() => failingRoundRobin.generate(request()), /generate failed/u);
+
+  const leastCost = routerOf({
+    strategy: 'least-cost',
+    entries: [
+      entryOf('a', outputOf('A'), { pricing: { inputPer1M: 10, outputPer1M: 10 } }),
+      entryOf('b', outputOf('B'), { pricing: { inputPer1M: 1, outputPer1M: 1 } }),
+    ],
+  });
+  assert.equal((await leastCost.generate(request())).text, 'A');
+  leastCost.recordUsage('a', 1_000_000, 1_000_000);
+  leastCost.recordUsage('missing', 1_000_000, 1_000_000);
+  assert.equal((await leastCost.generate(request())).text, 'B');
+
+  const unfixed = routerOf({
+    strategy: 'least-cost',
+    entries: [entryOf('a'), entryOf('b')],
+  });
+  assert.equal((await unfixed.generate(request())).text, 'a');
+  assert.equal((await unfixed.generate(request())).text, 'b');
+
+  const byTask = routerOf({
+    strategy: 'by-task',
+    entries: [entryOf('code'), entryOf('reason')],
+  });
+  assert.equal((await byTask.generate(request('写代码'))).text, 'code');
+  assert.equal((await byTask.generate(request('分析原因'))).text, 'reason');
+  assert.equal((await byTask.generate(request('普通'))).text, 'code');
+
+  const byTaskField = routerOf({
+    strategy: 'by-task',
+    entries: [entryOf('code'), entryOf('reason')],
+    taskField: 'user',
+  });
+  assert.equal(
+    (
+      await byTaskField.generate({
+        messages: [
+          { role: 'system', content: '分析' },
+          { role: 'user', content: '写代码' },
+        ],
+        tools: [],
+      })
+    ).text,
+    'code',
+  );
+
+  const singleTask = routerOf({ strategy: 'by-task', entries: [entryOf('only')] });
+  await assert.rejects(() => singleTask.generate(request('分析')), /只配置了 1 个 entry/u);
+
+  const byContext = routerOf({
+    strategy: 'by-context',
+    entries: [
+      entryOf('large', outputOf('L'), { maxContextTokens: 1_000_000 }),
+      entryOf('small', outputOf('S'), { maxContextTokens: 1000 }),
+    ],
+  });
+  assert.equal((await byContext.generate(request('x'.repeat(400)))).text, 'S');
+  assert.match(byContext.routeReason, /by-context estimated=/u);
+  const noFit = routerOf({
+    strategy: 'by-context',
+    entries: [entryOf('a', outputOf('A'), { maxContextTokens: 1 })],
+  });
+  assert.equal((await noFit.generate(request('x'.repeat(400)))).text, 'A');
+
+  const byRole = routerOf({
+    strategy: 'by-role',
+    entries: [entryOf('executor'), entryOf('reviewer')],
+    roles: { reviewer: 'reviewer' },
+  });
+  assert.equal((await byRole.generate({ ...request(), role: 'reviewer' })).text, 'reviewer');
+  assert.match(byRole.routeReason, /chosen=reviewer/u);
+  assert.equal((await byRole.generate({ ...request(), role: 'planner' })).text, 'executor');
+  assert.match(byRole.routeReason, /fallback=executor/u);
+  assert.equal((await byRole.generate(request())).text, 'executor');
+  const unknownRole = routerOf({
+    strategy: 'by-role',
+    entries: [entryOf('a')],
+    roles: { reviewer: 'missing' },
+  });
+  await assert.rejects(
+    () => unknownRole.generate({ ...request(), role: 'reviewer' }),
+    /映射到未知模型/u,
+  );
+
+  const ucb1 = routerOf({
+    strategy: 'ucb1',
+    entries: [entryOf('a'), entryOf('b')],
+  });
+  assert.equal((await ucb1.generate(request())).text !== undefined, true);
+  assert.match(ucb1.routeReason, /ucb1 chosen=/u);
+  const ucb1Fail = routerOf({
+    strategy: 'ucb1',
+    entries: [entryOf('bad', new Error('ucb1 failure'))],
+  });
+  await assert.rejects(() => ucb1Fail.generate(request()), /ucb1 failure/u);
+});
+
+test('ModelRouter：health-fallback 成功/非重试中止/取消/全失败/流式与记账', async () => {
+  const ok = routerOf({
+    strategy: 'health-fallback',
+    entries: [
+      entryOf('a', new ModelCallError('down', { status: 503, retryable: true })),
+      entryOf('b', { text: 'b', usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 } }),
+    ],
+  });
+  assert.equal((await ok.generate(request())).text, 'b');
+
+  let calls = 0;
+  const nonRetryable = routerOf({
+    strategy: 'health-fallback',
+    entries: [
+      {
+        model: 'a',
+        adapter: {
+          name: 'a',
+          generate: async () => {
+            calls += 1;
+            throw new ModelCallError('bad', { status: 400, retryable: false });
+          },
+        },
+      },
+      entryOf('b'),
+    ],
+  });
+  await assert.rejects(() => nonRetryable.generate(request()), /bad/u);
+  assert.equal(calls, 1);
+
+  const statusNonRetryable = routerOf({
+    strategy: 'health-fallback',
+    entries: [
+      {
+        model: 'a',
+        adapter: {
+          name: 'a',
+          generate: async () => {
+            throw { status: 400 };
+          },
+        },
+      },
+      entryOf('b'),
+    ],
+  });
+  await assert.rejects(() => statusNonRetryable.generate(request()));
+
+  const aborted = new AbortController();
+  aborted.abort();
+  const cancelled = routerOf({
+    strategy: 'health-fallback',
+    entries: [entryOf('a')],
+  });
+  await assert.rejects(
+    () => cancelled.generate({ ...request(), signal: aborted.signal }),
+    /均失败/u,
+  );
+
+  const allFail = routerOf({
+    strategy: 'health-fallback',
+    entries: [
+      entryOf('a', new ModelCallError('a-down', { status: 503, retryable: true })),
+      entryOf('b', new ModelCallError('b-down', { status: 503, retryable: true })),
+    ],
+  });
+  await assert.rejects(() => allFail.generate(request()), /b-down/u);
+
+  const nonError = routerOf({
+    strategy: 'health-fallback',
+    entries: [
+      {
+        model: 'a',
+        adapter: {
+          name: 'a',
+          generate: async () => {
+            throw 'string failure';
+          },
+        },
+      },
+    ],
+  });
+  await assert.rejects(() => nonError.generate(request()), /均失败/u);
+
+  const streamRouter = routerOf({
+    strategy: 'round-robin',
+    entries: [
+      {
+        model: 's',
+        adapter: {
+          name: 's',
+          generate: async () => outputOf('unused'),
+          stream: async (_request, callbacks) => {
+            callbacks.onText('streamed');
+            return { text: 'streamed', usage: { promptTokens: 1, completionTokens: 1, totalTokens: 2 } };
+          },
+        },
+      },
+    ],
+  });
+  const streamed = await streamRouter.stream(request(), { onText: () => undefined });
+  assert.equal(streamed.text, 'streamed');
+  streamRouter.recordUsage('s', 1, 1);
+
+  const noStream = routerOf({ strategy: 'round-robin', entries: [entryOf('n')] });
+  assert.throws(() => noStream.stream(request(), { onText: () => undefined }), /不支持 stream/u);
+
+  const failingStream = routerOf({
+    strategy: 'round-robin',
+    entries: [
+      {
+        model: 'f',
+        adapter: {
+          name: 'f',
+          generate: async () => outputOf('unused'),
+          stream: async () => {
+            throw new Error('stream failure');
+          },
+        },
+      },
+    ],
+  });
+  await assert.rejects(
+    () => failingStream.stream(request(), { onText: () => undefined }),
+    /stream failure/u,
+  );
+});
+
+// ---------------------------- ModelCapabilityProbe ----------------------------
+
+interface ProbeScript {
+  readonly generate?: (index: number) => ModelOutput;
+  readonly stream?: (callbacks: StreamCallbacks) => ModelOutput;
+}
+
+const probeModelOf = (script: ProbeScript): ModelPort => {
+  let index = 0;
+  const base: ModelPort = {
+    name: 'probe-model',
+    generate: async () => {
+      index += 1;
+      return script.generate?.(index) ?? outputOf('ok');
+    },
+  };
+  if (script.stream === undefined) return base;
+  return {
+    ...base,
+    stream: async (_request, callbacks) => script.stream?.(callbacks) ?? outputOf('unused'),
+  };
+};
+
+test('ModelCapabilityProbe：全通过并渲染 JSON/表格', async () => {
+  const model = probeModelOf({
+    generate: (index) => {
+      if (index === 2) {
+        return { toolCalls: [{ id: '1', name: 'get_weather', arguments: {} }] };
+      }
+      if (index === 3) {
+        return {
+          toolCalls: [
+            { id: '1', name: 'get_time', arguments: {} },
+            { id: '2', name: 'get_date', arguments: {} },
+          ],
+        };
+      }
+      if (index === 4) return { text: '```json\n{"a":1}\n```' };
+      return outputOf('ok');
+    },
+    stream: (callbacks) => {
+      callbacks.onText('streamed');
+      return outputOf('streamed');
+    },
+  });
+  const card = await ModelCapabilityProbe.run(model);
+  assert.equal(card.ok, true);
+  assert.equal(card.model, 'probe-model');
+  assert.equal(card.probes.length, 6);
+  assert.equal(card.probes.every((probe) => probe.status === 'pass'), true);
+  assert.match(ModelCapabilityProbe.render(card, true), /"ok":true/u);
+  const text = ModelCapabilityProbe.render(card, false);
+  assert.match(text, /probe-model/u);
+  assert.match(text, /无阻断项/u);
+});
+
+test('ModelCapabilityProbe：行为不符 fail / 异常 error / 无流式 unsupported / 非 Error 异常', async () => {
+  const failing = probeModelOf({
+    generate: () => ({}),
+    stream: () => ({}),
+  });
+  const failCard = await ModelCapabilityProbe.run(failing);
+  assert.equal(failCard.ok, false);
+  assert.equal(failCard.probes.every((probe) => probe.status === 'fail'), true);
+  assert.match(ModelCapabilityProbe.render(failCard, false), /存在 fail\/error/u);
+
+  const erroring = probeModelOf({
+    generate: () => {
+      throw new Error('probe generate failed');
+    },
+    stream: () => {
+      throw 'stream string failure';
+    },
+  });
+  const errorCard = await ModelCapabilityProbe.run(erroring);
+  assert.equal(errorCard.probes.every((probe) => probe.status === 'error'), true);
+  assert.match(ModelCapabilityProbe.render(errorCard, false), /probe generate failed/u);
+
+  const unsupported = probeModelOf({});
+  const unsupportedCard = await ModelCapabilityProbe.run(unsupported);
+  const streaming = unsupportedCard.probes.find((probe) => probe.id === 'streaming');
+  assert.equal(streaming?.status, 'unsupported');
+  assert.match(ModelCapabilityProbe.render(unsupportedCard, false), /未实现 stream/u);
+});
