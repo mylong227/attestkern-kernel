@@ -103,14 +103,12 @@ export class SqliteStorage implements StoragePort {
       .prepare('SELECT seq, data FROM events WHERE session_id = ? ORDER BY seq')
       .all(sessionId) as { seq: number; data: string }[];
     const events: SessionEvent[] = [];
-    let bad = 0;
     for (const row of rows) {
       try {
         const event: unknown = JSON.parse(row.data);
         if (!SessionEventValidator.isEvent(event)) throw new OmniError(ErrorCode.UNKNOWN, '无效的会话事件');
         events.push(event);
       } catch (error) {
-        bad += 1;
         log.warn('storage.sqlite.bad_row', {
           sessionId,
           seq: row.seq,

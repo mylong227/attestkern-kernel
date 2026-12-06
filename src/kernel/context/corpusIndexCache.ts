@@ -358,17 +358,8 @@ export class CorpusIndexCache {
       }
       const updated = this.incremental.update(root, existing.corpus, existing.artifacts, hashes);
       if (updated !== null) {
+        // reparsed===0 表示磁盘内容与索引产物完全一致：记录本次算得的 sig（收敛签名账）。
         this.sample(updated.reparsed === 0);
-        if (updated.reparsed === 0) {
-          // 2026-11-11 审计 P2：reparsed===0 表示当前磁盘内容与索引产物**完全一致**——
-          // 此时应记录本次算得的 sig（收敛签名账），而不是保留旧 contentSig（签名/产物
-          // 脱钩时每 TTL 都白付一次全树哈希且永不收敛）。
-          this.put(
-            root,
-            CorpusIndexFactory.makeEntry(updated.corpus, updated.artifacts, now, sig, statSig, now),
-          );
-          return updated.corpus;
-        }
         this.put(root, CorpusIndexFactory.makeEntry(updated.corpus, updated.artifacts, now, sig, statSig, now));
         return updated.corpus;
       }

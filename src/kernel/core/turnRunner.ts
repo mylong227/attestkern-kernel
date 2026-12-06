@@ -616,13 +616,8 @@ export class TurnRunner {
     // 异步化：不阻塞 turns.run 的 HTTP 响应——即便蒸馏因模型错误或挂起，也不影响
     // 任务结果（finalText/steps）正常返回，UI 不会卡在「处理中」。这是稳健性改进，
     // 与审批上行无关（审批闭环本身已验证正常）。
-    // 兜底 catch 也留轨迹（2026-10-27 审计收口）：蒸馏链路长期无声失败
-    // （extractor 配置错/模型持续 4xx）用户无从发现。
-    void this.consolidateMemory().catch((error: unknown) => {
-      log.warn('memory.consolidate.unhandled', {
-        error: ErrorMessage.of(error),
-      });
-    });
+    // consolidateMemory 内部已 try/catch 全部异常并留痕；外层再 catch 是不可达的假兜底。
+    void this.consolidateMemory();
     return {
       steps: summary.steps,
       finalText: summary.finalText,

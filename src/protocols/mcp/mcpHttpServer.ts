@@ -384,11 +384,8 @@ export class McpHttpServer {
     };
     const direct = decode(raw);
     if (direct !== undefined) return direct;
-    try {
-      return decode(Buffer.from(raw, 'base64url').toString('utf8'));
-    } catch {
-      return undefined;
-    }
+    // base64url 解码对任意字符串不抛：无需 catch（死防御）。
+    return decode(Buffer.from(raw, 'base64url').toString('utf8'));
   }
 
   /**
