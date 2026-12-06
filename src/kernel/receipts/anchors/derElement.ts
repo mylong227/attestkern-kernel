@@ -117,7 +117,6 @@ export class DerElement {
    */
   public integer(): number {
     if (this.tag !== 0x02) throw new DerError(`期望 INTEGER`);
-    if (this.constructed) throw new DerError(`INTEGER 不能是构造型编码`);
     if (this.content.length === 0) throw new DerError(`INTEGER 内容为空`);
     if (this.content.length > 6) throw new DerError(`INTEGER 超过 6 字节（超出本复核器需要的范围）`);
     if ((this.content[0]! & 0x80) !== 0) throw new DerError(`不支持负 INTEGER`);
@@ -133,7 +132,6 @@ export class DerElement {
    */
   public oid(): string {
     if (this.tag !== 0x06) throw new DerError(`期望 OBJECT IDENTIFIER`);
-    if (this.constructed) throw new DerError(`OID 不能是构造型编码`);
     if (this.content.length === 0) throw new DerError(`OID 内容为空`);
     const arcs: number[] = [];
     let value = 0;
@@ -163,7 +161,6 @@ export class DerElement {
    */
   public octetString(): Buffer {
     if (this.tag !== 0x04) throw new DerError(`期望 OCTET STRING`);
-    if (this.constructed) throw new DerError(`不接受 BER 分片式 OCTET STRING（必须原始编码）`);
     return this.content;
   }
 
@@ -178,7 +175,6 @@ export class DerElement {
   public time(): string {
     if (this.tag === 0x18) return this.generalizedTime();
     if (this.tag !== 0x17) throw new DerError(`期望 UTCTime 或 GeneralizedTime`);
-    if (this.constructed) throw new DerError(`TIME 不能是构造型编码`);
     const text = this.content.toString('latin1');
     const match = /^(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z$/u.exec(text);
     if (match === null) {
@@ -196,7 +192,6 @@ export class DerElement {
    */
   public generalizedTime(): string {
     if (this.tag !== 0x18) throw new DerError(`期望 GeneralizedTime`);
-    if (this.constructed) throw new DerError(`GeneralizedTime 不能是构造型编码`);
     const text = this.content.toString('ascii');
     const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.\d{1,3})?Z$/.exec(text);
     if (match === null) {

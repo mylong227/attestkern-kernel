@@ -122,7 +122,7 @@ export class EventMerkle {
       level = next;
       cursor = Math.floor(cursor / 2);
     }
-    return { index, eventCount: leaves.length, siblings, root: level[0] ?? EventMerkle.EMPTY_ROOT };
+    return { index, eventCount: leaves.length, siblings, root: level[0]! };
   }
 
   /**
@@ -135,7 +135,6 @@ export class EventMerkle {
     if (!Number.isInteger(proof.index) || proof.index < 0 || proof.index >= proof.eventCount) {
       return false;
     }
-    if (proof.eventCount === 0) return false;
     let hash = leafHash;
     let index = proof.index;
     let count = proof.eventCount;

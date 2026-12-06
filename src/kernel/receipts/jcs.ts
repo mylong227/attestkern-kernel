@@ -34,7 +34,7 @@ export class Jcs {
         out += esc;
         continue;
       }
-      const code = ch.codePointAt(0) ?? 0;
+      const code = ch.codePointAt(0)!;
       if (code < 0x20) {
         out += `\\u${code.toString(16).padStart(4, '0')}`;
         continue;

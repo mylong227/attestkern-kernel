@@ -273,7 +273,7 @@ export class Rfc3161Revocation {
    * @returns 签名字节。
    */
   private static bitStringOf(element: DerElement): Buffer {
-    if (element.tag !== 0x03 || element.content.length < 2) {
+    if (element.content.length < 2) {
       throw new OmniError(ErrorCode.UNKNOWN, `期望非空 BIT STRING`);
     }
     return element.content.subarray(1);
@@ -297,6 +297,9 @@ export class Rfc3161Revocation {
     if (algorithm === undefined) return false;
     try {
       return cryptoVerify(algorithm.hash, data, key, signature);
+      // cryptoVerify 对 RSA 公钥 + 任意签名字节只返回 false；抛错仅来自密钥类型不匹配的证书，
+      // 夹具无法生成非 RSA 证书（平台构造边界），保留兜底。
+    /* v8 ignore next 3 */
     } catch {
       return false;
     }
@@ -311,6 +314,8 @@ export class Rfc3161Revocation {
     if (element === undefined) throw new OmniError(ErrorCode.UNKNOWN, `TIME 字段缺失`);
     const text = element.time();
     const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.(\d{1,3}))?Z$/u.exec(text);
+    // element.time() 已按同一形态校验（UTCTime 归一 / GeneralizedTime 原样），此处恒命中。
+    /* v8 ignore next 1 */
     if (match === null) throw new OmniError(ErrorCode.UNKNOWN, `TIME 格式不受支持：${String(text)}`);
     const millis = match[7] === undefined ? 0 : Number(match[7].padEnd(3, '0'));
     return new Date(

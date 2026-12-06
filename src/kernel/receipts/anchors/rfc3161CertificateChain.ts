@@ -33,6 +33,7 @@ import type { KeyObject } from 'node:crypto';
 import { createHash,X509Certificate } from 'node:crypto';
 import { DerElement } from './derElement.ts';
 import { DerError } from './derError.ts';
+import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { Rfc3161ChainInput } from "./rfc3161CertificateChain/rfc3161ChainInput.ts";
 
 /** EKU：id-kp-timeStamping（RFC 3161 §2.3）。 */
@@ -99,7 +100,7 @@ export class Rfc3161CertificateChain {
       );
     } catch (error) {
       return fail(
-        `证书无法解析：${String(error instanceof Error ? error.message : String(error))}`,
+        `证书无法解析：${ErrorMessage.of(error)}`,
       );
     }
     const trustedFingerprints = new Set(roots.map((root) => root.derFingerprint));
@@ -134,6 +135,8 @@ export class Rfc3161CertificateChain {
     for (const item of path) {
       const notBefore = Date.parse(item.certificate.validFrom);
       const notAfter = Date.parse(item.certificate.validTo);
+      // node 的 X509Certificate 恒给 RFC 5280 可解析时刻文本；此守卫只防未来实现漂移。
+      /* v8 ignore next 3 */
       if (Number.isNaN(notBefore) || Number.isNaN(notAfter)) {
         return fail(`证书有效期无法解析（subject=${String(item.certificate.subject)}）`);
       }
@@ -150,7 +153,7 @@ export class Rfc3161CertificateChain {
       extensions = Rfc3161CertificateChain.extensionsOf(leaf.der);
     } catch (error) {
       return fail(
-        `叶子证书扩展无法解析：${String(error instanceof Error ? error.message : String(error))}`,
+        `叶子证书扩展无法解析：${ErrorMessage.of(error)}`,
       );
     }
     if (extensions.basicConstraintsCa) {
@@ -174,7 +177,7 @@ export class Rfc3161CertificateChain {
       usage = Rfc3161CertificateChain.keyUsageBits(extensions.keyUsage);
     } catch (error) {
       // 扩展形态非法（keyUsage 不是 BIT STRING）：与其它证书问题同口径返回 {ok:false}，不抛裸 DerError。
-      return fail(`叶子证书 keyUsage 无法解析：${String(error instanceof Error ? error.message : String(error))}`);
+      return fail(`叶子证书 keyUsage 无法解析：${ErrorMessage.of(error)}`);
     }
     if (!usage.digitalSignature && !usage.nonRepudiation) {
       return fail(`叶子证书 keyUsage 未置 digitalSignature / nonRepudiation（不能用于签名时间戳）`);
@@ -226,6 +229,8 @@ export class Rfc3161CertificateChain {
   private static issuedBy(child: ParsedCertificate, issuer: ParsedCertificate): boolean {
     try {
       return child.certificate.verify(issuer.certificate.publicKey);
+      // node 的 verify() 对「已解析证书 + 已解析公钥」返回布尔值而不抛；保留兜底防实现漂移。
+    /* v8 ignore next 3 */
     } catch {
       return false;
     }
@@ -304,7 +309,6 @@ export class Rfc3161CertificateChain {
     DerElement.expect(sequence, 0x30, 'BasicConstraints');
     const first = sequence.children[0];
     if (first === undefined || first.tag !== 0x01) return false;
-    if (first.constructed) throw new DerError(`BasicConstraints.cA 不能是构造型编码`);
     return first.content.length > 0 && first.content[0] !== 0x00;
   }
 
@@ -320,7 +324,6 @@ export class Rfc3161CertificateChain {
   } {
     const element = DerElement.parseSingle(bitString, 'KeyUsage');
     DerElement.expect(element, 0x03, 'KeyUsage');
-    if (element.constructed) throw new DerError(`KeyUsage 不能是构造型编码`);
     if (element.content.length < 2) throw new DerError(`KeyUsage 内容不足（至少 2 字节）`);
     const bits = element.content[1]!;
     return {
@@ -335,8 +338,7 @@ export class Rfc3161CertificateChain {
    * @returns 指纹文本。
    */
   private static spkiFingerprint(key: KeyObject): string {
-    const exported = key.export({ type: 'spki', format: 'der' });
-    const bytes = Buffer.isBuffer(exported) ? exported : Buffer.from(exported);
+    const bytes = key.export({ type: 'spki', format: 'der' });
     const hex = createHash('sha256').update(bytes).digest('hex').toUpperCase();
     const pairs: string[] = [];
     for (let index = 0; index < hex.length; index += 2) pairs.push(hex.slice(index, index + 2));

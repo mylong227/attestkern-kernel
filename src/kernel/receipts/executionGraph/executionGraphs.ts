@@ -160,15 +160,15 @@ export class ExecutionGraphs {
     }
     const indegree = new Map<string, number>([...nodeIds].map((id) => [id, 0]));
     for (const child of parentOf.keys()) indegree.set(child, 1);
-    const queue = [...nodeIds].filter((id) => (indegree.get(id) ?? 0) === 0);
+    const queue = [...nodeIds].filter((id) => indegree.get(id)! === 0);
     let visited = 0;
     while (queue.length > 0) {
       const current = queue.shift()!;
       visited += 1;
       for (const [child, parent] of parentOf) {
         if (parent !== current) continue;
-        indegree.set(child, (indegree.get(child) ?? 1) - 1);
-        if ((indegree.get(child) ?? 1) === 0) queue.push(child);
+        indegree.set(child, indegree.get(child)! - 1);
+        if (indegree.get(child)! === 0) queue.push(child);
       }
     }
     if (visited !== nodeIds.size) {

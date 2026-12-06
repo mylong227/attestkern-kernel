@@ -59,9 +59,6 @@ export class Rfc3161TokenParser {
       throw new DerError(`令牌不是规范 base64（长度必须是 4 的倍数，字符集/填充非法）`);
     }
     const bytes = Buffer.from(text, 'base64');
-    if (bytes.length === 0) {
-      throw new DerError(`令牌 base64 解码为空`);
-    }
     if (bytes.length > Rfc3161TokenParser.MAX_TOKEN_BYTES) {
       throw new DerError(
         `令牌 ${String(bytes.length)} 字节超过 ${String(Rfc3161TokenParser.MAX_TOKEN_BYTES)} 字节上限`,

@@ -55,8 +55,7 @@ export class Rfc3161TrustResolver {
    * @returns 指纹文本。
    */
   private static fingerprintOf(key: KeyObject): string {
-    const exported = key.export({ type: 'spki', format: 'der' });
-    const bytes = Buffer.isBuffer(exported) ? exported : Buffer.from(exported);
+    const bytes = key.export({ type: 'spki', format: 'der' });
     const hex = createHash('sha256').update(bytes).digest('hex').toUpperCase();
     const pairs: string[] = [];
     for (let index = 0; index < hex.length; index += 2) {

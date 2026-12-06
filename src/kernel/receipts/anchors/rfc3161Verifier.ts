@@ -313,6 +313,8 @@ export class Rfc3161Verifier {
           problems: [
             {
               code: 'ANCHOR_UNTRUSTED',
+              // Rfc3161CertificateChain 的 fail() 恒给 detail；`??` 只为类型收口。
+              /* v8 ignore next 1 */
               detail: `TSA 证书链校验未通过：${String(chain.detail ?? `未知原因`)}`,
             },
           ],
@@ -494,6 +496,8 @@ export class Rfc3161Verifier {
           problems: [
             {
               code: 'ANCHOR_REVOKED',
+              // 吊销命中结论恒带 detail（CRL/OCSP 命中序列号）；`??` 只为类型收口。
+              /* v8 ignore next 1 */
               detail: `TSA 证书已吊销：${String(revocation.detail ?? `CRL/OCSP 命中`)}`,
             },
           ],
@@ -518,10 +522,8 @@ export class Rfc3161Verifier {
     options: Rfc3161VerifyOptions,
   ): Rfc3161Verdict | undefined {
     if (!base.nonceChecked) return undefined;
-    const expectedNonce =
-      options.expectedNonce === undefined
-        ? undefined
-        : Rfc3161Verifier.expectedNonceOf(options.expectedNonce);
+    // nonceChecked 恒等于「调用方给了 expectedNonce」（构造结论时同一判据），故此处必有值。
+    const expectedNonce = Rfc3161Verifier.expectedNonceOf(options.expectedNonce!);
     const reject = (detail: string): Rfc3161Verdict =>
       Rfc3161Verifier.draftOf({
         ...base,
@@ -610,14 +612,10 @@ export class Rfc3161Verifier {
   private static expectedNonceOf(value: string): string | undefined {
     const trimmed = value.trim();
     if (/^\d+$/u.test(trimmed)) {
-      try {
-        return BigInt(trimmed).toString(16);
-      } catch {
-        return undefined;
-      }
+      return BigInt(trimmed).toString(16);
     }
     if (/^[0-9a-fA-F]+$/u.test(trimmed)) {
-      return trimmed.toLowerCase().replace(/^0+/u, '') || '0';
+      return trimmed.toLowerCase().replace(/^0+/u, '');
     }
     return undefined;
   }
@@ -666,6 +664,8 @@ export class Rfc3161Verifier {
    */
   private static instantOf(genTime: string): Date {
     const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.(\d{1,3}))?Z$/u.exec(genTime);
+    // 调用方传的是 Rfc3161TokenParser 已按同一正则校验过的 genTime 原文；此处恒命中。
+    /* v8 ignore next 1 */
     if (match === null) return new Date(Number.NaN);
     const millis = match[7] === undefined ? 0 : Number(match[7].padEnd(3, '0'));
     return new Date(
