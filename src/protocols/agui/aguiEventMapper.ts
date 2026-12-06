@@ -1,4 +1,5 @@
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
+import { SecretRedactor } from '../../kernel/protocolsSupport.ts';
 import { AgUiActivityMapper } from './aguiActivityMapper.ts';
 import type { AgUiEventMapperOptions } from "./aguiEventMapper/agUiEventMapperOptions.ts";
 import { AgUiJsonPatch } from './aguiJsonPatch.ts';
@@ -354,8 +355,20 @@ export class AgUiEventMapper {
    */
   private static payloadOf(event: SessionEvent): Record<string, unknown> {
     // 与 ACP 的 recordOf 同口径：数组不是记录，按下标取值会造出 `0`/`length` 之类假字段。
-    return typeof event.payload === 'object' && event.payload !== null && !Array.isArray(event.payload)
+    const raw = typeof event.payload === 'object' && event.payload !== null && !Array.isArray(event.payload)
       ? (event.payload as Record<string, unknown>)
+      : {};
+    // AG-UI 是给第三方前端的事件流：凭据键（token/apiKey/secret…）一律打码后再映射。
+    // 循环引用载荷无法 JSON 序列化：保持原样交给下游 `jsonOf` 回落 `{}`，避免深拷贝爆栈。
+    let masked: unknown = raw;
+    try {
+      JSON.stringify(raw);
+      masked = SecretRedactor.redact(raw);
+    } catch {
+      masked = raw;
+    }
+    return typeof masked === 'object' && masked !== null && !Array.isArray(masked)
+      ? (masked as Record<string, unknown>)
       : {};
   }
 
@@ -367,7 +380,8 @@ export class AgUiEventMapper {
    */
   private static textOf(record: Record<string, unknown>, key: string): string {
     const value = record[key];
-    return typeof value === 'string' ? value : '';
+    // 模型可见文本同样过一遍凭据打码：模型可能把 key 原文回显到输出/工具结果里。
+    return typeof value === 'string' ? SecretRedactor.redactText(value) : '';
   }
 
   /**
@@ -377,7 +391,7 @@ export class AgUiEventMapper {
    */
   private static jsonOf(value: unknown): string {
     try {
-      return JSON.stringify(value ?? {});
+      return SecretRedactor.redactText(JSON.stringify(value ?? {}));
     } catch {
       return '{}';
     }

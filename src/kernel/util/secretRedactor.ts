@@ -224,7 +224,30 @@ export class SecretRedactor {
    * @param key 对象键名（或 env/header 条目名）。
    * @returns 像凭据时为 true。
    */
+  /**
+   * 不是凭据的「token 计数器」键（归一化后比较）。
+   *
+   * `totalTokens` / `promptTokens` 这类用量计数命中 `tokens` 词素会被误遮成 `<redacted>`，
+   * 把可观测性读数毁掉；它们是计量而非凭据。
+   */
+  private static readonly NON_SECRET_KEYS: ReadonlySet<string> = new Set([
+    'totaltokens',
+    'prompttokens',
+    'completiontokens',
+    'cachedprompttokens',
+    'cachewriteprompttokens',
+    'cachecreationprompttokens',
+    'maxtokens',
+    'maxoutputtokens',
+    'turntokenbudget',
+    'softtokenbudget',
+    'tokenestimate',
+    'tokenestimator',
+  ]);
+
   private static isSecretKey(key: string): boolean {
+    const normalized = key.replace(/[^A-Za-z0-9]/gu, '').toLowerCase();
+    if (SecretRedactor.NON_SECRET_KEYS.has(normalized)) return false;
     return SecretRedactor.wordsOf(key).some((word) => SecretRedactor.SECRET_WORDS.has(word));
   }
 

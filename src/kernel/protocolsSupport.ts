@@ -33,6 +33,7 @@ export type {
 
 // ---- 基础设施 ----
 export { log, Logger } from './util/logger.ts';
+export { SecretRedactor } from './util/secretRedactor.ts';
 export { ErrorMessage } from './util/errorMessage.ts';
 export { Id } from './util/id.ts';
 export { PendingRequests } from './util/concurrency/pendingRequests.ts';
