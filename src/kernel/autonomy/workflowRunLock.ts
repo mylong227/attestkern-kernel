@@ -47,6 +47,9 @@ export type { WorkflowRunLockInfo } from "./workflowRunLock/workflowRunLockInfo.
  * 3. **只删自己的锁**：释放前核对锁里的 pid，避免把「已接管者的锁」误删。
  */
 export class WorkflowRunLock {
+  /** 半截锁（内容不可解析）的接管宽限：远小于 6h 的常规陈旧上限。 */
+  public static readonly HALF_WRITTEN_GRACE_MS = 5_000;
+
   /**
    * @param workspaceRoot 工作区根（锁文件所在目录相对它解析）。
    */
@@ -188,7 +191,16 @@ export class WorkflowRunLock {
       return true; // 文件已消失（竞态）：视为陈旧，让调用方重试创建。
     }
     // 只有同主机才能用 PID 判活：跨主机时 PID 无意义（可能是完全无关的进程）。
-    if (holder.host !== hostname() || holder.pid <= 0) {
+    if (holder.pid <= 0) {
+      // 半截锁（持锁进程在写 JSON 时被杀）：给 5s 宽限即可接管，不能套用 6 小时上限——
+      // 否则一次崩溃会让该 runId 在半天内既不能续跑、也不能被 release 清掉。
+      try {
+        return Date.now() - statSync(path).mtimeMs > WorkflowRunLock.HALF_WRITTEN_GRACE_MS;
+      } catch {
+        return true;
+      }
+    }
+    if (holder.host !== hostname()) {
       return false;
     }
     return !WorkflowRunLock.isAlive(holder.pid);
