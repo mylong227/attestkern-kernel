@@ -79,7 +79,10 @@ class OffPathCheck {
    */
   private static ruleOf(path: string, policy: OffPathPolicy): OffPathRule | undefined {
     return policy.allowed.find((rule) =>
-      rule.file !== undefined ? rule.file === path : path.startsWith(rule.prefix ?? '\u0000'),
+      rule.file !== undefined
+        ? rule.file === path
+        : path === rule.prefix ||
+          path.startsWith(`${String(rule.prefix).replace(/\/+$/u, '')}/`),
     );
   }
 
@@ -97,16 +100,29 @@ class OffPathCheck {
       const report = ReachabilityAudit.build(root);
       const violations: string[] = [];
       const counts = new Map<string, { files: number; lines: number }>();
+      const used = new Set<OffPathRule>();
       for (const item of report.unreachableTop) {
         const rule = OffPathCheck.ruleOf(item.path, policy);
         if (rule === undefined) {
           violations.push(`${item.path}（${String(item.lines)} 行）`);
           continue;
         }
+        used.add(rule);
         const bucket = counts.get(rule.reason) ?? { files: 0, lines: 0 };
         bucket.files += 1;
         bucket.lines += item.lines;
         counts.set(rule.reason, bucket);
+      }
+      // 陈旧条目：登记了却一个文件都没分到（代码已接回主路径 / 前缀拼错）——必须清掉，
+      // 否则策略表会随年份膨胀，掩盖真正的新漂移。
+      const stale = policy.allowed.filter((rule) => !used.has(rule));
+      if (stale.length > 0) {
+        console.error(`[offpath:check] 失败 —— ${String(stale.length)} 条策略条目已陈旧（0 个文件命中）：`);
+        for (const rule of stale) {
+          console.error(`  - ${rule.file ?? rule.prefix}（${rule.reason}）`);
+        }
+        console.error(`  处置：删除这些条目，或修正 prefix（前缀只在路径段边界匹配）。`);
+        return 1;
       }
       if (violations.length > 0) {
         console.error(`[offpath:check] 失败 —— ${String(violations.length)} 个默认路径外文件未分类：`);
