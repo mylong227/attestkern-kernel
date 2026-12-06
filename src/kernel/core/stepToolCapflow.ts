@@ -4,6 +4,7 @@ import { IN_PROCESS_DERIVED_TOOL_NAMES,TOOL_NAMES } from '../../contracts/ports/
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
+import { ApprovalTimeout } from './approvalTimeout.ts';
 import { ToolCallPairing } from './loop/toolCallPairing.ts';
 import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
@@ -156,14 +157,18 @@ private async confirmCapflow(
       }
       let approved: boolean;
       try {
-        const verdict = await this.deps.approvals.decide({
-          sessionId,
-          callId: call.id,
-          toolName: call.name,
-          target,
-          args: call.arguments,
-          source: 'capflow-confirm',
-        });
+        const verdict = await ApprovalTimeout.decision(
+          this.deps.approvals.decide({
+            sessionId,
+            callId: call.id,
+            toolName: call.name,
+            target,
+            args: call.arguments,
+            source: 'capflow-confirm',
+          }),
+          ApprovalTimeout.DEFAULT_MS,
+          'deny' as const,
+        );
         approved = verdict === 'allow';
       } catch (error) {
         // fail-closed：确认门的审批端口故障按拒绝（不静默放行）。

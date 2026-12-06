@@ -12,6 +12,7 @@ import type { SupervisorPort } from '../../contracts/ports/runtime/supervisor.ts
 import type { ToolApprovalEvent,ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
 import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy.ts';
 import type { ToolCall,ToolResult } from '../../contracts/ports/tool/tool.ts';
+import { ApprovalTimeout } from './approvalTimeout.ts';
 import { MUTATING_TOOL_NAMES,TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import type { ToolGateOptions } from "./toolGate/toolGateOptions.ts";
@@ -297,13 +298,17 @@ export class ToolGate implements ToolGatePort {
     if (this.escalation === undefined) {
       return false;
     }
-    const verdict = await this.escalation.decide({
-      sessionId,
-      toolName: call.name,
-      target: this.targetsOf(call).join(', '),
-      reason: decision.reason,
-      deniedBy: 'sandbox',
-    });
+    const verdict = await ApprovalTimeout.decision(
+      this.escalation.decide({
+        sessionId,
+        toolName: call.name,
+        target: this.targetsOf(call).join(', '),
+        reason: decision.reason,
+        deniedBy: 'sandbox',
+      }),
+      this.approvalTimeoutMs,
+      'deny' as const,
+    );
     if (verdict !== 'escalate') {
       return false;
     }
