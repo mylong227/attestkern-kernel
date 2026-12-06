@@ -297,7 +297,12 @@ export class WorkflowRunner {
     results.sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
     const ok = results.every((entry) => WorkflowStepStatuses.countsAsSuccess(entry.status));
     log?.appendRunEnd(runId, ok);
-    return { ok, steps: results, blackboard, runId, resumed };
+    // 派生成本：只汇总有上报的步骤；一步都没上报时保持缺省（不臆造 0）。
+    const usageTokens = results.reduce((sum, result) => sum + (result.usageTokens ?? 0), 0);
+    return {
+      ok, steps: results, blackboard, runId, resumed,
+      ...(usageTokens > 0 ? { usageTokens } : {}),
+    };
   }
 
   /**

@@ -15,4 +15,6 @@ export interface WorkflowResult {
   readonly runId: string;
   /** 续跑时**复用产出**（未重跑）的步骤 id 列表。 */
   readonly resumed: readonly string[];
+  /** 全部步骤累计模型 token 用量（父回合派生成本回灌依据；全未上报时缺省）。 */
+  readonly usageTokens?: number | undefined;
 }

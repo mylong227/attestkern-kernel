@@ -40,6 +40,8 @@ export class WorkflowStepResults {
       ...(outcome.verificationState === undefined
         ? {}
         : { verificationState: outcome.verificationState }),
+      // 派生成本：步骤真实烧掉的 token 如实透传，工作流层聚合后回灌父回合账本。
+      ...(outcome.usageTokens === undefined ? {} : { usageTokens: outcome.usageTokens }),
     };
   }
 

@@ -62,3 +62,11 @@ test('failed 步骤不注入下游（fail-closed 传播优先于前缀标注）'
   const failed = WorkflowStepResults.failed(step, '子代理崩溃', Date.now());
   assert.equal(WorkflowStepResults.blackboardValueOf(failed), undefined);
 });
+
+test('usageTokens：步骤结果透传子代理用量（工作流聚合派生成本）', () => {
+  const withUsage: AgentResult = { ...outcomeOf(undefined), usageTokens: 1234 };
+  const result = WorkflowStepResults.done(step, withUsage, Date.now());
+  assert.equal(result.usageTokens, 1234);
+  const without = WorkflowStepResults.done(step, outcomeOf(undefined), Date.now());
+  assert.equal(without.usageTokens, undefined);
+});

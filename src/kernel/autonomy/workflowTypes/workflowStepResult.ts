@@ -44,4 +44,6 @@ export interface WorkflowStepResult {
    * 假完成沿 DAG 传播。`unverified` **不得**读成验证通过。
    */
   readonly verificationState?: VerificationState | undefined;
+  /** 该步子代理回合累计模型 token 用量（工作流据此聚合派生成本；缺省＝模型未上报）。 */
+  readonly usageTokens?: number | undefined;
 }

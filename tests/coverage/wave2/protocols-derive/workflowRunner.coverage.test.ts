@@ -417,3 +417,26 @@ describe('WorkflowRunner.computeLevels', () => {
     );
   });
 });
+
+describe('WorkflowRunner 派生用量', () => {
+  test('步骤 usageTokens 聚合进 WorkflowResult（派生成本回灌依据）', async () => {
+    const workspace = await workspaceOf('omni-cov-g-wf-usage-');
+    try {
+      const bindings = new Bindings(workspace);
+      bindings.behavior = async (step) =>
+        successOf(step, { usageTokens: step.id === 'a' ? 10 : 5 });
+      const runner = new WorkflowRunner(portsOf(workspace), { bindStep: bindings.bind });
+      const result = await runner.run({
+        name: 'usage',
+        steps: [
+          { id: 'a', prompt: 'A' },
+          { id: 'b', prompt: 'B', dependsOn: ['a'] },
+        ],
+      });
+      assert.equal(result.steps[0]?.usageTokens, 10);
+      assert.equal(result.usageTokens, 15);
+    } finally {
+      await rm(workspace, { recursive: true, force: true });
+    }
+  });
+});

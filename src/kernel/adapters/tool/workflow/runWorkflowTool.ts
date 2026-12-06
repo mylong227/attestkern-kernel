@@ -195,6 +195,8 @@ export class RunWorkflowTool {
       // `ContextAssembler.toolContentOf` 对 ok=false 只渲染 error，放进 output 模型就看不到失败原因
       // （语义与同族 `subagentTool` 的失败分支对齐）。
       const rendered = this.render(result);
+      // 派生成本回灌父回合账本：工作流步骤真实烧掉的 token 不因成败而消失。
+      if (result.usageTokens !== undefined) context.onDerivedUsage?.(result.usageTokens);
       return result.ok
         ? { callId: call.id, ok: true, output: rendered }
         : { callId: call.id, ok: false, error: rendered };

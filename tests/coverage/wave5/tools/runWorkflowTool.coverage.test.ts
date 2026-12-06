@@ -453,3 +453,16 @@ test('成功步骤没有 output ⇒ 渲染末尾留空而不报 undefined', asyn
   const result = await tool.handle(call({ spec: specOf([{ id: 'a', prompt: 'p' }]) }), context);
   assert.match(String(result.output), /\[a\] ✅ 完成 /);
 });
+
+test('usageTokens：工作流累计用量回灌父回合账本', async () => {
+  reset();
+  state.runnerOutcome = { ...(resultOf() as object), usageTokens: 777 } as WorkflowResult;
+  const sink: number[] = [];
+  const tool = new RunWorkflowTool(portsOf());
+  const result = await tool.handle(call({ spec: specOf([{ id: 'a', prompt: 'p' }]) }), {
+    ...context,
+    onDerivedUsage: (tokens: number) => sink.push(tokens),
+  } as ToolContext);
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(sink, [777]);
+});
