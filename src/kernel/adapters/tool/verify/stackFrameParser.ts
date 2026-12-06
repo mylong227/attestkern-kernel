@@ -28,6 +28,8 @@ const NOISE = /^(?:node:internal|node:|<anonymous>|internal\/|.*[\\/]node_module
 const FRAME_PATTERNS: readonly RegExp[] = [
   // Python 回溯：File "/app/x.py", line 12, in test_x
   /^\s*File\s+"([^"]+)",\s*line\s+(\d+)/,
+  // Windows 盘符绝对路径：at C:\repo\a.ts:12:5 / C:/repo/a.ts:12（其余路径类排除 `:` 会漏掉盘符）
+  /^\s*(?:at\s+(?:[^\s(]+\s+\()?)?([A-Za-z]:[\\/][^\s():]+):(\d+)(?::\d+)?\)?/,
   // Rust：--> src/main.rs:12:5
   /-->+\s*([^\s:]+):(\d+)(?::\d+)?/,
   // Node / Jest / Vitest：at fn (src/a.ts:12:34) 或 at src/a.ts:12:34

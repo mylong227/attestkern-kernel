@@ -163,11 +163,16 @@ export class RunWorkflowTool {
     // prompts 与实际执行的 spec 逐字节绑定（消除 S0/S1 混态窗口）。
     let requireSpecHash: string | undefined;
     if (resumeArg !== undefined) {
-      const check = await this.resumeCfiCheckOf(resumeArg, context);
-      if (check.denied !== undefined) {
-        return { callId: call.id, ok: false, error: check.denied };
+      try {
+        const check = await this.resumeCfiCheckOf(resumeArg, context);
+        if (check.denied !== undefined) {
+          return { callId: call.id, ok: false, error: check.denied };
+        }
+        requireSpecHash = check.requireSpecHash;
+      } catch (error) {
+        // 存档读取失败必须转成工具错误（与同函数既有 catch 同口径），不能逃出 handle。
+        return { callId: call.id, ok: false, error: ErrorMessage.of(error) };
       }
-      requireSpecHash = check.requireSpecHash;
     }
     try {
       const options = {

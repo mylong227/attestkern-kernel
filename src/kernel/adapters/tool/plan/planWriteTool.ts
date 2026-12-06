@@ -63,7 +63,7 @@ export class PlanWriteTool {
     const steps: PlanStep[] = [];
     for (let i = 0; i < raw.length; i += 1) {
       const e = raw[i] as Record<string, unknown>;
-      const description = typeof e['description'] === 'string' ? (e['description'] as string) : '';
+      const description = typeof e['description'] === 'string' ? (e['description'] as string).trim() : '';
       if (description.length === 0) {
         return { callId: call.id, ok: false, error: `steps[${String(i)}].description 不能为空` };
       }

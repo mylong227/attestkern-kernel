@@ -48,6 +48,8 @@ export class ConsoleLiveView implements ToolInputSink {
     const prev = this.states.get(key) ?? { name: delta.name ?? 'tool', acc: '' };
     prev.name = delta.name ?? prev.name;
     prev.acc = delta.partialJson;
+    // Map.set 对已存在 key 不改变插入序：先删再插，持续更新的调用才不会被先淘汰。
+    this.states.delete(key);
     this.states.set(key, prev);
     while (this.states.size > ConsoleLiveView.MAX_STATES) {
       const oldest = this.states.keys().next();
