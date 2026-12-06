@@ -36,6 +36,8 @@ const FAIL_LINE_PATTERNS: readonly RegExp[] = [
 
 /** 失败摘要提取器（无状态，纯静态）。 */
 export class TestFailureDigest {
+  /** 纯静态类：全部入口均为 static，任何路径都不会实例化。 */
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /** 失败行判定（逐行匹配）。 */

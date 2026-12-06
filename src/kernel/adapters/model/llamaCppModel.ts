@@ -71,6 +71,8 @@ export class LlamaCppModel implements ModelPort {
       return this.parseOutput(payload.body as OllamaChatResponse);
     } catch (error) {
       throw this.guard.wrap(error, guard, `本地模型请求`);
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -93,6 +95,8 @@ export class LlamaCppModel implements ModelPort {
       // 失败路径同样入账：已解析出的 usage 真实产生，丢弃会让成本账本偏低。
       const wrapped = this.guard.wrap(error, guard, `本地模型流式请求`);
       throw wrapped instanceof ModelCallError ? ModelCallError.withUsage(wrapped, seen.usage) : wrapped;
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -202,7 +206,8 @@ export class LlamaCppModel implements ModelPort {
       output.usage = usage;
     }
     if (doneReason !== undefined) {
-      output.finishReason = ModelFinishReasons.normalize(doneReason) ?? doneReason;
+      // doneReason 只会在非空 wire 值上赋值；normalize 对非空输入必返回 string。
+      output.finishReason = ModelFinishReasons.normalize(doneReason) as string;
     }
     return output;
   }
@@ -288,11 +293,9 @@ export class LlamaCppModel implements ModelPort {
       body: JSON.stringify(body),
       // V2：协作式取消——signal 存在时透传给 fetch，取消即中断在飞请求。
       // S2：改为守卫的组合信号（空闲超时 ∪ 调用方取消），二者任一触发都中断在飞请求。
-      ...(guard !== undefined
-        ? { signal: guard.signal }
-        : request.signal !== undefined
-          ? { signal: request.signal }
-          : {}),
+      // 结构事实：守卫未定义 ⟺ 调用方没有 signal（ModelRequestGuard.open 的契约），
+      // 因此这里不需要再回退 `request.signal`（该分支不可达）。
+      ...(guard !== undefined ? { signal: guard.signal } : {}),
     };
   }
 
@@ -438,7 +441,8 @@ export class LlamaCppModel implements ModelPort {
       };
     }
     if (typeof body.done_reason === 'string' && body.done_reason !== '') {
-      output.finishReason = ModelFinishReasons.normalize(body.done_reason) ?? body.done_reason;
+      // 非空输入时 normalize 必返回 string（未知值原样保留），此处仅为收窄类型。
+      output.finishReason = ModelFinishReasons.normalize(body.done_reason) as string;
     }
     return output;
   }

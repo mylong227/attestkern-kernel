@@ -393,7 +393,7 @@ export class BrowserScreenshotTool {
     relative: string,
     shot: ScreenshotResult,
   ): Promise<{ readonly file: FileAttachment; readonly note: string }> {
-    const name = relative.split(/[\\/]/).pop() ?? 'screenshot.png';
+    const name = relative.split(/[\\/]/).pop() as string;
     const original: FileAttachment = {
       name,
       mediaType: 'image/png',

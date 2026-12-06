@@ -74,6 +74,8 @@ export class ShellCommandParser {
     let parenDepth = 0;
     for (let i = 0; i < command.length; i += 1) {
       const ch = command.charAt(i);
+      // 结构不可达：scan 内唯一的 failure 赋值点都紧跟 return，循环内不会带着 failure 继续。
+      /* v8 ignore next 3 */
       if (state.failure !== undefined) {
         return;
       }

@@ -47,7 +47,7 @@ export class TestCommandNarrower {
    */
   public static isTestPath(file: string): boolean {
     const normalized = TestCommandNarrower.normalize(file);
-    const base = normalized.split('/').pop() ?? '';
+    const base = normalized.slice(normalized.lastIndexOf('/') + 1);
     if (/\.(?:test|spec)\.[a-z0-9]+$/i.test(base)) {
       return true;
     }
@@ -143,6 +143,8 @@ export class TestCommandNarrower {
       return undefined;
     }
     const tail = padded.slice(at + marker.length).replace(/\.(?:java|kt)$/i, '');
+    // 结构不可达：候选路径必须含测试文件后缀（isTestPath），marker 之后必有余段。
+    /* v8 ignore next 1 */
     return tail === '' ? undefined : tail.split('/').join('.');
   }
 
@@ -219,7 +221,7 @@ export class TestCommandNarrower {
       // ⇒ 只取首个目标并整体加引号（引号内无 `$`/反引号，透传安全）。
       pattern: /^dotnet\s+test(?:\s|$)/,
       targetOf: (file) => /(?:^|\/)([^/]+)\.cs$/i.exec(TestCommandNarrower.normalize(file))?.[1],
-      build: (command, targets) => `${command} --filter "FullyQualifiedName~${targets[0] ?? ''}"`,
+      build: (command, targets) => `${command} --filter "FullyQualifiedName~${targets[0]}"`,
     },
   ];
 }

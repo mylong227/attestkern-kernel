@@ -136,7 +136,7 @@ export class BackgroundJobRegistry {
       const buffer = Buffer.alloc(readLength);
       readSync(fd, buffer, 0, readLength, size - readLength);
       let start = readLength - length;
-      while (start < readLength && ((buffer[start] ?? 0) & 0xc0) === 0x80) {
+      while (start < readLength && ((buffer[start] as number) & 0xc0) === 0x80) {
         start += 1;
       }
       if (start >= readLength && size > readLength) {
@@ -146,7 +146,7 @@ export class BackgroundJobRegistry {
         const wider = Buffer.alloc(extended);
         readSync(fd, wider, 0, extended, size - extended);
         let from = extended - length;
-        while (from < extended && ((wider[from] ?? 0) & 0xc0) === 0x80) {
+        while (from < extended && ((wider[from] as number) & 0xc0) === 0x80) {
           from += 1;
         }
         return wider.subarray(from).toString('utf8');
@@ -154,6 +154,8 @@ export class BackgroundJobRegistry {
       return buffer.subarray(start).toString('utf8');
     } catch {
       return '';
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       closeSync(fd);
     }

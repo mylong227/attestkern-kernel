@@ -168,7 +168,8 @@ export class ShellCommandPolicy {
    */
   private normalize(program: string): string {
     const parts = program.split(/[\\/]/);
-    const base = parts[parts.length - 1] ?? program;
+    // split 至少返回一段（可能为空串），末段必然存在。
+    const base = parts[parts.length - 1] as string;
     return base.replace(WIN_EXEC_EXT, '').toLowerCase();
   }
 }

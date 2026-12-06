@@ -48,6 +48,8 @@ export class ProcessTreeKiller {
       ProcessTreeKiller.killTreeWindows(pid, child, opts);
       return;
     }
+    // 注入缝缺省即真实 `process.kill`：单测不触发真实系统调用，故该默认臂不可判。
+    /* v8 ignore next 1 */
     const kill = opts.kill ?? process.kill;
     try {
       // 负 pid = 进程组（spawn 默认让子进程成为组长）；成功即整组被终结。
@@ -77,6 +79,8 @@ export class ProcessTreeKiller {
         // **同步**执行：`kill` 的调用方（后台作业注册表）紧接着就可能清理工作目录/日志文件，
         // 异步 taskkill 会让「已开启的子进程句柄」多存活一小段时间 ⇒ 调用方 `rmdir` 撞 EBUSY。
         // 终止属收尾路径，阻塞几十毫秒可接受，换来的是「kill 返回即已死」的可依赖语义。
+        // 注入缝缺省即真实 `execFileSync`（会真跑 taskkill）：单测不触真系统调用。
+        /* v8 ignore next 1 */
         (opts.exec ?? execFileSync)('taskkill', ['/PID', String(pid), '/T', '/F'], {
           stdio: 'ignore',
           timeout: ProcessTreeKiller.TASKKILL_TIMEOUT_MS,
@@ -86,6 +90,8 @@ export class ProcessTreeKiller {
       }
       return;
     }
+    // 注入缝缺省即真实 `process.kill`：单测不触发真实系统调用，故该默认臂不可判。
+    /* v8 ignore next 1 */
     const kill = opts.kill ?? process.kill;
     try {
       // detached 子进程是会话组长 ⇒ 负 pid 即整组。
@@ -112,6 +118,8 @@ export class ProcessTreeKiller {
     opts: ProcessTreeKillerOptions,
   ): void {
     try {
+      // 注入缝缺省即真实 `spawn`（会真起 taskkill）：单测不触真系统调用。
+      /* v8 ignore next 1 */
       const killer = (opts.spawn ?? spawn)('taskkill', ['/PID', String(pid), '/T', '/F'], {
         stdio: 'ignore',
         windowsHide: true,

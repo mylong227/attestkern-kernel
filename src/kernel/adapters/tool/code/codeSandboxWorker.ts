@@ -29,6 +29,8 @@ export class CodeSandboxWorker {
     return `\n…[输出已截断]`;
   }
 
+  /** 纯静态类：全部入口均为 static，任何路径都不会实例化。 */
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /**
@@ -54,7 +56,7 @@ export class CodeSandboxWorker {
       logs.push(line);
       logChars += line.length;
       while (logChars > CodeSandboxWorker.MAX_LOG_CHARS && logs.length > 1) {
-        const dropped = logs.shift() ?? '';
+        const dropped = logs.shift() as string;
         logChars -= dropped.length;
       }
       port.postMessage({ kind: 'log', text: line } satisfies SandboxToHost);

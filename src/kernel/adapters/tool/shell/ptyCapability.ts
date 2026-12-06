@@ -41,6 +41,8 @@ export class PtyCapability {
   /** PATH 之外的兜底查找目录（POSIX 惯例位置）。 */
   public static readonly FALLBACK_DIRS = ['/usr/bin', '/bin', '/usr/local/bin'] as const;
 
+  /** 纯静态类：全部入口均为 static，任何路径都不会实例化。 */
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /**

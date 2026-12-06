@@ -18,6 +18,8 @@ export type { ModelResponsePayload } from "./modelResponseShape/modelResponsePay
  * `ModelCallError`（2xx 已返回，重放不会更走运；响应体摘要便于归因）。
  */
 export class ModelResponseShape {
+  /** 纯静态类：全部入口均为 static，任何路径都不会实例化。 */
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /** 进错误摘要（`responseBody`）的最大字符数，与 `ModelHttpErrors` 的既有口径一致。 */
@@ -95,6 +97,8 @@ export class ModelResponseShape {
         `响应体不是合法 JSON（${String(ErrorMessage.of(error))}）`,
         text,
       );
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       reader.releaseLock();
     }

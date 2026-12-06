@@ -125,13 +125,13 @@ export class AnthropicCacheBreakpoints {
     anchor: number | undefined,
   ): AnthropicWireMessage {
     if (typeof message.content === 'string') {
-      if (message.content.length === 0) return message;
+      // 候选位只收非空字符串内容（candidateSites），故这里无需再判空。
       return {
         role: message.role,
         content: [{ type: 'text', text: message.content, cache_control: EPHEMERAL }],
       };
     }
-    if (anchor === undefined) return message;
+    // 数组内容进入候选位时必有锚点（candidateSites 只在 anchorOf 命中时收录）。
     const content = message.content.map((block, index) =>
       index === anchor ? { ...block, cache_control: EPHEMERAL } : block,
     );

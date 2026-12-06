@@ -116,6 +116,8 @@ export class CachedToolPort implements ToolPort {
       this.entries.set(key, { result, tick: (this.tick += 1) });
       while (this.entries.size > this.maxEntries) {
         const oldest = this.entries.keys().next();
+        // 结构不可达：循环条件已保证 Map 非空，keys().next() 必有值。
+        /* v8 ignore next 1 */
         if (oldest.done) break;
         this.entries.delete(oldest.value);
       }

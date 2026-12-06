@@ -149,6 +149,8 @@ export class RunPlanTool {
       const pendingIndex = pending.findIndex((entry) => entry.index === index);
       if (pendingIndex < 0) return item;
       const stepId = steps[pendingIndex]?.id;
+      // 结构不可达：pending 与 steps 同源且等长，pending 命中即 steps 同下标必有 id。
+      /* v8 ignore next 1 */
       const status = stepId === undefined ? undefined : statusById.get(stepId);
       const done = status === 'done' || status === 'skipped';
       return done ? { ...item, status: 'completed' as const } : item;

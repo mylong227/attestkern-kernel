@@ -122,8 +122,7 @@ export class MemorySearchTool {
     };
     const scan = (events: readonly SessionEvent[]): void => {
       for (let index = 0; index < events.length; index += 1) {
-        const event = events[index];
-        if (event === undefined) continue;
+        const event = events[index] as SessionEvent;
         const doc = SessionRetrievalIndex.docOfEvent(event, index);
         if (doc === undefined) continue;
         const text = doc.text.toLowerCase();

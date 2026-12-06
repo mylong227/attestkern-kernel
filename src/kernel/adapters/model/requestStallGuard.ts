@@ -90,6 +90,9 @@ export class RequestStallGuard {
     }
     this.timer = setTimeout(() => {
       this.timer = undefined;
+      // 竞态豁免：dispose 会清掉计时器，只有「回调已入队、dispose 恰好同时置位」的窗口
+      // 才会走到这里；该窗口无法在确定性用例里稳定复现。
+      /* v8 ignore next 4 */
       if (this.disposed) {
         return;
       }

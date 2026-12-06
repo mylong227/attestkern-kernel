@@ -106,7 +106,7 @@ export class ToolArgumentParser {
     let inString = false;
     let escaped = false;
     for (let index = 0; index < text.length; index += 1) {
-      const char = text[index] ?? '';
+      const char = text.charAt(index);
       if (inString) {
         out += char;
         if (escaped) escaped = false;
@@ -121,7 +121,7 @@ export class ToolArgumentParser {
       }
       if (char === ',') {
         let next = index + 1;
-        while (next < text.length && /\s/u.test(text[next] ?? '')) next += 1;
+        while (next < text.length && /\s/u.test(text.charAt(next))) next += 1;
         const following = text[next];
         // 后面紧跟闭括号或已到结尾（截断）都属结构层尾逗号。
         if (following === '}' || following === ']' || following === undefined) continue;

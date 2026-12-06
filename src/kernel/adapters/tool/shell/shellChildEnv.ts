@@ -17,9 +17,9 @@ export class ShellChildEnv {
     for (let index = 0; index < parts.length; index += 1) {
       const opt = parts[index]!;
       if (ShellChildEnv.PROXY_SHIM.test(opt)) {
-        // 形如 `--require <shim>`：模块被丢后 `--require` 会变成悬空旗标（Node 直接报错），
-        // 故连同紧邻的 require 旗标一起丢。`--require=<shim>` 由上面的 test 整段命中。
-        if (kept.at(-1) === '--require' || kept.at(-1) === '-r') kept.pop();
+        // 形如 `--require <shim>`：紧邻的 require 旗标会在下方 `next` 判定里成对消费；
+        // `--require=<shim>` 由本 test 整段命中。两条路径都不需要再看 `kept` 末位，
+        // 因为 shim 紧随 `--require` 时必然已被 `next` 分支消费（结构不可达的旧兜底已删）。
         continue;
       }
       const next = parts[index + 1];

@@ -222,7 +222,7 @@ export class SelfVerifyingToolPort implements ToolPort {
     try {
       const entries = await port.recall({ targets, limit: 2 });
       return entries.map((entry) => {
-        const first = entry.digest.split(/\r?\n/u)[0] ?? '';
+        const first = entry.digest.split(/\r?\n/u)[0] as string;
         return `[${entry.toolName} exit=${String(entry.exitCode)}] ${first.slice(0, 240)}`;
       });
     } catch {
@@ -441,6 +441,8 @@ export class SelfVerifyingToolPort implements ToolPort {
     // Map 保持插入序，故按序淘汰最早登记的会话即可（预算/冷却只关心**当前**会话）。
     while (this.runs.size > SelfVerifyingToolPort.MAX_TRACKED_SESSIONS) {
       const oldest = this.runs.keys().next();
+      // 结构不可达：循环条件已保证 Map 非空，keys().next() 必有值。
+      /* v8 ignore next 1 */
       if (oldest.done === true) break;
       this.runs.delete(oldest.value);
       this.lastRunAt.delete(oldest.value);

@@ -90,6 +90,8 @@ export class ResponsesModel implements ModelPort {
       return this.parseOutput(payload.body as ResponsesResponse);
     } catch (error) {
       throw this.guard.wrap(error, guard, `Responses 模型请求`);
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -107,6 +109,8 @@ export class ResponsesModel implements ModelPort {
       return await this.streamRequest(request, callbacks, guard);
     } catch (error) {
       throw this.guard.wrap(error, guard, `Responses 模型流式请求`);
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -143,8 +147,9 @@ export class ResponsesModel implements ModelPort {
     // 完成性判据（2026-11-07 审计 P0）：Responses 以 response.completed / incomplete 收尾；
     // EOF 前没见过终态事件 ⇒ 连接被切断，半截输出/工具参数不得当成功。
     const completed = accumulator.completedOf();
+    // 终态事件是 StreamCompleteness 的通过条件；通过即 completed 必存在。
     StreamCompleteness.assertComplete({ terminal: completed !== undefined }, 'Responses');
-    return completed === undefined ? { text: accumulator.textOf() } : this.parseOutput(completed);
+    return this.parseOutput(completed as ResponsesResponse);
   }
 
   /** 构造请求端点。
@@ -171,11 +176,9 @@ export class ResponsesModel implements ModelPort {
       body: JSON.stringify({ ...this.bodyOf(request), stream }),
       // V2：协作式取消——signal 存在时透传给 fetch，取消即中断在飞请求。
       // S2：改为守卫的组合信号（空闲超时 ∪ 调用方取消），二者任一触发都中断在飞请求。
-      ...(guard !== undefined
-        ? { signal: guard.signal }
-        : request.signal !== undefined
-          ? { signal: request.signal }
-          : {}),
+      // 结构事实：守卫未定义 ⟺ 调用方没有 signal（ModelRequestGuard.open 的契约），
+      // 因此这里不需要再回退 `request.signal`（该分支不可达）。
+      ...(guard !== undefined ? { signal: guard.signal } : {}),
     };
   }
 
@@ -386,12 +389,15 @@ export class ResponsesModel implements ModelPort {
    */
   private collectToolCalls(items: readonly ResponsesOutputItem[]): readonly ModelToolCallRef[] {
     return items
-      .filter((item) => item.type === 'function_call' && item.name !== undefined)
+      .filter(
+        (item): item is ResponsesOutputItem & { readonly name: string } =>
+          item.type === 'function_call' && item.name !== undefined,
+      )
       .map((item) => ({
         // 2026-11-12 审计（M51）：缺失 id 走分配器合成——旧实现合成**空串**，
         // function_call ⇄ function_call_output 配对断裂且多条调用非唯一。
         id: item.call_id ?? this.toolIds.alloc('responses-tool'),
-        name: item.name ?? '',
+        name: item.name,
         // 2026-11-08 审计 P1-6：解析诊断（parseError）随调用一起回传，执行器据此 fail-closed。
         ...ResponsesModel.parseArguments(item.arguments),
       }));

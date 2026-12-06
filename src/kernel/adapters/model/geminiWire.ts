@@ -241,7 +241,7 @@ export class GeminiWire {
     if (FILTER_FINISH_REASONS.has(raw.trim().toUpperCase())) {
       return 'content_filter';
     }
-    return ModelFinishReasons.normalize(raw) ?? raw;
+    return ModelFinishReasons.normalize(raw);
   }
 
   /**

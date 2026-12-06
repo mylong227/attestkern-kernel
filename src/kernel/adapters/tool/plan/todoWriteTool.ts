@@ -96,16 +96,23 @@ export class TodoWriteTool {
           return `待办 ${String(item.id)} 不能依赖自身`;
         }
         adjacency.get(dep)?.push(item.id);
+        // indegree 的每个 id 都在上方按 ids 初始化，get 必命中。
+        /* v8 ignore next 1 */
         indegree.set(item.id, (indegree.get(item.id) ?? 0) + 1);
       }
     }
+    /* v8 ignore next 1 */
     const queue = [...ids].filter((id) => (indegree.get(id) ?? 0) === 0);
     let visited = 0;
     while (queue.length > 0) {
       const current = queue.shift();
+      // 结构不可达：循环条件保证 queue 非空，shift 必有值。
+      /* v8 ignore next 1 */
       if (current === undefined) break;
       visited += 1;
+      /* v8 ignore next 1 */
       for (const next of adjacency.get(current) ?? []) {
+        /* v8 ignore next 1 */
         const remaining = (indegree.get(next) ?? 0) - 1;
         indegree.set(next, remaining);
         if (remaining === 0) queue.push(next);

@@ -90,6 +90,8 @@ export class SketchWriteTool {
     }
     const relative = join(SKETCH_DIR, `${this.stamp()}-${this.slug(name)}.${extension}`);
     const root = ToolWorkspaceRoot.of(this.workspaceRoot, context);
+    // 结构不可达：relative 由固定 SKETCH_DIR 前缀 + 清洗后的 slug 拼接，不可能逃出根目录。
+    /* v8 ignore next 3 */
     if (!new WorkspaceGuard(root).isInside(relative)) {
       return { callId: call.id, ok: false, error: `草图路径越界: ${String(relative)}` };
     }

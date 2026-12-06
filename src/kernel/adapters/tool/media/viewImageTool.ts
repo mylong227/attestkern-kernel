@@ -193,7 +193,7 @@ export class ViewImageTool {
         (shrinkNote ?? ''),
       files: [
         {
-          name: relative.split(/[\\/]/).pop() ?? relative,
+          name: relative.split(/[\\/]/).pop() as string,
           mediaType,
           data: bytes.toString('base64'),
         } satisfies FileAttachment,

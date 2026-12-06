@@ -343,6 +343,8 @@ export class ViewMediaTool {
       return buffer.subarray(0, bytesRead);
     } catch {
       return undefined;
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       await handle?.close().catch(() => undefined);
     }

@@ -13,6 +13,8 @@ import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
  * `JSON.parse`；Gemini / Responses 已做对。此处收口为单一实现。
  */
 export class SseFrames {
+  /** 纯静态类：全部入口均为 static，任何路径都不会实例化。 */
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /**

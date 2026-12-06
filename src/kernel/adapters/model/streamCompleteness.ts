@@ -16,6 +16,8 @@ export type { StreamCompletionSignals } from "./streamCompleteness/streamComplet
  * Responses / Gemini 四条通路在断流后照常返回累积结果。
  */
 export class StreamCompleteness {
+  /** 纯静态类：全部入口均为 static，任何路径都不会实例化。 */
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /**

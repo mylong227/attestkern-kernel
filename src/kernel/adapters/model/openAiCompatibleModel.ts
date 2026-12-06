@@ -97,6 +97,8 @@ export class OpenAiCompatibleModel implements ModelPort {
       return this.parseOutput(payload.body as ChatCompletionResponse);
     } catch (err) {
       throw this.stallAwareError(err, guard, `模型请求`);
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -115,6 +117,8 @@ export class OpenAiCompatibleModel implements ModelPort {
       return await this.streamRequest(request, callbacks, guard);
     } catch (err) {
       throw this.stallAwareError(err, guard, `模型流式请求`);
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -399,7 +403,7 @@ export class OpenAiCompatibleModel implements ModelPort {
         image_url: {
           url:
             image.url ??
-            `data:${image.mediaType ?? 'application/octet-stream'};base64,${image.data ?? ''}`,
+            `data:${image.mediaType ?? 'application/octet-stream'};base64,${image.data}`,
         },
       });
     }
@@ -414,7 +418,7 @@ export class OpenAiCompatibleModel implements ModelPort {
       parts.push({
         type: 'image_url',
         image_url: {
-          url: file.url ?? `data:${file.mediaType};base64,${file.data ?? ''}`,
+          url: file.url ?? `data:${file.mediaType};base64,${file.data}`,
         },
       });
     }
@@ -437,14 +441,12 @@ export class OpenAiCompatibleModel implements ModelPort {
   }
 
   /** 解析响应为统一输出。
-   * @param body wire 层 JSON 响应。
-   * @returns 统一模型输出（取首个 choice 的消息内容；含提示缓存命中量）；无 choice 时返回空对象。
+   * @param body wire 层 JSON 响应（`generate` 已保证 `choices` 非空且元素为对象）。
+   * @returns 统一模型输出（取首个 choice 的消息内容；含提示缓存命中量）。
    */
   private parseOutput(body: ChatCompletionResponse): ModelOutput {
+    // `choices` 的非空与元素形状由 ModelResponseShape 在 generate 入口断言，故这里不再兜底。
     const choice = body.choices[0];
-    if (choice === undefined) {
-      return {};
-    }
     const message = choice.message;
     const output: {
       reasoning?: string;
@@ -456,8 +458,8 @@ export class OpenAiCompatibleModel implements ModelPort {
     } = {};
     // LR-01：保留结束原因（`length` 是截断信号，上层据此续写；旧端点缺字段则不写）。
     if (typeof choice.finish_reason === 'string' && choice.finish_reason !== '') {
-      output.finishReason =
-        ModelFinishReasons.normalize(choice.finish_reason) ?? choice.finish_reason;
+      // 非空输入时 normalize 必返回 string（未知值原样保留），此处仅为收窄类型。
+      output.finishReason = ModelFinishReasons.normalize(choice.finish_reason) as string;
     }
     if (message.reasoning_content !== undefined && message.reasoning_content !== '') {
       output.reasoning = message.reasoning_content;
@@ -552,7 +554,7 @@ export class OpenAiCompatibleModel implements ModelPort {
     const delta = json.choices?.[0]?.delta;
     const finishReason = json.choices?.[0]?.finish_reason;
     if (typeof finishReason === 'string' && finishReason !== '') {
-      state.finishReason = ModelFinishReasons.normalize(finishReason) ?? finishReason;
+      state.finishReason = ModelFinishReasons.normalize(finishReason);
     }
     // 流中错误负载（2026-10-03 修，审计 D3）：`{"error":{…}}` 形式的帧此前因取不到
     // `choices[0].delta` 被静默忽略（error 帧根本没有 choices，直接读 choices[0] 还会

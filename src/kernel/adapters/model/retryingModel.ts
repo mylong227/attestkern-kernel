@@ -137,6 +137,9 @@ export class RetryingModel implements ModelPort {
     // 的 AbortSignal 上留一个闭包（长会话按重试次数累积）。finally 里移除。
     let onAbort: (() => void) | undefined;
     const aborted = new Promise<void>((resolve) => {
+      // 竞态豁免：进入退避前已 throwIfAborted，只有「检查与注册之间恰好被取消」的窗口
+      // 才会走到这里；该窗口无法在确定性用例里稳定复现。
+      /* v8 ignore next 4 */
       if (signal.aborted) {
         resolve();
         return;

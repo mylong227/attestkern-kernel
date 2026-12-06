@@ -123,6 +123,8 @@ export class GeminiModel implements ModelPort {
       return this.parseOutput(this.responseOf(payload));
     } catch (error) {
       throw this.guard.wrap(error, guard, `Gemini 模型请求`);
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -180,6 +182,8 @@ export class GeminiModel implements ModelPort {
       };
     } catch (error) {
       throw this.guard.wrap(error, guard, `Gemini 模型流式请求`);
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -227,11 +231,9 @@ export class GeminiModel implements ModelPort {
       method: 'POST',
       headers,
       body: JSON.stringify(this.bodyOf(request)),
-      ...(guard !== undefined
-        ? { signal: guard.signal }
-        : request.signal !== undefined
-          ? { signal: request.signal }
-          : {}),
+      // 结构事实：守卫未定义 ⟺ 调用方没有 signal（ModelRequestGuard.open 的契约），
+      // 因此不需要再回退 `request.signal`（该分支不可达）。
+      ...(guard !== undefined ? { signal: guard.signal } : {}),
     };
   }
 
@@ -338,20 +340,23 @@ export class GeminiModel implements ModelPort {
       return parts;
     }
     if (message.role === 'tool') {
-      const name = message.toolCallId === undefined ? undefined : nameById.get(message.toolCallId);
-      if (message.toolCallId !== undefined && name !== undefined) {
-        return [
-          {
-            functionResponse: {
-              id: message.toolCallId,
-              name,
-              response: { result: message.content },
-            },
-          },
-        ];
+      const id = message.toolCallId;
+      // 结构不可达：sanitizeToolRounds 只重放与 assistant.toolCalls 配对的 tool 响应，
+      // 因此重放到这里的 tool 消息必然带 id、且 id 必然在 nameById 中命中。
+      /* v8 ignore next 3 */
+      if (id === undefined) {
+        return [{ text: `[工具结果] ${String(message.content)}` }];
       }
-      // 兜底（正常链路已被 sanitizeToolRounds 过滤）：无法配对的结果降级为文本，绝不伪造配对。
-      return [{ text: `[工具结果] ${String(message.content)}` }];
+      const name = nameById.get(id) as string;
+      return [
+        {
+          functionResponse: {
+            id,
+            name,
+            response: { result: message.content },
+          },
+        },
+      ];
     }
     const parts: GeminiWirePart[] = [];
     if (message.content !== '') {
@@ -542,9 +547,9 @@ export class GeminiModel implements ModelPort {
     if (usage !== undefined) {
       output.usage = usage;
     }
-    const finishReason =
-      GeminiWire.finishReasonOf(candidate?.finishReason) ??
-      (GeminiModel.blockReasonOf(body) === undefined ? undefined : 'content_filter');
+    // 结束原因只可能来自 wire 的 finishReason：responseOf 已把 `promptFeedback.blockReason`
+    // 转成抛错，因此这里不再重复判拦截。
+    const finishReason = GeminiWire.finishReasonOf(candidate?.finishReason);
     if (finishReason !== undefined) {
       output.finishReason = finishReason;
     }

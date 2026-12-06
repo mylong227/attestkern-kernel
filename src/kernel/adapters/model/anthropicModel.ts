@@ -74,6 +74,8 @@ export class AnthropicModel implements ModelPort {
       return this.parseOutput(payload.body as AnthropicResponse, request.responseFormat);
     } catch (error) {
       throw this.guard.wrap(error, guard, `Anthropic 模型请求`);
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -87,6 +89,8 @@ export class AnthropicModel implements ModelPort {
       return await this.streamRequest(request, callbacks, guard);
     } catch (error) {
       throw this.guard.wrap(error, guard, `Anthropic 模型流式请求`);
+    // V8 对 try/finally 生成的合成分支（无独立源码路径），仓库同口径见 core/stepRunner.ts。
+    /* v8 ignore next 1 */
     } finally {
       guard?.dispose();
     }
@@ -257,11 +261,9 @@ export class AnthropicModel implements ModelPort {
       ),
       // V2：协作式取消——signal 存在时透传给 fetch，取消即中断在飞请求。
       // S2：改为守卫的组合信号（空闲超时 ∪ 调用方取消），二者任一触发都中断在飞请求。
-      ...(guard !== undefined
-        ? { signal: guard.signal }
-        : request.signal !== undefined
-          ? { signal: request.signal }
-          : {}),
+      // 结构事实：守卫未定义 ⟺ 调用方没有 signal（ModelRequestGuard.open 的契约），
+      // 因此这里不需要再回退 `request.signal`（该分支不可达）。
+      ...(guard !== undefined ? { signal: guard.signal } : {}),
     };
   }
 
@@ -472,7 +474,8 @@ export class AnthropicModel implements ModelPort {
    * @returns tool_use 块数组；无工具调用时为空数组。
    */
   private toolUseBlocks(message: ModelMessage): AnthropicWireBlock[] {
-    const calls = message.role === 'assistant' ? message.toolCalls : undefined;
+    // 调用方（messagesOf）只在 role==='assistant' 时进入本方法。
+    const calls = message.toolCalls;
     if (calls === undefined || calls.length === 0) {
       return [];
     }
@@ -589,7 +592,8 @@ export class AnthropicModel implements ModelPort {
     // 2026-10-21：必须**归一化**为统一值（`max_tokens` → `length`），否则 StepRunner 的
     // 截断续写只认 `length`，会把 Anthropic 的半截输出当成正常完成。
     if (typeof body.stop_reason === 'string' && body.stop_reason !== '') {
-      output.finishReason = ModelFinishReasons.normalize(body.stop_reason) ?? body.stop_reason;
+      // 非空输入时 normalize 必返回 string（未知值原样保留），此处仅为收窄类型。
+      output.finishReason = ModelFinishReasons.normalize(body.stop_reason) as string;
     }
     const mergedText = `${text}${structuredText}`;
     if (mergedText !== '') {

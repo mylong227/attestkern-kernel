@@ -30,12 +30,13 @@ export class ResponsesInput {
         { type: 'function_call_output', call_id: message.toolCallId, output: message.content },
       ];
     }
-    if (message.role === 'assistant' && (message.toolCalls?.length ?? 0) > 0) {
+    const toolCalls = message.role === 'assistant' ? message.toolCalls : undefined;
+    if (toolCalls !== undefined && toolCalls.length > 0) {
       const items: unknown[] = [];
       if (message.content !== '') {
         items.push({ role: 'assistant', content: message.content });
       }
-      for (const call of message.toolCalls ?? []) {
+      for (const call of toolCalls) {
         items.push({
           type: 'function_call',
           call_id: call.id,

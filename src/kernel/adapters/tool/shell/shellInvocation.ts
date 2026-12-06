@@ -15,10 +15,11 @@ export class ShellInvocation {
   /**
    * 解析 shell 可执行文件位置：Windows 取 `ComSpec`，类 Unix 取 `SHELL`，均有约定兜底。
    *
+   * @param platform 平台名（默认 `process.platform`；显式传入让分支可在任意宿主上确定性判定）。
    * @returns shell 可执行文件（可由 PATH 解析）。
    */
-  public static path(): string {
-    if (process.platform === 'win32') {
+  public static path(platform: string = process.platform): string {
+    if (platform === 'win32') {
       const comspec = KernelEnv.current()['ComSpec'];
       return comspec !== undefined && comspec !== '' ? comspec : 'cmd.exe';
     }

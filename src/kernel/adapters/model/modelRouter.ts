@@ -252,11 +252,12 @@ export class ModelRouter implements ModelPort {
     }
     const index = this.options.entries.findIndex((entry) => entry.model === requested);
     if (index < 0) {
+      // requested 有值即说明 role 有值（requested 只可能来自 roles[role]），无需再兜底 role。
       throw new OmniError(ErrorCode.UNKNOWN, 
-        `ModelRouter by-role: role "${String(role ?? 'none')}" 映射到未知模型 "${String(requested)}"（fail-closed）`,
+        `ModelRouter by-role: role "${String(role)}" 映射到未知模型 "${String(requested)}"（fail-closed）`,
       );
     }
-    this.lastSelectionReason = `by-role role=${role ?? 'none'} chosen=${requested}`;
+    this.lastSelectionReason = `by-role role=${String(role)} chosen=${requested}`;
     return index;
   }
 

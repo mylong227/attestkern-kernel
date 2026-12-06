@@ -89,6 +89,8 @@ export class StackFrameParser {
       }
       const rawFile = hit[1];
       const rawLine = hit[2];
+      // 结构不可达：FRAME_PATTERNS 的每个正则都同时含两个捕获组，命中即两段皆有。
+      /* v8 ignore next 3 */
       if (rawFile === undefined || rawLine === undefined) {
         continue;
       }
