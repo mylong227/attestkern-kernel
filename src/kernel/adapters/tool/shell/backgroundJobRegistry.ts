@@ -139,6 +139,18 @@ export class BackgroundJobRegistry {
       while (start < readLength && ((buffer[start] ?? 0) & 0xc0) === 0x80) {
         start += 1;
       }
+      if (start >= readLength && size > readLength) {
+        // 窗口内全是续字节（窗口小于一个多字节字符）：向左多读最多 4 字节，保证至少返回一个完整字符，
+        // 而不是静默空串（模型会把「空输出」读成「作业没输出」）。
+        const extended = Math.min(size, readLength + 4);
+        const wider = Buffer.alloc(extended);
+        readSync(fd, wider, 0, extended, size - extended);
+        let from = extended - length;
+        while (from < extended && ((wider[from] ?? 0) & 0xc0) === 0x80) {
+          from += 1;
+        }
+        return wider.subarray(from).toString('utf8');
+      }
       return buffer.subarray(start).toString('utf8');
     } catch {
       return '';
