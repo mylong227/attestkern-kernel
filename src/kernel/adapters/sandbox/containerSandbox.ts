@@ -196,7 +196,9 @@ export class ContainerSandbox implements SandboxPort {
   private static mountArguments(files: ContainerSandboxOptions['readOnlyFiles']): string[] {
     const args: string[] = [];
     for (const [source, target] of files ?? []) {
-      if (/[,\r\n]/u.test(source) || !/^\/[a-z0-9_.-]+$/iu.test(target) || target === '/workspace') {
+      const segments = target.split('/').filter((segment) => segment !== '');
+      const traversal = segments.some((segment) => segment === '.' || segment === '..');
+      if (/[,\r\n]/u.test(source) || !/^\/[a-z0-9_./-]+$/iu.test(target) || target.endsWith('/') || traversal || target === '/workspace') {
         throw new OmniError(ErrorCode.UNKNOWN, '容器只读文件挂载路径不合法');
       }
       args.push('--mount', `type=bind,source=${resolve(source)},target=${target},readonly`);

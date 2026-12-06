@@ -72,7 +72,7 @@ export class DangerousCommands {
       return '';
     }
     const lowered = command.toLowerCase();
-    const collapsed = lowered.split(/\s+/).join(' ');
+    const collapsed = lowered.split(/\s+/).join(' ').trim();
     // 2026-11-12 审计 P2（M52）：补管道邻接折叠（`a| sh` 旧实现不折叠 ⇒ 短语 `|sh` 漏检）。
     // 语义边界：TS 侧比 Rust 共享真源**更严**（多拦不漏拦，安全侧偏差）；跨仓对账只锁
     // patterns/flagSets 表，normalize 的此差异已在 docs/BOUNDARY.md 登记。

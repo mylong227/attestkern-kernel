@@ -1,0 +1,150 @@
+/**
+ * `WindowsNativeSandbox` 覆盖率补测（wave4 / sandbox）。
+ *
+ * 真正的原生写隔离要 `omni-cli sandbox run`（Rust 侧 DACL 编排），本机**不执行**：
+ * `locateCli` 注入缝指向一个假路径，只验证「命令文本落临时文件 + 摘要校验参数」的接线。
+ * 平台判定用 `ProcessPlatform` 改写，非 Windows 分支断言 fail-closed 抛错。
+ */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, test } from 'vitest';
+
+import { ErrorCode } from '../../../../src/contracts/errors/omniError.ts';
+import type { SandboxAction } from '../../../../src/contracts/ports/runtime/sandbox.ts';
+import { WindowsNativeSandbox } from '../../../../src/kernel/adapters/sandbox/windowsNativeSandbox.ts';
+import { ProcessPlatform, TempWorkspace } from './sandboxTestKit.ts';
+
+const workspaces = new TempWorkspace();
+
+afterEach(() => {
+  workspaces.cleanup();
+});
+
+const actionOf = (kind: SandboxAction['kind'], target: string): SandboxAction => ({ kind, target });
+
+/** 取包装命令中的脚本路径（`--command-file "<path>"`）。 */
+const scriptPathOf = (wrapped: string): string => {
+  const matched = /--command-file "([^"]+)"/u.exec(wrapped);
+  assert.ok(matched !== null, `包装命令缺少 --command-file：${wrapped}`);
+  return matched[1] as string;
+};
+
+test('非 Windows：wrapCommand 直接抛 fail-closed（提示改 bwrap/seatbelt/unshare）', () => {
+  const restore = ProcessPlatform.override('linux');
+  try {
+    const sandbox = new WindowsNativeSandbox('/ws', { platform: 'linux', locateCli: () => 'x' });
+    assert.throws(
+      () => sandbox.wrapCommand('echo hi', '/ws'),
+      (error: unknown) =>
+        error instanceof Error &&
+        'code' in error &&
+        (error as { code: unknown }).code === ErrorCode.UNKNOWN &&
+        /仅支持 Windows/u.test(error.message),
+    );
+  } finally {
+    restore();
+  }
+});
+
+test('win32：命令落临时文件（0600/wx），返回带摘要的 sandbox run 调用', () => {
+  const workspace = workspaces.create('windows-native');
+  const restore = ProcessPlatform.override('win32');
+  try {
+    const binary = 'C:\\bin\\omni-cli.exe';
+    const sandbox = new WindowsNativeSandbox(workspace, {
+      platform: 'win32',
+      locateCli: () => binary,
+    });
+    assert.equal(sandbox.name, 'windows-native');
+    const command = 'echo "a b" && dir';
+    const cwd = join(workspace, 'sub');
+    const wrapped = sandbox.wrapCommand(command, cwd);
+    const scriptPath = scriptPathOf(wrapped);
+    assert.ok(scriptPath.startsWith(join(workspace, '.omniharness', 'sandbox')), scriptPath);
+    assert.equal(existsSync(scriptPath), true);
+    assert.equal(readFileSync(scriptPath, 'utf8'), command);
+    if (process.platform !== 'win32') {
+      assert.equal(statSync(scriptPath).mode & 0o777, 0o600);
+    }
+    const digest = createHash('sha256').update(`${cwd}\u0000${command}`).digest('hex').slice(0, 16);
+    assert.ok(scriptPath.includes(`cmd-${digest}-`), scriptPath);
+    const commandSha = createHash('sha256').update(command, 'utf8').digest('hex');
+    assert.ok(wrapped.startsWith(`"${binary.replace(/"/gu, '""')}" sandbox run`), wrapped);
+    assert.ok(wrapped.includes(`--workspace "${workspace.replace(/"/gu, '""')}"`), wrapped);
+    assert.ok(wrapped.includes(`--command-file "${scriptPath.replace(/"/gu, '""')}"`), wrapped);
+    assert.ok(wrapped.includes(`--command-sha256 "${commandSha}"`), wrapped);
+  } finally {
+    restore();
+  }
+});
+
+test('win32：两次包装生成不同脚本文件（随机后缀，不可预测）', () => {
+  const workspace = workspaces.create('windows-native-unique');
+  const restore = ProcessPlatform.override('win32');
+  try {
+    const sandbox = new WindowsNativeSandbox(workspace, {
+      platform: 'win32',
+      locateCli: () => 'omni-cli.exe',
+    });
+    const first = scriptPathOf(sandbox.wrapCommand('echo one', workspace));
+    const second = scriptPathOf(sandbox.wrapCommand('echo one', workspace));
+    assert.notEqual(first, second);
+    assert.equal(readdirSync(join(workspace, '.omniharness', 'sandbox')).length, 2);
+  } finally {
+    restore();
+  }
+});
+
+test('win32：带引号的二进制/工作区路径按 cmd 规则双写转义', () => {
+  const workspace = workspaces.create('windows-native-quote');
+  const restore = ProcessPlatform.override('win32');
+  try {
+    const sandbox = new WindowsNativeSandbox(workspace, {
+      platform: 'win32',
+      locateCli: () => 'C:\\a"b\\omni-cli.exe',
+    });
+    const wrapped = sandbox.wrapCommand('echo hi', workspace);
+    assert.ok(wrapped.startsWith('"C:\\a""b\\omni-cli.exe" sandbox run'), wrapped);
+  } finally {
+    restore();
+  }
+});
+
+test('裁决与 restricted 同源：命令黑名单、网络分类、路径白名单', async () => {
+  const workspace = workspaces.create('windows-native-check');
+  const sandbox = new WindowsNativeSandbox(workspace, {
+    platform: 'win32',
+    locateCli: () => 'omni-cli.exe',
+  });
+  const network = await sandbox.check(actionOf('command', 'curl https://example.com'));
+  assert.equal(network.allowed, false);
+  assert.equal(network.category, 'network');
+  const path = await sandbox.check(actionOf('file_write', join(workspace, '..', 'x.txt')));
+  assert.equal(path.allowed, false);
+  assert.equal(path.category, 'path');
+  assert.deepEqual(await sandbox.check(actionOf('file_write', join(workspace, 'x.txt'))), {
+    allowed: true,
+  });
+});
+
+test('rescope：沿用平台与定位器注入，绑定新根', async () => {
+  const parent = workspaces.create('windows-native-rescope');
+  const child = join(parent, 'child');
+  const restore = ProcessPlatform.override('win32');
+  try {
+    const sandbox = new WindowsNativeSandbox(parent, {
+      platform: 'win32',
+      locateCli: () => 'omni-cli.exe',
+    });
+    const scoped = sandbox.rescope(child);
+    assert.equal(scoped.name, 'windows-native');
+    assert.equal((await scoped.check(actionOf('file_write', join(parent, 'x.txt')))).allowed, false);
+    assert.equal((await scoped.check(actionOf('file_write', join(child, 'x.txt')))).allowed, true);
+    const wrapped = (scoped as WindowsNativeSandbox).wrapCommand('echo hi', child);
+    assert.ok(scriptPathOf(wrapped).startsWith(join(child, '.omniharness', 'sandbox')));
+  } finally {
+    restore();
+  }
+});

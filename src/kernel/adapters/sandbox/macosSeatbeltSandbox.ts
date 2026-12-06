@@ -101,7 +101,7 @@ export class MacOsSeatbeltSandbox implements SandboxPort {
     return value.replace(/\\/gu, '\\\\').replace(/"/gu, '\\"');
   }
 
-  /** 生成 seatbelt profile 文本：禁网络出站，读写限 workspace。
+  /** 生成 seatbelt profile 文本：禁网络出站；**全盘可读**，写仅限 workspace。
    * @param workspace profile 中唯一可写的子路径（会被 SBPL 转义）。
    * @returns .sb profile 文本（deny default 基线 + 最小放行）。
    */

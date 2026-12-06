@@ -77,6 +77,17 @@ export class NetworkEgressGuard {
    */
   public assertAllowed(url: string | URL): void {
     const text = this.stringify(url);
+    // 内嵌凭据（`https://user:pass@host/`）与 EgressPolicy 同口径拒绝：直接调 assertAllowed
+    // 的调用方不能比 wrapFetch 更松。
+    let parsed: URL | undefined;
+    try {
+      parsed = typeof url === 'string' ? new URL(url) : url;
+    } catch {
+      parsed = undefined;
+    }
+    if (parsed !== undefined && (parsed.username !== '' || parsed.password !== '')) {
+      throw new EgressBlockedError(`网络外联地址不得内嵌凭据: ${String(text)}`, text);
+    }
     const host = this.hostOf(url);
     if (host !== undefined) {
       // SSRF 优先：私有/链路本地地址（云元数据 169.254.169.254 等）无论白名单一律拒绝。
@@ -136,10 +147,17 @@ export class NetworkEgressGuard {
             current.redirect === 'manual') {
           return response;
         }
-        await response.body?.cancel();
+        // 非法 Location 按 fail-closed 透传响应（JSDoc 的承诺），不把 TypeError 抛给调用方。
+        try {
+          new URL(location, new URL(current.url));
+        } catch {
+          return response;
+        }
         if (current.redirect === 'error' || hop >= NetworkEgressGuard.MAX_REDIRECT_HOPS) {
+          await response.body?.cancel();
           throw new EgressBlockedError('出站请求禁止继续重定向', current.url);
         }
+        await response.body?.cancel();
         current = NetworkEgressGuard.redirect(current, location, response.status);
       }
     };
