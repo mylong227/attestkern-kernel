@@ -33,7 +33,7 @@ export class McpCimd {
     }
     const record = raw as Record<string, unknown>;
     if (record['client_id'] !== clientId) {
-      throw new OmniError(ErrorCode.UNKNOWN, `CIMD 文档 client_id 与 URL 不一致`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `CIMD 文档 client_id 与 URL 不一致`);
     }
     const redirects = record['redirect_uris'];
     if (

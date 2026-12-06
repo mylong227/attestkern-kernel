@@ -118,7 +118,7 @@ export class ChromeProcess {
       return this.launched;
     }
     if (this.child !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `浏览器已在启动中`);
+      throw new OmniError(ErrorCode.CONFLICT, `浏览器已在启动中`);
     }
     const args = [
       ...BASE_ARGS,

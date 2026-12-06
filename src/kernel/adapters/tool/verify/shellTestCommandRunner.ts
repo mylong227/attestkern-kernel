@@ -74,7 +74,7 @@ export class ShellTestCommandRunner implements TestCommandRunner {
       arguments: { command },
     }, sessionId);
     if (denied !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, denied.error ?? '验证命令未获批准');
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, denied.error ?? '验证命令未获批准');
     }
     const decision = await this.sandbox.check({ kind: 'command', target: command });
     if (!decision.allowed) {

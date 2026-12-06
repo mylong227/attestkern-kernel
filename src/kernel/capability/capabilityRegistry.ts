@@ -173,7 +173,7 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
     const schema = this.schemas.schemaOf(record.schemaKind);
     const verdict = schema.validate(record.asset);
     if (!verdict.ok) {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产校验不通过（${String(record.schemaKind)}）：${String(verdict.reason)}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `资产校验不通过（${String(record.schemaKind)}）：${String(verdict.reason)}`);
     }
     const name = CapabilityRegistry.nameOf(record.asset);
     if (this.records.has(name)) {

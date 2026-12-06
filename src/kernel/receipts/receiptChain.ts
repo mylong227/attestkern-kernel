@@ -260,13 +260,13 @@ export class ReceiptChain implements ReceiptChainPort {
     // 另一个进程恰好截断存档才会走到这里。fail-closed 拒绝导出残缺审计包。
     /* v8 ignore next 5 */
     if (all.length !== this.count) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, 
         `回执存档条数（${String(all.length)}）与链内存记账（${String(this.count)}）不一致：拒绝导出残缺审计包`,
       );
     }
     const last = all[all.length - 1];
     if (last === undefined || ReceiptChain.hashOf(last.payload) !== this.lastHash) {
-      throw new OmniError(ErrorCode.UNKNOWN, `回执存档链尾哈希与内存链尾不一致：拒绝导出被截断/改写的审计包`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `回执存档链尾哈希与内存链尾不一致：拒绝导出被截断/改写的审计包`);
     }
     return all;
   }

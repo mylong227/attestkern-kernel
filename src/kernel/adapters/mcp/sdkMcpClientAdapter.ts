@@ -124,7 +124,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
     // 私有构造器在握手成功后才产出实例（handshake 必已赋值）；该 throw 是防御性出口。
     /* v8 ignore next 3 */
     if (this.handshake === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `SDK MCP 客户端尚未握手`);
+      throw new OmniError(ErrorCode.NOT_READY, `SDK MCP 客户端尚未握手`);
     }
     return this.handshake;
   }

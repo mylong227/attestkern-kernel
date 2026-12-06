@@ -171,7 +171,7 @@ export class McpAuthFlow {
         throw new OmniError(ErrorCode.INVALID_ARGUMENT, `MCP auth 授权响应缺少 iss（RFC 9207 严格模式拒绝）`);
       }
     } else if (callback.iss !== expectedIssuer) {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP auth 授权响应的 iss 与记录的 issuer 不一致（拒绝兑换授权码）`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `MCP auth 授权响应的 iss 与记录的 issuer 不一致（拒绝兑换授权码）`);
     }
     const code = callback.code;
     if (code === undefined || code === '') {

@@ -60,7 +60,7 @@ export class SqliteKv implements KvPort {
         DatabaseSync: typeof DatabaseSync;
       };
       if (typeof mod?.DatabaseSync !== 'function') {
-        throw new OmniError(ErrorCode.UNKNOWN, `node:sqlite 未导出 DatabaseSync`);
+        throw new OmniError(ErrorCode.NOT_SUPPORTED, `node:sqlite 未导出 DatabaseSync`);
       }
       return mod.DatabaseSync;
     } catch {

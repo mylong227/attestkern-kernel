@@ -210,7 +210,7 @@ export class AssetPackCodec {
       throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包 version 非法："${String(record.version)}"（当前只支持 1）`);
     }
     if (typeof record.name !== 'string' || record.name.trim() === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产包缺 name`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包缺 name`);
     }
     if (
       typeof record.publisher !== 'object' ||
@@ -218,13 +218,13 @@ export class AssetPackCodec {
       typeof record.publisher.publicKeySsh !== 'string' ||
       typeof record.publisher.runtimeId !== 'string'
     ) {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产包缺 publisher（runtimeId + publicKeySsh）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包缺 publisher（runtimeId + publicKeySsh）`);
     }
     if (typeof record.issuedAt !== 'string') {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产包缺 issuedAt`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包缺 issuedAt`);
     }
     if (!Array.isArray(record.assets)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产包缺 assets 数组`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产包缺 assets 数组`);
     }
     return record as AssetPackManifest;
   }

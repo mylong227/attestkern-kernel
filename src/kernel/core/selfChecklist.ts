@@ -85,7 +85,7 @@ export class SelfChecklist {
         // 不过的判据在 evaluate 里必带 reason（false 与抛错两条路径都会写），兜底不可达。
         .map((r) => `${r.id}(${r.reason as string})`)
         .join('; ');
-      throw new OmniError(ErrorCode.UNKNOWN, `自验证清单未通过（假完成拦截）：${String(detail)}`);
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, `自验证清单未通过（假完成拦截）：${String(detail)}`);
     }
   }
 }

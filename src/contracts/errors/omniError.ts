@@ -61,7 +61,10 @@ export const ErrorCode = {
   STORAGE_CORRUPT: 'STORAGE_CORRUPT',
   /** 操作超时（可按超时语义重试/降级）。 */
   TIMEOUT: 'TIMEOUT',
-  /** 未分类的未知错误。 */
+  /**
+   * 未分类错误（**最后手段**）：新代码必须优先选用上面的语义码；
+   * 仅当失败既非输入/权限/状态问题、也无法归入内部错误分类时使用。
+   */
   UNKNOWN: 'UNKNOWN',
 } as const;
 import type { ErrorCodeValue } from "./omniError/errorCodeValue.ts";

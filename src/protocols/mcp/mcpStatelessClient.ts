@@ -150,7 +150,7 @@ export class McpStatelessClient implements McpClientPort {
     for (let round = 0; round < 3 && result.resultType === 'input_required'; round += 1) {
       const requests = McpMrtrAnswers.requestsOf(result.inputRequests);
       if (requests.length === 0 && result.requestState === undefined) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
           'MCP_INPUT_REQUIRED: ' + `resultType=input_required 但没有 inputRequests/requestState`,
         );
       }
@@ -172,7 +172,7 @@ export class McpStatelessClient implements McpClientPort {
       };
     }
     if (result.resultType === 'input_required') {
-      throw new OmniError(ErrorCode.UNKNOWN, 'MCP_INPUT_REQUIRED: ' + `MRTR 重试 3 轮后 server 仍要求输入`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'MCP_INPUT_REQUIRED: ' + `MRTR 重试 3 轮后 server 仍要求输入`);
     }
     if (result.resultType === 'task') {
       return {

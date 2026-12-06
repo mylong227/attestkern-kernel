@@ -318,7 +318,7 @@ export class BrowserSession implements BrowserActionPort {
     // 浏览器是 fetch 之外的第二条读通道，不能只靠协议字面量。
     const denied = await this.navigation.denyReasonOf(url);
     if (denied !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, denied);
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, denied);
     }
     let loaded = false;
     const off = client.on('Page.loadEventFired', () => {

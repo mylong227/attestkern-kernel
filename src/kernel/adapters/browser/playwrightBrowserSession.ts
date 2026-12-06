@@ -112,7 +112,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     // 元数据读取经截图回传，正是 2026-11-07 为 goto/CDP 修掉的同一 P0 形态）。
     const denied = await this.navigation.denyReasonOf(request.url);
     if (denied !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, denied);
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, denied);
     }
     const page = await this.ensurePage();
     await page.setViewportSize({ width: request.width, height: request.height });

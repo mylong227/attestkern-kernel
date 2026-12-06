@@ -223,7 +223,7 @@ export class BrowserAvailability {
         signal: controller.signal,
       });
       if (!response.ok) {
-        throw new OmniError(ErrorCode.UNKNOWN, `CDP 端点自检返回 HTTP ${String(response.status)}`);
+        throw new OmniError(ErrorCode.NETWORK_ERROR, `CDP 端点自检返回 HTTP ${String(response.status)}`);
       }
     } finally {
       clearTimeout(timer);

@@ -91,7 +91,7 @@ export class AuditDeliveries {
     for (const expected of manifest.parts) {
       const actual = byName.get(expected.name);
       if (actual === undefined) {
-        throw new OmniError(ErrorCode.UNKNOWN, 'AUDIT_DELIVERY_PART_MISSING: ' + `缺少分片 ${String(expected.name)}`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'AUDIT_DELIVERY_PART_MISSING: ' + `缺少分片 ${String(expected.name)}`);
       }
       if (actual.length !== expected.bytes) {
         throw new OmniError(ErrorCode.UNKNOWN, 

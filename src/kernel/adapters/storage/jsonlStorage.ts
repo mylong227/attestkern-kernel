@@ -181,7 +181,7 @@ export class JsonlStorage implements StoragePort {
         if (existing.length === count && existing.at(-1)?.id === tailId) return;
       }
     }
-    throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 追加前缀与已保存会话不符');
+    throw new OmniError(ErrorCode.INTERNAL_ERROR, 'JSONL 追加前缀与已保存会话不符');
   }
 
   private remember(sessionId: string, info: Stats, events: readonly SessionEvent[]): void {

@@ -82,7 +82,7 @@ export class SdkMcpConnector implements McpConnectorPort {
     deps: SdkMcpConnectorDeps,
   ): Promise<McpConnectionHandle> {
     if (server.command === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP 服务器 "${String(server.name)}" 缺 command（stdio 形态必填）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `MCP 服务器 "${String(server.name)}" 缺 command（stdio 形态必填）`);
     }
     // exactOptionalPropertyTypes：可选字段只在有值时写入，不显式塞 undefined。
     const parameters: StdioServerParameters = { command: server.command };

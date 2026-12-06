@@ -72,7 +72,7 @@ export class EncryptedStorage implements StoragePort {
   }
 
   private open(event: SessionEvent, sessionId: string): SessionEvent {
-    if (event.sessionId !== sessionId) throw new OmniError(ErrorCode.UNKNOWN, "加密事件会话归属不符");
+    if (event.sessionId !== sessionId) throw new OmniError(ErrorCode.INTERNAL_ERROR, "加密事件会话归属不符");
     if (!EncryptedStorage.envelope(event.payload)) {
       if (this.allowLegacyPlaintext) return event;
       throw new OmniError(ErrorCode.UNKNOWN, '加密存储遇到明文事件，需要显式启用旧数据迁移');
@@ -81,7 +81,7 @@ export class EncryptedStorage implements StoragePort {
     if (!SessionEventValidator.isEvent(decoded) || decoded.id !== event.id ||
         decoded.sessionId !== event.sessionId || decoded.type !== event.type ||
         decoded.timestamp !== event.timestamp || decoded.seq !== event.seq) {
-      throw new OmniError(ErrorCode.UNKNOWN, "加密事件元数据与认证内容不符");
+      throw new OmniError(ErrorCode.INTERNAL_ERROR, "加密事件元数据与认证内容不符");
     }
     return decoded;
   }
