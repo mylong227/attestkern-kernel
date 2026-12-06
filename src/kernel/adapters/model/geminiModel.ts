@@ -1,3 +1,4 @@
+import { ModelEndpointGuard } from './modelEndpointGuard.ts';
 import type {
 ModelMessage,
 ModelOutput,
@@ -205,7 +206,7 @@ export class GeminiModel implements ModelPort {
       .split('/')
       .map((segment) => encodeURIComponent(segment))
       .join('/');
-    return `${versioned}/${path}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`;
+    return ModelEndpointGuard.assert(`${versioned}/${path}:${stream ? 'streamGenerateContent?alt=sse' : 'generateContent'}`);
   }
 
   /**

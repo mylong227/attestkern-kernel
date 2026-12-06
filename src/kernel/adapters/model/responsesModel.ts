@@ -1,3 +1,4 @@
+import { ModelEndpointGuard } from './modelEndpointGuard.ts';
 import type {
 ModelOutput,
 ModelPort,
@@ -156,7 +157,7 @@ export class ResponsesModel implements ModelPort {
    * @returns Responses API 完整 URL（baseUrl 追加 /responses 路径）。
    */
   private endpoint(): string {
-    return `${this.config.baseUrl}/responses`;
+    return ModelEndpointGuard.assert(`${this.config.baseUrl}/responses`);
   }
 
   /** 构造请求体（stream 时不带 previous_response_id 亦可，此处统一带上以支持续接）。

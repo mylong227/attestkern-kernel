@@ -1,3 +1,4 @@
+import { ModelEndpointGuard } from './modelEndpointGuard.ts';
 import type {
 ModelMessage,
 ModelOutput,
@@ -214,7 +215,7 @@ export class OpenAiCompatibleModel implements ModelPort {
    * @returns chat/completions 完整 URL（baseUrl 追加标准路径）。
    */
   private endpoint(): string {
-    return `${this.config.baseUrl}/chat/completions`;
+    return ModelEndpointGuard.assert(`${this.config.baseUrl}/chat/completions`);
   }
 
   /** 构造请求体。

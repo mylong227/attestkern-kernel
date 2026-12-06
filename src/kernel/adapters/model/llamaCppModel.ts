@@ -1,3 +1,4 @@
+import { ModelEndpointGuard } from './modelEndpointGuard.ts';
 import { ModelCallError } from '../../../contracts/errors/modelCallError.ts';
 import type {
 ImageContent,
@@ -59,7 +60,7 @@ export class LlamaCppModel implements ModelPort {
     const guard = this.guard.open(request);
     try {
       const response = await fetch(
-        `${this.config.baseUrl}/api/chat`,
+        ModelEndpointGuard.assert(`${this.config.baseUrl}/api/chat`),
         this.buildRequest(request, false, guard),
       );
       guard?.touch();
@@ -110,7 +111,7 @@ export class LlamaCppModel implements ModelPort {
     seen?: { usage?: ModelUsage | undefined },
   ): Promise<ModelOutput> {
     const response = await fetch(
-      `${this.config.baseUrl}/api/chat`,
+      ModelEndpointGuard.assert(`${this.config.baseUrl}/api/chat`),
       this.buildRequest(request, true, guard),
     );
     guard?.touch();

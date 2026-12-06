@@ -1,3 +1,4 @@
+import { ModelEndpointGuard } from './modelEndpointGuard.ts';
 import type {
 ModelMessage,
 ModelOutput,
@@ -235,7 +236,7 @@ export class AnthropicModel implements ModelPort {
    * @returns Messages API 完整 URL（baseUrl 追加 /v1/messages）。
    */
   private endpoint(): string {
-    return `${this.config.baseUrl}/v1/messages`;
+    return ModelEndpointGuard.assert(`${this.config.baseUrl}/v1/messages`);
   }
 
   /**
