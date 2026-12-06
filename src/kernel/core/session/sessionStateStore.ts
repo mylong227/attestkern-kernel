@@ -15,6 +15,13 @@ export class SessionStateStore {
   private readonly sessions = new Map<string, Session>();
 
   /**
+   * @param maxSessions 会话状态上限（默认 64；装配方可按部署调整，最小 1）。
+   */
+  public constructor(private readonly maxSessions: number = SessionStateStore.MAX_SESSIONS) {
+    this.maxSessions = Number.isFinite(maxSessions) ? Math.max(1, Math.floor(maxSessions)) : SessionStateStore.MAX_SESSIONS;
+  }
+
+  /**
    * 取（或创建）会话聚合；命中即续命。
    *
    * @param sessionId 会话 id。
@@ -82,7 +89,7 @@ export class SessionStateStore {
    * @returns 无返回值。
    */
   private evictIfNeeded(): void {
-    while (this.sessions.size > SessionStateStore.MAX_SESSIONS) {
+    while (this.sessions.size > this.maxSessions) {
       let victim: string | undefined;
       for (const [sessionId, session] of this.sessions) {
         if (!session.snapshot().running) {
