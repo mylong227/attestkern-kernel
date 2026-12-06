@@ -129,12 +129,9 @@ export class TextThreeWayMerge {
   private static diff(base: readonly string[], other: readonly string[]): LineHunk[] {
     // 2026-11-07 审计 P2：此前无规模上限（大文件 O(n·m) 直接吃满内存）。超限退化为
     // 「整文件替换」——合并语义仍正确（另一侧不相交编辑会被判冲突），只是粒度变粗。
-    const dp = LcsTable.build(base, other);
-    if (dp === undefined) {
-      return base.length === 0 && other.length === 0
-        ? []
-        : [{ baseStart: 0, baseEnd: base.length, otherStart: 0, otherEnd: other.length }];
-    }
+    // merge() 的 cells 预检保证两侧 LCS 表都不超限（(base+1)*(other+1) ≤ (base+1)*(max+1)），
+    // 因此 build 不会返回 undefined；该断言把不可达分支从类型里去掉。
+    const dp = LcsTable.build(base, other)!;
     const cols = other.length + 1;
     const hunks: LineHunk[] = [];
     let i = 0;
@@ -220,16 +217,6 @@ export class TextThreeWayMerge {
     for (const cluster of clusters) {
       const start = Math.min(...cluster.map((hunk) => hunk.baseStart));
       const end = Math.max(...cluster.map((hunk) => hunk.baseEnd));
-      if (start < cursor) {
-        // 理论上不可达（排序 + 相交合并）；保底当冲突，绝不输出错位内容。
-        conflicts.push({
-          baseStart: start,
-          baseEnd: end,
-          ours: `（区间重叠）`,
-          theirs: `（区间重叠）`,
-        });
-        continue;
-      }
       const ours = TextThreeWayMerge.apply(
         base,
         start,

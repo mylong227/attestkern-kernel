@@ -37,7 +37,7 @@ export class BudgetedKnapsack {
           : { indices: [], value: 0, weight: 0 };
     }
     if (eligible.length * (budget + 1) > BudgetedKnapsack.MAX_CELLS) {
-      return BudgetedKnapsack.greedy(eligible, budget, atLeastOne);
+      return BudgetedKnapsack.greedy(eligible, budget);
     }
     return BudgetedKnapsack.dynamic(eligible, budget, atLeastOne);
   }
@@ -107,15 +107,16 @@ export class BudgetedKnapsack {
 
   /**
    * 规模回退：按价值密度贪心，再尝试补齐。
+   *
+   * 可装项按 `weight <= capacity` 预筛过，排序后首项必然装得下，故不存在
+   * 「贪心一项都没选」的 atLeastOne 兜底分支——该分支已删除（结构不可达）。
    * @param eligible 可装项。
    * @param capacity 预算。
-   * @param atLeastOne 是否至少一项。
    * @returns 选择结果。
    */
   private static greedy(
     eligible: readonly { readonly item: KnapsackItem; readonly index: number }[],
     capacity: number,
-    atLeastOne: boolean,
   ): KnapsackSelection {
     const sorted = [...eligible].sort(
       (a, b) =>
@@ -132,13 +133,6 @@ export class BudgetedKnapsack {
         weight += item.weight;
         value += item.value;
       }
-    }
-    if (indices.length === 0 && atLeastOne && sorted[0] !== undefined) {
-      return {
-        indices: [sorted[0].index],
-        value: sorted[0].item.value,
-        weight: sorted[0].item.weight,
-      };
     }
     return { indices: indices.sort((a, b) => a - b), value, weight };
   }
