@@ -1,0 +1,58 @@
+/**
+ * 最终收口（bootstrap 域）：`ReceiptAssembler` 的签名句柄全函数面与锚定分支。
+ *
+ * 覆盖目标：`anchor` 注入分支（`chain` 收到锚定器）、句柄上每个闭包
+ * （`flush` / `pack` / `signSummary` / `trustStore` / `exportBundle`）都真实执行一次，
+ * 并验证已签名导出的三件套含 `summary.json`。
+ *
+ * 临时目录前缀 `omni-final-a-`，用例结束即清理。
+ */
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'vitest';
+
+import { ReceiptAssembler } from '../../../../src/kernel/bootstrap/omniKernelReceipts/receiptAssembler.ts';
+import type { AnchorPort } from '../../../../src/contracts/ports/receipts/anchorPort.ts';
+import type { OmniKernelReceiptBundle } from '../../../../src/kernel/bootstrap/omniKernelTypes.ts';
+
+test('ReceiptAssembler：anchor 注入 + 已签名句柄全函数面（含 summary.json 导出）', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'omni-final-a-receipts-'));
+  try {
+    const anchor: AnchorPort = {
+      anchor: async (_payloadHash: string) => [],
+    };
+    const built = await ReceiptAssembler.build({ issuerId: 'final-a', anchor }, root);
+    assert.equal(built.handle.anchored, true);
+    assert.equal(built.handle.signed, true);
+    assert.equal(built.handle.persisted, false);
+    assert.equal(built.handle.certificates, false);
+    assert.equal(built.handle.issuerId, 'final-a');
+
+    await built.handle.flush();
+    const pack = built.handle.pack();
+    assert.equal(pack.issuerId, 'final-a');
+    assert.equal(pack.receipts.length, 0);
+
+    const trust = built.handle.trustStore();
+    assert.equal(Object.keys(trust).length, 1, '自签场景信任根必须带 kid → SPKI');
+
+    const summary = await built.handle.signSummary();
+    assert.equal(summary.summary.receiptCount, 0);
+    assert.ok(summary.signature.value.length > 0);
+
+    const bundle: OmniKernelReceiptBundle = await built.handle.exportBundle(
+      join(root, 'audit-out'),
+    );
+    assert.ok(bundle.summaryPath !== undefined, '已签名导出必须带 summary.json');
+    const packFile = JSON.parse(readFileSync(bundle.packPath, 'utf8')) as { issuerId: string };
+    assert.equal(packFile.issuerId, 'final-a');
+    const summaryFile = JSON.parse(readFileSync(bundle.summaryPath ?? '', 'utf8')) as {
+      summary: { receiptCount: number };
+    };
+    assert.equal(summaryFile.summary.receiptCount, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
