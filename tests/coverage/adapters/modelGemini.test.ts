@@ -274,6 +274,7 @@ test('GeminiModel：非流式 2xx 解析（文本 / 思考 / 工具调用 / 用�
   const output = await modelOf().generate(requestOf([{ role: 'user', content: 'hi' }]));
   assert.equal(output.text, 'hello');
   assert.equal(output.reasoning, 'reasoning');
+  assert.deepEqual(output.thinking, { text: 'reasoning' });
   assert.equal(output.toolCalls?.length, 1);
   assert.equal(output.toolCalls?.[0]?.name, 'do_thing');
   assert.equal(output.toolCalls?.[0]?.id.startsWith('gemini-tool-'), true);
@@ -416,6 +417,7 @@ test('GeminiModel：流式 SSE（文本 / 思考 / 工具参数合并 / 用量 /
   assert.deepEqual(texts, ['he', 'llo']);
   assert.equal(output.text, 'hello');
   assert.equal(output.reasoning, 'think');
+  assert.deepEqual(output.thinking, { text: 'think' });
   assert.equal(output.toolCalls?.length, 1);
   assert.deepEqual(output.toolCalls?.[0]?.arguments, { a: 1, b: 2 });
   assert.equal(toolInputs.length, 2);

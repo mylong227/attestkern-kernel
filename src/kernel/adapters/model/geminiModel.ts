@@ -176,7 +176,7 @@ export class GeminiModel implements ModelPort {
       const reasoning = state.reasoningChunks.join('');
       return {
         ...(text !== '' ? { text } : {}),
-        ...(reasoning !== '' ? { reasoning } : {}),
+        ...(reasoning !== '' ? { reasoning, thinking: { text: reasoning } } : {}),
         ...(state.calls.length > 0 ? { toolCalls: state.calls } : {}),
         ...(state.usage !== undefined ? { usage: state.usage } : {}),
         ...(state.finishReason !== undefined ? { finishReason: state.finishReason } : {}),
@@ -529,6 +529,7 @@ export class GeminiModel implements ModelPort {
     const output: {
       text?: string;
       reasoning?: string;
+      thinking?: { text?: string };
       toolCalls?: readonly ModelToolCallRef[];
       usage?: ModelUsage;
       finishReason?: string;
@@ -540,6 +541,7 @@ export class GeminiModel implements ModelPort {
     }
     if (reasoning !== '') {
       output.reasoning = reasoning;
+      output.thinking = { text: reasoning };
     }
     if (calls.length > 0) {
       output.toolCalls = calls;
