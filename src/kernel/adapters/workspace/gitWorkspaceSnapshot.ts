@@ -1,6 +1,8 @@
 import { execFile } from 'node:child_process';
 import { mkdir,readFile,rm,stat,writeFile } from 'node:fs/promises';
-import { dirname,resolve } from 'node:path';
+import { tmpdir } from 'node:os';
+import { dirname,join,resolve } from 'node:path';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 import type {
 FileSnapshot,
 FileSnapshotEntry,
@@ -15,6 +17,17 @@ import type { CaptureContext } from "./gitWorkspaceSnapshot/captureContext.ts";
 
 /** Git 工作区快照适配器：实现 WorkspaceSnapshotPort，适合 git 仓库内的工作树（按 HEAD 差异捕获/还原）。 */
 export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
+  /** 禁 fsmonitor/钩子 + 不读系统配置：工作区里的 .git 配置不得变成宿主命令执行面。 */
+  private static readonly HARDENING: readonly string[] = [
+    '-c', 'core.fsmonitor=false',
+    '-c', `core.hooksPath=${join(tmpdir(), 'omniharness-no-hooks')}`,
+  ];
+
+  /** git 子进程环境：只带系统变量，不继承宿主密钥。 */
+  private static gitEnv(): NodeJS.ProcessEnv {
+    return { ...KernelEnv.childProcess(), GIT_CONFIG_NOSYSTEM: '1', GIT_OPTIONAL_LOCKS: '0' };
+  }
+
   /** 适配器名，与端口契约一致：固定为 'git'。 */
   public readonly name = 'git';
 
@@ -238,7 +251,11 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
    */
   private static git(args: readonly string[], cwd: string): Promise<string> {
     return new Promise((resolvePromise, reject) => {
-      execFile('git', [...args], { cwd, maxBuffer: 64 * 1024 * 1024 }, (err, stdout) => {
+      execFile('git', [...GitWorkspaceSnapshot.HARDENING, ...args], {
+        cwd,
+        maxBuffer: 64 * 1024 * 1024,
+        env: GitWorkspaceSnapshot.gitEnv(),
+      }, (err, stdout) => {
         if (err !== null) {
           reject(err);
           return;
@@ -258,8 +275,8 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
     return new Promise((resolvePromise, reject) => {
       execFile(
         'git',
-        [...args],
-        { cwd, maxBuffer: 64 * 1024 * 1024, encoding: 'buffer' },
+        [...GitWorkspaceSnapshot.HARDENING, ...args],
+        { cwd, maxBuffer: 64 * 1024 * 1024, encoding: 'buffer', env: GitWorkspaceSnapshot.gitEnv() },
         (err, stdout) => {
           if (err !== null) {
             reject(err);
