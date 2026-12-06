@@ -23,8 +23,8 @@
  * @maturity L1 — 结构同构（多读者/单写者 + 跨进程 fencing）；活性与互斥由判据覆盖，未形式化验证
  * @maturityEvidence tests/unit/workspaceFileCoordinator.test.ts
  */
-import { mkdir,readFile,stat } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { mkdir,readFile,realpath,stat } from 'node:fs/promises';
+import { dirname,resolve,sep } from 'node:path';
 import { AsyncFileLock } from '../../../util/concurrency/asyncFileLock.ts';
 import {
 KeyedReadWriteLock,
@@ -280,6 +280,7 @@ export class WorkspaceFileCoordinator {
     });
     if (Date.now() - started > 5) this.waits += 1;
     try {
+      await this.assertRealParentInside(absolute);
       const lock = await this.acquireProcessLock(absolute, options.signal);
       try {
         this.writes += 1;
@@ -313,6 +314,7 @@ export class WorkspaceFileCoordinator {
     try {
       await this.ensureLockRoot();
       for (const path of paths) {
+        await this.assertRealParentInside(path);
         process.push(await this.acquireProcessLock(path, options.signal));
       }
       const leases = new Map<string, FileWriteLease>();
@@ -335,9 +337,32 @@ export class WorkspaceFileCoordinator {
   }
 
   /**
-   * 观测快照（诊断用）。
-   * @returns 锁/读/写计数。
+   * TOCTOU 收口：写入前把**父目录**解析成真实路径，确认仍在工作区真实根之内。
+   *
+   * 只做路径解析不做 IO 内容校验：攻击面是「先通过字符串包含检查、写入前把中间目录换成
+   * junction/symlink」；解析父目录真实路径能挡住这一类。父目录尚不存在（新建嵌套路径）时
+   * 交给后续 mkdir/写入报错，不在这里误拒。
+   *
+   * @param absolute 目标绝对路径。
+   * @throws 父目录解析到工作区外时抛 LockError('unavailable')。
    */
+  private async assertRealParentInside(absolute: string): Promise<void> {
+    try {
+      const realRoot = await realpath(this.root);
+      const realParent = await realpath(dirname(absolute));
+      const prefix = realRoot.endsWith(sep) ? realRoot : `${realRoot}${sep}`;
+      if (realParent !== realRoot && !realParent.startsWith(prefix)) {
+        throw new LockError(
+          'unavailable',
+          `写入目标父目录解析到工作区外（可能被替换为链接/联结）：${realParent}`,
+        );
+      }
+    } catch (error) {
+      if (error instanceof LockError) throw error;
+      // 父目录不存在（新建嵌套路径）：交给后续创建/写入报错。
+    }
+  }
+
   /**
    * 当前工作区写代次（M56）：只读观测；CachedToolPort 的失效锚点。
    * @returns 单调递增计数（无写发生时恒定）。
