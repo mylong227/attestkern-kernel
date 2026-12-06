@@ -588,6 +588,8 @@ export class OmniKernel {
         rbac: this.config.rbac?.enabled === true,
         selfVerify: this.config.selfVerify?.enabled === true,
         receiptsSigned: this.receipts?.signed === true,
+        workbenchEnabled: this.workbench !== undefined,
+        workbenchToken: (this.workbench?.token ?? '') !== '',
       },
     };
   }

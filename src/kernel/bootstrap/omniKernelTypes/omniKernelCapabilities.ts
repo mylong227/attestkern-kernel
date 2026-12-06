@@ -55,5 +55,9 @@ export interface OmniKernelCapabilities {
     readonly rbac: boolean;
     readonly selfVerify: boolean;
     readonly receiptsSigned: boolean;
+    /** 工作台是否监听（缺省 false；宿主显式 `workbench: true/object` 才开）。 */
+    readonly workbenchEnabled: boolean;
+    /** 工作台是否配置了 Bearer 令牌（false = 仅靠回环 Origin/Host 防线）。 */
+    readonly workbenchToken: boolean;
   };
 }

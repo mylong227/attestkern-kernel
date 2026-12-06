@@ -208,6 +208,13 @@ export class OmniKernelAssembler {
     if (input.hub === undefined) return undefined;
     const hub = input.hub;
     const options = input.options;
+    if ((options.token ?? '') === '') {
+      // 缺省无令牌：仅靠回环 Origin/Host 两道防线。姿态必须可观测，不能让人以为已鉴权。
+      log.warn('workbench.no_token', {
+        host: options.host ?? '127.0.0.1',
+        note: '工作台未配置 Bearer 令牌：任何本机网页（任意回环端口）都可能读到会话事件，请在生产/多用户环境显式配 token',
+      });
+    }
     const server = WorkbenchServer.create({
       storage: input.storage,
       hub,
