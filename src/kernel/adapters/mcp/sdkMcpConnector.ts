@@ -140,6 +140,10 @@ export class SdkMcpConnector implements McpConnectorPort {
       );
     }
     const target = new URL(url as string);
+    // CR P2：URL 内嵌凭据会进 SDK 传输日志/错误消息；密钥应走 headers。
+    if (target.username !== '' || target.password !== '') {
+      throw new OmniError(ErrorCode.UNKNOWN, `MCP 服务器 "${String(server.name)}" 的 url 不得内嵌凭据（请走 headers 配置）`);
+    }
     const createHttp = deps.createStreamableHttpTransport;
     const createSse = deps.createSseTransport;
     try {

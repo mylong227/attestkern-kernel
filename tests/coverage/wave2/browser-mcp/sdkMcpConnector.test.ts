@@ -315,3 +315,25 @@ test('远端：缺省工厂在 HTTP 失败后构造官方 SSE 传输', async () 
   assert.equal(handle.info.protocolVersion, '2026-07-28');
   handle.close();
 });
+
+test('远端：url 内嵌凭据拒绝且不创建任何传输', async () => {
+  let created = 0;
+  const connector = new SdkMcpConnector(
+    {},
+    {
+      createStreamableHttpTransport: () => {
+        created += 1;
+        return transportOf() as unknown as Transport;
+      },
+      createSseTransport: () => {
+        created += 1;
+        return transportOf() as unknown as Transport;
+      },
+    },
+  );
+  await assert.rejects(
+    connector.connect({ name: 'cred', url: 'https://user:pass@example.test/mcp' }),
+    /不得内嵌凭据/u,
+  );
+  assert.equal(created, 0);
+});
