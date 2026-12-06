@@ -1,0 +1,242 @@
+/**
+ * 覆盖补测：`composition/runtime.ts`（组合根：容器/门禁/进化/审查/释放器装配）。
+ *
+ * 用真实的 `ConfigFactory.build` 产出 ResolvedConfig（临时 `omni-cov-h-` 工作区 +
+ * `KernelEnv.withSnapshot` 注入 `OMNI_HOME`），再按用例覆盖各条件装配分支。
+ * 不启动网络/子进程；进化路径只构造控制器，不跑训练循环。
+ */
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'vitest';
+
+import {
+  AutoApproval,
+  ConfigFactory,
+  MemoryStorage,
+  PassthroughSandbox,
+  Runtime,
+  SilentEventPort,
+  type ModelPort,
+  type ResolvedConfig,
+  type ToolPort,
+} from '../../../../src/index.ts';
+import { ENV, KernelEnv } from '../../../../src/kernel/config/kernelEnv.ts';
+import type { EvolutionController, SkillRestorePlan } from '../../../../src/contracts/ports/runtime/evolution.ts';
+import type { SkillRegistryPort } from '../../../../src/contracts/ports/skill/skillRegistryPort.ts';
+import type { Skill } from '../../../../src/contracts/ports/skill/skill.ts';
+import type { SupervisorPort } from '../../../../src/contracts/ports/runtime/supervisor.ts';
+
+const stubModel: ModelPort = {
+  name: 'stub',
+  generate: async () => ({ text: 'ok' }),
+};
+
+const emptyTools: ToolPort = {
+  name: 'empty',
+  list: () => [],
+  execute: async (call) => ({ callId: call.id, ok: true, output: '' }),
+};
+
+const withTempWorkspace = <T>(run: (workspaceRoot: string) => T): T => {
+  const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-cov-h-'));
+  try {
+    const omniHome = join(workspaceRoot, 'omni-home');
+    return KernelEnv.withSnapshot({ [ENV.home]: omniHome }, () => run(workspaceRoot));
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+};
+
+const configOf = (workspaceRoot: string, overrides: Partial<ResolvedConfig> = {}): ResolvedConfig => {
+  const built = ConfigFactory.build({
+    workspaceRoot,
+    maxSteps: 1,
+    model: stubModel,
+    storage: new MemoryStorage(),
+    events: new SilentEventPort(),
+    approvals: new AutoApproval(),
+    sandbox: new PassthroughSandbox(),
+    tools: emptyTools,
+  });
+  return { ...built, ...overrides } as ResolvedConfig;
+};
+
+const skillOf = (name: string): Skill => ({
+  name,
+  description: `${name} desc`,
+  instructions: `${name} instructions`,
+});
+
+test('createRuntime：默认装配（无 supervisor / 无 rbac / 无进化）+ 释放器幂等', async () => {
+  await withTempWorkspace(async (workspaceRoot) => {
+    const config = configOf(workspaceRoot);
+    const runtime = Runtime.createRuntime(config);
+    try {
+      assert.equal(runtime.config, config);
+      assert.equal(runtime.model, config.model);
+      assert.equal(runtime.sandbox, config.sandbox);
+      assert.equal(runtime.approvals, config.approvals);
+      assert.ok(runtime.gate !== undefined);
+      assert.ok(runtime.verificationRunner !== undefined);
+      assert.ok(runtime.toolResourceGate !== undefined);
+      assert.ok(runtime.supervisor !== undefined, '缺省必须构造生产级 SupervisorKernel');
+      assert.ok(runtime.reviewer !== undefined, '缺省注入独立审查器');
+      assert.equal(runtime.workflowMemory, undefined, 'selfVerify 关闭时不装配 workflow memory');
+      assert.equal(runtime.evolution, undefined);
+      assert.equal(runtime.attachmentSpiller, undefined);
+      assert.ok(runtime.dispose !== undefined);
+      await runtime.dispose();
+      await runtime.dispose();
+    } finally {
+      await runtime.dispose?.();
+    }
+  });
+});
+
+test('createRuntime：显式 supervisor / selfVerify / attachmentSpiller / native 覆盖', async () => {
+  await withTempWorkspace(async (workspaceRoot) => {
+    const supervisor = { name: 'fake-supervisor' } as unknown as SupervisorPort;
+    const attachmentSpiller = { spill: async () => 'spilled' } as unknown as ResolvedConfig['attachmentSpiller'];
+    const config = configOf(workspaceRoot, {
+      supervisor,
+      selfVerify: { enabled: true, command: 'node -e 0' },
+      attachmentSpiller,
+      native: true,
+      planMode: true,
+    } as Partial<ResolvedConfig>);
+    const runtime = Runtime.createRuntime(config as ResolvedConfig & { supervisor?: SupervisorPort });
+    try {
+      assert.equal(runtime.supervisor, supervisor);
+      assert.ok(runtime.workflowMemory !== undefined, 'selfVerify 开启时装配 workflow memory');
+      assert.equal(runtime.attachmentSpiller, attachmentSpiller);
+      assert.equal(runtime.config.planMode, true);
+    } finally {
+      await runtime.dispose?.();
+    }
+  });
+});
+
+test('createRuntime：OMNI_REVIEW=off / 0 时关闭独立审查器', () => {
+  withTempWorkspace((workspaceRoot) => {
+    const config = configOf(workspaceRoot);
+    for (const value of ['off', '0']) {
+      const runtime = KernelEnv.withSnapshot({ [ENV.review]: value }, () =>
+        Runtime.createRuntime(config),
+      );
+      assert.equal(runtime.reviewer, undefined, `OMNI_REVIEW=${value} 应关闭审查器`);
+    }
+  });
+});
+
+test('createRuntime：RBAC 启用（含/不含自定义 roles）时构造角色门禁', () => {
+  withTempWorkspace((workspaceRoot) => {
+    const withBuiltinRoles = Runtime.createRuntime(
+      configOf(workspaceRoot, { rbac: { enabled: true, role: 'admin' } }),
+    );
+    assert.ok(withBuiltinRoles.gate !== undefined);
+
+    const withCustomRoles = Runtime.createRuntime(
+      configOf(workspaceRoot, {
+        rbac: {
+          enabled: true,
+          role: 'auditor',
+          roles: { auditor: { allow: ['*'], mutating: false } },
+        },
+      }),
+    );
+    assert.ok(withCustomRoles.gate !== undefined);
+    // 触发角色门禁裁决：toolCatalog 提供器闭包在每次裁决时重新求值（晚注册工具可见）。
+    const gate = withCustomRoles.gate as unknown as {
+      roleDenialReason: (call: never) => string | undefined;
+    };
+    assert.equal(
+      gate.roleDenialReason({ id: 'call-h', name: 'read_file', arguments: {} } as never),
+      undefined,
+    );
+  });
+});
+
+test('createRuntime：evolution 注入优先于未启用的 RLVR；启用后走控制器/Kernel 两条路', () => {
+  withTempWorkspace((workspaceRoot) => {
+    const injected = { name: 'injected-evolution' } as unknown as EvolutionController;
+    const fallback = Runtime.createRuntime(configOf(workspaceRoot, { evolution: injected }));
+    assert.equal(fallback.evolution, injected, '未启用 RLVR 时必须回退注入的控制器');
+
+    const rlvr = Runtime.createRuntime(
+      configOf(workspaceRoot, { evolutionRlvr: { enabled: true }, evolution: injected }),
+    );
+    assert.ok(rlvr.evolution !== undefined);
+    assert.notEqual(rlvr.evolution, injected, '启用 RLVR 后必须替换注入值');
+
+    const kernel = Runtime.createRuntime(
+      configOf(workspaceRoot, {
+        evolutionRlvr: { enabled: true, kernel: true, ledgerDir: 'ledger-h', autoRun: true },
+        evolution: injected,
+      }),
+    );
+    assert.ok(kernel.evolution !== undefined);
+    assert.notEqual(kernel.evolution, injected);
+
+    // 启用但技能注册表不在位 ⇒ 仍回退注入值（fail-closed）。
+    const withoutRegistry = Runtime.createRuntime(
+      configOf(workspaceRoot, {
+        evolutionRlvr: { enabled: true, kernel: true },
+        evolution: injected,
+        skillRegistry: undefined,
+      } as unknown as Partial<ResolvedConfig>),
+    );
+    assert.equal(withoutRegistry.evolution, injected);
+  });
+});
+
+test('createRuntime：lsp 注入时 dispose 只关闭一次（幂等）', async () => {
+  await withTempWorkspace(async (workspaceRoot) => {
+    let shutdowns = 0;
+    const config = configOf(workspaceRoot, {
+      lsp: {
+        name: 'fake-lsp',
+        shutdown: async () => {
+          shutdowns += 1;
+        },
+      } as unknown as ResolvedConfig['lsp'],
+    });
+    const runtime = Runtime.createRuntime(config);
+    await runtime.dispose?.();
+    await runtime.dispose?.();
+    assert.equal(shutdowns, 1);
+  });
+});
+
+test('applySkillRestore：快照内技能逐个 replace，快照外的新增者 remove', () => {
+  const replaced: string[] = [];
+  const removed: string[] = [];
+  const current = [skillOf('alpha'), skillOf('stale')];
+  const registry: SkillRegistryPort = {
+    register: () => undefined,
+    replace: (skill) => {
+      replaced.push(skill.name);
+    },
+    remove: (name) => {
+      removed.push(name);
+      return true;
+    },
+    list: () => current,
+    match: () => [],
+    selectForPrompt: () => [],
+    rankForPrompt: () => [],
+    get: () => undefined,
+    render: () => '',
+    composeByTwist: (a, b) => ({ ...a, ...b, moire: { parentA: a.name, parentB: b.name } } as never),
+  };
+  const plan = { skills: [skillOf('alpha'), skillOf('beta')] } as unknown as SkillRestorePlan;
+  const restore = (
+    Runtime as unknown as {
+      applySkillRestore: (target: SkillRegistryPort, restorePlan: SkillRestorePlan) => void;
+    }
+  ).applySkillRestore;
+  restore(registry, plan);
+  assert.deepEqual(replaced, ['alpha', 'beta']);
+  assert.deepEqual(removed, ['stale']);
+});

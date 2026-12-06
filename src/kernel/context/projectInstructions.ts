@@ -73,13 +73,14 @@ export class ProjectInstructions {
   }
 
   /**
-   * 取 `home` 目录：优先显式参数，其次系统用户目录（`os.homedir()`）。
+   * 取 `home` 目录：显式参数优先（空串 = 明确不扫描用户级），未给才回落系统用户目录。
    * @param {string | undefined} explicit - explicit
    * @returns {string | undefined} - result
    */
   public static homeOf(explicit: string | undefined): string | undefined {
-    if (explicit !== undefined && explicit !== '') {
-      return explicit;
+    if (explicit !== undefined) {
+      // 空串是「显式关闭用户级扫描」的信号：回落 homedir() 会让 hermetic 注入失效。
+      return explicit === '' ? undefined : explicit;
     }
     const home = homedir();
     return home !== '' ? home : undefined;
