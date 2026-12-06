@@ -30,6 +30,7 @@
 import { execFileSync,spawn } from 'node:child_process';
 import { existsSync,readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
 import { ProcessTreeKiller } from '../tool/shell/processTreeKiller.ts';
 import { BrowserProcessQuery } from './browserProcessQuery.ts';
@@ -125,7 +126,11 @@ export class ChromeProcess {
       ...(this.options.extraArgs ?? []),
       'about:blank',
     ];
-    const child = spawn(this.options.executable, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    // CR P2：Chromium 不再继承完整宿主环境（白名单含 Linux 图形会话所需的 DISPLAY/XDG_*）。
+    const child = spawn(this.options.executable, args, {
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: KernelEnv.childProcess(),
+    });
     this.child = child;
     let result: ChromeLaunchResult;
     try {

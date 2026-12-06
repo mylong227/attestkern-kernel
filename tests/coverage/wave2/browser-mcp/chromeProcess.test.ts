@@ -160,7 +160,10 @@ test('launch：DevToolsActivePort 就绪时返回端点并 detach 子进程', as
   assert.equal(call?.executable, 'C:/chrome.exe');
   assert.ok(call?.args.includes(`--user-data-dir=${dir}`));
   assert.equal(call?.args.at(-1), 'about:blank');
-  assert.deepEqual(call?.options, { stdio: ['ignore', 'pipe', 'pipe'] });
+  const options = call?.options as { readonly stdio: readonly string[]; readonly env: unknown };
+  assert.deepEqual(options.stdio, ['ignore', 'pipe', 'pipe']);
+  // CR P2：环境改为白名单后不再继承完整 process.env，但必须仍是对象。
+  assert.equal(typeof options.env, 'object');
   assert.equal(child.stdout.destroyed, 1);
   assert.equal(child.stderr.destroyed, 1);
   assert.equal(child.unrefCalls, 1);

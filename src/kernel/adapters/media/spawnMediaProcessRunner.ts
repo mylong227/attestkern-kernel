@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 import type {
 MediaProcessOutcome,
 MediaProcessRequest,
@@ -23,7 +24,12 @@ import type { MediaChildSpawner } from "./spawnMediaProcessRunner/mediaChildSpaw
  * @returns 已启动的子进程。
  */
 const spawnRealChild: MediaChildSpawner = (command, args) =>
-  spawn(command, [...args], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+  spawn(command, [...args], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+    // CR P2：媒体子进程不再继承完整宿主环境（与 shell 工具同一白名单）。
+    env: KernelEnv.childProcess(),
+  });
 
 /**
  * 基于 `child_process.spawn` 的媒体子进程执行器（生产实现）。
