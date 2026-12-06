@@ -73,12 +73,28 @@ export class GodClassCheck {
     const root = resolve(argv.find((argument) => !argument.startsWith('--')) ?? '.');
     const update = argv.includes('--update');
     const rows = GodClassCheck.scan(root);
+    if (rows.length === 0) {
+      console.error('[god:check] 失败 —— 扫描面为空（0 个类不得判 OK）');
+      return 1;
+    }
     if (update) {
       const current = GodClassCheck.budgetOf(root);
-      const maxLines = Math.min(current.maxLines, Math.max(...rows.map((row) => row.lines)));
-      const maxMethods = Math.min(current.maxMethods, Math.max(...rows.map((row) => row.methods)));
-      writeFileSync(join(root, GodClassCheck.BUDGET_PATH), `${JSON.stringify({ maxLines, maxMethods }, null, 2)}\n`);
-      console.log(`[god:check] 基线已下调：maxLines=${String(maxLines)} maxMethods=${String(maxMethods)}`);
+      const actualLines = Math.max(...rows.map((row) => row.lines));
+      const actualMethods = Math.max(...rows.map((row) => row.methods));
+      if (actualLines > current.maxLines || actualMethods > current.maxMethods) {
+        console.error(
+          `[god:check] 基线只降不升：实测 ${String(actualLines)} 行 / ${String(actualMethods)} 方法` +
+            ` 高于基线 ${String(current.maxLines)} / ${String(current.maxMethods)}（先拆类，不能用 --update 抬高）`,
+        );
+        return 1;
+      }
+      writeFileSync(
+        join(root, GodClassCheck.BUDGET_PATH),
+        `${JSON.stringify({ maxLines: actualLines, maxMethods: actualMethods }, null, 2)}\n`,
+      );
+      console.log(
+        `[god:check] 基线已下调：maxLines=${String(actualLines)} maxMethods=${String(actualMethods)}`,
+      );
       return 0;
     }
     const budget = GodClassCheck.budgetOf(root);

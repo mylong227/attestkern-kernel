@@ -241,6 +241,12 @@ export class ConvergenceCheck {
   ): { budget: BudgetFile; problems: string[] } {
     const metrics: Record<string, BudgetEntry> = {};
     const problems: string[] = [];
+    if (current === undefined && !force) {
+      return {
+        budget: { version: 1, updatedAt: new Date().toISOString().slice(0, 10), metrics: {} },
+        problems: ['预算文件缺失：drift:update 拒绝从零自举（确需初始化请显式 --force 并在提交说明写理由）'],
+      };
+    }
     for (const row of rows) {
       const previous = current?.metrics[row.id];
       if (previous !== undefined && row.actual > previous.max && !force) {
@@ -252,7 +258,11 @@ export class ConvergenceCheck {
       }
       const max =
         previous === undefined || force ? row.actual : Math.min(previous.max, row.actual);
-      metrics[row.id] = { max, note: previous?.note ?? '' };
+      const raised =
+        previous !== undefined && force && row.actual > previous.max
+          ? `；${new Date().toISOString().slice(0, 10)} --force 上调 ${String(previous.max)}→${String(row.actual)}`
+          : '';
+      metrics[row.id] = { max, note: `${previous?.note ?? ''}${raised}` };
     }
     return {
       budget: {
@@ -325,6 +335,11 @@ export class ConvergenceCheck {
       }
     }
     const rows = ConvergenceCheck.rowsOf(root, current);
+    const scannedFiles = rows.find((row) => row.id === 'src.files')?.actual ?? 0;
+    if (scannedFiles === 0) {
+      console.error('[drift:check] 失败 —— 源码扫描面为空（0 文件时所有指标都是 0，不得判 OK）');
+      return 1;
+    }
     if (update) {
       const next = ConvergenceCheck.nextBudgetOf(rows, current, force);
       if (next.problems.length > 0) {
