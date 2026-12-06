@@ -3,8 +3,8 @@
   "updatedAt": "2026-12-06",
   "metrics": {
     "src.lines": {
-      "max": 176396,
-      "note": "源码总行数；只降不升。2026-12-06 CR 修复批次 1-10：run_code 跨 realm 加固、看门狗组合信号、流式重放 opt-in、审批缓存入参摘要、Anthropic max_tokens、llama 收尾/usage、压缩提示去重、OpenAI 部分 usage、AG-UI 顶层兜底、WorkbenchHub 订阅隔离、GraphStore id 归一化、插件沙箱接线、回执自愈/fencing、commitmentChecked、证书 signatureChecked、导出快照复用、签名 v2（头入签名）、门禁 0 文件 fail-closed、MCP 出站上限、planning env 登记、DPAPI 环境归一化、完成判定收尾语义、原生数组守卫、协议/插件缺陷修复、第二波覆盖补测发现的守卫（远程插件 restart=false、后台作业尾窗、沙箱引导预算、工作流锁半截锁、浏览器等待下界、SDK 版本口径；AG-UI 凭据打码、完成/路由/记忆抽取修正、pytest 计数/半截证书链/审计包问题上限；旧值不可达）"
+      "max": 176463,
+      "note": "源码总行数；只降不升。2026-12-06 CR 修复批次 1-11：run_code 跨 realm 加固、看门狗组合信号、流式重放 opt-in、审批缓存入参摘要、Anthropic max_tokens、llama 收尾/usage、压缩提示去重、OpenAI 部分 usage、AG-UI 顶层兜底、WorkbenchHub 订阅隔离、GraphStore id 归一化、插件沙箱接线、回执自愈/fencing、commitmentChecked、证书 signatureChecked、导出快照复用、签名 v2（头入签名）、门禁 0 文件 fail-closed、MCP 出站上限、planning env 登记、DPAPI 环境归一化、完成判定收尾语义、原生数组守卫、协议/插件缺陷修复、第二波覆盖补测发现的守卫（远程插件 restart=false、后台作业尾窗、沙箱引导预算、工作流锁半截锁、浏览器等待下界、SDK 版本口径；AG-UI 凭据打码、完成/路由/记忆抽取修正、pytest 计数/半截证书链/审计包问题上限、台账内存链/遥测非法值/危险命令归一、offpath 路径段边界与陈旧条目；旧值不可达）"
     },
     "src.files": {
       "max": 2755,
@@ -55,8 +55,8 @@
       "note": "活文档体积；会随代码变化的数字不写进文档"
     },
     "scripts.lines": {
-      "max": 13831,
-      "note": "门禁脚本行数；只降不升。2026-12-05 +289：独立 RFC3161 复核器（替代 dist 导入）；2026-12-06 +56：独立复核 CLI 补齐 issuer/alg/形状守卫与 tombstone 兼容；+39：签名 v2 口径与四道 0 文件 fail-closed 守卫（AG-UI 凭据打码、完成/路由/记忆抽取修正、pytest 计数/半截证书链/审计包问题上限；旧值不可达）"
+      "max": 13847,
+      "note": "门禁脚本行数；只降不升。2026-12-05 +289：独立 RFC3161 复核器（替代 dist 导入）；2026-12-06 +56：独立复核 CLI 补齐 issuer/alg/形状守卫与 tombstone 兼容；+39：签名 v2 口径与四道 0 文件 fail-closed 守卫（AG-UI 凭据打码、完成/路由/记忆抽取修正、pytest 计数/半截证书链/审计包问题上限、台账内存链/遥测非法值/危险命令归一、offpath 路径段边界与陈旧条目；旧值不可达）"
     },
     "verify.gates": {
       "max": 6,
@@ -67,8 +67,8 @@
       "note": "verify 递归展开后的叶子检查数；verify.gates 只数顶层 6 段。2026-12-06 +1：consumer:check（深路径棘轮）接入 verify:static"
     },
     "reach.indexUnreachableLines": {
-      "max": 23250,
-      "note": "从 src/index.ts 单根不可达行；真实死代码的代理指标。2026-12-06 CR 修复批次 1-10 随 src.lines 同源增量 +36 行"
+      "max": 23274,
+      "note": "从 src/index.ts 单根不可达行；真实死代码的代理指标。2026-12-06 CR 修复批次 1-11 随 src.lines 同源增量 +36 行"
     }
   }
 }
