@@ -56,6 +56,17 @@ test('子代理未上报 usage 时不回灌（不臆造 0）', async () => {
   assert.deepEqual(sink, []);
 });
 
+test('失败子代理已产生的 usage 仍回灌（ok=false 不代表零成本）', async () => {
+  const sink: number[] = [];
+  const tool = toolOf({ ...resultOf(42), ok: false, error: 'child failed' });
+  const result = await tool.handle(
+    { id: 'c3', name: 'subagent', arguments: { task: 'do it' } },
+    contextOf(sink),
+  );
+  assert.equal(result.ok, false);
+  assert.deepEqual(sink, [42]);
+});
+
 test('账本：recordDerived 同时推进实测与预算口径，非法值忽略', () => {
   const budget = new TurnTokenBudget(new TokenEstimator());
   budget.configure(10_000, 0);

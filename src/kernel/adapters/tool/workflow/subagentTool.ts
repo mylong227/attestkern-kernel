@@ -76,11 +76,12 @@ export class SubagentTool {
       // 取消传播：父会话取消信号下传（父取消 → 子代模型请求中止、不再派生新子代）。
       signal: context.signal,
     });
+    // 派生成本回灌父回合账本（缺省 undefined = 旧装配，不计量）。
+    // 失败子代理同样要回灌：它已经真实烧掉的 token 不会因为 ok=false 而消失。
+    if (result.usageTokens !== undefined) context.onDerivedUsage?.(result.usageTokens);
     if (!result.ok) {
       return { callId: call.id, ok: false, error: result.error ?? `子智能体执行失败` };
     }
-    // 派生成本回灌父回合账本（缺省 undefined = 旧装配，不计量）。
-    if (result.usageTokens !== undefined) context.onDerivedUsage?.(result.usageTokens);
     return { callId: call.id, ok: true, output: this.render(result) };
   }
 
