@@ -91,6 +91,12 @@ export class ConvergenceCheck {
       measure: (root) => ConvergenceCheck.srcMatchesOf(root, /throw new Error\(/g, true),
     },
     {
+      id: 'errors.unknownSites',
+      label: '未分类 UNKNOWN 错误码',
+      unit: '处',
+      measure: (root) => ConvergenceCheck.srcMatchesOf(root, /ErrorCode\.UNKNOWN/g, true),
+    },
+    {
       id: 'tests.sourceText',
       label: '断言源码文本的测试',
       unit: '个文件',
