@@ -110,7 +110,7 @@ Agent.runTask
 
 ```bash
 npm ci
-npm run verify          # 一键机检（6 阶段 / 17 项检查）
+npm run verify          # 一键机检（6 阶段 / 18 项检查）
 npm run drift:check     # 漂移预算：17 项指标只降不升
 npm run bench:behavior  # 行为基准：40 个 fixture 摘要 + 参考解自检（CI 跑；不测模型质量）
 npm run boundary:check  # 分层边界（contracts 叶子 / protocols 单一支撑面）
