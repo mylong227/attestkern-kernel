@@ -122,3 +122,20 @@ test('nextBudgetOf：指标删除后预算同步清理（不留幽灵指标）',
   const next = check.nextBudgetOf([{ id: 'src.lines', actual: 9 }], current, false);
   assert.deepEqual(Object.keys(next.budget.metrics), ['src.lines']);
 });
+
+test('nextBudgetOf：预算缺失且未 force ⇒ 拒绝从零自举', async () => {
+  const check = await load();
+  const next = check.nextBudgetOf([{ id: 'src.lines', actual: 10 }], undefined, false);
+  assert.equal(next.problems.length, 1);
+  assert.match(next.problems[0] ?? '', /拒绝从零自举/u);
+  assert.deepEqual(next.budget.metrics, {});
+});
+
+test('nextBudgetOf：force 上调时在 note 留痕', async () => {
+  const check = await load();
+  const current = budgetOf({ 'src.lines': 10 });
+  const next = check.nextBudgetOf([{ id: 'src.lines', actual: 20 }], current, true);
+  assert.equal(next.problems.length, 0);
+  assert.equal(next.budget.metrics['src.lines']?.max, 20);
+  assert.match(next.budget.metrics['src.lines']?.note ?? '', /--force 上调 10→20/u);
+});

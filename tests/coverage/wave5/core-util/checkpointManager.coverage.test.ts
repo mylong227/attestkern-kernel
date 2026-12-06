@@ -1,0 +1,313 @@
+/**
+ * 覆盖补测：`src/kernel/core/checkpointManager.ts`。
+ *
+ * 既有用例钉了「快照 + 回滚 + 文件双回滚」主路径；本文件补：
+ * - 白名单校验（sessionId / label 非法即抛，含换行清洗）；
+ * - 每会话 label 上限与「复用既有 label 放行」；
+ * - 回滚的三条 fail-closed（无索引 / label 不存在 / 载荷条数不符）；
+ * - 缺省 label 回滚到最近一次；
+ * - 进程级内存事件源的登记/注销（**按 owner 身份删除**，跨实例可见）；
+ * - 文件快照保留策略：个数上限、字节上限、「至少留最新一个」、无快照条目跳过、
+ *   文件缺失（stat 失败）与删除失败（目录占位）两条容错分支。
+ *
+ * 全部夹具走 `MemoryStorage` + 以 `omni-cov-r-` 前缀的临时 stateDir，不碰真实 home。
+ */
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, test } from 'vitest';
+
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { WorkspaceSnapshotPort } from '../../../../src/contracts/ports/tool/workspaceSnapshot.ts';
+import { MemoryStorage } from '../../../../src/kernel/adapters/storage/memoryStorage.ts';
+import { CheckpointManager } from '../../../../src/kernel/core/checkpointManager.ts';
+
+const roots: string[] = [];
+
+/** 建一个临时 stateDir。 */
+const stateDirOf = (): string => {
+  const root = mkdtempSync(join(tmpdir(), 'omni-cov-r-'));
+  roots.push(root);
+  return root;
+};
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
+});
+
+/** 造一条最小事件。 */
+const eventOf = (id: string, sessionId: string): SessionEvent => ({
+  id,
+  type: 'system',
+  sessionId,
+  timestamp: '2026-01-01T00:00:00.000Z',
+  payload: { id },
+});
+
+/** 空快照端口（只关心落盘与保留策略，不还原工作区）。 */
+const snapshotterOf = (): WorkspaceSnapshotPort => ({
+  name: 'fake-snapshot',
+  capture: async (root) => ({ root, entries: [] }),
+  restore: async () => undefined,
+});
+
+test('snapshot：记录事件数 / 时间 / 文件快照标记，list 按时间升序', async () => {
+  const storage = new MemoryStorage();
+  await storage.save('s1', [eventOf('e1', 's1'), eventOf('e2', 's1')]);
+  const manager = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  const meta = await manager.snapshot('s1', 'cp1');
+  assert.equal(meta.label, 'cp1');
+  assert.equal(meta.eventCount, 2);
+  assert.equal(meta.hasFileSnapshot, false);
+  await manager.snapshot('s1', 'cp2');
+  const listed = await manager.list('s1');
+  assert.deepEqual(listed.map((entry) => entry.label), ['cp1', 'cp2']);
+});
+
+test('snapshot：同 label 覆盖（索引去重、不新增条目）', async () => {
+  const storage = new MemoryStorage();
+  const manager = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  await manager.snapshot('s1', 'cp');
+  await storage.save('s1', [eventOf('e1', 's1')]);
+  const second = await manager.snapshot('s1', 'cp');
+  assert.equal(second.eventCount, 1);
+  assert.deepEqual((await manager.list('s1')).map((entry) => entry.label), ['cp']);
+});
+
+test('白名单：sessionId / label 非法（路径穿越、超长、换行）立即抛错', () => {
+  assert.throws(
+    () => CheckpointManager.assertSafeCheckpointId('../escape', 'label'),
+    /label 非法/u,
+  );
+  assert.throws(
+    () => CheckpointManager.assertSafeCheckpointId('a'.repeat(65), 'sessionId'),
+    /sessionId 非法/u,
+  );
+  assert.throws(
+    () => CheckpointManager.assertSafeCheckpointId('bad\nlabel', 'label'),
+    /label 非法（仅允许字母数字与 _ -，长度 1–64）：bad label/u,
+  );
+  assert.doesNotThrow(() => CheckpointManager.assertSafeCheckpointId('Ok_-09', 'label'));
+});
+
+test('snapshot：入参非法时在写任何存储之前就拒绝', async () => {
+  const storage = new MemoryStorage();
+  const manager = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  await assert.rejects(manager.snapshot('s', 'x/../y'), /label 非法/u);
+  await assert.rejects(manager.snapshot('s/../t', 'cp'), /sessionId 非法/u);
+  assert.deepEqual(await storage.load('checkpoint_index:'), []);
+});
+
+test('snapshot：每会话 label 数达上限 ⇒ 新 label 拒绝，复用既有 label 放行', async () => {
+  const storage = new MemoryStorage();
+  const manager = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  for (let index = 0; index < CheckpointManager.MAX_LABELS_PER_SESSION; index += 1) {
+    await manager.snapshot('s', `cp${String(index)}`);
+  }
+  await assert.rejects(manager.snapshot('s', 'one-more'), /检查点数量已达上限/u);
+  const reused = await manager.snapshot('s', 'cp0');
+  assert.equal(reused.label, 'cp0');
+  assert.equal((await manager.list('s')).length, CheckpointManager.MAX_LABELS_PER_SESSION);
+});
+
+test('liveEvents：跨实例可见（工具侧实例也能看到 Agent 侧登记）；按 owner 身份注销', async () => {
+  const storage = new MemoryStorage();
+  const owner = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  const other = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  owner.registerLiveEvents('s-live', () => [eventOf('live-1', 's-live')]);
+  // 另一实例打检查点：必须用进程级内存事件源（权威），而不是磁盘快照。
+  const meta = await other.snapshot('s-live', 'cp');
+  assert.equal(meta.eventCount, 1, '跨实例必须看到在跑会话的内存事件源');
+  // 非 owner 注销不得删除登记。
+  other.unregisterLiveEvents('s-live');
+  assert.equal((await other.snapshot('s-live', 'cp2')).eventCount, 1);
+  // owner 注销后回落到磁盘（空存储 ⇒ 0 条）。
+  owner.unregisterLiveEvents('s-live');
+  assert.equal((await other.snapshot('s-live', 'cp3')).eventCount, 0);
+});
+
+test('rollback：无检查点 ⇒ 抛「无可用检查点」', async () => {
+  const manager = new CheckpointManager(new MemoryStorage(), { stateDir: stateDirOf() });
+  await assert.rejects(manager.rollback('s'), /无可用检查点/u);
+});
+
+test('rollback：label 不存在 ⇒ 抛带 label 的错', async () => {
+  const storage = new MemoryStorage();
+  const manager = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  await manager.snapshot('s', 'cp1');
+  await assert.rejects(manager.rollback('s', 'missing'), /无可用检查点: missing/u);
+});
+
+test('rollback：不传 label 时回滚到最近一次快照', async () => {
+  const storage = new MemoryStorage();
+  await storage.save('s', [eventOf('e1', 's')]);
+  const manager = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  await manager.snapshot('s', 'older');
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await storage.save('s', [eventOf('e1', 's'), eventOf('e2', 's')]);
+  await manager.snapshot('s', 'newer');
+  const target = await manager.rollback('s');
+  assert.equal(target.label, 'newer');
+  assert.equal((await storage.load('s')).length, 2);
+});
+
+test('rollback：载荷条数与索引不符 ⇒ 拒绝用残缺快照覆盖主会话', async () => {
+  const storage = new MemoryStorage();
+  await storage.save('s', [eventOf('e1', 's'), eventOf('e2', 's')]);
+  const manager = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  await manager.snapshot('s', 'cp');
+  await storage.save('checkpoint:s:cp', []);
+  await assert.rejects(manager.rollback('s', 'cp'), /检查点载荷缺失或损坏/u);
+});
+
+test('rollback：索引里的异形 payload 被丢弃（不参与选择）', async () => {
+  const storage = new MemoryStorage();
+  const manager = new CheckpointManager(storage, { stateDir: stateDirOf() });
+  await manager.snapshot('s', 'cp');
+  await storage.save('checkpoint_index:s', [
+    { id: 'junk', type: 'system', sessionId: 's', timestamp: '2026-01-01T00:00:00.000Z', payload: { nope: true } },
+  ]);
+  await assert.rejects(manager.rollback('s'), /无可用检查点/u);
+});
+
+test('prune：文件快照个数超上限 ⇒ 淘汰最旧（事件载荷保留）', async () => {
+  const storage = new MemoryStorage();
+  const stateDir = stateDirOf();
+  const manager = new CheckpointManager(storage, {
+    stateDir,
+    snapshotter: snapshotterOf(),
+    maxFileSnapshots: 2,
+  });
+  await manager.snapshot('s', 'cp1');
+  await manager.snapshot('s', 'cp2');
+  await manager.snapshot('s', 'cp3');
+  const labels = (await manager.list('s')).map((entry) => entry.label);
+  assert.deepEqual(labels, ['cp2', 'cp3']);
+});
+
+test('prune：总字节超预算 ⇒ 至少保留最新一个', async () => {
+  const storage = new MemoryStorage();
+  const manager = new CheckpointManager(storage, {
+    stateDir: stateDirOf(),
+    workspaceRoot: 'C:\\omni-cov-r-ws',
+    snapshotter: snapshotterOf(),
+    maxFileSnapshots: 10,
+    maxFileSnapshotBytes: 1,
+  });
+  await manager.snapshot('s', 'cp1');
+  await manager.snapshot('s', 'cp2');
+  await manager.snapshot('s', 'cp3');
+  const labels = (await manager.list('s')).map((entry) => entry.label);
+  assert.deepEqual(labels, ['cp3'], '单份超预算也必须留住当前检查点');
+});
+
+test('prune：无文件快照的条目跳过删除（纯事件检查点不受保留策略影响）', async () => {
+  const storage = new MemoryStorage();
+  const stateDir = stateDirOf();
+  const plain = new CheckpointManager(storage, { stateDir });
+  await plain.snapshot('s', 'plain');
+  const withFiles = new CheckpointManager(storage, {
+    stateDir,
+    snapshotter: snapshotterOf(),
+    maxFileSnapshots: 1,
+  });
+  await withFiles.snapshot('s', 'cp1');
+  await withFiles.snapshot('s', 'cp2');
+  const labels = (await withFiles.list('s')).map((entry) => entry.label);
+  assert.deepEqual(labels, ['cp2'], 'plain 被淘汰但没有文件可删，cp1 随后按个数上限淘汰');
+});
+
+test('prune：快照文件缺失（stat 失败）按 0 字节计入，不阻断淘汰', async () => {
+  const storage = new MemoryStorage();
+  const stateDir = stateDirOf();
+  const manager = new CheckpointManager(storage, {
+    stateDir,
+    workspaceRoot: 'C:\\omni-cov-r-ws',
+    snapshotter: snapshotterOf(),
+    maxFileSnapshots: 2,
+  });
+  await manager.snapshot('s', 'cp1');
+  // 删掉 cp1 的快照文件：该条目仍标记 hasFileSnapshot，但取大小必然失败。
+  rmSync(join(stateDir, 's', 'cp1.files.json'), { force: true });
+  await manager.snapshot('s', 'cp2');
+  await manager.snapshot('s', 'cp3');
+  assert.deepEqual((await manager.list('s')).map((entry) => entry.label), ['cp2', 'cp3']);
+});
+
+test('prune：删除快照文件失败只告警并保留索引（不静默丢历史）', async () => {
+  const storage = new MemoryStorage();
+  const stateDir = stateDirOf();
+  const manager = new CheckpointManager(storage, {
+    stateDir,
+    workspaceRoot: 'C:\\omni-cov-r-ws',
+    snapshotter: snapshotterOf(),
+    maxFileSnapshots: 1,
+  });
+  await manager.snapshot('s', 'cp1');
+  // 用目录占住快照路径：rm(force) 对目录必然失败（Windows EPERM / POSIX EISDIR）。
+  rmSync(join(stateDir, 's', 'cp1.files.json'), { force: true });
+  mkdirSync(join(stateDir, 's', 'cp1.files.json'));
+  await manager.snapshot('s', 'cp2');
+  await manager.snapshot('s', 'cp3');
+  assert.deepEqual((await manager.list('s')).map((entry) => entry.label), ['cp3']);
+});
+
+test('snapshot：文件快照写入失败 ⇒ 降级为纯事件检查点（不谎称已捕获）', async () => {
+  const storage = new MemoryStorage();
+  const stateDir = stateDirOf();
+  const failing: WorkspaceSnapshotPort = {
+    name: 'failing',
+    capture: async () => {
+      throw new Error('capture 失败');
+    },
+    restore: async () => undefined,
+  };
+  const manager = new CheckpointManager(storage, {
+    stateDir,
+    workspaceRoot: 'C:\\omni-cov-r-ws',
+    snapshotter: failing,
+  });
+  const meta = await manager.snapshot('s', 'cp');
+  assert.equal(meta.hasFileSnapshot, false);
+  assert.equal(meta.eventCount, 0);
+});
+
+test('rollback：带文件快照的检查点会读回快照文件并交给回滚日志', async () => {
+  const storage = new MemoryStorage();
+  await storage.save('s', [eventOf('e1', 's')]);
+  const restoreCalls: Array<{ readonly root: string; readonly entries: readonly unknown[] }> = [];
+  const snapshotter: WorkspaceSnapshotPort = {
+    name: 'recording',
+    capture: async (root) => ({ root, entries: [] }),
+    restore: async (root, snapshot) => {
+      restoreCalls.push({ root, entries: snapshot.entries });
+    },
+  };
+  const manager = new CheckpointManager(storage, {
+    stateDir: stateDirOf(),
+    workspaceRoot: stateDirOf(),
+    snapshotter,
+  });
+  await manager.snapshot('s', 'cp');
+  const target = await manager.rollback('s', 'cp');
+  assert.equal(target.label, 'cp');
+  assert.equal(restoreCalls.length, 1, '文件快照必须经快照端口还原');
+});
+
+test('recover：无回滚日志时为空操作（合法形态）', async () => {
+  const manager = new CheckpointManager(new MemoryStorage(), { stateDir: stateDirOf() });
+  await manager.recover('s');
+  await assert.rejects(manager.recover('bad/id'), /sessionId 非法/u);
+});
+
+test('positiveOr：非正 / 非有限选项回落默认值（构造不抛）', () => {
+  const manager = new CheckpointManager(new MemoryStorage(), {
+    stateDir: stateDirOf(),
+    maxFileSnapshots: 0,
+    maxFileSnapshotBytes: Number.POSITIVE_INFINITY,
+  });
+  assert.ok(manager instanceof CheckpointManager);
+  assert.equal(CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOTS, 20);
+  assert.equal(CheckpointManager.DEFAULT_MAX_FILE_SNAPSHOT_BYTES, 256 * 1024 * 1024);
+});

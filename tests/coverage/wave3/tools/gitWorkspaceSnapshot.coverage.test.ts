@@ -37,7 +37,12 @@ interface GitFixture {
 
 const installGit = (fixture: GitFixture): void => {
   cp.execFile.mockImplementation((...args: unknown[]) => {
-    const argv = args[1] as string[];
+    const raw = args[1] as string[];
+    // 生产实现会在最前面加 -c core.fsmonitor=false -c core.hooksPath=… 硬化对；
+    // 桩按去掉硬化前缀后的子命令分发，硬化本身由独立判据断言。
+    let start = 0;
+    while (raw[start] === '-c') start += 2;
+    const argv = raw.slice(start);
     const options = args[2] as { readonly encoding?: string };
     const callback = args[3] as (error: Error | null, stdout: string | Buffer) => void;
     const sub = argv[0];

@@ -37,9 +37,9 @@ const fixture = (): string => {
 };
 
 /** 在夹具里跑门禁脚本，返回退出码与 stderr。 */
-const runGate = (dir: string, script: string): { code: number; stderr: string } => {
+const runGate = (dir: string, script: string, args: readonly string[] = []): { code: number; stderr: string } => {
   try {
-    execFileSync(process.execPath, [join(ROOT, 'scripts', script)], {
+    execFileSync(process.execPath, [join(ROOT, 'scripts', script), ...args], {
       cwd: dir,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -73,4 +73,22 @@ test('style:check：扫描面为空 ⇒ exit 1', () => {
   const outcome = runGate(fixture(), 'styleCheck.ts');
   assert.equal(outcome.code, 1);
   assert.match(outcome.stderr, /扫描面为空/u);
+});
+
+test('god:check：src 下 0 个类 ⇒ exit 1（不是 OK）', () => {
+  const outcome = runGate(fixture(), 'godClassCheck.ts');
+  assert.equal(outcome.code, 1);
+  assert.match(outcome.stderr, /扫描面为空/u);
+});
+
+test('god:check --update：实测高于基线 ⇒ exit 1（基线只降不升）', () => {
+  const dir = fixture();
+  writeFileSync(
+    join(dir, 'src', 'Big.ts'),
+    ['export class Big {', '  public a(): void {}', '  public b(): void {}', '  public c(): void {}', '}'].join('\n'),
+  );
+  writeFileSync(join(dir, 'defaults', 'god-class-budget.json'), JSON.stringify({ maxLines: 1, maxMethods: 1 }));
+  const outcome = runGate(dir, 'godClassCheck.ts', ['--update']);
+  assert.equal(outcome.code, 1);
+  assert.match(outcome.stderr, /只降不升/u);
 });
