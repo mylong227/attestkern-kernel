@@ -28,11 +28,11 @@ export default defineConfig({
       exclude: ['src/**/*.d.ts'],
       reporter: ['text-summary'],
       thresholds: {
-        // 2026-12-06 第七波补测后重校（全量实测 99.15 / 95.30 / 98.06）：
-        // 地板取实测向下留 ~2 点余量（CI 另有 ubuntu 口径），只升不降。
-        statements: 97,
-        lines: 97,
-        branches: 93,
+        // 2026-12-06 第八波收口后重校（全量实测 99.50 / 95.95 / 98.35）：
+        // 地板取实测向下留 ~1.5-2 点余量（CI 另有 ubuntu 口径），只升不降。
+        statements: 98,
+        lines: 98,
+        branches: 94,
         functions: 97,
         // 按目录收紧（2026-11-08 巡检 §6.1，2026-11-08 夜按新基线二次收紧并新增 5 个域）。
         // 2026-12-05 重校：取 Node 24.9 / 22.20 双口径实测的较低值向下 5 点、只升不降
