@@ -287,7 +287,7 @@ export class RuntimeLimits {
     const entry = this.entries.get(`${section}.${key}`);
     if (entry === undefined) {
       // 构造期已保证完备；这里只防「表被外部改坏」的防御性分支。
-      throw new OmniError(ErrorCode.UNKNOWN, `defaults/limits.json 缺少 ${String(section)}.${String(key)}`);
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 缺少 ${String(section)}.${String(key)}`);
     }
     if (entry.env === undefined) {
       return entry.value;
@@ -374,20 +374,20 @@ export class RuntimeLimits {
    */
   private static parseData(raw: unknown): ReadonlyMap<string, LimitEntry> {
     if (!RuntimeLimits.isRecord(raw)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `defaults/limits.json 应为对象（段名 → 键 → 记录）`);
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 应为对象（段名 → 键 → 记录）`);
     }
     const out = new Map<string, LimitEntry>();
     const envNames = new Set<string>();
     for (const name of Object.keys(raw)) {
       if (!(LIMIT_SECTIONS as readonly string[]).includes(name)) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
           `defaults/limits.json 含未知段 '${String(name)}'（允许：${String(LIMIT_SECTIONS.join(' / '))}）`,
         );
       }
       const section = name as LimitSection;
       const body = raw[section];
       if (!RuntimeLimits.isRecord(body)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `defaults/limits.json 的 ${String(section)} 段应为对象`);
+        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 的 ${String(section)} 段应为对象`);
       }
       const bounds = LIMIT_SCHEMA[section];
       for (const [key, bound] of Object.entries(bounds)) {
@@ -400,7 +400,7 @@ export class RuntimeLimits {
       }
       for (const key of Object.keys(body)) {
         if (!Object.prototype.hasOwnProperty.call(bounds, key)) {
-          throw new OmniError(ErrorCode.UNKNOWN, 
+          throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
             `defaults/limits.json 的 ${String(section)} 含未知键 '${String(key)}'（允许：${String(Object.keys(bounds).join(' / '))}）`,
           );
         }
@@ -408,7 +408,7 @@ export class RuntimeLimits {
     }
     for (const section of LIMIT_SECTIONS) {
       if (!Object.prototype.hasOwnProperty.call(raw, section)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `defaults/limits.json 缺少 ${String(section)} 段`);
+        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `defaults/limits.json 缺少 ${String(section)} 段`);
       }
     }
     return out;
@@ -434,7 +434,7 @@ export class RuntimeLimits {
     }
     for (const key of Object.keys(raw)) {
       if (!LIMIT_ENTRY_KEYS.has(key)) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
           `${String(where)} 含未知字段 '${String(key)}'（允许：${String([...LIMIT_ENTRY_KEYS].join(' / '))}）`,
         );
       }

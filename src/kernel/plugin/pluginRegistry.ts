@@ -98,7 +98,7 @@ export class PluginRegistry {
   public async install(name: string): Promise<PluginManifest> {
     const descriptor = await this.get(name);
     if (descriptor === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `未找到插件: ${String(name)}（用 plugin search 查看可用项）`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `未找到插件: ${String(name)}（用 plugin search 查看可用项）`);
     }
     // 先校验权限，非法即中止（fail-closed），避免落盘半成品。
     Manifest.validateManifestPermissions(descriptor.manifest);
@@ -124,7 +124,7 @@ export class PluginRegistry {
     if (descriptor.installFrom.kind === 'path') {
       const source = descriptor.installFrom.path;
       if (!existsSync(source)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `插件源目录不存在: ${String(source)}`);
+        throw new OmniError(ErrorCode.NOT_FOUND, `插件源目录不存在: ${String(source)}`);
       }
       PluginRegistry.copyDirRecursive(source, target);
     } else {

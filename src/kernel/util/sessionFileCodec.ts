@@ -36,7 +36,7 @@ export class SessionFileCodec {
       ? encodeURIComponent(sessionId)
       : sessionId;
     if (encoded.length > 200) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
         `sessionId 过长：编码后 ${String(encoded.length)} 字节（上限 200）；请使用短 id 或哈希后再落盘`,
       );
     }

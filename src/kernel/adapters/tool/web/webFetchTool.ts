@@ -180,7 +180,7 @@ export class WebFetchTool {
       if (response.status < 300 || response.status >= 400 || location === null) break;
       await response.body?.cancel();
       current = new URL(location, current).href;
-      if (redirect === 3) throw new OmniError(ErrorCode.UNKNOWN, `egress 拦截: 重定向超过 3 跳`);
+      if (redirect === 3) throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `egress 拦截: 重定向超过 3 跳`);
     }
     // 结构不可达：do/while 至少执行一轮并赋值 response（失败在循环内抛错）。
     /* v8 ignore next 1 */

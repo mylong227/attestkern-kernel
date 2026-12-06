@@ -687,7 +687,7 @@ export class OmniKernel {
   /** closed 后拒绝新回合（M116）：报错点名「内核已关闭」与重建出口，不落半初始化回合。 */
   private guardClosed(): void {
     if (this.closed !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `内核已关闭（close 已调用）——不能再发起 runTask/resume/fork；请重建内核实例（OmniKernel.create）`);
+      throw new OmniError(ErrorCode.NOT_READY, `内核已关闭（close 已调用）——不能再发起 runTask/resume/fork；请重建内核实例（OmniKernel.create）`);
     }
   }
 

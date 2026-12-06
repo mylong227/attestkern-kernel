@@ -33,7 +33,7 @@ export class SnapshotFileIo {
   public static async readSnapshotFile(path: string): Promise<FileSnapshot> {
     const stat = await statFile(path);
     if (stat.size > SnapshotFileIo.MAX_SNAPSHOT_BYTES) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
         `快照文件超过读取上界（${String(stat.size)} 字节）——异常膨胀的快照拒绝整读`,
       );
     }

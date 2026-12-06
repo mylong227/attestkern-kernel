@@ -306,7 +306,7 @@ export class SdkMcpClientAdapter implements McpClientPort {
    */
   private async request<T>(call: () => Promise<T>): Promise<T> {
     if (this.closed) {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP 客户端已关闭`);
+      throw new OmniError(ErrorCode.NOT_READY, `MCP 客户端已关闭`);
     }
     try {
       return await call();

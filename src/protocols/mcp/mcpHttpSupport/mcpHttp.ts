@@ -66,11 +66,11 @@ export class McpHttp {
     if (!path.startsWith('/')) throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer 路径必须以 / 开头（当前 ${String(path)}）`);
     const bodyLimitBytes = config.bodyLimitBytes ?? McpHttp.DEFAULT_BODY_LIMIT_BYTES;
     if (!Number.isInteger(bodyLimitBytes) || bodyLimitBytes < 1) {
-      throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer bodyLimitBytes 必须是正整数`);
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `McpHttpServer bodyLimitBytes 必须是正整数`);
     }
     const readTimeoutMs = config.readTimeoutMs ?? McpHttp.DEFAULT_READ_TIMEOUT_MS;
     if (!Number.isInteger(readTimeoutMs) || readTimeoutMs < 1) {
-      throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer readTimeoutMs 必须是正整数`);
+      throw new OmniError(ErrorCode.TIMEOUT, `McpHttpServer readTimeoutMs 必须是正整数`);
     }
     const corsOrigin = config.corsOrigin ?? McpHttp.CORS_ORIGIN_LOOPBACK_ECHO;
     if (corsOrigin.trim() === '') throw new OmniError(ErrorCode.UNKNOWN, `McpHttpServer corsOrigin 不能为空`);

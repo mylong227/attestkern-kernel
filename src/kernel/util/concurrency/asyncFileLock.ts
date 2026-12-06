@@ -28,7 +28,7 @@ export class AsyncFileLock {
       return operation(existing.guard);
     }
     const lock = new AsyncFileLock(key, { waitMs: 30_000 });
-    if (!(await lock.acquire())) throw new OmniError(ErrorCode.UNKNOWN, '存储操作等待独占锁超时');
+    if (!(await lock.acquire())) throw new OmniError(ErrorCode.TIMEOUT, '存储操作等待独占锁超时');
     const owner = { guard: (): void => lock.guard(), active: true };
     try {
       return await AsyncFileLock.owners.run(new Map([...(parent ?? []), [key, owner]]), () => operation(owner.guard));

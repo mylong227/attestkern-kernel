@@ -88,7 +88,7 @@ export class Session {
    */
   public beginTurn(now = Date.now()): number {
     if (this.closedValue) {
-      throw new OmniError(ErrorCode.UNKNOWN, `会话 ${this.id} 已关闭，不能开始新回合`);
+      throw new OmniError(ErrorCode.NOT_READY, `会话 ${this.id} 已关闭，不能开始新回合`);
     }
     this.touch(now);
     this.turnsValue += 1;
@@ -112,7 +112,7 @@ export class Session {
    * @throws Error 会话已关闭或已有回合在跑。
    */
   public attachTurn(lease: SessionTurnLease): void {
-    if (this.closedValue) throw new OmniError(ErrorCode.UNKNOWN, `会话 ${this.id} 已关闭，不能附加回合`);
+    if (this.closedValue) throw new OmniError(ErrorCode.NOT_READY, `会话 ${this.id} 已关闭，不能附加回合`);
     if (this.activeLeaseValue !== undefined) {
       throw new OmniError(ErrorCode.SESSION_BUSY, `会话 ${this.id} 已有回合在跑，不能并发附加`);
     }

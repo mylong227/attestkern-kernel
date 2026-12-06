@@ -234,7 +234,7 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
   public setGovernance(name: string, patch: GovernancePatch): CapabilityRecord {
     const current = this.recordOf(name);
     if (current === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产不存在: ${String(name)}`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `资产不存在: ${String(name)}`);
     }
     const next = CapabilityRegistry.applyPatch(current, patch);
     if (this.ledger === undefined) {

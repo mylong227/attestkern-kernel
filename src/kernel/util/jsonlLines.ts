@@ -49,7 +49,7 @@ export class JsonlLines {
           newline = carry.indexOf('\n');
         }
         if (Buffer.byteLength(carry, 'utf8') > maxLineBytes) {
-          throw new OmniError(ErrorCode.UNKNOWN, 
+          throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
             `JSONL 单行超过上限 ${String(maxLineBytes)} 字节：${path}`,
           );
         }

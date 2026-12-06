@@ -30,7 +30,7 @@ export class LongTaskSandbox {
   public static materialize(options: LongTaskSandboxOptions): LongTaskSandbox {
     const fixture = join(options.fixturesRoot, options.spec.repo);
     if (!existsSync(fixture) || !statSync(fixture).isDirectory()) {
-      throw new OmniError(ErrorCode.UNKNOWN, `fixture 不存在：${String(fixture)}`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `fixture 不存在：${String(fixture)}`);
     }
     mkdirSync(options.rootDir, { recursive: true });
     const dir = mkdtempSync(join(options.rootDir, `${options.spec.id}-`));

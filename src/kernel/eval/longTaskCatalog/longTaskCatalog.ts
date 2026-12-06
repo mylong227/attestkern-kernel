@@ -88,7 +88,7 @@ export class LongTaskCatalog {
   public static load(tasksDir: string): readonly LongTaskSpec[] {
     const dir = resolve(tasksDir, 'tasks');
     if (!existsSync(dir) || !statSync(dir).isDirectory()) {
-      throw new OmniError(ErrorCode.UNKNOWN, `任务目录不存在：${String(dir)}`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `任务目录不存在：${String(dir)}`);
     }
     const files = readdirSync(dir)
       .filter((name) => name.endsWith('.json'))

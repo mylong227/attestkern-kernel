@@ -123,7 +123,7 @@ export class ContextEngine {
       // 大语料必须**拒跑**而不是「静默只索引一半」——半份语料会给出错误的对照结论。
       const explicitBudget = opts.maxTotalBytes !== undefined;
       if (truncated && !explicitBudget) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
           `full 模式语料超出上限（文件数或总字节）：已纳入 ${String(walked.totalBytes)} 字节 / ${String(files.length)} 文件，上限 ${String(Math.round(budget / 1048576))} MiB（根：${String(root)}）。` +
             `full 模式峰值内存约为语料的 0.37 GB/MiB（实测），请改用 light: true（生产默认），` +
             `或显式传 maxTotalBytes 以确认接受该内存代价。`,
@@ -276,7 +276,7 @@ export class ContextEngine {
     }
     const explicitBudget = opts.maxTotalBytes !== undefined;
     if (truncated && !explicitBudget) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
         `full 模式语料超过预算（${String(ContextEngine.MAX_TOTAL_BYTES_FULL)} 字节）：` +
           `生产路径请传 light: true（CorpusIndexCache 已如此）；full 仅用于小语料的对照评测`,
       );

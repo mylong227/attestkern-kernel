@@ -143,11 +143,11 @@ export class CdpClient {
     sessionId?: string,
   ): Promise<unknown> {
     if (this.closed) {
-      throw new OmniError(ErrorCode.UNKNOWN, `CDP 客户端已关闭`);
+      throw new OmniError(ErrorCode.NOT_READY, `CDP 客户端已关闭`);
     }
     const socket = this.socket;
     if (socket === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `CDP 客户端尚未连接`);
+      throw new OmniError(ErrorCode.NOT_READY, `CDP 客户端尚未连接`);
     }
     const id = this.nextId;
     this.nextId += 1;
@@ -261,7 +261,7 @@ export class CdpClient {
       total += step.value.byteLength;
       if (total > maxBytes) {
         await reader.cancel();
-        throw new OmniError(ErrorCode.UNKNOWN, `CDP 版本探测响应过大`);
+        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `CDP 版本探测响应过大`);
       }
       chunks.push(step.value);
     }

@@ -216,7 +216,7 @@ export class BackgroundJobRegistry {
         return;
       }
     }
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
       `后台作业数已达上限 ${String(BackgroundJobRegistry.MAX_JOBS)}，且无已结束作业可回收。` +
         `请先 kill 或等待现有作业结束。`,
     );

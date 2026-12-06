@@ -149,7 +149,7 @@ export class CheckpointManager implements CheckpointManagerPort {
       currentIndex.length >= CheckpointManager.MAX_LABELS_PER_SESSION &&
       !currentIndex.some((entry) => entry.label === label)
     ) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
         `本会话检查点数量已达上限 ${String(CheckpointManager.MAX_LABELS_PER_SESSION)}（每个新 label 都会存一份完整事件载荷）；请复用已有 label 或在新的会话里打点。`,
       );
     }

@@ -89,7 +89,7 @@ export class GraphStore {
   private static readBounded(path: string): WorkflowDef {
     const size = statSync(path).size;
     if (size > MAX_GRAPH_BYTES) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
         `图文件过大（${String(size)} 字节 > 上限 ${String(MAX_GRAPH_BYTES)}），拒绝整文件读入内存`,
       );
     }

@@ -145,7 +145,7 @@ export class RemotePlugin implements Plugin {
     const supervisor = this.supervisor;
     const tools = this.toolPort as RegistrarToolPort;
     if (supervisor === undefined || tools === undefined || typeof tools.register !== 'function') {
-      throw new OmniError(ErrorCode.UNKNOWN, `插件 Worker 尚未就绪（工具端口不支持注册）`);
+      throw new OmniError(ErrorCode.NOT_READY, `插件 Worker 尚未就绪（工具端口不支持注册）`);
     }
     const original = registration.definition.name;
     if (!/^[a-z][a-z0-9_-]*$/u.test(original)) {
@@ -247,7 +247,7 @@ export class RemotePlugin implements Plugin {
    */
   private async restart(): Promise<void> {
     if (this.restartAttempts >= this.restartPolicy.maxAttempts) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
         `重启次数已达上限 ${String(this.restartPolicy.maxAttempts)}；插件进入隔离态，等待人工处理`,
       );
     }
@@ -259,7 +259,7 @@ export class RemotePlugin implements Plugin {
     await new Promise<void>((resolve) => setTimeout(resolve, delay));
     const supervisor = this.supervisor;
     if (supervisor === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `Worker 监督器未初始化`);
+      throw new OmniError(ErrorCode.NOT_READY, `Worker 监督器未初始化`);
     }
     await supervisor.stop();
     await supervisor.start((registration) => this.registerTool(registration));

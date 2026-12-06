@@ -32,8 +32,20 @@ test('错误码目录：语义码齐备且互不相同', () => {
       ErrorCode.STORAGE_CORRUPT,
       ErrorCode.INVALID_ARGUMENT,
       ErrorCode.TIMEOUT,
+      ErrorCode.NOT_FOUND,
+      ErrorCode.NOT_READY,
+      ErrorCode.LIMIT_EXCEEDED,
     ],
-    ['PATH_OUTSIDE_WORKSPACE', 'SESSION_BUSY', 'STORAGE_CORRUPT', 'INVALID_ARGUMENT', 'TIMEOUT'],
+    [
+      'PATH_OUTSIDE_WORKSPACE',
+      'SESSION_BUSY',
+      'STORAGE_CORRUPT',
+      'INVALID_ARGUMENT',
+      'TIMEOUT',
+      'NOT_FOUND',
+      'NOT_READY',
+      'LIMIT_EXCEEDED',
+    ],
   );
   assert.equal(new Set(values).size, values.length, '错误码不得重复');
 });

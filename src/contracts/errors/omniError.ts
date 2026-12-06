@@ -31,6 +31,12 @@ export const ErrorCode = {
   EGRESS_BLOCKED: 'EGRESS_BLOCKED',
   /** 媒体容器损坏或不符合格式规范（动画 GIF 解码、媒体字节结构校验失败）。 */
   MEDIA_FORMAT_ERROR: 'MEDIA_FORMAT_ERROR',
+  /** 资源不存在（文件/会话/服务等）。 */
+  NOT_FOUND: 'NOT_FOUND',
+  /** 依赖尚未就绪（未连接/未初始化/已关闭）。 */
+  NOT_READY: 'NOT_READY',
+  /** 超过容量/长度/数量上限。 */
+  LIMIT_EXCEEDED: 'LIMIT_EXCEEDED',
   /** 调用参数非法（越界/形状不符），且无法归入更具体类别。 */
   INVALID_ARGUMENT: 'INVALID_ARGUMENT',
   /** 路径越出工作区（含链接/联结解析后的真实路径越界）。 */

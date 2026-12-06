@@ -51,7 +51,7 @@ export class OAuthEndpointGuard {
    */
   public static assertBodyWithinLimit(text: string, label: string): void {
     if (Buffer.byteLength(text, 'utf8') > OAuthEndpointGuard.MAX_RESPONSE_BYTES) {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(label)} 响应体超过 ${String(OAuthEndpointGuard.MAX_RESPONSE_BYTES)} 字节上限`);
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `${String(label)} 响应体超过 ${String(OAuthEndpointGuard.MAX_RESPONSE_BYTES)} 字节上限`);
     }
   }
 

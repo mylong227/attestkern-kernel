@@ -93,7 +93,7 @@ export class ContainerSandbox implements SandboxPort {
     this.network = options.network ?? DEFAULT_NETWORK;
     this.availableOverride = options.available;
     if (!Number.isInteger(this.pidsLimit) || this.pidsLimit <= 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `container 沙箱 pidsLimit 必须为正整数（当前 ${String(this.pidsLimit)}）`);
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, `container 沙箱 pidsLimit 必须为正整数（当前 ${String(this.pidsLimit)}）`);
     }
   }
 

@@ -270,7 +270,7 @@ export class LspProcessAdapter implements LspPort {
    */
   private requireConn(): LspJsonRpcConnection {
     if (this.conn === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `LSP 连接尚未建立`);
+      throw new OmniError(ErrorCode.NOT_READY, `LSP 连接尚未建立`);
     }
     return this.conn;
   }

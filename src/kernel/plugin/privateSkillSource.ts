@@ -126,7 +126,7 @@ export class PrivateSkillSource {
     // 于是超限时 `list()` 返回空数组、`sync()` 报「0 安装 0 拒绝」，正好是它想防的假象。
     if (all.length > this.maxBundles) {
       this.observe('skill-source.refused', { code: 'count-limit', count: all.length });
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
         `源目录包数超限（${String(all.length)} > ${String(this.maxBundles)}）：上限见 maxBundles`,
       );
     }

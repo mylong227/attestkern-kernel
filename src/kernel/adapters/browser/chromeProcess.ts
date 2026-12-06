@@ -281,7 +281,7 @@ export class ChromeProcess {
           );
         }
         if (Date.now() >= deadline) {
-          throw new OmniError(ErrorCode.UNKNOWN, 
+          throw new OmniError(ErrorCode.TIMEOUT, 
             `浏览器未在 ${String(timeoutMs)}ms 内上报 DevTools 端点。stderr 尾部：${String(ChromeProcess.tailOf(this.stderrTail))}`,
           );
         }

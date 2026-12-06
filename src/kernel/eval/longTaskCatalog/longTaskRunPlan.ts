@@ -55,7 +55,7 @@ export class LongTaskRunPlan {
     }
     if (!Number.isInteger(k) || k < 1) throw new OmniError(ErrorCode.UNKNOWN, `--k 必须是正整数`);
     if (!Number.isFinite(timeoutScale) || timeoutScale <= 0 || timeoutScale > 10) {
-      throw new OmniError(ErrorCode.UNKNOWN, `--timeout-scale 必须是 (0, 10] 内的数`);
+      throw new OmniError(ErrorCode.TIMEOUT, `--timeout-scale 必须是 (0, 10] 内的数`);
     }
     if (only !== undefined && (only.length === 0 || only.some((id) => id === ''))) {
       throw new OmniError(ErrorCode.UNKNOWN, `--only 必须是非空 id 列表`);

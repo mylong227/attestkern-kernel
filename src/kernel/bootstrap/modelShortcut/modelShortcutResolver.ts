@@ -61,7 +61,7 @@ export class ModelShortcutResolver {
     const modelOverride = sep === -1 ? undefined : normalized.slice(sep + 1);
     const preset = providerPresets.byId(providerId, overrides);
     if (preset === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_FOUND, 
         `model 快捷串的厂商「${providerId}」不存在——可用厂商：${providerPresets.resolve(overrides).map((entry) => entry.id).join(' / ')}（自定义网关请直接构造 ModelPort 传入 model）`,
       );
     }

@@ -22,7 +22,7 @@ export class CheckpointRollbackJournal {
     private readonly maximumBytes = CheckpointRollbackJournal.MAXIMUM_BYTES,
   ) {
     if (!Number.isSafeInteger(maximumBytes) || maximumBytes <= 0 ||
-        maximumBytes > CheckpointRollbackJournal.MAXIMUM_BYTES) throw new OmniError(ErrorCode.UNKNOWN, "无效的回滚日志容量上限");
+        maximumBytes > CheckpointRollbackJournal.MAXIMUM_BYTES) throw new OmniError(ErrorCode.LIMIT_EXCEEDED, "无效的回滚日志容量上限");
   }
 
   public async recover(sessionId: string): Promise<void> {
@@ -122,7 +122,7 @@ export class CheckpointRollbackJournal {
 
   private async read(sessionId: string): Promise<CheckpointRollbackState | undefined> {
     try {
-      if ((await stat(this.path)).size > this.maximumBytes) throw new OmniError(ErrorCode.UNKNOWN, '回滚日志超过读取上限');
+      if ((await stat(this.path)).size > this.maximumBytes) throw new OmniError(ErrorCode.LIMIT_EXCEEDED, '回滚日志超过读取上限');
       const content = await readFile(this.path, 'utf8');
       const decoded = this.storage.journalCodec?.decode(content) ?? content;
       this.assertReadableSize(decoded);
@@ -148,7 +148,7 @@ export class CheckpointRollbackJournal {
   }
 
   private assertReadableSize(content: string): void {
-    if (Buffer.byteLength(content, "utf8") > this.maximumBytes) throw new OmniError(ErrorCode.UNKNOWN, "回滚日志超过读取上限，拒绝写入或恢复");
+    if (Buffer.byteLength(content, "utf8") > this.maximumBytes) throw new OmniError(ErrorCode.LIMIT_EXCEEDED, "回滚日志超过读取上限，拒绝写入或恢复");
   }
 
   private async write(state: CheckpointRollbackState): Promise<void> {

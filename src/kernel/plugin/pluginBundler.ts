@@ -131,7 +131,7 @@ export class PluginBundler {
       for (const name of options.profile.plugins) {
         const descriptor = await options.registry.get(name);
         if (descriptor === undefined) {
-          throw new OmniError(ErrorCode.UNKNOWN, `打包失败：未找到插件 ${String(name)}`);
+          throw new OmniError(ErrorCode.NOT_FOUND, `打包失败：未找到插件 ${String(name)}`);
         }
         let localPath: string | undefined;
         if (descriptor.installFrom.kind === 'path') {
@@ -192,7 +192,7 @@ export class PluginBundler {
    */
   public async unpackBundle(options: UnpackBundleOptions): Promise<UnpackBundleResult> {
     if (!existsSync(options.zipPath)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `bundle 文件不存在: ${String(options.zipPath)}`);
+      throw new OmniError(ErrorCode.NOT_FOUND, `bundle 文件不存在: ${String(options.zipPath)}`);
     }
     const buffer = readFileSync(options.zipPath);
     const entries = Zip.unzip(buffer);

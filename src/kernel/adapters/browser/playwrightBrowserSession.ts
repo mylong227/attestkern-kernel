@@ -152,7 +152,7 @@ export class PlaywrightBrowserSession implements BrowserActionPort {
     if (this.page !== undefined) return this.page;
     const chrome = ChromeLocator.locate();
     const executablePath = this.options.executablePath ?? chrome.executable;
-    if (executablePath === null) throw new OmniError(ErrorCode.UNKNOWN, `未找到 Chrome/Edge，无法启动浏览器`);
+    if (executablePath === null) throw new OmniError(ErrorCode.NOT_FOUND, `未找到 Chrome/Edge，无法启动浏览器`);
     const require = createRequire(import.meta.url);
     const { chromium } = require('playwright-core') as {
       chromium: {

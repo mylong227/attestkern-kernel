@@ -57,7 +57,7 @@ export class SdkClient {
   public async call<T>(method: string, params: Record<string, unknown>): Promise<T> {
     await this.opened;
     if (this.closed) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'SDK 连接已关闭');
+      throw new OmniError(ErrorCode.NOT_READY, 'SDK 连接已关闭');
     }
     const id = this.nextId;
     this.nextId += 1;

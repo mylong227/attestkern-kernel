@@ -75,7 +75,7 @@ export class DisclosurePacks {
       if (privateReceipts && certificate.receipt !== undefined) {
         const count = certificate.receipt.receiptCount;
         if (!Number.isSafeInteger(count) || count < 0 || count > (options.receipts?.length ?? 0)) {
-          throw new OmniError(ErrorCode.UNKNOWN, '披露证书的回执条数超出所提供的回执链，形成悬空承诺');
+          throw new OmniError(ErrorCode.LIMIT_EXCEEDED, '披露证书的回执条数超出所提供的回执链，形成悬空承诺');
         }
         const prefix = options.receipts!.slice(0, count);
         new ReceiptChain({ issuerId: certificate.receipt.issuerId, previous: prefix });

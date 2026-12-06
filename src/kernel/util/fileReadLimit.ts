@@ -33,7 +33,7 @@ export class FileReadLimit {
       return;
     }
     if (size > FileReadLimit.MAX_TEXT_BYTES) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
         `文件过大（${String(size)} 字节 > ${String(FileReadLimit.MAX_TEXT_BYTES)} 字节上限）：拒绝整文件读入；请改用分段/流式手段`,
       );
     }

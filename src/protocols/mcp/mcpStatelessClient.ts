@@ -289,7 +289,7 @@ export class McpStatelessClient implements McpClientPort {
     filter: McpSubscriptionFilter,
     handlers: McpSubscriptionHandlers = {},
   ): Promise<McpSubscription> {
-    if (this.closed) throw new OmniError(ErrorCode.UNKNOWN, `MCP v2 客户端已关闭`);
+    if (this.closed) throw new OmniError(ErrorCode.NOT_READY, `MCP v2 客户端已关闭`);
     const id = this.nextId;
     this.nextId += 1;
     return this.subscriptions.open(id, filter, handlers);
@@ -382,7 +382,7 @@ export class McpStatelessClient implements McpClientPort {
     params: Record<string, unknown>,
     extraMeta?: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
-    if (this.closed) throw new OmniError(ErrorCode.UNKNOWN, `MCP v2 客户端已关闭`);
+    if (this.closed) throw new OmniError(ErrorCode.NOT_READY, `MCP v2 客户端已关闭`);
     const requestId = this.nextId;
     this.nextId += 1;
     const response = await new Promise<RpcResponse>((resolve, reject) => {

@@ -29,7 +29,7 @@ export class ProjectInstructions {
     return async (path: string): Promise<string> => {
       const info = await stat(path);
       if (info.size > maxBytes) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.LIMIT_EXCEEDED, 
           `常驻指令文件超过读取上限：${String(path)}（${String(info.size)} > ${String(maxBytes)} 字节）`,
         );
       }

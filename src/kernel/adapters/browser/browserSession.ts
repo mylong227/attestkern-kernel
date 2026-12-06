@@ -179,7 +179,7 @@ export class BrowserSession implements BrowserActionPort {
    */
   private async ensureSession(): Promise<void> {
     if (this.closed) {
-      throw new OmniError(ErrorCode.UNKNOWN, `浏览器会话已关闭`);
+      throw new OmniError(ErrorCode.NOT_READY, `浏览器会话已关闭`);
     }
     if (this.client !== undefined && this.pageSessionId !== undefined) {
       return;
@@ -205,7 +205,7 @@ export class BrowserSession implements BrowserActionPort {
     const locate = this.options.locate ?? ChromeLocator.locate;
     const lookup = locate({ explicit: this.options.chromePath });
     if (lookup.executable === null) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_FOUND, 
         `未找到 Chrome/Edge 可执行文件。可用 CHROME_PATH 环境变量指定绝对路径后重试。` +
           `已尝试：${String(lookup.searched.slice(0, 8).join(' / '))}${String(lookup.searched.length > 8 ? ' …' : '')}`,
       );
@@ -400,7 +400,7 @@ export class BrowserSession implements BrowserActionPort {
    */
   private requireClient(): CdpClient {
     if (this.client === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `浏览器会话尚未建立`);
+      throw new OmniError(ErrorCode.NOT_READY, `浏览器会话尚未建立`);
     }
     return this.client;
   }
@@ -412,7 +412,7 @@ export class BrowserSession implements BrowserActionPort {
    */
   private requireSession(): string {
     if (this.pageSessionId === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `浏览器页面会话尚未建立`);
+      throw new OmniError(ErrorCode.NOT_READY, `浏览器页面会话尚未建立`);
     }
     return this.pageSessionId;
   }
