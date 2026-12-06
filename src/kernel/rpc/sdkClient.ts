@@ -10,16 +10,19 @@
  */
 import type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
 import { PendingRequests } from '../util/concurrency/pendingRequests.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 import { log } from '../util/logger.ts';
 import { jsonRpc,type RpcMessage,type RpcResponse } from './jsonRpc.ts';
 import type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
 export type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
 
 import type { EventHandler } from "./sdkClient/eventHandler.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** SDK 客户端：请求-响应 + 服务端通知订阅（生成的 SDK 直接接这两个能力）。 */
 export class SdkClient {
+  /** 是否已关闭：关闭后的 call 立即失败，不再挂起到超时。 */
+  private closed = false;
+
   /** 等待响应的请求表：请求 id → 收尾通道（超时 / 连接关闭都会移出）。 */
   private readonly pending = new PendingRequests<number, RpcResponse>();
   /** 通知订阅表：事件名 → 处理器集合。 */
@@ -53,6 +56,9 @@ export class SdkClient {
    */
   public async call<T>(method: string, params: Record<string, unknown>): Promise<T> {
     await this.opened;
+    if (this.closed) {
+      throw new OmniError(ErrorCode.UNKNOWN, 'SDK 连接已关闭');
+    }
     const id = this.nextId;
     this.nextId += 1;
     const response = await new Promise<RpcResponse>((resolve, reject) => {

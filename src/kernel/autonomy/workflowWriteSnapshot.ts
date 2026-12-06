@@ -26,6 +26,7 @@ export class WorkflowWriteSnapshot {
   public static capture(workspaceRoot: string, paths: readonly string[]): WorkflowWriteSnapshot {
     const root = resolve(workspaceRoot);
     const entries: FileSnapshot[] = [];
+    const seen = new Set<string>();
     for (const relative of paths) {
       let absolute: string;
       try {
@@ -33,8 +34,10 @@ export class WorkflowWriteSnapshot {
       } catch {
         continue;
       }
-      // 防越界：声明路径不得解析到工作区外。
+      // 防越界：声明路径不得解析到工作区外；同一路径的相对/绝对写法只记一次。
       if (absolute !== root && !absolute.startsWith(root + sep)) continue;
+      if (seen.has(absolute)) continue;
+      seen.add(absolute);
       try {
         if (!existsSync(absolute)) {
           entries.push({ path: absolute, existed: false });

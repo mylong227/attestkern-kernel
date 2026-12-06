@@ -332,7 +332,7 @@ export class ToolExposurePlanner {
     //（缺省 append = A/B 优选；asc 保留被证伪方案作对照基线）。
     const orderedNames =
       input.order === 'asc'
-        ? ToolExposurePlanner.sorted([...previousSet, ...input.fresh.visible])
+        ? ToolExposurePlanner.sorted([...new Set([...previousSet, ...input.fresh.visible])])
         : [...previousSet, ...added];
     const ordered = orderedNames
       .map((name) => byName.get(name))
