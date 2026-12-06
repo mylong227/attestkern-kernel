@@ -419,9 +419,9 @@ export class SemanticIndexCache {
   private evictIfNeeded(): void {
     while (this.cache.size > SemanticIndexCache.MAX_ENTRIES) {
       const oldest = this.cache.keys().next();
-      if (oldest.done === true) {
-        return;
-      }
+      // 循环条件保证 cache 非空 ⇒ 迭代器必有值，`done` 分支不可达（类型收口）。
+      /* v8 ignore next 1 */
+      if (oldest.done === true) return;
       this.cache.delete(oldest.value);
     }
   }

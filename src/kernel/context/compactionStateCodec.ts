@@ -18,6 +18,8 @@ import type { FingerprintSegment } from "./compactionStateCodec/fingerprintSegme
  * `headFingerprint` 必须跨进程一致：JSON 键序由消息构造方保证，本类不再排序。
  */
 export class CompactionStateCodec {
+  // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /** 工具调用序列化键缓存（按数组身份；热路径每步复用）。 */

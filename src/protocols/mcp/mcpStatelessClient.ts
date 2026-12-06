@@ -252,6 +252,9 @@ export class McpStatelessClient implements McpClientPort {
   }
 
   private static taskOf(value: unknown): McpTaskRecord | undefined {
+    // 唯一调用方传 `result`（JSON-RPC 响应对象，恒为普通对象）⇒ 非对象/空/数组分支不可达，
+    // 这里只为类型收口与未来直接调用保留守卫。
+    /* v8 ignore next 1 */
     if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
     const record = value as Record<string, unknown>;
     if (typeof record['taskId'] !== 'string' || record['taskId'] === '') return undefined;

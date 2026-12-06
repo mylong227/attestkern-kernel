@@ -27,6 +27,8 @@ import { Canonical } from '../context/canonical.ts';
  */
 export class ModelRequestHash {
   /** 纯静态类：禁止实例化。 */
+  // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
+  /* v8 ignore next 1 */
   private constructor() {}
   /** 最多记住几条请求的前缀（同一进程里多会话交错推进时各占一槽；LRU 淘汰）。 */
   private static readonly MAX_SLOTS = 4;

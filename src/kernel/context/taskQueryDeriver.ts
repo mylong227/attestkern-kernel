@@ -9,6 +9,8 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
  * 不是用户意图，一律排除——否则任务文本中途漂移，repo-map 与工具暴露会跟着抖动。
  */
 export class TaskQueryDeriver {
+  // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /** 最多回看的真实 user 消息条数。 */

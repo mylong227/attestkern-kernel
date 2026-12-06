@@ -53,6 +53,8 @@ export class ObservationCompressor {
     if (text.length <= maxChars) return text;
     const head = Math.floor(maxChars * 0.7);
     const tail = maxChars - head - 20;
+    // clip 的唯一调用方把 maxChars 夹到 >= 256 ⇒ tail >= 57 恒正，`tail > 0` 的假支不可达。
+    /* v8 ignore next 1 */
     return `${String(text.slice(0, head))}\n…（预览截断）…\n${String(tail > 0 ? text.slice(-tail) : '')}`;
   }
 }

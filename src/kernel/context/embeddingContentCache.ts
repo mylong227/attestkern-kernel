@@ -110,6 +110,8 @@ export class EmbeddingContentCache {
     if (this.maxEntries > 0) {
       while (this.entries.size > this.maxEntries) {
         const oldest = this.entries.keys().next();
+        // 循环条件保证 entries 非空 ⇒ 迭代器必有值，`done` 分支不可达（类型收口）。
+        /* v8 ignore next 1 */
         if (oldest.done === true) return;
         this.entries.delete(oldest.value);
       }

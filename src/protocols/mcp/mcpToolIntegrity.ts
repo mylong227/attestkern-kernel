@@ -49,6 +49,9 @@ export class McpToolIntegrity {
       this.remember(server, current, currentHashes);
       return { ok: true, changed: false, previous, current, changedTools: [] };
     }
+    // remember() 同时写 fingerprints 与 toolHashes，且无删除接口 ⇒ 有 previous 必有逐工具
+    // 指纹；`?? new Map()` 仅为类型收口，运行期不可达。
+    /* v8 ignore next 1 */
     const before = this.toolHashes.get(server) ?? new Map<string, string>();
     const changedTools = [...currentHashes.keys(), ...before.keys()].filter(
       (name) => before.get(name) !== currentHashes.get(name),

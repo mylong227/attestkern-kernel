@@ -17,6 +17,8 @@ export class ToolOutputLeak {
   public static readonly MIN_FRAGMENT_CHARS = 16;
 
   /** 纯静态类：禁止实例化。 */
+  // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /**

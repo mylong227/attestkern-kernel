@@ -71,6 +71,8 @@ export class DeterministicCompressor {
       cache.size > 1
     ) {
       const oldest = cache.keys().next();
+      // 循环条件保证 cache.size > 1 ⇒ 迭代器必有值，`done` 的假分支不可达（类型收口）。
+      /* v8 ignore next 1 */
       if (oldest.done === true) break;
       cache.delete(oldest.value);
       total -= oldest.value.length;

@@ -95,6 +95,9 @@ export class CandidateSearch {
         [...tf.values()].reduce((a, b) => a + b, 0),
       );
       for (const [t, c] of tf) {
+        // df 由同一 `corpus.fileText` 全集构建，t 来自其中的文件文本 ⇒ 必然在 df 中；
+        // `?? 0` 仅为类型收口。
+        /* v8 ignore next 1 */
         const d = df.get(t) ?? 0;
         const idf = Math.log((N - d + 0.5) / (d + 0.5) + 1);
         fb.set(t, (fb.get(t) ?? 0) + (c / len) * idf);

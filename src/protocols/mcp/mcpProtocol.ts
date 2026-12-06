@@ -219,6 +219,8 @@ export namespace McpProtocol {
     METHOD_RESOURCES_LIST,
     METHOD_RESOURCES_READ,
     METHOD_RESOURCES_TEMPLATES_LIST,
+    // v8 在该数组字面量收尾处生成一个无任何运行路径的空分支（工具链伪分支），忽略。
+    /* v8 ignore next 1 */
   ];
 }
 

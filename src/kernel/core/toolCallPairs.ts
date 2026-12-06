@@ -127,6 +127,9 @@ export class ToolCallPairs {
         callId,
         name: namedIds.get(callId),
         index,
+        // occurrences 与 firstIndex 在同一分支写入（有 firstIndex 必有 occurrences），
+        // 运行期 `?? 1` 不可达，只为满足 noUncheckedIndexedAccess 的类型收口。
+        /* v8 ignore next 1 */
         occurrences: occurrences.get(callId) ?? 1,
       });
     }

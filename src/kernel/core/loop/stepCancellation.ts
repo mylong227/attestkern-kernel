@@ -8,6 +8,8 @@ import { CancelledError } from './cancelledError.ts';
  * 两者在此汇合，使工具层拿到本会话取消令牌并下传子代。
  */
 export class StepCancellation {
+  // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /**

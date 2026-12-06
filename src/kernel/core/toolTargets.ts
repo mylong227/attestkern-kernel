@@ -9,6 +9,8 @@ import type { ToolCall } from '../../contracts/ports/tool/tool.ts';
  */
 export class ToolTargets {
   /** 纯静态类：禁止实例化。 */
+  // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /**
@@ -33,6 +35,8 @@ export class ToolTargets {
         for (const line of patch.split(/\r?\n/u)) {
           const match = /^(?:\+\+\+|---) (.+)$/u.exec(line);
           if (match === null) continue;
+          // 正则带一个捕获组，match 非空时 match[1] 恒为字符串；`?.`/`??` 仅为类型收口。
+          /* v8 ignore next 1 */
           const raw = match[1]?.trim() ?? '';
           if (raw === '' || raw === '/dev/null') continue;
           const normalized = raw.replace(/^[ab]\//u, '');

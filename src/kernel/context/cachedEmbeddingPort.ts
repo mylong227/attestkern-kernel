@@ -80,6 +80,8 @@ export class CachedEmbeddingPort implements EmbeddingPort {
           continue;
         }
         out[at] = vector;
+        // missTexts 与 missIndexes 同步 push（等长），j 在界内 ⇒ 恒存在；`?? ''` 仅为类型收口。
+        /* v8 ignore next 1 */
         this.cache.store(missTexts[j] ?? '', role, vector);
       }
     }

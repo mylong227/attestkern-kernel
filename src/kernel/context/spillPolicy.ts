@@ -33,6 +33,9 @@ export class SpillPolicy {
     }
     let end = limit;
     // 若截断点上落在「续字节」（10xxxxxx），说明该字符被切成半个 ⇒ 退回其首字节位置。
+    // 进入循环时 end = limit < buf.length（上面已判短返回）且只在 >0 时递减 ⇒ 索引恒有效；
+    // `?? 0` 仅为类型收口。
+    /* v8 ignore next 1 */
     while (end > 0 && ((buf[end] ?? 0) & 0xc0) === 0x80) {
       end -= 1;
     }

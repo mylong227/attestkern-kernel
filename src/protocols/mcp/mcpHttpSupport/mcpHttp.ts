@@ -11,6 +11,8 @@ import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 
 /** MCP Streamable HTTP 协议辅助（纯静态领域类：配置归一化/信封归一化/头校验/CORS 的唯一实现）。 */
 export class McpHttp {
+  // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
+  /* v8 ignore next 1 */
   private constructor() {}
 
   /** 默认 MCP 端点路径。 */

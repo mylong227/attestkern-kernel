@@ -119,6 +119,9 @@ export class LayeredCodeGraph {
       else arr.push(i);
     }
     for (const arr of byFile.values()) {
+      // byFile 的 id 只来自已定义符号（undefined 槽位在上面已 continue），`?.`/`??` 仅为
+      // noUncheckedIndexedAccess 的类型收口，运行期不可达。
+      /* v8 ignore next 1 */
       arr.sort((a, b) => (symbols[a]?.line ?? 0) - (symbols[b]?.line ?? 0));
     }
     return byFile;
@@ -222,6 +225,8 @@ export class LayeredCodeGraph {
         const hostLayer = layers[hostId];
         if (hostLayer === undefined) continue;
 
+        // 循环条件 li < lines.length 保证该行存在，`?? ''` 仅为类型收口。
+        /* v8 ignore next 1 */
         for (const tok of new Set(Bm25Index.tokenize(lines[li] ?? ''))) {
           if (tok.length < 3 || NOISE_NAMES.has(tok)) continue;
           const ids = nameToIds.get(tok);
@@ -324,6 +329,8 @@ export class LayeredCodeGraph {
   public static moduleOf(rel: string): string {
     const parts = rel.split('/');
     if (parts.length <= 1) return '.';
+    // split 结果在 length > 1 时必有首元素，`?? '.'` 仅为类型收口。
+    /* v8 ignore next 1 */
     return parts[0] ?? '.';
   }
 
@@ -372,8 +379,12 @@ export class LayeredCodeGraph {
       [];
     let si = 0;
     for (let i = 0; i < lines.length; i += 1) {
+      // indents 与 lines 等长，i 在界内 ⇒ 恒存在；`?? 0` 仅为类型收口。
+      /* v8 ignore next 1 */
       const curIndent = indents[i] ?? 0;
       // 把行号 <= i 的新符号压栈。
+      // while 条件保证 si < localSyms.length ⇒ localSyms[si] 恒存在；`?.`/`??` 仅为类型收口。
+      /* v8 ignore next 1 */
       while (si < localSyms.length && (localSyms[si]?.line ?? 0) - 1 <= i) {
         const s = localSyms[si];
         if (s !== undefined) {
@@ -384,6 +395,8 @@ export class LayeredCodeGraph {
       // 弹出缩进 > 当前行的（作用域已闭合）与超出跨度的。
       while (stack.length > 0) {
         const top = stack[stack.length - 1];
+        // stack.length > 0 保证末端元素存在，该守卫仅服务于类型收口。
+        /* v8 ignore next 1 */
         if (top === undefined) break;
         if (top.indent > curIndent || i - top.line > maxSpan) stack.pop();
         else break;
@@ -449,6 +462,8 @@ export class LayeredCodeGraph {
     for (let i = 0; i < scores.length; i += 1) {
       const f = symbols[i]?.file;
       if (f === undefined) continue;
+      // scores 与 graph.n 等长，i 在 [0, scores.length) 内 ⇒ 恒存在；`?? 0` 仅为类型收口。
+      /* v8 ignore next 1 */
       const v = scores[i] ?? 0;
       if (v <= 0) continue;
       const cur = byFile.get(f) ?? 0;

@@ -62,6 +62,8 @@ export class SeedFusion {
       if (bm25Max > 0) seed.set(h.id, (h.score / bm25Max) * 0.6);
     }
     for (const h of resHits) {
+      // resHits 非空时按 >1e-4 阈值收集，resMax 必 >0；空集合不进循环 ⇒ 假支不可达。
+      /* v8 ignore next 1 */
       const norm = resMax > 0 ? h.score / resMax : 0;
       const cur = seed.get(h.id) ?? 0;
       seed.set(h.id, Math.max(cur, norm * 0.4));

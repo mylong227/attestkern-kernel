@@ -67,6 +67,9 @@ export class TokenEstimatorCalibrator {
     const report = this.report();
     if (report.samples < minSamples) return 1;
     const factor = report.factor;
+    // report.factor 由「实际/估算」中位数得到，样本经过 observe 的正有限值过滤 ⇒ 恒为正有限值；
+    // 该守卫是类型收口，运行期不可达。
+    /* v8 ignore next 1 */
     if (!Number.isFinite(factor) || factor <= 0) return 1;
     return 1 / Math.min(1.5, Math.max(0.67, factor));
   }
@@ -78,8 +81,12 @@ export class TokenEstimatorCalibrator {
    * @returns 分位值。
    */
   private static percentile(sorted: readonly number[], q: number): number {
+    // 唯一调用方只在 samples 非空时调用（errors/factors 与样本数等长）⇒ 空数组分支不可达。
+    /* v8 ignore next 1 */
     if (sorted.length === 0) return 0;
     const index = Math.min(sorted.length - 1, Math.max(0, Math.floor((sorted.length - 1) * q)));
+    // index 已夹在 [0, length-1] ⇒ 恒存在；`?? 0` 仅为类型收口。
+    /* v8 ignore next 1 */
     return sorted[index] ?? 0;
   }
 }
