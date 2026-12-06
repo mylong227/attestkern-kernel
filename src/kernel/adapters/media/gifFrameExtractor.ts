@@ -120,7 +120,7 @@ export class GifFrameExtractor implements MediaFrameExtractor {
           `总时长 ${String(structure.totalDurationMs)}ms）`,
       );
     }
-    const source =
+    const [source, damaged] =
       request.selection.strategy === 'scene'
         ? this.sceneFrames(bytes, structure, request, window, notes)
         : GifFrameExtractor.uniformFrames(bytes, structure, request, window);
@@ -138,9 +138,11 @@ export class GifFrameExtractor implements MediaFrameExtractor {
           `已按时间均匀保留 ${String(budget.frames.length)} 帧、丢弃 ${String(budget.dropped)} 帧`,
       );
     }
-    if (structure.damagedFrameCount > 0) {
+    if (damaged > 0) {
+      // 结构扫描（skipPixels）从不调用 composite，damagedFrameCount 恒为 0；
+      // 必须取**像素解码**的计数，否则这条说明在真实路径永不出现。
       notes.push(
-        `源中有 ${String(structure.damagedFrameCount)} 帧压缩数据不完整（已按容错语义还原，可能有色块缺失）`,
+        `源中有 ${String(damaged)} 帧压缩数据不完整（已按容错语义还原，可能有色块缺失）`,
       );
     }
     return {
@@ -165,7 +167,7 @@ export class GifFrameExtractor implements MediaFrameExtractor {
     structure: GifAnimation,
     request: FrameExtractionRequest,
     window: SampleWindow,
-  ): EncodableFrame[] {
+  ): readonly [EncodableFrame[], number] {
     const selected = MediaFrameSampler.uniform(
       structure.timeline,
       window.startMs,
@@ -173,7 +175,7 @@ export class GifFrameExtractor implements MediaFrameExtractor {
       request.selection.maxFrames,
     );
     if (selected.length === 0) {
-      return [];
+      return [[], 0];
     }
     const decode = GifDecoder.decode(bytes, {
       wantedIndices: new Set(selected.map((entry) => entry.sourceIndex)),
@@ -197,7 +199,7 @@ export class GifFrameExtractor implements MediaFrameExtractor {
         );
       }
     }
-    return frames;
+    return [frames, decode.damagedFrameCount];
   }
 
   /**
@@ -216,14 +218,14 @@ export class GifFrameExtractor implements MediaFrameExtractor {
     request: FrameExtractionRequest,
     window: SampleWindow,
     notes: string[],
-  ): EncodableFrame[] {
+  ): readonly [EncodableFrame[], number] {
     const selector = new FrameSceneSelector({
       threshold: request.selection.sceneThreshold,
       maxFrames: request.selection.maxFrames,
       minGapMs: SCENE_MIN_GAP_MS,
     });
     const lastIndex = GifFrameExtractor.lastIndexWithin(structure.timeline, window.endMs);
-    GifDecoder.decode(bytes, {
+    const decoded = GifDecoder.decode(bytes, {
       // 2026-11-12 审计 P1（M53）：retention 必须全权交给 onFrame——旧实现不传
       // wantedIndices ⇒ 解码器把**每一帧**的全画布 RGBA 快照常驻 retained
       //（4096² 上限 64 MiB/帧），几百帧 GIF 场景采样直接 OOM。
@@ -247,14 +249,14 @@ export class GifFrameExtractor implements MediaFrameExtractor {
     notes.push(
       `场景采样：按变化像素占比阈值 ${String(request.selection.sceneThreshold)} 选出 ${String(chosen.length)} 帧`,
     );
-    return chosen.map((frame) => ({
+    return [chosen.map((frame) => ({
       sourceIndex: frame.sourceIndex,
       timestampMs: frame.timestampMs,
       durationMs: frame.delayMs,
       rgba: frame.rgba,
       width: frame.width,
       height: frame.height,
-    }));
+    })), decoded.damagedFrameCount];
   }
 
   /**
