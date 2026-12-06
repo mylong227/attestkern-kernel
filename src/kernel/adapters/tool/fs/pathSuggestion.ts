@@ -80,7 +80,8 @@ export class PathSuggestion implements PathSuggestionPort {
       // 完整路径前缀命中 > 目录同位 > 文件名相同 > 文件名相似度。
       if (bare === normalized) score = 100;
       else if (wantedDir !== '' && (bare.startsWith(`${wantedDir}/`) || bare === wantedDir)) score = 70;
-      else if (name.toLowerCase() === wantedName.toLowerCase()) score = 50;
+      // 文件名完全相同必须排在最前：similarity 的上限也是 100，给 50 会输给相似项。
+      else if (name.toLowerCase() === wantedName.toLowerCase()) score = 100;
       else score = PathSuggestion.similarity(name.toLowerCase(), wantedName.toLowerCase());
       if (score >= 40) scored.push({ path: bare, score });
     }
@@ -124,7 +125,8 @@ export class PathSuggestion implements PathSuggestionPort {
     try {
       const raw = readdirSync(absoluteRoot === '' ? '.' : absoluteRoot, { withFileTypes: true });
       if (raw.length > PathSuggestion.MAX_PER_DIR) return;
-      entries = raw.map((entry) => entry.name);
+      // 只把**文件**放进裸名清单：目录另有带 / 的形态，双写会让目录名成为文件候选。
+      entries = raw.filter((entry) => !entry.isDirectory()).map((entry) => entry.name);
       dirs = raw.filter((entry) => entry.isDirectory() && !PathSuggestion.SKIP_DIRS.has(entry.name)).map((entry) => entry.name);
     } catch {
       return;

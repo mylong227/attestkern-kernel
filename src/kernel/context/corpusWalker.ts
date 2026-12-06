@@ -171,9 +171,7 @@ export class CorpusWalker {
    * @returns 无返回值。
    */
   private static walkInto(state: WalkState, dir: string, absRoot: string): void {
-    if (state.truncated) {
-      return;
-    }
+    // 截断检查下沉到循环内（入口检查在唯一调用链上不可达，属死防御）。
     for (const entry of CorpusWalkGate.sortedEntries(dir)) {
       if (state.truncated) {
         return;
@@ -211,9 +209,6 @@ export class CorpusWalker {
     chunkEntries: number,
     counter: { n: number },
   ): Promise<void> {
-    if (state.truncated) {
-      return;
-    }
     for (const entry of CorpusWalkGate.sortedEntries(dir)) {
       if (state.truncated) {
         return;
