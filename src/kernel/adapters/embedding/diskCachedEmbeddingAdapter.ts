@@ -331,7 +331,7 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
 
     // 回源失败的槽位（内层返回短数组）补零向量：契约要求与输入等长，
     // 返回 undefined 会迫使每个调用方都写一遍收窄（且语义索引会静默漏条）。
-    return out.map((v) => v ?? new Array<number>(this.dim).fill(0));
+    return Array.from({ length: out.length }, (_unused, index) => out[index] ?? new Array<number>(this.dim).fill(0));
   }
 
   /**
