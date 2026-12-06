@@ -99,3 +99,21 @@ test('Bm25Index：未收录词、limit<=0、空索引与越界替换的边界', 
   assert.throws(() => index.setDocument(1.5, []), /槽位越界/u);
   assert.equal(index.slotCount, 2);
 });
+
+test('OmniCliLocator：源码仓内产物默认不信任；OMNI_ALLOW_LOCAL_NATIVE=1 才使用', async () => {
+  const { fileURLToPath } = await import('node:url');
+  const repoRoot = fileURLToPath(new URL('../../../../', import.meta.url));
+  const name = process.platform === 'win32' ? 'omni-cli.exe' : 'omni-cli';
+  const local = join(repoRoot, 'native', `${process.platform}-${process.arch}`, name);
+  onlyTheseExist([local, join(repoRoot, 'package.json')]);
+  assert.equal(
+    KernelEnv.withSnapshot({ OMNI_CLI_BIN: '', PATH: '', OMNI_ALLOW_LOCAL_NATIVE: '1' }, () =>
+      OmniCliLocator.tryLocate(),
+    ),
+    local,
+  );
+  assert.equal(
+    KernelEnv.withSnapshot({ OMNI_CLI_BIN: '', PATH: '' }, () => OmniCliLocator.tryLocate()),
+    undefined,
+  );
+});

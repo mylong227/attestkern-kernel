@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
  */
 export const ENV = {
   agentsSkills: 'OMNI_AGENTS_SKILLS',
+  allowLocalNative: 'OMNI_ALLOW_LOCAL_NATIVE',
   allowRemotePlugins: 'OMNI_ALLOW_REMOTE_PLUGINS',
   browserEngine: 'OMNI_BROWSER_ENGINE',
   cacheHitWarn: 'OMNI_CACHE_HIT_WARN',

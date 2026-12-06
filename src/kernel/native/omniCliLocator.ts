@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KernelEnv } from '../config/kernelEnv.ts';
+import { ENV,KernelEnv } from '../config/kernelEnv.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /** 定位平台原生产物或显式安装的启动器；缺失即报错。 */
 export class OmniCliLocator {
   /** 环境变量覆盖（测试/自定义安装路径）。 */
-  private static readonly ENV_KEY = 'OMNI_CLI_BIN';
+  private static readonly ENV_KEY = ENV.cliBin;
   /** 可执行文件名（Windows 带扩展名）。 */
   // 平台专属：Windows 主机上非 win32 取值不可达（Linux CI 走该分支）。
   /* v8 ignore next */
@@ -23,12 +23,19 @@ export class OmniCliLocator {
       return explicit;
     }
     const root = OmniCliLocator.repoRoot();
-    for (const candidate of [
+    // 源码仓/任意克隆里的 native/ 产物不可信（克隆即可投放同名 exe）。
+    // 只有 npm 安装位置（包根在 node_modules 下）或显式 OMNI_ALLOW_LOCAL_NATIVE=1 才信任本地产物。
+    const installed = root.split(sep).includes('node_modules');
+    const allowLocal = installed || KernelEnv.current()[ENV.allowLocalNative] === '1';
+    const localCandidates = [
       join(root, 'native', `${process.platform}-${process.arch}`, OmniCliLocator.BINARY_NAME),
       join(root, 'target', 'release', OmniCliLocator.BINARY_NAME),
       join(root, 'target', 'debug', OmniCliLocator.BINARY_NAME),
-    ]) {
-      if (existsSync(candidate)) return candidate;
+    ];
+    if (allowLocal) {
+      for (const candidate of localCandidates) {
+        if (existsSync(candidate)) return candidate;
+      }
     }
     // 平台/产物：仓内 native/<platform>-<arch>/ 原生产物存在时上面已提前返回；本兜底
     // 只在「无原生产物且进程环境无 PATH」的极端环境可达（单测无法同时满足这两个条件）。
