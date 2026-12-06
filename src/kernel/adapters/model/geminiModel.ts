@@ -544,7 +544,7 @@ export class GeminiModel implements ModelPort {
     }
     const finishReason =
       GeminiWire.finishReasonOf(candidate?.finishReason) ??
-      (body.promptFeedback?.blockReason === undefined ? undefined : 'content_filter');
+      (GeminiModel.blockReasonOf(body) === undefined ? undefined : 'content_filter');
     if (finishReason !== undefined) {
       output.finishReason = finishReason;
     }
@@ -611,7 +611,7 @@ export class GeminiModel implements ModelPort {
     }
     const finishReason =
       GeminiWire.finishReasonOf(candidate?.finishReason) ??
-      (frame.promptFeedback?.blockReason === undefined ? undefined : 'content_filter');
+      (GeminiModel.blockReasonOf(frame) === undefined ? undefined : 'content_filter');
     if (finishReason !== undefined) {
       state.finishReason = finishReason;
     }
