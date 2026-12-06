@@ -86,7 +86,12 @@ export class Ed25519PublicKey {
     let key: KeyObject;
     try {
       if (Buffer.isBuffer(keyMaterial)) {
-        key = createPublicKey(keyMaterial);
+        try {
+          key = createPublicKey(keyMaterial);
+        } catch {
+          // 文档承诺支持 SPKI DER：PEM 解析失败后按 DER/SPKI 再解一次。
+          key = createPublicKey({ key: keyMaterial, format: 'der', type: 'spki' });
+        }
       } else if (keyMaterial.trim().startsWith(SSH_ALGORITHM)) {
         const decoded = Ed25519PublicKey.decodeSsh(keyMaterial);
         if (typeof decoded === 'string') return false;

@@ -14,7 +14,7 @@ export class McpSecretGuard {
 
   /** 键值形态的敏感字段（表单 / query / 日志）。 */
   private static readonly KEY_VALUE =
-    /(\b(?:access_token|refresh_token|id_token|client_secret|code_verifier|code)=)([^&\s,;'"]+)/giu;
+    /(\b(?:access_token|refresh_token|id_token|token|client_secret|api_key|apikey|code_verifier|code)=)([^&\s,;'"]+)/giu;
 
   /** Authorization 头形态。 */
   private static readonly BEARER = /(Bearer\s+)[A-Za-z0-9\-._~+/]+=*/giu;
