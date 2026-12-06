@@ -167,7 +167,13 @@ export class Rfc3161CertificateChain {
     if (extensions.keyUsage === undefined) {
       return fail(`叶子证书缺少 keyUsage 扩展（RFC 3161 §2.3 要求 digitalSignature / nonRepudiation）`);
     }
-    const usage = Rfc3161CertificateChain.keyUsageBits(extensions.keyUsage);
+    let usage: ReturnType<typeof Rfc3161CertificateChain.keyUsageBits>;
+    try {
+      usage = Rfc3161CertificateChain.keyUsageBits(extensions.keyUsage);
+    } catch (error) {
+      // 扩展形态非法（keyUsage 不是 BIT STRING）：与其它证书问题同口径返回 {ok:false}，不抛裸 DerError。
+      return fail(`叶子证书 keyUsage 无法解析：${String(error instanceof Error ? error.message : String(error))}`);
+    }
     if (!usage.digitalSignature && !usage.nonRepudiation) {
       return fail(`叶子证书 keyUsage 未置 digitalSignature / nonRepudiation（不能用于签名时间戳）`);
     }

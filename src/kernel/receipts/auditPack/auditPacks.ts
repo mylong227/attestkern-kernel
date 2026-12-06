@@ -362,12 +362,12 @@ export class AuditPacks {
   private static verifySummarySignature(
     signed: SignedReceiptSummary,
     trustStore: TrustStore | undefined,
-    problems: ReceiptProblem[],
+    pushProblem: (problem: ReceiptProblem) => void,
   ): { readonly checked: boolean; readonly valid: boolean } {
     const signature = signed.signature;
     const keyMaterial = trustStore?.[signature.kid];
     if (keyMaterial === undefined) {
-      problems.push({
+      pushProblem({
         code: 'UNPROVEN_ORIGIN',
         seq: 0,
         detail: `摘要签名存在但信任根没有 kid=${String(signature.kid)} 的公钥——来源未证明`,
@@ -381,7 +381,7 @@ export class AuditPacks {
         typeof keyMaterial === 'string' ? keyMaterial : Buffer.from(keyMaterial),
       );
       if (!valid) {
-        problems.push({
+        pushProblem({
           code: 'SIGNATURE_INVALID',
           seq: 0,
           detail: `摘要签名验证失败（kid=${String(signature.kid)}）——摘要被改或签名不匹配`,
@@ -389,7 +389,7 @@ export class AuditPacks {
       }
       return { checked: true, valid };
     } catch (error) {
-      problems.push({
+      pushProblem({
         code: 'SIGNATURE_INVALID',
         seq: 0,
         detail: `摘要验签异常：${String(ErrorMessage.of(error))}`,
@@ -495,7 +495,7 @@ export class AuditPacks {
     }
     let commitment: { readonly checked: boolean; readonly valid: boolean } | undefined;
     if (expected !== undefined && 'summary' in expected) {
-      commitment = AuditPacks.verifySummarySignature(expected, trustStore, problems);
+      commitment = AuditPacks.verifySummarySignature(expected, trustStore, (problem) => problems.push(problem));
     }
     const chainOkAll = verdicts.every((v) => v.chainOk);
     // `anchored` 只认 Rfc3161Verifier 的 verified 结论（imprint + CMS 签名都过）；
@@ -639,7 +639,7 @@ export class AuditPacks {
       }
     }
     if (expected !== undefined && 'summary' in expected) {
-      AuditPacks.verifySummarySignature(expected, trustStore, problems);
+      AuditPacks.verifySummarySignature(expected, trustStore, (problem) => push(problem));
     }
     const structural = problems.filter(
       (problem) => !AuditPacks.ANCHOR_PROBLEM_CODES.has(problem.code) && problem.code !== 'UNPROVEN_ORIGIN',
