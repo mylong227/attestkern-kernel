@@ -35,6 +35,8 @@ export class Bootstrap {
     const clamped = p < 0 ? 0 : p > 1 ? 1 : p;
     const idx = Math.min(sorted.length - 1, Math.floor(clamped * sorted.length));
     const value = sorted[idx];
+    // 结构不可达：idx ∈ [0, len-1]（len>0 已判），三元只为 noUncheckedIndexedAccess 收窄。
+    /* v8 ignore next */
     return value === undefined ? 0 : value;
   }
 

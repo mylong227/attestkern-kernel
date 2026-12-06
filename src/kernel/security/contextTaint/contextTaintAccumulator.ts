@@ -35,6 +35,8 @@ export class ContextTaintAccumulator {
     }
     for (; this.cursor < events.length; this.cursor += 1) {
       const event = events[this.cursor];
+      // 结构不可达：游标 < 长度 ⇒ 下标必有值（noUncheckedIndexedAccess 的防御回退）。
+      /* v8 ignore next */
       if (event === undefined) continue;
       if (event.type === 'tool_call') {
         const payload = event.payload as { callId?: unknown; name?: unknown } | undefined;

@@ -221,6 +221,9 @@ export class ExecutionCertificates {
       if (!valid) {
         problems.push({ code: 'SIGNATURE_INVALID', detail: `证书签名验证失败（证书被改或签名不匹配）` });
       }
+      // 结构不可达：`Ed25519PublicKey.verifyMaterial` 内部已把「公钥非法 / 签名非 base64 /
+      // 验签抛错」统一归一为 `false`，不会向调用方抛异常——这里只是防御性兜底。
+      /* v8 ignore next 6 */
     } catch (error) {
       problems.push({
         code: 'SIGNATURE_INVALID',

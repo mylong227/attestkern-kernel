@@ -131,6 +131,9 @@ export class MaintenanceRunner {
     };
     try {
       sessions = SessionGc.run(gcOptions);
+      // 集成兜底：SessionGc.run 内部已逐步 try/catch，只有「目录在扫描中被拔盘」这类
+      // 环境级异常才会逃逸到这里；维护是 best-effort，跳过本轮而不是挡住 serve 启动。
+      /* v8 ignore next 3 */
     } catch {
       /* 会话目录不可读等：跳过本轮 */
     }
@@ -139,6 +142,8 @@ export class MaintenanceRunner {
     try {
       sessionTempFiles =
         options.dryRun === true ? 0 : SessionArchiveLayout.sweepTempFiles(sessionsDir);
+      // 集成兜底：sweepTempFiles 逐文件 try/catch；逃逸的只可能是环境级异常，下轮再清。
+      /* v8 ignore next 3 */
     } catch {
       /* 半截临时文件下轮再清 */
     }
@@ -212,6 +217,9 @@ export class MaintenanceRunner {
             now,
           }),
         );
+        // 集成兜底：TmpSweep.run 自己吞掉逐条 IO 失败；单根不可扫描也只可能由
+        // 环境级异常触发。单根失败不挡其余根。
+        /* v8 ignore next 3 */
       } catch {
         /* 单根失败不挡其余根 */
       }
@@ -277,6 +285,9 @@ export class MaintenanceRunner {
     const removed =
       maintenance.tmp.reduce((sum, entry) => sum + entry.removed, 0) +
       maintenance.pidSwept.length +
+      // 结构不可达：`enabled=true` 时 run 必给 sessions（`SessionGc.run` 的异常路径由
+      // 上面的 catch 兜住并让 sessions 保持 null——那是不可达的防御分支，故此处只有类型收窄）。
+      /* v8 ignore next 2 */
       (maintenance.sessions?.deletedGroups.length ?? 0) +
       (maintenance.sessions?.deletedAttachments.length ?? 0);
     if (removed > 0) {

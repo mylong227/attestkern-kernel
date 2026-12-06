@@ -85,6 +85,8 @@ export class FailurePatternMiner {
    */
   private domainOf(location: string): string {
     const normalized = location.split('\\').join('/');
+    // 结构不可达：String.split 恒返回至少一个元素（空串也算），`?? normalized` 只是收窄。
+    /* v8 ignore next */
     const first = normalized.split('/')[0] ?? normalized;
     return first.slice(0, 40);
   }

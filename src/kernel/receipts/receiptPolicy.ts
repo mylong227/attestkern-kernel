@@ -120,7 +120,8 @@ export class ReceiptPolicy {
     return {
       ...base,
       ok: base.ok && !policyFailed,
-      compliant: base.compliant && !policyFailed,
+      // 先判策略失败：策略通过时才需要读 base.compliant（否则 || 短路让该分支不可达）。
+      compliant: !policyFailed && base.compliant,
       problems,
     };
   }

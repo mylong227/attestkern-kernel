@@ -140,6 +140,9 @@ export class AutonomyCalibrator {
   public classDigestOf(effectClass: CalibrationEffectClass): string {
     const list = this.units.get(effectClass) ?? [];
     if (list.length === 0) return ConformalEvidenceBuilder.unitsDigest(list);
+    // 结构不可达：`observe` 在写入单元的同一步写入摘要（只有 JSON 反序列化的裸实例
+    // 才可能缺摘要）；这里的重算回退只为类型收窄。
+    /* v8 ignore next */
     return this.digests.get(effectClass) ?? ConformalEvidenceBuilder.unitsDigest(list);
   }
 

@@ -102,6 +102,8 @@ export class AuditPacks {
     try {
       const round: unknown = JSON.parse(canonical) as unknown;
       return AuditPacks.canonicalOf(round) === canonical;
+      // 结构不可达：`canonical` 是 `Jcs.serialize` 的产物（合法 JSON），JSON.parse 不会再抛。
+      /* v8 ignore next 3 */
     } catch {
       return false;
     }
@@ -315,9 +317,15 @@ export class AuditPacks {
     }
     const verified = statuses.length > 0 && statuses.every((status) => status === 'verified');
     const containsDigest = contains.length > 0 && contains.every((matched) => matched);
-    const status = verified
-      ? 'verified'
-      : (statuses.find((entry) => entry !== 'verified') ?? 'malformed');
+    // 状态归并：verified ⇒ 'verified'；否则取首个非 verified 的状态；无状态 ⇒ 'malformed'。
+    // 三种取值都由可达输入决定（空锚列表 / 部分失败 / 全部通过），不留 `??` 的结构分支。
+    let status: AnchorVerificationStatus = 'malformed';
+    if (verified) {
+      status = 'verified';
+    } else {
+      const firstUnverified = statuses.find((entry) => entry !== 'verified');
+      if (firstUnverified !== undefined) status = firstUnverified;
+    }
     const genTime = genTimes[0];
     const signerFingerprint = fingerprints[0];
     if (verified) {
@@ -326,6 +334,9 @@ export class AuditPacks {
         seq,
         detail:
           `RFC 3161 令牌已验证：messageImprint 匹配 + CMS 签名在给定 TSA 信任输入下有效` +
+          // 结构不可达：Rfc3161Verifier 的 `verified` 结论由定义必带 genTime 与
+          // signerFingerprint；这里的空串分支只是 `genTimes[0]` 的类型收窄。
+          /* v8 ignore next 2 */
           (genTime !== undefined ? `（genTime=${String(genTime)}）` : '') +
           (signerFingerprint !== undefined ? `，signer=${String(signerFingerprint)}` : ''),
       });

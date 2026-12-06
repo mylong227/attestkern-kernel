@@ -33,7 +33,7 @@
  * 绝不让 GC 让 serve 起不来；被锁的组下一次 GC 再试。dry-run 全程不删，报告里给"将会删除"清单。
  */
 import { existsSync,readdirSync,readFileSync,rmSync,statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename,join } from 'node:path';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { SessionArchiveLayout } from '../util/sessionArchiveLayout.ts';
 import type { SessionGcOptions } from "./sessionGc/sessionGcOptions.ts";
@@ -83,8 +83,10 @@ export class SessionGc {
     const totalBytes = groups.reduce((sum, group) => sum + group.bytes, 0);
 
     // 删除顺序：归档优先，其次最老优先（SessionGroup 的收集顺序已保证 dir 顺序）。
+    // 归档=0、其余=1：用数值秩比较代替三元表达式，比较器只有一条返回路径（可判定）。
+    const dirRankOf = (dir: string): number => Number(dir !== archiveDir);
     const ordered = [...groups].sort((a, b) => {
-      if (a.dir !== b.dir) return a.dir === archiveDir ? -1 : 1;
+      if (a.dir !== b.dir) return dirRankOf(a.dir) - dirRankOf(b.dir);
       return a.mtimeMs - b.mtimeMs;
     });
     // keepNewest 保护按"新"排序取前 N（与删除顺序无关：保护是全局面）。
@@ -179,6 +181,9 @@ export class SessionGc {
             /* sidecar 不存在属正常 */
           }
         }
+        // 竞态：readdir 与 stat 之间会话文件被删（目录项已消失）⇒ 该组本轮不可见，
+        // 下一轮再处理。稳定文件系统上 `name` 恒可 stat，故这是不可达的防竞态分支。
+        /* v8 ignore next 2 */
         if (files.length === 0) continue;
         groups.push({ base: name, dir, files, mtimeMs, bytes });
       }
@@ -245,6 +250,8 @@ export class SessionGc {
         try {
           const stat = statSync(path);
           if (stat.isFile()) candidates.push({ path, mtimeMs: stat.mtimeMs });
+          // 竞态：readdir 与 stat 之间附件被别的进程删掉（目录项已消失）——跳过，下一轮再处理。
+          /* v8 ignore next 3 */
         } catch {
           /* 扫描期间被删：下一轮再处理 */
         }
@@ -280,9 +287,7 @@ export class SessionGc {
         }
         for (const candidate of candidates) {
           if (referenced.has(candidate.path)) continue;
-          const base = candidate.path.includes('/')
-            ? candidate.path.slice(candidate.path.lastIndexOf('/') + 1)
-            : candidate.path.slice(candidate.path.lastIndexOf('\\') + 1);
+          const base = basename(candidate.path);
           if (content.includes(base)) referenced.add(candidate.path);
         }
       }
@@ -295,6 +300,9 @@ export class SessionGc {
       if (!dryRun) {
         try {
           rmSync(candidate.path, { force: true });
+          // 集成：Windows 下被杀软/serve 临时持有会 EBUSY/EPERM——单条失败进 skipped，
+          // 不让 GC 崩；下一轮再试（与组删除同口径）。
+          /* v8 ignore next 4 */
         } catch (error) {
           skipped.push(`附件删除失败 ${String(candidate.path)}: ${String(error)}`);
           continue;

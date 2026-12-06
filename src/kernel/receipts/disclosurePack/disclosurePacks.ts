@@ -128,6 +128,10 @@ export class DisclosurePacks {
       }
       receipts = options.receipts.slice(0, maxBound);
       const disclosedIds = new Set(sessions.map((session) => session.sessionId));
+      // 结构不可达：`privateReceipts` 已对 `slice(0, requestedCount)` 做过同一判定，而
+      // `requestedCount >= maxBound`（maxBound 是各证书 receiptCount 的最大值），
+      // 所以「privateReceipts=false」⇒ 更短的前缀里不可能出现未选择的会话。
+      /* v8 ignore next 3 */
       if (receipts.some((entry) => !disclosedIds.has(entry.payload.sessionId))) {
         throw new OmniError(ErrorCode.UNKNOWN, '披露包回执包含未选择的会话');
       }

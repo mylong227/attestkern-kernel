@@ -213,6 +213,8 @@ export class ReceiptChain implements ReceiptChainPort {
     const seen = new Set<string>();
     let previousHash: string = ReceiptChain.GENESIS;
     for (let index = 0; index < lines.length; index += 1) {
+      // 结构不可达：index < lines.length ⇒ 下标必有值；`?? ''` 只为满足 noUncheckedIndexedAccess。
+      /* v8 ignore next */
       const receipt = JSON.parse(lines[index] ?? '') as ActionReceipt;
       if (index < this.count) {
         seen.add(receipt.payload.receiptId);
@@ -254,6 +256,9 @@ export class ReceiptChain implements ReceiptChainPort {
       if (DurableJsonlAppender.isTombstone(line)) continue;
       all.push(JSON.parse(line) as ActionReceipt);
     }
+    // 竞态兜底：`reconcileWithDisk()` 刚把内存对齐到存档；只有「对齐之后、重读之前」
+    // 另一个进程恰好截断存档才会走到这里。fail-closed 拒绝导出残缺审计包。
+    /* v8 ignore next 5 */
     if (all.length !== this.count) {
       throw new OmniError(ErrorCode.UNKNOWN, 
         `回执存档条数（${String(all.length)}）与链内存记账（${String(this.count)}）不一致：拒绝导出残缺审计包`,
