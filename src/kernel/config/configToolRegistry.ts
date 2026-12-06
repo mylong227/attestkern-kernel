@@ -111,6 +111,8 @@ export class ConfigToolRegistry {
       escalation: seed.escalation,
       elevatedSandbox: seed.elevatedSandbox,
       supervisor: seed.supervisor,
+      rolePolicy: seed.rolePolicy,
+      role: seed.role,
     });
   }
 

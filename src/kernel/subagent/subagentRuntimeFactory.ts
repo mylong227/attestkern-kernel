@@ -138,6 +138,8 @@ export class SubagentRuntimeFactory {
         // 监督内核继承：父级把它置于审批/沙箱/计划之前做确定性否决；未透传时子代既不受
         // 确定性否决约束，也不向监督内核上报工具健康信号（safe 模式下的降级依据丢失）。
         supervisor: ports.supervisor,
+        rolePolicy: ports.rolePolicy,
+        role: ports.role,
       }),
       container: this.containerOf(ports, tools, events, storage, model),
       native: ports.native,

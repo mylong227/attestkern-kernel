@@ -17,6 +17,7 @@ import type { TodoPort } from '../runtime/todo.ts';
 import type { UserResponder } from '../runtime/userResponder.ts';
 import type { DelegationToken, DelegationTrustStore, DelegationRevocationPort, DelegationUsage } from '../runtime/delegation.ts';
 import type { AgentIdentityPort } from '../runtime/agentIdentity.ts';
+import type { RolePolicyPort } from '../security/rolePolicy.ts';
 
 /**
  * @beta
@@ -53,6 +54,10 @@ export interface SubagentPortsShape {
    * 更隐蔽的是 `ToolGate` 的 plan 拦截要求 `plan !== undefined`，故「只继承 planMode 不继承
    * plan」同样拦不住，两者必须成对透传。
    */
+  /** RBAC 角色策略：子代与 run_code 内层门禁必须继承，否则 editor 可经委派调用治理工具。 */
+  readonly rolePolicy?: RolePolicyPort | undefined;
+  /** 当前角色名（与 rolePolicy 成对生效）。 */
+  readonly role?: string | undefined;
   readonly plan?: PlanPort | undefined;
   /**
    * 是否处于计划模式（可选，缺省 false）：父级开启时子代必须继承，否则只读语义失效。

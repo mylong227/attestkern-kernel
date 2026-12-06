@@ -48,6 +48,8 @@ import type { TodoPort } from '../../contracts/ports/runtime/todo.ts';
 import { ConsoleUserResponder } from '../adapters/user/consoleUserResponder.ts';
 import { DefaultUserResponder } from '../adapters/user/defaultUserResponder.ts';
 import type { SubagentPortSeed } from '../../contracts/ports/config/subagentPortSeed.ts';
+import { RbacPolicy } from '../security/rbacPolicy.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import type { OmniHarnessConfig } from '../../contracts/ports/config/omniHarnessConfig.ts';
 
 /** Spill 默认目录（#74：超大工具输出外溢，避免撑爆上下文）。 */
@@ -371,6 +373,14 @@ export class ConfigBuilder {
     todo?: TodoPort | undefined,
     userResponder?: UserResponder | undefined,
   ): SubagentPortSeed {
+    const rbacRole = partial.rbac?.enabled === true ? partial.rbac.role : undefined;
+    const rolePolicy =
+      partial.rbac?.enabled === true
+        ? new RbacPolicy({
+            toolCatalog: () => Object.values(TOOL_NAMES),
+            ...(partial.rbac.roles !== undefined ? { roles: partial.rbac.roles } : {}),
+          })
+        : undefined;
     return {
       model: this.buildModel(partial, costBudget),
       storage: partial.storage,
@@ -384,6 +394,7 @@ export class ConfigBuilder {
       escalation,
       elevatedSandbox,
       longTermMemory,
+      ...(rolePolicy !== undefined ? { rolePolicy, role: rbacRole } : {}),
       // todo / responder 透传（2026-11-01 接线收口）：子代「待办未完成」纠偏必须读
       // `todo_write` 写入的同一端口；responder 透传防子代重建工具集时提问退化为占位答案。
       todo,
