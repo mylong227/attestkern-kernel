@@ -1,4 +1,8 @@
-/**\n * 协议语义桶（`@omniharness/kernel/protocols`）。\n *\n * 覆盖应用当前消费的 MCP / ACP / AG-UI 协议模块；只做再导出。\n */
+/**
+ * 协议语义桶（`@omniharness/kernel/protocols`）。
+ *
+ * 覆盖应用当前消费的 MCP / ACP / AG-UI 协议模块；只做再导出。
+ */
 export * from './protocols/acp/index.ts';
 export * from './protocols/mcp/mcpApprovalInputHandler.ts';
 export * from './protocols/mcp/mcpAskUserInputHandler.ts';

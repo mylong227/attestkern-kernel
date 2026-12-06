@@ -567,8 +567,8 @@ export class LoopGuard {
     try {
       return JSON.stringify(LoopGuard.maskValue(args));
     } catch (error) {
-      // 守卫本身绝不能让回合失败：JSON.parse 能接受 1 万层嵌套，而 JSON.stringify 在
-      // ~1,800 层就 RangeError（2026-11-06 压测复现，深嵌套工具参数会整轮失败）。
+      // 守卫本身绝不能让回合失败：catch 实际覆盖 BigInt 与循环引用（深嵌套已被 maskValue
+      // 在 64 层截断，不会再让 stringify 爆栈）。
       // 退化指纹只保留顶层键，保证「不抛」优先；同一回合内的重复检测阈值仍生效。
       const keys = Object.keys(args).sort().join(',');
       return `[uncanonicalizable:${error instanceof Error ? error.name : 'unknown'}:${keys}]`;
