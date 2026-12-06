@@ -1,4 +1,5 @@
 import { spawn,type ChildProcess } from 'node:child_process';
+import { KernelEnv } from '../../config/kernelEnv.ts';
 import { PendingRequests } from '../../util/concurrency/pendingRequests.ts';
 import { log } from '../../util/logger.ts';
 import { runtimeLimits } from '../../util/runtimeLimits.ts';
@@ -79,6 +80,8 @@ export class LspJsonRpcConnection {
     // 命令与参数来自**用户配置**而非模型输入，借道 shell 不构成新增注入面。
     this.proc = spawn(this.options.command, [...this.options.args], {
       stdio: ['pipe', 'pipe', 'inherit'],
+      // CR P2：LSP 子进程不再继承完整宿主环境（与 shell 工具同一白名单）。
+      env: KernelEnv.childProcess(),
       // 平台专属：Windows 需要借道 cmd.exe 解析 npx/批处理垫片；POSIX 主机上该分支不可达（Linux CI 覆盖）。
       /* v8 ignore next 1 */
       ...(process.platform === 'win32' ? { shell: true } : {}),
