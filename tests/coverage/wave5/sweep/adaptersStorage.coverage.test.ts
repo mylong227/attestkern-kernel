@@ -151,7 +151,7 @@ test('jsonlStorage：损坏行在前缀校验时抛错（当前实现严格模�
     await storage.save('s', base);
     const file = join(temp.path, 's.jsonl');
     writeFileSync(file, `not-json\n${readFileSync(file, 'utf8')}`, 'utf8');
-    await assert.rejects(() => storage.append('s', base, 1), /前缀包含损坏事件/u);
+    await assert.rejects(() => storage.append('s', base, 1), /包含损坏事件/u);
   } finally {
     temp.dispose();
   }

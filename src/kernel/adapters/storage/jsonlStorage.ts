@@ -113,7 +113,7 @@ export class JsonlStorage implements StoragePort {
       }
       return [];
     }
-    return this.parseLines(content, sessionId, file, true);
+    return this.parseLines(content);
   }
 
   /** Appends events only while the stored prefix matches the caller's history. */
@@ -131,7 +131,7 @@ export class JsonlStorage implements StoragePort {
       const handle = await open(file, 'a+', 0o600);
       try {
         const before = await handle.stat();
-        await this.assertPrefix(sessionId, file, before, () => handle.readFile('utf8'),
+        await this.assertPrefix(sessionId, before, () => handle.readFile('utf8'),
           fromCount, events[fromCount - 1]?.id);
         if (text !== '') {
           guard();
@@ -165,7 +165,7 @@ export class JsonlStorage implements StoragePort {
   }
 
   private async assertPrefix(
-    sessionId: string, file: string, info: Stats, read: () => Promise<string>,
+    sessionId: string, info: Stats, read: () => Promise<string>,
     count: number, tailId: string | undefined,
   ): Promise<void> {
     const known = this.written.get(sessionId);
@@ -174,7 +174,7 @@ export class JsonlStorage implements StoragePort {
     } else {
       const content = await read();
       if (content === '' || content.endsWith('\n')) {
-        const existing = this.parseLines(content, sessionId, file, true);
+        const existing = this.parseLines(content);
         if (existing.length === count && existing.at(-1)?.id === tailId) return;
       }
     }
@@ -222,15 +222,10 @@ export class JsonlStorage implements StoragePort {
    * 把它留在首行，`JSON.parse` 失败导致**第一条事件恒被丢弃**（文件其余部分正常，
    * 更难察觉）。只剥一个而非全局替换，避免把正文里的 U+FEFF 当编码标记删掉。
    * @param content JSONL 全文（每行一个 JSON 对象）。
-   * @param sessionId 会话标识（仅用于告警归因）。
-   * @param file 文件路径（仅用于告警归因）。
-   * @returns 逐行解析出的事件数组（跳过空行与坏行）。
+   * @returns 逐行解析出的事件数组（空行跳过；任一行损坏即抛错）。
    */
-  private parseLines(
-    content: string, sessionId: string, file: string, strict = false,
-  ): readonly SessionEvent[] {
+  private parseLines(content: string): readonly SessionEvent[] {
     const events: SessionEvent[] = [];
-    let bad = 0;
     const body = content.startsWith('\uFEFF') ? content.slice(1) : content;
     const lines = body.split('\n');
     for (let i = 0; i < lines.length; i += 1) {
@@ -243,19 +238,9 @@ export class JsonlStorage implements StoragePort {
         if (!SessionEventValidator.isEvent(event)) throw new OmniError(ErrorCode.UNKNOWN, '无效的会话事件');
         events.push(event);
       } catch (err) {
-        if (strict) throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 前缀包含损坏事件', { cause: err });
-        bad += 1;
-        log.warn('storage.jsonl.bad_line', {
-          sessionId,
-          file,
-          line: i + 1,
-          error: String(err),
-        });
+        // fail-closed：任一行损坏即拒绝整份历史（绝不把缺了一段的历史当完整历史续跑）。
+        throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 包含损坏事件', { cause: err });
       }
-    }
-    if (bad > 0 && events.length === 0) {
-      // 有内容却一行都解析不出来 ⇒ 文件级损坏（截断/换行被破坏/编码错），单独记一条便于告警聚合。
-      log.warn('storage.jsonl.all_lines_corrupt', { sessionId, file, lines: bad });
     }
     SessionEventValidator.assertSequence(events);
     return events;
