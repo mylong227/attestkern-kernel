@@ -97,7 +97,7 @@ export class AesGcmSealer {
         lastError = error;
       }
     }
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
       `密文认证失败（主密钥不匹配或载荷被篡改）: ${String(ErrorMessage.of(lastError))}`,
     );
   }

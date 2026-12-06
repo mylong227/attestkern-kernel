@@ -133,7 +133,7 @@ export class CheckpointRollbackJournal {
           !Shape.arrayOf(SessionEventValidator.isEvent)(state['afterEvents']) ||
           (state['beforeFiles'] !== undefined && !SnapshotFileIo.isSnapshot(state['beforeFiles'])) ||
           (state['afterFiles'] !== undefined && !SnapshotFileIo.isSnapshot(state['afterFiles']))) {
-        throw new OmniError(ErrorCode.UNKNOWN, '无效的检查点恢复日志');
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, '无效的检查点恢复日志');
       }
       const journal = state as unknown as CheckpointRollbackState;
       for (const events of [journal.beforeEvents, journal.afterEvents]) {

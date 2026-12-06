@@ -179,7 +179,7 @@ export class SessionArchiveLayout {
     const tmpHash = SessionArchiveLayout.hashOf(tmp);
     if (tmpSize !== srcSize || tmpHash !== srcHash) {
       rmSync(tmp, { force: true });
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
         `跨分区复制校验失败（源 ${String(srcSize)} 字节/${String(srcHash.slice(0, 12))}… ≠ 目标 ${String(tmpSize)} 字节/${String(tmpHash.slice(0, 12))}…）：源文件保留`,
       );
     }

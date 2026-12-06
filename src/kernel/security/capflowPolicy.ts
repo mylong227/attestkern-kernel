@@ -95,7 +95,7 @@ export class CapFlowPolicy {
           );
     const checked = POLICY_SHAPE(raw);
     if (!checked) {
-      throw new OmniError(ErrorCode.UNKNOWN, `capflow 策略不合 Schema（version/source/action/sinks 形状或枚举非法）——fail-closed 拒绝宽松回落。`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `capflow 策略不合 Schema（version/source/action/sinks 形状或枚举非法）——fail-closed 拒绝宽松回落。`);
     }
     const doc = raw as {
       rules: readonly { source: SourceCapability; sinks: readonly string[]; action: CapFlowAction }[];

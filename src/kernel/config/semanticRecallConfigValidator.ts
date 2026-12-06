@@ -22,14 +22,14 @@ const FACTORY = (() => {
   // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
   /* v8 ignore start */
   if (!existsSync(file)) {
-    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/semantic-recall.json 缺失（安全默认档不允许静默降级）`);
+    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/semantic-recall.json 缺失（安全默认档不允许静默降级）`);
   }
   /* v8 ignore stop */
   const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
   // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
   /* v8 ignore start */
   if (raw.mode !== 'off' && raw.mode !== 'on') {
-    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/semantic-recall.json 形状非法（需要 mode: 'off' | 'on'）`);
+    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/semantic-recall.json 形状非法（需要 mode: 'off' | 'on'）`);
   }
   /* v8 ignore stop */
   return raw as FactoryDefaults;

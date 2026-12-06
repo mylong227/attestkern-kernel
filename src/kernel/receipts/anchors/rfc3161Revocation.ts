@@ -311,7 +311,7 @@ export class Rfc3161Revocation {
    * @returns 时刻。
    */
   private static timeOf(element: DerElement | undefined): Date {
-    if (element === undefined) throw new OmniError(ErrorCode.UNKNOWN, `TIME 字段缺失`);
+    if (element === undefined) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `TIME 字段缺失`);
     const text = element.time();
     const match = /^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(?:\.(\d{1,3}))?Z$/u.exec(text);
     // element.time() 已按同一形态校验（UTCTime 归一 / GeneralizedTime 原样），此处恒命中。

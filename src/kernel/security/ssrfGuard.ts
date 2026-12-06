@@ -157,7 +157,7 @@ export class SsrfGuard {
     try {
       url = new URL(rawUrl);
     } catch {
-      throw new OmniError(ErrorCode.UNKNOWN, `SSRF 拦截: 非法 URL（${String(rawUrl)}）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `SSRF 拦截: 非法 URL（${String(rawUrl)}）`);
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
       throw new OmniError(ErrorCode.UNKNOWN, `SSRF 拦截: 非 HTTP(S) 协议（${String(url.protocol)}）`);

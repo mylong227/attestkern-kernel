@@ -21,14 +21,14 @@ const FACTORY = (() => {
   // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
   /* v8 ignore start */
   if (!existsSync(file)) {
-    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/calibratedAutonomy.json 缺失（安全默认档不允许静默降级）`);
+    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/calibratedAutonomy.json 缺失（安全默认档不允许静默降级）`);
   }
   /* v8 ignore stop */
   const raw = JSON.parse(readFileSync(file, 'utf8')) as FactoryDefaults;
   // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
   /* v8 ignore start */
   if (raw.alpha === undefined || typeof raw.minCalibration !== 'number') {
-    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/calibratedAutonomy.json 形状非法（需要 alpha 与 minCalibration）`);
+    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/calibratedAutonomy.json 形状非法（需要 alpha 与 minCalibration）`);
   }
   /* v8 ignore stop */
   return raw;

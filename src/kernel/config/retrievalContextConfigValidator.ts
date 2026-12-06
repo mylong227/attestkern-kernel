@@ -21,7 +21,7 @@ const FACTORY = (() => {
   // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
   /* v8 ignore start */
   if (!existsSync(file)) {
-    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/retrieval-context.json 缺失（安全默认档不允许静默降级）`);
+    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/retrieval-context.json 缺失（安全默认档不允许静默降级）`);
   }
   /* v8 ignore stop */
   const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
@@ -36,7 +36,7 @@ const FACTORY = (() => {
     !Number.isInteger(raw.maxTokens) ||
     raw.maxTokens < 1
   ) {
-    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/retrieval-context.json 形状非法（需要 mode/maxSnippets/maxTokens）`);
+    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/retrieval-context.json 形状非法（需要 mode/maxSnippets/maxTokens）`);
   }
   /* v8 ignore stop */
   return raw as FactoryDefaults;

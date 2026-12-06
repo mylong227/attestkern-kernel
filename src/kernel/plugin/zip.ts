@@ -94,7 +94,7 @@ export class Zip {
       }
     }
     if (eocd < 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `不是合法 zip（缺 EOCD 记录）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `不是合法 zip（缺 EOCD 记录）`);
     }
     const count = buffer.readUInt16LE(eocd + 10);
     const centralOffset = buffer.readUInt32LE(eocd + 16);

@@ -92,7 +92,7 @@ export class Parser {
     if (tok.k === 'lparen') {
       this.next();
       const e = this.parseOr();
-      if (this.peek()?.k !== 'rparen') throw new OmniError(ErrorCode.UNKNOWN, `缺少右括号`);
+      if (this.peek()?.k !== 'rparen') throw new OmniError(ErrorCode.INVALID_ARGUMENT, `缺少右括号`);
       this.next();
       return e;
     }
@@ -169,7 +169,7 @@ export class Parser {
         /* v8 ignore next 1 */
         while (j < n && /[0-9.]/.test(src[j] ?? '')) j++;
         const num = Number(src.slice(i, j));
-        if (Number.isNaN(num)) throw new OmniError(ErrorCode.UNKNOWN, `非法数字: ${String(src.slice(i, j))}`);
+        if (Number.isNaN(num)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, `非法数字: ${String(src.slice(i, j))}`);
         toks.push({ k: 'num', v: num });
         i = j;
         continue;

@@ -59,7 +59,7 @@ export class AppendOnlyEventLog {
    */
   public rewindTo(size: number): number {
     if (!Number.isInteger(size) || size < 0 || size > this.events.length) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `事件日志回卷长度非法：${String(size)}（合法范围 0..${String(this.events.length)} 的整数）`,
       );
     }

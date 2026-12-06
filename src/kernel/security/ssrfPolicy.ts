@@ -64,7 +64,7 @@ export class SsrfPolicy {
     }
     return hosts.map((host) => {
       if (typeof host !== 'string' || host.trim() === '' || /\s/.test(host)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `ssrfPolicy.metadataHosts 含非法主机：${String(JSON.stringify(host))}`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `ssrfPolicy.metadataHosts 含非法主机：${String(JSON.stringify(host))}`);
       }
       return host.toLowerCase();
     });
@@ -82,7 +82,7 @@ export class SsrfPolicy {
     }
     return suffixes.map((suffix) => {
       if (typeof suffix !== 'string' || suffix.trim() === '' || /\s/.test(suffix)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `ssrfPolicy.internalSuffixes 含非法后缀：${String(JSON.stringify(suffix))}`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `ssrfPolicy.internalSuffixes 含非法后缀：${String(JSON.stringify(suffix))}`);
       }
       const lowered = suffix.toLowerCase();
       if (!lowered.startsWith('.')) {
@@ -108,7 +108,7 @@ export class SsrfPolicy {
       const base = Array.isArray(entry) ? entry[0] : undefined;
       const bits = Array.isArray(entry) ? entry[1] : undefined;
       if (typeof base !== 'string' || IpAddress.ipv4ToInt(base) === null) {
-        throw new OmniError(ErrorCode.UNKNOWN, `ssrfPolicy.ipv4Blocks 含非法网段地址：${String(JSON.stringify(entry))}`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `ssrfPolicy.ipv4Blocks 含非法网段地址：${String(JSON.stringify(entry))}`);
       }
       if (typeof bits !== 'number' || !Number.isInteger(bits) || bits < 0 || bits > 32) {
         throw new OmniError(ErrorCode.UNKNOWN, 

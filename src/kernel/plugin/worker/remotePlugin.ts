@@ -149,7 +149,7 @@ export class RemotePlugin implements Plugin {
     }
     const original = registration.definition.name;
     if (!/^[a-z][a-z0-9_-]*$/u.test(original)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'INVALID_TOOL: ' + `工具名不合法: ${String(original)}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'INVALID_TOOL: ' + `工具名不合法: ${String(original)}`);
     }
     // 2026-11-07 审计 P1-53：旧实现 `const prefixed = original`——所谓「前缀」是空操作，
     // 插件工具以裸名进宿主表，注册顺序决定能否抢占 `shell` 等宿主名。现按插件名加前缀。

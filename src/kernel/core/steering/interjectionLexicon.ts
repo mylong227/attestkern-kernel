@@ -86,7 +86,7 @@ export class InterjectionLexicon {
     }
     for (const key of LEXICON_KEYS) {
       if (raw[key] === undefined) {
-        throw new OmniError(ErrorCode.UNKNOWN, `interjection.${String(key)} 缺失（词表必须给全七键，缺一项即「默认词表悄悄变了」）`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 缺失（词表必须给全七键，缺一项即「默认词表悄悄变了」）`);
       }
     }
     this.interruptMarkers = InterjectionLexicon.parseList(raw['interruptMarkers'], 'interruptMarkers');
@@ -149,7 +149,7 @@ export class InterjectionLexicon {
     const seen = new Set<string>();
     for (const item of raw) {
       if (typeof item !== 'string' || item.trim() === '') {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
           `interjection.${String(key)} 含非法条目：${String(JSON.stringify(item))}（须为非空字符串）`,
         );
       }

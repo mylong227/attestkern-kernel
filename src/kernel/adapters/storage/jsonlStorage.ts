@@ -240,7 +240,7 @@ export class JsonlStorage implements StoragePort {
       }
       try {
         const event: unknown = JSON.parse(line);
-        if (!SessionEventValidator.isEvent(event)) throw new OmniError(ErrorCode.UNKNOWN, '无效的会话事件');
+        if (!SessionEventValidator.isEvent(event)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, '无效的会话事件');
         events.push(event);
       } catch (err) {
         // fail-closed：任一行损坏即拒绝整份历史（绝不把缺了一段的历史当完整历史续跑）。

@@ -31,6 +31,12 @@ export const ErrorCode = {
   EGRESS_BLOCKED: 'EGRESS_BLOCKED',
   /** 媒体容器损坏或不符合格式规范（动画 GIF 解码、媒体字节结构校验失败）。 */
   MEDIA_FORMAT_ERROR: 'MEDIA_FORMAT_ERROR',
+  /** 能力/特性未实现或不受支持。 */
+  NOT_SUPPORTED: 'NOT_SUPPORTED',
+  /** 完整性/签名/指纹校验失败（不可信输入）。 */
+  VERIFICATION_FAILED: 'VERIFICATION_FAILED',
+  /** 网络层失败（连接/解析/传输）。 */
+  NETWORK_ERROR: 'NETWORK_ERROR',
   /** 资源不存在（文件/会话/服务等）。 */
   NOT_FOUND: 'NOT_FOUND',
   /** 依赖尚未就绪（未连接/未初始化/已关闭）。 */

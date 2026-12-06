@@ -44,7 +44,7 @@ const WEIGHTS = (() => {
     raw.kindWeights === undefined ||
     raw.riskAdder === undefined
   ) {
-    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/riskScorer.json 形状非法（需要 base/mutating/argsBreadth/argsBreadthMaxKeys/kindWeights/riskAdder）`);
+    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/riskScorer.json 形状非法（需要 base/mutating/argsBreadth/argsBreadthMaxKeys/kindWeights/riskAdder）`);
   }
   return raw;
 })();

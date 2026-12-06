@@ -84,7 +84,7 @@ export class ReceiptStore {
         try {
           parsed = JSON.parse(line);
         } catch (error) {
-          throw new OmniError(ErrorCode.UNKNOWN, 
+          throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
             `回执存档损坏: ${String(path)} 第 ${String(lineNo)} 行不是合法 JSON（${String(ErrorMessage.of(error))}）——` +
               `审计链拒绝跳过坏行`,
           );

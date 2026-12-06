@@ -23,7 +23,7 @@ export class ModelEndpointGuard {
     try {
       parsed = new URL(url);
     } catch {
-      throw new OmniError(ErrorCode.UNKNOWN, `模型端点不是合法 URL: ${String(url)}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `模型端点不是合法 URL: ${String(url)}`);
     }
     if (parsed.username !== '' || parsed.password !== '') {
       throw new OmniError(

@@ -64,7 +64,7 @@ export class EncryptedStorage implements StoragePort {
 
   private seal(event: SessionEvent, sessionId: string): SessionEvent {
     if (!SessionEventValidator.isEvent(event) || event.sessionId !== sessionId || event.payload === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, "加密事件形状或会话归属无效");
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, "加密事件形状或会话归属无效");
     }
     return { ...event, payload: {
       format: 'encrypted-session/v1', ciphertext: this.codec.encode(JSON.stringify(event)),

@@ -185,7 +185,7 @@ export class PluginRegistry {
    */
   private static safeName(name: string): string {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(name)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `插件名非法（拒绝路径穿越）: ${String(JSON.stringify(name))}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `插件名非法（拒绝路径穿越）: ${String(JSON.stringify(name))}`);
     }
     return name;
   }
@@ -210,11 +210,11 @@ export class PluginRegistry {
    */
   private static safeEntry(entry: string): string {
     if (entry === '' || isAbsolute(entry) || entry.includes('\\')) {
-      throw new OmniError(ErrorCode.UNKNOWN, `插件入口非法（拒绝路径穿越）: ${String(JSON.stringify(entry))}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `插件入口非法（拒绝路径穿越）: ${String(JSON.stringify(entry))}`);
     }
     const parts = entry.split('/');
     if (parts.some((part) => part === '' || part === '.' || part === '..')) {
-      throw new OmniError(ErrorCode.UNKNOWN, `插件入口非法（拒绝路径穿越）: ${String(JSON.stringify(entry))}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `插件入口非法（拒绝路径穿越）: ${String(JSON.stringify(entry))}`);
     }
     return parts.join('/');
   }

@@ -86,7 +86,7 @@ export class ModelRouter implements ModelPort {
     const entry = ArrayAt.at(this.options.entries, index);
     const adapter = entry.adapter;
     if (adapter.stream === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `ModelRouter 选中的 adapter "${String(entry.model)}" 不支持 stream（fail-closed）`);
+      throw new OmniError(ErrorCode.NOT_SUPPORTED, `ModelRouter 选中的 adapter "${String(entry.model)}" 不支持 stream（fail-closed）`);
     }
     const started = Date.now();
     return adapter.stream(request, callbacks).then(

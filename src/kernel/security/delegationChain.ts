@@ -79,7 +79,7 @@ export class DelegationChain {
       throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_PARENT_TRUST_MISSING');
     }
     if (!parentVerdict.ok) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `DELEGATION_PARENT_INVALID: ${parentVerdict.problems.map((problem) => problem.code).join(',')}`,
       );
     }

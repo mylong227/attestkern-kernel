@@ -190,7 +190,7 @@ export class ContainerSandbox implements SandboxPort {
   }
 
   private static validateUser(user: string | undefined): void {
-    if (user !== undefined && !/^\d{1,10}(?::\d{1,10})?$/u.test(user)) throw new OmniError(ErrorCode.UNKNOWN, 'Container user must be numeric UID[:GID]');
+    if (user !== undefined && !/^\d{1,10}(?::\d{1,10})?$/u.test(user)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'Container user must be numeric UID[:GID]');
   }
 
   private static mountArguments(files: ContainerSandboxOptions['readOnlyFiles']): string[] {

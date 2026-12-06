@@ -248,7 +248,7 @@ export class EvolutionKernel implements EvolutionController {
    */
   public rollback(seq: number): SkillRestorePlan {
     if (this.ledger === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `晋升台账缺失：无法回滚（Kernel 路径必须装配台账）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `晋升台账缺失：无法回滚（Kernel 路径必须装配台账）`);
     }
     const plan = this.ledger.rollback(seq);
     this.applyRestore?.(plan);

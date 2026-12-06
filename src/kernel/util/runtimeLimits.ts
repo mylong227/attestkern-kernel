@@ -394,7 +394,7 @@ export class RuntimeLimits {
         const where = `defaults/limits.json ${section}.${key}`;
         const record = body[key];
         if (record === undefined) {
-          throw new OmniError(ErrorCode.UNKNOWN, `${String(where)} 缺失（数据文件必须给全每段的每个键）`);
+          throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 缺失（数据文件必须给全每段的每个键）`);
         }
         out.set(`${section}.${key}`, RuntimeLimits.parseEntry(record, where, bound, envNames));
       }

@@ -198,13 +198,13 @@ export class PluginBundler {
     const entries = Zip.unzip(buffer);
     const manifestEntry = entries.find((e) => e.name === 'bundle.json');
     if (manifestEntry === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `bundle 缺少 bundle.json`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `bundle 缺少 bundle.json`);
     }
     let manifest: BundleManifest;
     try {
       manifest = JSON.parse(manifestEntry.data.toString('utf8')) as BundleManifest;
     } catch (error) {
-      throw new OmniError(ErrorCode.UNKNOWN, `bundle.json 不是合法 JSON：${String(ErrorMessage.of(error))}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `bundle.json 不是合法 JSON：${String(ErrorMessage.of(error))}`);
     }
 
     if (manifest.signature !== undefined && options.keyFile !== undefined) {
@@ -212,7 +212,7 @@ export class PluginBundler {
       const expected = this.signManifest(manifest, key);
       // 2026-11-07 审计 P3：HMAC 比较用常量时间（与链式摘要共用 DigestEquals）。
       if (!DigestEquals.same(expected, manifest.signature)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `bundle 签名校验失败（可能被篡改）`);
+        throw new OmniError(ErrorCode.VERIFICATION_FAILED, `bundle 签名校验失败（可能被篡改）`);
       }
     }
     // Ed25519 是**自包含**的（公钥在清单里）：一旦包声明了签名，任何解包路径都必须验，
@@ -221,7 +221,7 @@ export class PluginBundler {
     if (manifest.signatureEd25519 !== undefined) {
       const publicKey = manifest.publisherPublicKey;
       if (typeof publicKey !== 'string' || publicKey === '') {
-        throw new OmniError(ErrorCode.UNKNOWN, `bundle 带 Ed25519 签名但缺少 publisherPublicKey`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `bundle 带 Ed25519 签名但缺少 publisherPublicKey`);
       }
       if (
         !Ed25519PublicKey.verify(
@@ -230,7 +230,7 @@ export class PluginBundler {
           publicKey,
         )
       ) {
-        throw new OmniError(ErrorCode.UNKNOWN, `bundle Ed25519 签名校验失败（可能被篡改）`);
+        throw new OmniError(ErrorCode.VERIFICATION_FAILED, `bundle Ed25519 签名校验失败（可能被篡改）`);
       }
       // 来源锚定（P1-4）：给了信任清单就必须命中，否则整包拒（自签包不得冒充受信发布者）。
       const trusted = options.trustedPublisherKeys;

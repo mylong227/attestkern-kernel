@@ -47,7 +47,7 @@ export class PluginSignature {
   public static assert(manifest: PluginManifest): void {
     const result = PluginSignature.verify(manifest);
     if (!result.ok) {
-      throw new OmniError(ErrorCode.UNKNOWN, `插件 "${String(manifest.name)}" 验签失败：${String(result.reason)}`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `插件 "${String(manifest.name)}" 验签失败：${String(result.reason)}`);
     }
   }
 

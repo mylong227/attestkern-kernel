@@ -342,7 +342,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     // 判据按 meta.eventCount 分档：eventCount>0 而载得 0 条 = 载荷丢失；条数不一致 = 半截载荷。
     // eventCount===0 的纯文件快照（文件回滚用途，事件为空是合法形态）不受影响。
     if (events.length !== target.eventCount) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `检查点载荷缺失或损坏: ${String(target.label)}（索引记录 ${String(target.eventCount)} 条事件，` +
           `实际载得 ${String(events.length)} 条，拒绝用残缺快照覆盖主会话）`,
       );
@@ -462,7 +462,7 @@ export class CheckpointManager implements CheckpointManagerPort {
    */
   public static assertSafeCheckpointId(value: string, field: string): void {
     if (!SAFE_CHECKPOINT_ID.test(value)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `${String(field)} 非法（仅允许字母数字与 _ -，长度 1–64）：${String(value.replace(/[\r\n]/g, ' ').slice(0, 80))}`,
       );
     }

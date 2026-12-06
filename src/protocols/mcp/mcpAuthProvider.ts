@@ -112,7 +112,7 @@ export class McpAuthProvider {
       !Array.isArray(servers) ||
       servers.some((entry) => typeof entry !== 'string')
     ) {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP 资源元数据缺少 resource / authorization_servers`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `MCP 资源元数据缺少 resource / authorization_servers`);
     }
     // RFC 9728 §3.3：resource 必须与构造元数据 URL 的标识**逐字相同**。
     // 不做 URL 规范化比较——`https://MCP.EXAMPLE:443/mcp` 与 `https://mcp.example/mcp`

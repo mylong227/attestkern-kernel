@@ -103,7 +103,7 @@ export class GraphStore {
    */
   public save(def: WorkflowDef): string {
     if (typeof def.name !== 'string' || def.name.trim().length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `图定义缺少 name（保存的图必须有可读名）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `图定义缺少 name（保存的图必须有可读名）`);
     }
     if (!Array.isArray(def.steps) || def.steps.length === 0) {
       throw new OmniError(ErrorCode.UNKNOWN, `图定义至少需要一个步骤`);

@@ -247,7 +247,7 @@ export class GeminiModel implements ModelPort {
   private bodyOf(request: ModelRequest): Record<string, unknown> {
     const { system, contents } = this.contentsOf(request.messages);
     if (contents.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `Gemini 请求缺少可发送的 messages（contents 为空，fail-closed）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `Gemini 请求缺少可发送的 messages（contents 为空，fail-closed）`);
     }
     const body: Record<string, unknown> = { contents };
     if (system !== undefined) {

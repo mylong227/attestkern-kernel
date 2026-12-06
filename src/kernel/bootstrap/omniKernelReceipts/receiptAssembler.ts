@@ -231,7 +231,7 @@ export class ReceiptAssembler {
         return JoseReceiptSigner.create({ kid, privateKey: existing });
       }
       if (hasSignedHistory) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
           `回执存档含签名回执，但签名密钥缺失: ${String(paths.keyPath)}——` +
             `拒绝新建密钥冒充原签发身份（请恢复密钥，或显式注入原 signer）`,
         );

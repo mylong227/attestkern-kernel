@@ -96,7 +96,7 @@ export class ReceiptChain implements ReceiptChainPort {
       try {
         receipt = JSON.parse(raw) as ActionReceipt;
       } catch {
-        throw new OmniError(ErrorCode.UNKNOWN, `ReceiptChain 存档第 ${String(index + 1)} 行不是合法 JSON`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `ReceiptChain 存档第 ${String(index + 1)} 行不是合法 JSON`);
       }
       index += 1;
       previousHash = this.adoptOne(receipt, index, previousHash, seen);

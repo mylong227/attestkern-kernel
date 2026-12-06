@@ -28,7 +28,7 @@ export class OAuthEndpointGuard {
     try {
       url = new URL(rawUrl);
     } catch {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(label)} 不是合法 URL: ${String(rawUrl)}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(label)} 不是合法 URL: ${String(rawUrl)}`);
     }
     if (url.protocol === 'https:') {
       return;

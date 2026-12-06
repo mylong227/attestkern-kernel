@@ -75,7 +75,7 @@ export class CdpClient {
     const globalWs = (globalThis as unknown as { WebSocket?: new (url: string) => WebSocketLike })
       .WebSocket;
     if (globalWs === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `当前 Node 运行时不提供全局 WebSocket（需 Node >= 22）`);
+      throw new OmniError(ErrorCode.NETWORK_ERROR, `当前 Node 运行时不提供全局 WebSocket（需 Node >= 22）`);
     }
     this.webSocketFactory = (url: string): WebSocketLike => new globalWs(url);
   }

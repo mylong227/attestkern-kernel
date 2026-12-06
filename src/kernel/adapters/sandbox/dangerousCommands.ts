@@ -224,7 +224,7 @@ export class DangerousCommands {
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      throw new OmniError(ErrorCode.UNKNOWN, `危险命令表不是合法 JSON：${String(jsonPath)}（${String(error)}）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `危险命令表不是合法 JSON：${String(jsonPath)}（${String(error)}）`);
     }
     return DangerousCommands.parseRules(parsed, jsonPath);
   }
@@ -238,7 +238,7 @@ export class DangerousCommands {
    */
   private static parseRules(parsed: unknown, jsonPath: string): DangerousRules {
     if (!RULES_SHAPE(parsed)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `危险命令表结构非法：${String(jsonPath)}（需 patterns: string[] 与 flagSets: { command, label, all: string[][] }[]）`,
       );
     }

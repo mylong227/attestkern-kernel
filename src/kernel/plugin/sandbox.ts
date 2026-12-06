@@ -86,7 +86,7 @@ export class Sandbox {
       typeof plugin.apply !== 'function' ||
       typeof plugin.meta?.name !== 'string'
     ) {
-      throw new OmniError(ErrorCode.UNKNOWN, `沙箱插件默认导出无效（需为 { meta, apply }）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `沙箱插件默认导出无效（需为 { meta, apply }）`);
     }
 
     // 包装 apply：同步段由 vm timeout 约束，异步悬挂由 Promise.race 兜住总时长。

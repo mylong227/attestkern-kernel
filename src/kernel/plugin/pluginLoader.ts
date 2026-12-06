@@ -27,7 +27,7 @@ export class PluginLoader {
       typeof plugin.apply !== 'function' ||
       typeof plugin.meta?.name !== 'string'
     ) {
-      throw new OmniError(ErrorCode.UNKNOWN, `默认导出无效（需为 { meta, apply }）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `默认导出无效（需为 { meta, apply }）`);
     }
     return plugin;
   }
@@ -122,7 +122,7 @@ export class PluginLoader {
         // 白名单：相对 POSIX 路径段，仅安全字符集（含 `..` 段拒绝）——越界一律拒绝加载。
         // 注意：校验必须在 try 内，否则一个坏 entry 会让整轮装载直接抛出、onError 收不到。
         if (!/^[A-Za-z0-9][A-Za-z0-9._/-]*\/?[A-Za-z0-9._-]*$/u.test(entryFile) || entryFile.includes('..') || entryFile.includes('\\')) {
-          throw new OmniError(ErrorCode.UNKNOWN, 
+          throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
             `插件 entry 非法（含路径穿越、绝对路径、反斜杠或 shell 元字符）：${String(JSON.stringify(entryFile))}`,
           );
         }

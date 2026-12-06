@@ -35,6 +35,9 @@ test('错误码目录：语义码齐备且互不相同', () => {
       ErrorCode.NOT_FOUND,
       ErrorCode.NOT_READY,
       ErrorCode.LIMIT_EXCEEDED,
+      ErrorCode.NOT_SUPPORTED,
+      ErrorCode.VERIFICATION_FAILED,
+      ErrorCode.NETWORK_ERROR,
     ],
     [
       'PATH_OUTSIDE_WORKSPACE',
@@ -45,6 +48,9 @@ test('错误码目录：语义码齐备且互不相同', () => {
       'NOT_FOUND',
       'NOT_READY',
       'LIMIT_EXCEEDED',
+      'NOT_SUPPORTED',
+      'VERIFICATION_FAILED',
+      'NETWORK_ERROR',
     ],
   );
   assert.equal(new Set(values).size, values.length, '错误码不得重复');

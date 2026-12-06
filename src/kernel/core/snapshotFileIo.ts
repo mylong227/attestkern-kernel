@@ -39,7 +39,7 @@ export class SnapshotFileIo {
     }
     const raw = await readFile(path, 'utf8');
     const snapshot: unknown = JSON.parse(raw);
-    if (!SnapshotFileIo.isSnapshot(snapshot)) throw new OmniError(ErrorCode.UNKNOWN, '无效的工作区文件快照');
+    if (!SnapshotFileIo.isSnapshot(snapshot)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, '无效的工作区文件快照');
     return snapshot;
   }
 

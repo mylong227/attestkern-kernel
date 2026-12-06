@@ -106,7 +106,7 @@ export class SqliteStorage implements StoragePort {
     for (const row of rows) {
       try {
         const event: unknown = JSON.parse(row.data);
-        if (!SessionEventValidator.isEvent(event)) throw new OmniError(ErrorCode.UNKNOWN, '无效的会话事件');
+        if (!SessionEventValidator.isEvent(event)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, '无效的会话事件');
         events.push(event);
       } catch (error) {
         log.warn('storage.sqlite.bad_row', {

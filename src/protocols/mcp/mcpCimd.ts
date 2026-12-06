@@ -41,7 +41,7 @@ export class McpCimd {
       redirects.length === 0 ||
       redirects.some((entry) => typeof entry !== 'string')
     ) {
-      throw new OmniError(ErrorCode.UNKNOWN, `CIMD 文档缺少 redirect_uris`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `CIMD 文档缺少 redirect_uris`);
     }
     const applicationType = McpCimd.applicationTypeOf(record['application_type'], redirects);
     return {
@@ -129,7 +129,7 @@ export class McpCimd {
     try {
       url = new URL(clientId);
     } catch {
-      throw new OmniError(ErrorCode.UNKNOWN, `client_id 不是合法 URL: ${String(clientId)}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `client_id 不是合法 URL: ${String(clientId)}`);
     }
     const localhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && localhost)) {

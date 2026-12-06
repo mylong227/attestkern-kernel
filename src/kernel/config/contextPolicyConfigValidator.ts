@@ -21,7 +21,7 @@ const FACTORY = (() => {
   // 模块加载期守卫：仓内 defaults/*.json 恒存在且形状合法，损坏属发布包完整性故障（单测不可构造）
   /* v8 ignore start */
   if (!existsSync(file)) {
-    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/context-policy.json 缺失（安全默认档不允许静默降级）`);
+    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/context-policy.json 缺失（安全默认档不允许静默降级）`);
   }
   /* v8 ignore stop */
   const raw = JSON.parse(readFileSync(file, 'utf8')) as Partial<FactoryDefaults>;
@@ -33,7 +33,7 @@ const FACTORY = (() => {
     typeof ladder.shapersAggressive !== 'boolean' ||
     typeof ladder.compactionForce !== 'boolean'
   ) {
-    throw new OmniError(ErrorCode.UNKNOWN, `defaults/kernel/context-policy.json 形状非法（需要 degradeLadder.shapersAggressive / compactionForce 布尔值）`);
+    throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/kernel/context-policy.json 形状非法（需要 degradeLadder.shapersAggressive / compactionForce 布尔值）`);
   }
   /* v8 ignore stop */
   return raw as FactoryDefaults;

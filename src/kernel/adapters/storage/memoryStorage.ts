@@ -74,7 +74,7 @@ export class MemoryStorage implements StoragePort {
       this.buckets.set(sessionId, bucket);
     }
     if (bucket.length !== fromCount) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, 
         `memory 追加前置校验失败：桶内条数与声明不符（桶内=${String(bucket.length)}，声明=${String(fromCount)}）`,
       );
     }

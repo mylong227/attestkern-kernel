@@ -315,7 +315,7 @@ export class CapabilityRegistry implements CapabilityRegistryPort {
   private static nameOf(asset: unknown): string {
     const name = (asset as { readonly name?: unknown }).name;
     if (typeof name !== 'string' || name === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `资产缺少可用名称（name 必须是非空字符串）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `资产缺少可用名称（name 必须是非空字符串）`);
     }
     return name;
   }

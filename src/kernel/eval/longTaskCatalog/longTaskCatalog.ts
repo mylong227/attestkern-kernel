@@ -120,7 +120,7 @@ export class LongTaskCatalog {
       seen.add(spec.id);
     }
     if (errors.length > 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `任务清单非法（${String(errors.length)} 项）：\n${String(errors.join('\n'))}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `任务清单非法（${String(errors.length)} 项）：\n${String(errors.join('\n'))}`);
     }
     return specs;
   }

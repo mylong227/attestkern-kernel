@@ -27,11 +27,11 @@ export class SkillMdCodec {
     const viaMatter = SkillMdCodec.fromMatter(normalized, fallbackName, trust);
     if (viaMatter !== undefined) return viaMatter;
     if (!normalized.startsWith('---')) {
-      throw new OmniError(ErrorCode.UNKNOWN, `SKILL.md 缺少 frontmatter（首行必须是 ---）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `SKILL.md 缺少 frontmatter（首行必须是 ---）`);
     }
     const end = normalized.indexOf('\n---', 3);
     if (end < 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `SKILL.md frontmatter 未闭合（缺少结束的 ---）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `SKILL.md frontmatter 未闭合（缺少结束的 ---）`);
     }
     const header = normalized.slice(3, end).trim();
     const body = normalized
