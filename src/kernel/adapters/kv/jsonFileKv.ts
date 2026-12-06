@@ -52,13 +52,14 @@ export class JsonFileKv implements KvPort {
   }
 
   /** 原子写回磁盘（2026-11-08 审计 P1：共享实现负责建目录、唯一临时名、rename 重试与清理）。
+   *
+   * 入参显式传入已加载的整表：所有调用点都先 `load()` 再写，故不再保留
+   * 「缓存未加载」的不可达早退分支（原 `cache === undefined` 守卫是死代码）。
+   * @param store 已加载的整张键值表。
    * @returns 无返回值。
    */
-  private async persist(): Promise<void> {
-    if (this.cache === undefined) {
-      return;
-    }
-    const raw = JSON.stringify(this.cache, null, 2);
+  private async persist(store: Record<string, string>): Promise<void> {
+    const raw = JSON.stringify(store, null, 2);
     await AtomicFileWriter.write(this.filePath, raw);
   }
 
@@ -79,7 +80,7 @@ export class JsonFileKv implements KvPort {
   public async set(key: string, value: string): Promise<void> {
     const store = await this.load();
     store[key] = value;
-    await this.persist();
+    await this.persist(store);
   }
 
   /** 删除条目；键不存在则返回 false，删除成功返回 true。
@@ -92,7 +93,7 @@ export class JsonFileKv implements KvPort {
       return false;
     }
     delete store[key];
-    await this.persist();
+    await this.persist(store);
     return true;
   }
 

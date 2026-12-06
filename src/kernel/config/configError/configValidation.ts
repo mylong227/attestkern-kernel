@@ -278,10 +278,9 @@ export class ConfigValidation {
     // 条目级校验（2026-11-27）：此前只校验 strategy/entries 的壳，条目里把 provider 拼错、
     // 把 baseUrl 写成空串都要等到装配期才炸，且错误离配置文件很远。新字段（provider /
     // baseUrl / apiKey / apiKeyEnv）一并在此挡住类型与形态错误。
-    const entries = (router as Record<string, unknown>).entries;
-    if (!Array.isArray(entries)) {
-      throw new ConfigError(`modelRouter.entries 必须是数组`);
-    }
+    // 上面的壳校验已保证 entries 是数组（否则已抛），此处直接按数组读取（重复的
+    // `Array.isArray` 守卫是结构上不可达的第二份判断，已删）。
+    const entries = (router as { readonly entries: readonly unknown[] }).entries;
     entries.forEach((entry: unknown, index: number) => {
       const where = `modelRouter.entries[${String(index)}]`;
       if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {

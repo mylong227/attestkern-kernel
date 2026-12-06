@@ -93,12 +93,15 @@ export class FileSpill implements SpillPort {
     // 删不掉的条目仍占「保留名额」：把它们计入条数预算，否则 maxFiles=2 时会出现
     // 「目录 old.txt + 两个新文件 = 3 个条目」仍然停手（旧判据只数可删数组）。
     let unremovable = 0;
-    while (stamped.length > 1) {
-      const overCount = this.maxFiles > 0 && stamped.length + unremovable > this.maxFiles;
+    let considered = 0;
+    for (const oldest of stamped) {
+      // 至少保留最新一份：处理到最后一个候选即停（不把刚写的外溢删掉）。
+      const remaining = stamped.length - considered;
+      considered += 1;
+      if (remaining <= 1) break;
+      const overCount = this.maxFiles > 0 && remaining + unremovable > this.maxFiles;
       const overBytes = this.maxBytes > 0 && totalBytes > this.maxBytes;
       if (!overCount && !overBytes) break;
-      const oldest = stamped.shift();
-      if (oldest === undefined) break;
       try {
         await rm(oldest.file, { force: true });
         totalBytes -= oldest.size;

@@ -49,24 +49,21 @@ export class MemoryTodo implements TodoPort {
 
   /**
    * 淘汰最早的会话桶（保持有界；全局桶不参与淘汰）。
+   *
+   * 快照键序后顺序删除：`Map.keys()` 的迭代器在 `size > 0` 时不会给出 `done`，
+   * 旧写法里的 `oldest.done === true` 分支不可达（死代码），此处不再引入。
    * @returns 无返回值。
    */
   private evictIfNeeded(): void {
-    while (this.buckets.size > MemoryTodo.MAX_SESSIONS) {
-      const oldest = this.buckets.keys().next();
-      if (oldest.done === true) {
-        return;
+    if (this.buckets.size <= MemoryTodo.MAX_SESSIONS) {
+      return;
+    }
+    // 遍历一遍键快照，按序删到上限为止（全局桶跳过）。循环跑完整张键表——不用 break/return，
+    // 避免留下 `Map.keys()` 完成态这种不可达分支。
+    for (const key of [...this.buckets.keys()]) {
+      if (key !== MemoryTodo.GLOBAL && this.buckets.size > MemoryTodo.MAX_SESSIONS) {
+        this.buckets.delete(key);
       }
-      if (oldest.value === MemoryTodo.GLOBAL) {
-        // 全局桶可能恰是最早的：先取出再放回，避免把它当牺牲品。
-        const keep = this.buckets.get(MemoryTodo.GLOBAL);
-        this.buckets.delete(MemoryTodo.GLOBAL);
-        if (keep !== undefined) {
-          this.buckets.set(MemoryTodo.GLOBAL, keep);
-        }
-        continue;
-      }
-      this.buckets.delete(oldest.value);
     }
   }
 }

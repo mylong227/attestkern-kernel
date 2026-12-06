@@ -9,6 +9,8 @@ export class OmniCliLocator {
   /** 环境变量覆盖（测试/自定义安装路径）。 */
   private static readonly ENV_KEY = 'OMNI_CLI_BIN';
   /** 可执行文件名（Windows 带扩展名）。 */
+  /* v8 ignore next */
+  // 平台专属：Windows 主机上非 win32 取值不可达（Linux CI 走该分支）。
   private static readonly BINARY_NAME = process.platform === 'win32' ? 'omni-cli.exe' : 'omni-cli';
 
   /**

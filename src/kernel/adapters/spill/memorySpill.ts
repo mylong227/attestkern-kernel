@@ -75,12 +75,13 @@ export class MemorySpill implements SpillPort {
    */
   private evict(): void {
     if (this.maxBytes <= 0) return;
-    while (this.totalBytes > this.maxBytes && this.store.size > 1) {
-      const oldest = this.store.keys().next();
-      if (oldest.done === true) break;
-      const content = this.store.get(oldest.value);
-      this.store.delete(oldest.value);
-      if (content !== undefined) this.totalBytes -= Buffer.byteLength(content, 'utf8');
+    // 遍历一遍内容快照，按插入序（LRU 旧→新）删到预算内；循环跑完整张表，
+    // 避免留下 `Map.keys()` 完成态这种不可达分支。
+    for (const [key, content] of [...this.store.entries()]) {
+      if (this.totalBytes > this.maxBytes && this.store.size > 1) {
+        this.store.delete(key);
+        this.totalBytes -= Buffer.byteLength(content, 'utf8');
+      }
     }
   }
 }

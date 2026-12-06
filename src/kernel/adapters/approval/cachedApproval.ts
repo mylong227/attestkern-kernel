@@ -117,10 +117,11 @@ export class CachedApproval implements ApprovalPort {
     const key = this.keyOf(request);
     this.store.delete(key);
     this.discarded.add(key);
-    while (this.discarded.size > this.maxEntries) {
-      const oldest = this.discarded.values().next().value;
-      if (oldest === undefined) break;
-      this.discarded.delete(oldest);
+    // 遍历一遍键快照，按序删到上限为止（不用 break/return，避免迭代器完成态这种不可达分支）。
+    for (const oldest of [...this.discarded.keys()]) {
+      if (this.discarded.size > this.maxEntries) {
+        this.discarded.delete(oldest);
+      }
     }
   }
 
@@ -144,16 +145,13 @@ export class CachedApproval implements ApprovalPort {
    * @returns 无返回值。
    */
   private put(key: string, decision: ApprovalDecision): void {
-    if (this.store.has(key)) {
-      this.store.delete(key);
-    }
+    // 已存在则删除重插，保持 LRU 顺序（`delete` 对不存在的键是 no-op，少一条分支）。
+    this.store.delete(key);
     this.store.set(key, decision);
-    while (this.store.size > this.maxEntries) {
-      const oldest = this.store.keys().next().value;
-      if (oldest === undefined) {
-        return;
+    for (const oldest of [...this.store.keys()]) {
+      if (this.store.size > this.maxEntries) {
+        this.store.delete(oldest);
       }
-      this.store.delete(oldest);
     }
   }
 

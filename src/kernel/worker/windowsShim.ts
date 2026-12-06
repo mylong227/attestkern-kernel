@@ -36,6 +36,8 @@ export class WindowsShim {
    * @returns 可安全 spawn 的命令；无法解析时为 undefined
    */
   public static resolve(command: string): WindowsShimCommand | undefined {
+    /* v8 ignore next 2 */
+    // 平台专属：非 Windows 无 `.cmd` 垫片语义（Windows 主机上该早退不可达，Linux CI 走本分支）。
     if (process.platform !== 'win32') return undefined;
     const cached = WindowsShim.cache.get(command);
     if (cached !== undefined) return cached ?? undefined;
@@ -50,6 +52,8 @@ export class WindowsShim {
    * @returns 是批处理垫片时为 true
    */
   public static isBatch(command: string): boolean {
+    /* v8 ignore next 2 */
+    // 平台专属：非 Windows 不存在批处理垫片（Windows 主机上该早退不可达，Linux CI 走本分支）。
     if (process.platform !== 'win32') return false;
     const file = WindowsShim.locate(command);
     if (file === undefined) return false;
@@ -124,9 +128,8 @@ export class WindowsShim {
     const expandedLine = callLine.replace(/%([A-Za-z_][A-Za-z0-9_]*)%/gu, (_all, name: string) => {
       return vars.get(name.toUpperCase()) ?? '';
     });
-    const quoted = [...expandedLine.matchAll(/"([^"]+)"/gu)]
-      .map((match) => match[1] ?? '')
-      .filter((token) => token !== '');
+    // 正则 `([^"]+)` 保证组 1 恒存在（空引号对不匹配），故无需再过滤空 token。
+    const quoted = [...expandedLine.matchAll(/"([^"]+)"/gu)].map((match) => match[1] as string);
     const entry = quoted.find((token) => WindowsShim.isJavaScriptEntry(token));
     if (entry === undefined) return undefined;
     const absolute = isAbsolute(entry) ? entry : resolve(base, entry);
@@ -142,9 +145,9 @@ export class WindowsShim {
   private static shimVariables(text: string, base: string): Map<string, string> {
     const vars = new Map<string, string>();
     for (const match of text.matchAll(/^\s*SET\s+"([^"=]+)=([^"]*)"\s*$/gim)) {
-      const name = match[1]?.trim().toUpperCase();
-      const value = match[2];
-      if (name === undefined || value === undefined) continue;
+      // 正则保证两组合均命中，故直接用非空断言（`?? ''` 会引入恒假的运行期分支）。
+      const name = match[1]!.trim().toUpperCase();
+      const value = match[2]!;
       const expanded = value.replace(/%~dp0/giu, `${base}\\`).replace(/%dp0%/giu, `${base}\\`);
       vars.set(name, expanded);
     }

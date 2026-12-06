@@ -12,7 +12,7 @@ import type { SdkSocket } from '../../contracts/ports/server/sdkSocket.ts';
 import { PendingRequests } from '../util/concurrency/pendingRequests.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 import { log } from '../util/logger.ts';
-import { jsonRpc,type RpcMessage,type RpcResponse } from './jsonRpc.ts';
+import { jsonRpc,type RpcMessage,type RpcNotification,type RpcRequest,type RpcResponse } from './jsonRpc.ts';
 import type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
 export type { SdkClientOptions } from "./sdkClient/sdkClientOptions.ts";
 
@@ -104,6 +104,8 @@ export class SdkClient {
    * @returns 无返回值。
    */
   public close(): void {
+    // 置位是 `call` 快速失败（不挂起到超时）的唯一依据；漏置位会让关闭后的调用白等 30s。
+    this.closed = true;
     this.pending.failAll(new Error(`SDK 连接已关闭`));
     this.handlers.clear();
     this.options.socket.close();
@@ -178,13 +180,10 @@ export class SdkClient {
 
   /**
    * 分发通知给订阅者。
-   * @param message 通知消息（含 method 与可选 params）。
+   * @param message 通知消息（已由 `isResponse` 收窄：必含 method）。
    * @returns 无返回值。
    */
-  private dispatch(message: RpcMessage): void {
-    if (!('method' in message)) {
-      return;
-    }
+  private dispatch(message: RpcRequest | RpcNotification): void {
     const handlers = this.handlers.get(message.method);
     if (handlers === undefined) {
       return;

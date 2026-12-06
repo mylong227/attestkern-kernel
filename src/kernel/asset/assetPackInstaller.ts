@@ -304,9 +304,11 @@ export class AssetPackInstaller implements AssetPackPort {
 
   /**
    * 入账：逐资产一条 `pack-install`（账上出现的每一条都对应一次真实入册）。
+   * 入册成功 ⇒ `prepared` 即已入册清单（`register` 要么全成功、要么整包拒），
+   * 故直接按预检条目逐条入账，无需再按名字回查（回查的空分支不可达）。
    * @param manifest 清单
-   * @param prepared 待装条目
-   * @param installed 已入册资产名
+   * @param prepared 待装条目（= 已入册条目）
+   * @param installed 已入册资产名（补偿撤销用）
    * @returns 首条台账序号
    */
   private record(
@@ -315,15 +317,13 @@ export class AssetPackInstaller implements AssetPackPort {
     installed: readonly string[],
   ): number | undefined {
     let first: number | undefined;
-    for (const name of installed) {
-      const item = prepared.find((p) => p.entry.name === name);
+    for (const item of prepared) {
+      const name = item.entry.name;
       let seq: number | undefined;
       try {
         seq = this.ledger?.append({
           name,
-          source: `pack:${manifest.name}@${manifest.publisher.runtimeId}${
-            item === undefined ? '' : `/${item.trustTier}/${item.isolation}`
-          }`,
+          source: `pack:${manifest.name}@${manifest.publisher.runtimeId}/${item.trustTier}/${item.isolation}`,
           action: 'pack-install',
         });
       } catch (err) {

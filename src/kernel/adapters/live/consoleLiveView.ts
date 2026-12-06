@@ -51,10 +51,11 @@ export class ConsoleLiveView implements ToolInputSink {
     // Map.set 对已存在 key 不改变插入序：先删再插，持续更新的调用才不会被先淘汰。
     this.states.delete(key);
     this.states.set(key, prev);
-    while (this.states.size > ConsoleLiveView.MAX_STATES) {
-      const oldest = this.states.keys().next();
-      if (oldest.done === true) break;
-      this.states.delete(oldest.value);
+    // 遍历一遍键快照，按序删到上限为止；循环跑完整张键表，避免留下迭代器完成态这种不可达分支。
+    for (const stale of [...this.states.keys()]) {
+      if (this.states.size > ConsoleLiveView.MAX_STATES) {
+        this.states.delete(stale);
+      }
     }
     this.out.write(`${ConsoleLiveView.CLEAR_LINE}${ConsoleLiveView.renderToolInputProgress(prev.name, prev.acc)}`);
   }
@@ -74,8 +75,10 @@ export class ConsoleLiveView implements ToolInputSink {
     if (this.textOut !== undefined) this.out.write(`\n[模型重试 ${attempt}：前一次流式输出作废]\n`);
   }
 
-  /** 按终端宽度截断（近似：CJK 计 2 宽）。 */
+  /** 按终端宽度截断（近似：CJK 计 2 宽）。唯一调用方传入正的 `PROGRESS_MAX_COLUMNS`，
+   * 故不再保留不可达的 `width <= 0` 守卫。 */
   private static truncateToWidth = (input: string, width: number): string => {
+    // 公开静态工具方法的合法边界输入（width<=0）返回空串；生产唯一调用方传正数常量。
     if (width <= 0) return '';
     let columns = 0;
     let out = '';
