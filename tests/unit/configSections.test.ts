@@ -42,7 +42,7 @@ test('ConfigSections：视图取值与 config 同源且冻结', () => {
   assert.equal('extraNotInSections' in workspace, false, '未列字段不得泄漏');
 });
 
-test('ConfigSections.view：一次性构造 7 分区并冻结', () => {
+test('ConfigSections.view：一次性构造全部分区并冻结', () => {
   const view = ConfigSections.view(config);
   assert.ok(Object.isFrozen(view));
   assert.equal(view.model.reasoning, 'high');

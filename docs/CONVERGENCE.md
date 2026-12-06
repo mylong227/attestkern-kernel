@@ -66,7 +66,7 @@
 
 硬约束：`verify.gates` ≤8（已 6）、`core.turnWiringFields` ≤22、`tests.sourceText` = 0、
 `envSites` = 1、`bareReads` = 0、`config.fields` 124（140 去重而来）；其余指标以
-`drift:check` 实测为上限。顶层公开符号 60 不变；18 条子路径保留（应用 8 + 外部 curated）。
+`drift:check` 实测为上限。顶层公开符号 60 不变；18 条子路径保留（应用 9 + 外部 curated）。
 决策见 `history/DECISION-2026-11-24-scope-and-targets.md`。
 
 ---

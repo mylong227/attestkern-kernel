@@ -114,7 +114,7 @@ export class ConfigSections {
   }
 
   /**
-   * 一次性构造 7 个分区视图（Agent 等长生命周期对象缓存复用）。
+   * 一次性构造全部分区视图（Agent 等长生命周期对象缓存复用）。
    *
    * @param config 已解析配置。
    * @returns 冻结的全量分区视图。
