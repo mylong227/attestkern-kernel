@@ -553,7 +553,8 @@ describe('AcpServer 权限与提问上行', () => {
         outcome: { outcome: 'selected', optionId: 'allow-always' },
       });
       assert.equal(await first, 'allow');
-      assert.equal(await approvals.decide({ sessionId, toolName: 'write_file', target: 'c' }), 'allow');
+      // 总是允许按「工具 + 目标」记忆：同目标免二次询问（不同目标仍会再问）。
+      assert.equal(await approvals.decide({ sessionId, toolName: 'write_file', target: 'b' }), 'allow');
       const auto = new Harness({ permissionMode: 'auto' });
       try {
         const autoCreated = await auto.client.request('session/new', { cwd: process.cwd() });
@@ -590,7 +591,7 @@ describe('AcpServer 权限与提问上行', () => {
       assert.equal(await decideAndRespond({ outcome: { outcome: 'selected', optionId: 'allowEverything' } }), 'deny');
       assert.equal(await decideAndRespond({}), 'deny');
       assert.equal(await decideAndRespond({ outcome: { outcome: 'selected', optionId: 'reject-always' } }), 'deny');
-      assert.equal(await approvals.decide({ sessionId, toolName: 'write_file', target: 'again' }), 'deny');
+      assert.equal(await approvals.decide({ sessionId, toolName: 'write_file', target: 'p' }), 'deny');
     } finally {
       await harness.stop();
     }

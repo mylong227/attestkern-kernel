@@ -471,7 +471,8 @@ export class AcpServer {
     request: ApprovalRequest,
   ): Promise<ApprovalDecision> {
     const state = this.registry.get(sessionId);
-    const remembered = state?.alwaysDecisions.get(request.toolName);
+    const memoryKey = `${request.toolName}\u0000${request.target ?? ''}`;
+    const remembered = state?.alwaysDecisions.get(memoryKey);
     if (remembered !== undefined) return remembered;
     const id = this.state.nextRequestId++;
     const permission: AcpPermissionRequest = {
@@ -514,7 +515,7 @@ export class AcpServer {
     // `allowEverything` 直通审批决策）。
     const decision = AcpValidation.decisionOf(outcome, offered);
     if (state !== undefined && AcpValidation.isAlwaysOption(outcome)) {
-      state.alwaysDecisions.set(request.toolName, decision);
+      state.alwaysDecisions.set(memoryKey, decision);
     }
     return decision;
   }

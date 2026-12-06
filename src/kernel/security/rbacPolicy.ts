@@ -136,7 +136,9 @@ export class RbacPolicy implements RolePolicyPort {
         `角色 ${String(role)} 无权调用治理类工具 "${String(call.name)}"（仅 admin 可执行：它改的是治理状态本身）`,
       );
     }
-    if (spec.mutating === false && this.mutating.has(call.name)) {
+    // 未登记效果的工具（MCP/插件/宿主扩展）在只读角色下按写类处理（fail-closed）。
+    const effectUnknown = !Object.values(TOOL_NAMES).includes(call.name as never);
+    if (spec.mutating === false && (this.mutating.has(call.name) || effectUnknown)) {
       return this.refuse(
         'mutating-denied',
         role,

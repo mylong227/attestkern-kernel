@@ -1,5 +1,5 @@
 import { createHash,randomUUID } from 'node:crypto';
-import { mkdirSync,writeFileSync } from 'node:fs';
+import { mkdirSync,unlinkSync,writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { SandboxAction,SandboxDecision,SandboxPort } from '../../../contracts/ports/runtime/sandbox.ts';
 import { OmniCliLocator } from '../../native/omniCliLocator.ts';
@@ -15,6 +15,31 @@ export type { WindowsNativeSandboxDeps } from "./windowsNativeSandbox/windowsNat
  * 边界：ACL 写限制；读/网络不隔离，严格隔离选 container。
  */
 export class WindowsNativeSandbox implements SandboxPort {
+  /** 待清理的命令文件（进程退出时删除；Windows 无 delete-on-close 语义）。 */
+  private static readonly pendingScripts = new Set<string>();
+  /** 是否已注册退出清理（只注册一次）。 */
+  private static cleanupRegistered = false;
+
+  /**
+   * 登记命令文件并在首次使用时注册退出清理。
+   * @param script 命令文件绝对路径。
+   * @returns 无返回值。
+   */
+  private static trackScript(script: string): void {
+    WindowsNativeSandbox.pendingScripts.add(script);
+    if (WindowsNativeSandbox.cleanupRegistered) return;
+    WindowsNativeSandbox.cleanupRegistered = true;
+    process.once('exit', () => {
+      for (const file of WindowsNativeSandbox.pendingScripts) {
+        try {
+          unlinkSync(file);
+        } catch {
+          /* 已删/不可删：退出阶段不抛。 */
+        }
+      }
+    });
+  }
+
   /** 端口名（与 profile 一致）。 */
   public readonly name = 'windows-native';
 
@@ -74,6 +99,7 @@ export class WindowsNativeSandbox implements SandboxPort {
     // 随机后缀 + `wx`：文件名不可预测，且不跟随预放置的同名链接/文件（命令目录在模型可写区内）。
     const script = join(sandboxDir, `cmd-${hash}-${randomUUID().slice(0, 8)}.txt`);
     writeFileSync(script, command, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    WindowsNativeSandbox.trackScript(script);
     const commandSha256 = createHash('sha256').update(command, 'utf8').digest('hex');
     return [
       WindowsNativeSandbox.quote(binary),

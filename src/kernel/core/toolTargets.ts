@@ -20,6 +20,8 @@ export class ToolTargets {
    * @returns 目标清单（至少一个；无任何线索时为工具名）。
    */
   public static of(call: ToolCall): string[] {
+    const text = ToolTargets.approvalTextOf(call);
+    if (text !== undefined) return [text];
     const direct =
       call.arguments['command'] ?? call.arguments['path'] ?? call.arguments['url'];
     if (call.name === TOOL_NAMES.workflowMemory) {
@@ -52,6 +54,29 @@ export class ToolTargets {
       return [direct];
     }
     return [call.name];
+  }
+
+  /**
+   * 无路径/命令参数的工具：把模型真正要执行的载荷摘要成审批目标（避免退化成工具名）。
+   * @param call 工具调用。
+   * @returns 目标摘要；非此类工具为 undefined。
+   */
+  private static approvalTextOf(call: ToolCall): string | undefined {
+    const key =
+      call.name === TOOL_NAMES.runCode
+        ? 'code'
+        : call.name === TOOL_NAMES.subagent || call.name === TOOL_NAMES.delegate
+          ? 'task'
+          : call.name === TOOL_NAMES.runGoal
+            ? 'goal'
+            : call.name === TOOL_NAMES.runWorkflow
+              ? 'spec'
+              : undefined;
+    if (key === undefined) return undefined;
+    const value = call.arguments[key];
+    if (typeof value !== 'string' || value === '') return undefined;
+    // 审批面只展示前 120 字符（换行折叠），完整内容进日志由调用方决定。
+    return value.replace(/\s+/gu, ' ').slice(0, 120);
   }
 
   /**

@@ -113,11 +113,11 @@ test('F3 不另立工具表：分类取自 MUTATING_TOOL_NAMES（新只读自动
   const policy = new RbacPolicy({
     toolCatalog: [...Object.values(TOOL_NAMES), readOnlyNew, mutatingNew],
   });
-  assert.deepStrictEqual(
-    policy.decide('viewer', callOf(readOnlyNew)),
-    { allow: true },
-    '新只读工具自动可用',
-  );
+  // 名字带 read 不代表效果已知：未登记 TOOL_NAMES 的扩展在只读角色下一律拒绝（fail-closed）。
+  const unknownForViewer = policy.decide('viewer', callOf(readOnlyNew));
+  assert.equal(unknownForViewer.allow, false, '未知效果工具对 viewer 默认拒绝');
+  assert.equal(unknownForViewer.code, 'mutating-denied');
+  assert.deepEqual(policy.decide('viewer', callOf(READ_TOOL)), { allow: true }, '登记表内只读工具可用');
   assert.deepStrictEqual(
     policy.decide('editor', callOf(mutatingNew)),
     { allow: true },
@@ -155,5 +155,5 @@ test('F3 运行时目录：晚注册的 MCP/插件工具立刻可见（不再永
   // 模拟 McpServersBridge / PluginStack 在 Runtime 构造之后注册工具。
   names = [...names, dynamic];
   assert.deepEqual(policy.decide('admin', callOf(dynamic)), { allow: true });
-  assert.deepEqual(policy.decide('viewer', callOf(dynamic)), { allow: true }, '非写类新工具对 viewer 自动可用');
+  assert.equal(policy.decide('viewer', callOf(dynamic)).allow, false, '未登记效果的动态工具对 viewer 默认拒绝');
 });
