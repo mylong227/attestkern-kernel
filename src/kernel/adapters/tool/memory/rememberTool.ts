@@ -59,7 +59,8 @@ export class RememberTool {
     const topic =
       typeof call.arguments['topic'] === 'string' ? (call.arguments['topic'] as string) : undefined;
     const rawImportance =
-      typeof call.arguments['importance'] === 'number'
+      typeof call.arguments['importance'] === 'number' &&
+      !Number.isNaN(call.arguments['importance'] as number)
         ? (call.arguments['importance'] as number)
         : 3;
     const importance = Math.min(5, Math.max(1, Math.round(rawImportance)));

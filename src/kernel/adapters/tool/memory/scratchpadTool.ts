@@ -89,9 +89,16 @@ export class ScratchpadTool {
     }
     if (action === 'read') {
       const rawK = call.arguments['k'];
+      // 数字也可以来自 JSON 字符串（模型偶发把 number 序列化成 "5"）；纯数字串照常解析。
+      const numeric =
+        typeof rawK === 'number'
+          ? rawK
+          : typeof rawK === 'string' && /^\d+$/u.test(rawK.trim())
+            ? Number(rawK.trim())
+            : undefined;
       const k =
-        typeof rawK === 'number' && Number.isFinite(rawK)
-          ? Math.min(Math.max(1, Math.floor(rawK)), MAX_READ_K)
+        numeric !== undefined && Number.isFinite(numeric)
+          ? Math.min(Math.max(1, Math.floor(numeric)), MAX_READ_K)
           : DEFAULT_READ_K;
       const notes = this.scratchpad.recent(k);
       if (notes.length === 0) {

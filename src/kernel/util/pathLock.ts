@@ -115,6 +115,16 @@ export class PathLock {
       if ((error as NodeJS.ErrnoException).code === 'EEXIST') {
         return false;
       }
+      // 写失败会留下空/半截锁文件：清掉再抛，避免磁盘长期驻留陈旧锁。
+      try {
+        if (fd !== undefined) {
+          closeSync(fd);
+          fd = undefined;
+        }
+        unlinkSync(this.lockPath);
+      } catch {
+        /* 清理失败不掩盖原始错误。 */
+      }
       throw error; // 磁盘/权限问题必须暴露，不能当成「被占用」静默吞掉。
     } finally {
       if (fd !== undefined) {

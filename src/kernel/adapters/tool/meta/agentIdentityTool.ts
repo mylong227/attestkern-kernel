@@ -10,6 +10,7 @@ import type {
   ToolDefinition,
   ToolResult,
 } from '../../../../contracts/ports/tool/tool.ts';
+import { ErrorMessage } from '../../../util/errorMessage.ts';
 import type { AgentIdentityPort } from '../../../../contracts/ports/runtime/agentIdentity.ts';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
@@ -104,7 +105,8 @@ export class AgentIdentityTool {
           return AgentIdentityTool.fail(call.id, `未知 operation: ${String(op)}`);
       }
     } catch (err) {
-      return AgentIdentityTool.fail(call.id, `agent_identity 失败: ${String((err as Error).message)}`);
+      // 非 Error 抛出（字符串/对象）用 `(err as Error).message` 会得到 undefined，错误文案退化。
+      return AgentIdentityTool.fail(call.id, `agent_identity 失败: ${ErrorMessage.of(err)}`);
     }
   }
 

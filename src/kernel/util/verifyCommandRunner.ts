@@ -45,7 +45,8 @@ export class VerifyCommandRunner {
     maxOutputBytes = VerifyCommandRunner.DEFAULT_MAX_OUTPUT_BYTES,
     args?: readonly string[] | undefined,
   ): Promise<VerifyCommandOutcome> {
-    const budget = Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : 120_000;
+    const budget =
+      Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : VerifyCommandRunner.DEFAULT_TIMEOUT_MS;
     const cap =
       Number.isFinite(maxOutputBytes) && maxOutputBytes > 0
         ? maxOutputBytes
