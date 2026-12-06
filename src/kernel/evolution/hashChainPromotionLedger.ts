@@ -458,8 +458,11 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
     this.entries.push(entry);
     this.count = seq;
     this.lastHashValue = entry.hash;
-    while (this.entries.length > HashChainPromotionLedger.HOT_WINDOW) {
-      this.entries.shift();
+    if (this.appender !== undefined) {
+      // 纯内存台账必须保留全链：裁剪会让 verify/rollback 看不到首条与旧快照。
+      while (this.entries.length > HashChainPromotionLedger.HOT_WINDOW) {
+        this.entries.shift();
+      }
     }
     this.notify('evolution.ledger.appended', { seq, action: entry.action });
     return seq;
@@ -532,8 +535,10 @@ export class HashChainPromotionLedger implements PromotionLedgerPort {
         }
         prev = entry.hash;
         this.entries.push(entry);
-        while (this.entries.length > HashChainPromotionLedger.HOT_WINDOW) {
-          this.entries.shift();
+        if (this.appender !== undefined) {
+          while (this.entries.length > HashChainPromotionLedger.HOT_WINDOW) {
+            this.entries.shift();
+          }
         }
       });
     } catch {
