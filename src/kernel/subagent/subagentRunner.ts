@@ -101,9 +101,14 @@ export class SubagentRunner {
       const scopes = names.filter((name) =>
         DelegationChain.subsetOf([name], parent.authority.scopes),
       );
+      // 子令牌有效期不得超过父令牌剩余有效期（否则 verify 会判 EXPIRY_ESCALATION）。
+      const remainingSeconds = Math.floor((Date.parse(parent.expiresAt) - Date.now()) / 1000);
       return DelegationChain.attenuate(parent, {
         agentId: 'subagent',
         scopes,
+        ...(Number.isFinite(remainingSeconds) && remainingSeconds > 0
+          ? { ttlSeconds: Math.min(300, remainingSeconds) }
+          : {}),
         childSigner: signer,
         ...(this.ports.delegationTrust !== undefined
           ? {

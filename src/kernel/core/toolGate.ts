@@ -306,6 +306,13 @@ export class ToolGate implements ToolGatePort {
       return false;
     }
     const elevated = await this.elevatedSandbox.check(action);
+    if (!elevated.allowed) {
+      // 提权被 fail-closed 复核拒绝：留痕，避免最终错误只报基础沙箱原因、看不出「曾尝试升级」。
+      log.warn('toolGate.escalation_rejected', {
+        tool: call.name,
+        reason: elevated.reason ?? 'elevated sandbox denied',
+      });
+    }
     return elevated.allowed;
   }
 
