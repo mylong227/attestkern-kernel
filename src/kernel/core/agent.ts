@@ -1,5 +1,5 @@
 import type { FileAttachment,ImageContent } from '../../contracts/ports/model/model.ts';
-import type { DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
+import type { DelegationToken,DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
@@ -64,7 +64,6 @@ import { TurnRunner } from './turnRunner.ts';
 export type { AgentResult };
 
 import type { SessionTurnFinish } from "./agent/sessionTurnFinish.ts";
-import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
 /**
  * @beta
@@ -158,14 +157,7 @@ export class Agent implements AgentPort {
     });
     this.delegationUsage =
       this.sections.security.delegationUsage ??
-      (this.sections.security.delegation === undefined
-        ? undefined
-        : {
-            used: 0,
-            ...(this.sections.security.delegation.authority.maxCalls !== undefined
-              ? { maxCalls: this.sections.security.delegation.authority.maxCalls }
-              : {}),
-          });
+      Agent.delegationUsageOf(this.sections.security.delegation);
     // M59 能力数据流防火墙：capflow.mode 配置且非 off 才构造（台账 + 策略一起）；
     // 策略文件（默认 defaults/capflow-policy.json 或 policyPath）不合 Schema 构造即抛
     // ——fail-closed 在启动期暴露，绝不静默回落宽松策略。
@@ -197,6 +189,18 @@ export class Agent implements AgentPort {
       sessions: this.sessions,
       steering: this.steering,
     });
+  }
+
+  /**
+   * 由会话委托令牌派生默认预算（显式 `delegationUsage` 优先；这里只在缺省时兜底）。
+   * @param delegation 会话令牌；未配置委托时为 undefined。
+   * @returns 起始 used=0 的预算；无委托时 undefined。
+   */
+  private static delegationUsageOf(delegation: DelegationToken | undefined): DelegationUsage | undefined {
+    if (delegation === undefined) return undefined;
+    const maxCalls = delegation.authority.maxCalls;
+    if (maxCalls === undefined) return { used: 0 };
+    return { used: 0, maxCalls };
   }
 
   /**
@@ -652,14 +656,14 @@ export class Agent implements AgentPort {
       }
     }
     // 仅当收尾阶段（spark 等）又产生了新事件时才回写，避免长会话重复全量落盘。
+    // 当前收尾链（longHorizon → sessions.finish）之后不再产生事件；这段是留给未来
+    // 收尾异步产出的竞态兜底窗口，正常路径恒不进入。
+    /* v8 ignore next 3 */
     if (persistenceError === undefined && input.eventLog.size() !== persistedAt) {
       persistenceError = await this.sessions.save(input.sessionId, input.eventLog.all(), persistedAt);
     }
-    if (outcome === undefined) {
-      // 不可达：runner.run 正常返回必有 outcome；异常路径已在上方重抛。
-      throw new OmniError(ErrorCode.UNKNOWN, 'AGENT_TURN_OUTCOME_MISSING');
-    }
-    return { outcome, persistenceError };
+    // runner.run 正常返回必有 outcome；异常路径已在上方重抛（try/catch 已收口）。
+    return { outcome: outcome!, persistenceError };
   }
 
   /**

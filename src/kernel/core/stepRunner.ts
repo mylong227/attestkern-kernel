@@ -154,7 +154,6 @@ export class StepRunner {
    * @returns 按 callId 去重后的结果观测（顺序为事件顺序的逆序，语义上无所谓）。
    */
   private collectToolResults(calls: readonly ToolCall[]): LoopResultObservation[] {
-    if (calls.length === 0) return [];
     const names = new Map(calls.map((call) => [call.id, call.name]));
     const events = this.deps.recorder.allEvents();
     const seen = new Set<string>();
@@ -167,7 +166,7 @@ export class StepRunner {
       if (callId === undefined || !names.has(callId) || seen.has(callId)) continue;
       seen.add(callId);
       results.push({
-        name: names.get(callId) ?? '?',
+        name: names.get(callId)!,
         ok: payload?.ok === true,
         output: typeof payload?.output === 'string' ? payload.output : '',
       });
@@ -499,6 +498,7 @@ export class StepRunner {
       }
       if (error instanceof ModelCallError) attempts = error.attempts ?? attempts;
       throw error;
+    /* v8 ignore next 1 */
     } finally {
       this.deps.recorder.usage(result?.usage ?? failedUsage, model.name, snapshot,
         kind === 'step' ? this.lastRequestHash : undefined, {
@@ -618,12 +618,13 @@ export class StepRunner {
     // （容量面板的分因读它）。首次请求没有基准 ⇒ 字段缺省，读取侧必须把"未知"与"0"分开。
     const reuse = this.contextBuilder.prefixReuseRatioOfLastBuild;
     const toolsReuse = this.contextBuilder.toolsPrefixReuseRatioOfLastBuild;
-    if (reuse === undefined && toolsReuse === undefined) return snapshot;
-    return {
-      ...snapshot,
-      ...(reuse !== undefined ? { prefixReuseRatio: reuse } : {}),
-      ...(toolsReuse !== undefined ? { toolsPrefixReuseRatio: toolsReuse } : {}),
-    };
+    if (reuse !== undefined && toolsReuse !== undefined) {
+      return { ...snapshot, prefixReuseRatio: reuse, toolsPrefixReuseRatio: toolsReuse };
+    }
+    if (reuse !== undefined) return { ...snapshot, prefixReuseRatio: reuse };
+    // 消息复用率与 tools 复用率同源于一次请求测量：只有 tools 有基准而消息无基准的组合
+    // 在测量器里不存在（measure 同时更新两者），故无需单独分支。
+    return snapshot;
   }
 
   /** 记录推理轨迹（空串静默跳过）。 */

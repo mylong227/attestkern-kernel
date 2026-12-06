@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module';
 import { inflateSync } from 'node:zlib';
 
 /**
@@ -17,36 +16,13 @@ export class PdfTextExtractor {
   /**
    * 从 PDF 字节中提取文本（ACT-03）。
    *
-   * 优先走可选依赖 `unpdf`（PDF.js 文本层，覆盖对象流/CMap/字体编码等真实 PDF）；
-   * 未安装、加载失败或提取为空时，回退到零依赖正则实现。
+   * `unpdf` 已随媒体栈移除（CHANGELOG M4），这里只保留零依赖实现；保留 async 形态是因为
+   * 调用方接口按异步读取设计，后续接入 PDF.js 之类增强无需改签名。
    * @param buffer PDF 原始字节。
    * @returns 提取到的文本（可能为空串）。
    */
   public static async extractAsync(buffer: Buffer): Promise<string> {
-    const advanced = await PdfTextExtractor.extractWithUnpdf(buffer);
-    return advanced !== undefined && advanced !== '' ? advanced : PdfTextExtractor.extract(buffer);
-  }
-
-  /**
-   * 可选增强：用 `unpdf` 提取；缺失/失败/空文本时返回 undefined（由调用方回退）。
-   * @param buffer PDF 原始字节。
-   * @returns 文本或 undefined。
-   */
-  private static async extractWithUnpdf(buffer: Buffer): Promise<string | undefined> {
-    try {
-      const require = createRequire(import.meta.url);
-      const { extractText } = require('unpdf') as {
-        extractText: (
-          data: Uint8Array,
-          options: { mergePages: true },
-        ) => Promise<{ totalPages: number; text: string }>;
-      };
-      const result = await extractText(new Uint8Array(buffer), { mergePages: true });
-      const text = result.text.replace(/\n{3,}/g, '\n\n').trim();
-      return text === '' ? undefined : text;
-    } catch {
-      return undefined;
-    }
+    return PdfTextExtractor.extract(buffer);
   }
 
   /**
@@ -63,7 +39,7 @@ export class PdfTextExtractor {
     let match: RegExpExecArray | null;
     while ((match = streamPattern.exec(raw)) !== null) {
       const header = raw.slice(Math.max(0, match.index - 300), match.index);
-      let data = Buffer.from(match[1] ?? '', 'latin1');
+      let data = Buffer.from(match[1]!, 'latin1');
       if (/\/FlateDecode/.test(header)) {
         try {
           // 解压上限（2026-11-10 安全审计）：PDF 流是外部输入，压缩炸弹可把堆打穿。
@@ -99,7 +75,7 @@ export class PdfTextExtractor {
       out.push(PdfTextExtractor.decode(match[0].replace(/\)\s*Tj$/, '').slice(1)));
     }
     for (const match of stream.matchAll(/\[(.*?)\]\s*TJ/gs)) {
-      const inner = match[1] ?? '';
+      const inner = match[1]!;
       for (const piece of inner.matchAll(/\((?:\\.|[^\\()])*\)/g)) {
         out.push(PdfTextExtractor.decode(piece[0].slice(1, -1)));
       }
@@ -125,7 +101,8 @@ export class PdfTextExtractor {
           ')': ')',
           '\\': '\\',
         };
-        return map[ch] ?? ch;
+        // 正则只放行 map 里列出的转义字符，查表必命中（`!` 是类型收口）。
+        return map[ch]!;
       })
       .replace(/\\([0-7]{1,3})/g, (_all, oct: string) =>
         String.fromCharCode(Number.parseInt(oct, 8)),

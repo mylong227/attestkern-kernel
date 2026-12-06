@@ -519,17 +519,15 @@ export class ContextCompactor {
       shrunkBytes: tail.report?.savedBytes ?? 0,
       extraDroppedMessages: composed.dropped,
     });
-    const state =
-      folded.newState === undefined
-        ? undefined
-        : ContextCompactor.withEvidence(folded.newState, folded.stateAudit, signals);
+    // 确定性重建路径恒写游标/恒不降级（`summarizeFolded` 是唯一生产者）。
+    const state = ContextCompactor.withEvidence(folded.newState!, folded.stateAudit!, signals);
     return {
       messages: final,
       compacted: true,
       summary: folded.summary,
-      ...(state !== undefined ? { state } : {}),
-      ...(folded.degraded ? { degraded: true } : {}),
-      ...(folded.stateAudit !== undefined ? { stateAudit: folded.stateAudit } : {}),
+      state,
+      degraded: folded.degraded,
+      stateAudit: folded.stateAudit!,
       signals,
       ...(tail.report !== undefined ? { shrink: tail.report } : {}),
     };
@@ -541,39 +539,31 @@ export class ContextCompactor {
    *
    * shadow 语义不变——证据只存不改，压缩产物/时机零变化。审计/信号缺省时原样返回。
    * @param state 新游标
-   * @param audit 状态审计结论（可缺省）
-   * @param signals 触发信号（可缺省）
+   * @param audit 状态审计结论
+   * @param signals 触发信号
    * @returns 带证据的游标（不修改入参）
    */
   private static withEvidence(
     state: CompactionState,
-    audit: CompactionStateAuditResult | undefined,
-    signals: CompactionTriggerSignalsResult | undefined,
+    audit: CompactionStateAuditResult,
+    signals: CompactionTriggerSignalsResult,
   ): CompactionState {
     return {
       compactedUpTo: state.compactedUpTo,
       headHash: state.headHash,
       summary: state.summary,
-      ...(audit !== undefined
-        ? {
-            audit: {
-              ok: audit.ok,
-              missing: [...audit.missing],
-              checked: { ...audit.checked },
-            },
-          }
-        : {}),
-      ...(signals !== undefined
-        ? {
-            signals: {
-              budgetRatio: signals.budgetRatio,
-              turns: signals.turns,
-              toolResultShare: signals.toolResultShare,
-              repetitionRate: signals.repetitionRate,
-              combinedWouldTrigger: signals.combinedWouldTrigger,
-            },
-          }
-        : {}),
+      audit: {
+        ok: audit.ok,
+        missing: [...audit.missing],
+        checked: { ...audit.checked },
+      },
+      signals: {
+        budgetRatio: signals.budgetRatio,
+        turns: signals.turns,
+        toolResultShare: signals.toolResultShare,
+        repetitionRate: signals.repetitionRate,
+        combinedWouldTrigger: signals.combinedWouldTrigger,
+      },
     };
   }
 

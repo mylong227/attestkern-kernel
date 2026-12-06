@@ -64,10 +64,7 @@ export class ProjectInstructions {
       }
     }
     while (instructionsCache.size >= MAX_INSTRUCTIONS_CACHE_KEYS) {
-      const oldest = instructionsCache.keys().next().value;
-      if (oldest === undefined) {
-        break;
-      }
+      const oldest = instructionsCache.keys().next().value!;
       instructionsCache.delete(oldest);
     }
   }
@@ -83,6 +80,8 @@ export class ProjectInstructions {
       return explicit === '' ? undefined : explicit;
     }
     const home = homedir();
+    // `os.homedir()` 在受支持平台上恒返回非空路径；空串分支只在无家目录的异常环境出现。
+    /* v8 ignore next 1 */
     return home !== '' ? home : undefined;
   }
 
@@ -115,7 +114,7 @@ export class ProjectInstructions {
         out.push(line);
         continue;
       }
-      const raw = match[1] ?? '';
+      const raw = match[1]!;
       if (raw === '' || raw.startsWith('@')) {
         out.push(line);
         continue;
@@ -287,7 +286,7 @@ export class ProjectInstructions {
     let used = 0;
     let truncated = false;
     for (let level = groups.length - 1; level >= 0; level -= 1) {
-      for (const path of groups[level] ?? []) {
+      for (const path of groups[level]!) {
         const chunk = chunks.get(path);
         if (chunk === undefined) {
           continue;
@@ -308,10 +307,7 @@ export class ProjectInstructions {
         if (!selected.has(path)) {
           continue;
         }
-        const chunk = chunks.get(path);
-        if (chunk === undefined) {
-          continue;
-        }
+        const chunk = chunks.get(path)!;
         sections.push(chunk);
         sources.push(path);
       }

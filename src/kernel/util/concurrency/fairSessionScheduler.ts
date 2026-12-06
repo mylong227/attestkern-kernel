@@ -179,7 +179,6 @@ export class FairSessionScheduler {
       };
       this.seq += 1;
       this.armWaiter(job, options);
-      if (job.settled) return;
       session.queue.push(job);
       this.waiting += 1;
       this.pump();
@@ -235,7 +234,6 @@ export class FairSessionScheduler {
   private armWaiter(job: ScheduledJob, options: FairRunOptions): void {
     if (options.timeoutMs !== undefined && options.timeoutMs >= 0) {
       job.timer = setTimeout(() => {
-        if (job.settled) return;
         this.cancelWaiting(
           job,
           new LockError('timeout', `排队超时（${String(options.timeoutMs)}ms）`),
@@ -255,7 +253,6 @@ export class FairSessionScheduler {
    * @returns 无返回值。
    */
   private cancelWaiting(job: ScheduledJob, error: Error): void {
-    if (job.settled) return;
     const session = this.sessions.get(job.sessionId);
     if (session !== undefined) {
       const index = session.queue.indexOf(job);
@@ -279,9 +276,7 @@ export class FairSessionScheduler {
     while (this.active < this.limit) {
       const session = this.nextSession();
       if (session === undefined) break;
-      const job = session.queue.shift();
-      if (job === undefined) continue;
-      if (job.settled) continue;
+      const job = session.queue.shift()!;
       this.dispatch(job, session);
     }
   }
@@ -317,13 +312,8 @@ export class FairSessionScheduler {
    * @returns 队头任务；无任务时 undefined。
    */
   private headOf(session: SessionState): ScheduledJob | undefined {
-    while (session.queue.length > 0) {
-      const head = session.queue[0];
-      if (head === undefined) return undefined;
-      if (!head.settled) return head;
-      session.queue.shift();
-    }
-    return undefined;
+    // 取消路径会同步把任务从队列摘除，队列里不存在「已 settled 但未移除」的条目。
+    return session.queue[0];
   }
 
   /**

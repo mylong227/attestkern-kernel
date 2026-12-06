@@ -217,7 +217,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     if (this.snapshotter === undefined || meta.length === 0) {
       return [...meta];
     }
-    const kept = [...meta].sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
+    const kept = [...meta].sort(CheckpointManager.compareTimestampAsc);
     const sizes = new Map<string, number>();
     let total = 0;
     for (const item of kept) {
@@ -227,17 +227,16 @@ export class CheckpointManager implements CheckpointManagerPort {
     }
     const dropped: CheckpointMeta[] = [];
     while (kept.length > this.maxFileSnapshots) {
-      const oldest = kept.shift();
-      if (oldest === undefined) break;
+      // 循环条件保证非空 ⇒ shift 必有返回值（`!` 是类型收口）。
+      const oldest = kept.shift()!;
       dropped.push(oldest);
-      total -= sizes.get(oldest.label) ?? 0;
+      total -= sizes.get(oldest.label)!;
     }
     // 至少保留最新一个：即使单份就超预算，也不把当前检查点删掉（否则用户刚打的点立即消失）。
     while (total > this.maxFileSnapshotBytes && kept.length > 1) {
-      const oldest = kept.shift();
-      if (oldest === undefined) break;
+      const oldest = kept.shift()!;
       dropped.push(oldest);
-      total -= sizes.get(oldest.label) ?? 0;
+      total -= sizes.get(oldest.label)!;
     }
     for (const item of dropped) {
       if (!item.hasFileSnapshot) continue;
@@ -301,7 +300,7 @@ export class CheckpointManager implements CheckpointManagerPort {
    */
   public async list(sessionId: string): Promise<CheckpointMeta[]> {
     const index = await this.loadIndex(sessionId);
-    return [...index].sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0));
+    return [...index].sort(CheckpointManager.compareTimestampAsc);
   }
 
   /**
@@ -326,9 +325,7 @@ export class CheckpointManager implements CheckpointManagerPort {
     }
     let target: CheckpointMeta;
     if (label === undefined) {
-      target = [...index].sort((a, b) =>
-        a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0,
-      )[0] as CheckpointMeta;
+      target = [...index].sort(CheckpointManager.compareTimestampDesc)[0] as CheckpointMeta;
     } else {
       const found = index.find((m) => m.label === label);
       if (found === undefined) {
@@ -416,6 +413,29 @@ export class CheckpointManager implements CheckpointManagerPort {
     }));
     await this.storage.save(CheckpointManager.indexKey(sessionId), events);
   }
+  /**
+   * 检查点按时间升序比较（同刻视为相等，保持稳定）。
+   * @param a 左检查点。
+   * @param b 右检查点。
+   * @returns 负数/0/正数。
+   */
+  private static compareTimestampAsc(a: CheckpointMeta, b: CheckpointMeta): number {
+    if (a.ts < b.ts) return -1;
+    if (a.ts > b.ts) return 1;
+    return 0;
+  }
+
+  /**
+   * 检查点按时间降序比较（同刻视为相等，保持稳定）。
+   * @param a 左检查点。
+   * @param b 右检查点。
+   * @returns 负数/0/正数。
+   */
+  private static compareTimestampDesc(a: CheckpointMeta, b: CheckpointMeta): number {
+    // 取反升序比较：同刻返回 -0（与 0 等价），稳定排序下并列顺序与手写降序一致。
+    return -CheckpointManager.compareTimestampAsc(a, b);
+  }
+
   /**
    * indexKey (internal helper hoisted into CheckpointManager).
    * @param {string} sessionId

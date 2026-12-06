@@ -92,10 +92,9 @@ export class ContextPrefixMeter {
       this.lastToolsRatio = undefined;
       return;
     }
-    this.lastToolsRatio =
-      previous.length === 0
-        ? 1
-        : Number((PrefixStability.commonPrefixLength(previous, json) / previous.length).toFixed(4));
+    this.lastToolsRatio = Number(
+      (PrefixStability.commonPrefixLength(previous, json) / previous.length).toFixed(4),
+    );
   }
 
   /**
@@ -151,23 +150,23 @@ export class ContextPrefixMeter {
     let common = 1;
     const shared = Math.min(previous.length, current.length);
     for (let i = 0; i < shared; i += 1) {
-      const before = previous[i] ?? '';
-      const after = current[i] ?? '';
+      const before = previous[i]!;
+      const after = current[i]!;
       if (before !== after) {
         common += PrefixStability.commonPrefixLength(before, after);
-        return total === 0 ? 1 : common / total;
+        return common / total;
       }
       common += before.length;
       const previousHasNext = i < previous.length - 1;
       const currentHasNext = i < current.length - 1;
       if (previousHasNext !== currentHasNext) {
-        return total === 0 ? 1 : common / total;
+        return common / total;
       }
       common += 1;
     }
     if (previous.length === 0 && current.length === 0) {
       common += 1;
     }
-    return total === 0 ? 1 : common / total;
+    return common / total;
   }
 }

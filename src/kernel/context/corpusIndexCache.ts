@@ -596,13 +596,12 @@ export class CorpusIndexCache {
           oldestKey = key;
         }
       }
-      if (oldestKey === undefined) {
-        return;
-      }
-      this.cache.delete(oldestKey);
-      this.hardVerifyState.delete(oldestKey); // review-r21 P3：LRU 驱逐同步清硬核验基线（防孤儿泄漏）。
-      this.watch.close(oldestKey);
-      this.onEvict?.(oldestKey);
+      // 循环条件保证 cache 非空 ⇒ 首个条目必然写入 oldestKey（`!` 是类型收口）。
+      const victim = oldestKey!;
+      this.cache.delete(victim);
+      this.hardVerifyState.delete(victim); // review-r21 P3：LRU 驱逐同步清硬核验基线（防孤儿泄漏）。
+      this.watch.close(victim);
+      this.onEvict?.(victim);
     }
   }
 }

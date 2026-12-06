@@ -103,12 +103,14 @@ export class SubagentRunner {
       );
       // 子令牌有效期不得超过父令牌剩余有效期（否则 verify 会判 EXPIRY_ESCALATION）。
       const remainingSeconds = Math.floor((Date.parse(parent.expiresAt) - Date.now()) / 1000);
+      let childTtlSeconds: number | undefined;
+      if (Number.isFinite(remainingSeconds) && remainingSeconds > 0) {
+        childTtlSeconds = Math.min(300, remainingSeconds);
+      }
       return DelegationChain.attenuate(parent, {
         agentId: 'subagent',
         scopes,
-        ...(Number.isFinite(remainingSeconds) && remainingSeconds > 0
-          ? { ttlSeconds: Math.min(300, remainingSeconds) }
-          : {}),
+        ttlSeconds: childTtlSeconds,
         childSigner: signer,
         ...(this.ports.delegationTrust !== undefined
           ? {

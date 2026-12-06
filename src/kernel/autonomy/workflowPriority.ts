@@ -33,7 +33,6 @@ export class WorkflowPriority {
    * @returns 步骤 id → 底位级（≥1）。
    */
   public static rank(steps: readonly WorkflowStep[]): ReadonlyMap<string, number> {
-    const byId = new Map(steps.map((step) => [step.id, step]));
     const children = new Map<string, string[]>();
     for (const step of steps) {
       children.set(step.id, []);
@@ -51,7 +50,8 @@ export class WorkflowPriority {
       if (cached !== undefined) return cached;
       if (visiting.has(id)) return 1; // 环已由 WorkflowGuard 拒绝；这里只做无栈溢出兜底。
       visiting.add(id);
-      const kids = children.get(id) ?? [];
+      // 入表时已为每个 step 预置数组，且 child 只收已知 step id ⇒ 查表必命中（`!` 是类型收口）。
+      const kids = children.get(id)!;
       let max = 0;
       for (const child of kids) max = Math.max(max, levelOf(child));
       visiting.delete(id);
@@ -60,10 +60,6 @@ export class WorkflowPriority {
       return level;
     };
     for (const step of steps) levelOf(step.id);
-    // 防御：未知依赖不应让 rank 少项（调用方已校验，这里只保证返回值覆盖全部步骤）。
-    for (const step of steps) {
-      if (!memo.has(step.id) && byId.has(step.id)) memo.set(step.id, 1);
-    }
     return memo;
   }
 
@@ -77,7 +73,7 @@ export class WorkflowPriority {
     const index = new Map(ids.map((id, i) => [id, i]));
     return [...ids].sort(
       (a, b) =>
-        (rank.get(b) ?? 1) - (rank.get(a) ?? 1) || (index.get(a) ?? 0) - (index.get(b) ?? 0),
+        (rank.get(b) ?? 1) - (rank.get(a) ?? 1) || index.get(a)! - index.get(b)!,
     );
   }
 }

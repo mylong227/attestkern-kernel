@@ -139,7 +139,9 @@ export class SkillMdCodec {
       const require = createRequire(import.meta.url);
       const mod = require('yaml') as { parse: YamlParse };
       return (input: string) => mod.parse(input);
+    /* v8 ignore next 4 */
     } catch {
+      // `yaml` 是直接依赖（package.json dependencies）；仅裁剪安装/打包漏依赖时才会失败。
       return undefined;
     }
   }

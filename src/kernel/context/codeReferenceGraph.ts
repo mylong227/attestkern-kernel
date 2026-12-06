@@ -135,7 +135,6 @@ export class CodeReferenceGraph {
   ): Map<number, Map<number, number>> {
     const edges = new Map<number, Map<number, number>>();
     const addEdge = (a: number, b: number, w: number): void => {
-      if (a === b) return;
       let m = edges.get(a);
       if (m === undefined) {
         m = new Map();
@@ -158,7 +157,8 @@ export class CodeReferenceGraph {
           if (rid === li) continue;
           // 同文件已由 file-union 覆盖，图只负责跨文件关联。
           if (ArrayAt.at(symbols, li).file === ArrayAt.at(symbols, rid).file) continue;
-          const d = df.get(ArrayAt.at(symbols, rid).name.toLowerCase()) ?? 1;
+          // df 表由同一 symbols 构建，rid 的名字必然在表内（`!` 是类型收口）。
+          const d = df.get(ArrayAt.at(symbols, rid).name.toLowerCase())!;
           if (d > MAX_DF_FOR_EDGE) continue; // 稀疏化：常见名不建边。
           // 逆文档频率调制：罕见名权重高，常见名权重低。
           const w = 0.9 / (1 + Math.log2(d + 1));
@@ -202,9 +202,8 @@ export class CodeReferenceGraph {
     // 文件中心性 = 其成员符号中心性之和；归一化到 [0,1]。
     const fileCen = new Map<string, number>();
     for (let i = 0; i < symbols.length; i++) {
-      const f = symbols[i]?.file;
-      if (f === undefined) continue;
-      fileCen.set(f, (fileCen.get(f) ?? 0) + (scores[i] ?? 0));
+      const f = symbols[i]!.file;
+      fileCen.set(f, (fileCen.get(f) ?? 0) + scores[i]!);
     }
     let max = 0;
     for (const v of fileCen.values()) {

@@ -177,7 +177,8 @@ export class ToolGate implements ToolGatePort {
     // 每动作意图授权（正交于审批/沙箱/RBAC）：默认 shadow 只记高风险；enforce 才拒绝。
     const intent = this.intentPolicy.evaluate(call);
     if (!intent.allow) {
-      return { callId: call.id, ok: false, error: intent.reason ?? `意图策略拒绝该动作` };
+      // enforce 模式的拒绝路径恒带 reason（`ToolIntentPolicy.evaluate` 唯一 allow:false 分支）。
+      return { callId: call.id, ok: false, error: intent.reason! };
     }
     const denialReason = await this.denialReason(call, sessionId);
     if (denialReason !== undefined) {
@@ -259,7 +260,7 @@ export class ToolGate implements ToolGatePort {
     });
     if (approval !== 'allow') {
       // 审批策略拒绝：不升级（升级会绕过既定策略，违反最小权限）。
-      const policyName = this.approvals.name ?? 'approval';
+      const policyName = this.approvals.name;
       return `${String(policyName)} 策略拒绝（${String(call.name)}）：当前审批模式不允许该工具（plan mode 仅放行只读白名单；rules 模式按规则裁决；如需放行请切换 approval=auto 或加 --auto-approve）`;
     }
     // 多文件补丁：每个目标都过沙箱，任何一个拒绝即整条补丁拒绝（不能只检查首个）。
@@ -272,8 +273,9 @@ export class ToolGate implements ToolGatePort {
       if (await this.tryEscalate(call, sessionId, decision, action)) {
         continue;
       }
-      const cat = decision.category ? `[${decision.category}] ` : '';
-      const reason = decision.reason ?? `未提供原因`;
+      // `SandboxDecision` 的拒绝分支保证 reason/category 同时存在（判别联合）。
+      const cat = `[${decision.category}] `;
+      const reason = decision.reason;
       return `sandbox 拒绝（${String(call.name)}：${String(action.target)}）${String(cat)}${String(reason)}${String(ToolGate.repairHint(reason))}`;
     }
     return undefined;
@@ -289,7 +291,7 @@ export class ToolGate implements ToolGatePort {
   private async tryEscalate(
     call: ToolCall,
     sessionId: string,
-    decision: SandboxDecision,
+    decision: Extract<SandboxDecision, { readonly allowed: false }>,
     action: SandboxAction = this.sandboxActionOf(call),
   ): Promise<boolean> {
     if (this.escalation === undefined) {
@@ -299,7 +301,7 @@ export class ToolGate implements ToolGatePort {
       sessionId,
       toolName: call.name,
       target: this.targetsOf(call).join(', '),
-      reason: decision.reason ?? 'sandbox denied',
+      reason: decision.reason,
       deniedBy: 'sandbox',
     });
     if (verdict !== 'escalate') {
@@ -310,7 +312,7 @@ export class ToolGate implements ToolGatePort {
       // 提权被 fail-closed 复核拒绝：留痕，避免最终错误只报基础沙箱原因、看不出「曾尝试升级」。
       log.warn('toolGate.escalation_rejected', {
         tool: call.name,
-        reason: elevated.reason ?? 'elevated sandbox denied',
+        reason: elevated.reason,
       });
     }
     return elevated.allowed;
@@ -363,7 +365,8 @@ export class ToolGate implements ToolGatePort {
    * @returns command / path / url 参数值，或补丁头目标；均缺失时退化为工具名。
    */
   private targetOf(call: ToolCall): string {
-    return this.targetsOf(call)[0] ?? call.name;
+    // `ToolTargets.of` 契约：至少一个目标（无线索时回退工具名）。
+    return this.targetsOf(call)[0]!;
   }
 
   /**

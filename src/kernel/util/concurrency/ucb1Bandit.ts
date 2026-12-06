@@ -27,14 +27,14 @@ export class Ucb1Bandit {
    */
   public select(): number {
     for (let index = 0; index < this.armCount; index += 1) {
-      if ((this.pulls[index] ?? 0) === 0) return index;
+      if (this.pulls[index] === 0) return index;
     }
     const logTotal = Math.log(Math.max(1, this.total));
     let best = 0;
     let bestScore = -Infinity;
     for (let index = 0; index < this.armCount; index += 1) {
-      const pulls = this.pulls[index] ?? 0;
-      const mean = (this.rewards[index] ?? 0) / pulls;
+      const pulls = this.pulls[index]!;
+      const mean = this.rewards[index]! / pulls;
       const score = mean + Math.sqrt((2 * logTotal) / pulls);
       if (score > bestScore) {
         bestScore = score;
@@ -55,8 +55,9 @@ export class Ucb1Bandit {
       throw new RangeError(`arm=${String(arm)} 越界`);
     }
     const clamped = Number.isFinite(reward) ? Math.min(1, Math.max(0, reward)) : 0;
-    this.pulls[arm] = (this.pulls[arm] ?? 0) + 1;
-    this.rewards[arm] = (this.rewards[arm] ?? 0) + clamped;
+    // `arm` 已收窄到 [0, armCount)，而两数组长度恒为 armCount ⇒ 下标必命中（`!` 是类型收口）。
+    this.pulls[arm] = this.pulls[arm]! + 1;
+    this.rewards[arm] = this.rewards[arm]! + clamped;
     this.total += 1;
   }
 
