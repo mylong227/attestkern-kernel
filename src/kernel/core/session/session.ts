@@ -114,7 +114,7 @@ export class Session {
   public attachTurn(lease: SessionTurnLease): void {
     if (this.closedValue) throw new OmniError(ErrorCode.UNKNOWN, `会话 ${this.id} 已关闭，不能附加回合`);
     if (this.activeLeaseValue !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `会话 ${this.id} 已有回合在跑，不能并发附加`);
+      throw new OmniError(ErrorCode.SESSION_BUSY, `会话 ${this.id} 已有回合在跑，不能并发附加`);
     }
     this.activeLeaseValue = lease;
   }

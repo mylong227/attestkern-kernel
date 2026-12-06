@@ -114,7 +114,7 @@ export class SqliteStorage implements StoragePort {
           seq: row.seq,
           error: String(error),
         });
-        throw new OmniError(ErrorCode.UNKNOWN, 'SQLite 会话存档包含损坏事件', { cause: error });
+        throw new OmniError(ErrorCode.STORAGE_CORRUPT, 'SQLite 会话存档包含损坏事件', { cause: error });
       }
     }
     SessionEventValidator.assertSequence(events);

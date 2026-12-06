@@ -31,6 +31,16 @@ export const ErrorCode = {
   EGRESS_BLOCKED: 'EGRESS_BLOCKED',
   /** 媒体容器损坏或不符合格式规范（动画 GIF 解码、媒体字节结构校验失败）。 */
   MEDIA_FORMAT_ERROR: 'MEDIA_FORMAT_ERROR',
+  /** 调用参数非法（越界/形状不符），且无法归入更具体类别。 */
+  INVALID_ARGUMENT: 'INVALID_ARGUMENT',
+  /** 路径越出工作区（含链接/联结解析后的真实路径越界）。 */
+  PATH_OUTSIDE_WORKSPACE: 'PATH_OUTSIDE_WORKSPACE',
+  /** 同一会话已有回合在跑：拒绝并发执行。 */
+  SESSION_BUSY: 'SESSION_BUSY',
+  /** 会话存档损坏（含不可解析事件），拒绝在损坏链上继续。 */
+  STORAGE_CORRUPT: 'STORAGE_CORRUPT',
+  /** 操作超时（可按超时语义重试/降级）。 */
+  TIMEOUT: 'TIMEOUT',
   /** 未分类的未知错误。 */
   UNKNOWN: 'UNKNOWN',
 } as const;

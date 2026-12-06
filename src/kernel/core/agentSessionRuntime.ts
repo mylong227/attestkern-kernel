@@ -111,7 +111,7 @@ export class AgentSessionRuntime {
    */
   public reserve(sessionId: string): () => void {
     if (this.has(sessionId)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `会话 ${String(sessionId)} 已有回合在跑：不允许并发执行（事件历史会互相覆盖）`);
+      throw new OmniError(ErrorCode.SESSION_BUSY, `会话 ${String(sessionId)} 已有回合在跑：不允许并发执行（事件历史会互相覆盖）`);
     }
     const reservation: SessionReservation = { token: {}, cancel: new CancellationToken() };
     this.reservations.set(sessionId, reservation);

@@ -97,10 +97,10 @@ export class CheckpointRollbackJournal {
     for (const entry of target.entries) {
       if (entry.skipped) continue;
       const path = resolve(root, entry.relPath);
-      if (!path.startsWith(root + sep)) throw new OmniError(ErrorCode.UNKNOWN, '回滚快照路径越界');
+      if (!path.startsWith(root + sep)) throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, '回滚快照路径越界');
       try {
         const canonical = await realpath(path);
-        if (!canonical.startsWith(root + sep)) throw new OmniError(ErrorCode.UNKNOWN, '回滚快照链接越界');
+        if (!canonical.startsWith(root + sep)) throw new OmniError(ErrorCode.PATH_OUTSIDE_WORKSPACE, '回滚快照链接越界');
         entries.push({ relPath: entry.relPath, content: (await readFile(path)).toString('base64'), encoding: 'base64' });
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;

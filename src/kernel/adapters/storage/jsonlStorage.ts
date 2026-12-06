@@ -123,7 +123,7 @@ export class JsonlStorage implements StoragePort {
     fromCount: number,
   ): Promise<void> {
     if (!Number.isSafeInteger(fromCount) || fromCount < 0 || events.length < fromCount) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 追加的前缀条数无效');
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'JSONL 追加的前缀条数无效');
     }
     const tail = events.slice(fromCount);
     const text = tail.length === 0 ? '' : await this.serialize(sessionId, tail);
@@ -244,7 +244,7 @@ export class JsonlStorage implements StoragePort {
         events.push(event);
       } catch (err) {
         // fail-closed：任一行损坏即拒绝整份历史（绝不把缺了一段的历史当完整历史续跑）。
-        throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 包含损坏事件', { cause: err });
+        throw new OmniError(ErrorCode.STORAGE_CORRUPT, 'JSONL 包含损坏事件', { cause: err });
       }
     }
     SessionEventValidator.assertSequence(events);
