@@ -9,5 +9,9 @@
   "TMPDIR",
   "LANG",
   "LC_ALL",
-  "TZ"
+  "TZ",
+  "HOME",
+  "USERPROFILE",
+  "APPDATA",
+  "LOCALAPPDATA"
 ]

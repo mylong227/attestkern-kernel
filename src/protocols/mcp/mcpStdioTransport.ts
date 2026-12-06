@@ -21,7 +21,8 @@ export class McpStdioTransport {
     const child = spawn(options.command, [...(options.args ?? [])], {
       stdio: ['pipe', 'pipe', 'pipe'],
       cwd: options.cwd,
-      env: { ...KernelEnv.current(), ...(options.env ?? {}) },
+      // 与 shell 子进程同口径：MCP server 常由 npx 拉第三方代码，绝不能继承宿主 API key/token。
+      env: { ...KernelEnv.childProcess(), ...(options.env ?? {}) },
     });
     const stdout = child.stdout;
     const stdin = child.stdin;

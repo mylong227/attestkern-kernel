@@ -1,6 +1,6 @@
 import type { ApprovalDecision,ApprovalPort,ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
 import type { EventPort } from '../../contracts/ports/runtime/eventPort.ts';
-import { MUTATING_TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+import { TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 import { API_VERSION } from '../../contracts/version.ts';
 import type { RpcMessage } from '../../kernel/protocolsSupport.ts';
 import { jsonRpc,PendingRequests } from '../../kernel/protocolsSupport.ts';
@@ -47,8 +47,32 @@ import { AcpValidation } from './acpValidation.ts';
 /** 默认权限请求等待上限（毫秒）：超时按拒绝兑现（fail-closed）。 */
 const DEFAULT_PERMISSION_TIMEOUT_MS = 120_000;
 
-/** 写类工具集合（与 ToolGate 同源：权限只问这些工具）。 */
-const ACP_MUTATING: ReadonlySet<string> = new Set<string>(MUTATING_TOOL_NAMES);
+/**
+ * 自动放行的**只读**工具白名单。
+ *
+ * 旧实现用「写类黑名单」：MCP/插件/extraTools 的名字不在内置集合里 ⇒ 未登记即放行（fail-open）。
+ * 权限面必须反过来——只对明确只读的内置工具免询问，其余（含所有未登记名）一律 ask。
+ */
+const ACP_READ_ONLY: ReadonlySet<string> = new Set<string>([
+  TOOL_NAMES.readFile,
+  TOOL_NAMES.listDir,
+  TOOL_NAMES.grep,
+  TOOL_NAMES.glob,
+  TOOL_NAMES.webFetch,
+  TOOL_NAMES.viewImage,
+  TOOL_NAMES.viewMedia,
+  TOOL_NAMES.planRead,
+  TOOL_NAMES.todoRead,
+  TOOL_NAMES.memorySearch,
+  TOOL_NAMES.recall,
+  TOOL_NAMES.lspGoToDefinition,
+  TOOL_NAMES.lspFindReferences,
+  TOOL_NAMES.lspHover,
+  TOOL_NAMES.lspStatus,
+  TOOL_NAMES.lspDiagnostics,
+  TOOL_NAMES.lspDocumentSymbols,
+  TOOL_NAMES.lspWorkspaceSymbols,
+]);
 export type { AcpServerOptions } from "./acpServer/acpServerOptions.ts";
 
 import type { NormalizedAcpServerOptions } from "./acpServer/normalizedAcpServerOptions.ts";
@@ -427,7 +451,7 @@ export class AcpServer {
       name: 'acp',
       decide: async (request: ApprovalRequest): Promise<ApprovalDecision> => {
         if (this.deps.permissionMode === 'auto') return 'allow';
-        if (!ACP_MUTATING.has(request.toolName)) return 'allow';
+        if (ACP_READ_ONLY.has(request.toolName)) return 'allow';
         return this.requestPermission(sessionId, request);
       },
     };
