@@ -32,6 +32,8 @@ import type { IsolationLadderOptions } from './isolationLadder.ts';
 
 /** 隔离阶梯装配工厂。 */
 export class IsolationLadderFactory {
+  /* v8 ignore next 2 */
+  // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
 
   /**

@@ -149,6 +149,8 @@ export class JsonlRuntimeTelemetry implements RuntimeTelemetryPort {
     let prev = HashChain.GENESIS;
     for (let i = 0; i < events.length; i += 1) {
       const e = events[i];
+      // i < events.length，下标必命中；`continue` 只为类型收口。
+      /* v8 ignore next 1 */
       if (e === undefined) continue;
       const position = i + 1;
       if (typeof e.seq !== 'number' || typeof e.hash !== 'string' || typeof e.prev !== 'string') {

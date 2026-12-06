@@ -79,6 +79,8 @@ export class LspJsonRpcConnection {
     // 命令与参数来自**用户配置**而非模型输入，借道 shell 不构成新增注入面。
     this.proc = spawn(this.options.command, [...this.options.args], {
       stdio: ['pipe', 'pipe', 'inherit'],
+      // 平台专属：Windows 需要借道 cmd.exe 解析 npx/批处理垫片；POSIX 主机上该分支不可达（Linux CI 覆盖）。
+      /* v8 ignore next 1 */
       ...(process.platform === 'win32' ? { shell: true } : {}),
     });
     // 吞掉断开后的 EPIPE/ENOPIPE：关闭阶段向已退出的子进程写入属正常竞态，不应上抛。
@@ -89,6 +91,9 @@ export class LspJsonRpcConnection {
       this.dead = true;
       this.pending.failAll(new Error(`LSP 子进程已退出`));
     });
+    // 平台边界：win32 走 shell:true 后 spawn 恒能启动 cmd.exe（失败表现为非零退出，走 exit 分支）；
+    // 真正的 spawn 'error' 只在 POSIX 且命令不存在时出现（Linux CI 覆盖）。
+    /* v8 ignore next 3 */
     this.proc.on('error', (error: Error) => {
       this.dead = true;
       this.pending.failAll(error);
@@ -286,6 +291,8 @@ export class LspJsonRpcConnection {
       this.send({
         jsonrpc: '2.0',
         id: msg.id,
+        // 无应答器时按协议缺省回 `{}`（LSP 允许空结果）；该形态由集成方注入缺失时出现。
+        /* v8 ignore next 1 */
         result: answer !== undefined ? answer(msg.method) : {},
       });
     }

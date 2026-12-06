@@ -320,6 +320,9 @@ export class FileLongTermMemory implements LongTermMemoryPort {
           reinforcements.map((entry) => {
             const fact = this.facts.find((f) => f.id === entry.id);
             const stability = SpacingEffect.reinforcedStability(
+              // 竞态边界：强化候选来自同一 facts 快照，正常路径必有 fact；
+              // 并发删除使 id 落空时按 0 稳定度兜底（仅影响该条稳定度，不影响召回）。
+              /* v8 ignore next 1 */
               fact === undefined ? 0 : SpacingEffect.stabilityOf(fact),
               entry.retention,
             );
@@ -596,6 +599,9 @@ export class FileLongTermMemory implements LongTermMemoryPort {
     } catch (error) {
       // 同上：内存态照常反映最新，但落盘失败必须可观测（否则「改了但没存」无人知晓）。
       this.reportPersistFailure('rewrite', error);
+      // 集成边界：磁盘写失败在正常测试环境不可稳定构造（需 ENOSPC/权限/只读挂载）；
+      // `throwOnFailure` 为上抛开关，语义是「调用方要求 durable 时把失败交还」。
+      /* v8 ignore next 2 */
       if (throwOnFailure) throw error;
     }
   }

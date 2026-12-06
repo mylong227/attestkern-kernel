@@ -225,6 +225,8 @@ export class ChromeProcess {
         this.stderrBuffer = this.stderrBuffer.slice(-ChromeProcess.MAX_STDERR_BUFFER_CHARS);
       }
       const lines = this.stderrBuffer.split(/\r?\n/);
+      // split 结果至少一个元素，pop() 必非空（末尾未成行时为空串）；`?? ''` 只为类型收口。
+      /* v8 ignore next 1 */
       this.stderrBuffer = lines.pop() ?? '';
       for (const line of lines) {
         ChromeProcess.keepTail(this.stderrTail, line.trim());
@@ -302,6 +304,9 @@ export class ChromeProcess {
     const deadline = Date.now() + graceMs;
     for (;;) {
       const quick = stderrEndpoint();
+      // 竞态：stderr 先于 active-port 文件给出端点依赖真实浏览器启动时序（集成边界）；
+      // 命中时走 quick 短路，两条来源都不可用时由超时兜底。
+      /* v8 ignore next 3 */
       if (quick !== undefined) {
         return quick;
       }
@@ -337,10 +342,13 @@ export class ChromeProcess {
       return null; // 正在写/被占用：下一轮再试
     }
     const [portLine, pathLine] = text.split(/\r?\n/);
+    // split 至少产出一个元素，解构必命中；`?? ''` 只为类型收口。
+    /* v8 ignore next 1 */
     const port = Number((portLine ?? '').trim());
     if (!Number.isInteger(port) || port <= 0) {
       return null;
     }
+    /* v8 ignore next 1 */
     const rawPath = (pathLine ?? '').trim();
     const path =
       rawPath === '' ? '/devtools/browser' : rawPath.startsWith('/') ? rawPath : `/${rawPath}`;

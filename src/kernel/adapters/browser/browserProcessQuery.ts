@@ -6,6 +6,8 @@
  * **输出解析**做成纯函数，判据可直接喂 JSON 断言（不再靠源码字符串）。
  */
 export class BrowserProcessQuery {
+  /* v8 ignore next 2 */
+  // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
 
   /**
@@ -14,6 +16,8 @@ export class BrowserProcessQuery {
    * @returns 进程名（含扩展名）。
    */
   public static processNameOf(executable: string): string {
+    // split 结果至少一个元素，pop() 必非空；`?? executable` 只为类型收口。
+    /* v8 ignore next 1 */
     const base = executable.split(/[\\/]/u).pop() ?? executable;
     return base.replaceAll("'", "''");
   }

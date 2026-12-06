@@ -18,6 +18,8 @@ export type { ResponderWaitOptions } from "./responderCancellation/responderWait
  */
 export class ResponderCancellation {
   /** 纯静态类：禁止实例化。 */
+  /* v8 ignore next 2 */
+  // 私有构造器：纯静态类，实例化路径刻意不可达。
   private constructor() {}
 
   /**

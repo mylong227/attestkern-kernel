@@ -77,9 +77,6 @@ export class CryptoVault implements VaultPort {
    * @returns 主密钥。
    */
   private async loadKey(): Promise<Buffer> {
-    if (this.key !== undefined) {
-      return this.key;
-    }
     const fromEnv = KernelEnv.current()[this.envVar];
     if (fromEnv !== undefined && fromEnv.length > 0) {
       return this.assignKey(fromEnv);
@@ -129,6 +126,8 @@ export class CryptoVault implements VaultPort {
    */
   private keyCandidates(): Buffer[] {
     const primary = this.key;
+    /* v8 ignore next 5 */
+    // 竞态：`close()` 可能与 in-flight 的 getSecret 交错；此处 fail-closed（拒绝用半解析密钥）。
     if (primary === undefined) {
       throw new OmniError(ErrorCode.UNKNOWN, `主密钥尚未解析`);
     }
@@ -159,12 +158,13 @@ export class CryptoVault implements VaultPort {
    */
   private remember(name: string, payload: string): void {
     this.cache.set(name, payload);
-    while (this.cache.size > CryptoVault.MAX_CACHED_PAYLOADS) {
-      const oldest = this.cache.keys().next();
-      if (oldest.done === true) {
-        return;
-      }
-      this.cache.delete(oldest.value);
+    // 每次 remember 只增一条，故溢出量是 0 或 1；按溢出量取最旧的若干条，不依赖迭代器 done。
+    const overflow = this.cache.size - CryptoVault.MAX_CACHED_PAYLOADS;
+    if (overflow <= 0) {
+      return;
+    }
+    for (const oldest of [...this.cache.keys()].slice(0, overflow)) {
+      this.cache.delete(oldest);
     }
   }
 

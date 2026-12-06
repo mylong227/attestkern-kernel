@@ -132,6 +132,8 @@ export class SdkMcpConnector implements McpConnectorPort {
     headers: Record<string, string>,
   ): Promise<McpConnectionHandle> {
     const url = server.url;
+    // connect() 仅在 url !== undefined 时进入远端形态，故 `url ?? ''` / `url ?? 缺失` 的兜底不可达。
+    /* v8 ignore next 4 */
     if (!/^https?:\/\//i.test(url ?? '')) {
       throw new OmniError(ErrorCode.UNKNOWN, 
         `MCP 服务器 "${String(server.name)}" 的 url 必须是 http/https（实际: ${String(url ?? `缺失`)}）`,

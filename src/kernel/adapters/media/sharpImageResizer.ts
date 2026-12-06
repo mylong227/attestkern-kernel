@@ -178,14 +178,12 @@ export class SharpImageResizer implements ImageResizerPort {
           resized: true,
         };
       }
-      if (
-        attempt === MAX_SHRINK_ATTEMPTS ||
-        Math.max(output.info.width, output.info.height) <= MIN_DIMENSION
-      ) {
+      if (Math.max(output.info.width, output.info.height) <= MIN_DIMENSION) {
         return undefined;
       }
       currentLongEdge = Math.max(MIN_DIMENSION, Math.round(currentLongEdge * SHRINK_RATIO));
     }
+    // 预算用尽（最后一轮仍超限）：循环自然退出，出口可达且语义与「到上限即放弃」一致。
     return undefined;
   }
 
@@ -202,10 +200,10 @@ export class SharpImageResizer implements ImageResizerPort {
       return this.factory;
     }
     try {
-      const mod = (await import('sharp')) as unknown as {
-        default?: SharpFactory;
-      } & Partial<SharpFactory>;
-      const factory = typeof mod === 'function' ? mod : mod.default;
+      // Node ESM 下 `import()` 恒返回命名空间对象（CJS 的默认可调用导出在 `.default`），
+      // 故不再保留「模块本身可调用」的顺序（Node 生产路径不可达，删掉以免假分支）。
+      const mod = (await import('sharp')) as { default?: SharpFactory };
+      const factory = mod.default;
       if (typeof factory !== 'function') {
         this.factory = null;
         return undefined;

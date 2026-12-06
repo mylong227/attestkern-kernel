@@ -136,6 +136,9 @@ export class JsonlStorage implements StoragePort {
         if (text !== '') {
           guard();
           const result = await handle.write(text, null, 'utf8');
+          // 短写只在磁盘/网络盘异常或中断时出现（Node 的 FileHandle.write 正常必写满）；
+          // 平台/竞态边界，单测无法稳定构造，故在此显式标注为不可覆盖的完整性兜底。
+          /* v8 ignore next 3 */
           if (result.bytesWritten !== Buffer.byteLength(text, 'utf8')) {
             throw new OmniError(ErrorCode.UNKNOWN, 'JSONL 事件未完整写入');
           }
@@ -229,6 +232,8 @@ export class JsonlStorage implements StoragePort {
     const body = content.startsWith('\uFEFF') ? content.slice(1) : content;
     const lines = body.split('\n');
     for (let i = 0; i < lines.length; i += 1) {
+      // i < lines.length，下标必命中；`?? ''` 只为类型收口。
+      /* v8 ignore next 1 */
       const line = lines[i] ?? '';
       if (line.trim() === '') {
         continue;

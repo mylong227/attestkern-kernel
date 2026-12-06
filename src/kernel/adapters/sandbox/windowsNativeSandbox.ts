@@ -30,14 +30,24 @@ export class WindowsNativeSandbox implements SandboxPort {
     if (WindowsNativeSandbox.cleanupRegistered) return;
     WindowsNativeSandbox.cleanupRegistered = true;
     process.once('exit', () => {
-      for (const file of WindowsNativeSandbox.pendingScripts) {
-        try {
-          unlinkSync(file);
-        } catch {
-          /* 已删/不可删：退出阶段不抛。 */
-        }
-      }
+      // 集成边界：退出钩子只在进程真正退出时执行；清理逻辑由 cleanupPendingScripts 直接覆盖。
+      /* v8 ignore next 1 */
+      WindowsNativeSandbox.cleanupPendingScripts();
     });
+  }
+
+  /**
+   * 删除全部待清理命令文件（进程退出钩子调用；独立成方法以便单测直接驱动）。
+   * @returns 无返回值
+   */
+  private static cleanupPendingScripts(): void {
+    for (const file of WindowsNativeSandbox.pendingScripts) {
+      try {
+        unlinkSync(file);
+      } catch {
+        /* 已删/不可删：退出阶段不抛。 */
+      }
+    }
   }
 
   /** 端口名（与 profile 一致）。 */

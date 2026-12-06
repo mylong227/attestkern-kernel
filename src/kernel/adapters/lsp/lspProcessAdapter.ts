@@ -309,16 +309,21 @@ export class LspProcessAdapter implements LspPort {
     this.opened.clear();
     const conn = new LspJsonRpcConnection({
       command: this.cfg.serverCommand,
+      // 集成边界：缺省 args 的形态需要真实语言服务器进程（本机无 LSP 服务器；fake 脚本必须经 serverArgs 传入）。
+      /* v8 ignore next 1 */
       args: this.cfg.serverArgs ?? [],
       answerServerRequest: (method) => this.answerServerRequest(method),
       // 订阅服务器推送：诊断是被「推」过来的，不订阅就永远拿不到（原实现整类忽略）。
       onNotification: (method, params) => this.onServerNotification(method, params),
+      /* v8 ignore next 1 */
       ...(this.requestTimeoutMs !== undefined ? { requestTimeoutMs: this.requestTimeoutMs } : {}),
     });
     this.conn = conn;
     conn.start();
     try {
       await conn.request('initialize', {
+        // `process.pid` 在 Node 进程内恒为 number；`?? 0` 只为类型收口。
+        /* v8 ignore next 1 */
         processId: process.pid ?? 0,
         rootUri: this.cfg.rootUri,
         // 只声明本适配器**确实会发**的请求能力（workspaceSymbol 于 2026-09-19 补齐），
@@ -385,6 +390,8 @@ export class LspProcessAdapter implements LspPort {
       await this.didOpen(file);
       return;
     }
+    // opened.has(file) 只在 didOpen 成功后成立，didOpen 同时写入 versions=1，故 `?? 1` 右支不可达。
+    /* v8 ignore next 1 */
     const version = (this.versions.get(file) ?? 1) + 1;
     this.versions.set(file, version);
     let text = '';

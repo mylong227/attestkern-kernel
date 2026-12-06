@@ -137,11 +137,9 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
    * @returns 无返回值。
    */
   private load(): void {
-    const keysPath = this.keysPath;
-    const vectorsPath = this.vectorsPath;
-    if (keysPath === undefined || vectorsPath === undefined) {
-      return;
-    }
+    // 仅构造器在 cacheDir 非空时调用，故两路径必已赋值（纯内存模式不会走到这里）。
+    const keysPath = this.keysPath!;
+    const vectorsPath = this.vectorsPath!;
     try {
       if (!existsSync(keysPath) || !existsSync(vectorsPath)) {
         return;
@@ -162,6 +160,8 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
       this.index.clear();
       for (let i = 0; i < usable; i++) {
         const key = loaded[i];
+        // `usable = min(loaded.length, rows)`，故下标必命中；`continue` 只为类型收口。
+        /* v8 ignore next 3 */
         if (key === undefined) {
           continue;
         }
@@ -184,6 +184,8 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
   private vectorAt(i: number): Embedding {
     const out: number[] = [];
     for (let k = 0; k < this.dim; k++) {
+      // 行号来自 index（恒 < count），缓冲按 count 行布局，下标必落在缓冲内。
+      /* v8 ignore next 1 */
       out.push(this.data[i * this.dim + k] ?? 0);
     }
     return out;
@@ -248,6 +250,8 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     this.index.clear();
     for (let i = 0; i < retainedKeys.length; i++) {
       const key = retainedKeys[i];
+      // 下标 < retainedKeys.length，必命中；`continue` 只为类型收口。
+      /* v8 ignore next 3 */
       if (key === undefined) {
         continue;
       }
@@ -292,8 +296,8 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     const out: (Embedding | undefined)[] = new Array<Embedding | undefined>(texts.length);
     const missing: number[] = [];
     for (let i = 0; i < texts.length; i++) {
-      const key = keys[i];
-      const at = key === undefined ? undefined : this.index.get(key);
+      // keys 与 texts 等长（同一 map 产出），下标必命中。
+      const at = this.index.get(keys[i]!);
       if (at === undefined) {
         missing.push(i);
       } else {
@@ -305,14 +309,16 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     for (let start = 0; start < missing.length; start += this.batchSize) {
       const chunk = missing.slice(start, start + this.batchSize);
       const vectors = await this.inner.embed(
-        chunk.map((i) => texts[i] ?? ''),
+        chunk.map((i) => texts[i]!),
         opts,
       );
       for (let j = 0; j < chunk.length; j++) {
-        const i = chunk[j];
+        // chunk 的元素来自上面的下标循环（< texts.length），keys 与 texts 等长。
+        const i = chunk[j]!;
         const vector = vectors[j];
-        const key = i === undefined ? undefined : keys[i];
-        if (i === undefined || vector === undefined || key === undefined) {
+        const key = keys[i]!;
+        // 内层返回短数组时该槽位保持缺失，末尾补零向量（契约要求等长）。
+        if (vector === undefined) {
           continue;
         }
         this.append(key, vector);
@@ -348,7 +354,8 @@ export class DiskCachedEmbeddingAdapter implements EmbeddingPort {
     }
     try {
       mkdirSync(dirname(keysPath), { recursive: true });
-      writeFileSync(keysPath, this.keys.join('\n') + (this.keys.length > 0 ? '\n' : ''));
+      // 逐行 join：keys 为空时写空串（与「末尾多一个换行」的旧写法同义，省掉空/非空三元）。
+      writeFileSync(keysPath, this.keys.map((key) => `${key}\n`).join(''));
       const view = Buffer.from(this.data.buffer, this.data.byteOffset, this.count * this.dim * 4);
       writeFileSync(vectorsPath, view);
       this.pending = 0;

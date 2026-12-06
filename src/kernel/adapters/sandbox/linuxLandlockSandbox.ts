@@ -222,6 +222,8 @@ export class LinuxLandlockSandbox implements SandboxPort {
     if (match === null) {
       return null;
     }
+    // 正则的两个必选捕获组保证 match[1]/match[2] 存在；`?? '0'` 只为类型收口。
+    /* v8 ignore next 2 */
     const major = Number(match[1] ?? '0');
     const minor = Number(match[2] ?? '0');
     const version = major * 1000 + minor;
@@ -306,6 +308,8 @@ export class LinuxLandlockSandbox implements SandboxPort {
     if (parts.available) {
       return (
         `内核支持 Landlock（ABI ${String(abiText)}，内核 ${String(parts.kernelRelease)}）且 ` +
+        // available=true 由 helper 可执行性推出，此时 helperPath 必有值；`?? ''` 只为类型收口。
+        /* v8 ignore next 1 */
         `${String(LinuxLandlockSandbox.HELPER_ENV)}=${String(parts.helperPath ?? '')} 可执行 ⇒ 经 helper 走内核态路径 ACL。`
       );
     }

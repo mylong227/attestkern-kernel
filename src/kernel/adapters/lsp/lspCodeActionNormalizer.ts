@@ -31,6 +31,8 @@ const MAX_EDITS_PER_ACTION = 20;
 
 /** 代码操作归一化器（纯静态，无协议状态）。 */
 export class LspCodeActionNormalizer {
+  /* v8 ignore next 2 */
+  // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
 
   /**

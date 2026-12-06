@@ -104,15 +104,8 @@ export class Parser {
       this.next();
       return { t: 'ident', name: tok.v };
     }
-    if (
-      tok.k === 'op' ||
-      tok.k === 'and' ||
-      tok.k === 'or' ||
-      tok.k === 'not' ||
-      tok.k === 'rparen'
-    ) {
-      throw new OmniError(ErrorCode.UNKNOWN, `表达式语法错误`);
-    }
+    // 其余 token 种类（op / and / or / not / rparen）都是「操作数位置上的非法 token」；
+    // 原实现先 if 判一组再无条件 throw，等价于这一条无条件报错（删掉重复且不可达的分支）。
     throw new OmniError(ErrorCode.UNKNOWN, `表达式语法错误`);
   }
   /**
@@ -125,6 +118,8 @@ export class Parser {
     let i = 0;
     const n = src.length;
     while (i < n) {
+      // `src[i] ?? ''` 的类型兜底：i < n 时下标必命中。
+      /* v8 ignore next 1 */
       const c = src[i] ?? '';
       if (c === ' ' || c === '\t' || c === '\n' || c === '\r') {
         i++;
@@ -170,6 +165,8 @@ export class Parser {
       }
       if (/[0-9]/.test(c) || (c === '-' && /[0-9]/.test(src[i + 1] ?? ''))) {
         let j = i + 1;
+        // j < n 时下标必命中；`?? ''` 仅为类型收口。
+        /* v8 ignore next 1 */
         while (j < n && /[0-9.]/.test(src[j] ?? '')) j++;
         const num = Number(src.slice(i, j));
         if (Number.isNaN(num)) throw new OmniError(ErrorCode.UNKNOWN, `非法数字: ${String(src.slice(i, j))}`);
@@ -179,6 +176,8 @@ export class Parser {
       }
       if (/[A-Za-z_]/.test(c)) {
         let j = i + 1;
+        // j < n 时下标必命中；`?? ''` 仅为类型收口。
+        /* v8 ignore next 1 */
         while (j < n && /[A-Za-z0-9_]/.test(src[j] ?? '')) j++;
         const word = src.slice(i, j);
         if (word === 'and') toks.push({ k: 'and' });

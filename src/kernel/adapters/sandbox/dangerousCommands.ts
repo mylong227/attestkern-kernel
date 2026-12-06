@@ -97,12 +97,17 @@ export class DangerousCommands {
    */
   public match(command: string, extraPatterns: readonly string[] = []): string | null {
     const normalized = this.normalize(command);
+    // shell 转义形态：cmd 的 ^ 与 POSIX 反斜杠。先还原再匹配（fail-closed：多拦不算错）。
+    const deescaped = normalized.replace(/\^(?=.)/gu, '').replace(/\\(?=.)/gu, '');
+    const views = deescaped === normalized ? [normalized] : [normalized, deescaped];
     for (const pattern of [...this.patterns, ...extraPatterns]) {
-      if (normalized.includes(pattern)) {
+      if (views.some((view) => view.includes(pattern))) {
         return pattern;
       }
     }
-    return this.matchFlagSets(normalized);
+    const structured = this.matchFlagSets(normalized);
+    if (structured !== null || deescaped === normalized) return structured;
+    return this.matchFlagSets(deescaped);
   }
 
   /**

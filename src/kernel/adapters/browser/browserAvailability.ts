@@ -42,6 +42,8 @@ export class BrowserAvailability {
   /** 端点自检默认超时（`defaults/limits.json` 的 `browser.probeTimeoutMs`）。 */
   public static readonly DEFAULT_PROBE_TIMEOUT_MS = runtimeLimits.defaults().browser.probeTimeoutMs;
 
+  /* v8 ignore next 2 */
+  // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
 
   /**

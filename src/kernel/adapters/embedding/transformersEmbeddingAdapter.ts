@@ -99,6 +99,9 @@ const E5_PASSAGE_PREFIX = 'passage: ';
  * 分离成常量是为了让测试注入假 loader，从而在**不下载 2.2GB 依赖与模型权重**的前提下
  * 验证懒加载/预热/失败恢复三条行为。
  */
+// 集成边界：真 `import('@huggingface/transformers')`（可选依赖，首次调用还要下载模型权重）；
+// 单测一律注入假 loader，故该生产缺省实现不在单测执行范围内。
+/* v8 ignore next 2 */
 const defaultModuleLoader: TransformersModuleLoader = async () =>
   (await import('@huggingface/transformers')) as unknown as TransformersModuleLike;
 

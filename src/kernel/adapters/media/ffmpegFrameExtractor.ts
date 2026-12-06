@@ -293,7 +293,9 @@ export class FfmpegFrameExtractor implements MediaFrameExtractor {
     let dropped = 0;
     for (let order = 0; order < raw.length; order += 1) {
       const bytes = raw[order] as Buffer;
-      const timestampMs = timestamps[order] ?? 0;
+      // `timestamps()` 恒返回与帧数等长的数组（解析不足时按间隔补齐），下标必然命中；
+      // 断言把「等长」这一跨方法不变式写明，避免留一条不可达的 `?? 0` 分支。
+      const timestampMs = timestamps[order]!;
       if (bytes.byteLength > request.selection.maxFrameBytes) {
         dropped += 1;
         notes.push(

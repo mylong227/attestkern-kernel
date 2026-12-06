@@ -147,7 +147,10 @@ export class CdpBrowserActions {
    * @returns 动作结果。
    */
   private async actScroll(request: BrowserActionRequest): Promise<BrowserActionResult> {
+    // Number.isFinite 为真时 dx/dy 必为 number，两处 `?? 0` 只为类型收口。
+    /* v8 ignore next 1 */
     const dx = Number.isFinite(request.dx) ? (request.dx ?? 0) : 0;
+    /* v8 ignore next 1 */
     const dy = Number.isFinite(request.dy) ? (request.dy ?? 0) : 0;
     await this.evaluate(
       `(() => { window.scrollBy(${String(dx)}, ${String(dy)}); return 'OK'; })()`,

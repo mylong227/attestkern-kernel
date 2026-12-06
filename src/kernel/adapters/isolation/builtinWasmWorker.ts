@@ -37,6 +37,8 @@ import type { BuiltinWasmWorkerMessage } from "./builtinWasmWorker/builtinWasmWo
 
 /** wasm 执行 worker 主体。 */
 export class BuiltinWasmWorker {
+  /* v8 ignore next 2 */
+  // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
 
   /**
@@ -74,6 +76,8 @@ export class BuiltinWasmWorker {
           `；实际入口 ${String(entryName)}=${String(typeof entry)}`,
       };
     }
+    // main() 只在 `data.input !== undefined` 时进入本方法，故 `?? ''` 的兜底不可达。
+    /* v8 ignore next 1 */
     const bytes = Buffer.from(data.input ?? '', 'utf8');
     const ptr = (alloc as (len: number) => number)(bytes.length);
     const memoryFace = memory as WasmMemoryFace;
@@ -154,6 +158,9 @@ export class BuiltinWasmWorker {
       // 越界访问 / `unreachable` / 编译失败 / 内存不足都走这里：**如实**把原因交给上层。
       port.postMessage({
         kind: 'trap',
+        // 平台边界：wasm 侧的失败恒为 Error（RuntimeError / CompileError）；
+        // 非 Error 抛值只可能来自宿主注入，本 worker 不注入任何宿主函数。
+        /* v8 ignore next 1 */
         reason: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
       } satisfies BuiltinWasmWorkerMessage);
     }

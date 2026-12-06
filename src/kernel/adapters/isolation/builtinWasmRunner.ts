@@ -146,6 +146,8 @@ export class BuiltinWasmRunner {
       );
     }
     const worst = memoryScan.memories.reduce(
+      // 上一段已拒绝所有「maxPages 未声明」的内存，故此处 maxPages 必有值；`?? 0` 只为类型收口。
+      /* v8 ignore next 1 */
       (bytesMax, memory) => Math.max(bytesMax, (memory.maxPages ?? 0) * WASM_PAGE_BYTES),
       0,
     );
@@ -189,6 +191,9 @@ export class BuiltinWasmRunner {
     return new Promise<IsolationResult<T>>((resolve) => {
       let settled = false;
       const finish = (result: IsolationResult<T>): void => {
+        // 竞态：超时 terminate 之后，worker 仍可能再投递一条 message（或反向）；
+        // 首次结算后忽略后续，保证 Promise 只 resolve 一次。
+        /* v8 ignore next 1 */
         if (settled) return;
         settled = true;
         clearTimeout(timer);

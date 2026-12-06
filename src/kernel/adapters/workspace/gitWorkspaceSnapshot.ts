@@ -91,6 +91,8 @@ export class GitWorkspaceSnapshot implements WorkspaceSnapshotPort {
     const parts = porcelain.split('\0');
     const entries: FileSnapshotEntry[] = [];
     for (let index = 0; index < parts.length; index += 1) {
+      // index < parts.length，下标必命中；`?? ''` 只为类型收口。
+      /* v8 ignore next 1 */
       const part = parts[index] ?? '';
       if (part.length === 0) continue;
       // 行格式：`<XY> <path>`（XY 为 2 字符状态，其后一个空格，再是路径）。

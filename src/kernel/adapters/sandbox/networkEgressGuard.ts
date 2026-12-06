@@ -159,6 +159,8 @@ export class NetworkEgressGuard {
         }
         await response.body?.cancel();
         current = NetworkEgressGuard.redirect(current, location, response.status);
+        // 逐跳循环只经 return / throw 退出（退出弧不可达）：不存在「执行完 6 跳后自然结束」的路径。
+        /* v8 ignore next 1 */
       }
     };
   }

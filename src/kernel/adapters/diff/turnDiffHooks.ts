@@ -142,7 +142,10 @@ export class TurnDiffHooks {
     }
     const simpleDelete = /^(?:del|erase|rm)\s+(.+)$/is.exec(text);
     if (simpleDelete !== null) {
-      const tokens = (simpleDelete[1] ?? '').match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
+      // 正则的 `(.+)` 保证捕获组存在；matchAll 对非空输入至少产出一个 token（无 null 分支）。
+      const tokens = [...(simpleDelete[1] as string).matchAll(/"[^"]*"|'[^']*'|\S+/gu)].map(
+        (match) => match[0],
+      );
       const targets = tokens
         .map((token) => token.replace(/^["']|["']$/gu, ''))
         .filter(
@@ -173,7 +176,8 @@ export class TurnDiffHooks {
    */
   private async afterOf(context: ToolHookContext, path: string): Promise<string | null> {
     if (context.toolName === TOOL_NAMES.writeFile) {
-      return String(context.args !== undefined ? (context.args['content'] ?? '') : '');
+      // 能走到这里说明 pathOf 已从 args 取到 path，故 args 必存在；content 缺失 = 写入空内容。
+      return String(context.args!['content'] ?? '');
     }
     return this.readText(this.absoluteOf(path));
   }

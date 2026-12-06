@@ -17,6 +17,8 @@ import type { MemoryProvenanceInput } from "./memoryGovernance/memoryProvenanceI
  * 准入是保守下限：空文本/非法重要度/重复内容/注入片段四类拒绝，不做语义事实校验。
  */
 export class MemoryGovernance {
+  /* v8 ignore next 2 */
+  // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
 
   /**

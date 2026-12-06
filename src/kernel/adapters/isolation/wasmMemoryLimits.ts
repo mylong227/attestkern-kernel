@@ -48,6 +48,8 @@ export class WasmMemoryLimits {
     }
     let offset = 8;
     while (offset < bytes.length) {
+      // offset < bytes.length，下标必命中；`?? 0` 只为类型收口。
+      /* v8 ignore next 1 */
       const id = bytes[offset] ?? 0;
       const sizeRead = WasmMemoryLimits.readLeb(bytes, offset + 1);
       if (!sizeRead.ok) return sizeRead;
@@ -120,6 +122,8 @@ export class WasmMemoryLimits {
     let shift = 0;
     let cursor = start;
     while (cursor < bytes.length) {
+      // cursor < bytes.length，下标必命中；`?? 0` 只为类型收口。
+      /* v8 ignore next 1 */
       const byte = bytes[cursor] ?? 0;
       result |= (byte & 0x7f) << shift;
       cursor += 1;

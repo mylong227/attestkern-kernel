@@ -46,6 +46,8 @@ const LANGUAGE_IDS: Readonly<Record<string, string>> = {
 
 /** LSP 原始结果归一化器（纯静态，无协议状态）。 */
 export class LspResultNormalizer {
+  /* v8 ignore next 2 */
+  // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
 
   /**

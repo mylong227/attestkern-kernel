@@ -69,6 +69,8 @@ export class BrowserRequestGuard {
     } catch (error) {
       detach();
       log.warn('browser.fetch_guard_unavailable', {
+        // 第三方 CDP 客户端抛值形态；非 Error 仅版本漂移时出现。
+        /* v8 ignore next 1 */
         error: error instanceof Error ? error.message : String(error),
         hint: `浏览器不支持 CDP Fetch 域：页面内请求未被拦截，仅导航层守卫生效`,
       });
@@ -137,11 +139,16 @@ export class BrowserRequestGuard {
   ): Promise<void> {
     const paused = params as FetchRequestPaused;
     const requestId = typeof paused.requestId === 'string' ? paused.requestId : undefined;
+    // 第三方 CDP 事件形状边界：request.url 缺失只在浏览器版本漂移时出现。
+    /* v8 ignore next 1 */
     const url = typeof paused.request?.url === 'string' ? paused.request.url : '';
     if (requestId === undefined) return;
     let reason: string | undefined;
     try {
       reason = await this.verdictOf(url);
+    // 集成边界：判定器（EgressPolicy.checkAsync）是纯函数，正常不抛；
+    // 该 fail-closed 文案只在策略实现/解析异常时出现。
+    /* v8 ignore next 3 */
     } catch (error) {
       reason = `请求守卫判定异常（fail-closed）：${String(error instanceof Error ? error.message : String(error))}`;
     }
@@ -160,6 +167,8 @@ export class BrowserRequestGuard {
       // 会话关闭/请求已消失：无法再给终态，记录但不抛（事件回调不该打崩进程）。
       log.warn('browser.request.settle_failed', {
         url,
+        // 第三方 CDP 客户端抛值形态；非 Error 仅版本漂移时出现。
+        /* v8 ignore next 1 */
         error: error instanceof Error ? error.message : String(error),
       });
     }

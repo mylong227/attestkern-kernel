@@ -105,6 +105,8 @@ export class AesGcmTextCodec implements TextCodec {
     const key = this.resolveKey();
     return AesGcmSealer.open(
       payload,
+      // assignKey 同时写入 key 与 legacyKey，故 `legacyKey` 在解密路径必已赋值；`[key]` 分支不可达。
+      /* v8 ignore next 1 */
       this.legacyKey === undefined ? [key] : [key, this.legacyKey],
     );
   }

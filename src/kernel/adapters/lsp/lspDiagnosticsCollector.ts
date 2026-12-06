@@ -117,10 +117,8 @@ export class LspDiagnosticsCollector {
   public clear(): void {
     this.published.clear();
     while (this.waiters.length > 0) {
-      const waiter = this.waiters.pop();
-      if (waiter === undefined) {
-        continue;
-      }
+      // length > 0 保证 pop() 有值；断言替代 `?? continue` 的不可达分支。
+      const waiter = this.waiters.pop()!;
       this.timers.cancel(waiter.timer);
       waiter.resolve(false);
     }
@@ -134,6 +132,8 @@ export class LspDiagnosticsCollector {
   private evictOldestIfNeeded(): void {
     while (this.published.size > LspDiagnosticsCollector.MAX_PUBLISHED) {
       const oldest = this.published.keys().next();
+      // size > MAX 保证迭代器非空（`done` 恒 false）；防御出口只为类型收口。
+      /* v8 ignore next 3 */
       if (oldest.done === true) {
         return;
       }

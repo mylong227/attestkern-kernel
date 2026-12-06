@@ -89,6 +89,8 @@ export class Bm25MemoryIndex implements RetrievalPort {
     const existing = this.positions.get(doc.id);
     if (existing !== undefined) {
       const prior = this.docs[existing];
+      // positions 与 docs 同步维护，命中下标必有文档；`?? 0` 只为类型收口。
+      /* v8 ignore next 1 */
       this.totalChars += doc.text.length - (prior?.text.length ?? 0);
       this.docs[existing] = doc;
       if (prior?.text !== doc.text) {
@@ -138,6 +140,8 @@ export class Bm25MemoryIndex implements RetrievalPort {
     const result: RetrievalHit[] = [];
     for (const hit of hits) {
       const doc = this.docs[hit.id];
+      // BM25 命中 id 即 docs 下标（rebuild 用当前数组建索引），必命中。
+      /* v8 ignore next 3 */
       if (doc === undefined) {
         continue;
       }
@@ -247,6 +251,8 @@ export class Bm25MemoryIndex implements RetrievalPort {
     let chars = this.totalChars;
     for (let i = 0; i < this.docs.length; i += 1) {
       const doc = this.docs[i];
+      // i < docs.length（循环上界），必命中；`continue` 只为类型收口。
+      /* v8 ignore next 1 */
       if (doc === undefined) continue;
       if (this.activeSessions.has(doc.sessionId)) continue;
       if (this.docs.length - dropped.size <= targetDocs && chars <= targetChars) break;

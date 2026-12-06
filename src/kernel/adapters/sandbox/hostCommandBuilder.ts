@@ -14,6 +14,8 @@
  * **不会**有任何字节回到宿主 shell。
  */
 export class HostCommandBuilder {
+  /* v8 ignore next 2 */
+  // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
 
   /**

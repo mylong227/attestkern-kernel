@@ -113,7 +113,8 @@ export class WorkflowMemoryStore implements WorkflowMemoryPort {
     for (const match of normalized.matchAll(/[\p{Script=Han}]+/gu)) {
       const chars = Array.from(match[0]);
       for (let index = 0; index < chars.length - 1; index += 1) {
-        tokens.add(`${chars[index] ?? ''}${chars[index + 1] ?? ''}`);
+        // 循环上界保证 index 与 index+1 都在数组内；断言替代 `?? ''` 的不可达兜底。
+        tokens.add(`${chars[index]!}${chars[index + 1]!}`);
       }
     }
     return tokens;

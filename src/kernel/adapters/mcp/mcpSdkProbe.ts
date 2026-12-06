@@ -97,6 +97,8 @@ export class McpSdkProbe {
       return {
         available: true,
         modules,
+        // 环境边界：本仓依赖树含 SDK v2 时 version/protocol 恒有值；未安装形态由『不可用』分支表达。
+        /* v8 ignore next 2 */
         ...(version !== undefined ? { version } : {}),
         ...(protocol.current !== undefined ? { protocolVersion: protocol.current } : {}),
         ...(protocol.supported !== undefined
@@ -156,6 +158,9 @@ export class McpSdkProbe {
         return McpSdkProbe.versionOf(candidate);
       }
       const parent = dirname(dir);
+      // 平台边界：仅当解析结果深到根目录（POSIX `/` 或 Windows 盘根）时才可能相等；
+      // 私有调用链只对已安装的 SDK 包调用，命中发生在包根，故该出口不可达。
+      /* v8 ignore next 1 */
       if (parent === dir) return undefined;
       dir = parent;
     }
@@ -173,6 +178,9 @@ export class McpSdkProbe {
     }
     try {
       const parsed = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as { name?: unknown };
+      // 私有解析器：只用于定位 SDK 包自身 package.json（name 必有值）；
+      // 无名 package.json 只会在损坏安装下出现。
+      /* v8 ignore next 1 */
       return typeof parsed.name === 'string' ? parsed.name : undefined;
     } catch {
       return undefined;

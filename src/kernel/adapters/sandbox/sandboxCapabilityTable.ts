@@ -47,6 +47,8 @@ export class SandboxCapabilityTable {
     'container',
   ];
 
+  /* v8 ignore next 2 */
+  // 纯静态类：私有构造器，实例化路径刻意不可达。
   private constructor() {}
 
   /**

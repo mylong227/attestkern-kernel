@@ -121,6 +121,8 @@ export class SdkMcpClientAdapter implements McpClientPort {
    * @returns initialize 结果。
    */
   public async initialize(): Promise<McpInitializeResult> {
+    // 私有构造器在握手成功后才产出实例（handshake 必已赋值）；该 throw 是防御性出口。
+    /* v8 ignore next 3 */
     if (this.handshake === undefined) {
       throw new OmniError(ErrorCode.UNKNOWN, `SDK MCP 客户端尚未握手`);
     }
@@ -222,6 +224,8 @@ export class SdkMcpClientAdapter implements McpClientPort {
     const result = (await this.request(() =>
       this.client.listPrompts(undefined, this.requestOptions()),
     )) as { readonly prompts?: readonly unknown[] };
+    // 第三方契约边界：SDK 的 listPrompts 恒带 prompts 字段；`?? []` 只兜 SDK 版本漂移。
+    /* v8 ignore next 1 */
     return (result.prompts ?? []).map((entry) => SdkMcpClientAdapter.promptOf(entry));
   }
 

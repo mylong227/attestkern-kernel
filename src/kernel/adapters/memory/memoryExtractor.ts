@@ -293,6 +293,8 @@ export class MemoryExtractor implements MemoryExtractorPort {
     }
     try {
       const arr = JSON.parse(trimmed.slice(start, end + 1));
+      // slice 必以 `[` 开头、`]` 结尾，JSON.parse 成功即数组；`!Array.isArray` 分支不可达。
+      /* v8 ignore next 3 */
       if (!Array.isArray(arr)) {
         return [];
       }

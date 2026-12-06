@@ -167,6 +167,8 @@ export class SqliteStorage implements StoragePort {
   private assertPrefix(sessionId: string, events: readonly SessionEvent[], fromCount: number): void {
     const existing = this.db.prepare('SELECT COUNT(*) AS n FROM events WHERE session_id = ?')
       .get(sessionId) as { n: number } | undefined;
+    // COUNT(*) 恒返回一行；`existing?.n ?? 0` 的兜底只为类型收口（无法构造查询失败继续执行的路径）。
+    /* v8 ignore next 2 */
     if ((existing?.n ?? 0) !== fromCount || events.length < fromCount) {
       throw new OmniError(ErrorCode.UNKNOWN, `sqlite 追加前缀不符（库内=${existing?.n ?? 0}，声明=${fromCount}）`);
     }

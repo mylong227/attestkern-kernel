@@ -35,12 +35,11 @@ export class TemporalGraphScorer {
       }
     }
     for (const match of lower.matchAll(CJK_TOKEN)) {
-      const chars = Array.from(match[0] ?? '');
+      // matchAll 的每个命中都有完整匹配串（match[0]）；断言替代 `?? ''` 的不可达分支。
+      const chars = Array.from(match[0]!);
       for (let index = 0; index < chars.length; index += 1) {
-        const char = chars[index];
-        if (char === undefined) {
-          continue;
-        }
+        // index < chars.length，下标必命中；断言替代 `continue` 的不可达分支。
+        const char = chars[index]!;
         tokens.push(char);
         const next = chars[index + 1];
         if (next !== undefined) {
