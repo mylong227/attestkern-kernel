@@ -1,0 +1,301 @@
+/**
+ * 覆盖补测：`adapters/tool/workflow/runPlanTool.ts`（todo DAG → 工作流）。
+ *
+ * `WorkflowRunner` 换成模块级桩（不真跑子代理）：覆盖待办筛选、无 id 自动串行、
+ * dependsOn 透传、结果回写（done/skipped → completed）、事件广播、成功/失败渲染、
+ * 环/规格错误与通用异常的错误映射、端口缺省（events 未注入）。
+ */
+import assert from 'node:assert/strict';
+import { test, vi } from 'vitest';
+
+import type {
+  WorkflowDef,
+  WorkflowResult,
+} from '../../../../src/kernel/autonomy/workflowTypes.ts';
+import type { EventFactoryPort } from '../../../../src/contracts/ports/runtime/eventFactory.ts';
+import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event.ts';
+import type { TodoItem } from '../../../../src/contracts/ports/runtime/todo.ts';
+import type { ToolCall, ToolContext } from '../../../../src/contracts/ports/tool/tool.ts';
+
+interface RunInvocation {
+  readonly def: WorkflowDef;
+  readonly options: {
+    readonly maxConcurrency?: number;
+    readonly signal?: AbortSignal | undefined;
+    readonly persist?: boolean;
+  };
+}
+
+const runner = vi.hoisted(() => ({
+  invocations: [] as RunInvocation[],
+  outcome: undefined as unknown,
+  calls: 0,
+}));
+
+vi.mock('../../../../src/kernel/autonomy/workflowRunner.ts', () => {
+  class WorkflowCycleError extends Error {}
+  class WorkflowSpecError extends Error {}
+  class WorkflowRunner {
+    public constructor(_ports: unknown, private readonly options: RunInvocation['options']) {}
+
+    public async run(def: WorkflowDef): Promise<WorkflowResult> {
+      runner.calls += 1;
+      runner.invocations.push({ def, options: this.options });
+      const outcome = runner.outcome;
+      if (outcome instanceof Error) throw outcome;
+      return outcome as WorkflowResult;
+    }
+  }
+  return {
+    WorkflowRunner,
+    DEFAULT_WORKFLOW_CONCURRENCY: 4,
+    WorkflowCycleError,
+    WorkflowSpecError,
+  };
+});
+
+const { RunPlanTool } = await import(
+  '../../../../src/kernel/adapters/tool/workflow/runPlanTool.ts'
+);
+const { WorkflowCycleError, WorkflowSpecError } = await import(
+  '../../../../src/kernel/autonomy/workflowRunner.ts'
+);
+
+class StubTodo {
+  public readonly name = 'stub-todo';
+  public readonly snapshots: { readonly items: readonly TodoItem[]; readonly sessionId: string | undefined }[] = [];
+  private items: readonly TodoItem[];
+
+  public constructor(items: readonly TodoItem[]) {
+    this.items = items;
+  }
+
+  public list(): readonly TodoItem[] {
+    return this.items;
+  }
+
+  public snapshot(items: readonly TodoItem[], sessionId?: string): void {
+    this.items = items;
+    this.snapshots.push({ items, sessionId });
+  }
+}
+
+class StubEvents {
+  public readonly name = 'stub-events';
+  public readonly emitted: SessionEvent[] = [];
+
+  public emit(event: SessionEvent): void {
+    this.emitted.push(event);
+  }
+}
+
+const factory: EventFactoryPort = {
+  todo: (sessionId, todos) =>
+    ({ id: 'evt-todo', type: 'todo', sessionId, payload: todos, timestamp: 't' }) as SessionEvent,
+  user: () => ({}) as SessionEvent,
+  assistant: () => ({}) as SessionEvent,
+  reasoning: () => ({}) as SessionEvent,
+  toolCall: () => ({}) as SessionEvent,
+  toolResult: () => ({}) as SessionEvent,
+  system: () => ({}) as SessionEvent,
+  rollback: () => ({}) as SessionEvent,
+  plan: () => ({}) as SessionEvent,
+  question: () => ({}) as SessionEvent,
+  turnDiff: () => ({}) as SessionEvent,
+  model: () => ({}) as SessionEvent,
+  sessionMeta: () => ({}) as SessionEvent,
+  calibrationUnits: () => ({}) as SessionEvent,
+};
+
+const context: ToolContext = { sessionId: 'sess-plan', workspaceRoot: process.cwd() };
+
+const call = (args: Record<string, unknown> = {}): ToolCall => ({
+  id: 'call-plan',
+  name: 'run_plan',
+  arguments: args,
+});
+
+const reset = (outcome: WorkflowResult | Error): void => {
+  runner.invocations = [];
+  runner.calls = 0;
+  runner.outcome = outcome;
+};
+
+const workflowResult = (
+  steps: WorkflowResult['steps'],
+  ok = true,
+): WorkflowResult => ({
+  ok,
+  steps,
+  blackboard: {},
+  runId: 'run-1',
+  resumed: [],
+});
+
+test('空计划（全部已完成）⇒ 不构造工作流，直接失败', async () => {
+  reset(workflowResult([]));
+  const todo = new StubTodo([
+    { content: 'done-1', status: 'completed' },
+    { content: 'done-2', status: 'completed', id: 'd2' },
+  ]);
+  const tool = new RunPlanTool({} as never, todo, undefined, factory);
+  const result = await tool.handle(call(), context);
+  assert.equal(result.ok, false);
+  assert.equal(result.error, '当前没有未完成的 todo 步骤');
+  assert.equal(runner.calls, 0);
+});
+
+test('buildSteps：无 id 按顺序自动串行；有 id/依赖原样透传；运行名取自参数', async () => {
+  reset(workflowResult([]));
+  const todo = new StubTodo([
+    { content: 'step zero', status: 'completed' },
+    { content: 'step one', status: 'pending' },
+    { content: 'step two', status: 'pending' },
+    { content: 'with id', status: 'in_progress', id: 'x' },
+    { content: 'with deps', status: 'pending', id: 'y', dependsOn: ['x'] },
+  ]);
+  const tool = new RunPlanTool({} as never, todo, undefined, factory);
+  const result = await tool.handle(call({ name: 'my-plan' }), context);
+  assert.equal(result.ok, true, result.error);
+  const invocation = runner.invocations[0];
+  assert.ok(invocation !== undefined);
+  assert.equal(invocation.def.name, 'my-plan');
+  assert.deepEqual(invocation.def.steps, [
+    { id: 'auto_2', prompt: 'step one' },
+    { id: 'auto_3', prompt: 'step two', dependsOn: ['auto_2'] },
+    { id: 'x', prompt: 'with id' },
+    { id: 'y', prompt: 'with deps', dependsOn: ['x'] },
+  ]);
+});
+
+test('运行参数：并发上限 / persist / 会话取消信号透传', async () => {
+  reset(workflowResult([]));
+  const controller = new AbortController();
+  const tool = new RunPlanTool(
+    {} as never,
+    new StubTodo([{ content: 'one', status: 'pending' }]),
+    undefined,
+    factory,
+  );
+  await tool.handle(call(), { ...context, signal: controller.signal });
+  const invocation = runner.invocations[0];
+  assert.equal(invocation?.options.maxConcurrency, 4);
+  assert.equal(invocation?.options.persist, true);
+  assert.equal(invocation?.options.signal, controller.signal);
+});
+
+test('结果回写：done/skipped → completed；failed/running 保持原状；快照 + 事件各一次', async () => {
+  reset(
+    workflowResult([
+      { id: 'auto_1', ok: true, status: 'done', steps: 1, durationMs: 5, output: 'a' },
+      { id: 'auto_2', ok: true, status: 'skipped', steps: 0, durationMs: 0 },
+      { id: 'auto_3', ok: false, status: 'failed', error: 'boom', steps: 2, durationMs: 9 },
+    ]),
+  );
+  const todo = new StubTodo([
+    { content: 'one', status: 'pending' },
+    { content: 'two', status: 'pending' },
+    { content: 'three', status: 'pending' },
+    { content: 'already done', status: 'completed' },
+  ]);
+  const events = new StubEvents();
+  const tool = new RunPlanTool({} as never, todo, events, factory);
+  const result = await tool.handle(call(), context);
+  assert.equal(result.ok, true, result.error);
+
+  assert.equal(todo.snapshots.length, 1);
+  assert.deepEqual(
+    todo.snapshots[0]?.items.map((item) => item.status),
+    ['completed', 'completed', 'pending', 'completed'],
+  );
+  assert.equal(todo.snapshots[0]?.sessionId, 'sess-plan');
+  assert.equal(events.emitted.length, 1);
+  assert.equal(events.emitted[0]?.type, 'todo');
+
+  assert.equal(
+    result.output,
+    [
+      'runId=run-1',
+      '计划执行完成',
+      '- [done] auto_1 (5ms)',
+      '- [skipped] auto_2 (0ms)',
+      '- [failed] auto_3 (9ms)：boom',
+    ].join('\n'),
+  );
+});
+
+test('整体失败 ⇒ ok:false 且 error 为同一份渲染文本（保留逐步状态）', async () => {
+  reset(
+    workflowResult(
+      [
+        { id: 'auto_1', ok: false, status: 'failed', error: '测试红', steps: 1, durationMs: 2 },
+        { id: 'auto_2', ok: false, status: 'blocked', error: '上游失败', steps: 0, durationMs: 0 },
+      ],
+      false,
+    ),
+  );
+  const tool = new RunPlanTool(
+    {} as never,
+    new StubTodo([
+      { content: 'one', status: 'pending' },
+      { content: 'two', status: 'pending' },
+    ]),
+    undefined,
+    factory,
+  );
+  const result = await tool.handle(call(), context);
+  assert.equal(result.ok, false);
+  assert.match(String(result.error), /计划执行有失败/);
+  assert.match(String(result.error), /\[blocked\] auto_2/);
+});
+
+test('events 未注入时仍回写 todo（事件是可选项）', async () => {
+  reset(workflowResult([{ id: 'auto_1', ok: true, status: 'done', steps: 0, durationMs: 0 }]));
+  const todo = new StubTodo([{ content: 'one', status: 'pending' }]);
+  const tool = new RunPlanTool({} as never, todo, undefined, factory);
+  await tool.handle(call(), context);
+  assert.equal(todo.snapshots.length, 1);
+});
+
+test('WorkflowCycleError / WorkflowSpecError ⇒ 只回传错误文案', async () => {
+  reset(new WorkflowCycleError('依赖成环'));
+  const tool = new RunPlanTool(
+    {} as never,
+    new StubTodo([{ content: 'one', status: 'pending' }]),
+    undefined,
+    factory,
+  );
+  const cycle = await tool.handle(call(), context);
+  assert.equal(cycle.ok, false);
+  assert.equal(cycle.error, '依赖成环');
+
+  reset(new WorkflowSpecError('规格非法'));
+  const spec = await tool.handle(call(), context);
+  assert.equal(spec.ok, false);
+  assert.equal(spec.error, '规格非法');
+});
+
+test('其它异常 ⇒ ErrorMessage.of 归一为可读文本', async () => {
+  reset(new Error('runner exploded'));
+  const tool = new RunPlanTool(
+    {} as never,
+    new StubTodo([{ content: 'one', status: 'pending' }]),
+    undefined,
+    factory,
+  );
+  const result = await tool.handle(call(), context);
+  assert.equal(result.ok, false);
+  assert.match(String(result.error), /runner exploded/);
+});
+
+test('工具定义：只暴露可选 name 参数', () => {
+  const tool = new RunPlanTool(
+    {} as never,
+    new StubTodo([]),
+    undefined,
+    factory,
+  );
+  assert.deepEqual(tool.definition.parameters.required, []);
+  assert.deepEqual(Object.keys(tool.definition.parameters.properties), ['name']);
+  assert.match(tool.definition.description, /todo/);
+});

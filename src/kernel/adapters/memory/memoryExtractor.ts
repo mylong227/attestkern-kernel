@@ -79,8 +79,10 @@ export class MemoryExtractor implements MemoryExtractorPort {
       const extracted = await this.extract(transcript);
       const max = this.opts.maxFactsPerTurn ?? 8;
       // 已有事实的**字符集**指纹（近似判定的输入；每次 consolidate 重建，含本轮刚写入的）。
+      // 只与**未过期**事实比对：已失效的旧事实不应再参与 duplicate/supersede 判定。
       const known = this.store
         .all()
+        .filter((fact) => fact.expiresAt === undefined)
         .map((fact) => ({ id: fact.id, ...MemoryExtractor.fingerprintOf(fact.text) }));
       for (const text of extracted) {
         if (added >= max) {
@@ -136,6 +138,9 @@ export class MemoryExtractor implements MemoryExtractorPort {
         }
         known.push({ id: fact.id, ...next });
         if (superseded !== undefined) {
+          // 旧事实已置 expiresAt：移出本轮比对集，避免下一轮对同一文本再次判定 supersede 而重复入库。
+          const stale = known.findIndex((entry) => entry.id === superseded);
+          if (stale >= 0) known.splice(stale, 1);
           // **不删除**旧事实：按端口既有语义置 `expiresAt`（到点后 `recall` 不再召回，历史仍可查）。
           // 记忆的失败方向必须是"留下多余事实"而不是"悄悄删掉真事实"。
           const nowIso = new Date(this.nowMs()).toISOString();
