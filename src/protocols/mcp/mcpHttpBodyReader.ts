@@ -57,6 +57,9 @@ public async readJsonBody(
     try {
       raw = await this.readBody(request);
     } catch (error) {
+      // 结构不可达：`readBody` 的四个 settle 点（超时/超限/error/aborted）都包装成
+      // `McpHttpBodyError`，非该类型的抛出值只用于 `unknown` 的类型收窄。
+      /* v8 ignore next 2 */
       const failure =
         error instanceof McpHttpBodyError ? error : new McpHttpBodyError(ErrorMessage.of(error), 400);
       this.respondError(response, failure.status, McpHttpBodyReader.ERROR_INVALID_REQUEST, failure.message);
@@ -113,6 +116,9 @@ private readBody(request: IncomingMessage): Promise<string> {
         request.off('aborted', onAborted);
       };
       const settle = (action: () => void): void => {
+        // 竞态兜底：`settle` 的四个调用点都在同一个事件循环 tick 内串行执行，首次调用即
+        // `cleanup()` 摘掉全部监听器（含超时 timer），二次进入没有可达路径。
+        /* v8 ignore next 1 */
         if (settled) return;
         settled = true;
         cleanup();

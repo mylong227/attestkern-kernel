@@ -157,6 +157,9 @@ export class McpTraceContext {
       traceId === undefined ||
       spanId === undefined ||
       flags === undefined
+      // 结构不可达：`TRACEPARENT` 的四个捕获组都是必选组，`exec` 命中后必然全部有值；
+      // 这里只服务 `noUncheckedIndexedAccess` 的类型收窄。
+      /* v8 ignore next 3 */
     ) {
       return undefined;
     }

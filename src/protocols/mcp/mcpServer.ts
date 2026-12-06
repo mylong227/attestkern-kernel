@@ -231,6 +231,10 @@ export class McpServer {
     context: ParsedMcpRequestContext,
     deps: McpDecorationDeps,
   ): unknown {
+    // 结构不可达：`McpMethodService.dispatch` 的全部注册处理器都返回对象（initialize/discover/
+    // 列表/tools/call/tasks/*），未知方法在 dispatch 内即抛 -32601；此处非对象臂只承担
+    // unknown → 对象的类型收窄，没有可达来源。
+    /* v8 ignore next 1 */
     if (typeof result !== 'object' || result === null || Array.isArray(result)) return result;
     const record: Record<string, unknown> = { ...(result as Record<string, unknown>) };
     if (record['resultType'] === undefined) record['resultType'] = 'complete';

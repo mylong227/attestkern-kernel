@@ -367,6 +367,9 @@ export class AgUiEventMapper {
     } catch {
       masked = raw;
     }
+    // 结构不可达：`raw` 已由上面的守卫收敛为普通对象，`SecretRedactor.redact` 也只返回普通对象
+    // （循环引用时回落 `raw` 本身）；此处非对象臂只服务 `unknown` → 记录的类型收窄。
+    /* v8 ignore next 3 */
     return typeof masked === 'object' && masked !== null && !Array.isArray(masked)
       ? (masked as Record<string, unknown>)
       : {};

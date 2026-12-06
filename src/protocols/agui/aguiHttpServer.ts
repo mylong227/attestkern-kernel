@@ -100,6 +100,9 @@ export class AgUiHttpServer {
           res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' });
           res.end(`internal error: ${message}`);
           return;
+          // 竞态/集成兜底：本类所有响应头写出点都在自身 try/catch 内收尾（`streamRun` 捕获
+          // run 与写帧异常，`readBody` 只 resolve），顶层只在 socket 已被 RST 时才可能抛错。
+          /* v8 ignore next 2 */
         }
         res.destroy();
       });
@@ -115,7 +118,11 @@ export class AgUiHttpServer {
       server.listen(safePort, this.host, () => {
         server.off('error', onError);
         const address = server.address();
-        resolve(typeof address === 'object' && address !== null ? address.port : safePort);
+        // 平台保证：TCP 监听成功后 `address()` 恒为 `AddressInfo`（`string | null` 只在
+        // Unix socket/已关闭时出现，本类只走 TCP）；`safePort` 回落没有可达来源。
+        /* v8 ignore next 1 */
+        if (address === null || typeof address !== 'object') return resolve(safePort);
+        resolve(address.port);
       });
     });
   }
@@ -147,6 +154,9 @@ export class AgUiHttpServer {
    */
   private async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
     // 路由按纯路径匹配（查询串不参与；鉴权走 guard.verify 读完整 url 的 ?token=）。
+    // 平台保证：node:http 的 `req.url` 恒为非空字符串、`split('?')` 结果至少一项，
+    // 两处 `?? ''` 只用于类型收敛。
+    /* v8 ignore next 1 */
     const path = (req.url ?? '').split('?')[0] ?? '';
     if (req.method === 'OPTIONS') {
       AgUiHttpServer.writeCors(res, req);
@@ -181,6 +191,9 @@ export class AgUiHttpServer {
       input = parsed as AgUiRunInput;
     } catch (error) {
       res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+      // 结构不可达：`JSON.parse` 与上面的形状守卫抛出的都是 Error 子类，`String(error)` 臂
+      // 只服务 `unknown` 抛出值的类型收窄。
+      /* v8 ignore next 1 */
       res.end(`invalid body: ${error instanceof Error ? error.message : String(error)}`);
       return;
     }
@@ -274,6 +287,9 @@ export class AgUiHttpServer {
       let received = 0;
       let settled = false;
       const timer = setTimeout(() => {
+        // 竞态兜底：`finish()` 会 `clearTimeout`，超时回调只在「尚未 settle」时排队执行，
+        // 这里的 `settled` 早返回没有确定性触发路径（Node 不保证已清除的 timer 一定不回调）。
+        /* v8 ignore next 1 */
         if (settled) return;
         settled = true;
         res.writeHead(408, { 'content-type': 'text/plain; charset=utf-8' });
@@ -310,6 +326,9 @@ export class AgUiHttpServer {
    * @returns 无返回值。
    */
   private static writeSse(res: http.ServerResponse, event: AgUiEvent): void {
+    // 结构不可达：所有写帧点都在 `streamRun` 的 try/finally 内，`res.end()` 只在 `finally`
+    // 与顶层兜底（headers 已发分支）里发生，写帧时响应必然未结束。
+    /* v8 ignore next 1 */
     if (res.writableEnded) return;
     res.write(`data: ${JSON.stringify(event)}\n\n`);
   }

@@ -103,7 +103,7 @@ export class McpHttp {
    */
   public static isJsonContentType(value: string | undefined): boolean {
     if (value === undefined) return false;
-    return (value.split(';')[0] ?? '').trim().toLowerCase() === 'application/json';
+    return McpHttp.mediaOf(value) === 'application/json';
   }
 
   /**
@@ -115,10 +115,21 @@ export class McpHttp {
   public static acceptsMediaType(header: string | undefined, mediaType: string): boolean {
     if (header === undefined) return true;
     return header.split(',').some((part) => {
-      const media = (part.split(';')[0] ?? '').trim().toLowerCase();
+      const media = McpHttp.mediaOf(part);
       if (media === '*/*' || media === mediaType) return true;
       return mediaType === 'application/json' && media === 'application/*';
     });
+  }
+
+  /**
+   * 取媒体类型头里 `;` 之前的类型段（去空白、小写）。
+   * @param header `Content-Type` / 单段 `Accept` 头值。
+   * @returns 归一化后的媒体类型（无参数时为整段）。
+   */
+  private static mediaOf(header: string): string {
+    const separatorAt = header.indexOf(';');
+    const media = separatorAt < 0 ? header : header.slice(0, separatorAt);
+    return media.trim().toLowerCase();
   }
 
   /**

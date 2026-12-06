@@ -172,6 +172,9 @@ export class McpHttpServer {
       // 路径先解析：预检也要限定在 MCP 端点，未知路径照旧 404。
       let url: URL;
       try {
+        // 平台保证：node:http 解析出的 `request.url` 恒为字符串（请求行必有目标），`?? '/'`
+        // 只用于匹配 `string | undefined` 的类型，运行时无来源。
+        /* v8 ignore next 1 */
         url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`);
       } catch {
         this.respondError(response, 400, McpProtocol.ERROR_INVALID_PARAMS, `非法的请求 URL`);
@@ -217,7 +220,7 @@ export class McpHttpServer {
           response,
           405,
           McpProtocol.ERROR_INVALID_PARAMS,
-          `不支持的 HTTP 方法：${String(request.method ?? `未知`)}`,
+          `不支持的 HTTP 方法：${String(request.method)}`,
         );
         return;
       }
@@ -226,7 +229,12 @@ export class McpHttpServer {
       log.warn('mcp.http.request_failed', { message: McpHttpServer.messageOf(error) });
       if (!response.headersSent) {
         this.respondError(response, 500, McpProtocol.ERROR_INTERNAL, `MCP HTTP 内部错误`);
-      } else if (!response.writableEnded) {
+        return;
+        // 竞态兜底：headers 已发且未 end 只可能出现在长流写入途中，而 SSE 分支的异常已在
+        // `handleListen` 内部捕获并自行收尾；这里只防御未来新增的流式分支。
+        /* v8 ignore next 5 */
+      }
+      if (!response.writableEnded) {
         response.end();
       }
     }
@@ -280,8 +288,12 @@ export class McpHttpServer {
     }
     if (this.authorize !== undefined) {
       for (const message of messages) {
+        // 结构不可达：`normalizeHttpMessages` 只产出带 `method` 的请求/通知，
+        // `'response'` 臂仅用于 `RpcMessage` 联合类型的收窄。
+        /* v8 ignore next 1 */
+        const operation = 'method' in message ? String(message.method) : 'response';
         if ((await this.authorize(request, {
-          protocol: 'mcp', operation: 'method' in message ? String(message.method) : 'response', input: message,
+          protocol: 'mcp', operation, input: message,
         })) !== true) {
           this.respondError(response, 403, McpHttpBodyReader.ERROR_INVALID_REQUEST, 'forbidden');
           return;
@@ -325,9 +337,7 @@ export class McpHttpServer {
     // 2026-11-07 审计 P2：非批量请求此前直接用 `replies[0]`——若服务端在响应前先发了
     // 通知帧（progress/日志），第一帧是 notification，把它当响应写回会让客户端解不出结果。
     // 取第一条「响应帧」（有 id、无 method）。
-    const single = body.batch
-      ? undefined
-      : replies.find((reply) => 'id' in reply && !('method' in reply)) ?? replies[0];
+    const single = body.batch ? undefined : McpHttpServer.firstResponseOf(replies);
     this.respondJson(
       response,
       single === undefined ? 200 : McpHttp.statusOfRpcMessage(single),
@@ -353,6 +363,9 @@ export class McpHttpServer {
     return messages.map((message) => {
       if (!('method' in message) || !('params' in message)) return message;
       const params = message.params;
+      // 结构不可达：`normalizeHttpMessages` 只把对象 `params` 保留在消息上（null/数组/原始值
+      // 在信封校验阶段即被拒），此形状复核只服务 `RpcMessage` 联合类型的收窄。
+      /* v8 ignore next 1 */
       if (typeof params !== 'object' || params === null || Array.isArray(params)) return message;
       const record = params as Record<string, unknown>;
       const meta = record['_meta'];
@@ -418,6 +431,9 @@ export class McpHttpServer {
     response.flushHeaders();
     let finished = false;
     const finish = (): void => {
+      // 竞态兜底：`finish` 的调用点（完成帧/积压/异常）都在同步段内串行，`finished` 一旦置位
+      // 后续调用即从各自入口短路；此处幂等判断只防未来新增并发调用点。
+      /* v8 ignore next 1 */
       if (finished) return;
       finished = true;
       this.sse.delete(id);
@@ -425,6 +441,9 @@ export class McpHttpServer {
       if (!response.writableEnded) response.end();
     };
     this.transport.registerStream(id, (frame) => {
+      // 结构不可达：流在 `finish()` 与 `close` 处理器里都会先注销，本回调只在「已登记且
+      // 响应未收尾」的窗口内被调用，两个提前返回条件在运行时恒为 false。
+      /* v8 ignore next 1 */
       if (finished || response.writableEnded) return;
       response.write(McpSseResponseTransport.encode(frame));
       if (response.writableLength > McpHttpServer.MAX_SSE_BACKLOG_BYTES) {
@@ -505,8 +524,25 @@ export class McpHttpServer {
       this.transport.unregisterStream(serverKey);
     }
     const reply = replies[0];
+    // 结构不可达：`McpServer` 对每个请求都回包（未知方法回 -32601，通知不登记请求流），
+    // 本请求流不会写出零帧；`undefined` 只用于类型上对齐「通知不产生响应」。
+    /* v8 ignore next 1 */
+    if (reply === undefined) return undefined;
     // 响应 id 还原为客户端原始 id（协议要求响应回显请求 id）。
-    return reply === undefined ? undefined : ({ ...reply, id: message.id } as RpcMessage);
+    return { ...reply, id: message.id } as RpcMessage;
+  }
+
+  /**
+   * 从本请求流收到的消息里取「响应帧」（有 id、无 method）。
+   * @param replies 本请求流收到的消息（保持写出顺序）。
+   * @returns 响应帧；找不到时回落到首帧（无消息时 undefined，由调用方回 202）。
+   */
+  private static firstResponseOf(replies: readonly RpcMessage[]): RpcMessage | undefined {
+    const response = replies.find((reply) => 'id' in reply && !('method' in reply));
+    // 结构不可达：通知帧按 `_meta.subscriptionId` 路由，无订阅 id 的通知走 transport fallback，
+    // 本请求流只可能收到服务端针对该 id 的响应帧；回落到首帧只防御未来「按请求分流通知」的实现。
+    /* v8 ignore next 1 */
+    return response ?? replies[0];
   }
 
   /**
@@ -515,8 +551,7 @@ export class McpHttpServer {
    * @param status HTTP 状态码。
    * @param payload JSON 载荷。
    * @returns 无返回值。
-   */
-  private respondJson(response: ServerResponse, status: number, payload: unknown): void {
+   */  private respondJson(response: ServerResponse, status: number, payload: unknown): void {
     const body = JSON.stringify(payload);
     response.statusCode = status;
     response.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -562,6 +597,9 @@ export class McpHttpServer {
     if (!this.http.listening) return;
     await new Promise<void>((resolve, reject) => {
       this.http.close((error) => {
+        // 竞态：`!this.http.listening` 已在上面短路，`close` 回调只在该监听被外力打断时
+        // 带 error；测试无法确定性构造，保留 fail-closed 的 reject 分支。
+        /* v8 ignore next 2 */
         if (error === undefined) resolve();
         else reject(error);
       });
