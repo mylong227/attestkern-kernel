@@ -323,14 +323,17 @@ test('m9-polish-workbench-close-idempotent：close() 可重复/未监听时安�
     storage: new MemoryStorage(),
     http: { host: '127.0.0.1', port: 0 },
   });
-  await idle.close(); // 未 listen：no-op
+  await assert.doesNotReject(async () => { await idle.close(); }, '未 listen 时 close 必须是 no-op');
   const server = WorkbenchServer.create({
     storage: new MemoryStorage(),
     http: { host: '127.0.0.1', port: 0 },
   });
   await server.listen();
-  await Promise.all([server.close(), server.close()]);
-  await server.close();
+  await assert.doesNotReject(
+    async () => { await Promise.all([server.close(), server.close()]); },
+    '并发 close 不得抛错',
+  );
+  await assert.doesNotReject(async () => { await server.close(); }, '重复 close 必须幂等');
 });
 
 test('m9-polish-memory-append-empty-bucket：桶缺失时 append(fromCount=0) 不丢事件', async () => {

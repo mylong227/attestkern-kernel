@@ -152,10 +152,15 @@ test('m116-close-drain: drain 有界等待——超限落 warn 继续收口，�
   const model = new GatedModel();
   const { kernel, workspaceRoot } = await buildKernel(model);
   cleanups.push(() => rmSync(workspaceRoot, { recursive: true, force: true }));
-  const run = kernel.runTask('不设防', undefined, undefined, 'close-timeout-s').catch(() => undefined);
+  let settled = false;
+  const run = kernel
+    .runTask('不设防', undefined, undefined, 'close-timeout-s')
+    .catch(() => undefined)
+    .finally(() => { settled = true; });
   await until(() => model.entered);
   const options: OmniKernelCloseOptions = { drainTimeoutMs: 50 };
   await kernel.close(options);
+  assert.equal(settled, false, '超时放弃收口后回合不应已完成');
   // close 已返回（超时放弃），回合还挂起——放行后照常以取消收尾（无泄漏）。
   model.release();
   await run;

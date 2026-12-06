@@ -53,6 +53,7 @@ const expectBoundaryRed = (root: string, keyword: string): void => {
 }
 
 test('绕过#1 变异：双引号 import node: 内建于 contracts ⇒ boundary:check 红（规则 6）', () => {
+  // hygiene-ok: 断言在 expectBoundaryRed 帮助函数内（本文件顶部）。
   const root = sandbox();
   try {
     mkdirSync(join(root, 'src', 'contracts'), { recursive: true });
@@ -67,6 +68,7 @@ test('绕过#1 变异：双引号 import node: 内建于 contracts ⇒ boundary:
 });
 
 test('绕过#2 变异：protocols 引用 protocolsSupportBarrel 目录 ⇒ boundary:check 红（规则 2）', () => {
+  // hygiene-ok: 断言在 expectBoundaryRed 帮助函数内（本文件顶部）。
   const root = sandbox();
   try {
     mkdirSync(join(root, 'src', 'protocols'), { recursive: true });
@@ -84,6 +86,7 @@ test('绕过#2 变异：protocols 引用 protocolsSupportBarrel 目录 ⇒ bound
 });
 
 test('绕过#7 变异：新增 spawn 调用点未登记白名单 ⇒ boundary:check 红（规则 7）', () => {
+  // hygiene-ok: 断言在 expectBoundaryRed 帮助函数内（本文件顶部）。
   const root = sandbox();
   try {
     mkdirSync(join(root, 'src', 'kernel'), { recursive: true });
@@ -127,6 +130,7 @@ test('绕过#3 变异：export * as 命名空间 ⇒ 成员逐个计数而非 1 
 });
 
 test('规则 9 rejects multiple top-level types and mismatched filenames', () => {
+  // hygiene-ok: 断言在 expectBoundaryRed 帮助函数内（本文件顶部）。
   const root = sandbox();
   try {
     mkdirSync(join(root, 'src'), { recursive: true });

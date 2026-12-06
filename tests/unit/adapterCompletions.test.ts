@@ -323,6 +323,7 @@ const kvContractSweep = async (kv: MemoryKv | JsonFileKv | SqliteKv): Promise<vo
 };
 
 test('MemoryKv：KvPort 契约全操作', async () => {
+  // hygiene-ok: 断言在 kvContractSweep 帮助函数内（本文件上方）。
   await kvContractSweep(new MemoryKv());
 });
 
