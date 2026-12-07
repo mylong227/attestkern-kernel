@@ -15,6 +15,7 @@ import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoord
 import { WriteFileTool } from '../adapters/tool/fs/writeFileTool.ts';
 import { CheckpointTool } from '../adapters/tool/git/checkpointTool.ts';
 import { RecallTool,RememberTool } from '../adapters/tool/memory/longTermMemoryTools.ts';
+import { MemoryDirectoryTool } from '../adapters/tool/memory/memoryDirectoryTool.ts';
 import { MemorySearchTool } from '../adapters/tool/memory/memorySearchTool.ts';
 import { ScratchpadTool } from '../adapters/tool/memory/scratchpadTool.ts';
 import { BudgetStatusTool } from '../adapters/tool/meta/budgetStatusTool.ts';
@@ -387,6 +388,12 @@ export class ConfigToolRegistry {
       const recallTool = new RecallTool(longTerm);
       registry.register(rememberTool.definition, (call, ctx) => rememberTool.handle(call, ctx));
       registry.register(recallTool.definition, (call, ctx) => recallTool.handle(call, ctx));
+    }
+    // R3 `/memories` 目录式记忆（Anthropic memory tool 兼容六命令）：恒注册——
+    // 目录按需惰性创建，无需可选项；写类动作走 ToolGate 审批/审计。
+    {
+      const memoryTool = new MemoryDirectoryTool(seed.workspaceRoot);
+      registry.register(memoryTool.definition, (call) => memoryTool.handle(call));
     }
     // T3.4 工作便签（2026-11-01 接线收口）：write/read/clear 跨上下文重置的交接物——
     // 存储与配置接线此前均在，唯独没有模型入口；恒注册（FileScratchpad fail-soft，不依赖可选项）。

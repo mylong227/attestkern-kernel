@@ -75,6 +75,8 @@ export const TOOL_NAMES = {
   scratchpad: 'scratchpad',
   /** 长期记忆检索。 */
   memorySearch: 'memory_search',
+  /** `/memories` 目录式记忆（Anthropic memory tool 兼容六命令；R3）。 */
+  memoryDirectory: 'memory',
   /** 写待办清单。 */
   todoWrite: 'todo_write',
   /** 读待办清单。 */
@@ -188,6 +190,8 @@ export const MUTATING_TOOL_NAMES: ReadonlySet<ToolName> = new Set<ToolName>([
   TOOL_NAMES.checkpoint,
   // 写长期记忆（跨会话持久 fact）⇒ 有持久副作用。
   TOOL_NAMES.remember,
+  // /memories 目录式记忆（create/str_replace/insert/delete/rename 落盘；R3）⇒ 写类同级。
+  TOOL_NAMES.memoryDirectory,
   // 工作便签落盘 `.omniharness/scratchpad.json` ⇒ 写工作区状态（write/clear 动作）。
   // 工具级粒度与 run_code 同型：混合动作按最危险动作归类，read 一并被串行/plan 拦。
   TOOL_NAMES.scratchpad,
