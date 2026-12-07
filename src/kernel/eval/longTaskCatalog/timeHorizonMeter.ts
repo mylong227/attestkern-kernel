@@ -1,27 +1,7 @@
-import type { LongTaskSpec } from './longTaskSpec.ts';
-
-/** 单档时间窗读数（METR 口径：50%/80% 成功率对应的任务时长分界）。 */
-export interface TimeHorizonBucket {
-  /** 参与统计的样本数（带 humanMinutes 标注且已判定的任务）。 */
-  readonly samples: number;
-  /** ≥50% 任务成功的时长分界（分钟）；样本不足时 undefined。 */
-  readonly p50?: number | undefined;
-  /** ≥80% 任务成功的时长分界（分钟）；样本不足时 undefined。 */
-  readonly p80?: number | undefined;
-}
-
-/** 全量时间窗报告（按难度分档 + 全量）。 */
-export interface TimeHorizonReport {
-  readonly overall: TimeHorizonBucket;
-  readonly byTier: Readonly<Record<'L1' | 'L2' | 'L3', TimeHorizonBucket>>;
-}
-
-/** 单个样本：任务与是否成功。 */
-export interface TimeHorizonSample {
-  readonly spec: LongTaskSpec;
-  readonly success: boolean;
-}
-
+/** 时间窗计量（R5，METR 口径移植）——纯函数。 */
+import type { TimeHorizonReport } from './timeHorizonReport.ts';
+import type { TimeHorizonBucket } from './timeHorizonBucket.ts';
+import type { TimeHorizonSample } from './timeHorizonSample.ts';
 /**
  * 时间窗计量（R5，METR 口径移植）。
  *
