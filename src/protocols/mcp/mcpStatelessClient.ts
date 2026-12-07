@@ -15,6 +15,7 @@ import type { RpcMessage,RpcNotification,RpcResponse } from '../../kernel/protoc
 import { jsonRpc,PendingRequests } from '../../kernel/protocolsSupport.ts';
 import { McpMrtrAnswers } from './mcpMrtrAnswers.ts';
 import { McpProtocol } from './mcpProtocol.ts';
+import { McpTaskLoop } from './mcpTaskLoop.ts';
 import type { McpStatelessClientOptions } from "./mcpStatelessClient/mcpStatelessClientOptions.ts";
 import { McpStatelessRequestMeta } from './mcpStatelessRequestMeta.ts';
 import {
@@ -249,6 +250,35 @@ export class McpStatelessClient implements McpClientPort {
     return (await this.request(McpProtocol.METHOD_SKILLS_GET, { name })) as
       | McpSkillDescriptor
       | undefined;
+  }
+
+  /**
+   * 等待异步任务到终态（R4'：McpTaskLoop 单一实现）——`tasks/get` 轮询、
+   * `input_required` 时经 `tasks/update` 回填（宿主回答器供 responses）、abort/超限即止。
+   * @param taskId 任务 id（来自 `callTool` 返回的 `task.taskId`）。
+   * @param options 节奏/上限/取消与 input_required 回答器。
+   * @returns 终态任务快照（completed 含 result；failed 含 error）。
+   */
+  public async waitForTask(
+    taskId: string,
+    options: {
+      readonly maxWaitMs?: number | undefined;
+      readonly minPollMs?: number | undefined;
+      readonly signal?: AbortSignal | undefined;
+      readonly onInputRequired?: (requests: Readonly<Record<string, unknown>>) => Promise<unknown>;
+    } = {},
+  ): Promise<McpTaskRecord> {
+    return McpTaskLoop.waitForTerminal(
+      {
+        get: (id) => this.getTask(id),
+        update: (id, responses) => this.updateTask(id, responses),
+        ...(options.onInputRequired !== undefined
+          ? { onInputRequired: options.onInputRequired }
+          : {}),
+      },
+      taskId,
+      options,
+    );
   }
 
   private static taskOf(value: unknown): McpTaskRecord | undefined {

@@ -1,0 +1,108 @@
+import type { McpTaskRecord, McpTaskStatus } from '../../contracts/ports/mcp/mcpTaskPort.ts';
+import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
+
+/** 任务驱动循环选项。 */
+export interface McpTaskLoopOptions {
+  /** 最大等待毫秒数（超限抛 MCP_TIMEOUT）。缺省 10 分钟。 */
+  readonly maxWaitMs?: number | undefined;
+  /** 轮询间隔下限（毫秒，防打爆）。缺省 500。 */
+  readonly minPollMs?: number | undefined;
+  /** 取消信号：中止时立即抛 CancelledError 语义错误。 */
+  readonly signal?: AbortSignal | undefined;
+}
+
+/**
+ * MCP Tasks 客户端驱动循环（R4'：`resultType:"task"` 后的 `tasks/get` 轮询 +
+ * `input_required` 时 `tasks/update` 回填 + `tasks/cancel`）。
+ *
+ * 单一实现：轮询节奏（pollIntervalMs 下限夹取）、终态判定、取消传播收在这里；
+ * `McpStatelessClient` 只保留单次 get/update/call 原语，不再各写循环。
+ */
+export class McpTaskLoop {
+  /** 缺省最大等待：10 分钟。 */
+  public static readonly DEFAULT_MAX_WAIT_MS = 600_000;
+  /** 缺省轮询下限：500ms。 */
+  public static readonly DEFAULT_MIN_POLL_MS = 500;
+
+  // 纯静态类：禁止实例化。
+  private constructor() {}
+
+  /**
+   * 等待任务到终态（completed/failed/cancelled）；`input_required` 且提供回填器时
+   * 先回填再继续等。
+   * @param primitives 任务原语（get/update 由客户端透传）。
+   * @param taskId 任务 id。
+   * @param options 节奏/上限/取消。
+   * @returns 终态任务快照。
+   * @throws OmniError(MCP_TIMEOUT) 超过 maxWaitMs；abort 时带原因拒。
+   */
+  public static async waitForTerminal(
+    primitives: {
+      get(taskId: string): Promise<McpTaskRecord | undefined>;
+      update?(taskId: string, inputResponses: unknown): Promise<McpTaskRecord | undefined>;
+      onInputRequired?(requests: Readonly<Record<string, unknown>>): Promise<unknown>;
+    },
+    taskId: string,
+    options: McpTaskLoopOptions = {},
+  ): Promise<McpTaskRecord> {
+    const maxWaitMs = options.maxWaitMs ?? McpTaskLoop.DEFAULT_MAX_WAIT_MS;
+    const minPollMs = options.minPollMs ?? McpTaskLoop.DEFAULT_MIN_POLL_MS;
+    const deadline = Date.now() + maxWaitMs;
+    const abortedNow = (): string | undefined =>
+      options.signal !== undefined && options.signal.aborted
+        ? String(options.signal.reason ?? 'aborted')
+        : undefined;
+    const cancelled = (where: string): OmniError =>
+      new OmniError(ErrorCode.UNKNOWN, `MCP 任务轮询被取消（${where}）: ${abortedNow() ?? 'aborted'}`);
+    if (abortedNow() !== undefined) throw cancelled('entry');
+    let task = await McpTaskLoop.require(primitives.get, taskId);
+    while (!McpTaskLoop.isTerminal(task.status)) {
+      if (abortedNow() !== undefined) throw cancelled('poll');
+      if (Date.now() > deadline) {
+        throw new OmniError(ErrorCode.TIMEOUT, `MCP 任务等待超限（taskId=${taskId}，maxWaitMs=${String(maxWaitMs)}）`);
+      }
+      if (task.status === 'input_required' && primitives.update !== undefined && primitives.onInputRequired !== undefined) {
+        const responses = await primitives.onInputRequired(task.inputRequests ?? {});
+        const updated = await primitives.update(taskId, responses);
+        if (updated !== undefined) task = updated;
+      } else {
+        const pollMs = Math.max(task.pollIntervalMs ?? minPollMs, minPollMs);
+        await McpTaskLoop.sleep(Math.min(pollMs, Math.max(deadline - Date.now(), 1)), options.signal);
+        task = await McpTaskLoop.require(primitives.get, taskId);
+      }
+    }
+    return task;
+  }
+
+  /** 终态判定：completed/failed/cancelled。 */
+  public static isTerminal(status: McpTaskStatus): boolean {
+    return status === 'completed' || status === 'failed' || status === 'cancelled';
+  }
+
+  /** 睡眠（abort 即抛）。 */
+  private static sleep(ms: number, signal: AbortSignal | undefined): Promise<void> {
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        signal?.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      const onAbort = (): void => {
+        clearTimeout(timer);
+        reject(new OmniError(ErrorCode.UNKNOWN, `MCP 任务轮询被取消: ${String(signal?.reason ?? 'aborted')}`));
+      };
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+  }
+
+  /** 单次 get，任务缺失即 fail-closed。 */
+  private static async require(
+    get: (taskId: string) => Promise<McpTaskRecord | undefined>,
+    taskId: string,
+  ): Promise<McpTaskRecord> {
+    const task = await get(taskId);
+    if (task === undefined) {
+      throw new OmniError(ErrorCode.NOT_FOUND, `MCP 任务不存在或快照非法（taskId=${taskId}）`);
+    }
+    return task;
+  }
+}
