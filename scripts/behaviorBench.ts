@@ -33,9 +33,9 @@ const BASELINE_PATH = join('bench', 'behavior-baseline.json');
 /** 任务根（相对仓库根）。 */
 const TASKS_DIR = join('scripts', 'eval', 'long-tasks');
 
-/** 基线形状（只收稳定字段）。 */
+/** 基线形状（只收稳定字段）。v2：selfCheck 增按 tier 分桶（R5；旧 v1 缺省并档读取）。 */
 interface BehaviorBaseline {
-  readonly schema: 'omni-behavior-baseline/v1';
+  readonly schema: 'omni-behavior-baseline/v2';
   readonly fixtures: {
     readonly count: number;
     readonly digest: string;
@@ -44,13 +44,15 @@ interface BehaviorBaseline {
     readonly ok: boolean;
     readonly passed: number;
     readonly failed: number;
+    /** 按难度分桶（R5）：`byTier[t].passed/failed`。 */
+    readonly byTier: Readonly<Record<'L1' | 'L2' | 'L3', { readonly passed: number; readonly failed: number }>>;
   };
 }
 
 /** 长任务模块最小面（dist 产物；避免脚本与 src 内部实现耦合）。 */
 interface LongTaskModule {
   readonly LongTaskCatalog: {
-    load(tasksDir: string): readonly unknown[];
+    load(tasksDir: string): readonly { readonly id?: string; readonly tier?: string }[];
   };
   readonly LongTaskSelfCheck: {
     run(options: {
@@ -61,6 +63,7 @@ interface LongTaskModule {
       readonly ok: boolean;
       readonly passed: number;
       readonly failed: number;
+      readonly items: readonly { readonly id: string; readonly ok: boolean }[];
     }>;
   };
 }
@@ -117,10 +120,27 @@ class BehaviorBench {
     const temp = mkdtempSync(join(tmpdir(), 'omni-behavior-bench-'));
     try {
       const report = await module.LongTaskSelfCheck.run({ specs, tasksDir, rootDir: temp });
+      // R5：按 tier 分桶（spec.tier 缺省 L1；items 与 specs 按 id 对齐——自检含缺参考解任务）。
+      const tierOf = new Map(specs.map((spec) => [spec.id ?? '', spec.tier ?? 'L1']));
+      const byTier: Record<'L1' | 'L2' | 'L3', { passed: number; failed: number }> = {
+        L1: { passed: 0, failed: 0 },
+        L2: { passed: 0, failed: 0 },
+        L3: { passed: 0, failed: 0 },
+      };
+      for (const item of report.items) {
+        const tier = (tierOf.get(item.id) ?? 'L1') as 'L1' | 'L2' | 'L3';
+        if (item.ok) byTier[tier].passed += 1;
+        else byTier[tier].failed += 1;
+      }
       return {
-        schema: 'omni-behavior-baseline/v1',
+        schema: 'omni-behavior-baseline/v2',
         fixtures: { count: specs.length, digest: digestOf(tasksDir) },
-        selfCheck: { ok: report.ok, passed: report.passed, failed: report.failed },
+        selfCheck: {
+          ok: report.ok,
+          passed: report.passed,
+          failed: report.failed,
+          byTier,
+        },
       };
     } finally {
       rmSync(temp, { recursive: true, force: true });

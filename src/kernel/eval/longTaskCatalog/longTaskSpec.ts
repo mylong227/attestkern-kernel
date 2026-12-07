@@ -19,4 +19,9 @@ export interface LongTaskSpec {
   readonly maxTokens: number;
   /** 难度分档（缺省 L1——旧任务 JSON 无此字段时自动归基线档）。 */
   readonly tier: LongTaskTier;
+  /**
+   * 人类完成该任务的预估时长（分钟，R5 时间窗口径）：METR 时间横轴的换算基数。
+   * 缺省 undefined＝未标注（时间窗统计按「有标注样本」分桶，不臆造）。
+   */
+  readonly humanMinutes?: number | undefined;
 }

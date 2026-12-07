@@ -61,6 +61,16 @@ export class LongTaskCatalog {
         resolvedTier = tier as LongTaskTier;
       }
     }
+    // 人类预估时长（R5 时间窗口径）：可缺省（未标注不进时间窗统计）；给了必须正数。
+    const humanMinutes = record['humanMinutes'];
+    let resolvedMinutes: number | undefined;
+    if (humanMinutes !== undefined) {
+      if (typeof humanMinutes !== 'number' || !Number.isFinite(humanMinutes) || humanMinutes <= 0) {
+        errors.push(`humanMinutes 必须是正数（分钟；缺省 undefined = 未标注）`);
+      } else {
+        resolvedMinutes = humanMinutes;
+      }
+    }
     if (errors.length > 0) {
       return { ok: false, errors, spec: undefined };
     }
@@ -76,6 +86,7 @@ export class LongTaskCatalog {
         timeoutMs: timeoutMs as number,
         maxTokens: maxTokens as number,
         tier: resolvedTier,
+        ...(resolvedMinutes !== undefined ? { humanMinutes: resolvedMinutes } : {}),
       },
     };
   }

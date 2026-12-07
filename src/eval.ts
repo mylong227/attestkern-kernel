@@ -23,6 +23,12 @@ export type {
   SignedReliabilityReport,
 } from './kernel/eval/reliabilityReport.ts';
 export { TraceFold, TrajectoryRules, TraceMatch } from './kernel/eval/trajectoryScorer.ts';
+export { TimeHorizonMeter } from './kernel/eval/longTaskCatalog/timeHorizonMeter.ts';
+export type {
+  TimeHorizonBucket,
+  TimeHorizonReport,
+  TimeHorizonSample,
+} from './kernel/eval/longTaskCatalog/timeHorizonMeter.ts';
 export type {
   Trajectory,
   TrajectoryCall,
