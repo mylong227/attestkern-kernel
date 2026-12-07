@@ -111,7 +111,9 @@ test('WorkspaceTrustStore：损坏 / 未知版本 / 不可读 一律按「无信
 
 test('WorkspaceTrustStore：反序列化过滤非法条目与原型污染键', () => {
   const home = homeOf();
+  // 条目键 = realpath（Win32 下 mkdtemp 可能拿到 8.3 短名如 CODEXD~1，normalize 会展开）。
   const goodDir = mkdtempSync(join(root, 'good-'));
+  const goodKey = WorkspaceTrustStore.normalize(goodDir);
   const file = trustFileOf(home);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(
@@ -119,7 +121,7 @@ test('WorkspaceTrustStore：反序列化过滤非法条目与原型污染键', (
     JSON.stringify({
       version: 1,
       workspaces: {
-        [goodDir]: { configHash: 'h', trustedAt: '2026-01-01T00:00:00.000Z' },
+        [goodKey]: { configHash: 'h', trustedAt: '2026-01-01T00:00:00.000Z' },
         '/no-hash': { trustedAt: '2026-01-01T00:00:00.000Z' },
         '/no-time': { configHash: 'h' },
         '/scalar': 7,
@@ -132,7 +134,7 @@ test('WorkspaceTrustStore：反序列化过滤非法条目与原型污染键', (
   );
   const store = new WorkspaceTrustStore(home);
   const loaded = store.load();
-  assert.deepEqual(Object.keys(loaded.workspaces), [goodDir], '只留形状完整的条目');
+  assert.deepEqual(Object.keys(loaded.workspaces), [goodKey], '只留形状完整的条目');
   assert.equal(store.check(goodDir, 'h').trusted, true);
 });
 

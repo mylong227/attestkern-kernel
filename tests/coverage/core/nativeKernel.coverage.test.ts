@@ -8,7 +8,7 @@
  * 不可用分支与形状兜底由 `nativeKernelUnavailable.coverage.test.ts` 用桩模块覆盖。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, test } from 'vitest';
@@ -47,7 +47,8 @@ describe('native 真实件（不可用时 skip）', () => {
 
   test.skipIf(!nativeReady)('workspace 根对账：setWorkspaceRoot 后 getRoot 一致', () => {
     kernel.setWorkspaceRoot(workspace);
-    assert.equal(kernel.getRoot(), workspace);
+    // 原生侧 canonicalize 会展开 8.3 短名（CODEXD~1 → CodexData），故按 native realpath 对账。
+    assert.equal(kernel.getRoot(), realpathSync.native(workspace));
   });
 
   test.skipIf(!nativeReady)('工具元数据与审批裁决：已知工具 allow，未知工具 deny', () => {
