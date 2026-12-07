@@ -152,6 +152,11 @@ export class AgUiEventMapper {
         return [this.custom('question', payload)];
       case 'turn_diff':
         return [this.custom('turn_diff', payload)];
+      case 'turn_interrupted':
+        // R1：挂起映射为 AG-UI CUSTOM（宿主前端可渲染「等待裁决」并收集 resume 命令）。
+        return [this.custom('turn_interrupted', payload)];
+      case 'turn_resumed':
+        return [this.custom('turn_resumed', payload)];
       case 'model':
         return [this.custom('usage', payload['usage'])];
       case 'system': {

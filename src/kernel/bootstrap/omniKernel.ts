@@ -29,7 +29,7 @@ import type {
   OmniKernelReceiptsHandle,
   OmniKernelWorkbenchHandle,
 } from './omniKernelTypes.ts';
-import type { AgentResult } from '../../contracts/ports/runtime/agent.ts';
+import type { AgentResult,ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
 import type { Agent } from '../core/agent.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate.ts';
 import { AuditBundles } from '../receipts/auditBundle.ts';
@@ -123,6 +123,26 @@ export class OmniKernel {
   ): Promise<AgentResult> {
     this.guardClosed();
     const result = await this.agent.resume(sessionId, prompt, images, files);
+    await this.issueCertificate(result.sessionId);
+    return result;
+  }
+
+  /**
+   * 恢复挂起回合（R1 一等 interrupt/resume）：按命令注入结论并继续同一回合。
+   *
+   * 宿主从 `runTask`/`resume` 结果读到 `interrupted:true + pendingRequests` 后，
+   * 持久化该结果（跨进程恢复要求持久 StoragePort），任意时刻调本方法注入裁决：
+   * approve 放行 / deny 拒绝 / override 以新参数重试。伪造或残缺命令 fail-closed。
+   * @param sessionId 挂起会话 id。
+   * @param commands 恢复命令列表。
+   * @returns 续跑后的会话结果（再次挂起时结果同样带 pendingRequests）。
+   */
+  public async resumeSuspended(
+    sessionId: string,
+    commands: readonly ResumeCommand[],
+  ): Promise<AgentResult> {
+    this.guardClosed();
+    const result = await this.agent.resumeSuspended(sessionId, commands);
     await this.issueCertificate(result.sessionId);
     return result;
   }

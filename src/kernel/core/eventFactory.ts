@@ -212,6 +212,50 @@ export class EventFactory implements EventFactoryPort {
   }
 
   /**
+   * 构造一条回合挂起事件（R1 一等 interrupt/resume）。
+   * @param sessionId 事件归属的会话 ID。
+   * @param pendingRequests 全部挂起项（含 token/digest）。
+   * @param reason 挂起原因（审批等待超时等）。
+   * @returns 结构完整的 turn_interrupted 事件。
+   */
+  public turnInterrupted(
+    sessionId: string,
+    pendingRequests: readonly {
+      requestId: string;
+      kind: string;
+      toolName: string;
+      target: string;
+      payloadDigest: string;
+      createdAtMs: number;
+      resumeToken: string;
+    }[],
+    reason: string,
+  ): SessionEvent {
+    return this.base(sessionId, 'turn_interrupted', { pendingRequests, reason });
+  }
+
+  /**
+   * 构造一条回合恢复事件（R1）：宿主注入 resume 命令后的审计锚。
+   * @param sessionId 事件归属的会话 ID。
+   * @param requestId 目标挂起请求 id。
+   * @param action 恢复动作（approve/deny/override）。
+   * @param overrideApplied override 时的新参数摘要（其余动作缺省）。
+   * @returns 结构完整的 turn_resumed 事件。
+   */
+  public turnResumed(
+    sessionId: string,
+    requestId: string,
+    action: string,
+    overrideApplied?: Readonly<Record<string, unknown>> | undefined,
+  ): SessionEvent {
+    const payload: Record<string, unknown> = { requestId, action };
+    if (action === 'override' && overrideApplied !== undefined) {
+      payload['overrideApplied'] = true;
+    }
+    return this.base(sessionId, 'turn_resumed', payload);
+  }
+
+  /**
    * 构造一条模型用量事件（#S29 / live 跑分成本计量）；payload 透传 usage。
    * modelName 可选：带上后 UI 的 token 统计表可按真实模型名分组（缺省归入 unknown）。
    * context 可选：本次请求的上下文占用快照（实测），供 UI 容量面板读取——

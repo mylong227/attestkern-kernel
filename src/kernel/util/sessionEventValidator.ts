@@ -11,6 +11,7 @@ export class SessionEventValidator {
     type: Shape.literal(
       'user', 'assistant', 'reasoning', 'tool_call', 'tool_result', 'system', 'todo',
       'plan', 'question', 'turn_diff', 'model', 'rollback', 'session_meta', 'audit', 'calibration_units',
+      'turn_interrupted', 'turn_resumed',
     ),
     seq: Shape.optional(Shape.isNonNegativeInt),
   });

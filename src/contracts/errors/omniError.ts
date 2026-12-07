@@ -61,6 +61,10 @@ export const ErrorCode = {
   STORAGE_CORRUPT: 'STORAGE_CORRUPT',
   /** 操作超时（可按超时语义重试/降级）。 */
   TIMEOUT: 'TIMEOUT',
+  /** 回合挂起等待外部裁决（审批/提问/提权）——不是错误完成态，是 interrupt/resume 控制流信号。 */
+  TURN_SUSPENDED: 'TURN_SUSPENDED',
+  /** 恢复命令非法（requestId 不存在 / resumeToken 不符 / override 缺参数 / 会话已漂移）。 */
+  RESUME_INVALID: 'RESUME_INVALID',
   /**
    * 未分类错误（**最后手段**）：新代码必须优先选用上面的语义码；
    * 仅当失败既非输入/权限/状态问题、也无法归入内部错误分类时使用。

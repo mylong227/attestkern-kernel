@@ -38,4 +38,17 @@ export type EventType =
    * 单元本体不放进审计链——链只留摘要/阈值/计数，避免每回合链重放被大数组拖慢；
    * AAT 导出时投影为 lifecycle 记录，离线复核器按 base 引用还原完整单元。
    */
-  | 'calibration_units';
+  | 'calibration_units'
+  /**
+   * 回合挂起（R1 一等 interrupt/resume，2026-12）：回合因等待外部裁决
+   * （审批 / 向人提问 / 沙箱提权）而暂停时追加。payload 为
+   * `{ pendingRequests: PendingRequest[], reason }`。不参与 tool_call/tool_result 配对
+   * （挂起的 tool_call 由 resume 通道闭环，不是悬空）；不投影进模型上下文。
+   */
+  | 'turn_interrupted'
+  /**
+   * 回合恢复（R1）：宿主注入 `ResumeCommand` 后追加。payload 为
+   * `{ requestId, action, overrideApplied? }`。审计上把恢复动作钉进事件流；
+   * 不参与 tool_call/tool_result 配对，不投影进模型上下文。
+   */
+  | 'turn_resumed';

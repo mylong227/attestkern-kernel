@@ -3,7 +3,8 @@ import type { DelegationToken,DelegationUsage } from '../../contracts/ports/runt
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
-import type { AgentPort,AgentResult } from '../../contracts/ports/runtime/agent.ts';
+import type { AgentPort,AgentResult,ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
+import { ErrorCode,OmniError } from '../../contracts/errors/omniError.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 import { ConfigSections,type ConfigView } from '../config/configSections.ts';
@@ -28,6 +29,8 @@ import { AgentStepAssembler } from './agentStepAssembler.ts';
 import { AgentTurnFinalizer } from './agentTurnFinalizer.ts';
 import { AgentTurnSetup } from './agentTurnSetup.ts';
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
+import { InterruptedToolCalls } from './interruptedToolCalls.ts';
+import { PendingRequestFactory } from './pendingRequestFactory.ts';
 import { CheckpointManager } from './checkpointManager.ts';
 import { EffectJournal } from './effectJournal.ts';
 import { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
@@ -392,6 +395,58 @@ export class Agent implements AgentPort {
   }
 
   /**
+   * 恢复挂起回合（R1 一等 interrupt/resume）：按命令注入结论并继续同一回合。
+   *
+   * 与 `resume(sessionId, prompt)` 的分工：本方法消费最近一条 `turn_interrupted`
+   * 登记的挂起项——命令校验（requestId 存在 / resumeToken 匹配 / override 形状）
+   * 全部在此处完成；校验通过落 `turn_resumed` 审计锚，随后按 approve/deny/override
+   * 三路续跑。伪造或不完整命令 fail-closed 抛 `RESUME_INVALID`。
+   * @param sessionId 挂起会话 id。
+   * @param commands 恢复命令列表（对最近挂起项逐条注入）。
+   * @returns 续跑后的会话结果（挂起 tool_call 经注入结论闭环配对）。
+   */
+  public async resumeSuspended(
+    sessionId: string,
+    commands: readonly ResumeCommand[],
+  ): Promise<AgentResult> {
+    const events = await this.eventsOf(sessionId);
+    const suspended = InterruptedToolCalls.suspendedRequestsOf(events);
+    const byId = new Map<string, { requestId: string; resumeToken: string }>(
+      suspended.map((entry) => [entry.requestId, entry]),
+    );
+    for (const command of commands) {
+      const pending = byId.get(command.requestId);
+      if (pending === undefined) {
+        throw new OmniError(ErrorCode.RESUME_INVALID, `requestId 无对应挂起项：${command.requestId}`);
+      }
+      PendingRequestFactory.assertResumeMatches(
+        // 仅校验用：从事件 payload 还原的窄形状已含 token；构造完整对象供校验器读。
+        {
+          requestId: pending.requestId,
+          kind: 'approval',
+          toolName: '',
+          target: '',
+          payloadDigest: '',
+          createdAtMs: 0,
+          resumeToken: pending.resumeToken,
+        },
+        command,
+      );
+      this.recordResume(sessionId, command);
+    }
+    return this.continueSession(sessionId, '', sessionId, undefined, undefined);
+  }
+
+  /** 记录一条恢复审计锚（turn_resumed）；continueSession 开场按序消费并落事件。 */
+  private recordResume(sessionId: string, command: ResumeCommand): void {
+    void sessionId;
+    this.pendingResumes.push(command);
+  }
+
+  /** R1：待落流的恢复命令（continueSession 开场时按序消费并落 turn_resumed 事件）。 */
+  private readonly pendingResumes: ResumeCommand[] = [];
+
+  /**
    * 分叉会话：复制历史事件到新 sessionId，独立演进不影响原会话。
    * @param sourceSessionId 被分叉的源会话 ID，其历史事件被 hydrate 进新会话。
    * @param prompt 分叉后本轮的用户指令。
@@ -517,7 +572,10 @@ export class Agent implements AgentPort {
           beginLongHorizon: (text, rec, id) => this.longHorizon.begin(text, rec, id),
           resolveInterrupted: (call) => effectJournal?.explain(call.callId),
         },
-        { mode, prompt, sessionId, eventLog, recorder, images, files },
+        { mode, prompt, sessionId, eventLog, recorder, images, files,
+          ...(this.pendingResumes.length > 0
+            ? { resumes: this.pendingResumes.splice(0, this.pendingResumes.length) }
+            : {}) },
       );
       const effort = AgentTurnSetup.executorReasoningEffort(
         this.sections.model.reasoning,
@@ -699,6 +757,10 @@ export class Agent implements AgentPort {
       verificationState: outcome.verificationState,
       // 2026-10-28：子代 token 用量必须回传，否则父级看不到派生成本（audit A4）。
       usageTokens: outcome.usageTokens,
+      // R1 一等 interrupt/resume：挂起收尾如实透传，宿主持久化 pendingRequests 并 resume 注入。
+      ...(outcome.interrupted === true
+        ? { interrupted: true, pendingRequests: outcome.pendingRequests ?? [] }
+        : {}),
     };
   }
 

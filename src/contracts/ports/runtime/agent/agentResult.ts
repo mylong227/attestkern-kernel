@@ -1,5 +1,6 @@
 import type { SessionEvent } from '../event.ts';
 import type { VerificationState } from '../completionGate/verificationState.ts';
+import type { PendingRequest } from './pendingRequest.ts';
 
 /** Agent 单次任务的运行结果。 */
 export interface AgentResult {
@@ -41,4 +42,12 @@ export interface AgentResult {
   readonly persisted?: boolean | undefined;
   /** 落盘失败原因（`persisted:false` 时给出可行动信息）。 */
   readonly persistenceError?: string | undefined;
+  /**
+   * 本回合是否以**挂起**收尾（R1 一等 interrupt/resume）：等待审批/提问/提权等外部裁决
+   * 而暂停，不是「没做完」也不算失败。缺省 undefined/false ＝ 非挂起（兼容既有实现）。
+   * 宿主应把 `pendingRequests` 持久化，经 `resume(sessionId, { resumeCommands })` 注入结论续跑。
+   */
+  readonly interrupted?: boolean | undefined;
+  /** 挂起时的待裁决项（`interrupted:true` 时非空；其余情形缺省 undefined）。 */
+  readonly pendingRequests?: readonly PendingRequest[] | undefined;
 }

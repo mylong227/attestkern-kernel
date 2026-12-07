@@ -22,12 +22,25 @@ export class AgentTurnSetup {
    */
   public static beginTurn(deps: AgentTurnSetupDeps, input: AgentTurnInput): string {
     deps.openSession(input.recorder, input.eventLog, input.prompt, input.sessionId, input.mode);
+    // R1：宿主恢复命令先落审计锚（在补录判定之前——挂起 callId 状态由「未知」变「已裁决」）。
+    for (const command of input.resumes ?? []) {
+      input.recorder.turnResumed(command.requestId, command.action, command.overrideArgs);
+    }
     // 崩溃对账：悬空 tool_call 补「状态未知」结果，避免模型当成从未执行而重跑。
+    // R1：登记在 `turn_interrupted` 里的挂起 callId **跳过补录**——它们是「已知挂起」，
+    // 结论由宿主 resume 注入，补录成失败会让 approve 注入失效。
     if (input.mode !== 'run') {
+      const resumedIds = new Set((input.resumes ?? []).map((command) => command.requestId));
+      const suspendedIds = new Set(
+        InterruptedToolCalls.suspendedRequestsOf(input.eventLog.all())
+          .map((entry) => entry.requestId)
+          .filter((requestId) => !resumedIds.has(requestId)),
+      );
       InterruptedToolCalls.recordInto(
         input.recorder,
         input.eventLog.all(),
         deps.resolveInterrupted,
+        suspendedIds,
       );
     }
     const effective =

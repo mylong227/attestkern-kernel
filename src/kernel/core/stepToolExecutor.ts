@@ -7,6 +7,7 @@ import { EnforcementModeResolver,type EnforcementMode } from '../security/enforc
 import { ProvenanceTracker } from '../security/provenanceTracker.ts';
 import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
 import { CancellationClassifier } from '../util/cancellationClassifier.ts';
+import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { LockError } from '../util/concurrency/lockError.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
@@ -271,6 +272,11 @@ export class StepToolExecutor {
       // +审计「决策」记录，把「用户停止」伪装成「工具出错」（违反本文件取消不变量，与
       // acquireResourceDomains 的取消透传双标）。
       if (CancellationClassifier.isCancelled(error)) {
+        throw error;
+      }
+      // R1 一等 interrupt/resume：审批挂起同型原样上抛——「等待裁决」是控制流信号，
+      // 不是失败；收敛成 policy-denial 会把挂起伪装成工具出错、并留下错误的补录结果。
+      if (ApprovalSuspendedError.is(error)) {
         throw error;
       }
       const detail = ErrorMessage.of(error);

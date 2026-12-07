@@ -235,8 +235,7 @@ export class ContextAssembler {
       }
       case 'turn_diff': {
         // 模型**必须看到自己改了什么**（2026-09-26 审计 A7）：`turn_diff` 原先只广播给 UI，
-        // 投影时被 default 分支丢弃 ⇒ 模型无法复核本回合的实际改动，只能凭记忆断言「已改好」。
-        // 这里以 user 消息回灌（带总量上限，避免大 diff 撑爆上下文）。
+        // 投影时被 default 分支丢弃 ⇒ 模型无法复核本回合的实际改动，只能凭记忆断言「已改好」。 这里以 user 消息回灌（带总量上限，避免大 diff 撑爆上下文）。
         //
         // 2026-10-03 修：字段必须是 `payload.diff`——`EventFactory.turnDiff` 落地的 payload 形状
         // 就是 `{ diff }`，此前读 `contentOf`（`payload.content`）恒得空串，`appendTurnDiff`
@@ -245,8 +244,27 @@ export class ContextAssembler {
         this.appendTurnDiff(messages, this.diffOf(event));
         break;
       }
-      default:
+      case 'turn_resumed': {
+        // R1：恢复动作回灌给模型（合成 system note）：approve/deny/override 后模型需要
+        // 知道裁决结果——deny/override 时看到「原调用被拒」，approve 时不需要解释
+        //（工具结果本身会到）。挂起项不入上下文（resumeToken 不给模型）。
+        const payload = event.payload as { requestId?: unknown; action?: unknown };
+        const action = typeof payload.action === 'string' ? payload.action : '';
+        if (action === 'approve') break;
+        const requestId = typeof payload.requestId === 'string' ? payload.requestId : '';
+        this.flushPendingAssistant(messages);
+        messages.push({
+          role: 'user',
+          content:
+            `${SyntheticUserMessages.SYSTEM_NOTE_PREFIX} ` +
+            (action === 'override'
+              ? `先前的工具调用（${requestId}）被用户否决，将以调整后的参数重新执行。`
+              : `工具调用（${requestId}）被用户拒绝：不要重试同一调用，改用其他方式推进任务。`),
+        });
         break;
+      }
+      default:
+        break; // turn_interrupted 等不投影进模型上下文（契约注释）。
     }
   }
 

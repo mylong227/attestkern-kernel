@@ -9,9 +9,11 @@ import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkp
 import type { VerificationState } from '../../contracts/ports/runtime/completionGate.ts';
 import type { TurnDiffTrackerPort } from '../../contracts/ports/runtime/turnDiffTracker.ts';
 import type { ToolContext } from '../../contracts/ports/tool/tool.ts';
+import type { PendingRequest } from '../../contracts/ports/runtime/agent.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';
+import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { EvidenceLedger } from './evidenceLedger.ts';
 import type { EventPersister } from './loop/eventPersister.ts';
 import { LoopGuard,type LoopDecision } from './loop/loopGuard.ts';
@@ -144,6 +146,12 @@ export class TurnRunner {
   private readonly workflowRecorder: WorkflowMemoryRecorder | undefined;
   /** 已用步级重试次数。 */
   private stepRetries = 0;
+  /**
+   * R1：本回合的挂起异常（审批等待超时且挂起模式时非空）。
+   * TurnRunner 每回合新建，实例字段即回合级归属——`stepOnce` 写入、`run` 读取，
+   * 不新增 TurnRunnerOptions 装配字段（`core.turnWiringFields` 预算 0 增量的前提）。
+   */
+  private suspension: ApprovalSuspendedError | undefined;
 
   /**
    * @param options 回合执行器装配项（协作者、预算、闸门、持久化与记忆端口）。
@@ -233,6 +241,12 @@ export class TurnRunner {
     const claim: CompletionClaim = { gated: false, reviewed: false, verificationState: 'not-run' };
     /** 本回合已发过的 nudge 类型（同一违规每回合至多提醒一次，见 P1-22）。 */
     const nudgedViolations = new Set<string>();
+    /**
+     * R1 一等 interrupt/resume：本回合的挂起项（审批等待超时且挂起模式时非空）。
+     * 挂起是**新增退出路径**——不触碰 truncated/aborted 语义：挂起回合如实上报
+     * `interrupted:true + pendingRequests`，`truncated/aborted` 均为 false。
+     */
+    const suspended = (): ApprovalSuspendedError | undefined => this.suspension;
     // 不限步数（0/undefined/负数都按不限处理）：终止由「模型产出结论 / 预算 / 行为护栏 / 取消」决定。
     try {
       while (!(this.maxSteps > 0) || steps < this.maxSteps) {
@@ -241,6 +255,10 @@ export class TurnRunner {
       const stepped = await this.stepOnce(context, steps);
       // M88 逐步入账：本步一旦确有请求完成就捕获读数（预算熔断的半途返回被闸门挡住）。
       this.captureStepReadout();
+      if (suspended() !== undefined) {
+        // R1：挂起退出——直接跳出回合循环走挂起收尾（不走 truncated/aborted/兜底总结）。
+        break;
+      }
       if (stepped.budgetExceeded) break;
       steps += 1;
       const post = await this.postStep(steps, context, softBudgetNudged);
@@ -292,6 +310,25 @@ export class TurnRunner {
       // M92 二轮 P2-5：「请求完成但步后段抛错」（工具取消/审批路径）的读数经闸门补捕获——
       // 正常路径此处 serial 已一致（循环内已捕获）⇒ no-op；异常路径 serial 前进 ⇒ 补上。
       this.captureStepReadout();
+    }
+    // R1 挂起收尾：审批等待挂起时，回合以 interrupted 收尾——不生成兜底总结、不判引用，
+    // 落 turn_interrupted 事件（登记全部挂起项与 token），truncated/aborted 均为 false
+    //（挂起不是「没做完」，是等待外部裁决的控制流暂停）。
+    if (suspended() !== undefined) {
+      const pending = suspended()!.pendingRequest;
+      this.recorder.turnInterrupted([pending], 'approval-suspended');
+      const outcome = await this.closeTurn({
+        sessionId: context.sessionId,
+        steps,
+        usageTokens: this.spentTokens,
+        aborted: false,
+        truncated: false,
+        finalText: undefined,
+        verificationState: claim.verificationState,
+        interrupted: true,
+        pendingRequests: [pending],
+      });
+      return outcome;
     }
     // 中断后生成交接；自然收敛时复用结论，不增加模型调用。
     let finalText: string | undefined;
@@ -349,6 +386,12 @@ export class TurnRunner {
         log.warn('turn.budget_exceeded', { steps, usageTokens: this.spentTokens });
         this.recorder.system(HarnessTexts.runtime('budgetExceededNotice'));
         return { outcome: 'empty', budgetExceeded: true };
+      }
+      // R1 一等 interrupt/resume：审批挂起不是失败——登记挂起项并退出回合循环，
+      // 由 run() 的挂起收尾路径落 turn_interrupted 事件与 interrupted outcome。
+      if (err instanceof ApprovalSuspendedError) {
+        this.suspension = err;
+        return { outcome: 'empty', budgetExceeded: false };
       }
       // M19-b：可重试的模型错误（429/5xx/网络抖动，模型层退避已耗尽）不再杀死整个回合——
       // 步级限额重试（重建上下文 + 重新调用）；超限走既有回合失败落账（fail-closed 不变）。
@@ -600,6 +643,10 @@ export class TurnRunner {
     readonly finalText: string | undefined;
     /** 本回合会话 id（变更追踪按会话分区，收尾必须带同一 id）。 */
     readonly sessionId: string;
+    /** R1：是否以挂起收尾（挂起回合不走 truncated/aborted 语义）。 */
+    readonly interrupted?: boolean | undefined;
+    /** R1：挂起项（interrupted:true 时非空）。 */
+    readonly pendingRequests?: readonly PendingRequest[] | undefined;
   }): Promise<TurnOutcome> {
     log.info('turn.end', {
       steps: summary.steps,
@@ -630,6 +677,10 @@ export class TurnRunner {
       aborted: summary.aborted,
       // G3-V2：验证状态如实上抛（`unverified` 不得被上层读成"验证通过"）。
       verificationState: summary.verificationState,
+      // R1：挂起收尾如实上报（interrupted 与 truncated/aborted 互斥）。
+      ...(summary.interrupted === true
+        ? { interrupted: true, pendingRequests: summary.pendingRequests ?? [] }
+        : {}),
     };
   }
 

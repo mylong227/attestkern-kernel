@@ -24,10 +24,15 @@ export class InterruptedToolCalls {
 
   /**
    * 把所有悬空调用补录为 `ok:false` 的「状态未知」结果（resume/fork 在追加新消息前调用）。
+   *
+   * R1：`excludeCallIds` 中的 callId 跳过——它们不是「状态未知」，是「已知挂起」
+   * （登记在最近一条 `turn_interrupted` 事件里，等宿主 resume 注入结论）；
+   * 补录成失败会让 resume 的 approve 注入失效、并让模型误判副作用已发生。
    * @param recorder 只需 `toolResult` 的窄接口（避免 core 内部类型环）。
    * @param events 完整历史事件。
    * @param explain 可选的 effect journal 解释器（返回 completed-without-result /
    *   retry-safe-idempotent / unknown-side-effect；缺省用通用「状态未知」文案）。
+   * @param excludeCallIds 挂起中的 callId 集合（R1；缺省空 = 全部补录，行为不变）。
    * @returns 补录条数。
    */
   public static recordInto(
@@ -36,8 +41,10 @@ export class InterruptedToolCalls {
     },
     events: readonly SessionEvent[],
     explain?: ((call: InterruptedToolCall) => string | undefined) | undefined,
+    excludeCallIds: ReadonlySet<string> = new Set<string>(),
   ): number {
-    const pending = InterruptedToolCalls.pendingOf(events);
+    const pending = InterruptedToolCalls.pendingOf(events)
+      .filter((call) => !excludeCallIds.has(call.callId));
     for (const call of pending) {
       const effect = explain?.(call);
       const suffix =
@@ -67,5 +74,31 @@ export class InterruptedToolCalls {
     return ToolCallPairs.of(events)
       .pending()
       .map((call) => ({ callId: call.callId, name: call.name ?? '?' }));
+  }
+
+  /**
+   * R1：从事件流读取回合挂起项（最近一条 `turn_interrupted` 的 pendingRequests）。
+   * @param events 完整历史事件（按时间顺序）。
+   * @returns 挂起项数组（无挂起时为空）。
+   */
+  public static suspendedRequestsOf(
+    events: readonly SessionEvent[],
+  ): { requestId: string; resumeToken: string }[] {
+    let latest: { requestId: string; resumeToken: string }[] = [];
+    for (const event of events) {
+      if (event.type !== 'turn_interrupted') continue;
+      const raw = (event.payload as { pendingRequests?: unknown } | undefined)?.pendingRequests;
+      if (!Array.isArray(raw)) continue;
+      latest = raw
+        .filter((entry): entry is Record<string, unknown> =>
+          typeof entry === 'object' && entry !== null &&
+          typeof (entry as Record<string, unknown>)['requestId'] === 'string' &&
+          typeof (entry as Record<string, unknown>)['resumeToken'] === 'string')
+        .map((entry) => ({
+          requestId: entry['requestId'] as string,
+          resumeToken: entry['resumeToken'] as string,
+        }));
+    }
+    return latest;
   }
 }

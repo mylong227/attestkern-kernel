@@ -1,4 +1,5 @@
 import type { VerificationState } from "../../../contracts/ports/runtime/completionGate.ts";
+import type { PendingRequest } from "../../../contracts/ports/runtime/agent.ts";
 
 /** 回合运行结果。 */
 export interface TurnOutcome {
@@ -18,4 +19,12 @@ export interface TurnOutcome {
    * `'unverified'` **不得**读成通过。缺省（undefined）＝ 未上报（兼容既有实现与测试）。
    */
   readonly verificationState?: VerificationState | undefined;
+  /**
+   * 本回合是否以**挂起**收尾（R1 一等 interrupt/resume）：等待审批/提问/提权等外部裁决。
+   * 挂起不是「没做完」（truncated/aborted 均为 false），宿主经 resume 注入结论续跑。
+   * 缺省 undefined/false ＝ 非挂起（兼容既有实现与测试）。
+   */
+  readonly interrupted?: boolean | undefined;
+  /** 挂起时的待裁决项（`interrupted:true` 时非空；其余情形缺省 undefined）。 */
+  readonly pendingRequests?: readonly PendingRequest[] | undefined;
 }

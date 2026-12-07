@@ -13,7 +13,11 @@ import type { ToolApprovalEvent,ToolGatePort } from '../../contracts/ports/runti
 import type { RolePolicyPort } from '../../contracts/ports/security/rolePolicy.ts';
 import type { ToolCall,ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
+import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+import { PendingRequestFactory } from './pendingRequestFactory.ts';
 import { MUTATING_TOOL_NAMES,TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
+
+export { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import type { ToolGateOptions } from "./toolGate/toolGateOptions.ts";
 import { ToolTargets } from './toolTargets.ts';
@@ -75,6 +79,8 @@ export class ToolGate implements ToolGatePort {
   private readonly role: string | undefined;
   /** 审批等待上限（毫秒，<=0 关闭）：端口不回即按拒绝处理，避免回合永久挂起。 */
   private readonly approvalTimeoutMs: number;
+  /** 审批等待超时的处置：'deny'（缺省，fail-closed 拒绝）或 'suspend'（抛挂起异常）。 */
+  private readonly onApprovalTimeout: 'deny' | 'suspend';
   /** 审批等待上限缺省值：5 分钟（人机交互的合理上界，超时按 fail-closed 拒绝）。 */
   private static readonly DEFAULT_APPROVAL_TIMEOUT_MS = 300_000;
   /**
@@ -101,6 +107,7 @@ export class ToolGate implements ToolGatePort {
     this.rolePolicy = options.rolePolicy;
     this.role = options.role;
     this.approvalTimeoutMs = options.approvalTimeoutMs ?? ToolGate.DEFAULT_APPROVAL_TIMEOUT_MS;
+    this.onApprovalTimeout = options.onApprovalTimeout ?? 'deny';
   }
 
   /**
@@ -134,9 +141,14 @@ export class ToolGate implements ToolGatePort {
   }
 
   /**
-   * 咨询审批端口，带等待上限：端口不返回即按拒绝处理（fail-closed，不挂死回合）。
+   * 咨询审批端口，带等待上限：端口不返回即按处置策略处理（fail-closed）。
+   *
+   * 处置二选一（`ToolGateOptions.onApprovalTimeout`）：缺省 `'deny'`（超时拒绝，
+   * 迟到裁决经 discard 防写回缓存）；`'suspend'` 时抛 {@link ApprovalSuspendedError}
+   * 让回合挂起（R1），宿主经 resume 注入结论——挂起是显式 opt-in，缺省行为逐位不变。
    * @param request 审批请求。
-   * @returns 审批裁决（超时为 deny）。
+   * @returns 审批裁决（超时为 deny，挂起模式下不返回）。
+   * @throws ApprovalSuspendedError 挂起模式且等待超时。
    */
   private async decideApproval(request: ApprovalRequest): Promise<ApprovalDecision> {
     const timeoutMs = this.approvalTimeoutMs;
@@ -151,6 +163,18 @@ export class ToolGate implements ToolGatePort {
         });
         // 撤销等待：迟到的人工 allow 不得被缓存装饰器写回（否则被预支给后续调用）。
         this.approvals.discard?.(request);
+        if (this.onApprovalTimeout === 'suspend') {
+          // R1：挂起而非拒绝——异常携带完整挂起项（token/digest 在此生成），由
+          // StepToolExecutor 原样上抛、TurnRunner 落 turn_interrupted 收尾。
+          throw new ApprovalSuspendedError(
+            PendingRequestFactory.approval({
+              requestId: request.callId ?? `${request.sessionId}:${request.toolName}:${Date.now()}`,
+              toolName: request.toolName,
+              target: request.target,
+              args: request.args,
+            }),
+          );
+        }
         resolve('deny');
       }, timeoutMs);
     });

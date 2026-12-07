@@ -211,6 +211,42 @@ export class SessionRecorder {
   }
 
   /**
+   * 记录回合挂起（R1 一等 interrupt/resume）：回合以挂起收尾，登记全部待裁决项。
+   * @param pendingRequests 挂起项列表（含 resumeToken）。
+   * @param reason 挂起原因。
+   * @returns 落盘并广播后的 turn_interrupted 事件。
+   */
+  public turnInterrupted(
+    pendingRequests: readonly {
+      requestId: string;
+      kind: string;
+      toolName: string;
+      target: string;
+      payloadDigest: string;
+      createdAtMs: number;
+      resumeToken: string;
+    }[],
+    reason: string,
+  ): SessionEvent {
+    return this.record(eventFactory.turnInterrupted(this.sid, pendingRequests, reason));
+  }
+
+  /**
+   * 记录回合恢复（R1）：宿主注入 resume 命令后的审计锚。
+   * @param requestId 目标挂起请求 id。
+   * @param action 恢复动作（approve/deny/override）。
+   * @param overrideApplied override 时的新参数（仅记录已应用标记，不重复入参正文）。
+   * @returns 落盘并广播后的 turn_resumed 事件。
+   */
+  public turnResumed(
+    requestId: string,
+    action: string,
+    overrideApplied?: Readonly<Record<string, unknown>> | undefined,
+  ): SessionEvent {
+    return this.record(eventFactory.turnResumed(this.sid, requestId, action, overrideApplied));
+  }
+
+  /**
    * 记录工具结果。
    * @param callId 对应 tool_call 的调用 ID（配对键）。
    * @param ok 工具是否执行成功。

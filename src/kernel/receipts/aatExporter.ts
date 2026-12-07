@@ -200,6 +200,25 @@ export class AatExporter {
           recordPhase: 'post_execution',
         };
       }
+      case 'turn_interrupted':
+      case 'turn_resumed':
+        // R1：挂起/恢复是回合控制流锚，落 AAT lifecycle 记录（审计流没有看不见的步骤）。
+        {
+          const payload = event.payload as { requestId?: unknown; action?: unknown; reason?: unknown };
+          return {
+            timestamp: event.timestamp,
+            actionType: 'lifecycle',
+            actionDetail: {
+              event: event.type,
+              request_id: typeof payload.requestId === 'string' ? payload.requestId : '',
+              ...(event.type === 'turn_resumed'
+                ? { action: typeof payload.action === 'string' ? payload.action : '' }
+                : { reason: typeof payload.reason === 'string' ? payload.reason : '' }),
+            },
+            outcome: 'success',
+            recordPhase: 'pre_execution',
+          };
+        }
       default:
         return undefined;
     }
