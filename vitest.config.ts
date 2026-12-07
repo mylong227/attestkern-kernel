@@ -45,14 +45,17 @@ export default defineConfig({
         'src/kernel/context/**/*.ts': { lines: 77, functions: 82 },
         'src/kernel/util/**/*.ts': { lines: 78, functions: 82 },
         'src/contracts/**/*.ts': { lines: 87, functions: 94 },
-        'src/protocols/**/*.ts': { lines: 50, functions: 68 },
+        // 2026-12-07 第九波收口重校（实测 protocols 99.83 / mcp 99.79 / plugin 99.66 /
+        // autonomy 99.42 / evolution 99.82）：目录地板 +5，只升不降；util 最弱文件 88.0
+        // （outputDecoder），维持 78 不动以留余量。
+        'src/protocols/**/*.ts': { lines: 55, functions: 68 },
         'src/kernel/**/*.ts': { lines: 68, functions: 73 },
-        'src/kernel/evolution/**/*.ts': { lines: 85, functions: 88 },
+        'src/kernel/evolution/**/*.ts': { lines: 90, functions: 88 },
         'src/kernel/capability/**/*.ts': { lines: 81, functions: 90 },
-        'src/kernel/plugin/**/*.ts': { lines: 45, functions: 56 },
-        'src/kernel/autonomy/**/*.ts': { lines: 71, functions: 82 },
+        'src/kernel/plugin/**/*.ts': { lines: 50, functions: 56 },
+        'src/kernel/autonomy/**/*.ts': { lines: 76, functions: 82 },
         'src/kernel/maintenance/**/*.ts': { lines: 86, functions: 93 },
-        'src/protocols/mcp/**/*.ts': { lines: 53, functions: 68 },
+        'src/protocols/mcp/**/*.ts': { lines: 58, functions: 68 },
         // 默认路径工具整域（读写文件 / 自验证回环）：每个回合都会走到，整域塌掉必须立刻变红。
         'src/kernel/adapters/tool/fs/**/*.ts': { lines: 90, functions: 94 },
         'src/kernel/adapters/tool/verify/**/*.ts': { lines: 68, functions: 63 },
