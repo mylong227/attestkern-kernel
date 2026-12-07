@@ -57,3 +57,7 @@ export type {
   McpTaskStatus,
 } from './contracts/ports/mcp/mcpTaskPort.ts';
 export type { McpBridgeResult } from './protocols/mcp/mcpGateway.ts';
+// R4'：Tasks 驱动循环与 MRTR↔R1 桥（客户端方向；宿主 resume 语义见 contracts/ports/runtime/agent.ts）。
+export { McpTaskLoop } from './protocols/mcp/mcpTaskLoop.ts';
+export type { McpTaskLoopOptions } from './protocols/mcp/mcpTaskLoop.ts';
+export { McpMrtrResumeBridge } from './protocols/mcp/mcpMrtrResumeBridge.ts';

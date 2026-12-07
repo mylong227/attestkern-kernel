@@ -84,6 +84,16 @@ describe('interrupt/resume contract', () => {
     ).toThrow(OmniError);
   });
 
+  it('digestOf 的 args 缺省与键序无关（?? {} / ?? null 双分支）', () => {
+    expect(PendingRequestFactory.digestOf(undefined)).toBe(PendingRequestFactory.digestOf({}));
+    expect(PendingRequestFactory.digestOf({ b: 1, a: undefined })).toBe(
+      PendingRequestFactory.digestOf({ a: undefined, b: 1 }),
+    );
+    expect(PendingRequestFactory.digestOf({ b: 1, a: 2 })).toBe(
+      PendingRequestFactory.digestOf({ a: 2, b: 1 }),
+    );
+  });
+
   it('悬空补录排除挂起 callId；恢复后的 deny 正常补录', () => {
     const pending = pendingOf();
     const toolCall = new EventFactory().toolCall(sid, 'call-1', 'shell', { command: 'x' });

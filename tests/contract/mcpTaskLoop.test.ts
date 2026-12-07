@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { McpTaskLoop } from '../../src/protocols/mcp/mcpTaskLoop.js';
 import { McpMrtrResumeBridge } from '../../src/protocols/mcp/mcpMrtrResumeBridge.js';
 import { OmniError } from '../../src/contracts/errors/omniError.js';
@@ -7,10 +7,17 @@ import type { McpInputRequest, McpInputResponse } from '../../src/contracts/port
 
 /** R4'：Tasks 驱动循环 + MRTR↔R1 桥契约。 */
 describe('McpTaskLoop', () => {
+  let calls = 0;
+  let slowCalls = 0;
   const record = (status: McpTaskRecord['status'], pollIntervalMs?: number): McpTaskRecord => ({
     taskId: 't1',
     status,
     ...(pollIntervalMs !== undefined ? { pollIntervalMs } : {}),
+  });
+
+  beforeEach(() => {
+    calls = 0;
+    slowCalls = 0;
   });
 
   it('working → completed 轮询到终态', async () => {
@@ -80,10 +87,166 @@ describe('McpTaskLoop', () => {
     expect(McpTaskLoop.isTerminal('working')).toBe(false);
     expect(McpTaskLoop.isTerminal('input_required')).toBe(false);
   });
+
+  it('sleep 中的 abort 即抛 OmniError（非原生 AbortError）', async () => {
+    const controller = new AbortController();
+    const pending = McpTaskLoop.waitForTerminal(
+      { get: async () => record('working', 5_000) },
+      't1',
+      { minPollMs: 1, signal: controller.signal, maxWaitMs: 30_000 },
+    );
+    await new Promise((r) => setTimeout(r, 20));
+    controller.abort();
+    await expect(pending).rejects.toThrow(OmniError);
+  });
+
+  it('input_required 但未注入 update/onInputRequired：按普通轮询继续到超限', async () => {
+    const states: McpTaskRecord[] = [
+      record('working', 1),
+      { ...record('input_required'), inputRequests: { q: {} } },
+      record('completed'),
+    ];
+    let cursor = 0;
+    const task = await McpTaskLoop.waitForTerminal(
+      { get: async () => states[cursor++] ?? states[cursor - 1]! },
+      't1',
+      { minPollMs: 1, maxWaitMs: 2_000 },
+    );
+    expect(task.status).toBe('completed');
+  });
+
+  it('缺省 maxWaitMs/minPollMs（?? 默认分支）', async () => {
+    const task = await McpTaskLoop.waitForTerminal(
+      { get: async () => record('completed') },
+      't1',
+      {},
+    );
+    expect(task.status).toBe('completed');
+  });
+
+  it('update 返回 undefined 时保留上一次快照继续轮询（get 后续返回终态）', async () => {
+    const states: McpTaskRecord[] = [
+      record('working', 1),
+      { ...record('input_required'), inputRequests: {} },
+      record('completed'),
+    ];
+    let cursor = 0;
+    let sawUndefined = false;
+    const task = await McpTaskLoop.waitForTerminal(
+      {
+        get: async () => states[cursor++] ?? states[cursor - 1]!,
+        update: async () => {
+          sawUndefined = true;
+          return undefined;
+        },
+        onInputRequired: async () => ({ a: 1 }),
+      },
+      't1',
+      { minPollMs: 1, maxWaitMs: 2_000 },
+    );
+    expect(sawUndefined).toBe(true);
+    expect(task.status).toBe('completed');
+  });
+
+  it('无 reason 的 abort 也走 OmniError（reason ?? "aborted" 双分支）', async () => {
+    const controller = new AbortController();
+    controller.abort(); // 无 reason
+    await expect(
+      McpTaskLoop.waitForTerminal(
+        { get: async () => record('working', 5_000) },
+        't1',
+        { minPollMs: 1, signal: controller.signal },
+      ),
+    ).rejects.toThrow(OmniError);
+    // 有 reason 的 abort（?? else 侧）
+    const controller2 = new AbortController();
+    controller2.abort('宿主主动取消');
+    await expect(
+      McpTaskLoop.waitForTerminal(
+        { get: async () => record('working', 5_000) },
+        't1',
+        { minPollMs: 1, signal: controller2.signal },
+      ),
+    ).rejects.toThrow(OmniError);
+  });
+
+  it('signal 存在且 sleep 自然到期（removeEventListener 分支）', async () => {
+    const controller = new AbortController();
+    const task = await McpTaskLoop.waitForTerminal(
+      {
+        get: async () => (slowCalls++ === 0 ? record('working', 1) : record('completed')),
+      },
+      't1',
+      { minPollMs: 1, signal: controller.signal },
+    );
+    expect(task.status).toBe('completed');
+    expect(controller.signal.aborted).toBe(false);
+  });
+
+  it('sleep 到期路径不触 signal（signal 缺省分支）', async () => {
+    const task = await McpTaskLoop.waitForTerminal(
+      {
+        get: async () => (calls++ === 0 ? record('working', 1) : record('completed')),
+      },
+      't1',
+      { minPollMs: 1 },
+    );
+    expect(task.status).toBe('completed');
+    expect(calls).toBeGreaterThanOrEqual(2);
+  });
+
+  it('onInputRequired 期间 abort → 下一轮 poll 边界抛 cancelled(poll)', async () => {
+    const controller = new AbortController();
+    const states: McpTaskRecord[] = [
+      record('working', 1),
+      { ...record('input_required'), inputRequests: {} },
+      record('completed'),
+    ];
+    let cursor = 0;
+    await expect(
+      McpTaskLoop.waitForTerminal(
+        {
+          get: async () => states[cursor++] ?? states[cursor - 1]!,
+          update: async () => record('working', 1),
+          onInputRequired: async () => {
+            controller.abort();
+            return { a: 1 };
+          },
+        },
+        't1',
+        { minPollMs: 1, maxWaitMs: 5_000, signal: controller.signal },
+      ),
+    ).rejects.toThrow(OmniError);
+  });
+
+  it('input_required 快照缺 inputRequests 字段（?? {} else 分支）', async () => {
+    const states: McpTaskRecord[] = [
+      record('working', 1),
+      { ...record('input_required') }, // 无 inputRequests
+      record('completed'),
+    ];
+    let cursor = 0;
+    let sawEmptyRequests = false;
+    const task = await McpTaskLoop.waitForTerminal(
+      {
+        get: async () => states[cursor++] ?? states[cursor - 1]!,
+        update: async (_id, responses) => {
+          sawEmptyRequests = responses !== undefined;
+          return states[states.length - 1]!;
+        },
+        onInputRequired: async () => ({ answered: true }),
+      },
+      't1',
+      { minPollMs: 1, maxWaitMs: 2_000 },
+    );
+    expect(sawEmptyRequests).toBe(true);
+    expect(task.status).toBe('completed');
+  });
 });
 
 describe('McpMrtrResumeBridge', () => {
-  const request = (id: string): McpInputRequest => ({ id, prompt: '允许调用?', raw: {} });
+  const request = (id: string, prompt?: string): McpInputRequest =>
+    ({ id, ...(prompt !== undefined ? { prompt } : {}), raw: {} });
 
   it('无回答器 fail-closed（NOT_CONFIGURED）', async () => {
     const bridge = new McpMrtrResumeBridge(undefined);
@@ -96,12 +259,34 @@ describe('McpMrtrResumeBridge', () => {
       resolve: async (requests) => {
         const raw = (requests[0]?.raw as { pendingRequest?: { resumeToken?: string } })?.pendingRequest;
         seenToken = raw?.resumeToken;
-        return requests.map((r) => ({ id: r.id, value: 'plain' }));
+        expect(raw?.requestId).toBe('q1');
+        expect(raw?.kind).toBe('question');
+        expect(raw?.target).toBe(requests[0]!.prompt);
+        return [
+          // 三种透传形态：null / 数组 / 无 action 字段的对象
+          { id: 'q1', value: 'plain' },
+        ];
       },
     });
-    const responses = await bridge.resolve([request('q1')]);
+    const responses = await bridge.resolve([request('q1', '允许调用?')]);
     expect(responses[0]).toEqual({ id: 'q1', value: 'plain' });
     expect(typeof seenToken).toBe('string');
+  });
+
+  it('透传分支：null / 数组 / 缺 action 字段的对象原样返回', async () => {
+    const bridge = new McpMrtrResumeBridge({
+      resolve: async (requests) => [
+        { id: 'q1', value: null },
+        { id: 'q2', value: [1, 2] },
+        { id: 'q3', value: { foo: 'bar' } },
+        { id: 'q4', value: { action: 'approve' } }, // 缺 resumeToken → 透传
+      ],
+    });
+    const responses = await bridge.resolve([request('q1'), request('q2'), request('q3'), request('q4')]);
+    expect(responses[0]?.value).toBeNull();
+    expect(responses[1]?.value).toEqual([1, 2]);
+    expect(responses[2]?.value).toEqual({ foo: 'bar' });
+    expect(responses[3]?.value).toEqual({ action: 'approve' });
   });
 
   it('ResumeCommand 形状回答：approve→true / deny→false / override→参数；token 不符拒', async () => {
@@ -130,5 +315,17 @@ describe('McpMrtrResumeBridge', () => {
       resolve: async (requests) => [{ id: requests[0]!.id, value: { action: 'approve', resumeToken: 'forged' } }],
     });
     await expect(forged.resolve([request('q1')])).rejects.toThrow(OmniError);
+  });
+
+  it('无 prompt 请求：target 回落 request.id（?? else 分支）', async () => {
+    let seenTarget: string | undefined;
+    const bridge = new McpMrtrResumeBridge({
+      resolve: async (requests) => {
+        seenTarget = (requests[0]?.raw as { pendingRequest?: { target?: string } })?.pendingRequest?.target;
+        return [{ id: requests[0]!.id, value: 'ok' }];
+      },
+    });
+    await bridge.resolve([request('bare')]);
+    expect(seenTarget).toBe('bare');
   });
 });

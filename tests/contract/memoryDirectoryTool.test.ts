@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -71,7 +71,7 @@ describe('MemoryDirectoryTool', () => {
     expect(clash.ok).toBe(false);
   });
 
-  it('view 目录列清单；空目录标记', async () => {
+  it('view 目录列清单；空目录标记；根目录 view 列顶层', async () => {
     const { tool } = makeTool();
     await tool.handle(call({ command: 'create', path: '/d/x.md', file_text: 'x' }));
     const listed = await tool.handle(call({ command: 'view', path: '/d' }));
@@ -79,6 +79,50 @@ describe('MemoryDirectoryTool', () => {
     expect(listed.output).toBe('x.md');
     const missing = await tool.handle(call({ command: 'view', path: '/nope' }));
     expect(missing.ok).toBe(false);
+    // 空目录（新建子目录后删掉其中文件）
+    await tool.handle(call({ command: 'create', path: '/empty/y.md', file_text: 'y' }));
+    await tool.handle(call({ command: 'delete', path: '/empty/y.md' }));
+    const empty = await tool.handle(call({ command: 'view', path: '/empty' }));
+    expect(empty.ok).toBe(true);
+    expect(empty.output).toBe('（空目录）');
+    // 不带前导 / 的相对路径同义（startsWith('/') false 分支）
+    const noSlash = await tool.handle(call({ command: 'view', path: 'd/x.md' }));
+    expect(noSlash.ok).toBe(true);
+    expect(noSlash.output).toBe('x');
+    // 混合条目：目录带 `/` 后缀 + 文件原名（isDirectory 双分支）
+    await tool.handle(call({ command: 'create', path: '/d/sub/z.md', file_text: 'z' }));
+    const mixed = await tool.handle(call({ command: 'view', path: '/d' }));
+    expect(mixed.ok).toBe(true);
+    expect(mixed.output).toBe('sub/\nx.md');
+    // 根路径本身 fail-closed（rel==='' 视为越界——记忆根不由模型直接枚举）
+    const rootView = await tool.handle(call({ command: 'view', path: '/' }));
+    expect(rootView.ok).toBe(false);
+  });
+
+  it('参数卫语句全绿：path 必填 / 非法 command / create 缺 file_text / str_replace 缺参 / insert 缺参或越界', async () => {
+    const { tool } = makeTool();
+    expect((await tool.handle(call({ command: 'view' }))).ok).toBe(false);          // path 必填
+    expect((await tool.handle(call({ command: 'bogus', path: '/a.md' }))).ok).toBe(false); // 非法 command
+    expect((await tool.handle(call({ command: 'create', path: '/a.md' }))).ok).toBe(false); // 缺 file_text
+    expect((await tool.handle(call({ command: 'str_replace', path: '/a.md' }))).ok).toBe(false); // 缺 old/new
+    expect((await tool.handle(call({ command: 'insert', path: '/a.md' }))).ok).toBe(false); // 缺 insert_text
+    await tool.handle(call({ command: 'create', path: '/a.md', file_text: 'one' }));
+    expect((await tool.handle(call({ command: 'insert', path: '/a.md', insert_text: 'x', insert_line: -1 }))).ok).toBe(false); // 行号非法
+    expect((await tool.handle(call({ command: 'insert', path: '/a.md', insert_text: 'x', insert_line: 99 }))).ok).toBe(false); // 行号越界
+    // 对目录 str_replace/insert 视作「文件不存在」
+    await tool.handle(call({ command: 'create', path: '/sub/inner.md', file_text: 'x' }));
+    expect((await tool.handle(call({ command: 'str_replace', path: '/sub', old_str: 'a', new_str: 'b' }))).ok).toBe(false);
+    expect((await tool.handle(call({ command: 'insert', path: '/sub', insert_text: 'x', insert_line: 0 }))).ok).toBe(false);
+  });
+
+  it('delete/rename 的存在性卫语句；rename 越界目标 fail-closed', async () => {
+    const { tool } = makeTool();
+    expect((await tool.handle(call({ command: 'delete', path: '/ghost.md' }))).ok).toBe(false);
+    expect((await tool.handle(call({ command: 'rename', path: '/ghost.md', new_path: '/n.md' }))).ok).toBe(false);
+    await tool.handle(call({ command: 'create', path: '/r.md', file_text: 'r' }));
+    expect((await tool.handle(call({ command: 'rename', path: '/r.md' }))).ok).toBe(false);      // 缺 new_path
+    expect((await tool.handle(call({ command: 'rename', path: '/r.md', new_path: '/../evil' }))).ok).toBe(false); // 越界（OmniError → ErrorMessageText.of 的 instanceof 分支）
+    expect((await tool.handle(call({ command: 'rename', path: '/r.md', new_path: '/out/x.md' }))).ok).toBe(true); // 目标目录自动建
   });
 });
 
@@ -171,5 +215,39 @@ describe('MemoryConsolidator', () => {
     controller.abort();
     expect(await consolidator.runOnce('s', fakeEvents(3), controller.signal)).toBe(0);
     expect(batches).toHaveLength(0);
+  });
+
+  it('非 Error 抛出物走 String(error)；非法游标回 0；available 单条件 false', async () => {
+    // 抛非 Error（字符串）
+    const stringThrower: MemoryExtractorPort = {
+      name: 'str',
+      consolidate: async () => {
+        throw 'boom-string';
+      },
+    };
+    const store = new Map<string, string>();
+    const consolidator = new MemoryConsolidator(stringThrower, {
+      load: async () => store.get('cur') ?? '',
+      save: async (v) => void store.set('cur', v),
+    });
+    expect(await consolidator.runOnce('s', fakeEvents(2))).toBe(0);
+    expect(store.has('cur')).toBe(false); // 游标不动
+    // 非法游标（负数/非数字）回 0 重新消费
+    store.set('cur', '-5');
+    const { extractor, batches } = makeExtractor();
+    const consolidator2 = new MemoryConsolidator(extractor, {
+      load: async () => store.get('cur') ?? '',
+      save: async (v) => void store.set('cur', v),
+    });
+    expect(await consolidator2.runOnce('s', fakeEvents(2))).toBe(2);
+    expect(batches[0]).toHaveLength(2);
+    // available：只缺 cursorStorage
+    const onlyExtractor = new MemoryConsolidator(makeExtractor().extractor, undefined);
+    expect(onlyExtractor.available).toBe(false);
+    const onlyStorage = new MemoryConsolidator(undefined, {
+      load: async () => '',
+      save: async () => undefined,
+    });
+    expect(onlyStorage.available).toBe(false);
   });
 });

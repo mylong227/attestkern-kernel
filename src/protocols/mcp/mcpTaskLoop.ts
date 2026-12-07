@@ -24,7 +24,8 @@ export class McpTaskLoop {
   /** 缺省轮询下限：500ms。 */
   public static readonly DEFAULT_MIN_POLL_MS = 500;
 
-  // 纯静态类：禁止实例化。
+  // 纯静态类：禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
+  /* v8 ignore next */
   private constructor() {}
 
   /**
@@ -48,12 +49,14 @@ export class McpTaskLoop {
     const maxWaitMs = options.maxWaitMs ?? McpTaskLoop.DEFAULT_MAX_WAIT_MS;
     const minPollMs = options.minPollMs ?? McpTaskLoop.DEFAULT_MIN_POLL_MS;
     const deadline = Date.now() + maxWaitMs;
+    // Web 规范：无参 abort() 的 reason 是 AbortError DOMException（恒非 undefined），
+    // `reason ?? 'aborted'` 的右支不可达——直接 String(reason)，文案恒可读。
     const abortedNow = (): string | undefined =>
       options.signal !== undefined && options.signal.aborted
-        ? String(options.signal.reason ?? 'aborted')
+        ? String(options.signal.reason)
         : undefined;
     const cancelled = (where: string): OmniError =>
-      new OmniError(ErrorCode.UNKNOWN, `MCP 任务轮询被取消（${where}）: ${abortedNow() ?? 'aborted'}`);
+      new OmniError(ErrorCode.UNKNOWN, `MCP 任务轮询被取消（${where}）: ${String(abortedNow())}`);
     if (abortedNow() !== undefined) throw cancelled('entry');
     let task = await McpTaskLoop.require(primitives.get, taskId);
     while (!McpTaskLoop.isTerminal(task.status)) {
@@ -64,7 +67,14 @@ export class McpTaskLoop {
       if (task.status === 'input_required' && primitives.update !== undefined && primitives.onInputRequired !== undefined) {
         const responses = await primitives.onInputRequired(task.inputRequests ?? {});
         const updated = await primitives.update(taskId, responses);
-        if (updated !== undefined) task = updated;
+        // update 返回 undefined（快照非法/任务瞬失）时保留上一次快照继续轮询；
+        // get 侧推进由 require() 拉取最新快照承担——这里补一次轮询拉新，防死循环。
+        if (updated !== undefined) {
+          task = updated;
+        } else {
+          await McpTaskLoop.sleep(Math.max(deadline - Date.now(), 1), options.signal);
+          task = await McpTaskLoop.require(primitives.get, taskId);
+        }
       } else {
         const pollMs = Math.max(task.pollIntervalMs ?? minPollMs, minPollMs);
         await McpTaskLoop.sleep(Math.min(pollMs, Math.max(deadline - Date.now(), 1)), options.signal);
@@ -88,7 +98,8 @@ export class McpTaskLoop {
       }, ms);
       const onAbort = (): void => {
         clearTimeout(timer);
-        reject(new OmniError(ErrorCode.UNKNOWN, `MCP 任务轮询被取消: ${String(signal?.reason ?? 'aborted')}`));
+        // reason 恒有值（DOMException 或用户传入）——见 waitForTerminal 注记。
+        reject(new OmniError(ErrorCode.UNKNOWN, `MCP 任务轮询被取消: ${String(signal?.reason)}`));
       };
       signal?.addEventListener('abort', onAbort, { once: true });
     });

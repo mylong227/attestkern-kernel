@@ -59,6 +59,31 @@ export interface EventFactoryPort {
   question(sessionId: string, questions: unknown): SessionEvent;
   /** 回合级变更事件。 */
   turnDiff(sessionId: string, diff: string): SessionEvent;
+  /**
+   * 回合挂起事件（R1 一等 interrupt/resume）：登记全部待裁决项与原因。
+   * pendingRequests 元素形状即 `PendingRequest`（contracts/ports/runtime/agent.ts）；
+   * 端口内联形状以免 contracts 内部互相引用扩散到实现层。
+   */
+  turnInterrupted(
+    sessionId: string,
+    pendingRequests: readonly {
+      requestId: string;
+      kind: string;
+      toolName: string;
+      target: string;
+      payloadDigest: string;
+      createdAtMs: number;
+      resumeToken: string;
+    }[],
+    reason: string,
+  ): SessionEvent;
+  /** 回合恢复事件（R1）：宿主 resume 命令的审计锚。 */
+  turnResumed(
+    sessionId: string,
+    requestId: string,
+    action: string,
+    overrideApplied?: Readonly<Record<string, unknown>> | undefined,
+  ): SessionEvent;
   /** 模型用量事件。 */
   model(
     sessionId: string,

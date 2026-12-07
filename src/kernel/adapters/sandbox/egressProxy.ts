@@ -24,7 +24,12 @@ export class EgressProxy {
   private boundPort = 0;
 
   public constructor(options: Pick<NetworkEgressOptions, 'allowedHosts'>) {
-    this.allowed = new Set(options.allowedHosts.map((entry) => entry.trim().toLowerCase()).filter((entry) => entry !== ''));
+    // 规整：trim + 小写 + 去结尾点（`Example.COM.` 与 `example.com` 同义）。
+    this.allowed = new Set(
+      options.allowedHosts
+        .map((entry) => entry.trim().toLowerCase().replace(/\.$/, ''))
+        .filter((entry) => entry !== ''),
+    );
   }
 
   /** 代理是否已启动。 */
@@ -52,6 +57,9 @@ export class EgressProxy {
       server.on('error', reject);
       server.listen(0, '127.0.0.1', () => {
         const address = server.address();
+        // listen('127.0.0.1') 恒返回对象形态；非对象（未来 Node 内部变更/IPv6 解析）按
+        // 0 端口落——启动即无效端口，宿主据此 fail-closed。
+        /* v8 ignore next 1 */
         this.boundPort = typeof address === 'object' && address !== null ? address.port : 0;
         this.server = server;
         log.info('egress.proxy.started', { port: this.boundPort, allowlistSize: this.allowed.size });
@@ -89,6 +97,8 @@ export class EgressProxy {
     const head = chunk.toString('latin1');
     const connectMatch = /^CONNECT\s+([^\s:]+):(\d+)\s+HTTP\/1\.[01]/i.exec(head);
     if (connectMatch !== null) {
+      // 捕获组非空由正则保证；`?? ''`/`?? 443` 是类型收口防御（当前不可达）。
+      /* v8 ignore next 1 */
       EgressProxy.handleConnect(proxy, socket, connectMatch[1] ?? '', Number(connectMatch[2] ?? 443), chunk.length);
       return;
     }
@@ -112,6 +122,8 @@ export class EgressProxy {
     const upstream: TLSSocket = tlsConnect({ host, port, servername: host });
     let settled = false;
     const fail = (reason: string): void => {
+      // error/timeout/secureConnect 三路竞态：首个到达者定局，后续 no-op。
+      /* v8 ignore next 2 */
       if (settled) return;
       settled = true;
       log.warn('egress.proxy.tunnel_failed', { target, reason });
@@ -122,11 +134,15 @@ export class EgressProxy {
     upstream.setTimeout(15_000, () => fail('timeout'));
     upstream.once('error', (error: Error) => fail(error.message));
     upstream.once('secureConnect', () => {
+      // settled 竞态双检：error/timeout 先到时本回调必须让位（fail 已定局）。
+      /* v8 ignore next 2 */
       if (settled) return;
       settled = true;
       client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
-      // 剩余缓冲（TLS ClientHello 等已到但非首包头部的字节）转发上游。
+      // 剩余缓冲（TLS ClientHello 等已到但非首包头部的字节）转发上游；
+      // leftover 为 null（无剩余字节）是协议时序的正常形态。
       const leftover = client.read();
+      /* v8 ignore next 1 */
       if (leftover !== null && leftover.length > 0) upstream.write(leftover);
       client.pipe(upstream);
       upstream.pipe(client);

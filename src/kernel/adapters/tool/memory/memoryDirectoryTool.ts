@@ -218,6 +218,9 @@ export class MemoryDirectoryTool {
 /** 错误文案（内部小助手；避免 import core 的 ErrorMessage——本工具住 adapters 层）。 */
 const ErrorMessageText = {
   of(error: unknown): string {
+    // 两处调用点的 catch 只接 `resolveWithin` 抛出的 OmniError；String 分支是
+    // 防御性兜底（未来 catch 面扩大时的类型安全出口），当前不可达。
+    /* v8 ignore next 2 */
     if (error instanceof OmniError) return `${error.code}: ${error.message}`;
     return String(error);
   },

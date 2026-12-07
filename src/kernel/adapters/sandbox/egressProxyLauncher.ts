@@ -9,7 +9,8 @@ import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sand
  * 静默降档到 'guard' 会让宿主误以为网络已被隔离。
  */
 export class EgressProxyLauncher {
-  /** 纯静态类：禁止实例化。 */
+  /** 纯静态类：禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。 */
+  /* v8 ignore next */
   private constructor() {}
 
   /**
