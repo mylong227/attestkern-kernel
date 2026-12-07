@@ -32,11 +32,12 @@ const kernel = await OmniKernel.create({
   workspaceRoot: process.cwd(),
   model, // 任意 ModelPort；缺省 MockModel（零凭据）
   receipts: { persist: true }, // 可选：回执链落盘，重启续写
+  // workbench: true, // 可选：工作台 opt-in，缺省不监听端口
 });
 
 const result = await kernel.runTask('把端口改成 8787');
 console.log(result.finalText, kernel.capabilities());
-await kernel.close(); // 幂等：取消在跑回合 → 关 MCP → 落回执 → 关工作台
+await kernel.close(); // 幂等：取消在跑回合 → 有界 drain → 关 MCP/插件/LSP → 落回执 → 关工作台
 ```
 
 使用 Node.js 22.18+ LTS 在仓库里运行示例。
@@ -92,7 +93,7 @@ Agent.runTask
 @omniharness/kernel/tools            内置工具实现
 @omniharness/kernel/receipts         回执链 / JCS / 审计包完整面
 @omniharness/kernel/sandbox          沙箱实现与隔离阶梯
-@omniharness/kernel/governance       晋升台账 / 出处签发
+@omniharness/kernel/governance       出处出证 / 策略快照 / 记忆治理 / 长期运行遥测
 @omniharness/kernel/mcp              MCP 客户端/服务端装配
 @omniharness/kernel/agui             AG-UI HTTP/SSE 适配
 @omniharness/kernel/workbench        工作台 HTTP/SSE 桥
@@ -110,12 +111,13 @@ Agent.runTask
 
 ```bash
 npm ci
-npm run verify          # 一键机检（6 阶段 / 18 项检查）
-npm run drift:check     # 漂移预算：17 项指标只降不升
+npm run verify          # 一键机检（6 阶段 / 19 项检查）
+npm run drift:check     # 漂移预算：18 项指标只降不升
 npm run bench:behavior  # 行为基准：40 个 fixture 摘要 + 参考解自检（CI 跑；不测模型质量）
 npm run boundary:check  # 分层边界（contracts 叶子 / protocols 单一支撑面）
 npm run arch:check      # 依赖图：零运行时环 + 跨层边合法 + 文档快照一致
 npm run wiring:check    # 接线审计：入口完整 / 零入边落账 / 文档路径不悬空
+npm run offpath:check   # 默认路径外文件逐文件登记（未登记即红）
 npm run api:check       # 顶层公开面 60 + golden 快照
 npm test                # 单元 / 契约 / 属性测试
 npm run stress          # 压力套件（独立配置）

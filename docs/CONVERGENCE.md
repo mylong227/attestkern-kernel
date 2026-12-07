@@ -1,38 +1,40 @@
-# 收敛基线（2026-11-22）
+# 收敛基线
 
-> **一句话**：这份文件取代「里程碑账本」，回答一个问题——**系统有没有在变胖，凭什么说没有**。
+> **一句话**：这份文件回答一个问题——**系统有没有在变胖，凭什么说没有**。
 > 机检：`npm run drift:check`；预算：`defaults/convergence-budget.json`（单一来源）。
-> 历史里程碑/调研稿已移入 `history/` 或删除；需要追溯时用 `git log`，不再作为门禁。
+> 历史里程碑/调研稿在 `history/`；需要追溯时用 `git log`，不作为门禁。
 
 ---
 
 ## 1. 五条不可协商的结构规则
 
 1. **一个副作用出口**：shell / fs / git / browser / verify / subprocess 全部经同一 `Executor`，
-   强制携带 `{ signal, auditSink, sandbox, sessionId }`；任何绕过它的 spawn 视为缺陷。
+   强制携带 `{ signal, auditSink, sandbox, sessionId }`；任何绕过它的 spawn 视为缺陷
+   （`boundary:check` 规则 7 的白名单只减不增）。
 2. **一个会话聚合根**：跨回合状态（前缀计量 / 工具稳定集 / 压缩游标 / 校准 / 预算）
    挂在 `Session` 上；禁止模块级 `WeakMap` 或每回合重建关键状态。
 3. **一个回合策略对象**：`TurnPolicy` 收拢步数 / 预算 / 时限 / 完成口径；
    新增能力优先做中间件，不新增 `TurnRunnerOptions` 字段。
-4. **一份配置 schema**：zod 单源生成类型、默认值、校验、文档；env 只作覆盖层。
+4. **一份配置 schema**：zod 单源生成类型、默认值、校验、文档；env 只作覆盖层
+   （唯一 `process.env` 直读点在 `kernelEnv.ts`，分区视图外零裸读）。
 5. **一条行为基准**：真实任务的成功率 / 成本 / 步数 / 时延，是「做完了」的唯一证据。
 
 ---
 
-## 2. 漂移预算（只降不升）
+## 2. 漂移预算（18 项指标，只降不升）
 
-`npm run drift:check` 实测 17 项指标，任何一项超预算即红。完整口径见
+`npm run drift:check` 实测 18 项指标，任何一项超预算即红。完整口径见
 `defaults/convergence-budget.json` 的 `note` 字段；摘要：
 
 | 维度 | 指标 | 为什么测它 |
 | ---- | ---- | ---------- |
 | 体量 | `src.lines` / `src.files` / `src.exportClasses` | 防「拆文件 / 拆类」绕过行数上限 |
 | 公开面 | `pkg.subpaths` | 18 条语义入口（2 根 + 16 curated），不是顶层 60 符号也不是深路径 |
-| 配置 | `config.envNames` / `config.envSites` / `config.fields` | 配置面宽度与直读点 |
-| 回合 | `core.turnWiringFields` | 回合装配字段 |
+| 配置 | `config.envNames` / `config.envSites` / `config.bareReads` / `config.fields` | 配置面宽度、env 单入口与分区视图外的裸读点 |
+| 回合 | `core.turnWiringFields` / `core.turnLedgerWriters` | 回合装配字段宽度；回合账本之外的用量累加语句必须为 0 |
+| 错误 | `errors.bareThrows` / `errors.unknownSites` | 裸抛已锁 0；未分类 UNKNOWN 错误码只降不升（语义分类逐批迁移中） |
 | 测试 | `tests.sourceText` | 用 lint 冒充测试的文件数 |
 | 过程 | `scripts.lines` / `verify.gates` / `verify.checks` | 门禁不得反超产品代码 |
-| 错误 | `errors.bareThrows` | 未带机读码的裸抛；目标 0 |
 | 死代码 | `reach.indexUnreachableLines` | 子路径导出洗白不了的不可达行 |
 | 文档 | `docs.bytes` | 会过期的数字不许写进文档 |
 
@@ -41,19 +43,21 @@
 
 ---
 
-## 3. 迁移顺序（按依赖排序）
+## 3. 迁移台账（全部收口）
 
-| # | 事项 | 状态 | 完成判据 |
-| - | ---- | ---- | -------- |
-| 1 | 删除死代码与未接线栈 | ✅ 第一波 | `src.*` 预算下降；零入边台账不悬空；跨仓消费的子路径保留 |
-| 2 | 修三条副作用旁路 | ✅ | 长时程验证 / workflow 隔离提交 / `plan_present` 全部过门禁且可取消 |
-| 3 | `Session` 聚合根 | ✅ | `SessionSlotRegistry` 已删除；`SessionStateStore` 存 `Session` 聚合（身份 / 回合计数 / close），LRU 驱逐真正关闭 |
-| 4 | `TurnPolicy` + `Executor` | ✅ 双入口 | `TurnRunnerOptions` 6；工具走 `ToolExecutionGate`，非工具走 `EffectExecutor`；`spawn` 白名单规则 7 |
-| 5 | 配置单源 | ✅ 去重 | env 单入口（`process.env` 1 处、`env['OMNI_*']` 字面量 0 处）；125 字段 7 分区视图；`runtime.config` 裸读 **0**（规则 9）；配置文件 50 扁平键 → **19 语义段**（`ConfigFileCodec`，旧扁平兼容）；字段 60 目标已退役（见 §4） |
-| 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0；文案在调用点内联 |
-| 7 | 子路径收敛 | ✅ | 18 条（2 根 + 16 curated 语义入口；深路径 0）；应用 248 条已全部迁到 contracts/adapters/runtime/protocols 四桶，`consumer:check` 基线 9；≤10 目标已退役（见 §4） |
-| 8 | 行为基准 | ✅ | fixture 摘要 + 参考解自检（`bench/behavior-baseline.json`，CI 跑）；真实模型基线 `bench/longtask-model-baseline.json`（deepseek-flash，23 任务）：pass@1 1.000 / 952k tokens / 0 verify fail |
-| 9 | 默认路径外代码 | ✅ | 424 个索引不可达文件全部由 `offpath-policy.json` 分类（可选适配器 / 离线评测 / 协议 / 类型 / 公开入口）；未分类即红 |
+| # | 事项 | 状态 | 落点 |
+| - | ---- | ---- | ---- |
+| 1 | 删除死代码与未接线栈 | ✅ | `src.*` 预算下降；零入边台账见 [WIRING.md](WIRING.md) |
+| 2 | 修三条副作用旁路 | ✅ | 长时程验证 / workflow 隔离提交 / `plan_present` 全过门禁且可取消 |
+| 3 | `Session` 聚合根 | ✅ | `SessionSlotRegistry` 已删除；`SessionStateStore` 存 `Session` 聚合，LRU 驱逐真正关闭 |
+| 4 | `TurnPolicy` + `Executor` | ✅ 双入口 | 工具走 `ToolExecutionGate`，非工具走 `EffectExecutor` |
+| 5 | 配置单源 | ✅ | env 单入口、`runtime.config` 裸读 0；配置文件 19 语义段（`ConfigFileCodec`，旧扁平兼容） |
+| 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0，文案在调用点内联 |
+| 7 | 子路径收敛 | ✅ | 18 条（2 根 + 16 curated；深路径 0）；应用导入基线由 `consumer:check` 钉住 |
+| 8 | 行为基准 | ✅ | 40 fixture 摘要 + 参考解自检（`bench/behavior-baseline.json`，CI 跑）；真实模型基线 `bench/longtask-model-baseline.json` |
+| 9 | 默认路径外代码 | ✅ | 424 个索引不可达文件由 `offpath-policy.json` 逐文件登记；未登记即红 |
+| 10 | 裸 throw 清零 | ✅ | 512 → 0（`OmniError`）；`errors.bareThrows` 棘轮锁 0 |
+| 11 | 语义错误码 | 🔄 进行中 | 五批已迁；`errors.unknownSites` 265 处 UNKNOWN 待分类（棘轮只降不升） |
 
 **残余**：配置删减需产品决定；真实模型跑分需凭据（CI 不复跑以免产生费用）。
 
@@ -61,21 +65,20 @@
 
 ## 4. 收敛边界
 
-90 天体量目标已退役：无零消费字段、无未分类不可达文件；可选栈 41,872 行，全删仍剩
-126,872 行，体量只受 `drift:check` 只降不升预算约束。
+体量目标已退役：无零消费字段、无未分类不可达文件；体量只受 `drift:check`
+只降不升预算约束。
 
-硬约束：`verify.gates` ≤8（已 6）、`core.turnWiringFields` ≤22、`tests.sourceText` = 0、
-`envSites` = 1、`bareReads` = 0、`config.fields` 124（140 去重而来）；其余指标以
-`drift:check` 实测为上限。顶层公开符号 60 不变；18 条子路径保留（应用 9 + 外部 curated）。
-决策见 `history/DECISION-2026-11-24-scope-and-targets.md`。
+硬约束：`verify.gates` ≤8（已 6）、`verify.checks` ≤19、`core.turnWiringFields` ≤22、
+`tests.sourceText` = 0、`envSites` = 1、`bareReads` = 0、`bareThrows` = 0；其余指标以
+`drift:check` 实测为上限。顶层公开符号 60 不变；18 条子路径保留。
 
 ---
 
 ## 5. 验收命令
 
 ```bash
-npm run verify           # 6 段 / 18 项叶子检查（build/coverage/stress 不是门禁）
-npm run drift:check      # 17 项结构预算（只降不升）
+npm run verify           # 6 段 / 19 项叶子检查（build/coverage/stress 不是门禁）
+npm run drift:check      # 18 项结构预算（只降不升）
 npm run bench:behavior   # 40 fixture 摘要 + 参考解自检（CI 跑）
 npm run consumer:check   # 应用深路径导入棘轮（有应用仓时；只降不升）
 (cd ../omniharness-app && npm run verify)  # 应用全量：typecheck / web test / build / smoke / desktop

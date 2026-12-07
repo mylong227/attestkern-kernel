@@ -39,19 +39,18 @@ try {
 }
 ```
 
-`examples/embed.mjs` 与上例同形，另带 `maxSteps: 4`。`create` 还负责工作台 / MCP / 遥测 / 执行证书的装配
-（各自有显式开关，未开启即零开销），并代理 `runTask` / `resume` / `fork` / `cancel`。
+`examples/embed.mjs` 与上例同形，另带 `maxSteps: 4`。`create` 还负责工作台（opt-in）/ MCP / 遥测 /
+执行证书的装配（各自有显式开关，未开启即零开销），并代理 `runTask` / `resume` / `fork` / `cancel`。
 
 ### 1.2 手动接线：`ConfigFactory` + `Runtime` + `Agent`
 
 ```js
-import { mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   Agent, AutoApproval, ConfigFactory, MemoryStorage, MockModel, PassthroughSandbox,
   Runtime, SilentEventPort,
 } from '@omniharness/kernel';
+import { mkdtemp } from 'node:fs/promises';
+import { tmpdir, join } from 'node:os';
 
 const config = ConfigFactory.build({
   workspaceRoot: await mkdtemp(join(tmpdir(), 'omni-kernel-example-')),
@@ -66,54 +65,49 @@ const result = await new Agent(Runtime.createRuntime(config)).runTask('用一句
 console.log(result.finalText);
 ```
 
-与 `create` 的差别：手动接线只有主循环；工作台、MCP、回执、遥测、执行证书需自行装配（§3）。
+与 `create` 的差别：手动接线只有主循环；工作台、MCP、回执、遥测、执行证书需自行装配。
 
 ## 2. 语义子路径与顶层公开面
 
-### 2.1 稳定语义入口
-
 除顶层 60 符号外，应用优先使用 curated 子路径（每个都是纯再导出桶）；完整 16 条清单见 §3。
 
-深路径闭包已移除：`exports` 只剩 18 条（2 根 + 16 curated）；应用 248 条导入已全部迁到
-`contracts` / `adapters` / `runtime` / `protocols` 四个语义桶。`npm run consumer:check` 钉住
-剩余 9 条导入（4 桶 + 5 curated），只降不升。
+深路径闭包已移除：`exports` 只剩 18 条（2 根 + 16 curated）；应用深路径导入已全部迁到
+`contracts` / `adapters` / `runtime` / `protocols` 四个语义桶。`npm run consumer:check`
+把应用侧导入钉成基线，只降不升。
 
 ## 2.2 顶层公开面（60 符号）
 
-清单来自 `node scripts/apiSurface.ts`，按职责分组，每符号一句话。
+清单来自 `node scripts/apiSurface.ts`，按职责分组，每符号一句话（完整签名以 golden 快照与源码为准）。
 
 **组合根（11）**
 - `OmniKernel` — 一次装配全部宿主侧能力的句柄类，`create(input)` 是唯一入口。
 - `Runtime` — `createRuntime(config)` 把已解析配置装配成运行时端口集合。
 - `ConfigFactory` — `build(partial)` 填默认端口 / 预算 / 模型，产出 `ResolvedConfig`（唯一配置解析点）。
-- `ResolvedConfig` — 全部端口已填默认的已解析配置（`extends OmniHarnessConfig`）。
-- `OmniHarnessConfig` — 用户可写配置面，`ConfigFactory.build` 的入参。
+- `ResolvedConfig` — 全部端口已填默认的已解析配置（`extends OmniHarnessConfig`，用户可写配置面）。
 - `OmniHarnessRuntime` — 运行时端口集合（model / tools / storage / events / sandbox / approvals / gate …）。
 - `OmniHome` — 用户级归属根解析：显式值 > `OMNI_HOME` > `~/.omniharness`。
 - `BuiltinDefaults` — `defaults/*.json` 加载器；文件缺失即抛（安全默认档不可静默变空）。
 - `RuntimeLimitsConfig` — `limits` 段：HTTP / 预览 / 工具族 / 维护的超时、并发与体积上限。
-- `API_VERSION` — 当前 API 版本字符串常量。
-- `ApiVersion` — 版本常量的字面量类型。
+- `API_VERSION` / `ApiVersion` — 版本常量及其字面量类型。
 
 **主循环与错误（7）**
 - `Agent` — 事件溯源回合执行器：runTask / resume / fork / eventsOf / cancelCurrentRun。
 - `AgentPort` — 主循环端口契约（adapters 与协议桥只依赖它）。
 - `AgentResult` — 单次结果：sessionId、steps、finalText、truncated / aborted、persisted。
-- `OmniError` — 带稳定 `code` 的基类错误，所有可分类错误都继承它。
-- `ErrorCode` — 稳定错误码目录（`CONFIG_ERROR` / `MODEL_CALL_ERROR` / `BUDGET_EXCEEDED` …）。
+- `OmniError` / `ErrorCode` — 带稳定 `code` 的基类错误与稳定错误码目录（详见 §6）。
 - `ModelCallError` — 模型调用失败（status、retryable、retryAfterMs、responseBody）。
 - `BudgetExceededError` — 成本硬预算耗尽熔断（limitUsd、spentUsd、model）。
 
 **端口（20）**
 - `ModelPort` — 模型插口：`name` + `generate`（可选 `stream`）。
 - `ModelRequest` — 一次模型请求（messages、tools、responseFormat、signal …）。
-- `ModelMessage` — 对话消息（role + content + images / files / toolCalls / reasoning）。
-- `ModelOutput` — 模型产出（reasoning、text、toolCalls、usage、finishReason）。
-- `ModelUsage` — token 用量（prompt / completion / total，含缓存命中与写入字段）。
+- `ModelMessage` — 对话消息（role + content + images / files / toolCalls / thinking）。
+- `ModelOutput` — 模型产出（thinking、text、toolCalls、usage、finishReason）。
+- `ModelUsage` — token 用量（prompt / completion / total，含缓存读 `cachedPromptTokens` 与写 `cacheWritePromptTokens`）。
 - `ToolPort` — 工具插口：list / execute（可选 unregister / listDirect / lastFailure）。
 - `ToolDefinition` — 工具定义（name、description、parameters、deferred）。
 - `ToolCall` — 模型发起的调用（id、name、arguments、parseError）。
-- `ToolContext` — 执行上下文（sessionId、workspaceRoot、signal、delegation、ctxIsolation）。
+- `ToolContext` — 执行上下文（sessionId、workspaceRoot、signal、environment、delegation、ctxIsolation）。
 - `ToolResult` — 执行结果（callId、ok、output / error、files、exitCode、errorCode）。
 - `ToolInputSink` — 工具参数流式观察端口（UI 实时渲染，不进事实日志）。
 - `StoragePort` — 会话事件持久化插口（save / load + 可选 append / listSessions / withSessionLock）。
@@ -128,20 +122,15 @@ console.log(result.finalText);
 
 **默认适配器（15）**
 - `MockModel` — 演示模型：首步返回 shell 工具调用，之后返回固定文本（零 API Key）。
-- `OpenAiCompatibleModel` — OpenAI 兼容 chat/completions 客户端（DeepSeek / OpenAI / 自建网关）。
-- `OpenAiCompatibleConfig` — 其配置（baseUrl、apiKey、model、requestTimeoutMs）。
-- `AnthropicModel` — Anthropic Messages API 客户端（缓存断点 + thinking 块）。
-- `AnthropicModelConfig` — 其配置（baseUrl、apiKey、model、maxTokens …）。
+- `OpenAiCompatibleModel` / `OpenAiCompatibleConfig` — OpenAI 兼容 chat/completions 客户端（DeepSeek / OpenAI / 自建网关）及其配置（baseUrl、apiKey、model、requestTimeoutMs）。
+- `AnthropicModel` / `AnthropicModelConfig` — Anthropic Messages API 客户端（缓存断点 + thinking 块）及其配置（baseUrl、apiKey、model、maxTokens …）。
 - `MemoryStorage` — 进程内会话存储（name `memory`，不落盘）。
 - `JsonlStorage` — 每会话一个 `.jsonl` 文件的存储（name `jsonl`，可观测可回放）。
 - `SilentEventPort` — 丢弃全部事件的出口（name `silent`）。
-- `AutoApproval` — 全放行（name `auto`，仅演示 / 测试）。
-- `DenyApproval` — 全拒绝（name `deny`，库级缺省）。
-- `RuleApproval` — 规则集审批：deny 优先 → ask → allow → 默认决策（缺省 deny）。
-- `RuleApprovalOptions` — 其选项（rules、defaultDecision、askHandler、glob）。
-- `PassthroughSandbox` — 零隔离（name `passthrough`，仅演示）。
-- `PolicySandbox` — 危险命令黑名单 + 工作区白名单（name `policy`；策略层，不是隔离）。
-- `PolicySandboxOptions` — 其选项（workspaceRoot、extraPatterns）。
+- `AutoApproval` / `DenyApproval` — 全放行（仅演示）/ 全拒绝（库级缺省）。
+- `RuleApproval` / `RuleApprovalOptions` — 规则集审批（deny 优先 → ask → allow → 缺省 deny）及其选项（rules、defaultDecision、askHandler、glob）。
+- `PassthroughSandbox` — 零隔离（仅演示）。
+- `PolicySandbox` / `PolicySandboxOptions` — 危险命令黑名单 + 工作区白名单（策略层，不是隔离）及其选项（workspaceRoot、extraPatterns）。
 
 **回执与审计（7）**
 - `ReceiptChain` — 单 issuer 线性回执链：append / length / export / tailHash / summary / signSummary。
@@ -179,16 +168,13 @@ console.log(result.finalText);
 `OmniHarnessConfig` 是唯一用户可写配置面，且**只在组合根解析一次**：`ConfigFactory.build(partial)` →
 `ResolvedConfig`（端口与默认值全部就位），此后各层只读已解析结果；`OmniKernel.create(input)` 先把顶层
 旋钮（workspaceRoot / model / storage / approvals / sandbox / maxSteps）取走，再把 `input.config` 透传进同一解析器。
+默认会话与未指定路径的长期记忆只保存在内存；需要重启恢复时显式注入持久存储和记忆路径。
+`/adapters` 导出 `EncryptedStorage`，加密 payload 并保持后端追加锁语义；解密迁移需显式允许旧明文。
 
-`OmniKernel.create()` 默认会话与未指定路径的长期记忆只保存在内存；需要重启恢复时
-显式注入持久存储和记忆路径。`/adapters` 导出 `EncryptedStorage`，加密 payload 并保持
-后端追加锁语义；解密迁移需显式允许旧明文。
-
-**默认 fail-closed**（不配置也不放开）：
-- 审批缺省 `DenyApproval`；提权缺省 `DenyEscalation`（不提权）。
-- 沙箱缺省**探测** OS 级隔离；探测不到落 `PolicySandbox` 并 warn「策略层不是隔离」，不静默当成已隔离。
-- 未知键 / 类型越界 → `CONFIG_ERROR` 启动即失败，不静默忽略。
-- 一次接入另开三档审计默认：`auditRecords: true`、`effectJournal: true`、`ctaMode: 'shadow'`（可显式关）。
+**默认 fail-closed**（不配置也不放开）：审批缺省 `DenyApproval`；提权缺省 `DenyEscalation`；
+沙箱缺省**探测** OS 级隔离，探测不到落 `PolicySandbox` 并 warn，不静默当成已隔离；
+未知键 / 类型越界 → `CONFIG_ERROR` 启动即失败；一次接入另开三档审计默认
+`auditRecords: true`、`effectJournal: true`、`ctaMode: 'shadow'`（可显式关）。
 
 常用字段（35 个键；全量见 `src/contracts/ports/config/omniHarnessConfig.ts`）：
 
@@ -257,16 +243,22 @@ interface RetrievalPort { // @beta
 ```ts
 class OmniError extends Error { readonly code: ErrorCodeValue; }        // 基类：稳定码 + 消息
 const ErrorCode = { CONFIG_ERROR, MODEL_CALL_ERROR, BUDGET_EXCEEDED, CIRCUIT_OPEN, PERMISSION_DENIED,
-  WORKFLOW_CYCLE, WORKFLOW_SPEC, NATIVE_KERNEL_UNAVAILABLE, EGRESS_BLOCKED, MEDIA_FORMAT_ERROR, UNKNOWN } as const;
+  WORKFLOW_CYCLE, WORKFLOW_SPEC, NATIVE_KERNEL_UNAVAILABLE, EGRESS_BLOCKED, MEDIA_FORMAT_ERROR,
+  ALREADY_EXISTS, CONFLICT, NOT_CONFIGURED, INTERNAL_ERROR, NOT_SUPPORTED, VERIFICATION_FAILED,
+  NETWORK_ERROR, NOT_FOUND, NOT_READY, LIMIT_EXCEEDED, INVALID_ARGUMENT, PATH_OUTSIDE_WORKSPACE,
+  SESSION_BUSY, STORAGE_CORRUPT, TIMEOUT, UNKNOWN } as const;
 class ModelCallError extends OmniError { status?; retryable; retryAfterMs?; responseBody? }
 class BudgetExceededError extends OmniError { limitUsd; spentUsd; model }
 ```
 
+错误码语义以 `src/contracts/errors/omniError.ts` 注释为准；`UNKNOWN` 是**最后手段**——
+新代码必须优先选用语义码，未分类点数受 `errors.unknownSites` 棘轮约束只降不升。
+
 - `OmniError` / `ErrorCode` / 两个子类都在顶层，可 `instanceof` 与按 `code` 分支；新增错误码只追加不改值。
 - `CancelledError`（`reason` = `'user' | 'timeout' | 'loop-guard' | 'shutdown' | 'parent' | { custom }`）由主循环
   在步边界与在飞请求中断时抛出；它**不在公开面**，catch 侧按形状识别（`instanceof` 或
-  `error.name === 'CancelledError'`，跨包 / 跨 realm 后者才可靠；`AgentResult.aborted` 是同一事实的机读出口）。
-- 取消语义：`kernel.cancel(reason = 'user', sessionId?)` 代理 `agent.cancelCurrentRun(reason, sessionId?)`；不传
+  `error.name === 'CancelledError'`；`AgentResult.aborted` 是同一事实的机读出口）。
+- 取消语义：`kernel.cancel(reason = 'user', sessionId?)`；不传
   `sessionId` 即**取消全部在跑会话**（服务端 / 协议桥必须显式传，否则并发回合误伤）。已产生事件仍会落盘，
   回合以 `aborted: true` 收尾而非抛给宿主。
 - `BudgetExceededError` 之后同一预算下的模型调用继续 fail-closed 阻断，直到预算口径改变；`close()` 先
@@ -335,7 +327,8 @@ exportDisclosurePack(selections: readonly { sessionId: string; indices: readonly
   CHANGELOG；`npm run api:check` 比对 golden 快照，超限或漂移即红。
 - **子路径**：根入口是唯一兼容承诺面；16 条 curated 子路径是公开语义入口（不承诺内部实现兼容），
   深路径闭包为 0。应用只能经 `src/host/kernel/` 对接面导入，`cross:check` 核对钉定形态、安装一致与导入闭包。
-- `exports` 子路径条数被 `npm run drift:check` 的 `pkg.subpaths` 指标计量，预算只降不升；端口只增可选方法（`?`）以保持既有实现可用，新增**必选**方法属于破坏性变更。
+- `exports` 子路径条数被 `drift:check` 的 `pkg.subpaths` 计量，只降不升；端口只增可选方法（`?`），
+  新增**必选**方法属于破坏性变更。
 
 ### HTTP 操作授权与硬预算
 

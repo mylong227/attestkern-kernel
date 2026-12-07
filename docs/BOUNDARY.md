@@ -6,9 +6,11 @@
 
 ## 1. 九条边界规则
 
+与 `scripts/boundaryCheck.ts` 头注同源；规则文本以该脚本为准（机检是事实源，文档是解释）。
+
 | # | 规则 | 判据 |
 | - | ---- | ---- |
-| 1 | **contracts 是叶子且零 `node:`**：只能依赖 `contracts`，不得回指 `kernel` / `protocols`；不得出现任何 `node:` 内建引用 | `scripts/boundaryCheck.ts` 规则 1/6；`scripts/archCheck.ts` 拒绝 `contracts` 的任何跨层边 |
+| 1 | **contracts 是叶子且零 `node:`**：只能依赖 `contracts`，不得回指 `kernel` / `protocols`；不得出现任何 `node:` 内建引用（含动态 import，单双引号都算） | `scripts/boundaryCheck.ts` 规则 1/6；`scripts/archCheck.ts` 拒绝 `contracts` 的任何跨层边 |
 | 2 | **protocols 只经单一支撑面**：取用内核能力只能 import `src/kernel/protocolsSupport.ts`（纯 re-export、零逻辑） | `boundaryCheck` 规则 2：目标路径必须**精确**以 `/kernel/protocolsSupport.ts` 结尾，同名变体不算放行 |
 | 3 | **kernel 不依赖 protocols**：例外仅两处——组合根 `src/kernel/composition/`（装配层天然要构造协议实现）与 `src/kernel/adapters/mcp/` → `protocols/mcp/`（MCP 桥） | `boundaryCheck` 规则 3；`archCheck` 同口径检查图上的跨层边 |
 | 4 | **src 零 apps 引用**：应用层不在本仓，任何 `apps/` 路径引用都是回指 | `boundaryCheck` 规则 4 |
@@ -36,10 +38,10 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 | 运行时依赖环：0；跨层违规：0 | `npm run arch:check` |
 | 顶层公开符号：60 / 60，且与 golden 快照逐字一致 | `npm run api:check` |
 | `exports` 子路径：18 条（只降不升） | `npm run drift:check`（`pkg.subpaths`） |
-| 默认路径外文件：424 个索引不可达文件全部有显式分类 | `npm run offpath:check` |\n| 测试套件：全绿；**规模以 `npm test` 尾部输出为准**（文档不写死用例数） | `npm test` |
+| 默认路径外文件：424 个索引不可达文件全部有显式分类 | `npm run offpath:check` |
+| 测试套件：全绿；**规模以 `npm test` 尾部输出为准**（文档不写死用例数） | `npm test` |
 | 打包后独立可用：见 §4 冒烟步骤 | 手工 / 发布前 |
-| 全量门禁：6 阶段 / 17 项检查，任一红即整体红 | `npm run verify` |
-
+| 全量门禁：6 阶段 / 19 项检查，任一红即整体红 | `npm run verify` |
 ## 3. 公开面契约
 
 **顶层 60 符号 = 唯一稳定承诺面。** `src/index.ts` 只做再导出：`contracts` 与 `kernel` 两个桶，
@@ -57,18 +59,16 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 | curated 能力子路径 | 16 | `embed` / `tools` / `receipts` / `sandbox` / `governance` / `mcp` / `agui` / `workbench` / `workbench-view` / `maintenance` / `eval` / `omniError` / `contracts` / `adapters` / `runtime` / `protocols`——稳定入口（再导出桶，桶内承诺的符号同属交付面） |
 | 深路径闭包 | 0 | `contracts/*` / `kernel/*` / `protocols/*` 下的实现文件，逐条显式列出（无通配） |
 
-事实必须说清：**深路径闭包已清零。** 2026-11-22 应用 248 条深路径导入全部迁到
+事实必须说清：**深路径闭包已清零。** 应用 248 条深路径导入全部迁到
 `contracts` / `adapters` / `runtime` / `protocols` 四个语义桶后，`exports` 只剩 2 根 +
 16 curated；`scripts/exportsClosure.ts` 仍校验每条导出指向存在的 dist 产物，但不再生成深路径。
-纪律：新代码不得新增深路径依赖；`pkg.subpaths` 预算只降不升；应用侧 9 条导入
-（4 桶 + 5 curated）由 `npm run consumer:check` 钉成基线（只降不升，新增即红）。
+纪律：新代码不得新增深路径依赖；`pkg.subpaths` 预算只降不升；应用侧导入
+由 `npm run consumer:check` 钉成基线（只降不升，新增即红）。
 
 ## 4. 发布边界
 
 - **`files` 白名单**：`dist` / `native` / `defaults` / `examples` / `CHANGELOG.md` / `LICENSE` / `NOTICE` /
-  `README.md` / `docs/ARCHITECTURE.md` / `docs/API.md` / `docs/SECURITY.md` / `docs/OPERATIONS.md` /
-  `docs/BOUNDARY.md` / `docs/CONVERGENCE.md` / `docs/WIRING.md` / `docs/RELEASE.md`。
-  白名单之外的一切（含 `src/`、`tests/`、`scripts/` 与 `history/`）都不随包发布。
+  `README.md` / `docs/` 下八份文档。白名单之外的一切（含 `src/`、`tests/`、`scripts/` 与 `history/`）都不随包发布。
 - **`prepack`**：先 `npm run build`，再跑 `scripts/exportsClosure.ts`——发布包不可能出现「导出指向不存在的文件」。
 - **`npm pack` 冒烟**：`npm pack --pack-destination .tmp` → 在**空目录** `npm install <tgz>` →
   `node examples/headless.mjs`（examples 只 import 公开入口，跑通即证明包自洽）。仓库内的

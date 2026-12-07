@@ -36,7 +36,7 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
 
 | 入口 | 类 / 位置 | 纪律 |
 | ---- | --------- | ---- |
-| 配置 | `KernelEnv` + `ENV`（`src/kernel/config/kernelEnv.ts`）；`ConfigSections`（`configSections.ts`） | 全仓唯一可读 `process.env` 的类；变量名经 `ENV` 登记表类型检查；125 字段配置按 7 个语义分区提供冻结只读视图；裸 `runtime.config.*` 读取为 0（boundary 规则 9；`config.bareReads` 预算 0） |
+| 配置 | `KernelEnv` + `ENV`（`src/kernel/config/kernelEnv.ts`）；`ConfigSections`（`configSections.ts`） | 全仓唯一可读 `process.env` 的类；变量名经 `ENV` 登记表类型检查；125 字段配置按 7 个语义分区提供冻结只读视图（口径以 `drift:check` 的 `config.fields` 为准）；裸 `runtime.config.*` 读取为 0（boundary 规则 9；`config.bareReads` 预算 0） |
 | 工具副作用 | `ToolExecutionGate`（`src/kernel/core/stepToolExecutor.ts`） | 审批 → 沙箱 → 授权 → CTA 一条链；`ShellTool` 不重复裁决 |
 | 非工具副作用 | `EffectExecutor`（`src/kernel/core/effects/effectExecutor.ts`） | 长时程验证 / workflow 隔离提交统一走“裁决 → 审计 → 执行”；拒绝抛 `EffectDeniedError` |
 | 会话 | `Session` + `SessionStateStore`（`src/kernel/core/session/`） | 身份 / 跨回合状态 / 回合计数 / close 生命周期 / 当前回合租约由 Agent 持有，无静态可变状态 |
@@ -85,9 +85,8 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 ```
 
 - **回合策略（`TurnPolicy`）**：步数上限、token 预算（软/硬）、成本信封、失控护栏统一在
-  `src/kernel/core/turn/turnPolicy.ts` 的 `TurnPolicy` 值对象（R16，2026-11-28 类型化）；
-  装配项按「策略 / 服务 / 完成判定」三组收敛进 `TurnRunnerOptions`（6 项），完成口径由
-  `TurnCompletionJudge` 裁决。
+  `src/kernel/core/turn/turnPolicy.ts` 的 `TurnPolicy` 值对象；装配项按「策略 / 服务 / 完成判定」
+  三组收敛进 `TurnRunnerOptions`（6 项），完成口径由 `TurnCompletionJudge` 裁决。
 - **`StepToolExecutor`** 是工具调用的唯一落地链：`ToolGate`（审批 / 沙箱 / 计划态 / 监督否决 / 角色）
   → 资源域闸与并行调度 → 执行（语义等价时 native FFI 接管，否则 JS 实现；任何环节抛错都不回退重跑）
   → 结果管线 → 事件落流。门禁拒绝、解析失败、链路异常都要补录一条失败 `tool_result`。

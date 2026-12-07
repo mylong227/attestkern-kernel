@@ -5,16 +5,16 @@
 ## 1 运行要求
 
 - Node ≥ 22.14。选用 SQLite 时加载 `node:sqlite`，缺模块会报错。可选件缺失时，`capabilities()` 报告降级状态。
-- 平台：沙箱按 Linux Landlock → Windows 原生（`omni-cli`/`OMNI_CLI_BIN`）→ macOS seatbelt 探测，都无则非 strict 落 `PolicySandbox`+warn（非隔离）、`OMNI_SANDBOX_STRICT=1` 启动失败；原子写唯一临时文件+rename（Windows EPERM 重试）；Windows 上 serve 持有的会话文件删除 EBUSY/EPERM，GC 记 `skipped`；0600 仅 POSIX 可靠；归属判定用 realpath。
+- 平台：沙箱按 Linux Landlock → Windows 原生（`omni-cli`/`OMNI_CLI_BIN`）→ macOS seatbelt 探测，都无则非 strict 落 `PolicySandbox`+warn（非隔离）、`OMNI_SANDBOX_STRICT=1` 启动失败；原子写唯一临时文件+rename（Windows EPERM 重试）；0600 仅 POSIX 可靠；归属判定用 realpath。
 
 ## 2 配置体系
 
 落点：`configFieldSpecs.ts`（字段规格）｜`configError.ts`（键白名单/别名/域校验/合并/env 层）｜`defaults/*.json`（缺或坏即启动失败）｜`OMNI_*`（运维旋钮，不进 schema）。
 
-- 配置文件 schema（2026-11-22 合并）：`omniharness.json` 使用 **19 个语义段**——`model` / `storage` / `workspace` / `profile` / `approval` / `sandbox` / `tools` / `context` / `memory` / `cost` / `mcp` / `plugins` / `skills` / `media` / `evolution` / `decision` / `capflow` / `ui` / `agent`。`ConfigFile.load` 展平为内部 `FileConfig`，`save` 一律写嵌套；旧扁平键仍可读（迁移兼容），`npm run config:migrate` 会把用户级文件备份后转成嵌套。
+- 配置文件 schema：`omniharness.json` 使用 **19 个语义段**——`model` / `storage` / `workspace` / `profile` / `approval` / `sandbox` / `tools` / `context` / `memory` / `cost` / `mcp` / `plugins` / `skills` / `media` / `evolution` / `decision` / `capflow` / `ui` / `agent`。`ConfigFile.load` 展平为内部 `FileConfig`，`save` 一律写嵌套；旧扁平键仍可读（迁移兼容），`npm run config:migrate` 会把用户级文件备份后转成嵌套。
 - 未知键/类型/枚举/env 非十进制/跨字段矛盾一律 `ConfigError`，带合法键提示与 did-you-mean（`ConfigError.knownConfigKeys()`）；合并对普通对象递归、数组/标量替换并复验。
 - 优先级：嵌入方 显式注入 > 宿主加载的配置文件 > env 兜底 > `defaults/*.json`；`loadLayered` 内部 用户级 → 项目级 → profile → `bundle-patches` → `OMNIHARNESS_*` env（层内最高）。
-- 信任：项目配置、工作区内 profile、bundle 补丁是工作区输入；未信任只应用 `SAFE_KEYS`，权威键（`mcpServers`/`approval`/`sandbox`/`escalation`/`baseUrl`/`providerKeys`/`plugin`/`calibratedAutonomy`）记入 `ignored`；`auto`/`passthrough` 这类降权值只能命令行给；信任存 `~/.omniharness/trust.json`（realpath + 指纹，改动需重授）。
+- 信任：项目配置、工作区内 profile、bundle 补丁是工作区输入；未信任只应用 `SAFE_KEYS`，权威键记入 `ignored`；`auto`/`passthrough` 这类降权值只能命令行给；信任存 `~/.omniharness/trust.json`（realpath + 指纹，改动需重授）。
 - 凭据：显式配置（`apiKey`/`providerKeys`，Windows 可 DPAPI）> env（`OMNIHARNESS_API_KEY`、厂商 `<ID>_API_KEY`）> vault（`CryptoVault` AES-256-GCM / `EnvVault`）；`hydrateEnv` 只补未设置项，vault 读不动即抛。
 
 | 域 | 入口 | 默认 |
@@ -28,24 +28,24 @@
 | 检索 | repo-map/暴露/历史 | repo-map 开、暴露 `plan`、`retrievalContext`/`semanticRecall` 关（BM25-only） |
 | 记忆 | 长期记忆 | 显式存取使用 `.omniharness/longterm/memory.jsonl`；自动蒸馏用 `memoryConsolidate: true` 开启 |
 | 回执 | `receipts` | 开、Ed25519、`toolCalls` 开；`persist`/`certificates` 关 |
-| 工作台 | `workbench` | 默认监听 `127.0.0.1:0`。非回环须配置令牌和 `authorizeSession`，使用请求头或 Cookie 鉴权 |
+| 工作台 | `workbench` | **缺省不启动（opt-in）**：`OmniKernel.create()` 只有传 `workbench: true` 或选项对象才回环监听；`capabilities().workbench` 缺省为 `undefined`。开启后默认 `127.0.0.1:0`，非回环须配置令牌和 `authorizeSession`，使用请求头或 Cookie 鉴权 |
 | telemetry | `telemetry` | 关；开则 `.omniharness/telemetry/runtime-telemetry.log` |
 | MCP | `mcpServers`/`mcpServe` | 客户端零连接；服务端关（`/mcp`、1 MiB、读 10s） |
 
 ## 3 会话与存储布局
 
-默认会话和未指定路径的长期记忆只保存在内存。下列路径用于显式启用的持久化功能。
-会话加密可从 `/adapters` 注入 `new EncryptedStorage(new JsonlStorage(dir), codec)`，
-`codec` 可用 `AesGcmTextCodec`。备份数据与密钥、先试解密再迁移；旧明文读取需显式授权。
-`SessionGc` 管理会话/附件保留；长期记忆 `maxFacts` 控容量、`expiresAt` 控召回，
-`delete(id)` 墓碑不会擦除审计正文。物理删除、快照、spill、回执及备份保留期由宿主统一执行。
+默认会话和未指定路径的长期记忆只保存在内存。会话加密可从 `/adapters` 注入
+`new EncryptedStorage(new JsonlStorage(dir), codec)`，`codec` 可用 `AesGcmTextCodec`。
+备份数据与密钥、先试解密再迁移；旧明文读取需显式授权。`SessionGc` 管理会话/附件保留；
+长期记忆 `maxFacts` 控容量、`expiresAt` 控召回，`delete(id)` 墓碑不会擦除审计正文。
+物理删除、快照、spill、回执及备份保留期由宿主统一执行。
 
 `<ws>/.omniharness/`：`sessions/`（`<encoded id>.jsonl`、`.jsonl.summary.json`、`attachments/<sha256>.<ext>`、`archive/`）、`tasks/<slug>/`、`graph-runs/`（`.jsonl`+`.lock`）、`spill/`、`longterm/`、`receipts/`、`telemetry/`、`audit-bundles/`；文件快照 `<ws>/.omni-checkpoints/`。归属根 `~/.omniharness/`（`OMNI_HOME` 搬盘）：`sessions/`（`OMNI_SESSIONS_DIR` 覆盖）、`tmp/`（`OMNI_TMP_DIR`）、`trust.json`、`vault.key`、`mcp-tokens.json`、`serve-*.pid`。嵌入落工作区、CLI/serve 落用户级，统一走 `SessionStorageLocation`。
 
 - 回合：同步预留 → 加载历史 → 增量落盘（200ms）→ 反登记 → flush。JSONL/SQLite 前缀冲突保留原历史，结果报告持久化失败。
 - 检查点每 20 步自动（纯事件）；显式 `checkpoint` 另抓文件快照（≤20 份、≤256 MiB、≤50 label）；回滚 文件→事件→内存回卷，条数不符即拒；rewind 须同步内存日志、检索索引、压缩游标、persister。
 - `resume` 同 id（空 prompt = 崩溃恢复）；`fork` 复制历史到新 id。
-- `close()` 幂等：cancel('shutdown') → drain（10s，`drainTimeoutMs`）→ MCP → MCP 服务端 → 插件 worker → `runtime.dispose`(LSP) → 回执/事件 flush → 工作台；超时只 warn；closed 后 `runTask` 抛错。
+- `close()` 幂等：cancel('shutdown') → drain（10s，`drainTimeoutMs`）→ MCP 两侧 → 插件 worker → LSP → 回执/事件 flush → 工作台；超时只 warn；closed 后 `runTask` 抛错。
 
 ## 4 可观测性
 
@@ -82,11 +82,11 @@ curl -sN "http://127.0.0.1:<port>/api/sessions/<id>/events?token=<t>&from=0"
 
 - `@omniharness/kernel/maintenance` 导出 `SessionStorageLocation`/`SessionGc`/`TmpSweep`/`ServeInstance`/`MaintenanceRunner`；`run()` 一次做四件：扫 `tmp/` 与 OS Temp（本仓前缀且超龄）、清陈旧 serve pid、会话保留、清半截临时文件；全 best-effort。
 - 会话保留：`keepNewest` 保护的最近 50 组不删，其余按 90 天与 4 GiB 淘汰（归档优先），孤儿附件按引用集 + 年龄删；层级 显式选项 > `limits.maintenance` > `OMNI_GC_*` > `defaults`；`OMNI_MAINTENANCE=off` 全关、`dryRun` 只报、周期 6h。
-- 回收：`close()` 覆盖 MCP 两侧、插件 worker、LSP、回执/事件 flush、工作台；浏览器工具自带 `close()` 与空闲自动关闭（`idleCloseMs` 180s），内核不代调；`kernel/worker` 归宿主。
+- 回收：`close()` 覆盖 MCP 两侧、插件 worker、LSP、回执/事件 flush、工作台；浏览器工具自带 `close()` 与空闲自动关闭（`idleCloseMs` 180s），内核不代调。
 
 ## 7 嵌入方检查清单
 
-- [ ] fail-closed 默认：不注入审批 ⇒ 全拒；不注入沙箱 ⇒ 探测，探测不到是黑名单而非隔离（strict 让缺失即失败）；不注入模型 ⇒ `MockModel`+warn。
+- [ ] fail-closed 默认：不注入审批 ⇒ 全拒；不注入沙箱 ⇒ 探测，探测不到是黑名单而非隔离（strict 让缺失即失败）；不注入模型 ⇒ `MockModel`+warn；工作台缺省不启动（opt-in）。
 - [ ] 显式注入真实模型、审批、沙箱，用 `capabilities().securityPosture` 核对**生效值**而非配置。
 - [ ] `receipts: { persist: true }`（收证再加 `certificates`）：私钥 0600、与 `trust.json` 一起备份、导出前 `flush()`。
 - [ ] 工作台非回环绑定必须给 token、SSE 用 `?token=`、`corsOrigin` 别写 `*`。

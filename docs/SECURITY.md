@@ -17,10 +17,8 @@
 **非目标**（内核明确不承诺的部分）：
 
 - 不承诺模型生成的代码、命令、计划或结论**正确**；只承诺它们可被拦截、记录、离线复核。
-- 不承诺提示注入检测“全覆盖”：它是基于规则的启发式，存在漏报与误报；
-  `enforce` 只代表“命中即隔离”，不代表“未命中即可信”。
-- 不承诺策略档（`policy` / `restricted`）提供 OS 级隔离，也不承诺审计包“法律合规”；
-  合规判断、保留期与披露义务由使用方承担。
+- 不承诺提示注入检测“全覆盖”：规则启发式有漏报与误报；`enforce` 只代表“命中即隔离”。
+- 不承诺策略档（`policy` / `restricted`）提供 OS 级隔离，也不承诺审计包“法律合规”。
 - 不承诺防住拥有签发私钥、宿主 root 权限或可整体重写存储的攻击者；没有外部 witness
   时，单签发方可以重写一份自洽的新历史。
 - 不承诺外部系统“恰好一次”执行；效果日志只做保守对账。
@@ -35,13 +33,13 @@
 
 | # | 门禁 | 拒绝条件 | 缺省与配置开关 | 实现 |
 | --- | --- | --- | --- | --- |
-| 1 | 监督否决 | `supervisor.intercept(name)` 返回理由 | 组合根缺省构造 `SupervisorKernel({ hazardousTools: MUTATING_TOOLS })`；`nominal` / `degraded` 不拦，`safe` 拦危险工具，`locked` 全拦。可用 `supervisor` 端口替换；手工构造且不注入则跳过 | `src/kernel/core/toolGate.ts`、`src/kernel/supervisor/supervisorKernel.ts` |
-| 2 | 意图策略 | `intent.allow === false` | 缺省 `shadow`：只记录高风险，不改变行为；`OMNI_INTENT_POLICY=enforce` 才拒绝高风险意图；未知取值回落 `shadow`，不回落 `enforce` | `src/kernel/security/toolIntentPolicy.ts` |
-| 3 | 角色 | 未知角色、未登记工具、显式 deny、写类被禁、不在 allowlist | 缺省不启用（`rolePolicy` 与 `role` 任一缺失即跳过）；`rbac.enabled` 时注入 `RbacPolicy`。角色门禁在审批之前，拒绝时审批端口零调用 | `src/kernel/security/rbacPolicy.ts` |
-| 4 | 计划 | `planMode && MUTATING_TOOLS.has(name)` 且计划端口缺失、无计划、状态非 `approved` | 缺省 `planMode=false`；配置 `planMode` / `plan`。**计划模式但未接计划端口时写类工具一律拒绝** | `src/kernel/core/toolGate.ts` |
-| 5 | 审批 | 审批端口返回 `deny` | 缺省 `DenyApproval`（全拒），必须在组合根显式注入其他端口；策略拒绝**不升级** | `src/kernel/config/configBuilder.ts`、`src/kernel/adapters/approval/*` |
-| 6 | 沙箱 | 任一目标动作的 `sandbox.check()` 返回不允许 | 缺省由 `probeDefaultSandbox()` 探测，显式档用 `--sandbox <profile>`；探测失败回落 `PolicySandbox` 并告警，`OMNI_SANDBOX_STRICT=1` 时改为启动失败 | `src/kernel/config/corePortsAssembler.ts`、`src/kernel/adapters/sandbox/*` |
-| 7 | 提权复核 | 升级裁决不为 `escalate`，或提权沙箱仍拒绝 | 缺省 `DenyEscalation` + `FAIL_CLOSED_ELEVATED_SANDBOX`（恒拒）；只在**沙箱拒绝**后咨询，审批拒绝不进入本步；提权沙箱必须显式注入 | `src/kernel/adapters/escalation/denyEscalation.ts`、`src/kernel/core/toolGate.ts` |
+| 1 | 监督否决 | `supervisor.intercept(name)` 返回理由 | 组合根缺省构造 `SupervisorKernel({ hazardousTools: MUTATING_TOOLS })`；`nominal` / `degraded` 不拦，`safe` 拦危险工具，`locked` 全拦；可用 `supervisor` 端口替换 | `src/kernel/core/toolGate.ts`、`src/kernel/supervisor/supervisorKernel.ts` |
+| 2 | 意图策略 | `intent.allow === false` | 缺省 `shadow`：只记录高风险，不改变行为；`OMNI_INTENT_POLICY=enforce` 才拒绝；未知取值回落 `shadow`，不回落 `enforce` | `src/kernel/security/toolIntentPolicy.ts` |
+| 3 | 角色 | 未知角色、未登记工具、显式 deny、写类被禁、不在 allowlist | 缺省不启用（`rolePolicy` 与 `role` 任一缺失即跳过）；`rbac.enabled` 时注入 `RbacPolicy`；拒绝时审批端口零调用 | `src/kernel/security/rbacPolicy.ts` |
+| 4 | 计划 | `planMode && MUTATING_TOOLS.has(name)` 且计划端口缺失、无计划、状态非 `approved` | 缺省 `planMode=false`；**计划模式但未接计划端口时写类工具一律拒绝** | `src/kernel/core/toolGate.ts` |
+| 5 | 审批 | 审批端口返回 `deny` | 缺省 `DenyApproval`（全拒）；策略拒绝**不升级** | `src/kernel/config/configBuilder.ts`、`src/kernel/adapters/approval/*` |
+| 6 | 沙箱 | 任一目标动作的 `sandbox.check()` 返回不允许 | 缺省由 `probeDefaultSandbox()` 探测；探测失败回落 `PolicySandbox` 并告警，`OMNI_SANDBOX_STRICT=1` 时改为启动失败 | `src/kernel/config/corePortsAssembler.ts`、`src/kernel/adapters/sandbox/*` |
+| 7 | 提权复核 | 升级裁决不为 `escalate`，或提权沙箱仍拒绝 | 缺省 `DenyEscalation` + `FAIL_CLOSED_ELEVATED_SANDBOX`（恒拒）；只在**沙箱拒绝**后咨询，审批拒绝不进入本步 | `src/kernel/adapters/escalation/denyEscalation.ts`、`src/kernel/core/toolGate.ts` |
 
 补充语义：
 
@@ -63,13 +61,13 @@
 | `DenyApproval` | 恒 `deny` | 未显式配置审批时的缺省；fail-closed 基线 |
 | `AutoApproval` | 恒 `allow` | 只用于演示/测试/明确自担风险的场景；生产不应作为缺省 |
 | `RuleApproval` | 有序规则求值；聚合优先级 `deny > ask > allow`；未命中走 `defaultDecision`（缺省 `deny`） | 需要稳定、可复核的命令/工具策略时。规则可按工具名、命令前缀、命令 glob 匹配；`ask` 无回调时按 `deny` |
-| `AskApproval` | 本地只读工具自动放行，其余请求交给 `askHandler`；无回调即 `deny` | 交互式“请求批准”档。白名单来自计划模式只读集合并去掉联网工具，因此 `web_search` / `web_fetch` 一律询问 |
-| `PlanApproval` | 只放行 `PLAN_ALLOWED_TOOLS`（可加 `extraAllowedTools`），其余 `deny` | 计划模式的审批层白名单。它比 `ToolGate` 的计划门禁更严：连未列出的只读工具也会被拒；但 `extraAllowedTools` **不能**绕过 `ToolGate` 对写类工具的拦截 |
-| `GuardianApproval` | 预检 deny 子串/正则命中即拒，预 allow 正则命中即放；否则送 LLM 审查 | 无人值守但要 LLM 预审的场景。提示用每请求随机 nonce 把目标与入参包成不可信数据；解析器拒绝语义优先，只有出现独立 `allow` 且无拒绝词才放行；模型异常/空输出一律 `deny` |
+| `AskApproval` | 本地只读工具自动放行，其余请求交给 `askHandler`；无回调即 `deny` | 交互式“请求批准”档。白名单来自计划模式只读集合并去掉联网工具，`web_search` / `web_fetch` 一律询问 |
+| `PlanApproval` | 只放行 `PLAN_ALLOWED_TOOLS`（可加 `extraAllowedTools`），其余 `deny` | 比计划门禁更严：连未列出的只读工具也拒；但 `extraAllowedTools` **不能**绕过 `ToolGate` 对写类工具的拦截 |
+| `GuardianApproval` | 预检 deny 子串/正则命中即拒，预 allow 正则命中即放；否则送 LLM 审查 | 无人值守但要 LLM 预审的场景。提示用每请求随机 nonce 把目标与入参包成不可信数据；解析器拒绝语义优先，只有独立 `allow` 且无拒绝词才放行；模型异常/空输出一律 `deny` |
 
-- `CachedApproval` 是可选装饰层，不是上述语义的替代：缓存键含工具名、目标、cwd 与
-  “审批名|沙箱名”策略指纹，**不持久化、无 TTL**；`source: 'capflow-confirm'` 的
-  逐次确认请求**旁路缓存**。策略切换后宿主必须使其失效。
+- `CachedApproval` 是可选装饰层：缓存键含工具名、目标、cwd 与“审批名|沙箱名”策略指纹，
+  **不持久化、无 TTL**；`source: 'capflow-confirm'` 的逐次确认请求**旁路缓存**。
+  策略切换后宿主必须使其失效。
 
 ## 4. 沙箱
 `SandboxPort` 的契约是：`name`、`check(action)`，以及可选的 `wrapCommand()` /
@@ -84,11 +82,11 @@
 | `policy` / `PolicySandbox` | 进程内危险命令黑名单 + 工作区路径白名单 | **不是隔离**；绕过黑名单的命令仍可在宿主执行 |
 | `restricted` / `RestrictedSandbox` | 在 `policy` 上增加网络外联、提权、持久化、权限篡改、资源破坏规则 | 仍是策略层；命中规则才拒绝 |
 | `passthrough` | 全部允许 | 只用于演示/测试；生产禁用 |
-| `landlock` / `LinuxLandlockSandbox` | Linux 内核 LSM 路径 ACL，经 `OMNI_LANDLOCK_HELPER` 指向的外部 helper 施加；`check` 对写路径限工作区 | 探测四条件缺一即整后端拒绝：Linux、内核 ≥ 5.13（ABI 推导）、`/sys/kernel/security/landlock` 可读、helper 可执行。该后端不做命令黑名单；其包装只声明路径写限制，网络约束不由它承诺 |
+| `landlock` / `LinuxLandlockSandbox` | Linux 内核 LSM 路径 ACL，经 `OMNI_LANDLOCK_HELPER` 指向的外部 helper 施加；`check` 对写路径限工作区 | 探测四条件缺一即整后端拒绝：Linux、内核 ≥ 5.13（ABI 推导）、`/sys/kernel/security/landlock` 可读、helper 可执行；不做命令黑名单，网络约束不由它承诺 |
 | `seatbelt` / `MacOsSeatbeltSandbox` | macOS `sandbox-exec` + 每命令唯一 SBPL profile：`deny default`、读全盘、读写限工作区、禁出站（仅本地回环放行） | 非 macOS 或 `sandbox-exec` 不可用即拒绝；profile 写在 OS 临时目录（0600），不写工作区 |
 | `bwrap` / `LinuxBwrapSandbox` | bubblewrap：根只读 bind、工作区可写 bind、`--unshare-net`、`--die-with-parent` | 探测不到 `bwrap` 即拒绝；不静默回退策略档 |
-| `windows-native` / `WindowsNativeSandbox` | 裁决面同 `restricted`；执行面经 `omni-cli sandbox run --workspace`，以 `WRITE_RESTRICTED` + 工作区 SID 限制写边界 | **只限制写**；读、网络、进程可见性不受限。缺 `omni-cli` 或非 Windows 时包装抛错（fail-closed），但 `check()` 本身不探测二进制 |
-| `container` / `ContainerSandbox` | Docker/Podman：`--network none`、只读根、`--cap-drop ALL`、`no-new-privileges`、workspace rw 挂载、memory/pids 上限、`--rm` | 共享宿主内核，**不是 microVM**；workspace 是 rw，容器内仍可删改工作区；命令不做黑名单；运行时/守护进程不可用即由 `check` 拒绝，镜像缺失则容器启动失败，均不回退宿主 |
+| `windows-native` / `WindowsNativeSandbox` | 裁决面同 `restricted`；执行面经 `omni-cli sandbox run --workspace`，以 `WRITE_RESTRICTED` + 工作区 SID 限制写边界；命令文件随机名 + `wx` 独占创建，Rust 侧读后校验 `--command-sha256` 才执行 | **只限制写**；读、网络、进程可见性不受限。缺 `omni-cli` 或非 Windows 时包装抛错（fail-closed），但 `check()` 本身不探测二进制 |
+| `container` / `ContainerSandbox` | Docker/Podman：`--network none`、只读根、`--cap-drop ALL`、`no-new-privileges`、workspace rw 挂载、memory/pids 上限、`--rm` | 共享宿主内核，**不是 microVM**；workspace 是 rw，容器内仍可删改工作区；运行时/守护进程不可用即由 `check` 拒绝，镜像缺失则容器启动失败，均不回退宿主 |
 
 `unshare` / `wsl-bwrap` 同属 OS 级 profile，经同一 `SandboxManager` 注册；语义与
 `bwrap` 一样是命名空间隔离，探测不到即拒绝，不冒充其他后端。未知 profile 返回
@@ -104,6 +102,11 @@ macOS seatbelt。全部不可用时：
 该变量只作用于**缺省探测**。显式选择 `--sandbox policy` 是使用者的自主决定；
 显式 OS profile 仍由各后端自己的探测与 `check()` fail-closed。
 
+### 4.2.1 `run_code` 的能力边界
+`run_code` 的程序体在 `node:vm` 能力边界内执行：无 `process` / `require` / `Function` /
+`import` 逃逸面。它是**语言级隔离**，不是 OS 级隔离——VM 内代码与宿主共享进程资源上限，
+不得当作沙箱替代品。代码沙箱 Worker（`codeSandboxWorker.ts`）另经 Worker 线程承载执行。
+
 ### 4.3 `SandboxCapabilityTable`：探测与降级
 `SandboxCapabilityTable.describe()` 只做文件系统/环境判定，**不 spawn 任何进程**：
 
@@ -114,13 +117,10 @@ macOS seatbelt。全部不可用时：
 - `container` 只看 PATH 上是否有 `docker` / `podman`，**不证明守护进程可连**；
   运行期 `ContainerSandbox.available()` 才做 `docker version` 探测。
 
-因此：
-
-- **探测不到 ≠ 已隔离**：探测失败意味着不可宣称隔离，后端必须拒绝；
-- **探测到 ≠ 已隔离**：能力表只证明“本机具备该路径的入口/证据”，不证明运行时
-  一定能施加限制；真正执行仍以 `check()` / 包装成功为准。
-- `SandboxManager.EXECUTION_UNWIRED` 为空集只表示“执行包装已接线”，不表示
-  “本机可用”。宿主启动检查与 `omniharness doctor` 应把能力表原样展示给用户。
+因此：**探测不到 ≠ 已隔离**（探测失败意味着不可宣称隔离，后端必须拒绝）；**探测到 ≠ 已隔离**
+（能力表只证明“本机具备入口/证据”，真正执行仍以 `check()` / 包装成功为准）；
+`SandboxManager.EXECUTION_UNWIRED` 为空集只表示“执行包装已接线”，不表示“本机可用”。
+宿主启动检查与 `omniharness doctor` 应把能力表原样展示给用户。
 
 ## 5. 副作用单出口与旁路收口
 **模型可见的副作用入口只有一个：`StepToolExecutor`（Executor）。** shell、文件读写/补丁、
@@ -132,12 +132,12 @@ checkpoint/rollback（git 状态操作通常经 `shell`，检查点/回滚是治
 需要单独说明的三个执行面：
 
 - **自动验证**：写后、回合末和长时程验证共用受控命令执行器。命令经审批、沙箱检查和
-  `wrapCommand` 后才启动，子进程只收到基础运行变量。长时程命令取宿主配置，
-  工作区状态只记录进度。回合自验证需显式开启。
+  `wrapCommand` 后才启动，子进程只收到**白名单环境变量**（shell / LSP / browser / media 子进程
+  同一口径：`ShellChildEnv` 基线 + 宿主注入的 `ToolContext.environment`，模型无法经工具参数注入）。
+  回合自验证需显式开启。
 - **workflow 隔离提交**：`WorkflowIsolatedRun` 在独立 worktree 中跑；只有结果成功且
-  `guard` 对 `changedPaths()` 的**每个路径**调用
-  `sandbox.check({ kind: 'file_write', target: join(workspaceRoot, path) })` 全部放行后，
-  才 `commit()` 回主工作区；任一拒绝即抛错，`finally` 丢弃 worktree，主工作区零改动。
+  `guard` 对 `changedPaths()` 的**每个路径**沙箱 `file_write` 检查全部放行后，才 `commit()`
+  回主工作区；任一拒绝即抛错，`finally` 丢弃 worktree，主工作区零改动。
   隔离运行不支持 `persist:true`（构造期 fail-closed）。
 - **`plan_present` 可取消**：经 `ResponderCancellation.ask()` 与 `context.signal` 竞速；
   用户停止时调用 `responder.cancelPending(sessionId)` 并抛 `CancelledError`，不会把
@@ -213,10 +213,13 @@ TSA 信任输入。
   `OMNI_SSRF_STRICT=1` 时拦私网；`web_fetch` 的 `EgressPolicy` 默认拒绝私网，需
   `OMNI_EGRESS_ALLOW_PRIVATE=1` 才放行。DNS 二次判定默认开启：解析失败按拦截、
   解析到危险 IP 也拦截；重定向逐跳复检（最多 3 跳），防公网 302 进内网。
+- **端点凭据拒绝**：模型端点与远端 MCP `url` 一律拒绝内嵌凭据
+  （`https://user:pass@host` 形态），fail-closed 不静默剥离——凭据必须走配置/env/vault 链。
 - **路径边界**：`PathBoundary.contains()` 委托 `WorkspaceGuard.isInside()`，同时做词法
   越界、`realpath` 逃逸与 Windows 大小写折叠；不是裸 `startsWith`，所以
   `/work/proj-secret` 不会被当成 `/work/proj` 的子路径，symlink/junction 指向外部也会
-  被识别。
+  被识别。写类工具在写入前**复核父目录真实路径**，堵「校验后、写入前父目录被替换成
+  junction」的 TOCTOU 窗口。
 - **秘密打码**：`ToolResultPipeline` 在任何落盘/入事件流之前，用 `SecretRedactor` 对
   `output` / `error` 做自由文本打码（PEM、厂商 Key 形态、键值赋值、Bearer），结构化
   配置按键名与容器（`providerKeys` / `env` / `headers` / `auth`）打码。它是**输出层
@@ -228,11 +231,10 @@ TSA 信任输入。
   支持 `*` 与尾部通配（如 `read_*`）；子 scope 必须 ⊆ 父，子过期不得晚于父，子
   `maxCalls` 不得大于父，`principal` 整链不变，逐跳 `parentTokenHash` 绑定。
 - **执行期与信任根**：`StepDelegationGate` 在每次工具调用前做验签/有效期、scope 覆盖与
-  `maxCalls` 扣减（提供 `DelegationUsage` 时）；有 trust store 时按 `kid` 解析验签身份并检查吊销（`REVOKED`），查不到
-  即 `UNTRUSTED_ISSUER`；父子可共享 `DelegationUsage`，预算合计受限。
-  `DelegationTrustRegistry` 只提供进程内注册/吊销与 JSON 快照 `save/load`；**谁把信任根
-  快照分发到哪台机器、如何认证分发通道，是宿主职责**。内核不自带授权服务器，也未实现
-  完整 OAuth/WIMSE 的 `par_hash`、DPoP。
+  `maxCalls` 扣减；有 trust store 时按 `kid` 解析验签身份并检查吊销，查不到即 `UNTRUSTED_ISSUER`；
+  父子可共享 `DelegationUsage`，预算合计受限。`DelegationTrustRegistry` 只提供进程内
+  注册/吊销与 JSON 快照 `save/load`；**谁把信任根快照分发到哪台机器、如何认证分发通道，
+  是宿主职责**。内核不自带授权服务器，也未实现完整 OAuth/WIMSE 的 `par_hash`、DPoP。
 
 ## 9. 记忆与持久化
 - `OmniKernel.create()` 默认使用进程内会话存储；长期记忆未显式指定路径时也不落盘。
@@ -248,19 +250,17 @@ TSA 信任输入。
 - **记忆治理与保留**：`MemoryGovernance` 写入时补 provenance（内容 SHA-256、来源事件、
   信任档），准入拒绝空文本、非法重要度、重复内容与注入片段；默认开启（可用
   `governance:false` / `OMNI_MEMORY_GOVERNANCE=0` 关闭）。墓碑只让 `recall` 不再命中，
-  事实本体仍保留供审计，**不是物理擦除**；`maxFacts` 超限按重要度/新旧淘汰，`expiresAt`
-  与时间衰减控制召回。会话存档另由 `SessionGc` 按 `keepNewest`、年龄、总量上限与孤儿
-  附件回收，删除失败逐组跳过。
+  事实本体仍保留供审计，**不是物理擦除**；`maxFacts` 超限按重要度/新旧淘汰，
+  `expiresAt` 与时间衰减控制召回。会话存档另由 `SessionGc` 回收，删除失败逐组跳过。
 - **会话存档完整性**：`JsonlStorage.save()` 用唯一临时文件 + `rename` 原子替换；
   `append()` 在进程间锁内校验条数和链尾再追加。SQLite 在同一写事务内复核前缀。
   冲突报告落盘失败并保留已提交历史。JSONL/SQLite 读取拒绝坏行、重复 ID 和不连续序号，
   非 ENOENT 读取失败上抛。回滚先持久化前后镜像，再替换文件/事件；中断后从日志恢复，
-  补偿失败保留日志并报告错误。加密存储的恢复日志使用同一编解码器保护会话和文件镜像，
-  超过读取上限的日志在写入前拒绝。内置存储用可重入会话锁覆盖整个操作，自定义存储须实现
-  `withSessionLock` 才能保证并发读写隔离。
-  回执链和遥测等追加式账本另用 `DurableJsonlAppender`：尾字节
-  非换行即截断残行并写 tombstone、写必 fsync、非 ENOENT 读错误上抛，消费方须跳过
-  tombstone。
+  补偿失败保留日志并报告错误。加密存储的恢复日志使用同一编解码器保护，超过读取上限的
+  日志在写入前拒绝。内置存储用可重入会话锁覆盖整个操作，自定义存储须实现
+  `withSessionLock` 才能保证并发读写隔离。回执链和遥测等追加式账本另用
+  `DurableJsonlAppender`：尾字节非换行即截断残行并写 tombstone、写必 fsync、
+  非 ENOENT 读错误上抛，消费方须跳过 tombstone。
 
 ## 10. 残余风险与宿主职责
 以下事项**内核不做**，或只提供接口不提供保证；部署方必须自行补齐：
@@ -274,12 +274,11 @@ TSA 信任输入。
 - **密钥与签名者**：私钥文件、vault 密钥、签名服务的保管与轮换属宿主（Windows 上 0600 是
   no-op，ACL 由宿主）；私钥泄露者可伪造回执/证书。没有 HSM/witness 时，签发方仍可整体重写历史。
 - **注入与出站**：规则检测有漏报/误报；CapFlow 是会话级能力粗粒度，不是解释器级逐值
-  污点；`shadow` 只记录规则命中。内置网页抓取与出站 fetch 包装使用通过校验的地址建连。
-  自定义网页传输必须显式设置 `trustedTransport:true`；该回调可执行宿主代码，须由宿主
+  污点。自定义网页传输必须显式设置 `trustedTransport:true`；该回调可执行宿主代码，须由宿主
   实施 DNS、跳转和网络策略。浏览器也需在网络层施加策略。
 - **OS 隔离与包装**：策略档不是隔离；Windows 原生只限制写；容器共享宿主内核且
   workspace 可写；Landlock 依赖外部 helper；探测不到即拒绝，探测到也不等于已隔离。
-  自动测试使用能提供 `wrapCommand` 的沙箱。宿主按任务选择足够的读、写和网络限制。
+  宿主按任务选择足够的读、写和网络限制。
 - **演示档位与会话存档**：`AutoApproval` + `PassthroughSandbox` 只用于演示/测试，生产
   必须换成 fail-closed 审批与真隔离沙箱。损坏存档先备份，再人工修复；需要不可
   篡改历史时应依赖回执链/证书。保留期、备份与异地副本由使用方负责。
