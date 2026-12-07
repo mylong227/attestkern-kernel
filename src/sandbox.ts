@@ -30,6 +30,8 @@ export { ContainerSandbox } from './kernel/adapters/sandbox/containerSandbox.ts'
 export { RestrictedSandbox } from './kernel/adapters/sandbox/restrictedSandbox.ts';
 export { SandboxManager } from './kernel/adapters/sandbox/sandboxManager.ts';
 export { NetworkEgressGuard } from './kernel/adapters/sandbox/networkEgressGuard.ts';
+export { EgressProxy } from './kernel/adapters/sandbox/egressProxy.ts';
+export { EgressProxyLauncher } from './kernel/adapters/sandbox/egressProxyLauncher.ts';
 export { MacOsSeatbeltSandbox } from './kernel/adapters/sandbox/macosSeatbeltSandbox.ts';
 export { IsolationLadder } from './kernel/adapters/isolation/isolationLadder.ts';
 export { IsolationLadderFactory } from './kernel/adapters/isolation/isolationLadderFactory.ts';

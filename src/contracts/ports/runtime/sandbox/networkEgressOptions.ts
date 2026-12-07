@@ -20,4 +20,17 @@ export interface NetworkEgressOptions {
    * 仅影响「域名解析后复核私网」这一层，字面量判定不受它影响。
    */
   readonly lookup?: ((hostname: string) => Promise<readonly string[]>) | undefined;
+  /**
+   * egress 执行档位（R2 文件+网络成对隔离）：
+   * - `'guard'`（缺省，现状行为）：只校验不代理——JS fetch 路径按 allowlist/SSRF 拒绝；
+   * - `'proxy'`：全部出站强制经本地白名单代理（TLS 终止在代理、凭证仅代理层可见）；
+   * - `'blocked'`：全部出站拒绝（无代理能力时的降档，比 guard 严格）。
+   * 缺省 `'guard'` = 行为不变；`'proxy'` 由组合根启动代理并注入。
+   */
+  readonly mode?: 'guard' | 'proxy' | 'blocked' | undefined;
+  /**
+   * 本地代理端口（`mode:'proxy'` 时必填）：沙箱内出站被强制指向 127.0.0.1:proxyPort。
+   * 由 `EgressProxyLauncher` 分配随机回环端口后回填。
+   */
+  readonly proxyPort?: number | undefined;
 }
