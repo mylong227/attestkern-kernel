@@ -3,14 +3,6 @@
   "note": "索引不可达文件的逐文件登记（2026-12-05 由 prefix 改为 file：大前缀会把任何新不可达文件自动放行）。新增可选文件必须显式登记理由，否则 offpath:check 红。",
   "allowed": [
     {
-      "file": "src/kernel/adapters/sandbox/egressProxy.ts",
-      "reason": "R2 出口白名单代理（mode:'proxy' 显式启用；sandbox 子路径导出）"
-    },
-    {
-      "file": "src/kernel/adapters/sandbox/egressProxyLauncher.ts",
-      "reason": "R2 代理生命周期（组合根/宿主显式 launch）"
-    },
-    {
       "file": "src/protocols/mcp/mcpMrtrResumeBridge.ts",
       "reason": "R4' MRTR↔R1 桥（mcp 子路径导出，宿主显式注入）"
     },
@@ -21,14 +13,6 @@
     {
       "file": "src/kernel/eval/longTaskCatalog/timeHorizonMeter.ts",
       "reason": "R5 时间窗计量（eval 子路径导出的纯函数）"
-    },
-    {
-      "file": "src/kernel/eval/longTaskCatalog/timeHorizonBucket.ts",
-      "reason": "R5 时间窗读数类型（规则 9 单类型拆分）"
-    },
-    {
-      "file": "src/kernel/eval/longTaskCatalog/timeHorizonReport.ts",
-      "reason": "R5 时间窗报告类型（规则 9 单类型拆分）"
     },
     {
       "file": "src/kernel/eval/longTaskCatalog/timeHorizonSample.ts",
@@ -660,10 +644,6 @@
     },
     {
       "file": "src/contracts/ports/runtime/isolation/isolationPort.ts",
-      "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
-    },
-    {
-      "file": "src/contracts/ports/runtime/sandbox/networkEgressOptions.ts",
       "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
     },
     {

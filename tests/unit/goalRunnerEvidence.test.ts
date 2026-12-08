@@ -104,6 +104,10 @@ class QueuedAgent implements AgentPort {
     return [];
   }
 
+  public async resumeSuspended(): Promise<AgentResult> {
+    return this.next();
+  }
+
   /**
    * @returns 无返回值（本用例经 AbortSignal 取消）。
    */

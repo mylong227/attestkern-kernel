@@ -45,7 +45,9 @@
 - 回合：同步预留 → 加载历史 → 增量落盘（200ms）→ 反登记 → flush。JSONL/SQLite 前缀冲突保留原历史，结果报告持久化失败。
 - 检查点每 20 步自动（纯事件）；显式 `checkpoint` 另抓文件快照（≤20 份、≤256 MiB、≤50 label）；回滚 文件→事件→内存回卷，条数不符即拒；rewind 须同步内存日志、检索索引、压缩游标、persister。
 - `resume` 同 id（空 prompt = 崩溃恢复）；`fork` 复制历史到新 id。
+- **R1 挂起回合**：`OMNI_APPROVAL_SUSPEND=1` 时审批等待超时不再 deny，回合以 `interrupted:true + pendingRequests` 收尾并落 `turn_interrupted` 事件（含 `resumeToken`/`payloadDigest`）。宿主持久化该结果后任意时刻调 `resumeSuspended(sessionId, commands)` 注入 approve/deny/override：deny 补失败结果、approve/override 以新 callId 重走门禁链；跨进程恢复要求持久 StoragePort（内存存储仅进程内）。
 - `close()` 幂等：cancel('shutdown') → drain（10s，`drainTimeoutMs`）→ MCP 两侧 → 插件 worker → LSP → 回执/事件 flush → 工作台；超时只 warn；closed 后 `runTask` 抛错。
+- **R2 出口代理**：`OMNI_EGRESS_PROXY=1` 时组合根启动 127.0.0.1 白名单 CONNECT 代理（allowlist 读 `OMNI_EGRESS_ALLOW_HOSTS` / `OMNI_EGRESS_ALLOW_PORTS`，与 EgressPolicy 同源），shell/shell_interactive 子进程经 `HTTPS_PROXY/HTTP_PROXY` 强制走代理（TLS 终止在代理）；allowlist 未命中 403 fail-closed，代理启动失败整体失败（不静默降档）。
 
 ## 4 可观测性
 

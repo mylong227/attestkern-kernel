@@ -21,5 +21,6 @@ export type { McpRichContent } from "./mcpProtocolTypes/mcpRichContent.ts";
 export type { McpServerInfo } from "./mcpProtocolTypes/mcpServerInfo.ts";
 export type { McpSkillDescriptor } from "./mcpProtocolTypes/mcpSkillDescriptor.ts";
 export type { McpSubscriptionFilter } from "./mcpProtocolTypes/mcpSubscriptionFilter.ts";
+export type { McpTaskDeferredResult } from "./mcpProtocolTypes/mcpTaskDeferredResult.ts";
 export type { McpTextContent } from "./mcpProtocolTypes/mcpTextContent.ts";
 export type { McpToolDescriptor } from "./mcpProtocolTypes/mcpToolDescriptor.ts";

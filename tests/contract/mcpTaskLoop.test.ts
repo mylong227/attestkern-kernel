@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { McpTaskLoop } from '../../src/protocols/mcp/mcpTaskLoop.js';
-import { McpMrtrResumeBridge } from '../../src/protocols/mcp/mcpMrtrResumeBridge.js';
-import { OmniError } from '../../src/contracts/errors/omniError.js';
-import type { McpTaskRecord } from '../../src/contracts/ports/mcp/mcpTaskPort.js';
-import type { McpInputRequest, McpInputResponse } from '../../src/contracts/ports/mcp/mcpInputHandler.js';
+import { McpMrtrResumeBridge, McpTaskLoop } from '../../src/protocols-public.ts';
+import { OmniError } from '../../src/contracts/public.ts';
+import type { McpTaskRecord, McpInputRequest } from '../../src/contracts/public.ts';
 
 /** R4'：Tasks 驱动循环 + MRTR↔R1 桥契约。 */
 describe('McpTaskLoop', () => {
@@ -257,7 +255,7 @@ describe('McpMrtrResumeBridge', () => {
     let seenToken: string | undefined;
     const bridge = new McpMrtrResumeBridge({
       resolve: async (requests) => {
-        const raw = (requests[0]?.raw as { pendingRequest?: { resumeToken?: string } })?.pendingRequest;
+        const raw = (requests[0]?.raw as { pendingRequest?: { resumeToken?: string; requestId?: string; kind?: string; target?: string } })?.pendingRequest;
         seenToken = raw?.resumeToken;
         expect(raw?.requestId).toBe('q1');
         expect(raw?.kind).toBe('question');
@@ -275,7 +273,7 @@ describe('McpMrtrResumeBridge', () => {
 
   it('透传分支：null / 数组 / 缺 action 字段的对象原样返回', async () => {
     const bridge = new McpMrtrResumeBridge({
-      resolve: async (requests) => [
+      resolve: async () => [
         { id: 'q1', value: null },
         { id: 'q2', value: [1, 2] },
         { id: 'q3', value: { foo: 'bar' } },

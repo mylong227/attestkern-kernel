@@ -52,7 +52,7 @@ test('Runtime：进化台账 verify 通过 ⇒ 三元真臂装配（Kernel 持�
       ...built,
       evolutionRlvr: { enabled: true, kernel: true },
     } as ResolvedConfig;
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     try {
       assert.ok(verify.mock.calls.length > 0, '台账 verify 必须真的被调用');
       assert.ok(runtime.evolution instanceof EvolutionKernel);

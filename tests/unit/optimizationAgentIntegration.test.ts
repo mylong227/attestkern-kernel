@@ -19,7 +19,7 @@ test('real Agent reserves finalization tokens and reports its usage', async () =
       usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15 },
     } : { text: 'done', usage: { promptTokens: 20, completionTokens: 5, totalTokens: 25 } };
   } };
-  const runtime = Runtime.createRuntime(ConfigFactory.build({
+  const runtime = await Runtime.createRuntime(ConfigFactory.build({
     workspaceRoot: root, model, maxSteps: 1, turnTokenBudget: 100_000,
     storage: new MemoryStorage(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(), events: new SilentEventPort(),
   }));
@@ -39,7 +39,7 @@ test('real Agent does not multiply exhausted model retries at the turn layer', a
     calls++;
     throw new ModelCallError('temporary', { status: 503, retryable: true });
   } }, { maxAttempts: 3, baseDelayMs: 0, maxDelayMs: 0, jitter: 0 });
-  const runtime = Runtime.createRuntime(ConfigFactory.build({
+  const runtime = await Runtime.createRuntime(ConfigFactory.build({
     workspaceRoot: root, model, maxSteps: 1, storage: new MemoryStorage(), approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(), events: new SilentEventPort(),
   }));

@@ -155,10 +155,10 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 17 | 845 | 1 | 269 |
-| contracts | 693 | 14,250 | 89 | 0 |
-| kernel | 1852 | 150,702 | 2057 | 302 |
-| protocols | 214 | 13,335 | 116 | 56 |
+| entry | 17 | 856 | 1 | 279 |
+| contracts | 694 | 14,317 | 92 | 0 |
+| kernel | 1858 | 151,344 | 2074 | 303 |
+| protocols | 214 | 13,344 | 116 | 56 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
@@ -168,13 +168,13 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/omniError.ts` | 183 |
+| `src/contracts/errors/omniError.ts` | 184 |
 | `src/kernel/util/errorMessage.ts` | 124 |
-| `src/kernel/util/logger.ts` | 115 |
+| `src/kernel/util/logger.ts` | 116 |
 | `src/contracts/ports/tool/toolNames.ts` | 85 |
 | `src/kernel/config/kernelEnv.ts` | 73 |
 | `src/kernel/util/toolTexts.ts` | 52 |
-| `src/kernel/util/harnessTexts.ts` | 43 |
+| `src/kernel/util/harnessTexts.ts` | 44 |
 | `src/kernel/receipts/jcs.ts` | 28 |
 | `src/kernel/protocolsSupport.ts` | 25 |
 | `src/kernel/util/arrayAt.ts` | 23 |

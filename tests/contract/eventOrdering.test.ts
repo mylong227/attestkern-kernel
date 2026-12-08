@@ -59,7 +59,7 @@ const runOnce = async (task: string): Promise<RunOutcome> => {
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
     });
-    const result = await new Agent(Runtime.createRuntime(config)).runTask(task);
+    const result = await new Agent(await Runtime.createRuntime(config)).runTask(task);
     return { sessionId: result.sessionId, recorded: events.events, storage };
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });

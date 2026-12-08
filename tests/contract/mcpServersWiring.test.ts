@@ -107,7 +107,7 @@ test('m10-mcp-servers-wiring：config.mcpServers 透传 + 连接 + 工具注册/
   });
   assert.deepEqual(config.mcpServers, servers, 'mcpServers 必须透传到 ResolvedConfig');
 
-  const runtime = Runtime.createRuntime(config);
+  const runtime = await Runtime.createRuntime(config);
   const received: McpServerConfig[] = [];
   const bridge = await McpServersBridge.startFromRuntime(runtime, { connector: fakeConnector(received) });
   assert.ok(bridge !== undefined);
@@ -137,7 +137,7 @@ test('m10-mcp-servers-empty：未配置服务器时零构造、零连接', async
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
   });
-  const runtime = Runtime.createRuntime(config);
+  const runtime = await Runtime.createRuntime(config);
   let connects = 0;
   const bridge = await McpServersBridge.startFromRuntime(runtime, {
     connector: {

@@ -57,11 +57,11 @@ const tools: ToolPort = {
   execute: async (c) => ({ callId: c.id, ok: true, output: `ok:${c.name}` }),
 };
 
-const buildAgent = (
+const buildAgent = async (
   model: ModelPort,
   storage: StoragePort,
   capflow: { mode: EnforcementMode } | undefined,
-): Agent => {
+): Promise<Agent> => {
   const config = ConfigFactory.build({
     workspaceRoot: WS_ROOT,
     maxSteps: 8,
@@ -73,7 +73,7 @@ const buildAgent = (
     events: new SilentEventPort(),
     ...(capflow !== undefined ? { capflow } : {}),
   });
-  return new Agent(Runtime.createRuntime(config));
+  return new Agent(await Runtime.createRuntime(config));
 };
 
 const toolResultOf = async (agent: Agent, sessionId: string, toolName: string): Promise<{ ok: boolean; output?: string; error?: string } | undefined> => {
@@ -101,7 +101,7 @@ const toolResultOf = async (agent: Agent, sessionId: string, toolName: string): 
 };
 
 test('capflow enforce：web_fetch 成功后 shell.run 被结构层拒绝（CAPFLOW_DENIED 配对落盘）', async () => {
-  const agent = buildAgent(
+  const agent = await buildAgent(
     new ScriptedModel({
       calls: [
         { name: 'web_fetch', args: { url: 'https://example.com' } },
@@ -122,7 +122,7 @@ test('capflow enforce：web_fetch 成功后 shell.run 被结构层拒绝（CAPFL
 });
 
 test('capflow shadow：同流放行留证（shell.run 正常执行）', async () => {
-  const agent = buildAgent(
+  const agent = await buildAgent(
     new ScriptedModel({
       calls: [
         { name: 'web_fetch', args: { url: 'https://example.com' } },
@@ -141,7 +141,7 @@ test('capflow shadow：同流放行留证（shell.run 正常执行）', async ()
 });
 
 test('capflow off（缺省）：同流零行为变更（shell.run 正常执行）', async () => {
-  const agent = buildAgent(
+  const agent = await buildAgent(
     new ScriptedModel({
       calls: [
         { name: 'web_fetch', args: { url: 'https://example.com' } },

@@ -27,7 +27,7 @@ import type { SessionEvent } from '../../../../src/contracts/ports/runtime/event
 process.env.OMNI_REPO_MAP = '0';
 process.env.OMNI_REVIEW = 'off';
 
-const agentOf = (workspaceRoot: string, extra: Partial<OmniHarnessConfig> = {}): Agent => {
+const agentOf = async (workspaceRoot: string, extra: Partial<OmniHarnessConfig> = {}): Promise<Agent> => {
   const config = ConfigFactory.build({
     workspaceRoot,
     maxSteps: 2,
@@ -38,7 +38,7 @@ const agentOf = (workspaceRoot: string, extra: Partial<OmniHarnessConfig> = {}):
     events: new SilentEventPort(),
     ...extra,
   });
-  return new Agent(Runtime.createRuntime(config));
+  return new Agent(await Runtime.createRuntime(config));
 };
 
 const tokenOf = (maxCalls?: number): DelegationToken =>
@@ -68,7 +68,7 @@ const signerOf = (): never =>
 test('配置面：委托 maxCalls / capflow assessor / RBAC / selfVerify / reasoning 全部接线', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'omni-400b-agent-config-'));
   try {
-    const agent = agentOf(workspace, {
+    const agent = await agentOf(workspace, {
       delegation: tokenOf(7),
       delegationSigner: signerOf(),
       capflow: { mode: 'shadow' },
@@ -87,7 +87,7 @@ test('配置面：委托 maxCalls / capflow assessor / RBAC / selfVerify / reaso
 test('委托无 maxCalls ⇒ 默认预算只记 used=0', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'omni-400b-agent-deleg-'));
   try {
-    const agent = agentOf(workspace, {
+    const agent = await agentOf(workspace, {
       delegation: tokenOf(),
       delegationSigner: signerOf(),
     });
@@ -121,7 +121,7 @@ test('持久化失败：persisted=false 且带回 persistenceError（不谎报�
       sandbox: new PassthroughSandbox(),
       events: new SilentEventPort(),
     });
-    const agent = new Agent(Runtime.createRuntime(config));
+    const agent = new Agent(await Runtime.createRuntime(config));
     storage.failing = true;
     const result = await agent.runTask('落盘必然失败的一轮');
     assert.equal(result.persisted, false);

@@ -213,6 +213,15 @@ TSA 信任输入。
   `OMNI_SSRF_STRICT=1` 时拦私网；`web_fetch` 的 `EgressPolicy` 默认拒绝私网，需
   `OMNI_EGRESS_ALLOW_PRIVATE=1` 才放行。DNS 二次判定默认开启：解析失败按拦截、
   解析到危险 IP 也拦截；重定向逐跳复检（最多 3 跳），防公网 302 进内网。
+- **出口代理档（R2，opt-in）**：`NetworkEgressOptions.mode` 三档——`guard`（缺省，现状
+  行为：只校验不代理）、`proxy`（组合根经 `EgressProxyLauncher` 启动 127.0.0.1 白名单
+  CONNECT 代理并回填 `proxyPort`；shell 子进程经 `ShellChildEnv.withEgressProxy` 注入
+  `HTTPS_PROXY/HTTP_PROXY` 并清空 `NO_PROXY`，TLS 终止在代理、凭证不进子进程）、
+  `blocked`（全部出站拒绝）。allowlist 未命中即 403 断连（fail-closed）；allowlist
+  为空的 `proxy` 档 = 全部拒绝。**覆盖面如实**：代理只约束「被配置为把出站指向它」的
+  通道（shell 经 env 注入；进程内 fetch 走 `NetworkEgressGuard`）——OS 级 netns 强制
+  路由未实现，`NetworkEgressGuard.COVERAGE.shellSubprocessGuarded` 在无代理档下仍为
+  `false`。
 - **端点凭据拒绝**：模型端点与远端 MCP `url` 一律拒绝内嵌凭据
   （`https://user:pass@host` 形态），fail-closed 不静默剥离——凭据必须走配置/env/vault 链。
 - **路径边界**：`PathBoundary.contains()` 委托 `WorkspaceGuard.isInside()`，同时做词法

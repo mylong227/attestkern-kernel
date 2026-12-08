@@ -244,7 +244,7 @@ test('stress.concurrent-sessions：8 并发会话各跑满 20 步，登记/缓�
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const agent = new Agent(runtime);
     const before = heapUsed();
     const results = await Promise.all(
@@ -293,7 +293,7 @@ test('stress.multi-session-soak：60 会话串行运行，堆增长有界且历�
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const agent = new Agent(runtime);
     const before = heapUsed();
     for (let i = 0; i < 60; i += 1) {

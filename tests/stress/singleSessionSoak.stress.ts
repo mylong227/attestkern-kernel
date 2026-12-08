@@ -69,7 +69,7 @@ test('stress.single-session-soak：单会话 60 回合（含工具步），吞�
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const agent = new Agent(Runtime.createRuntime(config));
+    const agent = new Agent(await Runtime.createRuntime(config));
     const before = heapUsed();
     const started = Date.now();
     const SESSION = 'soak-single';

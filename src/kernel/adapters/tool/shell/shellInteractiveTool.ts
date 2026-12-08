@@ -71,6 +71,8 @@ export class ShellInteractiveTool {
   private readonly executor: Pick<ShellInteractiveExecutor, 'run'>;
   /** OS 沙箱命令包装（未注入时为空，命令按原样执行）。 */
   private readonly commandWrapper: ShellInteractiveToolOptions['commandWrapper'];
+  /** R2 出口代理端口（<=0/缺省 = 不注入代理环境，行为不变）。 */
+  private readonly egressProxyPort: number;
 
   /**
    * @param options 工具选项（超时/长度上限、可选裁决器与策略、探测输入与执行器）。
@@ -87,6 +89,7 @@ export class ShellInteractiveTool {
     this.probe = options.probe;
     this.executor = options.executor ?? new ShellInteractiveExecutor();
     this.commandWrapper = options.commandWrapper;
+    this.egressProxyPort = options.egressProxyPort ?? 0;
   }
 
   /** 工具定义。 */
@@ -162,7 +165,7 @@ export class ShellInteractiveTool {
     try {
       const outcome = await this.executor.run(argv.bin, argv.args, {
         cwd,
-        env: { ...ShellChildEnv.clean(), ...context.environment },
+        env: { ...ShellChildEnv.withEgressProxy(ShellChildEnv.clean(), this.egressProxyPort), ...context.environment },
         timeoutMs,
         // 转发会话取消（2026-09-26 审计 S12）：前台 shell 早已透传 `context.signal`，
         // 交互式这条支路漏了 ⇒ 撤销回合也停不下来，命令最长跑到 1 小时上限。

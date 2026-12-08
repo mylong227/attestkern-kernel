@@ -458,7 +458,7 @@ test('PoisonToolTracker：连续失败达阈值才提示，成功清零，错误
   assert.deepEqual(tracker.notices(), []);
 });
 
-test('AgentTurnSetup：run/resume 开场顺序、长时程钩子与推理档位透传', () => {
+test('AgentTurnSetup：run/resume 开场顺序、长时程钩子与推理档位透传', async () => {
   const calls: string[] = [];
   const deps = {
     openSession: () => calls.push('open'),
@@ -473,11 +473,11 @@ test('AgentTurnSetup：run/resume 开场顺序、长时程钩子与推理档位�
     sessionId: 's',
     mode: 'run',
   };
-  assert.equal(AgentTurnSetup.beginTurn(deps, input as never), 'hello');
+  assert.equal(await AgentTurnSetup.beginTurn(deps, input as never), 'hello');
   assert.deepEqual(calls, ['open', 'planning', 'long-horizon', 'user']);
 
   const resumeCalls: string[] = [];
-  const effective = AgentTurnSetup.beginTurn(deps, {
+  const effective = await AgentTurnSetup.beginTurn(deps, {
     ...input,
     prompt: '   ',
     mode: 'resume',

@@ -60,7 +60,7 @@ test('flush 失败时 runTask 仍返回 AgentResult（观测旁路不得吃掉�
     events,
   });
 
-  const result = await new Agent(Runtime.createRuntime(config)).runTask('跑一轮看观测出口');
+  const result = await new Agent(await Runtime.createRuntime(config)).runTask('跑一轮看观测出口');
 
   assert.ok(events.flushCalls >= 1, '回合收尾必须调用过 flush（否则测不到失败路径）');
   assert.ok(events.emitted > 0, '回合事件仍应经观察出口广播');

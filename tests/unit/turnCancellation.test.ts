@@ -46,13 +46,13 @@ class SignalIgnoringModel implements ModelPort {
   }
 }
 
-const buildAgent = (
+const buildAgent = async (
   storage: StoragePort,
   model: ModelPort,
   tools: ToolPort,
   approvals: ApprovalPort,
   sandbox: SandboxPort,
-): Agent => {
+): Promise<Agent> => {
   const config = ConfigFactory.build({
     workspaceRoot: WS_ROOT,
     maxSteps: 20,
@@ -63,12 +63,12 @@ const buildAgent = (
     sandbox,
     events: new SilentEventPort(),
   });
-  return new Agent(Runtime.createRuntime(config));
+  return new Agent(await Runtime.createRuntime(config));
 };
 
 test('回合取消：signal-忽略型模型完成当前步后，步边界断言拦截（不产出「完成」回合）', async () => {
   let toolExecutions = 0;
-  const agent = buildAgent(
+  const agent = await buildAgent(
     new MemoryStorage(),
     // 首步挂 120ms：取消（50ms 时发出）确定性落在**回合进行中**。
     new SignalIgnoringModel(120),
@@ -111,7 +111,7 @@ test('门禁取消透传：取消在审批门内发生时不伪造 policy-denial
     },
   };
   let executed = false;
-  const agent = buildAgent(
+  const agent = await buildAgent(
     new MemoryStorage(),
     new SignalIgnoringModel(),
     {

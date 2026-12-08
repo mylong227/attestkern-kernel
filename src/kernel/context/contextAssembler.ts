@@ -245,9 +245,10 @@ export class ContextAssembler {
         break;
       }
       case 'turn_resumed': {
-        // R1：恢复动作回灌给模型（合成 system note）：approve/deny/override 后模型需要
-        // 知道裁决结果——deny/override 时看到「原调用被拒」，approve 时不需要解释
-        //（工具结果本身会到）。挂起项不入上下文（resumeToken 不给模型）。
+        // R1：恢复动作回灌给模型（合成 system note）。确定性落账（ResumeCommandResolver）
+        // 先于本事件落流：deny 已有失败 tool_result（模型看到明确拒绝原因）、approve/override
+        // 已有新 tool_call（结果随后自然到达），本 note 只补「裁决来自用户」的归因与
+        // 「不要重试同一调用」的行为指令。挂起项不入上下文（resumeToken 不给模型）。
         const payload = event.payload as { requestId?: unknown; action?: unknown };
         const action = typeof payload.action === 'string' ? payload.action : '';
         if (action === 'approve') break;

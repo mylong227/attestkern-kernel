@@ -83,8 +83,8 @@ export class InterruptedToolCalls {
    */
   public static suspendedRequestsOf(
     events: readonly SessionEvent[],
-  ): { requestId: string; resumeToken: string }[] {
-    let latest: { requestId: string; resumeToken: string }[] = [];
+  ): { requestId: string; resumeToken: string; payloadDigest: string }[] {
+    let latest: { requestId: string; resumeToken: string; payloadDigest: string }[] = [];
     for (const event of events) {
       if (event.type !== 'turn_interrupted') continue;
       const raw = (event.payload as { pendingRequests?: unknown } | undefined)?.pendingRequests;
@@ -97,6 +97,7 @@ export class InterruptedToolCalls {
         .map((entry) => ({
           requestId: entry['requestId'] as string,
           resumeToken: entry['resumeToken'] as string,
+          payloadDigest: typeof entry['payloadDigest'] === 'string' ? entry['payloadDigest'] : '',
         }));
     }
     return latest;

@@ -153,10 +153,19 @@ export class AgUiEventMapper {
       case 'turn_diff':
         return [this.custom('turn_diff', payload)];
       case 'turn_interrupted':
-        // R1：挂起映射为 AG-UI CUSTOM（宿主前端可渲染「等待裁决」并收集 resume 命令）。
-        return [this.custom('turn_interrupted', payload)];
+        // R1：挂起映射为 AG-UI CUSTOM（宿主前端可渲染「等待裁决」并收集 resume 命令）+ 状态面。
+        // D8：`stateMapper.update('interrupted', …)` 让前端状态树持有挂起事实——渲染层不必
+        // 依赖 CUSTOM 事件时序；turn_resumed 到达时以空对象清除（见下方分支）。
+        return [
+          ...this.stateMapper.update('interrupted', payload),
+          this.custom('turn_interrupted', payload),
+        ];
       case 'turn_resumed':
-        return [this.custom('turn_resumed', payload)];
+        // R1：恢复映射为 CUSTOM + 状态清除（D8 对称面：挂起状态消费完成）。
+        return [
+          ...this.stateMapper.update('interrupted', undefined),
+          this.custom('turn_resumed', payload),
+        ];
       case 'model':
         return [this.custom('usage', payload['usage'])];
       case 'system': {

@@ -135,7 +135,7 @@ export class EgressPolicy {
    * @param value 原始值。
    * @returns 规范化条目。
    */
-  private static list(value: string | undefined): string[] {
+  public static list(value: string | undefined): string[] {
     if (value === undefined || value.trim() === '') return [];
     return value
       .split(',')

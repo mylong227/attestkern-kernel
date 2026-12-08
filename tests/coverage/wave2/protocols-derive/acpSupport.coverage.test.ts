@@ -814,6 +814,10 @@ describe('AgentAcpSession', () => {
     public cancelCurrentRun(reason?: AgentCancelReason, sessionId?: string): void {
       this.cancelled.push({ reason, sessionId });
     }
+
+    public async resumeSuspended(_sessionId: string, _commands: readonly never[]): Promise<AgentResult> {
+      return this.result;
+    }
   }
 
   test('首轮 runTask、后续 resume；load 之后也走 resume；cancel 按 sessionId 隔离', async () => {

@@ -28,6 +28,7 @@ import { join } from 'node:path';
 import { afterAll, test } from 'vitest';
 
 import type {
+  OmniHarnessRuntime,
   ModelOutput,
   ModelPort,
   ModelRequest,
@@ -227,7 +228,7 @@ const requestHashesOf = (events: readonly SessionEvent[]): string[] => {
  * @returns 无返回值；重放发出的请求由注入的 `ProbeModel` 记录。
  */
 const replayRolledBackStep = async (
-  runtime: ReturnType<typeof Runtime.createRuntime>,
+  runtime: OmniHarnessRuntime,
   storage: MemoryStorage,
   workspaceRoot: string,
 ): Promise<void> => {
@@ -314,7 +315,7 @@ test.skipIf(!gitAvailable)('回滚到检查点后重跑同一步：新 requestHa
       sandbox: new PassthroughSandbox(),
       tools: new ProbeToolPort(),
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const result = await new Agent(runtime).runTask(
       '先记一条笔记，然后收尾',
       undefined,

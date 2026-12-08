@@ -2,6 +2,7 @@ import type { FileAttachment,ImageContent } from '../../model/model.ts';
 import type { SessionEvent } from '../event.ts';
 import type { AgentCancelReason } from "./agentPort/agentCancelReason.ts";
 import type { AgentResult } from './agentResult.ts';
+import type { ResumeCommand } from './resumeCommand.ts';
 export type { AgentCancelReason } from "./agentPort/agentCancelReason.ts";
 
 /**
@@ -39,6 +40,24 @@ export interface AgentPort {
     prompt: string,
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
+  ): Promise<AgentResult>;
+
+  /**
+   * 恢复挂起回合（R1 一等 interrupt/resume）：按命令注入结论并继续同一回合。
+   *
+   * 宿主从 `runTask`/`resume` 结果读到 `interrupted:true + pendingRequests` 后，
+   * 持久化该结果（跨进程恢复要求持久 StoragePort），任意时刻调本方法注入裁决：
+   * `approve` 放行 / `deny` 拒绝 / `override` 以新参数重试。伪造、漂移或不完整
+   * 命令 fail-closed 抛 `RESUME_INVALID`；恢复入口校验通过后由内核确定性落账
+   * （deny 补失败结果、approve/override 以新 callId 重构造 tool_call 走完整门禁链），
+   * 并落 `turn_resumed` 审计锚。
+   * @param sessionId 挂起会话 ID。
+   * @param commands 恢复命令列表（对最近 `turn_interrupted` 的挂起项逐条注入）。
+   * @returns 续跑后的会话结果（再次挂起时结果同样带 pendingRequests）。
+   */
+  resumeSuspended(
+    sessionId: string,
+    commands: readonly ResumeCommand[],
   ): Promise<AgentResult>;
 
   /**

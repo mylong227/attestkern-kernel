@@ -82,6 +82,8 @@ export class ShellTool {
   private readonly ledger: ShellToolOptions['ledger'];
   /** OS 沙箱命令包装（未注入时为空，命令按原样执行）。 */
   private readonly commandWrapper: ShellToolOptions['commandWrapper'];
+  /** R2 出口代理端口（<=0/缺省 = 不注入代理环境，行为不变）。 */
+  private readonly egressProxyPort: number;
 
   /**
    * @param options shell 工具选项（超时/缓冲/长度上限、可选裁决器、策略与后台作业注册表，全有默认）。
@@ -104,6 +106,17 @@ export class ShellTool {
     this.jobs = options.jobs;
     this.ledger = options.ledger;
     this.commandWrapper = options.commandWrapper;
+    this.egressProxyPort = options.egressProxyPort ?? 0;
+  }
+
+  /**
+   * 子进程环境：白名单继承 + R2 proxy 档注入（egressProxyPort>0 时）。
+   * @param overrides 调用侧附加环境（ToolContext.environment 等）。
+   * @returns 组合后的环境副本。
+   */
+  private childEnv(overrides?: Readonly<Record<string, string>>): NodeJS.ProcessEnv {
+    const base = ShellChildEnv.withEgressProxy(ShellChildEnv.clean(), this.egressProxyPort);
+    return { ...base, ...overrides };
   }
 
   /** 工具定义。 */
@@ -203,7 +216,7 @@ export class ShellTool {
       const timeoutMs = this.effectiveTimeout(call.arguments['timeout_ms']);
       const outcome = await this.runtime.runner.run(executable, {
         cwd,
-        env: { ...ShellChildEnv.clean(), ...context.environment },
+        env: this.childEnv(context.environment),
         timeoutMs,
         maxBufferBytes: this.maxBufferBytes,
         pty: usePty,
@@ -255,7 +268,7 @@ export class ShellTool {
       return this.failure(callId, `后台执行未启用（组合根未注入 BackgroundJobRegistry）`);
     }
     try {
-      const job = this.jobs.start(command, { ...ShellChildEnv.clean(), ...environment });
+      const job = this.jobs.start(command, this.childEnv(environment));
       return {
         callId,
         ok: true,

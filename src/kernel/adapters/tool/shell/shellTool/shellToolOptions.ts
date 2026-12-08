@@ -56,4 +56,10 @@ export interface ShellToolOptions {
    * 未注入时保持原有「立即执行」语义（测试/嵌入式调用零行为变更）。
    */
   readonly governor?: FairSessionScheduler | undefined;
+  /**
+   * R2 出口代理端口（可选）：>0 时子进程环境注入 `HTTPS_PROXY/HTTP_PROXY` 指向
+   * `127.0.0.1:<port>` 并清空 `NO_PROXY`（经 `ShellChildEnv.withEgressProxy`）。
+   * 由组合根在 `mode:'proxy'` 档启动代理后回填；缺省/0 = 行为不变。
+   */
+  readonly egressProxyPort?: number | undefined;
 }

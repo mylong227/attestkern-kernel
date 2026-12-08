@@ -138,7 +138,7 @@ export class OmniKernelAssembler {
       // 显式 undefined 也要写回：`telemetry:false` 必须能压过 `config.runtimeTelemetry`。
       runtimeTelemetry: telemetry,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const agent = new Agent(runtime);
 
     // ---- 插件装载（enabled ⇒ 启动即装载；逐件告警不断链） ----

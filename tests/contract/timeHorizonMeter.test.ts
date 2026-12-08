@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TimeHorizonMeter } from '../../src/kernel/eval/longTaskCatalog/timeHorizonMeter.js';
-import type { LongTaskSpec } from '../../src/kernel/eval/longTaskCatalog/longTaskSpec.js';
-import type { TimeHorizonSample } from '../../src/kernel/eval/longTaskCatalog/timeHorizonMeter.js';
+import { TimeHorizonMeter } from '../../src/eval.ts';
+import type { LongTaskSpec, TimeHorizonSample } from '../../src/eval.ts';
 
 /** R5：时间窗计量（METR 口径）纯函数契约。 */
 describe('TimeHorizonMeter', () => {

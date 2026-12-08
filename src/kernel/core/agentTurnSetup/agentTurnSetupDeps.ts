@@ -1,3 +1,4 @@
+import type { ApprovalPort } from "../../../contracts/ports/runtime/approval.ts";
 import type { AppendOnlyEventLog } from "../appendOnlyEventLog.ts";
 import type { SessionRecorder } from "../sessionRecorder.ts";
 
@@ -27,4 +28,9 @@ export interface AgentTurnSetupDeps {
    * @returns 无返回值。
    */
   beginLongHorizon?(prompt: string, recorder: SessionRecorder, sessionId: string): void;
+  /**
+   * R1：审批端口（可选）：resume 命令的最终裁决经 `ApprovalPort.complete?` 注入
+   * （实现方未提供/未实现 complete 时降级为纯事件落账，零行为破坏）。
+   */
+  approvals?: ApprovalPort | undefined;
 }

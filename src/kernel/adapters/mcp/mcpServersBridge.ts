@@ -13,7 +13,7 @@
  *
  * 用法（宿主启动时一次）：
  * ```ts
- * const runtime = Runtime.createRuntime(ConfigFactory.build({ ..., mcpServers }));
+ * const runtime = await Runtime.createRuntime(ConfigFactory.build({ ..., mcpServers }));
  * const bridge = await McpServersBridge.startFromRuntime(runtime); // 无 mcpServers 时返回 undefined
  * // ... 运行 agent ...
  * bridge?.close();

@@ -30,7 +30,7 @@ test('会话落盘可跨实例回放并续跑', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-kernel-replay-'));
   const storageRoot = join(workspaceRoot, 'sessions');
   try {
-    const buildAgent = (storage: JsonlStorage): Agent => {
+    const buildAgent = async (storage: JsonlStorage): Promise<Agent> => {
       const config = ConfigFactory.build({
         workspaceRoot,
         maxSteps: 4,
@@ -40,11 +40,11 @@ test('会话落盘可跨实例回放并续跑', async () => {
         approvals: new AutoApproval(),
         sandbox: new PassthroughSandbox(),
       });
-      return new Agent(Runtime.createRuntime(config));
+      return await new Agent(await Runtime.createRuntime(config));
     };
 
     const storage = new JsonlStorage(storageRoot);
-    const first = await buildAgent(storage).runTask('用一句话介绍自己');
+    const first = await (await buildAgent(storage)).runTask('用一句话介绍自己');
 
     const sessionFile = join(storageRoot, `${first.sessionId}.jsonl`);
     assert.ok(existsSync(sessionFile), 'JsonlStorage 应落盘 <sessionId>.jsonl');
@@ -59,7 +59,7 @@ test('会话落盘可跨实例回放并续跑', async () => {
     assert.deepEqual(revived, before);
 
     // 新 Agent 回放：取回全部历史，且回放本身不改写历史。
-    const second = buildAgent(storage);
+    const second = await buildAgent(storage);
     const replayed = await second.replay(first.sessionId);
     assert.deepEqual(replayed, before);
     assert.deepEqual(await storage.load(first.sessionId), before, '回放不得改写落盘历史');

@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync, readdirSync, statSync, openSync, closeSync, unlinkSync, writeSync } from 'node:fs';
 import { join, resolve, relative, dirname } from 'node:path';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
 import type { ToolCall, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
@@ -15,8 +15,16 @@ import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts'
  * 路径语义：`path` 相对记忆根（如 `/notes/todo.md`），resolve 后必须仍在记忆根内
  *（PATH_OUTSIDE_WORKSPACE 语义，fail-closed）；`view` 目录列清单、文件回原文；
  * `str_replace` 无命中即拒（不静默成功）；`rename` 目标存在即拒（不覆盖）。
+ *
+ * D6 写互斥：写类命令（create/str_replace/insert）在「读-改-写」窗口用
+ * `O_EXCL` 排他锁文件（`<target>.lock`）挡同进程/跨进程并发写；锁文件写入
+ * 持有者标记（pid+时刻），写完即删；残留锁按年龄（>30s）视为陈旧接管——
+ * 进程崩溃不永久锁死。
  */
 export class MemoryDirectoryTool {
+  /** 写锁的陈旧接管年龄（毫秒）：持锁进程崩溃后的自动恢复窗口。 */
+  private static readonly STALE_LOCK_MS = 30_000;
+
   /** 记忆根目录（绝对路径）。 */
   private readonly root: string;
 
@@ -110,7 +118,9 @@ export class MemoryDirectoryTool {
       return { callId: call.id, ok: false, error: `记忆路径不存在: ${call.arguments['path'] as string}` };
     }
     if (statSync(target).isDirectory()) {
-      const names = readdirSync(target).sort();
+      const names = readdirSync(target)
+        .sort()
+        .filter((name) => !name.endsWith('.lock'));
       const lines = names
         .map((name) => {
           const full = join(target, name);
@@ -121,7 +131,7 @@ export class MemoryDirectoryTool {
     return { callId: call.id, ok: true, output: readFileSync(target, 'utf8') };
   }
 
-  /** create：新文件（已存在即拒，不静默覆盖）。 */
+  /** create：新文件（已存在即拒，不静默覆盖）；写窗口持排他锁（D6）。 */
   private create(call: ToolCall, target: string): ToolResult {
     const text = call.arguments['file_text'];
     if (typeof text !== 'string') {
@@ -130,12 +140,56 @@ export class MemoryDirectoryTool {
     if (existsSync(target)) {
       return { callId: call.id, ok: false, error: `记忆文件已存在（不覆盖）: ${call.arguments['path'] as string}` };
     }
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, text, { encoding: 'utf8' });
-    return { callId: call.id, ok: true, output: `已创建 ${call.arguments['path'] as string}（${String(text.length)} 字符）` };
+    const release = this.withWriteLock(target);
+    if (typeof release === 'string') {
+      return { callId: call.id, ok: false, error: release };
+    }
+    try {
+      if (existsSync(target)) {
+        return { callId: call.id, ok: false, error: `记忆文件已存在（不覆盖）: ${call.arguments['path'] as string}` };
+      }
+      mkdirSync(dirname(target), { recursive: true });
+      writeFileSync(target, text, { encoding: 'utf8' });
+      return { callId: call.id, ok: true, output: `已创建 ${call.arguments['path'] as string}（${String(text.length)} 字符）` };
+    } finally {
+      release();
+    }
   }
 
-  /** str_replace：唯一命中才替换；无命中/多命中即拒。 */
+  /**
+   * 写互斥（D6）：对 `<target>.lock` 取排他锁；已存在且非陈旧（<30s）即拒绝，
+   * 陈旧（崩溃残留）接管并重写持有者。返回释放函数或失败说明。
+   */
+  private withWriteLock(target: string): (() => void) | string {
+    const lockPath = `${target}.lock`;
+    if (existsSync(lockPath)) {
+      const age = Date.now() - statSync(lockPath).mtimeMs;
+      if (age < MemoryDirectoryTool.STALE_LOCK_MS) {
+        return `记忆文件被并发写锁定（<30s，持锁可能仍在写）：${lockPath}`;
+      }
+      // 陈旧锁接管（崩溃残留）
+      unlinkSync(lockPath);
+    }
+    let fd: number;
+    try {
+      // 锁文件与目标同目录：create 场景目录可能尚不存在，先递归建（幂等）。
+      mkdirSync(dirname(lockPath), { recursive: true });
+      fd = openSync(lockPath, 'wx');
+    } catch {
+      return `记忆文件被并发写锁定（O_EXCL 竞争失败）：${lockPath}`;
+    }
+    writeSync(fd, `pid=${String(process.pid)} at=${String(Date.now())}`);
+    closeSync(fd);
+    return (): void => {
+      try {
+        unlinkSync(lockPath);
+      } catch {
+        // 已被接管者删除——幂等
+      }
+    };
+  }
+
+  /** str_replace：唯一命中才替换；无命中/多命中即拒；写窗口持排他锁（D6）。 */
   private strReplace(call: ToolCall, target: string): ToolResult {
     const oldStr = call.arguments['old_str'];
     const newStr = call.arguments['new_str'];
@@ -145,19 +199,27 @@ export class MemoryDirectoryTool {
     if (!existsSync(target) || statSync(target).isDirectory()) {
       return { callId: call.id, ok: false, error: `记忆文件不存在: ${call.arguments['path'] as string}` };
     }
-    const content = readFileSync(target, 'utf8');
-    const first = content.indexOf(oldStr);
-    if (first < 0) {
-      return { callId: call.id, ok: false, error: `old_str 无命中（不静默成功）` };
+    const release = this.withWriteLock(target);
+    if (typeof release === 'string') {
+      return { callId: call.id, ok: false, error: release };
     }
-    if (content.indexOf(oldStr, first + 1) >= 0) {
-      return { callId: call.id, ok: false, error: `old_str 多处命中（请加长上下文保证唯一）` };
+    try {
+      const content = readFileSync(target, 'utf8');
+      const first = content.indexOf(oldStr);
+      if (first < 0) {
+        return { callId: call.id, ok: false, error: `old_str 无命中（不静默成功）` };
+      }
+      if (content.indexOf(oldStr, first + 1) >= 0) {
+        return { callId: call.id, ok: false, error: `old_str 多处命中（请加长上下文保证唯一）` };
+      }
+      writeFileSync(target, content.slice(0, first) + newStr + content.slice(first + oldStr.length), 'utf8');
+      return { callId: call.id, ok: true, output: `已替换（1 处）` };
+    } finally {
+      release();
     }
-    writeFileSync(target, content.slice(0, first) + newStr + content.slice(first + oldStr.length), 'utf8');
-    return { callId: call.id, ok: true, output: `已替换（1 处）` };
   }
 
-  /** insert：按行插入（0 = 文件首；行号超界即拒）。 */
+  /** insert：按行插入（0 = 文件首；行号超界即拒）；写窗口持排他锁（D6）。 */
   private insert(call: ToolCall, target: string): ToolResult {
     const text = call.arguments['insert_text'];
     if (typeof text !== 'string') {
@@ -174,13 +236,21 @@ export class MemoryDirectoryTool {
     if (line < 0) {
       return { callId: call.id, ok: false, error: `insert_line 必须是非负整数（0 = 首行前）` };
     }
-    const lines = readFileSync(target, 'utf8').split('\n');
-    if (line > lines.length) {
-      return { callId: call.id, ok: false, error: `insert_line 越界（文件共 ${String(lines.length)} 行）` };
+    const release = this.withWriteLock(target);
+    if (typeof release === 'string') {
+      return { callId: call.id, ok: false, error: release };
     }
-    lines.splice(line, 0, text);
-    writeFileSync(target, lines.join('\n'), 'utf8');
-    return { callId: call.id, ok: true, output: `已在第 ${String(line)} 行前插入` };
+    try {
+      const lines = readFileSync(target, 'utf8').split('\n');
+      if (line > lines.length) {
+        return { callId: call.id, ok: false, error: `insert_line 越界（文件共 ${String(lines.length)} 行）` };
+      }
+      lines.splice(line, 0, text);
+      writeFileSync(target, lines.join('\n'), 'utf8');
+      return { callId: call.id, ok: true, output: `已在第 ${String(line)} 行前插入` };
+    } finally {
+      release();
+    }
   }
 
   /** delete：文件或空目录（存在性检查后删除）。 */

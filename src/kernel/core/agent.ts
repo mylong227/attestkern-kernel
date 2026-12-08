@@ -1,10 +1,9 @@
 import type { FileAttachment,ImageContent } from '../../contracts/ports/model/model.ts';
-import type { DelegationToken,DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
+import type { DelegationUsage } from '../../contracts/ports/runtime/delegation.ts';
 import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 
 import type { OmniHarnessRuntime } from '../../contracts/ports/composition/omniHarnessRuntime.ts';
 import type { AgentPort,AgentResult,ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
-import { ErrorCode,OmniError } from '../../contracts/errors/omniError.ts';
 import type { CheckpointManagerPort } from '../../contracts/ports/runtime/checkpointManager.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 import { ConfigSections,type ConfigView } from '../config/configSections.ts';
@@ -29,8 +28,8 @@ import { AgentStepAssembler } from './agentStepAssembler.ts';
 import { AgentTurnFinalizer } from './agentTurnFinalizer.ts';
 import { AgentTurnSetup } from './agentTurnSetup.ts';
 import { AppendOnlyEventLog } from './appendOnlyEventLog.ts';
-import { InterruptedToolCalls } from './interruptedToolCalls.ts';
-import { PendingRequestFactory } from './pendingRequestFactory.ts';
+import { AgentResultMapper } from './agent/agentResultMapper.ts';
+import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { CheckpointManager } from './checkpointManager.ts';
 import { EffectJournal } from './effectJournal.ts';
 import { LongHorizonCoordinator } from './longHorizonCoordinator.ts';
@@ -163,7 +162,7 @@ export class Agent implements AgentPort {
     });
     this.delegationUsage =
       this.sections.security.delegationUsage ??
-      Agent.delegationUsageOf(this.sections.security.delegation);
+      AgentResultMapper.delegationUsageOf(this.sections.security.delegation);
     // M59 能力数据流防火墙：capflow.mode 配置且非 off 才构造（台账 + 策略一起）；
     // 策略文件（默认 defaults/capflow-policy.json 或 policyPath）不合 Schema 构造即抛
     // ——fail-closed 在启动期暴露，绝不静默回落宽松策略。
@@ -195,18 +194,6 @@ export class Agent implements AgentPort {
       sessions: this.sessions,
       steering: this.steering,
     });
-  }
-
-  /**
-   * 由会话委托令牌派生默认预算（显式 `delegationUsage` 优先；这里只在缺省时兜底）。
-   * @param delegation 会话令牌；未配置委托时为 undefined。
-   * @returns 起始 used=0 的预算；无委托时 undefined。
-   */
-  private static delegationUsageOf(delegation: DelegationToken | undefined): DelegationUsage | undefined {
-    if (delegation === undefined) return undefined;
-    const maxCalls = delegation.authority.maxCalls;
-    if (maxCalls === undefined) return { used: 0 };
-    return { used: 0, maxCalls };
   }
 
   /**
@@ -398,9 +385,11 @@ export class Agent implements AgentPort {
    * 恢复挂起回合（R1 一等 interrupt/resume）：按命令注入结论并继续同一回合。
    *
    * 与 `resume(sessionId, prompt)` 的分工：本方法消费最近一条 `turn_interrupted`
-   * 登记的挂起项——命令校验（requestId 存在 / resumeToken 匹配 / override 形状）
-   * 全部在此处完成；校验通过落 `turn_resumed` 审计锚，随后按 approve/deny/override
-   * 三路续跑。伪造或不完整命令 fail-closed 抛 `RESUME_INVALID`。
+   * 登记的挂起项——命令校验（requestId 存在 / resumeToken 匹配 / **payloadDigest
+   * 现场复核** / override 形状）与原子登记收进 `AgentResumeGate`；approve/deny/override
+   * 由 `ResumeCommandResolver` 在回合开场**确定性落账**（deny 补失败结果、approve/override
+   * 以新 callId 重构造 tool_call 走完整门禁链）。伪造、漂移或不完整命令 fail-closed
+   * 抛 `RESUME_INVALID`。
    * @param sessionId 挂起会话 id。
    * @param commands 恢复命令列表（对最近挂起项逐条注入）。
    * @returns 续跑后的会话结果（挂起 tool_call 经注入结论闭环配对）。
@@ -409,42 +398,9 @@ export class Agent implements AgentPort {
     sessionId: string,
     commands: readonly ResumeCommand[],
   ): Promise<AgentResult> {
-    const events = await this.eventsOf(sessionId);
-    const suspended = InterruptedToolCalls.suspendedRequestsOf(events);
-    const byId = new Map<string, { requestId: string; resumeToken: string }>(
-      suspended.map((entry) => [entry.requestId, entry]),
-    );
-    for (const command of commands) {
-      const pending = byId.get(command.requestId);
-      if (pending === undefined) {
-        throw new OmniError(ErrorCode.RESUME_INVALID, `requestId 无对应挂起项：${command.requestId}`);
-      }
-      PendingRequestFactory.assertResumeMatches(
-        // 仅校验用：从事件 payload 还原的窄形状已含 token；构造完整对象供校验器读。
-        {
-          requestId: pending.requestId,
-          kind: 'approval',
-          toolName: '',
-          target: '',
-          payloadDigest: '',
-          createdAtMs: 0,
-          resumeToken: pending.resumeToken,
-        },
-        command,
-      );
-      this.recordResume(sessionId, command);
-    }
+    await AgentResumeGate.admit((id) => this.eventsOf(id), sessionId, commands);
     return this.continueSession(sessionId, '', sessionId, undefined, undefined);
   }
-
-  /** 记录一条恢复审计锚（turn_resumed）；continueSession 开场按序消费并落事件。 */
-  private recordResume(sessionId: string, command: ResumeCommand): void {
-    void sessionId;
-    this.pendingResumes.push(command);
-  }
-
-  /** R1：待落流的恢复命令（continueSession 开场时按序消费并落 turn_resumed 事件）。 */
-  private readonly pendingResumes: ResumeCommand[] = [];
 
   /**
    * 分叉会话：复制历史事件到新 sessionId，独立演进不影响原会话。
@@ -563,7 +519,7 @@ export class Agent implements AgentPort {
       // 开场依赖（技能/规划/长时程）：以箭头回调注入，避免把 Agent 的私有方法暴露给 setup。
       // `openSession` 的返回值为本会话策略快照哈希：开场同步执行，随后注入 StepRunner 供审计链使用。
       let policySnapshotHash = '';
-      const effectivePrompt = AgentTurnSetup.beginTurn(
+      const effectivePrompt = await AgentTurnSetup.beginTurn(
         {
           openSession: (rec, log, text, id, turnMode) => {
             policySnapshotHash = this.openSession(rec, log, text, id, turnMode);
@@ -571,11 +527,10 @@ export class Agent implements AgentPort {
           requirePlanning: (text, rec) => this.maybeRequirePlanning(text, rec),
           beginLongHorizon: (text, rec, id) => this.longHorizon.begin(text, rec, id),
           resolveInterrupted: (call) => effectJournal?.explain(call.callId),
+          approvals: this.runtime.approvals,
         },
         { mode, prompt, sessionId, eventLog, recorder, images, files,
-          ...(this.pendingResumes.length > 0
-            ? { resumes: this.pendingResumes.splice(0, this.pendingResumes.length) }
-            : {}) },
+          ...(AgentResumeGate.drain() !== undefined ? { resumes: AgentResumeGate.drain() } : {}) },
       );
       const effort = AgentTurnSetup.executorReasoningEffort(
         this.sections.model.reasoning,
@@ -605,7 +560,7 @@ export class Agent implements AgentPort {
       // 的一次失败若被收尾保存恢复，数据是完整的，不得再用 persister 的历史失败标记
       // 误报 persisted:false（mid-turn 失败可见性由 persist.failed 告警承担）。
       const persistenceFailure = persistenceError;
-      return Agent.resultOf(sessionId, outcome, eventLog.all(), {
+      return AgentResultMapper.resultOf(sessionId, outcome, eventLog.all(), {
         persisted: persistenceFailure === undefined,
         ...(persistenceFailure === undefined ? {} : { error: persistenceFailure }),
       });
@@ -728,43 +683,6 @@ export class Agent implements AgentPort {
   }
 
   /**
-   * 组装任务结果（把回合产出映射为端口契约的 `AgentResult`）。
-   *
-   * `truncated` / `aborted` 如实透传：「步数耗尽」不等于「任务完成」，子代理与工作流步骤据此
-   * 避免把兜底摘要读成完成（2026-09-26 审计 F10）。
-   * @param sessionId 会话 ID。
-   * @param outcome 回合结果。
-   * @param events 本会话全部事件。
-   * @returns 端口契约的任务结果。
-   */
-  private static resultOf(
-    sessionId: string,
-    outcome: TurnOutcome,
-    events: readonly SessionEvent[],
-    persistence: { readonly persisted: boolean; readonly error?: string } = { persisted: true },
-  ): AgentResult {
-    return {
-      sessionId,
-      finalText: outcome.finalText,
-      steps: outcome.steps,
-      events,
-      truncated: outcome.truncated,
-      aborted: outcome.aborted,
-      // 2026-11-07 审计 P1-19：落盘是 fail-soft，但结果里必须能看见「本回合是否落盘成功」。
-      persisted: persistence.persisted,
-      ...(persistence.error === undefined ? {} : { persistenceError: persistence.error }),
-      // G3-V2：验证状态如实透传（`unverified` 不得被上层读成"验证通过"）。
-      verificationState: outcome.verificationState,
-      // 2026-10-28：子代 token 用量必须回传，否则父级看不到派生成本（audit A4）。
-      usageTokens: outcome.usageTokens,
-      // R1 一等 interrupt/resume：挂起收尾如实透传，宿主持久化 pendingRequests 并 resume 注入。
-      ...(outcome.interrupted === true
-        ? { interrupted: true, pendingRequests: outcome.pendingRequests ?? [] }
-        : {}),
-    };
-  }
-
-  /**
    * 构建回合执行器（V2：注入取消信号 + 失控检测 + 增量持久化）。
    * @param recorder 会话记录器，回合内全部事件经其写入事件流并广播。
    * @param cancel 会话级取消令牌，其 AbortSignal 贯穿模型请求 fetch。
@@ -812,3 +730,4 @@ export class Agent implements AgentPort {
     );
   }
 }
+

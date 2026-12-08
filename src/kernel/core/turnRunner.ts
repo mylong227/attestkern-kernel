@@ -43,7 +43,9 @@ export type { TurnServices } from "./turnRunner/turnServices.ts";
  */
 const MAX_CONSECUTIVE_EMPTY = 3;
 
+import { TurnBudgetNotices } from "./turnRunner/turnBudgetNotices.ts";
 import type { TurnRunnerOptions } from "./turnRunner/turnRunnerOptions.ts";
+import { TurnReadoutCapture } from "./turnRunner/turnReadoutCapture.ts";
 
 /** 回合执行器：0..n 步，直到模型输出文本（任务完成）；`maxSteps > 0` 时才额外受步数上限约束。 */
 export class TurnRunner {
@@ -57,10 +59,8 @@ export class TurnRunner {
   private readonly stepRunner: StepRunner;
   /** 会话记录器。 */
   private readonly recorder: SessionRecorder;
-  /** 本回合逐步捕获的缓存读数（M88 逐步入账；run 起点清空；可变数组 + 读时快照——二轮 P3-4 消除逐步展开拷贝）。 */
-  private readonly turnReadouts: ContextCacheReadout[] = [];
-  /** 已捕获读数对应的完成请求序号（捕获闸门：半途返回不得重复入账上一步读数）。 */
-  private capturedRequestCount = 0;
+  /** 本回合逐步读数捕获器（M88 逐步入账；捕获/闸门/快照收在 {@link TurnReadoutCapture}）。 */
+  private readonly readoutCapture: TurnReadoutCapture;
 
   /**
    * 本回合逐步捕获的缓存读数（M88 逐步入账）。
@@ -70,7 +70,7 @@ export class TurnRunner {
    * （含失败路径）统一冲账进内核级台账。
    */
   public get readoutsOfTurn(): readonly ContextCacheReadout[] {
-    return this.turnReadouts.slice();
+    return this.readoutCapture.all;
   }
 
   /**
@@ -84,39 +84,6 @@ export class TurnRunner {
 
   /** 本回合已上报的 token：只读 `StepRunner` 的账本（主请求 / 续写 / 兜底 / 辅助 / 失败调用同源入账，不另加逐步累加；usage 缺失的调用不计，绝不臆造）。 */
   private get spentTokens(): number { return this.stepRunner.measuredTokensOfTurn ?? 0; }
-
-  /**
-   * 捕获本步缓存读数：只在**确有新请求完成**时入列（`stepRunner.completedRequests` 闸门）——
-   * 预算熔断等半途返回时 `usageOfLastStep`/`contextOfLastStep` 仍是上一步的值，
-   * 直接捕获会重复入账虚增 Σ。消息/工具/间隔信号有则带上，「没测到」如实缺省、不臆造 0。
-   */
-  private captureStepReadout(): void {
-    const completed = this.stepRunner.completedRequests;
-    if (completed === this.capturedRequestCount) {
-      return;
-    }
-    this.capturedRequestCount = completed;
-    const context = this.stepRunner.contextOfLastStep;
-    const usage = this.stepRunner.usageOfLastStep;
-    if (context === undefined && usage === undefined) {
-      return;
-    }
-    const gapMs = this.stepRunner.gapOfLastStep;
-    this.turnReadouts.push({
-      recordedAtMs: Date.now(),
-      ...(context?.prefixReuseRatio !== undefined
-        ? { prefixReuseRatio: context.prefixReuseRatio }
-        : {}),
-      ...(context?.toolsPrefixReuseRatio !== undefined
-        ? { toolsPrefixReuseRatio: context.toolsPrefixReuseRatio }
-        : {}),
-      ...(usage?.promptTokens !== undefined ? { promptTokens: usage.promptTokens } : {}),
-      ...(usage?.cachedPromptTokens !== undefined
-        ? { cachedPromptTokens: usage.cachedPromptTokens }
-        : {}),
-      ...(gapMs !== undefined ? { gapMs } : {}),
-    });
-  }
 
   /** 步数上限。 */
   private readonly maxSteps: number;
@@ -162,6 +129,7 @@ export class TurnRunner {
     const reviewer = completion.reviewer;
     this.stepRunner = options.stepRunner;
     this.recorder = options.recorder;
+    this.readoutCapture = new TurnReadoutCapture(options.stepRunner);
     this.maxSteps = options.policy.maxSteps;
     this.tokenBudget = options.policy.tokenBudget;
     this.softTokenBudget = options.policy.softTokenBudget;
@@ -223,8 +191,7 @@ export class TurnRunner {
     // 基线永不建立 ⇒ exceeded() 恒 false，整个信封是死代码；二轮自查 P0）。
     this.turnCostEnvelope?.begin();
     // M88 逐步入账：本回合读数从零捕获（TurnRunner 实例虽每回合新建，这里仍是防御性复位）。
-    this.turnReadouts.length = 0;
-    this.capturedRequestCount = 0;
+    this.readoutCapture.reset();
     const workflow = await this.prepareWorkflow();
     // 标记回合起点：finalText 只认本回合产出的 assistant，避免 resume 时串到历史答案（#OBS-10）。
     this.recorder.markTurnStart();
@@ -245,8 +212,16 @@ export class TurnRunner {
      * R1 一等 interrupt/resume：本回合的挂起项（审批等待超时且挂起模式时非空）。
      * 挂起是**新增退出路径**——不触碰 truncated/aborted 语义：挂起回合如实上报
      * `interrupted:true + pendingRequests`，`truncated/aborted` 均为 false。
+     * D7 复位：读后即清（挂起收尾消费完就复位）——同一 TurnRunner 实例虽每回合新建，
+     * 但防御性复位保证挂起状态绝不跨回合/跨收尾路径泄漏。
      */
     const suspended = (): ApprovalSuspendedError | undefined => this.suspension;
+    /** R1：消费挂起项并复位（收尾路径专用——读完即清，防状态泄漏）。 */
+    const takeSuspension = (): ApprovalSuspendedError | undefined => {
+      const value = this.suspension;
+      this.suspension = undefined;
+      return value;
+    };
     // 不限步数（0/undefined/负数都按不限处理）：终止由「模型产出结论 / 预算 / 行为护栏 / 取消」决定。
     try {
       while (!(this.maxSteps > 0) || steps < this.maxSteps) {
@@ -254,7 +229,7 @@ export class TurnRunner {
       TurnRunner.assertNotAborted(context.signal);
       const stepped = await this.stepOnce(context, steps);
       // M88 逐步入账：本步一旦确有请求完成就捕获读数（预算熔断的半途返回被闸门挡住）。
-      this.captureStepReadout();
+      this.readoutCapture.capture();
       if (suspended() !== undefined) {
         // R1：挂起退出——直接跳出回合循环走挂起收尾（不走 truncated/aborted/兜底总结）。
         break;
@@ -289,7 +264,7 @@ export class TurnRunner {
           todoReminded,
           context.signal,
         );
-        const budget = this.applyTokenBudgets(this.spentTokens, steps, softBudgetNudged);
+        const budget = this.applyTokenBudgets(this.spentTokens, softBudgetNudged);
         softBudgetNudged = budget.softNudged;
         if (budget.stop || this.applyCostEnvelope()) break;
         if (action !== 'done') {
@@ -309,26 +284,13 @@ export class TurnRunner {
     } finally {
       // M92 二轮 P2-5：「请求完成但步后段抛错」（工具取消/审批路径）的读数经闸门补捕获——
       // 正常路径此处 serial 已一致（循环内已捕获）⇒ no-op；异常路径 serial 前进 ⇒ 补上。
-      this.captureStepReadout();
+      this.readoutCapture.capture();
     }
     // R1 挂起收尾：审批等待挂起时，回合以 interrupted 收尾——不生成兜底总结、不判引用，
     // 落 turn_interrupted 事件（登记全部挂起项与 token），truncated/aborted 均为 false
-    //（挂起不是「没做完」，是等待外部裁决的控制流暂停）。
+    //（挂起不是「没做完」，是等待外部裁决的控制流暂停）。读后即清（D7）。
     if (suspended() !== undefined) {
-      const pending = suspended()!.pendingRequest;
-      this.recorder.turnInterrupted([pending], 'approval-suspended');
-      const outcome = await this.closeTurn({
-        sessionId: context.sessionId,
-        steps,
-        usageTokens: this.spentTokens,
-        aborted: false,
-        truncated: false,
-        finalText: undefined,
-        verificationState: claim.verificationState,
-        interrupted: true,
-        pendingRequests: [pending],
-      });
-      return outcome;
+      return this.closeSuspended(context.sessionId, steps, claim.verificationState, takeSuspension()!.pendingRequest);
     }
     // 中断后生成交接；自然收敛时复用结论，不增加模型调用。
     let finalText: string | undefined;
@@ -338,7 +300,7 @@ export class TurnRunner {
       // M92 二轮 P2-1：finalize 兜底请求（含两段式回退）的读数经闸门补捕获——
       // finalize 完成后已写 lastContext/lastUsage/gap（completedRequests 推进）；
       // finalize 异常（取消上抛）时已完成段同样入账。
-      this.captureStepReadout();
+      this.readoutCapture.capture();
     }
     // R10/A2（review P1）：兜底总结（步数耗尽 / 空转 / 失控）不经过
     // `CompletionJudge.handleClaim`，引用检查要在这里补一次：有文件写类成功 + 文本零引用
@@ -437,7 +399,7 @@ export class TurnRunner {
     this.persister?.schedule();
     // 软预算只提醒、硬预算才停止：两步都集中在一个方法里，避免 run() 继续膨胀。
     // 用量读账本（{@link spentTokens}）：兜底 / 辅助 / 失败调用与主请求同源，不再另加一份逐步累加。
-    const budget = this.applyTokenBudgets(this.spentTokens, steps, softBudgetNudged);
+    const budget = this.applyTokenBudgets(this.spentTokens, softBudgetNudged);
     // M57 回合成本信封：基线差分超限即停（硬门；事件如实留痕，不与 token 预算混算）。
     const envelopeStop = this.applyCostEnvelope();
     return { softBudgetNudged: budget.softNudged, stop: budget.stop || envelopeStop };
@@ -546,39 +508,20 @@ export class TurnRunner {
   /**
    * 应用软/硬 token 预算：软预算只写一次收尾提醒，硬预算返回 `stop=true`。
    * @param usageTokens 本回合累计 token。
-   * @param steps 当前步数。
    * @param softNudged 软预算是否已提醒过。
    * @returns 是否停止步进 + 更新后的软提醒标记。
    */
   private applyTokenBudgets(
     usageTokens: number,
-    steps: number,
     softNudged: boolean,
   ): { readonly stop: boolean; readonly softNudged: boolean } {
     let nudged = softNudged;
     if (this.softTokenBudget > 0 && !nudged && (usageTokens >= this.softTokenBudget || this.stepRunner.nearSoftTokenBudget)) {
       nudged = true;
-      log.warn('turn.soft_token_budget_nudge', {
-        steps,
-        usageTokens,
-        softBudget: this.softTokenBudget,
-      });
-      this.recorder.system(
-        HarnessTexts.runtime('softBudgetNotice', {
-          usage: String(usageTokens),
-          budget: String(this.softTokenBudget),
-        }),
-      );
-      this.stepRunner.enterBudgetWrapUp?.();
+      TurnBudgetNotices.softNudge(this.recorder, () => this.stepRunner.enterBudgetWrapUp?.(), usageTokens, this.softTokenBudget);
     }
     if (this.tokenBudget > 0 && usageTokens >= this.tokenBudget) {
-      log.warn('turn.token_budget_reached', { steps, usageTokens, budget: this.tokenBudget });
-      this.recorder.system(
-        HarnessTexts.runtime('hardBudgetNotice', {
-          usage: String(usageTokens),
-          budget: String(this.tokenBudget),
-        }),
-      );
+      TurnBudgetNotices.hardStop(this.recorder, usageTokens, this.tokenBudget);
       return { stop: true, softNudged: nudged };
     }
     return { stop: false, softNudged: nudged };
@@ -622,6 +565,35 @@ export class TurnRunner {
         error: ErrorMessage.of(error),
       });
     }
+  }
+
+  /**
+   * R1 挂起收尾（run 的挂起退出路径抽出）：落 turn_interrupted 事件并以 interrupted
+   * outcome 关回合（不走 truncated/aborted/兜底总结语义）。
+   * @param sessionId 会话 id。
+   * @param steps 已用步数。
+   * @param verificationState 本回合验证状态。
+   * @param pending 挂起项（读后即清后的快照）。
+   * @returns interrupted 回合结果。
+   */
+  private async closeSuspended(
+    sessionId: string,
+    steps: number,
+    verificationState: VerificationState | undefined,
+    pending: PendingRequest,
+  ): Promise<TurnOutcome> {
+    this.recorder.turnInterrupted([pending], 'approval-suspended');
+    return this.closeTurn({
+      sessionId,
+      steps,
+      usageTokens: this.spentTokens,
+      aborted: false,
+      truncated: false,
+      finalText: undefined,
+      verificationState,
+      interrupted: true,
+      pendingRequests: [pending],
+    });
   }
 
   /**

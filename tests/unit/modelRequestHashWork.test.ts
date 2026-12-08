@@ -197,7 +197,7 @@ test('真实回合：相邻两步发给模型的请求共享消息对象，请�
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
     });
-    await new Agent(Runtime.createRuntime(config)).runTask('走三步', undefined, undefined, 'hash-work-session');
+    await new Agent(await Runtime.createRuntime(config)).runTask('走三步', undefined, undefined, 'hash-work-session');
     assert.equal(requests.length, 3, '两次工具调用 + 一次收尾文本');
     assert.ok((requests[2]?.messages.length ?? 0) > (requests[0]?.messages.length ?? 0), '后面的步确实追加了消息');
     assert.deepEqual(rehashedOld, [0, 1, 1], '第 2、3 步只重算上一步的末条，稳定前缀没有重新规范化');

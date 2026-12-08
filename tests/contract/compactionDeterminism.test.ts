@@ -106,7 +106,7 @@ const runOnce = async (): Promise<RunOutcome> => {
       compactionMaxTokens: 2000,
       compactionKeepRecent: 2,
     });
-    await new Agent(Runtime.createRuntime(config)).runTask(`请记住${MAGIC}，跑完笔记流程后告诉我`);
+    await new Agent(await Runtime.createRuntime(config)).runTask(`请记住${MAGIC}，跑完笔记流程后告诉我`);
     return { projections, totalModelCalls: totalCalls, auxiliaryRoles };
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });

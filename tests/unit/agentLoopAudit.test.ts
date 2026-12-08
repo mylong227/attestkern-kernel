@@ -43,12 +43,12 @@ process.env.OMNI_REPO_MAP = '0';
 const WS_ROOT = await mkdtemp(join(tmpdir(), 'omni-audit-'));
 
 /** 构造 Agent（内存存储，模型可注入；`configExtra` 透传任意 OmniHarnessConfig 字段）。 */
-const buildAgent = (
+const buildAgent = async (
   storage: StoragePort,
   model: ModelPort,
   maxSteps = 4,
   configExtra: Record<string, unknown> = {},
-): Agent => {
+): Promise<Agent> => {
   const config = ConfigFactory.build({
     workspaceRoot: WS_ROOT,
     maxSteps,
@@ -59,7 +59,7 @@ const buildAgent = (
     events: new SilentEventPort(),
     ...configExtra,
   });
-  return new Agent(Runtime.createRuntime(config));
+  return new Agent(await Runtime.createRuntime(config));
 }
 
 const allowApproval: ApprovalPort = { name: 'allow', decide: async () => 'allow' };
@@ -94,11 +94,11 @@ const emptyModel: ModelPort = {
 // ─────────────────────────────────────────────────────────────────────────────
 test('A. resume 会话本轮无输出时，finalText 不得串到上一轮历史答案', async () => {
   const storage = new MemoryStorage();
-  const first = await buildAgent(storage, new MockModel()).runTask('第一次任务');
+  const first = await (await buildAgent(storage, new MockModel())).runTask('第一次任务');
   assert.ok(first.finalText !== undefined && first.finalText !== '', '首轮应有文本');
 
   // 第二轮模型空转（不产文本、不调工具）。
-  const second = await buildAgent(storage, emptyModel, 4).resume(first.sessionId, '继续做');
+  const second = await (await buildAgent(storage, emptyModel, 4)).resume(first.sessionId, '继续做');
 
   assert.notEqual(
     second.finalText,
@@ -201,7 +201,7 @@ test('D. 模型抛异常时，已产生的事件仍应落盘（不丢会话历�
       throw new Error('上游模型 500');
     },
   };
-  const agent = buildAgent(spy, boom, 4);
+  const agent = await buildAgent(spy, boom, 4);
 
   let threw = false;
   try {
@@ -223,7 +223,7 @@ test('D. 模型抛异常时，已产生的事件仍应落盘（不丢会话历�
 // ─────────────────────────────────────────────────────────────────────────────
 test('E. 模型抛异常时，转录里应留一条【回合失败】system 事件（含错误原因）', async () => {
   const storage = new MemoryStorage();
-  const first = await buildAgent(storage, new MockModel()).runTask('先跑通一轮拿到会话');
+  const first = await (await buildAgent(storage, new MockModel())).runTask('先跑通一轮拿到会话');
 
   const boom: ModelPort = {
     name: 'boom',
@@ -233,7 +233,7 @@ test('E. 模型抛异常时，转录里应留一条【回合失败】system 事�
   };
   let threw = false;
   try {
-    await buildAgent(storage, boom, 4).resume(first.sessionId, '再炸一轮');
+    await (await buildAgent(storage, boom, 4)).resume(first.sessionId, '再炸一轮');
   } catch {
     threw = true;
   }
@@ -253,7 +253,7 @@ test('E. 模型抛异常时，转录里应留一条【回合失败】system 事�
 
 test('F. 用户主动中止回合时，转录里不得出现【回合失败】（中止不是失败）', async () => {
   const storage = new MemoryStorage();
-  const first = await buildAgent(storage, new MockModel()).runTask('先跑通一轮拿到会话');
+  const first = await (await buildAgent(storage, new MockModel())).runTask('先跑通一轮拿到会话');
 
   let started = false;
   const hanging: ModelPort = {
@@ -271,7 +271,7 @@ test('F. 用户主动中止回合时，转录里不得出现【回合失败】�
       return { text: 'unreachable' };
     },
   };
-  const agent = buildAgent(storage, hanging, 4);
+  const agent = await buildAgent(storage, hanging, 4);
   const run = agent.resume(first.sessionId, '挂起的回合');
   for (let i = 0; i < 200 && !started; i += 1) {
     await new Promise((r) => setTimeout(r, 10));
@@ -311,7 +311,7 @@ test('G. 可重试模型错误不杀死回合：步级重试后收敛，且转�
       return { text: '恢复完成' };
     },
   };
-  const agent = buildAgent(storage, flaky, 4, { modelRetry: false });
+  const agent = await buildAgent(storage, flaky, 4, { modelRetry: false });
 
   const result = await agent.runTask('瞬时抖动任务');
 
@@ -332,7 +332,7 @@ test('G. 可重试模型错误不杀死回合：步级重试后收敛，且转�
 
 test('G2. 步级重试超限（连续 3 次 429）仍按回合失败收口（fail-closed 不变）', async () => {
   const storage = new MemoryStorage();
-  const first = await buildAgent(storage, new MockModel()).runTask('先跑通一轮拿到会话');
+  const first = await (await buildAgent(storage, new MockModel())).runTask('先跑通一轮拿到会话');
 
   const always: ModelPort = {
     name: 'always-429',
@@ -342,7 +342,7 @@ test('G2. 步级重试超限（连续 3 次 429）仍按回合失败收口（fai
   };
   let threw = false;
   try {
-    await buildAgent(storage, always, 4, { modelRetry: false }).resume(first.sessionId, '持续限流任务');
+    await (await buildAgent(storage, always, 4, { modelRetry: false })).resume(first.sessionId, '持续限流任务');
   } catch {
     threw = true;
   }
@@ -377,7 +377,7 @@ test('H. M19-c：主模型过载（529）自动切换备用模型（LR-04 死代
     name: 'backup',
     generate: async (): Promise<ModelOutput> => ({ text: '备用模型接管' }),
   };
-  const agent = buildAgent(storage, overloaded, 4, {
+  const agent = await buildAgent(storage, overloaded, 4, {
     modelRetry: false,
     fallbackModel: backup,
   });
@@ -418,7 +418,7 @@ test('I. M19-d：工具连续失败 3 次后，下一步上下文注入【工具
     },
   };
   // 注：boom_tool 不在 RETRYABLE_TOOLS 白名单，失败一次即落结果，不重试。
-  const agent = buildAgent(storage, scripted, 8, { tools: failingTool });
+  const agent = await buildAgent(storage, scripted, 8, { tools: failingTool });
 
   const result = await agent.runTask('毒工具任务');
 
@@ -450,7 +450,7 @@ test('J. M19-e：挂死工具被看门狗放弃——补失败结果、回合继
       return { text: '看门狗后继续' };
     },
   };
-  const agent = buildAgent(storage, scripted, 4, { tools: hangingTool, toolCallTimeoutMs: 50 });
+  const agent = await buildAgent(storage, scripted, 4, { tools: hangingTool, toolCallTimeoutMs: 50 });
 
   const started = Date.now();
   const result = await agent.runTask('挂死任务');

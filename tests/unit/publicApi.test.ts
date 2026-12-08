@@ -33,7 +33,7 @@ test('公开入口可独立完成一次 headless 回合', async () => {
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
     });
-    const result = await new Agent(Runtime.createRuntime(config)).runTask('用一句话介绍自己');
+    const result = await new Agent(await Runtime.createRuntime(config)).runTask('用一句话介绍自己');
     assert.equal(result.finalText, '任务完成（模拟模型适配器输出）');
     assert.ok(result.steps >= 2, 'MockModel 首步应触发工具调用，至少两步收敛');
   } finally {

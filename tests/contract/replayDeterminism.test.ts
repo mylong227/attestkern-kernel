@@ -81,7 +81,7 @@ const runOnce = async (delays: readonly [number, number, number]): Promise<strin
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const result = await new Agent(Runtime.createRuntime(config)).runTask('重放确定性演练');
+    const result = await new Agent(await Runtime.createRuntime(config)).runTask('重放确定性演练');
     const events: readonly SessionEvent[] = await storage.load(result.sessionId);
     // 事件流的确定性投影：类型 + callId 序列（id/timestamp 是非确定元数据）。
     return events.map(

@@ -49,7 +49,7 @@ test('m6-mcp-server-wired：装配器起真实 HTTP 端点，initialize + tools/
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const server = McpHttpAssembly.create(runtime, {
       workspaceRoot,
       http: { host: '127.0.0.1', port: 0 },
@@ -126,7 +126,7 @@ test('m6-mcp-capability-honest：注入 ResourcePort 时声明 listChanged 而�
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const server = McpHttpAssembly.create(runtime, {
       workspaceRoot,
       http: { host: '127.0.0.1', port: 0 },
@@ -189,7 +189,7 @@ test('m6-mcp-server-origin-guard：未配置令牌也不得跳过 Host/Origin（
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     // 无令牌（默认形态）：bind 回环即可，Host/Origin 仍必须校验。
     const server = McpHttpAssembly.create(runtime, {
       workspaceRoot,

@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { connect } from 'node:net';
-import { EgressProxy } from '../../src/kernel/adapters/sandbox/egressProxy.js';
+import { EgressProxy, EgressProxyLauncher } from '../../src/sandbox.ts';
 
 /** R2：本地出口代理契约（fail-closed 白名单 + CONNECT 隧道）。 */
 describe('EgressProxy', () => {
@@ -16,8 +16,11 @@ describe('EgressProxy', () => {
     await proxy2?.stop();
   });
 
-  const startWith = async (allowedHosts: readonly string[]): Promise<number> => {
-    const p = new EgressProxy({ allowedHosts });
+  const startWith = async (
+    allowedHosts: readonly string[],
+    allowedPorts?: readonly number[],
+  ): Promise<number> => {
+    const p = new EgressProxy({ allowedHosts, ...(allowedPorts !== undefined ? { allowedPorts } : {}) });
     proxy = p;
     await p.start();
     return p.port;
@@ -100,8 +103,31 @@ describe('EgressProxy', () => {
     expect(result.status).not.toBe(403);
   });
 
+  it('D4 SSRF 复核：allowlist 命中但目标是私网/元数据 IP 时仍拒（403）', async () => {
+    // allowlist 含 example.com（域名）——IP 字面量目标不命中 allowlist 也会被 SSRF 复核拦；
+    // 这里验证「白名单含 IP 形态条目时」也不放行私网。
+    const port = await startWith(['169.254.169.254', '127.0.0.1']);
+    const metadata = await connectSend(port, `CONNECT 169.254.169.254:80 HTTP/1.1\r\n\r\n`);
+    expect(metadata.status).toBe(403);
+    const loopback = await connectSend(port, `CONNECT 127.0.0.1:8080 HTTP/1.1\r\n\r\n`);
+    expect(loopback.status).toBe(403);
+  });
+
+  it('D5 端口白名单：非空时只放行列举端口；非法端口条目 fail-closed 丢弃', async () => {
+    const port = await startWith(['example.com'], [443]);
+    const allowed = await connectSend(port, `CONNECT example.com:443 HTTP/1.1\r\n\r\n`);
+    expect(allowed.status).not.toBe(403);
+    const denied = await connectSend(port, `CONNECT example.com:8080 HTTP/1.1\r\n\r\n`);
+    expect(denied.status).toBe(403);
+    // 非法端口条目（0/负数/超界）被丢弃后白名单仍按合法条目工作
+    const port2 = await startWith(['example.com'], [443, 0, -1, 70000]);
+    const stillAllowed = await connectSend(port2, `CONNECT example.com:443 HTTP/1.1\r\n\r\n`);
+    expect(stillAllowed.status).not.toBe(403);
+    const stillDenied = await connectSend(port2, `CONNECT example.com:80 HTTP/1.1\r\n\r\n`);
+    expect(stillDenied.status).toBe(403);
+  });
+
   it('EgressProxyLauncher.launch：启动并回填 proxyPort；stop 后端口复位', async () => {
-    const { EgressProxyLauncher } = await import('../../src/kernel/adapters/sandbox/egressProxyLauncher.js');
     const { proxy, resolved } = await EgressProxyLauncher.launch({ allowedHosts: ['example.com'] });
     proxy2 = proxy;
     expect(proxy.running).toBe(true);

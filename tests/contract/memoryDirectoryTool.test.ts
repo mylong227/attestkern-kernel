@@ -1,12 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, existsSync, writeFileSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { MemoryDirectoryTool } from '../../src/kernel/adapters/tool/memory/memoryDirectoryTool.js';
-import { MemoryConsolidator } from '../../src/kernel/core/memory/memoryConsolidator.js';
-import type { ToolCall } from '../../src/contracts/ports/tool/tool.js';
-import type { MemoryExtractorPort } from '../../src/contracts/ports/memory/memoryExtractor.js';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.js';
+import { MemoryConsolidator, MemoryDirectoryTool } from '../../src/tools.ts';
+import type { ToolCall, SessionEvent, MemoryExtractorPort } from '../../src/contracts/public.ts';
 
 /** R3：/memories 目录式记忆 + 后台固化契约。 */
 describe('MemoryDirectoryTool', () => {
@@ -124,6 +121,26 @@ describe('MemoryDirectoryTool', () => {
     expect((await tool.handle(call({ command: 'rename', path: '/r.md', new_path: '/../evil' }))).ok).toBe(false); // 越界（OmniError → ErrorMessageText.of 的 instanceof 分支）
     expect((await tool.handle(call({ command: 'rename', path: '/r.md', new_path: '/out/x.md' }))).ok).toBe(true); // 目标目录自动建
   });
+
+  it('D6 写互斥：并发写锁拒绝；陈旧锁（>30s mtime）接管；锁文件不进 view 清单', async () => {
+    const { tool, root } = makeTool();
+    await tool.handle(call({ command: 'create', path: '/l.md', file_text: 'v1' }));
+    // 模拟并发持锁者：手放一个新鲜锁
+    const lockPath = join(root, '.omniharness', 'longterm', 'memories', 'l.md.lock');
+    writeFileSync(lockPath, 'pid=999');
+    const fresh = await tool.handle(call({ command: 'str_replace', path: '/l.md', old_str: 'v1', new_str: 'v2' }));
+    expect(fresh.ok).toBe(false);
+    expect(String(fresh.error)).toContain('并发写锁定');
+    // 锁文件不进 view 清单
+    const listed = await tool.handle(call({ command: 'view', path: '/' }));
+    expect(String(listed.output)).not.toContain('.lock');
+    // 陈旧锁接管：把 mtime 拨回 60s 前
+    const stale = utimesSync(lockPath, new Date(Date.now() - 60_000), new Date(Date.now() - 60_000));
+    void stale;
+    const takenOver = await tool.handle(call({ command: 'str_replace', path: '/l.md', old_str: 'v1', new_str: 'v2' }));
+    expect(takenOver.ok).toBe(true);
+    expect(existsSync(lockPath)).toBe(false); // 写完释放
+  });
 });
 
 describe('MemoryConsolidator', () => {
@@ -148,42 +165,32 @@ describe('MemoryConsolidator', () => {
     return { extractor, batches };
   };
 
-  it('游标推进：两次 runOnce 消费不同分段，追平后 0', async () => {
+  it('单游标：喂同一抽取器实例（游标由其内部维护），重复喂入安全', async () => {
     const { extractor, batches } = makeExtractor();
-    const store = new Map<string, string>();
-    const consolidator = new MemoryConsolidator(extractor, {
-      load: async () => store.get('cur') ?? '',
-      save: async (v) => void store.set('cur', v),
-    });
+    const consolidator = new MemoryConsolidator(extractor);
     const events = fakeEvents(7);
     expect(await consolidator.runOnce('s', events)).toBe(7);
-    expect(await consolidator.runOnce('s', events)).toBe(0);
     expect(batches).toHaveLength(1);
     expect(batches[0]).toHaveLength(7);
+    expect(consolidator.available).toBe(true);
   });
 
-  it('有界：超过 MAX_EVENTS_PER_RUN 分多次消费', async () => {
+  it('有界：单次只喂最近 MAX_EVENTS_PER_RUN 条', async () => {
     const { extractor, batches } = makeExtractor();
-    const store = new Map<string, string>();
-    const consolidator = new MemoryConsolidator(extractor, {
-      load: async () => store.get('cur') ?? '',
-      save: async (v) => void store.set('cur', v),
-    });
+    const consolidator = new MemoryConsolidator(extractor);
     const events = fakeEvents(1200);
     expect(await consolidator.runOnce('s', events)).toBe(500);
-    expect(await consolidator.runOnce('s', events)).toBe(500);
-    expect(await consolidator.runOnce('s', events)).toBe(200);
-    expect(await consolidator.runOnce('s', events)).toBe(0);
-    expect(batches.map((b) => b.length)).toEqual([500, 500, 200]);
+    expect(batches.map((b) => b.length)).toEqual([500]);
+    expect(batches[0]).toEqual(Array.from({ length: 500 }, (_, i) => i + 700));
   });
 
   it('端口缺失 available=false 且 runOnce 恒 0（零行为）', async () => {
-    const consolidator = new MemoryConsolidator(undefined, undefined);
+    const consolidator = new MemoryConsolidator(undefined);
     expect(consolidator.available).toBe(false);
     expect(await consolidator.runOnce('s', fakeEvents(3))).toBe(0);
   });
 
-  it('固化失败 fail-soft：游标不动，下次重试同段', async () => {
+  it('固化失败 fail-soft：不抛错返回 0', async () => {
     let attempts = 0;
     const extractor: MemoryExtractorPort = {
       name: 'flaky',
@@ -193,31 +200,23 @@ describe('MemoryConsolidator', () => {
         return 2;
       },
     };
-    const store = new Map<string, string>();
-    const consolidator = new MemoryConsolidator(extractor, {
-      load: async () => store.get('cur') ?? '',
-      save: async (v) => void store.set('cur', v),
-    });
+    const consolidator = new MemoryConsolidator(extractor);
     const events = fakeEvents(2);
     expect(await consolidator.runOnce('s', events)).toBe(0);
     expect(attempts).toBe(1);
     expect(await consolidator.runOnce('s', events)).toBe(2);
-    expect(store.get('cur')).toBe('2');
   });
 
   it('abort 时零消费', async () => {
     const { extractor, batches } = makeExtractor();
-    const consolidator = new MemoryConsolidator(extractor, {
-      load: async () => '',
-      save: async () => undefined,
-    });
+    const consolidator = new MemoryConsolidator(extractor);
     const controller = new AbortController();
     controller.abort();
     expect(await consolidator.runOnce('s', fakeEvents(3), controller.signal)).toBe(0);
     expect(batches).toHaveLength(0);
   });
 
-  it('非 Error 抛出物走 String(error)；非法游标回 0；available 单条件 false', async () => {
+  it('非 Error 抛出物走 String(error)；空事件/可用性单条件', async () => {
     // 抛非 Error（字符串）
     const stringThrower: MemoryExtractorPort = {
       name: 'str',
@@ -225,29 +224,12 @@ describe('MemoryConsolidator', () => {
         throw 'boom-string';
       },
     };
-    const store = new Map<string, string>();
-    const consolidator = new MemoryConsolidator(stringThrower, {
-      load: async () => store.get('cur') ?? '',
-      save: async (v) => void store.set('cur', v),
-    });
+    const consolidator = new MemoryConsolidator(stringThrower);
     expect(await consolidator.runOnce('s', fakeEvents(2))).toBe(0);
-    expect(store.has('cur')).toBe(false); // 游标不动
-    // 非法游标（负数/非数字）回 0 重新消费
-    store.set('cur', '-5');
+    // 空事件流直接 0（不调用抽取器）
     const { extractor, batches } = makeExtractor();
-    const consolidator2 = new MemoryConsolidator(extractor, {
-      load: async () => store.get('cur') ?? '',
-      save: async (v) => void store.set('cur', v),
-    });
-    expect(await consolidator2.runOnce('s', fakeEvents(2))).toBe(2);
-    expect(batches[0]).toHaveLength(2);
-    // available：只缺 cursorStorage
-    const onlyExtractor = new MemoryConsolidator(makeExtractor().extractor, undefined);
-    expect(onlyExtractor.available).toBe(false);
-    const onlyStorage = new MemoryConsolidator(undefined, {
-      load: async () => '',
-      save: async () => undefined,
-    });
-    expect(onlyStorage.available).toBe(false);
+    const consolidator2 = new MemoryConsolidator(extractor);
+    expect(await consolidator2.runOnce('s', [])).toBe(0);
+    expect(batches).toHaveLength(0);
   });
 });

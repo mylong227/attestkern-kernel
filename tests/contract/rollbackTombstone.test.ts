@@ -81,7 +81,7 @@ const runRollbackScenario = async (): Promise<{
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
     });
-    const result = await new Agent(Runtime.createRuntime(config)).runTask('演练检查点回滚');
+    const result = await new Agent(await Runtime.createRuntime(config)).runTask('演练检查点回滚');
     return { events: await storage.load(result.sessionId) };
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });

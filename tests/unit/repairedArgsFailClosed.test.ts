@@ -55,7 +55,7 @@ test('repaired 的写类调用在门禁前被拒，只读调用仍可执行', as
     sandbox: new PassthroughSandbox(),
     events: new SilentEventPort(),
   });
-  const result = await new Agent(Runtime.createRuntime(config)).runTask('do it');
+  const result = await new Agent(await Runtime.createRuntime(config)).runTask('do it');
   assert.equal(executed, 0, 'repaired 的写类调用不得执行');
   assert.equal(result.finalText, 'done', '模型必须看到拒绝并继续');
   assert.ok(

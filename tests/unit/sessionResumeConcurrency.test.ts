@@ -74,7 +74,7 @@ const instantModel: ModelPort = {
  * @param model 模型端口。
  * @returns 装配好的 Agent。
  */
-const buildAgent = (storage: StoragePort, model: ModelPort): Agent => {
+const buildAgent = async (storage: StoragePort, model: ModelPort): Promise<Agent> => {
   const config = ConfigFactory.build({
     workspaceRoot: WS_ROOT,
     maxSteps: 4,
@@ -84,15 +84,15 @@ const buildAgent = (storage: StoragePort, model: ModelPort): Agent => {
     sandbox: new PassthroughSandbox(),
     events: new SilentEventPort(),
   });
-  return new Agent(Runtime.createRuntime(config));
+  return new Agent(await Runtime.createRuntime(config));
 };
 
 test('并发 resume(sameId)：恰好一路成功，另一路在第一个 await 前被拒绝且零落盘', async () => {
   const storage = new LaggingSpyStorage();
-  const seed = await buildAgent(storage, instantModel).runTask('种子任务');
+  const seed = await (await buildAgent(storage, instantModel)).runTask('种子任务');
   assert.ok(seed.events.length > 0, '种子会话应有事件');
 
-  const agent = buildAgent(storage, instantModel);
+  const agent = await buildAgent(storage, instantModel);
   const settled = await Promise.allSettled([
     agent.resume(seed.sessionId, 'A 路'),
     agent.resume(seed.sessionId, 'B 路'),
@@ -129,8 +129,8 @@ test('并发 resume(sameId)：恰好一路成功，另一路在第一个 await �
 
 test('并发抢占后槽位释放：赢家收尾后同会话仍可继续 resume', async () => {
   const storage = new LaggingSpyStorage();
-  const seed = await buildAgent(storage, instantModel).runTask('先跑通一轮');
-  const agent = buildAgent(storage, instantModel);
+  const seed = await (await buildAgent(storage, instantModel)).runTask('先跑通一轮');
+  const agent = await buildAgent(storage, instantModel);
 
   await Promise.allSettled([
     agent.resume(seed.sessionId, '赢家'),
@@ -147,7 +147,7 @@ test('并发抢占后槽位释放：赢家收尾后同会话仍可继续 resume'
 
 test('失败回合不泄漏预留槽位：异常出口后同会话仍可再次 resume', async () => {
   const storage = new LaggingSpyStorage();
-  const seed = await buildAgent(storage, instantModel).runTask('种子');
+  const seed = await (await buildAgent(storage, instantModel)).runTask('种子');
   let calls = 0;
   const boomOnce: ModelPort = {
     name: 'boom-once',
@@ -159,7 +159,7 @@ test('失败回合不泄漏预留槽位：异常出口后同会话仍可再次 r
       return { text: '恢复完成' };
     },
   };
-  const agent = buildAgent(storage, boomOnce);
+  const agent = await buildAgent(storage, boomOnce);
 
   await assert.rejects(agent.resume(seed.sessionId, '会炸的一轮'), /上游模型 500/u);
   assert.deepEqual(agent.runningSessionIds(), [], '回合异常出口必须释放槽位（不得泄漏预留）');
@@ -170,8 +170,8 @@ test('失败回合不泄漏预留槽位：异常出口后同会话仍可再次 r
 
 test('加载期取消：resume 在 hydrate 等待中按 Stop 即生效（占位期也要有取消令牌）', async () => {
   const storage = new LaggingSpyStorage();
-  const seed = await buildAgent(storage, instantModel).runTask('种子任务');
-  const agent = buildAgent(storage, instantModel);
+  const seed = await (await buildAgent(storage, instantModel)).runTask('种子任务');
+  const agent = await buildAgent(storage, instantModel);
 
   const run = agent.resume(seed.sessionId, '加载期取消');
   // 此刻回合仍在 `await storage.load`（30ms）：旧实现占位期无令牌，cancel 是空操作。

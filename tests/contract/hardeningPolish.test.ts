@@ -365,7 +365,7 @@ test('m9-polish-mcp-preflight-and-cors：预检免鉴权；显式 corsOrigin 对
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const server = McpHttpAssembly.create(runtime, {
       workspaceRoot,
       http: {
@@ -516,7 +516,7 @@ test('m9-polish-mcp-assembly-uses-runtime-gate：装配器使用 runtime.gate（
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const gate = runtime.gate as unknown as {
       gate: (call: ToolCall, sessionId: string) => Promise<ToolResult | undefined>;
     };

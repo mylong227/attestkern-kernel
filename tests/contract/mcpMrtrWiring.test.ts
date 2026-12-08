@@ -96,7 +96,7 @@ test('m9-wiring-mcp-mrtr：input_required 往返经公开装配面闭环', async
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const handlers: readonly McpInputRequiredPort[] = [new McpAskUserInputHandler()];
     const server = McpHttpAssembly.create(runtime, {
       workspaceRoot,
@@ -161,7 +161,7 @@ test('m9-wiring-mcp-mrtr-default：未注入 inputRequired 时保持旧行为（
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const server = McpHttpAssembly.create(runtime, {
       workspaceRoot,
       http: { host: '127.0.0.1', port: 0 },
@@ -203,7 +203,7 @@ test('m43-cta-header：mcp-ctx-isolation HTTP 头注入 _meta 并参与服务端
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const server = McpHttpAssembly.create(runtime, {
       workspaceRoot,
       http: { host: '127.0.0.1', port: 0 },

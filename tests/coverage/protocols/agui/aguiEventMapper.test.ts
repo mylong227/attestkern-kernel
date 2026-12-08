@@ -197,6 +197,22 @@ describe('会话事件映射', () => {
     assert.deepEqual(mapper().map(event('rollback', { ok: true })), []);
   });
 
+  test('R1 D8：turn_interrupted 写入状态树 interrupted 键 + CUSTOM；turn_resumed 清除', () => {
+    const instance = mapper();
+    const interrupted = instance.map(event('turn_interrupted', { requestId: 'c1', resumeToken: 'tok' }));
+    const custom = interrupted.find((e) => e.type === 'CUSTOM') as AgUiCustomEvent | undefined;
+    assert.equal(custom?.name, 'turn_interrupted');
+    // 状态树已带 interrupted（STATE_SNAPSHOT 首段或 STATE_DELTA）
+    const stateEvent = interrupted.find((e) => e.type === 'STATE_SNAPSHOT' || e.type === 'STATE_DELTA');
+    assert.ok(stateEvent !== undefined, '挂起必须同时更新状态树');
+
+    const resumed = instance.map(event('turn_resumed', { requestId: 'c1', action: 'approve' }));
+    assert.equal((resumed.find((e) => e.type === 'CUSTOM') as AgUiCustomEvent | undefined)?.name, 'turn_resumed');
+    // 恢复后状态键被删除（emit delete delta 或快照不再含 interrupted）
+    const clearEvent = resumed.find((e) => e.type === 'STATE_DELTA' || e.type === 'STATE_SNAPSHOT');
+    assert.ok(clearEvent !== undefined, '恢复必须清除状态树挂起键');
+  });
+
   test('负载非对象（null / 原始值）→ 各分支安全回落', () => {
     assert.deepEqual(mapper().map(event('assistant', null)), []);
     assert.deepEqual(mapper().map(event('tool_call', 'raw')), []);

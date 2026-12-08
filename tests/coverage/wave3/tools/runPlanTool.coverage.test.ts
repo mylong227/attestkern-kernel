@@ -90,6 +90,8 @@ class StubEvents {
 }
 
 const factory: EventFactoryPort = {
+  turnInterrupted: (sessionId) => ({ id: 'evt-int', type: 'turn_interrupted', sessionId, payload: {}, timestamp: 't' }) as SessionEvent,
+  turnResumed: (sessionId) => ({ id: 'evt-res', type: 'turn_resumed', sessionId, payload: {}, timestamp: 't' }) as SessionEvent,
   todo: (sessionId, todos) =>
     ({ id: 'evt-todo', type: 'todo', sessionId, payload: todos, timestamp: 't' }) as SessionEvent,
   user: () => ({}) as SessionEvent,

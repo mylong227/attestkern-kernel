@@ -33,6 +33,7 @@ export class ReliabilityReports {
       tokensPerSolved: summary.tokensPerSolved,
       ...(input.injection !== undefined ? { injection: input.injection } : {}),
       ...(input.memory !== undefined ? { memory: input.memory } : {}),
+      ...(input.timeHorizon !== undefined ? { timeHorizon: input.timeHorizon } : {}),
       ...(input.failureTaxonomy !== undefined
         ? { failureTaxonomy: input.failureTaxonomy }
         : {}),

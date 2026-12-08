@@ -1,4 +1,5 @@
 import type { ReliabilityInjection } from "./reliabilityReport/reliabilityInjection.ts";
+import type { TimeHorizonReport } from "./longTaskCatalog/timeHorizonReport.ts";
 export type { ReliabilityInjection } from "./reliabilityReport/reliabilityInjection.ts";
 export type { ReliabilityInput } from "./reliabilityReport/reliabilityInput.ts";
 export type { ReliabilityMemory } from "./reliabilityReport/reliabilityMemory.ts";
@@ -24,5 +25,7 @@ export interface ReliabilityReport {
   readonly tokensPerSolved: number | null;
   readonly injection?: ReliabilityInjection | undefined;
   readonly memory?: ReliabilityMemory | undefined;
+  /** R5：时间窗 50%/80% 计量（跑分产出时随报告入库；缺省 undefined = 未跑时间窗） */
+  readonly timeHorizon?: TimeHorizonReport | undefined;
   readonly failureTaxonomy?: Readonly<Record<string, number>> | undefined;
 }

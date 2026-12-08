@@ -37,7 +37,7 @@ class ScopeRecorder implements ToolInputSink {
 test('并发真实 Agent 的文本和工具增量经组合视图保留执行会话，模型不能伪造归属', async () => {
   const root = await mkdtemp(join(tmpdir(), 'kernel-live-scope-'));
   const recorder = new ScopeRecorder();
-  const runtime = Runtime.createRuntime(ConfigFactory.build({
+  const runtime = await Runtime.createRuntime(ConfigFactory.build({
     workspaceRoot: root, model: new ConcurrentStreamModel(), maxSteps: 1,
     storage: new MemoryStorage(), approvals: new AutoApproval(), sandbox: new PassthroughSandbox(),
     events: new SilentEventPort(), live: new CompositeLiveView([recorder]),

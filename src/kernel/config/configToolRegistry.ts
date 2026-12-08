@@ -263,6 +263,10 @@ export class ConfigToolRegistry {
       jobs,
       ledger,
       governor: shellGovernor,
+      // R2 proxy 档：组合根启动代理后回填端口（>0 时子进程注入 HTTPS_PROXY）。
+      ...(seed.egressProxyPort !== undefined && seed.egressProxyPort > 0
+        ? { egressProxyPort: seed.egressProxyPort }
+        : {}),
       ...(commandWrapper !== undefined ? { commandWrapper } : {}),
     });
     // 交互式 / 持久 PTY：TTY 环境下把终端交给命令（`stdio: 'inherit'`），非 TTY 一律 fail-closed
@@ -270,6 +274,10 @@ export class ConfigToolRegistry {
     // 2026-11-08：OS 沙箱包装同样注入交互式支路（此前只有 `shell` 包装，交互式裸跑）。
     const interactiveShell = new ShellInteractiveTool({
       policy: shellPolicy,
+      // R2 proxy 档：与前台 shell 同一端口来源（两条执行路径行为不漂移）。
+      ...(seed.egressProxyPort !== undefined && seed.egressProxyPort > 0
+        ? { egressProxyPort: seed.egressProxyPort }
+        : {}),
       ...(commandWrapper !== undefined ? { commandWrapper } : {}),
     });
     const reader = new ReadFileTool(ledger);

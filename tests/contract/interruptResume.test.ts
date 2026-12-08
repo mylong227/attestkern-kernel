@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { PendingRequestFactory } from '../../src/kernel/core/pendingRequestFactory.js';
-import { ApprovalSuspendedError } from '../../src/kernel/core/approvalSuspendedError.js';
-import { InterruptedToolCalls } from '../../src/kernel/core/interruptedToolCalls.js';
-import { EventFactory } from '../../src/kernel/core/eventFactory.js';
-import { ToolCallPairs } from '../../src/kernel/core/toolCallPairs.js';
-import { SessionEventValidator } from '../../src/kernel/util/sessionEventValidator.js';
-import { ErrorCode, OmniError } from '../../src/contracts/errors/omniError.js';
-import type { SessionEvent } from '../../src/contracts/ports/runtime/event.js';
-import type { ResumeCommand } from '../../src/contracts/ports/runtime/agent.js';
-import type { Id } from '../../src/kernel/util/id.js';
+import {
+  ApprovalSuspendedError,
+  EventFactory,
+  InterruptedToolCalls,
+  PendingRequestFactory,
+  ResumeCommandResolver,
+  SessionEventValidator,
+  ToolCallPairs,
+} from '../../src/runtime-public.ts';
+import { ErrorCode, OmniError } from '../../src/contracts/public.ts';
+import type { SessionEvent, ResumeCommand, ApprovalPort, ApprovalRequest, ApprovalDecision } from '../../src/contracts/public.ts';
 
 /** R1 挂起/恢复契约：事件类型、配对排除、补录排除、恢复校验。 */
 describe('interrupt/resume contract', () => {
@@ -125,5 +126,168 @@ describe('interrupt/resume contract', () => {
     const pending = InterruptedToolCalls.suspendedRequestsOf(log);
     expect(pending).toHaveLength(1);
     expect(pending[0]?.requestId).toBe(second.requestId);
+  });
+
+  /** 记录 complete? 注入的假审批端口（其余成员按需抛错）。 */
+  const recordingApprovals = (completed: { request: ApprovalRequest; decision: ApprovalDecision; token: string }[]): ApprovalPort => ({
+    name: 'recording',
+    decide: () => Promise.resolve('deny' as ApprovalDecision),
+    complete: (request, decision, resumeToken) => {
+      completed.push({ request, decision, token: resumeToken });
+      return Promise.resolve();
+    },
+  });
+
+  /** 事件流：原始 tool_call + turn_interrupted（与挂起现场同 digest）。 */
+  const suspendedScene = (): { events: SessionEvent[]; pending: ReturnType<typeof pendingOf> } => {
+    const pending = pendingOf();
+    const call = new EventFactory().toolCall(sid, pending.requestId, 'shell', { command: 'rm -rf /tmp/x' });
+    return { events: [call, interruptedEvent(pending)], pending };
+  };
+
+  it('Resolver.apply approve：digest 复核通过、新 tool_call（:resume 后缀）、complete 注入 allow', async () => {
+    const { events, pending } = suspendedScene();
+    const completed: { request: ApprovalRequest; decision: ApprovalDecision; token: string }[] = [];
+    const recorded: { kind: 'call' | 'result'; callId: string; name?: string; args?: Record<string, unknown>; ok?: boolean }[] = [];
+    const recorder = {
+      toolCall: (callId: string, name: string, args: Record<string, unknown>) => {
+        recorded.push({ kind: 'call', callId, name, args });
+      },
+      toolResult: (callId: string, ok: boolean) => {
+        recorded.push({ kind: 'result', callId, ok });
+      },
+    };
+    const outcome = await ResumeCommandResolver.apply(
+      recorder,
+      recordingApprovals(completed),
+      events,
+      { requestId: pending.requestId, action: 'approve', resumeToken: pending.resumeToken },
+      pending.payloadDigest,
+    );
+    expect(outcome).toEqual({ action: 'approve', newCallId: `${pending.requestId}:resume` });
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({
+      kind: 'call',
+      callId: `${pending.requestId}:resume`,
+      name: 'shell',
+      args: { command: 'rm -rf /tmp/x' },
+    });
+    expect(completed).toHaveLength(1);
+    expect(completed[0]?.decision).toBe('allow');
+    expect(completed[0]?.token).toBe(pending.resumeToken);
+    expect(completed[0]?.request.callId).toBe(pending.requestId);
+  });
+
+  it('Resolver.apply deny：补失败 tool_result、complete 注入 deny、无新 tool_call', async () => {
+    const { events, pending } = suspendedScene();
+    const completed: { decision: ApprovalDecision; token: string }[] = [];
+    const recorded: { kind: 'call' | 'result'; callId: string; ok?: boolean; error?: string }[] = [];
+    const recorder = {
+      toolCall: (callId: string, _name: string, _args: Record<string, unknown>) => {
+        recorded.push({ kind: 'call', callId });
+      },
+      toolResult: (callId: string, ok: boolean, _output?: string, error?: string) => {
+        recorded.push(
+          error === undefined
+            ? { kind: 'result', callId, ok }
+            : { kind: 'result', callId, ok, error },
+        );
+      },
+    };
+    const outcome = await ResumeCommandResolver.apply(
+      recorder,
+      recordingApprovals(completed as never),
+      events,
+      { requestId: pending.requestId, action: 'deny', resumeToken: pending.resumeToken },
+      pending.payloadDigest,
+    );
+    expect(outcome).toEqual({ action: 'deny' });
+    expect(recorded).toHaveLength(1);
+    expect(recorded[0]).toMatchObject({ kind: 'result', callId: pending.requestId, ok: false });
+    expect(String(recorded[0]?.error)).toContain('用户拒绝');
+    expect(completed[0]?.decision).toBe('deny');
+  });
+
+  it('Resolver.apply override：原调用补失败结果 + 新 tool_call 合并 overrideArgs', async () => {
+    const { events, pending } = suspendedScene();
+    const recorded: { kind: 'call' | 'result'; callId: string; args?: Record<string, unknown>; ok?: boolean }[] = [];
+    const recorder = {
+      toolCall: (callId: string, _name: string, args: Record<string, unknown>) => {
+        recorded.push({ kind: 'call', callId, args });
+      },
+      toolResult: (callId: string, ok: boolean) => {
+        recorded.push({ kind: 'result', callId, ok });
+      },
+    };
+    const outcome = await ResumeCommandResolver.apply(
+      recorder,
+      undefined,
+      events,
+      { requestId: pending.requestId, action: 'override', overrideArgs: { command: 'ls /tmp' }, resumeToken: pending.resumeToken },
+      pending.payloadDigest,
+    );
+    expect(outcome).toEqual({ action: 'override', newCallId: `${pending.requestId}:override` });
+    expect(recorded).toHaveLength(2);
+    expect(recorded[0]).toMatchObject({ kind: 'result', callId: pending.requestId, ok: false });
+    expect(recorded[1]).toMatchObject({
+      kind: 'call',
+      callId: `${pending.requestId}:override`,
+      args: { command: 'ls /tmp' },
+    });
+  });
+
+  it('Resolver.apply digest 漂移 fail-closed（RESUME_INVALID）', async () => {
+    const { events, pending } = suspendedScene();
+    await expect(
+      ResumeCommandResolver.apply(
+        { toolCall: () => undefined, toolResult: () => undefined },
+        undefined,
+        events,
+        { requestId: pending.requestId, action: 'approve', resumeToken: pending.resumeToken },
+        'deadbeef',
+      ),
+    ).rejects.toThrow(OmniError);
+  });
+
+  it('Resolver.apply 原始 tool_call 缺失 fail-closed', async () => {
+    const pending = pendingOf();
+    await expect(
+      ResumeCommandResolver.apply(
+        { toolCall: () => undefined, toolResult: () => undefined },
+        undefined,
+        [interruptedEvent(pending)],
+        { requestId: pending.requestId, action: 'approve', resumeToken: pending.resumeToken },
+        pending.payloadDigest,
+      ),
+    ).rejects.toThrow(/缺原始 tool_call/u);
+  });
+
+  it('Resolver.apply override 缺 overrideArgs fail-closed', async () => {
+    const { events, pending } = suspendedScene();
+    await expect(
+      ResumeCommandResolver.apply(
+        { toolCall: () => undefined, toolResult: () => undefined },
+        undefined,
+        events,
+        { requestId: pending.requestId, action: 'override', resumeToken: pending.resumeToken },
+        pending.payloadDigest,
+      ),
+    ).rejects.toThrow(/override 缺 overrideArgs/u);
+  });
+
+  it('Resolver.apply 无 complete? 的端口降级为纯落账（不抛）', async () => {
+    const { events, pending } = suspendedScene();
+    const bareApprovals: ApprovalPort = {
+      name: 'bare',
+      decide: () => Promise.resolve('deny' as ApprovalDecision),
+    };
+    const outcome = await ResumeCommandResolver.apply(
+      { toolCall: () => undefined, toolResult: () => undefined },
+      bareApprovals,
+      events,
+      { requestId: pending.requestId, action: 'approve', resumeToken: pending.resumeToken },
+      pending.payloadDigest,
+    );
+    expect(outcome.action).toBe('approve');
   });
 });

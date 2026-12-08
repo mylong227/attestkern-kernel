@@ -42,7 +42,7 @@ const configOf = (workspaceRoot: string, overrides: Partial<ResolvedConfig> = {}
 test('Runtime.completionGateFactory：selfVerify 关闭 ⇒ 返回 undefined（端口接线可达）', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-runtime-gate-'));
   try {
-    const runtime = Runtime.createRuntime(configOf(workspace));
+    const runtime = await Runtime.createRuntime(configOf(workspace));
     const gate = (runtime.completionGateFactory as (input: unknown) => unknown)({
       tools: {},
       selfVerify: undefined,
@@ -61,7 +61,7 @@ test('Runtime.createRuntime：台账路径非法（含 NUL）⇒ 构造抛错被
     const config = configOf(workspace, {
       evolutionRlvr: { enabled: true, kernel: true, ledgerDir: 'bad\u0000dir' },
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     try {
       assert.ok(runtime.evolution !== undefined);
     } finally {
@@ -81,7 +81,7 @@ test('Runtime.createRuntime：进化台账路径被文件占位 ⇒ 捕获后降
     const config = configOf(workspace, {
       evolutionRlvr: { enabled: true, kernel: true, ledgerDir: '.omniharness/evolution' },
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     try {
       assert.ok(runtime.evolution !== undefined, '台账不可用也必须装配 Kernel（无台账 = 不晋升）');
     } finally {

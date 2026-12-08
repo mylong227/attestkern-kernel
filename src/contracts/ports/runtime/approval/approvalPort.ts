@@ -13,4 +13,18 @@ export interface ApprovalPort {
    * @param request 已放弃等待的审批请求。
    */
   discard?(request: ApprovalRequest): void;
+
+  /**
+   * 注入一次挂起裁决的最终结论（可选，R1 一等 interrupt/resume）。
+   *
+   * 语义与 `decide` 相同（放行/拒绝），但走**独立通道**：实现方应把
+   * `resumeToken` 与挂起现场绑定（防伪造），且该结论**不进缓存装饰器**
+   * （单次挂起的裁决不得预支给后续调用——与 discard 的防预支语义同源）。
+   * 恢复入口（Agent.resumeSuspended）在 approve/deny 时调用；实现方未提供时
+   * 恢复入口降级为「审计 + 模型回灌」形态（见 ResumeCommandResolver）。
+   * @param request 原审批请求（与挂起现场同 callId）。
+   * @param decision 最终裁决。
+   * @param resumeToken 挂起事件下发的令牌（原样带回；实现方校验不符即拒绝）。
+   */
+  complete?(request: ApprovalRequest, decision: ApprovalDecision, resumeToken: string): Promise<void>;
 }

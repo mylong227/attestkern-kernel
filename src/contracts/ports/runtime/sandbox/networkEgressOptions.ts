@@ -5,6 +5,12 @@ export interface NetworkEgressOptions {
   /** 允许的主机后缀列表。 */
   readonly allowedHosts: readonly string[];
   /**
+   * 允许的目标端口列表（可选，D5 白名单粒度）：非空时 CONNECT 只放行这些端口
+   *（`EgressProxy` 消费；缺省空 = 端口不限，仅受 1–65535 合法区间约束）。
+   * 典型取值 `[443]`（纯 HTTPS 出站）。
+   */
+  readonly allowedPorts?: readonly number[] | undefined;
+  /**
    * 是否拦截私有/链路本地地址（SSRF 防护，默认 true）。
    * 即使主机在白名单内，命中私有网段/云元数据 IP 也一律拒绝——白名单不能覆盖 SSRF。
    * 仅当调用方明确信任本地环路场景时才置 false（如仅允许 localhost 调试）。

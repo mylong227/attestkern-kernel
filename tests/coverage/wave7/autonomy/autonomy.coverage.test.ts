@@ -101,6 +101,10 @@ class ScriptedAgent implements AgentPort {
     return [];
   }
 
+  public async resumeSuspended(_sessionId: string, _commands: readonly never[]): Promise<AgentResult> {
+    return this.results[0]!;
+  }
+
   public cancelCurrentRun(): void {
     // 本用例经 AbortSignal 取消。
   }

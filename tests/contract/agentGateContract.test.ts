@@ -92,7 +92,7 @@ const runScenario = async (spec: {
       sandbox: spec.sandbox(workspaceRoot),
       tools,
     });
-    const result = await new Agent(Runtime.createRuntime(config)).runTask('跑一条命令');
+    const result = await new Agent(await Runtime.createRuntime(config)).runTask('跑一条命令');
     const events = await storage.load(result.sessionId);
     const toolResults = events
       .filter((event) => event.type === 'tool_result')

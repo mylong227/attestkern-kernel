@@ -2,7 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { KernelSentinel } from './kernelSentinel.ts';
-import { AuditTimelineHtml } from '../receipts/auditTimelineHtml.ts';
+import { OmniAuditBundleWriter } from './omniAuditBundleWriter.ts';
 import type { AuditBundleExportOptions, OmniKernelCloseOptions } from './omniKernelTypes.ts';
 import type { InterjectionDecision } from '../core/steering/interjectionClassifier.ts';
 import type { ImageContent, FileAttachment } from '../../contracts/ports/model/model.ts';
@@ -32,13 +32,12 @@ import type {
 import type { AgentResult,ResumeCommand } from '../../contracts/ports/runtime/agent.ts';
 import type { Agent } from '../core/agent.ts';
 import { ExecutionCertificates } from '../receipts/executionCertificate.ts';
-import { AuditBundles } from '../receipts/auditBundle.ts';
 import { AatExporter } from '../receipts/aatExporter.ts';
 import { ConformalAatVerifier } from '../receipts/conformalAatVerifier.ts';
 import { ReliabilityReports, type ReliabilityReport } from '../eval/reliabilityReport.ts';
 import { Jcs } from '../receipts/jcs.ts';
 import { API_VERSION } from '../../contracts/version.ts';
-import { AuditDeliveries, type AuditDeliveryOptions } from '../receipts/auditDelivery.ts';
+import type { AuditDeliveryOptions } from '../receipts/auditDelivery.ts';
 import { DisclosurePacks } from '../receipts/disclosurePack.ts';
 import { OmniKernelAssembler } from './omniKernelAssembler.ts';
 import { OmniKernelSupport } from './omniKernelSupport.ts';
@@ -273,104 +272,18 @@ export class OmniKernel {
       const signedCertificate = await this.signCertificateOf(events, sessionId);
       runs.push({ events, certificate: signedCertificate.certificate });
     }
-    const bundle = AuditBundles.build({
+    return OmniAuditBundleWriter.write({
       runs,
       receipts: allReceipts,
-      exportedAt: new Date().toISOString(),
-      ...(reliability !== undefined
-        ? { reliability: ReliabilityReports.summaryForAat(reliability) }
-        : {}),
+      reliability,
+      signer,
+      workspaceRoot: this.workspaceRoot,
+      issuerId: receipts.issuerId,
+      trustStore: () => receipts.trustStore(),
+      directory,
+      delivery,
+      options,
     });
-    const signed = await AuditBundles.sign(bundle, signer);
-    const stamp = OmniKernelSupport.stamp();
-    const target =
-      directory === undefined
-        ? join(
-            this.workspaceRoot,
-            '.omniharness',
-            'audit-bundles',
-            `${OmniKernelSupport.safeFilePart(receipts.issuerId)}-${stamp}.bundle`,
-          )
-        : resolve(directory);
-    await mkdir(target, { recursive: true });
-    const trustPath = join(target, 'trust.json');
-    const digestPath = join(target, 'digest.txt');
-    const digest = AuditBundles.digest(bundle);
-    // M20：交付编码模式——提供 delivery 选项时写「manifest + 分片」（gzip/加密/分片），
-    // 不再写裸 bundle.json；复核走同一条 CLI（verifyBundle.mjs 识别 manifest）。
-    if (delivery !== undefined) {
-      const artifact = AuditDeliveries.encode(signed as unknown as Record<string, unknown>, delivery);
-      const manifestPath = join(target, 'manifest.json');
-      await writeFile(manifestPath, `${JSON.stringify(artifact.manifest, null, 2)}\n`, {
-        encoding: 'utf8',
-        mode: 0o600,
-      });
-      const partPaths: string[] = [];
-      for (const part of artifact.parts) {
-        const partPath = join(target, part.name);
-        await writeFile(partPath, part.bytes, { mode: 0o600 });
-        partPaths.push(partPath);
-      }
-      await writeFile(trustPath, `${JSON.stringify(receipts.trustStore(), null, 2)}\n`, {
-        encoding: 'utf8',
-        mode: 0o600,
-      });
-      await writeFile(digestPath, `${digest}\n`, { encoding: 'utf8', mode: 0o600 });
-      const timelineHtml = options?.timeline === true ? AuditTimelineHtml.generate(signed) : undefined;
-      if (timelineHtml !== undefined) {
-        const timelinePath = join(target, 'timeline.html');
-        await writeFile(timelinePath, timelineHtml, { encoding: 'utf8', mode: 0o600 });
-        return {
-          directory: target,
-          manifestPath,
-          partPaths,
-          delivery: {
-            gzip: artifact.manifest.encoding.gzip,
-            encrypted: artifact.manifest.encoding.encrypted,
-            shards: artifact.manifest.parts.length,
-          },
-          trustPath,
-          digestPath,
-          digest,
-          signed,
-          timelineHtml,
-          timelinePath,
-        };
-      }
-      return {
-        directory: target,
-        manifestPath,
-        partPaths,
-        delivery: {
-          gzip: artifact.manifest.encoding.gzip,
-          encrypted: artifact.manifest.encoding.encrypted,
-          shards: artifact.manifest.parts.length,
-        },
-        trustPath,
-        digestPath,
-        digest,
-        signed,
-      };
-    }
-    const bundlePath = join(target, 'bundle.json');
-    await writeFile(bundlePath, `${JSON.stringify(signed, null, 2)}\n`, {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-    await writeFile(trustPath, `${JSON.stringify(receipts.trustStore(), null, 2)}\n`, {
-      encoding: 'utf8',
-      mode: 0o600,
-    });
-    await writeFile(digestPath, `${digest}\n`, { encoding: 'utf8', mode: 0o600 });
-    // M58 审计时间线：options.timeline 为 true 时产出自包含 HTML（零脚本、全转义），
-    // 与机器 JSON 同源（同一 signed 包渲染——不复制事实，只改视图）。
-    const timelineHtml = options?.timeline === true ? AuditTimelineHtml.generate(signed) : undefined;
-    if (timelineHtml !== undefined) {
-      const timelinePath = join(target, 'timeline.html');
-      await writeFile(timelinePath, timelineHtml, { encoding: 'utf8', mode: 0o600 });
-      return { directory: target, bundlePath, trustPath, digestPath, digest, signed, timelineHtml, timelinePath };
-    }
-    return { directory: target, bundlePath, trustPath, digestPath, digest, signed };
   }
 
   /**

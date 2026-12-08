@@ -30,7 +30,7 @@ process.env.OMNI_REPO_MAP = '0';
 process.env.OMNI_REVIEW = 'off';
 
 /** 构造 Agent（ConfigFactory → Runtime）。 */
-const agentOf = (workspaceRoot: string, extra: Partial<OmniHarnessConfig> = {}): Agent => {
+const agentOf = async (workspaceRoot: string, extra: Partial<OmniHarnessConfig> = {}): Promise<Agent> => {
   const config = ConfigFactory.build({
     workspaceRoot,
     maxSteps: 2,
@@ -41,7 +41,7 @@ const agentOf = (workspaceRoot: string, extra: Partial<OmniHarnessConfig> = {}):
     events: new SilentEventPort(),
     ...extra,
   });
-  return new Agent(Runtime.createRuntime(config));
+  return new Agent(await Runtime.createRuntime(config));
 };
 
 /** 造一个委托令牌（仅装配面使用，不进入验签路径）。 */
@@ -73,7 +73,7 @@ const signerOf = (): never =>
 test('Agent：有委托无显式预算 ⇒ 派生 used=0 并继承 maxCalls；四字段进入回合上下文', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-deleg-'));
   try {
-    const agent = agentOf(workspace, {
+    const agent = await agentOf(workspace, {
       delegation: tokenOf(7),
       delegationSigner: signerOf(),
       delegationTrust: { verifierFor: () => undefined },
@@ -101,7 +101,7 @@ test('Agent：capflow assessor 缺席但配置了 mode ⇒ 自建策略实例（
       capflow: { mode: 'shadow' },
     });
     (config as { capflowAssessor?: unknown }).capflowAssessor = undefined;
-    const agent = new Agent(Runtime.createRuntime(config));
+    const agent = new Agent(await Runtime.createRuntime(config));
     const result = await agent.runTask('跑通即可');
     assert.equal(result.steps > 0, true);
   } finally {
@@ -112,7 +112,7 @@ test('Agent：capflow assessor 缺席但配置了 mode ⇒ 自建策略实例（
 test('Agent：auditRecords + effectJournal 打开 ⇒ 会话开场写审计/效果日志仍可跑完', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-audit-'));
   try {
-    const agent = agentOf(workspace, { auditRecords: true, effectJournal: true });
+    const agent = await agentOf(workspace, { auditRecords: true, effectJournal: true });
     const result = await agent.runTask('跑一次带审计的回合');
     assert.equal(result.persisted, true);
     assert.ok(result.events.some((event) => event.type === 'session_meta'));
@@ -124,7 +124,7 @@ test('Agent：auditRecords + effectJournal 打开 ⇒ 会话开场写审计/效�
 test('Agent：规划强制——复杂任务注入规划系统消息；空任务直接跳过', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-planning-'));
   try {
-    const agent = agentOf(workspace);
+    const agent = await agentOf(workspace);
     const complex = await agent.runTask('修改 src/a.ts 与 src/b.ts 的实现');
     assert.ok(
       complex.events.some(
@@ -142,7 +142,7 @@ test('Agent：规划强制——复杂任务注入规划系统消息；空任务
 test('Agent：fork / eventsOf / replay 三个公开读入口', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-fork-'));
   try {
-    const agent = agentOf(workspace);
+    const agent = await agentOf(workspace);
     const source = await agent.runTask('源会话任务');
     const read = await agent.eventsOf(source.sessionId);
     assert.equal(read.length, source.events.length);
@@ -189,7 +189,7 @@ test('Agent：resume 悬空工具调用 ⇒ 崩溃对账回调（effectJournal.e
       events: new SilentEventPort(),
       effectJournal: true,
     });
-    const agent = new Agent(Runtime.createRuntime(config));
+    const agent = new Agent(await Runtime.createRuntime(config));
     const resumed = await agent.resume(sessionId, '继续做');
     assert.equal(resumed.sessionId, sessionId);
     assert.equal(
@@ -209,7 +209,7 @@ test('Agent：resume 悬空工具调用 ⇒ 崩溃对账回调（effectJournal.e
 test('Agent：resume 续跑空存档不会误写 session_meta；eventsOf 不存在的会话为空', async () => {
   const workspace = await mkdtemp(join(tmpdir(), 'omni-cov-u-agent-resume-'));
   try {
-    const agent = agentOf(workspace);
+    const agent = await agentOf(workspace);
     const first = await agent.runTask('第一轮');
     const second = await agent.resume(first.sessionId, '第二轮');
     assert.equal(second.sessionId, first.sessionId);

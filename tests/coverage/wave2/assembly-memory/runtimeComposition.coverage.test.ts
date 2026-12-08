@@ -72,7 +72,7 @@ const skillOf = (name: string): Skill => ({
 test('createRuntime：默认装配（无 supervisor / 无 rbac / 无进化）+ 释放器幂等', async () => {
   await withTempWorkspace(async (workspaceRoot) => {
     const config = configOf(workspaceRoot);
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     try {
       assert.equal(runtime.config, config);
       assert.equal(runtime.model, config.model);
@@ -106,7 +106,7 @@ test('createRuntime：显式 supervisor / selfVerify / attachmentSpiller / nativ
       native: true,
       planMode: true,
     } as Partial<ResolvedConfig>);
-    const runtime = Runtime.createRuntime(config as ResolvedConfig & { supervisor?: SupervisorPort });
+    const runtime = await Runtime.createRuntime(config as ResolvedConfig & { supervisor?: SupervisorPort });
     try {
       assert.equal(runtime.supervisor, supervisor);
       assert.ok(runtime.workflowMemory !== undefined, 'selfVerify 开启时装配 workflow memory');
@@ -118,26 +118,26 @@ test('createRuntime：显式 supervisor / selfVerify / attachmentSpiller / nativ
   });
 });
 
-test('createRuntime：OMNI_REVIEW=off / 0 时关闭独立审查器', () => {
-  withTempWorkspace((workspaceRoot) => {
+test('createRuntime：OMNI_REVIEW=off / 0 时关闭独立审查器', async () => {
+  withTempWorkspace(async (workspaceRoot) => {
     const config = configOf(workspaceRoot);
     for (const value of ['off', '0']) {
-      const runtime = KernelEnv.withSnapshot({ [ENV.review]: value }, () =>
-        Runtime.createRuntime(config),
+      const runtime = await KernelEnv.withSnapshot({ [ENV.review]: value }, async () =>
+        await Runtime.createRuntime(config),
       );
       assert.equal(runtime.reviewer, undefined, `OMNI_REVIEW=${value} 应关闭审查器`);
     }
   });
 });
 
-test('createRuntime：RBAC 启用（含/不含自定义 roles）时构造角色门禁', () => {
-  withTempWorkspace((workspaceRoot) => {
-    const withBuiltinRoles = Runtime.createRuntime(
+test('createRuntime：RBAC 启用（含/不含自定义 roles）时构造角色门禁', async () => {
+  withTempWorkspace(async (workspaceRoot) => {
+    const withBuiltinRoles = await Runtime.createRuntime(
       configOf(workspaceRoot, { rbac: { enabled: true, role: 'admin' } }),
     );
     assert.ok(withBuiltinRoles.gate !== undefined);
 
-    const withCustomRoles = Runtime.createRuntime(
+    const withCustomRoles = await Runtime.createRuntime(
       configOf(workspaceRoot, {
         rbac: {
           enabled: true,
@@ -158,19 +158,19 @@ test('createRuntime：RBAC 启用（含/不含自定义 roles）时构造角色�
   });
 });
 
-test('createRuntime：evolution 注入优先于未启用的 RLVR；启用后走控制器/Kernel 两条路', () => {
-  withTempWorkspace((workspaceRoot) => {
+test('createRuntime：evolution 注入优先于未启用的 RLVR；启用后走控制器/Kernel 两条路', async () => {
+  withTempWorkspace(async (workspaceRoot) => {
     const injected = { name: 'injected-evolution' } as unknown as EvolutionController;
-    const fallback = Runtime.createRuntime(configOf(workspaceRoot, { evolution: injected }));
+    const fallback = await Runtime.createRuntime(configOf(workspaceRoot, { evolution: injected }));
     assert.equal(fallback.evolution, injected, '未启用 RLVR 时必须回退注入的控制器');
 
-    const rlvr = Runtime.createRuntime(
+    const rlvr = await Runtime.createRuntime(
       configOf(workspaceRoot, { evolutionRlvr: { enabled: true }, evolution: injected }),
     );
     assert.ok(rlvr.evolution !== undefined);
     assert.notEqual(rlvr.evolution, injected, '启用 RLVR 后必须替换注入值');
 
-    const kernel = Runtime.createRuntime(
+    const kernel = await Runtime.createRuntime(
       configOf(workspaceRoot, {
         evolutionRlvr: { enabled: true, kernel: true, ledgerDir: 'ledger-h', autoRun: true },
         evolution: injected,
@@ -180,7 +180,7 @@ test('createRuntime：evolution 注入优先于未启用的 RLVR；启用后走�
     assert.notEqual(kernel.evolution, injected);
 
     // 启用但技能注册表不在位 ⇒ 仍回退注入值（fail-closed）。
-    const withoutRegistry = Runtime.createRuntime(
+    const withoutRegistry = await Runtime.createRuntime(
       configOf(workspaceRoot, {
         evolutionRlvr: { enabled: true, kernel: true },
         evolution: injected,
@@ -202,7 +202,7 @@ test('createRuntime：lsp 注入时 dispose 只关闭一次（幂等）', async 
         },
       } as unknown as ResolvedConfig['lsp'],
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     await runtime.dispose?.();
     await runtime.dispose?.();
     assert.equal(shutdowns, 1);

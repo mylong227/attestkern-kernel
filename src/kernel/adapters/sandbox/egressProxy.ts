@@ -1,6 +1,9 @@
 import { createServer, type Server, type Socket } from 'node:net';
+import { isIP } from 'node:net';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { log } from '../../util/logger.ts';
+import { IpAddress } from '../../util/ipAddress.ts';
+import { DEFAULT_SSRF_POLICY } from '../../security/ssrfPolicy.ts';
 import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
 
 /**
@@ -18,17 +21,26 @@ import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sand
 export class EgressProxy {
   /** 允许的主机后缀集（小写规整）。 */
   private readonly allowed: ReadonlySet<string>;
+  /** 允许的目标端口集（D5；空集 = 端口不限）。 */
+  private readonly allowedPorts: ReadonlySet<number>;
   /** 底层监听服务。 */
   private server: Server | undefined;
   /** 实际绑定的回环端口（listen 后可读）。 */
   private boundPort = 0;
 
-  public constructor(options: Pick<NetworkEgressOptions, 'allowedHosts'>) {
+  public constructor(options: Pick<NetworkEgressOptions, 'allowedHosts' | 'allowedPorts'>) {
     // 规整：trim + 小写 + 去结尾点（`Example.COM.` 与 `example.com` 同义）。
     this.allowed = new Set(
       options.allowedHosts
         .map((entry) => entry.trim().toLowerCase().replace(/\.$/, ''))
         .filter((entry) => entry !== ''),
+    );
+    // D5 端口白名单：只收合法区间的正整数（0/负数/超界条目按 fail-closed 丢弃——
+    // 静默收纳非法端口等于白名单形同虚设）。
+    this.allowedPorts = new Set(
+      (options.allowedPorts ?? []).filter(
+        (port) => Number.isInteger(port) && port > 0 && port <= 65535,
+      ),
     );
   }
 
@@ -83,13 +95,37 @@ export class EgressProxy {
     log.info('egress.proxy.stopped', {});
   }
 
-  /** 判断主机是否命中 allowlist（后缀匹配；缺省空 = 全拒）。 */
+  /**
+   * 判断主机是否可放行（D4/D5 复核，两道全过才放行）：
+   * ① allowlist 后缀命中（缺省空 = 全拒）；② SSRF 私网/元数据复核——**IP 字面量**
+   * 按默认策略表拦截（`169.254.169.254`、`127.x`、`10.x` 等无论是否在 allowlist），
+   * 「allowlist 写了 IP 形式条目」不再等于私网放行；域名形态交由 `isIP` 判定——
+   * 非法 IPv4 字面量（如 `999.1.1.1`）按 fail-closed 拦，与 SsrfGuard.inspectHost 同口径。
+   */
   private isAllowed(host: string): boolean {
     const normalized = host.trim().toLowerCase().replace(/\.$/, '');
+    let listed = false;
     for (const pattern of this.allowed) {
-      if (normalized === pattern || normalized.endsWith(`.${pattern}`)) return true;
+      if (normalized === pattern || normalized.endsWith(`.${pattern}`)) {
+        listed = true;
+        break;
+      }
     }
-    return false;
+    if (!listed) return false;
+    // SSRF 复核只对 IP 字面量生效（isIP !== 0）；域名目标不在此判——DNS 解析在隧道
+    // 建立后进行，TTL 窗口内的 rebinding 风险已在 NetworkEgressGuard 登记为边界。
+    // 「纯数字点分串」不是合法 IP，与 SsrfGuard 同口径 fail-closed 拦（防简写内网名）。
+    const ipVersion = isIP(normalized);
+    if (ipVersion === 4) {
+      return !IpAddress.isPrivateIpv4(normalized, DEFAULT_SSRF_POLICY.ipv4Blocks);
+    }
+    if (ipVersion === 6) {
+      return !IpAddress.isPrivateIpv6(normalized, DEFAULT_SSRF_POLICY.ipv4Blocks);
+    }
+    if (/^[0-9.]+$/.test(normalized)) {
+      return false;
+    }
+    return true;
   }
 
   /** 首包分流：CONNECT 隧道 vs 绝对 URI HTTP 请求 vs 其它（一律断连）。 */
@@ -111,10 +147,11 @@ export class EgressProxy {
     socket.destroy();
   }
 
-  /** CONNECT 隧道：allowlist 未命中即断连（fail-closed）；命中则建 TLS 隧道。 */
+  /** CONNECT 隧道：allowlist/端口未命中即断连（fail-closed）；命中则建 TLS 隧道。 */
   private static handleConnect(proxy: EgressProxy, client: Socket, host: string, port: number, headerBytes: number): void {
     const target = `${host}:${String(port)}`;
-    if (!proxy.isAllowed(host) || port <= 0 || port > 65535) {
+    const portAllowed = proxy.allowedPorts.size === 0 || proxy.allowedPorts.has(port);
+    if (!proxy.isAllowed(host) || !portAllowed || port <= 0 || port > 65535) {
       client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       log.warn('egress.proxy.denied', { target });
       return;

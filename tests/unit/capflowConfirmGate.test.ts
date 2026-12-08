@@ -105,7 +105,7 @@ class ThrowingApproval implements ApprovalPort {
   }
 }
 
-const buildAgent = (model: ModelPort, storage: StoragePort, approvals: ApprovalPort, policyPath: string, mode: EnforcementMode): Agent => {
+const buildAgent = async (model: ModelPort, storage: StoragePort, approvals: ApprovalPort, policyPath: string, mode: EnforcementMode): Promise<Agent> => {
   const config = ConfigFactory.build({
     workspaceRoot: WS_ROOT,
     maxSteps: 8,
@@ -117,7 +117,7 @@ const buildAgent = (model: ModelPort, storage: StoragePort, approvals: ApprovalP
     events: new SilentEventPort(),
     capflow: { mode, policyPath },
   });
-  return new Agent(Runtime.createRuntime(config));
+  return new Agent(await Runtime.createRuntime(config));
 };
 
 const lastResultOf = async (agent: Agent, sessionId: string): Promise<{ ok?: boolean; error?: string } | undefined> => {
@@ -148,7 +148,7 @@ test('m99-capflow-confirm-gate: 策略级三态——enforce 命中 require-appr
 test('m99-capflow-confirm-gate: allow 放行且审批入审计——审批请求带 callId 与 args', async () => {
   const policyPath = await writeConfirmPolicy();
   const approvals = new RecordingApproval('allow');
-  const agent = buildAgent(new ScriptedModel(), new MemoryStorage(), approvals, policyPath, 'enforce');
+  const agent = await buildAgent(new ScriptedModel(), new MemoryStorage(), approvals, policyPath, 'enforce');
   const sessionId = 'confirm-allow';
   await agent.runTask('跑确认门', undefined, undefined, sessionId);
   const result = await lastResultOf(agent, sessionId);
@@ -169,7 +169,7 @@ test('m99-capflow-confirm-gate: allow 放行且审批入审计——审批请求
 test('m99-capflow-confirm-gate: deny 拒绝——staged 失败 CAPFLOW_APPROVAL_DENIED，不执行', async () => {
   const policyPath = await writeConfirmPolicy();
   const approvals = new RecordingApproval('deny');
-  const agent = buildAgent(new ScriptedModel(), new MemoryStorage(), approvals, policyPath, 'enforce');
+  const agent = await buildAgent(new ScriptedModel(), new MemoryStorage(), approvals, policyPath, 'enforce');
   const sessionId = 'confirm-deny';
   await agent.runTask('跑确认门', undefined, undefined, sessionId);
   const result = await lastResultOf(agent, sessionId);
@@ -179,7 +179,7 @@ test('m99-capflow-confirm-gate: deny 拒绝——staged 失败 CAPFLOW_APPROVAL_
 
 test('m99-capflow-confirm-gate: 审批端口异常 fail-closed——decide 抛错 ⇒ CAPFLOW_APPROVAL_DENIED', async () => {
   const policyPath = await writeConfirmPolicy();
-  const agent = buildAgent(new ScriptedModel(), new MemoryStorage(), new ThrowingApproval(), policyPath, 'enforce');
+  const agent = await buildAgent(new ScriptedModel(), new MemoryStorage(), new ThrowingApproval(), policyPath, 'enforce');
   const sessionId = 'confirm-port-failure';
   await agent.runTask('跑确认门', undefined, undefined, sessionId);
   const result = await lastResultOf(agent, sessionId);
@@ -190,7 +190,7 @@ test('m99-capflow-confirm-gate: 审批端口异常 fail-closed——decide 抛�
 test('m99-capflow-confirm-gate: AutoApproval 缺省装配下确认门自动放行（既有审批策略层复用）', async () => {
   const policyPath = await writeConfirmPolicy();
   const approvals = new AutoApproval();
-  const agent = buildAgent(new ScriptedModel(), new MemoryStorage(), approvals, policyPath, 'enforce');
+  const agent = await buildAgent(new ScriptedModel(), new MemoryStorage(), approvals, policyPath, 'enforce');
   const sessionId = 'confirm-auto';
   await agent.runTask('跑确认门', undefined, undefined, sessionId);
   const result = await lastResultOf(agent, sessionId);

@@ -24,6 +24,7 @@ export type {
 } from './kernel/eval/reliabilityReport.ts';
 export { TraceFold, TrajectoryRules, TraceMatch } from './kernel/eval/trajectoryScorer.ts';
 export { TimeHorizonMeter } from './kernel/eval/longTaskCatalog/timeHorizonMeter.ts';
+export type { LongTaskSpec } from './kernel/eval/longTaskCatalog/longTaskSpec.ts';
 export type { TimeHorizonBucket } from './kernel/eval/longTaskCatalog/timeHorizonBucket.ts';
 export type { TimeHorizonReport } from './kernel/eval/longTaskCatalog/timeHorizonReport.ts';
 export type { TimeHorizonSample } from './kernel/eval/longTaskCatalog/timeHorizonSample.ts';

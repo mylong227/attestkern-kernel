@@ -27,4 +27,9 @@ export interface ShellInteractiveToolOptions {
    * 包装在策略与裁决之后应用（先按原始命令裁决，再把裁决通过的文本包进沙箱）。
    */
   readonly commandWrapper?: ((command: string, cwd: string) => string) | undefined;
+  /**
+   * R2 出口代理端口（可选）：与 {@link ShellTool} 的 `egressProxyPort` 同一注入面——
+   * >0 时子进程环境注入 `HTTPS_PROXY/HTTP_PROXY` 并清空 `NO_PROXY`。缺省/0 = 行为不变。
+   */
+  readonly egressProxyPort?: number | undefined;
 }

@@ -62,7 +62,7 @@ const nopTools = (delayMs = 0): ToolPort => {
 }
 
 /** 造一个最小可跑运行时。 */
-const runtimeOf = (workspaceRoot: string, model: ModelPort, tools: ToolPort, maxSteps: number) => {
+const runtimeOf = async (workspaceRoot: string, model: ModelPort, tools: ToolPort, maxSteps: number) => {
   const config = ConfigFactory.build({
     workspaceRoot,
     maxSteps,
@@ -73,14 +73,14 @@ const runtimeOf = (workspaceRoot: string, model: ModelPort, tools: ToolPort, max
     sandbox: new PassthroughSandbox(),
     tools,
   });
-  return Runtime.createRuntime(config);
+  return await Runtime.createRuntime(config);
 }
 
 test('stress.agent-200-steps：200 步会话完成且事件数线性（<15s）', async () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-stress-agent-'));
   try {
     const tool = nopTools();
-    const runtime = runtimeOf(workspaceRoot, scriptedModel(200), tool, 300);
+    const runtime = await runtimeOf(workspaceRoot, scriptedModel(200), tool, 300);
     const started = Date.now();
     const result = await new Agent(runtime).runTask('跑 200 步');
     const elapsed = Date.now() - started;
@@ -97,7 +97,7 @@ test('stress.agent-parallel-tools：单步 8 个工具调用全部落到事件�
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'omni-stress-parallel-'));
   try {
     const tool = nopTools(5);
-    const runtime = runtimeOf(workspaceRoot, scriptedModel(1, 8), tool, 10);
+    const runtime = await runtimeOf(workspaceRoot, scriptedModel(1, 8), tool, 10);
     const result = await new Agent(runtime).runTask('并行 8 个调用');
     const toolCalls = result.events.filter((event) => event.type === 'tool_call');
     const toolResults = result.events.filter((event) => event.type === 'tool_result');

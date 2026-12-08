@@ -50,7 +50,7 @@ test('completionGateFactory 抛错后：在跑登记释放，同一会话可再�
       sandbox: new PassthroughSandbox(),
       tools,
     });
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const mutable = runtime as unknown as { completionGateFactory?: unknown };
     mutable.completionGateFactory = (): never => {
       throw new Error('gate boom');

@@ -95,7 +95,7 @@ const factory = {
   model: () => event,
   sessionMeta: () => event,
   calibrationUnits: () => event,
-} as EventFactoryPort;
+} as unknown as EventFactoryPort;
 
 const context: ToolContext = { sessionId: 'sess-plan', workspaceRoot: process.cwd() };
 const call = (name: string, args: Record<string, unknown> = {}): ToolCall => ({ id: 'call-plan', name, arguments: args });

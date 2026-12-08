@@ -27,6 +27,9 @@ import { WorkspaceFileCoordinator } from '../adapters/tool/fs/workspaceFileCoord
 import { ContextCacheReadoutLedger } from '../observability/contextCacheReadoutLedger.ts';
 import { ToolResultBudgetLedger } from '../observability/toolResultBudgetLedger.ts';
 import { RbacPolicy } from '../security/rbacPolicy.ts';
+import { EgressPolicy } from '../security/egressPolicy.ts';
+import { EgressProxy } from '../adapters/sandbox/egressProxy.ts';
+import { EgressProxyLauncher } from '../adapters/sandbox/egressProxyLauncher.ts';
 import { MoireComposer } from '../skill/moireComposer.ts';
 import type { MoireOptions,Skill } from '../skill/skill.ts';
 import { SupervisorKernel } from '../supervisor/supervisorKernel.ts';
@@ -45,9 +48,9 @@ export class Runtime {
    * 注意：live / embedding 默认值（ConsoleLiveView 组合视图、本地 ONNX 嵌入适配器）由组合根
    * `ConfigFactory.build` 装配注入，本函数不再直接 import adapters（保持 core 层零适配器依赖）。
    */
-  public static createRuntime(
+  public static async createRuntime(
     config: ResolvedConfig & { supervisor?: SupervisorPort },
-  ): OmniHarnessRuntime {
+  ): Promise<OmniHarnessRuntime> {
     const container = new Container();
     container.register(ServiceKeys.model, config.model);
     container.register(ServiceKeys.tools, config.tools);
@@ -70,10 +73,20 @@ export class Runtime {
       supervisor,
       rolePolicy,
       role: config.rbac?.enabled === true ? config.rbac.role : undefined,
+      // R1 一等 interrupt/resume：`OMNI_APPROVAL_SUSPEND=1` 时审批等待超时改为抛挂起
+      //（回合以 interrupted 收尾，宿主经 resumeSuspended 注入结论续跑）。缺省 deny 行为不变。
+      onApprovalTimeout: KernelEnv.raw(ENV.approvalSuspend) === '1' ? 'suspend' : 'deny',
     });
     // U4 RLVR 进化闭环：启用时构造「可验证门禁 + RLVR sample-filter-replay」控制器并赋给 runtime.evolution，
     // 取代/补充 config.evolution 注入（装配细节见 {@link evolutionOf}）。缺省关，零破坏。
     const evolutionController: EvolutionController | undefined = Runtime.evolutionOf(config);
+    // R2 出口代理档：`OMNI_EGRESS_PROXY=1` 时启动本地白名单 CONNECT 代理并回填端口——
+    // shell / shell_interactive 子进程环境经 seed（egressProxyPort）注入 HTTPS_PROXY。
+    // 缺省不启动（guard 档，行为不变）；启动失败 fail-closed 整体抛错（静默降档 = 假隔离）。
+    const egressProxyPort = await Runtime.egressProxyPortOf();
+    if (egressProxyPort > 0) {
+      config.egressProxyPort = egressProxyPort;
+    }
     const verificationRunner = new ShellTestCommandRunner(config.sandbox, gate);
     const runtime: OmniHarnessRuntime = {
       config,
@@ -132,8 +145,14 @@ export class Runtime {
       // 默认 advisory；`OMNI_REVIEW_BLOCK=1` 阻断；`OMNI_REVIEW=off|0` 关闭；
       ...Runtime.reviewerField(config),
       // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放，直接
-      // `Runtime.createRuntime()` 的嵌入方也能关干净（幂等）。
-      dispose: Runtime.onceDisposer(() => config.lsp, RepoMapEngineProvider.retain(config.repoMapContext, config.workspaceRoot)),
+      // `await Runtime.createRuntime()` 的嵌入方也能关干净（幂等）。
+    // 生命周期收尾（2026-11-10）：LSP 等常驻子进程由运行时统一释放（幂等，onceDisposer
+    // 保证多次 dispose 只关一次）；R2 proxy 档的代理在同一个幂等闭包里一并 stop。
+    dispose: Runtime.onceDisposer(
+      () => config.lsp,
+      () => RepoMapEngineProvider.retain(config.repoMapContext, config.workspaceRoot),
+      () => Runtime.stopEgressProxy(),
+    ),
     } as OmniHarnessRuntime;
     return runtime;
   }
@@ -141,9 +160,15 @@ export class Runtime {
   /**
    * 构造幂等释放器（同一运行时重复调用只释放一次）。
    * @param lspOf 取 LSP 端口的访问器（延迟读取，允许装配后注入）。
+   * @param releaseContext 上下文释放（repo-map 等）。
+   * @param extra 附加释放步骤（R2 代理 stop 等；同闭包幂等）。
    * @returns 释放函数。
    */
-  private static onceDisposer(lspOf: () => ResolvedConfig['lsp'], releaseContext: () => void): () => Promise<void> {
+  private static onceDisposer(
+    lspOf: () => ResolvedConfig['lsp'],
+    releaseContext: () => void,
+    extra?: () => Promise<void>,
+  ): () => Promise<void> {
     let pending: Promise<void> | undefined;
     return (): Promise<void> => {
       pending ??= (async (): Promise<void> => {
@@ -151,6 +176,7 @@ export class Runtime {
           await lspOf()?.shutdown();
         } finally {
           releaseContext();
+          await extra?.();
         }
       })();
       return pending;
@@ -244,6 +270,38 @@ export class Runtime {
       ],
       ...(config.rbac.roles !== undefined ? { roles: config.rbac.roles } : {}),
     });
+  }
+
+  /**
+   * R2 proxy 档端口解析：`OMNI_EGRESS_PROXY=1` 时按 env 白名单（`OMNI_EGRESS_ALLOW_HOSTS` /
+   * `OMNI_EGRESS_ALLOW_PORTS`）启动本地 CONNECT 代理并回填端口。
+   * allowlist 取自 `EgressPolicy` 同一 env 源（一个策略源，不出现第二份白名单）。
+   * @returns 代理端口（未启用 0；启动失败抛错——fail-closed，不静默降档）。
+   */
+  private static async egressProxyPortOf(): Promise<number> {
+    if (KernelEnv.raw(ENV.egressProxy) !== '1') {
+      return 0;
+    }
+    const env = KernelEnv.current();
+    const hosts = EgressPolicy.list(env[ENV.egressAllowHosts]);
+    const ports = EgressPolicy.list(env[ENV.egressAllowPorts])
+      .map(Number)
+      .filter((port) => Number.isInteger(port) && port > 0 && port <= 65535);
+    const { proxy } = await EgressProxyLauncher.launch({
+      allowedHosts: hosts,
+      ...(ports.length > 0 ? { allowedPorts: ports } : {}),
+    });
+    Runtime.egressProxy = proxy;
+    return proxy.port;
+  }
+
+  /** R2：本进程启动的出口代理（proxy 档；close 链统一 stop）。 */
+  private static egressProxy: EgressProxy | undefined;
+
+  /** R2：本进程代理的幂等收尾（close 链调用；未启用为 no-op）。 */
+  public static async stopEgressProxy(): Promise<void> {
+    await Runtime.egressProxy?.stop();
+    Runtime.egressProxy = undefined;
   }
 
   /**

@@ -91,9 +91,9 @@ console.log(result.finalText);
 - `API_VERSION` / `ApiVersion` — 版本常量及其字面量类型。
 
 **主循环与错误（7）**
-- `Agent` — 事件溯源回合执行器：runTask / resume / fork / eventsOf / cancelCurrentRun。
+- `Agent` — 事件溯源回合执行器：runTask / resume / fork / **resumeSuspended**（R1 一等 interrupt/resume）/ eventsOf / cancelCurrentRun。
 - `AgentPort` — 主循环端口契约（adapters 与协议桥只依赖它）。
-- `AgentResult` — 单次结果：sessionId、steps、finalText、truncated / aborted、persisted。
+- `AgentResult` — 单次结果：sessionId、steps、finalText、truncated / aborted、persisted；R1 挂起回合如实带 `interrupted:true + pendingRequests`（宿主持久化后经 `resumeSuspended(sessionId, commands)` 注入 approve/deny/override 续跑，伪造/漂移命令 fail-closed 抛 `RESUME_INVALID`）。
 - `OmniError` / `ErrorCode` — 带稳定 `code` 的基类错误与稳定错误码目录（详见 §6）。
 - `ModelCallError` — 模型调用失败（status、retryable、retryAfterMs、responseBody）。
 - `BudgetExceededError` — 成本硬预算耗尽熔断（limitUsd、spentUsd、model）。

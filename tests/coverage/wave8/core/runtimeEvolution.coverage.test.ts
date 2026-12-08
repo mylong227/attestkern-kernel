@@ -116,7 +116,7 @@ test('Runtime：RLVR 路径捕获的 compose/onPromote 回调可执行（晋升�
     captured = options;
     return original(options);
   });
-  const runtime = Runtime.createRuntime(config);
+  const runtime = await Runtime.createRuntime(config);
   try {
     assert.ok(captured !== undefined);
     const composed = captured.compose(skillOf('a'), skillOf('b'));
@@ -146,7 +146,7 @@ test('Runtime：Kernel 路径捕获的 compose/skillsProvider/applyRestore/onPro
     return original(options);
   });
   vi.spyOn(MoireComposer, 'composeByTwist').mockReturnValue(skillOf('moire'));
-  const runtime = Runtime.createRuntime(config);
+  const runtime = await Runtime.createRuntime(config);
   try {
     assert.ok(runtime.evolution instanceof EvolutionKernel);
     assert.ok(captured !== undefined);
@@ -182,7 +182,7 @@ test('Runtime：台账 verify 抛错 ⇒ 捕获告警后按「无台账」装配
   vi.spyOn(HashChainPromotionLedger.prototype, 'verify').mockImplementation(() => {
     throw new Error('ledger verify exploded');
   });
-  const runtime = Runtime.createRuntime(config);
+  const runtime = await Runtime.createRuntime(config);
   try {
     assert.ok(runtime.evolution instanceof EvolutionKernel, '台账不可用仍必须装配 Kernel');
   } finally {
@@ -202,7 +202,7 @@ test('Runtime：台账 verify 判不合格（不抛）⇒ ledger 置 undefined �
     brokenAt: 2,
     reason: '链断裂',
   } as never);
-  const runtime = Runtime.createRuntime(config);
+  const runtime = await Runtime.createRuntime(config);
   try {
     assert.ok(runtime.evolution instanceof EvolutionKernel);
   } finally {

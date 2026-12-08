@@ -47,7 +47,7 @@ const until = async (condition: () => boolean, timeoutMs: number): Promise<void>
   }
 };
 
-const runtimeOf = (
+const runtimeOf = async (
   workspaceRoot: string,
   model: ModelPort,
   tools: ToolPort | undefined,
@@ -64,7 +64,7 @@ const runtimeOf = (
     ...(tools !== undefined ? { tools } : {}),
     ...(extra.userResponder !== undefined ? { userResponder: extra.userResponder } : {}),
   });
-  return Runtime.createRuntime(config);
+  return await Runtime.createRuntime(config);
 };
 
 test('m10-cancel-tool：慢工具执行中取消立即收尾，会话锁释放，且不记为回合失败', async () => {
@@ -97,7 +97,7 @@ test('m10-cancel-tool：慢工具执行中取消立即收尾，会话锁释放�
       return { toolCalls: [{ id: 'c1', name: 'nop', arguments: {} }] };
     },
   };
-  const agent = new Agent(runtimeOf(process.cwd(), model, slowTool));
+  const agent = new Agent(await runtimeOf(process.cwd(), model, slowTool));
   const run = agent.runTask('跑一个慢工具', undefined, undefined, 'cancel-tool-session');
   try {
     await started;
@@ -136,7 +136,7 @@ test('m10-cancel-ask_user：等待回答时取消清理挂起提问并释放会�
       };
     },
   };
-  const agent = new Agent(runtimeOf(process.cwd(), model, undefined, { userResponder: hub }));
+  const agent = new Agent(await runtimeOf(process.cwd(), model, undefined, { userResponder: hub }));
   const run = agent.runTask('问我一个问题', undefined, undefined, 'cancel-ask-session');
   try {
     await until(() => hub.pendingAsk('cancel-ask-session') !== undefined, PENDING_ASK_TIMEOUT_MS);

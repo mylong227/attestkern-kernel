@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 /** 构造 Agent（内存存储 + MockModel；`configExtra` 透传任意 OmniHarnessConfig 字段）。 */
-const buildAgent = (configExtra: Record<string, unknown> = {}): Agent => {
+const buildAgent = async (configExtra: Record<string, unknown> = {}): Promise<Agent> => {
   const config = ConfigFactory.build({
     workspaceRoot: WS_ROOT,
     maxSteps: 2,
@@ -53,11 +53,11 @@ const buildAgent = (configExtra: Record<string, unknown> = {}): Agent => {
     events: new SilentEventPort(),
     ...configExtra,
   });
-  return new Agent(Runtime.createRuntime(config));
+  return new Agent(await Runtime.createRuntime(config));
 };
 
 test('m117-config-orphans: interjection 接线——配置词表覆盖真的改变判定', async () => {
-  const agent = buildAgent({ interjection: { interruptMarkers: ['秋天'] } });
+  const agent = await buildAgent({ interjection: { interruptMarkers: ['秋天'] } });
   const result = await agent.runTask('帮我把登录页的按钮改成蓝色', undefined, undefined, 'orphans-related');
   // 出厂词表对该文本判 new-topic（无打断/关联词命中）；配置「秋天」为打断词后判 interrupt-marker。
   const decision = await agent.classifyInterjection(result.sessionId, '帮我写一首关于秋天的诗');
@@ -66,7 +66,7 @@ test('m117-config-orphans: interjection 接线——配置词表覆盖真的改�
 });
 
 test('m117-config-orphans: 缺省零行为变更（无 interjection 段 = 纯出厂词表）', async () => {
-  const agent = buildAgent();
+  const agent = await buildAgent();
   const result = await agent.runTask('帮我把登录页的按钮改成蓝色', undefined, undefined, 'orphans-default');
   const decision = await agent.classifyInterjection(result.sessionId, '帮我写一首关于秋天的诗');
   assert.ok(decision !== undefined);
@@ -74,7 +74,7 @@ test('m117-config-orphans: 缺省零行为变更（无 interjection 段 = 纯出
 });
 
 test('m117-config-orphans: 无事件会话返回 undefined（无话题上下文可判）', async () => {
-  const agent = buildAgent();
+  const agent = await buildAgent();
   assert.equal(await agent.classifyInterjection('no-such-session', '随便什么'), undefined);
 });
 
