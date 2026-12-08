@@ -45,42 +45,42 @@ describe('EgressProxy', () => {
     });
 
   it('allowlist 未命中的 CONNECT 必拒（403，fail-closed）', async () => {
-    const port = await startWith(['example.com']);
+    const port = await startWith(['allowed.invalid']);
     const result = await connectSend(port, `CONNECT evil.example.net:443 HTTP/1.1\r\nHost: evil.example.net:443\r\n\r\n`);
     expect(result.status).toBe(403);
   });
 
   it('allowlist 命中的 CONNECT 进入隧道（无法回环建 TLS 时 502，但不是 403）', async () => {
     // 127.0.0.1 无法完成真实 TLS 握手 → 上游失败按 502 透传；关键断言是「白名单放行到上游」
-    const port = await startWith(['example.com']);
-    const result = await connectSend(port, `CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n`);
+    const port = await startWith(['allowed.invalid']);
+    const result = await connectSend(port, `CONNECT allowed.invalid:443 HTTP/1.1\r\nHost: allowed.invalid:443\r\n\r\n`);
     expect(result.status).not.toBe(403);
   });
 
-  it('子域后缀匹配：example.com 放行 a.example.com、拒绝 xexample.com', async () => {
-    const port = await startWith(['example.com']);
-    const allowed = await connectSend(port, `CONNECT a.example.com:443 HTTP/1.1\r\n\r\n`);
+  it('子域后缀匹配：allowed.invalid 放行 a.allowed.invalid、拒绝 xallowed.invalid', async () => {
+    const port = await startWith(['allowed.invalid']);
+    const allowed = await connectSend(port, `CONNECT a.allowed.invalid:443 HTTP/1.1\r\n\r\n`);
     expect(allowed.status).not.toBe(403);
-    const blocked = await connectSend(port, `CONNECT xexample.com:443 HTTP/1.1\r\n\r\n`);
+    const blocked = await connectSend(port, `CONNECT xallowed.invalid:443 HTTP/1.1\r\n\r\n`);
     expect(blocked.status).toBe(403);
   });
 
   it('allowlist 为空 = 全拒（缺省 fail-closed）', async () => {
     const port = await startWith([]);
-    const result = await connectSend(port, `CONNECT example.com:443 HTTP/1.1\r\n\r\n`);
+    const result = await connectSend(port, `CONNECT allowed.invalid:443 HTTP/1.1\r\n\r\n`);
     expect(result.status).toBe(403);
   });
 
   it('非 CONNECT 且非绝对 URI 的首包直接断连', async () => {
-    const port = await startWith(['example.com']);
+    const port = await startWith(['allowed.invalid']);
     const result = await connectSend(port, 'GARBAGE\r\n\r\n');
-    expect(result.status).toBeUndefined();
+    expect(result.status).toBe(400);
   });
 
-  it('绝对 URI 明文 HTTP 请求拒（403，代理只允许隧道语义）', async () => {
-    const port = await startWith(['example.com']);
-    const result = await connectSend(port, `GET http://example.com/x HTTP/1.1\r\nHost: example.com\r\n\r\n`);
-    expect(result.status).toBe(403);
+  it('绝对 URI 明文请求按 allowlist 转发（上游不可达为 502）', async () => {
+    const port = await startWith(['allowed.invalid']);
+    const result = await connectSend(port, `GET http://missing.allowed.invalid/x HTTP/1.1\r\nHost: allowed.invalid\r\n\r\n`);
+    expect(result.status).toBe(502);
   });
 
   it('port/running 读数：启动前 0/false，启动后端口>0/true，stop 后复位', async () => {
@@ -98,13 +98,13 @@ describe('EgressProxy', () => {
   });
 
   it('allowlist 大小写与结尾点规整：Example.com. 命中', async () => {
-    const port = await startWith(['Example.COM.']);
-    const result = await connectSend(port, `CONNECT example.com:443 HTTP/1.1\r\n\r\n`);
+    const port = await startWith(['ALLOWED.INVALID.']);
+    const result = await connectSend(port, `CONNECT allowed.invalid:443 HTTP/1.1\r\n\r\n`);
     expect(result.status).not.toBe(403);
   });
 
   it('D4 SSRF 复核：allowlist 命中但目标是私网/元数据 IP 时仍拒（403）', async () => {
-    // allowlist 含 example.com（域名）——IP 字面量目标不命中 allowlist 也会被 SSRF 复核拦；
+    // allowlist 含 allowed.invalid（域名）——IP 字面量目标不命中 allowlist 也会被 SSRF 复核拦；
     // 这里验证「白名单含 IP 形态条目时」也不放行私网。
     const port = await startWith(['169.254.169.254', '127.0.0.1']);
     const metadata = await connectSend(port, `CONNECT 169.254.169.254:80 HTTP/1.1\r\n\r\n`);
@@ -114,21 +114,21 @@ describe('EgressProxy', () => {
   });
 
   it('D5 端口白名单：非空时只放行列举端口；非法端口条目 fail-closed 丢弃', async () => {
-    const port = await startWith(['example.com'], [443]);
-    const allowed = await connectSend(port, `CONNECT example.com:443 HTTP/1.1\r\n\r\n`);
+    const port = await startWith(['allowed.invalid'], [443]);
+    const allowed = await connectSend(port, `CONNECT allowed.invalid:443 HTTP/1.1\r\n\r\n`);
     expect(allowed.status).not.toBe(403);
-    const denied = await connectSend(port, `CONNECT example.com:8080 HTTP/1.1\r\n\r\n`);
+    const denied = await connectSend(port, `CONNECT allowed.invalid:8080 HTTP/1.1\r\n\r\n`);
     expect(denied.status).toBe(403);
     // 非法端口条目（0/负数/超界）被丢弃后白名单仍按合法条目工作
-    const port2 = await startWith(['example.com'], [443, 0, -1, 70000]);
-    const stillAllowed = await connectSend(port2, `CONNECT example.com:443 HTTP/1.1\r\n\r\n`);
+    const port2 = await startWith(['allowed.invalid'], [443, 0, -1, 70000]);
+    const stillAllowed = await connectSend(port2, `CONNECT allowed.invalid:443 HTTP/1.1\r\n\r\n`);
     expect(stillAllowed.status).not.toBe(403);
-    const stillDenied = await connectSend(port2, `CONNECT example.com:80 HTTP/1.1\r\n\r\n`);
+    const stillDenied = await connectSend(port2, `CONNECT allowed.invalid:80 HTTP/1.1\r\n\r\n`);
     expect(stillDenied.status).toBe(403);
   });
 
   it('EgressProxyLauncher.launch：启动并回填 proxyPort；stop 后端口复位', async () => {
-    const { proxy, resolved } = await EgressProxyLauncher.launch({ allowedHosts: ['example.com'] });
+    const { proxy, resolved } = await EgressProxyLauncher.launch({ allowedHosts: ['allowed.invalid'] });
     proxy2 = proxy;
     expect(proxy.running).toBe(true);
     expect(resolved.proxyPort).toBe(proxy.port);
@@ -138,9 +138,9 @@ describe('EgressProxy', () => {
   });
 
   it('CONNECT 解析卫语句：缺 host / 非法端口按 fail-closed 拒', async () => {
-    const port = await startWith(['example.com']);
+    const port = await startWith(['allowed.invalid']);
     // 伪造「host 缺失」的 CONNECT：正则要求非空 host，构造一个端口溢出形态
-    const badPort = await connectSend(port, `CONNECT example.com:99999 HTTP/1.1\r\n\r\n`);
+    const badPort = await connectSend(port, `CONNECT allowed.invalid:99999 HTTP/1.1\r\n\r\n`);
     expect(badPort.status).toBe(403);
     // TLS 握手失败（回环 443 无服务）→ 502；上溯 fail() 双路径经 error 事件
     const refused = await connectSend(port, `CONNECT 127.0.0.1:1 HTTP/1.1\r\n\r\n`);

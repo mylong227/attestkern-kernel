@@ -114,6 +114,7 @@ export class CachedApproval implements ApprovalPort {
    * @returns 无返回值。
    */
   public discard(request: ApprovalRequest): void {
+    this.inner.discard?.(request);
     const key = this.keyOf(request);
     this.store.delete(key);
     this.discarded.add(key);
@@ -123,6 +124,12 @@ export class CachedApproval implements ApprovalPort {
         this.discarded.delete(oldest);
       }
     }
+  }
+
+  /** 恢复裁决直接交给宿主，不进入策略缓存。 */
+  public async complete(request: ApprovalRequest, decision: ApprovalDecision, resumeToken: string): Promise<void> {
+    this.discard(request);
+    await this.inner.complete?.(request, decision, resumeToken);
   }
 
   /** 清空缓存（策略变更、会话切换时调用）。

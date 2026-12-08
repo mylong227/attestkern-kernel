@@ -80,7 +80,7 @@ export class WebDemoHost {
       approvals: new AutoApproval(),
       sandbox: new PassthroughSandbox(),
     });
-    this.runtime = Runtime.createRuntime(config);
+    this.runtime = await Runtime.createRuntime(config);
     this.agent = new Agent(this.runtime);
     await this.startStaticServer();
     const address = this.http.address();

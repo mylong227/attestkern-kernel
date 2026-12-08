@@ -15,6 +15,7 @@ import type { ToolCall,ToolResult } from '../../contracts/ports/tool/tool.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
 import { PendingRequestFactory } from './pendingRequestFactory.ts';
+import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { MUTATING_TOOL_NAMES,TOOL_NAMES } from '../../contracts/ports/tool/toolNames.ts';
 
 export { ApprovalSuspendedError } from './approvalSuspendedError.ts';
@@ -151,38 +152,23 @@ export class ToolGate implements ToolGatePort {
    * @throws ApprovalSuspendedError 挂起模式且等待超时。
    */
   private async decideApproval(request: ApprovalRequest): Promise<ApprovalDecision> {
-    const timeoutMs = this.approvalTimeoutMs;
-    if (timeoutMs <= 0) return this.approvals.decide(request);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const timeout = new Promise<ApprovalDecision>((resolve) => {
-      timer = setTimeout(() => {
-        log.warn('approval.timeout', {
-          sessionId: request.sessionId,
-          tool: request.toolName,
-          timeoutMs,
-        });
-        // 撤销等待：迟到的人工 allow 不得被缓存装饰器写回（否则被预支给后续调用）。
-        this.approvals.discard?.(request);
-        if (this.onApprovalTimeout === 'suspend') {
-          // R1：挂起而非拒绝——异常携带完整挂起项（token/digest 在此生成），由
-          // StepToolExecutor 原样上抛、TurnRunner 落 turn_interrupted 收尾。
-          throw new ApprovalSuspendedError(
-            PendingRequestFactory.approval({
-              requestId: request.callId ?? `${request.sessionId}:${request.toolName}:${Date.now()}`,
-              toolName: request.toolName,
-              target: request.target,
-              args: request.args,
-            }),
-          );
-        }
-        resolve('deny');
-      }, timeoutMs);
-    });
-    try {
-      return await Promise.race([this.approvals.decide(request), timeout]);
-    } finally {
-      if (timer !== undefined) clearTimeout(timer);
+    if (AgentResumeGate.takeApproval(request.sessionId, request.callId ?? '')) return 'allow';
+    return ApprovalTimeout.decision(this.approvals.decide(request), { ms: this.approvalTimeoutMs, onTimeout: () => {
+      this.approvals.discard?.(request);
+      return this.timeoutDecision(request, 'approval');
+    } }, 'deny' as const);
+  }
+
+  /** 所有外部裁决共用安全超时与挂起构造。 */
+  private timeoutDecision(request: ApprovalRequest, kind: 'approval' | 'escalation'): 'deny' {
+    log.warn('approval.timeout', { sessionId: request.sessionId, tool: request.toolName, timeoutMs: this.approvalTimeoutMs });
+    if (this.onApprovalTimeout === 'suspend') {
+      throw new ApprovalSuspendedError(PendingRequestFactory.approval({
+        requestId: request.callId ?? `${request.sessionId}:${request.toolName}:${Date.now()}`,
+        toolName: request.toolName, target: request.target, args: request.args, kind,
+      }));
     }
+    return 'deny';
   }
 
   /**
@@ -322,7 +308,7 @@ export class ToolGate implements ToolGatePort {
     if (this.escalation === undefined) {
       return false;
     }
-    const verdict = await ApprovalTimeout.decision(
+    const verdict = AgentResumeGate.takeApproval(sessionId, call.id, 'escalation') ? 'escalate' : await ApprovalTimeout.decision(
       this.escalation.decide({
         sessionId,
         toolName: call.name,
@@ -330,8 +316,7 @@ export class ToolGate implements ToolGatePort {
         reason: decision.reason,
         deniedBy: 'sandbox',
       }),
-      this.approvalTimeoutMs,
-      'deny' as const,
+      { ms: this.approvalTimeoutMs, onTimeout: () => this.timeoutDecision({ sessionId, callId: call.id, toolName: call.name, target: action.target, args: call.arguments }, 'escalation') }, 'deny' as const,
     );
     if (verdict !== 'escalate') {
       return false;

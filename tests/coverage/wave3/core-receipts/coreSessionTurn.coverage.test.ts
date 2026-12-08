@@ -520,6 +520,7 @@ test('turn-runner-services：每步写盘/变更追踪/自动检查点/记忆蒸
     },
   };
   const { runner } = stepRunnerOf({ outcomes: Array.from({ length: 20 }, () => 'tool' as const) });
+  runner.consolidateMemory = async (extractor) => { await extractor.consolidate(log.all(), recorder.sessionId()); };
   const outcome = await runnerOf(runner, recorder, { maxSteps: 20, services }).run(contextOf());
   assert.equal(outcome.steps, 20);
   assert.ok(calls.scheduled >= 20);

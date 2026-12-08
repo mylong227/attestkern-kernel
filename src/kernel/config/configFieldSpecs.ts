@@ -1,5 +1,14 @@
 import { MODEL_ADAPTER_IDS } from '../../contracts/ports/model/modelAdapterId.ts';
 import { REASONING_EFFORTS } from '../../contracts/ports/model/reasoningEffort.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
+
+/** 出口配置的结构守卫；跨字段端口约束由消费端复核。 */
+export const NETWORK_EGRESS_SHAPE = Shape.objectOf({
+  allowedHosts: Shape.arrayOf(Shape.isString), allowedPorts: Shape.optional(Shape.arrayOf(Shape.isInteger)),
+  mode: Shape.optional(Shape.literal('guard', 'proxy', 'blocked')), proxyPort: Shape.optional(Shape.isInteger),
+  blockPrivateRanges: Shape.optional(Shape.isBoolean),
+  injectCredentials: Shape.optional(Shape.recordOf(Shape.recordOf(Shape.matching(/^[^\r\n]*$/)))),
+});
 
 /** 标准配置项及其允许值集合（用于枚举校验与未知 key 拦截）。 */
 export const ENUM_VALUES: Readonly<Record<string, readonly string[]>> = {

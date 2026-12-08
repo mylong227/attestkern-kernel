@@ -45,7 +45,7 @@ export interface AgentResult {
   /**
    * 本回合是否以**挂起**收尾（R1 一等 interrupt/resume）：等待审批/提问/提权等外部裁决
    * 而暂停，不是「没做完」也不算失败。缺省 undefined/false ＝ 非挂起（兼容既有实现）。
-   * 宿主应把 `pendingRequests` 持久化，经 `resume(sessionId, { resumeCommands })` 注入结论续跑。
+   * 宿主应把 `pendingRequests` 持久化，经 `resumeSuspended(sessionId, commands)` 注入结论续跑。
    */
   readonly interrupted?: boolean | undefined;
   /** 挂起时的待裁决项（`interrupted:true` 时非空；其余情形缺省 undefined）。 */

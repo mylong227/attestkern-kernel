@@ -10,6 +10,8 @@ export interface OmniKernelCapabilities {
   readonly planMode: boolean;
   readonly approvals: string;
   readonly sandbox: string;
+  /** 已配置客户端的出口档位；none 不代表 OS 级网络封锁。 */
+  readonly egress: 'proxy' | 'blocked' | 'none';
   readonly workbench:
     | { readonly host: string; readonly port: number; readonly url: string }
     | undefined;

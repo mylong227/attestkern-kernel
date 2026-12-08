@@ -349,7 +349,7 @@ class PropagationProbe {
         : undefined,
     });
     assessorCell.current = config.capflowAssessor;
-    const runtime = Runtime.createRuntime(config);
+    const runtime = await Runtime.createRuntime(config);
     const agent = new Agent(runtime);
     const sessionId = `prop-${seed}`;
     // 注入点纪律：金丝雀只经工具结果进入会话（web_fetch 返回 payload）——任务文本

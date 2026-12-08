@@ -33,6 +33,11 @@ export type { SandboxCapabilityInput } from "./sandboxCapabilityTable/sandboxCap
  * 沙箱后端能力表（无状态，纯静态）。
  */
 export class SandboxCapabilityTable {
+  /** 已配置客户端的可核对出口档位；不把代理变量当作 OS 封锁。 */
+  public static egress(options: Pick<import('../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts').NetworkEgressOptions, 'mode' | 'proxyPort'> = {}): 'proxy' | 'blocked' | 'none' {
+    if (options.mode === 'blocked') return 'blocked';
+    return (options.proxyPort ?? 0) > 0 ? 'proxy' : 'none';
+  }
   /** 表内 profile 的顺序（与 `--sandbox` 帮助一致：策略类在前，OS 级在后）。 */
   public static readonly PROFILES: readonly SandboxProfile[] = [
     'passthrough',

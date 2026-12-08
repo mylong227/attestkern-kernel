@@ -5,6 +5,9 @@ import { HarnessTexts } from '../util/harnessTexts.ts';
 import { log } from '../util/logger.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
+import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+import { AgentResumeGate } from './agent/agentResumeGate.ts';
+import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { ToolCallPairing } from './loop/toolCallPairing.ts';
 import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
@@ -144,6 +147,7 @@ private async confirmCapflow(
     decision: CapFlowDecision,
   ): Promise<boolean> {
     const observer = this.auditTrail.approvalObserver();
+    const shouldSuspend = KernelEnv.raw(ENV.approvalSuspend) === '1';
     // 真实目标（与门禁审批同一口径）——RuleApproval 命令条件规则据此正确命中。
     const target = ToolTargets.of(call).join(', ');
     this.auditTrail.rememberDigest(call.id, this.auditTrail.digestOf(call, sessionId));
@@ -157,7 +161,7 @@ private async confirmCapflow(
       }
       let approved: boolean;
       try {
-        const verdict = await ApprovalTimeout.decision(
+        const verdict = AgentResumeGate.takeApproval(sessionId, call.id) ? 'allow' : await ApprovalTimeout.decision(
           this.deps.approvals.decide({
             sessionId,
             callId: call.id,
@@ -166,11 +170,19 @@ private async confirmCapflow(
             args: call.arguments,
             source: 'capflow-confirm',
           }),
-          ApprovalTimeout.DEFAULT_MS,
-          'deny' as const,
+          { ms: ApprovalTimeout.DEFAULT_MS, onTimeout: () => {
+            const request = { sessionId, callId: call.id, toolName: call.name, target, args: call.arguments, source: 'capflow-confirm' as const };
+            this.deps.approvals.discard?.(request);
+            if (shouldSuspend) ApprovalTimeout.suspend(request, 'approval');
+            return 'deny' as const;
+          } }, 'deny' as const,
         );
         approved = verdict === 'allow';
       } catch (error) {
+        if (ApprovalSuspendedError.is(error)) {
+          this.deps.recorder.toolCall(call.id, call.name, call.arguments);
+          throw error;
+        }
         // fail-closed：确认门的审批端口故障按拒绝（不静默放行）。
         log.warn('tool.capflow.approval_failed', {
           tool: call.name,

@@ -13,6 +13,10 @@ import type {
   UserResponder,
 } from '../../../../contracts/ports/runtime/userResponder.ts';
 import { ResponderCancellation } from '../../user/responderCancellation.ts';
+import { ApprovalTimeout } from '../../../core/approvalTimeout.ts';
+import { AgentResumeGate } from '../../../core/agent/agentResumeGate.ts';
+import { Shape } from '../../../util/shapeGuard/shape.ts';
+import { ENV, KernelEnv } from '../../../config/kernelEnv.ts';
 import { ToolTexts } from '../../../util/toolTexts.ts';
 
 /**
@@ -76,6 +80,14 @@ export class AskUserTool {
    * @returns 成功时 output 为答案 JSON；questions 非数组或为空时返回 ok:false。
    */
   public async handle(call: ToolCall, ctx: ToolContext): Promise<ToolResult> {
+    const response = AgentResumeGate.takeResponse(ctx.sessionId, call.id);
+    if (response !== undefined) {
+      const valid = Shape.arrayOf(Shape.objectOf({ id: Shape.isString, selected: Shape.arrayOf(Shape.isString), custom: Shape.optional(Shape.isString) }));
+      if (!valid(response.answers)) return { callId: call.id, ok: false, error: 'question-response-invalid' };
+      const answers = response.answers.map((answer) => ({ id: answer.id, selected: answer.selected, ...(answer.custom === undefined ? {} : { custom: answer.custom }) }));
+      await this.responder.complete?.(answers, { sessionId: ctx.sessionId }, response.token);
+      return { callId: call.id, ok: true, output: JSON.stringify({ answers: response.answers }) };
+    }
     const raw = call.arguments['questions'];
     if (!Array.isArray(raw) || raw.length === 0) {
       return { callId: call.id, ok: false, error: `questions 必须是非空数组` };
@@ -112,10 +124,14 @@ export class AskUserTool {
     });
     // P2-3（审查修复）：提问事件移到 ask 建立之后——R17 能力门抛错时不再产生
     // 一个从未向客户端发出的幽灵提问（事件流/UI 不再显示等不到回答的题）。
-    const answers = await ResponderCancellation.ask(this.responder, questions, {
+    const answers = await ApprovalTimeout.decision(ResponderCancellation.ask(this.responder, questions, {
       sessionId: ctx.sessionId,
       ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
-    });
+    }), { ms: KernelEnv.raw(ENV.approvalSuspend) === '1' ? ApprovalTimeout.DEFAULT_MS : 0, onTimeout: () => {
+      this.responder.cancelPending?.(ctx.sessionId);
+      ApprovalTimeout.suspend({ sessionId: ctx.sessionId, callId: call.id, toolName: call.name, target: questions[0]?.id ?? call.id, args: call.arguments }, 'question');
+      return [];
+    } }, []);
     this.events?.emit(this.eventFactory.question(ctx.sessionId, questions));
     return {
       callId: call.id,

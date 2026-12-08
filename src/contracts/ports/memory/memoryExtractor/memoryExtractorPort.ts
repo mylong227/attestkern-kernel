@@ -16,5 +16,5 @@ export interface MemoryExtractorPort {
    * 通过内部游标仅处理增量事件，避免每回合重复蒸馏整段历史。
    * @returns 本次新增事实数。
    */
-  consolidate(events: readonly SessionEvent[], sessionId: string): Promise<number>;
+  consolidate(events: readonly SessionEvent[], sessionId: string, options?: { readonly maxEvents?: number; readonly signal?: AbortSignal | undefined }): Promise<number>;
 }

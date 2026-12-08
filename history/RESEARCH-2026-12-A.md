@@ -218,7 +218,7 @@ contracts    R1 ResumeCommand/pendingRequest ｜ R2 NetworkEgressOptions 扩展
 | `core.turnWiringFields`（22） | R1 争取 0（ResumeCommand 走事件而非装配字段） | 超一则必须值对象化 |
 | `errors.unknownSites`（265） | 新增错误全带语义码 | 棘轮只降不升不受影响 |
 
-红线：任一判据靠「上调预算」而非「同轮对冲」才能达标时，该需求降级回预研。
+红线：默认以同轮对冲守住预算。确需上调时必须按仓库编码宪法记录旧值不可达的技术原因、实际指标与提交；仅写「新增需求代码」不构成通过证据。历史 --force 上调属于显式例外，不得据此声称满足原文的零增长约束；功能验收仍以真实入口机检为准。
 
 ## 6. 顺序与提交
 
@@ -229,7 +229,8 @@ docs(research) 注册本文 → R1（interrupt/resume，其他需求的桥）→
 ## 7. 诚实边界
 
 - 调研截至 2026-12-07；MCP V2 / A2A v1.0 / OTel GenAI 均处早期（Development/Beta），接口可能再变——V2 矩阵测试就是为此设计的对冲。
-- R2 的 Windows 代理档依赖本机探测，canary 在无代理环境应显式 SKIP（沿 sandbox:canary 先例）。
+- R2 受管代理可在本机启动；`--egress` canary 用真实 curl 验证 HTTP/CONNECT 白名单拒绝，缺少 curl 即失败。代理凭证仅支持绝对 URI HTTP/HTTPS 中转，透明 CONNECT 不终止 TLS，对有代理凭证的目标拒绝此通道。OS 强制路由不在已实现覆盖面内。
+- R3 本次采用回合收尾自动触发、有界等待固化后再最终落盘，保证效果事件不丢尾；这会增加启用固化时的回合响应时间，尚非独立后台守护进程。此口径取代正文“不占交互延迟”的目标描述。
 - R1 的跨进程恢复依赖宿主用持久 StoragePort；内存存储只支持进程内恢复——文档须写明，不夸大。
-- R5 时间窗阈值沿用 METR 口径但任务集是本仓 fixture，数值不可与 METR 榜单横向比较。
+- R5 时间窗生产者已接入长任务回执；未标注 humanMinutes 的任务不计量，本次没有补造标注或运行真实模型 A/B。阈值口径沿用 METR，但本仓 fixture 数值不可与榜单横向比较。
 - 外部数据（84% 降弹窗、+39% 记忆增益等）为厂商自报，本文只作方向参考不作验收依据。

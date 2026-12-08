@@ -43,7 +43,7 @@ export type SubagentPortSeed = Omit<SubagentPortsShape, 'tools'> & {
    * shell / shell_interactive 子进程环境据此注入 `HTTPS_PROXY/HTTP_PROXY`。
    * 缺省/0 = guard 档，行为不变。
    */
-  readonly egressProxyPort?: number | undefined;
+  readonly egressProxyPort?: number | (() => number) | undefined;
   /**
    * 父子树（alpha.21）：宿主注入后，编排器把「父 → 子 / 调用 → 子」写入同一实例，
    * 编队面无需等 `tool_result` 即可拿到运行中子会话 id。

@@ -175,7 +175,7 @@ const runE2eSession = async (overrides: Record<string, string | null>) => {
   try {
     const t0 = performance.now();
     const config = e2eConfig(new SilentEventPort());
-    const agent = new Agent(Runtime.createRuntime(config));
+    const agent = new Agent(await Runtime.createRuntime(config));
     const result = await agent.runTask('基准任务：反复调用回声工具，最后给一句总结');
     const ms = performance.now() - t0;
     return { totalMs: Math.round(ms), steps: result.steps ?? null, msPerStep: result.steps ? +(ms / result.steps).toFixed(2) : null };
@@ -357,7 +357,7 @@ const probeE2eRetention = async () => {
       global.gc();
       const baselineHeapMb = stableHeapMb();
       const config = e2eConfig(samplingPort, RETENTION_STEPS);
-      const agent = new Agent(Runtime.createRuntime(config));
+      const agent = new Agent(await Runtime.createRuntime(config));
       const result = await agent.runTask('基准任务：反复调用回声工具，最后给一句总结');
       const finalHeapMb = stableHeapMb();
       const transcriptMb = +(transcriptBytes / 1048576).toFixed(2);

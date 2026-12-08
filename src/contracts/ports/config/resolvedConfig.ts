@@ -31,11 +31,6 @@ import type { RequiredConfig } from "./resolvedConfig/requiredConfig.ts";
  */
 export interface ResolvedConfig extends RequiredConfig {
   /**
-   * R2 出口代理端口（组合根在 `OMNI_EGRESS_PROXY=1` 时启动代理后回填；缺省 0 = guard 档）。
-   * 可写：`Runtime.createRuntime` 在装配期把解析出的端口写回，供子代理种子读取。
-   */
-  egressProxyPort?: number;
-  /**
    * 校准放行端口（M45，`calibratedAutonomy.enabled` 时装配）：校准观测 + 放行证据源。
    * 缺省 undefined（off）——执行层据此零开销跳过观测上报。
    */

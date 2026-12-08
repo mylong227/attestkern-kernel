@@ -136,7 +136,7 @@ const runScenarioInner = async (dist, prompts, workspaceRoot, sessionId) => {
     sandbox: new dist.PassthroughSandbox(),
     extraTools: [nopTool],
   });
-  const agent = new dist.Agent(dist.Runtime.createRuntime(config));
+  const agent = new dist.Agent(await dist.Runtime.createRuntime(config));
   let lastSteps = 0;
   let turnIndex = 0;
   for (const prompt of prompts) {

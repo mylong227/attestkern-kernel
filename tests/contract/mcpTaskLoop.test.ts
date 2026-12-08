@@ -5,6 +5,13 @@ import type { McpTaskRecord, McpInputRequest } from '../../src/contracts/public.
 
 /** R4'：Tasks 驱动循环 + MRTR↔R1 桥契约。 */
 describe('McpTaskLoop', () => {
+  it('task_input 复用 PendingRequest 与令牌校验，响应经 tasks/update 回填', async () => {
+    let responses: unknown;
+    const task = await McpTaskLoop.waitForTerminal({ get: async () => record('input_required', 1), update: async (_id, input) => { responses = input; return record('completed', 1); } }, 't1', {
+      onPendingRequest: async (pending) => { expect(pending.kind).toBe('task_input'); return { requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'override', overrideArgs: { answer: 'yes' } }; },
+    });
+    expect(task.status).toBe('completed'); expect(responses).toEqual({ answer: 'yes' });
+  });
   let calls = 0;
   let slowCalls = 0;
   const record = (status: McpTaskRecord['status'], pollIntervalMs?: number): McpTaskRecord => ({

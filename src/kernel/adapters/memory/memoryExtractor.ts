@@ -63,8 +63,10 @@ export class MemoryExtractor implements MemoryExtractorPort {
    * @param sessionId 沉淀事实归属的会话 id。
    * @returns 本次新增事实数。
    */
-  public async consolidate(events: readonly SessionEvent[], sessionId: string): Promise<number> {
-    const fresh = this.takeFresh(events, sessionId);
+  public async consolidate(events: readonly SessionEvent[], sessionId: string, options?: { readonly maxEvents?: number; readonly signal?: AbortSignal | undefined }): Promise<number> {
+    if (options?.signal?.aborted === true) return 0;
+    const start = this.cursors.get(sessionId) ?? 0;
+    const fresh = this.takeFresh(events, sessionId).slice(0, options?.maxEvents);
     if (fresh.length === 0) {
       return 0;
     }
@@ -154,7 +156,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
         added += 1;
       }
     }
-    this.setCursor(sessionId, events.length);
+    this.setCursor(sessionId, (start > events.length ? 0 : start) + fresh.length);
     return added;
   }
 

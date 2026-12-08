@@ -135,6 +135,7 @@ export class LongTaskRunCli {
     const fragments = (await importDist('kernel/config/defaultPromptFragments.js')).DefaultPromptFragments.environmentFragment();
     const { BudgetPolicy } = await import('../eval/lib/budgetPolicy.ts');
     const { LongTaskMetrics } = await importDist('kernel/eval/longTaskCatalog/longTaskMetrics.js');
+    const { TimeHorizonMeter, ReliabilityReports } = await importDist('eval.js');
     let specs;
     try {
       specs = LongTaskCatalog.filter(LongTaskCatalog.load(args.tasksDir), args.only);
@@ -219,6 +220,10 @@ export class LongTaskRunCli {
           platform: process.platform,
         },
         aggregate: report.aggregate,
+        reliability: ReliabilityReports.build({
+          runs: report.tasks.flatMap((task) => task.runs),
+          timeHorizon: TimeHorizonMeter.measure(report.tasks.flatMap((task) => task.runs.map((run) => ({ spec: specById.get(task.id), success: run.ok })))),
+        }),
         budget: LongTaskMetrics.budgetSummary(report.tasks.map((task) => ({
           maxTokens: args.budget ?? specById.get(task.id)?.maxTokens ?? 0, runs: task.runs,
         }))),
@@ -320,7 +325,7 @@ export class LongTaskRunCli {
           throw new Error(`无法关闭评测工具 ${tool.name}`);
         }
       }
-      const agent = new kernel.Agent(kernel.Runtime.createRuntime(config));
+      const agent = new kernel.Agent(await kernel.Runtime.createRuntime(config));
       const started = performance.now();
       const task = agent
         .runTask(input.prompt)

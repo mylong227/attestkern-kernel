@@ -83,9 +83,14 @@ export class InterruptedToolCalls {
    */
   public static suspendedRequestsOf(
     events: readonly SessionEvent[],
-  ): { requestId: string; resumeToken: string; payloadDigest: string }[] {
-    let latest: { requestId: string; resumeToken: string; payloadDigest: string }[] = [];
+  ): { requestId: string; resumeToken: string; payloadDigest: string; kind?: import('../../contracts/ports/runtime/agent.ts').PendingRequestKind }[] {
+    let latest: { requestId: string; resumeToken: string; payloadDigest: string; kind?: import('../../contracts/ports/runtime/agent.ts').PendingRequestKind }[] = [];
     for (const event of events) {
+      if (event.type === 'turn_resumed') {
+        const id = (event.payload as { requestId?: string }).requestId;
+        latest = latest.filter((entry) => entry.requestId !== id);
+        continue;
+      }
       if (event.type !== 'turn_interrupted') continue;
       const raw = (event.payload as { pendingRequests?: unknown } | undefined)?.pendingRequests;
       if (!Array.isArray(raw)) continue;
@@ -96,6 +101,7 @@ export class InterruptedToolCalls {
           typeof (entry as Record<string, unknown>)['resumeToken'] === 'string')
         .map((entry) => ({
           requestId: entry['requestId'] as string,
+          kind: (entry['kind'] ?? 'approval') as import('../../contracts/ports/runtime/agent.ts').PendingRequestKind,
           resumeToken: entry['resumeToken'] as string,
           payloadDigest: typeof entry['payloadDigest'] === 'string' ? entry['payloadDigest'] : '',
         }));

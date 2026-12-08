@@ -45,6 +45,7 @@ import { SemanticRecallConfigValidator } from '../config/semanticRecallConfigVal
 import { EnforcementModeResolver } from '../security/enforcementModeResolver.ts';
 import { ToolIntentPolicy } from '../security/toolIntentPolicy.ts';
 import { RuntimeFlags } from '../core/runtimeFlags.ts';
+import { SandboxCapabilityTable } from '../adapters/sandbox/sandboxCapabilityTable.ts';
 import { log } from '../util/logger.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 
@@ -480,6 +481,7 @@ export class OmniKernel {
       planMode: this.config.planMode,
       approvals: this.runtime.approvals.name,
       sandbox: this.runtime.sandbox.name,
+      egress: SandboxCapabilityTable.egress(this.config.ssrfPolicy?.networkEgress),
       workbench:
         workbench === undefined
           ? undefined

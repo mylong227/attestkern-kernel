@@ -28,7 +28,7 @@ const config = ConfigFactory.build({
   approvals: new AutoApproval(),
   sandbox: new PassthroughSandbox(),
 });
-const runtime = Runtime.createRuntime(config);
+const runtime = await Runtime.createRuntime(config);
 try {
   const result = await new Agent(runtime).runTask('用一句话介绍自己');
   console.log(result.finalText);

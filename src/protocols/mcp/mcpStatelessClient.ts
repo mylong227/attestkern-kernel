@@ -266,6 +266,7 @@ export class McpStatelessClient implements McpClientPort {
       readonly minPollMs?: number | undefined;
       readonly signal?: AbortSignal | undefined;
       readonly onInputRequired?: (requests: Readonly<Record<string, unknown>>) => Promise<unknown>;
+      readonly onPendingRequest?: import('./mcpTaskLoop/mcpTaskLoopOptions.ts').McpTaskLoopOptions['onPendingRequest'];
     } = {},
   ): Promise<McpTaskRecord> {
     return McpTaskLoop.waitForTerminal(

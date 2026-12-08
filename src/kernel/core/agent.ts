@@ -361,7 +361,7 @@ export class Agent implements AgentPort {
     files?: readonly FileAttachment[],
     sessionId?: string,
   ): Promise<AgentResult> {
-    return this.continueSession(undefined, prompt, sessionId ?? Id.id('sess'), images, files);
+    return this.continueSession({ prompt, sessionId: sessionId ?? Id.id('sess'), images, files });
   }
 
   /**
@@ -378,7 +378,7 @@ export class Agent implements AgentPort {
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
-    return this.continueSession(sessionId, prompt, sessionId, images, files);
+    return this.continueSession({ sourceId: sessionId, prompt, sessionId, images, files });
   }
 
   /**
@@ -398,8 +398,8 @@ export class Agent implements AgentPort {
     sessionId: string,
     commands: readonly ResumeCommand[],
   ): Promise<AgentResult> {
-    await AgentResumeGate.admit((id) => this.eventsOf(id), sessionId, commands);
-    return this.continueSession(sessionId, '', sessionId, undefined, undefined);
+    const admitted = await AgentResumeGate.admit((id) => this.eventsOf(id), sessionId, commands);
+    return AgentResumeGate.run(sessionId, admitted, () => this.continueSession({ sourceId: sessionId, prompt: '', sessionId, resumes: admitted }));
   }
 
   /**
@@ -416,7 +416,7 @@ export class Agent implements AgentPort {
     images?: readonly ImageContent[],
     files?: readonly FileAttachment[],
   ): Promise<AgentResult> {
-    return this.continueSession(sourceSessionId, prompt, Id.id('sess'), images, files);
+    return this.continueSession({ sourceId: sourceSessionId, prompt, sessionId: Id.id('sess'), images, files });
   }
 
   /**
@@ -464,20 +464,15 @@ export class Agent implements AgentPort {
    * 源会话历史，再绑定取消令牌与 write-behind 持久化器跑 TurnRunner，finally
    * 兜底落盘，最后按需跑进化闭环与燧内核收尾。
    *
-   * @param sourceId 历史来源会话 ID；undefined 表示全新会话（run 模式）。
-   * @param prompt 本轮用户指令；resume 模式下空串触发崩溃恢复引导。
-   * @param sessionId 本会话的事件流 ID（resume 与 sourceId 相同，fork 为新 ID）。
-   * @param images 可选图片内容数组，随首条用户消息送入模型。
-   * @param files 可选文件附件数组，随首条用户消息送入模型。
+   * @param input 会话来源、提示、附件与绑定本回合的恢复命令。
    * @returns 会话执行结果：sessionId、最终文本、步数与全部事件。
    */
-  private async continueSession(
-    sourceId: string | undefined,
-    prompt: string,
-    sessionId: string,
-    images?: readonly ImageContent[],
-    files?: readonly FileAttachment[],
-  ): Promise<AgentResult> {
+  private async continueSession(input: {
+    readonly sourceId?: string | undefined; readonly prompt: string; readonly sessionId: string;
+    readonly images?: readonly ImageContent[] | undefined; readonly files?: readonly FileAttachment[] | undefined;
+    readonly resumes?: readonly ResumeCommand[] | undefined;
+  }): Promise<AgentResult> {
+    const { sourceId, prompt, sessionId, images, files, resumes } = input;
     const mode: 'run' | 'resume' | 'fork' =
       sourceId === undefined ? 'run' : sessionId === sourceId ? 'resume' : 'fork';
     // 引擎层单飞锁（2026-11-08 审计 P0）：**必须在第一个 await 之前同步预留槽位**。
@@ -529,8 +524,7 @@ export class Agent implements AgentPort {
           resolveInterrupted: (call) => effectJournal?.explain(call.callId),
           approvals: this.runtime.approvals,
         },
-        { mode, prompt, sessionId, eventLog, recorder, images, files,
-          ...(AgentResumeGate.drain() !== undefined ? { resumes: AgentResumeGate.drain() } : {}) },
+        { mode, prompt, sessionId, eventLog, recorder, images, files, resumes },
       );
       const effort = AgentTurnSetup.executorReasoningEffort(
         this.sections.model.reasoning,

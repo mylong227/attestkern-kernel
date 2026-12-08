@@ -56,3 +56,4 @@ export { WsConnection } from './transport/wsConnection.ts';
 
 // ---- 取消分类（M49 取消语义单一真源；AG-UI/ACP 收尾分类共用） ----
 export { CancellationClassifier } from './util/cancellationClassifier.ts';
+export { PendingRequestFactory } from './core/pendingRequestFactory.ts';

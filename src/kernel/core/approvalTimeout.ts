@@ -1,23 +1,24 @@
-/**
- * 审批等待上限（**单一实现**）。
- *
- * 背景（2026-12-05 CR P2）：ToolGate 的主审批有超时，但 CapFlow 确认门与沙箱升级询问
- * 各自直接 `await approvals.decide(...)`——宿主/客户端不返回时整回合永久挂起。
- * 把「超时按 fail-closed 兜底」收成一个实现，两处调用方共用。
- */
+import type { PendingRequestKind } from '../../contracts/ports/runtime/agent.ts';
+import type { ApprovalRequest } from '../../contracts/ports/runtime/approval.ts';
+import { PendingRequestFactory } from './pendingRequestFactory.ts';
+import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+
+/** 外部裁决的单一超时实现；定时回调异常转换为 Promise 拒绝。 */
 export class ApprovalTimeout {
   /** 缺省等待上限：5 分钟（人机交互的合理上界）。 */
   public static readonly DEFAULT_MS = 300_000;
 
-  /**
-   * 在等待上限内取审批结论；超时返回 fallback（fail-closed）。
-   *
-   * @param pending 审批端口的 decide Promise。
-   * @param timeoutMs 等待上限（<=0 / 非有限值 ⇒ 不限时，原样等待）。
-   * @param fallback 超时/取消时采用的结论。
-   * @returns 审批结论或 fallback。
-   */
-  public static async decision<T>(pending: Promise<T>, timeoutMs: number, fallback: T): Promise<T> {
+  /** 构造已选定的挂起信号；启用策略由请求开场捕获。 */
+  public static suspend(request: ApprovalRequest, kind: PendingRequestKind): void {
+    throw new ApprovalSuspendedError(PendingRequestFactory.approval({
+      requestId: request.callId ?? request.target, toolName: request.toolName,
+      target: request.target, args: request.args, kind,
+    }));
+  }
+
+  /** 有界等待，超时回退或执行挂起分支。@returns 审批结论；挂起时拒绝 Promise。 */
+  public static async decision<T>(pending: Promise<T>, timeout: number | { readonly ms: number; readonly onTimeout: () => T }, fallback: T): Promise<T> {
+    const { ms: timeoutMs, onTimeout } = typeof timeout === 'number' ? { ms: timeout, onTimeout: undefined } : timeout;
     if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) {
       return pending;
     }
@@ -25,8 +26,11 @@ export class ApprovalTimeout {
     try {
       return await Promise.race([
         pending,
-        new Promise<T>((resolve) => {
-          timer = setTimeout(() => resolve(fallback), timeoutMs);
+        new Promise<T>((resolve, reject) => {
+          timer = setTimeout(() => {
+            try { resolve(onTimeout === undefined ? fallback : onTimeout()); }
+            catch (error) { reject(error); }
+          }, timeoutMs);
         }),
       ]);
     } finally {

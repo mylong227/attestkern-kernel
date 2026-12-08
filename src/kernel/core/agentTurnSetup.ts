@@ -2,6 +2,7 @@ import { ReasoningBudget,type ReasoningEffort } from '../util/reasoningBudget.ts
 import type { AgentTurnSetupDeps } from "./agentTurnSetup/agentTurnSetupDeps.ts";
 import { InterruptedToolCalls } from './interruptedToolCalls.ts';
 import { ResumeCommandResolver } from './resumeCommandResolver.ts';
+import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { TaskComplexityClassifier } from './planning/taskComplexityClassifier.ts';
 import { ResumeGuidance } from './resumeGuidance.ts';
 export type { AgentTurnInput } from "./agentTurnSetup/agentTurnInput.ts";
@@ -9,18 +10,9 @@ export type { AgentTurnSetupDeps } from "./agentTurnSetup/agentTurnSetupDeps.ts"
 
 import type { AgentTurnInput } from "./agentTurnSetup/agentTurnInput.ts";
 
-/**
- * 回合开场（2026-10-23 从 `Agent.continueSession` 抽出：继续压低主流程函数体）。
- *
- * 顺序不可换：openSession（技能/记忆注入）→ 崩溃对账 → 续跑引导 → 规划指令 → user 事件。
- */
+/** 回合开场：初始化 → 恢复命令 → 崩溃对账 → 用户输入。恢复调用延迟到完整工具执行器执行。 */
 export class AgentTurnSetup {
-  /**
-   * 执行开场并返回生效的用户提示。
-   * @param deps Agent 的私有能力。
-   * @param input 开场输入。
-   * @returns 生效的用户提示（resume 空提示时为续跑引导）。
-   */
+  /** 执行回合开场。@param deps 回合端口。@param input 用户输入与恢复命令。@returns 生效提示。 */
   public static async beginTurn(deps: AgentTurnSetupDeps, input: AgentTurnInput): Promise<string> {
     deps.openSession(input.recorder, input.eventLog, input.prompt, input.sessionId, input.mode);
     // R1：宿主恢复命令确定性落账（在补录判定之前——挂起 callId 状态由「未知」变「已裁决」）。
@@ -57,12 +49,7 @@ export class AgentTurnSetup {
     return effective;
   }
 
-  /**
-   * R1：逐条恢复挂起命令（`ResumeCommandResolver.apply` 确定性落账 + 审计锚）。
-   * @param deps Agent 的私有能力（approvals 供 complete? 注入）。
-   * @param input 开场输入（含 resumes）。
-   * @returns 无返回值。
-   */
+  /** 复核并安排恢复调用。@param deps 回合端口。@param input 含已验证命令的开场输入。 */
   private static async applyResumes(deps: AgentTurnSetupDeps, input: AgentTurnInput): Promise<void> {
     const events = input.eventLog.all();
     const digests = new Map(
@@ -73,7 +60,7 @@ export class AgentTurnSetup {
         toolResult: (callId: string, ok: boolean, output?: string, error?: string): unknown =>
           input.recorder.toolResult(callId, ok, output, error),
         toolCall: (callId: string, name: string, args: Record<string, unknown>): unknown =>
-          input.recorder.toolCall(callId, name, args),
+          AgentResumeGate.schedule({ id: callId, name, arguments: args }),
       };
       await ResumeCommandResolver.apply(
         recorderAdapter,

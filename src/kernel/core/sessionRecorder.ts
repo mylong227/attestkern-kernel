@@ -172,7 +172,8 @@ export class SessionRecorder {
    * @param payload 审计载荷（记录 + prevHash + hash）。
    * @returns 落盘并广播后的 audit 事件。
    */
-  public audit(payload: AuditEventPayload): SessionEvent {
+  public audit(payload: AuditEventPayload | { readonly effect: Readonly<Record<string, unknown>> }): SessionEvent {
+    if ('effect' in payload) return this.record({ id: crypto.randomUUID(), type: 'effect', sessionId: this.sid, timestamp: new Date().toISOString(), payload: payload.effect });
     return this.record(eventFactory.audit(this.sid, payload));
   }
 

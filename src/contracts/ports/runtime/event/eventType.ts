@@ -51,4 +51,5 @@ export type EventType =
    * `{ requestId, action, overrideApplied? }`。审计上把恢复动作钉进事件流；
    * 不参与 tool_call/tool_result 配对，不投影进模型上下文。
    */
-  | 'turn_resumed';
+  | 'turn_resumed'
+  | 'effect';

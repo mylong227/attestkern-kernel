@@ -264,7 +264,7 @@ export class ConfigToolRegistry {
       ledger,
       governor: shellGovernor,
       // R2 proxy 档：组合根启动代理后回填端口（>0 时子进程注入 HTTPS_PROXY）。
-      ...(seed.egressProxyPort !== undefined && seed.egressProxyPort > 0
+      ...(seed.egressProxyPort !== undefined
         ? { egressProxyPort: seed.egressProxyPort }
         : {}),
       ...(commandWrapper !== undefined ? { commandWrapper } : {}),
@@ -275,7 +275,7 @@ export class ConfigToolRegistry {
     const interactiveShell = new ShellInteractiveTool({
       policy: shellPolicy,
       // R2 proxy 档：与前台 shell 同一端口来源（两条执行路径行为不漂移）。
-      ...(seed.egressProxyPort !== undefined && seed.egressProxyPort > 0
+      ...(seed.egressProxyPort !== undefined
         ? { egressProxyPort: seed.egressProxyPort }
         : {}),
       ...(commandWrapper !== undefined ? { commandWrapper } : {}),
@@ -401,7 +401,7 @@ export class ConfigToolRegistry {
     // 目录按需惰性创建，无需可选项；写类动作走 ToolGate 审批/审计。
     {
       const memoryTool = new MemoryDirectoryTool(seed.workspaceRoot);
-      registry.register(memoryTool.definition, (call) => memoryTool.handle(call));
+      registry.register(memoryTool.definition, (call, context) => memoryTool.handle(call, context));
     }
     // T3.4 工作便签（2026-11-01 接线收口）：write/read/clear 跨上下文重置的交接物——
     // 存储与配置接线此前均在，唯独没有模型入口；恒注册（FileScratchpad fail-soft，不依赖可选项）。

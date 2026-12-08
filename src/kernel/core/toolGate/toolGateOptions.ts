@@ -30,10 +30,6 @@ export interface ToolGateOptions {
   readonly role?: string | undefined;
   /** 审批等待上限（毫秒；端口不返回按拒绝处理）。缺省 5 分钟。 */
   readonly approvalTimeoutMs?: number | undefined;
-  /**
-   * 审批等待超时的处置（R1 一等 interrupt/resume）：缺省 `'deny'`（fail-closed 拒绝，
-   * 行为不变）；`'suspend'` 时超时抛 {@link ApprovalSuspendedError}——回合挂起，
-   * 宿主可经 `resume` 注入结论续跑。挂起是显式 opt-in，不改变既有缺省。
-   */
+  /** 超时缺省 deny；显式 suspend 时通过 resumeSuspended 恢复，不改变其它门禁。 */
   readonly onApprovalTimeout?: 'deny' | 'suspend' | undefined;
 }

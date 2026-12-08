@@ -211,7 +211,7 @@ export class StepToolExecutor {
       // 现在先把已完成调用的暂存动作按 model-order 落盘，再 clear() 掉取消中未完成的残余：
       // 未完成调用可能只暂存了 tool_call（缺配对 tool_result），绝不能写（悬空 tool 消息
       // 会让下一轮请求被厂商 400），故只清不写。`clear()` 仍是唯一出口，重复落盘不变量不变。
-      if (ToolExecutionGuard.isCancellation(error)) {
+      if (ToolExecutionGuard.isCancellation(error) || ApprovalSuspendedError.is(error)) {
         this.pairing.flushCompleted(calls, completed);
       }
       throw error;
@@ -277,6 +277,7 @@ export class StepToolExecutor {
       // R1 一等 interrupt/resume：审批挂起同型原样上抛——「等待裁决」是控制流信号，
       // 不是失败；收敛成 policy-denial 会把挂起伪装成工具出错、并留下错误的补录结果。
       if (ApprovalSuspendedError.is(error)) {
+        this.deps.recorder.toolCall(call.id, call.name, call.arguments);
         throw error;
       }
       const detail = ErrorMessage.of(error);
@@ -480,6 +481,10 @@ export class StepToolExecutor {
       // 取消不是工具失败：不得补录 failed tool_result（那会把「用户停止」伪装成「工具出错」，
       // 且回合会继续下一轮）。直接穿透给 TurnRunner/Agent 走取消收尾。
       if (ToolExecutionGuard.isCancellation(error)) throw error;
+      if (ApprovalSuspendedError.is(error)) {
+        this.deps.recorder.toolCall(call.id, call.name, call.arguments);
+        throw error;
+      }
       this.effects.finish(effectId, false, ErrorMessage.of(error));
       if (!recorded) {
         // 2026-11-07 审计 P1-23：`record` 可能**已暂存 toolResult 之后**才抛错

@@ -1,31 +1,7 @@
-/**
- * 沙箱逃逸 canary（2026-11-08 审计 §5.6）。
- *
- * 背景：容器 / WSL 的命令包装层曾出现「模型命令原文进入宿主命令行」的逃逸
- * （`cmd.exe` 的引号规则与 argv 不同：奇数个 `"` 会让紧跟的 `&` 落到引号外并在**宿主**
- * 执行）。此前的判据只锁字符串形态；本脚本把判据变成可执行探针：
- *
- *  1. `--self-test`（缺省，结构性）：构造历史逃逸载荷，经
- *     `ContainerSandbox.wrapCommand` 包装后断言「Windows 宿主命令不含原文 / 引号成对」，
- *     不启动任何容器，任何平台都能跑；
- *  2. `--real`：在真实 Docker 里执行同样的载荷，PASS 条件为
- *     「宿主 stdout/stderr 不出现 canary 标记」且「宿主不出现标记文件」，
- *     同时记录 docker 退出码以证明容器确实运行过；
- *  3. `--real --windows-native`：在 Windows 宿主上经 `omni-cli sandbox run` 执行载荷，
- *     PASS 条件为「工作区外写被拒（宿主无标记/标记文件）」且 omni-cli 确实启动。
- *
- * 可用性：容器模式要求平台 win32/linux 且 `docker version` 成功（5s 超时）；
- * windows-native 模式要求 win32 且 `omni-cli` 可定位。否则打印
- * `[sandbox:canary] SKIP —— <原因>` 并退出 0。CI 在 ubuntu 上设置
- * `OMNI_SANDBOX_CANARY_REQUIRED=1`：此时不可用必须退出 1（不允许静默跳过）。
- *
- * 用法：
- *   node scripts/sandboxCanary.ts              # 结构性自检
- *   node scripts/sandboxCanary.ts --real        # 真实容器探针（需要 Docker）
- *   node scripts/sandboxCanary.ts --real --windows-native  # Windows 原生写隔离探针
- *   OMNI_SANDBOX_CANARY_REQUIRED=1 node scripts/sandboxCanary.ts --real
+/** 沙箱 canary：默认结构自检；--real 容器，--real --windows-native 原生隔离。
+ * --egress 用真实 curl 验证 HTTP/CONNECT 白名单外拒绝。要求真机且不可用时，OMNI_SANDBOX_CANARY_REQUIRED=1 拒绝跳过。
  */
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 import type { SpawnSyncOptionsWithStringEncoding } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -35,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { ContainerSandbox } from '../src/kernel/adapters/sandbox/containerSandbox.ts';
 import { WindowsNativeSandbox } from '../src/kernel/adapters/sandbox/windowsNativeSandbox.ts';
 import { OmniCliLocator } from '../src/kernel/native/omniCliLocator.ts';
+import { ShellChildEnv } from '../src/kernel/adapters/tool/shell/shellChildEnv.ts';
 
 /** 探测结论（可用性 + 可读原因）。 */
 type CanaryProbeResult = {
@@ -100,6 +77,22 @@ const NO_STATUS = -1;
  * 「宿主标记 ⇒ FAIL」「干净 ⇒ PASS」「不可用 ⇒ SKIP/退出码」三条判定。
  */
 export class SandboxCanary {
+  /** 两种协议均必须由真实 curl 经代理拒绝白名单外目标。 */
+  public static async egressCanary(): Promise<number> {
+    const { EgressProxy } = await import(new URL('../dist/sandbox.js', import.meta.url).href) as {
+      EgressProxy: new (options: { allowedHosts: readonly string[] }) => { start(): Promise<void>; stop(): Promise<void>; readonly port: number };
+    };
+    const proxy = new EgressProxy({ allowedHosts: ['allowed.invalid'] });
+    await proxy.start();
+    try {
+      const codes = await Promise.all(['http://blocked.invalid/', 'https://blocked.invalid/'].map((url) => new Promise<number | null>((resolve) => {
+        const child = spawn('curl', ['--fail', '--silent', '--max-time', '3', url], { windowsHide: true, env: ShellChildEnv.withEgressProxy(ShellChildEnv.clean(), proxy.port), stdio: 'ignore' });
+        child.once('error', () => resolve(null));
+        child.once('exit', (code) => resolve(code));
+      })));
+      return codes.every((code) => code === 22) ? 0 : 1;
+    } finally { await proxy.stop(); }
+  }
   /** canary 标记（测试可引用，避免复制字符串）。 */
   public static readonly CANARY_MARKER: string = CANARY_MARKER;
 
@@ -580,7 +573,8 @@ export class SandboxCanary {
 }
 
 if (SandboxCanary.isMain()) {
-  process.exit(new SandboxCanary().run(process.argv.slice(2)));
+  if (process.argv.includes('--egress')) process.exitCode = await SandboxCanary.egressCanary();
+  else process.exit(new SandboxCanary().run(process.argv.slice(2)));
 }
 
 // R25 兼容导出：测试与外部消费沿用既有类型名（Canary* 为实现名）。

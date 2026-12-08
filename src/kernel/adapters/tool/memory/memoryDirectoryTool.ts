@@ -1,32 +1,26 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync, existsSync, readdirSync, statSync, openSync, closeSync, unlinkSync, writeSync } from 'node:fs';
 import { join, resolve, relative, dirname } from 'node:path';
 import { TOOL_NAMES } from '../../../../contracts/ports/tool/toolNames.ts';
-import type { ToolCall, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
+import type { ToolCall, ToolContext, ToolDefinition, ToolResult } from '../../../../contracts/ports/tool/tool.ts';
 import { ErrorCode, OmniError } from '../../../../contracts/errors/omniError.ts';
+import { MemoryGovernance } from '../../memory/memoryGovernance.ts';
+import { builtinDefaults } from '../../../util/builtinDefaults.ts';
+import { Shape } from '../../../util/shapeGuard/shape.ts';
 
-/**
- * `/memories` 目录式记忆工具（R3，Anthropic memory tool 兼容形状）。
- *
- * 六命令与 Anthropic 官方 schema 逐字段对齐：`view / create / str_replace /
- * insert / delete / rename`。存储落 `<workspace>/.omniharness/longterm/memories/`
- * （独立于事实卡 memory.jsonl）；每命令是**写类**动作 ⇒ 工具名收进
- * `MUTATING_TOOL_NAMES`（审批/审计/串行与 remember 同级）。
- *
- * 路径语义：`path` 相对记忆根（如 `/notes/todo.md`），resolve 后必须仍在记忆根内
- *（PATH_OUTSIDE_WORKSPACE 语义，fail-closed）；`view` 目录列清单、文件回原文；
- * `str_replace` 无命中即拒（不静默成功）；`rename` 目标存在即拒（不覆盖）。
- *
- * D6 写互斥：写类命令（create/str_replace/insert）在「读-改-写」窗口用
- * `O_EXCL` 排他锁文件（`<target>.lock`）挡同进程/跨进程并发写；锁文件写入
- * 持有者标记（pid+时刻），写完即删；残留锁按年龄（>30s）视为陈旧接管——
- * 进程崩溃不永久锁死。
- */
+/** /memories 六命令；路径约束、目录治理锁、目标写锁与写入准入在同一入口执行。 */
 export class MemoryDirectoryTool {
+  private static readonly maxBytes = MemoryDirectoryTool.capacityOf(builtinDefaults.json('memory-directory'));
+  private static capacityOf(value: unknown): number {
+    if (!Shape.objectOf({ maxBytes: Shape.isNonNegativeInt })(value)) throw new OmniError(ErrorCode.CONFIG_ERROR, 'memory-capacity-invalid');
+    return value.maxBytes;
+  }
   /** 写锁的陈旧接管年龄（毫秒）：持锁进程崩溃后的自动恢复窗口。 */
   private static readonly STALE_LOCK_MS = 30_000;
 
   /** 记忆根目录（绝对路径）。 */
   private readonly root: string;
+  private readonly ledger = new Map<string, import('../../../../contracts/ports/memory/longTermMemory.ts').MemoryFact>();
+  private static readonly ledgerShape = Shape.arrayOf(Shape.objectOf({ id: Shape.isString, text: Shape.isString, importance: Shape.isNumber, createdAt: Shape.isString, sessionId: Shape.isString, source: Shape.literal('tool', 'consolidated'), tombstonedAt: Shape.optional(Shape.isString), tombstoneReason: Shape.optional(Shape.isString), provenance: Shape.optional(Shape.objectOf({ sourceEventIds: Shape.arrayOf(Shape.isString), contentHash: Shape.isString, sourceTrust: Shape.literal('user', 'tool', 'consolidated') })) }));
 
   /** 工具定义（形状对齐 Anthropic memory tool）。 */
   public readonly definition: ToolDefinition = {
@@ -60,6 +54,34 @@ export class MemoryDirectoryTool {
    */
   public constructor(workspaceRoot: string) {
     this.root = resolve(workspaceRoot, '.omniharness', 'longterm', 'memories');
+    this.loadLedger();
+  }
+
+  private loadLedger(): void {
+    const path = join(dirname(this.root), 'directory-ledger.json');
+    if (!existsSync(path)) return;
+    let entries: unknown;
+    try { entries = JSON.parse(readFileSync(path, 'utf8')); } catch { throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-invalid'); }
+    if (!MemoryDirectoryTool.ledgerShape(entries)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, 'memory-ledger-invalid');
+    this.ledger.clear();
+    for (const fact of entries) this.ledger.set(fact.id, fact);
+  }
+
+  /** 在落盘前治理整份新内容，保留来源并限制目录总量。 */
+  private writeGoverned(target: string, text: string, sessionId: string): void {
+    const fact = { id: target, text, importance: 3, createdAt: new Date().toISOString(), sessionId, source: 'tool' as const,
+      provenance: MemoryGovernance.provenanceOf({ text, sourceEventIds: [], sourceTrust: 'tool' }) };
+    const decision = MemoryGovernance.admit(fact, [...this.ledger.values()].filter((entry) => entry.id !== target));
+    if (!decision.ok) throw new OmniError(ErrorCode.PERMISSION_DENIED, `memory-${decision.reason}`);
+    const total = readdirSync(this.root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile() && !entry.name.endsWith('.lock')).reduce((sum, entry) => { const path = join(entry.parentPath, entry.name); return sum + (path === target ? 0 : statSync(path).size); }, Buffer.byteLength(text));
+    if (total > MemoryDirectoryTool.maxBytes) throw new OmniError(ErrorCode.PERMISSION_DENIED, 'memory-capacity');
+    writeFileSync(target, text, 'utf8');
+    this.ledger.set(target, fact);
+    this.persistLedger();
+  }
+
+  private persistLedger(): void {
+    writeFileSync(join(dirname(this.root), 'directory-ledger.json'), JSON.stringify([...this.ledger.values()]), 'utf8');
   }
 
   /**
@@ -67,7 +89,7 @@ export class MemoryDirectoryTool {
    * @param call 模型传入的工具调用。
    * @returns 命令回执；参数非法/路径越界/无命中 ok:false（fail-closed）。
    */
-  public async handle(call: ToolCall): Promise<ToolResult> {
+  public async handle(call: ToolCall, context?: ToolContext): Promise<ToolResult> {
     const command = call.arguments['command'];
     const path = call.arguments['path'];
     if (typeof path !== 'string' || path === '') {
@@ -79,15 +101,22 @@ export class MemoryDirectoryTool {
     } catch (error) {
       return { callId: call.id, ok: false, error: ErrorMessageText.of(error) };
     }
-    switch (command) {
+    let release: (() => void) | string | undefined;
+    try {
+      if (command !== 'view') {
+        release = this.withWriteLock(join(this.root, '.ledger'));
+        if (typeof release === 'string') return { callId: call.id, ok: false, error: release };
+        this.loadLedger();
+      }
+      switch (command) {
       case 'view':
         return this.view(call, target);
       case 'create':
-        return this.create(call, target);
+        return this.create(call, target, context?.sessionId ?? '');
       case 'str_replace':
-        return this.strReplace(call, target);
+        return this.strReplace(call, target, context?.sessionId ?? '');
       case 'insert':
-        return this.insert(call, target);
+        return this.insert(call, target, context?.sessionId ?? '');
       case 'delete':
         return this.deletePath(call, target);
       case 'rename':
@@ -98,6 +127,10 @@ export class MemoryDirectoryTool {
           ok: false,
           error: `command 必须是 view | create | str_replace | insert | delete | rename`,
         };
+    } } catch (error) {
+      return { callId: call.id, ok: false, error: ErrorMessageText.of(error) };
+    } finally {
+      if (typeof release === 'function') release();
     }
   }
 
@@ -132,7 +165,7 @@ export class MemoryDirectoryTool {
   }
 
   /** create：新文件（已存在即拒，不静默覆盖）；写窗口持排他锁（D6）。 */
-  private create(call: ToolCall, target: string): ToolResult {
+  private create(call: ToolCall, target: string, sessionId: string): ToolResult {
     const text = call.arguments['file_text'];
     if (typeof text !== 'string') {
       return { callId: call.id, ok: false, error: `create 需要 file_text（完整内容）` };
@@ -149,7 +182,7 @@ export class MemoryDirectoryTool {
         return { callId: call.id, ok: false, error: `记忆文件已存在（不覆盖）: ${call.arguments['path'] as string}` };
       }
       mkdirSync(dirname(target), { recursive: true });
-      writeFileSync(target, text, { encoding: 'utf8' });
+      this.writeGoverned(target, text, sessionId);
       return { callId: call.id, ok: true, output: `已创建 ${call.arguments['path'] as string}（${String(text.length)} 字符）` };
     } finally {
       release();
@@ -190,7 +223,7 @@ export class MemoryDirectoryTool {
   }
 
   /** str_replace：唯一命中才替换；无命中/多命中即拒；写窗口持排他锁（D6）。 */
-  private strReplace(call: ToolCall, target: string): ToolResult {
+  private strReplace(call: ToolCall, target: string, sessionId: string): ToolResult {
     const oldStr = call.arguments['old_str'];
     const newStr = call.arguments['new_str'];
     if (typeof oldStr !== 'string' || typeof newStr !== 'string' || oldStr === '') {
@@ -212,7 +245,7 @@ export class MemoryDirectoryTool {
       if (content.indexOf(oldStr, first + 1) >= 0) {
         return { callId: call.id, ok: false, error: `old_str 多处命中（请加长上下文保证唯一）` };
       }
-      writeFileSync(target, content.slice(0, first) + newStr + content.slice(first + oldStr.length), 'utf8');
+      this.writeGoverned(target, content.slice(0, first) + newStr + content.slice(first + oldStr.length), sessionId);
       return { callId: call.id, ok: true, output: `已替换（1 处）` };
     } finally {
       release();
@@ -220,7 +253,7 @@ export class MemoryDirectoryTool {
   }
 
   /** insert：按行插入（0 = 文件首；行号超界即拒）；写窗口持排他锁（D6）。 */
-  private insert(call: ToolCall, target: string): ToolResult {
+  private insert(call: ToolCall, target: string, sessionId: string): ToolResult {
     const text = call.arguments['insert_text'];
     if (typeof text !== 'string') {
       return { callId: call.id, ok: false, error: `insert 需要 insert_text` };
@@ -246,7 +279,7 @@ export class MemoryDirectoryTool {
         return { callId: call.id, ok: false, error: `insert_line 越界（文件共 ${String(lines.length)} 行）` };
       }
       lines.splice(line, 0, text);
-      writeFileSync(target, lines.join('\n'), 'utf8');
+      this.writeGoverned(target, lines.join('\n'), sessionId);
       return { callId: call.id, ok: true, output: `已在第 ${String(line)} 行前插入` };
     } finally {
       release();
@@ -259,6 +292,10 @@ export class MemoryDirectoryTool {
       return { callId: call.id, ok: false, error: `记忆路径不存在: ${call.arguments['path'] as string}` };
     }
     rmSync(target, { recursive: true });
+    for (const [path, fact] of this.ledger) {
+      if (path === target || path.startsWith(`${target}/`) || path.startsWith(`${target}\\`)) this.ledger.set(path, { ...fact, ...MemoryGovernance.tombstonePatch('directory-delete') });
+    }
+    this.persistLedger();
     return { callId: call.id, ok: true, output: `已删除 ${call.arguments['path'] as string}` };
   }
 
@@ -281,6 +318,14 @@ export class MemoryDirectoryTool {
     }
     mkdirSync(dirname(dest), { recursive: true });
     renameSync(target, dest);
+    for (const [path, fact] of [...this.ledger]) {
+      if (path === target || path.startsWith(`${target}/`) || path.startsWith(`${target}\\`)) {
+        this.ledger.set(path, { ...fact, ...MemoryGovernance.tombstonePatch('directory-rename') });
+        const id = dest + path.slice(target.length);
+        this.ledger.set(id, { ...fact, id });
+      }
+    }
+    this.persistLedger();
     return { callId: call.id, ok: true, output: `已重命名 ${call.arguments['path'] as string} → ${newPath}` };
   }
 }

@@ -93,11 +93,11 @@ test('TurnRunner：第 20 步自动检查点抛错 ⇒ 只告警，回合照常�
   assert.equal(outcome.truncated, true, '跑满步数上限必须如实标记未收敛');
 });
 
-test('TurnRunner：长期记忆蒸馏抛错 ⇒ 不影响回合结果（后台告警）', async () => {
-  const { runner } = runnerOf(['text']);
+test('TurnRunner：固化端口抛错 ⇒ 不影响回合结果（告警）', async () => {
   const consolidate = vi.fn(async () => {
     throw new Error('蒸馏模型 4xx');
   });
+  const { runner } = runnerOf(['text'], { consolidateMemory: consolidate });
   const run = new TurnRunner({
     stepRunner: runner,
     recorder: recorderOf(),

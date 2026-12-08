@@ -1,4 +1,7 @@
 import { ErrorMessage } from '../util/errorMessage.ts';
+import { MemoryConsolidator } from './memory/memoryConsolidator.ts';
+import { EffectExecutor } from './effects/effectExecutor.ts';
+import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import type { ToolContext, ToolCall, ToolDefinition } from '../../contracts/ports/tool/tool.ts';
 import type {
@@ -44,6 +47,15 @@ export type { StepOutcome } from './stepTypes.ts';
  * 一律不变，调用点零改动。
  */
 export class StepRunner {
+  /** 通过当前回合的沙箱与事件记录器执行空闲固化。 */
+  public async consolidateMemory(extractor: import('../../contracts/ports/memory/memoryExtractor.ts').MemoryExtractorPort): Promise<void> {
+    const consolidator = new MemoryConsolidator(extractor, {
+      effects: new EffectExecutor({ sandbox: this.deps.sandbox }),
+      target: `${this.deps.workspaceRoot}/.omniharness/longterm`,
+      onEvent: (record) => this.deps.recorder.audit({ effect: record }),
+    });
+    await consolidator.runOnce(this.deps.recorder.sessionId(), this.deps.recorder.allEvents());
+  }
   private contextMs: number = 0;
   private readonly tokenBudget: TurnTokenBudget;
   private auxiliaryCalls: Promise<void> = Promise.resolve();
@@ -206,7 +218,8 @@ export class StepRunner {
    * @returns 本步产出：'tool'（发起了工具调用）/'text'（产出文本）/'empty'（空响应）。
    */
   public async run(context: ToolContext): Promise<StepOutcome> {
-    const output = await this.requestModel();
+    const scheduled = AgentResumeGate.takeCalls(context.sessionId);
+    const output = scheduled.length > 0 ? { toolCalls: scheduled } : await this.requestModel();
     this.recordReasoning(output.thinking?.text ?? output.reasoning);
     // 模型用量落事件流；无 usage 静默跳过，绝不臆造。`lastUsage` 必须**无条件覆盖**：
     // 某步没有 usage 时保留上一步的值会让 TurnRunner 重复计入预算（提前熔断/多计费）。

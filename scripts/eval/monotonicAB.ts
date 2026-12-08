@@ -110,7 +110,7 @@ class MonotonicAB {
         rest.push(token);
       }
     }
-    return { path: path === '' ? resolve('.tmp/monotonic-ab.json') : path, rest };
+    return { path: path === '' ? resolve('bench/ab-reports/monotonic-ab.json') : path, rest };
   }
 
   private static async run(argv: readonly string[]): Promise<number> {

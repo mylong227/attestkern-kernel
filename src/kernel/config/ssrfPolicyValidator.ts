@@ -17,6 +17,7 @@ const SSRF_POLICY_KEYS: ReadonlySet<string> = new Set([
   'metadataHosts',
   'internalSuffixes',
   'ipv4Blocks',
+  'networkEgress',
 ]);
 
 /** ssrfPolicy 配置段校验器（无状态，可并发复用）。 */

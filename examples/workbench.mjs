@@ -60,7 +60,7 @@ const config = ConfigFactory.build({
   approvals: new AutoApproval(),
   sandbox: new PassthroughSandbox(),
 });
-const runtime = Runtime.createRuntime(config);
+const runtime = await Runtime.createRuntime(config);
 const agent = new Agent(runtime);
 
 const address = await wb.listen();

@@ -17,7 +17,8 @@ import { SsrfPolicy } from '../security/ssrfPolicy.ts';
 import { runtimeLimits } from '../util/runtimeLimits.ts';
 import { configBuilder } from './configBuilder.ts';
 import { CorePortsAssembler } from './corePortsAssembler.ts';
-import { KernelEnv } from './kernelEnv.ts';
+import { KernelEnv, ENV } from './kernelEnv.ts';
+import { EgressPolicy } from '../security/egressPolicy.ts';
 import { MediaStackAssembler } from './mediaStackAssembler.ts';
 import { MemoryStackAssembler } from './memoryStackAssembler.ts';
 import { SkillStackAssembler } from './skillStackAssembler.ts';
@@ -45,6 +46,9 @@ export class ConfigFactory {
    * @returns 全部端口已填默认实现的 `ResolvedConfig`。
    */
   public static build(partial: OmniHarnessConfig): ResolvedConfig {
+    if (partial.ssrfPolicy?.networkEgress !== undefined || KernelEnv.raw(ENV.egressProxy) === '1') {
+      partial = { ...partial, ssrfPolicy: { ...partial.ssrfPolicy, networkEgress: { allowedHosts: EgressPolicy.list(KernelEnv.raw(ENV.egressAllowHosts)), ...partial.ssrfPolicy?.networkEgress } } };
+    }
     const core = CorePortsAssembler.assembleCorePorts(partial);
     // 预算与模型族：成本预算 → 降档桥 → 模型 → 独立审查模型（装配见 {@link budgetModelParts}）。
     const { costBudget, budgetDegrade, model, reviewerModel } =

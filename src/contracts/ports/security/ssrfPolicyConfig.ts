@@ -5,6 +5,8 @@
  * 已从 `security/ssrfPolicy.ts` 外迁到 ports 域：原文件退化为纯再导出桶，调用点零改动。
  */
 export interface SsrfPolicyConfig {
+  /** 出口代理归入网络安全策略，复用同一配置入口与信任边界。 */
+  readonly networkEgress?: import('../runtime/sandbox/networkEgressOptions.ts').NetworkEgressOptions | undefined;
   /** 云元数据主机清单（覆盖默认表）。 */
   readonly metadataHosts?: readonly string[];
   /** 内网/本机域名后缀清单（覆盖默认表）。 */

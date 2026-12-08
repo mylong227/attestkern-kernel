@@ -30,6 +30,7 @@ import { RbacPolicy } from '../security/rbacPolicy.ts';
 import { EgressPolicy } from '../security/egressPolicy.ts';
 import { EgressProxy } from '../adapters/sandbox/egressProxy.ts';
 import { EgressProxyLauncher } from '../adapters/sandbox/egressProxyLauncher.ts';
+import { NetworkEgressGuard } from '../adapters/sandbox/networkEgressGuard.ts';
 import { MoireComposer } from '../skill/moireComposer.ts';
 import type { MoireOptions,Skill } from '../skill/skill.ts';
 import { SupervisorKernel } from '../supervisor/supervisorKernel.ts';
@@ -83,9 +84,9 @@ export class Runtime {
     // R2 出口代理档：`OMNI_EGRESS_PROXY=1` 时启动本地白名单 CONNECT 代理并回填端口——
     // shell / shell_interactive 子进程环境经 seed（egressProxyPort）注入 HTTPS_PROXY。
     // 缺省不启动（guard 档，行为不变）；启动失败 fail-closed 整体抛错（静默降档 = 假隔离）。
-    const egressProxyPort = await Runtime.egressProxyPortOf();
+    const egressProxyPort = await Runtime.egressProxyPortOf(config);
     if (egressProxyPort > 0) {
-      config.egressProxyPort = egressProxyPort;
+      if (config.ssrfPolicy?.networkEgress !== undefined) config.ssrfPolicy.networkEgress.proxyPort = egressProxyPort;
     }
     const verificationRunner = new ShellTestCommandRunner(config.sandbox, gate);
     const runtime: OmniHarnessRuntime = {
@@ -151,7 +152,7 @@ export class Runtime {
     dispose: Runtime.onceDisposer(
       () => config.lsp,
       () => RepoMapEngineProvider.retain(config.repoMapContext, config.workspaceRoot),
-      () => Runtime.stopEgressProxy(),
+      () => Runtime.stopEgressProxy(config),
     ),
     } as OmniHarnessRuntime;
     return runtime;
@@ -278,8 +279,13 @@ export class Runtime {
    * allowlist 取自 `EgressPolicy` 同一 env 源（一个策略源，不出现第二份白名单）。
    * @returns 代理端口（未启用 0；启动失败抛错——fail-closed，不静默降档）。
    */
-  private static async egressProxyPortOf(): Promise<number> {
-    if (KernelEnv.raw(ENV.egressProxy) !== '1') {
+  private static async egressProxyPortOf(config: ResolvedConfig): Promise<number> {
+    const configured = config.ssrfPolicy?.networkEgress;
+    if (configured?.mode === 'proxy') {
+      new NetworkEgressGuard(configured);
+      return configured.proxyPort!;
+    }
+    if (configured?.mode !== 'blocked' && KernelEnv.raw(ENV.egressProxy) !== '1') {
       return 0;
     }
     const env = KernelEnv.current();
@@ -287,21 +293,31 @@ export class Runtime {
     const ports = EgressPolicy.list(env[ENV.egressAllowPorts])
       .map(Number)
       .filter((port) => Number.isInteger(port) && port > 0 && port <= 65535);
+    const pending = { writes: Promise.resolve() };
     const { proxy } = await EgressProxyLauncher.launch({
-      allowedHosts: hosts,
-      ...(ports.length > 0 ? { allowedPorts: ports } : {}),
+      ...configured,
+      allowedHosts: configured?.mode === 'blocked' ? [] : configured?.allowedHosts ?? hosts,
+      ...(configured?.allowedPorts === undefined && ports.length > 0 ? { allowedPorts: ports } : {}),
+      onEgress: (record) => {
+        const id = crypto.randomUUID();
+        const event = { id, type: 'effect' as const, sessionId: `egress-${id}`, timestamp: new Date().toISOString(), payload: { kind: 'egress', ...record } };
+        pending.writes = pending.writes.then(() => config.storage.save(event.sessionId, [event]));
+        void pending.writes.catch(() => log.warn('egress.audit.persist_failed', { sessionId: event.sessionId }));
+        config.events.emit(event);
+        configured?.onEgress?.(record);
+      },
     });
-    Runtime.egressProxy = proxy;
+    Runtime.egressProxies.set(config, { proxy, flush: () => pending.writes });
     return proxy.port;
   }
 
   /** R2：本进程启动的出口代理（proxy 档；close 链统一 stop）。 */
-  private static egressProxy: EgressProxy | undefined;
+  private static readonly egressProxies = new Map<ResolvedConfig, { readonly proxy: EgressProxy; readonly flush: () => Promise<void> }>();
 
   /** R2：本进程代理的幂等收尾（close 链调用；未启用为 no-op）。 */
-  public static async stopEgressProxy(): Promise<void> {
-    await Runtime.egressProxy?.stop();
-    Runtime.egressProxy = undefined;
+  public static async stopEgressProxy(config?: ResolvedConfig): Promise<void> {
+    const proxies = config === undefined ? [...Runtime.egressProxies.entries()] : [...Runtime.egressProxies.entries()].filter(([key]) => key === config);
+    for (const [key, entry] of proxies) { await entry.proxy.stop(); Runtime.egressProxies.delete(key); await entry.flush(); }
   }
 
   /**

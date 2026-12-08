@@ -20,6 +20,8 @@ import { IpAddress } from '../../util/ipAddress.ts';
 import { DEFAULT_SSRF_POLICY, type SsrfPolicy } from '../../security/ssrfPolicy.ts';
 import { EgressPolicy } from '../../security/egressPolicy.ts';
 import { PinnedFetch } from '../../security/pinnedFetch.ts';
+import { ConfigError } from '../../config/configError/configError.ts';
+import { NETWORK_EGRESS_SHAPE } from '../../config/configFieldSpecs.ts';
 import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
 
 export type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
@@ -64,7 +66,12 @@ export class NetworkEgressGuard {
    * @param options 网络外联守卫配置（白名单与 SSRF 拦截开关）。
    */
   public constructor(options: NetworkEgressOptions) {
-    this.allowed = new Set(options.allowedHosts.map(NetworkEgressGuard.toHost));
+    const validOptions: boolean = NETWORK_EGRESS_SHAPE(options);
+    if (!validOptions) throw new ConfigError('networkEgress 形状非法');
+    if (options.mode === 'proxy' && (!Number.isInteger(options.proxyPort) || (options.proxyPort ?? 0) <= 0 || (options.proxyPort ?? 0) > 65535)) {
+      throw new ConfigError('networkEgress.proxyPort 必须是有效端口');
+    }
+    this.allowed = new Set((options.mode === 'blocked' ? [] : options.allowedHosts).map(NetworkEgressGuard.toHost));
     this.blockPrivate = options.blockPrivateRanges ?? true;
     this.policy = options.policy ?? DEFAULT_SSRF_POLICY;
     this.lookup = options.lookup;
@@ -115,7 +122,7 @@ export class NetworkEgressGuard {
       env: {}, lookup: this.lookup,
       ssrf: { allowPrivate: !this.blockPrivate, allowMetadata: false, policy: this.policy },
     });
-    if (verdict.blocked) {
+    if (verdict.blocked === true) {
       throw new EgressBlockedError(
         `网络外联被 SSRF 策略拒绝（域名解析命中私网/元数据）: ${text} —— ${verdict.reason}`,
         text,
@@ -262,7 +269,7 @@ export class NetworkEgressGuard {
    * @returns {string}
    */
   private static toHost(raw: string): string {
-    let host = raw.toLowerCase().replace(/^https?:\/\//, '');
+    let host = raw.trim().toLowerCase().replace(/^https?:\/\//, '');
     const slash = host.indexOf('/');
     if (slash >= 0) {
       host = host.slice(0, slash);
@@ -271,7 +278,7 @@ export class NetworkEgressGuard {
     if (colon >= 0) {
       host = host.slice(0, colon);
     }
-    return host;
+    return host.replace(/\.$/, '');
   }
 
   /** 解析 --network-allow 的逗号分隔主机串为白名单数组（空串返回 []）。 */

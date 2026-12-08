@@ -1,4 +1,4 @@
-import { BOOLEAN_FIELDS,ENUM_VALUES,NUMBER_FIELDS,STRING_FIELDS,ZERO_ALLOWED_FIELDS } from "../configFieldSpecs.ts";
+import { BOOLEAN_FIELDS,ENUM_VALUES,NUMBER_FIELDS,STRING_FIELDS,ZERO_ALLOWED_FIELDS,NETWORK_EGRESS_SHAPE } from "../configFieldSpecs.ts";
 import type { FileConfig } from "../configFile.ts";
 import { ConfigError } from "./configError.ts";
 
@@ -9,6 +9,10 @@ export class ConfigFieldGuard {
    * @throws ConfigError 越界/非字符串时抛出。
    */
   public static validateEnumFields(cfg: FileConfig): void {
+    const egress = cfg.ssrfPolicy?.networkEgress;
+    if (egress !== undefined && (!NETWORK_EGRESS_SHAPE(egress) || (egress.mode === 'proxy' && (!Number.isInteger(egress.proxyPort) || (egress.proxyPort ?? 0) < 1 || (egress.proxyPort ?? 0) > 65535)))) {
+      throw new ConfigError('networkEgress 形状非法或 proxy 缺有效端口');
+    }
     for (const [field, allowed] of Object.entries(ENUM_VALUES)) {
       const value = (cfg as Record<string, unknown>)[field];
       if (value === undefined) {

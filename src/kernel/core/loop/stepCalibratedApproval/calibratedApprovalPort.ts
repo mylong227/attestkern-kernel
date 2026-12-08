@@ -92,6 +92,18 @@ export class CalibratedApprovalPort implements ApprovalPort, CalibrationFeed, Co
     return this.inner.decide(request);
   }
 
+  /** 撤销原审批等待与该调用的临时校准证据。 */
+  public discard(request: ApprovalRequest): void {
+    this.inner.discard?.(request);
+    this.takeEvidence(request.sessionId, request.callId ?? '');
+  }
+
+  /** 恢复裁决逐层转发，不参与校准放行。 */
+  public async complete(request: ApprovalRequest, decision: ApprovalDecision, resumeToken: string): Promise<void> {
+    this.discard(request);
+    await this.inner.complete?.(request, decision, resumeToken);
+  }
+
   /** {@inheritdoc ConformalEvidenceSource.takeEvidence} */
   public takeEvidence(sessionId: string, toolCallId: string): ConformalDecisionEvidence | undefined {
     const bucket = this.pending.get(sessionId);

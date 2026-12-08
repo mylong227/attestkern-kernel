@@ -36,7 +36,7 @@
 | `src/kernel/eval/longMemEval.ts` | **内部保留（评测口径库）** | LongMemEval-S 检索命中代理；由评测脚本消费，不进公开面 |
 | `src/kernel/eval/tracePatchPlanner.ts` | **内部保留（评测口径库）** | trace→patch 提案器；纯逻辑，由评测脚本消费 |
 | `src/kernel/plugin/sandbox.ts` | **内部保留（宿主驱动库面）** | node:vm 自包含插件沙箱；`PluginLoader` 远程路径按需调用 |
-| `src/kernel/core/memory/memoryConsolidator.ts` | **内部保留（R3 空闲固化，宿主显式驱动）** | 与回合末蒸馏共用同一 `MemoryExtractor` 实例；触发时机（回合间空闲时段）由宿主决定，内核不在主循环自动跑；判据 `tests/contract/memoryDirectoryTool.test.ts` |
+| `src/kernel/core/memory/memoryConsolidator.ts` | **已接线（R3 回合间固化）** | TurnRunner 收尾 → StepRunner → 同一 MemoryExtractor；经 EffectExecutor，增量至多 500 条，效果事件进入存档与 AAT，等待固化后完成持久化；判据 `tests/contract/memoryDirectoryTool.test.ts` |
 | `src/contracts/ports/context/vectorStorePort.ts` | **端口契约** | 外部向量库对齐面；内核只认端口，不内置实现 |
 
 其余零入边都是公开入口本身（`src/index.ts`、`src/embed.ts`、`src/tools.ts` 等）——

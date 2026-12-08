@@ -2,6 +2,10 @@ import type { ResolvedSsrfPolicy } from '../../security/ssrfPolicy.ts';
 
 /** 网络外联守卫配置。 */
 export interface NetworkEgressOptions {
+  /** 代理专用凭证头，按精确主机隔离；有凭证的目标拒绝透明 CONNECT。 */
+  readonly injectCredentials?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /** 出站旁路证据，不含正文或凭证。 */
+  readonly onEgress?: (record: { readonly host: string; readonly decision: 'allow' | 'deny' | 'error'; readonly sentBytes: number; readonly receivedBytes: number }) => void;
   /** 允许的主机后缀列表。 */
   readonly allowedHosts: readonly string[];
   /**
@@ -26,17 +30,8 @@ export interface NetworkEgressOptions {
    * 仅影响「域名解析后复核私网」这一层，字面量判定不受它影响。
    */
   readonly lookup?: ((hostname: string) => Promise<readonly string[]>) | undefined;
-  /**
-   * egress 执行档位（R2 文件+网络成对隔离）：
-   * - `'guard'`（缺省，现状行为）：只校验不代理——JS fetch 路径按 allowlist/SSRF 拒绝；
-   * - `'proxy'`：全部出站强制经本地白名单代理（TLS 终止在代理、凭证仅代理层可见）；
-   * - `'blocked'`：全部出站拒绝（无代理能力时的降档，比 guard 严格）。
-   * 缺省 `'guard'` = 行为不变；`'proxy'` 由组合根启动代理并注入。
-   */
+  /** 出口档位：guard 校验进程内 fetch，proxy 使用显式代理，blocked 拒绝受管客户端出站；不声称封锁原生 socket。 */
   readonly mode?: 'guard' | 'proxy' | 'blocked' | undefined;
-  /**
-   * 本地代理端口（`mode:'proxy'` 时必填）：沙箱内出站被强制指向 127.0.0.1:proxyPort。
-   * 由 `EgressProxyLauncher` 分配随机回环端口后回填。
-   */
-  readonly proxyPort?: number | undefined;
+  /** 本地代理端口；显式 proxy 档必填，受管代理启动后回填供 shell 动态读取。 */
+  proxyPort?: number | undefined;
 }

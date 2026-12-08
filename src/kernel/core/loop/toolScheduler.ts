@@ -17,6 +17,7 @@ import { ArrayAt } from '../../util/arrayAt.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import { MUTATING_TOOLS } from '../toolGate.ts';
 import { CancelledError } from './cancelledError.ts';
+import { ApprovalSuspendedError } from '../approvalSuspendedError.ts';
 import { StepCancellation } from './stepCancellation.ts';
 import type { ToolExecutor } from "./toolScheduler/toolExecutor.ts";
 export type { ScheduledResult } from "./toolScheduler/scheduledResult.ts";
@@ -206,7 +207,7 @@ export class ToolScheduler {
       // 取消不是「工具失败」：必须穿透调度器，让 TurnRunner/Agent 走取消收尾
       // （否则工具批会把取消记录成一条失败结果，回合继续跑）。
       // 2026-11-08 审计 P2：取消判定收敛到 `CancelledError.is`（本类此前的 isCancellation 副本已删）。
-      if (CancelledError.is(err)) throw err;
+      if (CancelledError.is(err) || ApprovalSuspendedError.is(err)) throw err;
       return ToolScheduler.failedResult(call, err);
     }
   }

@@ -290,7 +290,9 @@ export class TurnRunner {
     // 落 turn_interrupted 事件（登记全部挂起项与 token），truncated/aborted 均为 false
     //（挂起不是「没做完」，是等待外部裁决的控制流暂停）。读后即清（D7）。
     if (suspended() !== undefined) {
-      return this.closeSuspended(context.sessionId, steps, claim.verificationState, takeSuspension()!.pendingRequest);
+      const outcome = await this.closeSuspended(context.sessionId, steps, claim.verificationState, takeSuspension()!.pendingRequest);
+      await this.captureWorkflow(workflow.task, workflow.start, outcome);
+      return outcome;
     }
     // 中断后生成交接；自然收敛时复用结论，不增加模型调用。
     let finalText: string | undefined;
@@ -475,11 +477,12 @@ export class TurnRunner {
    * @returns 可作为成功模板时为 true。
    */
   public static isWorkflowSuccess(
-    outcome: Pick<TurnOutcome, 'truncated' | 'aborted' | 'verificationState'>,
+    outcome: Pick<TurnOutcome, 'truncated' | 'aborted' | 'verificationState' | 'interrupted'>,
   ): boolean {
     return (
       !outcome.truncated &&
       outcome.aborted !== true &&
+      outcome.interrupted !== true &&
       outcome.verificationState !== 'unverified' &&
       outcome.verificationState !== 'failed'
     );
@@ -631,12 +634,8 @@ export class TurnRunner {
       this.persister.dispose();
     }
     this.emitTurnDiff(summary.sessionId);
-    // 记忆蒸馏是 best-effort 后台任务（失败不致命，见 consolidateMemory 内部 try/catch）。
-    // 异步化：不阻塞 turns.run 的 HTTP 响应——即便蒸馏因模型错误或挂起，也不影响
-    // 任务结果（finalText/steps）正常返回，UI 不会卡在「处理中」。这是稳健性改进，
-    // 与审批上行无关（审批闭环本身已验证正常）。
-    // consolidateMemory 内部已 try/catch 全部异常并留痕；外层再 catch 是不可达的假兜底。
-    void this.consolidateMemory();
+    // 有界固化完成后再最终落盘，确保效果事件与本回合一起持久化。
+    await this.consolidateMemory();
     return {
       steps: summary.steps,
       finalText: summary.finalText,
@@ -716,7 +715,7 @@ export class TurnRunner {
       return;
     }
     try {
-      await this.extractor.consolidate(events, this.recorder.sessionId());
+      await this.stepRunner.consolidateMemory(this.extractor);
     } catch (error) {
       // 蒸馏失败（模型错误/解析失败）不致命：手动 remember 仍可用，跳过本回合自动沉淀。
       // 但必须可观测（2026-10-27 审计收口）：否则「记忆在沉淀」是假象，配置错/持续 4xx

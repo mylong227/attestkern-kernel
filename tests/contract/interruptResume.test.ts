@@ -165,8 +165,9 @@ describe('interrupt/resume contract', () => {
       pending.payloadDigest,
     );
     expect(outcome).toEqual({ action: 'approve', newCallId: `${pending.requestId}:resume` });
-    expect(recorded).toHaveLength(1);
-    expect(recorded[0]).toMatchObject({
+    expect(recorded).toHaveLength(2);
+    expect(recorded[0]).toMatchObject({ kind: 'result', callId: pending.requestId, ok: false });
+    expect(recorded[1]).toMatchObject({
       kind: 'call',
       callId: `${pending.requestId}:resume`,
       name: 'shell',

@@ -39,17 +39,11 @@ export class ShellChildEnv {
     return { ...KernelEnv.childProcess(), NODE_OPTIONS: kept.join(' ') };
   }
 
-  /**
-   * R2 proxy 档：在白名单环境之上注入本地出口代理（curl/语言运行时均认
-   * `HTTPS_PROXY/HTTP_PROXY`），并清空 `NO_PROXY` 防旁路。白名单键不含代理变量时
-   * 注入也安全——这是**追加**而非继承放宽；凭证仍不进子进程（TLS 终止在代理）。
-   * @param base `clean()` 产出的白名单环境。
-   * @param proxyPort 本地代理端口（<=0 视为未启用，原样返回）。
-   * @returns 注入代理变量后的环境副本（不修改入参）。
-   */
-  public static withEgressProxy(base: NodeJS.ProcessEnv, proxyPort: number): NodeJS.ProcessEnv {
+  /** 向子进程注入大小写代理变量并清空 NO_PROXY。@param base 白名单环境。@param portSource 动态端口来源。@returns 独立环境副本；凭证不进入环境。 */
+  public static withEgressProxy(base: NodeJS.ProcessEnv, portSource: number | (() => number)): NodeJS.ProcessEnv {
+    const proxyPort = typeof portSource === 'number' ? portSource : portSource();
     if (!Number.isInteger(proxyPort) || proxyPort <= 0) return base;
     const address = `http://127.0.0.1:${String(proxyPort)}`;
-    return { ...base, HTTPS_PROXY: address, HTTP_PROXY: address, NO_PROXY: '' };
+    return { ...base, HTTPS_PROXY: address, HTTP_PROXY: address, NO_PROXY: '', https_proxy: address, http_proxy: address, no_proxy: '' };
   }
 }

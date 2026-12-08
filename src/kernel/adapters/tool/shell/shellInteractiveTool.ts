@@ -72,7 +72,7 @@ export class ShellInteractiveTool {
   /** OS 沙箱命令包装（未注入时为空，命令按原样执行）。 */
   private readonly commandWrapper: ShellInteractiveToolOptions['commandWrapper'];
   /** R2 出口代理端口（<=0/缺省 = 不注入代理环境，行为不变）。 */
-  private readonly egressProxyPort: number;
+  private readonly egressProxyPort: number | (() => number);
 
   /**
    * @param options 工具选项（超时/长度上限、可选裁决器与策略、探测输入与执行器）。

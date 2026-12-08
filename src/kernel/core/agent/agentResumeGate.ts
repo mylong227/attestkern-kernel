@@ -1,73 +1,80 @@
 import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
-import type { ResumeCommand } from '../../../contracts/ports/runtime/agent.ts';
+import type { ResumeCommand, PendingRequestKind } from '../../../contracts/ports/runtime/agent.ts';
+import { ResumeCommandResolver } from '../resumeCommandResolver.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import { InterruptedToolCalls } from '../interruptedToolCalls.ts';
 import { PendingRequestFactory } from '../pendingRequestFactory.ts';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
-/**
- * 挂起回合恢复的校验与登记协作者（R1；从 Agent 抽出——上帝类棘轮下 `resumeSuspended`
- * 的校验/登记职责与主循环无耦合，纯函数段收进静态类）。
- *
- * 职责单一：命令对最近 `turn_interrupted` 挂起项的全量校验（requestId 存在 /
- * resumeToken 匹配 / override 形状）+ **原子登记**（先全部校验再一次性入队，
- * 校验失败不会留下半套待落命令）。确定性落账由 `ResumeCommandResolver`
- * 在回合开场（AgentTurnSetup）执行——本类只负责「恢复入口」这道闸。
- */
+/** 恢复入口校验与回合隔离：命令经参数传递，临时授权绑定异步上下文，不使用进程共享队列。 */
 export class AgentResumeGate {
   // 纯静态类：禁止实例化。
   /* v8 ignore next */
   private constructor() {}
 
   /** 待落流的恢复命令（continueSession 开场时按序消费并落 turn_resumed 事件）。 */
-  private static readonly queue: ResumeCommand[] = [];
+  private static readonly scope = new AsyncLocalStorage<{ sessionId: string; calls: import('../../../contracts/ports/tool/tool.ts').ToolCall[]; approvals: Set<string>; responses: Map<string, { readonly answers: unknown; readonly token: string }> }>();
 
-  /**
-   * 校验并登记恢复命令（原子性：任一命令非法即整体拒绝，不产生中间态）。
-   * @param eventsOf 会话事件读取（恢复入口先对最近挂起项做命令校验）。
-   * @param sessionId 挂起会话 id。
-   * @param commands 宿主提交的恢复命令列表。
-   * @returns 无返回值（命令进入待落队列，由 {@link drain} 消费）。
-   * @throws OmniError(RESUME_INVALID) requestId 无对应挂起项 / token 不符 / override 形状非法。
-   */
+  /** 在当前异步回合内绑定一次性审批，隔离 Agent 与会话。 */
+  public static run<T>(sessionId: string, commands: readonly (ResumeCommand & { readonly kind?: PendingRequestKind })[], body: () => Promise<T>): Promise<T> {
+    const responses = new Map(commands.filter((c) => c.kind === 'question' && c.action === 'override').map((c) => [`${c.requestId}:override`, { answers: c.overrideArgs?.['answers'], token: c.resumeToken }]));
+    return AgentResumeGate.scope.run({ sessionId, calls: [], responses, approvals: new Set(commands.filter((c) => c.action === 'approve').map((c) => `${c.requestId}:resume:${c.kind ?? 'approval'}`)) }, body);
+  }
+
+  /** 待执行恢复调用只属于当前异步上下文。 */
+  public static schedule(call: import('../../../contracts/ports/tool/tool.ts').ToolCall): void {
+    const scope = AgentResumeGate.scope.getStore();
+    if (scope === undefined) throw new OmniError(ErrorCode.RESUME_INVALID, '恢复调用缺少会话上下文');
+    scope.calls.push(call);
+  }
+
+  /** 本回合取走已验证调用，随后仍经完整执行器。 */
+  public static takeCalls(sessionId: string): readonly import('../../../contracts/ports/tool/tool.ts').ToolCall[] {
+    const scope = AgentResumeGate.scope.getStore();
+    return scope?.sessionId === sessionId ? scope.calls.splice(0) : [];
+  }
+
+  /** 仅宿主已鉴权的提问恢复可提供答案；模型参数没有这个权限。 */
+  public static takeResponse(sessionId: string, callId: string): { readonly answers: unknown; readonly token: string } | undefined {
+    const scope = AgentResumeGate.scope.getStore();
+    if (scope?.sessionId !== sessionId) return undefined;
+    const response = scope.responses.get(callId);
+    scope.responses.delete(callId);
+    return response;
+  }
+
+  /** 只消费当前会话、当前恢复调用的一次审批；其它门禁仍照常执行。 */
+  public static takeApproval(sessionId: string, callId: string, kind: PendingRequestKind = 'approval'): boolean {
+    const scope = AgentResumeGate.scope.getStore();
+    return scope?.sessionId === sessionId && scope.approvals.delete(`${callId}:${kind}`);
+  }
+
+  /** 原子校验命令归属、token、digest 与重复项。@returns 带来源类别的命令快照。 */
   public static async admit(
     eventsOf: (sessionId: string) => Promise<readonly SessionEvent[]>,
     sessionId: string,
     commands: readonly ResumeCommand[],
-  ): Promise<void> {
+  ): Promise<readonly (ResumeCommand & { readonly kind?: PendingRequestKind })[]> {
     const events = await eventsOf(sessionId);
     const suspended = InterruptedToolCalls.suspendedRequestsOf(events);
-    const byId = new Map<string, { requestId: string; resumeToken: string; payloadDigest: string }>(
+    const byId = new Map(
       suspended.map((entry) => [entry.requestId, entry]),
     );
     // 命令先全部校验，再一次性登记——校验失败不会留下半套待落命令。
+    const seen = new Set<string>();
     for (const command of commands) {
+      if (seen.has(command.requestId)) throw new OmniError(ErrorCode.RESUME_INVALID, `重复恢复命令：${command.requestId}`);
+      seen.add(command.requestId);
       const pending = byId.get(command.requestId);
       if (pending === undefined) {
         throw new OmniError(ErrorCode.RESUME_INVALID, `requestId 无对应挂起项：${command.requestId}`);
       }
-      PendingRequestFactory.assertResumeMatches(
-        // 仅校验用：从事件 payload 还原的窄形状已含 token；digest 由 Resolver 做现场复核。
-        {
-          requestId: pending.requestId,
-          kind: 'approval',
-          toolName: '',
-          target: '',
-          payloadDigest: pending.payloadDigest,
-          createdAtMs: 0,
-          resumeToken: pending.resumeToken,
-        },
-        command,
-      );
+      const original = ResumeCommandResolver.originalCallOf(events, command.requestId);
+      if (original === undefined || PendingRequestFactory.digestOf(original.args) !== pending.payloadDigest) {
+        throw new OmniError(ErrorCode.RESUME_INVALID, `挂起现场已漂移：${command.requestId}`);
+      }
+      PendingRequestFactory.assertResumeMatches(pending, command);
     }
-    for (const command of commands) {
-      AgentResumeGate.queue.push(command);
-    }
-  }
-
-  /** 取走全部待落命令（continueSession 开场调用；空时 undefined 零行为）。 */
-  public static drain(): readonly ResumeCommand[] | undefined {
-    return AgentResumeGate.queue.length > 0
-      ? AgentResumeGate.queue.splice(0, AgentResumeGate.queue.length)
-      : undefined;
+    return commands.map((command) => ({ ...command, kind: byId.get(command.requestId)?.kind ?? 'approval' }));
   }
 }

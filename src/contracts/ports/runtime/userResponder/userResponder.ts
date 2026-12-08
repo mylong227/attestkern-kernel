@@ -8,6 +8,8 @@ import type { AskContext } from './askContext.ts';
  */
 export interface UserResponder {
   readonly name: string;
+  /** 宿主恢复后摘除挂起提问；只接收已鉴权的最终答案。 */
+  complete?(answers: readonly AskAnswer[], context: AskContext, resumeToken: string): Promise<void>;
   /**
    * 向用户提问并等待回答。
    * @param questions 待回答的问题列表（单选/多选/开放）。

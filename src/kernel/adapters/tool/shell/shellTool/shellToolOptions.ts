@@ -61,5 +61,5 @@ export interface ShellToolOptions {
    * `127.0.0.1:<port>` 并清空 `NO_PROXY`（经 `ShellChildEnv.withEgressProxy`）。
    * 由组合根在 `mode:'proxy'` 档启动代理后回填；缺省/0 = 行为不变。
    */
-  readonly egressProxyPort?: number | undefined;
+  readonly egressProxyPort?: number | (() => number) | undefined;
 }

@@ -200,6 +200,8 @@ export class AatExporter {
           recordPhase: 'post_execution',
         };
       }
+      case 'effect':
+        { const payload = event.payload as { outcome?: unknown; decision?: unknown }; return { timestamp: event.timestamp, actionType: 'lifecycle', actionDetail: { event: 'effect', detail: event.payload }, outcome: ['failed', 'deny', 'error'].includes(String(payload.outcome ?? payload.decision)) ? 'failure' : 'success', recordPhase: 'post_execution' }; }
       case 'turn_interrupted':
       case 'turn_resumed':
         // R1：挂起/恢复是回合控制流锚，落 AAT lifecycle 记录（审计流没有看不见的步骤）。

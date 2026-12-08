@@ -7,10 +7,6 @@
       "reason": "R4' MRTR↔R1 桥（mcp 子路径导出，宿主显式注入）"
     },
     {
-      "file": "src/kernel/core/memory/memoryConsolidator.ts",
-      "reason": "R3 后台记忆固化（宿主按需构造，非默认装配）"
-    },
-    {
       "file": "src/kernel/eval/longTaskCatalog/timeHorizonMeter.ts",
       "reason": "R5 时间窗计量（eval 子路径导出的纯函数）"
     },
@@ -76,10 +72,6 @@
     },
     {
       "file": "src/kernel/adapters/mcp/mcpServeRunner.ts",
-      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
-    },
-    {
-      "file": "src/kernel/adapters/sandbox/networkEgressGuard.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
@@ -1112,10 +1104,6 @@
     },
     {
       "file": "src/kernel/adapters/model/modelCapabilityProbe/modelCapabilityCard.ts",
-      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
-    },
-    {
-      "file": "src/kernel/adapters/sandbox/egressBlockedError.ts",
       "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
