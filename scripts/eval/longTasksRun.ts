@@ -12,7 +12,7 @@
  *   node scripts/eval/longTasksRun.ts --provider deepseek --only api-shim --k 1 \
  *     --out .tmp/long-task-baseline.json
  *   通用：--tasks <dir> --only <id,id> --k <n> --model <name> --base-url <url>
- *         --api-key-env <ENV> --max-steps <n> --timeout-scale <x> --keep-sandboxes --json
+ *         --api-key-env <ENV> --model-config <json> --max-steps <n> --timeout-scale <x> --keep-sandboxes --json
  *
  * 环境变量：真实档需要 provider 对应的 API key（缺 → 退出码 2，问题码 MODEL_API_KEY_MISSING）。
  */
@@ -87,6 +87,7 @@ export class LongTaskRunCli {
     return {
       help: values.has('help'),
       provider: values.get('provider') ?? 'mock',
+      configPath: values.has('model-config') ? resolve(values.get('model-config')) : undefined,
       tasksDir: resolve(values.get('tasks') ?? join(REPO_ROOT, 'scripts', 'eval', 'long-tasks')),
       only: (values.get('only') ?? '').split(',').map((id) => id.trim()).filter(Boolean),
       k: positiveInt('k', 1),
@@ -148,6 +149,7 @@ export class LongTaskRunCli {
     try {
       spec = await ModelPortFactory.resolve({
         provider: args.provider,
+        ...(args.configPath !== undefined ? { configPath: args.configPath } : {}),
         ...(args.model !== undefined ? { model: args.model } : {}),
         ...(args.baseUrl !== undefined ? { baseUrl: args.baseUrl } : {}),
         ...(args.apiKeyEnv !== undefined ? { apiKeyEnv: args.apiKeyEnv } : {}),

@@ -55,7 +55,7 @@
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0，文案在调用点内联 |
 | 7 | 子路径收敛 | ✅ | 18 条（2 根 + 16 curated；深路径 0）；由 `api:check` 与导出闭包检查核对 |
 | 8 | 行为基准 | ✅ | 40 fixture 摘要 + 参考解自检（`bench/behavior-baseline.json`，CI 跑）；真实模型基线 `bench/longtask-model-baseline.json` |
-| 9 | 默认路径外代码 | ✅ | 424 个索引不可达文件由 `offpath-policy.json` 逐文件登记；未登记即红 |
+| 9 | 默认路径外代码 | ✅ | 索引不可达文件（数量以 `offpath:check` 输出为准）由 `offpath-policy.json` 逐文件登记；未登记即红 |
 | 10 | 裸 throw 清零 | ✅ | 512 → 0（`OmniError`）；`errors.bareThrows` 棘轮锁 0 |
 | 11 | 语义错误码 | 🔄 进行中 | 五批已迁；`errors.unknownSites` 265 处 UNKNOWN 待分类（棘轮只降不升） |
 

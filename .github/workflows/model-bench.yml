@@ -19,6 +19,15 @@ on:
         description: '模型名称'
         required: false
         default: 'deepseek-flash'
+      adapter:
+        description: '本地模型配置使用的接口协议'
+        type: choice
+        options: [openai, responses, anthropic]
+        default: openai
+      paired:
+        description: '运行 plan / monotonic 两臂配对 A/B'
+        type: boolean
+        default: false
       models:
         description: '逗号分隔多模型对照（R6；非空时逐模型各跑一份并合并对照报告，model 输入被忽略）'
         required: false
@@ -48,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    timeout-minutes: 30
+    timeout-minutes: ${{ inputs.paired && 120 || 30 }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,6 +82,21 @@ jobs:
         env:
           TMPDIR: ${{ runner.temp }}
         run: node scripts/eval/LongTasksContainerCheck.ts
+      - name: 生成隔离模型配置
+        if: steps.credentials.outputs.skip != 'true'
+        env:
+          MODEL: ${{ inputs.model }}
+          BASE_URL: ${{ inputs.base_url }}
+          ADAPTER: ${{ inputs.adapter }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs';
+          import { join } from 'node:path';
+          import { ModelPortFactory } from './scripts/lib/modelPortFactory.ts';
+          const defaults = (await ModelPortFactory.loadProviders()).deepseek;
+          const provider = { ...defaults, adapter: process.env.ADAPTER || defaults.adapter, baseUrl: process.env.BASE_URL || defaults.baseUrl, model: process.env.MODEL || 'deepseek-flash', apiKeyEnv: 'MODEL_BENCH_API_KEY' };
+          writeFileSync(join(process.env.RUNNER_TEMP, 'review-model.json'), JSON.stringify({ version: 1, providers: { configured: provider } }));
+          NODE
       - name: 模型接口预检
         if: steps.credentials.outputs.skip != 'true'
         env:
@@ -86,8 +110,7 @@ jobs:
           node --input-type=module <<'NODE'
           import { ModelPortFactory } from './scripts/lib/modelPortFactory.ts';
           const spec = await ModelPortFactory.resolve({
-            provider: 'deepseek', model: process.env.MODEL || 'deepseek-flash',
-            ...(process.env.BASE_URL ? { baseUrl: process.env.BASE_URL } : {}),
+            provider: 'configured', configPath: `${process.env.RUNNER_TEMP}/review-model.json`,
             apiKeyEnv: 'MODEL_BENCH_API_KEY',
           });
           const port = await ModelPortFactory.createPort(spec);
@@ -104,25 +127,29 @@ jobs:
           MODELS: ${{ inputs.models }}
           BASE_URL: ${{ inputs.base_url }}
           K: ${{ inputs.k }}
+          PAIRED: ${{ inputs.paired }}
           MODEL_BENCH_COST_PROFILE: ${{ inputs.cost_profile }}
           MODEL_BENCH_LEDGER: ${{ runner.temp }}/model-bench-cost.json
           NODE_OPTIONS: ${{ inputs.cost_profile && '--import=./scripts/eval/lib/modelBenchCostGuard.ts' || '' }}
         run: |
-          if [ -n "$MODELS" ]; then
+          if [ "$PAIRED" = 'true' ]; then
+            test -z "$MODELS" || { echo '::error::配对 A/B 每次只允许一个模型'; exit 2; }
+            node scripts/eval/monotonicAB.ts --provider configured --model-config "$RUNNER_TEMP/review-model.json" --only "$ONLY" --k "${K:-1}" --out "$RUNNER_TEMP/review-ab/monotonic-ab.json"
+          elif [ -n "$MODELS" ]; then
             # R6 多模型对照：逐模型各出一份 receipt，再合并成对照报告。
             mkdir -p .tmp/receipts
             IFS=',' read -ra MODEL_LIST <<< "$MODELS"
             for M in "${MODEL_LIST[@]}"; do
               M=$(echo "$M" | xargs)
               [ -z "$M" ] && continue
-              ARGS=(--provider deepseek --model "$M" --api-key-env MODEL_BENCH_API_KEY --k "${K:-1}" --json --out ".tmp/receipts/${M//\//_}.json")
+              ARGS=(--provider configured --model-config "$RUNNER_TEMP/review-model.json" --model "$M" --api-key-env MODEL_BENCH_API_KEY --k "${K:-1}" --json --out ".tmp/receipts/${M//\//_}.json")
               if [ -n "$BASE_URL" ]; then ARGS+=(--base-url "$BASE_URL"); fi
               if [ -n "$ONLY" ]; then ARGS+=(--only "$ONLY"); fi
               node scripts/eval/longTasksRun.ts "${ARGS[@]}" || exit 1
             done
             node scripts/eval/longTasksCompare.ts --receipts .tmp/receipts --out bench/longtask-model-baseline.json
           else
-            ARGS=(--provider deepseek --model "${MODEL:-deepseek-flash}" --api-key-env MODEL_BENCH_API_KEY --k "${K:-1}" --out bench/longtask-model-baseline.json)
+            ARGS=(--provider configured --model-config "$RUNNER_TEMP/review-model.json" --model "${MODEL:-deepseek-flash}" --api-key-env MODEL_BENCH_API_KEY --k "${K:-1}" --out bench/longtask-model-baseline.json)
             if [ -n "$BASE_URL" ]; then ARGS+=(--base-url "$BASE_URL"); fi
             if [ -n "$ONLY" ]; then ARGS+=(--only "$ONLY"); fi
             node scripts/eval/longTasksRun.ts "${ARGS[@]}"
@@ -131,8 +158,8 @@ jobs:
         if: ${{ !cancelled() && steps.credentials.outputs.skip != 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: longtask-model-baseline
+          name: ${{ inputs.paired && 'monotonic-ab' || 'longtask-model-baseline' }}
           path: |
-            bench/longtask-model-baseline.json
+            ${{ inputs.paired && format('{0}/review-ab/*.json', runner.temp) || 'bench/longtask-model-baseline.json' }}
             ${{ runner.temp }}/model-bench-cost.json
           if-no-files-found: error

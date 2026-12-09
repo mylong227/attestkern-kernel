@@ -33,7 +33,7 @@ describe('代理转发与证据', () => {
     const proxy = await proxyOf({ allowedHosts: ['dns-denied.invalid'], lookup: async () => { lookups += 1; return ['127.0.0.1']; }, onEgress: (record) => { records.push(record); } });
     const replies = await Promise.all(['GET http://dns-denied.invalid/ HTTP/1.1\r\nHost: dns-denied.invalid\r\nConnection: close\r\n\r\n', 'CONNECT dns-denied.invalid:443 HTTP/1.1\r\nHost: dns-denied.invalid\r\n\r\n'].map((payload) => new Promise<string>((resolve, reject) => {
       const socket = connect(proxy.port, '127.0.0.1'); let response = '';
-      socket.once('connect', () => socket.write(payload)); socket.on('data', (data: Buffer) => { response += data.toString(); });
+      socket.once('connect', () => socket.write(payload.replace('\r\n', `\r\nProxy-Authorization: Basic ${Buffer.from(`omniharness:${proxy.token}`).toString('base64')}\r\n`))); socket.on('data', (data: Buffer) => { response += data.toString(); });
       socket.once('end', () => resolve(response)); socket.once('error', reject);
     })));
     expect(lookups).toBe(2); expect(replies.every((reply) => reply.includes('403'))).toBe(true);
@@ -44,7 +44,7 @@ describe('代理转发与证据', () => {
     const proxy = await proxyOf({ allowedHosts: ['example.com'], onEgress: (record) => { records.push(record); } });
     const replies = await Promise.all(['GET http://user:secret@example.com/x HTTP/1.1\r\nHost: user:secret@other.invalid\r\nConnection: close\r\n\r\n', 'CONNECT user:secret@example.com:443 HTTP/1.1\r\nHost: example.com\r\n\r\n'].map((payload) => new Promise<string>((resolve, reject) => {
       const socket = connect(proxy.port, '127.0.0.1'); let response = '';
-      socket.once('connect', () => socket.write(payload)); socket.on('data', (data: Buffer) => { response += data.toString(); });
+      socket.once('connect', () => socket.write(payload.replace('\r\n', `\r\nProxy-Authorization: Basic ${Buffer.from(`omniharness:${proxy.token}`).toString('base64')}\r\n`))); socket.on('data', (data: Buffer) => { response += data.toString(); });
       socket.once('end', () => { socket.destroy(); resolve(response); }); socket.once('error', reject);
     })));
     expect(replies.every((reply) => reply.includes('403'))).toBe(true); expect(records).toHaveLength(2);
@@ -72,7 +72,7 @@ describe('代理转发与证据', () => {
     const records: Parameters<NonNullable<NetworkEgressOptions['onEgress']>>[0][] = [];
     const proxy = await proxyOf({ allowedHosts: ['pinned-http.invalid'], allowedPorts: [port], lookup: async () => ['127.0.0.1'], blockPrivateRanges: false, injectCredentials: { 'pinned-http.invalid': { authorization: 'Bearer proxy-only' } }, onEgress: (record) => { records.push(record); } });
     const result = await new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
-      const req = request({ host: '127.0.0.1', port: proxy.port, path: `http://pinned-http.invalid:${port}/target`, method: 'POST', headers: { 'content-length': 4 } }, (res) => {
+      const req = request({ host: '127.0.0.1', port: proxy.port, path: `http://pinned-http.invalid:${port}/target`, method: 'POST', headers: { 'content-length': 4, 'proxy-authorization': `Basic ${Buffer.from(`omniharness:${proxy.token}`).toString('base64')}` } }, (res) => {
         let body = ''; res.on('data', (data: Buffer) => { body += data.toString(); }); res.once('end', () => resolve({ status: res.statusCode, body }));
       }); req.once('error', reject); req.end('body');
     });
@@ -89,7 +89,7 @@ describe('代理转发与证据', () => {
     const proxy = await proxyOf({ allowedHosts: ['pinned-tunnel.invalid'], allowedPorts: [port], lookup: async () => ['127.0.0.1'], blockPrivateRanges: false });
     const text = await new Promise<string>((resolve, reject) => {
       const socket = connect(proxy.port, '127.0.0.1'); let result = ''; let established = false;
-      socket.once('connect', () => socket.write(`CONNECT pinned-tunnel.invalid:${port} HTTP/1.1\r\nHost: pinned-tunnel.invalid:${port}\r\n\r\n`));
+      socket.once('connect', () => socket.write(`CONNECT pinned-tunnel.invalid:${port} HTTP/1.1\r\nProxy-Authorization: Basic ${Buffer.from(`omniharness:${proxy.token}`).toString('base64')}\r\nHost: pinned-tunnel.invalid:${port}\r\n\r\n`));
       socket.on('data', (data: Buffer) => {
         result += data.toString();
         if (!established) { established = true; socket.write('GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'); }

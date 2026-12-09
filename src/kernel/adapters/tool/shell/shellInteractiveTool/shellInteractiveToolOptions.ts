@@ -1,3 +1,4 @@
+import type { EgressProxyEndpoint } from '../../../../../contracts/ports/runtime/sandbox/egressProxyEndpoint.ts';
 import type { ToolContext } from "../../../../../contracts/ports/tool/tool.ts";
 import type { PtyProbe } from "../ptyCapability.ts";
 import { ShellCommandPolicy } from "../shellCommandPolicy.ts";
@@ -31,5 +32,5 @@ export interface ShellInteractiveToolOptions {
    * R2 出口代理端口（可选）：与 {@link ShellTool} 的 `egressProxyPort` 同一注入面——
    * >0 时子进程环境注入 `HTTPS_PROXY/HTTP_PROXY` 并清空 `NO_PROXY`。缺省/0 = 行为不变。
    */
-  readonly egressProxyPort?: number | (() => number) | undefined;
+  readonly egressProxyPort?: number | (() => number | EgressProxyEndpoint) | undefined;
 }

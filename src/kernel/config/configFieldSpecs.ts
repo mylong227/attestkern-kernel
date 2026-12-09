@@ -7,6 +7,7 @@ export const NETWORK_EGRESS_SHAPE = Shape.objectOf({
   allowedHosts: Shape.arrayOf(Shape.isString), allowedPorts: Shape.optional(Shape.arrayOf(Shape.isInteger)),
   mode: Shape.optional(Shape.literal('guard', 'proxy', 'blocked')), proxyPort: Shape.optional(Shape.isInteger),
   blockPrivateRanges: Shape.optional(Shape.isBoolean),
+  idleTimeoutMs: Shape.optional(Shape.isInteger), proxyToken: Shape.optional(Shape.matching(/^[a-f0-9]{64}$/)),
   injectCredentials: Shape.optional(Shape.recordOf(Shape.recordOf(Shape.matching(/^[^\r\n]*$/)))),
 });
 

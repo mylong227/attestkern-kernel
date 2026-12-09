@@ -26,21 +26,20 @@ class StubSandbox implements SandboxPort {
   }
 }
 
-test('EffectExecutor：无沙箱时放行并记录 allowed', async () => {
+test('EffectExecutor：无沙箱时拒绝且不执行命令', async () => {
   const records: EffectDecisionRecord[] = [];
   const executor = new EffectExecutor({ onDecision: (record) => records.push(record) });
   let ran = false;
-  const result = await executor.runCommand(
+  await assert.rejects(executor.runCommand(
     { kind: 'command', target: 'npm test', purpose: '验证' },
     async () => {
       ran = true;
       return 42;
     },
-  );
-  assert.equal(result, 42);
-  assert.equal(ran, true);
+  ), EffectDeniedError);
+  assert.equal(ran, false);
   assert.equal(records.length, 1);
-  assert.equal(records[0]?.allowed, true);
+  assert.equal(records[0]?.allowed, false);
 });
 
 test('EffectExecutor：拒绝即抛 EffectDeniedError，执行体不运行', async () => {

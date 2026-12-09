@@ -44,9 +44,16 @@ export class PendingRequestFactory {
   }
 
   /** 校验令牌与动作参数。@param pending 挂起项。@param command 恢复命令。 */
-  public static assertResumeMatches(pending: Pick<PendingRequest, 'requestId' | 'resumeToken'>, command: ResumeCommand): void {
+  public static assertResumeMatches(pending: Pick<PendingRequest, 'requestId' | 'resumeToken'> & Partial<Pick<PendingRequest, 'kind'>>, command: ResumeCommand): void {
     if (command.resumeToken !== pending.resumeToken) {
       throw new OmniError(ErrorCode.RESUME_INVALID, 'resumeToken 不符：恢复命令可能伪造或针对旧挂起现场');
+    }
+    const actions: Readonly<Record<PendingRequest['kind'], readonly ResumeCommand['action'][]>> = {
+      approval: ['approve', 'deny', 'override'], escalation: ['approve', 'deny', 'override'],
+      question: ['deny', 'override'], task_input: ['deny', 'override'],
+    };
+    if (command.requestId !== pending.requestId || !actions[pending.kind ?? 'approval']?.includes(command.action)) {
+      throw new OmniError(ErrorCode.RESUME_INVALID, `恢复动作与挂起请求不匹配（requestId=${pending.requestId}, kind=${pending.kind}）`);
     }
     if (command.action === 'override' && (command.overrideArgs === undefined || Object.keys(command.overrideArgs).length === 0)) {
       throw new OmniError(ErrorCode.RESUME_INVALID, `override 恢复必须携带 overrideArgs（requestId=${pending.requestId}）`);

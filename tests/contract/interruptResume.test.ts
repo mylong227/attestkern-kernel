@@ -95,6 +95,17 @@ describe('interrupt/resume contract', () => {
     );
   });
 
+  it('question/task_input 拒绝 approve，接受带答案的 override 与 deny；错误 requestId 拒绝', () => {
+    for (const kind of ['question', 'task_input'] as const) {
+      const pending = { ...pendingOf(), kind };
+      const command: ResumeCommand = { requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'approve' };
+      expect(() => PendingRequestFactory.assertResumeMatches(pending, command)).toThrowError(expect.objectContaining({ code: 'RESUME_INVALID' }));
+      expect(() => PendingRequestFactory.assertResumeMatches(pending, { ...command, action: 'deny' })).not.toThrow();
+      expect(() => PendingRequestFactory.assertResumeMatches(pending, { ...command, action: 'override', overrideArgs: { answer: 'yes' } })).not.toThrow();
+      expect(() => PendingRequestFactory.assertResumeMatches(pending, { ...command, action: 'deny', requestId: 'wrong' })).toThrowError(expect.objectContaining({ code: 'RESUME_INVALID' }));
+    }
+  });
+
   it('悬空补录排除挂起 callId；恢复后的 deny 正常补录', () => {
     const pending = pendingOf();
     const toolCall = new EventFactory().toolCall(sid, 'call-1', 'shell', { command: 'x' });

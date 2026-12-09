@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { MemoryExtractor } from '../../src/kernel/adapters/memory/memoryExtractor.ts';
@@ -9,6 +9,8 @@ import { EventFactory } from '../../src/kernel/core/eventFactory.ts';
 import { MemoryStackAssembler } from '../../src/kernel/config/memoryStackAssembler.ts';
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import type { ModelOutput, ModelRequest } from '../../src/contracts/ports/model/model.ts';
+import { MemoryConsolidator } from '../../src/tools.ts';
+import { EffectExecutor } from '../../src/kernel/core/effects/effectExecutor.ts';
 
 const cache = process.platform === 'win32' ? 'D:/CodexData/.codex/project-temp-cache/omniharness-kernel' : tmpdir();
 mkdirSync(cache, { recursive: true });
@@ -17,6 +19,55 @@ const rootOf = (): string => { const root = mkdtempSync(join(cache, 'memory-foll
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 describe('固化取消与持久游标', () => {
+  it('公开固化器缺门禁或缺目标时拒绝调用抽取器并记录失败', async () => {
+    let calls = 0;
+    const extractor = { name: 'guarded', consolidate: async () => { calls += 1; return 1; } };
+    const records: Readonly<Record<string, unknown>>[] = [];
+    const events = [new EventFactory().user('guarded', 'remember')];
+    expect(await new MemoryConsolidator(extractor).runOnce('guarded', events)).toBe(0);
+    expect(await new MemoryConsolidator(extractor, { target: '/memories', onEvent: record => records.push(record) }).runOnce('guarded', events)).toBe(0);
+    expect(await new MemoryConsolidator(extractor, { effects: new EffectExecutor({ sandbox: { name: 'allow', check: async () => ({ allowed: true }) } }), onEvent: record => records.push(record) }).runOnce('guarded', events)).toBe(0);
+    expect(calls).toBe(0); expect(records).toEqual([{ kind: 'memory-consolidation', outcome: 'failed' }, { kind: 'memory-consolidation', outcome: 'failed' }]);
+  });
+
+  it('审批与实际文件共用自定义路径，任一目标拒绝时游标和模型均不消费', async () => {
+    const root = rootOf(); let calls = 0;
+    const model = { name: 'guarded', generate: async () => { calls += 1; return { text: '[]' }; } };
+    const config = { workspaceRoot: root, longTermMemoryPath: 'custom/facts.jsonl', memoryConsolidate: true, maxSteps: 1, model, storage: new MemoryStorage() };
+    const extractor = MemoryStackAssembler.assembleMemoryStack(config, model).memoryExtractor!;
+    const targets: string[] = [];
+    const consolidator = new MemoryConsolidator(extractor, { effects: new EffectExecutor({ sandbox: { name: 'deny-cursor', check: async request => { targets.push(request.target); return request.target.endsWith('consolidation-cursors.json') ? { allowed: false, reason: 'cursor denied', category: 'path' } : { allowed: true }; } } }) });
+    expect(await consolidator.runOnce('guarded', [new EventFactory().user('guarded', 'remember')])).toBe(0);
+    expect(targets).toEqual([join(root, 'custom/facts.jsonl'), join(root, '.omniharness/longterm/memory.key'), join(root, 'custom/consolidation-cursors.json')]);
+    expect(calls).toBe(0); expect(existsSync(join(root, 'custom/consolidation-cursors.json'))).toBe(false);
+  });
+
+  it('工作区外路径、相邻目录及 junction 逃逸均拒绝装配', () => {
+    const root = rootOf(); const outside = rootOf();
+    const base = { maxSteps: 1, model: { name: 'unused', generate: async () => ({ text: '[]' }) }, storage: new MemoryStorage() };
+    for (const longTermMemoryPath of [join(outside, 'facts.jsonl'), '../facts.jsonl', `${root}-sibling/facts.jsonl`]) {
+      expect(() => MemoryStackAssembler.assembleMemoryStack({ ...base, workspaceRoot: root, longTermMemoryPath }, undefined)).toThrow();
+    }
+    symlinkSync(outside, join(root, 'escape'), process.platform === 'win32' ? 'junction' : 'dir');
+    expect(() => MemoryStackAssembler.assembleMemoryStack({ ...base, workspaceRoot: root, longTermMemoryPath: 'escape/facts.jsonl' }, undefined)).toThrow();
+    expect(() => MemoryStackAssembler.assembleMemoryStack({ ...base, workspaceRoot: root, longTermMemoryPath: 'inside.jsonl', longTermMemoryKeyFile: join(outside, 'memory.key') }, undefined)).toThrow();
+  });
+
+  it('放行实际目标后记忆与游标落入自定义目录，重复固化不会重新调用模型', async () => {
+    const root = rootOf(); let calls = 0;
+    const model = { name: 'guarded-writer', generate: async () => { calls += 1; return { text: '["用户偏好使用中文进行代码评审"]' }; } };
+    const config = { workspaceRoot: root, longTermMemoryPath: 'custom/facts.jsonl', longTermMemoryEncryption: false, memoryConsolidate: true, maxSteps: 1, model, storage: new MemoryStorage() };
+    const extractor = MemoryStackAssembler.assembleMemoryStack(config, model).memoryExtractor!;
+    const targets: string[] = [];
+    const effects = new EffectExecutor({ sandbox: { name: 'allow', check: async request => { targets.push(request.target); return { allowed: true }; } } });
+    const consolidator = new MemoryConsolidator(extractor, { effects });
+    const events = [new EventFactory().user('written', '用户偏好使用中文进行代码评审')];
+    expect(await consolidator.runOnce('written', events)).toBe(1);
+    expect(targets).toEqual([join(root, 'custom/facts.jsonl'), join(root, 'custom/consolidation-cursors.json')]);
+    expect(readFileSync(targets[0]!, 'utf8')).toContain('用户偏好使用中文进行代码评审');
+    expect(await new JsonFileKv(targets[1]!).get('memoryConsolidationCursor:written')).toBe('1');
+    expect(await consolidator.runOnce('written', events)).toBe(0); expect(calls).toBe(1);
+  });
   it('真实记忆栈装配为持久长期记忆注入磁盘游标', async () => {
     const root = rootOf(); let requests = 0;
     const model = { name: 'assembled-memory', generate: async () => { requests += 1; return { text: '[]' }; } };

@@ -1,11 +1,15 @@
 import { createServer, request, type Server, type IncomingMessage, type ServerResponse } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { connect } from 'node:net';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Duplex } from 'node:stream';
 import type { NetworkEgressOptions } from '../../../contracts/ports/runtime/sandbox/networkEgressOptions.ts';
 import { NetworkEgressGuard } from './networkEgressGuard.ts';
 import { EgressBlockedError } from './egressBlockedError.ts';
 import { log } from '../../util/logger.ts';
+import { builtinDefaults } from '../../util/builtinDefaults.ts';
+import { Shape } from '../../util/shapeGuard/shape.ts';
+import { ConfigError } from '../../config/configError/configError.ts';
 
 /** 白名单出口代理：HTTP 中转与透明 CONNECT，凭证只在代理层注入。 */
 export class EgressProxy {
@@ -14,20 +18,28 @@ export class EgressProxy {
   private readonly guard: NetworkEgressGuard;
   private readonly options: NetworkEgressOptions;
   private boundPort = 0;
+  private clientToken = '';
+  private readonly idleTimeoutMs: number;
 
   /** @param options 出口策略与审计接收端。 */
   public constructor(options: NetworkEgressOptions) {
     this.options = options;
     this.guard = new NetworkEgressGuard({ ...options, mode: options.mode === 'blocked' ? 'blocked' : 'guard' });
+    const defaults = builtinDefaults.json('egress-proxy');
+    if (!Shape.objectOf({ idleTimeoutMs: Shape.isInteger })(defaults)) throw new ConfigError('出口代理默认超时非法');
+    this.idleTimeoutMs = options.idleTimeoutMs ?? defaults.idleTimeoutMs;
   }
 
   /** 已绑定的回环端口；未启动为 0。 */
   public get port(): number { return this.boundPort; }
   /** 监听是否已启动。 */
   public get running(): boolean { return this.server !== undefined; }
+  /** 当前启动周期的代理客户端令牌，停止后失效；不得写入审计。 */
+  public get token(): string { return this.clientToken; }
 
   /** 启动代理；HTTP 解析由 Node 负责，支持分片请求头。 */
   public async start(): Promise<void> {
+    this.clientToken = randomBytes(32).toString('hex');
     const server = createServer((req, res) => { void this.forward(req, res).catch(() => {
       this.audit('', 'error', { sentBytes: 0, receivedBytes: 0 });
       if (!res.headersSent) res.writeHead(502);
@@ -53,6 +65,7 @@ export class EgressProxy {
     if (server === undefined) return;
     this.server = undefined;
     this.boundPort = 0;
+    this.clientToken = '';
     for (const connection of this.connections) connection.destroy();
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
@@ -79,6 +92,11 @@ export class EgressProxy {
   }
 
   private async forward(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    if (!this.authenticated(req)) {
+      this.audit('', 'deny', { sentBytes: 0, receivedBytes: 0 });
+      res.writeHead(407, { 'Proxy-Authenticate': 'Basic realm="omniharness"', Connection: 'close' }).end();
+      return;
+    }
     let url: URL; let address: string; let host = '';
     try { url = new URL(req.url ?? ''); host = url.hostname; address = await this.admit(url); }
     catch {
@@ -102,7 +120,7 @@ export class EgressProxy {
       response.pipe(res);
     });
     upstream.on('socket', (socket) => this.track(socket));
-    upstream.setTimeout(15_000, () => { decision = 'error'; upstream.destroy(); });
+    upstream.setTimeout(this.idleTimeoutMs, () => { decision = 'error'; upstream.destroy(); if (res.headersSent) res.destroy(); });
     upstream.on('error', () => { decision = 'error'; if (!res.headersSent) res.writeHead(502); res.end(); });
     req.on('data', (data: Buffer) => { sent += data.length; });
     req.on('aborted', () => upstream.destroy());
@@ -111,6 +129,11 @@ export class EgressProxy {
   }
 
   private async tunnel(req: IncomingMessage, client: Duplex, head: Buffer): Promise<void> {
+    if (!this.authenticated(req)) {
+      this.audit('', 'deny', { sentBytes: 0, receivedBytes: 0 });
+      client.end('HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="omniharness"\r\nConnection: close\r\n\r\n');
+      return;
+    }
     let url: URL; let address: string; let host = '';
     try {
       url = new URL(`https://${req.url ?? ''}`); host = url.hostname;
@@ -127,7 +150,7 @@ export class EgressProxy {
     let sent = head.length;
     let received = 0;
     let decision: 'allow' | 'error' = 'allow';
-    upstream.setTimeout(15_000, () => { decision = 'error'; upstream.destroy(); });
+    upstream.setTimeout(this.idleTimeoutMs, () => { decision = 'error'; upstream.destroy(); client.destroy(); });
     upstream.once('connect', () => {
       client.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       upstream.write(head);
@@ -139,5 +162,11 @@ export class EgressProxy {
     upstream.on('error', () => { decision = 'error'; client.end('HTTP/1.1 502 Bad Gateway\r\n\r\n'); });
     client.once('close', () => upstream.destroy());
     upstream.once('close', () => { client.destroy(); this.audit(url.hostname, decision, { sentBytes: sent, receivedBytes: received }); });
+  }
+
+  private authenticated(req: IncomingMessage): boolean {
+    const expected = Buffer.from(`Basic ${Buffer.from(`omniharness:${this.clientToken}`).toString('base64')}`);
+    const actual = Buffer.from(req.headers['proxy-authorization'] ?? '');
+    return this.clientToken !== '' && actual.length === expected.length && timingSafeEqual(actual, expected);
   }
 }

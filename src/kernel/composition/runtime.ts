@@ -308,6 +308,7 @@ export class Runtime {
       },
     });
     Runtime.egressProxies.set(config, { proxy, flush: () => pending.writes });
+    if (configured !== undefined) configured.proxyToken = proxy.token;
     return proxy.port;
   }
 

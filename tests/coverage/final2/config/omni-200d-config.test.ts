@@ -240,7 +240,6 @@ test('MemoryStackAssembler：显式记忆路径未给密钥文件 ⇒ 按工作�
   const noWorkspace = MemoryStackAssembler.assembleMemoryStack(
     {
       workspaceRoot: undefined,
-      longTermMemoryPath: join(root, 'plain-memory.jsonl'),
       longTermMemoryEncryption: false,
     } as unknown as OmniHarnessConfig,
     undefined,

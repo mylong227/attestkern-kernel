@@ -214,8 +214,14 @@ TSA 信任输入。
   `OMNI_EGRESS_ALLOW_PRIVATE=1` 才放行。DNS 二次判定默认开启：解析失败按拦截、
   解析到危险 IP 也拦截；重定向逐跳复检（最多 3 跳），防公网 302 进内网。
 - **出口代理档（R2，opt-in）**：`config.ssrfPolicy.networkEgress` 复用网络安全策略入口。
-  `proxy` 需有效 `proxyPort`；`OMNI_EGRESS_PROXY=1` 可启动受管代理并回填端口。
+  `proxy` 需有效 `proxyPort` 和 `proxyToken`；`OMNI_EGRESS_PROXY=1` 可启动受管代理并回填端口与随机令牌。
   支持透明 CONNECT 与绝对 URI HTTP/HTTPS；白名单外返回 403。
+  HTTP 与 CONNECT 在 DNS/连接前校验 `Proxy-Authorization`，缺失或错误返回 407。
+  每次启动生成独立随机令牌，通过含 `omniharness:<token>@` 的标准代理 URL 注入获准子进程；
+  客户端使用 Basic 代理认证。令牌持有者可以使用代理；同用户或管理员若能读取这些子进程环境，也在此信任范围内。
+  服务凭据与客户端令牌不进入代理审计，上游不接收 `Proxy-Authorization`。
+  socket 空闲超时由 `idleTimeoutMs` 配置，默认 15000 毫秒（`defaults/egress-proxy.json`），0 禁用；
+  超时关闭连接并记录 `error`，HTTP 响应尚未开始时返回 502；已开始的流或 CONNECT 隧道会断开。
   `injectCredentials` 按精确主机注入请求头，不进入子进程；这些目标拒绝透明 CONNECT。
   受管代理把主机、双向字节数、裁决写入独立 `egress-*` 存档，可经 AAT 导出为生命周期旁路证据。
   `capabilities().egress` 返回 `proxy/blocked/none`；shell 注入大小写代理变量并清空 NO_PROXY。
@@ -248,6 +254,8 @@ TSA 信任输入。
   需要持久化时由宿主注入存储。`EncryptedStorage` + `AesGcmTextCodec` 加密事件 payload，
   解密时核对 ID、会话、类型、时间和序号的认证绑定。外层元数据仍是明文；附件、快照、回执、spill 与备份须另行保护。
   显式配置 `longTermMemoryPath` 时默认加密；`longTermMemoryEncryption:false` 显式选择明文。
+  文件记忆路径与密钥路径必须在工作区内（含 realpath 校验）；自动固化按实际记忆、密钥和游标路径裁决，
+  缺少副作用门禁或写入目标时拒绝固化并记录失败。
   旧明文迁移需 `migratePlaintext:true`，存在损坏行时拒绝覆盖。密钥应和数据分开备份。
 - **AES-GCM vault**：`CryptoVault` 以 AES-256-GCM 加密凭据，载荷 `iv:cipher:tag`，每次
   写入随机 12 字节 IV；`AesGcmSealer` 用 scrypt 派生密钥（旧 SHA-256 派生仅用于解密历史

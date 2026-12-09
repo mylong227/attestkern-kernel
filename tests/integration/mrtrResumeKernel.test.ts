@@ -50,7 +50,7 @@ const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true }); });
 
 describe('真实 MRTR 挂起与磁盘恢复', () => {
-  it.each(['approve', 'override', 'deny'] as const)('%s 经网关与注册表透传挂起，新内核从 JSONL 恢复', async (action) => {
+  it.each(['approve', 'override', 'deny'] as const)('%s 的 kind 守卫和跨内核 JSONL 恢复', async (action) => {
     const root = mkdtempSync(join(cache, 'mrtr-followup-')); roots.push(root);
     let generations = 0;
     const create = async () => {
@@ -75,7 +75,11 @@ describe('真实 MRTR 挂起与磁盘恢复', () => {
     expect(pending.continuation).toMatchObject({ protocol: 'mcp', requestState: 'sealed-review-state' });
     const second = await create();
     try {
-      const result = await second.kernel.resumeSuspended(suspended.sessionId, { approve: [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'approve' as const }], deny: [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'deny' as const }], override: [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'override' as const, overrideArgs: { inputResponses: { consent: { accept: true, content: 'reviewed' } } } }] }[action]);
+      if (action === 'approve') {
+        await expect(second.kernel.resumeSuspended(suspended.sessionId, [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'approve' }])).rejects.toMatchObject({ code: 'RESUME_INVALID' });
+        expect(second.transport.calls).toHaveLength(0);
+      }
+      const result = await second.kernel.resumeSuspended(suspended.sessionId, action === 'deny' ? [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'deny' }] : [{ requestId: pending.requestId, resumeToken: pending.resumeToken, action: 'override', overrideArgs: { inputResponses: { consent: { accept: true, content: 'reviewed' } } } }]);
       expect(result.interrupted).not.toBe(true);
       expect(second.transport.calls).toHaveLength(action === 'deny' ? 0 : 1);
       expect(ToolCallPairs.of(result.events).pending()).toEqual([]);

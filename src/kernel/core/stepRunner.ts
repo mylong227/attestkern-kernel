@@ -51,7 +51,6 @@ export class StepRunner {
   public async consolidateMemory(extractor: import('../../contracts/ports/memory/memoryExtractor.ts').MemoryExtractorPort): Promise<void> {
     const consolidator = new MemoryConsolidator(extractor, {
       effects: new EffectExecutor({ sandbox: this.deps.sandbox }),
-      target: `${this.deps.workspaceRoot}/.omniharness/longterm`,
       onEvent: (record) => this.deps.recorder.audit({ effect: record }),
     });
     await consolidator.runOnce(this.deps.recorder.sessionId(), this.deps.recorder.allEvents(), this.deps.signal);

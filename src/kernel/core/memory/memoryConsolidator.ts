@@ -12,7 +12,7 @@ export class MemoryConsolidator {
    * @param extractor 记忆蒸馏端口（与回合末蒸馏**同一实例**；游标与长期记忆落点由其内部持有）。
    */
   public constructor(private readonly extractor: MemoryExtractorPort | undefined, private readonly options: {
-    readonly effects?: EffectExecutor;
+    readonly effects?: Pick<EffectExecutor, 'writeFiles'>;
     readonly target?: string;
     readonly onEvent?: (record: Readonly<Record<string, unknown>>) => void;
   } = {}) {}
@@ -34,7 +34,8 @@ export class MemoryConsolidator {
     if (signal?.aborted === true) return 0;
     try {
       const effects = this.options.effects ?? new EffectExecutor({});
-      const added = await effects.writeFiles([this.options.target ?? '/memories'], 'memory-consolidation', () =>
+      const targets = this.options.target === undefined ? extractor.writeTargets ?? [] : [this.options.target];
+      const added = await effects.writeFiles(targets, 'memory-consolidation', () =>
         extractor.consolidate(events, sessionId, { maxEvents: MemoryConsolidator.MAX_EVENTS_PER_RUN, signal }), sessionId);
       this.options.onEvent?.({ kind: 'memory-consolidation', added, outcome: 'success' });
       return added;

@@ -42,8 +42,9 @@ export class EffectExecutor {
   public async approve(request: EffectRequest): Promise<void> {
     const sandbox = this.options.sandbox;
     if (sandbox === undefined) {
-      this.record({ ...request, allowed: true });
-      return;
+      const reason = '副作用缺少沙箱裁决端口';
+      this.record({ ...request, allowed: false, reason });
+      throw new EffectDeniedError(request, reason, undefined);
     }
     const decision = await sandbox.check({ kind: request.kind, target: request.target });
     if (!decision.allowed) {
@@ -87,6 +88,9 @@ export class EffectExecutor {
     body: () => Promise<T>,
     sessionId?: string,
   ): Promise<T> {
+    if (targets.length === 0) {
+      throw new EffectDeniedError({ kind: 'file_write', target: '', purpose, sessionId }, '写入目标不能为空', undefined);
+    }
     for (const target of targets) {
       await this.approve({ kind: 'file_write', target, purpose, sessionId });
     }

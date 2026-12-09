@@ -488,14 +488,14 @@ test('AgentTurnSetup：run/resume 开场顺序、长时程钩子与推理档位�
   assert.equal(typeof AgentTurnSetup.executorReasoningEffort(undefined, 'fix the bug'), 'string');
 });
 
-test('EffectExecutor：无沙箱直接放行，审计记录缺省 reason/category 走 logger 出口', async () => {
+test('EffectExecutor：无沙箱拒绝，审计记录缺省 reason/category 走 logger 出口', async () => {
   const executor = new EffectExecutor();
-  await executor.approve({ kind: 'verify-command', purpose: 'verify', target: 'npm test' } as never);
+  await assert.rejects(executor.approve({ kind: 'verify-command', purpose: 'verify', target: 'npm test' } as never));
   const decisions: unknown[] = [];
   const audited = new EffectExecutor({ onDecision: (record: unknown) => decisions.push(record) } as never);
-  await audited.approve({ kind: 'verify-command', purpose: 'verify', target: 'npm test' } as never);
+  await assert.rejects(audited.approve({ kind: 'verify-command', purpose: 'verify', target: 'npm test' } as never));
   assert.equal(decisions.length, 1);
-  assert.equal((decisions[0] as { allowed: boolean }).allowed, true);
+  assert.equal((decisions[0] as { allowed: boolean }).allowed, false);
 });
 
 test('ToolResultPipeline.redactResult：output/error 命中密钥即打码并重建结果', () => {

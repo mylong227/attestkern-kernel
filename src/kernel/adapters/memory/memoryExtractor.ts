@@ -45,6 +45,9 @@ export class MemoryExtractor implements MemoryExtractorPort {
     private readonly opts: MemoryExtractorOptions = {},
   ) {}
 
+  /** 固化门禁与存储装配共用的实际写入目标。 */
+  public get writeTargets(): readonly string[] | undefined { return this.opts.writeTargets; }
+
   /**
    * 当前时刻（毫秒）：`opts.now` 优先，缺省墙钟。
    * @returns 毫秒时间戳。

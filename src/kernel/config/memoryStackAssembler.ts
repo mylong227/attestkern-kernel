@@ -1,5 +1,6 @@
 import { dirname, join } from 'node:path';
 import { JsonFileKv } from '../adapters/kv/jsonFileKv.ts';
+import { WorkspaceGuard } from '../util/workspaceGuard.ts';
 
 import type { LongTermMemoryPort } from '../../contracts/ports/memory/longTermMemory.ts';
 import type { ModelPort } from '../../contracts/ports/model/model.ts';
@@ -31,18 +32,18 @@ export class MemoryStackAssembler {
     partial: OmniHarnessConfig,
     model: ModelPort | undefined,
   ): MemoryStack {
-    const memoryPath =
-      partial.longTermMemoryPath ??
-      join(partial.workspaceRoot, '.omniharness', 'longterm', 'memory.jsonl');
+    const guard = new WorkspaceGuard(partial.workspaceRoot ?? process.cwd());
+    const memoryPath = guard.resolveSafe(partial.longTermMemoryPath ?? '.omniharness/longterm/memory.jsonl');
+    const encrypted = partial.longTermMemoryEncryption !== false && partial.longTermMemoryPath !== undefined;
+    const keyFile = encrypted ? guard.resolveSafe(partial.longTermMemoryKeyFile ?? '.omniharness/longterm/memory.key') : undefined;
+    const cursorPath = partial.longTermMemoryPath === undefined ? undefined : guard.resolveSafe(join(dirname(memoryPath), 'consolidation-cursors.json'));
     const longTermMemory: LongTermMemoryPort =
       partial.longTermMemory ??
       new FileLongTermMemory(
         memoryPath,
-        partial.longTermMemoryEncryption !== false && partial.longTermMemoryPath !== undefined
+        keyFile !== undefined
           ? new AesGcmTextCodec({
-              keyFile:
-                partial.longTermMemoryKeyFile ??
-                join(partial.workspaceRoot, '.omniharness', 'longterm', 'memory.key'),
+              keyFile,
             })
           : undefined,
         90,
@@ -58,7 +59,8 @@ export class MemoryStackAssembler {
     const memoryExtractor =
       partial.memoryConsolidate === true && model !== undefined
         ? new MemoryExtractor(model, longTermMemory, {
-            cursorStore: partial.longTermMemoryPath === undefined ? undefined : new JsonFileKv(join(dirname(memoryPath), 'consolidation-cursors.json')),
+            cursorStore: cursorPath === undefined ? undefined : new JsonFileKv(cursorPath),
+            writeTargets: [memoryPath, ...(keyFile === undefined ? [] : [keyFile]), ...(cursorPath === undefined ? [] : [cursorPath])],
             maxFactsPerTurn: partial.memoryConsolidateMaxFacts,
             // G9/M3：默认排除工具输出（投毒闸）；显式开启时抽出的事实标 untrusted。
             includeToolOutput: partial.memoryIncludeToolOutput === true,

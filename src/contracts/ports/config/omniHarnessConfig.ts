@@ -237,7 +237,7 @@ export interface OmniHarnessConfig {
   readonly delegationUsage?: DelegationUsage | undefined;
   /** 长期记忆（#S28，默认开）：跨会话持久 fact 存储，落盘于 <workspace>/.omniharness/longterm/memory.jsonl；注入自定义实现则覆盖默认文件存储。 */
   readonly longTermMemory?: LongTermMemoryPort | undefined;
-  /** 长期记忆落盘路径（#S28，默认 <workspace>/.omniharness/longterm/memory.jsonl）。 */
+  /** 长期记忆落盘路径（默认 <workspace>/.omniharness/longterm/memory.jsonl）；相对路径按工作区解析，禁止越界（含符号链接）。 */
   readonly longTermMemoryPath?: string | undefined;
   /** 记忆治理（默认开；显式 false 关闭）：自动 provenance + 写入准入（重复/注入拒绝）。 */
   readonly longTermMemoryGovernance?: boolean | undefined;

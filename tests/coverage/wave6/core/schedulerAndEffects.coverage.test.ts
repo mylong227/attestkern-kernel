@@ -78,11 +78,11 @@ test('ToolScheduler：自定义 parallelCapable 与 maxParallel 下限；取消�
   assert.equal(started, 0);
 });
 
-test('EffectExecutor：无沙箱直接放行并记录；拒绝抛 EffectDeniedError；命令/多文件写入门面', async () => {
+test('EffectExecutor：无沙箱拒绝并记录；拒绝抛 EffectDeniedError；命令/多文件写入门面', async () => {
   const records: EffectDecisionRecord[] = [];
   const noSandbox = new EffectExecutor({ onDecision: (record) => records.push(record) });
-  await noSandbox.approve({ kind: 'file_write', target: 'a.ts', purpose: 'write' });
-  assert.equal(records[0]?.allowed, true);
+  await assert.rejects(noSandbox.approve({ kind: 'file_write', target: 'a.ts', purpose: 'write' }), EffectDeniedError);
+  assert.equal(records[0]?.allowed, false);
 
   const denying = new EffectExecutor({
     sandbox: {

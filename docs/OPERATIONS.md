@@ -27,6 +27,7 @@
 | 压缩 | `compactionMaxTokens`/`compactionKeepRecent` | 0.8×窗口（显式才钉死）、保留 6、确定性收缩开 |
 | 检索 | repo-map/暴露/历史 | repo-map 开、暴露 `plan`、`retrievalContext`/`semanticRecall` 关（BM25-only） |
 | 记忆 | 长期记忆 | 显式存取使用 `.omniharness/longterm/memory.jsonl`；自动蒸馏用 `memoryConsolidate: true` 开启 |
+| 出口代理 | `config.ssrfPolicy.networkEgress` | 每次启动随机认证令牌，标准代理环境变量下发；`idleTimeoutMs` 为 socket 空闲超时，默认 15000 毫秒，0 禁用；长轮询/SSE 按需增大或关闭 |
 | 回执 | `receipts` | 开、Ed25519、`toolCalls` 开；`persist`/`certificates` 关 |
 | 工作台 | `workbench` | **缺省不启动（opt-in）**：`OmniKernel.create()` 只有传 `workbench: true` 或选项对象才回环监听；`capabilities().workbench` 缺省为 `undefined`。开启后默认 `127.0.0.1:0`，非回环须配置令牌和 `authorizeSession`，使用请求头或 Cookie 鉴权 |
 | telemetry | `telemetry` | 关；开则 `.omniharness/telemetry/runtime-telemetry.log` |

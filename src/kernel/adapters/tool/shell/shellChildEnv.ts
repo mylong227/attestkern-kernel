@@ -1,3 +1,4 @@
+import type { EgressProxyEndpoint } from '../../../../contracts/ports/runtime/sandbox/egressProxyEndpoint.ts';
 import { KernelEnv } from '../../../config/kernelEnv.ts';/**
  * 子进程环境构造：白名单继承系统变量，并清理宿主注入的 `NODE_OPTIONS` 代理 shim。
  * ShellTool 与交互式 Shell 共用同一口径，避免两条执行路径的行为漂移。
@@ -39,11 +40,13 @@ export class ShellChildEnv {
     return { ...KernelEnv.childProcess(), NODE_OPTIONS: kept.join(' ') };
   }
 
-  /** 向子进程注入大小写代理变量并清空 NO_PROXY。@param base 白名单环境。@param portSource 动态端口来源。@returns 独立环境副本；凭证不进入环境。 */
-  public static withEgressProxy(base: NodeJS.ProcessEnv, portSource: number | (() => number)): NodeJS.ProcessEnv {
-    const proxyPort = typeof portSource === 'number' ? portSource : portSource();
+  /** 向获准子进程注入含客户端令牌的代理 URL；上游服务凭据不进入环境。 */
+  public static withEgressProxy(base: NodeJS.ProcessEnv, portSource: number | (() => number | EgressProxyEndpoint)): NodeJS.ProcessEnv {
+    const endpoint = typeof portSource === 'number' ? portSource : portSource();
+    const proxyPort = typeof endpoint === 'number' ? endpoint : endpoint.port;
     if (!Number.isInteger(proxyPort) || proxyPort <= 0) return base;
-    const address = `http://127.0.0.1:${String(proxyPort)}`;
+    const auth = typeof endpoint === 'number' || endpoint.token === '' ? '' : `omniharness:${encodeURIComponent(endpoint.token)}@`;
+    const address = `http://${auth}127.0.0.1:${String(proxyPort)}`;
     return { ...base, HTTPS_PROXY: address, HTTP_PROXY: address, NO_PROXY: '', https_proxy: address, http_proxy: address, no_proxy: '' };
   }
 }

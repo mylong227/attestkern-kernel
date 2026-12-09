@@ -2,6 +2,10 @@ import type { ResolvedSsrfPolicy } from '../../security/ssrfPolicy.ts';
 
 /** 网络外联守卫配置。 */
 export interface NetworkEgressOptions {
+  /** socket 空闲超时（毫秒），缺省见 defaults/egress-proxy.json；0 禁用。 */
+  readonly idleTimeoutMs?: number | undefined;
+  /** 当前代理的随机客户端凭据；启动器回填，仅传递给获准子进程。 */
+  proxyToken?: string | undefined;
   /** 代理专用凭证头，按精确主机隔离；有凭证的目标拒绝透明 CONNECT。 */
   readonly injectCredentials?: Readonly<Record<string, Readonly<Record<string, string>>>>;
   /** 出站旁路证据，不含正文或凭证。 */

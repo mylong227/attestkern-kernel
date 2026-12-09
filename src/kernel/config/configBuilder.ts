@@ -424,7 +424,7 @@ export class ConfigBuilder {
       delegationUsage: partial.delegationUsage,
       // R2 proxy 档：env 开关下组合根回填的代理端口（子代 shell 与父同源，行为不漂移）。
       // 未显式声明该字段的 ResolvedConfig 形态按 0 处理（guard 档）。
-      egressProxyPort: () => partial.ssrfPolicy?.networkEgress?.proxyPort ?? 0,
+      egressProxyPort: () => ({ port: partial.ssrfPolicy?.networkEgress?.proxyPort ?? 0, token: partial.ssrfPolicy?.networkEgress?.proxyToken ?? '' }),
       subagent: {
         maxDepth: partial.subagentMaxDepth,
         maxConcurrency: partial.subagentConcurrency,

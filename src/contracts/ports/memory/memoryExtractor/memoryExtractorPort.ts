@@ -11,6 +11,8 @@ import type { SessionEvent } from "../../runtime/event.ts";
 export interface MemoryExtractorPort {
   /** 蒸馏器标识。 */
   readonly name: string;
+  /** 固化实际写入的绝对路径（记忆、密钥及游标）；缺省时受管固化拒绝执行。 */
+  readonly writeTargets?: readonly string[] | undefined;
   /**
    * 回合末调用：把自上次蒸馏以来的新事件蒸馏为持久事实并沉淀。
    * 通过内部游标仅处理增量事件，避免每回合重复蒸馏整段历史。

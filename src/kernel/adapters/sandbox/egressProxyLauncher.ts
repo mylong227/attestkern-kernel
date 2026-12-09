@@ -26,7 +26,7 @@ export class EgressProxyLauncher {
     await proxy.start();
     return {
       proxy,
-      resolved: { ...options, mode: 'proxy', proxyPort: proxy.port },
+      resolved: { ...options, mode: 'proxy', proxyPort: proxy.port, proxyToken: proxy.token },
     };
   }
 }

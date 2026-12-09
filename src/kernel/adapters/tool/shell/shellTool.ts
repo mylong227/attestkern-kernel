@@ -1,3 +1,4 @@
+import type { EgressProxyEndpoint } from '../../../../contracts/ports/runtime/sandbox/egressProxyEndpoint.ts';
 import type {
 ToolCall,
 ToolContext,
@@ -83,7 +84,7 @@ export class ShellTool {
   /** OS 沙箱命令包装（未注入时为空，命令按原样执行）。 */
   private readonly commandWrapper: ShellToolOptions['commandWrapper'];
   /** R2 出口代理端口（<=0/缺省 = 不注入代理环境，行为不变）。 */
-  private readonly egressProxyPort: number | (() => number);
+  private readonly egressProxyPort: number | (() => number | EgressProxyEndpoint);
 
   /**
    * @param options shell 工具选项（超时/缓冲/长度上限、可选裁决器、策略与后台作业注册表，全有默认）。

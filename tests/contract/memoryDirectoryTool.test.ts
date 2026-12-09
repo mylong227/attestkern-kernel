@@ -158,6 +158,12 @@ describe('MemoryDirectoryTool', () => {
 });
 
 describe('MemoryConsolidator', () => {
+  const effects = {
+    writeFiles: async <T>(targets: readonly string[], _purpose: string, body: () => Promise<T>): Promise<T> => {
+      expect(targets).toEqual(['/memories']);
+      return await body();
+    },
+  };
   const fakeEvents = (count: number): SessionEvent[] =>
     Array.from({ length: count }, (_, i) => ({
       id: `e${String(i)}`,
@@ -182,7 +188,7 @@ describe('MemoryConsolidator', () => {
 
   it('单游标：喂同一抽取器实例（游标由其内部维护），重复喂入安全', async () => {
     const { extractor, batches } = makeExtractor();
-    const consolidator = new MemoryConsolidator(extractor);
+    const consolidator = new MemoryConsolidator(extractor, { effects, target: '/memories' });
     const events = fakeEvents(7);
     expect(await consolidator.runOnce('s', events)).toBe(7);
     expect(batches).toHaveLength(1);
@@ -192,7 +198,7 @@ describe('MemoryConsolidator', () => {
 
   it('有界：抽取器按同源游标限制批次，不丢弃较早事件', async () => {
     const { extractor, batches } = makeExtractor();
-    const consolidator = new MemoryConsolidator(extractor);
+    const consolidator = new MemoryConsolidator(extractor, { effects, target: '/memories' });
     const events = fakeEvents(1200);
     expect(await consolidator.runOnce('s', events)).toBe(500);
     expect(batches.map((b) => b.length)).toEqual([500]);
@@ -215,7 +221,7 @@ describe('MemoryConsolidator', () => {
         return 2;
       },
     };
-    const consolidator = new MemoryConsolidator(extractor);
+    const consolidator = new MemoryConsolidator(extractor, { effects, target: '/memories' });
     const events = fakeEvents(2);
     expect(await consolidator.runOnce('s', events)).toBe(0);
     expect(attempts).toBe(1);
@@ -224,7 +230,7 @@ describe('MemoryConsolidator', () => {
 
   it('abort 时零消费', async () => {
     const { extractor, batches } = makeExtractor();
-    const consolidator = new MemoryConsolidator(extractor);
+    const consolidator = new MemoryConsolidator(extractor, { effects, target: '/memories' });
     const controller = new AbortController();
     controller.abort();
     expect(await consolidator.runOnce('s', fakeEvents(3), controller.signal)).toBe(0);
@@ -239,11 +245,11 @@ describe('MemoryConsolidator', () => {
         throw 'boom-string';
       },
     };
-    const consolidator = new MemoryConsolidator(stringThrower);
+    const consolidator = new MemoryConsolidator(stringThrower, { effects, target: '/memories' });
     expect(await consolidator.runOnce('s', fakeEvents(2))).toBe(0);
     // 空事件流直接 0（不调用抽取器）
     const { extractor, batches } = makeExtractor();
-    const consolidator2 = new MemoryConsolidator(extractor);
+    const consolidator2 = new MemoryConsolidator(extractor, { effects, target: '/memories' });
     expect(await consolidator2.runOnce('s', [])).toBe(0);
     expect(batches).toHaveLength(0);
   });
