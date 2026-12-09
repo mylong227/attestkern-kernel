@@ -505,8 +505,15 @@ test('FfmpegLocator：配置错误不静默回落；PATH 与环境变量依次�
   ).locate();
   assert.equal(found.ffmpegPath, '/opt/bin/ffmpeg');
   assert.equal(found.version, '7.1-static');
-  assert.equal(found.ffprobePath, undefined);
-  assert.match(found.reason, /未找到 ffprobe/u);
+  // 同目录兜底探测的候选名由 `join(dirname, 'ffprobe')` 生成——win32 下 join 产生反斜杠
+  // （`\opt\bin\ffprobe`），不命中答案表 → undefined；POSIX 下是 `/opt/bin/ffprobe`，
+  // 命中答案表 → 定位成功。两种平台口径分别钉住。
+  if (process.platform === 'win32') {
+    assert.equal(found.ffprobePath, undefined);
+    assert.match(found.reason, /未找到 ffprobe/u);
+  } else {
+    assert.equal(found.ffprobePath, '/opt/bin/ffprobe');
+  }
 
   const envProbe = await new FfmpegLocator(
     locatorOptions({

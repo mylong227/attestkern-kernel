@@ -78,7 +78,11 @@ test('FileContentLedger：入口经 Shell 命中相对路径与正斜杠形式�
   const absolute = join(root, 'src', 'a.ts');
   const ledger = new FileContentLedger();
   ledger.remember(absolute, 'A');
-  assert.equal(ledger.forgetMentionedIn('echo x > src\\a.ts', root), 1);
+  // 反斜杠形式只在 win32 语义下与记账键同构（POSIX 上 `src\a.ts` 是一个合法的不同文件名，
+  // 记账键也是正斜杠形态，天然不命中——这是平台正确行为而非缺陷）。
+  if (process.platform === 'win32') {
+    assert.equal(ledger.forgetMentionedIn('echo x > src\\a.ts', root), 1);
+  }
 
   ledger.remember(absolute, 'A');
   assert.equal(ledger.forgetMentionedIn('cat src/a.ts', root), 1);

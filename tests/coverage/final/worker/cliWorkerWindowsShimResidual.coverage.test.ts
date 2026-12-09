@@ -44,7 +44,9 @@ const tick = (): Promise<void> =>
     setTimeout(resolve, 100);
   });
 
-test('CliWorker：shell:true + 无法安全解析的 .cmd ⇒ fail-closed（拒绝交给 cmd）', async () => {
+test.skipIf(process.platform !== 'win32')('CliWorker：shell:true + 无法安全解析的 .cmd ⇒ fail-closed（拒绝交给 cmd）', async () => {
+  // WindowsShim.isBatch / shell:true 分支仅 win32 可达（POSIX 上直接 spawn，
+  // EACCES 等错误文案完全不同），该 fail-closed 语义由 Windows 侧钉住。
   const dir = makeTempDir();
   const shim = join(dir, 'unsafe.cmd');
   writeFileSync(shim, '@ECHO off\nREM 没有 %%* 调用行\n', 'utf8');
@@ -87,7 +89,9 @@ test('CliWorker：已中止信号立即失败，随后子进程 error 不重复�
   await tick();
 });
 
-test('WindowsShim：未知扩展名不解析；裸名 only-.cmd ⇒ where 结果兜底 files[0]', () => {
+test.skipIf(process.platform !== 'win32')('WindowsShim：未知扩展名不解析；裸名 only-.cmd ⇒ where 结果兜底 files[0]', () => {
+  // `WindowsShim.resolve` 非 win32 恒 undefined（L41 平台早退），where.exe 也不存在于
+  // POSIX——本用例整体只在 Windows 有意义。
   const dir = makeTempDir();
   const script = join(dir, 'tool.sh');
   writeFileSync(script, '#!/bin/sh\n', 'utf8');

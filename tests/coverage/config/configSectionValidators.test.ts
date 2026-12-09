@@ -788,11 +788,15 @@ test.skipIf(process.platform !== 'win32')(
   },
 );
 
-test('DpapiConfig：明文已存在时不动密文形态，且密文字段不会原样留在配置里', () => {
-  // 明文优先：既有 `providerKeys` 时不触发解密（不依赖 DPAPI 可用性，也不起 PowerShell）。
-  const opened = DpapiConfig.open(
-    asConfig({ providerKeys: { deepseek: 'plain' }, providerKeysDpapi: { deepseek: 'cipher' } }),
-  ) as unknown as Record<string, unknown>;
-  assert.deepEqual(opened['providerKeys'], { deepseek: 'plain' });
-  assert.equal('providerKeysDpapi' in opened, false, '密文形态不得与明文并存（避免读方拿错形态）');
-});
+test.skipIf(process.platform !== 'win32')(
+  'DpapiConfig：明文已存在时不动密文形态，且密文字段不会原样留在配置里',
+  () => {
+    // `open` 的删密文分支只在 DPAPI 可用（win32）时执行：非 Windows 直接原样返回配置，
+    // 明文/密文并存是合法中间态（该不变量由 Windows 侧钉住，POSIX 上跳过）。
+    const opened = DpapiConfig.open(
+      asConfig({ providerKeys: { deepseek: 'plain' }, providerKeysDpapi: { deepseek: 'cipher' } }),
+    ) as unknown as Record<string, unknown>;
+    assert.deepEqual(opened['providerKeys'], { deepseek: 'plain' });
+    assert.equal('providerKeysDpapi' in opened, false, '密文形态不得与明文并存（避免读方拿错形态）');
+  },
+);

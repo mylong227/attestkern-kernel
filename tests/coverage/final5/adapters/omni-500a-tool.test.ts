@@ -297,7 +297,11 @@ test('ShellInteractiveTool：缺省 executor/policy 可构造，PTY 不可用即
 });
 
 test('ShellInvocation.path：按平台取 ComSpec / SHELL 及约定兜底', async () => {
-  assert.equal(ShellInvocation.path('win32'), ShellInvocation.path());
+  // L300 的同一性只在 win32 成立（path('win32') 与 path() 都读 ComSpec）；
+  // POSIX 上 path() 走 SHELL（runner 环境是 /bin/bash），path('win32') 走 cmd.exe 兜底。
+  if (process.platform === 'win32') {
+    assert.equal(ShellInvocation.path('win32'), ShellInvocation.path());
+  }
   await KernelEnv.withSnapshot({ SHELL: '/usr/bin/zsh' }, () => {
     assert.equal(ShellInvocation.path('linux'), '/usr/bin/zsh');
   });
@@ -317,6 +321,7 @@ test('ProcessTreeKiller：缺省平台/exec/spawn 注入缝与 POSIX 组杀回�
   } as never;
   let spawned = 0;
   ProcessTreeKiller.kill(child, {
+    platform: 'win32',
     spawn: (() => {
       spawned += 1;
       return { on: () => undefined };
@@ -326,6 +331,7 @@ test('ProcessTreeKiller：缺省平台/exec/spawn 注入缝与 POSIX 组杀回�
 
   let execCalls = 0;
   ProcessTreeKiller.killPid(7, {
+    platform: 'win32',
     exec: (() => {
       execCalls += 1;
       return Buffer.from('');

@@ -60,7 +60,9 @@ test('fs.read：maxBytes=1 而文件 3 字节 ⇒ 只读 1 字节（limit 分支
   assert.equal(result.text, 'abc');
 });
 
-test('WorkerSpawnSpecBuilder：wrapCommand 的 Win32 cmd 包装（ComSpec 注入）', () => {
+test.skipIf(process.platform !== 'win32')('WorkerSpawnSpecBuilder：wrapCommand 的 Win32 cmd 包装（ComSpec 注入）', () => {
+  // cmd 分支（bin=ComSpec、verbatim、/d /s /c 前缀）仅 win32 可达；POSIX 走 /bin/sh 单引号形态，
+  // 由下方「双引号转义」用例的 else 臂覆盖。
   const dir = tempOf('spawn');
   const spec = WorkerSpawnSpecBuilder.build({
     entryPath: join(dir, 'entry.mjs'),
@@ -69,7 +71,6 @@ test('WorkerSpawnSpecBuilder：wrapCommand 的 Win32 cmd 包装（ComSpec 注入
     session: 'sess',
     sandbox: { wrapCommand: (inner: string) => `boxed ${inner}` } as never,
   });
-  // 本机是 win32：走 cmd 分支（bin=ComSpec，verbatim=true，args 前缀 /d /s /c）。
   assert.equal(spec.verbatim, true);
   assert.deepEqual(spec.args.slice(0, 3), ['/d', '/s', '/c']);
   assert.match(spec.args[3] ?? '', /^boxed /u);
@@ -93,11 +94,17 @@ test('WorkerSpawnSpecBuilder：wrapCommand 输入含双引号时按平台转义�
     } as never,
   });
   assert.ok(captured.length > 0);
-  // win32：`"` → `""`（成对出现，无孤立裸引号）；POSIX：无 `"` 处理但值已进单引号域。
+  // win32：`"` → `""`（成对出现，无孤立裸引号）；POSIX：单引号域 + `'\''` 转义。
   if (process.platform === 'win32') {
     assert.equal(captured.split('"').length % 2, 1, `双引号必须成对（"" 转义）：${captured}`);
   } else {
-    assert.ok(!captured.includes(`'`), 'POSIX 单引号域内不得出现未转义的引号');
+    // 剥掉 `'\''` 转义后剩下的 `'` 全部是域定界符 ⇒ 数量必为偶数，且至少包裹一个 token。
+    const withoutEscapes = captured.replace(/'\\''/gu, '');
+    const domainMarks = withoutEscapes.split(`'`).length - 1;
+    assert.ok(
+      domainMarks >= 2 && domainMarks % 2 === 0,
+      `POSIX 引用必须由成对单引号域构成：${captured}`,
+    );
   }
 });
 

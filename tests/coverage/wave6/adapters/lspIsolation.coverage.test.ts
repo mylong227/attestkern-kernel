@@ -91,6 +91,9 @@ const dispatch = (message) => {
     respond(message.id, []);
     return;
   }
+  // silent 模式对**一切**请求都不回（否则非 initialize 请求落到兜底 respond，
+  // 超时测试与真实响应赛跑：CI 主机更快时 respond 先到 ⇒ Missing expected rejection）。
+  if (mode === 'silent') return;
   respond(message.id, null);
 };
 process.stdin.on('data', (chunk) => {

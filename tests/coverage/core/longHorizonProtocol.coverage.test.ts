@@ -229,7 +229,7 @@ test('read / renderPrimer：标题后缀、下一步、全部完成与未配置�
   });
 });
 
-test('markFeature：未知 id 拒绝；已知 id 原子写回；写盘失败 fail-closed', async () => {
+test('markFeature：未知 id 拒绝；已知 id 原子写回', async () => {
   await withRoot(async (root) => {
     const protocol = new LongHorizonProtocol({ workspaceRoot: root, slug: 'sess-mark' });
     protocol.ensure();
@@ -242,20 +242,31 @@ test('markFeature：未知 id 拒绝；已知 id 原子写回；写盘失败 fai
     assert.equal(ok.feature?.passes, true);
     const cancelled = protocol.markFeature('F1', false);
     assert.equal(cancelled.feature?.passes, false);
-
-    // 目标文件只读 ⇒ 原子替换失败，返回结构化 reason（不抛裸异常）。
-    const file = taskFile(root, 'sess-mark', 'features.json');
-    chmodSync(file, 0o444);
-    try {
-      const failed = protocol.markFeature('F1', true);
-      assert.equal(failed.ok, false);
-      assert.equal(failed.feature, undefined);
-      assert.ok((failed.reason ?? '').length > 0);
-    } finally {
-      chmodSync(file, 0o666);
-    }
   });
 });
+
+test.skipIf(process.platform !== 'linux')(
+  'markFeature：写盘失败 fail-closed（只读目标文件，返回结构化 reason）',
+  async () => {
+    await withRoot(async (root) => {
+      const protocol = new LongHorizonProtocol({ workspaceRoot: root, slug: 'sess-mark' });
+      protocol.ensure();
+      // 目标文件只读 ⇒ 原子替换失败，返回结构化 reason（不抛裸异常）。
+      // 仅 POSIX 可靠：win32 只读位对 rename/create 不构成硬阻断（ACL 语义不同），
+      // chmod 0o444 在 Windows 上拦不住覆盖写，断言只会假红。
+      const file = taskFile(root, 'sess-mark', 'features.json');
+      chmodSync(file, 0o444);
+      try {
+        const failed = protocol.markFeature('F1', true);
+        assert.equal(failed.ok, false);
+        assert.equal(failed.feature, undefined);
+        assert.ok((failed.reason ?? '').length > 0);
+      } finally {
+        chmodSync(file, 0o666);
+      }
+    });
+  },
+);
 
 test('appendProgress：字符串备注与结构化输入（含各可选字段的省略分支）', async () => {
   await withRoot(async (root) => {

@@ -130,7 +130,11 @@ describe('native 真实件（不可用时 skip）', () => {
     });
     assert.equal(walked.ok, true);
     assert.equal(walked.truncated, true);
-    assert.deepEqual(walked.files, ['a.txt']);
+    // 截断子集由 readdir 顺序决定（LIFO DFS 不预排序）：ext4 的 readdir 是哈希序，
+    // a.txt / w.txt 谁先枚举到谁进入截断窗口——钉「集合 ⊆ 全量文件、恰 1 个」而非具体名字。
+    const plainFiles = kernel.walkFiles(workspace).files;
+    assert.equal(walked.files.length, 1);
+    assert.ok(plainFiles.includes(walked.files[0] ?? ''), '截断条目必须是全量文件之一');
     const walkedPlain = kernel.walkFiles(workspace);
     assert.equal(walkedPlain.ok, true);
     assert.ok(walkedPlain.files.length >= 1);

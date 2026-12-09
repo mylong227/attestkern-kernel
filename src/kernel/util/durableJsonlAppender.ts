@@ -111,7 +111,13 @@ export class DurableJsonlAppender {
     if (!existsSync(this.path)) {
       return { repaired: false, bytesLost: 0 };
     }
-    const size = statSync(this.path).size;
+    const info = statSync(this.path);
+    if (!info.isFile()) {
+      // 路径是目录（或其他非常规文件）：无法按行扫描，也不能 truncate——如实报告未修复，
+      // 读路径（load）会以 EISDIR 收敛为 broken（fail-closed），构造器不抛。
+      return { repaired: false, bytesLost: 0 };
+    }
+    const size = info.size;
     if (size === 0) {
       return { repaired: false, bytesLost: 0 };
     }

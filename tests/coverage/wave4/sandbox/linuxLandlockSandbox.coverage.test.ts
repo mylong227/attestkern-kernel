@@ -8,7 +8,7 @@
  * 其注入缝 `securityFsPath` 已用真实临时文件覆盖「可读/不可读」两态。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync } from 'node:fs';
+import { chmodSync,mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, test, vi } from 'vitest';
 
@@ -192,7 +192,10 @@ test('probe：securityfs 改为真实临时路径后按 R_OK 判定（存在 vs 
 
 test('probe：helper 可执行性缺省走 X_OK 检查（真实可执行文件 vs 不存在）', () => {
   const directory = workspaces.create('landlock-helper');
+  // X_OK 在 POSIX 看真实的可执行位：writeFileSync 缺省 0o644 不可执行，先补 chmod 0o755；
+  // win32 无可执行位概念（accessSync X_OK 恒过），chmod 为 no-op 但保持同一代码路径。
   const helper = workspaces.file(directory, 'helper', '#!/bin/sh\n');
+  chmodSync(helper, 0o755);
   const found = new LinuxLandlockSandbox('/ws', {
     platform: 'linux',
     kernelRelease: '6.1.0',

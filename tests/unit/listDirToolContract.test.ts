@@ -56,7 +56,15 @@ test('① 缺省根目录：列出直接条目（目录标 [d]、文件标 [f]�
 test('② 子目录：path 指向子目录（容忍尾斜杠与反斜杠）；空目录返回空串', async () => {
   await withTemp(async (dir) => {
     const tool = new ListDirTool(dir);
-    for (const [id, path] of [['c1', 'sub'], ['c2', 'sub/'], ['c3', 'sub\\'], ['c4', './sub']] as const) {
+    // `sub\` 的反斜杠尾部只有 win32 的 path.resolve 会剥掉（POSIX 上 `sub\` 是合法文件名，
+    // 列不到 sub 目录）。两种形态都在各自平台上钉住：win32 四条全绿；POSIX 跳过反斜杠形态。
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['c1', 'sub'],
+      ['c2', 'sub/'],
+      ...(process.platform === 'win32' ? ([['c3', 'sub\\']] as const) : []),
+      ['c4', './sub'],
+    ];
+    for (const [id, path] of cases) {
       const result = await tool.handle(callOf(id, path), ctxOf(dir));
       assert.deepEqual(result, { callId: id, ok: true, output: '[f] inner.txt' }, path);
     }
