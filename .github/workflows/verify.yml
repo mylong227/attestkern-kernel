@@ -24,7 +24,10 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    # 45 分钟：windows runner 负载波动下完整链（npm ci + rust 构建 + 955 文件 coverage +
+    # stress + surface + 冒烟）实测可顶到 30 分钟上限（48337200277 在最后一个冒烟步骤被砍，
+    # ubuntu 同一提交 26 分钟绿）。给足余量防「链没跑完被判死」的假红；仍短于 GitHub 默认 360。
+    timeout-minutes: 45
     steps:
       - uses: dtolnay/rust-toolchain@stable
         with:
