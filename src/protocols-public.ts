@@ -20,3 +20,5 @@ export * from './protocols/mcp/mcpStatelessClient.ts';
 export * from './protocols/mcp/mcpStdioTransport.ts';
 export * from './protocols/mcp/mcpTaskLoop.ts';
 export * from './protocols/mcp/mcpToolMapper.ts';
+export * from './protocols/a2a/a2aProtocol.ts';
+export * from './protocols/a2a/a2aCardVerifier.ts';
