@@ -27,6 +27,7 @@ import type { SessionRecorder } from './sessionRecorder.ts';
 import type { SteeringItem } from './steering/steeringQueue.ts';
 import type { StepOutcome,StepRunner } from './stepRunner.ts';
 import type { TurnOutcome } from "./turnRunner/turnOutcome.ts";
+import { TurnStopReason } from "./turnRunner/turnOutcome.ts";
 import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
 
 // 完成闸门契约已下沉到 `ports/runtime/completionGate.ts`（2026-09-27，修架构违规：契约留在 core
@@ -34,6 +35,7 @@ import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
 export type { CompletionGate } from '../../contracts/ports/runtime/completionGate.ts';
 export type { TurnCompletionServices } from "./turnRunner/turnCompletionServices.ts";
 export type { TurnOutcome } from "./turnRunner/turnOutcome.ts";
+export { TurnStopReason } from "./turnRunner/turnOutcome.ts";
 export type { TurnRunnerOptions } from "./turnRunner/turnRunnerOptions.ts";
 export type { TurnServices } from "./turnRunner/turnServices.ts";
 
@@ -200,6 +202,8 @@ export class TurnRunner {
     let aborted = false;
     /** 是否**由模型产出结论**而结束（自然收敛）；`truncated` 取它的反。 */
     let converged = false;
+    /** 结构化停止原因（P3 可观测性）：各退出分支赋值，closeTurn 透出到 AgentResult。 */
+    let stopReason: string | undefined;
     /** 待办纠偏是否已用过（每回合至多一次，避免把收尾卡死）。 */
     let todoReminded = false;
     /** 软 token 预算提醒是否已用过（每回合至多一次）。 */
@@ -232,13 +236,20 @@ export class TurnRunner {
       this.readoutCapture.capture();
       if (suspended() !== undefined) {
         // R1：挂起退出——直接跳出回合循环走挂起收尾（不走 truncated/aborted/兜底总结）。
+        stopReason = TurnStopReason.approvalSuspended;
         break;
       }
-      if (stepped.budgetExceeded) break;
+      if (stepped.budgetExceeded) {
+        stopReason = TurnStopReason.tokenBudget;
+        break;
+      }
       steps += 1;
       const post = await this.postStep(steps, context, softBudgetNudged);
       softBudgetNudged = post.softBudgetNudged;
-      if (post.stop) break;
+      if (post.stop) {
+        stopReason = TurnStopReason.tokenBudget;
+        break;
+      }
       // 2026-11-07 审计 P1-21：插话消费旧实现直接 `continue`——该步的失控检测被整体跳过。
       // 现在只把「用户插话」记为一步信号，随后仍走同一套 outcome 处理（tool 步照常采样）。
       const steered = this.consumeSteering();
@@ -247,6 +258,7 @@ export class TurnRunner {
         // V2 失控检测：观测本步工具调用，决定 放行/纠偏/熔断。
         if (this.observeLoopGuard(nudgedViolations)) {
           aborted = true;
+          stopReason = TurnStopReason.loopGuard;
           break;
         }
         continue;
@@ -266,18 +278,23 @@ export class TurnRunner {
         );
         const budget = this.applyTokenBudgets(this.spentTokens, softBudgetNudged);
         softBudgetNudged = budget.softNudged;
-        if (budget.stop || this.applyCostEnvelope()) break;
+        if (budget.stop || this.applyCostEnvelope()) {
+          stopReason = budget.stop ? TurnStopReason.tokenBudget : TurnStopReason.costEnvelope;
+          break;
+        }
         if (action !== 'done') {
           todoReminded ||= action === 'nudge';
           continue;
         }
         converged = true;
+        stopReason = TurnStopReason.converged;
         break;
       } // 'empty'：模型既没给文本也没调工具（空响应/被安全过滤/上游截断）。
       // 旧行为是一步即 break —— 一轮昂贵的工具探索后只要模型吐个空响应就整轮没结果。
       // 改为有限重试；连续空转达上限则止损（避免把整个步数预算烧在空响应上）。
       consecutiveEmpty += 1;
       if (this.emptyStallReached(consecutiveEmpty, steps)) {
+        stopReason = TurnStopReason.emptyStall;
         break;
       }
       }
@@ -294,6 +311,8 @@ export class TurnRunner {
       await this.captureWorkflow(workflow.task, workflow.start, outcome);
       return outcome;
     }
+    // while 条件失败退出（无 break）= 显式步数上限耗尽（P3：与预算/失控/空转同属结构化停止原因）。
+    stopReason ??= TurnStopReason.maxSteps;
     // 中断后生成交接；自然收敛时复用结论，不增加模型调用。
     let finalText: string | undefined;
     try {
@@ -327,6 +346,8 @@ export class TurnRunner {
       truncated: !converged,
       finalText,
       verificationState: claim.verificationState,
+      // P3 可观测性：结构化停止原因（评测回执归因 agent-stopped 不再解析文本）。
+      stopReason,
     });
     await this.captureWorkflow(workflow.task, workflow.start, outcome);
     return outcome;
@@ -596,6 +617,7 @@ export class TurnRunner {
       verificationState,
       interrupted: true,
       pendingRequests: [pending],
+      stopReason: TurnStopReason.approvalSuspended,
     });
   }
 
@@ -622,6 +644,8 @@ export class TurnRunner {
     readonly interrupted?: boolean | undefined;
     /** R1：挂起项（interrupted:true 时非空）。 */
     readonly pendingRequests?: readonly PendingRequest[] | undefined;
+    /** P3：结构化停止原因（评测回执与运维诊断的机读归因）。 */
+    readonly stopReason?: string | undefined;
   }): Promise<TurnOutcome> {
     log.info('turn.end', {
       steps: summary.steps,
@@ -652,6 +676,8 @@ export class TurnRunner {
       ...(summary.interrupted === true
         ? { interrupted: true, pendingRequests: summary.pendingRequests ?? [] }
         : {}),
+      // P3 可观测性：结构化停止原因透出（评测回执归因 agent-stopped 不再解析文本）。
+      ...(summary.stopReason === undefined ? {} : { stopReason: summary.stopReason }),
     };
   }
 

@@ -16,4 +16,6 @@ export interface LongTaskAgentOutput {
   readonly steps?: number | undefined;
   /** 用量拆分（可选）：逐次调用的 prompt / completion 累加；缓存命中只在端点回传时带 `cachedPromptTokens`（缺值即未知，不记 0）。 */
   readonly usage?: ModelUsage | undefined;
+  /** 结构化停止原因（P3 可观测性，可选）：内核 `AgentResult.stopReason` 透传；缺省未上报。 */
+  readonly stopReason?: string | undefined;
 }

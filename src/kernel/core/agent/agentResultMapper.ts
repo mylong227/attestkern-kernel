@@ -61,6 +61,8 @@ export class AgentResultMapper {
       ...(outcome.interrupted === true
         ? { interrupted: true, pendingRequests: outcome.pendingRequests ?? [] }
         : {}),
+      // P3 可观测性：结构化停止原因透出（评测回执归因 agent-stopped 不再解析文本）。
+      ...(outcome.stopReason === undefined ? {} : { stopReason: outcome.stopReason }),
     };
   }
 }

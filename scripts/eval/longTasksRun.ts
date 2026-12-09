@@ -251,6 +251,8 @@ export class LongTaskRunCli {
             missingFiles: run.missingFiles,
             completedOverBudget: run.ok && run.tokens > (args.budget ?? specById.get(task.id)?.maxTokens ?? Infinity),
             terminationReason: run.timedOut ? 'timeout' : run.exitCode === 0 ? 'completed' : 'agent-stopped',
+            // P3 可观测性：回合级结构化停止原因（内核 stopReason 直接透传，回执自解释）。
+            stopReason: run.stopReason,
           })),
         })),
       };
@@ -373,9 +375,13 @@ export class LongTaskRunCli {
         usage,
         wallMs: Math.round(performance.now() - started),
         steps: result.steps,
+        // P3 可观测性：内核结构化停止原因透传（回执 stopReason 字段自解释）。
+        ...(result.stopReason !== undefined ? { stopReason: result.stopReason } : {}),
         transcript: [
           `verificationState=${String(result.verificationState ?? 'n/a')}`,
           `truncated=${String(result.truncated === true)} aborted=${String(result.aborted === true)}`,
+          // P3 可观测性：结构化停止原因入 transcript（归因 agent-stopped 不再靠解析系统文本）。
+          `stopReason=${String(result.stopReason ?? 'unreported')}`,
           result.finalText ?? '',
         ].join('\n'),
       };

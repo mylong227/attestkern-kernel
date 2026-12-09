@@ -15,4 +15,6 @@ export interface LongTaskRun extends AbRun {
   readonly transcript: string;
   /** 用量拆分（可选）：缓存命中率 = `cachedPromptTokens / promptTokens`；端点没回传缓存时 `cachedPromptTokens` 缺省，即「未知」。 */
   readonly usage?: ModelUsage | undefined;
+  /** 结构化停止原因（P3 可观测性，可选）：内核 `AgentResult.stopReason` 透传；缺省未上报。 */
+  readonly stopReason?: string | undefined;
 }

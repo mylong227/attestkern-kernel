@@ -27,4 +27,30 @@ export interface TurnOutcome {
   readonly interrupted?: boolean | undefined;
   /** 挂起时的待裁决项（`interrupted:true` 时非空；其余情形缺省 undefined）。 */
   readonly pendingRequests?: readonly PendingRequest[] | undefined;
+  /**
+   * 回合**结构化停止原因**（P3 可观测性）：`converged` / `max_steps` / `token_budget` /
+   * `cost_envelope` / `loop_guard` / `empty_stall` / `approval_suspended`。由 run 循环的
+   * 各退出分支赋值（`TurnStopReason` 常量单一事实源），经 `AgentResult.stopReason` 透出。
+   * 缺省 undefined ＝ 未上报（兼容既有实现与测试）。
+   */
+  readonly stopReason?: string | undefined;
 }
+
+/** 回合停止原因的机读常量（单一事实源；`TurnOutcome.stopReason` 与 `AgentResult.stopReason` 共用）。 */
+export const TurnStopReason = {
+  /** 模型产出结论自然收敛。 */
+  converged: 'converged',
+  /** 显式步数上限耗尽。 */
+  maxSteps: 'max_steps',
+  /** 回合 token 硬预算熔断。 */
+  tokenBudget: 'token_budget',
+  /** 回合成本信封（USD）熔断。 */
+  costEnvelope: 'cost_envelope',
+  /** LoopGuard 失控熔断。 */
+  loopGuard: 'loop_guard',
+  /** 连续空响应止损。 */
+  emptyStall: 'empty_stall',
+  /** 审批等待挂起（R1）。 */
+  approvalSuspended: 'approval_suspended',
+} as const;
+

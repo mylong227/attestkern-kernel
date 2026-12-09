@@ -50,4 +50,12 @@ export interface AgentResult {
   readonly interrupted?: boolean | undefined;
   /** 挂起时的待裁决项（`interrupted:true` 时非空；其余情形缺省 undefined）。 */
   readonly pendingRequests?: readonly PendingRequest[] | undefined;
+  /**
+   * 回合**结构化停止原因**（评测回执/运维诊断的机读读面）：`converged`（模型产出结论）/
+   * `max_steps` / `token_budget` / `cost_envelope` / `loop_guard` / `empty_stall` /
+   * `approval_suspended`。挂起/取消仍以 `interrupted` / `CancelledError` 为主信号，
+   * 本字段是冗余读面——评测侧不再解析系统文本即可归因「agent-stopped」。
+   * 缺省 undefined ＝ 未上报（兼容既有实现与测试）。
+   */
+  readonly stopReason?: string | undefined;
 }

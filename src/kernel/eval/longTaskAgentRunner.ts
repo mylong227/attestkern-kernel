@@ -149,6 +149,8 @@ export class LongTaskAgentRunner {
       wallMs: outcome.wallMs,
       steps: outcome.steps,
       ...(outcome.usage !== undefined ? { usage: outcome.usage } : {}),
+      // P3 可观测性：结构化停止原因透传（回执归因 agent-stopped 不再解析文本）。
+      ...(outcome.stopReason !== undefined ? { stopReason: outcome.stopReason } : {}),
       exitCode: outcome.exitCode,
       timedOut: outcome.timedOut,
       verifyOk: verify.ok,
