@@ -15,6 +15,8 @@ import { log } from '../util/logger.ts';
 export class SessionRetrievalIndex {
   /** 已索引进检索端口的事件序号（仅内容事件递增，保证检索文档 seq 单调）。 */
   private seq = 0;
+  /** callId → 工具名（R9 contextual indexing：tool_result 文本入索引时补上下文前缀）。 */
+  private readonly toolNamesByCall = new Map<string, string>();
 
   /**
    * @param sessionId 会话 ID（告警留痕用）。
@@ -27,14 +29,29 @@ export class SessionRetrievalIndex {
 
   /**
    * 索引一条刚落盘的事件（非内容事件跳过）。
+   *
+   * R9 contextual indexing：tool_call 事件先登记 callId→工具名；tool_result 文本
+   * 入索引时带上 `[tool:<name>]` 上下文前缀——裸的文件内容/命令输出缺少「这是哪次
+   * 调用的产物」语境，检索命中率低（Anthropic contextual retrieval 的会话内版本：
+   * chunk 先补上下文再入索引）。user/assistant/system 的角色字段已承载语境，不加前缀
+   * （保持既有检索行为逐位不变）。
    * @param event 会话事件。
    */
   public index(event: SessionEvent): void {
     if (this.retrieval === undefined) return;
+    if (event.type === 'tool_call') {
+      const payload = event.payload as Record<string, unknown>;
+      const callId = payload['callId'];
+      const name = payload['name'];
+      if (typeof callId === 'string' && typeof name === 'string') {
+        this.toolNamesByCall.set(callId, name);
+      }
+      return;
+    }
     const doc = SessionRetrievalIndex.docOfEvent(event, this.seq);
     if (doc === undefined) return;
     this.seq += 1;
-    this.retrieval.index(doc);
+    this.retrieval.index(SessionRetrievalIndex.contextualDocOf(doc, event, this.toolNamesByCall));
   }
 
   /**
@@ -134,5 +151,27 @@ export class SessionRetrievalIndex {
       return undefined;
     }
     return { id: event.id, sessionId: event.sessionId, seq, role, text, ts: event.timestamp };
+  }
+
+  /**
+   * R9 contextual indexing：给 tool_result 文档补调用语境前缀（其余角色原样）。
+   * 前缀参加 BM25 分词，检索「哪个工具的输出」能直接命中；原文其余部分不动。
+   * 关联键是 **tool_result 事件的 `payload.callId`**（与 tool_call 事件的登记键一致），
+   * 不是事件 id——doc.id 是事件 id，直接拿它查登记表永远 miss。
+   * @param doc 基础检索文档。
+   * @param event 来源事件（读 `payload.callId`）。
+   * @param toolNamesByCall callId→工具名登记表。
+   * @returns 补语境后的文档；非 tool 角色或未登记 callId 时原样返回。
+   */
+  private static contextualDocOf(
+    doc: RetrievalDoc,
+    event: SessionEvent,
+    toolNamesByCall: ReadonlyMap<string, string>,
+  ): RetrievalDoc {
+    if (doc.role !== 'tool') return doc;
+    const callId = (event.payload as Record<string, unknown>)['callId'];
+    const toolName = typeof callId === 'string' ? toolNamesByCall.get(callId) : undefined;
+    if (toolName === undefined) return doc;
+    return { ...doc, text: `[tool:${toolName}] ${doc.text}` };
   }
 }
