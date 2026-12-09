@@ -105,7 +105,10 @@ mod tests {
             "sandbox".to_string(),
             "run".to_string(),
             "--workspace".to_string(),
-            std::fs::canonicalize(".").expect("cwd").to_string_lossy().into_owned(),
+            std::fs::canonicalize(".")
+                .expect("cwd")
+                .to_string_lossy()
+                .into_owned(),
             "--command-file".to_string(),
             file.to_string_lossy().into_owned(),
             "--command-sha256".to_string(),
