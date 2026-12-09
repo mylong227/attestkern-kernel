@@ -9,5 +9,6 @@
   ],
   "timeoutMs": 240000,
   "maxTokens": 60000,
-  "tier": "L3"
+  "tier": "L3",
+  "humanMinutes": 55
 }

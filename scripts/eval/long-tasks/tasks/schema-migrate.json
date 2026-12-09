@@ -6,5 +6,6 @@
   "expectedFiles": [],
   "timeoutMs": 180000,
   "maxTokens": 50000,
-  "tier": "L2"
+  "tier": "L2",
+  "humanMinutes": 35
 }

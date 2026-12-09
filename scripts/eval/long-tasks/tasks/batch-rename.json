@@ -8,5 +8,6 @@
     "out/renamed/meeting-notes.txt"
   ],
   "timeoutMs": 120000,
-  "maxTokens": 40000
+  "maxTokens": 40000,
+  "humanMinutes": 12
 }

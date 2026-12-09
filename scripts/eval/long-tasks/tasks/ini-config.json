@@ -7,5 +7,6 @@
     "out/config.json"
   ],
   "timeoutMs": 120000,
-  "maxTokens": 40000
+  "maxTokens": 40000,
+  "humanMinutes": 10
 }

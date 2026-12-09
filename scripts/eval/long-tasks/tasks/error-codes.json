@@ -7,5 +7,6 @@
     "out/mapped.json"
   ],
   "timeoutMs": 120000,
-  "maxTokens": 40000
+  "maxTokens": 40000,
+  "humanMinutes": 15
 }
