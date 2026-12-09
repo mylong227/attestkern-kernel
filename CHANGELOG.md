@@ -1,3 +1,24 @@
+## 0.1.0-alpha.61 — 2026-12-09
+
+### Added
+- R1：一等 interrupt/resume，挂起令牌校验、确定性命令恢复、新 callId 重走门禁，以及审批/提问/提权接线。
+- R2：出口域名白名单代理、解析后 IP 复核、精确主机凭证注入、shell 代理环境与出站审计。
+- R3：`memory` 目录工具、容量/墓碑/来源治理、回合收尾有界固化及持久游标。
+- R4：MCP Tasks 驱动循环、MRTR 恢复桥、发现/订阅/追踪上下文。
+- R5：`humanMinutes` 合同、时间窗 p50/p80、tier 分桶行为基线及 A/B 报告写入入口。
+
+### Fixed
+- 汇总 alpha.60 发布提交 `00aad261` 之后的修复：模型流式重放与 usage、组合取消信号、审批会话隔离、文件系统链接复核、回执链与证书校验、插件/协议边界和固化审计；定向回归与覆盖率门禁同步纳入 verify。
+- LSP 缺失文件/崩溃用例复用套件 30 秒请求超时，移除并发下过紧的 2 秒设置；原断言保留。
+- R5 CLI 非法参数统一为 `INVALID_ARGUMENT`，UNKNOWN 预算从 267 下调到 263。
+- 运维文档纠正 CONNECT/TLS 与凭证隔离范围；架构补齐 R1–R5 执行链；Vitest 缓存和覆盖率产物随临时目录外置。
+
+### Notes
+- 按当前项目范围移除无关应用仓门禁、CI 对接与维护记录；Rust 校验保留。
+- R5 代码就绪、真实评测未验收：40 个任务尚无 humanMinutes；fixture 自检不是模型 pass@1。L2/L3 真模型全集、pass@1<1.0 与真实 A/B 报告仍待取得。
+- R2 未实现 OS 级强制路由，不承诺 Rust 侧出口代理差分已验证。
+- alpha.60 已在 registry 发布，gitHead 为 `00aad2617c35e8c83627578354e41141d72dd681`；本次使用新版本，不覆盖旧包。
+
 ## 0.1.0-alpha.60 — 2026-12-05
 
 ### Security
@@ -814,7 +835,6 @@
   源码文本测试 / 文档体积 / 门禁数量 / 不可达行），`--update` 只降不升。
 - **行为基准** `npm run bench:behavior`：23 个 long-task fixture 的内容摘要 + 参考解自检基线；
   `bench/behavior-baseline.json` 由 CI 比对（不测模型质量，真实 pass@1 由 `eval:longtasks` 在凭据环境跑）。
-- **应用导入棘轮** `npm run consumer:check`：应用仓 248 条深路径导入基线，只降不升。\n- **非工具副作用门面** `EffectExecutor`：长时程验证 / workflow 隔离提交统一走\n  “沙箱裁决 → 审计 → 执行”，拒绝抛 `EffectDeniedError`。
 - **副作用出口白名单** `boundary:check` 规则 7：新增 `spawn`/`execFile` 调用点必须登记理由。
 
 ### Changed
@@ -852,20 +872,20 @@
 >
 > **发布口径（2026-11-22）**：外部 npm scope 权限仍阻塞 `npm publish`（R3 的外部阻塞项），本版只打**本地 tag**
 > `v0.1.0-alpha.38`；应用侧以 `file:vendor/omniharness-kernel-0.1.0-alpha.38.tgz` 本地 vendor，不走 registry。
-> 发版提交即最终 verify 提交（`cross:check` 当时唯一预期红：应用侧 worker 三件影子仍在；OmniHarness-app
+> 发版提交即最终 verify 提交（`cross:check` 当时唯一预期红：应用侧 worker 三件影子仍在；宿主
 > 接收提交 `cbe5a85` 已删除影子并复绿——与 R26 同一时序，见 §6 R27 行）。
 > 发布态实测：verify **16/17 门**绿（`cross:check` 预期红如上）；390 文件 / 1,776 用例；src 168,580 / 169,000。
 
 ### Changed
 
-- **R27 worker 域收编轮（2026-11-22）**：OmniHarness-app `extensions/kernel/worker` 三件逐字节行为等价收编进内核
+- **R27 worker 域收编轮（2026-11-22）**：宿主 `extensions/kernel/worker` 三件逐字节行为等价收编进内核
   **worker 域**——`CliWorker`（212 行：任意 harness CLI 的 spawn worker；超时 / 会话取消 / 输出超限三条终止路径
   都终止整棵进程树，Windows 上把 npm `.cmd` 垫片解析为 `node <entry.js>` 以杜绝 `&` 注入面）、
   `ExternalCliWorker`（120 行：`NAME=COMMAND LINE` 纯分词解析 + worker 构造，不展开变量 / 不做 glob / 不调 shell）、
   `WindowsShim`（170 行：`.cmd`/`.bat` 垫片解析与 `isBatch` fail-closed 判据）。三件互相依赖全部改指内核内部实现：
   `ProcessTreeKiller` ← `src/kernel/adapters/tool/shell/processTreeKiller.ts`，`Worker`/`WorkerRequest`/`WorkerResult`
   ← `src/contracts/ports/worker/worker.ts`。用户可见文案 **9 条**外置 `defaults/kernel-texts.json`。
-  跨仓交换：应用侧退役三件 **483 行**（OmniHarness-app 接收轮兑现，跨仓净迁移在应用侧记账）。
+  跨仓交换：应用侧退役三件 **483 行**（宿主 接收轮兑现，跨仓净迁移在应用侧记账）。
   src 净 +572（168,580 / 169,000）。
 - **三条 worker 深路径承诺**：`package.json#exports` 追加 `./kernel/worker/cliWorker.js`、
   `./kernel/worker/externalCliWorker.js`、`./kernel/worker/windowsShim.js`（与既有 worker 条目同序）。
@@ -898,15 +918,15 @@
 
 ### Changed
 
-- **R26 应用侧收编轮（2026-11-21）**：OmniHarness-app extensions 三件收编进内核——
+- **R26 应用侧收编轮（2026-11-21）**：宿主 extensions 三件收编进内核——
   `ServeInstance`（229 行，serve 实例记录：pid 判活 EPERM=存活 / fail-closed 脏记录 / 只删自己的 /
   sweepAll 全量自愈）与 `MaintenanceRunner`（~390 行，四件维护 best-effort 统一编排）上 **maintenance 域**
   （桶 ./maintenance 增至五能力），`GraphStore`（150 行，图定义持久化：保存期拓扑预检 + 4MB 有界读）
   上 **autonomy 域**（新深路径 ./kernel/autonomy/graphStore.js，GraphSummary 契约落 contracts/ports/autonomy/）；
-  exports 承诺 **./kernel/context/compactionStateCodec.js**（OmniHarness-app 登记 41 天的
+  exports 承诺 **./kernel/context/compactionStateCodec.js**（宿主 登记 41 天的
   CompactionMarkerReader 登记件由此获得清偿解）；判据 21 用例补齐（原三件零专属判据）+ 文案 13 条外置
   kernel-texts；evalPropagation 类型导入修正（dcd660c 遗留 clean:tsc 缺口）；startup 补 env/home 注入缝。
-  跨仓交换：应用侧退役三件 790 行 + 登记件 192 行（OmniHarness-app 接收提交 `b477365` 已入库；cross:check 复绿）。
+  跨仓交换：应用侧退役三件 790 行 + 登记件 192 行（宿主 接收提交 `b477365` 已入库；cross:check 复绿）。
   src 净 +788（168,008 / 168,500，发布态实测）。
 - **文档清偿（R22）**：删除 20 份无机检依赖历史稿（PLAN-R4/R5/R6/R10/R13-R21、
   RESEARCH-F/I/J/M/N/S、M60-M64-DESIGN——逐份引用图取证，git 历史可溯：
@@ -1833,33 +1853,6 @@
   maintenance 83/98）与 `protocols/mcp`（39/58）——本轮补齐判据的域从此纳入「只升不降」；
   目录地板共 16 个；另加 **8 个逐文件地板**（toolCallPairs / toolExposurePlanner / serverAuthGuard /\n  layeredCodeGraph / provenanceIssuer / packStaticScanner / privateSkillSource / evolutionKernel），\n  挡住「单文件整体塌掉但同目录其它文件补分」的退化。实测见 `vitest.config.ts` 头注。
 
-### Added（2026-11-08 傍晚：跨仓消费契约 + APP 收敛，不涉及包内容）
-
-- **跨仓门禁增加 TS 消费层**（`scripts/lib/appContractCheck.mjs`，`AppContractCheck`）：
-  内核从自己的承诺面出发核对真实应用仓——①钉定必须是 `file:vendor/omniharness-kernel-<版本>.tgz`；
-  ②已安装版本必须等于钉定；③应用 `src/**` 的 `@omniharness/kernel[/…]` 导入 ⊆ 内核 `exports`
-  且只允许出现在 `src/host/kernel/` 对接面；④`src/host/extensions/**` 声明的符号名不得与内核
-  承诺名重合。承诺面解析**穿透 curated 子路径的再导出桶**（`export { … } from` / `export *`）——
-  只扫直接声明会让 `./sandbox` / `./mcp` / `./maintenance` 承诺的能力整类漏检。
-  用例：`tests/unit/appContractCheck.test.ts`（6 例）+ `crossRepoCheck.test.ts` 消费层集成 2 例。
-- **仓角色拆清**：旧 `crossRepoCheck` 把含 `crates/omni-core` 的仓称 `appRepo`（实为 Rust 消费仓），
-  真实 TS 应用仓从未被核对；现拆为 `resolveRustRepo`（`OMNI_RUST_REPO` / `../omniharness`）与
-  `resolveConsumerRepo`（`OMNI_APP_REPO` / `../omniharness-app`）。缺 TS 应用仓 SKIP，
-  显式 `OMNI_APP_REPO` 或 `OMNI_APP_CONTRACT_REQUIRED=1` 时失败；版本钉定落后内核工作树只记 note。
-- CI `cross-repo` job 改用 `OMNI_RUST_REPO`（语义与 `exportsClosure` 的 `OMNI_APP_ROOT` 对齐）。
-
-### Docs（2026-11-08 傍晚）
-
-- `docs/BOUNDARY.md` 增加「跨仓消费契约」两层表与 curated 子路径穿透口径；
-- `docs/AUDIT-2026-11-08.md` §7 记录第三轮（应用侧 11 个影子名字清零 + 内核侧两层门禁）。
-
-### Cross-repo（应用仓，同批）
-
-- 应用侧影子扫描修复两处漏检（curated 键拼成目录、再导出名单未解析）后，`IsolationLadderFactory` /
-  `SdkPreferredMcpConnector` / `SessionGc` / `SessionStorageLocation` / `TmpSweep` 连同 6 个类型
-  共 11 个名字判红；应用删除 5 件影子（约 760 行），消费点改经 `src/host/kernel/` 对接面，
-  生成器支持 curated 桶落点，域文件 18 → 19，`kernel:check` 复绿。
-
 ### Added（2026-11-08 巡检 §5 收尾：覆盖率 / RFC3161 真验签 / 沙箱 canary / 双内核同步）
 
 - **覆盖率门禁**：引入 `@vitest/coverage-v8` 与 `vitest.config.ts` 阈值（statements/lines 56、branches 72、functions 70 作为「只升不降」地板；基线 57.63 / 73.17 / 71.75）；`npm run coverage`
@@ -2160,7 +2153,7 @@
 - **承诺清单 +1**：`kernel/composition/runtime.js` 入列（app 域生成器黄标实战——B1 给
   `Runtime` 的新家未入 alpha.9 清单，黄标 → `kernel:check` 红 → 按设计倒逼内核扩承诺面；
   251 → 252 条）。该路径本就经 B1 成为 `Runtime` 的唯一家，应用合法消费。
-- 应用侧（OmniHarness-app）：域生成器解析源改为「内核承诺清单第一优先 + dist 回退黄标」
+- 应用侧（宿主）：域生成器解析源改为「内核承诺清单第一优先 + dist 回退黄标」
   ——现有映射与索引候选都先过承诺过滤；stale 自续（指向已从承诺面消失的路径）在生成期
   即暴露，硬门禁由 kernel:check 的「导入 ⊆ 清单」承担。M21 至此两层全部落地。
 
@@ -2169,7 +2162,7 @@
 ### Changed（BREAKING：迁移桥显式化，M21 Phase 2，2026-11-07）
 
 - **`package.json#exports` 删除 `"./*.js"` / `"./*"` 通配**——内部路径不再自动公开。
-  替代：**251 条显式深路径闭包**（唯一已知消费者 OmniHarness-app 的全部实际导入，
+  替代：**251 条显式深路径闭包**（唯一已知消费者 宿主 的全部实际导入，
   由 `scripts/exportsClosure.mjs` 从应用源码生成）+ 原有 curated 子路径保留。
 - 双向机检防漂移：内核侧（plan:check `m21-explicit-exports`）每条导出必须指向存在的
   dist 产物；应用侧（kernel:check）实际导入必须 ⊆ 显式清单——内核删条目 / 应用新消费

@@ -1,10 +1,9 @@
-// Shared-policy and consumer contract checks. The in-tree rust/ workspace is the default.
+// Shared-policy Rust contract checks. The in-tree rust/ workspace is the default.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { AppContractCheck } from './lib/appContractCheck.ts';
 
 const STATUS = Object.freeze({ OK: 'ok', SKIP: 'skip', FAIL: 'fail' });
 
@@ -15,16 +14,12 @@ const RUST_SANDBOX_RELATIVE = join('crates', 'omni-core', 'src', 'sandbox.rs');
 
 const RUST_PROBE_RELATIVE = RUST_BUILD_RELATIVE;
 
-const APP_PROBE_RELATIVE = join('src', 'host', 'kernel');
-
 type CargoOutcome = { status: number; tail: string } | 'unavailable';
 
 type CrossRepoCheckOptions = {
   kernelRoot?: string;
   rustRepo?: string;
-  consumerRepo?: string;
   required?: boolean;
-  appRequired?: boolean;
   exists?: (path: string) => boolean;
   readText?: (path: string) => string;
   runCargo?: (rustRepo: string) => CargoOutcome;
@@ -36,9 +31,7 @@ type CrossRepoCheckSettings = {
   readText: (path: string) => string;
   runCargo: (rustRepo: string) => CargoOutcome;
   required: boolean;
-  appRequired: boolean;
   rustRepo?: string;
-  consumerRepo?: string;
 };
 
 type CrossRepoCheckResult = { status: string; problems: string[]; notes: string[] };
@@ -55,21 +48,9 @@ export class CrossRepoCheck {
       readText: options.readText ?? ((path) => readFileSync(path, 'utf8')),
       runCargo: options.runCargo ?? CrossRepoCheck.cargoRunner,
       required: options.required ?? process.env['OMNI_CROSS_REPO_REQUIRED'] === '1',
-      appRequired: options.appRequired ?? process.env['OMNI_APP_CONTRACT_REQUIRED'] === '1',
       rustRepo: options.rustRepo,
-      consumerRepo: options.consumerRepo,
     };
-    const rust = CrossRepoCheck.evaluateRustContract(settings);
-    const consumer = CrossRepoCheck.evaluateConsumerContract(settings);
-    const problems = [...rust.problems, ...consumer.problems];
-    const notes = [...rust.notes, ...consumer.notes];
-    if (rust.status === STATUS.FAIL || consumer.status === STATUS.FAIL) {
-      return { status: STATUS.FAIL, problems, notes };
-    }
-    if (rust.status === STATUS.SKIP && consumer.status === STATUS.SKIP) {
-      return { status: STATUS.SKIP, problems: [], notes };
-    }
-    return { status: STATUS.OK, problems, notes };
+    return CrossRepoCheck.evaluateRustContract(settings);
   }
 
   public static evaluateRustContract(settings: CrossRepoCheckSettings): CrossRepoCheckResult {
@@ -145,29 +126,6 @@ export class CrossRepoCheck {
     return { status: STATUS.OK, problems: [], notes };
   }
 
-  public static evaluateConsumerContract(settings: CrossRepoCheckSettings): CrossRepoCheckResult {
-    const consumerRepo = CrossRepoCheck.resolveConsumerRepo(
-      settings.kernelRoot,
-      settings.consumerRepo,
-      settings.exists,
-    );
-    if (consumerRepo === undefined) {
-      const reason = `未找到 TS 应用仓（OMNI_APP_REPO 或兄弟目录 ${CrossRepoCheck.consumerSiblingHint(settings.kernelRoot)}）`;
-      const explicit = process.env['OMNI_APP_REPO'];
-      if (settings.appRequired || (explicit !== undefined && explicit !== '')) {
-        return { status: STATUS.FAIL, problems: [`应用契约被要求核对但${reason}`], notes: [] };
-      }
-      return { status: STATUS.SKIP, problems: [], notes: [`SKIP —— ${reason}`] };
-    }
-    const result = AppContractCheck.evaluate({
-      kernelRoot: settings.kernelRoot,
-      appRoot: consumerRepo,
-      exists: settings.exists,
-      readText: settings.readText,
-    });
-    return { status: result.status, problems: result.problems, notes: result.notes };
-  }
-
   public static checkSource(text: string, problems: string[]): { patterns: number; flagSets: number } | undefined {
     let parsed;
     try {
@@ -222,22 +180,8 @@ export class CrossRepoCheck {
     return candidates.find((candidate) => exists(join(candidate, RUST_PROBE_RELATIVE)));
   }
 
-  public static resolveConsumerRepo(kernelRoot: string, explicit: string | undefined, exists: (path: string) => boolean): string | undefined {
-    const candidates = [];
-    if (explicit !== undefined && explicit !== '') candidates.push(resolve(explicit));
-    const fromEnv = process.env['OMNI_APP_REPO'];
-    if (fromEnv !== undefined && fromEnv !== '') candidates.push(resolve(fromEnv));
-    candidates.push(resolve(kernelRoot, '..', 'omniharness-app'));
-    candidates.push(resolve(kernelRoot, '..', 'OmniHarness-app'));
-    return candidates.find((candidate) => exists(join(candidate, APP_PROBE_RELATIVE)));
-  }
-
   public static rustSiblingHint(kernelRoot: string): string {
     return resolve(kernelRoot, '..', 'omniharness');
-  }
-
-  public static consumerSiblingHint(kernelRoot: string): string {
-    return resolve(kernelRoot, '..', 'omniharness-app');
   }
 
   public static cargoRunner(rustRepo: string): CargoOutcome {

@@ -71,9 +71,8 @@ console.log(result.finalText);
 
 除顶层 60 符号外，应用优先使用 curated 子路径（每个都是纯再导出桶）；完整 16 条清单见 §3。
 
-深路径闭包已移除：`exports` 只剩 18 条（2 根 + 16 curated）；应用深路径导入已全部迁到
-`contracts` / `adapters` / `runtime` / `protocols` 四个语义桶。`npm run consumer:check`
-把应用侧导入钉成基线，只降不升。
+深路径闭包已移除：`exports` 只剩 18 条（2 根 + 16 curated）；调用方通过语义子路径接入，
+`api:check` 与构建时导出闭包检查核对本包承诺面。
 
 ## 2.2 顶层公开面（60 符号）
 

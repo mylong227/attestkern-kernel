@@ -12,8 +12,8 @@
 ## 2. 发布前
 
 1. `npm run verify` —— 全量门禁绿灯（typecheck×2 / boundary / arch / style / god / maturity /
-   wiring / offpath / test-hygiene / drift / consumer / build / coverage / stress / api / view / cross 等
-   6 段 19 项叶子检查；以 `npm run verify` 实际串联为准）。
+   wiring / offpath / test-hygiene / drift / build / coverage / stress / api / view / cross 等
+   6 段 18 项叶子检查；以 `npm run verify` 实际串联为准）。
 2. `npm run clean:tsc` —— 干净检出编译（HEAD 快照；只在发布前跑，不进日常 verify）。
 3. `npm run publish:check` —— 必须转绿：
    - npm token 有效；
@@ -56,23 +56,20 @@ npm view @omniharness/kernel@alpha version dist-tags
 
 - 空目录 `npm install @omniharness/kernel@alpha`，跑 `OmniKernel.create()` + `runTask()`；
 - 跑 `node examples/headless.mjs`；
-- 应用仓升级 vendored 版本并跑 `kernel:check` / typecheck / web 测试；
-- 任一步失败：先修内核或应用，再发下一个 alpha；不原地覆盖已发布版本。
+- 任一步失败：先修内核，再发下一个 alpha；不原地覆盖已发布版本。
 
 ## 6. 跨仓顺序
 
 ```text
 内核：verify → tag → publish → 回读
-应用：升级依赖 → kernel:check（导入闭包 ⊆ 承诺面）→ 全量回归 → 钉版本提交
 ```
 
-`npm run cross:check` 会核对 Rust 真源形状、`cargo test`、应用导入闭包与影子面；
-应用仓缺失时 SKIP（显式 `OMNI_APP_REPO` / `OMNI_APP_CONTRACT_REQUIRED=1` 时失败）。
+`npm run cross:check` 核对 Rust 真源形状、消费侧契约与 `cargo test`。
 
 ## 7. CI
 
 - Ubuntu/Windows 全量验证和装包冒烟，Ubuntu 加跑容器探针。
 - 仓内 [Rust 工程](../rust/README.md) 自动构建；`rust_repo` 仅用于额外 Rust 消费仓。
-- `app_repo` 启用应用仓检查。私有仓令牌用 `RUST_REPO_TOKEN` 和 `APP_REPO_TOKEN`。
+- 额外 Rust 私有仓令牌用 `RUST_REPO_TOKEN`。
 
 发布不自动化：需人工确认 token、tag 与版本号三者一致。

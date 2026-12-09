@@ -722,7 +722,7 @@ test('LspProcessAdapter：诊断 fresh（didOpen 推送）与 stale（无推送�
 
 test('LspProcessAdapter：读不到的源文件仍发空文本 didOpen；崩溃后拒绝复用', async () => {
   const script = writeScript(ADAPTER_FIXTURE);
-  const adapter = adapterOf(script, [], { requestTimeoutMs: 2_000 });
+  const adapter = adapterOf(script, []);
   const missing = join(makeTempDir(), 'missing.ts');
   const definitions = await adapter.definition(missing, 1, 1);
   assert.equal(definitions.length, 1);

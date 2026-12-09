@@ -48,118 +48,51 @@ const SOURCE_OK = JSON.stringify({
 const BUILD_OK = 'fn main(){ let _ = env::var("OMNI_KERNEL_SRC"); join("..","..","omniharness-kernel"); }';
 const SANDBOX_OK = 'pub fn x(){ DANGEROUS_FLAG_SETS; path_contains(); }';
 
-/** 建一个内核仓 + 应用仓夹具。 */
-const fixture = (source = SOURCE_OK, build = BUILD_OK, sandbox = SANDBOX_OK): { kernel: string; app: string } => {
+/** 建一个内核仓 + Rust 工程夹具。 */
+const fixture = (source = SOURCE_OK, build = BUILD_OK, sandbox = SANDBOX_OK): { kernel: string; rust: string } => {
   const kernel = mkdtempSync(join(tmpdir(), 'omni-cross-kernel-'));
-  const app = mkdtempSync(join(tmpdir(), 'omni-cross-app-'));
+  const rust = mkdtempSync(join(tmpdir(), 'omni-cross-rust-'));
   mkdirSync(join(kernel, 'src', 'kernel', 'adapters', 'sandbox'), { recursive: true });
   writeFileSync(join(kernel, 'src', 'kernel', 'adapters', 'sandbox', 'dangerous-commands.json'), source);
-  mkdirSync(join(app, 'crates', 'omni-core', 'src'), { recursive: true });
-  writeFileSync(join(app, 'crates', 'omni-core', 'build.rs'), build);
-  writeFileSync(join(app, 'crates', 'omni-core', 'src', 'sandbox.rs'), sandbox);
-  return { kernel, app };
+  mkdirSync(join(rust, 'crates', 'omni-core', 'src'), { recursive: true });
+  writeFileSync(join(rust, 'crates', 'omni-core', 'build.rs'), build);
+  writeFileSync(join(rust, 'crates', 'omni-core', 'src', 'sandbox.rs'), sandbox);
+  return { kernel, rust };
 };
 
-const withFixture = async (run: (gate: CrossRepoCheckLike, kernel: string, app: string) => void): Promise<void> => {
+const withFixture = async (run: (gate: CrossRepoCheckLike, kernel: string, rust: string) => void): Promise<void> => {
   const gate = await loadGate();
-  const { kernel, app } = fixture();
+  const { kernel, rust } = fixture();
   try {
-    run(gate, kernel, app);
+    run(gate, kernel, rust);
   } finally {
     rmSync(kernel, { recursive: true, force: true });
-    rmSync(app, { recursive: true, force: true });
+    rmSync(rust, { recursive: true, force: true });
   }
 };
 
 const okCargo = (): { status: number; tail: string } => ({ status: 0, tail: '' });
 
 test('PASS：真源形状 + Rust 消费侧契约 + cargo 通过', async () => {
-  await withFixture((gate, kernel, app) => {
-    const result = gate.evaluate({ kernelRoot: kernel, rustRepo: app, required: true, runCargo: okCargo });
+  await withFixture((gate, kernel, rust) => {
+    const result = gate.evaluate({ kernelRoot: kernel, rustRepo: rust, required: true, runCargo: okCargo });
     assert.equal(result.status, 'ok', result.problems.join(' / '));
     assert.ok(result.notes.some((note) => note.includes('cargo test')));
   });
 });
 
-test('TS 消费层：应用影子副本让整条门禁失败（与 Rust 层独立汇总）', async () => {
-  await withFixture((gate, kernel, app) => {
-    // 内核承诺面：一个 curated 桶再导出 Widget。
-    writeFileSync(
-      join(kernel, 'package.json'),
-      JSON.stringify({
-        name: '@omniharness/kernel',
-        version: '0.1.0-alpha.14',
-        exports: { '.': './dist/index.js', './barrel': './dist/barrel.js' },
-      }),
-    );
-    mkdirSync(join(kernel, 'dist'), { recursive: true });
-    writeFileSync(join(kernel, 'dist', 'index.d.ts'), 'export {};\n');
-    writeFileSync(join(kernel, 'dist', 'barrel.d.ts'), "export { Widget } from './widget.ts';\n");
-    writeFileSync(join(kernel, 'dist', 'widget.d.ts'), 'export declare class Widget {}\n');
-    // 应用仓：钉定一致，但 extensions 自留 Widget。
-    writeFileSync(
-      join(app, 'package.json'),
-      JSON.stringify({
-        name: 'fixture-app',
-        version: '0.0.0',
-        dependencies: { '@omniharness/kernel': 'file:vendor/omniharness-kernel-0.1.0-alpha.14.tgz' },
-      }),
-    );
-    mkdirSync(join(app, 'src', 'host', 'kernel'), { recursive: true });
-    writeFileSync(join(app, 'src', 'host', 'kernel', 'util.ts'), 'export {};\n');
-    mkdirSync(join(app, 'src', 'host', 'extensions', 'demo'), { recursive: true });
-    writeFileSync(join(app, 'src', 'host', 'extensions', 'demo', 'widget.ts'), 'export class Widget {}\n');
-
-    const result = gate.evaluate({
-      kernelRoot: kernel,
-      rustRepo: app,
-      consumerRepo: app,
-      required: true,
-      runCargo: okCargo,
-    });
-    assert.equal(result.status, 'fail');
-    assert.ok(result.problems.some((problem) => problem.includes('Widget')));
-    assert.ok(result.problems.some((problem) => problem.includes('barrel.d.ts')));
-  });
-});
-
-test('TS 消费层：应用仓缺失时 SKIP 记入 notes；显式 OMNI_APP_REPO 时失败', async () => {
-  await withFixture((gate, kernel, app) => {
-    const skipped = gate.evaluate({
-      kernelRoot: kernel,
-      rustRepo: app,
-      consumerRepo: join(kernel, 'missing-app'),
-      required: true,
-      runCargo: okCargo,
-    });
-    assert.equal(skipped.status, 'ok', skipped.problems.join(' / '));
-    assert.ok(skipped.notes.some((note) => note.includes('未找到 TS 应用仓')));
-
-    const required = gate.evaluate({
-      kernelRoot: kernel,
-      rustRepo: app,
-      consumerRepo: join(kernel, 'missing-app'),
-      appRequired: true,
-      required: true,
-      runCargo: okCargo,
-    });
-    assert.equal(required.status, 'fail');
-    assert.ok(required.problems.some((problem) => problem.includes('应用契约被要求核对')));
-  });
-});
-
-test('SKIP：没有应用仓且未要求 → 跳过；REQUIRED 时失败', async () => {
+test('SKIP：没有Rust 工程且未要求 → 跳过；REQUIRED 时失败', async () => {
   await withFixture((gate, kernel) => {
     const skipped = gate.evaluate({
       kernelRoot: kernel,
-      rustRepo: join(kernel, 'missing-app'),
+      rustRepo: join(kernel, 'missing-rust'),
       required: false,
       runCargo: okCargo,
     });
     assert.equal(skipped.status, 'skip');
     const failed = gate.evaluate({
       kernelRoot: kernel,
-      rustRepo: join(kernel, 'missing-app'),
+      rustRepo: join(kernel, 'missing-rust'),
       required: true,
       runCargo: okCargo,
     });
@@ -169,10 +102,10 @@ test('SKIP：没有应用仓且未要求 → 跳过；REQUIRED 时失败', async
 });
 
 test('FAIL：真源缺 flagSets（Rust 结构规则无来源）', async () => {
-  await withFixture((gate, kernel, app) => {
+  await withFixture((gate, kernel, rust) => {
     const result = gate.evaluate({
       kernelRoot: kernel,
-      rustRepo: app,
+      rustRepo: rust,
       required: true,
       runCargo: okCargo,
       readText: (path: string) =>
@@ -184,10 +117,10 @@ test('FAIL：真源缺 flagSets（Rust 结构规则无来源）', async () => {
 });
 
 test('FAIL：Rust build.rs/sandbox.rs 契约缺失', async () => {
-  await withFixture((gate, kernel, app) => {
+  await withFixture((gate, kernel, rust) => {
     const result = gate.evaluate({
       kernelRoot: kernel,
-      rustRepo: app,
+      rustRepo: rust,
       required: true,
       runCargo: okCargo,
       readText: (path: string) => {
@@ -203,10 +136,10 @@ test('FAIL：Rust build.rs/sandbox.rs 契约缺失', async () => {
 });
 
 test('FAIL：cargo 可执行证据失败；工具链缺失时 SKIP（REQUIRED 则失败）', async () => {
-  await withFixture((gate, kernel, app) => {
+  await withFixture((gate, kernel, rust) => {
     const failed = gate.evaluate({
       kernelRoot: kernel,
-      rustRepo: app,
+      rustRepo: rust,
       required: true,
       runCargo: () => ({ status: 101, tail: 'test failed' }),
     });
@@ -215,7 +148,7 @@ test('FAIL：cargo 可执行证据失败；工具链缺失时 SKIP（REQUIRED �
 
     const skipped = gate.evaluate({
       kernelRoot: kernel,
-      rustRepo: app,
+      rustRepo: rust,
       required: false,
       runCargo: () => 'unavailable',
     });
@@ -223,7 +156,7 @@ test('FAIL：cargo 可执行证据失败；工具链缺失时 SKIP（REQUIRED �
 
     const required = gate.evaluate({
       kernelRoot: kernel,
-      rustRepo: app,
+      rustRepo: rust,
       required: true,
       runCargo: () => 'unavailable',
     });
@@ -244,14 +177,14 @@ test('checkSource：合法形状返回计数，非法形状逐项报错', async 
 test('resolveRustRepo：显式路径优先于兄弟目录；无 crates/omni-core 时忽略', async () => {
   const gate = await loadGate();
   const kernel = mkdtempSync(join(tmpdir(), 'omni-cross-resolve-'));
-  const app = mkdtempSync(join(tmpdir(), 'omni-cross-resolve-app-'));
+  const rust = mkdtempSync(join(tmpdir(), 'omni-cross-resolve-rust-'));
   try {
-    mkdirSync(join(app, 'crates', 'omni-core'), { recursive: true });
-    writeFileSync(join(app, 'crates', 'omni-core', 'build.rs'), BUILD_OK);
-    const resolved = gate.resolveRustRepo(kernel, app, (path: string) => path.startsWith(app));
-    assert.equal(resolved, app);
+    mkdirSync(join(rust, 'crates', 'omni-core'), { recursive: true });
+    writeFileSync(join(rust, 'crates', 'omni-core', 'build.rs'), BUILD_OK);
+    const resolved = gate.resolveRustRepo(kernel, rust, (path: string) => path.startsWith(rust));
+    assert.equal(resolved, rust);
   } finally {
     rmSync(kernel, { recursive: true, force: true });
-    rmSync(app, { recursive: true, force: true });
+    rmSync(rust, { recursive: true, force: true });
   }
 });

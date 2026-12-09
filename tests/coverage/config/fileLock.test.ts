@@ -9,7 +9,7 @@
  * 隔离：锁目录都在 `omni-cov-b-` 临时根下；等待/租约参数全部显式注入（不依赖真实 5s 租约）。
  */
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'vitest';
@@ -83,9 +83,13 @@ test('FileLock：只有锁目录、没有 owner.json 时按目录 mtime 判过�
   const fresh = new FileLock(target, { leaseMs: 60_000 });
   assert.equal(fresh.tryAcquire(), false, '刚 mkdir 还没写 owner 的窗口不能被当成陈旧锁');
 
-  const tolerant = new FileLock(target, { leaseMs: 0 });
-  assert.equal(tolerant.tryAcquire(), true);
-  tolerant.release();
+  // 显式回拨目录 mtime：不依赖「新建目录后经过多久」的时钟假设（NTFS 的 mtime 可能略晚于
+  // Date.now()，靠真实等待会把 `Date.now() - mtime > leaseMs` 卡在边界上）。
+  const aged = new Date(Date.now() - 120_000);
+  utimesSync(`${target}.lock`, aged, aged);
+  const stale = new FileLock(target, { leaseMs: 1_000 });
+  assert.equal(stale.tryAcquire(), true);
+  stale.release();
 });
 
 test('FileLock：owner.json 损坏时 holder 为空、且按目录 mtime 兜底判过期', () => {

@@ -15,6 +15,9 @@ test('actual coding runner can discover a hidden shell without restoring exclude
   const root = mkdtempSync(join(tmpdir(), 'longtask-discovery-'));
   cpSync(fileURLToPath(new URL('../../scripts/eval/long-tasks/fixtures/markdown-toc', import.meta.url)), root, { recursive: true });
   const spec = (await import(new URL('../../scripts/eval/long-tasks/tasks/markdown-toc.json', import.meta.url).href, { with: { type: 'json' } })).default as { prompt: string; maxTokens: number };
+  // 用例只关心工具发现与用量拆分，不校验超时行为：预算取宽（全量并发下 1s 会被 transform/collect 挤爆，
+  // `requests[0]` 还没产生就已超时）。上限仍低于套件 30s 的 testTimeout。
+  const RUN_TIMEOUT_MS = 15_000;
   const requests: string[][] = [];
   const searchReplies: string[] = [];
   const model: ModelPort = {
@@ -39,7 +42,7 @@ test('actual coding runner can discover a hidden shell without restoring exclude
     return kernel.ConfigFactory.build({ ...options, sandbox });
   } } };
   const runner = LongTaskRunCli.agentRunner(hostKernel, model, 3, []);
-  const unreported = await runner({ workspaceRoot: root, prompt: spec.prompt, maxTokens: spec.maxTokens, timeoutMs: 1000 });
+  const unreported = await runner({ workspaceRoot: root, prompt: spec.prompt, maxTokens: spec.maxTokens, timeoutMs: RUN_TIMEOUT_MS });
   // 端点没回传用量：拆分全 0，且不带 cachedPromptTokens（缓存命中保持「未知」，不记成 0）。
   expect(unreported.usage).toStrictEqual({ promptTokens: 0, completionTokens: 0, totalTokens: 0 });
   expect(requests[0]).toContain(TOOL_NAMES.toolSearch);
@@ -60,7 +63,7 @@ test('actual coding runner can discover a hidden shell without restoring exclude
       usage: calls === 1 ? { promptTokens: 100, completionTokens: 20, totalTokens: 120, cachedPromptTokens: 60 }
         : { promptTokens: 50, completionTokens: 10, totalTokens: 60 } };
   } };
-  const failure = await LongTaskRunCli.agentRunner(hostKernel, failing, 3, [])({ workspaceRoot: root, prompt: spec.prompt, maxTokens: spec.maxTokens, timeoutMs: 1000 });
+  const failure = await LongTaskRunCli.agentRunner(hostKernel, failing, 3, [])({ workspaceRoot: root, prompt: spec.prompt, maxTokens: spec.maxTokens, timeoutMs: RUN_TIMEOUT_MS });
   expect(failure).toMatchObject({ exitCode: 1, timedOut: false, tokens: 180 });
   expect(failure.usage).toStrictEqual({ promptTokens: 150, completionTokens: 30, totalTokens: 180, cachedPromptTokens: 60 });
   expect(failure.transcript).toContain('provider quota exhausted');

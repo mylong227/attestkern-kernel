@@ -1,4 +1,6 @@
 import { defineConfig } from 'vitest/config';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 /**
  * 压力测试配置（M9）：只跑 tests/stress 下的 .stress.ts，不进默认 `npm test`。
@@ -8,6 +10,7 @@ import { defineConfig } from 'vitest/config';
  * 所以它们仍是门禁的一部分；只是用独立配置把它们与快速反馈循环分开。
  */
 export default defineConfig({
+  cacheDir: join(tmpdir(), '.vitest-stress-omniharness-kernel'),
   test: {
     include: ['tests/stress/**/*.stress.ts'],
     testTimeout: 30_000,

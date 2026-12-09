@@ -53,7 +53,7 @@
 | 4 | `TurnPolicy` + `Executor` | ✅ 双入口 | 工具走 `ToolExecutionGate`，非工具走 `EffectExecutor` |
 | 5 | 配置单源 | ✅ | env 单入口、`runtime.config` 裸读 0；配置文件 19 语义段（`ConfigFileCodec`，旧扁平兼容） |
 | 6 | 文本回归 TS | ✅ | `KernelTexts.get` 调用点 0，文案在调用点内联 |
-| 7 | 子路径收敛 | ✅ | 18 条（2 根 + 16 curated；深路径 0）；应用导入基线由 `consumer:check` 钉住 |
+| 7 | 子路径收敛 | ✅ | 18 条（2 根 + 16 curated；深路径 0）；由 `api:check` 与导出闭包检查核对 |
 | 8 | 行为基准 | ✅ | 40 fixture 摘要 + 参考解自检（`bench/behavior-baseline.json`，CI 跑）；真实模型基线 `bench/longtask-model-baseline.json` |
 | 9 | 默认路径外代码 | ✅ | 424 个索引不可达文件由 `offpath-policy.json` 逐文件登记；未登记即红 |
 | 10 | 裸 throw 清零 | ✅ | 512 → 0（`OmniError`）；`errors.bareThrows` 棘轮锁 0 |
@@ -68,7 +68,7 @@
 体量目标已退役：无零消费字段、无未分类不可达文件；体量只受 `drift:check`
 只降不升预算约束。
 
-硬约束：`verify.gates` ≤8（已 6）、`verify.checks` ≤19、`core.turnWiringFields` ≤22、
+硬约束：`verify.gates` ≤8（已 6）、`verify.checks` ≤18、`core.turnWiringFields` ≤22、
 `tests.sourceText` = 0、`envSites` = 1、`bareReads` = 0、`bareThrows` = 0；其余指标以
 `drift:check` 实测为上限。顶层公开符号 60 不变；18 条子路径保留。
 
@@ -77,11 +77,9 @@
 ## 5. 验收命令
 
 ```bash
-npm run verify           # 6 段 / 19 项叶子检查（build/coverage/stress 不是门禁）
+npm run verify           # 6 段 / 18 项叶子检查（build/coverage/stress 不是门禁）
 npm run drift:check      # 18 项结构预算（只降不升）
 npm run bench:behavior   # 40 fixture 摘要 + 参考解自检（CI 跑）
-npm run consumer:check   # 应用深路径导入棘轮（有应用仓时；只降不升）
-(cd ../omniharness-app && npm run verify)  # 应用全量：typecheck / web test / build / smoke / desktop
 ```
 
-五条都绿 = 本轮收敛的机检证据集。真实模型跑分另见 `npm run eval:longtasks`（需凭据）。
+三条都绿 = 本轮收敛的机检证据集。真实模型跑分另见 `npm run eval:longtasks`（需凭据）。

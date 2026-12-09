@@ -1,8 +1,7 @@
 /**
  * 可选适配器语义桶（`@omniharness/kernel/adapters`）。
  *
- * 仅再导出应用当前消费的 adapters 模块；作为 `kernel/adapters/*` 深路径的迁移目标。
- * 桶内不承诺实现细节，迁移后由 `consumer:check` 基线只降不升。
+ * 仅再导出公开的 adapters 模块，内部实现细节不构成承诺。
  */
 export * from './kernel/adapters/approval/approvalRule.ts';
 export * from './kernel/adapters/approval/askApproval.ts';

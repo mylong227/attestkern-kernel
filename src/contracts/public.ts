@@ -4,12 +4,10 @@ export type { HttpOperationAuthorizer } from './ports/security/httpOperationAuth
 /**
  * 稳定契约桶（`@omniharness/kernel/contracts`）。
  *
- * 背景：应用过去从 248 条深路径导入内核类型/端口；深路径是**当前消费面**，
- * 不是稳定承诺。本桶把常用 contracts 归到一个语义入口，作为应用迁移目标：
+ * 本桶把常用 contracts 归到一个稳定语义入口：
  *
  *  - 只导出 `contracts` 层的类型 / 端口 / 错误常量，零实现（与 `contracts` 纯度一致）；
- *  - 不替代 `src/index.ts` 的 60 符号顶层承诺，也不删除任何既有深路径；
- *  - 应用逐项迁移后，深路径导入棘轮（`consumer:check`）只能下调。
+ *  - 不替代 `src/index.ts` 的 60 符号顶层承诺。
  */
 export * from './errors/omniError.ts';
 

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-09",
   "metrics": {
     "src.lines": {
       "max": 179861,
@@ -47,8 +47,8 @@
       "note": "未带机读码的裸 throw；已清零，只降不升"
     },
     "errors.unknownSites": {
-      "max": 267,
-      "note": "；2026-12-07 --force 上调 265→267"
+      "max": 263,
+      "note": "；2026-12-07 --force 上调 265→267；2026-12-09 R5 CLI 参数分类后下调 267→263"
     },
     "tests.sourceText": {
       "max": 0,
@@ -67,8 +67,8 @@
       "note": "verify 串联门禁数；目标 ≤8，新增门禁必须先合并旧门禁"
     },
     "verify.checks": {
-      "max": 19,
-      "note": "verify 递归展开后的叶子检查数；verify.gates 只数顶层 6 段。2026-12-06 +1：consumer:check（深路径棘轮）接入 verify:static；2026-12-06 --force 上调 18→19"
+      "max": 18,
+      "note": "verify 递归展开后的叶子检查数；verify.gates 只数顶层 6 段。"
     },
     "reach.indexUnreachableLines": {
       "max": 23673,

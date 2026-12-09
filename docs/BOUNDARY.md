@@ -59,11 +59,9 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 | curated 能力子路径 | 16 | `embed` / `tools` / `receipts` / `sandbox` / `governance` / `mcp` / `agui` / `workbench` / `workbench-view` / `maintenance` / `eval` / `omniError` / `contracts` / `adapters` / `runtime` / `protocols`——稳定入口（再导出桶，桶内承诺的符号同属交付面） |
 | 深路径闭包 | 0 | `contracts/*` / `kernel/*` / `protocols/*` 下的实现文件，逐条显式列出（无通配） |
 
-事实必须说清：**深路径闭包已清零。** 应用 248 条深路径导入全部迁到
-`contracts` / `adapters` / `runtime` / `protocols` 四个语义桶后，`exports` 只剩 2 根 +
-16 curated；`scripts/exportsClosure.ts` 仍校验每条导出指向存在的 dist 产物，但不再生成深路径。
-纪律：新代码不得新增深路径依赖；`pkg.subpaths` 预算只降不升；应用侧导入
-由 `npm run consumer:check` 钉成基线（只降不升，新增即红）。
+**深路径闭包已清零。** `exports` 只剩 2 根 + 16 curated；`scripts/exportsClosure.ts`
+校验每条导出指向存在的 dist 产物，不生成深路径。新代码不得新增深路径依赖，
+`pkg.subpaths` 预算只降不升。
 
 ## 4. 发布边界
 

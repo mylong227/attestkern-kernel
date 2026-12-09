@@ -1,7 +1,6 @@
 # 架构（OmniKernel）
 
-> **一句话**：可嵌入的 agent 内核 = 四层单向依赖 + 一个组合根 + 一组可替换端口；模型只是其中一个端口，
-> 换模型不改内核，换宿主不改主循环。
+> 可嵌入的 agent 内核：四层单向依赖、一个组合根、可替换端口；模型与宿主均通过端口接入。
 >
 > 机检：`npm run boundary:check`（源码文本规则）、`npm run arch:check`（运行时依赖图：环 / 跨层边 /
 > 本文件快照一致）。刷新本文快照：`npm run arch:update`。
@@ -48,40 +47,34 @@ contracts  src/contracts（端口 / 类型 / 错误 / schema / 版本常量）�
 
 ```text
 宿主
- └─ OmniKernel.create(input)                       src/kernel/bootstrap/omniKernel.ts
-     ├─ OmniKernelAssembler.assemble               src/kernel/bootstrap/omniKernelAssembler.ts
-     │   ├─ 回执链 / 工作台 hub / 事件扇出（先建，配置里的 events、userResponder 指向它们）
-     │   ├─ ConfigFactory.build(partial)           → ResolvedConfig（端口 + 缺省填充）
-     │   ├─ Runtime.createRuntime(config)          → OmniHarnessRuntime
-     │   ├─ new Agent(runtime)                     → 主循环
-     │   └─ 插件装载 / MCP 客户端 / MCP 服务端发布（可选项，失败即整体失败）
-     └─ new OmniKernel(parts)                      句柄：runTask / resume / fork / cancel / close
+ └─ OmniKernel.create(input)（kernel/bootstrap/omniKernel.ts）
+     ├─ OmniKernelAssembler.assemble
+     │   ├─ 回执链 / 工作台 hub / 事件扇出（events、userResponder 指向它们）
+     │   ├─ ConfigFactory.build(partial) → ResolvedConfig
+     │   ├─ Runtime.createRuntime(config) → OmniHarnessRuntime
+     │   ├─ new Agent(runtime) → 主循环
+     │   └─ 插件 / MCP 客户端与服务端（可选，失败即整体失败）
+     └─ new OmniKernel(parts)：runTask / resume / fork / cancel / close
 ```
 
-- `ConfigFactory.build`（`src/kernel/config/configFactory.ts`）是 `ResolvedConfig` 的**唯一构造者**：
-  宿主只提供 `OmniHarnessConfig` 的局部（端口实例与开关），端口缺省值、栈装配、校验都在组合根内部完成。
-  `Runtime.createRuntime` 消费它，把端口登记进 `Container`（`ServiceKeys.model` / `tools` / `storage` /
-  `events` / `sandbox` / `approvals`），并顺手构造 `ToolGate`、`SupervisorKernel`、各类台账；
-  之后 `runtime.config` 是只读事实源，`OmniKernel.config` 原样转发。宿主不自造 `ResolvedConfig`。
-- 组合根是**唯一**可以同时看见所有端口与所有适配器的地方；`kernel/core` 与 `kernel/context` 只认端口，
-  所以它们对适配器零 import。
-- 不用一次接入的宿主可走三步：`ConfigFactory.build` + `Runtime.createRuntime` + `new Agent(runtime)`
-  （`examples/headless.mjs` 即此路径），`Runtime.createRuntime` 的返回值同时是「端口逃生口」。
-- 缺省值一律 fail-closed：模型 `MockModel`（不读本机凭据）、审批 `DenyApproval`、沙箱探测 OS 级隔离、
-  提权沙箱 `FAIL_CLOSED_ELEVATED_SANDBOX`（拒绝升级）、MCP 未配置即零连接。
+- `ConfigFactory.build` 是 `ResolvedConfig` 唯一构造者，接收宿主局部配置并填充、装配、校验。
+  `Runtime.createRuntime` 将 model/tools/storage/events/sandbox/approvals 登记进 `Container`，
+  构造 `ToolGate`、`SupervisorKernel` 和台账；`runtime.config` 为只读事实源，`OmniKernel.config` 原样转发。
+- 仅组合根可同时依赖端口与适配器；core/context 只认端口。分步接入见 `examples/headless.mjs`：
+  `ConfigFactory.build` → `Runtime.createRuntime` → `new Agent(runtime)`，runtime 同时开放端口访问。
+- 缺省 fail-closed：`MockModel` 不读凭据，`DenyApproval` 拒绝审批，沙箱探测 OS 隔离，
+  `FAIL_CLOSED_ELEVATED_SANDBOX` 拒绝提权，未配置 MCP 时零连接。
 
 ## 3. 主循环
 
 ```text
-Agent.runTask(prompt)                      src/kernel/core/agent.ts
- └─ continueSession                        预留会话槽位（并发同 sessionId 单飞）→ hydrate 历史 → 开场注入
-    └─ runSessionTurn                     SessionStateStore.of(sessionId) 取会话级状态
-       ├─ AgentStepAssembler.assemble     装配回合执行器（src/kernel/core/agentStepAssembler.ts）
-       └─ TurnRunner.run                 回合内 0..n 步循环
-          └─ StepRunner.run              一步 = Context → Model → ToolBatch
-             ├─ StepContextBuilder.buildMessages   事件日志投影为消息 + 本轮可见工具集
-             ├─ ModelPort.generate                 单次模型请求（AbortSignal 贯穿，取消即中断）
-             └─ StepToolExecutor.run               ToolGate → 执行 → 事件记录
+Agent.runTask(prompt) → continueSession（同 sessionId 单飞 → hydrate → 开场注入）
+ └─ runSessionTurn（SessionStateStore 会话状态）
+    ├─ AgentStepAssembler.assemble（装配执行器）
+    └─ TurnRunner.run（0..n 步）→ StepRunner.run
+       ├─ StepContextBuilder.buildMessages（事件投影 + 可见工具）
+       ├─ ModelPort.generate（AbortSignal 贯穿）
+       └─ StepToolExecutor.run（ToolGate → 执行 → 事件记录）
 ```
 
 - **回合策略（`TurnPolicy`）**：步数上限、token 预算（软/硬）、成本信封、失控护栏统一在
@@ -92,6 +85,19 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
   → 结果管线 → 事件落流。门禁拒绝、解析失败、链路异常都要补录一条失败 `tool_result`。
 - **事件**只经 `SessionRecorder` 写入 `AppendOnlyEventLog` 并广播；回执观察者挂在事件出口外层旁路签链，
   不改变消费者语义。
+
+R1–R5 的执行路径与边界：
+
+- **R1**：`agentResumeGate.ts` 校验挂起令牌；`resumeCommandResolver.ts` 还原命令，
+  `OmniKernel.resumeSuspended` 以新 callId 重走工具门禁。跨进程恢复依赖持久 `StoragePort`。
+- **R2**：`egressProxyLauncher.ts` 装配 `egressProxy.ts`，`ShellChildEnv.withEgressProxy` 注入代理。
+  CONNECT 不终止 TLS；绝对 URI 转发才可注入主机凭证。OS 强制路由未实施，详见 OPERATIONS。
+- **R3**：`memoryDirectoryTool.ts` 提供目录记忆；`TurnRunner` 收尾等待 `memoryConsolidator.ts`
+  经 EffectExecutor 固化并审计，单批最多 500 事件、游标持久化。固化结果不注入模型上下文。
+- **R4**：`mcpTaskLoop.ts` 驱动 Tasks 轮询/回填/取消；`mcpMrtrResumeBridge.ts` 将 MRTR 接入 R1。
+  `mcpStatelessClient.ts` 承接发现，`mcpSubscriptionHub.ts` 管订阅，`mcpTraceContext.ts` 传追踪上下文。
+- **R5**：长任务入口将实际 run 送入 `timeHorizonMeter.ts`，结果进入 `reliabilityReport.timeHorizon`，
+  行为基线按 tier 分桶。代码就绪；humanMinutes 未标注、真实模型区分度与 A/B 报告仍待验收。
 
 ## 4. 三层生命周期与状态归属
 
@@ -155,8 +161,8 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
-| entry | 17 | 856 | 1 | 279 |
-| contracts | 694 | 14,314 | 93 | 0 |
+| entry | 17 | 855 | 1 | 279 |
+| contracts | 694 | 14,312 | 93 | 0 |
 | kernel | 1858 | 151,350 | 2115 | 312 |
 | protocols | 214 | 13,339 | 119 | 59 |
 

@@ -5,7 +5,7 @@
  * 不真实竞争进程、不 sleep 长窗口；临时目录前缀 `omni-cov-aa-`。
  */
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, test, vi } from 'vitest';
@@ -63,8 +63,9 @@ afterEach(() => {
 
 /** 让锁目录看起来已过期（没有 owner.json 时按目录 mtime 判）。 */
 const ageLockDir = (lockDir: string): void => {
-  // 目录 mtime 由写入子项决定；建一个并列的临时项再删掉即可刷新，这里直接依赖 leaseMs=1 + 真实等待。
-  writeFileSync(join(lockDir, 'old'), 'x');
+  // 直接回拨目录 mtime：不依赖真实等待，避免「新建目录 mtime 可能晚于 Date.now()」造成的边界抖动。
+  const aged = new Date(Date.now() - 120_000);
+  utimesSync(lockDir, aged, aged);
 };
 
 test('FileLock：未持有时 renew/assertHeld/release 的边界', () => {
@@ -105,10 +106,6 @@ test('FileLock：接管过期锁（无 owner.json ⇒ 目录 mtime 兜底）并�
   const lockDir = `${target}.lock`;
   mkdirSync(lockDir);
   ageLockDir(lockDir);
-  const started = Date.now();
-  while (Date.now() - started < 8) {
-    // 让目录 mtime 超过 leaseMs=1
-  }
   const lock = new FileLock(target, { leaseMs: 1 });
   const holder = lock.holder();
   assert.equal(holder, undefined);
@@ -119,12 +116,10 @@ test('FileLock：接管过期锁（无 owner.json ⇒ 目录 mtime 兜底）并�
 
 test('FileLock：接管时 rename 失败（别人先接管）⇒ tryAcquire 返回 false', () => {
   const target = join(root, 'e.txt');
-  mkdirSync(`${target}.lock`);
+  const lockDir = `${target}.lock`;
+  mkdirSync(lockDir);
+  ageLockDir(lockDir);
   hooks.renameThrows = true;
-  const started = Date.now();
-  while (Date.now() - started < 8) {
-    // 等目录 mtime 超过 leaseMs=1，确保走到接管分支而不是普通占用
-  }
   const lock = new FileLock(target, { leaseMs: 1 });
   assert.equal(lock.tryAcquire(), false);
 });
@@ -133,11 +128,8 @@ test('FileLock：接管 rename 成功但重建 mkdir 失败 ⇒ false（不假�
   const target = join(root, 'f.txt');
   const lockDir = `${target}.lock`;
   mkdirSync(lockDir);
+  ageLockDir(lockDir);
   hooks.mkdirThrowsOnSecond = true;
-  const started = Date.now();
-  while (Date.now() - started < 8) {
-    // 等目录 mtime 过期
-  }
   const lock = new FileLock(target, { leaseMs: 1 });
   assert.equal(lock.tryAcquire(), false);
 });

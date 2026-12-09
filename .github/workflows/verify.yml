@@ -13,10 +13,6 @@ on:
         description: 'Rust 消费仓（owner/name），默认读取 OMNI_RUST_REPOSITORY'
         required: false
         default: ''
-      app_repo:
-        description: 'TS 应用仓（owner/name），留空则跳过'
-        required: false
-        default: ''
 
 permissions:
   contents: read
@@ -29,12 +25,11 @@ jobs:
   cross-repo:
     # 配置的消费仓必须通过各自的跨仓检查。
     name: cross-repo (configured consumers)
-    if: ${{ (inputs.rust_repo || vars.OMNI_RUST_REPOSITORY || inputs.app_repo) != '' }}
+    if: ${{ (inputs.rust_repo || vars.OMNI_RUST_REPOSITORY) != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       RUST_REPOSITORY: ${{ inputs.rust_repo || vars.OMNI_RUST_REPOSITORY }}
-      APP_REPOSITORY: ${{ inputs.app_repo }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -44,13 +39,6 @@ jobs:
           path: omniharness
           token: ${{ secrets.RUST_REPO_TOKEN || github.token }}
           persist-credentials: false
-      - uses: actions/checkout@v4
-        if: env.APP_REPOSITORY != ''
-        with:
-          repository: ${{ env.APP_REPOSITORY }}
-          path: omniharness-app
-          token: ${{ secrets.APP_REPO_TOKEN || github.token }}
-          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -58,20 +46,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: npm ci
       - run: npm run build
-      - name: 跨仓契约（真源形状 + Rust 消费侧 + cargo test + 可选 TS 消费层）
+      - name: 跨仓契约（真源形状 + Rust 消费侧 + cargo test）
         env:
           OMNI_RUST_REPO: ${{ env.RUST_REPOSITORY != '' && format('{0}/omniharness', github.workspace) || '' }}
           OMNI_CROSS_REPO_REQUIRED: ${{ env.RUST_REPOSITORY != '' && '1' || '0' }}
-          OMNI_APP_REPO: ${{ env.APP_REPOSITORY != '' && format('{0}/omniharness-app', github.workspace) || '' }}
-          OMNI_APP_CONTRACT_REQUIRED: ${{ env.APP_REPOSITORY != '' && '1' || '0' }}
         run: node scripts/crossRepoCheck.ts
-      - name: 应用深路径导入棘轮（只减不增）
-        if: env.APP_REPOSITORY != ''
-        env:
-          OMNI_APP_REPO: ${{ github.workspace }}/omniharness-app
-          OMNI_APP_CONTRACT_REQUIRED: '1'
-        run: npm run consumer:check
-
   verify:
     name: verify (${{ matrix.os }})
     strategy:

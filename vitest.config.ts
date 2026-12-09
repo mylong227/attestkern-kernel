@@ -1,4 +1,6 @@
 import { defineConfig } from 'vitest/config';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 /**
  * 内核测试配置。
@@ -7,6 +9,7 @@ import { defineConfig } from 'vitest/config';
  * 是「删掉 apps 后内核仍能跑」的机检证据（见 `docs/BOUNDARY.md`）。
  */
 export default defineConfig({
+  cacheDir: join(tmpdir(), '.vitest-cache-omniharness-kernel'),
   test: {
     include: ['tests/**/*.test.ts'],
     testTimeout: 30_000,
@@ -23,6 +26,7 @@ export default defineConfig({
      * 避免浮点抖动造成假红。
      */
     coverage: {
+      reportsDirectory: join(tmpdir(), '.vitest-coverage-omniharness-kernel'),
       provider: 'v8',
       include: ['src/**/*.ts', 'src/**/*.mjs'],
       exclude: ['src/**/*.d.ts'],

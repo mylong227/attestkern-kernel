@@ -226,15 +226,15 @@ test('LongTaskRunPlan.parseArgs：等号与空格两种取值形态、布尔旗�
 });
 
 test('LongTaskRunPlan.parseArgs：未知旗标 / 缺值 / 范围与 only 空项一律 fail-closed', () => {
-  assert.throws(() => LongTaskRunPlan.parseArgs(['--mystery'], { tasksDir: 'x' }), /未知参数/u);
-  assert.throws(() => LongTaskRunPlan.parseArgs(['--k'], { tasksDir: 'x' }), /需要取值/u);
-  assert.throws(() => LongTaskRunPlan.parseArgs(['--k=0'], { tasksDir: 'x' }), /--k 必须是正整数/u);
-  assert.throws(() => LongTaskRunPlan.parseArgs(['--k=1.5'], { tasksDir: 'x' }), /--k 必须是正整数/u);
-  assert.throws(() => LongTaskRunPlan.parseArgs(['--timeout-scale=0'], { tasksDir: 'x' }), /timeout-scale/u);
-  assert.throws(() => LongTaskRunPlan.parseArgs(['--timeout-scale=11'], { tasksDir: 'x' }), /timeout-scale/u);
-  assert.throws(() => LongTaskRunPlan.parseArgs(['--timeout-scale=Infinity'], { tasksDir: 'x' }), /timeout-scale/u);
-  assert.throws(() => LongTaskRunPlan.parseArgs(['--only='], { tasksDir: 'x' }), /--only 必须是非空 id 列表/u);
-  assert.throws(() => LongTaskRunPlan.parseArgs(['--only=a,,b'], { tasksDir: 'x' }), /--only 必须是非空 id 列表/u);
+  assert.throws(() => LongTaskRunPlan.parseArgs(['--mystery'], { tasksDir: 'x' }), { code: 'INVALID_ARGUMENT', message: /未知参数/u });
+  assert.throws(() => LongTaskRunPlan.parseArgs(['--k'], { tasksDir: 'x' }), { code: 'INVALID_ARGUMENT', message: /需要取值/u });
+  assert.throws(() => LongTaskRunPlan.parseArgs(['--k=0'], { tasksDir: 'x' }), { code: 'INVALID_ARGUMENT', message: /--k 必须是正整数/u });
+  assert.throws(() => LongTaskRunPlan.parseArgs(['--k=1.5'], { tasksDir: 'x' }), { code: 'INVALID_ARGUMENT', message: /--k 必须是正整数/u });
+  assert.throws(() => LongTaskRunPlan.parseArgs(['--timeout-scale=0'], { tasksDir: 'x' }), { code: 'INVALID_ARGUMENT', message: /timeout-scale/u });
+  assert.throws(() => LongTaskRunPlan.parseArgs(['--timeout-scale=11'], { tasksDir: 'x' }), { code: 'INVALID_ARGUMENT', message: /timeout-scale/u });
+  assert.throws(() => LongTaskRunPlan.parseArgs(['--timeout-scale=Infinity'], { tasksDir: 'x' }), { code: 'INVALID_ARGUMENT', message: /timeout-scale/u });
+  assert.throws(() => LongTaskRunPlan.parseArgs(['--only='], { tasksDir: 'x' }), { code: 'INVALID_ARGUMENT', message: /--only 必须是非空 id 列表/u });
+  assert.throws(() => LongTaskRunPlan.parseArgs(['--only=a,,b'], { tasksDir: 'x' }), { code: 'INVALID_ARGUMENT', message: /--only 必须是非空 id 列表/u });
   assert.throws(() => LongTaskRunPlan.parseArgs(['=x'], { tasksDir: 'x' }), /未知参数/u);
 });
 
