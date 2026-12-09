@@ -1,0 +1,305 @@
+{
+  "schema": "omni-monotonic-ab/v1",
+  "generatedAt": "2026-12-09T07:55:21.551Z",
+  "armA": {
+    "mode": "plan",
+    "model": "deepseek-v4-flash",
+    "passAt1": 0.975,
+    "tokens": 1449428
+  },
+  "armB": {
+    "mode": "monotonic",
+    "model": "deepseek-v4-flash",
+    "passAt1": 0.95,
+    "tokens": 1435462
+  },
+  "paired": [
+    {
+      "id": "api-shim",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 16612,
+      "bTokens": 27200
+    },
+    {
+      "id": "async-pipeline",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 41429,
+      "bTokens": 44945
+    },
+    {
+      "id": "async-race",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 20063,
+      "bTokens": 21271
+    },
+    {
+      "id": "batch-rename",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 34939,
+      "bTokens": 27140
+    },
+    {
+      "id": "cache-invalidate",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 44745,
+      "bTokens": 47336
+    },
+    {
+      "id": "config-drift",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 46687,
+      "bTokens": 45917
+    },
+    {
+      "id": "config-merge",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 20750,
+      "bTokens": 19753
+    },
+    {
+      "id": "csv-quoted",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 47678,
+      "bTokens": 48401
+    },
+    {
+      "id": "csv-report",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 30465,
+      "bTokens": 22775
+    },
+    {
+      "id": "date-edge",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 47007,
+      "bTokens": 46818
+    },
+    {
+      "id": "deep-clone-bug",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 25542,
+      "bTokens": 26393
+    },
+    {
+      "id": "dep-order",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 35931,
+      "bTokens": 37265
+    },
+    {
+      "id": "error-codes",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 38472,
+      "bTokens": 35532
+    },
+    {
+      "id": "error-taxonomy",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 47284,
+      "bTokens": 43651
+    },
+    {
+      "id": "escape-bug",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 34965,
+      "bTokens": 39971
+    },
+    {
+      "id": "event-emitter",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 11966,
+      "bTokens": 20707
+    },
+    {
+      "id": "feature-flags",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 24036,
+      "bTokens": 29896
+    },
+    {
+      "id": "final-audit",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 38965,
+      "bTokens": 38163
+    },
+    {
+      "id": "incremental-index",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 58717,
+      "bTokens": 56202
+    },
+    {
+      "id": "ini-config",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 37248,
+      "bTokens": 38828
+    },
+    {
+      "id": "json-patch",
+      "aOk": 0,
+      "bOk": 0,
+      "aTokens": 30562,
+      "bTokens": 35961
+    },
+    {
+      "id": "log-filter-stats",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 31421,
+      "bTokens": 26031
+    },
+    {
+      "id": "log-split",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 20353,
+      "bTokens": 20703
+    },
+    {
+      "id": "lru-cache",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 36141,
+      "bTokens": 23723
+    },
+    {
+      "id": "markdown-toc",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 21568,
+      "bTokens": 26925
+    },
+    {
+      "id": "migration-chain",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 32432,
+      "bTokens": 32690
+    },
+    {
+      "id": "module-split",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 42774,
+      "bTokens": 48062
+    },
+    {
+      "id": "monorepo-refactor",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 62232,
+      "bTokens": 63703
+    },
+    {
+      "id": "off-by-one",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 20356,
+      "bTokens": 16125
+    },
+    {
+      "id": "protocol-compat",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 54814,
+      "bTokens": 53232
+    },
+    {
+      "id": "quota-window",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 45999,
+      "bTokens": 45689
+    },
+    {
+      "id": "retry-jitter",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 42854,
+      "bTokens": 40579
+    },
+    {
+      "id": "retry-until",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 17399,
+      "bTokens": 17215
+    },
+    {
+      "id": "rollback-journal",
+      "aOk": 1,
+      "bOk": 0,
+      "aTokens": 58502,
+      "bTokens": 36370
+    },
+    {
+      "id": "schema-migrate",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 44612,
+      "bTokens": 46729
+    },
+    {
+      "id": "sort-stability",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 22752,
+      "bTokens": 12674
+    },
+    {
+      "id": "state-machine-fix",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 54909,
+      "bTokens": 55971
+    },
+    {
+      "id": "stream-chunk",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 43703,
+      "bTokens": 47281
+    },
+    {
+      "id": "template-render",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 14942,
+      "bTokens": 19618
+    },
+    {
+      "id": "tree-flatten",
+      "aOk": 1,
+      "bOk": 1,
+      "aTokens": 47602,
+      "bTokens": 48017
+    }
+  ],
+  "summary": {
+    "successA": 39,
+    "successB": 38,
+    "successDelta": -1,
+    "tokenRatio": 0.9903644748135126,
+    "flipEligible": false
+  }
+}

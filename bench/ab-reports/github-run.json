@@ -1,0 +1,27 @@
+{
+  "schema": "omni-github-eval-provenance/v1",
+  "runId": 48249644493,
+  "runUrl": "https://github.com/mylong227/omniharness-kernel/actions/runs/48249644493",
+  "headSha": "7b72f3e859d28e7e30f54a110ebb8db419845a0e",
+  "runAttempt": 1,
+  "conclusion": "success",
+  "branch": "codex/cr-final-r5-20261209",
+  "model": "deepseek-v4-flash",
+  "adapter": "responses",
+  "artifactId": 16260733463,
+  "archiveSha256": "928cf8851723f19054addd531e096d9aa302d5b98da6d90006586da704e94145",
+  "files": [
+    {
+      "name": "review-ab/monotonic-ab.json",
+      "sha256": "ab49f7e12fdd4b1a57baf39455d1e51b532deca14eb56d00112f66cbdea7036b"
+    },
+    {
+      "name": "review-ab/monotonic-ab.json.armA.json",
+      "sha256": "62d5996779196c615b1dc388c83bea1ee96aa6d3d015ce214aa7dd30134073ed"
+    },
+    {
+      "name": "review-ab/monotonic-ab.json.armB.json",
+      "sha256": "32b304782aa6ec4287420905a161a61a8336d7b8c0b74856d5acfd1620a19cdb"
+    }
+  ]
+}

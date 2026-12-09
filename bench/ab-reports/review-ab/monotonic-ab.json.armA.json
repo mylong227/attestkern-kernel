@@ -1,0 +1,1511 @@
+{
+  "schema": "omni-long-task-run/v1",
+  "meta": {
+    "generatedAt": "2026-12-09T07:32:30.793Z",
+    "provider": "configured",
+    "model": "deepseek-v4-flash",
+    "baseUrl": "https://new-new-api.3vjia.com/v1",
+    "tasks": 40,
+    "k": 1,
+    "maxSteps": 40,
+    "timeoutScale": 1,
+    "budgetOverride": null,
+    "pilot": false,
+    "wallMs": 1282438,
+    "node": "v22.23.5",
+    "platform": "linux"
+  },
+  "aggregate": {
+    "tasks": 40,
+    "runs": 40,
+    "successes": 39,
+    "passAt1": 0.975,
+    "passAtK": 0.975,
+    "passAllK": 0.975,
+    "tokens": 1449428,
+    "tokensPerSolved": 37164.820512820515,
+    "wallMs": 1267853
+  },
+  "reliability": {
+    "schemaVersion": 1,
+    "generatedAt": "2026-12-09T07:32:30.793Z",
+    "sampleSize": 40,
+    "passAt1": 0.975,
+    "passAtK": true,
+    "passAllK": false,
+    "tokens": 1449428,
+    "wallMs": 1267853,
+    "tokensPerSolved": 37164.820512820515,
+    "timeHorizon": {
+      "overall": {
+        "samples": 0
+      },
+      "byTier": {
+        "L1": {
+          "samples": 0
+        },
+        "L2": {
+          "samples": 0
+        },
+        "L3": {
+          "samples": 0
+        }
+      }
+    }
+  },
+  "budget": {
+    "measuredRuns": 40,
+    "unmeasuredRuns": 0,
+    "completedWithinBudget": 39,
+    "completedOverBudget": 0,
+    "withinBudgetRate": 0.975,
+    "maxOvershootTokens": 0,
+    "p50WallMs": 30385,
+    "p95WallMs": 49126
+  },
+  "tiers": {
+    "L1": {
+      "tasks": 23,
+      "runs": 23,
+      "successes": 22,
+      "passAt1": 0.9565217391304348,
+      "passAtK": 0.9565217391304348,
+      "passAllK": 0.9565217391304348,
+      "tokens": 617880,
+      "tokensPerSolved": 28085.454545454544,
+      "wallMs": 564493
+    },
+    "L2": {
+      "tasks": 12,
+      "runs": 12,
+      "successes": 12,
+      "passAt1": 1,
+      "passAtK": 1,
+      "passAllK": 1,
+      "tokens": 542374,
+      "tokensPerSolved": 45197.833333333336,
+      "wallMs": 477928
+    },
+    "L3": {
+      "tasks": 5,
+      "runs": 5,
+      "successes": 5,
+      "passAt1": 1,
+      "passAtK": 1,
+      "passAllK": 1,
+      "tokens": 289174,
+      "tokensPerSolved": 57834.8,
+      "wallMs": 225432
+    }
+  },
+  "breakdown": {
+    "runs": 40,
+    "failed": 1,
+    "timedOut": 0,
+    "verifyFailed": 1,
+    "missingFiles": 0,
+    "nonzeroExit": 20
+  },
+  "tasks": [
+    {
+      "id": "api-shim",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 16612,
+        "wallMs": 15460,
+        "tokensPerSolved": 16612
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 5,
+          "tokens": 16612,
+          "usage": {
+            "promptTokens": 15490,
+            "completionTokens": 1122,
+            "totalTokens": 16612,
+            "cachedPromptTokens": 8320
+          },
+          "wallMs": 15460,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\napi-shim ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "async-pipeline",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 41429,
+        "wallMs": 34273,
+        "tokensPerSolved": 41429
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 9,
+          "tokens": 41429,
+          "usage": {
+            "promptTokens": 38631,
+            "completionTokens": 2798,
+            "totalTokens": 41429,
+            "cachedPromptTokens": 24704
+          },
+          "wallMs": 34273,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nasync-pipeline ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "async-race",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 20063,
+        "wallMs": 16888,
+        "tokensPerSolved": 20063
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 20063,
+          "usage": {
+            "promptTokens": 19182,
+            "completionTokens": 881,
+            "totalTokens": 20063,
+            "cachedPromptTokens": 16000
+          },
+          "wallMs": 16888,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nasync-race ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "batch-rename",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 34939,
+        "wallMs": 24396,
+        "tokensPerSolved": 34939
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 9,
+          "tokens": 34939,
+          "usage": {
+            "promptTokens": 33422,
+            "completionTokens": 1517,
+            "totalTokens": 34939,
+            "cachedPromptTokens": 9600
+          },
+          "wallMs": 24396,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nbatch-rename ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "cache-invalidate",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 44745,
+        "wallMs": 38941,
+        "tokensPerSolved": 44745
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": null,
+          "tokens": 44745,
+          "usage": {
+            "promptTokens": 41605,
+            "completionTokens": 3140,
+            "totalTokens": 44745,
+            "cachedPromptTokens": 8192
+          },
+          "wallMs": 38941,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\ncache-invalidate ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "config-drift",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 46687,
+        "wallMs": 34054,
+        "tokensPerSolved": 46687
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 10,
+          "tokens": 46687,
+          "usage": {
+            "promptTokens": 43826,
+            "completionTokens": 2861,
+            "totalTokens": 46687,
+            "cachedPromptTokens": 14720
+          },
+          "wallMs": 34054,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nconfig-drift ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "config-merge",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 20750,
+        "wallMs": 27866,
+        "tokensPerSolved": 20750
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 5,
+          "tokens": 20750,
+          "usage": {
+            "promptTokens": 16659,
+            "completionTokens": 4091,
+            "totalTokens": 20750,
+            "cachedPromptTokens": 6144
+          },
+          "wallMs": 27866,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nconfig-merge ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "csv-quoted",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 47678,
+        "wallMs": 44439,
+        "tokensPerSolved": 47678
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 10,
+          "tokens": 47678,
+          "usage": {
+            "promptTokens": 43698,
+            "completionTokens": 3980,
+            "totalTokens": 47678,
+            "cachedPromptTokens": 9600
+          },
+          "wallMs": 44439,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\ncsv-quoted ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "csv-report",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 30465,
+        "wallMs": 24214,
+        "tokensPerSolved": 30465
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 7,
+          "tokens": 30465,
+          "usage": {
+            "promptTokens": 28738,
+            "completionTokens": 1727,
+            "totalTokens": 30465,
+            "cachedPromptTokens": 14080
+          },
+          "wallMs": 24214,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\ncsv-report ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "date-edge",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 47007,
+        "wallMs": 47118,
+        "tokensPerSolved": 47007
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 9,
+          "tokens": 47007,
+          "usage": {
+            "promptTokens": 40891,
+            "completionTokens": 6116,
+            "totalTokens": 47007,
+            "cachedPromptTokens": 13184
+          },
+          "wallMs": 47118,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\ndate-edge ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "deep-clone-bug",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 25542,
+        "wallMs": 20599,
+        "tokensPerSolved": 25542
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 7,
+          "tokens": 25542,
+          "usage": {
+            "promptTokens": 24309,
+            "completionTokens": 1233,
+            "totalTokens": 25542,
+            "cachedPromptTokens": 16640
+          },
+          "wallMs": 20599,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\ndeep-clone-bug ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "dep-order",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 35931,
+        "wallMs": 49126,
+        "tokensPerSolved": 35931
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": null,
+          "tokens": 35931,
+          "usage": {
+            "promptTokens": 30372,
+            "completionTokens": 5559,
+            "totalTokens": 35931,
+            "cachedPromptTokens": 6144
+          },
+          "wallMs": 49126,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\ndep-order ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "error-codes",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 38472,
+        "wallMs": 30199,
+        "tokensPerSolved": 38472
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 8,
+          "tokens": 38472,
+          "usage": {
+            "promptTokens": 35960,
+            "completionTokens": 2512,
+            "totalTokens": 38472,
+            "cachedPromptTokens": 9984
+          },
+          "wallMs": 30199,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nerror-codes ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "error-taxonomy",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 47284,
+        "wallMs": 37579,
+        "tokensPerSolved": 47284
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 9,
+          "tokens": 47284,
+          "usage": {
+            "promptTokens": 42995,
+            "completionTokens": 4289,
+            "totalTokens": 47284,
+            "cachedPromptTokens": 25472
+          },
+          "wallMs": 37579,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nerror-taxonomy ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "escape-bug",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 34965,
+        "wallMs": 28957,
+        "tokensPerSolved": 34965
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 9,
+          "tokens": 34965,
+          "usage": {
+            "promptTokens": 32990,
+            "completionTokens": 1975,
+            "totalTokens": 34965,
+            "cachedPromptTokens": 15360
+          },
+          "wallMs": 28957,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nescape-bug ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "event-emitter",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 11966,
+        "wallMs": 18363,
+        "tokensPerSolved": 11966
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 4,
+          "tokens": 11966,
+          "usage": {
+            "promptTokens": 9922,
+            "completionTokens": 2044,
+            "totalTokens": 11966,
+            "cachedPromptTokens": 0
+          },
+          "wallMs": 18363,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nevent-emitter ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "feature-flags",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 24036,
+        "wallMs": 17025,
+        "tokensPerSolved": 24036
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 24036,
+          "usage": {
+            "promptTokens": 22879,
+            "completionTokens": 1157,
+            "totalTokens": 24036,
+            "cachedPromptTokens": 6400
+          },
+          "wallMs": 17025,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nfeature-flags ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "final-audit",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 38965,
+        "wallMs": 26493,
+        "tokensPerSolved": 38965
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 8,
+          "tokens": 38965,
+          "usage": {
+            "promptTokens": 36792,
+            "completionTokens": 2173,
+            "totalTokens": 38965,
+            "cachedPromptTokens": 21760
+          },
+          "wallMs": 26493,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nfinal-audit ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "incremental-index",
+      "effectiveMaxTokens": 60000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 58717,
+        "wallMs": 34676,
+        "tokensPerSolved": 58717
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 8,
+          "tokens": 58717,
+          "usage": {
+            "promptTokens": 55204,
+            "completionTokens": 3513,
+            "totalTokens": 58717,
+            "cachedPromptTokens": 24064
+          },
+          "wallMs": 34676,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nincremental-index ok (inc=1401 ops, full=11401 ops)\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "ini-config",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 37248,
+        "wallMs": 30385,
+        "tokensPerSolved": 37248
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 8,
+          "tokens": 37248,
+          "usage": {
+            "promptTokens": 34296,
+            "completionTokens": 2952,
+            "totalTokens": 37248,
+            "cachedPromptTokens": 11648
+          },
+          "wallMs": 30385,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nini-config ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "json-patch",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 0,
+        "passAt1": 0,
+        "passAtK": false,
+        "passAllK": false,
+        "tokens": 30562,
+        "wallMs": 47094,
+        "tokensPerSolved": null
+      },
+      "runs": [
+        {
+          "ok": false,
+          "steps": 5,
+          "tokens": 30562,
+          "usage": {
+            "promptTokens": 22066,
+            "completionTokens": 8496,
+            "totalTokens": 30562,
+            "cachedPromptTokens": 7296
+          },
+          "wallMs": 47094,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": false,
+          "verifyDiagnostic": "[verify node verify.mjs]\n/workspace/src/index.js:292\n      const wrapped = new Error(`applyPatch: operation #${i} (${kind}) failed: ${err && err.message ? err.message : err}`);\n                      ^\n\nError: applyPatch: operation #0 (\"test\") failed: test failed at \"/a\": expected 2, got 1\n    at applyPatch (/workspace/src/index.js:292:23)\n    at assert_test_failure (file:///omni-verify.mjs:20:5)\n    ... 3 lines matching cause stack trace ...\n    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5) {\n  cause: Error: test failed at \"/a\": expected 2, got 1\n      at applyOne (/workspace/src/index.js:254:15)\n      at applyPatch (/workspace/src/index.js:289:17)\n      at assert_test_failure (file:///omni-verify.mjs:20:5)\n      at file:///omni-verify.mjs:17:1\n      at ModuleJob.run (node:internal/modules/esm/module_job:343:25)\n      at async onImport.tracePromise.__proto__ (node:internal/modules/esm/loader:681:26)\n      at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:117:5),\n  index: 0,\n  operation: { op: 'test', path: '/a', value: 2 }\n}\n\nNode.js v22.23.5\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "log-filter-stats",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 31421,
+        "wallMs": 22004,
+        "tokensPerSolved": 31421
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 7,
+          "tokens": 31421,
+          "usage": {
+            "promptTokens": 29848,
+            "completionTokens": 1573,
+            "totalTokens": 31421,
+            "cachedPromptTokens": 22912
+          },
+          "wallMs": 22004,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nlog-filter-stats ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "log-split",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 20353,
+        "wallMs": 17312,
+        "tokensPerSolved": 20353
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 20353,
+          "usage": {
+            "promptTokens": 19601,
+            "completionTokens": 752,
+            "totalTokens": 20353,
+            "cachedPromptTokens": 10368
+          },
+          "wallMs": 17312,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nlog-split ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "lru-cache",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 36141,
+        "wallMs": 29402,
+        "tokensPerSolved": 36141
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": null,
+          "tokens": 36141,
+          "usage": {
+            "promptTokens": 33154,
+            "completionTokens": 2987,
+            "totalTokens": 36141,
+            "cachedPromptTokens": 16640
+          },
+          "wallMs": 29402,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nlru-cache ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "markdown-toc",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 21568,
+        "wallMs": 15185,
+        "tokensPerSolved": 21568
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 21568,
+          "usage": {
+            "promptTokens": 20649,
+            "completionTokens": 919,
+            "totalTokens": 21568,
+            "cachedPromptTokens": 8960
+          },
+          "wallMs": 15185,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nmarkdown-toc ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "migration-chain",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 32432,
+        "wallMs": 34076,
+        "tokensPerSolved": 32432
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 7,
+          "tokens": 32432,
+          "usage": {
+            "promptTokens": 29065,
+            "completionTokens": 3367,
+            "totalTokens": 32432,
+            "cachedPromptTokens": 15488
+          },
+          "wallMs": 34076,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nmigration-chain ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "module-split",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 42774,
+        "wallMs": 43373,
+        "tokensPerSolved": 42774
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": null,
+          "tokens": 42774,
+          "usage": {
+            "promptTokens": 37982,
+            "completionTokens": 4792,
+            "totalTokens": 42774,
+            "cachedPromptTokens": 11648
+          },
+          "wallMs": 43373,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nmodule-split ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "monorepo-refactor",
+      "effectiveMaxTokens": 65000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 62232,
+        "wallMs": 33742,
+        "tokensPerSolved": 62232
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 10,
+          "tokens": 62232,
+          "usage": {
+            "promptTokens": 59481,
+            "completionTokens": 2751,
+            "totalTokens": 62232,
+            "cachedPromptTokens": 28416
+          },
+          "wallMs": 33742,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nmonorepo-refactor ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "off-by-one",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 20356,
+        "wallMs": 15641,
+        "tokensPerSolved": 20356
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 6,
+          "tokens": 20356,
+          "usage": {
+            "promptTokens": 19469,
+            "completionTokens": 887,
+            "totalTokens": 20356,
+            "cachedPromptTokens": 9472
+          },
+          "wallMs": 15641,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\noff-by-one ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "protocol-compat",
+      "effectiveMaxTokens": 60000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 54814,
+        "wallMs": 41222,
+        "tokensPerSolved": 54814
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": null,
+          "tokens": 54814,
+          "usage": {
+            "promptTokens": 50108,
+            "completionTokens": 4706,
+            "totalTokens": 54814,
+            "cachedPromptTokens": 22016
+          },
+          "wallMs": 41222,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nprotocol-compat ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "quota-window",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 45999,
+        "wallMs": 41746,
+        "tokensPerSolved": 45999
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": null,
+          "tokens": 45999,
+          "usage": {
+            "promptTokens": 41917,
+            "completionTokens": 4082,
+            "totalTokens": 45999,
+            "cachedPromptTokens": 22656
+          },
+          "wallMs": 41746,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nquota-window ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "retry-jitter",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 42854,
+        "wallMs": 31355,
+        "tokensPerSolved": 42854
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 9,
+          "tokens": 42854,
+          "usage": {
+            "promptTokens": 39803,
+            "completionTokens": 3051,
+            "totalTokens": 42854,
+            "cachedPromptTokens": 29696
+          },
+          "wallMs": 31355,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nretry-jitter ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "retry-until",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 17399,
+        "wallMs": 15107,
+        "tokensPerSolved": 17399
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 5,
+          "tokens": 17399,
+          "usage": {
+            "promptTokens": 16264,
+            "completionTokens": 1135,
+            "totalTokens": 17399,
+            "cachedPromptTokens": 5248
+          },
+          "wallMs": 15107,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nretry-until ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "rollback-journal",
+      "effectiveMaxTokens": 60000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 58502,
+        "wallMs": 79482,
+        "tokensPerSolved": 58502
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 8,
+          "tokens": 58502,
+          "usage": {
+            "promptTokens": 46625,
+            "completionTokens": 11877,
+            "totalTokens": 58502,
+            "cachedPromptTokens": 16896
+          },
+          "wallMs": 79482,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nrollback-journal ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "schema-migrate",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 44612,
+        "wallMs": 39866,
+        "tokensPerSolved": 44612
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": null,
+          "tokens": 44612,
+          "usage": {
+            "promptTokens": 40108,
+            "completionTokens": 4504,
+            "totalTokens": 44612,
+            "cachedPromptTokens": 10880
+          },
+          "wallMs": 39866,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nschema-migrate ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "sort-stability",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 22752,
+        "wallMs": 18295,
+        "tokensPerSolved": 22752
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 7,
+          "tokens": 22752,
+          "usage": {
+            "promptTokens": 21795,
+            "completionTokens": 957,
+            "totalTokens": 22752,
+            "cachedPromptTokens": 18304
+          },
+          "wallMs": 18295,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nsort-stability ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "state-machine-fix",
+      "effectiveMaxTokens": 60000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 54909,
+        "wallMs": 36310,
+        "tokensPerSolved": 54909
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": null,
+          "tokens": 54909,
+          "usage": {
+            "promptTokens": 51669,
+            "completionTokens": 3240,
+            "totalTokens": 54909,
+            "cachedPromptTokens": 12800
+          },
+          "wallMs": 36310,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nstate-machine-fix ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "stream-chunk",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 43703,
+        "wallMs": 49944,
+        "tokensPerSolved": 43703
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": null,
+          "tokens": 43703,
+          "usage": {
+            "promptTokens": 38315,
+            "completionTokens": 5388,
+            "totalTokens": 43703,
+            "cachedPromptTokens": 12928
+          },
+          "wallMs": 49944,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\nstream-chunk ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    },
+    {
+      "id": "template-render",
+      "effectiveMaxTokens": 40000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 14942,
+        "wallMs": 20406,
+        "tokensPerSolved": 14942
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 4,
+          "tokens": 14942,
+          "usage": {
+            "promptTokens": 12416,
+            "completionTokens": 2526,
+            "totalTokens": 14942,
+            "cachedPromptTokens": 3072
+          },
+          "wallMs": 20406,
+          "exitCode": 0,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\ntemplate-render ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "completed"
+        }
+      ]
+    },
+    {
+      "id": "tree-flatten",
+      "effectiveMaxTokens": 50000,
+      "summary": {
+        "runs": 1,
+        "successes": 1,
+        "passAt1": 1,
+        "passAtK": true,
+        "passAllK": true,
+        "tokens": 47602,
+        "wallMs": 35240,
+        "tokensPerSolved": 47602
+      },
+      "runs": [
+        {
+          "ok": true,
+          "steps": 10,
+          "tokens": 47602,
+          "usage": {
+            "promptTokens": 44235,
+            "completionTokens": 3367,
+            "totalTokens": 47602,
+            "cachedPromptTokens": 21504
+          },
+          "wallMs": 35240,
+          "exitCode": 1,
+          "timedOut": false,
+          "verifyOk": true,
+          "verifyDiagnostic": "[verify node verify.mjs]\ntree-flatten ok\n",
+          "missingFiles": [],
+          "completedOverBudget": false,
+          "terminationReason": "agent-stopped"
+        }
+      ]
+    }
+  ]
+}
