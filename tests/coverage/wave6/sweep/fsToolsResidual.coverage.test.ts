@@ -82,6 +82,8 @@ test('FileContentLedger：入口经 Shell 命中相对路径与正斜杠形式�
   // 记账键也是正斜杠形态，天然不命中——这是平台正确行为而非缺陷）。
   if (process.platform === 'win32') {
     assert.equal(ledger.forgetMentionedIn('echo x > src\\a.ts', root), 1);
+  } else {
+    assert.equal(ledger.forgetMentionedIn('echo x > src\\a.ts', root), 0, 'POSIX 反斜杠是不同文件名，不得误失效');
   }
 
   ledger.remember(absolute, 'A');

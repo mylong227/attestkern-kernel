@@ -513,6 +513,7 @@ test('FfmpegLocator：配置错误不静默回落；PATH 与环境变量依次�
     assert.match(found.reason, /未找到 ffprobe/u);
   } else {
     assert.equal(found.ffprobePath, '/opt/bin/ffprobe');
+    assert.match(found.reason, /ffprobe：\/opt\/bin\/ffprobe/u);
   }
 
   const envProbe = await new FfmpegLocator(
