@@ -18,13 +18,19 @@ export interface TemporalFactCard {
   readonly object: string;
   /** 原始事实文本（诊断用；召回打分只看 s/p/o）。 */
   readonly text: string;
-  /** 生效时刻（毫秒）：取事实 `createdAt`；解析失败时取 ingest 的当前时刻。 */
+  /** 生效时刻（毫秒）：优先 `validAt`（世界何时为真），回落 `createdAt`，再回落 ingest 墙钟。 */
   readonly validFrom: number;
   /**
    * 失效时刻（毫秒）：被**同主语 + 同谓词**的新事实取代时置为新事实的 `validFrom`；
    * `undefined` ＝ 仍有效（未被取代）。
    */
   readonly validTo: number | undefined;
+  /**
+   * 双时态「得知时刻」（毫秒，R10）：内核记录该事实的时刻（`recordedAt` 回落 `createdAt`，
+   * 再回落 ingest 墙钟）。与 `validFrom`（世界何时为真）正交：时点召回按 `validFrom/validTo`
+   * 判「当时为真吗」，审计按 `recordedAt` 判「内核何时知道」。
+   */
+  readonly recordedAt: number;
   /** 信任标注（`MemoryFact.trust` 缺省按 `trusted`）。 */
   readonly trust: 'trusted' | 'untrusted';
   /** 事实自身失效时刻（毫秒）：由 `expiresAt` 解析；`undefined` ＝ 不过期。 */

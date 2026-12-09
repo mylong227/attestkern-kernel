@@ -66,7 +66,8 @@ export class TemporalFactGraph {
     if (triple === undefined) {
       return;
     }
-    const validFrom = TemporalFactGraph.epochOf(fact.createdAt) ?? nowMs;
+    const validFrom = TemporalFactGraph.epochOf(fact.validAt) ?? TemporalFactGraph.epochOf(fact.createdAt) ?? nowMs;
+    const recordedAt = TemporalFactGraph.epochOf(fact.recordedAt) ?? TemporalFactGraph.epochOf(fact.createdAt) ?? nowMs;
     const card: TemporalFactCard = {
       factId: fact.id,
       subject: triple.subject,
@@ -75,6 +76,7 @@ export class TemporalFactGraph {
       text: fact.text,
       validFrom,
       validTo: undefined,
+      recordedAt,
       trust: fact.trust === 'untrusted' ? 'untrusted' : 'trusted',
       expiresAt: TemporalFactGraph.epochOf(fact.expiresAt),
     };
@@ -108,11 +110,12 @@ export class TemporalFactGraph {
   }
 
   /**
-   * 按查询 token 与 s/p/o 的重合度召回**当前有效**的边。
+   * 按查询 token 与 s/p/o 的重合度召回**当前有效**的边（口径与 R10 前逐位一致）。
    *
    * 打分（确定性，0..1）：`0.4 × 主语重合 + 0.3 × 谓词重合 + 0.3 × 宾语重合`，
    * 其中「重合」用 Dice 系数 `2|Q∩E| / (|Q|+|E|)`（`Q` 为查询 token 集，`E` 为该槽位 token 集）。
-   * 过滤：`validTo <= now` 或 `expiresAt <= now` 的卡不参与召回。
+   * 过滤：`validTo <= now` 或 `expiresAt <= now` 的卡不参与召回；`validFrom` **晚于**时钟的
+   * 卡也照常召回（历史口径：不做「未来事实」裁剪，见既有判据「时间定位」）。
    * @param query 自然语言查询（空串或纯标点返回空数组）。
    * @param nowMs 当前时刻（毫秒）。
    * @returns 命中列表：图得分降序；同分按 `factId` 字典序（确定性）。
@@ -125,6 +128,44 @@ export class TemporalFactGraph {
     const hits: TemporalFactHit[] = [];
     for (const card of this.byFact.values()) {
       if (!this.lifecycle.isActive(card, nowMs)) {
+        continue;
+      }
+      const score = this.scorer.score(queryTokens, card);
+      if (score <= 0) {
+        continue;
+      }
+      hits.push({ factId: card.factId, score, card });
+    }
+    hits.sort(
+      (left, right) =>
+        right.score - left.score || this.scorer.compareIds(left.factId, right.factId),
+    );
+    return hits;
+  }
+
+  /**
+   * 时点召回（R10 双时态）：回答「**在 `asOfMs` 时刻，内核已知什么为真**」——**只有本方法**
+   * 应用「未来事实不穿越」语义；`recall(now)` 保持历史口径（不裁剪未来生效时刻）。
+   *
+   * 与 `recall(now)` 的分工：`asOfMs` 早于生效时刻的查询（回填历史 / 审计重建）会被
+   * `validFrom > asOf` 过滤（当时尚不为真）；`recordedAt > knowledgeMs` 的卡不入选——
+   * 「内核当时还不知道」的事实不得穿越进时点答案。
+   * @param query 自然语言查询。
+   * @param asOfMs 时点（毫秒）：按此时刻判有效性。
+   * @param knowledgeMs 认知时刻（毫秒）：只召回内核在该时刻**已记录**的卡。
+   * @returns 命中列表（排序同 `recall`）。
+   */
+  public recallAt(query: string, asOfMs: number, knowledgeMs: number = asOfMs): readonly TemporalFactHit[] {
+    const queryTokens = new Set(this.scorer.tokensOf(query));
+    if (queryTokens.size === 0) {
+      return [];
+    }
+    const hits: TemporalFactHit[] = [];
+    for (const card of this.byFact.values()) {
+      if (!this.lifecycle.isActive(card, asOfMs)) {
+        continue;
+      }
+      if (card.validFrom > asOfMs || card.recordedAt > knowledgeMs) {
         continue;
       }
       const score = this.scorer.score(queryTokens, card);

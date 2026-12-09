@@ -50,4 +50,15 @@ export interface MemoryFact {
   readonly tombstonedAt?: string | undefined;
   /** 墓碑原因（可选）。 */
   readonly tombstoneReason?: string | undefined;
+  /**
+   * 双时态「生效时刻」（ISO，可选；R10）：事实**在现实世界中开始为真**的时刻
+   * （「用户 3 月起用 pnpm」的 validAt = 3 月 1 日），缺省回落 `createdAt`（写入即生效）。
+   * 与 `recordedAt`（内核何时得知）正交——时点召回按 `validAt` 判、审计按 `recordedAt` 判。
+   */
+  readonly validAt?: string | undefined;
+  /**
+   * 双时态「得知时刻」（ISO，可选；R10）：内核**记录这条事实**的时刻，缺省回落 `createdAt`。
+   * 记录晚于生效是常态（迟到信息）；回填历史事实时 `recordedAt` > `validAt` 不会被判失效。
+   */
+  readonly recordedAt?: string | undefined;
 }

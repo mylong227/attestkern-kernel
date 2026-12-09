@@ -216,3 +216,43 @@ test('时间定位：validFrom 只看 createdAt，不做「未来事实」裁剪
   assert.equal(graph.cardOf('future')?.validFrom, T2);
   assert.equal(graph.recall('user', T0).length, 1, '早于 createdAt 的时钟不应让整批事实消失');
 });
+
+test('R10 双时态：validAt 定生效时刻（回落 createdAt），recordedAt 独立记录得知时刻', () => {
+  const graph = new TemporalFactGraph();
+  // 事实 3 月生效、4 月 1 日才被内核记录（迟到信息：recordedAt > validAt 是常态）。
+  graph.ingest(factOf('late', 'user uses pnpm', {
+    validAt: '2026-03-01T00:00:00.000Z',
+    recordedAt: '2026-04-01T00:00:00.000Z',
+    createdAt: '2026-04-01T00:00:00.000Z',
+  }), T0);
+  const card = graph.cardOf('late');
+  assert.ok(card !== undefined);
+  assert.equal(card.validFrom, T2, '生效时刻取 validAt');
+  assert.equal(card.recordedAt, Date.parse('2026-04-01T00:00:00.000Z'), '得知时刻取 recordedAt');
+});
+
+test('R10 时点召回：recallAt 过滤「当时未生效」与「内核当时未知」两类穿越', () => {
+  const graph = new TemporalFactGraph();
+  // f1：2 月生效、3 月才记录。f2：3 月生效、3 月记录。
+  graph.ingest(factOf('f1', 'user uses pnpm', {
+    validAt: '2026-02-01T00:00:00.000Z',
+    recordedAt: '2026-03-01T00:00:00.000Z',
+    createdAt: '2026-03-01T00:00:00.000Z',
+  }), T0);
+  graph.ingest(factOf('f2', 'user is admin', {
+    validAt: '2026-03-01T00:00:00.000Z',
+    recordedAt: '2026-03-01T00:00:00.000Z',
+    createdAt: '2026-03-01T00:00:00.000Z',
+  }), T0);
+  const feb = Date.parse('2026-02-15T00:00:00.000Z');
+  // 2 月中旬：f1 已为真但内核 3 月才知道 ⇒ 不得穿越；f2 尚未为真 ⇒ 过滤。
+  assert.equal(graph.recallAt('pnpm', feb).length, 0, '「当时未知」不得入选');
+  assert.equal(graph.recallAt('admin', feb).length, 0, '「当时未生效」不得入选');
+  // 3 月之后：两条都可见（recallAt 等价于 recall）。
+  assert.equal(graph.recallAt('pnpm', T2).length, 1);
+  assert.equal(graph.recallAt('admin', T2).length, 1);
+  // 知识时刻独立于时点：查询 2 月时点、但给 3 月的认知面 ⇒ f1 可见（审计重建形态）。
+  assert.equal(graph.recallAt('pnpm', feb, T2).length, 1);
+  // recall(now) 口径不变：当前时钟两条都在。
+  assert.equal(graph.recall('pnpm', T2).length, 1);
+});
