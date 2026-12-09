@@ -83,4 +83,6 @@ export const BOOLEAN_FIELDS: ReadonlySet<string> = new Set([
   'longTermMemoryEncryption',
   'longTermMemoryGovernance',
   'modelCircuitBreaker',
+  // R1 挂起协议声明式开关（approvalSuspend=true 时审批超时挂起而非 deny）。
+  'approvalSuspend',
 ]);

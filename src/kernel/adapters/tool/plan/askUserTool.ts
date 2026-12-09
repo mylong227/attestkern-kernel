@@ -124,10 +124,12 @@ export class AskUserTool {
     });
     // P2-3（审查修复）：提问事件移到 ask 建立之后——R17 能力门抛错时不再产生
     // 一个从未向客户端发出的幽灵提问（事件流/UI 不再显示等不到回答的题）。
+    // R1 挂起协议：声明式 `approvalSuspend`（经 ctx 注入）或 env=1 时超时挂起而非丢答案。
+    const suspendOnNoResponse = ctx.approvalSuspend ?? KernelEnv.raw(ENV.approvalSuspend) === '1';
     const answers = await ApprovalTimeout.decision(ResponderCancellation.ask(this.responder, questions, {
       sessionId: ctx.sessionId,
       ...(ctx.signal !== undefined ? { signal: ctx.signal } : {}),
-    }), { ms: KernelEnv.raw(ENV.approvalSuspend) === '1' ? ApprovalTimeout.DEFAULT_MS : 0, onTimeout: () => {
+    }), { ms: suspendOnNoResponse ? ApprovalTimeout.DEFAULT_MS : 0, onTimeout: () => {
       this.responder.cancelPending?.(ctx.sessionId);
       ApprovalTimeout.suspend({ sessionId: ctx.sessionId, callId: call.id, toolName: call.name, target: questions[0]?.id ?? call.id, args: call.arguments }, 'question');
       return [];

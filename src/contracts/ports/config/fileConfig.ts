@@ -48,6 +48,14 @@ export interface FileConfig {
    */
   readonly approval?: 'auto' | 'deny' | 'rules' | 'guardian' | 'ask' | 'plan';
   /**
+   * R1 一等 interrupt/resume：审批等待超时改为**挂起**（回合以 interrupted + pendingRequests
+   * 收尾，宿主经 resumeSuspended 注入 approve/deny/override 续跑）。
+   * 缺省 false = 超时 deny（既有行为不变）。此前该开关只有环境变量 `OMNI_APPROVAL_SUSPEND=1`
+   * 一个入口，配置文件写不进去——宿主无法用声明式配置启用挂起协议。
+   * 优先级：本字段 > 环境变量（显式 false 不被 env=1 覆盖）。
+   */
+  readonly approvalSuspend?: boolean;
+  /**
    * 推理强度（#B6，可选）：none / minimal / low / medium / high / xhigh / max，透传为模型 reasoning_effort。
    *
    * 口径更正：TS 类型原只列 5 档，而校验器 `ENUM_VALUES.reasoning` 与厂商预设清单

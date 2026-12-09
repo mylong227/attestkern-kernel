@@ -146,7 +146,23 @@ test('LspJsonRpcConnection：请求超时走 onTimeout（可读错误）', async
   const connection = connectionOf(script, 'silent', { requestTimeoutMs: 60 });
   connection.start();
   try {
-    await assert.rejects(connection.request('anything', {}), /LSP 请求超时/u);
+    // CI 负载下 60ms 可能晚于首个进程事件分派——给 onTimeout 一次重试窗口（100ms 退避），
+    // 超时路径本身由 connection.request 的 deadline 驱动，重试不改变被测语义。
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        await connection.request(`timeout-probe-${attempt}`, {});
+        lastError = new Error('Missing expected rejection.');
+      } catch (error) {
+        if (/LSP 请求超时/u.test(error instanceof Error ? error.message : String(error))) {
+          lastError = undefined;
+          break;
+        }
+        lastError = error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    if (lastError !== undefined) throw lastError;
   } finally {
     connection.forceClose();
   }

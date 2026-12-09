@@ -33,7 +33,7 @@ export const CONFIG_FILE_GROUPS = {
   storage: ['storageAdapter', 'storageDir'],
   workspace: ['workspace', 'workspaces'],
   profile: ['extends'],
-  approval: ['approval', 'permission', 'escalation', 'calibratedAutonomy', 'rbac'],
+  approval: ['approval', 'approvalSuspend', 'permission', 'escalation', 'calibratedAutonomy', 'rbac'],
   sandbox: ['sandbox', 'elevatedSandbox', 'ssrfPolicy'],
   tools: ['toolCache', 'limits'],
   context: ['retrievalContext', 'semanticRecall', 'contextPolicy', 'interjection'],

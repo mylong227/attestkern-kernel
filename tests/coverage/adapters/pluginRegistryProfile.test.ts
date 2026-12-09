@@ -34,7 +34,10 @@ const tempDirs: string[] = [];
 
 const makeTempDir = (): string => {
   // 用仓内 .tmp 作基底：动态 import 需要 ASCII 路径（系统临时目录可能含非 ASCII 用户名）。
-  const dir = mkdtempSync(join(process.cwd(), '.tmp', 'omni-cov-a-'));
+  // .tmp 被 gitignore，CI 全新 checkout 不存在——mkdtemp 不递归建目录，先补建。
+  const base = join(process.cwd(), '.tmp');
+  mkdirSync(base, { recursive: true });
+  const dir = mkdtempSync(join(base, 'omni-cov-a-'));
   tempDirs.push(dir);
   return dir;
 };

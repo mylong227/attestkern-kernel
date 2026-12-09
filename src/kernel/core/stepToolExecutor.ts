@@ -9,6 +9,7 @@ import { ProvenanceTracker } from '../security/provenanceTracker.ts';
 import { SupervisorHealthSignal } from '../supervisor/supervisorHealthSignal.ts';
 import { CancellationClassifier } from '../util/cancellationClassifier.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+import { ApprovalSuspendPolicy } from './approvalSuspendPolicy.ts';
 import { LockError } from '../util/concurrency/lockError.ts';
 import { ErrorMessage } from '../util/errorMessage.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
@@ -150,6 +151,8 @@ export class StepToolExecutor {
     this.batchOutputs = [];
     const toolContext: ToolContext = {
       ...StepCancellation.withSignal(context, this.deps.signal),
+      // R1 挂起协议声明式开关：deps 缺省 undefined 时按 env 判定（ApprovalSuspendPolicy 单一出口）。
+      approvalSuspend: ApprovalSuspendPolicy.enabled(this.deps),
       capflowSessionContext: () => ({
         recentOutputs: [
           ...ToolOutputLeak.recentOutputsOf(this.deps.recorder.allEvents()),

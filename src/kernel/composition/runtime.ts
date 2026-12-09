@@ -9,6 +9,7 @@ import { WorkflowMemoryStore } from '../adapters/memory/workflowMemoryStore.ts';
 import { ReviewDiffTool } from '../adapters/tool/verify/reviewDiffTool.ts';
 import { ShellTestCommandRunner } from '../adapters/tool/verify/shellTestCommandRunner.ts';
 import { TurnCompletionGateFactory } from '../adapters/tool/verify/turnCompletionGateFactory.ts';
+import { ApprovalSuspendPolicy } from '../core/approvalSuspendPolicy.ts';
 import { ENV,KernelEnv } from '../config/kernelEnv.ts';
 import { RepoMapEngineProvider } from '../context/repoMap/repoMapEngineProvider.ts';
 import { Container } from '../core/container.ts';
@@ -74,9 +75,10 @@ export class Runtime {
       supervisor,
       rolePolicy,
       role: config.rbac?.enabled === true ? config.rbac.role : undefined,
-      // R1 一等 interrupt/resume：`OMNI_APPROVAL_SUSPEND=1` 时审批等待超时改为抛挂起
-      //（回合以 interrupted 收尾，宿主经 resumeSuspended 注入结论续跑）。缺省 deny 行为不变。
-      onApprovalTimeout: KernelEnv.raw(ENV.approvalSuspend) === '1' ? 'suspend' : 'deny',
+      // R1 一等 interrupt/resume：声明式 `approvalSuspend` 或 `OMNI_APPROVAL_SUSPEND=1` 时审批
+      // 等待超时改为抛挂起（回合以 interrupted 收尾，宿主经 resumeSuspended 注入结论续跑）。
+      // 缺省 deny 行为不变；判定单一出口见 ApprovalSuspendPolicy（config 显式值优先于 env）。
+      onApprovalTimeout: ApprovalSuspendPolicy.enabled(config) ? 'suspend' : 'deny',
     });
     // U4 RLVR 进化闭环：启用时构造「可验证门禁 + RLVR sample-filter-replay」控制器并赋给 runtime.evolution，
     // 取代/补充 config.evolution 注入（装配细节见 {@link evolutionOf}）。缺省关，零破坏。

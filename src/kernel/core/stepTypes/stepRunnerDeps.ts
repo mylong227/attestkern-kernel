@@ -55,6 +55,12 @@ export interface StepRunnerDeps {
   readonly tools: ToolPort;
   /** 审批端口。 */
   readonly approvals: ApprovalPort;
+  /**
+   * R1 挂起协议开关（可选，缺省 undefined = 按环境变量 `OMNI_APPROVAL_SUSPEND` 判定）。
+   * 由 `AgentStepAssembler` 从 `sections.security.approvalSuspend`（声明式配置）透传；
+   * 判定单一出口见 `ApprovalSuspendPolicy`。
+   */
+  readonly approvalSuspend?: boolean | undefined;
   /** 沙箱端口。 */
   readonly sandbox: SandboxPort;
   /** 会话事件记录器（本步的输入投影与输出落盘都经它）。 */

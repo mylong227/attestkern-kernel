@@ -176,6 +176,13 @@ export interface OmniHarnessConfig {
   readonly approvalCache?: boolean | undefined;
   /** 审批缓存上限（#M4，默认 256）：超出按 LRU 淘汰。 */
   readonly approvalCacheMaxEntries?: number | undefined;
+  /**
+   * R1 一等 interrupt/resume（声明式开关）：true 时审批等待超时**挂起**（回合以
+   * interrupted + pendingRequests 收尾，宿主经 resumeSuspended 注入结论续跑）；
+   * 缺省 undefined / false = 超时 deny（既有行为）。判定单一出口见
+   * `ApprovalSuspendPolicy`（本字段显式值优先于 `OMNI_APPROVAL_SUSPEND` 环境变量）。
+   */
+  readonly approvalSuspend?: boolean | undefined;
   /** 智能模型路由（#B4，可选）：配置后以 ModelRouter 替换默认 model 适配器，按策略在 entries 间路由（fail-closed）。 */
   readonly modelRouter?: ModelRouterConfig | undefined;
   /** 模型调用重试（#M6 + M19，**默认开**）：对 429/5xx/网络抖动按指数退避自动重试；显式 `false` 关闭。 */

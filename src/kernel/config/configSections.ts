@@ -45,6 +45,7 @@ export const CONFIG_SECTION_KEYS = {
   ],
   security: [
     'approvals',
+    'approvalSuspend',
     'delegation',
     'delegationSigner',
     'delegationTrust',

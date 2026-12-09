@@ -116,6 +116,10 @@ export class AgentStepAssembler {
       contextPolicy,
       tools: deps.runtime.tools,
       approvals: deps.runtime.approvals,
+      // R1 挂起协议声明式开关（config 显式值经 ApprovalSuspendPolicy 优先于 env）。
+      ...(sections.security.approvalSuspend !== undefined
+        ? { approvalSuspend: sections.security.approvalSuspend }
+        : {}),
       sandbox: deps.runtime.sandbox,
       gate: deps.runtime.gate,
       toolResourceGate: deps.runtime.toolResourceGate,

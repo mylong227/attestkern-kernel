@@ -266,6 +266,9 @@ export class ConfigFactory {
       // 逐键覆盖。消费点（core/steering 判定器接线后）读 ResolvedConfig——显式透传，
       // 否则又是「声明了却没人读得到」的半接线形态。
       interjection: partial.interjection,
+      // R1 挂起协议声明式开关：消费点（ToolGate onApprovalTimeout / CapFlow / askUser 经
+      // ApprovalSuspendPolicy）读 ResolvedConfig——显式透传，防止「声明未接线」同型事故。
+      approvalSuspend: partial.approvalSuspend,
     };
   }
 

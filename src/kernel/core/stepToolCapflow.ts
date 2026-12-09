@@ -6,8 +6,8 @@ import { log } from '../util/logger.ts';
 import { ToolCallAuditTrail } from './loop/toolCallAuditTrail.ts';
 import { ApprovalTimeout } from './approvalTimeout.ts';
 import { ApprovalSuspendedError } from './approvalSuspendedError.ts';
+import { ApprovalSuspendPolicy } from './approvalSuspendPolicy.ts';
 import { AgentResumeGate } from './agent/agentResumeGate.ts';
-import { ENV, KernelEnv } from '../config/kernelEnv.ts';
 import { ToolCallPairing } from './loop/toolCallPairing.ts';
 import { ToolOutputLeak } from './loop/toolOutputLeak.ts';
 import type { StepRunnerDeps } from './stepTypes.ts';
@@ -147,7 +147,7 @@ private async confirmCapflow(
     decision: CapFlowDecision,
   ): Promise<boolean> {
     const observer = this.auditTrail.approvalObserver();
-    const shouldSuspend = KernelEnv.raw(ENV.approvalSuspend) === '1';
+    const shouldSuspend = ApprovalSuspendPolicy.enabled(this.deps);
     // 真实目标（与门禁审批同一口径）——RuleApproval 命令条件规则据此正确命中。
     const target = ToolTargets.of(call).join(', ');
     this.auditTrail.rememberDigest(call.id, this.auditTrail.digestOf(call, sessionId));

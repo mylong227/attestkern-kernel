@@ -132,6 +132,9 @@ const AUTHORITY_SUMMARIES: Readonly<Record<string, (value: unknown) => string>> 
   // 长期记忆准入（2026-11-11 审计 P0）：关掉它等于关掉记忆的准入/溯源，属放权语义。
   longTermMemoryGovernance: (value) =>
     ReportTexts.workspaceTrust('summaryLongTermMemoryGovernance', { value: String(value) }),
+  // R1 挂起协议开关：开启后审批超时不再 deny 而是挂起等宿主恢复——未信任工作区不得改
+  // 审批超时语义（与 approval 同级受信任闸约束）。
+  approvalSuspend: (value) => String(value),
 };
 
 /** policy floor：即使信任工作区，这些「降权值」也只能由 CLI 显式给出。 */

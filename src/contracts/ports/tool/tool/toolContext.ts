@@ -47,4 +47,9 @@ export interface ToolContext {
         readonly inheritedSources?: readonly string[] | undefined;
       })
     | undefined;
+  /**
+   * R1 挂起协议开关（可选）：执行器从装配注入（`ApprovalSuspendPolicy` 判定的单一值），
+   * 提问型工具据此把「等回答超时」切成挂起而非丢弃。缺省 undefined = 按 env 判定。
+   */
+  readonly approvalSuspend?: boolean | undefined;
 }
