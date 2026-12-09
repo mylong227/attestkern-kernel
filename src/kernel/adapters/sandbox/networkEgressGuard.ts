@@ -111,11 +111,13 @@ export class NetworkEgressGuard {
     throw new EgressBlockedError(`网络外联被策略拒绝（不在白名单）: ${String(text)}`, text);
   }
 
+  /** 断言域名解析后的出站地址通过策略，保留既有返回形状。 */
   public async assertAllowedResolved(url: string | URL): Promise<void> {
     await this.resolveAllowed(url);
   }
 
-  private async resolveAllowed(url: string | URL): Promise<readonly string[]> {
+  /** 返回已验证地址，代理必须使用这些地址连接。 */
+  public async resolveAllowed(url: string | URL): Promise<readonly string[]> {
     const text = this.stringify(url);
     this.assertAllowed(url);
     const verdict = await EgressPolicy.resolve(text, {

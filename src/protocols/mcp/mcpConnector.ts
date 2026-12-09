@@ -5,6 +5,7 @@ import { McpClient } from './mcpClient.ts';
 import type { McpConnection } from "./mcpConnector/mcpConnection.ts";
 import { McpProtocolNegotiator,type McpProtocolChoice } from './mcpProtocolNegotiator.ts';
 import { McpStatelessClient } from './mcpStatelessClient.ts';
+import { McpMrtrResumeBridge } from './mcpMrtrResumeBridge.ts';
 import { mcpStdioTransport } from './mcpStdioTransport.ts';
 export type { McpConnection } from "./mcpConnector/mcpConnection.ts";
 export type { McpConnectorOptions } from "./mcpConnector/mcpConnectorOptions.ts";
@@ -128,7 +129,7 @@ export class McpConnector implements McpConnectorPort {
     if (choice !== 'auto') {
       return await McpConnector.openWith(handle, timeoutMs, choice);
     }
-    const v2 = new McpStatelessClient({ transport: handle.transport, timeoutMs });
+    const v2 = new McpStatelessClient({ transport: handle.transport, timeoutMs, inputHandler: new McpMrtrResumeBridge(undefined) });
     try {
       const info = await Promise.race([v2.initialize(), handle.failure]);
       return { client: v2, info };
@@ -157,7 +158,7 @@ export class McpConnector implements McpConnectorPort {
   ): Promise<{ client: McpConnection['client']; info: McpConnection['info'] }> {
     const client =
       choice === 'stateless-v2'
-        ? new McpStatelessClient({ transport: handle.transport, timeoutMs })
+        ? new McpStatelessClient({ transport: handle.transport, timeoutMs, inputHandler: new McpMrtrResumeBridge(undefined) })
         : new McpClient({ transport: handle.transport, timeoutMs });
     const info = await Promise.race([client.initialize(), handle.failure]);
     return { client, info };

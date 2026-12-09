@@ -4,6 +4,8 @@
  * 蒸馏选项。
  */
 export interface MemoryExtractorOptions {
+  /** 持久游标；与长期记忆共用生命周期，重启后续取未消费事件。 */
+  readonly cursorStore?: import('../../../../contracts/ports/memory/kv.ts').KvPort | undefined;
   /** 每回合最多沉淀事实数（默认 8）。 */
   readonly maxFactsPerTurn?: number | undefined;
   /** 单回合文本上限（字符，默认 6000），超出截断避免喂爆上下文。 */

@@ -27,7 +27,7 @@ export interface NetworkEgressOptions {
   readonly policy?: ResolvedSsrfPolicy | undefined;
   /**
    * DNS 解析注入（可选，测试用）：域名 → IP 列表。缺省用 `node:dns/promises`。
-   * 仅影响「域名解析后复核私网」这一层，字面量判定不受它影响。
+   * 解析结果经复核后固定为代理连接地址；字面量判定不受它影响。
    */
   readonly lookup?: ((hostname: string) => Promise<readonly string[]>) | undefined;
   /** 出口档位：guard 校验进程内 fetch，proxy 使用显式代理，blocked 拒绝受管客户端出站；不声称封锁原生 socket。 */

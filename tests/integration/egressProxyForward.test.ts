@@ -27,6 +27,18 @@ const proxyOf = async (options: NetworkEgressOptions): Promise<EgressProxy> => {
 };
 
 describe('代理转发与证据', () => {
+  it('HTTP 与 CONNECT 都在连接前拒绝解析到内网的域名', async () => {
+    let lookups = 0;
+    const records: Parameters<NonNullable<NetworkEgressOptions['onEgress']>>[0][] = [];
+    const proxy = await proxyOf({ allowedHosts: ['dns-denied.invalid'], lookup: async () => { lookups += 1; return ['127.0.0.1']; }, onEgress: (record) => { records.push(record); } });
+    const replies = await Promise.all(['GET http://dns-denied.invalid/ HTTP/1.1\r\nHost: dns-denied.invalid\r\nConnection: close\r\n\r\n', 'CONNECT dns-denied.invalid:443 HTTP/1.1\r\nHost: dns-denied.invalid\r\n\r\n'].map((payload) => new Promise<string>((resolve, reject) => {
+      const socket = connect(proxy.port, '127.0.0.1'); let response = '';
+      socket.once('connect', () => socket.write(payload)); socket.on('data', (data: Buffer) => { response += data.toString(); });
+      socket.once('end', () => resolve(response)); socket.once('error', reject);
+    })));
+    expect(lookups).toBe(2); expect(replies.every((reply) => reply.includes('403'))).toBe(true);
+    expect(records.map((record) => record.decision)).toEqual(['deny', 'deny']);
+  });
   it('拒绝带凭证的 URL，HTTP 与 CONNECT 的拒绝记录都只保存主机', async () => {
     const records: Parameters<NonNullable<NetworkEgressOptions['onEgress']>>[0][] = [];
     const proxy = await proxyOf({ allowedHosts: ['example.com'], onEgress: (record) => { records.push(record); } });
@@ -58,26 +70,26 @@ describe('代理转发与证据', () => {
     const server = createServer((req, res) => { authorization = req.headers.authorization; req.resume(); req.once('end', () => res.end('accepted')); });
     const port = await listen(server);
     const records: Parameters<NonNullable<NetworkEgressOptions['onEgress']>>[0][] = [];
-    const proxy = await proxyOf({ allowedHosts: ['127.0.0.1'], allowedPorts: [port], blockPrivateRanges: false, injectCredentials: { '127.0.0.1': { authorization: 'Bearer proxy-only' } }, onEgress: (record) => { records.push(record); } });
+    const proxy = await proxyOf({ allowedHosts: ['pinned-http.invalid'], allowedPorts: [port], lookup: async () => ['127.0.0.1'], blockPrivateRanges: false, injectCredentials: { 'pinned-http.invalid': { authorization: 'Bearer proxy-only' } }, onEgress: (record) => { records.push(record); } });
     const result = await new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
-      const req = request({ host: '127.0.0.1', port: proxy.port, path: `http://127.0.0.1:${port}/target`, method: 'POST', headers: { 'content-length': 4 } }, (res) => {
+      const req = request({ host: '127.0.0.1', port: proxy.port, path: `http://pinned-http.invalid:${port}/target`, method: 'POST', headers: { 'content-length': 4 } }, (res) => {
         let body = ''; res.on('data', (data: Buffer) => { body += data.toString(); }); res.once('end', () => resolve({ status: res.statusCode, body }));
       }); req.once('error', reject); req.end('body');
     });
     expect(result).toEqual({ status: 200, body: 'accepted' });
     expect(authorization).toBe('Bearer proxy-only');
     await proxy.stop();
-    expect(records).toEqual([{ host: '127.0.0.1', decision: 'allow', sentBytes: 4, receivedBytes: 8 }]);
+    expect(records).toEqual([{ host: 'pinned-http.invalid', decision: 'allow', sentBytes: 4, receivedBytes: 8 }]);
     expect(JSON.stringify(ShellChildEnv.withEgressProxy({}, proxy.port))).not.toContain('proxy-only');
   });
 
   it('CONNECT 透明转发原始字节，关闭代理会断开隧道', async () => {
     const server = createServer((_req, res) => res.end('through-tunnel'));
     const port = await listen(server);
-    const proxy = await proxyOf({ allowedHosts: ['127.0.0.1'], allowedPorts: [port], blockPrivateRanges: false });
+    const proxy = await proxyOf({ allowedHosts: ['pinned-tunnel.invalid'], allowedPorts: [port], lookup: async () => ['127.0.0.1'], blockPrivateRanges: false });
     const text = await new Promise<string>((resolve, reject) => {
       const socket = connect(proxy.port, '127.0.0.1'); let result = ''; let established = false;
-      socket.once('connect', () => socket.write(`CONNECT 127.0.0.1:${port} HTTP/1.1\r\nHost: 127.0.0.1:${port}\r\n\r\n`));
+      socket.once('connect', () => socket.write(`CONNECT pinned-tunnel.invalid:${port} HTTP/1.1\r\nHost: pinned-tunnel.invalid:${port}\r\n\r\n`));
       socket.on('data', (data: Buffer) => {
         result += data.toString();
         if (!established) { established = true; socket.write('GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n'); }

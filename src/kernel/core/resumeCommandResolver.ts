@@ -38,7 +38,7 @@ export class ResumeCommandResolver {
     },
     approvals: ApprovalPort | undefined,
     events: readonly SessionEvent[],
-    command: ResumeCommand,
+    command: ResumeCommand & { readonly kind?: import('../../contracts/ports/runtime/agent.ts').PendingRequestKind },
     digestOfPending: string,
   ): Promise<{ readonly action: ResumeAction; readonly newCallId?: string }> {
     const original = ResumeCommandResolver.originalCallOf(events, command.requestId);
@@ -82,7 +82,7 @@ export class ResumeCommandResolver {
         throw new OmniError(ErrorCode.RESUME_INVALID, `override 缺 overrideArgs（requestId=${command.requestId}）`);
       }
       const newCallId = `${command.requestId}:override`;
-      recorder.toolCall(newCallId, original.name, { ...original.args, ...command.overrideArgs });
+      recorder.toolCall(newCallId, original.name, command.kind === 'question' ? original.args : { ...original.args, ...command.overrideArgs });
       return { action: 'override', newCallId };
     }
     return { action: 'deny' };

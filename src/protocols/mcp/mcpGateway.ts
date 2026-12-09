@@ -2,7 +2,7 @@ import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
 import type { McpConnectionHandle,McpConnectorPort } from '../../contracts/ports/mcp/mcpConnectorPort.ts';
 import type { McpServerConfig } from '../../contracts/ports/mcp/mcpServerConfig.ts';
 import type { ToolContext,ToolResult } from '../../contracts/ports/tool/tool.ts';
-import { ENV,KernelEnv,log } from '../../kernel/protocolsSupport.ts';
+import { ENV,KernelEnv,log,ApprovalSuspendedError,CancellationClassifier } from '../../kernel/protocolsSupport.ts';
 import { mcpConnector } from './mcpConnector.ts';
 import type { McpBridgeResult } from "./mcpGateway/mcpBridgeResult.ts";
 import type { McpCallToolResult,McpToolDescriptor } from './mcpProtocol.ts';
@@ -321,6 +321,7 @@ export class McpGateway {
       const result = await client.callTool(remoteName, args, context.ctxIsolation);
       return McpGateway.toToolResult(callId, result);
     } catch (error) {
+      if (ApprovalSuspendedError.is(error) || CancellationClassifier.isCancelled(error)) throw error;
       // 2026-11-12 审计 P1（M50）：错误分类——JSON-RPC 应用层错误（远端工具报错）与
       // 单次超时**不是连接死亡**：连接保持，下次调用不强制重连（旧实现把两者都当传输失败，
       // 杀子进程 + 强制 respawn + 完整 re-list + integrity 复核；远端把工具失败报成

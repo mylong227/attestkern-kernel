@@ -29,9 +29,11 @@ export class PendingRequestFactory {
     readonly target: string;
     readonly args: Record<string, unknown> | undefined;
     readonly kind?: import('../../contracts/ports/runtime/agent.ts').PendingRequestKind;
+    readonly continuation?: Readonly<Record<string, unknown>>;
   }): PendingRequest {
     return {
       requestId: input.requestId,
+      ...(input.continuation === undefined ? {} : { continuation: input.continuation }),
       kind: input.kind ?? 'approval',
       toolName: input.toolName,
       target: input.target,

@@ -7,6 +7,9 @@ import { ErrorMessage } from '../../util/errorMessage.ts';
 import { HarnessTexts } from '../../util/harnessTexts.ts';
 import { log } from '../../util/logger.ts';
 import { ReasoningBudget } from '../../util/reasoningBudget.ts';
+import { StepCancellation } from '../../core/loop/stepCancellation.ts';
+import { Shape } from '../../util/shapeGuard/shape.ts';
+import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
 import type { MemoryExtractorOptions } from "./memoryExtractor/memoryExtractorOptions.ts";
 export type { MemoryExtractorOptions } from "./memoryExtractor/memoryExtractorOptions.ts";
 
@@ -28,13 +31,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
   /** 游标跟踪的会话数上限（超出淘汰最早活跃者；512 个游标仅几 KB）。 */
   private static readonly MAX_TRACKED_SESSIONS = 512;
 
-  /**
-   * 已蒸馏事件数游标（**按会话分桶**，避免跨会话共享）。
-   *
-   * 2026-10-28 修：此前是单实例全局 `cursor`，而组合根只建一个 `MemoryExtractor`、`TurnRunner`
-   * 每回合传的是**当前会话**的全量事件。后果：会话 A 蒸馏到第 5 条后，新会话 B 只有 2 条事件
-   * ⇒ `events.slice(5)` 为空，B 永远不蒸馏且无日志（短会话长期记不住）。
-   */
+  /** 已加载的会话游标缓存；持久进度由 cursorStore 保存。 */
   private readonly cursors = new Map<string, number>();
 
   /**
@@ -56,15 +53,17 @@ export class MemoryExtractor implements MemoryExtractorPort {
     return (this.opts.now ?? Date.now)();
   }
 
-  /**
-   * 回合末调用：把自上次蒸馏以来的新事件蒸馏为持久事实并沉淀。
-   * 通过内部游标 `cursor` 仅处理增量事件，避免每回合重复蒸馏整段历史。
-   * @param events 会话事件全量序列（内部按游标取增量）。
-   * @param sessionId 沉淀事实归属的会话 id。
-   * @returns 本次新增事实数。
-   */
+  /** 抽取未消费事件；事实与持久游标写入成功后才推进进度，取消保留旧游标。 */
   public async consolidate(events: readonly SessionEvent[], sessionId: string, options?: { readonly maxEvents?: number; readonly signal?: AbortSignal | undefined }): Promise<number> {
     if (options?.signal?.aborted === true) return 0;
+    const cursorKey = `memoryConsolidationCursor:${sessionId}`;
+    if (!this.cursors.has(sessionId)) {
+      const raw = await this.opts.cursorStore?.get(cursorKey);
+      const saved: unknown = raw === undefined ? 0 : JSON.parse(raw);
+      if (!Shape.isNonNegativeInt(saved)) throw new OmniError(ErrorCode.INVALID_ARGUMENT, '记忆固化游标损坏');
+      this.setCursor(sessionId, saved);
+    }
+    StepCancellation.throwIfCancelled(options?.signal);
     const start = this.cursors.get(sessionId) ?? 0;
     const fresh = this.takeFresh(events, sessionId).slice(0, options?.maxEvents);
     if (fresh.length === 0) {
@@ -78,7 +77,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
     );
     let added = 0;
     if (transcript.length > 0) {
-      const extracted = await this.extract(transcript);
+      const extracted = await this.extract(transcript, options?.signal);
       const max = this.opts.maxFactsPerTurn ?? 8;
       // 已有事实的**字符集**指纹（近似判定的输入；每次 consolidate 重建，含本轮刚写入的）。
       // 只与**未过期**事实比对：已失效的旧事实不应再参与 duplicate/supersede 判定。
@@ -87,6 +86,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
         .filter((fact) => fact.expiresAt === undefined)
         .map((fact) => ({ id: fact.id, ...MemoryExtractor.fingerprintOf(fact.text) }));
       for (const text of extracted) {
+        StepCancellation.throwIfCancelled(options?.signal);
         if (added >= max) {
           break;
         }
@@ -156,19 +156,14 @@ export class MemoryExtractor implements MemoryExtractorPort {
         added += 1;
       }
     }
-    this.setCursor(sessionId, (start > events.length ? 0 : start) + fresh.length);
+    StepCancellation.throwIfCancelled(options?.signal);
+    const nextCursor = (start > events.length ? 0 : start) + fresh.length;
+    await this.opts.cursorStore?.set(cursorKey, JSON.stringify(nextCursor));
+    this.setCursor(sessionId, nextCursor);
     return added;
   }
 
-  /**
-   * 取本会话尚未蒸馏的事件增量。
-   *
-   * 回卷/压缩会让事件数组变短：游标超过长度时按 0 重放（去重由阶段二负责），
-   * 而不是 `slice(过大值)` 得到空数组、把新事件一起跳过。
-   * @param events 会话事件全量序列。
-   * @param sessionId 会话 id（游标按会话分桶）。
-   * @returns 尚未处理的事件切片。
-   */
+  /** 取游标后的增量；历史压缩变短时从头重放，事实去重保持幂等。 */
   private takeFresh(events: readonly SessionEvent[], sessionId: string): readonly SessionEvent[] {
     // 2026-11-11 审计 P1：游标超过长度（压缩/回卷后）必须**按 0 重放**——此前
     // `Math.min(cursor, length)` 夹取会把压缩投影出的新前缀当成「已蒸馏」静默跳过，
@@ -182,15 +177,7 @@ export class MemoryExtractor implements MemoryExtractorPort {
     return fresh;
   }
 
-  /**
-   * 写入某会话的蒸馏游标；超出跟踪上限时淘汰最早登记的会话。
-   *
-   * 为什么要上限：会话数随使用无限增长，`Map<sessionId, cursor>` 若无界就是一条缓慢泄漏。
-   * 512 个会话的游标只占几 KB，淘汰后重放由阶段二去重兜底（最多多一次模型调用）。
-   * @param sessionId 会话 id。
-   * @param cursor 已处理的事件条数。
-   * @returns 无返回值。
-   */
+  /** 更新会话游标缓存并淘汰最久未使用的会话。 */
   private setCursor(sessionId: string, cursor: number): void {
     // 先删再设：让 Map 的插入序反映「最近活跃」，淘汰时删的才是真正最旧的。
     this.cursors.delete(sessionId);
@@ -203,11 +190,8 @@ export class MemoryExtractor implements MemoryExtractorPort {
     }
   }
 
-  /** 阶段一：LLM 从回合文本抽取可跨会话复用的持久事实。
-   * @param transcript 已截断的回合对话片段。
-   * @returns 抽取出的简短事实字符串数组（解析失败为空数组）。
-   */
-  private async extract(transcript: string): Promise<string[]> {
+  /** 将增量文本送入模型；传递信号并与取消竞速，迟到结果不会继续写入。 */
+  private async extract(transcript: string, signal?: AbortSignal): Promise<string[]> {
     const prompt = HarnessTexts.memory('extractPrompt', { transcript });
     const request: ModelRequest = {
       messages: [{ role: 'user', content: prompt }],
@@ -215,8 +199,9 @@ export class MemoryExtractor implements MemoryExtractorPort {
       role: 'memory',
       reasoningEffort: ReasoningBudget.auxiliary('memory', undefined),
       maxOutputTokens: 1_500,
+      ...(signal === undefined ? {} : { signal }),
     };
-    const output = await this.model.generate(request);
+    const output = await StepCancellation.wait(this.model.generate(request), signal);
     return MemoryExtractor.parseFacts(output.text ?? '');
   }
 

@@ -5,6 +5,34 @@ import type { McpTaskRecord, McpInputRequest } from '../../src/contracts/public.
 
 /** R4'：Tasks 驱动循环 + MRTR↔R1 桥契约。 */
 describe('McpTaskLoop', () => {
+  it('回答期间取消后不得发送 tasks/update 或返回 completed', async () => {
+    const controller = new AbortController(); let updates = 0;
+    await expect(McpTaskLoop.waitForTerminal({
+      get: async () => ({ taskId: 'cancel-input', status: 'input_required' }),
+      onInputRequired: async () => { controller.abort('stop-input'); return {}; },
+      update: async () => { updates += 1; return { taskId: 'cancel-input', status: 'completed' }; },
+    }, 'cancel-input', { signal: controller.signal })).rejects.toThrow(/取消/);
+    expect(updates).toBe(0);
+  });
+
+  it('回答器不处理信号时取消仍立即释放等待', async () => {
+    const controller = new AbortController(); let entered: (() => void) | undefined;
+    const ready = new Promise<void>((resolve) => { entered = resolve; });
+    const waiting = McpTaskLoop.waitForTerminal({
+      get: async () => ({ taskId: 'pending-input', status: 'input_required' }),
+      onInputRequired: () => { entered?.(); return new Promise<never>(() => {}); },
+      update: async () => { throw new Error('取消后不应回填'); },
+    }, 'pending-input', { signal: controller.signal });
+    await ready; controller.abort('stop-pending');
+    await expect(waiting).rejects.toThrow(/取消/);
+  });
+
+  it('获取终态期间取消不得返回成功', async () => {
+    const controller = new AbortController();
+    await expect(McpTaskLoop.waitForTerminal({
+      get: async () => { controller.abort('stop-get'); return { taskId: 'cancel-get', status: 'completed' }; },
+    }, 'cancel-get', { signal: controller.signal })).rejects.toThrow(/取消/);
+  });
   it('task_input 复用 PendingRequest 与令牌校验，响应经 tasks/update 回填', async () => {
     let responses: unknown;
     const task = await McpTaskLoop.waitForTerminal({ get: async () => record('input_required', 1), update: async (_id, input) => { responses = input; return record('completed', 1); } }, 't1', {
@@ -252,6 +280,14 @@ describe('McpTaskLoop', () => {
 describe('McpMrtrResumeBridge', () => {
   const request = (id: string, prompt?: string): McpInputRequest =>
     ({ id, ...(prompt !== undefined ? { prompt } : {}), raw: {} });
+
+  it.each([undefined, null, 'text', []])('格式错误的改答被拒绝（case %#）', async (overrideArgs) => {
+    const bridge = new McpMrtrResumeBridge({ resolve: async (requests) => {
+      const raw = requests[0]!.raw as { pendingRequest: { resumeToken: string } };
+      return [{ id: 'q1', value: { action: 'override', resumeToken: raw.pendingRequest.resumeToken, overrideArgs } }];
+    } });
+    await expect(bridge.resolve([request('q1')])).rejects.toMatchObject({ code: 'RESUME_INVALID' });
+  });
 
   it('无回答器 fail-closed（NOT_CONFIGURED）', async () => {
     const bridge = new McpMrtrResumeBridge(undefined);

@@ -38,8 +38,8 @@ describe('TimeHorizonMeter', () => {
     expect(report.overall.p80).toBe(30);
   });
 
-  it('失败带起点：成功率跌破阈值的时长即分界', () => {
-    // 5/10/20 成、40 失败：累计成功率在 40 处从 1.0 跌到 0.75（<0.8）⇒ p80=40；
+  it('成功率跌破时返回最后达标时长', () => {
+    // 5/10/20 成、40 失败：40 处累计成功率 0.75，最后满足 0.8 的时长为 20。
     // p50：0.75 仍 ≥0.5，全序列最小 0.75 ≥ 0.5 ⇒ 上界 40。
     const report = TimeHorizonMeter.measure([
       sample('a', 5, true),
@@ -47,7 +47,7 @@ describe('TimeHorizonMeter', () => {
       sample('c', 20, true),
       sample('d', 40, false),
     ]);
-    expect(report.overall.p80).toBe(40);
+    expect(report.overall.p80).toBe(20);
     expect(report.overall.p50).toBe(40);
   });
 
@@ -59,6 +59,18 @@ describe('TimeHorizonMeter', () => {
     expect(report.byTier.L1?.samples).toBe(1);
     expect(report.byTier.L3?.samples).toBe(1);
     expect(report.overall.samples).toBe(2);
+  });
+
+  it('首个未达标时长不计入能力窗口；从未达标返回零', () => {
+    const report = TimeHorizonMeter.measure([sample('a', 10, true), sample('b', 20, false), sample('c', 30, false)]);
+    expect(report.overall).toEqual({ samples: 3, p50: 20, p80: 10 });
+    expect(TimeHorizonMeter.measure([sample('none', 10, false)]).overall).toEqual({ samples: 1, p50: 0, p80: 0 });
+  });
+
+  it('同一时长先合并，排列不影响结果', () => {
+    const entries = [sample('fail', 10, false), sample('pass', 10, true), sample('long', 20, true)];
+    expect(TimeHorizonMeter.measure(entries)).toEqual(TimeHorizonMeter.measure([...entries].reverse()));
+    expect(TimeHorizonMeter.measure(entries).overall).toEqual({ samples: 3, p50: 20, p80: 0 });
   });
 
   it('同输入两次统计逐字段一致（确定性）', () => {

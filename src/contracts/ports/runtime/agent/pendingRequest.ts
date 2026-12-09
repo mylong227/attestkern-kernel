@@ -9,6 +9,8 @@ import type { PendingRequestKind } from './pendingRequestKind.ts';
 
 /** 一次挂起回合中的单个待裁决项（与 `turn_interrupted` 事件 payload 同构）。 */
 export interface PendingRequest {
+  /** 可序列化的协议续跑现场，与挂起项一起由 StoragePort 保存。 */
+  readonly continuation?: Readonly<Record<string, unknown>> | undefined;
   /** 请求 id：审批路径取 `ApprovalRequest.callId`（缺此回退工具调用 id），提问取问题组 id。 */
   readonly requestId: string;
   /** 挂起来源类别。 */

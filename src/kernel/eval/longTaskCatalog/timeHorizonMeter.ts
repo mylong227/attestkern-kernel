@@ -2,14 +2,7 @@
 import type { TimeHorizonReport } from './timeHorizonReport.ts';
 import type { TimeHorizonBucket } from './timeHorizonBucket.ts';
 import type { TimeHorizonSample } from './timeHorizonSample.ts';
-/**
- * 时间窗计量（R5，METR 口径移植）。
- *
- * 纯函数：输入「任务 × 成败」样本，输出 50%/80% 双阈值（分钟）。横轴是
- * `spec.humanMinutes`（人类预估时长），未标注的样本不参与统计（不臆造）。
- * 判定规则（确定性）：把样本按时长升序排列后，从短到长累计，找到**累计成功率
- * 首次跌破阈值**的前一个时长作为分界——即「短于该时长的任务有 ≥阈值 概率被解出」。
- */
+/** 按人类时长分组累计成功率，返回 50%/80% 的最后达标时长；未标注样本不计量。 */
 export class TimeHorizonMeter {
   // 纯静态类：禁止实例化——没有任何实例构造路径，v8 函数计数恒为未执行。
   /* v8 ignore next */
@@ -47,23 +40,25 @@ export class TimeHorizonMeter {
   }
 
   /**
-   * 阈值插值：按时长升序累计成功率，取**首次跌破阈值前一个时长**；全部样本都 ≥阈值
-   * 时返回最长时长（上界即观测上限）。
+   * 同时长样本合并后累计成功率，返回首次跌破前的最后达标时长；从未达标则为 0。
    */
   private static threshold(
     labeled: readonly { minutes: number; success: boolean }[],
     ratio: number,
   ): number {
-    let successes = 0;
-    let boundary = labeled[0]!.minutes;
-    for (let index = 0; index < labeled.length; index += 1) {
-      const entry = labeled[index]!;
-      if (entry.success) successes += 1;
-      boundary = entry.minutes;
-      if (successes / (index + 1) < ratio) {
-        // 跌破：分界取前一个不同时长（首个更长样本即失败带起点）。
-        return entry.minutes;
-      }
+    const buckets = new Map<number, { count: number; successes: number }>();
+    for (const entry of labeled) {
+      const bucket = buckets.get(entry.minutes) ?? { count: 0, successes: 0 };
+      bucket.count += 1;
+      bucket.successes += Number(entry.success);
+      buckets.set(entry.minutes, bucket);
+    }
+    let successes = 0; let count = 0; let boundary = 0;
+    for (const [minutes, bucket] of buckets) {
+      successes += bucket.successes;
+      count += bucket.count;
+      if (successes / count < ratio) return boundary;
+      boundary = minutes;
     }
     return boundary;
   }

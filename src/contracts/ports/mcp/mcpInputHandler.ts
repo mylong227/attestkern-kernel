@@ -12,5 +12,5 @@ export interface McpInputHandler {
    * @param requests 请求列表（非空）。
    * @returns 回答列表；缺失的请求由客户端视为未回答并 fail-closed。
    */
-  resolve(requests: readonly McpInputRequest[]): Promise<readonly McpInputResponse[]>;
+  resolve(requests: readonly McpInputRequest[], context?: { readonly requestState?: string | undefined }): Promise<readonly McpInputResponse[]>;
 }

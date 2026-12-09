@@ -1,53 +1,44 @@
 import type { McpInputHandler, McpInputRequest, McpInputResponse } from '../../contracts/ports/mcp/mcpInputHandler.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
-import { createHash, randomBytes } from 'node:crypto';
+import { AgentResumeGate, ApprovalSuspendedError, PendingRequestFactory, Shape } from '../../kernel/protocolsSupport.ts';
 
-/**
- * MRTR ↔ R1 桥（R4'）：把 MCP `input_required` 的输入请求以**挂起恢复**语义交给宿主。
- *
- * 形态对齐 R1 `ResumeCommand`：宿主先收到挂起视图（含 resumeToken，随 `raw` 下发），
- * 裁决回来时若回答携带 `ResumeCommand` 形状则按 token 校验后拆出真实值（approve=true /
- * deny=false / override=overrideArgs）；普通回答原样透传。伪造 token fail-closed
- * 拒绝（RESUME_INVALID）。协议侧无 SessionRecorder——审计由宿主在回答器里落账，
- * 本桥只做形状桥接与 token 校验。
- */
+/** MRTR 输入桥：内核调用走 R1 持久挂起恢复，独立客户端走宿主回答器。 */
 export class McpMrtrResumeBridge {
-  /** digest 规则与内核 PendingRequestFactory 同构（sha256 键序规范化；协议侧不 import kernel）。 */
-  private static digestOf(args: unknown): string {
-    const keys = Object.keys(args ?? {}).sort();
-    const canonical = keys
-      .map((key) => `${key}=${JSON.stringify((args as Record<string, unknown>)?.[key] ?? null)}`)
-      .join('&');
-    return createHash('sha256').update(canonical).digest('hex');
+  /** 取已认证并经 StoragePort 往返的现场，补入首个重试请求，避免再次发起原始调用。 */
+  public static resume(): { readonly inputResponses: Record<string, unknown>; readonly requestState?: string } | undefined {
+    const command = AgentResumeGate.currentTool()?.resume;
+    const context = command?.continuation;
+    if (context === undefined) return undefined;
+    const check = Shape.objectOf({ protocol: Shape.literal('mcp'), requestState: Shape.optional(Shape.isString), requests: Shape.arrayOf(Shape.objectOf({ id: Shape.isString })) });
+    if (!check(context)) throw new OmniError(ErrorCode.RESUME_INVALID, 'MRTR 恢复现场损坏');
+    const ids = new Set(context.requests.map((request) => request.id));
+    const responses = command?.action === 'approve' ? Object.fromEntries([...ids].map((id) => [id, { accept: true, content: true }])) : command?.overrideArgs?.['inputResponses'];
+    if (!Shape.isObject(responses) || ids.size !== context.requests.length || Object.keys(responses).length !== ids.size || [...ids].some((id) => !Object.hasOwn(responses, id))) {
+      throw new OmniError(ErrorCode.RESUME_INVALID, 'MRTR 恢复须逐项提供 inputResponses');
+    }
+    return { inputResponses: responses, ...(context.requestState === undefined ? {} : { requestState: context.requestState }) };
   }
 
-  private static newToken(): string {
-    return randomBytes(16).toString('hex');
-  }
-
-  /** 在途挂起（requestId -> token）。 */
-  private readonly outstanding = new Map<string, string>();
-
-  /**
-   * @param delegate 宿主的最终回答回路（UI/CLI/脚本）；无则整桥 fail-closed（抛 NOT_CONFIGURED）。
-   */
+  /** 独立客户端可注入回答器；内核调用由 R1 接管。 */
   public constructor(private readonly delegate: McpInputHandler | undefined) {}
 
-  /**
-   * MRTR 输入回路：把请求桥为挂起 → 等宿主回答 → 构造回答。
-   * @param requests server 的输入请求（非空）。
-   * @returns 回答列表（与请求同序）。
-   * @throws OmniError 无 delegate（NOT_CONFIGURED）或回答 token 不符（RESUME_INVALID）。
-   */
-  public async resolve(requests: readonly McpInputRequest[]): Promise<readonly McpInputResponse[]> {
+  /** 保存当前工具的协议现场并挂起；无内核上下文时委托宿主回答。 */
+  public async resolve(requests: readonly McpInputRequest[], context?: { readonly requestState?: string | undefined }): Promise<readonly McpInputResponse[]> {
+    const tool = AgentResumeGate.currentTool();
+    if (tool !== undefined) {
+      throw new ApprovalSuspendedError(PendingRequestFactory.approval({
+        requestId: tool.call.id, toolName: tool.call.name, args: tool.call.arguments,
+        kind: 'question', target: requests.map((request) => request.prompt ?? request.id).join('; '),
+        continuation: { protocol: 'mcp', requests, ...(context?.requestState === undefined ? {} : { requestState: context.requestState }) },
+      }));
+    }
     if (this.delegate === undefined) {
       throw new OmniError(ErrorCode.NOT_CONFIGURED, 'MRTR 桥未注入宿主回答器：fail-closed 拒绝');
     }
     const tokens = new Map<string, string>();
     const decorated = requests.map((request) => {
-      const token = McpMrtrResumeBridge.newToken();
+      const token = PendingRequestFactory.newResumeToken();
       tokens.set(request.id, token);
-      this.outstanding.set(request.id, token);
       return {
         ...request,
         raw: {
@@ -56,7 +47,7 @@ export class McpMrtrResumeBridge {
             kind: 'question',
             toolName: 'mcp',
             target: request.prompt ?? request.id,
-            payloadDigest: McpMrtrResumeBridge.digestOf(undefined),
+            payloadDigest: PendingRequestFactory.digestOf(undefined),
             createdAtMs: Date.now(),
             resumeToken: token,
           },
@@ -64,12 +55,8 @@ export class McpMrtrResumeBridge {
         },
       };
     });
-    try {
-      const responses = await this.delegate.resolve(decorated);
-      return responses.map((response) => McpMrtrResumeBridge.unwrap(response, tokens));
-    } finally {
-      for (const id of tokens.keys()) this.outstanding.delete(id);
-    }
+    const responses = await this.delegate.resolve(decorated, context);
+    return responses.map((response) => McpMrtrResumeBridge.unwrap(response, tokens));
   }
 
   /** 拆包：ResumeCommand 形状回答校验 token 后还原值；普通回答原样透传。 */
@@ -78,17 +65,19 @@ export class McpMrtrResumeBridge {
     tokens: ReadonlyMap<string, string>,
   ): McpInputResponse {
     const value = response.value;
-    if (value === null || typeof value !== 'object' || Array.isArray(value)) return response;
-    const command = value as { action?: unknown; resumeToken?: unknown; overrideArgs?: unknown };
-    if (typeof command.action !== 'string' || typeof command.resumeToken !== 'string') {
-      return response;
-    }
+    if (!Shape.isObject(value)) return response;
+    const args = value['overrideArgs'];
+    const check = Shape.objectOf({ action: Shape.isString, resumeToken: Shape.isString });
+    if (!check(value)) return response;
+    const command = value;
     const token = tokens.get(response.id);
     if (token === undefined || command.resumeToken !== token) {
       throw new OmniError(ErrorCode.RESUME_INVALID, `MRTR 回答 token 不符（requestId=${response.id}）`);
     }
-    if (command.action === 'override' && command.overrideArgs !== undefined) {
-      return { id: response.id, value: command.overrideArgs };
+    if (!['approve', 'deny', 'override'].includes(command.action)) throw new OmniError(ErrorCode.RESUME_INVALID, 'MRTR 恢复动作无效');
+    if (command.action === 'override') {
+      if (!Shape.isObject(args)) throw new OmniError(ErrorCode.RESUME_INVALID, 'MRTR override 须提供对象参数');
+      return { id: response.id, value: args };
     }
     return { id: response.id, value: command.action === 'approve' };
   }

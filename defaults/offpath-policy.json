@@ -3,10 +3,6 @@
   "note": "索引不可达文件的逐文件登记（2026-12-05 由 prefix 改为 file：大前缀会把任何新不可达文件自动放行）。新增可选文件必须显式登记理由，否则 offpath:check 红。",
   "allowed": [
     {
-      "file": "src/protocols/mcp/mcpMrtrResumeBridge.ts",
-      "reason": "R4' MRTR↔R1 桥（mcp 子路径导出，宿主显式注入）"
-    },
-    {
       "file": "src/kernel/eval/longTaskCatalog/timeHorizonMeter.ts",
       "reason": "R5 时间窗计量（eval 子路径导出的纯函数）"
     },
@@ -233,10 +229,6 @@
     {
       "file": "src/protocols/acp/acpStdioTransport.ts",
       "reason": "MCP / ACP / AG-UI 协议服务器，按宿主需要启用"
-    },
-    {
-      "file": "src/kernel/adapters/kv/jsonFileKv.ts",
-      "reason": "可选集成适配器（模型/沙箱/存储/工具等由宿主或配置显式选用）"
     },
     {
       "file": "src/kernel/receipts/anchors/rfc3161Anchor.ts",

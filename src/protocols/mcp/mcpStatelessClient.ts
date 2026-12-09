@@ -1,4 +1,5 @@
 import type { McpClientPort } from '../../contracts/ports/mcp/mcpClientPort.ts';
+import { McpMrtrResumeBridge } from './mcpMrtrResumeBridge.ts';
 import type {
 McpCallToolResult,
 McpInitializeResult,
@@ -28,14 +29,7 @@ import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
 export type { McpStatelessClientOptions } from "./mcpStatelessClient/mcpStatelessClientOptions.ts";
 export type { McpSubscription,McpSubscriptionHandlers } from './mcpStatelessSubscriptions.ts';
 
-/**
- * MCP 2026-07-28 无状态客户端。
- *
- * 与 `McpClient` 的差别：不发送 `initialize` 握手；每个请求都在 `_meta` 里带协议版本、客户端能力、
- * 客户端信息与 OTel trace 上下文；用 `server/discover` 做版本/能力发现；支持 MRTR（`input_required`
- * → `inputResponses` 重试，原样回传 `requestState`）与 `subscriptions/listen` 长生命周期订阅。
- * 旧 server 仍走 `McpClient`（双栈由连接器按 env 选择，不破坏既有路径）。
- */
+/** MCP V2 无状态客户端：每请求携元信息，复用 MRTR 持久恢复与订阅驱动器。 */
 export class McpStatelessClient implements McpClientPort {
   /** 请求 id → 等待中的响应处理器（普通请求）。 */
   private readonly pending = new PendingRequests<number, RpcResponse>();
@@ -120,13 +114,7 @@ export class McpStatelessClient implements McpClientPort {
     return result.tools ?? [];
   }
 
-  /**
-   * 调用工具（MRTR：`input_required` → 宿主回答 → 带 `inputResponses` + `requestState` 重试）。
-   * @param name 工具名。
-   * @param args 工具参数。
-   * @param ctxIsolation CTA 信封（可选；写入 `_meta.ctxIsolation`）。
-   * @returns 调用结果。
-   */
+  /** 调用远端工具；恢复时携原 requestState 与回答重试，后续输入轮次可再次挂起。 */
   public async callTool(
     name: string,
     args: Record<string, unknown>,
@@ -141,6 +129,7 @@ export class McpStatelessClient implements McpClientPort {
       {
         name,
         arguments: args,
+        ...McpMrtrResumeBridge.resume(),
       },
       extraMeta,
     )) as McpCallToolResult & {
@@ -155,7 +144,7 @@ export class McpStatelessClient implements McpClientPort {
           'MCP_INPUT_REQUIRED: ' + `resultType=input_required 但没有 inputRequests/requestState`,
         );
       }
-      const responses = await this.answers.responsesFor(requests);
+      const responses = await this.answers.responsesFor(requests, { requestState: result.requestState });
       const retry: Record<string, unknown> = {
         name,
         arguments: args,

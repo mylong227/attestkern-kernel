@@ -44,6 +44,7 @@ export class McpMrtrAnswers {
    */
   public async responsesFor(
     requests: readonly McpInputRequest[],
+    context?: { readonly requestState?: string | undefined },
   ): Promise<McpInputResponses | undefined> {
     if (requests.length === 0) return undefined;
     if (this.handler === undefined) {
@@ -52,7 +53,7 @@ export class McpMrtrAnswers {
           `请在宿主侧注入回答器（无 UI 时 fail-closed，不自动猜测）`,
       );
     }
-    const responses = await this.handler.resolve(requests);
+    const responses = await this.handler.resolve(requests, context);
     const answered = new Set(responses.map((response) => response.id));
     const missing = requests.filter((request) => !answered.has(request.id));
     if (missing.length > 0) {

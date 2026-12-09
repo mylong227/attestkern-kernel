@@ -1,4 +1,5 @@
 import type { ToolGatePort } from '../../contracts/ports/runtime/toolGatePort.ts';
+import { AgentResumeGate } from './agent/agentResumeGate.ts';
 import type { ToolResourceGatePort } from '../../contracts/ports/runtime/toolResourceGatePort.ts';
 import type { CapFlowPort } from '../../contracts/ports/security/capflow.ts';
 import type { ToolCall,ToolContext,ToolResult } from '../../contracts/ports/tool/tool.ts';
@@ -445,7 +446,7 @@ export class StepToolExecutor {
         this.capflow?.observe(call.name);
         return nativeOutcome;
       }
-      const result = await this.execution.execute(call, executionContext);
+      const result = await AgentResumeGate.withTool(call, context.sessionId, () => this.execution.execute(call, executionContext));
       this.effects.finish(effectId, result.ok, result.error);
       // M45 校准观测：真实执行结果入校准集（parse-error / 门禁拒绝 / 委托拒绝等
       // 结构性路径在更早分支返回，不经过这里——口径与 AutonomyCalibrator 头注一致）。

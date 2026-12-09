@@ -28,8 +28,15 @@ export class EgressProxy {
 
   /** 启动代理；HTTP 解析由 Node 负责，支持分片请求头。 */
   public async start(): Promise<void> {
-    const server = createServer((req, res) => { try { this.forward(req, res); } catch { this.audit('', 'error', { sentBytes: 0, receivedBytes: 0 }); res.writeHead(502).end(); } });
-    server.on('connect', (req, client, head) => this.tunnel(req, client, head));
+    const server = createServer((req, res) => { void this.forward(req, res).catch(() => {
+      this.audit('', 'error', { sentBytes: 0, receivedBytes: 0 });
+      if (!res.headersSent) res.writeHead(502);
+      res.end();
+    }); });
+    server.on('connect', (req, client, head) => { void this.tunnel(req, client, head).catch(() => {
+      this.audit('', 'error', { sentBytes: 0, receivedBytes: 0 });
+      client.end('HTTP/1.1 502 Bad Gateway\r\n\r\n');
+    }); });
     server.on('connection', (socket) => this.track(socket));
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
@@ -56,13 +63,14 @@ export class EgressProxy {
     socket.on('error', () => socket.destroy());
   }
 
-  private admit(url: URL): void {
-    this.guard.assertAllowed(url);
+  private async admit(url: URL): Promise<string> {
+    const addresses = await this.guard.resolveAllowed(url);
     const port = Number(url.port || (url.protocol === 'https:' ? 443 : 80));
     const ports = this.options.allowedPorts ?? [];
     if (port < 1 || port > 65535 || (url.protocol !== 'http:' && url.protocol !== 'https:') || (ports.length > 0 && !ports.includes(port))) {
       throw new EgressBlockedError('出站协议或端口被拒绝', url.origin);
     }
+    return addresses[0]!;
   }
 
   private audit(host: string, decision: 'allow' | 'deny' | 'error', bytes: { readonly sentBytes: number; readonly receivedBytes: number }): void {
@@ -70,14 +78,15 @@ export class EgressProxy {
     catch { log.warn('egress.audit.failed', { host }); }
   }
 
-  private forward(req: IncomingMessage, res: ServerResponse): void {
-    let url: URL; let host = '';
-    try { url = new URL(req.url ?? ''); host = url.hostname; this.admit(url); }
+  private async forward(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    let url: URL; let address: string; let host = '';
+    try { url = new URL(req.url ?? ''); host = url.hostname; address = await this.admit(url); }
     catch {
       this.audit(host, 'deny', { sentBytes: 0, receivedBytes: 0 });
       res.writeHead(403).end();
       return;
     }
+    if (req.destroyed || !this.running) return;
     const headers = { ...req.headers, ...this.options.injectCredentials?.[url.hostname] };
     delete headers['proxy-authorization'];
     delete headers['proxy-connection'];
@@ -86,7 +95,8 @@ export class EgressProxy {
     let sent = 0;
     let received = 0;
     let decision: 'allow' | 'error' = 'allow';
-    const upstream = (url.protocol === 'https:' ? httpsRequest : request)(url, { method: req.method, headers }, (response) => {
+    const options = { method: req.method, headers, hostname: address, servername: url.hostname.replace(/^\[|\]$/gu, '') };
+    const upstream = (url.protocol === 'https:' ? httpsRequest : request)(url, options, (response) => {
       res.writeHead(response.statusCode ?? 502, response.headers);
       response.on('data', (data: Buffer) => { received += data.length; });
       response.pipe(res);
@@ -100,18 +110,19 @@ export class EgressProxy {
     req.pipe(upstream);
   }
 
-  private tunnel(req: IncomingMessage, client: Duplex, head: Buffer): void {
-    let url: URL; let host = '';
+  private async tunnel(req: IncomingMessage, client: Duplex, head: Buffer): Promise<void> {
+    let url: URL; let address: string; let host = '';
     try {
       url = new URL(`https://${req.url ?? ''}`); host = url.hostname;
-      this.admit(url);
+      address = await this.admit(url);
       if (this.options.injectCredentials?.[url.hostname] !== undefined) throw new EgressBlockedError('凭证目标需绝对 URI 通道', url.origin);
     } catch {
       this.audit(host, 'deny', { sentBytes: 0, receivedBytes: 0 });
       client.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
       return;
     }
-    const upstream = connect({ host: url.hostname, port: Number(url.port || 443) });
+    if (client.destroyed || !this.running) return;
+    const upstream = connect({ host: address, port: Number(url.port || 443) });
     this.track(upstream);
     let sent = head.length;
     let received = 0;

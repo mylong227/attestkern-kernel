@@ -2,6 +2,7 @@ import type { SessionEvent } from '../../contracts/ports/runtime/event.ts';
 import { HarnessTexts } from '../util/harnessTexts.ts';
 import type { InterruptedToolCall } from "./interruptedToolCalls/interruptedToolCall.ts";
 import { ToolCallPairs } from './toolCallPairs.ts';
+import { Shape } from '../util/shapeGuard/shape.ts';
 export type { InterruptedToolCall } from "./interruptedToolCalls/interruptedToolCall.ts";
 
 /**
@@ -76,15 +77,12 @@ export class InterruptedToolCalls {
       .map((call) => ({ callId: call.callId, name: call.name ?? '?' }));
   }
 
-  /**
-   * R1：从事件流读取回合挂起项（最近一条 `turn_interrupted` 的 pendingRequests）。
-   * @param events 完整历史事件（按时间顺序）。
-   * @returns 挂起项数组（无挂起时为空）。
-   */
+  /** 从最新挂起事件恢复未消费请求及协议现场，turn_resumed 消耗对应请求。 */
   public static suspendedRequestsOf(
     events: readonly SessionEvent[],
-  ): { requestId: string; resumeToken: string; payloadDigest: string; kind?: import('../../contracts/ports/runtime/agent.ts').PendingRequestKind }[] {
-    let latest: { requestId: string; resumeToken: string; payloadDigest: string; kind?: import('../../contracts/ports/runtime/agent.ts').PendingRequestKind }[] = [];
+  ): (Pick<import('../../contracts/ports/runtime/agent.ts').PendingRequest, 'requestId' | 'resumeToken' | 'payloadDigest' | 'continuation'> & { kind?: import('../../contracts/ports/runtime/agent.ts').PendingRequestKind })[] {
+    const check = Shape.objectOf({ requestId: Shape.isString, resumeToken: Shape.isString, payloadDigest: Shape.optional(Shape.isString), kind: Shape.optional(Shape.isString), continuation: Shape.optional(Shape.isObject) });
+    let latest: ReturnType<typeof InterruptedToolCalls.suspendedRequestsOf> = [];
     for (const event of events) {
       if (event.type === 'turn_resumed') {
         const id = (event.payload as { requestId?: string }).requestId;
@@ -93,17 +91,15 @@ export class InterruptedToolCalls {
       }
       if (event.type !== 'turn_interrupted') continue;
       const raw = (event.payload as { pendingRequests?: unknown } | undefined)?.pendingRequests;
-      if (!Array.isArray(raw)) continue;
+      if (!Shape.isArray(raw)) continue;
       latest = raw
-        .filter((entry): entry is Record<string, unknown> =>
-          typeof entry === 'object' && entry !== null &&
-          typeof (entry as Record<string, unknown>)['requestId'] === 'string' &&
-          typeof (entry as Record<string, unknown>)['resumeToken'] === 'string')
+        .filter(check)
         .map((entry) => ({
           requestId: entry['requestId'] as string,
           kind: (entry['kind'] ?? 'approval') as import('../../contracts/ports/runtime/agent.ts').PendingRequestKind,
           resumeToken: entry['resumeToken'] as string,
           payloadDigest: typeof entry['payloadDigest'] === 'string' ? entry['payloadDigest'] : '',
+          ...(entry.continuation === undefined ? {} : { continuation: entry.continuation }),
         }));
     }
     return latest;

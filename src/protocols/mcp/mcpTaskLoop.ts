@@ -1,6 +1,6 @@
 import type { McpTaskRecord, McpTaskStatus } from '../../contracts/ports/mcp/mcpTaskPort.ts';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
-import { PendingRequestFactory } from '../../kernel/protocolsSupport.ts';
+import { PendingRequestFactory, StepCancellation } from '../../kernel/protocolsSupport.ts';
 import type { McpTaskLoopOptions } from "./mcpTaskLoop/mcpTaskLoopOptions.ts";
 export type { McpTaskLoopOptions } from "./mcpTaskLoop/mcpTaskLoopOptions.ts";
 
@@ -50,8 +50,9 @@ export class McpTaskLoop {
         : undefined;
     const cancelled = (where: string): OmniError =>
       new OmniError(ErrorCode.UNKNOWN, `MCP 任务轮询被取消（${where}）: ${String(abortedNow())}`);
+    const wait = <T>(pending: Promise<T>): Promise<T> => StepCancellation.wait(pending, options.signal, () => cancelled('await'));
     if (abortedNow() !== undefined) throw cancelled('entry');
-    let task = await McpTaskLoop.require(primitives.get, taskId);
+    let task = await wait(McpTaskLoop.require(primitives.get, taskId));
     while (!McpTaskLoop.isTerminal(task.status)) {
       if (abortedNow() !== undefined) throw cancelled('poll');
       if (Date.now() > deadline) {
@@ -60,27 +61,27 @@ export class McpTaskLoop {
       if (task.status === 'input_required' && primitives.update !== undefined && (primitives.onInputRequired !== undefined || options.onPendingRequest !== undefined)) {
         const requests = task.inputRequests ?? {};
         const pending = PendingRequestFactory.approval({ requestId: taskId, toolName: 'tasks/update', target: taskId, args: requests, kind: 'task_input' });
-        const command = await options.onPendingRequest?.(pending);
+        const command = await wait(Promise.resolve(options.onPendingRequest?.(pending)));
         if (options.onPendingRequest !== undefined && command === undefined) throw new OmniError(ErrorCode.RESUME_INVALID, 'task_input 缺少恢复命令');
         if (command !== undefined) {
           if (command.requestId !== pending.requestId) throw new OmniError(ErrorCode.RESUME_INVALID, 'task_input requestId 不匹配');
           PendingRequestFactory.assertResumeMatches(pending, command);
           if (command.action !== 'override') throw new OmniError(ErrorCode.RESUME_INVALID, 'task_input 必须以 overrideArgs 提交响应');
         }
-        const responses = command?.overrideArgs ?? await primitives.onInputRequired?.(requests);
-        const updated = await primitives.update(taskId, responses);
+        const responses = command?.overrideArgs ?? await wait(Promise.resolve(primitives.onInputRequired?.(requests)));
+        const updated = await wait(primitives.update(taskId, responses));
         // update 返回 undefined（快照非法/任务瞬失）时保留上一次快照继续轮询；
         // get 侧推进由 require() 拉取最新快照承担——这里补一次轮询拉新，防死循环。
         if (updated !== undefined) {
           task = updated;
         } else {
           await McpTaskLoop.sleep(Math.max(deadline - Date.now(), 1), options.signal);
-          task = await McpTaskLoop.require(primitives.get, taskId);
+          task = await wait(McpTaskLoop.require(primitives.get, taskId));
         }
       } else {
         const pollMs = Math.max(task.pollIntervalMs ?? minPollMs, minPollMs);
         await McpTaskLoop.sleep(Math.min(pollMs, Math.max(deadline - Date.now(), 1)), options.signal);
-        task = await McpTaskLoop.require(primitives.get, taskId);
+        task = await wait(McpTaskLoop.require(primitives.get, taskId));
       }
     }
     return task;

@@ -54,7 +54,7 @@ export class StepRunner {
       target: `${this.deps.workspaceRoot}/.omniharness/longterm`,
       onEvent: (record) => this.deps.recorder.audit({ effect: record }),
     });
-    await consolidator.runOnce(this.deps.recorder.sessionId(), this.deps.recorder.allEvents());
+    await consolidator.runOnce(this.deps.recorder.sessionId(), this.deps.recorder.allEvents(), this.deps.signal);
   }
   private contextMs: number = 0;
   private readonly tokenBudget: TurnTokenBudget;

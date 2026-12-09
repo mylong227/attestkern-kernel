@@ -7,6 +7,8 @@ ToolResult,
 } from '../../../contracts/ports/tool/tool.ts';
 import type { ToolHandler } from '../../../contracts/ports/tool/toolHandler.ts';
 import type { ToolRegistryPort } from '../../../contracts/ports/tool/toolRegistryPort.ts';
+import { ApprovalSuspendedError } from '../../core/approvalSuspendedError.ts';
+import { CancellationClassifier } from '../../util/cancellationClassifier.ts';
 import { ErrorMessage } from '../../util/errorMessage.ts';
 import type { RegisteredTool } from "./registryToolPort/registeredTool.ts";
 import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
@@ -77,7 +79,7 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
   /** 执行工具调用（校验 → 分发 → 兜底错误）。
    * @param call 模型发起的工具调用（工具名与实参）。
    * @param context 本次调用的上下文（取消信号、审批端口等）。
-   * @returns 工具执行结果；未知工具、校验失败或处理器抛错时返回失败结果而不抛异常。
+   * @returns 普通错误返回失败结果；挂起与取消控制流原样透传。
    */
   public async execute(call: ToolCall, context: ToolContext): Promise<ToolResult> {
     const entry = this.tools.get(call.name);
@@ -97,6 +99,7 @@ export class RegistryToolPort implements ToolPort, ToolRegistryPort {
       // 在此处归一即可让「任何工具都无法破坏该不变量」，而不是逐个工具自查。
       return { ...result, callId: call.id };
     } catch (error) {
+      if (ApprovalSuspendedError.is(error) || CancellationClassifier.isCancelled(error, context.signal)) throw error;
       return this.failure(call.id, ErrorMessage.of(error));
     }
   }

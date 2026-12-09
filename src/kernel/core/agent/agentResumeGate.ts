@@ -1,5 +1,6 @@
 import { ErrorCode, OmniError } from '../../../contracts/errors/omniError.ts';
-import type { ResumeCommand, PendingRequestKind } from '../../../contracts/ports/runtime/agent.ts';
+import type { ResumeCommand, PendingRequestKind, PendingRequest } from '../../../contracts/ports/runtime/agent.ts';
+import type { ToolCall } from '../../../contracts/ports/tool/tool.ts';
 import { ResumeCommandResolver } from '../resumeCommandResolver.ts';
 import type { SessionEvent } from '../../../contracts/ports/runtime/event.ts';
 import { InterruptedToolCalls } from '../interruptedToolCalls.ts';
@@ -13,12 +14,27 @@ export class AgentResumeGate {
   private constructor() {}
 
   /** 待落流的恢复命令（continueSession 开场时按序消费并落 turn_resumed 事件）。 */
-  private static readonly scope = new AsyncLocalStorage<{ sessionId: string; calls: import('../../../contracts/ports/tool/tool.ts').ToolCall[]; approvals: Set<string>; responses: Map<string, { readonly answers: unknown; readonly token: string }> }>();
+  private static readonly scope = new AsyncLocalStorage<{ sessionId: string; calls: ToolCall[]; approvals: Set<string>; responses: Map<string, { readonly answers: unknown; readonly token: string }>; continuations: Map<string, ResumeCommand & Pick<PendingRequest, 'continuation'>> }>();
+  private static readonly tools = new AsyncLocalStorage<{ call: ToolCall; sessionId: string; resume?: ResumeCommand & Pick<PendingRequest, 'continuation'> }>();
+
+  /** 绑定当前实际工具调用，协议挂起使用同一 callId、会话与已认证恢复现场。 */
+  public static withTool<T>(call: ToolCall, sessionId: string, body: () => Promise<T>): Promise<T> {
+    const scope = AgentResumeGate.scope.getStore();
+    const resume = scope?.sessionId === sessionId ? scope.continuations.get(call.id) : undefined;
+    if (resume !== undefined) scope?.continuations.delete(call.id);
+    return AgentResumeGate.tools.run({ call, sessionId, ...(resume === undefined ? {} : { resume }) }, body);
+  }
+
+  /** 读取当前工具的协议续跑现场；普通客户端调用没有该权限。 */
+  public static currentTool(): { call: ToolCall; sessionId: string; resume?: ResumeCommand & Pick<PendingRequest, 'continuation'> } | undefined {
+    return AgentResumeGate.tools.getStore();
+  }
 
   /** 在当前异步回合内绑定一次性审批，隔离 Agent 与会话。 */
-  public static run<T>(sessionId: string, commands: readonly (ResumeCommand & { readonly kind?: PendingRequestKind })[], body: () => Promise<T>): Promise<T> {
+  public static run<T>(sessionId: string, commands: readonly (ResumeCommand & { readonly kind?: PendingRequestKind; readonly continuation?: PendingRequest['continuation'] })[], body: () => Promise<T>): Promise<T> {
     const responses = new Map(commands.filter((c) => c.kind === 'question' && c.action === 'override').map((c) => [`${c.requestId}:override`, { answers: c.overrideArgs?.['answers'], token: c.resumeToken }]));
-    return AgentResumeGate.scope.run({ sessionId, calls: [], responses, approvals: new Set(commands.filter((c) => c.action === 'approve').map((c) => `${c.requestId}:resume:${c.kind ?? 'approval'}`)) }, body);
+    const continuations = new Map(commands.filter((c) => c.continuation !== undefined && c.action !== 'deny').map((c) => [`${c.requestId}:${c.action === 'approve' ? 'resume' : 'override'}`, c]));
+    return AgentResumeGate.scope.run({ sessionId, calls: [], responses, continuations, approvals: new Set(commands.filter((c) => c.action === 'approve').map((c) => `${c.requestId}:resume:${c.kind ?? 'approval'}`)) }, body);
   }
 
   /** 待执行恢复调用只属于当前异步上下文。 */
@@ -54,7 +70,7 @@ export class AgentResumeGate {
     eventsOf: (sessionId: string) => Promise<readonly SessionEvent[]>,
     sessionId: string,
     commands: readonly ResumeCommand[],
-  ): Promise<readonly (ResumeCommand & { readonly kind?: PendingRequestKind })[]> {
+  ): Promise<readonly (ResumeCommand & { readonly kind?: PendingRequestKind; readonly continuation?: PendingRequest['continuation'] })[]> {
     const events = await eventsOf(sessionId);
     const suspended = InterruptedToolCalls.suspendedRequestsOf(events);
     const byId = new Map(
@@ -75,6 +91,6 @@ export class AgentResumeGate {
       }
       PendingRequestFactory.assertResumeMatches(pending, command);
     }
-    return commands.map((command) => ({ ...command, kind: byId.get(command.requestId)?.kind ?? 'approval' }));
+    return commands.map((command) => ({ ...command, kind: byId.get(command.requestId)?.kind ?? 'approval', continuation: byId.get(command.requestId)?.continuation }));
   }
 }

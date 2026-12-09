@@ -1,12 +1,7 @@
 import type { ToolContext } from '../../../contracts/ports/tool/tool.ts';
 import { CancelledError } from './cancelledError.ts';
 
-/**
- * 工具上下文取消信号注入 + 取消断言（从 `StepToolExecutor` 抽出，控制类行数预算）。
- *
- * Agent 构造的上下文只带 sessionId/workspaceRoot；取消信号在 StepRunnerDeps 上，
- * 两者在此汇合，使工具层拿到本会话取消令牌并下传子代。
- */
+/** 会话取消信号注入、边界断言与异步等待竞速的统一入口。 */
 export class StepCancellation {
   // 纯静态类：全部入口均为 static，任何路径都不会实例化，构造器体运行期不可达。
   /* v8 ignore next 1 */
@@ -27,19 +22,30 @@ export class StepCancellation {
     return { ...context, signal };
   }
 
-  /**
-   * 取消断言（工具/回合边界共用，单一实现）。
-   *
-   * 为什么需要（2026-11-11 审计 P2）：取消原先只在「竞速」层生效——`tools.execute()` 已经
-   * 被调用了才检查 signal，于是等待审批/取锁期间按下的 Stop 仍会把工具真正启动（内存写入、
-   * 外部调用），而暂存事件随后被清掉 ⇒ 副作用发生却无审计痕迹。
-   * 边界处先断言一次，把取消变成结构化 `CancelledError` 向上穿透。
-   * @param signal 取消信号（缺省视为未提供）。
-   * @returns 无返回值；未取消时静默返回。
-   * @throws CancelledError signal 已取消时。
-   */
+  /** 在工具、写入和回合边界拒绝已取消信号，防止取消后再启动副作用。 */
   public static throwIfCancelled(signal: AbortSignal | undefined): void {
     if (signal === undefined || !signal.aborted) return;
     throw new CancelledError(CancelledError.reasonOf(signal));
+  }
+
+  /** 等待异步结果，取消优先；即使底层忽略信号也释放等待并清理监听。 */
+  public static async wait<T>(pending: Promise<T>, signal?: AbortSignal, error?: () => Error): Promise<T> {
+    if (signal === undefined) return pending;
+    const cancelled = (): Error => error?.() ?? new CancelledError(CancelledError.reasonOf(signal));
+    if (signal.aborted) {
+      void pending.catch(() => undefined);
+      throw cancelled();
+    }
+    let abort = (): void => {};
+    try {
+      const result = await Promise.race([pending, new Promise<never>((_resolve, reject) => {
+        abort = () => reject(cancelled());
+        signal.addEventListener('abort', abort, { once: true });
+      })]);
+      if (signal.aborted) throw cancelled();
+      return result;
+    } finally {
+      signal.removeEventListener('abort', abort);
+    }
   }
 }

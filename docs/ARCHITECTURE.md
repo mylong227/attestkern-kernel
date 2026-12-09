@@ -156,9 +156,9 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 | 层 | 文件 | 行 | 层内边 | 跨层边 |
 | -- | ---- | -- | ----- | ------ |
 | entry | 17 | 856 | 1 | 279 |
-| contracts | 694 | 14,312 | 93 | 0 |
-| kernel | 1858 | 151,325 | 2104 | 309 |
-| protocols | 214 | 13,357 | 117 | 58 |
+| contracts | 694 | 14,314 | 93 | 0 |
+| kernel | 1858 | 151,350 | 2115 | 312 |
+| protocols | 214 | 13,339 | 119 | 59 |
 
 - 运行时依赖环：**0**（Tarjan SCC，`import type` 不计）
 - 跨层违规：**0**
@@ -168,7 +168,7 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 
 | 模块 | 入边 |
 | ---- | ---- |
-| `src/contracts/errors/omniError.ts` | 184 |
+| `src/contracts/errors/omniError.ts` | 185 |
 | `src/kernel/util/errorMessage.ts` | 124 |
 | `src/kernel/util/logger.ts` | 116 |
 | `src/contracts/ports/tool/toolNames.ts` | 85 |
@@ -176,6 +176,6 @@ Agent.runTask(prompt)                      src/kernel/core/agent.ts
 | `src/kernel/util/toolTexts.ts` | 52 |
 | `src/kernel/util/harnessTexts.ts` | 44 |
 | `src/kernel/receipts/jcs.ts` | 28 |
-| `src/kernel/protocolsSupport.ts` | 26 |
+| `src/kernel/protocolsSupport.ts` | 27 |
 | `src/kernel/util/arrayAt.ts` | 23 |
 <!-- arch:report:end -->

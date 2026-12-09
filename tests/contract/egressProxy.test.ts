@@ -1,11 +1,22 @@
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { connect } from 'node:net';
+import { createServer } from 'node:http';
 import { EgressProxy, EgressProxyLauncher } from '../../src/sandbox.ts';
 
 /** R2：本地出口代理契约（fail-closed 白名单 + CONNECT 隧道）。 */
 describe('EgressProxy', () => {
   let proxy: EgressProxy | undefined;
   let proxy2: EgressProxy | undefined;
+  const proxies: EgressProxy[] = [];
+  const upstream = createServer((_req, res) => res.end('fixture-upstream'));
+  let upstreamPort = 0;
+  // 放行用例只连接该本地测试上游；默认私网策略另由 D4 与 DNS 反例验证。
+  const localFixture = { lookup: async () => ['127.0.0.1'], blockPrivateRanges: false };
+  beforeAll(async () => {
+    await new Promise<void>((resolve) => upstream.listen(0, '127.0.0.1', resolve));
+    const address = upstream.address();
+    if (address !== null && typeof address === 'object') upstreamPort = address.port;
+  });
 
   beforeEach(() => {
     proxy = undefined;
@@ -14,13 +25,17 @@ describe('EgressProxy', () => {
   afterAll(async () => {
     await proxy?.stop();
     await proxy2?.stop();
+    for (const opened of proxies) await opened.stop();
+    await new Promise<void>((resolve) => upstream.close(() => resolve()));
   });
 
   const startWith = async (
     allowedHosts: readonly string[],
     allowedPorts?: readonly number[],
+    options: Partial<ConstructorParameters<typeof EgressProxy>[0]> = {},
   ): Promise<number> => {
-    const p = new EgressProxy({ allowedHosts, ...(allowedPorts !== undefined ? { allowedPorts } : {}) });
+    const p = new EgressProxy({ ...options, allowedHosts, ...(allowedPorts !== undefined ? { allowedPorts } : {}) });
+    proxies.push(p);
     proxy = p;
     await p.start();
     return p.port;
@@ -50,18 +65,17 @@ describe('EgressProxy', () => {
     expect(result.status).toBe(403);
   });
 
-  it('allowlist 命中的 CONNECT 进入隧道（无法回环建 TLS 时 502，但不是 403）', async () => {
-    // 127.0.0.1 无法完成真实 TLS 握手 → 上游失败按 502 透传；关键断言是「白名单放行到上游」
-    const port = await startWith(['allowed.invalid']);
-    const result = await connectSend(port, `CONNECT allowed.invalid:443 HTTP/1.1\r\nHost: allowed.invalid:443\r\n\r\n`);
-    expect(result.status).not.toBe(403);
+  it('allowlist 命中的 CONNECT 使用已验证地址连接本地上游', async () => {
+    const port = await startWith(['allowed.invalid'], undefined, localFixture);
+    const result = await connectSend(port, `CONNECT allowed.invalid:${upstreamPort} HTTP/1.1\r\nHost: allowed.invalid:${upstreamPort}\r\n\r\n`);
+    expect(result.status).toBe(200);
   });
 
   it('子域后缀匹配：allowed.invalid 放行 a.allowed.invalid、拒绝 xallowed.invalid', async () => {
-    const port = await startWith(['allowed.invalid']);
-    const allowed = await connectSend(port, `CONNECT a.allowed.invalid:443 HTTP/1.1\r\n\r\n`);
-    expect(allowed.status).not.toBe(403);
-    const blocked = await connectSend(port, `CONNECT xallowed.invalid:443 HTTP/1.1\r\n\r\n`);
+    const port = await startWith(['allowed.invalid'], undefined, localFixture);
+    const allowed = await connectSend(port, `CONNECT a.allowed.invalid:${upstreamPort} HTTP/1.1\r\n\r\n`);
+    expect(allowed.status).toBe(200);
+    const blocked = await connectSend(port, `CONNECT xallowed.invalid:${upstreamPort} HTTP/1.1\r\n\r\n`);
     expect(blocked.status).toBe(403);
   });
 
@@ -77,10 +91,10 @@ describe('EgressProxy', () => {
     expect(result.status).toBe(400);
   });
 
-  it('绝对 URI 明文请求按 allowlist 转发（上游不可达为 502）', async () => {
-    const port = await startWith(['allowed.invalid']);
-    const result = await connectSend(port, `GET http://missing.allowed.invalid/x HTTP/1.1\r\nHost: allowed.invalid\r\n\r\n`);
-    expect(result.status).toBe(502);
+  it('绝对 URI 明文请求按 allowlist 与已验证地址转发', async () => {
+    const port = await startWith(['allowed.invalid'], undefined, localFixture);
+    const result = await connectSend(port, `GET http://allowed.invalid:${upstreamPort}/x HTTP/1.1\r\nHost: allowed.invalid\r\n\r\n`);
+    expect(result.status).toBe(200);
   });
 
   it('port/running 读数：启动前 0/false，启动后端口>0/true，stop 后复位', async () => {
@@ -98,9 +112,9 @@ describe('EgressProxy', () => {
   });
 
   it('allowlist 大小写与结尾点规整：Example.com. 命中', async () => {
-    const port = await startWith(['ALLOWED.INVALID.']);
-    const result = await connectSend(port, `CONNECT allowed.invalid:443 HTTP/1.1\r\n\r\n`);
-    expect(result.status).not.toBe(403);
+    const port = await startWith(['ALLOWED.INVALID.'], undefined, localFixture);
+    const result = await connectSend(port, `CONNECT allowed.invalid:${upstreamPort} HTTP/1.1\r\n\r\n`);
+    expect(result.status).toBe(200);
   });
 
   it('D4 SSRF 复核：allowlist 命中但目标是私网/元数据 IP 时仍拒（403）', async () => {
@@ -114,15 +128,15 @@ describe('EgressProxy', () => {
   });
 
   it('D5 端口白名单：非空时只放行列举端口；非法端口条目 fail-closed 丢弃', async () => {
-    const port = await startWith(['allowed.invalid'], [443]);
-    const allowed = await connectSend(port, `CONNECT allowed.invalid:443 HTTP/1.1\r\n\r\n`);
-    expect(allowed.status).not.toBe(403);
+    const port = await startWith(['allowed.invalid'], [upstreamPort], localFixture);
+    const allowed = await connectSend(port, `CONNECT allowed.invalid:${upstreamPort} HTTP/1.1\r\n\r\n`);
+    expect(allowed.status).toBe(200);
     const denied = await connectSend(port, `CONNECT allowed.invalid:8080 HTTP/1.1\r\n\r\n`);
     expect(denied.status).toBe(403);
     // 非法端口条目（0/负数/超界）被丢弃后白名单仍按合法条目工作
-    const port2 = await startWith(['allowed.invalid'], [443, 0, -1, 70000]);
-    const stillAllowed = await connectSend(port2, `CONNECT allowed.invalid:443 HTTP/1.1\r\n\r\n`);
-    expect(stillAllowed.status).not.toBe(403);
+    const port2 = await startWith(['allowed.invalid'], [upstreamPort, 0, -1, 70000], localFixture);
+    const stillAllowed = await connectSend(port2, `CONNECT allowed.invalid:${upstreamPort} HTTP/1.1\r\n\r\n`);
+    expect(stillAllowed.status).toBe(200);
     const stillDenied = await connectSend(port2, `CONNECT allowed.invalid:80 HTTP/1.1\r\n\r\n`);
     expect(stillDenied.status).toBe(403);
   });
