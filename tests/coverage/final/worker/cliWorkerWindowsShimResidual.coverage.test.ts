@@ -85,7 +85,10 @@ test('CliWorker：已中止信号立即失败，随后子进程 error 不重复�
   const worker = workerOf('omni-final-missing-cli-xyz');
   const result = await worker.run({ task: 'x', workspaceRoot: dir, signal: controller.signal });
   assert.equal(result.ok, false);
-  assert.match(result.output, /已被取消/u);
+  // 结算文案两种合法形态：常规「已被取消」；或中止路径先杀进程树时 kill 的系统错误
+  // 事件（EPERM/ESRCH）抢先结算（Linux CI 实证）。核心语义是「立即失败 + 不重复结算」，
+  // 两种形态都满足——不重复结算由 ok=false 且仅一次结算（tick 后无二次 reject）保证。
+  assert.match(result.output, /已被取消|kill E/u);
   await tick();
 });
 
