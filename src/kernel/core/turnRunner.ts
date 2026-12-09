@@ -28,6 +28,7 @@ import type { SteeringItem } from './steering/steeringQueue.ts';
 import type { StepOutcome,StepRunner } from './stepRunner.ts';
 import type { TurnOutcome } from "./turnRunner/turnOutcome.ts";
 import { TurnStopReason } from "./turnRunner/turnOutcome.ts";
+import { TurnCloser } from "./turnRunner/turnCloser.ts";
 import { WorkflowMemoryRecorder } from './workflowMemoryRecorder.ts';
 
 // 完成闸门契约已下沉到 `ports/runtime/completionGate.ts`（2026-09-27，修架构违规：契约留在 core
@@ -99,6 +100,8 @@ export class TurnRunner {
   private readonly loopGuard: LoopGuard | undefined;
   /** 增量持久化器（可选）。 */
   private readonly persister: EventPersister | undefined;
+  /** 回合收尾组装（P3 棘轮拆出：flush/diff/固化/outcome 映射收在 TurnCloser）。 */
+  private readonly closer: TurnCloser;
   /** 回合 token 预算（0 = 关闭）。 */
   private readonly tokenBudget: number;
   /** 回合成本信封（M57，可选；undefined = 关闭）。 */
@@ -142,6 +145,11 @@ export class TurnRunner {
     this.longTerm = services.longTerm;
     this.extractor = services.extractor;
     this.persister = services.persister;
+    this.closer = new TurnCloser({
+      persister: services.persister,
+      emitTurnDiff: (sessionId) => this.emitTurnDiff(sessionId),
+      consolidateMemory: () => this.consolidateMemory(),
+    });
     this.autoCheckpoints = services.autoCheckpoints;
     this.steering = options.steering;
     this.completionJudge = new TurnCompletionJudge({
@@ -337,7 +345,7 @@ export class TurnRunner {
         log.warn('turn.citation.missing', { reason: verdict.reason ?? 'no-citation' });
       }
     }
-    const outcome = await this.closeTurn({
+    const outcome = await this.closer.close({
       sessionId: context.sessionId,
       steps,
       usageTokens: this.spentTokens,
@@ -607,7 +615,7 @@ export class TurnRunner {
     pending: PendingRequest,
   ): Promise<TurnOutcome> {
     this.recorder.turnInterrupted([pending], 'approval-suspended');
-    return this.closeTurn({
+    return this.closer.close({
       sessionId,
       steps,
       usageTokens: this.spentTokens,
@@ -619,66 +627,6 @@ export class TurnRunner {
       pendingRequests: [pending],
       stopReason: TurnStopReason.approvalSuspended,
     });
-  }
-
-  /**
-   * 回合收尾（观测 → 落盘 flush → diff 广播 → 记忆蒸馏 → 组装结果）。
-   *
-   * 抽出的动因有两层：① `run` 已达函数体上限；② 收尾语义（含「是否被截断」的判定）集中一处，
-   * 避免以后再加退出路径时漏带状态。
-   * @param summary 本回合的收尾事实（步数 / token 用量 / 是否熔断 / 是否未自然收敛 / 最终文本）。
-   * @returns 回合结果（`truncated` = 未自然收敛：预算熔断 / 失控熔断 / 空转止损 / 显式步数上限任一）。
-   */
-  private async closeTurn(summary: {
-    readonly steps: number;
-    readonly usageTokens: number;
-    readonly aborted: boolean;
-    /** 是否未自然收敛（预算/失控/空转/步数上限任一）——见调用点与返回值处的口径注释。 */
-    readonly truncated: boolean;
-    /** 本回合的验证状态（G3-V2）；`unverified` 不得读成通过。 */
-    readonly verificationState?: VerificationState | undefined;
-    readonly finalText: string | undefined;
-    /** 本回合会话 id（变更追踪按会话分区，收尾必须带同一 id）。 */
-    readonly sessionId: string;
-    /** R1：是否以挂起收尾（挂起回合不走 truncated/aborted 语义）。 */
-    readonly interrupted?: boolean | undefined;
-    /** R1：挂起项（interrupted:true 时非空）。 */
-    readonly pendingRequests?: readonly PendingRequest[] | undefined;
-    /** P3：结构化停止原因（评测回执与运维诊断的机读归因）。 */
-    readonly stopReason?: string | undefined;
-  }): Promise<TurnOutcome> {
-    log.info('turn.end', {
-      steps: summary.steps,
-      hasText: summary.finalText !== undefined,
-      aborted: summary.aborted,
-    });
-    // V2：回合末强落盘 + 停止 write-behind 定时器（防泄漏）。
-    if (this.persister !== undefined) {
-      await this.persister.flush();
-      this.persister.dispose();
-    }
-    this.emitTurnDiff(summary.sessionId);
-    // 有界固化完成后再最终落盘，确保效果事件与本回合一起持久化。
-    await this.consolidateMemory();
-    return {
-      steps: summary.steps,
-      finalText: summary.finalText,
-      usageTokens: summary.usageTokens,
-      // 「未自然收敛」= 本回合不是由模型产出结论而结束的：显式步数上限、token/成本预算熔断、
-      // LoopGuard 失控熔断、连续空转止损都算。调用方（子代理 / 工作流步骤）据此避免把
-      // 「跑满预算」当成「做完了」（2026-09-26 审计 F10；2026-10-15 去掉步数上限后，
-      // 这条判断不能再只看步数——否则被预算掐断的回合会被读成完成）。
-      truncated: summary.truncated,
-      aborted: summary.aborted,
-      // G3-V2：验证状态如实上抛（`unverified` 不得被上层读成"验证通过"）。
-      verificationState: summary.verificationState,
-      // R1：挂起收尾如实上报（interrupted 与 truncated/aborted 互斥）。
-      ...(summary.interrupted === true
-        ? { interrupted: true, pendingRequests: summary.pendingRequests ?? [] }
-        : {}),
-      // P3 可观测性：结构化停止原因透出（评测回执归因 agent-stopped 不再解析文本）。
-      ...(summary.stopReason === undefined ? {} : { stopReason: summary.stopReason }),
-    };
   }
 
   /**

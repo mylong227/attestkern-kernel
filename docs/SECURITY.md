@@ -225,7 +225,16 @@ TSA 信任输入。
   `injectCredentials` 按精确主机注入请求头，不进入子进程；这些目标拒绝透明 CONNECT。
   受管代理把主机、双向字节数、裁决写入独立 `egress-*` 存档，可经 AAT 导出为生命周期旁路证据。
   `capabilities().egress` 返回 `proxy/blocked/none`；shell 注入大小写代理变量并清空 NO_PROXY。
-  覆盖配置为使用代理的客户端；`blocked` 拒绝受管通道，原生 socket 的 OS 强制封锁未实现。
+  覆盖配置为使用代理的客户端；`blocked` 拒绝受管通道。OS 级强制路由的覆盖面（2026-12-09）：
+  - **Windows 原生（windows-native）**：受限令牌子进程环境白名单（`defaults/child-process-environment.json`，
+    TS 与 Rust `ChildEnvironment` 编译期共用）已放行代理变量——经 `omni-cli sandbox run` 的
+    受限子进程拿到 HTTPS_PROXY 指向本地代理；遵守代理环境变量的客户端（curl / PowerShell
+    Web 请求 / git 等）被强制路由，**不遵守环境变量的原生 socket 直连仍未被内核封锁**（受限于
+    Win32 无用户态 netns），如实降档。
+  - **Linux bwrap / unshare**：`--unshare-net` 全断网（比代理更强的 blocked 档）；与 proxy 档
+    显式互斥（命名空间内 loopback 代理不可达），组合配置由能力表如实报告。
+  - **Landlock TCP connect**（ABI ≥ 9 可拦非 loopback 连接）仍属未实施：helper 缺失时 fail-closed
+    不假装隔离。
 - **端点凭据拒绝**：模型端点与远端 MCP `url` 一律拒绝内嵌凭据
   （`https://user:pass@host` 形态），fail-closed 不静默剥离——凭据必须走配置/env/vault 链。
 - **路径边界**：`PathBoundary.contains()` 委托 `WorkspaceGuard.isInside()`，同时做词法

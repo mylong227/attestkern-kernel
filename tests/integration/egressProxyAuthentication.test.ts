@@ -88,3 +88,24 @@ describe('代理客户端身份与空闲超时', () => {
     expect(() => new NetworkEgressGuard({ allowedHosts: [], mode: 'proxy', proxyPort: 1234 })).toThrow(/proxyToken/);
   });
 });
+
+it('P2 OS 强制路由：受限令牌子进程环境白名单放行代理变量（Windows 原生链路贯通）', async () => {
+  // defaults/child-process-environment.json 是 TS（KernelEnv.childProcess）与 Rust
+  // （ChildEnvironment 经 PolicyBuild 编译期 include）共用的同一份白名单——
+  // 代理变量必须同时进两侧行为：TS 侧 KernelEnv.childProcess 过滤后保留；
+  // Rust 侧由 build.rs 的 rerun-if-changed 保证重编译，cargo 测试在 CI 验证。
+  const { proxy } = await EgressProxyLauncher.launch({ allowedHosts: [] }); cleanup.push(() => proxy.stop());
+  const injected = ShellChildEnv.withEgressProxy(ShellChildEnv.clean(), () => ({ port: proxy.port, token: proxy.token }));
+  for (const key of ['HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy']) {
+    expect(injected[key], `注入 env 含 ${key}`).toBeDefined();
+  }
+  // 白名单过滤（模拟受限令牌链路 omni-cli 侧 ChildEnvironment 的判定）后代理变量存活：
+  const whitelist: ReadonlySet<string> = new Set(
+    JSON.parse(await import('node:fs/promises').then((fs) => fs.readFile(new URL('../../defaults/child-process-environment.json', import.meta.url), 'utf8'))) as readonly string[],
+  );
+  const filtered = Object.fromEntries(Object.entries(injected).filter(([name]) => whitelist.has(name.toUpperCase())));
+  for (const key of ['HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY']) {
+    expect(filtered[key], `白名单过滤后保留 ${key}`).toBe(injected[key]);
+  }
+  expect(filtered.HTTPS_PROXY).toContain(String(proxy.port));
+});

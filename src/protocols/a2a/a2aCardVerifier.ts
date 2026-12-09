@@ -1,7 +1,7 @@
 import { compactVerify, importSPKI } from 'jose';
 import type { webcrypto } from 'node:crypto';
 import { ErrorCode, OmniError } from '../../contracts/errors/omniError.ts';
-import type { A2aAgentCard } from './a2aProtocol.ts';
+import type { A2aAgentCard } from './a2aAgentCard.ts';
 import { A2aProtocol } from './a2aProtocol.ts';
 
 /**

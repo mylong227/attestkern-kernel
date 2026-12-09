@@ -8,9 +8,9 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { exportSPKI, generateKeyPair, SignJWT } from 'jose';
 
-import { A2aProtocol } from '../../src/protocols/a2a/a2aProtocol.ts';
-import { A2aCardVerifier } from '../../src/protocols/a2a/a2aCardVerifier.ts';
-import { OmniError } from '../../src/contracts/errors/omniError.ts';
+import { A2aProtocol } from '../../src/protocols-public.ts';
+import { A2aCardVerifier } from '../../src/protocols-public.ts';
+import { ErrorCode, OmniError } from '../../src/contracts/public.ts';
 
 const cardOf = (): Record<string, unknown> => ({
   protocolVersion: '1.0',
@@ -65,27 +65,27 @@ test('R6 AgentCard JWS 验签：正例通过；错钥/篡改 payload/版本越�
   const wrong = await generateKeyPair('EdDSA', { extractable: true });
   await assert.rejects(
     A2aCardVerifier.verify(jws, await exportSPKI(wrong.publicKey)),
-    (error: unknown) => error instanceof OmniError && error.code === 'VERIFICATION_FAILED',
+    (error: unknown) => error instanceof OmniError && error.code === ErrorCode.VERIFICATION_FAILED,
     '错钥验签必须失败',
   );
 
   const tampered = await signedCardOf({ ...cardOf(), name: 'spoofed' });
   await assert.rejects(
     A2aCardVerifier.verify(tampered.jws, spki),
-    (error: unknown) => error instanceof OmniError && error.code === 'VERIFICATION_FAILED',
+    (error: unknown) => error instanceof OmniError && error.code === ErrorCode.VERIFICATION_FAILED,
     'payload 与签名不匹配必须失败',
   );
 
   const oldVersion = await signedCardOf({ ...cardOf(), protocolVersion: '0.3' });
   await assert.rejects(
     A2aCardVerifier.verify(oldVersion.jws, oldVersion.spki),
-    (error: unknown) => error instanceof OmniError && error.code === 'INVALID_ARGUMENT',
+    (error: unknown) => error instanceof OmniError && error.code === ErrorCode.INVALID_ARGUMENT,
     'v0.3 卡即使验签通过也必须按版本越界拒绝',
   );
 
   await assert.rejects(
     A2aCardVerifier.verify(jws, 'not-a-pem'),
-    (error: unknown) => error instanceof OmniError && error.code === 'INVALID_ARGUMENT',
+    (error: unknown) => error instanceof OmniError && error.code === ErrorCode.INVALID_ARGUMENT,
     '公钥不可导入按参数错误拒',
   );
 });

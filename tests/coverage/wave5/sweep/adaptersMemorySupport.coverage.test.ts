@@ -131,6 +131,7 @@ test('temporalGraphScorer：加权重合度与同分 id 排序', () => {
     text: 'deploy port is 8080',
     validFrom: 1_700_000_000_000,
     validTo: undefined,
+    recordedAt: 1_700_000_000_000,
     trust: 'trusted',
     expiresAt: undefined,
   };

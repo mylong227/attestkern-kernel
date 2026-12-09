@@ -1689,6 +1689,18 @@
     {
       "file": "src/contracts/ports/memory/vault.ts",
       "reason": "类型/端口契约（编译期擦除，不是运行时路径）"
+    },
+    {
+      "file": "src/protocols/a2a/a2aProtocol.ts",
+      "reason": "A2A v1.0 对齐面（R6，宿主按需启用；与已删 v0.3 树无血缘）"
+    },
+    {
+      "file": "src/protocols/a2a/a2aCardVerifier.ts",
+      "reason": "AgentCard JWS 验签（R6，宿主按需启用）"
+    },
+    {
+      "file": "src/protocols/a2a/a2aAgentCard.ts",
+      "reason": "AgentCard 类型（R6 规则 9 单类型拆分）"
     }
   ]
 }
