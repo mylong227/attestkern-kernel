@@ -8,11 +8,6 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
-    inputs:
-      rust_repo:
-        description: 'Rust 消费仓（owner/name），默认读取 OMNI_RUST_REPOSITORY'
-        required: false
-        default: ''
 
 permissions:
   contents: read
@@ -22,35 +17,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  cross-repo:
-    # 配置的消费仓必须通过各自的跨仓检查。
-    name: cross-repo (configured consumers)
-    if: ${{ (inputs.rust_repo || vars.OMNI_RUST_REPOSITORY) != '' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      RUST_REPOSITORY: ${{ inputs.rust_repo || vars.OMNI_RUST_REPOSITORY }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        if: env.RUST_REPOSITORY != ''
-        with:
-          repository: ${{ env.RUST_REPOSITORY }}
-          path: omniharness
-          token: ${{ secrets.RUST_REPO_TOKEN || github.token }}
-          persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - uses: dtolnay/rust-toolchain@stable
-      - run: npm ci
-      - run: npm run build
-      - name: 跨仓契约（真源形状 + Rust 消费侧 + cargo test）
-        env:
-          OMNI_RUST_REPO: ${{ env.RUST_REPOSITORY != '' && format('{0}/omniharness', github.workspace) || '' }}
-          OMNI_CROSS_REPO_REQUIRED: ${{ env.RUST_REPOSITORY != '' && '1' || '0' }}
-        run: node scripts/crossRepoCheck.ts
   verify:
     name: verify (${{ matrix.os }})
     strategy:
@@ -78,16 +44,17 @@ jobs:
         env:
           CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
         run: npm run native:build
-      - name: Rust 格式与静态检查
+      - name: 仓内 Rust 检查
         env:
           CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
+          OMNI_KERNEL_SRC: ${{ github.workspace }}
         run: |
           cargo fmt --manifest-path rust/Cargo.toml --all --check
           cargo clippy --locked --manifest-path rust/Cargo.toml --workspace --all-targets -- -D warnings
+          cargo test --locked --manifest-path rust/Cargo.toml --workspace
       - run: npm run native:check
       - run: npm run verify
         env:
-          OMNI_CROSS_REPO_REQUIRED: '1'
           CARGO_TARGET_DIR: ${{ runner.temp }}/omni-native-target
       - name: Windows 原生写隔离 canary
         if: runner.os == 'Windows'

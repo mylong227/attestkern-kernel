@@ -41,7 +41,7 @@ npm run arch:check       # 运行时依赖图：环 / 跨层边 / 本仓依赖�
 | 默认路径外文件：索引不可达文件（数量以检查输出为准）全部有显式分类 | `npm run offpath:check` |
 | 测试套件：全绿；**规模以 `npm test` 尾部输出为准**（文档不写死用例数） | `npm test` |
 | 打包后独立可用：见 §4 冒烟步骤 | 手工 / 发布前 |
-| 全量门禁：6 阶段 / 19 项检查，任一红即整体红 | `npm run verify` |
+| 本仓全量门禁：数量以 `drift:check` 输出为准，任一红即整体红 | `npm run verify` |
 ## 3. 公开面契约
 
 **顶层 60 符号 = 唯一稳定承诺面。** `src/index.ts` 只做再导出：`contracts` 与 `kernel` 两个桶，

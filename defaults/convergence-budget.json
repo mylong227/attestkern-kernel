@@ -67,7 +67,7 @@
       "note": "verify 串联门禁数；目标 ≤8，新增门禁必须先合并旧门禁"
     },
     "verify.checks": {
-      "max": 18,
+      "max": 17,
       "note": "verify 递归展开后的叶子检查数；verify.gates 只数顶层 6 段。"
     },
     "reach.indexUnreachableLines": {

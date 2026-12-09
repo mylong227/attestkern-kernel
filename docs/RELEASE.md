@@ -58,18 +58,17 @@ npm view @omniharness/kernel@alpha version dist-tags
 - 跑 `node examples/headless.mjs`；
 - 任一步失败：先修内核，再发下一个 alpha；不原地覆盖已发布版本。
 
-## 6. 跨仓顺序
+## 6. 本仓发布顺序
 
 ```text
 内核：verify → tag → publish → 回读
 ```
 
-`npm run cross:check` 核对 Rust 真源形状、消费侧契约与 `cargo test`。
+验证范围仅限本仓代码，不探测兄弟目录或消费仓。
 
 ## 7. CI
 
 - Ubuntu/Windows 全量验证和装包冒烟，Ubuntu 加跑容器探针。
-- 仓内 [Rust 工程](../rust/README.md) 自动构建；`rust_repo` 仅用于额外 Rust 消费仓。
-- 额外 Rust 私有仓令牌用 `RUST_REPO_TOKEN`。
+- 仓内 [Rust 工程](../rust/README.md) 自动构建；CI 只检出本仓。
 
 发布不自动化：需人工确认 token、tag 与版本号三者一致。

@@ -325,7 +325,7 @@ exportDisclosurePack(selections: readonly { sessionId: string; indices: readonly
 - **顶层 60 符号不变**：新增 / 删除 / 改名都要显式 `node scripts/apiSurface.ts --update-golden` 并记
   CHANGELOG；`npm run api:check` 比对 golden 快照，超限或漂移即红。
 - **子路径**：根入口是唯一兼容承诺面；16 条 curated 子路径是公开语义入口（不承诺内部实现兼容），
-  深路径闭包为 0。应用只能经 `src/host/kernel/` 对接面导入，`cross:check` 核对钉定形态、安装一致与导入闭包。
+  深路径闭包为 0；`api:check` 只核对本仓公开入口与 golden 快照。消费方集成由各自仓库验收。
 - `exports` 子路径条数被 `drift:check` 的 `pkg.subpaths` 计量，只降不升；端口只增可选方法（`?`），
   新增**必选**方法属于破坏性变更。
 
