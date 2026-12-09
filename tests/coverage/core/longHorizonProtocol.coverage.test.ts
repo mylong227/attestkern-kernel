@@ -246,23 +246,24 @@ test('markFeature：未知 id 拒绝；已知 id 原子写回', async () => {
 });
 
 test.skipIf(process.platform !== 'linux')(
-  'markFeature：写盘失败 fail-closed（只读目标文件，返回结构化 reason）',
+  'markFeature：写盘失败 fail-closed（只读任务目录，返回结构化 reason）',
   async () => {
     await withRoot(async (root) => {
       const protocol = new LongHorizonProtocol({ workspaceRoot: root, slug: 'sess-mark' });
       protocol.ensure();
-      // 目标文件只读 ⇒ 原子替换失败，返回结构化 reason（不抛裸异常）。
-      // 仅 POSIX 可靠：win32 只读位对 rename/create 不构成硬阻断（ACL 语义不同），
-      // chmod 0o444 在 Windows 上拦不住覆盖写，断言只会假红。
-      const file = taskFile(root, 'sess-mark', 'features.json');
-      chmodSync(file, 0o444);
+      // 原子写 = 写临时文件 + rename 到目标。POSIX 的 rename 只查**父目录**写权限，
+      // 目标文件自身的只读位拦不住替换（0o444 文件在 CI 上 rename 照样成功 ⇒ 假绿）。
+      // 故把任务目录置 0o555：临时文件创建与 rename 都被内核拒绝 ⇒ 结构化 reason（不抛）。
+      // 仅 POSIX 可靠：win32 的只读位/ACL 对目录列举不构成同语义阻断，该口径由 POSIX 钉。
+      const taskDir = join(root, '.omniharness', 'tasks', 'sess-mark');
+      chmodSync(taskDir, 0o555);
       try {
         const failed = protocol.markFeature('F1', true);
         assert.equal(failed.ok, false);
         assert.equal(failed.feature, undefined);
         assert.ok((failed.reason ?? '').length > 0);
       } finally {
-        chmodSync(file, 0o666);
+        chmodSync(taskDir, 0o755);
       }
     });
   },

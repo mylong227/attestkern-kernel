@@ -10,6 +10,7 @@ import type { ChildProcess } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { afterEach, beforeEach, test, vi } from 'vitest';
 
+import { ShellInvocation } from '../../../../src/kernel/adapters/tool/shell/shellInvocation.ts';
 import type { InteractiveRunOptions } from '../../../../src/kernel/adapters/tool/shell/shellInteractiveExecutor/interactiveRunOptions.ts';
 import type { InteractiveRunOutcome } from '../../../../src/kernel/adapters/tool/shell/shellInteractiveExecutor/interactiveRunOutcome.ts';
 
@@ -93,7 +94,10 @@ test('spawn 参数：stdio inherit / cwd / env / verbatim / detached', async () 
   assert.equal(spawnOptions.cwd, '/work');
   assert.deepEqual(spawnOptions.env, { PATH: '/bin' });
   assert.equal(spawnOptions.stdio, 'inherit');
-  assert.equal(spawnOptions.windowsVerbatimArguments, process.platform === 'win32');
+  // verbatim 按实现口径（cmd 形态的 shell 名恒 verbatim，见 ShellInvocation.needsVerbatimArgs——
+  // 与 process.platform 无关：cmd.exe 形态在任意平台都需要原样传 argv）；
+  // detached 才是平台分支（POSIX 上进程组长供负 pid 树杀）。
+  assert.equal(spawnOptions.windowsVerbatimArguments, ShellInvocation.needsVerbatimArgs('cmd.exe'));
   assert.equal(spawnOptions.detached, process.platform !== 'win32');
   (core.spawn.mock.results[0]?.value as FakeChild).emit('close', 0, null);
   await pending;

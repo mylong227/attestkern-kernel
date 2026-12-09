@@ -10,7 +10,9 @@
  * 无真实子进程 / 网络 / 图像库。
  */
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { test, vi } from 'vitest';
 
 const fsState = vi.hoisted(() => ({ exists: (path: string): boolean => path.length >= 0 }));
@@ -31,13 +33,23 @@ const onlyTheseExist = (allowed: readonly string[]): void => {
 };
 
 test('OmniCliLocator：PATH 首段为空时跳过；命中 PATH 目录即返回', () => {
-  const fakeBin = join('C:', 'omni-cov-y-bin', process.platform === 'win32' ? 'omni-cli.exe' : 'omni-cli');
+  // 用**真实临时目录**而非 'C:' 假目录：POSIX 上 `C:` 只是普通目录名，`;;C:/…` 的
+  // 空段跳过语义与 win32 相同，但假盘符路径让「PATH 命中」的判定依赖 mock 与
+  // join/normalize 的形态巧合（Linux CI 实测 undefined）。真实目录两平台等价。
+  const binDir = mkdtempSync(join(tmpdir(), 'omni-cov-y-bin-'));
+  const binName = process.platform === 'win32' ? 'omni-cli.exe' : 'omni-cli';
+  const fakeBin = join(binDir, binName);
+  writeFileSync(fakeBin, '', 'utf8');
   onlyTheseExist([fakeBin]);
-  const found = KernelEnv.withSnapshot(
-    { OMNI_CLI_BIN: '', PATH: `${delimiter}${delimiter}${join('C:', 'omni-cov-y-bin')}` },
-    () => OmniCliLocator.tryLocate(),
-  );
-  assert.equal(found, fakeBin);
+  try {
+    const found = KernelEnv.withSnapshot(
+      { OMNI_CLI_BIN: '', PATH: `${delimiter}${delimiter}${binDir}` },
+      () => OmniCliLocator.tryLocate(),
+    );
+    assert.equal(found, fakeBin);
+  } finally {
+    rmSync(binDir, { recursive: true, force: true });
+  }
 });
 
 test('OmniCliLocator：PATH 无候选且仓内无产物时 tryLocate=undefined、locate 抛可执行提示', () => {
