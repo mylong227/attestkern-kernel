@@ -74,7 +74,7 @@ export class ProviderPresets {
     );
     const dup = this.firstDuplicate(normalized);
     if (dup !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `providerPresets 存在重复厂商 id：${String(dup)}（同一 id 只能出现一次，否则生效值取决于顺序）`,
       );
     }
@@ -119,11 +119,11 @@ export class ProviderPresets {
    */
   private parseBuiltin(raw: unknown): readonly ProviderPreset[] {
     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `defaults/providers.json 顶层应为对象：{ presets: [...] }`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/providers.json 顶层应为对象：{ presets: [...] }`);
     }
     const presets = (raw as Record<string, unknown>)['presets'];
     if (!Array.isArray(presets) || presets.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `defaults/providers.json 的 presets 应为非空数组（空目录会让 UI 无厂商可选）`,
       );
     }
@@ -132,7 +132,7 @@ export class ProviderPresets {
     );
     const dup = this.firstDuplicate(normalized);
     if (dup !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `defaults/providers.json 存在重复厂商 id：${String(dup)}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `defaults/providers.json 存在重复厂商 id：${String(dup)}`);
     }
     return normalized;
   }
@@ -146,12 +146,12 @@ export class ProviderPresets {
    */
   private normalize(entry: unknown, where: string): ProviderPreset {
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(where)} 应为对象（厂商预设）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 应为对象（厂商预设）`);
     }
     const raw = entry as Record<string, unknown>;
     for (const key of Object.keys(raw)) {
       if (!PRESET_KEYS.has(key)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `${String(where)} 含未知 key '${String(key)}'（允许：${String([...PRESET_KEYS].join(' / '))}）`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 含未知 key '${String(key)}'（允许：${String([...PRESET_KEYS].join(' / '))}）`);
       }
     }
     // 先定「这是哪一条」（id）再报字段错——否则一条空白覆盖只会说「adapter 未定义」，
@@ -159,12 +159,12 @@ export class ProviderPresets {
     const id = this.requireToken(raw['id'], `${where}.id`);
     const adapter = raw['adapter'];
     if (typeof adapter !== 'string' || !ADAPTERS.has(adapter)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
         `${String(where)}.adapter 应为 openai / anthropic / responses（当前 ${String(JSON.stringify(adapter))}）`,
       );
     }
     if (typeof raw['needsKey'] !== 'boolean') {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(where)}.needsKey 应为布尔值`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)}.needsKey 应为布尔值`);
     }
     const preset: ProviderPreset = {
       id,
@@ -201,7 +201,7 @@ export class ProviderPresets {
    */
   private requireToken(value: unknown, where: string): string {
     if (typeof value !== 'string' || value.trim() === '' || /\s/.test(value)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(where)} 应为非空且不含空白的字符串（当前 ${String(JSON.stringify(value))}）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 应为非空且不含空白的字符串（当前 ${String(JSON.stringify(value))}）`);
     }
     return value;
   }
@@ -215,7 +215,7 @@ export class ProviderPresets {
    */
   private requireText(value: unknown, where: string): string {
     if (typeof value !== 'string' || value.trim() === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(where)} 应为非空字符串（当前 ${String(JSON.stringify(value))}）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 应为非空字符串（当前 ${String(JSON.stringify(value))}）`);
     }
     return value;
   }
@@ -229,7 +229,7 @@ export class ProviderPresets {
    */
   private requireUrl(value: unknown, where: string): string {
     if (typeof value !== 'string' || !/^https?:\/\/\S+$/.test(value)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(where)} 应为 http(s) 端点（当前 ${String(JSON.stringify(value))}）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 应为 http(s) 端点（当前 ${String(JSON.stringify(value))}）`);
     }
     return value;
   }
@@ -243,7 +243,7 @@ export class ProviderPresets {
    */
   private requireTokenList(value: unknown, where: string): readonly string[] {
     if (!Array.isArray(value)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(where)} 应为字符串数组（当前 ${String(JSON.stringify(value))}）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 应为字符串数组（当前 ${String(JSON.stringify(value))}）`);
     }
     return value.map((item, index) => this.requireToken(item, `${where}[${index}]`));
   }

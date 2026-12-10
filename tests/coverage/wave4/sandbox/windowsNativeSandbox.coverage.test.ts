@@ -40,7 +40,7 @@ test('非 Windows：wrapCommand 直接抛 fail-closed（提示改 bwrap/seatbelt
       (error: unknown) =>
         error instanceof Error &&
         'code' in error &&
-        (error as { code: unknown }).code === ErrorCode.UNKNOWN &&
+        (error as { code: unknown }).code === ErrorCode.NOT_SUPPORTED &&
         /仅支持 Windows/u.test(error.message),
     );
   } finally {

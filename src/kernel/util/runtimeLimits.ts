@@ -314,7 +314,7 @@ export class RuntimeLimits {
   private static envInteger(name: string, raw: string): number {
     const parsed = Number(raw);
     if (!Number.isInteger(parsed)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `环境变量 ${String(name)} 应为整数（收到 "${String(raw)}"）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `环境变量 ${String(name)} 应为整数（收到 "${String(raw)}"）`);
     }
     return parsed;
   }
@@ -337,7 +337,7 @@ export class RuntimeLimits {
     const bounds = LIMIT_SCHEMA[section][key];
     const message = RuntimeLimits.rangeMessage(origin, value, bounds);
     if (message !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, message);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, message);
     }
     return value;
   }
@@ -430,7 +430,7 @@ export class RuntimeLimits {
     envNames: Set<string>,
   ): LimitEntry {
     if (!RuntimeLimits.isRecord(raw)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(where)} 应为对象（{ value, env?, notes? }）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)} 应为对象（{ value, env?, notes? }）`);
     }
     for (const key of Object.keys(raw)) {
       if (!LIMIT_ENTRY_KEYS.has(key)) {
@@ -441,24 +441,24 @@ export class RuntimeLimits {
     }
     const message = RuntimeLimits.rangeMessage(`${where}.value`, raw['value'], bounds);
     if (message !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, message);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, message);
     }
     const value = raw['value'] as number;
     const env = raw['env'];
     if (env !== undefined) {
       if (typeof env !== 'string' || !LIMIT_ENV_NAME.test(env)) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
           `${String(where)}.env 应为形如 OMNI_XXX 的环境变量名（收到 ${String(JSON.stringify(env))}）`,
         );
       }
       if (envNames.has(env)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `${String(where)}.env 与其他限制项重复使用环境变量 ${String(env)}`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)}.env 与其他限制项重复使用环境变量 ${String(env)}`);
       }
       envNames.add(env);
     }
     const notes = raw['notes'];
     if (notes !== undefined && (typeof notes !== 'string' || notes.trim() === '')) {
-      throw new OmniError(ErrorCode.UNKNOWN, `${String(where)}.notes 应为非空字符串`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `${String(where)}.notes 应为非空字符串`);
     }
     return {
       value,

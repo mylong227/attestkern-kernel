@@ -77,11 +77,11 @@ export class InterjectionLexicon {
    */
   public constructor(raw: unknown) {
     if (!InterjectionLexicon.isRecord(raw)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `interjection 应为对象（七键：${String([...LEXICON_KEYS].join(' / '))}）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection 应为对象（七键：${String([...LEXICON_KEYS].join(' / '))}）`);
     }
     for (const key of Object.keys(raw)) {
       if (!LEXICON_KEYS.has(key)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `interjection 含未知 key '${String(key)}'（允许：${String([...LEXICON_KEYS].join(' / '))}）`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection 含未知 key '${String(key)}'（允许：${String([...LEXICON_KEYS].join(' / '))}）`);
       }
     }
     for (const key of LEXICON_KEYS) {
@@ -111,12 +111,12 @@ export class InterjectionLexicon {
       return new InterjectionLexicon(builtin);
     }
     if (!InterjectionLexicon.isRecord(config)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `interjection 应为对象（形如 {"relatedMarkers":["接着","补充"]}）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection 应为对象（形如 {"relatedMarkers":["接着","补充"]}）`);
     }
     const merged: Record<string, unknown> = { ...builtin };
     for (const key of Object.keys(config)) {
       if (!LEXICON_KEYS.has(key)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `interjection 含未知 key '${String(key)}'（允许：${String([...LEXICON_KEYS].join(' / '))}）`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection 含未知 key '${String(key)}'（允许：${String([...LEXICON_KEYS].join(' / '))}）`);
       }
       // 显式 undefined = 未配置（与校验器口径一致），回落出厂值而非当作「清空」。
       const value = config[key];
@@ -143,7 +143,7 @@ export class InterjectionLexicon {
    */
   private static parseList(raw: unknown, key: string): readonly string[] {
     if (!Array.isArray(raw)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `interjection.${String(key)} 应为字符串数组（收到 ${String(JSON.stringify(raw))}）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 应为字符串数组（收到 ${String(JSON.stringify(raw))}）`);
     }
     const out: string[] = [];
     const seen = new Set<string>();
@@ -154,7 +154,7 @@ export class InterjectionLexicon {
         );
       }
       if (seen.has(item)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `interjection.${String(key)} 含重复条目：'${String(item)}'`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 含重复条目：'${String(item)}'`);
       }
       seen.add(item);
       out.push(item);
@@ -170,13 +170,13 @@ export class InterjectionLexicon {
    */
   private static parseAckPattern(raw: unknown): RegExp {
     if (typeof raw !== 'string' || raw.trim() === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `interjection.ackPattern 应为非空字符串（正则源串）`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.ackPattern 应为非空字符串（正则源串）`);
     }
     try {
       return new RegExp(raw, 'i');
     } catch (error) {
       const reason = ErrorMessage.of(error);
-      throw new OmniError(ErrorCode.UNKNOWN, `interjection.ackPattern 不是可编译的正则：${String(reason)}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.ackPattern 不是可编译的正则：${String(reason)}`);
     }
   }
 
@@ -191,13 +191,13 @@ export class InterjectionLexicon {
     for (const [key, bounds] of Object.entries(NUMBER_BOUNDS)) {
       const value = raw[key];
       if (typeof value !== 'number' || Number.isNaN(value)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `interjection.${String(key)} 应为数字（收到 ${String(JSON.stringify(value))}）`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 应为数字（收到 ${String(JSON.stringify(value))}）`);
       }
       if (bounds.integer && !Number.isInteger(value)) {
-        throw new OmniError(ErrorCode.UNKNOWN, `interjection.${String(key)} 应为整数（收到 ${String(value)}）`);
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, `interjection.${String(key)} 应为整数（收到 ${String(value)}）`);
       }
       if (value < bounds.min || value > bounds.max) {
-        throw new OmniError(ErrorCode.UNKNOWN, 
+        throw new OmniError(ErrorCode.INVALID_ARGUMENT, 
           `interjection.${String(key)} 应在 ${String(bounds.min)}–${String(bounds.max)} 之间（收到 ${String(value)}）`,
         );
       }

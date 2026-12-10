@@ -100,7 +100,7 @@ export class WindowsNativeSandbox implements SandboxPort {
    */
   public wrapCommand(command: string, cwd: string): string {
     if (this.platform !== 'win32') {
-      throw new OmniError(ErrorCode.UNKNOWN, `windows-native 仅支持 Windows；其它平台请用 bwrap/seatbelt/unshare`);
+      throw new OmniError(ErrorCode.NOT_SUPPORTED, `windows-native 仅支持 Windows；其它平台请用 bwrap/seatbelt/unshare`);
     }
     const binary = this.locateCli();
     const sandboxDir = join(this.workspaceRoot, '.omniharness', 'sandbox');

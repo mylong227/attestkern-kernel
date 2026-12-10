@@ -47,8 +47,8 @@
       "note": "未带机读码的裸 throw；已清零，只降不升"
     },
     "errors.unknownSites": {
-      "max": 261,
-      "note": "；2026-12-07 --force 上调 265→267；2026-12-09 R5 CLI 参数分类后下调 267→263"
+      "max": 220,
+      "note": "；2026-12-07 --force 上调 265→267；2026-12-09 R5 CLI 参数分类后下调 267→263；2026-12-10 A2 批次1 下调 261→220：形状校验类（providerPresets/endpointDefaults/interjectionLexicon/runtimeLimits 40 处 → INVALID_ARGUMENT）与 windowsNative 平台错误（→ NOT_SUPPORTED）语义归桶"
     },
     "tests.sourceText": {
       "max": 0,
