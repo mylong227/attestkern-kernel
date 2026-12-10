@@ -79,6 +79,10 @@ export default defineConfig({
         'src/protocols/acp/acpServer.ts': { lines: 55, functions: 47 },
         'src/protocols/agui/aguiHttpServer.ts': { lines: 73, functions: 80 },
         'src/protocols/mcp/mcpStatelessClient.ts': { lines: 89, functions: 92 },
+        // 2026-12-10 A3：S1 组合裁决与挂起判定（安全裁决单点，实测 lines 100%；funcs 按实测收口）。
+        'src/kernel/security/adapterCombinationGuard.ts': { lines: 98, functions: 70 },
+        'src/kernel/core/approvalSuspendPolicy.ts': { lines: 98, functions: 45 },
+        'src/protocols/mcp/mcpProtocolNegotiator.ts': { lines: 98, functions: 98 },
         // 2026-12-05 新增：默认路径工具逐文件（双口径较低值向下 3 点）。
         'src/kernel/adapters/tool/fs/applyPatchTool.ts': { lines: 92, functions: 97 },
         'src/kernel/adapters/tool/fs/patchApplier.ts': { lines: 90, functions: 97 },
