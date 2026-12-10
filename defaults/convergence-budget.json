@@ -47,8 +47,8 @@
       "note": "未带机读码的裸 throw；已清零，只降不升"
     },
     "errors.unknownSites": {
-      "max": 220,
-      "note": "；2026-12-07 --force 上调 265→267；2026-12-09 R5 CLI 参数分类后下调 267→263；2026-12-10 A2 批次1 下调 261→220：形状校验类（providerPresets/endpointDefaults/interjectionLexicon/runtimeLimits 40 处 → INVALID_ARGUMENT）与 windowsNative 平台错误（→ NOT_SUPPORTED）语义归桶"
+      "max": 147,
+      "note": "；2026-12-07 --force 上调 265→267；2026-12-09 R5 CLI 参数分类后下调 267→263；2026-12-10 A2 批次1 下调 261→220：形状校验类（providerPresets/endpointDefaults/interjectionLexicon/runtimeLimits 40 处 → INVALID_ARGUMENT）与 windowsNative 平台错误（→ NOT_SUPPORTED）语义归桶；2026-12-10 A2 批次2 下调 220→147：auditDeliveries 16→VERIFICATION_FAILED、mcpCimd 8→VERIFICATION_FAILED、mcpOAuthTokenClient 4→NETWORK_ERROR、delegationChain 4→PERMISSION_DENIED、mcpAuthProvider 4→NOT_CONFIGURED/VERIFICATION_FAILED、toolExposureLexicon→CONFIG_ERROR、toolTexts→INTERNAL_ERROR、checkpointRollbackJournal→CONFLICT/NOT_CONFIGURED/STORAGE_CORRUPT、safePolicyEvaluator/externalCliWorker→INVALID_ARGUMENT、executionCertificates/disclosurePacks→VERIFICATION_FAILED、builtinDefaults→NOT_FOUND、omniKernel→NOT_CONFIGURED/INVALID_ARGUMENT"
     },
     "tests.sourceText": {
       "max": 0,

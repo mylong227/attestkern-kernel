@@ -11,6 +11,7 @@
  */
 
 import { test } from 'vitest';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -47,6 +48,7 @@ const buildWith = (rbac: unknown): ReturnType<typeof ConfigFactory.build> => {
     storage: new MemoryStorage(),
     approvals: new AutoApproval(),
     sandbox: new PassthroughSandbox(),
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     events: new SilentEventPort(),
     rbac: rbac as never,
   });

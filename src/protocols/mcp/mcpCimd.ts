@@ -29,7 +29,7 @@ export class McpCimd {
     }
     const raw = (await response.json()) as unknown;
     if (typeof raw !== 'object' || raw === null) {
-      throw new OmniError(ErrorCode.UNKNOWN, `CIMD 文档必须是 JSON 对象`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CIMD 文档必须是 JSON 对象`);
     }
     const record = raw as Record<string, unknown>;
     if (record['client_id'] !== clientId) {
@@ -72,10 +72,10 @@ export class McpCimd {
   ): 'native' | 'web' | undefined {
     if (raw === undefined || raw === null) return undefined;
     if (raw !== 'native' && raw !== 'web') {
-      throw new OmniError(ErrorCode.UNKNOWN, `CIMD application_type 必须是 native 或 web`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CIMD application_type 必须是 native 或 web`);
     }
     if (raw === 'web' && redirectUris.some((uri) => McpCimd.isLoopback(uri))) {
-      throw new OmniError(ErrorCode.UNKNOWN, `CIMD application_type=web 不得使用 loopback 回调地址`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CIMD application_type=web 不得使用 loopback 回调地址`);
     }
     return raw;
   }
@@ -133,18 +133,18 @@ export class McpCimd {
     }
     const localhost = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
     if (url.protocol !== 'https:' && !(url.protocol === 'http:' && localhost)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `CIMD client_id 必须是 HTTPS URL（localhost 开发例外）`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CIMD client_id 必须是 HTTPS URL（localhost 开发例外）`);
     }
     if (url.username !== '' || url.password !== '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `CIMD client_id 不得含 userinfo`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CIMD client_id 不得含 userinfo`);
     }
     if (url.pathname === '/' || url.pathname === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, `CIMD client_id 必须含路径`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CIMD client_id 必须含路径`);
     }
     if (/(^|\/)\.\.?(\/|$)/u.test(clientId)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `CIMD client_id 不得含 dot-segment`);
+      throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CIMD client_id 不得含 dot-segment`);
     }
-    if (url.hash !== '') throw new OmniError(ErrorCode.UNKNOWN, `CIMD client_id 不得含 fragment`);
+    if (url.hash !== '') throw new OmniError(ErrorCode.VERIFICATION_FAILED, `CIMD client_id 不得含 fragment`);
     return url;
   }
 }

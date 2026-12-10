@@ -84,16 +84,16 @@ export class DelegationChain {
       );
     }
     if (!DelegationChain.subsetOf(input.scopes, parent.authority.scopes)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_SCOPE_ESCALATION');
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, 'DELEGATION_SCOPE_ESCALATION');
     }
     if (parent.depth + 1 > parent.maxDepth) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_DEPTH_EXCEEDED');
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, 'DELEGATION_DEPTH_EXCEEDED');
     }
     const now = input.now ?? new Date();
     const ttl = input.ttlSeconds ?? 300;
     const expiresAt = new Date(now.getTime() + ttl * 1000);
     if (expiresAt.getTime() > Date.parse(parent.expiresAt)) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_EXPIRY_ESCALATION');
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, 'DELEGATION_EXPIRY_ESCALATION');
     }
     const maxCalls = input.maxCalls;
     if (
@@ -101,7 +101,7 @@ export class DelegationChain {
       parent.authority.maxCalls !== undefined &&
       maxCalls > parent.authority.maxCalls
     ) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'DELEGATION_CALL_BUDGET_ESCALATION');
+      throw new OmniError(ErrorCode.PERMISSION_DENIED, 'DELEGATION_CALL_BUDGET_ESCALATION');
     }
     const token = {
       v: 1 as const,

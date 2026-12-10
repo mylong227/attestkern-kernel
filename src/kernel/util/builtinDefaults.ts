@@ -79,7 +79,7 @@ export class BuiltinDefaults {
       }
       dir = parent;
     }
-    throw new OmniError(ErrorCode.UNKNOWN, 
+    throw new OmniError(ErrorCode.NOT_FOUND, 
       BootstrapTexts.get('builtinDefaults.locateRoot', {
         start,
         levels: String(MAX_UPWARD_LEVELS),
@@ -100,13 +100,13 @@ export class BuiltinDefaults {
     }
     const file = join(this.dir, `${name}.json`);
     if (!existsSync(file)) {
-      throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('builtinDefaults.missing', { file }));
+      throw new OmniError(ErrorCode.NOT_FOUND, BootstrapTexts.get('builtinDefaults.missing', { file }));
     }
     let raw: string;
     try {
       raw = readFileSync(file, 'utf8');
     } catch (error) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_FOUND, 
         BootstrapTexts.get('builtinDefaults.unreadable', {
           file,
           reason: ErrorMessage.of(error),
@@ -117,7 +117,7 @@ export class BuiltinDefaults {
     try {
       parsed = JSON.parse(raw);
     } catch (error) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_FOUND, 
         BootstrapTexts.get('builtinDefaults.invalidJson', {
           file,
           reason: ErrorMessage.of(error),

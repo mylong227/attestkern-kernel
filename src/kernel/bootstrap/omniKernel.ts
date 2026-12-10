@@ -200,7 +200,7 @@ export class OmniKernel {
   public async certificate(sessionId: string): Promise<SignedExecutionCertificate> {
     const signer = this.certificateSigner;
     if (signer === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, 
         `OmniKernel: 执行证书需要回执签名器（receipts 开启且未设 sign:false）——` +
           `未签名证书无法证明来源，故不产出`,
       );
@@ -261,12 +261,12 @@ export class OmniKernel {
     const signer = this.certificateSigner;
     const receipts = this.receipts;
     if (signer === undefined || receipts === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, 
         `OmniKernel: 审计包需要回执签名器（receipts 开启且未设 sign:false）`,
       );
     }
     if (sessionIds.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `OmniKernel: exportAuditBundle 需要至少一个 sessionId`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `OmniKernel: exportAuditBundle 需要至少一个 sessionId`);
     }
     // 2026-11-07 审计 P1-17：导出前 flush 在途回执（链尾与 receipts 必须取自同一时刻）。
     await receipts.flush();
@@ -393,12 +393,12 @@ export class OmniKernel {
     const signer = this.certificateSigner;
     const receipts = this.receipts;
     if (signer === undefined || receipts === undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, 
+      throw new OmniError(ErrorCode.NOT_CONFIGURED, 
         `OmniKernel: 披露包需要回执签名器（receipts 开启且未设 sign:false）`,
       );
     }
     if (selections.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `OmniKernel: exportDisclosurePack 需要至少一个会话的披露选择`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `OmniKernel: exportDisclosurePack 需要至少一个会话的披露选择`);
     }
     await receipts.flush();
     const selectedIds = new Set(selections.map((selection) => selection.sessionId));

@@ -9,6 +9,7 @@ import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'vitest';
+import { AdapterCombinationGuard } from '../../src/embed.ts';
 
 import { MemoryStorage } from '../../src/kernel/adapters/storage/memoryStorage.ts';
 import { Agent, AutoApproval, ConfigFactory, PassthroughSandbox, Runtime } from '../../src/index.ts';
@@ -61,6 +62,7 @@ const buildAgent = async (
     tools,
     approvals,
     sandbox,
+    riskAcknowledgement: AdapterCombinationGuard.ACK_UNSAFE,
     events: new SilentEventPort(),
   });
   return new Agent(await Runtime.createRuntime(config));

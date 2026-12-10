@@ -34,7 +34,7 @@ export class CheckpointRollbackJournal {
   private async recoverLocked(sessionId: string): Promise<void> {
     if ((await this.read(sessionId)) === undefined) return;
     const lock = new AsyncFileLock(this.path);
-    if (!(await lock.acquire())) throw new OmniError(ErrorCode.UNKNOWN, '检查点回滚正在执行');
+    if (!(await lock.acquire())) throw new OmniError(ErrorCode.CONFLICT, '检查点回滚正在执行');
     try {
       await this.recoverPending(sessionId);
     } finally {
@@ -62,7 +62,7 @@ export class CheckpointRollbackJournal {
   ): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true });
     const lock = new AsyncFileLock(this.path);
-    if (!(await lock.acquire())) throw new OmniError(ErrorCode.UNKNOWN, '检查点回滚正在执行');
+    if (!(await lock.acquire())) throw new OmniError(ErrorCode.CONFLICT, '检查点回滚正在执行');
     try {
       await this.recoverPending(sessionId);
       const state: CheckpointRollbackState = {
@@ -114,7 +114,7 @@ export class CheckpointRollbackJournal {
     const committed = state.phase === 'committed';
     const files = committed ? state.afterFiles : state.beforeFiles;
     if (files !== undefined) {
-      if (this.snapshotter === undefined) throw new OmniError(ErrorCode.UNKNOWN, '恢复回滚需要工作区快照适配器');
+      if (this.snapshotter === undefined) throw new OmniError(ErrorCode.NOT_CONFIGURED, '恢复回滚需要工作区快照适配器');
       await this.snapshotter.restore(this.root ?? files.root, files);
     }
     await this.storage.save(state.sessionId, committed ? state.afterEvents : state.beforeEvents);
@@ -137,7 +137,7 @@ export class CheckpointRollbackJournal {
       }
       const journal = state as unknown as CheckpointRollbackState;
       for (const events of [journal.beforeEvents, journal.afterEvents]) {
-        if (events.some((event) => event.sessionId !== sessionId)) throw new OmniError(ErrorCode.UNKNOWN, "回滚日志含其他会话事件");
+        if (events.some((event) => event.sessionId !== sessionId)) throw new OmniError(ErrorCode.STORAGE_CORRUPT, "回滚日志含其他会话事件");
         SessionEventValidator.assertSequence(events);
       }
       return journal;

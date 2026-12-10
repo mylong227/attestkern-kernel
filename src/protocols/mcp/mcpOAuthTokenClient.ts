@@ -138,22 +138,22 @@ export class McpOAuthTokenClient {
       signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
-      throw new OmniError(ErrorCode.UNKNOWN, `MCP_OAUTH_TOKEN_FAILED: token endpoint HTTP ${String(response.status)}`);
+      throw new OmniError(ErrorCode.NETWORK_ERROR, `MCP_OAUTH_TOKEN_FAILED: token endpoint HTTP ${String(response.status)}`);
     }
     let raw: unknown;
     try {
       raw = await response.json();
     } catch {
-      throw new OmniError(ErrorCode.UNKNOWN, 'MCP_OAUTH_TOKEN_FAILED: ' + `token endpoint 返回非 JSON`);
+      throw new OmniError(ErrorCode.NETWORK_ERROR, 'MCP_OAUTH_TOKEN_FAILED: ' + `token endpoint 返回非 JSON`);
     }
     if (typeof raw !== 'object' || raw === null) {
-      throw new OmniError(ErrorCode.UNKNOWN, 'MCP_OAUTH_TOKEN_FAILED: ' + `token 响应必须是对象`);
+      throw new OmniError(ErrorCode.NETWORK_ERROR, 'MCP_OAUTH_TOKEN_FAILED: ' + `token 响应必须是对象`);
     }
     const record = raw as Record<string, unknown>;
     const accessTokenRaw = record['access_token'];
     const accessToken = typeof accessTokenRaw === 'string' ? accessTokenRaw.trim() : '';
     if (accessToken === '') {
-      throw new OmniError(ErrorCode.UNKNOWN, 'MCP_OAUTH_TOKEN_FAILED: ' + `token 响应缺少 access_token`);
+      throw new OmniError(ErrorCode.NETWORK_ERROR, 'MCP_OAUTH_TOKEN_FAILED: ' + `token 响应缺少 access_token`);
     }
     const expiresIn = record['expires_in'];
     const ttl =

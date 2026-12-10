@@ -22,11 +22,11 @@ export class ExternalCliWorker {
   public static parse(spec: string): ExternalCliWorkerSpec {
     const at = spec.indexOf('=');
     if (at <= 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, `--worker-external 需要 NAME=COMMAND 形式，收到：${spec}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `--worker-external 需要 NAME=COMMAND 形式，收到：${spec}`);
     }
     const name = spec.slice(0, at).trim();
     if (!ExternalCliWorker.NAME_PATTERN.test(name)) {
-      throw new OmniError(ErrorCode.UNKNOWN, `--worker-external 名字只能含字母/数字/下划线/连字符：${name}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `--worker-external 名字只能含字母/数字/下划线/连字符：${name}`);
     }
     const tokens = ExternalCliWorker.tokenize(spec.slice(at + 1));
     const command = tokens[0];
@@ -112,7 +112,7 @@ export class ExternalCliWorker {
       hasToken = true;
     }
     if (quote !== undefined) {
-      throw new OmniError(ErrorCode.UNKNOWN, `--worker-external 命令行的引号未闭合：${input}`);
+      throw new OmniError(ErrorCode.INVALID_ARGUMENT, `--worker-external 命令行的引号未闭合：${input}`);
     }
     if (hasToken) out.push(current);
     return out;

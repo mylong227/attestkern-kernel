@@ -49,18 +49,18 @@ export class ToolExposureLexicon {
     const ids = new Set<string>();
     for (const category of data.categories) {
       if (category.id.trim() === '') {
-        throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolExposure.emptyId'));
+        throw new OmniError(ErrorCode.CONFIG_ERROR, BootstrapTexts.get('toolExposure.emptyId'));
       }
       if (ids.has(category.id)) {
-        throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolExposure.duplicateId', { id: category.id }));
+        throw new OmniError(ErrorCode.CONFIG_ERROR, BootstrapTexts.get('toolExposure.duplicateId', { id: category.id }));
       }
       ids.add(category.id);
       if (category.keywords.length === 0) {
-        throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolExposure.noKeywords', { id: category.id }));
+        throw new OmniError(ErrorCode.CONFIG_ERROR, BootstrapTexts.get('toolExposure.noKeywords', { id: category.id }));
       }
       for (const tool of category.tools) {
         if (!REGISTERED_TOOL_NAMES.has(tool)) {
-          throw new OmniError(ErrorCode.UNKNOWN, 
+          throw new OmniError(ErrorCode.CONFIG_ERROR, 
             BootstrapTexts.get('toolExposure.unknownTool', {
               category: category.id,
               tool,
@@ -70,7 +70,7 @@ export class ToolExposureLexicon {
       }
     }
     if (data.categories.length === 0) {
-      throw new OmniError(ErrorCode.UNKNOWN, BootstrapTexts.get('toolExposure.emptyCategories'));
+      throw new OmniError(ErrorCode.CONFIG_ERROR, BootstrapTexts.get('toolExposure.emptyCategories'));
     }
   }
 }
